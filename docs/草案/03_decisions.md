@@ -47,8 +47,8 @@
 | ID | 決定 | 理由・根拠 | 日付 |
 |---|---|---|---|
 | D-ENV-01 | 開発機は Windows 11 と DXR Tier 1.1 対応 GPU | SCGI に DXR が必須 | 11-18 |
-| D-ENV-02 | IDE は Rider（C++ と C#）。Visual Studio 本体は入れず、MSVC Build Tools と Windows SDK を使う | 普段使っている IDE | 11-18 |
-| D-ENV-03 | Rider は 2026.1 以降を使う | 2026.1 で Windows の混合モードデバッグが入った。エディタとランタイムは別プロセスなので（D-EDT-05）、それぞれにデバッガをつないで追う | 11-19 |
+| D-ENV-02 | IDE は Visual Studio 2026 Community（C++ と C#）。MSVC と Windows SDK は Visual Studio に含まれるものを使う | 利用者の決定。Visual Studio が入っている。当初は Rider だった | 11-20（当初は 11-18） |
+| D-ENV-03 | エディタとランタイムは別プロセスなので（D-EDT-05）、Visual Studio の複数スタートアッププロジェクトで同時にデバッグする | D-ENV-02 の変更に伴う。当初は Rider 2026.1 の混合モードデバッグを使う案だった | 11-20（当初は 11-19） |
 | D-ENV-04 | エンジンは `.vcxproj`（MSBuild）、エディタは `.csproj` で作る | Rider で両方を扱える | 11-18（csproj は 11-19） |
 | D-ENV-05 | DirectX 系のライブラリは NuGet、それ以外は git submodule で入れる。DirectX 関連の便利な NuGet パッケージは必要に応じて入れてよい | | 11-18 |
 | D-ENV-06 | 1 タスク = 1 セッション。同じファイルに書き込むタスクは 1 つにまとめるか同じセッションで行う。先行タスクでスタブを作り、書き込み先が重ならないようにする | セッションをまたいだ衝突を防ぐ | 11-18 |

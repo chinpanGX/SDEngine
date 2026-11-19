@@ -1,0 +1,144 @@
+# プロジェクト構成
+
+| 項目 | 内容 |
+|---|---|
+| 版 | v0.1 案（2026-11-20） |
+| 対象 | リポジトリの土台（環境の E-7）で作る、ソリューションとプロジェクトの構成 |
+| 状態 | **案**。承認後に作る。作ったあとの変更は、このファイルを先に書き換える |
+| 関連 | [草案/03_decisions.md](草案/03_decisions.md) の D-ENV、D-EDT-05。[草案/05_dev_environment.md](草案/05_dev_environment.md) の E-7。計画書 §3.1（レイヤ構成） |
+
+## 1. 方針
+
+- **ソリューションは 1 つ**（Q-EDT-08）。C++ と C# を同じ出力フォルダに出す。
+- **C++ は層ごとの静的ライブラリ**に分ける。理由は、変更した層とその上だけが再ビルドされることと、下の層が上の層を参照する誤りをプロジェクト参照でビルドエラーにできること。
+- **C++ のライブラリは 6 個**（Core、RHI、RenderGraph、Asset、Scene、RenderPipeline）。
+- **C# は画面と、画面に依存しない部分に分ける。** 後者を xUnit でテストする（D-TST-06）。
+- **最初は小さく作る。** 分けすぎない。ビルドが遅くなったら測ってから調整する（効果はまだ測っていない一般論）。
+
+## 2. フォルダ
+
+```text
+SDEngine.slnx                 ソリューション（1 つ）
+global.json                   .NET 10 に固定
+Directory.Build.props         共通のビルド設定（C++ と C#）
+Directory.Packages.props      NuGet の版を 1 か所にまとめる（C#）
+External/                     git submodule（EnTT、D3D12MA、doctest など）
+Runtime/
+  Core/                       静的ライブラリ。ログ、メモリ、数学、Reflection、Platform（窓・入力・ファイル監視）
+  RHI/                        静的ライブラリ。Render Hardware Interface。D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR）
+  RenderGraph/                静的ライブラリ。パスをどう実行するか（依存、バリア、一時リソース、GPU タイマ）
+  Asset/                      静的ライブラリ。アセットの管理（GUID と .meta、glTF・DDS・PNG・シェーダ・JSON の読み込み、ファイル監視によるホットリロード）。CPU 側のデータだけ。GPU への転送は RenderPipeline が行う
+  Scene/                      静的ライブラリ。1 つのシーン（JSON で保存する単位）の実行時の中身。ECS の world（EnTT）とコンポーネント
+  RenderPipeline/             静的ライブラリ。何を描くか（パスの並び、Volume、Renderer Feature、Surface Cache GI、ポストプロセス）。URP の RenderPipeline 相当
+  Runtime/                    Runtime.exe。全部を束ねる。ほぼ main と、エディタとの通信の受け口だけ
+Editor/
+  Editor/                     Editor.exe（WPF）。画面だけ
+  Editor.Core/                クラスライブラリ。ViewModel、コマンド、Undo、メッセージ
+Tests/
+  Runtime.Tests/              doctest の exe。ライブラリごとにフォルダを分ける
+  Editor.Tests/               xUnit
+  RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
+Build/                        出力。Git には入れない
+  bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK）を同じ場所に出す
+  obj/<project>/              中間ファイル
+```
+
+## 3. 依存の向き
+
+矢印は「参照する」向き。上から下へだけ参照する。
+
+```mermaid
+flowchart TD
+    subgraph CPP["Runtime（C++）"]
+        RT["Runtime.exe<br/>束ねる。通信の受け口"]
+        RP["RenderPipeline<br/>何を描くか"]
+        SC["Scene<br/>ECS、コンポーネント"]
+        AS["Asset<br/>GUID、読み込み、ホットリロード"]
+        RG["RenderGraph<br/>パスをどう実行するか"]
+        RHI["RHI<br/>D3D12 の薄いラッパー"]
+        CORE["Core<br/>ログ、数学、Reflection、Platform"]
+    end
+    subgraph CS["Editor（C#）"]
+        ED["Editor.exe<br/>WPF。画面だけ"]
+        EC["Editor.Core<br/>ViewModel、コマンド、Undo"]
+    end
+    RT --> RP
+    RT --> SC
+    RP --> RG
+    RP --> AS
+    RG --> RHI
+    RHI --> CORE
+    SC --> AS
+    AS --> CORE
+    SC --> CORE
+    ED --> EC
+    ED -. "TCP/IP のメッセージ（プロジェクト参照ではない）" .-> RT
+```
+
+| 層 | 役割 | 参照先 |
+|---|---|---|
+| Core | 基盤（ログ、メモリ、数学、Reflection、窓・入力・ファイル監視） | なし |
+| RHI | D3D12 の薄いラッパー | Core |
+| RenderGraph | パスの依存、バリア、一時リソース、GPU タイマ | RHI |
+| Asset | アセットの管理（GUID と .meta、読み込み、ホットリロード）。CPU 側のデータだけ | Core |
+| RenderPipeline | パスの並び、Volume、Renderer Feature、GI、ポストプロセス。アセットの GPU への転送 | RenderGraph、Asset |
+| Scene | 1 つのシーンの実行時の中身。ECS の world とコンポーネント | Asset、Core |
+| Runtime.exe | 全部を束ねる。エディタとの通信の受け口 | Scene、RenderPipeline |
+| Editor.Core | ViewModel、コマンド、Undo、メッセージ | なし（画面に依存しない） |
+| Editor.exe | WPF の画面 | Editor.Core |
+| Tests | 対応する層のテスト | 対応する層 |
+
+- **Scene とは何か:** 1 つのシーン（JSON で保存する単位。FR-EDT-09）の実行時の中身。Unity と違い、複数シーンの同時編集、Prefab、ゲームロジック用のスクリプトは持たない（D-SCOPE-10）。
+- **ECS:** コンポーネントはデータだけで、処理はシステムが持つ（D-ECS-05）。エディタでは Unity と同じ名前のコンポーネントとして見える（D-CNV-06）。
+- **Asset を Scene から分ける理由:** RenderPipeline がシェーダ、テクスチャ、メッシュを読み込むのに、Scene を参照せずに済むようにするため。Scene は、アセットを GUID で参照する。
+- **RenderPipeline は Scene を参照しない。** 計画書 §3.1 の「Scene から RenderScene のスナップショットを取り出す」の形にする。Runtime.exe が両方をつなぐ。
+- **上向きの参照は作らない。** 作ったらビルドエラーにする（プロジェクト参照を書かない）。
+- Editor と Runtime はプロジェクトとして参照しない。別プロセスで、TCP/IP のメッセージだけでつなぐ（D-EDT-05）。
+
+## 4. ビルドの設定
+
+**C++（`Directory.Build.props`）**
+
+- C++20（`/std:c++20`）、`/permissive-`、`/utf-8`、`/W4`、`/MP`（並列コンパイル）
+- 警告をエラーにするか（`/WX`）は未決。L0 の基準（警告を含めるか）と合わせて決める
+- 層ごとに**プリコンパイルヘッダ**（`pch.h`）を持つ。`d3d12.h` と標準ライブラリはここに集める
+- **ヘッダの規律:** `d3d12.h` を include するヘッダは RHI の内側に閉じ込める。公開ヘッダは前方宣言を使う
+- Unity ビルド（複数の .cpp をまとめる方式）は使わない。必要になってから測って入れる
+- 出力先は `Build/bin/$(Configuration)/`（共通）
+
+**C#（`Directory.Build.props`、`Directory.Packages.props`）**
+
+- `net10.0`（Editor は `net10.0-windows`）、`Nullable` 有効、`TreatWarningsAsErrors`
+- NuGet の版は `Directory.Packages.props` に集める（中央管理）
+
+## 5. ビルドの呼び出し
+
+| 対象 | コマンド | 注意 |
+|---|---|---|
+| ソリューション全体 | `msbuild SDEngine.slnx`（`vcvars64.bat` のあと） | C++ と C# の両方をビルドできる |
+| C# だけ | `dotnet build Editor/Editor.Core` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
+
+- 環境の E-7 は「`msbuild` と `dotnet build` の両方が通る」と書いているが、`dotnet build` はソリューション全体に使えないので、**C# のプロジェクトに対してだけ**と読み替える。承認後に 05 を直す。
+
+## 6. IDE
+
+- **Visual Studio 2026 Community（18.12.1）** を使う。C++ と C# の両方をこの IDE で扱う。
+- `.slnx`（XML 形式のソリューション）は Visual Studio 2026 が標準で扱う。作るときに、`msbuild` で通ることを確かめる。通らなければ `.sln` にする。
+- 2 プロセス（Editor.exe と Runtime.exe）は、複数のスタートアッププロジェクトで同時にデバッグする。
+
+## 7. 作ったあとの確認（環境の E-7 の確認）
+
+1. `msbuild SDEngine.slnx` が通る（空のプロジェクトで）
+2. `dotnet build Editor/Editor.Core` が通る
+3. Visual Studio でソリューションが開け、Runtime と Editor を同時に起動できる
+4. `Tests/RunTests.bat` が、doctest と xUnit の空のテストを 1 つずつ実行して通る
+
+## 8. 未確定
+
+| 論点 | 今の案 |
+|---|---|
+| Volume フレームワークをどの層に置くか | RenderPipeline。Scene 側の Volume コンポーネントとの境界は、M3 で Volume を作るときに決める |
+| 通信（メッセージ）の層 | Runtime.exe の中と Editor.Core に置く。大きくなったら `Editor.Ipc` を分ける |
+| C++ の PlatformToolset | Visual Studio 2026 の既定（v145 の想定）。作るときに確かめる |
+| 警告をエラーにするか | L0 の基準と合わせて決める |
+| 1 つの doctest exe か、ライブラリごとの exe か | 1 つ（プロジェクトが増えない）。リンクが遅くなったら分ける |

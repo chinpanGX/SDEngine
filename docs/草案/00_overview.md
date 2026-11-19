@@ -107,7 +107,7 @@ DirectX 12 と C++ で、Unity の URP に近いフォトリアルな描画が�
 | ランタイム | C++20、DirectX 12（Agility SDK、Shader Model 6.6、DXR 1.1）、EnTT。ビューポートの中の表示だけ Dear ImGui / ImGuizmo |
 | エディタ | C# / WPF、AvalonDock（ドッキング）、MVVM |
 | 通信 | TCP/IP のメッセージ（まず JSON） |
-| 開発環境 | Windows 11、DXR 対応 GPU、Rider |
+| 開発環境 | Windows 11、DXR 対応 GPU、Visual Studio 2026 |
 | 検証 | D3D12 Debug Layer、単体テスト（C++ / C#）、エディタ無しで描いた画像の比較。コマンド 1 回でまとめて実行する |
 
 ## 7. 進め方

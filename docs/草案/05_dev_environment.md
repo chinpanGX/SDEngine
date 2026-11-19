@@ -24,8 +24,8 @@
 | Windows SDK | 10.0.26100 以降 | 10.0.26100.0 | 済 |
 | git | 必要 | 2.46.1 | 済 |
 | CMake | 補助（DXC などのツール用）。必須ではない | 入っている | 済 |
-| MSVC Build Tools | C++ のビルド（`cl`、`msbuild`、`.vcxproj`） | Visual Studio Build Tools 2026（18.7.2）が `C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools` にある。`cl` と `msbuild` は通常のシェルの PATH には出ない（開発者用 PowerShell か `vcvars64.bat` が要る） | 済 |
-| Rider | 2026.1 以降（D-ENV-03） | 2026.2.3.1（`%LOCALAPPDATA%\Programs\Rider`）。古い版（2023.3.1、2025.1.1）も同居している | 済 |
+| Visual Studio（MSVC を含む） | C++ のビルド（`cl`、`msbuild`、`.vcxproj`）と IDE（D-ENV-02） | Visual Studio 2026 Community（18.12.1）が `C:\Program Files\Microsoft Visual Studio\18\Community` にある。`cl` と `msbuild` は通常のシェルの PATH には出ない（開発者用 PowerShell か `vcvars64.bat` が要る） | 済 |
+| Rider | 使わない（D-ENV-02 を 11-20 に変更） | 2026.2.3.1 が入っているが、このプロジェクトでは使わない | 不要 |
 | Graphics Tools（Windows の機能） | D3D12 の Debug Layer（NFR-02） | `d3d12sdklayers.dll` がある | 済 |
 | PIX | パスの確認（FR-RG-05、FR-DBG-08） | 未確認 | 任意（M3 まで） |
 | DXC、Agility SDK、各ライブラリ | NuGet と git submodule で入れる | リポジトリにコードが無いので未導入 | プロジェクト作成時 |
@@ -38,13 +38,12 @@
 - 手順: NVIDIA の公式サイトか NVIDIA app から、最新の Game Ready / Studio ドライバを入れる。
 - 確認: `nvidia-smi` が通り、ドライバの版が出る。
 
-### E-2. [人] MSVC Build Tools を入れる
+### E-2. [人] Visual Studio の C++ ワークロードを確かめる
 
-- 目的: `.vcxproj` と C++20 をビルドする（D-ENV-02。Visual Studio 本体は入れない）。
+- 目的: `.vcxproj` と C++20 をビルドし、IDE として使う（D-ENV-02）。Visual Studio 2026 は入っている。Build Tools の別導入は不要。
 - 手順:
-  1. 「Visual Studio Build Tools」の最新版（2026-11 時点で配布されている版）のインストーラを、Microsoft の公式サイトから入手して実行する。`winget search "Visual Studio Build Tools"` で ID を確かめて `winget install` で入れてもよい。
-  2. ワークロードは **「C++ によるデスクトップ開発」（`Microsoft.VisualStudio.Workload.VCTools`）** を選ぶ。
-  3. 個別のコンポーネントで、次が入っていることを確かめる: MSVC の最新の x64/x86 ビルドツール、Windows 11 SDK（10.0.26100 以降）、C++ CMake tools、C++ AddressSanitizer（任意）。
+  1. Visual Studio Installer で、ワークロード **「C++ によるデスクトップ開発」（`Microsoft.VisualStudio.Workload.NativeDesktop`）** と **「.NET デスクトップ開発」（`Microsoft.VisualStudio.Workload.ManagedDesktop`、WPF 用）** が入っていることを確かめる。
+  2. 個別のコンポーネントで、次が入っていることを確かめる: MSVC の最新の x64/x86 ビルドツール、Windows 11 SDK（10.0.26100 以降）、C++ CMake tools、C++ AddressSanitizer（任意）。
 - 確認（開発者用 PowerShell、または `vcvars64.bat` を呼んだあと）:
   - `cl` を実行して、コンパイラの版が出る。
   - `msbuild -version` が通る。
@@ -56,11 +55,11 @@
 - 手順: 設定 > システム > オプション機能 > 機能を表示 > 「Graphics Tools」を追加する。
 - 確認: M0 で `D3D12GetDebugInterface` が成功する。それまでは、オプション機能の一覧に「Graphics Tools」があることを見る。
 
-### E-4. [人] Rider を 2026.1 以降にする
+### E-4. Visual Studio で 2 プロセスをデバッグできるようにする
 
-- 目的: エディタ（C#）とランタイム（C++）を別プロセスのままデバッグする。2026.1 で入った Windows の混合モードデバッグを使う（D-ENV-03）。
-- 手順: Rider の `Help > About` で版を見る。2026.1 未満なら、JetBrains Toolbox か公式サイトから最新版を入れる。ライセンスのサインインも行う。
-- 確認: `Help > About` が 2026.1 以降。ソリューションを開いたとき、C++ のツールチェーンに E-2 の MSVC が自動で検出される（`Settings > Build, Execution, Deployment > Toolchains`）。
+- 目的: エディタ（C#）とランタイム（C++）を別プロセスのままデバッグする（D-ENV-03）。
+- 手順: ソリューションを開いたら、ソリューションのプロパティ > スタートアッププロジェクト > 「複数のスタートアッププロジェクト」で、Editor と Runtime の両方を「開始」にする。
+- 確認: F5 で Editor.exe と Runtime.exe が両方起動し、それぞれにブレークポイントで止まる（プロジェクト作成後に確かめる）。
 
 ### E-5. [人] .NET 10 SDK を確かめる（入れ直しは不要）
 
@@ -80,11 +79,11 @@
 
 - `.gitignore`（`bin/`、`obj/`、`.vs/`、`.idea/` など）
 - `Runtime/`（C++、`.vcxproj`）、`Editor/`（C#、`.csproj`）、`Tests/`、`docs/`
-- 1 つの `.sln`（Q-EDT-08）。Runtime.exe と Editor.exe は同じ出力フォルダに作る
+- 1 つのソリューション（`SDEngine.slnx`。Q-EDT-08）。Runtime.exe と Editor.exe は同じ出力フォルダに作る。構成は [../project-structure.md](../project-structure.md)
 - `global.json`（.NET 10 に固定）
 - NuGet と git submodule の導入（§3）
 - `Tests/RunTests.bat`（FR-TST-01）の骨組み
-- 確認: ソリューションが Rider で開け、`msbuild` と `dotnet build` の両方が通る（空のプロジェクトで）
+- 確認: ソリューションが Visual Studio で開け、`msbuild` が通る。C# の `Editor.Core` は `dotnet build` でも通る（`dotnet build` は `.vcxproj` をビルドできないので、ソリューション全体には使わない）
 
 ## 3. ライブラリ
 
@@ -117,9 +116,9 @@ D-ENV-05 に従う: DirectX 系は NuGet、それ以外は git submodule。版�
 | 2 | C++ ビルド | 開発者用 PowerShell で `cl`、`msbuild -version` | 版が出る |
 | 3 | .NET | `dotnet --list-sdks` | `10.0.` の行がある |
 | 4 | git | `git --version` | 版が出る |
-| 5 | Rider | `Help > About` | 2026.1 以降 |
+| 5 | Visual Studio | `vswhere` の版（`check.ps1`） | 2026（18.x）で C++ ワークロードがある |
 | 6 | Graphics Tools | オプション機能の一覧 | 「Graphics Tools」がある |
-| 7 | 土台 | 空の `.sln` を `msbuild` と `dotnet build` でビルド | どちらも成功 |
+| 7 | 土台 | 空のソリューションを `msbuild` でビルド。`Editor.Core` を `dotnet build` でビルド | どちらも成功 |
 | 8 | DXR 1.1 | M0 のプログラムが `D3D12_FEATURE_D3D12_OPTIONS5` で `RaytracingTier` を読み、ログに出す | `D3D12_RAYTRACING_TIER_1_1` 以上 |
 | 9 | Agility SDK | M0 の起動ログ | 版 620 が出る（FR-RHI-01） |
 
@@ -132,10 +131,10 @@ D-ENV-05 に従う: DirectX 系は NuGet、それ以外は git submodule。版�
 | 項目 | 版 | 日付 | メモ |
 |---|---|---|---|
 | GPU ドライバ | | | |
-| MSVC Build Tools | 18.7.2（確認済み） | 2026-11-20 | Build Tools 2026。`rider` の C++ ツールチェーンでの検出は未確認 |
+| Visual Studio（MSVC を含む） | 2026 Community 18.12.1（確認済み） | 2026-11-20 | IDE も兼ねる（D-ENV-02）。Build Tools は使わない |
 | Windows SDK | 10.0.26100.0（確認済み） | 2026-11-20 | |
 | .NET SDK | 10.0.401（確認済み） | 2026-11-20 | |
-| Rider | 2026.2.3.1（確認済み） | 2026-11-20 | |
+| Rider | 使わない | 2026-11-20 | D-ENV-02 を Visual Studio に変更 |
 | PIX | | | |
 | Agility SDK | | | |
 | DXC | | | |
@@ -144,7 +143,7 @@ D-ENV-05 に従う: DirectX 系は NuGet、それ以外は git submodule。版�
 
 | ID | 論点 | 今の案 |
 |---|---|---|
-| Q-ENV-01 | MSVC Build Tools の版 | 導入時点の最新の安定版。Rider が検出できることを確かめる |
-| Q-ENV-02 | Rider が 2026.1 以降か | `Help > About` で確かめる（E-4） |
+| Q-ENV-01 | Visual Studio の版 | 2026 Community 18.12.1 で確認済み |
+| Q-ENV-02 | 2 プロセスの同時デバッグ | 複数のスタートアッププロジェクト（E-4）。プロジェクト作成後に確かめる |
 | Q-ENV-03 | DXC を NuGet で入れるか、CMake で作るか | NuGet（D-ENV-05 と同じ） |
 | Q-ENV-04 | CI（GitHub Actions など）を用意するか | 当面は作らない。RunTests.bat を手元で回す |

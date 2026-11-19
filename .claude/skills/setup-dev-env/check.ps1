@@ -81,9 +81,9 @@ $riderVersions = foreach ($pattern in $riderDirs) {
     }
 }
 $bestRider = $riderVersions | Sort-Object Major -Descending | Select-Object -First 1
-if ($bestRider -and $bestRider.Major -ge [version]'2026.1') { Add-Result 'Rider（2026.1 以上）' 'OK' "$($bestRider.Version) ($($bestRider.Path))" }
-elseif ($bestRider) { Add-Result 'Rider（2026.1 以上）' 'MISSING' "最新は $($bestRider.Version)（install.ps1 -Item rider）" }
-else { Add-Result 'Rider（2026.1 以上）' 'MISSING' '見つからない（install.ps1 -Item rider）' }
+# IDE は Visual Studio（D-ENV-02）。Rider は使わないので、必須にしない。
+if ($bestRider) { Add-Result 'Rider（使わない）' 'INFO' "$($bestRider.Version) ($($bestRider.Path))" $false }
+else { Add-Result 'Rider（使わない）' 'INFO' '入っていない（不要）' $false }
 
 # Graphics Tools（D3D12 Debug Layer）
 if (Test-Path (Join-Path $env:SystemRoot 'System32\d3d12sdklayers.dll')) { Add-Result 'Graphics Tools（Debug Layer）' 'OK' 'd3d12sdklayers.dll がある' }
