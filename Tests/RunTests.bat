@@ -1,0 +1,109 @@
+@echo off
+rem Runs all SDEngine tests in one go (D-TST-02). ASCII only: cmd reads this file as the ANSI code page.
+rem
+rem Usage:   Tests\RunTests.bat [Debug^|Release]
+rem Output:  Build\test-results.txt (summary, one text file), Build\test-log.txt (full log)
+rem Exit:    0 = all passed, 1 = something failed, 2 = build environment not found
+rem
+rem Scope (docs/development-rules.md, section 4):
+rem   L0 build       ... implemented (Debug Layer "0 errors" check starts at M0)
+rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
+rem   L2 image tests ... NOT implemented yet (M1-02). Reported as SKIP.
+rem
+rem msbuild needs vcvars64.bat. dotnet build cannot build .vcxproj, so projects are
+rem built one by one instead of building the whole solution.
+setlocal EnableDelayedExpansion
+
+set "CONFIG=%~1"
+if "%CONFIG%"=="" set "CONFIG=Debug"
+
+pushd "%~dp0.." || exit /b 2
+set "ROOT=%CD%"
+set "BUILD=%ROOT%\Build"
+set "OUT=%BUILD%\test-results.txt"
+set "LOG=%BUILD%\test-log.txt"
+if not exist "%BUILD%" mkdir "%BUILD%"
+
+> "%OUT%" echo SDEngine RunTests  Configuration=%CONFIG%  %DATE% %TIME%
+> "%LOG%" echo SDEngine RunTests log
+set "FAILED=0"
+set "CPP_BUILD_OK=0"
+set "CS_BUILD_OK=0"
+
+rem ---- build environment ----
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+set "VSPATH="
+if not exist "%VSWHERE%" goto :novs
+for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
+if not defined VSPATH goto :novs
+call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+
+rem ---- L0 build ----
+>> "%LOG%" echo ===== L0 C++ build: Runtime.Tests =====
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
+call :record "L0 C++ build: Runtime.Tests and its libraries"
+if "!RC!"=="0" set "CPP_BUILD_OK=1"
+
+>> "%LOG%" echo ===== L0 C++ build: Runtime.exe =====
+msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
+call :record "L0 C++ build: Runtime.exe"
+
+>> "%LOG%" echo ===== L0 C# build: Editor.Tests =====
+dotnet build "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+call :record "L0 C# build: Editor.Tests and Editor.Core"
+if "!RC!"=="0" set "CS_BUILD_OK=1"
+
+>> "%LOG%" echo ===== L0 C# build: Editor.exe =====
+dotnet build "%ROOT%\Editor\Editor\Editor.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+call :record "L0 C# build: Editor.exe"
+
+rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
+if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
+>> "%LOG%" echo ===== L1 doctest =====
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" >> "%LOG%" 2>&1
+call :record "L1 C++ unit tests (doctest)"
+goto :cppdone
+:skipcpp
+>> "%OUT%" echo [SKIP] L1 C++ unit tests - C++ build failed
+set "FAILED=1"
+:cppdone
+
+if not "!CS_BUILD_OK!"=="1" goto :skipcs
+>> "%LOG%" echo ===== L1 xUnit =====
+dotnet test "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% --no-build -nologo >> "%LOG%" 2>&1
+call :record "L1 C# unit tests (xUnit)"
+goto :csdone
+:skipcs
+>> "%OUT%" echo [SKIP] L1 C# unit tests - C# build failed
+set "FAILED=1"
+:csdone
+
+rem ---- L2 image tests ----
+>> "%OUT%" echo [SKIP] L2 headless image tests - not implemented yet (M1-02)
+
+>> "%OUT%" echo.
+if not "!FAILED!"=="0" goto :resultfail
+>> "%OUT%" echo RESULT: PASS - L0 and L1 only. L2 is not implemented yet.
+goto :resultdone
+:resultfail
+>> "%OUT%" echo RESULT: FAIL - details: %LOG%
+:resultdone
+type "%OUT%"
+popd
+exit /b !FAILED!
+
+:novs
+>> "%OUT%" echo [ERROR] Visual Studio C++ tools not found (vswhere)
+type "%OUT%"
+popd
+exit /b 2
+
+:record
+set "RC=%ERRORLEVEL%"
+if "%RC%"=="0" goto :recordpass
+>> "%OUT%" echo [FAIL] %~1 - exit code %RC%
+set "FAILED=1"
+exit /b 0
+:recordpass
+>> "%OUT%" echo [PASS] %~1
+exit /b 0

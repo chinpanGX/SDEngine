@@ -3,7 +3,7 @@
 # 終了コード: 0 = 成功またはドライラン、1 = 失敗、2 = 管理者権限が必要で実行していない。
 
 param(
-    [Parameter(Mandatory)][ValidateSet('msvc', 'rider', 'pix', 'graphics-tools')][string]$Item,
+    [Parameter(Mandatory)][ValidateSet('msvc', 'vs-dotnet', 'rider', 'pix', 'graphics-tools')][string]$Item,
     [switch]$Execute
 )
 
@@ -17,6 +17,11 @@ $plans = @{
         Admin = $true
         Description = 'Visual Studio Build Tools 2026 と「C++ によるデスクトップ開発」ワークロード（Windows SDK を含む）'
         Line = "winget install --id Microsoft.VisualStudio.BuildTools $wingetCommon --override `"--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended`""
+    }
+    'vs-dotnet' = @{
+        Admin = $true
+        Description = 'Visual Studio の「.NET デスクトップ開発」ワークロード（WPF。Editor を Visual Studio で開き、msbuild で C# をビルドするのに要る）'
+        Line = "& `"`${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe`" modify --installPath `"`$(& `"`${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe`" -latest -products * -property installationPath)`" --add Microsoft.VisualStudio.Workload.ManagedDesktop --passive --norestart"
     }
     'graphics-tools' = @{
         Admin = $true

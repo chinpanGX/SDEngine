@@ -38,6 +38,13 @@ if ($vsPath) {
     Add-Result 'MSBuild' 'MISSING' 'MSVC と同時に入る'
 }
 
+# Visual Studio の「.NET デスクトップ開発」ワークロード（WPF の Editor を Visual Studio で開く・ビルドするのに要る）
+if (Test-Path $vswhere) {
+    $managed = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Workload.ManagedDesktop -property installationPath 2>$null
+    if ($managed) { Add-Result 'VS .NET デスクトップ開発' 'OK' $managed }
+    else { Add-Result 'VS .NET デスクトップ開発' 'MISSING' 'ワークロードが無い。VS で Editor（WPF）を開けず、msbuild で C# をビルドできない（install.ps1 -Item vs-dotnet）' }
+}
+
 # Windows SDK
 $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Include'
 $sdks = @()

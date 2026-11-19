@@ -2,9 +2,9 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.1 案（2026-11-20） |
+| 版 | v0.2（2026-11-20） |
 | 対象 | リポジトリの土台（環境の E-7）で作る、ソリューションとプロジェクトの構成 |
-| 状態 | **案**。承認後に作る。作ったあとの変更は、このファイルを先に書き換える |
+| 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [草案/03_decisions.md](草案/03_decisions.md) の D-ENV、D-EDT-05。[草案/05_dev_environment.md](草案/05_dev_environment.md) の E-7。計画書 §3.1（レイヤ構成） |
 
 ## 1. 方針
@@ -39,8 +39,12 @@ Tests/
   Editor.Tests/               xUnit
   RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
 Build/                        出力。Git には入れない
-  bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK）を同じ場所に出す
+  bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。M0 で導入）を同じ場所に出す
+  lib/<Configuration>/        C++ の静的ライブラリ
+  tests/<Configuration>/      テストの exe と dll（Runtime.Tests.exe、Editor.Tests.dll）
   obj/<project>/              中間ファイル
+  test-results.txt            RunTests.bat の要約
+  test-log.txt                RunTests.bat の全ログ
 ```
 
 ## 3. 依存の向き
@@ -104,7 +108,7 @@ flowchart TD
 - 層ごとに**プリコンパイルヘッダ**（`pch.h`）を持つ。`d3d12.h` と標準ライブラリはここに集める
 - **ヘッダの規律:** `d3d12.h` を include するヘッダは RHI の内側に閉じ込める。公開ヘッダは前方宣言を使う
 - Unity ビルド（複数の .cpp をまとめる方式）は使わない。必要になってから測って入れる
-- 出力先は `Build/bin/$(Configuration)/`（共通）
+- 出力先は `Build/bin/`（exe）、`Build/lib/`（静的ライブラリ）、`Build/tests/`（テスト）。設定は `Cpp.Common.props`（C++）と `Directory.Build.props`（C#）
 
 **C#（`Directory.Build.props`、`Directory.Packages.props`）**
 
@@ -115,23 +119,30 @@ flowchart TD
 
 | 対象 | コマンド | 注意 |
 |---|---|---|
-| ソリューション全体 | `msbuild SDEngine.slnx`（`vcvars64.bat` のあと） | C++ と C# の両方をビルドできる |
-| C# だけ | `dotnet build Editor/Editor.Core` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
+| まとめてビルドとテスト | `Tests\RunTests.bat [Debug または Release]` | 内部でプロジェクトごとにビルドする。結果は `Build/test-results.txt` |
+| C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvars64.bat` のあと） | |
+| C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
+| ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=x64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
 
-- 環境の E-7 は「`msbuild` と `dotnet build` の両方が通る」と書いているが、`dotnet build` はソリューション全体に使えないので、**C# のプロジェクトに対してだけ**と読み替える。承認後に 05 を直す。
+- **RunTests.bat はソリューション全体ではなくプロジェクトごとにビルドする。** Visual Studio のワークロードに依存せず、AI が確実にビルドできるようにするため。
+- 全体のビルドと Visual Studio での編集には、ワークロードが要る（`check.ps1` で確認、`install.ps1 -Item vs-dotnet` で導入）。
 
 ## 6. IDE
 
 - **Visual Studio 2026 Community（18.12.1）** を使う。C++ と C# の両方をこの IDE で扱う。
-- `.slnx`（XML 形式のソリューション）は Visual Studio 2026 が標準で扱う。作るときに、`msbuild` で通ることを確かめる。通らなければ `.sln` にする。
+- `.slnx`（XML 形式のソリューション）は Visual Studio 2026 が標準で扱う。C++ のプロジェクトは `msbuild SDEngine.slnx` で読めることを確かめた（C# は上のワークロードが要る）。
 - 2 プロセス（Editor.exe と Runtime.exe）は、複数のスタートアッププロジェクトで同時にデバッグする。
 
 ## 7. 作ったあとの確認（環境の E-7 の確認）
 
-1. `msbuild SDEngine.slnx` が通る（空のプロジェクトで）
-2. `dotnet build Editor/Editor.Core` が通る
-3. Visual Studio でソリューションが開け、Runtime と Editor を同時に起動できる
-4. `Tests/RunTests.bat` が、doctest と xUnit の空のテストを 1 つずつ実行して通る
+結果は 2026-11-20 のもの。
+
+| # | 確認 | 結果 |
+|---|---|---|
+| 1 | `msbuild SDEngine.slnx` が通る | C++ は通る。C# は未確認（Visual Studio に「.NET デスクトップ開発」ワークロードが無く、SDK を解決できない） |
+| 2 | C# を `dotnet build` で通す（Editor.Core、Editor、Editor.Tests） | 通る |
+| 3 | Visual Studio でソリューションが開け、Runtime と Editor を同時に起動できる | **未確認**（ワークロードの導入後に人間が確かめる） |
+| 4 | `Tests\RunTests.bat` が、doctest と xUnit のテストを実行して通る（Debug と Release） | 通る。わざと壊すと、C++ と C# の両方が FAIL になり、終了コードが 1 になることも確かめた |
 
 ## 8. 未確定
 
@@ -139,6 +150,6 @@ flowchart TD
 |---|---|
 | Volume フレームワークをどの層に置くか | RenderPipeline。Scene 側の Volume コンポーネントとの境界は、M3 で Volume を作るときに決める |
 | 通信（メッセージ）の層 | Runtime.exe の中と Editor.Core に置く。大きくなったら `Editor.Ipc` を分ける |
-| C++ の PlatformToolset | Visual Studio 2026 の既定（v145 の想定）。作るときに確かめる |
+| C++ の PlatformToolset | v145（Visual Studio 2026）。確認済み |
 | 警告をエラーにするか | L0 の基準と合わせて決める |
 | 1 つの doctest exe か、ライブラリごとの exe か | 1 つ（プロジェクトが増えない）。リンクが遅くなったら分ける |

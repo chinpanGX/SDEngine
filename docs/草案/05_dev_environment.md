@@ -138,6 +138,9 @@ D-ENV-05 に従う: DirectX 系は NuGet、それ以外は git submodule。版�
 | PIX | | | |
 | Agility SDK | | | |
 | DXC | | | |
+| doctest（git submodule `External/doctest`） | v2.5.3 | 2026-11-20 | C++ の単体テスト |
+| xunit / xunit.runner.visualstudio / Microsoft.NET.Test.Sdk | 2.9.3 / 4.0.1 / 18.12.0 | 2026-11-20 | C# の単体テスト（`Directory.Packages.props`） |
+| Visual Studio「.NET デスクトップ開発」ワークロード | **未導入** | 2026-11-20 | WPF を Visual Studio で開き、msbuild で C# をビルドするのに要る（`install.ps1 -Item vs-dotnet`、管理者権限） |
 
 ## 7. 未確定
 

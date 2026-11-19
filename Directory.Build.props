@@ -1,0 +1,25 @@
+<Project>
+  <!-- 共通のビルド設定。構成は docs/project-structure.md。 -->
+  <PropertyGroup>
+    <SDRoot>$(MSBuildThisFileDirectory)</SDRoot>
+    <SDBuildDir>$(SDRoot)Build\</SDBuildDir>
+  </PropertyGroup>
+
+  <!-- C#（.csproj）。C++ の設定は Cpp.Common.props -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <!-- 出力は Build/ に集める（Runtime.exe と Editor.exe を同じフォルダに出す。D-ENV、Q-EDT-08） -->
+    <BaseIntermediateOutputPath>$(SDBuildDir)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <OutputPath>$(SDBuildDir)bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <AppendPlatformToOutputPath>false</AppendPlatformToOutputPath>
+  </PropertyGroup>
+</Project>

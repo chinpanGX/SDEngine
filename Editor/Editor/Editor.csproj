@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Editor.exe（WPF）。画面だけを持つ。Runtime.exe とはプロジェクトで参照せず、TCP/IP のメッセージでつなぐ（D-EDT-05） -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>SD.Editor</RootNamespace>
+    <AssemblyName>Editor</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />
+  </ItemGroup>
+</Project>

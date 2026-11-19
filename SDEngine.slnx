@@ -1,0 +1,24 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/Runtime/">
+    <Project Path="Runtime/Core/Core.vcxproj" />
+    <Project Path="Runtime/RHI/RHI.vcxproj" />
+    <Project Path="Runtime/RenderGraph/RenderGraph.vcxproj" />
+    <Project Path="Runtime/Asset/Asset.vcxproj" />
+    <Project Path="Runtime/Scene/Scene.vcxproj" />
+    <Project Path="Runtime/RenderPipeline/RenderPipeline.vcxproj" />
+    <Project Path="Runtime/Runtime/Runtime.vcxproj" />
+  </Folder>
+  <Folder Name="/Editor/">
+    <Project Path="Editor/Editor.Core/Editor.Core.csproj" />
+    <Project Path="Editor/Editor/Editor.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Runtime.Tests/Runtime.Tests.vcxproj" />
+    <Project Path="Tests/Editor.Tests/Editor.Tests.csproj" />
+  </Folder>
+</Solution>

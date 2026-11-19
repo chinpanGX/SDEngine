@@ -1,0 +1,8 @@
+<Window x:Class="SD.Editor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SDEngine Editor" Height="600" Width="960">
+    <Grid>
+        <TextBlock x:Name="InfoText" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Grid>
+</Window>
