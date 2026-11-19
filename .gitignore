@@ -161,3 +161,9 @@ $RECYCLE.BIN/
 .claude/settings.local.json
 .claude/worktrees/
 CLAUDE.local.md
+
+# ===== Obsidian（docs を wiki として開く）=====
+# 開いているタブなど個人の画面状態だけ除外する。共通設定はコミットする
+docs/.obsidian/workspace.json
+docs/.obsidian/workspaces.json
+docs/.obsidian/cache
