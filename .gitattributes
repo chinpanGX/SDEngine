@@ -1,0 +1,53 @@
+# 改行は .editorconfig に合わせる。既定はリポジトリ内 LF、作業ツリーも LF
+* text=auto eol=lf
+
+# Windows のツールが CRLF を要求するもの
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.sln  text eol=crlf
+*.slnx text eol=crlf
+*.vcxproj         text eol=crlf
+*.vcxproj.filters text eol=crlf
+*.props           text eol=crlf
+*.targets         text eol=crlf
+
+# テキスト（明示）
+*.cpp  text diff=cpp
+*.c    text diff=cpp
+*.h    text diff=cpp
+*.hpp  text diff=cpp
+*.inl  text diff=cpp
+*.hlsl  text
+*.hlsli text
+*.cs    text diff=csharp
+*.csproj text
+*.xaml  text
+*.json  text
+*.meta  text
+*.md    text diff=markdown
+*.yml   text
+*.yaml  text
+*.ps1   text
+
+# バイナリ（改行変換も差分もしない）
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.dds  binary
+*.hdr  binary
+*.exr  binary
+*.ktx2 binary
+*.glb  binary
+*.vrm  binary
+*.fbx  binary
+*.ico  binary
+*.ttf  binary
+*.otf  binary
+*.dll  binary
+*.lib  binary
+*.exe  binary
+*.cso  binary
+*.dxil binary
+
+# GitHub の言語統計から外部ライブラリを除く
+External/** linguist-vendored
