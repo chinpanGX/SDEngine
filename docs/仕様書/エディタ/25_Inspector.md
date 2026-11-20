@@ -48,9 +48,8 @@
 前後の関係:
 
 - 「Add Component」（FR-INS-04）は Volume に依存しない。Volume のコアと Inspector のあとに作る要件（未確認事項 U-02）には入らない。
-- 「Volume の Inspector」（FR-INS-06）は、Volume のコア（FR-VOL-01）のあとに作る。
-- 「Material（Lit）の Inspector」（FR-INS-08）と「Render Pipeline Asset の Inspector」（FR-INS-09）を、「空、時刻、SH9」より前に作るか後に作るかは決めていない（[01 の未確定事項](../../未確定事項/基盤/01_概要と範囲.md) P-01-01）。
-- 「Color Curves 用カーブエディタ」（FR-INS-10）は、カラーグレーディング（FR-PP-04）と一緒に作る。
+- 「Volume の Inspector」（FR-INS-06）は、Volume のコア（FR-VOL-01）に依存する。
+- 「Color Curves 用カーブエディタ」（FR-INS-10）は、カラーグレーディング（FR-PP-04）の Color Curves で使う。
 
 ## 3. 決定事項
 

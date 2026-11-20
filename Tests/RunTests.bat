@@ -6,9 +6,9 @@ rem Output:  Build\test-results.txt (summary, one text file), Build\test-log.txt
 rem Exit:    0 = all passed, 1 = something failed, 2 = build environment not found
 rem
 rem Scope (docs/development-rules.md, section 4):
-rem   L0 build       ... implemented (Debug Layer "0 errors" check starts at M0)
+rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with the D3D12 init, FR-RHI-01)
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
-rem   L2 image tests ... NOT implemented yet (M1-02). Reported as SKIP.
+rem   L2 image tests ... NOT implemented yet (headless image test CLI, FR-TST-01). Reported as SKIP.
 rem
 rem msbuild needs vcvars64.bat. dotnet build cannot build .vcxproj, so projects are
 rem built one by one instead of building the whole solution.
@@ -79,7 +79,7 @@ set "FAILED=1"
 :csdone
 
 rem ---- L2 image tests ----
->> "%OUT%" echo [SKIP] L2 headless image tests - not implemented yet (M1-02)
+>> "%OUT%" echo [SKIP] L2 headless image tests - not implemented yet (FR-TST-01)
 
 >> "%OUT%" echo.
 if not "!FAILED!"=="0" goto :resultfail

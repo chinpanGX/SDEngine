@@ -41,7 +41,7 @@ $plans = @{
     }
     'pix' = @{
         Admin = $false
-        Description = 'Microsoft PIX（任意。M3 まで）'
+        Description = 'Microsoft PIX（任意。実装を始める前）'
         Line = "winget install --id Microsoft.PIX $wingetCommon"
     }
 }

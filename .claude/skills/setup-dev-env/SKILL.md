@@ -24,7 +24,7 @@ disable-model-invocation: true
 
 ## 範囲外
 
-- DXR 1.1 と Agility SDK の版は、M0 のプログラムができるまで確かめられない（05 の §5 の 8、9）。
+- DXR 1.1 と Agility SDK の版は、D3D12 の初期化（FR-RHI-01）のプログラムができるまで確かめられない（05 の §5 の 8、9）。
 - NuGet と git submodule の導入と `.sln` の作成は、リポジトリの土台を作るタスク（05 の E-7）で行う。
 
 ## 注意

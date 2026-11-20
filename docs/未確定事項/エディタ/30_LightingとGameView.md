@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 対象 | [仕様書\30_LightingとGameView.md](../../仕様書/エディタ/30_LightingとGameView.md) |
+| 対象 | [仕様書/30_LightingとGameView.md](../../仕様書/エディタ/30_LightingとGameView.md) |
 | 作成日 | 2026-11-20 |
 | 注意 | 「案」は、参考の下書き（`docs\notes\B_acceptance_criteria.md`）の提案で、決定ではない。利用者が決めるまで、仕様書には書かない |
 
@@ -26,10 +26,10 @@
 
 ### N-30-03 Lighting ウィンドウの値の一致の判定方法と、Lighting ウィンドウができるまでの環境設定の置き場所
 
-- 論点: (1) FR-LGT-02、03 の「表示の値が一致する」を、ViewModel の値の比較で判定するか、UI 自動化で行うか。(2) Environment の項目（Sun Source、Environment Intensity、Reflection Intensity）は、空と太陽が「空、時刻、SH9」で入る（FR-RND-05、FR-TOD）ので、Surface Cache GI より前から使われるはずだが、Lighting ウィンドウは Surface Cache GI と一緒に作る。Lighting ウィンドウができるまで、これらをどこで設定するか（Volume のオーバーライド、Time Of Day の Sun Source、など）が決まっていない。
-- 選択肢: (1) B の案: 値の取得を ViewModel テストで確かめ、UI 自動化は要素の存在だけ。(2) Lighting ウィンドウを Surface Cache GI と一緒に作るまま / 「空、時刻、SH9」に合わせて先に作る / Lighting ウィンドウができるまでは別の場所。
+- 論点: (1) FR-LGT-02、03 の「表示の値が一致する」を、ViewModel の値の比較で判定するか、UI 自動化で行うか。(2) Environment の項目（Sun Source、Environment Intensity、Reflection Intensity）は、大気散乱の空と環境光（FR-RND-05）と Time Of Day（FR-TOD）で使われるはずだが、Lighting ウィンドウは Surface Cache GI のあとに作る（Realtime GI と Active Override が Surface Cache GI を要る）。Lighting ウィンドウができるまで、これらをどこで設定するか（Volume のオーバーライド、Time Of Day の Sun Source、など）が決まっていない。
+- 選択肢: (1) B の案: 値の取得を ViewModel テストで確かめ、UI 自動化は要素の存在だけ。(2) Lighting ウィンドウを Surface Cache GI のあとに作るまま / Environment（FR-LGT-01）だけを、大気散乱の空と環境光（FR-RND-05）のあとに先に作る / Lighting ウィンドウができるまでは別の場所。
 - 推奨: (1) は B の案。(2) はなし。
-- なぜ未確定か: (1) UI 自動化の範囲が未決。(2) 決定が無く、01 は Lighting ウィンドウを Surface Cache GI と同じ所に置くだけ。矛盾とは断定できないので、確認事項として置く。
+- なぜ未確定か: (1) UI 自動化の範囲が未決。(2) 決定が無く、01 は Lighting ウィンドウを Surface Cache GI と同じ節に置くだけ。矛盾とは断定できないので、確認事項として置く。
 - 決まったら入る場所: 仕様書 30 の FR-LGT-01〜03 の受け入れ条件。作る順番が変わるなら [実装計画](../../実装計画.md)。
 
 ## 食い違い
@@ -39,9 +39,3 @@
 - 食い違う記述: 01 の FR-GV-01 は「メインカメラの出力」。02 の S-12 には、`Camera [Main Camera v]` のドロップダウンがあり、複数のカメラから選べるように見える。
 - 扱い: どちらかに決めず、仕様書には 01 の本文（メインカメラの出力）と S-12 の図の両方をそのまま載せた。ドロップダウンの選択肢（メインカメラのみか、複数のカメラか）は、決められていない。
 - 決まったら入る場所: 仕様書 30 の FR-GV-01 と S-12。
-
-### K-30-02 U-01 の記録の状態
-
-- 食い違う記述: 依頼文は、U-01（「PBR ライティングと影」と「空、時刻、SH9」の分割と順序）を「反映済みの決定」としている。しかし、未確認事項.md の U-01 は「- [ ] 決めた」のままで、答えの記録が無い。
-- 扱い: 依頼文の指示に従った。この仕様書の項目（Game View、Lighting ウィンドウ）への直接の影響は、読んだ範囲では無い。
-- 決まったら入る場所: 未確認事項 U-01 に答えが記録されたあと、確認のみ。

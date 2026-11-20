@@ -14,11 +14,11 @@ $build = [Environment]::OSVersion.Version.Build
 if ($build -ge 22000) { Add-Result 'Windows 11' 'OK' "build $build" }
 else { Add-Result 'Windows 11' 'MISSING' "build $build（22000 以上が必要）" }
 
-# GPU（DXR 1.1 の対応は M0 のログで確かめる）
+# GPU（DXR 1.1 の対応は、D3D12 の初期化（FR-RHI-01）のログで確かめる）
 $gpus = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
 if ($gpus) {
     $gpuText = ($gpus | ForEach-Object { "$($_.Name) (driver $($_.DriverVersion))" }) -join '; '
-    Add-Result 'GPU' 'INFO' "$gpuText。DXR 1.1 は M0 で確認" $false
+    Add-Result 'GPU' 'INFO' "$gpuText。DXR 1.1 は D3D12 の初期化（FR-RHI-01）で確認" $false
 } else { Add-Result 'GPU' 'CHECK' 'GPU を取得できない' }
 
 # MSVC Build Tools（vswhere で探す）
@@ -112,7 +112,7 @@ if ($rulesLink -and $rulesLink.LinkType -eq 'Junction' -and (Test-Path $rulesRea
 # PIX（任意）
 $pix = Get-ChildItem 'C:\Program Files\Microsoft PIX' -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($pix) { Add-Result 'PIX（任意）' 'OK' $pix.FullName $false }
-else { Add-Result 'PIX（任意）' 'CHECK' '未導入。M3 までに入れる（install.ps1 -Item pix）' $false }
+else { Add-Result 'PIX（任意）' 'CHECK' '未導入。実装を始める前に入れる（install.ps1 -Item pix）' $false }
 
 # 管理者権限（install.ps1 の判断用）
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)

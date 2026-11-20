@@ -109,7 +109,7 @@ Profile の例（D-VOL-07）:
 |---|---|---|---|
 | D-SCOPE-02 | Unity の Global / Local Volume を同じクラス名・同じブレンド式で再現し、ポストプロセスなどを Volume で付け替えられるようにする。Unity で作った設定値の感覚をそのまま使える | 11-18 | 03 §2 |
 | D-PH-04 | Volume のコアと Inspector は「PBR ライティングと影」より前に作る。早く見た目に到達するため。変更しない（2026-11-20 に確認） | 11-18 | 03 §14、未確認事項「確認済み」 |
-| Q-PLC-04 | Tag と Layer の扱い: Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。推奨案の採用（06 §3.2）。期限は「エディタの土台」（Inspector）、Volume のコア（FR-VOL-01） | 11-20 | 04 §4、06 §3.2 |
+| Q-PLC-04 | Tag と Layer の扱い: Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。推奨案の採用（06 §3.2）。「エディタの土台」の Inspector と、Volume のコア（FR-VOL-01）がこれを使う | 11-20 | 04 §4、06 §3.2 |
 | D-DBG-05 | Volume パネルは、各 Volume の重みとブレンド後の値を示す（本文は [29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)） | 11-19 | 03 §13 |
 | D-ENG-10 | Scene と Profile は JSON。ファイル監視で Profile をホットリロードする（本文は [10_RHI.md](10_RHI.md)、[26_Project.md](../エディタ/26_Project.md)） | 11-18 | 03 §4 |
 | D-TST-05 | `test_volume_blend`: Global と Local の重なり、priority、blendDistance（本文は [40_検証.md](../品質/40_検証.md)） | 11-18 | 03 §15 |
