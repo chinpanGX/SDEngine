@@ -39,6 +39,11 @@
 *.ktx2 binary
 *.glb  binary
 *.vrm  binary
+*.vrma binary
+# 配布されたままのバイト列を変えない（glTF は JSON だが、改行の変換をしない）
+*.gltf binary
+*.bin  binary
+*.bvh  binary
 *.fbx  binary
 *.ico  binary
 *.ttf  binary
