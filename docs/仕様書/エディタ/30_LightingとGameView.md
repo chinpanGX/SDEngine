@@ -98,6 +98,7 @@ Game View は M4。Lighting ウィンドウは M6。
 
 - メインカメラの出力を、ポストプロセス込みで出す。Camera、Aspect、Res（解像度）、Stats（FR-GV-01）。
 - Game View は最終の見た目を確かめる画面として使う。再生中（FR-TIME-02）の動きもここで見られる。
+- 再生中で、Game View にフォーカスがあるときは、キーでモーションを替え、右ドラッグとホイールでカメラを動かせる（D-PLAY-01、D-PLAY-02。[31_再生中の入力とカメラ](31_再生中の入力とカメラ.md)）。02 の S-12 には、この操作は描かれていない。
 
 ### S-13 Lighting ウィンドウ
 
@@ -137,6 +138,7 @@ Game View は M4。Lighting ウィンドウは M6。
 - [15_SurfaceCacheGI](../描画/15_SurfaceCacheGI.md): Surface Cache の状態と統計（Hash Occupancy、パッチ数、パスの時間、Reset Cache）。
 - [17_アニメーションと時刻](../キャラクター/17_アニメーションと時刻.md): Sun Source（Time Of Day が向きを変える Directional Light）、再生（Game View で動きを見る）。
 - [22_エディタ共通](22_エディタ共通.md): ウィンドウ、ドッキング。
+- [31_再生中の入力とカメラ](31_再生中の入力とカメラ.md): 再生中で、Game View にフォーカスがあるときのキーとマウスの入力、再生中のカメラ（FR-PLAY-01〜03）。
 - [23_SceneView](23_SceneView.md): ビューの埋め込み方式（Q-VP-07）、スワップチェーン、Stats の描画。
 - [25_Inspector](25_Inspector.md): 「Edit in Inspector」で選ぶ Volume の Inspector。
 - [29_RenderingDebugger](29_RenderingDebugger.md): FR-LGT-02 の「Rendering Debugger を開くボタン」、表示の値の一致。
