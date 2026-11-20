@@ -1,0 +1,12 @@
+# C++ の整形。規約は docs/rules/coding-style.md
+BasedOnStyle: Microsoft
+Language: Cpp
+Standard: c++20
+IndentWidth: 4
+ColumnLimit: 120
+PointerAlignment: Left
+# pch.h を先頭に置く規則があるので、include の並べ替えはしない
+SortIncludes: Never
+# 名前空間の中もインデントする（C# と同じ見た目。土台のコードがそうなっている）
+NamespaceIndentation: All
+FixNamespaceComments: false

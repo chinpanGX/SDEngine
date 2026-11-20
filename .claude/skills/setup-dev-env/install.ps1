@@ -3,7 +3,7 @@
 # 終了コード: 0 = 成功またはドライラン、1 = 失敗、2 = 管理者権限が必要で実行していない。
 
 param(
-    [Parameter(Mandatory)][ValidateSet('msvc', 'vs-dotnet', 'rider', 'pix', 'graphics-tools')][string]$Item,
+    [Parameter(Mandatory)][ValidateSet('msvc', 'vs-dotnet', 'rules-link', 'rider', 'pix', 'graphics-tools')][string]$Item,
     [switch]$Execute
 )
 
@@ -12,7 +12,13 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 
 # 項目ごとの定義: 実行する行（人間にそのまま渡せる 1 行）、管理者権限が要るか
 $wingetCommon = '--exact --accept-package-agreements --accept-source-agreements'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $plans = @{
+    'rules-link' = @{
+        Admin = $false
+        Description = '.claude/rules を docs/rules へのジャンクションにする（ルールの実体は docs/rules。管理者権限は不要。git は追跡しない）'
+        Line = "New-Item -ItemType Junction -Path `"$repoRoot\.claude\rules`" -Target `"$repoRoot\docs\rules`""
+    }
     'msvc' = @{
         Admin = $true
         Description = 'Visual Studio Build Tools 2026 と「C++ によるデスクトップ開発」ワークロード（Windows SDK を含む）'

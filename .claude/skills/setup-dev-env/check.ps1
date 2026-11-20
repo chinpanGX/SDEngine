@@ -96,6 +96,19 @@ else { Add-Result 'Rider（使わない）' 'INFO' '入っていない（不要�
 if (Test-Path (Join-Path $env:SystemRoot 'System32\d3d12sdklayers.dll')) { Add-Result 'Graphics Tools（Debug Layer）' 'OK' 'd3d12sdklayers.dll がある' }
 else { Add-Result 'Graphics Tools（Debug Layer）' 'MISSING' 'd3d12sdklayers.dll が無い（install.ps1 -Item graphics-tools）' }
 
+# ルールのジャンクション（.claude/rules -> docs/rules）。無いと Claude Code にルールが読まれない
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+$rulesLink = Get-Item (Join-Path $repoRoot '.claude\rules') -Force -ErrorAction SilentlyContinue
+$rulesReal = Join-Path $repoRoot 'docs\rules'
+if ($rulesLink -and $rulesLink.LinkType -eq 'Junction' -and (Test-Path $rulesReal) -and
+    (@($rulesLink.Target)[0] -replace '[\\/]+$', '') -ieq $rulesReal) {
+    Add-Result 'ルールのリンク（.claude/rules）' 'OK' "docs/rules へのジャンクション"
+} elseif ($rulesLink) {
+    Add-Result 'ルールのリンク（.claude/rules）' 'MISSING' "あるが docs/rules へのジャンクションではない（LinkType=$($rulesLink.LinkType)）。消して install.ps1 -Item rules-link"
+} else {
+    Add-Result 'ルールのリンク（.claude/rules）' 'MISSING' '無い。ルールが Claude Code に読まれない（install.ps1 -Item rules-link）'
+}
+
 # PIX（任意）
 $pix = Get-ChildItem 'C:\Program Files\Microsoft PIX' -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($pix) { Add-Result 'PIX（任意）' 'OK' $pix.FullName $false }

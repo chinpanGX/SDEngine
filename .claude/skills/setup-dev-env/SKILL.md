@@ -15,9 +15,9 @@ disable-model-invocation: true
    表で `OK` / `MISSING` / `CHECK` / `INFO` が出る。終了コードは、必須項目が `MISSING` なら 1、全部そろっていれば 0。
 2. **不足があれば、何を入れるかをユーザーに伝えて、承認を得る。** 承認なしで入れない。インストールはシステムを変更する。
 3. **承認された項目だけ入れる。**
-   `pwsh -NoProfile -File .claude/skills/setup-dev-env/install.ps1 -Item <msvc|rider|pix|graphics-tools>`
+   `pwsh -NoProfile -File .claude/skills/setup-dev-env/install.ps1 -Item <msvc|vs-dotnet|rules-link|rider|pix|graphics-tools>`
    - `-Execute` を付けないと、実行する内容を表示するだけ（ドライラン）。まずドライランを見せ、承認後に `-Execute` を付けて実行する。
-   - **管理者権限が要る項目（`msvc`、`graphics-tools`）**: 今のシェルが管理者でなければ、スクリプトは実行せず「管理者の PowerShell で次の 1 行を実行してください」と出して終了する（終了コード 2）。その行をユーザーに渡し、実行後にもう一度確認に戻る。UAC やインストーラを勝手に回避しない。
+   - **管理者権限が要る項目（`msvc`、`vs-dotnet`、`graphics-tools`）**: 今のシェルが管理者でなければ、スクリプトは実行せず「管理者の PowerShell で次の 1 行を実行してください」と出して終了する（終了コード 2）。その行をユーザーに渡し、実行後にもう一度確認に戻る。UAC やインストーラを勝手に回避しない。
    - GPU ドライバの更新、Rider のサインインは人間の操作。スクリプトは扱わない。
 4. **もう一度確認する。** 全部 `OK` になるまで繰り返す。
 5. **記録する。** 入れた版と日付を `docs/草案/05_dev_environment.md` の §6 に書く。

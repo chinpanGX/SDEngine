@@ -167,3 +167,7 @@ CLAUDE.local.md
 docs/.obsidian/workspace.json
 docs/.obsidian/workspaces.json
 docs/.obsidian/cache
+
+# ===== ルール（実体は docs/rules/。.claude/rules はそこへのジャンクション）=====
+# git がジャンクション越しに二重に追跡しないよう、ジャンクションを無視する。作成は install.ps1 -Item rules-link
+.claude/rules
