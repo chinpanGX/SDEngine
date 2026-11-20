@@ -3,8 +3,8 @@
 | 項目 | 内容 |
 |---|---|
 | 対象 | Unity の Global / Local Volume を再現する Volume フレームワーク（`Volume`、`VolumeProfile`、`VolumeComponent`、`VolumeParameter<T>`、`VolumeManager`、`VolumeStack`）、ブレンド、Profile の保存 |
-| 状態 | 一部未確定（[未確定事項](../../未確定事項/描画/13_Volume.md)） |
-| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
+| 状態 | 確定（[未確定事項](../../未確定事項/描画/13_Volume.md) の項目は、2026-11-21 にすべて決めた） |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
 | 作成日 | 2026-11-20 |
 | 出典 | [01_requirements.md](../../草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../草案/未確認事項.md) U-02 |
 
@@ -36,9 +36,9 @@
 
 | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
 | --- | --- | --- | --- | --- | --- |
-| Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere） | 必須 | 確定: CPU テスト: Global と Local の重なり、priority、weight、blendDistance、override の有無（誤差 ≤ 1e-5） | 01 §5、D-VOL-01〜06 | FR-VOL-01 |
-| Volume Profile の保存と読み込み | Profile の保存と読み込み（JSON、D-VOL-07） | 必須 | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07 | FR-VOL-02 |
-| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種 | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。**未確定:** 「Add Override に出て」の判定手段と、ダミー 2 種の中身（[X-13-04](../../未確定事項/描画/13_Volume.md)） | 01 §5、D-VOL-10 | FR-VOL-03 |
+| Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere） | 必須 | 確定: CPU テスト: Global と Local の重なり、priority（同じ priority は登録順）、weight、blendDistance（カメラの位置から測る）、override の有無、カメラの Volume Mask と Volume の Layer による絞り込み、有効チェックを外した Volume が効かないこと（誤差 ≤ 1e-5。§3.2） | 01 §5、D-VOL-01〜06、未確定事項 X-13-01、X-13-02 の推奨（2026-11-21、利用者の決定） | FR-VOL-01 |
+| Volume Profile の保存と読み込み | Profile の保存と読み込み（JSON、D-VOL-07）。拡張子は `.volumeprofile`。編集はメモリ上の Profile に入れ、ファイルに書くのは保存の操作（Ctrl+S）のとき。GUID は `.meta` だけに持ち、表記はハイフンなし、小文字の 16 進数 32 桁（§3.2） | 必須 | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07、未確定事項 X-13-05、X-25-07 の推奨（2026-11-21、利用者の決定） | FR-VOL-02 |
+| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種 | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。ViewModel テストで、Add Override の候補一覧にダミー 2 種が含まれる。追加 → 値の編集 → 保存 → 読み込みの往復で、値が完全一致する。ダミー 2 種で、D-VOL-02 の型（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve）をすべて使う。Add Override のメニューに出ることは、UI 自動化（FlaUI。`Tests/Editor.UiTests/`、L2。画素は比べない）で確かめる | 01 §5、D-VOL-10、未確定事項 X-13-04 の推奨（2026-11-21、利用者の決定）。UI 自動化の道具は FlaUI | FR-VOL-03 |
 | 無効な効果のパス省略 | 効果が 0 のコンポーネント（`IsActive()` が false）は、そのパスごと飛ばす | 必須 | 確定: 該当パスが RenderGraph に入らないことを確かめる | 01 §5、D-VOL-08 | FR-VOL-04 |
 
 Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspector.md)）、Volume のデバッグ表示は FR-DBG-06（[29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)）、Local Volume の形状とブレンド距離のギズモは FR-SV-07（[23_SceneView.md](../エディタ/23_SceneView.md)）、Volume の作成メニューは FR-HIE-03（[24_Hierarchy.md](../エディタ/24_Hierarchy.md)）。
@@ -86,8 +86,8 @@ Profile の例（D-VOL-07）:
 
 ```json
 {
+  "schemaVersion": 1,
   "type": "VolumeProfile",
-  "guid": "6f1c2a9e-...",
   "components": [
     { "type": "Tonemapping", "active": true,
       "params": { "mode": { "override": true, "value": "ACES2" } } },
@@ -102,15 +102,41 @@ Profile の例（D-VOL-07）:
 }
 ```
 
-この JSON は例（D-VOL-07 の「下の例」）。ファイルの細目（拡張子、`guid` の置き場所、enum と Color の表記）が確定かどうかは [X-13-05](../../未確定事項/描画/13_Volume.md)。
+この JSON は例（D-VOL-07 の「下の例」）。03 の例は本体に `guid` を持つが、D-ENG-10 に従い本体には持たない（§3.2。この例では `guid` を消し、`schemaVersion` を足した）。ファイルの細目は §3.2。
 
-### 3.2 関連する決定
+ブレンドのコードの読み方（§3.2 の決定による）:
+
+- `enabled` は、コンポーネントの有効チェック（Inspector のヘッダのチェック。全コンポーネント共通。FR-INS-02）。
+- 「対象の Volume」は、カメラの Volume Mask に、Volume のエンティティの Layer が含まれるもの。
+- 「形状までの最短距離」は、カメラの位置から測る。Stack はカメラごとに持つ。
+- 「priority の昇順」は安定ソートで、同じ priority は登録順（Volume が有効になった順）を保つ。
+
+### 3.2 未確定事項の決定（2026-11-21）
+
+| 項目 | 決定 | 理由・根拠 | 日付 | 出典 |
+|---|---|---|---|---|
+| `enabled` の出どころ | D-VOL-03 の `enabled` は、コンポーネントの有効チェック（Inspector のヘッダのチェック。全コンポーネント共通）を指す。`Volume` に別のフィールドは足さない | コンポーネントの折りたたみヘッダ（FR-INS-02）に有効チェックがある。Unity の Behaviour.enabled と同じ | 11-21 | 未確定事項 X-13-01 の推奨（2026-11-21、利用者の決定） |
+| LayerMask の置き場所 | カメラに Volume Mask（LayerMask。既定は全 Layer）を足し、Volume はそのエンティティの Layer で絞る。`Volume` のフィールド（D-VOL-05）には足さない | Q-PLC-04（Layer は Volume の LayerMask に使う）を正とし、Unity の URP のカメラの Volume Mask と同じ形にする（D-SCOPE-02、D-CNV-06） | 11-21 | 未確定事項 X-13-01 の推奨（2026-11-21、利用者の決定） |
+| ブレンドの距離の基準点 | カメラの位置から測る。Stack はカメラごとに持つ。別に指定できるトリガー（Unity の Volume Trigger）は作らない | Unity の既定はカメラ自身（D-SCOPE-02）。FR-DBG-06 はカメラを選ぶと影響する Volume を出す | 11-21 | 未確定事項 X-13-02 の推奨（2026-11-21、利用者の決定） |
+| 同じ priority の順序 | 安定ソートで、Volume が有効になった順（登録順）を保つ。シーンを読み込んだときは、シーンファイルの並び順で登録する | Unity の VolumeManager と同じ。決定的になり、CPU テストの期待値が作れる | 11-21 | 未確定事項 X-13-02 の推奨（2026-11-21、利用者の決定） |
+| Default Profile の置き場所 | Render Pipeline Asset（FR-INS-09、S-10）に Default Volume Profile のフィールドを持たせる | Project Settings は作らない（D-SCOPE-13）。Unity 6 でも URP の設定側が持つ | 11-21 | 未確定事項 X-13-03 の推奨（2026-11-21、利用者の決定） |
+| Default Profile の中身 | Exposure と Tonemapping（PBR Neutral）だけを入れる | 物理単位のライト（D-CNV-04）では、露出が無いと白く飛ぶ。PBR Neutral はセルルックの色を崩しにくい（D-PP-06） | 11-21 | 未確定事項 X-13-03 の推奨（2026-11-21、利用者の決定） |
+| Profile の拡張子 | `.volumeprofile` | DX12_Engine_Plan.md §6.2 の表記に揃える | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| Profile の GUID の置き場所 | GUID は `.meta` だけに持ち、Profile の JSON 本体には持たない（D-VOL-07 の例の `guid` を消す）。`.meta` ができるまではパスで指す（D-VOL-11） | D-ENG-10〜13 を正とする | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| GUID の表記 | ハイフンなし、小文字の 16 進数 32 桁（Unity と同じ）。Profile の JSON がほかのアセットを GUID で指すときも同じ表記。D-VOL-07 の `"6f1c2a9e-..."` のハイフン区切りは例で、表記を決めたものではない | D-ENG-11（D-VOL-07 より新しい）。本文は [02_規約.md](../基盤/02_規約.md) の「GUID の表記」と [26_Project.md](../エディタ/26_Project.md) | 11-21 | 未確定事項 P-02-04、X-26-06 の推奨（2026-11-21、利用者の決定） |
+| Profile をファイルに書く時期 | 編集はメモリ上の Profile に入れ、Profile に未保存マーク（*）を付ける。ファイルに書くのは保存の操作（Ctrl+S）のときで、シーンと一緒に、未保存のアセットもすべて書く。Undo はメモリ上の編集を戻す。終了時の保存確認（FR-EDT-09）には未保存のアセットも含める。D-VOL-07 の「別シーンにも反映される」は、保存したあとのファイルが共有されるという意味に読む | D-SCOPE-11 の「自動保存は作らない」と合う。本文は [25_Inspector.md](../エディタ/25_Inspector.md) 3.4 節 | 11-21 | 未確定事項 X-25-07 の推奨（2026-11-21、利用者の決定） |
+| enum の表記 | enum はメンバー名の文字列で保存する（例 `"ACES2"`）。表示名（「ACES 2.0」）とは分ける | D-VOL-07 の例に合う。数値より、メンバーの並び替えに強い | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| Color の形式 | リニアの float 4 つ `[r, g, b, a]`。HDR では 1 を超えてよい。Inspector の表示は sRGB に変換する | D-VOL-02（HDR の指定がある）。ライティングはリニアで計算する（D-CNV-03） | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| Curve の保存形式 | キーの配列 `[{ "time", "value", "inTangent", "outTangent" }]` と、前後の繰り返しの方式（`preWrap`、`postWrap`）。Unity の AnimationCurve のキーに合わせる（weighted は持たない） | D-CNV-06、D-SCOPE-02 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| Profile の schemaVersion | Profile の JSON の先頭に `schemaVersion`（整数）を持つ。シーン JSON と同じ扱い | U-11 の決定 3 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+
+### 3.3 関連する決定
 
 | ID | 決定 | 日付 | 出典 |
 |---|---|---|---|
 | D-SCOPE-02 | Unity の Global / Local Volume を同じクラス名・同じブレンド式で再現し、ポストプロセスなどを Volume で付け替えられるようにする。Unity で作った設定値の感覚をそのまま使える | 11-18 | 03 §2 |
 | D-PH-04 | Volume のコアと Inspector は「PBR ライティングと影」より前に作る。早く見た目に到達するため。変更しない（2026-11-20 に確認） | 11-18 | 03 §14、未確認事項「確認済み」 |
-| Q-PLC-04 | Tag と Layer の扱い: Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。推奨案の採用（06 §3.2）。「エディタの土台」の Inspector と、Volume のコア（FR-VOL-01）がこれを使う | 11-20 | 04 §4、06 §3.2 |
+| Q-PLC-04 | Tag と Layer の扱い: Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。推奨案の採用（06 §3.2）。「エディタの土台」の Inspector と、Volume のコア（FR-VOL-01）がこれを使う。LayerMask は、カメラの Volume Mask として持つ（§3.2） | 11-20 | 04 §4、06 §3.2 |
 | D-DBG-05 | Volume パネルは、各 Volume の重みとブレンド後の値を示す（本文は [29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)） | 11-19 | 03 §13 |
 | D-ENG-10 | Scene と Profile は JSON。ファイル監視で Profile をホットリロードする（本文は [10_RHI.md](10_RHI.md)、[26_Project.md](../エディタ/26_Project.md)） | 11-18 | 03 §4 |
 | D-TST-05 | `test_volume_blend`: Global と Local の重なり、priority、blendDistance（本文は [40_検証.md](../品質/40_検証.md)） | 11-18 | 03 §15 |

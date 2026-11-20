@@ -1,0 +1,29 @@
+<Project>
+  <!-- C++ の NuGet（DirectX 系。D-ENV-05）の版と場所。Cpp.Common.props が読み込む。
+       版を変えるときは、Runtime/Runtime/packages.config と Tests/Runtime.Tests/packages.config も合わせる。
+       復元先は packages/（NuGet.config）。Visual Studio はビルドの前に復元する。コマンドラインは Tests\RunTests.bat が復元する。 -->
+  <PropertyGroup>
+    <SDPackagesDir>$(SDRoot)packages\</SDPackagesDir>
+    <SDPkgAgility>$(SDPackagesDir)Microsoft.Direct3D.D3D12.1.620.2\</SDPkgAgility>
+    <SDPkgDxc>$(SDPackagesDir)Microsoft.Direct3D.DXC.1.9.2609.5\</SDPkgDxc>
+    <SDPkgDirectXTex>$(SDPackagesDir)directxtex_desktop_win10.2026.5.8.1\</SDPkgDirectXTex>
+    <SDPkgWinPix>$(SDPackagesDir)WinPixEventRuntime.1.0.240308001\</SDPkgWinPix>
+    <!-- Agility SDK の dll は、exe の隣の D3D12\ に置く（D-ENG-02 の D3D12SDKPath と同じ） -->
+    <Microsoft_Direct3D_D3D12_D3D12SDKPath>.\D3D12\</Microsoft_Direct3D_D3D12_D3D12SDKPath>
+    <Microsoft_Direct3D_DXC_CopyLocation>.\</Microsoft_Direct3D_DXC_CopyLocation>
+  </PropertyGroup>
+
+  <!-- ヘッダは、静的ライブラリを含むすべての C++ プロジェクトから見えるようにする。
+       Agility SDK の d3d12.h を Windows SDK のものより先に見つけさせる。 -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(SDPkgAgility)build\native\include;$(SDPkgAgility)build\native\include\d3dx12;$(SDPkgDxc)build\native\include;$(SDPkgDirectXTex)include;$(SDPkgWinPix)Include\WinPixEventRuntime;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- 復元していないと、ヘッダが見つからないという分かりにくいエラーになるので、先に止める -->
+  <Target Name="SDCheckPackagesRestored" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(SDPkgAgility)build\native\include\d3d12.h') Or !Exists('$(SDPkgDxc)build\native\include\dxcapi.h') Or !Exists('$(SDPkgDirectXTex)include\DirectXTex.h') Or !Exists('$(SDPkgWinPix)Include\WinPixEventRuntime\pix3.h')"
+           Text="C++ の NuGet パッケージが packages/ に無い。Tests\RunTests.bat を実行するか、Visual Studio で「NuGet パッケージの復元」を行う。" />
+  </Target>
+</Project>

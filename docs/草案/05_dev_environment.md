@@ -27,8 +27,8 @@
 | Visual Studio（MSVC を含む） | C++ のビルド（`cl`、`msbuild`、`.vcxproj`）と IDE（D-ENV-02） | Visual Studio 2026 Community（18.12.1）が `C:\Program Files\Microsoft Visual Studio\18\Community` にある。`cl` と `msbuild` は通常のシェルの PATH には出ない（開発者用 PowerShell か `vcvars64.bat` が要る） | 済 |
 | Rider | 使わない（D-ENV-02 を 11-20 に変更） | 2026.2.3.1 が入っているが、このプロジェクトでは使わない | 不要 |
 | Graphics Tools（Windows の機能） | D3D12 の Debug Layer（NFR-02） | `d3d12sdklayers.dll` がある | 済 |
-| PIX | パスの確認（FR-RG-05、FR-DBG-08） | 未確認 | 任意（M3 まで） |
-| DXC、Agility SDK、各ライブラリ | NuGet と git submodule で入れる | リポジトリにコードが無いので未導入 | プロジェクト作成時 |
+| PIX | パスの確認（FR-RG-05、FR-DBG-08） | 2611.19 を導入（2026-11-21） | 済 |
+| DXC、Agility SDK、各ライブラリ | NuGet と git submodule で入れる | 導入済み（2026-11-21。版は §6） | 済 |
 
 ## 2. 環境の作り方
 
@@ -126,21 +126,17 @@ D-ENV-05 に従う: DirectX 系は NuGet、それ以外は git submodule。版�
 
 ## 6. 導入の記録
 
-入れた版をここに書く。GPU やドライバを変えたら、画像テストの golden を作り直し、03_decisions.md の変更履歴にも記録する（NFR-03、D-TST-04）。
+開発環境（OS、ドライバ、Visual Studio、SDK、ツール）の版をここに書く。**ライブラリ（NuGet、git submodule）の版は、[rules/libraries.md](../rules/libraries.md) に書く**（2026-11-21 にそちらへ移した）。GPU やドライバを変えたら、画像テストの golden を作り直し、03_decisions.md の変更履歴にも記録する（NFR-03、D-TST-04）。
 
 | 項目 | 版 | 日付 | メモ |
 |---|---|---|---|
-| GPU ドライバ | | | |
+| GPU ドライバ | NVIDIA 610.88（`nvidia-smi` の表記。Windows の表記は 32.0.16.1088） | 2026-11-21 | 確認しただけで、更新はしていない |
 | Visual Studio（MSVC を含む） | 2026 Community 18.12.1（確認済み） | 2026-11-20 | IDE も兼ねる（D-ENV-02）。Build Tools は使わない |
 | Windows SDK | 10.0.26100.0（確認済み） | 2026-11-20 | |
 | .NET SDK | 10.0.401（確認済み） | 2026-11-20 | |
 | Rider | 使わない | 2026-11-20 | D-ENV-02 を Visual Studio に変更 |
-| PIX | | | |
-| Agility SDK | | | |
-| DXC | | | |
-| doctest（git submodule `External/doctest`） | v2.5.3 | 2026-11-20 | C++ の単体テスト |
-| xunit / xunit.runner.visualstudio / Microsoft.NET.Test.Sdk | 2.9.3 / 4.0.1 / 18.12.0 | 2026-11-20 | C# の単体テスト（`Directory.Packages.props`） |
-| Visual Studio「.NET デスクトップ開発」ワークロード | **未導入** | 2026-11-20 | WPF を Visual Studio で開き、msbuild で C# をビルドするのに要る（`install.ps1 -Item vs-dotnet`、管理者権限） |
+| PIX | 2611.19 | 2026-11-21 | `install.ps1 -Item pix`（winget の `Microsoft.PIX`） |
+| Visual Studio「.NET デスクトップ開発」ワークロード | 導入済み（確認済み） | 2026-11-21 | WPF を Visual Studio で開き、msbuild で C# をビルドするのに要る。`check.ps1` が OK で、`msbuild SDEngine.slnx` が C# も含めて通ることを確かめた |
 
 ## 7. 未確定
 

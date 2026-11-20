@@ -44,5 +44,9 @@
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="..\..\Cpp.Packages.targets" />
 </Project>

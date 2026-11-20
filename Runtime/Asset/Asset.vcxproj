@@ -41,6 +41,95 @@
     <ClInclude Include="Asset.h" />
   </ItemGroup>
   <ItemGroup>
+    <!-- rapidyaml（.meta の YAML を読む。D-ENG-14）とその土台の c4core。Asset が .meta を読むので、ここでビルドする。
+         version.cpp が両方にあるので、obj の出力先を分ける -->
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\common.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\emit_buf.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\emit_file.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\node_type.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\parse.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\reference_resolver.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\scalar_style.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\tag.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\tree.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\src\c4\yml\version.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ryml\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\ext\c4core.src\c4\base64.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)c4core\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\ext\c4core.src\c4\error.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)c4core\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\ext\c4core.src\c4\format.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)c4core\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\ext\c4core.src\c4\language.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)c4core\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\ext\c4core.src\c4\memory_util.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)c4core\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\ext\c4core.src\c4\utf.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)c4core\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\rapidyaml\ext\c4core.src\c4\version.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)c4core\</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

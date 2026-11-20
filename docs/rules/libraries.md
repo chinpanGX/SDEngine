@@ -1,0 +1,80 @@
+---
+paths:
+  - "External/**"
+  - ".gitmodules"
+  - "Cpp.Common.props"
+  - "Cpp.Packages.props"
+  - "Cpp.Packages.targets"
+  - "Directory.Packages.props"
+  - "NuGet.config"
+  - "**/packages.config"
+  - "**/*.vcxproj"
+  - "**/*.csproj"
+---
+
+# 利用ライブラリ
+
+使っている外部ライブラリの一覧と、足し方・版の上げ方。**ライブラリを足す、外す、版を変えるときは、この表を一緒に書き換える。**
+
+- 何を使うかの決定は `docs/草案/03_decisions.md`（D-ENV-05、D-ENG-02、D-ENG-05、D-ENG-08、D-ENG-14、D-ENG-15、D-EDT-07）。決まっていないライブラリは入れずに報告する。
+- 入れ方: DirectX 系は NuGet、それ以外の C++ は git submodule、C# は NuGet（D-ENV-05）。
+- 版は、入れるときの最新の安定版にする。
+
+## C++（NuGet。DirectX 系）
+
+| ライブラリ | パッケージ | 版 | 導入日 | 使い道 | 補足 |
+|---|---|---|---|---|---|
+| Agility SDK | `Microsoft.Direct3D.D3D12` | 1.620.2 | 2026-11-21 | D3D12 本体（D-ENG-02） | dll は exe の隣の `D3D12/` にコピーされる |
+| DXC | `Microsoft.Direct3D.DXC` | 1.9.2609.5 | 2026-11-21 | HLSL のコンパイル（D-ENG-03） | `dxcompiler.dll` と `dxil.dll` は exe の隣にコピーされる |
+| DirectXTex | `directxtex_desktop_win10` | 2026.5.8.1 | 2026-11-21 | DDS と PNG の読み込み | 静的ライブラリ |
+| WinPixEventRuntime | `WinPixEventRuntime` | 1.0.240308001 | 2026-11-21 | PIX のマーカー | `WinPixEventRuntime.dll` は exe の隣にコピーされる |
+
+## C++（git submodule。`External/`）
+
+| ライブラリ | フォルダ | 版 | 導入日 | 使い道 | ビルド |
+|---|---|---|---|---|---|
+| doctest | `External/doctest` | v2.5.3 | 2026-11-20 | 単体テスト | ヘッダだけ |
+| D3D12 Memory Allocator | `External/D3D12MemoryAllocator` | v3.3.0 | 2026-11-21 | GPU メモリの確保 | `.cpp` のビルドは未設定 |
+| EnTT | `External/entt` | v4.0.0 | 2026-11-21 | ECS（D-ECS-02） | ヘッダだけ |
+| cgltf | `External/cgltf` | v1.15 | 2026-11-21 | glTF の読み込み | ヘッダだけ。`CGLTF_IMPLEMENTATION` を 1 か所で定義する（未設定） |
+| meshoptimizer | `External/meshoptimizer` | v1.3 | 2026-11-21 | メッシュの最適化 | `.cpp` のビルドは未設定 |
+| nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON（Scene、Profile、通信） | ヘッダだけ（`single_include`） |
+| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | `.cpp` のビルドは未設定 |
+| ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | `.cpp` のビルドは未設定。新しいタグが無いので、コミットで固定した |
+| rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | `.meta`（YAML）を読む（D-ENG-14） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
+
+- 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決めて、この表を書き換える。
+- **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す（[coding-style.md](coding-style.md) の「例外は使わない」の項）。
+
+## C#（NuGet）
+
+| ライブラリ | パッケージ | 版 | 導入日 | 参照するプロジェクト | 使い道 |
+|---|---|---|---|---|---|
+| CommunityToolkit.Mvvm | `CommunityToolkit.Mvvm` | 8.4.2 | 2026-11-21 | `Editor.Core` | MVVM |
+| AvalonDock | `Dirkster.AvalonDock` | 5.0.2 | 2026-11-21 | `Editor` | ドッキング（D-EDT-07） |
+| AvalonDock の MVVM 連携 | `Dirkster.AvalonDock.Mvvm.CommunityToolkit` | 5.0.2 | 2026-11-21 | `Editor` | AvalonDock と CommunityToolkit.Mvvm の連携 |
+| VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | `.meta`（YAML）の読み書き（D-ENG-15） |
+| xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
+
+## 足し方と、版の上げ方
+
+**C++ の NuGet**（`.vcxproj` は `PackageReference` に正式には対応していないので、`packages.config` を使う）
+
+1. 版を 3 か所に書く: `Cpp.Packages.props`、`Runtime/Runtime/packages.config`、`Tests/Runtime.Tests/packages.config`。
+2. 新しいパッケージは、`Cpp.Packages.props` にヘッダの場所を、`Cpp.Packages.targets` にパッケージの `.targets` の読み込みを足す。
+3. 復元先は `packages/`（`NuGet.config`。Git には入れない）。Visual Studio はビルドの前に復元する。コマンドラインは `Tests\RunTests.bat` と `Tools\RunEditor.bat` が復元する。
+
+**git submodule**
+
+1. `git submodule add <URL> External/<名前>` のあと、タグを checkout して `git add External/<名前>` する。
+2. ヘッダの場所を `Cpp.Common.props` の `AdditionalIncludeDirectories` に足す。
+3. clone したあとは `git submodule update --init --recursive`（rapidyaml は、中に submodule を持つ）。
+
+**C# の NuGet**
+
+1. 版は `Directory.Packages.props` に書く。`.csproj` には `Version` を書かない（[csharp-editor.md](csharp-editor.md)）。
+
+## 確認
+
+- `Tests\RunTests.bat` を Debug と Release で通す（[build-and-test.md](build-and-test.md)）。
+- include とリンクの確認用のテスト: `Tests/Runtime.Tests/ExternalLibraries.cpp`、`Tests/Editor.Tests/ExternalLibrariesTests.cs`。ライブラリを足したら、ここに 1 つ足す。

@@ -38,6 +38,11 @@ for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Mic
 if not defined VSPATH goto :novs
 call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
 
+rem ---- restore the C++ NuGet packages (packages.config -> packages\, see NuGet.config) ----
+>> "%LOG%" echo ===== restore C++ NuGet packages =====
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=x64 -v:m -nologo >> "%LOG%" 2>&1
+call :record "L0 restore: C++ NuGet packages"
+
 rem ---- L0 build ----
 >> "%LOG%" echo ===== L0 C++ build: Runtime.Tests =====
 msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1

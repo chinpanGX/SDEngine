@@ -8,6 +8,11 @@
     <AssemblyName>Editor</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <!-- ドッキング（D-EDT-07）と、その CommunityToolkit.Mvvm 連携 -->
+    <PackageReference Include="Dirkster.AvalonDock" />
+    <PackageReference Include="Dirkster.AvalonDock.Mvvm.CommunityToolkit" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />
   </ItemGroup>
 </Project>

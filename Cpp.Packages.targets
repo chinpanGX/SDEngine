@@ -1,0 +1,9 @@
+<Project>
+  <!-- exe のプロジェクト（Runtime、Runtime.Tests）だけが、Microsoft.Cpp.targets のあとで読み込む。
+       パッケージの .targets が、リンクする lib の追加と、dll の出力フォルダへのコピーを行う。
+       ヘッダの場所は Cpp.Packages.props がすべての C++ プロジェクトに足している。 -->
+  <Import Project="$(SDPkgAgility)build\native\Microsoft.Direct3D.D3D12.targets" Condition="Exists('$(SDPkgAgility)build\native\Microsoft.Direct3D.D3D12.targets')" />
+  <Import Project="$(SDPkgDxc)build\native\Microsoft.Direct3D.DXC.targets" Condition="Exists('$(SDPkgDxc)build\native\Microsoft.Direct3D.DXC.targets')" />
+  <Import Project="$(SDPkgDirectXTex)build\native\directxtex_desktop_win10.targets" Condition="Exists('$(SDPkgDirectXTex)build\native\directxtex_desktop_win10.targets')" />
+  <Import Project="$(SDPkgWinPix)build\WinPixEventRuntime.targets" Condition="Exists('$(SDPkgWinPix)build\WinPixEventRuntime.targets')" />
+</Project>

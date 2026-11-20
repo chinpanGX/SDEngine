@@ -150,6 +150,18 @@ if (Test-Path -LiteralPath $pendDir) {
         foreach ($id in (Get-PendingId (Read-DocLines $f.FullName))) { $defined.P[$id] = $true }
     }
 }
+# 決まって未確定事項から消した項目の ID は、git の履歴（消した行）から集め、定義済みとして扱う。
+# 仕様書は、決めた中身の出典として、消した ID を引く（履歴は git log で読む）。一度も無かった ID は、これまでどおり警告する。
+$resolvedP = 0
+try {
+    # コミット済みの履歴と、まだコミットしていない変更の両方を見る
+    $hist = @(& git -C $root log -p --format= -- '未確定事項' 2>$null) + @(& git -C $root diff HEAD -- '未確定事項' 2>$null)
+    foreach ($l in $hist) {
+        if ($l -match '^-(?:#{2,4}\s+|\|\s*(?:\*\*)?)([A-Z]{1,2}-\d+(?:-\d+)*(?:-[A-Z]+)?)(?:\*\*)?(?:\s|\|)') {
+            if (-not $defined.P.ContainsKey($Matches[1])) { $defined.P[$Matches[1]] = $true; $resolvedP++ }
+        }
+    }
+} catch { $warnings.Add('git の履歴を読めなかったので、決めて消した未確定の ID も警告に出る') }
 $refRules = @(
     @{ Kind = 'FR'; Pattern = '\bFR-[A-Z]+-\d{2}(?:-[A-Z]+)?\b' },
     @{ Kind = 'FR'; Pattern = '\bNFR-\d{2}\b' },

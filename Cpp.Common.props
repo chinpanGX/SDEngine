@@ -4,8 +4,10 @@
     <OutDir Condition="'$(ConfigurationType)' == 'StaticLibrary'">$(SDBuildDir)lib\$(Configuration)\</OutDir>
     <OutDir Condition="'$(ConfigurationType)' != 'StaticLibrary'">$(SDBuildDir)bin\$(Configuration)\</OutDir>
     <IntDir>$(SDBuildDir)obj\$(ProjectName)\$(Configuration)\</IntDir>
-    <!-- Agility SDK などの NuGet は、導入するとき（M0）に Directory.Packages.props と合わせて足す -->
   </PropertyGroup>
+
+  <!-- C++ の NuGet（Agility SDK、DXC、DirectXTex、WinPixEventRuntime）の版と、ヘッダの場所 -->
+  <Import Project="$(MSBuildThisFileDirectory)Cpp.Packages.props" />
 
   <ItemDefinitionGroup>
     <ClCompile>
@@ -17,10 +19,11 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <!-- #include "Core/Log.h" のように、Runtime/ からの相対で書く。External は <> で include する -->
-      <AdditionalIncludeDirectories>$(SDRoot)Runtime;$(SDRoot)External\doctest;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SDRoot)Runtime;$(SDRoot)External\doctest;$(SDRoot)External\D3D12MemoryAllocator\include;$(SDRoot)External\entt\src;$(SDRoot)External\cgltf;$(SDRoot)External\meshoptimizer\src;$(SDRoot)External\json\single_include;$(SDRoot)External\imgui;$(SDRoot)External\ImGuizmo\src;$(SDRoot)External\rapidyaml\src;$(SDRoot)External\rapidyaml\ext\c4core.src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
-      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS: rapidyaml のエラーを例外で受ける（D-ENG-14）。.meta を読む関数の中だけで捕まえる -->
+      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;UNICODE;_UNICODE;RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
     </ClCompile>

@@ -3,21 +3,22 @@
 | 項目 | 内容 |
 |---|---|
 | 対象 | Lighting ウィンドウ（FR-LGT-01〜03）、Game View（FR-GV-01） |
-| 状態 | 一部未確定（[未確定事項](../../未確定事項/エディタ/30_LightingとGameView.md)） |
-| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
+| 状態 | 確定（2026-11-21 に、[未確定事項](../../未確定事項/エディタ/30_LightingとGameView.md)をすべて決めた） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
 | 作成日 | 2026-11-20 |
-| 出典 | 草案 01 §17（FR-LGT、FR-GV）、02 S-12、S-13、03（D-GI-09、D-GI-10、D-SCOPE-04 ほか）、04 と 06 §3.3（Q-VP-04、Q-VP-05、Q-DBG-05）、未確認事項 U-01、U-03、U-09。優先順位は 03 > 06 > 01 > 02 > 00 |
+| 出典 | 草案 01 §17（FR-LGT、FR-GV）、02 S-12、S-13、03（D-GI-09、D-GI-10、D-SCOPE-04 ほか）、04 と 06 §3.3（Q-VP-04、Q-VP-05、Q-DBG-05）、未確認事項 U-01、U-03、U-09。優先順位は 03 > 06 > 01 > 02 > 00。2026-11-21 に、利用者が未確定事項の推奨（notes B の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
 
 ## 1. 目的と範囲
 
 ### 作る
 
-- Lighting ウィンドウ: Environment（Sky の種類、Sun Source、Environment Intensity、Reflection Intensity）、Realtime GI（Surface Cache の状態と統計）、Active Override（ブレンド後の SCGI の値と、どの Volume から来たか）。
-- Game View: メインカメラの出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats。
+- Lighting ウィンドウ: Environment（Sky の種類（Physically Based Sky だけ）、Sun Source、Environment Intensity、Reflection Intensity）、Realtime GI（Surface Cache の状態と統計）、Active Override（ブレンド後の SCGI の値と、どの Volume から来たか）。
+- Game View: メインカメラ（Tag が MainCamera のカメラ）の出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats。
 
 ### 作らない
 
 - ベイクの機能（D-GI-10。Lighting ウィンドウは「ベイクの機能は持たない」）。
+- Cubemap と Color の空（S-13 の Sky の選択肢にあるもの）。空は Physically Based Sky だけ（2026-11-21、利用者の決定）。
 - Lighting ウィンドウへの GI のデバッグ表示の配置（Rendering Debugger の GI パネルにまとめる。D-GI-09）。Lighting ウィンドウには状態と統計だけを置く。
 - 時間の一時停止とコマ送り（FR-TIME-01）は、01 では同じ節にあるが、[17_アニメーションと時刻](../キャラクター/17_アニメーションと時刻.md) で扱う。
 
@@ -31,16 +32,16 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 
 | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
 | --- | --- | --- | --- | --- | --- |
-| Lighting ウィンドウの Environment | Lighting ウィンドウの Environment: Sky の種類、Sun Source、Environment Intensity、Reflection Intensity | 必須 | 未確定（[N-30-01](../../未確定事項/エディタ/30_LightingとGameView.md)）。01 の条件は「S-13 と同じ見た目（L3）」。Sky の種類の中身も未確定（[N-30-02](../../未確定事項/エディタ/30_LightingとGameView.md)） | 01 §17、S-13 | FR-LGT-01 |
-| Realtime GI の状態パネル | Realtime GI（Surface Cache）: Renderer Feature の状態、Hash Occupancy、パッチ数、パスの時間、Reset Cache、Rendering Debugger を開くボタン | 必須 | 表示の値が Rendering Debugger と一致する | 01 §17、D-GI-09、S-13 | FR-LGT-02 |
-| Active Override の表示 | Active Override: ブレンド後の SCGI の値と、どの Volume から来たか。Inspector で編集するボタン。ベイクの機能は持たない | 必須 | 表示の値が VolumeStack と一致する | 01 §17、D-GI-05、D-GI-10、S-13 | FR-LGT-03 |
-| Game View | Game View: メインカメラの出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats | 必須 | 画像テスト（D-TST-04 の画像テスト行） | 01 §17、Q-VP-04、S-12 | FR-GV-01 |
+| Lighting ウィンドウの Environment | Lighting ウィンドウの Environment: Sky の種類（Physically Based Sky だけ）、Sun Source、Environment Intensity、Reflection Intensity | 必須 | UI 自動化（FlaUI）: S-13 の Environment の要素（Sky、Sun Source、Environment Intensity、Reflection Intensity）の存在、並び、名前（画素は判定しない）。ViewModel テスト: 値を変えて保存し、読み込み直して一致する | 01 §17、S-13、未確定事項 N-30-01、N-30-02 の推奨（2026-11-21、利用者の決定） | FR-LGT-01 |
+| Realtime GI の状態パネル | Realtime GI（Surface Cache）: Renderer Feature の状態、Hash Occupancy、パッチ数、パスの時間、Reset Cache、Rendering Debugger を開くボタン | 必須 | 表示の値が Rendering Debugger と一致する（値の取得と一致は ViewModel テスト。UI 自動化は要素の存在だけを見る） | 01 §17、D-GI-09、S-13、未確定事項 N-30-03 の推奨（2026-11-21、利用者の決定） | FR-LGT-02 |
+| Active Override の表示 | Active Override: ブレンド後の SCGI の値と、どの Volume から来たか。Inspector で編集するボタン。ベイクの機能は持たない | 必須 | 表示の値が VolumeStack と一致する（値の取得と一致は ViewModel テスト。UI 自動化は要素の存在だけを見る） | 01 §17、D-GI-05、D-GI-10、S-13、未確定事項 N-30-03 の推奨（2026-11-21、利用者の決定） | FR-LGT-03 |
+| Game View | Game View: メインカメラ（Tag が MainCamera のカメラ。[25_Inspector.md](25_Inspector.md) 3.4 節）の出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats。Camera 欄は、メインカメラの名前を出すだけで、選べない | 必須 | 画像テスト（D-TST-04 の画像テスト行） | 01 §17、Q-VP-04、S-12、未確定事項 K-30-01 の推奨（2026-11-21、利用者の決定） | FR-GV-01 |
 
 注:
 
 - 画像テストの正解は、すべて作り終えたあとに、利用者がまとめて承認する（D-PH-09）。承認までは「候補との差」で判定する（U-03-4）。
 - 画像テストの許容値は D-TST-04（平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255。決定的なパス、同じマシン）。
-- FR-LGT-02、03 の「表示の値が一致する」の判定を、画面の自動操作（UI 自動化。U-03-6 で導入が決まったが、範囲は未決）で行うか、ViewModel の値の比較で行うかは、01 に書かれていない。値の比較は ViewModel のテストで可能と読めるが、決定ではない（[N-30-03](../../未確定事項/エディタ/30_LightingとGameView.md)）。
+- FR-LGT-02、03 の「表示の値が一致する」は、値の取得と一致を ViewModel テストで確かめ、UI 自動化（FlaUI。U-03-6）は要素の存在だけを見る（2026-11-21、利用者の決定）。
 - Lighting ウィンドウの Environment（FR-LGT-01）は、大気散乱の空と環境光（FR-RND-05）のあとに作る。Environment の項目は、空と環境光、Time Of Day で使う。FR-LGT-02、03 は、Surface Cache GI のあとに作る。Surface Cache の中身は [15_SurfaceCacheGI](../描画/15_SurfaceCacheGI.md)。
 
 ## 3. 決定事項
@@ -72,8 +73,17 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 | ID | 決定 | 出典 |
 |---|---|---|
 | U-01 | 「PBR ライティングと影」と「空、時刻、SH9」を分け、作る順は「PBR ライティングと影」→「セルルック、スキニング、アニメーション」→「空、時刻、SH9」。作る順番は[実装計画](../../実装計画.md)に書く（D-PH-08）。この仕様書の項目（Game View、Lighting ウィンドウ）への直接の影響は、読んだ範囲では無い | 未確認事項 U-01、03 D-PH-08 |
-| U-03（1、4、6） | 目視は数値の条件に替え、替えられないものだけ L3 に残す。golden は、機能のまとまりが 1 つ動いたときにまとめて承認する。UI 自動化を導入する（範囲は未決）。承認の時期は、D-PH-09 で「すべて作り終えたあとにまとめて行う」に変わった | 未確認事項 U-03、03 D-PH-09 |
+| U-03（1、4、6） | 目視は数値の条件に替え、替えられないものだけ L3 に残す。golden は、機能のまとまりが 1 つ動いたときにまとめて承認する。UI 自動化を導入する（2026-11-21: 道具は FlaUI。範囲は部品の有無、名前、並び、有効・無効、パネル内の操作。置き場は `Tests/Editor.UiTests/`（L2）。未確定事項 P-40-01 の推奨。利用者の決定）。承認の時期は、D-PH-09 で「すべて作り終えたあとにまとめて行う」に変わった | 未確認事項 U-03、03 D-PH-09 |
 | U-09 | NFR を完成の定義に含める。任意・ストレッチ項目は完成の定義から外す | 未確認事項 U-09 |
+
+### 3.4 2026-11-21 に決めたこと（未確定事項の推奨。利用者の決定。D-PH-10）
+
+| 項目 | 決定 | 出典 |
+|---|---|---|
+| 「S-13 と同じ見た目」の判定 | UI 自動化で、S-13 の要素（Sky、Sun Source、Environment Intensity、Reflection Intensity）の存在、並び、名前を確かめる。編集の往復は ViewModel テスト。画素は判定しない | 未確定事項 N-30-01 の推奨。2026-11-21、利用者の決定 |
+| 空の種類 | Physically Based Sky だけ。S-13 の Cubemap と Color は作らない（01、FR-RND-05、D-RND-06 は大気散乱だけ） | 未確定事項 N-30-02 の推奨。2026-11-21、利用者の決定 |
+| 値の一致の判定（FR-LGT-02、03） | 値の取得と一致を ViewModel テストで確かめ、UI 自動化は要素の存在だけを見る | 未確定事項 N-30-03 の推奨。2026-11-21、利用者の決定 |
+| Game View のカメラ | 01 を正とする（U-06 の 01 > 02）。Game View は、メインカメラ（Tag が MainCamera のカメラ）の出力を出す。S-12 の Camera 欄は、メインカメラの名前を出すだけで、選べない | 未確定事項 K-30-01 の推奨。2026-11-21、利用者の決定 |
 
 ## 4. 画面
 
@@ -96,7 +106,7 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 +--------------------------------------------------------------------------+
 ```
 
-- メインカメラの出力を、ポストプロセス込みで出す。Camera、Aspect、Res（解像度）、Stats（FR-GV-01）。
+- メインカメラの出力を、ポストプロセス込みで出す。Camera、Aspect、Res（解像度）、Stats（FR-GV-01）。Camera 欄はメインカメラの名前を出すだけで、選べない（3.4 節。図は 02 のまま）。
 - Game View は最終の見た目を確かめる画面として使う。再生中（FR-TIME-02）の動きもここで見られる。
 - 再生中で、Game View にフォーカスがあるときは、キーでモーションを替え、右ドラッグとホイールでカメラを動かせる（D-PLAY-01、D-PLAY-02。[31_再生中の入力とカメラ](31_再生中の入力とカメラ.md)）。02 の S-12 には、この操作は描かれていない。
 
@@ -125,7 +135,7 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 +--------------------------------------------------------------+
 ```
 
-- Environment: Sky の種類（Physically Based Sky / Cubemap / Color）、Sun Source、Environment Intensity、Reflection Intensity。
+- Environment: Sky の種類、Sun Source、Environment Intensity、Reflection Intensity。Sky は Physically Based Sky だけ（02 の図の選択肢の Cubemap と Color は作らない。3.4 節）。
 - Realtime GI: Surface Cache の状態と統計。デバッグ表示は Rendering Debugger の GI パネルにまとめたので、ここには置かない（D-GI-09）。
 - Active Override: ブレンド後の SCGI の値と、どの Volume から来たか。Edit in Inspector でその Volume を選ぶ。
 - ベイクの機能は持たない（D-GI-10）。
@@ -146,4 +156,4 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 
 ## 6. 未確定事項
 
-[未確定事項\30_LightingとGameView.md](../../未確定事項/エディタ/30_LightingとGameView.md)
+[未確定事項/30_LightingとGameView.md](../../未確定事項/エディタ/30_LightingとGameView.md)

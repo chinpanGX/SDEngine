@@ -1,3 +1,27 @@
 [submodule "External/doctest"]
 	path = External/doctest
 	url = https://github.com/doctest/doctest
+[submodule "External/D3D12MemoryAllocator"]
+	path = External/D3D12MemoryAllocator
+	url = https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator
+[submodule "External/entt"]
+	path = External/entt
+	url = https://github.com/skypjack/entt
+[submodule "External/cgltf"]
+	path = External/cgltf
+	url = https://github.com/jkuhlmann/cgltf
+[submodule "External/meshoptimizer"]
+	path = External/meshoptimizer
+	url = https://github.com/zeux/meshoptimizer
+[submodule "External/json"]
+	path = External/json
+	url = https://github.com/nlohmann/json
+[submodule "External/imgui"]
+	path = External/imgui
+	url = https://github.com/ocornut/imgui
+[submodule "External/ImGuizmo"]
+	path = External/ImGuizmo
+	url = https://github.com/CedricGuillemet/ImGuizmo
+[submodule "External/rapidyaml"]
+	path = External/rapidyaml
+	url = https://github.com/biojppm/rapidyaml

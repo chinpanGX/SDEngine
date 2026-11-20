@@ -3,4 +3,10 @@
   <PropertyGroup>
     <RootNamespace>SD.Editor.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- MVVM（Q-EDT-06）。ViewModel はここに置くので、画面に依存しないこのプロジェクトで参照する -->
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- .meta（YAML）の読み書き（D-ENG-15） -->
+    <PackageReference Include="VYaml" />
+  </ItemGroup>
 </Project>

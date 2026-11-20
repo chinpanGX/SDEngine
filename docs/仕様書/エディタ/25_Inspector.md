@@ -3,10 +3,10 @@
 | 項目 | 内容 |
 |---|---|
 | 対象 | エディタ（Editor.exe、WPF）の Inspector パネル（FR-INS-01〜10）。Volume の Inspector、Add Component、コンポーネントのヘッダ、型情報からの自動表示 |
-| 状態 | 一部未確定（見た目の受け入れ条件、型情報の細目、Tag / Layer の中身ほか。詳細は[未確定事項](../../未確定事項/エディタ/25_Inspector.md)） |
-| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
+| 状態 | 確定（2026-11-21 に、[未確定事項](../../未確定事項/エディタ/25_Inspector.md)をすべて決めた） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
 | 作成日 | 2026-11-20 |
-| 出典 | docs/草案/01_requirements.md §12（FR-INS）、03_decisions.md（D-VOL-07、D-VOL-09、D-VOL-10、D-CNV-04、D-RND-03、D-SCOPE-11、D-SCOPE-13、D-EDT-03、D-EDT-10）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-11、Q-EDT-12、Q-PLC-04、Q-PLC-05）、未確認事項.md（U-02、U-03、U-11、U-12）、02_wireframes.md（S-02、S-03、S-09、S-10） |
+| 出典 | docs/草案/01_requirements.md §12（FR-INS）、03_decisions.md（D-VOL-07、D-VOL-09、D-VOL-10、D-CNV-04、D-RND-03、D-SCOPE-11、D-SCOPE-13、D-EDT-03、D-EDT-10）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-11、Q-EDT-12、Q-PLC-04、Q-PLC-05）、未確認事項.md（U-02、U-03、U-11、U-12）、02_wireframes.md（S-02、S-03、S-09、S-10）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
 
 ## 1. 目的と範囲
 
@@ -32,15 +32,15 @@
 
 | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
 | --- | --- | --- | --- | --- | --- |
-| Inspector のヘッダ | ヘッダ: Active、名前、Static、Tag、Layer | 必須 | ViewModel テスト | 01 FR-INS-01 | FR-INS-01 |
-| コンポーネントの折りたたみヘッダと行 | コンポーネントごとの折りたたみヘッダ（有効チェック、ヘルプ、⋮ メニューの Reset / Remove）と、2 列のプロパティ行 | 必須 | ViewModel テスト | 01 FR-INS-02 | FR-INS-02 |
-| 型情報からの自動表示 | 型情報からの自動表示: int / float / bool / enum / Vector2〜4 / Color（HDR）/ 文字列 / アセット参照。Range / Min / Header / Tooltip / HideInInspector に対応する | 必須 | 型ごとに作られる ViewModel のテスト | 01 FR-INS-03 | FR-INS-03 |
-| Add Component | Add Component（検索とカテゴリ付き。追加済みは灰色） | 必須 | 追加を Undo できる。「検索、カテゴリ、追加済みが灰色」の判定は 01 に無く未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) X-25-02） | 01 FR-INS-04、未確認事項 U-02 | FR-INS-04 |
-| 基本コンポーネントの Inspector 表示 | Transform、Light、Camera、Mesh Renderer の表示 | 必須 | Transform / Light / Camera を編集して Undo できる。「S-03 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-05 | FR-INS-05 |
-| Volume の Inspector | Volume の Inspector: Mode / Weight / Priority / Profile（New / Clone）、オーバーライドの一覧、ALL / NONE、行ごとの override チェック（外れた行は灰色で編集不可）、⋮ メニューの Reset / Remove、Add Override（検索とカテゴリ付き。追加済みは灰色）。Profile の変更はアセットに保存する | 必須 | 編集 → 保存 → 読み込みの往復で差分がない。「S-02 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-06、03 D-VOL-09、D-VOL-10 | FR-INS-06 |
+| Inspector のヘッダ | ヘッダ: Active、名前、Static、Tag、Layer。Tag と Layer の既定値は 3.4 節。2 つ以上選んでいるときは「N 個のオブジェクトを選択中。複数の同時編集には対応しない」と出し、編集欄は出さない | 必須 | ViewModel テスト（1 つ選んだときと、2 つ以上選んだときの表示を含む） | 01 FR-INS-01、未確定事項 X-25-05、X-25-06 の推奨（2026-11-21、利用者の決定） | FR-INS-01 |
+| コンポーネントの折りたたみヘッダと行 | コンポーネントごとの折りたたみヘッダ（有効チェック、ヘルプ、⋮ メニューの Reset / Remove）と、2 列のプロパティ行。ヘルプ（?）は、Unity のマニュアルの同名のページを既定のブラウザで開く | 必須 | ViewModel テスト | 01 FR-INS-02、未確定事項 X-25-09 の推奨（2026-11-21、利用者の決定） | FR-INS-02 |
+| 型情報からの自動表示 | 型情報からの自動表示: int / float / bool / enum / Vector2〜4 / Color（HDR）/ 文字列 / アセット参照。Range / Min / Header / Tooltip / HideInInspector に対応する。型情報のメタ情報は `min`、`max`、`range`、`tooltip`、`header`、`hideInInspector`、`hdr`、`showAlpha`、`unit`、`step`。既定値、カテゴリ、参照、条件付き表示は 3.4 節 | 必須 | 型ごとに作られる ViewModel のテスト。C++ の構造体の既定値と、型情報の既定値が一致するテスト | 01 FR-INS-03、未確認事項 U-11 の項目の推奨（2026-11-21、利用者の決定） | FR-INS-03 |
+| Add Component | Add Component（検索とカテゴリ付き。追加済みは灰色） | 必須 | 追加を Undo できる。ViewModel テスト: 検索文字による絞り込み、カテゴリごとの分類、追加済みのコンポーネントの無効フラグ | 01 FR-INS-04、未確認事項 U-02、未確定事項 X-25-02 の推奨（2026-11-21、利用者の決定） | FR-INS-04 |
+| 基本コンポーネントの Inspector 表示 | Transform、Light、Camera、Mesh Renderer の表示 | 必須 | Transform / Light / Camera を編集して Undo できる。UI 自動化（FlaUI）: Transform、Light、Camera、Mesh Renderer の項目が、S-03 の並びと名前で存在する（画素は判定しない。期待値は 02 の S-03 から作る） | 01 FR-INS-05、未確定事項 N-18 の推奨（2026-11-21、利用者の決定） | FR-INS-05 |
+| Volume の Inspector | Volume の Inspector: Mode / Weight / Priority / Profile（New / Clone）、オーバーライドの一覧、ALL / NONE、行ごとの override チェック（外れた行は灰色で編集不可）、⋮ メニューの Reset / Remove、Add Override（検索とカテゴリ付き。追加済みは灰色）。Profile の変更はアセットに保存する（保存の操作で書く。3.4 節） | 必須 | 編集 → 保存 → 読み込みの往復で差分がない。ViewModel テスト: Add Override の検索文字による絞り込み、カテゴリごとの分類、追加済みのオーバーライドの無効フラグ。UI 自動化（FlaUI）: S-02 の要素（Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェック）が存在し、チェックが外れた行は IsEnabled が false（画素は判定しない） | 01 FR-INS-06、03 D-VOL-09、D-VOL-10、未確定事項 N-18、X-25-02、X-25-07 の推奨（2026-11-21、利用者の決定） | FR-INS-06 |
 | アセット参照フィールドの割り当て | アセット参照のフィールドは、ドラッグ＆ドロップと選択リストのどちらでも割り当てられる | 必須 | ViewModel テスト | 01 FR-INS-07 | FR-INS-07 |
-| Material（Lit）の Inspector | Material（Lit）の Inspector。Project でマテリアルを選んだときにも出す | 必須 | 「S-09 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-08 | FR-INS-08 |
-| Render Pipeline Asset の Inspector | Render Pipeline Asset の Inspector | 必須 | 「S-10 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-09 | FR-INS-09 |
+| Material（Lit）の Inspector | Material（Lit）の Inspector。Project でマテリアルを選んだときにも出す | 必須 | UI 自動化（FlaUI）: S-09 の要素が、02 の S-09 の並びと名前で存在する（画素は判定しない） | 01 FR-INS-08、未確定事項 N-18 の推奨（2026-11-21、利用者の決定） | FR-INS-08 |
+| Render Pipeline Asset の Inspector | Render Pipeline Asset の Inspector。Default Volume Profile の欄（Volume の Default Profile の置き場所。[13_Volume.md](../描画/13_Volume.md) §3.2）と、「Toon: Receive SSAO」「Toon: Receive SSR」の 2 つの bool（既定は両方 false。[16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md) §2 の注）を持つ | 必須 | UI 自動化（FlaUI）: S-10 の要素が、この仕様書の S-10 の図（02 の S-10 に、Default Volume Profile と Toon: Receive SSAO / SSR を足したもの）の並びと名前で存在する（画素は判定しない） | 01 FR-INS-09、未確定事項 N-18、X-13-03、N-16-04 の推奨（2026-11-21、利用者の決定） | FR-INS-09 |
 | Color Curves 用カーブエディタ | カーブエディタ（Color Curves 用） | 必須 | カーブの編集と保存の往復 | 01 FR-INS-10、03 D-PP-05（カーブエディタは自作） | FR-INS-10 |
 
 優先度は、01 に FR 単位の優先度が無いため、D-SCOPE-14 と U-09 に従い、すべて「必須」とした（任意・ストレッチ項目は完成の定義から外れるが、FR-INS には該当しない）。
@@ -57,8 +57,8 @@
 
 | ID | 決定（原文） | 出典 |
 |---|---|---|
-| D-VOL-07（Inspector 側） | Profile は JSON のアセット。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される | 03 §8、11-18 |
-| D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは、当面は Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 03 §8、11-19。理由: 機能の振り分け（D-EDT-11）に合わせる |
+| D-VOL-07（Inspector 側） | Profile は JSON のアセット。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される（保存の操作でファイルに書いたあとに、そのファイルが共有される、と読む。3.4 節） | 03 §8、11-18 |
+| D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13。期限なし） | 03 §8、11-19。理由: 機能の振り分け（D-EDT-11）に合わせる。原文の「Phase 1 では」は、フェーズをなくした（D-PH-08）ので時期を限る意味に読まない（2026-11-21、未確定事項 X-25-08 を消した） |
 | D-VOL-10 | Add Override のカテゴリは Post-processing / Lighting / Sky / Exposure。追加済みの型は灰色にする | 03 §8、11-18 |
 | D-VOL-11 | GUID と .meta（FR-PRJ-05）ができるまで、Volume は Profile をファイルのパスで指す。FR-PRJ-05 ができたら GUID で指すように替え、パスで保存したシーンは読み込むときに GUID に直す | 03 D-VOL-11（11-21） |
 | D-CNV-04 | 光の単位は物理単位（Directional = lux、Point / Spot = lm / cd）＋ 露出（EV100）＋ プリエクスポージャ（Light の Intensity の表示に関わる） | 03 §5、11-18 |
@@ -67,7 +67,7 @@
 | D-RND-03（Inspector 側） | Lit マテリアル（Metallic ワークフロー: Base Color / Metallic / Smoothness / Normal / Occlusion / Emission）。Material の Inspector の入力はこれに従う（拡散・鏡面などの描画の内容は [12_描画.md](../描画/12_描画.md)） | 03 §6、11-18 |
 | D-PP-05（カーブエディタ） | Color Curves のカーブエディタは自作（カラーグレーディングと一緒に作る） | 03 §9、11-18 |
 | D-SCOPE-11 | 複数選択での同時編集、Inspector のロック、サムネイル、自動保存、レイアウトの切替、Preferences、矩形選択は作らない | 03 §2、11-19 |
-| D-SCOPE-13（Inspector 側） | コンポーネントのコピー / ペースト（Volume の Copy / Paste Settings を含む）、Show Additional Properties、インポート設定の編集、Project Settings は作らない。代わりに、Tag と Layer の一覧は固定の既定値にし、インポートの設定は `.meta` を直接書き換える（代わりの手段は提案） | 03 §2、11-19。「代わりの手段」は原文で提案とされている。確定は「作らない」の部分と、Tag / Layer の固定（Q-PLC-04 でも決定済み） |
+| D-SCOPE-13（Inspector 側） | コンポーネントのコピー / ペースト（Volume の Copy / Paste Settings を含む）、Show Additional Properties、インポート設定の編集、Project Settings は作らない。代わりに、Tag と Layer の一覧は固定の既定値にし、インポートの設定は `.meta` を直接書き換える（代わりの手段は提案） | 03 §2、11-19。「代わりの手段」は原文で提案とされている。確定は「作らない」の部分と、Tag / Layer の固定（Q-PLC-04 でも決定済み）。固定の既定値の中身は 3.4 節 |
 | D-EDT-03 | シーン・Undo・保存のデータはエディタ側（C#）が持つ。ランタイム（C++）は、エディタから受け取った内容で ECS のワールドを作って描く。Inspector は型情報から組み立てる | 03 §12、11-19（同日に変更） |
 | D-EDT-10 | Undo はエディタ側（C#）のコマンドで行う。スライダーやギズモのドラッグは 1 回の Undo にまとめる | 03 §12、11-18（11-19 更新） |
 | D-EDT-09 | パネル、CustomEditor、PropertyDrawer は C# の属性で自己登録する | 03 §12、11-19 |
@@ -78,7 +78,7 @@
 |---|---|---|
 | Q-EDT-11 | 型情報（スキーマ）の受け渡し。ビルド時にファイルへ書き出し、エディタが読む（ランタイムが止まっていても編集を続けられる）。つないだときにハッシュを比べる（Q-EDT-16）。将来 C# でコンポーネントを書くときも同じ形を使う（D-SCOPE-07） | 04_open_issues.md、06 §3.2 |
 | Q-EDT-12（Inspector 側） | Undo のまとめ方。テキストは確定（Enter かフォーカスが外れたとき）で 1 回。複数選択での削除やギズモ操作は 1 回にまとめる | 04、06 §3.2 |
-| Q-PLC-04 | Tag と Layer の扱い。Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。Inspector のヘッダと、Volume のコアで使う | 04、06 §3.2 |
+| Q-PLC-04 | Tag と Layer の扱い。Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。Inspector のヘッダと、Volume のコアで使う。既定値の中身と LayerMask の選び方は 3.4 節 | 04、06 §3.2 |
 | Q-PLC-05 | Static の意味。当面は保存と表示だけ。BLAS をまとめるなどの最適化で後から使う | 04、06 §3.2 |
 | Q-EDT-16 | つないだ直後にメッセージの版と型情報のハッシュを比べる。合わなければつながない（ビルドし直すよう表示する） | 06 §3.1 |
 
@@ -87,9 +87,20 @@
 | ID | 決定 | 出典 |
 |---|---|---|
 | U-02 | FR-HIE-03、SV-02、PRJ-03〜05、ECS-04 を、Volume のコアと Inspector のあとに作る。範囲は狭めない（D-PH-08、2026-11-20）。FR-INS-04 は Volume に依存しないので移さない（本文を読んで確認した） | 未確認事項 U-02、03 D-PH-08 |
-| U-03（検証方法） | 目視はなるべくしない。数値の条件に替え、替えられないものだけ L3 に残す。UI 自動化を導入する（D-EDT-13、Q-TST-02、Q-TST-04 を見直す）。使う道具、対象にする操作の範囲、テストの置き場所と実行時間は未決 | 未確認事項 U-03-1、6 |
-| U-11（型情報） | メッセージと型情報は C++ の 1 か所を正とし、C# 側はビルド時に生成する（U-14 の決定 1。D-ECS-05、Q-EDT-11 と同じ考え方）。型情報の細目（既定値、カテゴリ、参照の種類、条件付き表示、Rendering Debugger の動的なスキーマ）は未決 | 未確認事項 U-11、U-14 |
+| U-03（検証方法） | 目視はなるべくしない。数値の条件に替え、替えられないものだけ L3 に残す。UI 自動化を導入する（D-EDT-13、Q-TST-02、Q-TST-04 を見直す）。2026-11-21: 道具は FlaUI（MIT）。xUnit から本物の Editor.exe を起動して操作する。範囲は部品の有無、名前、並び、有効・無効、パネル内の操作（画素は比べない）。置き場は `Tests/Editor.UiTests/`（L2）。Inspector で UI 自動化に載せるのは FR-INS-05、06、08、09 の 4 項目 | 未確認事項 U-03-1、6。道具、範囲、置き場は未確定事項 P-40-01 の推奨（2026-11-21、利用者の決定） |
+| U-11（型情報） | メッセージと型情報は C++ の 1 か所を正とし、C# 側はビルド時に生成する（U-14 の決定 1。D-ECS-05、Q-EDT-11 と同じ考え方）。型情報の細目（既定値、カテゴリ、参照の種類、条件付き表示）は 3.4 節（2026-11-21）。Rendering Debugger の動的なスキーマは [29_RenderingDebugger.md](29_RenderingDebugger.md) | 未確認事項 U-11、U-14 |
 | U-12 | ランタイムが止まっている間は、データの編集と保存だけ許す。Hierarchy・Inspector での編集、Undo、保存はできる。ランタイムの協力が要る操作は無効にし、「ランタイムを起動してください」と表示する | 未確認事項 U-12（決定の行） |
+
+### 3.4 2026-11-21 に決めたこと（未確定事項の推奨。利用者の決定。D-PH-10）
+
+| 項目 | 決定 | 出典 |
+|---|---|---|
+| 型情報の中身 | 既定値は C++ のフィールドの初期値から生成し、C++ の構造体の既定値と型情報の既定値が一致するテストを置く。カテゴリは、コンポーネントの `category`（Add Component のカテゴリ）とフィールドの `meta.header`。参照は `{"kind":"asset","assetType":…}` か `{"kind":"entity","requires":[…]}`。条件付き表示は `visibleIf` / `enabledIf`（1 つのフィールドとの比較と、その and / or だけ。評価はエディタ）。メタ情報は `min`、`max`、`range`、`tooltip`、`header`、`hideInInspector`、`hdr`、`showAlpha`、`unit`、`step`。ハッシュが合わないときの復旧と生成物の置き方は [21_通信と同期.md](21_通信と同期.md) | 未確定事項 25 の U-11 の項目の推奨（notes C §8.2、§8.5）。2026-11-21、利用者の決定 |
+| 複数選択のときの表示 | 2 つ以上選んでいるときは「N 個のオブジェクトを選択中。複数の同時編集には対応しない」と出し、編集欄は出さない（Unity で複数編集に対応しないコンポーネントを選んだときと同じ） | 未確定事項 X-25-05 の推奨。2026-11-21、利用者の決定 |
+| Tag と Layer の既定値 | Unity の既定値と同じにする。Tag: Untagged、Respawn、Finish、EditorOnly、MainCamera、Player、GameController。Layer: 0 Default、1 TransparentFX、2 Ignore Raycast、4 Water、5 UI（ほかは空き）。メインカメラは、Tag が MainCamera のカメラとする（Game View。[30_LightingとGameView.md](30_LightingとGameView.md)） | 未確定事項 X-25-06 の推奨。2026-11-21、利用者の決定 |
+| LayerMask の選び方 | Unity と同じドロップダウン: Nothing、Everything と、Layer ごとのチェック | 未確定事項 X-25-06 の推奨。2026-11-21、利用者の決定 |
+| Profile をファイルに書く時期 | 編集はメモリ上の Profile に入れ、Profile に未保存マーク（*）を付ける。ファイルに書くのは保存の操作（Ctrl+S）のときで、シーンと一緒に、未保存のアセット（Profile、Material）もすべて書く。Undo はメモリ上の編集を戻す。終了時の保存確認（FR-EDT-09）には未保存のアセットも含める。D-VOL-07 の「別シーンにも反映される」は、保存したあとのファイルが共有されるという意味に読む（D-SCOPE-11 の「自動保存は作らない」と合う） | 未確定事項 X-25-07 の推奨。2026-11-21、利用者の決定 |
+| ヘルプ（?） | Unity のマニュアルの同名のページを、既定のブラウザで開く | 未確定事項 X-25-09 の推奨。2026-11-21、利用者の決定 |
 
 ## 4. 画面
 
@@ -165,7 +176,7 @@ Add Override のポップアップ（左がカテゴリ、右が Post-processing
 - 各オーバーライドは折りたたみヘッダ。左に active のチェック、右に (?) と (:)。(:) の中身は Reset と Remove（Copy / Paste Settings は作らない。D-VOL-09）。
 - ALL / NONE で、そのオーバーライドの override チェックをまとめて ON / OFF する。
 - 各行は「override チェック ｜ ラベル ｜ 値」。チェックが外れた行はラベルを灰色にし、値を編集できなくする。
-- Profile は共有アセット。変更はアセットに保存され、同じ Profile を使う別シーンにも反映される（D-VOL-07）。
+- Profile は共有アセット。変更はアセットに保存され、同じ Profile を使う別シーンにも反映される（D-VOL-07）。ファイルに書くのは保存の操作のとき（3.4 節）。
 - Add Override は検索付きのポップアップ。追加済みの型は (added) と灰色で示す。カテゴリの中身は下の表。
 
 | カテゴリ | 中身 |
@@ -216,10 +227,11 @@ Add Component のポップアップ（Rendering を開いたところ）:
 +------------------------------------------+
 ```
 
-- ヘッダ: Active、名前、Static、Tag、Layer（FR-INS-01）。Static と Tag / Layer の使い道は Q-PLC-04、Q-PLC-05。
+- ヘッダ: Active、名前、Static、Tag、Layer（FR-INS-01）。Static と Tag / Layer の使い道は Q-PLC-04、Q-PLC-05。Tag と Layer の既定値は 3.4 節。
 - Transform の XYZ は軸ラベル付きの数値欄。
 - Light の Intensity は物理単位（Directional は lux、Point / Spot は lm / cd。D-CNV-04）。Type によって単位と項目（Range、Spot Angle など）が変わる。
-- Add Component は検索とカテゴリ付き。追加済みのものは (added) と灰色。Skinned Mesh Renderer は「セルルック、スキニング、アニメーション」を作るときに、Reflection Probe は「大気散乱の空と環境光」（FR-RND-05）を作るときに、一覧に足す。
+- Add Component は検索とカテゴリ付き。追加済みのものは (added) と灰色。Skinned Mesh Renderer は「セルルック、スキニング、アニメーション」を作るときに、Reflection Probe は「大気散乱の空と環境光」（FR-RND-05）を作るときに、一覧に足す。Clip Key Input（項目なし）と Orbit Camera（項目は Target）は、「キーでのクリップの切り替え」（FR-PLAY-02）と「再生中のカメラ」（FR-PLAY-03）を作るときに一覧に足す（[31_再生中の入力とカメラ.md](31_再生中の入力とカメラ.md)。未確定事項 P-31-03 の推奨。2026-11-21、利用者の決定）。
+- Camera は Volume Mask（LayerMask。既定は全 Layer。選び方は 3.4 節の「LayerMask の選び方」）を持つ。Volume は、カメラの Volume Mask に、Volume のエンティティの Layer が含まれるときだけ効く（[13_Volume.md](../描画/13_Volume.md) §3.2。未確定事項 X-13-01 の推奨。2026-11-21、利用者の決定）。
 
 ### S-09 Inspector: Material（Lit）
 
@@ -265,6 +277,11 @@ Add Component のポップアップ（Rendering を開いたところ）:
 | v Post-processing                                            |
 |   Grading Mode          [High Dynamic Range    v]            |
 |   LUT Size              [32       ]                          |
+| v Volumes                                                    |
+|   Default Volume Profile (o) [DefaultVolumeProfile  ]        |
+| v Toon                                                       |
+|   Toon: Receive SSAO    [ ]                                  |
+|   Toon: Receive SSR     [ ]                                  |
 | v Renderer Features                                          |
 |   [x] Toon (MToon)                                           |
 |   [x] Surface Cache GI                                       |
@@ -274,6 +291,8 @@ Add Component のポップアップ（Rendering を開いたところ）:
 
 - URP Asset に相当するアセット。Renderer Features の一覧に、トゥーンと SCGI の RenderFeature が並ぶ（D-RG-05）。それぞれ、「セルルック、スキニング、アニメーション」と「Surface Cache GI」を作るときに足す。
 - 値は例。Upscaler Priority（図の `(--)`）は、「アップスケーラの選択」（FR-RND-08）を作るときに足す（D-RND-08）。
+- Default Volume Profile は、Volume の Default Profile（Unity 6 の Default Volume Profile 相当。D-VOL-06）を指すアセット参照の欄（FR-INS-07）。中身は Exposure と Tonemapping（PBR Neutral）だけ（[13_Volume.md](../描画/13_Volume.md) §3.2。未確定事項 X-13-03 の推奨。2026-11-21、利用者の決定）。02 の S-10 には無い欄で、2026-11-21 に足した。
+- 「Toon: Receive SSAO」「Toon: Receive SSR」は、トゥーンの画素に SSAO と SSR を掛けるかの bool。既定は両方 false（掛けない）。マテリアルと Volume には置かない（[16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md) §2 の注。未確定事項 N-16-04 の推奨。2026-11-21、利用者の決定）。02 の S-10 には無い欄で、2026-11-21 に足した。判定は「GTAO と SSR」（FR-RND-07。[12_描画.md](../描画/12_描画.md)）。
 
 ## 5. 他の仕様書への依存
 
@@ -282,15 +301,16 @@ Add Component のポップアップ（Rendering を開いたところ）:
 - [12_描画.md](../描画/12_描画.md): Lit マテリアル、Render Pipeline Asset の中身（FR-INS-08、09 の対象）
 - [13_Volume.md](../描画/13_Volume.md): Volume のコア、ブレンド、Profile の JSON（FR-VOL-01〜03）。FR-INS-06 の対象
 - [14_ポストプロセス.md](../描画/14_ポストプロセス.md): Add Override に並ぶ 18 種、カーブ（FR-INS-10）
-- [16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md): MToon の Inspector（FR-TOON-07）
-- [17_アニメーションと時刻.md](../キャラクター/17_アニメーションと時刻.md): Time Of Day、Animator の Inspector
+- [16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md): MToon の Inspector（FR-TOON-07）、Render Pipeline Asset の「Toon: Receive SSAO / SSR」
+- [31_再生中の入力とカメラ.md](31_再生中の入力とカメラ.md): Add Component の一覧の Clip Key Input と Orbit Camera
+- [17_アニメーションと時刻.md](../キャラクター/17_アニメーションと時刻.md): Time Of Day の Inspector（Orbit Tilt。度、0〜89、既定 35。未確定事項 N-17-02 の推奨（2026-11-21、利用者の決定））、Animator の Inspector（Clips は Unity の配列の見せ方: 要素の数、要素ごとのアセット参照の欄（FR-INS-07）、「+」と「−」。並べ替えは作らない）。図は 17 の S-16
 - [20_ECS.md](../基盤/20_ECS.md): コンポーネントの型情報（FR-ECS-05。Reflection）、エンティティ ID
 - [21_通信と同期.md](21_通信と同期.md): 編集の送信、型情報のハッシュ比較（FR-EDT-16）、ランタイム停止時の動作
 - [22_エディタ共通.md](22_エディタ共通.md): 型情報の書き出しと読み込み（FR-EDT-02）、Undo（FR-EDT-08）、属性による登録（FR-EDT-11）
 - [24_Hierarchy.md](24_Hierarchy.md): 選択の共有
 - [26_Project.md](26_Project.md): アセット参照のフィールドの割り当て先、Profile の保存先（GUID）
 - [30_LightingとGameView.md](30_LightingとGameView.md): Lighting ウィンドウの Edit in Inspector
-- [40_検証.md](../品質/40_検証.md): ViewModel テスト、UI 自動化（U-03-6）
+- [40_検証.md](../品質/40_検証.md): ViewModel テスト、UI 自動化（U-03-6。FlaUI）
 
 ## 6. 未確定事項
 

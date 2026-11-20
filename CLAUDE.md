@@ -23,5 +23,6 @@ DX12 の C++20 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 | [spec-writing.md](docs/rules/spec-writing.md) | 仕様書の書き方（冒頭の表、要件の表の列、ID、受け入れ条件、日付） | `docs/仕様書/**`、`docs/未確定事項/**` を触るとき |
 | [coding-style.md](docs/rules/coding-style.md) | C++ の命名、エラー処理、整形、コメント | `Runtime/**` を触るとき |
 | [cpp-runtime.md](docs/rules/cpp-runtime.md) | C++ の依存の向き、include、PCH | `Runtime/**` を触るとき |
+| [libraries.md](docs/rules/libraries.md) | 利用ライブラリの一覧（版、使い道）、足し方と版の上げ方 | `External/**`、`*.props`、`packages.config`、`*.vcxproj`、`*.csproj` を触るとき |
 | [csharp-editor.md](docs/rules/csharp-editor.md) | C# の層の分け方、NuGet、警告 | `Editor/**` を触るとき |
 | [batch-files.md](docs/rules/batch-files.md) | `.bat` は ASCII だけで書く | `*.bat` を触るとき |

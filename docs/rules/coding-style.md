@@ -32,6 +32,7 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
 - ヘッダは `.h`。ガードは `#pragma once`（include ガードは書かない）。`.cpp` の先頭は `#include "pch.h"`（[cpp-runtime.md](cpp-runtime.md)）。
 - `using namespace` は書かない。
 - **例外は使わない**。失敗は `HRESULT` か戻り値で返し、呼び出し側が必ず確認する。DX12 の API に合わせる。
+  - 例外でしかエラーを受けられない外部ライブラリ（rapidyaml。D-ENG-14）は、そのライブラリを呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す。例外を関数の外へ出さない。自分のコードでは `throw` を書かない。
 - リソースは RAII で管理する。COM は `ComPtr`、所有するヒープは `std::unique_ptr`（共有が要るときだけ `shared_ptr`）。`delete` を書かない。
 - 参照を優先し、`const` を既定にする。C スタイルのキャストは使わない（`static_cast` など）。
 - 派生クラスの仮想関数には `override` を付け、`virtual` は書かない。

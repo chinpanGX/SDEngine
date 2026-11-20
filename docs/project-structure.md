@@ -22,6 +22,11 @@ SDEngine.slnx                 ソリューション（1 つ）
 global.json                   .NET 10 に固定
 Directory.Build.props         共通のビルド設定（C++ と C#）
 Directory.Packages.props      NuGet の版を 1 か所にまとめる（C#）
+Cpp.Common.props              C++ の共通設定
+Cpp.Packages.props            C++ の NuGet（DirectX 系）の版と、ヘッダの場所。すべての C++ プロジェクトが読む
+Cpp.Packages.targets          C++ の NuGet の lib のリンクと dll のコピー。exe のプロジェクトだけが読む
+NuGet.config                  C++ の NuGet の復元先を packages/ にする
+packages/                     C++ の NuGet の復元先。Git には入れない
 External/                     git submodule（EnTT、D3D12MA、doctest など）
 Runtime/
   Core/                       静的ライブラリ。ログ、メモリ、数学、Reflection、Platform（窓・入力・ファイル監視）
@@ -43,6 +48,8 @@ Assets/                       デモの資材（D-AST-05）。エンジンとエ
   Motions/                    モーション（.vrma）
   Environment/                背景（glTF）
 Tools/
+  sd.ps1                      よく使うコマンドの入口（build、test、editor、runtime、docs、check）
+  RunEditor.bat               ビルドして、エディタを起動する
   AssetConvert/               資材の変換と検証のスクリプト（Python）。変換の元のファイル（BVH）も置く（D-AST-08）
 Build/                        出力。Git には入れない
   bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
@@ -121,11 +128,22 @@ flowchart TD
 - `net10.0`（Editor は `net10.0-windows`）、`Nullable` 有効、`TreatWarningsAsErrors`
 - NuGet の版は `Directory.Packages.props` に集める（中央管理）
 
+**C++ の NuGet（`Cpp.Packages.props`、`packages.config`）**
+
+利用ライブラリの一覧と版、足し方は [rules/libraries.md](rules/libraries.md)。
+
+- DirectX 系（Agility SDK、DXC、DirectXTex、WinPixEventRuntime）は `packages.config` で入れる（`.vcxproj` は `PackageReference` に正式には対応していないため）。
+- `packages.config` は exe のプロジェクト（`Runtime/Runtime/`、`Tests/Runtime.Tests/`）に置く。版は `Cpp.Packages.props` にも書くので、変えるときは 3 か所を合わせる。
+- 復元は、Visual Studio ではビルドの前に自動で行われる。コマンドラインでは `Tests\RunTests.bat` が最初に行う（`msbuild -t:Restore -p:RestorePackagesConfig=true`）。
+- git submodule のライブラリは、ヘッダの場所を `Cpp.Common.props` に足してある。`.cpp` を持つもの（D3D12 Memory Allocator、meshoptimizer、Dear ImGui、ImGuizmo）のビルドは、使う機能を作るときに足す。
+
 ## 5. ビルドの呼び出し
 
 | 対象 | コマンド | 注意 |
 |---|---|---|
 | まとめてビルドとテスト | `Tests\RunTests.bat [Debug または Release]` | 内部でプロジェクトごとにビルドする。結果は `Build/test-results.txt` |
+| よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する（Developer PowerShell でなくてもよい）。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る |
+| ビルドしてエディタを起動 | `Tools\RunEditor.bat [Debug または Release] [nobuild]` | NuGet の復元、Runtime.exe と Editor.exe のビルドのあと、Editor.exe を起動する。テストは実行しない。`nobuild` を付けると、ビルドせずに起動する |
 | C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvars64.bat` のあと） | |
 | C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
 | ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=x64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
@@ -141,13 +159,13 @@ flowchart TD
 
 ## 7. 作ったあとの確認（環境の E-7 の確認）
 
-結果は 2026-11-20 のもの。
+結果は 2026-11-20 のもの（1 は 2026-11-21 に確かめ直した）。
 
 | # | 確認 | 結果 |
 |---|---|---|
-| 1 | `msbuild SDEngine.slnx` が通る | C++ は通る。C# は未確認（Visual Studio に「.NET デスクトップ開発」ワークロードが無く、SDK を解決できない） |
+| 1 | `msbuild SDEngine.slnx` が通る | 通る（2026-11-21。C++ と C# の両方。Debug で確かめた。`-restore -p:RestorePackagesConfig=true` を付けて、NuGet の復元も行う） |
 | 2 | C# を `dotnet build` で通す（Editor.Core、Editor、Editor.Tests） | 通る |
-| 3 | Visual Studio でソリューションが開け、Runtime と Editor を同時に起動できる | **未確認**（ワークロードの導入後に人間が確かめる） |
+| 3 | Visual Studio でソリューションが開け、Runtime と Editor を同時に起動できる | **未確認**（ワークロードは導入済み。人間が Visual Studio で確かめる） |
 | 4 | `Tests\RunTests.bat` が、doctest と xUnit のテストを実行して通る（Debug と Release） | 通る。わざと壊すと、C++ と C# の両方が FAIL になり、終了コードが 1 になることも確かめた |
 
 ## 8. 未確定
