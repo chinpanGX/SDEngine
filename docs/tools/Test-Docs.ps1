@@ -1,0 +1,194 @@
+# docs の機械的な検査。読み取りだけで、docs は変更しない。
+# 実行: pwsh -NoProfile -File docs/tools/Test-Docs.ps1
+# 検査: リンク切れ、index.md が最新か、仕様書の要件 ID の重複、仕様書と未確定事項の対応、仕様書の「状態」欄。
+# 終了コード: エラーがあれば 1、なければ 0（警告だけなら 0）。出力は問題だけを短く出す。
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'DocsLib.ps1')
+
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$errors = [System.Collections.Generic.List[string]]::new()
+$warnings = [System.Collections.Generic.List[string]]::new()
+$files = @(Get-DocFile -Root $root) + @(Get-Item -LiteralPath (Join-Path $root 'index.md') -ErrorAction SilentlyContinue)
+
+# 1. リンク切れ（コードの中のリンクは見ない）
+foreach ($f in $files) {
+    $rel = Get-RelPath $root $f.FullName
+    $dir = Split-Path -Parent $f.FullName
+    $inFence = $false
+    $no = 0
+    foreach ($line in (Read-DocLines $f.FullName)) {
+        $no++
+        if ($line -match '^\s*```') { $inFence = -not $inFence; continue }
+        if ($inFence) { continue }
+        $text = $line -replace '`[^`]*`', ''
+        foreach ($m in [regex]::Matches($text, '\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')) {
+            $target = $m.Groups[1].Value
+            if ($target -match '^(https?:|mailto:|#)') { continue }
+            $target = [uri]::UnescapeDataString(($target -replace '#.*$', ''))
+            if ($target -eq '') { continue }
+            if ($target.Contains('\')) { $errors.Add("リンクは / で書く（\ はビューアで壊れる）: ${rel}:$no → $target"); continue }
+            $full = [System.IO.Path]::GetFullPath((Join-Path $dir $target))
+            if (-not (Test-Path -LiteralPath $full)) { $errors.Add("リンク切れ: ${rel}:$no → $target") }
+        }
+    }
+}
+
+# 2. 生成物（index.md、要件一覧.md）が最新か
+foreach ($g in @(@{ Name = 'index.md'; Content = (Build-DocsIndex -Root $root) }, @{ Name = '要件一覧.md'; Content = (Build-RequirementList -Root $root) })) {
+    $p = Join-Path $root $g.Name
+    $actual = if (Test-Path -LiteralPath $p) { [System.IO.File]::ReadAllText($p, $script:Utf8) -replace "`r`n", "`n" } else { '' }
+    if ($actual -ne $g.Content) { $errors.Add("$($g.Name) が古い: pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1 を実行する") }
+}
+
+# 3. 仕様書: 「状態」欄、要件 ID の重複
+$specDir = Join-Path $root '仕様書'
+$idOwner = @{}
+$nameOwner = @{}
+if (Test-Path -LiteralPath $specDir) {
+    foreach ($f in (Get-ChildItem -LiteralPath $specDir -Recurse -File -Filter *.md | Sort-Object FullName)) {
+        $name = Get-RelPath $specDir $f.FullName
+        $lines = Read-DocLines $f.FullName
+        if (-not (Get-DocField $lines '状態')) { $warnings.Add("状態の欄が無い: 仕様書/$name") }
+        foreach ($r in (Get-RequirementRow $lines)) {
+            $id = $r.Id
+            if ($idOwner.ContainsKey($id) -and $idOwner[$id] -ne $name) {
+                $errors.Add("要件 ID の重複: $id（仕様書/$($idOwner[$id]) と 仕様書/$name）")
+            } else { $idOwner[$id] = $name }
+            if (-not $r.Name) { $warnings.Add("機能名が無い要件: $id（仕様書/$name）") }
+            elseif ($nameOwner.ContainsKey($r.Name) -and $nameOwner[$r.Name] -ne $id) {
+                $warnings.Add("機能名の重複: 「$($r.Name)」（$($nameOwner[$r.Name]) と $id）")
+            } else { $nameOwner[$r.Name] = $id }
+        }
+    }
+}
+
+# 4. 未確定事項と仕様書の対応（同名の仕様書があり、そこからリンクされていること）
+$pendDir = Join-Path $root '未確定事項'
+if (Test-Path -LiteralPath $pendDir) {
+    foreach ($f in (Get-ChildItem -LiteralPath $pendDir -Recurse -File -Filter *.md | Sort-Object FullName)) {
+        $name = Get-RelPath $pendDir $f.FullName
+        $spec = Join-Path $specDir ($name -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+        if (-not (Test-Path -LiteralPath $spec)) { $warnings.Add("対応する仕様書が無い: 未確定事項/$name"); continue }
+        $body = [System.IO.File]::ReadAllText($spec, $script:Utf8)
+        if (-not $body.Contains("未確定事項/$name")) { $warnings.Add("仕様書からリンクされていない: 未確定事項/$name") }
+    }
+}
+
+# 5. ファイルの体裁（BOM、CRLF、未完成の印）
+$allDocs = @($files)
+foreach ($f in $allDocs) {
+    $rel = Get-RelPath $root $f.FullName
+    $bytes = [System.IO.File]::ReadAllBytes($f.FullName)
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $errors.Add("BOM が付いている（UTF-8 は BOM なし）: $rel") }
+    if ($bytes -contains 13) { $warnings.Add("CRLF が含まれる（改行は LF）: $rel") }
+}
+foreach ($dirName in '仕様書', '未確定事項') {
+    $d = Join-Path $root $dirName
+    if (-not (Test-Path -LiteralPath $d)) { continue }
+    foreach ($f in (Get-ChildItem -LiteralPath $d -Recurse -File -Filter *.md)) {
+        $rel = Get-RelPath $root $f.FullName
+        $no = 0
+        foreach ($line in (Read-DocLines $f.FullName)) {
+            $no++
+            if ($line -match '\b(TODO|TBD|FIXME)\b|<<[A-Z0-9]+>>') { $errors.Add("未完成の印: ${rel}:$no → $($Matches[0])") }
+        }
+        $count = (Read-DocLines $f.FullName).Count
+        if ($count -gt 400) { $warnings.Add("長すぎる（$count 行。400 行を超えたら分割を考える）: $rel") }
+    }
+}
+
+# 6. 仕様書の冒頭の表、優先度、番号
+$allowedStatus = '^(確定|一部未確定|任意|下書き)'
+$numbers = @{}
+if (Test-Path -LiteralPath $specDir) {
+    foreach ($f in (Get-ChildItem -LiteralPath $specDir -Recurse -File -Filter *.md | Sort-Object FullName)) {
+        $name = Get-RelPath $specDir $f.FullName
+        $lines = Read-DocLines $f.FullName
+        foreach ($field in '対象', '状態', '版', '作成日', '出典') {
+            if (-not (Get-DocField $lines $field)) { $warnings.Add("冒頭の表に「$field」が無い: 仕様書/$name") }
+        }
+        $status = Get-DocField $lines '状態'
+        if ($status -and ($status -notmatch $allowedStatus)) { $warnings.Add("状態が「確定 / 一部未確定 / 任意 / 下書き」で始まらない: 仕様書/$name") }
+        $date = Get-DocField $lines '作成日'
+        if ($date -and ($date -notmatch '^\d{4}-\d{2}-\d{2}$')) { $warnings.Add("作成日が YYYY-MM-DD でない: 仕様書/$name") }
+        $isOptional = $name.StartsWith('任意/')
+        foreach ($r in (Get-RequirementRow $lines)) {
+            if ($isOptional -and $r.Priority -notmatch '^任意') { $errors.Add("任意フォルダの要件が「任意」でない: $($r.Id)（優先度: $($r.Priority)）") }
+            if (-not $isOptional -and $r.Priority -notmatch '^必須') { $errors.Add("必須の要件が「必須」でない: $($r.Id)（優先度: $($r.Priority)、仕様書/$name）") }
+            if (-not $r.Milestone) { $warnings.Add("マイルストーン（時期）が空: $($r.Id)") }
+        }
+        if ($f.Name -match '^(\d{2})_') {
+            $n = $Matches[1]
+            if ($numbers.ContainsKey($n)) { $warnings.Add("ファイル番号の重複: $n（仕様書/$($numbers[$n]) と 仕様書/$name）") } else { $numbers[$n] = $name }
+        }
+    }
+}
+
+# 7. 宙に浮いた ID 参照（存在しない ID を引用していないか）。仕様書と未確定事項の本文が対象。
+$defined = @{ FR = @{}; D = @{}; Q = @{}; R = @{}; S = @{}; P = @{} }
+if (Test-Path -LiteralPath $specDir) {
+    foreach ($f in (Get-ChildItem -LiteralPath $specDir -Recurse -File -Filter *.md)) {
+        foreach ($r in (Get-RequirementRow (Read-DocLines $f.FullName))) { $defined.FR[$r.Id] = $true }
+    }
+}
+$draft = Join-Path $root '草案'
+$p03 = Join-Path $draft '03_decisions.md'
+$p04 = Join-Path $draft '04_open_issues.md'
+$p02 = Join-Path $draft '02_wireframes.md'
+if (Test-Path -LiteralPath $p03) { foreach ($l in (Read-DocLines $p03)) { if ($l -match '^\|\s*(D-[A-Z]+-\d+)\s*\|') { $defined.D[$Matches[1]] = $true } } }
+if (Test-Path -LiteralPath $p04) { foreach ($l in (Read-DocLines $p04)) {
+    if ($l -match '^\|\s*(Q-[A-Z]+-\d+)\s*\|') { $defined.Q[$Matches[1]] = $true }
+    if ($l -match '^\|\s*(R-\d+)\s*\|') { $defined.R[$Matches[1]] = $true } } }
+if (Test-Path -LiteralPath $p02) { foreach ($l in (Read-DocLines $p02)) { if ($l -match '^#+\s+(S-\d+)\b') { $defined.S[$Matches[1]] = $true } } }
+if (Test-Path -LiteralPath $pendDir) {
+    foreach ($f in (Get-ChildItem -LiteralPath $pendDir -Recurse -File -Filter *.md)) {
+        foreach ($id in (Get-PendingId (Read-DocLines $f.FullName))) { $defined.P[$id] = $true }
+    }
+}
+$refRules = @(
+    @{ Kind = 'FR'; Pattern = '\bFR-[A-Z]+-\d{2}(?:-[A-Z]+)?\b' },
+    @{ Kind = 'FR'; Pattern = '\bNFR-\d{2}\b' },
+    @{ Kind = 'D'; Pattern = '\bD-[A-Z]+-\d{2}\b' },
+    @{ Kind = 'Q'; Pattern = '\bQ-[A-Z]+-\d{2}\b' },
+    @{ Kind = 'R'; Pattern = '(?<![A-Za-z-])R-\d{2}\b' },
+    @{ Kind = 'S'; Pattern = '(?<![A-Za-z-])S-\d{2}\b' },
+    @{ Kind = 'P'; Pattern = '(?<![A-Za-z-])[A-Z]-\d{2}-\d{2}(?:-[A-Z]+)?\b' }
+)
+$dangling = @{}
+foreach ($dirName in '仕様書', '未確定事項') {
+    $d = Join-Path $root $dirName
+    if (-not (Test-Path -LiteralPath $d)) { continue }
+    foreach ($f in (Get-ChildItem -LiteralPath $d -Recurse -File -Filter *.md)) {
+        $rel = Get-RelPath $root $f.FullName
+        $no = 0
+        foreach ($line in (Read-DocLines $f.FullName)) {
+            $no++
+            $text = $line -replace '\]\([^)]*\)', ']'
+            foreach ($rule in $refRules) {
+                foreach ($m in [regex]::Matches($text, $rule.Pattern)) {
+                    $id = $m.Value
+                    if ($defined[$rule.Kind].ContainsKey($id)) { continue }
+                    if ($dangling.ContainsKey($id)) { $dangling[$id].Count++ } else { $dangling[$id] = [pscustomobject]@{ Where = "${rel}:$no"; Count = 1 } }
+                }
+            }
+        }
+    }
+}
+foreach ($id in ($dangling.Keys | Sort-Object)) {
+    $w = $dangling[$id]
+    $warnings.Add("定義が見つからない ID の引用: $id（$($w.Where)、計 $($w.Count) 回）")
+}
+
+function Write-Problem($Label, $List) {
+    if ($List.Count -eq 0) { return }
+    Write-Output "[$Label] $($List.Count) 件"
+    $List | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }
+    if ($List.Count -gt 30) { Write-Output "  …ほか $($List.Count - 30) 件" }
+}
+
+Write-Output "検査したファイル: $($files.Count)、エラー: $($errors.Count)、警告: $($warnings.Count)"
+Write-Problem 'エラー' $errors
+Write-Problem '警告' $warnings
+if ($errors.Count -gt 0) { exit 1 }
+exit 0

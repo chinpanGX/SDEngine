@@ -1,0 +1,20 @@
+# docs を wiki として使う
+
+- **最初に [docs/index.md](../index.md) を読む。** そこから、必要なファイルだけを開く。docs 全体を読まない。
+- **`index.md` は生成物。** 手で書き換えない。更新は `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`。
+- **`log.md` は作らない。** 変更の履歴は git log から読む: `pwsh -NoProfile -File docs/tools/Get-DocsLog.ps1`（`-Count`、`-Path`、`-Since`、`-Grep`、`-Files`、`-Body`）。
+- **docs を変えたら、コミットの前に、次の 2 つを実行する。**
+  1. `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`
+  2. `pwsh -NoProfile -File docs/tools/Test-Docs.ps1`（リンク切れ、`index.md` が最新か、仕様書の要件 ID の重複、仕様書と未確定事項の対応を調べる。エラーがあれば直す）
+- **`Test-Docs.ps1` が検査すること**（エラーは直す。警告は内容を見て、直すか判断する）:
+  - エラー: リンク切れ、`\` のリンク、生成物（`index.md`、`要件一覧.md`）が古い、要件 ID の重複、BOM、未完成の印（TODO、TBD、FIXME）、優先度の食い違い（`仕様書/任意/` 以外は「必須」、`任意/` は「任意」）。
+  - 警告: 仕様書の冒頭の表の欠け、機能名が無い要件・重複、未確定事項と仕様書の対応、存在しない ID の引用（FR-、D-、Q-、R-、S-、未確定の項目）、CRLF、400 行超、ファイル番号の重複。
+- **docs を一括で書き換えるスクリプトを書くときの手順**（未コミットのファイルは git から戻せない）:
+  1. 書き換えずに件数だけを出す「下見」を先に実行し、件数を確かめる。
+  2. 書き込む前に、docs 全体のバックアップを取る。
+  3. 本文が空や null でないことを確かめてから書く。例外が出たら止める（`$ErrorActionPreference = 'Stop'`）。例外のあとに書き続けると、空のファイルを書く。
+  4. 書いたあとに、サイズ 0 のファイルが無いこと（`find docs -type f -size 0`）と、`Test-Docs.ps1` を確かめる。
+  5. 大きな変更の前に、コミットするかを利用者に聞く（コミットは、頼まれたときだけ行う）。
+- **コミットメッセージが、docs の履歴になる。** 1 行目に「何を変えたか」、本文に「なぜ」と「影響する ID（FR-、D-、Q- など）」を書く。履歴は後から `Get-DocsLog.ps1` で読むので、「docs を更新」のような中身の無い書き方をしない。
+- **機械的にできる作業は、LLM が文章でやらず、スクリプトで行う**（一覧、件数、リンク、ID の重複、表の集計、履歴の取得）。新しく機械的な作業が出たら、`docs/tools/` にスクリプトを足し、この文書に 1 行足す。
+- 文書の役割（草案、仕様書、未確定事項、notes）は [documents.md](documents.md)。
