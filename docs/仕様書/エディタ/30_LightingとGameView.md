@@ -41,7 +41,7 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 - 画像テストの正解は、すべて作り終えたあとに、利用者がまとめて承認する（D-PH-09）。承認までは「候補との差」で判定する（U-03-4）。
 - 画像テストの許容値は D-TST-04（平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255。決定的なパス、同じマシン）。
 - FR-LGT-02、03 の「表示の値が一致する」の判定を、画面の自動操作（UI 自動化。U-03-6 で導入が決まったが、範囲は未決）で行うか、ViewModel の値の比較で行うかは、01 に書かれていない。値の比較は ViewModel のテストで可能と読めるが、決定ではない（[N-30-03](../../未確定事項/エディタ/30_LightingとGameView.md)）。
-- LGT-01〜03 は、Surface Cache GI のあとに作る。Surface Cache の中身は [15_SurfaceCacheGI](../描画/15_SurfaceCacheGI.md)。
+- Lighting ウィンドウの Environment（FR-LGT-01）は、大気散乱の空と環境光（FR-RND-05）のあとに作る。Environment の項目は、空と環境光、Time Of Day で使う。FR-LGT-02、03 は、Surface Cache GI のあとに作る。Surface Cache の中身は [15_SurfaceCacheGI](../描画/15_SurfaceCacheGI.md)。
 
 ## 3. 決定事項
 

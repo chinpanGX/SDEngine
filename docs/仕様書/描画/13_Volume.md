@@ -59,6 +59,7 @@ Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspec
 | D-VOL-08 | 効果が 0 のコンポーネント（`IsActive()` が false）はパスごと飛ばす | | 11-18 |
 | D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 機能の振り分け（D-EDT-11）に合わせる | 11-19 |
 | D-VOL-10 | Add Override のカテゴリは Post-processing / Lighting / Sky / Exposure。追加済みの型は灰色にする | | 11-18 |
+| D-VOL-11 | GUID と .meta（FR-PRJ-05）ができるまで、Volume は Profile をファイルのパスで指す。FR-PRJ-05 ができたら GUID で指すように替え、パスで保存したシーンは読み込むときに GUID に直す | 「Volume の Inspector」（FR-INS-06）は GUID より前に作るため。利用者の決定 | 11-21 |
 
 ブレンド（D-VOL-03）:
 

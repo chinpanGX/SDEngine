@@ -1,24 +1,22 @@
 <Solution>
   <Configurations>
-    <BuildType Name="Debug" />
-    <BuildType Name="Release" />
     <Platform Name="x64" />
   </Configurations>
   <Folder Name="/Runtime/">
-    <Project Path="Runtime/Core/Core.vcxproj" />
-    <Project Path="Runtime/RHI/RHI.vcxproj" />
-    <Project Path="Runtime/RenderGraph/RenderGraph.vcxproj" />
-    <Project Path="Runtime/Asset/Asset.vcxproj" />
-    <Project Path="Runtime/Scene/Scene.vcxproj" />
-    <Project Path="Runtime/RenderPipeline/RenderPipeline.vcxproj" />
-    <Project Path="Runtime/Runtime/Runtime.vcxproj" />
+    <Project Path="Runtime/Core/Core.vcxproj" Id="8cced027-6eba-4d03-8950-47cf87fa8bcb" />
+    <Project Path="Runtime/RHI/RHI.vcxproj" Id="37957e6d-7c56-4c41-b5c3-d1110f75b8d1" />
+    <Project Path="Runtime/RenderGraph/RenderGraph.vcxproj" Id="71529b8c-bf73-4d1a-b6dd-6fb6f966ae3c" />
+    <Project Path="Runtime/Asset/Asset.vcxproj" Id="0fbd2e4b-f558-408f-bb53-6175ce2e482c" />
+    <Project Path="Runtime/Scene/Scene.vcxproj" Id="e21c84e9-4d52-4613-b2bf-10991643cfc2" />
+    <Project Path="Runtime/RenderPipeline/RenderPipeline.vcxproj" Id="c6537d32-4988-449a-b984-6c9abb11c32c" />
+    <Project Path="Runtime/Runtime/Runtime.vcxproj" Id="12800c52-33cd-45a8-b7f8-5d461a81e61c" />
   </Folder>
   <Folder Name="/Editor/">
     <Project Path="Editor/Editor.Core/Editor.Core.csproj" />
     <Project Path="Editor/Editor/Editor.csproj" />
   </Folder>
   <Folder Name="/Tests/">
-    <Project Path="Tests/Runtime.Tests/Runtime.Tests.vcxproj" />
+    <Project Path="Tests/Runtime.Tests/Runtime.Tests.vcxproj" Id="8469f752-d446-4a18-8a56-1fdf1d90f924" />
     <Project Path="Tests/Editor.Tests/Editor.Tests.csproj" />
   </Folder>
 </Solution>

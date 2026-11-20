@@ -60,6 +60,7 @@
 | D-VOL-07（Inspector 側） | Profile は JSON のアセット。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される | 03 §8、11-18 |
 | D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは、当面は Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 03 §8、11-19。理由: 機能の振り分け（D-EDT-11）に合わせる |
 | D-VOL-10 | Add Override のカテゴリは Post-processing / Lighting / Sky / Exposure。追加済みの型は灰色にする | 03 §8、11-18 |
+| D-VOL-11 | GUID と .meta（FR-PRJ-05）ができるまで、Volume は Profile をファイルのパスで指す。FR-PRJ-05 ができたら GUID で指すように替え、パスで保存したシーンは読み込むときに GUID に直す | 03 D-VOL-11（11-21） |
 | D-CNV-04 | 光の単位は物理単位（Directional = lux、Point / Spot = lm / cd）＋ 露出（EV100）＋ プリエクスポージャ（Light の Intensity の表示に関わる） | 03 §5、11-18 |
 | D-CNV-05 | 粗さは Unity と同じく Smoothness（= 1 − Roughness）で持つ（Material の Inspector に関わる） | 03 §5、11-18 |
 | D-CNV-06 | コンポーネント名、オーバーライド名、パラメータ名は Unity と同じにする | 03 §5、11-18 |

@@ -24,13 +24,14 @@
 - なぜ未確定か: 決定が無い。推測しない。
 - 決まったら入る場所: 仕様書 30 の FR-LGT-01 と S-13、[12_描画](../../仕様書/描画/12_描画.md)。
 
-### N-30-03 Lighting ウィンドウの値の一致の判定方法と、Lighting ウィンドウができるまでの環境設定の置き場所
+### N-30-03 Lighting ウィンドウの値の一致の判定方法
 
-- 論点: (1) FR-LGT-02、03 の「表示の値が一致する」を、ViewModel の値の比較で判定するか、UI 自動化で行うか。(2) Environment の項目（Sun Source、Environment Intensity、Reflection Intensity）は、大気散乱の空と環境光（FR-RND-05）と Time Of Day（FR-TOD）で使われるはずだが、Lighting ウィンドウは Surface Cache GI のあとに作る（Realtime GI と Active Override が Surface Cache GI を要る）。Lighting ウィンドウができるまで、これらをどこで設定するか（Volume のオーバーライド、Time Of Day の Sun Source、など）が決まっていない。
-- 選択肢: (1) B の案: 値の取得を ViewModel テストで確かめ、UI 自動化は要素の存在だけ。(2) Lighting ウィンドウを Surface Cache GI のあとに作るまま / Environment（FR-LGT-01）だけを、大気散乱の空と環境光（FR-RND-05）のあとに先に作る / Lighting ウィンドウができるまでは別の場所。
-- 推奨: (1) は B の案。(2) はなし。
-- なぜ未確定か: (1) UI 自動化の範囲が未決。(2) 決定が無く、01 は Lighting ウィンドウを Surface Cache GI と同じ節に置くだけ。矛盾とは断定できないので、確認事項として置く。
-- 決まったら入る場所: 仕様書 30 の FR-LGT-01〜03 の受け入れ条件。作る順番が変わるなら [実装計画](../../実装計画.md)。
+- 論点: FR-LGT-02、03 の「表示の値が一致する」を、ViewModel の値の比較で判定するか、UI 自動化で行うか。
+- 選択肢: B の案: 値の取得を ViewModel テストで確かめ、UI 自動化は要素の存在だけ。
+- 推奨: B の案。
+- なぜ未確定か: UI 自動化の範囲が未決。
+- 決まったら入る場所: 仕様書 30 の FR-LGT-02、03 の受け入れ条件。
+- 補足: Environment（FR-LGT-01）は、空と環境光、Time Of Day で使うので、[実装計画](../../実装計画.md) で「空、時刻、SH9」に移した（2026-11-21。利用者の決定）。
 
 ## 食い違い
 
