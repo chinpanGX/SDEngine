@@ -1,6 +1,6 @@
 # ビルドとテスト
 
-- まとめて実行: `Tests\RunTests.bat [Debug|Release]`。L0（ビルド）と L1（単体テスト）を実行する。L2（画像テスト）は M1-02 まで SKIP と表示される。
+- まとめて実行: `Tests\RunTests.bat [Debug|Release]`。L0（ビルド）と L1（単体テスト）を実行する。L2（画像テスト）は、ヘッドレスの画像テストができるまで SKIP と表示される。
 - 結果は `Build/test-results.txt`、全ログは `Build/test-log.txt`。
 - 完了を宣言する前に、`RunTests.bat` の結果を出す。実行していないものは「未検証」と書く。
 - C++ は `vcvars64.bat` を呼んでから `msbuild <.vcxproj>`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。

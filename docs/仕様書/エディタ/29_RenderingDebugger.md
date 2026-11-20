@@ -4,60 +4,60 @@
 |---|---|
 | 対象 | Rendering Debugger（パネルの登録の仕組み、各パネル、PIX キャプチャボタン）（FR-DBG-01〜11、D-DBG-01〜05） |
 | 状態 | 一部未確定（[未確定事項](../../未確定事項/エディタ/29_RenderingDebugger.md)） |
-| 版 | v0.1 |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
 | 作成日 | 2026-11-20 |
 | 出典 | 草案 01 §16（FR-DBG）、02 S-07、S-08、S-14、03 §13（D-DBG）、04 と 06 §3.2、§3.3（Q-DBG）、未確認事項 U-01、U-03、U-11。優先順位は 03 > 06 > 01 > 02 > 00 |
 
 ## 1. 目的と範囲
 
-Rendering Debugger は、描画を作りながら確かめるための道具で、優先して作る（Phase 1 から。D-DBG-01）。パネル（タブ）とウィジェットを C++ から登録し、WPF が登録内容から画面を自動で組み立てる（D-DBG-02）。新しいデバッグ表示は、新しいファイルを書くだけで足せる。
+Rendering Debugger は、描画を作りながら確かめるための道具で、優先して作る（「エディタの土台」から。D-DBG-01）。パネル（タブ）とウィジェットを C++ から登録し、WPF が登録内容から画面を自動で組み立てる（D-DBG-02）。新しいデバッグ表示は、新しいファイルを書くだけで足せる。
 
 ### 作る
 
 - 登録の仕組み（FR-DBG-01）。
-- Display Stats、パスごとの GPU 時間、Render Graph Viewer、GPU メモリ（M2）。
-- Volume パネル（M4-02）。
-- Material / Lighting のデバッグ表示、PIX キャプチャボタン（M3）。
-- トゥーン用パネル（M3.5）。
-- 露出のヒストグラム（M4-05）、モーションベクトル、TAA の確認用の表示（M5）。
-- GI パネル（M6）。
+- Display Stats、パスごとの GPU 時間、Render Graph Viewer、GPU メモリ（エディタの土台と一緒に作る）。
+- Volume パネル（Volume の Inspector と一緒に作る）。
+- Material / Lighting のデバッグ表示、PIX キャプチャボタン（PBR ライティングと一緒に作る）。
+- トゥーン用パネル（セルルックと一緒に作る）。
+- 露出のヒストグラム（Exposure と一緒に作る）、モーションベクトル、TAA の確認用の表示（TAA と一緒に作る）。
+- GI パネル（Surface Cache GI と一緒に作る）。
 
 作る順番は、下の 3.1 の表（D-DBG-03）に従う。
 
 ### 作らない
 
-- ビューポート内のオーバーレイとしての表示は、後回し（Q-DBG-03。M7。登録の仕組みは共通にしておく）。要件の扱いは [N-29-06](../../未確定事項/エディタ/29_RenderingDebugger.md)。
+- ビューポート内のオーバーレイとしての表示は、後回し（Q-DBG-03。「仕上げ」のとき。登録の仕組みは共通にしておく）。要件の扱いは [N-29-06](../../未確定事項/エディタ/29_RenderingDebugger.md)。
 - SCGI オーバーライドの拡張項目としての Debug View（Rendering Debugger に一本化。Q-DBG-05）。
 
 ### PIX の位置づけ
 
 PIX は任意（U-03-3）。Rendering Debugger（FR-DBG-01〜11）は必須のまま。FR-DBG-08 は、PIX がある環境でキャプチャファイルが作れることを条件にし、無ければスキップする。PIX は、利用者が不具合の調査で手動で使う。
 
-### マイルストーン
+### 作る順番
 
-M3 は 3a（ライティング、影）と 3b（空、時刻、SH9）に分かれ、順序は M3a → M3.5 → M3b（U-01）。M3 の項目（FR-DBG-07、08）が 3a と 3b のどちらに入るかは未確定（[N-29-01](../../未確定事項/エディタ/29_RenderingDebugger.md)）。
+作る順は、「PBR ライティングと影」→「セルルック、スキニング、アニメーション」→「空、時刻、SH9」（U-01）。Material / Lighting のデバッグ表示（FR-DBG-07）と PIX キャプチャボタン（FR-DBG-08）を、「空、時刻、SH9」より前に作るか後に作るかは決めていない（[01 の未確定事項](../../未確定事項/基盤/01_概要と範囲.md) P-01-01）。
 
 ## 2. 要件
 
-優先度は、D-SCOPE-14 により、すべて必須（01 の「P1」は Phase 1 の意味）。
+優先度は、D-SCOPE-14 により、すべて必須。
 
-| 機能名 | 要件 | 優先度 | マイルストーン | 受け入れ条件 | 出典 | ID |
-|---|---|---|---|---|---|---|
-| Rendering Debugger の登録の仕組み | 仕組み: パネル（タブ）とウィジェットを C++ から登録し、WPF が登録内容から画面を組み立てる。ウィジェットの変更はコマンドでエンジンに返す | 必須（P1） | M2 | 登録内容から作られる ViewModel のテスト。「新しいパネルを足すときに既存ファイルの変更が 0」の判定方法は未確定（[N-29-02](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、D-DBG-02、D-EDT-09、S-07 | FR-DBG-01 |
-| Display Stats | Display Stats: FPS、CPU / GPU のフレーム時間とその履歴 | 必須（P1） | M2 | 値の取得の単体テスト。表示の判定は未確定（[N-29-03](../../未確定事項/エディタ/29_RenderingDebugger.md)）。01 の条件は「表示は L3」 | 01 §16、Q-DBG-02、S-07 | FR-DBG-02 |
-| パスごとの GPU 時間 | パスごとの GPU 時間（タイムスタンプ、60 フレームの平均） | 必須（P1） | M2 | 全パスの時間が出て、合計がフレームの GPU 時間の ±10% 以内（U-03-2）。測定の条件（シーン、解像度、捨てるフレーム数）は未確定（[N-29-04](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、D-RG-04、U-03 | FR-DBG-03 |
-| Render Graph Viewer | Render Graph Viewer: リソースとパスの表、読み書きの種類（R / W / RW）、生存区間、カリングされたパスの表示切替、パスの絞り込み、選んだパスの詳細（種類、読み書き、キュー）。Live / Paused を切り替えられる | 必須（P1） | M2 | FR-RG-06 の出力（[11_RenderGraph](../描画/11_RenderGraph.md)）と表示が一致する。表示の一致の判定方法は未確定（[N-29-03](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、D-DBG-04、Q-DBG-02、S-07 | FR-DBG-04 |
-| GPU メモリ表示 | GPU メモリ: D3D12MA の使用量と予算、エイリアスで減った量 | 必須（P1） | M2 | 値が D3D12MA の統計と一致する | 01 §16、S-07 | FR-DBG-05 |
-| Volume デバッグパネル | Volume パネル: カメラを選ぶと、影響している Volume（Mode、Priority、Weight、影響度）と、コンポーネントのパラメータごとに各 Volume の値と最終値を出す | 必須（P1） | M4-02 | 表示の値が VolumeManager の CPU テストの期待値と一致する | 01 §16、D-DBG-05、S-08 | FR-DBG-06 |
-| Material / Lighting のデバッグ表示 | Material / Lighting のデバッグ表示（Albedo、Normal、Smoothness、Metallic、Ambient Occlusion、ライティングのみ、CSM の分割など） | 必須 | M3（3a / 3b の別は未確定。[N-29-01](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 表示ごとの画像テスト（D-TST-04 の画像テスト行）。Scene View の Debug の設定と共有する（Q-DBG-04） | 01 §16、Q-DBG-04、S-07 | FR-DBG-07 |
-| PIX キャプチャボタン | PIX キャプチャボタン（次のフレームをキャプチャする） | 必須（ボタン）。PIX の実行は任意 | M3（同上） | PIX がある環境でキャプチャファイルが作れる。PIX が無い環境ではスキップ（U-03-3）。細目（PIX の検出、待ち時間）は [N-29-05](../../未確定事項/エディタ/29_RenderingDebugger.md)。01 の本文はまだ「PIX が必須」の書き方（[K-29-01](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、U-03 | FR-DBG-08 |
-| トゥーン用デバッグパネル | トゥーン用パネル（シェーディングの段階、アウトラインだけの表示など） | 必須 | M3.5 | 表示ごとの画像テスト（D-TST-04 の画像テスト行） | 01 §16、S-07 | FR-DBG-09 |
-| 露出ヒストグラムと TAA 確認表示 | 露出のヒストグラム（M4-05）、モーションベクトル、TAA の確認用の表示（M5） | 必須 | M4〜M5 | 表示ごとの画像テスト（D-TST-04 の画像テスト行） | 01 §16、S-07 | FR-DBG-10 |
-| GI デバッグパネル | GI パネル: GI Only、Cell Index、Sample Count、Patch Age、Hash Occupancy（グラフ）、レイの可視化 | 必須 | M6 | 表示ごとの画像テスト（D-TST-04 の画像テスト行） | 01 §16、D-GI-09、Q-DBG-05、S-14 | FR-DBG-11 |
+| 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
+| --- | --- | --- | --- | --- | --- |
+| Rendering Debugger の登録の仕組み | 仕組み: パネル（タブ）とウィジェットを C++ から登録し、WPF が登録内容から画面を組み立てる。ウィジェットの変更はコマンドでエンジンに返す | 必須 | 登録内容から作られる ViewModel のテスト。「新しいパネルを足すときに既存ファイルの変更が 0」の判定方法は未確定（[N-29-02](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、D-DBG-02、D-EDT-09、S-07 | FR-DBG-01 |
+| Display Stats | Display Stats: FPS、CPU / GPU のフレーム時間とその履歴 | 必須 | 値の取得の単体テスト。表示の判定は未確定（[N-29-03](../../未確定事項/エディタ/29_RenderingDebugger.md)）。01 の条件は「表示は L3」 | 01 §16、Q-DBG-02、S-07 | FR-DBG-02 |
+| パスごとの GPU 時間 | パスごとの GPU 時間（タイムスタンプ、60 フレームの平均） | 必須 | 全パスの時間が出て、合計がフレームの GPU 時間の ±10% 以内（U-03-2）。測定の条件（シーン、解像度、捨てるフレーム数）は未確定（[N-29-04](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、D-RG-04、U-03 | FR-DBG-03 |
+| Render Graph Viewer | Render Graph Viewer: リソースとパスの表、読み書きの種類（R / W / RW）、生存区間、カリングされたパスの表示切替、パスの絞り込み、選んだパスの詳細（種類、読み書き、キュー）。Live / Paused を切り替えられる | 必須 | FR-RG-06 の出力（[11_RenderGraph](../描画/11_RenderGraph.md)）と表示が一致する。表示の一致の判定方法は未確定（[N-29-03](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、D-DBG-04、Q-DBG-02、S-07 | FR-DBG-04 |
+| GPU メモリ表示 | GPU メモリ: D3D12MA の使用量と予算、エイリアスで減った量 | 必須 | 値が D3D12MA の統計と一致する | 01 §16、S-07 | FR-DBG-05 |
+| Volume デバッグパネル | Volume パネル: カメラを選ぶと、影響している Volume（Mode、Priority、Weight、影響度）と、コンポーネントのパラメータごとに各 Volume の値と最終値を出す | 必須 | 表示の値が VolumeManager の CPU テストの期待値と一致する | 01 §16、D-DBG-05、S-08 | FR-DBG-06 |
+| Material / Lighting のデバッグ表示 | Material / Lighting のデバッグ表示（Albedo、Normal、Smoothness、Metallic、Ambient Occlusion、ライティングのみ、CSM の分割など） | 必須 | 表示ごとの画像テスト（D-TST-04 の画像テスト行）。Scene View の Debug の設定と共有する（Q-DBG-04） | 01 §16、Q-DBG-04、S-07 | FR-DBG-07 |
+| PIX キャプチャボタン | PIX キャプチャボタン（次のフレームをキャプチャする） | 必須（ボタン）。PIX の実行は任意 | PIX がある環境でキャプチャファイルが作れる。PIX が無い環境ではスキップ（U-03-3）。細目（PIX の検出、待ち時間）は [N-29-05](../../未確定事項/エディタ/29_RenderingDebugger.md)。01 の本文はまだ「PIX が必須」の書き方（[K-29-01](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 01 §16、U-03 | FR-DBG-08 |
+| トゥーン用デバッグパネル | トゥーン用パネル（シェーディングの段階、アウトラインだけの表示など） | 必須 | 表示ごとの画像テスト（D-TST-04 の画像テスト行） | 01 §16、S-07 | FR-DBG-09 |
+| 露出ヒストグラムと TAA 確認表示 | 露出のヒストグラム（Exposure と一緒に作る）、モーションベクトル、TAA の確認用の表示（TAA と一緒に作る） | 必須 | 表示ごとの画像テスト（D-TST-04 の画像テスト行） | 01 §16、S-07 | FR-DBG-10 |
+| GI デバッグパネル | GI パネル: GI Only、Cell Index、Sample Count、Patch Age、Hash Occupancy（グラフ）、レイの可視化 | 必須 | 表示ごとの画像テスト（D-TST-04 の画像テスト行） | 01 §16、D-GI-09、Q-DBG-05、S-14 | FR-DBG-11 |
 
 注:
 
-- 画像テストの正解は、マイルストーンの終わりに利用者が承認する。承認までは「候補との差」で判定する（U-03-4）。
+- 画像テストの正解は、機能のまとまりが 1 つ動いたときに利用者が承認する。承認までは「候補との差」で判定する（U-03-4）。
 - 画像テストの許容値は D-TST-04（平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255。決定的なパス、同じマシン）。
 - FR-DBG-03 の ±10% は、未確認事項 U-03 の決定。01 の本文は「おおむね一致する」のままで、まだ反映されていない。
 
@@ -67,24 +67,24 @@ M3 は 3a（ライティング、影）と 3b（空、時刻、SH9）に分か�
 
 | ID | 決定 | 理由・根拠 | 日付 | 出典 |
 |---|---|---|---|---|
-| D-DBG-01 | Rendering Debugger は優先して作る（Phase 1 から） | 描画を作りながら確かめるための道具 | 11-19 | 03 §13 |
+| D-DBG-01 | Rendering Debugger は優先して作る（「エディタの土台」から） | 描画を作りながら確かめるための道具 | 11-19 | 03 §13 |
 | D-DBG-02 | Unity と同じく、パネル（タブ）とウィジェットをコードから登録する作りにする。C++ 側で登録し、WPF が登録内容から画面を自動で組み立てる。新しいデバッグ表示は新しいファイルを書くだけで足せる | D-ENV-09 を守れる | 11-19 | 03 §13 |
 | D-DBG-03 | 作る順番は下の表の通り | 依存する機能ができた時点で足す | 11-19 | 03 §13 |
 | D-DBG-04 | Render Graph Viewer は、Unity の Render Graph Viewer と同じく、リソースとパスを並べて読み書きの種類と生存区間を示し、カリングされたパスも表示できる | | 11-19 | 03 §13 |
-| D-DBG-05 | Volume パネルは、各 Volume の重みとブレンド後の値を示す（Unity の Rendering Debugger にも Volume 用のパネルがある） | Phase 1 のゴール（Volume のブレンド）の検証に使える | 11-19 | 03 §13 |
+| D-DBG-05 | Volume パネルは、各 Volume の重みとブレンド後の値を示す（Unity の Rendering Debugger にも Volume 用のパネルがある） | 最初のゴール（Volume のブレンド）の検証に使える | 11-19 | 03 §13 |
 
 作る順番（D-DBG-03）:
 
-| 時期 | 内容 |
+| 一緒に作る機能 | 内容 |
 |---|---|
-| Phase 1（RenderGraph v1 とエディタの土台の直後、M2） | 登録の仕組み、フレーム時間、パスごとの GPU 時間、Render Graph Viewer、GPU メモリ |
-| Phase 1（M4-02 と同時） | Volume パネル |
-| M3 | Material / Lighting のデバッグ表示、PIX キャプチャボタン |
-| M3.5 | トゥーン用パネル |
-| M4〜M5 | 露出のヒストグラム、モーションベクトル、TAA |
-| M6 | GI パネル（D-GI-09） |
+| RenderGraph v1 とエディタの土台の直後 | 登録の仕組み、フレーム時間、パスごとの GPU 時間、Render Graph Viewer、GPU メモリ |
+| Volume の Inspector と同時 | Volume パネル |
+| PBR ライティング | Material / Lighting のデバッグ表示、PIX キャプチャボタン |
+| セルルック | トゥーン用パネル |
+| Exposure、TAA | 露出のヒストグラム、モーションベクトル、TAA |
+| Surface Cache GI | GI パネル（D-GI-09） |
 
-U-01 により M3 は 3a / 3b に分かれた。表の「M3」の行がどちらに入るかは未確定（[N-29-01](../../未確定事項/エディタ/29_RenderingDebugger.md)）。03 の表は未更新。
+「Material / Lighting のデバッグ表示、PIX キャプチャボタン」の行を、「空、時刻、SH9」より前に作るか後に作るかは決めていない（[01 の未確定事項](../../未確定事項/基盤/01_概要と範囲.md) P-01-01）。
 
 ### 3.2 関連する決定
 
@@ -96,22 +96,20 @@ U-01 により M3 は 3a / 3b に分かれた。表の「M3」の行がどちら
 | D-ENG-05（該当部分） | ライブラリ: WinPixEventRuntime（任意で Tracy） | 11-18 | 03 §4 |
 | D-ENG-08 | Dear ImGui 1.93（docking ブランチ）と ImGuizmo は、エンジン側でビューポートの中だけに使う（ギズモ、Stats、アイコンなど） | 11-19 | 03 §4 |
 | D-GI-09 | GI のデバッグ表示は Rendering Debugger の GI パネルにまとめる。Lighting ウィンドウには状態と統計だけを置く | 11-19 | 03 §10 |
-| D-PH-02 | Phase 1 のゴール: Hierarchy・Inspector・Scene View が動き、Global Volume のオーバーライドを追加・編集・保存できる。Rendering Debugger で、パスごとの GPU 時間・Render Graph・Volume のブレンド結果を確認できる | 11-18（11-19 更新） | 03 §14 |
-| D-PH-03（該当部分） | M2 は WPF 前提で作り直す。Rendering Debugger の Phase 1 分（D-DBG-03）と配置（D-EDT-12）を M2 に入れる | 11-19 | 03 §14 |
-| D-PH-06（該当部分） | 旧 M7-01（Rendering Debugger）は各マイルストーンに分けて前倒ししたので無くす | 11-19 | 03 §14 |
+| D-PH-02 | 最初のゴール: Hierarchy・Inspector・Scene View が動き、Global Volume のオーバーライドを追加・編集・保存できる。Rendering Debugger で、パスごとの GPU 時間・Render Graph・Volume のブレンド結果を確認できる | 11-18（11-19 更新） | 03 §14 |
 | D-TST-04（画像テスト行） | 画像テスト（決定的なパス、同じマシン）: 平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255 | 11-18 | 03 §15 |
 | D-SCOPE-14 | 完成の定義は、01 の §2〜§18、§21、§22 の全範囲。（U-09 により、NFR を含め、任意・ストレッチ項目を除く） | 11-20 | 03 §2、U-09 |
 
 ### 3.3 04 の決定（06 §3.2、§3.3）
 
-| ID | 決定 | 時期 | 出典 |
-|---|---|---|---|
-| Q-DBG-01 | ウィジェットの種類: enum、bool、int、float、ボタン、読み取り専用の値、表、折れ線グラフ、Render Graph 用の行列表示 | M2 | 04、06 §3.2 |
-| Q-DBG-02 | 値を更新する間隔: 統計は 4〜10 Hz。Render Graph はグラフの構成が変わったときと Paused にしたときに取る | M2 | 04、06 §3.2 |
-| Q-DBG-03 | ビューポート内のオーバーレイとしても出すか: 後回し。登録の仕組みは共通にしておく（Unity の Rendering Debugger もビルド後にオーバーレイで使える） | M7 | 04、06 §3.3 |
-| Q-DBG-04 | Scene View の Debug（M3）と Material / Lighting パネルの関係: 設定を共有する（片方で変えるともう片方に反映） | M3 | 04、06 §3.3 |
-| Q-DBG-05 | SCGI オーバーライドの拡張項目 Debug View は、Rendering Debugger に一本化する（D-GI-09 に合わせ、計画書 v0.1 §8.5 の Debug View は持たない） | M6 | 04、06 §3.3 |
-| Q-DBG-06 | Rendering Debugger の既定の置き場所: 下段のタブ（S-01）。Window メニューから別ウィンドウでも開ける | M2 | 04、06 §3.2 |
+| ID | 決定 | 出典 |
+|---|---|---|
+| Q-DBG-01 | ウィジェットの種類: enum、bool、int、float、ボタン、読み取り専用の値、表、折れ線グラフ、Render Graph 用の行列表示 | 04、06 §3.2 |
+| Q-DBG-02 | 値を更新する間隔: 統計は 4〜10 Hz。Render Graph はグラフの構成が変わったときと Paused にしたときに取る | 04、06 §3.2 |
+| Q-DBG-03 | ビューポート内のオーバーレイとしても出すか: 後回し（「仕上げ」のとき）。登録の仕組みは共通にしておく（Unity の Rendering Debugger もビルド後にオーバーレイで使える） | 04、06 §3.3 |
+| Q-DBG-04 | Scene View の Debug（描画モード切替とデバッグ表示。FR-SV-08）と Material / Lighting パネルの関係: 設定を共有する（片方で変えるともう片方に反映） | 04、06 §3.3 |
+| Q-DBG-05 | SCGI オーバーライドの拡張項目 Debug View は、Rendering Debugger に一本化する（D-GI-09 に合わせ、計画書 v0.1 §8.5 の Debug View は持たない） | 04、06 §3.3 |
+| Q-DBG-06 | Rendering Debugger の既定の置き場所: 下段のタブ（S-01）。Window メニューから別ウィンドウでも開ける | 04、06 §3.2 |
 
 ### 3.4 利用者の確認（未確認事項）
 
@@ -119,8 +117,8 @@ U-01 により M3 は 3a / 3b に分かれた。表の「M3」の行がどちら
 |---|---|---|
 | U-03（2） | FR-DBG-03 は、全パスの時間が出て、合計がフレームの GPU 時間の ±10% 以内。基準機は RTX 3060 Ti（確認済み）。実測で守れないときは、閾値を直すか最適化する（直すときは 03 の変更履歴に残す） | 未確認事項 U-03 |
 | U-03（3） | PIX は任意に揃える。Rendering Debugger（FR-DBG-01〜11）は必須のまま。FR-DBG-08 は「PIX がある環境でキャプチャファイルが作れる。無ければスキップ」に、「PIX で見る」条件（FR-RG-05、07、08、FR-GI-07）は自前の計測での判定に替える。PIX は利用者が不具合の調査で手動で使う | 未確認事項 U-03 |
-| U-03（4、5） | golden はマイルストーンの終わりにまとめて承認する。タスクの状態は 4 つ。UI 自動化を導入する（範囲は未決） | 未確認事項 U-03 |
-| U-01 | M3 を 3a（ライティング、影）と 3b（空、時刻、SH9）に分け、順序は M3a → M3.5 → M3b（依頼文による。未確認事項 U-01 のチェックは未記入。[K-29-02](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 未確認事項 U-01 |
+| U-03（4、5） | golden は、機能のまとまりが 1 つ動いたときにまとめて承認する。タスクの状態は 4 つ。UI 自動化を導入する（範囲は未決） | 未確認事項 U-03 |
+| U-01 | 「PBR ライティングと影」と「空、時刻、SH9」を分け、作る順は「PBR ライティングと影」→「セルルック、スキニング、アニメーション」→「空、時刻、SH9」（依頼文による。未確認事項 U-01 のチェックは未記入。[K-29-02](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 未確認事項 U-01 |
 | U-14（1） | メッセージと型情報は C++ の 1 か所を正とし、C# 側はビルド時に生成する（D-ECS-05、Q-EDT-11 と同じ考え方）。なお、U-11 の未決事項に「Rendering Debugger の動的なスキーマの渡し方」があり、未決（[N-29-07](../../未確定事項/エディタ/29_RenderingDebugger.md)） | 未確認事項 U-14、U-11 |
 
 ## 4. 画面
@@ -138,11 +136,11 @@ U-01 により M3 は 3a / 3b に分かれた。表の「M3」の行がどちら
 | Render Graph     * |                                                                 |
 | Memory             | Resource \ Pass Depth GBuf  Shdw  GTAO  SCGI  Light Post        |
 | Volume             | Depth           W     R     .     R     R     R     .           |
-| Material      (M3) | GBuffer0-3      .     W     .     R     R     R     .           |
-| Lighting      (M3) | ShadowMap       .     .     W     .     .     R     .           |
-| Toon        (M3.5) | AO (half)       .     .     .     W     .     R     .           |
-| Post / TAA  (M4-5) | PatchCache      .     .     .     .     RW    .     .           |
-| GI            (M6) | GI (resolved)   .     .     .     .     W     R     .           |
+| Material           | GBuffer0-3      .     W     .     R     R     R     .           |
+| Lighting           | ShadowMap       .     .     W     .     .     R     .           |
+| Toon               | AO (half)       .     .     .     W     .     R     .           |
+| Post / TAA         | PatchCache      .     .     .     .     RW    .     .           |
+| GI                 | GI (resolved)   .     .     .     .     W     R     .           |
 |                    | SceneColor      .     .     .     .     .     W     R           |
 |                    | Output          .     .     .     .     .     .     W           |
 |                    | W write   R read   RW read-write   . not used                   |
@@ -150,7 +148,7 @@ U-01 により M3 は 3a / 3b に分かれた。表の「M3」の行がどちら
 |                    | Selected pass: SCGI Trace                                       |
 |                    | Compute + RayQuery (DXR 1.1), indirect dispatch                 |
 |                    | Reads: Patch Cache, TLAS, Sky SH   Writes: Patch Cache          |
-|                    | Queue: Graphics (Async Compute in M7)                           |
+|                    | Queue: Graphics (Async Compute later)                           |
 |                    +-----------------------------------------------------------------+
 |                    | Pass timings (GPU, average of 60 frames)                        |
 |                    | Depth Prepass      0.21 ms  ##                                  |
@@ -163,25 +161,26 @@ U-01 により M3 は 3a / 3b に分かれた。表の「M3」の行がどちら
 ```
 
 - 左がパネル（タブ）の一覧。パネルとウィジェットはエンジン側で登録し、WPF が登録内容から組み立てる（D-DBG-02）。
-- 上の行: 対象のカメラ、Live / Paused、Capture (PIX)（M3 から）、Reset。
+- 上の行: 対象のカメラ、Live / Paused、Capture (PIX)（PIX キャプチャボタン（FR-DBG-08）を作ってから）、Reset。
 - Render Graph Viewer: 行がリソース、列がパス。W / R / RW で読み書きを示すので、生存区間（最初に書くパスから最後に読むパスまで）が分かる。Show culled でカリングされたパスも出す。
 - 図の列は簡略化している。SCGI の列は Allocate / Schedule / Trace / Evict / Resolve の 5 パスをまとめたもの。
 - 下の段は、選んだパスの詳細と、パスごとの GPU 時間（60 フレームの平均）。
-- 図は M6 以降の例。Phase 1（M2）では、その時点にある数個のパスだけが出る。
+- 図は、Surface Cache GI ができたあとの例。Display Stats、パスごとの GPU 時間、Render Graph Viewer、GPU メモリ表示を作った時点では、その時点にある数個のパスだけが出る。
+- 図の Async Compute は、Async Compute へのパス振り分け（FR-RG-08）を作ったあとのこと。
 
-パネルと追加する時期:
+パネルと、一緒に作る機能:
 
-| パネル | 内容 | 時期 |
+| パネル | 内容 | 一緒に作る機能 |
 |---|---|---|
-| Display Stats | FPS、CPU / GPU のフレーム時間と履歴 | P1（M2） |
-| Render Graph | Render Graph Viewer とパスごとの GPU 時間 | P1（M2） |
-| Memory | D3D12MA の使用量と予算、エイリアスで減った量 | P1（M2） |
-| Volume | S-08 | P1（M4-02） |
-| Material | Albedo / Normal / Smoothness / Metallic / Ambient Occlusion など | M3 |
-| Lighting | ライティングのみ、CSM の分割など | M3 |
-| Toon | シェーディングの段階、アウトラインだけの表示など | M3.5 |
-| Post / TAA | 露出のヒストグラム（M4-05）、モーションベクトル、TAA（M5） | M4〜M5 |
-| GI | S-14 | M6 |
+| Display Stats | FPS、CPU / GPU のフレーム時間と履歴 | エディタの土台 |
+| Render Graph | Render Graph Viewer とパスごとの GPU 時間 | エディタの土台 |
+| Memory | D3D12MA の使用量と予算、エイリアスで減った量 | エディタの土台 |
+| Volume | S-08 | Volume の Inspector |
+| Material | Albedo / Normal / Smoothness / Metallic / Ambient Occlusion など | PBR ライティング |
+| Lighting | ライティングのみ、CSM の分割など | PBR ライティング |
+| Toon | シェーディングの段階、アウトラインだけの表示など | セルルック |
+| Post / TAA | 露出のヒストグラム、モーションベクトル、TAA | Exposure（露出のヒストグラム）、TAA（モーションベクトル、TAA） |
+| GI | S-14 | Surface Cache GI |
 
 ### S-08 Rendering Debugger: Volume パネル
 

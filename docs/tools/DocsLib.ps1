@@ -47,9 +47,10 @@ function Split-TableRow {
     [regex]::Split($t, '(?<!\\)\|') | ForEach-Object { $_.Trim() }
 }
 
-# 要件の定義の行（5 列以上）を返す。{ Name, Id, Milestone }
-#   新しい表: | 機能名 | 要件 | 優先度 | マイルストーン | 受け入れ条件 | 出典 | ID |（ID は最後の列）
-#   古い表  : | ID | 要件 | 優先度 | マイルストーン | 受け入れ条件 | 出典 |（Name は空）
+# 要件の定義の行（5 列以上）を返す。{ Name, Id, Priority }
+#   新しい表: | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |（ID は最後の列）
+#   古い表  : | ID | 要件 | 優先度 | 受け入れ条件 | 出典 |（Name は空）
+#   作る順番（時期）は、仕様書に書かない。docs/実装計画.md に書く（D-PH-08）。
 # ID とリンクだけの対応表（3 列）は、定義ではないので数えない。
 function Get-RequirementRow {
     param([string[]]$Lines)
@@ -65,10 +66,10 @@ function Get-RequirementRow {
         if ($cells.Count -lt 5) { continue }
         if ($mode -eq 'last') {
             $id = ($cells[-1] -replace '\*\*', '').Trim()
-            if ($id -match $idPattern) { [pscustomobject]@{ Name = ($cells[0] -replace '\*\*', ''); Id = $id; Priority = $cells[2]; Milestone = $cells[3] } }
+            if ($id -match $idPattern) { [pscustomobject]@{ Name = ($cells[0] -replace '\*\*', ''); Id = $id; Priority = $cells[2] } }
         } else {
             $id = ($cells[0] -replace '\*\*', '').Trim()
-            if ($id -match $idPattern) { [pscustomobject]@{ Name = ''; Id = $id; Priority = $cells[2]; Milestone = $cells[3] } }
+            if ($id -match $idPattern) { [pscustomobject]@{ Name = ''; Id = $id; Priority = $cells[2] } }
         }
     }
 }
@@ -142,7 +143,8 @@ function Build-RequirementList {
     [void]$sb.Append("# 要件一覧`n`n")
     [void]$sb.Append("<!-- このファイルは docs/tools/Update-DocsIndex.ps1 が生成する。手で書き換えない。 -->`n`n")
     [void]$sb.Append("機能名から、ID と、書かれている仕様書を引く。ID は、文書の間の紐づけ用の記号。`n`n")
-    [void]$sb.Append("| 分類 | 機能名 | ID | 仕様書 | マイルストーン |`n|---|---|---|---|---|`n")
+    [void]$sb.Append("作る順番は [実装計画](実装計画.md)。`n`n")
+    [void]$sb.Append("| 分類 | 機能名 | ID | 仕様書 |`n|---|---|---|---|`n")
     $n = 0
     foreach ($f in $files) {
         $rel = Get-RelPath $Root $f.FullName
@@ -151,8 +153,7 @@ function Build-RequirementList {
         $base = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
         foreach ($r in (Get-RequirementRow (Read-DocLines $f.FullName))) {
             $name = if ($r.Name) { ConvertTo-TableCell $r.Name } else { '（機能名なし）' }
-            $ms = ConvertTo-TableCell (Remove-MdLink $r.Milestone)
-            [void]$sb.Append("| $category | $name | $($r.Id) | [$base]($rel) | $ms |`n")
+            [void]$sb.Append("| $category | $name | $($r.Id) | [$base]($rel) |`n")
             $n++
         }
     }

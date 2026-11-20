@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | Lighting ウィンドウ（FR-LGT-01〜03）、Game View（FR-GV-01） |
 | 状態 | 一部未確定（[未確定事項](../../未確定事項/エディタ/30_LightingとGameView.md)） |
-| 版 | v0.1 |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
 | 作成日 | 2026-11-20 |
 | 出典 | 草案 01 §17（FR-LGT、FR-GV）、02 S-12、S-13、03（D-GI-09、D-GI-10、D-SCOPE-04 ほか）、04 と 06 §3.3（Q-VP-04、Q-VP-05、Q-DBG-05）、未確認事項 U-01、U-03、U-09。優先順位は 03 > 06 > 01 > 02 > 00 |
 
@@ -12,8 +12,8 @@
 
 ### 作る
 
-- Lighting ウィンドウ（M6）: Environment（Sky の種類、Sun Source、Environment Intensity、Reflection Intensity）、Realtime GI（Surface Cache の状態と統計）、Active Override（ブレンド後の SCGI の値と、どの Volume から来たか）。
-- Game View（M4）: メインカメラの出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats。
+- Lighting ウィンドウ: Environment（Sky の種類、Sun Source、Environment Intensity、Reflection Intensity）、Realtime GI（Surface Cache の状態と統計）、Active Override（ブレンド後の SCGI の値と、どの Volume から来たか）。
+- Game View: メインカメラの出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats。
 
 ### 作らない
 
@@ -21,27 +21,27 @@
 - Lighting ウィンドウへの GI のデバッグ表示の配置（Rendering Debugger の GI パネルにまとめる。D-GI-09）。Lighting ウィンドウには状態と統計だけを置く。
 - 時間の一時停止とコマ送り（FR-TIME-01）は、01 では同じ節にあるが、[17_アニメーションと時刻](../キャラクター/17_アニメーションと時刻.md) で扱う。
 
-### マイルストーン
+### 一緒に作るもの
 
-Game View は M4。Lighting ウィンドウは M6。
+Game View は、ポストプロセスと一緒に作る。Lighting ウィンドウは、Surface Cache GI と一緒に作る（[実装計画](../../実装計画.md)）。
 
 ## 2. 要件
 
 優先度は、D-SCOPE-14 により、すべて必須。
 
-| 機能名 | 要件 | 優先度 | マイルストーン | 受け入れ条件 | 出典 | ID |
-|---|---|---|---|---|---|---|
-| Lighting ウィンドウの Environment | Lighting ウィンドウの Environment: Sky の種類、Sun Source、Environment Intensity、Reflection Intensity | 必須 | M6 | 未確定（[N-30-01](../../未確定事項/エディタ/30_LightingとGameView.md)）。01 の条件は「S-13 と同じ見た目（L3）」。Sky の種類の中身も未確定（[N-30-02](../../未確定事項/エディタ/30_LightingとGameView.md)） | 01 §17、S-13 | FR-LGT-01 |
-| Realtime GI の状態パネル | Realtime GI（Surface Cache）: Renderer Feature の状態、Hash Occupancy、パッチ数、パスの時間、Reset Cache、Rendering Debugger を開くボタン | 必須 | M6 | 表示の値が Rendering Debugger と一致する | 01 §17、D-GI-09、S-13 | FR-LGT-02 |
-| Active Override の表示 | Active Override: ブレンド後の SCGI の値と、どの Volume から来たか。Inspector で編集するボタン。ベイクの機能は持たない | 必須 | M6 | 表示の値が VolumeStack と一致する | 01 §17、D-GI-05、D-GI-10、S-13 | FR-LGT-03 |
-| Game View | Game View: メインカメラの出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats | 必須 | M4 | 画像テスト（D-TST-04 の画像テスト行） | 01 §17、Q-VP-04、S-12 | FR-GV-01 |
+| 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
+| --- | --- | --- | --- | --- | --- |
+| Lighting ウィンドウの Environment | Lighting ウィンドウの Environment: Sky の種類、Sun Source、Environment Intensity、Reflection Intensity | 必須 | 未確定（[N-30-01](../../未確定事項/エディタ/30_LightingとGameView.md)）。01 の条件は「S-13 と同じ見た目（L3）」。Sky の種類の中身も未確定（[N-30-02](../../未確定事項/エディタ/30_LightingとGameView.md)） | 01 §17、S-13 | FR-LGT-01 |
+| Realtime GI の状態パネル | Realtime GI（Surface Cache）: Renderer Feature の状態、Hash Occupancy、パッチ数、パスの時間、Reset Cache、Rendering Debugger を開くボタン | 必須 | 表示の値が Rendering Debugger と一致する | 01 §17、D-GI-09、S-13 | FR-LGT-02 |
+| Active Override の表示 | Active Override: ブレンド後の SCGI の値と、どの Volume から来たか。Inspector で編集するボタン。ベイクの機能は持たない | 必須 | 表示の値が VolumeStack と一致する | 01 §17、D-GI-05、D-GI-10、S-13 | FR-LGT-03 |
+| Game View | Game View: メインカメラの出力（ポストプロセス込み）、アスペクトと解像度の指定、Stats | 必須 | 画像テスト（D-TST-04 の画像テスト行） | 01 §17、Q-VP-04、S-12 | FR-GV-01 |
 
 注:
 
-- 画像テストの正解は、マイルストーンの終わりに利用者が承認する。承認までは「候補との差」で判定する（U-03-4）。
+- 画像テストの正解は、機能のまとまりが 1 つ動いたときに利用者が承認する。承認までは「候補との差」で判定する（U-03-4）。
 - 画像テストの許容値は D-TST-04（平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255。決定的なパス、同じマシン）。
 - FR-LGT-02、03 の「表示の値が一致する」の判定を、画面の自動操作（UI 自動化。U-03-6 で導入が決まったが、範囲は未決）で行うか、ViewModel の値の比較で行うかは、01 に書かれていない。値の比較は ViewModel のテストで可能と読めるが、決定ではない（[N-30-03](../../未確定事項/エディタ/30_LightingとGameView.md)）。
-- LGT-01〜03 は M6 の要件。Surface Cache の中身は [15_SurfaceCacheGI](../描画/15_SurfaceCacheGI.md)。
+- LGT-01〜03 は、Surface Cache GI と一緒に作る。Surface Cache の中身は [15_SurfaceCacheGI](../描画/15_SurfaceCacheGI.md)。
 
 ## 3. 決定事項
 
@@ -61,18 +61,18 @@ Game View は M4。Lighting ウィンドウは M6。
 
 ### 3.2 04 の決定（06 §3.3、§3.2）
 
-| ID | 決定 | 時期 | 出典 |
-|---|---|---|---|
-| Q-VP-04 | Scene View と Game View の 2 つのビュー: ビューごとにスワップチェーンを 1 つ持ち、同じフレームで両方描く（06 §3.3 では「Scene / Game は別々のスワップチェーン」） | M4 | 04、06 §3.3 |
-| Q-VP-05 | ツールバーはビューの外（WPF）。ビューの中はギズモ、Stats、アイコンだけ | M2 | 04、06 §3.2 |
-| Q-DBG-05 | SCGI オーバーライドの拡張項目 Debug View は、Rendering Debugger に一本化する。Lighting ウィンドウには置かない | M6 | 04、06 §3.3 |
+| ID | 決定 | 出典 |
+|---|---|---|
+| Q-VP-04 | Scene View と Game View の 2 つのビュー: ビューごとにスワップチェーンを 1 つ持ち、同じフレームで両方描く（06 §3.3 では「Scene / Game は別々のスワップチェーン」） | 04、06 §3.3 |
+| Q-VP-05 | ツールバーはビューの外（WPF）。ビューの中はギズモ、Stats、アイコンだけ | 04、06 §3.2 |
+| Q-DBG-05 | SCGI オーバーライドの拡張項目 Debug View は、Rendering Debugger に一本化する。Lighting ウィンドウには置かない | 04、06 §3.3 |
 
 ### 3.3 利用者の確認（未確認事項）
 
 | ID | 決定 | 出典 |
 |---|---|---|
-| U-01 | M3 を 3a（ライティング、影）と 3b（空、時刻、SH9）に分け、順序は M3a → M3.5 → M3b（依頼文による。未確認事項 U-01 のチェックは未記入）。この仕様書の項目（M4、M6）への直接の影響は、読んだ範囲では無い | 未確認事項 U-01 |
-| U-03（1、4、6） | 目視は数値の条件に替え、替えられないものだけ L3 に残す。golden はマイルストーンの終わりにまとめて承認する。UI 自動化を導入する（範囲は未決） | 未確認事項 U-03 |
+| U-01 | 「PBR ライティングと影」と「空、時刻、SH9」を分け、作る順は「PBR ライティングと影」→「セルルック、スキニング、アニメーション」→「空、時刻、SH9」（依頼文による。未確認事項 U-01 のチェックは未記入）。この仕様書の項目（Game View、Lighting ウィンドウ）への直接の影響は、読んだ範囲では無い | 未確認事項 U-01 |
+| U-03（1、4、6） | 目視は数値の条件に替え、替えられないものだけ L3 に残す。golden は、機能のまとまりが 1 つ動いたときにまとめて承認する。UI 自動化を導入する（範囲は未決） | 未確認事項 U-03 |
 | U-09 | NFR を完成の定義に含める。任意・ストレッチ項目は完成の定義から外す | 未確認事項 U-09 |
 
 ## 4. 画面

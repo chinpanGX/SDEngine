@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | エディタ（Editor.exe、WPF）の Inspector パネル（FR-INS-01〜10）。Volume の Inspector、Add Component、コンポーネントのヘッダ、型情報からの自動表示 |
 | 状態 | 一部未確定（見た目の受け入れ条件、型情報の細目、Tag / Layer の中身ほか。詳細は[未確定事項](../../未確定事項/エディタ/25_Inspector.md)） |
-| 版 | v0.1 |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
 | 作成日 | 2026-11-20 |
 | 出典 | docs/草案/01_requirements.md §12（FR-INS）、03_decisions.md（D-VOL-07、D-VOL-09、D-VOL-10、D-CNV-04、D-RND-03、D-SCOPE-11、D-SCOPE-13、D-EDT-03、D-EDT-10）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-11、Q-EDT-12、Q-PLC-04、Q-PLC-05）、未確認事項.md（U-02、U-03、U-11、U-12）、02_wireframes.md（S-02、S-03、S-09、S-10） |
 
@@ -30,20 +30,27 @@
 
 ## 2. 要件
 
-| 機能名 | 要件 | 優先度 | マイルストーン | 受け入れ条件 | 出典 | ID |
-|---|---|---|---|---|---|---|
-| Inspector のヘッダ | ヘッダ: Active、名前、Static、Tag、Layer | 必須 | M2 | ViewModel テスト | 01 FR-INS-01 | FR-INS-01 |
-| コンポーネントの折りたたみヘッダと行 | コンポーネントごとの折りたたみヘッダ（有効チェック、ヘルプ、⋮ メニューの Reset / Remove）と、2 列のプロパティ行 | 必須 | M2 | ViewModel テスト | 01 FR-INS-02 | FR-INS-02 |
-| 型情報からの自動表示 | 型情報からの自動表示: int / float / bool / enum / Vector2〜4 / Color（HDR）/ 文字列 / アセット参照。Range / Min / Header / Tooltip / HideInInspector に対応する | 必須 | M2 | 型ごとに作られる ViewModel のテスト | 01 FR-INS-03 | FR-INS-03 |
-| Add Component | Add Component（検索とカテゴリ付き。追加済みは灰色） | 必須 | M2（U-02 でも M2 のまま） | 追加を Undo できる。「検索、カテゴリ、追加済みが灰色」の判定は 01 に無く未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) X-25-02） | 01 FR-INS-04、未確認事項 U-02 | FR-INS-04 |
-| 基本コンポーネントの Inspector 表示 | Transform、Light、Camera、Mesh Renderer の表示 | 必須 | M2 | Transform / Light / Camera を編集して Undo できる。「S-03 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-05 | FR-INS-05 |
-| Volume の Inspector | Volume の Inspector: Mode / Weight / Priority / Profile（New / Clone）、オーバーライドの一覧、ALL / NONE、行ごとの override チェック（外れた行は灰色で編集不可）、⋮ メニューの Reset / Remove、Add Override（検索とカテゴリ付き。追加済みは灰色）。Profile の変更はアセットに保存する | 必須 | M4-02（Phase 1） | 編集 → 保存 → 読み込みの往復で差分がない。「S-02 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-06、03 D-VOL-09、D-VOL-10 | FR-INS-06 |
-| アセット参照フィールドの割り当て | アセット参照のフィールドは、ドラッグ＆ドロップと選択リストのどちらでも割り当てられる | 必須 | M2 | ViewModel テスト | 01 FR-INS-07 | FR-INS-07 |
-| Material（Lit）の Inspector | Material（Lit）の Inspector。Project でマテリアルを選んだときにも出す | 必須 | M3（M3 の分け方は未確定。U-01） | 「S-09 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-08 | FR-INS-08 |
-| Render Pipeline Asset の Inspector | Render Pipeline Asset の Inspector | 必須 | M3（同上） | 「S-10 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-09 | FR-INS-09 |
-| Color Curves 用カーブエディタ | カーブエディタ（Color Curves 用） | 必須 | M4-06 | カーブの編集と保存の往復 | 01 FR-INS-10、03 D-PP-05（カーブエディタは自作） | FR-INS-10 |
+| 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
+| --- | --- | --- | --- | --- | --- |
+| Inspector のヘッダ | ヘッダ: Active、名前、Static、Tag、Layer | 必須 | ViewModel テスト | 01 FR-INS-01 | FR-INS-01 |
+| コンポーネントの折りたたみヘッダと行 | コンポーネントごとの折りたたみヘッダ（有効チェック、ヘルプ、⋮ メニューの Reset / Remove）と、2 列のプロパティ行 | 必須 | ViewModel テスト | 01 FR-INS-02 | FR-INS-02 |
+| 型情報からの自動表示 | 型情報からの自動表示: int / float / bool / enum / Vector2〜4 / Color（HDR）/ 文字列 / アセット参照。Range / Min / Header / Tooltip / HideInInspector に対応する | 必須 | 型ごとに作られる ViewModel のテスト | 01 FR-INS-03 | FR-INS-03 |
+| Add Component | Add Component（検索とカテゴリ付き。追加済みは灰色） | 必須 | 追加を Undo できる。「検索、カテゴリ、追加済みが灰色」の判定は 01 に無く未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) X-25-02） | 01 FR-INS-04、未確認事項 U-02 | FR-INS-04 |
+| 基本コンポーネントの Inspector 表示 | Transform、Light、Camera、Mesh Renderer の表示 | 必須 | Transform / Light / Camera を編集して Undo できる。「S-03 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-05 | FR-INS-05 |
+| Volume の Inspector | Volume の Inspector: Mode / Weight / Priority / Profile（New / Clone）、オーバーライドの一覧、ALL / NONE、行ごとの override チェック（外れた行は灰色で編集不可）、⋮ メニューの Reset / Remove、Add Override（検索とカテゴリ付き。追加済みは灰色）。Profile の変更はアセットに保存する | 必須 | 編集 → 保存 → 読み込みの往復で差分がない。「S-02 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-06、03 D-VOL-09、D-VOL-10 | FR-INS-06 |
+| アセット参照フィールドの割り当て | アセット参照のフィールドは、ドラッグ＆ドロップと選択リストのどちらでも割り当てられる | 必須 | ViewModel テスト | 01 FR-INS-07 | FR-INS-07 |
+| Material（Lit）の Inspector | Material（Lit）の Inspector。Project でマテリアルを選んだときにも出す | 必須 | 「S-09 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-08 | FR-INS-08 |
+| Render Pipeline Asset の Inspector | Render Pipeline Asset の Inspector | 必須 | 「S-10 と同じ見た目（L3）」は未確定（[未確定事項](../../未確定事項/エディタ/25_Inspector.md) N-18） | 01 FR-INS-09 | FR-INS-09 |
+| Color Curves 用カーブエディタ | カーブエディタ（Color Curves 用） | 必須 | カーブの編集と保存の往復 | 01 FR-INS-10、03 D-PP-05（カーブエディタは自作） | FR-INS-10 |
 
 優先度は、01 に FR 単位の優先度が無いため、D-SCOPE-14 と U-09 に従い、すべて「必須」とした（任意・ストレッチ項目は完成の定義から外れるが、FR-INS には該当しない）。
+
+前後の関係:
+
+- 「Add Component」（FR-INS-04）は Volume に依存しない。Volume のコアと Inspector のあとに作る要件（未確認事項 U-02）には入らない。
+- 「Volume の Inspector」（FR-INS-06）は、Volume のコア（FR-VOL-01）のあとに作る。
+- 「Material（Lit）の Inspector」（FR-INS-08）と「Render Pipeline Asset の Inspector」（FR-INS-09）を、「空、時刻、SH9」より前に作るか後に作るかは決めていない（[01 の未確定事項](../../未確定事項/基盤/01_概要と範囲.md) P-01-01）。
+- 「Color Curves 用カーブエディタ」（FR-INS-10）は、カラーグレーディング（FR-PP-04）と一緒に作る。
 
 ## 3. 決定事項
 
@@ -52,13 +59,13 @@
 | ID | 決定（原文） | 出典 |
 |---|---|---|
 | D-VOL-07（Inspector 側） | Profile は JSON のアセット。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される | 03 §8、11-18 |
-| D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは Phase 1 では Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 03 §8、11-19。理由: 機能の振り分け（D-EDT-11）に合わせる |
+| D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは、当面は Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 03 §8、11-19。理由: 機能の振り分け（D-EDT-11）に合わせる |
 | D-VOL-10 | Add Override のカテゴリは Post-processing / Lighting / Sky / Exposure。追加済みの型は灰色にする | 03 §8、11-18 |
 | D-CNV-04 | 光の単位は物理単位（Directional = lux、Point / Spot = lm / cd）＋ 露出（EV100）＋ プリエクスポージャ（Light の Intensity の表示に関わる） | 03 §5、11-18 |
 | D-CNV-05 | 粗さは Unity と同じく Smoothness（= 1 − Roughness）で持つ（Material の Inspector に関わる） | 03 §5、11-18 |
 | D-CNV-06 | コンポーネント名、オーバーライド名、パラメータ名は Unity と同じにする | 03 §5、11-18 |
 | D-RND-03（Inspector 側） | Lit マテリアル（Metallic ワークフロー: Base Color / Metallic / Smoothness / Normal / Occlusion / Emission）。Material の Inspector の入力はこれに従う（拡散・鏡面などの描画の内容は [12_描画.md](../描画/12_描画.md)） | 03 §6、11-18 |
-| D-PP-05（カーブエディタ） | Color Curves のカーブエディタは自作（M4-06） | 03 §9、11-18 |
+| D-PP-05（カーブエディタ） | Color Curves のカーブエディタは自作（カラーグレーディングと一緒に作る） | 03 §9、11-18 |
 | D-SCOPE-11 | 複数選択での同時編集、Inspector のロック、サムネイル、自動保存、レイアウトの切替、Preferences、矩形選択は作らない | 03 §2、11-19 |
 | D-SCOPE-13（Inspector 側） | コンポーネントのコピー / ペースト（Volume の Copy / Paste Settings を含む）、Show Additional Properties、インポート設定の編集、Project Settings は作らない。代わりに、Tag と Layer の一覧は固定の既定値にし、インポートの設定は `.meta` を直接書き換える（代わりの手段は提案） | 03 §2、11-19。「代わりの手段」は原文で提案とされている。確定は「作らない」の部分と、Tag / Layer の固定（Q-PLC-04 でも決定済み） |
 | D-EDT-03 | シーン・Undo・保存のデータはエディタ側（C#）が持つ。ランタイム（C++）は、エディタから受け取った内容で ECS のワールドを作って描く。Inspector は型情報から組み立てる | 03 §12、11-19（同日に変更） |
@@ -69,9 +76,9 @@
 
 | ID | 決定 | 出典 |
 |---|---|---|
-| Q-EDT-11 | 型情報（スキーマ）の受け渡し。ビルド時にファイルへ書き出し、エディタが読む（ランタイムが止まっていても編集を続けられる）。つないだときにハッシュを比べる（Q-EDT-16）。将来 C# でコンポーネントを書くときも同じ形を使う（D-SCOPE-07）。M2（Inspector のタスク） | 04_open_issues.md、06 §3.2 |
+| Q-EDT-11 | 型情報（スキーマ）の受け渡し。ビルド時にファイルへ書き出し、エディタが読む（ランタイムが止まっていても編集を続けられる）。つないだときにハッシュを比べる（Q-EDT-16）。将来 C# でコンポーネントを書くときも同じ形を使う（D-SCOPE-07） | 04_open_issues.md、06 §3.2 |
 | Q-EDT-12（Inspector 側） | Undo のまとめ方。テキストは確定（Enter かフォーカスが外れたとき）で 1 回。複数選択での削除やギズモ操作は 1 回にまとめる | 04、06 §3.2 |
-| Q-PLC-04 | Tag と Layer の扱い。Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。M2（Inspector）、M4-01 | 04、06 §3.2 |
+| Q-PLC-04 | Tag と Layer の扱い。Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。Inspector のヘッダと、Volume のコアで使う | 04、06 §3.2 |
 | Q-PLC-05 | Static の意味。当面は保存と表示だけ。BLAS をまとめるなどの最適化で後から使う | 04、06 §3.2 |
 | Q-EDT-16 | つないだ直後にメッセージの版と型情報のハッシュを比べる。合わなければつながない（ビルドし直すよう表示する） | 06 §3.1 |
 
@@ -79,7 +86,7 @@
 
 | ID | 決定 | 出典 |
 |---|---|---|
-| U-02 | FR-HIE-03、SV-02、PRJ-03〜05、ECS-04 を M4-01〜02 のあとへ移す。FR-INS-04 は Volume に依存しないので M2 のまま（本文を読んで確認した） | 未確認事項 U-02 |
+| U-02 | FR-HIE-03、SV-02、PRJ-03〜05、ECS-04 を、Volume のコアと Inspector のあとに作る。範囲は狭めない（D-PH-08、2026-11-20）。FR-INS-04 は Volume に依存しないので移さない（本文を読んで確認した） | 未確認事項 U-02、03 D-PH-08 |
 | U-03（検証方法） | 目視はなるべくしない。数値の条件に替え、替えられないものだけ L3 に残す。UI 自動化を導入する（D-EDT-13、Q-TST-02、Q-TST-04 を見直す）。使う道具、対象にする操作の範囲、テストの置き場所と実行時間は未決 | 未確認事項 U-03-1、6 |
 | U-11（型情報） | メッセージと型情報は C++ の 1 か所を正とし、C# 側はビルド時に生成する（U-14 の決定 1。D-ECS-05、Q-EDT-11 と同じ考え方）。型情報の細目（既定値、カテゴリ、参照の種類、条件付き表示、Rendering Debugger の動的なスキーマ）は未決 | 未確認事項 U-11、U-14 |
 | U-12 | ランタイムが止まっている間は、データの編集と保存だけ許す。Hierarchy・Inspector での編集、Undo、保存はできる。ランタイムの協力が要る操作は無効にし、「ランタイムを起動してください」と表示する | 未確認事項 U-12（決定の行） |
@@ -164,11 +171,11 @@ Add Override のポップアップ（左がカテゴリ、右が Post-processing
 | カテゴリ | 中身 |
 |---|---|
 | Post-processing | URP 6.7 の 18 種（D-PP-05 の表） |
-| Lighting | Screen Space Ambient Occlusion（M5）、Screen Space Reflection（M5）、Surface Cache Global Illumination（M6） |
-| Sky | Physically Based Sky（M3） |
-| Exposure | Exposure（M4-05） |
+| Lighting | Screen Space Ambient Occlusion、Screen Space Reflection、Surface Cache Global Illumination |
+| Sky | Physically Based Sky |
+| Exposure | Exposure |
 
-- 図は M6 以降の例。Phase 1（M4-02）の時点で選べるのは、テスト用のダミーオーバーライド 2 種だけ（FR-VOL-03）。
+- それぞれのオーバーライドは、その機能を作るときに一覧に足す。図は、Surface Cache GI まで作ったあとの例。Volume の Inspector（FR-INS-06）を作った時点で選べるのは、テスト用のダミーオーバーライド 2 種だけ（FR-VOL-03）。
 
 ### S-03 Inspector: Directional Light と Add Component
 
@@ -203,16 +210,16 @@ Add Component のポップアップ（Rendering を開いたところ）:
 |   Camera                                 |
 |   Light                          (added) |
 |   Mesh Renderer                          |
-|   Skinned Mesh Renderer           (M3.5) |
+|   Skinned Mesh Renderer                  |
 |   Volume                                 |
-|   Reflection Probe                  (M3) |
+|   Reflection Probe                       |
 +------------------------------------------+
 ```
 
 - ヘッダ: Active、名前、Static、Tag、Layer（FR-INS-01）。Static と Tag / Layer の使い道は Q-PLC-04、Q-PLC-05。
 - Transform の XYZ は軸ラベル付きの数値欄。
 - Light の Intensity は物理単位（Directional は lux、Point / Spot は lm / cd。D-CNV-04）。Type によって単位と項目（Range、Spot Angle など）が変わる。
-- Add Component は検索とカテゴリ付き。追加済みのものは (added) と灰色。Skinned Mesh Renderer は M3.5、Reflection Probe は M3 から。
+- Add Component は検索とカテゴリ付き。追加済みのものは (added) と灰色。Skinned Mesh Renderer は「セルルック、スキニング、アニメーション」を作るときに、Reflection Probe は「大気散乱の空と環境光」（FR-RND-05）を作るときに、一覧に足す。
 
 ### S-09 Inspector: Material（Lit）
 
@@ -250,7 +257,7 @@ Add Component のポップアップ（Rendering を開いたところ）:
 | v Quality                                                    |
 |   HDR                   [x]                                  |
 |   Render Scale          [==============o]  1.0               |
-|   Upscaler Priority     (M7)                                 |
+|   Upscaler Priority     (--)                                 |
 | v Shadows                                                    |
 |   Max Distance          [150      ]  m                       |
 |   Cascade Count         [4        ]                          |
@@ -259,18 +266,18 @@ Add Component のポップアップ（Rendering を開いたところ）:
 |   Grading Mode          [High Dynamic Range    v]            |
 |   LUT Size              [32       ]                          |
 | v Renderer Features                                          |
-|   [x] Toon (MToon)                         (M3.5)            |
-|   [x] Surface Cache GI                       (M6)            |
+|   [x] Toon (MToon)                                           |
+|   [x] Surface Cache GI                                       |
 |   [ Add Renderer Feature ]                                   |
 +--------------------------------------------------------------+
 ```
 
-- URP Asset に相当するアセット。Renderer Features の一覧に、トゥーン（M3.5）と SCGI（M6）の RenderFeature が並ぶ（D-RG-05）。
-- 値は例。Upscaler Priority は M7（D-RND-08）。
+- URP Asset に相当するアセット。Renderer Features の一覧に、トゥーンと SCGI の RenderFeature が並ぶ（D-RG-05）。それぞれ、「セルルック、スキニング、アニメーション」と「Surface Cache GI」を作るときに足す。
+- 値は例。Upscaler Priority（図の `(--)`）は、「アップスケーラの選択」（FR-RND-08）を作るときに足す（D-RND-08）。
 
 ## 5. 他の仕様書への依存
 
-- [01_概要と範囲.md](../基盤/01_概要と範囲.md): 範囲、完成の定義、フェーズ
+- [01_概要と範囲.md](../基盤/01_概要と範囲.md): 範囲、完成の定義
 - [02_規約.md](../基盤/02_規約.md): 光の単位（D-CNV-04）、Smoothness（D-CNV-05）、名前の規則（D-CNV-06）
 - [12_描画.md](../描画/12_描画.md): Lit マテリアル、Render Pipeline Asset の中身（FR-INS-08、09 の対象）
 - [13_Volume.md](../描画/13_Volume.md): Volume のコア、ブレンド、Profile の JSON（FR-VOL-01〜03）。FR-INS-06 の対象

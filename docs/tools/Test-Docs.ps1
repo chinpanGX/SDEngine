@@ -101,6 +101,10 @@ foreach ($dirName in '仕様書', '未確定事項') {
 # 6. 仕様書の冒頭の表、優先度、番号
 $allowedStatus = '^(確定|一部未確定|任意|下書き)'
 $numbers = @{}
+# 作る順番は 実装計画.md だけに書く（D-PH-08）。要件が実装計画に載っているかを調べる。
+$planPath = Join-Path $root '実装計画.md'
+$planText = if (Test-Path -LiteralPath $planPath) { [System.IO.File]::ReadAllText($planPath) } else { $null }
+if ($null -eq $planText) { $warnings.Add('実装計画.md が無い（作る順番を書く場所）') }
 if (Test-Path -LiteralPath $specDir) {
     foreach ($f in (Get-ChildItem -LiteralPath $specDir -Recurse -File -Filter *.md | Sort-Object FullName)) {
         $name = Get-RelPath $specDir $f.FullName
@@ -116,7 +120,7 @@ if (Test-Path -LiteralPath $specDir) {
         foreach ($r in (Get-RequirementRow $lines)) {
             if ($isOptional -and $r.Priority -notmatch '^任意') { $errors.Add("任意フォルダの要件が「任意」でない: $($r.Id)（優先度: $($r.Priority)）") }
             if (-not $isOptional -and $r.Priority -notmatch '^必須') { $errors.Add("必須の要件が「必須」でない: $($r.Id)（優先度: $($r.Priority)、仕様書/$name）") }
-            if (-not $r.Milestone) { $warnings.Add("マイルストーン（時期）が空: $($r.Id)") }
+            if ($null -ne $planText -and -not $planText.Contains("| $($r.Id) |")) { $warnings.Add("実装計画.md に無い要件: $($r.Id)（仕様書/$name）") }
         }
         if ($f.Name -match '^(\d{2})_') {
             $n = $Matches[1]

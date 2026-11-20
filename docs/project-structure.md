@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.2（2026-11-20） |
+| 版 | v0.3（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加） |
 | 対象 | リポジトリの土台（環境の E-7）で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [草案/03_decisions.md](草案/03_decisions.md) の D-ENV、D-EDT-05。[草案/05_dev_environment.md](草案/05_dev_environment.md) の E-7。計画書 §3.1（レイヤ構成） |
@@ -38,8 +38,14 @@ Tests/
   Runtime.Tests/              doctest の exe。ライブラリごとにフォルダを分ける
   Editor.Tests/               xUnit
   RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
+Assets/                       デモの資材（D-AST-05）。エンジンとエディタが読むファイルだけを置く。Git にそのまま入れる（LFS は使わない）
+  Characters/                 キャラクター（VRM）
+  Motions/                    モーション（.vrma）
+  Environment/                背景（glTF）
+Tools/
+  AssetConvert/               資材の変換と検証のスクリプト（Python）。変換の元のファイル（BVH）も置く（D-AST-08）
 Build/                        出力。Git には入れない
-  bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。M0 で導入）を同じ場所に出す
+  bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
   lib/<Configuration>/        C++ の静的ライブラリ
   tests/<Configuration>/      テストの exe と dll（Runtime.Tests.exe、Editor.Tests.dll）
   obj/<project>/              中間ファイル
@@ -148,7 +154,7 @@ flowchart TD
 
 | 論点 | 今の案 |
 |---|---|
-| Volume フレームワークをどの層に置くか | RenderPipeline。Scene 側の Volume コンポーネントとの境界は、M3 で Volume を作るときに決める |
+| Volume フレームワークをどの層に置くか | RenderPipeline。Scene 側の Volume コンポーネントとの境界は、Volume のコア（FR-VOL-01）を作るときに決める |
 | 通信（メッセージ）の層 | Runtime.exe の中と Editor.Core に置く。大きくなったら `Editor.Ipc` を分ける |
 | C++ の PlatformToolset | v145（Visual Studio 2026）。確認済み |
 | 警告をエラーにするか | L0 の基準と合わせて決める |

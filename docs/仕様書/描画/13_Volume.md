@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | Unity の Global / Local Volume を再現する Volume フレームワーク（`Volume`、`VolumeProfile`、`VolumeComponent`、`VolumeParameter<T>`、`VolumeManager`、`VolumeStack`）、ブレンド、Profile の保存 |
 | 状態 | 一部未確定（[未確定事項](../../未確定事項/描画/13_Volume.md)） |
-| 版 | v0.1 |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
 | 作成日 | 2026-11-20 |
 | 出典 | [01_requirements.md](../../草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../草案/未確認事項.md) U-02 |
 
@@ -32,15 +32,14 @@
 
 - 優先度は、利用者が「草案の全範囲が完成」と決めた（D-SCOPE-14）ので、この表の項目はすべて「必須」。
 - 許容値は D-TST-04: Volume のブレンド（CPU）は期待値との差 ≤ 1e-5。シリアライズの往復は差分が完全一致。
-- Volume のコア（M4-01）と Inspector（M4-02）は、M3 より前の Phase 1 で作る（D-PH-04。変更しない。06 §5.1 の T0）。
-- マイルストーンの番号（M4-01 など）は、03 と 01 の表記。実装計画で振り直す（U-05）。
+- Volume のコア（FR-VOL-01）と Inspector（FR-VOL-02、FR-INS-06）は、「PBR ライティングと影」より前に作る（D-PH-04。変更しない）。作る順番は [実装計画](../../実装計画.md)。
 
-| 機能名 | 要件 | 優先度 | マイルストーン | 受け入れ条件 | 出典 | ID |
-|---|---|---|---|---|---|---|
-| Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere） | 必須 | M4-01（Phase 1） | 確定: CPU テスト: Global と Local の重なり、priority、weight、blendDistance、override の有無（誤差 ≤ 1e-5） | 01 §5、D-VOL-01〜06 | FR-VOL-01 |
-| Volume Profile の保存と読み込み | Profile の保存と読み込み（JSON、D-VOL-07） | 必須 | M4-02（Phase 1） | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07 | FR-VOL-02 |
-| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種 | 必須 | M4-02（Phase 1） | 確定: 編集と保存ができる（保存の往復は完全一致）。**未確定:** 「Add Override に出て」の判定手段と、ダミー 2 種の中身（[X-13-04](../../未確定事項/描画/13_Volume.md)） | 01 §5、D-VOL-10 | FR-VOL-03 |
-| 無効な効果のパス省略 | 効果が 0 のコンポーネント（`IsActive()` が false）は、そのパスごと飛ばす | 必須 | M4-03（Phase 2） | 確定: 該当パスが RenderGraph に入らないことを確かめる | 01 §5、D-VOL-08 | FR-VOL-04 |
+| 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
+| --- | --- | --- | --- | --- | --- |
+| Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere） | 必須 | 確定: CPU テスト: Global と Local の重なり、priority、weight、blendDistance、override の有無（誤差 ≤ 1e-5） | 01 §5、D-VOL-01〜06 | FR-VOL-01 |
+| Volume Profile の保存と読み込み | Profile の保存と読み込み（JSON、D-VOL-07） | 必須 | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07 | FR-VOL-02 |
+| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種 | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。**未確定:** 「Add Override に出て」の判定手段と、ダミー 2 種の中身（[X-13-04](../../未確定事項/描画/13_Volume.md)） | 01 §5、D-VOL-10 | FR-VOL-03 |
+| 無効な効果のパス省略 | 効果が 0 のコンポーネント（`IsActive()` が false）は、そのパスごと飛ばす | 必須 | 確定: 該当パスが RenderGraph に入らないことを確かめる | 01 §5、D-VOL-08 | FR-VOL-04 |
 
 Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspector.md)）、Volume のデバッグ表示は FR-DBG-06（[29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)）、Local Volume の形状とブレンド距離のギズモは FR-SV-07（[23_SceneView.md](../エディタ/23_SceneView.md)）、Volume の作成メニューは FR-HIE-03（[24_Hierarchy.md](../エディタ/24_Hierarchy.md)）。
 
@@ -58,7 +57,7 @@ Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspec
 | D-VOL-06 | Default Profile（Unity 6 の Default Volume Profile 相当）を持つ | | 11-18 |
 | D-VOL-07 | Profile は JSON のアセット（下の例）。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される | Unity と同じ | 11-18 |
 | D-VOL-08 | 効果が 0 のコンポーネント（`IsActive()` が false）はパスごと飛ばす | | 11-18 |
-| D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは Phase 1 では Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 機能の振り分け（D-EDT-11）に合わせる | 11-19 |
+| D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 機能の振り分け（D-EDT-11）に合わせる | 11-19 |
 | D-VOL-10 | Add Override のカテゴリは Post-processing / Lighting / Sky / Exposure。追加済みの型は灰色にする | | 11-18 |
 
 ブレンド（D-VOL-03）:
@@ -109,21 +108,21 @@ Profile の例（D-VOL-07）:
 | ID | 決定 | 日付 | 出典 |
 |---|---|---|---|
 | D-SCOPE-02 | Unity の Global / Local Volume を同じクラス名・同じブレンド式で再現し、ポストプロセスなどを Volume で付け替えられるようにする。Unity で作った設定値の感覚をそのまま使える | 11-18 | 03 §2 |
-| D-PH-04 | Volume のコアと Inspector（M4-01、M4-02）は M3 より前の Phase 1 で作る。早く見た目に到達するため。変更しない（2026-11-20 に確認） | 11-18 | 03 §14、未確認事項「確認済み」 |
-| Q-PLC-04 | Tag と Layer の扱い: Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。推奨案の採用（06 §3.2）。期限は M2（Inspector）、M4-01 | 11-20 | 04 §4、06 §3.2 |
+| D-PH-04 | Volume のコアと Inspector は「PBR ライティングと影」より前に作る。早く見た目に到達するため。変更しない（2026-11-20 に確認） | 11-18 | 03 §14、未確認事項「確認済み」 |
+| Q-PLC-04 | Tag と Layer の扱い: Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。推奨案の採用（06 §3.2）。期限は「エディタの土台」（Inspector）、Volume のコア（FR-VOL-01） | 11-20 | 04 §4、06 §3.2 |
 | D-DBG-05 | Volume パネルは、各 Volume の重みとブレンド後の値を示す（本文は [29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)） | 11-19 | 03 §13 |
 | D-ENG-10 | Scene と Profile は JSON。ファイル監視で Profile をホットリロードする（本文は [10_RHI.md](10_RHI.md)、[26_Project.md](../エディタ/26_Project.md)） | 11-18 | 03 §4 |
 | D-TST-05 | `test_volume_blend`: Global と Local の重なり、priority、blendDistance（本文は [40_検証.md](../品質/40_検証.md)） | 11-18 | 03 §15 |
-| U-02 | FR-HIE-03（Volume の作成メニューを含む）、FR-SV-02、FR-PRJ-03〜05、FR-ECS-04 は、M4-01〜02 のあとへ移す。FR-INS-04 は Volume に依存しないので M2 のまま。移す範囲を狭めるかは未確定（これらの本文は各仕様書） | 11-20 | 未確認事項 U-02 |
+| U-02 | FR-HIE-03（Volume の作成メニューを含む）、FR-SV-02、FR-PRJ-03〜05、FR-ECS-04 は、Volume のコアと Inspector のあとに作る。範囲は狭めず、要件を丸ごと移す（D-PH-08）。FR-INS-04 は Volume に依存しないので「エディタの土台」のまま（これらの本文は各仕様書） | 11-20 | 未確認事項 U-02、03 D-PH-08 |
 
 ## 4. 他の仕様書への依存
 
 - [02_規約.md](../基盤/02_規約.md): コンポーネント名、オーバーライド名、パラメータ名は Unity と同じ（D-CNV-06）。
 - [11_RenderGraph.md](11_RenderGraph.md): 効果が 0 のパスを飛ばす（FR-VOL-04）。
 - [12_描画.md](12_描画.md)、[14_ポストプロセス.md](14_ポストプロセス.md)、[15_SurfaceCacheGI.md](15_SurfaceCacheGI.md): VolumeStack から値を読む側。Add Override のカテゴリ（Post-processing / Lighting / Sky / Exposure）に入るオーバーライドの定義は、各仕様書が持つ。
-- [20_ECS.md](../基盤/20_ECS.md): `Volume` は ECS のコンポーネント。型情報の登録と、描画用データの取り出し（FR-ECS-04）は U-02 により M4-01〜02 のあとへ移る。
+- [20_ECS.md](../基盤/20_ECS.md): `Volume` は ECS のコンポーネント。型情報の登録と、描画用データの取り出し（FR-ECS-04）は Volume のコアと Inspector のあとに作る（U-02）。
 - [21_通信と同期.md](../エディタ/21_通信と同期.md)、[25_Inspector.md](../エディタ/25_Inspector.md): Profile の編集と同期、Volume の Inspector（FR-INS-06）、カーブエディタ（FR-INS-10）。
-- [24_Hierarchy.md](../エディタ/24_Hierarchy.md): Volume（Global / Box / Sphere）の作成（FR-HIE-03。U-02 により M4-01〜02 のあとへ移る）。
+- [24_Hierarchy.md](../エディタ/24_Hierarchy.md): Volume（Global / Box / Sphere）の作成（FR-HIE-03。Volume のコアと Inspector のあとに作る。U-02）。
 - [26_Project.md](../エディタ/26_Project.md): Volume Profile の新規作成（FR-PRJ-04）、GUID と `.meta`（FR-PRJ-05）。
 - [29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md): Volume パネル（FR-DBG-06）。
 - [40_検証.md](../品質/40_検証.md): CPU テスト、許容値、`test_volume_blend`。
