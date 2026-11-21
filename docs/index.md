@@ -71,19 +71,21 @@
 | 品質 | [未確定事項: 41 非機能](未確定事項/品質/41_非機能.md) | 0 | 10 |
 | 任意 | [任意 描画: 未確定事項](未確定事項/任意/描画.md) | 0 | 10 |
 
-## 草案（提案書。決定ではない）
+## 1次情報（元の情報。決定記録は追記だけ。草案は提案書で、変更しない）
 
 | ファイル | 行数 |
 |---|---|
-| [概要（案）](草案/00_overview.md) | 162 |
-| [機能要件](草案/01_requirements.md) | 324 |
-| [画面ワイヤー](草案/02_wireframes.md) | 718 |
-| [確定事項](草案/03_decisions.md) | 549 |
-| [未確定事項](草案/04_open_issues.md) | 210 |
-| [開発環境](草案/05_dev_environment.md) | 148 |
-| [確定要件（下書き）](草案/06_confirmed_requirements.md) | 192 |
-| [DX12 フォトリアル・レンダリングエンジン 開発計画書](草案/DX12_Engine_Plan.md) | 910 |
-| [未確認事項（利用者の確認が要るもの）](草案/未確認事項.md) | 175 |
+| [1次情報](1次情報/README.md) | 23 |
+| [決定記録](1次情報/決定記録.md) | 13 |
+| [概要（案）](1次情報/草案/00_overview.md) | 162 |
+| [機能要件](1次情報/草案/01_requirements.md) | 324 |
+| [画面ワイヤー](1次情報/草案/02_wireframes.md) | 718 |
+| [確定事項](1次情報/草案/03_decisions.md) | 549 |
+| [未確定事項](1次情報/草案/04_open_issues.md) | 210 |
+| [開発環境](1次情報/草案/05_dev_environment.md) | 148 |
+| [確定要件（下書き）](1次情報/草案/06_confirmed_requirements.md) | 192 |
+| [DX12 フォトリアル・レンダリングエンジン 開発計画書](1次情報/草案/DX12_Engine_Plan.md) | 910 |
+| [未確認事項（利用者の確認が要るもの）](1次情報/草案/未確認事項.md) | 175 |
 
 ## notes（下書きと検討の記録。決定ではない）
 
@@ -105,11 +107,11 @@
 | [C++ のコーディング規約](rules/coding-style.md) | 49 |
 | [C++（Runtime）](rules/cpp-runtime.md) | 16 |
 | [C#（Editor）](rules/csharp-editor.md) | 15 |
-| [文書の役割](rules/documents.md) | 16 |
+| [文書の役割](rules/documents.md) | 21 |
 | [ファイルと git](rules/files-and-git.md) | 6 |
 | [利用ライブラリ](rules/libraries.md) | 80 |
 | [仕様書の書き方](rules/spec-writing.md) | 22 |
-| [docs を wiki として使う](rules/wiki.md) | 20 |
+| [docs を wiki として使う](rules/wiki.md) | 21 |
 
 ## docs 直下
 
@@ -117,6 +119,7 @@
 |---|---|
 | [開発の進め方](development-rules.md) | 99 |
 | [プロジェクト構成](project-structure.md) | 179 |
-| [docs（草案）](README.md) | 18 |
+| [docs（草案）](README.md) | 19 |
+| [開発環境](開発環境.md) | 148 |
 | [実装計画](実装計画.md) | 313 |
 | [要件一覧](要件一覧.md) | 174 |

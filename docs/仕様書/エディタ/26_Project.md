@@ -6,7 +6,7 @@
 | 状態 | 確定（2026-11-21 に、[未確定事項](../../未確定事項/エディタ/26_Project.md)をすべて決めた。実装中に測るものは暫定値（案）で進める。[実装で確定すること](../実装で確定すること.md)） |
 | 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
 | 作成日 | 2026-11-20 |
-| 出典 | docs/草案/01_requirements.md §13（FR-PRJ）、03_decisions.md（D-ENG-10、D-SCOPE-11〜13、D-EDT-03、D-VOL-07、D-CNV-01）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-10、Q-EDT-17）、未確認事項.md（U-02、U-03、U-04、U-11、U-12、U-15）、02_wireframes.md（S-04、S-06）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.5 節 |
+| 出典 | docs/1次情報/草案/01_requirements.md §13（FR-PRJ）、03_decisions.md（D-ENG-10、D-SCOPE-11〜13、D-EDT-03、D-VOL-07、D-CNV-01）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-10、Q-EDT-17）、未確認事項.md（U-02、U-03、U-04、U-11、U-12、U-15）、02_wireframes.md（S-04、S-06）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.5 節 |
 
 ## 1. 目的と範囲
 

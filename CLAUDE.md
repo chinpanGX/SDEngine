@@ -6,7 +6,7 @@ DX12 の C++20 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 1. [docs/development-rules.md](docs/development-rules.md): 開発の進め方（実装、動作検証、レビューの順、セッションの分担、禁止事項）
 2. [docs/project-structure.md](docs/project-structure.md): プロジェクト構成と依存の向き
-3. `docs/草案/03_decisions.md`（確定事項）、`docs/草案/04_open_issues.md`（未確定事項）
+3. `docs/1次情報/決定記録.md` と `docs/1次情報/草案/03_decisions.md`（確定事項。決定記録が新しい）、`docs/未確定事項/`（未確定事項）。草案は変更しない（`docs/rules/documents.md`）
 
 確定していない決定や、docs の食い違いに当たったら、実装せずに報告する。
 
@@ -18,7 +18,7 @@ DX12 の C++20 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 |---|---|---|
 | [build-and-test.md](docs/rules/build-and-test.md) | ビルドとテストのコマンド、完了の根拠、検証でやってはいけないこと | 常に |
 | [files-and-git.md](docs/rules/files-and-git.md) | ブランチ、言語、文字コード、Git に入れないもの | 常に |
-| [documents.md](docs/rules/documents.md) | 草案、仕様書、未確定事項、notes の役割。実装計画は仕様書から作る | 常に |
+| [documents.md](docs/rules/documents.md) | 1次情報（草案は変更しない、決定記録は追記だけ）、仕様書、未確定事項、notes の役割。実装計画は仕様書から作る | 常に |
 | [wiki.md](docs/rules/wiki.md) | docs の読み方（index.md から）、履歴は git log、docs を変えたときに実行するスクリプトと検査の内容、一括書き換えの手順 | 常に |
 | [spec-writing.md](docs/rules/spec-writing.md) | 仕様書の書き方（冒頭の表、要件の表の列、ID、受け入れ条件、日付） | `docs/仕様書/**`、`docs/未確定事項/**` を触るとき |
 | [coding-style.md](docs/rules/coding-style.md) | C++ の命名、エラー処理、整形、コメント | `Runtime/**` を触るとき |

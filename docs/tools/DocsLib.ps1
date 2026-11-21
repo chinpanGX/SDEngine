@@ -168,7 +168,7 @@ function Build-DocsIndex {
     $sections = @(
         @{ Dir = '仕様書';     Kind = 'spec';    Title = '仕様書（確定した要件。実装計画の根拠）' },
         @{ Dir = '未確定事項'; Kind = 'pending'; Title = '未確定事項（確定していない項目。実装せずに報告する）' },
-        @{ Dir = '草案';       Kind = 'plain';   Title = '草案（提案書。決定ではない）' },
+        @{ Dir = '1次情報';    Kind = 'plain';   Title = '1次情報（元の情報。決定記録は追記だけ。草案は提案書で、変更しない）' },
         @{ Dir = 'notes';      Kind = 'plain';   Title = 'notes（下書きと検討の記録。決定ではない）' },
         @{ Dir = 'rules';      Kind = 'plain';   Title = 'rules（作業のルール）' },
         @{ Dir = '';           Kind = 'plain';   Title = 'docs 直下' }

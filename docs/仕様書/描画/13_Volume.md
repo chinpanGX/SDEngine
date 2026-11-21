@@ -6,7 +6,7 @@
 | 状態 | 確定（[未確定事項](../../未確定事項/描画/13_Volume.md) の項目は、2026-11-21 にすべて決めた） |
 | 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
 | 作成日 | 2026-11-20 |
-| 出典 | [01_requirements.md](../../草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../草案/未確認事項.md) U-02 |
+| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../1次情報/草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-02 |
 
 優先順位は 03 > 06 > 01 > 02 > 00（U-06）。この仕様書は、利用者が確定した内容だけを書く。
 

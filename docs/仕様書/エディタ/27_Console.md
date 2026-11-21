@@ -6,7 +6,7 @@
 | 状態 | 確定 |
 | 版 | v0.1（2026-11-20: マイルストーンの表記をなくした） |
 | 作成日 | 2026-11-20 |
-| 出典 | docs/草案/01_requirements.md §14（FR-CON-01）、§9（FR-EDT-12）、§2（FR-RHI-01、05）、03_decisions.md（D-SCOPE-13、D-ENG-02、D-EDT-13）、未確認事項.md（U-03）、02_wireframes.md（S-06） |
+| 出典 | docs/1次情報/草案/01_requirements.md §14（FR-CON-01）、§9（FR-EDT-12）、§2（FR-RHI-01、05）、03_decisions.md（D-SCOPE-13、D-ENG-02、D-EDT-13）、未確認事項.md（U-03）、02_wireframes.md（S-06） |
 
 ## 1. 目的と範囲
 

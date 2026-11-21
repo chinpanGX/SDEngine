@@ -5,7 +5,7 @@
 | 版 | v0.3（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加） |
 | 対象 | リポジトリの土台（環境の E-7）で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
-| 関連 | [草案/03_decisions.md](草案/03_decisions.md) の D-ENV、D-EDT-05。[草案/05_dev_environment.md](草案/05_dev_environment.md) の E-7。計画書 §3.1（レイヤ構成） |
+| 関連 | [1次情報/草案/03_decisions.md](1次情報/草案/03_decisions.md) の D-ENV、D-EDT-05。[開発環境.md](開発環境.md) の E-7。計画書 §3.1（レイヤ構成） |
 
 ## 1. 方針
 

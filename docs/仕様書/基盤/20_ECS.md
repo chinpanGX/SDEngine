@@ -6,7 +6,7 @@
 | 状態 | 確定（[未確定事項](../../未確定事項/基盤/20_ECS.md) は 2026-11-21 にすべて決めた） |
 | 版 | v0.2（2026-11-20: システムの実行段階と順番の書き方、エディタ側のデータの形を追加）（2026-11-20: マイルストーンの表記をなくした）（2026-11-21: 未確定事項の決定を反映） |
 | 作成日 | 2026-11-20 |
-| 出典 | [01_requirements.md](../../草案/01_requirements.md) §21（FR-ECS-01〜07）、[03_decisions.md](../../草案/03_decisions.md)（D-ECS-01〜05、D-ENG-06、D-ENG-09、D-ENV-09、D-EDT-03、D-SCOPE-07、D-PH-08、D-PH-10）、[06_confirmed_requirements.md](../../草案/06_confirmed_requirements.md) §3.1、§3.2（Q-ECS-01〜05、Q-EDT-11）、[04_open_issues.md](../../草案/04_open_issues.md)（Q-ECS の理由欄）、[未確認事項.md](../../草案/未確認事項.md)（U-02、U-04、U-14） |
+| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §21（FR-ECS-01〜07）、[03_decisions.md](../../1次情報/草案/03_decisions.md)（D-ECS-01〜05、D-ENG-06、D-ENG-09、D-ENV-09、D-EDT-03、D-SCOPE-07、D-PH-08、D-PH-10）、[06_confirmed_requirements.md](../../1次情報/草案/06_confirmed_requirements.md) §3.1、§3.2（Q-ECS-01〜05、Q-EDT-11）、[04_open_issues.md](../../1次情報/草案/04_open_issues.md)（Q-ECS の理由欄）、[未確認事項.md](../../1次情報/草案/未確認事項.md)（U-02、U-04、U-14） |
 
 ## 1. 目的と範囲
 

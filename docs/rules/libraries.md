@@ -16,7 +16,7 @@ paths:
 
 使っている外部ライブラリの一覧と、足し方・版の上げ方。**ライブラリを足す、外す、版を変えるときは、この表を一緒に書き換える。**
 
-- 何を使うかの決定は `docs/草案/03_decisions.md`（D-ENV-05、D-ENG-02、D-ENG-05、D-ENG-08、D-ENG-14、D-ENG-15、D-EDT-07）。決まっていないライブラリは入れずに報告する。
+- 何を使うかの決定は `docs/1次情報/草案/03_decisions.md` と `docs/1次情報/決定記録.md`（D-ENV-05、D-ENG-02、D-ENG-05、D-ENG-08、D-ENG-14、D-ENG-15、D-EDT-07）。決まっていないライブラリは入れずに報告する。
 - 入れ方: DirectX 系は NuGet、それ以外の C++ は git submodule、C# は NuGet（D-ENV-05）。
 - 版は、入れるときの最新の安定版にする。
 

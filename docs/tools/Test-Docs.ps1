@@ -11,9 +11,10 @@ $errors = [System.Collections.Generic.List[string]]::new()
 $warnings = [System.Collections.Generic.List[string]]::new()
 $files = @(Get-DocFile -Root $root) + @(Get-Item -LiteralPath (Join-Path $root 'index.md') -ErrorAction SilentlyContinue)
 
-# 1. リンク切れ（コードの中のリンクは見ない）
+# 1. リンク切れ（コードの中のリンクは見ない）。1次情報/草案/ は変更しない（D-DOC-04）ので、当時のリンクのまま見ない
 foreach ($f in $files) {
     $rel = Get-RelPath $root $f.FullName
+    if ($rel.StartsWith('1次情報/草案/')) { continue }
     $dir = Split-Path -Parent $f.FullName
     $inFence = $false
     $no = 0
@@ -136,11 +137,24 @@ if (Test-Path -LiteralPath $specDir) {
         foreach ($r in (Get-RequirementRow (Read-DocLines $f.FullName))) { $defined.FR[$r.Id] = $true }
     }
 }
-$draft = Join-Path $root '草案'
+$draft = Join-Path $root '1次情報/草案'
 $p03 = Join-Path $draft '03_decisions.md'
+# D- は、草案 03（2026-11-21 まで）と 決定記録.md（それ以降）で定義する。両方を通して ID は重複させない
+$pDecisions = Join-Path $root '1次情報/決定記録.md'
+$dOwner = @{}
+foreach ($src in @(@{ Path = $p03; Name = '草案/03_decisions.md' }, @{ Path = $pDecisions; Name = '決定記録.md' })) {
+    if (-not (Test-Path -LiteralPath $src.Path)) { continue }
+    foreach ($l in (Read-DocLines $src.Path)) {
+        if ($l -match '^\|\s*(D-[A-Z]+-\d+)\s*\|') {
+            $id = $Matches[1]
+            if ($dOwner.ContainsKey($id) -and $dOwner[$id] -ne $src.Name) { $errors.Add("D- の ID の重複: $id（1次情報/$($dOwner[$id]) と 1次情報/$($src.Name)）") }
+            elseif (-not $dOwner.ContainsKey($id)) { $dOwner[$id] = $src.Name }
+        }
+    }
+}
 $p04 = Join-Path $draft '04_open_issues.md'
 $p02 = Join-Path $draft '02_wireframes.md'
-if (Test-Path -LiteralPath $p03) { foreach ($l in (Read-DocLines $p03)) { if ($l -match '^\|\s*(D-[A-Z]+-\d+)\s*\|') { $defined.D[$Matches[1]] = $true } } }
+foreach ($id in $dOwner.Keys) { $defined.D[$id] = $true }
 if (Test-Path -LiteralPath $p04) { foreach ($l in (Read-DocLines $p04)) {
     if ($l -match '^\|\s*(Q-[A-Z]+-\d+)\s*\|') { $defined.Q[$Matches[1]] = $true }
     if ($l -match '^\|\s*(R-\d+)\s*\|') { $defined.R[$Matches[1]] = $true } } }
@@ -195,6 +209,24 @@ foreach ($id in ($dangling.Keys | Sort-Object)) {
     $w = $dangling[$id]
     $warnings.Add("定義が見つからない ID の引用: $id（$($w.Where)、計 $($w.Count) 回）")
 }
+
+# 8. 1次情報は追記だけ、草案は変更しない（D-DOC-04）。まだコミットしていない変更（HEAD との差分）を見る
+try {
+    # 草案: 内容を変えない移動（R100）だけを認める。移動元も見えるように、docs 全体の差分から草案に関わる行を選ぶ
+    foreach ($l in @(& git -C $root -c core.quotepath=false diff HEAD -M --name-status -- '.' 2>$null)) {
+        if ($l -and $l.Contains('1次情報/草案/') -and $l -notmatch '^R100\t') { $errors.Add("1次情報/草案/ は変更しない（D-DOC-04）: $($l -replace '\t', ' ')") }
+    }
+    foreach ($l in @(& git -C $root -c core.quotepath=false ls-files --others --exclude-standard -- '1次情報/草案' 2>$null)) {
+        if ($l) { $errors.Add("1次情報/草案/ にファイルを足さない（D-DOC-04）: $l") }
+    }
+    # 1次情報のほかのファイル: 行を消したり書き換えたりしない（草案の移動は除く）
+    $cur = ''
+    foreach ($l in @(& git -C $root -c core.quotepath=false diff HEAD -M -- '1次情報' 2>$null)) {
+        if ($l -match '^\+\+\+ (?:b/)?(.*)$') { $cur = $Matches[1]; continue }
+        if ($l -match '^--- ') { continue }
+        if ($l -match '^-' -and -not $cur.Contains('1次情報/草案/')) { $errors.Add("1次情報 は追記だけ（行の削除・書き換え）: $cur → $($l.Substring(1).Trim())") }
+    }
+} catch { $warnings.Add('git の差分を読めなかったので、1次情報 の変更を検査していない') }
 
 function Write-Problem($Label, $List) {
     if ($List.Count -eq 0) { return }
