@@ -50,7 +50,7 @@ function Split-TableRow {
 # 要件の定義の行（5 列以上）を返す。{ Name, Id, Priority }
 #   新しい表: | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |（ID は最後の列）
 #   古い表  : | ID | 要件 | 優先度 | 受け入れ条件 | 出典 |（Name は空）
-#   作る順番（時期）は、仕様書に書かない。docs/実装計画.md に書く（D-PH-08）。
+#   作る順番（時期）は、仕様書に書かない。docs/実装計画/ に書く（D-PH-08、D-PH-11）。
 # ID とリンクだけの対応表（3 列）は、定義ではないので数えない。
 function Get-RequirementRow {
     param([string[]]$Lines)
@@ -143,7 +143,7 @@ function Build-RequirementList {
     [void]$sb.Append("# 要件一覧`n`n")
     [void]$sb.Append("<!-- このファイルは docs/tools/Update-DocsIndex.ps1 が生成する。手で書き換えない。 -->`n`n")
     [void]$sb.Append("機能名から、ID と、書かれている仕様書を引く。ID は、文書の間の紐づけ用の記号。`n`n")
-    [void]$sb.Append("作る順番は [実装計画](実装計画.md)。`n`n")
+    [void]$sb.Append("作る順番は [実装計画](実装計画/README.md)。`n`n")
     [void]$sb.Append("| 分類 | 機能名 | ID | 仕様書 |`n|---|---|---|---|`n")
     $n = 0
     foreach ($f in $files) {
@@ -168,6 +168,7 @@ function Build-DocsIndex {
     $sections = @(
         @{ Dir = '仕様書';     Kind = 'spec';    Title = '仕様書（確定した要件。実装計画の根拠）' },
         @{ Dir = '未確定事項'; Kind = 'pending'; Title = '未確定事項（確定していない項目。実装せずに報告する）' },
+        @{ Dir = '実装計画';   Kind = 'plain';   Title = '実装計画（作る順番。ファイル名の番号が順番。進み具合は Get-PlanStatus.ps1）' },
         @{ Dir = '1次情報';    Kind = 'plain';   Title = '1次情報（元の情報。決定記録は追記だけ。草案は提案書で、変更しない）' },
         @{ Dir = 'notes';      Kind = 'plain';   Title = 'notes（下書きと検討の記録。決定ではない）' },
         @{ Dir = 'rules';      Kind = 'plain';   Title = 'rules（作業のルール）' },

@@ -102,10 +102,22 @@ foreach ($dirName in '仕様書', '未確定事項') {
 # 6. 仕様書の冒頭の表、優先度、番号
 $allowedStatus = '^(確定|一部未確定|任意|下書き)'
 $numbers = @{}
-# 作る順番は 実装計画.md だけに書く（D-PH-08）。要件が実装計画に載っているかを調べる。
-$planPath = Join-Path $root '実装計画.md'
-$planText = if (Test-Path -LiteralPath $planPath) { [System.IO.File]::ReadAllText($planPath) } else { $null }
-if ($null -eq $planText) { $warnings.Add('実装計画.md が無い（作る順番を書く場所）') }
+# 作る順番は 実装計画/ だけに書く（D-PH-08、D-PH-11）。要件が実装計画のどれかのファイルに載っているかを調べる。
+$planDir = Join-Path $root '実装計画'
+$planText = $null
+if (Test-Path -LiteralPath $planDir) {
+    $planFiles = @(Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Sort-Object Name)
+    $planText = ($planFiles | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+    # まとまりのファイルは、README の一覧から辿れるようにする
+    $readme = Join-Path $planDir 'README.md'
+    $readmeText = if (Test-Path -LiteralPath $readme) { [System.IO.File]::ReadAllText($readme) } else { '' }
+    foreach ($pf in $planFiles) {
+        if ($pf.Name -eq 'README.md') { continue }
+        if ($pf.Name -notmatch '^\d{2}_') { $warnings.Add("実装計画のファイル名が「番号_まとまり.md」でない: 実装計画/$($pf.Name)") }
+        if (-not $readmeText.Contains("]($($pf.Name))")) { $warnings.Add("実装計画/README.md の一覧に無い: 実装計画/$($pf.Name)") }
+    }
+}
+if ($null -eq $planText) { $warnings.Add('実装計画/ が無い（作る順番を書く場所）') }
 if (Test-Path -LiteralPath $specDir) {
     foreach ($f in (Get-ChildItem -LiteralPath $specDir -Recurse -File -Filter *.md | Sort-Object FullName)) {
         $name = Get-RelPath $specDir $f.FullName
@@ -121,7 +133,7 @@ if (Test-Path -LiteralPath $specDir) {
         foreach ($r in (Get-RequirementRow $lines)) {
             if ($isOptional -and $r.Priority -notmatch '^任意') { $errors.Add("任意フォルダの要件が「任意」でない: $($r.Id)（優先度: $($r.Priority)）") }
             if (-not $isOptional -and $r.Priority -notmatch '^必須') { $errors.Add("必須の要件が「必須」でない: $($r.Id)（優先度: $($r.Priority)、仕様書/$name）") }
-            if ($null -ne $planText -and -not $planText.Contains("| $($r.Id) |")) { $warnings.Add("実装計画.md に無い要件: $($r.Id)（仕様書/$name）") }
+            if ($null -ne $planText -and -not $planText.Contains("| $($r.Id) |")) { $warnings.Add("実装計画に無い要件: $($r.Id)（仕様書/$name）") }
         }
         if ($f.Name -match '^(\d{2})_') {
             $n = $Matches[1]
@@ -152,12 +164,12 @@ foreach ($src in @(@{ Path = $p03; Name = '草案/03_decisions.md' }, @{ Path = 
         }
     }
 }
-$p04 = Join-Path $draft '04_open_issues.md'
 $p02 = Join-Path $draft '02_wireframes.md'
 foreach ($id in $dOwner.Keys) { $defined.D[$id] = $true }
-if (Test-Path -LiteralPath $p04) { foreach ($l in (Read-DocLines $p04)) {
+# Q- と R- は、草案のどのファイルの表でも定義される（04 のほか、05 の Q-ENV など）。草案は変更しないので、全ファイルを読む
+if (Test-Path -LiteralPath $draft) { foreach ($df in (Get-ChildItem -LiteralPath $draft -File -Filter *.md)) { foreach ($l in (Read-DocLines $df.FullName)) {
     if ($l -match '^\|\s*(Q-[A-Z]+-\d+)\s*\|') { $defined.Q[$Matches[1]] = $true }
-    if ($l -match '^\|\s*(R-\d+)\s*\|') { $defined.R[$Matches[1]] = $true } } }
+    if ($l -match '^\|\s*(R-\d+)\s*\|') { $defined.R[$Matches[1]] = $true } } } }
 if (Test-Path -LiteralPath $p02) { foreach ($l in (Read-DocLines $p02)) { if ($l -match '^#+\s+(S-\d+)\b') { $defined.S[$Matches[1]] = $true } } }
 if (Test-Path -LiteralPath $pendDir) {
     foreach ($f in (Get-ChildItem -LiteralPath $pendDir -Recurse -File -Filter *.md)) {
