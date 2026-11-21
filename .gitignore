@@ -163,10 +163,8 @@ $RECYCLE.BIN/
 CLAUDE.local.md
 
 # ===== Obsidian（docs を wiki として開く）=====
-# 開いているタブなど個人の画面状態だけ除外する。共通設定はコミットする
-docs/.obsidian/workspace.json
-docs/.obsidian/workspaces.json
-docs/.obsidian/cache
+# 見た目やタブなどの設定は個人ごとに変わるので、フォルダごと除外する
+docs/.obsidian/
 
 # ===== ルール（実体は docs/rules/。.claude/rules はそこへのジャンクション）=====
 # git がジャンクション越しに二重に追跡しないよう、ジャンクションを無視する。作成は install.ps1 -Item rules-link
