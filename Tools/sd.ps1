@@ -7,12 +7,11 @@
 #   Tools\sd.ps1 editor  [Debug|Release] [-NoBuild] build, then start Editor.exe
 #   Tools\sd.ps1 runtime [Debug|Release]            run Runtime.exe that is already built
 #   Tools\sd.ps1 docs                               update docs/index.md, then check the docs
-#   Tools\sd.ps1 check                              check the development environment
 #
 # The details are in docs/rules/build-and-test.md and docs/project-structure.md.
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('help', 'build', 'test', 'editor', 'runtime', 'docs', 'check')]
+    [ValidateSet('help', 'build', 'test', 'editor', 'runtime', 'docs')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -30,8 +29,10 @@ function Find-MSBuild {
     if ($onPath) { return $onPath.Source }
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path $vswhere)) { throw 'Visual Studio was not found (vswhere.exe is missing).' }
-    $found = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
-    if (-not $found) { throw 'MSBuild was not found.' }
+    # C++ ツールと .NET デスクトップ開発の両方がある Visual Studio を選ぶ。
+    # MSBuild だけを条件にすると、ワークロードの無い Build Tools が選ばれることがある（RunTests.bat と同じ条件）。
+    $found = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Workload.ManagedDesktop -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+    if (-not $found) { throw 'MSBuild was not found (needs Visual Studio with the C++ tools and the .NET desktop workload).' }
     return $found
 }
 
@@ -70,10 +71,6 @@ switch ($Command) {
         & pwsh -NoProfile -File (Join-Path $root 'docs\tools\Update-DocsIndex.ps1')
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & pwsh -NoProfile -File (Join-Path $root 'docs\tools\Test-Docs.ps1')
-        exit $LASTEXITCODE
-    }
-    'check' {
-        & pwsh -NoProfile -File (Join-Path $root '.claude\skills\setup-dev-env\check.ps1')
         exit $LASTEXITCODE
     }
 }

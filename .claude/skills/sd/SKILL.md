@@ -1,7 +1,7 @@
 ---
 name: sd
-description: SDEngine のよく使うコマンド（ビルド、テスト、エディタの起動、Runtime の実行、docs の検査、開発環境の確認）を Tools/sd.ps1 で実行する。「ビルドして」「テストを回して」「エディタを起動して」「Runtime を実行して」「docs を検査して」と言われたとき、または /sd build のように呼ばれたときに使う。
-argument-hint: "<build|test|editor|runtime|docs|check> [Debug|Release] [-NoBuild]"
+description: SDEngine のよく使うコマンド（ビルド、テスト、エディタの起動、Runtime の実行、docs の検査）を Tools/sd.ps1 で実行する。「ビルドして」「テストを回して」「エディタを起動して」「Runtime を実行して」「docs を検査して」と言われたとき、または /sd build のように呼ばれたときに使う。
+argument-hint: "<build|test|editor|runtime|docs> [Debug|Release] [-NoBuild]"
 ---
 
 # sd: よく使うコマンド
@@ -26,7 +26,6 @@ argument-hint: "<build|test|editor|runtime|docs|check> [Debug|Release] [-NoBuild
 | `editor` | Runtime.exe と Editor.exe をビルドして、エディタを起動する（`Tools/RunEditor.bat`）。`-NoBuild` でビルドを省く | 同上 |
 | `runtime` | ビルド済みの Runtime.exe を実行する | 同上 |
 | `docs` | `docs/index.md` を更新して、docs を検査する | なし |
-| `check` | 開発環境を確認する（読み取りだけ） | なし |
 
 ## 言葉で頼まれたとき
 
@@ -37,11 +36,9 @@ argument-hint: "<build|test|editor|runtime|docs|check> [Debug|Release] [-NoBuild
 | 「エディタを起動して」「立ち上げて」 | `editor` |
 | 「Runtime を実行して」 | `runtime`（無ければ先に `build`） |
 | 「docs を検査して」 | `docs` |
-| 「環境を確認して」 | `check` |
 
 ## 注意
 
 - **`editor` の前に、動いている Editor.exe を確かめる。** 動いていると exe がロックされ、ビルドが失敗する。利用者が開いた窓を、聞かずに閉じない。
 - **`test` が失敗したら、`Build/test-log.txt` のエラーの行を読んでから報告する。** テストの削除、skip、期待値の書き換えで通さない（`docs/rules/build-and-test.md`）。
 - `docs` は `docs/index.md` を書き換える（生成物）。ほかのコマンドは、`Build/` と `packages/` の外を書き換えない。
-- 足りないものを入れるのは、このスキルではなく `setup-dev-env`。

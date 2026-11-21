@@ -12,7 +12,7 @@ DX12 の C++20 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 ## ルール
 
-作業のルールの実体は [docs/rules/](docs/rules/)（wiki で読める）。`.claude/rules` は、そこへのジャンクション（Git には入れない）で、Claude Code はここから読む。clone したら `pwsh -NoProfile -File .claude/skills/setup-dev-env/install.ps1 -Item rules-link -Execute` で作る（`check.ps1` で確認できる）。
+作業のルールの実体は [docs/rules/](docs/rules/)（wiki で読める）。`.claude/rules` は、そこへのジャンクション（Git には入れない）で、Claude Code はここから読む。clone したら、リポジトリの直下で `New-Item -ItemType Junction -Path .claude\rules -Target docs\rules`（PowerShell。管理者権限は要らない）で作る。
 
 | ファイル | 内容 | 読み込み |
 |---|---|---|
