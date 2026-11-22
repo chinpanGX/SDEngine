@@ -40,6 +40,7 @@
     <ClCompile Include="RenderGraphBuilder.cpp" />
     <ClCompile Include="RenderGraphCompiler.cpp" />
     <ClCompile Include="RenderGraphContext.cpp" />
+    <ClCompile Include="TransientAllocator.cpp" />
     <ClCompile Include="TransientResourcePool.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderGraph.h" />
@@ -49,6 +50,7 @@
     <ClInclude Include="RenderGraphContext.h" />
     <ClInclude Include="RenderGraphResources.h" />
     <ClInclude Include="TransientResourcePool.h" />
+    <ClInclude Include="TransientAllocator.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />

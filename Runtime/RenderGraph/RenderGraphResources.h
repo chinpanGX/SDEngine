@@ -77,6 +77,27 @@ namespace SDEngine::RenderGraph
         Access access = Access::ShaderRead;
     };
 
+    // トランジェントのリソースを使う実行の一覧（CompiledGraph::GetExecutionList）の位置の範囲。first と last を含む。
+    // 使わないリソースは first が NOT_USED（IsUsed() が false）。
+    struct TransientLifetime
+    {
+        static constexpr uint32_t NOT_USED = 0xFFFFFFFFu;
+
+        uint32_t first = NOT_USED;
+        uint32_t last = 0;
+
+        [[nodiscard]] bool IsUsed() const noexcept
+        {
+            return this->first != NOT_USED;
+        }
+        // 範囲が 1 つでも重なれば、同じメモリを使えない（使う順が前後に分かれていれば使える）。
+        [[nodiscard]] bool Overlaps(const TransientLifetime& other) const noexcept
+        {
+            return this->first <= other.last && other.first <= this->last;
+        }
+        [[nodiscard]] bool operator==(const TransientLifetime&) const noexcept = default;
+    };
+
     // initial_state は、SetImportedTexture で結ぶ実物の、Execute を始めるときの状態。final_state は、Execute の
     // 終わりに戻す状態。記述子だけなので、バリアの計画はデバイス無しで作れる。
     struct ImportedTextureDesc

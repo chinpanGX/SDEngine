@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include <ranges>
+
 #include "RenderGraph/RenderGraphCompiler.h"
 
 #include "Core/Assert.h"
@@ -121,6 +123,38 @@ namespace SDEngine::RenderGraph::Detail
             for (const TextureHandle handle : pass.creates)
             {
                 compiled.scratch_resource_live[handle.index] = 1;
+            }
+        }
+    }
+
+    void ComputeLifetimes(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
+                          CompiledGraph& compiled)
+    {
+        compiled.scratch_resource_lifetimes.assign(resources.size(), {});
+        const auto touch = [&compiled](TextureHandle handle, uint32_t position) {
+            TransientLifetime& lifetime = compiled.scratch_resource_lifetimes[handle.index];
+            if (!lifetime.IsUsed())
+            {
+                lifetime.first = position;
+            }
+            // pass_order は昇順に回すので、最後に触れた位置がそのまま last になる。
+            lifetime.last = position;
+        };
+        for (const auto& [position, pass_index] : std::views::enumerate(compiled.pass_order))
+        {
+            const RenderPass& pass = passes[pass_index];
+            const auto pass_position = static_cast<uint32_t>(position);
+            for (const TextureHandle handle : pass.creates)
+            {
+                touch(handle, pass_position);
+            }
+            for (const ResourceUse& use : pass.reads)
+            {
+                touch(use.handle, pass_position);
+            }
+            for (const ResourceUse& use : pass.writes)
+            {
+                touch(use.handle, pass_position);
             }
         }
     }

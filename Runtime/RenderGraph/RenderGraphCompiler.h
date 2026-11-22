@@ -24,6 +24,12 @@ namespace SDEngine::RenderGraph::Detail
     void CullPasses(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
                     CompiledGraph& compiled);
 
+    // リソースごとに、実行の一覧（カリングされたパスを除く）の中で最初に使うパスと最後に使うパスの位置を求め、
+    // compiled.scratch_resource_lifetimes にリソースの番号の並びで入れる。使うとは、作る・読む・書くこと。
+    // 使わないリソース（取り込んだものを含む）は IsUsed() が false。CullPasses のあとに呼ぶ。GPU を使わない。
+    void ComputeLifetimes(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
+                          CompiledGraph& compiled);
+
     // 実行順に沿ってリソースごとの状態を追い、各パスの前に要る遷移と、フレームの終わりに取り込んだリソースを
     // final_state へ、トランジェントを作ったときの状態へ戻す遷移を作る。BuildExecutionOrder のあとに呼ぶ。結果は
     // compiled の barriers、pass_barrier_ranges、 final_barrier_range に入れる。状態は、まずリソース全体で追う。

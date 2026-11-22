@@ -72,6 +72,7 @@
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
+    <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
@@ -80,6 +81,7 @@
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
+    <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />

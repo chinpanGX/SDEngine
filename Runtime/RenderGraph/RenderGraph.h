@@ -97,6 +97,8 @@ namespace SDEngine::RenderGraph
         std::vector<TextureDesc> transient_descs;
         // リソースの番号から transient_descs の添字を引く。取り込んだものは NO_TRANSIENT。
         std::vector<uint32_t> transient_index_of_resource;
+        // transient_descs と同じ並びの寿命（GetExecutionList の位置の範囲。FR-RG-04）。
+        std::vector<TransientLifetime> transient_lifetimes;
 
         // Execute が回す、実行するパスの番号の一覧（pass_order と同じ）。
         [[nodiscard]] std::span<const uint32_t> GetExecutionList() const noexcept
@@ -117,6 +119,7 @@ namespace SDEngine::RenderGraph
         std::vector<RenderHardwareInterface::ResourceState> scratch_state;
         std::vector<RenderHardwareInterface::ResourceState> scratch_pass_state;
         std::vector<uint32_t> scratch_pass_stamp;
+        std::vector<TransientLifetime> scratch_resource_lifetimes;
     };
 
     // 登録 → コンパイル → 実行（D-RG-01）。登録とコンパイルはデバイス無しで動く。
@@ -173,6 +176,9 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] bool IsValidHandle(TextureHandle handle) const noexcept;
         [[nodiscard]] bool IsImported(TextureHandle handle) const;
         void EmitBarriers(RenderHardwareInterface::CommandList& commands, const BarrierRange& range);
+        // position の位置で最初に使うトランジェントの、エイリアスのバリアと中身の決定（FR-RG-04）。
+        void EmitAliasing(RenderHardwareInterface::CommandList& commands, TransientResourcePool& pool,
+                          uint32_t position);
 
         // 枠は壊さずに数だけ戻す（std::string の容量を、次のフレームで使うため）。
         std::vector<RenderPass> passes;

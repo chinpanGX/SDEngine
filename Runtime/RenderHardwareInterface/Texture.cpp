@@ -10,27 +10,66 @@
 
 namespace SDEngine::RenderHardwareInterface
 {
+    namespace
+    {
+        D3D12_RESOURCE_DESC MakeRenderTargetDesc(uint32_t width, uint32_t height, Format format)
+        {
+            D3D12_RESOURCE_DESC desc = {};
+            desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+            desc.Width = width;
+            desc.Height = height;
+            desc.DepthOrArraySize = 1;
+            desc.MipLevels = 1;
+            desc.Format = Detail::ToDxgiFormat(format);
+            desc.SampleDesc.Count = 1;
+            desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+            desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+            return desc;
+        }
+
+        D3D12_CLEAR_VALUE MakeClearValue(DXGI_FORMAT format, std::span<const float, 4> clear_color)
+        {
+            D3D12_CLEAR_VALUE clear_value = {};
+            clear_value.Format = format;
+            std::ranges::copy(clear_color, clear_value.Color);
+            return clear_value;
+        }
+    }
+
     Texture::~Texture() = default;
+
+    ResourceAllocationInfo Texture::GetRenderTargetAllocationInfo(Device& device, uint32_t width, uint32_t height,
+                                                                  Format format)
+    {
+        Check(width > 0 && height > 0, "テクスチャの大きさが 0");
+        return device.GetMemoryAllocator().GetTextureAllocationInfo(MakeRenderTargetDesc(width, height, format));
+    }
+
+    Result<std::unique_ptr<Texture>> Texture::CreatePlacedRenderTarget(Device& device, const MemoryAllocation& heap,
+                                                                       uint64_t offset, uint32_t width, uint32_t height,
+                                                                       Format format,
+                                                                       std::span<const float, 4> clear_color)
+    {
+        Check(width > 0 && height > 0, "テクスチャの大きさが 0");
+        const D3D12_RESOURCE_DESC desc = MakeRenderTargetDesc(width, height, format);
+        const D3D12_CLEAR_VALUE clear_value = MakeClearValue(desc.Format, clear_color);
+        constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        auto placed = device.GetMemoryAllocator().CreatePlacedTexture(
+            heap, offset, desc, static_cast<uint32_t>(INITIAL_STATE), &clear_value);
+        if (!placed)
+        {
+            return std::unexpected(placed.error());
+        }
+        return WrapRenderTarget(device, std::move(*placed), format, static_cast<uint32_t>(INITIAL_STATE));
+    }
 
     Result<std::unique_ptr<Texture>> Texture::CreateRenderTarget(Device& device, uint32_t width, uint32_t height,
                                                                  Format format, std::span<const float, 4> clear_color)
     {
         Check(width > 0 && height > 0, "テクスチャの大きさが 0");
 
-        D3D12_RESOURCE_DESC desc = {};
-        desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        desc.Width = width;
-        desc.Height = height;
-        desc.DepthOrArraySize = 1;
-        desc.MipLevels = 1;
-        desc.Format = Detail::ToDxgiFormat(format);
-        desc.SampleDesc.Count = 1;
-        desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-        desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-
-        D3D12_CLEAR_VALUE clear_value = {};
-        clear_value.Format = desc.Format;
-        std::ranges::copy(clear_color, clear_value.Color);
+        const D3D12_RESOURCE_DESC desc = MakeRenderTargetDesc(width, height, format);
+        const D3D12_CLEAR_VALUE clear_value = MakeClearValue(desc.Format, clear_color);
         constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_RENDER_TARGET;
         auto created = device.GetMemoryAllocator().CreateResource(desc, D3D12_HEAP_TYPE_DEFAULT,
                                                                   static_cast<uint32_t>(INITIAL_STATE), &clear_value);

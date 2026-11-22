@@ -65,6 +65,17 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] static Result<std::unique_ptr<Texture>> WrapRenderTarget(
             Device& device, Microsoft::WRL::ComPtr<ID3D12Resource> resource, Format format, uint32_t state);
 
+        // CreatePlacedRenderTarget で置くときの、メモリの大きさと揃え。
+        [[nodiscard]] static ResourceAllocationInfo GetRenderTargetAllocationInfo(Device& device, uint32_t width,
+                                                                                  uint32_t height, Format format);
+
+        // heap（MemoryAllocator::AllocateHeapMemory の RenderTargetAndDepthTextures）の offset バイトの所に、
+        // CreateRenderTarget と同じ描画先を置く。中身は未定義なので、最初に使う前にクリアか破棄で決める。
+        // heap は、返した Texture より長く生きる。
+        [[nodiscard]] static Result<std::unique_ptr<Texture>> CreatePlacedRenderTarget(
+            Device& device, const MemoryAllocation& heap, uint64_t offset, uint32_t width, uint32_t height,
+            Format format, std::span<const float, 4> clear_color);
+
         // 深度とステンシルのテクスチャ（D32_FLOAT_S8X24_UINT。D-RND-10）と DSV。Reverse-Z（D-CNV-02）なので、
         // クリアは深度 0、ステンシル 0。比較は GREATER（PSO 側）。シェーダからは読めない（SRV は作れない）。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateDepthStencil(Device& device, uint32_t width,

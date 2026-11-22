@@ -158,6 +158,29 @@ namespace SDEngine::RenderHardwareInterface
         }
     }
 
+    void CommandList::AliasingBarrier(Texture& before, Texture& after)
+    {
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;
+        barrier.Aliasing.pResourceBefore = before.GetResource();
+        barrier.Aliasing.pResourceAfter = after.GetResource();
+        this->list->ResourceBarrier(1, &barrier);
+    }
+
+    void CommandList::AliasingBarrierFromAll(Texture& after)
+    {
+        // pResourceBefore が nullptr は、重なるすべてのリソースを指す（D3D12 の決まり）。
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;
+        barrier.Aliasing.pResourceAfter = after.GetResource();
+        this->list->ResourceBarrier(1, &barrier);
+    }
+
+    void CommandList::DiscardResource(Texture& texture)
+    {
+        this->list->DiscardResource(texture.GetResource(), nullptr);
+    }
+
     void CommandList::TransitionToShaderResource(Texture& texture)
     {
         this->Transition(texture,

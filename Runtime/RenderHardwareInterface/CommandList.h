@@ -49,6 +49,14 @@ namespace SDEngine::RenderHardwareInterface
         // の状態のものは出さず、 出したものはテクスチャの状態を更新する。RenderGraph
         // が、パスの前のバリアをまとめて出すために使う。
         void ResourceBarriers(std::span<const ResourceTransition> transitions);
+        // 同じメモリに置いた before から after へ、メモリの持ち主を切り替える（エイリアスのバリア）。after
+        // の中身は未定義 になる。
+        void AliasingBarrier(Texture& before, Texture& after);
+        // after と重なる範囲を使っていたすべてのリソース（相手が決まらないとき）から、after へ切り替える。
+        void AliasingBarrierFromAll(Texture& after);
+        // 中身を捨てる。Placed Resource を切り替えた直後の描画先の中身を決めるのに、クリアの代わりに使える。
+        // texture は、描画先として使える状態（RenderTarget）にあるときに呼ぶ。
+        void DiscardResource(Texture& texture);
         // シェーダ（ピクセルとそれ以外）から読む状態へ遷移させる。
         // d3d12.h を出さずに、RenderPipeline から使えるようにする。
         void TransitionToShaderResource(Texture& texture);

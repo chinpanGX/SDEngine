@@ -84,9 +84,11 @@ namespace SDEngine::RenderGraph
         const std::span<const ResourceRecord> resource_span(this->resources.data(), this->resource_count);
         Detail::BuildExecutionOrder(pass_span, resource_span, this->compiled);
         Detail::CullPasses(pass_span, resource_span, this->compiled);
+        Detail::ComputeLifetimes(pass_span, resource_span, this->compiled);
         Detail::PlanBarriers(pass_span, resource_span, this->compiled);
         this->compiled.transient_descs.clear();
         this->compiled.transient_index_of_resource.clear();
+        this->compiled.transient_lifetimes.clear();
         for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
         {
             const ResourceRecord& record = this->resources[resource_index];
@@ -99,6 +101,7 @@ namespace SDEngine::RenderGraph
             this->compiled.transient_index_of_resource.push_back(
                 static_cast<uint32_t>(this->compiled.transient_descs.size()));
             this->compiled.transient_descs.push_back(record.desc);
+            this->compiled.transient_lifetimes.push_back(this->compiled.scratch_resource_lifetimes[resource_index]);
         }
         this->is_compiled = true;
         return this->compiled;
@@ -107,7 +110,8 @@ namespace SDEngine::RenderGraph
     Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands)
     {
         Check(this->is_compiled, "Compile の前に Execute を呼んだ");
-        if (const auto prepared = pool.Prepare(this->compiled.transient_descs); !prepared)
+        if (const auto prepared = pool.Prepare(this->compiled.transient_descs, this->compiled.transient_lifetimes);
+            !prepared)
         {
             return std::unexpected(prepared.error());
         }
@@ -146,11 +150,49 @@ namespace SDEngine::RenderGraph
         RenderGraphContext context(commands, *this);
         for (uint32_t position = 0; position < this->compiled.pass_order.size(); ++position)
         {
+            this->EmitAliasing(commands, pool, position);
             this->EmitBarriers(commands, this->compiled.pass_barrier_ranges[position]);
             this->passes[this->compiled.pass_order[position]].execute(context);
         }
         this->EmitBarriers(commands, this->compiled.final_barrier_range);
         return {};
+    }
+
+    void RenderGraph::EmitAliasing(RenderHardwareInterface::CommandList& commands, TransientResourcePool& pool,
+                                   uint32_t position)
+    {
+        for (uint32_t index = 0; index < this->compiled.transient_lifetimes.size(); ++index)
+        {
+            if (this->compiled.transient_lifetimes[index].first != position)
+            {
+                continue;
+            }
+            RenderHardwareInterface::Texture& texture = pool.GetTexture(index);
+            if (pool.SharesMemory(index))
+            {
+                // 前に同じメモリを使っていたリソースは、切り替える前に、作ったときの状態へ戻す。切り替えたあとは、
+                // 使っていないリソースの状態を変えられない。
+                const std::span<const uint32_t> predecessors = pool.GetAliasedPredecessors(index);
+                for (const uint32_t predecessor : predecessors)
+                {
+                    this->transitions.clear();
+                    this->transitions.push_back(
+                        {.texture = &pool.GetTexture(predecessor), .after = Detail::TRANSIENT_INITIAL_STATE});
+                    commands.ResourceBarriers(this->transitions);
+                }
+                if (predecessors.size() == 1)
+                {
+                    commands.AliasingBarrier(pool.GetTexture(predecessors.front()), texture);
+                }
+                else
+                {
+                    // 前のフレームの最後に使ったリソースなど、この中で相手が決まらないものから切り替える。
+                    commands.AliasingBarrierFromAll(texture);
+                }
+            }
+            // メモリの中身は未定義（Placed Resource の決まり）。描画先は、最初に使う前に中身を決める。
+            commands.DiscardResource(texture);
+        }
     }
 
     void RenderGraph::EmitBarriers(RenderHardwareInterface::CommandList& commands, const BarrierRange& range)
