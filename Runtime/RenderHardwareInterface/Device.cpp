@@ -17,6 +17,32 @@ namespace SDEngine::RenderHardwareInterface
 {
     namespace
     {
+        // bindless（D-ENG-03）は Resource Binding Tier 3 と SM 6.6 を求める。使えないときも、起動は続けてログに残す。
+        void LogBindlessSupport(ID3D12Device& device)
+        {
+            D3D12_FEATURE_DATA_D3D12_OPTIONS options = {};
+            D3D12_FEATURE_DATA_SHADER_MODEL shader_model = {D3D_SHADER_MODEL_6_6};
+            if (FAILED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options))) ||
+                FAILED(device.CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shader_model, sizeof(shader_model))))
+            {
+                LogWarning("bindless に要る機能（Resource Binding Tier、シェーダモデル）を問い合わせられない");
+                return;
+            }
+            const bool is_tier3 = options.ResourceBindingTier >= D3D12_RESOURCE_BINDING_TIER_3;
+            const bool is_sm66 = shader_model.HighestShaderModel >= D3D_SHADER_MODEL_6_6;
+            const std::string line =
+                std::format("Resource Binding Tier: {}、シェーダモデル 6.6: {}",
+                            static_cast<int32_t>(options.ResourceBindingTier), is_sm66 ? "対応" : "非対応");
+            if (is_tier3 && is_sm66)
+            {
+                LogInfo(line);
+            }
+            else
+            {
+                LogError(line + "（bindless を使えない）");
+            }
+        }
+
         std::string_view SeverityName(D3D12_MESSAGE_SEVERITY severity)
         {
             switch (severity)
@@ -189,6 +215,8 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
+
+        LogBindlessSupport(*device->device.Get());
 
         DXGI_ADAPTER_DESC1 adapter_desc = {};
         device->adapter->GetDesc1(&adapter_desc);

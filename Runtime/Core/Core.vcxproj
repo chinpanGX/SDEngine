@@ -42,6 +42,7 @@
     <ClCompile Include="FatalError.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
     <ClCompile Include="Log.cpp" />
+    <ClCompile Include="Math.cpp" />
     <ClCompile Include="ProcessMemory.cpp" />
     <ClCompile Include="StringConversion.cpp" />
     <ClCompile Include="SyncWait.cpp" />
@@ -72,7 +73,11 @@
     <ClInclude Include="Hash64.h" />
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
+<<<<<<< HEAD
     <ClInclude Include="MacroConcat.h" />
+=======
+    <ClInclude Include="Math.h" />
+>>>>>>> impl/02
     <ClInclude Include="ProcessMemory.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />

@@ -37,6 +37,7 @@ set "RUNTIME_BUILD_OK=0"
 set "L2_IMAGES=0"
 set "L2_STALE=0"
 set "L2_SKIP=0"
+set "L1_SKIP=0"
 
 rem ---- build environment ----
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -102,8 +103,18 @@ if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
-"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" >> "%LOG%" 2>&1
+rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
+rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
+if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
+>> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
+set /a L1_SKIP+=1
+goto :cppdone
+:sponzal1
+>> "%LOG%" echo ===== L1 doctest: RequiresSponza =====
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite=RequiresSponza >> "%LOG%" 2>&1
+call :record "L1 Sponza import counts"
 goto :cppdone
 :skipcpp
 >> "%OUT%" echo [SKIP] L1 C++ unit tests - C++ build failed
@@ -197,10 +208,10 @@ rem Candidates waiting for approval (approved: false). Reported, not a FAIL (the
 set "L2_PENDING=0"
 if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRoot%\System32\findstr.exe /R /C:"approved.: false" "%ROOT%\Tests\Images\manifest.json"') do set /a L2_PENDING+=1
 >> "%OUT%" echo [INFO] L2 pending approval: !L2_PENDING! of !L2_IMAGES! images (approved is false in Tests\Images\manifest.json)
->> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: !L2_SKIP! (SKIP is not counted as PASS)
 rem Determinism (NFR-03): the same scene drawn twice must give identical images.
 >> "%LOG%" echo ===== L2 determinism =====
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
+>> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
 >> "%OUT%" echo [SKIP] L2 image tests - Runtime.exe build failed
@@ -254,6 +265,8 @@ copy /y "%ROOT%\Tests\tolerances.json" "%DET%\tolerances.json" >nul
 >> "%LOG%" echo ----- L2 determinism: %~1 (1st run: capture) -----
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
 set "L2RC=%ERRORLEVEL%"
+rem Exit code 5 = the scene needs data that is not there (Sponza). Not a FAIL: a SKIP with a reason, counted in SKIP.
+if "%L2RC%"=="5" goto :l2detskip
 if not "%L2RC%"=="0" goto :l2detfail
 >> "%LOG%" echo ----- L2 determinism: %~1 (2nd run: compare) -----
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
@@ -261,6 +274,10 @@ type "%DET%\second-run.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /C:"identical=true" "%DET%\second-run.txt" >nul
 if errorlevel 1 goto :l2detfail
 >> "%OUT%" echo [PASS] L2 determinism %~1 - drawn twice, the images are identical (NFR-03)
+exit /b 0
+:l2detskip
+>> "%OUT%" echo [SKIP] L2 determinism %~1 - missing data (exit code 5)
+set /a L2_SKIP+=1
 exit /b 0
 :l2detfail
 >> "%OUT%" echo [FAIL] L2 determinism %~1 - the two images differ or a run failed (see the log)

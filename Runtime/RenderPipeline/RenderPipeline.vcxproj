@@ -36,15 +36,23 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="ModelUploader.cpp" />
     <ClCompile Include="RenderPipeline.cpp" />
     <ClCompile Include="ShaderHotReload.cpp" />
+    <ClCompile Include="SimpleMeshRenderer.cpp" />
+    <ClInclude Include="Camera.h" />
+    <ClInclude Include="ModelUploader.h" />
     <ClInclude Include="ShaderHotReload.h" />
+    <ClInclude Include="SimpleMeshRenderer.h" />
+    <ClCompile Include="TextureUploader.cpp" />
+    <ClInclude Include="TextureUploader.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderPipeline.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

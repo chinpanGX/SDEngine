@@ -28,5 +28,29 @@
     "unit": "ratio",
     "description": "三角形に覆われた画素数と、CPU で top-left のフィルルールどおりにラスタライズした画素数との差の割合",
     "source": "40_検証 §3.7、FR-RHI-02"
+  },
+  "lambert.channel_error": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "法線と光の向きが既知の平面を簡易ライティング（Lambert の拡散 + 定数の環境光）で描いたときの、画素値と Lambert の式の差（各チャンネル）",
+    "source": "40_検証 §3.7、FR-RHI-06"
+  },
+  "capture_pair.mean_absolute_error": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "画像テスト（2 枚のキャプチャ同士）の平均絶対誤差。全画素の全チャンネルの差の平均（例: エイリアスありとなしで描いた画像）",
+    "source": "40_検証 §3.7、FR-RG-04"
+  },
+  "capture_pair.max_error": {
+    "value": 8,
+    "unit": "1/255",
+    "description": "画像テスト（2 枚のキャプチャ同士）の最大誤差。全画素の全チャンネルの差の最大（例: エイリアスありとなしで描いた画像）",
+    "source": "40_検証 §3.7、FR-RG-04"
+  },
+  "fbx_gltf.bounds_error": {
+    "value": 1e-5,
+    "unit": "m",
+    "description": "KayKit の同じモデルの FBX 版と glTF 版の読み込み結果の、AABB（ModelData::ComputeBounds）の各成分の差の最大",
+    "source": "40_検証 §3.7、FR-PRJ-06"
   }
 }

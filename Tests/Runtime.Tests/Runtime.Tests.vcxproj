@@ -57,6 +57,7 @@
     <ClCompile Include="LibraryNames.cpp" />
     <ClCompile Include="ExternalLibraries.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
+    <ClCompile Include="Common\AllocationCounter.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
     <ClCompile Include="Common\LoopbackServer.cpp" />
     <ClCompile Include="Common\ProtocolSamples.cpp" />
@@ -68,10 +69,33 @@
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
+<<<<<<< HEAD
     <ClCompile Include="Core\AutoRegistryTests.cpp" />
     <ClCompile Include="Core\DummyAutoRegistration.cpp" />
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
+=======
+    <ClCompile Include="Asset\GltfImporterTests.cpp" />
+    <ClCompile Include="Asset\FbxImporterTests.cpp" />
+    <ClCompile Include="Asset\MeshCompareTests.cpp" />
+    <ClCompile Include="Asset\TextureImportTests.cpp" />
+    <ClCompile Include="Common\TestData.cpp" />
+    <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
+    <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
+    <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
+    <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
+    <ClCompile Include="RenderGraph\CullingTests.cpp" />
+    <ClCompile Include="RenderGraph\ExecutionOrderTests.cpp" />
+    <ClCompile Include="RenderGraph\PassMarkerAndTimestampTests.cpp" />
+    <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
+    <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
+    <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
+    <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
+    <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
+>>>>>>> impl/02
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -79,6 +103,7 @@
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
+    <ClCompile Include="Core\MathTests.cpp" />
     <ClCompile Include="Core\TaskTests.cpp" />
     <ClCompile Include="Core\ThreadPoolTests.cpp" />
     <ClCompile Include="Core\FileWatcherTests.cpp" />
@@ -139,12 +164,17 @@
     <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\RingAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\FrameResourcesTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\GpuMarkersTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\TimestampQueryTests.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
+    <ClInclude Include="Common\TestData.h" />
+    <ClInclude Include="Common\TexturedQuadRenderer.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\LoopbackServer.h" />
     <ClInclude Include="Common\ProtocolSamples.h" />

@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest/doctest.h>
 #include <windows.h>
+#include <objbase.h>
 
 #include "Core/TerminateHandler.h"
 
@@ -17,8 +18,16 @@ int main(int argc, char** argv)
     const UINT original_console_code_page = GetConsoleOutputCP();
     SetConsoleOutputCP(CP_UTF8);
 
+    // WIC を使うテスト（ImportTexture など）のため、COM(MTA) を終わりまで初期化しておく。
+    const HRESULT com_result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
     doctest::Context context(argc, argv);
     const int result = context.run();
+
+    if (SUCCEEDED(com_result))
+    {
+        CoUninitialize();
+    }
 
     SetConsoleOutputCP(original_console_code_page);
     return result;

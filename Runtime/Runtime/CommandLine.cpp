@@ -43,7 +43,8 @@ namespace SDEngine
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
                      argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
                      argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
-                     argument == "--connect-retry" || argument == "--init-delay-ms")
+                     argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
+                     argument == "--gltf")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -66,6 +67,14 @@ namespace SDEngine
                 else if (argument == "--shader-dir")
                 {
                     options.shader_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--data-dir")
+                {
+                    options.data_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--gltf")
+                {
+                    options.gltf_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--capture")
                 {
@@ -134,6 +143,10 @@ namespace SDEngine
         if (options.null_render && !options.editor_endpoint)
         {
             return std::unexpected("--null-render は --editor と一緒に使う");
+        }
+        if (options.gltf_path && options.scene)
+        {
+            return std::unexpected("--gltf と --scene は一緒に使えない");
         }
         return options;
     }

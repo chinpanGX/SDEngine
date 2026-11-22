@@ -152,4 +152,14 @@ namespace SDEngine::RenderHardwareInterface
     {
         return static_cast<uint32_t>(this->frame_fence_values.size());
     }
+
+    uint64_t FrameResources::GetFrameFenceValue() const noexcept
+    {
+        return this->device.GetFence().GetNextSignalValue();
+    }
+
+    uint64_t FrameResources::GetCompletedFenceValue() const
+    {
+        return this->device.GetFence().GetCompletedValue();
+    }
 }
