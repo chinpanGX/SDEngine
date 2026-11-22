@@ -9,7 +9,7 @@ rem Scope (docs/development-rules.md, section 4):
 rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with the D3D12 init, FR-RHI-01)
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
 rem   L2 UI automation ... implemented (C#: xUnit + FlaUI, starts the real Editor.exe). SKIP with a reason when there is no interactive desktop.
-rem   L2 image tests ... NOT implemented yet (headless image test CLI, FR-TST-01). Reported as SKIP.
+rem   L2 image tests ... implemented (Runtime.exe --scene --compare for each Tests\Images\*.png, FR-TST-01)
 rem
 rem msbuild needs vcvarsarm64.bat. dotnet build cannot build .vcxproj, so projects are
 rem built one by one instead of building the whole solution.
@@ -34,6 +34,9 @@ set "UI_BUILD_OK=0"
 set "UI_ALL_SKIPPED=0"
 set "WINDOWS_TEST_BUILD_OK=0"
 set "RUNTIME_BUILD_OK=0"
+set "L2_IMAGES=0"
+set "L2_STALE=0"
+set "L2_SKIP=0"
 
 rem ---- build environment ----
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -180,15 +183,34 @@ goto :uidone
 set "FAILED=1"
 :uidone
 rem ---- L2 image tests ----
->> "%OUT%" echo [SKIP] L2 headless image tests - not implemented yet (FR-TST-01)
+rem Each image Tests\Images\<scene>.png is drawn headless by Runtime.exe and compared (40_verification 3.4, D-ENG-57):
+rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 = missing data (SKIP with a reason).
+if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
+>> "%LOG%" echo ===== L2 image tests =====
+for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
+if "!L2_IMAGES!"=="0" >> "%OUT%" echo [FAIL] L2 image tests - no image in Tests\Images
+if "!L2_IMAGES!"=="0" set "FAILED=1"
+rem Candidates waiting for approval (approved: false). Reported, not a FAIL (the user approves them at the end, D-PH-09).
+set "L2_PENDING=0"
+if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRoot%\System32\findstr.exe /R /C:"approved.: false" "%ROOT%\Tests\Images\manifest.json"') do set /a L2_PENDING+=1
+>> "%OUT%" echo [INFO] L2 pending approval: !L2_PENDING! of !L2_IMAGES! images (approved is false in Tests\Images\manifest.json)
+>> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: !L2_SKIP! (SKIP is not counted as PASS)
+rem Determinism (NFR-03): the same scene drawn twice must give identical images.
+>> "%LOG%" echo ===== L2 determinism =====
+for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
+goto :l2done
+:skipl2
+>> "%OUT%" echo [SKIP] L2 image tests - Runtime.exe build failed
+set "FAILED=1"
+:l2done
 
 >> "%OUT%" echo.
 if not "!FAILED!"=="0" goto :resultfail
 if "!UI_ALL_SKIPPED!"=="1" goto :resultuiskipped
->> "%OUT%" echo RESULT: PASS - L0, L1 and L2 UI automation. L2 image tests are not implemented yet.
+>> "%OUT%" echo RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above.
 goto :resultdone
 :resultuiskipped
->> "%OUT%" echo RESULT: PASS - L0 and L1. L2 UI automation skipped. L2 image tests are not implemented yet.
+>> "%OUT%" echo RESULT: PASS - L0, L1 and L2 image tests. L2 UI automation skipped. Pending approval and SKIP are listed above.
 goto :resultdone
 :resultfail
 >> "%OUT%" echo RESULT: FAIL - details: %LOG%
@@ -196,6 +218,51 @@ goto :resultdone
 type "%OUT%"
 popd
 exit /b !FAILED!
+
+:l2image
+>> "%LOG%" echo ----- L2 image: %~1 -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "L2RC=%ERRORLEVEL%"
+set /a L2_IMAGES+=1
+if "%L2RC%"=="0" goto :l2pass
+if "%L2RC%"=="4" goto :l2stale
+if "%L2RC%"=="5" goto :l2skip
+>> "%OUT%" echo [FAIL] L2 image %~1 - exit code %L2RC%
+set "FAILED=1"
+exit /b 0
+:l2pass
+>> "%OUT%" echo [PASS] L2 image %~1
+exit /b 0
+:l2stale
+>> "%OUT%" echo [STALE] L2 image %~1 - GOLDEN-STALE (GPU or driver differs from the manifest, or the candidate was just created)
+set /a L2_STALE+=1
+exit /b 0
+:l2skip
+>> "%OUT%" echo [SKIP] L2 image %~1 - missing data (exit code 5, see the log)
+set /a L2_SKIP+=1
+exit /b 0
+
+:l2determinism
+set "DET=%BUILD%\determinism"
+if exist "%DET%" rmdir /s /q "%DET%"
+mkdir "%DET%\Images"
+rem --compare reads tolerances.json one folder above the candidate.
+copy /y "%ROOT%\Tests\tolerances.json" "%DET%\tolerances.json" >nul
+>> "%LOG%" echo ----- L2 determinism: %~1 (1st run: capture) -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
+set "L2RC=%ERRORLEVEL%"
+if not "%L2RC%"=="0" goto :l2detfail
+>> "%LOG%" echo ----- L2 determinism: %~1 (2nd run: compare) -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
+type "%DET%\second-run.txt" >> "%LOG%"
+%SystemRoot%\System32\findstr.exe /C:"identical=true" "%DET%\second-run.txt" >nul
+if errorlevel 1 goto :l2detfail
+>> "%OUT%" echo [PASS] L2 determinism %~1 - drawn twice, the images are identical (NFR-03)
+exit /b 0
+:l2detfail
+>> "%OUT%" echo [FAIL] L2 determinism %~1 - the two images differ or a run failed (see the log)
+set "FAILED=1"
+exit /b 0
 
 :novs
 >> "%OUT%" echo [ERROR] Visual Studio C++ tools not found (vswhere)

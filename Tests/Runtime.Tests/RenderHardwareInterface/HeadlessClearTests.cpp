@@ -6,6 +6,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/Tolerances.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Format.h"
@@ -13,14 +14,13 @@
 #include "RenderHardwareInterface/Texture.h"
 
 // 受け入れ条件 3（FR-RHI-01）。ウィンドウもスワップチェーンも使わずに描いて読み戻す（D-TST-08）。
-// 許容値 ±1/255 は、FR-TST-01 で Tests/tolerances.json に移すまでここに書く（FR-TST-05 の決めたこと 1）。
 TEST_CASE("clearing an offscreen render target reads back the clear color within 1/255")
 {
     constexpr uint32_t WIDTH = 64;
     constexpr uint32_t HEIGHT = 64;
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
     constexpr std::array<int32_t, 4> EXPECTED = {64, 128, 191, 255}; // round(c × 255)
-    constexpr int32_t TOLERANCE = 1;
+    const double tolerance = SDEngine::Tests::GetTolerance("clear_color.channel_error");
 
     auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true});
     REQUIRE(device.has_value());
@@ -45,7 +45,7 @@ TEST_CASE("clearing an offscreen render target reads back the clear color within
     for (const auto& [index, value] : std::views::enumerate(*pixels))
     {
         const int32_t expected = EXPECTED[static_cast<uint32_t>(index) % 4];
-        if (std::abs(static_cast<int32_t>(value) - expected) > TOLERANCE)
+        if (std::abs(static_cast<int32_t>(value) - expected) > tolerance)
         {
             ++mismatches;
         }

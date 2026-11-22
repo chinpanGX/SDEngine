@@ -78,6 +78,21 @@ namespace SDEngine::RenderHardwareInterface
             }
         }
 
+        // UMD のバージョンの 64 ビットを、4 つの 16 ビットに分けて "a.b.c.d" にする。
+        std::string QueryDriverVersion(IDXGIAdapter1& adapter)
+        {
+            LARGE_INTEGER version = {};
+            const HRESULT hr = adapter.CheckInterfaceSupport(__uuidof(IDXGIDevice), &version);
+            if (FAILED(hr))
+            {
+                LogWarning(std::format("ドライバの版を取れない: 0x{:08X}", static_cast<uint32_t>(hr)));
+                return "unknown";
+            }
+            const uint64_t value = static_cast<uint64_t>(version.QuadPart);
+            return std::format("{}.{}.{}.{}", (value >> 48) & 0xFFFF, (value >> 32) & 0xFFFF, (value >> 16) & 0xFFFF,
+                               value & 0xFFFF);
+        }
+
         Result<Microsoft::WRL::ComPtr<IDXGIAdapter1>> FindHighPerformanceAdapter(IDXGIFactory6& factory)
         {
             for (UINT index = 0;; ++index)
@@ -132,7 +147,7 @@ namespace SDEngine::RenderHardwareInterface
         std::unique_ptr<Device> device(new Device());
 
         UINT factory_flags = 0;
-        if (desc.enable_debug_layer)
+        if (desc.enable_debug_layer || desc.enable_gpu_based_validation)
         {
             Microsoft::WRL::ComPtr<ID3D12Debug> debug;
             const HRESULT hr = D3D12GetDebugInterface(IID_PPV_ARGS(&debug));
@@ -143,6 +158,16 @@ namespace SDEngine::RenderHardwareInterface
                 return std::unexpected(hr);
             }
             debug->EnableDebugLayer();
+            if (desc.enable_gpu_based_validation)
+            {
+                Microsoft::WRL::ComPtr<ID3D12Debug1> validation;
+                const HRESULT validation_hr = debug.As(&validation);
+                if (FAILED(validation_hr))
+                {
+                    return std::unexpected(validation_hr);
+                }
+                validation->SetEnableGPUBasedValidation(TRUE);
+            }
             factory_flags |= DXGI_CREATE_FACTORY_DEBUG;
         }
 
@@ -169,9 +194,11 @@ namespace SDEngine::RenderHardwareInterface
 
         DXGI_ADAPTER_DESC1 adapter_desc = {};
         device->adapter->GetDesc1(&adapter_desc);
-        LogInfo(std::format("GPU: {}", ToUtf8(adapter_desc.Description)));
+        device->adapter_name = ToUtf8(adapter_desc.Description);
+        device->driver_version = QueryDriverVersion(*device->adapter.Get());
+        LogInfo(std::format("GPU: {}、ドライバ: {}", device->adapter_name, device->driver_version));
 
-        if (desc.enable_debug_layer)
+        if (desc.enable_debug_layer || desc.enable_gpu_based_validation)
         {
             hr = device->device.As(&device->info_queue);
             if (FAILED(hr))
@@ -222,6 +249,16 @@ namespace SDEngine::RenderHardwareInterface
     IDXGIFactory6* Device::GetFactory() const noexcept
     {
         return this->factory.Get();
+    }
+
+    std::string_view Device::GetAdapterName() const noexcept
+    {
+        return this->adapter_name;
+    }
+
+    std::string_view Device::GetDriverVersion() const noexcept
+    {
+        return this->driver_version;
     }
 
     uint32_t Device::GetDebugErrorCount() const noexcept

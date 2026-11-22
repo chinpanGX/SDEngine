@@ -143,3 +143,4 @@ TEST_CASE("SyncWait on the main thread resumes SwitchToMainThread without advanc
 - `std::stop_token` は待つ関数すべての最後の引数で受け、止められたことにはメインスレッドで段階を回すときに気づく（D-ENG-55）。
 - `TaskCompletionSource` は `TrySet` 系で、すでに完了していたら `false`（D-ENG-55）。
 - メインスレッドで `SyncWait` を呼んだときは切り替えの列だけを回し、段階の中から呼ばれたら `SDEngine::Check` で止める（D-ENG-55）。
+- スレッドプールのワーカーのスレッドから `SyncWait` を呼んだら `SDEngine::Check` で止める。止まることは、子プロセスのテスト（`ChildProcess.h`）で、異常終了とログの行を確かめる（D-ENG-67）。

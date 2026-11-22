@@ -21,7 +21,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| EditorLink | `ViewDropTarget.h/.cpp`（D-ENG-52） | `ViewDropTarget` | 子ウィンドウに OLE の `IDropTarget` を登録し（埋め込みの 4 点の方式 A）、ドロップ（`AssetDragData` の中身）を `DropOnView` でエディタに知らせる |
+| EditorLink | `Runtime/EditorLink/ViewDropTarget.h/.cpp`（FR-SV-01 で作ったもの。使うだけ） | `ViewDropTarget` | 子ウィンドウの `IDropTarget` と、ドロップしたアセットの GUID と画素の座標の `DropOnView` は FR-SV-01 が作ってある。この要件は、エディタ側で `DropOnView` を受けて下の流れを始める |
 | EditorLink | `PickAt` の受け口（クリック選択、FR-SV-04） | 応答にワールド位置を足す | ID バッファと同じ読み戻しで深度を取り、Reverse-Z の深度からワールド位置に戻して応答に入れる。何も無い所はその旨を返す（D-EDT-16） |
 | Asset、EditorLink | `QueryNodeTree` の受け口 | モデルのノード構成を返す | glTF・テクスチャのインポータ（FR-PRJ-06）の中間データから答える |
 | Editor.Core | `Placement/ModelDropPlacer.cs` | `SDEngine.Editor.Core.Placement.ModelDropPlacer` | 上の流れでエンティティの階層を作り、ルートの原点を交点に置く。何も無い所では注視点までの距離に置く。ランタイムが止まっている間は無効にし、「ランタイムを起動してください」と出す（U-12） |
@@ -52,3 +52,7 @@
 2. GPU: この要件の統合テストは GPU ありで Runtime.exe を起動する（D-TST-10）。
 3. 深度の問い合わせ: 新しいメッセージを作らず、`PickAt` の応答にワールド位置（何も無いときはその旨）を足す（D-EDT-16。21 に書いてある）。
 4. 面に合わせる点: Unity と同じく、モデルのルートの原点を交点に置く（AABB で持ち上げない）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `ViewDropTarget` は FR-SV-01 で作ったものを使い、この要件では作らない。

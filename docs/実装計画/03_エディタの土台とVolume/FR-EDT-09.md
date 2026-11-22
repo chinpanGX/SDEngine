@@ -24,7 +24,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| Editor.Core | `Scene/SceneDocument.cs` | `SDEngine.Editor.Core.Scene.SceneDocument` | 開いているシーン。編集で未保存マーク（*）を付ける。名前の無いシーン（New Scene の直後）を表せる |
+| Editor.Core | `Data/SceneDocument.cs`（FR-ECS-06 で作ったものに足す） | `SDEngine.Editor.Core.Data.SceneDocument` | 開いているシーン。FR-ECS-06 の `FilePath`、`DisplayName`、`IsDirty`（変更の通知で真）を使い、保存先を変える `SetFilePath(path)` と、保存のあとの `MarkSaved()` の呼び出しをここでつなぐ。名前の無いシーン（New Scene の直後）は `FilePath` が null。別のクラスは作らない |
 | Editor.Core | `Scene/SceneSerializer.cs` | `SceneSerializer` | シーンのファイル（YAML）の読み書き（FR-ECS-06 の `SceneYaml` を広げる）。版はドキュメントごとの `serializedVersion`（D-ENG-59 (E)）。すべてのフィールドを明示して書く。エンティティは GameObject の `m_EntityGuid`（U-04）、アセットの参照は `{fileID: <ID>, guid: <GUID>, type: <2 か 3>}`（D-ENG-59 (A)）で書く |
 | Editor.Core | `Scene/SceneMigrator.cs` | `SceneMigrator` | 古い版を 1 段ずつ現行の版に移す。移行は型ごと（ドキュメントの `serializedVersion` ごと）に、エディタだけで行う（D-ENG-59 (E)）。GUID と .meta（FR-PRJ-05）の読み込み時のパスから GUID への置き換えを、移行の 1 段に移す |
 | Editor.Core | `Scene/SaveService.cs` | `SaveService` | 保存の操作で、シーンと未保存のアセット（Profile、Material）をすべて書く。名前の無いシーンの Save は保存先を聞く |
@@ -58,3 +58,7 @@
 2. 接続して描いた絵の取り出し: エディタ用の表示を消して次のフレームを画像に書かせる要求は、D-EDT-16 の `CaptureFrame{viewId, path, editorOverlay}` を使う（21 に書いてある）。
 3. File メニューと終了時の確認: Unity と同じく、New Scene、Open Scene、Save、Save As を置き、名前の無いシーンの Save は保存先を聞く。終了時の確認は Save、Don't Save、Cancel の 3 つ。
 - 並びの問題（D-PH-16）: この要件をランタイム画像の Scene View 表示（FR-SV-01）のあとに移したので、`CaptureFrame{viewId, …}` はそのビューを指せる。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `SceneDocument` は FR-ECS-06 の `Data/SceneDocument.cs` の 1 つにし、この要件は保存先と保存の操作を足すだけにする（`Scene/SceneDocument.cs` は作らない）。タイトルの `*` は `IsDirty` から出す。

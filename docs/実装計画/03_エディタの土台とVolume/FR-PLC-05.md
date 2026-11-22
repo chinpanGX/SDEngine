@@ -31,7 +31,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[28_配置](../../仕
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | テスト | `Tests/Editor.Tests/Placement/TransformEditUndoTests.cs` | — | 3 つの手段のそれぞれで、Undo 1 回で元に戻り、Redo でやり直せることを確かめる（C# の L1） |
-| テスト | `Tests/Editor.UiTests/Placement/TransformEditUndoIntegrationTests.cs`（プロセスをまたぐ統合テストの置き場。D-TST-09） | — | `--null-render` のランタイムとつなぎ、3 つの手段のあとに Undo したとき、ランタイムのワールドも元に戻ることを `DumpWorld`（C §3 の一覧の問い合わせ）で確かめる |
+| テスト | `Tests/Editor.UiTests/Placement/TransformEditUndoIntegrationTests.cs`（プロセスをまたぐ統合テストの置き場。D-TST-09） | — | `--null-render` のランタイムとつなぎ、3 つの手段のあとに Undo したとき、ランタイムのワールドも元に戻ることを `DumpWorld`（C §3 の一覧の問い合わせ。メッセージと答えは FR-EDT-03 で作ってある。`DumpWorld{guid}` でそのエンティティの全コンポーネントの値）で確かめる |
 
 - 新しいクラスは作らない。テストで足りない部分が見つかったときだけ、その手段を作る要件のファイルを直す。
 - 各手段の Undo のまとめ方は、決まっているとおりにする: ギズモのドラッグは `GizmoEnd` で 1 回（Q-EDT-14、D-EDT-10。`UndoTransaction`）。数値入力は確定（Enter かフォーカスが外れたとき）で 1 回（Q-EDT-12）。Ctrl+D の複製は、階層まるごとを 1 回（エディタは `CompositeCommand`、ランタイムへは `Batch`。21 の 3.4 節と C §3 の一覧）。
@@ -111,3 +111,7 @@ public class TransformEditUndoTests
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 統合テスト（上の 4）を、この要件の完了の条件に入れる（エディタのデータだけが戻ってランタイムが戻らない失敗を見つけるため）。置き場は `Tests/Editor.UiTests/`（D-TST-09）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. 統合テストの `DumpWorld` は、FR-EDT-03 で作る問い合わせ（notes C §3 の一覧。`DumpWorld{guid}` の答えはそのエンティティの全コンポーネントの値の `json`）を使う。

@@ -40,6 +40,7 @@
     <ClCompile Include="AgilitySdk.cpp" />
     <ClCompile Include="CommandList.cpp" />
     <ClCompile Include="Device.cpp" />
+    <ClCompile Include="ShaderCompiler.cpp" />
     <ClCompile Include="Format.cpp" />
     <ClCompile Include="Readback.cpp" />
     <ClCompile Include="SwapChain.cpp" />
@@ -57,6 +58,18 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="RootSignature.cpp" />
+    <ClInclude Include="RootSignature.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="DescriptorHeap.cpp" />
+    <ClInclude Include="DescriptorHeap.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="PipelineState.cpp" />
+    <ClInclude Include="PipelineState.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

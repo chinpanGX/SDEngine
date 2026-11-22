@@ -25,7 +25,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 | Core | `Core/Reflection/TypeRegistry.cpp`（FR-ECS-05 で作るものに足す） | `RegisterComponent()` | `runtimeOnly` でないコンポーネントは `category` を必須にする。空なら登録の時点で `SDEngine::Check` で止める（エディタの側で「その他」のカテゴリを作らない） |
 | Editor | `Inspector/AddComponentPopup.xaml(.cs)` | `AddComponentPopup` | 検索欄、カテゴリの一覧、カテゴリの中の一覧。Inspector の一番下の「Add Component」ボタンで開く |
 
-- 一覧に出すのは、型情報の、エンティティに付けるコンポーネントだけ。`runtimeOnly` は出さない（21 の 3.4 節）。Volume のオーバーライドは Add Override（FR-INS-06）の側で扱う。
+- 一覧に出すのは、型情報の、エンティティに付けるコンポーネントだけ。`runtimeOnly` は出さない（21 の 3.4 節）。Volume のオーバーライドは Add Override（FR-INS-06）の側で扱う。一覧は `SchemaDocument.Components`（`schema.json` の `components`）だけから作り、`VolumeOverrides`（`volumeOverrides`。FR-VOL-01 で足す。D-VOL-14）は読まない。オーバーライドは別の節にあるので、ここで除く処理は要らない。
 - 一覧の中身は、型情報に登録されたもので決まる。S-03 の図の Skinned Mesh Renderer、Reflection Probe などは、それぞれの機能を作るときに登録され、そのときに並ぶ（仕様書 S-03 の注）。ここで一覧を手で書かない（D-EDT-09、D-ENV-09）。
 - 2 つ以上選んでいるときは Inspector に編集欄が出ない（FR-INS-01）ので、Add Component も出さない。
 

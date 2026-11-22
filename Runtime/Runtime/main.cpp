@@ -1,10 +1,11 @@
+#include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <memory>
+#include <vector>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,6 +13,7 @@
 
 #include <windows.h>
 
+#include "Asset/ImageFile.h"
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "Core/Reflection/SchemaWriter.h"
@@ -21,72 +23,27 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/RootSignature.h"
+#include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "Runtime/CommandLine.h"
+#include "Runtime/ExitCodes.h"
+#include "Runtime/ImageComparison.h"
+#include "Runtime/TestScenes.h"
 
 namespace
 {
     constexpr uint32_t WINDOW_WIDTH = 1280;
     constexpr uint32_t WINDOW_HEIGHT = 720;
-    constexpr std::array<float, 4> CLEAR_COLOR = {0.1f, 0.2f, 0.4f, 1.0f};
+    constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
+    constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
+                                                0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
     // D3D12_RESOURCE_STATE_PRESENT。Runtime.exe では d3d12.h を読まないため（cpp-runtime.md）。
     constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
-
-    struct Options
-    {
-        // 0 は、ウィンドウが閉じられるまで描き続ける。
-        uint32_t frame_count = 0;
-        bool debug_layer = false;
-        // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
-        std::string emit_protocol_directory;
-        // 空でないときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。
-        std::optional<SDEngine::EditorLink::Endpoint> editor_endpoint;
-    };
-
-    std::optional<Options> ParseOptions(std::span<char*> arguments)
-    {
-        Options options;
-        for (uint32_t index = 1; index < arguments.size(); ++index)
-        {
-            const std::string_view argument = arguments[index];
-            if (argument == "--debug-layer")
-            {
-                options.debug_layer = true;
-            }
-            else if (argument == "--frames" && index + 1 < arguments.size())
-            {
-                const std::string_view value = arguments[++index];
-                const auto [end, error] =
-                    std::from_chars(value.data(), value.data() + value.size(), options.frame_count);
-                if (error != std::errc() || end != value.data() + value.size())
-                {
-                    SDEngine::LogError(std::format("--frames の値が数でない: {}", value));
-                    return std::nullopt;
-                }
-            }
-            else if (argument == "--emit-protocol" && index + 1 < arguments.size())
-            {
-                options.emit_protocol_directory = arguments[++index];
-            }
-            else if (argument == "--editor" && index + 1 < arguments.size())
-            {
-                const std::string_view value = arguments[++index];
-                options.editor_endpoint = SDEngine::EditorLink::ParseEndpoint(value);
-                if (!options.editor_endpoint)
-                {
-                    SDEngine::LogError(std::format("--editor の値が 127.0.0.1:<port> の形でない: {}", value));
-                    return std::nullopt;
-                }
-            }
-            else
-            {
-                SDEngine::LogError(std::format("知らない引数: {}", argument));
-                return std::nullopt;
-            }
-        }
-        return options;
-    }
 
     std::string DescribeHresult(HRESULT hr)
     {
@@ -124,11 +81,72 @@ namespace
         return 0;
     }
 
-    int32_t Run(const Options& options)
+    // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
+    int32_t RunHeadless(const SDEngine::CommandLineOptions& options)
+    {
+        const auto scene = SDEngine::FindTestScene(*options.scene);
+        if (!scene)
+        {
+            SDEngine::LogError(std::format("知らないテストシーン: {}", *options.scene));
+            return SDEngine::ExitCode::BAD_ARGUMENTS;
+        }
+
+        const bool enable_debug_layer = SDEngine::IS_DEBUG || options.debug_layer;
+        auto device = SDEngine::RenderHardwareInterface::Device::Create(
+            {.enable_debug_layer = enable_debug_layer, .enable_gpu_based_validation = options.gpu_validation});
+        if (!device)
+        {
+            SDEngine::LogError(std::format("D3D12 のデバイスを作れない: {}", DescribeHresult(device.error())));
+            return SDEngine::ExitCode::FAIL;
+        }
+        SDEngine::LogInfo(std::format("Debug Layer: {}、GPU-Based Validation: {}", enable_debug_layer ? "有効" : "無効",
+                                      options.gpu_validation ? "有効" : "無効"));
+
+        const uint32_t frame_count = std::max(options.frame_count, 1u);
+        const auto image = (*scene)(**device, frame_count);
+        if (!image)
+        {
+            return SDEngine::ExitCode::FAIL;
+        }
+        if (const auto waited = (*device)->WaitForIdle(); !waited)
+        {
+            SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
+            return SDEngine::ExitCode::FAIL;
+        }
+        const uint32_t errors = (*device)->GetDebugErrorCount();
+        const uint32_t warnings = (*device)->GetDebugWarningCount();
+        SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
+        SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+
+        if (options.compare_path)
+        {
+            return SDEngine::CompareWithCandidate(*image, *options.compare_path, (*device)->GetAdapterName(),
+                                                  (*device)->GetDriverVersion(), errors + warnings);
+        }
+        if (options.capture_path)
+        {
+            const auto saved = SDEngine::Asset::SaveImagePng(*options.capture_path, image->pixels, image->width,
+                                                             image->height);
+            if (!saved)
+            {
+                SDEngine::LogError(std::format("PNG を書けない: {}: {}", options.capture_path->string(),
+                                               DescribeHresult(saved.error())));
+                return SDEngine::ExitCode::FAIL;
+            }
+            SDEngine::LogInfo(std::format("キャプチャを書いた: {}", options.capture_path->string()));
+        }
+        return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
+    }
+
+    int32_t Run(const SDEngine::CommandLineOptions& options)
     {
         if (!options.emit_protocol_directory.empty())
         {
             return EmitProtocol(options.emit_protocol_directory);
+        }
+        if (options.scene)
+        {
+            return RunHeadless(options);
         }
 
         // エディタにつなぐのは D3D12 の初期化より前（初期化が長くても、エディタは接続だけは確かめられるように）。
@@ -156,7 +174,8 @@ namespace
 
         // Debug の構成では常に、Release では --debug-layer のときだけ有効にする（D-ENG-51）。
         const bool enable_debug_layer = SDEngine::IS_DEBUG || options.debug_layer;
-        auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = enable_debug_layer});
+        auto device = SDEngine::RenderHardwareInterface::Device::Create(
+            {.enable_debug_layer = enable_debug_layer, .enable_gpu_based_validation = options.gpu_validation});
         if (!device)
         {
             SDEngine::LogError(std::format("D3D12 のデバイスを作れない: {}", DescribeHresult(device.error())));
@@ -187,6 +206,41 @@ namespace
             return 1;
         }
 
+        const auto directory = SDEngine::RenderHardwareInterface::GetShaderDirectory();
+        if (!directory)
+        {
+            SDEngine::LogError(std::format("シェーダの場所を取得できない: {}", DescribeHresult(directory.error())));
+            return 1;
+        }
+        const auto path = *directory / "Triangle.hlsl";
+        SDEngine::RenderHardwareInterface::ShaderCompiler compiler;
+        const auto vertex = compiler.Compile(path, "VSMain", SDEngine::RenderHardwareInterface::ShaderStage::Vertex);
+        const auto pixel = compiler.Compile(path, "PSMain", SDEngine::RenderHardwareInterface::ShaderStage::Pixel);
+        if (!vertex || !pixel)
+        {
+            SDEngine::LogError(vertex ? pixel.error().message : vertex.error().message);
+            return 1;
+        }
+        auto heap = SDEngine::RenderHardwareInterface::DescriptorHeap::Create(**device);
+        if (!heap)
+        {
+            SDEngine::LogError(std::format("ディスクリプタヒープを作れない: {}", DescribeHresult(heap.error())));
+            return 1;
+        }
+        auto root = SDEngine::RenderHardwareInterface::RootSignature::Create(**device);
+        if (!root)
+        {
+            SDEngine::LogError(std::format("ルートシグネチャを作れない: {}", DescribeHresult(root.error())));
+            return 1;
+        }
+        auto pipeline = SDEngine::RenderHardwareInterface::GraphicsPipelineState::Create(
+            **device, **root, *vertex, *pixel, (*swap_chain)->GetCurrentBackBuffer().GetFormat());
+        if (!pipeline)
+        {
+            SDEngine::LogError(std::format("描画用の PSO を作れない: {}", DescribeHresult(pipeline.error())));
+            return 1;
+        }
+
         uint32_t frame = 0;
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
         std::optional<int32_t> exit_request;
@@ -209,6 +263,11 @@ namespace
             if (recorded)
             {
                 (*commands)->ClearRenderTarget(back_buffer, CLEAR_COLOR);
+                (*commands)->SetDescriptorHeaps(**heap);
+                (*commands)->SetPipeline(**root, **pipeline, back_buffer);
+                (*commands)->SetRootConstants(VERTICES);
+                (*commands)->SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
+                (*commands)->Draw(3);
                 (*commands)->Transition(back_buffer, RESOURCE_STATE_PRESENT);
                 recorded = (*commands)->End();
             }
@@ -264,15 +323,20 @@ int main(int argc, char** argv)
     // 気づかずに進まないよう、ここで止める（D-ENG-21）。
     SDEngine::Check(GetACP() == CP_UTF8, "UTF-8 モードで動いていない（Cpp.Utf8.manifest が埋め込まれていない）");
 
-    int32_t exit_code = 1;
-    if (const auto options = ParseOptions(std::span(argv, static_cast<size_t>(argc))))
+    std::vector<std::string_view> arguments;
+    for (int32_t index = 1; index < argc; ++index)
+    {
+        arguments.emplace_back(argv[index]);
+    }
+    int32_t exit_code = SDEngine::ExitCode::FAIL;
+    if (const auto options = SDEngine::ParseCommandLine(arguments))
     {
         exit_code = Run(*options);
     }
     else
     {
-        // 引数の誤りは 2（D-ENG-57）。
-        exit_code = 2;
+        SDEngine::LogError(options.error());
+        exit_code = SDEngine::ExitCode::BAD_ARGUMENTS;
     }
 
     SetConsoleOutputCP(original_console_code_page);

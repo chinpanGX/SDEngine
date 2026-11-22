@@ -17,7 +17,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Editor.Core | `Hierarchy/HierarchyRowViewModel.cs`（変える） | `IsActive` | その行のエンティティと祖先がすべて有効か（Unity と同じく、祖先のどれかが無効なら、自分が有効でも灰色）。`EntityInfo` の有効が変わったとき（Inspector からの変更、Undo / Redo、全体の読み直し）と、親が変わったとき（FR-HIE-02）に直す |
-| Editor.Core | `Hierarchy/HierarchyViewModel.cs`（変える） | — | `SceneDocument` のフィールドの変更のうち、`EntityInfo` の有効の変更と親子の変更を受けて、その行と子孫の行の `IsActive` を直す |
+| Editor.Core | `Hierarchy/HierarchyViewModel.cs`（変える） | — | `SceneDocument.Changed`（FR-ECS-06）のうち、`EntityInfo` の `isActive` の `FieldsChanged`、`EntityReparented`、`DocumentReplaced` を受けて、その行と子孫の行の `IsActive` を直す |
 | Editor | `Hierarchy/HierarchyPanel.xaml`（変える） | 行の文字の色 | `IsActive` が偽の行は、文字の色をテーマのキー `SubTextColor`（#A8A8A8。補助・無効の文字）にする。色を直書きしない（FR-EDT-06 の受け入れ条件 (2)） |
 
 - 灰色は表示だけで、選択や編集はできる（Unity と同じ。仕様書は表示の色だけを決めている）。
@@ -105,3 +105,7 @@ public sealed class InactiveRowTests
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 親が無効のときの子の表示は、Unity と同じく、祖先のどれかが無効なら自分が有効でも灰色にする（`IsActive` を「自分と祖先がすべて有効」にする）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. 有効の変更と親子の変更は、FR-ECS-06 の `SceneDocument.Changed`（`FieldsChanged`、`EntityReparented`、`DocumentReplaced`）で受ける。

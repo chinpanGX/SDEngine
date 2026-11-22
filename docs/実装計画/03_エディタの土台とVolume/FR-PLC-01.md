@@ -20,8 +20,8 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| Editor.Core | `View/ViewCameraState.cs` | `SDEngine.Editor.Core.View.ViewCameraState` | `ViewCamera` イベントで届いた注視点を記録する（接続が切れても値を持つ） |
-| Editor.Core | `Placement/PlacementService.cs` | `PlacementService` | 作成位置を返す: 記録した注視点、無ければ原点。親があれば、親の逆行列でローカルの位置にする |
+| Editor.Core | `SceneView/ViewCameraState.cs`（FR-SV-03 で作ったもの。使うだけ） | `SDEngine.Editor.Core.SceneView.ViewCameraState` | `LastCamera(viewId)` の注視点を使う。この要件では作らない |
+| Editor.Core | `Placement/PlacementService.cs` | `PlacementService` | 作成位置を返す: `ViewCameraState` に記録した注視点、無ければ原点。親があれば、親の逆行列でローカルの位置にする |
 | Editor.Core | `Commands/CreateEntityCommand.cs`（FR-HIE-03） | 作成位置の指定 | 作成メニューで作るエンティティの Transform に、`PlacementService` の位置を入れる（FR-HIE-03 の原点を替える） |
 | Editor.Tests | `Placement/PlacementServiceTests.cs` | xUnit | 下の動作検証 |
 
@@ -43,3 +43,7 @@
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 親を持つエンティティとして作るときの位置: ワールドの位置を注視点にし、ローカルの位置は親の逆行列で求める。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. カメラの記録は、FR-SV-03 の `SceneView/ViewCameraState` を使う（この要件で `View/ViewCameraState` を作らない）。

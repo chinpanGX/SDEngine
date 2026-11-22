@@ -4,39 +4,89 @@
 |---|---|
 | まとまり | [07 セルルック・スキニング・アニメーション](../07_セルルック・スキニング・アニメーション.md) |
 | 仕様書 | [29_RenderingDebugger](../../仕様書/エディタ/29_RenderingDebugger.md) |
-| 詳しさ | 骨組み（D-PH-13） |
+| 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[29_RenderingDebugger](../../仕様書/エディタ/29_RenderingDebugger.md) §2、§4 の「パネルと、先に要る機能」の表）、D-DBG-02（パネルを C++ から登録する）、D-DBG-03（元のデータを出す機能のあとに作る）、D-TOON-08、§3.5（登録内容の渡し方）、D-ENG-52（シェーダの置き場所）から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[29_RenderingDebugger](../../仕様書/エディタ/29_RenderingDebugger.md) §2、§4 の「パネルと、先に要る機能」の表）、D-DBG-02（パネルを C++ から登録する）、D-DBG-03（元のデータを出す機能のあとに作る）、D-TOON-08、§3.5（登録内容の渡し方）、D-ENG-52（シェーダの置き場所）、D-ENV-09（既存ファイルを変えずに足す）から作った。名前は「Rendering Debugger の登録の仕組み」（FR-DBG-01）と「Material / Lighting のデバッグ表示」（FR-DBG-07。06）、「描画モード切替とデバッグ表示」（FR-SV-08。06）の作業の計画に合わせた（パネルは `RenderPipeline/Debug/` に置く）。
 
 ### 受け入れ条件（仕様書のまま）
 
 表示ごとの画像テスト（D-TST-04 の画像テスト行）
 
-### 作るファイルとクラス（名前と役割だけ）
+### 作るファイルとクラス
 
-| ライブラリ | ファイル | クラス・関数 | 役割 |
+| ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/Toon/ToonDebugPanel.cpp` | `SDEngine::RenderPipeline::ToonDebugPanel` | Toon パネルを自己登録する（FR-DBG-01 の仕組み。既存ファイルを変えない） |
-| RenderPipeline | `RenderPipeline/Toon/ToonDebugView.h` | `SDEngine::RenderPipeline::ToonDebugViewMode` | トゥーンの表示の種類の `enum class`: Off と、Shading（Lit と Shade の混ぜ具合。Shading Shift / Shading Toony を掛けたあとの係数）、Shadow（影の受け）、GI Equalization（環境光）、Rim（MatCap と Parametric Rim）、Emission、Outline Only の 6 つ。名前は `VRMC_materials_mtoon` 1.0 の式の項にそろえる |
-| RenderPipeline | `RenderPipeline/Toon/ToonForwardPass.cpp`、`ToonOutlinePass.cpp`（足す） | — | 選んだ表示の種類をシェーダに渡す。Outline Only では、トゥーンの本体を描かない |
-| シェーダ | `Runtime/Shaders/MToon.hlsl`（足す） | — | 表示の種類ごとに、共通ヘッダ（`MToonShading.h`。FR-TOON-02）の途中の値を出す |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/ToonDebugPanelTests.cpp` | — | パネルが自己登録の一覧に現れ、ウィジェットの変更が表示の種類に届くことを確かめる |
+| RenderPipeline | `RenderPipeline/Debug/ToonDebugPanel.cpp` | `SDEngine::RenderPipeline::ToonDebugPanel` | Toon パネルを自己登録する（`SDENGINE_DEBUG_PANEL`。FR-DBG-01 の `IDebugPanel`。既存ファイルを変えない）。`Describe()` で「Toon View」の `Enum` のウィジェット（下の 7 つ）を 1 つ書き、`SetWidget()` で `ToonDebugSettings` を書き換える |
+| RenderPipeline | `RenderPipeline/Toon/ToonDebugView.h` | `SDEngine::RenderPipeline::ToonDebugViewMode`、`ToonDebugSettings` | トゥーンの表示の種類の `enum class`: `Off` と、`Shading`（Lit と Shade の混ぜ具合。Shading Shift / Shading Toony を掛けたあとの係数）、`Shadow`（影の受け）、`GiEqualization`（環境光）、`Rim`（MatCap と Parametric Rim）、`Emission`、`OutlineOnly` の 6 つ（決めたことの 1）。表示名は `VRMC_materials_mtoon` 1.0 の式の項にそろえる。`ToonDebugSettings` は今の値を持つ |
+| RenderPipeline | `RenderPipeline/Toon/ToonForwardPass.cpp`、`ToonOutlinePass.cpp`（足す） | — | 選んだ表示の種類を、シェーダのルート定数で渡す。`OutlineOnly` では、トゥーンの本体（パス 9 と、パス 13 の BLEND の MToon）を描かず、アウトラインだけを描く |
+| 共通ヘッダ | `Runtime/Shaders/MToonShading.h`（FR-TOON-02。足す） | `MToonDebugTerm()` | 表示の種類ごとに、式の途中の値を返す。`Shading` と `Shadow` と `GiEqualization` は係数を灰色で、`Rim` と `Emission` はその項の色を返す（露出とトーンマップを通さない。FR-SV-08 のデバッグ表示と同じ扱い） |
+| シェーダ | `Runtime/Shaders/MToon.hlsl`（足す） | — | 表示の種類が `Off` でなければ、`MToonDebugTerm()` の値を出力する |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/ToonDebugPanelTests.cpp` | — | 下のテストコード 1、2 |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp`（FR-TOON-02。足す） | — | 下のテストコード 3 |
 
 - WPF の画面は、登録内容から自動で組み立てる（D-DBG-02）ので、Editor の画面のファイルは足さない。
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
+- `ToonDebugSettings` は、Material / Lighting のデバッグ表示の `DebugViewSettings`（FR-SV-08、FR-DBG-07）とは別に持つ（Q-DBG-04 の「Scene View の Debug と設定を共有する」は Material / Lighting の要件のもので、この要件の受け入れ条件には無い）。
+
+### 手順
+
+1. `ToonDebugViewMode` と `ToonDebugPanel` を作り、テスト 1、2 を先に書いて失敗を確かめてから通す。
+2. `MToonDebugTerm()` とテスト 3 を作って通す。
+3. `ToonForwardPass`、`ToonOutlinePass`、`MToon.hlsl` に表示の種類を足す。
+4. 6 つの表示の画像を描き、候補を作る（承認待ち。描き分け方は確認したいことの 1）。
+5. `Off` のときの `test_toon` の候補との差が 0 であることを確かめる（D-TST-12 の (1)）。
+6. `RunTests.bat` を回す。
+
+### テストコード
+
+```cpp
+// RenderPipeline/ToonDebugPanelTests.cpp（L1）
+TEST_CASE("the Toon panel is registered and lists the seven view modes")
+{
+    const auto entries = SDEngine::AutoRegistry<SDEngine::DebugPanelEntry>::GetEntries();
+    CHECK(std::ranges::any_of(entries, [](const auto& entry) { return entry.name == "Toon"; }));
+    const auto definition = SDEngine::WriteDebugPanelDefinition("Toon");  // FR-DBG-01 の JSON
+    CHECK(EnumNames(definition, "Toon View") ==
+          std::vector<std::string>{"Off", "Shading", "Shadow", "GI Equalization", "Rim", "Emission", "Outline Only"});
+}
+
+TEST_CASE("changing the widget sets the toon view mode")
+{
+    // SetWidget("Toon View", "Outline Only") のあと、ToonDebugSettings の値が OutlineOnly
+}
+
+// RenderPipeline/MToonShadingTests.cpp（L1。足す）
+TEST_CASE("each debug term equals the matching intermediate value of the reference")
+{
+    // MakeCases() の入力で、MToonDebugTerm(Shading) が MToonReference の陰影の係数と 1e-5 以内、ほかの項も同じ
+}
+```
+
+- テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 表示ごとの画像テスト | Off 以外の 6 つの表示の種類ごとに、ヘッドレス実行（FR-TST-01）で `test_toon` を描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4） | `Build/test-results.txt`、`Tests/Images/manifest.json` の候補の行 |
-| （補助）登録とウィジェット | `ToonDebugPanelTests.cpp`（L1） | `Build/test-results.txt` の該当行 |
+| 表示ごとの画像テスト | Off 以外の 6 つの表示の種類ごとに、ヘッドレス実行（FR-TST-01）で `test_toon` を描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。表示の種類の選び方は確認したいことの 1 | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
+| （補助）登録とウィジェット | `ToonDebugPanelTests.cpp`（L1） | `Build/test-results.txt` の「L1 C++ unit tests (doctest)」の行 |
+| （補助）表示の値 | `MToonShadingTests.cpp` のテスト 3（L1） | 同上 |
 | （共通）Debug Layer | エラーと警告が 0（NFR-02） | `Build/test-log.txt` |
 
 ### 先に要るもの
 
 - Rendering Debugger の登録の仕組み（FR-DBG-01）
 - MToon のシェーディング（FR-TOON-02）、トゥーンのアウトライン（FR-TOON-04）（§4 の表）
+- 描画モード切替とデバッグ表示（FR-SV-08。デバッグ表示は露出とトーンマップを通さない扱い）
+
+### 実装で確かめること
+
+- `OutlineOnly` で本体を描かないとき、アウトラインの裏面の描画が本体の深度（Depth Prepass）で隠れる所が残ること（Depth Prepass はトゥーンの物体を入れたまま）。本体の形が黒く抜けて見えるなら、そのまま記録し、Depth Prepass から外すかは報告する。
+- 表示の値を露出とトーンマップを通さずに出す経路が、FR-SV-08 の `DebugViewPass` と同じ扱いになること（Toon は Forward で描くので、`DebugViewPass` ではなく `ToonForwardPass` で出す）。
+
+### 確認したいこと
+
+1. ヘッドレス実行で、トゥーンの表示の種類を選ぶ方法が無い。Rendering Debugger のウィジェットはエディタとのメッセージ（`DebugSetWidget`）で変えるもので、[40_検証](../../仕様書/品質/40_検証.md) の Runtime.exe の引数の一覧に、デバッグ表示を選ぶ引数は無い（Material / Lighting のデバッグ表示（FR-DBG-07）も同じ）。案: (a) デバッグパネルのウィジェットに値を入れる汎用の引数（例: `--debug-widget <パネル>/<ウィジェット>=<値>`）を足し、40_検証 の注に書く。マニフェストの項目に引数を持たせる形（FR-ANIM-02 の確認したいことの 1 の (a)）と組み合わせる、(b) 表示の種類ごとにシーンのファイルを分け、シーンにデバッグ表示の設定を書く（シーンに描画の設定でない値が入る）。おすすめは (a)（FR-DBG-07、FR-DBG-11 にも使える）。MToon のシェーディング（FR-TOON-02）の確認したいことの 1 と一緒に決める。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 

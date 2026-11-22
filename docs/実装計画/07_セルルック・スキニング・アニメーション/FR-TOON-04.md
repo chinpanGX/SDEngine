@@ -4,39 +4,93 @@
 |---|---|
 | まとまり | [07 セルルック・スキニング・アニメーション](../07_セルルック・スキニング・アニメーション.md) |
 | 仕様書 | [16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) |
-| 詳しさ | 骨組み（D-PH-13） |
+| 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 とその注）、D-TOON-03、Q-TOON-05（アウトラインの法線）、D-RND-01 のパス 10、D-RND-10（アウトラインは深度とモーションベクトルを書く）、D-ENG-52、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 とその注）、D-TOON-03、Q-TOON-05（アウトラインの法線）、D-RND-01 のパス 10、D-RND-10（アウトラインは深度とモーションベクトルを書く）、D-TST-11、D-TST-12、D-ENG-52、[coding-style](../../rules/coding-style.md) から作った。名前は FR-TOON-02、FR-TOON-03 の作業の計画に合わせた。
 
 ### 受け入れ条件（仕様書のまま）
 
 幅モードごとの画像テスト（D-TST-04 の画像テスト行）
 
-### 作るファイルとクラス（名前と役割だけ）
+### 作るファイルとクラス
 
-| ライブラリ | ファイル | クラス・関数 | 役割 |
+| ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/Toon/ToonOutlinePass.h/.cpp` | `SDEngine::RenderPipeline::ToonOutlinePass` | パス 10。裏面を法線方向に膨らませて描く追加パス（D-TOON-03）。Scene Color に加えて、深度とモーションベクトルも書く（D-RND-10）。トゥーンの RenderFeature（FR-TOON-03 の `ToonRenderFeature`）が登録する |
-| シェーダ | `Runtime/Shaders/MToonOutline.hlsl` | `VSMain`、`PSMain` | outlineWidthMode（none / worldCoordinates / screenCoordinates）ごとの膨らませ方、幅テクスチャ（G チャンネル）、色、Lighting Mix。膨らませた位置の今と前のフレームの差から、パス 9 と同じ形式のモーションベクトルを出す |
-| Asset | `Asset/Vrm/VrmImporter.cpp`（足す。条件つき） | — | ハードエッジで線が切れたときだけ、読み込み時に平均した法線を別の属性に焼く（Q-TOON-05。まずは頂点の法線を使う） |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/OutlineWidthTests.cpp` | — | 幅モードごとの膨らませる量を、共通の式で CPU 参照と比べる |
+| 共通ヘッダ（C++ と HLSL） | `Runtime/Shaders/MToonOutline.h` | `MToonOutlineOffset()` | outlineWidthMode（none / worldCoordinates / screenCoordinates）ごとの、頂点を法線方向に動かす量。worldCoordinates はワールドの長さ（m）で `outlineWidthFactor × 幅テクスチャの G`。screenCoordinates は `VRMC_materials_mtoon` 1.0 の式（画面の縦の大きさに対する割合を、クリップ空間で法線の向きにずらす）。C++ のテストと HLSL が同じ関数を読む（FR-TOON-02 の `MToonShading.h` と同じ置き方） |
+| RenderPipeline | `RenderPipeline/Toon/ToonOutlinePass.h/.cpp` | `SDEngine::RenderPipeline::ToonOutlinePass` | パス 10。Toon Forward（パス 9）の後に、トゥーンのメッシュ（BLEND の物体を含めるかは確認したいことの 3）の裏面を、法線方向に膨らませて描く（D-TOON-03）。Scene Color に加えて、深度とモーションベクトルも書く（D-RND-10）。outlineWidthMode が none のマテリアルは描かない。`ToonRenderFeature`（FR-TOON-03）が登録する |
+| シェーダ | `Runtime/Shaders/MToonOutline.hlsl` | `VSMain`、`PSMain` | `MToonOutlineOffset()` で膨らませ、表面を捨てて裏面だけを描く（前面カリング）。色は `outlineColorFactor` を、`outlineLightingMixFactor` で光（FR-TOON-02 の `MToonDirectLight()` の光の色）と混ぜる。膨らませた位置の今と前のフレームの差から、パス 9 と同じ形式のモーションベクトルを出す（物体が動かない間は、前のフレームのワールド行列は今と同じ） |
+| Asset | `Asset/Vrm/VrmImporter.cpp`（足す。条件つき） | — | ハードエッジで線が切れたときだけ、読み込み時に平均した法線を別の属性に焼く（Q-TOON-05。まずは頂点の法線を使う）。この要件では作らず、線が切れたかを画像で見て、切れていれば作る |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/OutlineWidthTests.cpp` | — | 下のテストコード 1 |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/OutlineDepthMotionTests.cpp` | — | 下のテストコード 2（doctest の GPU のテスト。D-TST-11） |
+| テストシーン | `Tests/Scenes/`（足す。分け方は FR-TOON-02 の確認したいことの 1） | — | `test_toon` と同じモデルと配置で、outlineWidthMode だけを変えた none / worldCoordinates / screenCoordinates の 3 通りを、カメラの距離 2 通りで（決めたことの 2） |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
-- outlineWidthMode が none のマテリアルは、このパスで描かない。
+- BLEND のトゥーンの物体（パス 13 で描く。D-PH-15）のアウトラインの扱いは、確認したいことの 3 が決まるまで作らない。
 - TAA でのにじみは、モーションベクトルを書いたうえで TAA の通常の近傍クランプで扱う。暫定で特別な対策を入れず、コントラストを測って記録するのは、「TAA とジッタ」（FR-RND-06）のときに行う（§2 の注）。
+
+### 手順
+
+1. `MToonOutline.h` の空の関数と、テスト 1 を先に書いて失敗を確かめる。式を書いてテスト 1 を通す。
+2. `ToonOutlinePass` と `MToonOutline.hlsl` を作り、`ToonRenderFeature` から登録する。
+3. テスト 2（深度とモーションベクトル）を通す。
+4. 幅モードごとの画像を描き、候補を作る（承認待ち）。モデルの線が切れていないかを画像で見て、切れていれば Q-TOON-05 の平均した法線を作る。
+5. FR-TOON-02 の `test_toon` の候補との差を見る（下の確認したいことの 1）。
+6. `RunTests.bat` を回す。
+
+### テストコード
+
+```cpp
+// RenderPipeline/OutlineWidthTests.cpp（L1。CPU）
+TEST_CASE("worldCoordinates moves the vertex by width factor x texture G along the normal in meters")
+{
+    const float3 offset = MToonOutlineOffsetWorld(/*normal_ws=*/{0, 0, 1}, /*width_factor=*/0.01f, /*width_texture_g=*/0.5f);
+    CHECK(offset.z == doctest::Approx(0.005f));
+}
+
+TEST_CASE("screenCoordinates keeps the same width in pixels at two camera distances")
+{
+    // 距離 1 m と 4 m で、膨らませたあとの頂点を画面に射影し、元の頂点との距離（ピクセル）が同じ
+}
+
+TEST_CASE("none does not draw the outline")
+{
+    CHECK_FALSE(SDEngine::RenderPipeline::ShouldDrawOutline(OutlineWidthMode::None));
+}
+
+// RenderPipeline/OutlineDepthMotionTests.cpp（doctest の GPU のテスト。D-TST-11。D-RND-10）
+TEST_CASE("the outline pass writes depth and motion vectors on outline pixels")
+{
+    // 球に worldCoordinates のアウトラインを付け、2 フレーム目で球を既知の速さで動かして描く。
+    // 球の外側のアウトラインだけの画素で、深度が 0（クリア値）でなく、モーションベクトルが動かした量（UV の単位）になる
+    CHECK((*device)->GetDebugMessageCount() == 0);
+}
+```
+
+- テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 幅モードごとの画像テスト | `test_toon` と同じモデルと配置で、マテリアルの outlineWidthMode だけを変えた none / worldCoordinates / screenCoordinates の 3 枚を、カメラの距離 2 通りで、ヘッドレス実行（FR-TST-01）で描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4） | `Build/test-results.txt`、`Tests/Images/manifest.json` の候補の行 |
-| （補助）膨らませる量 | CPU のテストで、幅モードごとの頂点の移動量を式と比べる（L1） | `Build/test-results.txt` の該当行 |
-| （補助）深度とモーションベクトル | アウトラインの画素で、深度とモーションベクトルが書かれていることを読み戻して確かめる（doctest の GPU のテスト。D-TST-11） | `Build/test-results.txt` の該当行 |
+| 幅モードごとの画像テスト | `test_toon` と同じモデルと配置で、マテリアルの outlineWidthMode だけを変えた none / worldCoordinates / screenCoordinates の 3 枚を、カメラの距離 2 通りで、ヘッドレス実行（FR-TST-01）で描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
+| （補助）膨らませる量 | テストコード 1（L1） | `Build/test-results.txt` の「L1 C++ unit tests (doctest)」の行 |
+| （補助）深度とモーションベクトル | テストコード 2（doctest の GPU のテスト。D-TST-11） | 同上 |
 | （共通）Debug Layer | エラーと警告が 0（NFR-02） | `Build/test-log.txt` |
 
 ### 先に要るもの
 
 - MToon のシェーディング（FR-TOON-02）、トゥーンの描画経路とアルファ（FR-TOON-03）
+
+### 実装で確かめること
+
+- screenCoordinates の式（`VRMC_materials_mtoon` 1.0 の仕様と UniVRM の MToon10 の実装）で、画面の縦横比と縦の画角をどう掛けるか。仕様の文に合わせ、UniVRM と違えば報告する。
+- 同梱のモデルで、ハードエッジで線が切れるか（Q-TOON-05）。
+
+### 確認したいこと
+
+1. アウトラインを足すと、FR-TOON-02 の `test_toon` の候補画像が変わる（同梱のモデルのマテリアルにアウトラインがあれば）。アウトラインは、マテリアルの outlineWidthMode のほかに切る手段が無く、D-TST-12 の (1)（新しい機能を切れるときは前のテストシーンで切る）と (2)（切れないときは未承認の候補を作り直し、変更履歴に書く）のどちらに当たるかが決まっていない。案: (a) (2) として `test_toon` の候補を作り直し、[40_検証](../../仕様書/品質/40_検証.md) §3.9 の変更履歴に書く（L3 の UniVRM との見比べはアウトライン込みで行うので、こちらが自然）、(b) Toon の RenderFeature にアウトラインの有効の切り替えを足し、FR-TOON-02 のシーンでは切る。おすすめは (a)。
+2. 幅モードごとの画像で、outlineWidthMode だけを変える手段が無い。同梱のモデルの `.vrm` は書き換えない（[43_資材](../../仕様書/キャラクター/43_資材.md) §3.1）。マテリアルの値の上書き（VRM の `.meta` の上書きの値）は、MToon マテリアルの Inspector（FR-TOON-07）で作るので、この要件の時点では無い。案: (a) FR-TOON-07 の `.meta` の上書きの値を読む部分（`VrmImporter` が `.meta` の上書きを `MToonMaterialDesc` に当てる）だけを、この要件で最小の形として先に作る（D-PH-17）、(b) テスト用の最小の VRM（FR-TOON-03 の確認したいことの 1 の (a)）に、幅モードだけを変えたマテリアルを入れ、同梱のモデルではなくその VRM で描く（決めたことの 2 の「`test_toon` と同じモデル」を改める）。おすすめは (a)。
+3. BLEND のトゥーンの物体にアウトラインを描くか。仕様書は「裏面を法線方向に膨らませる追加パス」（パス 10）だけを書き、BLEND をパス 13 に移した（D-PH-15）あとの扱いを書いていない。案: (a) BLEND の物体のアウトラインは描かない（パス 10 は OPAQUE と MASK だけ）、(b) パス 13 の中で、その物体の直前に描く。おすすめは (a)（UniVRM の MToon10 の透明のアウトラインの扱いを確かめてから変えられる）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 

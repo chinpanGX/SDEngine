@@ -3,6 +3,8 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <string_view>
 
 #include <wrl/client.h>
 
@@ -23,6 +25,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         // Debug Layer を有効にする。メッセージは抑制せず、エラーと警告を数えてログに書く（NFR-02）。
         bool enable_debug_layer = false;
+        bool enable_gpu_based_validation = false;
     };
 
     class Device
@@ -37,6 +40,11 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] ID3D12Device* GetD3D12Device() const noexcept;
         [[nodiscard]] ID3D12CommandQueue* GetDirectQueue() const noexcept;
         [[nodiscard]] IDXGIFactory6* GetFactory() const noexcept;
+
+        // 画像のマニフェストに書く GPU の名前とドライバの版（40_検証 §3.4）。GPU かドライバが違うと golden が古い。
+        // ドライバの版は取れなければ "unknown"。
+        [[nodiscard]] std::string_view GetAdapterName() const noexcept;
+        [[nodiscard]] std::string_view GetDriverVersion() const noexcept;
 
         // Debug Layer のエラー（CORRUPTION を含む）と警告の数。Debug Layer が無効なら 0。
         [[nodiscard]] uint32_t GetDebugErrorCount() const noexcept;
@@ -56,6 +64,8 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<ID3D12CommandQueue> direct_queue;
         Microsoft::WRL::ComPtr<ID3D12Fence> fence;
         Microsoft::WRL::ComPtr<ID3D12InfoQueue1> info_queue;
+        std::string adapter_name;
+        std::string driver_version;
         uint32_t debug_callback_cookie = 0;
         uint64_t fence_value = 0;
         void* fence_event = nullptr;

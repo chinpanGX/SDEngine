@@ -20,7 +20,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Editor.Core | `Hierarchy/HierarchyRowViewModel.cs` | `SDEngine.Editor.Core.Hierarchy.HierarchyRowViewModel` | 1 行。`Id`（`EntityId`）、`Name`、`Depth`、`HasChildren`、`IsExpanded`、`IsSelected` |
-| Editor.Core | `Hierarchy/HierarchyViewModel.cs` | `HierarchyViewModel` | 見えている行だけを、上から順に平らに並べた `VisibleRows`（展開した親の子だけを入れる）。先頭はシーンの行（`SceneDocument` のシーン名と未保存マーク（*）。開いたファイルが無ければ `Untitled`）。`SceneDocument` の変更（作成、削除、親子、名前）を受けて、変わった所だけを直す。`Click(id, modifiers)` で `SelectionService`（FR-INS-01 の最小の形。新しい並びを作って `Set` を呼ぶ。`Add` と `Toggle` は表で後ろの FR-EDT-10 が足す。D-PH-17）を変え、`SelectionService.Changed` で各行の `IsSelected` を直す。Ctrl は 1 つずつ足し外し、Shift は最後にクリックした行（基点）から、見えている行の範囲をまとめて選ぶ |
+| Editor.Core | `Hierarchy/HierarchyViewModel.cs` | `HierarchyViewModel` | 見えている行だけを、上から順に平らに並べた `VisibleRows`（展開した親の子だけを入れる）。先頭はシーンの行（FR-ECS-06 の `SceneDocument` の `DisplayName` と、`IsDirty` のときの未保存マーク（*）。開いたファイルが無ければ `Untitled`）。`SceneDocument.Changed`（FR-ECS-06）の `EntityCreated`、`EntityDestroyed`、`EntityReparented`、`EntityInfo` の `name` の `FieldsChanged`、`DocumentReplaced` を受けて、変わった所だけを直す。`Click(id, modifiers)` で `SelectionService`（FR-INS-01 の最小の形。新しい並びを作って `Set` を呼ぶ。`Add` と `Toggle` は表で後ろの FR-EDT-10 が足す。D-PH-17）を変え、`SelectionService.Changed` で各行の `IsSelected` を直す。Ctrl は 1 つずつ足し外し、Shift は最後にクリックした行（基点）から、見えている行の範囲をまとめて選ぶ |
 | Editor | `Hierarchy/HierarchyPanel.xaml(.cs)` | `HierarchyPanel` | `ListBox` に `VirtualizingStackPanel`（`IsVirtualizing`、`VirtualizationMode="Recycling"`）を使い、`Depth` で字下げする。上の行に作成メニューの場所（FR-HIE-03）と検索欄（下の最小の検索。FR-HIE-06 が広げる）。`[EditorPanel]` で登録する（FR-EDT-11）。AutomationId は `HierarchyList` |
 | Editor.Core | `Hierarchy/HierarchySearchQuery.cs` | `HierarchySearchQuery`（最小の形） | 検索ボックスの文字を名前に含むか（大文字と小文字を区別しない）だけを見る（D-PH-20）。種類（`t:`）、空白で区切った語、検索を消したときの展開は、Hierarchy の検索（FR-HIE-06）が足す（D-PH-17） |
 | Editor.Core | `Hierarchy/HierarchyViewModel.cs`（上と同じ） | `SearchText`（最小の形） | 空でないあいだは、当てはまるエンティティだけを、字下げなしの平らな一覧で `VisibleRows` に出す。空に戻したらツリーに戻す（D-PH-20） |
@@ -143,11 +143,23 @@ public void OnlyAFewRowsAreRealizedForALargeHierarchy()
 - UIA から見える `ListItem` の数が、仮想化で実際に作られた行の数と一致するか（WPF の仮想化した一覧は、作られていない項目を UIA に出さないはず）。
 - `LargeHierarchy.scene` の行数が「数百」に入るか（Sponza と VRM のボーンの数を数えて記録する）。
 
+### 先に要るもの
+
+- エディタ側のデータ保持（FR-ECS-06。`SceneDocument` と変更の通知）、Inspector のヘッダ（FR-INS-01。`SelectionService` の最小の形）
+- パネル・エディタ拡張の属性とマクロ登録（FR-EDT-11。`[EditorPanel]`）、Unity 風ダークテーマ（FR-EDT-06）
+- 基本コンポーネントの Inspector 表示（FR-INS-05。Editor.exe の `--test-scene`）
+- 02 の要件と、シーンの保存と読み込み（FR-EDT-09）には頼らない。`LargeHierarchy.scene` は、Sponza の glTF と VRM の JSON の部分（`nodes`）を読む使い捨てのスクリプトで 1 度作って Git に入れるので、glTF のインポータ（02 の FR-PRJ-06）も要らない
+
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 大きな階層のテスト用データは、Sponza（Khronos 版）のノードの木と VRM のボーンの木から、名前と親子だけを抜き出した固定のファイルを一度作り、`Tests/Data/Hierarchy/LargeHierarchy.scene` に置く（中身は FR-ECS-06 のシーンのファイルの形。D-ENG-59）。置き場所は D-TST-09 に従う（おすすめの `Tests/Editor.Tests/Data/` から変えた）。
-2. シーン名と未保存マークは、表で前に移った FR-EDT-09 の `SceneDocument` から出す。開いたファイルが無ければ `Untitled`。
+2. シーン名と未保存マークは、`SceneDocument`（FR-ECS-06 の `Data/SceneDocument.cs`。FR-EDT-09 が保存の操作を足す同じクラス）の `DisplayName` と `IsDirty` から出す。開いたファイルが無ければ `Untitled`。
 3. UI 自動化で大きな階層を出すのは、Editor.exe の `--test-scene <シーンのファイル>`（D-EDT-16 に従う。おすすめの `--open-scene` の名前は使わない）。
 4. 時間は、1 回目（JIT の温め）を捨て、続く 5 回の最大値で判定する。
 5. Shift のクリックは、Unity と同じく、最後にクリックした行から見えている行の範囲をまとめて選ぶ。Ctrl は 1 つずつ足し外し。
 6. 検索の 100 ms は、名前の部分一致だけの最小の検索をこの要件で作って確かめる。種類の絞り込みと検索を消したときの展開は、Hierarchy の検索（FR-HIE-06）が広げる（D-PH-20。以前の「検索の時間は FR-HIE-06 で確かめる」を置き換えた）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `SceneDocument` は FR-ECS-06 の `Data/SceneDocument.cs` の 1 つ。変更は `SceneDocument.Changed` で受ける（FR-ECS-06 で作る）。
+2. 「先に要るもの」を足した（D-ENV-15）。FR-EDT-09 と 02 には頼らない。

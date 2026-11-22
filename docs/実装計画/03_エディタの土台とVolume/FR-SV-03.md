@@ -10,7 +10,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 
 入力の型（`Core/Input`）と、テストだけの命令 `InjectInput` は、表の順で最初に使うこの要件で作る（D-PH-17。ギズモ FR-SV-05 が使い、ショートカット FR-EDT-07 が広げる）。受け入れ条件 3 の「F でランタイムがショートカットを返す」も、FR-SV-01 の Ctrl+Z の最小の転送に F を足す形で、この要件で作って確かめる（D-PH-17。11 個のキーの分類 `ShortcutFilter` は FR-EDT-07 で作る）。
 
-エディタからランタイムへの命令 `SetViewCamera{viewId, 位置, 向き, 速度}`（D-EDT-21）も、`ViewCamera` と `LastCamera` を作るこの要件で作る。「ランタイム停止時の継続と再起動」（FR-EDT-15）の「起動し直した後の画像が一致」は、これでカメラを戻して満たす。カメラを持つのはランタイムのまま（21 3.4 節の表）。
+エディタからランタイムへの命令 `SetViewCamera{viewId, 位置, 向き, 速度}`（D-EDT-21）も、`ViewCamera` とその記録（`ViewCameraState`）を作るこの要件で作る。`SetViewOptions` は、この要件で 1 つの持ち主 `SceneViewOptions` を作り、いつも今の値をすべて載せて送る（下の「決めたこと（2026-11-23）」）。「ランタイム停止時の継続と再起動」（FR-EDT-15）の「起動し直した後の画像が一致」は、これでカメラを戻して満たす。カメラを持つのはランタイムのまま（21 3.4 節の表）。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -30,11 +30,14 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 | EditorLink | `Runtime/EditorLink/SceneCameraController.cpp` | `FocusOn(const Aabb&)` | `FocusSelection` を受けたら、選択物の AABB の中心を注視点にする |
 | EditorLink | `Runtime/EditorLink/SelectionBounds.h/.cpp` | `ComputeSelectionBounds(world, selection)` | 選択物の AABB。メッシュを持つエンティティは、メッシュのローカルの境界をワールドの Transform で変換した箱（FR-ECS-04 の描画データ、FR-PLC-03 のプリミティブ）。メッシュを持たないものは、位置を中心にした 1 m の立方体。複数選択は全員の箱を合わせた箱。ギズモの Center（FR-SV-05）も使う |
 | EditorLink | `Runtime/EditorLink/ViewHost.cpp`（変える） | `ViewCamera`、`QueryViewCamera`、`SetViewCamera` | `SetViewCamera{viewId, 位置, 向き, 速度}` を受けたら、そのビューのカメラをその値にする（D-EDT-21）。カメラが動いているあいだ `ViewCamera`（注視点、向き、距離、速度）を 10 Hz まで送り、止まったら最後の値を送る（C §3 の一覧の間引き）。`QueryViewCamera{viewId}` に位置、向き、速度を返す（D-EDT-16）。`SetViewOptions.cameraSpeed` で速度を置く。描画のビューと射影の行列をカメラから作る |
-| Core | `Core/Math.h`（変える） | `SDEngine::Float3`、`Quaternion`、`Float4x4`、`Aabb` | FR-ECS-02 で作った数学の型を使う。足りない関数（ヨーとピッチからの回転、ビューと射影の行列、`Aabb` とその変換と合併）を足す |
+| Core | `Core/Math.h`（02 の FR-RHI-06 で作ったもの。足す） | `SDEngine::Float3`、`Matrix4x4`、`Aabb` | 02 の FR-RHI-06 の数学の型を使う。足りない関数（ヨーとピッチからの回転、ビューと射影の行列、`Aabb` とその変換と合併）を足す。回転の値は ValueTypes.h の `Quaternion`（FR-ECS-05）を受け、`Core/Math.h` に 2 つ目の `Quaternion` は作らない。ワールド行列は FR-ECS-02 の `LocalToWorld`（`XMFLOAT4X4`）から移す |
 | Editor.Core | `Shortcuts/ShortcutDispatcher.cs`（FR-SV-01 で作ったものに足す） | `ShortcutDispatcher` | `F` を受けたら、今の選択（FR-INS-01 の `SelectionService`）があれば `FocusSelection{viewId}` を送る（D-EDT-17 の (3)）。FR-EDT-07 で `FocusSelectionCommand` と `ShortcutMap` にまとめる |
-| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs` | `SDEngine.Editor.Core.SceneView.SceneViewToolbarViewModel` | カメラ設定の速度の数値欄（3.4 節）。変えたら `SetViewOptions{viewId, cameraSpeed}` を送り、`ViewCamera` の `speed` を受けて表示を直す |
+| Editor.Core | `SceneView/SceneViewOptions.cs` | `SDEngine.Editor.Core.SceneView.SceneViewOptions` | 1 つのビューの表示の設定の持ち主。`SetViewOptions` を送るのはこのクラスだけ。どの値が変わっても、つないだときも、今の値をすべて載せた `SetViewOptions` を FR-EDT-05 の `IRuntimeChannel` で送る（最新が勝つ制御のコマンド。止まっているあいだは送らない）。この要件では `viewId` と `cameraSpeed` を持ち、Gizmos の表示（FR-SV-06）、スナップの刻み（FR-PLC-04）、描画モード（FR-SV-08）は、それぞれの要件がここと本文に足す。値はエディタを閉じると忘れる |
+| EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `SetViewOptions`（cmd、`seq` 無し） | 本文は `{viewId, cameraSpeed}`。後の要件が構造体（`gizmos`、`snap`）を足す（FR-EDT-03 で型情報に足した `struct`）。受けた側は本文の値で、そのビューの設定を丸ごと置き換える |
+| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs` | `SDEngine.Editor.Core.SceneView.SceneViewToolbarViewModel` | カメラ設定の速度の数値欄（3.4 節）。変えたら `SceneViewOptions.CameraSpeed` を変える（送るのは `SceneViewOptions`）。`ViewCamera` の `speed` を受けて表示を直す |
 | EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `SetViewCamera`（cmd） | 本文は `{viewId, 位置, 向き, 速度}`（D-EDT-21）。登録したら `Tools/sd.ps1 protocol` で生成物を書き直す（FR-EDT-02。D-EDT-20） |
-| Editor.Core | `SceneView/SceneViewViewModel.cs`（変える） | `LastCamera` | `ViewCamera` を記録する（停止中のメニューからの作成の注視点。21 3.4 節）。`ViewAttach` のあと、`LastCamera` があれば `SetViewCamera` で送り直し、知らなければ送らない（D-EDT-21）。UI 自動化のため、`StatusText` にヨーとピッチも足す（`yaw=12.5;pitch=-3.0` の形。FR-SV-01 の `ItemStatus` と同じ道筋） |
+| Editor.Core | `SceneView/ViewCameraState.cs` | `SDEngine.Editor.Core.SceneView.ViewCameraState` | `ViewCamera` イベントで届いたカメラ（注視点、向き、距離、速度）を、ビューごとに記録する。接続が切れても値を持つ。`LastCamera(viewId)` は、一度も受け取っていなければ null。停止中のメニューからの作成（FR-PLC-01）の注視点と、`SetViewCamera` の送り直しが使う（カメラの記録はこの 1 つだけ） |
+| Editor.Core | `SceneView/SceneViewViewModel.cs`（変える） | — | `ViewAttach` のあと、`ViewCameraState.LastCamera(viewId)` があれば `SetViewCamera` で送り直し、知らなければ送らない（D-EDT-21）。UI 自動化のため、`StatusText` にヨーとピッチも足す（`yaw=12.5;pitch=-3.0` の形。FR-SV-01 の `ItemStatus` と同じ道筋） |
 | Editor | `SceneView/SceneViewToolbar.xaml` | カメラ設定 | Scene View のツールバーに、速度の数値欄を出すカメラ設定を置く |
 
 - カメラの毎フレームの処理（`Update`、行列の計算）は、定常状態でヒープを確保しない（D-ENG-37）。
@@ -46,7 +49,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 1. `Core/Input` と `InputInjector` を作り、子ウィンドウの入力を `InputQueue` に積む。C++ の単体テスト（下の 1）。
 2. `SceneCameraController` の C++ の単体テスト（下の 2〜4）を先に書く。期待値は、テストの中に別に書いた CPU の参照の式で出す（同じ関数を呼ばない）。
 3. `SceneCameraController` と `ComputeSelectionBounds` を作り、`ViewHost` につないで描画の行列に使う（下の 5）。
-4. `ViewCamera` と `QueryViewCamera` と `SetViewOptions.cameraSpeed`、`SetViewCamera`（D-EDT-21）、エディタの `LastCamera` と `ViewAttach` のあとの送り直し、ツールバーの速度の数値欄を作る（下の 6）。
+4. `ViewCamera` と `QueryViewCamera` と `SetViewOptions.cameraSpeed`、`SetViewCamera`（D-EDT-21）、エディタの `SceneViewOptions` と `ViewCameraState` と `ViewAttach` のあとの送り直し、ツールバーの速度の数値欄を作る（下の 6）。
 5. 統合テスト（下の 7）。Runtime.exe を `--test-mode` で起動し、入力は `InjectInput`、カメラは `QueryViewCamera` で読む。
 6. UI 自動化（下の 8）。子ウィンドウにマウス入力を送れたかを記録する。
 7. `Tests\RunTests.bat` を Debug と Release で通す。
@@ -104,7 +107,10 @@ TEST_CASE("selection bounds use mesh bounds, a 1 m cube without a mesh, and merg
 public void SpeedChangedInTheRuntimeIsShownInTheToolbar() { /* speed を載せた ViewCamera を受ける → 数値欄の値が変わる */ }
 
 [Fact]
-public void TypingASpeedSendsCameraSpeed() { /* 数値欄に 3 → SetViewOptions の cameraSpeed が 3 */ }
+public void TypingASpeedSendsCameraSpeed() { /* 数値欄に 3 → FakeRuntimeChannel の LastSent<SetViewOptions>() の cameraSpeed が 3（SceneViewOptions が送る） */ }
+
+[Fact]
+public void ViewOptionsAreSentWholeAgainAfterReconnecting() { /* 止まっているあいだに速度を変える → 送らない → RaiseConnected → 今の値の SetViewOptions を 1 回 */ }
 
 // Tests/Editor.Tests/SceneView/SceneViewViewModelTests.cs（D-EDT-21）
 [Fact]
@@ -152,5 +158,11 @@ public void AfterViewAttach_NothingIsSentWhenNoCameraIsKnown() { /* ViewCamera �
 2. カメラ速度は、エディタから `SetViewOptions.cameraSpeed` で送り（D-EDT-16）、右ドラッグ中のホイールでランタイムが変えた値は `ViewCamera` の `speed` でエディタに返す。
 3. 統合テストのカメラは、問い合わせ `QueryViewCamera{viewId}`（位置、向き、速度）で読む（D-EDT-16 に従う。おすすめの「最後の `ViewCamera` で比べる」案は使わない）。UI 自動化からは、FR-SV-01 と同じく入れ物の `ItemStatus` で読む。
 4. 受け入れ条件 3 の「F でランタイムがショートカットを返す」は、FR-SV-01 の Ctrl+Z の最小の転送に F を足して、この要件で確かめる（D-PH-17）。FR-EDT-07 が `ShortcutFilter` と `ShortcutMap` に載せ替えて広げる。
-5. `SetViewCamera`（D-EDT-21）は、表で FR-EDT-15 より前にあり、`ViewCamera` と `LastCamera` を作るこの要件で作る。
+5. `SetViewCamera`（D-EDT-21）は、表で FR-EDT-15 より前にあり、`ViewCamera` とその記録（2026-11-23 に `ViewCameraState` の 1 つにした）を作るこの要件で作る。
 6. カメラ操作の式と定数（1 画素あたりの回転の角度、パンの量、ホイール 1 目盛りのズームの倍率、既定の速度、ホイールでの速度の変え方と範囲）は、Unity の操作感に近い暫定値で進める。暫定値は `SceneCameraSettings` の 1 か所に置き、テストの期待値は同じ定数から CPU の式で出す。測った値と使い心地を記録し、最後の人の確認（[99](../99_人の確認.md)）で決める（D-PH-23。2026-11-22、利用者の決定）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `SetViewOptions` は、いつも今の値をすべて載せて送る（部分送りにしない）。送るのは `SceneViewOptions` だけで、ツールバー（FR-SV-06）とスナップ（FR-PLC-04）と描画モード（FR-SV-08）は、その値を変えるだけにする。ランタイムは受けた本文でビューの設定を丸ごと置き換える。
+2. カメラの記録は `SceneView/ViewCameraState` の 1 つにする（以前の `LastCamera`）。作成物の注視点への配置（FR-PLC-01）は、これを使い、別の記録を作らない。
+3. 行列の型は 02 の FR-RHI-06 の `Matrix4x4`（以前の `Float4x4` を直した）。回転は ValueTypes.h の `Quaternion`。

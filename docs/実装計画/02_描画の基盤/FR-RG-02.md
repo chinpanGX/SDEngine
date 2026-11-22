@@ -19,7 +19,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 | RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp` | `SDEngine::RenderGraph::Detail::BuildExecutionOrder()` | Unity と同じく、登録の順を実行順の基本にし、宣言（どのパスがどのリソースを読み書きするか）から依存（各パスが読むリソースを最後に書いた前のパス）を求める。登録の順を並べ替えない。依存はカリング（FR-RG-03）、バリア、のちの Async Compute（FR-RG-08）に使う。まだどのパスも書いていないリソース（`Create` しただけで、取り込んだものでもない）を読む宣言はプログラムのバグとして `SDEngine::Check` で止める（毎フレームのループの中では例外を投げない。D-ENG-24）。依存は前のパスにだけ向くので、循環は起きない。GPU を使わない |
 | RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp` | `SDEngine::RenderGraph::Detail::PlanBarriers()` | 実行順に沿ってリソースごとの状態を追い、各パスの前に要る状態の遷移（前の状態、次の状態）の一覧を作る。結果は `CompiledGraph`（実行順、パスごとのバリアの一覧）に入れる。GPU を使わない |
 | RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Compile()`、`Execute()` | `Compile()` で上の 2 つを呼ぶ。`Execute()` は、各パスの `execute` の前に、そのパスのバリアをまとめて 1 回で出し、最後に取り込んだリソースを最後の状態へ戻す。FR-RG-01 で各パスの `execute` に書いた `Transition()` は消す |
-| RenderGraph | `RenderGraph/RenderGraph.h`（変える） | `ImportTexture(RenderHardwareInterface::Texture&, RenderHardwareInterface::ResourceState initial, RenderHardwareInterface::ResourceState final)` | FR-RG-01 の `ImportTexture` に、取り込むときの状態と、フレームの終わりに戻す状態を足す |
+| RenderGraph | `RenderGraph/RenderGraph.h`（変える） | `ImportedTextureDesc::initial_state`、`final_state`（`RenderHardwareInterface::ResourceState`） | FR-RG-01 の `ImportTexture(name, ImportedTextureDesc)` の記述子に、取り込むときの状態と、フレームの終わりに戻す状態を足す（記述子だけなので、バリアの計画はデバイス無しで作れる）。`SetImportedTexture` で結んだ実物の今の状態（`Texture::GetState()`）が `initial_state` と違えば、プログラムのバグとして `SDEngine::Check` で止める |
 | RenderGraph | `RenderGraph/RenderGraphBuilder.h`（足す） | `Read(handle, Access = Access::ShaderRead)`、`Write(handle, Access = Access::RenderTarget)`、`SDEngine::RenderGraph::Access` | リソースをどう使うかを受け取る。`Access` は `enum class` で、`ShaderRead`、`RenderTarget`、`DepthRead`、`DepthWrite`、`UnorderedAccess`、`CopySource`、`CopyDest`。既定は `Read` がシェーダから読む、`Write` が描画先で、深度、UAV、コピーは明示する |
 | RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `ResourceBarriers(std::span<const ResourceTransition>)` | 遷移の並びを 1 回の `ResourceBarrier` で出す。FR-RHI-01 の `Transition()` は残す |
 | RenderHardwareInterface | `RenderHardwareInterface/ResourceState.h` | `SDEngine::RenderHardwareInterface::ResourceState` | `enum class`。RenderHardwareInterface の公開ヘッダに `d3d12.h` を出さないために、自前の状態の型を置き、`.cpp` で `D3D12_RESOURCE_STATES` に変える |
@@ -30,7 +30,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 
 ### 手順
 
-1. `ResourceState` と `Access`、`Read`、`Write` の引数、`ImportTexture` の状態の引数を足す。
+1. `ResourceState` と `Access`、`Read`、`Write` の引数、`ImportedTextureDesc` の状態を足す。
 2. `BuildExecutionOrder` のテスト（下の 1）を書いて失敗を確かめてから作る。
 3. `PlanBarriers` のテスト（下の 2）を書いて失敗を確かめてから作る。
 4. `CommandList::ResourceBarriers` と `Execute()` のバリアの発行を作り、FR-RG-01 の 3 パスの `execute` から `Transition()` を消す。
@@ -79,7 +79,7 @@ TEST_CASE("no barrier is emitted when the state does not change")
 
 TEST_CASE("an imported texture starts in its initial state and returns to its final state")
 {
-    // ImportTexture(T, Common, Present) に描画先として Write するパスの前に Common -> RenderTarget、
+    // ImportTexture("T", {..., .initial_state = Common, .final_state = Present}) に描画先として Write するパスの前に Common -> RenderTarget、
     // 最後に RenderTarget -> Present の遷移が入る
 }
 
@@ -113,5 +113,6 @@ TEST_CASE("the three-pass graph runs with GPU-based validation and no barrier wa
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 - `Read(handle, Access)`、`Write(handle, Access)` にし、既定は `Read` がシェーダから読む、`Write` が描画先。深度、UAV、コピーは明示する。
-- 循環した宣言は、`Compile()` で見つけたらプログラムのバグとして `SDEngine::Check` で止める（毎フレームのループの中では例外を投げない。D-ENG-24）。
 - 「実行順を自動で決める」は、Unity と同じく登録の順を基本にし、依存はそこから求める。まだどのパスも書いていないリソースを読む宣言は `SDEngine::Check` で止める。
+- （2026-11-23 に直した）依存は登録の順で前のパスにだけ向くので、循環は起きない。循環を調べる処理と、そのテストは作らない（前に書いた「循環した宣言は `Check` で止める」は取りやめた。表の `BuildExecutionOrder` の中身と合わせた）。
+- （2026-11-23）取り込みの最初と最後の状態は、`ImportTexture` の記述子（`ImportedTextureDesc`）に持たせる。登録とコンパイルをデバイス無しで行う形（FR-RG-01 の決めたこと）に合わせるため。

@@ -39,6 +39,7 @@
     <ClCompile Include="Core.cpp" />
     <ClCompile Include="Assert.cpp" />
     <ClCompile Include="FatalError.cpp" />
+    <ClCompile Include="ImageCompare.cpp" />
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="StringConversion.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
@@ -56,6 +57,7 @@
     <ClInclude Include="FatalError.h" />
     <ClInclude Include="Guid.h" />
     <ClInclude Include="Hash64.h" />
+    <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />

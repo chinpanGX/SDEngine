@@ -21,21 +21,21 @@ FR-RHI-01 の `Core/Log`（LogInfo / LogWarning / LogError）を広げる。メ�
 | Core | `Core/Log.h/.cpp`（変える） | `SDEngine::LogEntry`、`LogLevel`、`AddLogSink()`、`RemoveLogSink()` | ログの 1 件（種類、時刻、カテゴリ、本文、任意でファイル、行、アセット）。書いたログを、標準出力とデバッガの出力に加えて、登録した受け手にも渡す。どのスレッドから書いてもよい（`std::mutex`） |
 | Core | `Core/Log.h`（変える） | `LogInfo(category, message)`、`LogWarning(category, message)`、`LogError(category, message)` | カテゴリは文字列で受ける。カテゴリを渡さない今の関数は `"General"` にする |
 | EditorLink | `Runtime/EditorLink/LogForwarder.h/.cpp` | `SDEngine::EditorLink::LogForwarder` | `AddLogSink` で受けたログを、上限 256 件の並びにためる。あふれたら古いものを捨てて数える。`TakeBatch(now)` は前回から 100 ms 以上たっていれば、たまった分（最大 256 件）と「N 件省略」の 1 件を返す。時刻を引数で受け、テストで進められるようにする。`HelloAck` の前は送らずにため続け（同じ 256 件の上限）、`HelloAck` のあとの最初の `TakeBatch` で送る |
-| EditorLink | ネットワークスレッドの送信（FR-EDT-03 で作った所。変える） | — | ネットワークスレッドで `LogForwarder::TakeBatch` を呼び、空でなければ `SendLogBatch` で送る |
+| EditorLink | `Runtime/EditorLink/EditorSession.cpp`（FR-EDT-03 で作った所。足す） | `EditorSession::PumpLogs(now)` | メインスレッドのフレームの先頭（受信の処理のあと）で `LogForwarder::TakeBatch(now)` を呼び、空でなければ `SendLogBatch` で送る（送信はキューに積むだけで、実際に送るのは FR-EDT-01 のネットワークスレッド）。実装済みの `TcpConnection` には処理を差し込む口が無いので、ネットワークスレッドは変えない |
 | RenderHardwareInterface | `RenderHardwareInterface/ShaderCompiler.cpp`（変える） | — | コンパイルエラーを `category = "Shader"` とシェーダのファイルを `asset` に入れて書く（FR-RHI-05 のエラーの出し方を広げる） |
 | Editor.Core | `Logging/LogEntry.cs` | `SDEngine.Editor.Core.Logging.LogEntry`、`LogLevel` | `LogBatch` の 1 件と同じ項目。Console（FR-CON-01 の `ConsoleViewModel.Add`）が受ける型 |
 | Editor.Core | `Logging/LogStore.cs` | `LogStore` | `LogBatch` を受けて順に足し、`EntryAdded` と `Latest` を出す。エディタ自身の警告（レイアウトが読めない（FR-EDT-04）、digest のずれ（FR-EDT-14）など）も `AddEditorEntry` で同じ所に入れる。件数の上限は置かない（FR-CON-01 と同じ扱い） |
 | Editor.Core | `Logging/LogBatchHandler.cs` | `LogBatchHandler` | `RuntimeEventRouter` の `LogBatch` の受け手。`LogStore` に足す |
 | Editor | `App.xaml.cs`（変える） | — | `LogStore.Latest` が変わったら FR-EDT-05 の `StatusBarViewModel.SetLatestLog` を呼ぶ。FR-EDT-04 の `LayoutPersistence` の警告の受け手を `LogStore.AddEditorEntry` にする |
 
-- ネットワークスレッドは `SDEngine::StartThread` で作られたもの（FR-EDT-01。D-ENG-38）。ログの受け手の中では例外を投げない（どのスレッドからも呼ばれるため）。
+- ログの受け手（`AddLogSink`）はどのスレッドからも呼ばれ、`LogForwarder` の並びに積むだけにする（`std::mutex`）。取り出して送るのはメインスレッドだけ。メインスレッドが長く止まっているあいだのログは、並び（256 件）にたまり、あふれた分は「N 件省略」になる。ログの受け手の中では例外を投げない（どのスレッドからも呼ばれるため）。
 - 定常状態でログが出ないあいだは、`TakeBatch` は確保しない（D-ENG-37。並びはメンバに持って `reserve` する）。
 
 ### 手順
 
 1. `Core/Log` に `LogEntry`、カテゴリ付きの関数、受け手の登録を足す。テストを先に書く（下の 1、5）。
 2. `LogForwarder` を作る（下の 2〜4、6）。
-3. EditorLink のネットワークスレッドから送る。シェーダのエラーの書き方を変える。
+3. `EditorSession::PumpLogs` をメインループのフレームの先頭から呼んで送る。シェーダのエラーの書き方を変える。
 4. `LogEntry`、`LogStore`、`LogBatchHandler` を作る（下の 7、8）。
 5. ステータスバーと FR-EDT-04 の警告を `LogStore` につなぐ。
 6. `Tests\RunTests.bat` を Debug と Release で通す。
@@ -137,3 +137,7 @@ public void ShaderErrorKeepsCategoryAndAsset() { /* category = Shader、asset = 
 1. カテゴリは文字列で持ち、`LogError(category, message)` の形を足す。カテゴリを渡さない今の関数は `"General"` にする。
 2. エディタにつなぐ前（`HelloAck` の前）のログは、同じ上限（256 件）でためておき、`HelloAck` のあとに送る。
 3. エディタ側で持つログの上限は、FR-CON-01 と同じ扱いにする（`LogStore` と Console の一覧で同じ）。FR-CON-01 の案に合わせ、上限は置かない。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. ログを送るのは、ネットワークスレッドではなく、メインスレッドのフレームの先頭（`EditorSession::PumpLogs`）にする。実装済みの `TcpConnection`（FR-EDT-01）には、ネットワークスレッドに処理を差し込む口が無く、作り直さずに済むため。10 Hz の間引きと 256 件の上限はそのまま。メインスレッドが止まっているあいだのログは、止まりが解けたあとに送る。

@@ -17,7 +17,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp`（足す） | `SDEngine::RenderGraph::Detail::CullPasses()` | 根のパス（`ImportTexture` で取り込んだリソースに書くパスと、`AllowPassCulling(false)` のパス。FR-RG-01）から、依存を逆にたどり、たどれなかったパスに「カリングされた」の印を付ける（D-RG-03）。GPU を使わない |
-| RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Compile()`、`Execute()` | `Compile()` は、カリングされたパスを実行の一覧から外し、カリングされたパスだけが `Create` したリソースは作らない。`Execute()` は実行の一覧だけを回す（カリングされたパスの `execute` を呼ばない） |
+| RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Compile()`、`Execute()` | `Compile()`（CPU だけ。FR-RG-01）は、カリングされたパスを実行の一覧から外し、カリングされたパスだけが `Create` したリソースを `CompiledGraph` の「作るリソースの一覧」に入れない。`TransientResourcePool`（FR-RG-01）はその一覧のものだけを作る。`Execute()` は実行の一覧だけを回す（カリングされたパスの `execute` を呼ばない） |
 | RenderGraph | `RenderGraph/RenderGraph.h`（足す） | `GetCompiledGraph()` | `Compile()` の結果（実行の一覧、パスごとのカリングの印）を見せる。テストと、Render Graph 情報のデバッガ連携（FR-RG-06）が使う |
 
 - カリングの一覧は、毎フレーム使い回す（D-ENG-37）。
@@ -36,10 +36,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 // RenderGraph/CullingTests.cpp（GPU を使わない。受け入れ条件 1）
 TEST_CASE("a dummy pass whose output nobody uses is culled and not in the execution list")
 {
-    SDEngine::RenderGraph::RenderGraph graph;
+    SDEngine::RenderGraph::RenderGraph graph;  // デバイスを使わない（FR-RG-01 の決めたこと）
     // A: X を Create して Write
     // Dummy: D を Create して Write（だれも D を読まない）
-    // B: X を Read し、ImportTexture した最終出力に Write（根）
+    // B: X を Read し、ImportTexture("Output", 記述子) で宣言した最終出力に Write（根）
     graph.Compile();
     const auto& compiled = graph.GetCompiledGraph();
     CHECK(compiled.IsCulled(DUMMY_PASS));
@@ -55,7 +55,7 @@ TEST_CASE("a chain of passes that only feeds a culled pass is culled as a whole"
 
 TEST_CASE("a resource created only by culled passes is not allocated")
 {
-    // Dummy の D が、作るリソースの一覧に入らない
+    // Dummy の D が、CompiledGraph の作るリソースの一覧に入らない（デバイスを使わずに確かめる）
 }
 
 TEST_CASE("a pass marked AllowPassCulling(false) is kept even without outputs")
@@ -91,3 +91,4 @@ TEST_CASE("the execute callback of a culled pass is never called")
 
 - CPU テストは、`Compile()` の結果（`Execute()` が回す唯一の一覧）にダミーが無いことで確かめ、`execute` が呼ばれないことは GPU のテスト（`CullingGpuTests`）で補う。テストのためだけに GPU 無しで `Execute()` を回す入口は作らない。
 - 根は、`ImportTexture` で取り込んだリソースに書くパスと、`AllowPassCulling(false)` のパス（FR-RG-01 の決めたこと）。
+- （2026-11-23）CPU テストは、デバイスを持たない `RenderGraph`（FR-RG-01 の決めたこと）で組み、取り込みは記述子だけで宣言する。「作らない」は、`CompiledGraph` の作るリソースの一覧に入らないことで確かめる。
