@@ -7,7 +7,6 @@
 
 #include "Core/Assert.h"
 #include "Core/Log.h"
-#include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -17,6 +16,7 @@
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderHardwareInterface/UploadRingBuffer.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -41,14 +41,20 @@ namespace SDEngine::RenderPipeline
         static_assert(offsetof(FrameConstants, ambient) == 96);
 
         // 1 回の描画のルート定数。24 個の 32 ビット値で、SimpleLit.hlsl の cbuffer と同じ並び。
+        // ワールド行列は、アフィン変換の最後の列（0, 0, 0, 1）を省き、列ごとの 3 本の float4 で渡す
+        // （リングのオフセットの分を空けるため）。
         struct DrawConstants
         {
-            Matrix4x4 world;
+            Float4 world_column0;
+            Float4 world_column1;
+            Float4 world_column2;
             Float4 base_color_factor;
             uint32_t vertex_buffer_index;
             uint32_t index_buffer_index;
             uint32_t texture_index;
-            uint32_t frame_buffer_index;
+            uint32_t frame_ring_index;
+            uint32_t frame_ring_offset;
+            uint32_t padding[3];
         };
         static_assert(sizeof(DrawConstants) == Rhi::RootSignature::CONSTANT_COUNT * 4);
 
@@ -116,21 +122,13 @@ namespace SDEngine::RenderPipeline
         }
         renderer->double_sided_pipeline = std::move(*double_sided);
 
-        const uint32_t buffer_count = frames.GetFrameCount() * MAX_RENDERS_PER_FRAME;
-        for (uint32_t i = 0; i < buffer_count; ++i)
+        // フレームごとの定数は、FrameResources のリングから取る。リング全体を読む SRV は 1 回だけ作る。
+        const auto ring_srv = Report(frames.GetUploadRing().GetOrCreateSrv(heap), "リングの SRV を作れない");
+        if (!ring_srv)
         {
-            auto buffer = Report(Rhi::Buffer::Create(device, {.size_bytes = 256, .heap = Rhi::BufferHeap::Upload}),
-                                 "フレームの定数バッファを作れない");
-            if (!buffer)
-            {
-                return std::unexpected(buffer.error());
-            }
-            if (const auto srv = (*buffer)->CreateSrv(heap); !srv)
-            {
-                return std::unexpected(srv.error());
-            }
-            renderer->frame_constants.push_back(std::move(*buffer));
+            return std::unexpected(ring_srv.error());
         }
+        renderer->ring_srv_index = *ring_srv;
         return renderer;
     }
 
@@ -140,19 +138,6 @@ namespace SDEngine::RenderPipeline
         Check(target.GetWidth() == depth.GetWidth() && target.GetHeight() == depth.GetHeight(),
               "描画先と深度の大きさが違う");
 
-        // フレームが変わったら、次の組へ進む。BeginFrame が、使い回すフレームの GPU の完了を待っている。
-        const uint64_t fence_value = this->frames.GetFrameFenceValue();
-        if (fence_value != this->last_fence_value)
-        {
-            this->last_fence_value = fence_value;
-            this->frame_slot = (this->frame_slot + 1) % this->frames.GetFrameCount();
-            this->renders_in_frame = 0;
-        }
-        Check(this->renders_in_frame < MAX_RENDERS_PER_FRAME, "1 フレームに Render を呼べる回数を超えた");
-        Rhi::Buffer& constants_buffer =
-            *this->frame_constants[this->frame_slot * MAX_RENDERS_PER_FRAME + this->renders_in_frame];
-        ++this->renders_in_frame;
-
         const float aspect = static_cast<float>(target.GetWidth()) / static_cast<float>(target.GetHeight());
         FrameConstants frame_data = {};
         frame_data.view_projection = camera.GetViewProjectionMatrix(aspect);
@@ -160,7 +145,12 @@ namespace SDEngine::RenderPipeline
         frame_data.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
         frame_data.light_color = lighting.light_color;
         frame_data.ambient = lighting.ambient;
-        std::memcpy(constants_buffer.Map().data(), &frame_data, sizeof(frame_data));
+        // リングの範囲は、GPU がこのフレームを終えるまで再利用されない。足りなければ、リングが古いフレームを待つ。
+        const auto allocation = this->frames.GetUploadRing().Allocate(sizeof(FrameConstants));
+        Check(allocation.has_value(), "フレームの定数をリングから取れない");
+        std::memcpy(allocation->data.data(), &frame_data, sizeof(frame_data));
+        Check(allocation->offset <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
+        const uint32_t frame_ring_offset = static_cast<uint32_t>(allocation->offset);
 
         Rhi::CommandList& commands = this->frames.GetCommandList();
         commands.ClearDepthStencil(depth);
@@ -180,13 +170,18 @@ namespace SDEngine::RenderPipeline
                     commands.SetPipeline(*this->root, *wanted, target, depth);
                     current = wanted;
                 }
+                const auto& m = draw.world.m;
                 const DrawConstants constants = {
-                    .world = draw.world,
+                    .world_column0 = {m[0][0], m[1][0], m[2][0], m[3][0]},
+                    .world_column1 = {m[0][1], m[1][1], m[2][1], m[3][1]},
+                    .world_column2 = {m[0][2], m[1][2], m[2][2], m[3][2]},
                     .base_color_factor = material.base_color_factor,
                     .vertex_buffer_index = primitive.vertices->GetSrvIndex(),
                     .index_buffer_index = primitive.indices->GetSrvIndex(),
                     .texture_index = model.textures[material.texture].GetSrvIndex(),
-                    .frame_buffer_index = constants_buffer.GetSrvIndex(),
+                    .frame_ring_index = this->ring_srv_index,
+                    .frame_ring_offset = frame_ring_offset,
+                    .padding = {},
                 };
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values;
                 std::memcpy(values.data(), &constants, sizeof(constants));

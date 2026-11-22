@@ -6,7 +6,7 @@
 
 #include "Core/Math.h"
 #include "Core/Result.h"
-#include "RenderHardwareInterface/Buffer.h"
+#include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderHardwareInterface/Format.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/ModelUploader.h"
@@ -35,15 +35,13 @@ namespace SDEngine::RenderPipeline
 
     // GpuModel を、カメラ、Directional ライト 1 灯、環境光で描く（FR-RHI-06）。
     // 頂点とマテリアルは bindless の番号をルート定数で渡す（D-ENG-03）。フレームごとの定数（視点と投影の行列、光）は、
-    // フレームごとのバッファ（アップロード用のヒープ。D-ENG-09）に書く。
+    // FrameResources のアップロードのリング（フレームごとにフェンスで範囲を返す。D-ENG-09、D-ENG-68）から取って書く。
+    // リングの SRV の番号と、取った範囲のオフセットをルート定数で渡す。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。heap にサンプラ（CreateDefaultSamplers）を作ってから使う。
     // device、heap、frames より先に壊す。
     class SimpleMeshRenderer
     {
       public:
-        // 1 フレームに Render を呼べる回数の上限。
-        static constexpr uint32_t MAX_RENDERS_PER_FRAME = 4;
-
         // color_format は描画先の形式。深度は D32_FLOAT_S8X24_UINT（D-RND-10）。
         [[nodiscard]] static Result<std::unique_ptr<SimpleMeshRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
@@ -67,10 +65,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::RootSignature> root;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> pipeline;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> double_sided_pipeline;
-        // フレームの数 x MAX_RENDERS_PER_FRAME 個。
-        std::vector<std::unique_ptr<RenderHardwareInterface::Buffer>> frame_constants;
-        uint64_t last_fence_value = 0;
-        uint32_t frame_slot = 0;
-        uint32_t renders_in_frame = 0;
+        // アップロードのリング全体の SRV の番号（リングの持ち物。ここでは返さない）。
+        RenderHardwareInterface::DescriptorIndex ring_srv_index = 0;
     };
 }

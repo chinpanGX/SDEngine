@@ -292,6 +292,40 @@ namespace SDEngine::RenderHardwareInterface
         RecordCopyToTexture(*this->list.Get(), *ring.GetResource(), allocation.offset, texture, subresource, footprint);
     }
 
+    namespace
+    {
+        // 作ったまま（COMMON）の DEFAULT バッファへ書き、SRV で読む状態へ遷移させる。
+        void RecordCopyToDefaultBuffer(ID3D12GraphicsCommandList& list, ID3D12Resource& source, uint64_t source_offset,
+                                       Buffer& destination, uint64_t size)
+        {
+            Check(destination.GetDesc().heap == BufferHeap::Default, "DEFAULT ヒープでないバッファへ写した");
+            Check(size > 0 && size <= destination.GetSize(), "バッファへ写す大きさが合わない");
+            D3D12_RESOURCE_BARRIER barrier = {};
+            barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            barrier.Transition.pResource = destination.GetResource();
+            barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+            barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
+            barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+            list.ResourceBarrier(1, &barrier);
+            list.CopyBufferRegion(destination.GetResource(), 0, &source, source_offset, size);
+            barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+            barrier.Transition.StateAfter =
+                D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+            list.ResourceBarrier(1, &barrier);
+        }
+    }
+
+    void CommandList::CopyBufferToDefaultBuffer(const Buffer& src, uint64_t src_offset, Buffer& dst, uint64_t size)
+    {
+        RecordCopyToDefaultBuffer(*this->list.Get(), *src.GetResource(), src_offset, dst, size);
+    }
+
+    void CommandList::CopyUploadToDefaultBuffer(const UploadRingBuffer& ring, const UploadAllocation& allocation,
+                                                Buffer& dst, uint64_t size)
+    {
+        RecordCopyToDefaultBuffer(*this->list.Get(), *ring.GetResource(), allocation.offset, dst, size);
+    }
+
     ID3D12GraphicsCommandList* CommandList::GetD3D12CommandList() const noexcept
     {
         return this->list.Get();

@@ -6,6 +6,7 @@
 #include <span>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderHardwareInterface/MemoryAllocator.h"
 #include "RenderHardwareInterface/RingAllocator.h"
 
@@ -13,6 +14,7 @@ struct ID3D12Resource;
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class DescriptorHeap;
     class Device;
     class Fence;
 
@@ -51,6 +53,12 @@ namespace SDEngine::RenderHardwareInterface
         // GPU が過ぎた信号の値までの範囲を返す。
         void Reclaim(uint64_t completed_fence_value);
 
+        // リング全体を指すバイトアドレスバッファの SRV を、1 回だけ作る（2 回目からは同じ番号を返す）。シェーダは
+        // ResourceDescriptorHeap[番号] を、Allocate が返した offset から読む（フレームごとの定数。D-ENG-09）。
+        // 番号はリングと同じ寿命で、返さない（リングは起動から終了まで 1 本）。heap
+        // は、リングより長く生きるものを渡す。
+        [[nodiscard]] Result<DescriptorIndex> GetOrCreateSrv(DescriptorHeap& heap);
+
         [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
         [[nodiscard]] uint64_t GetSize() const noexcept;
 
@@ -61,5 +69,7 @@ namespace SDEngine::RenderHardwareInterface
         MemoryAllocation allocation;
         std::byte* mapped = nullptr;
         RingAllocator ring;
+        DescriptorIndex srv_index = 0;
+        bool has_srv = false;
     };
 }

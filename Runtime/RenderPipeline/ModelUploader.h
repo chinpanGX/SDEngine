@@ -65,9 +65,11 @@ namespace SDEngine::RenderPipeline
 
     // Asset::ModelData（CPU のデータ）を GPU に載せ、使い終えたものを解放する（D-ENG-53）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。Upload は FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
-    // 頂点とインデックスは、アップロード用のヒープのバッファのまま使う（DEFAULT ヒープへの写しは、描画の骨格
-    // FR-RND-01 で必要になったとき、この関数の中だけ変える）。テクスチャは Asset::ImportTexture（sRGB）で読み、
-    // TextureUploader で、いつも一時的なバッファから送る（1 フレームでたくさん送ってもリングを使い切らない）。
+    // 頂点とインデックスは DEFAULT ヒープのバッファ（Buffer::Create）に作り、アップロードのリング（D-ENG-68）か、
+    // その場で作る一時的なバッファから写す。リングは、このフレームでこの Upload が使った量が
+    // リングの 1/4 を超えない間だけ使い、超えたら一時的なバッファにする（モデル 1 つを 1 フレームで送ってもリングを
+    // 使い切らない）。一時的なバッファは、そのフレームの GPU の完了のあとに Collect が解放する。
+    // テクスチャは Asset::ImportTexture（sRGB）で読み、TextureUploader で、いつも一時的なバッファから送る。
     // device、heap、frames、textures より先に壊す。
     class ModelUploader
     {
@@ -89,12 +91,23 @@ namespace SDEngine::RenderPipeline
 
         // 解放を待っているバッファの数。
         [[nodiscard]] uint32_t GetPendingReleaseCount() const noexcept;
+        // 写し終えるまで残している、一時的な送り元のバッファの数。
+        [[nodiscard]] uint32_t GetTemporaryBufferCount() const noexcept;
+        // これまでに送ったバッファのうち、リングを使ったものと、一時的なバッファを使ったものの数。
+        [[nodiscard]] uint32_t GetRingUploadCount() const noexcept;
+        [[nodiscard]] uint32_t GetTemporaryUploadCount() const noexcept;
 
       private:
         struct PendingBuffer
         {
             std::unique_ptr<RenderHardwareInterface::Buffer> buffer;
             RenderHardwareInterface::DescriptorIndex srv_index = 0;
+            uint64_t fence_value = 0;
+        };
+
+        struct TemporarySource
+        {
+            std::unique_ptr<RenderHardwareInterface::Buffer> buffer;
             uint64_t fence_value = 0;
         };
 
@@ -107,5 +120,11 @@ namespace SDEngine::RenderPipeline
         RenderHardwareInterface::FrameResources& frames;
         TextureUploader& texture_uploader;
         std::vector<PendingBuffer> pending_buffers;
+        std::vector<TemporarySource> temporary_sources;
+        // 今のフレームで、リングから取った量（フレームが変わったら 0 に戻す）。
+        uint64_t ring_bytes_in_frame = 0;
+        uint64_t ring_budget_fence_value = 0;
+        uint32_t ring_upload_count = 0;
+        uint32_t temporary_upload_count = 0;
     };
 }

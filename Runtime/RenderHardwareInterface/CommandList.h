@@ -83,6 +83,12 @@ namespace SDEngine::RenderHardwareInterface
         void CopyUploadToTexture(const UploadRingBuffer& ring, const UploadAllocation& allocation, Texture& texture,
                                  uint32_t subresource, const SubresourceFootprint& footprint);
 
+        // DEFAULT ヒープのバッファ dst（作ったまま、1 回目の書き込み）へ、size バイト写し、シェーダから読む状態にする。
+        // src は、アップロード用のバッファ（srcOffset から）か、リングの allocation。
+        void CopyBufferToDefaultBuffer(const Buffer& src, uint64_t src_offset, Buffer& dst, uint64_t size);
+        void CopyUploadToDefaultBuffer(const UploadRingBuffer& ring, const UploadAllocation& allocation, Buffer& dst,
+                                       uint64_t size);
+
         [[nodiscard]] ID3D12GraphicsCommandList* GetD3D12CommandList() const noexcept;
 
       private:
