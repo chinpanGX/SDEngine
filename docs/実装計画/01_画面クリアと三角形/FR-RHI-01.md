@@ -20,14 +20,15 @@ D-PH-12 の形の試し。仕様書の要件と受け入れ条件（[10_RHI](../
 |---|---|---|---|
 | Core | `Core/Log.h/.cpp` | `SDEngine::LogInfo` / `LogWarning` / `LogError` | 起動ログを出す最小のログ。標準出力（警告とエラーは標準エラー）とデバッガの出力に書く。Console に送る仕組み（FR-EDT-12）は、そのときに広げる |
 | Core | `Core/Window.h/.cpp` | `SDEngine::Window` | Win32 のウィンドウ。W 版の API で作る（D-ENG-43）。`Create(title, width, height)` は `Result<std::unique_ptr<Window>>` を返す。`PumpMessages()` は閉じられたら `false`。`GetHandle()`、`GetWidth()`、`GetHeight()` |
-| RenderHardwareInterface | `RenderHardwareInterface/Device.h/.cpp` | `SDEngine::RenderHardwareInterface::Device` | DXGI のファクトリ、アダプタ（高性能のもの）、`ID3D12Device`、直接コマンドキュー、フェンス。`DeviceDesc::enable_debug_layer` で Debug Layer を有効にし、`ID3D12InfoQueue1::RegisterMessageCallback` でエラーと警告を数えてログに書く（抑制しない）。`GetDebugMessageCount()`、`ExecuteAndWait(CommandList&)` |
-| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp` | `SDEngine::RenderHardwareInterface::CommandList` | コマンドアロケータとグラフィックスのコマンドリストを 1 組持つ薄いラッパ。`Begin()`、`Transition()`、`ClearRenderTarget()`、`CopyTextureToReadback()`、`End()`。フレーム・イン・フライトとアロケータのプールは FR-RHI-03 で作る |
-| RenderHardwareInterface | `RenderHardwareInterface/Texture.h/.cpp` | `SDEngine::RenderHardwareInterface::Texture` | 描画先にできる 2D テクスチャ（ヘッドレスの描画先）と、その RTV。`CreateRenderTarget(Device&, width, height, format)` |
-| RenderHardwareInterface | `RenderHardwareInterface/Readback.h/.cpp` | `SDEngine::RenderHardwareInterface::ReadbackBuffer` | テクスチャを CPU に読み戻すバッファ。`Read()` は `std::vector<uint8_t>` を返す。FR-TST-01 の画像の書き出しでも使う |
+| RenderHardwareInterface | `RenderHardwareInterface/Device.h/.cpp` | `SDEngine::RenderHardwareInterface::Device` | DXGI のファクトリ、アダプタ（高性能のもの）、`ID3D12Device`、直接コマンドキュー、フェンス。`DeviceDesc::enable_debug_layer` で Debug Layer を有効にし、`ID3D12InfoQueue1::RegisterMessageCallback` でエラーと警告を数えてログに書く（抑制しない）。`GetDebugErrorCount()`、`GetDebugWarningCount()`、`GetDebugMessageCount()`、`ExecuteAndWait(CommandList&)`、`WaitForIdle()`。Debug Layer のメッセージを数えられない（`ID3D12InfoQueue1` が無い）ときは作らずに失敗を返す |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp` | `SDEngine::RenderHardwareInterface::CommandList` | コマンドアロケータとグラフィックスのコマンドリストを 1 組持つ薄いラッパ。`Create(Device&)` は `Result<std::unique_ptr<CommandList>>`。`Begin()` と `End()` は `Result<void>`。`Transition()`、`ClearRenderTarget()`、`CopyTextureToReadback()`。クリアとコピーは、テクスチャを要る状態へ自動で遷移させる（状態は `Texture` が持つ）。フレーム・イン・フライトとアロケータのプールは FR-RHI-03 で作る |
+| RenderHardwareInterface | `RenderHardwareInterface/Texture.h/.cpp` | `SDEngine::RenderHardwareInterface::Texture` | 描画先にできる 2D テクスチャ（ヘッドレスの描画先）と、その RTV と今の状態。`CreateRenderTarget(Device&, width, height, format)`、外で作ったリソース（バックバッファ）を包む `WrapRenderTarget()`。最適なクリア値は渡さない（違う色でクリアすると Debug Layer が警告を出すため） |
+| RenderHardwareInterface | `RenderHardwareInterface/Readback.h/.cpp` | `SDEngine::RenderHardwareInterface::ReadbackBuffer` | テクスチャを CPU に読み戻すバッファ。`Read()` は行の詰め物を除いた `Result<std::vector<uint8_t>>` を返す（`Map` が失敗しうるため）。FR-TST-01 の画像の書き出しでも使う |
 | RenderHardwareInterface | `RenderHardwareInterface/SwapChain.h/.cpp` | `SDEngine::RenderHardwareInterface::SwapChain` | `Window` の HWND に作るスワップチェーン（フリップ、2 枚、`R8G8B8A8_UNORM`）と RTV。`GetCurrentBackBuffer()`、`Present()` |
+| RenderHardwareInterface | `RenderHardwareInterface/Format.h/.cpp`、`Internal.h` | `SDEngine::RenderHardwareInterface::Format` | 公開ヘッダに DXGI の型を出さないための形式の型と、`DXGI_FORMAT` への変換（`Internal.h` は RenderHardwareInterface の `.cpp` だけが読む） |
 | RenderHardwareInterface | `RenderHardwareInterface/AgilitySdk.h/.cpp` | `SDEngine::RenderHardwareInterface::GetLoadedAgilitySdkVersion()` | 読み込まれた `D3D12Core.dll` の場所とファイルの版を返す。`.\D3D12\` から読まれ、版が 1.620.x であることを確かめるため |
 | Runtime.exe | `Runtime/Runtime/AgilitySdkExports.cpp` | `D3D12SDKVersion`、`D3D12SDKPath` | `extern "C" __declspec(dllexport)` で 620 と `".\\D3D12\\"` を書き出す（D-ENG-02）。exe の中に置く決まりなので、RenderHardwareInterface ではなくここ |
-| Runtime.exe | `Runtime/Runtime/main.cpp` | `main` | ウィンドウ、デバイス、スワップチェーンを作り、毎フレームにクリアして Present する。`--frames N` で N フレーム描いて終える（`RunTests.bat` が使う）。`--debug-layer` で Release でも Debug Layer を有効にする。終わるときに Debug Layer のエラーと警告の数をログに書き、1 つでもあれば終了コード 1 |
+| Runtime.exe | `Runtime/Runtime/main.cpp` | `main` | ウィンドウ、デバイス、スワップチェーンを作り、毎フレームにクリアして Present する。`--frames N` で N フレーム描いて終える（`RunTests.bat` が使う）。`--debug-layer` で Release でも Debug Layer を有効にする。終わるときに Debug Layer のエラーと警告の数をログに書き、1 つでもあれば終了コード 1。知らない引数は終了コード 2（D-ENG-57） |
 
 - `d3d12.h` と `dxgi` のヘッダは RenderHardwareInterface の `.cpp` と RenderHardwareInterface の `pch.h` だけが読む（[cpp-runtime](../../rules/cpp-runtime.md)）。RenderHardwareInterface の公開ヘッダは前方宣言を使い、COM のポインタは `Microsoft::WRL::ComPtr` で持つ。
 - 失敗は `Result`（`HRESULT`）で返し、呼び出し側が確かめる。バグ（`nullptr` の受け取りなど）は `SDEngine::Check` で止める。
@@ -36,13 +37,13 @@ D-PH-12 の形の試し。仕様書の要件と受け入れ条件（[10_RHI](../
 ### 手順
 
 0. テストのフォルダ分け（`Tests/Runtime.Tests/Core/` と `Common/`）が、前の要件「C++ の単体テスト」（FR-TST-02）の手順 1 で済んでいることを確かめる（決めたことの 4）。新しいテストは `Tests/Runtime.Tests/RenderHardwareInterface/` に置き、Runtime.Tests.vcxproj に RenderHardwareInterface の参照を足す。
-1. RenderHardwareInterface の `pch.h` に `d3d12.h`、`dxgi1_6.h`、`wrl/client.h` を足す（D-ENG-35。外部のヘッダは使うライブラリの PCH に入れる）。RenderHardwareInterface.vcxproj に `d3d12.lib`、`dxgi.lib` を足す。
+1. RenderHardwareInterface の `pch.h` に `d3d12.h`、`dxgi1_6.h`、`wrl/client.h` を足す（D-ENG-35。外部のヘッダは使うライブラリの PCH に入れる）。`d3d12.lib`、`dxgi.lib`、`version.lib` は、使う `.cpp` に `#pragma comment(lib, ...)` で書く（RenderHardwareInterface.vcxproj の `Lib` の `AdditionalDependencies` で静的ライブラリにまとめると、LNK4006 の警告が出るため。2026-11-22 に確かめた）。
 2. `Core/Log` を作る（テストは標準出力の中身を見る）。
 3. `RenderHardwareInterface::Device` を作る。テストを先に書く（下の 1、2）。
 4. `RenderHardwareInterface::Texture`、`CommandList`、`ReadbackBuffer` を作り、ヘッドレスのクリアのテストを通す（下の 3）。
-5. `RenderHardwareInterface::GetLoadedAgilitySdkVersion` と、Runtime.exe の `AgilitySdkExports.cpp` を作る（下の 4）。テストの exe にも同じ書き出しを置く（`Tests/Runtime.Tests/AgilitySdkExports.cpp`）。
+5. `RenderHardwareInterface::GetLoadedAgilitySdkVersion` と、Runtime.exe の `AgilitySdkExports.cpp` を作る（下の 4）。テストの exe にも同じ書き出しを置く（`Tests/Runtime.Tests/AgilitySdkExports.cpp`。テストの exe は `d3d12.h` を読めるので、`D3D12_SDK_VERSION` と `static_assert` で 620 を確かめる）。
 6. `Core/Window` と `RenderHardwareInterface::SwapChain` を作り、Runtime.exe の `main` で毎フレームのクリアと Present を行う。
-7. `RunTests.bat` の「L1 Runtime.exe starts and exits with code 0」を `Runtime.exe --frames 3 --debug-layer` に変え、ログに SDK の版と Debug Layer の数が出ることを確かめる。
+7. `RunTests.bat` の「L1 Runtime.exe starts and exits with code 0」を `Runtime.exe --frames 3 --debug-layer` に変え（行の名前は「L1 Runtime.exe draws 3 frames with no Debug Layer errors or warnings」）、ログに SDK の版と Debug Layer の数が出ることを確かめる。
 
 ### テストコード（`Tests/Runtime.Tests/RenderHardwareInterface/`）
 
