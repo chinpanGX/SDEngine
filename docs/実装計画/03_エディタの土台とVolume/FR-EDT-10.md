@@ -99,7 +99,7 @@ public void HierarchySceneViewAndInspectorSeeTheSameSelection()
     var selection = new SelectionService();
     var hierarchy = new HierarchyViewModel(document, selection);
     var picks = new ScenePickHandler(selection, connected: () => true);
-    var inspector = new InspectorViewModel(document, selection, TestSchemas.Basic);
+    var inspector = new InspectorViewModel(document, selection, new UndoStack(), TestSchemas.Basic);   // FR-INS-01 のコンストラクタの形
 
     hierarchy.Click(ids[1], ClickModifiers.None);                             // Hierarchy で選ぶ
     Assert.Equal(ids[1], inspector.TargetId);
@@ -130,3 +130,4 @@ public void HierarchySceneViewAndInspectorSeeTheSameSelection()
 1. 選択の変更は Undo に積まない（選択はドキュメントではない。21 3.4 節）。
 2. 主の選択（`Primary`）は、最後に選んだもの（足したもの）にする。主が外れたら、残りの最後のものにする。
 3. `SelectionService` は FR-INS-01 で最小の形（`Set`、`Selected`、`Primary`、`Changed`）を作り、この要件で広げる（D-PH-17）。FR-EDT-10 より前の要件は最小の形の `Set` だけを使い、ランタイムへの選択の送信（`SelectionSync`）はこの要件で作る。
+4. `InspectorViewModel` のコンストラクタ（2026-11-23）: FR-INS-01 の `(SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema)` にそろえた。`TargetId` も FR-INS-01 で作る。

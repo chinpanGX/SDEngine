@@ -41,9 +41,9 @@
 | Volume Profile の保存と読み込み | FR-VOL-02 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-02.md) | 未着手 |
 | Volume の Inspector | FR-INS-06 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-06.md) | 未着手 |
 | テスト用ダミーオーバーライド | FR-VOL-03 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-03.md) | 未着手 |
-| ECS から RenderGraph への描画データ受け渡し | FR-ECS-04 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-04.md) | 未着手 |
 | Project のフォルダツリーとアセット一覧 | FR-PRJ-01 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-01.md) | 未着手 |
 | GUID と .meta | FR-PRJ-05 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-05.md) | 未着手 |
+| ECS から RenderGraph への描画データ受け渡し | FR-ECS-04 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-04.md) | 未着手 |
 | シーン全体送信と差分同期 | FR-EDT-14 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-14.md) | 未着手 |
 | 時間の一時停止とコマ送り | FR-TIME-01 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-01.md) | 未着手 |
 | 再生と停止 | FR-TIME-02 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-02.md) | 未着手 |

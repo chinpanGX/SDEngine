@@ -23,13 +23,13 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `Inspector/Fields/*.cs` | `BoolFieldViewModel`、`IntFieldViewModel`、`FloatFieldViewModel`、`EnumFieldViewModel`、`VectorFieldViewModel`、`ColorFieldViewModel`、`StringFieldViewModel` | 型ごとの部品。FR-EDT-02 の `FieldViewModel`（名前、ラベル、表示するか、使えるか）を土台にし、型ごとの値の扱いを足す。float と int は `min`、`max` に丸め、`range` があればスライダー（`IsSlider`）、`step` はドラッグと矢印の刻み、`unit` は値の右に出す。enum は型情報の enum の値の一覧。Vector は 2〜4 の要素（X、Y、Z、W）。Color は `hdr` と `showAlpha`。丸めはエディタが行う。`tooltip` はラベルに出す。それぞれに `PropertyDrawerAttribute`（FR-EDT-11）で `ftype` を付け、`InspectorViewModelBuilder` が型ごとに選ぶ |
-| Editor.Core | `Inspector/Fields/HeaderRowViewModel.cs` | `HeaderRowViewModel` | `meta.header` の見出しの行（Unity の Header と同じ）。`InspectorViewModelBuilder`（FR-EDT-02）が、`header` を持つフィールドの前に入れる |
-| Editor.Core | `Inspector/InspectorViewModelBuilder.cs`（FR-EDT-02 で作るものに足す） | — | `hideInInspector` のフィールドは行を作らない。`ftype` が `ref` のフィールド（アセット参照 `{"kind":"asset"}` とエンティティ参照 `{"kind":"entity"}`）は、この要件では行を作らない（下の注）。`visibleIf` / `enabledIf` の評価は FR-EDT-02 の `FieldCondition` を使い、値が変わるたびに同じコンポーネントの全行を計算し直す |
+| Editor.Core | `Inspector/Fields/*.cs` | `BoolFieldViewModel`、`IntFieldViewModel`、`FloatFieldViewModel`、`EnumFieldViewModel`、`VectorFieldViewModel`、`ColorFieldViewModel`、`StringFieldViewModel` | 型ごとの部品。FR-INS-02 の `FieldRowViewModel`（実装済みの FR-EDT-02 の `FieldViewModel` を包む行。名前、ラベル、表示するか、使えるか）の派生にし、型ごとの値の扱いを足す。`FieldViewModel` は `sealed` のまま継がず、値の読み書きは包んだ `FieldViewModel` の `Value` と `SetValue` を通す（確定は `SetFieldsCommand`）。float と int は `min`、`max` に丸め、`range` があればスライダー（`IsSlider`）、`step` はドラッグと矢印の刻み、`unit` は値の右に出す。enum は型情報の enum の値の一覧。Vector は 2〜4 の要素（X、Y、Z、W）。Color は `hdr` と `showAlpha`。丸めはエディタが行う。`tooltip` はラベルに出す。それぞれに `PropertyDrawerAttribute`（FR-EDT-11）で `ftype` を付け、`InspectorViewModelBuilder` が型ごとに選ぶ |
+| Editor.Core | `Inspector/Fields/HeaderRowViewModel.cs` | `HeaderRowViewModel`（FR-INS-02 の `InspectorRowViewModel` の派生） | `meta.header` の見出しの行（Unity の Header と同じ）。`Text`（= `Label`）。`ComponentInspectorViewModel.Rows`（FR-INS-02）の、`header` を持つフィールドの行の前に入れる。実装済みの `Fields`（`IReadOnlyList<FieldViewModel>`）には入れない |
+| Editor.Core | `Inspector/InspectorViewModelBuilder.cs`（FR-EDT-02 で作ったものに足す） | `ComponentInspectorViewModel.Rows`、`Field<T>(name)` | `Rows`（FR-INS-02）の作り方を広げる: `ftype` から型ごとの部品を選び、見出しの行を入れ、`hideInInspector` のフィールドは行を作らない。`ftype` が `ref` のフィールド（アセット参照 `{"kind":"asset"}` とエンティティ参照 `{"kind":"entity"}`）と `list` は、この要件では行を作らない（下の注。FR-INS-07 で作る）。`Field<T>(name)` は、その名前の行を型ごとの部品として返す（FR-INS-05 のテストが使う。実装済みの `Field(name)` は `FieldViewModel` を返すまま残す）。`visibleIf` / `enabledIf` の評価は実装済みの `FieldViewModel.IsVisible` / `IsEnabled`（FR-EDT-02 の `FieldCondition`）を行が読む |
 | Editor | `Inspector/FieldTemplates.xaml` | — | 型ごとの DataTemplate。スライダーのドラッグは、離したときに Undo 1 回（D-EDT-10。FR-EDT-08 の `UndoTransaction`） |
 | テスト | FR-EDT-02 の `SchemaWriterTests` | — | 受け入れ条件 2。登録された全コンポーネントで、`T{}` を JSON にした値と `schema.json` の既定値が一致する（FR-EDT-02 の受け入れ条件 3 と同じテスト）。新しくは作らず、この要件の証拠にも使う。FR-INS-05 で足すコンポーネントも、このテストに自動で入る |
 
-- 型情報の C# の読み込み（`SchemaDocument`、`ComponentSchema`、`FieldSchema`、`FieldCondition`）と、行の ViewModel の組み立て（`InspectorViewModelBuilder`）は FR-EDT-02 で作る。分け目は FR-EDT-02 の作業の計画のとおり（FR-EDT-02 が行の ViewModel まで、FR-INS-03 が型ごとの部品と画面）。
+- 型情報の C# の読み込み（`SchemaDocument`、`ComponentSchema`、`FieldSchema`、`FieldCondition`）と、フィールドの ViewModel の組み立て（`InspectorViewModelBuilder`、`FieldViewModel`）は FR-EDT-02 で作ってある（実装済み・検証済み）。FR-INS-02 が画面の行（`Rows`、`FieldRowViewModel`）を足し、FR-INS-03 が型ごとの部品（`FieldRowViewModel` の派生）と見出しの行と画面を足す。実装済みのクラスの形（`FieldViewModel` の `sealed`、`Fields` の型）は変えない。
 - コンポーネントのデータは汎用の入れ物（`ComponentData`。D-ECS-08、FR-ECS-06）。部品は、フィールド名で入れ物を読み書きし、確定を `SetFieldsCommand`（FR-EDT-08）にする。
 
 ### 手順
@@ -77,12 +77,13 @@ public class FieldViewModelTests
     [Fact]   // 5
     public void Header_meta_adds_a_heading_row_and_hidden_fields_get_no_row()
     {
-        var rows = InspectorViewModelBuilder.Build(SchemaFixtures.Component("""
+        var component = InspectorViewModelBuilder.Build(SchemaFixtures.Component("""
             [{"name":"a","ftype":"float","default":0,"meta":{"header":"Emission"}},
-             {"name":"b","ftype":"float","default":0,"meta":{"hideInInspector":true}}]"""), SchemaFixtures.EmptyData).Fields;
-        Assert.Collection(rows,
+             {"name":"b","ftype":"float","default":0,"meta":{"hideInInspector":true}}]"""), SchemaFixtures.EmptyData);
+        Assert.Collection(component.Rows,
             row => Assert.Equal("Emission", Assert.IsType<HeaderRowViewModel>(row).Text),
-            row => Assert.Equal("a", Assert.IsAssignableFrom<FieldViewModel>(row).Name));
+            row => Assert.Equal("a", Assert.IsType<FloatFieldViewModel>(row).Name));
+        Assert.Equal(["a", "b"], component.Fields.Select(field => field.Name));   // 実装済みの Fields は全フィールドのまま
     }
 
     [Fact]   // 6
@@ -113,3 +114,4 @@ public class FieldViewModelTests
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. エンティティ参照（`{"kind":"entity"}`）の欄は、FR-PRJ-05 と FR-INS-07 のあとに、アセット参照と一緒に作る（エンティティ参照を最初に使う Orbit Camera の Target は、再生中のカメラ（FR-PLAY-03）で足すため）。この要件では、`ref` のフィールドは行を作らない。
+2. 行の形（2026-11-23。実装済みのコードに合わせた）: 実装済みの `FieldViewModel` は `sealed`、`ComponentInspectorViewModel.Fields` は `IReadOnlyList<FieldViewModel>`（FR-EDT-02。検証済み）。作り直さず、型ごとの部品は FR-INS-02 の `FieldRowViewModel`（`FieldViewModel` を包む）の派生にし、見出しの行と合わせて `Rows`（`InspectorRowViewModel` の並び）に並べる。`FieldFixture.Create` は型情報の 1 フィールドから `FieldRowViewModel` を返す（中で `InspectorViewModelBuilder.Build` を使う）。

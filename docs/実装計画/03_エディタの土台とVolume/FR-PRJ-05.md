@@ -23,12 +23,12 @@
 | Editor.Core | `Assets/AssetGuid.cs` | `SDEngine.Editor.Core.Assets.AssetGuid` | 128bit の GUID と 32 桁の表記の変換。エンティティの GUID とは別の表で扱う（D-CNV-07） |
 | Editor.Core | `Assets/MetaFile.cs` | `MetaFile` | `.meta` の読み書き（VYaml。D-ENG-15）。`fileFormatVersion: 2`、`guid`、インポータの欄（`TextureImporter`、`ModelImporter`（glTF、FBX、VRM）、`DefaultImporter`（Scene）、`NativeFormatImporter`（VolumeProfile、Material、RenderPipelineAsset。`mainObjectFileID` を持つ）。D-ENG-59、[02_規約](../../仕様書/基盤/02_規約.md)）、サブアセットの表 |
 | Editor.Core | `Assets/AssetDatabase.cs` | `AssetDatabase` | `Assets/` を走査して GUID とパスの表を作る。`.meta` が無いファイルには新しい GUID で作り、GUID が重なったら後から見つけた方に振り直して Console に警告を出す。移動とリネームの API（`Move`、`Rename`）で `.meta` も一緒に動かす |
-| Editor.Core | シーンと Profile の読み込み | パスの参照を GUID に直す | パスで保存した参照（Volume の Profile、Profile の Texture のパラメータ、Mesh Renderer のメッシュとマテリアル）を、読み込むときに GUID に置き換える（D-VOL-11）。シーンの保存と読み込み（FR-EDT-09）で、参照を持つ型（Volume、Mesh Renderer、Profile のオーバーライド）の `serializedVersion` の移行の 1 段に移す（D-ENG-59 (E)） |
+| Editor.Core | シーンと Profile の読み込み | パスの参照を GUID に直す | パスで保存した参照（Volume の Profile、Profile の Texture のパラメータ）を、読み込むときに GUID に置き換える（D-VOL-11）。Mesh Filter のメッシュと Mesh Renderer のマテリアルは、初めから GUID で持つので対象にしない（FR-ECS-04、仮 ID D-ECS-10）。シーンの保存と読み込み（FR-EDT-09）で、参照を持つ型（Volume、Profile のオーバーライド）の `serializedVersion` の移行の 1 段に移す（D-ENG-59 (E)） |
 | Editor.Core | `Project/ProjectViewModel.cs`（FR-PRJ-01） | リネームと移動のコマンド | `BeginRename`（F2 か右クリック > Rename で、一覧の名前をその場で編集する状態にする）、`CommitRename`（Enter）、`CancelRename`（Esc）、`MoveTo(items, folder)`（フォルダツリーか一覧のフォルダへのドロップ）。`AssetDatabase` の `Rename` と `Move` を呼ぶ。行き先に同じ名前があるときは何もせず、Console に警告を出す。Undo の対象にしない（D-EDT-18） |
 | Editor | `Project/ProjectPanel.xaml(.cs)`（FR-PRJ-01） | F2、右クリック > Rename、フォルダへのドラッグ | 上のコマンドにつなぐ |
 | Asset | `AssetGuid.h/.cpp`、`MetaFile.h/.cpp` | `SDEngine::Asset::AssetGuid`、`ReadMetaFile()` | `.meta` を rapidyaml で読む。rapidyaml の例外はこの関数の中で捕まえて `Result` で返す（D-ENG-14） |
 | Asset | `AssetRegistry.h/.cpp` | `AssetRegistry` | 起動時に `.meta` をすべて読んで GUID からパスへの表を作る。`.meta` の無いアセットは表に載せず、警告をログに書く（ランタイムは `.meta` を書かない）。そのアセットを GUID で指す参照は「見つからない」として扱う。ファイル監視での反映はファイル監視とホットリロード（FR-PRJ-03）で足す |
-| Scene、Runtime.exe | Volume の Profile と Profile の Texture のパラメータ、Mesh Renderer の参照 | パスから GUID に替える | D-VOL-11 |
+| Scene、Runtime.exe | Volume の Profile と Profile の Texture のパラメータ | パスから GUID に替える | D-VOL-11。Mesh Filter と Mesh Renderer の参照は FR-ECS-04 が初めから GUID で作るので、ここでは替えない（仮 ID D-ECS-10） |
 | Editor.Tests | `Assets/AssetDatabaseTests.cs`、`Assets/MetaFileTests.cs`、`Project/ProjectRenameMoveTests.cs` | xUnit | 受け入れ条件 1〜3、`.meta` が無いとき、GUID が重なったとき、画面のリネームと移動のコマンド |
 | Runtime.Tests | `Asset/MetaFileTests.cpp`、`Asset/AssetRegistryTests.cpp` | doctest | エディタと同じ見本の `.meta`（`Tests/Data/Meta/`。D-TST-09）を読む。走査し直したあとの表。`.meta` が無いアセット |
 
@@ -46,7 +46,7 @@
 ### 先に要るもの
 
 - Project のフォルダツリーとアセット一覧（FR-PRJ-01）
-- Volume Profile の保存と読み込み（FR-VOL-02）、Volume の Inspector（FR-INS-06。Profile の参照をパスから GUID に替える）、ECS から RenderGraph への描画データ受け渡し（FR-ECS-04。Mesh Renderer の参照）
+- Volume Profile の保存と読み込み（FR-VOL-02）、Volume の Inspector（FR-INS-06。Profile の参照をパスから GUID に替える）
 - glTF・テクスチャのインポータ（FR-PRJ-06。インポータの欄とサブアセットの表）、ログとシェーダエラーの Console 表示（FR-EDT-12）
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）

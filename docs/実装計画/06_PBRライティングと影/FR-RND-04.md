@@ -6,7 +6,7 @@
 | 仕様書 | [12_描画](../../仕様書/描画/12_描画.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2、§3.1 のパス表の 3）、[40_検証](../../仕様書/品質/40_検証.md) §3.8 の `test_shadows`、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) の S-03 の注（Shadow Type、Depth Bias、Normal Bias）と S-10 の Shadows の値、D-RND-05（CSM 4 分割、テクセルスナップ、PCF 5×5、Point / Spot のシャドウアトラス）、D-PH-18（Shadow Type は No Shadows / Soft Shadows）、Q-TOON-04（トゥーンは影を受ける）、置き場所（D-ENG-52、D-TST-09、D-ENG-59）、D-TST-11、D-TST-12、[coding-style](../../rules/coding-style.md) から作った。Light のコンポーネントの名前は「基本コンポーネントの Inspector 表示」（FR-INS-05）の作業の計画に合わせた（Shadow Type はそこで `shadows` として作ってある）。
+仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2、§3.1 のパス表の 3）、[40_検証](../../仕様書/品質/40_検証.md) §3.8 の `test_shadows`、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) の S-03 の注（Shadow Type、Depth Bias、Normal Bias）と S-10 の Shadows の値、D-RND-05（CSM 4 分割、テクセルスナップ、PCF 5×5、Point / Spot のシャドウアトラス）、D-PH-18（Shadow Type は No Shadows / Soft Shadows）、Q-TOON-04（トゥーンは影を受ける）、置き場所（D-ENG-52、D-TST-09、D-ENG-59）、D-TST-11、D-TST-12、[coding-style](../../rules/coding-style.md) から作った。Light のコンポーネントの名前は「基本コンポーネントの Inspector 表示」（FR-INS-05）の作業の計画に合わせた（Shadow Type はそこで `shadowType` として作ってある）。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -18,7 +18,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Scene | `Scene/Light.h`（足す） | `SDEngine::Scene::Light` | FR-INS-05 で作った Shadow Type（`shadows`。No Shadows / Soft Shadows）の下に、Depth Bias と Normal Bias を足す（S-03 の注）。Shadow Type が Soft Shadows のときだけ出す（`visibleIf`）。型情報の名前は Unity の Light のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)） |
+| Scene | `Scene/Light.h`（足す） | `SDEngine::Scene::Light` | FR-INS-05 で作った Shadow Type（`shadowType`。No Shadows / Soft Shadows）の下に、Depth Bias と Normal Bias を足す（S-03 の注）。Shadow Type が Soft Shadows のときだけ出す（`visibleIf`）。型情報の名前は Unity の Light のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)） |
 | RenderPipeline | `RenderPipeline/RenderScene.h`（足す） | `RenderLight::casts_shadows`、`depth_bias`、`normal_bias` | `RenderExtractSystem`（FR-ECS-04）が Light から写す |
 | RenderPipeline | `RenderPipeline/Shadows/ShadowSettings.h` | `SDEngine::RenderPipeline::ShadowSettings` | Max Distance（既定 150 m）、Cascade Count（既定 4）、Resolution（既定 2048）。S-10 の図の値を既定値にする。Render Pipeline Asset の Inspector（FR-INS-09）ができたら、そこから値を受け取る。それまではこの構造体の既定値を使う |
 | RenderPipeline | `RenderPipeline/Shadows/CascadedShadowMap.h/.cpp` | `SDEngine::RenderPipeline::ComputeCascadeSplits()`、`ComputeCascadeProjection()`、`CascadedShadowSetup` | Directional の分割の範囲（対数と均等を半分ずつ混ぜる。λ = 0.5）と、分割ごとのライトの正射影を求める。分割の視錐台を囲む球で正射影の大きさを決め、射影の原点をシャドウマップのテクセルの単位にスナップして、カメラが動いても影が揺れないようにする（D-RND-05）。GPU を使わない |
@@ -98,7 +98,7 @@ TEST_CASE("shadow settings default to the S-10 values")
 | `test_shadows` の画像テスト | ヘッドレス実行（FR-TST-01）で描き、候補（`Tests/Images/test_shadows.png`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。GPU-Based Validation を有効にする（`--gpu-validation`） | `Build/test-results.txt`、`Tests/Images/manifest.json` の候補の行 |
 | （補助）テクセルスナップ | `CascadeSplitTests`（L1） | `Build/test-results.txt` の該当行 |
 | （補助）アトラスの割り当て | `ShadowAtlasTests`（L1） | `Build/test-results.txt` の該当行 |
-| （D-TST-12）前のテストシーンの候補画像 | 扱い (1)（切れる）: Shadows のスタブを本物に替えるので、前のテストシーン（`test_furnace`、`test_clustered_lights` など）のライトは Shadow Type を No Shadows にして保存し、候補画像を変えない（FR-INS-05 の Light の `shadows` の既定は No Shadows なので、既定のままのシーンは変わらない） | `Build/test-results.txt` の L2 の行（前のシーンが候補のまま PASS） |
+| （D-TST-12）前のテストシーンの候補画像 | 扱い (1)（切れる）: Shadows のスタブを本物に替えるので、前のテストシーン（`test_furnace`、`test_clustered_lights` など）のライトは Shadow Type を No Shadows にして保存し、候補画像を変えない（FR-INS-05 の Light の `shadowType` の既定は No Shadows なので、既定のままのシーンは変わらない） | `Build/test-results.txt` の L2 の行（前のシーンが候補のまま PASS） |
 | （共通）Debug Layer、ヒープ確保 | エラーと警告が 0（NFR-02）。毎フレームのヒープ確保 0（NFR-11。`--count-allocations`） | `Build/test-log.txt`、`Build/test-results.txt` |
 
 ### 先に要るもの

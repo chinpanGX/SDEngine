@@ -28,7 +28,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 | Editor.Core | `Debugger/RenderGraphSnapshotModel.cs` | `SDEngine.Editor.Core.Debugger.RenderGraphSnapshotModel` | スナップショットの JSON（`passes`、`resources`、`accesses` の 3 つの配列。FR-RG-06 の決めたことの 2）を読む。`Parse(string json)` |
 | Editor.Core | `Debugger/RenderGraphViewerViewModel.cs` | `SDEngine.Editor.Core.Debugger.RenderGraphViewerViewModel` | `Apply(RenderGraphSnapshotModel)`、`Passes`（パスの行）、`Resources`（リソースの行）、`Cell(resource, pass)`（読み書き: なし / R / W / RW）、`ShowCulled`（初めは ON。S-07 の図のとおり）、`PassFilter`（パス名に絞り込みの文字を含むパスを、大文字と小文字を区別せずに残す）、`SelectedPass`、`IsLive`。`IsLive` が変わったら `LiveChanged` を出す（`SetRenderGraphLive` の送信につなぐのは FR-RG-06） |
 | Editor.Core | `Debugger/RenderGraphViewerViewModel.cs`（同上） | `RenderGraphPassRow` | `Name`、`IsCulled`、`Kind`（種類）、`Queue`、`Reads`、`Writes`。選んだときの詳細（S-07 の Selected pass）に使う |
-| テスト用データ | `Tests/Data/Debugger/render_graph_snapshot.json` | — | 手で書く（D-TST-09）。FR-RG-06 のテストのグラフと同じ形（GBuffer → Lighting → Output と、出力を使わない Unused）で、カリングされたパスと読み書きの 3 種類（R、W、RW）を入れる。FR-RG-06 で C++ のテストの出力に置き換え、以後は手で直さない |
+| テスト用データ | `Tests/Data/Debugger/render_graph_snapshot.json` | — | 手で書く（D-TST-09）。FR-RG-06 のテストのグラフと同じ形（GBuffer → Lighting → Output と、出力を使わない Unused。リソース名は `GBufferAlbedo`、`LightingResult`、`Output`。FR-RG-06 の決めたことの 5）で、カリングされたパスと読み書きの 3 種類（R、W、RW。JSON では `"R"`、`"W"`、`"RW"`）を入れる。FR-RG-06 で C++ のテストの出力に置き換え、以後は手で直さない |
 | Editor.Core | `Debugger/RenderGraphResourceRow.cs` | `RenderGraphResourceRow` | `Name`、パスごとの読み書き、生存区間（最初に書くパスから最後に読むパスまで。S-07 の注） |
 | Editor.Core | `Debugger/DebugWidgetViewModelFactory.cs`（足す） | `RenderGraphMatrix` の種類 | FR-DBG-01 の組み立てで、`RenderGraphMatrix` のウィジェットからこの ViewModel を作る |
 | Editor | `Debugger/RenderGraphViewer.xaml` | — | S-07 の行列（行がリソース、列がパス）、`[Filter passes]`、`[x] Show culled`、Live / Paused、下の段に選んだパスの詳細 |
@@ -61,7 +61,7 @@ public class RenderGraphViewerViewModelTests
         var viewer = FromSharedSnapshot();
         var expected = RenderGraphFixture.ExpectedFrom("Debugger/render_graph_snapshot.json");
         Assert.Equal(expected.PassNames, viewer.Passes.Select(pass => pass.Name));
-        Assert.Equal(expected.Access("GBuffer0", "Lighting"), viewer.Cell("GBuffer0", "Lighting"));   // R / W / RW
+        Assert.Equal(expected.Access("GBufferAlbedo", "Lighting"), viewer.Cell("GBufferAlbedo", "Lighting"));   // R / W / RW
     }
 
     [Fact]   // 2
@@ -116,6 +116,12 @@ public void Viewer_shows_as_many_rows_and_the_same_pass_names_as_the_runtime_gra
 | 2. Live / Paused、Show culled、絞り込み | 上の 2〜4（この要件の番で、手で書いたデータで確かめ、FR-RG-06 の番でもう一度回す） | 同上 |
 | 3. 行数とパス名（UI 自動化） | 上の 5（FlaUI。GPU と Debug Layer を有効にしたランタイムとつなぐ。D-TST-10。GPU が無いときは理由付きの SKIP。L2。FR-RG-06 の番で、FR-RG-06 の受け入れ条件 3 と一緒に確かめる。D-PH-16） | `Build/test-results.txt` の UI 自動化の行。SKIP のときは理由の行 |
 
+### 先に要るもの
+
+- 「Rendering Debugger の登録の仕組み」（FR-DBG-01。03）: `SDENGINE_DEBUG_PANEL`、ウィジェットの組み立て。
+- 「Render Graph のパス登録」（FR-RG-01）と「不要パスのカリング」（FR-RG-03）（02）: `RenderGraphPanel` を RenderGraph に置くため、カリングされたパスの表示のため。
+- 「Render Graph 情報のデバッガ連携」（FR-RG-06）とは互いに依存する組（D-PH-16）。表ですぐ後ろにあり、受け入れ条件 1 と 3 は FR-RG-06 の番で一緒に確かめる。
+
 ### 実装で確かめること
 
 - 行列の表示（WPF の DataGrid か、自前の Grid か）で、パスが数十、リソースが数十になっても固まらないか。
@@ -127,3 +133,4 @@ public void Viewer_shows_as_many_rows_and_the_same_pass_names_as_the_runtime_gra
 2. 絞り込みは、パス名に絞り込みの文字を含むものを、大文字と小文字を区別せずに残す。
 3. Show culled の初めの値は、S-07 の図のとおり ON。
 4. FR-RG-06 との順番は D-PH-16 で決める: C# の受け手の側と手で書いた共有データはこの要件で作り、FR-RG-06 が C++ の出力と送信を作ってデータを置き換える。受け入れ条件 1 と 3 は、FR-RG-06 の番で一緒に確かめる。
+5. （2026-11-23）共有のテスト用データのリソース名は、FR-RG-06 のテストのグラフと同じ `GBufferAlbedo`、`LightingResult`、`Output` にそろえる（前のテストの `GBuffer0` は取りやめた）。

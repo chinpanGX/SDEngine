@@ -20,7 +20,8 @@ Gizmos メニューには、Grid と Icons に加えて Volume の項目を置�
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs`（変える） | `ShowGrid`、`ShowIcons`、`ShowVolume`、`ToggleGridCommand`、`ToggleIconsCommand`、`ToggleVolumeCommand` | Gizmos メニューの 3 つの切り替え。既定はすべてオン（Unity と同じ。Volume は D-EDT-22）。変わったら `SetViewOptions{viewId, gizmos{grid, icons, volume}}` を送る（最新が勝つ。カメラ速度（FR-SV-03）、描画モード（FR-SV-08）、スナップ（FR-PLC-04）も同じメッセージに載るので、今の値をすべて載せて送る）。つなぎ直したら今の値を送り直す。値はエディタを閉じると忘れる（起動のたびに既定値） |
+| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs`（変える） | `ShowGrid`、`ShowIcons`、`ShowVolume`、`ToggleGridCommand`、`ToggleIconsCommand`、`ToggleVolumeCommand` | Gizmos メニューの 3 つの切り替え。既定はすべてオン（Unity と同じ。Volume は D-EDT-22）。変わったら `SceneViewOptions`（FR-SV-03 の `SceneView/SceneViewOptions.cs`） の `Gizmos` を変える。送るのは `SceneViewOptions` で、今の値をすべて載せた `SetViewOptions{viewId, cameraSpeed, gizmos{grid, icons, volume}, …}` を送る（最新が勝つ。つなぎ直したら送り直す）。値はエディタを閉じると忘れる（起動のたびに既定値） |
+| Editor.Core、EditorLink | `SceneView/SceneViewOptions.cs`、`Runtime/EditorLink/Protocol/Messages.h`（足す） | `Gizmos`、構造体 `ViewGizmos{grid, icons, volume}` | `SceneViewOptions` と `SetViewOptions` の本文に `gizmos` を足し（FR-EDT-03 で型情報に足した `struct`）、生成物を書き直す |
 | Editor | `SceneView/SceneViewToolbar.xaml`（変える） | `Gizmos v` のドロップダウン | チェックの付く 3 項目（Grid、Icons、Volume。D-EDT-22）。AutomationId を付ける |
 | EditorLink | `Runtime/EditorLink/ViewOptions.h/.cpp` | `SDEngine::EditorLink::ViewOptions` | `SetViewOptions` のグリッド、アイコン、Volume の値を持つ。`ViewHost` が持ち、毎フレーム FR-SV-02 の `GridRenderer` と `IconRenderer` に渡す（オフなら描かない。アイコンがオフのときは ID バッファ（FR-SV-04）にもアイコンを描かない）。Volume の値は FR-SV-07 の `VolumeGizmoRenderer` が見る（D-EDT-22） |
 
@@ -30,7 +31,7 @@ Gizmos メニューには、Grid と Icons に加えて Volume の項目を置�
 
 ### 手順
 
-1. `SceneViewToolbarViewModel` のテスト（下の 1〜4）を先に書き、作る。
+1. `SceneViewOptions` と `SetViewOptions` に `gizmos` を足す。`SceneViewToolbarViewModel` のテスト（下の 1〜4）を先に書き、作る。
 2. ツールバーに Gizmos のドロップダウンを置く。
 3. ランタイムの `ViewOptions` で `SetViewOptions` の値を受けて持ち、`GridRenderer` と `IconRenderer` に渡す（C++ の単体テストは下の 5）。
 4. `Tests\RunTests.bat` を Debug と Release で通す。
@@ -44,7 +45,7 @@ public sealed class GizmosMenuTests
     [Fact]
     public void GridAndIconsAreOnByDefault()  // 1
     {
-        var toolbar = new SceneViewToolbarViewModel(viewId: 0, new FakeRuntimeChannel(connected: true));
+        var toolbar = new SceneViewToolbarViewModel(new SceneViewOptions(viewId: 0, new FakeRuntimeChannel(connected: true)));
         Assert.True(toolbar.ShowGrid);
         Assert.True(toolbar.ShowIcons);
         Assert.True(toolbar.ShowVolume);   // D-EDT-22
@@ -54,7 +55,7 @@ public sealed class GizmosMenuTests
     public void ToggleVolumeSendsSetViewOptionsWithTheNewValue()  // 6（D-EDT-22）
     {
         var channel = new FakeRuntimeChannel(connected: true);
-        var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel);
+        var toolbar = new SceneViewToolbarViewModel(new SceneViewOptions(viewId: 0, channel));
         toolbar.ToggleVolumeCommand.Execute(null);
         Assert.False(channel.LastSent<SetViewOptions>().Gizmos.Volume);
         Assert.True(channel.LastSent<SetViewOptions>().Gizmos.Grid);
@@ -64,7 +65,7 @@ public sealed class GizmosMenuTests
     public void ToggleGridSendsSetViewOptionsWithTheNewValue()  // 2
     {
         var channel = new FakeRuntimeChannel(connected: true);
-        var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel);
+        var toolbar = new SceneViewToolbarViewModel(new SceneViewOptions(viewId: 0, channel));
         toolbar.ToggleGridCommand.Execute(null);
         Assert.False(toolbar.ShowGrid);
         Assert.False(channel.LastSent<SetViewOptions>().Gizmos.Grid);
@@ -74,7 +75,7 @@ public sealed class GizmosMenuTests
     public void ToggleIconsKeepsTheGridAndTheCameraSpeed()  // 3
     {
         var channel = new FakeRuntimeChannel(connected: true);
-        var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel) { CameraSpeed = 3 };
+        var toolbar = new SceneViewToolbarViewModel(new SceneViewOptions(viewId: 0, channel)) { CameraSpeed = 3 };
         toolbar.ToggleIconsCommand.Execute(null);
         var sent = channel.LastSent<SetViewOptions>();
         Assert.True(sent.Gizmos.Grid);
@@ -85,7 +86,7 @@ public sealed class GizmosMenuTests
     public void ValuesAreSentAgainAfterReconnecting()  // 4
     {
         var channel = new FakeRuntimeChannel(connected: false);
-        var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel);
+        var toolbar = new SceneViewToolbarViewModel(new SceneViewOptions(viewId: 0, channel));
         toolbar.ToggleGridCommand.Execute(null);                  // 止まっているあいだに切り替える
         Assert.Empty(channel.Sent<SetViewOptions>());
         channel.RaiseConnected();
@@ -129,3 +130,7 @@ TEST_CASE("SetViewOptions updates the grid, icon and volume flags of the view")
 
 1. グリッドとアイコンの表示の既定値は、両方オン（Unity と同じ）。Volume の項目（D-EDT-22）も既定は有効。
 2. エディタを閉じて開き直したときに、切り替えを覚えない（起動のたびに既定値。Preferences は作らない。D-SCOPE-11）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `SetViewOptions` は FR-SV-03 の `SceneViewOptions` だけが送り、いつも今の値をすべて載せる。この要件は `gizmos` を足し、ツールバーは `SceneViewOptions` の値を変えるだけにする（FR-SV-03、FR-PLC-04 と同じ形）。

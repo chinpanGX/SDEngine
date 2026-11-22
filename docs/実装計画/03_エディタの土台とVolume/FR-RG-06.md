@@ -20,8 +20,9 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderGraph | `RenderGraph/RenderGraphSnapshot.h/.cpp` | `SDEngine::RenderGraph::RenderGraphSnapshot`、`PassInfo`、`ResourceInfo`、`AccessInfo` | グラフの情報: パス（名前、実行順、キュー、カリングの有無）、リソース（名前、生存区間の最初と最後のパス）、アクセス（パス、リソース、R / W / RW）（11_RenderGraph §2 の FR-RG-06 の本文の 6 つ） |
-| RenderGraph | `RenderGraph/RenderGraph.h/.cpp`（足す） | `CaptureSnapshot()`、`GetStructureHash()` | コンパイルのあとに、カリングされたパスも含めてスナップショットを作る（D-DBG-04: カリングされたパスも表示できる）。`GetStructureHash()` はパスとアクセスの並びから毎フレーム求める値で、ヒープを確保しない（D-ENG-37） |
+| RenderGraph | `RenderGraph/RenderGraphSnapshot.h/.cpp` | `SDEngine::RenderGraph::RenderGraphSnapshot`、`PassInfo`、`ResourceInfo`、`AccessInfo`、`AccessKind` | グラフの情報: パス（名前、実行順、キュー、カリングの有無）、リソース（名前、生存区間の最初と最後のパス）、アクセス（パス、リソース、`AccessKind`）（11_RenderGraph §2 の FR-RG-06 の本文の 6 つ）。`AccessKind` は表示用の `enum class`（`Read`、`Write`、`ReadWrite`）で、02 の FR-RG-02 の `Access`（`ShaderRead`、`RenderTarget`、`DepthRead` など。バリアに使う使い方）とは別の型。1 つのパスが同じリソースに `Read` だけなら `Read`、`Write` だけなら `Write`、両方を宣言したときと、`Access::UnorderedAccess` で書いたときは `ReadWrite` にする |
+| RenderGraph | `RenderGraph/QueueType.h` | `SDEngine::RenderGraph::QueueType` | `enum class`。今は `Graphics` だけ（02 にキューの型は無いので、ここで足す）。すべてのパスは `Graphics`。`Compute` は Async Compute（FR-RG-08）で足す |
+| RenderGraph | `RenderGraph/RenderGraph.h/.cpp`（足す） | `CaptureSnapshot()`、`GetStructureHash()` | コンパイル（`Compile()`。CPU だけ。FR-RG-01）のあとに、カリングされたパスも含めてスナップショットを作る（D-DBG-04: カリングされたパスも表示できる）。リソースの名前は、FR-RG-01 の `Create(name, desc)` と `ImportTexture(name, desc)` で付けた名前（D-ENG-69）。生存区間は FR-RG-04 の `ComputeLifetimes()` の結果。`GetStructureHash()` はパスとアクセスの並びから毎フレーム求める値で、ヒープを確保しない（D-ENG-37） |
 | RenderGraph | `RenderGraph/RenderGraphSnapshotJson.h/.cpp` | `SDEngine::RenderGraph::ToJson(const RenderGraphSnapshot&)` | `RenderGraphSnapshot` のイベントの本文にする JSON。`passes`、`resources`、`accesses` の 3 つの配列だけを持つ（下の「決めたこと」の 2） |
 | EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `RenderGraphSnapshot`（evt）、`SetRenderGraphLive`（cmd） | notes C §3.4、§3.6 の名前。送るのは、グラフの構成が変わったときと Paused にしたとき（Q-DBG-02） |
 | EditorLink | `Runtime/EditorLink/EditorSession.cpp`（足す） | — | 毎フレーム `GetStructureHash()` を前のフレームと比べ、変わったときだけ `CaptureSnapshot()` して送る。`SetRenderGraphLive` で Paused にしたときも 1 回送る。送ったときに、パス名の並びをログに 1 行書く（UI 自動化で使う） |
@@ -47,10 +48,12 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 // Tests/Runtime.Tests/RenderGraph/RenderGraphSnapshotTests.cpp（受け入れ条件 1）
 TEST_CASE("the snapshot lists passes, resources, accesses, lifetimes, culling and queues")
 {
-    auto device = CreateTestDevice();
-    SDEngine::RenderGraph::RenderGraph graph(**device);
-    BuildThreePassGraphWithUnusedPass(graph);  // GBuffer → Lighting → Output と、出力を使わない Unused
-    REQUIRE(graph.Compile().has_value());
+    SDEngine::RenderGraph::RenderGraph graph;  // デバイスを使わない（02 の FR-RG-01 の決めたこと）
+    // GBuffer → Lighting → Output と、出力を使わない Unused。GBuffer が GBufferAlbedo を Create して Write、
+    // Lighting が GBufferAlbedo を Read し、LightingResult を Create して Write、
+    // Output が LightingResult を Read と Write（UnorderedAccess）で使い、ImportTexture("Output", 記述子) に Write（根）
+    BuildThreePassGraphWithUnusedPass(graph);
+    graph.Compile();
 
     const auto snapshot = graph.CaptureSnapshot();
     REQUIRE(snapshot.passes.size() == 4);
@@ -60,7 +63,9 @@ TEST_CASE("the snapshot lists passes, resources, accesses, lifetimes, culling an
     const auto& albedo = FindResource(snapshot, "GBufferAlbedo");
     CHECK(albedo.first_pass == "GBuffer");
     CHECK(albedo.last_pass == "Lighting");
-    CHECK(FindAccess(snapshot, "Lighting", "GBufferAlbedo") == SDEngine::RenderGraph::Access::Read);
+    CHECK(FindAccess(snapshot, "Lighting", "GBufferAlbedo") == SDEngine::RenderGraph::AccessKind::Read);
+    CHECK(FindAccess(snapshot, "GBuffer", "GBufferAlbedo") == SDEngine::RenderGraph::AccessKind::Write);
+    CHECK(FindAccess(snapshot, "Output", "LightingResult") == SDEngine::RenderGraph::AccessKind::ReadWrite);
 }
 
 TEST_CASE("the snapshot JSON has only passes, resources and accesses and equals the shared test data")
@@ -98,7 +103,7 @@ public void Rows_MatchPassesOfTheRenderGraphOutput()
 | 1. 出力内容の CPU テスト | `RenderGraphSnapshotTests` | doctest の結果（`Build/test-log.txt`） |
 | 2. ViewModel の行数とパス名 | `RenderGraphViewerViewModelTests` | xUnit の結果（`Build/test-log.txt`） |
 | 3. 画面に出ること（UI 自動化） | Render Graph Viewer（FR-DBG-04）の `RenderGraphViewerTests` を、この要件の送信で回す（GPU と Debug Layer を有効にしたランタイム。D-TST-10） | `Build/test-results.txt` の UI 自動化の行。GPU が無いときは理由付きの SKIP の行 |
-| Debug Layer のエラーと警告が 0 | テストの `GetDebugMessageCount() == 0`（グラフを実行するテスト） | doctest の結果 |
+| Debug Layer のエラーと警告が 0 | 手順 6 の Runtime.exe（`--debug-layer`）。スナップショットのテストはデバイスを使わない | `Build/test-results.txt` の UI 自動化の行と `Build/test-log.txt` |
 | （規約）警告 0 | `RunTests.bat` の L0 | `Build/test-results.txt` |
 
 ### 実装で確かめること
@@ -111,3 +116,6 @@ public void Rows_MatchPassesOfTheRenderGraphOutput()
 
 1. 受け入れ条件 3（UI 自動化）は、Render Graph Viewer（FR-DBG-04）と互いに依存する組として（D-PH-16）、この要件の番で、FR-DBG-04 の UI 自動化のテストを実際のランタイムの出力で回して、FR-DBG-04 の受け入れ条件 3 と一緒に確かめる（おすすめの「後で確かめる」は取りやめた）。
 2. スナップショットの JSON は、仕様書の 6 つ（パス、リソース、アクセスの種類、生存区間、カリングの有無、キュー）だけを、`passes`、`resources`、`accesses` の 3 つの配列で持つ。リソースの形式や大きさは入れず、FR-DBG-04 の詳細の表示で足りないものはそのときに足す。
+3. （2026-11-23）アクセスの種類（R / W / RW）は、02 の `Access`（バリアのための使い方）とは別の表示用の `AccessKind`（`Read`、`Write`、`ReadWrite`）にし、`Access` から求める（表の規則）。JSON には `"R"`、`"W"`、`"RW"` の文字で書く。
+4. （2026-11-23）キューの型 `QueueType` は 02 に無いので、この要件で `Graphics` だけの形で足す（`Compute` は FR-RG-08）。
+5. （2026-11-23）スナップショットのテストは、02 の形（デバイスを持たない `RenderGraph`、`Compile()` は値を返さない）に合わせ、デバイスを使わない CPU テストにする。共有のテスト用データのリソース名は `GBufferAlbedo`、`LightingResult`（Render Graph Viewer FR-DBG-04 のテストも同じ名前を使う）。

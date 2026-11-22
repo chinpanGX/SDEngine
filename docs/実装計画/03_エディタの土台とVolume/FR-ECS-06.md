@@ -19,7 +19,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 | Editor.Core | `Data/EntityId.cs` | `EntityId` | エディタが発番する 128bit の GUID（U-04）。表記はハイフンなし小文字 16 進 32 桁（02_規約 §3.3）。`NewId()` は `Guid.NewGuid()` から作る |
 | Editor.Core | `Data/ComponentData.cs` | `ComponentData` | 汎用の入れ物: 型の名前と、項目名から値（`JsonNode`。メッセージと型情報の既定値と同じ形）への表（D-ECS-08）。`CreateDefault(schema, typeName)` は型情報の既定値で埋める。`Validate(schema)` は型情報で検証する。コンポーネントごとの C# のクラスは作らない |
 | Editor.Core | `Data/TransformView.cs`、`Data/EntityInfoView.cs` | `TransformView`、`EntityInfoView` | 手書きの型付きの窓口は、この 2 つだけ（Transform と EntityInfo。20_ECS §3.3）。中身は `ComponentData` を読み書きする |
-| Editor.Core | `Data/EntityData.cs`、`Data/SceneDocument.cs` | `EntityData`、`SceneDocument` | エンティティ（ID、親、兄弟の順、コンポーネントの並び）とシーン（根の並び）。編集用の正のデータ（D-EDT-03） |
+| Editor.Core | `Data/EntityData.cs`、`Data/SceneDocument.cs` | `EntityData`、`SDEngine.Editor.Core.Data.SceneDocument` | エンティティ（ID、親、兄弟の順、コンポーネントの並び）とシーン（根の並び）。編集用の正のデータ（D-EDT-03）。`SceneDocument` はエディタで 1 つだけのクラスで、シーンの保存と読み込み（FR-EDT-09）が同じファイルに保存先と保存の操作を足す（別の `Scene/SceneDocument.cs` は作らない）。この要件で、`FilePath`（無ければ null）、`DisplayName`（ファイル名から拡張子を除いたもの。無ければ `Untitled`）、`IsDirty`（変更の通知のたびに真。`MarkSaved()` で偽）を持つ |
+| Editor.Core | `Data/SceneDocument.cs`（上と同じ）、`Data/SceneChange.cs` | 変更の API と `Changed` イベント | 変更は `SceneDocument` の API だけで行う: `CreateEntity(id, parent, index, components)`、`DestroyEntity(id)`（子孫も）、`Reparent(id, parent, index)`、`AddComponent(id, data)`、`RemoveComponent(id, typeName)`、`SetFields(id, typeName, IReadOnlyList<(string Path, JsonNode? Value)>)`、`ReplaceAll(entities)`（読み込みと全体の読み直し）。1 回の呼び出しのあとに `event EventHandler<SceneChangedEventArgs> Changed` を 1 回出す。`SceneChangedEventArgs.Changes` は `SceneChange` の並び（`EntityCreated(Id, Parent, Index)`、`EntityDestroyed(Id)`（消えた子孫も 1 件ずつ）、`EntityReparented(Id, OldParent, NewParent, Index)`、`ComponentAdded(Id, TypeName)`、`ComponentRemoved(Id, TypeName)`、`FieldsChanged(Id, TypeName, Paths)`、`DocumentReplaced`）。受け手は、ランタイムへの送信（FR-EDT-03 の `EditCommandBuilder`）、Hierarchy（FR-HIE-01、FR-HIE-05）、選択の整理（FR-EDT-10）、Inspector。Undo のコマンド（FR-EDT-08）もこの API で変える |
 | Editor.Core | `Data/SceneYaml.cs` | `SceneYaml.Write()`、`SceneYaml.Read()` | シーンのファイル（YAML）の読み書き（VYaml。D-ENG-15、D-ENG-59）。形は下の「シーンのファイルの形」。版はドキュメントごとの `serializedVersion`（D-ENG-59 (E)）。すべてのフィールドを明示して書く（X-18）。無くなったフィールドと未知のコンポーネントは保持して書き戻す（21 3.4 節） |
 | Editor.Core | `Sync/Hash64.cs` | `Hash64` | C++ の `SDEngine::Hash64()`、`Mix64()`（FR-EDT-02）と同じ手順の C# 版。コンポーネントの fileID（エンティティの GUID の 16 バイトに型名の UTF-8 をつないだものの hash64。D-ENG-59 (B)、D-ENG-61 (5)）を作るので、この要件で作る（D-PH-17）。digest（FR-EDT-14）も使う |
 | Scene | `Scene/EntityInfo.h` | `SDEngine::Scene::EntityInfo` | 名前、有効、Tag、Layer、Static（20_ECS §3.3「手書きの窓口」）。`SDENGINE_COMPONENT` で登録する。ファイルでは GameObject のドキュメントに書く（下の「シーンのファイルの形」）。Static は GameObject の `m_StaticEditorFlags`（D-ENG-61 (6)） |
@@ -76,7 +77,7 @@ Transform:
 
 ### 手順
 
-1. C# の `EntityId`、`ComponentData`、`EntityData`、`SceneDocument` を作る。型情報で既定値を埋め、検証するテストを先に書く（下の 2）。
+1. C# の `EntityId`、`ComponentData`、`EntityData`、`SceneDocument`（変更の API と `Changed`）を作る。変更の API ごとに `Changed` が 1 回出て、`Changes` の中身が正しいテスト（`Tests/Editor.Tests/Data/SceneDocumentChangedTests.cs`）を先に書く。型情報で既定値を埋め、検証するテストを先に書く（下の 2）。
 2. `TransformView`、`EntityInfoView` を作る。
 3. C# の `Hash64` を作り、FR-EDT-02 の共有のテスト用データ（`Tests/Data/Protocol/hash64_vectors.json`）で C++ と同じ値になるテストを書く（下の 4）。
 4. `SceneYaml` を作り、見本のシーン（親子 3 段、Transform と EntityInfo とテスト用のコンポーネント）を書き、置いてある期待値のファイル（`Tests/Scenes/ecs06_three_levels.scene`）と一致するテストを書く（下の 3）。
@@ -162,3 +163,8 @@ TEST_CASE("a scene document with an old serializedVersion is an error in the run
 ### 決めたこと（2026-11-22。D-ENG-62）
 
 - エンティティ参照（GameObject の fileID、無参照は `{fileID: 0}`、`m_Father` と `m_Children` は Transform の fileID）、float（最短の 10 進表記）、Static の値（入は `4294967295`、切は `0`）、エンティティの順（根から深さ優先、親が先、兄弟は Hierarchy の並び順）は Unity と同じにした（上の「シーンのファイルの形」）。利用者の回答（2026-11-22）:「全部おすすめでいいよ」。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `SceneDocument` はこの要件の `Data/SceneDocument.cs`（`SDEngine.Editor.Core.Data`）の 1 つにする。FR-EDT-09 は同じクラスに保存の操作を足し、`Scene/SceneDocument.cs` は作らない。シーン名（`DisplayName`）と未保存（`IsDirty`）はこの要件で持つので、Hierarchy のシーンの行（FR-HIE-01）は FR-EDT-09 を待たない。
+2. 変更の通知は `SceneDocument.Changed`（1 回の API の呼び出しにつき 1 回、`SceneChange` の並び）にする。ランタイムへの送信、Hierarchy、選択の整理、Inspector、Undo の確かめ（FR-EDT-08）は、どれもこの通知を受ける。送信先の偽物は FR-EDT-05 の `FakeRuntimeChannel` にする（`FakeChangeSink` は作らない）。

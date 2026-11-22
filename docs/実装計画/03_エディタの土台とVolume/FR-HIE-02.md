@@ -84,10 +84,11 @@ public sealed class HierarchyDropTests
     [Fact]
     public void MoveIsSentAsReparentAndManyAsOneBatch()  // 5
     {
-        var sink = new FakeChangeSink();                       // FR-EDT-03 の送信先の偽物
-        var (document, ids) = TestScenes.Tree("Root(A,B,C)", sink);
+        var channel = new FakeRuntimeChannel(connected: true);   // FR-EDT-05 の送信先の偽物
+        var (document, ids) = TestScenes.Tree("Root(A,B,C)");
+        using var builder = new EditCommandBuilder(document, channel);  // FR-EDT-03。SceneDocument.Changed（FR-ECS-06）を受けて送る
         new HierarchyDrop(document, new UndoStack()).Drop([ids["A"], ids["B"]], ids["C"], DropPosition.Inside);
-        Assert.Single(sink.Sent<Batch>());
+        Assert.Single(channel.Sent<Batch>());
     }
 
     [Fact]

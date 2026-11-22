@@ -22,8 +22,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderGraph | `RenderGraph/PassTimings.h/.cpp` | `SDEngine::RenderGraph::PassTimingAverager` | FR-RG-05 で読み戻した 1 フレームのタイムスタンプ（パスごとの開始と終了、フレームの最初と最後）を受け取り、パスごとに直近 60 フレームの平均を出す。パスの集まりが変わったとき（グラフを組み直したとき）だけ入れ物を作り直し、同じグラフを回している間は確保しない（D-ENG-37） |
-| RenderGraph | 同上 | `PassTiming`（構造体） | `name`、`average_milliseconds`、`is_culled`。カリングされたパスは時間を持たない |
+| RenderGraph | `RenderGraph/PassTimingAverager.h/.cpp` | `SDEngine::RenderGraph::PassTimingAverager` | FR-RG-05 の `GpuTimer` が読み戻した 1 フレームの値（`GetPassTimings()` のパスごとの時間と、`GetFrameMilliseconds()` のフレームの最初と最後のタイムスタンプの差。`GetTimingsFrame()` が新しくなったときだけ）を受け取り、パスごとに直近 60 フレームの平均を出す。パスの集まりが変わったとき（グラフを組み直したとき）だけ入れ物を作り直し、同じグラフを回している間は確保しない（D-ENG-37） |
+| RenderGraph | 同上 | `PassTimingAverage`（構造体） | `name`、`average_milliseconds`、`is_culled`。カリングされたパスは時間を持たない。FR-RG-05 の `PassTiming`（1 フレームのパスの名前と時間）と同じ名前空間にあるので、別の名前にする |
 | RenderGraph | 同上 | `SDEngine::RenderGraph::JudgePassTimings(result, adapter_name)` | (a)(b) と基準機の判定。結果は `Pass`、`Fail`、`Skip` と理由。判定を関数に分け、doctest で答えの分かっている値から確かめる |
 | RenderGraph | `RenderGraph/RenderGraphPanel.cpp`（FR-DBG-04 で作ったものに足す） | `RenderGraphPanel` | パスごとの GPU 時間（60 フレームの平均）の表（`Table`）と合計（S-07 の Pass timings）を足す。値は `PassTimingAverager` から書く |
 | Runtime.exe | `Runtime/Runtime/CommandLine.cpp`、`main.cpp`（変える） | `--pass-timings <出力>`、`--resolution <幅>x<高さ>` | FR-TST-01 のヘッドレス実行に足す引数（下の注）。`--pass-timings` を受けたら、`--frames` のうち最後の 60 フレームの平均を `PassTimingAverager` で出し、パスごとの平均、合計、フレームの差、比、アダプタ名、`JudgePassTimings` の結果を JSON に書く |
@@ -86,7 +86,7 @@ TEST_CASE("JudgePassTimings checks (a), (b) and the reference GPU")             
 ```
 
 - テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
-- ±10% を守れないときは、閾値を変えずに要件を保留にして数値を報告する（直すか最適化するかは利用者が決める。U-03-2、[development-rules](../../development-rules.md) §2.2）。
+- ±10% を守れないときは、閾値を変えない（[development-rules](../../development-rules.md) §2.2）。パスの時間は、FR-RG-05 の決めたことのとおり、そのパスの前のバリアを含めて測る（バリアの時間が合計から漏れないため）。それでも越えたら、ずれの中身（パスの間の空き、Present の前のバリア）を `Build/test-log.txt` に記録し、状態を「実装済み・未検証」のままにして、依存しない次の要件へ進む（[development-rules](../../development-rules.md) §2 の表の「同じ失敗が 3 回続いた」と同じ扱い。U-03-2）。
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -97,6 +97,14 @@ TEST_CASE("JudgePassTimings checks (a), (b) and the reference GPU")             
 | 3. 基準機でないときは SKIP | 上の 3 の Skip の分かれ道と、4 の `[SKIP]` の行。`RunTests.bat` が SKIP を PASS と別に数えて出す | `Build/test-results.txt` の SKIP の行と理由 |
 | 平均の計算 | `PassTimingTests` の 1、2 | `Build/test-log.txt` |
 
+### 先に要るもの
+
+- 「パスごとの PIX マーカーとタイムスタンプ」（FR-RG-05。02）: パスごとの時間と、フレームの最初と最後のタイムスタンプ（`GpuTimer`）。
+- 「glTF メッシュの簡易描画」（FR-RHI-06。02）: `test_sponza`、`Tools/GetSponza.ps1`、Sponza が無いときの SKIP。
+- 「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）: ヘッドレス実行と `RunTests.bat` の L2。
+- 「ECS から RenderGraph への描画データ受け渡し」（FR-ECS-04。03）: `test_sponza` を Render Graph のパスで描く経路。
+- 「Render Graph Viewer」（FR-DBG-04。03）: 時間の表を足す `RenderGraphPanel`。
+
 ### 実装で確かめること
 
 - 1080p の描画先を、ウィンドウ無しで作って描けるか（FR-TST-01 のヘッドレスの描画先と同じ作り）。
@@ -106,3 +114,5 @@ TEST_CASE("JudgePassTimings checks (a), (b) and the reference GPU")             
 
 1. 判定は、ヘッドレス実行の CLI（FR-TST-01）にパスごとの時間を書き出す引数を足し、`RunTests.bat` が結果を読む形（案 B）。受け入れ条件の「ヘッドレス実行」と、`test_sponza` を CLI で開く形にそろう。引数は `--pass-timings <出力>` と `--resolution <幅>x<高さ>`（仕様書の一覧に足す。上の注）。
 2. `test_sponza` は、FR-RHI-06 の経路の Sponza を Render Graph のパスで描いたものを判定し、パスが増えるまとまりごとに測り直す。D-PH-14 で描画データの受け渡し（FR-ECS-04）がこの要件より前になり、Render Graph のパスで描かれるので、保留にしない。
+3. （2026-11-23）平均の結果の構造体は `PassTimingAverage`、ファイルは `PassTimingAverager.h/.cpp` にする（FR-RG-05 の `PassTiming` と名前がぶつかるため）。「フレームの最初と最後のタイムスタンプの差」は、FR-RG-05 の `GpuTimer::GetFrameMilliseconds()`（フレームの最初と最後に書くタイムスタンプ）を使う。
+4. （2026-11-23。利用者の判断を待たずに決めた）±10% を守れないときの扱いは、利用者に聞かずに、上の注のとおり閾値を変えずに記録し、「実装済み・未検証」のまま次へ進む。前に書いた「直すか最適化するかは利用者が決める」は取りやめた。

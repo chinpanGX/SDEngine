@@ -16,10 +16,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Core | `Core/Math.h`（02 で作っていなければ、ここで要る分を作る） | `SDEngine::Float3`、`Quaternion`、`Matrix4x4` と変換（型の名前は 02 の FR-RHI-06 の `Core/Math.h` に合わせる） | DirectXMath のラッパ（02_規約 §3.1）。行ベクトル（`v * M`）、ワールド行列は `S * R * T` |
-| Scene | `Scene/Transform.h/.cpp` | `SDEngine::Scene::Transform` | 位置、回転（クォータニオン）、拡大のローカルの値。名前は Unity と同じ（D-CNV-06）。メンバ名は `local_position`、`local_rotation`、`local_scale` で、型情報の名前は Unity のシリアライズ名から `m_` を除いた `localPosition`、`localRotation`、`localScale`（D-ENG-61 (7)）、ファイルの名前は `m_LocalPosition`、`m_LocalRotation`、`m_LocalScale`（D-ENG-59 (C)）。`SDENGINE_COMPONENT` で登録する。エディタは手書きの型付きの窓口で触る（20_ECS §3.3「手書きの窓口」） |
-| Scene | `Scene/Hierarchy.h/.cpp` | `SDEngine::Scene::Parent`、`Children` | Q-ECS-05 の形: 親を指す `Parent` と、並び順を持つ子のリスト `Children`。`runtimeOnly` として登録し、型情報（`schema.json`）には出さない（親子と並び順は命令と全体送りで運ぶ。notes C §3.3）。`Scene::SetParent(child, parent, index)` は `Result<void, SceneError>`（親子が輪になるときは `SceneError::HierarchyCycle`）。`DestroyEntity` は子孫も消す（notes C §3.3 の `DestroyEntity`） |
-| Scene | `Scene/LocalToWorld.h` | `SDEngine::Scene::LocalToWorld` | ワールド行列。ランタイム専用のコンポーネント（Q-ECS-02。`runtimeOnly`） |
+| Scene | `Scene/TransformMath.h/.cpp` | `SDEngine::Scene::ComposeLocalMatrix()`、`MultiplyMatrices()` | Transform の計算に要る分だけを、DirectXMath で Scene の中に書く（02_規約 §3.1。行ベクトル `v * M`、ワールド行列は `S * R * T`）。入力は ValueTypes.h の `Vector3` と `Quaternion`（FR-ECS-05）、出力は `DirectX::XMFLOAT4X4`。`Core/Math.h` は作らない（下の注） |
+| Scene | `Scene/Transform.h/.cpp` | `SDEngine::Scene::Transform` | 位置、回転（クォータニオン）、拡大のローカルの値。型は ValueTypes.h の `Vector3`、`Quaternion`（型情報が扱う値の型。FR-ECS-05）。名前は Unity と同じ（D-CNV-06）。メンバ名は `local_position`、`local_rotation`、`local_scale` で、型情報の名前は Unity のシリアライズ名から `m_` を除いた `localPosition`、`localRotation`、`localScale`（D-ENG-61 (7)）、ファイルの名前は `m_LocalPosition`、`m_LocalRotation`、`m_LocalScale`（D-ENG-59 (C)）。`SDENGINE_COMPONENT` で登録する。エディタは手書きの型付きの窓口で触る（20_ECS §3.3「手書きの窓口」） |
+| Scene | `Scene/Hierarchy.h/.cpp` | `SDEngine::Scene::Parent`、`Children` | Q-ECS-05 の形: 親を指す `Parent` と、並び順を持つ子のリスト `Children`。`runtime_only` として登録し、型情報（`schema.json`）には出さない（親子と並び順は命令と全体送りで運ぶ。notes C §3.3）。`Scene::SetParent(child, parent, index)` は `Result<void, SceneError>`（親子が輪になるときは `SceneError::HierarchyCycle`）。`DestroyEntity` は子孫も消す（notes C §3.3 の `DestroyEntity`） |
+| Scene | `Scene/LocalToWorld.h` | `SDEngine::Scene::LocalToWorld` | ワールド行列（`DirectX::XMFLOAT4X4`。行ベクトルの並び）。ランタイム専用のコンポーネント（Q-ECS-02。`runtime_only`） |
 | Scene | `Scene/TransformSystem.h/.cpp` | `SDEngine::Scene::UpdateTransforms(Scene&)` | 親から順にワールド行列を計算する。子のワールド行列 = 子のローカル行列 × 親のワールド行列（行ベクトル）。根から深さ優先で、`Children` の順に回る。走査の作業用のスタックはメンバに持って使い回す（D-ENG-37） |
 
 - システムとしての登録（Simulation の段階。D-ECS-06 の例）は、システムの自己登録（FR-ECS-03）で行う。動く時の区別は「常に」（停止中の編集も画面に出すため。D-ECS-09）。この要件では関数として作り、テストから直接呼ぶ。
@@ -28,8 +28,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 
 ### 手順
 
-1. `Core/Math.h` が無ければ、Transform の計算に要る分（`Float3`、`Quaternion`、`Matrix4x4`、`ComposeWorld(scale, rotation, position)`、掛け算、逆行列は要らない）を作る。DirectXMath のヘッダは Core の `pch.h` に入れる。 FR-ECS-05 が `Core/Reflection/ValueTypes.h` に項目の値の型（`Vector3`、`Quaternion` など）を作っているので、`Math.h` の型と名前がぶつからないようにする（同じ名前空間に同じ名前を 2 つ作らない）。
-2. `Transform`、`Parent`、`Children`、`LocalToWorld` を作り、`SetParent` と子孫の削除のテストを先に書く（下の 1、2）。`Parent`、`Children`、`LocalToWorld` は `runtimeOnly` で登録する。
+1. `Scene/TransformMath` に、Transform の計算に要る分（`ComposeLocalMatrix(scale, rotation, position)`、掛け算。逆行列は要らない）を DirectXMath で作る。DirectXMath のヘッダは Scene の `pch.h` に入れる。数学の型は新しく作らない（`Float3`、`Matrix4x4` は 02 の FR-RHI-06 が `Core/Math.h` に作る。値の型は ValueTypes.h の `Vector3`、`Quaternion`）。
+2. `Transform`、`Parent`、`Children`、`LocalToWorld` を作り、`SetParent` と子孫の削除のテストを先に書く（下の 1、2）。`Parent`、`Children`、`LocalToWorld` は `runtime_only` で登録する。
 3. `UpdateTransforms` を作り、ワールド行列のテストを通す（下の 3）。期待値は、テストの中で double で計算する（DirectXMath を使わない参照の式）。
 
 ### テストコード（`Tests/Runtime.Tests/Scene/`）
@@ -63,7 +63,7 @@ TEST_CASE("Parent and Children are runtime only and are not written to the schem
         CAPTURE(name);
         const auto info = SDEngine::TypeRegistry::Get().FindComponent(name);
         REQUIRE(info.has_value());
-        CHECK(info->get().runtimeOnly);
+        CHECK(info->get().runtime_only);   // FR-ECS-05 の ComponentTypeInfo のメンバ名
     }
 }
 
@@ -103,7 +103,7 @@ TEST_CASE("moving a parent updates the world matrix of the child in the same upd
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. ワールド行列が ≤ 1e-5 | `TransformSystemTests`（入力の位置は 10 m 以内） | doctest の結果（`Build/test-log.txt`） |
-| 親子と並び順の扱い | `HierarchyTests`（`runtimeOnly` の登録を含む） | doctest の結果 |
+| 親子と並び順の扱い | `HierarchyTests`（`runtime_only` の登録を含む） | doctest の結果 |
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
 
 ### 実装で確かめること
@@ -111,6 +111,17 @@ TEST_CASE("moving a parent updates the world matrix of the child in the same upd
 - DirectXMath の `XMMatrixAffineTransformation` などと、テストの double の参照の式で、クォータニオンの向き（左手系）が一致するか。食い違ったら、02_規約 §3.1 の向きを正にして、ラッパの側を直す。
 - 数百エンティティ（Q-PLC-06）で `UpdateTransforms` がヒープを確保しないこと（NFR-11 のテストができたら、そこで確かめる）。
 
+### 先に要るもの
+
+- エンティティとコンポーネントの構造（FR-ECS-01）、コンポーネントの型情報（Reflection）登録（FR-ECS-05）。どちらも同じまとまりで実装済み
+- 02 の要件には頼らない。`Core/Math.h`（02 の glTF メッシュの簡易描画 FR-RHI-06 が作る）は使わず、作りもしない（2 つの worktree で同じ新しいファイルを作ると、マージでぶつかるため。D-ENV-15）
+
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 - `Parent` と `Children` は型情報（`schema.json`）に出さない（`runtimeOnly` と同じ扱い）。シーンのファイル（YAML）では、Transform の `m_Father` と `m_Children` で書く（D-ENG-59 (B)）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. 数学の型: `Core/Math.h` は 02 の FR-RHI-06 だけが作る。この要件は Scene の中の `TransformMath` で DirectXMath を直接使い、ワールド行列は `DirectX::XMFLOAT4X4` で持つ。Transform の値は ValueTypes.h の `Vector3` と `Quaternion` で持つ（`SDEngine::Float3` と `SDEngine::Quaternion` の 2 つ目は作らない）。`Matrix4x4` への移し替えは、描画データの取り出し（FR-ECS-04）で行う。
+2. 親子が輪になる失敗 `SceneError::HierarchyCycle` は、ack の `rejected` の `HierarchyCycle` に対応する（FR-EDT-03、21 3.4 節。仮 ID D-EDT-24）。
+3. テストの `runtimeOnly` は、実装済みのメンバ名 `runtime_only` にそろえた。

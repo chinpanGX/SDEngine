@@ -23,7 +23,7 @@ Editor.Core、Editor、Editor.Tests の中は、エディタの機能ごとの�
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Editor.Core | `Selection/SelectionService.cs`（最小の形。上の順番） | `SDEngine.Editor.Core.Selection.SelectionService` | 選ばれている `EntityId` の並びと主の選択。`Set(ids, primary)`、`Selected`、`Primary`、`Changed`（中身が変わったときだけ 1 回）。FR-EDT-10 がこの上に足す |
-| Editor.Core | `Inspector/InspectorViewModel.cs` | `SDEngine.Editor.Core.Inspector.InspectorViewModel` | 選択を見て中身を切り替える。1 つ: `Header` とコンポーネントの一覧（FR-INS-02）。2 つ以上: `IsMultiSelection` が true、`MultiSelectionMessage` に上の文（N は選んだ数）、`Header` は null、`Components` は空。0 個: 何も出さない |
+| Editor.Core | `Inspector/InspectorViewModel.cs` | `SDEngine.Editor.Core.Inspector.InspectorViewModel` | コンストラクタは `InspectorViewModel(SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema)`（`schema` は FR-EDT-02 の `SchemaDocument`。コンポーネントの一覧を `InspectorViewModelBuilder` で作るのに使う）。`TargetId`（1 つ選んでいるときのエンティティ。それ以外は null。FR-EDT-10 のテストが使う）。選択を見て中身を切り替える。1 つ: `Header` とコンポーネントの一覧（FR-INS-02）。2 つ以上: `IsMultiSelection` が true、`MultiSelectionMessage` に上の文（N は選んだ数）、`Header` は null、`Components` は空。0 個: 何も出さない |
 | Editor.Core | `Inspector/EntityHeaderViewModel.cs` | `EntityHeaderViewModel` | EntityInfo の窓口 `EntityInfoView`（FR-ECS-06）を通して `IsActive`、`Name`、`IsStatic`、`Tag`、`Layer` を読み書きする。変更はすべて Undo のコマンド（FR-EDT-08 の `SetFieldsCommand` を `UndoStack` で実行）で行い、ランタイムへの送信は FR-EDT-03 の経路に任せる。名前はテキストの確定（Enter かフォーカスが外れたとき）で Undo 1 回（Q-EDT-12） |
 | Editor.Core | `Inspector/TagLayerDefaults.cs` | `TagLayerDefaults` | 固定の一覧（D-SCOPE-13、Q-PLC-04）。Tag: Untagged、Respawn、Finish、EditorOnly、MainCamera、Player、GameController。Layer: 0 Default、1 TransparentFX、2 Ignore Raycast、4 Water、5 UI（ほかは空き）。`NamedLayers` は名前のある 5 つだけ。LayerMask の選び方（Nothing、Everything、Layer ごとのチェック）でも同じ表を使う |
 | Editor | `Inspector/InspectorPanel.xaml(.cs)` | `InspectorPanel` | ヘッダの部品（Active のチェック、名前の欄、Static のチェック、Tag と Layer のコンボ）。Layer のコンボには名前のある 5 つだけを出す（Unity と同じ）。2 つ以上のときは文だけを出す。パネルは C# の属性で登録する（FR-EDT-11） |
@@ -50,13 +50,14 @@ public class InspectorHeaderTests
     [Fact]
     public void One_selected_entity_shows_the_header_fields()
     {
-        var (scene, selection, undo) = InspectorFixture.Create();
+        var (scene, selection, undo, schema) = InspectorFixture.Create();   // schema はリポジトリの schema.json
         var light = scene.CreateEntity("Directional Light");      // FR-ECS-06 のエディタのデータ
-        var inspector = new InspectorViewModel(scene, selection, undo);
+        var inspector = new InspectorViewModel(scene, selection, undo, schema);
 
         selection.Set([light.Id], light.Id);
 
         Assert.False(inspector.IsMultiSelection);
+        Assert.Equal(light.Id, inspector.TargetId);
         Assert.NotNull(inspector.Header);
         Assert.Equal("Directional Light", inspector.Header!.Name);
         Assert.True(inspector.Header.IsActive);
@@ -68,8 +69,8 @@ public class InspectorHeaderTests
     [Fact]
     public void Two_selected_entities_show_only_the_message()
     {
-        var (scene, selection, undo) = InspectorFixture.Create();
-        var inspector = new InspectorViewModel(scene, selection, undo);
+        var (scene, selection, undo, schema) = InspectorFixture.Create();   // schema はリポジトリの schema.json
+        var inspector = new InspectorViewModel(scene, selection, undo, schema);
 
         var a = scene.CreateEntity("A");
         selection.Set([a.Id, scene.CreateEntity("B").Id], a.Id);
@@ -83,9 +84,9 @@ public class InspectorHeaderTests
     [Fact]
     public void Renaming_is_one_undo_step_after_commit()
     {
-        var (scene, selection, undo) = InspectorFixture.Create();
+        var (scene, selection, undo, schema) = InspectorFixture.Create();   // schema はリポジトリの schema.json
         var entity = scene.CreateEntity("Cube");
-        var inspector = new InspectorViewModel(scene, selection, undo);
+        var inspector = new InspectorViewModel(scene, selection, undo, schema);
         selection.Set([entity.Id], entity.Id);
 
         inspector.Header!.EditName("Floor");   // 入力中は確定しない
@@ -108,9 +109,9 @@ public class InspectorHeaderTests
     [Fact]
     public void Layer_choices_are_only_the_five_named_layers()
     {
-        var (scene, selection, undo) = InspectorFixture.Create();
+        var (scene, selection, undo, schema) = InspectorFixture.Create();   // schema はリポジトリの schema.json
         var entity = scene.CreateEntity("Cube");
-        var inspector = new InspectorViewModel(scene, selection, undo);
+        var inspector = new InspectorViewModel(scene, selection, undo, schema);
         selection.Set([entity.Id], entity.Id);
 
         Assert.Equal(["Default", "TransparentFX", "Ignore Raycast", "Water", "UI"],
@@ -141,3 +142,4 @@ public class InspectorHeaderTests
 
 1. Editor.Core、Editor、Editor.Tests の中は機能ごとのフォルダ（`Undo/`、`Selection/`、`Data/`、`Schema/`、`Inspector/`、`Project/`、`Console/`、`SceneView/`、`Debugger/`、`Registration/` など）にし、名前空間（`SDEngine.Editor.Core.Inspector` など）とテストのフォルダもそろえる（D-ENG-52 の (6) と同じ）。
 2. Layer のコンボには、名前のある 5 つだけを出す（Unity と同じ）。
+3. `InspectorViewModel` のコンストラクタ（2026-11-23）: `(SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema)` にそろえる（FR-EDT-10 のテストも同じ形に直した）。実装済みのコード（impl/03）にはまだ `InspectorViewModel` が無く（FR-EDT-02 は `InspectorViewModelBuilder` まで）、合わせる先は無い。型情報は `SceneDocument` が持たない（FR-ECS-06 の `SceneYaml.Write(scene, schema)` と同じく別に渡す）ので、4 つ目の引数にする。

@@ -17,19 +17,20 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | RenderPipeline | `RenderPipeline/Debug/DrawMode.h` | `SDEngine::RenderPipeline::DrawMode`、`DebugViewMode` | `DrawMode` は `Shaded`、`Wireframe`、`ShadedWireframe`。`DebugViewMode` は `None`（ツールバーの表示は Lit）、`Albedo`、`Normal`。残りの項目は Material / Lighting のデバッグ表示（FR-DBG-07）で後ろに足す（値は振り直さない。D-ENG-62 (1)）。名前は URP の Rendering Debugger にそろえる |
-| RenderPipeline | `RenderPipeline/Debug/DebugViewSettings.h/.cpp` | `SDEngine::RenderPipeline::DebugViewSettings` | 今の描画モードとデバッグ表示。`SetDrawMode()`、`SetDebugViewMode()`、`GetRevision()`（変わるたびに増やす）。Scene View と Rendering Debugger のどちらから変えても、同じ値を書き換える（Q-DBG-04）。持ち方は「確認したいこと」の 2 |
+| RenderPipeline | `RenderPipeline/Debug/DebugViewSettings.h/.cpp` | `SDEngine::RenderPipeline::DebugViewSettings` | 今の描画モードとデバッグ表示。`SetDrawMode()`、`SetDebugViewMode()`、`GetRevision()`（変わるたびに増やす）。Scene View と Rendering Debugger のどちらから変えても、同じ値を書き換える（Q-DBG-04）。持ち方は「確認したいこと」の 1 |
 | RenderPipeline | `RenderPipeline/RenderView.h`（足す） | `RenderView::draw_mode`、`debug_view_mode` | `DeferredRenderer` が、ビューごとに今のモードを受け取る |
 | RenderPipeline | `RenderPipeline/Passes/DebugViewPass.h/.cpp` | `SDEngine::RenderPipeline::AddDebugViewPass()` | GBuffer から選んだ項目を、線形の値のまま `R16G16B16A16_FLOAT` のデバッグの描画先に書く。デバッグ表示は露出とトーンマップを通さない。Albedo は GBuffer0 の RGB（`_SRGB` の形式から読むので線形）、Normal はワールド空間の法線を n × 0.5 + 0.5 で色にする（URP の Rendering Debugger と同じ）。最後に出力（`R8G8B8A8_UNORM_SRGB`）へ写す |
 | RenderPipeline | `RenderPipeline/Passes/WireframePass.h/.cpp` | `SDEngine::RenderPipeline::AddWireframePass()` | PSO の塗りつぶしを線（`D3D12_FILL_MODE_WIREFRAME`）にして、三角形の辺を黒で描く。Wireframe では Scene View のクリア色の上に、Shaded Wireframe では Shaded の絵（トーンマップのあと）の上に重ねる |
 | RenderPipeline | `RenderPipeline/DeferredRenderer.cpp`（足す） | — | `draw_mode` が Wireframe のときは Shaded のパスを登録せず、クリアと `WireframePass` だけ。`debug_view_mode` が `None` 以外のときは、Deferred Lighting から Tonemap までの代わりに `DebugViewPass` を登録する（RenderGraph のカリング（FR-RG-03）で使わないパスが外れる形にする） |
 | RenderHardwareInterface | `RenderHardwareInterface/PipelineState.h/.cpp`（足す） | `GraphicsPipelineDesc::fill_mode` | 塗りつぶしと線 |
 | シェーダ | `Runtime/Shaders/DebugView.hlsl`、`Runtime/Shaders/Wireframe.hlsl` | `VSMain`、`PSMain` | 上の 2 つのパスのシェーダ。法線のデコードは `GBufferEncoding.hlsli`（FR-RND-01） |
-| EditorLink | `Runtime/EditorLink/ViewOptions.h/.cpp`（足す） | 描画モードとデバッグ表示の受け取り | エディタからの変更を受け、`DebugViewSettings` に入れる（D-ENG-52）。メッセージは「確認したいこと」の 1 |
-| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs`（足す） | `DrawModes`、`SelectedDrawMode`、`DebugViewModes`、`SelectedDebugViewMode` | ツールバーの Shaded と Debug の選択。選んだらランタイムへ送る。ランタイムから今の値が届いたら表示を直す（Q-DBG-04。Rendering Debugger から変えたとき） |
+| EditorLink、Editor.Core | `Runtime/EditorLink/Protocol/Messages.h`、`SceneView/SceneViewOptions.cs`（足す） | `SetViewOptions` の `renderMode`（`drawMode`、`debugViewMode`） | FR-SV-03 の `SceneViewOptions` と `SetViewOptions` の本文に、描画モードとデバッグ表示の値（`renderMode{drawMode, debugViewMode}`。FR-EDT-03 で型情報に足した `struct`）を足し、生成物を書き直す。送るのは `SceneViewOptions` だけで、いつも今の値をすべて載せて送る（FR-SV-03 の決めたこと（2026-11-23）の 1）。決めたこと 4 |
+| EditorLink | `Runtime/EditorLink/ViewOptions.h/.cpp`（足す） | 描画モードとデバッグ表示の受け取り | `SetViewOptions` の `renderMode` を受け、`DebugViewSettings` に入れる（D-ENG-52）。ほかの値と同じく、受けた本文で丸ごと置き換える |
+| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs`（足す） | `DrawModes`、`SelectedDrawMode`、`DebugViewModes`、`SelectedDebugViewMode` | ツールバーの Shaded と Debug の選択。選んだら `SceneViewOptions` の `RenderMode` を変える（送るのは `SceneViewOptions`）。ランタイムから今の値が届いたら表示を直す（Q-DBG-04。Rendering Debugger から変えたとき。届くメッセージは「確認したいこと」の 2） |
 | Editor | `SceneView/SceneViewToolbar.xaml`（足す） | Shaded と Debug のドロップダウン | WPF のツールバー（Q-VP-05）。AutomationId は `SceneView.Toolbar.DrawMode`、`SceneView.Toolbar.DebugView` |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/DebugViewTests.cpp` | — | Albedo、Normal、Wireframe の画素値を、sRGB に変える前の値で読み戻して判定する（doctest の GPU のテスト。D-TST-11） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/DebugViewSettingsTests.cpp` | — | 値を変えると `GetRevision()` が増えること、`DeferredRenderer` が `None` 以外のときに Tonemap を登録しないこと（`GetCompiledGraph()`。FR-RG-03） |
-| テスト | `Tests/Editor.Tests/SceneView/SceneViewToolbarViewModelTests.cs`（足す） | — | モードを変えるとメッセージが 1 件出ること、ランタイムから届いた値で選択が変わり、そのときはメッセージを送り返さないこと |
+| テスト | `Tests/Editor.Tests/SceneView/SceneViewToolbarViewModelTests.cs`（足す） | — | モードを変えると、今の値をすべて載せた `SetViewOptions` が 1 件出て、`renderMode` が選んだ値になること。ランタイムから届いた値で選択が変わり、そのときは送り返さないこと |
 | テストシーン | `Tests/Scenes/test_debug_view.scene` | — | モードごとの画像テストのシーン。既知の基底色の平面と、法線の向きが違う 3 面が見える箱、内蔵の Sphere（FR-PLC-03）。カメラは固定。マニフェストには、モードごとに `test_debug_view_<モード名>` の項目を足す |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
@@ -42,7 +43,7 @@
 2. `DebugViewPass` と `DebugView.hlsl`、`WireframePass` と `Wireframe.hlsl` を作り、`DeferredRenderer` でモードに合わせて登録する。
 3. `DebugViewTests` を書いて通す（下の 2〜4）。
 4. Runtime.exe に `--draw-mode` と `--debug-view` を足し、`test_debug_view.scene` をモードごとに描いて候補を作る。`RunTests.bat` の L2 の節が、マニフェストの項目ごとの引数で描けるようにする。
-5. エディタとランタイムのメッセージ（確認したいことの 1 で決めたもの）を足し、`EditorLink::ViewOptions` で受ける。
+5. `SceneViewOptions` と `SetViewOptions` の本文に `renderMode` を足し（決めたこと 4）、`EditorLink::ViewOptions` で受けて `DebugViewSettings` に入れる。
 6. `SceneViewToolbarViewModel` とツールバーのドロップダウンを作る。テストを先に書く（下の 5）。
 
 ### テストコード
@@ -76,16 +77,17 @@ TEST_CASE("wireframe draws the edges in black and leaves the interior at the cle
 [Fact]
 public void Selecting_a_debug_view_sends_one_message()
 {
-    var sender = new FakeRuntimeChannel();
-    var toolbar = new SceneViewToolbarViewModel(sender, viewId: 1);
+    var channel = new FakeRuntimeChannel(connected: true);
+    var toolbar = new SceneViewToolbarViewModel(new SceneViewOptions(viewId: 1, channel));  // FR-SV-03、FR-SV-06 と同じ形
     toolbar.SelectedDebugViewMode = DebugViewMode.Albedo;
-    Assert.Single(sender.Sent);  // メッセージの型は確認したいことの 1 で決める
+    var sent = Assert.Single(channel.Sent<SetViewOptions>());   // いつも全部の値を載せる（FR-SV-03）
+    Assert.Equal(DebugViewMode.Albedo, sent.RenderMode.DebugViewMode);
 }
 
 [Fact]
 public void A_value_from_the_runtime_updates_the_selection_without_echo()
 {
-    // ランタイムから Normal が届くと SelectedDebugViewMode が Normal になり、送ったメッセージは 0 件
+    // ランタイムから Normal が届くと SelectedDebugViewMode が Normal になり、送った SetViewOptions は 0 件（届くメッセージは確認したいことの 2）
 }
 ```
 
@@ -103,7 +105,7 @@ public void A_value_from_the_runtime_updates_the_selection_without_echo()
 ### 先に要るもの
 
 - Deferred 描画の骨格（FR-RND-01）、固定露出と暫定トーンマップ（FR-RND-02）
-- ランタイム画像の Scene View 表示（FR-SV-01）、Gizmos メニュー（FR-SV-06 の `ViewOptions` とツールバー）
+- ランタイム画像の Scene View 表示（FR-SV-01）、Scene View のカメラ操作（FR-SV-03 の `SceneViewOptions` と `SetViewOptions`）、Gizmos メニュー（FR-SV-06 の `ViewOptions` とツールバー）
 - ヘッドレス実行と画像比較 CLI（FR-TST-01）、パスのカリング（FR-RG-03）
 
 ### 実装で確かめること
@@ -114,11 +116,15 @@ public void A_value_from_the_runtime_updates_the_selection_without_echo()
 
 ### 確認したいこと
 
-1. 描画モードとデバッグ表示を、エディタとランタイムのあいだでどのメッセージで送るか。21_通信と同期 と D-EDT-16 に、このためのメッセージが無い。案は 2 つ: (a) Scene View の表示の設定の `SetViewOptions` に項目を足す（FR-SV-03、FR-SV-06 と同じ置き方）。(b) Material / Lighting のパネル（FR-DBG-07）のウィジェットを `DebugSetWidget` で書き換え、今の値は `DebugValues` で受ける（D-EDT-16 が Lighting の値に使った形）。Rendering Debugger で変えた値を Scene View のツールバーに返す向きも、どちらかで決まる。
-2. 設定を「ビューごと」に持つか、ランタイムに 1 つだけ持つか。Q-DBG-04 は「設定を共有する」とだけ書く。Scene View は複数のビューを持ちうる（`viewId`）が、Rendering Debugger は対象のカメラを選ぶ（S-07 の上の行）。Game View とヘッドレスの描画にデバッグ表示を掛けるかも決まっていない。
+1. 設定を「ビューごと」に持つか、ランタイムに 1 つだけ持つか。Q-DBG-04 は「設定を共有する」とだけ書く。Scene View は複数のビューを持ちうる（`viewId`）が、Rendering Debugger は対象のカメラを選ぶ（S-07 の上の行）。Game View とヘッドレスの描画にデバッグ表示を掛けるかも決まっていない。
+2. Rendering Debugger（FR-DBG-07）で変えた値を Scene View のツールバーに返す向きのメッセージ。決めたこと 4 の `SetViewOptions` はエディタからランタイムへの命令なので、返す向きは決まらない。ランタイムから今の `renderMode` を知らせるイベントを足すか、ツールバーが Rendering Debugger の `DebugValues` を見るか。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. デバッグ表示は露出とトーンマップを通さない。読み戻しは sRGB に変える前の値で比べる。
 2. Normal 表示は、ワールド空間の法線を n × 0.5 + 0.5 で色にする（URP の Rendering Debugger と同じ）。
 3. Wireframe の線は黒、背景は Scene View のクリア色。PSO の塗りつぶしを線にして描く。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-15）
+
+4. 描画モードとデバッグ表示を送るメッセージ（前の確認したいことの 1）: 案 (a)。FR-SV-03 の `SceneViewOptions` と `SetViewOptions`（いつも今の値をすべて載せて送る）に、`renderMode`（`drawMode` と `debugViewMode`）を足す。FR-SV-06 の `gizmos`、FR-PLC-04 の `snap` と同じ置き方。案 (b)（Material / Lighting のパネルのウィジェットを `DebugSetWidget` で書き換える形）は、このメッセージには使わない。

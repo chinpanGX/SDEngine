@@ -17,7 +17,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Scene | `Scene/System.h` | `SDEngine::Scene::ISystem`、`SystemContext` | システムの窓口。`Update(SystemContext&)`。`SystemContext` は `Scene&` と、その段階のフレームの時間（FR-TIME-03 で中身を決める。それまでは実際の経過時間とフレーム番号） |
+| Scene | `Scene/System.h` | `SDEngine::Scene::ISystem`、`SystemContext` | システムの窓口。`Update(SystemContext&)`。`SystemContext` は、そのフレームの `Scene&`（フレームごとに渡す。システムは `Scene&` を持ち続けない。FR-EDT-14 で全体送りのときに `Scene` を持ち替えるため）と、その段階のフレームの時間（FR-TIME-03 で中身を決める。それまでは実際の経過時間とフレーム番号） |
 | Scene | `Scene/SystemRegistry.h/.cpp` | `SDEngine::Scene::SystemDesc`、`SystemRunMode`、`SystemRegistry`、`SDENGINE_SYSTEM` | 自己登録のマクロ（D-ENV-09）。登録時に、名前、段階（`SDEngine::FrameTiming` の Initialization / Simulation / Presentation。D-ECS-06、FR-TASK-03 の型を使う）、前後の指定（`before`、`after` のシステム名。D-ECS-07）、動く時の区別（`SystemRunMode::Always`「常に」/ `PlayingOnly`「再生中だけ」。既定は `PlayingOnly`。D-ECS-09）、作る関数を書く |
 | Scene | `Scene/SystemSchedule.h/.cpp` | `SDEngine::Scene::SystemSchedule`、`BuildSchedule()`、`ScheduleError` | 起動時に段階ごとの順番を決める。前後の指定で並べたあと、指定で決まらない順番は名前の辞書順（登録順は使わない）。循環、存在しない指定先、別の段階の指定先は、システム名と指定先を `ScheduleError` に入れて返す（20_ECS §3.2「順番の細目」）。`BuildSchedule(std::span<const SystemDesc>)` は表を引数で受ける（テストが自分の表で呼べるように） |
 | Scene | `Scene/SystemRunner.h/.cpp` | `SDEngine::Scene::SystemRunner` | 毎フレーム、段階の順にシステムを実行する。各段階の前に、その段階で再開を待つタスクをまとめて再開する（FR-TASK-03）。並列にしない（Q-ECS-04）。`Run(bool is_playing)` は、再生中でないとき `PlayingOnly` のシステムを飛ばす（D-ECS-09。再生の状態は FR-TIME-02 でつなぐ。それまでは Runtime.exe が `true` を渡す）。`GetExecutionOrder()` は段階ごとのシステム名の一覧を返す（テストが使う） |
@@ -119,6 +119,11 @@ TEST_CASE("a system defined only in the test executable is found by self-registr
 
 - `Scene.lib` に置いた `TransformSystem` の登録が、Runtime.exe とテストの exe に入るか（静的ライブラリの中の自己登録は、リンクで消えることがある）。入れ方は FR-ECS-05 で決めた `/WHOLEARCHIVE:Scene.lib`。
 - FR-TASK-03 で作った「段階を進める処理」の呼び方が、`SystemRunner` の段階の前に置ける形になっているか。
+
+### 先に要るもの
+
+- 親子関係と Transform システム（FR-ECS-02。最初に登録するシステム）
+- フレームの段階と時間で待つ（02 の FR-TASK-03。`SDEngine::FrameTiming` の段階と、段階で再開するタスク）。02 が `main` に入るまで、2 つ目の worktree ではこの要件を飛ばす（D-ENV-15）
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 

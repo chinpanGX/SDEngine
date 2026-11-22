@@ -22,19 +22,19 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 |---|---|---|---|
 | Core | `Core/FrameStats.h/.cpp` | `SDEngine::FrameStats` | フレームごとの CPU 時間と GPU 時間（ミリ秒）を受け取り、FPS、今の CPU / GPU 時間、履歴を出す。FPS は、履歴の CPU 時間の平均の逆数（1000 / 平均ミリ秒）。1 フレームの逆数は揺れて読めないため。履歴は作るときに長さを決めた固定の輪のバッファで持ち（既定 120 フレーム。60 fps で 2 秒）、毎フレームの `AddFrame` はヒープを確保しない（D-ENG-37）。`GetCpuHistory()` / `GetGpuHistory()` は `std::span<const float>` |
 | RenderPipeline | `RenderPipeline/DisplayStatsPanel.cpp`（FR-DBG-01 の決めたこと。テストできるように RenderPipeline に置く） | `DisplayStatsPanel` | `SDENGINE_DEBUG_PANEL` で登録するパネル。ウィジェットは FPS、CPU 時間、GPU 時間（`ReadOnlyValue`）と、CPU / GPU の履歴（`LineGraph`。長さは `FrameStats` の履歴の長さ）。値は `FrameStats` から書く |
-| Runtime.exe | `Runtime/Runtime/main.cpp`（変える） | — | メインループで、1 フレームの CPU 時間（メインループの 1 回の初めから、Present を呼び終えるまで。Present の待ちを含む）と、GPU タイマのフレームの時間（フレームの最初と最後のタイムスタンプの差）を `FrameStats` に入れる |
+| Runtime.exe | `Runtime/Runtime/main.cpp`（変える） | — | メインループで、1 フレームの CPU 時間（メインループの 1 回の初めから、Present を呼び終えるまで。Present の待ちを含む）と、GPU タイマのフレームの時間（02 の FR-RG-05 の `GpuTimer::GetFrameMilliseconds()`。フレームの最初と最後のタイムスタンプ `BeginFrame` / `EndFrame` の差）を `FrameStats` に入れる。読めた値が新しいフレームのもの（`GetTimingsFrame()` が前に入れたフレームより新しい）ときだけ GPU 時間を入れ替える。FR-EDT-03 で作った `StatsSender` に渡す `StatsSample` の CPU / GPU 時間を、`FrameStats` の今の値（GPU 時間を含む。FR-EDT-03 では GPU 時間は負の値＝未計測）に替える。`StatsSender`、`StatsHandler`、`StatusBarViewModel.SetStats` は FR-EDT-03 と FR-EDT-05 で作ったものを使い、変えない |
 | Editor.Core | `Debugger/LineGraphWidgetViewModel.cs`（FR-DBG-01 で作ったもの） | `Points` | 受け取った履歴を点の並びにする。点の数は定義の長さ |
 | UI テスト | `Tests/Editor.UiTests/Debugger/DisplayStatsTests.cs` | — | 受け入れ条件 2 |
 
 - 値はパネルを `DebugSubscribe` したときだけ `DebugValues` で送る。Display Stats は Stats の扱いで 10 Hz まで（3.5 節、Q-DBG-02）。
 - GPU 時間は、GPU タイマの結果が読めたフレームの分だけ入る（数フレーム遅れる）。遅れて入った値も、そのフレームの値として履歴に入れる。
-- ステータスバーの CPU / GPU 時間（FR-EDT-05。`Stats` イベント、FR-EDT-03）と、ビューポートの Stats（FR-SV-02）は、それぞれの要件で作る。`Stats` イベントの値の元も、同じ `FrameStats` にする。
+- `Stats` イベントの送信（`StatsSender`）とステータスバーへのつなぎ（`StatsHandler` → `StatusBarViewModel.SetStats`）は FR-EDT-03 が作る。この要件は、main.cpp で `StatsSender` に渡す値を `FrameStats` に替えるだけで、送信とつなぎを作り直さない。ビューポートの Stats（FR-SV-02）は、その要件で作る。
 
 ### 手順
 
 1. `FrameStats` のテストを先に書き（下の 1、2）、実装する。
 2. `DisplayStatsPanel` を作り、FR-DBG-01 の仕組みで一覧に現れ、定義に FPS、CPU、GPU の要素と 2 つのグラフがあることを確かめる。
-3. Runtime.exe のメインループから値を入れる。
+3. Runtime.exe のメインループから `FrameStats` に値を入れ、`StatsSender` に渡す `StatsSample` の CPU / GPU 時間を `FrameStats` の値に替える。
 4. C# の点の数のテストを書く（下の 3）。
 5. UI テストを書く（下の 4）。再生は、ツールバーの再生（FR-TIME-02）を使う。
 6. `Tests\RunTests.bat` を回す。
@@ -115,6 +115,14 @@ public void Stats_text_changes_at_least_twice_in_one_second_while_playing()
 | 2. 要素の存在と、1 秒に 2 回以上の変化 | `DisplayStatsTests`（FlaUI。GPU と Debug Layer を有効にしたランタイムとつなぐ。D-TST-10。GPU が無いときは理由付きの SKIP。L2） | `Build/test-results.txt` の UI 自動化の行。デスクトップが無くて SKIP のときは、その理由の行 |
 | 3. グラフの点の数 = 履歴の長さ | `DisplayStatsViewModelTests` | `Build/test-results.txt` の「L1 C# unit tests」の行 |
 
+### 先に要るもの
+
+- 「パスごとの PIX マーカーとタイムスタンプ」（FR-RG-05。02）: `GpuTimer` のフレームの最初と最後のタイムスタンプ（`BeginFrame` / `EndFrame`、`GetFrameMilliseconds()`）。
+- 「フレームリソースとメモリ確保」（FR-RHI-03。02）: メインループのフレームの区切り（`FrameResources`）。
+- 「Rendering Debugger の登録の仕組み」（FR-DBG-01。03）: `SDENGINE_DEBUG_PANEL`、`LineGraph` の ViewModel。
+- 「編集結果とランタイム応答のやり取り」（FR-EDT-03。03）: `StatsSender`、`StatsSample`、`StatsHandler`（ステータスバーへのつなぎ）。
+- 「再生と停止」（FR-TIME-02。03）: UI テストの再生。
+
 ### 実装で確かめること
 
 - UI テストで、`--null-render` でなく GPU を使うランタイムを起動できるか（GPU 時間が要るため。D-TST-10 で許されている）。`RunTests.bat` の中でランタイムのウィンドウが Scene View に埋め込まれた状態で動くこと。
@@ -125,3 +133,4 @@ public void Stats_text_changes_at_least_twice_in_one_second_while_playing()
 1. 履歴の長さは 120 フレーム（60 fps で 2 秒）。
 2. FPS は、履歴の CPU 時間の平均の逆数（1000 / 平均ミリ秒）。
 3. CPU 時間は、メインループの 1 回（フレームの初めから Present を呼び終えるまで）。
+4. （2026-11-23）GPU 時間は、02 の FR-RG-05 の `GpuTimer` が取るフレームの最初と最後のタイムスタンプの差（`GetFrameMilliseconds()`）。パスごとの値の合計ではない。
