@@ -1,0 +1,132 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Undo;
+
+namespace SDEngine.Editor.Core.Inspector;
+
+/// <summary>
+/// Inspector パネルの ViewModel。選択を見て中身を切り替える。
+/// 1 つ選んでいるとき: <see cref="Header"/> とコンポーネントの一覧。2 つ以上: 文だけ。0 個: 何も出さない。
+/// </summary>
+public sealed class InspectorViewModel : ObservableObject, IDisposable
+{
+    private static readonly IReadOnlyList<ComponentInspectorViewModel> NoComponents = [];
+
+    private readonly SceneDocument _scene;
+    private readonly SelectionService _selection;
+    private readonly UndoStack _undo;
+    private readonly SchemaDocument _schema;
+    private EntityId? _targetId;
+    private bool _isMultiSelection;
+    private string? _multiSelectionMessage;
+    private EntityHeaderViewModel? _header;
+    private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
+
+    /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
+    public InspectorViewModel(SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema)
+    {
+        _scene = scene;
+        _selection = selection;
+        _undo = undo;
+        _schema = schema;
+        _selection.Changed += OnSelectionChanged;
+        _scene.Changed += OnSceneChanged;
+        Rebuild();
+    }
+
+    /// <summary>1 つ選んでいるときのエンティティ。それ以外は null。</summary>
+    public EntityId? TargetId
+    {
+        get => _targetId;
+        private set => SetProperty(ref _targetId, value);
+    }
+
+    public bool IsMultiSelection
+    {
+        get => _isMultiSelection;
+        private set => SetProperty(ref _isMultiSelection, value);
+    }
+
+    /// <summary>「N 個のオブジェクトを選択中。複数の同時編集には対応しない」。2 つ以上選んでいるときだけ。</summary>
+    public string? MultiSelectionMessage
+    {
+        get => _multiSelectionMessage;
+        private set => SetProperty(ref _multiSelectionMessage, value);
+    }
+
+    public EntityHeaderViewModel? Header
+    {
+        get => _header;
+        private set => SetProperty(ref _header, value);
+    }
+
+    /// <summary>EntityInfo 以外のコンポーネント（型情報にあるもの）。FR-INS-02 の画面が使う。</summary>
+    public IReadOnlyList<ComponentInspectorViewModel> Components
+    {
+        get => _components;
+        private set => SetProperty(ref _components, value);
+    }
+
+    public void Dispose()
+    {
+        _selection.Changed -= OnSelectionChanged;
+        _scene.Changed -= OnSceneChanged;
+        _header?.Dispose();
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs e)
+    {
+        // 入力中の名前は、確定してから切り替える（Unity と同じ）。
+        _header?.CommitName();
+        Rebuild();
+    }
+
+    private void OnSceneChanged(object? sender, SceneChangedEventArgs e)
+    {
+        // 対象が消えた、全体が入れ替わった、コンポーネントが増減した。値の変更は、ヘッダが自分で追う。
+        var target = TargetId;
+        if (e.Changes.Any(change => change is DocumentReplaced or EntityDestroyed
+                or ComponentAdded or ComponentRemoved && IsAbout(change, target)))
+        {
+            Rebuild();
+        }
+    }
+
+    private static bool IsAbout(SceneChange change, EntityId? target)
+    {
+        return change switch
+        {
+            ComponentAdded added => added.Id == target,
+            ComponentRemoved removed => removed.Id == target,
+            _ => true,
+        };
+    }
+
+    private void Rebuild()
+    {
+        var oldHeader = _header;
+        var ids = _selection.Selected;
+        var single = ids.Count == 1 && _scene.Find(ids[0]) is { } entity && entity.FindComponent(EntityInfoView.TypeName) is not null
+            ? entity
+            : null;
+
+        TargetId = single?.Id;
+        IsMultiSelection = ids.Count >= 2;
+        MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
+        Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
+        Components = single is null ? NoComponents : BuildComponents(single);
+        oldHeader?.Dispose();
+    }
+
+    private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
+    {
+        return
+        [
+            .. entity.Components
+                .Where(component => component.TypeName != EntityInfoView.TypeName && _schema.FindComponent(component.TypeName) is not null)
+                .Select(component => InspectorViewModelBuilder.Build(_schema, component)),
+        ];
+    }
+}

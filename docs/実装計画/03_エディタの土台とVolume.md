@@ -32,7 +32,7 @@
 | ログとシェーダエラーの Console 表示 | FR-EDT-12 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-12.md) L2 の画像テストは FR-TST-01 前で未検証。起動ログのステータスバー表示の目視は未実施。 | 実装済み・未検証 |
 | Console のログ一覧 | FR-CON-01 | [27_Console](../仕様書/エディタ/27_Console.md) | [作業の計画](03_エディタの土台とVolume/FR-CON-01.md) ViewModel テストは PASS。ランタイム接続での起動ログ表示と 256 件バッチの UI は未確認。 | 実装済み・未検証 |
 | 全編集操作の Undo / Redo | FR-EDT-08 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-08.md) Debug の RunTests で C# xUnit 288 件・L2 FlaUI 12 件成功（C++ の FR-RHI-03 メモリ増加 CHECK 2 件は既知の FAIL）。 | 検証済み |
-| Inspector のヘッダ | FR-INS-01 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-01.md) | 未着手 |
+| Inspector のヘッダ | FR-INS-01 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-01.md) RunTests Debug: C# 333 件 PASS、L0 PASS、L2 PASS。C++ の FAIL は既知の FR-RHI-03 の 2 件のみ。 | 検証済み |
 | コンポーネントの折りたたみヘッダと行 | FR-INS-02 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-02.md) | 未着手 |
 | 型情報からの自動表示 | FR-INS-03 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | アセット参照の型は GUID と .meta（FR-PRJ-05）が要るので、その受け入れ条件は「アセット参照フィールドの割り当て」（FR-INS-07）で確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-INS-03.md) | 未着手 |
 | Add Component | FR-INS-04 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-04.md) | 未着手 |

@@ -2,6 +2,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using SDEngine.Editor.Core.Connection;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Settings;
@@ -21,9 +25,16 @@ public partial class MainWindow : Window
     private readonly RuntimeConnectionManager _connection;
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
+    private readonly InspectorViewModel _inspector;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
+
+    /// <summary>開いているシーンの編集用のデータ（D-EDT-03）。シーンの読み込みと編集の要件が、これを使う。</summary>
+    public SceneDocument Scene { get; } = new();
+
+    /// <summary>選択。Hierarchy、Scene View、Inspector で共有する（FR-EDT-10）。</summary>
+    public SelectionService Selection { get; } = new();
 
     /// <param name="panels">登録したパネル（FR-EDT-11）。</param>
     /// <param name="connection">ランタイムの起動と接続の管理（FR-EDT-13）。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
@@ -54,7 +65,12 @@ public partial class MainWindow : Window
         // Console（FR-CON-01）: LogStore につなぐ。パネルを閉じても、ログは持ち続ける。
         var console = new ConsoleViewModel();
         console.Attach(logs);
-        panels.ViewModelProvider = type => type == typeof(ConsoleViewModel) ? console : null;
+        // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
+        // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
+        _inspector = new InspectorViewModel(
+            Scene, Selection, UndoStack, SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"))));
+        panels.ViewModelProvider = type =>
+            type == typeof(ConsoleViewModel) ? console : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector) : null;
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
@@ -76,6 +92,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _inspector.Dispose();
         _events.Dispose();
         _connection.Dispose();
     }

@@ -15,9 +15,6 @@ public sealed class ScenePanelView() : PlaceholderPanel(PanelIds.Scene);
 [EditorPanelView(typeof(GamePanelViewModel))]
 public sealed class GamePanelView() : PlaceholderPanel(PanelIds.Game);
 
-[EditorPanelView(typeof(InspectorPanelViewModel))]
-public sealed class InspectorPanelView() : PlaceholderPanel(PanelIds.Inspector);
-
 [EditorPanelView(typeof(ProjectPanelViewModel))]
 public sealed class ProjectPanelView() : PlaceholderPanel(PanelIds.Project);
 
