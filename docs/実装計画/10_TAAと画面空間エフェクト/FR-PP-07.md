@@ -60,7 +60,4 @@
 - AgX は Troy Sobotka が公開している AgX の OCIO 設定を使い、入手先と版を記録する。入手できなければ受け入れ条件 2 のとおり式の参照実装に替える。
 - 焼いた LUT は、エンジンが起動時に読むデータとしてシェーダと同じ考えで `Runtime/Shaders/Luts/` に置き、ビルドで `Build/bin/<構成>/Shaders/Luts/` にコピーする。形式は OCIO が書ける `.cube`。
 - HDR 出力の切り替えは、Render Pipeline Asset に HDR Output（Off / HDR10 / scRGB）を持たせ、Game View と、エディタ無しで動かすときのウィンドウに掛ける（Scene View は SDR のまま）。25_Inspector の S-10 を先に書き換える（仕様書の変更）。
-
-### 確認したいこと（利用者に聞く）
-
-1. **HDR で Max Nits が 1000 nit 以外のときの ACES 2.0 の扱い。** 1000 nit の LUT だけを焼いて進め、ほかの値のときの出力の違いを記録して、最後の人の確認で聞く。
+- HDR で Max Nits が 1000 nit 以外のときの ACES 2.0 は、1000 nit の LUT だけを焼いて進め、ほかの値のときの出力の違いを記録し、最後の人の確認（[99](../99_人の確認.md)）で決める（D-PH-23。2026-11-22、利用者の決定）。
