@@ -4,9 +4,9 @@
 |---|---|
 | 対象 | Unity の Global / Local Volume を再現する Volume フレームワーク（`Volume`、`VolumeProfile`、`VolumeComponent`、`VolumeParameter<T>`、`VolumeManager`、`VolumeStack`）、ブレンド、Profile の保存 |
 | 状態 | 確定（未確定事項 の項目は、2026-11-21 にすべて決めた） |
-| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: パラメータ型に Vector2 を足し、Curve の補間と、Box と Sphere の大きさを書いた。D-VOL-12）（2026-11-22: Vector2 の補間を足した。D-VOL-13）（2026-11-22: テスト用ダミーオーバーライドの名前とカテゴリ、Release でも Add Override に出すことを書いた。D-PH-15）（2026-11-22: Profile のファイルを JSON から Unity と同じ YAML にし、例を書き直した。版を `serializedVersion` にした。D-ENG-59）（2026-11-22: Profile の例を YAML の細部の決定に合わせた（パラメータは `m_OverrideState` と `m_Value`、bool は 0 / 1、enum は整数、色とベクトルは `{r, g, b, a}` と `{x, y}`）。enum の表記と Color の形式の行を置き換えた。D-ENG-61） |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: パラメータ型に Vector2 を足し、Curve の補間と、Box と Sphere の大きさを書いた。D-VOL-12）（2026-11-22: Vector2 の補間を足した。D-VOL-13）（2026-11-22: テスト用ダミーオーバーライドの名前とカテゴリ、Release でも Add Override に出すことを書いた。D-PH-15）（2026-11-22: Profile のファイルを JSON から Unity と同じ YAML にし、例を書き直した。版を `serializedVersion` にした。D-ENG-59）（2026-11-22: Profile の例を YAML の細部の決定に合わせた（パラメータは `m_OverrideState` と `m_Value`、bool は 0 / 1、enum は整数、色とベクトルは `{r, g, b, a}` と `{x, y}`）。enum の表記と Color の形式の行を置き換えた。D-ENG-61）（2026-11-22: enum の値の振り方と Curve の書き方を決めた。D-ENG-62） |
 | 作成日 | 2026-11-20 |
-| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../1次情報/草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-02、[決定記録](../../1次情報/決定記録.md)（D-VOL-12、D-VOL-13、D-PH-15、D-ENG-59、D-ENG-61）、作業の計画の決めたこと（[FR-VOL-03](../../実装計画/03_エディタの土台とVolume/FR-VOL-03.md)） |
+| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../1次情報/草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-02、[決定記録](../../1次情報/決定記録.md)（D-VOL-12、D-VOL-13、D-PH-15、D-ENG-59、D-ENG-61、D-ENG-62）、作業の計画の決めたこと（[FR-VOL-03](../../実装計画/03_エディタの土台とVolume/FR-VOL-03.md)） |
 
 優先順位は 03 > 06 > 01 > 02 > 00（U-06）。この仕様書は、利用者が確定した内容だけを書く。
 
@@ -127,7 +127,7 @@ MonoBehaviour:
     m_Value: 0
 ```
 
-この YAML は例（D-VOL-07 の「下の例」を、D-ENG-59 で JSON から YAML に置き換えた）。形は D-ENG-59: Profile のドキュメント（主のオブジェクト。fileID は Unity と同じ 11400000）の `components` にオーバーライドの fileID を並べ、オーバーライド 1 つにつき 1 ドキュメントにする。Volume Profile もオーバーライドも Unity に無い型なので、クラス ID は 114 で、型名を `m_TypeName` に持つ。オーバーライドの fileID は型名の hash64（例の数は例で、計算した値ではない）。項目の名前は型情報の名前に `m_` を付け、先頭を大文字にする（D-ENG-59 (C)）。ただし、パラメータの中身は Unity と同じ `m_OverrideState`（オーバーライドのチェック）と `m_Value`（値）で、Profile の `components` には `m_` を付けない（D-ENG-61 (2)）。最上位の鍵は `MonoBehaviour:`（D-ENG-61 (3)）。値は Unity と同じ書き方で、bool は 0 / 1、enum は整数、色は `{r: , g: , b: , a: }`、ベクトルは `{x: , y: }` の形（D-ENG-61 (1)）。例の Tonemapping の Mode の `3` は、D-PP-03 の並び（None / Neutral / ACES / ACES 2.0 / AgX / PBR Neutral）に 0 から振ったときの ACES 2.0 で、例の値。版は、ドキュメントごとの `serializedVersion`（U-11 の `schemaVersion` を置き換えた）。03 の例は本体に `guid` を持つが、D-ENG-10 に従い本体には持たない（§3.2）。ファイルの細目は §3.2。
+この YAML は例（D-VOL-07 の「下の例」を、D-ENG-59 で JSON から YAML に置き換えた）。形は D-ENG-59: Profile のドキュメント（主のオブジェクト。fileID は Unity と同じ 11400000）の `components` にオーバーライドの fileID を並べ、オーバーライド 1 つにつき 1 ドキュメントにする。Volume Profile もオーバーライドも Unity に無い型なので、クラス ID は 114 で、型名を `m_TypeName` に持つ。オーバーライドの fileID は型名の hash64（例の数は例で、計算した値ではない）。項目の名前は型情報の名前に `m_` を付け、先頭を大文字にする（D-ENG-59 (C)）。ただし、パラメータの中身は Unity と同じ `m_OverrideState`（オーバーライドのチェック）と `m_Value`（値）で、Profile の `components` には `m_` を付けない（D-ENG-61 (2)）。最上位の鍵は `MonoBehaviour:`（D-ENG-61 (3)）。値は Unity と同じ書き方で、bool は 0 / 1、enum は整数、色は `{r: , g: , b: , a: }`、ベクトルは `{x: , y: }` の形（D-ENG-61 (1)）。enum の整数は宣言の順に 0 から振り、振り直さない（D-ENG-62 (1)）。例の Tonemapping の Mode の `3` は、D-PP-03 の並び（None / Neutral / ACES / ACES 2.0 / AgX / PBR Neutral）の ACES 2.0。Curve は Unity の AnimationCurve の形（`m_Curve` の下にキーごとの `time`、`value`、`inSlope`、`outSlope`、と `m_PreInfinity`、`m_PostInfinity`。D-ENG-62 (8)）。版は、ドキュメントごとの `serializedVersion`（U-11 の `schemaVersion` を置き換えた）。03 の例は本体に `guid` を持つが、D-ENG-10 に従い本体には持たない（§3.2）。ファイルの細目は §3.2。
 
 ブレンドのコードの読み方（§3.2 の決定による）:
 
@@ -155,7 +155,7 @@ MonoBehaviour:
 | Profile をファイルに書く時期 | 編集はメモリ上の Profile に入れ、Profile に未保存マーク（*）を付ける。ファイルに書くのは保存の操作（Ctrl+S）のときで、シーンと一緒に、未保存のアセットもすべて書く。Undo はメモリ上の編集を戻す。終了時の保存確認（FR-EDT-09）には未保存のアセットも含める。D-VOL-07 の「別シーンにも反映される」は、保存したあとのファイルが共有されるという意味に読む | D-SCOPE-11 の「自動保存は作らない」と合う。本文は [25_Inspector.md](../エディタ/25_Inspector.md) 3.4 節 | 11-21 | 未確定事項 X-25-07 の推奨（2026-11-21、利用者の決定） |
 | enum の表記 | enum はメンバー名の文字列で保存する（例 `"ACES2"`）。表示名（「ACES 2.0」）とは分ける。D-ENG-61 (1) で、Unity と同じ整数に置き換えた（表示名と分けることは変わらない） | D-VOL-07 の例に合う。数値より、メンバーの並び替えに強い | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
 | Color の形式 | リニアの float 4 つ `[r, g, b, a]`。HDR では 1 を超えてよい。Inspector の表示は sRGB に変換する。ファイルの書き方は D-ENG-61 (1) で、Unity と同じ `{r: , g: , b: , a: }` に置き換えた（リニアで 1 を超えてよいことは変わらない） | D-VOL-02（HDR の指定がある）。ライティングはリニアで計算する（D-CNV-03） | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
-| Curve の保存形式 | キーの配列 `[{ "time", "value", "inTangent", "outTangent" }]` と、前後の繰り返しの方式（`preWrap`、`postWrap`）。Unity の AnimationCurve のキーに合わせる（weighted は持たない） | D-CNV-06、D-SCOPE-02 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| Curve の保存形式 | キーの配列 `[{ "time", "value", "inTangent", "outTangent" }]` と、前後の繰り返しの方式（`preWrap`、`postWrap`）。Unity の AnimationCurve のキーに合わせる（weighted は持たない）。ファイルの書き方は D-ENG-62 (8) で、Unity と同じ `m_Curve`（キーの `time`、`value`、`inSlope`、`outSlope`）と `m_PreInfinity`、`m_PostInfinity` にした（weighted を持たないことは変わらない） | D-CNV-06、D-SCOPE-02 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
 | Profile の schemaVersion | Profile の JSON の先頭に `schemaVersion`（整数）を持つ。シーン JSON と同じ扱い。D-ENG-59 で、Unity と同じドキュメントごとの `serializedVersion` に置き換えた（シーンと同じ扱いは変わらない） | U-11 の決定 3、D-ENG-59 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
 
 ### 3.3 関連する決定
@@ -169,6 +169,7 @@ MonoBehaviour:
 | D-ENG-10 | Scene と Profile は JSON。ファイル監視で Profile をホットリロードする（本文は [10_RHI.md](10_RHI.md)、[26_Project.md](../エディタ/26_Project.md)）。「Scene と Profile は JSON」は D-ENG-59 で置き換えた | 11-18 | 03 §4 |
 | D-ENG-59 | アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset）を Unity と同じ YAML にする（D-ENG-10 と D-VOL-07 の「JSON」を置き換える）。Volume Profile は、Profile のドキュメント（`components` にオーバーライドの fileID の並び）と、オーバーライド 1 つにつき 1 ドキュメント。主のオブジェクトの fileID は 11400000、オーバーライドの fileID は型名の hash64。`.meta` のインポータは `NativeFormatImporter`（形の全体は [02_規約.md](../基盤/02_規約.md) §3.4） | 11-22 | 決定記録 |
 | D-ENG-61 | D-ENG-59 の YAML の細部を Unity と同じにする。値は、色が `{r: , g: , b: , a: }`、ベクトルが `{x: , y: , z: }`、bool が 0 / 1、enum が整数。オーバーライドのパラメータは `m_OverrideState` と `m_Value`（D-ENG-59 (C) の例外）。Profile の `components` には `m_` を付けない。114 のドキュメントの最上位の鍵は `MonoBehaviour:`。オーバーライドの fileID の hash64 の入力は型名の UTF-8 だけ（全体は [02_規約.md](../基盤/02_規約.md) §3.4） | 11-22 | 決定記録 |
+| D-ENG-62（該当部分） | enum の整数は宣言の順に 0 から振り、振り直さない。Curve は Unity の AnimationCurve の形（`m_Curve`、`m_PreInfinity`、`m_PostInfinity`。weighted は持たない）。float は読み戻すと同じ値になる最短の 10 進表記（全体は [02_規約.md](../基盤/02_規約.md) §3.4） | 11-22 | 決定記録 |
 | D-TST-05 | `test_volume_blend`: Global と Local の重なり、priority、blendDistance（本文は [40_検証.md](../品質/40_検証.md)） | 11-18 | 03 §15 |
 | U-02 | FR-HIE-03（Volume の作成メニューを含む）、FR-SV-02、FR-PRJ-03〜05、FR-ECS-04 は、Volume のコアと Inspector のあとに作る。範囲は狭めず、要件を丸ごと移す（D-PH-08）。FR-INS-04 は Volume に依存しないので「エディタの土台」のまま（これらの本文は各仕様書） | 11-20 | 未確認事項 U-02、03 D-PH-08 |
 

@@ -6,7 +6,7 @@
 | 仕様書 | [20_ECS](../../仕様書/基盤/20_ECS.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様書/基盤/20_ECS.md) §2）、§3.3 の決定（U-04、D-EDT-03、D-ECS-08、「手書きの窓口」）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節「型情報（N-21-07、X-05、X-08、X-18）」、[02_規約](../../仕様書/基盤/02_規約.md) §3.3、§3.4、決定記録（D-ENG-59。シーンのファイルは Unity と同じ YAML。D-ENG-61。YAML の細部と、シーンを Asset が読む分担）、[csharp-editor](../../rules/csharp-editor.md)、規約から作った。C# は FR-EDT-02 の `SchemaDocument`、C++ は FR-ECS-05 の `ComponentRegistry`（クラス ID を持つ）と FR-ECS-02 の親子、FR-EDT-02 の `Hash64` の上に作る。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様書/基盤/20_ECS.md) §2）、§3.3 の決定（U-04、D-EDT-03、D-ECS-08、「手書きの窓口」）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節「型情報（N-21-07、X-05、X-08、X-18）」、[02_規約](../../仕様書/基盤/02_規約.md) §3.3、§3.4、決定記録（D-ENG-59。シーンのファイルは Unity と同じ YAML。D-ENG-61。YAML の細部と、シーンを Asset が読む分担。D-ENG-62。残った細部）、[csharp-editor](../../rules/csharp-editor.md)、規約から作った。C# は FR-EDT-02 の `SchemaDocument`、C++ は FR-ECS-05 の `ComponentRegistry`（クラス ID を持つ）と FR-ECS-02 の親子、FR-EDT-02 の `Hash64` の上に作る。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -37,11 +37,14 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 - コンポーネントは別のドキュメントにする。クラス ID は型情報の登録の値（FR-ECS-05）。114 の型は、最上位の鍵を `MonoBehaviour:` にし（D-ENG-61 (3)）、型名を `m_TypeName` に持つ（(A)）。項目の名前は型情報の名前の `m_` 付き（(C)）。どのコンポーネントのドキュメントも、持ち主の GameObject を `m_GameObject: {fileID: <ID>}` で指す（D-ENG-61 (3)）。
 - 親子は Transform（クラス ID 4）の `m_Father`（根は親なし）と `m_Children`（兄弟の並び順）で、`{fileID: <ID>}` で指す（(B)）。`Parent` と `Children`（FR-ECS-02）は型情報に出さず、ここだけに書く。
 - fileID は、GameObject はエンティティの GUID の下位 64 bit、コンポーネントはエンティティの GUID の 16 バイトに型名の UTF-8 をつないだものの hash64 にし、保存のたびに変わらないようにする（(B)、D-ENG-61 (5)）。符号付きの 64 bit 整数（10 進数）で書く（D-ENG-61 (5)）。
-- ドキュメントの並びは、GameObject をエンティティの順に置き、それぞれの直後にそのコンポーネントを置く（D-ENG-61 (5)）。
+- ドキュメントの並びは、GameObject をエンティティの順（根から深さ優先で、親が先、兄弟は Hierarchy の並び順。D-ENG-62 (7)）に置き、それぞれの直後にそのコンポーネントを置く（D-ENG-61 (5)）。RenderSettings（`--- !u!104 &2`）は GameObject より前に置く（D-ENG-62 (3)。中身は FR-LGT-01 で足す）。
+- エンティティ参照は GameObject の fileID で指し、無参照は `{fileID: 0}`。`m_Father` と `m_Children` だけは Transform の fileID で指す（D-ENG-62 (4)）。
+- float は、読み戻すと同じ値になる最短の 10 進表記で書く（C++ は `std::to_chars`、C# は `"R"`。D-ENG-62 (5)）。C# が書いたファイルを C++ がバイト列まで同じに書き直せるようにする。
+- Static は `m_StaticEditorFlags` に、入を `4294967295`（全ビット）、切を `0` で書き、読むときは 0 以外を入とする（D-ENG-62 (6)。作るときに Unity のファイルで値を確かめる）。
 - 値は Unity と同じ書き方にする: bool は 0 / 1、enum は整数、ベクトルとクォータニオンは `{x: , y: , z: }`（2 次元と 4 次元も同じ形）、色は `{r: , g: , b: , a: }`（D-ENG-61 (1)。FR-ECS-05 の「YAML の値の書き方」）。アセット参照の `type` は、2 が本体が YAML のアセット、3 がインポートしたアセット（D-ENG-61 (4)）。
 - 各ドキュメントに `serializedVersion`（その型の現行の版）を書く（(E)）。
 
-見本（形の要点だけ。エンティティ参照の無参照と float の桁は、下の「確認したいこと」で決まったものに合わせる）:
+見本（形の要点だけ）:
 
 ```yaml
 %YAML 1.1
@@ -145,12 +148,6 @@ TEST_CASE("a scene document with an old serializedVersion is an error in the run
 - rapidyaml が、同じタグとアンカーと複数のドキュメントを読めるか。
 - C# が書いたファイルを C++ がバイト列まで同じに書き直せるか（float の書き方、項目の並び、引用符の付け方）。合わなければ、比べ方（YAML の木どうしの比較）を報告する。
 
-### 確認したいこと
-
-- D-ENG-61 で決まらなかった値の書き方: エンティティ参照の無参照（Unity は `{fileID: 0}`。見本の `m_Father: {fileID: 0}` は Unity の書き方で書いた仮のもの）と、エンティティ参照を GameObject と Transform のどちらの fileID で指すか、float の桁（FR-ECS-05 の JSON は有効桁 9 桁）。
-- Static の値（`m_StaticEditorFlags`）。Unity はフラグのビットの和（Static をすべて入れると全ビット）だが、エンジンの Static は入と切の 1 つ（20_ECS §3.3）。入のときに書く値が決まっていない。見本の `0` は切。
-- 「エンティティの順」（D-ENG-61 (5)）の中身。根から深さ優先で、兄弟は並び順（これまでの案の「親が先、兄弟は並び順」）と読むか。期待値のファイルとバイト列で比べるので、決める必要がある。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 - シーンのファイルの形: D-ENG-59 で JSON（`{"schemaVersion": 1, "entities": [...]}`）から Unity と同じ YAML に変えた（上の「シーンのファイルの形」）。置き場所は `Tests/Scenes/<名前>.scene`（D-ENG-59 (E)）。
@@ -161,3 +158,7 @@ TEST_CASE("a scene document with an old serializedVersion is an error in the run
 
 - 値の書き方（bool は 0 / 1、enum は整数、`{x, y, z}`、`{r, g, b, a}`）、fileID は符号付きの 64 bit 整数、hash64 の入力（GUID の 16 バイト＋型名の UTF-8）、ドキュメントの並び（GameObject をエンティティの順に、直後にそのコンポーネント）、114 の最上位の鍵（`MonoBehaviour:`）と `m_GameObject`、Static は GameObject の `m_StaticEditorFlags`、型情報のフィールド名（Unity のシリアライズ名から `m_` を除く）は、Unity と同じにした（上の「シーンのファイルの形」）。
 - シーンの YAML は Asset が読んで CPU のデータ（`SceneFileData`）を返し、Scene がそれでワールドを作る（`BuildWorld`）。
+
+### 決めたこと（2026-11-22。D-ENG-62）
+
+- エンティティ参照（GameObject の fileID、無参照は `{fileID: 0}`、`m_Father` と `m_Children` は Transform の fileID）、float（最短の 10 進表記）、Static の値（入は `4294967295`、切は `0`）、エンティティの順（根から深さ優先、親が先、兄弟は Hierarchy の並び順）は Unity と同じにした（上の「シーンのファイルの形」）。利用者の回答（2026-11-22）:「全部おすすめでいいよ」。

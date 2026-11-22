@@ -46,11 +46,13 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 | 値 | YAML |
 |---|---|
 | bool | 0 / 1 |
-| enum | 整数（列挙子の値） |
+| enum | 整数（列挙子の値）。値は宣言の順に 0 から振り、C++ で明示する。振り直さず、足すときは後ろに足す（D-ENG-62 (1)） |
 | Vector2/3/4、Quaternion | `{x: , y: }`、`{x: , y: , z: }`、`{x: , y: , z: , w: }` |
 | Color（リニア RGBA） | `{r: , g: , b: , a: }` |
 | アセット参照 | `{fileID: <ID>, guid: <GUID>, type: <2 か 3>}`。`type` は 2 が本体が YAML のアセット、3 がインポートしたアセット（D-ENG-61 (4)） |
 | fileID | 符号付きの 64 bit 整数（D-ENG-61 (5)） |
+| float | 読み戻すと同じ値になる最短の 10 進表記（C++ は `std::to_chars`、C# は `"R"`。D-ENG-62 (5)） |
+| エンティティ参照 | GameObject の fileID の `{fileID: <ID>}`。無参照は `{fileID: 0}`（D-ENG-62 (4)） |
 
 - 静的ライブラリの中の自己登録がリンクで消えないよう、Runtime.exe と Runtime.Tests.exe のリンクに `/WHOLEARCHIVE:Scene.lib` を足す（D-ENV-09 を保ち、登録する側のファイルを触らない）。システムの登録（FR-ECS-03）と Rendering Debugger のパネル（FR-DBG-01）も同じ形で、それぞれのライブラリを足す。
 
@@ -166,3 +168,4 @@ TEST_CASE("a value of the wrong type is rejected as BadValue")
 
 - YAML の値の書き方は Unity と同じ（bool は 0 / 1、enum は整数、ベクトルは `{x, y, z}`、色は `{r, g, b, a}`。上の表）。JSON（メッセージと型情報）の書き方は変えない。
 - 型情報のフィールド名は、Unity のシリアライズ名から `m_` を除いた名前（Transform は `localPosition` など）。114 の最上位の鍵は `MonoBehaviour:`。
+- enum の値は宣言の順に 0 から振って明示し、振り直さない。YAML の float は最短の 10 進表記、エンティティ参照は GameObject の fileID（D-ENG-62）。
