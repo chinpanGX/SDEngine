@@ -297,6 +297,9 @@ int main(int argc, char** argv)
     const UINT original_console_code_page = GetConsoleOutputCP();
     SetConsoleOutputCP(CP_UTF8);
 
+    // WIC を使う画像の読み書きのため、COM(MTA) を終わりまで初期化しておく。
+    const HRESULT com_result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
     // マニフェストが付いていないと、日本語のパスが OS の既定の文字コードで壊れる。
     // 気づかずに進まないよう、ここで止める（D-ENG-21）。
     SDEngine::Check(GetACP() == CP_UTF8, "UTF-8 モードで動いていない（Cpp.Utf8.manifest が埋め込まれていない）");
@@ -320,6 +323,10 @@ int main(int argc, char** argv)
         exit_code = SDEngine::ExitCode::BAD_ARGUMENTS;
     }
 
+    if (SUCCEEDED(com_result))
+    {
+        CoUninitialize();
+    }
     SetConsoleOutputCP(original_console_code_page);
     return exit_code;
 }

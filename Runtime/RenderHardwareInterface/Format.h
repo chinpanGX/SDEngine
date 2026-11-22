@@ -8,6 +8,7 @@ namespace SDEngine::RenderHardwareInterface
     enum class Format : uint32_t
     {
         Rgba8Unorm,
+        Rgba8UnormSrgb,
     };
 
     [[nodiscard]] uint32_t GetBytesPerPixel(Format format) noexcept;

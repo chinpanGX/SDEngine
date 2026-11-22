@@ -3,10 +3,12 @@
 #include <span>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderHardwareInterface/Format.h"
 #include "RenderHardwareInterface/MemoryAllocator.h"
 
@@ -17,6 +19,38 @@ struct D3D12_CPU_DESCRIPTOR_HANDLE;
 namespace SDEngine::RenderHardwareInterface
 {
     class Device;
+    class DescriptorHeap;
+
+    struct TextureDesc
+    {
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // ミップの段の数（最も大きい段を含む）。
+        uint32_t mip_levels = 1;
+        Format format = Format::Rgba8Unorm;
+    };
+
+    // 1 つのサブリソース（ミップの 1 段）を、アップロードの場所へ置く並び方。
+    struct SubresourceFootprint
+    {
+        // CopyableFootprints の置き場の先頭からのオフセット。
+        uint64_t offset = 0;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // 行の間隔（256 バイトの境目にそろう）。
+        uint32_t row_pitch = 0;
+        uint32_t row_count = 0;
+        // 1 行の中の、画素の入るバイト数。
+        uint64_t row_bytes = 0;
+    };
+
+    // サブリソースは、ミップの段の順（添字がサブリソースの番号）。
+    struct CopyableFootprints
+    {
+        std::vector<SubresourceFootprint> subresources;
+        // 置き場の大きさ。置き場の先頭は、テクスチャの置き場の揃え（512 バイト）にそろえる。
+        uint64_t total_bytes = 0;
+    };
 
     // リソースの今の状態を持つのは、CommandList が自動で遷移させるため。
     // RTV は 1 枚ごとに小さなヒープを持つ。デスクリプタの共有はフレーム・イン・フライト（FR-RHI-03）で作る。
@@ -31,6 +65,10 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] static Result<std::unique_ptr<Texture>> WrapRenderTarget(
             Device& device, Microsoft::WRL::ComPtr<ID3D12Resource> resource, Format format, uint32_t state);
 
+        // シェーダから読むテクスチャの GPU のリソースを、コピー先の状態で作るだけ（中身は送らない）。
+        // 送るのは RenderPipeline の TextureUploader（D-ENG-53）。
+        [[nodiscard]] static Result<std::unique_ptr<Texture>> Create(Device& device, const TextureDesc& desc);
+
         ~Texture();
         Texture(const Texture&) = delete;
         Texture& operator=(const Texture&) = delete;
@@ -38,12 +76,21 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] uint32_t GetWidth() const noexcept;
         [[nodiscard]] uint32_t GetHeight() const noexcept;
         [[nodiscard]] Format GetFormat() const noexcept;
+        [[nodiscard]] uint32_t GetMipLevels() const noexcept;
         [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
         [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetRtv() const noexcept;
 
         // 今の状態（D3D12_RESOURCE_STATES）。公開ヘッダに d3d12.h を出さないため整数で持つ。
         [[nodiscard]] uint32_t GetState() const noexcept;
         void SetState(uint32_t new_state) noexcept;
+
+        // SRV を作り、heap から番号を 1 つ割り当てる。番号を heap へ返すのは、GPU の完了を知っている持ち主。
+        [[nodiscard]] Result<void> CreateSrv(DescriptorHeap& heap);
+        // CreateSrv を呼んだあとだけ呼べる。
+        [[nodiscard]] DescriptorIndex GetSrvIndex() const noexcept;
+
+        // 全ミップのコピーの並びと、置き場の大きさ。
+        [[nodiscard]] CopyableFootprints GetCopyableFootprints() const;
 
       private:
         Texture() = default;
@@ -56,7 +103,10 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtv_heap;
         uint32_t width = 0;
         uint32_t height = 0;
+        uint32_t mip_levels = 1;
         Format format = Format::Rgba8Unorm;
         uint32_t state = 0;
+        DescriptorIndex srv_index = 0;
+        bool has_srv = false;
     };
 }

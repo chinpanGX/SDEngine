@@ -39,12 +39,15 @@
     <ClCompile Include="RenderPipeline.cpp" />
     <ClCompile Include="ShaderHotReload.cpp" />
     <ClInclude Include="ShaderHotReload.h" />
+    <ClCompile Include="TextureUploader.cpp" />
+    <ClInclude Include="TextureUploader.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderPipeline.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

@@ -66,6 +66,11 @@
   <ItemGroup>
     <ClCompile Include="DescriptorHeap.cpp" />
     <ClInclude Include="DescriptorHeap.h" />
+    <ClInclude Include="DescriptorIndexAllocator.h" />
+    <ClCompile Include="Buffer.cpp" />
+    <ClInclude Include="Buffer.h" />
+    <ClCompile Include="Samplers.cpp" />
+    <ClInclude Include="Samplers.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="PipelineState.cpp" />

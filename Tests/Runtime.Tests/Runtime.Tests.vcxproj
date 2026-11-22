@@ -59,6 +59,11 @@
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
+    <ClCompile Include="Asset\TextureImportTests.cpp" />
+    <ClCompile Include="Common\TestData.cpp" />
+    <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
+    <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -86,6 +91,8 @@
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
+    <ClInclude Include="Common\TestData.h" />
+    <ClInclude Include="Common\TexturedQuadRenderer.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\Tolerances.h" />
   </ItemGroup>

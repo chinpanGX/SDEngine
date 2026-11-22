@@ -3,6 +3,7 @@
 #include "RenderHardwareInterface/Texture.h"
 
 #include "Core/Assert.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Internal.h"
 #include "RenderHardwareInterface/MemoryAllocator.h"
@@ -31,8 +32,8 @@ namespace SDEngine::RenderHardwareInterface
         clear_value.Format = desc.Format;
         std::ranges::copy(clear_color, clear_value.Color);
         constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_RENDER_TARGET;
-        auto created = device.GetMemoryAllocator().CreateResource(
-            desc, D3D12_HEAP_TYPE_DEFAULT, static_cast<uint32_t>(INITIAL_STATE), &clear_value);
+        auto created = device.GetMemoryAllocator().CreateResource(desc, D3D12_HEAP_TYPE_DEFAULT,
+                                                                  static_cast<uint32_t>(INITIAL_STATE), &clear_value);
         if (!created)
         {
             return std::unexpected(created.error());
@@ -45,6 +46,39 @@ namespace SDEngine::RenderHardwareInterface
         }
         // 確保は、リソースを使い終えるまで持つ。
         (*texture)->allocation = std::move(*created);
+        return texture;
+    }
+
+    Result<std::unique_ptr<Texture>> Texture::Create(Device& device, const TextureDesc& desc)
+    {
+        Check(desc.width > 0 && desc.height > 0, "テクスチャの大きさが 0");
+        Check(desc.mip_levels > 0, "テクスチャのミップの段の数が 0");
+
+        D3D12_RESOURCE_DESC resource_desc = {};
+        resource_desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        resource_desc.Width = desc.width;
+        resource_desc.Height = desc.height;
+        resource_desc.DepthOrArraySize = 1;
+        resource_desc.MipLevels = static_cast<UINT16>(desc.mip_levels);
+        resource_desc.Format = Detail::ToDxgiFormat(desc.format);
+        resource_desc.SampleDesc.Count = 1;
+        resource_desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+
+        constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_COPY_DEST;
+        auto created = device.GetMemoryAllocator().CreateResource(resource_desc, D3D12_HEAP_TYPE_DEFAULT,
+                                                                  static_cast<uint32_t>(INITIAL_STATE), nullptr);
+        if (!created)
+        {
+            return std::unexpected(created.error());
+        }
+        std::unique_ptr<Texture> texture(new Texture());
+        texture->resource = created->GetResource();
+        texture->allocation = std::move(*created);
+        texture->width = desc.width;
+        texture->height = desc.height;
+        texture->mip_levels = desc.mip_levels;
+        texture->format = desc.format;
+        texture->state = static_cast<uint32_t>(INITIAL_STATE);
         return texture;
     }
 
@@ -104,8 +138,14 @@ namespace SDEngine::RenderHardwareInterface
         return this->resource.Get();
     }
 
+    uint32_t Texture::GetMipLevels() const noexcept
+    {
+        return this->mip_levels;
+    }
+
     D3D12_CPU_DESCRIPTOR_HANDLE Texture::GetRtv() const noexcept
     {
+        Check(this->rtv_heap != nullptr, "描画先として作っていないテクスチャの RTV を求めた");
         return this->rtv_heap->GetCPUDescriptorHandleForHeapStart();
     }
 
@@ -117,5 +157,57 @@ namespace SDEngine::RenderHardwareInterface
     void Texture::SetState(uint32_t new_state) noexcept
     {
         this->state = new_state;
+    }
+
+    Result<void> Texture::CreateSrv(DescriptorHeap& heap)
+    {
+        Check(!this->has_srv, "SRV を 2 回作った");
+        const auto index = heap.AllocateResourceIndex();
+        if (!index)
+        {
+            return std::unexpected(index.error());
+        }
+        D3D12_SHADER_RESOURCE_VIEW_DESC srv = {};
+        srv.Format = Detail::ToDxgiFormat(this->format);
+        srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        srv.Texture2D.MipLevels = this->mip_levels;
+
+        Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
+        Check(SUCCEEDED(this->resource->GetDevice(IID_PPV_ARGS(&d3d12_device))), "GetDevice に失敗した");
+        d3d12_device->CreateShaderResourceView(this->resource.Get(), &srv, heap.GetResourceCpuHandle(*index));
+        this->srv_index = *index;
+        this->has_srv = true;
+        return {};
+    }
+
+    DescriptorIndex Texture::GetSrvIndex() const noexcept
+    {
+        Check(this->has_srv, "SRV を作る前に番号を求めた");
+        return this->srv_index;
+    }
+
+    CopyableFootprints Texture::GetCopyableFootprints() const
+    {
+        const D3D12_RESOURCE_DESC desc = this->resource->GetDesc();
+        std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> layouts(this->mip_levels);
+        std::vector<UINT> row_counts(this->mip_levels);
+        std::vector<UINT64> row_sizes(this->mip_levels);
+        CopyableFootprints result;
+        Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
+        Check(SUCCEEDED(this->resource->GetDevice(IID_PPV_ARGS(&d3d12_device))), "GetDevice に失敗した");
+        d3d12_device->GetCopyableFootprints(&desc, 0, this->mip_levels, 0, layouts.data(), row_counts.data(),
+                                            row_sizes.data(), &result.total_bytes);
+        result.subresources.reserve(this->mip_levels);
+        for (uint32_t mip = 0; mip < this->mip_levels; ++mip)
+        {
+            result.subresources.push_back({.offset = layouts[mip].Offset,
+                                           .width = layouts[mip].Footprint.Width,
+                                           .height = layouts[mip].Footprint.Height,
+                                           .row_pitch = layouts[mip].Footprint.RowPitch,
+                                           .row_count = row_counts[mip],
+                                           .row_bytes = row_sizes[mip]});
+        }
+        return result;
     }
 }

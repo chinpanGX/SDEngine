@@ -5,3 +5,6 @@
 #include "Core/StandardHeaders.h"
 
 #include <nlohmann/json.hpp>
+
+#include <wincodec.h>
+#include <DirectXTex.h>

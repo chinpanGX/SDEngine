@@ -29,6 +29,12 @@ namespace SDEngine::RenderHardwareInterface
         // GPU が value を過ぎるまで待つ。過ぎていれば待たない。
         [[nodiscard]] Result<void> Wait(uint64_t value);
         [[nodiscard]] uint64_t GetCompletedValue() const;
+        // 次の Signal が出す値。
+        // 記録中のコマンドが完了を示す値（フレームの EndFrame が出す信号）を、実行より前に知るために使う。
+        [[nodiscard]] uint64_t GetNextSignalValue() const noexcept
+        {
+            return this->last_signaled_value + 1;
+        }
 
       private:
         Fence() = default;

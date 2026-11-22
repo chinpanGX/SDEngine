@@ -135,8 +135,11 @@
   <ItemGroup>
     <ClCompile Include="ImageFile.cpp" />
     <ClCompile Include="ImageManifest.cpp" />
+    <ClCompile Include="TextureImporter.cpp" />
     <ClInclude Include="ImageFile.h" />
     <ClInclude Include="ImageManifest.h" />
+    <ClInclude Include="TextureImage.h" />
+    <ClInclude Include="TextureImporter.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

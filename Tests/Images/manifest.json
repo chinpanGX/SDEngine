@@ -1,5 +1,10 @@
 {
   "images": {
+    "test_textured_quad": {
+      "approved": false,
+      "driver_version": "32.0.16.1742",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
     "test_triangle": {
       "approved": false,
       "driver_version": "32.0.16.1742",

@@ -12,6 +12,7 @@ namespace SDEngine::RenderHardwareInterface
         switch (format)
         {
         case Format::Rgba8Unorm:
+        case Format::Rgba8UnormSrgb:
             return 4;
         }
         Check(false, "知らない形式");
@@ -26,6 +27,8 @@ namespace SDEngine::RenderHardwareInterface
             {
             case Format::Rgba8Unorm:
                 return DXGI_FORMAT_R8G8B8A8_UNORM;
+            case Format::Rgba8UnormSrgb:
+                return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
             }
             Check(false, "知らない形式");
             return DXGI_FORMAT_UNKNOWN;

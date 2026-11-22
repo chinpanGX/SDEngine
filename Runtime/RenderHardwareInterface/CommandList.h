@@ -18,10 +18,15 @@ namespace SDEngine::RenderHardwareInterface
     class RootSignature;
     class GraphicsPipelineState;
     class Device;
+    class Buffer;
     class Texture;
     class ReadbackBuffer;
+    class UploadRingBuffer;
+    struct SubresourceFootprint;
+    struct UploadAllocation;
 
-    // 引数なしの Begin は、自分の 1 つのアロケータを使うので、前の記録を GPU が終えてから呼ぶ。複数フレームは FrameResources が使う。
+    // 引数なしの Begin は、自分の 1 つのアロケータを使うので、前の記録を GPU が終えてから呼ぶ。複数フレームは
+    // FrameResources が使う。
     // 各コマンドは、テクスチャを要る状態へ自動で遷移させる（呼び出し側が状態を覚えなくてよいように）。
     class CommandList
     {
@@ -39,14 +44,26 @@ namespace SDEngine::RenderHardwareInterface
 
         // state は D3D12_RESOURCE_STATES。
         void Transition(Texture& texture, uint32_t state);
+        // シェーダ（ピクセルとそれ以外）から読む状態へ遷移させる。
+        // d3d12.h を出さずに、RenderPipeline から使えるようにする。
+        void TransitionToShaderResource(Texture& texture);
         void ClearRenderTarget(Texture& texture, const std::array<float, 4>& color);
         // DIRECTLY_INDEXED のルートシグネチャは、結びつけたヒープを求めるので SetPipeline より先に呼ぶ。
         void SetDescriptorHeaps(const DescriptorHeap& heap);
         void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target);
         void SetRootConstants(std::span<const float> values);
+        // テクスチャとサンプラの番号など、整数をそのまま渡す。
+        void SetRootConstants(std::span<const uint32_t> values);
         void SetViewportAndScissor(uint32_t width, uint32_t height);
         void Draw(uint32_t vertex_count);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
+        // buffer の offset から、footprint の並びでテクスチャの 1 つのサブリソースへ写す。buffer はアップロード用で、
+        // offset は 512 バイトの境目。テクスチャは自動でコピー先の状態にする。
+        void CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,
+                                 const SubresourceFootprint& footprint);
+        // アップロードのリングの allocation（offset が 512 バイトの境目）から、同じように写す。
+        void CopyUploadToTexture(const UploadRingBuffer& ring, const UploadAllocation& allocation, Texture& texture,
+                                 uint32_t subresource, const SubresourceFootprint& footprint);
 
         [[nodiscard]] ID3D12GraphicsCommandList* GetD3D12CommandList() const noexcept;
 
