@@ -44,7 +44,7 @@ paths:
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | `.meta`（YAML）を読む（D-ENG-14） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
 
 - 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決めて、この表を書き換える。
-- **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す（[coding-style.md](coding-style.md) の「例外は使わない」の項）。
+- **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す（[coding-style.md](coding-style.md) の例外の項。D-ENG-14、D-ENG-24）。
 
 ## C#（NuGet）
 

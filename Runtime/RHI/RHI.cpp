@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "RHI/RHI.h"
 
-namespace SD::RHI
+namespace SDEngine::RHI
 {
     const char* LibraryName() noexcept
     {

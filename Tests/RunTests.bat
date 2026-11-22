@@ -29,6 +29,7 @@ if not exist "%BUILD%" mkdir "%BUILD%"
 set "FAILED=0"
 set "CPP_BUILD_OK=0"
 set "CS_BUILD_OK=0"
+set "RUNTIME_BUILD_OK=0"
 
 rem ---- build environment ----
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -56,6 +57,21 @@ if "!RC!"=="0" set "CPP_BUILD_OK=1"
 call :stamp
 msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.exe" timed
+if "!RC!"=="0" set "RUNTIME_BUILD_OK=1"
+
+rem ---- L0 C++ compiler warnings (D-ENG-44) ----
+rem Our own code must build without warnings (warnings from External headers are turned off in Cpp.Common.props).
+rem Only files compiled in this run are seen: an incremental build does not recompile unchanged files.
+set "WARN_COUNT=0"
+rem Call findstr by full path (no quotes needed, so for /f keeps the command intact). No pipe to "find": from Git Bash it can be GNU find.
+for /f "delims=" %%l in ('%SystemRoot%\System32\findstr.exe /R /C:"warning C[0-9]" /C:"warning LNK[0-9]" "%LOG%"') do set /a WARN_COUNT+=1
+if "!WARN_COUNT!"=="0" goto :nowarn
+>> "%OUT%" echo [FAIL] L0 C++ compiler warnings - !WARN_COUNT! lines in %LOG%
+set "FAILED=1"
+goto :warndone
+:nowarn
+>> "%OUT%" echo [PASS] L0 C++ compiler warnings - none in the files compiled this run
+:warndone
 
 >> "%LOG%" echo ===== L0 C# build: Editor.Tests =====
 dotnet build "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
@@ -76,6 +92,17 @@ goto :cppdone
 >> "%OUT%" echo [SKIP] L1 C++ unit tests - C++ build failed
 set "FAILED=1"
 :cppdone
+
+rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
+if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
+>> "%LOG%" echo ===== L1 Runtime.exe startup =====
+"%BUILD%\bin\%CONFIG%\Runtime.exe" >> "%LOG%" 2>&1
+call :record "L1 Runtime.exe starts and exits with code 0"
+goto :runtimedone
+:skipruntime
+>> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed
+set "FAILED=1"
+:runtimedone
 
 if not "!CS_BUILD_OK!"=="1" goto :skipcs
 >> "%LOG%" echo ===== L1 xUnit =====

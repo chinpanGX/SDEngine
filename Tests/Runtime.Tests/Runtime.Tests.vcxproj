@@ -14,20 +14,20 @@
     <VCProjectVersion>18.0</VCProjectVersion>
     <ProjectGuid>{8469F752-D446-4A18-8A56-1FDF1D90F924}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    <RootNamespace>SD.Runtime.Tests</RootNamespace>
+    <RootNamespace>SDEngine.Runtime.Tests</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
-    <CharacterSet>Unicode</CharacterSet>
+    <CharacterSet>NotSet</CharacterSet>
     <UseDebugLibraries>true</UseDebugLibraries>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
-    <CharacterSet>Unicode</CharacterSet>
+    <CharacterSet>NotSet</CharacterSet>
     <UseDebugLibraries>false</UseDebugLibraries>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
@@ -45,6 +45,16 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="LibraryNames.cpp" />
     <ClCompile Include="ExternalLibraries.cpp" />
+    <ClCompile Include="BuildSettingsTests.cpp" />
+    <ClCompile Include="ChildProcess.cpp" />
+    <ClCompile Include="CoreAssertTests.cpp" />
+    <ClCompile Include="CoreResultTests.cpp" />
+    <ClCompile Include="CoreStringTests.cpp" />
+    <ClCompile Include="CoreTerminateHandlerTests.cpp" />
+    <ClCompile Include="CoreThreadTests.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="ChildProcess.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

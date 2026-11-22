@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "RenderGraph/RenderGraph.h"
 
-namespace SD::RenderGraph
+namespace SDEngine::RenderGraph
 {
     const char* LibraryName() noexcept
     {

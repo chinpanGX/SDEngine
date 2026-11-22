@@ -1,7 +1,7 @@
 using System.Windows;
-using SD.Editor.Core;
+using SDEngine.Editor.Core;
 
-namespace SD.Editor;
+namespace SDEngine.Editor;
 
 public partial class MainWindow : Window
 {

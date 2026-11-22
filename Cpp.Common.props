@@ -22,8 +22,9 @@
       <AdditionalIncludeDirectories>$(SDRoot)Runtime;$(SDRoot)External\doctest;$(SDRoot)External\D3D12MemoryAllocator\include;$(SDRoot)External\entt\src;$(SDRoot)External\cgltf;$(SDRoot)External\meshoptimizer\src;$(SDRoot)External\json\single_include;$(SDRoot)External\imgui;$(SDRoot)External\ImGuizmo\src;$(SDRoot)External\rapidyaml\src;$(SDRoot)External\rapidyaml\ext\c4core.src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
-      <!-- RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS: rapidyaml のエラーを例外で受ける（D-ENG-14）。.meta を読む関数の中だけで捕まえる -->
-      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;UNICODE;_UNICODE;RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS: rapidyaml のエラーを例外で受ける（D-ENG-14）。.meta を読む関数の中だけで捕まえる
+           UNICODE は定義しない（D-ENG-21）。Win32 は A 版に UTF-8 を渡す。各 .vcxproj の CharacterSet も NotSet にしてある -->
+      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
     </ClCompile>
@@ -31,6 +32,13 @@
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
+  </ItemDefinitionGroup>
+
+  <!-- exe は UTF-8 モードで動かす（D-ENG-21）。静的ライブラリには埋め込まない -->
+  <ItemDefinitionGroup Condition="'$(ConfigurationType)' == 'Application'">
+    <Manifest>
+      <AdditionalManifestFiles>$(MSBuildThisFileDirectory)Cpp.Utf8.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
   </ItemDefinitionGroup>
 
   <ItemDefinitionGroup Condition="'$(Configuration)' == 'Debug'">

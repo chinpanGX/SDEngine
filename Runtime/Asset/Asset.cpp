@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Asset/Asset.h"
 
-namespace SD::Asset
+namespace SDEngine::Asset
 {
     const char* LibraryName() noexcept
     {

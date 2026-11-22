@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Core/Core.h"
 
-namespace SD::Core
+namespace SDEngine::Core
 {
     const char* LibraryName() noexcept
     {

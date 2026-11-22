@@ -1,5 +1,5 @@
 #pragma once
 
-// Asset のプリコンパイルヘッダ。重い標準ヘッダだけをここに集める。
-#include <cstdint>
-#include <string_view>
+// Asset のプリコンパイルヘッダ。重くて変わらないヘッダだけを集める（D-ENG-35）。
+// このライブラリが使い始めた外部ライブラリのヘッダは、ここに足す。
+#include "Core/StandardHeaders.h"

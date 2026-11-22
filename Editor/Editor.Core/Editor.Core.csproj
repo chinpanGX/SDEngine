@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- 画面に依存しない部分（ViewModel、コマンド、Undo、メッセージ）。xUnit でテストする（D-TST-06） -->
   <PropertyGroup>
-    <RootNamespace>SD.Editor.Core</RootNamespace>
+    <RootNamespace>SDEngine.Editor.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <!-- MVVM（Q-EDT-06）。ViewModel はここに置くので、画面に依存しないこのプロジェクトで参照する -->

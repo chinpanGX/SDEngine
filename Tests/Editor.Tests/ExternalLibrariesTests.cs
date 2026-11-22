@@ -2,7 +2,7 @@ using Xunit;
 using System.Text;
 using VYaml.Serialization;
 
-namespace SD.Editor.Tests;
+namespace SDEngine.Editor.Tests;
 
 // 外部ライブラリ（NuGet）が参照でき、動くことの確認。各ライブラリを使う機能のテストが入ったら、この土台のテストは消してよい。
 public class ExternalLibrariesTests

@@ -25,11 +25,12 @@ Directory.Packages.props      NuGet の版を 1 か所にまとめる（C#）
 Cpp.Common.props              C++ の共通設定
 Cpp.Packages.props            C++ の NuGet（DirectX 系）の版と、ヘッダの場所。すべての C++ プロジェクトが読む
 Cpp.Packages.targets          C++ の NuGet の lib のリンクと dll のコピー。exe のプロジェクトだけが読む
+Cpp.Utf8.manifest             C++ の exe を UTF-8 モードで動かすマニフェスト（D-ENG-21）。Cpp.Common.props が exe に埋め込む
 NuGet.config                  C++ の NuGet の復元先を packages/ にする
 packages/                     C++ の NuGet の復元先。Git には入れない
 External/                     git submodule（EnTT、D3D12MA、doctest など）
 Runtime/
-  Core/                       静的ライブラリ。ログ、メモリ、数学、Reflection、Platform（窓・入力・ファイル監視）
+  Core/                       静的ライブラリ。ログ、メモリ、数学、Reflection、Platform（窓・入力・ファイル監視）。Result、Assert、終了の処理（TerminateHandler、FatalError）、StartThread、文字列の変換、StringHash、StandardHeaders.h（各 pch.h が読む）
   RHI/                        静的ライブラリ。Render Hardware Interface。D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR）
   RenderGraph/                静的ライブラリ。パスをどう実行するか（依存、バリア、一時リソース、GPU タイマ）
   Asset/                      静的ライブラリ。アセットの管理（GUID と .meta、glTF・DDS・PNG・シェーダ・JSON の読み込み、ファイル監視によるホットリロード）。CPU 側のデータだけ。GPU への転送は RenderPipeline が行う

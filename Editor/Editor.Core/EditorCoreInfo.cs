@@ -1,4 +1,4 @@
-namespace SD.Editor.Core;
+namespace SDEngine.Editor.Core;
 
 /// <summary>
 /// Editor.Core がリンクできることを確かめるだけの型。機能が入ったら消す。

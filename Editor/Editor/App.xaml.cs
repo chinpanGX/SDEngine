@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace SD.Editor;
+namespace SDEngine.Editor;
 
 public partial class App : Application
 {

@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "RenderPipeline/RenderPipeline.h"
 
-namespace SD::RenderPipeline
+namespace SDEngine::RenderPipeline
 {
     const char* LibraryName() noexcept
     {

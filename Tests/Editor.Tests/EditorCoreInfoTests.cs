@@ -1,7 +1,7 @@
-using SD.Editor.Core;
+using SDEngine.Editor.Core;
 using Xunit;
 
-namespace SD.Editor.Tests;
+namespace SDEngine.Editor.Tests;
 
 public class EditorCoreInfoTests
 {

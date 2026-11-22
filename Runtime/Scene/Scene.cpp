@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Scene/Scene.h"
 
-namespace SD::Scene
+namespace SDEngine::Scene
 {
     const char* LibraryName() noexcept
     {
