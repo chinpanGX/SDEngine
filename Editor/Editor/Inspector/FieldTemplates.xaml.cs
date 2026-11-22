@@ -1,0 +1,91 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using SDEngine.Editor.Core.Inspector.Fields;
+
+namespace SDEngine.Editor.Inspector;
+
+/// <summary>
+/// 型ごとの部品の DataTemplate（FR-INS-03）の、イベントの処理。ViewModel が値の丸めと Undo を持つので、ここは入力を渡すだけ。
+/// スライダーのドラッグは、離したときに Undo 1 回（D-EDT-10）。
+/// </summary>
+public partial class FieldTemplates : ResourceDictionary
+{
+    public FieldTemplates()
+    {
+        InitializeComponent();
+    }
+
+    private void OnSliderDragStarted(object sender, DragStartedEventArgs e)
+    {
+        switch (((FrameworkElement)sender).DataContext)
+        {
+            case FloatFieldViewModel floatField:
+                floatField.BeginDrag();
+                break;
+            case IntFieldViewModel intField:
+                intField.BeginDrag();
+                break;
+        }
+    }
+
+    private void OnSliderDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        switch (((FrameworkElement)sender).DataContext)
+        {
+            case FloatFieldViewModel floatField:
+                floatField.EndDrag(commit: !e.Canceled);
+                break;
+            case IntFieldViewModel intField:
+                intField.EndDrag(commit: !e.Canceled);
+                break;
+        }
+    }
+
+    // 読み込み時の値の設定（範囲の設定前の丸めなど）を、ユーザーの操作と見分けるため、マウスかキーボードで触っているときだけ渡す。
+    private void OnSliderValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        var slider = (Slider)sender;
+        if (!slider.IsMouseCaptureWithin && !slider.IsKeyboardFocused)
+        {
+            return;
+        }
+        switch (slider.DataContext)
+        {
+            case FloatFieldViewModel floatField:
+                floatField.Drag((float)e.NewValue);
+                break;
+            case IntFieldViewModel intField:
+                intField.Drag((int)Math.Round(e.NewValue));
+                break;
+        }
+    }
+
+    // Enter で確定し、↑ ↓ で step だけ動かす。
+    private void OnNumberKeyDown(object sender, KeyEventArgs e)
+    {
+        var box = (TextBox)sender;
+        switch (e.Key)
+        {
+            case Key.Enter:
+                box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+                e.Handled = true;
+                break;
+            case Key.Up or Key.Down:
+                var sign = e.Key == Key.Up ? 1 : -1;
+                switch (box.DataContext)
+                {
+                    case FloatFieldViewModel { Step: { } floatStep } floatField:
+                        floatField.Commit(floatField.Value + (sign * floatStep));
+                        e.Handled = true;
+                        break;
+                    case IntFieldViewModel { Step: { } intStep } intField:
+                        intField.Commit(intField.Value + (sign * intStep));
+                        e.Handled = true;
+                        break;
+                }
+                break;
+        }
+    }
+}

@@ -12,6 +12,27 @@ internal static class SchemaFixtures
     /// <summary>Light（enabled、type、color、intensity、shadowType）と、Camera（enabled、fieldOfView）を持つ型情報。</summary>
     public static SchemaDocument LightLike { get; } = Create();
 
+    /// <summary><see cref="Component"/> が作る型情報の、コンポーネントの名前。</summary>
+    public const string ComponentTypeName = "FixtureComponent";
+
+    /// <summary>フィールドの並び（schema.json の fields の形の JSON 配列）を持つ、1 つのコンポーネントだけの型情報。enum は FixtureLightType と FixtureShadowType を持つ。</summary>
+    public static SchemaDocument Component(string fieldsJson)
+    {
+        return SchemaDocument.Parse($$"""
+            {
+              "schemaHash": "fixture",
+              "components": [ { "category": "Test", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "{{ComponentTypeName}}", "fields": {{fieldsJson}} } ],
+              "enums": [
+                { "name": "FixtureLightType", "values": [ { "name": "Directional", "value": 0 }, { "name": "Point", "value": 1 }, { "name": "Spot", "value": 2 } ] },
+                { "name": "FixtureShadowType", "values": [ { "name": "None", "value": 0 }, { "name": "Soft", "value": 1 } ] }
+              ]
+            }
+            """);
+    }
+
+    /// <summary>値を 1 つも持たない <see cref="ComponentTypeName"/> のデータ（行は、型情報の既定値を見せる）。呼ぶたびに新しく作る。</summary>
+    public static Core.Data.ComponentData EmptyData => new(ComponentTypeName);
+
     private static SchemaDocument Create()
     {
         var root = JsonNode.Parse(RepoFile.Read("Editor/Editor.Core/Protocol/schema.json"))!.AsObject();

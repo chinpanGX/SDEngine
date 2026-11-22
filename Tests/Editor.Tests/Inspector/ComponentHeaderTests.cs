@@ -28,7 +28,7 @@ public class ComponentHeaderTests
         var entity = scene.CreateEntityWith("Light");
         var component = InspectorFixture.ComponentOf(scene, entity, "Light", undo, new FakeBrowser());
 
-        var row = Assert.IsType<FieldRowViewModel>(component.Rows[2]);
+        var row = Assert.IsAssignableFrom<FieldRowViewModel>(component.Rows[2]);   // 型ごとの部品（FR-INS-03）は派生
         Assert.Same(component.Field("intensity"), row.Field);
         Assert.Equal("intensity", row.Name);
         Assert.True(row.IsVisible);
