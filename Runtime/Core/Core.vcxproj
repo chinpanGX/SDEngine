@@ -43,6 +43,7 @@
     <ClCompile Include="ImageCompare.cpp" />
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="StringConversion.cpp" />
+    <ClCompile Include="SyncWait.cpp" />
     <ClCompile Include="TaskScheduler.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
     <ClCompile Include="ThreadPool.cpp" />
@@ -62,7 +63,9 @@
     <ClInclude Include="StringConversion.h" />
     <ClInclude Include="StringHash.h" />
     <ClInclude Include="OperationCanceledException.h" />
+    <ClInclude Include="SyncWait.h" />
     <ClInclude Include="Task.h" />
+    <ClInclude Include="TaskCompletionSource.h" />
     <ClInclude Include="TaskScheduler.h" />
     <ClInclude Include="TaskVoid.h" />
     <ClInclude Include="TerminateHandler.h" />

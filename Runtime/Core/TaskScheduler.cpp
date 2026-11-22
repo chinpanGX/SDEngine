@@ -18,14 +18,41 @@ namespace SDEngine
         {
             for (const Detail::QueuedContinuation& continuation : continuations)
             {
-                continuation.Destroy();
+                continuation.Destroy(Detail::ContinuationDestructionReason::SchedulerStopped);
             }
             continuations.clear();
         }
 
+        // 段階や切り替えの列で続きを再開しているあいだ、running を真にする。
+        class RunningScope
+        {
+          public:
+            explicit RunningScope(std::atomic<bool>& running_flag) noexcept
+                : running(running_flag), previous(running_flag.exchange(true, std::memory_order_relaxed))
+            {
+            }
+
+            ~RunningScope()
+            {
+                this->running.store(this->previous, std::memory_order_relaxed);
+            }
+
+            RunningScope(const RunningScope&) = delete;
+            RunningScope& operator=(const RunningScope&) = delete;
+
+          private:
+            std::atomic<bool>& running;
+            bool previous;
+        };
+
         bool IsReady(Detail::TimingWaiter& waiter, uint64_t frame_count,
                      std::optional<std::chrono::steady_clock::time_point>& now)
         {
+            // 止められたら、時間や条件を待たずに再開する（条件の関数も呼ばない）。
+            if (waiter.stop_token.stop_requested())
+            {
+                return true;
+            }
             if (frame_count < waiter.ready_frame)
             {
                 return false;
@@ -130,6 +157,7 @@ namespace SDEngine
     void TaskScheduler::RunTiming(FrameTiming timing)
     {
         Check(this->IsMainThread(), "RunTiming をメインスレッド以外で呼んだ");
+        const RunningScope running_scope(this->running_continuations);
         TimingState& state = this->timing_states[static_cast<uint32_t>(timing)];
         uint64_t frame = 0;
         {
@@ -176,6 +204,7 @@ namespace SDEngine
     void TaskScheduler::RunMainThreadQueue()
     {
         Check(this->IsMainThread(), "RunMainThreadQueue をメインスレッド以外で呼んだ");
+        const RunningScope running_scope(this->running_continuations);
         {
             std::lock_guard lock(this->state_mutex);
             for (TimingState& state : this->timing_states)
@@ -228,6 +257,11 @@ namespace SDEngine
             ++waiter.ready_frame;
         }
         state.pending_waiters.push_back(&waiter);
+    }
+
+    bool TaskScheduler::IsRunningContinuations() const noexcept
+    {
+        return this->running_continuations.load(std::memory_order_relaxed);
     }
 
     bool TaskScheduler::IsMainThread() const noexcept

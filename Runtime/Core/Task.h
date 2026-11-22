@@ -230,6 +230,16 @@ namespace SDEngine
             }
         }
 
+        enum class ContinuationDestructionReason
+        {
+            SourceAbandoned,
+            SchedulerStopped,
+        };
+
+        // フレーム内のデストラクタから別の待ち合わせを破棄するときも、連鎖の起点の理由を引き継ぐ。
+        inline thread_local ContinuationDestructionReason continuation_destruction_reason =
+            ContinuationDestructionReason::SourceAbandoned;
+
         // 列に積む続き。再開せずに捨てるときの破棄の関数を、型が分かるうちに持たせる。
         struct QueuedContinuation
         {
@@ -242,9 +252,11 @@ namespace SDEngine
                 return {handle, &DestroyFrameChain<Promise>};
             }
 
-            void Destroy() const noexcept
+            void Destroy(ContinuationDestructionReason reason = continuation_destruction_reason) const noexcept
             {
+                const auto previous = std::exchange(continuation_destruction_reason, reason);
                 this->destroy(this->handle);
+                continuation_destruction_reason = previous;
             }
         };
     }

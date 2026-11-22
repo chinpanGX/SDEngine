@@ -83,7 +83,7 @@ namespace SDEngine
         // ワーカーはもういないので、ロックなしで触れる。
         for (const Detail::QueuedContinuation& continuation : this->queue)
         {
-            continuation.Destroy();
+            continuation.Destroy(Detail::ContinuationDestructionReason::SchedulerStopped);
         }
         this->queue.clear();
     }

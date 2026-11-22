@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <coroutine>
 #include <cstdint>
 #include <mutex>
+#include <stop_token>
 #include <thread>
 #include <vector>
 
@@ -27,6 +29,8 @@ namespace SDEngine
             std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::min();
             // 無いときは常に真とみなす。メインスレッドで、段階を回すときに評価する。
             bool (*condition)(TimingWaiter& waiter) = nullptr;
+            // 止められたら、時間や条件を待たずに再開する。再開した側が OperationCanceledException を投げる（D-ENG-55）。
+            std::stop_token stop_token;
         };
 
         // 今から duration 後の時刻。桁あふれしないよう、上限で止める。
@@ -74,6 +78,10 @@ namespace SDEngine
         // BeginFrame() のあと（D-ENG-55）。waiter は再開されるか破棄されるまで、動かさず消さない。
         void EnqueueWaiter(Detail::TimingWaiter& waiter, uint32_t frame_delay);
 
+        // メインスレッドが RunTiming() か RunMainThreadQueue() の中で、続きを再開しているあいだ真になる。
+        // この中から SyncWait を呼ぶと、列を入れ子で回して壊れるので、SyncWait が確かめる（D-ENG-55）。
+        [[nodiscard]] bool IsRunningContinuations() const noexcept;
+
         [[nodiscard]] bool IsMainThread() const noexcept;
         [[nodiscard]] uint32_t GetWorkerCount() const noexcept;
         [[nodiscard]] bool IsWorkerThread(std::thread::id thread_id) const;
@@ -94,5 +102,6 @@ namespace SDEngine
         mutable std::mutex state_mutex;
         std::array<TimingState, FRAME_TIMING_COUNT> timing_states;
         uint64_t frame_count = 0;
+        std::atomic<bool> running_continuations = false;
     };
 }

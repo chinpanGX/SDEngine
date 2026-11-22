@@ -11,34 +11,34 @@ namespace SDEngine::Async
         return TaskScheduler::GetCurrent().IsMainThread();
     }
 
-    SwitchToThreadPoolAwaiter SwitchToThreadPool() noexcept
+    SwitchToThreadPoolAwaiter SwitchToThreadPool(std::stop_token stop_token) noexcept
     {
-        return {};
+        return SwitchToThreadPoolAwaiter(std::move(stop_token));
     }
 
-    SwitchToMainThreadAwaiter SwitchToMainThread(FrameTiming timing) noexcept
+    SwitchToMainThreadAwaiter SwitchToMainThread(FrameTiming timing, std::stop_token stop_token) noexcept
     {
-        return SwitchToMainThreadAwaiter(timing);
+        return SwitchToMainThreadAwaiter(timing, std::move(stop_token));
     }
 
-    FrameAwaiter WaitForTiming(FrameTiming timing) noexcept
+    FrameAwaiter WaitForTiming(FrameTiming timing, std::stop_token stop_token) noexcept
     {
-        return FrameAwaiter(timing, 0);
+        return FrameAwaiter(timing, 0, std::move(stop_token));
     }
 
-    FrameAwaiter NextFrame(FrameTiming timing) noexcept
+    FrameAwaiter NextFrame(FrameTiming timing, std::stop_token stop_token) noexcept
     {
-        return FrameAwaiter(timing, 1);
+        return FrameAwaiter(timing, 1, std::move(stop_token));
     }
 
-    FrameAwaiter DelayFrame(uint32_t frame_count, FrameTiming timing)
+    FrameAwaiter DelayFrame(uint32_t frame_count, FrameTiming timing, std::stop_token stop_token)
     {
         Check(frame_count >= 1, "DelayFrame に 0 フレームを渡した（同じフレームで待つのは WaitForTiming）");
-        return FrameAwaiter(timing, frame_count);
+        return FrameAwaiter(timing, frame_count, std::move(stop_token));
     }
 
-    DelayAwaiter Delay(std::chrono::nanoseconds duration, FrameTiming timing) noexcept
+    DelayAwaiter Delay(std::chrono::nanoseconds duration, FrameTiming timing, std::stop_token stop_token) noexcept
     {
-        return DelayAwaiter(timing, duration);
+        return DelayAwaiter(timing, duration, std::move(stop_token));
     }
 }
