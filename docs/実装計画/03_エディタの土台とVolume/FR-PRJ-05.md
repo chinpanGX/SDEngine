@@ -24,10 +24,12 @@
 | Editor.Core | `Assets/MetaFile.cs` | `MetaFile` | `.meta` の読み書き（VYaml。D-ENG-15）。`fileFormatVersion: 2`、`guid`、インポータの欄（`TextureImporter`、`ModelImporter`（glTF、FBX、VRM）、`DefaultImporter`（JSON のアセット）。[02_規約](../../仕様書/基盤/02_規約.md)）、サブアセットの表 |
 | Editor.Core | `Assets/AssetDatabase.cs` | `AssetDatabase` | `Assets/` を走査して GUID とパスの表を作る。`.meta` が無いファイルには新しい GUID で作り、GUID が重なったら後から見つけた方に振り直して Console に警告を出す。移動とリネームの API（`Move`、`Rename`）で `.meta` も一緒に動かす |
 | Editor.Core | シーンと Profile の読み込み | パスの参照を GUID に直す | パスで保存した参照（Volume の Profile、Profile の Texture のパラメータ、Mesh Renderer のメッシュとマテリアル）を、読み込むときに GUID に置き換える（D-VOL-11）。シーンの保存と読み込み（FR-EDT-09）で、シーンの `schemaVersion` の移行の 1 段に移す |
+| Editor.Core | `Project/ProjectViewModel.cs`（FR-PRJ-01） | リネームと移動のコマンド | `BeginRename`（F2 か右クリック > Rename で、一覧の名前をその場で編集する状態にする）、`CommitRename`（Enter）、`CancelRename`（Esc）、`MoveTo(items, folder)`（フォルダツリーか一覧のフォルダへのドロップ）。`AssetDatabase` の `Rename` と `Move` を呼ぶ。行き先に同じ名前があるときは何もせず、Console に警告を出す。Undo の対象にしない（D-EDT-18） |
+| Editor | `Project/ProjectPanel.xaml(.cs)`（FR-PRJ-01） | F2、右クリック > Rename、フォルダへのドラッグ | 上のコマンドにつなぐ |
 | Asset | `AssetGuid.h/.cpp`、`MetaFile.h/.cpp` | `SDEngine::Asset::AssetGuid`、`ReadMetaFile()` | `.meta` を rapidyaml で読む。rapidyaml の例外はこの関数の中で捕まえて `Result` で返す（D-ENG-14） |
 | Asset | `AssetRegistry.h/.cpp` | `AssetRegistry` | 起動時に `.meta` をすべて読んで GUID からパスへの表を作る。`.meta` の無いアセットは表に載せず、警告をログに書く（ランタイムは `.meta` を書かない）。そのアセットを GUID で指す参照は「見つからない」として扱う。ファイル監視での反映はファイル監視とホットリロード（FR-PRJ-03）で足す |
 | Scene、Runtime.exe | Volume の Profile と Profile の Texture のパラメータ、Mesh Renderer の参照 | パスから GUID に替える | D-VOL-11 |
-| Editor.Tests | `Assets/AssetDatabaseTests.cs`、`Assets/MetaFileTests.cs` | xUnit | 受け入れ条件 1〜3、`.meta` が無いとき、GUID が重なったとき |
+| Editor.Tests | `Assets/AssetDatabaseTests.cs`、`Assets/MetaFileTests.cs`、`Project/ProjectRenameMoveTests.cs` | xUnit | 受け入れ条件 1〜3、`.meta` が無いとき、GUID が重なったとき、画面のリネームと移動のコマンド |
 | Runtime.Tests | `Asset/MetaFileTests.cpp`、`Asset/AssetRegistryTests.cpp` | doctest | エディタと同じ見本の `.meta`（`Tests/Data/Meta/`。D-TST-09）を読む。走査し直したあとの表。`.meta` が無いアセット |
 
 ### 動作検証（受け入れ条件ごと）
@@ -35,6 +37,7 @@
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1、2 (1). Project での移動・リネームで GUID が変わらない | `AssetDatabaseTests`: 一時フォルダの `Assets/` で、`AssetDatabase` の移動とリネームを行い、`.meta` が一緒に動き、GUID が同じ | `Build/test-log.txt` の xUnit の結果 |
+| 2 (1). 画面の操作 | `ProjectRenameMoveTests`: `ProjectViewModel` で F2 → 名前を変えて Enter、Esc でやめる、フォルダへ `MoveTo` を行い、ファイルと `.meta` が動いて GUID が同じ。行き先に同じ名前があるときはファイルが動かず、Console の ViewModel に警告が 1 つ出る | xUnit の結果 |
 | 2 (2). 外部で `.meta` と一緒に移動 | ファイルと `.meta` を外部で移動し、走査し直して GUID が同じ。C++ の `AssetRegistryTests` でも、読み直した表の GUID からのパスが新しい場所を指す | xUnit と doctest の結果 |
 | 3. `.meta` を置き去りにした移動 | ファイルだけを移動し、古い GUID が消え、新しい場所に新しい GUID の `.meta` ができる | xUnit の結果 |
 | （補助）`.meta` が無い、GUID が重なる | エディタは 3.5 節の扱いのとおりになり、重なったときは Console に警告が出る。ランタイムは表に載せず、警告をログに書く | 同上と doctest の結果 |
@@ -52,8 +55,5 @@
 2. ヘッドレスのランタイムが `.meta` の無いアセットに当たったとき: 表に載せず、警告をログに書く。そのアセットを GUID で指す参照は「見つからない」として扱う。
 3. パスで保存したシーンを GUID に直す処理: FR-PRJ-05 では読み込み時の置き換えとして作り、シーンの保存と読み込み（FR-EDT-09）で移行の 1 段に移す。
 4. Profile の Texture のパラメータ: ここで GUID に替える（[FR-VOL-02](FR-VOL-02.md) の決めたこと 1）。
-5. 移動とリネームの API と CPU テストは FR-PRJ-05 で作る（画面の操作は確認したいこと 1）。
-
-### 確認したいこと（利用者に聞く）
-
-1. Project での移動とリネームの画面の操作（F2 のリネーム、フォルダへのドラッグ）を Unity と同じ形で足すか。Project のフォルダツリーとアセット一覧（FR-PRJ-01）の要件に無い。おすすめの案で「利用者に決めてもらう」としたもの。
+5. 移動とリネームの API と CPU テストは FR-PRJ-05 で作る。
+6. 画面の操作（D-EDT-18）: Unity と同じ形で足す。リネームは F2 か右クリック > Rename で一覧の名前をその場で編集し、Enter で確定、Esc でやめる。移動はアセットをフォルダツリーか一覧のフォルダへドラッグする。行き先に同じ名前があるときは操作をやめて Console に警告を出す。ファイルの操作なので Undo の対象にしない（NFR-05 の範囲から外す）。

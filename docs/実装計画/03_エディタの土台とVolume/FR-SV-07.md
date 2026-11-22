@@ -21,7 +21,7 @@ Gizmos が有効なら全部の Local Volume を描き、選んだものを強�
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Runtime.exe | `Runtime/Runtime/RenderExtractSystem.cpp`（FR-ECS-04） | Volume のギズモの取り出し | Local の Volume の形状（Box / Sphere と大きさ。D-VOL-12）、ワールド行列、Blend Distance、選択の状態を `RenderScene` に足す（RenderPipeline は Scene を参照しない） |
-| RenderPipeline | `EditorOverlay/VolumeGizmoRenderer.h/.cpp` | `VolumeGizmoRenderer` | Editor Overlay のパス（D-RND-01 の 16）で、形状を実線、ブレンド距離の範囲を破線で描く。エディタ用の表示を描くときだけ描く。色は FR-SV-02 の `EditorOverlayColors` の定数から読む（値は確認したいこと 1）。毎フレームのヒープ確保をしない（NFR-11） |
+| RenderPipeline | `EditorOverlay/VolumeGizmoRenderer.h/.cpp` | `VolumeGizmoRenderer` | Editor Overlay のパス（D-RND-01 の 16）で、形状を実線、ブレンド距離の範囲を破線で描く。エディタ用の表示を描くときだけ描く。色は FR-SV-02 の `EditorOverlayColors` の定数から読む（値は決めたこと 4）。毎フレームのヒープ確保をしない（NFR-11） |
 | テストシーン | `Tests/Scenes/test_volume_gizmo.json`（D-TST-09） | — | Box と Sphere の Local Volume を 1 つずつ（片方を選択）、カメラ固定 |
 
 ### 動作検証（受け入れ条件ごと）
@@ -42,7 +42,4 @@ Gizmos が有効なら全部の Local Volume を描き、選んだものを強�
 1. データの集め方と描き方: 描画データの取り出し（FR-ECS-04）がこの前にあるので、`RenderExtractSystem` で線の入力を `RenderScene` に集め、Editor Overlay のパス（D-RND-01 の 16）で描く。
 2. 表示の条件と形: Unity と同じく、Gizmos が有効なら全部の Local Volume を描き、選んだものを強調する。形状は実線、ブレンド距離の範囲は破線。Box の範囲は各面を Blend Distance だけ外へ出した箱で近似する。
 3. ヘッドレスでの描き方: ヘッドレス実行と画像比較 CLI（FR-TST-01）に、エディタ用の表示を描く指定（`--editor-overlay`）を足す。FR-SV-02 の画像テストも同じ指定を使う（先にある FR-SV-02 で作る）。
-
-### 確認したいこと（利用者に聞く）
-
-1. ギズモの色（形状、ブレンド距離の範囲、選んだときの強調）。おすすめの案で「利用者が決める」としたもの。候補の画像は、色が決まってから作る。
+4. ギズモの色（D-EDT-18）: sRGB (51, 204, 26)（Unity の Volume のギズモの既定色 (0.2, 0.8, 0.1) と同じ）。選んでいないものは、形状の実線の不透明度 0.5、ブレンド距離の範囲の破線 0.25。選んだものは、実線 1.0、破線 0.5 にし、形状の面を同じ色の不透明度 0.1 で塗る。

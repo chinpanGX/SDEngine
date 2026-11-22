@@ -25,7 +25,7 @@
 | Editor.Tests | `Project/CreateAssetViewModelTests.cs` | xUnit | (a)〜(c)、初期の名前と中身 |
 | 統合テスト | 作成 → 編集 → 保存 → 読み込み（L2-i） | xUnit | ランタイムに接続した状態でも同じ結果になる |
 
-- Scene のアセットの (b)、(c) で Inspector に何を並べるかは、利用者の答え（下の「確認したいこと」）を待つ。それまでは、Scene は (a) と、作ったファイルの中身（Main Camera と Directional Light）を確かめる。
+- Scene のアセットは、Inspector に名前とパスだけを出し、編集するプロパティを持たない（D-EDT-18）。Scene は (a) と、作ったファイルの中身（Main Camera と Directional Light）を確かめ、(b)、(c) は Volume Profile と Material で確かめる。
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -33,8 +33,8 @@
 |---|---|---|
 | 1. 作った直後に Inspector で編集できる | 下の 2 の (b)、(c) で確かめる | 下と同じ |
 | 2 (a). 作ったアセットが選択される | `CreateAssetViewModelTests`: 3 種それぞれで、Create の直後の選択がそのアセットで、`.meta` ができている | `Build/test-log.txt` の xUnit の結果 |
-| 2 (b). Inspector の ViewModel にプロパティが並ぶ | 同上。Volume Profile と Material で、Inspector の ViewModel の項目が、その種類の型情報の項目と一致する。Scene は利用者の答えのあとに足す | 同上 |
-| 2 (c). 1 つ変えて保存し、読み込み直して完全一致 | 同上と統合テスト（Volume Profile と Material。Scene は利用者の答えのあとに足す） | 同上 |
+| 2 (b). Inspector の ViewModel にプロパティが並ぶ | 同上。Volume Profile と Material で、Inspector の ViewModel の項目が、その種類の型情報の項目と一致する。Scene は、名前とパスだけが出ることを確かめる（D-EDT-18） | 同上 |
+| 2 (c). 1 つ変えて保存し、読み込み直して完全一致 | 同上と統合テスト（Volume Profile と Material。Scene は編集するプロパティを持たないので対象にしない。D-EDT-18） | 同上 |
 
 ### 先に要るもの
 
@@ -49,7 +49,4 @@
 2. 初期の名前は Unity と同じ（New Scene、New Volume Profile、New Material）で、作った直後に名前を編集できる状態にする。Volume Profile は空、Scene は Unity の新しいシーンと同じく Main Camera と Directional Light を持つ。
 3. Scene のファイルの拡張子は `.scene`（シーンの保存と読み込み（FR-EDT-09）と同じ）。
 4. アセットの作成は、Unity と同じく Undo の対象にしない。「エディタ編集の Undo 可能性」（NFR-05）の範囲から外すことを、仕様書に書く。
-
-### 確認したいこと（利用者に聞く）
-
-1. **Scene のアセットの (b)、(c) で、Inspector に何を並べるか**（Scene のアセットに Inspector で編集するプロパティが決まっていない）。案: Scene は Inspector に名前とパスだけを出し、(b)、(c) は Volume Profile と Material で確かめる。
+5. Scene のアセットの Inspector（D-EDT-18）: 名前とパスだけを出す。(b)、(c) は Volume Profile と Material で確かめる。

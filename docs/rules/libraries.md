@@ -64,7 +64,7 @@ paths:
 |---|---|---|---|---|
 | FlaUI | C# の NuGet | UI 自動化。xUnit から本物の Editor.exe を起動して操作する（`Tests/Editor.UiTests/`、L2） | D-ENG-17 | MIT |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
-| ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、NFR-08 の台帳に載せる |
+| ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | OpenColorIO（PyOpenColorIO） | Python のパッケージ（`Tools/OcioBake/` のスクリプトだけで使う道具。エンジンにはリンクしない） | ACES 2.0 と AgX の LUT と比較用の値を焼く。焼いた結果は Git に入れ、テストはそれを読む（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手元、版、ライセンスを、入れるときにこの表に書く |
 | AgX の OCIO 設定 | Troy Sobotka が公開している AgX の OCIO 設定のファイル（`Tools/OcioBake/` の焼く処理が読む） | AgX の LUT を焼く（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手先と版を記録する。入手できなければ、FR-PP-07 の受け入れ条件のとおり式の参照実装に替える |
 

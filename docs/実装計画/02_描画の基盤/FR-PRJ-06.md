@@ -107,7 +107,4 @@ TEST_CASE("the FBX version of a KayKit model matches its glTF version")
 - サブアセットは、このまとまりでは種類、ファイルの中の順番、名前で返し、fileID は FR-PRJ-05 で足す（指し方は `{"guid", "fileID"}`。D-CNV-09）。
 - ノード構成は、このまとまりでは C++ の関数 `GetNodeHierarchy` だけを作り、メッセージにつなぐのは「エディタの土台」で行う。
 - ufbx は `libraries.md` の表に版とライセンスを書き（入れるまでは「入れる予定」の表。D-ENG-56）、KayKit は `Tests/Data/KayKit/` に `LICENSE` を置く。
-
-### 確認したいこと（利用者に聞く）
-
-1. **NFR-08 の台帳（`Assets/LICENSES.json`）の対象を、`External/` のライブラリ（ufbx）と `Tests/` の資材（KayKit）にも広げるか。** 3.5 節と `libraries.md` の「入れる予定」の表は ufbx を「NFR-08 の台帳に載せる」とするが、台帳の対象は `Assets/` とエディタのリソースのファイルで、`External/` と `Tests/` は入っていない（おすすめ: 利用者が決める）。
+- 台帳（D-AST-11）: KayKit は NFR-08 の台帳（`Assets/LICENSES.json`）に `Tests/Data/KayKit/` の項目として載せる。ufbx は台帳に載せず、`libraries.md` の表で管理する。

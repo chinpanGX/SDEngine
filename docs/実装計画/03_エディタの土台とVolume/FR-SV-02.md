@@ -23,7 +23,7 @@
 | RenderPipeline | `EditorOverlay/GridRenderer.h/.cpp` | `GridRenderer` | グリッド。Unity と同じく y = 0 の XZ 平面に 1 m 間隔で描き、遠くで薄くする |
 | RenderPipeline | `EditorOverlay/IconRenderer.h/.cpp` | `IconRenderer` | ライト・カメラ・Volume のアイコン。エディタと同じアイコンセット（Material Symbols。Q-EDT-10）から作ったテクスチャを、画面上で一定の大きさで描く |
 | RenderPipeline | `EditorOverlay/SelectionOutlinePass.h/.cpp` | `SelectionOutlinePass` | 選んだエンティティだけを描いたマスクから、輪郭の外側 1 画素を指定色で塗る |
-| RenderPipeline | `EditorOverlay/EditorOverlayColors.h` | 色の定数 | 選択アウトラインなどの色。テーマとは別に、ランタイム側の定数 1 か所に持つ（値は確認したいこと 1） |
+| RenderPipeline | `EditorOverlay/EditorOverlayColors.h` | 色の定数 | 選択アウトラインなどの色。テーマとは別に、ランタイム側の定数 1 か所に持つ。値は sRGB の 8 bit で持ち、描く先の形式に合わせて変換する（決めたこと 1） |
 | RenderPipeline | `ImGui/StatsOverlay.h/.cpp` | `StatsOverlay` | Stats（FPS、CPU / GPU 時間）の窓。値は Display Stats（FR-DBG-02）と同じ取得元から読む |
 | Runtime.exe | `Runtime/Runtime/RenderExtractSystem.cpp`（FR-ECS-04） | アイコンと選択の取り出し | ライト、カメラ、Volume の位置と選択の状態（`SetSelection`。FR-EDT-03）を `RenderScene` に足す |
 | Runtime.exe | ヘッドレス実行の引数 | `--editor-overlay` | ヘッドレス実行と画像比較 CLI（FR-TST-01）で、エディタ用の表示（Editor Overlay と ImGui）を描く。選択アウトラインを描くエンティティの GUID を値で渡せる。Local Volume のギズモ（FR-SV-07）の画像テストも使う |
@@ -48,13 +48,9 @@
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. 選択アウトラインの色: Unity の Scene View の選択の色（オレンジ）に近い色を 1 つ決め、テーマとは別にランタイム側の定数として持つ。値は利用者が決める（確認したいこと 1）。
+1. 選択アウトラインの色: sRGB (255, 102, 0)、不透明（Unity の Scene View の選択のオレンジに近い色。D-EDT-18）。テーマとは別にランタイム側の定数として持つ。
 2. アイコンの画像: エディタと同じアイコンセット（Material Symbols。Q-EDT-10）からテクスチャを作り、画面上で一定の大きさで描く。
 3. グリッド: Unity と同じく、y = 0 の XZ 平面に 1 m 間隔で描き、遠くで薄くする。
 4. 統合テストで Stats の値を取る方法: Display Stats（FR-DBG-02）のパネルの値（`DebugSubscribe` と `DebugValues`）を使い、新しいメッセージを作らない。
 5. ヘッドレスでエディタ用の表示を描く指定（`--editor-overlay`）は、この要件で作る（[FR-SV-07](FR-SV-07.md) の決めたこと 3。FR-SV-02 が先にある）。
 - 並びの問題（D-PH-16）: Rendering Debugger の登録の仕組み（FR-DBG-01）と Display Stats（FR-DBG-02）を、ランタイム画像の Scene View 表示（FR-SV-01）の前に移したので、Stats の値はそのまま Display Stats のパネルから取れる。
-
-### 確認したいこと（利用者に聞く）
-
-1. 選択アウトラインの色の値（おすすめの案で「利用者が決める」としたもの）。
