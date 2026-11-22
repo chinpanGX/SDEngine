@@ -1,7 +1,7 @@
 ---
 name: sd
 description: SDEngine のよく使うコマンド（ビルド、テスト、エディタの起動、Runtime の実行、docs の検査）を Tools/sd.ps1 で実行する。「ビルドして」「テストを回して」「エディタを起動して」「Runtime を実行して」「docs を検査して」と言われたとき、または /sd build のように呼ばれたときに使う。
-argument-hint: "<build|test|editor|runtime|docs> [Debug|Release] [-NoBuild]"
+argument-hint: "<build|test|editor|runtime|docs> [Debug|Release] [-NoBuild] [-Project <name>] [-Quiet]"
 ---
 
 # sd: よく使うコマンド
@@ -21,7 +21,7 @@ argument-hint: "<build|test|editor|runtime|docs> [Debug|Release] [-NoBuild]"
 
 | コマンド | 動作 | 構成 |
 |---|---|---|
-| `build` | ソリューション全体をビルドする（NuGet の復元も行う） | `Debug`（既定）か `Release` |
+| `build` | ソリューション全体をビルドする（NuGet の復元も行う）。`-Project <プロジェクト名>`（例: `Core`）で 1 つだけ、`-Quiet` で全体を、error と warning の行と結果の 1 行だけ出してビルドする | `Debug`（既定）か `Release` |
 | `test` | ビルドと単体テスト（`Tests/RunTests.bat`）。結果は `Build/test-results.txt`、全ログは `Build/test-log.txt` | 同上 |
 | `editor` | Runtime.exe と Editor.exe をビルドして、エディタを起動する（`Tools/RunEditor.bat`）。`-NoBuild` でビルドを省く | 同上 |
 | `runtime` | ビルド済みの Runtime.exe を実行する | 同上 |

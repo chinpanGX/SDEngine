@@ -264,7 +264,7 @@
 | ファイル | 行数 |
 |---|---|
 | [バッチファイル](rules/batch-files.md) | 11 |
-| [ビルドとテスト](rules/build-and-test.md) | 19 |
+| [ビルドとテスト](rules/build-and-test.md) | 25 |
 | [C++ のコーディング規約](rules/coding-style.md) | 147 |
 | [C++（Runtime）](rules/cpp-runtime.md) | 20 |
 | [C#（Editor）](rules/csharp-editor.md) | 16 |
@@ -279,7 +279,7 @@
 | ファイル | 行数 |
 |---|---|
 | [開発の進め方](development-rules.md) | 121 |
-| [プロジェクト構成](project-structure.md) | 199 |
+| [プロジェクト構成](project-structure.md) | 201 |
 | [docs（草案）](README.md) | 19 |
 | [開発環境](開発環境.md) | 57 |
 | [要件一覧](要件一覧.md) | 179 |

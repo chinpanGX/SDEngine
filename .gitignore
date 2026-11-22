@@ -169,3 +169,7 @@ docs/.obsidian/
 # ===== ルール（実体は docs/rules/。.claude/rules はそこへのジャンクション）=====
 # git がジャンクション越しに二重に追跡しないよう、ジャンクションを無視する。作成は install.ps1 -Item rules-link
 .claude/rules
+
+# ===== clangd（Tools/Gen-CompileCommands.ps1 が作る）=====
+compile_commands.json
+.cache/
