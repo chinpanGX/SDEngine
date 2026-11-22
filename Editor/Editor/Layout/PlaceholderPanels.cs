@@ -6,9 +6,6 @@ namespace SDEngine.Editor.Layout;
 // 中身がまだ無いパネルの画面（FR-EDT-04 の 7 つの入れ物）。ViewModel は PanelViewModels.cs。
 // 中身を作る要件が、それぞれ置き換える。
 
-[EditorPanelView(typeof(HierarchyPanelViewModel))]
-public sealed class HierarchyPanelView() : PlaceholderPanel(PanelIds.Hierarchy);
-
 [EditorPanelView(typeof(ScenePanelViewModel))]
 public sealed class ScenePanelView() : PlaceholderPanel(PanelIds.Scene);
 

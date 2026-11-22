@@ -61,7 +61,7 @@
 | 移動・回転・拡大ギズモ | FR-SV-05 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-05.md) | 未着手 |
 | Gizmos メニューの表示切替 | FR-SV-06 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | Gizmos メニューの Volume の項目はここで足し、FR-SV-07 が見る（D-EDT-22）。[作業の計画](03_エディタの土台とVolume/FR-SV-06.md) | 未着手 |
 | Local Volume のギズモ | FR-SV-07 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-07.md) | 未着手 |
-| Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | 名前の部分一致だけの最小の検索をここで作り、検索の 100 ms もここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) | 未着手 |
+| Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | 名前の部分一致だけの最小の検索をここで作り、検索の 100 ms もここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) RESULT: PASS (Debug。xUnit 520、UI 16。HierarchyUiTests は Toggle パターンで全行を開く。約 5 分 40 秒)。 | 検証済み |
 | Hierarchy のドラッグ＆ドロップ | FR-HIE-02 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-02.md) | 未着手 |
 | Hierarchy の作成メニュー | FR-HIE-03 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-03.md) | 未着手 |
 | リネーム・複製・削除 | FR-HIE-04 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-04.md) | 未着手 |

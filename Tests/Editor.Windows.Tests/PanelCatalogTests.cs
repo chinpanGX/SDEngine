@@ -21,9 +21,10 @@ public class PanelCatalogTests
         Assert.Equal(PanelIds.All.Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
-            // Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）は中身を作った。ほかは、中身を作るまで入れ物。
+            // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）は中身を作った。ほかは、中身を作るまで入れ物。
             var expected = panel.Id switch
             {
+                PanelIds.Hierarchy => typeof(SDEngine.Editor.Hierarchy.HierarchyPanel),
                 PanelIds.Console => typeof(SDEngine.Editor.Console.ConsolePanel),
                 PanelIds.Inspector => typeof(SDEngine.Editor.Inspector.InspectorPanel),
                 PanelIds.Project => typeof(SDEngine.Editor.Project.ProjectPanel),
@@ -54,6 +55,23 @@ public class PanelCatalogTests
             var view = Scan().CreateView(PanelIds.RenderingDebugger);
             Assert.IsType<SDEngine.Editor.Core.Debugger.RenderingDebuggerViewModel>(view.DataContext);
             Assert.IsType<SDEngine.Editor.Debugger.RenderingDebuggerPanel>(view);
+        });
+    }
+
+    // FR-HIE-01: Hierarchy の画面は、テーマを読んでいなくても作れ、ViewModel をつなげば行が出る。
+    [Fact]
+    public void CreateViewBuildsTheHierarchyPanelAndShowsTheRows()
+    {
+        StaTest.Run(() =>
+        {
+            var view = Scan().CreateView(PanelIds.Hierarchy);
+            Assert.IsType<SDEngine.Editor.Core.Hierarchy.HierarchyPanelViewModel>(view.DataContext);
+            Assert.IsType<SDEngine.Editor.Hierarchy.HierarchyPanel>(view);
+
+            var document = new SDEngine.Editor.Core.Data.SceneDocument();
+            var hierarchy = new SDEngine.Editor.Core.Hierarchy.HierarchyViewModel(document, new SDEngine.Editor.Core.Selection.SelectionService());
+            view.DataContext = new SDEngine.Editor.Core.Hierarchy.HierarchyPanelViewModel(hierarchy);
+            Assert.Single(hierarchy.VisibleRows);   // シーンの行だけ
         });
     }
 }

@@ -5,9 +5,6 @@ namespace SDEngine.Editor.Core.Layout;
 // 中身がまだ無いパネルの ViewModel（FR-EDT-04 の 7 つの入れ物）。属性で自己登録される（FR-EDT-11）。
 // 中身を作る要件（FR-HIE、FR-PRJ、FR-GV など）が、それぞれの ViewModel に置き換える。
 
-[EditorPanel(PanelIds.Hierarchy, "Hierarchy")]
-public sealed class HierarchyPanelViewModel;
-
 [EditorPanel(PanelIds.Scene, "Scene")]
 public sealed class ScenePanelViewModel;
 

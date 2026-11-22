@@ -69,12 +69,10 @@
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
-<<<<<<< HEAD
     <ClCompile Include="Core\AutoRegistryTests.cpp" />
     <ClCompile Include="Core\DummyAutoRegistration.cpp" />
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
-=======
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
     <ClCompile Include="Asset\MeshCompareTests.cpp" />
@@ -95,7 +93,6 @@
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
->>>>>>> impl/02
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />

@@ -42,15 +42,15 @@ public sealed class EditorApp : IDisposable
     /// 設定のフォルダは使い捨てのものを作り、閉じるときに消す。ランタイムは起動しない。
     /// </summary>
     /// <param name="testScene">シーンのファイル。相対パスはリポジトリの直下から。</param>
-    /// <param name="select">選ぶエンティティの名前（複数は <c>,</c> で区切る）。</param>
-    public static EditorApp Launch(string testScene, string select)
+    /// <param name="select">選ぶエンティティの名前（複数は <c>,</c> で区切る）。null なら何も選ばない。</param>
+    public static EditorApp Launch(string testScene, string? select = null)
     {
         var settings = TempFolder.Create();
         try
         {
             var scenePath = Path.IsPathRooted(testScene) ? testScene : Path.Combine(BuildOutput.RepositoryRoot, testScene);
-            var app = LaunchWithArguments(
-                ["--settings-dir", settings.Path, "--no-spawn", "--test-scene", scenePath, "--select", select]);
+            string[] arguments = ["--settings-dir", settings.Path, "--no-spawn", "--test-scene", scenePath];
+            var app = LaunchWithArguments(select is null ? arguments : [.. arguments, "--select", select]);
             app._ownedSettings = settings;
             return app;
         }

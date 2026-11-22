@@ -14,10 +14,30 @@ public sealed class SceneDocument
     private readonly Dictionary<EntityId, EntityData> _entities = [];
     private readonly List<EntityId> _roots = [];
 
+    private string? _filePath;
+
     public event EventHandler<SceneChangedEventArgs>? Changed;
 
+    /// <summary>
+    /// シーンの名前、保存先、未保存かどうか（<see cref="DisplayName"/>、<see cref="FilePath"/>、<see cref="IsDirty"/>）だけが変わったときに出す。
+    /// 中身の変更は <see cref="Changed"/> で通知する（そのときも <see cref="IsDirty"/> は変わるが、こちらは出さない）。Hierarchy の先頭の行が読む。
+    /// </summary>
+    public event EventHandler? MetadataChanged;
+
     /// <summary>無ければ null（まだ保存していないシーン）。</summary>
-    public string? FilePath { get; set; }
+    public string? FilePath
+    {
+        get => _filePath;
+        set
+        {
+            if (_filePath == value)
+            {
+                return;
+            }
+            _filePath = value;
+            MetadataChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     /// <summary>ファイル名から拡張子を除いたもの。ファイルが無ければ Untitled。</summary>
     public string DisplayName => string.IsNullOrEmpty(FilePath) ? UntitledName : Path.GetFileNameWithoutExtension(FilePath);
@@ -31,7 +51,12 @@ public sealed class SceneDocument
 
     public void MarkSaved()
     {
+        if (!IsDirty)
+        {
+            return;
+        }
         IsDirty = false;
+        MetadataChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public EntityData? Find(EntityId id)

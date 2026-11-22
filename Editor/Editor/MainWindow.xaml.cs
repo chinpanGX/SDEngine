@@ -9,6 +9,7 @@ using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Debugger;
+using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
+    private readonly HierarchyViewModel _hierarchy;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
@@ -83,6 +85,8 @@ public partial class MainWindow : Window
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser());
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         testScene?.Apply(Scene, Selection, schema);
+        // Hierarchy（FR-HIE-01）: シーンと選択につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
+        _hierarchy = new HierarchyViewModel(Scene, Selection);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();
@@ -93,6 +97,7 @@ public partial class MainWindow : Window
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
+            : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy)
             : type == typeof(ProjectViewModel) ? project
             : null;
 
@@ -130,6 +135,7 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _inspector.Dispose();
+        _hierarchy.Dispose();
         _events.Dispose();
         _connection.Dispose();
     }
