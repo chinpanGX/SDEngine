@@ -1,0 +1,33 @@
+{
+  "protocolHash": "0123456789abcdef",
+  "messages": [
+    {
+      "type": "Ping",
+      "kind": "cmd",
+      "fields": [
+        { "name": "sequence", "ftype": "int", "default": 7, "meta": {} },
+        { "name": "note", "ftype": "string", "default": "hello \"world\"", "meta": {} },
+        { "name": "scale", "ftype": "float", "default": 1.5, "meta": {} },
+        { "name": "enabled", "ftype": "bool", "default": true, "meta": {} },
+        { "name": "mode", "ftype": "enum", "enum": "PingMode", "default": "Loud", "meta": {} },
+        { "name": "position", "ftype": "vec3", "default": [0.0, 0.0, 0.0], "meta": {} },
+        { "name": "target", "ftype": "ref", "ref": { "kind": "entity" }, "default": null, "meta": {} },
+        { "name": "event", "ftype": "int", "default": 0, "meta": {} }
+      ]
+    },
+    {
+      "type": "Pong",
+      "kind": "evt",
+      "fields": []
+    }
+  ],
+  "enums": [
+    {
+      "name": "PingMode",
+      "values": [
+        { "name": "Quiet", "value": 0 },
+        { "name": "Loud", "value": 1 }
+      ]
+    }
+  ]
+}

@@ -33,7 +33,7 @@ namespace SDEngine
                 options.gpu_validation = true;
             }
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
-                     argument == "--compare")
+                     argument == "--compare" || argument == "--emit-protocol" || argument == "--editor")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -57,9 +57,21 @@ namespace SDEngine
                 {
                     options.capture_path = std::filesystem::path(*value);
                 }
-                else
+                else if (argument == "--compare")
                 {
                     options.compare_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--emit-protocol")
+                {
+                    options.emit_protocol_directory = std::string(*value);
+                }
+                else
+                {
+                    options.editor_endpoint = EditorLink::ParseEndpoint(*value);
+                    if (!options.editor_endpoint)
+                    {
+                        return std::unexpected(std::format("--editor の値が 127.0.0.1:<port> の形でない: {}", *value));
+                    }
                 }
             }
             else

@@ -1,0 +1,12 @@
+{
+  "kind": "evt",
+  "type": "Hello",
+  "body": {
+    "protocolHash": "0123456789abcdef",
+    "schemaHash": "fedcba9876543210",
+    "build": "88f362e",
+    "pid": 4242,
+    "session": "00112233445566778899aabbccddeeff",
+    "phase": "initializing"
+  }
+}

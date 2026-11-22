@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  既定レイアウト（S-01。FR-EDT-04）。AvalonDock の XmlLayoutSerializer が読む保存形式。
+  横は左 0.23、中央 0.54、右 0.24、縦は Hierarchy と Scene の段 0.79、下段 0.21（S-01 の比）。
+  パネルの置き場（Anchorable）の大きさは、AvalonDock が Star を固定の幅に変えて読むので、ピクセルで書く。
+  基準のウィンドウ 1280x720 に対する比（LayoutXmlReader.DefaultReferenceWidth、DefaultReferenceHeight）が S-01 になる値にした。
+  保存したレイアウト（%LOCALAPPDATA%\SDEngine\Editor\Layout.xml）が無い、または読めないときに読む。
+  L1 のテスト（DefaultLayoutTests）も、このファイルを読んで S-01 と比べる。
+-->
+<LayoutRoot>
+  <RootPanel Orientation="Horizontal">
+    <LayoutPanel Orientation="Vertical" DockWidth="1*">
+      <LayoutPanel Orientation="Horizontal" DockHeight="1*">
+        <LayoutAnchorablePane DockWidth="294">
+          <LayoutAnchorable Title="Hierarchy" ContentId="Hierarchy" CanClose="False" />
+        </LayoutAnchorablePane>
+        <LayoutDocumentPane DockWidth="1*">
+          <LayoutDocument Title="Scene" ContentId="Scene" CanClose="False" />
+          <LayoutDocument Title="Game" ContentId="Game" CanClose="False" />
+        </LayoutDocumentPane>
+      </LayoutPanel>
+      <LayoutAnchorablePane DockHeight="151">
+        <LayoutAnchorable Title="Project" ContentId="Project" CanClose="False" />
+        <LayoutAnchorable Title="Console" ContentId="Console" CanClose="False" />
+        <LayoutAnchorable Title="Rendering Debugger" ContentId="RenderingDebugger" CanClose="False" />
+      </LayoutAnchorablePane>
+    </LayoutPanel>
+    <LayoutAnchorablePane DockWidth="307">
+      <LayoutAnchorable Title="Inspector" ContentId="Inspector" CanClose="False" />
+    </LayoutAnchorablePane>
+  </RootPanel>
+  <TopSide />
+  <RightSide />
+  <LeftSide />
+  <BottomSide />
+  <FloatingWindows />
+  <Hidden />
+</LayoutRoot>

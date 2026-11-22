@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "Core/Result.h"
+#include "EditorLink/EditorSession.h"
 
 namespace SDEngine
 {
@@ -22,6 +23,10 @@ namespace SDEngine
         std::optional<std::string> scene;
         std::optional<std::filesystem::path> capture_path;
         std::optional<std::filesystem::path> compare_path;
+        // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
+        std::string emit_protocol_directory;
+        // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。
+        std::optional<EditorLink::Endpoint> editor_endpoint;
     };
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。

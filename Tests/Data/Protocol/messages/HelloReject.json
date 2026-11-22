@@ -1,0 +1,8 @@
+{
+  "kind": "evt",
+  "type": "HelloReject",
+  "body": {
+    "code": "SchemaMismatch",
+    "message": "型情報が違う。ビルドし直してください"
+  }
+}

@@ -11,11 +11,13 @@
 #   Tools\sd.ps1 editor  [Debug|Release] [-NoBuild] build, then start Editor.exe
 #   Tools\sd.ps1 runtime [Debug|Release]            run Runtime.exe that is already built
 #   Tools\sd.ps1 docs                               update docs/index.md, then check the docs
+#   Tools\sd.ps1 protocol [Debug|Release]           build Runtime.exe, then rewrite protocol.json, schema.json and the generated C#
+#                                                   under Editor/Editor.Core/Protocol/ (commit the result. D-EDT-20)
 #
 # The details are in docs/rules/build-and-test.md and docs/project-structure.md.
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('help', 'build', 'test', 'editor', 'runtime', 'docs')]
+    [ValidateSet('help', 'build', 'test', 'editor', 'runtime', 'docs', 'protocol')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -94,6 +96,23 @@ switch ($Command) {
         & pwsh -NoProfile -File (Join-Path $root 'docs\tools\Update-DocsIndex.ps1')
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & pwsh -NoProfile -File (Join-Path $root 'docs\tools\Test-Docs.ps1')
+        exit $LASTEXITCODE
+    }
+    'protocol' {
+        # Build first, so that an old Runtime.exe never writes an old protocol.json / schema.json.
+        $vsPath = Find-MSBuild
+        $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvarsarm64.bat'
+        $project = Join-Path $root 'Runtime\Runtime\Runtime.vcxproj'
+        & cmd /d /c "call `"$vcvars`" && msbuild `"$project`" -restore -p:RestorePackagesConfig=true -p:Configuration=$Configuration -p:Platform=ARM64 -m -v:m -nologo"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        $exe = Join-Path $root "Build\bin\$Configuration\Runtime.exe"
+        $protocolDir = Join-Path $root 'Editor\Editor.Core\Protocol'
+        & $exe --emit-protocol $protocolDir
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        $generator = Join-Path $root 'Tools\ProtocolGen\ProtocolGen.csproj'
+        & dotnet run --project $generator -c $Configuration -- (Join-Path $protocolDir 'protocol.json') (Join-Path $protocolDir 'Generated')
         exit $LASTEXITCODE
     }
 }

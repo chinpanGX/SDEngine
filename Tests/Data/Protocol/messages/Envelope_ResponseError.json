@@ -1,0 +1,11 @@
+{
+  "kind": "rsp",
+  "type": "QueryNodeTree",
+  "corr": 6,
+  "ok": false,
+  "error": {
+    "code": "NotFound",
+    "message": "アセットが無い"
+  },
+  "body": {}
+}

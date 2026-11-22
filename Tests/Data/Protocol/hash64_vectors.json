@@ -1,0 +1,71 @@
+{
+  "description": "hash64 (FNV-1a 64 then mix64) and mix64 test vectors shared by the C++ and C# unit tests (D-TST-09). Values are 16 lowercase hex digits.",
+  "hash64": [
+    {
+      "bytes": "",
+      "hash64": "f52a15e9a9b5e89b"
+    },
+    {
+      "bytes": "61",
+      "hash64": "02c0bdbf481420f8"
+    },
+    {
+      "bytes": "666f6f626172",
+      "hash64": "404da9e3b74078c2"
+    },
+    {
+      "bytes": "00",
+      "hash64": "25fc6dd36ce04b20"
+    },
+    {
+      "bytes": "ff",
+      "hash64": "4f2db50f124040cd"
+    },
+    {
+      "bytes": "0123456789abcdef",
+      "hash64": "523deca57b82ae04"
+    },
+    {
+      "bytes": "7b22736368656d61223a317d",
+      "hash64": "f8e4c0bed046cbd4"
+    },
+    {
+      "bytes": "e38182",
+      "hash64": "c61daec528ec2792"
+    },
+    {
+      "bytes": "00112233445566778899aabbccddeeff",
+      "hash64": "8bb5d2f79bb22000"
+    },
+    {
+      "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "hash64": "ef2687f0d4371fe2"
+    }
+  ],
+  "mix64": [
+    {
+      "input": "0000000000000000",
+      "mix64": "0000000000000000"
+    },
+    {
+      "input": "0000000000000001",
+      "mix64": "5692161d100b05e5"
+    },
+    {
+      "input": "9e3779b97f4a7c15",
+      "mix64": "e220a8397b1dcdaf"
+    },
+    {
+      "input": "ffffffffffffffff",
+      "mix64": "b4d055fcf2cbbd7b"
+    },
+    {
+      "input": "cbf29ce484222325",
+      "mix64": "f52a15e9a9b5e89b"
+    },
+    {
+      "input": "0123456789abcdef",
+      "mix64": "b2c058e4ebb5112c"
+    }
+  ]
+}
