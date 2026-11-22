@@ -84,6 +84,8 @@
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
+    <ClCompile Include="Asset\SceneFileTests.cpp" />
+    <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
     <ClCompile Include="Core\FieldNameTests.cpp" />
     <ClCompile Include="Core\SchemaWriterTests.cpp" />

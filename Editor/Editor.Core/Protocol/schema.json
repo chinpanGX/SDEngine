@@ -1,6 +1,45 @@
 {
-  "schemaHash": "61825cf1a543e23b",
+  "schemaHash": "e8fdbb77604f2d1b",
   "components": [
+    {
+      "category": "Core",
+      "classId": 1,
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "name"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isActive"
+        },
+        {
+          "default": "Untagged",
+          "ftype": "string",
+          "meta": {},
+          "name": "tagString"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "layer"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "staticEditorFlags"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "EntityInfo"
+    },
     {
       "category": "Transform",
       "classId": 4,

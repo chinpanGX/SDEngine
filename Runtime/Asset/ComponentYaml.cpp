@@ -16,8 +16,10 @@ namespace SDEngine::Asset
     {
         constexpr std::unexpected<FieldError> BAD_VALUE{FieldError::BadValue};
 
-        // 型情報の ref の asset_type のうち、本体が YAML のアセットの種類。ほかは、インポートしたアセット（D-ENG-61 (4)）。
-        constexpr std::array<std::string_view, 3> YAML_ASSET_TYPES = {"Material", "VolumeProfile", "RenderPipelineAsset"};
+        // 型情報の ref の asset_type のうち、本体が YAML のアセットの種類。ほかは、インポートしたアセット（D-ENG-61
+        // (4)）。
+        constexpr std::array<std::string_view, 3> YAML_ASSET_TYPES = {"Material", "VolumeProfile",
+                                                                      "RenderPipelineAsset"};
         constexpr int32_t ASSET_TYPE_YAML = 2;
         constexpr int32_t ASSET_TYPE_IMPORTED = 3;
 
@@ -144,8 +146,7 @@ namespace SDEngine::Asset
                     return BAD_VALUE;
                 }
                 return QuoteString(json.get_ref<const std::string&>());
-            case FieldType::Enum:
-            {
+            case FieldType::Enum: {
                 // enum は整数（列挙子の値）で書く（D-ENG-61 (1)）。
                 const auto info = TypeRegistry::Get().FindEnum(field.enum_name);
                 if (!info || !json.is_string())
@@ -161,8 +162,7 @@ namespace SDEngine::Asset
                 }
                 return BAD_VALUE;
             }
-            case FieldType::Ref:
-            {
+            case FieldType::Ref: {
                 if (!field.ref)
                 {
                     return BAD_VALUE;
@@ -210,8 +210,7 @@ namespace SDEngine::Asset
             }
         }
 
-        template <typename T>
-        std::optional<T> ParseNumber(c4::csubstr text)
+        template <typename T> std::optional<T> ParseNumber(c4::csubstr text)
         {
             T value{};
             const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
@@ -249,7 +248,7 @@ namespace SDEngine::Asset
         }
 
         Result<nlohmann::json, FieldError> FloatsFromYaml(c4::yml::ConstNodeRef node,
-                                                           std::span<const std::string_view> keys)
+                                                          std::span<const std::string_view> keys)
         {
             if (!node.is_map() || node.num_children() != keys.size())
             {
@@ -273,8 +272,7 @@ namespace SDEngine::Asset
         {
             switch (field.type)
             {
-            case FieldType::Bool:
-            {
+            case FieldType::Bool: {
                 const auto value = node.has_val() ? ParseNumber<int32_t>(node.val()) : std::nullopt;
                 if (!value || (*value != 0 && *value != 1))
                 {
@@ -282,8 +280,7 @@ namespace SDEngine::Asset
                 }
                 return nlohmann::json(*value == 1);
             }
-            case FieldType::Int:
-            {
+            case FieldType::Int: {
                 const auto value = node.has_val() ? ParseNumber<int32_t>(node.val()) : std::nullopt;
                 if (!value)
                 {
@@ -291,8 +288,7 @@ namespace SDEngine::Asset
                 }
                 return nlohmann::json(*value);
             }
-            case FieldType::Float:
-            {
+            case FieldType::Float: {
                 const auto value = node.has_val() ? ParseNumber<float>(node.val()) : std::nullopt;
                 if (!value || !std::isfinite(*value))
                 {
@@ -315,8 +311,7 @@ namespace SDEngine::Asset
                     return BAD_VALUE;
                 }
                 return nlohmann::json(std::string(node.val().data(), node.val().size()));
-            case FieldType::Enum:
-            {
+            case FieldType::Enum: {
                 const auto info = TypeRegistry::Get().FindEnum(field.enum_name);
                 const auto value = node.has_val() ? ParseNumber<int32_t>(node.val()) : std::nullopt;
                 if (!info || !value)
@@ -332,8 +327,7 @@ namespace SDEngine::Asset
                 }
                 return BAD_VALUE;
             }
-            case FieldType::Ref:
-            {
+            case FieldType::Ref: {
                 if (!field.ref)
                 {
                     return BAD_VALUE;
@@ -383,7 +377,7 @@ namespace SDEngine::Asset
         }
 
         Result<nlohmann::json, FieldError> ReadTree(const ComponentTypeInfo& info, std::string_view yaml,
-                                                     const YamlEntityIds& entity_ids)
+                                                    const YamlEntityIds& entity_ids)
         {
             const ryml::Tree tree = ryml::parse_in_arena(c4::csubstr(yaml.data(), yaml.size()));
             const ryml::ConstNodeRef root = tree.rootref();
@@ -430,6 +424,11 @@ namespace SDEngine::Asset
             }
             return fields;
         }
+    }
+
+    std::string QuoteYamlString(std::string_view value)
+    {
+        return QuoteString(value);
     }
 
     Result<std::string, FieldError> WriteComponentYaml(const ComponentTypeInfo& info, const nlohmann::json& fields,

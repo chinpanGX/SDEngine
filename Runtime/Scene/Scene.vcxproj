@@ -39,8 +39,11 @@
     <ClCompile Include="ComponentRegistry.cpp" />
     <ClCompile Include="EngineComponents.cpp" />
     <ClCompile Include="Entity.cpp" />
+    <ClCompile Include="EntityInfo.cpp" />
     <ClCompile Include="Hierarchy.cpp" />
     <ClCompile Include="Scene.cpp" />
+    <ClCompile Include="SceneLoader.cpp" />
+    <ClCompile Include="SceneWriter.cpp" />
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
@@ -52,10 +55,13 @@
     <ClInclude Include="ComponentRegistration.h" />
     <ClInclude Include="ComponentRegistry.h" />
     <ClInclude Include="Entity.h" />
+    <ClInclude Include="EntityInfo.h" />
     <ClInclude Include="Hierarchy.h" />
     <ClInclude Include="LocalToWorld.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneError.h" />
+    <ClInclude Include="SceneLoader.h" />
+    <ClInclude Include="SceneWriter.h" />
     <ClInclude Include="Transform.h" />
     <ClInclude Include="TransformMath.h" />
     <ClInclude Include="System.h" />

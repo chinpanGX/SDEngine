@@ -1,0 +1,292 @@
+using System.Text.Json.Nodes;
+
+namespace SDEngine.Editor.Core.Data;
+
+/// <summary>
+/// エディタで開いているシーン 1 つ分の、編集用の正のデータ（D-EDT-03）。エディタで 1 つだけのクラスで、
+/// シーンの保存と読み込み（FR-EDT-09）が、同じクラスに保存先と保存の操作を足す。
+/// 変更はこのクラスの API だけで行い、1 回の呼び出しのあとに <see cref="Changed"/> を 1 回出す。
+/// </summary>
+public sealed class SceneDocument
+{
+    public const string UntitledName = "Untitled";
+
+    private readonly Dictionary<EntityId, EntityData> _entities = [];
+    private readonly List<EntityId> _roots = [];
+
+    public event EventHandler<SceneChangedEventArgs>? Changed;
+
+    /// <summary>無ければ null（まだ保存していないシーン）。</summary>
+    public string? FilePath { get; set; }
+
+    /// <summary>ファイル名から拡張子を除いたもの。ファイルが無ければ Untitled。</summary>
+    public string DisplayName => string.IsNullOrEmpty(FilePath) ? UntitledName : Path.GetFileNameWithoutExtension(FilePath);
+
+    /// <summary>変更の通知のたびに真になり、<see cref="MarkSaved"/> で偽になる。</summary>
+    public bool IsDirty { get; private set; }
+
+    public IReadOnlyList<EntityId> Roots => _roots;
+
+    public int EntityCount => _entities.Count;
+
+    public void MarkSaved()
+    {
+        IsDirty = false;
+    }
+
+    public EntityData? Find(EntityId id)
+    {
+        return _entities.GetValueOrDefault(id);
+    }
+
+    public bool Contains(EntityId id)
+    {
+        return _entities.ContainsKey(id);
+    }
+
+    /// <summary>根から深さ優先（親が先、兄弟は並びの順）。シーンのファイルのエンティティの順と同じ（D-ENG-62）。</summary>
+    public IEnumerable<EntityData> Entities()
+    {
+        var stack = new Stack<EntityId>(Enumerable.Reverse(_roots));
+        while (stack.Count > 0)
+        {
+            var entity = _entities[stack.Pop()];
+            yield return entity;
+            foreach (var child in Enumerable.Reverse(entity.Children))
+            {
+                stack.Push(child);
+            }
+        }
+    }
+
+    /// <summary>index が兄弟の数より大きいときは末尾。</summary>
+    /// <exception cref="ArgumentException">同じ ID のエンティティがある、同じ型のコンポーネントが 2 つある。</exception>
+    /// <exception cref="KeyNotFoundException">親が無い。</exception>
+    public EntityData CreateEntity(EntityId id, EntityId? parent, int index, IEnumerable<ComponentData> components)
+    {
+        if (_entities.ContainsKey(id))
+        {
+            throw new ArgumentException($"同じ ID のエンティティがある: {id}", nameof(id));
+        }
+        var parentData = parent is { } parentId ? RequireEntity(parentId) : null;
+        var entity = new EntityData(id, parent, components);
+        if (entity.Components.GroupBy(component => component.TypeName).Any(group => group.Count() > 1))
+        {
+            throw new ArgumentException("同じ型のコンポーネントが 2 つある", nameof(components));
+        }
+
+        var siblings = parentData?.ChildList ?? _roots;
+        var position = Math.Clamp(index, 0, siblings.Count);
+        siblings.Insert(position, id);
+        _entities[id] = entity;
+        Raise(new EntityCreated(id, parent, position));
+        return entity;
+    }
+
+    /// <summary>子孫も消す。</summary>
+    /// <exception cref="KeyNotFoundException">エンティティが無い。</exception>
+    public void DestroyEntity(EntityId id)
+    {
+        var entity = RequireEntity(id);
+        var doomed = new List<EntityId>();
+        CollectSubtree(entity, doomed);
+
+        (entity.Parent is { } parent ? _entities[parent].ChildList : _roots).Remove(id);
+        foreach (var doomedId in doomed)
+        {
+            _entities.Remove(doomedId);
+        }
+        Raise([.. doomed.Select(doomedId => (SceneChange)new EntityDestroyed(doomedId))]);
+    }
+
+    /// <summary>parent が null なら根にする。index は、移したあとの兄弟の中の位置（数より大きいときは末尾）。</summary>
+    /// <exception cref="KeyNotFoundException">エンティティか親が無い。</exception>
+    /// <exception cref="InvalidOperationException">親子が輪になる（親が自分か子孫）。</exception>
+    public void Reparent(EntityId id, EntityId? parent, int index)
+    {
+        var entity = RequireEntity(id);
+        var parentData = parent is { } parentId ? RequireEntity(parentId) : null;
+        for (var ancestor = parent; ancestor is { } current; ancestor = _entities[current].Parent)
+        {
+            if (current == id)
+            {
+                throw new InvalidOperationException("親子が輪になる");
+            }
+        }
+
+        var oldParent = entity.Parent;
+        (oldParent is { } old ? _entities[old].ChildList : _roots).Remove(id);
+        var siblings = parentData?.ChildList ?? _roots;
+        var position = Math.Clamp(index, 0, siblings.Count);
+        siblings.Insert(position, id);
+        entity.Parent = parent;
+        Raise(new EntityReparented(id, oldParent, parent, position));
+    }
+
+    /// <exception cref="KeyNotFoundException">エンティティが無い。</exception>
+    /// <exception cref="ArgumentException">同じ型のコンポーネントをすでに持っている。</exception>
+    public void AddComponent(EntityId id, ComponentData data)
+    {
+        var entity = RequireEntity(id);
+        if (entity.FindComponent(data.TypeName) is not null)
+        {
+            throw new ArgumentException($"すでに持っているコンポーネント: {data.TypeName}", nameof(data));
+        }
+        entity.ComponentList.Add(data);
+        Raise(new ComponentAdded(id, data.TypeName));
+    }
+
+    /// <exception cref="KeyNotFoundException">エンティティか、そのコンポーネントが無い。</exception>
+    public void RemoveComponent(EntityId id, string typeName)
+    {
+        var entity = RequireEntity(id);
+        var index = entity.ComponentList.FindIndex(component => component.TypeName == typeName);
+        if (index < 0)
+        {
+            throw new KeyNotFoundException($"持っていないコンポーネント: {typeName}");
+        }
+        entity.ComponentList.RemoveAt(index);
+        Raise(new ComponentRemoved(id, typeName));
+    }
+
+    /// <summary>
+    /// Path は、フィールド名か、入れ子の値の道（"localPosition.0"、"a.b"。配列は添字）。
+    /// 先頭のフィールドと、道の途中の値が無いときは KeyNotFoundException（どのフィールドも変えない）。
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">エンティティ、コンポーネント、道の途中の値が無い。</exception>
+    public void SetFields(EntityId id, string typeName, IReadOnlyList<(string Path, JsonNode? Value)> fields)
+    {
+        var entity = RequireEntity(id);
+        var component = entity.FindComponent(typeName)
+            ?? throw new KeyNotFoundException($"持っていないコンポーネント: {typeName}");
+        if (fields.Count == 0)
+        {
+            return;
+        }
+
+        // 途中で失敗しても、どのフィールドも変えないよう、複製に書いてから入れ替える。
+        var written = new Dictionary<string, JsonNode?>();
+        foreach (var (path, value) in fields)
+        {
+            WriteFieldPath(component, written, path, value?.DeepClone());
+        }
+        foreach (var (name, value) in written)
+        {
+            component.Set(name, value);
+        }
+        Raise(new FieldsChanged(id, typeName, [.. fields.Select(field => field.Path)]));
+    }
+
+    /// <summary>
+    /// 中身をすべて入れ替える（読み込みと、全体の読み直し）。entities の順が、根と兄弟の並びになる
+    /// （SceneYaml.Read が返す順。親は EntityData.Parent で渡す）。
+    /// </summary>
+    /// <exception cref="ArgumentException">ID の重複、無い親、親子の輪。</exception>
+    public void ReplaceAll(IEnumerable<EntityData> entities)
+    {
+        var list = entities.ToList();
+        var byId = new Dictionary<EntityId, EntityData>();
+        foreach (var entity in list)
+        {
+            if (!byId.TryAdd(entity.Id, entity))
+            {
+                throw new ArgumentException($"同じ ID のエンティティがある: {entity.Id}", nameof(entities));
+            }
+        }
+        foreach (var entity in list)
+        {
+            if (entity.Parent is { } parent && !byId.ContainsKey(parent))
+            {
+                throw new ArgumentException($"親が無いエンティティ: {entity.Id}", nameof(entities));
+            }
+            var steps = 0;
+            for (var ancestor = entity.Parent; ancestor is { } current; ancestor = byId[current].Parent)
+            {
+                if (++steps > list.Count)
+                {
+                    throw new ArgumentException($"親子が輪になる: {entity.Id}", nameof(entities));
+                }
+            }
+        }
+
+        _entities.Clear();
+        _roots.Clear();
+        foreach (var entity in list)
+        {
+            entity.ChildList.Clear();
+        }
+        foreach (var entity in list)
+        {
+            _entities[entity.Id] = entity;
+            (entity.Parent is { } parent ? byId[parent].ChildList : _roots).Add(entity.Id);
+        }
+        Raise(new DocumentReplaced());
+    }
+
+    private static void WriteFieldPath(
+        ComponentData component, Dictionary<string, JsonNode?> written, string path, JsonNode? value)
+    {
+        var segments = path.Split('.');
+        var field = segments[0];
+        if (!component.Values.ContainsKey(field))
+        {
+            throw new KeyNotFoundException($"{component.TypeName} に無いフィールド: {field}");
+        }
+        if (segments.Length == 1)
+        {
+            written[field] = value;
+            return;
+        }
+
+        // 入れ子の値は、複製に書く。同じ呼び出しの中の前の書き込みも見えるように written を先に引く。
+        var root = written.TryGetValue(field, out var pending) ? pending : component.Get(field)?.DeepClone();
+        var node = root;
+        for (var index = 1; index < segments.Length - 1; index++)
+        {
+            node = Step(node, segments[index], path);
+        }
+        var last = segments[^1];
+        switch (node)
+        {
+            case JsonObject target:
+                target[last] = value;
+                break;
+            case JsonArray array when int.TryParse(last, out var position) && position >= 0 && position < array.Count:
+                array[position] = value;
+                break;
+            default:
+                throw new KeyNotFoundException($"フィールドの道が合わない: {path}");
+        }
+        written[field] = root;
+    }
+
+    private static JsonNode? Step(JsonNode? node, string segment, string path)
+    {
+        return node switch
+        {
+            JsonObject target when target.ContainsKey(segment) => target[segment],
+            JsonArray array when int.TryParse(segment, out var position) && position >= 0 && position < array.Count => array[position],
+            _ => throw new KeyNotFoundException($"フィールドの道が合わない: {path}"),
+        };
+    }
+
+    private void CollectSubtree(EntityData entity, List<EntityId> output)
+    {
+        output.Add(entity.Id);
+        foreach (var child in entity.Children)
+        {
+            CollectSubtree(_entities[child], output);
+        }
+    }
+
+    private EntityData RequireEntity(EntityId id)
+    {
+        return _entities.GetValueOrDefault(id) ?? throw new KeyNotFoundException($"エンティティが無い: {id}");
+    }
+
+    private void Raise(params SceneChange[] changes)
+    {
+        IsDirty = true;
+        Changed?.Invoke(this, new SceneChangedEventArgs(changes));
+    }
+}
