@@ -1,0 +1,13 @@
+{
+  "kind": "evt",
+  "type": "Heartbeat",
+  "body": {
+    "n": 12,
+    "frameIndex": 3600,
+    "playState": "stopped",
+    "epoch": 2,
+    "lastAppliedSeq": 41,
+    "queueDepth": 0,
+    "busy": 0
+  }
+}

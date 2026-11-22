@@ -1,5 +1,155 @@
 {
-  "protocolHash": "e21f0b64955a9d18",
-  "enums": [],
-  "messages": []
+  "protocolHash": "2b54417f9022fa00",
+  "enums": [
+    {
+      "name": "HelloRejectCode",
+      "values": [
+        {
+          "name": "ProtocolMismatch",
+          "value": 0
+        },
+        {
+          "name": "SchemaMismatch",
+          "value": 1
+        },
+        {
+          "name": "BadSession",
+          "value": 2
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "fields": [],
+      "kind": "evt",
+      "type": "Bye"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "n"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "frameIndex"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "playState"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "lastAppliedSeq"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "queueDepth"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "busy"
+        }
+      ],
+      "kind": "evt",
+      "type": "Heartbeat"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "protocolHash"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "schemaHash"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "build"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "pid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "session"
+        },
+        {
+          "default": "initializing",
+          "ftype": "string",
+          "meta": {},
+          "name": "phase"
+        }
+      ],
+      "kind": "evt",
+      "type": "Hello"
+    },
+    {
+      "fields": [],
+      "kind": "evt",
+      "type": "HelloAck"
+    },
+    {
+      "fields": [
+        {
+          "default": "ProtocolMismatch",
+          "enum": "HelloRejectCode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "code"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "message"
+        }
+      ],
+      "kind": "evt",
+      "type": "HelloReject"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "reason"
+        }
+      ],
+      "kind": "cmd",
+      "type": "Shutdown"
+    }
+  ]
 }

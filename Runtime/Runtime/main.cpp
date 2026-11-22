@@ -17,6 +17,7 @@
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
+#include "EditorLink/EditorSession.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
@@ -39,6 +40,8 @@ namespace
         bool debug_layer = false;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
+        // 空でないときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。
+        std::optional<SDEngine::EditorLink::Endpoint> editor_endpoint;
     };
 
     std::optional<Options> ParseOptions(std::span<char*> arguments)
@@ -65,6 +68,16 @@ namespace
             else if (argument == "--emit-protocol" && index + 1 < arguments.size())
             {
                 options.emit_protocol_directory = arguments[++index];
+            }
+            else if (argument == "--editor" && index + 1 < arguments.size())
+            {
+                const std::string_view value = arguments[++index];
+                options.editor_endpoint = SDEngine::EditorLink::ParseEndpoint(value);
+                if (!options.editor_endpoint)
+                {
+                    SDEngine::LogError(std::format("--editor の値が 127.0.0.1:<port> の形でない: {}", value));
+                    return std::nullopt;
+                }
             }
             else
             {
@@ -118,6 +131,22 @@ namespace
             return EmitProtocol(options.emit_protocol_directory);
         }
 
+        // エディタにつなぐのは D3D12 の初期化より前（初期化が長くても、エディタは接続だけは確かめられるように）。
+        // 接続の失敗の再試行と Hello 以降の手順は FR-EDT-13。
+        std::unique_ptr<SDEngine::EditorLink::EditorSession> editor;
+        if (options.editor_endpoint)
+        {
+            auto connected = SDEngine::EditorLink::EditorSession::Connect(*options.editor_endpoint);
+            if (!connected)
+            {
+                SDEngine::LogError(std::format("エディタにつなげない: {}", DescribeHresult(connected.error())));
+                return 1;
+            }
+            editor = std::move(*connected);
+            SDEngine::LogInfo(std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host,
+                                          options.editor_endpoint->port));
+        }
+
         auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
         if (!window)
         {
@@ -161,6 +190,13 @@ namespace
         uint32_t frame = 0;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
+            if (editor)
+            {
+                // 受けたメッセージの処理は、メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
+                editor->ProcessReceived([](const SDEngine::EditorLink::Envelope& envelope) {
+                    SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+                });
+            }
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
             auto recorded = (*commands)->Begin();
             if (recorded)

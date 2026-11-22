@@ -36,10 +36,20 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="EditorSession.cpp" />
+    <ClCompile Include="Net\TcpConnection.cpp" />
+    <ClCompile Include="Protocol\Envelope.cpp" />
+    <ClCompile Include="Protocol\FrameCodec.cpp" />
     <ClCompile Include="Protocol\MessageRegistry.cpp" />
+    <ClCompile Include="Protocol\Messages.cpp" />
     <ClCompile Include="Protocol\ProtocolWriter.cpp" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="EditorSession.h" />
+    <ClInclude Include="Net\TcpConnection.h" />
+    <ClInclude Include="Protocol\Envelope.h" />
+    <ClInclude Include="Protocol\FrameCodec.h" />
     <ClInclude Include="Protocol\MessageRegistry.h" />
+    <ClInclude Include="Protocol\Messages.h" />
     <ClInclude Include="Protocol\ProtocolWriter.h" />
   </ItemGroup>
   <ItemGroup>

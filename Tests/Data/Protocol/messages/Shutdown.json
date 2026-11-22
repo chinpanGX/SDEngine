@@ -1,0 +1,7 @@
+{
+  "kind": "cmd",
+  "type": "Shutdown",
+  "body": {
+    "reason": "editor closed"
+  }
+}

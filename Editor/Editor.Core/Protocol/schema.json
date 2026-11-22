@@ -1,5 +1,23 @@
 {
-  "schemaHash": "dcf7293c6bc6c0c0",
+  "schemaHash": "71e5245317354c1a",
   "components": [],
-  "enums": []
+  "enums": [
+    {
+      "name": "HelloRejectCode",
+      "values": [
+        {
+          "name": "ProtocolMismatch",
+          "value": 0
+        },
+        {
+          "name": "SchemaMismatch",
+          "value": 1
+        },
+        {
+          "name": "BadSession",
+          "value": 2
+        }
+      ]
+    }
+  ]
 }

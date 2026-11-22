@@ -1,0 +1,9 @@
+{
+  "kind": "rsp",
+  "type": "PickAt",
+  "corr": 5,
+  "ok": true,
+  "body": {
+    "guid": null
+  }
+}

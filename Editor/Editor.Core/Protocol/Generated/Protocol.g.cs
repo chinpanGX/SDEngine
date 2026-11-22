@@ -10,5 +10,97 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "e21f0b64955a9d18";
+    public const string ProtocolHash = "2b54417f9022fa00";
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<HelloRejectCode>))]
+public enum HelloRejectCode
+{
+    ProtocolMismatch = 0,
+    SchemaMismatch = 1,
+    BadSession = 2,
+}
+
+public sealed record Bye
+{
+    public const string MessageType = "Bye";
+    public const string MessageKind = "evt";
+}
+
+public sealed record Heartbeat
+{
+    public const string MessageType = "Heartbeat";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("n")]
+    public int N { get; init; } = 0;
+
+    [JsonPropertyName("frameIndex")]
+    public int FrameIndex { get; init; } = 0;
+
+    [JsonPropertyName("playState")]
+    public string PlayState { get; init; } = "";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("lastAppliedSeq")]
+    public int LastAppliedSeq { get; init; } = 0;
+
+    [JsonPropertyName("queueDepth")]
+    public int QueueDepth { get; init; } = 0;
+
+    [JsonPropertyName("busy")]
+    public int Busy { get; init; } = 0;
+}
+
+public sealed record Hello
+{
+    public const string MessageType = "Hello";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("protocolHash")]
+    public string ProtocolHash { get; init; } = "";
+
+    [JsonPropertyName("schemaHash")]
+    public string SchemaHash { get; init; } = "";
+
+    [JsonPropertyName("build")]
+    public string Build { get; init; } = "";
+
+    [JsonPropertyName("pid")]
+    public int Pid { get; init; } = 0;
+
+    [JsonPropertyName("session")]
+    public string Session { get; init; } = "";
+
+    [JsonPropertyName("phase")]
+    public string Phase { get; init; } = "initializing";
+}
+
+public sealed record HelloAck
+{
+    public const string MessageType = "HelloAck";
+    public const string MessageKind = "evt";
+}
+
+public sealed record HelloReject
+{
+    public const string MessageType = "HelloReject";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("code")]
+    public HelloRejectCode Code { get; init; } = HelloRejectCode.ProtocolMismatch;
+
+    [JsonPropertyName("message")]
+    public string Message { get; init; } = "";
+}
+
+public sealed record Shutdown
+{
+    public const string MessageType = "Shutdown";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("reason")]
+    public string Reason { get; init; } = "";
 }
