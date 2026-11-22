@@ -125,7 +125,7 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
 ### 実装で確かめること
 
 - DXC の dll が、テストの exe（`Build/tests/<構成>/`）の隣にもコピーされるか。
-- SM 6.6 の `ResourceDescriptorHeap` を使うルートシグネチャのフラグが、Agility SDK 1.620 と基準機（RTX 3060 Ti）で通るか。
+- SM 6.6 の `ResourceDescriptorHeap` を使うルートシグネチャのフラグが、Agility SDK 1.620 と基準機（RTX Spark N1X）で通るか。
 - GPU-Based Validation を有効にしたときのテストの時間。遅すぎるときは、測った時間を記録して利用者に聞く（NFR-02）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）

@@ -16,7 +16,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 
 1. (a) カリングされないすべてのパスに、0 より大きい有限の時間が出る。
 2. (b) 全パスの時間の合計が、フレームの最初と最後のタイムスタンプの差と ±10% 以内（U-03-2）。
-3. アダプタ名に RTX 3060 Ti が含まれないときは、数値を記録して SKIP と書く（PASS に数えない）。
+3. アダプタ名に RTX Spark N1X が含まれないときは、数値を記録して SKIP と書く（PASS に数えない）。
 
 ### 作るファイルとクラス
 
@@ -69,12 +69,12 @@ TEST_CASE("PassTimingAverager reports the frame time from the first and last tim
 TEST_CASE("JudgePassTimings checks (a), (b) and the reference GPU")                        // 3
 {
     const auto good = PassTimingFixture::Result({{"Depth", 1.0}, {"Lit", 2.0}}, /*frame=*/3.2);
-    CHECK(JudgePassTimings(good, "NVIDIA GeForce RTX 3060 Ti").kind == JudgeKind::Pass);
+    CHECK(JudgePassTimings(good, "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)").kind == JudgeKind::Pass);
     CHECK(JudgePassTimings(good, "Some Other GPU").kind == JudgeKind::Skip);             // 数値は残す
     const auto zero = PassTimingFixture::Result({{"Depth", 0.0}, {"Lit", 2.0}}, /*frame=*/2.0);
-    CHECK(JudgePassTimings(zero, "NVIDIA GeForce RTX 3060 Ti").kind == JudgeKind::Fail);  // (a)
+    CHECK(JudgePassTimings(zero, "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)").kind == JudgeKind::Fail);  // (a)
     const auto off = PassTimingFixture::Result({{"Depth", 1.0}, {"Lit", 2.0}}, /*frame=*/4.0);
-    CHECK(JudgePassTimings(off, "NVIDIA GeForce RTX 3060 Ti").kind == JudgeKind::Fail);   // (b) 25% ずれ
+    CHECK(JudgePassTimings(off, "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)").kind == JudgeKind::Fail);   // (b) 25% ずれ
 }
 ```
 

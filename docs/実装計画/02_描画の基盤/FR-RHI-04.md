@@ -110,7 +110,7 @@ TEST_CASE("descriptor indices are reused only after the GPU has finished the fra
 ### 実装で確かめること
 
 - WIC（PNG の読み込み）は、呼ぶスレッドで COM の初期化（`CoInitializeEx`）が要る。テストの exe と Runtime.exe のメインスレッドで初期化し、ワーカーで読むときの扱いを確かめる。
-- 基準機（RTX 3060 Ti）と Agility SDK 1.620 で、Resource Binding Tier 3 と SM 6.6 の動的なリソースが使えるか（起動時に確かめてログに出す）。
+- 基準機（RTX Spark N1X）と Agility SDK 1.620 で、Resource Binding Tier 3 と SM 6.6 の動的なリソースが使えるか（起動時に確かめてログに出す）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 

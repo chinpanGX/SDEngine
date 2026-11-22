@@ -70,7 +70,7 @@
 | Q-DBG-01 | Rendering Debugger のウィジェットに、Render Graph 用の行列表示を含む。推奨案の採用（06 §3.2） | 11-20 | 04 §3、06 §3.2 |
 | FR-ECS-04（01 §21。D-ECS-03 の「（提案）」は、FR-ECS-04 が確定済みなので、確定として読む。2026-11-21、利用者の決定） | 描画はシステムが ECS から描画用のデータ（メッシュ、マテリアル、ライト、カメラ、Volume）を取り出して RenderGraph に渡す。RenderGraph のパスは ECS を直接見ない。FR-ECS-04 は Volume のコアと Inspector のあとに作る（U-02） | 11-20（U-02） | 01 §21、未確認事項 U-02 |
 | D-PH-15 | 作業の計画の確認したいことは、おすすめの案で決める。この仕様書では、FR-RG-07、08 を `test_sponza`・1080p で測ること、FR-RG-08 で SCGI の Allocate、Schedule、Trace、Evict をコンピュートのキューに置くこと、FR-RG-06 のスナップショットの JSON の形、FR-RG-01 のテストシーン `test_render_graph` を反映した | 11-22 | 決定記録、作業の計画の決めたこと（FR-RG-01、FR-RG-06、FR-RG-07、FR-RG-08） |
-| U-03-2 | NFR-07 は `test_sponza`・1080p・その時点で有効な機能を全部入れた状態で、GPU フレーム時間の平均が 16.6 ms 以下。基準機は RTX 3060 Ti。RenderGraph の最適化（エイリアス、Async Compute）はこの条件の下で行う（本文は [41_非機能.md](../品質/41_非機能.md)） | 11-20 | 未確認事項 U-03 |
+| U-03-2 | NFR-07 は `test_sponza`・1080p・その時点で有効な機能を全部入れた状態で、GPU フレーム時間の平均が 16.6 ms 以下。基準機は RTX 3060 Ti（D-ENV-13 で RTX Spark N1X に替えた）。RenderGraph の最適化（エイリアス、Async Compute）はこの条件の下で行う（本文は [41_非機能.md](../品質/41_非機能.md)） | 11-20 | 未確認事項 U-03 |
 
 パスの構成そのもの（どのパスがあるか）は D-RND-01（[12_描画.md](12_描画.md)）。
 

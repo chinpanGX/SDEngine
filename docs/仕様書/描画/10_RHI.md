@@ -69,7 +69,7 @@ D-ENG-10 のうち、この仕様書が持つのはシェーダのホットリ�
 
 | ID | 決定 | 理由・根拠 | 日付 | 出典 |
 |---|---|---|---|---|
-| D-ENV-01 | 開発機は Windows 11 と DXR Tier 1.1 対応 GPU。基準機は RTX 3060 Ti（U-03-2 で確認済み） | SCGI に DXR が必須 | 11-18 | 03 §3、U-03 |
+| D-ENV-01 | 開発機は Windows 11 と DXR Tier 1.1 対応 GPU。基準機は RTX 3060 Ti（U-03-2 で確認済み。D-ENV-13 で RTX Spark N1X に替えた） | SCGI に DXR が必須 | 11-18 | 03 §3、U-03 |
 | D-ENV-02 | IDE は Visual Studio 2026 Community（C++ と C#）。MSVC と Windows SDK は Visual Studio に含まれるものを使う | 利用者の決定（F 節）。当初は Rider だった | 11-20 | 03 §3、F 節 |
 | D-ENV-05 | DirectX 系のライブラリは NuGet、それ以外は git submodule で入れる。DirectX 関連の便利な NuGet パッケージは必要に応じて入れてよい | | 11-18 | 03 §3 |
 | D-CNV-01（本文は [02_規約.md](../基盤/02_規約.md)） | 座標系は左手系・Y-up・メートル。glTF（右手系）は読み込み時に Z を反転し、巻き順も反転する。スキンの逆バインド行列にも同じ変換をかける | Unity と同じにする | 11-18（スキンは 11-19） | 03 §5 |

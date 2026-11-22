@@ -105,7 +105,7 @@ TEST_CASE("aliasing on and off produce the same image")
 
 ### 実装で確かめること
 
-- 基準機（RTX 3060 Ti）の Resource Heap Tier。Tier 2 なら、描画先とそれ以外のテクスチャを同じヒープに置ける。Tier 1 なら、ヒープを種類ごとに分ける。
+- 基準機（RTX Spark N1X）の Resource Heap Tier。Tier 2 なら、描画先とそれ以外のテクスチャを同じヒープに置ける。Tier 1 なら、ヒープを種類ごとに分ける。
 - エイリアスで切り替わった直後のリソースを、クリアか `DiscardResource` なしで読むと、Debug Layer か GPU-Based Validation が警告するか（警告を消すために抑制しない。NFR-02）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）

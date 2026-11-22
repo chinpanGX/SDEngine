@@ -39,7 +39,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 3. `Fence`、`CommandAllocatorPool`、`UploadRingBuffer`、`FrameResources` を作る。
 4. 1000 フレームのテスト（下の 2）を通す。
 5. Runtime.exe を `FrameResources` で回し、`RunTests.bat` の Runtime.exe の起動（`--frames 3 --debug-layer`）と、L2 の `test_triangle` の画像テスト（FR-TST-01）が通ったままであることを確かめる。
-6. 測ったプライベートバイト数の増加を、値と日付、基準機（RTX 3060 Ti）かどうかと一緒に、[実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足す。
+6. 測ったプライベートバイト数の増加を、値と日付、基準機（RTX Spark N1X）かどうかと一緒に、[実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足す。
 
 ### テストコード（`Tests/Runtime.Tests/RenderHardwareInterface/`）
 
