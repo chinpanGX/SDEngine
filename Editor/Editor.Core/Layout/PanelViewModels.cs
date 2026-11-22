@@ -14,8 +14,5 @@ public sealed class ScenePanelViewModel;
 [EditorPanel(PanelIds.Game, "Game")]
 public sealed class GamePanelViewModel;
 
-[EditorPanel(PanelIds.Project, "Project")]
-public sealed class ProjectPanelViewModel;
-
 [EditorPanel(PanelIds.RenderingDebugger, "Rendering Debugger")]
 public sealed class RenderingDebuggerPanelViewModel;

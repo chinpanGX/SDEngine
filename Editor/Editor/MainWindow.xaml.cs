@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
@@ -9,6 +10,7 @@ using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
@@ -72,14 +74,33 @@ public partial class MainWindow : Window
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"))));
+        // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
+        // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
+        var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();
         panels.ViewModelProvider = type =>
-            type == typeof(ConsoleViewModel) ? console : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector) : null;
+            type == typeof(ConsoleViewModel) ? console
+            : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
+            : type == typeof(ProjectViewModel) ? project
+            : null;
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
+    }
+
+    /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>
+    private static string? FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "SDEngine.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+        return null;
     }
 
     protected override void OnClosing(CancelEventArgs e)
