@@ -1,7 +1,12 @@
 using System.Text.Json.Nodes;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector.Fields;
+using SDEngine.Editor.Core.Inspector.Rows;
 using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector;
 
@@ -28,6 +33,15 @@ public sealed class FieldViewModel : ObservableObject
     public FieldSchema Schema { get; }
 
     public string Name => Schema.Name;
+
+    /// <summary>コンポーネントの持ち主。型ごとの部品が、確定と Undo、enum の値の一覧を引くために使う。</summary>
+    internal ComponentInspectorViewModel Owner => _owner;
+
+    /// <summary>データにこのフィールドの値があるとき（型情報に足されたばかりのフィールドは無い）。</summary>
+    internal bool IsStored => _data.Values.ContainsKey(Name);
+
+    /// <summary><see cref="Undo.SetFieldsCommand"/> に渡す、値の場所。Volume のフィールドは value だけを書き換える。</summary>
+    internal string ValuePath => HasOverride ? Name + ".value" : Name;
 
     /// <summary>ref のフィールドの参照の種類。ref でなければ null。</summary>
     public ReferenceSchema? Reference => Schema.Reference;
@@ -80,6 +94,13 @@ public sealed class FieldViewModel : ObservableObject
         OnPropertyChanged(nameof(IsOverridden));
     }
 
+    /// <summary>データが Undo やリセットで外から書き換えられたとき、値を読み直させる。</summary>
+    internal void NotifyDataChanged()
+    {
+        OnPropertyChanged(nameof(Value));
+        OnPropertyChanged(nameof(IsOverridden));
+    }
+
     internal void Refresh(Func<string, JsonNode?> getValue)
     {
         IsVisible = Schema.VisibleIf?.Evaluate(getValue) ?? true;
@@ -117,15 +138,35 @@ public sealed class FieldViewModel : ObservableObject
     }
 }
 
-public sealed class ComponentInspectorViewModel
+/// <summary>
+/// 1 つのコンポーネントの折りたたみヘッダ（FR-INS-02）と、行の ViewModel。
+/// 型情報の全フィールドの <see cref="FieldViewModel"/>（<see cref="Fields"/>。<c>enabled</c> を含む）と、
+/// 画面に出す行の並び（<see cref="Rows"/>。<c>enabled</c> を除く）を持つ。
+/// 有効チェック、Reset、Remove は、<see cref="ComponentEditContext"/> の Undo の履歴に積むコマンドとして行う。
+/// 文脈が無いとき（型情報だけで作ったとき）は、Reset、Remove、ヘルプを無効にする。
+/// </summary>
+public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 {
-    private readonly ComponentData _data;
-    private readonly Dictionary<string, FieldViewModel> _fieldsByName = [];
+    /// <summary>有効チェックを表すフィールドの名前（bool。D-EDT-17 の (5)。Unity の Behaviour.enabled と同じ）。</summary>
+    public const string EnabledFieldName = "enabled";
 
-    internal ComponentInspectorViewModel(ComponentSchema schema, ComponentData data)
+    private readonly ComponentSchema _schema;
+    private readonly ComponentData _data;
+    private readonly ComponentEditContext? _context;
+    private readonly Dictionary<string, FieldViewModel> _fieldsByName = [];
+    private readonly Dictionary<string, FieldRowViewModel> _rowsByName = [];
+    private readonly Uri? _helpUrl;
+    private bool _isExpanded = true;
+
+    internal ComponentInspectorViewModel(
+        ComponentSchema schema, ComponentData data, ComponentEditContext? context = null, SchemaDocument? document = null)
     {
+        Document = document;
+        _schema = schema;
         _data = data;
+        _context = context;
         TypeName = schema.TypeName;
+        DisplayName = DisplayNames.Nicify(schema.TypeName);
         var fields = new List<FieldViewModel>();
         foreach (var field in schema.Fields)
         {
@@ -134,12 +175,88 @@ public sealed class ComponentInspectorViewModel
             _fieldsByName[field.Name] = row;
         }
         Fields = fields;
+        HasEnabledToggle = _fieldsByName.TryGetValue(EnabledFieldName, out var enabled) && enabled.Schema.FieldType == "bool";
+        Rows = BuildRows(fields);
+
+        _helpUrl = UnityManualLink.GetUrl(schema.TypeName);
+        ResetCommand = new RelayCommand(Reset, () => _context is not null);
+        // Transform は Unity と同じく外せない。
+        RemoveCommand = new RelayCommand(Remove, () => _context is not null && TypeName != TransformView.TypeName);
+        OpenHelpCommand = new RelayCommand(OpenHelp, () => _context?.Browser is not null && _helpUrl is not null);
+
+        if (_context is not null)
+        {
+            _context.Scene.Changed += OnSceneChanged;
+        }
         Refresh();
     }
 
     public string TypeName { get; }
 
+    /// <summary>ヘッダの名前。型名を <see cref="DisplayNames.Nicify"/> にしたもの（MeshRenderer は「Mesh Renderer」）。</summary>
+    public string DisplayName { get; }
+
+    /// <summary>折りたたみの状態。選択を替えると作り直すので、開いた状態に戻る（仕様書に保つ決まりが無い）。</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => SetProperty(ref _isExpanded, value);
+    }
+
+    /// <summary>型情報に <c>enabled</c> という名前の bool のフィールドがあるとき。行は作らず、ヘッダのチェックにする。</summary>
+    public bool HasEnabledToggle { get; }
+
+    /// <summary>ヘッダのチェック。切り替えは、<c>enabled</c> の <see cref="SetFieldsCommand"/> 1 つ（Undo 1 回）。チェックが無いコンポーネントは true。</summary>
+    public bool IsEnabled
+    {
+        get => !HasEnabledToggle || (_fieldsByName[EnabledFieldName].Value is JsonValue value && value.TryGetValue<bool>(out var flag) && flag);
+        set
+        {
+            if (!HasEnabledToggle || value == IsEnabled)
+            {
+                return;
+            }
+            var node = JsonValue.Create(value);
+            if (_context is null)
+            {
+                _fieldsByName[EnabledFieldName].SetValue(node);
+                OnPropertyChanged();
+                return;
+            }
+            // 通知（IsEnabled）は、データの変更の通知を受けた OnSceneChanged が出す（Undo、Redo でも同じ）。
+            _context.Undo.Execute(SetFieldsCommand.Create(_context.Scene, _context.Entity, TypeName, (EnabledFieldName, node)));
+        }
+    }
+
+    /// <summary>⋮ メニューの Reset。全フィールドを型情報の既定値にする <see cref="SetFieldsCommand"/> 1 つ（Undo 1 回）。</summary>
+    public ICommand ResetCommand { get; }
+
+    /// <summary>⋮ メニューの Remove（<see cref="RemoveComponentCommand"/>）。Transform は外せない（CanExecute が false）。</summary>
+    public ICommand RemoveCommand { get; }
+
+    /// <summary>(?)。Unity のマニュアルの同名のページを既定のブラウザで開く。表に無い型は CanExecute が false（<see cref="UnityManualLink"/>）。</summary>
+    public ICommand OpenHelpCommand { get; }
+
+    /// <summary>画面に出す行の並び（型情報の順。<c>enabled</c> のヘッダのチェックは含まない）。</summary>
+    public IReadOnlyList<InspectorRowViewModel> Rows { get; }
+
+    /// <summary>型情報の全フィールド（<c>enabled</c> も含む）。</summary>
     public IReadOnlyList<FieldViewModel> Fields { get; }
+
+    /// <summary>
+    /// その名前のフィールドの行を、型ごとの部品（<see cref="FloatFieldViewModel"/> など）として返す。
+    /// 行を作らないフィールド（<c>hideInInspector</c>、ヘッダのチェックの <c>enabled</c>、参照と並び）は見つからない。
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">その名前の行が無いとき。</exception>
+    /// <exception cref="InvalidCastException">行が <typeparamref name="T"/> でないとき。</exception>
+    public T Field<T>(string name) where T : FieldRowViewModel
+    {
+        if (!_rowsByName.TryGetValue(name, out var row))
+        {
+            throw new KeyNotFoundException($"{TypeName} に行が無いフィールド: {name}");
+        }
+        return row as T ?? throw new InvalidCastException($"{TypeName}.{name} の行は {row.GetType().Name}（{typeof(T).Name} ではない）");
+    }
 
     /// <exception cref="KeyNotFoundException">型情報に無いフィールド名のとき。</exception>
     public FieldViewModel Field(string name)
@@ -149,12 +266,118 @@ public sealed class ComponentInspectorViewModel
             : throw new KeyNotFoundException($"{TypeName} に無いフィールド: {name}");
     }
 
+    public void Dispose()
+    {
+        if (_context is not null)
+        {
+            _context.Scene.Changed -= OnSceneChanged;
+        }
+    }
+
+    /// <summary>enum の値の一覧を引くための、型情報の全体。型情報のコンポーネント 1 つだけで作ったときは null。</summary>
+    internal SchemaDocument? Document { get; }
+
+    /// <summary>
+    /// 行からの確定。履歴につないであれば、<see cref="SetFieldsCommand"/> 1 つ（Undo 1 回）として実行し、つないでなければ値だけを書き換える。
+    /// 今の値と同じなら何もしない（空の Undo の項目を積まない）。
+    /// </summary>
+    internal void CommitField(FieldViewModel field, JsonNode? value)
+    {
+        if (SchemaJson.ValuesEqual(field.Value, value))
+        {
+            return;
+        }
+        if (!CanEdit(field))
+        {
+            // 履歴につないであるのに、データに値が無いフィールド（型情報に足されたばかり）は、SetFieldsCommand が書けない。
+            // 直接書くと Undo にも Changed にも載らないので、編集を受け付けない（行は無効になる）。
+            return;
+        }
+        if (_context is null)
+        {
+            field.SetValue(value);
+            return;
+        }
+        _context.Undo.Execute(SetFieldsCommand.Create(_context.Scene, _context.Entity, TypeName, (field.ValuePath, value)));
+    }
+
+    /// <summary>行の編集を受け付けるか。履歴につないでいないときは常に可。つないでいるときは、データに値があるときだけ。</summary>
+    internal bool CanEdit(FieldViewModel field)
+    {
+        return _context is null || field.IsStored;
+    }
+
+    internal FieldDragSession BeginFieldDrag(FieldViewModel field)
+    {
+        return new FieldDragSession(field, _context, TypeName);
+    }
+
+    private IReadOnlyList<InspectorRowViewModel> BuildRows(List<FieldViewModel> fields)
+    {
+        var rows = new List<InspectorRowViewModel>();
+        foreach (var field in fields)
+        {
+            var schema = field.Schema;
+            // enabled はヘッダのチェック。hideInInspector は行を作らない。参照と並びの行は FR-INS-07 で作る（D-PH-15）。
+            if ((HasEnabledToggle && field.Name == EnabledFieldName) || schema.Meta.HideInInspector
+                || schema.Reference is not null || schema.FieldType is "ref" or "list")
+            {
+                continue;
+            }
+            if (schema.Meta.Header.Length > 0)
+            {
+                rows.Add(new HeaderRowViewModel(field));
+            }
+            var row = FieldRowFactory.Create(field);
+            rows.Add(row);
+            _rowsByName[field.Name] = row;
+        }
+        return rows;
+    }
+
     internal void Refresh()
     {
         foreach (var row in Fields)
         {
             row.Refresh(GetConditionValue);
         }
+    }
+
+    private void Reset()
+    {
+        var context = _context!;
+        // データに無いフィールド（型情報に足されたばかり）は、書けないので飛ばす。見た目は既定値のまま。
+        var defaults = _schema.Fields
+            .Where(field => _data.Values.ContainsKey(field.Name))
+            .Select(field => (field.Name, field.DefaultValue))
+            .ToArray();
+        context.Undo.Execute(SetFieldsCommand.Create(context.Scene, context.Entity, TypeName, defaults));
+    }
+
+    private void Remove()
+    {
+        var context = _context!;
+        context.Undo.Execute(new RemoveComponentCommand(context.Scene, context.Entity, TypeName));
+    }
+
+    private void OpenHelp()
+    {
+        _context!.Browser!.Open(_helpUrl!);
+    }
+
+    private void OnSceneChanged(object? sender, SceneChangedEventArgs e)
+    {
+        var context = _context!;
+        if (!e.Changes.OfType<FieldsChanged>().Any(change => change.Id == context.Entity && change.TypeName == TypeName))
+        {
+            return;
+        }
+        foreach (var field in Fields)
+        {
+            field.NotifyDataChanged();
+        }
+        Refresh();
+        OnPropertyChanged(nameof(IsEnabled));
     }
 
     // 条件が比べるのは値そのもの。Volume のフィールドは、override ではなく value を比べる。
@@ -172,7 +395,20 @@ public static class InspectorViewModelBuilder
     {
         var component = schema.FindComponent(data.TypeName)
             ?? throw new KeyNotFoundException($"型情報に無いコンポーネント: {data.TypeName}");
-        return Build(component, data);
+        return new ComponentInspectorViewModel(component, data, null, schema);
+    }
+
+    /// <summary>
+    /// ヘッダの操作（有効チェック、Reset、Remove、ヘルプ）を、<paramref name="context"/> の Undo の履歴とブラウザにつなぐ。
+    /// <paramref name="data"/> は、<paramref name="context"/> のシーンの中のコンポーネントそのもの。
+    /// 作った ViewModel は、使い終わったら Dispose する（シーンの変更の通知の購読を外す）。
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">型情報に無いコンポーネントのとき。</exception>
+    public static ComponentInspectorViewModel Build(SchemaDocument schema, ComponentData data, ComponentEditContext context)
+    {
+        var component = schema.FindComponent(data.TypeName)
+            ?? throw new KeyNotFoundException($"型情報に無いコンポーネント: {data.TypeName}");
+        return new ComponentInspectorViewModel(component, data, context, schema);
     }
 
     public static ComponentInspectorViewModel Build(ComponentSchema component, ComponentData data)

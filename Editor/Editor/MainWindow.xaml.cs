@@ -16,6 +16,7 @@ using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
+using SDEngine.Editor.Platform;
 using SDEngine.Editor.Registration;
 using SDEngine.Editor.Shell;
 using SDEngine.Editor.Themes;
@@ -73,7 +74,8 @@ public partial class MainWindow : Window
         // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
         _inspector = new InspectorViewModel(
-            Scene, Selection, UndoStack, SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"))));
+            Scene, Selection, UndoStack, SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"))),
+            new ShellBrowser());
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();

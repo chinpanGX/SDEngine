@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Platform;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
@@ -18,6 +19,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly SelectionService _selection;
     private readonly UndoStack _undo;
     private readonly SchemaDocument _schema;
+    private readonly IExternalBrowser? _browser;
     private EntityId? _targetId;
     private bool _isMultiSelection;
     private string? _multiSelectionMessage;
@@ -25,8 +27,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
 
     /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
-    public InspectorViewModel(SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema)
+    /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
+    public InspectorViewModel(
+        SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null)
     {
+        _browser = browser;
         _scene = scene;
         _selection = selection;
         _undo = undo;
@@ -40,7 +45,13 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     public EntityId? TargetId
     {
         get => _targetId;
-        private set => SetProperty(ref _targetId, value);
+        private set
+        {
+            if (SetProperty(ref _targetId, value))
+            {
+                OnPropertyChanged(nameof(CanAddComponent));
+            }
+        }
     }
 
     public bool IsMultiSelection
@@ -69,11 +80,27 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _components, value);
     }
 
+    /// <summary>
+    /// Add Component のボタンを出すか（1 つ選んでいるときだけ。FR-INS-04）。
+    /// 2 つ以上選んでいるときは、編集欄が出ないので、Add Component も出さない。
+    /// </summary>
+    public bool CanAddComponent => _targetId is not null;
+
+    /// <summary>
+    /// Add Component のポップアップの中身を、開くたびに新しく作る（検索文字は空から始まる）。
+    /// 1 つ選んでいないときは null。使い終えたら Dispose する。
+    /// </summary>
+    public AddComponentViewModel? CreateAddComponent()
+    {
+        return _targetId is { } id ? new AddComponentViewModel(_scene, id, _undo, _schema) : null;
+    }
+
     public void Dispose()
     {
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
         _header?.Dispose();
+        DisposeComponents(_components);
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
@@ -107,6 +134,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private void Rebuild()
     {
         var oldHeader = _header;
+        var oldComponents = _components;
         var ids = _selection.Selected;
         var single = ids.Count == 1 && _scene.Find(ids[0]) is { } entity && entity.FindComponent(EntityInfoView.TypeName) is not null
             ? entity
@@ -118,15 +146,25 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
         Components = single is null ? NoComponents : BuildComponents(single);
         oldHeader?.Dispose();
+        DisposeComponents(oldComponents);
+    }
+
+    private static void DisposeComponents(IReadOnlyList<ComponentInspectorViewModel> components)
+    {
+        foreach (var component in components)
+        {
+            component.Dispose();
+        }
     }
 
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
+        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser);
         return
         [
             .. entity.Components
                 .Where(component => component.TypeName != EntityInfoView.TypeName && _schema.FindComponent(component.TypeName) is not null)
-                .Select(component => InspectorViewModelBuilder.Build(_schema, component)),
+                .Select(component => InspectorViewModelBuilder.Build(_schema, component, context)),
         ];
     }
 }

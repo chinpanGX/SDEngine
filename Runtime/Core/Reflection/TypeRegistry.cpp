@@ -40,6 +40,8 @@ namespace SDEngine
 
     void TypeRegistry::RegisterComponent(ComponentTypeInfo info)
     {
+        // runtimeOnly でないコンポーネントは Add Component の一覧に出るので、category を必須にする（FR-INS-04）。
+        Check(info.runtime_only || !info.category.empty(), "runtimeOnly でないコンポーネントに category が無い");
         Check(InsertSorted(this->components, std::move(info), &ComponentTypeInfo::type_name),
               "同じ名前のコンポーネントの型情報を 2 回登録した");
     }

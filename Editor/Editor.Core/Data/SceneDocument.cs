@@ -123,16 +123,17 @@ public sealed class SceneDocument
         Raise(new EntityReparented(id, oldParent, parent, position));
     }
 
+    /// <summary>index は並びの中の位置（既定は末尾。数より大きいときも末尾）。外したコンポーネントを元の位置に戻す Undo が使う。</summary>
     /// <exception cref="KeyNotFoundException">エンティティが無い。</exception>
     /// <exception cref="ArgumentException">同じ型のコンポーネントをすでに持っている。</exception>
-    public void AddComponent(EntityId id, ComponentData data)
+    public void AddComponent(EntityId id, ComponentData data, int index = int.MaxValue)
     {
         var entity = RequireEntity(id);
         if (entity.FindComponent(data.TypeName) is not null)
         {
             throw new ArgumentException($"すでに持っているコンポーネント: {data.TypeName}", nameof(data));
         }
-        entity.ComponentList.Add(data);
+        entity.ComponentList.Insert(Math.Clamp(index, 0, entity.ComponentList.Count), data);
         Raise(new ComponentAdded(id, data.TypeName));
     }
 
