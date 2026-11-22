@@ -36,9 +36,13 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="Entity.cpp" />
     <ClCompile Include="Scene.cpp" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="Component.h" />
+    <ClInclude Include="Entity.h" />
     <ClInclude Include="Scene.h" />
+    <ClInclude Include="SceneError.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />

@@ -57,13 +57,17 @@
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
+    <ClCompile Include="Core\GuidTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
+    <ClCompile Include="Scene\SceneComponentTests.cpp" />
+    <ClCompile Include="Scene\SceneEntityTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Common\TestGuid.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

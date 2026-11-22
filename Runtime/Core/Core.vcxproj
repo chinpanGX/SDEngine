@@ -42,12 +42,14 @@
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="StringConversion.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
+    <ClCompile Include="Guid.cpp" />
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Core.h" />
     <ClInclude Include="Assert.h" />
     <ClInclude Include="FatalError.h" />
+    <ClInclude Include="Guid.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />
