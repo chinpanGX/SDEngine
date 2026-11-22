@@ -5,6 +5,7 @@
 - **`index.md` は生成物。** 手で書き換えない。更新は `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`。
 - **`log.md` は作らない。** 変更の履歴は git log から読む: `pwsh -NoProfile -File docs/tools/Get-DocsLog.ps1`（`-Count`、`-Path`、`-Since`、`-Grep`、`-Files`、`-Body`）。
 - **実装計画の進み具合と次の要件は、ファイルを読まずにスクリプトで出す:** `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1`（`-All` で着手済みと保留の一覧も出す）。
+- **作業の計画の「確認したいこと」は、スクリプトで一覧にする:** `pwsh -NoProfile -File docs/tools/Get-PlanQuestions.ps1`（`-Group 02` でまとまりを絞る、`-Summary` で件数だけ）。
 - **docs を変えたら、コミットの前に、次の 2 つを実行する。**
   1. `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`
   2. `pwsh -NoProfile -File docs/tools/Test-Docs.ps1`（リンク切れ、`index.md` が最新か、仕様書の要件 ID の重複、仕様書と未確定事項の対応を調べる。エラーがあれば直す）

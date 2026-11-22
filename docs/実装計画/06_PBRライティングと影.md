@@ -9,12 +9,12 @@ GBuffer、Lit、クラスタードライト、影。
 
 | 機能名 | ID | 仕様書 | 補足 | 状態 |
 |---|---|---|---|---|
-| Deferred 描画の骨格 | FR-RND-01 | [12_描画](../仕様書/描画/12_描画.md) | | 未着手 |
-| 固定露出と暫定トーンマップ | FR-RND-02 | [12_描画](../仕様書/描画/12_描画.md) | | 未着手 |
-| クラスタードライトと透明パス | FR-RND-03 | [12_描画](../仕様書/描画/12_描画.md) | | 未着手 |
-| 影（CSM・シャドウアトラス） | FR-RND-04 | [12_描画](../仕様書/描画/12_描画.md) |  | 未着手 |
-| 描画モード切替とデバッグ表示 | FR-SV-08 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | | 未着手 |
-| Material（Lit）の Inspector | FR-INS-08 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | | 未着手 |
-| Render Pipeline Asset の Inspector | FR-INS-09 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | | 未着手 |
-| Material / Lighting のデバッグ表示 | FR-DBG-07 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | | 未着手 |
-| PIX キャプチャボタン | FR-DBG-08 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | | 未着手 |
+| Deferred 描画の骨格 | FR-RND-01 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-01.md) | 未着手 |
+| 固定露出と暫定トーンマップ | FR-RND-02 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-02.md) | 未着手 |
+| クラスタードライトと透明パス | FR-RND-03 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-03.md) | 未着手 |
+| 影（CSM・シャドウアトラス） | FR-RND-04 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-04.md) | 未着手 |
+| 描画モード切替とデバッグ表示 | FR-SV-08 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](06_PBRライティングと影/FR-SV-08.md) | 未着手 |
+| Material（Lit）の Inspector | FR-INS-08 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-08.md) | 未着手 |
+| Render Pipeline Asset の Inspector | FR-INS-09 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-09.md) | 未着手 |
+| Material / Lighting のデバッグ表示 | FR-DBG-07 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](06_PBRライティングと影/FR-DBG-07.md) | 未着手 |
+| PIX キャプチャボタン | FR-DBG-08 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](06_PBRライティングと影/FR-DBG-08.md) | 未着手 |
