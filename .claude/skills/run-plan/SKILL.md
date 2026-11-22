@@ -18,6 +18,13 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 4. worktree の状態を確かめる: `git -C C:\Work\SDEngine-impl status --short` と `git -C C:\Work\SDEngine-impl branch --show-current`。未コミットの変更があれば、その要件の続きとして §2 の 3（動作検証）から始める。worktree が無ければ `git worktree add C:\Work\SDEngine-impl -b impl/<番号> main` で作る。
 5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、`pwsh -NoProfile -File Tools/codex.ps1 fix -Id NFR-01 -Note "D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる"` を background で実行する。そのあと §2 の 3（動作検証。条件は「Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること」）と §2 の 5（レビュー）を行い、「ビルドの対象を Arm64 にした（D-ENV-14）」としてコミットする。NFR-01 の状態の欄は変えない。
 
+## 0.5 並行して進める（D-ENV-15）
+
+- 2 つ目の worktree `C:\Work\SDEngine-impl2` で、先のまとまり（初めは 03）を同時に進める。無ければ `git worktree add C:\Work\SDEngine-impl2 -b impl/<番号> <ブランチ>` で作る（Arm64 化がまだ `main` に無いあいだは `impl/01` から切る）。`Tools/sd.ps1` と `RunTests.bat` はその worktree の中で実行する。`-WorkTree C:\Work\SDEngine-impl2` を付けて `Tools/codex.ps1` を呼ぶ。
+- 2 つ目では、作業の計画の「先に要るもの」の要件がまだ `main` に入っていない要件を飛ばし（状態は未着手のまま。保留にはしない）、`main` に入ったら `git -C C:\Work\SDEngine-impl2 merge main` して作る。
+- 1 つ目の worktree が、2 つ目で進めているまとまりの番号に来たら、そのまとまりは飛ばして次へ進む。
+- まとまりの終わり（§3）は worktree ごとに行う。`main` へのマージは 1 つずつ。
+
 ## 1. まとまりの初めに
 
 まとまり（`docs/実装計画/<番号>_<名前>.md`）ごとに行う。
@@ -65,7 +72,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 - docs は、今のまとまりのファイルと、今の要件の作業の計画だけを読む。
 - 進み具合は、実装計画の状態の欄と git が正。会話が圧縮されたら、§0 の 2 と 4 から状況を取り直して続ける（覚えていることに頼らない）。
 - サブエージェントには、ファイルのパスを渡す（中身を貼らない）。返事は短く（PASS/FAIL と証拠の行）求める。
-- Codex は 1 回に 1 要件。同時に 2 つ動かさない（worktree と `Build/` が 1 つのため）。
+- Codex は worktree ごとに 1 回に 1 要件。同時に最大 2 つ（`C:\Work\SDEngine-impl` と `C:\Work\SDEngine-impl2`。D-ENV-15）。2 つ目の worktree に頼むときは `Tools/codex.ps1` に `-WorkTree C:\Work\SDEngine-impl2` を付け、動作検証のサブエージェントにもそのパスを渡す。
 
 ## してはいけないこと
 
