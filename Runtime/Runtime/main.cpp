@@ -18,12 +18,14 @@
 
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
+#include "Core/DebugPanel.h"
 #include "Core/Log.h"
 #include "Core/ProcessMemory.h"
 #include "Core/TaskScheduler.h"
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
+#include "EditorLink/DebugPanelService.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
@@ -221,12 +223,18 @@ namespace
         using Clock = std::chrono::steady_clock;
         SDEngine::EditorLink::StatsSender stats_sender(
             [&editor](std::string_view json) { static_cast<void>(editor.SendJson(json)); });
+        // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
+        SDEngine::DebugPanels debug_panels;
+        SDEngine::EditorLink::DebugPanelService debug_service(
+            debug_panels,
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         while (options.frame_count == 0 || frame < options.frame_count)
         {
             editor.ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
                 NoteEditorMessage(envelope, editor_lifetime);
+                debug_service.HandleMessage(envelope);
             });
             if (const auto exit_request = editor.GetExitRequest())
             {
@@ -239,6 +247,7 @@ namespace
             }
             // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
             editor.PumpLogs(Clock::now());
+            debug_service.Update(Clock::now());
             scheduler.BeginFrame();
             system_runner.Run(scene, play_controller.BeginFrame());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
@@ -437,6 +446,15 @@ namespace
         {
             stats_sender.emplace([&editor](std::string_view json) { static_cast<void>(editor->SendJson(json)); });
         }
+        // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
+        SDEngine::DebugPanels debug_panels;
+        std::optional<SDEngine::EditorLink::DebugPanelService> debug_service;
+        if (editor)
+        {
+            debug_service.emplace(debug_panels, [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
         using Clock = std::chrono::steady_clock;
         std::optional<Clock::time_point> previous_frame_start;
         float frames_per_second = 0.0f;
@@ -461,6 +479,7 @@ namespace
                 // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
                 editor->ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
                     NoteEditorMessage(envelope, editor_lifetime);
+                    debug_service->HandleMessage(envelope);
                 });
                 exit_request = editor->GetExitRequest();
                 if (exit_request)
@@ -474,6 +493,7 @@ namespace
                 }
                 // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
                 editor->PumpLogs(frame_start);
+                debug_service->Update(frame_start);
             }
             // 段階の続きの再開と、システムの実行は SystemRunner
             // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。

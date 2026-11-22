@@ -1,0 +1,101 @@
+<UserControl x:Class="SDEngine.Editor.Debugger.RenderingDebuggerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Debugger;assembly=Editor.Core"
+             xmlns:local="clr-namespace:SDEngine.Editor.Debugger"
+             xmlns:inspector="clr-namespace:SDEngine.Editor.Inspector"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:RenderingDebuggerViewModel}"
+             AutomationProperties.AutomationId="Panel_RenderingDebugger"
+             Loaded="OnLoaded" Unloaded="OnUnloaded">
+    <!-- Rendering Debugger（FR-DBG-01。S-07）。左にパネルの一覧、右に選んだパネルの中身。中身は、ランタイムが登録した定義から組み立てる
+         （enum、bool、int、float は Inspector と同じ部品。FieldTemplates）。ランタイムが止まっている間は、最後の値を出したまま無効にする（U-12）。
+         色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <UserControl.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <inspector:FieldTemplates />
+        </ResourceDictionary.MergedDictionaries>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <DataTemplate DataType="{x:Type vm:ButtonWidgetViewModel}">
+            <Button Content="{Binding Label}" Command="{Binding InvokeCommand}" ToolTip="{Binding Tooltip}"
+                    Style="{DynamicResource ThemedButton}" HorizontalAlignment="Left" Margin="8,2,8,2" Padding="8,2"
+                    AutomationProperties.AutomationId="{Binding Name, StringFormat=DebugWidget_{0}}" />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:ReadOnlyValueWidgetViewModel}">
+            <Grid Margin="8,2,8,2" AutomationProperties.AutomationId="{Binding Name, StringFormat=DebugWidget_{0}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Label}" Foreground="{DynamicResource SubTextColorBrush}" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1" Text="{Binding Text}" AutomationProperties.AutomationId="{Binding Name, StringFormat=DebugValue_{0}}" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:TableWidgetViewModel}">
+            <StackPanel Margin="8,4,8,4" AutomationProperties.AutomationId="{Binding Name, StringFormat=DebugWidget_{0}}">
+                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                <ItemsControl ItemsSource="{Binding Columns}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource SubTextColorBrush}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ItemsControl ItemsSource="{Binding}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Rows="1" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:LineGraphWidgetViewModel}">
+            <StackPanel Margin="8,4,8,4" AutomationProperties.AutomationId="{Binding Name, StringFormat=DebugWidget_{0}}">
+                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                <local:LineGraphView Points="{Binding Points}" Length="{Binding Length}" Height="60"
+                                     Background="{DynamicResource InputBackgroundBrush}" Stroke="{DynamicResource TextColorBrush}" />
+            </StackPanel>
+        </DataTemplate>
+    </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}"
+          IsEnabled="{Binding IsRuntimeAvailable}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="160" MinWidth="80" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <ListBox Grid.Column="0" ItemsSource="{Binding Panels}" SelectedItem="{Binding SelectedPanel, Mode=TwoWay}"
+                 DisplayMemberPath="Name" Background="{DynamicResource TabStripBackgroundBrush}" BorderThickness="0"
+                 AutomationProperties.AutomationId="RenderingDebugger_PanelList" />
+        <GridSplitter Grid.Column="1" Width="3" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="{DynamicResource BorderColorBrush}" />
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Grid.IsSharedSizeScope="True">
+            <ItemsControl ItemsSource="{Binding SelectedPanel.Widgets}" AutomationProperties.AutomationId="RenderingDebugger_Widgets" />
+        </ScrollViewer>
+    </Grid>
+</UserControl>

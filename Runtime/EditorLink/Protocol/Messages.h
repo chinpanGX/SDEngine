@@ -372,6 +372,79 @@ namespace SDEngine::EditorLink
         nlohmann::json components = nlohmann::json::object();
     };
 
+    // ---- Rendering Debugger（FR-DBG-01。21_通信と同期 3.4 節、29_RenderingDebugger 3.5 節）----
+    // パネルの定義と値は、実行時に形が決まるので JSON のまま運ぶ（仮 ID D-ENG-70）。
+
+    // 全パネルの定義を取る。応答は DebugGetPanelsResult。
+    struct DebugGetPanels
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugGetPanels";
+    };
+
+    // definitions は、パネルの定義の配列（Core の WriteDebugPanelDefinitions の形）。revision は定義の版。
+    struct DebugGetPanelsResult
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugGetPanelsResult";
+
+        int32_t revision = 0;
+        nlohmann::json definitions = nlohmann::json::array();
+    };
+
+    // 定義が変わった。エディタは DebugGetPanels で取り直す。
+    struct DebugPanelsChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugPanelsChanged";
+
+        int32_t revision = 0;
+    };
+
+    // 購読したパネルの今の値。values は、パネルの名前から「ウィジェットの名前から値へのオブジェクト」へのオブジェクト。
+    struct DebugValues
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugValues";
+
+        int32_t revision = 0;
+        nlohmann::json values = nlohmann::json::object();
+    };
+
+    // 見えているパネルの名前の並びと、更新の Hz。並びが空なら止まる。hz が 0 以下なら既定（5 Hz）。10 Hz まで。
+    struct DebugSubscribe
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugSubscribe";
+
+        std::vector<std::string> panels;
+        int32_t hz = 0;
+    };
+
+    // ウィジェットの値を変える。revision が今の定義の版と違えば、ランタイムは StaleRevision を返す。
+    struct DebugSetWidget
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugSetWidget";
+
+        std::string panel;
+        std::string widget;
+        int32_t revision = 0;
+        nlohmann::json value;
+    };
+
+    // ボタンを押す。revision の扱いは DebugSetWidget と同じ。
+    struct DebugInvoke
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugInvoke";
+
+        std::string panel;
+        std::string widget;
+        int32_t revision = 0;
+    };
+
+    // DebugSetWidget か DebugInvoke の revision が古かった。revision は今の版。エディタは定義を取り直す。
+    struct StaleRevision
+    {
+        static constexpr std::string_view TYPE_NAME = "StaleRevision";
+
+        int32_t revision = 0;
+    };
+
     template <typename T>
     concept Message = requires {
         { T::TYPE_NAME } -> std::convertible_to<std::string_view>;

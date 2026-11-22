@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "f2ddbeec38f97463";
+    public const string ProtocolHash = "ec473fbc2f4b3c0e";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -148,6 +148,90 @@ public sealed record CreateEntity
 
     [JsonPropertyName("components")]
     public JsonNode? Components { get; init; }
+}
+
+public sealed record DebugGetPanels
+{
+    public const string MessageType = "DebugGetPanels";
+    public const string MessageKind = "qry";
+}
+
+public sealed record DebugGetPanelsResult
+{
+    public const string MessageType = "DebugGetPanelsResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+
+    [JsonPropertyName("definitions")]
+    public JsonNode? Definitions { get; init; }
+}
+
+public sealed record DebugInvoke
+{
+    public const string MessageType = "DebugInvoke";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("panel")]
+    public string Panel { get; init; } = "";
+
+    [JsonPropertyName("widget")]
+    public string Widget { get; init; } = "";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+}
+
+public sealed record DebugPanelsChanged
+{
+    public const string MessageType = "DebugPanelsChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+}
+
+public sealed record DebugSetWidget
+{
+    public const string MessageType = "DebugSetWidget";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("panel")]
+    public string Panel { get; init; } = "";
+
+    [JsonPropertyName("widget")]
+    public string Widget { get; init; } = "";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+
+    [JsonPropertyName("value")]
+    public JsonNode? Value { get; init; }
+}
+
+public sealed record DebugSubscribe
+{
+    public const string MessageType = "DebugSubscribe";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("panels")]
+    public IReadOnlyList<string> Panels { get; init; } = [];
+
+    [JsonPropertyName("hz")]
+    public int Hz { get; init; } = 0;
+}
+
+public sealed record DebugValues
+{
+    public const string MessageType = "DebugValues";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+
+    [JsonPropertyName("values")]
+    public JsonNode? Values { get; init; }
 }
 
 public sealed record DestroyEntity
@@ -487,6 +571,15 @@ public sealed record Shutdown
 
     [JsonPropertyName("reason")]
     public string Reason { get; init; } = "";
+}
+
+public sealed record StaleRevision
+{
+    public const string MessageType = "StaleRevision";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
 }
 
 public sealed record Stats

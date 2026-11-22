@@ -1,5 +1,5 @@
 {
-  "protocolHash": "f2ddbeec38f97463",
+  "protocolHash": "ec473fbc2f4b3c0e",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -160,6 +160,137 @@
       ],
       "kind": "cmd",
       "type": "CreateEntity"
+    },
+    {
+      "fields": [],
+      "kind": "qry",
+      "type": "DebugGetPanels"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "definitions"
+        }
+      ],
+      "kind": "rsp",
+      "type": "DebugGetPanelsResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "panel"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "widget"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugInvoke"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "evt",
+      "type": "DebugPanelsChanged"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "panel"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "widget"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugSetWidget"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": "",
+            "ftype": "string",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "panels"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "hz"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugSubscribe"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "values"
+        }
+      ],
+      "kind": "evt",
+      "type": "DebugValues"
     },
     {
       "fields": [
@@ -798,6 +929,18 @@
       ],
       "kind": "cmd",
       "type": "Shutdown"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "evt",
+      "type": "StaleRevision"
     },
     {
       "fields": [

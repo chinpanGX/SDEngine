@@ -1,0 +1,22 @@
+{
+  "name": "Dummy",
+  "widgets": [
+    {
+      "name": "exposure",
+      "ftype": "float",
+      "meta": {
+        "min": 0.0,
+        "max": 4.0
+      }
+    },
+    {
+      "name": "reset",
+      "widget": "button"
+    },
+    {
+      "name": "history",
+      "widget": "lineGraph",
+      "length": 8
+    }
+  ]
+}

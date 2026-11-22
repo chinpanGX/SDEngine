@@ -21,12 +21,13 @@ public class PanelCatalogTests
         Assert.Equal(PanelIds.All.Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
-            // Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）は中身を作った。ほかは、中身を作るまで入れ物。
+            // Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）は中身を作った。ほかは、中身を作るまで入れ物。
             var expected = panel.Id switch
             {
                 PanelIds.Console => typeof(SDEngine.Editor.Console.ConsolePanel),
                 PanelIds.Inspector => typeof(SDEngine.Editor.Inspector.InspectorPanel),
                 PanelIds.Project => typeof(SDEngine.Editor.Project.ProjectPanel),
+                PanelIds.RenderingDebugger => typeof(SDEngine.Editor.Debugger.RenderingDebuggerPanel),
                 _ => typeof(PlaceholderPanel),
             };
             Assert.True(expected.IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);
@@ -41,6 +42,18 @@ public class PanelCatalogTests
             var view = Scan().CreateView(PanelIds.Game);
             Assert.IsType<GamePanelViewModel>(view.DataContext);
             Assert.IsType<GamePanelView>(view);
+        });
+    }
+
+    // FR-DBG-01: Rendering Debugger の画面は、XAML のリソース（Inspector と同じ部品の DataTemplate を含む）を読み込んで作れる。
+    [Fact]
+    public void CreateViewBuildsTheRenderingDebuggerPanel()
+    {
+        StaTest.Run(() =>
+        {
+            var view = Scan().CreateView(PanelIds.RenderingDebugger);
+            Assert.IsType<SDEngine.Editor.Core.Debugger.RenderingDebuggerViewModel>(view.DataContext);
+            Assert.IsType<SDEngine.Editor.Debugger.RenderingDebuggerPanel>(view);
         });
     }
 }

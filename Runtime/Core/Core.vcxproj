@@ -49,6 +49,8 @@
     <ClCompile Include="TerminateHandler.cpp" />
     <ClCompile Include="ThreadPool.cpp" />
     <ClCompile Include="UnobservedExceptionHandler.cpp" />
+    <ClCompile Include="DebugPanel.cpp" />
+    <ClCompile Include="DebugPanelJson.cpp" />
     <ClCompile Include="Guid.cpp" />
     <ClCompile Include="Hash64.cpp" />
     <ClCompile Include="Thread.cpp" />
@@ -62,6 +64,7 @@
     <ClInclude Include="Core.h" />
     <ClInclude Include="Assert.h" />
     <ClInclude Include="Async.h" />
+    <ClInclude Include="DebugPanel.h" />
     <ClInclude Include="FatalError.h" />
     <ClInclude Include="AutoRegistry.h" />
     <ClInclude Include="FrameTiming.h" />

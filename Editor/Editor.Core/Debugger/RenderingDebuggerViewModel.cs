@@ -1,0 +1,179 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CommunityToolkit.Mvvm.ComponentModel;
+using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.Registration;
+using SDEngine.Editor.Core.Sync;
+
+namespace SDEngine.Editor.Core.Debugger;
+
+/// <summary>
+/// Rendering Debugger パネルの ViewModel（FR-DBG-01。S-07）。ランタイムが自己登録したパネル（タブ）を、接続したあとに
+/// <c>DebugGetPanels</c> で取り、<see cref="Panels"/> にする。定義が変わったら（<c>DebugPanelsChanged</c>、
+/// <c>StaleRevision</c>）取り直す。見えているパネルを <c>DebugSubscribe</c> し、届いた <c>DebugValues</c> を当てる。
+/// ウィジェットの変更は、定義の版（<see cref="Revision"/>）を付けた <c>DebugSetWidget</c> と <c>DebugInvoke</c> で返す。
+/// ランタイムが止まっている間は <see cref="IsRuntimeAvailable"/> が false になり、最後の値を出したままパネルを無効にする（U-12）。
+/// パネルの ViewModel として登録され（FR-EDT-11）、既定の置き場所は下段のタブ（Q-DBG-06。既定レイアウト）。
+/// </summary>
+[EditorPanel(PanelIds.RenderingDebugger, "Rendering Debugger")]
+public sealed partial class RenderingDebuggerViewModel : ObservableObject
+{
+    private readonly IRuntimeChannel? _channel;
+    private bool _isVisible = true;
+    private bool _rebuilding;
+
+    [ObservableProperty]
+    private DebugPanelViewModel? _selectedPanel;
+
+    [ObservableProperty]
+    private int _revision;
+
+    [ObservableProperty]
+    private bool _isRuntimeAvailable;
+
+    /// <summary>つながっていない状態で作る（パネルの登録が、引数なしで作れるようにするため）。何も送らない。</summary>
+    public RenderingDebuggerViewModel()
+    {
+    }
+
+    public RenderingDebuggerViewModel(IRuntimeChannel channel)
+    {
+        _channel = channel;
+        IsRuntimeAvailable = channel.IsConnected;
+        channel.Disconnected += () => IsRuntimeAvailable = false;
+        channel.Connected += () => IsRuntimeAvailable = true;
+    }
+
+    /// <summary>パネルの一覧（タブ。名前の順）。</summary>
+    public ObservableCollection<DebugPanelViewModel> Panels { get; } = [];
+
+    /// <summary>
+    /// パネルが画面に見えているか。見えていなければ、何も購読しない（ランタイムは値を送らない）。
+    /// 画面が開いたとき true、閉じたとき false にする。初めは true。
+    /// </summary>
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set
+        {
+            if (SetProperty(ref _isVisible, value))
+            {
+                Subscribe();
+            }
+        }
+    }
+
+    /// <summary>
+    /// ランタイムからのイベントの受け手を足す。<c>RuntimeReady</c>（つながって初期化が済んだ）で定義を取る。
+    /// すでにつながっているときは、すぐ取る。
+    /// </summary>
+    public void Attach(RuntimeEventRouter router)
+    {
+        router.Register<RuntimeReady>(_ => RequestPanels());
+        router.Register<DebugGetPanelsResult>(OnPanelsReceived);
+        router.Register<DebugPanelsChanged>(_ => RequestPanels());
+        router.Register<DebugValues>(OnValuesReceived);
+        router.Register<StaleRevision>(_ => RequestPanels());
+        if (_channel?.IsConnected == true)
+        {
+            RequestPanels();
+        }
+    }
+
+    /// <summary>定義を取り直す（<c>DebugGetPanels</c>）。つながっていないときは何もしない。</summary>
+    public void RequestPanels()
+    {
+        Send(Envelope.Create(EnvelopeKind.Query, DebugGetPanels.MessageType, new DebugGetPanels()));
+    }
+
+    partial void OnSelectedPanelChanged(DebugPanelViewModel? value)
+    {
+        if (!_rebuilding)
+        {
+            Subscribe();
+        }
+    }
+
+    /// <summary>
+    /// 定義を受け取って、パネルを作り直す。選んでいたパネルは、同じ名前があれば選んだまま。
+    /// 定義の形が正しくないパネルは、作らずに飛ばす（残りは作る）。
+    /// </summary>
+    internal void OnPanelsReceived(DebugGetPanelsResult result)
+    {
+        var selectedName = SelectedPanel?.Name;
+        _rebuilding = true;
+        foreach (var old in Panels)
+        {
+            old.Dispose();
+        }
+        Panels.Clear();
+        SelectedPanel = null;
+        Revision = result.Revision;
+        if (result.Definitions is JsonArray definitions)
+        {
+            foreach (var definition in definitions.OfType<JsonObject>())
+            {
+                try
+                {
+                    Panels.Add(new DebugPanelViewModel(definition, SendSetWidget, SendInvoke));
+                }
+                catch (InvalidDataException)
+                {
+                    continue;
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+            }
+        }
+        SelectedPanel = Panels.FirstOrDefault(panel => panel.Name == selectedName) ?? Panels.FirstOrDefault();
+        _rebuilding = false;
+        // 定義が変わったので、購読を送り直す（ランタイムは、購読を受けたらすぐ値を送る）。
+        Subscribe();
+    }
+
+    internal void OnValuesReceived(DebugValues message)
+    {
+        // 古い定義の値は、今のウィジェットに合わないので捨てる。
+        if (message.Revision != Revision || message.Values is not JsonObject values)
+        {
+            return;
+        }
+        foreach (var (panelName, panelValues) in values)
+        {
+            if (panelValues is JsonObject widgetValues)
+            {
+                Panels.FirstOrDefault(panel => panel.Name == panelName)?.ApplyValues(widgetValues);
+            }
+        }
+    }
+
+    private void Subscribe()
+    {
+        var panels = _isVisible && SelectedPanel is { } selected ? new[] { selected.Name } : [];
+        Send(Envelope.Create(EnvelopeKind.Command, DebugSubscribe.MessageType, new DebugSubscribe { Panels = panels }));
+    }
+
+    private void SendSetWidget(string panelName, string widgetId, JsonNode? value)
+    {
+        var message = new DebugSetWidget { Panel = panelName, Widget = widgetId, Revision = Revision, Value = value };
+        Send(Envelope.Create(EnvelopeKind.Command, DebugSetWidget.MessageType, message));
+    }
+
+    private void SendInvoke(string panelName, string widgetId)
+    {
+        var message = new DebugInvoke { Panel = panelName, Widget = widgetId, Revision = Revision };
+        Send(Envelope.Create(EnvelopeKind.Command, DebugInvoke.MessageType, message));
+    }
+
+    private void Send(Envelope envelope)
+    {
+        if (_channel?.IsConnected == true)
+        {
+            _channel.Send(envelope);
+        }
+    }
+}

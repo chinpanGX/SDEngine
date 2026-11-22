@@ -8,6 +8,7 @@ using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
+using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
@@ -79,8 +80,12 @@ public partial class MainWindow : Window
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();
+        // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
+        var debugger = new RenderingDebuggerViewModel(connection.Channel);
+        debugger.Attach(_events);
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
+            : type == typeof(RenderingDebuggerViewModel) ? debugger
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
             : type == typeof(ProjectViewModel) ? project
             : null;

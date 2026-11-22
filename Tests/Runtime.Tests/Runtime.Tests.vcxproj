@@ -70,6 +70,8 @@
     <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
     <ClCompile Include="Core\AutoRegistryTests.cpp" />
     <ClCompile Include="Core\DummyAutoRegistration.cpp" />
+    <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
+    <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -95,6 +97,7 @@
     <ClCompile Include="Core\FieldNameTests.cpp" />
     <ClCompile Include="Core\SchemaWriterTests.cpp" />
     <ClCompile Include="Core\TypeRegistryTests.cpp" />
+    <ClCompile Include="EditorLink\DebugPanelServiceTests.cpp" />
     <ClCompile Include="EditorLink\EditorLifetimeTests.cpp" />
     <ClCompile Include="EditorLink\EditorSessionTests.cpp" />
     <ClCompile Include="EditorLink\EnvelopeTests.cpp" />

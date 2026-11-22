@@ -1,0 +1,206 @@
+#include "pch.h"
+#include "Core/DebugPanel.h"
+
+#include <algorithm>
+
+#include "Core/Assert.h"
+
+namespace SDEngine
+{
+    std::string_view ToString(DebugWidgetKind kind)
+    {
+        switch (kind)
+        {
+        case DebugWidgetKind::Enum:
+            return "enum";
+        case DebugWidgetKind::Bool:
+            return "bool";
+        case DebugWidgetKind::Int:
+            return "int";
+        case DebugWidgetKind::Float:
+            return "float";
+        case DebugWidgetKind::Button:
+            return "button";
+        case DebugWidgetKind::ReadOnlyValue:
+            return "readonly";
+        case DebugWidgetKind::Table:
+            return "table";
+        case DebugWidgetKind::LineGraph:
+            return "lineGraph";
+        case DebugWidgetKind::RenderGraphMatrix:
+            return "renderGraphMatrix";
+        }
+        return "";
+    }
+
+    void DebugPanelBuilder::SetName(std::string_view name)
+    {
+        this->definition.name = std::string(name);
+    }
+
+    DebugWidgetDefinition& DebugPanelBuilder::Add(std::string_view widget_id, DebugWidgetKind kind,
+                                                  DebugWidgetMeta meta)
+    {
+        Check(!widget_id.empty(), "デバッグパネルのウィジェットの名前が空");
+        const bool duplicated = std::ranges::any_of(
+            this->definition.widgets, [&](const DebugWidgetDefinition& widget) { return widget.name == widget_id; });
+        Check(!duplicated, "デバッグパネルのウィジェットの名前が重なっている");
+        DebugWidgetDefinition& widget = this->definition.widgets.emplace_back();
+        widget.name = std::string(widget_id);
+        widget.kind = kind;
+        widget.meta = std::move(meta);
+        return widget;
+    }
+
+    void DebugPanelBuilder::AddEnum(std::string_view widget_id, std::string_view enum_name,
+                                    std::span<const std::string_view> values, DebugWidgetMeta meta)
+    {
+        DebugWidgetDefinition& widget = this->Add(widget_id, DebugWidgetKind::Enum, std::move(meta));
+        widget.ftype = "enum";
+        widget.enum_name = std::string(enum_name);
+        for (const std::string_view value : values)
+        {
+            widget.enum_values.emplace_back(value);
+        }
+    }
+
+    void DebugPanelBuilder::AddBool(std::string_view widget_id, DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::Bool, std::move(meta)).ftype = "bool";
+    }
+
+    void DebugPanelBuilder::AddInt(std::string_view widget_id, DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::Int, std::move(meta)).ftype = "int";
+    }
+
+    void DebugPanelBuilder::AddFloat(std::string_view widget_id, DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::Float, std::move(meta)).ftype = "float";
+    }
+
+    void DebugPanelBuilder::AddButton(std::string_view widget_id, DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::Button, std::move(meta));
+    }
+
+    void DebugPanelBuilder::AddReadOnlyValue(std::string_view widget_id, std::string_view ftype, DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::ReadOnlyValue, std::move(meta)).ftype = std::string(ftype);
+    }
+
+    void DebugPanelBuilder::AddTable(std::string_view widget_id, std::vector<DebugTableColumn> columns,
+                                     DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::Table, std::move(meta)).columns = std::move(columns);
+    }
+
+    void DebugPanelBuilder::AddLineGraph(std::string_view widget_id, uint32_t length, DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::LineGraph, std::move(meta)).length = length;
+    }
+
+    void DebugPanelBuilder::AddRenderGraphMatrix(std::string_view widget_id, DebugWidgetMeta meta)
+    {
+        this->Add(widget_id, DebugWidgetKind::RenderGraphMatrix, std::move(meta));
+    }
+
+    const DebugPanelDefinition& DebugPanelBuilder::GetDefinition() const
+    {
+        return this->definition;
+    }
+
+    void DebugValueWriter::Set(std::string_view widget_id, nlohmann::json value)
+    {
+        this->values[std::string(widget_id)] = std::move(value);
+    }
+
+    void DebugValueWriter::SetLineGraph(std::string_view widget_id, std::span<const float> points)
+    {
+        nlohmann::json array = nlohmann::json::array();
+        for (const float point : points)
+        {
+            array.push_back(point);
+        }
+        this->Set(widget_id, std::move(array));
+    }
+
+    const nlohmann::json& DebugValueWriter::GetValues() const
+    {
+        return this->values;
+    }
+
+    DebugPanels::DebugPanels() : DebugPanels(AutoRegistry<DebugPanelEntry>::GetEntries())
+    {
+    }
+
+    DebugPanels::DebugPanels(std::span<const DebugPanelEntry> entries)
+    {
+        // パネルの順は名前の順（自己登録の一覧と同じ）。渡された順によらず並べ直す。
+        std::vector<const DebugPanelEntry*> sorted;
+        for (const DebugPanelEntry& entry : entries)
+        {
+            sorted.push_back(&entry);
+        }
+        std::ranges::stable_sort(sorted, {},
+                                 [](const DebugPanelEntry* entry) { return std::string_view(entry->name); });
+        for (const DebugPanelEntry* entry : sorted)
+        {
+            Slot& slot = this->slots.emplace_back();
+            slot.panel = entry->create();
+            Check(slot.panel != nullptr, "デバッグパネルを作れなかった");
+        }
+    }
+
+    int32_t DebugPanels::GetRevision() const
+    {
+        return this->revision.load();
+    }
+
+    void DebugPanels::MarkChanged()
+    {
+        this->revision.fetch_add(1);
+        this->dirty = true;
+    }
+
+    uint32_t DebugPanels::GetPanelCount() const
+    {
+        return static_cast<uint32_t>(this->slots.size());
+    }
+
+    IDebugPanel* DebugPanels::Find(std::string_view name)
+    {
+        this->Describe();
+        for (Slot& slot : this->slots)
+        {
+            if (slot.definition.name == name)
+            {
+                return slot.panel.get();
+            }
+        }
+        return nullptr;
+    }
+
+    std::span<const DebugPanelDefinition> DebugPanels::GetDefinitions()
+    {
+        this->Describe();
+        return this->definitions;
+    }
+
+    void DebugPanels::Describe()
+    {
+        if (!this->dirty)
+        {
+            return;
+        }
+        this->definitions.clear();
+        for (Slot& slot : this->slots)
+        {
+            DebugPanelBuilder builder;
+            slot.panel->Describe(builder);
+            slot.definition = builder.GetDefinition();
+            this->definitions.push_back(slot.definition);
+        }
+        this->dirty = false;
+    }
+}

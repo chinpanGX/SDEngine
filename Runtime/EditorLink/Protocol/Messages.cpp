@@ -66,6 +66,17 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))
 
+    SDENGINE_MESSAGE(DebugGetPanels, MessageKind::Query)
+    SDENGINE_MESSAGE(DebugGetPanelsResult, MessageKind::Response, SDENGINE_FIELD(revision), SDENGINE_FIELD(definitions))
+    SDENGINE_MESSAGE(DebugPanelsChanged, MessageKind::Event, SDENGINE_FIELD(revision))
+    SDENGINE_MESSAGE(DebugValues, MessageKind::Event, SDENGINE_FIELD(revision), SDENGINE_FIELD(values))
+    SDENGINE_MESSAGE(DebugSubscribe, MessageKind::Command, SDENGINE_FIELD(panels), SDENGINE_FIELD(hz))
+    SDENGINE_MESSAGE(DebugSetWidget, MessageKind::Command, SDENGINE_FIELD(panel), SDENGINE_FIELD(widget),
+                     SDENGINE_FIELD(revision), SDENGINE_FIELD(value))
+    SDENGINE_MESSAGE(DebugInvoke, MessageKind::Command, SDENGINE_FIELD(panel), SDENGINE_FIELD(widget),
+                     SDENGINE_FIELD(revision))
+    SDENGINE_MESSAGE(StaleRevision, MessageKind::Event, SDENGINE_FIELD(revision))
+
     namespace Detail
     {
         nlohmann::json WriteMessageBody(const MessageInfo& info, const void* message)
