@@ -6,11 +6,13 @@
 
 #include <doctest/doctest.h>
 
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/RootSignature.h"
@@ -136,6 +138,9 @@ TEST_CASE("three passes: draw, invert, copy to output")
 
     const auto pool = Rg::TransientResourcePool::Create(**device, **heap);
     REQUIRE(pool.has_value());
+    Rhi::GpuMarkers markers;
+    const auto timer = Rg::GpuTimer::Create(**device, 1);
+    REQUIRE(timer.has_value());
     Rg::RenderGraph graph;
 
     // 2 フレーム続けて同じ形で組み、2 フレーム目はトランジェントを作り直さないことも確かめる。
@@ -194,7 +199,9 @@ TEST_CASE("three passes: draw, invert, copy to output")
 
         graph.Compile();
         REQUIRE((*commands)->Begin().has_value());
-        REQUIRE(graph.Execute(**pool, **commands).has_value());
+        REQUIRE((*timer)->BeginFrame(**commands).has_value());
+        REQUIRE(graph.Execute(**pool, **commands, markers, **timer).has_value());
+        (*timer)->EndFrame(**commands);
         (*commands)->CopyTextureToReadback(**output, **readback);
         REQUIRE((*commands)->End().has_value());
         REQUIRE((*device)->ExecuteAndWait(**commands).has_value());

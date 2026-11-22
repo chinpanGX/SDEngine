@@ -25,6 +25,7 @@
 #include "Core/Window.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "RenderGraph/GpuTimer.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -297,6 +298,12 @@ namespace
             SDEngine::LogError(std::format("フレームのリソースを作れない: {}", DescribeHresult(frames.error())));
             return 1;
         }
+        auto gpu_timer = SDEngine::RenderGraph::GpuTimer::Create(**device, (*frames)->GetFrameCount());
+        if (!gpu_timer)
+        {
+            SDEngine::LogError(std::format("GPU のタイマを作れない: {}", DescribeHresult(gpu_timer.error())));
+            return 1;
+        }
 
         const auto directory = ResolveShaderDirectory(options);
         if (!directory)
@@ -415,6 +422,12 @@ namespace
             if (recorded)
             {
                 SDEngine::RenderHardwareInterface::CommandList& commands = (*frames)->GetCommandList();
+                if (const auto timed = (*gpu_timer)->BeginFrame(commands); !timed)
+                {
+                    SDEngine::LogError(
+                        std::format("GPU のタイムスタンプを読めない: {}", DescribeHresult(timed.error())));
+                    return 1;
+                }
                 commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
                 if (gltf_view)
                 {
@@ -443,6 +456,7 @@ namespace
                     commands.Draw(3);
                 }
                 commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
+                (*gpu_timer)->EndFrame(commands);
                 recorded = (*frames)->EndFrame();
             }
             if (recorded)

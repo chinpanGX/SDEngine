@@ -40,10 +40,12 @@
     <ClCompile Include="RenderGraphBuilder.cpp" />
     <ClCompile Include="RenderGraphCompiler.cpp" />
     <ClCompile Include="RenderGraphContext.cpp" />
+    <ClCompile Include="GpuTimer.cpp" />
     <ClCompile Include="TransientAllocator.cpp" />
     <ClCompile Include="TransientResourcePool.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderGraph.h" />
+    <ClInclude Include="GpuTimer.h" />
     <ClInclude Include="PassFunction.h" />
     <ClInclude Include="RenderGraphBuilder.h" />
     <ClInclude Include="RenderGraphCompiler.h" />

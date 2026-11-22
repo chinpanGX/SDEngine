@@ -8,11 +8,13 @@
 
 #include "Common/Tolerances.h"
 #include "Core/ImageCompare.h"
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/RootSignature.h"
@@ -106,6 +108,9 @@ namespace
             auto created_commands = Rhi::CommandList::Create(*this->device);
             REQUIRE(created_commands.has_value());
             this->commands = std::move(*created_commands);
+            auto created_timer = Rg::GpuTimer::Create(*this->device, 1);
+            REQUIRE(created_timer.has_value());
+            this->timer = std::move(*created_timer);
         }
 
         [[nodiscard]] Rhi::Device& GetDevice() const
@@ -210,7 +215,9 @@ namespace
 
             const Rg::CompiledGraph& compiled = graph.Compile();
             REQUIRE((*this->commands).Begin().has_value());
-            REQUIRE(graph.Execute(pool, *this->commands).has_value());
+            REQUIRE(this->timer->BeginFrame(*this->commands).has_value());
+            REQUIRE(graph.Execute(pool, *this->commands, this->markers, *this->timer).has_value());
+            this->timer->EndFrame(*this->commands);
             this->commands->CopyTextureToReadback(**output, **readback);
             REQUIRE(this->commands->End().has_value());
             REQUIRE(this->device->ExecuteAndWait(*this->commands).has_value());
@@ -241,6 +248,8 @@ namespace
         std::unique_ptr<Rhi::GraphicsPipelineState> invert_pipeline;
         std::unique_ptr<Rhi::GraphicsPipelineState> quad_pipeline;
         std::unique_ptr<Rhi::CommandList> commands;
+        Rhi::GpuMarkers markers;
+        std::unique_ptr<Rg::GpuTimer> timer;
     };
 
     void CheckSameImage(const std::vector<uint8_t>& candidate, const std::vector<uint8_t>& reference,

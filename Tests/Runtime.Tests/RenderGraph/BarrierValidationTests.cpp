@@ -5,11 +5,13 @@
 
 #include <doctest/doctest.h>
 
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Samplers.h"
@@ -55,6 +57,9 @@ TEST_CASE("a graph with a render target, a shader read and an imported output ru
     REQUIRE(commands.has_value());
     const auto pool = Rg::TransientResourcePool::Create(**device, **heap);
     REQUIRE(pool.has_value());
+    Rhi::GpuMarkers markers;
+    const auto timer = Rg::GpuTimer::Create(**device, 1);
+    REQUIRE(timer.has_value());
 
     const Rhi::DescriptorHeap* heap_pointer = heap->get();
     const Rhi::RootSignature* root_pointer = root->get();
@@ -115,7 +120,9 @@ TEST_CASE("a graph with a render target, a shader read and an imported output ru
 
         graph.Compile();
         REQUIRE(list.Begin().has_value());
-        REQUIRE(graph.Execute(**pool, list).has_value());
+        REQUIRE((*timer)->BeginFrame(list).has_value());
+        REQUIRE(graph.Execute(**pool, list, markers, **timer).has_value());
+        (*timer)->EndFrame(list);
         REQUIRE(list.End().has_value());
         REQUIRE((*device)->ExecuteAndWait(list).has_value());
         (*pool)->Collect(UINT64_MAX);

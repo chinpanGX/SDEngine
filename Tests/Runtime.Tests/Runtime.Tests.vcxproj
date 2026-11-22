@@ -78,6 +78,7 @@
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\CullingTests.cpp" />
     <ClCompile Include="RenderGraph\ExecutionOrderTests.cpp" />
+    <ClCompile Include="RenderGraph\PassMarkerAndTimestampTests.cpp" />
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
@@ -128,6 +129,8 @@
     <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\RingAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\FrameResourcesTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\GpuMarkersTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\TimestampQueryTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\AllocationCounter.h" />

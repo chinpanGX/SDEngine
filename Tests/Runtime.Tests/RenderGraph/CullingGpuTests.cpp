@@ -5,11 +5,13 @@
 
 #include <doctest/doctest.h>
 
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Samplers.h"
@@ -62,6 +64,9 @@ TEST_CASE("the execute callback of a culled pass is never called")
     REQUIRE(commands.has_value());
     const auto pool = Rg::TransientResourcePool::Create(**device, **heap);
     REQUIRE(pool.has_value());
+    Rhi::GpuMarkers markers;
+    const auto timer = Rg::GpuTimer::Create(**device, 1);
+    REQUIRE(timer.has_value());
 
     const Rhi::DescriptorHeap* heap_pointer = heap->get();
     const Rhi::RootSignature* root_pointer = root->get();
@@ -127,7 +132,9 @@ TEST_CASE("the execute callback of a culled pass is never called")
         REQUIRE(compiled.IsCulled(0));
         REQUIRE(compiled.GetExecutionList().size() == 2);
         REQUIRE((*commands)->Begin().has_value());
-        REQUIRE(graph.Execute(**pool, **commands).has_value());
+        REQUIRE((*timer)->BeginFrame(**commands).has_value());
+        REQUIRE(graph.Execute(**pool, **commands, markers, **timer).has_value());
+        (*timer)->EndFrame(**commands);
         REQUIRE((*commands)->End().has_value());
         REQUIRE((*device)->ExecuteAndWait(**commands).has_value());
         (*pool)->Collect(UINT64_MAX);
@@ -150,6 +157,9 @@ TEST_CASE("Execute does nothing and raises no debug message when every pass is c
     REQUIRE(commands.has_value());
     const auto pool = Rg::TransientResourcePool::Create(**device, **heap);
     REQUIRE(pool.has_value());
+    Rhi::GpuMarkers markers;
+    const auto timer = Rg::GpuTimer::Create(**device, 1);
+    REQUIRE(timer.has_value());
 
     uint32_t calls = 0;
     Rg::RenderGraph graph;
@@ -164,7 +174,9 @@ TEST_CASE("Execute does nothing and raises no debug message when every pass is c
         [&calls](Rg::RenderGraphContext&) { ++calls; });
     graph.Compile();
     REQUIRE((*commands)->Begin().has_value());
-    REQUIRE(graph.Execute(**pool, **commands).has_value());
+    REQUIRE((*timer)->BeginFrame(**commands).has_value());
+    REQUIRE(graph.Execute(**pool, **commands, markers, **timer).has_value());
+    (*timer)->EndFrame(**commands);
     REQUIRE((*commands)->End().has_value());
     REQUIRE((*device)->ExecuteAndWait(**commands).has_value());
     CHECK(calls == 0);

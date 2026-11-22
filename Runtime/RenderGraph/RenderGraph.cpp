@@ -3,9 +3,11 @@
 #include "RenderGraph/RenderGraph.h"
 
 #include "Core/Assert.h"
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraphCompiler.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/Texture.h"
 
 namespace SDEngine::RenderGraph
@@ -107,7 +109,8 @@ namespace SDEngine::RenderGraph
         return this->compiled;
     }
 
-    Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands)
+    Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
+                                      RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer)
     {
         Check(this->is_compiled, "Compile の前に Execute を呼んだ");
         if (const auto prepared = pool.Prepare(this->compiled.transient_descs, this->compiled.transient_lifetimes);
@@ -150,9 +153,14 @@ namespace SDEngine::RenderGraph
         RenderGraphContext context(commands, *this);
         for (uint32_t position = 0; position < this->compiled.pass_order.size(); ++position)
         {
+            RenderPass& pass = this->passes[this->compiled.pass_order[position]];
+            markers.Begin(commands, pass.name);
+            timer.BeginPass(commands, pass.name);
             this->EmitAliasing(commands, pool, position);
             this->EmitBarriers(commands, this->compiled.pass_barrier_ranges[position]);
-            this->passes[this->compiled.pass_order[position]].execute(context);
+            pass.execute(context);
+            timer.EndPass(commands);
+            markers.End(commands);
         }
         this->EmitBarriers(commands, this->compiled.final_barrier_range);
         return {};

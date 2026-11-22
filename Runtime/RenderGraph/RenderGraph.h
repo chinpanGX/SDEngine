@@ -19,11 +19,13 @@
 namespace SDEngine::RenderHardwareInterface
 {
     class CommandList;
+    class GpuMarkers;
     class Texture;
 }
 
 namespace SDEngine::RenderGraph
 {
+    class GpuTimer;
     class TransientResourcePool;
 
     // execute のキャプチャの上限（バイト）。06 以降のパスで足りなくなったら、理由をここに書いて上げる。
@@ -157,7 +159,11 @@ namespace SDEngine::RenderGraph
         // 各パスの前に、そのパスのバリアをまとめて 1 回で出し、最後に取り込んだリソースを final_state へ戻す。
         // 結んでいない取り込みや、記述子と違う実物は、プログラムのバグとして Check で止める。
         // Compile のあとに呼ぶ。
-        [[nodiscard]] Result<void> Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands);
+        // 実行するパスごとに、マーカーとタイムスタンプを、パスの前のバリアより前から execute の後まで入れる
+        // （バリアの時間もパスに含める。FR-RG-05）。markers と timer はフレームを持つ側が持ち、timer は
+        // BeginFrame のあと EndFrame の前に渡す。
+        [[nodiscard]] Result<void> Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
+                                           RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer);
 
         // 次のフレームのために空にする。枠と容量は残す。
         void Reset();

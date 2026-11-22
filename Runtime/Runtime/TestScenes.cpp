@@ -10,12 +10,14 @@
 #include "Asset/TextureImage.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/RootSignature.h"
@@ -345,6 +347,12 @@ namespace SDEngine
             {
                 return std::unexpected(pool.error());
             }
+            Rhi::GpuMarkers markers;
+            auto timer = Report(RenderGraph::GpuTimer::Create(device, 1), "GPU のタイマを作れない");
+            if (!timer)
+            {
+                return std::unexpected(timer.error());
+            }
 
             const Rhi::DescriptorHeap* heap_pointer = heap->get();
             const Rhi::RootSignature* root_pointer = root->get();
@@ -429,11 +437,17 @@ namespace SDEngine
                 auto recorded = (*commands)->Begin();
                 if (recorded)
                 {
-                    recorded = graph.Execute(**pool, **commands);
+                    markers.ClearRecords();
+                    recorded = (*timer)->BeginFrame(**commands);
+                }
+                if (recorded)
+                {
+                    recorded = graph.Execute(**pool, **commands, markers, **timer);
                 }
                 if (recorded)
                 {
                     (*commands)->CopyTextureToReadback(**output, **readback);
+                    (*timer)->EndFrame(**commands);
                     recorded = (*commands)->End();
                 }
                 if (recorded)
