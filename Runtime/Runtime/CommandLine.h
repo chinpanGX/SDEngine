@@ -1,0 +1,29 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "Core/Result.h"
+
+namespace SDEngine
+{
+    struct CommandLineOptions
+    {
+        // 0 は、ウィンドウが閉じられるまで描き続ける。--scene のときは 1 フレームとして扱う。
+        uint32_t frame_count = 0;
+        bool debug_layer = false;
+        // D-EDT-16。GPU-Based Validation は遅いので、付けたときだけ有効にする。
+        bool gpu_validation = false;
+        // 窓を作らず、このテストシーンを描画先のテクスチャに描く（D-TST-08）。
+        std::optional<std::string> scene;
+        std::optional<std::filesystem::path> capture_path;
+        std::optional<std::filesystem::path> compare_path;
+    };
+
+    // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。
+    [[nodiscard]] Result<CommandLineOptions, std::string> ParseCommandLine(std::span<const std::string_view> arguments);
+}

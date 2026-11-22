@@ -53,13 +53,18 @@
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
+    <ClCompile Include="Common\Tolerances.cpp" />
+    <ClCompile Include="Common\TolerancesHashTests.cpp" />
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
+    <ClCompile Include="Asset\ImageFileTests.cpp" />
+    <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
+    <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
@@ -69,6 +74,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Common\Tolerances.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

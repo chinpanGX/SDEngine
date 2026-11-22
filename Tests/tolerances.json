@@ -1,0 +1,32 @@
+{
+  "image_test.mean_absolute_error": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "画像テスト（決定的なパス、同じマシン）の平均絶対誤差。全画素の全チャンネルの差の平均（Runtime.exe --compare）",
+    "source": "D-TST-04、40_検証 §3.7、FR-TST-01"
+  },
+  "image_test.max_error": {
+    "value": 8,
+    "unit": "1/255",
+    "description": "画像テスト（決定的なパス、同じマシン）の最大誤差。全画素の全チャンネルの差の最大（Runtime.exe --compare）",
+    "source": "D-TST-04、40_検証 §3.7、FR-TST-01"
+  },
+  "clear_color.channel_error": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "クリア色を、ヘッドレスで 1 フレーム描いて読み戻したときの、各チャンネルの差",
+    "source": "40_検証 §3.7、FR-RHI-01"
+  },
+  "triangle.centroid_color_error": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "三角形の重心の画素と、3 頂点の色の平均との差",
+    "source": "40_検証 §3.7、FR-RHI-02"
+  },
+  "triangle.covered_pixel_ratio": {
+    "value": 0.01,
+    "unit": "ratio",
+    "description": "三角形に覆われた画素数と、CPU で top-left のフィルルールどおりにラスタライズした画素数との差の割合",
+    "source": "40_検証 §3.7、FR-RHI-02"
+  }
+}

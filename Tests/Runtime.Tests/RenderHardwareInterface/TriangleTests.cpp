@@ -10,6 +10,7 @@
 
 #include "Asset/ImageFile.h"
 #include "Common/ReferenceRasterizer.h"
+#include "Common/Tolerances.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -23,7 +24,7 @@ namespace
 {
     using SDEngine::Tests::Point;
 
-    bool IsClearColor(std::span<const uint8_t> pixel, std::span<const int32_t> clear, int32_t tolerance)
+    bool IsClearColor(std::span<const uint8_t> pixel, std::span<const int32_t> clear, double tolerance)
     {
         for (const auto& [index, value] : std::views::enumerate(pixel))
         {
@@ -44,7 +45,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1〜4（FR-RHI-02）。許容値は FR-TST-01 で Tests/tolerances.json に移すまでここに書く（FR-TST-05 の決めたこと 1）。
+// 受け入れ条件 1〜4（FR-RHI-02）。許容値は Tests/tolerances.json から引く（FR-TST-05）。
 TEST_CASE("a triangle with known vertex colors matches the reference")
 {
     using SDEngine::RenderHardwareInterface::CommandList;
@@ -62,7 +63,9 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
     // round(c × 255)。0.5 × 255 は丸めの境目で GPU は 127 を返すので、クリア色かは 40_検証 §3.7 のクリア色の許容値 ±1/255 で見る。
     constexpr std::array<int32_t, 4> CLEAR_BYTES = {64, 128, 191, 255};
-    constexpr int32_t CLEAR_TOLERANCE = 1;
+    const double clear_tolerance = SDEngine::Tests::GetTolerance("clear_color.channel_error");
+    const double centroid_tolerance = SDEngine::Tests::GetTolerance("triangle.centroid_color_error");
+    const double covered_ratio_tolerance = SDEngine::Tests::GetTolerance("triangle.covered_pixel_ratio");
     constexpr Point A{32, 32}, B{224, 64}, C{128, 224};
     // 上から下へ増える画素座標をクリップ座標へ変換した値。各頂点は位置と RGBA の順。
     constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
@@ -106,7 +109,7 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
     constexpr std::array<int32_t, 4> CENTROID = {85, 85, 85, 255};
     for (uint32_t channel = 0; channel < CENTROID.size(); ++channel)
     {
-        REQUIRE(std::abs((*pixels)[4 * (106 * SIZE + 128) + channel] - CENTROID[channel]) <= 2);
+        REQUIRE(std::abs((*pixels)[4 * (106 * SIZE + 128) + channel] - CENTROID[channel]) <= centroid_tolerance);
     }
     uint32_t covered = 0;
     uint32_t outside_errors = 0;
@@ -114,7 +117,7 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
     {
         for (uint32_t x = 0; x < SIZE; ++x)
         {
-            if (IsClearColor(std::span(*pixels).subspan(4 * (y * SIZE + x), 4), CLEAR_BYTES, CLEAR_TOLERANCE))
+            if (IsClearColor(std::span(*pixels).subspan(4 * (y * SIZE + x), 4), CLEAR_BYTES, clear_tolerance))
             {
                 continue;
             }
@@ -130,7 +133,7 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
     }
     const auto reference = SDEngine::Tests::CountCoveredPixels(A, B, C, SIZE, SIZE);
     REQUIRE(outside_errors == 0);
-    REQUIRE(std::abs(static_cast<double>(covered) - reference) <= reference * 0.01);
+    REQUIRE(std::abs(static_cast<double>(covered) - reference) <= reference * covered_ratio_tolerance);
     REQUIRE((*device)->GetDebugMessageCount() == 0);
 
     const auto candidate = std::filesystem::path(SDENGINE_TESTS_DIR) / "Images" / "test_triangle.png";

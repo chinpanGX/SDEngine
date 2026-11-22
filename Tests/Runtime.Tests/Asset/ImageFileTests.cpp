@@ -1,0 +1,69 @@
+#include <cstdint>
+#include <filesystem>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "Asset/ImageFile.h"
+#include "Asset/ImageManifest.h"
+
+namespace
+{
+    std::filesystem::path MakeTemporaryDirectory()
+    {
+        const auto directory = std::filesystem::temp_directory_path() / "SDEngine.Runtime.Tests" / "ImageFile";
+        std::filesystem::remove_all(directory);
+        std::filesystem::create_directories(directory);
+        return directory;
+    }
+}
+
+TEST_CASE("a PNG written and read back has the same pixels")
+{
+    constexpr uint32_t WIDTH = 7;
+    constexpr uint32_t HEIGHT = 5;
+    std::vector<uint8_t> pixels(WIDTH * HEIGHT * 4);
+    for (uint32_t index = 0; index < pixels.size(); ++index)
+    {
+        // 透明度も含めて、チャンネルごとに違う値にする（RGBA と BGRA の取り違えが分かるように）。
+        pixels[index] = static_cast<uint8_t>((index * 37 + 11) % 256);
+    }
+    const auto path = MakeTemporaryDirectory() / "pattern.png";
+    REQUIRE(SDEngine::Asset::SaveImagePng(path, pixels, WIDTH, HEIGHT).has_value());
+
+    const auto loaded = SDEngine::Asset::LoadImagePng(path);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->width == WIDTH);
+    CHECK(loaded->height == HEIGHT);
+    CHECK(loaded->pixels == pixels);
+}
+
+TEST_CASE("loading a PNG that does not exist fails")
+{
+    const auto loaded = SDEngine::Asset::LoadImagePng(MakeTemporaryDirectory() / "missing.png");
+    CHECK_FALSE(loaded.has_value());
+}
+
+TEST_CASE("the manifest keeps approved, GPU name and driver version for each image")
+{
+    const auto path = MakeTemporaryDirectory() / "manifest.json";
+    SDEngine::Asset::ImageManifest manifest;
+    manifest.Set("test_scene", {.approved = true, .gpu_name = "GPU の名前", .driver_version = "1.2.3.4"});
+    REQUIRE(manifest.Save(path).has_value());
+
+    const auto loaded = SDEngine::Asset::ImageManifest::Load(path);
+    REQUIRE(loaded.has_value());
+    const auto entry = loaded->Find("test_scene");
+    REQUIRE(entry.has_value());
+    CHECK(entry->approved);
+    CHECK(entry->gpu_name == "GPU の名前");
+    CHECK(entry->driver_version == "1.2.3.4");
+    CHECK_FALSE(loaded->Find("other_scene").has_value());
+}
+
+TEST_CASE("a manifest that does not exist loads as empty")
+{
+    const auto loaded = SDEngine::Asset::ImageManifest::Load(MakeTemporaryDirectory() / "manifest.json");
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->GetNames().empty());
+}

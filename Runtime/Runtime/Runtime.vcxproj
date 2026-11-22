@@ -39,15 +39,23 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="CommandLine.cpp" />
+    <ClCompile Include="ImageComparison.cpp" />
+    <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="ExitCodes.h" />
+    <ClInclude Include="ImageComparison.h" />
+    <ClInclude Include="TestScenes.h" />
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
