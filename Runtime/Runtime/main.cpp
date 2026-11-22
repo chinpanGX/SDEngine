@@ -15,6 +15,7 @@
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "Core/ProcessMemory.h"
+#include "Core/TaskScheduler.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
@@ -23,11 +24,13 @@
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/MemoryAllocator.h"
+#include "RenderHardwareInterface/PipelineCache.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/ShaderHotReload.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
@@ -55,6 +58,25 @@ namespace
         SDEngine::LogInfo(std::format("D3D12MA: 確保 {} バイト、{} 個。プライベートバイト数: {}",
                                       statistics.allocation_bytes, statistics.allocation_count,
                                       SDEngine::GetPrivateBytes()));
+    }
+
+    // 元のフォルダ Runtime/Shaders/ があればそれを、無ければ exe の隣の Shaders/ を読む（D-ENG-57）。
+    // 元のフォルダを読むので、ビルドし直さなくても書き換えたシェーダが反映される。
+    SDEngine::Result<std::filesystem::path> ResolveShaderDirectory(const SDEngine::CommandLineOptions& options)
+    {
+        if (options.shader_dir)
+        {
+            return *options.shader_dir;
+        }
+#ifdef SDENGINE_SHADER_SOURCE_DIR
+        const std::filesystem::path source_directory(SDENGINE_SHADER_SOURCE_DIR);
+        std::error_code error;
+        if (std::filesystem::is_directory(source_directory, error))
+        {
+            return source_directory;
+        }
+#endif
+        return SDEngine::RenderHardwareInterface::GetShaderDirectory();
     }
 
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
@@ -101,8 +123,8 @@ namespace
         }
         if (options.capture_path)
         {
-            const auto saved = SDEngine::Asset::SaveImagePng(*options.capture_path, image->pixels, image->width,
-                                                             image->height);
+            const auto saved =
+                SDEngine::Asset::SaveImagePng(*options.capture_path, image->pixels, image->width, image->height);
             if (!saved)
             {
                 SDEngine::LogError(std::format("PNG を書けない: {}: {}", options.capture_path->string(),
@@ -162,7 +184,7 @@ namespace
             return 1;
         }
 
-        const auto directory = SDEngine::RenderHardwareInterface::GetShaderDirectory();
+        const auto directory = ResolveShaderDirectory(options);
         if (!directory)
         {
             SDEngine::LogError(std::format("シェーダの場所を取得できない: {}", DescribeHresult(directory.error())));
@@ -189,17 +211,37 @@ namespace
             SDEngine::LogError(std::format("ルートシグネチャを作れない: {}", DescribeHresult(root.error())));
             return 1;
         }
-        auto pipeline = SDEngine::RenderHardwareInterface::GraphicsPipelineState::Create(
-            **device, **root, *vertex, *pixel, (*swap_chain)->GetCurrentBackBuffer().GetFormat());
+        SDEngine::LogInfo(std::format("シェーダのフォルダ: {}", directory->string()));
+        // root と device より先に壊れるよう、この 2 つのあとに宣言する。
+        SDEngine::RenderHardwareInterface::PipelineCache pipeline_cache(**device, **root);
+        const SDEngine::RenderHardwareInterface::GraphicsPipelineDesc pipeline_desc{
+            .vertex = {path.string(), "VSMain"},
+            .pixel = {path.string(), "PSMain"},
+            .format = (*swap_chain)->GetCurrentBackBuffer().GetFormat()};
+        const auto pipeline = pipeline_cache.GetOrCreate(pipeline_desc, *vertex, *pixel);
         if (!pipeline)
         {
             SDEngine::LogError(std::format("描画用の PSO を作れない: {}", DescribeHresult(pipeline.error())));
             return 1;
         }
+        auto hot_reload = SDEngine::RenderPipeline::ShaderHotReload::Create(pipeline_cache, *directory);
+        if (!hot_reload)
+        {
+            SDEngine::LogError(std::format("シェーダの監視を始められない: {}", DescribeHresult(hot_reload.error())));
+            return 1;
+        }
 
+        SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
+            // システムはまだ無いので、段階の続きを再開するだけ。シェーダの差し替えも、ここで行われる（D-ENG-55）。
+            scheduler.BeginFrame();
+            (*hot_reload)->Update();
+            scheduler.RunTiming(SDEngine::FrameTiming::Initialization);
+            scheduler.RunTiming(SDEngine::FrameTiming::Simulation);
+            scheduler.RunTiming(SDEngine::FrameTiming::Presentation);
+
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
             auto recorded = (*frames)->BeginFrame();
             if (recorded)
@@ -207,7 +249,7 @@ namespace
                 SDEngine::RenderHardwareInterface::CommandList& commands = (*frames)->GetCommandList();
                 commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
                 commands.SetDescriptorHeaps(**heap);
-                commands.SetPipeline(**root, **pipeline, back_buffer);
+                commands.SetPipeline(**root, pipeline_cache.Get(*pipeline), back_buffer);
                 commands.SetRootConstants(VERTICES);
                 commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
                 commands.Draw(3);
@@ -258,6 +300,9 @@ int main(int argc, char** argv)
     // マニフェストが付いていないと、日本語のパスが OS の既定の文字コードで壊れる。
     // 気づかずに進まないよう、ここで止める（D-ENG-21）。
     SDEngine::Check(GetACP() == CP_UTF8, "UTF-8 モードで動いていない（Cpp.Utf8.manifest が埋め込まれていない）");
+
+    // 非同期処理のスケジューラ。作ったスレッドがメインスレッドになる（D-ENG-55）。
+    SDEngine::TaskScheduler scheduler;
 
     std::vector<std::string_view> arguments;
     for (int32_t index = 1; index < argc; ++index)

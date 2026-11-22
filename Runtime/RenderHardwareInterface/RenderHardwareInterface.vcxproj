@@ -69,6 +69,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="PipelineState.cpp" />
+    <ClCompile Include="PipelineCache.cpp" />
+    <ClInclude Include="PipelineCache.h" />
     <ClInclude Include="PipelineState.h" />
   </ItemGroup>
   <ItemGroup>

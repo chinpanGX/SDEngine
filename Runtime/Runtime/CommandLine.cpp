@@ -33,7 +33,7 @@ namespace SDEngine
                 options.gpu_validation = true;
             }
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
-                     argument == "--compare")
+                     argument == "--compare" || argument == "--shader-dir")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -52,6 +52,10 @@ namespace SDEngine
                 else if (argument == "--scene")
                 {
                     options.scene = std::string(*value);
+                }
+                else if (argument == "--shader-dir")
+                {
+                    options.shader_dir = std::filesystem::path(*value);
                 }
                 else if (argument == "--capture")
                 {

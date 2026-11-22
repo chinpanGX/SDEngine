@@ -22,6 +22,9 @@ namespace SDEngine
         std::optional<std::string> scene;
         std::optional<std::filesystem::path> capture_path;
         std::optional<std::filesystem::path> compare_path;
+        // シェーダを読み、見張るフォルダ（D-ENG-57）。無ければ、元のフォルダ Runtime/Shaders/、それも無ければ exe
+        // の隣の Shaders/。
+        std::optional<std::filesystem::path> shader_dir;
     };
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。

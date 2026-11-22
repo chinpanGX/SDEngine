@@ -50,6 +50,7 @@
     <ClCompile Include="ThreadPool.cpp" />
     <ClCompile Include="UnobservedExceptionHandler.cpp" />
     <ClCompile Include="Thread.cpp" />
+    <ClCompile Include="FileWatcher.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Core.h" />
@@ -74,6 +75,7 @@
     <ClInclude Include="UnobservedExceptionHandler.h" />
     <ClInclude Include="Thread.h" />
     <ClInclude Include="ThreadPool.h" />
+    <ClInclude Include="FileWatcher.h" />
     <ClInclude Include="Window.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

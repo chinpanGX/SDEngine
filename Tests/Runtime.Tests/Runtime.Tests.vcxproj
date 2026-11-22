@@ -68,6 +68,7 @@
     <ClCompile Include="Core\FrameTimingTests.cpp" />
     <ClCompile Include="Core\TaskTests.cpp" />
     <ClCompile Include="Core\ThreadPoolTests.cpp" />
+    <ClCompile Include="Core\FileWatcherTests.cpp" />
     <ClCompile Include="Core\WhenAllTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
@@ -75,6 +76,8 @@
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\PipelineCacheTests.cpp" />
+    <ClCompile Include="RenderPipeline\ShaderHotReloadTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\RingAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\FrameResourcesTests.cpp" />
@@ -82,6 +85,8 @@
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
+    <ClInclude Include="Common\ShaderTestSupport.h" />
+    <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\Tolerances.h" />
   </ItemGroup>
   <ItemGroup>
