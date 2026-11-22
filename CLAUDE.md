@@ -10,6 +10,8 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 確定していない決定や、docs の食い違いに当たったら、実装せずに報告する。
 
+実装とコードレビューは Codex に任せ、Claude Code は進める役をする（D-PH-21。役割は development-rules.md §3）。Codex の入口は [AGENTS.md](AGENTS.md)。
+
 ## ルール
 
 作業のルールの実体は [docs/rules/](docs/rules/)（wiki で読める）。`.claude/rules` は、そこへのジャンクション（Git には入れない）で、Claude Code はここから読む。clone したら、リポジトリの直下で `New-Item -ItemType Junction -Path .claude\rules -Target docs\rules`（PowerShell。管理者権限は要らない）で作る。
