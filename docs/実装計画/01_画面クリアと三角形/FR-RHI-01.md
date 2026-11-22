@@ -22,7 +22,7 @@ D-PH-12 の形の試し。仕様書の要件と受け入れ条件（[10_RHI](../
 | Core | `Core/Window.h/.cpp` | `SDEngine::Window` | Win32 のウィンドウ。W 版の API で作る（D-ENG-43）。`Create(title, width, height)` は `Result<std::unique_ptr<Window>>` を返す。`PumpMessages()` は閉じられたら `false`。`GetHandle()`、`GetWidth()`、`GetHeight()` |
 | RenderHardwareInterface | `RenderHardwareInterface/Device.h/.cpp` | `SDEngine::RenderHardwareInterface::Device` | DXGI のファクトリ、アダプタ（高性能のもの）、`ID3D12Device`、直接コマンドキュー、フェンス。`DeviceDesc::enable_debug_layer` で Debug Layer を有効にし、`ID3D12InfoQueue1::RegisterMessageCallback` でエラーと警告を数えてログに書く（抑制しない）。`GetDebugErrorCount()`、`GetDebugWarningCount()`、`GetDebugMessageCount()`、`ExecuteAndWait(CommandList&)`、`WaitForIdle()`。Debug Layer のメッセージを数えられない（`ID3D12InfoQueue1` が無い）ときは作らずに失敗を返す |
 | RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp` | `SDEngine::RenderHardwareInterface::CommandList` | コマンドアロケータとグラフィックスのコマンドリストを 1 組持つ薄いラッパ。`Create(Device&)` は `Result<std::unique_ptr<CommandList>>`。`Begin()` と `End()` は `Result<void>`。`Transition()`、`ClearRenderTarget()`、`CopyTextureToReadback()`。クリアとコピーは、テクスチャを要る状態へ自動で遷移させる（状態は `Texture` が持つ）。フレーム・イン・フライトとアロケータのプールは FR-RHI-03 で作る |
-| RenderHardwareInterface | `RenderHardwareInterface/Texture.h/.cpp` | `SDEngine::RenderHardwareInterface::Texture` | 描画先にできる 2D テクスチャ（ヘッドレスの描画先）と、その RTV と今の状態。`CreateRenderTarget(Device&, width, height, format)`、外で作ったリソース（バックバッファ）を包む `WrapRenderTarget()`。最適なクリア値は渡さない（違う色でクリアすると Debug Layer が警告を出すため） |
+| RenderHardwareInterface | `RenderHardwareInterface/Texture.h/.cpp` | `SDEngine::RenderHardwareInterface::Texture` | 描画先にできる 2D テクスチャ（ヘッドレスの描画先）と、その RTV と今の状態。`CreateRenderTarget(Device&, width, height, format)`、外で作ったリソース（バックバッファ）を包む `WrapRenderTarget()`。最適なクリア値を作るときに渡し、同じ色でクリアする（渡さないと警告 ID 820、違う色でクリアしても警告が出るため） |
 | RenderHardwareInterface | `RenderHardwareInterface/Readback.h/.cpp` | `SDEngine::RenderHardwareInterface::ReadbackBuffer` | テクスチャを CPU に読み戻すバッファ。`Read()` は行の詰め物を除いた `Result<std::vector<uint8_t>>` を返す（`Map` が失敗しうるため）。FR-TST-01 の画像の書き出しでも使う |
 | RenderHardwareInterface | `RenderHardwareInterface/SwapChain.h/.cpp` | `SDEngine::RenderHardwareInterface::SwapChain` | `Window` の HWND に作るスワップチェーン（フリップ、2 枚、`R8G8B8A8_UNORM`）と RTV。`GetCurrentBackBuffer()`、`Present()` |
 | RenderHardwareInterface | `RenderHardwareInterface/Format.h/.cpp`、`Internal.h` | `SDEngine::RenderHardwareInterface::Format` | 公開ヘッダに DXGI の型を出さないための形式の型と、`DXGI_FORMAT` への変換（`Internal.h` は RenderHardwareInterface の `.cpp` だけが読む） |
@@ -125,7 +125,8 @@ TEST_CASE("the Agility SDK 1.620 is loaded from the D3D12 folder next to the exe
 
 - 読み込まれた Agility SDK の版の取り方。`D3D12Core.dll` のファイルの版を読む案で進め、もっと直接に取れる API があれば、そちらに替える。
 - Debug Layer のメッセージのうち、Windows の版やドライバで出る消せない警告が出たら、抑制せずに、この要件を保留にして理由を書く（NFR-02）。
-- 2026-11-22: 開発機（Arm64 の Windows 11、ビルド 28000）では Debug Layer を有効にできなかった（`D3D12GetDebugInterface` が `0x887A002D`。Agility SDK の `D3D12SDKLayers.dll` が読まれない）。経緯は [開発環境の導入記録](../../notes/開発環境の導入記録.md) §1.3 の 3。直るまで、受け入れ条件 1 と Debug Layer を使うテストは確かめられない。
+- 2026-11-22: 開発機（Arm64 の Windows 11、ビルド 28000）では Debug Layer を有効にできなかった（`D3D12GetDebugInterface` が `0x887A002D`。Agility SDK の `D3D12SDKLayers.dll` が読まれない）。経緯は [開発環境の導入記録](../../notes/開発環境の導入記録.md) §1.3 の 3。直るまで、受け入れ条件 1 と Debug Layer を使うテストは確かめられない。同じ日に解決した（Graphics Tools が再起動待ちのままだった。高速スタートアップのため「再起動」を選ぶ）。
+- 2026-11-22: Debug Layer が、最適なクリア値を渡さずに作った描画先のクリアに警告を出した（ID 820。「クリア値を渡していないので遅くなりうる」）。上の表の「最適なクリア値は渡さない」は誤りで、作るときにクリア値を渡し、同じ色でクリアする形に直す。
 
 ### 決めたこと（2026-11-22。作業の計画の「確認したいこと」への回答）
 
