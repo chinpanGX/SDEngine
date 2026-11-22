@@ -23,6 +23,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         // Debug Layer を有効にする。メッセージは抑制せず、エラーと警告を数えてログに書く（NFR-02）。
         bool enable_debug_layer = false;
+        bool enable_gpu_based_validation = false;
     };
 
     class Device

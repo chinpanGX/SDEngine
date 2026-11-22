@@ -38,6 +38,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
+      <PreprocessorDefinitions>SDENGINE_TESTS_DIR="$(SDRoot.Replace('\','/'))Tests";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <!-- テストの補助は Tests/Runtime.Tests/ からの相対で include する（"Common/ChildProcess.h"） -->
       <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -51,6 +52,8 @@
     <ClCompile Include="ExternalLibraries.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
+    <ClCompile Include="Common\ReferenceRasterizer.cpp" />
+    <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -60,6 +63,8 @@
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -78,4 +83,10 @@
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\..\Cpp.Packages.targets" />
+  <ItemGroup>
+    <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
+  </ItemGroup>
+  <Target Name="CopyShaders" AfterTargets="Build">
+    <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

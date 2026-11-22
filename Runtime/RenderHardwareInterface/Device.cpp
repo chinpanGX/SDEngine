@@ -132,7 +132,7 @@ namespace SDEngine::RenderHardwareInterface
         std::unique_ptr<Device> device(new Device());
 
         UINT factory_flags = 0;
-        if (desc.enable_debug_layer)
+        if (desc.enable_debug_layer || desc.enable_gpu_based_validation)
         {
             Microsoft::WRL::ComPtr<ID3D12Debug> debug;
             const HRESULT hr = D3D12GetDebugInterface(IID_PPV_ARGS(&debug));
@@ -143,6 +143,16 @@ namespace SDEngine::RenderHardwareInterface
                 return std::unexpected(hr);
             }
             debug->EnableDebugLayer();
+            if (desc.enable_gpu_based_validation)
+            {
+                Microsoft::WRL::ComPtr<ID3D12Debug1> validation;
+                const HRESULT validation_hr = debug.As(&validation);
+                if (FAILED(validation_hr))
+                {
+                    return std::unexpected(validation_hr);
+                }
+                validation->SetEnableGPUBasedValidation(TRUE);
+            }
             factory_flags |= DXGI_CREATE_FACTORY_DEBUG;
         }
 
@@ -171,7 +181,7 @@ namespace SDEngine::RenderHardwareInterface
         device->adapter->GetDesc1(&adapter_desc);
         LogInfo(std::format("GPU: {}", ToUtf8(adapter_desc.Description)));
 
-        if (desc.enable_debug_layer)
+        if (desc.enable_debug_layer || desc.enable_gpu_based_validation)
         {
             hr = device->device.As(&device->info_queue);
             if (FAILED(hr))

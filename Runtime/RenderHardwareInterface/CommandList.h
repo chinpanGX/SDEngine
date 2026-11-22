@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include <wrl/client.h>
 
@@ -13,6 +14,9 @@ struct ID3D12GraphicsCommandList;
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class DescriptorHeap;
+    class RootSignature;
+    class GraphicsPipelineState;
     class Device;
     class Texture;
     class ReadbackBuffer;
@@ -34,6 +38,12 @@ namespace SDEngine::RenderHardwareInterface
         // state は D3D12_RESOURCE_STATES。
         void Transition(Texture& texture, uint32_t state);
         void ClearRenderTarget(Texture& texture, const std::array<float, 4>& color);
+        // DIRECTLY_INDEXED のルートシグネチャは、結びつけたヒープを求めるので SetPipeline より先に呼ぶ。
+        void SetDescriptorHeaps(const DescriptorHeap& heap);
+        void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target);
+        void SetRootConstants(std::span<const float> values);
+        void SetViewportAndScissor(uint32_t width, uint32_t height);
+        void Draw(uint32_t vertex_count);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
 
         [[nodiscard]] ID3D12GraphicsCommandList* GetD3D12CommandList() const noexcept;

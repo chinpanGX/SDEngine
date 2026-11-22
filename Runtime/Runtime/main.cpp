@@ -16,7 +16,11 @@
 #include "Core/Window.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/RootSignature.h"
+#include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 
@@ -24,7 +28,9 @@ namespace
 {
     constexpr uint32_t WINDOW_WIDTH = 1280;
     constexpr uint32_t WINDOW_HEIGHT = 720;
-    constexpr std::array<float, 4> CLEAR_COLOR = {0.1f, 0.2f, 0.4f, 1.0f};
+    constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
+    constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
+                                                0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
     // D3D12_RESOURCE_STATE_PRESENT。Runtime.exe では d3d12.h を読まないため（cpp-runtime.md）。
     constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
 
@@ -112,6 +118,41 @@ namespace
             return 1;
         }
 
+        const auto directory = SDEngine::RenderHardwareInterface::GetShaderDirectory();
+        if (!directory)
+        {
+            SDEngine::LogError(std::format("シェーダの場所を取得できない: {}", DescribeHresult(directory.error())));
+            return 1;
+        }
+        const auto path = *directory / "Triangle.hlsl";
+        SDEngine::RenderHardwareInterface::ShaderCompiler compiler;
+        const auto vertex = compiler.Compile(path, "VSMain", SDEngine::RenderHardwareInterface::ShaderStage::Vertex);
+        const auto pixel = compiler.Compile(path, "PSMain", SDEngine::RenderHardwareInterface::ShaderStage::Pixel);
+        if (!vertex || !pixel)
+        {
+            SDEngine::LogError(vertex ? pixel.error().message : vertex.error().message);
+            return 1;
+        }
+        auto heap = SDEngine::RenderHardwareInterface::DescriptorHeap::Create(**device);
+        if (!heap)
+        {
+            SDEngine::LogError(std::format("ディスクリプタヒープを作れない: {}", DescribeHresult(heap.error())));
+            return 1;
+        }
+        auto root = SDEngine::RenderHardwareInterface::RootSignature::Create(**device);
+        if (!root)
+        {
+            SDEngine::LogError(std::format("ルートシグネチャを作れない: {}", DescribeHresult(root.error())));
+            return 1;
+        }
+        auto pipeline = SDEngine::RenderHardwareInterface::GraphicsPipelineState::Create(
+            **device, **root, *vertex, *pixel, (*swap_chain)->GetCurrentBackBuffer().GetFormat());
+        if (!pipeline)
+        {
+            SDEngine::LogError(std::format("描画用の PSO を作れない: {}", DescribeHresult(pipeline.error())));
+            return 1;
+        }
+
         uint32_t frame = 0;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
@@ -120,6 +161,11 @@ namespace
             if (recorded)
             {
                 (*commands)->ClearRenderTarget(back_buffer, CLEAR_COLOR);
+                (*commands)->SetDescriptorHeaps(**heap);
+                (*commands)->SetPipeline(**root, **pipeline, back_buffer);
+                (*commands)->SetRootConstants(VERTICES);
+                (*commands)->SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
+                (*commands)->Draw(3);
                 (*commands)->Transition(back_buffer, RESOURCE_STATE_PRESENT);
                 recorded = (*commands)->End();
             }

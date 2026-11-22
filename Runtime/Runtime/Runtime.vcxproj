@@ -52,4 +52,10 @@
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\..\Cpp.Packages.targets" />
+  <ItemGroup>
+    <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
+  </ItemGroup>
+  <Target Name="CopyShaders" AfterTargets="Build">
+    <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

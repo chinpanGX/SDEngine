@@ -132,5 +132,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ImageFile.cpp" />
+    <ClInclude Include="ImageFile.h" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
