@@ -6,7 +6,7 @@
 | 仕様書 | [23_SceneView](../../仕様書/エディタ/23_SceneView.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、S-05）、[12_描画](../../仕様書/描画/12_描画.md) のパス構成（D-RND-01 の 16「Editor Overlay」、17「ImGui（ビューポート内）」）、決定記録、規約から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、S-05）、[12_描画](../../仕様書/描画/12_描画.md) のパス構成（D-RND-01 の 16「Editor Overlay」、17「ImGui（ビューポート内）」）、決定記録（D-ENG-59）、規約から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -27,7 +27,7 @@
 | RenderPipeline | `ImGui/StatsOverlay.h/.cpp` | `StatsOverlay` | Stats（FPS、CPU / GPU 時間）の窓。値は Display Stats（FR-DBG-02）と同じ取得元から読む |
 | Runtime.exe | `Runtime/Runtime/RenderExtractSystem.cpp`（FR-ECS-04） | アイコンと選択の取り出し | ライト、カメラ、Volume の位置と選択の状態（`SetSelection`。FR-EDT-03）を `RenderScene` に足す |
 | Runtime.exe | ヘッドレス実行の引数 | `--editor-overlay` | ヘッドレス実行と画像比較 CLI（FR-TST-01）で、エディタ用の表示（Editor Overlay と ImGui）を描く。選択アウトラインを描くエンティティの GUID を値で渡せる。Local Volume のギズモ（FR-SV-07）の画像テストも使う |
-| テストシーン | `Tests/Scenes/test_overlay.json`（D-TST-09） | — | ライト、カメラ、Volume、選んだ物を 1 つずつ、カメラ固定、固定サイズ |
+| テストシーン | `Tests/Scenes/test_overlay.scene`（D-TST-09） | — | ライト、カメラ、Volume、選んだ物を 1 つずつ、カメラ固定、固定サイズ |
 
 ### 動作検証（受け入れ条件ごと）
 

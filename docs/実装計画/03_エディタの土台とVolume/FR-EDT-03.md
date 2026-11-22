@@ -6,7 +6,7 @@
 | 仕様書 | [21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §2）、3.2 節の Q-EDT-03、3.3 節の U-04、3.4 節「メッセージの形式（N-21-01）」「ack（N-21-02）」の `rejected` のコード、§4 の編集の流れ、規約から作った。メッセージの一覧の初版は notes C §3（N-21-01 で採用）。FR-EDT-01 の通信、FR-ECS-05 の `ComponentRegistry`、FR-ECS-02 の親子の上に作る。通し番号と ack は FR-EDT-14 で足す。メッセージ、命令の適用、イベントの送信は、静的ライブラリ `Runtime/EditorLink/` に置く（D-ENG-52）。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §2）、3.2 節の Q-EDT-03、3.3 節の U-04、3.4 節「メッセージの形式（N-21-01）」「ack（N-21-02）」の `rejected` のコード、§4 の編集の流れ、決定記録（D-EDT-20。生成物の更新の手順）、規約から作った。メッセージの一覧の初版は notes C §3（N-21-01 で採用）。FR-EDT-01 の通信、FR-ECS-05 の `ComponentRegistry`、FR-ECS-02 の親子の上に作る。通し番号と ack は FR-EDT-14 で足す。メッセージ、命令の適用、イベントの送信は、静的ライブラリ `Runtime/EditorLink/` に置く（D-ENG-52）。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -27,7 +27,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](
 
 ### 手順
 
-1. 命令とイベントのメッセージを登録し、`--emit-protocol` と `Tools/ProtocolGen/` で C# の型を作り直す（FR-EDT-02）。`Editor/Editor.Core/Protocol/protocol.json` と `Protocol/Generated/` を更新する（D-ENG-52）。
+1. 命令とイベントのメッセージを登録し、`Tools/sd.ps1 protocol`（FR-EDT-02。D-EDT-20）で `Editor/Editor.Core/Protocol/protocol.json` と `Protocol/Generated/` を書き直す（D-ENG-52）。
 2. `SceneCommandApplier` を作る。命令ごとの反映と、失敗のコードのテストを先に書く（下の 1）。
 3. `EditCommandBuilder` を作り、編集から作った命令の JSON のテストを書く（下の 2）。
 4. `RuntimeEventRouter` を作り、見本のイベントの JSON から受け手が呼ばれるテストを書く（下の 3）。
@@ -43,10 +43,10 @@ TEST_CASE("each document command changes the world as described")
     SDEngine::EditorLink::SceneCommandApplier applier(scene);
     REQUIRE(applier.Apply(ParseSample("CreateEntity_root.json")).has_value());
     REQUIRE(applier.Apply(ParseSample("CreateEntity_child.json")).has_value());   // parent = root、index = 0
-    REQUIRE(applier.Apply(ParseSample("SetFields_transform_position.json")).has_value());
+    REQUIRE(applier.Apply(ParseSample("SetFields_transform_localPosition.json")).has_value());
     const auto child = scene.FindEntity(SampleGuid("child"));
     REQUIRE(child.has_value());
-    CHECK(child->Get<SDEngine::Scene::Transform>().position == SDEngine::Float3{1.0f, 2.0f, 3.0f});
+    CHECK(child->Get<SDEngine::Scene::Transform>().local_position == SDEngine::Float3{1.0f, 2.0f, 3.0f});
     REQUIRE(applier.Apply(ParseSample("DestroyEntity_root.json")).has_value());
     CHECK(scene.GetEntityCount() == 0);  // 子孫も消える
 }
@@ -71,7 +71,7 @@ TEST_CASE("runtime events are written to the shared sample JSON")
 ```csharp
 // Tests/Editor.Tests/Sync/EditCommandBuilderTests.cs（受け入れ条件 1: C# の送信）
 [Fact]
-public void MovingAnEntity_ProducesOneSetFieldsWithAllChangedTransformFields() { /* position と rotation を 1 つに */ }
+public void MovingAnEntity_ProducesOneSetFieldsWithAllChangedTransformFields() { /* localPosition と localRotation を 1 つに（型情報の名前。D-ENG-61 (7)） */ }
 
 [Fact]
 public void CreatingAChild_ProducesCreateEntityWithParentAndIndex() { /* 見本 CreateEntity_child.json と一致 */ }

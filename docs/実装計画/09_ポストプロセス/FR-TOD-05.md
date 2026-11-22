@@ -6,7 +6,7 @@
 | 仕様書 | [17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、D-TOD-03、D-PP-04、D-TST-09、D-TST-11）、[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) の FR-PP-03 から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、D-TOD-03、D-PP-04、D-TST-09、D-ENG-59、D-TST-11）、[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) の FR-PP-03 から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -21,7 +21,7 @@
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Tests | `Tests/Runtime.Tests/RenderPipeline/TimeOfDayExposureTests.cpp` | — | 受け入れ条件 1、2。昼と夜で 60 フレームずつ描き、EV を読み戻して、CPU でヒストグラムから求めた期待値と比べる（FR-PP-03 の受け入れ条件 3 と同じ求め方） |
-| テストシーン | `Tests/Scenes/test_time_of_day_exposure_000.json`、`_050`（D-TST-09） | — | `test_time_of_day`（FR-TOD-03）を写し、Global Volume に Automatic Histogram の Exposure を入れたもの（`test_time_of_day` の候補画像は変えない）。テストシーンの一覧（FR-TST-04）に足す。Limit Min / Max は既定値のまま |
+| テストシーン | `Tests/Scenes/test_time_of_day_exposure_000.scene`、`_050`（D-TST-09、D-ENG-59） | — | `test_time_of_day`（FR-TOD-03）を写し、Global Volume に Automatic Histogram の Exposure を入れたもの（`test_time_of_day` の候補画像は変えない）。テストシーンの一覧（FR-TST-04）に足す。Limit Min / Max は既定値のまま |
 
 ### 動作検証（受け入れ条件ごと）
 

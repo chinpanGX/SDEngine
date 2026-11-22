@@ -6,7 +6,7 @@
 | 仕様書 | [12_描画](../../仕様書/描画/12_描画.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、D-RND-04（透明は Forward+、Premultiplied Alpha）、D-RND-05（クラスタードカリング 16×9×24）、D-CNV-04（光の単位）、置き場所（D-ENG-52、D-TST-09）、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、D-RND-04（透明は Forward+、Premultiplied Alpha）、D-RND-05（クラスタードカリング 16×9×24）、D-CNV-04（光の単位）、置き場所（D-ENG-52、D-TST-09、D-ENG-59）、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -25,7 +25,7 @@
 | シェーダ | `Runtime/Shaders/ClusteredLighting.hlsli` | `AccumulatePunctualLights`、`DistanceAttenuation` | クラスタのライトリストを読んで Point / Spot を足す。減衰は逆 2 乗に、Range で 0 へ落とす窓関数を掛ける（URP、HDRP と同じ考え方）。Deferred Lighting と Transparent とトゥーン（FR-TOON-03）が共有する |
 | シェーダ | `Runtime/Shaders/Transparent.hlsl` | `VSMain`、`PSMain` | 透明の Lit マテリアル |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ClusterGridTests.cpp` | — | 対数の奥行きの分割と、ライトの割り当ての CPU 参照、減衰の式（Range で 0）、透明物の並べ方の検査 |
-| テストシーン | `Tests/Scenes/test_clustered_lights.json` | — | 平面と箱を並べた単純な場に、固定のシードで位置と色を決めた Point / Spot を合わせて 1024 灯置き、Premultiplied Alpha の透明の板を数枚重ねる。カメラは固定。1 クラスタあたりの上限を超えない配置にする |
+| テストシーン | `Tests/Scenes/test_clustered_lights.scene` | — | 平面と箱を並べた単純な場に、固定のシードで位置と色を決めた Point / Spot を合わせて 1024 灯置き、Premultiplied Alpha の透明の板を数枚重ねる。カメラは固定。1 クラスタあたりの上限を超えない配置にする |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
 - `test_clustered_lights` を [40_検証](../../仕様書/品質/40_検証.md) のシーンの表に足すのは、テストシーンの一覧（FR-TST-04）の作業として行う（表には名前と目的がすでにある）。

@@ -6,7 +6,7 @@
 | 仕様書 | [12_描画](../../仕様書/描画/12_描画.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、D-RND-05（CSM 4 分割、テクセルスナップ、PCF 5×5、Point / Spot のシャドウアトラス）、Q-TOON-04（トゥーンは影を受ける）、置き場所（D-ENG-52、D-TST-09）、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、D-RND-05（CSM 4 分割、テクセルスナップ、PCF 5×5、Point / Spot のシャドウアトラス）、Q-TOON-04（トゥーンは影を受ける）、置き場所（D-ENG-52、D-TST-09、D-ENG-59）、D-TST-12、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -26,7 +26,7 @@
 | シェーダ | `Runtime/Shaders/Shadows.hlsli` | `SampleCascadedShadow`、`SampleAtlasShadow`、`Pcf5x5` | 影の参照。Deferred Lighting、Transparent、トゥーン（FR-TOON-03）が共有する |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/CascadeSplitTests.cpp` | — | 分割の範囲（λ = 0.5）と、テクセルスナップ（カメラを 1 テクセル未満動かしても射影が変わらない）の CPU テスト |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ShadowAtlasTests.cpp` | — | アトラスの割り当て（Point の 6 面、入りきらないときにカメラに近い順に残す）の CPU テスト |
-| テストシーン | `Tests/Scenes/test_shadows.json` | — | 平面に柱と箱を並べ、奥まで続く列で 4 つの分割の境目が画面に入るようにする。Point と Spot を 1 つずつ置き、どちらも影を落とす。カメラと太陽の向きは固定 |
+| テストシーン | `Tests/Scenes/test_shadows.scene` | — | 平面に柱と箱を並べ、奥まで続く列で 4 つの分割の境目が画面に入るようにする。Point と Spot を 1 つずつ置き、どちらも影を落とす。カメラと太陽の向きは固定 |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
 - PCSS と Contact Shadows は任意項目で、作らない（[任意/描画](../../仕様書/任意/描画.md)）。
@@ -39,6 +39,7 @@
 | `test_shadows` の画像テスト | ヘッドレス実行（FR-TST-01）で描き、候補（`Tests/Images/test_shadows.png`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。GPU-Based Validation を有効にする（`--gpu-validation`） | `Build/test-results.txt`、`Tests/Images/manifest.json` の候補の行 |
 | （補助）テクセルスナップ | CPU テストで、カメラを少しずつ動かしたときの分割ごとの射影の原点がテクセルの格子に乗ることを確かめる（L1） | `Build/test-results.txt` の該当行 |
 | （補助）アトラスの割り当て | `ShadowAtlasTests.cpp`（L1） | `Build/test-results.txt` の該当行 |
+| （D-TST-12）前のテストシーンの候補画像 | 扱い (1)（切れる）: Shadows のスタブを本物に替えるので、前のテストシーン（`test_furnace`、`test_clustered_lights` など）のライトは Shadow Type を No Shadows にして保存し、候補画像を変えない | `Build/test-results.txt` の L2 の行（前のシーンが候補のまま PASS） |
 | （共通）Debug Layer、ヒープ確保 | エラーと警告が 0（NFR-02）。毎フレームのヒープ確保 0（NFR-11） | `Build/test-log.txt` |
 
 ### 先に要るもの

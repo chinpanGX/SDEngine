@@ -6,7 +6,7 @@
 | 仕様書 | [24_Hierarchy](../../仕様書/エディタ/24_Hierarchy.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../仕様書/エディタ/24_Hierarchy.md) §2、3.4 節、S-01）、Q-PLC-06（数百行）、Q-ECS-05（親と、並び順を持つ子のリスト）、D-TOON-05（ボーンもエンティティとして並ぶ）、U-12（ランタイムが止まっていても使える）、D-TST-09（共有のテスト用データは `Tests/Data/<機能>/`）、D-EDT-16（Editor.exe の `--test-scene`）、D-ENG-52（エディタは `Hierarchy/` のフォルダ）、[40_検証](../../仕様書/品質/40_検証.md) §3.6、[実装で確定すること](../../仕様書/実装で確定すること.md)（規模と時間の暫定値）から作った。データは FR-ECS-06 の `SceneDocument`、シーン名と未保存マークは「シーンの保存と読み込み」（FR-EDT-09）の `SceneDocument`、選択は `SelectionService`（FR-INS-01 で作る最小の形。FR-EDT-10 が広げる。D-PH-17）、パネルの登録は FR-EDT-11 の属性（どれも表で前にある）。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../仕様書/エディタ/24_Hierarchy.md) §2、3.4 節、S-01）、Q-PLC-06（数百行）、Q-ECS-05（親と、並び順を持つ子のリスト）、D-TOON-05（ボーンもエンティティとして並ぶ）、U-12（ランタイムが止まっていても使える）、D-TST-09（共有のテスト用データは `Tests/Data/<機能>/`）、D-EDT-16（Editor.exe の `--test-scene`）、D-ENG-59（シーンのファイルは Unity と同じ YAML）、D-PH-20（名前の部分一致だけの最小の検索をここで作る）、D-ENG-52（エディタは `Hierarchy/` のフォルダ）、[40_検証](../../仕様書/品質/40_検証.md) §3.6、[実装で確定すること](../../仕様書/実装で確定すること.md)（規模と時間の暫定値）から作った。データは FR-ECS-06 の `SceneDocument`、シーン名と未保存マークは「シーンの保存と読み込み」（FR-EDT-09）の `SceneDocument`、選択は `SelectionService`（FR-INS-01 で作る最小の形。FR-EDT-10 が広げる。D-PH-17）、パネルの登録は FR-EDT-11 の属性（どれも表で前にある）。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -21,9 +21,11 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../
 |---|---|---|---|
 | Editor.Core | `Hierarchy/HierarchyRowViewModel.cs` | `SDEngine.Editor.Core.Hierarchy.HierarchyRowViewModel` | 1 行。`Id`（`EntityId`）、`Name`、`Depth`、`HasChildren`、`IsExpanded`、`IsSelected` |
 | Editor.Core | `Hierarchy/HierarchyViewModel.cs` | `HierarchyViewModel` | 見えている行だけを、上から順に平らに並べた `VisibleRows`（展開した親の子だけを入れる）。先頭はシーンの行（`SceneDocument` のシーン名と未保存マーク（*）。開いたファイルが無ければ `Untitled`）。`SceneDocument` の変更（作成、削除、親子、名前）を受けて、変わった所だけを直す。`Click(id, modifiers)` で `SelectionService`（FR-INS-01 の最小の形。新しい並びを作って `Set` を呼ぶ。`Add` と `Toggle` は表で後ろの FR-EDT-10 が足す。D-PH-17）を変え、`SelectionService.Changed` で各行の `IsSelected` を直す。Ctrl は 1 つずつ足し外し、Shift は最後にクリックした行（基点）から、見えている行の範囲をまとめて選ぶ |
-| Editor | `Hierarchy/HierarchyPanel.xaml(.cs)` | `HierarchyPanel` | `ListBox` に `VirtualizingStackPanel`（`IsVirtualizing`、`VirtualizationMode="Recycling"`）を使い、`Depth` で字下げする。上の行に作成メニューの場所（FR-HIE-03）と検索欄（FR-HIE-06）。`[EditorPanel]` で登録する（FR-EDT-11）。AutomationId は `HierarchyList` |
-| テスト用データ | `Tests/Data/Hierarchy/LargeHierarchy.json` | 大きな階層 | Sponza（Khronos 版）のノードの木と、`Assets/Characters/` の VRM のボーンの木から、名前と親子だけを抜き出した固定のファイル（FR-ECS-06 のシーン JSON の形）。一度だけ作って Git に入れる（D-TST-09）。受け入れ条件 1、2 と FR-HIE-06 の検索の時間で使う |
-| Editor | `App.xaml.cs`（変える） | `--test-scene <JSON>` | 起動時に FR-ECS-06 のシーン JSON を読む（D-EDT-16。UI テスト用）。前の要件で足していれば、それを使う |
+| Editor | `Hierarchy/HierarchyPanel.xaml(.cs)` | `HierarchyPanel` | `ListBox` に `VirtualizingStackPanel`（`IsVirtualizing`、`VirtualizationMode="Recycling"`）を使い、`Depth` で字下げする。上の行に作成メニューの場所（FR-HIE-03）と検索欄（下の最小の検索。FR-HIE-06 が広げる）。`[EditorPanel]` で登録する（FR-EDT-11）。AutomationId は `HierarchyList` |
+| Editor.Core | `Hierarchy/HierarchySearchQuery.cs` | `HierarchySearchQuery`（最小の形） | 検索ボックスの文字を名前に含むか（大文字と小文字を区別しない）だけを見る（D-PH-20）。種類（`t:`）、空白で区切った語、検索を消したときの展開は、Hierarchy の検索（FR-HIE-06）が足す（D-PH-17） |
+| Editor.Core | `Hierarchy/HierarchyViewModel.cs`（上と同じ） | `SearchText`（最小の形） | 空でないあいだは、当てはまるエンティティだけを、字下げなしの平らな一覧で `VisibleRows` に出す。空に戻したらツリーに戻す（D-PH-20） |
+| テスト用データ | `Tests/Data/Hierarchy/LargeHierarchy.scene` | 大きな階層 | Sponza（Khronos 版）のノードの木と、`Assets/Characters/` の VRM のボーンの木から、名前と親子だけを抜き出した固定のファイル（FR-ECS-06 のシーンのファイルの形。D-ENG-59）。一度だけ作って Git に入れる（D-TST-09）。受け入れ条件 1、2 と FR-HIE-06 で使う |
+| Editor | `App.xaml.cs`（変える） | `--test-scene <シーンのファイル>` | 起動時に FR-ECS-06 のシーンのファイル（YAML）を読む（D-EDT-16。UI テスト用）。基本コンポーネントの Inspector 表示（FR-INS-05）で足したものを使う |
 | Tests | `Tests/Editor.Tests/Helpers/Measure.cs` | `Measure.Milliseconds(action)` | 1 回目（JIT の温め）を捨て、続く 5 回の最大値を返す |
 
 - 平らな並びにするのは、WPF の `TreeView` より確実に仮想化が効くため（受け入れ条件 2）。
@@ -31,9 +33,9 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../
 
 ### 手順
 
-1. テスト用の大きな階層 `Tests/Data/Hierarchy/LargeHierarchy.json` を作る（Sponza は `Tools/GetSponza.ps1` で取ったものを読む。作った手順はコミットのメッセージに書く）。
+1. テスト用の大きな階層 `Tests/Data/Hierarchy/LargeHierarchy.scene` を作る（Sponza は `Tools/GetSponza.ps1` で取ったものを読む。作った手順はコミットのメッセージに書く）。
 2. `HierarchyRowViewModel`、`HierarchyViewModel` のテスト（下の 1〜4、6）を先に書き、作る。
-3. 時間のテスト（下の 5）を通す。検索の時間は FR-HIE-06 で足す。
+3. 最小の検索（名前の部分一致だけ。D-PH-20）のテスト（下の 8）を先に書いて作り、時間のテスト（下の 5）を、検索を含めて通す。
 4. `HierarchyPanel` を作り、FR-EDT-04 の Hierarchy の入れ物と替える。
 5. UI 自動化（下の 7）。大きな階層は Editor.exe を `--test-scene` で起動して出す。
 6. `Tests\RunTests.bat` を Debug と Release で通す。
@@ -88,14 +90,26 @@ public void SceneRowShowsTheSceneNameAndTheUnsavedMark() { /* 名前の無いシ
 [Fact]
 public void LargeHierarchyIsBuiltSelectedAndExpandedInTime()
 {
-    var document = TestScenes.Load(TestPaths.LargeHierarchy);           // Tests/Data/Hierarchy/LargeHierarchy.json
+    var document = TestScenes.Load(TestPaths.LargeHierarchy);           // Tests/Data/Hierarchy/LargeHierarchy.scene
     var build = Measure.Milliseconds(() => new HierarchyViewModel(document, new SelectionService()));
     var hierarchy = new HierarchyViewModel(document, new SelectionService());
     var select = Measure.Milliseconds(() => hierarchy.Click(document.LastEntity, ClickModifiers.None));
     var expand = Measure.Milliseconds(() => { hierarchy.CollapseAll(); hierarchy.ExpandAll(); });
+    var search = Measure.Milliseconds(() => { hierarchy.SearchText = "Spine"; hierarchy.SearchText = ""; });   // 最小の検索（D-PH-20）
     Assert.True(build <= 500, $"build {build} ms");
     Assert.True(select <= 100, $"select {select} ms");
     Assert.True(expand <= 100, $"expand {expand} ms");
+    Assert.True(search <= 100, $"search {search} ms");
+}
+
+[Fact]
+public void SearchShowsOnlyTheEntitiesWhoseNameContainsTheText()  // 8（最小の検索。D-PH-20）
+{
+    var (document, ids) = TestScenes.Tree("Root(Main Camera, Sun, Environment(Lamp))");
+    var hierarchy = new HierarchyViewModel(document, new SelectionService()) { SearchText = "am" };
+    Assert.Equal([ids["Main Camera"], ids["Lamp"]], hierarchy.VisibleRows.Skip(1).Select(row => row.Id));
+    hierarchy.SearchText = "";
+    Assert.Contains(hierarchy.VisibleRows, row => row.Id == ids["Environment"]);   // ツリーに戻る
 }
 ```
 
@@ -118,7 +132,7 @@ public void OnlyAFewRowsAreRealizedForALargeHierarchy()
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. 構築 500 ms、選択・展開 100 ms 以下 | `HierarchyViewModelTests`（時間を測った値もログに出す）。検索の 100 ms は FR-HIE-06 で確かめる | `Build/test-log.txt`。測った値は [実装で確定すること](../../仕様書/実装で確定すること.md) の規模の行に記録する |
+| 1. 構築 500 ms、選択・展開・検索 100 ms 以下 | `HierarchyViewModelTests`（時間を測った値もログに出す）。検索は名前の部分一致だけの最小の形で測る（D-PH-20） | `Build/test-log.txt`。測った値は [実装で確定すること](../../仕様書/実装で確定すること.md) の規模の行に記録する |
 | 2. 作られた項目が 100 以下 | `HierarchyUiTests`（UI 自動化、L2） | `Build/test-results.txt` の UI 自動化の行 |
 | （規約）C# の警告 0 | `RunTests.bat` の C# のビルド | `Build/test-results.txt` |
 
@@ -127,12 +141,13 @@ public void OnlyAFewRowsAreRealizedForALargeHierarchy()
 ### 実装で確かめること
 
 - UIA から見える `ListItem` の数が、仮想化で実際に作られた行の数と一致するか（WPF の仮想化した一覧は、作られていない項目を UIA に出さないはず）。
-- `LargeHierarchy.json` の行数が「数百」に入るか（Sponza と VRM のボーンの数を数えて記録する）。
+- `LargeHierarchy.scene` の行数が「数百」に入るか（Sponza と VRM のボーンの数を数えて記録する）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. 大きな階層のテスト用データは、Sponza（Khronos 版）のノードの木と VRM のボーンの木から、名前と親子だけを抜き出した固定のファイルを一度作り、`Tests/Data/Hierarchy/LargeHierarchy.json` に置く（中身は FR-ECS-06 のシーン JSON の形）。置き場所は D-TST-09 に従う（おすすめの `Tests/Editor.Tests/Data/` から変えた）。
+1. 大きな階層のテスト用データは、Sponza（Khronos 版）のノードの木と VRM のボーンの木から、名前と親子だけを抜き出した固定のファイルを一度作り、`Tests/Data/Hierarchy/LargeHierarchy.scene` に置く（中身は FR-ECS-06 のシーンのファイルの形。D-ENG-59）。置き場所は D-TST-09 に従う（おすすめの `Tests/Editor.Tests/Data/` から変えた）。
 2. シーン名と未保存マークは、表で前に移った FR-EDT-09 の `SceneDocument` から出す。開いたファイルが無ければ `Untitled`。
-3. UI 自動化で大きな階層を出すのは、Editor.exe の `--test-scene <JSON>`（D-EDT-16 に従う。おすすめの `--open-scene` の名前は使わない）。
+3. UI 自動化で大きな階層を出すのは、Editor.exe の `--test-scene <シーンのファイル>`（D-EDT-16 に従う。おすすめの `--open-scene` の名前は使わない）。
 4. 時間は、1 回目（JIT の温め）を捨て、続く 5 回の最大値で判定する。
 5. Shift のクリックは、Unity と同じく、最後にクリックした行から見えている行の範囲をまとめて選ぶ。Ctrl は 1 つずつ足し外し。
+6. 検索の 100 ms は、名前の部分一致だけの最小の検索をこの要件で作って確かめる。種類の絞り込みと検索を消したときの展開は、Hierarchy の検索（FR-HIE-06）が広げる（D-PH-20。以前の「検索の時間は FR-HIE-06 で確かめる」を置き換えた）。

@@ -6,7 +6,7 @@
 | 仕様書 | [20_ECS](../../仕様書/基盤/20_ECS.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様書/基盤/20_ECS.md) §2）、§3.2 の決定（Q-ECS-02、Q-ECS-05、D-ECS-06）、[02_規約](../../仕様書/基盤/02_規約.md) §3.1（左手系・Y-up、回転はクォータニオン、行列の掛け順）、[40_検証](../../仕様書/品質/40_検証.md) §3.7 の「配置と姿勢の CPU 計算」の行、規約から作った。FR-ECS-01 の `Scene` と FR-ECS-05 の登録の上に作る。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様書/基盤/20_ECS.md) §2）、§3.2 の決定（Q-ECS-02、Q-ECS-05、D-ECS-06）、[02_規約](../../仕様書/基盤/02_規約.md) §3.1（左手系・Y-up、回転はクォータニオン、行列の掛け順）、[40_検証](../../仕様書/品質/40_検証.md) §3.7 の「配置と姿勢の CPU 計算」の行、決定記録（D-ENG-59。シーンのファイルの親子。D-ENG-61。型情報のフィールド名）、規約から作った。FR-ECS-01 の `Scene` と FR-ECS-05 の登録の上に作る。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -17,13 +17,13 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Core | `Core/Math.h`（02 で作っていなければ、ここで要る分を作る） | `SDEngine::Float3`、`Quaternion`、`Float4x4` と変換 | DirectXMath のラッパ（02_規約 §3.1）。行ベクトル（`v * M`）、ワールド行列は `S * R * T` |
-| Scene | `Scene/Transform.h/.cpp` | `SDEngine::Scene::Transform` | 位置、回転（クォータニオン）、拡大のローカルの値。名前は Unity と同じ（D-CNV-06）。`SDENGINE_COMPONENT` で登録する。エディタは手書きの型付きの窓口で触る（20_ECS §3.3「手書きの窓口」） |
+| Scene | `Scene/Transform.h/.cpp` | `SDEngine::Scene::Transform` | 位置、回転（クォータニオン）、拡大のローカルの値。名前は Unity と同じ（D-CNV-06）。メンバ名は `local_position`、`local_rotation`、`local_scale` で、型情報の名前は Unity のシリアライズ名から `m_` を除いた `localPosition`、`localRotation`、`localScale`（D-ENG-61 (7)）、ファイルの名前は `m_LocalPosition`、`m_LocalRotation`、`m_LocalScale`（D-ENG-59 (C)）。`SDENGINE_COMPONENT` で登録する。エディタは手書きの型付きの窓口で触る（20_ECS §3.3「手書きの窓口」） |
 | Scene | `Scene/Hierarchy.h/.cpp` | `SDEngine::Scene::Parent`、`Children` | Q-ECS-05 の形: 親を指す `Parent` と、並び順を持つ子のリスト `Children`。`runtimeOnly` として登録し、型情報（`schema.json`）には出さない（親子と並び順は命令と全体送りで運ぶ。notes C §3.3）。`Scene::SetParent(child, parent, index)` は `Result<void, SceneError>`（親子が輪になるときは `SceneError::HierarchyCycle`）。`DestroyEntity` は子孫も消す（notes C §3.3 の `DestroyEntity`） |
 | Scene | `Scene/LocalToWorld.h` | `SDEngine::Scene::LocalToWorld` | ワールド行列。ランタイム専用のコンポーネント（Q-ECS-02。`runtimeOnly`） |
 | Scene | `Scene/TransformSystem.h/.cpp` | `SDEngine::Scene::UpdateTransforms(Scene&)` | 親から順にワールド行列を計算する。子のワールド行列 = 子のローカル行列 × 親のワールド行列（行ベクトル）。根から深さ優先で、`Children` の順に回る。走査の作業用のスタックはメンバに持って使い回す（D-ENG-37） |
 
 - システムとしての登録（Simulation の段階。D-ECS-06 の例）は、システムの自己登録（FR-ECS-03）で行う。動く時の区別は「常に」（停止中の編集も画面に出すため。D-ECS-09）。この要件では関数として作り、テストから直接呼ぶ。
-- シーン JSON（FR-ECS-06）では、エンティティごとに親の GUID と兄弟の順を書く。
+- シーンのファイル（YAML。FR-ECS-06）では、親子を Transform のドキュメントの `m_Father` と `m_Children`（兄弟の並び順）で、`{fileID: <ID>}` で書く（D-ENG-59 (B)）。値は `{x: , y: , z: }`、回転は `{x: , y: , z: , w: }`（D-ENG-61 (1)）。
 - 根のエンティティの並び順（Hierarchy の一番上の並び）も、兄弟の並び順として `Scene` が持つ（Hierarchy の並び順を保存するため。Q-ECS-05）。
 
 ### 手順
@@ -113,4 +113,4 @@ TEST_CASE("moving a parent updates the world matrix of the child in the same upd
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- `Parent` と `Children` は型情報（`schema.json`）に出さない（`runtimeOnly` と同じ扱い）。シーン JSON では、エンティティごとの親の GUID と兄弟の順で書く。
+- `Parent` と `Children` は型情報（`schema.json`）に出さない（`runtimeOnly` と同じ扱い）。シーンのファイル（YAML）では、Transform の `m_Father` と `m_Children` で書く（D-ENG-59 (B)）。

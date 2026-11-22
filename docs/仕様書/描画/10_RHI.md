@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | DirectX 12 の描画基盤（RenderHardwareInterface）。デバイスとスワップチェーン、フレームリソース、bindless、シェーダシステム（DXC、ホットリロード）、glTF の読み込み。エンジン基盤（D-ENG）のうち RenderHardwareInterface に関わる部分 |
 | 状態 | 確定（未確定事項 の項目は、2026-11-21 にすべて決めた） |
-| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: D-ENG-10 の行に、「Scene と Profile は JSON」を D-ENG-59 で置き換えた注を足した） |
 | 作成日 | 2026-11-20 |
 | 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §2（FR-RHI-01〜06）・§19（NFR）、[03_decisions.md](../../1次情報/草案/03_decisions.md) D-ENG-01〜10・D-ENV-01・D-ENV-05・D-CNV-01、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-EDT-17（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-03・U-09・F 節 |
 
@@ -59,7 +59,7 @@
 | D-ENG-04 | レイトレーシングは DXR 1.1 のインライン `RayQuery`。SM 6.9 の SER は「仕上げ」で任意に試す。1.72x のプレビュー機能は追わない。**追記（U-09）:** SER は任意項目のため [任意/描画.md](../任意/描画.md) に移した | | 11-18、SER は 11-20 | 03 §4、U-09 |
 | D-ENG-05 | ライブラリ: D3D12 Memory Allocator、DirectXTex、cgltf ＋ meshoptimizer、EnTT、nlohmann/json、doctest、WinPixEventRuntime（任意で Tracy）。2026-11-21 に rapidyaml（D-ENG-14）と ufbx（D-ENG-16）を足した。入れた版は [rules/libraries.md](../../rules/libraries.md) | | 11-18 | 03 §4 |
 | D-ENG-09 | フレーム・イン・フライトは 2〜3。定数とアップロードはフレームごとのリングバッファ。コマンドの記録は当面シングルスレッドで、パス単位の並列記録は「仕上げ」以降 | | 11-18 | 03 §4 |
-| D-ENG-10 | アセットは GUID ＋ サイドカーの `.meta`（Unity と同じ方式）。Scene と Profile は JSON。ファイル監視でシェーダ・Profile・テクスチャをホットリロードする | | 11-18 | 03 §4 |
+| D-ENG-10 | アセットは GUID ＋ サイドカーの `.meta`（Unity と同じ方式）。Scene と Profile は JSON。ファイル監視でシェーダ・Profile・テクスチャをホットリロードする。「Scene と Profile は JSON」は D-ENG-59 で置き換えた（Unity と同じ YAML。[02_規約.md](../基盤/02_規約.md) §3.4） | | 11-18 | 03 §4 |
 
 D-ENG-10 のうち、この仕様書が持つのはシェーダのホットリロード（FR-RHI-05）。GUID と `.meta`、ファイル監視は [26_Project.md](../エディタ/26_Project.md)。
 

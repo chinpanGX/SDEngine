@@ -6,7 +6,7 @@
 | 仕様書 | [16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 とその注、§1 の「先に要るもの」）、D-TOON-04、Q-TOON-03、Q-TOON-06、D-TOON-09（SH9 ができるまで定数の環境光）、D-TST-07、置き場所（D-ENG-52、D-TST-09）、D-TST-11、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 とその注、§1 の「先に要るもの」）、D-TOON-04、Q-TOON-03、Q-TOON-06、D-TOON-09（SH9 ができるまで定数の環境光）、D-TST-07、置き場所（D-ENG-52、D-TST-09、D-ENG-59）、D-TST-11、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -24,7 +24,7 @@
 | シェーダ | `Runtime/Shaders/MToon.hlsl` | `VSMain`、`PSMain` | 共通ヘッダを読んで MToon を描く。描画経路はトゥーンの描画経路とアルファ（FR-TOON-03）で作る |
 | シェーダ | `Runtime/Shaders/MToonReadback.hlsl` | `CSMain` | テスト用。入力の並びに共通ヘッダの関数を掛け、結果をバッファに書く |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp` | — | (2) 共通ヘッダの C++ の float の結果と、CPU 参照実装（double）を比べる。(3) GPU の結果を読み戻して比べる（doctest の GPU のテスト。D-TST-11） |
-| テストシーン | `Tests/Scenes/test_toon.json` | — | 同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯。カメラは正面の上半身と全身の 2 つ。L3 の UniVRM との見比べも同じ配置にする |
+| テストシーン | `Tests/Scenes/test_toon.scene` | — | 同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯。カメラは正面の上半身と全身の 2 つ。L3 の UniVRM との見比べも同じ配置にする |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
 - UV アニメーションは作らない（Q-TOON-03）。

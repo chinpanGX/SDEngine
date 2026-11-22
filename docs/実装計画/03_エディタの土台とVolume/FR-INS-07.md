@@ -6,21 +6,25 @@
 | 仕様書 | [25_Inspector](../../仕様書/エディタ/25_Inspector.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §2、3.4 節）、[26_Project](../../仕様書/エディタ/26_Project.md)、決定記録、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §2、3.4 節）、[26_Project](../../仕様書/エディタ/26_Project.md)、決定記録（D-PH-20。FR-INS-03 と FR-INS-05 の受け入れ条件の一部をここに移した、D-EDT-19、D-ENG-59）、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
 1. ViewModel テスト。
+2. 「型情報からの自動表示」（FR-INS-03）のアセット参照の型の、型ごとに作られる ViewModel のテスト（D-PH-20）。
+3. 「基本コンポーネントの Inspector 表示」（FR-INS-05）の UI 自動化（FlaUI）で、Mesh Renderer の Materials の行が S-03 の並びと名前で存在する（画素は判定しない。D-PH-20）。
+
+（2 と 3 は D-PH-20 の文から書いた。仕様書が直ったら、その文に合わせる。）
 
 要件は「アセット参照のフィールドは、ドラッグ＆ドロップと選択リストのどちらでも割り当てられる」。
 
 ### 作るファイルとクラス（名前と役割だけ）
 
-型情報の参照は `{"kind":"asset","assetType":…}`（3.4 節）。まとまりの表の型情報からの自動表示（FR-INS-03）の補足のとおり、アセット参照の型（欄）はここで作る。値は GUID とサブアセットの fileID（`{"guid", "fileID"}`。D-CNV-09）。Volume の Profile の欄と Profile の Texture のパラメータもこの欄に替わり、GUID の参照になる（D-VOL-11）。
+型情報の参照は `{"kind":"asset","assetType":…}`（3.4 節）。型情報からの自動表示（FR-INS-03）のアセット参照の型（欄）はここで作り、その受け入れ条件もここで確かめる（D-PH-20）。値は GUID とサブアセットの fileID（`{"guid", "fileID"}`。D-CNV-09）。Volume の Profile の欄と Profile の Texture のパラメータもこの欄に替わり、GUID の参照になる（D-VOL-11）。
 
 エンティティ参照の欄（`{"kind":"entity","requires":[…]}`。25_Inspector 3.4 節）も、アセット参照の欄と一緒にこの要件で作る（FR-INS-03 の決めたことの 1 から引き継ぐ）。値はエンティティの GUID（U-04）で、Hierarchy の行のドロップと、`requires` のコンポーネントを持つエンティティの選択リストで割り当てる。
 
-Mesh Renderer の Materials の行（S-03）の UI 自動化も、この要件で確かめる（FR-INS-05 から引き継ぐ。アセット参照の欄がここでできるため）。
+Mesh Renderer の Materials の行（S-03）の UI 自動化も、この要件の受け入れ条件で確かめる（FR-INS-05 から移した。アセット参照の欄がここでできるため。D-PH-20）。シーンのファイルの中のアセット参照は `{fileID: <ID>, guid: <GUID>, type: <2 か 3>}`（D-ENG-59 (A)）。
 
 選択リストは Unity の Object Picker と同じく、検索欄、None、合う種類のアセットの一覧を出し、ダブルクリックで割り当てて閉じる。サブアセット（glTF の中のメッシュなど）は、親のアセットと別の行で並べる。
 
@@ -33,7 +37,8 @@ Mesh Renderer の Materials の行（S-03）の UI 自動化も、この要件�
 | Editor.Core | `Inspector/AssetPickerViewModel.cs` | `AssetPickerViewModel` | 選択リスト。検索欄（Project の検索、FR-PRJ-07 の仕組み）、None、`assetType` に合うアセットの一覧（サブアセットは別の行）。ダブルクリックで割り当てて閉じる |
 | Editor | `Inspector/Fields/AssetReferenceField.xaml`、`Inspector/AssetPickerWindow.xaml` | WPF のビュー | 欄と選択リスト。AutomationId を付ける |
 | Editor.Tests | `Inspector/AssetReferenceFieldViewModelTests.cs`、`Inspector/EntityReferenceFieldViewModelTests.cs`、`Inspector/AssetPickerViewModelTests.cs` | xUnit | 下の動作検証 |
-| UI テスト | `Tests/Editor.UiTests/Inspector/BasicComponentsTests.cs`（FR-INS-05 で作ったものに足す） | FlaUI | Mesh Renderer の Materials の行が S-03 の並びと名前で出ることを足す（FR-INS-05 の `Inspector_shows_the_mesh_renderer_header` の続き） |
+| UI テスト | `Tests/Editor.UiTests/Inspector/BasicComponentsTests.cs`（FR-INS-05 で作ったものに足す） | FlaUI | 受け入れ条件 3。`--test-scene Tests/Scenes/inspector_basic.scene --select Cube`（D-EDT-19）で起動し、Mesh Renderer の Materials の行が S-03 の並びと名前で出ることを足す（FR-INS-05 の `Inspector_shows_the_mesh_renderer_header` の続き） |
+| Editor.Tests | `Inspector/FieldViewModelTests.cs`（FR-INS-03 で作ったものに足す） | xUnit | 受け入れ条件 2。`ftype` が `ref`（`{"kind":"asset"}`）のフィールドに `AssetReferenceFieldViewModel` が作られ、`assetType` を持つ（FR-INS-03 の `Each_ftype_creates_its_view_model` に足す） |
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -43,7 +48,8 @@ Mesh Renderer の Materials の行（S-03）の UI 自動化も、この要件�
 | 1. ViewModel テスト（選択リスト） | 選択リストに合う種類のアセットだけが並び（サブアセットは別の行）、検索で絞られ、ダブルクリックで割り当たって閉じ、None で外れる。Undo で元に戻る | 同上 |
 | （補助）Profile の欄 | Volume の Profile の欄に既存の Profile を割り当てられ、GUID で保存される | 同上 |
 | （FR-INS-03 から）エンティティ参照の欄 | 型情報の見本の `{"kind":"entity","requires":["Transform"]}` のフィールドに欄ができ、`requires` に合うエンティティのドロップで GUID が入り、合わないものは受け付けない。Undo で元に戻る | 同上 |
-| （FR-INS-05 から）Mesh Renderer の Materials の行 | `BasicComponentsTests`（FlaUI。L2）で、Cube の Mesh Renderer に Materials の行が S-03 の並びと名前で出る。デスクトップが無ければ理由付きの SKIP | `Build/test-results.txt` の UI 自動化の行 |
+| 2. アセット参照の型の ViewModel（FR-INS-03 から） | `FieldViewModelTests` に足したアセット参照の型のテスト | `Build/test-log.txt` の xUnit の結果 |
+| 3. Mesh Renderer の Materials の行（FR-INS-05 から） | `BasicComponentsTests`（FlaUI。L2。`--select Cube`）で、Cube の Mesh Renderer に Materials の行が S-03 の並びと名前で出る。デスクトップが無ければ理由付きの SKIP | `Build/test-results.txt` の UI 自動化の行 |
 
 ### 先に要るもの
 
@@ -57,5 +63,5 @@ Mesh Renderer の Materials の行（S-03）の UI 自動化も、この要件�
 
 1. 選択リストの形: Unity の Object Picker と同じく、検索欄、None、合う種類のアセットの一覧を出し、ダブルクリックで割り当てて閉じる。
 2. サブアセットの見せ方: Unity と同じく、サブアセットを親のアセットと別の行で並べる。
-3. アセット参照の型: 型情報からの自動表示（FR-INS-03）のアセット参照の型（欄）は、この要件で作る（まとまりの表の FR-INS-03 の補足。これまで決定なしの前提だったものを、ここで決めた）。
-4. エンティティ参照の欄は、アセット参照の欄と一緒にこの要件で作る（FR-INS-03 の決めたことの 1）。Mesh Renderer の Materials の行の UI 自動化も、この要件で確かめる（FR-INS-05 の注）。
+3. アセット参照の型: 型情報からの自動表示（FR-INS-03）のアセット参照の型（欄）は、この要件で作り、その受け入れ条件もここで確かめる（D-PH-20）。
+4. エンティティ参照の欄は、アセット参照の欄と一緒にこの要件で作る（FR-INS-03 の決めたことの 1）。Mesh Renderer の Materials の行の UI 自動化も、この要件の受け入れ条件で確かめる（D-PH-20）。

@@ -6,7 +6,7 @@
 | 仕様書 | [30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) §2、§3.4、S-13）、[12_描画](../../仕様書/描画/12_描画.md) の環境光の倍率の表（D-RND-10）、D-TOD-04、[csharp-editor](../../rules/csharp-editor.md)、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) §2、§3.4、S-13）、[12_描画](../../仕様書/描画/12_描画.md) の環境光の倍率の表（D-RND-10）、D-TOD-04、D-ENG-59、D-ENG-61、[csharp-editor](../../rules/csharp-editor.md)、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | Editor.Core | `Editor.Core/Lighting/LightingWindowViewModel.cs` | `LightingWindowViewModel` | Lighting ウィンドウ全体。ここでは Environment の節だけを持つ。Realtime GI と Active Override は FR-LGT-02、03 で足す |
 | Editor.Core | `Editor.Core/Lighting/EnvironmentSettingsViewModel.cs` | `EnvironmentSettingsViewModel` | Sky（Physically Based Sky だけ）、Sun Source（Directional Light の参照）、Environment Intensity、Reflection Intensity（既定はどちらも 1。範囲は Unity と同じ。D-RND-10）。変更は Undo のコマンドで行い（D-EDT-10）、ランタイムに送る |
-| Editor.Core | `Editor.Core/Lighting/EnvironmentSettings.cs` | `EnvironmentSettings` | 保存するデータ。シーンの JSON（FR-ECS-06）にシーンごとの設定として持つ（Unity の Lighting の Environment と同じ） |
+| Editor.Core | `Editor.Core/Lighting/EnvironmentSettings.cs` | `EnvironmentSettings` | 保存するデータ。シーンのファイル（D-ENG-59 の YAML。FR-ECS-06）の RenderSettings（クラス ID 104）のドキュメントに持つ（Unity と同じ。D-ENG-61 (6)）。型情報の名前は Unity の RenderSettings のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)。名前は着手時に Unity の RenderSettings で確かめる） |
 | Editor | `Editor/Lighting/LightingWindow.xaml(.cs)` | `LightingWindow` | S-13 の Environment の節。属性で自己登録するパネル（D-EDT-09）。Window メニューから開く |
 | RenderPipeline | `RenderPipeline/Lighting/EnvironmentLightingSettings.h` | `SDEngine::RenderPipeline::EnvironmentLightingSettings` | 太陽にするライト、Environment Intensity（SH9 の拡散の倍率）、Reflection Intensity（鏡面の IBL と Reflection Probe の倍率）（D-RND-10）。空と環境光（FR-RND-05）がこれを使う |
 | EditorLink | エディタとの通信の受け口（D-ENG-52） | — | 受け取った Environment の値を Runtime.exe に渡す。シーンの設定なので、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §3.4 のシーンのデータの同期（全体送り直しと編集）に載せる |
@@ -33,7 +33,7 @@
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. S-13 の Environment の要素の存在、並び、名前 | FlaUI で Editor.exe を `--test-scene <JSON>`（D-EDT-16）で起動して Lighting ウィンドウを開き、4 つの要素の名前と並びを S-13 と比べる（画素は見ない） | `Build/test-results.txt` の UI 自動化の行 |
+| 1. S-13 の Environment の要素の存在、並び、名前 | FlaUI で Editor.exe を `--test-scene <シーンのファイル>`（D-EDT-16）で起動して Lighting ウィンドウを開き、4 つの要素の名前と並びを S-13 と比べる（画素は見ない） | `Build/test-results.txt` の UI 自動化の行 |
 | 2. 値を変えて保存し、読み込み直して一致 | `EnvironmentSettingsViewModelTests`: 4 つの値を変え、シーンの保存 → 読み込みで完全一致（D-TST-04 のシリアライズの往復） | `Build/test-log.txt` の xUnit の結果 |
 | （関連）太陽にするライトの選び方 | `SunLightTests`（doctest） | `Build/test-log.txt` の doctest の結果 |
 | （関連）値が描画に効く | Environment Intensity と Reflection Intensity を変えたとき、空と環境光の出力が変わることを手で確かめ、スクリーンショットを残す（合否には入れない） | スクリーンショット |
@@ -47,7 +47,11 @@
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- Environment の値は、シーンの JSON にシーンごとの設定として持つ（Unity と同じ）。
+- Environment の値は、シーンのファイルにシーンごとの設定として持つ（Unity と同じ）。置き場所は RenderSettings（クラス ID 104）のドキュメント（D-ENG-61 (6)）。
 - Environment Intensity は SH9 の拡散の倍率、Reflection Intensity は鏡面の IBL と Reflection Probe の倍率。既定はどちらも 1、範囲は Unity と同じ（D-RND-10。12_描画 に書いてある）。
 - 空と環境光は Lighting の Sun Source のライトを使い、Time Of Day は自分の Sun Source を回す。2 つが別のライトを指すときの警告は FR-TOD-03 で作る（D-TOD-04）。
 - Sun Source が空のときは、シーンで最も明るい Directional Light を使う（D-TOD-04）。
+
+### 確認したいこと
+
+- RenderSettings のドキュメントの fileID と、ファイルの中の位置。D-ENG-61 (5) の並びは GameObject とコンポーネントだけを決めている（Unity は `--- !u!104 &2` で、GameObject より前に置く）。

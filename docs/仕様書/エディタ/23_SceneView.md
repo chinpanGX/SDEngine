@@ -4,9 +4,9 @@
 |---|---|
 | 対象 | エディタの Scene View: ランタイムの絵の表示、ビューポート内の表示（Stats、グリッド、アイコン、選択アウトライン）、カメラ操作、クリック選択、ギズモ、描画モード |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた。実装中に測る数字は暫定値（案）で進める。[実装で確定すること](../実装で確定すること.md)） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: 受け入れ条件が使うメッセージ（`QueryView`、`QueryViewCamera`、`SetViewOptions.cameraSpeed`、`Picked`、`QueryGizmo`、`InjectInput`）と、F キーの流れを書いた。D-EDT-16、D-EDT-17）（2026-11-22: グリッドの面と間隔、アイコンの画像の出どころ、Local Volume のギズモの表示の条件と形を書いた。D-PH-15）（2026-11-22: 選択アウトラインと Local Volume のギズモの色を決めた。D-EDT-18） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: 受け入れ条件が使うメッセージ（`QueryView`、`QueryViewCamera`、`SetViewOptions.cameraSpeed`、`Picked`、`QueryGizmo`、`InjectInput`）と、F キーの流れを書いた。D-EDT-16、D-EDT-17）（2026-11-22: グリッドの面と間隔、アイコンの画像の出どころ、Local Volume のギズモの表示の条件と形を書いた。D-PH-15）（2026-11-22: 選択アウトラインと Local Volume のギズモの色を決めた。D-EDT-18）（2026-11-22: Gizmos メニューに Volume の項目を足し、Local Volume のギズモの「Gizmos が有効なら」をその項目と読むことにした。D-EDT-22） |
 | 作成日 | 2026-11-20 |
-| 出典 | 草案/01_requirements.md（FR-SV-01〜08）、草案/02_wireframes.md（S-01、S-05、S-15）、草案/03_decisions.md（D-EDT-06、D-ENG-08、D-EDT-12、D-SCOPE-11、D-SCOPE-13）、草案/04_open_issues.md（Q-VP-01〜07、Q-EDT-14、Q-PLC-01、02、R-05、R-15）、草案/06_confirmed_requirements.md（§3.2、§3.3）、草案/未確認事項.md（U-02、U-03、U-13）、[決定記録.md](../../1次情報/決定記録.md)（D-EDT-16、D-EDT-17、D-PH-15）、作業の計画の決めたこと（[FR-SV-02](../../実装計画/03_エディタの土台とVolume/FR-SV-02.md)、[FR-SV-07](../../実装計画/03_エディタの土台とVolume/FR-SV-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
+| 出典 | 草案/01_requirements.md（FR-SV-01〜08）、草案/02_wireframes.md（S-01、S-05、S-15）、草案/03_decisions.md（D-EDT-06、D-ENG-08、D-EDT-12、D-SCOPE-11、D-SCOPE-13）、草案/04_open_issues.md（Q-VP-01〜07、Q-EDT-14、Q-PLC-01、02、R-05、R-15）、草案/06_confirmed_requirements.md（§3.2、§3.3）、草案/未確認事項.md（U-02、U-03、U-13）、[決定記録.md](../../1次情報/決定記録.md)（D-EDT-16、D-EDT-17、D-PH-15）、作業の計画の決めたこと（[FR-SV-02](../../実装計画/03_エディタの土台とVolume/FR-SV-02.md)、[FR-SV-07](../../実装計画/03_エディタの土台とVolume/FR-SV-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節。[決定記録.md](../../1次情報/決定記録.md)（D-EDT-22） |
 
 ## 1. 目的と範囲
 
@@ -33,8 +33,8 @@
 | Scene View のカメラ操作 | カメラ操作: 右ドラッグ ＋ WASD（Q / E で上下）、Alt ＋ 左ドラッグで回転、中ボタンでパン、ホイールでズーム、F で選択物にフォーカス。F は、ランタイムがショートカットとしてエディタに返し、エディタが `FocusSelection` を送る（D-EDT-17）。カメラ速度を変えられる（Unity と同じく、右ドラッグ中のホイールで変える。Scene View のツールバーのカメラ設定に速度の値を出し、数値でも変えられる。数値はエディタが `SetViewOptions.cameraSpeed` で送る） | 必須 | 統合テスト: ヘッドレスのランタイムに入力メッセージ（`InjectInput`。右ドラッグ、Alt+左ドラッグ、中ボタン、ホイール、WASD / Q / E、F）を送り、`QueryViewCamera{viewId}` で返るカメラの位置と向きが、CPU で計算した期待値と 1e-4 以内。カメラ速度を `SetViewOptions.cameraSpeed` で変えると、移動量が速度に比例する。F で、ランタイムがショートカットを返し、それを受けて `FocusSelection` を送ると、注視点が選択物の AABB の中心になる。UI 自動化: Scene View の子ウィンドウへ実際のマウス入力を送り、カメラが期待する向きに動く（符号）。別プロセスの子ウィンドウへ送れなければ、統合テストだけで判定し、送れなかった事実を記録して、実機の操作は最後の人の確認（L3）で見る（[実装で確定すること](../実装で確定すること.md)） | 01 FR-SV-03、未確認事項 U-03、未確定事項 N-23-03、N-23-07 の推奨（2026-11-21、利用者の決定）、D-EDT-16、D-EDT-17 | FR-SV-03 |
 | クリック選択（ID バッファ） | クリック選択（ID バッファ）。Ctrl / Shift で追加選択。アイコンもクリックで選べる。選んだ結果は、ランタイムがイベント `Picked{viewId, guid, ctrl, shift}` でエディタに知らせる | 必須 | 指定した画素で期待するエンティティが選ばれるテスト（届いた `Picked` の `guid`、`ctrl`、`shift` で確かめる） | 01 FR-SV-04、D-EDT-16 | FR-SV-04 |
 | 移動・回転・拡大ギズモ | 移動・回転・拡大ギズモ（Local / Global、Pivot / Center）。1 回のドラッグが 1 回の Undo | 必須 | 統合テスト: ドラッグの開始・更新・終了のメッセージを送り、Transform が軸方向に、CPU の式との差 1e-5 以内で動き、Undo が 1 回分だけ積まれる。Local / Global、Pivot / Center も同じ。UI 自動化（別プロセスの子ウィンドウへ入力を送れるとき）: ランタイムに `QueryGizmo{viewId}` で問い合わせたギズモ軸の画面位置からドラッグし、ほかの軸の変化が 1e-3 以下。送れなければ統合テストだけで判定する（「Scene View のカメラ操作」と同じ扱い） | 01 FR-SV-05、未確認事項 U-03-6、未確定事項 N-23-04 の推奨（2026-11-21、利用者の決定）、D-EDT-16 | FR-SV-05 |
-| Gizmos メニューの表示切替 | Gizmos メニューでグリッドとアイコンの表示を切り替える | 必須 | ViewModel テスト | 01 FR-SV-06 | FR-SV-06 |
-| Local Volume のギズモ | Local Volume の形状とブレンド距離のギズモ。Unity と同じく、Gizmos が有効なら全部の Local Volume を描き、選んだものを強調する。形状は実線、ブレンド距離の範囲は破線で描く。Box の範囲は、各面を Blend Distance だけ外へ出した箱で近似する | 必須 | 画像テスト | 01 FR-SV-07、作業の計画の決めたこと（FR-SV-07。D-PH-15） | FR-SV-07 |
+| Gizmos メニューの表示切替 | Gizmos メニューでグリッドとアイコンの表示を切り替える。Unity の Gizmos メニューと同じく、型ごとの切り替えとして Volume の項目も置く（Local Volume のギズモ（FR-SV-07）の表示。既定は有効。D-EDT-22） | 必須 | ViewModel テスト（Grid、Icons、Volume の各項目の切り替えと、Volume の既定が有効であること） | 01 FR-SV-06、D-EDT-22 | FR-SV-06 |
+| Local Volume のギズモ | Local Volume の形状とブレンド距離のギズモ。Unity と同じく、Gizmos が有効なら全部の Local Volume を描き、選んだものを強調する。「Gizmos が有効なら」は、Gizmos メニューの Volume の項目（FR-SV-06。既定は有効）が有効なときと読む（D-EDT-22）。形状は実線、ブレンド距離の範囲は破線で描く。Box の範囲は、各面を Blend Distance だけ外へ出した箱で近似する | 必須 | 画像テスト | 01 FR-SV-07、作業の計画の決めたこと（FR-SV-07。D-PH-15）、D-EDT-22 | FR-SV-07 |
 | 描画モード切替とデバッグ表示 | 描画モードの切替（Shaded / Wireframe / Shaded Wireframe）と、デバッグ表示（Rendering Debugger の Material / Lighting パネルと同じ項目） | 必須 | モードごとの画像テスト。単純なシーンで画素値が解析的に決まる基準を足す: Albedo 表示は基底色（線形）と ±1/255、Normal 表示は既知の面の法線の符号化値と ±2/255、Wireframe は三角形の辺の上の画素が線色で、内側が背景色 | 01 FR-SV-08、未確認事項 U-01、未確定事項 N-23-05 の推奨（2026-11-21、利用者の決定） | FR-SV-08 |
 
 受け入れ条件が使うメッセージ（D-EDT-16。一覧は [21_通信と同期.md](21_通信と同期.md) §3.4）: 問い合わせ `QueryView`（FR-SV-01）、問い合わせ `QueryViewCamera` と `SetViewOptions.cameraSpeed`（FR-SV-03）、イベント `Picked`（FR-SV-04）、問い合わせ `QueryGizmo`（FR-SV-05）。入力を送るテストだけの命令 `InjectInput{viewId, events}`（FR-SV-03、FR-SV-05）は、`--test-mode` で起動したときだけ受け付ける。
@@ -98,6 +98,7 @@
 |---|---|---|
 | D-EDT-16 | エディタとランタイムのメッセージと起動の引数を足す（[21_通信と同期.md](21_通信と同期.md) §3.4）。この仕様書に関わるもの: イベント `Picked{viewId, guid, ctrl, shift}`（FR-SV-04）。問い合わせ `QueryViewCamera{viewId}`（位置、向き、速度）と `SetViewOptions.cameraSpeed`（FR-SV-03）。問い合わせ `QueryView{viewId}`（スワップチェーンの物理ピクセルの大きさ。FR-SV-01）。問い合わせ `QueryGizmo{viewId}`（ギズモの軸の画面上の位置。FR-SV-05）。テストだけの命令 `InjectInput{viewId, events}`（`--test-mode` で起動したときだけ受け付ける。FR-EDT-07、FR-SV-03、FR-SV-05） | 決定記録（11-22） |
 | D-EDT-17 | (3) F キーは、ランタイムがショートカットとしてエディタに返し、エディタが `FocusSelection` を送る。ほかの項目は [22_エディタ共通.md](22_エディタ共通.md)、[25_Inspector.md](25_Inspector.md) | 決定記録（11-22） |
+| D-EDT-22 | Scene View の Gizmos メニューに、Grid と Icons に加えて Volume の項目を足す（Unity の Gizmos メニューと同じく型ごとの切り替え）。「Local Volume のギズモ」（FR-SV-07）の「Gizmos が有効なら」は、この項目が有効なときと読む。既定は有効 | 決定記録（11-22） |
 
 ### 3.6 2026-11-22 の決定（作業の計画の決めたこと。D-PH-15）
 

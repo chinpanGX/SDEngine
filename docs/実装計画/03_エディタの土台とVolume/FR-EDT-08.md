@@ -55,7 +55,7 @@ public sealed class UndoStackTests
     {
         var (document, cube) = TestScenes.OneEntity();
         var stack = new UndoStack();
-        stack.Execute(SetFieldsCommand.Create(document, cube, "Transform", ("position", Vec3(1, 2, 3))));
+        stack.Execute(SetFieldsCommand.Create(document, cube, "Transform", ("localPosition", Vec3(1, 2, 3))));
         stack.Undo();
         Assert.Equal(Vec3(0, 0, 0), document.Transform(cube).Position);
         stack.Redo();
@@ -83,7 +83,7 @@ public sealed class UndoStackTests
         {
             for (var i = 1; i <= 10; ++i)
             {
-                drag.Apply(SetFieldsCommand.Create(document, cube, "Transform", ("position", Vec3(i, 0, 0))));
+                drag.Apply(SetFieldsCommand.Create(document, cube, "Transform", ("localPosition", Vec3(i, 0, 0))));
             }
             drag.Commit();
         }
@@ -107,9 +107,9 @@ public sealed class UndoStackTests
         var sink = new FakeChangeSink();          // FR-EDT-03 の送信先の偽物
         var (document, cube) = TestScenes.OneEntity(sink);
         var stack = new UndoStack();
-        stack.Execute(SetFieldsCommand.Create(document, cube, "Transform", ("position", Vec3(1, 0, 0))));
+        stack.Execute(SetFieldsCommand.Create(document, cube, "Transform", ("localPosition", Vec3(1, 0, 0))));
         stack.Undo();
-        Assert.Equal(Vec3(0, 0, 0), sink.Last<SetFields>().Field<Vec3>("position"));
+        Assert.Equal(Vec3(0, 0, 0), sink.Last<SetFields>().Field<Vec3>("localPosition"));
     }
 
     // 8. トランザクションが開いている間の Undo / Redo は何もしない

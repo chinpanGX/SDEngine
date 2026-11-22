@@ -6,7 +6,7 @@
 | 仕様書 | [26_Project](../../仕様書/エディタ/26_Project.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[26_Project](../../仕様書/エディタ/26_Project.md) §2、3.5 節）、[02_規約](../../仕様書/基盤/02_規約.md) §3.3、§3.4、D-ENG-10〜15、D-ENG-53、D-CNV-09、D-VOL-11、決定記録、規約から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[26_Project](../../仕様書/エディタ/26_Project.md) §2、3.5 節）、[02_規約](../../仕様書/基盤/02_規約.md) §3.3、§3.4、D-ENG-10〜15、D-ENG-53、D-CNV-09、D-VOL-11、決定記録（D-ENG-59。アセットの本体の形とインポータ）、規約から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -16,14 +16,14 @@
 
 ### 作るファイルとクラス（名前と役割だけ）
 
-`.meta` は YAML で、書くのはエディタだけ、読むのはエディタとランタイム（D-ENG-12、D-ENG-13）。GUID はハイフンなし、小文字の 16 進数 32 桁、サブアセットは `{"guid", "fileID"}`（D-CNV-09）。対象は Scene、VolumeProfile、Material、RenderPipelineAsset、テクスチャ、メッシュ（glTF、FBX）、VRM、`.vrma`（D-ENG-53）。`fileFormatVersion` は Unity の今の `.meta` と同じ 2。
+`.meta` は YAML で、書くのはエディタだけ、読むのはエディタとランタイム（D-ENG-12、D-ENG-13）。GUID はハイフンなし、小文字の 16 進数 32 桁、サブアセットは `{"guid", "fileID"}`（D-CNV-09。シーンや Profile の YAML の中では `{fileID: <ID>, guid: <GUID>, type: <2 か 3>}`。D-ENG-59 (A)）。対象は Scene、VolumeProfile、Material、RenderPipelineAsset、テクスチャ、メッシュ（glTF、FBX）、VRM、`.vrma`（D-ENG-53）。`fileFormatVersion` は Unity の今の `.meta` と同じ 2。
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Editor.Core | `Assets/AssetGuid.cs` | `SDEngine.Editor.Core.Assets.AssetGuid` | 128bit の GUID と 32 桁の表記の変換。エンティティの GUID とは別の表で扱う（D-CNV-07） |
-| Editor.Core | `Assets/MetaFile.cs` | `MetaFile` | `.meta` の読み書き（VYaml。D-ENG-15）。`fileFormatVersion: 2`、`guid`、インポータの欄（`TextureImporter`、`ModelImporter`（glTF、FBX、VRM）、`DefaultImporter`（JSON のアセット）。[02_規約](../../仕様書/基盤/02_規約.md)）、サブアセットの表 |
+| Editor.Core | `Assets/MetaFile.cs` | `MetaFile` | `.meta` の読み書き（VYaml。D-ENG-15）。`fileFormatVersion: 2`、`guid`、インポータの欄（`TextureImporter`、`ModelImporter`（glTF、FBX、VRM）、`DefaultImporter`（Scene）、`NativeFormatImporter`（VolumeProfile、Material、RenderPipelineAsset。`mainObjectFileID` を持つ）。D-ENG-59、[02_規約](../../仕様書/基盤/02_規約.md)）、サブアセットの表 |
 | Editor.Core | `Assets/AssetDatabase.cs` | `AssetDatabase` | `Assets/` を走査して GUID とパスの表を作る。`.meta` が無いファイルには新しい GUID で作り、GUID が重なったら後から見つけた方に振り直して Console に警告を出す。移動とリネームの API（`Move`、`Rename`）で `.meta` も一緒に動かす |
-| Editor.Core | シーンと Profile の読み込み | パスの参照を GUID に直す | パスで保存した参照（Volume の Profile、Profile の Texture のパラメータ、Mesh Renderer のメッシュとマテリアル）を、読み込むときに GUID に置き換える（D-VOL-11）。シーンの保存と読み込み（FR-EDT-09）で、シーンの `schemaVersion` の移行の 1 段に移す |
+| Editor.Core | シーンと Profile の読み込み | パスの参照を GUID に直す | パスで保存した参照（Volume の Profile、Profile の Texture のパラメータ、Mesh Renderer のメッシュとマテリアル）を、読み込むときに GUID に置き換える（D-VOL-11）。シーンの保存と読み込み（FR-EDT-09）で、参照を持つ型（Volume、Mesh Renderer、Profile のオーバーライド）の `serializedVersion` の移行の 1 段に移す（D-ENG-59 (E)） |
 | Editor.Core | `Project/ProjectViewModel.cs`（FR-PRJ-01） | リネームと移動のコマンド | `BeginRename`（F2 か右クリック > Rename で、一覧の名前をその場で編集する状態にする）、`CommitRename`（Enter）、`CancelRename`（Esc）、`MoveTo(items, folder)`（フォルダツリーか一覧のフォルダへのドロップ）。`AssetDatabase` の `Rename` と `Move` を呼ぶ。行き先に同じ名前があるときは何もせず、Console に警告を出す。Undo の対象にしない（D-EDT-18） |
 | Editor | `Project/ProjectPanel.xaml(.cs)`（FR-PRJ-01） | F2、右クリック > Rename、フォルダへのドラッグ | 上のコマンドにつなぐ |
 | Asset | `AssetGuid.h/.cpp`、`MetaFile.h/.cpp` | `SDEngine::Asset::AssetGuid`、`ReadMetaFile()` | `.meta` を rapidyaml で読む。rapidyaml の例外はこの関数の中で捕まえて `Result` で返す（D-ENG-14） |

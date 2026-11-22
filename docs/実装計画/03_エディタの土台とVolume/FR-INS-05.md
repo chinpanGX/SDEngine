@@ -6,12 +6,14 @@
 | 仕様書 | [25_Inspector](../../仕様書/エディタ/25_Inspector.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §2、S-03 の図と注）、[02_規約](../../仕様書/基盤/02_規約.md) の回転と角度の決まり、[40_検証](../../仕様書/品質/40_検証.md) §3.6（UI 自動化）、決定記録（D-EDT-16、D-EDT-17、D-TST-09）、規約から作った。FR-INS-01〜04 の Inspector と、親子関係と Transform システム（FR-ECS-02。Transform）、エディタ側のデータ保持（FR-ECS-06。Transform の手書きの窓口、D-ECS-08）の上に作る。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §2、S-03 の図と注）、[02_規約](../../仕様書/基盤/02_規約.md) の回転と角度の決まり、[40_検証](../../仕様書/品質/40_検証.md) §3.6（UI 自動化）、決定記録（D-EDT-16、D-EDT-17、D-EDT-19、D-TST-09、D-ENG-59、D-PH-20）、規約から作った。FR-INS-01〜04 の Inspector と、親子関係と Transform システム（FR-ECS-02。Transform）、エディタ側のデータ保持（FR-ECS-06。Transform の手書きの窓口、D-ECS-08）の上に作る。
 
 ### 受け入れ条件（仕様書のまま）
 
 1. Transform / Light / Camera を編集して Undo できる。
-2. UI 自動化（FlaUI）: Transform、Light、Camera、Mesh Renderer の項目が、S-03 の並びと名前で存在する（画素は判定しない。期待値は 02 の S-03 から作る）。
+2. UI 自動化（FlaUI）: Transform、Light、Camera、Mesh Renderer の項目が、S-03 の並びと名前で存在する（画素は判定しない。期待値は 02 の S-03 から作る）。Mesh Renderer の Materials の行は、「アセット参照フィールドの割り当て」（FR-INS-07）で確かめる（D-PH-20）。
+
+（2 の最後の文は D-PH-20 の文から書いた。仕様書が直ったら、その文に合わせる。）
 
 ### 作るファイルとクラス
 
@@ -23,9 +25,11 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 | Editor.Core | `Inspector/LayerMaskFieldViewModel.cs` | `LayerMaskFieldViewModel` | Camera の Volume Mask の欄。Nothing、Everything と、Layer ごとのチェック（仕様書 3.4 節の「LayerMask の選び方」）。Layer の名前は FR-INS-01 の `TagLayerDefaults` |
 | Editor.Core | `Inspector/LightIntensityUnits.cs` | `LightIntensityUnits.For(lightType)` | Light の Type ごとの Intensity の単位の表（D-EDT-17 の (6)）。Directional = lux、Point / Spot = lm（D-CNV-04 の cd を選ぶ場面は、Light の機能を作るときに足す）。`InspectorViewModelBuilder` が Light の `intensity` の行の `Unit` をこの表で差し替え、Type が変わったら付け直す。型情報の `meta.unit` には Type ごとの値を持たせない |
 | Editor | `Inspector/TransformEditor.xaml` | — | 3 行 × X / Y / Z の数値欄 |
-| Editor | Inspector の部品（FR-INS-01〜03 の XAML） | AutomationId | `Inspector.<コンポーネントの型名>.<フィールド名>`。ヘッダは `Inspector.<型名>.Header`。Transform の軸は `Inspector.Transform.position.X` のように軸名を足す |
-| テストシーン | `Tests/Scenes/inspector_basic.json` | — | FR-ECS-06 のシーンの JSON。Directional Light（Transform、Light）、Camera（Transform、Camera）、Cube（Transform、Mesh Renderer）の 3 つ（D-TST-09） |
-| UI テスト | `Tests/Editor.UiTests/Inspector/BasicComponentsTests.cs` | — | 受け入れ条件 2。FlaUI で本物の Editor.exe を `--test-scene Tests/Scenes/inspector_basic.json`（D-EDT-16）で起動し、要素（AutomationId）の存在、ラベル、並び順を確かめる。画素は見ない |
+| Editor | Inspector の部品（FR-INS-01〜03 の XAML） | AutomationId | `Inspector.<コンポーネントの型名>.<フィールド名>`。ヘッダは `Inspector.<型名>.Header`。Transform の軸は `Inspector.Transform.localPosition.X` のように軸名を足す。フィールド名は型情報の名前（Unity のシリアライズ名から `m_` を除いたもの。D-ENG-61 (7)） |
+| テストシーン | `Tests/Scenes/inspector_basic.scene` | — | FR-ECS-06 のシーンのファイル（YAML）。Directional Light（Transform、Light）、Camera（Transform、Camera）、Cube（Transform、Mesh Renderer）の 3 つ（D-TST-09） |
+| Editor | `App.xaml.cs`（変える） | `--test-scene <シーンのファイル>`、`--select <エンティティ名>` | UI テスト用の起動の引数。`--test-scene` は FR-ECS-06 のシーンのファイルを読む（D-EDT-16）。`--select` は、読んだシーンのその名前のエンティティを選んだ状態（`SelectionService.Set`）で起動する。複数は `,` で区切る（D-EDT-19）。選ぶ UI（Hierarchy の FR-HIE-01、クリック選択の FR-SV-04）は表で後ろにあるので、この要件で最初に使う UI テストのために作る |
+| UI テスト | `Tests/Editor.UiTests/Common/EditorApp.cs`（FR-EDT-04 で作ったものに足す） | `EditorApp.Launch(testScene, select)` | `--test-scene` と `--select` を付けて Editor.exe を起動する |
+| UI テスト | `Tests/Editor.UiTests/Inspector/BasicComponentsTests.cs` | — | 受け入れ条件 2。FlaUI で本物の Editor.exe を `--test-scene Tests/Scenes/inspector_basic.scene --select <エンティティ名>`（D-EDT-16、D-EDT-19）で起動し、要素（AutomationId）の存在、ラベル、並び順を確かめる。画素は見ない |
 
 **3 つのコンポーネントのフィールド**（表示名は FR-INS-02 の Nicify の規則で作る。`enabled` はヘッダの有効チェックになり、行には出ない。D-EDT-17 の (5)）:
 
@@ -37,7 +41,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 
 - Light、Camera、Mesh Renderer の Inspector は、FR-INS-03 の型情報からの自動表示で出す（手書きの Inspector を作らない）。手書きは Transform だけ（D-ECS-08 の窓口は Transform と EntityInfo）。
 - Light の Range、Spot Angle（Type で出し分ける項目。`visibleIf`、FR-INS-03）は、この要件では足さない。Light の機能を作るまとまりで足す。
-- **Mesh Renderer の Materials の行は、表で後ろの要件に依存する。** アセット参照の欄は、GUID と .meta（FR-PRJ-05）とアセット参照フィールドの割り当て（FR-INS-07）で作る（FR-INS-03 の注）。この要件の UI テストは、Mesh Renderer のヘッダの存在までを確かめ、Materials の行の確かめは FR-INS-07 のときに同じテストに足す。
+- **Mesh Renderer の Materials の行は、この要件の受け入れ条件ではない。** アセット参照の欄は GUID と .meta（FR-PRJ-05）が無いと作れないので、Materials の行の受け入れ条件はアセット参照フィールドの割り当て（FR-INS-07）に移した（D-PH-20）。この要件の UI テストは、Mesh Renderer のヘッダの存在までを確かめ、FR-INS-07 が同じテストに Materials の行を足す。
 - `Tests/Editor.UiTests/` と FlaUI は、表で先にある「Unity 風ダークテーマ」（FR-EDT-06）で作る。`RunTests.bat` に入れ、対話のデスクトップが無いときは理由付きの SKIP にする（[40_検証](../../仕様書/品質/40_検証.md) §3.2）。
 
 ### 手順
@@ -47,7 +51,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 3. `TransformEditorViewModel` と、Light、Camera を編集して Undo するテストを先に書き（下の 2、3）、実装する。
 4. `LightIntensityUnits` のテストを先に書き（下の 4）、`InspectorViewModelBuilder` につなぐ。
 5. `TransformEditor.xaml` と `LayerMaskFieldViewModel` を作り、部品に AutomationId を付ける。
-6. `Tests/Scenes/inspector_basic.json` を作り、UI テストを書く（下の 5）。
+6. `App.xaml.cs` に `--test-scene` と `--select` を足す（D-EDT-16、D-EDT-19）。`Tests/Scenes/inspector_basic.scene` を作り、UI テストを書く（下の 5）。
 7. `Tests\RunTests.bat` を回す。
 
 ### テストコード
@@ -96,13 +100,16 @@ public class BasicComponentsEditTests
 }
 
 // Tests/Editor.UiTests/Inspector/BasicComponentsTests.cs（5。受け入れ条件 2）
-// Editor.exe を --test-scene Tests/Scenes/inspector_basic.json で起動する
-public class BasicComponentsTests : IClassFixture<EditorAppFixture>
+// Editor.exe を --test-scene Tests/Scenes/inspector_basic.scene --select <エンティティ名> で起動する（D-EDT-19）
+public class BasicComponentsTests
 {
+    private const string Scene = "Tests/Scenes/inspector_basic.scene";
+
     [Fact]
     public void Inspector_shows_transform_and_light_items_in_the_S03_order()
     {
-        var inspector = this.app.SelectEntityAndGetInspector("Directional Light");
+        using var app = EditorApp.Launch(testScene: Scene, select: "Directional Light");
+        var inspector = app.Inspector();
         Assert.Equal(["Transform", "Light"], inspector.ComponentHeaders());
         Assert.Equal(["Position", "Rotation", "Scale"], inspector.RowLabels("Transform"));
         Assert.Equal(["Type", "Color", "Intensity", "Shadows"], inspector.RowLabels("Light"));
@@ -112,7 +119,8 @@ public class BasicComponentsTests : IClassFixture<EditorAppFixture>
     [Fact]
     public void Inspector_shows_camera_items_in_order()
     {
-        var inspector = this.app.SelectEntityAndGetInspector("Camera");
+        using var app = EditorApp.Launch(testScene: Scene, select: "Camera");
+        var inspector = app.Inspector();
         Assert.Equal(["Transform", "Camera"], inspector.ComponentHeaders());
         Assert.Equal(["Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask"],
                      inspector.RowLabels("Camera"));     // 見出しの行も並びに含める
@@ -121,9 +129,10 @@ public class BasicComponentsTests : IClassFixture<EditorAppFixture>
     [Fact]
     public void Inspector_shows_the_mesh_renderer_header()
     {
-        var inspector = this.app.SelectEntityAndGetInspector("Cube");
+        using var app = EditorApp.Launch(testScene: Scene, select: "Cube");
+        var inspector = app.Inspector();
         Assert.Equal(["Transform", "Mesh Renderer"], inspector.ComponentHeaders());
-        // Materials の行は、アセット参照の欄ができる FR-INS-07 で足す
+        // Materials の行は、FR-INS-07 の受け入れ条件として、そこで足す（D-PH-20）
     }
 }
 ```
@@ -135,7 +144,7 @@ public class BasicComponentsTests : IClassFixture<EditorAppFixture>
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. Transform / Light / Camera の編集と Undo | `BasicComponentsEditTests`（xUnit） | `Build/test-results.txt` の「L1 C# unit tests」の行と、`Build/test-log.txt` |
-| 2. S-03 の並びと名前（UI 自動化） | `BasicComponentsTests`（FlaUI。L2）。Mesh Renderer はヘッダまで。Materials の行は FR-INS-07 で足す | `Build/test-results.txt` の UI 自動化の行。デスクトップが無くて SKIP のときは、その理由の行 |
+| 2. S-03 の並びと名前（UI 自動化） | `BasicComponentsTests`（FlaUI。L2。`--select` で選んで起動）。Mesh Renderer はヘッダまで。Materials の行は FR-INS-07 の受け入れ条件（D-PH-20） | `Build/test-results.txt` の UI 自動化の行。デスクトップが無くて SKIP のときは、その理由の行 |
 | 既定値（FR-INS-03 の条件を 3 つの型にも） | FR-EDT-02 の `SchemaWriterTests` | `Build/test-log.txt` |
 | Light の単位の切り替え（D-EDT-17 の (6)） | `Light_intensity_unit_follows_the_light_type` | `Build/test-log.txt` |
 
@@ -148,5 +157,5 @@ public class BasicComponentsTests : IClassFixture<EditorAppFixture>
 
 1. 項目の範囲: Light は S-03 の 4 項目（Type、Color、Intensity、Shadows。Shadows の値は No Shadows / Soft Shadows。影の要件 FR-RND-04 の決めたことと仕様書に合わせた）。Camera は Unity の名前で Projection、Field of View、Clipping Planes（Near、Far）と Volume Mask。Mesh Renderer は Materials（アセット参照なので、表示は FR-PRJ-05 のあと）。ほかの項目は、それぞれの機能を作るときに足す。表示名は FR-INS-02 の Nicify の規則で作る（「Field Of View」「Near Clip Plane」）。
 2. Light の Intensity の単位は、Type ごとの単位の表（Directional = lux、Point / Spot = lm）をエディタに持って差し替える（D-EDT-17 の (6) と同じ）。
-3. UI テストのエンティティは、Editor.exe の `--test-scene <JSON>` で FR-ECS-06 の JSON を読ませて作る（D-EDT-16 と同じ）。JSON は `Tests/Scenes/` に置く（D-TST-09）。
+3. UI テストのエンティティは、Editor.exe の `--test-scene <シーンのファイル>` で FR-ECS-06 のシーンのファイルを読ませて作る（D-EDT-16 と同じ）。ファイルは `Tests/Scenes/<名前>.scene` に置く（D-ENG-59）。選ぶのは `--select <エンティティ名>`（D-EDT-19）。
 4. AutomationId は `Inspector.<コンポーネントの型名>.<フィールド名>`、ヘッダは `Inspector.<型名>.Header`。

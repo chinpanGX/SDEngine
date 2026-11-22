@@ -18,4 +18,3 @@ DXR の基盤、パストレーサ、SCGI、Lighting ウィンドウ、GI のデ
 | GI デバッグパネル | FR-DBG-11 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](13_SurfaceCacheGI/FR-DBG-11.md) | 未着手 |
 | Realtime GI の状態パネル | FR-LGT-02 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-02.md) | 未着手 |
 | Active Override の表示 | FR-LGT-03 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-03.md) | 未着手 |
-| DXR 非対応 GPU 向けフォールバック | FR-GI-08 | [描画](../仕様書/任意/描画.md) | 任意（ストレッチ）。[作業の計画](13_SurfaceCacheGI/FR-GI-08.md) | 未着手 |

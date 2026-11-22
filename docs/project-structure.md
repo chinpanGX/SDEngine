@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15） |
+| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15）（2026-11-22: シーンとアセットの本体を Unity と同じ YAML にし、テストシーンを `<名前>.scene` に、Render Pipeline Asset を `.renderpipeline` にした。型情報の生成物の書き直しの手順を書いた。D-ENG-59、D-ENG-60、D-EDT-20）（2026-11-22: シーンの YAML は Asset が読んで CPU のデータを返し、Scene がそれでワールドを作る分担を書いた。D-ENG-61） |
 | 対象 | リポジトリの土台で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [1次情報/草案/03_decisions.md](1次情報/草案/03_decisions.md) の D-ENV、D-EDT-05。[開発環境.md](開発環境.md)。計画書 §3.1（レイヤ構成） |
@@ -33,8 +33,8 @@ Runtime/
   Core/                       静的ライブラリ。ログ、メモリ、数学、Reflection、Platform（窓・入力・ファイル監視）。Result、Assert、終了の処理（TerminateHandler、FatalError）、StartThread、文字列の変換、StringHash、StandardHeaders.h（各 pch.h が読む）
   RenderHardwareInterface/    静的ライブラリ。D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR）
   RenderGraph/                静的ライブラリ。パスをどう実行するか（依存、バリア、一時リソース、GPU タイマ）
-  Asset/                      静的ライブラリ。アセットの管理（GUID と .meta、glTF・DDS・PNG・シェーダ・JSON の読み込み、ファイル監視によるホットリロード）。CPU 側のデータだけ。GPU への転送は RenderPipeline が行う
-  Scene/                      静的ライブラリ。1 つのシーン（JSON で保存する単位）の実行時の中身。ECS の world（EnTT）とコンポーネント
+  Asset/                      静的ライブラリ。アセットの管理（GUID と .meta、glTF・DDS・PNG・シェーダの読み込み、YAML（`.meta` と、Unity と同じ形のアセットの本体。D-ENG-59）の読み込み、ファイル監視によるホットリロード）。Material と Render Pipeline Asset は CPU のデータ（`LitMaterialDesc` と同じ形の構造体）を返す（D-ENG-60）。シーンの YAML も Asset が読み、CPU のデータを返す（D-ENG-61）。CPU 側のデータだけ。GPU への転送は RenderPipeline が行う
+  Scene/                      静的ライブラリ。1 つのシーン（`.scene` に Unity と同じ YAML で保存する単位。D-ENG-59）の実行時の中身。ECS の world（EnTT）とコンポーネント。Asset が読んだシーンの CPU のデータから world を作る（D-ENG-61）
   RenderPipeline/             静的ライブラリ。何を描くか（パスの並び、Volume、Renderer Feature、Surface Cache GI、ポストプロセス）。URP の RenderPipeline 相当
   EditorLink/                 静的ライブラリ。エディタとつなぐランタイム側（通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作）（D-ENG-52）
   Shaders/                    HLSL。ビルドで Build/bin/<構成>/Shaders/ にコピーし、ホットリロードはここを見張る（D-ENG-52）
@@ -43,13 +43,13 @@ Runtime/
 Editor/
   Editor/                     Editor.exe（WPF）。画面だけ。機能ごとのフォルダ（Inspector/、Project/、Console/、SceneView/、Hierarchy/、Debugger/）。Fonts/ に同梱のフォントとアイコン（D-ENG-52）
   Editor.Core/                クラスライブラリ。ViewModel、コマンド、Undo、メッセージ。機能ごとのフォルダは Editor と同じ
-    Protocol/                 メッセージの定義（protocol.json、schema.json）。Generated/ に生成した C#（D-ENG-52）
+    Protocol/                 メッセージの定義（protocol.json、schema.json）。Generated/ に生成した C#（D-ENG-52）。ビルドの後工程は Build/ に書いて L1 がここと比べ、ここは `Tools/sd.ps1 protocol` で書き直す（D-EDT-20）
 Tests/
   Runtime.Tests/              doctest の exe。ライブラリごとにフォルダを分ける
   Editor.Tests/               xUnit。フォルダはエディタの機能ごと
   Editor.UiTests/             UI 自動化（FlaUI）と、プロセスをまたぐ統合テスト（D-TST-09）
   Data/<機能>/                C++ と C# で共有するテスト用のデータ。Sponza/ は Tools/GetSponza.ps1 で取り、Git に入れない（D-TST-09）
-  Scenes/                     テストシーン（<名前>.json）（D-TST-09）
+  Scenes/                     テストシーン（<名前>.scene。Unity と同じ YAML）（D-TST-09、D-ENG-59）
   Images/                     画像の候補（<シーン名>.png）と manifest.json（D-TST-09）
   tolerances.json             画像テストの許容値（D-TST-09）
   RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
@@ -59,7 +59,7 @@ Assets/                       デモの資材（D-AST-05）。エンジンとエ
   Motions/                    モーション（.vrma）
   Environment/                背景（glTF）
   Scenes/                     デモのシーン（D-ENG-52）
-  Settings/                   Render Pipeline Asset（D-ENG-52）
+  Settings/                   Render Pipeline Asset（.renderpipeline）（D-ENG-52、D-ENG-60）
 Tools/
   sd.ps1                      よく使うコマンドの入口（build、test、editor、runtime、docs、check）
   RunEditor.bat               ビルドして、エディタを起動する
@@ -118,16 +118,16 @@ flowchart TD
 | Core | 基盤（ログ、メモリ、数学、Reflection、窓・入力・ファイル監視） | なし |
 | RenderHardwareInterface | D3D12 の薄いラッパー | Core |
 | RenderGraph | パスの依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
-| Asset | アセットの管理（GUID と .meta、読み込み、ホットリロード）。CPU 側のデータだけ | Core |
+| Asset | アセットの管理（GUID と .meta、読み込み、ホットリロード）。シーンの YAML の読み込みも持つ（D-ENG-61）。CPU 側のデータだけ | Core |
 | RenderPipeline | パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、Asset |
-| Scene | 1 つのシーンの実行時の中身。ECS の world とコンポーネント（`Volume` コンポーネントを含む） | Asset、Core |
+| Scene | 1 つのシーンの実行時の中身。ECS の world とコンポーネント（`Volume` コンポーネントを含む）。Asset が返したシーンの CPU のデータから world を作る（D-ENG-61） | Asset、Core |
 | EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作（D-ENG-52） | Scene、RenderPipeline、Core |
 | Runtime.exe | `main` と組み立て。Scene から RenderPipeline への受け渡し（のちに FR-ECS-04 のシステム） | EditorLink、Scene、RenderPipeline |
 | Editor.Core | ViewModel、コマンド、Undo、メッセージ | なし（画面に依存しない） |
 | Editor.exe | WPF の画面 | Editor.Core |
 | Tests | 対応する層のテスト | 対応する層 |
 
-- **Scene とは何か:** 1 つのシーン（JSON で保存する単位。FR-EDT-09）の実行時の中身。Unity と違い、複数シーンの同時編集、Prefab、ゲームロジック用のスクリプトは持たない（D-SCOPE-10）。
+- **Scene とは何か:** 1 つのシーン（`.scene` に Unity と同じ YAML で保存する単位。FR-EDT-09、D-ENG-59）の実行時の中身。Unity と違い、複数シーンの同時編集、Prefab、ゲームロジック用のスクリプトは持たない（D-SCOPE-10）。
 - **ECS:** コンポーネントはデータだけで、処理はシステムが持つ（D-ECS-05）。エディタでは Unity と同じ名前のコンポーネントとして見える（D-CNV-06）。
 - **Asset を Scene から分ける理由:** RenderPipeline がシェーダ、テクスチャ、メッシュを読み込むのに、Scene を参照せずに済むようにするため。Scene は、アセットを GUID で参照する。
 - **RenderPipeline は Scene を参照しない。** 計画書 §3.1 の「Scene から RenderScene のスナップショットを取り出す」の形にする。Runtime.exe が両方をつなぐ。

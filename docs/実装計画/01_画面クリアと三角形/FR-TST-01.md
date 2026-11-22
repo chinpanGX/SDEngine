@@ -6,7 +6,7 @@
 | 仕様書 | [40_検証](../../仕様書/品質/40_検証.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[40_検証](../../仕様書/品質/40_検証.md) §2 と注、§3.1〜§3.5、§3.7〜§3.9）、[development-rules](../../development-rules.md) §2.1、決定記録（D-TST-08、D-TST-09、D-TST-11、D-EDT-16、D-GI-11、D-PH-14）、[batch-files](../../rules/batch-files.md)、規約から作った。受け入れ条件が「三角形の描画」（FR-RHI-02）を使うので、このまとまりの最後（FR-RHI-02 のあと）に置く（D-TST-11）。これができると、`RunTests.bat` の L2 が SKIP でなくなり、02 からの画像テスト（FR-RHI-04、FR-RHI-06、FR-RG-01、FR-RG-04、FR-PRJ-06 など）を、それぞれの要件の中で判定できる。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[40_検証](../../仕様書/品質/40_検証.md) §2 と注、§3.1〜§3.5、§3.7〜§3.9）、[development-rules](../../development-rules.md) §2.1、決定記録（D-TST-08、D-TST-09、D-TST-11、D-EDT-16、D-GI-11、D-PH-14、D-ENG-59）、[batch-files](../../rules/batch-files.md)、規約から作った。受け入れ条件が「三角形の描画」（FR-RHI-02）を使うので、このまとまりの最後（FR-RHI-02 のあと）に置く（D-TST-11）。これができると、`RunTests.bat` の L2 が SKIP でなくなり、02 からの画像テスト（FR-RHI-04、FR-RHI-06、FR-RG-01、FR-RG-04、FR-PRJ-06 など）を、それぞれの要件の中で判定できる。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -50,7 +50,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[40_検証](../../仕
 - 決定性の検査（NFR-03）: 同じシーンを 1 回目は `--capture`（`Build/` の下）で、2 回目は `--compare <1 回目の PNG>` で描き、差が 0 かを出す。
 
 - 候補と golden は、マニフェストの `approved` で区別する（FR-TST-04。[40_検証](../../仕様書/品質/40_検証.md) §2）。承認は、すべて作り終えたあとにまとめて利用者が行う（D-PH-09）。
-- `TestScenes` は、シーンの JSON（「エディタ側のデータ保持」FR-ECS-06。03）ができたら、`Tests/Scenes/<名前>.json` を読む形に置き換える（D-TST-09）。
+- `TestScenes` は、シーンのファイル（「エディタ側のデータ保持」FR-ECS-06、「シーンの保存と読み込み」FR-EDT-09。03）ができたら、`Tests/Scenes/<名前>.scene`（Unity と同じ YAML）を読む形に置き換える（D-TST-09、D-ENG-59）。
 
 ### 手順
 
@@ -134,7 +134,7 @@ TEST_CASE("every image in Tests/Images has a manifest entry and every entry has 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. このまとまりの中の順番は、FR-TST-02 → FR-RHI-01 → FR-RHI-02 → FR-TST-01（D-PH-14、D-TST-11）。おすすめの案（2 番目に移す）は、受け入れ条件が FR-RHI-02 を使うので採らず、決定記録に従った。02 からの画像テストは、それぞれの要件の中でこの CLI で判定する。
-2. `--scene` のシーンは、Runtime.exe の中に、テストシーンの名前と描く関数の表を C++ で持つ。シーンの JSON（FR-ECS-06）ができたら、`Tests/Scenes/<名前>.json` に置き換える（D-TST-09）。
+2. `--scene` のシーンは、Runtime.exe の中に、テストシーンの名前と描く関数の表を C++ で持つ。シーンのファイル（FR-ECS-06、FR-EDT-09）ができたら、`Tests/Scenes/<名前>.scene` に置き換える（D-TST-09。拡張子と形式は D-ENG-59 で変えた）。
 3. `--scene` を受けたら、窓もスワップチェーンも作らず、描画先のテクスチャに描いて読み戻す（D-TST-08 のテストと同じ形。無人の実行でも止まらない）。
 4. 画像比較の CLI は Runtime.exe のオプション `--compare <候補>` にし、描く、読み戻す、比べるを 1 回の実行で行う（D-EDT-16）。
 5. 画像は `Tests/Images/<シーン名>.png` に置いて Git に入れる（D-TST-09）。FR-RHI-02 の候補は FR-RHI-02 の中で書き、マニフェストはこの要件で作る（D-TST-11）。

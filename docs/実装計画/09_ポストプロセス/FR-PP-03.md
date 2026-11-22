@@ -6,7 +6,7 @@
 | 仕様書 | [14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §2、D-PP-01、D-PP-04、§3.2）、[02_規約](../../仕様書/基盤/02_規約.md)（D-CNV-04）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §2、D-PP-01、D-PP-04、§3.2）、[02_規約](../../仕様書/基盤/02_規約.md)（D-CNV-04）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表、D-ENG-59 から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -25,7 +25,7 @@
 | RenderPipeline（変更） | Deferred Lighting、Toon Forward、Sky、透明、発光 | — | プリエクスポージャ: ライティングの出力に、前のフレームで求めた露出を掛ける（HDRP と同じ。D-PP-04、D-CNV-04）。Physical Camera は「固定露出と暫定トーンマップ」（FR-RND-02）の物理カメラの値を使う |
 | シェーダ | `Runtime/Shaders/`: `PostProcess/ExposureHistogram.hlsl`、`PostProcess/ExposureAdapt.hlsl`、`Common/Exposure.hlsli` | — | ヒストグラム、EV の計算、プリエクスポージャの係数 |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/ExposureTests.cpp` | — | 受け入れ条件 1〜3 |
-| テストシーン | `Tests/Scenes/test_pp_exposure.json`（D-TST-09） | — | 輝度が一様なシーン（受け入れ条件 3） |
+| テストシーン | `Tests/Scenes/test_pp_exposure.scene`（D-TST-09、D-ENG-59） | — | 輝度が一様なシーン（受け入れ条件 3） |
 
 ### 動作検証（受け入れ条件ごと）
 

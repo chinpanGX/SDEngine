@@ -4,9 +4,9 @@
 |---|---|
 | 対象 | Unity の Global / Local Volume を再現する Volume フレームワーク（`Volume`、`VolumeProfile`、`VolumeComponent`、`VolumeParameter<T>`、`VolumeManager`、`VolumeStack`）、ブレンド、Profile の保存 |
 | 状態 | 確定（未確定事項 の項目は、2026-11-21 にすべて決めた） |
-| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: パラメータ型に Vector2 を足し、Curve の補間と、Box と Sphere の大きさを書いた。D-VOL-12）（2026-11-22: Vector2 の補間を足した。D-VOL-13）（2026-11-22: テスト用ダミーオーバーライドの名前とカテゴリ、Release でも Add Override に出すことを書いた。D-PH-15） |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: パラメータ型に Vector2 を足し、Curve の補間と、Box と Sphere の大きさを書いた。D-VOL-12）（2026-11-22: Vector2 の補間を足した。D-VOL-13）（2026-11-22: テスト用ダミーオーバーライドの名前とカテゴリ、Release でも Add Override に出すことを書いた。D-PH-15）（2026-11-22: Profile のファイルを JSON から Unity と同じ YAML にし、例を書き直した。版を `serializedVersion` にした。D-ENG-59）（2026-11-22: Profile の例を YAML の細部の決定に合わせた（パラメータは `m_OverrideState` と `m_Value`、bool は 0 / 1、enum は整数、色とベクトルは `{r, g, b, a}` と `{x, y}`）。enum の表記と Color の形式の行を置き換えた。D-ENG-61） |
 | 作成日 | 2026-11-20 |
-| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../1次情報/草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-02、[決定記録](../../1次情報/決定記録.md)（D-VOL-12、D-VOL-13、D-PH-15）、作業の計画の決めたこと（[FR-VOL-03](../../実装計画/03_エディタの土台とVolume/FR-VOL-03.md)） |
+| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../1次情報/草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-02、[決定記録](../../1次情報/決定記録.md)（D-VOL-12、D-VOL-13、D-PH-15、D-ENG-59、D-ENG-61）、作業の計画の決めたこと（[FR-VOL-03](../../実装計画/03_エディタの土台とVolume/FR-VOL-03.md)） |
 
 優先順位は 03 > 06 > 01 > 02 > 00（U-06）。この仕様書は、利用者が確定した内容だけを書く。
 
@@ -16,7 +16,7 @@
 
 - Unity の Global / Local Volume を、同じクラス名・同じブレンド式で再現し、ポストプロセスなどを Volume で付け替えられるようにする（D-SCOPE-02）
 - パラメータ型一式（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2。Vector2 は D-VOL-12）
-- `Volume` コンポーネント（Global / Local、Box / Sphere。Box は center と size、Sphere は center と radius。D-VOL-12）、Default Profile、Profile の JSON 保存と読み込み
+- `Volume` コンポーネント（Global / Local、Box / Sphere。Box は center と size、Sphere は center と radius。D-VOL-12）、Default Profile、Profile の保存と読み込み（Unity と同じ YAML。D-ENG-59）
 - 効果が 0 のコンポーネントをパスごと飛ばす仕組み（D-VOL-08）
 - テスト用のダミーのオーバーライド 2 種（FR-VOL-03）
 
@@ -37,7 +37,7 @@
 | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
 | --- | --- | --- | --- | --- | --- |
 | Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere。Box は center と size（既定 1, 1, 1）、Sphere は center と radius（既定 0.5）。D-VOL-12） | 必須 | 確定: CPU テスト: Global と Local の重なり、priority（同じ priority は登録順）、weight、blendDistance（カメラの位置から測る。形状までの距離は Transform の回転と拡大も含めて測る。D-VOL-12）、override の有無、カメラの Volume Mask と Volume の Layer による絞り込み、有効チェックを外した Volume が効かないこと（誤差 ≤ 1e-5。§3.2） | 01 §5、D-VOL-01〜06、D-VOL-12、未確定事項 X-13-01、X-13-02 の推奨（2026-11-21、利用者の決定） | FR-VOL-01 |
-| Volume Profile の保存と読み込み | Profile の保存と読み込み（JSON、D-VOL-07）。拡張子は `.volumeprofile`。編集はメモリ上の Profile に入れ、ファイルに書くのは保存の操作（Ctrl+S）のとき。GUID は `.meta` だけに持ち、表記はハイフンなし、小文字の 16 進数 32 桁（§3.2） | 必須 | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07、未確定事項 X-13-05、X-25-07 の推奨（2026-11-21、利用者の決定） | FR-VOL-02 |
+| Volume Profile の保存と読み込み | Profile の保存と読み込み（D-VOL-07。形式は D-ENG-59 で JSON から Unity と同じ YAML に置き換えた。§3.1 の例）。拡張子は `.volumeprofile`。編集はメモリ上の Profile に入れ、ファイルに書くのは保存の操作（Ctrl+S）のとき。GUID は `.meta` だけに持ち、表記はハイフンなし、小文字の 16 進数 32 桁（§3.2） | 必須 | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07、未確定事項 X-13-05、X-25-07 の推奨（2026-11-21、利用者の決定）、D-ENG-59 | FR-VOL-02 |
 | テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種。名前は `DummyOverrideA` と `DummyOverrideB`、カテゴリは Post-processing（新しいカテゴリは作らない）。本物のオーバーライドを足したあとも、Release の Editor.exe でも Add Override に出し続ける | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。ViewModel テストで、Add Override の候補一覧にダミー 2 種が含まれる。追加 → 値の編集 → 保存 → 読み込みの往復で、値が完全一致する。ダミー 2 種で、D-VOL-02 の型（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2。Vector2 は D-VOL-12 で足した）をすべて使う。Add Override のメニューに出ることは、UI 自動化（FlaUI。`Tests/Editor.UiTests/`、L2。画素は比べない）で確かめる | 01 §5、D-VOL-10、未確定事項 X-13-04 の推奨（2026-11-21、利用者の決定）。UI 自動化の道具は FlaUI。作業の計画の決めたこと（FR-VOL-03。D-PH-15） | FR-VOL-03 |
 | 無効な効果のパス省略 | 効果が 0 のコンポーネント（`IsActive()` が false）は、そのパスごと飛ばす | 必須 | 確定: 該当パスが RenderGraph に入らないことを確かめる | 01 §5、D-VOL-08 | FR-VOL-04 |
 
@@ -55,7 +55,7 @@ Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspec
 | D-VOL-04 | 補間: float と Color は lerp。bool、enum、texture は t > 0 のとき置き換える | | 11-18（D-VOL-12 で Curve の補間を、D-VOL-13 で Vector2 の補間を足した） |
 | D-VOL-05 | `Volume` コンポーネント: Mode（Global / Local）、Blend Distance（Local のみ）、Weight（0〜1）、Priority、Profile。Local の形状は Box / Sphere（本家の Collider の代わり） | | 11-18（D-VOL-12 で Box と Sphere の大きさを決めた） |
 | D-VOL-06 | Default Profile（Unity 6 の Default Volume Profile 相当）を持つ | | 11-18 |
-| D-VOL-07 | Profile は JSON のアセット（下の例）。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される | Unity と同じ | 11-18 |
+| D-VOL-07 | Profile は JSON のアセット（下の例）。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される。「JSON のアセット」は D-ENG-59 で置き換えた（Unity と同じ YAML。下の例） | Unity と同じ | 11-18（形式は 11-22 に D-ENG-59 で置き換えた） |
 | D-VOL-08 | 効果が 0 のコンポーネント（`IsActive()` が false）はパスごと飛ばす | | 11-18 |
 | D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 機能の振り分け（D-EDT-11）に合わせる | 11-19 |
 | D-VOL-10 | Add Override のカテゴリは Post-processing / Lighting / Sky / Exposure。追加済みの型は灰色にする | | 11-18 |
@@ -85,27 +85,49 @@ Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspec
 4. PostProcess / GI / Sky の各パスは stack から値を読む
 ```
 
-Profile の例（D-VOL-07）:
+Profile の例（D-VOL-07 の例を、D-ENG-59 の形に書き直したもの）:
 
-```json
-{
-  "schemaVersion": 1,
-  "type": "VolumeProfile",
-  "components": [
-    { "type": "Tonemapping", "active": true,
-      "params": { "mode": { "override": true, "value": "ACES2" } } },
-    { "type": "Vignette", "active": true,
-      "params": {
-        "color":      { "override": false, "value": [0, 0, 0, 1] },
-        "center":     { "override": false, "value": [0.5, 0.5] },
-        "intensity":  { "override": true,  "value": 0.1 },
-        "smoothness": { "override": true,  "value": 0.25 },
-        "rounded":    { "override": false, "value": false } } }
-  ]
-}
+```yaml
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: VolumeProfile
+  components:
+  - {fileID: 7203148829351904262}
+  - {fileID: 1874556102948351738}
+--- !u!114 &7203148829351904262
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: Tonemapping
+  m_Active: 1
+  m_Mode:
+    m_OverrideState: 1
+    m_Value: 3
+--- !u!114 &1874556102948351738
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: Vignette
+  m_Active: 1
+  m_Color:
+    m_OverrideState: 0
+    m_Value: {r: 0, g: 0, b: 0, a: 1}
+  m_Center:
+    m_OverrideState: 0
+    m_Value: {x: 0.5, y: 0.5}
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 0.1
+  m_Smoothness:
+    m_OverrideState: 1
+    m_Value: 0.25
+  m_Rounded:
+    m_OverrideState: 0
+    m_Value: 0
 ```
 
-この JSON は例（D-VOL-07 の「下の例」）。03 の例は本体に `guid` を持つが、D-ENG-10 に従い本体には持たない（§3.2。この例では `guid` を消し、`schemaVersion` を足した）。ファイルの細目は §3.2。
+この YAML は例（D-VOL-07 の「下の例」を、D-ENG-59 で JSON から YAML に置き換えた）。形は D-ENG-59: Profile のドキュメント（主のオブジェクト。fileID は Unity と同じ 11400000）の `components` にオーバーライドの fileID を並べ、オーバーライド 1 つにつき 1 ドキュメントにする。Volume Profile もオーバーライドも Unity に無い型なので、クラス ID は 114 で、型名を `m_TypeName` に持つ。オーバーライドの fileID は型名の hash64（例の数は例で、計算した値ではない）。項目の名前は型情報の名前に `m_` を付け、先頭を大文字にする（D-ENG-59 (C)）。ただし、パラメータの中身は Unity と同じ `m_OverrideState`（オーバーライドのチェック）と `m_Value`（値）で、Profile の `components` には `m_` を付けない（D-ENG-61 (2)）。最上位の鍵は `MonoBehaviour:`（D-ENG-61 (3)）。値は Unity と同じ書き方で、bool は 0 / 1、enum は整数、色は `{r: , g: , b: , a: }`、ベクトルは `{x: , y: }` の形（D-ENG-61 (1)）。例の Tonemapping の Mode の `3` は、D-PP-03 の並び（None / Neutral / ACES / ACES 2.0 / AgX / PBR Neutral）に 0 から振ったときの ACES 2.0 で、例の値。版は、ドキュメントごとの `serializedVersion`（U-11 の `schemaVersion` を置き換えた）。03 の例は本体に `guid` を持つが、D-ENG-10 に従い本体には持たない（§3.2）。ファイルの細目は §3.2。
 
 ブレンドのコードの読み方（§3.2 の決定による）:
 
@@ -128,13 +150,13 @@ Profile の例（D-VOL-07）:
 | Default Profile の置き場所 | Render Pipeline Asset（FR-INS-09、S-10）に Default Volume Profile のフィールドを持たせる | Project Settings は作らない（D-SCOPE-13）。Unity 6 でも URP の設定側が持つ | 11-21 | 未確定事項 X-13-03 の推奨（2026-11-21、利用者の決定） |
 | Default Profile の中身 | Exposure と Tonemapping（PBR Neutral）だけを入れる | 物理単位のライト（D-CNV-04）では、露出が無いと白く飛ぶ。PBR Neutral はセルルックの色を崩しにくい（D-PP-06） | 11-21 | 未確定事項 X-13-03 の推奨（2026-11-21、利用者の決定） |
 | Profile の拡張子 | `.volumeprofile` | DX12_Engine_Plan.md §6.2 の表記に揃える | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
-| Profile の GUID の置き場所 | GUID は `.meta` だけに持ち、Profile の JSON 本体には持たない（D-VOL-07 の例の `guid` を消す）。`.meta` ができるまではパスで指す（D-VOL-11） | D-ENG-10〜13 を正とする | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
-| GUID の表記 | ハイフンなし、小文字の 16 進数 32 桁（Unity と同じ）。Profile の JSON がほかのアセットを GUID で指すときも同じ表記。D-VOL-07 の `"6f1c2a9e-..."` のハイフン区切りは例で、表記を決めたものではない | D-ENG-11（D-VOL-07 より新しい）。本文は [02_規約.md](../基盤/02_規約.md) の「GUID の表記」と [26_Project.md](../エディタ/26_Project.md) | 11-21 | 未確定事項 P-02-04、X-26-06 の推奨（2026-11-21、利用者の決定） |
+| Profile の GUID の置き場所 | GUID は `.meta` だけに持ち、Profile の本体には持たない（D-VOL-07 の例の `guid` を消す）。`.meta` ができるまではパスで指す（D-VOL-11） | D-ENG-10〜13 を正とする | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| GUID の表記 | ハイフンなし、小文字の 16 進数 32 桁（Unity と同じ）。Profile の本体がほかのアセットを GUID で指すときも同じ表記（指し方は D-ENG-59 の `{fileID, guid, type}`）。D-VOL-07 の `"6f1c2a9e-..."` のハイフン区切りは例で、表記を決めたものではない | D-ENG-11（D-VOL-07 より新しい）。本文は [02_規約.md](../基盤/02_規約.md) の「GUID の表記」と [26_Project.md](../エディタ/26_Project.md) | 11-21 | 未確定事項 P-02-04、X-26-06 の推奨（2026-11-21、利用者の決定） |
 | Profile をファイルに書く時期 | 編集はメモリ上の Profile に入れ、Profile に未保存マーク（*）を付ける。ファイルに書くのは保存の操作（Ctrl+S）のときで、シーンと一緒に、未保存のアセットもすべて書く。Undo はメモリ上の編集を戻す。終了時の保存確認（FR-EDT-09）には未保存のアセットも含める。D-VOL-07 の「別シーンにも反映される」は、保存したあとのファイルが共有されるという意味に読む | D-SCOPE-11 の「自動保存は作らない」と合う。本文は [25_Inspector.md](../エディタ/25_Inspector.md) 3.4 節 | 11-21 | 未確定事項 X-25-07 の推奨（2026-11-21、利用者の決定） |
-| enum の表記 | enum はメンバー名の文字列で保存する（例 `"ACES2"`）。表示名（「ACES 2.0」）とは分ける | D-VOL-07 の例に合う。数値より、メンバーの並び替えに強い | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
-| Color の形式 | リニアの float 4 つ `[r, g, b, a]`。HDR では 1 を超えてよい。Inspector の表示は sRGB に変換する | D-VOL-02（HDR の指定がある）。ライティングはリニアで計算する（D-CNV-03） | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| enum の表記 | enum はメンバー名の文字列で保存する（例 `"ACES2"`）。表示名（「ACES 2.0」）とは分ける。D-ENG-61 (1) で、Unity と同じ整数に置き換えた（表示名と分けることは変わらない） | D-VOL-07 の例に合う。数値より、メンバーの並び替えに強い | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| Color の形式 | リニアの float 4 つ `[r, g, b, a]`。HDR では 1 を超えてよい。Inspector の表示は sRGB に変換する。ファイルの書き方は D-ENG-61 (1) で、Unity と同じ `{r: , g: , b: , a: }` に置き換えた（リニアで 1 を超えてよいことは変わらない） | D-VOL-02（HDR の指定がある）。ライティングはリニアで計算する（D-CNV-03） | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
 | Curve の保存形式 | キーの配列 `[{ "time", "value", "inTangent", "outTangent" }]` と、前後の繰り返しの方式（`preWrap`、`postWrap`）。Unity の AnimationCurve のキーに合わせる（weighted は持たない） | D-CNV-06、D-SCOPE-02 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
-| Profile の schemaVersion | Profile の JSON の先頭に `schemaVersion`（整数）を持つ。シーン JSON と同じ扱い | U-11 の決定 3 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
+| Profile の schemaVersion | Profile の JSON の先頭に `schemaVersion`（整数）を持つ。シーン JSON と同じ扱い。D-ENG-59 で、Unity と同じドキュメントごとの `serializedVersion` に置き換えた（シーンと同じ扱いは変わらない） | U-11 の決定 3、D-ENG-59 | 11-21 | 未確定事項 X-13-05 の推奨（2026-11-21、利用者の決定） |
 
 ### 3.3 関連する決定
 
@@ -144,7 +166,9 @@ Profile の例（D-VOL-07）:
 | D-PH-04 | Volume のコアと Inspector は「PBR ライティングと影」より前に作る。早く見た目に到達するため。変更しない（2026-11-20 に確認） | 11-18 | 03 §14、未確認事項「確認済み」 |
 | Q-PLC-04 | Tag と Layer の扱い: Layer は Volume の LayerMask に使う。一覧は固定の既定値にする（Project Settings は作らない。D-SCOPE-13）。推奨案の採用（06 §3.2）。「エディタの土台」の Inspector と、Volume のコア（FR-VOL-01）がこれを使う。LayerMask は、カメラの Volume Mask として持つ（§3.2） | 11-20 | 04 §4、06 §3.2 |
 | D-DBG-05 | Volume パネルは、各 Volume の重みとブレンド後の値を示す（本文は [29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)） | 11-19 | 03 §13 |
-| D-ENG-10 | Scene と Profile は JSON。ファイル監視で Profile をホットリロードする（本文は [10_RHI.md](10_RHI.md)、[26_Project.md](../エディタ/26_Project.md)） | 11-18 | 03 §4 |
+| D-ENG-10 | Scene と Profile は JSON。ファイル監視で Profile をホットリロードする（本文は [10_RHI.md](10_RHI.md)、[26_Project.md](../エディタ/26_Project.md)）。「Scene と Profile は JSON」は D-ENG-59 で置き換えた | 11-18 | 03 §4 |
+| D-ENG-59 | アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset）を Unity と同じ YAML にする（D-ENG-10 と D-VOL-07 の「JSON」を置き換える）。Volume Profile は、Profile のドキュメント（`components` にオーバーライドの fileID の並び）と、オーバーライド 1 つにつき 1 ドキュメント。主のオブジェクトの fileID は 11400000、オーバーライドの fileID は型名の hash64。`.meta` のインポータは `NativeFormatImporter`（形の全体は [02_規約.md](../基盤/02_規約.md) §3.4） | 11-22 | 決定記録 |
+| D-ENG-61 | D-ENG-59 の YAML の細部を Unity と同じにする。値は、色が `{r: , g: , b: , a: }`、ベクトルが `{x: , y: , z: }`、bool が 0 / 1、enum が整数。オーバーライドのパラメータは `m_OverrideState` と `m_Value`（D-ENG-59 (C) の例外）。Profile の `components` には `m_` を付けない。114 のドキュメントの最上位の鍵は `MonoBehaviour:`。オーバーライドの fileID の hash64 の入力は型名の UTF-8 だけ（全体は [02_規約.md](../基盤/02_規約.md) §3.4） | 11-22 | 決定記録 |
 | D-TST-05 | `test_volume_blend`: Global と Local の重なり、priority、blendDistance（本文は [40_検証.md](../品質/40_検証.md)） | 11-18 | 03 §15 |
 | U-02 | FR-HIE-03（Volume の作成メニューを含む）、FR-SV-02、FR-PRJ-03〜05、FR-ECS-04 は、Volume のコアと Inspector のあとに作る。範囲は狭めず、要件を丸ごと移す（D-PH-08）。FR-INS-04 は Volume に依存しないので「エディタの土台」のまま（これらの本文は各仕様書） | 11-20 | 未確認事項 U-02、03 D-PH-08 |
 

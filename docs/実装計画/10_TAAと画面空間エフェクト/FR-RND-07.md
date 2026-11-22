@@ -6,7 +6,7 @@
 | 仕様書 | [12_描画](../../仕様書/描画/12_描画.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2、D-RND-01、Q-TOON-04、Q-TOON-12）、[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 の注、[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §3.3、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2、D-RND-01、Q-TOON-04、Q-TOON-12）、[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 の注、[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §3.3、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表、D-ENG-59 から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -27,7 +27,7 @@
 | RenderPipeline（変更） | Deferred Lighting | — | AO と SSR の寄与を受ける。「Toon: Receive SSAO」「Toon: Receive SSR」が false のときは、トゥーンの画素（ステンシル。Q-TOON-12）で AO を 1、SSR を 0 にする。2 つの bool は「Render Pipeline Asset の Inspector」（FR-INS-09）で作ったものを読む |
 | シェーダ | `Runtime/Shaders/ScreenSpace/`: `DepthPyramid.hlsl`、`Gtao.hlsl`、`Ssr.hlsl` | — | 各パスの式 |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/ToonScreenSpaceTests.cpp` | — | 受け入れ条件 2（AO 係数と SSR の寄与を読み戻す） |
-| テストシーン | `Tests/Scenes/test_gtao_ssr.json`（D-TST-09） | — | 受け入れ条件 1、2。床の反射と物陰がある背景にトゥーンのキャラを置いたシーン。テストシーンの一覧（FR-TST-04）に足す。細かい中身は着手時に決める |
+| テストシーン | `Tests/Scenes/test_gtao_ssr.scene`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1、2。床の反射と物陰がある背景にトゥーンのキャラを置いたシーン。テストシーンの一覧（FR-TST-04）に足す。細かい中身は着手時に決める |
 
 - 各オーバーライドの `IsActive()` を実装し、効かないときはパスを足さない（FR-VOL-04）。
 - GTAO の Async Compute への振り分けは「Async Compute へのパス振り分け」（FR-RG-08）で行う。

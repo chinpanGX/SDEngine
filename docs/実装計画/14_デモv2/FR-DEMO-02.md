@@ -6,7 +6,7 @@
 | 仕様書 | [42_デモ](../../仕様書/キャラクター/42_デモ.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[42_デモ](../../仕様書/キャラクター/42_デモ.md) §2）、[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md)、[40_検証](../../仕様書/品質/40_検証.md) §3.7、Q-TOD-07、Q-DEMO-02、D-GI-11、D-EDT-16、D-TST-11、規約から作った。
+仕様書の要件と受け入れ条件（[42_デモ](../../仕様書/キャラクター/42_デモ.md) §2）、[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md)、[40_検証](../../仕様書/品質/40_検証.md) §3.7、Q-TOD-07、Q-DEMO-02、D-GI-11、D-EDT-16、D-TST-11、D-ENG-59、規約から作った。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -21,7 +21,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| 資材 | `Assets/Scenes/demo_outdoor.json`（FR-DEMO-01 で作ったもの。変える） | — | Surface Cache Global Illumination オーバーライドを Global Volume に足し、Renderer Features の Surface Cache GI を有効にする。Temporal Smoothing をデモ用に調整する（Q-DEMO-02）。比べるときのカメラは、シーンに保存したメインカメラの位置と向き（再生しないので Orbit Camera は動かない） |
+| 資材 | `Assets/Scenes/demo_outdoor.scene`（FR-DEMO-01 で作ったもの。変える） | — | Surface Cache Global Illumination オーバーライドを Global Volume に足し、Renderer Features の Surface Cache GI を有効にする。Temporal Smoothing をデモ用に調整する（Q-DEMO-02）。比べるときのカメラは、シーンに保存したメインカメラの位置と向き（再生しないので Orbit Camera は動かない） |
 | テスト | `Tests/Runtime.Tests/Demo/DemoGiTests.cpp` | — | デモのシーンを固定のカメラ位置で、時刻 4 パターンについて、SCGI の間接光（GI だけの画像。FR-GI-04 と同じ作り方）とパストレーサの間接拡散のみの候補を比べる。静止カメラで 60 フレーム描き、時間安定性を求める。4 パターンの値を記録する（値を測る L2 なので doctest の GPU のテスト。D-TST-11） |
 | 画像 | パストレーサの正解画像（時刻 4 パターン） | — | 「リファレンス・パストレーサ」（FR-GI-02）で、大気散乱の空と太陽を光源にして（D-GI-11）、4096 spp で描き、「候補」として `Tests/Images/` に保存する（U-03-4。`Tests/Images/manifest.json`） |
 

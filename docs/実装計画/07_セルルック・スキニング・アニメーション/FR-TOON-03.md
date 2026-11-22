@@ -6,7 +6,7 @@
 | 仕様書 | [16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2）、D-TOON-02、Q-TOON-12、D-RND-01 のパス 1、8、9、13、D-RND-10（深度 `D32_FLOAT_S8X24_UINT`）、D-RG-05（RenderFeature で足したパスもグラフに入る）、D-ENG-52、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2）、D-TOON-02、Q-TOON-12、D-RND-01 のパス 1、8、9、13、D-RND-10（深度 `D32_FLOAT_S8X24_UINT`）、D-RG-05（RenderFeature で足したパスもグラフに入る）、D-ENG-52、D-ENG-59、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -24,7 +24,7 @@
 | RenderPipeline | `RenderPipeline/Toon/ToonAlpha.h/.cpp` | `SDEngine::RenderPipeline::ToonAlphaState` | alphaMode（OPAQUE / MASK / BLEND）と transparentWithZWrite、renderQueueOffsetNumber から、描くパス（9 か 13）、ブレンド、深度の書き込み、描く順を決める |
 | シェーダ | `Runtime/Shaders/MToon.hlsl`（足す） | — | MASK の alphaCutoff による破棄、BLEND の出力 |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ToonAlphaStateTests.cpp` | — | alphaMode と transparentWithZWrite の組み合わせごとの状態（描くパス、Depth Prepass に入るか、深度の書き込み、順）を CPU で確かめる |
-| テストシーン | `Tests/Scenes/test_toon.json`（足す） | — | 平面と球に、alphaMode だけを変えた MToon のマテリアル（OPAQUE、MASK、BLEND の transparentWithZWrite の有無）を付けた専用の配置を足す |
+| テストシーン | `Tests/Scenes/test_toon.scene`（足す） | — | 平面と球に、alphaMode だけを変えた MToon のマテリアル（OPAQUE、MASK、BLEND の transparentWithZWrite の有無）を付けた専用の配置を足す |
 
 - ライティングは `ClusteredLighting.hlsli`（FR-RND-03）と `Shadows.hlsli`（FR-RND-04）を共有する。トゥーンは影を受ける（Q-TOON-04）。
 - BLEND をパス 13 で描くのは、パス 9 で描くと、あとの Sky（パス 11）が半透明の物体の後ろの背景を上書きするため。

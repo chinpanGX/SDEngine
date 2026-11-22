@@ -6,7 +6,7 @@
 | 仕様書 | [17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、Q-TOD-03、Q-TOD-04、Q-TOD-07、D-TOD-03、D-TOD-04）、D-TST-09、D-EDT-16、[12_描画](../../仕様書/描画/12_描画.md)（D-RND-06）、[40_検証](../../仕様書/品質/40_検証.md) §3.8 から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、Q-TOD-03、Q-TOD-04、Q-TOD-07、D-TOD-03、D-TOD-04）、D-TST-09、D-ENG-59、D-EDT-16、[12_描画](../../仕様書/描画/12_描画.md)（D-RND-06）、[40_検証](../../仕様書/品質/40_検証.md) §3.8 から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -25,7 +25,7 @@
 | Runtime.exe（変更） | `RenderExtractSystem`（FR-ECS-04） | — | 空・影・環境光の太陽は、Lighting の Sun Source のライト（空なら最も明るい Directional Light。`ResolveSunLight`）。Time Of Day が回したライトがそれと同じなら、時刻に追従する（D-TOD-04） |
 | Scene（変更） | `Scene/Lighting/SunLight.h/.cpp` | `CheckSunSourceMismatch` | Lighting の Sun Source と Time Of Day の Sun Source が別のライトを指すときに、Console に警告を 1 回出す（D-TOD-04） |
 | Tests | `Tests/Runtime.Tests/Scene/SunLightTests.cpp`（変更） | — | 2 つが別のライトを指すときに警告が 1 回だけ出る（CPU） |
-| テストシーン | `Tests/Scenes/test_time_of_day_000.json`、`_025`、`_050`、`_075`（D-TST-09） | — | 受け入れ条件 1。`test_sky` と同じ地面とカメラに、影が見える箱を 1 つ足し、Time Of Day の時刻だけを替える。4 パターンはシーンファイルを分けて与える（ヘッドレス実行の CLI を広げない）。時刻は固定し、再生しない（Q-TOD-07） |
+| テストシーン | `Tests/Scenes/test_time_of_day_000.scene`、`_025`、`_050`、`_075`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1。`test_sky` と同じ地面とカメラに、影が見える箱を 1 つ足し、Time Of Day の時刻だけを替える。4 パターンはシーンファイルを分けて与える（ヘッドレス実行の CLI を広げない）。時刻は固定し、再生しない（Q-TOD-07） |
 
 ### 動作検証（受け入れ条件ごと）
 

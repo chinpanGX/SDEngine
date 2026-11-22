@@ -6,7 +6,7 @@
 | 仕様書 | [42_デモ](../../仕様書/キャラクター/42_デモ.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[42_デモ](../../仕様書/キャラクター/42_デモ.md) §2）、[43_資材](../../仕様書/キャラクター/43_資材.md) §3.2、[40_検証](../../仕様書/品質/40_検証.md)、D-SCOPE-09、Q-TOD-07、U-03、D-EDT-16、D-ENG-52、D-TST-09、規約から作った。
+仕様書の要件と受け入れ条件（[42_デモ](../../仕様書/キャラクター/42_デモ.md) §2）、[43_資材](../../仕様書/キャラクター/43_資材.md) §3.2、[40_検証](../../仕様書/品質/40_検証.md)、D-SCOPE-09、Q-TOD-07、U-03、D-EDT-16、D-ENG-52、D-TST-09、D-ENG-59、規約から作った。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -23,7 +23,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| 資材 | `Assets/Scenes/demo_outdoor.json`（シーンの JSON。FR-ECS-06。D-ENG-52） | — | [43_資材](../../仕様書/キャラクター/43_資材.md) §3.2 の暫定の規則で組む: キャラクターを原点、半径 4〜15 m に Forest Nature Pack、半径 25〜50 m に City Builder Bits を 6 倍、南の空を開ける、地面は単色の Lit の平面。Time Of Day、Sun Source の Directional Light、Global Volume（Exposure）、Clip Key Input を付けたキャラクター（Clips[0] アイドル、Clips[1] 歩行）、Orbit Camera を付けたメインカメラを置く。エディタで作る。テストシーン（`Tests/Scenes/` の `test_` で始まるもの。D-TST-09）とは分ける |
+| 資材 | `Assets/Scenes/demo_outdoor.scene`（シーンのファイル。Unity と同じ YAML。D-ENG-59。FR-ECS-06。D-ENG-52） | — | [43_資材](../../仕様書/キャラクター/43_資材.md) §3.2 の暫定の規則で組む: キャラクターを原点、半径 4〜15 m に Forest Nature Pack、半径 25〜50 m に City Builder Bits を 6 倍、南の空を開ける、地面は単色の Lit の平面。Time Of Day、Sun Source の Directional Light、Global Volume（Exposure）、Clip Key Input を付けたキャラクター（Clips[0] アイドル、Clips[1] 歩行）、Orbit Camera を付けたメインカメラを置く。エディタで作る。テストシーン（`Tests/Scenes/` の `test_` で始まるもの。D-TST-09）とは分ける |
 | Runtime.exe | `Runtime/Runtime/main.cpp`（変える） | — | ヘッドレスの通し再生の引数 `--play`、`--day-length <秒>`、`--fixed-delta <秒>`、`--frame-stats <path>` を足す（D-EDT-16）。フレームごとの統計（NaN と Inf の数、平均輝度、選んだボーンの Transform）を書き出す。Day Length と経過時間の値は、Q-DEMO-02 の「1 日の長さを短くしすぎない」に沿って着手時に決めて記録する |
 | RenderPipeline | `RenderPipeline/FrameStatistics.h/.cpp` | `SDEngine::RenderPipeline::FrameStatistics` | 最終出力（トーンマップ後、出力エンコードの前の線形の値）から、NaN と Inf の数と、Rec.709 の輝度の画面全体の平均を求める（GPU で集計して読み戻す） |
 | テスト | `Tests/RunTests.bat`（変える） | — | 通し再生を実行し、(a)〜(d) をまとめて判定する行を足す。(c) は測った最大値を結果に書く |
@@ -34,7 +34,7 @@
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| (a) NaN と Inf が無い | `Runtime.exe --scene Assets/Scenes/demo_outdoor.json --play --day-length <秒> --fixed-delta <秒> --frame-stats <path>` の統計で、全フレームの数が 0 | `Build/test-results.txt` の通し再生の行、統計のファイル |
+| (a) NaN と Inf が無い | `Runtime.exe --scene Assets/Scenes/demo_outdoor.scene --play --day-length <秒> --fixed-delta <秒> --frame-stats <path>` の統計で、全フレームの数が 0 | `Build/test-results.txt` の通し再生の行、統計のファイル |
 | (b) 平均輝度が 0 と 1 の間 | 同じ統計で、全フレームが 0 < L < 1 | 同上 |
 | (c) 隣のフレームとの差 ≤ 0.1 | 同じ統計で、隣り合うフレームの差の最大値が 0.1 以下。最大値を記録する | 同上と、記録した最大値 |
 | (d) ボーンの Transform が変わる | 同じ統計で、選んだボーン（Hips など）の Transform が、最初と途中のフレームで違う | 同上 |
@@ -55,4 +55,4 @@
 
 1. ヘッドレスの通し再生は、Runtime.exe に `--play`、`--day-length <秒>`、`--fixed-delta <秒>`、`--frame-stats <path>` を足して行う（D-EDT-16 で決定記録に入った）。Day Length と経過時間の値は、Q-DEMO-02 に沿って着手時に決めて記録する。
 2. (b)(c) の平均輝度は、最終出力（トーンマップ後、出力エンコードの前の線形の値）の Rec.709 の輝度の、画面全体の平均で測る。
-3. デモのシーンは `Assets/Scenes/demo_outdoor.json` に置く（置き場所は D-ENG-52）。テストシーン（`test_` で始まる）とは分ける。
+3. デモのシーンは `Assets/Scenes/demo_outdoor.scene` に置く（置き場所は D-ENG-52）。テストシーン（`test_` で始まる）とは分ける。

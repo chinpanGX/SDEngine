@@ -38,10 +38,10 @@ paths:
 | EnTT | `External/entt` | v4.0.0 | 2026-11-21 | ECS（D-ECS-02） | ヘッダだけ |
 | cgltf | `External/cgltf` | v1.15 | 2026-11-21 | glTF の読み込み | ヘッダだけ。`CGLTF_IMPLEMENTATION` を 1 か所で定義する（未設定） |
 | meshoptimizer | `External/meshoptimizer` | v1.3 | 2026-11-21 | メッシュの最適化 | `.cpp` のビルドは未設定 |
-| nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON（Scene、Profile、通信） | ヘッダだけ（`single_include`） |
+| nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON（通信のメッセージ、型情報（`protocol.json`、`schema.json`）など。Scene と Profile は D-ENG-59 で YAML にしたので使わない） | ヘッダだけ（`single_include`） |
 | Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | `.cpp` のビルドは未設定 |
 | ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | `.cpp` のビルドは未設定。新しいタグが無いので、コミットで固定した |
-| rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | `.meta`（YAML）を読む（D-ENG-14） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
+| rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
 
 - 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決めて、この表を書き換える。
 - **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す（[coding-style.md](coding-style.md) の例外の項。D-ENG-14、D-ENG-24）。
@@ -53,7 +53,7 @@ paths:
 | CommunityToolkit.Mvvm | `CommunityToolkit.Mvvm` | 8.4.2 | 2026-11-21 | `Editor.Core` | MVVM |
 | AvalonDock | `Dirkster.AvalonDock` | 5.0.2 | 2026-11-21 | `Editor` | ドッキング（D-EDT-07） |
 | AvalonDock の MVVM 連携 | `Dirkster.AvalonDock.Mvvm.CommunityToolkit` | 5.0.2 | 2026-11-21 | `Editor` | AvalonDock と CommunityToolkit.Mvvm の連携 |
-| VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | `.meta`（YAML）の読み書き（D-ENG-15） |
+| VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | YAML の読み書き: `.meta`（D-ENG-15）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
 
 ## 入れる予定

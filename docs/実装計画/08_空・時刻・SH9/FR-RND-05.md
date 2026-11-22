@@ -6,7 +6,7 @@
 | 仕様書 | [12_描画](../../仕様書/描画/12_描画.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2、D-RND-03、D-RND-06、D-RND-10、Q-TOD-03）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表、D-TOD-04、D-ENG-52、D-TST-09、[coding-style](../../rules/coding-style.md)、[cpp-runtime](../../rules/cpp-runtime.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2、D-RND-03、D-RND-06、D-RND-10、Q-TOD-03）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表、D-TOD-04、D-ENG-52、D-TST-09、D-ENG-59、D-TST-12、[coding-style](../../rules/coding-style.md)、[cpp-runtime](../../rules/cpp-runtime.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -36,7 +36,7 @@
 | Tests | `Tests/Runtime.Tests/RenderPipeline/AtmosphereReference.h/.cpp` | `IntegrateSkyRadianceReference`、`ProjectSh9Reference` | 大気散乱と SH9 の CPU 参照実装（テストの期待値。ランタイムには入れない） |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/Sh9Tests.cpp`、`BoxProjectionTests.cpp`、`SkyRadianceTests.cpp` | — | 受け入れ条件 2〜4（GPU で求めて読み戻す doctest の GPU のテスト。D-TST-11） |
 | Tests | `Tests/Runtime.Tests/Scene/SunLightTests.cpp` | — | 最も明るい Directional Light が選ばれる（CPU） |
-| テストシーン | `Tests/Scenes/test_sky_60.json`、`test_sky_15.json`、`test_sky_2.json`（D-TST-09） | — | 受け入れ条件 1。水平な地面の平面、地平線と天頂が入るカメラ、Directional Light、Global Volume（Physically Based Sky と固定露出）。太陽高度 60°、15°、2° をシーンファイルを分けて与える（ヘッドレス実行の CLI を広げない） |
+| テストシーン | `Tests/Scenes/test_sky_60.scene`、`test_sky_15.scene`、`test_sky_2.scene`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1。水平な地面の平面、地平線と天頂が入るカメラ、Directional Light、Global Volume（Physically Based Sky と固定露出）。太陽高度 60°、15°、2° をシーンファイルを分けて与える（ヘッドレス実行の CLI を広げない） |
 
 - Volume の置き場所は D-ENG-52 の (2)（`VolumeParameter` などは RenderPipeline、`Volume` コンポーネントは Scene）。
 - 環境キューブの解像度も、論文の値の LUT と合わせて測った誤差を記録して決める（受け入れ条件 4）。
@@ -51,6 +51,7 @@
 | 4. 空の輝度（暫定 16 方向 ≤ 2%） | `SkyRadianceTests`: 16 方向の輝度を CPU 参照実装と比べ、測った値と LUT の解像度をログに出す | `Build/test-log.txt` の測定値。[実装で確定すること](../../仕様書/実装で確定すること.md) への記録 |
 | （関連）太陽にするライト | `SunLightTests`（doctest） | `Build/test-log.txt` の doctest の結果 |
 | （関連）ホワイトファーネス | 「Deferred 描画の骨格」（FR-RND-01）の `test_furnace` を、DFG LUT とマルチスキャッタリング補償がそろった状態で判定し直す（[12_描画](../../仕様書/描画/12_描画.md) の FR-RND-01） | `Build/test-results.txt` |
+| （D-TST-12）前のテストシーンの候補画像 | 扱い (2)（切れない）: IBL のスタブ（FR-RND-01）を本物の IBL と DFG LUT に、トゥーンの定数の環境光（FR-TOON-02）を SH9 に替えるので、06 の `test_furnace`、`test_clustered_lights`、`test_shadows` と、07 の `test_toon`、`test_skinning_pose`、`test_animation_pose`（ほかに環境光を受ける前のテストシーンがあれば同じ）の候補は、未承認（`approved: false`）のものに限って作り直してよい。作り直したら、変更履歴（40_検証 §3.9）に要件 ID、シーン名、理由を書く。承認済みの golden は書き換えない | 変更履歴の行、`Tests/Images/manifest.json` |
 | （規約）Debug Layer 0（NFR-02）、毎フレームのヒープ確保 0（NFR-11） | `RunTests.bat` | `Build/test-results.txt` |
 
 ### 先に要るもの

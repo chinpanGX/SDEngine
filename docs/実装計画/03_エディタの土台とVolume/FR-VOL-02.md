@@ -6,7 +6,7 @@
 | 仕様書 | [13_Volume](../../仕様書/描画/13_Volume.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[13_Volume](../../仕様書/描画/13_Volume.md) §2、§3.2）、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) 3.4 節、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md)、決定記録、規約から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[13_Volume](../../仕様書/描画/13_Volume.md) §2、§3.2）、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) 3.4 節、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md)、決定記録（D-ENG-59。Profile は Unity と同じ YAML。D-ENG-61。YAML の細部）、規約から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -19,9 +19,9 @@ Profile のファイルを書くのはエディタだけ（D-EDT-03、[21_通信
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Editor.Core | `Assets/VolumeProfileDocument.cs` | `SDEngine.Editor.Core.Assets.VolumeProfileDocument` | メモリ上の Profile。コンポーネントは型の名前とパラメータ（override と値）の汎用の入れ物で持ち、型情報で検証する（D-ECS-08 と同じ考え方）。型情報に無いコンポーネントとパラメータは保持し、保存のときに書き戻す。編集で未保存マーク（*）を付け、編集は Undo のコマンドで行う（FR-EDT-08） |
-| Editor.Core | `Assets/VolumeProfileSerializer.cs` | `VolumeProfileSerializer` | `.volumeprofile` の JSON の読み書き。`schemaVersion`、`type`、`components`。enum はメンバー名の文字列、Color はリニアの float 4 つ、Vector2 は float 2 つ、Curve はキーの配列と `preWrap` / `postWrap`（§3.2）。float は往復で値が変わらない書き方にする |
+| Editor.Core | `Assets/VolumeProfileSerializer.cs` | `VolumeProfileSerializer` | `.volumeprofile` の YAML の読み書き（VYaml。D-ENG-15、D-ENG-59）。外枠は `%YAML 1.1`、`%TAG !u! tag:unity3d.com,2011:`、1 オブジェクト 1 ドキュメントの `--- !u!<クラス ID> &<fileID>`（(A)）。Profile のドキュメント（114、`&11400000`、型名は `m_TypeName`、`components`（`m_` を付けない）にオーバーライドの `{fileID: <ID>}` の並び）と、オーバーライド 1 つにつき 1 ドキュメント（114、fileID は型名の UTF-8 の hash64、型名は `m_TypeName`）にする（(D)、D-ENG-61 (2)、(5)）。114 の最上位の鍵は `MonoBehaviour:`（D-ENG-61 (3)）。項目の名前は型情報の名前の `m_` 付き（(C)）。パラメータは `m_OverrideState` と `m_Value` の組（D-ENG-61 (2)）。値は bool が 0 / 1、enum が整数、Color が `{r: , g: , b: , a: }`、Vector2 が `{x: , y: }`（D-ENG-61 (1)）。fileID は符号付きの 64 bit 整数（D-ENG-61 (5)）。版はドキュメントごとの `serializedVersion`（(E)）。例は [13_Volume](../../仕様書/描画/13_Volume.md) §3.1。Curve の書き方は下の「確認したいこと」。float は往復で値が変わらない書き方にする |
 | Editor.Core | `Assets/DirtyAssetTracker.cs` | `DirtyAssetTracker` | 未保存のアセットの一覧。保存のコマンドで、未保存の Profile をすべて書く。コマンドは File メニュー（FR-EDT-05）の Save につなぐ。Ctrl+S のキーは Unity 互換のショートカット（FR-EDT-07）でつなぐ |
-| RenderPipeline | `Volume/VolumeProfileLoader.h/.cpp` | `LoadVolumeProfile()` | JSON（nlohmann/json）から `VolumeProfile` を作る。失敗は `Result` で返す。ここではファイルから読む |
+| RenderPipeline | `Volume/VolumeProfileLoader.h/.cpp` | `LoadVolumeProfile()` | YAML（rapidyaml。D-ENG-14、D-ENG-59）から `VolumeProfile` を作る。失敗は `Result` で返す（rapidyaml の例外はこの関数の中で捕まえる）。ここではファイルから読む。接続中は `SyncDoc` の中の同じ YAML の文字列から作る（D-ENG-59 (E)。FR-EDT-14 でつなぐ） |
 | Editor.Tests | `Assets/VolumeProfileSerializerTests.cs` | xUnit | 往復の完全一致。型情報に無いコンポーネントとパラメータが書き戻される |
 | Runtime.Tests | `RenderPipeline/VolumeProfileLoaderTests.cpp` | doctest | エディタと同じ見本ファイル（`Tests/Data/Volume/`。D-TST-09）を読み、値が一致する |
 
@@ -44,3 +44,18 @@ Profile のファイルを書くのはエディタだけ（D-EDT-03、[21_通信
 
 1. Texture のパラメータの値: D-VOL-11 と同じく、FR-PRJ-05 まではファイルのパスで持ち、FR-PRJ-05 で GUID に替える。
 2. 型情報に無いコンポーネントやパラメータ: シーンと同じく（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) の型情報の節）、保持して保存のときに書き戻す。
+3. ファイルの形: D-ENG-59 で JSON（`schemaVersion`、`type`、`components`）から Unity と同じ YAML（上の表）に変えた。`.meta` のインポータは `NativeFormatImporter`（`mainObjectFileID: 11400000`。D-ENG-59。`.meta` は FR-PRJ-05 で作る）。
+
+### 確認したいこと
+
+- Curve の値の書き方。13_Volume §3.2 の JSON の形（キーの配列 `[{ "time", "value", "inTangent", "outTangent" }]` と `preWrap`、`postWrap`）を YAML でどう書くか（Unity の AnimationCurve は `m_Curve` の下にキーを並べ、`m_PreInfinity`、`m_PostInfinity` を持つ）が、D-ENG-61 で決まっていない。
+
+### 決めたこと（2026-11-22。D-ENG-61）
+
+- パラメータは Unity と同じ `m_OverrideState` と `m_Value`。`components` には `m_` を付けない。114 の最上位の鍵は `MonoBehaviour:`。
+- 値は Unity と同じ書き方（bool は 0 / 1、enum は整数、Color は `{r, g, b, a}`、Vector2 は `{x, y}`）。13_Volume §3.2 の「enum の表記」と「Color の形式」の書き方は、D-ENG-61 で置き換えた。
+- オーバーライドの fileID は型名の UTF-8 の hash64 で、符号付きの 64 bit 整数で書く。
+
+### 実装で確かめること
+
+- VYaml と rapidyaml が、Unity のタグ（`%TAG`、`!u!`）とアンカー（`&<fileID>`）を読み書きできるか（FR-ECS-06 で確かめた結果を使う）。

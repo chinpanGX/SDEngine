@@ -6,7 +6,7 @@
 | 仕様書 | [17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2 とその注、§4 の S-16）、D-ANIM-01、D-ANIM-04、Q-ANIM-02〜04、Q-ANIM-06、FR-ECS-07、D-ECS-09（「再生中だけ」のシステム）、D-EDT-14、D-TST-09、[coding-style](../../rules/coding-style.md)、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2 とその注、§4 の S-16）、D-ANIM-01、D-ANIM-04、Q-ANIM-02〜04、Q-ANIM-06、FR-ECS-07、D-ECS-09（「再生中だけ」のシステム）、D-EDT-14、D-TST-09、D-ENG-59、[coding-style](../../rules/coding-style.md)、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -26,7 +26,7 @@
 | テスト | `Tests/Runtime.Tests/Scene/ClipSamplerTests.cpp` | — | 受け入れ条件 (1)、(3) |
 | テスト | `Tests/Runtime.Tests/Scene/HumanoidRetargetTests.cpp` | — | 受け入れ条件 (2)。腰の高さはテストの中でファイルから計算する |
 | テスト | `Tests/Editor.Tests/Inspector/AnimatorInspectorViewModelTests.cs` | — | Clips の「+」「−」と既定値。再生位置が Inspector に出ないこと |
-| テストシーン | `Tests/Scenes/test_animation_pose.json` | — | 同梱のモデルに歩行を当てた Animator。`--animation-time 0.5` で歩行の t = 0.5 秒の姿勢を描く |
+| テストシーン | `Tests/Scenes/test_animation_pose.scene` | — | 同梱のモデルに歩行を当てた Animator。`--animation-time 0.5` で歩行の t = 0.5 秒の姿勢を描く |
 
 - 範囲の外の Current Clip の扱いと、再生中のクリップの切り替えは「再生中のクリップの切り替え」（FR-ANIM-04。「再生中の操作」で作る）で作る。
 - 補間は位置が線形、回転が球面線形（Q-ANIM-02）。

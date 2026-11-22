@@ -61,10 +61,10 @@ TEST_CASE("dragging the move gizmo with Ctrl moves the position by a multiple of
 {
     GizmoTestHarness harness;                 // ImGui の文脈を作り、合成したマウスとキーの入力でフレームを回す
     harness.SetSnap({.move = 0.25f, .rotate = 15.0f, .scale = 0.1f});
-    harness.SetTransform({.position = {0.1f, 0.0f, 0.0f}});   // 始めの値は倍数でなくてよい
+    harness.SetTransform({.local_position = {0.1f, 0.0f, 0.0f}});   // 始めの値は倍数でなくてよい
     harness.DragAxis(GizmoAxis::X, /*pixels=*/37, /*ctrl=*/true);   // 刻みの倍数にならない量だけ動かす
 
-    const float moved = harness.GetTransform().position.x - 0.1f;   // GizmoEnd の値 − GizmoBegin の値
+    const float moved = harness.GetTransform().local_position.x - 0.1f;   // GizmoEnd の値 − GizmoBegin の値
     CHECK(std::abs(moved / 0.25f - std::round(moved / 0.25f)) < 1e-5f);
     CHECK(moved != 0.0f);
 }

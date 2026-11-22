@@ -6,7 +6,7 @@
 | 仕様書 | [15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §2）、D-ENG-04、D-ENV-01、D-GI-01、D-ENG-52、D-TST-09、D-TST-11、[40_検証](../../仕様書/品質/40_検証.md) §3.7、[cpp-runtime](../../rules/cpp-runtime.md)、規約から作った。
+仕様書の要件と受け入れ条件（[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §2）、D-ENG-04、D-ENV-01、D-GI-01、D-ENG-52、D-TST-09、D-ENG-59、D-TST-11、[40_検証](../../仕様書/品質/40_検証.md) §3.7、[cpp-runtime](../../rules/cpp-runtime.md)、規約から作った。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -26,7 +26,7 @@
 | シェーダ | `Runtime/Shaders/Raytracing/RayTracedShadow.hlsl` | `CSMain` | 影のマスクのコンピュート |
 | テスト | `Tests/Runtime.Tests/Common/ReferenceRaycaster.h/.cpp` | `SDEngine::Tests::ComputeShadowMask()` | CPU の総当たりのレイキャスト（全三角形と交差を調べる）。受け入れ条件 1 の比較先 |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/RayTracedShadowTests.cpp` | — | 受け入れ条件 1、2 |
-| テスト | `Tests/Scenes/test_rt_shadow.json`（D-TST-09） | — | 地面の平面の上に、箱と球を 1 つずつ置き、Directional Light を斜めから当てる。テストシーンの一覧（FR-TST-04）に足す |
+| テスト | `Tests/Scenes/test_rt_shadow.scene`（D-TST-09、D-ENG-59） | — | 地面の平面の上に、箱と球を 1 つずつ置き、Directional Light を斜めから当てる。テストシーンの一覧（FR-TST-04）に足す |
 
 - [40_検証](../../仕様書/品質/40_検証.md) §3.7 の許容値の表（`Tests/tolerances.json`）に、受け入れ条件 1 の行を足す（仕様書の指示。変更履歴にも書く）。
 
@@ -50,4 +50,4 @@
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. RT の影のマスクは、検証と SCGI のトレースの土台として作る。Deferred Lighting の影は CSM（D-RND-05）のままにする。
-2. 遮蔽物が既知のテストシーンは `test_rt_shadow`（`Tests/Scenes/test_rt_shadow.json`）。地面の平面の上に箱と球を 1 つずつ置き、Directional Light を斜めから当てる。FR-TST-04 の「機能を足すたびにテストシーンを足す」に従う。
+2. 遮蔽物が既知のテストシーンは `test_rt_shadow`（`Tests/Scenes/test_rt_shadow.scene`）。地面の平面の上に箱と球を 1 つずつ置き、Directional Light を斜めから当てる。FR-TST-04 の「機能を足すたびにテストシーンを足す」に従う。

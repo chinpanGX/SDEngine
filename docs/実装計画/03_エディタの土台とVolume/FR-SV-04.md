@@ -6,7 +6,7 @@
 | 仕様書 | [23_SceneView](../../仕様書/エディタ/23_SceneView.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、S-05、前後の関係の注）、Q-PLC-01（ピッキングと同じ GPU の読み戻し、1 フレーム遅れてよい）、U-04（GUID と EnTT の entity の対応表）、U-12（ランタイムが止まっている間はピッキングを無効にする）、D-SCOPE-11（矩形選択は作らない）、D-RND-10 の (3)（ID バッファは `R32_UINT`、0 は無し、Editor Overlay の前、RenderPipeline、エディタで表示しているときだけ）、D-EDT-16（イベント `Picked{viewId, guid, ctrl, shift}`）、D-TST-10、D-ENG-52、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節（`PickAt` の問い合わせ、期限 1 秒）から作った。選択の入れ物は `SelectionService`（FR-INS-01 で作る最小の形。FR-EDT-10 が広げる。D-PH-17）、描くものは FR-ECS-04 の `RenderScene`、アイコンは FR-SV-02 の `IconRenderer`、読み戻しは FR-RHI-01 の `ReadbackBuffer`（どれも表で前にある）。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、S-05、前後の関係の注）、Q-PLC-01（ピッキングと同じ GPU の読み戻し、1 フレーム遅れてよい）、U-04（GUID と EnTT の entity の対応表）、U-12（ランタイムが止まっている間はピッキングを無効にする）、D-SCOPE-11（矩形選択は作らない）、D-RND-10 の (3)（ID バッファは `R32_UINT`、0 は無し、Editor Overlay の前、RenderPipeline、エディタで表示しているときだけ）、D-EDT-16（イベント `Picked{viewId, guid, ctrl, shift}`）、D-TST-10、D-ENG-52、D-ENG-59（テストシーンのファイル）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節（`PickAt` の問い合わせ、期限 1 秒）から作った。選択の入れ物は `SelectionService`（FR-INS-01 で作る最小の形。FR-EDT-10 が広げる。D-PH-17）、描くものは FR-ECS-04 の `RenderScene`、アイコンは FR-SV-02 の `IconRenderer`、読み戻しは FR-RHI-01 の `ReadbackBuffer`（どれも表で前にある）。
 
 ビューポート内の表示（FR-SV-02）が表で前にあるので、アイコンをクリックで選ぶ部分もこの要件で作る（仕様書の前後の関係の注）。
 
@@ -94,7 +94,7 @@ public void CtrlOrShiftClickAddsAndRemoves(bool ctrl, bool shift)
 public void ClickOnNothingWithoutModifiersClearsTheSelection() { /* Picked{guid = null} → 選択は空 */ }
 
 // 4. Tests/Editor.UiTests/SceneView/PickingIntegrationTests.cs（受け入れ条件 1。GPU。D-TST-10）
-//    シーンの JSON（FR-EDT-09）で Cube 2 つ（FR-PLC-03）と Light 1 つを置き、カメラを固定する。
+//    シーンのファイル（YAML。FR-EDT-09）で Cube 2 つ（FR-PLC-03）と Light 1 つを置き、カメラを固定する。
 //    --test-mode で起動し、それぞれが写る画素とライトのアイコンの画素を InjectInput の左クリック（Ctrl あり / なし）で押す
 //    → 届いた Picked の guid、ctrl、shift が期待どおり。何も無い画素は guid が null。PickAt でも同じ GUID が返る。
 ```

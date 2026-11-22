@@ -6,7 +6,7 @@
 | 仕様書 | [24_Hierarchy](../../仕様書/エディタ/24_Hierarchy.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../仕様書/エディタ/24_Hierarchy.md) §2、S-04 の Rename / Duplicate / Delete）、U-04（エディタが GUID を発番する。削除しても再利用せず、Undo で同じ ID を戻す）、Q-EDT-12（テキストは確定で 1 回、複数選択の削除は 1 回）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) のメッセージの一覧（`DestroyEntity` は子孫も消える、`Batch` は 1 つの `seq`）、D-ENG-52 から作った。Undo は FR-EDT-08、選択は `SelectionService`（FR-INS-01 で作る最小の形。FR-EDT-10 が広げる。D-PH-17）、行は FR-HIE-01、メニューは FR-EDT-05 のもの（どれも表で前にある）。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[24_Hierarchy](../../仕様書/エディタ/24_Hierarchy.md) §2、S-04 の Rename / Duplicate / Delete）、U-04（エディタが GUID を発番する。削除しても再利用せず、Undo で同じ ID を戻す）、Q-EDT-12（テキストは確定で 1 回、複数選択の削除は 1 回）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) のメッセージの一覧（`DestroyEntity` は子孫も消える、`Batch` は 1 つの `seq`）、D-ENG-52、D-ENG-59（シーンのファイル。テストの比較に使う）から作った。Undo は FR-EDT-08、選択は `SelectionService`（FR-INS-01 で作る最小の形。FR-EDT-10 が広げる。D-PH-17）、行は FR-HIE-01、メニューは FR-EDT-05 のもの（どれも表で前にある）。
 
 F2・Ctrl+D・Delete のキーは「Unity 互換のショートカット」（FR-EDT-07。表で後にある）が `ShortcutMap` で `HierarchyCommands` につなぐ。この要件では、Edit メニュー、右クリックのメニュー、行のダブルクリックからの道筋を作る。
 
@@ -79,12 +79,12 @@ public sealed class RenameDuplicateDeleteTests
     public void UndoOfDeleteRestoresTheSameIdsAtTheSamePlace()  // 4
     {
         var (document, ids) = TestScenes.Tree("Root(A,B(B1),C)");
-        var before = SceneJson.Write(document);
+        var before = SceneYaml.Write(document);
         var stack = new UndoStack();
         stack.Execute(DeleteEntitiesCommand.Create(document, [ids["B"]]));
         Assert.False(document.Contains(ids["B1"]));
         stack.Undo();
-        Assert.Equal(before, SceneJson.Write(document));   // GUID、親、並び、コンポーネントまで同じ
+        Assert.Equal(before, SceneYaml.Write(document));   // GUID、親、並び、コンポーネントまで同じ
     }
 
     [Fact]

@@ -4,9 +4,9 @@
 |---|---|
 | 対象 | Lighting ウィンドウ（FR-LGT-01〜03）、Game View（FR-GV-01） |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: Lighting ウィンドウの作る順番の書き方を直した。Lighting と Time Of Day の Sun Source の関係を書いた。D-TOD-04。Environment Intensity と Reflection Intensity の意味を書いた。D-RND-10）（2026-11-22: Active Override の「どの Volume から来たか」の並べ方と、Edit in Inspector が選ぶ Volume を書いた。D-PH-15） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: Lighting ウィンドウの作る順番の書き方を直した。Lighting と Time Of Day の Sun Source の関係を書いた。D-TOD-04。Environment Intensity と Reflection Intensity の意味を書いた。D-RND-10）（2026-11-22: Active Override の「どの Volume から来たか」の並べ方と、Edit in Inspector が選ぶ Volume を書いた。D-PH-15）（2026-11-22: Environment の値の置き場所を、シーンの RenderSettings（クラス ID 104）のドキュメントにした。D-ENG-61） |
 | 作成日 | 2026-11-20 |
-| 出典 | 草案 01 §17（FR-LGT、FR-GV）、02 S-12、S-13、03（D-GI-09、D-GI-10、D-SCOPE-04 ほか）、04 と 06 §3.3（Q-VP-04、Q-VP-05、Q-DBG-05）、未確認事項 U-01、U-03、U-09、[決定記録](../../1次情報/決定記録.md)（D-TOD-04、D-RND-10、D-PH-15）、作業の計画の決めたこと（[FR-LGT-03](../../実装計画/13_SurfaceCacheGI/FR-LGT-03.md)）。優先順位は 03 > 06 > 01 > 02 > 00。2026-11-21 に、利用者が未確定事項の推奨（notes B の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
+| 出典 | 草案 01 §17（FR-LGT、FR-GV）、02 S-12、S-13、03（D-GI-09、D-GI-10、D-SCOPE-04 ほか）、04 と 06 §3.3（Q-VP-04、Q-VP-05、Q-DBG-05）、未確認事項 U-01、U-03、U-09、[決定記録](../../1次情報/決定記録.md)（D-TOD-04、D-RND-10、D-PH-15、D-ENG-61）、作業の計画の決めたこと（[FR-LGT-03](../../実装計画/13_SurfaceCacheGI/FR-LGT-03.md)）。優先順位は 03 > 06 > 01 > 02 > 00。2026-11-21 に、利用者が未確定事項の推奨（notes B の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
 
 ## 1. 目的と範囲
 
@@ -45,6 +45,7 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 - Lighting ウィンドウの Environment（FR-LGT-01）は、大気散乱の空と環境光（FR-RND-05）のあとに作る。Environment の項目は、空と環境光、Time Of Day で使う。FR-LGT-02、03 は、Surface Cache GI のあとに作る。Surface Cache の中身は [15_SurfaceCacheGI](../描画/15_SurfaceCacheGI.md)。
 - Sun Source の関係（D-TOD-04）: 空と環境光は、Lighting ウィンドウの Sun Source のライトを使う。Time Of Day（S-16）は、自分の Sun Source のライトを回す。2 つが別のライトを指すときは、Console に警告を 1 回出す。Sun Source が空のときは、シーンで最も明るい Directional Light を使う（本文は [17_アニメーションと時刻](../キャラクター/17_アニメーションと時刻.md)）。
 - Environment Intensity は SH9 の拡散の倍率、Reflection Intensity は鏡面の IBL と Reflection Probe の倍率。既定はどちらも 1（Unity と同じ。D-RND-10。本文は [12_描画](../描画/12_描画.md)）。
+- Environment の値（Sky の種類、Sun Source、Environment Intensity、Reflection Intensity）は、Unity と同じく、シーンのファイルの RenderSettings（クラス ID 104）のドキュメントに持つ（D-ENG-61 (6)。ファイルの形は [02_規約.md](../基盤/02_規約.md) §3.4）。
 
 ## 3. 決定事項
 
@@ -93,6 +94,7 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 
 | 項目 | 決定 | 出典 |
 |---|---|---|
+| Environment の置き場所（FR-LGT-01） | Environment の値は、シーンの RenderSettings（クラス ID 104）のドキュメントに持つ（Unity と同じ） | D-ENG-61 (6)（決定記録（11-22）。利用者の回答（2026-11-22）:「おすすめで」） |
 | Active Override の並べ方と Edit in Inspector（FR-LGT-03） | 「どの Volume から来たか」は、影響の係数が 0 より大きく、SCGI のオーバーライドを持つ Volume を、適用する順に名前で並べる。Edit in Inspector は、最後に適用した Volume を選ぶ。値は、Volume デバッグパネル（FR-DBG-06）と同じ購読（`DebugSubscribe` / `DebugValues`）で、メインカメラと Surface Cache Global Illumination を選んで受ける（D-EDT-16 と同じ） | D-PH-15（決定記録（11-22））、作業の計画の決めたこと（FR-LGT-03）。利用者の指示（2026-11-22）:「これからはすべておすすめどおりで決めて、ループしてほしい」 |
 
 ## 4. 画面

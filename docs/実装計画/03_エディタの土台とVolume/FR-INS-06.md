@@ -6,7 +6,7 @@
 | 仕様書 | [25_Inspector](../../仕様書/エディタ/25_Inspector.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §2、3.4 節、S-02）、[13_Volume](../../仕様書/描画/13_Volume.md)、決定記録、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §2、3.4 節、S-02）、[13_Volume](../../仕様書/描画/13_Volume.md)、決定記録（D-EDT-19。UI テストの選択）、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -27,7 +27,7 @@
 | Editor | `Inspector/Volume/VolumeEditorView.xaml`、`AddOverridePopup.xaml` | WPF のビュー | S-02 の並び。UI 自動化のための AutomationId を付ける |
 | Editor.Tests | `Inspector/VolumeEditorViewModelTests.cs`、`Inspector/AddOverrideViewModelTests.cs` | xUnit | 受け入れ条件 1、2。オーバーライドの型は、型情報の見本（FR-INS-02 の `SchemaFixtures` と同じ形）で与える |
 | RenderPipeline | `Volume/Overrides/DummyOverrideA.h/.cpp`（最小の形。D-PH-17） | `DummyOverrideA`（`VolumeComponent` の派生） | 受け入れ条件 3 の行ごとの override チェックを確かめるための、C++ に登録されたオーバーライド。自己登録のマクロで登録し（D-EDT-09）、Float と Bool のパラメータを 1 つずつ持つ。すぐ後ろのテスト用ダミーオーバーライド（FR-VOL-03）が、`DummyOverrideB` を足して 9 型すべてに広げる |
-| Editor.UiTests | `VolumeInspectorUiTests.cs` | xUnit ＋ FlaUI | 受け入れ条件 3 |
+| Editor.UiTests | `VolumeInspectorUiTests.cs` | xUnit ＋ FlaUI | 受け入れ条件 3。Global Volume を持つテストシーン（`Tests/Scenes/<名前>.scene`。D-ENG-59）を `--test-scene` で読み、`--select <Global Volume のエンティティ名>`（D-EDT-19。FR-INS-05 で作る）で選んだ状態で起動する |
 
 - 既にある Profile を欄に割り当てること（ドラッグ＆ドロップと選択リスト）はアセット参照フィールドの割り当て（FR-INS-07）、Texture の欄の画面からの編集は FR-INS-07、Curve の画面からの編集は Color Curves 用カーブエディタ（FR-INS-10）で足す。
 
@@ -37,7 +37,7 @@
 |---|---|---|
 | 1. 往復で差分がない | ViewModel を通して Mode、Weight、Priority とオーバーライドを編集し、保存（Volume Profile の保存と読み込み、FR-VOL-02）して読み込み直し、完全一致 | `Build/test-log.txt` の xUnit の結果 |
 | 2. Add Override の絞り込み、分類、無効フラグ | `AddOverrideViewModelTests`: 型情報の見本のオーバーライドで、検索文字で候補が絞られる、カテゴリごとに分かれる、追加済みの型の無効フラグが立つ | 同上 |
-| 3. S-02 の要素と IsEnabled | UI 自動化で Global Volume を選び、Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェックの要素を確かめ、チェックを外した行の値の要素が IsEnabled = false | `Build/test-log.txt` の UI 自動化の結果 |
+| 3. S-02 の要素と IsEnabled | UI 自動化で Global Volume を `--select` で選んで起動し（D-EDT-19）、Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェックの要素を確かめ、チェックを外した行の値の要素が IsEnabled = false | `Build/test-log.txt` の UI 自動化の結果 |
 | （補助）New / Clone のパスと (?) | `ProfileFileNamer` のパス（シーンが保存済み、未保存、Clone）と、表に無い型の (?) が無効 | xUnit の結果 |
 
 ### 先に要るもの

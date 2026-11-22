@@ -6,7 +6,7 @@
 | 仕様書 | [17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2。N-17-06）、§4 の S-01（再生ボタンの右の `Time Scale [1]`）、§2 の注記（時刻は 1 フレームに（経過時間 × Time Scale）/ Day Length だけ進む）、D-EDT-16（`SetTimeScale{timeScale}`）、D-ENG-52、規約から作った。FR-ECS-03 の `SystemContext`、FR-TIME-01 の `PlayController` と `PlaybackViewModel`、FR-EDT-05 の `IPlaybackControls` の上に作る。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2。N-17-06）、§4 の S-01（再生ボタンの右の `Time Scale [1]`）、§2 の注記（時刻は 1 フレームに（経過時間 × Time Scale）/ Day Length だけ進む）、D-EDT-16（`SetTimeScale{timeScale}`）、D-ENG-52、決定記録（D-ENG-59）、規約から作った。FR-ECS-03 の `SystemContext`、FR-TIME-01 の `PlayController` と `PlaybackViewModel`、FR-EDT-05 の `IPlaybackControls` の上に作る。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -60,11 +60,11 @@ TEST_CASE("running N frames with a fixed delta gives the same result every time"
     constexpr float FIXED_DELTA = 1.0f / 60.0f;
     const auto run = [&]
     {
-        TestWorld world(ReadSharedTestData("Scenes/ecs06_three_levels.scene.json"));
+        TestWorld world(ReadSharedTestData("Scenes/ecs06_three_levels.scene"));
         world.SetTimeScale(1.5f);
         world.Play();
         world.RunFrames(FRAME_COUNT, FIXED_DELTA);  // 再生中だけ動くテスト用のシステムが、経過時間で位置を動かす
-        return SDEngine::Scene::WriteSceneJson(world.GetScene());
+        return SDEngine::Scene::WriteSceneYaml(world.GetScene());
     };
     CHECK(run() == run());  // 文字列（float は 9 桁）が完全に一致する
 }

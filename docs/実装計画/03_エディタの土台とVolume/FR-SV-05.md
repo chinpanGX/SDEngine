@@ -67,7 +67,7 @@ public void DisconnectDuringDragRestoresBeginValuesAndAddsNoUndo() { /* Begin �
 [Fact]
 public void CancelRestoresBeginValuesAddsNoUndoAndSendsThemBack()  // 4
 {
-    // Begin → Update(3, 0, 0) → Cancel → 値は開始のまま、UndoCount = 0、SetFields の position が開始の値
+    // Begin → Update(3, 0, 0) → Cancel → 値は開始のまま、UndoCount = 0、SetFields の localPosition が開始の値
 }
 ```
 
