@@ -5,6 +5,7 @@
 #include "Core/Assert.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Internal.h"
+#include "RenderHardwareInterface/MemoryAllocator.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -26,19 +27,25 @@ namespace SDEngine::RenderHardwareInterface
         desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
         desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 
-        const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
         D3D12_CLEAR_VALUE clear_value = {};
         clear_value.Format = desc.Format;
         std::ranges::copy(clear_color, clear_value.Color);
         constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_RENDER_TARGET;
-        Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-        const HRESULT hr = device.GetD3D12Device()->CreateCommittedResource(
-            &heap, D3D12_HEAP_FLAG_NONE, &desc, INITIAL_STATE, &clear_value, IID_PPV_ARGS(&resource));
-        if (FAILED(hr))
+        auto created = device.GetMemoryAllocator().CreateResource(
+            desc, D3D12_HEAP_TYPE_DEFAULT, static_cast<uint32_t>(INITIAL_STATE), &clear_value);
+        if (!created)
         {
-            return std::unexpected(hr);
+            return std::unexpected(created.error());
         }
-        return WrapRenderTarget(device, std::move(resource), format, static_cast<uint32_t>(INITIAL_STATE));
+        Microsoft::WRL::ComPtr<ID3D12Resource> resource(created->GetResource());
+        auto texture = WrapRenderTarget(device, std::move(resource), format, static_cast<uint32_t>(INITIAL_STATE));
+        if (!texture)
+        {
+            return texture;
+        }
+        // 確保は、リソースを使い終えるまで持つ。
+        (*texture)->allocation = std::move(*created);
+        return texture;
     }
 
     Result<std::unique_ptr<Texture>> Texture::WrapRenderTarget(Device& device,

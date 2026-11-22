@@ -7,6 +7,7 @@
 ## 決まり
 
 - Codex を呼ぶときは、いつも `pwsh -NoProfile -File C:\Work\SDEngine\Tools\codex.ps1 <impl|fix|review> -Id <ID> -WorkTree <worktree> ...` を **`run_in_background` で**実行し、終わりの知らせを待つ（10 分を超えることがある）。待つあいだは何もしない（ターンを終えてよい。知らせが次のメッセージで届く）。モデルと推論の強さはスクリプトが決める（`-Model`、`-Effort` は付けない）。
+- **サブエージェント（代わりの実装者、代わりのレビュー役、動作検証）は、`run_in_background` を使わずに前面で起こし、結果を受け取ってから次へ進む。** サブエージェントのあなたがターンを終えると、それが進める役への返事になる。途中の状態（「途中」「返事待ち」）で返さない。
 - **読むのは、報告だけ。** `codex.ps1` の出力、サブエージェントの返事、`<worktree>\Build\test-results.txt`。Codex の `.log`、`test-log.txt` の全文、コードの差分、作業の計画、まとまりのファイルは読まない（必要なら `grep` で該当行だけ）。
 - **状態の書き換え:** `pwsh -NoProfile -File C:\Work\SDEngine\docs\tools\Set-PlanStatus.ps1 -Root <worktree> -Id <ID> -Status <状態> [-Note <補足に足す文>]`。
 - git は `git -C <worktree>` で行う。ブランチを切り替えない。`main` に触らない。`git push` をしない。

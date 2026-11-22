@@ -69,7 +69,29 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="PipelineState.cpp" />
+    <ClCompile Include="PipelineCache.cpp" />
+    <ClInclude Include="PipelineCache.h" />
     <ClInclude Include="PipelineState.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Fence.cpp" />
+    <ClInclude Include="Fence.h" />
+    <ClCompile Include="MemoryAllocator.cpp" />
+    <ClInclude Include="MemoryAllocator.h" />
+    <ClCompile Include="CommandAllocatorPool.cpp" />
+    <ClInclude Include="CommandAllocatorPool.h" />
+    <ClInclude Include="RingAllocator.h" />
+    <ClCompile Include="UploadRingBuffer.cpp" />
+    <ClInclude Include="UploadRingBuffer.h" />
+    <ClCompile Include="FrameResources.cpp" />
+    <ClInclude Include="FrameResources.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- D3D12 Memory Allocator（GPU メモリの確保。D-ENG-09）。外部のコードなので、警告は見ない -->
+    <ClCompile Include="..\..\External\D3D12MemoryAllocator\src\D3D12MemAlloc.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

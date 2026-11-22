@@ -12,7 +12,6 @@
 
 struct ID3D12Device;
 struct ID3D12CommandQueue;
-struct ID3D12Fence;
 struct ID3D12InfoQueue1;
 struct IDXGIFactory6;
 struct IDXGIAdapter1;
@@ -20,6 +19,8 @@ struct IDXGIAdapter1;
 namespace SDEngine::RenderHardwareInterface
 {
     class CommandList;
+    class Fence;
+    class MemoryAllocator;
 
     struct DeviceDesc
     {
@@ -40,6 +41,9 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] ID3D12Device* GetD3D12Device() const noexcept;
         [[nodiscard]] ID3D12CommandQueue* GetDirectQueue() const noexcept;
         [[nodiscard]] IDXGIFactory6* GetFactory() const noexcept;
+        // GPU の完了を測る時間軸は、キューごとに 1 つ。WaitForIdle とフレームが同じものを使う。
+        [[nodiscard]] Fence& GetFence() noexcept;
+        [[nodiscard]] MemoryAllocator& GetMemoryAllocator() noexcept;
 
         // 画像のマニフェストに書く GPU の名前とドライバの版（40_検証 §3.4）。GPU かドライバが違うと golden が古い。
         // ドライバの版は取れなければ "unknown"。
@@ -62,13 +66,13 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
         Microsoft::WRL::ComPtr<ID3D12Device> device;
         Microsoft::WRL::ComPtr<ID3D12CommandQueue> direct_queue;
-        Microsoft::WRL::ComPtr<ID3D12Fence> fence;
+        // device より後ろに置く。確保を壊してから device を壊すため。
+        std::unique_ptr<MemoryAllocator> memory_allocator;
+        std::unique_ptr<Fence> fence;
         Microsoft::WRL::ComPtr<ID3D12InfoQueue1> info_queue;
         std::string adapter_name;
         std::string driver_version;
         uint32_t debug_callback_cookie = 0;
-        uint64_t fence_value = 0;
-        void* fence_event = nullptr;
 
       public:
         // Debug Layer のコールバック（.cpp の関数）が数えるので公開する。

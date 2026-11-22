@@ -37,6 +37,8 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="RenderPipeline.cpp" />
+    <ClCompile Include="ShaderHotReload.cpp" />
+    <ClInclude Include="ShaderHotReload.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderPipeline.h" />
   </ItemGroup>

@@ -23,6 +23,9 @@ namespace SDEngine
         std::optional<std::string> scene;
         std::optional<std::filesystem::path> capture_path;
         std::optional<std::filesystem::path> compare_path;
+        // シェーダを読み、見張るフォルダ（D-ENG-57）。無ければ、元のフォルダ Runtime/Shaders/、それも無ければ exe
+        // の隣の Shaders/。
+        std::optional<std::filesystem::path> shader_dir;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
         // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。

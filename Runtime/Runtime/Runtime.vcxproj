@@ -34,6 +34,8 @@
   <Import Project="..\..\Cpp.Common.props" />
   <ItemDefinitionGroup>
     <ClCompile>
+      <!-- ホットリロードが見張る元のシェーダのフォルダ（D-ENG-57）。無ければ exe の隣の Shaders/ を読む -->
+      <PreprocessorDefinitions>SDENGINE_SHADER_SOURCE_DIR="$(SDRoot.Replace('\','/'))Runtime/Shaders";%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
   </ItemDefinitionGroup>
