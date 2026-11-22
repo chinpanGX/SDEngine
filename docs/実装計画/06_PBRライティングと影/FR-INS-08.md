@@ -23,7 +23,7 @@ UI 自動化（FlaUI）: S-09 の要素が、この仕様書の S-09 の並び�
 | Editor.Core | `Commands/SetMaterialPropertyCommand.cs` | `SetMaterialPropertyCommand` | 1 つの Material の 1 つ以上のプロパティを前の値から新しい値へ変える。Undo できる（FR-EDT-08）。スライダーのドラッグは `UndoTransaction` で 1 回にまとめる（D-EDT-10） |
 | Editor.Core | Inspector の切り替え（FR-INS-01 の Inspector の入口に足す） | — | Project で Material（`.mat`）を選んだとき（FR-EDT-10 の選択の共有）と、Mesh Renderer の Materials の欄から開いたときに、同じ `LitMaterialInspectorViewModel` を出す |
 | Editor | `Inspector/Material/LitMaterialInspectorView.xaml` | — | S-09 の並びの画面。AutomationId は `Inspector.Material.<行の名前>`（例: `Inspector.Material.SurfaceType`）。Threshold の行も AutomationId を付ける（UI 自動化の対象からは外す） |
-| EditorLink | `Runtime/EditorLink/` のメッセージの適用（足す） | — | Material の変更を受け、`MaterialCache`（FR-RND-01）の `LitMaterialGpu` を作り直す（D-ENG-52）。受け方は「確認したいこと」の 1 |
+| EditorLink | `Runtime/EditorLink/` のメッセージの適用（足す） | — | Material の変更を受け、`MaterialCache`（FR-RND-01）の `LitMaterialGpu` を作り直す（D-ENG-52）。受けるのは `DocPatch` と `DocSet`（決めたこと 3） |
 | テストデータ | `Tests/Data/Inspector/Floor_Lit.mat`、`.meta` | — | UI テストで Project から選ぶ Material（S-09 の図と同じ名前と値）。`.meta` は `NativeFormatImporter`（D-ENG-59）。アセットの新規作成（FR-PRJ-04）はこのあとに作るので、テストではファイルを置いて使う（D-TST-09） |
 | テスト | `Tests/Editor.Tests/Assets/MaterialSerializerTests.cs` | — | 往復の完全一致（メモリ上の値と、書いたファイルのバイト列）。知らないプロパティの書き戻し。FR-RND-01 の `Tests/Data/Material/known_lit.mat` を読み、C++ の `MaterialLoaderTests` と同じ値になる |
 | テスト | `Tests/Editor.Tests/Inspector/LitMaterialInspectorViewModelTests.cs` | — | 行の並び、Alpha Clipping で Threshold の行が出ること、値の変更で Undo に 1 つ積まれ、未保存マークが付き、Undo で戻ること |
@@ -39,7 +39,7 @@ UI 自動化（FlaUI）: S-09 の要素が、この仕様書の S-09 の並び�
 2. `LitMaterialProperties` と `SetMaterialPropertyCommand` を作る。
 3. `LitMaterialInspectorViewModel` を作る。テストを先に書く（下の 2）。
 4. `LitMaterialInspectorView.xaml` を作り、Project での選択と Mesh Renderer の Materials の欄から開けるようにする。
-5. ランタイムへの変更の送り方（確認したいことの 1 で決めたもの）を足し、`MaterialCache` の作り直しを EditorLink に足す。
+5. ランタイムへの変更の送り方（決めたこと 3 の `DocPatch` と `DocSet`）を足し、`MaterialCache` の作り直しを EditorLink に足す。
 6. `Tests/Data/Inspector/Floor_Lit.mat` と `.meta` を置き、UI テストを書く（下の 3）。
 
 ### テストコード
@@ -120,12 +120,12 @@ public void S09_elements_exist_in_order_with_their_names()
 - S-09 のヘッダ（`Floor_Lit (Material)`）と Shader の行を、UI 自動化の「要素」に数えるか（Volume の Inspector（FR-INS-06）の UI テストと同じ数え方にそろえる）。
 - URP の Lit のプロパティの既定値（`_Smoothness` 0.5、`_BumpScale` 1、`_OcclusionStrength` 1 など）を、Unity のファイルで確かめる。
 
-### 確認したいこと
-
-1. 接続中に Material の編集をランタイムへ送る方法。21_通信と同期 は Material をドキュメント（シーン、VolumeProfile、Material）の 1 つとし、全体送りの `SyncDoc` に YAML を入れると書くが、1 つの値を変えたときの差分の命令（`SetFields` はエンティティのコンポーネント用）が決まっていない。Volume Profile の編集（FR-INS-06）の送り方とそろえるはずだが、03 の作業の計画にも書かれていない。
-2. S-09 の Shader の行の選択肢。図はドロップダウン（`[Lit v]`）だが、Lit の Inspector の中でシェーダを MToon などに切り替えられるようにするか（切り替えたら MToon の Inspector（S-11）に替わるか）、Lit だけを出して変えられないようにするかが決まっていない。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 照らし合わせるのは、仕様書 §4 の S-09。受け入れ条件の文を「この仕様書の S-09」に直す（FR-INS-09 の書き方と同じ。仕様書は直してある）。
 2. Alpha Clipping が有効のときだけ Threshold の行を出す（`visibleIf`。URP と同じ）。図に無い要素なので、UI 自動化の対象から外す。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 決まっていた（根拠: 21_通信と同期 §3.4 はメッセージの一覧を notes C §3 の一覧から始めると書き、その「ドキュメントの命令」に `DocSet` と `DocPatch` がある。D-ENG-59 (E)）: Material の 1 つの値の変更は `DocPatch{guid, path, value}` で送る（`path` は `SetFields` と同じ `a.b` の経路。例: `m_SavedProperties.m_Floats._Metallic`）。丸ごと置き換えるとき（Undo で複数の値が戻るときなど）は `DocSet{guid, kind, body}` で送り、`body` はファイルと同じ YAML の文字列にする（D-ENG-59 (E) の「ランタイムが読む形を 1 つにする」）。全体送りは今までどおり `SyncDoc`。Volume Profile の編集（FR-INS-06）も同じ命令で送る。
+4. 自己解決（D-PH-31）: Shader の行はドロップダウンにし、選択肢は内蔵のシェーダと Inspector の対応表（`MaterialInspectorRegistry`。シェーダの固定 GUID から Inspector の ViewModel を作る関数を引く）から作る。この要件で登録するのは Lit だけなので、選択肢は Lit の 1 つになる。MToon の Inspector（S-11）を作る要件で MToon を登録すると、選んだときに `m_Shader` を変える Undo できるコマンドを積み、Inspector を MToon のものに替える（`m_SavedProperties` は Unity と同じく消さずに残す）。理由: 対応表に 1 行足すだけでシェーダを増やせ、Lit の Inspector のコードを変えずに済む。

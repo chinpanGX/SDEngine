@@ -16,7 +16,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Scene | `Scene/Camera.h`（足す） | `SDEngine::Scene::Camera` | FR-INS-05 で作った Camera に、絞り N、シャッター速度 t [s]、ISO S の 3 つのフィールドを足す。型情報の名前は Unity の Physical Camera のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)。「実装で確かめること」）。既定値は「確認したいこと」の 1。Exposure のオーバーライド（FR-PP-03）ができたら、その Physical Camera モードに移す |
+| Scene | `Scene/Camera.h`（足す） | `SDEngine::Scene::Camera` | FR-INS-05 で作った Camera に、絞り N、シャッター速度 t [s]、ISO S の 3 つのフィールドを足す。型情報の名前は Unity の Physical Camera のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)。「実装で確かめること」）。既定値は f/16、1/200 s、ISO 200（決めたこと 4）。Exposure のオーバーライド（FR-PP-03）ができたら、その Physical Camera モードに移す |
 | RenderPipeline | `RenderPipeline/RenderScene.h`（足す） | `RenderCamera::aperture`、`shutter_speed`、`iso` | `RenderExtractSystem`（FR-ECS-04）が Camera から写す |
 | RenderPipeline | `RenderPipeline/Exposure.h/.cpp` | `SDEngine::RenderPipeline::ComputeEv100(aperture, shutter_speed, iso)`、`ComputeExposureFromEv100(ev100)` | EV100 = log2(N² / t × 100 / S)、露出係数 = 1 / (1.2 × 2^EV100)（HDRP と Frostbite の式）。`float` で、HLSL と同じ順で計算する |
 | RenderPipeline | `RenderPipeline/Passes/TonemapPass.h/.cpp` | `SDEngine::RenderPipeline::AddTonemapPass()` | パス表（D-RND-01）の 15「Post Process」の位置に置く暫定のパス。Scene Color（HDR）に固定露出を掛け、PBR Neutral で変換して出力（`R8G8B8A8_UNORM_SRGB` の描画先）に書く。露出はこのパスで掛け、プリエクスポージャは FR-PP-03 で入れる。「PP パイプラインの骨格と基本トーンマップ」（FR-PP-01）ができたら、その Tonemapping に置き換える（D-PP-06） |
@@ -114,11 +114,12 @@ TEST_CASE("PBR Neutral on the GPU matches the Khronos sample within 2/255")
 - Camera の 3 つのフィールドの型情報の名前。D-ENG-61 (7)（Unity のシリアライズ名から `m_` を除く）に従い、Unity の Camera の Physical Camera の絞り、シャッター速度、ISO のシリアライズ名を Unity のファイルで確かめて付ける。
 - `log2` と `exp2` の GPU と CPU の差で、相対誤差 1e-5 に入るか。入らないときは、許容値を変えずに、式の順（`exp2(-ev100)` の形など）を CPU と GPU でそろえる。
 
-### 確認したいこと
-
-1. Camera に足す絞り・シャッター速度・ISO の既定値。仕様書（12_描画、25_Inspector）は項目と式だけで、既定値が無い（Unity の Physical Camera の既定は f/16、1/200 s、ISO 200 だが、決定は無い）。既定値で前のテストシーンの明るさが決まる。
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. Exposure のオーバーライド（FR-PP-03）ができるまでは、Camera コンポーネントに絞り・シャッター速度・ISO を持たせる。EV100 = log2(N² / t × 100 / S)、露出係数 = 1 / (1.2 × 2^EV100)（HDRP と Frostbite の式）。FR-PP-03 で Exposure の Physical Camera モードに移す。
 2. 露出は暫定のトーンマップのパスで掛ける。プリエクスポージャは FR-PP-03 で入れる。
 3. 比べる参照は、KhronosGroup/ToneMapping のサンプルの式を、取得した日付とコミットを記録して CPU に写す。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+4. 自己解決（D-PH-31）: 既定値は Unity の Physical Camera の既定と同じ、絞り f/16、シャッター速度 1/200 s（0.005）、ISO 200（EV100 ≈ 14.6。晴れた日の屋外の明るさ）。値は `Scene::Camera` のフィールドの初期値の 1 か所に置き、型情報の既定値もそこから作る。放射輝度 1 の一様な環境で描く `test_furnace` のように、この既定では暗くなりすぎるテストシーンは、シーンのカメラに EV100 0 になる値（f/1、1 s、ISO 100）を書く。ほかの前のテストシーンの明るさは、作り直した候補（D-TST-12 の (2)）を最後の人の確認で見て決める。理由: Unity と同じ値で分かりやすく、変えるときも初期値 1 か所と候補の作り直しで済む。
