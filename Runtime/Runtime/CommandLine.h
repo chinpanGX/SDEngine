@@ -30,6 +30,20 @@ namespace SDEngine
         std::string emit_protocol_directory;
         // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。
         std::optional<EditorLink::Endpoint> editor_endpoint;
+        // GPU に描かない（D3D12 のデバイスもウィンドウも作らない。統合テスト用。D-TST-10）。--editor と一緒に使う。
+        bool null_render = false;
+        // エディタが起動のときに渡す乱数のトークン（128 bit の 16 進 32 桁）。Hello
+        // で返す。開発用の入口（--no-spawn）では エディタも "dev" を使うので、無いときは "dev"（X-03）。
+        std::string session = "dev";
+        // エディタのプロセス ID。このプロセスが終わったら、ランタイムも終わる（孤児の対策。21_通信と同期 3.4 節）。
+        std::optional<uint32_t> editor_pid;
+        // つなげなかったとき、最長この秒数のあいだ 100 ミリ秒おきに再試行する。0 は再試行しない。
+        uint32_t connect_retry_seconds = 0;
+        // --null-render のとき、RuntimeReady を送る前に待つミリ秒（テスト用。エディタの Connecting の表示を、UI
+        // 自動化が 取りこぼさないようにする）。
+        uint32_t init_delay_ms = 0;
+        // 付けると、切断でも HelloReject でも終わらずに待つ（開発用。D-ENV-03、X-03）。
+        bool no_exit_on_disconnect = false;
     };
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。

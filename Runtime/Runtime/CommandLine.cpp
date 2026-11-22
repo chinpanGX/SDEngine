@@ -32,9 +32,18 @@ namespace SDEngine
             {
                 options.gpu_validation = true;
             }
+            else if (argument == "--null-render")
+            {
+                options.null_render = true;
+            }
+            else if (argument == "--no-exit-on-disconnect")
+            {
+                options.no_exit_on_disconnect = true;
+            }
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
                      argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
-                     argument == "--editor")
+                     argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
+                     argument == "--connect-retry" || argument == "--init-delay-ms")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -70,6 +79,35 @@ namespace SDEngine
                 {
                     options.emit_protocol_directory = std::string(*value);
                 }
+                else if (argument == "--session")
+                {
+                    if (value->empty())
+                    {
+                        return std::unexpected("--session の値が空");
+                    }
+                    options.session = std::string(*value);
+                }
+                else if (argument == "--editor-pid" || argument == "--connect-retry" || argument == "--init-delay-ms")
+                {
+                    uint32_t number = 0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), number);
+                    if (error != std::errc() || end != value->data() + value->size())
+                    {
+                        return std::unexpected(std::format("{} の値が数でない: {}", argument, *value));
+                    }
+                    if (argument == "--editor-pid")
+                    {
+                        options.editor_pid = number;
+                    }
+                    else if (argument == "--connect-retry")
+                    {
+                        options.connect_retry_seconds = number;
+                    }
+                    else
+                    {
+                        options.init_delay_ms = number;
+                    }
+                }
                 else
                 {
                     options.editor_endpoint = EditorLink::ParseEndpoint(*value);
@@ -92,6 +130,10 @@ namespace SDEngine
         if (options.capture_path && options.compare_path)
         {
             return std::unexpected("--capture と --compare は一緒に使えない");
+        }
+        if (options.null_render && !options.editor_endpoint)
+        {
+            return std::unexpected("--null-render は --editor と一緒に使う");
         }
         return options;
     }

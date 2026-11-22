@@ -2,6 +2,7 @@
 #include "EditorLink/EditorSession.h"
 
 #include <charconv>
+#include <thread>
 
 #include "Core/Guid.h"
 #include "Core/Log.h"
@@ -81,9 +82,46 @@ namespace SDEngine::EditorLink
         return std::unique_ptr<EditorSession>(new EditorSession(std::move(*connection)));
     }
 
+    Result<std::unique_ptr<EditorSession>> EditorSession::ConnectWithRetry(const Endpoint& endpoint,
+                                                                           std::chrono::milliseconds retry_for,
+                                                                           std::chrono::milliseconds interval,
+                                                                           TcpConnectionLimits limits)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + retry_for;
+        while (true)
+        {
+            auto session = Connect(endpoint, limits);
+            if (session || std::chrono::steady_clock::now() + interval > deadline)
+            {
+                return session;
+            }
+            std::this_thread::sleep_for(interval);
+        }
+    }
+
     Result<void, SendError> EditorSession::Send(const Envelope& envelope)
     {
         return this->connection->Send(envelope.ToJson());
+    }
+
+    Result<void, SendError> EditorSession::SendHello(const Hello& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendInitProgress(const InitProgress& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendRuntimeReady(const RuntimeReady& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    void EditorSession::SetExitOnReject(bool value)
+    {
+        this->exit_on_reject = value;
     }
 
     uint32_t EditorSession::ProcessReceived(const std::function<void(const Envelope&)>& handler)
@@ -249,9 +287,13 @@ namespace SDEngine::EditorLink
         {
             LogError("[EditorLink] エディタに接続を断られた（HelloReject の本文を読めない）");
         }
-        // 断られたあとは、つなぎ直さない。後片付けをして終わるよう、main に頼む。
+        // 断られたあとは、つなぎ直さない。後片付けをして終わるよう、main に頼む（--no-exit-on-disconnect
+        // のときは頼まない）。
         this->connection->Abort();
-        this->exit_request = HELLO_REJECT_EXIT_CODE;
+        if (this->exit_on_reject)
+        {
+            this->exit_request = HELLO_REJECT_EXIT_CODE;
+        }
     }
 
     std::optional<int32_t> EditorSession::GetExitRequest() const

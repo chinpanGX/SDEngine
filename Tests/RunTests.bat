@@ -161,8 +161,11 @@ rem ---- L2 UI automation (FlaUI starts the real Editor.exe, D-TST-09). Tests wi
 if not "!UI_BUILD_OK!"=="1" goto :skipui
 >> "%LOG%" echo ===== L2 UI automation =====
 if exist "%BUILD%\TestResults\editor-uitests.trx" del "%BUILD%\TestResults\editor-uitests.trx"
+rem Measured values (for the final human check, FR-EDT-13): the tests append to measurements.txt, copied to the log below.
+if exist "%BUILD%\TestResults\measurements.txt" del "%BUILD%\TestResults\measurements.txt"
 dotnet test "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% --no-build -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-uitests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
 set "UI_TEST_RC=!ERRORLEVEL!"
+if exist "%BUILD%\TestResults\measurements.txt" type "%BUILD%\TestResults\measurements.txt" >> "%LOG%"
 set "UI_SUMMARY=%BUILD%\TestResults\editor-uitests-summary.txt"
 if exist "!UI_SUMMARY!" del "!UI_SUMMARY!"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.TrxSummary.ps1" -TrxPath "%BUILD%\TestResults\editor-uitests.trx" -TestExitCode !UI_TEST_RC! -Label "L2 UI automation (FlaUI)" -AllowAllSkipped > "!UI_SUMMARY!" 2>> "%LOG%"

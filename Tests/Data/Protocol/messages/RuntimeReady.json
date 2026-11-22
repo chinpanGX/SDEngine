@@ -1,0 +1,10 @@
+{
+  "kind": "evt",
+  "type": "RuntimeReady",
+  "body": {
+    "adapter": "Test Adapter",
+    "dxrTier": "1.1",
+    "debugLayer": true,
+    "agilitySdk": "1.616.1"
+  }
+}

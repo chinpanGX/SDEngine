@@ -1,0 +1,52 @@
+#include <string_view>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "Runtime/CommandLine.h"
+
+namespace
+{
+    SDEngine::Result<SDEngine::CommandLineOptions, std::string> Parse(std::vector<std::string_view> arguments)
+    {
+        return SDEngine::ParseCommandLine(arguments);
+    }
+}
+
+// FR-EDT-13: エディタがランタイムを起動する引数（N-21-08）と、開発用の入口（X-03）。
+TEST_CASE("the arguments the editor passes at startup are read")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:5123", "--session", "00ff", "--editor-pid", "4242",
+                                "--connect-retry", "5", "--null-render", "--init-delay-ms", "1500"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->editor_endpoint.has_value());
+    CHECK(options->editor_endpoint->port == 5123);
+    CHECK(options->session == "00ff");
+    REQUIRE(options->editor_pid.has_value());
+    CHECK(*options->editor_pid == 4242);
+    CHECK(options->connect_retry_seconds == 5);
+    CHECK(options->null_render);
+    CHECK(options->init_delay_ms == 1500);
+    CHECK_FALSE(options->no_exit_on_disconnect);
+}
+
+TEST_CASE("the developer entry (X-03) keeps the runtime waiting")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:7000", "--connect-retry", "60", "--no-exit-on-disconnect"});
+    REQUIRE(options.has_value());
+    CHECK(options->no_exit_on_disconnect);
+    CHECK(options->connect_retry_seconds == 60);
+    // トークンを渡さないときは、開発用の固定値。
+    CHECK(options->session == "dev");
+    CHECK_FALSE(options->null_render);
+}
+
+TEST_CASE("bad values of the startup arguments are refused")
+{
+    CHECK_FALSE(Parse({"--editor-pid", "abc"}).has_value());
+    CHECK_FALSE(Parse({"--connect-retry", "-1"}).has_value());
+    CHECK_FALSE(Parse({"--session"}).has_value());
+    CHECK_FALSE(Parse({"--session", ""}).has_value());
+    // GPU に描かないのは、エディタにつなぐときだけ。
+    CHECK_FALSE(Parse({"--null-render"}).has_value());
+}

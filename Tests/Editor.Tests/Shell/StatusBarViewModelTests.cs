@@ -1,4 +1,6 @@
+using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Shell;
+using SDEngine.Editor.Tests.Fakes;
 using Xunit;
 
 namespace SDEngine.Editor.Tests.Shell;
@@ -38,5 +40,21 @@ public sealed class StatusBarViewModelTests
         var status = new StatusBarViewModel();
         status.SetStats(0, 0, enabled, errors);
         Assert.Equal(expected, status.DebugLayerText);
+    }
+
+    // FR-EDT-13 の受け入れ条件 1: 本物の接続状態（RuntimeConnectionManager）が、中央の文字につながる。
+    [Fact]
+    public void ConnectionTextFollowsTheRealConnectionState()
+    {
+        var runtime = new FakeRuntime();
+        using var manager = new RuntimeConnectionManager(runtime.Launcher, runtime.Endpoint, new TestTimeProvider());
+        var status = new StatusBarViewModel();
+        new ConnectionStatusViewModel(manager).ConnectTo(status);
+
+        manager.Start();
+        Assert.Equal("Runtime: Connecting", status.ConnectionText);
+        runtime.SendHello(matchingHashes: true);
+        runtime.SendRuntimeReady();
+        Assert.Equal("Runtime: Connected", status.ConnectionText);
     }
 }

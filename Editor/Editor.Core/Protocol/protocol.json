@@ -1,5 +1,5 @@
 {
-  "protocolHash": "f46c4a4bdae12519",
+  "protocolHash": "999bc02897797cdc",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -481,6 +481,24 @@
     {
       "fields": [
         {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "stage"
+        },
+        {
+          "default": -1,
+          "ftype": "int",
+          "meta": {},
+          "name": "percent"
+        }
+      ],
+      "kind": "evt",
+      "type": "InitProgress"
+    },
+    {
+      "fields": [
+        {
           "default": [],
           "element": {
             "default": {
@@ -615,6 +633,36 @@
       ],
       "kind": "cmd",
       "type": "Reparent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "adapter"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "dxrTier"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "debugLayer"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "agilitySdk"
+        }
+      ],
+      "kind": "evt",
+      "type": "RuntimeReady"
     },
     {
       "fields": [

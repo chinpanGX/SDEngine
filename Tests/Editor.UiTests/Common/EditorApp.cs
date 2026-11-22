@@ -28,10 +28,31 @@ public sealed class EditorApp : IDisposable
 
     public Window MainWindow { get; }
 
-    /// <summary>Editor.exe を起動し、メインウィンドウが出るまで待つ。</summary>
+    /// <summary>
+    /// Editor.exe を起動し、メインウィンドウが出るまで待つ。ランタイムは起動しない（<c>--no-spawn</c>。GPU の窓を出さないため）。
+    /// </summary>
     public static EditorApp Launch(string settingsDir)
     {
-        var process = StartProcess(["--settings-dir", settingsDir]);
+        return LaunchWithArguments(["--settings-dir", settingsDir, "--no-spawn"]);
+    }
+
+    /// <summary>
+    /// Editor.exe を、実際の Runtime.exe を <c>--null-render</c> で起動する形で起動する（FR-EDT-13）。
+    /// ランタイムは、<c>RuntimeReady</c> を送る前に <paramref name="initDelayMs"/> ミリ秒待つ。Connecting の表示を、読む側が取りこぼさないため。
+    /// </summary>
+    public static EditorApp LaunchWithNullRenderRuntime(string settingsDir, int initDelayMs = 1500)
+    {
+        return LaunchWithArguments(
+        [
+            "--settings-dir", settingsDir,
+            "--runtime-arg", "--null-render",
+            "--runtime-arg", "--init-delay-ms", "--runtime-arg", initDelayMs.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ]);
+    }
+
+    private static EditorApp LaunchWithArguments(string[] arguments)
+    {
+        var process = StartProcess(arguments);
         UIA3Automation? automation = null;
         try
         {
@@ -48,6 +69,31 @@ public sealed class EditorApp : IDisposable
             process.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// 自動化 ID が <paramref name="automationId"/> の要素の文字を、短い間隔で読み、変わるたびに記録する。
+    /// <paramref name="until"/> になったら、記録を返す。<paramref name="timeout"/> までに ならなければ、それまでの記録を付けて例外を投げる。
+    /// UIA の文字の変更イベントは、登録のあとの変化しか届かず、先に Connected になっていた場合を見分けられないので、読み取りで観察する。
+    /// </summary>
+    public List<string> ObserveText(string automationId, string until, TimeSpan timeout)
+    {
+        var observed = new List<string>();
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var text = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId))?.Name;
+            if (text is not null && (observed.Count == 0 || observed[^1] != text))
+            {
+                observed.Add(text);
+            }
+            if (text == until)
+            {
+                return observed;
+            }
+            Thread.Sleep(10);
+        }
+        throw new TimeoutException($"{timeout.TotalSeconds} 秒以内に '{until}' にならなかった。読んだ文字: [{string.Join(", ", observed)}]");
     }
 
     /// <summary>
@@ -122,16 +168,5 @@ public sealed class EditorApp : IDisposable
     }
 
     // テストの dll は Build/uitests/<構成>/ にある。Editor.exe は同じ構成の Build/bin/<構成>/ に出る。
-    private static string EditorExePath()
-    {
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)).Name;
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "SDEngine.slnx")))
-            {
-                return Path.Combine(directory.FullName, "Build", "bin", configuration, "Editor.exe");
-            }
-        }
-        throw new InvalidOperationException("リポジトリの直下（SDEngine.slnx）が見つからない");
-    }
+    private static string EditorExePath() => BuildOutput.BinFile("Editor.exe");
 }

@@ -49,6 +49,27 @@ namespace SDEngine::EditorLink
         std::string message;
     };
 
+    // 初期化の進捗（21_通信と同期 3.4 節の起動）。エディタは、これが来るたびに「進捗が止まった」の待ちを延ばす。
+    // stage は段階の名前（Device、Shaders、Assets など）。percent は 0〜100、分からないときは負の値。
+    struct InitProgress
+    {
+        static constexpr std::string_view TYPE_NAME = "InitProgress";
+
+        std::string stage;
+        int32_t percent = -1;
+    };
+
+    // 初期化が終わった。--null-render のときは adapter が空で、debug_layer は false になる。
+    struct RuntimeReady
+    {
+        static constexpr std::string_view TYPE_NAME = "RuntimeReady";
+
+        std::string adapter;
+        std::string dxr_tier;
+        bool debug_layer = false;
+        std::string agility_sdk;
+    };
+
     struct Heartbeat
     {
         static constexpr std::string_view TYPE_NAME = "Heartbeat";

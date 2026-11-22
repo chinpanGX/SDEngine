@@ -91,6 +91,7 @@
     <ClCompile Include="Core\FieldNameTests.cpp" />
     <ClCompile Include="Core\SchemaWriterTests.cpp" />
     <ClCompile Include="Core\TypeRegistryTests.cpp" />
+    <ClCompile Include="EditorLink\EditorLifetimeTests.cpp" />
     <ClCompile Include="EditorLink\EditorSessionTests.cpp" />
     <ClCompile Include="EditorLink\EnvelopeTests.cpp" />
     <ClCompile Include="EditorLink\FrameCodecTests.cpp" />
@@ -102,6 +103,11 @@
     <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
+    <ClCompile Include="Runtime\CommandLineTests.cpp" />
+    <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
+    <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />

@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "f46c4a4bdae12519";
+    public const string ProtocolHash = "999bc02897797cdc";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -303,6 +303,18 @@ public sealed record HelloReject
     public string Message { get; init; } = "";
 }
 
+public sealed record InitProgress
+{
+    public const string MessageType = "InitProgress";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("stage")]
+    public string Stage { get; init; } = "";
+
+    [JsonPropertyName("percent")]
+    public int Percent { get; init; } = -1;
+}
+
 public sealed record LogBatch
 {
     public const string MessageType = "LogBatch";
@@ -373,6 +385,24 @@ public sealed record Reparent
 
     [JsonPropertyName("index")]
     public int Index { get; init; } = 0;
+}
+
+public sealed record RuntimeReady
+{
+    public const string MessageType = "RuntimeReady";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("adapter")]
+    public string Adapter { get; init; } = "";
+
+    [JsonPropertyName("dxrTier")]
+    public string DxrTier { get; init; } = "";
+
+    [JsonPropertyName("debugLayer")]
+    public bool DebugLayer { get; init; } = false;
+
+    [JsonPropertyName("agilitySdk")]
+    public string AgilitySdk { get; init; } = "";
 }
 
 public sealed record SetFields

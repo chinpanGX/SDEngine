@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -51,14 +52,30 @@ namespace SDEngine::EditorLink
     };
 
     // エディタとの接続と受信キューを持ち、フレームの先頭で受けたメッセージを処理する入口。
-    // 起動の順序（Hello から全体送りまで）は FR-EDT-13 で足す。
+    // 起動の順序は、Connect → SendHello → SendInitProgress（段階ごと）→ SendRuntimeReady（FR-EDT-13）。
+    // そのあとの AssetTableSet、ViewAttach、全体送りは、エディタから届く（それぞれを足す要件）。
     class EditorSession
     {
       public:
         [[nodiscard]] static Result<std::unique_ptr<EditorSession>> Connect(const Endpoint& endpoint,
                                                                             TcpConnectionLimits limits = {});
 
+        // つながるまで、最長 retry_for のあいだ interval おきに再試行する（Runtime.exe の --connect-retry）。
+        // retry_for が 0 のときは 1 回だけ試す。最後の失敗の理由を返す。
+        [[nodiscard]] static Result<std::unique_ptr<EditorSession>> ConnectWithRetry(
+            const Endpoint& endpoint, std::chrono::milliseconds retry_for,
+            std::chrono::milliseconds interval = std::chrono::milliseconds(100), TcpConnectionLimits limits = {});
+
         [[nodiscard]] Result<void, SendError> Send(const Envelope& envelope);
+
+        // 起動の順序のメッセージ（ランタイムからエディタへ）。
+        [[nodiscard]] Result<void, SendError> SendHello(const Hello& message);
+        [[nodiscard]] Result<void, SendError> SendInitProgress(const InitProgress& message);
+        [[nodiscard]] Result<void, SendError> SendRuntimeReady(const RuntimeReady& message);
+
+        // false にすると、HelloReject を受けても終了を求めない（接続だけ閉じて待つ。--no-exit-on-disconnect。X-03）。
+        // 初めは true。
+        void SetExitOnReject(bool value);
 
         // メインスレッドのフレームの先頭で呼ぶ。受信キューのメッセージを、届いた順に handler へ渡す。
         // 壊れた JSON を受けたら、例外にせずログを書いて接続を閉じ、残りは捨てる（毎フレームのループで投げない）。
@@ -100,5 +117,6 @@ namespace SDEngine::EditorLink
         std::unique_ptr<TcpConnection> connection;
         SceneCommandApplier applier;
         std::optional<int32_t> exit_request;
+        bool exit_on_reject = true;
     };
 }

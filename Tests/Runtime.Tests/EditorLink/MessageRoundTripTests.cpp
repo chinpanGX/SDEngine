@@ -55,6 +55,8 @@ TEST_CASE("the sample of each connection message round trips through its C++ str
     CheckSampleRoundTripsThroughStruct<Hello>("Hello");
     CheckSampleRoundTripsThroughStruct<HelloAck>("HelloAck");
     CheckSampleRoundTripsThroughStruct<HelloReject>("HelloReject");
+    CheckSampleRoundTripsThroughStruct<InitProgress>("InitProgress");
+    CheckSampleRoundTripsThroughStruct<RuntimeReady>("RuntimeReady");
     CheckSampleRoundTripsThroughStruct<Heartbeat>("Heartbeat");
     CheckSampleRoundTripsThroughStruct<Bye>("Bye");
     CheckSampleRoundTripsThroughStruct<Shutdown>("Shutdown");

@@ -27,7 +27,7 @@
 | エディタ側のデータ保持 | FR-ECS-06 | [20_ECS](../仕様書/基盤/20_ECS.md) | シーンのファイルは Unity と同じ YAML（D-ENG-59）。コンポーネントの fileID に要る C# の hash64 もここで作る（D-PH-17）。[作業の計画](03_エディタの土台とVolume/FR-ECS-06.md) RunTests Debug は FrameResourcesTests.cpp(107) の既知 2 件以外 PASS（C# 193 件、doctest 265/267）。 | 検証済み |
 | 編集結果とランタイム応答のやり取り | FR-EDT-03 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-03.md) RunTests Debug: L0 全 PASS、C# xUnit 238 件 PASS、C++ doctest は既知の FrameResourcesTests.cpp(107) の 2 件のみ FAIL。L2 は揺れる（初回は新規候補で FAIL、再実行で UI automation 8 件 PASS・画像 PASS）。 | 検証済み |
 | 接続時の版・型情報ハッシュ照合 | FR-EDT-16 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-16.md) RESULT: PASS - L0, L1 and L2 UI automation. L2 image tests are not implemented yet。 | 検証済み |
-| ランタイム接続の管理と状態表示 | FR-EDT-13 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-13.md) | 未着手 |
+| ランタイム接続の管理と状態表示 | FR-EDT-13 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-13.md) Debug の RunTests は FR-RHI-03 の既知 2 件以外 PASS（xUnit 268、FlaUI 12、doctest 297/299）。Connected までの時間 0.035 s。起動の変わり目は短い間隔で読み、--init-delay-ms で RuntimeReady を遅らせて確かめた。 | 検証済み |
 | パネル・エディタ拡張の属性とマクロ登録 | FR-EDT-11 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-11.md) | 未着手 |
 | ログとシェーダエラーの Console 表示 | FR-EDT-12 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-12.md) | 未着手 |
 | Console のログ一覧 | FR-CON-01 | [27_Console](../仕様書/エディタ/27_Console.md) | [作業の計画](03_エディタの土台とVolume/FR-CON-01.md) | 未着手 |

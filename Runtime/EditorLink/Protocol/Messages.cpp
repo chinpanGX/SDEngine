@@ -23,6 +23,9 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(build), SDENGINE_FIELD(pid), SDENGINE_FIELD(session), SDENGINE_FIELD(phase))
     SDENGINE_MESSAGE(HelloAck, MessageKind::Event)
     SDENGINE_MESSAGE(HelloReject, MessageKind::Event, SDENGINE_FIELD(code), SDENGINE_FIELD(message))
+    SDENGINE_MESSAGE(InitProgress, MessageKind::Event, SDENGINE_FIELD(stage), SDENGINE_FIELD(percent))
+    SDENGINE_MESSAGE(RuntimeReady, MessageKind::Event, SDENGINE_FIELD(adapter), SDENGINE_FIELD(dxr_tier),
+                     SDENGINE_FIELD(debug_layer), SDENGINE_FIELD(agility_sdk))
     SDENGINE_MESSAGE(Heartbeat, MessageKind::Event, SDENGINE_FIELD(n), SDENGINE_FIELD(frame_index),
                      SDENGINE_FIELD(play_state), SDENGINE_FIELD(epoch), SDENGINE_FIELD(last_applied_seq),
                      SDENGINE_FIELD(queue_depth), SDENGINE_FIELD(busy))

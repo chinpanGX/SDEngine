@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 
 #include <windows.h>
 
@@ -23,6 +24,7 @@
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
+#include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/StatsSender.h"
@@ -179,6 +181,69 @@ namespace
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
     }
 
+    // エディタへ初期化の段階を知らせる。送れなくても、初期化は続ける（切断は、ループの中で扱う）。
+    void ReportProgress(SDEngine::EditorLink::EditorSession* editor, std::string_view stage, int32_t percent)
+    {
+        if (editor != nullptr)
+        {
+            static_cast<void>(editor->SendInitProgress({.stage = std::string(stage), .percent = percent}));
+        }
+    }
+
+    // メッセージを受けるたびに呼ぶ。終了の判定（Shutdown）は EditorLifetime が行う。
+    void NoteEditorMessage(const SDEngine::EditorLink::Envelope& envelope,
+                           SDEngine::EditorLink::EditorLifetime& editor_lifetime)
+    {
+        editor_lifetime.NoteMessage(envelope);
+        SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+    }
+
+    // D3D12 もウィンドウも作らず、エディタとのやり取りだけを続ける（--null-render。統合テスト用）。
+    // Shutdown、エディタの終了、切断（--no-exit-on-disconnect が無いとき）、--frames の数で終わる。
+    int32_t RunNullRender(const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
+                          SDEngine::EditorLink::EditorLifetime& editor_lifetime,
+                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::Scene& scene)
+    {
+        ReportProgress(&editor, "Null", 100);
+        if (options.init_delay_ms > 0)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(options.init_delay_ms));
+        }
+        if (!editor.SendRuntimeReady({.adapter = "", .dxr_tier = "", .debug_layer = false, .agility_sdk = ""}))
+        {
+            SDEngine::LogError("RuntimeReady を送れない");
+            return 1;
+        }
+        SDEngine::LogInfo("--null-render: GPU を使わずに待つ");
+
+        using Clock = std::chrono::steady_clock;
+        SDEngine::EditorLink::StatsSender stats_sender(
+            [&editor](std::string_view json) { static_cast<void>(editor.SendJson(json)); });
+        SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
+        uint32_t frame = 0;
+        while (options.frame_count == 0 || frame < options.frame_count)
+        {
+            editor.ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
+                NoteEditorMessage(envelope, editor_lifetime);
+            });
+            if (const auto exit_request = editor.GetExitRequest())
+            {
+                return *exit_request;
+            }
+            if (const auto reason = editor_lifetime.CheckExit(editor))
+            {
+                SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
+                break;
+            }
+            scheduler.BeginFrame();
+            system_runner.Run(scene, true);
+            stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
+            ++frame;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return 0;
+    }
+
     void LogExecutionOrder(const SDEngine::Scene::SystemRunner& runner)
     {
         constexpr std::array<std::string_view, SDEngine::FRAME_TIMING_COUNT> STAGE_NAMES = {
@@ -220,19 +285,32 @@ namespace
         SDEngine::Scene::Scene scene;
 
         // エディタにつなぐのは D3D12 の初期化より前（初期化が長くても、エディタは接続だけは確かめられるように）。
-        // 接続の失敗の再試行と Hello 以降の手順は FR-EDT-13。
+        // つなげなければ、--connect-retry の秒数のあいだ再試行する。つないだら、すぐ Hello を送る（FR-EDT-13）。
         std::unique_ptr<SDEngine::EditorLink::EditorSession> editor;
+        SDEngine::EditorLink::EditorLifetime editor_lifetime(options.editor_pid, !options.no_exit_on_disconnect);
         if (options.editor_endpoint)
         {
-            auto connected = SDEngine::EditorLink::EditorSession::Connect(*options.editor_endpoint);
+            auto connected = SDEngine::EditorLink::EditorSession::ConnectWithRetry(
+                *options.editor_endpoint, std::chrono::seconds(options.connect_retry_seconds));
             if (!connected)
             {
                 SDEngine::LogError(std::format("エディタにつなげない: {}", DescribeHresult(connected.error())));
                 return 1;
             }
             editor = std::move(*connected);
+            editor->SetExitOnReject(!options.no_exit_on_disconnect);
             SDEngine::LogInfo(
                 std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
+            if (!editor->SendHello(SDEngine::EditorLink::BuildHello(options.session, GetCurrentProcessId())))
+            {
+                SDEngine::LogError("Hello を送れない");
+                return 1;
+            }
+            if (options.null_render)
+            {
+                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene);
+            }
+            ReportProgress(editor.get(), "Window", 10);
         }
 
         auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -242,6 +320,7 @@ namespace
             return 1;
         }
 
+        ReportProgress(editor.get(), "Device", 30);
         // Debug の構成では常に、Release では --debug-layer のときだけ有効にする（D-ENG-51）。
         const bool enable_debug_layer = SDEngine::IS_DEBUG || options.debug_layer;
         auto device = SDEngine::RenderHardwareInterface::Device::Create(
@@ -282,6 +361,7 @@ namespace
             SDEngine::LogError(std::format("シェーダの場所を取得できない: {}", DescribeHresult(directory.error())));
             return 1;
         }
+        ReportProgress(editor.get(), "Shaders", 60);
         const auto path = *directory / "Triangle.hlsl";
         SDEngine::RenderHardwareInterface::ShaderCompiler compiler;
         const auto vertex = compiler.Compile(path, "VSMain", SDEngine::RenderHardwareInterface::ShaderStage::Vertex);
@@ -323,6 +403,21 @@ namespace
             return 1;
         }
 
+        // 初期化が終わった。エディタはこれを受けて、Connected にする（FR-EDT-13。全体送りができたら FR-EDT-14
+        // が移す）。
+        if (editor)
+        {
+            const std::string agility_sdk =
+                std::format("{}.{}.{}.{}", sdk->major, sdk->minor, sdk->build, sdk->revision);
+            if (!editor->SendRuntimeReady({.adapter = std::string((*device)->GetAdapterName()),
+                                           .dxr_tier = "",
+                                           .debug_layer = enable_debug_layer,
+                                           .agility_sdk = agility_sdk}))
+            {
+                SDEngine::LogError("RuntimeReady を送れない");
+            }
+        }
+
         // Stats は 10 Hz まで送る（FR-EDT-03）。接続が閉じていて送れないときは、何もしない（切断の扱いは FR-EDT-13
         // 以降）。
         std::optional<SDEngine::EditorLink::StatsSender> stats_sender;
@@ -352,12 +447,17 @@ namespace
                 // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
                 // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
                 // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
-                editor->ProcessCommands(scene, [](const SDEngine::EditorLink::Envelope& envelope) {
-                    SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+                editor->ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
+                    NoteEditorMessage(envelope, editor_lifetime);
                 });
                 exit_request = editor->GetExitRequest();
                 if (exit_request)
                 {
+                    break;
+                }
+                if (const auto reason = editor_lifetime.CheckExit(*editor))
+                {
+                    SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
                     break;
                 }
             }

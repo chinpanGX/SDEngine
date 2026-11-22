@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Threading;
+using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Themes;
 
@@ -10,9 +12,11 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         EditorSettingsPaths paths;
+        RuntimeStartupOptions startup;
         try
         {
             paths = EditorSettingsPaths.FromArgs(e.Args);
+            startup = RuntimeStartupOptions.FromArgs(e.Args);
         }
         catch (ArgumentException exception)
         {
@@ -24,7 +28,12 @@ public partial class App : Application
         base.OnStartup(e);
         // 色とスタイルは、ウィンドウを作る前にアプリの辞書へ入れる（FR-EDT-06）
         ThemeResources.Load(Resources);
-        MainWindow = new MainWindow(paths);
+        // ランタイムとの接続の管理。待ち受けのイベントは、UI スレッドに戻して受ける（Q-EDT-03）。
+        var context = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
+        var connection = RuntimeConnectionManager.Create(startup, context);
+        MainWindow = new MainWindow(paths, connection);
         MainWindow.Show();
+        // 窓の ViewModel がつながってから、ランタイムを起動する（Connecting の表示を取りこぼさない）。
+        connection.Start();
     }
 }

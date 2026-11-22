@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
-using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
@@ -13,21 +13,22 @@ namespace SDEngine.Editor;
 public partial class MainWindow : Window
 {
     private readonly LayoutPersistence _layout;
-    private readonly RuntimeListener _listener;
-    private readonly RuntimeListenerChannel _channel;
+    private readonly RuntimeConnectionManager _connection;
     private readonly RuntimeEventRouter _events;
 
-    public MainWindow(EditorSettingsPaths paths)
+    /// <param name="connection">ランタイムの起動と接続の管理（FR-EDT-13）。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
+    public MainWindow(EditorSettingsPaths paths, RuntimeConnectionManager connection)
     {
-        // 接続の待ち受けを始めるのは FR-EDT-13。それまでは、止まったままの窓口を ViewModel に渡す。
-        _listener = new RuntimeListener();
-        _channel = new RuntimeListenerChannel(_listener);
+        _connection = connection;
         // 本物の再生の口は FR-TIME-01〜03 でつなぐ。
-        var viewModel = new MainWindowViewModel(_channel, new WindowShellCommands(this), new UnavailablePlaybackControls());
+        var viewModel = new MainWindowViewModel(connection.Channel, new WindowShellCommands(this), new UnavailablePlaybackControls());
         DataContext = viewModel;
 
+        // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
+        new ConnectionStatusViewModel(connection).ConnectTo(viewModel.StatusBar);
+
         // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ログ、ピッキング、ギズモの受け手は、それぞれの要件が足す。
-        _events = new RuntimeEventRouter(_channel);
+        _events = new RuntimeEventRouter(connection.Channel);
         new StatsHandler(viewModel.StatusBar).Attach(_events);
 
         InitializeComponent();
@@ -51,8 +52,7 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _events.Dispose();
-        _channel.Dispose();
-        _listener.Dispose();
+        _connection.Dispose();
     }
 
     // Console に出すのは「ログとシェーダエラーの Console 表示」（FR-EDT-12）から。それまではデバッガの出力に書く。
