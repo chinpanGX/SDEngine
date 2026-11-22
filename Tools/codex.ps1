@@ -4,7 +4,8 @@
 #
 #   pwsh -NoProfile -File Tools\codex.ps1 impl   -Id FR-RHI-02 [-Note <text>]
 #   pwsh -NoProfile -File Tools\codex.ps1 fix    -Id FR-RHI-01 [-Note <text>]   fix the failures of RunTests only
-#   pwsh -NoProfile -File Tools\codex.ps1 review -Id FR-RHI-02 [-Base HEAD] [-Verify <path or one line>]
+#   pwsh -NoProfile -File Tools\codex.ps1 review -Id FR-RHI-02 [-Base HEAD] [-Head <commit>] [-Verify <path or one line>]
+#     -Head other than HEAD reviews only the commits Base...Head, not the working tree (a postponed review, D-PH-27)
 #   pwsh -NoProfile -File Tools\codex.ps1 docs   -Decisions D-ENG-59,D-ENG-60 -Files docs\a.md,docs\b.md [-Note <text>]
 #   add -DryRun to print the prompt without running Codex
 #
@@ -14,7 +15,8 @@
 # so Codex does not read AGENTS.md, the plan and the code again. -NewSession starts a new one instead.
 # review always starts a new session (it must not see how the code was written, development-rules section 3).
 # When Codex stops at its usage limit, the script prints 'limit   : reached' (and 'retry   : <time>' if Codex
-# gave one) and exits with 75. The caller waits for the limit to reset and runs the same command again (D-PH-24).
+# gave one) and exits with 75. For impl and fix the caller hands the same prompt (-DryRun) to a Sonnet subagent;
+# a review is postponed to the end of the group, and docs waits for the limit to reset (D-PH-27, D-PH-24).
 #
 # impl, fix and review run in the implementation worktree (-WorkTree, default C:\Work\SDEngine-impl, D-ENV-12).
 # docs runs in the main folder (-MainRepo, default C:\Work\SDEngine).
@@ -27,6 +29,7 @@ param(
 
     [string]$Id = '',
     [string]$Base = 'main',
+    [string]$Head = 'HEAD',
     [string]$Verify = '(not given)',
     [string[]]$Decisions = @(),
     [string[]]$Files = @(),
@@ -119,7 +122,7 @@ switch ($Task) {
         if (-not $Id) { throw 'review needs -Id.' }
         $workDir = $WorkTree
         $branch = Assert-WorkTree $workDir
-        $prompt = (Get-Template 'review.md').Replace('{{ID}}', $Id).Replace('{{PLAN}}', (Find-PlanFile $workDir $Id)).Replace('{{BASE}}', $Base).Replace('{{VERIFY}}', $Verify)
+        $prompt = (Get-Template 'review.md').Replace('{{ID}}', $Id).Replace('{{PLAN}}', (Find-PlanFile $workDir $Id)).Replace('{{BASE}}', $Base).Replace('{{HEAD}}', $Head).Replace('{{VERIFY}}', $Verify)
         $schemaArgs = @('--output-schema', (Join-Path $PSScriptRoot 'codex\review-schema.json'))
         $ext = 'json'
     }
