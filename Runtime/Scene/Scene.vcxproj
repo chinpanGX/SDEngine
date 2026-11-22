@@ -46,6 +46,7 @@
     <ClCompile Include="SceneWriter.cpp" />
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
+    <ClCompile Include="PlayController.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
     <ClCompile Include="SystemRunner.cpp" />
     <ClCompile Include="SystemSchedule.cpp" />
@@ -64,6 +65,8 @@
     <ClInclude Include="SceneWriter.h" />
     <ClInclude Include="Transform.h" />
     <ClInclude Include="TransformMath.h" />
+    <ClInclude Include="PlayController.h" />
+    <ClInclude Include="PlayState.h" />
     <ClInclude Include="System.h" />
     <ClInclude Include="SystemRegistry.h" />
     <ClInclude Include="SystemRunner.h" />

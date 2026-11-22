@@ -8,6 +8,7 @@ using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Logging;
+using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
@@ -43,9 +44,10 @@ public partial class MainWindow : Window
     {
         _connection = connection;
         _logs = logs;
-        // 本物の再生の口は FR-TIME-01〜03 でつなぐ。
+        // 再生の口（FR-TIME-01）。Time Scale は FR-TIME-03 でつなぐ。
+        var playback = new PlaybackViewModel(connection.Channel);
         var viewModel = new MainWindowViewModel(
-            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter())), new UnavailablePlaybackControls(), panels.Panels);
+            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter())), playback, panels.Panels);
         DataContext = viewModel;
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
@@ -54,6 +56,7 @@ public partial class MainWindow : Window
         // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ピッキング、ギズモの受け手は、それぞれの要件が足す。
         _events = new RuntimeEventRouter(connection.Channel);
         new StatsHandler(viewModel.StatusBar).Attach(_events);
+        playback.Attach(_events);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));

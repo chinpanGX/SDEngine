@@ -21,6 +21,8 @@
 namespace SDEngine::Scene
 {
     class Scene;
+    class PlayController;
+    enum class PlayState : uint8_t;
 }
 
 namespace SDEngine::EditorLink
@@ -41,6 +43,13 @@ namespace SDEngine::EditorLink
 
     // HelloReject を受けたときの終了コード（Runtime.exe の 1 は FAIL。D-ENG-57）。
     inline constexpr int32_t HELLO_REJECT_EXIT_CODE = 1;
+
+    // SetPlayState を PlayController に反映する（FR-TIME-01）。state が読めない文字列のときは何もせず false。
+    // step_frame は、state が "paused" のときだけ受ける。
+    [[nodiscard]] bool ApplySetPlayState(Scene::PlayController& controller, const SetPlayState& message);
+
+    // PlayState の、メッセージの文字列（"stopped" / "playing" / "paused"）。
+    [[nodiscard]] std::string_view ToMessageString(Scene::PlayState state);
 
     // ProcessCommands の結果。
     struct CommandSummary
@@ -79,6 +88,10 @@ namespace SDEngine::EditorLink
         [[nodiscard]] Result<void, SendError> SendHello(const Hello& message);
         [[nodiscard]] Result<void, SendError> SendInitProgress(const InitProgress& message);
         [[nodiscard]] Result<void, SendError> SendRuntimeReady(const RuntimeReady& message);
+
+        // 再生の状態の持ち主を渡す。渡した後は、ProcessCommands が SetPlayState を PlayController に反映し、
+        // PlayStateChanged を返す（FR-TIME-01）。渡さないあいだは、SetPlayState も other に回る。呼ぶ側が持ち続ける。
+        void SetPlayController(Scene::PlayController* controller);
 
         // false にすると、HelloReject を受けても終了を求めない（接続だけ閉じて待つ。--no-exit-on-disconnect。X-03）。
         // 初めは true。
@@ -127,6 +140,7 @@ namespace SDEngine::EditorLink
 
         void HandleHelloReject(const Envelope& envelope);
         void AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope);
+        void HandleSetPlayState(const Envelope& envelope);
 
         std::unique_ptr<TcpConnection> connection;
         LogForwarder log_forwarder;
@@ -134,5 +148,6 @@ namespace SDEngine::EditorLink
         SceneCommandApplier applier;
         std::optional<int32_t> exit_request;
         bool exit_on_reject = true;
+        Scene::PlayController* play_controller = nullptr;
     };
 }

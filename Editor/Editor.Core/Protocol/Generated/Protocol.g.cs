@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "999bc02897797cdc";
+    public const string ProtocolHash = "6ce0f6e51630cccb";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -360,6 +360,18 @@ public sealed record PickAtResult
     public JsonNode? Normal { get; init; }
 }
 
+public sealed record PlayStateChanged
+{
+    public const string MessageType = "PlayStateChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("state")]
+    public string State { get; init; } = "stopped";
+
+    [JsonPropertyName("frameIndex")]
+    public int FrameIndex { get; init; } = 0;
+}
+
 public sealed record RemoveComponent
 {
     public const string MessageType = "RemoveComponent";
@@ -418,6 +430,18 @@ public sealed record SetFields
 
     [JsonPropertyName("fields")]
     public JsonNode? Fields { get; init; }
+}
+
+public sealed record SetPlayState
+{
+    public const string MessageType = "SetPlayState";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("state")]
+    public string State { get; init; } = "stopped";
+
+    [JsonPropertyName("stepFrame")]
+    public bool StepFrame { get; init; } = false;
 }
 
 public sealed record SetSelection

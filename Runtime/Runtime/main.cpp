@@ -41,6 +41,7 @@
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/ShaderHotReload.h"
+#include "Scene/PlayController.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
@@ -202,7 +203,8 @@ namespace
     // Shutdown、エディタの終了、切断（--no-exit-on-disconnect が無いとき）、--frames の数で終わる。
     int32_t RunNullRender(const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
                           SDEngine::EditorLink::EditorLifetime& editor_lifetime,
-                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::Scene& scene)
+                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::Scene& scene,
+                          SDEngine::Scene::PlayController& play_controller)
     {
         ReportProgress(&editor, "Null", 100);
         if (options.init_delay_ms > 0)
@@ -238,7 +240,7 @@ namespace
             // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
             editor.PumpLogs(Clock::now());
             scheduler.BeginFrame();
-            system_runner.Run(scene, true);
+            system_runner.Run(scene, play_controller.BeginFrame());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -285,6 +287,9 @@ namespace
         LogExecutionOrder(system_runner);
         // エディタとの同期（FR-EDT-14 以降）が Scene を持ち替えるまでは、起動時に作った空の Scene を回す。
         SDEngine::Scene::Scene scene;
+        // エディタにつながない実行（単体の Runtime.exe）は、常に再生中として回す。
+        SDEngine::Scene::PlayController play_controller;
+        play_controller.SetState(SDEngine::Scene::PlayState::Playing);
 
         // エディタにつなぐのは D3D12 の初期化より前（初期化が長くても、エディタは接続だけは確かめられるように）。
         // つなげなければ、--connect-retry の秒数のあいだ再試行する。つないだら、すぐ Hello を送る（FR-EDT-13）。
@@ -301,6 +306,10 @@ namespace
             }
             editor = std::move(*connected);
             editor->SetExitOnReject(!options.no_exit_on_disconnect);
+            // エディタにつないだときの再生の状態の主はエディタ（notes C §3）。つなぐまでは止めておき、SetPlayState
+            // で変える。
+            play_controller.SetState(SDEngine::Scene::PlayState::Stopped);
+            editor->SetPlayController(&play_controller);
             SDEngine::LogInfo(
                 std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
             if (!editor->SendHello(SDEngine::EditorLink::BuildHello(options.session, GetCurrentProcessId())))
@@ -310,7 +319,7 @@ namespace
             }
             if (options.null_render)
             {
-                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene);
+                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene, play_controller);
             }
             ReportProgress(editor.get(), "Window", 10);
         }
@@ -469,8 +478,8 @@ namespace
             // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。
             scheduler.BeginFrame();
             (*hot_reload)->Update();
-            // 再生の状態は FR-TIME-02 でつなぐ。それまでは常に再生中として回す。
-            system_runner.Run(scene, true);
+            // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
+            system_runner.Run(scene, play_controller.BeginFrame());
 
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
             auto recorded = (*frames)->BeginFrame();

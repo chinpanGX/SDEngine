@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Core/FrameTiming.h"
+#include "Scene/PlayController.h"
 #include "Scene/SystemSchedule.h"
 
 namespace SDEngine::Scene
@@ -22,8 +23,10 @@ namespace SDEngine::Scene
 
         // メインスレッドで、フレームの最初の TaskScheduler::BeginFrame() のあとに呼ぶ。
         // 各段階の前に、その段階で再開を待つタスクを再開する（FR-TASK-03）。
-        // is_playing が偽のときは、PlayingOnly のシステムを飛ばす（D-ECS-09）。
+        // is_playing が偽のとき（FrameAdvance では run_play_only が偽のとき）は、PlayingOnly
+        // のシステムを飛ばす（D-ECS-09）。 advance.is_step のフレームは、経過時間を STEP_DELTA_SECONDS にする。
         void Run(Scene& scene, bool is_playing);
+        void Run(Scene& scene, FrameAdvance advance);
 
         [[nodiscard]] std::array<std::vector<std::string>, FRAME_TIMING_COUNT> GetExecutionOrder() const;
 

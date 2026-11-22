@@ -22,10 +22,17 @@ namespace SDEngine::Scene
 
     void SystemRunner::Run(Scene& scene, bool is_playing)
     {
+        this->Run(scene, FrameAdvance{.run_play_only = is_playing, .is_step = false});
+    }
+
+    void SystemRunner::Run(Scene& scene, FrameAdvance advance)
+    {
         TaskScheduler& scheduler = TaskScheduler::GetCurrent();
         const auto now = std::chrono::steady_clock::now();
-        const double delta_seconds =
-            this->has_run ? std::chrono::duration<double>(now - this->last_run_time).count() : 0.0;
+        // コマ送りの 1 フレームは、実際の経過時間ではなく固定の時間を渡す（止めていた時間で結果が変わらないように）。
+        const double delta_seconds = advance.is_step ? STEP_DELTA_SECONDS
+                                     : this->has_run ? std::chrono::duration<double>(now - this->last_run_time).count()
+                                                     : 0.0;
         this->last_run_time = now;
         this->has_run = true;
 
@@ -36,7 +43,7 @@ namespace SDEngine::Scene
             scheduler.RunTiming(static_cast<FrameTiming>(stage));
             for (Entry& entry : this->stages[stage])
             {
-                if (is_playing || entry.run_mode == SystemRunMode::Always)
+                if (advance.run_play_only || entry.run_mode == SystemRunMode::Always)
                 {
                     entry.system->Update(context);
                 }

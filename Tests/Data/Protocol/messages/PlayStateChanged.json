@@ -1,0 +1,8 @@
+{
+  "kind": "evt",
+  "type": "PlayStateChanged",
+  "body": {
+    "state": "paused",
+    "frameIndex": 120
+  }
+}

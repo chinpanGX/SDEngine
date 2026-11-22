@@ -1,5 +1,5 @@
 {
-  "protocolHash": "999bc02897797cdc",
+  "protocolHash": "6ce0f6e51630cccb",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -595,6 +595,24 @@
     {
       "fields": [
         {
+          "default": "stopped",
+          "ftype": "string",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "frameIndex"
+        }
+      ],
+      "kind": "evt",
+      "type": "PlayStateChanged"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -687,6 +705,24 @@
       ],
       "kind": "cmd",
       "type": "SetFields"
+    },
+    {
+      "fields": [
+        {
+          "default": "stopped",
+          "ftype": "string",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "stepFrame"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetPlayState"
     },
     {
       "fields": [

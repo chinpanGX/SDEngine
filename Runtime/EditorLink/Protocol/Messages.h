@@ -216,7 +216,26 @@ namespace SDEngine::EditorLink
         std::string primary;
     };
 
+    // 再生の状態（21_通信と同期 3.4 節、notes C §3.4。最新が勝つので seq は付けない）。state は "stopped" / "playing" /
+    // "paused"。 step_frame は、state が "paused" のときだけ意味がある（真なら 1 フレームだけ進めて、Paused に戻る）。
+    struct SetPlayState
+    {
+        static constexpr std::string_view TYPE_NAME = "SetPlayState";
+
+        std::string state = "stopped";
+        bool step_frame = false;
+    };
+
     // ---- イベント（ランタイムからエディタへ）----
+
+    // 再生の状態が変わった（SetPlayState を受けて反映した）。state は SetPlayState と同じ文字列。
+    struct PlayStateChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayStateChanged";
+
+        std::string state = "stopped";
+        int32_t frame_index = 0;
+    };
 
     // level は "Trace"、"Debug"、"Info"、"Warning"、"Error" など。time は UTC のミリ秒（Unix 時刻）。
     // シェーダのコンパイルエラーは category = "Shader" にして、asset に GUID を入れる（FR-EDT-12）。

@@ -101,6 +101,7 @@
     <ClCompile Include="EditorLink\FrameCodecTests.cpp" />
     <ClCompile Include="EditorLink\HelloTests.cpp" />
     <ClCompile Include="EditorLink\MessageRoundTripTests.cpp" />
+    <ClCompile Include="EditorLink\PlayStateMessageTests.cpp" />
     <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
@@ -117,6 +118,8 @@
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
+    <ClCompile Include="Scene\PlayControllerTests.cpp" />
+    <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\DummySystems.cpp" />
     <ClCompile Include="Scene\SelfRegistrationTests.cpp" />
     <ClCompile Include="Scene\TestComponents.cpp" />
