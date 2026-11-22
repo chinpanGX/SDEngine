@@ -10,7 +10,7 @@
 #include <doctest/doctest.h>
 #include <windows.h>
 
-#include "ChildProcess.h"
+#include "Common/ChildProcess.h"
 #include "Core/Thread.h"
 
 TEST_CASE("StartThread runs the function on another thread and passes a stop_token")

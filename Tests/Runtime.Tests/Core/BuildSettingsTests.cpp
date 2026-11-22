@@ -4,7 +4,7 @@
 #include <doctest/doctest.h>
 #include <windows.h>
 
-#include "ChildProcess.h"
+#include "Common/ChildProcess.h"
 
 // D-ENG-21: 文字列は UTF-8。exe は UTF-8 モードのマニフェストで動き、UNICODE は定義しない。
 TEST_CASE("the process runs with the UTF-8 code page from the manifest")

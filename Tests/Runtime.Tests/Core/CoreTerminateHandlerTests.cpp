@@ -5,7 +5,7 @@
 
 #include <doctest/doctest.h>
 
-#include "ChildProcess.h"
+#include "Common/ChildProcess.h"
 #include "Core/TerminateHandler.h"
 
 namespace

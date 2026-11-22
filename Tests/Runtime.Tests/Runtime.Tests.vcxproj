@@ -39,22 +39,26 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <!-- テストの補助は Tests/Runtime.Tests/ からの相対で include する（"Common/ChildProcess.h"） -->
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- フォルダが違う同じ名前の .cpp で .obj がぶつからないようにする -->
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="LibraryNames.cpp" />
     <ClCompile Include="ExternalLibraries.cpp" />
-    <ClCompile Include="BuildSettingsTests.cpp" />
-    <ClCompile Include="ChildProcess.cpp" />
-    <ClCompile Include="CoreAssertTests.cpp" />
-    <ClCompile Include="CoreResultTests.cpp" />
-    <ClCompile Include="CoreStringTests.cpp" />
-    <ClCompile Include="CoreTerminateHandlerTests.cpp" />
-    <ClCompile Include="CoreThreadTests.cpp" />
+    <ClCompile Include="Common\ChildProcess.cpp" />
+    <ClCompile Include="Core\BuildSettingsTests.cpp" />
+    <ClCompile Include="Core\CoreAssertTests.cpp" />
+    <ClCompile Include="Core\CoreResultTests.cpp" />
+    <ClCompile Include="Core\CoreStringTests.cpp" />
+    <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
+    <ClCompile Include="Core\CoreThreadTests.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ChildProcess.h" />
+    <ClInclude Include="Common\ChildProcess.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
