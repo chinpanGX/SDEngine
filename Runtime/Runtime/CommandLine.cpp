@@ -7,7 +7,6 @@ namespace SDEngine
 {
     namespace
     {
-        // 値を取る引数の、次の要素を返す。無ければ nullopt。
         std::optional<std::string_view> TakeValue(std::span<const std::string_view> arguments, uint32_t& index)
         {
             if (index + 1 >= arguments.size())

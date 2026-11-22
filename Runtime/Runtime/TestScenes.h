@@ -26,13 +26,7 @@ namespace SDEngine
     using RenderTestSceneFunction = Result<TestSceneImage> (*)(RenderHardwareInterface::Device& device,
                                                                uint32_t frame_count);
 
-    struct TestScene
-    {
-        std::string_view name;
-        RenderTestSceneFunction render = nullptr;
-    };
-
     // C++ で組み立てたテストシーンの表（D-TST-09）。シーンのファイル（FR-ECS-06、FR-EDT-09）ができたら、
     // Tests/Scenes/<名前>.scene を読む形に置き換える。
-    [[nodiscard]] std::optional<TestScene> FindTestScene(std::string_view name);
+    [[nodiscard]] std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name);
 }

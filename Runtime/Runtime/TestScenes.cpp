@@ -119,16 +119,22 @@ namespace SDEngine
             return TestSceneImage{.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .pixels = std::move(*pixels)};
         }
 
+        struct TestScene
+        {
+            std::string_view name;
+            RenderTestSceneFunction render = nullptr;
+        };
+
         constexpr std::array<TestScene, 1> TEST_SCENES = {{{"test_triangle", &RenderTriangle}}};
     }
 
-    std::optional<TestScene> FindTestScene(std::string_view name)
+    std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name)
     {
         for (const auto& scene : TEST_SCENES)
         {
             if (scene.name == name)
             {
-                return scene;
+                return scene.render;
             }
         }
         return std::nullopt;

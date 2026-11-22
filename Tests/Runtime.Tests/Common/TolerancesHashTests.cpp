@@ -23,7 +23,6 @@ namespace
         return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
     }
 
-    // SHA-256 を 16 進の小文字で返す。
     std::string Sha256Hex(const std::string& bytes)
     {
         std::array<uint8_t, 32> hash = {};
@@ -49,7 +48,6 @@ namespace
         return text.substr(first, text.find_last_not_of(" \t\r") - first + 1);
     }
 
-    // 40_検証 §3.9 の表の、最後の行の最後の列。
     std::string ReadLastRowHash(const std::string& document)
     {
         const auto heading = document.find("### 3.9");

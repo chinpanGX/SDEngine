@@ -67,7 +67,7 @@ namespace
                                       options.gpu_validation ? "有効" : "無効"));
 
         const uint32_t frame_count = std::max(options.frame_count, 1u);
-        const auto image = scene->render(**device, frame_count);
+        const auto image = (*scene)(**device, frame_count);
         if (!image)
         {
             return SDEngine::ExitCode::FAIL;
