@@ -1,0 +1,84 @@
+# 03 エディタの土台と Volume
+
+| 項目 | 内容 |
+|---|---|
+| 位置づけ | 作る順番の 3 番目。前: [描画の基盤](02_描画の基盤.md)、次: [PBR ライティングと影](06_PBRライティングと影.md)（04 と 05 は、2026-11-22 にこのまとまりに合わせた。D-PH-14） |
+| 使い方 | 状態の欄の意味と進め方は [README](README.md)。進み具合と次の要件は `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1` |
+
+エディタとランタイムの通信、ECS、Inspector、Volume のコア、描画データの受け渡し、GUID とシーンの保存、時間と再生、Scene View、Hierarchy、Project、Console、配置の操作、Rendering Debugger の最初の版。
+
+- どの要件も、それより前の要件だけで作れて確かめられる順に並べた（D-PH-14）。土台 → Inspector → Volume のコア → 描画データ、GUID、シーンの保存 → Scene View と Hierarchy → Rendering Debugger の順。
+- 最初に、型情報の登録と C# 側の生成を作り、すぐに通信と同期の最小構成を通す。
+- Volume を扱う部分を含む要件（作成メニュー、ビューポート内の表示、ファイル監視、アセットの新規作成、GUID と .meta、描画データの受け渡し）は、Volume のコアと Inspector（FR-VOL-01〜03、FR-INS-06）のあとに置く（未確認事項 U-02、D-PH-08）。
+- 元の 04 と 05 から移した 17 件の作業の計画は「骨組み」のまま。着手するときに詳細に書き足す（D-PH-13、D-PH-14）。
+
+| 機能名 | ID | 仕様書 | 補足 | 状態 |
+|---|---|---|---|---|
+| C# の単体テスト | FR-TST-03 | [40_検証](../仕様書/品質/40_検証.md) | [作業の計画](03_エディタの土台とVolume/FR-TST-03.md) | 未着手 |
+| エンティティとコンポーネントの構造 | FR-ECS-01 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-01.md) | 未着手 |
+| コンポーネントの型情報（Reflection）登録 | FR-ECS-05 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-05.md) | 未着手 |
+| 型情報の書き出しと Inspector 生成 | FR-EDT-02 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | C# 側の生成の仕組みは、プロセス分離（FR-EDT-01）より先に要る（U-14-1）。[作業の計画](03_エディタの土台とVolume/FR-EDT-02.md) | 未着手 |
+| エディタとランタイムのプロセス分離 | FR-EDT-01 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | 型情報の生成（FR-EDT-02）のすぐあとに通す（06 C-2、04 R-13）。[作業の計画](03_エディタの土台とVolume/FR-EDT-01.md) | 未着手 |
+| ドッキングとレイアウトの復元 | FR-EDT-04 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-04.md) | 未着手 |
+| メニュー・ツールバー・ステータスバー | FR-EDT-05 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-05.md) | 未着手 |
+| Unity 風ダークテーマ | FR-EDT-06 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-06.md) | 未着手 |
+| 親子関係と Transform システム | FR-ECS-02 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-02.md) | 未着手 |
+| システムの自己登録と毎フレーム実行 | FR-ECS-03 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-03.md) | 未着手 |
+| エディタ側のデータ保持 | FR-ECS-06 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-06.md) | 未着手 |
+| 編集結果とランタイム応答のやり取り | FR-EDT-03 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-03.md) | 未着手 |
+| 接続時の版・型情報ハッシュ照合 | FR-EDT-16 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-16.md) | 未着手 |
+| ランタイム接続の管理と状態表示 | FR-EDT-13 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-13.md) | 未着手 |
+| パネル・エディタ拡張の属性とマクロ登録 | FR-EDT-11 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-11.md) | 未着手 |
+| ログとシェーダエラーの Console 表示 | FR-EDT-12 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-12.md) | 未着手 |
+| Console のログ一覧 | FR-CON-01 | [27_Console](../仕様書/エディタ/27_Console.md) | [作業の計画](03_エディタの土台とVolume/FR-CON-01.md) | 未着手 |
+| 全編集操作の Undo / Redo | FR-EDT-08 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-08.md) | 未着手 |
+| Inspector のヘッダ | FR-INS-01 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-01.md) | 未着手 |
+| コンポーネントの折りたたみヘッダと行 | FR-INS-02 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-02.md) | 未着手 |
+| 型情報からの自動表示 | FR-INS-03 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | アセット参照の型は、GUID と .meta（FR-PRJ-05）のあとに足す。[作業の計画](03_エディタの土台とVolume/FR-INS-03.md) | 未着手 |
+| Add Component | FR-INS-04 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-04.md) | 未着手 |
+| 基本コンポーネントの Inspector 表示 | FR-INS-05 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-05.md) | 未着手 |
+| Volume のコア | FR-VOL-01 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-01.md) | 未着手 |
+| Volume Profile の保存と読み込み | FR-VOL-02 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-02.md) | 未着手 |
+| Volume の Inspector | FR-INS-06 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-06.md) | 未着手 |
+| テスト用ダミーオーバーライド | FR-VOL-03 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-03.md) | 未着手 |
+| ECS から RenderGraph への描画データ受け渡し | FR-ECS-04 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-04.md) | 未着手 |
+| Project のフォルダツリーとアセット一覧 | FR-PRJ-01 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-01.md) | 未着手 |
+| GUID と .meta | FR-PRJ-05 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-05.md) | 未着手 |
+| シーン全体送信と差分同期 | FR-EDT-14 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-14.md) | 未着手 |
+| 時間の一時停止とコマ送り | FR-TIME-01 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-01.md) | 未着手 |
+| 再生と停止 | FR-TIME-02 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-02.md) | 未着手 |
+| 経過時間と Time Scale | FR-TIME-03 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-03.md) | 未着手 |
+| Project の検索 | FR-PRJ-07 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-07.md) | 未着手 |
+| ファイル監視とホットリロード | FR-PRJ-03 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-03.md) | 未着手 |
+| 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) | 未着手 |
+| シーンの保存と読み込み | FR-EDT-09 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | GUID と .meta（FR-PRJ-05）と、描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-EDT-09.md) | 未着手 |
+| ランタイム画像の Scene View 表示 | FR-SV-01 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-01.md) | 未着手 |
+| ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) | 未着手 |
+| Scene View のカメラ操作 | FR-SV-03 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-03.md) | 未着手 |
+| クリック選択（ID バッファ） | FR-SV-04 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | アイコンをクリックで選ぶ部分は、ビューポート内の表示（FR-SV-02）のあとに足す。[作業の計画](03_エディタの土台とVolume/FR-SV-04.md) | 未着手 |
+| 移動・回転・拡大ギズモ | FR-SV-05 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-05.md) | 未着手 |
+| Gizmos メニューの表示切替 | FR-SV-06 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-06.md) | 未着手 |
+| Local Volume のギズモ | FR-SV-07 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-07.md) | 未着手 |
+| Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) | 未着手 |
+| Hierarchy のドラッグ＆ドロップ | FR-HIE-02 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-02.md) | 未着手 |
+| Hierarchy の作成メニュー | FR-HIE-03 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-03.md) | 未着手 |
+| リネーム・複製・削除 | FR-HIE-04 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-04.md) | 未着手 |
+| 非アクティブの灰色表示 | FR-HIE-05 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-05.md) | 未着手 |
+| Hierarchy の検索 | FR-HIE-06 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-06.md) | 未着手 |
+| Hierarchy・Scene View・Inspector の選択共有 | FR-EDT-10 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-10.md) | 未着手 |
+| 作成物の注視点への配置 | FR-PLC-01 | [28_配置](../仕様書/エディタ/28_配置.md) | 作成メニュー（FR-HIE-03）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-01.md) | 未着手 |
+| グリッドスナップ | FR-PLC-04 | [28_配置](../仕様書/エディタ/28_配置.md) | [作業の計画](03_エディタの土台とVolume/FR-PLC-04.md) | 未着手 |
+| 移動・回転・拡大の操作手段 | FR-PLC-05 | [28_配置](../仕様書/エディタ/28_配置.md) | [作業の計画](03_エディタの土台とVolume/FR-PLC-05.md) | 未着手 |
+| ランタイム停止時の継続と再起動 | FR-EDT-15 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | 受け入れ条件の「起動し直すと同じ絵になる」の画像テストは、描画データの取り出し（FR-ECS-04）のあとに確かめる。[作業の計画](03_エディタの土台とVolume/FR-EDT-15.md) | 未着手 |
+| アセット参照フィールドの割り当て | FR-INS-07 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-07.md) | 未着手 |
+| モデルのドラッグ配置 | FR-PLC-02 | [28_配置](../仕様書/エディタ/28_配置.md) | GUID と .meta（FR-PRJ-05）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-02.md) | 未着手 |
+| Project のドラッグ＆ドロップ | FR-PRJ-02 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-02.md) | 未着手 |
+| Unity 互換のショートカット | FR-EDT-07 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-07.md) | 未着手 |
+| Rendering Debugger の登録の仕組み | FR-DBG-01 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-01.md) | 未着手 |
+| Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) | 未着手 |
+| Render Graph Viewer | FR-DBG-04 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-04.md) | 未着手 |
+| Render Graph 情報のデバッガ連携 | FR-RG-06 | [11_RenderGraph](../仕様書/描画/11_RenderGraph.md) | [作業の計画](03_エディタの土台とVolume/FR-RG-06.md) | 未着手 |
+| GPU メモリ表示 | FR-DBG-05 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-05.md) | 未着手 |
+| Volume デバッグパネル | FR-DBG-06 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-06.md) | 未着手 |
+| パスごとの GPU 時間 | FR-DBG-03 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-03.md) | 未着手 |
+| 値変更から Scene View 反映までの遅延 | NFR-10 | [41_非機能](../仕様書/品質/41_非機能.md) | [作業の計画](03_エディタの土台とVolume/NFR-10.md) | 未着手 |

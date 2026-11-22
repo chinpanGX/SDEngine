@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| まとまり | [13 Surface Cache GI](../13_SurfaceCacheGI.md) |
+| まとまり | [13 SurfaceCacheGI](../13_SurfaceCacheGI.md) |
 | 仕様書 | [15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 

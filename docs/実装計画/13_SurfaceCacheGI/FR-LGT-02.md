@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| まとまり | [13 Surface Cache GI](../13_SurfaceCacheGI.md) |
+| まとまり | [13 SurfaceCacheGI](../13_SurfaceCacheGI.md) |
 | 仕様書 | [30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
