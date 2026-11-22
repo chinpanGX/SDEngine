@@ -16,6 +16,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 2. `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1 -All` で、次の要件と、着手済み・保留の要件を出す。
 3. `docs/未確定事項/` が無いことを確かめる。あれば始めずに報告して終わる（D-PH-09）。
 4. worktree の状態を確かめる: `git -C C:\Work\SDEngine-impl status --short` と `git -C C:\Work\SDEngine-impl branch --show-current`。未コミットの変更があれば、その要件の続きとして §2 の 3（動作検証）から始める。worktree が無ければ `git worktree add C:\Work\SDEngine-impl -b impl/<番号> main` で作る。
+5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、`pwsh -NoProfile -File Tools/codex.ps1 fix -Id NFR-01 -Note "D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる"` を background で実行する。そのあと §2 の 3（動作検証。条件は「Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること」）と §2 の 5（レビュー）を行い、「ビルドの対象を Arm64 にした（D-ENV-14）」としてコミットする。NFR-01 の状態の欄は変えない。
 
 ## 1. まとまりの初めに
 
@@ -24,7 +25,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 1. **ブランチ:** worktree で `git -C C:\Work\SDEngine-impl switch -c impl/<番号> main`（前のまとまりはマージ済みのはず。すでにあれば、それに切り替えて `git merge main`）。
 2. **作業の計画が骨組みなら詳しくする**（04〜15。README の「詳細」の形）。Opus のサブエージェントを 1 つ起こし、そのまとまりの要件の作業の計画のファイルの一覧、仕様書、`docs/rules/spec-writing.md` と README の「詳細」の決まりを渡して書かせる。決まっていないことは書かずに「確認したいこと」に残させる。**`main`（`C:\Work\SDEngine`）で**書き、`Test-PlanOrder.ps1`、`Update-DocsIndex.ps1`、`Test-Docs.ps1` を通して、そのファイルだけを `main` にコミットする。そのあと worktree で `git merge main`。
 3. **確認したいことを片付ける:** `pwsh -NoProfile -File docs/tools/Get-PlanQuestions.ps1 -Group <番号>`。それぞれ、決定記録、仕様書、`docs/rules/` で答えが決まるかを調べる。決まるものは作業の計画にその答えと根拠の ID を書く。**決まらないものを自分で決めない。** その要件と、それに依存する要件を、まとまりのファイルの補足に「保留: 理由」と書いて飛ばす（development-rules §1）。
-4. **任意の要件**（FR-GI-08、FR-GI-07-SER、FR-RND-09、FR-RND-10、FR-DBG-12）は作らない。補足に「保留: 任意。99 で利用者が決める」と書いて飛ばす（D-PH-19）。
+4. **任意の要件**（D-PH-22）: FR-RND-09、FR-RND-10、FR-DBG-12、FR-GI-07-SER は、ほかの要件と同じに作る（受け入れ条件は `docs/仕様書/任意/描画.md`）。FR-GI-08 は作らない（補足の「保留: 作らない（D-PH-22）」のまま飛ばす）。
 5. `00_全体を通して守るもの.md` の要件は、そのまとまりの要件を作るときに当てはめる（Codex への `-Note` に、関係する 00 の要件 ID を書く）。
 
 ## 2. 要件ごとに（表の上から、状態が「未着手」のもの）
