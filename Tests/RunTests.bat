@@ -10,7 +10,7 @@ rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with t
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
 rem   L2 image tests ... NOT implemented yet (headless image test CLI, FR-TST-01). Reported as SKIP.
 rem
-rem msbuild needs vcvars64.bat. dotnet build cannot build .vcxproj, so projects are
+rem msbuild needs vcvarsarm64.bat. dotnet build cannot build .vcxproj, so projects are
 rem built one by one instead of building the whole solution.
 setlocal EnableDelayedExpansion
 
@@ -35,13 +35,13 @@ rem ---- build environment ----
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 set "VSPATH="
 if not exist "%VSWHERE%" goto :novs
-for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
+for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath`) do set "VSPATH=%%i"
 if not defined VSPATH goto :novs
-call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+call "%VSPATH%\VC\Auxiliary\Build\vcvarsarm64.bat" >nul 2>&1
 
 rem ---- restore the C++ NuGet packages (packages.config -> packages\, see NuGet.config) ----
 >> "%LOG%" echo ===== restore C++ NuGet packages =====
-msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=x64 -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=ARM64 -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 restore: C++ NuGet packages"
 
 rem ---- L0 build ----
@@ -49,13 +49,13 @@ rem The C++ build time is written next to the result, to notice when builds get 
 rem It is an incremental build unless Build\ was deleted first.
 >> "%LOG%" echo ===== L0 C++ build: Runtime.Tests =====
 call :stamp
-msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.Tests and its libraries" timed
 if "!RC!"=="0" set "CPP_BUILD_OK=1"
 
 >> "%LOG%" echo ===== L0 C++ build: Runtime.exe =====
 call :stamp
-msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.exe" timed
 if "!RC!"=="0" set "RUNTIME_BUILD_OK=1"
 

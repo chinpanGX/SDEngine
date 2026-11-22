@@ -25,13 +25,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
 function Find-MSBuild {
-    $onPath = Get-Command msbuild -ErrorAction SilentlyContinue
-    if ($onPath) { return $onPath.Source }
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path $vswhere)) { throw 'Visual Studio was not found (vswhere.exe is missing).' }
     # C++ ツールと .NET デスクトップ開発の両方がある Visual Studio を選ぶ。
     # MSBuild だけを条件にすると、ワークロードの無い Build Tools が選ばれることがある（RunTests.bat と同じ条件）。
-    $found = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 Microsoft.VisualStudio.Workload.ManagedDesktop -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+    $found = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 Microsoft.VisualStudio.Workload.ManagedDesktop -property installationPath | Select-Object -First 1
     if (-not $found) { throw 'MSBuild was not found (needs Visual Studio with the C++ tools and the .NET desktop workload).' }
     return $found
 }
@@ -46,8 +44,10 @@ switch ($Command) {
         exit 0
     }
     'build' {
-        $msbuild = Find-MSBuild
-        & $msbuild (Join-Path $root 'SDEngine.slnx') -restore -p:RestorePackagesConfig=true "-p:Configuration=$Configuration" -p:Platform=x64 -m -v:m -nologo
+        $vsPath = Find-MSBuild
+        $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvarsarm64.bat'
+        $solution = Join-Path $root 'SDEngine.slnx'
+        & cmd /d /c "call `"$vcvars`" && msbuild `"$solution`" -restore -p:RestorePackagesConfig=true -p:Configuration=$Configuration -p:Platform=ARM64 -m -v:m -nologo"
         exit $LASTEXITCODE
     }
     'test' {

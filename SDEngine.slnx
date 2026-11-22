@@ -1,6 +1,6 @@
 <Solution>
   <Configurations>
-    <Platform Name="x64" />
+    <Platform Name="ARM64" />
   </Configurations>
   <Folder Name="/Runtime/">
     <Project Path="Runtime/Core/Core.vcxproj" Id="8cced027-6eba-4d03-8950-47cf87fa8bcb" />

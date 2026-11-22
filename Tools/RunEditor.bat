@@ -25,17 +25,17 @@ rem ---- build environment ----
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 set "VSPATH="
 if not exist "%VSWHERE%" goto :novs
-for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
+for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath`) do set "VSPATH=%%i"
 if not defined VSPATH goto :novs
-call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+call "%VSPATH%\VC\Auxiliary\Build\vcvarsarm64.bat" >nul 2>&1
 
 rem ---- build ----
 echo [1/3] Restore the C++ NuGet packages
-msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=x64 -v:q -nologo
+msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=ARM64 -v:q -nologo
 if errorlevel 1 goto :buildfail
 
 echo [2/3] Build Runtime.exe - %CONFIG%
-msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo
+msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo
 if errorlevel 1 goto :buildfail
 
 echo [3/3] Build Editor.exe - %CONFIG%
