@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "1513066980d20f93";
+    public const string ProtocolHash = "f46c4a4bdae12519";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -44,10 +44,194 @@ public enum HelloRejectCode
     BadSession = 2,
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<PickMode>))]
+public enum PickMode
+{
+    Entity = 0,
+    Depth = 1,
+}
+
+public sealed record BatchItem
+{
+
+    [JsonPropertyName("type")]
+    public string Type { get; init; } = "";
+
+    [JsonPropertyName("body")]
+    public JsonNode? Body { get; init; }
+}
+
+public sealed record GizmoEntityState
+{
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("localPosition")]
+    public JsonNode? LocalPosition { get; init; }
+
+    [JsonPropertyName("localRotation")]
+    public JsonNode? LocalRotation { get; init; }
+
+    [JsonPropertyName("localScale")]
+    public JsonNode? LocalScale { get; init; }
+}
+
+public sealed record LogEntryMessage
+{
+
+    [JsonPropertyName("level")]
+    public string Level { get; init; } = "";
+
+    [JsonPropertyName("time")]
+    public long Time { get; init; } = 0;
+
+    [JsonPropertyName("category")]
+    public string Category { get; init; } = "";
+
+    [JsonPropertyName("message")]
+    public string Message { get; init; } = "";
+
+    [JsonPropertyName("file")]
+    public string File { get; init; } = "";
+
+    [JsonPropertyName("line")]
+    public int Line { get; init; } = 0;
+
+    [JsonPropertyName("asset")]
+    public string Asset { get; init; } = "";
+}
+
+public sealed record AddComponent
+{
+    public const string MessageType = "AddComponent";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("component")]
+    public string Component { get; init; } = "";
+
+    [JsonPropertyName("data")]
+    public JsonNode? Data { get; init; }
+}
+
+public sealed record Batch
+{
+    public const string MessageType = "Batch";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("commands")]
+    public IReadOnlyList<BatchItem> Commands { get; init; } = [];
+}
+
 public sealed record Bye
 {
     public const string MessageType = "Bye";
     public const string MessageKind = "evt";
+}
+
+public sealed record CreateEntity
+{
+    public const string MessageType = "CreateEntity";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("parent")]
+    public string Parent { get; init; } = "";
+
+    [JsonPropertyName("index")]
+    public int Index { get; init; } = 0;
+
+    [JsonPropertyName("components")]
+    public JsonNode? Components { get; init; }
+}
+
+public sealed record DestroyEntity
+{
+    public const string MessageType = "DestroyEntity";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+}
+
+public sealed record DumpWorld
+{
+    public const string MessageType = "DumpWorld";
+    public const string MessageKind = "qry";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+}
+
+public sealed record DumpWorldResult
+{
+    public const string MessageType = "DumpWorldResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("found")]
+    public bool Found { get; init; } = false;
+
+    [JsonPropertyName("entityCount")]
+    public int EntityCount { get; init; } = 0;
+
+    [JsonPropertyName("components")]
+    public JsonNode? Components { get; init; }
+}
+
+public sealed record GizmoBegin
+{
+    public const string MessageType = "GizmoBegin";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("session")]
+    public int Session { get; init; } = 0;
+
+    [JsonPropertyName("tool")]
+    public GizmoTool Tool { get; init; } = GizmoTool.Move;
+
+    [JsonPropertyName("space")]
+    public GizmoSpace Space { get; init; } = GizmoSpace.Global;
+
+    [JsonPropertyName("entities")]
+    public IReadOnlyList<GizmoEntityState> Entities { get; init; } = [];
+}
+
+public sealed record GizmoCancel
+{
+    public const string MessageType = "GizmoCancel";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("session")]
+    public int Session { get; init; } = 0;
+}
+
+public sealed record GizmoEnd
+{
+    public const string MessageType = "GizmoEnd";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("session")]
+    public int Session { get; init; } = 0;
+
+    [JsonPropertyName("entities")]
+    public IReadOnlyList<GizmoEntityState> Entities { get; init; } = [];
+}
+
+public sealed record GizmoUpdate
+{
+    public const string MessageType = "GizmoUpdate";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("session")]
+    public int Session { get; init; } = 0;
+
+    [JsonPropertyName("entities")]
+    public IReadOnlyList<GizmoEntityState> Entities { get; init; } = [];
 }
 
 public sealed record Heartbeat
@@ -119,6 +303,105 @@ public sealed record HelloReject
     public string Message { get; init; } = "";
 }
 
+public sealed record LogBatch
+{
+    public const string MessageType = "LogBatch";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("entries")]
+    public IReadOnlyList<LogEntryMessage> Entries { get; init; } = [];
+}
+
+public sealed record PickAt
+{
+    public const string MessageType = "PickAt";
+    public const string MessageKind = "qry";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+
+    [JsonPropertyName("x")]
+    public int X { get; init; } = 0;
+
+    [JsonPropertyName("y")]
+    public int Y { get; init; } = 0;
+
+    [JsonPropertyName("mode")]
+    public PickMode Mode { get; init; } = PickMode.Entity;
+}
+
+public sealed record PickAtResult
+{
+    public const string MessageType = "PickAtResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("hit")]
+    public bool Hit { get; init; } = false;
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("position")]
+    public JsonNode? Position { get; init; }
+
+    [JsonPropertyName("normal")]
+    public JsonNode? Normal { get; init; }
+}
+
+public sealed record RemoveComponent
+{
+    public const string MessageType = "RemoveComponent";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("component")]
+    public string Component { get; init; } = "";
+}
+
+public sealed record Reparent
+{
+    public const string MessageType = "Reparent";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("parent")]
+    public string Parent { get; init; } = "";
+
+    [JsonPropertyName("index")]
+    public int Index { get; init; } = 0;
+}
+
+public sealed record SetFields
+{
+    public const string MessageType = "SetFields";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("component")]
+    public string Component { get; init; } = "";
+
+    [JsonPropertyName("fields")]
+    public JsonNode? Fields { get; init; }
+}
+
+public sealed record SetSelection
+{
+    public const string MessageType = "SetSelection";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("ids")]
+    public IReadOnlyList<string> Ids { get; init; } = [];
+
+    [JsonPropertyName("primary")]
+    public string Primary { get; init; } = "";
+}
+
 public sealed record SetTool
 {
     public const string MessageType = "SetTool";
@@ -141,4 +424,25 @@ public sealed record Shutdown
 
     [JsonPropertyName("reason")]
     public string Reason { get; init; } = "";
+}
+
+public sealed record Stats
+{
+    public const string MessageType = "Stats";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("fps")]
+    public float Fps { get; init; } = 0f;
+
+    [JsonPropertyName("cpuMs")]
+    public float CpuMs { get; init; } = 0f;
+
+    [JsonPropertyName("gpuMs")]
+    public float GpuMs { get; init; } = -1f;
+
+    [JsonPropertyName("debugLayerEnabled")]
+    public bool DebugLayerEnabled { get; init; } = false;
+
+    [JsonPropertyName("debugLayerErrorCount")]
+    public int DebugLayerErrorCount { get; init; } = 0;
 }

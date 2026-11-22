@@ -1,0 +1,10 @@
+{
+  "kind": "cmd",
+  "type": "RemoveComponent",
+  "epoch": 1,
+  "seq": 7,
+  "body": {
+    "guid": "000000000000000000000000000000b2",
+    "component": "Transform"
+  }
+}

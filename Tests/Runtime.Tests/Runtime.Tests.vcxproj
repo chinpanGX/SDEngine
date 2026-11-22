@@ -87,6 +87,7 @@
     <ClCompile Include="Asset\SceneFileTests.cpp" />
     <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
+    <ClCompile Include="Core\FieldJsonCollectionTests.cpp" />
     <ClCompile Include="Core\FieldNameTests.cpp" />
     <ClCompile Include="Core\SchemaWriterTests.cpp" />
     <ClCompile Include="Core\TypeRegistryTests.cpp" />
@@ -96,6 +97,9 @@
     <ClCompile Include="EditorLink\HelloTests.cpp" />
     <ClCompile Include="EditorLink\MessageRoundTripTests.cpp" />
     <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
+    <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
+    <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
+    <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />

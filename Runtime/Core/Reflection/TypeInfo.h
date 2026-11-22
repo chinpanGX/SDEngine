@@ -23,7 +23,9 @@ namespace SDEngine
         BadValue,
     };
 
-    // 型情報の ftype の値（notes C §8.2）。LayerMask、Curve、List、Struct は、C++ の型を足すときに使う。
+    // 型情報の ftype の値（notes C §8.2）。LayerMask、Curve は、C++ の型を足すときに使う。
+    // Int64、List、Struct、Json は、メッセージの本文で最初に使う（FR-EDT-03。D-ENG-70）。Json はメッセージだけで、
+    // コンポーネントのフィールドには使えない。
     enum class FieldType
     {
         Bool,
@@ -41,6 +43,8 @@ namespace SDEngine
         Curve,
         List,
         Struct,
+        Int64,
+        Json,
     };
 
     struct FieldRange
@@ -118,6 +122,11 @@ namespace SDEngine
         FieldType type = FieldType::Float;
         // type が Enum のときの EnumInfo の名前。
         std::string enum_name;
+        // type が Struct のときの StructInfo の名前（TypeRegistry から引く）。
+        std::string struct_name;
+        // type が List のときの、要素の型（name は空。meta などは使わない）。FieldInfo の中で FieldInfo
+        // を値で持てないので共有する。
+        std::shared_ptr<const FieldInfo> element;
         // type が Ref のときだけ。
         std::optional<RefInfo> ref;
         // C++ のフィールドの初期値（T{} の値）を JSON で返す。json を値で持たないよう、関数にしてある。
@@ -142,6 +151,24 @@ namespace SDEngine
     {
         std::string name;
         std::vector<EnumValueInfo> values;
+    };
+
+    // SDENGINE_STRUCT で登録した構造体（メッセージの本文の入れ子。FieldType::Struct の中身）。
+    struct StructInfo
+    {
+        std::string name;
+        std::vector<FieldInfo> fields;
+
+        [[nodiscard]] std::optional<std::reference_wrapper<const FieldInfo>> FindField(
+            std::string_view field_name) const;
+
+        // 全フィールドの値を、名前から値への JSON のオブジェクトにする。
+        [[nodiscard]] nlohmann::json ToJson(const void* value) const;
+
+        // value に書いてあるフィールドだけを書き込む。書いていないフィールドは変えない。未知の名前は無視する
+        // （メッセージの受け手の決まり。21_通信と同期 3.4
+        // 節）。失敗したときは、それまでのフィールドは書き込み済みのまま。
+        [[nodiscard]] Result<void, FieldError> FromJson(void* value, const nlohmann::json& json) const;
     };
 
     struct ComponentTypeInfo

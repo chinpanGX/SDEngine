@@ -1,0 +1,28 @@
+{
+  "kind": "cmd",
+  "type": "AddComponent",
+  "epoch": 1,
+  "seq": 6,
+  "body": {
+    "guid": "000000000000000000000000000000b2",
+    "component": "Transform",
+    "data": {
+      "localPosition": [
+        0,
+        1,
+        0
+      ],
+      "localRotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "localScale": [
+        1,
+        1,
+        1
+      ]
+    }
+  }
+}

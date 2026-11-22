@@ -7,11 +7,13 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "Core/Assert.h"
 #include "Core/Reflection/FieldJson.h"
+#include "Core/Reflection/FieldJsonCollections.h"
 #include "Core/Reflection/FieldName.h"
 #include "Core/Reflection/TypeInfo.h"
 #include "Core/Reflection/TypeRegistry.h"
@@ -60,25 +62,78 @@ namespace SDEngine
         return info;
     }
 
-    template <typename Self, typename Member>
+    // JSON のままのフィールドは、メッセージだけで使える（リストの要素も同じ）。
+    template <typename T> struct ContainsJson : std::is_same<T, nlohmann::json>
+    {
+    };
+
+    template <typename T> struct ContainsJson<std::vector<T>> : ContainsJson<T>
+    {
+    };
+
+    template <typename T> struct IsStdVector : std::false_type
+    {
+    };
+
+    template <typename T> struct IsStdVector<std::vector<T>> : std::true_type
+    {
+        using Element = T;
+    };
+
+    // 名前を持たない、型だけの FieldInfo。リストの要素に使う。
+    template <typename T>
+        requires FieldValue<T>
+    [[nodiscard]] FieldInfo MakeValueInfo()
+    {
+        FieldInfo info;
+        info.type = FieldTraits<T>::TYPE;
+        if constexpr (ReflectedEnum<T>)
+        {
+            info.enum_name = ReflectEnumInfo(T{}).name;
+        }
+        if constexpr (ReflectedStruct<T>)
+        {
+            info.struct_name = ReflectStructInfo(static_cast<const T*>(nullptr)).name;
+        }
+        if constexpr (std::same_as<T, AssetRef>)
+        {
+            info.ref = RefInfo{.kind = RefKind::Asset, .asset_type = {}, .required_components = {}};
+        }
+        else if constexpr (std::same_as<T, EntityRef>)
+        {
+            info.ref = RefInfo{.kind = RefKind::Entity, .asset_type = {}, .required_components = {}};
+        }
+        if constexpr (IsStdVector<T>::value)
+        {
+            info.element = std::make_shared<const FieldInfo>(MakeValueInfo<typename IsStdVector<T>::Element>());
+        }
+        info.default_value = []() { return FieldToJson(T{}); };
+        info.read = [](const void* value) { return FieldToJson(*static_cast<const T*>(value)); };
+        info.write = [](void* value, const nlohmann::json& json) {
+            return FieldFromJson(json, *static_cast<T*>(value));
+        };
+        return info;
+    }
+
+    // AllowJson は、フィールドが JSON のままの値（FieldType::Json）を持ってよいか。メッセージと構造体だけ true。
+    template <typename Self, bool AllowJson, typename Member>
         requires FieldValue<Member>
     [[nodiscard]] FieldInfo MakeField(std::string_view member_name, Member Self::* member, FieldOptions options)
     {
-        FieldInfo info;
+        static_assert(AllowJson || !ContainsJson<Member>::value,
+                      "JSON のままのフィールドは、メッセージと構造体だけで使える（コンポーネントでは使えない）");
+        FieldInfo info = MakeValueInfo<Member>();
         info.name = ToCamelCase(member_name);
-        info.type = FieldTraits<Member>::TYPE;
-        if constexpr (ReflectedEnum<Member>)
-        {
-            info.enum_name = ReflectEnumInfo(Member{}).name;
-        }
         if constexpr (std::same_as<Member, AssetRef>)
         {
-            info.ref = RefInfo{.kind = RefKind::Asset, .asset_type = std::move(options.asset_type), .required_components = {}};
+            info.ref =
+                RefInfo{.kind = RefKind::Asset, .asset_type = std::move(options.asset_type), .required_components = {}};
         }
         else if constexpr (std::same_as<Member, EntityRef>)
         {
-            info.ref = RefInfo{
-                .kind = RefKind::Entity, .asset_type = {}, .required_components = std::move(options.required_components)};
+            info.ref = RefInfo{.kind = RefKind::Entity,
+                               .asset_type = {},
+                               .required_components = std::move(options.required_components)};
         }
         info.default_value = [member]() { return FieldToJson(Self{}.*member); };
         info.meta = FieldMeta{
@@ -111,23 +166,44 @@ namespace SDEngine
 // コンポーネントのフィールドを 1 つ書く。SDENGINE_COMPONENT の引数の中だけで使う。
 // 第 1 引数は C++ のメンバ名（snake_case）。第 2 引数以降は FieldOptions の指示付き初期化。
 // 型情報の名前は ToCamelCase で作り、名前は 1 か所にだけ書く（D-ECS-05）。
-#define SDENGINE_FIELD(member, ...) \
-    ::SDEngine::MakeField<SdSelf>(#member, &SdSelf::member, ::SDEngine::FieldOptions{__VA_ARGS__})
+// SdSelf と SdAllowJson は、SDENGINE_COMPONENT、SDENGINE_MESSAGE、SDENGINE_STRUCT が、フィールドの並びの手前に作る。
+#define SDENGINE_FIELD(member, ...)                                                                                    \
+    ::SDEngine::MakeField<SdSelf, SdAllowJson>(#member, &SdSelf::member, ::SDEngine::FieldOptions{__VA_ARGS__})
 
-// 列挙型を型情報に登録する。列挙型のある名前空間に書き、.cpp に 1 回だけ置く（ヘッダに置くと翻訳単位ごとに登録される）。
-// 値は列挙子の値をそのまま使う。
-#define SDENGINE_ENUM(Type, ...)                                                                                  \
-    [[maybe_unused]] inline const ::SDEngine::EnumInfo& ReflectEnumInfo(Type)                                     \
-    {                                                                                                             \
-        static const ::SDEngine::EnumInfo info = []() {                                                           \
-            using enum Type;                                                                                      \
-            constexpr Type values[] = {__VA_ARGS__};                                                              \
-            return ::SDEngine::MakeEnumInfo<Type>(#Type, #__VA_ARGS__, std::span<const Type>(values));            \
-        }();                                                                                                      \
-        return info;                                                                                              \
-    }                                                                                                             \
-    namespace                                                                                                     \
-    {                                                                                                             \
-        [[maybe_unused]] const bool SDENGINE_DETAIL_CONCAT(sd_enum_registration_, __COUNTER__) =                  \
-            (::SDEngine::TypeRegistry::Get().RegisterEnum(ReflectEnumInfo(Type{})), true);                        \
+// 列挙型を型情報に登録する。列挙型のある名前空間に書き、.cpp に 1
+// 回だけ置く（ヘッダに置くと翻訳単位ごとに登録される）。 値は列挙子の値をそのまま使う。
+#define SDENGINE_ENUM(Type, ...)                                                                                       \
+    [[maybe_unused]] inline const ::SDEngine::EnumInfo& ReflectEnumInfo(Type)                                          \
+    {                                                                                                                  \
+        static const ::SDEngine::EnumInfo info = []() {                                                                \
+            using enum Type;                                                                                           \
+            constexpr Type values[] = {__VA_ARGS__};                                                                   \
+            return ::SDEngine::MakeEnumInfo<Type>(#Type, #__VA_ARGS__, std::span<const Type>(values));                 \
+        }();                                                                                                           \
+        return info;                                                                                                   \
+    }                                                                                                                  \
+    namespace                                                                                                          \
+    {                                                                                                                  \
+        [[maybe_unused]] const bool SDENGINE_DETAIL_CONCAT(sd_enum_registration_, __COUNTER__) =                       \
+            (::SDEngine::TypeRegistry::Get().RegisterEnum(ReflectEnumInfo(Type{})), true);                             \
+    }
+
+// 構造体を型情報に登録する（メッセージの本文の入れ子。FieldType::Struct）。構造体を使う SDENGINE_MESSAGE より前に、
+// 構造体のある名前空間の .cpp に書く（SDENGINE_ENUM と同じ）。フィールドは SDENGINE_FIELD で並べる。
+// 構造体は、集成体で、既定の構築とコピーができること。
+#define SDENGINE_STRUCT(Type, ...)                                                                                     \
+    [[maybe_unused]] inline const ::SDEngine::StructInfo& ReflectStructInfo(const Type*)                               \
+    {                                                                                                                  \
+        static const ::SDEngine::StructInfo info = []() {                                                              \
+            using SdSelf = Type;                                                                                       \
+            [[maybe_unused]] constexpr bool SdAllowJson = true;                                                        \
+            return ::SDEngine::StructInfo{#Type, std::vector<::SDEngine::FieldInfo>{__VA_ARGS__}};                     \
+        }();                                                                                                           \
+        return info;                                                                                                   \
+    }                                                                                                                  \
+    namespace                                                                                                          \
+    {                                                                                                                  \
+        [[maybe_unused]] const bool SDENGINE_DETAIL_CONCAT(sd_struct_registration_, __COUNTER__) =                     \
+            (::SDEngine::TypeRegistry::Get().RegisterStruct(ReflectStructInfo(static_cast<const Type*>(nullptr))),     \
+             true);                                                                                                    \
     }

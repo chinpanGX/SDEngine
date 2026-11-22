@@ -6,11 +6,19 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Core/Result.h"
 #include "EditorLink/Net/TcpConnection.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
+#include "EditorLink/SceneCommandApplier.h"
+#include "Scene/SceneError.h"
+
+namespace SDEngine::Scene
+{
+    class Scene;
+}
 
 namespace SDEngine::EditorLink
 {
@@ -31,6 +39,17 @@ namespace SDEngine::EditorLink
     // HelloReject を受けたときの終了コード（Runtime.exe の 1 は FAIL。D-ENG-57）。
     inline constexpr int32_t HELLO_REJECT_EXIT_CODE = 1;
 
+    // ProcessCommands の結果。
+    struct CommandSummary
+    {
+        // 受け取ったメッセージの数（HelloReject を含む）。
+        uint32_t received = 0;
+        // Scene に反映できたドキュメントの命令の数。
+        uint32_t applied = 0;
+        // 反映できなかった命令のコード（届いた順）。ack（FR-EDT-14）が rejected にする。
+        std::vector<Scene::SceneError> rejected;
+    };
+
     // エディタとの接続と受信キューを持ち、フレームの先頭で受けたメッセージを処理する入口。
     // 起動の順序（Hello から全体送りまで）は FR-EDT-13 で足す。
     class EditorSession
@@ -46,6 +65,26 @@ namespace SDEngine::EditorLink
         // handler に渡した数を返す。
         uint32_t ProcessReceived(const std::function<void(const Envelope&)>& handler);
 
+        // メインスレッドのフレームの先頭で呼ぶ（Q-EDT-03）。受信キューのメッセージを届いた順に処理する。
+        // ドキュメントの命令は SceneCommandApplier で scene に反映し、DumpWorld の問い合わせには答える。
+        // それ以外のメッセージ（制御のコマンド、ほかの問い合わせ）は other に渡す。
+        // scene は、呼ぶ側がその時の Scene を渡す（FR-EDT-14 が Scene を持ち替えるため、持ち続けない）。
+        // 命令を処理する所は例外を捕まえる境目（D-ENG-24、D-ENG-41）。
+        CommandSummary ProcessCommands(Scene::Scene& scene, const std::function<void(const Envelope&)>& other = {});
+
+        // ランタイムからエディタへのイベントと応答を送る窓口。
+        [[nodiscard]] Result<void, SendError> SendLogBatch(const LogBatch& message);
+        [[nodiscard]] Result<void, SendError> SendStats(const Stats& message);
+        [[nodiscard]] Result<void, SendError> SendGizmoBegin(const GizmoBegin& message);
+        [[nodiscard]] Result<void, SendError> SendGizmoUpdate(const GizmoUpdate& message);
+        [[nodiscard]] Result<void, SendError> SendGizmoEnd(const GizmoEnd& message);
+        [[nodiscard]] Result<void, SendError> SendGizmoCancel(const GizmoCancel& message);
+        // corr は、問い合わせの Envelope の corr。
+        [[nodiscard]] Result<void, SendError> SendPickResult(std::optional<int64_t> corr, const PickAtResult& message);
+
+        // 作ってある JSON を、そのまま送る（StatsSender が、確保せずに書いた文字列を送るために使う）。
+        [[nodiscard]] Result<void, SendError> SendJson(std::string_view json);
+
         [[nodiscard]] bool IsConnected() const;
 
         // HelloReject を受けたら、終了コードが入る。main が見て、後片付けをしてその終了コードで終わる（FR-EDT-16）。
@@ -56,8 +95,10 @@ namespace SDEngine::EditorLink
         explicit EditorSession(std::unique_ptr<TcpConnection> connection);
 
         void HandleHelloReject(const Envelope& envelope);
+        void AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope);
 
         std::unique_ptr<TcpConnection> connection;
+        SceneCommandApplier applier;
         std::optional<int32_t> exit_request;
     };
 }

@@ -3,9 +3,15 @@
 
 #include <charconv>
 
+#include "Core/Guid.h"
 #include "Core/Log.h"
 #include "Core/Reflection/SchemaWriter.h"
+#include "Core/Reflection/TypeRegistry.h"
+#include "Core/TerminateHandler.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "Scene/ComponentRegistry.h"
+#include "Scene/Entity.h"
+#include "Scene/Scene.h"
 
 namespace SDEngine::EditorLink
 {
@@ -107,6 +113,128 @@ namespace SDEngine::EditorLink
             ++handled;
         }
         return handled;
+    }
+
+    CommandSummary EditorSession::ProcessCommands(Scene::Scene& scene,
+                                                  const std::function<void(const Envelope&)>& other)
+    {
+        CommandSummary summary;
+        summary.received = this->ProcessReceived([&](const Envelope& envelope) {
+            try
+            {
+                if (envelope.kind == MessageKind::Command && SceneCommandApplier::IsDocumentCommand(envelope.type))
+                {
+                    if (const auto result = this->applier.Apply(scene, envelope); result)
+                    {
+                        ++summary.applied;
+                    }
+                    else
+                    {
+                        summary.rejected.push_back(result.error());
+                    }
+                }
+                else if (envelope.kind == MessageKind::Query && envelope.type == DumpWorld::TYPE_NAME)
+                {
+                    this->AnswerDumpWorld(scene, envelope);
+                }
+                else if (other)
+                {
+                    other(envelope);
+                }
+            }
+            catch (const std::bad_alloc&)
+            {
+                throw;
+            }
+            catch (...)
+            {
+                // 1 つの命令の失敗で、残りの処理を止めない。
+                LogError(std::format("[EditorLink] {} の処理で例外が出た: {}", envelope.type,
+                                     DescribeException(std::current_exception())));
+                summary.rejected.push_back(Scene::SceneError::Internal);
+            }
+        });
+        return summary;
+    }
+
+    void EditorSession::AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope)
+    {
+        DumpWorldResult result;
+        const auto query = ReadMessage<DumpWorld>(envelope);
+        if (query && query->guid.empty())
+        {
+            result.found = true;
+            result.entity_count = static_cast<int32_t>(scene.GetEntityCount());
+        }
+        else if (query)
+        {
+            const auto guid = Guid::Parse(query->guid);
+            const auto entity = guid ? scene.FindEntity(*guid) : std::nullopt;
+            if (entity)
+            {
+                result.found = true;
+                result.entity_count = static_cast<int32_t>(scene.GetEntityCount());
+                // 保存と通信の対象外のコンポーネント（EntityGuid、Parent、Children）は書かない。
+                for (const Scene::ComponentOps& ops : Scene::ComponentRegistry::Get().GetAll())
+                {
+                    const auto info = TypeRegistry::Get().FindComponent(ops.GetTypeName());
+                    if (info && !info->get().runtime_only && ops.Has(*entity))
+                    {
+                        result.components[std::string(ops.GetTypeName())] = ops.ToJson(*entity);
+                    }
+                }
+            }
+        }
+        Envelope response = MakeEnvelope(result);
+        response.corr = envelope.corr;
+        response.ok = true;
+        if (const auto sent = this->Send(response); !sent)
+        {
+            LogWarning("[EditorLink] DumpWorld の応答を送れない");
+        }
+    }
+
+    Result<void, SendError> EditorSession::SendLogBatch(const LogBatch& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendStats(const Stats& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoBegin(const GizmoBegin& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoUpdate(const GizmoUpdate& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoEnd(const GizmoEnd& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoCancel(const GizmoCancel& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendPickResult(std::optional<int64_t> corr, const PickAtResult& message)
+    {
+        Envelope response = MakeEnvelope(message);
+        response.corr = corr;
+        response.ok = true;
+        return this->Send(response);
+    }
+
+    Result<void, SendError> EditorSession::SendJson(std::string_view json)
+    {
+        return this->connection->Send(json);
     }
 
     void EditorSession::HandleHelloReject(const Envelope& envelope)

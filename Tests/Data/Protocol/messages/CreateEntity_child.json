@@ -1,0 +1,38 @@
+{
+  "kind": "cmd",
+  "type": "CreateEntity",
+  "epoch": 1,
+  "seq": 2,
+  "body": {
+    "guid": "000000000000000000000000000000b2",
+    "parent": "000000000000000000000000000000a1",
+    "index": 0,
+    "components": {
+      "EntityInfo": {
+        "name": "Child",
+        "isActive": true,
+        "tagString": "Untagged",
+        "layer": 0,
+        "staticEditorFlags": false
+      },
+      "Transform": {
+        "localPosition": [
+          0,
+          0,
+          0
+        ],
+        "localRotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "localScale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  }
+}

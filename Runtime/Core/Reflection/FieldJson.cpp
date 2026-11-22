@@ -97,6 +97,16 @@ namespace SDEngine
         return value;
     }
 
+    nlohmann::json FieldToJson(int64_t value)
+    {
+        return value;
+    }
+
+    nlohmann::json FieldToJson(const nlohmann::json& value)
+    {
+        return value;
+    }
+
     nlohmann::json FieldToJson(float value)
     {
         return FloatToJson(value);
@@ -221,6 +231,32 @@ namespace SDEngine
         return BAD_VALUE;
     }
 
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, int64_t& out)
+    {
+        if (json.is_number_unsigned())
+        {
+            const uint64_t value = json.get<uint64_t>();
+            if (value > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+            {
+                return BAD_VALUE;
+            }
+            out = static_cast<int64_t>(value);
+            return {};
+        }
+        if (json.is_number_integer())
+        {
+            out = json.get<int64_t>();
+            return {};
+        }
+        return BAD_VALUE;
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, nlohmann::json& out)
+    {
+        out = json;
+        return {};
+    }
+
     Result<void, FieldError> FieldFromJson(const nlohmann::json& json, float& out)
     {
         const auto value = FloatFromJson(json);
@@ -338,7 +374,8 @@ namespace SDEngine
         {
             return BAD_VALUE;
         }
-        if (file_id.is_number_unsigned() && file_id.get<uint64_t>() > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+        if (file_id.is_number_unsigned() &&
+            file_id.get<uint64_t>() > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
         {
             return BAD_VALUE;
         }

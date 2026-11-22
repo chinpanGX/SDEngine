@@ -1,0 +1,7 @@
+{
+  "kind": "evt",
+  "type": "GizmoCancel",
+  "body": {
+    "session": 3
+  }
+}

@@ -3,8 +3,10 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Core/Assert.h"
+#include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/MessageRegistry.h"
@@ -103,6 +105,222 @@ namespace SDEngine::EditorLink
         GizmoTool tool = GizmoTool::Move;
         GizmoPivot pivot = GizmoPivot::Pivot;
         GizmoSpace space = GizmoSpace::Global;
+    };
+
+    // ---- ドキュメントの命令（21_通信と同期 3.4 節。epoch と seq は Envelope が持つ。通し番号と ack は FR-EDT-14）----
+    // エンティティは、エディタが発番した GUID（ハイフンなし小文字 32 桁の文字列）で指す（U-04）。
+    // 「親が無い（根）」は、空の文字列で書く。
+
+    struct CreateEntity
+    {
+        static constexpr std::string_view TYPE_NAME = "CreateEntity";
+
+        std::string guid;
+        std::string parent;
+        // 兄弟の中の位置（数より大きいときは末尾）。
+        int32_t index = 0;
+        // コンポーネントの型名から、そのコンポーネントの値（型情報の JSON のオブジェクト）へのオブジェクト。EntityInfo
+        // を含む。
+        nlohmann::json components = nlohmann::json::object();
+    };
+
+    // 子孫も消える。
+    struct DestroyEntity
+    {
+        static constexpr std::string_view TYPE_NAME = "DestroyEntity";
+
+        std::string guid;
+    };
+
+    struct Reparent
+    {
+        static constexpr std::string_view TYPE_NAME = "Reparent";
+
+        std::string guid;
+        std::string parent;
+        int32_t index = 0;
+    };
+
+    struct AddComponent
+    {
+        static constexpr std::string_view TYPE_NAME = "AddComponent";
+
+        std::string guid;
+        std::string component;
+        // 書いていないフィールドは、型情報の既定値。
+        nlohmann::json data = nlohmann::json::object();
+    };
+
+    struct RemoveComponent
+    {
+        static constexpr std::string_view TYPE_NAME = "RemoveComponent";
+
+        std::string guid;
+        std::string component;
+    };
+
+    struct SetFields
+    {
+        static constexpr std::string_view TYPE_NAME = "SetFields";
+
+        std::string guid;
+        std::string component;
+        // フィールド名、または経路（"a.b"、"a[2]"、配列の添字は ".2" でも書ける）から、値の JSON へのオブジェクト。
+        nlohmann::json fields = nlohmann::json::object();
+    };
+
+    // Batch の 1 つ分の命令。type は命令の型名（Batch は入れ子にできない）、body はその命令の本文。
+    struct BatchItem
+    {
+        std::string type;
+        nlohmann::json body = nlohmann::json::object();
+    };
+
+    // 上のどれかの並び。1 つの seq。並びの順に反映する。
+    struct Batch
+    {
+        static constexpr std::string_view TYPE_NAME = "Batch";
+
+        std::vector<BatchItem> commands;
+    };
+
+    // ---- 制御のコマンド（seq 無し。最新が勝つ）----
+
+    // 選択（Scene View のアウトライン用。FR-SV-02）。ドキュメントの命令ではなく、digest の対象外。
+    struct SetSelection
+    {
+        static constexpr std::string_view TYPE_NAME = "SetSelection";
+
+        std::vector<std::string> ids;
+        std::string primary;
+    };
+
+    // ---- イベント（ランタイムからエディタへ）----
+
+    // level は "Trace"、"Debug"、"Info"、"Warning"、"Error" など。time は UTC のミリ秒（Unix 時刻）。
+    // シェーダのコンパイルエラーは category = "Shader" にして、asset に GUID を入れる（FR-EDT-12）。
+    struct LogEntryMessage
+    {
+        std::string level;
+        int64_t time = 0;
+        std::string category;
+        std::string message;
+        std::string file;
+        int32_t line = 0;
+        std::string asset;
+    };
+
+    struct LogBatch
+    {
+        static constexpr std::string_view TYPE_NAME = "LogBatch";
+
+        std::vector<LogEntryMessage> entries;
+    };
+
+    // gpu_ms は、測っていないとき負の値。
+    struct Stats
+    {
+        static constexpr std::string_view TYPE_NAME = "Stats";
+
+        float fps = 0.0f;
+        float cpu_ms = 0.0f;
+        float gpu_ms = -1.0f;
+        bool debug_layer_enabled = false;
+        int32_t debug_layer_error_count = 0;
+    };
+
+    // ギズモのドラッグ中のエンティティの、その時点のローカル Transform（絶対値。差分にしない）。
+    struct GizmoEntityState
+    {
+        std::string guid;
+        Vector3 local_position;
+        Quaternion local_rotation;
+        Vector3 local_scale{1.0f, 1.0f, 1.0f};
+    };
+
+    // session は、ランタイムが採番する整数（接続の中で一意）。
+    struct GizmoBegin
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoBegin";
+
+        int32_t session = 0;
+        GizmoTool tool = GizmoTool::Move;
+        GizmoSpace space = GizmoSpace::Global;
+        std::vector<GizmoEntityState> entities;
+    };
+
+    struct GizmoUpdate
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoUpdate";
+
+        int32_t session = 0;
+        std::vector<GizmoEntityState> entities;
+    };
+
+    struct GizmoEnd
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoEnd";
+
+        int32_t session = 0;
+        std::vector<GizmoEntityState> entities;
+    };
+
+    struct GizmoCancel
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoCancel";
+
+        int32_t session = 0;
+    };
+
+    // ---- 問い合わせ（エディタからランタイムへ）と応答 ----
+
+    enum class PickMode : int32_t
+    {
+        Entity,
+        Depth,
+    };
+
+    // x と y は、ビューの物理ピクセル。
+    struct PickAt
+    {
+        static constexpr std::string_view TYPE_NAME = "PickAt";
+
+        int32_t view_id = 0;
+        int32_t x = 0;
+        int32_t y = 0;
+        PickMode mode = PickMode::Entity;
+    };
+
+    // 当たらなかったときは hit = false で、guid は空。
+    struct PickAtResult
+    {
+        static constexpr std::string_view TYPE_NAME = "PickAtResult";
+
+        bool hit = false;
+        std::string guid;
+        Vector3 position;
+        Vector3 normal;
+    };
+
+    // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。
+    // guid が空ならエンティティ数（entityCount）、そうでなければ、そのエンティティの全コンポーネントを components
+    // に入れる。
+    struct DumpWorld
+    {
+        static constexpr std::string_view TYPE_NAME = "DumpWorld";
+
+        std::string guid;
+    };
+
+    // found は、guid を指定したときにそのエンティティがあったか（空のときは true）。
+    struct DumpWorldResult
+    {
+        static constexpr std::string_view TYPE_NAME = "DumpWorldResult";
+
+        bool found = false;
+        int32_t entity_count = 0;
+        // コンポーネントの型名から値へのオブジェクト。guid が空のときは空。
+        nlohmann::json components = nlohmann::json::object();
     };
 
     template <typename T>

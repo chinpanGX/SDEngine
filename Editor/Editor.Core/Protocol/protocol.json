@@ -1,5 +1,5 @@
 {
-  "protocolHash": "1513066980d20f93",
+  "protocolHash": "f46c4a4bdae12519",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -64,13 +64,305 @@
           "value": 2
         }
       ]
+    },
+    {
+      "name": "PickMode",
+      "values": [
+        {
+          "name": "Entity",
+          "value": 0
+        },
+        {
+          "name": "Depth",
+          "value": 1
+        }
+      ]
     }
   ],
   "messages": [
     {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "component"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "data"
+        }
+      ],
+      "kind": "cmd",
+      "type": "AddComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "body": {},
+              "type": ""
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "BatchItem"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "commands"
+        }
+      ],
+      "kind": "cmd",
+      "type": "Batch"
+    },
+    {
       "fields": [],
       "kind": "evt",
       "type": "Bye"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "parent"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "index"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "components"
+        }
+      ],
+      "kind": "cmd",
+      "type": "CreateEntity"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DestroyEntity"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "qry",
+      "type": "DumpWorld"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "found"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "components"
+        }
+      ],
+      "kind": "rsp",
+      "type": "DumpWorldResult"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        },
+        {
+          "default": "Move",
+          "enum": "GizmoTool",
+          "ftype": "enum",
+          "meta": {},
+          "name": "tool"
+        },
+        {
+          "default": "Global",
+          "enum": "GizmoSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "space"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "guid": "",
+              "localPosition": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "localRotation": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              "localScale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoEntityState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entities"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoBegin"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoCancel"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "guid": "",
+              "localPosition": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "localRotation": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              "localScale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoEntityState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entities"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoEnd"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "guid": "",
+              "localPosition": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "localRotation": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              "localScale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoEntityState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entities"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoUpdate"
     },
     {
       "fields": [
@@ -189,6 +481,192 @@
     {
       "fields": [
         {
+          "default": [],
+          "element": {
+            "default": {
+              "asset": "",
+              "category": "",
+              "file": "",
+              "level": "",
+              "line": 0,
+              "message": "",
+              "time": 0
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "LogEntryMessage"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entries"
+        }
+      ],
+      "kind": "evt",
+      "type": "LogBatch"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "x"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "y"
+        },
+        {
+          "default": "Entity",
+          "enum": "PickMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        }
+      ],
+      "kind": "qry",
+      "type": "PickAt"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "hit"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "position"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "normal"
+        }
+      ],
+      "kind": "rsp",
+      "type": "PickAtResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "component"
+        }
+      ],
+      "kind": "cmd",
+      "type": "RemoveComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "parent"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "index"
+        }
+      ],
+      "kind": "cmd",
+      "type": "Reparent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "component"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "fields"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetFields"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": "",
+            "ftype": "string",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "ids"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "primary"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetSelection"
+    },
+    {
+      "fields": [
+        {
           "default": "Move",
           "enum": "GizmoTool",
           "ftype": "enum",
@@ -224,6 +702,150 @@
       ],
       "kind": "cmd",
       "type": "Shutdown"
+    },
+    {
+      "fields": [
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "fps"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "cpuMs"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "gpuMs"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "debugLayerEnabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "debugLayerErrorCount"
+        }
+      ],
+      "kind": "evt",
+      "type": "Stats"
+    }
+  ],
+  "structs": [
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "type"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "body"
+        }
+      ],
+      "name": "BatchItem"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localPosition"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "ftype": "quat",
+          "meta": {},
+          "name": "localRotation"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localScale"
+        }
+      ],
+      "name": "GizmoEntityState"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "level"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "time"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "category"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "message"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "file"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "line"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "asset"
+        }
+      ],
+      "name": "LogEntryMessage"
     }
   ]
 }

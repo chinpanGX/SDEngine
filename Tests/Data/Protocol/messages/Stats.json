@@ -1,0 +1,11 @@
+{
+  "kind": "evt",
+  "type": "Stats",
+  "body": {
+    "fps": 60,
+    "cpuMs": 2.5,
+    "gpuMs": -1,
+    "debugLayerEnabled": true,
+    "debugLayerErrorCount": 2
+  }
+}

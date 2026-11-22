@@ -1,0 +1,11 @@
+{
+  "kind": "qry",
+  "type": "PickAt",
+  "corr": 77,
+  "body": {
+    "viewId": 1,
+    "x": 320,
+    "y": 240,
+    "mode": "Entity"
+  }
+}

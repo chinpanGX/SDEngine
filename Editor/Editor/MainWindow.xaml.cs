@@ -4,6 +4,7 @@ using System.Windows;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
+using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Layout;
 using SDEngine.Editor.Themes;
 
@@ -14,6 +15,7 @@ public partial class MainWindow : Window
     private readonly LayoutPersistence _layout;
     private readonly RuntimeListener _listener;
     private readonly RuntimeListenerChannel _channel;
+    private readonly RuntimeEventRouter _events;
 
     public MainWindow(EditorSettingsPaths paths)
     {
@@ -21,7 +23,12 @@ public partial class MainWindow : Window
         _listener = new RuntimeListener();
         _channel = new RuntimeListenerChannel(_listener);
         // 本物の再生の口は FR-TIME-01〜03 でつなぐ。
-        DataContext = new MainWindowViewModel(_channel, new WindowShellCommands(this), new UnavailablePlaybackControls());
+        var viewModel = new MainWindowViewModel(_channel, new WindowShellCommands(this), new UnavailablePlaybackControls());
+        DataContext = viewModel;
+
+        // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ログ、ピッキング、ギズモの受け手は、それぞれの要件が足す。
+        _events = new RuntimeEventRouter(_channel);
+        new StatsHandler(viewModel.StatusBar).Attach(_events);
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
@@ -43,6 +50,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
+        _events.Dispose();
         _channel.Dispose();
         _listener.Dispose();
     }

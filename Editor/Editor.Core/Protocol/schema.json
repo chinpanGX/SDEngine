@@ -1,5 +1,5 @@
 {
-  "schemaHash": "e8fdbb77604f2d1b",
+  "schemaHash": "031a66028f95816c",
   "components": [
     {
       "category": "Core",
@@ -145,6 +145,20 @@
           "value": 2
         }
       ]
+    },
+    {
+      "name": "PickMode",
+      "values": [
+        {
+          "name": "Entity",
+          "value": 0
+        },
+        {
+          "name": "Depth",
+          "value": 1
+        }
+      ]
     }
-  ]
+  ],
+  "structs": []
 }

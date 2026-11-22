@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -24,6 +25,7 @@
 #include "Core/Window.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "EditorLink/StatsSender.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -321,16 +323,36 @@ namespace
             return 1;
         }
 
+        // Stats は 10 Hz まで送る（FR-EDT-03）。接続が閉じていて送れないときは、何もしない（切断の扱いは FR-EDT-13
+        // 以降）。
+        std::optional<SDEngine::EditorLink::StatsSender> stats_sender;
+        if (editor)
+        {
+            stats_sender.emplace([&editor](std::string_view json) { static_cast<void>(editor->SendJson(json)); });
+        }
+        using Clock = std::chrono::steady_clock;
+        std::optional<Clock::time_point> previous_frame_start;
+        float frames_per_second = 0.0f;
+
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
         std::optional<int32_t> exit_request;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
+            const Clock::time_point frame_start = Clock::now();
+            if (previous_frame_start)
+            {
+                const std::chrono::duration<float> interval = frame_start - *previous_frame_start;
+                frames_per_second = interval.count() > 0.0f ? 1.0f / interval.count() : 0.0f;
+            }
+            previous_frame_start = frame_start;
             if (editor)
             {
-                // 受けたメッセージの処理は、メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
-                editor->ProcessReceived([](const SDEngine::EditorLink::Envelope& envelope) {
+                // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
+                // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
+                // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
+                editor->ProcessCommands(scene, [](const SDEngine::EditorLink::Envelope& envelope) {
                     SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
                 });
                 exit_request = editor->GetExitRequest();
@@ -368,6 +390,19 @@ namespace
             {
                 SDEngine::LogError(std::format("フレーム {} を描けない: {}", frame, DescribeHresult(recorded.error())));
                 return 1;
+            }
+            if (stats_sender)
+            {
+                // CPU 時間は、メインループ 1 回分。GPU 時間は測っていないので負の値を渡し、Display Stats（FR-DBG-02）が
+                // FrameStats の値に替える。
+                const std::chrono::duration<float, std::milli> cpu_time = Clock::now() - frame_start;
+                stats_sender->Update(Clock::now(),
+                                     SDEngine::EditorLink::StatsSample{.fps = frames_per_second,
+                                                                       .cpu_ms = cpu_time.count(),
+                                                                       .gpu_ms = -1.0f,
+                                                                       .debug_layer_enabled = enable_debug_layer,
+                                                                       .debug_layer_error_count = static_cast<int32_t>(
+                                                                           (*device)->GetDebugErrorCount())});
             }
             ++frame;
         }

@@ -41,7 +41,8 @@ public sealed partial class StatusBarViewModel : ObservableObject
     public void SetStats(double cpuMs, double gpuMs, bool debugLayerEnabled, int debugLayerErrorCount)
     {
         CpuText = string.Create(CultureInfo.InvariantCulture, $"CPU {cpuMs:F2} ms");
-        GpuText = string.Create(CultureInfo.InvariantCulture, $"GPU {gpuMs:F2} ms");
+        // 負の値は、まだ測っていない（Stats の gpuMs。FR-EDT-03）。
+        GpuText = gpuMs < 0 ? "GPU - ms" : string.Create(CultureInfo.InvariantCulture, $"GPU {gpuMs:F2} ms");
         if (!debugLayerEnabled)
         {
             DebugLayerText = "Debug Layer OFF";

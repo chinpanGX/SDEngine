@@ -8,8 +8,7 @@ namespace SDEngine
     namespace
     {
         // name の順を保ったまま、items に入れる。同じ名前が既にあれば false。
-        template <typename T>
-        bool InsertSorted(std::vector<T>& items, T item, std::string T::* name)
+        template <typename T> bool InsertSorted(std::vector<T>& items, T item, std::string T::* name)
         {
             const auto position = std::ranges::lower_bound(items, item.*name, {}, name);
             if (position != items.end() && (*position).*name == item.*name)
@@ -50,6 +49,11 @@ namespace SDEngine
         Check(InsertSorted(this->enums, std::move(info), &EnumInfo::name), "同じ名前の enum を 2 回登録した");
     }
 
+    void TypeRegistry::RegisterStruct(StructInfo info)
+    {
+        Check(InsertSorted(this->structs, std::move(info), &StructInfo::name), "同じ名前の構造体を 2 回登録した");
+    }
+
     std::span<const ComponentTypeInfo> TypeRegistry::GetComponents() const
     {
         return this->components;
@@ -58,6 +62,11 @@ namespace SDEngine
     std::span<const EnumInfo> TypeRegistry::GetEnums() const
     {
         return this->enums;
+    }
+
+    std::span<const StructInfo> TypeRegistry::GetStructs() const
+    {
+        return this->structs;
     }
 
     std::optional<std::reference_wrapper<const ComponentTypeInfo>> TypeRegistry::FindComponent(
@@ -74,6 +83,16 @@ namespace SDEngine
     std::optional<std::reference_wrapper<const EnumInfo>> TypeRegistry::FindEnum(std::string_view name) const
     {
         const EnumInfo* found = FindSorted(this->enums, name, &EnumInfo::name);
+        if (found == nullptr)
+        {
+            return std::nullopt;
+        }
+        return std::cref(*found);
+    }
+
+    std::optional<std::reference_wrapper<const StructInfo>> TypeRegistry::FindStruct(std::string_view name) const
+    {
+        const StructInfo* found = FindSorted(this->structs, name, &StructInfo::name);
         if (found == nullptr)
         {
             return std::nullopt;

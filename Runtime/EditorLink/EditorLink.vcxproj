@@ -43,6 +43,8 @@
     <ClCompile Include="Protocol\MessageRegistry.cpp" />
     <ClCompile Include="Protocol\Messages.cpp" />
     <ClCompile Include="Protocol\ProtocolWriter.cpp" />
+    <ClCompile Include="SceneCommandApplier.cpp" />
+    <ClCompile Include="StatsSender.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="EditorSession.h" />
     <ClInclude Include="Net\TcpConnection.h" />
@@ -51,6 +53,8 @@
     <ClInclude Include="Protocol\MessageRegistry.h" />
     <ClInclude Include="Protocol\Messages.h" />
     <ClInclude Include="Protocol\ProtocolWriter.h" />
+    <ClInclude Include="SceneCommandApplier.h" />
+    <ClInclude Include="StatsSender.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
