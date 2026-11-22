@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Scene/Scene.h"
 
+#include "Scene/Hierarchy.h"
+
 namespace SDEngine::Scene
 {
     Result<Entity, SceneError> Scene::CreateEntity(const Guid& guid)
@@ -12,6 +14,7 @@ namespace SDEngine::Scene
         const entt::entity handle = this->registry.create();
         this->registry.emplace<EntityGuid>(handle, EntityGuid{guid});
         this->entities.emplace(guid, handle);
+        this->root_order.push_back(guid);
         return Entity(*this, handle);
     }
 
@@ -19,8 +22,84 @@ namespace SDEngine::Scene
     {
         Check(entity.scene == this, "別の Scene の Entity を削除した");
         Check(entity.IsValid(), "無効な Entity を削除した");
-        this->entities.erase(entity.GetGuid());
-        this->registry.destroy(entity.handle);
+        this->Detach(entity);
+
+        // 子孫の GUID を幅優先で集める。消すと Children が読めなくなるので、先に集めてから消す。
+        std::vector<Guid> doomed{entity.GetGuid()};
+        for (uint32_t index = 0; index < doomed.size(); ++index)
+        {
+            const Entity current = *this->FindEntity(doomed[index]);
+            if (current.Has<Children>())
+            {
+                const std::vector<Guid>& children = current.Get<Children>().children;
+                doomed.insert(doomed.end(), children.begin(), children.end());
+            }
+        }
+        for (const Guid& guid : doomed)
+        {
+            const entt::entity handle = this->entities.at(guid);
+            this->entities.erase(guid);
+            this->registry.destroy(handle);
+        }
+    }
+
+    Result<void, SceneError> Scene::SetParent(Entity child, Entity parent, uint32_t index)
+    {
+        Check(child.scene == this && parent.scene == this, "別の Scene の Entity を親子にした");
+        Check(child.IsValid() && parent.IsValid(), "無効な Entity を親子にした");
+
+        // parent から根へ上り、child に当たれば輪になる。
+        for (std::optional<Entity> ancestor = parent; ancestor.has_value();)
+        {
+            if (ancestor->GetGuid() == child.GetGuid())
+            {
+                return std::unexpected(SceneError::HierarchyCycle);
+            }
+            ancestor = ancestor->Has<Parent>() ? this->FindEntity(ancestor->Get<Parent>().parent) : std::nullopt;
+        }
+
+        this->Detach(child);
+        child.Add(Parent{parent.GetGuid()});
+        if (!parent.Has<Children>())
+        {
+            parent.Add(Children{});
+        }
+        std::vector<Guid>& siblings = parent.Get<Children>().children;
+        siblings.insert(siblings.begin() + std::min(index, static_cast<uint32_t>(siblings.size())), child.GetGuid());
+        return {};
+    }
+
+    void Scene::MoveToRoot(Entity child, uint32_t index)
+    {
+        Check(child.scene == this, "別の Scene の Entity を根にした");
+        Check(child.IsValid(), "無効な Entity を根にした");
+        this->Detach(child);
+        this->root_order.insert(this->root_order.begin() +
+                                    std::min(index, static_cast<uint32_t>(this->root_order.size())),
+                                child.GetGuid());
+    }
+
+    std::span<const Guid> Scene::GetRootGuids() const noexcept
+    {
+        return this->root_order;
+    }
+
+    void Scene::Detach(Entity entity)
+    {
+        const Guid guid = entity.GetGuid();
+        if (!entity.Has<Parent>())
+        {
+            std::erase(this->root_order, guid);
+            return;
+        }
+        const Entity parent = *this->FindEntity(entity.Get<Parent>().parent);
+        std::vector<Guid>& siblings = parent.Get<Children>().children;
+        std::erase(siblings, guid);
+        if (siblings.empty())
+        {
+            parent.Remove<Children>();
+        }
+        entity.Remove<Parent>();
     }
 
     std::optional<Entity> Scene::FindEntity(const Guid& guid)

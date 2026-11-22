@@ -1,6 +1,47 @@
 {
-  "schemaHash": "18ee2f660157c879",
-  "components": [],
+  "schemaHash": "61825cf1a543e23b",
+  "components": [
+    {
+      "category": "Transform",
+      "classId": 4,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localPosition"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "ftype": "quat",
+          "meta": {},
+          "name": "localRotation"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localScale"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Transform"
+    }
+  ],
   "enums": [
     {
       "name": "GizmoPivot",

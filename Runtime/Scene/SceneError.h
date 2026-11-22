@@ -7,5 +7,6 @@ namespace SDEngine::Scene
     {
         DuplicateGuid,
         UnknownEntity,
+        HierarchyCycle,
     };
 }
