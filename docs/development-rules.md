@@ -75,8 +75,9 @@
 - Codex は、実装専用の worktree を作業の場所にして（`-C C:\Work\SDEngine-impl`）、サンドボックスなし（`--dangerously-bypass-approvals-and-sandbox`）で動かす。サンドボックスの中では、別ユーザーで動くため NuGet と MSBuild がアクセスを拒否され、ビルドが通らない（D-PH-21）。
 - **Codex には `Tools/codex.ps1` で頼む**（文章を毎回書かない）。モデルと推論の強さはスクリプトが指定する（全体の設定に頼らない。`-Model`、`-Effort` で変えられる。D-PH-24）。1 回に 1 要件（worktree ごと。2 つ目の worktree は `-WorkTree C:\Work\SDEngine-impl2`。D-ENV-15）。頼む文面の型は `Tools/codex/`（`impl.md`、`fix.md`、`review.md`、`docs.md`）で、変えるときはその型を書き換える。報告は `Build/codex/` に書かれ、スクリプトはそれだけを出す。進める役は Codex の作業のログを読まない。
   - 実装: `pwsh -NoProfile -File Tools/codex.ps1 impl -Id <要件 ID>`
-  - 失敗を直すだけ（新しい機能は作らない）: `pwsh -NoProfile -File Tools/codex.ps1 fix -Id <関係する要件 ID> -Note <失敗の一覧と、docs で決まっている直し方>`。同じ worktree の同じ要件の、最後の impl か fix のセッションを続ける（`codex exec resume`。`-NewSession` で新しくする。D-PH-24）
-  - レビュー: `pwsh -NoProfile -File Tools/codex.ps1 review -Id <要件 ID> -Base HEAD -Verify <検証の結果のファイルか 1 行>`（コミット前の、その要件の変更を見る。まとまりをまとめて見るときは `-Base main`。後回しにしたレビューで、1 つのコミットだけを見るときは `-Base <コミット>~1 -Head <コミット>`。D-PH-27）
+  - 失敗を直すだけ（新しい機能は作らない）: `pwsh -NoProfile -File Tools/codex.ps1 fix -Id <関係する要件 ID> -Note <失敗の一覧と、docs で決まっている直し方>`。同じ worktree の同じ要件の、最後の impl か fix のセッションを続ける（`codex exec resume`）。ただし、そのセッションの最後のターンの入力が 6 万トークンを超えていたら、新しいセッションにする（D-PH-30）。`-NewSession` でいつも新しくする
+  - レビュー: `pwsh -NoProfile -File Tools/codex.ps1 review -Id <要件 ID> -Base HEAD -Verify <検証の結果のファイルか 1 行>`（コミット前の、その要件の変更を見る。まとまりをまとめて見るときは `-Base main`。後回しにしたレビューで、1 つのコミットだけを見るときは `-Base <コミット>~1 -Head <コミット>`。D-PH-27）。指摘を直したあとの再レビューは、直す前のスナップショットを `-Since <git stash create のコミット>` で渡し、前の指摘を `-Note` で渡して、直しの差分だけを見る。レビューと直しの往復は、要件ごとに 2 回まで（D-PH-30）
+  - Codex は、使わない機能（プラグイン、ブラウザ、コンピュータ操作、サブエージェント、画像生成など）を切って起動する（`Tools/codex.ps1` が指定する。D-PH-30）
   - docs の更新: `pwsh -NoProfile -File Tools/codex.ps1 docs -Decisions <D- の ID,...> -Files <パス,...>`
 - **レビューの返し方**は `Tools/codex/review-schema.json` の JSON。`verdict` が「指摘なし」か「指摘あり」、`findings` に重大度（重大 / 要修正 / 軽微）、ファイル、行、内容、根拠、直し方。根拠を示せない好みは書かせない。
   - 重大と要修正は、直してからコミットする。直したら動作検証をやり直す（§2 の表）。

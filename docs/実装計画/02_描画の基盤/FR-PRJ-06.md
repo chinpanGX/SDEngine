@@ -24,7 +24,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[26_Project](../../�
 | Asset | `Asset/GltfImporter.h/.cpp`（足す） | `SDEngine::Asset::ImportGltf()` | ノードの名前と TRS、埋め込みのテクスチャ（`bufferView` の画像）を読む |
 | Asset | `Asset/FbxImporter.h/.cpp` | `SDEngine::Asset::ImportFbx(std::string_view path)` | ufbx で読み、`Result<ModelData>` を返す。ファイルの上方向の軸、座標系の向き、単位を読み、ufbx の軸と単位の変換の設定で左手系・Y-up・メートルにそろえる。座標系を反転するときは巻き順も反転する。対応は、静的メッシュ、ノード階層、マテリアルの基本（拡散色と拡散テクスチャをベースカラーに、ほかは既定値）、外部と埋め込みのテクスチャ、ASCII とバイナリ。スキンとアニメーションは読まない（3.5 節） |
 | Asset | `Asset/TextureImporter.h/.cpp`（足す） | `ImportTextureFromMemory(std::span<const std::byte>, ColorSpace)` | 埋め込みのテクスチャを DirectXTex（`LoadFromWICMemory`、`LoadFromDDSMemory`）で読み、`Result<TextureImage>` を返す |
-| Asset | `Asset/MeshCompare.h/.cpp` | `CountUniqueVertices(const ModelData&)`、`ComputeBounds(const ModelData&)` | 位置、法線、UV が同じ頂点をまとめた数（meshoptimizer の `generateVertexRemap`）と、シーン全体の AABB。受け入れ条件 2 の比べ方 |
+| Asset | `Asset/MeshCompare.h/.cpp` | `CountUniqueVertices(const ModelData&)` | 位置、法線、UV が同じ頂点をまとめた数（meshoptimizer の `generateVertexRemap`）。受け入れ条件 2 の比べ方。シーン全体の AABB は、FR-RHI-06 の `ModelData::ComputeBounds()`（頂点の局所の箱の角をノードのワールド行列で変換する）をそのまま使い、ここには置かない |
+| テスト用データ | `Tests/tolerances.json`（足す） | `fbx_gltf.bounds_error` | 40_検証 §3.7 の「FBX と glTF の読み込み結果」の行（AABB の差 ≤ 1e-5 m。単位 `"m"`）。足したら §3.9 に行を足す（手順 4） |
 | RenderPipeline | `RenderPipeline/ModelUploader.h/.cpp`（足す） | `UploadModel()` | 埋め込みのテクスチャも `ImportTextureFromMemory` で読んで載せる |
 | External | `External/ufbx` | — | git submodule で入れる（3.5 節の FBX のパーサ）。足し方は [libraries](../../rules/libraries.md) に従い、入れたら「入れる予定」の表から本表へ移して版を書く（D-ENG-56） |
 | External | `External/meshoptimizer`（ビルドを足す） | — | `.cpp` のビルドが未設定（[libraries](../../rules/libraries.md)）。Asset.vcxproj に足し、表の「ビルド」の欄を直す |
@@ -38,7 +39,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[26_Project](../../�
 1. ufbx を入れる前にライセンスを確かめ、[libraries](../../rules/libraries.md) の手順で `External/ufbx` を足し、「入れる予定」の表の行を本表に移して版とライセンスを書く（D-ENG-56）。meshoptimizer の `.cpp` を Asset.vcxproj に足す。
 2. `ListSubAssets` と `GetNodeHierarchy` のテスト（下の 1）を書いて失敗を確かめてから、`ModelData` と `GltfImporter` を広げる。FR-RHI-06 のテスト（変換、Sponza の数）が通ったままであることを確かめる。
 3. KayKit の背景の小さなモデルを 1〜2 個選び、FBX 版と glTF 版、`LICENSE` を `Tests/Data/KayKit/` に置く。
-4. `CountUniqueVertices` と `ComputeBounds` のテストを書いてから作る。
+4. `CountUniqueVertices` のテストを書いてから作る。`Tests/tolerances.json` に `fbx_gltf.bounds_error` を足す。順番は FR-TST-05 のとおり: 40_検証 §3.7 の行（すでにある）を確かめる → §3.9 の表の最後に行（日付、対象、変更内容、理由「FR-PRJ-06」、足したあとの `tolerances.json` の SHA-256）を足す → `tolerances.json` を直す。`TolerancesHashTests`（`Tests/Runtime.Tests/Common/TolerancesHashTests.cpp`）が通ることを確かめる。
 5. `FbxImporter` の比べるテスト（下の 2）を書いて失敗を確かめてから、`FbxImporter` と `ImportTextureFromMemory` を作る。
 6. `ModelUploader` に埋め込みのテクスチャを足し、Sponza の画像テスト（`test_sponza`。FR-RHI-06 の候補）が通ったままであることを確かめる。
 7. テスト用の FBX と Sponza の読み込みの時間を記録する（X-26-B）。
@@ -74,7 +75,8 @@ TEST_CASE("the FBX version of a KayKit model matches its glTF version")
     REQUIRE(fbx.has_value());
     REQUIRE(gltf.has_value());
     CHECK(SDEngine::Asset::CountUniqueVertices(*fbx) == SDEngine::Asset::CountUniqueVertices(*gltf));
-    CHECK(BoundsDiffer(ComputeBounds(*fbx), ComputeBounds(*gltf)) <= 1e-5);  // 各成分の差 ≤ 1e-5 m
+    // 各成分の差の最大 ≤ 1e-5 m（40_検証 §3.7。値は tolerances.json から引き、直書きしない）
+    CHECK(BoundsDiffer(fbx->ComputeBounds(), gltf->ComputeBounds()) <= SDEngine::Tests::GetTolerance("fbx_gltf.bounds_error"));
     CHECK(BaseColorTexturesMatch(*fbx, *gltf));  // マテリアルごとのベースカラーテクスチャの画素が完全一致
 }
 ```
@@ -92,7 +94,8 @@ TEST_CASE("the FBX version of a KayKit model matches its glTF version")
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
 
 - 正解は glTF 版から機械で決まるので、FBX の golden の承認は要らない（3.5 節）。
-- AABB の許容値 1e-5 m は、[40_検証](../../仕様書/品質/40_検証.md) §3.7 の許容値の表に行を足してから実装する（D-TST-04）。`Tests/tolerances.json` にも同じ値を足す。
+- AABB の許容値 1e-5 m は、[40_検証](../../仕様書/品質/40_検証.md) §3.7 の許容値の表にすでに行がある（D-TST-04）。`Tests/tolerances.json` に同じ値を `fbx_gltf.bounds_error`（単位 `"m"`）で足し、同じコミットで §3.9 に行とハッシュを足す（手順 4。足さないと `TolerancesHashTests` が FAIL）。
+- 受け入れ条件 1 の `test_sponza` と、Sponza の数のテスト（テストスイート `RequiresSponza`）は、Sponza が無いときは FR-RHI-06 で足した理由付きの SKIP になる。
 
 ### 実装で確かめること
 
@@ -103,6 +106,7 @@ TEST_CASE("the FBX version of a KayKit model matches its glTF version")
 
 - KayKit は、建物などの背景の小さなモデルを 1〜2 個選び、FBX 版と glTF 版の両方を `Tests/Data/KayKit/` に置いて Git に入れる（CC0。D-TST-09）。
 - 頂点数は、位置、法線、UV が同じ頂点をまとめた数（meshoptimizer の `generateVertexRemap`）で比べる。AABB の差は ≤ 1e-5 m とし、[40_検証](../../仕様書/品質/40_検証.md) §3.7 の表に行を足してから実装する（D-TST-04）。
+- （2026-11-23 に直した）AABB は FR-RHI-06 の `ModelData::ComputeBounds()` の 1 つだけを使い、`MeshCompare` に同じ関数を作らない（求め方は FR-RHI-06 の「AABB の求め方」）。許容値は `tolerances.json` の `fbx_gltf.bounds_error` から引き、足すときに 40_検証 §3.9 に行とハッシュを足す（FR-TST-05）。
 - 「テクスチャが一致」は、マテリアルごとのベースカラーテクスチャの読み込んだ画素が完全一致すること。
 - サブアセットは、このまとまりでは種類、ファイルの中の順番、名前で返し、fileID は FR-PRJ-05 で足す（指し方は `{"guid", "fileID"}`。D-CNV-09）。
 - ノード構成は、このまとまりでは C++ の関数 `GetNodeHierarchy` だけを作り、メッセージにつなぐのは「エディタの土台」で行う。

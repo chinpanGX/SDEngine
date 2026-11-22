@@ -22,12 +22,14 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Core | `Core/Hash64.h/.cpp`（FR-EDT-02 で作ったもの。足す） | `SDEngine::Hash64()`、`SDEngine::Mix64()` | 自前の hash64 と mix64（splitmix64 の終端）（N-21-03、X-17）。hash64 は FNV-1a 64 を 1 バイトずつ回し、最後に mix64 を掛ける。型情報のハッシュ（FR-EDT-02）と同じ関数で、FR-EDT-02 が同じ定義で作り、`Mix64` も公開してある |
-| Scene | `Scene/SceneDigest.h/.cpp` | `SDEngine::Scene::ComputeSceneDigest()` | エンティティ数と、各エンティティのハッシュを mix64 したものの 64bit の wrapping 加算（順序に依存しない）。対象は、保存されるエンティティの同期するフィールド（Transform を含む）、親子と兄弟の並び順、参照の GUID。`runtimeOnly`、エディタ専用、未知のフィールドは含めない（N-21-03）。値のバイト列は notes C §4.4 の `bytes(value)` の表に従い、GUID は 32 桁の表記（D-CNV-09）の順の 16 バイトにする |
-| Scene | `Scene/WorldSwap.h/.cpp` | `SDEngine::Scene::RebuildFromSceneYaml()` | ステージング用の `Scene` を、シーンのファイルと同じ YAML の文字列（`SyncDoc` の中身。D-ENG-59 (E)）から `LoadSceneYaml`（FR-ECS-06）で作り、成功したら今の `Scene` と入れ替える。失敗したら今のワールドを残す。全体送りの入れ替えと、FR-TIME-02 の停止の入れ替えで使う |
-| EditorLink | `Runtime/EditorLink/Sync/SyncReceiver.h/.cpp` | `SDEngine::EditorLink::SyncReceiver` | `epoch` と `seq` を見て命令を反映する。フレームごとに最大 1 回、反映した最後の `seq` と `rejected` を載せた `Ack` を作る。`seq` が飛んだら `NeedResync(SeqGap)` を作り、その `epoch` の残りを捨てる。古い `epoch` の命令は `EpochStale`。`SyncBegin` → `SyncDoc` → `SyncChunk` → `SyncEnd{entityCount, digest}` をステージング用のワールドに作り（`RebuildFromSceneYaml`）、数と digest が合えば次のフレームの先頭で入れ替えて `SyncApplied`、合わなければ `SyncFailed`（今のワールドを残す）。`DigestCheck{epoch, seq}` の位置で digest を計算して `DigestResult` を作る（N-21-02、N-21-06） |
+| Scene | `Scene/SceneDigest.h/.cpp` | `SDEngine::Scene::ComputeSceneDigest()` | エンティティ数と、各エンティティのハッシュを mix64 したものの 64bit の wrapping 加算（順序に依存しない）。対象は、保存されるエンティティの同期するフィールド（Transform を含む）、親子と兄弟の並び順、参照の GUID と、参照している VolumeProfile と Material のドキュメント（21 3.4 節）。ドキュメントは、参照の GUID の重なりを除き、1 つにつき `mix64(hash64(kind, 中身の正規バイト列))` を同じ wrapping 加算に入れる（notes C §4.4 の `digest(doc)`。中身の正規バイト列は、ドキュメントのフィールドを型情報の順に `bytes(value)` で並べたもの）。`runtime_only`、エディタ専用、未知のフィールドは含めない（N-21-03）。値のバイト列は notes C §4.4 の `bytes(value)` の表に従い、GUID は 32 桁の表記（D-CNV-09）の順の 16 バイトにする |
+| Scene | `Scene/DocumentDigest.h/.cpp` | `SDEngine::Scene::DocumentDigestRegistry` | 参照しているドキュメントの digest を返す口を、ドキュメントの種類（`VolumeProfile`、`Material`）ごとに登録する。Volume Profile はこの要件で登録する（FR-VOL-02 のランタイムの Profile）。Material は、Material のファイルを読む要件（D-ENG-60）が同じ口に登録する。まだ登録の無い種類の参照は、GUID だけを入れる |
+| Scene | `Scene/SceneHolder.h/.cpp` | `SDEngine::Scene::SceneHolder` | 今の `Scene` を `std::unique_ptr<Scene>` で持つ（`Scene` はコピーも移動もしない。FR-ECS-01 の実装）。`Get()` と、フレームの先頭でだけ呼ぶ `Replace(std::unique_ptr<Scene>)`。Runtime.exe はこれを持ち、システム（FR-ECS-03 の `SystemContext`）、`SceneCommandApplier`（FR-EDT-03）、描画データの取り出し（FR-ECS-04）には、フレームごとに `Get()` の `Scene&` を渡す。`Scene&` をフレームをまたいで持たない |
+| Scene | `Scene/WorldSwap.h/.cpp` | `SDEngine::Scene::RebuildFromSceneYaml()` | シーンのファイルと同じ YAML の文字列（`SyncDoc` の中身。D-ENG-59 (E)）から、新しい `std::unique_ptr<Scene>` を `LoadSceneYaml`（FR-ECS-06）で作って返す（`Result<std::unique_ptr<Scene>, SceneLoadError>`）。成功したら呼ぶ側が次のフレームの先頭で `SceneHolder::Replace` で入れ替え、古い `Scene` を捨てる。失敗したら今のワールドを残す。全体送りの入れ替えと、FR-TIME-02 の停止の入れ替えで使う |
+| EditorLink | `Runtime/EditorLink/Sync/SyncReceiver.h/.cpp` | `SDEngine::EditorLink::SyncReceiver` | `SceneHolder&` を受けて作る。`epoch` と `seq` を見て命令を反映する（反映はそのフレームの `holder.Get()` に `SceneCommandApplier::Apply` で行う）。フレームごとに最大 1 回、反映した最後の `seq` と `rejected` を載せた `Ack` を作る。`seq` が飛んだら `NeedResync(SeqGap)` を作り、その `epoch` の残りを捨てる。古い `epoch` の命令は `EpochStale`。`SyncBegin` → `SyncDoc` → `SyncChunk` → `SyncEnd{entityCount, digest}` をステージング用のワールドに作り（`RebuildFromSceneYaml`）、数と digest が合えば次のフレームの先頭で入れ替えて `SyncApplied`、合わなければ `SyncFailed`（今のワールドを残す）。`DigestCheck{epoch, seq}` の位置で digest を計算して `DigestResult` を作る（N-21-02、N-21-06） |
 | Asset | `Asset/AssetCache.h/.cpp` | `SDEngine::Asset::AssetCache`、`AssetHandle` | `{guid, fileID}`（D-CNV-09）をキーにした参照カウント（コンポーネントの中の RAII のハンドル）。新しいワールドの参照を先に増やしてから古いワールドを捨てる。参照が 0 のアセットは暫定値（案）30 秒か、メモリの予算を超えるまで残す。読み込み回数のカウンタを持ち、読み込むたびに GUID と回数をログに 1 行書く（統合テストは、この行を FR-EDT-12 のログの受け取りで数える）（N-21-06）。Asset は CPU 側のデータだけを持つ（[project-structure](../../project-structure.md)）ので、「GPU のリソースはフェンスを待ってから解放する」は、GPU に転送する RenderPipeline の側で、転送を作るときに行う |
 | Runtime.exe、EditorLink | `main.cpp`、`Runtime/EditorLink/EditorSession.cpp`（変える） | `--fault corrupt=<guid>:<field>` | 適用のあとに、指定したエンティティのフィールドの値を変える（故障の注入）。テストのための引数 |
-| EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `SyncBegin`、`SyncDoc`、`SyncChunk`、`SyncEnd`、`SyncApplied`、`SyncFailed`、`Ack`、`NeedResync`、`DigestCheck`、`DigestResult` | notes C §3.3、§3.6 の名前と本文。`SyncChunk` は暫定値（案）256 KiB 程度に分け、親が子より先 |
+| EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `SyncBegin`、`SyncDoc`、`SyncChunk`、`SyncEnd`、`SyncApplied`、`SyncFailed`、`Ack`、`NeedResync`、`DigestCheck`、`DigestResult` | notes C §3.3、§3.6 の名前と本文。digest は FR-EDT-03 で足した `int64`（uint64 のビット列。仮 ID D-ENG-70）、`Ack` の `rejected` は構造体 `{seq, code}` の `list`。`SyncChunk` は暫定値（案）256 KiB 程度に分け、親が子より先 |
 | Editor.Core | `Sync/SceneDigest.cs` | `SceneDigest` | C++ と同じ手順の C# 版（X-17）。`Hash64`（C#）は、エディタ側のデータ保持（FR-ECS-06）でコンポーネントの fileID のために作ったものを使う |
 | Editor.Core | `Sync/SyncSession.cs` | `SyncSession` | 変更に `seq` を付けて送り、`Ack` を待つ。`rejected` が 1 つでもあれば全体送り直し。ack の遅れ（いちばん古い未確認の `seq` が暫定値（案）5 秒を超え、心拍の `frameIndex` は進むのに `applied` が進まない）で全体送り直し。digest は暫定値（案）5 秒ごと、全体送り直しの直後、再生を止めた直後に確かめ、再生中とギズモのドラッグ中は送らない（X-13）。ずれたら Console に警告を出して全体送り直し。続けて失敗したら（暫定値（案）連続 3 回、または 60 秒以内に 3 回）、自動の送り直しを止めて「同期できません」を出す。きっかけは `Connect`、`DigestMismatch`、`Rejected`、`SeqGap`、`AckStall`、`PlayStop`、`SceneOpen`、`SchemaReload`、`Manual` |
 | Editor.Core | `Connection/RuntimeConnectionManager.cs`（変える） | — | Connected にする時点を、`RuntimeReady` から、接続のときの全体送り（きっかけ `Connect`）の `SyncApplied` を受けたときに移す（FR-EDT-13 の「決めたこと」の 1） |
@@ -54,7 +56,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](
 TEST_CASE("applying the edits one by one and sending the whole scene give the same world")
 {
     const auto script = LoadSharedEditScript("Sync/edit_script_01.json");  // 作成、削除、親子、値、コンポーネント、Batch
-    SDEngine::Scene::Scene incremental;
+    SDEngine::Scene::SceneHolder incremental(std::make_unique<SDEngine::Scene::Scene>());
     SDEngine::EditorLink::SyncReceiver receiver(incremental);
     for (const auto& command : script.commands)
     {
@@ -64,8 +66,8 @@ TEST_CASE("applying the edits one by one and sending the whole scene give the sa
 
     SDEngine::Scene::Scene full;
     REQUIRE(SDEngine::Scene::LoadSceneYaml(full, script.final_scene_yaml).has_value());   // SyncDoc と同じ YAML の文字列（D-ENG-59 (E)）
-    CHECK(SDEngine::Scene::ComputeSceneDigest(incremental) == SDEngine::Scene::ComputeSceneDigest(full));
-    CHECK(SDEngine::Scene::WriteSceneYaml(incremental) == SDEngine::Scene::WriteSceneYaml(full));
+    CHECK(SDEngine::Scene::ComputeSceneDigest(incremental.Get()) == SDEngine::Scene::ComputeSceneDigest(full));
+    CHECK(SDEngine::Scene::WriteSceneYaml(incremental.Get()) == SDEngine::Scene::WriteSceneYaml(full));
 }
 
 // Tests/Runtime.Tests/EditorLink/SyncReceiverTests.cpp（受け入れ条件 2）
@@ -76,6 +78,8 @@ TEST_CASE("one Ack per frame carries the last applied seq and the rejected comma
 
 TEST_CASE("a seq gap produces NeedResync and drops the rest of the epoch") { }
 TEST_CASE("a SyncEnd with a wrong digest keeps the current world and returns SyncFailed") { }
+TEST_CASE("a successful SyncEnd replaces the Scene through SceneHolder at the start of the next frame") { /* Get() の指す先が替わり、古い Scene の GUID の表は使われない */ }
+TEST_CASE("changing a referenced Volume Profile changes the scene digest") { /* 同じエンティティで、参照先の Profile の値だけを変える → digest が変わる */ }
 
 // Tests/Runtime.Tests/Asset/AssetCacheTests.cpp（受け入れ条件 5 の部品）
 TEST_CASE("rebuilding the world keeps loaded assets and does not load them again")
@@ -149,3 +153,9 @@ public async Task FullResync_DoesNotLoadTheSameAssetAgain()
 1. hash64 は FNV-1a 64 を 1 バイトずつ回し、最後に mix64 を掛ける。digest に入れる値のバイト列は notes C §4.4 の `bytes(value)` の表に従い、GUID は 32 桁の表記（D-CNV-09）の順の 16 バイトにする。
 2. 型情報のハッシュ（FR-EDT-02）も同じ hash64 を使う。
 3. 受け入れ条件 5 は、表の順が GUID と .meta（FR-PRJ-05）と描画データの受け渡し（FR-ECS-04）のあとになった（D-PH-14）ので、この要件の中で、Volume の Profile を参照するシーンとランタイムの読み込みのカウンタで確かめる（おすすめの「後で足し、それまで未検証」は、D-PH-14 に合わせて取りやめた）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `Scene` の持ち主: `Scene` はコピーも移動もしない（FR-ECS-01 の実装）ので、Runtime.exe は `SceneHolder` で `std::unique_ptr<Scene>` を持ち、全体送りと停止の入れ替えは unique_ptr の持ち替えにする。ほかのコードは `Scene&` をフレームをまたいで持たない。
+2. digest の対象に、参照している VolumeProfile と Material のドキュメントを入れる（21 3.4 節のとおり）。種類ごとに `DocumentDigestRegistry` に登録し、Material は Material を読む要件が足す。
+3. digest の 64 bit は、FR-EDT-03 で足した `int64` で運ぶ（仮 ID D-ENG-70）。

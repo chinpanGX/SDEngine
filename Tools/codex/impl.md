@@ -13,7 +13,7 @@
 
 1. 作業の計画と、触るパスのルール（`AGENTS.md` の表）を読む。
 2. L1 の対象は、テストを先に書き、空のスタブでビルドを通したうえで失敗することを確かめてから実装する（`docs/development-rules.md` §4）。
-3. `cmd /c Tests\RunTests.bat Debug` を実行し、通るまで直す。同じ失敗が 3 回続いたら、直すのをやめて報告する。
+3. `cmd /c Tests\RunTests.bat Debug > NUL 2>&1` を実行し、通るまで直す。結果は `Build/test-results.txt` を読み、`Build/test-log.txt` は失敗の行と前後だけを `rg` で出す（`docs/rules/build-and-test.md` の「出力を絞る」）。同じ失敗が 3 回続いたら、直すのをやめて報告する。
 4. 作業の計画に無い設計の選択、確定していない決定、docs の食い違いに当たったら、そこで止めて報告する。
 
 ## 報告（日本語。これ以外は書かない）

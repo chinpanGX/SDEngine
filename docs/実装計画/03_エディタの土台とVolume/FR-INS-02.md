@@ -18,11 +18,12 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `Inspector/InspectorViewModelBuilder.cs`（FR-EDT-02 で作るものに足す） | `ComponentInspectorViewModel` | 1 つのコンポーネントの折りたたみヘッダ。足すもの: `DisplayName`、`IsExpanded`、`HasEnabledToggle` と `IsEnabled`、`ResetCommand`、`RemoveCommand`、`OpenHelpCommand`。行（`Fields`）は FR-EDT-02 の `FieldViewModel` の並び（左がラベル、右が値） |
+| Editor.Core | `Inspector/InspectorViewModelBuilder.cs`（FR-EDT-02 で作るものに足す） | `ComponentInspectorViewModel` | 1 つのコンポーネントの折りたたみヘッダ。足すもの: `DisplayName`、`IsExpanded`、`HasEnabledToggle` と `IsEnabled`、`ResetCommand`、`RemoveCommand`、`OpenHelpCommand`、`Rows`（画面に出す行の並び。下の行）。実装済みの `Fields`（型情報の全フィールドの `FieldViewModel`。`enabled` も含む）と `Field(name)` は今のまま残し、変えない |
+| Editor.Core | `Inspector/Rows/InspectorRowViewModel.cs`、`Inspector/Rows/FieldRowViewModel.cs` | `InspectorRowViewModel`（抽象。`Label`、`IsVisible`）、`FieldRowViewModel`（`InspectorRowViewModel` の派生） | 2 列の行（左がラベル、右が値）。`FieldRowViewModel` は実装済みの `FieldViewModel` を 1 つ持ち（`Field`。包む形。`FieldViewModel` は `sealed` のまま継がない）、`Name`、`Label`（`DisplayNames.Nicify(Name)`）、`IsVisible`、`IsEnabled` を `Field` から読む。`Rows` は `Fields` から `enabled` を除いた順に `FieldRowViewModel` を並べる。型ごとの部品（`FieldRowViewModel` の派生）と見出しの行は、型情報からの自動表示（FR-INS-03）で足す（D-PH-17 の形。この要件は、型によらない `FieldRowViewModel` で確かめ終える） |
 | Editor.Core | 同上 | 有効チェック | 型情報に `enabled` という名前の bool のフィールドがあれば、行を作らず、ヘッダのチェック（`HasEnabledToggle`、`IsEnabled`）として出す（D-EDT-17 の (5)。Unity の Behaviour.enabled と同じ）。切り替えは `enabled` の `SetFieldsCommand` 1 つ（Undo 1 回）。Transform には `enabled` を持たせない（S-03） |
 | Editor.Core | `Inspector/DisplayNames.cs` | `DisplayNames.Nicify(name)` | コンポーネントの型名とフィールド名から表示名を作る。Unity の ObjectNames.NicifyVariableName と同じ規則（先頭の `m_`、`_`、大文字の前の `k` を取り、大文字の前に空白を入れ、先頭を大文字にする）。`MeshRenderer` →「Mesh Renderer」、`spotAngle` →「Spot Angle」（D-EDT-17 の (5)、D-CNV-06）。型情報には表示名を足さない |
 | Editor.Core | `Inspector/RemoveComponentCommand.cs` | `RemoveComponentCommand` | Undo のコマンド（`IUndoableCommand`。FR-EDT-08）。コンポーネントを外し、Undo で同じ値のまま元の位置に戻す。Reset は新しいコマンドを作らず、全フィールドを型情報の既定値にする `SetFieldsCommand` 1 つで行う（Undo 1 回）。ランタイムへは FR-EDT-03 の経路で `SetFields` と `RemoveComponent` / `AddComponent` を送る |
-| Editor.Core | `Inspector/UnityManualLink.cs` | `UnityManualLink.GetUrl(componentType)` | ヘルプのページの URL をエディタの中の表で引く（D-EDT-17 の (5)）。表の形は `https://docs.unity3d.com/Manual/class-<型名>.html`（例: `class-Light.html`、`class-MeshRenderer.html`）。表に無い型（Volume のオーバーライドなど）は、マニュアルの検索ページに型名を渡して開く |
+| Editor.Core | `Inspector/UnityManualLink.cs` | `UnityManualLink.GetUrl(componentType)` | ヘルプのページの URL をエディタの中の表で引く（D-EDT-17 の (5)）。表の形は `https://docs.unity3d.com/Manual/class-<型名>.html`（例: `class-Light.html`、`class-MeshRenderer.html`）。表に無い型（Unity に無いコンポーネントや Volume のオーバーライドなど、マニュアルのページが無い型）は `null` を返し、`OpenHelpCommand.CanExecute` を false にして (?) を無効にする（25_Inspector 3.6 節の (5)、S-02 の注。D-PH-15） |
 | Editor.Core | `Platform/IExternalBrowser.cs` | `IExternalBrowser.Open(Uri)` | 既定のブラウザで開く窓口。テストでは開いた URL を覚えるだけの偽物に替える |
 | Editor | `Platform/ShellBrowser.cs` | `ShellBrowser` | `Process.Start`（`UseShellExecute = true`）で URL を開く |
 | Editor | `Inspector/ComponentHeader.xaml` | — | Expander の見た目。左から開閉の印、有効チェック（`HasEnabledToggle` のときだけ）、名前。右に (?) と (⋮)。⋮ のメニューは Reset と Remove だけ（D-SCOPE-13 でコピー / ペーストは作らない）。Transform の Remove は無効にする |
@@ -52,7 +53,7 @@ public class ComponentHeaderTests
         var component = InspectorFixture.ComponentOf(scene, entity, "Light", undo, new FakeBrowser());
 
         Assert.Equal("Light", component.DisplayName);
-        Assert.Equal(["Type", "Color", "Intensity", "Shadows"], component.Fields.Select(field => field.Label));
+        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type"], component.Rows.Select(row => row.Label));   // shadowType の Nicify（FR-INS-05）
         Assert.True(component.IsExpanded);
     }
 
@@ -85,7 +86,7 @@ public class ComponentHeaderTests
         component.OpenHelpCommand.Execute(null);
 
         Assert.Equal(new Uri("https://docs.unity3d.com/Manual/class-Light.html"), browser.OpenedUrls.Single());
-        // 表に無い型は、マニュアルの検索ページに型名を渡した URL になる（別のテストで確かめる）
+        // 表に無い型（DummyOverrideA など）は GetUrl が null で、OpenHelpCommand.CanExecute が false（別のテストで確かめる）
     }
 
     [Theory] // 5
@@ -104,7 +105,7 @@ public class ComponentHeaderTests
         var component = InspectorFixture.ComponentOf(scene, entity, "Light", undo, new FakeBrowser());
 
         Assert.True(component.HasEnabledToggle);
-        Assert.DoesNotContain("Enabled", component.Fields.Select(field => field.Label));
+        Assert.DoesNotContain("Enabled", component.Rows.Select(row => row.Label));
         component.IsEnabled = false;
         Assert.False(scene.GetField<bool>(entity, "Light", "enabled"));
         undo.Undo();
@@ -137,11 +138,13 @@ public class ComponentHeaderTests
 
 - Remove の Undo で、コンポーネントの並び順が元の位置に戻るか。エディタのデータ（FR-ECS-06）がコンポーネントの順を持つなら、その位置に戻す。
 - 折りたたみの状態（`IsExpanded`）は、選択を替えて戻したときに保つか。仕様書に無いので、まず保たない（作り直す）形で作り、困ったら報告する。
-- マニュアルの検索ページの URL の形（型名の渡し方）。今の Unity のマニュアルで開けることを 1 回確かめ、表の外の型の URL をその形にする。
+- 表に載せる型の URL（`class-Light.html`、`class-Camera.html`、`class-MeshRenderer.html`、`class-Transform.html`）が、今の Unity のマニュアルで開けることを 1 回確かめる。開けない型は表に載せない（(?) が無効になる）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. ヘルプの URL は `https://docs.unity3d.com/Manual/class-<型名>.html` の形をエディタの中の表で引く。表に無い型はマニュアルの検索ページを開く。型情報には足さない（D-EDT-17 の (5) と同じ）。
+1. ヘルプの URL は `https://docs.unity3d.com/Manual/class-<型名>.html` の形をエディタの中の表で引く。表に無い型（マニュアルのページが無い型）の (?) は無効にする（25_Inspector 3.6 節の (5)、S-02 の注。D-PH-15 の (5)。2026-11-23 に、検索ページを開く案から仕様書に合わせて直した）。型情報には足さない（D-EDT-17 の (5) と同じ）。
 2. 有効チェックは、C++ のコンポーネントの `enabled` という名前の bool のフィールドで表し、行ではなくヘッダのチェックとして出す。Transform には付けない（D-EDT-17 の (5) と同じ）。
 3. コンポーネントとフィールドの表示名は、Unity の NicifyVariableName と同じ規則で作る。FR-INS-05 の UI 自動化の期待値も、この規則で作る（D-EDT-17 の (5) と同じ）。
 4. Transform は外せない（⋮ の Remove を無効にする。Unity と同じ）。
+5. 行の形（2026-11-23。実装済みのコードに合わせた）: 実装済みの `FieldViewModel` は `sealed`、`Fields` は `IReadOnlyList<FieldViewModel>` で、検証済み（FR-EDT-02）。作り直さず、画面に出す行は新しい `Rows`（`InspectorRowViewModel` の並び）に持ち、行は `FieldViewModel` を包む `FieldRowViewModel` にする。`Fields` は型情報の全フィールドの入れ物として残す（`enabled` のヘッダのチェックと Reset が使う）。
+6. Light の Shadow Type: フィールド名は `shadowType` にし、Nicify で「Shadow Type」にする（S-03、D-PH-18。FR-INS-05 の決めたこと 5）。テストの見本 `SchemaFixtures.LightLike` も `shadowType` にする。

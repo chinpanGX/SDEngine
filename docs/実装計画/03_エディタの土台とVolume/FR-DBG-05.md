@@ -19,8 +19,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | RenderHardwareInterface | `RenderHardwareInterface/MemoryStats.h/.cpp` | `SDEngine::RenderHardwareInterface::GpuMemoryStats`（構造体）、`SDEngine::RenderHardwareInterface::GetGpuMemoryStats(Device&)` | D3D12MA の `Allocator::GetBudget` から、使用量（`UsageBytes`）と予算（`BudgetBytes`）を取る。バイト数は `uint64_t`（D-ENG-47）。D3D12MA のヘッダは RenderHardwareInterface の `.cpp` の中だけで読む（[cpp-runtime](../../rules/cpp-runtime.md)） |
-| RenderGraph | `RenderGraph/RenderGraph.h`（足す） | `GetAliasingSavingsBytes()` | エイリアスで減った量 = トランジェントリソースの大きさの合計（エイリアスしなかったときの量） − エイリアスに使ったヒープの大きさの合計（D-DBG-06）。グラフを組んだときに 1 回計算して覚えておき、毎フレームは計算しない |
-| RenderGraph | `RenderGraph/MemoryPanel.cpp`（値の元の RenderHardwareInterface と RenderGraph を両方参照できるため。FR-DBG-01 の決めたこと） | `MemoryPanel` | 「Memory」パネル。ローカル（VRAM）とローカルでない（システムメモリ）の 2 組の使用量と予算、エイリアスで減った量を `ReadOnlyValue` で出す。値を書くときに `GetGpuMemoryStats` と `GetAliasingSavingsBytes` を呼ぶ（送る間隔のときだけ。毎フレームは呼ばない） |
+| RenderGraph | `RenderGraph/TransientResourcePool.h`（02 の FR-RG-04 で作ったものを使う） | `TransientResourcePool::GetAliasingSavingsBytes()` | エイリアスで減った量 = トランジェントリソースの大きさの合計（エイリアスしなかったときの量） − エイリアスに使ったヒープの大きさの合計（D-DBG-06）。配置を作り直したときに 1 回計算して覚えておき、毎フレームは計算しない。02 で作ってあれば中身を確かめるだけ、無ければここで足す（リソースの大きさを知っているのはデバイスを持つプールなので、`RenderGraph` ではなくプールに置く） |
+| RenderGraph | `RenderGraph/MemoryPanel.cpp`（値の元の RenderHardwareInterface と RenderGraph を両方参照できるため。FR-DBG-01 の決めたこと） | `MemoryPanel` | 「Memory」パネル。ローカル（VRAM）とローカルでない（システムメモリ）の 2 組の使用量と予算、エイリアスで減った量を `ReadOnlyValue` で出す。値を書くときに `GetGpuMemoryStats` と、フレームを持つ側（Runtime.exe の組み立て）が登録したプールの `GetAliasingSavingsBytes` を呼ぶ（送る間隔のときだけ。毎フレームは呼ばない） |
 | Editor | FR-DBG-01 の組み立てで出る | — | 新しい C# のクラスは作らない（`ReadOnlyValue` の部品で足りる）。表示は MiB で小数 1 桁（パネルが文字にして送る。テストではバイトで比べる） |
 
 - D3D12MA の `.cpp` のビルドは FR-RHI-03 で足す（[libraries](../../rules/libraries.md) の「`.cpp` のビルドは未設定」）。この要件では足さない。
@@ -46,7 +46,7 @@ TEST_CASE("GetGpuMemoryStats returns the same usage and budget as D3D12MA")     
 
     D3D12MA::Budget local = {};
     D3D12MA::Budget non_local = {};
-    (*device)->GetAllocatorForTest().GetBudget(&local, &non_local);   // テストだけが D3D12MA を直接見る
+    (*device)->GetMemoryAllocator().GetNativeAllocator().GetBudget(&local, &non_local);   // テストだけが D3D12MA を直接見る（FR-RHI-03）
     const SDEngine::RenderHardwareInterface::GpuMemoryStats stats = SDEngine::RenderHardwareInterface::GetGpuMemoryStats(**device);
 
     CHECK(stats.local.usage_bytes == local.UsageBytes);
@@ -73,7 +73,8 @@ TEST_CASE("the Memory panel writes the D3D12MA statistics of the same moment")
 ```
 
 - テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
-- `Buffer::Create` と `GetAllocatorForTest` は、FR-RHI-03 で作るものの名前に合わせる。
+- `Buffer::Create(Device&, const BufferDesc&)`（`size_bytes`）は 02 の FR-RHI-04、`MemoryAllocator::GetNativeAllocator()`（`D3D12MA::Allocator&`）は 02 の FR-RHI-03 で作るもの。テストの `.cpp` は `D3D12MemAlloc.h` を直接読む（テストの exe だけ。公開ヘッダには出さない）。
+- 2 のテストは、02 の FR-RG-04 の `AliasingGpuTests` と同じ組み方（デバイスを持たない `RenderGraph` と、`TransientResourcePool`）で組み、プールの `GetAliasingSavingsBytes()` を見る。リソースの大きさは `GetResourceAllocationInfo` で決まるので、期待値はテストの中で同じ関数で求めた大きさから作る。
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -85,6 +86,13 @@ TEST_CASE("the Memory panel writes the D3D12MA statistics of the same moment")
 
 - パネルの画面は、スクリーンショットを証拠に残す（L3 の代わりにはしない）。
 
+### 先に要るもの
+
+- 「フレームリソースとメモリ確保」（FR-RHI-03。02）: `MemoryAllocator`（D3D12MA）と `GetNativeAllocator()`。
+- 「bindless とテクスチャ読み込み」（FR-RHI-04。02）: `Buffer::Create`。
+- 「トランジェントリソースのメモリ共有」（FR-RG-04。02）: `TransientResourcePool` と `GetAliasingSavingsBytes()`。
+- 「Rendering Debugger の登録の仕組み」（FR-DBG-01。03）: `SDENGINE_DEBUG_PANEL`、`ReadOnlyValue`。
+
 ### 実装で確かめること
 
 - `GetBudget` の値は、OS の予算の更新の間隔で変わる。パネルの値と直接取った値を、同じ時点で取れば一致するか（間に別のスレッドの確保が入らないか）。
@@ -94,3 +102,4 @@ TEST_CASE("the Memory panel writes the D3D12MA statistics of the same moment")
 1. 「エイリアスで減った量」は、Render Graph のトランジェントリソースの大きさの合計（エイリアスしなかったときの量）から、エイリアスに使ったヒープの大きさの合計を引いた値（D-DBG-06 と同じ）。受け入れ条件の「D3D12MA の統計と一致」は、使用量と予算に当てる。
 2. 使用量と予算は、`GetBudget` が返すローカル（VRAM）とローカルでない（システムメモリ）の 2 組とも出す。
 3. 表示の単位は MiB で小数 1 桁（値そのものは、テストではバイトで比べる）。
+4. （2026-11-23）テストが D3D12MA を直接見る口は、02 の FR-RHI-03 の `MemoryAllocator::GetNativeAllocator()`（前に書いた `GetAllocatorForTest()` は無いので取りやめた）。エイリアスで減った量は、02 の FR-RG-04 の `TransientResourcePool::GetAliasingSavingsBytes()` に置く（`RenderGraph` はデバイスを持たず、リソースの大きさを知らないため）。

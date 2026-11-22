@@ -19,7 +19,7 @@
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Editor.Core | `Hierarchy/CreateMenuViewModel.cs` | `SDEngine.Editor.Core.Hierarchy.CreateMenuViewModel` | 作成メニューの項目とコマンド。右クリックと GameObject メニューが同じものを使う。右クリックしたエンティティを親として渡す |
-| Editor.Core | `Hierarchy/EntityTemplates.cs` | `EntityTemplates` | 項目ごとの名前とコンポーネントの組。値は型情報の既定値（FR-INS-03）。3D Object は内蔵プリミティブ（FR-PLC-03）の生成された定数（固定 GUID と fileID）を指す。Volume は Mode と形状だけを変える（Global、Local ＋ Box、Local ＋ Sphere） |
+| Editor.Core | `Hierarchy/EntityTemplates.cs` | `EntityTemplates` | 項目ごとの名前とコンポーネントの組。値は型情報の既定値（FR-INS-03）。3D Object は Transform、Mesh Filter（`mesh` に内蔵のメッシュ）、Mesh Renderer（`materials` に既定のマテリアル）の組で、内蔵プリミティブ（FR-PLC-03）の生成された定数（`BuiltinAssets.g.cs` の固定 GUID と fileID）を指す（Unity と同じ組。仮 ID D-ECS-10）。Volume は Mode と形状だけを変える（Global、Local ＋ Box、Local ＋ Sphere） |
 | Editor.Core | `Commands/CreateEntityCommand.cs` | `CreateEntityCommand` | エンティティを作る Undo のコマンド（FR-EDT-08）。親と位置を受ける。GUID はエディタが発番し、Undo のあとの Redo でも同じ GUID を使う（U-04） |
 | Editor | Hierarchy の右クリックのメニュー、メインウィンドウの GameObject メニュー | WPF のビュー | `CreateMenuViewModel` につなぐ |
 | Editor.Tests | `Hierarchy/CreateMenuViewModelTests.cs`、`Commands/CreateEntityCommandTests.cs` | xUnit | 項目ごとの作成（名前、親、原点）、Undo、Redo |
@@ -44,3 +44,7 @@
 1. 作る順番: D-PH-14 の並べ替えで内蔵プリミティブ（FR-PLC-03）がこの前に来たので、3D Object の項目もこの要件で作る。
 2. FR-PLC-01 より前の作成位置: 原点に作り、FR-PLC-01 で注視点に替える。
 3. 名前と親: Unity と同じ名前（GameObject、Cube、Sphere、Plane、Directional Light、Point Light、Spot Light、Camera、Global Volume、Box Volume、Sphere Volume）。エンティティを右クリックして作ったときはその子に、空いた所の右クリックと GameObject メニューでは最上位に作る。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. 3D Object のコンポーネントは、Unity と同じく Transform、Mesh Filter、Mesh Renderer にする（メッシュは Mesh Filter の `mesh`。FR-ECS-04。仮 ID D-ECS-10）。

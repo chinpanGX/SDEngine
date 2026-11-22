@@ -103,7 +103,7 @@ public void Changing_the_material_panel_updates_the_scene_view_toolbar()
 ### 確認したいこと
 
 1. 「ライティングのみ」と「CSM の分割」に露出とトーンマップを掛けるか。FR-SV-08 の決めたこと 1 は「デバッグ表示は露出とトーンマップを通さない」だが、この 2 つはライティングの結果（HDR の放射輝度）を出すので、通さないと白く飛ぶ。URP は Lighting Debug Mode でもトーンマップを掛ける。どちらにするかが決まっていない。
-2. Material の表示と Lighting の表示を同時に選べるか。URP の Rendering Debugger は Material と Lighting を別の設定に持ち、両方を選べるが、Scene View の Debug のドロップダウン（S-05）は 1 つ。`DebugViewSettings` を 1 つの値にするか、Material と Lighting の 2 つの値にするかが決まっていない（FR-SV-08 の確認したいことの 1、2 と一緒に決める）。
+2. Material の表示と Lighting の表示を同時に選べるか。URP の Rendering Debugger は Material と Lighting を別の設定に持ち、両方を選べるが、Scene View の Debug のドロップダウン（S-05）は 1 つ。`DebugViewSettings` を 1 つの値にするか、Material と Lighting の 2 つの値にするかが決まっていない（FR-SV-08 の確認したいことの 1、2 と一緒に決める。FR-SV-08 の前の確認したいことの 1 は、2026-11-23 に `SetViewOptions` に足す形で決めた）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 

@@ -20,7 +20,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| RenderPipeline | `Volume/Overrides/DummyOverrideA.h/.cpp`（FR-INS-06 で作った最小の形を広げる）、`Volume/Overrides/DummyOverrideB.h/.cpp` | `DummyOverrideA`、`DummyOverrideB`（`VolumeComponent` の派生） | 2 つ合わせて D-VOL-02 の 9 型をすべて持つ。カテゴリは Post-processing（D-VOL-10）。自己登録のマクロで登録し（D-EDT-09）、既存のファイルを触らない。型情報に載り、エディタの Add Override の候補になる。本物のオーバーライドを足したあとも、Release でも候補に出し続ける |
+| RenderPipeline | `Volume/Overrides/DummyOverrideA.h/.cpp`（FR-INS-06 で作った最小の形を広げる）、`Volume/Overrides/DummyOverrideB.h/.cpp` | `DummyOverrideA`、`DummyOverrideB`（`VolumeComponent` の派生） | 2 つ合わせて D-VOL-02 の 9 型をすべて持つ。カテゴリは Post-processing（D-VOL-10）。自己登録のマクロ `SDENGINE_VOLUME_COMPONENT`（FR-VOL-01）で登録し（D-EDT-09）、既存のファイルを触らない。`schema.json` の `volumeOverrides` の節に載り（D-VOL-14）、エディタの Add Override の候補になる。Add Component の候補（`components`）には出ない。本物のオーバーライドを足したあとも、Release でも候補に出し続ける |
 | Runtime.Tests | `RenderPipeline/DummyOverrideTests.cpp` | doctest | 2 種が自己登録の一覧にあり、パラメータの型が 9 型をすべて含む |
 | Editor.Tests | `Inspector/DummyOverrideTests.cs` | xUnit | Add Override の候補一覧にダミー 2 種があること。追加 → 値の編集 → 保存 → 読み込みの往復 |
 | Editor.UiTests | `VolumeInspectorUiTests.cs` | xUnit ＋ FlaUI | Add Override のメニューに 2 種が出る。Volume を持つテストシーンを `--test-scene` で読み、`--select <Volume のエンティティ名>`（D-EDT-19。FR-INS-05 で作る）で選んだ状態で起動する |
@@ -32,7 +32,7 @@
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 編集と保存ができる（往復は完全一致） | `DummyOverrideTests`（C#）で、2 種を足した Profile を保存し、読み込み直して完全一致 | `Build/test-log.txt` の xUnit の結果 |
-| 2. 候補一覧にダミー 2 種 | Add Override の ViewModel の候補にダミー 2 種がある（リポジトリの `schema.json` を使う） | 同上 |
+| 2. 候補一覧にダミー 2 種 | Add Override の ViewModel の候補にダミー 2 種がある（リポジトリの `schema.json` を使う）。同じ `schema.json` で、Add Component（FR-INS-04）の候補にダミー 2 種が無いことも確かめる（D-VOL-14） | 同上 |
 | 3. 追加 → 編集 → 保存 → 読み込みの往復 | 2 種を追加し、全パラメータの値と override を変え、保存して読み込み直して完全一致 | 同上 |
 | 4. 9 型をすべて使う | `DummyOverrideTests`（C++）で、2 種のパラメータの型の集合が 9 型と一致する | `Build/test-log.txt` の doctest の結果 |
 | 5. Add Override のメニューに出る | UI 自動化で Editor.exe を `--test-scene` と `--select` で Volume を選んだ状態で起動し（D-EDT-19）、Add Override を開き、2 種の項目（AutomationId と名前）がある | `Build/test-log.txt` の UI 自動化の結果 |

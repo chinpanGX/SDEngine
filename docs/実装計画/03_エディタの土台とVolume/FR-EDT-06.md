@@ -27,7 +27,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共�
 | Editor | `App.xaml`（変える） | `Application.Resources` | `ThemeResources` で読み込む。フォントは `Inter` を主にし、無い字を `Noto Sans JP` で出す（WPF のフォントの代替指定。Q-EDT-09） |
 | Editor | `Fonts/`（同梱） | Inter、Noto Sans JP の可変フォント（各 1 ファイル）、ライセンスの文（SIL OFL 1.1） | 台帳 `Assets/LICENSES.json` に載せる（NFR-08）。可変フォントで WPF が太さを選べなければ、Regular と Bold の 2 つずつにする |
 | 設定 | `Directory.Packages.props`、`Editor.csproj`（変える） | `Dirkster.AvalonDock.Themes.VS2013` | AvalonDock と同じ 5.0.2。[libraries](../../rules/libraries.md) の C# の表に版を書く（D-ENG-56 の「入れる予定」の表にあれば、そこから移す） |
-| Editor.UiTests | `Tests/Editor.UiTests/Theme/ThemeBrushTests.cs` | — | 受け入れ条件 3。テストのプロセスの中で WPF の部品を作り、背景のブラシを調べる（下のテスト 3）。`Editor` のプロジェクトを参照し、STA のスレッドで動かす |
+| Editor.Windows.Tests | `Tests/Editor.Windows.Tests/Theme/ThemeBrushTests.cs` | — | 受け入れ条件 3。テストのプロセスの中で WPF の部品を作り、背景のブラシを調べる（下のテスト 3）。置き場所は、ドッキングとレイアウトの復元（FR-EDT-04）で作ってある `Tests/Editor.Windows.Tests/`（`UseWPF`、`Editor` のプロジェクトを参照、`RunTests.bat` の「L1 Windows C# tests」の行）。STA のスレッドは、そこにある `StaTest.Run` で作る（パッケージは足さない）。`Tests/Editor.UiTests/` は WPF を参照しない（Editor.exe をプロセスとして起動するだけ）ので置かない |
 
 - 色の直書きを探す範囲は `Editor/` の下（テストは含めない。期待値の表はテストにあるため）。探す形は、`#` の 16 進（3、4、6、8 桁）、`Color.FromRgb` / `FromArgb`、`Colors.` / `Brushes.`、XAML の色の属性（`Background`、`Foreground`、`BorderBrush`、`Fill`、`Stroke`）に `{` で始まらない値を書いたもの。
 
@@ -35,10 +35,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共�
 
 1. `Tests/Editor.Tests/Theme/` の 2 つのテスト（下の 1、2）を先に書き、失敗を確かめる。
 2. `DarkTheme.xaml` を作り、テスト 1 を通す。
-3. `Dirkster.AvalonDock.Themes.VS2013` を足し（`Directory.Packages.props`、`Editor.csproj`、`libraries.md`、`Tests/Editor.Tests/ExternalLibrariesTests.cs` に 1 つ）、`AvalonDockTheme.xaml`、`ControlStyles.xaml`、`ThemeResources` を作る。
+3. `Dirkster.AvalonDock.Themes.VS2013` を足し（`Directory.Packages.props`、`Editor.csproj`、`Tests/Editor.Windows.Tests/Editor.Windows.Tests.csproj`、`libraries.md`、WPF のライブラリなので `Tests/Editor.Windows.Tests/ExternalLibrariesTests.cs` に 1 つ。AvalonDock と同じ置き場所）、`AvalonDockTheme.xaml`、`ControlStyles.xaml`、`ThemeResources` を作る。
 4. FR-EDT-04、FR-EDT-05 で書いた XAML の色をキーに置き換え、テスト 2 を通す。
 5. フォントを同梱し、台帳に載せる。
-6. `ThemeBrushTests`（下の 3）を書く。`Tests/Editor.UiTests/` は FR-EDT-04 で作ったものを使う（無ければここで作る）。
+6. `ThemeBrushTests`（下の 3）を `Tests/Editor.Windows.Tests/Theme/` に書く。プロジェクトは FR-EDT-04 で作ったものを使う。
 7. `Tests\RunTests.bat` を Debug と Release で通す。
 
 ### テストコード
@@ -85,9 +85,9 @@ public void NoColorLiteralsOutsideTheThemeFile()
     Assert.Empty(offenders);
 }
 
-// Tests/Editor.UiTests/Theme/ThemeBrushTests.cs（受け入れ条件 3。テストのプロセスの中の WPF。画素は見ない）
-[StaFact]
-public void MainPartsResolveToThemeBrushes()
+// Tests/Editor.Windows.Tests/Theme/ThemeBrushTests.cs（受け入れ条件 3。テストのプロセスの中の WPF。画素は見ない）
+[Fact]
+public void MainPartsResolveToThemeBrushes() => StaTest.Run(() =>   // FR-EDT-04 の StaTest（STA のスレッドで動かす）
 {
     var resources = new ResourceDictionary();
     ThemeResources.Load(resources);
@@ -97,7 +97,7 @@ public void MainPartsResolveToThemeBrushes()
     AssertBrush(window.Find<TextBox>("SearchBox").Background, resources, "InputBackgroundBrush");
     AssertBrush(window.SelectedContainer<ListBoxItem>().Background, resources, "SelectionBackgroundBrush");
     AssertBrush(window.SelectedContainer<TreeViewItem>().Background, resources, "SelectionBackgroundBrush");
-}
+});
 // AssertBrush: 実際の背景が SolidColorBrush で、色がテーマのキーのブラシの色と一致することを確かめる
 ```
 
@@ -111,7 +111,7 @@ public void MainPartsResolveToThemeBrushes()
 |---|---|---|
 | 1. 色が D-EDT-08 と完全一致 | `ThemeColorTests`（C# の L1） | `Build/test-log.txt` の xUnit の結果 |
 | 2. 色の直書きが無い | `NoHardcodedColorTests` | 同上 |
-| 3. 主要な部品の背景がテーマのブラシ | `ThemeBrushTests`（テストのプロセスの中の WPF。D-EDT-17） | `Build/test-results.txt` の UI 自動化の行、`Build/test-log.txt` |
+| 3. 主要な部品の背景がテーマのブラシ | `ThemeBrushTests`（`Tests/Editor.Windows.Tests/`。テストのプロセスの中の WPF。D-EDT-17） | `Build/test-results.txt` の「L1 Windows C# tests (xUnit)」の行、`Build/test-log.txt` |
 | （規約）C# の警告 0 | `RunTests.bat` の C# のビルド | `Build/test-results.txt` |
 
 - 動作検証は、実装とは別のエージェントが、上の表の確かめ方をそのまま実行して行う（[development-rules](../../development-rules.md) §3）。
@@ -121,10 +121,11 @@ public void MainPartsResolveToThemeBrushes()
 
 - WPF のフォントの代替指定（`FontFamily="./Fonts/#Inter, ./Fonts/#Noto Sans JP"`）で、同梱したフォントから日本語の字が出るか。可変フォントで太さを選べるか。
 - `Vs2013DarkTheme` の上書きのキー名が、AvalonDock 5.0.2 で変わっていないか。
-- xUnit で STA のスレッドを使う方法（`StaFact` を出すパッケージを足すか、自前でスレッドを作るか）。パッケージを足すときは [libraries](../../rules/libraries.md) の手順に従う。
+- `StaTest.Run` の中で `Window` を作ってレイアウトを済ませ、選択した `ListBoxItem` と `TreeViewItem` のコンテナを取れるか（取れなければ `Dispatcher` を回してから取る）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 受け入れ条件 3 の背景は、画素ではなく、テストのプロセスの中で WPF の部品の背景がテーマのキーのブラシに解決されることで確かめる（D-EDT-17 の (1) に従う。おすすめの「1 画素を取る」案は使わない）。
 2. 受け入れ条件 2 の検索の範囲は `Editor/` の下（テストは含めない）。形は `#` の 16 進（3、4、6、8 桁）、`Color.FromRgb` / `FromArgb`、`Colors.` / `Brushes.`、XAML の色の属性に `{` で始まらない値を書いたもの。
 3. 同梱するフォントは、Inter と Noto Sans JP の可変フォント（各 1 ファイル）。可変フォントで WPF が太さを選べなければ、Regular と Bold の 2 つずつにする。
+4. 受け入れ条件 3 のテストの置き場所（2026-11-23。実装済みのコードに合わせた）: `Tests/Editor.UiTests/` は WPF を参照せず、`[StaFact]` のパッケージも無い。テストのプロセスの中で WPF を動かすテストは、FR-EDT-04 で作った `Tests/Editor.Windows.Tests/`（`UseWPF`、`Editor` を参照、`StaTest.Run`）にあるので、そこに置く。パッケージは足さない。

@@ -28,7 +28,7 @@ Ctrl+Z / Ctrl+Y のキーは「Unity 互換のショートカット」（FR-EDT-
 | Editor | `Themes/ControlStyles.xaml`（変える） | `TextBox` の暗黙のスタイル | `IsUndoEnabled="False"`（WPF の `TextBox` の自分の取り消しを切る） |
 | Editor.Core | `Shell/MainMenuViewModel.cs`（変える） | — | Edit メニューの Undo / Redo（FR-EDT-05 の `IShellCommands`）を `UndoCommands` に差し替える |
 
-- ランタイムへの送信は、データの変更から FR-EDT-03 の仕組みが作る（Do も Undo も Redo も、同じ道筋で送る）。コマンドは通信を知らない。
+- ランタイムへの送信は、データの変更から FR-EDT-03 の仕組みが作る（Do も Undo も Redo も、同じ道筋で送る）。コマンドは通信を知らない。道筋は、コマンドが FR-ECS-06 の `SceneDocument` の変更の API を呼ぶ → `SceneDocument.Changed` → FR-EDT-03 の `EditCommandBuilder` → FR-EDT-05 の `IRuntimeChannel`。
 - ランタイムが止まっていても Undo と Redo はできる（U-12）。
 - テキストの入力は、確定（Enter かフォーカスが外れたとき）で 1 つの `SetFieldsCommand` にする（Q-EDT-12）。入力欄の作りは Inspector（FR-INS-03）と Hierarchy のリネーム（FR-HIE-04）で行う。
 - ギズモのドラッグ中はランタイムがマウスをキャプチャする（Q-VP-06）ので、トランザクション中の Undo は実際にはほとんど起きない。
@@ -104,12 +104,13 @@ public sealed class UndoStackTests
     [Fact]
     public void UndoSendsTheRestoredValue()
     {
-        var sink = new FakeChangeSink();          // FR-EDT-03 の送信先の偽物
-        var (document, cube) = TestScenes.OneEntity(sink);
+        var channel = new FakeRuntimeChannel(connected: true);   // FR-EDT-05 の送信先の偽物
+        var (document, cube) = TestScenes.OneEntity();
+        using var builder = new EditCommandBuilder(document, channel);  // FR-EDT-03。SceneDocument.Changed を受けて送る
         var stack = new UndoStack();
         stack.Execute(SetFieldsCommand.Create(document, cube, "Transform", ("localPosition", Vec3(1, 0, 0))));
         stack.Undo();
-        Assert.Equal(Vec3(0, 0, 0), sink.Last<SetFields>().Field<Vec3>("localPosition"));
+        Assert.Equal(Vec3(0, 0, 0), channel.LastSent<SetFields>().Field<Vec3>("localPosition"));
     }
 
     // 8. トランザクションが開いている間の Undo / Redo は何もしない
@@ -152,3 +153,7 @@ public void UndoCommandCommitsPendingInputBeforeUndoing()
 1. テキストの入力中の Ctrl+Z: `TextBox` の取り消しを切り（`IsUndoEnabled="False"`）、Undo では入力を確定してからエディタの Undo を呼ぶ（FR-SV-01 の「確定してから Undo される」と同じ順）。キーをつなぐのは FR-EDT-07。
 2. ドラッグ中（トランザクションが開いている間）の Undo / Redo は受け付けない（何もしない）。
 3. Undo の履歴の上限は置かない。メモリが問題になったら測って決める。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. 変更の通知は FR-ECS-06 の `SceneDocument.Changed`、送信は FR-EDT-03 の `EditCommandBuilder` と FR-EDT-05 の `IRuntimeChannel` を使う。送信先の偽物は `FakeRuntimeChannel`（`FakeChangeSink` は作らない）。

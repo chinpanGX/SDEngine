@@ -7,4 +7,13 @@
 - ビルドの対象は Arm64 だけ（D-ENV-14）。C++ は `vcvarsarm64.bat` を呼んでから `msbuild <.vcxproj> -p:Platform=ARM64`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。
 - 検証の失敗を、テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で解決しない（`docs/development-rules.md` §2.2）。
 
+## 出力を絞る（D-PH-30）
+
+読んだ出力は会話に残り、以降のターンで毎回入力し直されるため、要る行だけを読む。
+
+- `RunTests.bat` の画面の出力は捨てる（`cmd /c Tests\RunTests.bat Debug > NUL 2>&1`）。結果は `Build/test-results.txt` を読む。
+- `Build/test-log.txt` は全文を読まない。失敗の行と前後だけを出す（例: `rg -n -C 3 -m 20 "error|FAIL|failed|Exception" Build/test-log.txt`）。
+- 大きなファイル（ログ、NuGet のパッケージの XML や生成物、長いソース）は、`rg` で探してから、要る範囲だけを読む。同じファイルの全文を読み直さない。
+- `git diff` は、`--stat` で大きさを見てから、ファイルを絞って出す。
+
 進め方（実装、動作検証、レビューの順とセッションの分担）は [docs/development-rules.md](../development-rules.md)。

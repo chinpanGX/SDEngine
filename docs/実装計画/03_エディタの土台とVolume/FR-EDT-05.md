@@ -21,7 +21,9 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共�
 | Editor.Core | `Shell/MenuItemViewModel.cs` | `SDEngine.Editor.Core.Shell.MenuItemViewModel` | 見出し、`ICommand`、ショートカットの表示（`InputGestureText`）、子の項目 |
 | Editor.Core | `Shell/IShellCommands.cs` | `IShellCommands`、`UnavailableShellCommands` | メニューの行き先のコマンド（Save、Exit、Undo、Redo、Duplicate、Delete、Rename、Rendering Debugger を開く、About）。まだ作っていないコマンドは `UnavailableShellCommands` の、使えない（`CanExecute` が偽の）コマンドにしておき、作る要件で差し替える |
 | Editor.Core | `Shell/MainMenuViewModel.cs` | `MainMenuViewModel` | 最上位の 7 つ（File / Edit / Assets / GameObject / Component / Window / Help）と中の項目（下の注） |
-| Editor.Core | `Shell/ToolState.cs` | `ToolState`、`TransformTool`、`PivotMode`、`ToolSpace` | 今のツール（Hand / Move / Rotate / Scale）、Pivot / Center、Global / Local。変わったら `SetTool`（21 3.4 節のメッセージの一覧）をランタイムへ送る。ショートカット（FR-EDT-07）とギズモ（FR-SV-05）も同じものを使う |
+| Editor.Core | `Shell/ToolState.cs` | `ToolState`、`TransformTool`、`PivotMode`、`ToolSpace` | 今のツール（Hand / Move / Rotate / Scale）、Pivot / Center、Global / Local。変わったら `SetTool`（21 3.4 節のメッセージの一覧。notes C §3 の制御のコマンド。最新が勝つ）を `IRuntimeChannel` でランタイムへ送る。止まっているあいだは送らず、つないだら今の値を送り直す。ショートカット（FR-EDT-07）とギズモ（FR-SV-05）も同じものを使う |
+| EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `SetTool`（cmd、`seq` 無し） | 本文は `{tool, pivot, space}`。`tool` は `Hand` / `Move` / `Rotate` / `Scale`、`pivot` は `Pivot` / `Center`、`space` は `Global` / `Local` の enum（`SDENGINE_ENUM`）。表で最初に送るこの要件で登録し、`Tools/sd.ps1 protocol`（FR-EDT-02。D-EDT-20）で生成物を書き直す。ランタイムの受け取り（ギズモの種類の切り替え）は FR-SV-05 で作る。それまでランタイムは、受けても何もしない（未知の命令にしないよう、FR-EDT-03 の命令の振り分けで無視する） |
+| Editor.Core | `Protocol/IRuntimeChannel.cs`、`Protocol/RuntimeListenerChannel.cs` | `IRuntimeChannel`、`RuntimeListenerChannel` | ランタイムへの送信の窓口。`SendResult Send(Envelope)`、`bool IsConnected`、`event Action? Connected`、`event Action? Disconnected`、`event Action<Envelope>? MessageReceived`。本物の `RuntimeListenerChannel` は、FR-EDT-01 の `RuntimeListener`（実装済みで `sealed`。変えない）を包んで同じ名前のメンバへ渡す。ViewModel はこの窓口だけを受ける。テストの偽物 `FakeRuntimeChannel`（`Tests/Editor.Tests/Fakes/`）は `connected` の引数、`RaiseConnected()`、`Sent<T>()`、`LastSent<T>()` を持つ |
 | Editor.Core | `Shell/IPlaybackControls.cs` | `IPlaybackControls`、`UnavailablePlaybackControls` | 再生、一時停止、コマ送りのコマンドと Time Scale の値（0〜4、既定 1）。FR-TIME-01〜03 の `PlaybackViewModel` がこの口を実装し、`MainWindowViewModel` で差し替える。それまでは使えないコマンドと値 1 |
 | Editor.Core | `Shell/ToolbarViewModel.cs` | `ToolbarViewModel` | ツールの 4 つ、Pivot / Center、Global / Local の切替コマンドと、`IPlaybackControls` |
 | Editor.Core | `Shell/StatusBarViewModel.cs` | `StatusBarViewModel` | 最新のログ（`SetLatestLog(level, message)`。FR-EDT-12 が `LogStore.Latest` からつなぐ）、接続状態（`SetConnectionText(text)`。FR-EDT-13 の `ConnectionStatusViewModel` からつなぐ。既定は `Runtime: Stopped`）、CPU / GPU 時間と Debug Layer の状態（`SetStats(cpuMs, gpuMs, debugLayerEnabled, debugLayerErrorCount)`。`Stats` と `RuntimeReady` の受け取り（FR-EDT-03 の `RuntimeEventRouter`）からつなぐ） |
@@ -36,7 +38,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共�
 
 ### 手順
 
-1. `ToolState` を作る。テストを先に書く（下の 1）。
+1. `IRuntimeChannel`、`RuntimeListenerChannel`、`FakeRuntimeChannel` と、C++ の `SetTool` の登録を作り、生成物を書き直す。`ToolState` を作る。テストを先に書く（下の 1）。
 2. `IPlaybackControls` と `ToolbarViewModel` を作る（下の 2）。
 3. `MenuItemViewModel`、`IShellCommands`、`MainMenuViewModel` を作る（下の 3、4）。
 4. `StatusBarViewModel` を作る（下の 5）。
@@ -57,11 +59,11 @@ public sealed class ToolbarViewModelTests
     [InlineData(TransformTool.Scale)]
     public void ToolButtonChangesToolAndSendsSetTool(TransformTool tool)  // 1
     {
-        var channel = new FakeRuntimeChannel();
+        var channel = new FakeRuntimeChannel(connected: true);
         var toolbar = new ToolbarViewModel(new ToolState(channel), new FakePlaybackControls());
         toolbar.SelectToolCommand.Execute(tool);
         Assert.Equal(tool, toolbar.Tools.Current);
-        Assert.Equal(tool.ToString(), channel.LastSent<SetTool>().Tool);
+        Assert.Equal(tool.ToString(), channel.LastSent<SetTool>().Tool.ToString());   // 生成された enum
     }
 
     [Fact]
@@ -141,3 +143,9 @@ public void StatusBarShowsConnectionLatestLogTimesAndDebugLayer()  // 5
 2. ツールバーのアイコンは、Material Symbols Outlined のフォントを `Editor/Editor/Fonts/` に置き（D-ENG-52）、文字コードで出す。ライセンスの文を同梱し、台帳（`Assets/LICENSES.json`、NFR-08）に載せる。ボタンには名前のツールチップを付ける。
 3. XAML の結び付けは、UI 自動化で、メニューの 7 つとツールバーのボタンが AutomationId で見つかり、押すと選ばれた状態が変わることだけを確かめる（受け入れ条件には足さない）。
 4. Debug Layer の状態は ON / OFF と、`Stats` のエラー数が 1 以上のときはその数を出す。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. `SetTool` は notes C §3 の一覧（N-21-01 で採用）にある制御のコマンドで、表で最初に送るこの要件で C++ に登録し、生成物を書き直す。本文は `{tool, pivot, space}` の enum。ランタイムの受け取りは FR-SV-05。
+2. 送信の窓口 `IRuntimeChannel` をこの要件で作る。実装済みの `RuntimeListener` は `sealed` で変えないので、本物は包むだけの `RuntimeListenerChannel` にし、テストは `FakeRuntimeChannel` で行う。ほかの要件（FR-EDT-03、FR-EDT-08、FR-SV-03、FR-SV-06、FR-PLC-04 など）の送信も、この窓口と偽物を使う。
+3. ステータスバーの `SetStats` は、FR-EDT-03 の `StatsHandler` がつなぐ（`Stats` の送信も FR-EDT-03）。Display Stats（FR-DBG-02）は値の元を替えるだけ。

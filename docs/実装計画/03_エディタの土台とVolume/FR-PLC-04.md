@@ -18,7 +18,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[28_配置](../../仕
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `SceneView/SnapSettingsViewModel.cs` | `SDEngine.Editor.Core.SceneView.SnapSettingsViewModel` | `MoveStep`（既定 0.25）、`RotateStep`（既定 15）、`ScaleStep`（既定 0.1）。次の起動には引き継がない（毎回 Q-PLC-02 の既定値から始める）。変わったら、Scene View の表示の設定のコマンド（C §3 の一覧の `SetViewOptions` のスナップの刻み）でランタイムに送る。制御のコマンドなので、つなぎ直したら今の値を送り直す |
+| Editor.Core | `SceneView/SnapSettingsViewModel.cs` | `SDEngine.Editor.Core.SceneView.SnapSettingsViewModel` | `MoveStep`（既定 0.25）、`RotateStep`（既定 15）、`ScaleStep`（既定 0.1）。次の起動には引き継がない（毎回 Q-PLC-02 の既定値から始める）。変わったら `SceneViewOptions`（FR-SV-03 の `SceneView/SceneViewOptions.cs`） の `Snap` を変える。送るのは `SceneViewOptions` で、今の値をすべて載せた `SetViewOptions`（C §3 の一覧。`snap{move, rotate, scale}` を含む）を送る。つなぎ直したら送り直す |
+| Editor.Core、EditorLink | `SceneView/SceneViewOptions.cs`、`Runtime/EditorLink/Protocol/Messages.h`（足す） | `Snap`、構造体 `ViewSnap{move, rotate, scale}` | `SceneViewOptions` と `SetViewOptions` の本文に `snap` を足し、生成物を書き直す |
 | Editor | `SceneView/SceneViewToolbar.xaml`（足す） | — | ツールバーの `Snap 0.25 v`（23 の S-05）。ボタンの文字は移動の刻み。横の ▼ で小さな画面を開き、移動、回転、拡大の 3 つの数値欄を出す |
 | EditorLink | `Runtime/EditorLink/GizmoController.h/.cpp`（FR-SV-05 で作るもの。D-ENG-52 の (1)）に足す | `SnapSettings`（構造体）と、受け取りの処理 | `SetViewOptions` で受けた刻みを持つ。ギズモのドラッグ中に Ctrl が押されていれば、`ImGuizmo::Manipulate` の `snap` 引数に、今のツール（移動、回転、拡大）の刻みを渡す。押されていなければ渡さない |
 
@@ -44,13 +45,14 @@ public class SnapSettingsTests
     [Fact]   // 1
     public void Default_steps_are_the_Q_PLC_02_values_and_changes_are_sent_to_the_runtime()
     {
-        var sender = new RecordingCommandSender();          // FR-EDT-01 の送信の偽物
-        var snap = new SnapSettingsViewModel(sender);
+        var channel = new FakeRuntimeChannel(connected: true);   // FR-EDT-05 の送信の偽物
+        var snap = new SnapSettingsViewModel(new SceneViewOptions(viewId: 0, channel));
 
         Assert.Equal((0.25f, 15f, 0.1f), (snap.MoveStep, snap.RotateStep, snap.ScaleStep));
         snap.MoveStep = 0.5f;
-        var sent = sender.Last<SetViewOptions>();
+        var sent = channel.LastSent<SetViewOptions>();
         Assert.Equal(0.5f, sent.Snap.Move);
+        Assert.True(sent.Gizmos.Grid);                       // ほかの値も一緒に載る（全部送り）
     }
 }
 ```
@@ -93,3 +95,7 @@ TEST_CASE("dragging the move gizmo with Ctrl moves the position by a multiple of
 1. 受け入れ条件の「刻みの倍数」は、動いた量（`GizmoEnd` の値 − `GizmoBegin` の値）が刻みの倍数であることで判定する（Unity の Ctrl ドラッグも動いた量をそろえる）。値そのものを丸める処理は足さない（D-EDT-12 の「ImGuizmo の機能を使う」を守る）。
 2. ツールバーの Snap は、ボタンの横の ▼ で小さな画面を開き、移動、回転、拡大の 3 つの数値欄を出す。ボタンの文字は移動の刻み。
 3. 刻みは次の起動に引き継がない（毎回 Q-PLC-02 の既定値から始める）。
+
+### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
+
+1. スナップの刻みは、FR-SV-03 の `SceneViewOptions` に足し、`SetViewOptions` は今の値をすべて載せて送る（単独でスナップだけを送らない）。送信の偽物は FR-EDT-05 の `FakeRuntimeChannel`。
