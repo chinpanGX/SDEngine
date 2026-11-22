@@ -8,7 +8,7 @@
 #   pwsh -NoProfile -File Tools\codex.ps1 docs   -Decisions D-ENG-59,D-ENG-60 -Files docs\a.md,docs\b.md [-Note <text>]
 #   add -DryRun to print the prompt without running Codex
 #
-# Model and reasoning effort (D-PH-24): gpt-6.2-astra; medium for impl, fix and docs, high for review.
+# Model and reasoning effort (D-PH-24, D-PH-26): gpt-6.2-sol with medium for impl, fix and docs; gpt-6.2-astra with high for review.
 # -Model and -Effort override them. The global ~/.codex/config.toml is not used for these two.
 # fix resumes the newest impl or fix session of the same -Id in the same worktree (codex exec resume),
 # so Codex does not read AGENTS.md, the plan and the code again. -NewSession starts a new one instead.
@@ -33,7 +33,7 @@ param(
     [string]$Note = '(none)',
     [string]$WorkTree = 'C:\Work\SDEngine-impl',
     [string]$MainRepo = 'C:\Work\SDEngine',
-    [string]$Model = 'gpt-6.2-astra',
+    [string]$Model = '',
     [string]$Effort = '',
     [switch]$NewSession,
     [switch]$DryRun
@@ -68,6 +68,7 @@ function Assert-WorkTree([string]$dir) {
 }
 
 $LimitExitCode = 75
+if (-not $Model) { $Model = if ($Task -eq 'review') { 'gpt-6.2-astra' } else { 'gpt-6.2-sol' } }
 if (-not $Effort) { $Effort = if ($Task -eq 'review') { 'high' } else { 'medium' } }
 
 # The session id of the newest impl or fix run of $id in $dir, read from the header of Codex's log ('' if none).
