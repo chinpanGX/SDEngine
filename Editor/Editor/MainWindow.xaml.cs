@@ -44,7 +44,12 @@ public partial class MainWindow : Window
     /// <param name="panels">登録したパネル（FR-EDT-11）。</param>
     /// <param name="connection">ランタイムの起動と接続の管理（FR-EDT-13）。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
     /// <param name="logs">ログの置き場（FR-EDT-12）。ランタイムのログと、エディタ自身の警告が入る。</param>
-    public MainWindow(EditorSettingsPaths paths, RuntimeConnectionManager connection, PanelCatalog panels, LogStore logs)
+    /// <param name="testScene">UI テスト用の起動の引数（<c>--test-scene</c>、<c>--select</c>。D-EDT-19）。指定が無ければ何も読まない。</param>
+    /// <exception cref="InvalidOperationException">テスト用のシーンに、<c>--select</c> の名前のエンティティが無いとき。</exception>
+    /// <exception cref="IOException">テスト用のシーンのファイルが読めないとき。</exception>
+    /// <exception cref="SceneYamlException">テスト用のシーンのファイルが、シーンのファイルの形でないとき。</exception>
+    public MainWindow(
+        EditorSettingsPaths paths, RuntimeConnectionManager connection, PanelCatalog panels, LogStore logs, TestSceneOptions? testScene = null)
     {
         _connection = connection;
         _logs = logs;
@@ -74,9 +79,10 @@ public partial class MainWindow : Window
         console.Attach(logs);
         // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
-        _inspector = new InspectorViewModel(
-            Scene, Selection, UndoStack, SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"))),
-            new ShellBrowser());
+        var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
+        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser());
+        // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
+        testScene?.Apply(Scene, Selection, schema);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();

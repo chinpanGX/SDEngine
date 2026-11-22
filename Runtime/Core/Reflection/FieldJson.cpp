@@ -147,6 +147,11 @@ namespace SDEngine
         return value;
     }
 
+    nlohmann::json FieldToJson(const LayerMask& value)
+    {
+        return static_cast<uint64_t>(value.bits);
+    }
+
     nlohmann::json FieldToJson(const EntityRef& value)
     {
         if (value.guid == Guid{})
@@ -226,6 +231,31 @@ namespace SDEngine
                 return BAD_VALUE;
             }
             out = static_cast<int32_t>(value);
+            return {};
+        }
+        return BAD_VALUE;
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, LayerMask& out)
+    {
+        if (json.is_number_unsigned())
+        {
+            const uint64_t value = json.get<uint64_t>();
+            if (value > std::numeric_limits<uint32_t>::max())
+            {
+                return BAD_VALUE;
+            }
+            out.bits = static_cast<uint32_t>(value);
+            return {};
+        }
+        if (json.is_number_integer())
+        {
+            const int64_t value = json.get<int64_t>();
+            if (value < 0 || value > static_cast<int64_t>(std::numeric_limits<uint32_t>::max()))
+            {
+                return BAD_VALUE;
+            }
+            out.bits = static_cast<uint32_t>(value);
             return {};
         }
         return BAD_VALUE;

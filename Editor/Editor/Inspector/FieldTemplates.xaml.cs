@@ -62,6 +62,40 @@ public partial class FieldTemplates : ResourceDictionary
         }
     }
 
+    // LayerMask: ボタンで、同じ行のポップアップを開く。Nothing と Everything は、値を確定してポップアップを閉じる。
+    private void OnLayerMaskButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).Parent is Panel panel && panel.Children.OfType<Popup>().FirstOrDefault() is { } popup)
+        {
+            popup.PlacementTarget = (UIElement)sender;
+            popup.IsOpen = true;
+        }
+    }
+
+    private void OnLayerMaskNothingClick(object sender, RoutedEventArgs e)
+    {
+        ((LayerMaskFieldViewModel)((FrameworkElement)sender).DataContext).SelectNothing();
+        ClosePopupOf((FrameworkElement)sender);
+    }
+
+    private void OnLayerMaskEverythingClick(object sender, RoutedEventArgs e)
+    {
+        ((LayerMaskFieldViewModel)((FrameworkElement)sender).DataContext).SelectEverything();
+        ClosePopupOf((FrameworkElement)sender);
+    }
+
+    private static void ClosePopupOf(FrameworkElement element)
+    {
+        for (DependencyObject? current = element; current is not null; current = LogicalTreeHelper.GetParent(current))
+        {
+            if (current is Popup popup)
+            {
+                popup.IsOpen = false;
+                return;
+            }
+        }
+    }
+
     // Enter で確定し、↑ ↓ で step だけ動かす。
     private void OnNumberKeyDown(object sender, KeyEventArgs e)
     {

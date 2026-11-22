@@ -12,8 +12,12 @@
 #include "Core/Hash64.h"
 #include "Core/Reflection/TypeRegistry.h"
 #include "Scene/ComponentRegistry.h"
+#include "Scene/Camera.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Light.h"
+#include "Scene/MeshFilter.h"
+#include "Scene/MeshRenderer.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SceneWriter.h"
@@ -183,10 +187,11 @@ TEST_CASE("documents the runtime does not know are skipped, and broken files are
 {
     const std::string text = ReadScene("ecs06_three_levels.scene");
 
-    SUBCASE("a MeshRenderer document and RenderSettings are skipped")
+    // MeshRenderer は FR-INS-05 で型情報に入ったので、知らない型の見本には、まだ無い MeshCollider（クラス ID 64）を使う
+    SUBCASE("a MeshCollider document and RenderSettings are skipped")
     {
-        const std::string extra = "--- !u!23 &99\nMeshRenderer:\n  serializedVersion: 2\n  m_GameObject: {fileID: " +
-                                  std::to_string(EntityFileId(Root())) + "}\n  m_CastShadows: 1\n" +
+        const std::string extra = "--- !u!64 &99\nMeshCollider:\n  serializedVersion: 2\n  m_GameObject: {fileID: " +
+                                  std::to_string(EntityFileId(Root())) + "}\n  m_Convex: 1\n" +
                                   "--- !u!104 &2\nRenderSettings:\n  serializedVersion: 1\n";
         Scene scene;
         CHECK(LoadSceneYaml(scene, text + extra).has_value());
@@ -197,7 +202,7 @@ TEST_CASE("documents the runtime does not know are skipped, and broken files are
     {
         Scene scene;
         const auto loaded = LoadSceneYaml(
-            scene, text + "--- !u!23 &99\nMeshRenderer:\n  serializedVersion: 2\n  m_GameObject: {fileID: 12345}\n");
+            scene, text + "--- !u!64 &99\nMeshCollider:\n  serializedVersion: 2\n  m_GameObject: {fileID: 12345}\n");
         REQUIRE_FALSE(loaded.has_value());
         CHECK(loaded.error().line > 0);
     }
@@ -241,6 +246,52 @@ TEST_CASE("components other than Transform are written in type name order, the s
     REQUIRE(written.has_value());
     CHECK(*written == text);
     CHECK(written->find("m_TypeName: \"TestFragile\"") < written->find("m_TypeName: \"TestLamp\""));
+}
+
+// FR-INS-05: UI テストが読むシーン。C#
+// が書いたファイルを、ランタイムが読んで同じ形で書き戻せる（並びのフィールドを含む）
+TEST_CASE("the editor's inspector_basic scene is loaded and written back byte for byte")
+{
+    const std::string text = ReadScene("inspector_basic.scene");
+    Scene scene;
+    REQUIRE(LoadSceneYaml(scene, text).has_value());
+
+    const auto light = scene.FindEntity(*Guid::Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a101"));
+    const auto camera = scene.FindEntity(*Guid::Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a102"));
+    const auto cube = scene.FindEntity(*Guid::Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a103"));
+    REQUIRE(light.has_value());
+    REQUIRE(camera.has_value());
+    REQUIRE(cube.has_value());
+    CHECK(light->Get<SDEngine::Scene::Light>().type == SDEngine::Scene::LightType::Directional);
+    CHECK(light->Get<SDEngine::Scene::Light>().shadow_type == SDEngine::Scene::ShadowType::SoftShadows);
+    CHECK(light->Get<SDEngine::Scene::Light>().intensity == 100000.0f);
+    CHECK(camera->Get<SDEngine::Scene::Camera>().field_of_view == 60.0f);
+    CHECK(camera->Get<SDEngine::Scene::Camera>().volume_mask.bits == 0xFFFFFFFFu);
+    CHECK(cube->Get<SDEngine::Scene::MeshFilter>().mesh == SDEngine::AssetRef{});
+    CHECK(cube->Get<SDEngine::Scene::MeshRenderer>().materials.empty());
+
+    const auto written = WriteSceneYaml(scene);
+    REQUIRE(written.has_value());
+    CHECK(*written == text);
+}
+
+// FR-INS-05: Mesh Renderer の Materials を持つシーンも、読んで同じバイト列で書ける（鍵と同じ位置に "- " を置く）
+TEST_CASE("a MeshRenderer with materials is written in the block sequence form the editor writes")
+{
+    std::string text = ReadScene("inspector_basic.scene");
+    Replace(text, "  m_Materials: []\n",
+            "  m_Materials:\n  - {fileID: 2100000, guid: 22222222222222222222222222222222, type: 2}\n"
+            "  - {fileID: 2100000, guid: 33333333333333333333333333333333, type: 2}\n");
+
+    Scene scene;
+    REQUIRE(LoadSceneYaml(scene, text).has_value());
+    const auto cube = scene.FindEntity(*Guid::Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a103"));
+    REQUIRE(cube.has_value());
+    REQUIRE(cube->Get<SDEngine::Scene::MeshRenderer>().materials.size() == 2);
+
+    const auto written = WriteSceneYaml(scene);
+    REQUIRE(written.has_value());
+    CHECK(*written == text);
 }
 
 // D-ENG-24、D-ENG-41: ファイルを読む関数の境目で、例外を Result に変える

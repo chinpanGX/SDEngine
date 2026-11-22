@@ -27,7 +27,8 @@ public sealed class VectorFieldViewModel : FieldRowViewModel
         Components =
         [
             .. Enumerable.Range(0, ComponentCount)
-                .Select(index => new VectorComponentViewModel(AxisLabels[index], () => Value[index], value => CommitComponent(index, value))),
+                .Select(index => new VectorComponentViewModel(
+                    AxisLabels[index], () => Value[index], value => CommitComponent(index, value), $"{AutomationId}.{AxisLabels[index]}")),
         ];
         PropertyChanged += OnSelfPropertyChanged;
     }

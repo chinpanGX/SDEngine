@@ -24,6 +24,12 @@ public class FieldRowViewModel : InspectorRowViewModel
 
     public string Name => Field.Name;
 
+    /// <summary>
+    /// UI 自動化の ID（<c>Inspector.&lt;コンポーネントの型名&gt;.&lt;フィールド名&gt;</c>。フィールド名は型情報の名前）。
+    /// 行の値を入れる部品に付ける。要素を持つ行は、これに軸の名前を足す（<c>….localPosition.X</c>）。
+    /// </summary>
+    public string AutomationId => $"Inspector.{Field.Owner.TypeName}.{Name}";
+
     public override string Label { get; }
 
     /// <summary>型情報の <c>tooltip</c>。ラベルに出す。無ければ空。</summary>

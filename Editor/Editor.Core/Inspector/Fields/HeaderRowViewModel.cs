@@ -20,6 +20,9 @@ public sealed class HeaderRowViewModel : InspectorRowViewModel
 
     public string Text { get; }
 
+    /// <summary>UI 自動化の ID（<c>Inspector.&lt;コンポーネントの型名&gt;.&lt;見出しの次のフィールド名&gt;.Heading</c>）。</summary>
+    public string AutomationId => $"Inspector.{_field.Owner.TypeName}.{_field.Name}.Heading";
+
     public override string Label => Text;
 
     public override bool IsVisible => _field.IsVisible;

@@ -1,0 +1,107 @@
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
+
+namespace SDEngine.Editor.Core.Settings;
+
+/// <summary>
+/// UI テスト用の起動の引数（D-EDT-16、D-EDT-19）。<c>--test-scene &lt;シーンのファイル&gt;</c> は、シーンのファイル（YAML。FR-ECS-06）を
+/// 読んで起動する。<c>--select &lt;エンティティ名&gt;</c> は、読んだシーンのその名前のエンティティを選んだ状態で起動する
+/// （複数は <c>,</c> で区切る。最初の名前が主の選択）。選ぶ UI（Hierarchy、クリック選択）より前の要件の UI テストが使う。
+/// </summary>
+public sealed class TestSceneOptions
+{
+    public const string TestSceneArgument = "--test-scene";
+    public const string SelectArgument = "--select";
+
+    private TestSceneOptions(string? scenePath, IReadOnlyList<string> select)
+    {
+        ScenePath = scenePath;
+        Select = select;
+    }
+
+    /// <summary>読むシーンのファイル。<c>--test-scene</c> が無いときは null。</summary>
+    public string? ScenePath { get; }
+
+    /// <summary>選ぶエンティティの名前（引数に書いた順）。</summary>
+    public IReadOnlyList<string> Select { get; }
+
+    /// <summary>テストのシーンを読む指定があるか。</summary>
+    public bool IsRequested => ScenePath is not null;
+
+    /// <summary>Editor.exe の引数から作る。実行ファイル自身の名前は含めない。ほかの引数は無視する。</summary>
+    /// <exception cref="ArgumentException">値が無い、または <c>--select</c> だけで <c>--test-scene</c> が無いとき。</exception>
+    public static TestSceneOptions FromArgs(IReadOnlyList<string> args)
+    {
+        string? scene = null;
+        string? select = null;
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (args[i] is not (TestSceneArgument or SelectArgument))
+            {
+                continue;
+            }
+            if (i + 1 >= args.Count || string.IsNullOrWhiteSpace(args[i + 1])
+                || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"{args[i]} の次に値が必要", nameof(args));
+            }
+            if (args[i] == TestSceneArgument)
+            {
+                scene ??= args[i + 1];
+            }
+            else
+            {
+                select ??= args[i + 1];
+            }
+            i++;
+        }
+
+        if (select is not null && scene is null)
+        {
+            throw new ArgumentException($"{SelectArgument} は {TestSceneArgument} といっしょに使う", nameof(args));
+        }
+        var names = select is null
+            ? []
+            : select.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return new TestSceneOptions(scene, names);
+    }
+
+    /// <summary>
+    /// シーンのファイルを <paramref name="scene"/> に読み込み、<see cref="Select"/> の名前のエンティティを選ぶ。
+    /// 同じ名前のエンティティが複数あるときは、シーンの並びで最初のもの。<see cref="IsRequested"/> が false なら何もしない。
+    /// </summary>
+    /// <exception cref="FileNotFoundException">シーンのファイルが無いとき。</exception>
+    /// <exception cref="SceneYamlException">シーンのファイルが読めないとき。</exception>
+    /// <exception cref="InvalidOperationException">選ぶ名前のエンティティがシーンに無いとき。</exception>
+    public void Apply(SceneDocument scene, SelectionService selection, SchemaDocument schema)
+    {
+        if (ScenePath is null)
+        {
+            return;
+        }
+        if (!File.Exists(ScenePath))
+        {
+            throw new FileNotFoundException($"{TestSceneArgument} のシーンのファイルが無い: {ScenePath}", ScenePath);
+        }
+        scene.ReplaceAll(SceneYaml.Read(File.ReadAllText(ScenePath), schema));
+
+        var named = scene.Entities()
+            .Select(entity => (Entity: entity, Name: entity.FindComponent(EntityInfoView.TypeName) is { } info ? new EntityInfoView(info).Name : string.Empty))
+            .ToList();
+        var ids = new List<EntityId>();
+        foreach (var name in Select)
+        {
+            var found = named.FirstOrDefault(item => item.Name == name);
+            if (found.Entity is null)
+            {
+                throw new InvalidOperationException($"{SelectArgument} の名前のエンティティがシーンに無い: {name}");
+            }
+            ids.Add(found.Entity.Id);
+        }
+        if (ids.Count > 0)
+        {
+            selection.Set(ids, ids[0]);
+        }
+    }
+}

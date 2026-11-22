@@ -77,8 +77,18 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ComponentInspectorViewModel> Components
     {
         get => _components;
-        private set => SetProperty(ref _components, value);
+        private set
+        {
+            if (SetProperty(ref _components, value))
+            {
+                OnPropertyChanged(nameof(Transform));
+            }
+        }
     }
+
+    /// <summary>選んでいるエンティティの Transform の手書きの Inspector（FR-INS-05）。無ければ null。</summary>
+    public TransformEditorViewModel? Transform =>
+        _components.Select(component => component.CustomEditor).OfType<TransformEditorViewModel>().FirstOrDefault();
 
     /// <summary>
     /// Add Component のボタンを出すか（1 つ選んでいるときだけ。FR-INS-04）。

@@ -1,6 +1,59 @@
 {
-  "schemaHash": "031a66028f95816c",
+  "schemaHash": "4d8aa1a45770bebb",
   "components": [
+    {
+      "category": "Rendering",
+      "classId": 20,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "Perspective",
+          "enum": "CameraProjection",
+          "ftype": "enum",
+          "meta": {},
+          "name": "projection"
+        },
+        {
+          "default": 60.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              179.0
+            ]
+          },
+          "name": "fieldOfView"
+        },
+        {
+          "default": 0.300000012,
+          "ftype": "float",
+          "meta": {
+            "header": "Clipping Planes"
+          },
+          "name": "nearClipPlane"
+        },
+        {
+          "default": 1000.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "farClipPlane"
+        },
+        {
+          "default": 4294967295,
+          "ftype": "layerMask",
+          "meta": {},
+          "name": "volumeMask"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Camera"
+    },
     {
       "category": "Core",
       "classId": 1,
@@ -39,6 +92,104 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "EntityInfo"
+    },
+    {
+      "category": "Rendering",
+      "classId": 108,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "Directional",
+          "enum": "LightType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "type"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {},
+          "name": "color"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "intensity"
+        },
+        {
+          "default": "NoShadows",
+          "enum": "ShadowType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "shadowType"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Light"
+    },
+    {
+      "category": "Rendering",
+      "classId": 33,
+      "fields": [
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "mesh",
+          "ref": {
+            "assetType": "Mesh",
+            "kind": "asset"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "MeshFilter"
+    },
+    {
+      "category": "Rendering",
+      "classId": 23,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "assetType": "Material",
+              "kind": "asset"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "materials"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "MeshRenderer"
     },
     {
       "category": "Transform",
@@ -82,6 +233,19 @@
     }
   ],
   "enums": [
+    {
+      "name": "CameraProjection",
+      "values": [
+        {
+          "name": "Perspective",
+          "value": 0
+        },
+        {
+          "name": "Orthographic",
+          "value": 1
+        }
+      ]
+    },
     {
       "name": "GizmoPivot",
       "values": [
@@ -147,6 +311,23 @@
       ]
     },
     {
+      "name": "LightType",
+      "values": [
+        {
+          "name": "Directional",
+          "value": 1
+        },
+        {
+          "name": "Point",
+          "value": 2
+        },
+        {
+          "name": "Spot",
+          "value": 0
+        }
+      ]
+    },
+    {
       "name": "PickMode",
       "values": [
         {
@@ -155,6 +336,19 @@
         },
         {
           "name": "Depth",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "ShadowType",
+      "values": [
+        {
+          "name": "NoShadows",
+          "value": 0
+        },
+        {
+          "name": "SoftShadows",
           "value": 1
         }
       ]

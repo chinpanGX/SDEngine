@@ -137,6 +137,10 @@ public sealed class FieldSchema
         EnumName = json["enum"]?.GetValue<string>();
         DefaultValue = json["default"]?.DeepClone();
         Meta = new FieldMetaSchema(json["meta"] as JsonObject);
+        if (json["element"] is JsonObject element)
+        {
+            Element = new FieldSchema(element);
+        }
         if (json["ref"] is JsonObject reference)
         {
             var kind = SchemaJson.RequiredString(reference, "kind") switch
@@ -166,6 +170,10 @@ public sealed class FieldSchema
     public string FieldType { get; }
 
     public string? EnumName { get; }
+
+    /// <summary>ftype が list のときの、要素 1 つ分のフィールド（名前は空）。list でなければ（型情報に無ければ）null。</summary>
+    public FieldSchema? Element { get; }
+
     public ReferenceSchema? Reference { get; }
 
     /// <summary>C++ のフィールドの初期値から作った既定値。使う側は DeepClone してから持つ。</summary>
@@ -317,12 +325,13 @@ internal static class SchemaJson
         {
             return left is null && right is null;
         }
+        // 数は、持っている型（double、float、int、long）によらず、数として比べる。
+        if (Data.SchemaValueCheck.TryGetNumber(left, out var leftNumber))
+        {
+            return Data.SchemaValueCheck.TryGetNumber(right, out var rightNumber) && leftNumber == rightNumber;
+        }
         if (left is JsonValue leftValue && right is JsonValue rightValue)
         {
-            if (leftValue.TryGetValue<double>(out var leftNumber))
-            {
-                return rightValue.TryGetValue<double>(out var rightNumber) && leftNumber == rightNumber;
-            }
             if (leftValue.TryGetValue<string>(out var leftText))
             {
                 return rightValue.TryGetValue<string>(out var rightText) && leftText == rightText;

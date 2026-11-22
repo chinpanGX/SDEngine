@@ -176,7 +176,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         }
         Fields = fields;
         HasEnabledToggle = _fieldsByName.TryGetValue(EnabledFieldName, out var enabled) && enabled.Schema.FieldType == "bool";
-        Rows = BuildRows(fields);
+        // 手書きの Inspector（Transform など）があれば、その行を使う。無ければ、型情報から自動で作る（FR-INS-03）。
+        CustomEditor = CustomEditorFactory.TryCreate(schema.TypeName, data, context);
+        Rows = CustomEditor?.Rows ?? BuildRows(fields);
 
         _helpUrl = UnityManualLink.GetUrl(schema.TypeName);
         ResetCommand = new RelayCommand(Reset, () => _context is not null);
@@ -237,6 +239,12 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>(?)。Unity のマニュアルの同名のページを既定のブラウザで開く。表に無い型は CanExecute が false（<see cref="UnityManualLink"/>）。</summary>
     public ICommand OpenHelpCommand { get; }
 
+    /// <summary>
+    /// 手書きの Inspector（<see cref="ICustomComponentEditor"/>）。型情報からの自動表示のコンポーネントは null。
+    /// このときの <see cref="Rows"/> は、その行。
+    /// </summary>
+    public ICustomComponentEditor? CustomEditor { get; }
+
     /// <summary>画面に出す行の並び（型情報の順。<c>enabled</c> のヘッダのチェックは含まない）。</summary>
     public IReadOnlyList<InspectorRowViewModel> Rows { get; }
 
@@ -268,6 +276,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        CustomEditor?.Dispose();
         if (_context is not null)
         {
             _context.Scene.Changed -= OnSceneChanged;
@@ -340,6 +349,21 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         foreach (var row in Fields)
         {
             row.Refresh(GetConditionValue);
+        }
+        ApplyUnits();
+    }
+
+    /// <summary>
+    /// 単位が別のフィールドの値で変わる行（Light の Intensity は Type ごと。D-EDT-17 の (6)）に、単位を付け直す。
+    /// 型情報の <c>meta.unit</c> には Type ごとの値を持たせない。
+    /// </summary>
+    private void ApplyUnits()
+    {
+        if (TypeName == LightIntensityUnits.LightType
+            && _rowsByName.TryGetValue(LightIntensityUnits.IntensityField, out var row) && row is FloatFieldViewModel intensity
+            && _fieldsByName.TryGetValue(LightIntensityUnits.TypeField, out var type))
+        {
+            intensity.SetUnit(LightIntensityUnits.For(JsonValues.GetString(type.Value)));
         }
     }
 

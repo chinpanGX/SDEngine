@@ -44,6 +44,10 @@
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="SceneLoader.cpp" />
     <ClCompile Include="SceneWriter.cpp" />
+    <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="Light.cpp" />
+    <ClCompile Include="MeshFilter.cpp" />
+    <ClCompile Include="MeshRenderer.cpp" />
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
@@ -64,6 +68,10 @@
     <ClInclude Include="SceneError.h" />
     <ClInclude Include="SceneLoader.h" />
     <ClInclude Include="SceneWriter.h" />
+    <ClInclude Include="Camera.h" />
+    <ClInclude Include="Light.h" />
+    <ClInclude Include="MeshFilter.h" />
+    <ClInclude Include="MeshRenderer.h" />
     <ClInclude Include="Transform.h" />
     <ClInclude Include="TransformMath.h" />
     <ClInclude Include="FrameTime.h" />

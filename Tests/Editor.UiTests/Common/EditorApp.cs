@@ -17,6 +17,7 @@ public sealed class EditorApp : IDisposable
     private readonly Process _process;
     private readonly UIA3Automation _automation;
     private readonly Application _application;
+    private TempFolder? _ownedSettings;
 
     private EditorApp(Process process, UIA3Automation automation, Application application, Window mainWindow)
     {
@@ -34,6 +35,36 @@ public sealed class EditorApp : IDisposable
     public static EditorApp Launch(string settingsDir)
     {
         return LaunchWithArguments(["--settings-dir", settingsDir, "--no-spawn"]);
+    }
+
+    /// <summary>
+    /// シーンのファイルを読み、そのエンティティを選んだ状態で Editor.exe を起動する（<c>--test-scene</c>、<c>--select</c>。D-EDT-16、D-EDT-19）。
+    /// 設定のフォルダは使い捨てのものを作り、閉じるときに消す。ランタイムは起動しない。
+    /// </summary>
+    /// <param name="testScene">シーンのファイル。相対パスはリポジトリの直下から。</param>
+    /// <param name="select">選ぶエンティティの名前（複数は <c>,</c> で区切る）。</param>
+    public static EditorApp Launch(string testScene, string select)
+    {
+        var settings = TempFolder.Create();
+        try
+        {
+            var scenePath = Path.IsPathRooted(testScene) ? testScene : Path.Combine(BuildOutput.RepositoryRoot, testScene);
+            var app = LaunchWithArguments(
+                ["--settings-dir", settings.Path, "--no-spawn", "--test-scene", scenePath, "--select", select]);
+            app._ownedSettings = settings;
+            return app;
+        }
+        catch
+        {
+            TryDelete(settings);
+            throw;
+        }
+    }
+
+    /// <summary>Inspector パネルの要素を読む窓口（FR-INS-05）。コンポーネントが出るまで待つ。</summary>
+    public InspectorElements Inspector()
+    {
+        return InspectorElements.Open(MainWindow);
     }
 
     /// <summary>
@@ -134,6 +165,25 @@ public sealed class EditorApp : IDisposable
         KillIfRunning(_process);
         _automation.Dispose();
         _process.Dispose();
+        if (_ownedSettings is not null)
+        {
+            TryDelete(_ownedSettings);
+        }
+    }
+
+    // 使い捨ての設定のフォルダ。消せなくても、テストは落とさない（一時フォルダに残るだけ）。
+    private static void TryDelete(TempFolder folder)
+    {
+        try
+        {
+            folder.Dispose();
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     private static void KillIfRunning(Process process)

@@ -51,6 +51,13 @@ namespace SDEngine
         [[nodiscard]] bool operator==(const Color&) const = default;
     };
 
+    // Layer の集合（ビット i が Layer i）。既定は全 Layer。ファイルと JSON では、符号なしの整数 1 つで書く。
+    struct LayerMask
+    {
+        uint32_t bits = 0xFFFFFFFFu;
+        [[nodiscard]] bool operator==(const LayerMask&) const = default;
+    };
+
     // 別のエンティティへの参照。すべて 0 の GUID は無参照。
     struct EntityRef
     {

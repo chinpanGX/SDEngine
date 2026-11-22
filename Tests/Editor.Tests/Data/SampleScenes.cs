@@ -74,6 +74,50 @@ internal static class SampleScenes
         return scene;
     }
 
+    public static readonly EntityId LightId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a101");
+    public static readonly EntityId CameraId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a102");
+    public static readonly EntityId CubeId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a103");
+
+    /// <summary>
+    /// UI テスト（FR-INS-05）の見本のシーン。Tests/Scenes/inspector_basic.scene と同じ内容: Directional Light（Transform、Light）、
+    /// Camera（Transform、Camera）、Cube（Transform、Mesh Filter、Mesh Renderer）の 3 つ。Mesh Filter の mesh と
+    /// Mesh Renderer の materials は無参照（空）。
+    /// </summary>
+    public static SceneDocument InspectorBasic(SchemaDocument schema)
+    {
+        var scene = new SceneDocument();
+
+        var light = ComponentData.CreateDefault(schema, "Light");
+        light.Set("color", new JsonArray(new[] { 1.0f, 0.957f, 0.898f, 1.0f }.Select(value => (JsonNode?)JsonValue.Create((double)value)).ToArray()));
+        light.Set("intensity", JsonValue.Create(100000.0));
+        light.Set("shadowType", JsonValue.Create("SoftShadows"));
+        scene.CreateEntity(LightId, null, 0, [
+            Info(schema, "Directional Light"),
+            Transform(schema, [0, 3, 0], Euler(50, -30, 0), [1, 1, 1]),
+            light,
+        ]);
+
+        scene.CreateEntity(CameraId, null, 1, [
+            Info(schema, "Camera"),
+            Transform(schema, [0, 1, -10], [0, 0, 0, 1], [1, 1, 1]),
+            ComponentData.CreateDefault(schema, "Camera"),
+        ]);
+
+        scene.CreateEntity(CubeId, null, 2, [
+            Info(schema, "Cube"),
+            Transform(schema, [0, 0, 0], [0, 0, 0, 1], [1, 1, 1]),
+            ComponentData.CreateDefault(schema, "MeshFilter"),
+            ComponentData.CreateDefault(schema, "MeshRenderer"),
+        ]);
+        return scene;
+    }
+
+    private static float[] Euler(float x, float y, float z)
+    {
+        var q = Core.Mathematics.EulerAngles.ToQuaternion(new System.Numerics.Vector3(x, y, z));
+        return [q.X, q.Y, q.Z, q.W];
+    }
+
     /// <summary>
     /// Transform 以外を、型名の逆順（TestLamp、TestFragile）で持つ 1 つのエンティティ。
     /// Tests/Scenes/ecs06_component_order.scene と同じ内容。

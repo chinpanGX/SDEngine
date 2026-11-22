@@ -83,6 +83,11 @@ namespace SDEngine
         static constexpr FieldType TYPE = FieldType::String;
     };
 
+    template <> struct FieldTraits<LayerMask>
+    {
+        static constexpr FieldType TYPE = FieldType::LayerMask;
+    };
+
     template <> struct FieldTraits<EntityRef>
     {
         static constexpr FieldType TYPE = FieldType::Ref;
@@ -141,6 +146,8 @@ namespace SDEngine
     [[nodiscard]] nlohmann::json FieldToJson(const Quaternion& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Color& value);
     [[nodiscard]] nlohmann::json FieldToJson(const std::string& value);
+    // 符号なしの整数（ビットの集合）。
+    [[nodiscard]] nlohmann::json FieldToJson(const LayerMask& value);
     // 無参照は null。
     [[nodiscard]] nlohmann::json FieldToJson(const EntityRef& value);
     [[nodiscard]] nlohmann::json FieldToJson(const AssetRef& value);
@@ -159,6 +166,8 @@ namespace SDEngine
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Quaternion& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Color& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, std::string& out);
+    // 0 から 4294967295 の整数だけを受ける。
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, LayerMask& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, EntityRef& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, AssetRef& out);
     // どんな JSON でも受ける。
