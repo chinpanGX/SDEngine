@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
-    <ProjectConfiguration Include="Debug|x64">
+    <ProjectConfiguration Include="Debug|ARM64">
       <Configuration>Debug</Configuration>
-      <Platform>x64</Platform>
+      <Platform>ARM64</Platform>
     </ProjectConfiguration>
-    <ProjectConfiguration Include="Release|x64">
+    <ProjectConfiguration Include="Release|ARM64">
       <Configuration>Release</Configuration>
-      <Platform>x64</Platform>
+      <Platform>ARM64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
@@ -18,13 +18,13 @@
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>NotSet</CharacterSet>
     <UseDebugLibraries>true</UseDebugLibraries>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>NotSet</CharacterSet>
@@ -39,17 +39,31 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="CommandLine.cpp" />
+    <ClCompile Include="ImageComparison.cpp" />
+    <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="ExitCodes.h" />
+    <ClInclude Include="ImageComparison.h" />
+    <ClInclude Include="TestScenes.h" />
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\..\Cpp.Packages.targets" />
+  <ItemGroup>
+    <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
+  </ItemGroup>
+  <Target Name="CopyShaders" AfterTargets="Build">
+    <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

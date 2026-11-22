@@ -8,9 +8,9 @@ rem
 rem Scope (docs/development-rules.md, section 4):
 rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with the D3D12 init, FR-RHI-01)
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
-rem   L2 image tests ... NOT implemented yet (headless image test CLI, FR-TST-01). Reported as SKIP.
+rem   L2 image tests ... implemented (Runtime.exe --scene --compare for each Tests\Images\*.png, FR-TST-01)
 rem
-rem msbuild needs vcvars64.bat. dotnet build cannot build .vcxproj, so projects are
+rem msbuild needs vcvarsarm64.bat. dotnet build cannot build .vcxproj, so projects are
 rem built one by one instead of building the whole solution.
 setlocal EnableDelayedExpansion
 
@@ -30,18 +30,21 @@ set "FAILED=0"
 set "CPP_BUILD_OK=0"
 set "CS_BUILD_OK=0"
 set "RUNTIME_BUILD_OK=0"
+set "L2_IMAGES=0"
+set "L2_STALE=0"
+set "L2_SKIP=0"
 
 rem ---- build environment ----
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 set "VSPATH="
 if not exist "%VSWHERE%" goto :novs
-for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
+for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath`) do set "VSPATH=%%i"
 if not defined VSPATH goto :novs
-call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
+call "%VSPATH%\VC\Auxiliary\Build\vcvarsarm64.bat" >nul 2>&1
 
 rem ---- restore the C++ NuGet packages (packages.config -> packages\, see NuGet.config) ----
 >> "%LOG%" echo ===== restore C++ NuGet packages =====
-msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=x64 -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=ARM64 -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 restore: C++ NuGet packages"
 
 rem ---- L0 build ----
@@ -49,13 +52,13 @@ rem The C++ build time is written next to the result, to notice when builds get 
 rem It is an incremental build unless Build\ was deleted first.
 >> "%LOG%" echo ===== L0 C++ build: Runtime.Tests =====
 call :stamp
-msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.Tests and its libraries" timed
 if "!RC!"=="0" set "CPP_BUILD_OK=1"
 
 >> "%LOG%" echo ===== L0 C++ build: Runtime.exe =====
 call :stamp
-msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.exe" timed
 if "!RC!"=="0" set "RUNTIME_BUILD_OK=1"
 
@@ -116,11 +119,30 @@ set "FAILED=1"
 :csdone
 
 rem ---- L2 image tests ----
->> "%OUT%" echo [SKIP] L2 headless image tests - not implemented yet (FR-TST-01)
+rem Each image Tests\Images\<scene>.png is drawn headless by Runtime.exe and compared (40_verification 3.4, D-ENG-57):
+rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 = missing data (SKIP with a reason).
+if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
+>> "%LOG%" echo ===== L2 image tests =====
+for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
+if "!L2_IMAGES!"=="0" >> "%OUT%" echo [FAIL] L2 image tests - no image in Tests\Images
+if "!L2_IMAGES!"=="0" set "FAILED=1"
+rem Candidates waiting for approval (approved: false). Reported, not a FAIL (the user approves them at the end, D-PH-09).
+set "L2_PENDING=0"
+if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRoot%\System32\findstr.exe /R /C:"approved.: false" "%ROOT%\Tests\Images\manifest.json"') do set /a L2_PENDING+=1
+>> "%OUT%" echo [INFO] L2 pending approval: !L2_PENDING! of !L2_IMAGES! images (approved is false in Tests\Images\manifest.json)
+>> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: !L2_SKIP! (SKIP is not counted as PASS)
+rem Determinism (NFR-03): the same scene drawn twice must give identical images.
+>> "%LOG%" echo ===== L2 determinism =====
+for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
+goto :l2done
+:skipl2
+>> "%OUT%" echo [SKIP] L2 image tests - Runtime.exe build failed
+set "FAILED=1"
+:l2done
 
 >> "%OUT%" echo.
 if not "!FAILED!"=="0" goto :resultfail
->> "%OUT%" echo RESULT: PASS - L0 and L1 only. L2 is not implemented yet.
+>> "%OUT%" echo RESULT: PASS - L0, L1 and L2. Pending approval and SKIP are listed above.
 goto :resultdone
 :resultfail
 >> "%OUT%" echo RESULT: FAIL - details: %LOG%
@@ -128,6 +150,51 @@ goto :resultdone
 type "%OUT%"
 popd
 exit /b !FAILED!
+
+:l2image
+>> "%LOG%" echo ----- L2 image: %~1 -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "L2RC=%ERRORLEVEL%"
+set /a L2_IMAGES+=1
+if "%L2RC%"=="0" goto :l2pass
+if "%L2RC%"=="4" goto :l2stale
+if "%L2RC%"=="5" goto :l2skip
+>> "%OUT%" echo [FAIL] L2 image %~1 - exit code %L2RC%
+set "FAILED=1"
+exit /b 0
+:l2pass
+>> "%OUT%" echo [PASS] L2 image %~1
+exit /b 0
+:l2stale
+>> "%OUT%" echo [STALE] L2 image %~1 - GOLDEN-STALE (GPU or driver differs from the manifest, or the candidate was just created)
+set /a L2_STALE+=1
+exit /b 0
+:l2skip
+>> "%OUT%" echo [SKIP] L2 image %~1 - missing data (exit code 5, see the log)
+set /a L2_SKIP+=1
+exit /b 0
+
+:l2determinism
+set "DET=%BUILD%\determinism"
+if exist "%DET%" rmdir /s /q "%DET%"
+mkdir "%DET%\Images"
+rem --compare reads tolerances.json one folder above the candidate.
+copy /y "%ROOT%\Tests\tolerances.json" "%DET%\tolerances.json" >nul
+>> "%LOG%" echo ----- L2 determinism: %~1 (1st run: capture) -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
+set "L2RC=%ERRORLEVEL%"
+if not "%L2RC%"=="0" goto :l2detfail
+>> "%LOG%" echo ----- L2 determinism: %~1 (2nd run: compare) -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
+type "%DET%\second-run.txt" >> "%LOG%"
+%SystemRoot%\System32\findstr.exe /C:"identical=true" "%DET%\second-run.txt" >nul
+if errorlevel 1 goto :l2detfail
+>> "%OUT%" echo [PASS] L2 determinism %~1 - drawn twice, the images are identical (NFR-03)
+exit /b 0
+:l2detfail
+>> "%OUT%" echo [FAIL] L2 determinism %~1 - the two images differ or a run failed (see the log)
+set "FAILED=1"
+exit /b 0
 
 :novs
 >> "%OUT%" echo [ERROR] Visual Studio C++ tools not found (vswhere)

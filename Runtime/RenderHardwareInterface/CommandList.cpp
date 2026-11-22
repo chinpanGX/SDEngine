@@ -3,9 +3,12 @@
 #include "RenderHardwareInterface/CommandList.h"
 
 #include "Core/Assert.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Internal.h"
 #include "RenderHardwareInterface/Readback.h"
+#include "RenderHardwareInterface/RootSignature.h"
+#include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Texture.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -82,6 +85,41 @@ namespace SDEngine::RenderHardwareInterface
     {
         this->Transition(texture, D3D12_RESOURCE_STATE_RENDER_TARGET);
         this->list->ClearRenderTargetView(texture.GetRtv(), color.data(), 0, nullptr);
+    }
+
+    void CommandList::SetDescriptorHeaps(const DescriptorHeap& heap)
+    {
+        const std::array<ID3D12DescriptorHeap*, 2> heaps = {heap.GetResourceHeap(), heap.GetSamplerHeap()};
+        this->list->SetDescriptorHeaps(static_cast<UINT>(heaps.size()), heaps.data());
+    }
+
+    void CommandList::SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target)
+    {
+        this->Transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        const auto rtv = target.GetRtv();
+        this->list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetRootConstants(std::span<const float> values)
+    {
+        Check(values.size() == RootSignature::CONSTANT_COUNT, "ルート定数の数がルートシグネチャと違う");
+        this->list->SetGraphicsRoot32BitConstants(0, static_cast<UINT>(values.size()), values.data(), 0);
+    }
+
+    void CommandList::SetViewportAndScissor(uint32_t width, uint32_t height)
+    {
+        const D3D12_VIEWPORT viewport{0, 0, static_cast<float>(width), static_cast<float>(height), 0, 1};
+        const D3D12_RECT scissor{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
+        this->list->RSSetViewports(1, &viewport);
+        this->list->RSSetScissorRects(1, &scissor);
+    }
+
+    void CommandList::Draw(uint32_t vertex_count)
+    {
+        this->list->DrawInstanced(vertex_count, 1, 0, 0);
     }
 
     void CommandList::CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback)

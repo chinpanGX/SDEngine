@@ -4,6 +4,8 @@
 
 #include "Core/StringConversion.h"
 
+#pragma comment(lib, "version.lib")
+
 namespace SDEngine::RenderHardwareInterface
 {
     Result<AgilitySdkVersion> GetLoadedAgilitySdkVersion()

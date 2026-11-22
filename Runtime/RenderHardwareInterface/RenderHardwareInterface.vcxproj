@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
-    <ProjectConfiguration Include="Debug|x64">
+    <ProjectConfiguration Include="Debug|ARM64">
       <Configuration>Debug</Configuration>
-      <Platform>x64</Platform>
+      <Platform>ARM64</Platform>
     </ProjectConfiguration>
-    <ProjectConfiguration Include="Release|x64">
+    <ProjectConfiguration Include="Release|ARM64">
       <Configuration>Release</Configuration>
-      <Platform>x64</Platform>
+      <Platform>ARM64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
@@ -18,13 +18,13 @@
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>NotSet</CharacterSet>
     <UseDebugLibraries>true</UseDebugLibraries>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>NotSet</CharacterSet>
@@ -40,6 +40,7 @@
     <ClCompile Include="AgilitySdk.cpp" />
     <ClCompile Include="CommandList.cpp" />
     <ClCompile Include="Device.cpp" />
+    <ClCompile Include="ShaderCompiler.cpp" />
     <ClCompile Include="Format.cpp" />
     <ClCompile Include="Readback.cpp" />
     <ClCompile Include="SwapChain.cpp" />
@@ -55,14 +56,20 @@
     <ClInclude Include="SwapChain.h" />
     <ClInclude Include="Texture.h" />
   </ItemGroup>
-  <ItemDefinitionGroup>
-    <!-- RenderHardwareInterface を使う exe が、D3D12 と DXGI とファイルの版の読み取りを別に指定しなくて済むよう、RenderHardwareInterface.lib にまとめる -->
-    <Lib>
-      <AdditionalDependencies>d3d12.lib;dxgi.lib;version.lib;%(AdditionalDependencies)</AdditionalDependencies>
-    </Lib>
-  </ItemDefinitionGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="RootSignature.cpp" />
+    <ClInclude Include="RootSignature.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="DescriptorHeap.cpp" />
+    <ClInclude Include="DescriptorHeap.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="PipelineState.cpp" />
+    <ClInclude Include="PipelineState.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
