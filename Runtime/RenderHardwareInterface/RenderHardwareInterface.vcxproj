@@ -55,12 +55,6 @@
     <ClInclude Include="SwapChain.h" />
     <ClInclude Include="Texture.h" />
   </ItemGroup>
-  <ItemDefinitionGroup>
-    <!-- RenderHardwareInterface を使う exe が、D3D12 と DXGI とファイルの版の読み取りを別に指定しなくて済むよう、RenderHardwareInterface.lib にまとめる -->
-    <Lib>
-      <AdditionalDependencies>d3d12.lib;dxgi.lib;version.lib;%(AdditionalDependencies)</AdditionalDependencies>
-    </Lib>
-  </ItemDefinitionGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
   </ItemGroup>

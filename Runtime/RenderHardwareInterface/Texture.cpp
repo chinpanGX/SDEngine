@@ -11,7 +11,7 @@ namespace SDEngine::RenderHardwareInterface
     Texture::~Texture() = default;
 
     Result<std::unique_ptr<Texture>> Texture::CreateRenderTarget(Device& device, uint32_t width, uint32_t height,
-                                                                 Format format)
+                                                                 Format format, std::span<const float, 4> clear_color)
     {
         Check(width > 0 && height > 0, "テクスチャの大きさが 0");
 
@@ -27,12 +27,13 @@ namespace SDEngine::RenderHardwareInterface
         desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
 
         const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
-        // 最適なクリア値は渡さない。渡した値と違う色でクリアすると、Debug Layer が警告を出すため
-        // （クリア色はテストや描画ごとに違う）。
+        D3D12_CLEAR_VALUE clear_value = {};
+        clear_value.Format = desc.Format;
+        std::ranges::copy(clear_color, clear_value.Color);
         constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_RENDER_TARGET;
         Microsoft::WRL::ComPtr<ID3D12Resource> resource;
         const HRESULT hr = device.GetD3D12Device()->CreateCommittedResource(
-            &heap, D3D12_HEAP_FLAG_NONE, &desc, INITIAL_STATE, nullptr, IID_PPV_ARGS(&resource));
+            &heap, D3D12_HEAP_FLAG_NONE, &desc, INITIAL_STATE, &clear_value, IID_PPV_ARGS(&resource));
         if (FAILED(hr))
         {
             return std::unexpected(hr);
@@ -106,8 +107,8 @@ namespace SDEngine::RenderHardwareInterface
         return this->state;
     }
 
-    void Texture::SetState(uint32_t state) noexcept
+    void Texture::SetState(uint32_t new_state) noexcept
     {
-        this->state = state;
+        this->state = new_state;
     }
 }

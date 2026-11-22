@@ -25,7 +25,7 @@ TEST_CASE("clearing an offscreen render target reads back the clear color within
     auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true});
     REQUIRE(device.has_value());
     auto target = SDEngine::RenderHardwareInterface::Texture::CreateRenderTarget(
-        **device, WIDTH, HEIGHT, SDEngine::RenderHardwareInterface::Format::Rgba8Unorm);
+        **device, WIDTH, HEIGHT, SDEngine::RenderHardwareInterface::Format::Rgba8Unorm, CLEAR_COLOR);
     REQUIRE(target.has_value());
     auto readback = SDEngine::RenderHardwareInterface::ReadbackBuffer::Create(**device, **target);
     REQUIRE(readback.has_value());

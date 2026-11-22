@@ -8,6 +8,9 @@
 #include "Core/TerminateHandler.h"
 #include "RenderHardwareInterface/CommandList.h"
 
+#pragma comment(lib, "d3d12.lib")
+#pragma comment(lib, "dxgi.lib")
+
 namespace SDEngine::RenderHardwareInterface
 {
     namespace

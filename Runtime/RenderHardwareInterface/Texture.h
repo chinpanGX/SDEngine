@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <cstdint>
 #include <memory>
 
@@ -22,7 +23,8 @@ namespace SDEngine::RenderHardwareInterface
     {
       public:
         [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateRenderTarget(Device& device, uint32_t width,
-                                                                                 uint32_t height, Format format);
+                                                                                 uint32_t height, Format format,
+                                                                                 std::span<const float, 4> clear_color);
 
         // state は resource の今の状態（D3D12_RESOURCE_STATES）。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> WrapRenderTarget(
@@ -40,7 +42,7 @@ namespace SDEngine::RenderHardwareInterface
 
         // 今の状態（D3D12_RESOURCE_STATES）。公開ヘッダに d3d12.h を出さないため整数で持つ。
         [[nodiscard]] uint32_t GetState() const noexcept;
-        void SetState(uint32_t state) noexcept;
+        void SetState(uint32_t new_state) noexcept;
 
       private:
         Texture() = default;
