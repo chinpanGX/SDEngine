@@ -9,4 +9,8 @@
     <!-- .meta（YAML）の読み書き（D-ENG-15） -->
     <PackageReference Include="VYaml" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- エディタは起動時に schema.json を読む（ランタイムが止まっていても編集を続けるため。Q-EDT-11）。ビルドで Build/bin/<構成>/ にコピーする -->
+    <None Include="Protocol\schema.json" Link="schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

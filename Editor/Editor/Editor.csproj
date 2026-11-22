@@ -11,6 +11,12 @@
     <!-- ドッキング（D-EDT-07）と、その CommunityToolkit.Mvvm 連携 -->
     <PackageReference Include="Dirkster.AvalonDock" />
     <PackageReference Include="Dirkster.AvalonDock.Mvvm.CommunityToolkit" />
+    <!-- レイアウトの保存と復元（XML）。5.0 から本体と別のパッケージ（FR-EDT-04） -->
+    <PackageReference Include="Dirkster.AvalonDock.Serializer.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 既定レイアウト（S-01）。出力の Layout/ にコピーし、保存したレイアウトが無いときに読む。L1 のテストも同じファイルを読む -->
+    <None Update="Layout\DefaultLayout.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />

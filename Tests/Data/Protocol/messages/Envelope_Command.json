@@ -1,0 +1,13 @@
+{
+  "kind": "cmd",
+  "type": "SetFields",
+  "epoch": 3,
+  "seq": 17,
+  "body": {
+    "guid": "00112233445566778899aabbccddeeff",
+    "component": "Transform",
+    "fields": {
+      "scale": 0.100000001
+    }
+  }
+}

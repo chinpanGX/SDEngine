@@ -1,0 +1,8 @@
+# clangd の設定。compile_commands.json は Tools/Gen-CompileCommands.ps1 で作る（docs/rules/build-and-test.md）。
+# 誤検知を足すときは、抑えた理由をコメントで書く。
+CompileFlags:
+  # MSVC のビルドで通るコードを、clang の警告で埋めないため。警告の基準は MSVC（/W4 /WX）に置く。
+  Add: [-Wno-unknown-pragmas, -Wno-microsoft-include]
+Diagnostics:
+  # Windows SDK と MSVC の標準ライブラリのヘッダの警告は、直せないので出さない。
+  Suppress: [pp_file_not_found_angled_include_not_fatal]

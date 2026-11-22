@@ -15,5 +15,11 @@
 - `Build/test-log.txt` は全文を読まない。失敗の行と前後だけを出す（例: `rg -n -C 3 -m 20 "error|FAIL|failed|Exception" Build/test-log.txt`）。
 - 大きなファイル（ログ、NuGet のパッケージの XML や生成物、長いソース）は、`rg` で探してから、要る範囲だけを読む。同じファイルの全文を読み直さない。
 - `git diff` は、`--stat` で大きさを見てから、ファイルを絞って出す。
+- ビルドだけを確かめるときは、`Tools/sd.ps1 build -Project <プロジェクト名>`（または全体の `-Quiet`）を使う。error と warning の行と、結果の 1 行だけを出す。
+
+## 整形と clangd
+
+- 変更した C++ のファイルの整形: `pwsh -NoProfile -File Tools/Format-Changed.ps1`（`-Check` で書き換えずに確かめる。整形の要るファイルがあれば終了コード 1）。
+- clangd 用の `compile_commands.json`（Git に入れない）: `pwsh -NoProfile -File Tools/Gen-CompileCommands.ps1`。`.vcxproj` を変えたら作り直す。clangd の設定は `.clangd`。警告の基準は MSVC のビルドで、clangd の警告は L0 の判定に使わない。
 
 進め方（実装、動作検証、レビューの順とセッションの分担）は [docs/development-rules.md](../development-rules.md)。

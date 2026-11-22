@@ -49,15 +49,23 @@
     <ClCompile Include="TerminateHandler.cpp" />
     <ClCompile Include="ThreadPool.cpp" />
     <ClCompile Include="UnobservedExceptionHandler.cpp" />
+    <ClCompile Include="Guid.cpp" />
+    <ClCompile Include="Hash64.cpp" />
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="FileWatcher.cpp" />
     <ClCompile Include="Window.cpp" />
+    <ClCompile Include="Reflection\FieldJson.cpp" />
+    <ClCompile Include="Reflection\SchemaWriter.cpp" />
+    <ClCompile Include="Reflection\TypeInfo.cpp" />
+    <ClCompile Include="Reflection\TypeRegistry.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Core.h" />
     <ClInclude Include="Assert.h" />
     <ClInclude Include="Async.h" />
     <ClInclude Include="FatalError.h" />
     <ClInclude Include="FrameTiming.h" />
+    <ClInclude Include="Guid.h" />
+    <ClInclude Include="Hash64.h" />
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="ProcessMemory.h" />
@@ -77,6 +85,14 @@
     <ClInclude Include="ThreadPool.h" />
     <ClInclude Include="FileWatcher.h" />
     <ClInclude Include="Window.h" />
+    <ClInclude Include="Reflection\ClassId.h" />
+    <ClInclude Include="Reflection\FieldJson.h" />
+    <ClInclude Include="Reflection\FieldName.h" />
+    <ClInclude Include="Reflection\Reflect.h" />
+    <ClInclude Include="Reflection\SchemaWriter.h" />
+    <ClInclude Include="Reflection\TypeInfo.h" />
+    <ClInclude Include="Reflection\TypeRegistry.h" />
+    <ClInclude Include="Reflection\ValueTypes.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <vector>
 #include <optional>
@@ -16,8 +18,11 @@
 #include "Core/Log.h"
 #include "Core/ProcessMemory.h"
 #include "Core/TaskScheduler.h"
+#include "Core/Reflection/SchemaWriter.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
+#include "EditorLink/EditorSession.h"
+#include "EditorLink/Protocol/ProtocolWriter.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -79,6 +84,37 @@ namespace
         return SDEngine::RenderHardwareInterface::GetShaderDirectory();
     }
 
+    // バイト列をそのまま書く。テキストモードだと改行が CRLF になり、リポジトリのファイルと比べられない。
+    bool WriteBinaryFile(const std::filesystem::path& path, const std::string& content)
+    {
+        std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+        stream.write(content.data(), static_cast<std::streamsize>(content.size()));
+        stream.flush();
+        if (!stream)
+        {
+            SDEngine::LogError(std::format("ファイルを書けない: {}", path.string()));
+            return false;
+        }
+        return true;
+    }
+
+    int32_t EmitProtocol(const std::filesystem::path& directory)
+    {
+        std::error_code error;
+        std::filesystem::create_directories(directory, error);
+        if (error)
+        {
+            SDEngine::LogError(std::format("フォルダを作れない: {}（{}）", directory.string(), error.message()));
+            return 1;
+        }
+        if (!WriteBinaryFile(directory / "protocol.json", SDEngine::EditorLink::WriteProtocolJson()) ||
+            !WriteBinaryFile(directory / "schema.json", SDEngine::WriteSchemaJson()))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
     int32_t RunHeadless(const SDEngine::CommandLineOptions& options)
     {
@@ -138,9 +174,29 @@ namespace
 
     int32_t Run(const SDEngine::CommandLineOptions& options)
     {
+        if (!options.emit_protocol_directory.empty())
+        {
+            return EmitProtocol(options.emit_protocol_directory);
+        }
         if (options.scene)
         {
             return RunHeadless(options);
+        }
+
+        // エディタにつなぐのは D3D12 の初期化より前（初期化が長くても、エディタは接続だけは確かめられるように）。
+        // 接続の失敗の再試行と Hello 以降の手順は FR-EDT-13。
+        std::unique_ptr<SDEngine::EditorLink::EditorSession> editor;
+        if (options.editor_endpoint)
+        {
+            auto connected = SDEngine::EditorLink::EditorSession::Connect(*options.editor_endpoint);
+            if (!connected)
+            {
+                SDEngine::LogError(std::format("エディタにつなげない: {}", DescribeHresult(connected.error())));
+                return 1;
+            }
+            editor = std::move(*connected);
+            SDEngine::LogInfo(std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host,
+                                          options.editor_endpoint->port));
         }
 
         auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -233,8 +289,22 @@ namespace
 
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
+        // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
+        std::optional<int32_t> exit_request;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
+            if (editor)
+            {
+                // 受けたメッセージの処理は、メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
+                editor->ProcessReceived([](const SDEngine::EditorLink::Envelope& envelope) {
+                    SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+                });
+                exit_request = editor->GetExitRequest();
+                if (exit_request)
+                {
+                    break;
+                }
+            }
             // システムはまだ無いので、段階の続きを再開するだけ。シェーダの差し替えも、ここで行われる（D-ENG-55）。
             scheduler.BeginFrame();
             (*hot_reload)->Update();
@@ -279,6 +349,10 @@ namespace
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame));
         LogMemoryUsage(**device);
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+        if (exit_request)
+        {
+            return *exit_request;
+        }
         // Debug Layer のエラーと警告を 0 にする決まり（NFR-02）を、RunTests.bat が終了コードで確かめる。
         return errors + warnings == 0 ? 0 : 1;
     }

@@ -2,7 +2,11 @@
 
 #include "RenderHardwareInterface/FrameResources.h"
 
+#include <algorithm>
+#include <format>
+
 #include "Core/Assert.h"
+#include "Core/Log.h"
 #include "RenderHardwareInterface/CommandAllocatorPool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Device.h"
@@ -15,7 +19,31 @@ namespace SDEngine::RenderHardwareInterface
     {
     }
 
-    FrameResources::~FrameResources() = default;
+    FrameResources::~FrameResources()
+    {
+        // 記録の途中（BeginFrame のあとで EndFrame がない）なら、コマンドリストは実行されていない。
+        // 閉じてから捨てる（開いたまま壊さない）。実行はしないので、そのフレームの信号は出ない。
+        if (this->is_recording)
+        {
+            this->is_recording = false;
+            if (const auto ended = this->commands->End(); !ended)
+            {
+                LogError(std::format("フレームを壊す前のコマンドリストを閉じるのに失敗した: 0x{:08X}",
+                                     static_cast<uint32_t>(ended.error())));
+            }
+        }
+        // GPU が使っているリソース（コマンドアロケータ、アップロードのリング）を先に壊さないよう、
+        // 最後に出した信号まで待つ。失敗しても壊す処理は続ける（Device::~Device と同じ）。
+        const uint64_t last_value = this->frame_fence_values.empty() ? 0 : std::ranges::max(this->frame_fence_values);
+        if (last_value != 0)
+        {
+            if (const auto waited = this->device.GetFence().Wait(last_value); !waited)
+            {
+                LogError(std::format("フレームを壊す前の GPU の待ちに失敗した: 0x{:08X}",
+                                     static_cast<uint32_t>(waited.error())));
+            }
+        }
+    }
 
     Result<std::unique_ptr<FrameResources>> FrameResources::Create(Device& device, uint32_t frame_count)
     {

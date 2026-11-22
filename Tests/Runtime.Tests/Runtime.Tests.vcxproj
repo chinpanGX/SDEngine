@@ -46,12 +46,21 @@
       <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
+      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="LibraryNames.cpp" />
     <ClCompile Include="ExternalLibraries.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
+    <ClCompile Include="Common\LoopbackServer.cpp" />
+    <ClCompile Include="Common\ProtocolSamples.cpp" />
+    <ClCompile Include="Common\TestFiles.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
@@ -75,8 +84,27 @@
     <ClCompile Include="Core\ThreadPoolTests.cpp" />
     <ClCompile Include="Core\FileWatcherTests.cpp" />
     <ClCompile Include="Core\WhenAllTests.cpp" />
+    <ClCompile Include="Core\GuidTests.cpp" />
+    <ClCompile Include="Core\Hash64Tests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
+    <ClCompile Include="Asset\ComponentYamlTests.cpp" />
+    <ClCompile Include="Core\FieldJsonTests.cpp" />
+    <ClCompile Include="Core\FieldNameTests.cpp" />
+    <ClCompile Include="Core\SchemaWriterTests.cpp" />
+    <ClCompile Include="Core\TypeRegistryTests.cpp" />
+    <ClCompile Include="EditorLink\EditorSessionTests.cpp" />
+    <ClCompile Include="EditorLink\EnvelopeTests.cpp" />
+    <ClCompile Include="EditorLink\FrameCodecTests.cpp" />
+    <ClCompile Include="EditorLink\HelloTests.cpp" />
+    <ClCompile Include="EditorLink\MessageRoundTripTests.cpp" />
+    <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
+    <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
+    <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
+    <ClCompile Include="Scene\ComponentJsonTests.cpp" />
+    <ClCompile Include="Scene\TestComponents.cpp" />
+    <ClCompile Include="Scene\SceneComponentTests.cpp" />
+    <ClCompile Include="Scene\SceneEntityTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
@@ -94,6 +122,11 @@
     <ClInclude Include="Common\TestData.h" />
     <ClInclude Include="Common\TexturedQuadRenderer.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
+    <ClInclude Include="Common\LoopbackServer.h" />
+    <ClInclude Include="Common\ProtocolSamples.h" />
+    <ClInclude Include="Common\TestFiles.h" />
+    <ClInclude Include="Common\TestGuid.h" />
+    <ClInclude Include="Scene\TestComponents.h" />
     <ClInclude Include="Common\Tolerances.h" />
   </ItemGroup>
   <ItemGroup>
@@ -103,6 +136,7 @@
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\EditorLink\EditorLink.vcxproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
