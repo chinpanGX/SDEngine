@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Asset/GltfImporter.h"
+#include "Asset/TextureImporter.h"
 #include "Common/TemporaryDirectory.h"
 #include "Common/TestData.h"
 #include "Core/Math.h"
@@ -57,6 +58,39 @@ namespace
                R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],)"
                R"("buffers":[{"byteLength":44,"uri":"data:application/octet-stream;base64,)" +
                Base64(buffer) + R"("}]})";
+    }
+
+    // 三角形 1 つ（頂点 (0,0,1)、(1,0,1)、(0,1,1)）に、名前付きのノード、メッシュ、マテリアルを付けた埋め込みの glTF。
+    // png が空でなければ、バッファの後ろに PNG を足し、bufferView の画像として、マテリアルのベースカラーに使う。
+    // ノードは、親（番号 0。移動 (1,2,3)）と、その子（番号 1。メッシュを指す。移動 (0,0,5)）。
+    std::string MakeNamedGltf(const std::vector<uint8_t>& png)
+    {
+        std::vector<uint8_t> buffer(44, 0);
+        const std::array<float, 9> positions = {0, 0, 1, 1, 0, 1, 0, 1, 1};
+        std::memcpy(buffer.data(), positions.data(), sizeof(positions));
+        const std::array<uint16_t, 3> indices = {0, 1, 2};
+        std::memcpy(buffer.data() + 36, indices.data(), sizeof(indices));
+        buffer.insert(buffer.end(), png.begin(), png.end());
+        const std::string image_views =
+            png.empty() ? "" : ",{\"buffer\":0,\"byteOffset\":44,\"byteLength\":" + std::to_string(png.size()) + "}";
+        const std::string material =
+            png.empty() ? R"({"name":"paint"})"
+                        : R"({"name":"paint","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}})";
+        const std::string textures =
+            png.empty()
+                ? ""
+                : R"("textures":[{"source":0}],"images":[{"name":"known","bufferView":2,"mimeType":"image/png"}],)";
+        return R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],)"
+               R"("nodes":[{"name":"parent","translation":[1,2,3],"children":[1]},)"
+               R"({"name":"child","mesh":0,"translation":[0,0,5]}],)"
+               R"("meshes":[{"name":"tri","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],)"
+               R"("materials":[)" +
+               material + "]," + textures +
+               R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,1],"max":[1,1,1]},)"
+               R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],)"
+               R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6})" +
+               image_views + R"(],"buffers":[{"byteLength":)" + std::to_string(buffer.size()) +
+               R"(,"uri":"data:application/octet-stream;base64,)" + Base64(buffer) + R"("}]})";
     }
 
     std::vector<uint8_t> DecodeBase64(std::string_view text)
@@ -313,6 +347,85 @@ TEST_CASE("node matrices are converted and the bounds include the node transform
     CHECK(expected.meshes == 1);
     CHECK(expected.triangles == 1);
     CHECK(expected.bounds == bounds);
+}
+
+TEST_CASE("sub-assets and the node hierarchy of a small glTF are listed")
+{
+    SDEngine::Tests::TemporaryDirectory directory;
+    const auto path = directory.GetPath() / "named.gltf";
+    SDEngine::Tests::WriteTextFile(path, MakeNamedGltf({}));
+    const auto u8 = path.generic_u8string();
+    const auto model = SDEngine::Asset::ImportGltf(std::string(u8.begin(), u8.end()));
+    REQUIRE(model.has_value());
+
+    using SDEngine::Asset::SubAsset;
+    using SDEngine::Asset::SubAssetKind;
+    const std::vector<SubAsset> sub_assets = SDEngine::Asset::ListSubAssets(*model);
+    CHECK(sub_assets == std::vector<SubAsset>{{SubAssetKind::Mesh, 0, "tri"}, {SubAssetKind::Material, 0, "paint"}});
+
+    const auto hierarchy = SDEngine::Asset::GetNodeHierarchy(*model);
+    REQUIRE(hierarchy.size() == 2);
+    CHECK(hierarchy[0].name == "parent");
+    CHECK(hierarchy[0].parent == -1);
+    CHECK(hierarchy[0].mesh == -1);
+    CHECK(hierarchy[1].name == "child");
+    CHECK(hierarchy[1].parent == 0);
+    CHECK(hierarchy[1].mesh == 0);
+    // 移動の Z は反転する（左手系。D-CNV-01）。
+    CHECK(hierarchy[0].translation == Float3{1, 2, -3});
+    CHECK(hierarchy[1].translation == Float3{0, 0, -5});
+    CHECK(hierarchy[1].scale == Float3{1, 1, 1});
+    // 分解した形は、ローカルの行列と同じ変換になる（行列を分解し直しても同じ）。
+    Float3 translation;
+    Float4 rotation;
+    Float3 scale;
+    SDEngine::Asset::DecomposeMatrix(model->nodes[0].local, translation, rotation, scale);
+    CHECK(translation == hierarchy[0].translation);
+    CHECK(rotation.w == doctest::Approx(1));
+    // 子のワールドの移動は、親の移動と足した値。
+    CHECK(model->ComputeWorldMatrices()[1].m[3][2] == doctest::Approx(-8));
+}
+
+TEST_CASE("an embedded texture in glTF is loaded from memory")
+{
+    // Tests/Data/Textures/known_2x2.png（画素は TextureImportTests と同じ）を bufferView に埋め込む。
+    const std::vector<uint8_t> png =
+        ReadBinary(std::filesystem::path(SDEngine::Tests::TestDataPath("Textures/known_2x2.png")));
+    SDEngine::Tests::TemporaryDirectory directory;
+    const auto path = directory.GetPath() / "embedded.gltf";
+    SDEngine::Tests::WriteTextFile(path, MakeNamedGltf(png));
+    const auto u8 = path.generic_u8string();
+    const auto model = SDEngine::Asset::ImportGltf(std::string(u8.begin(), u8.end()));
+    REQUIRE(model.has_value());
+
+    REQUIRE(model->textures.size() == 1);
+    const SDEngine::Asset::TextureRef& texture = model->textures[0];
+    CHECK(texture.name == "known");
+    CHECK(texture.kind == SDEngine::Asset::TextureRef::Kind::Embedded);
+    CHECK(texture.data.size() == png.size());
+    REQUIRE(model->materials.size() == 1);
+    CHECK(model->materials[0].base_color_texture == 0);
+    // 埋め込みなので、外部のファイルのパスは無い。
+    CHECK(model->materials[0].base_color_texture_path.empty());
+
+    const auto image = SDEngine::Asset::ImportTextureFromMemory(texture.data, SDEngine::Asset::ColorSpace::Srgb);
+    REQUIRE(image.has_value());
+    CHECK(image->width == 2);
+    CHECK(image->height == 2);
+    REQUIRE(image->mips.size() == 1);
+    CHECK(image->mips[0].pixels ==
+          std::vector<uint8_t>{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255});
+
+    const auto sub_assets = SDEngine::Asset::ListSubAssets(*model);
+    REQUIRE(sub_assets.size() == 3);
+    CHECK(sub_assets[2] == SDEngine::Asset::SubAsset{SDEngine::Asset::SubAssetKind::Texture, 0, "known"});
+}
+
+TEST_CASE("broken embedded image data is an error")
+{
+    const std::vector<std::byte> garbage(16, std::byte{0x5A});
+    CHECK_FALSE(SDEngine::Asset::ImportTextureFromMemory(garbage, SDEngine::Asset::ColorSpace::Srgb).has_value());
+    CHECK_FALSE(SDEngine::Asset::ImportTextureFromMemory({}, SDEngine::Asset::ColorSpace::Srgb).has_value());
 }
 
 TEST_CASE("a missing glTF file is an error")

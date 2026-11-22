@@ -46,5 +46,11 @@
     "unit": "1/255",
     "description": "画像テスト（2 枚のキャプチャ同士）の最大誤差。全画素の全チャンネルの差の最大（例: エイリアスありとなしで描いた画像）",
     "source": "40_検証 §3.7、FR-RG-04"
+  },
+  "fbx_gltf.bounds_error": {
+    "value": 1e-5,
+    "unit": "m",
+    "description": "KayKit の同じモデルの FBX 版と glTF 版の読み込み結果の、AABB（ModelData::ComputeBounds）の各成分の差の最大",
+    "source": "40_検証 §3.7、FR-PRJ-06"
   }
 }

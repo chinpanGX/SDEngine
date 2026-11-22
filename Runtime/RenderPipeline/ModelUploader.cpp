@@ -79,20 +79,36 @@ namespace SDEngine::RenderPipeline
             GpuMaterial gpu_material;
             gpu_material.base_color_factor = material.base_color_factor;
             gpu_material.double_sided = material.double_sided;
-            if (!material.base_color_texture_path.empty())
+            // 埋め込みのテクスチャは ModelData::textures の番号で指す。外部のファイルは、パスで指してもよい。
+            const Asset::TextureRef* embedded = nullptr;
+            if (material.base_color_texture >= 0 &&
+                static_cast<size_t>(material.base_color_texture) < source.textures.size())
             {
-                const auto found = texture_slots.find(material.base_color_texture_path);
+                const Asset::TextureRef& reference = source.textures[static_cast<size_t>(material.base_color_texture)];
+                if (reference.kind == Asset::TextureRef::Kind::Embedded)
+                {
+                    embedded = &reference;
+                }
+            }
+            const std::string& texture_path = material.base_color_texture_path;
+            if (embedded != nullptr || !texture_path.empty())
+            {
+                const std::string slot_key =
+                    embedded != nullptr ? std::format("#embedded:{}", material.base_color_texture) : texture_path;
+                const auto found = texture_slots.find(slot_key);
                 if (found != texture_slots.end())
                 {
                     gpu_material.texture = found->second;
                 }
                 else
                 {
-                    auto image = Asset::ImportTexture(material.base_color_texture_path, Asset::ColorSpace::Srgb);
+                    auto image = embedded != nullptr
+                                     ? Asset::ImportTextureFromMemory(embedded->data, Asset::ColorSpace::Srgb)
+                                     : Asset::ImportTexture(texture_path, Asset::ColorSpace::Srgb);
                     if (!image)
                     {
                         LogError(std::format("テクスチャを読めない（0x{:08X}）: {}",
-                                             static_cast<uint32_t>(image.error()), material.base_color_texture_path));
+                                             static_cast<uint32_t>(image.error()), slot_key));
                         return fail(image.error());
                     }
                     auto uploaded = this->texture_uploader.Upload(*image, UploadMethod::Temporary);
@@ -101,7 +117,7 @@ namespace SDEngine::RenderPipeline
                         return fail(uploaded.error());
                     }
                     gpu_material.texture = static_cast<uint32_t>(model.textures.size());
-                    texture_slots.emplace(material.base_color_texture_path, gpu_material.texture);
+                    texture_slots.emplace(slot_key, gpu_material.texture);
                     model.textures.push_back(std::move(*uploaded));
                 }
             }

@@ -86,6 +86,21 @@ namespace SDEngine::Asset
             }
             return result;
         }
+
+        // 読み込みの結果（hr と loaded）を RGBA8 の画素にして返す。
+        Result<TextureImage> FinishImport(HRESULT hr, DirectX::ScratchImage& loaded, ColorSpace color_space)
+        {
+            DirectX::ScratchImage converted;
+            if (SUCCEEDED(hr))
+            {
+                hr = ConvertToRgba8(loaded, converted);
+            }
+            if (FAILED(hr))
+            {
+                return std::unexpected(hr);
+            }
+            return CopyImage(converted, color_space);
+        }
     }
 
     Result<TextureImage> ImportTexture(std::string_view path, ColorSpace color_space)
@@ -95,15 +110,26 @@ namespace SDEngine::Asset
         HRESULT hr = HasDdsExtension(path)
                          ? DirectX::LoadFromDDSFile(wide_path.c_str(), DirectX::DDS_FLAGS_NONE, nullptr, loaded)
                          : DirectX::LoadFromWICFile(wide_path.c_str(), DirectX::WIC_FLAGS_NONE, nullptr, loaded);
-        DirectX::ScratchImage converted;
-        if (SUCCEEDED(hr))
+        return FinishImport(hr, loaded, color_space);
+    }
+
+    Result<TextureImage> ImportTextureFromMemory(std::span<const std::byte> data, ColorSpace color_space)
+    {
+        constexpr std::string_view DDS_MAGIC = "DDS ";
+        DirectX::ScratchImage loaded;
+        HRESULT hr = S_OK;
+        if (data.empty() || data.size() > UINT32_MAX)
         {
-            hr = ConvertToRgba8(loaded, converted);
+            hr = E_INVALIDARG;
         }
-        if (FAILED(hr))
+        else if (data.size() >= DDS_MAGIC.size() && std::memcmp(data.data(), DDS_MAGIC.data(), DDS_MAGIC.size()) == 0)
         {
-            return std::unexpected(hr);
+            hr = DirectX::LoadFromDDSMemory(data.data(), data.size(), DirectX::DDS_FLAGS_NONE, nullptr, loaded);
         }
-        return CopyImage(converted, color_space);
+        else
+        {
+            hr = DirectX::LoadFromWICMemory(data.data(), data.size(), DirectX::WIC_FLAGS_NONE, nullptr, loaded);
+        }
+        return FinishImport(hr, loaded, color_space);
     }
 }

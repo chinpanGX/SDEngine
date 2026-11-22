@@ -136,16 +136,39 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="GltfImporter.cpp" />
+    <ClCompile Include="FbxImporter.cpp" />
     <ClCompile Include="ImageFile.cpp" />
     <ClCompile Include="ImageManifest.cpp" />
+    <ClCompile Include="MeshCompare.cpp" />
     <ClCompile Include="ModelData.cpp" />
     <ClCompile Include="TextureImporter.cpp" />
     <ClInclude Include="GltfImporter.h" />
+    <ClInclude Include="FbxImporter.h" />
     <ClInclude Include="ImageFile.h" />
     <ClInclude Include="ImageManifest.h" />
+    <ClInclude Include="MeshCompare.h" />
     <ClInclude Include="ModelData.h" />
     <ClInclude Include="TextureImage.h" />
     <ClInclude Include="TextureImporter.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ufbx（FBX の読み込み。D-ENG-16）。単一ファイルの C ライブラリ。C としてビルドし、警告は出さない設定にする -->
+    <ClCompile Include="..\..\External\ufbx\ufbx.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)ufbx\</ObjectFileName>
+    </ClCompile>
+    <!-- meshoptimizer（同じ頂点をまとめる generateVertexRemap）。使う .cpp だけをビルドする -->
+    <ClCompile Include="..\..\External\meshoptimizer\src\allocator.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)meshopt\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\meshoptimizer\src\indexgenerator.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)meshopt\</ObjectFileName>
+    </ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

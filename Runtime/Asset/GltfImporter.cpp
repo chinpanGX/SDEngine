@@ -203,9 +203,41 @@ namespace SDEngine::Asset
             return true;
         }
 
-        MaterialData ReadMaterial(const cgltf_material& source, const std::filesystem::path& directory)
+        std::string NameOf(const char* name)
+        {
+            return name != nullptr ? std::string(name) : std::string();
+        }
+
+        // glTF の image 1 つを、外部のファイルか、bufferView の埋め込みの画像として読む。
+        // data: URI は、ここでは扱わない（読めないテクスチャ、Kind::None にする）。
+        TextureRef ReadImage(const cgltf_image& source, const std::filesystem::path& directory)
+        {
+            TextureRef texture;
+            texture.name = NameOf(source.name);
+            if (source.buffer_view != nullptr && source.buffer_view->buffer != nullptr &&
+                source.buffer_view->buffer->data != nullptr)
+            {
+                const auto* bytes =
+                    static_cast<const std::byte*>(source.buffer_view->buffer->data) + source.buffer_view->offset;
+                texture.kind = TextureRef::Kind::Embedded;
+                texture.data.assign(bytes, bytes + source.buffer_view->size);
+            }
+            else if (source.uri != nullptr && !std::string_view(source.uri).starts_with("data:"))
+            {
+                std::string uri = source.uri;
+                uri.resize(cgltf_decode_uri(uri.data()));
+                const std::filesystem::path full = directory / std::filesystem::path(ToWide(uri));
+                texture.kind = TextureRef::Kind::External;
+                texture.path = ToUtf8(full.generic_wstring());
+            }
+            return texture;
+        }
+
+        MaterialData ReadMaterial(const cgltf_material& source, const cgltf_data& data,
+                                  const std::vector<TextureRef>& textures)
         {
             MaterialData material;
+            material.name = NameOf(source.name);
             material.double_sided = source.double_sided != 0;
             if (source.has_pbr_metallic_roughness)
             {
@@ -213,15 +245,16 @@ namespace SDEngine::Asset
                 material.base_color_factor = {pbr.base_color_factor[0], pbr.base_color_factor[1],
                                               pbr.base_color_factor[2], pbr.base_color_factor[3]};
                 const cgltf_texture* texture = pbr.base_color_texture.texture;
-                if (texture != nullptr && texture->image != nullptr && texture->image->uri != nullptr)
+                if (texture != nullptr && texture->image != nullptr)
                 {
-                    std::string uri = texture->image->uri;
-                    // data: URI は、ここでは扱わない（テクスチャなしにする）。
-                    if (!uri.starts_with("data:"))
+                    const size_t image = static_cast<size_t>(texture->image - data.images);
+                    if (textures[image].kind != TextureRef::Kind::None)
                     {
-                        uri.resize(cgltf_decode_uri(uri.data()));
-                        const std::filesystem::path full = directory / std::filesystem::path(ToWide(uri));
-                        material.base_color_texture_path = ToUtf8(full.generic_wstring());
+                        material.base_color_texture = static_cast<int32_t>(image);
+                        if (textures[image].kind == TextureRef::Kind::External)
+                        {
+                            material.base_color_texture_path = textures[image].path;
+                        }
                     }
                 }
             }
@@ -231,11 +264,13 @@ namespace SDEngine::Asset
         NodeData ReadNode(const cgltf_node& source, const cgltf_data& data)
         {
             NodeData node;
+            node.name = NameOf(source.name);
             node.parent = source.parent != nullptr ? static_cast<int32_t>(source.parent - data.nodes) : -1;
             node.mesh = source.mesh != nullptr ? static_cast<int32_t>(source.mesh - data.meshes) : -1;
             if (source.has_matrix)
             {
                 node.local = FromGltfMatrix(source.matrix);
+                DecomposeMatrix(node.local, node.translation, node.rotation, node.scale);
             }
             else
             {
@@ -248,6 +283,10 @@ namespace SDEngine::Asset
                 const Float3 scale =
                     source.has_scale ? Float3{source.scale[0], source.scale[1], source.scale[2]} : Float3{1, 1, 1};
                 node.local = FromGltfTrs(translation, rotation, scale);
+                // 右手系から左手系へ（D-CNV-01）: 移動の Z を反転し、回転は X と Y の成分を反転する。
+                node.translation = {translation.x, translation.y, -translation.z};
+                node.rotation = {-rotation.x, -rotation.y, rotation.z, rotation.w};
+                node.scale = scale;
             }
             return node;
         }
@@ -279,15 +318,21 @@ namespace SDEngine::Asset
         const cgltf_data& data = *parsed.data;
         const std::filesystem::path directory = std::filesystem::path(ToWide(path)).parent_path();
         ModelData model;
+        model.textures.reserve(data.images_count);
+        for (cgltf_size i = 0; i < data.images_count; ++i)
+        {
+            model.textures.push_back(ReadImage(data.images[i], directory));
+        }
         model.materials.reserve(data.materials_count);
         for (cgltf_size i = 0; i < data.materials_count; ++i)
         {
-            model.materials.push_back(ReadMaterial(data.materials[i], directory));
+            model.materials.push_back(ReadMaterial(data.materials[i], data, model.textures));
         }
         model.meshes.resize(data.meshes_count);
         for (cgltf_size i = 0; i < data.meshes_count; ++i)
         {
             const cgltf_mesh& mesh = data.meshes[i];
+            model.meshes[i].name = NameOf(mesh.name);
             for (cgltf_size j = 0; j < mesh.primitives_count; ++j)
             {
                 MeshPrimitive primitive;
