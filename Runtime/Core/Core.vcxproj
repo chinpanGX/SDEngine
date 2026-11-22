@@ -54,6 +54,7 @@
     <ClInclude Include="Assert.h" />
     <ClInclude Include="Async.h" />
     <ClInclude Include="FatalError.h" />
+    <ClInclude Include="FrameTiming.h" />
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="Result.h" />

@@ -8,6 +8,14 @@
 
 namespace SDEngine::Tests
 {
+    void RunFrame(SDEngine::TaskScheduler& scheduler)
+    {
+        scheduler.BeginFrame();
+        scheduler.RunTiming(SDEngine::FrameTiming::Initialization);
+        scheduler.RunTiming(SDEngine::FrameTiming::Simulation);
+        scheduler.RunTiming(SDEngine::FrameTiming::Presentation);
+    }
+
     void PumpMainThreadUntil(SDEngine::TaskScheduler& scheduler, const std::function<bool()>& condition)
     {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);

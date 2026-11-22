@@ -65,6 +65,7 @@
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
+    <ClCompile Include="Core\FrameTimingTests.cpp" />
     <ClCompile Include="Core\TaskTests.cpp" />
     <ClCompile Include="Core\ThreadPoolTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
