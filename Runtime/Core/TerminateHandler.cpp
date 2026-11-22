@@ -2,6 +2,7 @@
 #include "Core/TerminateHandler.h"
 
 #include <stacktrace>
+#include <new>
 #include <typeinfo>
 
 #include "Core/FatalError.h"
@@ -30,11 +31,35 @@ namespace SDEngine
             }
             Detail::AbortAfterFatalError();
         }
+
+        [[noreturn]] void OnOutOfMemory()
+        {
+            // 呼び出し履歴を取る処理がまた確保に失敗すると、この関数が同じスレッドで呼ばれ直す。
+            // そのときは EnterFatalError がログを諦めてすぐに終える。
+            Detail::EnterFatalError();
+            Detail::WriteErrorLog("[SDEngine] メモリの確保に失敗したので終了\n");
+            try
+            {
+                // 確保に失敗したその場所で呼ばれるので、呼び出し履歴に確保の場所が残る。
+                Detail::WriteErrorLog(
+                    std::format("  呼び出し履歴:\n{}\n", std::to_string(std::stacktrace::current(1))));
+            }
+            catch (...)
+            {
+                Detail::WriteErrorLog("  （呼び出し履歴は、メモリが足りず取れなかった）\n");
+            }
+            Detail::AbortAfterFatalError();
+        }
     }
 
     void InstallTerminateHandler() noexcept
     {
         std::set_terminate(OnTerminate);
+    }
+
+    void InstallOutOfMemoryHandler() noexcept
+    {
+        std::set_new_handler(OnOutOfMemory);
     }
 
     std::string DescribeException(const std::exception_ptr& exception)

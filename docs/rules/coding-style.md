@@ -62,12 +62,12 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
   - 失敗したら、場所とメッセージに加えて、`std::stacktrace` の呼び出し履歴もログに書く（D-ENG-34）。`std::set_terminate()` の処理も同じ。メモリ不足でも書けるよう、確保しない固定の文を先に書き、呼び出し履歴などは取れたら足す。終えるときはダイアログを出さない（D-ENG-48。`Core/FatalError.h` がまとめて行う）。
   - 標準の `assert` とアサート用のマクロは使わない。コンパイル時に分かることは `static_assert` で確かめる。
 - **STL のコンテナを積極的に使う**（`std::vector`、`std::unordered_map` など。D-ENG-19）。自前のコンテナは、STL で足りない理由があるときだけ作り、理由をコメントに残す。
-  - メモリ確保の失敗（`std::bad_alloc`）は回復できないものとして捕まえない（プロセスを終える）。
+  - メモリ確保の失敗（`std::bad_alloc`）は回復できないものとして捕まえない（プロセスを終える）。exe の `main` の最初で `SDEngine::InstallOutOfMemoryHandler()` を呼び、確保に失敗したその場所でログ（呼び出し履歴を含む）を書いて終える（D-ENG-49。`bad_alloc` を投げ直すと、確保の場所が履歴から消えるため）。
 - **文字列は UTF-8 の `std::string` で持つ**（D-ENG-21）。exe は UTF-8 モードのマニフェストで動かし、`UNICODE` は定義しない。Win32 は A 版に UTF-8 をそのまま渡す。
   - UTF-16 しか受けない API（DX12 の `SetName`、DXGI、DXC、DirectXTex など）を呼ぶ所でだけ、`Core` の `ToWide()` / `ToUtf8()` で変換する。`std::wstring` を持ち回らない。
   - `u8"..."` のリテラルは使わない（C++20 以降は `char8_t` になり、`std::string` に入らない）。`/utf-8` を指定しているので、ふつうの `"..."` が UTF-8 になる。
   - **ウィンドウだけは W 版で作る**（`RegisterClassExW`、`CreateWindowExW`、`DefWindowProcW`、メッセージの取得と送り出しの W 版。文字列は `ToWide()` で渡す。D-ENG-43）。A 版のウィンドウでは `WM_CHAR` が ANSI になり、日本語の入力が壊れる。
-  - exe の `main` の最初で `SetConsoleOutputCP(CP_UTF8)` を呼ぶ（UTF-8 モードでもコンソールの出力のコードページは変わらないため。D-ENG-43）。
+  - exe の `main` の最初で `SetConsoleOutputCP(CP_UTF8)` を呼び、正常に終わるときに元の値へ戻す（UTF-8 モードでもコンソールの出力のコードページは変わらず、コンソールは起動した cmd と共有しているため。D-ENG-43、D-ENG-50）。
 - **整数は、すべて幅を決めた型**（`int32_t`、`uint32_t`、`uint64_t` など。D-ENG-26）。`int` や `size_t` の変数は持たない。
   - `size()` や `sizeof` が返す `size_t` は、受け取るときに `static_cast` で変換する。要素を順に回すだけなら範囲 for を使い、添字を持たない。
   - 要素数と添字は `uint32_t`、バイト数とオフセットは `uint64_t`（D-ENG-47）。

@@ -1,4 +1,5 @@
 #include <atomic>
+#include <cstdint>
 #include <cstdio>
 #include <new>
 #include <stdexcept>
@@ -94,4 +95,41 @@ TEST_CASE("bad_alloc on a StartThread thread is not caught and the terminate han
     CHECK(result.output.find("Runtime_Tests!") != std::string::npos);
     CHECK(result.output.find("bad_alloc") != std::string::npos);
     CHECK(result.output.find("呼び出し履歴") != std::string::npos);
+}
+
+// メモリの確保に失敗したら、その場所でログを書いて終える（D-ENG-49）。
+// bad_alloc を投げて境目で投げ直すと、確保した場所が呼び出し履歴から消えるため。
+// 確保の処理はプロセス全体に効くので、StartThread のスレッドでも確かめる。
+namespace
+{
+    // Release でインライン展開されると、呼び出し履歴にこの関数の名前が出なくなるので、展開させない。
+    __declspec(noinline) void AllocateTooMuch()
+    {
+        // 16 TiB。確保の上限の確認（不正な大きさ）には当たらず、実際の確保が失敗する大きさにする。
+        constexpr uint64_t TOO_MANY_BYTES = 1ull << 44;
+        void* memory = ::operator new(TOO_MANY_BYTES);
+        ::operator delete(memory);
+    }
+}
+
+TEST_CASE("child: allocation failure on a thread" * doctest::skip())
+{
+    if (!SDEngine::Tests::PrepareChildTestCase())
+    {
+        return;
+    }
+    SDEngine::StartThread("OutOfMemoryTest", [](std::stop_token) { AllocateTooMuch(); }).join();
+}
+
+TEST_CASE("an allocation failure is logged with the allocation site in the stack trace, then aborts")
+{
+    const SDEngine::Tests::ChildProcessResult result =
+        SDEngine::Tests::RunTestCaseInChildProcess("child: allocation failure on a thread");
+
+    INFO(result.output);
+    CHECK(result.exit_code == 3);
+    CHECK(result.output.find("メモリの確保に失敗") != std::string::npos);
+    CHECK(result.output.find("AllocateTooMuch") != std::string::npos);
+    // operator new の中で呼ばれていれば、巻き戻す前の呼び出し履歴を取れている。
+    CHECK(result.output.find("operator new") != std::string::npos);
 }
