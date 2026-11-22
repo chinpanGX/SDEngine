@@ -29,7 +29,7 @@
 | 接続時の版・型情報ハッシュ照合 | FR-EDT-16 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-16.md) RESULT: PASS - L0, L1 and L2 UI automation. L2 image tests are not implemented yet。 | 検証済み |
 | ランタイム接続の管理と状態表示 | FR-EDT-13 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-13.md) Debug の RunTests は FR-RHI-03 の既知 2 件以外 PASS（xUnit 268、FlaUI 12、doctest 297/299）。Connected までの時間 0.035 s。起動の変わり目は短い間隔で読み、--init-delay-ms で RuntimeReady を遅らせて確かめた。 | 検証済み |
 | パネル・エディタ拡張の属性とマクロ登録 | FR-EDT-11 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-11.md) RESULT: Debug は既知の FrameResourcesTests のメモリ増加 CHECK 2 件以外 PASS（xUnit 274、UI 12）。 | 検証済み |
-| ログとシェーダエラーの Console 表示 | FR-EDT-12 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-12.md) | 未着手 |
+| ログとシェーダエラーの Console 表示 | FR-EDT-12 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-12.md) L2 の画像テストは FR-TST-01 前で未検証。起動ログのステータスバー表示の目視は未実施。 | 実装済み・未検証 |
 | Console のログ一覧 | FR-CON-01 | [27_Console](../仕様書/エディタ/27_Console.md) | [作業の計画](03_エディタの土台とVolume/FR-CON-01.md) | 未着手 |
 | 全編集操作の Undo / Redo | FR-EDT-08 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-08.md) | 未着手 |
 | Inspector のヘッダ | FR-INS-01 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-01.md) | 未着手 |

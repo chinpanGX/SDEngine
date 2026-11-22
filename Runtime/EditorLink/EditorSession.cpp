@@ -70,6 +70,64 @@ namespace SDEngine::EditorLink
 
     EditorSession::EditorSession(std::unique_ptr<TcpConnection> connection) : connection(std::move(connection))
     {
+        // どのスレッドから書いたログも、LogForwarder にためる。取り出して送るのはメインスレッドだけ（PumpLogs）。
+        this->log_sink_handle = AddLogSink([this](const LogEntry& entry) { this->log_forwarder.Push(entry); });
+    }
+
+    EditorSession::~EditorSession()
+    {
+        RemoveLogSink(this->log_sink_handle);
+    }
+
+    uint32_t EditorSession::PumpLogs(std::chrono::steady_clock::time_point now)
+    {
+        LogForwardBatch batch = this->log_forwarder.TakeBatch(now);
+        if (batch.entries.empty() && batch.dropped_count == 0)
+        {
+            return 0;
+        }
+        LogBatch message;
+        message.entries.reserve(batch.entries.size() + 1);
+        if (batch.dropped_count > 0)
+        {
+            // 捨てた分は、残った一番古い 1 件の前に入れる（時刻も同じにして、並びを崩さない）。
+            LogEntryMessage dropped;
+            dropped.level = "Warning";
+            dropped.time = batch.entries.empty() ? std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                       std::chrono::system_clock::now().time_since_epoch())
+                                                       .count()
+                                                 : batch.entries.front().time;
+            dropped.category = "Log";
+            dropped.message = std::format("{} 件省略", batch.dropped_count);
+            message.entries.push_back(std::move(dropped));
+        }
+        for (LogEntry& entry : batch.entries)
+        {
+            LogEntryMessage item;
+            switch (entry.level)
+            {
+            case LogLevel::Info:
+                item.level = "Info";
+                break;
+            case LogLevel::Warning:
+                item.level = "Warning";
+                break;
+            case LogLevel::Error:
+                item.level = "Error";
+                break;
+            }
+            item.time = entry.time;
+            item.category = std::move(entry.category);
+            item.message = std::move(entry.message);
+            item.file = std::move(entry.file);
+            item.line = entry.line;
+            item.asset = std::move(entry.asset);
+            message.entries.push_back(std::move(item));
+        }
+        const auto count = static_cast<uint32_t>(message.entries.size());
+        // 送れなかった分（切断など）は、ここでログに書くと次の束に入って増え続けるので、何もしない。
+        static_cast<void>(this->SendLogBatch(message));
+        return count;
     }
 
     Result<std::unique_ptr<EditorSession>> EditorSession::Connect(const Endpoint& endpoint, TcpConnectionLimits limits)
@@ -140,6 +198,11 @@ namespace SDEngine::EditorLink
                 {
                 }
                 break;
+            }
+            if (envelope->type == HelloAck::TYPE_NAME)
+            {
+                // つながった。これまでにためたログを、次の PumpLogs から送る（FR-EDT-12）。
+                this->log_forwarder.MarkConnected();
             }
             if (envelope->type == HelloReject::TYPE_NAME)
             {

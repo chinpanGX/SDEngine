@@ -38,6 +38,7 @@
     </ClCompile>
     <ClCompile Include="EditorLifetime.cpp" />
     <ClCompile Include="EditorSession.cpp" />
+    <ClCompile Include="LogForwarder.cpp" />
     <ClCompile Include="Net\TcpConnection.cpp" />
     <ClCompile Include="Protocol\Envelope.cpp" />
     <ClCompile Include="Protocol\FrameCodec.cpp" />
@@ -49,6 +50,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="EditorLifetime.h" />
     <ClInclude Include="EditorSession.h" />
+    <ClInclude Include="LogForwarder.h" />
     <ClInclude Include="Net\TcpConnection.h" />
     <ClInclude Include="Protocol\Envelope.h" />
     <ClInclude Include="Protocol\FrameCodec.h" />

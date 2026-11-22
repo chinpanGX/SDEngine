@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using SDEngine.Editor.Core.Connection;
+using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Registration;
@@ -46,7 +47,9 @@ public partial class App : Application
         // ランタイムとの接続の管理。待ち受けのイベントは、UI スレッドに戻して受ける（Q-EDT-03）。
         var context = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
         var connection = RuntimeConnectionManager.Create(startup, context);
-        MainWindow = new MainWindow(paths, connection, panels);
+        // ログの置き場（FR-EDT-12）。ランタイムの LogBatch とエディタ自身の警告が入り、ステータスバーと Console が読む。
+        var logs = new LogStore();
+        MainWindow = new MainWindow(paths, connection, panels, logs);
         MainWindow.Show();
         // 窓の ViewModel がつながってから、ランタイムを起動する（Connecting の表示を取りこぼさない）。
         connection.Start();

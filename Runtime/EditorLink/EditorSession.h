@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "Core/Result.h"
+#include "Core/Log.h"
+#include "EditorLink/LogForwarder.h"
 #include "EditorLink/Net/TcpConnection.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
@@ -57,6 +59,11 @@ namespace SDEngine::EditorLink
     class EditorSession
     {
       public:
+        // 作ったときから、書いたログ（AddLogSink）をためる。HelloAck を受けるまでは送らない（FR-EDT-12）。
+        ~EditorSession();
+        EditorSession(const EditorSession&) = delete;
+        EditorSession& operator=(const EditorSession&) = delete;
+
         [[nodiscard]] static Result<std::unique_ptr<EditorSession>> Connect(const Endpoint& endpoint,
                                                                             TcpConnectionLimits limits = {});
 
@@ -99,6 +106,13 @@ namespace SDEngine::EditorLink
         // corr は、問い合わせの Envelope の corr。
         [[nodiscard]] Result<void, SendError> SendPickResult(std::optional<int64_t> corr, const PickAtResult& message);
 
+        // メインスレッドのフレームの先頭で、ProcessCommands（受信の処理）のあとに呼ぶ（FR-EDT-12）。
+        // ためたログを LogForwarder から取り出し、空でなければ LogBatch で送る。10 Hz まで、1 回に 256 件まで。
+        // あふれて捨てた分は「N 件省略」の 1 件にして先頭に入れる。HelloAck を受けるまでは送らない。
+        // 送る数（省略の 1 件を含む）を返す。送信はキューに積むだけで、実際に送るのは FR-EDT-01
+        // のネットワークスレッド。
+        uint32_t PumpLogs(std::chrono::steady_clock::time_point now);
+
         // 作ってある JSON を、そのまま送る（StatsSender が、確保せずに書いた文字列を送るために使う）。
         [[nodiscard]] Result<void, SendError> SendJson(std::string_view json);
 
@@ -115,6 +129,8 @@ namespace SDEngine::EditorLink
         void AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope);
 
         std::unique_ptr<TcpConnection> connection;
+        LogForwarder log_forwarder;
+        LogSinkHandle log_sink_handle = 0;
         SceneCommandApplier applier;
         std::optional<int32_t> exit_request;
         bool exit_on_reject = true;

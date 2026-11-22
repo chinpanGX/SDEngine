@@ -235,6 +235,8 @@ namespace
                 SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
                 break;
             }
+            // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
+            editor.PumpLogs(Clock::now());
             scheduler.BeginFrame();
             system_runner.Run(scene, true);
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
@@ -460,6 +462,8 @@ namespace
                     SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
                     break;
                 }
+                // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
+                editor->PumpLogs(frame_start);
             }
             // 段階の続きの再開と、システムの実行は SystemRunner
             // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。

@@ -85,6 +85,8 @@
     <ClCompile Include="Core\Hash64Tests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
+    <ClCompile Include="Core\LogSinkTests.cpp" />
+    <ClCompile Include="EditorLink\LogForwarderTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
     <ClCompile Include="Scene\SceneLoaderTests.cpp" />
