@@ -43,6 +43,7 @@
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="StringConversion.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
+    <ClCompile Include="UnobservedExceptionHandler.cpp" />
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClInclude Include="pch.h" />
@@ -55,7 +56,11 @@
     <ClInclude Include="StandardHeaders.h" />
     <ClInclude Include="StringConversion.h" />
     <ClInclude Include="StringHash.h" />
+    <ClInclude Include="OperationCanceledException.h" />
+    <ClInclude Include="Task.h" />
+    <ClInclude Include="TaskVoid.h" />
     <ClInclude Include="TerminateHandler.h" />
+    <ClInclude Include="UnobservedExceptionHandler.h" />
     <ClInclude Include="Thread.h" />
     <ClInclude Include="Window.h" />
   </ItemGroup>
