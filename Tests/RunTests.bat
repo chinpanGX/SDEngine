@@ -8,6 +8,7 @@ rem
 rem Scope (docs/development-rules.md, section 4):
 rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with the D3D12 init, FR-RHI-01)
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
+rem   L2 UI automation ... implemented (C#: xUnit + FlaUI, starts the real Editor.exe). SKIP with a reason when there is no interactive desktop.
 rem   L2 image tests ... NOT implemented yet (headless image test CLI, FR-TST-01). Reported as SKIP.
 rem
 rem msbuild needs vcvarsarm64.bat. dotnet build cannot build .vcxproj, so projects are
@@ -29,6 +30,9 @@ if not exist "%BUILD%" mkdir "%BUILD%"
 set "FAILED=0"
 set "CPP_BUILD_OK=0"
 set "CS_BUILD_OK=0"
+set "UI_BUILD_OK=0"
+set "UI_ALL_SKIPPED=0"
+set "WINDOWS_TEST_BUILD_OK=0"
 set "RUNTIME_BUILD_OK=0"
 
 rem ---- build environment ----
@@ -82,6 +86,16 @@ if "!RC!"=="0" set "CS_BUILD_OK=1"
 dotnet build "%ROOT%\Editor\Editor\Editor.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.exe"
 
+>> "%LOG%" echo ===== L0 C# build: Editor.UiTests =====
+dotnet build "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+call :record "L0 C# build: Editor.UiTests (builds Editor.exe first)"
+if "!RC!"=="0" set "UI_BUILD_OK=1"
+
+>> "%LOG%" echo ===== L0 C# build: Editor.Windows.Tests =====
+dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+call :record "L0 C# build: Editor.Windows.Tests"
+if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
+
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
@@ -130,12 +144,51 @@ goto :csdone
 set "FAILED=1"
 :csdone
 
+if not "!WINDOWS_TEST_BUILD_OK!"=="1" goto :skipwindowstests
+>> "%LOG%" echo ===== L1 Windows xUnit =====
+dotnet test "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c %CONFIG% --no-build -nologo --logger "console;verbosity=normal" >> "%LOG%" 2>&1
+call :record "L1 Windows C# tests (xUnit)"
+goto :windowstestsdone
+:skipwindowstests
+>> "%OUT%" echo [SKIP] L1 Windows C# tests - Editor.Windows.Tests build failed
+set "FAILED=1"
+:windowstestsdone
+
+rem ---- L2 UI automation (FlaUI starts the real Editor.exe, D-TST-09). Tests without an interactive desktop are SKIPped by the tests themselves ----
+if not "!UI_BUILD_OK!"=="1" goto :skipui
+>> "%LOG%" echo ===== L2 UI automation =====
+if exist "%BUILD%\TestResults\editor-uitests.trx" del "%BUILD%\TestResults\editor-uitests.trx"
+dotnet test "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% --no-build -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-uitests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
+set "UI_TEST_RC=!ERRORLEVEL!"
+set "UI_SUMMARY=%BUILD%\TestResults\editor-uitests-summary.txt"
+if exist "!UI_SUMMARY!" del "!UI_SUMMARY!"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.TrxSummary.ps1" -TrxPath "%BUILD%\TestResults\editor-uitests.trx" -TestExitCode !UI_TEST_RC! -Label "L2 UI automation (FlaUI)" -AllowAllSkipped > "!UI_SUMMARY!" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+findstr /b /l /c:"[PASS] L2 UI automation" /c:"[FAIL] L2 UI automation" /c:"[SKIP] L2 UI automation" "!UI_SUMMARY!" > nul 2>&1
+if "!ERRORLEVEL!"=="0" goto :uisummaryok
+if exist "!UI_SUMMARY!" type "!UI_SUMMARY!" >> "%LOG%"
+>> "%OUT%" echo [FAIL] L2 UI automation - summary script wrote no result, see %LOG%
+set "FAILED=1"
+goto :uidone
+:uisummaryok
+findstr /b /l /c:"[SKIP] L2 UI automation" "!UI_SUMMARY!" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set "UI_ALL_SKIPPED=1"
+type "!UI_SUMMARY!" >> "%OUT%"
+goto :uidone
+:skipui
+>> "%OUT%" echo [SKIP] L2 UI automation - Editor.UiTests build failed
+set "FAILED=1"
+:uidone
 rem ---- L2 image tests ----
 >> "%OUT%" echo [SKIP] L2 headless image tests - not implemented yet (FR-TST-01)
 
 >> "%OUT%" echo.
 if not "!FAILED!"=="0" goto :resultfail
->> "%OUT%" echo RESULT: PASS - L0 and L1 only. L2 is not implemented yet.
+if "!UI_ALL_SKIPPED!"=="1" goto :resultuiskipped
+>> "%OUT%" echo RESULT: PASS - L0, L1 and L2 UI automation. L2 image tests are not implemented yet.
+goto :resultdone
+:resultuiskipped
+>> "%OUT%" echo RESULT: PASS - L0 and L1. L2 UI automation skipped. L2 image tests are not implemented yet.
 goto :resultdone
 :resultfail
 >> "%OUT%" echo RESULT: FAIL - details: %LOG%

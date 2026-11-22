@@ -270,7 +270,7 @@
 | [C#（Editor）](rules/csharp-editor.md) | 16 |
 | [文書の役割](rules/documents.md) | 21 |
 | [ファイルと git](rules/files-and-git.md) | 7 |
-| [利用ライブラリ](rules/libraries.md) | 92 |
+| [利用ライブラリ](rules/libraries.md) | 93 |
 | [仕様書の書き方](rules/spec-writing.md) | 22 |
 | [docs を wiki として使う](rules/wiki.md) | 24 |
 

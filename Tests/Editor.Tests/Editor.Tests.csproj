@@ -12,6 +12,10 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
+    <!-- 既定レイアウト（S-01）は Editor のファイルを 1 つだけ持つ。テストも同じファイルを読む（FR-EDT-04） -->
+    <None Include="..\..\Editor\Editor\Layout\DefaultLayout.xml" Link="Layout\DefaultLayout.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\Editor\Editor.Core\Editor.Core.csproj" />
     <!-- 生成の結果を確かめるテストが、生成の処理を呼ぶ（D-EDT-20） -->
     <ProjectReference Include="..\..\Tools\ProtocolGen\ProtocolGen.csproj" />
