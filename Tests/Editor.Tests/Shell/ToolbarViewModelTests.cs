@@ -86,6 +86,18 @@ public sealed class ToolbarViewModelTests
     }
 
     [Fact]
+    public void TimeScaleFieldIsConnectedToThePlaybackViewModel()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var playback = new PlaybackViewModel(channel);
+        var toolbar = new ToolbarViewModel(new ToolState(channel), playback);
+        Assert.Equal(1.0, toolbar.Playback.TimeScale);
+        toolbar.Playback.TimeScale = 9.0;
+        Assert.Equal(4.0, toolbar.Playback.TimeScale);
+        Assert.Equal(4.0f, channel.LastSent<SetTimeScale>().TimeScale);
+    }
+
+    [Fact]
     public void UnavailablePlaybackControlsCannotExecuteAndTimeScaleIsOne()
     {
         var playback = new UnavailablePlaybackControls();

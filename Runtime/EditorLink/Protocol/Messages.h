@@ -226,6 +226,15 @@ namespace SDEngine::EditorLink
         bool step_frame = false;
     };
 
+    // Time Scale（FR-TIME-03。制御のコマンドなので最新が勝ち、seq は付けない）。システムに渡す経過時間全体に掛ける。
+    // 0〜4 への丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。
+    struct SetTimeScale
+    {
+        static constexpr std::string_view TYPE_NAME = "SetTimeScale";
+
+        float time_scale = 1.0f;
+    };
+
     // ---- イベント（ランタイムからエディタへ）----
 
     // 再生の状態が変わった（SetPlayState を受けて反映した）。state は SetPlayState と同じ文字列。

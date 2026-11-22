@@ -46,6 +46,7 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(Batch, MessageKind::Command, SDENGINE_FIELD(commands))
     SDENGINE_MESSAGE(SetSelection, MessageKind::Command, SDENGINE_FIELD(ids), SDENGINE_FIELD(primary))
     SDENGINE_MESSAGE(SetPlayState, MessageKind::Command, SDENGINE_FIELD(state), SDENGINE_FIELD(step_frame))
+    SDENGINE_MESSAGE(SetTimeScale, MessageKind::Command, SDENGINE_FIELD(time_scale))
 
     SDENGINE_MESSAGE(PlayStateChanged, MessageKind::Event, SDENGINE_FIELD(state), SDENGINE_FIELD(frame_index))
     SDENGINE_MESSAGE(LogBatch, MessageKind::Event, SDENGINE_FIELD(entries))

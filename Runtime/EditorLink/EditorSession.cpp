@@ -2,6 +2,7 @@
 #include "EditorLink/EditorSession.h"
 
 #include <charconv>
+#include <cmath>
 #include <thread>
 
 #include "Core/Guid.h"
@@ -13,6 +14,7 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
+#include "Scene/GameClock.h"
 #include "Scene/PlayController.h"
 #include "Scene/Scene.h"
 
@@ -40,6 +42,16 @@ namespace SDEngine::EditorLink
             }
             return "Unknown";
         }
+    }
+
+    bool ApplySetTimeScale(Scene::GameClock& clock, const SetTimeScale& message)
+    {
+        if (!std::isfinite(message.time_scale))
+        {
+            return false;
+        }
+        clock.SetTimeScale(message.time_scale);
+        return true;
     }
 
     bool ApplySetPlayState(Scene::PlayController& controller, const SetPlayState& message)
@@ -284,6 +296,11 @@ namespace SDEngine::EditorLink
                 {
                     this->HandleSetPlayState(envelope);
                 }
+                else if (this->game_clock && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetTimeScale::TYPE_NAME)
+                {
+                    this->HandleSetTimeScale(envelope);
+                }
                 else if (envelope.kind == MessageKind::Query && envelope.type == DumpWorld::TYPE_NAME)
                 {
                     this->AnswerDumpWorld(scene, envelope);
@@ -311,6 +328,20 @@ namespace SDEngine::EditorLink
     void EditorSession::SetPlayController(Scene::PlayController* controller)
     {
         this->play_controller = controller;
+    }
+
+    void EditorSession::SetGameClock(Scene::GameClock* clock)
+    {
+        this->game_clock = clock;
+    }
+
+    void EditorSession::HandleSetTimeScale(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<SetTimeScale>(envelope);
+        if (!message || !ApplySetTimeScale(*this->game_clock, *message))
+        {
+            LogWarning("[EditorLink] SetTimeScale を読めない。無視する");
+        }
     }
 
     void EditorSession::HandleSetPlayState(const Envelope& envelope)

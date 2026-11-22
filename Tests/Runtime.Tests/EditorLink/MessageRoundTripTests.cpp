@@ -62,6 +62,7 @@ TEST_CASE("the sample of each connection message round trips through its C++ str
     CheckSampleRoundTripsThroughStruct<Shutdown>("Shutdown");
     CheckSampleRoundTripsThroughStruct<SetTool>("SetTool");
     CheckSampleRoundTripsThroughStruct<SetPlayState>("SetPlayState");
+    CheckSampleRoundTripsThroughStruct<SetTimeScale>("SetTimeScale");
     CheckSampleRoundTripsThroughStruct<PlayStateChanged>("PlayStateChanged");
 }
 

@@ -1,5 +1,5 @@
 {
-  "protocolHash": "6ce0f6e51630cccb",
+  "protocolHash": "f2ddbeec38f97463",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -747,6 +747,18 @@
       ],
       "kind": "cmd",
       "type": "SetSelection"
+    },
+    {
+      "fields": [
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "timeScale"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetTimeScale"
     },
     {
       "fields": [

@@ -310,6 +310,7 @@ namespace
             // で変える。
             play_controller.SetState(SDEngine::Scene::PlayState::Stopped);
             editor->SetPlayController(&play_controller);
+            editor->SetGameClock(&system_runner.GetGameClock());
             SDEngine::LogInfo(
                 std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
             if (!editor->SendHello(SDEngine::EditorLink::BuildHello(options.session, GetCurrentProcessId())))

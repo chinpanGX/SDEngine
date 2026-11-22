@@ -1,7 +1,10 @@
+#include <limits>
+
 #include <doctest/doctest.h>
 
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/Protocol/Messages.h"
+#include "Scene/GameClock.h"
 #include "Scene/PlayController.h"
 
 using SDEngine::EditorLink::ApplySetPlayState;
@@ -54,4 +57,17 @@ TEST_CASE("the message strings of the play states are the ones the editor sends"
     CHECK(SDEngine::EditorLink::ToMessageString(PlayState::Stopped) == "stopped");
     CHECK(SDEngine::EditorLink::ToMessageString(PlayState::Playing) == "playing");
     CHECK(SDEngine::EditorLink::ToMessageString(PlayState::Paused) == "paused");
+}
+
+TEST_CASE("SetTimeScale sets the time scale of the GameClock as it is, and ignores values that are not finite")
+{
+    SDEngine::Scene::GameClock clock;
+    CHECK(SDEngine::EditorLink::ApplySetTimeScale(clock, SDEngine::EditorLink::SetTimeScale{.time_scale = 2.5f}));
+    CHECK(clock.GetTimeScale() == 2.5f);
+    // 範囲の丸めはエディタが行う。ランタイムは受け取った値をそのまま使う。
+    CHECK(SDEngine::EditorLink::ApplySetTimeScale(clock, SDEngine::EditorLink::SetTimeScale{.time_scale = 0.0f}));
+    CHECK(clock.GetTimeScale() == 0.0f);
+    CHECK_FALSE(SDEngine::EditorLink::ApplySetTimeScale(
+        clock, SDEngine::EditorLink::SetTimeScale{.time_scale = std::numeric_limits<float>::quiet_NaN()}));
+    CHECK(clock.GetTimeScale() == 0.0f);
 }

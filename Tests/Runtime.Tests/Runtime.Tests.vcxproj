@@ -120,6 +120,8 @@
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
+    <ClCompile Include="Scene\GameClockTests.cpp" />
+    <ClCompile Include="Scene\DeterministicStepTests.cpp" />
     <ClCompile Include="Scene\DummySystems.cpp" />
     <ClCompile Include="Scene\SelfRegistrationTests.cpp" />
     <ClCompile Include="Scene\TestComponents.cpp" />

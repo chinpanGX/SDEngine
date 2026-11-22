@@ -25,7 +25,7 @@ namespace
     struct Counter
     {
         int count = 0;
-        double last_delta_seconds = -1.0;
+        float last_delta_seconds = -1.0f;
     };
 
     class CountingSystem final : public SDEngine::Scene::ISystem
@@ -38,7 +38,7 @@ namespace
         void Update(SDEngine::Scene::SystemContext& context) override
         {
             ++this->counter->count;
-            this->counter->last_delta_seconds = context.delta_seconds;
+            this->counter->last_delta_seconds = context.time.delta_seconds;
         }
 
       private:
@@ -113,4 +113,29 @@ TEST_CASE("a step uses the fixed delta even after a long pause")
     scheduler.BeginFrame();
     runner.Run(scene, SDEngine::Scene::FrameAdvance{.run_play_only = true, .is_step = true});
     CHECK(play_only->last_delta_seconds == SDEngine::Scene::STEP_DELTA_SECONDS);
+}
+
+TEST_CASE("the time scale multiplies the delta of a step frame and of a normal frame")
+{
+    SDEngine::TaskScheduler scheduler;
+    const auto play_only = std::make_shared<Counter>();
+    const std::array<SDEngine::Scene::SystemDesc, 1> table = {{
+        MakeDesc("PlayOnly", FrameTiming::Simulation, Counting(play_only), {}),
+    }};
+    const auto schedule = SDEngine::Scene::BuildSchedule(table);
+    REQUIRE(schedule.has_value());
+    SDEngine::Scene::SystemRunner runner(*schedule);
+    SDEngine::Scene::Scene scene;
+    runner.GetGameClock().SetTimeScale(2.0f);
+
+    scheduler.BeginFrame();
+    runner.Run(scene, SDEngine::Scene::FrameAdvance{.run_play_only = true, .is_step = false}, 0.25f);
+    CHECK(play_only->last_delta_seconds == 0.5f);
+    scheduler.BeginFrame();
+    runner.Run(scene, SDEngine::Scene::FrameAdvance{.run_play_only = true, .is_step = true}, 0.25f);
+    CHECK(play_only->last_delta_seconds == SDEngine::Scene::STEP_DELTA_SECONDS * 2.0f);
+    runner.GetGameClock().SetTimeScale(0.0f);
+    scheduler.BeginFrame();
+    runner.Run(scene, SDEngine::Scene::FrameAdvance{.run_play_only = true, .is_step = true}, 0.25f);
+    CHECK(play_only->last_delta_seconds == 0.0f);
 }

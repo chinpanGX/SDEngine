@@ -5,9 +5,9 @@
 namespace SDEngine::Scene
 {
     // コマ送りの 1 フレームでシステムに渡す経過時間（秒）。固定の 1/60 秒（60 fps の 1 フレーム。NFR-07）。
-    // 実際の経過時間は使わない（止めていた時間の長さで結果が変わるため）。Time Scale は FR-TIME-03 の GameClock
-    // が掛ける。
-    inline constexpr double STEP_DELTA_SECONDS = 1.0 / 60.0;
+    // 実際の経過時間は使わない（止めていた時間の長さで結果が変わるため）。Time Scale は GameClock が掛ける
+    // （FR-TIME-03）。
+    inline constexpr float STEP_DELTA_SECONDS = 1.0f / 60.0f;
 
     // そのフレームの回し方。
     struct FrameAdvance

@@ -44,7 +44,7 @@ public partial class MainWindow : Window
     {
         _connection = connection;
         _logs = logs;
-        // 再生の口（FR-TIME-01）。Time Scale は FR-TIME-03 でつなぐ。
+        // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
         var playback = new PlaybackViewModel(connection.Channel);
         var viewModel = new MainWindowViewModel(
             connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter())), playback, panels.Panels);

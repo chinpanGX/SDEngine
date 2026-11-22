@@ -11,13 +11,19 @@ namespace SDEngine.Editor.Core.Playback;
 /// 再生、一時停止、コマ送りのコマンド（FR-TIME-01）。押したら <c>SetPlayState</c>（制御のコマンド。seq 無し）を送る。
 /// 表示の状態（<see cref="State"/>）は、送った値ではなく、ランタイムが返す <c>PlayStateChanged</c> で更新する
 /// （ランタイムが確認した状態だけを見せる）。接続が切れたら <c>stopped</c> に戻す（notes C §3）。
-/// Time Scale は FR-TIME-03 でランタイムにつなぐ。それまでは値を持つだけ。
+/// Time Scale（FR-TIME-03）は 0〜4 に丸め、変わったら <c>SetTimeScale</c> を送る。シーンにもエディタの設定にも保存せず、
+/// エディタを開いている間だけの値にする。ランタイムは既定 1 で始まるので、つなぎ直したときに 1 でなければ送り直す。
 /// </summary>
 public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
 {
     public const string Stopped = "stopped";
     public const string Playing = "playing";
     public const string Paused = "paused";
+
+    /// <summary>Time Scale の範囲（N-17-06）。丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。</summary>
+    public const double MinTimeScale = 0.0;
+
+    public const double MaxTimeScale = 4.0;
 
     private readonly Action<Envelope> _send;
     private readonly RelayCommand _play;
@@ -46,6 +52,14 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
         })
     {
         channel.Disconnected += () => OnPlayStateChanged(Stopped);
+        // 起動し直したランタイムは Time Scale 1 で始まる。今の値が 1 でなければ、つないだときに 1 回送る。
+        channel.Connected += () =>
+        {
+            if (_timeScale != 1.0)
+            {
+                SendTimeScale();
+            }
+        };
     }
 
     public ICommand PlayCommand => _play;
@@ -58,10 +72,27 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     /// <summary>ランタイムが確認した再生の状態（<c>stopped</c> / <c>playing</c> / <c>paused</c>）。</summary>
     public string State => _state;
 
+    /// <summary>Time Scale（0〜4、既定 1）。範囲の外は丸める。数でない値は無視する。変わったら <c>SetTimeScale</c> を送る。</summary>
     public double TimeScale
     {
         get => _timeScale;
-        set => SetProperty(ref _timeScale, value);
+        set
+        {
+            if (double.IsNaN(value))
+            {
+                return;
+            }
+            var clamped = Math.Clamp(value, MinTimeScale, MaxTimeScale);
+            if (SetProperty(ref _timeScale, clamped))
+            {
+                SendTimeScale();
+            }
+            else if (clamped != value)
+            {
+                // 欄に入れた値と丸めた値が違うとき、欄を丸めた値に戻す。
+                OnPropertyChanged();
+            }
+        }
     }
 
     /// <summary><c>PlayStateChanged</c> の受け手として、<paramref name="router"/> に登録する。</summary>
@@ -83,6 +114,12 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
             _pause.NotifyCanExecuteChanged();
             _step.NotifyCanExecuteChanged();
         }
+    }
+
+    private void SendTimeScale()
+    {
+        var message = new SetTimeScale { TimeScale = (float)_timeScale };
+        _send(Envelope.Create(EnvelopeKind.Command, SetTimeScale.MessageType, message));
     }
 
     private void Send(string state, bool stepFrame)

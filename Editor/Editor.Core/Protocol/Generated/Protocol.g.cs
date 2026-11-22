@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "6ce0f6e51630cccb";
+    public const string ProtocolHash = "f2ddbeec38f97463";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -454,6 +454,15 @@ public sealed record SetSelection
 
     [JsonPropertyName("primary")]
     public string Primary { get; init; } = "";
+}
+
+public sealed record SetTimeScale
+{
+    public const string MessageType = "SetTimeScale";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("timeScale")]
+    public float TimeScale { get; init; } = 1f;
 }
 
 public sealed record SetTool

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Core/FrameTiming.h"
+#include "Scene/GameClock.h"
 #include "Scene/PlayController.h"
 #include "Scene/SystemSchedule.h"
 
@@ -25,8 +26,14 @@ namespace SDEngine::Scene
         // 各段階の前に、その段階で再開を待つタスクを再開する（FR-TASK-03）。
         // is_playing が偽のとき（FrameAdvance では run_play_only が偽のとき）は、PlayingOnly
         // のシステムを飛ばす（D-ECS-09）。 advance.is_step のフレームは、経過時間を STEP_DELTA_SECONDS にする。
+        // システムに渡す経過時間には、GameClock の Time Scale を掛ける（FR-TIME-03）。
         void Run(Scene& scene, bool is_playing);
         void Run(Scene& scene, FrameAdvance advance);
+        // 前のフレームからの経過時間（コマ送りのフレームでは使わない）を外から渡す。テストは固定の値で回せる。
+        void Run(Scene& scene, FrameAdvance advance, float raw_delta_seconds);
+
+        // Time Scale を持つ時計。EditorLink が SetTimeScale を受けて、フレームの先頭で値を変える。
+        [[nodiscard]] GameClock& GetGameClock();
 
         [[nodiscard]] std::array<std::vector<std::string>, FRAME_TIMING_COUNT> GetExecutionOrder() const;
 
@@ -39,6 +46,7 @@ namespace SDEngine::Scene
         };
 
         std::array<std::vector<Entry>, FRAME_TIMING_COUNT> stages;
+        GameClock game_clock;
         std::chrono::steady_clock::time_point last_run_time;
         bool has_run = false;
     };

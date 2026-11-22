@@ -21,6 +21,7 @@
 namespace SDEngine::Scene
 {
     class Scene;
+    class GameClock;
     class PlayController;
     enum class PlayState : uint8_t;
 }
@@ -47,6 +48,10 @@ namespace SDEngine::EditorLink
     // SetPlayState を PlayController に反映する（FR-TIME-01）。state が読めない文字列のときは何もせず false。
     // step_frame は、state が "paused" のときだけ受ける。
     [[nodiscard]] bool ApplySetPlayState(Scene::PlayController& controller, const SetPlayState& message);
+
+    // SetTimeScale を GameClock に反映する（FR-TIME-03）。範囲は丸めず、受け取った値をそのまま使う
+    // （丸めはエディタが行う）。有限でない値（NaN、無限大）は、システムの時間を壊すので何もせず false。
+    [[nodiscard]] bool ApplySetTimeScale(Scene::GameClock& clock, const SetTimeScale& message);
 
     // PlayState の、メッセージの文字列（"stopped" / "playing" / "paused"）。
     [[nodiscard]] std::string_view ToMessageString(Scene::PlayState state);
@@ -92,6 +97,11 @@ namespace SDEngine::EditorLink
         // 再生の状態の持ち主を渡す。渡した後は、ProcessCommands が SetPlayState を PlayController に反映し、
         // PlayStateChanged を返す（FR-TIME-01）。渡さないあいだは、SetPlayState も other に回る。呼ぶ側が持ち続ける。
         void SetPlayController(Scene::PlayController* controller);
+
+        // Time Scale の持ち主を渡す。渡した後は、ProcessCommands が SetTimeScale を GameClock に反映する
+        // （FR-TIME-03。ProcessCommands はフレームの先頭で呼ぶので、そのフレームから効く）。渡さないあいだは、
+        // SetTimeScale も other に回る。呼ぶ側が持ち続ける。
+        void SetGameClock(Scene::GameClock* clock);
 
         // false にすると、HelloReject を受けても終了を求めない（接続だけ閉じて待つ。--no-exit-on-disconnect。X-03）。
         // 初めは true。
@@ -141,6 +151,7 @@ namespace SDEngine::EditorLink
         void HandleHelloReject(const Envelope& envelope);
         void AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope);
         void HandleSetPlayState(const Envelope& envelope);
+        void HandleSetTimeScale(const Envelope& envelope);
 
         std::unique_ptr<TcpConnection> connection;
         LogForwarder log_forwarder;
@@ -149,5 +160,6 @@ namespace SDEngine::EditorLink
         std::optional<int32_t> exit_request;
         bool exit_on_reject = true;
         Scene::PlayController* play_controller = nullptr;
+        Scene::GameClock* game_clock = nullptr;
     };
 }
