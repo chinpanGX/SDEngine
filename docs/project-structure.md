@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.3（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加） |
+| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09） |
 | 対象 | リポジトリの土台で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [1次情報/草案/03_decisions.md](1次情報/草案/03_decisions.md) の D-ENV、D-EDT-05。[開発環境.md](開発環境.md)。計画書 §3.1（レイヤ構成） |
@@ -11,7 +11,7 @@
 
 - **ソリューションは 1 つ**（Q-EDT-08）。C++ と C# を同じ出力フォルダに出す。
 - **C++ は層ごとの静的ライブラリ**に分ける。理由は、変更した層とその上だけが再ビルドされることと、下の層が上の層を参照する誤りをプロジェクト参照でビルドエラーにできること。
-- **C++ のライブラリは 6 個**（Core、RHI、RenderGraph、Asset、Scene、RenderPipeline）。
+- **C++ のライブラリは 7 個**（Core、RHI、RenderGraph、Asset、Scene、RenderPipeline、EditorLink）。EditorLink は 2026-11-22 に足した（D-ENG-52）。
 - **C# は画面と、画面に依存しない部分に分ける。** 後者を xUnit でテストする（D-TST-06）。
 - **最初は小さく作る。** 分けすぎない。ビルドが遅くなったら測ってから調整する（効果はまだ測っていない一般論）。
 
@@ -36,27 +36,41 @@ Runtime/
   Asset/                      静的ライブラリ。アセットの管理（GUID と .meta、glTF・DDS・PNG・シェーダ・JSON の読み込み、ファイル監視によるホットリロード）。CPU 側のデータだけ。GPU への転送は RenderPipeline が行う
   Scene/                      静的ライブラリ。1 つのシーン（JSON で保存する単位）の実行時の中身。ECS の world（EnTT）とコンポーネント
   RenderPipeline/             静的ライブラリ。何を描くか（パスの並び、Volume、Renderer Feature、Surface Cache GI、ポストプロセス）。URP の RenderPipeline 相当
-  Runtime/                    Runtime.exe。全部を束ねる。ほぼ main と、エディタとの通信の受け口だけ
+  EditorLink/                 静的ライブラリ。エディタとつなぐランタイム側（通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作）（D-ENG-52）
+  Shaders/                    HLSL。ビルドで Build/bin/<構成>/Shaders/ にコピーし、ホットリロードはここを見張る（D-ENG-52）
+  Runtime/                    Runtime.exe。main と組み立てだけ（D-ENG-52）
 Editor/
-  Editor/                     Editor.exe（WPF）。画面だけ
-  Editor.Core/                クラスライブラリ。ViewModel、コマンド、Undo、メッセージ
+  Editor/                     Editor.exe（WPF）。画面だけ。機能ごとのフォルダ（Inspector/、Project/、Console/、SceneView/、Hierarchy/、Debugger/）。Fonts/ に同梱のフォントとアイコン（D-ENG-52）
+  Editor.Core/                クラスライブラリ。ViewModel、コマンド、Undo、メッセージ。機能ごとのフォルダは Editor と同じ
+    Protocol/                 メッセージの定義（protocol.json、schema.json）。Generated/ に生成した C#（D-ENG-52）
 Tests/
   Runtime.Tests/              doctest の exe。ライブラリごとにフォルダを分ける
-  Editor.Tests/               xUnit
+  Editor.Tests/               xUnit。フォルダはエディタの機能ごと
+  Editor.UiTests/             UI 自動化（FlaUI）と、プロセスをまたぐ統合テスト（D-TST-09）
+  Data/<機能>/                C++ と C# で共有するテスト用のデータ。Sponza/ は Tools/GetSponza.ps1 で取り、Git に入れない（D-TST-09）
+  Scenes/                     テストシーン（<名前>.json）（D-TST-09）
+  Images/                     画像の候補（<シーン名>.png）と manifest.json（D-TST-09）
+  tolerances.json             画像テストの許容値（D-TST-09）
   RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
 Assets/                       デモの資材（D-AST-05）。エンジンとエディタが読むファイルだけを置く。Git にそのまま入れる（LFS は使わない）
   Characters/                 キャラクター（VRM）
   Motions/                    モーション（.vrma）
   Environment/                背景（glTF）
+  Scenes/                     デモのシーン（D-ENG-52）
+  Settings/                   Render Pipeline Asset（D-ENG-52）
 Tools/
   sd.ps1                      よく使うコマンドの入口（build、test、editor、runtime、docs、check）
   RunEditor.bat               ビルドして、エディタを起動する
   AssetConvert/               資材の変換と検証のスクリプト（Python）。変換の元のファイル（BVH）も置く（D-AST-08）
+  ProtocolGen/                メッセージの定義から C# を生成するツール（C# のコンソール）（D-ENG-52）
+  OcioBake/                   OCIO で LUT を焼くツール（Python）。焼いた LUT は Git に入れる（D-ENG-52）
+  GetSponza.ps1               Sponza を Tests/Data/Sponza/ に取ってくる（D-TST-09）
 Build/                        出力。Git には入れない
   bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
   lib/<Configuration>/        C++ の静的ライブラリ
   tests/<Configuration>/      テストの exe と dll（Runtime.Tests.exe、Editor.Tests.dll）
   obj/<project>/              中間ファイル
+  Captures/                   PIX のキャプチャ（D-ENG-52）
   test-results.txt            RunTests.bat の要約
   test-log.txt                RunTests.bat の全ログ
 ```
@@ -68,7 +82,8 @@ Build/                        出力。Git には入れない
 ```mermaid
 flowchart TD
     subgraph CPP["Runtime（C++）"]
-        RT["Runtime.exe<br/>束ねる。通信の受け口"]
+        RT["Runtime.exe<br/>main と組み立て"]
+        EL["EditorLink<br/>エディタとの通信、ビュー、ピッキング、ギズモ"]
         RP["RenderPipeline<br/>何を描くか"]
         SC["Scene<br/>ECS、コンポーネント"]
         AS["Asset<br/>GUID、読み込み、ホットリロード"]
@@ -80,8 +95,11 @@ flowchart TD
         ED["Editor.exe<br/>WPF。画面だけ"]
         EC["Editor.Core<br/>ViewModel、コマンド、Undo"]
     end
+    RT --> EL
     RT --> RP
     RT --> SC
+    EL --> RP
+    EL --> SC
     RP --> RG
     RP --> AS
     RG --> RHI
@@ -90,7 +108,7 @@ flowchart TD
     AS --> CORE
     SC --> CORE
     ED --> EC
-    ED -. "TCP/IP のメッセージ（プロジェクト参照ではない）" .-> RT
+    ED -. "TCP/IP のメッセージ（プロジェクト参照ではない）" .-> EL
 ```
 
 | 層 | 役割 | 参照先 |
@@ -99,9 +117,10 @@ flowchart TD
 | RHI | D3D12 の薄いラッパー | Core |
 | RenderGraph | パスの依存、バリア、一時リソース、GPU タイマ | RHI |
 | Asset | アセットの管理（GUID と .meta、読み込み、ホットリロード）。CPU 側のデータだけ | Core |
-| RenderPipeline | パスの並び、Volume、Renderer Feature、GI、ポストプロセス。アセットの GPU への転送 | RenderGraph、Asset |
-| Scene | 1 つのシーンの実行時の中身。ECS の world とコンポーネント | Asset、Core |
-| Runtime.exe | 全部を束ねる。エディタとの通信の受け口 | Scene、RenderPipeline |
+| RenderPipeline | パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、Asset |
+| Scene | 1 つのシーンの実行時の中身。ECS の world とコンポーネント（`Volume` コンポーネントを含む） | Asset、Core |
+| EditorLink | エディタとつなぐランタイム側。通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作（D-ENG-52） | Scene、RenderPipeline、Core |
+| Runtime.exe | `main` と組み立て。Scene から RenderPipeline への受け渡し（のちに FR-ECS-04 のシステム） | EditorLink、Scene、RenderPipeline |
 | Editor.Core | ViewModel、コマンド、Undo、メッセージ | なし（画面に依存しない） |
 | Editor.exe | WPF の画面 | Editor.Core |
 | Tests | 対応する層のテスト | 対応する層 |
@@ -173,8 +192,6 @@ flowchart TD
 
 | 論点 | 今の案 |
 |---|---|
-| Volume フレームワークをどの層に置くか | RenderPipeline。Scene 側の Volume コンポーネントとの境界は、Volume のコア（FR-VOL-01）を作るときに決める |
-| 通信（メッセージ）の層 | Runtime.exe の中と Editor.Core に置く。大きくなったら `Editor.Ipc` を分ける |
 | C++ の PlatformToolset | v145（Visual Studio 2026）。確認済み |
 | 警告をエラーにするか | L0 の基準と合わせて決める |
 | 1 つの doctest exe か、ライブラリごとの exe か | 1 つ（プロジェクトが増えない）。リンクが遅くなったら分ける |
