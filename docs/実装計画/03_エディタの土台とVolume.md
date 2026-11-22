@@ -35,7 +35,7 @@
 | Inspector のヘッダ | FR-INS-01 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-01.md) RunTests Debug: C# 333 件 PASS、L0 PASS、L2 PASS。C++ の FAIL は既知の FR-RHI-03 の 2 件のみ。 | 検証済み |
 | コンポーネントの折りたたみヘッダと行 | FR-INS-02 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-02.md) ShellBrowser で実際にブラウザが開くことの確認とスクリーンショットが未検証。 | 実装済み・未検証 |
 | 型情報からの自動表示 | FR-INS-03 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | アセット参照の型は GUID と .meta（FR-PRJ-05）が要るので、その受け入れ条件は「アセット参照フィールドの割り当て」（FR-INS-07）で確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-INS-03.md) xUnit 380 件 PASS、FlaUI 12 件 PASS、doctest は既知の FrameResourcesTests.cpp(107) 2 件のみ FAIL。 | 検証済み |
-| Add Component | FR-INS-04 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-04.md) | 未着手 |
+| Add Component | FR-INS-04 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-04.md) ポップアップの見た目とランタイム連携の実機確認は未検証。 | 実装済み・未検証 |
 | 基本コンポーネントの Inspector 表示 | FR-INS-05 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | Mesh Renderer の Materials の行の受け入れ条件は FR-INS-07 で確かめる（D-PH-20）。UI テスト用の Editor.exe の `--test-scene` と `--select` はここで作る（D-EDT-19）。[作業の計画](03_エディタの土台とVolume/FR-INS-05.md) | 未着手 |
 | Volume のコア | FR-VOL-01 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-01.md) | 未着手 |
 | Volume Profile の保存と読み込み | FR-VOL-02 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-02.md) | 未着手 |

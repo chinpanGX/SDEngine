@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -24,5 +25,32 @@ public partial class InspectorPanel : UserControl
             BindingOperations.GetBindingExpression(textBox, TextBox.TextProperty)?.UpdateSource();
             e.Handled = true;
         }
+    }
+
+    // Add Component は、開くたびに新しい ViewModel を作る（検索文字が空から始まる。FR-INS-04）。閉じたら捨てる。
+    private void OnAddComponentClick(object sender, RoutedEventArgs e)
+    {
+        if ((DataContext as InspectorPanelViewModel)?.Inspector?.CreateAddComponent() is { } popup)
+        {
+            var content = new AddComponentPopup { DataContext = popup };
+            content.Added += OnComponentAdded;
+            AddComponentHost.Child = content;
+            AddComponentHost.IsOpen = true;
+        }
+    }
+
+    private void OnComponentAdded(object? sender, EventArgs e)
+    {
+        AddComponentHost.IsOpen = false;
+    }
+
+    private void OnAddComponentClosed(object? sender, EventArgs e)
+    {
+        if (AddComponentHost.Child is AddComponentPopup { DataContext: IDisposable popup } content)
+        {
+            popup.Dispose();
+            content.DataContext = null;
+        }
+        AddComponentHost.Child = null;
     }
 }

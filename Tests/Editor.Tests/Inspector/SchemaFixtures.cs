@@ -30,6 +30,14 @@ internal static class SchemaFixtures
             """);
     }
 
+    /// <summary>コンポーネントの並び（schema.json の components の形の JSON 配列）だけを持つ型情報。enum は持たない。</summary>
+    public static SchemaDocument Components(string componentsJson)
+    {
+        return SchemaDocument.Parse($$"""
+            { "schemaHash": "fixture", "components": {{componentsJson}}, "enums": [] }
+            """);
+    }
+
     /// <summary>値を 1 つも持たない <see cref="ComponentTypeName"/> のデータ（行は、型情報の既定値を見せる）。呼ぶたびに新しく作る。</summary>
     public static Core.Data.ComponentData EmptyData => new(ComponentTypeName);
 

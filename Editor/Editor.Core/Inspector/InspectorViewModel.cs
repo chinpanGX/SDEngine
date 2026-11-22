@@ -45,7 +45,13 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     public EntityId? TargetId
     {
         get => _targetId;
-        private set => SetProperty(ref _targetId, value);
+        private set
+        {
+            if (SetProperty(ref _targetId, value))
+            {
+                OnPropertyChanged(nameof(CanAddComponent));
+            }
+        }
     }
 
     public bool IsMultiSelection
@@ -72,6 +78,21 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         get => _components;
         private set => SetProperty(ref _components, value);
+    }
+
+    /// <summary>
+    /// Add Component のボタンを出すか（1 つ選んでいるときだけ。FR-INS-04）。
+    /// 2 つ以上選んでいるときは、編集欄が出ないので、Add Component も出さない。
+    /// </summary>
+    public bool CanAddComponent => _targetId is not null;
+
+    /// <summary>
+    /// Add Component のポップアップの中身を、開くたびに新しく作る（検索文字は空から始まる）。
+    /// 1 つ選んでいないときは null。使い終えたら Dispose する。
+    /// </summary>
+    public AddComponentViewModel? CreateAddComponent()
+    {
+        return _targetId is { } id ? new AddComponentViewModel(_scene, id, _undo, _schema) : null;
     }
 
     public void Dispose()

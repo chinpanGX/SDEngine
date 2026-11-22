@@ -9,6 +9,9 @@
              AutomationProperties.AutomationId="Panel_Inspector">
     <!-- Inspector（FR-INS-01、02）。ヘッダ: Active、名前、Static、Tag、Layer。その下に、コンポーネントごとの折りたたみ（ComponentHeader）。2 つ以上選んでいるときは文だけ。
          名前は Enter かフォーカスが外れたときに確定する（Q-EDT-12）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
     <Grid DataContext="{Binding Inspector}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -68,16 +71,24 @@
             </StackPanel>
         </Grid>
 
-        <!-- ラベルの列の幅は、全コンポーネントでそろえる（IsSharedSizeScope） -->
+        <!-- ラベルの列の幅は、全コンポーネントでそろえる（IsSharedSizeScope）。一番下に Add Component のボタン（1 つ選んでいるときだけ。FR-INS-04） -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-            <ItemsControl ItemsSource="{Binding Components}" Grid.IsSharedSizeScope="True" Focusable="False"
-                          AutomationProperties.AutomationId="Inspector_Components">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <local:ComponentHeader />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Components}" Grid.IsSharedSizeScope="True" Focusable="False"
+                              AutomationProperties.AutomationId="Inspector_Components">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <local:ComponentHeader />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="AddComponentButton" Content="Add Component" Style="{DynamicResource ThemedButton}" Margin="24,12,24,12"
+                        Padding="8,4" Click="OnAddComponentClick" AutomationProperties.AutomationId="Inspector_AddComponent"
+                        Visibility="{Binding CanAddComponent, Converter={StaticResource BoolToVisibility}}" />
+                <!-- ポップアップの中身（AddComponentPopup）は、開くときにコードで作る（テーマの辞書が無い場面でも、パネルを作れるように） -->
+                <Popup x:Name="AddComponentHost" PlacementTarget="{Binding ElementName=AddComponentButton}" Placement="Top"
+                       StaysOpen="False" AllowsTransparency="False" Closed="OnAddComponentClosed" />
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </UserControl>
