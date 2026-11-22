@@ -8,6 +8,7 @@
     <PackageVersion Include="Dirkster.AvalonDock" Version="5.0.2" />
     <PackageVersion Include="Dirkster.AvalonDock.Mvvm.CommunityToolkit" Version="5.0.2" />
     <PackageVersion Include="Dirkster.AvalonDock.Serializer.Xml" Version="5.0.2" />
+    <PackageVersion Include="Dirkster.AvalonDock.Themes.VS2013" Version="5.0.2" />
     <PackageVersion Include="FlaUI.Core" Version="5.0.0" />
     <PackageVersion Include="FlaUI.UIA3" Version="5.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

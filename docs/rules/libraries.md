@@ -54,6 +54,7 @@ paths:
 | AvalonDock | `Dirkster.AvalonDock` | 5.0.2 | 2026-11-21 | `Editor` | ドッキング（D-EDT-07） |
 | AvalonDock の MVVM 連携 | `Dirkster.AvalonDock.Mvvm.CommunityToolkit` | 5.0.2 | 2026-11-21 | `Editor` | AvalonDock と CommunityToolkit.Mvvm の連携 |
 | AvalonDock のレイアウトの XML 保存 | `Dirkster.AvalonDock.Serializer.Xml` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのレイアウトの保存と復元（`XmlLayoutSerializer`。FR-EDT-04）。AvalonDock 5.0 でレイアウトの保存が本体から別のパッケージに分かれた。AvalonDock の一部として使う（D-EDT-07） |
+| AvalonDock の VS2013 テーマ | `Dirkster.AvalonDock.Themes.VS2013` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのテーマ。`Vs2013DarkTheme` を土台に、D-EDT-08 の色で上書きする（`Editor/Editor/Themes/AvalonDockTheme.xaml`。Q-EDT-09、FR-EDT-06）。AvalonDock の一部として使う（D-EDT-07） |
 | FlaUI | `FlaUI.Core`、`FlaUI.UIA3` | 5.0.0 | 2026-11-23 | `Editor.UiTests` | UI 自動化。xUnit から本物の Editor.exe を起動して操作する（D-ENG-17、`Tests/Editor.UiTests/`、L2）。MIT |
 | VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | YAML の読み書き: `.meta`（D-ENG-15）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
@@ -64,7 +65,6 @@ paths:
 
 | ライブラリ | 入れ方 | 使い道 | 決定 | 補足 |
 |---|---|---|---|---|
-| AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
 | ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | OpenColorIO（PyOpenColorIO） | Python のパッケージ（`Tools/OcioBake/` のスクリプトだけで使う道具。エンジンにはリンクしない） | ACES 2.0 と AgX の LUT と比較用の値を焼く。焼いた結果は Git に入れ、テストはそれを読む（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手元、版、ライセンスを、入れるときにこの表に書く |
 | AgX の OCIO 設定 | Troy Sobotka が公開している AgX の OCIO 設定のファイル（`Tools/OcioBake/` の焼く処理が読む） | AgX の LUT を焼く（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手先と版を記録する。入手できなければ、FR-PP-07 の受け入れ条件のとおり式の参照実装に替える |

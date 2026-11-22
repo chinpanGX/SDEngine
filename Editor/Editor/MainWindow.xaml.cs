@@ -5,6 +5,7 @@ using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Layout;
+using SDEngine.Editor.Themes;
 
 namespace SDEngine.Editor;
 
@@ -23,6 +24,7 @@ public partial class MainWindow : Window
         DataContext = new MainWindowViewModel(_channel, new WindowShellCommands(this), new UnavailablePlaybackControls());
 
         InitializeComponent();
+        ThemeResources.ApplyTo(DockManager);
 
         _layout = new LayoutPersistence(paths, WriteWarning);
         _layout.Load(DockManager);

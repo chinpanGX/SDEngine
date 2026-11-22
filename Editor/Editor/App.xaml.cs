@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 using SDEngine.Editor.Core.Settings;
+using SDEngine.Editor.Themes;
 
 namespace SDEngine.Editor;
 
@@ -21,6 +22,8 @@ public partial class App : Application
         }
 
         base.OnStartup(e);
+        // 色とスタイルは、ウィンドウを作る前にアプリの辞書へ入れる（FR-EDT-06）
+        ThemeResources.Load(Resources);
         MainWindow = new MainWindow(paths);
         MainWindow.Show();
     }

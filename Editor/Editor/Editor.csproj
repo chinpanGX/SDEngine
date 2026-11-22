@@ -13,12 +13,17 @@
     <PackageReference Include="Dirkster.AvalonDock.Mvvm.CommunityToolkit" />
     <!-- レイアウトの保存と復元（XML）。5.0 から本体と別のパッケージ（FR-EDT-04） -->
     <PackageReference Include="Dirkster.AvalonDock.Serializer.Xml" />
+    <!-- ドッキングのテーマ。VS2013 Dark を土台に、D-EDT-08 の色で上書きする（FR-EDT-06、Q-EDT-09） -->
+    <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" />
   </ItemGroup>
   <ItemGroup>
     <!-- 既定レイアウト（S-01）。出力の Layout/ にコピーし、保存したレイアウトが無いときに読む。L1 のテストも同じファイルを読む -->
     <None Update="Layout\DefaultLayout.xml" CopyToOutputDirectory="PreserveNewest" />
     <!-- ツールバーのアイコン（Material Symbols Outlined。Apache License 2.0、文は Fonts\MaterialSymbols-LICENSE.txt。Q-EDT-10、D-ENG-52） -->
     <Resource Include="Fonts\MaterialSymbolsOutlined.ttf" />
+    <!-- 本文のフォント（Inter を主にし、日本語の字は Noto Sans JP。SIL OFL 1.1、文は Fonts\Inter-OFL.txt、Fonts\NotoSansJP-OFL.txt。Q-EDT-09、D-ENG-52） -->
+    <Resource Include="Fonts\Inter-Variable.ttf" />
+    <Resource Include="Fonts\NotoSansJP-Variable.ttf" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />
