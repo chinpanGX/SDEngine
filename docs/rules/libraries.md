@@ -34,7 +34,7 @@ paths:
 | ライブラリ | フォルダ | 版 | 導入日 | 使い道 | ビルド |
 |---|---|---|---|---|---|
 | doctest | `External/doctest` | v2.5.3 | 2026-11-20 | 単体テスト | ヘッダだけ |
-| D3D12 Memory Allocator | `External/D3D12MemoryAllocator` | v3.3.0 | 2026-11-21 | GPU メモリの確保 | `.cpp` のビルドは未設定 |
+| D3D12 Memory Allocator | `External/D3D12MemoryAllocator` | v3.3.0 | 2026-11-21 | GPU メモリの確保 | `RenderHardwareInterface` が `D3D12MemAlloc.cpp` をビルドする |
 | EnTT | `External/entt` | v4.0.0 | 2026-11-21 | ECS（D-ECS-02） | ヘッダだけ |
 | cgltf | `External/cgltf` | v1.15 | 2026-11-21 | glTF の読み込み | ヘッダだけ。`CGLTF_IMPLEMENTATION` を 1 か所で定義する（未設定） |
 | meshoptimizer | `External/meshoptimizer` | v1.3 | 2026-11-21 | メッシュの最適化 | `.cpp` のビルドは未設定 |

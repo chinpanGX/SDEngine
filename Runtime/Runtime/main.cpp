@@ -14,12 +14,15 @@
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
 #include "Core/Log.h"
+#include "Core/ProcessMemory.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/MemoryAllocator.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
@@ -43,6 +46,15 @@ namespace
     std::string DescribeHresult(HRESULT hr)
     {
         return std::format("0x{:08X}", static_cast<uint32_t>(hr));
+    }
+
+    // 終わるときに、確保中の GPU メモリとプライベートバイト数をログに残す（FR-RHI-03）。
+    void LogMemoryUsage(SDEngine::RenderHardwareInterface::Device& device)
+    {
+        const auto statistics = device.GetMemoryAllocator().GetStatistics();
+        SDEngine::LogInfo(std::format("D3D12MA: 確保 {} バイト、{} 個。プライベートバイト数: {}",
+                                      statistics.allocation_bytes, statistics.allocation_count,
+                                      SDEngine::GetPrivateBytes()));
     }
 
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
@@ -143,10 +155,10 @@ namespace
             SDEngine::LogError(std::format("スワップチェーンを作れない: {}", DescribeHresult(swap_chain.error())));
             return 1;
         }
-        auto commands = SDEngine::RenderHardwareInterface::CommandList::Create(**device);
-        if (!commands)
+        auto frames = SDEngine::RenderHardwareInterface::FrameResources::Create(**device);
+        if (!frames)
         {
-            SDEngine::LogError(std::format("コマンドリストを作れない: {}", DescribeHresult(commands.error())));
+            SDEngine::LogError(std::format("フレームのリソースを作れない: {}", DescribeHresult(frames.error())));
             return 1;
         }
 
@@ -189,21 +201,18 @@ namespace
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
-            auto recorded = (*commands)->Begin();
+            auto recorded = (*frames)->BeginFrame();
             if (recorded)
             {
-                (*commands)->ClearRenderTarget(back_buffer, CLEAR_COLOR);
-                (*commands)->SetDescriptorHeaps(**heap);
-                (*commands)->SetPipeline(**root, **pipeline, back_buffer);
-                (*commands)->SetRootConstants(VERTICES);
-                (*commands)->SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
-                (*commands)->Draw(3);
-                (*commands)->Transition(back_buffer, RESOURCE_STATE_PRESENT);
-                recorded = (*commands)->End();
-            }
-            if (recorded)
-            {
-                recorded = (*device)->ExecuteAndWait(**commands);
+                SDEngine::RenderHardwareInterface::CommandList& commands = (*frames)->GetCommandList();
+                commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
+                commands.SetDescriptorHeaps(**heap);
+                commands.SetPipeline(**root, **pipeline, back_buffer);
+                commands.SetRootConstants(VERTICES);
+                commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
+                commands.Draw(3);
+                commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
+                recorded = (*frames)->EndFrame();
             }
             if (recorded)
             {
@@ -218,7 +227,7 @@ namespace
         }
 
         // スワップチェーンが使っているバッファを GPU が終えてから壊す。
-        if (const auto waited = (*device)->WaitForIdle(); !waited)
+        if (const auto waited = (*frames)->WaitIdle(); !waited)
         {
             SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
@@ -226,6 +235,7 @@ namespace
         const uint32_t errors = (*device)->GetDebugErrorCount();
         const uint32_t warnings = (*device)->GetDebugWarningCount();
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame));
+        LogMemoryUsage(**device);
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
         // Debug Layer のエラーと警告を 0 にする決まり（NFR-02）を、RunTests.bat が終了コードで確かめる。
         return errors + warnings == 0 ? 0 : 1;

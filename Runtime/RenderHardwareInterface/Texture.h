@@ -8,6 +8,7 @@
 
 #include "Core/Result.h"
 #include "RenderHardwareInterface/Format.h"
+#include "RenderHardwareInterface/MemoryAllocator.h"
 
 struct ID3D12Resource;
 struct ID3D12DescriptorHeap;
@@ -49,6 +50,8 @@ namespace SDEngine::RenderHardwareInterface
 
         [[nodiscard]] Result<void> CreateRtv(Device& device);
 
+        // resource より後に壊す。スワップチェーンのバッファを包んだものは空。
+        MemoryAllocation allocation;
         Microsoft::WRL::ComPtr<ID3D12Resource> resource;
         Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtv_heap;
         uint32_t width = 0;

@@ -76,6 +76,8 @@
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\RingAllocatorTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\FrameResourcesTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />

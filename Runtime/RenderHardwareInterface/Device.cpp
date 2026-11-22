@@ -7,6 +7,8 @@
 #include "Core/StringConversion.h"
 #include "Core/TerminateHandler.h"
 #include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/Fence.h"
+#include "RenderHardwareInterface/MemoryAllocator.h"
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -122,7 +124,7 @@ namespace SDEngine::RenderHardwareInterface
 
     Device::~Device()
     {
-        if (this->direct_queue != nullptr && this->fence != nullptr && this->fence_event != nullptr)
+        if (this->direct_queue != nullptr && this->fence != nullptr)
         {
             // GPU が使っているリソースを先に壊さないよう、終わるまで待つ。失敗しても壊す処理は続ける。
             const auto waited = this->WaitForIdle();
@@ -135,10 +137,6 @@ namespace SDEngine::RenderHardwareInterface
         if (this->info_queue != nullptr)
         {
             this->info_queue->UnregisterMessageCallback(static_cast<DWORD>(this->debug_callback_cookie));
-        }
-        if (this->fence_event != nullptr)
-        {
-            CloseHandle(this->fence_event);
         }
     }
 
@@ -223,16 +221,18 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
-        hr = device->device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&device->fence));
-        if (FAILED(hr))
+        auto fence = Fence::Create(*device->device.Get());
+        if (!fence)
         {
-            return std::unexpected(hr);
+            return std::unexpected(fence.error());
         }
-        device->fence_event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-        if (device->fence_event == nullptr)
+        device->fence = std::move(*fence);
+        auto memory_allocator = MemoryAllocator::Create(*device->device.Get(), *device->adapter.Get());
+        if (!memory_allocator)
         {
-            return std::unexpected(HRESULT_FROM_WIN32(GetLastError()));
+            return std::unexpected(memory_allocator.error());
         }
+        device->memory_allocator = std::move(*memory_allocator);
         return device;
     }
 
@@ -249,6 +249,16 @@ namespace SDEngine::RenderHardwareInterface
     IDXGIFactory6* Device::GetFactory() const noexcept
     {
         return this->factory.Get();
+    }
+
+    Fence& Device::GetFence() noexcept
+    {
+        return *this->fence;
+    }
+
+    MemoryAllocator& Device::GetMemoryAllocator() noexcept
+    {
+        return *this->memory_allocator;
     }
 
     std::string_view Device::GetAdapterName() const noexcept
@@ -285,23 +295,17 @@ namespace SDEngine::RenderHardwareInterface
 
     Result<void> Device::WaitForIdle()
     {
-        ++this->fence_value;
-        HRESULT hr = this->direct_queue->Signal(this->fence.Get(), this->fence_value);
-        if (FAILED(hr))
+        const auto signaled = this->fence->Signal(*this->direct_queue.Get());
+        if (!signaled)
         {
-            return std::unexpected(hr);
+            return std::unexpected(signaled.error());
         }
-        if (this->fence->GetCompletedValue() < this->fence_value)
+        if (const auto waited = this->fence->Wait(*signaled); !waited)
         {
-            hr = this->fence->SetEventOnCompletion(this->fence_value, this->fence_event);
-            if (FAILED(hr))
-            {
-                return std::unexpected(hr);
-            }
-            WaitForSingleObject(this->fence_event, INFINITE);
+            return std::unexpected(waited.error());
         }
         // デバイスが失われていたら、待ちが終わっても結果は使えない。
-        hr = this->device->GetDeviceRemovedReason();
+        const HRESULT hr = this->device->GetDeviceRemovedReason();
         if (FAILED(hr))
         {
             return std::unexpected(hr);

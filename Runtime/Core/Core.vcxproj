@@ -42,6 +42,7 @@
     <ClCompile Include="FatalError.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
     <ClCompile Include="Log.cpp" />
+    <ClCompile Include="ProcessMemory.cpp" />
     <ClCompile Include="StringConversion.cpp" />
     <ClCompile Include="SyncWait.cpp" />
     <ClCompile Include="TaskScheduler.cpp" />
@@ -58,6 +59,7 @@
     <ClInclude Include="FrameTiming.h" />
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
+    <ClInclude Include="ProcessMemory.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />
     <ClInclude Include="StringConversion.h" />

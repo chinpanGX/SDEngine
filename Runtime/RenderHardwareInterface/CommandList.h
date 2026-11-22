@@ -21,7 +21,7 @@ namespace SDEngine::RenderHardwareInterface
     class Texture;
     class ReadbackBuffer;
 
-    // アロケータを 1 つしか持たないので、Begin は前の記録を GPU が終えてから呼ぶ（プールは FR-RHI-03）。
+    // 引数なしの Begin は、自分の 1 つのアロケータを使うので、前の記録を GPU が終えてから呼ぶ。複数フレームは FrameResources が使う。
     // 各コマンドは、テクスチャを要る状態へ自動で遷移させる（呼び出し側が状態を覚えなくてよいように）。
     class CommandList
     {
@@ -33,6 +33,8 @@ namespace SDEngine::RenderHardwareInterface
         CommandList& operator=(const CommandList&) = delete;
 
         [[nodiscard]] Result<void> Begin();
+        // FrameResources が使い回すアロケータで記録を始める。アロケータは GPU が使い終え、Reset してあるものを渡す。
+        [[nodiscard]] Result<void> Begin(ID3D12CommandAllocator& external_allocator);
         [[nodiscard]] Result<void> End();
 
         // state は D3D12_RESOURCE_STATES。
