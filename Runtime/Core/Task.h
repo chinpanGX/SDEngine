@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "Core/Assert.h"
+#include "Core/OperationCanceledException.h"
 #include "Core/UnobservedExceptionHandler.h"
 
 namespace SDEngine
@@ -177,6 +178,74 @@ namespace SDEngine
 
             std::atomic<TaskState> state = TaskState::Running;
             std::coroutine_handle<> continuation;
+            // continuation を再開せずに破棄するときの関数（D-ENG-64）。待つ側が await_suspend で入れる。
+            void (*destroy_continuation)(std::coroutine_handle<>) noexcept = nullptr;
+        };
+
+        // 待たれている Task のフレームを破棄するときに、続きのつながりもたどれる promise。
+        template <typename Promise>
+        concept ChainedPromise = !std::is_void_v<Promise> && requires(Promise& promise) {
+            promise.state;
+            promise.continuation;
+            promise.destroy_continuation;
+        };
+
+        // 再開せずに、フレームを破棄する。Task が待たれていれば、待っている側のフレームも続きのつながりをたどって破棄する
+        // （続きは再開されないので、放っておくと待っている側のフレームが漏れる。D-ENG-64）。
+        // 実行中（Running）で持ち主の Task がまだ生きているときは、フレームを破棄しない。
+        // OperationCanceledException を入れて終わった状態（Done）にし、後始末は持ち主に任せる（D-ENG-65）。
+        // 持ち主が破棄されるか co_await したときに片付ける。
+        // ワーカーが止まったあとの、持ち主が 1 人のときだけ呼ぶ。
+        template <typename Promise>
+        void DestroyFrameChain(std::coroutine_handle<> handle) noexcept
+        {
+            if constexpr (ChainedPromise<Promise>)
+            {
+                Promise& promise = std::coroutine_handle<Promise>::from_address(handle.address()).promise();
+                // 状態の遷移は比較交換で 1 回にする。
+                TaskState expected = TaskState::Running;
+                promise.result.exception = std::make_exception_ptr(OperationCanceledException());
+                if (promise.state.compare_exchange_strong(expected, TaskState::Done, std::memory_order_acq_rel,
+                                                          std::memory_order_acquire))
+                {
+                    return;
+                }
+                promise.result.exception = nullptr;
+                if (expected == TaskState::Done)
+                {
+                    return;
+                }
+                const bool awaited = expected == TaskState::Awaited;
+                const std::coroutine_handle<> next = promise.continuation;
+                const auto destroy_next = promise.destroy_continuation;
+                handle.destroy();
+                if (awaited && destroy_next != nullptr)
+                {
+                    destroy_next(next);
+                }
+            }
+            else
+            {
+                handle.destroy();
+            }
+        }
+
+        // 列に積む続き。再開せずに捨てるときの破棄の関数を、型が分かるうちに持たせる。
+        struct QueuedContinuation
+        {
+            std::coroutine_handle<> handle;
+            void (*destroy)(std::coroutine_handle<>) noexcept = nullptr;
+
+            template <typename Promise>
+            [[nodiscard]] static QueuedContinuation Make(std::coroutine_handle<Promise> handle) noexcept
+            {
+                return {handle, &DestroyFrameChain<Promise>};
+            }
+
+            void Destroy() const noexcept
+            {
+                this->destroy(this->handle);
+            }
         };
     }
 
@@ -234,10 +303,12 @@ namespace SDEngine
 
             // 続きを登録する。登録するまでに終わっていたら、止まらずにそのまま続ける。
             // 終わる側と競合しても、続きは 1 回だけ再開される（状態を 1 回の比較交換で切り替える）。
-            bool await_suspend(std::coroutine_handle<> continuation) noexcept
+            template <typename Promise>
+            bool await_suspend(std::coroutine_handle<Promise> continuation) noexcept
             {
                 promise_type& promise = this->handle.promise();
                 promise.continuation = continuation;
+                promise.destroy_continuation = &Detail::DestroyFrameChain<Promise>;
                 Detail::TaskState expected = Detail::TaskState::Running;
                 return promise.state.compare_exchange_strong(expected, Detail::TaskState::Awaited,
                                                              std::memory_order_acq_rel, std::memory_order_acquire);

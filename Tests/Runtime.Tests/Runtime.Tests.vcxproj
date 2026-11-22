@@ -53,6 +53,7 @@
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
+    <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
     <ClCompile Include="Common\TolerancesHashTests.cpp" />
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
@@ -65,6 +66,7 @@
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\TaskTests.cpp" />
+    <ClCompile Include="Core\ThreadPoolTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
@@ -75,6 +77,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\Tolerances.h" />
   </ItemGroup>
   <ItemGroup>

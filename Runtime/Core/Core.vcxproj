@@ -38,17 +38,21 @@
     </ClCompile>
     <ClCompile Include="Core.cpp" />
     <ClCompile Include="Assert.cpp" />
+    <ClCompile Include="Async.cpp" />
     <ClCompile Include="FatalError.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="StringConversion.cpp" />
+    <ClCompile Include="TaskScheduler.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
+    <ClCompile Include="ThreadPool.cpp" />
     <ClCompile Include="UnobservedExceptionHandler.cpp" />
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Core.h" />
     <ClInclude Include="Assert.h" />
+    <ClInclude Include="Async.h" />
     <ClInclude Include="FatalError.h" />
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
@@ -58,10 +62,12 @@
     <ClInclude Include="StringHash.h" />
     <ClInclude Include="OperationCanceledException.h" />
     <ClInclude Include="Task.h" />
+    <ClInclude Include="TaskScheduler.h" />
     <ClInclude Include="TaskVoid.h" />
     <ClInclude Include="TerminateHandler.h" />
     <ClInclude Include="UnobservedExceptionHandler.h" />
     <ClInclude Include="Thread.h" />
+    <ClInclude Include="ThreadPool.h" />
     <ClInclude Include="Window.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
