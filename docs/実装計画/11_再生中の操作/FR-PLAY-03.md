@@ -6,7 +6,7 @@
 | 仕様書 | [31_再生中の入力とカメラ](../../仕様書/エディタ/31_再生中の入力とカメラ.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[31_再生中の入力とカメラ](../../仕様書/エディタ/31_再生中の入力とカメラ.md) §2）、D-PLAY-02、D-PLAY-03、D-EDT-14、[実装で確定すること](../../仕様書/実装で確定すること.md) §1.3 の暫定値、規約から作った。
+仕様書の要件と受け入れ条件（[31_再生中の入力とカメラ](../../仕様書/エディタ/31_再生中の入力とカメラ.md) §2）、D-PLAY-02、D-PLAY-03、D-EDT-14、D-ECS-09、[実装で確定すること](../../仕様書/実装で確定すること.md) §1.3 の暫定値、規約から作った。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -23,9 +23,9 @@ CPU テスト: 入力（右ドラッグの移動量、ホイールの量）を�
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Scene | `Scene/OrbitCamera.h` | `SDEngine::Scene::OrbitCamera` | カメラに付けるコンポーネント。項目は Target（エンティティの参照）だけ。Add Component の一覧に入る |
-| Scene | `Scene/OrbitCameraSystem.h/.cpp` | `SDEngine::Scene::OrbitCameraSystem` | C++ の ECS のシステム（D-PLAY-03）。`PlayInput`（FR-PLAY-01）の右ドラッグとホイールで、角度と距離を変え、カメラの Transform を書く。Transform のシステム（FR-ECS-02）より前に動くよう、自己登録のときに段階と順番を書く |
+| Scene | `Scene/OrbitCameraSystem.h/.cpp` | `SDEngine::Scene::OrbitCameraSystem` | C++ の ECS のシステム（D-PLAY-03）。`PlayInput`（FR-PLAY-01）の右ドラッグとホイールで、角度と距離を変え、カメラの Transform を書く。Transform のシステム（FR-ECS-02）より前に動くよう、自己登録のときに段階と順番を書く。動く時の区別は「再生中だけ」（D-ECS-09 の既定）。Target が空のときは、Hierarchy の並び順で最初の Animator を持つエンティティを中心にする（決めたことの 2） |
 | Scene | `Scene/OrbitCameraMath.h/.cpp` | `SDEngine::Scene::ComputeOrbitTransform()` など | 角度と距離から位置と向きを出す計算、範囲への収め方、初期の角度と距離の求め方。テストの期待値と同じ式を、システムから切り離して置く |
-| Scene | 同上 | `SDEngine::Scene::OrbitCameraState` | 再生中だけ持つ角度と距離（「確認したいこと」の 1）。停止すると、エディタのデータの送り直しで消える（D-EDT-14） |
+| Scene | 同上 | `SDEngine::Scene::OrbitCameraState` | 再生中だけ持つ角度と距離。型情報に登録せず、エディタに送らず保存もしない、ランタイムだけのコンポーネント（決めたことの 1）。停止すると、エディタのデータの送り直しで消える（D-EDT-14） |
 | テスト | `Tests/Runtime.Tests/Scene/OrbitCameraSystemTests.cpp` | — | 受け入れ条件 1〜3。期待値は double で別に計算する |
 
 - 毎フレームの処理なので、定常状態でヒープを確保しない（D-ENG-37、NFR-11）。
@@ -34,7 +34,7 @@ CPU テスト: 入力（右ドラッグの移動量、ホイールの量）を�
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. Transform が期待値と ≤ 1e-5 | `OrbitCameraSystemTests`: 右ドラッグ（x、y の画素数）とホイールを注入し、1 回動かした Transform を、暫定値から double で計算した期待値と比べる | doctest の結果（`Build/test-log.txt`） |
+| 1. Transform が期待値と ≤ 1e-5 | `OrbitCameraSystemTests`: 右ドラッグ（x、y の画素数）とホイールを注入し、1 回動かした Transform を、暫定値から double で計算した期待値と比べる。Target が空で Animator を持つエンティティが 2 つあるとき、Hierarchy の並び順で先のものが中心になることも確かめる | doctest の結果（`Build/test-log.txt`） |
 | 2. 上下の角度と距離が範囲内 | 同じテストで、大きなドラッグとホイールを注入し、上下が −10°〜+80°、距離が 1.0〜10 m に収まることを確かめる。初期値が範囲の外になる置き方も確かめる | doctest の結果 |
 | 3. 外すと変わらない | 同じテストで `OrbitCamera` を外して注入し、Transform が変わらないことを確かめる。別のカメラに付け替えると、そちらが動くことも確かめる | doctest の結果 |
 | （非機能）毎フレームのヒープ確保 0 | NFR-11 のテスト（Release） | `Build/test-results.txt` |
@@ -48,7 +48,7 @@ CPU テスト: 入力（右ドラッグの移動量、ホイールの量）を�
 - Animator コンポーネントとボーン更新（FR-ANIM-02。Target が空のときの中心）
 - コンポーネントの型情報（Reflection）登録（FR-ECS-05。エンティティの参照の欄）、Add Component（FR-INS-04）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **再生中だけ持つ角度と距離の置き場所。** 型情報に登録しない、ランタイムだけのコンポーネントにしてよいか。（おすすめ: そうする。再生中のクリップの切り替え FR-ANIM-04 の状態と同じ置き方にする）
-2. **Target が空のときの「最初の Animator を持つエンティティ」の「最初」の順。** 仕様書に順の定義が無い。（おすすめ: Hierarchy の並び順で最初のもの。毎回同じ結果になり、利用者にも分かる）
+1. 再生中だけ持つ角度と距離は、型情報に登録しない、ランタイムだけのコンポーネントに置く。再生中のクリップの切り替え（FR-ANIM-04）の状態と同じ置き方にする。
+2. Target が空のときの「最初の Animator を持つエンティティ」は、Hierarchy の並び順で最初のものにする。毎回同じ結果になり、利用者にも分かる。

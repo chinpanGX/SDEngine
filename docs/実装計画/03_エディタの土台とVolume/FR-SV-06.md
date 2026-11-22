@@ -6,9 +6,9 @@
 | 仕様書 | [23_SceneView](../../仕様書/エディタ/23_SceneView.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、S-05 の WPF のツールバー）、Q-VP-05（ツールバーはビューの外の WPF）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節（ギズモの表示はランタイムが持ち、エディタは制御のコマンド `SetViewOptions` で置く）から作った。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、S-05 の WPF のツールバー）、Q-VP-05（ツールバーはビューの外の WPF）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節（ギズモの表示はランタイムが持ち、エディタは制御のコマンド `SetViewOptions` で置く）、D-ENG-52 から作った。
 
-グリッドとアイコンを実際に描くのは、ビューポート内の表示（FR-SV-02。05）。この要件では、メニューの切り替えと、ランタイムへの伝達までを作る。
+グリッドとアイコンを実際に描くのは、ビューポート内の表示（FR-SV-02）の `GridRenderer` と `IconRenderer` で、表で前にある。この要件では、メニューの切り替えと、ランタイムへの伝達と、2 つの描画への受け渡しまでを作る。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -18,18 +18,19 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs`（変える） | `ShowGrid`、`ShowIcons`、`ToggleGridCommand`、`ToggleIconsCommand` | Gizmos メニューの 2 つの切り替え。変わったら `SetViewOptions{viewId, gizmos{grid, icons}}` を送る（最新が勝つ。描画モード（FR-SV-08）とスナップ（FR-PLC-04）も同じメッセージに載るので、今の値をすべて載せて送る）。つなぎ直したら今の値を送り直す |
-| Editor | `Panels/SceneViewToolbar.xaml`（変える） | `Gizmos v` のドロップダウン | チェックの付く 2 項目（Grid、Icons）。AutomationId を付ける |
-| Runtime.exe | `EditorView/ViewHost.cpp`（変える。置き場所は FR-EDT-07 の「確認したいこと」の 5） | `ViewOptions` | `SetViewOptions` のグリッドとアイコンの値を持つ。描画は FR-SV-02 がこの値を見る |
+| Editor.Core | `SceneView/SceneViewToolbarViewModel.cs`（変える） | `ShowGrid`、`ShowIcons`、`ToggleGridCommand`、`ToggleIconsCommand` | Gizmos メニューの 2 つの切り替え。既定はどちらもオン（Unity と同じ）。変わったら `SetViewOptions{viewId, gizmos{grid, icons}}` を送る（最新が勝つ。カメラ速度（FR-SV-03）、描画モード（FR-SV-08）、スナップ（FR-PLC-04）も同じメッセージに載るので、今の値をすべて載せて送る）。つなぎ直したら今の値を送り直す。値はエディタを閉じると忘れる（起動のたびに既定値） |
+| Editor | `SceneView/SceneViewToolbar.xaml`（変える） | `Gizmos v` のドロップダウン | チェックの付く 2 項目（Grid、Icons）。AutomationId を付ける |
+| EditorLink | `Runtime/EditorLink/ViewOptions.h/.cpp` | `SDEngine::EditorLink::ViewOptions` | `SetViewOptions` のグリッドとアイコンの値を持つ。`ViewHost` が持ち、毎フレーム FR-SV-02 の `GridRenderer` と `IconRenderer` に渡す（オフなら描かない。アイコンがオフのときは ID バッファ（FR-SV-04）にもアイコンを描かない） |
 
 - 表示の切り替えはドキュメントの編集ではないので、Undo に積まない（Undo は編集操作。D-EDT-10）。
 - ランタイムが止まっていても切り替えられる。値はエディタが持ち、つないだときに送る（21 3.4 節の書き込み者の表「エディタが最後に知った値を持つ」）。
+- Preferences は作らない（D-SCOPE-11）ので、切り替えは保存しない。
 
 ### 手順
 
-1. `SceneViewToolbarViewModel` のテスト（下の 1〜3）を先に書き、作る。
+1. `SceneViewToolbarViewModel` のテスト（下の 1〜4）を先に書き、作る。
 2. ツールバーに Gizmos のドロップダウンを置く。
-3. ランタイムの `ViewHost` で `SetViewOptions` の値を受けて持つ（C++ の単体テストは下の 4）。
+3. ランタイムの `ViewOptions` で `SetViewOptions` の値を受けて持ち、`GridRenderer` と `IconRenderer` に渡す（C++ の単体テストは下の 5）。
 4. `Tests\RunTests.bat` を Debug と Release で通す。
 
 ### テストコード
@@ -39,28 +40,36 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 public sealed class GizmosMenuTests
 {
     [Fact]
-    public void ToggleGridSendsSetViewOptionsWithTheNewValue()  // 1
+    public void GridAndIconsAreOnByDefault()  // 1
+    {
+        var toolbar = new SceneViewToolbarViewModel(viewId: 0, new FakeRuntimeChannel(connected: true));
+        Assert.True(toolbar.ShowGrid);
+        Assert.True(toolbar.ShowIcons);
+    }
+
+    [Fact]
+    public void ToggleGridSendsSetViewOptionsWithTheNewValue()  // 2
     {
         var channel = new FakeRuntimeChannel(connected: true);
         var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel);
-        var before = toolbar.ShowGrid;
         toolbar.ToggleGridCommand.Execute(null);
-        Assert.Equal(!before, toolbar.ShowGrid);
-        Assert.Equal(!before, channel.LastSent<SetViewOptions>().Gizmos.Grid);
+        Assert.False(toolbar.ShowGrid);
+        Assert.False(channel.LastSent<SetViewOptions>().Gizmos.Grid);
     }
 
     [Fact]
-    public void ToggleIconsDoesNotChangeTheGrid()  // 2
+    public void ToggleIconsKeepsTheGridAndTheCameraSpeed()  // 3
     {
         var channel = new FakeRuntimeChannel(connected: true);
-        var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel);
-        var grid = toolbar.ShowGrid;
+        var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel) { CameraSpeed = 3 };
         toolbar.ToggleIconsCommand.Execute(null);
-        Assert.Equal(grid, channel.LastSent<SetViewOptions>().Gizmos.Grid);
+        var sent = channel.LastSent<SetViewOptions>();
+        Assert.True(sent.Gizmos.Grid);
+        Assert.Equal(3, sent.CameraSpeed);
     }
 
     [Fact]
-    public void ValuesAreSentAgainAfterReconnecting()  // 3
+    public void ValuesAreSentAgainAfterReconnecting()  // 4
     {
         var channel = new FakeRuntimeChannel(connected: false);
         var toolbar = new SceneViewToolbarViewModel(viewId: 0, channel);
@@ -73,10 +82,12 @@ public sealed class GizmosMenuTests
 ```
 
 ```cpp
-// 4. Tests/Runtime.Tests/EditorView/ViewOptionsTests.cpp
+// 5. Tests/Runtime.Tests/EditorLink/ViewOptionsTests.cpp
 TEST_CASE("SetViewOptions updates the grid and icon flags of the view")
 {
-    ViewOptions options;
+    SDEngine::EditorLink::ViewOptions options;
+    CHECK(options.show_grid);                 // 既定はオン
+    CHECK(options.show_icons);
     options.Apply(TestMessages::SetViewOptions({.grid = false, .icons = true}));
     CHECK_FALSE(options.show_grid);
     CHECK(options.show_icons);
@@ -93,13 +104,13 @@ TEST_CASE("SetViewOptions updates the grid and icon flags of the view")
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」と C# のビルド | `Build/test-results.txt` |
 
 - 動作検証は、実装とは別のエージェントが、上の表の確かめ方をそのまま実行して行う（[development-rules](../../development-rules.md) §3）。
-- グリッドとアイコンが画面で消えたり出たりすることは、FR-SV-02（05）を作ったときに確かめる。
+- グリッドとアイコンが画面で消えたり出たりすることは、スクリーンショットを証拠に残す（FR-SV-02 が前にあるので、この要件で撮る。L3 の代わりにはしない）。
 
 ### 実装で確かめること
 
 - WPF のドロップダウンの中のチェック付きの項目に、FlaUI から AutomationId で届くか（後で UI 自動化を足すときのため）。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **グリッドとアイコンの表示の既定値。** おすすめ: 両方オン（Unity と同じ）。
-2. **エディタを閉じて開き直したときに、切り替えを覚えておくか。** Preferences は作らない（D-SCOPE-11）。おすすめ: 覚えない（起動のたびに既定値）。
+1. グリッドとアイコンの表示の既定値は、両方オン（Unity と同じ）。
+2. エディタを閉じて開き直したときに、切り替えを覚えない（起動のたびに既定値。Preferences は作らない。D-SCOPE-11）。

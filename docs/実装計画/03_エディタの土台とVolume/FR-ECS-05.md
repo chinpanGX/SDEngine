@@ -25,13 +25,25 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 
 - nlohmann/json は Core の `pch.h` に入れる（D-ENG-35）。Core の公開ヘッダは `nlohmann/json_fwd.hpp` だけを読む。
 - 型情報の正は C++ の 1 か所（D-ECS-05、U-14-1）。C# 側のコンポーネントのクラスは作らない（D-ECS-08）。
-- JSON の値の書き方（ベクトル、enum、参照）とフィールドの名前の付け方は「確認したいこと」の 1、2 が決まってから、この表に足す。
+- JSON のフィールド名は、C++ のメンバ名（`snake_case`）から `SDENGINE_FIELD` が自動で camelCase に変える（`spot_angle` → `spotAngle`。notes C §8.2 の形）。名前は 1 か所に書く（D-ECS-05）。変換は `Core/Reflection/FieldName.h` の `constexpr` の関数 `ToCamelCase()` に置き、テストで確かめる。
+- JSON の値の書き方は notes C §2.3 の表に従い、GUID の表記とアセット参照の形だけ 02_規約 に合わせる（D-CNV-09）:
+
+| 値 | JSON |
+|---|---|
+| float | 有効桁 9 桁（N-21-01） |
+| Vector2/3/4、Quaternion（x, y, z, w）、Color（リニア RGBA） | 配列 |
+| enum | `SDENGINE_ENUM` に書いた名前の文字列 |
+| エンティティ参照 | `{"entity": "<guid>"}`。無参照は `null` |
+| アセット参照 | `{"guid": "<guid>", "fileID": 1234}`（`fileID` は 64 bit 整数。02_規約 §3.3、D-CNV-09） |
+| GUID | ハイフンなし、小文字の 16 進数 32 桁（D-CNV-09） |
+
+- 静的ライブラリの中の自己登録がリンクで消えないよう、Runtime.exe と Runtime.Tests.exe のリンクに `/WHOLEARCHIVE:Scene.lib` を足す（D-ENV-09 を保ち、登録する側のファイルを触らない）。システムの登録（FR-ECS-03）と Rendering Debugger のパネル（FR-DBG-01）も同じ形で、それぞれのライブラリを足す。
 
 ### 手順
 
-1. Core の `pch.h` に `<nlohmann/json.hpp>` を足す。
+1. Core の `pch.h` に `<nlohmann/json.hpp>` を足す。Runtime.vcxproj と Runtime.Tests.vcxproj のリンクの追加オプションに `/WHOLEARCHIVE:Scene.lib` を足す（[libraries](../../rules/libraries.md) の `*.vcxproj` を触るときの決まりに従う）。
 2. `TypeInfo`、`TypeRegistry` を作る。テストの中だけで登録したコンポーネントで、列挙のテストを先に書く（下の 1）。
-3. `FieldJson` を作り、型ごとの往復のテストを通す（下の 2）。
+3. `FieldName`（camelCase の変換）と `FieldJson` を作り、名前の変換と型ごとの往復のテストを通す（下の 2）。ベクトル、enum、エンティティ参照、アセット参照は上の表の形で書く。
 4. `SDENGINE_COMPONENT` と `ComponentRegistry` を作り、エンティティのコンポーネントを型の名前で JSON に書き出して戻すテストを通す（下の 3）。
 5. FR-ECS-01 の `EntityGuid` は `runtimeOnly` として登録する（digest と保存の対象外。21 3.4 節）。
 
@@ -47,11 +59,13 @@ struct TestLamp
     TestMode mode = TestMode::On;
     float intensity = 1.5f;
     int32_t count = 3;
+    float spot_angle = 30.0f;
 };
 SDENGINE_COMPONENT(TestLamp, "Test",
     SDENGINE_FIELD(mode),
     SDENGINE_FIELD(intensity, .min = 0.0f, .tooltip = "明るさ", .unit = "lux"),
-    SDENGINE_FIELD(count, .visible_if = SDEngine::FieldCondition::Equals("mode", "On")));
+    SDENGINE_FIELD(count, .visible_if = SDEngine::FieldCondition::Equals("mode", "On")),
+    SDENGINE_FIELD(spot_angle));
 
 // Core/TypeRegistryTests.cpp（受け入れ条件 1: 列挙）
 TEST_CASE("registered components are enumerated with their fields, defaults and meta")
@@ -60,7 +74,8 @@ TEST_CASE("registered components are enumerated with their fields, defaults and 
     REQUIRE(info.has_value());
     const SDEngine::ComponentTypeInfo& lamp = info->get();
     CHECK(lamp.category == "Test");
-    REQUIRE(lamp.fields.size() == 3);
+    REQUIRE(lamp.fields.size() == 4);
+    CHECK(lamp.fields[3].name == "spotAngle");  // snake_case のメンバ名を camelCase に変える
     CHECK(lamp.fields[1].type == SDEngine::FieldType::Float);
     CHECK(lamp.fields[1].meta.min == 0.0f);
     CHECK(lamp.fields[1].default_value == nlohmann::json(1.5f));
@@ -81,6 +96,17 @@ TEST_CASE("a component round-trips through JSON by its type name")
     REQUIRE(ops.AddFromJson(*entity, written).has_value());
     CHECK(entity->Get<TestLamp>().intensity == 0.1f);  // 9 桁で書けば float はビットまで戻る
     CHECK(entity->Get<TestLamp>().mode == TestMode::Off);
+    CHECK(written["mode"] == "Off");  // enum は名前の文字列
+    CHECK(written.contains("spotAngle"));
+}
+
+// Core/FieldJsonTests.cpp（値の書き方）
+TEST_CASE("vectors are arrays, asset references are guid and fileID, and empty entity references are null")
+{
+    // Vector3{1, 2, 3} → [1.0, 2.0, 3.0]
+    // AssetRef{TestGuid(2), 1234} → {"guid": "<32 桁>", "fileID": 1234}（ハイフンなし小文字。D-CNV-09）
+    // 無参照の EntityRef → null、参照あり → {"entity": "<32 桁>"}
+    // それぞれ FieldFromJson で戻して一致することを確かめる
 }
 
 TEST_CASE("a value of the wrong type is rejected as BadValue")
@@ -97,7 +123,7 @@ TEST_CASE("a value of the wrong type is rejected as BadValue")
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 型情報の列挙 | `TypeRegistryTests` | doctest の結果（`Build/test-log.txt`） |
-| 1. JSON への往復 | `ComponentJsonTests`、`FieldJsonTests`（`FieldType` の値ごとの往復） | doctest の結果 |
+| 1. JSON への往復 | `ComponentJsonTests`、`FieldJsonTests`（`FieldType` の値ごとの往復、値の書き方、camelCase の名前） | doctest の結果 |
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
 
 ### 実装で確かめること
@@ -105,8 +131,8 @@ TEST_CASE("a value of the wrong type is rejected as BadValue")
 - nlohmann/json で float を有効桁 9 桁で書く方法（N-21-01）。`std::format("{:.9g}")` の文字列から double に戻して入れる案で進め、9 桁を超える桁が出ないことをテストで確かめる。
 - マクロの引数の書き方（指示付き初期化の `.min = ...` を可変長引数で受ける形）が、MSVC の `/permissive-` と `/W4` で警告なく通るか。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **JSON のフィールド名の付け方。** C++ のメンバは `snake_case`（[coding-style](../../rules/coding-style.md)）、型情報の名前は Unity と同じ（D-CNV-06）で、notes C §8.2 の形は `spotAngle` のような camelCase。マクロでメンバ名から自動で camelCase に変えるか、名前を別に書くか。おすすめ: 自動で変える（1 か所に書く D-ECS-05 を保てる）。変換の結果はテストで確かめる。
-2. **JSON の値の書き方。** ベクトル・クォータニオン・色を配列、enum を名前の文字列、エンティティ参照を `{"entity": "<guid>"}`、アセット参照を `{"guid": "...", "fileID": ...}` で書くか。notes C §2.3 の表は採用の記録が無く、アセット参照は [02_規約](../../仕様書/基盤/02_規約.md) §3.3（`guid` と `fileID`）と notes C（`asset` と `sub`）が違う。おすすめ: notes C §2.3 の表に従い、GUID の表記とアセット参照の形だけ 02_規約 に合わせる。
-3. **静的ライブラリの中の自己登録が、リンクで消えないようにする方法。** `Scene.lib` の `.cpp` に置いた `SDENGINE_COMPONENT` は、どこからも参照されないと exe に入らない（MSVC の静的ライブラリの動き）。既存ファイルを触らずに足す（D-ENV-09）には、Runtime.exe と Runtime.Tests.exe のリンクに `/WHOLEARCHIVE:Scene.lib` を足すのがおすすめ。`*.vcxproj` を変えるので、先に決めたい（システムの登録 FR-ECS-03 と Rendering Debugger のパネル FR-DBG-01 も同じ）。
+- JSON のフィールド名: C++ のメンバ名（`snake_case`）から、マクロが自動で camelCase に変える。変換の結果はテストで確かめる。
+- JSON の値の書き方: notes C §2.3 の表に従う（ベクトル・クォータニオン・色は配列、enum は名前の文字列、エンティティ参照は `{"entity": "<guid>"}`）。GUID の表記とアセット参照の形（`{"guid", "fileID"}`）は 02_規約 に合わせる（D-CNV-09）。
+- 自己登録がリンクで消えないよう、Runtime.exe と Runtime.Tests.exe のリンクに `/WHOLEARCHIVE:Scene.lib` を足す。FR-ECS-03 と FR-DBG-01 も同じ形にする。

@@ -6,7 +6,7 @@
 | 仕様書 | [17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、D-TOD-03、D-PP-04）、[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) の FR-PP-03 から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、D-TOD-03、D-PP-04、D-TST-09、D-TST-11）、[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) の FR-PP-03 から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -21,13 +21,13 @@
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Tests | `Tests/Runtime.Tests/RenderPipeline/TimeOfDayExposureTests.cpp` | — | 受け入れ条件 1、2。昼と夜で 60 フレームずつ描き、EV を読み戻して、CPU でヒストグラムから求めた期待値と比べる（FR-PP-03 の受け入れ条件 3 と同じ求め方） |
-| テストシーン | 確認したいこと 1 | — | Time Of Day と、Automatic Histogram の Exposure を入れたシーン |
+| テストシーン | `Tests/Scenes/test_time_of_day_exposure_000.json`、`_050`（D-TST-09） | — | `test_time_of_day`（FR-TOD-03）を写し、Global Volume に Automatic Histogram の Exposure を入れたもの（`test_time_of_day` の候補画像は変えない）。テストシーンの一覧（FR-TST-04）に足す。Limit Min / Max は既定値のまま |
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. 昼と夜で EV が期待値と ±0.1 EV | `TimeOfDayExposureTests`（ヘッドレスで描いて読み戻す。時刻は固定し、再生しない。Q-TOD-07） | `Build/test-log.txt` の測定値と結果。[実装で確定すること](../../仕様書/実装で確定すること.md) への記録 |
+| 1. 昼と夜で EV が期待値と ±0.1 EV | `TimeOfDayExposureTests`（doctest の GPU のテスト。D-TST-11。時刻は固定し、再生しない。Q-TOD-07）。夜の EV が Limit に当たったら、そのことも記録する | `Build/test-log.txt` の測定値と結果。[実装で確定すること](../../仕様書/実装で確定すること.md) への記録 |
 | 2. 昼の EV > 夜の EV | 同上 | 同上 |
 | 3. FR-PP-03 と同じ値 | 許容値を `Tests/tolerances.json` の同じ行から読む（FR-TST-05） | `Tests/tolerances.json` |
 
@@ -37,7 +37,10 @@
 - 太陽の向きへの空・影・環境光の追従（FR-TOD-03）、時刻による太陽の向きの決定（FR-TOD-02）
 - ヘッドレス実行と画像比較 CLI（FR-TST-01）、許容値と golden の変更履歴（FR-TST-05）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **テストのシーン。** 仕様書にこの要件のシーンが無い。`test_time_of_day`（FR-TOD-03）の Volume を自動露出に替えると、その候補画像が変わる。おすすめ: `test_time_of_day` を写したシーンに Automatic Histogram の Exposure を入れたもの（例 `test_time_of_day_exposure`）を、テストシーンの一覧（FR-TST-04）に足す。
-2. **夜の EV が Limit Min に当たるときの扱い。** Limit に当たると、期待値との比べ方が変わる。おすすめ: Limit Min / Max は既定値のままにし、夜の EV が Limit に当たったら、そのことを記録して最後の人の確認で決める。
+- テストのシーンは、`test_time_of_day` を写したシーンに Automatic Histogram の Exposure を入れた `test_time_of_day_exposure` を、テストシーンの一覧（FR-TST-04）に足す。40_検証 §3.8 に書く（仕様書の変更）。
+
+### 確認したいこと（利用者に聞く）
+
+1. **夜の EV が Limit Min に当たるときの扱い。** Limit に当たると、期待値との比べ方が変わる。それまでは Limit Min / Max を既定値のままにし、夜の EV が Limit に当たったら、そのことを記録して最後の人の確認で聞く。

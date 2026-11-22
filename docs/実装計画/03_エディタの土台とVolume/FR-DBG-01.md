@@ -18,26 +18,27 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Core（置き場所は「確認したいこと」の 1） | `Core/DebugPanel.h/.cpp` | `SDEngine::IDebugPanel` | 1 つのパネル。`Describe(DebugPanelBuilder&)` で定義（タブ名、ウィジェットの種類と並び）を書き、`WriteValues(DebugValueWriter&)` で今の値を書き、`SetWidget(widget_id, value)` と `Invoke(widget_id)` で変更を受ける |
+| Core | `Core/DebugPanel.h/.cpp` | `SDEngine::IDebugPanel` | 1 つのパネル。`Describe(DebugPanelBuilder&)` で定義（タブ名、ウィジェットの種類と並び）を書き、`WriteValues(DebugValueWriter&)` で今の値を書き、`SetWidget(widget_id, value)` と `Invoke(widget_id)` で変更を受ける |
 | Core | 同上 | `SDEngine::DebugWidgetKind` | Q-DBG-01 の種類: `Enum`、`Bool`、`Int`、`Float`、`Button`、`ReadOnlyValue`、`Table`、`LineGraph`、`RenderGraphMatrix` |
 | Core | 同上 | `SDEngine::DebugPanelEntry`、`SDEngine::DebugPanels` | 自己登録の一覧は、FR-EDT-11 の `SDEngine::AutoRegistry<Entry>` を使う（FR-EDT-11 の作業の計画が、デバッグパネルをこの仕組みの使い手に挙げている）。`DebugPanelEntry` は名前とパネルを作る関数。`DebugPanels` は作ったパネルを持ち、`GetRevision()` と、定義が変わったときに増やす `MarkChanged()` を持つ |
 | Core | 同上 | `SDENGINE_DEBUG_PANEL(Type)` | パネルの型を、静的な初期化で一覧に登録するマクロ（D-EDT-09）。中で `SDENGINE_AUTO_REGISTER`（FR-EDT-11）を使う |
-| Core（メッセージ） | `Protocol/Messages.h`（足す） | `DebugGetPanels`（qry）、`DebugPanelsChanged`、`DebugValues`（evt）、`DebugSubscribe`、`DebugSetWidget`、`DebugInvoke`（cmd） | 名前は 29 の 3.5 節と C §3 の一覧。`SDENGINE_MESSAGE`（FR-EDT-02）で登録する（FR-EDT-01、FR-RG-06 と同じ置き方） |
-| Core | `Core/DebugPanelJson.cpp` | `SDEngine::WriteDebugPanelDefinitions()` | 定義を JSON（nlohmann/json。D-ENG-05）にする。ウィジェットの語彙はコンポーネントの型情報と同じ（`ftype`、`meta`、`visibleIf`。3.5 節）。形は「確認したいこと」の 3 |
-| Runtime.exe | `Runtime/Runtime/DebugPanelService.h/.cpp` | `DebugPanelService` | 通信の受け口（[project-structure](../../project-structure.md)）。FR-EDT-01 の `EditorLink` から呼ぶ。`DebugGetPanels` に定義と `revision` を返す。`revision` が変われば `DebugPanelsChanged{revision}` を送る。`DebugSubscribe` されたパネルの値だけを `DebugValues` で送る（既定 5 Hz、Stats は 10 Hz まで）。`DebugSetWidget` の `revision` が違えば `StaleRevision` を返す |
+| EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `DebugGetPanels`（qry）、`DebugPanelsChanged`、`DebugValues`（evt）、`DebugSubscribe`、`DebugSetWidget`、`DebugInvoke`（cmd） | 名前は 29 の 3.5 節と C §3 の一覧。`SDENGINE_MESSAGE`（FR-EDT-02）で登録する（FR-EDT-01、FR-RG-06 と同じ置き方） |
+| Core | `Core/DebugPanelJson.cpp` | `SDEngine::WriteDebugPanelDefinitions()` | 定義を JSON（nlohmann/json。D-ENG-05）にする。ウィジェットの語彙はコンポーネントの型情報と同じ（3.5 節）。形: 型情報のフィールドと同じ `name`、`ftype`、`meta`、`visibleIf` に、Debugger 専用の `widget`（`button`、`readonly`、`table`、`lineGraph`、`renderGraphMatrix`）と、表の列（`columns`）、グラフの長さ（`length`）を足す（notes C §8.4 の形） |
+| EditorLink | `Runtime/EditorLink/DebugPanelService.h/.cpp` | `DebugPanelService` | エディタとつなぐランタイム側のコードなので EditorLink に置く（D-ENG-52 の (1)。doctest からリンクできる）。FR-EDT-01 の `EditorLink` から呼ぶ。`DebugGetPanels` に定義と `revision` を返す。`revision` が変われば `DebugPanelsChanged{revision}` を送る。`DebugSubscribe` されたパネルの値だけを `DebugValues` で送る（既定 5 Hz、Stats は 10 Hz まで）。`DebugSetWidget` の `revision` が違えば `StaleRevision` を返す |
 | Editor.Core | `Debugger/RenderingDebuggerViewModel.cs` | `SDEngine.Editor.Core.Debugger.RenderingDebuggerViewModel` | つないだら `DebugGetPanels` で定義を取り、`Panels`（タブ）を作る。`DebugPanelsChanged` で取り直す。見えているパネルを `DebugSubscribe` し、`DebugValues` を当てる。ウィジェットの変更を `DebugSetWidget`（`revision` 付き）で送り、`StaleRevision` なら取り直す。ランタイムが止まっている間はパネルを無効にする（U-12） |
 | Editor.Core | `Debugger/DebugWidgetViewModelFactory.cs` | `DebugWidgetViewModelFactory` | enum、bool、int、float は、Inspector と同じ部品（FR-EDT-02 の `FieldViewModel` と、FR-INS-03 の型ごとの部品）を使う。`Button`、`ReadOnlyValue`、`Table`、`LineGraph` はここで作る。`RenderGraphMatrix` は FR-DBG-04 で作る |
-| Editor | `Panels/RenderingDebuggerPanel.xaml(.cs)` | `RenderingDebuggerPanel` | 左にパネルの一覧、右に選んだパネルの中身（S-07）。既定の置き場所は下段のタブ（Q-DBG-06）。パネルは C# の属性で登録する（FR-EDT-11） |
+| Editor | `Debugger/RenderingDebuggerPanel.xaml(.cs)` | `RenderingDebuggerPanel` | 左にパネルの一覧、右に選んだパネルの中身（S-07）。既定の置き場所は下段のタブ（Q-DBG-06）。パネルは C# の属性で登録する（FR-EDT-11） |
 | テスト | `Tests/Runtime.Tests/Core/DummyDebugPanel.cpp` | `DummyDebugPanel` | テスト専用のダミーのパネル。このファイル 1 つだけで足す（受け入れ条件 2） |
 
+- 仕組み（`IDebugPanel`、`DebugPanels`、マクロ）は Core に置く（どの層からも参照でき、描画に依存しない。FR-EDT-11 の `AutoRegistry` も Core）。各パネルは、値の元を参照できるライブラリに置く: Display Stats（FR-DBG-02）は RenderPipeline、Render Graph のパネル（FR-DBG-04、FR-DBG-03）と Memory（FR-DBG-05）は RenderGraph、Volume のパネル（FR-DBG-06）は RenderPipeline。
 - 毎フレームの値の集め方は、パネルごとに固定の大きさの入れ物にためる（D-ENG-37。エディタとつながっていなくても毎フレーム通るため、NFR-11 の対象）。JSON にするのは、送る間隔（5〜10 Hz）のときだけ。
 - 通信のスレッドとメインのスレッドの受け渡しは、FR-EDT-01 の作りに従う。スレッドを足すときは `SDEngine::StartThread`（D-ENG-38）。
 
 ### 手順
 
 1. `IDebugPanel`、`DebugPanels`、マクロを作る。ダミーのパネルが一覧に現れるテストを先に書く（下の 1）。
-2. 定義の JSON を作り、ダミーのパネルの JSON を、共有のテスト用データ（置き場所は「確認したいこと」の 2）と比べるテストを書く（下の 2）。共有のデータは、このテストの出力で作り、手で直さない。
-3. `DebugPanelService` を作り、`DebugGetPanels`、`DebugSubscribe`、`DebugSetWidget` の往復を C++ の単体テストで確かめる。
+2. 定義の JSON を作り、ダミーのパネルの JSON を、共有のテスト用データ `Tests/Data/Debugger/debug_panel_dummy.json`（D-TST-09）と比べるテストを書く（下の 2）。共有のデータは、このテストの出力で作り、手で直さない。
+3. `DebugPanelService` を作り、`DebugGetPanels`、`DebugSubscribe`、`DebugSetWidget` の往復を C++ の単体テスト（`Tests/Runtime.Tests/EditorLink/DebugPanelServiceTests.cpp`）で確かめる。
 4. C# の `RenderingDebuggerViewModel` と `DebugWidgetViewModelFactory` のテストを、共有のテスト用データから書く（下の 3、4）。
 5. `RenderingDebuggerPanel` を作る。`Tests\RunTests.bat` を回す。
 
@@ -109,8 +110,8 @@ public class RenderingDebuggerViewModelTests
 
 - 静的ライブラリの中の自己登録が、リンクで消えないか（MSVC は参照されない `.obj` を静的ライブラリから取り込まない）。消えるなら、FR-ECS-03 と同じ対策（`/WHOLEARCHIVE` か、登録用のシンボルの参照）を使う。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **登録の仕組み（`IDebugPanel`、`DebugPanels`、マクロ）と、各パネルを置くライブラリ。** パネルは RenderGraph（FR-DBG-03、04）、RHI（FR-DBG-05）、RenderPipeline（Volume パネル）、Runtime.exe（Display Stats）と複数の層から登録する。案: 仕組みは Core（どの層からも参照でき、描画に依存しない。FR-EDT-11 の `AutoRegistry` も Core）。各パネルは、値の元があるライブラリに置く（Display Stats は Runtime.exe の値を使うが、テストできるように RenderPipeline に置く、など）。
-2. **C++ と C# で共有するテスト用データの置き場所。** [project-structure](../../project-structure.md) に無い。FR-EDT-01 の作業の計画が同じことを聞いている（おすすめ `Tests/Data/Protocol/`）。FR-RG-06 は `Tests/Data/Debugger/` に置く形で書いている。案: `Tests/Data/` の下に、機能ごとのフォルダ（ここは `Tests/Data/Debugger/`）。
-3. **ウィジェットの定義の JSON の形。** 3.5 節は「型情報と同じ語彙」とだけ決めている。案: 型情報のフィールドと同じ `name`、`ftype`、`meta`、`visibleIf` に、Debugger 専用の `widget`（`button`、`readonly`、`table`、`lineGraph`、`renderGraphMatrix`）と、表の列、グラフの長さを足す（notes C §8.4 の形）。
+1. 登録の仕組み（`IDebugPanel`、`DebugPanels`、マクロ）は Core に置く。各パネルは、値の元があるライブラリに置く（Display Stats は Runtime.exe の値を使うが、テストできるように RenderPipeline に置く）。ランタイム側の受け口 `DebugPanelService` は EditorLink に置く（D-ENG-52）。
+2. C++ と C# で共有するテスト用データは `Tests/Data/<機能>/`（ここは `Tests/Data/Debugger/`。D-TST-09 と同じ）。
+3. ウィジェットの定義の JSON は、型情報のフィールドと同じ `name`、`ftype`、`meta`、`visibleIf` に、Debugger 専用の `widget`（`button`、`readonly`、`table`、`lineGraph`、`renderGraphMatrix`）と、表の列、グラフの長さを足す形（notes C §8.4 の形）。

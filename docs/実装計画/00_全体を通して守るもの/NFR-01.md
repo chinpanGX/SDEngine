@@ -6,7 +6,7 @@
 | 仕様書 | [41_非機能](../../仕様書/品質/41_非機能.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2）、D-ENV-01、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13 から作った。
+仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2）、D-ENV-01、D-EDT-16、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13 から作った。
 
 要件: 動作環境は Windows 11 と DXR Tier 1.1 対応 GPU。
 
@@ -21,9 +21,10 @@
 | ライブラリ・場所 | 名前 | 役割 |
 |---|---|---|
 | RHI | `RHI::Device` に足す、RT の段階を返す関数（例 `GetRaytracingTier()`） | `CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5)` で `RaytracingTier` を返す |
-| Runtime.exe | 環境を出す指定（案 `--print-environment`） | OS のビルド番号、アダプタ名、ドライバの版、`RaytracingTier` を 1 行ずつ出して終える。アダプタ名とドライバの版は、性能の判定（NFR-07）と golden が古いことの検出（NFR-03）でも使う |
-| `Tests/RunTests.bat` | 環境の節 | 上の値を結果の先頭に出し、満たすかを `[PASS]` / `[SKIP]` で書く。満たさないときは、RT のテストを理由付きの `[SKIP]` にする |
-| doctest と L2 の RT のテスト | RT のテストの印 | RT を使うテストを見分ける印。満たさないときに除いて SKIP にする（確認したいことの 2） |
+| Runtime.exe | `--print-environment`（D-EDT-16） | OS のビルド番号、アダプタ名、ドライバの版、`RaytracingTier` を 1 行ずつ出して終える。アダプタ名とドライバの版は、FR-TST-01 の `Device::GetAdapterName()`、`GetDriverVersion()` を使い、性能の判定（NFR-07）と golden が古いことの検出（NFR-03）と共通にする |
+| `Tests/RunTests.bat` | 環境の節 | OS のビルド番号は、ビルドの前に bat で確かめて結果の最初に書く。`RaytracingTier` は、Runtime.exe のビルドの直後に `--print-environment` で確かめ、同じ環境の節（テストを回す前）に書く。満たすかを `[PASS]` / `[SKIP]` で書き、満たさないときは RT のテストを理由付きの `[SKIP]` にする（決めたことの 1） |
+| doctest の RT のテスト | 名前の `[rt]` | RT を使う doctest のテストは名前に `[rt]` を付ける。満たさないときは `RunTests.bat` が `[rt]` のテストを除いて回し、`[SKIP]` の行に理由を書く（決めたことの 2） |
+| L2 の RT のシーン | マニフェストの印 | RT を使うシーンは、マニフェスト（`Tests/Images/manifest.json`。FR-TST-04）の項目に RT を使う印を持たせ、満たさないときは L2 が除いて理由付きの `[SKIP]` にする |
 
 - `.bat` は ASCII だけで書く（[batch-files](../../rules/batch-files.md)）。
 
@@ -32,21 +33,21 @@
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. OS のビルド番号と `RaytracingTier` を確かめて結果に出す | `RunTests.bat` を回し、結果の先頭の環境の行を見る | `Build/test-results.txt` の環境の行 |
-| 2. 満たさないときは RT のテストを理由付きの SKIP | 環境の判定を偽にする試験用の指定（例: 環境変数）で `RunTests.bat` を回し、RT のテストが理由付きの `[SKIP]` になり、PASS に数えられないことを確かめる（[40_検証](../../仕様書/品質/40_検証.md) §3.5） | `Build/test-results.txt` の `[SKIP]` の行 |
+| 2. 満たさないときは RT のテストを理由付きの SKIP | 環境の判定を偽にする試験用の指定（例: 環境変数）で `RunTests.bat` を回し、`[rt]` のテストと RT のシーンが理由付きの `[SKIP]` になり、PASS に数えられないことを確かめる（[40_検証](../../仕様書/品質/40_検証.md) §3.5） | `Build/test-results.txt` の `[SKIP]` の行 |
 | 3. 開発機は基準機 | 開発機で回した環境の行に、ビルド番号 22000 以上、RTX 3060 Ti、Tier 1.1 以上が出る。[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13 に記録する | `Build/test-results.txt`、記録の行 |
 
 ### いつから、どう守り続けるか
 
-- 始まり: OS のビルド番号は今の `RunTests.bat` に足せる。`RaytracingTier` は「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RHI::Device` ができてから。
+- 始まり: OS のビルド番号は今の `RunTests.bat` に足せる。`RaytracingTier` と `--print-environment` は「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RHI::Device` ができてから。アダプタ名とドライバの版は「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）から。
 - RT のテストの SKIP は、最初の RT のテスト（「DXR 基盤とレイクエリ影」FR-GI-01。13）から使う。
-- 続け方: 環境の節は `RunTests.bat` で毎回走る。RT を使うテストを足すたびに、印を付ける。
+- 続け方: 環境の節は `RunTests.bat` で毎回走る。RT を使うテストを足すたびに、`[rt]` かマニフェストの印を付ける。
 
 ### 先に要るもの
 
-- 「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RHI::Device`。
+- 「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RHI::Device`、「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）の引数の読み取りとアダプタ名、ドライバの版。
 - RT のテストは「DXR 基盤とレイクエリ影」（FR-GI-01。13）から。DXR 非対応の GPU での描画は「DXR 非対応 GPU 向けフォールバック」（FR-GI-08。13）の要件で、この要件の範囲ではない。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. 「`RunTests.bat` の最初に」の読み方。`RaytracingTier` は D3D12 のデバイスが要り、Runtime.exe はビルドのあとでしか動かない。おすすめ: OS のビルド番号はビルドの前に bat で確かめて結果の最初に書き、`RaytracingTier` は Runtime.exe のビルドの直後に `--print-environment` で確かめて、同じ環境の節（テストを回す前）に書く。
-2. RT のテストを SKIP にする仕組み。おすすめ: doctest の RT のテストは名前に `[rt]` を付け、満たさないときは `RunTests.bat` が除いて回し、`[SKIP]` の行に理由を書く。L2 の RT のシーンも、マニフェストかシーンの印で同じように除く。
+1. 「`RunTests.bat` の最初に」は、OS のビルド番号をビルドの前に bat で確かめて結果の最初に書き、`RaytracingTier` を Runtime.exe のビルドの直後に `--print-environment`（D-EDT-16）で確かめて、同じ環境の節（テストを回す前）に書く、と読む。
+2. doctest の RT のテストは名前に `[rt]` を付け、満たさないときは `RunTests.bat` が除いて回し、`[SKIP]` の行に理由を書く。L2 の RT のシーンも、マニフェストの印で同じように除く。

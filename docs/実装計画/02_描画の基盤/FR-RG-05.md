@@ -21,13 +21,13 @@ PIX での表示は、PIX がある環境の PIX キャプチャボタン（FR-D
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RHI | `RHI/GpuMarkers.h/.cpp` | `SDEngine::RHI::GpuMarkers` | マーカーのラッパ。`Begin(CommandList&, std::string_view name)`、`End(CommandList&)`。WinPixEventRuntime の `PIXBeginEvent` に `"%.*s"` の書式で長さと先頭を渡す（毎フレーム一時的な `std::string` を作らない。D-ENG-42）。呼び出しを CPU の記録（`GpuMarkerRecord`: Begin か End か、名前）に残し、`GetRecords()` で見せ、`ClearRecords()` で使い回す |
+| RHI | `RHI/GpuMarkers.h/.cpp` | `SDEngine::RHI::GpuMarkers` | マーカーのラッパ。`Begin(CommandList&, std::string_view name)`、`End(CommandList&)`。WinPixEventRuntime の `PIXBeginEvent` に `"%.*s"` の書式で長さと先頭を渡す（毎フレーム一時的な `std::string` を作らない。D-ENG-42）。呼び出しを、テストのときだけでなくいつも CPU の記録（`GpuMarkerRecord`: Begin か End か、名前）に残し、`GetRecords()` で見せる。毎フレームの始めに `ClearRecords()` で空にして使い回す（確保しない。Render Graph 情報のデバッガ連携（FR-RG-06）でも使う） |
 | RHI | `RHI/TimestampQuery.h/.cpp` | `SDEngine::RHI::TimestampQuery` | タイムスタンプのクエリヒープと、フレーム・イン・フライトの数だけの読み戻し先。`Write(CommandList&, index)`、`Resolve(CommandList&, count)`、GPU が過ぎたフレームの値を読む `ReadTicks()`、`GetFrequency()`（`GetTimestampFrequency`） |
-| RenderGraph | `RenderGraph/GpuTimer.h/.cpp` | `SDEngine::RenderGraph::GpuTimer` | パスごとに前後 2 つのタイムスタンプの番号を割り当て、読み戻した値からパスの時間（ミリ秒、`double`）を求める。`GetPassTimings()` は `std::span<const PassTiming>`（パスの名前、時間） |
+| RenderGraph | `RenderGraph/GpuTimer.h/.cpp` | `SDEngine::RenderGraph::GpuTimer` | パスごとに前後 2 つのタイムスタンプの番号を割り当て、読み戻した値からパスの時間（ミリ秒、`double`）を求める。タイムスタンプはフレーム・イン・フライトの数だけ遅れて読めるので、最新の読める値を持ち、`GetPassTimings()`（`std::span<const PassTiming>`: パスの名前、時間）で見せるだけにする。`GetTimingsFrame()` で、その値がどのフレームのものかを返す。Rendering Debugger への送り方は FR-DBG-03 で決める |
 | RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Execute()` | 実行するパスごとに、`execute` の前後で `GpuMarkers::Begin` / `End` とタイムスタンプを入れる（D-RG-04）。カリングされたパスには入れない |
 
 - WinPixEventRuntime の `pix3.h` と `USE_PIX` の定義は RHI の `pch.h` に入れる（D-ENG-35）。`WinPixEventRuntime.dll` は exe の隣にコピーされる（[libraries](../../rules/libraries.md)）。
-- パスの名前は FR-RG-01 の「確認したいこと」の 2 の形でグラフに持ち、マーカーにはそれを渡す。
+- パスの名前は、FR-RG-01 で決めた形（使い回すパスの枠の `std::string`。D-ENG-54）でグラフに持ち、マーカーにはそれを渡す。
 - 記録とタイムスタンプの一覧は、毎フレーム使い回す（D-ENG-37）。
 
 ### 手順
@@ -47,10 +47,16 @@ TEST_CASE("GpuMarkers records Begin and End with the pass name")
     // Begin("Opaque")、End() を呼び、記録が {Begin "Opaque"}、{End} になる
 }
 
+TEST_CASE("ClearRecords reuses the storage without allocating")
+{
+    // 1 フレーム分を記録して ClearRecords() し、同じ数をもう 1 回記録するあいだ、テストの確保の数え上げ（FR-RG-01）が 0
+}
+
 // RenderGraph/PassMarkerAndTimestampTests.cpp（GPU。受け入れ条件 1、2）
 TEST_CASE("markers and timestamps cover exactly the passes that are not culled")
 {
-    // FR-RG-03 のダミーパスを含む 4 パスのグラフを 1 フレーム描き、GPU の完了を待つ
+    // FR-RG-03 のダミーパスを含む 4 パスのグラフを 1 フレーム描き、GPU の完了を待ってから読める値を取り込む
+    // （GetTimingsFrame() が、描いたフレームの番号と等しいことを先に確かめる）
     const auto& records = markers.GetRecords();
     const auto begin_count = std::ranges::count(records, GpuMarkerKind::Begin, &GpuMarkerRecord::kind);
     const auto end_count = std::ranges::count(records, GpuMarkerKind::End, &GpuMarkerRecord::kind);
@@ -83,7 +89,7 @@ TEST_CASE("markers and timestamps cover exactly the passes that are not culled")
 |---|---|---|
 | 1. Begin と End の数、パス名の集合 | `PassMarkerAndTimestampTests` | doctest の結果（`Build/test-log.txt`） |
 | 2. タイムスタンプの時間とパスの数 | 同じテスト | 同上 |
-| マーカーの記録 | `GpuMarkersTests` | doctest の結果 |
+| マーカーの記録、使い回し | `GpuMarkersTests` | doctest の結果 |
 | Debug Layer のエラーと警告が 0 | テストの `GetDebugMessageCount() == 0` | doctest の結果 |
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
 
@@ -94,7 +100,7 @@ TEST_CASE("markers and timestamps cover exactly the passes that are not culled")
 - とても短いパス（クリアだけ）で、2 つのタイムスタンプの差が 0 になることがあるか。0 になったら、受け入れ条件を変えずに、パスの中身と値を記録して報告する（[development-rules](../../development-rules.md) §2.2）。
 - WinPixEventRuntime の `PIXBeginEvent` に `"%.*s"` の書式が使えるか（D-ENG-42 は対応していると書く）。使えなければ、準備のときに作ってパスの枠に持った `std::string` の `c_str()` を渡す。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **マーカーの CPU の記録を、いつも取るか、テストのときだけ取るか。**（おすすめ: いつも取る。毎フレーム `ClearRecords()` で使い回すので確保は起きず、Render Graph 情報のデバッガ連携（FR-RG-06）でも使える）。
-2. **読み戻したパスの時間を、だれに渡すか。** タイムスタンプはフレーム・イン・フライトの数だけ遅れて読める（おすすめ: `GpuTimer` が最新の読める値を持ち、`GetPassTimings()` で見せるだけにする。Rendering Debugger への送り方は FR-DBG-03 のときに決める）。
+- マーカーの CPU の記録は、テストのときだけでなくいつも取る。毎フレーム `ClearRecords()` で使い回すので確保は起きず、FR-RG-06 でも使える。
+- 読み戻したパスの時間は、`GpuTimer` が最新の読める値を持ち、`GetPassTimings()` で見せるだけにする。Rendering Debugger への送り方は FR-DBG-03 のときに決める。

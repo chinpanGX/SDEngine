@@ -19,9 +19,9 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | RHI | `RHI/MemoryStats.h/.cpp` | `SDEngine::RHI::GpuMemoryStats`（構造体）、`SDEngine::RHI::GetGpuMemoryStats(Device&)` | D3D12MA の `Allocator::GetBudget` から、使用量（`UsageBytes`）と予算（`BudgetBytes`）を取る。バイト数は `uint64_t`（D-ENG-47）。D3D12MA のヘッダは RHI の `.cpp` の中だけで読む（[cpp-runtime](../../rules/cpp-runtime.md)） |
-| RenderGraph | `RenderGraph/RenderGraph.h`（足す） | `GetAliasingSavingsBytes()` | エイリアスで減った量（定義は「確認したいこと」の 1）。グラフを組んだときに 1 回計算して覚えておき、毎フレームは計算しない |
-| 置き場所は FR-DBG-01 の「確認したいこと」の 1 に従う | `MemoryPanel.cpp` | `MemoryPanel` | 「Memory」パネル。使用量、予算、エイリアスで減った量を `ReadOnlyValue` で出す。値を書くときに `GetGpuMemoryStats` と `GetAliasingSavingsBytes` を呼ぶ（送る間隔のときだけ。毎フレームは呼ばない） |
-| Editor | FR-DBG-01 の組み立てで出る | — | 新しい C# のクラスは作らない（`ReadOnlyValue` の部品で足りる）。表示の単位は「確認したいこと」の 3 |
+| RenderGraph | `RenderGraph/RenderGraph.h`（足す） | `GetAliasingSavingsBytes()` | エイリアスで減った量 = トランジェントリソースの大きさの合計（エイリアスしなかったときの量） − エイリアスに使ったヒープの大きさの合計（D-DBG-06）。グラフを組んだときに 1 回計算して覚えておき、毎フレームは計算しない |
+| RenderGraph | `RenderGraph/MemoryPanel.cpp`（値の元の RHI と RenderGraph を両方参照できるため。FR-DBG-01 の決めたこと） | `MemoryPanel` | 「Memory」パネル。ローカル（VRAM）とローカルでない（システムメモリ）の 2 組の使用量と予算、エイリアスで減った量を `ReadOnlyValue` で出す。値を書くときに `GetGpuMemoryStats` と `GetAliasingSavingsBytes` を呼ぶ（送る間隔のときだけ。毎フレームは呼ばない） |
+| Editor | FR-DBG-01 の組み立てで出る | — | 新しい C# のクラスは作らない（`ReadOnlyValue` の部品で足りる）。表示は MiB で小数 1 桁（パネルが文字にして送る。テストではバイトで比べる） |
 
 - D3D12MA の `.cpp` のビルドは FR-RHI-03 で足す（[libraries](../../rules/libraries.md) の「`.cpp` のビルドは未設定」）。この要件では足さない。
 - 値の取り方は、パネルが書く値と、テストが D3D12MA から直接取る値が、同じ関数（`GetGpuMemoryStats`）を通らないようにする。テストは D3D12MA の API を直接呼んで比べる。
@@ -29,7 +29,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 ### 手順
 
 1. `GetGpuMemoryStats` のテストを先に書く（下の 1）。テストは D3D12MA の `GetBudget` を直接呼んだ値と比べる。
-2. `GetAliasingSavingsBytes` のテストを、答えの分かっている小さなグラフで書く（下の 2。定義が決まってから）。
+2. `GetAliasingSavingsBytes` のテストを、答えの分かっている小さなグラフで書く（下の 2）。
 3. `MemoryPanel` を作り、パネルが書く値が、同じ時点の D3D12MA の統計と一致することを確かめる（下の 3）。
 4. `Tests\RunTests.bat` を回す。
 
@@ -51,13 +51,20 @@ TEST_CASE("GetGpuMemoryStats returns the same usage and budget as D3D12MA")     
 
     CHECK(stats.local.usage_bytes == local.UsageBytes);
     CHECK(stats.local.budget_bytes == local.BudgetBytes);
+    CHECK(stats.non_local.usage_bytes == non_local.UsageBytes);
+    CHECK(stats.non_local.budget_bytes == non_local.BudgetBytes);
     CHECK((*device)->GetDebugMessageCount() == 0);
 }
 
-// RenderGraph/AliasingSavingsTests.cpp（2。定義が決まってから書く）
-// 寿命が重ならない同じ大きさのトランジェント 2 つ → 減った量は 1 つ分
+// RenderGraph/AliasingSavingsTests.cpp（2）
+TEST_CASE("aliasing savings are the transient total minus the aliasing heap total")
+{
+    // 寿命が重ならない同じ大きさ（4 MiB）のトランジェント 2 つを、エイリアスで 1 つのヒープに置くグラフ
+    // → トランジェントの合計 8 MiB − ヒープの合計 4 MiB = 4 MiB（1 つ分）
+    // 寿命が重なる 2 つ → 減った量は 0
+}
 
-// <パネルを置くライブラリ>/MemoryPanelTests.cpp（3）
+// RenderGraph/MemoryPanelTests.cpp（3）
 TEST_CASE("the Memory panel writes the D3D12MA statistics of the same moment")
 {
     // パネルの WriteValues の結果（使用量、予算）と、直後に D3D12MA から直接取った値が一致する。
@@ -73,7 +80,7 @@ TEST_CASE("the Memory panel writes the D3D12MA statistics of the same moment")
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 値が D3D12MA の統計と一致 | 上の 1 と 3（doctest。GPU を使う） | `Build/test-log.txt` の doctest の結果 |
-| エイリアスで減った量 | 上の 2（定義が決まってから） | 同上 |
+| エイリアスで減った量（D-DBG-06 の定義） | 上の 2 | 同上 |
 | Debug Layer のエラーと警告が 0 | テストの `GetDebugMessageCount() == 0` | 同上 |
 
 - パネルの画面は、スクリーンショットを証拠に残す（L3 の代わりにはしない）。
@@ -82,8 +89,8 @@ TEST_CASE("the Memory panel writes the D3D12MA statistics of the same moment")
 
 - `GetBudget` の値は、OS の予算の更新の間隔で変わる。パネルの値と直接取った値を、同じ時点で取れば一致するか（間に別のスレッドの確保が入らないか）。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **「エイリアスで減った量」の定義。** D3D12MA の統計には無い値で、仕様書にも計算のしかたが無い。案: Render Graph のトランジェントリソースの大きさの合計（エイリアスしなかったときの量）から、エイリアスに使ったヒープの大きさの合計を引いた値。受け入れ条件の「D3D12MA の統計と一致」は、使用量と予算に当てる。
-2. **使用量と予算を、どのメモリについて出すか。** D3D12MA の `GetBudget` は、ローカル（VRAM）とローカルでない（システムメモリ）の 2 組を返す。案: 2 組とも出す。
-3. **表示の単位。** 案: MiB で小数 1 桁（値そのものは、テストではバイトで比べる）。
+1. 「エイリアスで減った量」は、Render Graph のトランジェントリソースの大きさの合計（エイリアスしなかったときの量）から、エイリアスに使ったヒープの大きさの合計を引いた値（D-DBG-06 と同じ）。受け入れ条件の「D3D12MA の統計と一致」は、使用量と予算に当てる。
+2. 使用量と予算は、`GetBudget` が返すローカル（VRAM）とローカルでない（システムメモリ）の 2 組とも出す。
+3. 表示の単位は MiB で小数 1 桁（値そのものは、テストではバイトで比べる）。

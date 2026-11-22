@@ -6,7 +6,7 @@
 | 仕様書 | [14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §2、D-PP-01〜03、D-PP-06、§3.2）、[13_Volume](../../仕様書/描画/13_Volume.md) §3.2（Default Profile の中身）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §2、D-PP-01〜03、D-PP-06、§3.2）、D-ENG-52、D-TST-09、[13_Volume](../../仕様書/描画/13_Volume.md) §3.2（Default Profile の中身）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -23,18 +23,18 @@
 | RenderPipeline | `RenderPipeline/PostProcess/ColorGradingLutPass.h/.cpp` | `AddColorGradingLutPass` | LUT ビルダー: White Balance から Tonemapping までを LogC 空間の 32³ の 3D LUT にコンピュートで焼く。VolumeStack のハッシュが変わったフレームだけ作り直す（D-PP-02） |
 | RenderPipeline | `RenderPipeline/PostProcess/UberPass.h/.cpp` | `AddUberPass` | Lens Distortion 〜 Vignette（スタブ）と、Color Grading LUT の適用（トーンマップ込み） |
 | RenderPipeline | `RenderPipeline/PostProcess/FinalPass.h/.cpp` | `AddFinalPass` | Film Grain（スタブ）、ディザ、出力エンコード（sRGB。PQ / scRGB は FR-PP-07） |
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Tonemapping.h/.cpp` | `Tonemapping`、`TonemappingMode` | Mode の enum は D-PP-03 の 6 つ（保存の名前は [13_Volume](../../仕様書/描画/13_Volume.md) の例の `ACES2` の形）。Neutral / ACES / PBR Neutral を実装する。PBR Neutral は「固定露出と暫定トーンマップ」（FR-RND-02）の暫定トーンマップを LUT に移す |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Tonemapping.h/.cpp` | `Tonemapping`、`TonemappingMode` | Mode の enum は D-PP-03 の 6 つ（保存の名前は [13_Volume](../../仕様書/描画/13_Volume.md) の例の `ACES2` の形）。Neutral / ACES / PBR Neutral を実装する。ACES 2.0 と AgX は FR-PP-07 まで None と同じに扱い、Console に「未実装」の警告を 1 回出す。PBR Neutral は「固定露出と暫定トーンマップ」（FR-RND-02）の暫定トーンマップを LUT に移す |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/ColorAdjustments.h/.cpp` | `ColorAdjustments` | Post Exposure、Contrast、Color Filter、Hue Shift、Saturation |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/WhiteBalance.h/.cpp` | `WhiteBalance` | Temperature、Tint |
 | RenderPipeline（変更） | Default Profile | — | Exposure と Tonemapping（PBR Neutral）だけを入れる（[13_Volume](../../仕様書/描画/13_Volume.md) §3.2）。Exposure の本体は FR-PP-03 |
-| シェーダ | `PostProcess/ColorGradingLut.hlsl`、`PostProcess/Uber.hlsl`、`PostProcess/Final.hlsl`、`PostProcess/Tonemapping.hlsli`、`PostProcess/ColorSpace.hlsli` | — | LUT ビルダー、Uber、Final、トーンマップの式、LogC と色空間の変換 |
-| Tests | `Tests/Runtime.Tests/RenderPipeline/ColorGradingLutReference.h/.cpp` | `BuildColorGradingLutReference` | LUT ビルダーの CPU 参照実装（テストの期待値） |
+| シェーダ | `Runtime/Shaders/PostProcess/`: `ColorGradingLut.hlsl`、`Uber.hlsl`、`Final.hlsl`、`Tonemapping.hlsli`、`ColorSpace.hlsli` | — | LUT ビルダー、Uber、Final、トーンマップの式、LogC と色空間の変換 |
+| Tests | `Tests/Runtime.Tests/RenderPipeline/ColorGradingLutReference.h/.cpp` | `BuildColorGradingLutReference` | LUT ビルダーの CPU 参照実装（テストの期待値）。Neutral と ACES は URP のシェーダの式に合わせる。コードは写さず、式の出典（URP のファイルと版、ACES の元の公開実装）をコメントに書く |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/ColorGradingLutTests.cpp` | — | 受け入れ条件 1 |
-| テストシーン | `test_pp_tonemapping`、`test_pp_color_adjustments`、`test_pp_white_balance` | — | 受け入れ条件 2（D-TST-05 の `test_pp_<effect>`。中身は確認したいこと 1） |
+| テストシーン | `Tests/Scenes/test_pp_tonemapping.json`、`test_pp_color_adjustments.json`、`test_pp_white_balance.json`（D-TST-09） | — | 受け入れ条件 2（D-TST-05 の `test_pp_<effect>`）。全効果で共通の小さなシーン（色の帯と明るさの段階が並ぶ面、球、床、Directional Light、固定露出）を 1 つ作り、効果ごとに Global Volume の Profile だけを替える。FR-PP-02〜07 も同じものを使う |
 
 - 着手の最初に、LUT の中の効果の順序を URP の LUT ビルダー（`LutBuilderHdr`）のソースで確かめ、順序と出典（ファイルと版）を [14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §3.1 に書き足す（仕様書の指示）。
 - パラメータの全項目、既定値、範囲は Unity URP 6.7 のドキュメントから一覧を作り、出典の URL を付ける（§3.2 の注）。
-- Volume の置き場所（層）は「Volume のコア」（FR-VOL-01）で、シェーダの置き場所は「三角形の描画」（FR-RHI-02）で決めたものに合わせる。
+- Volume の置き場所は D-ENG-52 の (2)、シェーダの置き場所は D-ENG-52 の (5)（`Runtime/Shaders/`）。
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -42,6 +42,7 @@
 |---|---|---|
 | 1. LUT が CPU 参照実装と ≤ 2/255 | `ColorGradingLutTests`: Tonemapping の 3 モード、Color Adjustments と White Balance の値を変えた組み合わせで 32³ の LUT を焼いて読み戻し、各チャンネルを比べる | `Build/test-log.txt` の doctest の結果 |
 | 2. 画像テスト | ヘッドレス実行（FR-TST-01）で `test_pp_<effect>` を描き、画像比較の CLI で候補と比べる | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補 |
+| （関連）未実装のモード | ACES 2.0 と AgX を選んだとき、None と同じ出力になり、警告が 1 回だけ出る（doctest） | `Build/test-log.txt` の doctest の結果 |
 | （関連）PBR Neutral | 「固定露出と暫定トーンマップ」（FR-RND-02）の公式サンプル実装との一致（≤ 2/255）が、LUT に移したあとも通る | `Build/test-results.txt` |
 | （規約）Debug Layer 0（NFR-02）、毎フレームのヒープ確保 0（NFR-11） | `RunTests.bat` | `Build/test-results.txt` |
 
@@ -52,8 +53,8 @@
 - Render Graph のパス登録（FR-RG-01）
 - ヘッドレス実行と画像比較 CLI（FR-TST-01）、テストシーンの一覧（FR-TST-04）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **`test_pp_<effect>` の中身。** D-TST-05 は「エフェクト単体」とだけ書く。おすすめ: 全効果で共通の小さなシーン（色の帯と明るさの段階が並ぶ面、球、床、Directional Light、固定露出）を 1 つ作り、効果ごとに Global Volume の Profile だけを替えたシーンにする。中身はこの要件の着手時に決め、[40_検証](../../仕様書/品質/40_検証.md) §3.8 に書く。FR-PP-02〜07 も同じものを使う。
-2. **ACES 2.0 と AgX を選んだときの、FR-PP-07 までの扱い。** enum には持つが、まだ実装しない。おすすめ: None と同じに扱い、Console に「未実装」の警告を 1 回出す。
-3. **Neutral と ACES の CPU 参照実装を何に合わせるか。** おすすめ: URP と同じ見た目にするため、URP のシェーダの式（Neutral、ACES）に合わせる。コードは写さず、式の出典（URP のファイルと版、ACES の元の公開実装）を参照実装のコメントに書く。
+- `test_pp_<effect>` は、全効果で共通の小さなシーン（色の帯と明るさの段階が並ぶ面、球、床、Directional Light、固定露出）を 1 つ作り、効果ごとに Global Volume の Profile だけを替える。FR-PP-02〜07 も同じものを使う。細かい中身は着手時に決め、40_検証 §3.8 に書く（仕様書の変更）。
+- ACES 2.0 と AgX は、FR-PP-07 までは None と同じに扱い、Console に「未実装」の警告を 1 回出す。
+- Neutral と ACES の CPU 参照実装は URP のシェーダの式に合わせる。コードは写さず、式の出典（URP のファイルと版、ACES の元の公開実装）を参照実装のコメントに書く。

@@ -111,6 +111,6 @@ TEST_CASE("a component is added, read and removed")
 - EnTT v4.0.0 の API の名前（`create`、`destroy`、`emplace`、`remove`、`all_of`、`get`）と、`entt::entity` の世代（削除したあとの古い値が無効になること）。v3 の資料と違うところがあれば、ラッパの内側だけで合わせる。
 - `Entity.h` が EnTT のヘッダを読むことで、Scene を使う側（Runtime.exe、テスト）のビルドの時間がどれだけ延びるか（D-ENG-35、D-ENG-36）。目立てば、テンプレートを使わない窓口（型の名前で触る関数。FR-ECS-05）を主にする。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-なし。
+なし（確認したいことは無かった）。

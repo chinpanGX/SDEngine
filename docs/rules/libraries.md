@@ -16,7 +16,7 @@ paths:
 
 使っている外部ライブラリの一覧と、足し方・版の上げ方。**ライブラリを足す、外す、版を変えるときは、この表を一緒に書き換える。**
 
-- 何を使うかの決定は `docs/1次情報/草案/03_decisions.md` と `docs/1次情報/決定記録.md`（D-ENV-05、D-ENG-02、D-ENG-05、D-ENG-08、D-ENG-14、D-ENG-15、D-EDT-07）。決まっていないライブラリは入れずに報告する。
+- 何を使うかの決定は `docs/1次情報/草案/03_decisions.md` と `docs/1次情報/決定記録.md`（D-ENV-05、D-ENG-02、D-ENG-05、D-ENG-08、D-ENG-14、D-ENG-15、D-ENG-16、D-ENG-17、D-EDT-07、Q-EDT-09、D-ENG-56、D-PH-15）。決まっていないライブラリは入れずに報告する。
 - 入れ方: DirectX 系は NuGet、それ以外の C++ は git submodule、C# は NuGet（D-ENV-05）。
 - 版は、入れるときの最新の安定版にする。
 
@@ -26,7 +26,7 @@ paths:
 |---|---|---|---|---|---|
 | Agility SDK | `Microsoft.Direct3D.D3D12` | 1.620.2 | 2026-11-21 | D3D12 本体（D-ENG-02） | dll は exe の隣の `D3D12/` にコピーされる |
 | DXC | `Microsoft.Direct3D.DXC` | 1.9.2609.5 | 2026-11-21 | HLSL のコンパイル（D-ENG-03） | `dxcompiler.dll` と `dxil.dll` は exe の隣にコピーされる |
-| DirectXTex | `directxtex_desktop_win10` | 2026.5.8.1 | 2026-11-21 | DDS と PNG の読み込み | 静的ライブラリ |
+| DirectXTex | `directxtex_desktop_win10` | 2026.5.8.1 | 2026-11-21 | DDS と PNG の読み込み。PNG の書き出し（画像テストの候補。`Asset::SaveImagePng`。FR-RHI-02） | 静的ライブラリ |
 | WinPixEventRuntime | `WinPixEventRuntime` | 1.0.240308001 | 2026-11-21 | PIX のマーカー | `WinPixEventRuntime.dll` は exe の隣にコピーされる |
 
 ## C++（git submodule。`External/`）
@@ -55,6 +55,18 @@ paths:
 | AvalonDock の MVVM 連携 | `Dirkster.AvalonDock.Mvvm.CommunityToolkit` | 5.0.2 | 2026-11-21 | `Editor` | AvalonDock と CommunityToolkit.Mvvm の連携 |
 | VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | `.meta`（YAML）の読み書き（D-ENG-15） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
+
+## 入れる予定
+
+使うことが決まっていて、まだ入れていないもの（D-ENG-56）。入れたら、上の表に移して版と導入日を書く。
+
+| ライブラリ | 入れ方 | 使い道 | 決定 | 補足 |
+|---|---|---|---|---|
+| FlaUI | C# の NuGet | UI 自動化。xUnit から本物の Editor.exe を起動して操作する（`Tests/Editor.UiTests/`、L2） | D-ENG-17 | MIT |
+| AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
+| ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、NFR-08 の台帳に載せる |
+| OpenColorIO（PyOpenColorIO） | Python のパッケージ（`Tools/OcioBake/` のスクリプトだけで使う道具。エンジンにはリンクしない） | ACES 2.0 と AgX の LUT と比較用の値を焼く。焼いた結果は Git に入れ、テストはそれを読む（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手元、版、ライセンスを、入れるときにこの表に書く |
+| AgX の OCIO 設定 | Troy Sobotka が公開している AgX の OCIO 設定のファイル（`Tools/OcioBake/` の焼く処理が読む） | AgX の LUT を焼く（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手先と版を記録する。入手できなければ、FR-PP-07 の受け入れ条件のとおり式の参照実装に替える |
 
 ## 足し方と、版の上げ方
 

@@ -16,24 +16,25 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp` | `SDEngine::RenderGraph::Detail::BuildExecutionOrder()` | 宣言（どのパスがどのリソースを読み書きするか）から依存を作り、実行順を決める。依存の無いパスどうしは登録の順を保つ（結果を決定的にするため）。GPU を使わない |
+| RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp` | `SDEngine::RenderGraph::Detail::BuildExecutionOrder()` | Unity と同じく、登録の順を実行順の基本にし、宣言（どのパスがどのリソースを読み書きするか）から依存（各パスが読むリソースを最後に書いた前のパス）を求める。登録の順を並べ替えない。依存はカリング（FR-RG-03）、バリア、のちの Async Compute（FR-RG-08）に使う。まだどのパスも書いていないリソース（`Create` しただけで、取り込んだものでもない）を読む宣言はプログラムのバグとして `SDEngine::Check` で止める（毎フレームのループの中では例外を投げない。D-ENG-24）。依存は前のパスにだけ向くので、循環は起きない。GPU を使わない |
 | RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp` | `SDEngine::RenderGraph::Detail::PlanBarriers()` | 実行順に沿ってリソースごとの状態を追い、各パスの前に要る状態の遷移（前の状態、次の状態）の一覧を作る。結果は `CompiledGraph`（実行順、パスごとのバリアの一覧）に入れる。GPU を使わない |
-| RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Compile()`、`Execute()` | `Compile()` で上の 2 つを呼ぶ。`Execute()` は、各パスの `execute` の前に、そのパスのバリアをまとめて 1 回で出す |
-| RenderGraph | `RenderGraph/RenderGraphBuilder.h`（足す） | 読み書きの種類 | `Read`、`Write` が、リソースをどう使うか（シェーダから読む、描画先、深度、UAV、コピー）を受け取る。形は「確認したいこと」の 1 |
+| RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Compile()`、`Execute()` | `Compile()` で上の 2 つを呼ぶ。`Execute()` は、各パスの `execute` の前に、そのパスのバリアをまとめて 1 回で出し、最後に取り込んだリソースを最後の状態へ戻す。FR-RG-01 で各パスの `execute` に書いた `Transition()` は消す |
+| RenderGraph | `RenderGraph/RenderGraph.h`（変える） | `ImportTexture(RHI::Texture&, RHI::ResourceState initial, RHI::ResourceState final)` | FR-RG-01 の `ImportTexture` に、取り込むときの状態と、フレームの終わりに戻す状態を足す |
+| RenderGraph | `RenderGraph/RenderGraphBuilder.h`（足す） | `Read(handle, Access = Access::ShaderRead)`、`Write(handle, Access = Access::RenderTarget)`、`SDEngine::RenderGraph::Access` | リソースをどう使うかを受け取る。`Access` は `enum class` で、`ShaderRead`、`RenderTarget`、`DepthRead`、`DepthWrite`、`UnorderedAccess`、`CopySource`、`CopyDest`。既定は `Read` がシェーダから読む、`Write` が描画先で、深度、UAV、コピーは明示する |
 | RHI | `RHI/CommandList.h/.cpp`（足す） | `ResourceBarriers(std::span<const ResourceTransition>)` | 遷移の並びを 1 回の `ResourceBarrier` で出す。FR-RHI-01 の `Transition()` は残す |
 | RHI | `RHI/ResourceState.h` | `SDEngine::RHI::ResourceState` | `enum class`。RHI の公開ヘッダに `d3d12.h` を出さないために、自前の状態の型を置き、`.cpp` で `D3D12_RESOURCE_STATES` に変える |
-| RHI | `RHI/Device.h/.cpp`（足す） | `DeviceDesc::enable_gpu_based_validation` | GPU-Based Validation を有効にする。描画が変わる要件の L2 で有効にする（[40_検証](../../仕様書/品質/40_検証.md) §3.1） |
+| RHI | `RHI/Device.h`（使う） | `DeviceDesc::enable_gpu_based_validation` | GPU-Based Validation を有効にする設定。01 のヘッドレス実行（FR-TST-01）の `--gpu-validation` が使うものを、doctest の GPU のテストからも使う。まだ `DeviceDesc` に無ければ、ここで足して `--gpu-validation` もそれを使う形にする（[40_検証](../../仕様書/品質/40_検証.md) §3.1） |
 
 - `Compile()` は毎フレーム通るので、中の一覧は使い回す（D-ENG-37）。
 - 状態は、まずリソース全体（全サブリソース）で追う。ミップごとの状態が要る機能が出たら、そのときに広げる。
 
 ### 手順
 
-1. `ResourceState` と、`Read`、`Write` の読み書きの種類を足す（「確認したいこと」の 1 が決まってから）。
+1. `ResourceState` と `Access`、`Read`、`Write` の引数、`ImportTexture` の状態の引数を足す。
 2. `BuildExecutionOrder` のテスト（下の 1）を書いて失敗を確かめてから作る。
 3. `PlanBarriers` のテスト（下の 2）を書いて失敗を確かめてから作る。
-4. `CommandList::ResourceBarriers` と `Execute()` のバリアの発行を作る。
-5. `DeviceDesc::enable_gpu_based_validation` を足し、FR-RG-01 の 3 パスのテストを GPU-Based Validation を有効にして通す（下の 3）。
+4. `CommandList::ResourceBarriers` と `Execute()` のバリアの発行を作り、FR-RG-01 の 3 パスの `execute` から `Transition()` を消す。
+5. `DeviceDesc::enable_gpu_based_validation`（上の表）を使い、FR-RG-01 の 3 パスのテストを GPU-Based Validation を有効にして通す（下の 3）。
 6. `RunTests.bat` を Debug と Release で実行する。
 
 ### テストコード（`Tests/Runtime.Tests/RenderGraph/`）
@@ -51,7 +52,18 @@ TEST_CASE("independent passes keep the registration order")
     // 依存の無い 3 パスは、登録の順のまま
 }
 
-// 登録の順と宣言が食い違うとき（まだ誰も書いていないリソースを読む）の期待値は、「確認したいこと」の 3 が決まってから足す
+TEST_CASE("an imported texture can be read by the first pass")
+{
+    // ImportTexture した T を最初のパスが Read しても止まらず、依存は無い（取り込んだものは書かれた扱い）
+}
+
+// まだ誰も書いていないリソースを読む宣言で SDEngine::Check が止めることは、子プロセスのテスト（ChildProcess.h）で、
+// 異常終了とログの行を確かめる
+
+TEST_CASE("Read and Write use ShaderRead and RenderTarget by default")
+{
+    // 引数を省いた Read と Write の記録が、Access::ShaderRead と Access::RenderTarget になる
+}
 
 // RenderGraph/BarrierPlanTests.cpp（GPU を使わない）
 TEST_CASE("a texture written as a render target and then read gets RenderTarget -> ShaderResource before the reader")
@@ -63,6 +75,12 @@ TEST_CASE("a texture written as a render target and then read gets RenderTarget 
 TEST_CASE("no barrier is emitted when the state does not change")
 {
     // 2 つのパスが続けて T を Read するとき、2 つ目の前にはバリアが無い
+}
+
+TEST_CASE("an imported texture starts in its initial state and returns to its final state")
+{
+    // ImportTexture(T, Common, Present) に描画先として Write するパスの前に Common -> RenderTarget、
+    // 最後に RenderTarget -> Present の遷移が入る
 }
 
 // RenderGraph/BarrierValidationTests.cpp（GPU。受け入れ条件 1）
@@ -82,7 +100,7 @@ TEST_CASE("the three-pass graph runs with GPU-based validation and no barrier wa
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. Debug Layer のバリアの警告が 0 | `BarrierValidationTests`（Debug Layer と GPU-Based Validation を有効にして GPU で回す） | doctest の結果（`Build/test-log.txt`）と、Debug Layer の数のログ |
-| 実行順の決め方 | `ExecutionOrderTests` | doctest の結果 |
+| 実行順の決め方、既定の `Access`、まだ書いていないリソースを読むと止まる | `ExecutionOrderTests`、子プロセスのテスト | doctest の結果 |
 | バリアの一覧 | `BarrierPlanTests` | doctest の結果 |
 | 画像が変わらないこと | FR-RG-01 の 3 パスの画像テスト（FR-TST-01） | `Build/test-results.txt` の L2 の行 |
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
@@ -92,8 +110,8 @@ TEST_CASE("the three-pass graph runs with GPU-based validation and no barrier wa
 - GPU-Based Validation を有効にすると遅くなるので、`RunTests.bat` の L1 の時間がどれだけ延びるか。延びが大きければ、有効にするテストを絞る（毎回の L0 では使わない。[40_検証](../../仕様書/品質/40_検証.md) §3.1）。
 - コミットされたリソースの作成時の状態と、最初のパスの状態の遷移が、Debug Layer に警告されないか（`COMMON` からの暗黙の昇格の扱い）。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **`Read` と `Write` に、リソースの使い方をどう渡すか。** 仕様書は `Read` / `Write` だけを書くが、バリアの状態を決めるには使い方（シェーダから読む、描画先、深度、UAV、コピー）が要る（おすすめ: `Read(handle, Access)`、`Write(handle, Access)` にし、`Access` の既定を `Read` はシェーダから読む、`Write` は描画先にする。深度、UAV、コピーは明示する）。
-2. **循環した宣言の扱い。** 同じリソースを 2 つのパスが互いに読み書きすると、実行順が決まらない（おすすめ: `Compile()` で見つけたらプログラムのバグとして `SDEngine::Check` で止める。毎フレームのループの中では例外を投げない（D-ENG-24））。
-3. **「実行順を自動で決める」の範囲。** 登録の順を並べ替えることまで含むか、登録の順を基本にして依存（どのパスがどのパスの出力を読むか）を求め、カリング、バリア、のちの Async Compute（FR-RG-08）に使うことか（おすすめ: Unity と同じく登録の順を基本にし、依存はそこから求める。まだどのパスも書いていないリソースを読む宣言は、プログラムのバグとして `SDEngine::Check` で止める）。
+- `Read(handle, Access)`、`Write(handle, Access)` にし、既定は `Read` がシェーダから読む、`Write` が描画先。深度、UAV、コピーは明示する。
+- 循環した宣言は、`Compile()` で見つけたらプログラムのバグとして `SDEngine::Check` で止める（毎フレームのループの中では例外を投げない。D-ENG-24）。
+- 「実行順を自動で決める」は、Unity と同じく登録の順を基本にし、依存はそこから求める。まだどのパスも書いていないリソースを読む宣言は `SDEngine::Check` で止める。

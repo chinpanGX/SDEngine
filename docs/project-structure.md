@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09） |
+| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15） |
 | 対象 | リポジトリの土台で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [1次情報/草案/03_decisions.md](1次情報/草案/03_decisions.md) の D-ENV、D-EDT-05。[開発環境.md](開発環境.md)。計画書 §3.1（レイヤ構成） |
@@ -38,6 +38,7 @@ Runtime/
   RenderPipeline/             静的ライブラリ。何を描くか（パスの並び、Volume、Renderer Feature、Surface Cache GI、ポストプロセス）。URP の RenderPipeline 相当
   EditorLink/                 静的ライブラリ。エディタとつなぐランタイム側（通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作）（D-ENG-52）
   Shaders/                    HLSL。ビルドで Build/bin/<構成>/Shaders/ にコピーし、ホットリロードはここを見張る（D-ENG-52）
+    Luts/                     Tools/OcioBake/ で焼いた ACES 2.0 などの LUT（.cube）。Git に入れる。ビルドで Build/bin/<構成>/Shaders/Luts/ にコピーする（FR-PP-07。D-PH-15）
   Runtime/                    Runtime.exe。main と組み立てだけ（D-ENG-52）
 Editor/
   Editor/                     Editor.exe（WPF）。画面だけ。機能ごとのフォルダ（Inspector/、Project/、Console/、SceneView/、Hierarchy/、Debugger/）。Fonts/ に同梱のフォントとアイコン（D-ENG-52）
@@ -52,6 +53,7 @@ Tests/
   Images/                     画像の候補（<シーン名>.png）と manifest.json（D-TST-09）
   tolerances.json             画像テストの許容値（D-TST-09）
   RunTests.bat                L0〜L2 をまとめて実行し、結果を 1 つのテキストに出す
+  RunTests.TrxSummary.ps1     RunTests.bat が呼ぶ。xUnit の TRX を読み、合格、失敗、SKIP の数と SKIP の理由を出す（FR-TST-03。D-PH-15）
 Assets/                       デモの資材（D-AST-05）。エンジンとエディタが読むファイルだけを置く。Git にそのまま入れる（LFS は使わない）
   Characters/                 キャラクター（VRM）
   Motions/                    モーション（.vrma）

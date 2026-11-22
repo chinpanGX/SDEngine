@@ -6,7 +6,7 @@
 | 仕様書 | [16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 とその注、§1 の「先に要るもの」）、D-TOON-04、Q-TOON-03、Q-TOON-06、D-TOON-09（SH9 ができるまで定数の環境光）、D-TST-07、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2 とその注、§1 の「先に要るもの」）、D-TOON-04、Q-TOON-03、Q-TOON-06、D-TOON-09（SH9 ができるまで定数の環境光）、D-TST-07、置き場所（D-ENG-52、D-TST-09）、D-TST-11、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -16,23 +16,25 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| 共通ヘッダ（C++ と HLSL） | `MToonShading.h` | `MToonShade()` ほか | Lit / Shade の色、Shading Shift / Shading Toony、影の受け、GI Equalization、Emission、MatCap、Parametric Rim、Rim Lighting Mix の式。C++ と HLSL の両方がそのまま読む（Q-TOON-06） |
+| 共通ヘッダ（C++ と HLSL） | `Runtime/Shaders/MToonShading.h` | `MToonShade()` ほか | Lit / Shade の色、Shading Shift / Shading Toony、影の受け、GI Equalization、Emission、MatCap、Parametric Rim、Rim Lighting Mix の式。C++ と HLSL の両方がそのまま読む（Q-TOON-06）。C++ の RenderPipeline と Tests は `Runtime/Shaders/` を include のパスに足して読む |
 | RenderPipeline | `RenderPipeline/Toon/MToonReference.h/.cpp` | `SDEngine::RenderPipeline::MToonReference` | 共通ヘッダを C++ で呼ぶ CPU 参照実装。double でも計算できるようにする |
-| RenderPipeline | `RenderPipeline/Toon/MToonMaterialGpu.h/.cpp` | `SDEngine::RenderPipeline::MToonMaterialGpu` | `MToonMaterialDesc`（FR-TOON-01）の値とテクスチャの bindless の番号を GPU に置く |
-| RenderPipeline | `RenderPipeline/Toon/ToonAmbient.h/.cpp` | `SDEngine::RenderPipeline::ToonAmbient` | GI Equalization に渡す環境光。SH9 ができるまでは定数の環境光を返し、「大気散乱の空と環境光」（FR-RND-05）のあとで SH9 に差し替える（D-TOON-09） |
-| シェーダ | `MToon.hlsl` | `VSMain`、`PSMain` | 共通ヘッダを読んで MToon を描く。描画経路はトゥーンの描画経路とアルファ（FR-TOON-03）で作る |
-| シェーダ | `MToonReadback.hlsl` | `CSMain` | テスト用。入力の並びに共通ヘッダの関数を掛け、結果をバッファに書く |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp` | — | (2) 共通ヘッダの C++ の float の結果と、CPU 参照実装（double）を比べる。(3) GPU の結果を読み戻して比べる |
-| テストシーン | `test_toon` | — | セルルック（中身は確認したいこと 1） |
+| RenderPipeline | `RenderPipeline/Toon/MToonMaterialGpu.h/.cpp` | `SDEngine::RenderPipeline::MToonMaterialGpu` | `MToonMaterialDesc`（FR-TOON-01）の値と、テクスチャの bindless の番号と `KHR_texture_transform` を GPU に置く |
+| RenderPipeline | `RenderPipeline/Toon/ToonAmbient.h/.cpp` | `SDEngine::RenderPipeline::ToonAmbient` | GI Equalization に渡す環境光。SH9 ができるまでは、Deferred 描画の骨格（FR-RND-01）の IBL のスタブと同じ一様な放射輝度を、SH9 の L0 の係数の形で返す。「大気散乱の空と環境光」（FR-RND-05）のあとで SH9 に差し替える（D-TOON-09）。式は変えない |
+| RenderPipeline | `RenderPipeline/Toon/ToonLightInput.h` | `SDEngine::RenderPipeline::ToonLightInput` | ライトの色と強さ（物理単位。D-CNV-04）に露出を掛けた値を MToon の式に渡す。Lit と同じ露出の基準で見えるようにする |
+| シェーダ | `Runtime/Shaders/MToon.hlsl` | `VSMain`、`PSMain` | 共通ヘッダを読んで MToon を描く。描画経路はトゥーンの描画経路とアルファ（FR-TOON-03）で作る |
+| シェーダ | `Runtime/Shaders/MToonReadback.hlsl` | `CSMain` | テスト用。入力の並びに共通ヘッダの関数を掛け、結果をバッファに書く |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp` | — | (2) 共通ヘッダの C++ の float の結果と、CPU 参照実装（double）を比べる。(3) GPU の結果を読み戻して比べる（doctest の GPU のテスト。D-TST-11） |
+| テストシーン | `Tests/Scenes/test_toon.json` | — | 同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯。カメラは正面の上半身と全身の 2 つ。L3 の UniVRM との見比べも同じ配置にする |
 
-- シェーダと共通ヘッダの置き場所は、[FR-RHI-02](../01_画面クリアと三角形/FR-RHI-02.md) の確認したいこと 3 で決まる。共通ヘッダは C++ からも include できる場所にする。
+- シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
 - UV アニメーションは作らない（Q-TOON-03）。
+- 物理単位のライトに露出を掛けて MToon の式に渡す形は、UniVRM との見比べ（L3）で最後に確かめる。
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| (1) 画像テスト | ヘッドレス実行（FR-TST-01）で `test_toon` を描き、候補と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4） | `Build/test-results.txt`、`Tests/Images/manifest.json` の候補の行 |
+| (1) 画像テスト | ヘッドレス実行（FR-TST-01）で `test_toon` の 2 つのカメラを描き、候補（`Tests/Images/test_toon*.png`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4） | `Build/test-results.txt`、`Tests/Images/manifest.json` の候補の行 |
 | (2) 共通ヘッダの CPU 一致 ≤ 1e-5 | 入力の並び（法線、光の向き、各係数の端と中）で、共通ヘッダの値と CPU 参照実装を比べる（L1） | `Build/test-results.txt` の該当行 |
 | (3) GPU と CPU の差 ≤ 1e-4 × max(1, \|cpu\|) | 同じ入力の並びを `MToonReadback.hlsl` で計算して読み戻し、成分ごとに比べる。測った最大誤差を記録する（暫定値） | `Build/test-results.txt` の該当行と、最大誤差 |
 | (4) UniVRM との見比べ（L3） | 最後の人の確認で 1 回行う（[99_人の確認](../99_人の確認.md)）。この要件では行わない | — |
@@ -43,8 +45,8 @@
 - Deferred 描画の骨格（FR-RND-01）、クラスタードライトと透明パス（FR-RND-03）、影（CSM・シャドウアトラス）（FR-RND-04）、固定露出と暫定トーンマップ（FR-RND-02）
 - テストシーンの一覧（FR-TST-04）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **`test_toon` の中身**（[40_検証](../../仕様書/品質/40_検証.md) で「作り始めるときに決める」とされている）。おすすめ: 同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯、カメラは正面の上半身と全身の 2 つ。L3 の UniVRM との見比べも同じ配置にする。
-2. **SH9 ができるまでの定数の環境光の値。** D-TOON-09 は「定数の環境光で代用」とだけ決めている。おすすめ: Deferred 描画の骨格（FR-RND-01）の IBL のスタブと同じ一様な放射輝度を、SH9 の L0 の係数の形で渡す（差し替えのときに式を変えずに済む）。
-3. **物理単位のライト（D-CNV-04）と MToon の式の関係。** MToon の式は、ライトの強さが 1 前後であることを前提にした係数（Shading Toony など）を持つ。おすすめ: ライトの色と強さに露出を掛けた値を MToon の式に渡し、Lit と同じ露出の基準で見えるようにする。UniVRM との見比べ（L3）で最後に確かめる。
+1. `test_toon` は、同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯、カメラは正面の上半身と全身の 2 つ。L3 の UniVRM との見比べも同じ配置にする。
+2. SH9 ができるまでの定数の環境光は、FR-RND-01 の IBL のスタブと同じ一様な放射輝度を、SH9 の L0 の係数の形で渡す（差し替えのときに式を変えずに済む）。
+3. ライトの色と強さに露出を掛けた値を MToon の式に渡し、Lit と同じ露出の基準で見えるようにする。UniVRM との見比べ（L3）で最後に確かめる。

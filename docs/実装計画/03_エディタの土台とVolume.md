@@ -7,7 +7,7 @@
 
 エディタとランタイムの通信、ECS、Inspector、Volume のコア、描画データの受け渡し、GUID とシーンの保存、時間と再生、Scene View、Hierarchy、Project、Console、配置の操作、Rendering Debugger の最初の版。
 
-- どの要件も、それより前の要件だけで作れて確かめられる順に並べた（D-PH-14）。土台 → Inspector → Volume のコア → 描画データ、GUID、シーンの保存 → Scene View と Hierarchy → Rendering Debugger の順。
+- どの要件も、それより前の要件だけで作れて確かめられる順に並べた（D-PH-14）。互いに依存する組（FR-INS-06 と FR-VOL-03）は隣り合わせ、2 つがそろってから一緒に確かめる（D-PH-16）。土台 → Inspector → Volume のコア → 描画データ、GUID、シーンの保存 → Scene View と Hierarchy → Rendering Debugger の順。
 - 最初に、型情報の登録と C# 側の生成を作り、すぐに通信と同期の最小構成を通す。
 - Volume を扱う部分を含む要件（作成メニュー、ビューポート内の表示、ファイル監視、アセットの新規作成、GUID と .meta、描画データの受け渡し）は、Volume のコアと Inspector（FR-VOL-01〜03、FR-INS-06）のあとに置く（未確認事項 U-02、D-PH-08）。
 - 元の 04 と 05 から移した 17 件の作業の計画は「骨組み」のまま。着手するときに詳細に書き足す（D-PH-13、D-PH-14）。
@@ -51,8 +51,10 @@
 | Project の検索 | FR-PRJ-07 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-07.md) | 未着手 |
 | ファイル監視とホットリロード | FR-PRJ-03 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-03.md) | 未着手 |
 | 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) | 未着手 |
-| シーンの保存と読み込み | FR-EDT-09 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | GUID と .meta（FR-PRJ-05）と、描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-EDT-09.md) | 未着手 |
+| Rendering Debugger の登録の仕組み | FR-DBG-01 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-01.md) | 未着手 |
+| Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) | 未着手 |
 | ランタイム画像の Scene View 表示 | FR-SV-01 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-01.md) | 未着手 |
+| シーンの保存と読み込み | FR-EDT-09 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | GUID と .meta（FR-PRJ-05）と、描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-EDT-09.md) | 未着手 |
 | ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) | 未着手 |
 | Scene View のカメラ操作 | FR-SV-03 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-03.md) | 未着手 |
 | クリック選択（ID バッファ） | FR-SV-04 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | アイコンをクリックで選ぶ部分は、ビューポート内の表示（FR-SV-02）のあとに足す。[作業の計画](03_エディタの土台とVolume/FR-SV-04.md) | 未着手 |
@@ -74,8 +76,6 @@
 | モデルのドラッグ配置 | FR-PLC-02 | [28_配置](../仕様書/エディタ/28_配置.md) | GUID と .meta（FR-PRJ-05）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-02.md) | 未着手 |
 | Project のドラッグ＆ドロップ | FR-PRJ-02 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-02.md) | 未着手 |
 | Unity 互換のショートカット | FR-EDT-07 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-07.md) | 未着手 |
-| Rendering Debugger の登録の仕組み | FR-DBG-01 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-01.md) | 未着手 |
-| Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) | 未着手 |
 | Render Graph Viewer | FR-DBG-04 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-04.md) | 未着手 |
 | Render Graph 情報のデバッガ連携 | FR-RG-06 | [11_RenderGraph](../仕様書/描画/11_RenderGraph.md) | [作業の計画](03_エディタの土台とVolume/FR-RG-06.md) | 未着手 |
 | GPU メモリ表示 | FR-DBG-05 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-05.md) | 未着手 |

@@ -18,10 +18,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[27_Console](../../�
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `Console/ConsoleViewModel.cs` | `SDEngine.Editor.Core.Console.ConsoleViewModel` | `Add(LogEntry)` で受け取る。`VisibleEntries`、`InfoCount` / `WarningCount` / `ErrorCount`、種類ごとの表示の切り替え（絞り込み）、`IsCollapsed`、`ClearCommand`、`SelectedEntry`、`DetailText` |
+| Editor.Core | `Console/ConsoleViewModel.cs` | `SDEngine.Editor.Core.Console.ConsoleViewModel` | `Add(LogEntry)` で受け取る。`VisibleEntries`、`InfoCount` / `WarningCount` / `ErrorCount`（絞り込みによらず全体の数）、種類ごとの表示の切り替え `ShowInfo` / `ShowWarning` / `ShowError`（3 つが独立した ON / OFF。初めは 3 つとも ON。D-DBG-06）、`IsCollapsed`（種類と本文の全文が同じものを 1 行にまとめ、最初に届いた位置に置いて回数を出す）、`ClearCommand`、`SelectedEntry`、`DetailText`。ログの数に上限は置かない |
 | Editor.Core | `Console/ConsoleEntryViewModel.cs` | `ConsoleEntryViewModel` | 1 行。`Level`、`TimeText`（S-06 の `12:01:03`）、`FirstLine`（一覧に出す 1 行目）、`Message`（全文）、`Count`（Collapse のときの回数） |
-| Editor.Core | （FR-EDT-03、FR-EDT-12 で作る） | `LogBatch` の 1 件 | ログの 1 件（種類、時刻、カテゴリ、本文、任意でファイルと行）。メッセージ `LogBatch`（C §3 の一覧。[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節）は FR-EDT-03 が `Protocol/Messages.h` に足し、生成した C# の型を使う。`RuntimeEventRouter`（FR-EDT-03）がログの受け手に渡し、FR-EDT-12 がそこから Console とステータスバーに配る（FR-EDT-05 の作業の計画は、その受け手を `LogStore` と呼んでいる） |
-| Editor | `Panels/ConsolePanel.xaml(.cs)` | `ConsolePanel` | 上の行: Clear、Collapse、種類ごとの件数のボタン。中: 一覧（仮想化）。下: 選んだログの詳細（全文）。パネルは C# の属性で登録する（FR-EDT-11）。既定の置き場所は下段のタブ |
+| Editor.Core | （FR-EDT-03、FR-EDT-12 で作る） | `LogBatch` の 1 件（`SDEngine.Editor.Core.Logging.LogEntry`。FR-EDT-12） | ログの 1 件（種類、時刻、カテゴリ、本文、任意でファイルと行）。メッセージ `LogBatch`（C §3 の一覧。[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節）は FR-EDT-03 が `Protocol/Messages.h` に足し、生成した C# の型を使う。`RuntimeEventRouter`（FR-EDT-03）がログの受け手に渡し、FR-EDT-12 がそこから Console とステータスバーに配る（FR-EDT-05 の作業の計画は、その受け手を `LogStore` と呼んでいる） |
+| Editor | `Console/ConsolePanel.xaml(.cs)` | `ConsolePanel` | 上の行: Clear、Collapse、種類ごとの件数のボタン（トグル。S-06 の注の「押すとその種類だけに絞る」は、ほかの 2 つを OFF にしたときの見え方。D-DBG-06）。中: 一覧（仮想化）。下: 選んだログの詳細（全文）。パネルは C# の属性で登録する（FR-EDT-11）。既定の置き場所は下段のタブ |
 
 - ログはエディタの UI スレッドで受け取る（通信のスレッドから Dispatcher で戻す。Q-EDT-03）。`ConsoleViewModel` は UI スレッドだけで使う。
 - シェーダのコンパイルエラーも同じ形で届き、同じ一覧に出る（FR-EDT-12、S-06）。詳細には、届いた全文（行と桁と、ソースの行の抜き出しを含む）をそのまま出す。
@@ -56,20 +56,35 @@ public class ConsoleViewModelTests
     }
 
     [Fact]   // 2
-    public void Hiding_a_level_removes_its_entries_but_keeps_the_counts() { }
+    public void Hiding_a_level_removes_its_entries_but_keeps_the_counts()
+    {
+        var console = new ConsoleViewModel();
+        console.Add(Info("a"));
+        console.Add(Warning("b"));
+        console.Add(Error("c"));
+        Assert.True(console.ShowInfo && console.ShowWarning && console.ShowError);   // 初めは 3 つとも ON
+
+        console.ShowInfo = false;      // 3 つは独立した切り替え
+        console.ShowWarning = false;
+
+        Assert.Equal(["c"], console.VisibleEntries.Select(entry => entry.FirstLine));
+        Assert.Equal((1, 1, 1), (console.InfoCount, console.WarningCount, console.ErrorCount));
+    }
 
     [Fact]   // 3
     public void Collapse_merges_identical_messages_and_shows_the_count()
     {
         var console = new ConsoleViewModel();
-        console.Add(Warning("same"));
-        console.Add(Warning("same"));
         console.Add(Info("other"));
+        console.Add(Warning("same"));
+        console.Add(Info("same"));      // 種類が違えば別の行
+        console.Add(Warning("same"));
 
         console.IsCollapsed = true;
 
-        Assert.Equal(2, console.VisibleEntries.Count);
-        Assert.Equal(2, console.VisibleEntries.Single(entry => entry.FirstLine == "same").Count);
+        Assert.Equal([("other", 1), ("same", 2), ("same", 1)],
+                     console.VisibleEntries.Select(entry => (entry.FirstLine, entry.Count)));   // 最初に届いた位置
+        Assert.Equal(LogLevel.Warning, console.VisibleEntries[1].Level);
     }
 
     [Fact]   // 4
@@ -88,7 +103,6 @@ public class ConsoleViewModelTests
 ```
 
 - テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
-- 2 と 3 は、「確認したいこと」の 1、2 の答えに合わせて期待値を決める。
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -100,9 +114,10 @@ public class ConsoleViewModelTests
 ### 実装で確かめること
 
 - ログがたくさん届いたとき（`LogBatch` は 1 回に 256 件まで。C §3 の一覧）に、一覧の追加で UI が固まらないか。固まるなら、バッチごとにまとめて追加する。
+- 上限を置かないので、長く動かしたときのメモリの増え方を見る。問題になったら報告する（上限を勝手に足さない）。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **種類ごとの件数のボタンの動き。** S-06 の注は「押すとその種類だけに絞る」と書く。Unity は 3 つが独立した ON / OFF の切り替え。案: Unity と同じ独立の切り替えにし、初めは 3 つとも ON（注の「その種類だけに絞る」は、ほかの 2 つを OFF にしたときの見え方と読む）。件数は、絞り込みによらず全体の数を出す。
-2. **Collapse で「同じ」とみなす条件と並び。** 案: 種類と本文の全文が同じものを 1 行にまとめ、最初に届いた位置に置いて回数を出す（Unity と同じ）。
-3. **ログの数の上限。** 仕様書に無い。案: 上限は置かずに作り、メモリが問題になったら報告する。
+1. 種類ごとの件数のボタンは、Unity と同じ独立した ON / OFF の切り替えにし、初めは 3 つとも ON（S-06 の注の「その種類だけに絞る」は、ほかの 2 つを OFF にしたときの見え方と読む。D-DBG-06 と同じ）。件数は、絞り込みによらず全体の数を出す。
+2. Collapse は、種類と本文の全文が同じものを 1 行にまとめ、最初に届いた位置に置いて回数を出す（Unity と同じ）。
+3. ログの数に上限は置かずに作り、メモリが問題になったら報告する。

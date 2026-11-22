@@ -18,17 +18,18 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 |---|---|---|---|
 | Core | `Core/Math.h`（02 で作っていなければ、ここで要る分を作る） | `SDEngine::Float3`、`Quaternion`、`Float4x4` と変換 | DirectXMath のラッパ（02_規約 §3.1）。行ベクトル（`v * M`）、ワールド行列は `S * R * T` |
 | Scene | `Scene/Transform.h/.cpp` | `SDEngine::Scene::Transform` | 位置、回転（クォータニオン）、拡大のローカルの値。名前は Unity と同じ（D-CNV-06）。`SDENGINE_COMPONENT` で登録する。エディタは手書きの型付きの窓口で触る（20_ECS §3.3「手書きの窓口」） |
-| Scene | `Scene/Hierarchy.h/.cpp` | `SDEngine::Scene::Parent`、`Children` | Q-ECS-05 の形: 親を指す `Parent` と、並び順を持つ子のリスト `Children`。`Scene::SetParent(child, parent, index)` は `Result<void, SceneError>`（親子が輪になるときは `SceneError::HierarchyCycle`）。`DestroyEntity` は子孫も消す（notes C §3.3 の `DestroyEntity`） |
+| Scene | `Scene/Hierarchy.h/.cpp` | `SDEngine::Scene::Parent`、`Children` | Q-ECS-05 の形: 親を指す `Parent` と、並び順を持つ子のリスト `Children`。`runtimeOnly` として登録し、型情報（`schema.json`）には出さない（親子と並び順は命令と全体送りで運ぶ。notes C §3.3）。`Scene::SetParent(child, parent, index)` は `Result<void, SceneError>`（親子が輪になるときは `SceneError::HierarchyCycle`）。`DestroyEntity` は子孫も消す（notes C §3.3 の `DestroyEntity`） |
 | Scene | `Scene/LocalToWorld.h` | `SDEngine::Scene::LocalToWorld` | ワールド行列。ランタイム専用のコンポーネント（Q-ECS-02。`runtimeOnly`） |
 | Scene | `Scene/TransformSystem.h/.cpp` | `SDEngine::Scene::UpdateTransforms(Scene&)` | 親から順にワールド行列を計算する。子のワールド行列 = 子のローカル行列 × 親のワールド行列（行ベクトル）。根から深さ優先で、`Children` の順に回る。走査の作業用のスタックはメンバに持って使い回す（D-ENG-37） |
 
-- システムとしての登録（Simulation の段階。D-ECS-06 の例）は、システムの自己登録（FR-ECS-03）で行う。この要件では関数として作り、テストから直接呼ぶ。
+- システムとしての登録（Simulation の段階。D-ECS-06 の例）は、システムの自己登録（FR-ECS-03）で行う。動く時の区別は「常に」（停止中の編集も画面に出すため。D-ECS-09）。この要件では関数として作り、テストから直接呼ぶ。
+- シーン JSON（FR-ECS-06）では、エンティティごとに親の GUID と兄弟の順を書く。
 - 根のエンティティの並び順（Hierarchy の一番上の並び）も、兄弟の並び順として `Scene` が持つ（Hierarchy の並び順を保存するため。Q-ECS-05）。
 
 ### 手順
 
 1. `Core/Math.h` が無ければ、Transform の計算に要る分（`Float3`、`Quaternion`、`Float4x4`、`ComposeWorld(scale, rotation, position)`、掛け算、逆行列は要らない）を作る。DirectXMath のヘッダは Core の `pch.h` に入れる。
-2. `Transform`、`Parent`、`Children`、`LocalToWorld` を作り、`SetParent` と子孫の削除のテストを先に書く（下の 1、2）。
+2. `Transform`、`Parent`、`Children`、`LocalToWorld` を作り、`SetParent` と子孫の削除のテストを先に書く（下の 1、2）。`Parent`、`Children`、`LocalToWorld` は `runtimeOnly` で登録する。
 3. `UpdateTransforms` を作り、ワールド行列のテストを通す（下の 3）。期待値は、テストの中で double で計算する（DirectXMath を使わない参照の式）。
 
 ### テストコード（`Tests/Runtime.Tests/Scene/`）
@@ -53,6 +54,17 @@ TEST_CASE("SetParent keeps the sibling order and rejects a cycle")
 TEST_CASE("destroying a parent destroys its descendants and their GUIDs")
 {
     // root - a - b を作り、root を消すと 3 つとも FindEntity で見つからない
+}
+
+TEST_CASE("Parent and Children are runtime only and are not written to the schema")
+{
+    for (const std::string_view name : {"Parent", "Children", "LocalToWorld"})
+    {
+        CAPTURE(name);
+        const auto info = SDEngine::TypeRegistry::Get().FindComponent(name);
+        REQUIRE(info.has_value());
+        CHECK(info->get().runtimeOnly);
+    }
 }
 
 // Scene/TransformSystemTests.cpp（受け入れ条件 1）
@@ -91,7 +103,7 @@ TEST_CASE("moving a parent updates the world matrix of the child in the same upd
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. ワールド行列が ≤ 1e-5 | `TransformSystemTests`（入力の位置は 10 m 以内） | doctest の結果（`Build/test-log.txt`） |
-| 親子と並び順の扱い | `HierarchyTests` | doctest の結果 |
+| 親子と並び順の扱い | `HierarchyTests`（`runtimeOnly` の登録を含む） | doctest の結果 |
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
 
 ### 実装で確かめること
@@ -99,6 +111,6 @@ TEST_CASE("moving a parent updates the world matrix of the child in the same upd
 - DirectXMath の `XMMatrixAffineTransformation` などと、テストの double の参照の式で、クォータニオンの向き（左手系）が一致するか。食い違ったら、02_規約 §3.1 の向きを正にして、ラッパの側を直す。
 - 数百エンティティ（Q-PLC-06）で `UpdateTransforms` がヒープを確保しないこと（NFR-11 のテストができたら、そこで確かめる）。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **`Parent` と `Children` を型情報（`schema.json`）に出すか。** 親子と兄弟の並び順は、命令（`CreateEntity` の `parent` と `index`、`Reparent`）と全体送りで運ばれ（notes C §3.3）、digest は「親子と兄弟の並び順」を別に数える（21_通信と同期 3.4 節）。おすすめ: 出さない（`runtimeOnly` と同じ扱い）。シーン JSON では、エンティティごとの親の GUID と兄弟の順で書く。
+- `Parent` と `Children` は型情報（`schema.json`）に出さない（`runtimeOnly` と同じ扱い）。シーン JSON では、エンティティごとの親の GUID と兄弟の順で書く。

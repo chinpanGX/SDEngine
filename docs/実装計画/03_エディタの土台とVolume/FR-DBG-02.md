@@ -20,9 +20,9 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Core | `Core/FrameStats.h/.cpp` | `SDEngine::FrameStats` | フレームごとの CPU 時間と GPU 時間（ミリ秒）を受け取り、FPS、今の CPU / GPU 時間、履歴を出す。履歴は作るときに長さを決めた固定の輪のバッファで持ち、毎フレームの `AddFrame` はヒープを確保しない（D-ENG-37）。`GetCpuHistory()` / `GetGpuHistory()` は `std::span<const float>` |
-| 置き場所は FR-DBG-01 の「確認したいこと」の 1 に従う | `DisplayStatsPanel.cpp` | `DisplayStatsPanel` | `SDENGINE_DEBUG_PANEL` で登録するパネル。ウィジェットは FPS、CPU 時間、GPU 時間（`ReadOnlyValue`）と、CPU / GPU の履歴（`LineGraph`。長さは `FrameStats` の履歴の長さ）。値は `FrameStats` から書く |
-| Runtime.exe | `Runtime/Runtime/main.cpp`（変える） | — | メインループで、1 フレームの CPU 時間（フレームの初めから終わりまで）と、GPU タイマのフレームの時間（フレームの最初と最後のタイムスタンプの差）を `FrameStats` に入れる |
+| Core | `Core/FrameStats.h/.cpp` | `SDEngine::FrameStats` | フレームごとの CPU 時間と GPU 時間（ミリ秒）を受け取り、FPS、今の CPU / GPU 時間、履歴を出す。FPS は、履歴の CPU 時間の平均の逆数（1000 / 平均ミリ秒）。1 フレームの逆数は揺れて読めないため。履歴は作るときに長さを決めた固定の輪のバッファで持ち（既定 120 フレーム。60 fps で 2 秒）、毎フレームの `AddFrame` はヒープを確保しない（D-ENG-37）。`GetCpuHistory()` / `GetGpuHistory()` は `std::span<const float>` |
+| RenderPipeline | `RenderPipeline/DisplayStatsPanel.cpp`（FR-DBG-01 の決めたこと。テストできるように RenderPipeline に置く） | `DisplayStatsPanel` | `SDENGINE_DEBUG_PANEL` で登録するパネル。ウィジェットは FPS、CPU 時間、GPU 時間（`ReadOnlyValue`）と、CPU / GPU の履歴（`LineGraph`。長さは `FrameStats` の履歴の長さ）。値は `FrameStats` から書く |
+| Runtime.exe | `Runtime/Runtime/main.cpp`（変える） | — | メインループで、1 フレームの CPU 時間（メインループの 1 回の初めから、Present を呼び終えるまで。Present の待ちを含む）と、GPU タイマのフレームの時間（フレームの最初と最後のタイムスタンプの差）を `FrameStats` に入れる |
 | Editor.Core | `Debugger/LineGraphWidgetViewModel.cs`（FR-DBG-01 で作ったもの） | `Points` | 受け取った履歴を点の並びにする。点の数は定義の長さ |
 | UI テスト | `Tests/Editor.UiTests/Debugger/DisplayStatsTests.cs` | — | 受け入れ条件 2 |
 
@@ -53,6 +53,17 @@ TEST_CASE("FrameStats reports FPS and frame times from known inputs")           
     CHECK(stats.GetCpuMilliseconds() == doctest::Approx(10.0f));
     CHECK(stats.GetGpuMilliseconds() == doctest::Approx(8.0f));
     CHECK(stats.GetFps() == doctest::Approx(100.0f));
+}
+
+TEST_CASE("FrameStats FPS is the inverse of the average CPU time over the history")       // 1b
+{
+    SDEngine::FrameStats stats(/*history_length=*/4);
+    for (const float cpu : {5.0f, 15.0f, 5.0f, 15.0f})
+    {
+        stats.AddFrame({.cpu_milliseconds = cpu, .gpu_milliseconds = 0.0f});
+    }
+    CHECK(stats.GetFps() == doctest::Approx(100.0f));   // 平均 10 ms → 1000 / 10
+    CHECK(SDEngine::FrameStats::kDefaultHistoryLength == 120);
 }
 
 TEST_CASE("FrameStats keeps the last N frames in order and does not allocate per frame")  // 2
@@ -101,16 +112,16 @@ public void Stats_text_changes_at_least_twice_in_one_second_while_playing()
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 値の取得の単体テスト | `FrameStatsTests`（doctest） | `Build/test-log.txt` の doctest の結果 |
-| 2. 要素の存在と、1 秒に 2 回以上の変化 | `DisplayStatsTests`（FlaUI。GPU を使うランタイムとつなぐ。L2） | `Build/test-results.txt` の UI 自動化の行。デスクトップが無くて SKIP のときは、その理由の行 |
+| 2. 要素の存在と、1 秒に 2 回以上の変化 | `DisplayStatsTests`（FlaUI。GPU と Debug Layer を有効にしたランタイムとつなぐ。D-TST-10。GPU が無いときは理由付きの SKIP。L2） | `Build/test-results.txt` の UI 自動化の行。デスクトップが無くて SKIP のときは、その理由の行 |
 | 3. グラフの点の数 = 履歴の長さ | `DisplayStatsViewModelTests` | `Build/test-results.txt` の「L1 C# unit tests」の行 |
 
 ### 実装で確かめること
 
-- UI テストで、`--null-render` でなく GPU を使うランタイムを起動できるか（GPU 時間が要るため）。`RunTests.bat` の中でランタイムのウィンドウが Scene View に埋め込まれた状態で動くこと。
+- UI テストで、`--null-render` でなく GPU を使うランタイムを起動できるか（GPU 時間が要るため。D-TST-10 で許されている）。`RunTests.bat` の中でランタイムのウィンドウが Scene View に埋め込まれた状態で動くこと。
 - 1 秒に 2 回以上の変化は、10 Hz の送信で十分に満たす見込み。FPS の表示の丸め（小数の桁）で、値が同じ文字になって変化が数えられないことが無いか。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **履歴の長さ。** 仕様書に無い。案: 120 フレーム（60 fps で 2 秒）。
-2. **FPS の計算。** 案: 履歴の CPU 時間の平均の逆数（1000 / 平均ミリ秒）。1 フレームの逆数だと表示が読めないほど揺れるため。
-3. **CPU 時間の範囲。** 案: メインループの 1 回（フレームの初めから Present を呼び終えるまで）。Present の待ちを含めるかで値が変わるので、決めておきたい。
+1. 履歴の長さは 120 フレーム（60 fps で 2 秒）。
+2. FPS は、履歴の CPU 時間の平均の逆数（1000 / 平均ミリ秒）。
+3. CPU 時間は、メインループの 1 回（フレームの初めから Present を呼び終えるまで）。

@@ -6,7 +6,7 @@
 | 仕様書 | [10_RHI](../../仕様書/描画/10_RHI.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様書/描画/10_RHI.md) §2、§3.1）、[40_検証](../../仕様書/品質/40_検証.md) §3.7 の暫定値の表、決定記録、規約から作った。「画面クリアと三角形」の FR-RHI-01 の `Device`、`CommandList`、`Texture`、`ReadbackBuffer` を、フレーム・イン・フライトの形に広げる。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様書/描画/10_RHI.md) §2、§3.1）、[40_検証](../../仕様書/品質/40_検証.md) §3.7 の暫定値の表、決定記録（D-ENG-09、D-ENG-37、D-TST-11）、規約から作った。「画面クリアと三角形」の FR-RHI-01 の `Device`、`CommandList`、`Texture`、`ReadbackBuffer` を、フレーム・イン・フライトの形に広げる。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -22,8 +22,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 | RHI | `RHI/Fence.h/.cpp` | `SDEngine::RHI::Fence` | `ID3D12Fence` と待つためのイベント（Win32。D-ENG-27）。`Signal(queue)` は信号の値を返す。`Wait(value)`、`GetCompletedValue()`。FR-RHI-01 の `Device` が持つフェンスを、これに置き換える |
 | RHI | `RHI/CommandAllocatorPool.h/.cpp` | `SDEngine::RHI::CommandAllocatorPool` | 使い終わったコマンドアロケータを、フェンスの値と一緒に返してもらい、その値を GPU が過ぎたら `Reset()` して使い回す |
 | RHI | `RHI/RingAllocator.h` | `SDEngine::RHI::RingAllocator` | リングのオフセットの計算だけ（GPU を使わない）。`Allocate(size, alignment)` は `std::optional<uint64_t>`（空きが足りなければ空）。`Retire(frame_fence_value)`、`Reclaim(completed_fence_value)` |
-| RHI | `RHI/UploadRingBuffer.h/.cpp` | `SDEngine::RHI::UploadRingBuffer` | 起動時に 1 回作り、ずっと Map したままのアップロード用バッファ。`RingAllocator` で場所を決め、`UploadAllocation`（書き込み先の `std::span<std::byte>`、GPU の仮想アドレス、オフセット）を返す。大きさと足りないときの扱いは「確認したいこと」の 2 |
-| RHI | `RHI/FrameResources.h/.cpp` | `SDEngine::RHI::FrameResources` | フレーム・イン・フライトの数だけ、フレームごとのフェンスの値を持つ。`BeginFrame()` は、使い回すフレームの GPU の完了を待ち、そのフレームのアロケータとリングの場所を返してもらう。`EndFrame()` はキューに信号を出す。`GetCommandList()` |
+| RHI | `RHI/UploadRingBuffer.h/.cpp` | `SDEngine::RHI::UploadRingBuffer` | 起動時に 1 回作り、ずっと Map したままのアップロード用バッファ。`RingAllocator` で場所を決め、`UploadAllocation`（書き込み先の `std::span<std::byte>`、GPU の仮想アドレス、オフセット）を返す。大きさは 32 MiB を 1 つ（起動時に作る）。1 フレームで足りなければプログラムのバグとして `SDEngine::Check` で止める。テクスチャの読み込みのような大きな転送はリングを使わず、その場で作る一時的なアップロードバッファで送る（FR-RHI-04） |
+| RHI | `RHI/FrameResources.h/.cpp` | `SDEngine::RHI::FrameResources` | `Create(Device&, uint32_t frame_count = 2)`。フレーム・イン・フライトの数は 2 か 3 で、範囲の外は `SDEngine::Check` で止める（D-ENG-09 の「2〜3」。既定は遅延の小さい 2）。その数だけ、フレームごとのフェンスの値を持つ。`BeginFrame()` は、使い回すフレームの GPU の完了を待ち、そのフレームのアロケータとリングの場所を返してもらう。`EndFrame()` はキューに信号を出す。`GetCommandList()` |
 | RHI | `RHI/Texture.h/.cpp`（変える） | — | 確保を `MemoryAllocator` に替える（FR-RHI-01 の `CreateCommittedResource` から） |
 | Core | `Core/ProcessMemory.h/.cpp` | `SDEngine::GetPrivateBytes()` | `GetProcessMemoryInfo` の `PrivateUsage` を `uint64_t` で返す。受け入れ条件 3 の計測と、Runtime.exe のログに使う |
 | Runtime.exe | `main.cpp`（変える） | — | 毎フレームのクリアと三角形を `FrameResources` で回す。終わるときに D3D12MA の統計とプライベートバイト数をログに書く |
@@ -38,7 +38,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 2. `RingAllocator` を作る。GPU を使わないテストを先に書く（下の 1）。
 3. `Fence`、`CommandAllocatorPool`、`UploadRingBuffer`、`FrameResources` を作る。
 4. 1000 フレームのテスト（下の 2）を通す。
-5. Runtime.exe を `FrameResources` で回し、`RunTests.bat` の Runtime.exe の起動（`--frames 3 --debug-layer`）が通ることを確かめる。
+5. Runtime.exe を `FrameResources` で回し、`RunTests.bat` の Runtime.exe の起動（`--frames 3 --debug-layer`）と、L2 の `test_triangle` の画像テスト（FR-TST-01）が通ったままであることを確かめる。
+6. 測ったプライベートバイト数の増加を、値と日付、基準機（RTX 3060 Ti）かどうかと一緒に、[実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足す。
 
 ### テストコード（`Tests/Runtime.Tests/RHI/`）
 
@@ -55,12 +56,12 @@ TEST_CASE("RingAllocator aligns, wraps and reclaims by fence value")
     CHECK(ring.Allocate(600, 256).has_value());  // 先頭に戻って取れる
 }
 
-// RHI/FrameResourcesTests.cpp（受け入れ条件 1〜3）
+// RHI/FrameResourcesTests.cpp（受け入れ条件 1〜3。L2 の決定的な値は doctest の GPU のテストで判定する。D-TST-11）
 TEST_CASE("1000 frames keep D3D12MA statistics identical between frame 100 and frame 1000")
 {
     auto device = SDEngine::RHI::Device::Create({.enable_debug_layer = true});
     REQUIRE(device.has_value());
-    auto frames = SDEngine::RHI::FrameResources::Create(**device, FRAME_COUNT);  // FRAME_COUNT は確認したいこと 1
+    auto frames = SDEngine::RHI::FrameResources::Create(**device);  // 既定の 2 フレーム
     REQUIRE(frames.has_value());
     // 描画先、読み戻し先を作る ...
 
@@ -87,15 +88,23 @@ TEST_CASE("1000 frames keep D3D12MA statistics identical between frame 100 and f
     CHECK(growth <= 1024 * 1024);  // 暫定値（案）1 MB
     CHECK((*device)->GetDebugMessageCount() == 0);
 }
+
+TEST_CASE("FrameResources runs 1000 frames with 3 frames in flight as well")
+{
+    // FrameResources::Create(**device, 3) で同じ 1000 フレームを回し、D3D12MA の統計が一致し、Debug Layer のメッセージが 0
+}
 ```
+
+- フレーム・イン・フライトの数が 2、3 の外（1 や 4）なら `SDEngine::Check` で止まることは、子プロセスのテスト（`ChildProcess.h`）で確かめる。リングが 1 フレームで足りないときも同じ。
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. Debug Layer のエラー 0 | テストの `GetDebugMessageCount() == 0`。`RunTests.bat` の Runtime.exe の起動 | `Build/test-results.txt`、`Build/test-log.txt` |
-| 2. D3D12MA の統計の完全一致 | `FrameResourcesTests`（GPU で 1000 フレーム回す。ウィンドウを使わない） | doctest の結果（`Build/test-log.txt`） |
-| 3. プライベートバイト数の増加 | 同じテストの `MESSAGE` の行と、1 MB 以下の判定 | `Build/test-log.txt` の「private bytes growth」の行。値の記録先は「確認したいこと」の 4 |
+| 2. D3D12MA の統計の完全一致 | `FrameResourcesTests`（GPU で 1000 フレーム回す。ウィンドウを使わない。L2 の決定的な値なので doctest の GPU のテストで判定する。D-TST-11） | doctest の結果（`Build/test-log.txt`） |
+| 3. プライベートバイト数の増加 | 同じテストの `MESSAGE` の行と、1 MB 以下の判定 | `Build/test-log.txt` の「private bytes growth」の行と、[実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足した値（手順 6） |
+| フレーム数 2 と 3、範囲の外 | `FrameResourcesTests` の「3 frames in flight」と子プロセスのテスト | doctest の結果 |
 | リングの計算 | `RingAllocatorTests` | doctest の結果 |
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
 
@@ -106,9 +115,9 @@ TEST_CASE("1000 frames keep D3D12MA statistics identical between frame 100 and f
 - D3D12MA の「確保バイト数と確保数」に、`D3D12MA::TotalStatistics` のどの値を使うか（`Total.Stats` の `AllocationBytes` と `AllocationCount` の案で進める）。
 - プライベートバイト数が、Debug Layer やドライバの事情で、フレーム 100 → 1000 のあいだに揺れるか。揺れが 1 MB を超えたら、暫定値を変えずに記録して報告する（[development-rules](../../development-rules.md) §2.2）。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **フレーム・イン・フライトの数。** 仕様書は「2〜3」（D-ENG-09）。既定をどちらにし、切り替えられるようにするか（おすすめ: `FrameResources::Create` の引数で 2 か 3 を選べるようにし、範囲の外は `SDEngine::Check` で止める。既定は 2（遅延が小さい））。
-2. **アップロードのリングバッファの大きさと、足りないときの扱い。**（おすすめ: 起動時に 32 MiB を 1 つ作る。1 フレームで足りなければプログラムのバグとして `SDEngine::Check` で止める。テクスチャの読み込みのような大きな転送は、リングではなく、その場で作る一時的なアップロードバッファを使う（FR-RHI-04））。
-3. **受け入れ条件 2 の「L2」を、FR-RHI-01 と同じく doctest の GPU のテストで確かめてよいか**（D-TST-08 は FR-RHI-01 だけを決めている。画像の比較ではなく、決定的な値の比較）（おすすめ: はい）。
-4. **プライベートバイト数の測った値の記録先。**（おすすめ: テストが `Build/test-log.txt` に出し、値と日付、基準機かどうかを [実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足す）。
+- フレーム・イン・フライトの数は `FrameResources::Create` の引数で 2 か 3 を選び、範囲の外は `SDEngine::Check` で止める。既定は 2。
+- アップロードのリングバッファは起動時に 32 MiB を 1 つ作り、1 フレームで足りなければ `SDEngine::Check` で止める。大きな転送は一時的なアップロードバッファで送る（FR-RHI-04）。
+- 受け入れ条件 2 の L2 は、doctest の GPU のテストで判定する（D-TST-11）。
+- プライベートバイト数の測った値は `Build/test-log.txt` に出し、値と日付、基準機かどうかを [実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足す。

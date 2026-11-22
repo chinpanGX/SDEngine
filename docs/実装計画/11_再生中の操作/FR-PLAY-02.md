@@ -6,7 +6,7 @@
 | 仕様書 | [31_再生中の入力とカメラ](../../仕様書/エディタ/31_再生中の入力とカメラ.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[31_再生中の入力とカメラ](../../仕様書/エディタ/31_再生中の入力とカメラ.md) §2）、D-PLAY-01、D-PLAY-03、D-ANIM-04、規約から作った。
+仕様書の要件と受け入れ条件（[31_再生中の入力とカメラ](../../仕様書/エディタ/31_再生中の入力とカメラ.md) §2）、D-PLAY-01、D-PLAY-03、D-ANIM-04、D-ECS-09、規約から作った。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -21,7 +21,7 @@ CPU テスト: 入力を注入し、システムを 1 回動かした結果を�
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Scene | `Scene/ClipKeyInput.h` | `SDEngine::Scene::ClipKeyInput` | 項目を持たないコンポーネント。型情報の登録（FR-ECS-05）で、Inspector の Add Component の一覧に入る（25_Inspector） |
-| Scene | `Scene/ClipKeyInputSystem.h/.cpp` | `SDEngine::Scene::ClipKeyInputSystem` | C++ の ECS のシステム（D-PLAY-03）。`PlayInput`（FR-PLAY-01）を読み、`ClipKeyInput` と `Animator` を両方持つエンティティだけについて、1 キーで Current Clip を 0、2 キーで 1 にする。キーと番号の対応はシステムに固定で書く（上の数字とテンキーの両方）。Animator のシステムより前に動くよう、自己登録のときに段階と順番を書く（FR-ECS-03） |
+| Scene | `Scene/ClipKeyInputSystem.h/.cpp` | `SDEngine::Scene::ClipKeyInputSystem` | C++ の ECS のシステム（D-PLAY-03）。`PlayInput`（FR-PLAY-01）を読み、`ClipKeyInput` と `Animator` を両方持つエンティティだけについて、1 キーで Current Clip を 0、2 キーで 1 にする。キーと番号の対応はシステムに固定で書く（上の数字とテンキーの両方）。Animator のシステムより前に動くよう、自己登録のときに段階と順番を書く（FR-ECS-03）。動く時の区別は「再生中だけ」（D-ECS-09 の既定） |
 | テスト | `Tests/Runtime.Tests/Scene/ClipKeyInputSystemTests.cpp` | — | 受け入れ条件 1〜3 |
 
 - 切り替えそのもの（先頭から再生、範囲の外の扱い）は「再生中のクリップの切り替え」（FR-ANIM-04）が行う。このシステムは番号を書くだけ。
@@ -43,6 +43,7 @@ CPU テスト: 入力を注入し、システムを 1 回動かした結果を�
 - Animator コンポーネントとボーン更新（FR-ANIM-02）
 - コンポーネントの型情報（Reflection）登録（FR-ECS-05）、Add Component（FR-INS-04）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-なし（仕様書と決定で足りる）。
+なし（確認したいことは無かった。仕様書と決定で足りる）。
+- 並びの問題（D-PH-16）: 「再生中のキー入力」（FR-PLAY-01）と FR-PLAY-02 は互いに依存するので、続けて作り、受け入れ条件は 2 つがそろってから一緒に確かめる。

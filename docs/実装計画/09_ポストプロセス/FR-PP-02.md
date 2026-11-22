@@ -19,14 +19,16 @@
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/Bloom.h/.cpp` | `Bloom` | Threshold、Intensity、Scatter、Tint、Clamp、High Quality Filtering、Dirt Texture / Intensity |
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Vignette.h/.cpp` | `Vignette` | Color、Center、Intensity、Smoothness、Rounded |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Vignette.h/.cpp` | `Vignette` | Color、Center（`Vector2`。D-VOL-12）、Intensity、Smoothness、Rounded |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/ChromaticAberration.h/.cpp` | `ChromaticAberration` | Intensity |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/LensDistortion.h/.cpp` | `LensDistortion` | Intensity、X / Y Multiplier、Center、Scale |
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/FilmGrain.h/.cpp` | `FilmGrain` | Type、Intensity、Response |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/FilmGrain.h/.cpp` | `FilmGrain` | Type（種類の名前は URP と同じ）、Intensity、Response |
+| Tools | `Tools/` の下のノイズテクスチャを作るスクリプト | — | Film Grain の Type ごとのノイズテクスチャを作る。Unity の資材は使わない（NFR-08）。作ったテクスチャは同梱する |
 | RenderPipeline | `RenderPipeline/PostProcess/BloomPass.h/.cpp` | `AddBloomPasses` | Bloom のしきい値と、縮小・拡大の段（D-PP-01 の順で Uber の前） |
 | RenderPipeline（変更） | `UberPass`、`FinalPass` | — | Uber: Lens Distortion → Chromatic Aberration → Bloom 合成（+Dirt）→ Vignette のスタブを実装に替える。Final: Film Grain のスタブを実装に替える（D-PP-01） |
-| シェーダ | `PostProcess/Bloom.hlsl`、`PostProcess/Uber.hlsl`（変更）、`PostProcess/Final.hlsl`（変更） | — | 各効果の式 |
-| テストシーン | `test_pp_bloom`、`test_pp_vignette`、`test_pp_chromatic_aberration`、`test_pp_lens_distortion`、`test_pp_film_grain` | — | 受け入れ条件 1（中身は FR-PP-01 の確認したいこと 1 と同じもの） |
+| シェーダ | `Runtime/Shaders/PostProcess/`: `Bloom.hlsl`、`Uber.hlsl`（変更）、`Final.hlsl`（変更） | — | 各効果の式 |
+| テストシーン | `test_pp_bloom`、`test_pp_vignette`、`test_pp_chromatic_aberration`、`test_pp_lens_distortion`、`test_pp_film_grain` | — | 受け入れ条件 1（FR-PP-01 で決めた共通のシーンの Profile を替えたもの） |
+| Tests | `Tests/Runtime.Tests/RenderPipeline/LensDistortionTests.cpp` | — | Lens Distortion で既知の点が移った先を、CPU の式と比べて測る（記録だけ。D-PP-07） |
 
 - 項目の全部、既定値、範囲は Unity URP 6.7 のドキュメントから一覧を作り、出典の URL を付ける（§3.2 の注）。
 - 各オーバーライドの `IsActive()` を実装し、効果が 0 のときはパスを足さない（FR-VOL-04）。効果ごとにそのテストを足す。
@@ -36,6 +38,7 @@
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 効果ごとの画像テスト | ヘッドレス実行（FR-TST-01）で 5 つの `test_pp_<effect>` を描き、画像比較の CLI で候補と比べる。Film Grain のずらしは、フレーム番号から決まる値にして、同じフレーム数なら同じ画像になるようにする（D-TST-04 は決定的なパスが前提） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補 |
+| （40_検証 の暫定値の行）画素位置の計算（Lens Distortion） | `LensDistortionTests`: 移った先の誤差を測ってログに書く。合否には使わない（D-PP-07） | `Build/test-log.txt` の測定値 |
 | （関連）パスの省略 | 効果を 0 にした Profile で、その効果のパスが Render Graph の出力に無い（FR-VOL-04 のテストの形） | `Build/test-log.txt` |
 | （規約）Debug Layer 0（NFR-02）、毎フレームのヒープ確保 0（NFR-11） | `RunTests.bat` | `Build/test-results.txt` |
 
@@ -44,7 +47,7 @@
 - PP パイプラインの骨格と基本トーンマップ（FR-PP-01）、無効な効果のパス省略（FR-VOL-04）
 - ヘッドレス実行と画像比較 CLI（FR-TST-01）、テストシーンの一覧（FR-TST-04）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **Film Grain の Type ごとのノイズテクスチャ。** URP は Type ごとのテクスチャを持つが、Unity の資材は使えない（NFR-08）。おすすめ: ノイズテクスチャを作るスクリプトを `Tools/` に置き、作ったテクスチャを同梱する。種類の名前は URP と同じにする。
-2. **[40_検証](../../仕様書/品質/40_検証.md) の暫定値の行「画素位置の計算（Lens Distortion、Panini、Lens Flare、アウトライン幅）0.5〜2 画素」を測るか。** 受け入れ条件は画像テストだけ。おすすめ: Lens Distortion の分は、既知の点の移った先を CPU の式と比べて測り、値を記録する（合否には入れない）。
+- Film Grain のノイズテクスチャは、作るスクリプトを `Tools/` に置き、作ったテクスチャを同梱する（Unity の資材は使わない。NFR-08）。種類の名前は URP と同じにする。
+- 40_検証 の暫定値の行「画素位置の計算」の Lens Distortion の分は、既知の点の移った先を CPU の式と比べて測り、値を記録する。合否には使わない（D-PP-07）。

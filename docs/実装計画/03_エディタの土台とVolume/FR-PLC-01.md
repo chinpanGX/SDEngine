@@ -16,11 +16,13 @@
 
 ### 作るファイルとクラス（名前と役割だけ）
 
+親を持つエンティティとして作るとき（Hierarchy でエンティティを右クリックして作る場合。[FR-HIE-03](FR-HIE-03.md) の決めたこと 3）は、ワールドの位置を注視点にし、ローカルの位置は親のワールド行列の逆行列で求める。
+
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| Editor.Core | `View/ViewCameraState.cs` | `SDEngine.Editor.Core.View.ViewCameraState` | `ViewCamera` イベントで届いた注視点を記録する（ランタイムが止まっても値を持つ） |
-| Editor.Core | `Placement/PlacementService.cs` | `PlacementService` | 作成位置を返す: 記録した注視点、無ければ原点 |
-| Editor.Core | `Commands/CreateEntityCommand.cs`（FR-HIE-03） | 作成位置の指定 | 作成メニューで作るエンティティの Transform に、`PlacementService` の位置を入れる |
+| Editor.Core | `View/ViewCameraState.cs` | `SDEngine.Editor.Core.View.ViewCameraState` | `ViewCamera` イベントで届いた注視点を記録する（接続が切れても値を持つ） |
+| Editor.Core | `Placement/PlacementService.cs` | `PlacementService` | 作成位置を返す: 記録した注視点、無ければ原点。親があれば、親の逆行列でローカルの位置にする |
+| Editor.Core | `Commands/CreateEntityCommand.cs`（FR-HIE-03） | 作成位置の指定 | 作成メニューで作るエンティティの Transform に、`PlacementService` の位置を入れる（FR-HIE-03 の原点を替える） |
 | Editor.Tests | `Placement/PlacementServiceTests.cs` | xUnit | 下の動作検証 |
 
 ### 動作検証（受け入れ条件ごと）
@@ -28,14 +30,16 @@
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 作成位置の CPU テスト（接続中） | `PlacementServiceTests`: `ViewCamera` で注視点を与えてから作成メニューで作り、Transform の位置が注視点と一致する | `Build/test-log.txt` の xUnit の結果 |
-| 1. 作成位置の CPU テスト（停止中） | 接続を切った状態で作り、最後に受け取った注視点に作られる | 同上 |
+| 1. 作成位置の CPU テスト（停止中） | 接続が切れた状態（接続の状態を偽物で与える）で作り、最後に受け取った注視点に作られる | 同上 |
 | 1. 作成位置の CPU テスト（一度も受け取っていない） | `ViewCamera` を 1 度も受け取らずに作り、原点に作られる | 同上 |
+| （補助）親の下に作る | 回転と拡大を持つ親の子として作り、子のワールドの位置が注視点と一致する | 同上 |
 
 ### 先に要るもの
 
 - Hierarchy の作成メニュー（FR-HIE-03）
-- Scene View のカメラ操作（FR-SV-03。注視点と `ViewCamera`）、ランタイム停止時の継続と再起動（FR-EDT-15）
+- Scene View のカメラ操作（FR-SV-03。注視点と `ViewCamera`）、ランタイム接続の管理と状態表示（FR-EDT-13。接続が切れた状態）
+- ランタイム停止時の継続と再起動（FR-EDT-15）はこのあと。停止中の作成は、接続が切れた状態の CPU テストで確かめる
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. 親を持つエンティティとして作るとき（Hierarchy でエンティティを右クリックして作る場合。[FR-HIE-03](FR-HIE-03.md) の確認したいこと 3）の位置。おすすめ: ワールドの位置を注視点にし、ローカルの位置は親の逆行列で求める。
+1. 親を持つエンティティとして作るときの位置: ワールドの位置を注視点にし、ローカルの位置は親の逆行列で求める。

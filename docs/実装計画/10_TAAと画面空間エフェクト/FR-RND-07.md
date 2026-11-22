@@ -22,12 +22,12 @@
 | RenderPipeline | `RenderPipeline/ScreenSpace/DepthPyramidPass.h/.cpp` | `AddDepthPyramidPass` | パス 4（Depth Pyramid（Hi-Z））。Depth から HZB を作る。SSR と GTAO が使う |
 | RenderPipeline | `RenderPipeline/ScreenSpace/GtaoPass.h/.cpp` | `AddGtaoPass` | パス 5（GTAO）。Depth と Normal から半解像度の AO を作り、Deferred Lighting に渡す |
 | RenderPipeline | `RenderPipeline/ScreenSpace/SsrPass.h/.cpp` | `AddSsrPass` | パス 12（SSR）。前のフレームの色（再投影）と HZB から鏡面の間接光を求める |
-| RenderPipeline | `RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h/.cpp` | `ScreenSpaceAmbientOcclusion` | オーバーライド（Mode = GTAO。§3.3）。項目は確認したいこと 1 |
-| RenderPipeline | `RenderPipeline/ScreenSpace/ScreenSpaceReflection.h/.cpp` | `ScreenSpaceReflection` | オーバーライド。項目は確認したいこと 1 |
+| RenderPipeline | `RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h/.cpp` | `ScreenSpaceAmbientOcclusion` | オーバーライド（Mode = GTAO。§3.3）。項目、既定値、範囲は URP 6.7 のドキュメントのとおりにし、出典の URL を付ける（D-CNV-06）。URP で Volume のオーバーライドでないものは、名前だけ URP に合わせる |
+| RenderPipeline | `RenderPipeline/ScreenSpace/ScreenSpaceReflection.h/.cpp` | `ScreenSpaceReflection` | オーバーライド。項目の決め方は Screen Space Ambient Occlusion と同じ |
 | RenderPipeline（変更） | Deferred Lighting | — | AO と SSR の寄与を受ける。「Toon: Receive SSAO」「Toon: Receive SSR」が false のときは、トゥーンの画素（ステンシル。Q-TOON-12）で AO を 1、SSR を 0 にする。2 つの bool は「Render Pipeline Asset の Inspector」（FR-INS-09）で作ったものを読む |
-| シェーダ | `ScreenSpace/DepthPyramid.hlsl`、`ScreenSpace/Gtao.hlsl`、`ScreenSpace/Ssr.hlsl` | — | 各パスの式 |
+| シェーダ | `Runtime/Shaders/ScreenSpace/`: `DepthPyramid.hlsl`、`Gtao.hlsl`、`Ssr.hlsl` | — | 各パスの式 |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/ToonScreenSpaceTests.cpp` | — | 受け入れ条件 2（AO 係数と SSR の寄与を読み戻す） |
-| テストシーン | 確認したいこと 2 | — | 受け入れ条件 1、2 |
+| テストシーン | `Tests/Scenes/test_gtao_ssr.json`（D-TST-09） | — | 受け入れ条件 1、2。床の反射と物陰がある背景にトゥーンのキャラを置いたシーン。テストシーンの一覧（FR-TST-04）に足す。細かい中身は着手時に決める |
 
 - 各オーバーライドの `IsActive()` を実装し、効かないときはパスを足さない（FR-VOL-04）。
 - GTAO の Async Compute への振り分けは「Async Compute へのパス振り分け」（FR-RG-08）で行う。
@@ -36,7 +36,7 @@
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. 画像テスト | ヘッドレス実行（FR-TST-01）で GTAO と SSR を有効にしたシーンを描き、画像比較の CLI で候補と比べる | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補 |
+| 1. 画像テスト | ヘッドレス実行（FR-TST-01）で GTAO と SSR を有効にした `test_gtao_ssr` を描き、`--compare <候補>` で比べる | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補 |
 | 2. false: トゥーンの AO = 1、SSR = 0 / true: 1 でない画素がある | `ToonScreenSpaceTests`: 2 つの bool を false と true で描き、トゥーンの画素（ステンシルで選ぶ）の AO 係数と SSR の寄与を読み戻して判定する | `Build/test-log.txt` の doctest の結果 |
 | （規約）Debug Layer 0（NFR-02）、毎フレームのヒープ確保 0（NFR-11） | `RunTests.bat` | `Build/test-results.txt` |
 
@@ -47,7 +47,7 @@
 - TAA とジッタ（FR-RND-06。前のフレームの色と再投影）
 - 無効な効果のパス省略（FR-VOL-04）、ヘッドレス実行と画像比較 CLI（FR-TST-01）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **Screen Space Ambient Occlusion と Screen Space Reflection の項目と既定値。** 仕様書に一覧が無い（ポストプロセスの効果は URP 6.7 のドキュメントから作ると決まっている）。おすすめ: ポストプロセスと同じく、URP 6.7 のドキュメントにある項目、既定値、範囲をそのまま使い、出典の URL を付ける（D-CNV-06）。URP で Volume のオーバーライドでないものは、名前だけ URP に合わせる。
-2. **画像テストのシーン。** おすすめ: 床の反射と物陰がある背景にトゥーンのキャラを置いた新しいシーン `test_gtao_ssr` をテストシーンの一覧（FR-TST-04）に足し、受け入れ条件 1、2 で使う。中身は着手時に決め、[40_検証](../../仕様書/品質/40_検証.md) §3.8 に書く。
+- Screen Space Ambient Occlusion と Screen Space Reflection の項目、既定値、範囲は、URP 6.7 のドキュメントのとおりにし、出典の URL を付ける（D-CNV-06）。URP で Volume のオーバーライドでないものは、名前だけ URP に合わせる。
+- 画像テストのシーンは、床の反射と物陰がある背景にトゥーンのキャラを置いた `test_gtao_ssr` をテストシーンの一覧（FR-TST-04）に足し、受け入れ条件 1、2 で使う。中身は着手時に決め、40_検証 §3.8 に書く（仕様書の変更）。

@@ -77,7 +77,8 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
   - **スレッドは `SDEngine::StartThread(name, function)`（`Core/Thread.h`）だけで作る**（D-ENG-38）。`std::jthread` や `std::thread` を直接作らない。MSVC では `std::set_terminate()` の処理がスレッドごとなので、`StartThread` が新しいスレッドで登録し、スレッド名を付け、一番外側で例外を捕まえてログに書く。
 - **非同期処理は `SDEngine::Task` と `co_await` で書く**（使い心地は UniTask に合わせる。D-ENG-28。仕様は [03_非同期処理](../仕様書/基盤/03_非同期処理.md)）。
   - `co_await` のあとは元のスレッドに戻らない。ECS と RHI に触る前に `co_await SDEngine::Async::SwitchToMainThread()` を書く。
-  - 待たずに走らせるときは `TaskVoid` を返して `.Forget()` を呼ぶ。`Task` を捨てない。
+  - 待たずに走らせるときは `TaskVoid` を返して `.Forget()` を呼ぶ。`Task` を捨てない。`Task` は `[[nodiscard]]` なので、捨てると警告になる（D-ENG-55）。
+  - 待つ関数（`WaitForTiming`、`NextFrame`、`DelayFrame` など）は `Task` ではなく、ヒープを確保しない待ち受けの型を返す（D-ENG-55、D-ENG-37）。
   - `SDEngine::SyncWait` はテストと起動時だけ。メインループの中では使わない。
 - **テンプレートの条件は concepts の `requires` 節で書く**（D-ENG-29）。`std::enable_if` は使わない。
   - 公開ヘッダのテンプレートには必ず条件を付ける。`.cpp` の中だけで使うものは任意。
@@ -99,6 +100,7 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
   - **コルーチン（`Task`、`TaskVoid` を返す関数）は例外**: 引数は持ち主になる型（`std::string`、`std::vector<T>`）を値で受け、`string_view`、`span`、参照では受けない。`Task<T>` の `T` にも使わない。指す先のデータが、コルーチンの再開より先に消えることがあるため。
   - `\0` で終わる文字列しか受けない API（Win32 の A 版、C の関数）には、`std::string(name).c_str()` で渡す。先頭と末尾で受ける関数がある API（ImGui の `TextUnformatted` など）は、そちらを使って `std::string` を作らない。
   - 毎フレーム通る処理では、一時的な `std::string` を作らない。準備のときに作ってメンバに持った `std::string` の `c_str()` を渡すか、`"%.*s"` の書式で長さと先頭を渡す（PIX のマーカー、`ImGui::Text`。D-ENG-42）。
+  - **毎フレーム組み立てる Render Graph のパスの登録（FR-RG-01）は例外**（D-ENG-54）: パスの名前は `std::string_view` で受け、フレームをまたいで使い回す `std::string` に代入する（表の「受け取って中に持つ」の例外。理由をコメントに書く）。execute は、キャプチャの大きさに上限がある自前の関数の型にしまい、ヒープを確保しない（D-ENG-37）。
   - 文字列をキーにする `std::unordered_map` は `std::unordered_map<std::string, T, SDEngine::StringHash, std::equal_to<>>` と書き、`string_view` のまま検索する（`SDEngine::StringHash` は `Core` の透過的ハッシュ）。
   - 「無い」を `nullptr` で表さない。空で足りるなら空の `string_view` / `span`、空と無いを区別するときは `std::optional` で包む。
 - **アルゴリズムは ranges 版を使う**（`std::ranges::sort(items)`、`std::ranges::find(items, target)`。D-ENG-31）。先頭と末尾を渡す版は、ranges 版が無いもの（`std::accumulate`、`std::reduce`、`std::iota` など `<numeric>` の関数）だけに使う。

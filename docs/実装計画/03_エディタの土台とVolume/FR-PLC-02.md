@@ -17,15 +17,16 @@
 
 ### 作るファイルとクラス（名前と役割だけ）
 
-流れはエディタ主導（3.4 節）: ドロップをランタイムが `DropOnView` で知らせる → エディタが面の位置（深度）とノード構成（`QueryNodeTree`）を問い合わせる → エディタが GUID を発番し、階層まるごとを 1 回の Undo で作る。ドラッグ中はモデルを見せず、ランタイムは先に動かさない。深度はピッキングと同じ読み戻しを使う（Q-PLC-01）。
+流れはエディタ主導（3.4 節）: ドロップをランタイムが `DropOnView` で知らせる → エディタが面の位置（`PickAt` の応答のワールド位置。D-EDT-16）とノード構成（`QueryNodeTree`）を問い合わせる → エディタが GUID を発番し、階層まるごとを 1 回の Undo で作る。ドラッグ中はモデルを見せず、ランタイムは先に動かさない。深度はピッキングと同じ読み戻しを使う（Q-PLC-01）。Unity と同じく、モデルのルートの原点を交点に置く（AABB で持ち上げない）。
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| Runtime.exe | `Runtime/Runtime/EditorView/ViewDropTarget.h/.cpp` | `ViewDropTarget` | 子ウィンドウに OLE の `IDropTarget` を登録し（埋め込みの 4 点の方式 A）、ドロップを `DropOnView` でエディタに知らせる |
-| Runtime.exe | 深度の問い合わせの受け口 | 指定した画素のワールド位置を返す | ID バッファと同じ読み戻しで深度を取り、Reverse-Z の深度からワールド位置に戻す。何も無い所はその旨を返す |
-| Asset、Runtime.exe | `QueryNodeTree` の受け口 | モデルのノード構成を返す | glTF・テクスチャのインポータ（FR-PRJ-06）の中間データから答える |
-| Editor.Core | `Placement/ModelDropPlacer.cs` | `SDEngine.Editor.Core.Placement.ModelDropPlacer` | 上の流れでエンティティの階層を作る。何も無い所では注視点までの距離に置く。ランタイムが止まっている間は無効にし、「ランタイムを起動してください」と出す（U-12） |
-| 統合テスト | 配置の統合テスト | xUnit | `test_placement`（中身は確認したいこと 1）で、指定した画素へのドロップ相当のメッセージから置かれた座標を調べる |
+| EditorLink | `ViewDropTarget.h/.cpp`（D-ENG-52） | `ViewDropTarget` | 子ウィンドウに OLE の `IDropTarget` を登録し（埋め込みの 4 点の方式 A）、ドロップ（`AssetDragData` の中身）を `DropOnView` でエディタに知らせる |
+| EditorLink | `PickAt` の受け口（クリック選択、FR-SV-04） | 応答にワールド位置を足す | ID バッファと同じ読み戻しで深度を取り、Reverse-Z の深度からワールド位置に戻して応答に入れる。何も無い所はその旨を返す（D-EDT-16） |
+| Asset、EditorLink | `QueryNodeTree` の受け口 | モデルのノード構成を返す | glTF・テクスチャのインポータ（FR-PRJ-06）の中間データから答える |
+| Editor.Core | `Placement/ModelDropPlacer.cs` | `SDEngine.Editor.Core.Placement.ModelDropPlacer` | 上の流れでエンティティの階層を作り、ルートの原点を交点に置く。何も無い所では注視点までの距離に置く。ランタイムが止まっている間は無効にし、「ランタイムを起動してください」と出す（U-12） |
+| テストシーン | `Tests/Scenes/test_placement.json`（D-TST-09。テストシーンの一覧 FR-TST-04 に足す） | — | y = 0 の床（Plane）、既知の位置と大きさの箱（Cube）、固定のカメラと解像度。落とすモデルは KayKit の glTF を 1 つ（`Tests/Data/Placement/`） |
+| 統合テスト | 配置の統合テスト | xUnit | `test_placement` で、指定した画素へのドロップ相当のメッセージから置かれた座標を調べる。GPU と Debug Layer を有効にして Runtime.exe を起動する（D-TST-10。GPU が無ければ理由を付けて SKIP） |
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -39,14 +40,15 @@
 
 ### 先に要るもの
 
-- GUID と .meta（FR-PRJ-05）、Project のドラッグ＆ドロップ（FR-PRJ-02）
-- ランタイム画像の Scene View 表示（FR-SV-01）、クリック選択（ID バッファ）（FR-SV-04。読み戻しの仕組み）、Scene View のカメラ操作（FR-SV-03。注視点）
+- GUID と .meta（FR-PRJ-05）、アセット参照フィールドの割り当て（FR-INS-07。`AssetDragData`）
+- ランタイム画像の Scene View 表示（FR-SV-01）、クリック選択（ID バッファ）（FR-SV-04。読み戻しと `PickAt`）、Scene View のカメラ操作（FR-SV-03。注視点）
 - glTF・テクスチャのインポータ（FR-PRJ-06）、全編集操作の Undo / Redo（FR-EDT-08）
 - テストシーンの一覧（FR-TST-04。`test_placement` を足す）
+- Project の一覧からドラッグを始める部分は、このあとの Project のドラッグ＆ドロップ（FR-PRJ-02）で作る。この要件はドロップ相当のメッセージで確かめる
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. `test_placement` の中身（配置を作り始めるときに決める。Q-TST-03）。おすすめ: y = 0 の床（Plane）、既知の位置と大きさの箱（Cube）、固定のカメラと解像度。落とすモデルは `Tests/` の KayKit の glTF を 1 つ使う。
-2. この統合テストは深度を使うので GPU が要るが、プロセスをまたぐ統合テスト（L2-i）は `--null-render` で GPU を使わない決まり（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md)）。おすすめ: この要件の統合テストだけ GPU ありで Runtime.exe を起動することを認めてもらう。
-3. 深度の問い合わせのメッセージ（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) に名前が無い）。おすすめ: `PickAt` の返り値にワールド位置（何も無いときはその旨）を足し、新しいメッセージを作らない。決まったら 21 に先に書く。
-4. モデルのどの点を面に合わせるか。おすすめ: Unity と同じく、モデルのルートの原点を交点に置く（AABB で持ち上げない）。
+1. `test_placement` の中身（Q-TST-03）: y = 0 の床（Plane）、既知の位置と大きさの箱（Cube）、固定のカメラと解像度。落とすモデルは KayKit の glTF を 1 つ使う（置き場所は D-TST-09 の `Tests/Data/<機能>/`）。
+2. GPU: この要件の統合テストは GPU ありで Runtime.exe を起動する（D-TST-10）。
+3. 深度の問い合わせ: 新しいメッセージを作らず、`PickAt` の応答にワールド位置（何も無いときはその旨）を足す（D-EDT-16。21 に書いてある）。
+4. 面に合わせる点: Unity と同じく、モデルのルートの原点を交点に置く（AABB で持ち上げない）。

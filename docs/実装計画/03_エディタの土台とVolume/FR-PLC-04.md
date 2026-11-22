@@ -18,13 +18,14 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[28_配置](../../仕
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `SceneView/SnapSettingsViewModel.cs` | `SDEngine.Editor.Core.SceneView.SnapSettingsViewModel` | `MoveStep`（既定 0.25）、`RotateStep`（既定 15）、`ScaleStep`（既定 0.1）。変わったら、Scene View の表示の設定のコマンド（C §3 の一覧の `SetViewOptions` のスナップの刻み）でランタイムに送る。制御のコマンドなので、つなぎ直したら今の値を送り直す |
-| Editor | `Panels/SceneView/SceneViewToolbar.xaml`（足す） | — | ツールバーの `Snap 0.25 v`（23 の S-05）。選び方は「確認したいこと」の 2 |
-| Runtime | ギズモのファイル（FR-SV-05 で作るもの）に足す | `SnapSettings`（構造体）と、受け取りの処理 | `SetViewOptions` で受けた刻みを持つ。ギズモのドラッグ中に Ctrl が押されていれば、`ImGuizmo::Manipulate` の `snap` 引数に、今のツール（移動、回転、拡大）の刻みを渡す。押されていなければ渡さない |
+| Editor.Core | `SceneView/SnapSettingsViewModel.cs` | `SDEngine.Editor.Core.SceneView.SnapSettingsViewModel` | `MoveStep`（既定 0.25）、`RotateStep`（既定 15）、`ScaleStep`（既定 0.1）。次の起動には引き継がない（毎回 Q-PLC-02 の既定値から始める）。変わったら、Scene View の表示の設定のコマンド（C §3 の一覧の `SetViewOptions` のスナップの刻み）でランタイムに送る。制御のコマンドなので、つなぎ直したら今の値を送り直す |
+| Editor | `SceneView/SceneViewToolbar.xaml`（足す） | — | ツールバーの `Snap 0.25 v`（23 の S-05）。ボタンの文字は移動の刻み。横の ▼ で小さな画面を開き、移動、回転、拡大の 3 つの数値欄を出す |
+| EditorLink | `Runtime/EditorLink/GizmoController.h/.cpp`（FR-SV-05 で作るもの。D-ENG-52 の (1)）に足す | `SnapSettings`（構造体）と、受け取りの処理 | `SetViewOptions` で受けた刻みを持つ。ギズモのドラッグ中に Ctrl が押されていれば、`ImGuizmo::Manipulate` の `snap` 引数に、今のツール（移動、回転、拡大）の刻みを渡す。押されていなければ渡さない |
 
 - スナップは ImGuizmo の機能で行う（D-EDT-12）。自前のスナップの計算は書かない。
 - 刻みの値はエディタ側の表示の状態で、シーンのデータではない（保存しない。digest の対象でもない。21 の 3.4 節）。
-- ImGuizmo の `.cpp` のビルドの設定は、ギズモ（FR-SV-05）を作るときに足す（[libraries](../../rules/libraries.md) の「`.cpp` のビルドは未設定」）。
+- ImGuizmo の `.cpp` は RenderPipeline でビルドする（D-ENG-52 の (3)）。ビルドの設定は、表で先にある移動・回転・拡大ギズモ（FR-SV-05）で足してある（[libraries](../../rules/libraries.md)）。
+- 受け入れ条件の「刻みの倍数」は、ドラッグで動いた量（`GizmoEnd` の値 − `GizmoBegin` の値）が刻みの倍数であることで判定する（下の「決めたこと」の 1。Unity の Ctrl ドラッグも動いた量をそろえる）。値そのものを丸める処理を ImGuizmo の外に足さない（D-EDT-12）。
 
 ### 手順
 
@@ -55,17 +56,17 @@ public class SnapSettingsTests
 ```
 
 ```cpp
-// Tests/Runtime.Tests/<ギズモのライブラリ>/GizmoSnapTests.cpp（2。受け入れ条件 1）
-TEST_CASE("dragging the move gizmo with Ctrl snaps the position to multiples of the step")
+// Tests/Runtime.Tests/EditorLink/GizmoSnapTests.cpp（2。受け入れ条件 1）
+TEST_CASE("dragging the move gizmo with Ctrl moves the position by a multiple of the step")
 {
     GizmoTestHarness harness;                 // ImGui の文脈を作り、合成したマウスとキーの入力でフレームを回す
     harness.SetSnap({.move = 0.25f, .rotate = 15.0f, .scale = 0.1f});
-    harness.SetTransform({.position = {0.0f, 0.0f, 0.0f}});
+    harness.SetTransform({.position = {0.1f, 0.0f, 0.0f}});   // 始めの値は倍数でなくてよい
     harness.DragAxis(GizmoAxis::X, /*pixels=*/37, /*ctrl=*/true);   // 刻みの倍数にならない量だけ動かす
 
-    const float x = harness.GetTransform().position.x;
-    CHECK(std::abs(x / 0.25f - std::round(x / 0.25f)) < 1e-5f);
-    CHECK(x != 0.0f);
+    const float moved = harness.GetTransform().position.x - 0.1f;   // GizmoEnd の値 − GizmoBegin の値
+    CHECK(std::abs(moved / 0.25f - std::round(moved / 0.25f)) < 1e-5f);
+    CHECK(moved != 0.0f);
 }
 // 回転（15°）、拡大（0.1）も同じ形で 1 つずつ置く。Ctrl を押さないときは倍数にならないことも確かめる
 ```
@@ -77,7 +78,7 @@ TEST_CASE("dragging the move gizmo with Ctrl snaps the position to multiples of 
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. スナップ後の値が刻みの倍数 | `GizmoSnapTests`（移動、回転、拡大）。「確認したいこと」の 1 の答えで、判定する値（絶対値か、動いた量か）を決める | `Build/test-log.txt` の doctest の結果 |
+| 1. スナップ後の値が刻みの倍数 | `GizmoSnapTests`（移動、回転、拡大）。動いた量（`GizmoEnd` − `GizmoBegin`）が刻みの倍数かで判定する | `Build/test-log.txt` の doctest の結果 |
 | 刻みの既定値と送信 | `SnapSettingsTests` | `Build/test-results.txt` の「L1 C# unit tests」の行 |
 
 - 実際の Scene View で Ctrl を押しながらギズモを動かす様子は、スクリーンショットを証拠に残す（L3 の代わりにはしない）。
@@ -85,10 +86,10 @@ TEST_CASE("dragging the move gizmo with Ctrl snaps the position to multiples of 
 ### 実装で確かめること
 
 1. ImGuizmo を doctest の中で、ウィンドウ無しで動かせるか（ImGui の文脈に合成の入力を入れ、`Manipulate` を呼ぶ）。動かせなければ、FR-SV-05 の統合テストの形（ランタイムにドラッグの入力を送る）で確かめ、結果を報告する。
-2. ImGuizmo のスナップが、ドラッグを始めた位置からの動いた量を刻みでそろえるのか、値そのものをそろえるのか（ImGuizmo のソースで確かめる）。値そのものでないときは「確認したいこと」の 1 に当たる。
+2. ImGuizmo のスナップが、ドラッグを始めた位置からの動いた量を刻みでそろえるのか、値そのものをそろえるのか（ImGuizmo のソースで確かめる）。どちらの作りでも、判定は動いた量で行う（「決めたこと」の 1）。値そのものをそろえる作りだったときは、そのことを記録する。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **「刻みの倍数」は、値そのものか、動いた量か。** ImGuizmo のスナップは、ドラッグを始めたときの値からの動いた量を刻みでそろえる作りと読める（上の 2 で確かめる）。その場合、始めの値が倍数でなければ、終わりの値も倍数にならない。案: 「動いた量（`GizmoEnd` の値 − `GizmoBegin` の値）が刻みの倍数」で判定する（Unity の Ctrl ドラッグも動いた量をそろえる）。値そのものを倍数にするなら、ImGuizmo の外で丸めを足すことになり、D-EDT-12 の「ImGuizmo の機能を使う」から外れる。
-2. **ツールバーの Snap の選び方。** 23 の図は `Snap 0.25 v` の 1 つだけで、回転と拡大の刻みの選び方が無い。案: ボタンの横の ▼ で小さな画面を開き、移動、回転、拡大の 3 つの数値欄を出す（ボタンの文字は移動の刻み）。
-3. **刻みを次の起動に引き継ぐか。** 案: 引き継がない（毎回 Q-PLC-02 の既定値から始める）。
+1. 受け入れ条件の「刻みの倍数」は、動いた量（`GizmoEnd` の値 − `GizmoBegin` の値）が刻みの倍数であることで判定する（Unity の Ctrl ドラッグも動いた量をそろえる）。値そのものを丸める処理は足さない（D-EDT-12 の「ImGuizmo の機能を使う」を守る）。
+2. ツールバーの Snap は、ボタンの横の ▼ で小さな画面を開き、移動、回転、拡大の 3 つの数値欄を出す。ボタンの文字は移動の刻み。
+3. 刻みは次の起動に引き継がない（毎回 Q-PLC-02 の既定値から始める）。

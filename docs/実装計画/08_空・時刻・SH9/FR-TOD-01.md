@@ -6,7 +6,7 @@
 | 仕様書 | [17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、S-16、D-TOD-01、D-TOD-03、Q-TOD-05）、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §3.4（型情報の中身）、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[17_アニメーションと時刻](../../仕様書/キャラクター/17_アニメーションと時刻.md) §2、S-16、D-TOD-01、D-TOD-03、D-TOD-04、Q-TOD-05）、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §3.4（型情報の中身）、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | Scene | `Scene/Components/TimeOfDay.h/.cpp` | `SDEngine::Scene::TimeOfDay` | データだけのコンポーネント（D-ECS-05）。`time`（0.0〜1.0。0.0 が 0 時、1.0 が 24 時。D-TOD-01）、`day_length`（秒、既定 120。Q-TOD-05）、`sun_source`（Directional Light のエンティティ参照）、`orbit_tilt`（度、0〜89、既定 35） |
 | Scene | 同上 | 型情報の自己登録（FR-ECS-05 のマクロ） | メタ情報: `time` は `range`（0〜1。Inspector でスライダー）、`day_length` は `min` と `unit`（sec）、`orbit_tilt` は `range`（0〜89）と `unit`（deg）、`sun_source` は `{"kind":"entity","requires":["Light"]}`（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §3.4） |
-| Editor.Core | （作らない） | — | Inspector は型情報から組み立てる（FR-INS-03）。停止中も時刻を動かせる（D-TOD-03）。動かしたときに空と影が変わるのは FR-TOD-02、03 |
+| Editor.Core | （作らない） | — | Inspector は型情報から組み立てる（FR-INS-03）。停止中も時刻を動かせる（D-TOD-03）。動かしたときに空と影が変わるのは FR-TOD-02、03。2 つ以上あるときと、Sun Source が Directional Light でないときの扱いは、決めたことのとおり FR-TOD-02 のシステムで行う |
 | Tests | `Tests/Editor.Tests/Inspector/TimeOfDayInspectorTests.cs` | — | 受け入れ条件 1: 4 つの欄の種類（0〜1 のスライダー、数値、参照、数値）、名前（Time、Day Length、Sun Source、Orbit Tilt。S-16）、既定値、停止中に時刻を変えられること |
 | Tests | `Tests/Editor.Tests/Scene/TimeOfDaySerializationTests.cs` | — | 受け入れ条件 2: 保存 → 読み込みで完全一致 |
 | Tests | `Tests/Runtime.Tests/Scene/TimeOfDayTests.cpp` | — | C++ の構造体の既定値と型情報の既定値の一致（FR-INS-03 の受け入れ条件の形） |
@@ -39,7 +39,8 @@
 - シーンの保存と読み込み（FR-EDT-09）
 - あとから足す機能のコンポーネント化（FR-ECS-07）の決まりに従う
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **Time Of Day が 1 つのシーンに 2 つ以上あるときの扱い。** S-16 の注は「シーンに 1 つ置き」とだけ書く。おすすめ: 足すことは止めず、システムは最初の 1 つ（Hierarchy の順）だけを使い、Console に警告を 1 回出す。
-2. **Sun Source が Directional Light 以外の Light を指したときの扱い。** 参照の `requires` ではライトの種類まで絞れない。おすすめ: システムは向きを変えず、Console に警告を 1 回出す。
+- Time Of Day が 1 つのシーンに 2 つ以上あるとき: 足すことは止めず、システムは最初の 1 つ（Hierarchy の順）だけを使い、Console に警告を 1 回出す。システムの側なので「時刻による太陽の向きの決定」（FR-TOD-02）で作る。
+- Sun Source が Directional Light 以外の Light を指したとき: システムは向きを変えず、Console に警告を 1 回出す（FR-TOD-02 で作る）。
+- 空と環境光が使う太陽は Lighting の Sun Source で、Time Of Day の `sun_source` は Time Of Day が回すライト（D-TOD-04）。

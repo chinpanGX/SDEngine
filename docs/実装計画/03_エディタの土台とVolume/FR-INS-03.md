@@ -8,7 +8,7 @@
 
 D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §2 と 3.4 節の「型情報の中身」、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節の「型情報」）、決定記録、規約から作った。型情報の登録（FR-ECS-05）と、型情報の書き出しと C# での読み込み（FR-EDT-02）の上に作る。FR-INS-02 の行の値の部品を、フィールドの型ごとに作る。
 
-**アセット参照の型は、このまとまりでは作らない。** まとまりの表の補足のとおり、GUID と .meta（FR-PRJ-05）のあとに足す。
+**参照の型（アセット参照とエンティティ参照）は、この要件では作らない。** アセット参照は、まとまりの表の補足のとおり、表で後ろにある GUID と .meta（FR-PRJ-05）のあと、アセット参照フィールドの割り当て（FR-INS-07）で足す。エンティティ参照の欄も、そのときにアセット参照と一緒に作る（要件の型の一覧はエンティティ参照を挙げていない。最初に使うのは「再生中のカメラ」FR-PLAY-03 の Orbit Camera の Target）。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -23,11 +23,11 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 |---|---|---|---|
 | Editor.Core | `Inspector/Fields/*.cs` | `BoolFieldViewModel`、`IntFieldViewModel`、`FloatFieldViewModel`、`EnumFieldViewModel`、`VectorFieldViewModel`、`ColorFieldViewModel`、`StringFieldViewModel` | 型ごとの部品。FR-EDT-02 の `FieldViewModel`（名前、ラベル、表示するか、使えるか）を土台にし、型ごとの値の扱いを足す。float と int は `min`、`max` に丸め、`range` があればスライダー（`IsSlider`）、`step` はドラッグと矢印の刻み、`unit` は値の右に出す。enum は型情報の enum の値の一覧。Vector は 2〜4 の要素（X、Y、Z、W）。Color は `hdr` と `showAlpha`。丸めはエディタが行う。`tooltip` はラベルに出す。それぞれに `PropertyDrawerAttribute`（FR-EDT-11）で `ftype` を付け、`InspectorViewModelBuilder` が型ごとに選ぶ |
 | Editor.Core | `Inspector/Fields/HeaderRowViewModel.cs` | `HeaderRowViewModel` | `meta.header` の見出しの行（Unity の Header と同じ）。`InspectorViewModelBuilder`（FR-EDT-02）が、`header` を持つフィールドの前に入れる |
-| Editor.Core | `Inspector/InspectorViewModelBuilder.cs`（FR-EDT-02 で作るものに足す） | — | `hideInInspector` のフィールドは行を作らない。`ftype` が `ref` のフィールドは、FR-PRJ-05 のあとまで行を作らない。`visibleIf` / `enabledIf` の評価は FR-EDT-02 の `FieldCondition` を使い、値が変わるたびに同じコンポーネントの全行を計算し直す |
-| Editor | `Panels/Inspector/FieldTemplates.xaml` | — | 型ごとの DataTemplate。スライダーのドラッグは、離したときに Undo 1 回（D-EDT-10。FR-EDT-08 の `UndoTransaction`） |
+| Editor.Core | `Inspector/InspectorViewModelBuilder.cs`（FR-EDT-02 で作るものに足す） | — | `hideInInspector` のフィールドは行を作らない。`ftype` が `ref` のフィールド（アセット参照 `{"kind":"asset"}` とエンティティ参照 `{"kind":"entity"}`）は、この要件では行を作らない（下の注）。`visibleIf` / `enabledIf` の評価は FR-EDT-02 の `FieldCondition` を使い、値が変わるたびに同じコンポーネントの全行を計算し直す |
+| Editor | `Inspector/FieldTemplates.xaml` | — | 型ごとの DataTemplate。スライダーのドラッグは、離したときに Undo 1 回（D-EDT-10。FR-EDT-08 の `UndoTransaction`） |
 | テスト | FR-EDT-02 の `SchemaWriterTests` | — | 受け入れ条件 2。登録された全コンポーネントで、`T{}` を JSON にした値と `schema.json` の既定値が一致する（FR-EDT-02 の受け入れ条件 3 と同じテスト）。新しくは作らず、この要件の証拠にも使う。FR-INS-05 で足すコンポーネントも、このテストに自動で入る |
 
-- 型情報の C# の読み込み（`SchemaDocument`、`ComponentSchema`、`FieldSchema`、`FieldCondition`）と、行の ViewModel の組み立て（`InspectorViewModelBuilder`）は FR-EDT-02 で作る。分け目は FR-EDT-02 の作業の計画の「確認したいこと」の 3（FR-EDT-02 が行の ViewModel まで、FR-INS-03 が型ごとの部品と画面）に従う。
+- 型情報の C# の読み込み（`SchemaDocument`、`ComponentSchema`、`FieldSchema`、`FieldCondition`）と、行の ViewModel の組み立て（`InspectorViewModelBuilder`）は FR-EDT-02 で作る。分け目は FR-EDT-02 の作業の計画のとおり（FR-EDT-02 が行の ViewModel まで、FR-INS-03 が型ごとの部品と画面）。
 - コンポーネントのデータは汎用の入れ物（`ComponentData`。D-ECS-08、FR-ECS-06）。部品は、フィールド名で入れ物を読み書きし、確定を `SetFieldsCommand`（FR-EDT-08）にする。
 
 ### 手順
@@ -101,13 +101,13 @@ public class FieldViewModelTests
 |---|---|---|
 | 1. 型ごとの ViewModel のテスト | `FieldViewModelTests`（アセット参照を除く全型と、メタ情報、条件付き表示） | `Build/test-results.txt` の「L1 C# unit tests」の行と、`Build/test-log.txt` |
 | 2. C++ の既定値と型情報の既定値の一致 | FR-EDT-02 の `SchemaWriterTests`（doctest。全コンポーネント） | `Build/test-log.txt` の doctest の結果 |
-| アセット参照の型 | このまとまりでは確かめない。FR-PRJ-05 のあとに足し、状態の補足に書く | — |
+| アセット参照の型 | この要件では確かめない。表で後ろの FR-PRJ-05 と FR-INS-07 で足し、そこで確かめる（状態の補足に書く） | — |
 
 ### 実装で確かめること
 
 - float の比較と表示。JSON の float は有効桁 9 桁（21 の 3.4 節）なので、C++ の初期値と型情報の既定値の比べ方は、JSON の値どうしの完全一致で足りるか。
 - スライダーのドラッグ中の値を、ランタイムへ送るか（見た目の反映）、離したときだけ送るか。Undo は離したときに 1 回（D-EDT-10）。送信の間引きは FR-EDT-03 の決まりに従う。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **エンティティ参照（`{"kind":"entity"}`）の欄を、いつ作るか。** 要件の型の一覧はアセット参照だけを挙げ、エンティティ参照は挙げていない。案: アセット参照と一緒に、FR-PRJ-05 と FR-INS-07 のあとに作る（エンティティ参照を最初に使う Orbit Camera の Target は、再生中のカメラ（FR-PLAY-03）で足すため）。
+1. エンティティ参照（`{"kind":"entity"}`）の欄は、FR-PRJ-05 と FR-INS-07 のあとに、アセット参照と一緒に作る（エンティティ参照を最初に使う Orbit Camera の Target は、再生中のカメラ（FR-PLAY-03）で足すため）。この要件では、`ref` のフィールドは行を作らない。

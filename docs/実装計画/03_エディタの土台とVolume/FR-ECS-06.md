@@ -26,14 +26,30 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 | Scene | `Scene/SceneWriter.h/.cpp` | `SDEngine::Scene::WriteSceneJson()` | ワールドをシーン JSON の形に書く。ランタイムはシーンのファイルを書かない（D-EDT-03）ので、比べるためだけに使う（テストと、`DumpWorld`） |
 
 - 例外は、シーンの読み込みの入口（アセットの読み込みの入口と同じ扱い）で捕まえて `Result` に変える（D-ENG-24、D-ENG-41）。
-- `EntityInfo` の Static は C++ の予約語なので、メンバ名は `is_static` にする（型情報の名前は FR-ECS-05 の「確認したいこと」の 1 に従う）。
-- シーン JSON の形（エンティティの並べ方、親の書き方）は「確認したいこと」の 1 が決まってから、この表に足す。
+- `EntityInfo` の Static は C++ の予約語なので、メンバ名は `is_static` にする（型情報の名前は、FR-ECS-05 で決めた自動の camelCase で `isStatic`）。
+- シーン JSON は、次の最小の形をここで作り、シーンの保存と読み込み（FR-EDT-09）はこれを広げる:
+
+```json
+{
+  "schemaVersion": 1,
+  "entities": [
+    {
+      "id": "0123456789abcdef0123456789abcdef",
+      "parent": null,
+      "components": { "EntityInfo": { "name": "Root", "isStatic": false }, "Transform": { "position": [0.0, 0.0, 0.0] } }
+    }
+  ]
+}
+```
+
+- `entities` の配列の順は「親が先、兄弟は並び順」。`id` と `parent` は GUID（ハイフンなし、小文字の 16 進数 32 桁。D-CNV-09）で、根の `parent` は `null`。`components` は型名からフィールドの表。値の書き方は FR-ECS-05 の表のとおり。`Parent` と `Children` は `components` に書かない（FR-ECS-02）。
+- この形のファイルを、テストシーン（`Tests/Scenes/<名前>.json`。D-TST-09）と、Editor.exe の `--test-scene <JSON>`（D-EDT-16）が使う。
 
 ### 手順
 
 1. C# の `EntityId`、`ComponentData`、`EntityData`、`SceneDocument` を作る。型情報で既定値を埋め、検証するテストを先に書く（下の 2）。
 2. `TransformView`、`EntityInfoView` を作る。
-3. `SceneJson` を作り、見本のシーン（親子 3 段、Transform と EntityInfo とテスト用のコンポーネント）を書き、置いてある期待値のファイルと一致するテストを書く（下の 3）。
+3. `SceneJson` を作り、見本のシーン（親子 3 段、Transform と EntityInfo とテスト用のコンポーネント）を書き、置いてある期待値のファイル（`Tests/Scenes/ecs06_three_levels.json`）と一致するテストを書く（下の 3）。
 4. C++ の `EntityInfo`、`LoadSceneJson`、`WriteSceneJson` を作る。同じ期待値のファイルを読み、ワールドを書き直した JSON が元と同じになるテストを書く（下の 1。受け入れ条件 1）。
 5. 古い `schemaVersion` を読むとエラーになるテストを足す。
 
@@ -44,10 +60,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 [Fact]
 public void SampleScene_IsWrittenToTheCommittedSceneJson()
 {
-    var schema = SchemaDocument.Parse(TestData.Read("schema.json"));   // リポジトリの schema.json
+    var schema = SchemaDocument.Parse(RepoFile.Read("Editor/Editor.Core/Protocol/schema.json"));   // リポジトリの schema.json（D-ENG-52）
     var scene = SampleScenes.ThreeLevelHierarchy(schema);              // ID は固定の値
     var json = SceneJson.Write(scene, schema);
-    Assert.Equal(TestData.Read("Scenes/ecs06_three_levels.scene.json"), json);
+    Assert.Equal(RepoFile.Read("Tests/Scenes/ecs06_three_levels.json"), json);   // D-TST-09
 }
 
 [Fact]
@@ -61,13 +77,13 @@ public void UnknownComponent_IsKeptAndWrittenBack() { /* 読んで書くと未�
 // Tests/Runtime.Tests/Scene/SceneLoaderTests.cpp（受け入れ条件 1 の後半: ランタイムが読んで同じワールドになる）
 TEST_CASE("the scene JSON written by the editor builds the same world in the runtime")
 {
-    const std::string text = ReadSharedTestData("Scenes/ecs06_three_levels.scene.json");
+    const std::string text = ReadTextFile(std::filesystem::path(SDENGINE_TESTS_DIR) / "Scenes" / "ecs06_three_levels.json");  // D-TST-09、D-ENG-57
     SDEngine::Scene::Scene scene;
     REQUIRE(SDEngine::Scene::LoadSceneJson(scene, text).has_value());
 
     CHECK(scene.GetEntityCount() == 3);
     CHECK(ChildGuids(scene, *scene.FindEntity(TestGuidFromText("..."))).size() == 1);
-    // ワールドを書き直した JSON が、元の JSON と同じ（エンティティ、親、兄弟の順、全フィールドの値）
+    // 「同じワールド」は、ワールドを書き直した JSON が元の JSON と同じこと（エンティティ、親、兄弟の順、全フィールドの値）で比べる
     CHECK(nlohmann::json::parse(SDEngine::Scene::WriteSceneJson(scene)) == nlohmann::json::parse(text));
 }
 
@@ -77,7 +93,8 @@ TEST_CASE("a scene JSON with an old schemaVersion is an error in the runtime")
 }
 ```
 
-- C# と C++ が同じファイル（`ecs06_three_levels.scene.json`）を通して結ばれる: C# は「このファイルを書く」、C++ は「このファイルから同じワールドを作る」。置き場所は FR-EDT-01 の「確認したいこと」の 2。
+- C# と C++ が同じファイル（`Tests/Scenes/ecs06_three_levels.json`。D-TST-09）を通して結ばれる: C# は「このファイルを書く」、C++ は「このファイルから同じワールドを作る」。
+- digest（シーン全体送信と差分同期 FR-EDT-14）ができたら、このテストに digest の一致の確認も足す（FR-EDT-14 の作業で行う）。
 - テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
 
 ### 動作検証（受け入れ条件ごと）
@@ -85,7 +102,7 @@ TEST_CASE("a scene JSON with an old schemaVersion is an error in the runtime")
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. C# のデータを JSON に保存 | `SceneJsonTests` | xUnit の結果（`Build/test-log.txt`） |
-| 1. ランタイムが読んで同じワールド | `SceneLoaderTests`（C# が書くのと同じファイルを読む） | doctest の結果（`Build/test-log.txt`） |
+| 1. ランタイムが読んで同じワールド | `SceneLoaderTests`（C# が書くのと同じファイルを読み、書き直した JSON の一致で比べる） | doctest の結果（`Build/test-log.txt`） |
 | （規約）警告 0 | `RunTests.bat` の L0 | `Build/test-results.txt` |
 
 ### 実装で確かめること
@@ -93,7 +110,7 @@ TEST_CASE("a scene JSON with an old schemaVersion is an error in the runtime")
 - C# の `JsonNode` に入れた float を書くとき、有効桁 9 桁（N-21-01）で書けるか（`System.Text.Json` の既定は最短表現）。書けなければ、`ComponentData` の数の書き出しに専用の変換を足す。
 - C# の書く JSON と C++ の書き直した JSON の比較は、キーの順に依存しない比べ方（`nlohmann::json` の等しさ）で足りるか。
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **シーン JSON の形。** 保存と読み込みの要件（FR-EDT-09）は 05 で作るが、この受け入れ条件は先にシーン JSON を要る。決まっているのは `schemaVersion`、GUID で保存すること、全フィールドを明示すること（U-04、U-11、X-18）だけ。おすすめ: `{"schemaVersion": 1, "entities": [{"id", "parent", "components": {型名: {フィールド: 値}}}]}` で、配列の順を「親が先、兄弟は並び順」にする最小の形をここで作り、FR-EDT-09 はこれを広げる。
-2. **「同じワールド」の比べ方。** おすすめ: 上のテストのとおり、C++ がワールドを書き直した JSON と元の JSON の一致で比べる。digest（FR-EDT-14）ができたら、digest の一致も足す。
+- シーン JSON の形: `{"schemaVersion": 1, "entities": [{"id", "parent", "components": {型名: {フィールド: 値}}}]}` で、配列の順を「親が先、兄弟は並び順」にする最小の形をここで作り、FR-EDT-09 はこれを広げる。GUID の表記は D-CNV-09、置き場所は `Tests/Scenes/`（D-TST-09）。
+- 「同じワールド」の比べ方: C++ がワールドを書き直した JSON と元の JSON の一致で比べる。digest（FR-EDT-14）ができたら、digest の一致も足す。

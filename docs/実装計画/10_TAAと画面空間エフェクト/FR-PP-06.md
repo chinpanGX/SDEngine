@@ -19,10 +19,11 @@
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/ScreenSpaceLensFlare.h/.cpp` | `ScreenSpaceLensFlare` | Intensity、Tint、Bloom Mip、各フレアの倍率、Streaks |
-| RenderPipeline | `RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h/.cpp` | `AddScreenSpaceLensFlarePass` | Bloom の縮小の段（Bloom Mip）から明るい所を取り出し、フレアと Streaks を作る。D-PP-01 の順で Bloom のあと、Uber の前 |
+| RenderPipeline | `RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h/.cpp` | `AddScreenSpaceLensFlarePass` | Bloom の縮小の段（Bloom Mip）から明るい所を取り出し、フレアと Streaks を作る。D-PP-01 の順で Bloom のあと、Uber の前。Bloom が無効（Intensity 0）のときは URP と同じ扱いにする（URP のソースで、Bloom が無効のときに縮小の段を作るかを確かめて合わせる） |
 | RenderPipeline（変更） | `UberPass` | — | フレアを合成する（合成の位置は URP に合わせる） |
-| シェーダ | `PostProcess/ScreenSpaceLensFlare.hlsl` | — | フレアと Streaks の式 |
-| テストシーン | `test_pp_screen_space_lens_flare` | — | 受け入れ条件 1（中身は FR-PP-01 の確認したいこと 1 と同じもの。画面の中に明るい光源を入れる） |
+| シェーダ | `Runtime/Shaders/PostProcess/ScreenSpaceLensFlare.hlsl` | — | フレアと Streaks の式 |
+| テストシーン | `test_pp_screen_space_lens_flare` | — | 受け入れ条件 1（FR-PP-01 で決めた共通のシーンの Profile を替え、画面の中に明るい光源を入れる） |
+| Tests | `Tests/Runtime.Tests/RenderPipeline/ScreenSpaceLensFlareTests.cpp` | — | 光源の位置から決まるフレアの位置を CPU の式と比べて測る（記録だけ。D-PP-07）。Bloom が無効のときの扱いが URP と同じこと |
 
 - 項目の全部、既定値、範囲は Unity URP 6.7 のドキュメントから一覧を作り、出典の URL を付ける（§3.2 の注）。
 - `IsActive()` を実装し、効かないときはパスを足さない（FR-VOL-04）。
@@ -32,6 +33,8 @@
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 画像テスト | ヘッドレス実行（FR-TST-01）で `test_pp_screen_space_lens_flare` を描き、画像比較の CLI で候補と比べる | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補 |
+| （40_検証 の暫定値の行）画素位置の計算（Lens Flare） | `ScreenSpaceLensFlareTests`: フレアの位置の誤差を測ってログに書く。合否には使わない（D-PP-07） | `Build/test-log.txt` の測定値 |
+| （関連）Bloom が無効のとき | `ScreenSpaceLensFlareTests`: Bloom の Intensity を 0 にしたとき、確かめた URP の扱いのとおりになる | `Build/test-log.txt` の doctest の結果 |
 | （関連）実行順 | 「Unity / URP と同じパラメータ名と実行順」（FR-PP-08）のテストで、位置が Bloom のあと | `Build/test-log.txt` |
 | （規約）Debug Layer 0（NFR-02）、毎フレームのヒープ確保 0（NFR-11） | `RunTests.bat` | `Build/test-results.txt` |
 
@@ -41,7 +44,7 @@
 - PP パイプラインの骨格と基本トーンマップ（FR-PP-01）、無効な効果のパス省略（FR-VOL-04）
 - ヘッドレス実行と画像比較 CLI（FR-TST-01）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **[40_検証](../../仕様書/品質/40_検証.md) の暫定値の行「画素位置の計算（Lens Distortion、Panini、Lens Flare、アウトライン幅）0.5〜2 画素」を測るか。** 受け入れ条件は画像テストだけ。おすすめ: 光源の位置から決まるフレアの位置を CPU の式と比べて測り、値を記録する（合否には入れない）。
-2. **Bloom が無効（Intensity 0）のときの扱い。** Lens Flare は Bloom の縮小の段を使うが、Bloom のパスは FR-VOL-04 で省かれる。おすすめ: URP と同じ扱いにする（URP のソースで、Bloom が無効のときに Lens Flare が縮小の段を作るかを確かめて合わせる）。
+- 40_検証 の暫定値の行「画素位置の計算」の Lens Flare の分は、光源の位置から決まるフレアの位置を CPU の式と比べて測り、値を記録する。合否には使わない（D-PP-07）。
+- Bloom が無効（Intensity 0）のときは URP と同じ扱いにする（URP のソースで、Bloom が無効のときに Lens Flare が縮小の段を作るかを確かめて合わせる）。

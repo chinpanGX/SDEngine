@@ -15,5 +15,6 @@ paths:
   - `import std;` は使わない（外部ライブラリが中で STL を読むので速くならず、`#include` との順番でエラーになる。D-ENG-35）。モジュールも今は使わない（D-ENG-36）。
 - `d3d12.h` を include するヘッダは RHI の内側に閉じ込める。公開ヘッダは前方宣言を使う。
 - **ビルドの速さを重視する**（D-ENG-35）。公開ヘッダは前方宣言を基本にし、重い実装は `.cpp` に置き、使わない `#include` を書かない。C++ のビルドの時間は `Build/test-results.txt` の結果の行に出る（D-ENG-36）。
+- **自己登録に頼るライブラリ（Scene、RenderPipeline、EditorLink。Rendering Debugger のパネルや Renderer Feature の登録も含む）は、Runtime.exe と Runtime.Tests で `/WHOLEARCHIVE` を付けてリンクする。** 付けないと、どこからも参照されない登録の `.obj` をリンカが捨て、登録が消える（FR-ECS-05。D-PH-15）。
 - 設定は `Cpp.Common.props`。C++23（D-ENG-32）、`/W4`、`/utf-8`。ライブラリを足したら `SDEngine.slnx` に追加する。
 - 命名、エラー処理、整形などのコーディング規約は [coding-style.md](coding-style.md)。

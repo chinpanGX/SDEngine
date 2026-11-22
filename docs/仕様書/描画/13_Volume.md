@@ -4,9 +4,9 @@
 |---|---|
 | 対象 | Unity の Global / Local Volume を再現する Volume フレームワーク（`Volume`、`VolumeProfile`、`VolumeComponent`、`VolumeParameter<T>`、`VolumeManager`、`VolumeStack`）、ブレンド、Profile の保存 |
 | 状態 | 確定（未確定事項 の項目は、2026-11-21 にすべて決めた） |
-| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
+| 版 | v0.1（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: パラメータ型に Vector2 を足し、Curve の補間と、Box と Sphere の大きさを書いた。D-VOL-12）（2026-11-22: Vector2 の補間を足した。D-VOL-13）（2026-11-22: テスト用ダミーオーバーライドの名前とカテゴリ、Release でも Add Override に出すことを書いた。D-PH-15） |
 | 作成日 | 2026-11-20 |
-| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../1次情報/草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-02 |
+| 出典 | [01_requirements.md](../../1次情報/草案/01_requirements.md) §5（FR-VOL-01〜04）、[03_decisions.md](../../1次情報/草案/03_decisions.md) §8（D-VOL-01〜10）・D-SCOPE-02・D-SCOPE-13・D-PH-04・D-TST-04、[04_open_issues.md](../../1次情報/草案/04_open_issues.md) Q-PLC-04（決定済み → 06 §3.2）、[未確認事項.md](../../1次情報/草案/未確認事項.md) U-02、[決定記録](../../1次情報/決定記録.md)（D-VOL-12、D-VOL-13、D-PH-15）、作業の計画の決めたこと（[FR-VOL-03](../../実装計画/03_エディタの土台とVolume/FR-VOL-03.md)） |
 
 優先順位は 03 > 06 > 01 > 02 > 00（U-06）。この仕様書は、利用者が確定した内容だけを書く。
 
@@ -15,8 +15,8 @@
 ### 作る
 
 - Unity の Global / Local Volume を、同じクラス名・同じブレンド式で再現し、ポストプロセスなどを Volume で付け替えられるようにする（D-SCOPE-02）
-- パラメータ型一式（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve）
-- `Volume` コンポーネント（Global / Local、Box / Sphere）、Default Profile、Profile の JSON 保存と読み込み
+- パラメータ型一式（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2。Vector2 は D-VOL-12）
+- `Volume` コンポーネント（Global / Local、Box / Sphere。Box は center と size、Sphere は center と radius。D-VOL-12）、Default Profile、Profile の JSON 保存と読み込み
 - 効果が 0 のコンポーネントをパスごと飛ばす仕組み（D-VOL-08）
 - テスト用のダミーのオーバーライド 2 種（FR-VOL-03）
 
@@ -36,9 +36,9 @@
 
 | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
 | --- | --- | --- | --- | --- | --- |
-| Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere） | 必須 | 確定: CPU テスト: Global と Local の重なり、priority（同じ priority は登録順）、weight、blendDistance（カメラの位置から測る）、override の有無、カメラの Volume Mask と Volume の Layer による絞り込み、有効チェックを外した Volume が効かないこと（誤差 ≤ 1e-5。§3.2） | 01 §5、D-VOL-01〜06、未確定事項 X-13-01、X-13-02 の推奨（2026-11-21、利用者の決定） | FR-VOL-01 |
+| Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere。Box は center と size（既定 1, 1, 1）、Sphere は center と radius（既定 0.5）。D-VOL-12） | 必須 | 確定: CPU テスト: Global と Local の重なり、priority（同じ priority は登録順）、weight、blendDistance（カメラの位置から測る。形状までの距離は Transform の回転と拡大も含めて測る。D-VOL-12）、override の有無、カメラの Volume Mask と Volume の Layer による絞り込み、有効チェックを外した Volume が効かないこと（誤差 ≤ 1e-5。§3.2） | 01 §5、D-VOL-01〜06、D-VOL-12、未確定事項 X-13-01、X-13-02 の推奨（2026-11-21、利用者の決定） | FR-VOL-01 |
 | Volume Profile の保存と読み込み | Profile の保存と読み込み（JSON、D-VOL-07）。拡張子は `.volumeprofile`。編集はメモリ上の Profile に入れ、ファイルに書くのは保存の操作（Ctrl+S）のとき。GUID は `.meta` だけに持ち、表記はハイフンなし、小文字の 16 進数 32 桁（§3.2） | 必須 | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07、未確定事項 X-13-05、X-25-07 の推奨（2026-11-21、利用者の決定） | FR-VOL-02 |
-| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種 | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。ViewModel テストで、Add Override の候補一覧にダミー 2 種が含まれる。追加 → 値の編集 → 保存 → 読み込みの往復で、値が完全一致する。ダミー 2 種で、D-VOL-02 の型（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve）をすべて使う。Add Override のメニューに出ることは、UI 自動化（FlaUI。`Tests/Editor.UiTests/`、L2。画素は比べない）で確かめる | 01 §5、D-VOL-10、未確定事項 X-13-04 の推奨（2026-11-21、利用者の決定）。UI 自動化の道具は FlaUI | FR-VOL-03 |
+| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種。名前は `DummyOverrideA` と `DummyOverrideB`、カテゴリは Post-processing（新しいカテゴリは作らない）。本物のオーバーライドを足したあとも、Release の Editor.exe でも Add Override に出し続ける | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。ViewModel テストで、Add Override の候補一覧にダミー 2 種が含まれる。追加 → 値の編集 → 保存 → 読み込みの往復で、値が完全一致する。ダミー 2 種で、D-VOL-02 の型（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2。Vector2 は D-VOL-12 で足した）をすべて使う。Add Override のメニューに出ることは、UI 自動化（FlaUI。`Tests/Editor.UiTests/`、L2。画素は比べない）で確かめる | 01 §5、D-VOL-10、未確定事項 X-13-04 の推奨（2026-11-21、利用者の決定）。UI 自動化の道具は FlaUI。作業の計画の決めたこと（FR-VOL-03。D-PH-15） | FR-VOL-03 |
 | 無効な効果のパス省略 | 効果が 0 のコンポーネント（`IsActive()` が false）は、そのパスごと飛ばす | 必須 | 確定: 該当パスが RenderGraph に入らないことを確かめる | 01 §5、D-VOL-08 | FR-VOL-04 |
 
 Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspector.md)）、Volume のデバッグ表示は FR-DBG-06（[29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)）、Local Volume の形状とブレンド距離のギズモは FR-SV-07（[23_SceneView.md](../エディタ/23_SceneView.md)）、Volume の作成メニューは FR-HIE-03（[24_Hierarchy.md](../エディタ/24_Hierarchy.md)）。
@@ -50,16 +50,19 @@ Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspec
 | ID | 決定 | 理由・根拠 | 日付 |
 |---|---|---|---|
 | D-VOL-01 | クラス名は Unity と同じ: `Volume` / `VolumeProfile` / `VolumeComponent` / `VolumeParameter<T>` / `VolumeManager` / `VolumeStack` | | 11-18 |
-| D-VOL-02 | パラメータ型: Float、ClampedFloat（スライダー）、MinFloat（下限付き）、Color（HDR とアルファの指定）、Bool、Enum、Texture、Curve | | 11-18 |
+| D-VOL-02 | パラメータ型: Float、ClampedFloat（スライダー）、MinFloat（下限付き）、Color（HDR とアルファの指定）、Bool、Enum、Texture、Curve | | 11-18（D-VOL-12 で Vector2 を足した） |
 | D-VOL-03 | ブレンドは Unity と同じ式（下のコード） | | 11-18 |
-| D-VOL-04 | 補間: float と Color は lerp。bool、enum、texture は t > 0 のとき置き換える | | 11-18 |
-| D-VOL-05 | `Volume` コンポーネント: Mode（Global / Local）、Blend Distance（Local のみ）、Weight（0〜1）、Priority、Profile。Local の形状は Box / Sphere（本家の Collider の代わり） | | 11-18 |
+| D-VOL-04 | 補間: float と Color は lerp。bool、enum、texture は t > 0 のとき置き換える | | 11-18（D-VOL-12 で Curve の補間を、D-VOL-13 で Vector2 の補間を足した） |
+| D-VOL-05 | `Volume` コンポーネント: Mode（Global / Local）、Blend Distance（Local のみ）、Weight（0〜1）、Priority、Profile。Local の形状は Box / Sphere（本家の Collider の代わり） | | 11-18（D-VOL-12 で Box と Sphere の大きさを決めた） |
 | D-VOL-06 | Default Profile（Unity 6 の Default Volume Profile 相当）を持つ | | 11-18 |
 | D-VOL-07 | Profile は JSON のアセット（下の例）。共有アセットなので、変更は同じ Profile を使う別シーンにも反映される | Unity と同じ | 11-18 |
 | D-VOL-08 | 効果が 0 のコンポーネント（`IsActive()` が false）はパスごと飛ばす | | 11-18 |
 | D-VOL-09 | Volume の Inspector は 02_wireframes.md の S-02 の通り。⋮ メニューは Reset と Remove だけで、Copy / Paste Settings は作らない（D-SCOPE-13） | 機能の振り分け（D-EDT-11）に合わせる | 11-19 |
 | D-VOL-10 | Add Override のカテゴリは Post-processing / Lighting / Sky / Exposure。追加済みの型は灰色にする | | 11-18 |
 | D-VOL-11 | GUID と .meta（FR-PRJ-05）ができるまで、Volume は Profile をファイルのパスで指す。FR-PRJ-05 ができたら GUID で指すように替え、パスで保存したシーンは読み込むときに GUID に直す | 「Volume の Inspector」（FR-INS-06）は GUID より前に作るため。利用者の決定 | 11-21 |
+| D-VOL-12 | パラメータの型に `Vector2` を足す（D-VOL-02 に足す）。Curve の補間は、t > 0 のとき置き換える形にする（D-VOL-04 に足す。「カラーグレーディング効果」FR-PP-04 で Unity との差を見直す）。Box と Sphere の大きさは Unity の Collider と同じく、Box は center と size（既定 1, 1, 1）、Sphere は center と radius（既定 0.5）で、距離は Transform の回転と拡大も含めて測る | Vector2 は Vignette の center のため。作業の計画で、D-VOL-02 と D-VOL-07 の食い違い、D-VOL-04 の抜けが分かった。利用者の指示（2026-11-22）:「これからはすべておすすめどおりで決めて」 | 決定記録（11-22） |
+| D-VOL-13 | Vector2 は、float と同じく成分ごとに lerp で補間する | 決定記録（11-22） | 11-22 |
+| D-PH-15（該当部分） | テスト用ダミーオーバーライド（FR-VOL-03）の名前は `DummyOverrideA` と `DummyOverrideB`、カテゴリは既存の Post-processing（D-VOL-10 の 4 つに 5 つ目を足さない）。本物のオーバーライドを足したあとも、Add Override に出し続ける（受け入れ条件の UI 自動化を Release の Editor.exe でも回すため） | 作業の計画の「確認したいこと」を、おすすめの案で決めた（作業の計画の決めたこと（FR-VOL-03））。利用者の指示（2026-11-22）:「これからはすべておすすめどおりで決めて、ループしてほしい」。決定記録（11-22） | 11-22 |
 
 ブレンド（D-VOL-03）:
 
@@ -109,6 +112,9 @@ Profile の例（D-VOL-07）:
 - `enabled` は、コンポーネントの有効チェック（Inspector のヘッダのチェック。全コンポーネント共通。FR-INS-02）。
 - 「対象の Volume」は、カメラの Volume Mask に、Volume のエンティティの Layer が含まれるもの。
 - 「形状までの最短距離」は、カメラの位置から測る。Stack はカメラごとに持つ。
+- 形状は、Box が center と size（既定 1, 1, 1）、Sphere が center と radius（既定 0.5）。Unity の Collider と同じく、距離は Transform の回転と拡大も含めて測る（D-VOL-12）。
+- Curve は、t > 0 のとき置き換える（D-VOL-12。Unity との差は「カラーグレーディング効果」FR-PP-04 で見直す）。
+- Vector2 は、float と同じく成分ごとに lerp で補間する（D-VOL-13）。
 - 「priority の昇順」は安定ソートで、同じ priority は登録順（Volume が有効になった順）を保つ。
 
 ### 3.2 未確定事項の決定（2026-11-21）

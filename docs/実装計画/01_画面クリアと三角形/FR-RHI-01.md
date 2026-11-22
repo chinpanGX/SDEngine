@@ -6,7 +6,7 @@
 | 仕様書 | [10_RHI](../../仕様書/描画/10_RHI.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形の試し。仕様書の要件と受け入れ条件（[10_RHI](../../仕様書/描画/10_RHI.md) §2）、決定記録、[coding-style](../../rules/coding-style.md)、[cpp-runtime](../../rules/cpp-runtime.md) から作った。
+D-PH-12 の形の試し。仕様書の要件と受け入れ条件（[10_RHI](../../仕様書/描画/10_RHI.md) §2）、決定記録（D-TST-08、D-ENG-51、D-TST-11、D-PH-14）、[coding-style](../../rules/coding-style.md)、[cpp-runtime](../../rules/cpp-runtime.md) から作った。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -35,7 +35,7 @@ D-PH-12 の形の試し。仕様書の要件と受け入れ条件（[10_RHI](../
 
 ### 手順
 
-0. 今の Core のテスト（`Tests/Runtime.Tests/` の直下の `Core*Tests.cpp`、`BuildSettingsTests.cpp`）と `ChildProcess.h/.cpp` を、`Tests/Runtime.Tests/Core/` と `Tests/Runtime.Tests/Common/` に移す（決めたことの 4）。
+0. テストのフォルダ分け（`Tests/Runtime.Tests/Core/` と `Common/`）が、前の要件「C++ の単体テスト」（FR-TST-02）の手順 1 で済んでいることを確かめる（決めたことの 4）。新しいテストは `Tests/Runtime.Tests/RHI/` に置き、Runtime.Tests.vcxproj に RHI の参照を足す。
 1. RHI の `pch.h` に `d3d12.h`、`dxgi1_6.h`、`wrl/client.h` を足す（D-ENG-35。外部のヘッダは使うライブラリの PCH に入れる）。RHI.vcxproj に `d3d12.lib`、`dxgi.lib` を足す。
 2. `Core/Log` を作る（テストは標準出力の中身を見る）。
 3. `RHI::Device` を作る。テストを先に書く（下の 1、2）。
@@ -106,6 +106,7 @@ TEST_CASE("the Agility SDK 1.620 is loaded from the D3D12 folder next to the exe
 
 - テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
 - `Core/Log` のテストは、子プロセスのテスト（`ChildProcess.h`）で標準出力の中身を確かめる。
+- 許容値の ±1/255 は、今はテストに直書きする。このまとまりの最後の「ヘッドレス実行と画像比較 CLI」（FR-TST-01）で `Tests/tolerances.json` に移す（決めたことの 5）。
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -126,7 +127,8 @@ TEST_CASE("the Agility SDK 1.620 is loaded from the D3D12 folder next to the exe
 
 ### 決めたこと（2026-11-22。作業の計画の「確認したいこと」への回答）
 
-1. 受け入れ条件 3 は、doctest の GPU のテスト（上の `HeadlessClearTests`）で確かめる。ヘッドレス実行の CLI（FR-TST-01）は 02 で作る（D-TST-08）。
+1. 受け入れ条件 3 は、doctest の GPU のテスト（上の `HeadlessClearTests`）で確かめる（D-TST-08。値を測る L2 の条件を doctest の GPU のテストで判定してよいことは D-TST-11 で広げられた）。ヘッドレス実行の CLI（FR-TST-01）は、このまとまりの最後（FR-RHI-02 のあと）に作るので、この要件の時点ではまだ無い（D-PH-14、D-TST-11）。
 2. ウィンドウはメインスレッドで作る。エディタに埋め込むときのウィンドウスレッドは、埋め込みを作るときに分ける（D-ENG-51）。
 3. Debug Layer は、Debug の構成では既定で有効、Release は `--debug-layer` を付けたときだけ有効。`RunTests.bat` は両方の構成で付ける（D-ENG-51）。
-4. テストはライブラリごとのフォルダに置く（[project-structure](../../project-structure.md)）。今の Core のテストを `Tests/Runtime.Tests/Core/` に移し、新しいテストは `Tests/Runtime.Tests/RHI/` に置く。手順の最初に行う。
+4. テストはライブラリごとのフォルダに置く（[project-structure](../../project-structure.md)）。今の Core のテストを `Tests/Runtime.Tests/Core/` に移し、新しいテストは `Tests/Runtime.Tests/RHI/` に置く。D-PH-14 で「C++ の単体テスト」（FR-TST-02）がこの要件より前になったので、移すのは FR-TST-02 の手順 1 で行い、この要件の手順 0 では済んでいることを確かめる。
+5. テストに直書きした許容値（±1/255）は、「ヘッドレス実行と画像比較 CLI」（FR-TST-01）で `Tests/tolerances.json` に移す（FR-TST-05 の決めたことの 1）。

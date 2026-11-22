@@ -4,9 +4,9 @@
 |---|---|
 | 対象 | エディタ（Editor.exe、WPF）の Inspector パネル（FR-INS-01〜10）。Volume の Inspector、Add Component、コンポーネントのヘッダ、型情報からの自動表示 |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: コンポーネントの有効チェック（`enabled`）、表示名の規則、ヘルプの URL の引き方、Light の Intensity の単位の表を足した。D-EDT-17）（2026-11-22: Light の Shadow Type、Depth Bias、Normal Bias、Camera の絞り・シャッター速度・ISO と Anti-aliasing、S-03 の Camera と Mesh Renderer の項目と並び、Profile の New / Clone のファイルの置き場所、マニュアルのページが無い型の (?) を無効にすること、S-10 の HDR Output を足し、FR-INS-08 の受け入れ条件の S-09 をこの仕様書の S-09 にした。D-PH-15） |
 | 作成日 | 2026-11-20 |
-| 出典 | docs/1次情報/草案/01_requirements.md §12（FR-INS）、03_decisions.md（D-VOL-07、D-VOL-09、D-VOL-10、D-CNV-04、D-RND-03、D-SCOPE-11、D-SCOPE-13、D-EDT-03、D-EDT-10）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-11、Q-EDT-12、Q-PLC-04、Q-PLC-05）、未確認事項.md（U-02、U-03、U-11、U-12）、02_wireframes.md（S-02、S-03、S-09、S-10）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
+| 出典 | docs/1次情報/草案/01_requirements.md §12（FR-INS）、03_decisions.md（D-VOL-07、D-VOL-09、D-VOL-10、D-CNV-04、D-RND-03、D-SCOPE-11、D-SCOPE-13、D-EDT-03、D-EDT-10）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-11、Q-EDT-12、Q-PLC-04、Q-PLC-05）、未確認事項.md（U-02、U-03、U-11、U-12）、02_wireframes.md（S-02、S-03、S-09、S-10）、[決定記録.md](../../1次情報/決定記録.md)（D-EDT-17、D-PH-15）、作業の計画の決めたこと（[FR-INS-05](../../実装計画/03_エディタの土台とVolume/FR-INS-05.md)、[FR-INS-06](../../実装計画/03_エディタの土台とVolume/FR-INS-06.md)、[FR-INS-08](../../実装計画/06_PBRライティングと影/FR-INS-08.md)、[FR-RND-02](../../実装計画/06_PBRライティングと影/FR-RND-02.md)、[FR-RND-04](../../実装計画/06_PBRライティングと影/FR-RND-04.md)、[FR-RND-06](../../実装計画/10_TAAと画面空間エフェクト/FR-RND-06.md)、[FR-PP-07](../../実装計画/10_TAAと画面空間エフェクト/FR-PP-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
 
 ## 1. 目的と範囲
 
@@ -33,14 +33,14 @@
 | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
 | --- | --- | --- | --- | --- | --- |
 | Inspector のヘッダ | ヘッダ: Active、名前、Static、Tag、Layer。Tag と Layer の既定値は 3.4 節。2 つ以上選んでいるときは「N 個のオブジェクトを選択中。複数の同時編集には対応しない」と出し、編集欄は出さない | 必須 | ViewModel テスト（1 つ選んだときと、2 つ以上選んだときの表示を含む） | 01 FR-INS-01、未確定事項 X-25-05、X-25-06 の推奨（2026-11-21、利用者の決定） | FR-INS-01 |
-| コンポーネントの折りたたみヘッダと行 | コンポーネントごとの折りたたみヘッダ（有効チェック、ヘルプ、⋮ メニューの Reset / Remove）と、2 列のプロパティ行。ヘルプ（?）は、Unity のマニュアルの同名のページを既定のブラウザで開く | 必須 | ViewModel テスト | 01 FR-INS-02、未確定事項 X-25-09 の推奨（2026-11-21、利用者の決定） | FR-INS-02 |
+| コンポーネントの折りたたみヘッダと行 | コンポーネントごとの折りたたみヘッダ（有効チェック、ヘルプ、⋮ メニューの Reset / Remove）と、2 列のプロパティ行。ヘルプ（?）は、Unity のマニュアルの同名のページを既定のブラウザで開く。有効チェックは、コンポーネントの `enabled` という名前の bool のフィールドで表し、ヘッダのチェックとして出す。表示名は Unity の NicifyVariableName と同じ規則で作る。ヘルプの URL はエディタの表で引く（型情報には足さない）（D-EDT-17） | 必須 | ViewModel テスト | 01 FR-INS-02、未確定事項 X-25-09 の推奨（2026-11-21、利用者の決定）、D-EDT-17 | FR-INS-02 |
 | 型情報からの自動表示 | 型情報からの自動表示: int / float / bool / enum / Vector2〜4 / Color（HDR）/ 文字列 / アセット参照。Range / Min / Header / Tooltip / HideInInspector に対応する。型情報のメタ情報は `min`、`max`、`range`、`tooltip`、`header`、`hideInInspector`、`hdr`、`showAlpha`、`unit`、`step`。既定値、カテゴリ、参照、条件付き表示は 3.4 節 | 必須 | 型ごとに作られる ViewModel のテスト。C++ の構造体の既定値と、型情報の既定値が一致するテスト | 01 FR-INS-03、未確認事項 U-11 の項目の推奨（2026-11-21、利用者の決定） | FR-INS-03 |
 | Add Component | Add Component（検索とカテゴリ付き。追加済みは灰色） | 必須 | 追加を Undo できる。ViewModel テスト: 検索文字による絞り込み、カテゴリごとの分類、追加済みのコンポーネントの無効フラグ | 01 FR-INS-04、未確認事項 U-02、未確定事項 X-25-02 の推奨（2026-11-21、利用者の決定） | FR-INS-04 |
-| 基本コンポーネントの Inspector 表示 | Transform、Light、Camera、Mesh Renderer の表示 | 必須 | Transform / Light / Camera を編集して Undo できる。UI 自動化（FlaUI）: Transform、Light、Camera、Mesh Renderer の項目が、S-03 の並びと名前で存在する（画素は判定しない。期待値は 02 の S-03 から作る） | 01 FR-INS-05、未確定事項 N-18 の推奨（2026-11-21、利用者の決定） | FR-INS-05 |
-| Volume の Inspector | Volume の Inspector: Mode / Weight / Priority / Profile（New / Clone）、オーバーライドの一覧、ALL / NONE、行ごとの override チェック（外れた行は灰色で編集不可）、⋮ メニューの Reset / Remove、Add Override（検索とカテゴリ付き。追加済みは灰色）。Profile の変更はアセットに保存する（保存の操作で書く。3.4 節） | 必須 | 編集 → 保存 → 読み込みの往復で差分がない。ViewModel テスト: Add Override の検索文字による絞り込み、カテゴリごとの分類、追加済みのオーバーライドの無効フラグ。UI 自動化（FlaUI）: S-02 の要素（Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェック）が存在し、チェックが外れた行は IsEnabled が false（画素は判定しない） | 01 FR-INS-06、03 D-VOL-09、D-VOL-10、未確定事項 N-18、X-25-02、X-25-07 の推奨（2026-11-21、利用者の決定） | FR-INS-06 |
+| 基本コンポーネントの Inspector 表示 | Transform、Light、Camera、Mesh Renderer の表示。Light の Intensity の単位は、Type ごとの単位の表をエディタに持って切り替える（D-EDT-17）。表示する項目と並びは S-03 の図と注（Light の Shadow Type、Depth Bias、Normal Bias、Camera の Projection、Field Of View、Clipping Planes の Near / Far、Volume Mask、Anti-aliasing、絞り・シャッター速度・ISO、Mesh Renderer の Materials） | 必須 | Transform / Light / Camera を編集して Undo できる。UI 自動化（FlaUI）: Transform、Light、Camera、Mesh Renderer の項目が、S-03 の並びと名前で存在する（画素は判定しない。期待値は、この仕様書の S-03 の図と注から作る） | 01 FR-INS-05、未確定事項 N-18 の推奨（2026-11-21、利用者の決定）、D-EDT-17、作業の計画の決めたこと（FR-INS-05、FR-RND-02、FR-RND-04、FR-RND-06。D-PH-15） | FR-INS-05 |
+| Volume の Inspector | Volume の Inspector: Mode / Weight / Priority / Profile（New / Clone）、オーバーライドの一覧、ALL / NONE、行ごとの override チェック（外れた行は灰色で編集不可）、⋮ メニューの Reset / Remove、Add Override（検索とカテゴリ付き。追加済みは灰色）。Profile の変更はアセットに保存する（保存の操作で書く。3.4 節）。Profile の New / Clone は、`Assets/Scenes/<シーン名>/`（シーンが未保存のときは `Assets/`）にファイルを作る（3.6 節）。マニュアルのページが無い型の (?) は無効にする | 必須 | 編集 → 保存 → 読み込みの往復で差分がない。ViewModel テスト: Add Override の検索文字による絞り込み、カテゴリごとの分類、追加済みのオーバーライドの無効フラグ。UI 自動化（FlaUI）: S-02 の要素（Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェック）が存在し、チェックが外れた行は IsEnabled が false（画素は判定しない） | 01 FR-INS-06、03 D-VOL-09、D-VOL-10、未確定事項 N-18、X-25-02、X-25-07 の推奨（2026-11-21、利用者の決定）、作業の計画の決めたこと（FR-INS-06。D-PH-15） | FR-INS-06 |
 | アセット参照フィールドの割り当て | アセット参照のフィールドは、ドラッグ＆ドロップと選択リストのどちらでも割り当てられる | 必須 | ViewModel テスト | 01 FR-INS-07 | FR-INS-07 |
-| Material（Lit）の Inspector | Material（Lit）の Inspector。Project でマテリアルを選んだときにも出す | 必須 | UI 自動化（FlaUI）: S-09 の要素が、02 の S-09 の並びと名前で存在する（画素は判定しない） | 01 FR-INS-08、未確定事項 N-18 の推奨（2026-11-21、利用者の決定） | FR-INS-08 |
-| Render Pipeline Asset の Inspector | Render Pipeline Asset の Inspector。Default Volume Profile の欄（Volume の Default Profile の置き場所。[13_Volume.md](../描画/13_Volume.md) §3.2）と、「Toon: Receive SSAO」「Toon: Receive SSR」の 2 つの bool（既定は両方 false。[16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md) §2 の注）を持つ | 必須 | UI 自動化（FlaUI）: S-10 の要素が、この仕様書の S-10 の図（02 の S-10 に、Default Volume Profile と Toon: Receive SSAO / SSR を足したもの）の並びと名前で存在する（画素は判定しない） | 01 FR-INS-09、未確定事項 N-18、X-13-03、N-16-04 の推奨（2026-11-21、利用者の決定） | FR-INS-09 |
+| Material（Lit）の Inspector | Material（Lit）の Inspector。Project でマテリアルを選んだときにも出す | 必須 | UI 自動化（FlaUI）: S-09 の要素が、この仕様書の S-09 の並びと名前で存在する（画素は判定しない） | 01 FR-INS-08、未確定事項 N-18 の推奨（2026-11-21、利用者の決定）、作業の計画の決めたこと（FR-INS-08。D-PH-15） | FR-INS-08 |
+| Render Pipeline Asset の Inspector | Render Pipeline Asset の Inspector。Default Volume Profile の欄（Volume の Default Profile の置き場所。[13_Volume.md](../描画/13_Volume.md) §3.2）と、「Toon: Receive SSAO」「Toon: Receive SSR」の 2 つの bool（既定は両方 false。[16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md) §2 の注）を持つ。HDR Output（Off / HDR10 / scRGB）を持ち、Game View と、エディタ無しで動かすときのウィンドウに掛ける（Scene View は SDR のまま。FR-PP-07） | 必須 | UI 自動化（FlaUI）: S-10 の要素が、この仕様書の S-10 の図（02 の S-10 に、Default Volume Profile と Toon: Receive SSAO / SSR と HDR Output を足したもの）の並びと名前で存在する（画素は判定しない） | 01 FR-INS-09、未確定事項 N-18、X-13-03、N-16-04 の推奨（2026-11-21、利用者の決定）、作業の計画の決めたこと（FR-PP-07。D-PH-15） | FR-INS-09 |
 | Color Curves 用カーブエディタ | カーブエディタ（Color Curves 用） | 必須 | カーブの編集と保存の往復 | 01 FR-INS-10、03 D-PP-05（カーブエディタは自作） | FR-INS-10 |
 
 優先度は、01 に FR 単位の優先度が無いため、D-SCOPE-14 と U-09 に従い、すべて「必須」とした（任意・ストレッチ項目は完成の定義から外れるが、FR-INS には該当しない）。
@@ -101,6 +101,18 @@
 | LayerMask の選び方 | Unity と同じドロップダウン: Nothing、Everything と、Layer ごとのチェック | 未確定事項 X-25-06 の推奨。2026-11-21、利用者の決定 |
 | Profile をファイルに書く時期 | 編集はメモリ上の Profile に入れ、Profile に未保存マーク（*）を付ける。ファイルに書くのは保存の操作（Ctrl+S）のときで、シーンと一緒に、未保存のアセット（Profile、Material）もすべて書く。Undo はメモリ上の編集を戻す。終了時の保存確認（FR-EDT-09）には未保存のアセットも含める。D-VOL-07 の「別シーンにも反映される」は、保存したあとのファイルが共有されるという意味に読む（D-SCOPE-11 の「自動保存は作らない」と合う） | 未確定事項 X-25-07 の推奨。2026-11-21、利用者の決定 |
 | ヘルプ（?） | Unity のマニュアルの同名のページを、既定のブラウザで開く | 未確定事項 X-25-09 の推奨。2026-11-21、利用者の決定 |
+
+### 3.5 2026-11-22 の決定（決定記録）
+
+| ID | 決定 | 出典 |
+|---|---|---|
+| D-EDT-17 | エディタの仕様の抜けと食い違いを決める。この仕様書に関わるもの: (5) コンポーネントの有効チェックは `enabled` という名前の bool のフィールドで表し、ヘッダのチェックとして出す。表示名は Unity の NicifyVariableName と同じ規則で作り、ヘルプの URL はエディタの表で引く（型情報には足さない）。(6) Light の Intensity の単位は、Type ごとの単位の表をエディタに持って切り替える。(1)(3)(4) は [22_エディタ共通.md](22_エディタ共通.md)、(2) は [21_通信と同期.md](21_通信と同期.md) | 決定記録（11-22） |
+
+### 3.6 2026-11-22 の決定（作業の計画の決めたこと。D-PH-15）
+
+| ID | 決定 | 出典 |
+|---|---|---|
+| D-PH-15（該当部分） | 作業の計画の「確認したいこと」を、おすすめの案で決めた。この仕様書に関わるもの: (1) Light に Shadow Type（No Shadows / Soft Shadows）、Depth Bias、Normal Bias を持たせる（Unity と同じ。FR-RND-04）。(2) Exposure のオーバーライド（FR-PP-03）ができるまでは、Camera に絞り・シャッター速度・ISO を持たせる（式は [12_描画.md](../描画/12_描画.md) の FR-RND-02）。(3) Camera に Anti-aliasing（None / TAA。既定は TAA）を持たせる（URP と同じ。FR-RND-06）。(4) S-03 の Camera と Mesh Renderer の項目と並び（S-03 の注。FR-INS-05）。(5) Profile の New は、シーンのファイルの隣のシーン名のフォルダ `Assets/Scenes/<シーン名>/`（シーンが未保存のときは `Assets/`）に「<エンティティ名> Profile.volumeprofile」を作り、Clone は元の Profile と同じフォルダに「<元の名前> 1.volumeprofile」を作る。参照はパスで持つ（D-VOL-11）。マニュアルのページが無い型の (?) は無効にする（FR-INS-06）。(6) FR-INS-08 の受け入れ条件は、この仕様書の S-09 で照らし合わせる。Alpha Clipping が有効のときだけ Threshold の行を出し（`visibleIf`。URP と同じ）、図に無いので UI 自動化の対象から外す（FR-INS-08）。(7) Render Pipeline Asset に HDR Output（Off / HDR10 / scRGB）を持たせ、Game View と、エディタ無しで動かすときのウィンドウに掛ける。Scene View は SDR のまま（FR-PP-07） | 決定記録（11-22）、作業の計画の決めたこと（FR-INS-05、FR-INS-06、FR-INS-08、FR-RND-02、FR-RND-04、FR-RND-06、FR-PP-07）。利用者の指示（2026-11-22）:「これからはすべておすすめどおりで決めて、ループしてほしい」 |
 
 ## 4. 画面
 
@@ -186,7 +198,9 @@ Add Override のポップアップ（左がカテゴリ、右が Post-processing
 | Sky | Physically Based Sky |
 | Exposure | Exposure |
 
-- それぞれのオーバーライドは、その機能を作るときに一覧に足す。図は、Surface Cache GI まで作ったあとの例。Volume の Inspector（FR-INS-06）を作った時点で選べるのは、テスト用のダミーオーバーライド 2 種だけ（FR-VOL-03）。
+- [New] は `Assets/Scenes/<シーン名>/`（シーンが未保存のときは `Assets/`）に「<エンティティ名> Profile.volumeprofile」を作り、[Clone] は元の Profile と同じフォルダに「<元の名前> 1.volumeprofile」を作る（3.6 節）。
+- マニュアルのページが無い型（Unity に無いオーバーライドなど）の (?) は無効にする（3.6 節）。
+- それぞれのオーバーライドは、その機能を作るときに一覧に足す。図は、Surface Cache GI まで作ったあとの例。Volume の Inspector（FR-INS-06）を作った時点で選べるのは、テスト用のダミーオーバーライド 2 種（`DummyOverrideA`、`DummyOverrideB`。カテゴリは Post-processing）だけ。ダミーは、本物のオーバーライドを足したあとも、Release の Editor.exe でも一覧に出し続ける（「テスト用ダミーオーバーライド」FR-VOL-03。[13_Volume.md](../描画/13_Volume.md)）。
 
 ### S-03 Inspector: Directional Light と Add Component
 
@@ -205,7 +219,7 @@ Add Override のポップアップ（左がカテゴリ、右が Post-processing
 |   Type        [Directional               v]                  |
 |   Color       [#FFF4E5                    ]                  |
 |   Intensity   [100000          ]  lux                        |
-|   Shadows     [Soft                      v]                  |
+|   Shadow Type [Soft Shadows              v]                  |
 |                                                              |
 |               [      Add Component      ]                    |
 +--------------------------------------------------------------+
@@ -229,8 +243,10 @@ Add Component のポップアップ（Rendering を開いたところ）:
 
 - ヘッダ: Active、名前、Static、Tag、Layer（FR-INS-01）。Static と Tag / Layer の使い道は Q-PLC-04、Q-PLC-05。Tag と Layer の既定値は 3.4 節。
 - Transform の XYZ は軸ラベル付きの数値欄。
-- Light の Intensity は物理単位（Directional は lux、Point / Spot は lm / cd。D-CNV-04）。Type によって単位と項目（Range、Spot Angle など）が変わる。
+- Light の Intensity は物理単位（Directional は lux、Point / Spot は lm / cd。D-CNV-04）。Type によって単位と項目（Range、Spot Angle など）が変わる。単位は、Type ごとの単位の表をエディタに持って切り替える（D-EDT-17）。
 - Add Component は検索とカテゴリ付き。追加済みのものは (added) と灰色。Skinned Mesh Renderer は「セルルック、スキニング、アニメーション」を作るときに、Reflection Probe は「大気散乱の空と環境光」（FR-RND-05）を作るときに、一覧に足す。Clip Key Input（項目なし）と Orbit Camera（項目は Target）は、「キーでのクリップの切り替え」（FR-PLAY-02）と「再生中のカメラ」（FR-PLAY-03）を作るときに一覧に足す（[31_再生中の入力とカメラ.md](31_再生中の入力とカメラ.md)。未確定事項 P-31-03 の推奨。2026-11-21、利用者の決定）。
+- Light の Shadow Type は No Shadows / Soft Shadows（Unity と同じ名前）。Depth Bias と Normal Bias は Shadow Type の下に並べ、「影（CSM・シャドウアトラス）」（FR-RND-04）を作るときに足す（3.6 節）。
+- Camera の項目は、Unity の名前で Projection、Field Of View、Clipping Planes（Near、Far）、Volume Mask の順。表示名は FR-INS-02 の Nicify の規則で作る。Anti-aliasing（None / TAA。既定は TAA）は「TAA とジッタ」（FR-RND-06）を作るときに、絞り・シャッター速度・ISO は「固定露出と暫定トーンマップ」（FR-RND-02）を作るときに足す（絞り・シャッター速度・ISO は、「Exposure（自動・物理カメラ）」（FR-PP-03）で Exposure の Physical Camera モードに移す）。Mesh Renderer の項目は Materials（アセット参照なので、表示は「GUID と .meta」（FR-PRJ-05）のあと）。ほかの項目は、それぞれの機能を作るときに足す（3.6 節）。
 - Camera は Volume Mask（LayerMask。既定は全 Layer。選び方は 3.4 節の「LayerMask の選び方」）を持つ。Volume は、カメラの Volume Mask に、Volume のエンティティの Layer が含まれるときだけ効く（[13_Volume.md](../描画/13_Volume.md) §3.2。未確定事項 X-13-01 の推奨。2026-11-21、利用者の決定）。
 
 ### S-09 Inspector: Material（Lit）
@@ -268,6 +284,7 @@ Add Component のポップアップ（Rendering を開いたところ）:
 |   Depth Priming         [x]                                  |
 | v Quality                                                    |
 |   HDR                   [x]                                  |
+|   HDR Output            [Off                   v]            |
 |   Render Scale          [==============o]  1.0               |
 |   Upscaler Priority     (--)                                 |
 | v Shadows                                                    |
@@ -292,6 +309,7 @@ Add Component のポップアップ（Rendering を開いたところ）:
 - URP Asset に相当するアセット。Renderer Features の一覧に、トゥーンと SCGI の RenderFeature が並ぶ（D-RG-05）。それぞれ、「セルルック、スキニング、アニメーション」と「Surface Cache GI」を作るときに足す。
 - 値は例。Upscaler Priority（図の `(--)`）は、「アップスケーラの選択」（FR-RND-08）を作るときに足す（D-RND-08）。
 - Default Volume Profile は、Volume の Default Profile（Unity 6 の Default Volume Profile 相当。D-VOL-06）を指すアセット参照の欄（FR-INS-07）。中身は Exposure と Tonemapping（PBR Neutral）だけ（[13_Volume.md](../描画/13_Volume.md) §3.2。未確定事項 X-13-03 の推奨。2026-11-21、利用者の決定）。02 の S-10 には無い欄で、2026-11-21 に足した。
+- HDR Output（Off / HDR10 / scRGB）は、Game View と、エディタ無しで動かすときのウィンドウに掛ける。Scene View は SDR のまま。「ACES 2.0・AgX・HDR 出力」を作るときに足す（[14_ポストプロセス.md](../描画/14_ポストプロセス.md) の FR-PP-07。3.6 節）。02 の S-10 には無い欄で、2026-11-22 に足した。
 - 「Toon: Receive SSAO」「Toon: Receive SSR」は、トゥーンの画素に SSAO と SSR を掛けるかの bool。既定は両方 false（掛けない）。マテリアルと Volume には置かない（[16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md) §2 の注。未確定事項 N-16-04 の推奨。2026-11-21、利用者の決定）。02 の S-10 には無い欄で、2026-11-21 に足した。判定は「GTAO と SSR」（FR-RND-07。[12_描画.md](../描画/12_描画.md)）。
 
 ## 5. 他の仕様書への依存

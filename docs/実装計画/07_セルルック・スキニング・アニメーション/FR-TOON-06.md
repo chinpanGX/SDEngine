@@ -6,7 +6,7 @@
 | 仕様書 | [16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2、§4 のボーンのポーズ付け）、D-TOON-05（ポーズはボーンの Transform としてシーンに保存する）、D-SCOPE-13（ボーンは Hierarchy から選ぶ）、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[16_セルルックとスキニング](../../仕様書/キャラクター/16_セルルックとスキニング.md) §2、§4 のボーンのポーズ付け）、D-TOON-05（ポーズはボーンの Transform としてシーンに保存する）、D-SCOPE-13（ボーンは Hierarchy から選ぶ）、D-SCOPE-10（Prefab は持たない）、D-CNV-09（GUID の表記）、[csharp-editor](../../rules/csharp-editor.md) から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -16,11 +16,12 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| Scene | `Scene/Vrm/VrmInstantiator.cpp`（足す） | — | シーンを読み込んだとき、保存したボーンの Transform を VRM のボーンのエンティティに当てる |
-| Scene | シーンの保存と読み込み（足す） | — | ボーンのエンティティの Transform をシーンの JSON に書く（D-TOON-05） |
+| Scene | `Scene/Components/VrmNodeReference.h`（FR-TOON-05 で作ったもの） | `SDEngine::Scene::VrmNodeReference` | VRM のアセットの GUID と glTF のノードの番号を、シーンの JSON に書く・読む（型情報に登録する。FR-ECS-05） |
+| Scene | `Scene/Vrm/VrmInstantiator.cpp`（足す） | — | シーンを読み込んだとき、VRM から作ったエンティティ（メッシュとボーン）は、シーンに書かれたふつうのエンティティとして Transform ごと読む。`VrmNodeReference` からメッシュと skin を VRM のアセットに結び直す |
+| Scene | シーンの保存と読み込み（足す） | — | VRM から作ったエンティティを、ふつうのエンティティとして Transform ごと全部シーンの JSON に書く（D-TOON-05） |
 | Editor.Core | Hierarchy の ViewModel（足す） | — | ボーンのエンティティを VRM の下のツリーに並べ、選べるようにする（§4 の図） |
 | Editor.Core | ギズモのコマンド（足す） | — | ボーンを選んで回転ギズモ（E）でドラッグしたとき、1 回のドラッグを 1 回の Undo にする（FR-SV-05 と同じ仕組み） |
-| テスト | `Tests/Runtime.Tests/Scene/PoseSerializationTests.cpp` | — | ポーズを付けて保存し、読み込んだあとのボーンの Transform が一致することを確かめる |
+| テスト | `Tests/Runtime.Tests/Scene/PoseSerializationTests.cpp` | — | ポーズを付けて保存し、読み込んだあとのボーンの Transform と `VrmNodeReference` が一致することを確かめる |
 | テスト | `Tests/Editor.Tests/Hierarchy/BonePoseUndoTests.cs` | — | ボーンの回転の変更が Undo で戻ることを確かめる |
 
 - ボーンを Scene View に表示してクリックで選ぶ機能は作らない（D-SCOPE-13）。
@@ -39,6 +40,6 @@
 - 移動・回転・拡大ギズモ（FR-SV-05）、Hierarchy のツリー表示と複数選択（FR-HIE-01）
 - 全編集操作の Undo / Redo（FR-EDT-08）、シーンの保存と読み込み（FR-EDT-09）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **VRM をシーンに置いたときの保存の形。** 仕様書は「ポーズはボーンの Transform としてシーンに保存する」とだけ書き、VRM から作ったエンティティ（メッシュとボーン）をシーンにどう書くか（全部を書くか、VRM の GUID とノードの番号への参照と、変えた Transform だけを書くか）を決めていない。Prefab は持たない（[project-structure](../../project-structure.md) §3。D-SCOPE-10）。おすすめ: VRM のアセットの GUID と、glTF のノードの番号をボーンのエンティティに持たせ、ボーンのエンティティはふつうのエンティティとして Transform ごと全部書く（Unity の Prefab を展開した形に近く、読み込みが単純）。
+1. VRM をシーンに置いたときの保存の形: VRM のアセットの GUID と glTF のノードの番号をボーンのエンティティに持たせ、ボーンのエンティティはふつうのエンティティとして Transform ごと全部書く（Unity の Prefab を展開した形に近く、読み込みが単純）。

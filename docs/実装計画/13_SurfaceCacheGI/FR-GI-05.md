@@ -23,11 +23,12 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h/.cpp`（変える） | `SDEngine::RenderPipeline::SurfaceCacheGlobalIllumination` | 9 項目をそろえる。項目は `VolumeParameter<T>`（FR-VOL-01）で持ち、型情報（Reflection）に名前を Unity と同じにして登録する（D-GI-05） |
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheSettings.h/.cpp` | `SDEngine::RenderPipeline::ResolveSurfaceCacheSettings()` | ブレンド後のオーバーライドと Quality プリセット（FR-GI-04）から、パスが使う値を決める |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h/.cpp`（変える） | `SDEngine::RenderPipeline::SurfaceCacheGlobalIllumination` | FR-GI-03 の 5 項目に、Intensity、Quality、Warm-up Sample Multiplier、Patch Budget を足して 9 項目にそろえる。項目は `VolumeParameter<T>`（FR-VOL-01）で持ち、型情報（Reflection）に名前を Unity と同じにして登録する（D-GI-05）。型、範囲、既定値は決めたことの 1。Size、Sample Count、Distance Fallback の欄は、Quality が Custom でないとき Inspector で無効にする（型情報の表示の条件で。決めたことの 2） |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheSettings.h/.cpp` | `SDEngine::RenderPipeline::ResolveSurfaceCacheSettings()` | ブレンド後のオーバーライドと Quality プリセット（FR-GI-04）から、パスが使う値を決める。Quality が Custom のときだけ欄の値を使い、ほかのときは §3.5 の表の値を使う。Patch Budget は、1 フレームに Trace するパッチの数の上限として Schedule のパスに渡す（決めたことの 3） |
 | RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.h/.cpp`（変える） | — | 毎フレーム VolumeStack から値を読み、キャッシュとパスに渡す。State が無効なら SCGI のパスを入れない（「無効な効果のパス省略」FR-VOL-04） |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheOverrideTests.cpp` | — | ブレンドの CPU テスト（≤ 1e-5）と (a) |
-| テスト | `Tests/Editor.Tests/SurfaceCacheOverrideViewModelTests.cs` | — | (b)。型情報から作った Inspector の ViewModel に 9 項目が並ぶ |
+| RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheSchedulePass.h/.cpp`（FR-GI-03 で作ったもの。変える） | — | Trace するパッチの数を Patch Budget で打ち切る |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheOverrideTests.cpp` | — | ブレンドの CPU テスト（≤ 1e-5）と (a)。`ResolveSurfaceCacheSettings()` が Custom のときだけ欄の値を使うことも確かめる |
+| テスト | `Tests/Editor.Tests/Inspector/SurfaceCacheOverrideViewModelTests.cs` | — | (b)。型情報から作った Inspector の ViewModel に 9 項目が並ぶ。Custom でないとき 3 つの欄が無効になる |
 | テスト | `Tests/Editor.UiTests/SurfaceCacheOverrideUiTests.cs` | — | Volume の Inspector に 9 項目の要素がそろうことを FlaUI で確かめる（画素は比べない） |
 
 ### 動作検証（受け入れ条件ごと）
@@ -45,8 +46,8 @@
 - Volume のコア（FR-VOL-01）、Volume の Inspector（FR-INS-06）、無効な効果のパス省略（FR-VOL-04）
 - コンポーネントの型情報（Reflection）登録（FR-ECS-05）、型情報からの自動表示（FR-INS-03）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. **各項目の型、範囲、既定値。** 仕様書には名前だけがある（Size の例 64 m は D-GI-03）。（おすすめ: 着手時に Unity 6.7 の SCGI の型と範囲と既定値を調べて合わせる。分からないものは §3.5 の Medium の値を既定にし、[実装で確定すること](../../仕様書/実装で確定すること.md) の行に記録する）
-2. **Quality と、Size、Sample Count、Distance Fallback の欄の関係。** Quality が Low / Medium / High のときに、同じ値を持つ欄の値をどう扱うかが書かれていない。（おすすめ: Quality が Custom のときだけ欄の値を使い、ほかのときは §3.5 の表の値を使う。Inspector では、Custom でないときは欄を無効にする（型情報の `visibleIf` などで））
-3. **Patch Budget の意味。** 拡張の項目としか書かれていない。容量（§3.5）とは別の項目と読める。（おすすめ: 1 フレームに Trace するパッチの数の上限）
+1. 各項目の型、範囲、既定値は、着手時に Unity 6.7 の SCGI の型と範囲と既定値を調べて合わせる。分からないものは §3.5 の Medium の値を既定にし、[実装で確定すること](../../仕様書/実装で確定すること.md) の行に記録する。
+2. Quality が Custom のときだけ、Size、Sample Count、Distance Fallback の欄の値を使う。ほかのときは §3.5 の表の値を使い、Inspector では欄を無効にする（型情報の表示の条件で）。
+3. Patch Budget は、1 フレームに Trace するパッチの数の上限とする（容量（§3.5）とは別の項目）。

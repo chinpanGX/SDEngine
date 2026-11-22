@@ -6,7 +6,7 @@
 | 仕様書 | [22_エディタ共通](../../仕様書/エディタ/22_エディタ共通.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[22_エディタ共通](../../仕様書/エディタ/22_エディタ共通.md) §2）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) の型情報の節、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) 3.4 節、決定記録、規約から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[22_エディタ共通](../../仕様書/エディタ/22_エディタ共通.md) §2）、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) の型情報の節と 3.4 節（`CaptureFrame`）、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) 3.4 節、決定記録、規約から作った。着手するときに詳細に書き足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -19,36 +19,41 @@
 
 ### 作るファイルとクラス（名前と役割だけ）
 
+シーンのファイルの拡張子は `.scene`（中身はシーンの JSON、FR-ECS-06）。デモのシーンは `Assets/Scenes/`（D-ENG-52）。テストシーンは D-TST-09 のとおり `Tests/Scenes/<名前>.json` に置き、中身は同じ形にする。
+
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| Editor.Core | `Scene/SceneDocument.cs` | `SDEngine.Editor.Core.Scene.SceneDocument` | 開いているシーン。編集で未保存マーク（*）を付ける |
-| Editor.Core | `Scene/SceneSerializer.cs` | `SceneSerializer` | シーン JSON の読み書き。`schemaVersion` を持ち、すべてのフィールドを明示して書く。エンティティは GUID（U-04）、アセットの参照は GUID で書く |
-| Editor.Core | `Scene/SceneMigrator.cs` | `SceneMigrator` | 古い版を 1 段ずつ現行の版に移す。移行はエディタだけで行う |
-| Editor.Core | `Scene/SaveService.cs` | `SaveService` | 保存の操作（Ctrl+S）で、シーンと未保存のアセット（Profile、Material）をすべて書く |
-| Editor.Core | `Scene/UnsavedChangesGuard.cs` | `UnsavedChangesGuard` | 終了時の保存確認。未保存のアセットも含める |
-| Editor | タイトルの `*`、終了時の確認の画面、File メニュー | WPF のビュー | 上の ViewModel につなぐ |
+| Editor.Core | `Scene/SceneDocument.cs` | `SDEngine.Editor.Core.Scene.SceneDocument` | 開いているシーン。編集で未保存マーク（*）を付ける。名前の無いシーン（New Scene の直後）を表せる |
+| Editor.Core | `Scene/SceneSerializer.cs` | `SceneSerializer` | シーン JSON の読み書き。`schemaVersion` を持ち、すべてのフィールドを明示して書く。エンティティは GUID（U-04）、アセットの参照は GUID（`{"guid", "fileID"}`。D-CNV-09）で書く |
+| Editor.Core | `Scene/SceneMigrator.cs` | `SceneMigrator` | 古い版を 1 段ずつ現行の版に移す。移行はエディタだけで行う。GUID と .meta（FR-PRJ-05）の読み込み時のパスから GUID への置き換えを、移行の 1 段に移す |
+| Editor.Core | `Scene/SaveService.cs` | `SaveService` | 保存の操作で、シーンと未保存のアセット（Profile、Material）をすべて書く。名前の無いシーンの Save は保存先を聞く |
+| Editor.Core | `Scene/UnsavedChangesGuard.cs` | `UnsavedChangesGuard` | 終了時の保存確認（Save、Don't Save、Cancel の 3 つ）。未保存のアセットも含める |
+| Editor | タイトルの `*`、終了時の確認の画面、File メニュー（New Scene、Open Scene、Save、Save As） | WPF のビュー | 上の ViewModel につなぐ。File メニューはメニュー・ツールバー・ステータスバー（FR-EDT-05）に足す。Ctrl+S のキーは Unity 互換のショートカット（FR-EDT-07）でつなぐ |
+| EditorLink | `CaptureFrame` の受け口 | `CaptureFrame{viewId, path, editorOverlay}`（D-EDT-16） | 次のフレームを、`editorOverlay` が false ならエディタ用の表示を消して、`path` に PNG で書く |
 | Scene | シーンの読み込み | 現行の版だけを読む | 古い版はエラーで終える |
-| Editor.Tests | `Scene/SceneSerializerTests.cs`、`Scene/SceneMigratorTests.cs`、`Scene/TestScenesVersionTests.cs` | xUnit | 受け入れ条件 1、3、4、5 |
+| Editor.Tests | `Scene/SceneSerializerTests.cs`、`Scene/SceneMigratorTests.cs`、`Scene/TestScenesVersionTests.cs`、`Scene/SaveServiceTests.cs` | xUnit | 受け入れ条件 1、3、4、5。名前の無いシーンの保存と終了時の確認の選択肢 |
 | Runtime.Tests | `Scene/SceneLoaderTests.cpp` | doctest | 受け入れ条件 6 |
+| 統合テスト | 接続して描いた絵の取り出し（L2-i） | xUnit | 受け入れ条件 2。GPU を使って Runtime.exe を起動する（D-TST-10） |
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. 往復で差分がない | `SceneSerializerTests`: 全種類のコンポーネント、親子と並び順、アセットの参照を持つシーンを保存して読み込み直し、データとファイルのバイト列が一致する | `Build/test-log.txt` の xUnit の結果 |
-| 2. 単体で読んだ絵と接続して描いた絵が一致 | エディタが保存したシーンを、ヘッドレス実行と画像比較 CLI（FR-TST-01）で描いた画像と、エディタに接続したランタイムで同じ解像度、エディタ用の表示なしで描いた画像を、D-TST-04 の許容値で比べる | `Build/test-results.txt` の L2 の行、2 枚と差分の画像 |
+| 2. 単体で読んだ絵と接続して描いた絵が一致 | 統合テストで、エディタが保存したシーンを接続したランタイムで描き、`CaptureFrame{viewId, path, editorOverlay: false}` で画像に書く。同じシーンを、ヘッドレス実行と画像比較 CLI（FR-TST-01）で同じ解像度で描き、`--compare` でその画像と D-TST-04 の許容値で比べる | `Build/test-results.txt` の L2 の行、2 枚と差分の画像 |
 | 3、4. 移行 | `SceneMigratorTests`: `Tests/` の版 0 の見本を読み込み → 移行 → 保存し、期待のファイルと完全一致 | xUnit の結果 |
-| 5. テストシーンが現行の版 | `TestScenesVersionTests`: リポジトリのテストシーンの `schemaVersion` がすべて現行の版 | 同上 |
+| 5. テストシーンが現行の版 | `TestScenesVersionTests`: リポジトリのテストシーン（`Tests/Scenes/`）とデモのシーン（`Assets/Scenes/`）の `schemaVersion` がすべて現行の版 | 同上 |
 | 6. ランタイムは古い版でエラー | `SceneLoaderTests`: 古い版のシーンを読むと失敗が返り、Runtime.exe はエラーで終わる | `Build/test-log.txt` の doctest の結果 |
 
 ### 先に要るもの
 
 - GUID と .meta（FR-PRJ-05）、ECS から RenderGraph への描画データ受け渡し（FR-ECS-04。受け入れ条件 2）
-- エディタ側のデータ保持（FR-ECS-06）、シーン全体送信と差分同期（FR-EDT-14）、Unity 互換のショートカット（FR-EDT-07）、メニュー・ツールバー・ステータスバー（FR-EDT-05）
+- エディタ側のデータ保持（FR-ECS-06）、シーン全体送信と差分同期（FR-EDT-14）、メニュー・ツールバー・ステータスバー（FR-EDT-05）
 - Volume Profile の保存と読み込み（FR-VOL-02。未保存のアセットの書き出し）、ヘッドレス実行と画像比較 CLI（FR-TST-01）
 
-### 確認したいこと（決まるまで作業の計画に書かない）
+### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. シーンのファイルの拡張子（どの文書にも決まっていない）。アセットの新規作成（FR-PRJ-04）と同じ問い。おすすめ: `.scene`。
-2. 接続して描いた絵を取り出す方法（受け入れ条件 2）。おすすめ: エディタからランタイムへ、エディタ用の表示を消して次のフレームを画像に書かせる要求を足す。メッセージを足すので、先に [21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) に書く。
-3. 名前の無いシーンの保存と、File メニューの項目と終了時の確認の選択肢。おすすめ: Unity と同じく、New Scene、Open Scene、Save、Save As を置き、名前の無いシーンの Save は保存先を聞く。終了時の確認は Save、Don't Save、Cancel の 3 つ。
+1. シーンのファイルの拡張子: `.scene`。テストシーンは D-TST-09 のとおり `Tests/Scenes/<名前>.json` のまま（中身は同じ形）。
+2. 接続して描いた絵の取り出し: エディタ用の表示を消して次のフレームを画像に書かせる要求は、D-EDT-16 の `CaptureFrame{viewId, path, editorOverlay}` を使う（21 に書いてある）。
+3. File メニューと終了時の確認: Unity と同じく、New Scene、Open Scene、Save、Save As を置き、名前の無いシーンの Save は保存先を聞く。終了時の確認は Save、Don't Save、Cancel の 3 つ。
+- 並びの問題（D-PH-16）: この要件をランタイム画像の Scene View 表示（FR-SV-01）のあとに移したので、`CaptureFrame{viewId, …}` はそのビューを指せる。
