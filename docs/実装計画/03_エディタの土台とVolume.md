@@ -23,7 +23,7 @@
 | メニュー・ツールバー・ステータスバー | FR-EDT-05 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-05.md) RunTests Debug は RESULT: PASS だが、S-01 の並びとアイコンの字形の目視（スクリーンショット）は未検証。 | 実装済み・未検証 |
 | Unity 風ダークテーマ | FR-EDT-06 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-06.md) 受け入れ条件 1〜3 は PASS（RunTests の FAIL は既知の FrameResourcesTests.cpp(107) の 2 件のみ）。日本語フォントのスクリーンショットは未確認。 | 検証済み |
 | 親子関係と Transform システム | FR-ECS-02 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-02.md) RESULT: FAIL（既知の FrameResourcesTests.cpp(107) の 2 件のみ。ほかは PASS）。受け入れ条件 1 は PASS。 | 実装済み・未検証 |
-| システムの自己登録と毎フレーム実行 | FR-ECS-03 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-03.md) | 未着手 |
+| システムの自己登録と毎フレーム実行 | FR-ECS-03 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-03.md) RESULT は FR-RHI-03 の既知のメモリ増加 CHECK 2 件のみ FAIL、ほかは PASS（doctest 254/256）。 | 検証済み |
 | エディタ側のデータ保持 | FR-ECS-06 | [20_ECS](../仕様書/基盤/20_ECS.md) | シーンのファイルは Unity と同じ YAML（D-ENG-59）。コンポーネントの fileID に要る C# の hash64 もここで作る（D-PH-17）。[作業の計画](03_エディタの土台とVolume/FR-ECS-06.md) | 未着手 |
 | 編集結果とランタイム応答のやり取り | FR-EDT-03 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-03.md) | 未着手 |
 | 接続時の版・型情報ハッシュ照合 | FR-EDT-16 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-16.md) RESULT: PASS - L0, L1 and L2 UI automation. L2 image tests are not implemented yet。 | 検証済み |

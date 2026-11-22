@@ -99,6 +99,10 @@
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
+    <ClCompile Include="Scene\SystemScheduleTests.cpp" />
+    <ClCompile Include="Scene\SystemRunnerTests.cpp" />
+    <ClCompile Include="Scene\DummySystems.cpp" />
+    <ClCompile Include="Scene\SelfRegistrationTests.cpp" />
     <ClCompile Include="Scene\TestComponents.cpp" />
     <ClCompile Include="Scene\SceneComponentTests.cpp" />
     <ClCompile Include="Scene\SceneEntityTests.cpp" />
@@ -122,6 +126,7 @@
     <ClInclude Include="Common\TestFiles.h" />
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
+    <ClInclude Include="Scene\SystemTestHelpers.h" />
     <ClInclude Include="Common\Tolerances.h" />
   </ItemGroup>
   <ItemGroup>

@@ -5,6 +5,7 @@
 #include "Scene/LocalToWorld.h"
 #include "Scene/ComponentRegistration.h"
 #include "Scene/Scene.h"
+#include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformMath.h"
 
@@ -12,6 +13,11 @@ namespace SDEngine::Scene
 {
     // 保存と digest の対象外（Q-ECS-02）。
     SDENGINE_RUNTIME_ONLY_COMPONENT(LocalToWorld, ClassId::Script)
+
+    void TransformSystem::Update(SystemContext& context)
+    {
+        this->Update(context.scene);
+    }
 
     void TransformSystem::Update(Scene& scene)
     {
@@ -63,6 +69,9 @@ namespace SDEngine::Scene
             }
         }
     }
+
+    // 停止中の編集も画面に出すので、Always（D-ECS-09）。
+    SDENGINE_SYSTEM(TransformSystem, FrameTiming::Simulation, .run_mode = SystemRunMode::Always)
 
     void UpdateTransforms(Scene& scene)
     {

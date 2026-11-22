@@ -1,0 +1,91 @@
+#pragma once
+
+#include <concepts>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "Core/FrameTiming.h"
+#include "Core/Reflection/Reflect.h"
+#include "Scene/System.h"
+
+namespace SDEngine::Scene
+{
+    // 停止中（編集中）に動くかどうか（D-ECS-09）。
+    enum class SystemRunMode : uint8_t
+    {
+        Always,
+        PlayingOnly,
+    };
+
+    // 登録の付加情報。SDENGINE_SYSTEM の末尾に指定子で書く（.after = {"TransformSystem"}）。
+    struct SystemOptions
+    {
+        std::vector<std::string> before;
+        std::vector<std::string> after;
+        SystemRunMode run_mode = SystemRunMode::PlayingOnly;
+    };
+
+    struct SystemDesc
+    {
+        std::string name;
+        FrameTiming timing = FrameTiming::Simulation;
+        std::vector<std::string> before;
+        std::vector<std::string> after;
+        SystemRunMode run_mode = SystemRunMode::PlayingOnly;
+        std::function<std::unique_ptr<ISystem>()> factory;
+    };
+
+    // 自己登録されたシステムの表。登録は静的初期化のあいだ（単一スレッド）だけに行う。
+    // 並びは登録の順（翻訳単位の順で決まる）なので、実行順には使わない。順番は BuildSchedule が決める。
+    class SystemRegistry
+    {
+      public:
+        [[nodiscard]] static SystemRegistry& Get();
+
+        // 同じ名前を 2 回登録するのはバグとして止める。
+        void Register(SystemDesc desc);
+
+        [[nodiscard]] std::span<const SystemDesc> GetSystems() const;
+
+        [[nodiscard]] std::optional<std::reference_wrapper<const SystemDesc>> Find(std::string_view name) const;
+
+      private:
+        SystemRegistry() = default;
+
+        std::vector<SystemDesc> systems;
+    };
+
+    template <typename T>
+        requires std::derived_from<T, ISystem> && std::default_initializable<T>
+    class SystemRegistration
+    {
+      public:
+        SystemRegistration(std::string_view name, FrameTiming timing, SystemOptions options)
+        {
+            SystemDesc desc;
+            desc.name = std::string(name);
+            desc.timing = timing;
+            desc.before = std::move(options.before);
+            desc.after = std::move(options.after);
+            desc.run_mode = options.run_mode;
+            desc.factory = []() -> std::unique_ptr<ISystem> { return std::make_unique<T>(); };
+            SystemRegistry::Get().Register(std::move(desc));
+        }
+    };
+}
+
+// システムを自己登録する（D-ENV-09）。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
+// 末尾に .before、.after（システム名の並び）と .run_mode を指定子で書ける。既定の run_mode は PlayingOnly（D-ECS-09）。
+// Scene.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:Scene.lib で残す（D-PH-15）。
+#define SDENGINE_SYSTEM(Type, timing, ...)                                                                             \
+    namespace                                                                                                          \
+    {                                                                                                                  \
+        [[maybe_unused]] const ::SDEngine::Scene::SystemRegistration<Type> SDENGINE_DETAIL_CONCAT(                     \
+            sd_system_registration_, __COUNTER__)(#Type, timing, ::SDEngine::Scene::SystemOptions{__VA_ARGS__});       \
+    }

@@ -43,6 +43,9 @@
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
+    <ClCompile Include="SystemRegistry.cpp" />
+    <ClCompile Include="SystemRunner.cpp" />
+    <ClCompile Include="SystemSchedule.cpp" />
     <ClCompile Include="TransformSystem.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Component.h" />
@@ -55,6 +58,10 @@
     <ClInclude Include="SceneError.h" />
     <ClInclude Include="Transform.h" />
     <ClInclude Include="TransformMath.h" />
+    <ClInclude Include="System.h" />
+    <ClInclude Include="SystemRegistry.h" />
+    <ClInclude Include="SystemRunner.h" />
+    <ClInclude Include="SystemSchedule.h" />
     <ClInclude Include="TransformSystem.h" />
   </ItemGroup>
   <ItemGroup>

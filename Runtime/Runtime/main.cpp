@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -36,6 +37,10 @@
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/ShaderHotReload.h"
+#include "Scene/Scene.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemRunner.h"
+#include "Scene/SystemSchedule.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
@@ -172,6 +177,23 @@ namespace
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
     }
 
+    void LogExecutionOrder(const SDEngine::Scene::SystemRunner& runner)
+    {
+        constexpr std::array<std::string_view, SDEngine::FRAME_TIMING_COUNT> STAGE_NAMES = {
+            "Initialization", "Simulation", "Presentation"};
+        const auto order = runner.GetExecutionOrder();
+        for (const auto& [stage, names] : std::views::enumerate(order))
+        {
+            std::string joined;
+            for (const std::string& name : names)
+            {
+                joined += joined.empty() ? name : " -> " + name;
+            }
+            SDEngine::LogInfo(std::format("システムの順番 {}: {}", STAGE_NAMES[static_cast<uint32_t>(stage)],
+                                          joined.empty() ? "(なし)" : joined));
+        }
+    }
+
     int32_t Run(const SDEngine::CommandLineOptions& options)
     {
         if (!options.emit_protocol_directory.empty())
@@ -182,6 +204,18 @@ namespace
         {
             return RunHeadless(options);
         }
+
+        // システムの順番は起動時に決める。循環や指定先の誤りは、ここで止める（D-ENV-09、20_ECS §3.2）。
+        const auto schedule = SDEngine::Scene::BuildSchedule(SDEngine::Scene::SystemRegistry::Get().GetSystems());
+        if (!schedule)
+        {
+            SDEngine::LogError(std::format("システムの順番を決められない: {}", schedule.error().message));
+            return 1;
+        }
+        SDEngine::Scene::SystemRunner system_runner(*schedule);
+        LogExecutionOrder(system_runner);
+        // エディタとの同期（FR-EDT-14 以降）が Scene を持ち替えるまでは、起動時に作った空の Scene を回す。
+        SDEngine::Scene::Scene scene;
 
         // エディタにつなぐのは D3D12 の初期化より前（初期化が長くても、エディタは接続だけは確かめられるように）。
         // 接続の失敗の再試行と Hello 以降の手順は FR-EDT-13。
@@ -195,8 +229,8 @@ namespace
                 return 1;
             }
             editor = std::move(*connected);
-            SDEngine::LogInfo(std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host,
-                                          options.editor_endpoint->port));
+            SDEngine::LogInfo(
+                std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
         }
 
         auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -305,12 +339,12 @@ namespace
                     break;
                 }
             }
-            // システムはまだ無いので、段階の続きを再開するだけ。シェーダの差し替えも、ここで行われる（D-ENG-55）。
+            // 段階の続きの再開と、システムの実行は SystemRunner
+            // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。
             scheduler.BeginFrame();
             (*hot_reload)->Update();
-            scheduler.RunTiming(SDEngine::FrameTiming::Initialization);
-            scheduler.RunTiming(SDEngine::FrameTiming::Simulation);
-            scheduler.RunTiming(SDEngine::FrameTiming::Presentation);
+            // 再生の状態は FR-TIME-02 でつなぐ。それまでは常に再生中として回す。
+            system_runner.Run(scene, true);
 
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
             auto recorded = (*frames)->BeginFrame();
