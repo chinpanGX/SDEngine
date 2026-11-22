@@ -15,6 +15,8 @@ namespace SDEngine::RenderHardwareInterface
     struct ShaderBinary
     {
         std::vector<uint8_t> bytes;
+        // #include で読んだファイルの絶対パス（UTF-8）。変わったときにこのシェーダを作り直すため（FR-RHI-05）。
+        std::vector<std::string> dependencies;
     };
     struct ShaderError
     {
@@ -22,12 +24,16 @@ namespace SDEngine::RenderHardwareInterface
         HRESULT hr;
     };
     [[nodiscard]] Result<std::filesystem::path> GetShaderDirectory();
+    // D3D12 のデバイスに触らないので、ワーカーから呼んでよい（D-ENG-53）。
+    // 呼ぶたびに DXC のインスタンスを作るので、複数のワーカーで同時に呼んでもよい。
     class ShaderCompiler
     {
       public:
         [[nodiscard]] Result<ShaderBinary, ShaderError> Compile(const std::filesystem::path& path,
                                                                 std::string_view entry_point, ShaderStage stage);
+        // source_path は、エラーの文に出すファイル名と、#include を探す場所に使う。空なら探さない。
         [[nodiscard]] Result<ShaderBinary, ShaderError> CompileSource(std::string_view source,
-                                                                      std::string_view entry_point, ShaderStage stage);
+                                                                      std::string_view entry_point, ShaderStage stage,
+                                                                      const std::filesystem::path& source_path = {});
     };
 }

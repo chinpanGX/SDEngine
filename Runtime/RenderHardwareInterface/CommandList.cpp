@@ -55,6 +55,16 @@ namespace SDEngine::RenderHardwareInterface
         return {};
     }
 
+    Result<void> CommandList::Begin(ID3D12CommandAllocator& external_allocator)
+    {
+        const HRESULT hr = this->list->Reset(&external_allocator, nullptr);
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        return {};
+    }
+
     Result<void> CommandList::End()
     {
         const HRESULT hr = this->list->Close();
