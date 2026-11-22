@@ -33,6 +33,10 @@ namespace SDEngine::Scene
             info.runtime_only = runtime_only;
             info.class_id = static_cast<int32_t>(class_id);
             info.fields = std::move(fields);
+            info.default_to_json = [name = std::string(type_name)]() {
+                const T component{};
+                return FindInfo(name).ToJson(&component);
+            };
             TypeRegistry::Get().RegisterComponent(std::move(info));
             ComponentRegistry::Get().Register(ComponentOps(std::string(type_name), MakeTable(std::string(type_name))));
         }

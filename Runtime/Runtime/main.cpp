@@ -1,7 +1,9 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
@@ -12,8 +14,10 @@
 
 #include "Core/Assert.h"
 #include "Core/Log.h"
+#include "Core/Reflection/SchemaWriter.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
+#include "EditorLink/Protocol/ProtocolWriter.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Device.h"
@@ -33,6 +37,8 @@ namespace
         // 0 は、ウィンドウが閉じられるまで描き続ける。
         uint32_t frame_count = 0;
         bool debug_layer = false;
+        // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
+        std::string emit_protocol_directory;
     };
 
     std::optional<Options> ParseOptions(std::span<char*> arguments)
@@ -56,6 +62,10 @@ namespace
                     return std::nullopt;
                 }
             }
+            else if (argument == "--emit-protocol" && index + 1 < arguments.size())
+            {
+                options.emit_protocol_directory = arguments[++index];
+            }
             else
             {
                 SDEngine::LogError(std::format("知らない引数: {}", argument));
@@ -70,8 +80,44 @@ namespace
         return std::format("0x{:08X}", static_cast<uint32_t>(hr));
     }
 
+    // バイト列をそのまま書く。テキストモードだと改行が CRLF になり、リポジトリのファイルと比べられない。
+    bool WriteBinaryFile(const std::filesystem::path& path, const std::string& content)
+    {
+        std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+        stream.write(content.data(), static_cast<std::streamsize>(content.size()));
+        stream.flush();
+        if (!stream)
+        {
+            SDEngine::LogError(std::format("ファイルを書けない: {}", path.string()));
+            return false;
+        }
+        return true;
+    }
+
+    int32_t EmitProtocol(const std::filesystem::path& directory)
+    {
+        std::error_code error;
+        std::filesystem::create_directories(directory, error);
+        if (error)
+        {
+            SDEngine::LogError(std::format("フォルダを作れない: {}（{}）", directory.string(), error.message()));
+            return 1;
+        }
+        if (!WriteBinaryFile(directory / "protocol.json", SDEngine::EditorLink::WriteProtocolJson()) ||
+            !WriteBinaryFile(directory / "schema.json", SDEngine::WriteSchemaJson()))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
     int32_t Run(const Options& options)
     {
+        if (!options.emit_protocol_directory.empty())
+        {
+            return EmitProtocol(options.emit_protocol_directory);
+        }
+
         auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
         if (!window)
         {

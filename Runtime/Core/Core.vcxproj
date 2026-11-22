@@ -43,9 +43,11 @@
     <ClCompile Include="StringConversion.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
     <ClCompile Include="Guid.cpp" />
+    <ClCompile Include="Hash64.cpp" />
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClCompile Include="Reflection\FieldJson.cpp" />
+    <ClCompile Include="Reflection\SchemaWriter.cpp" />
     <ClCompile Include="Reflection\TypeInfo.cpp" />
     <ClCompile Include="Reflection\TypeRegistry.cpp" />
     <ClInclude Include="pch.h" />
@@ -53,6 +55,7 @@
     <ClInclude Include="Assert.h" />
     <ClInclude Include="FatalError.h" />
     <ClInclude Include="Guid.h" />
+    <ClInclude Include="Hash64.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />
@@ -65,6 +68,7 @@
     <ClInclude Include="Reflection\FieldJson.h" />
     <ClInclude Include="Reflection\FieldName.h" />
     <ClInclude Include="Reflection\Reflect.h" />
+    <ClInclude Include="Reflection\SchemaWriter.h" />
     <ClInclude Include="Reflection\TypeInfo.h" />
     <ClInclude Include="Reflection\TypeRegistry.h" />
     <ClInclude Include="Reflection\ValueTypes.h" />

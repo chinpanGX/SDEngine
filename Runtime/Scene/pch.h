@@ -5,3 +5,4 @@
 #include "Core/StandardHeaders.h"
 
 #include <entt/entt.hpp>
+#include <nlohmann/json.hpp>

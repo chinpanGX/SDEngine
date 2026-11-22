@@ -48,7 +48,7 @@
   <ItemDefinitionGroup>
     <Link>
       <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
-      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -57,6 +57,7 @@
     <ClCompile Include="ExternalLibraries.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
+    <ClCompile Include="Common\TestFiles.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -64,11 +65,15 @@
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\GuidTests.cpp" />
+    <ClCompile Include="Core\Hash64Tests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
     <ClCompile Include="Core\FieldNameTests.cpp" />
+    <ClCompile Include="Core\SchemaWriterTests.cpp" />
     <ClCompile Include="Core\TypeRegistryTests.cpp" />
+    <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
+    <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
     <ClCompile Include="Scene\TestComponents.cpp" />
     <ClCompile Include="Scene\SceneComponentTests.cpp" />
@@ -79,6 +84,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Common\TestFiles.h" />
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
   </ItemGroup>
@@ -89,6 +95,7 @@
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\EditorLink\EditorLink.vcxproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

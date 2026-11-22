@@ -13,5 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Editor\Editor.Core\Editor.Core.csproj" />
+    <!-- 生成の結果を確かめるテストが、生成の処理を呼ぶ（D-EDT-20） -->
+    <ProjectReference Include="..\..\Tools\ProtocolGen\ProtocolGen.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- protocol.json から、メッセージの C# の型を書く生成ツール（FR-EDT-02。D-ENG-52、D-EDT-20）。Tools/sd.ps1 protocol が呼ぶ -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SDEngine.Tools.ProtocolGen</RootNamespace>
+  </PropertyGroup>
+</Project>

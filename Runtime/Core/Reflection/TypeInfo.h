@@ -156,6 +156,8 @@ namespace SDEngine
         // 現行の版（D-ENG-59 (E)。1 から始まる整数）。
         int32_t serialized_version = 1;
         std::vector<FieldInfo> fields;
+        // T{} を ToJson した値。型情報の既定値が、C++ のフィールドの初期値と一致することを確かめるテストが使う。
+        std::function<nlohmann::json()> default_to_json;
 
         [[nodiscard]] std::optional<std::reference_wrapper<const FieldInfo>> FindField(std::string_view name) const;
 
