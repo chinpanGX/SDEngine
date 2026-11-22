@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using SDEngine.Editor.Core.Connection;
 
 namespace SDEngine.Editor.Core.Protocol;
 
@@ -16,6 +17,8 @@ public enum SendResult
 /// 送受信は通信専用のスレッドで行い、受けたメッセージとイベントは、作ったときの <see cref="SynchronizationContext"/>
 /// （UI スレッド）に戻して渡す（Q-EDT-03）。<c>Editor.Core</c> は WPF の <c>Dispatcher</c> を直接使わない。
 /// 2 本目の接続は、<c>HelloReject</c> を送らずに閉じる（D-EDT-16）。
+/// <see cref="HandshakeValidator"/> を渡したときは、接続の最初の <c>Hello</c> を照合し、
+/// 合えば <c>HelloAck</c> を返し、合わなければ <c>HelloReject</c> を送って閉じる（FR-EDT-16）。
 /// </summary>
 public sealed class RuntimeListener : IDisposable
 {
@@ -25,7 +28,9 @@ public sealed class RuntimeListener : IDisposable
 
     private readonly TcpListener _listener;
     private readonly SynchronizationContext? _context;
+    private readonly HandshakeValidator? _handshake;
     private readonly Lock _gate = new();
+    private readonly Lock _handshakeGate = new();
     private Thread? _acceptThread;
     private Connection? _active;
     private bool _disposed;
@@ -33,8 +38,10 @@ public sealed class RuntimeListener : IDisposable
     /// <param name="port">0 なら OS が空いているポートを割り当てる。</param>
     /// <param name="context">イベントを戻す先。null のときは、作ったスレッドの <see cref="SynchronizationContext.Current"/>。
     /// それも無ければ、通信のスレッドでそのまま呼ぶ。</param>
-    public RuntimeListener(int port = 0, SynchronizationContext? context = null)
+    /// <param name="handshake">接続の最初の <c>Hello</c> を照合するもの。null のときは照合しない。</param>
+    public RuntimeListener(int port = 0, SynchronizationContext? context = null, HandshakeValidator? handshake = null)
     {
+        _handshake = handshake;
         _context = context ?? SynchronizationContext.Current;
         _listener = new TcpListener(IPAddress.Loopback, port);
     }
@@ -62,6 +69,12 @@ public sealed class RuntimeListener : IDisposable
 
     /// <summary>フレームやメッセージが壊れて、接続を閉じたとき。引数は理由。</summary>
     public event Action<string>? ProtocolError;
+
+    /// <summary>
+    /// <c>Hello</c> が合わずに断ったとき（<c>HelloReject</c> を送って、接続を閉じる）。引数は code と、利用者に見せる説明。
+    /// 理由の表示は、このイベントを受けた側が行う（FR-EDT-13、FR-EDT-15）。
+    /// </summary>
+    public event Action<HelloRejectCode, string>? HandshakeRejected;
 
     public void Start()
     {
@@ -166,6 +179,8 @@ public sealed class RuntimeListener : IDisposable
         private readonly BlockingCollection<byte[]> _sendQueue = new(MaxSendQueueMessages);
         private long _pendingBytes;
         private int _closed;
+        private int _closing;
+        private bool _helloSeen;
 
         public Connection(RuntimeListener owner, TcpClient client)
         {
@@ -181,7 +196,7 @@ public sealed class RuntimeListener : IDisposable
 
         public SendResult Enqueue(byte[] frame)
         {
-            if (Volatile.Read(ref _closed) != 0)
+            if (Volatile.Read(ref _closed) != 0 || Volatile.Read(ref _closing) != 0)
             {
                 return SendResult.NotConnected;
             }
@@ -204,6 +219,53 @@ public sealed class RuntimeListener : IDisposable
             _client.Close();
         }
 
+        /// <summary>キューに入れた分を送り終えてから閉じる（<c>HelloReject</c> を相手に届けるため）。</summary>
+        private void CloseAfterFlush()
+        {
+            Volatile.Write(ref _closing, 1);
+            _sendQueue.CompleteAdding();
+        }
+
+        // 最初のメッセージを照合する。続けてよいときだけ true。
+        private bool Handshake(Envelope envelope)
+        {
+            var validator = _owner._handshake;
+            if (validator is null || _helloSeen)
+            {
+                return true;
+            }
+            _helloSeen = true;
+
+            HandshakeResult result;
+            if (envelope.Type != Hello.MessageType)
+            {
+                // 最初が Hello でない相手は、プロトコルが違う。
+                result = HandshakeResult.ProtocolMismatch;
+            }
+            else
+            {
+                var hello = envelope.ReadBody<Hello>();
+                lock (_owner._handshakeGate)
+                {
+                    result = validator.Validate(hello);
+                }
+            }
+
+            if (result == HandshakeResult.Accepted)
+            {
+                var ack = Envelope.Create(EnvelopeKind.Event, HelloAck.MessageType, new HelloAck());
+                Enqueue(FrameWriter.Encode(ack.ToJson()));
+                return true;
+            }
+
+            var reject = HandshakeValidator.ToHelloReject(result);
+            var rejectEnvelope = Envelope.Create(EnvelopeKind.Event, HelloReject.MessageType, reject);
+            Enqueue(FrameWriter.Encode(rejectEnvelope.ToJson()));
+            CloseAfterFlush();
+            _owner.Raise(() => _owner.HandshakeRejected?.Invoke(reject.Code, reject.Message));
+            return false;
+        }
+
         private void ReadLoop()
         {
             try
@@ -221,6 +283,11 @@ public sealed class RuntimeListener : IDisposable
                     foreach (var frame in reader.Feed(buffer.AsSpan(0, count)))
                     {
                         var envelope = Envelope.Parse(frame);
+                        if (!Handshake(envelope))
+                        {
+                            // 断った。HelloReject を送り終えるまで、閉じるのは書き込みのスレッドに任せる。
+                            return;
+                        }
                         _owner.Raise(() => _owner.MessageReceived?.Invoke(envelope));
                     }
                 }
@@ -236,7 +303,10 @@ public sealed class RuntimeListener : IDisposable
             }
             finally
             {
-                Close();
+                if (Volatile.Read(ref _closing) == 0)
+                {
+                    Close();
+                }
                 _owner.OnConnectionEnded(this);
             }
         }
@@ -250,6 +320,18 @@ public sealed class RuntimeListener : IDisposable
                 {
                     stream.Write(frame, 0, frame.Length);
                     Interlocked.Add(ref _pendingBytes, -frame.Length);
+                }
+                if (Volatile.Read(ref _closing) != 0)
+                {
+                    // 送り終えた。相手が読み切れるよう、送る側を畳んでから閉じる。
+                    try
+                    {
+                        _client.Client.Shutdown(SocketShutdown.Send);
+                    }
+                    catch (SocketException)
+                    {
+                    }
+                    Close();
                 }
             }
             catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException

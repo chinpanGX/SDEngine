@@ -4,9 +4,46 @@
 #include <charconv>
 
 #include "Core/Log.h"
+#include "Core/Reflection/SchemaWriter.h"
+#include "EditorLink/Protocol/ProtocolWriter.h"
 
 namespace SDEngine::EditorLink
 {
+    namespace
+    {
+        // WriteProtocolJson / WriteSchemaJson が書く文字列から、ハッシュの欄を読む。
+        std::string ReadHashField(const std::string& json_text, std::string_view key)
+        {
+            const auto document = nlohmann::json::parse(json_text);
+            return document.at(std::string(key)).get<std::string>();
+        }
+
+        std::string_view ToString(HelloRejectCode code)
+        {
+            switch (code)
+            {
+            case HelloRejectCode::ProtocolMismatch:
+                return "ProtocolMismatch";
+            case HelloRejectCode::SchemaMismatch:
+                return "SchemaMismatch";
+            case HelloRejectCode::BadSession:
+                return "BadSession";
+            }
+            return "Unknown";
+        }
+    }
+
+    Hello BuildHello(std::string_view session, int32_t pid)
+    {
+        Hello hello;
+        hello.protocol_hash = ReadHashField(WriteProtocolJson(), "protocolHash");
+        hello.schema_hash = ReadHashField(WriteSchemaJson(), "schemaHash");
+        hello.build = IS_DEBUG ? "Runtime (Debug)" : "Runtime (Release)";
+        hello.pid = pid;
+        hello.session = std::string(session);
+        return hello;
+    }
+
     std::optional<Endpoint> ParseEndpoint(std::string_view text)
     {
         const size_t separator = text.rfind(':');
@@ -60,10 +97,38 @@ namespace SDEngine::EditorLink
                 }
                 break;
             }
+            if (envelope->type == HelloReject::TYPE_NAME)
+            {
+                this->HandleHelloReject(*envelope);
+                ++handled;
+                continue;
+            }
             handler(*envelope);
             ++handled;
         }
         return handled;
+    }
+
+    void EditorSession::HandleHelloReject(const Envelope& envelope)
+    {
+        const auto reject = ReadMessage<HelloReject>(envelope);
+        if (reject)
+        {
+            LogError(std::format("[EditorLink] エディタに接続を断られた（{}）: {}", ToString(reject->code),
+                                 reject->message));
+        }
+        else
+        {
+            LogError("[EditorLink] エディタに接続を断られた（HelloReject の本文を読めない）");
+        }
+        // 断られたあとは、つなぎ直さない。後片付けをして終わるよう、main に頼む。
+        this->connection->Abort();
+        this->exit_request = HELLO_REJECT_EXIT_CODE;
+    }
+
+    std::optional<int32_t> EditorSession::GetExitRequest() const
+    {
+        return this->exit_request;
     }
 
     bool EditorSession::IsConnected() const

@@ -188,6 +188,8 @@ namespace
         }
 
         uint32_t frame = 0;
+        // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
+        std::optional<int32_t> exit_request;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
             if (editor)
@@ -196,6 +198,11 @@ namespace
                 editor->ProcessReceived([](const SDEngine::EditorLink::Envelope& envelope) {
                     SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
                 });
+                exit_request = editor->GetExitRequest();
+                if (exit_request)
+                {
+                    break;
+                }
             }
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
             auto recorded = (*commands)->Begin();
@@ -231,6 +238,10 @@ namespace
         const uint32_t warnings = (*device)->GetDebugWarningCount();
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+        if (exit_request)
+        {
+            return *exit_request;
+        }
         // Debug Layer のエラーと警告を 0 にする決まり（NFR-02）を、RunTests.bat が終了コードで確かめる。
         return errors + warnings == 0 ? 0 : 1;
     }
