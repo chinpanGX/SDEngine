@@ -14,7 +14,7 @@
 
 1. `RunTests.bat` の最初に、OS のビルド番号が 22000 以上であることと、`D3D12_FEATURE_D3D12_OPTIONS5` の `RaytracingTier` が 1.1 以上であることを確かめ、結果に出す。
 2. 満たさないときは、RT のテストを理由付きの SKIP にする。
-3. 開発機は Windows 11 Pro（Arm64。ビルドの対象は x64 で、エミュレーションで動かす）と NVIDIA RTX Spark N1X（基準機。D-ENV-13）。
+3. 開発機は Windows 11 Pro（Arm64。ビルドの対象も Arm64。D-ENV-14）と NVIDIA RTX Spark N1X（基準機。D-ENV-13）。
 
 ### 作るファイルとクラス（名前と役割だけ）
 

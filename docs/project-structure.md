@@ -166,9 +166,9 @@ flowchart TD
 | まとめてビルドとテスト | `Tests\RunTests.bat [Debug または Release]` | 内部でプロジェクトごとにビルドする。結果は `Build/test-results.txt` |
 | よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する（Developer PowerShell でなくてもよい）。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る |
 | ビルドしてエディタを起動 | `Tools\RunEditor.bat [Debug または Release] [nobuild]` | NuGet の復元、Runtime.exe と Editor.exe のビルドのあと、Editor.exe を起動する。テストは実行しない。`nobuild` を付けると、ビルドせずに起動する |
-| C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvars64.bat` のあと） | |
+| C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=ARM64`（`vcvarsarm64.bat` のあと。D-ENV-14） | |
 | C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
-| ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=x64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
+| ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=ARM64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
 
 - **RunTests.bat はソリューション全体ではなくプロジェクトごとにビルドする。** Visual Studio のワークロードに依存せず、AI が確実にビルドできるようにするため。
 - 全体のビルドと Visual Studio での編集には、ワークロードが要る（入れ方は [開発環境.md](開発環境.md) の §3）。
