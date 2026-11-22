@@ -19,6 +19,8 @@ namespace SDEngine::RenderHardwareInterface
 
     // フレーム・イン・フライト（D-ENG-09）。BeginFrame と EndFrame の組で 1 フレームを記録して実行する。
     // 記録はシングルスレッド。Device より先に壊す。
+    // 壊すとき、最後に出した信号まで GPU を待ってから、アロケータとリングを壊す（待ちの失敗はログに書いて続ける）。
+    // 記録の途中（BeginFrame のあとで EndFrame がない）で壊すと、コマンドリストは閉じるだけで実行しない。
     class FrameResources
     {
       public:

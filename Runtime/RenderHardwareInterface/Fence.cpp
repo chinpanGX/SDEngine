@@ -51,7 +51,10 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
-        WaitForSingleObject(this->event, INFINITE);
+        if (WaitForSingleObject(this->event, INFINITE) != WAIT_OBJECT_0)
+        {
+            return std::unexpected(HRESULT_FROM_WIN32(GetLastError()));
+        }
         return {};
     }
 
