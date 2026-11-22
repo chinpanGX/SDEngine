@@ -57,7 +57,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[40_検証](../../仕
 1. `CompareImages` のテスト（下の 1、GPU を使わない）を書いて失敗を確かめてから作る。
 2. `LoadImagePng` と `ImageManifest` を作る。PNG の書き込みと読み込みの往復、マニフェストの読み書きをテストで確かめる（下の 2）。
 3. `CommandLine` と `TestScenes` を作り、`Runtime.exe --scene test_triangle --frames 1 --capture Build/<一時の PNG>` で PNG が書かれることを確かめる。
-4. `--compare` を作る。`Runtime.exe --scene test_triangle --frames 1 --compare Tests/Images/test_triangle.png --debug-layer --gpu-validation` を 1 回回し、FR-RHI-02 が書いた候補と比べて終了コード 0 になること、マニフェストが作られて `test_triangle` の項目が入ることを確かめる（受け入れ条件 1）。候補を `Build/` に写して 1 画素だけ大きく変えた PNG で終了コード 1、マニフェストの GPU 名を試験用に変えて終了コード 3 になることも確かめ、元に戻す。
+4. `--compare` を作る。`Runtime.exe --scene test_triangle --frames 1 --compare Tests/Images/test_triangle.png --debug-layer --gpu-validation` を 1 回回し、FR-RHI-02 が書いた候補と比べて終了コード 0 になること、マニフェストが作られて `test_triangle` の項目が入ることを確かめる（受け入れ条件 1）。候補を `Build/` に写して 1 画素だけ大きく変えた PNG で終了コード 1、マニフェストの GPU 名を試験用に変えて終了コード 4（GOLDEN-STALE。D-ENG-57）になることも確かめ、元に戻す。
 5. （FR-TST-05 の作業）`Tests/tolerances.json`、`Tolerances.h/.cpp`、ハッシュの検査（下の 3）を作り、FR-RHI-01 と FR-RHI-02 のテストの直書きの許容値を移す。[40_検証](../../仕様書/品質/40_検証.md) §3.9 に最初の行（対象「tolerances.json を作った」、理由「FR-TST-05」、ハッシュ）を足し、docs の検査（[wiki](../../rules/wiki.md)）を回す。
 6. （FR-TST-04 の作業）マニフェストの検査（下の 4）を作る。
 7. `RunTests.bat` の L2 を作り、L2 の行の「not implemented yet」を消す。
