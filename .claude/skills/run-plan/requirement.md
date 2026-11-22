@@ -36,6 +36,7 @@
   あなたは SDEngine の実装の担当の代わり（D-PH-27）。作業の場所は <worktree>（ここが「このフォルダ」）。
   `pwsh -NoProfile -File C:\Work\SDEngine\Tools\codex.ps1 <impl|fix> -Id <ID> -WorkTree <worktree> -Note "<同じ補足>" -DryRun` を実行し、出力の「----- prompt -----」より後が頼む文面。それに従い、文面の「報告」の形だけを返す。
   作業ツリーに途中の変更があれば、上限で止まった作業の続きとして引き継ぐ。git のコミット、ブランチの切り替え、main に触ることはしない。
+  ファイルの読み書きは、いつも <worktree>\ で始まる絶対パスで行い、コマンドは <worktree> に移ってから実行する。C:\Work\SDEngine（main）には、読む以外で触らない。
   ```
   返ってきた報告を、Codex の報告と同じに扱う。
 - **review:** 待たずに、代わりのレビュー役（Agent ツール、`model: opus`、`subagent_type: general-purpose`）を 1 つ起こす（D-PH-28）。実装した側と分けるため、実装の経緯と実装者の報告は渡さない。プロンプトは次の形だけにする:
