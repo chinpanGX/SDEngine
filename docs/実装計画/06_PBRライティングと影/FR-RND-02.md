@@ -4,45 +4,119 @@
 |---|---|
 | まとまり | [06 PBRライティングと影](../06_PBRライティングと影.md) |
 | 仕様書 | [12_描画](../../仕様書/描画/12_描画.md) |
-| 詳しさ | 骨組み（D-PH-13） |
+| 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、D-PP-06（PBR Neutral の前倒し）、D-CNV-04（物理単位 ＋ EV100 ＋ プリエクスポージャ）、D-ENG-52（シェーダの置き場所）、[coding-style](../../rules/coding-style.md) から作った。着手するときに詳細に書き足す。
+仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) の S-03 の注（Camera の絞り・シャッター速度・ISO）、D-PP-06（PBR Neutral の前倒し）、D-CNV-04（物理単位 ＋ EV100 ＋ プリエクスポージャ）、D-TST-04、D-TST-11、D-TST-12、D-ENG-52（シェーダの置き場所）、[coding-style](../../rules/coding-style.md) から作った。Camera のコンポーネントの名前は「基本コンポーネントの Inspector 表示」（FR-INS-05）の作業の計画に合わせた。
 
 ### 受け入れ条件（仕様書のまま）
 
 確定: PBR Neutral が公式サンプル実装と一致する（≤ 2/255。D-TST-04）。EV100 から露出係数を求める CPU の式と、GPU から読み戻した値が、相対誤差 ≤ 1e-5 で一致する（float の同じ式なので値を絞れる）
 
-### 作るファイルとクラス（名前と役割だけ）
+### 作るファイルとクラス
 
-| ライブラリ | ファイル | クラス・関数 | 役割 |
+| ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Scene | `Scene/Components/Camera.h`（足す） | `SDEngine::Scene::Camera` | 物理カメラの値（絞り N、シャッター速度 t [s]、ISO S）を足す。Exposure のオーバーライド（FR-PP-03）ができたら、その Physical Camera モードに移す |
-| RenderPipeline | `RenderPipeline/Exposure.h/.cpp` | `SDEngine::RenderPipeline::ComputeEv100()`、`ComputeExposureFromEv100()` | EV100 = log2(N² / t × 100 / S)、露出係数 = 1 / (1.2 × 2^EV100)（HDRP と Frostbite の式）。GPU と同じ float の式にする |
-| RenderPipeline | `RenderPipeline/Passes/TonemapPass.h/.cpp` | `SDEngine::RenderPipeline::TonemapPass` | Scene Color（HDR）に固定露出を掛け、PBR Neutral で出力の形式に変える暫定のパス。露出はこのパスで掛け、プリエクスポージャは FR-PP-03 で入れる。「PP パイプラインの骨格と基本トーンマップ」（FR-PP-01）ができたら、その Tonemapping に置き換える（D-PP-06） |
-| シェーダ | `Runtime/Shaders/PbrNeutral.hlsli` | `PbrNeutralToneMapping` | Khronos PBR Neutral。FR-PP-01 の Tonemapping でも同じ関数を使う |
-| シェーダ | `Runtime/Shaders/Tonemap.hlsl` | `VSMain`、`PSMain` | 露出と PBR Neutral を掛けるフルスクリーンのパス |
-| シェーダ | `Runtime/Shaders/ExposureReadback.hlsl` | `CSMain` | GPU で求めた露出係数をバッファに書き、読み戻すテスト用のシェーダ |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/PbrNeutralTests.cpp` | — | KhronosGroup/ToneMapping のサンプルの式を CPU に写した参照と、GPU の出力（入力の色の並びを描いて読み戻す）を比べる。写した元の取得日とコミットをコメントに書く |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/ExposureTests.cpp` | — | EV100 の値の並びで、CPU の式と GPU から読み戻した値を比べる |
+| Scene | `Scene/Camera.h`（足す） | `SDEngine::Scene::Camera` | FR-INS-05 で作った Camera に、絞り N、シャッター速度 t [s]、ISO S の 3 つのフィールドを足す。型情報の名前は Unity の Physical Camera のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)。「実装で確かめること」）。既定値は「確認したいこと」の 1。Exposure のオーバーライド（FR-PP-03）ができたら、その Physical Camera モードに移す |
+| RenderPipeline | `RenderPipeline/RenderScene.h`（足す） | `RenderCamera::aperture`、`shutter_speed`、`iso` | `RenderExtractSystem`（FR-ECS-04）が Camera から写す |
+| RenderPipeline | `RenderPipeline/Exposure.h/.cpp` | `SDEngine::RenderPipeline::ComputeEv100(aperture, shutter_speed, iso)`、`ComputeExposureFromEv100(ev100)` | EV100 = log2(N² / t × 100 / S)、露出係数 = 1 / (1.2 × 2^EV100)（HDRP と Frostbite の式）。`float` で、HLSL と同じ順で計算する |
+| RenderPipeline | `RenderPipeline/Passes/TonemapPass.h/.cpp` | `SDEngine::RenderPipeline::AddTonemapPass()` | パス表（D-RND-01）の 15「Post Process」の位置に置く暫定のパス。Scene Color（HDR）に固定露出を掛け、PBR Neutral で変換して出力（`R8G8B8A8_UNORM_SRGB` の描画先）に書く。露出はこのパスで掛け、プリエクスポージャは FR-PP-03 で入れる。「PP パイプラインの骨格と基本トーンマップ」（FR-PP-01）ができたら、その Tonemapping に置き換える（D-PP-06） |
+| RenderPipeline | `RenderPipeline/DeferredRenderer.cpp`（足す） | — | Deferred Lighting のあとに `AddTonemapPass` を登録する |
+| RenderHardwareInterface | `RenderHardwareInterface/PipelineState.h/.cpp`（足す） | `SDEngine::RenderHardwareInterface::ComputePipelineState` | コンピュートの PSO。ルートシグネチャはグラフィックスと同じグローバル bindless のもの（D-ENG-03）。`PipelineCache`（FR-RHI-05）に載せる |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `SetComputePipeline()`、`SetComputeRootConstants()`、`Dispatch(x, y, z)`、`CopyBufferToReadback()` | コンピュートの実行と、バッファの読み戻し（FR-RHI-01 の `ReadbackBuffer` をバッファにも使えるようにする） |
+| RenderHardwareInterface | `RenderHardwareInterface/Buffer.h/.cpp`（足す） | `BufferDesc::allow_unordered_access`、`GetUavIndex()` | UAV を作り、bindless の番号を返す（FR-RHI-04 の SRV と同じ形） |
+| シェーダ | `Runtime/Shaders/PbrNeutral.hlsli` | `PbrNeutralToneMapping(float3 color)` | Khronos PBR Neutral。FR-PP-01 の Tonemapping でも同じ関数を使う。写した元（KhronosGroup/ToneMapping）の取得日とコミットをコメントに書く |
+| シェーダ | `Runtime/Shaders/Exposure.hlsli` | `ComputeEv100`、`ComputeExposureFromEv100` | CPU と同じ式 |
+| シェーダ | `Runtime/Shaders/Tonemap.hlsl` | `VSMain`、`PSMain` | `SV_VertexID` のフルスクリーンの三角形で、露出と PBR Neutral を掛ける |
+| シェーダ | `Runtime/Shaders/ToneMapTest.hlsl` | `CSMain` | テスト用。入力の色の並び（構造化バッファ）を `PbrNeutralToneMapping` で変えて書く |
+| シェーダ | `Runtime/Shaders/ExposureReadback.hlsl` | `CSMain` | テスト用。(N, t, S) の並びから GPU で露出係数を求めてバッファに書く |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/PbrNeutralReference.h/.cpp` | `SDEngine::Tests::PbrNeutralReference(Float3)` | KhronosGroup/ToneMapping のサンプルの式を CPU に写した参照。写した元の取得日とコミットをコメントに書く |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/PbrNeutralTests.cpp` | — | 受け入れ条件 1 |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/ExposureTests.cpp` | — | 受け入れ条件 2 と、CPU の式の既知の値 |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
-- パスはパス表（D-RND-01）の 15「Post Process」の位置に置く。FR-RND-01 の `DeferredRenderer` が登録する。
-- Camera に足す 3 つの値は、基本コンポーネントの Inspector 表示（FR-INS-05）の Camera の行にも出す。
+- Camera に足す 3 つの値は、基本コンポーネントの Inspector 表示（FR-INS-05）の Camera の行にも出る（型情報からの自動表示）。並びは S-03 の注のとおり、FR-INS-05 の UI テストの期待に足す。
+- 受け入れ条件 1 の比較は、8bit に丸める前の値で行う（≤ 2/255 は `float` の差で判定する）。
+
+### 手順
+
+1. `Exposure.h/.cpp` を作る。CPU の既知の値のテストを先に書く（下の 1）。
+2. RenderHardwareInterface に `ComputePipelineState`、`Dispatch`、バッファの UAV と読み戻しを足す（このまとまりで最初にコンピュートを使う要件。クラスタードライト（FR-RND-03）が広げる）。
+3. `ExposureReadback.hlsl` と `ExposureTests` の GPU の比較を通す（下の 2）。
+4. `PbrNeutralReference` を写し、`PbrNeutral.hlsli`、`ToneMapTest.hlsl`、`PbrNeutralTests` を通す（下の 3）。
+5. `Scene::Camera` に 3 つのフィールドを足し、型情報（`schema.json`）と C# の生成物を作り直す。`RenderCamera` に写す。FR-INS-05 の UI テストの期待に 3 行を足す。
+6. `TonemapPass` と `Tonemap.hlsl` を作り、`DeferredRenderer` に登録する。
+7. 前のテストシーンの候補画像が変わるので、D-TST-12 のとおりに扱う（下の動作検証の表）。
+
+### テストコード
+
+```cpp
+// Tests/Runtime.Tests/RenderPipeline/ExposureTests.cpp
+TEST_CASE("EV100 and exposure follow the HDRP formula for known values")
+{
+    using namespace SDEngine::RenderPipeline;
+    CHECK(ComputeEv100(16.0f, 0.01f, 100.0f) == doctest::Approx(std::log2(16.0f * 16.0f / 0.01f)));
+    CHECK(ComputeExposureFromEv100(0.0f) == doctest::Approx(1.0f / 1.2f));
+}
+
+TEST_CASE("exposure from EV100 on the GPU matches the CPU within relative 1e-5")  // 受け入れ条件 2
+{
+    GpuTestContext gpu({.enable_gpu_based_validation = true});
+    const std::vector<PhysicalCameraValues> inputs = MakeExposureSweep();  // N 1.4〜22、t 1/8000〜1 s、ISO 50〜6400 の格子
+    const std::vector<float> gpu_values = RunComputeAndReadBack<float>(gpu, "ExposureReadback.hlsl", inputs);
+    float max_relative_error = 0.0f;
+    for (const auto& [input, gpu_value] : std::views::zip(inputs, gpu_values))
+    {
+        const float cpu_value = ComputeExposureFromEv100(ComputeEv100(input.aperture, input.shutter_speed, input.iso));
+        max_relative_error = std::max(max_relative_error, std::abs(gpu_value - cpu_value) / cpu_value);
+    }
+    LogInfo("exposure max relative error: {:e}", max_relative_error);
+    CHECK(max_relative_error <= GetTolerance("exposure_ev100_gpu_cpu"));  // 1e-5
+}
+
+// Tests/Runtime.Tests/RenderPipeline/PbrNeutralTests.cpp（受け入れ条件 1）
+TEST_CASE("PBR Neutral on the GPU matches the Khronos sample within 2/255")
+{
+    GpuTestContext gpu({.enable_gpu_based_validation = true});
+    const std::vector<SDEngine::Float3> inputs = MakeHdrSweep();  // 0 から 64 まで、灰と原色と彩度の高い色
+    const std::vector<SDEngine::Float3> gpu_values = RunComputeAndReadBack<SDEngine::Float3>(gpu, "ToneMapTest.hlsl", inputs);
+    float max_error = 0.0f;
+    for (const auto& [input, gpu_value] : std::views::zip(inputs, gpu_values))
+    {
+        max_error = std::max(max_error, MaxChannelDifference(gpu_value, PbrNeutralReference(input)));
+    }
+    LogInfo("PBR Neutral max error: {}", max_error);
+    CHECK(max_error <= GetTolerance("pbr_neutral"));  // 2/255
+}
+```
+
+- `GpuTestContext` と `RunComputeAndReadBack` は `Tests/Runtime.Tests/Common/` に置き、後の要件（FR-RND-03 など）も使う。
+- 許容値は `Tests/tolerances.json`（FR-TST-05）に名前を付けて足す。
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| PBR Neutral が公式サンプル実装と一致（≤ 2/255） | 入力の HDR 値の並び（0 から白飛びまで）を GPU で変換して読み戻し、公式サンプル実装を CPU に写した値と各チャンネルで比べる（doctest の GPU のテスト。D-TST-11） | `Build/test-results.txt` の該当行と、最大誤差 |
-| EV100 の露出係数が CPU と GPU で相対誤差 ≤ 1e-5 | EV100 の値の並びで、CPU の式の値と、`ExposureReadback.hlsl` で GPU から読み戻した値を比べる（doctest の GPU のテスト。D-TST-11） | `Build/test-results.txt` の該当行と、最大の相対誤差 |
+| PBR Neutral が公式サンプル実装と一致（≤ 2/255） | `PbrNeutralTests`（doctest の GPU のテスト。D-TST-11） | `Build/test-results.txt` の該当行と、`Build/test-log.txt` の最大誤差 |
+| EV100 の露出係数が CPU と GPU で相対誤差 ≤ 1e-5 | `ExposureTests`（doctest の GPU のテスト。D-TST-11） | `Build/test-results.txt` の該当行と、`Build/test-log.txt` の最大の相対誤差 |
+| （D-TST-12）前のテストシーンの候補画像 | 扱い (2)（切れない）: 出力の変え方が変わるので、`test_furnace`、`test_sponza`、`test_primitives` など、Deferred で描くシーンの未承認の候補を作り直し、変更履歴（40_検証 §3.9）に書く | `Tests/Images/manifest.json`、40_検証 §3.9 の行 |
+| （補助）Camera の 3 つの値が Inspector に出る | FR-INS-05 の UI テスト（`BasicComponentsTests`）に足した期待 | `Build/test-results.txt` の UI 自動化の行 |
 | （共通）Debug Layer | エラーと警告が 0（NFR-02） | `Build/test-log.txt` |
 
 ### 先に要るもの
 
 - Deferred 描画の骨格（FR-RND-01）
-- C++ の単体テスト（FR-TST-02）
+- C++ の単体テスト（FR-TST-02）、許容値と golden の変更履歴（FR-TST-05 の `tolerances.json`）
 - 基本コンポーネントの Inspector 表示（FR-INS-05。Camera の行）
 
+### 実装で確かめること
+
+- KhronosGroup/ToneMapping の PBR Neutral のサンプルの式（`startCompression`、`desaturation` の定数）。写すときに取得日とコミットを記録する。
+- Camera の 3 つのフィールドの型情報の名前。D-ENG-61 (7)（Unity のシリアライズ名から `m_` を除く）に従い、Unity の Camera の Physical Camera の絞り、シャッター速度、ISO のシリアライズ名を Unity のファイルで確かめて付ける。
+- `log2` と `exp2` の GPU と CPU の差で、相対誤差 1e-5 に入るか。入らないときは、許容値を変えずに、式の順（`exp2(-ev100)` の形など）を CPU と GPU でそろえる。
+
+### 確認したいこと
+
+1. Camera に足す絞り・シャッター速度・ISO の既定値。仕様書（12_描画、25_Inspector）は項目と式だけで、既定値が無い（Unity の Physical Camera の既定は f/16、1/200 s、ISO 200 だが、決定は無い）。既定値で前のテストシーンの明るさが決まる。
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. Exposure のオーバーライド（FR-PP-03）ができるまでは、Camera コンポーネントに絞り・シャッター速度・ISO を持たせる。EV100 = log2(N² / t × 100 / S)、露出係数 = 1 / (1.2 × 2^EV100)（HDRP と Frostbite の式）。FR-PP-03 で Exposure の Physical Camera モードに移す。

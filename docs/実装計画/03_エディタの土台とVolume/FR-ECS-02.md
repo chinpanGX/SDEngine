@@ -16,7 +16,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Core | `Core/Math.h`（02 で作っていなければ、ここで要る分を作る） | `SDEngine::Float3`、`Quaternion`、`Float4x4` と変換 | DirectXMath のラッパ（02_規約 §3.1）。行ベクトル（`v * M`）、ワールド行列は `S * R * T` |
+| Core | `Core/Math.h`（02 で作っていなければ、ここで要る分を作る） | `SDEngine::Float3`、`Quaternion`、`Matrix4x4` と変換（型の名前は 02 の FR-RHI-06 の `Core/Math.h` に合わせる） | DirectXMath のラッパ（02_規約 §3.1）。行ベクトル（`v * M`）、ワールド行列は `S * R * T` |
 | Scene | `Scene/Transform.h/.cpp` | `SDEngine::Scene::Transform` | 位置、回転（クォータニオン）、拡大のローカルの値。名前は Unity と同じ（D-CNV-06）。メンバ名は `local_position`、`local_rotation`、`local_scale` で、型情報の名前は Unity のシリアライズ名から `m_` を除いた `localPosition`、`localRotation`、`localScale`（D-ENG-61 (7)）、ファイルの名前は `m_LocalPosition`、`m_LocalRotation`、`m_LocalScale`（D-ENG-59 (C)）。`SDENGINE_COMPONENT` で登録する。エディタは手書きの型付きの窓口で触る（20_ECS §3.3「手書きの窓口」） |
 | Scene | `Scene/Hierarchy.h/.cpp` | `SDEngine::Scene::Parent`、`Children` | Q-ECS-05 の形: 親を指す `Parent` と、並び順を持つ子のリスト `Children`。`runtimeOnly` として登録し、型情報（`schema.json`）には出さない（親子と並び順は命令と全体送りで運ぶ。notes C §3.3）。`Scene::SetParent(child, parent, index)` は `Result<void, SceneError>`（親子が輪になるときは `SceneError::HierarchyCycle`）。`DestroyEntity` は子孫も消す（notes C §3.3 の `DestroyEntity`） |
 | Scene | `Scene/LocalToWorld.h` | `SDEngine::Scene::LocalToWorld` | ワールド行列。ランタイム専用のコンポーネント（Q-ECS-02。`runtimeOnly`） |
@@ -28,7 +28,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[20_ECS](../../仕様
 
 ### 手順
 
-1. `Core/Math.h` が無ければ、Transform の計算に要る分（`Float3`、`Quaternion`、`Float4x4`、`ComposeWorld(scale, rotation, position)`、掛け算、逆行列は要らない）を作る。DirectXMath のヘッダは Core の `pch.h` に入れる。
+1. `Core/Math.h` が無ければ、Transform の計算に要る分（`Float3`、`Quaternion`、`Matrix4x4`、`ComposeWorld(scale, rotation, position)`、掛け算、逆行列は要らない）を作る。DirectXMath のヘッダは Core の `pch.h` に入れる。 FR-ECS-05 が `Core/Reflection/ValueTypes.h` に項目の値の型（`Vector3`、`Quaternion` など）を作っているので、`Math.h` の型と名前がぶつからないようにする（同じ名前空間に同じ名前を 2 つ作らない）。
 2. `Transform`、`Parent`、`Children`、`LocalToWorld` を作り、`SetParent` と子孫の削除のテストを先に書く（下の 1、2）。`Parent`、`Children`、`LocalToWorld` は `runtimeOnly` で登録する。
 3. `UpdateTransforms` を作り、ワールド行列のテストを通す（下の 3）。期待値は、テストの中で double で計算する（DirectXMath を使わない参照の式）。
 
