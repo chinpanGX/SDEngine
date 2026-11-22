@@ -135,3 +135,4 @@ TEST_CASE("the Agility SDK 1.620 is loaded from the D3D12 folder next to the exe
 3. Debug Layer は、Debug の構成では既定で有効、Release は `--debug-layer` を付けたときだけ有効。`RunTests.bat` は両方の構成で付ける（D-ENG-51）。
 4. テストはライブラリごとのフォルダに置く（[project-structure](../../project-structure.md)）。今の Core のテストを `Tests/Runtime.Tests/Core/` に移し、新しいテストは `Tests/Runtime.Tests/RenderHardwareInterface/` に置く。D-PH-14 で「C++ の単体テスト」（FR-TST-02）がこの要件より前になったので、移すのは FR-TST-02 の手順 1 で行い、この要件の手順 0 では済んでいることを確かめる。
 5. テストに直書きした許容値（±1/255）は、「ヘッドレス実行と画像比較 CLI」（FR-TST-01）で `Tests/tolerances.json` に移す（FR-TST-05 の決めたことの 1）。
+6. `LogTests` の 3 件（行末が `\r\n` で失敗）は、ログの出力先の標準出力と標準エラーをバイナリのモードにして、改行を LF にそろえて直す。テストの期待は変えない（D-ENG-63）。

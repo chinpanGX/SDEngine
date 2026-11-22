@@ -13,7 +13,7 @@
 
 - **コードレビューより動作検証を重視する。** 完了の根拠は、読んで正しそうなことではなく、実行した結果にする。
 - 実行していないものは「未検証」と書く（状態は 4 つ: 未着手 / 実装済み・未検証 / 検証済み / 承認済み。[40_検証](仕様書/品質/40_検証.md) §3.3）。
-- **1 つのプロンプトで、[実装計画](実装計画/README.md) の最後まで進める**（D-PH-09）。途中で人の返事を待たない。
+- **1 つのプロンプトで、[実装計画](実装計画/README.md) の最後まで進める**（D-PH-09）。途中で人の返事を待たない。 手順は、スキル `/run-plan`（`.claude/skills/run-plan/SKILL.md`）にまとめてある。
 - **未確定事項は、実装を始める前にすべて片付ける**（D-PH-09）。`docs/未確定事項/` に項目が残っているあいだは、実装を始めない。
 - それでも実装中に、確定していない決定や docs の食い違いに当たったら、自分で決めて進めない。その要件と、それに依存する要件を飛ばし、[実装計画](実装計画/README.md) の補足に「保留: 理由」と書いて、依存しない次の要件へ進む。最後にまとめて報告する。
 
@@ -69,9 +69,10 @@
 - 進める役だけが行うこと: 次の要件を選ぶ、決定と未確定事項の判断、仕様書と決定記録の書き換え、動作検証のサブエージェントを起こす、コミットとマージ。
 - Codex は `AGENTS.md` を入口にして `docs/rules/` を読む。ルールは `docs/rules/` にだけ書き、`AGENTS.md` には役割と読む場所だけを書く。
 - Codex は、実装専用の worktree を作業の場所にして（`-C C:\Work\SDEngine-impl`）、サンドボックスなし（`--dangerously-bypass-approvals-and-sandbox`）で動かす。サンドボックスの中では、別ユーザーで動くため NuGet と MSBuild がアクセスを拒否され、ビルドが通らない（D-PH-21）。
-- **Codex には `Tools/codex.ps1` で頼む**（文章を毎回書かない）。1 回に 1 要件。頼む文面の型は `Tools/codex/`（`impl.md`、`review.md`、`docs.md`）で、変えるときはその型を書き換える。報告は `Build/codex/` に書かれ、スクリプトはそれだけを出す。進める役は Codex の作業のログを読まない。
+- **Codex には `Tools/codex.ps1` で頼む**（文章を毎回書かない）。1 回に 1 要件。頼む文面の型は `Tools/codex/`（`impl.md`、`fix.md`、`review.md`、`docs.md`）で、変えるときはその型を書き換える。報告は `Build/codex/` に書かれ、スクリプトはそれだけを出す。進める役は Codex の作業のログを読まない。
   - 実装: `pwsh -NoProfile -File Tools/codex.ps1 impl -Id <要件 ID>`
-  - レビュー: `pwsh -NoProfile -File Tools/codex.ps1 review -Id <要件 ID> -Verify <検証の結果のファイルか 1 行>`（まとまりのブランチと `main` の差分を見る）
+  - 失敗を直すだけ（新しい機能は作らない）: `pwsh -NoProfile -File Tools/codex.ps1 fix -Id <関係する要件 ID> -Note <失敗の一覧と、docs で決まっている直し方>`
+  - レビュー: `pwsh -NoProfile -File Tools/codex.ps1 review -Id <要件 ID> -Base HEAD -Verify <検証の結果のファイルか 1 行>`（コミット前の、その要件の変更を見る。まとまりをまとめて見るときは `-Base main`）
   - docs の更新: `pwsh -NoProfile -File Tools/codex.ps1 docs -Decisions <D- の ID,...> -Files <パス,...>`
 - **レビューの返し方**は `Tools/codex/review-schema.json` の JSON。`verdict` が「指摘なし」か「指摘あり」、`findings` に重大度（重大 / 要修正 / 軽微）、ファイル、行、内容、根拠、直し方。根拠を示せない好みは書かせない。
   - 重大と要修正は、直してからコミットする。直したら動作検証をやり直す（§2 の表）。

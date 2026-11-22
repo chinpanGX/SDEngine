@@ -2,7 +2,7 @@
 
 ## 頼むこと
 
-`git diff {{BASE}}...HEAD` と、作業ツリーの未コミットの差分（`git diff HEAD`）をレビューする。対象の要件: {{ID}}
+`git diff {{BASE}}...HEAD` と、作業ツリーの未コミットの変更（`git diff HEAD` と、`git status --short` に `??` で出る新しいファイルの中身）をレビューする。対象の要件: {{ID}}
 
 - 要件の作業の計画: {{PLAN}}
 - 動作検証の結果: {{VERIFY}}

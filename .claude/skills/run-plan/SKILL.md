@@ -1,0 +1,75 @@
+---
+name: run-plan
+description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、実装・失敗の直し・コードレビューは Codex（Tools/codex.ps1）、動作検証は Sonnet のサブエージェントに任せる（D-PH-21）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
+argument-hint: "[開始するまとまりの番号（省略すると Get-PlanStatus の次の要件から）]"
+---
+
+# run-plan: 実装計画を最後まで進める
+
+あなたは**進める役**（`docs/development-rules.md` §3）。自分ではコードを書かない。要件を選び、Codex とサブエージェントに頼み、結果を判定し、コミットとマージをする。**人の返事を待たずに、最後のまとまりまで進める**（D-PH-09）。この作業の中では、コミットとマージを毎回聞かずに行ってよい（利用者が `/run-plan` で頼んだ範囲）。`git push` はしない。
+
+引数: `$ARGUMENTS`
+
+## 0. 始める前に（1 回だけ）
+
+1. `docs/development-rules.md` と `AGENTS.md` を読む。docs 全体は読まない。
+2. `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1 -All` で、次の要件と、着手済み・保留の要件を出す。
+3. `docs/未確定事項/` が無いことを確かめる。あれば始めずに報告して終わる（D-PH-09）。
+4. worktree の状態を確かめる: `git -C C:\Work\SDEngine-impl status --short` と `git -C C:\Work\SDEngine-impl branch --show-current`。未コミットの変更があれば、その要件の続きとして §2 の 3（動作検証）から始める。worktree が無ければ `git worktree add C:\Work\SDEngine-impl -b impl/<番号> main` で作る。
+
+## 1. まとまりの初めに
+
+まとまり（`docs/実装計画/<番号>_<名前>.md`）ごとに行う。
+
+1. **ブランチ:** worktree で `git -C C:\Work\SDEngine-impl switch -c impl/<番号> main`（前のまとまりはマージ済みのはず。すでにあれば、それに切り替えて `git merge main`）。
+2. **作業の計画が骨組みなら詳しくする**（04〜15。README の「詳細」の形）。Opus のサブエージェントを 1 つ起こし、そのまとまりの要件の作業の計画のファイルの一覧、仕様書、`docs/rules/spec-writing.md` と README の「詳細」の決まりを渡して書かせる。決まっていないことは書かずに「確認したいこと」に残させる。**`main`（`C:\Work\SDEngine`）で**書き、`Test-PlanOrder.ps1`、`Update-DocsIndex.ps1`、`Test-Docs.ps1` を通して、そのファイルだけを `main` にコミットする。そのあと worktree で `git merge main`。
+3. **確認したいことを片付ける:** `pwsh -NoProfile -File docs/tools/Get-PlanQuestions.ps1 -Group <番号>`。それぞれ、決定記録、仕様書、`docs/rules/` で答えが決まるかを調べる。決まるものは作業の計画にその答えと根拠の ID を書く。**決まらないものを自分で決めない。** その要件と、それに依存する要件を、まとまりのファイルの補足に「保留: 理由」と書いて飛ばす（development-rules §1）。
+4. **任意の要件**（FR-GI-08、FR-GI-07-SER、FR-RND-09、FR-RND-10、FR-DBG-12）は作らない。補足に「保留: 任意。99 で利用者が決める」と書いて飛ばす（D-PH-19）。
+5. `00_全体を通して守るもの.md` の要件は、そのまとまりの要件を作るときに当てはめる（Codex への `-Note` に、関係する 00 の要件 ID を書く）。
+
+## 2. 要件ごとに（表の上から、状態が「未着手」のもの）
+
+1. **実装（Codex）:** `pwsh -NoProfile -File Tools/codex.ps1 impl -Id <ID> [-Note "<関係する 00 の要件 ID、§1 の 3 で決まった答え>"]` を **`run_in_background` で**実行し、終わりの知らせを待つ（10 分を超えることがある）。
+   - 報告の「止めた点・判断が要る点」があれば §1 の 3 と同じに扱う（docs で決まれば、その答えを `-Note` に書いて `fix` で続けさせる。決まらなければ保留にして、worktree の変更を `git -C C:\Work\SDEngine-impl stash push -m "保留: <ID>"` で退避し、次の要件へ）。
+2. **Codex が使えないとき**（上限、起動の失敗、2 回続けて報告が無い）: Opus のサブエージェントに、同じ型（`Tools/codex/impl.md` の中身と、要件 ID、作業の計画のパス）を渡して worktree で実装させる。レビューも Opus のサブエージェント（`Tools/codex/review.md` の観点と重大度で、JSON で返させる）にする。
+3. **動作検証（Sonnet のサブエージェント、`model: sonnet`）:** 渡すのは、worktree のパス、要件 ID、作業の計画の「動作検証」の節と仕様書の受け入れ条件のパス、`docs/development-rules.md` §2.1〜§2.2 だけ。**実装の経緯や Codex の報告は渡さない**（§3）。頼むこと: worktree で `Tests\RunTests.bat Debug` を実行し、受け入れ条件ごとに「PASS / FAIL / 未検証（理由）」と証拠（ログの該当行、テスト名）を返す。ファイルは変えない。
+   - L2 が要る条件は、FR-TST-01 ができるまで「未検証」でよい。状態は「実装済み・未検証」にする（§2.1）。
+4. **検証が FAIL:** `pwsh -NoProfile -File Tools/codex.ps1 fix -Id <ID> -Note "<FAIL の条件と証拠>"`（background）→ 3 に戻る。**同じ失敗が 3 回**続いたら、直すのをやめ、状態は「実装済み・未検証」、補足に理由を書いて、その時点の変更を「作りかけ:」でコミットし、次の要件へ（§2 の表）。
+5. **レビュー（Codex）:** `pwsh -NoProfile -File Tools/codex.ps1 review -Id <ID> -Base HEAD -Verify "<検証の結果の要約 1 行>"`（background）。`-Base HEAD` なので、コミット前の、この要件の変更だけを見る。
+   - 重大・要修正があれば `fix` に指摘をそのまま `-Note` で渡して直させ、**3 の動作検証からやり直す**。指摘が誤りと判断したら直さずに、理由をコミットメッセージに書く。
+   - 軽微は直さない。コミットメッセージの本文に 1 行ずつ残す。
+6. **コミット（worktree の `impl/<番号>`）:** まとまりのファイルの状態の欄を書き換え（検証済み / 実装済み・未検証）、`git -C C:\Work\SDEngine-impl add -A` してコミットする。メッセージは日本語で、1 行目に何をしたか、本文に要件 ID、検証の結果（`test-results.txt` の RESULT 行）、残したレビューの指摘。
+
+## 3. まとまりの終わりに
+
+1. worktree で `cmd /c Tests\RunTests.bat Debug` を実行し、結果を確かめる（保留と未検証の要件の分を除いて PASS であること）。
+2. `main`（`C:\Work\SDEngine`）で `git merge --no-ff impl/<番号>`。
+   - docs だけの衝突は、両方の内容を残して直す（決定記録は両方の行を残す）。コードの衝突は、自分で解かずに、マージを中止して報告して終わる。
+   - `main` に、ほかのセッションの未コミットの変更があってマージできないときは、触らずに 10 分おいてやり直す。3 回だめなら報告して終わる。
+3. `main` で `Update-DocsIndex.ps1` と `Test-Docs.ps1`。直したら、そのファイルだけをコミットする。
+4. `git branch -d impl/<番号>`。次のまとまりへ（§1）。
+
+## 4. 最後に
+
+すべてのまとまりが終わったら（15 まで）、`99_人の確認.md` は**行わずに**、次を報告して終わる:
+
+- まとまりごとの状態の数（`Get-PlanStatus.ps1`）
+- 保留にした要件と理由、`stash` に退避したもの
+- 「実装済み・未検証」の要件と理由
+- 決まらなかった「確認したいこと」の一覧（利用者が決めるもの）
+
+## 会話を膨らませない決まり（トークンの節約）
+
+- **読むのは、報告だけ。** Codex の報告（`Tools/codex.ps1` の出力）、サブエージェントの結果、`Build/test-results.txt`。Codex の `.log`、`test-log.txt` の全文、コードの差分は読まない（必要なら `grep` で該当行だけ）。
+- docs は、今のまとまりのファイルと、今の要件の作業の計画だけを読む。
+- 進み具合は、実装計画の状態の欄と git が正。会話が圧縮されたら、§0 の 2 と 4 から状況を取り直して続ける（覚えていることに頼らない）。
+- サブエージェントには、ファイルのパスを渡す（中身を貼らない）。返事は短く（PASS/FAIL と証拠の行）求める。
+- Codex は 1 回に 1 要件。同時に 2 つ動かさない（worktree と `Build/` が 1 つのため）。
+
+## してはいけないこと
+
+- 自分でコードを書く（§2 の 2 の場合を除き、それもサブエージェントに書かせる）。
+- 決まっていないことを決める。決定記録と仕様書を、利用者の指示なしに書き換える。
+- テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で通す（§2.2）。
+- ほかのセッションの未コミットの変更をコミットする、戻す、消す。`main` でのコミットは、自分が変えたファイルをパスで指定して行う。
+- `max` と `ultra` のエフォートを使う。`git push` をする。

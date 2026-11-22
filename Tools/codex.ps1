@@ -2,18 +2,19 @@
 # ASCII only: Windows PowerShell 5.1 reads a UTF-8 file without BOM as the ANSI code page.
 # The prompts are the templates in Tools\codex\ (Japanese, UTF-8). The roles are in docs/development-rules.md section 3.
 #
-#   pwsh -NoProfile -File Tools\codex.ps1 impl   -Id FR-RHI-02
-#   pwsh -NoProfile -File Tools\codex.ps1 review -Id FR-RHI-02 [-Base main] [-Verify <path or one line>]
+#   pwsh -NoProfile -File Tools\codex.ps1 impl   -Id FR-RHI-02 [-Note <text>]
+#   pwsh -NoProfile -File Tools\codex.ps1 fix    -Id FR-RHI-01 [-Note <text>]   fix the failures of RunTests only
+#   pwsh -NoProfile -File Tools\codex.ps1 review -Id FR-RHI-02 [-Base HEAD] [-Verify <path or one line>]
 #   pwsh -NoProfile -File Tools\codex.ps1 docs   -Decisions D-ENG-59,D-ENG-60 -Files docs\a.md,docs\b.md [-Note <text>]
 #   add -DryRun to print the prompt without running Codex
 #
-# impl and review run in the implementation worktree (-WorkTree, default C:\Work\SDEngine-impl, D-ENV-12).
+# impl, fix and review run in the implementation worktree (-WorkTree, default C:\Work\SDEngine-impl, D-ENV-12).
 # docs runs in the main folder (-MainRepo, default C:\Work\SDEngine).
-# Reports go to <MainRepo>\Build\codex\: <time>-<task>-<id>.md (impl, docs) or .json (review), and Codex's log as .log.
+# Reports go to <MainRepo>\Build\codex\: <time>-<task>-<id>.md (impl, fix, docs) or .json (review), and Codex's log as .log.
 # Read the report only, not the log.
 param(
     [Parameter(Position = 0, Mandatory = $true)]
-    [ValidateSet('impl', 'review', 'docs')]
+    [ValidateSet('impl', 'fix', 'review', 'docs')]
     [string]$Task,
 
     [string]$Id = '',
@@ -61,7 +62,14 @@ switch ($Task) {
         if (-not $Id) { throw 'impl needs -Id.' }
         $workDir = $WorkTree
         $branch = Assert-WorkTree $workDir
-        $prompt = (Get-Template 'impl.md').Replace('{{ID}}', $Id).Replace('{{PLAN}}', (Find-PlanFile $workDir $Id))
+        $prompt = (Get-Template 'impl.md').Replace('{{ID}}', $Id).Replace('{{PLAN}}', (Find-PlanFile $workDir $Id)).Replace('{{NOTE}}', $Note)
+        $ext = 'md'
+    }
+    'fix' {
+        if (-not $Id) { throw 'fix needs -Id (the requirement the failures belong to).' }
+        $workDir = $WorkTree
+        $branch = Assert-WorkTree $workDir
+        $prompt = (Get-Template 'fix.md').Replace('{{ID}}', $Id).Replace('{{PLAN}}', (Find-PlanFile $workDir $Id)).Replace('{{NOTE}}', $Note)
         $ext = 'md'
     }
     'review' {
