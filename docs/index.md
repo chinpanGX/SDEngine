@@ -278,7 +278,7 @@
 
 | ファイル | 行数 |
 |---|---|
-| [開発の進め方](development-rules.md) | 108 |
+| [開発の進め方](development-rules.md) | 115 |
 | [プロジェクト構成](project-structure.md) | 199 |
 | [docs（草案）](README.md) | 19 |
 | [開発環境](開発環境.md) | 57 |

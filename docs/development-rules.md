@@ -69,7 +69,14 @@
 - 進める役だけが行うこと: 次の要件を選ぶ、決定と未確定事項の判断、仕様書と決定記録の書き換え、動作検証のサブエージェントを起こす、コミットとマージ。
 - Codex は `AGENTS.md` を入口にして `docs/rules/` を読む。ルールは `docs/rules/` にだけ書き、`AGENTS.md` には役割と読む場所だけを書く。
 - Codex は、実装専用の worktree を作業の場所にして（`-C C:\Work\SDEngine-impl`）、サンドボックスなし（`--dangerously-bypass-approvals-and-sandbox`）で動かす。サンドボックスの中では、別ユーザーで動くため NuGet と MSBuild がアクセスを拒否され、ビルドが通らない（D-PH-21）。
-- Codex への頼み方は 1 回の `codex exec` に 1 要件。報告は `-o` でファイルに書かせ、進める役はそれだけを読む（Codex の作業のログは読まない）。
+- **Codex には `Tools/codex.ps1` で頼む**（文章を毎回書かない）。1 回に 1 要件。頼む文面の型は `Tools/codex/`（`impl.md`、`review.md`、`docs.md`）で、変えるときはその型を書き換える。報告は `Build/codex/` に書かれ、スクリプトはそれだけを出す。進める役は Codex の作業のログを読まない。
+  - 実装: `pwsh -NoProfile -File Tools/codex.ps1 impl -Id <要件 ID>`
+  - レビュー: `pwsh -NoProfile -File Tools/codex.ps1 review -Id <要件 ID> -Verify <検証の結果のファイルか 1 行>`（まとまりのブランチと `main` の差分を見る）
+  - docs の更新: `pwsh -NoProfile -File Tools/codex.ps1 docs -Decisions <D- の ID,...> -Files <パス,...>`
+- **レビューの返し方**は `Tools/codex/review-schema.json` の JSON。`verdict` が「指摘なし」か「指摘あり」、`findings` に重大度（重大 / 要修正 / 軽微）、ファイル、行、内容、根拠、直し方。根拠を示せない好みは書かせない。
+  - 重大と要修正は、直してからコミットする。直したら動作検証をやり直す（§2 の表）。
+  - 軽微は直さなくてよい。直さないものは、コミットメッセージの本文に「レビューの軽微な指摘で直さなかったもの」として 1 行ずつ書く。
+  - 指摘が誤りだと判断したときは、直さずに、その理由をコミットメッセージの本文に書く。
 - 担当、モデル、エフォートを変えるときは、このファイルを先に書き換える。
 - `max` と `ultra` は、人間が明示したときだけ使う。
 - 検証のサブエージェントは、結果をありのままに報告する。失敗を隠して通した、と見える報告をしない。

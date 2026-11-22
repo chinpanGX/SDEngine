@@ -35,8 +35,4 @@ Codex は、Claude Code から `codex exec` で頼まれた作業だけを行う
 
 ## 終わったときの報告
 
-日本語で、次を書く。
-
-1. 変えたファイルの一覧
-2. `Build/test-results.txt` の中身（実行していなければ「未実行」と、その理由）
-3. 止めた点・判断が要る点（無ければ「なし」）
+頼まれるときの文面（`Tools/codex/` の型）に、報告の形が書いてある。その形だけで返す。レビューは `Tools/codex/review-schema.json` の JSON で返す。
