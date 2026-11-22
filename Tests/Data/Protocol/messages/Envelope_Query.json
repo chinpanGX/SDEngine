@@ -1,0 +1,10 @@
+{
+  "kind": "qry",
+  "type": "PickAt",
+  "corr": 5,
+  "body": {
+    "viewId": 1,
+    "x": 640,
+    "y": 360
+  }
+}

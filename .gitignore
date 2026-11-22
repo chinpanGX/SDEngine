@@ -169,3 +169,11 @@ docs/.obsidian/
 # ===== ルール（実体は docs/rules/。.claude/rules はそこへのジャンクション）=====
 # git がジャンクション越しに二重に追跡しないよう、ジャンクションを無視する。作成は install.ps1 -Item rules-link
 .claude/rules
+# 生成した Protocol の C#（Git に入れる。ProtocolGenTests が読む）
+!Editor/Editor.Core/Protocol/Generated/*.g.cs
+!Tests/Data/Protocol/*.g.cs
+
+
+# ===== clangd（Tools/Gen-CompileCommands.ps1 が作る）=====
+compile_commands.json
+.cache/

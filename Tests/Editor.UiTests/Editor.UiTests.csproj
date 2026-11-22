@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- UI 自動化とプロセスをまたぐ統合テスト（L2。D-TST-09、40_検証 3.6）。xUnit から本物の Editor.exe を起動して操作する。
+       WPF には依存しない（Editor.exe はプロセスとして起動するだけ）。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SDEngine.Editor.UiTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Editor.Tests（Build/tests/）と出力を分ける -->
+    <OutputPath>$(SDBuildDir)uitests\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="FlaUI.Core" />
+    <PackageReference Include="FlaUI.UIA3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Editor\Editor.Core\Editor.Core.csproj" />
+    <!-- Editor.exe を先にビルドするための参照。dll は参照しない（テストを WPF に依存させない） -->
+    <ProjectReference Include="..\..\Editor\Editor\Editor.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- S-01 の期待値は Editor.Tests と同じファイルを使う（二重に持たない） -->
+    <Compile Include="..\Editor.Tests\Layout\S01Layout.cs" Link="Layout\S01Layout.cs" />
+  </ItemGroup>
+</Project>

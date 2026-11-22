@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -17,6 +19,11 @@ namespace SDEngine::Tests
     // 標準出力と標準エラーをまとめて返す。
     // 30 秒で終わらなければ止めて、exit_code を -2 にする（ダイアログで止まっても、テスト全体が止まらないように）。
     [[nodiscard]] ChildProcessResult RunTestCaseInChildProcess(std::string_view test_case_name);
+
+    // exe を別のプロセスで起動し、終わるのを待つ。標準出力と標準エラーをまとめて返す。
+    // 30 秒で終わらなければ止めて、exit_code を -2 にする。
+    [[nodiscard]] ChildProcessResult RunChildProcess(const std::filesystem::path& exe_path,
+                                                     std::span<const std::string> arguments);
 
     // 子プロセスで実行するテストケースの最初に呼ぶ。子プロセスでなければ false を返すので、何もせずに戻る
     // （--no-skip を付けて手で実行したときに、テスト全体が止まらないように）。

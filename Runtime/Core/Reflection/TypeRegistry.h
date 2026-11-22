@@ -1,0 +1,39 @@
+#pragma once
+
+#include <functional>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "Core/Reflection/TypeInfo.h"
+
+namespace SDEngine
+{
+    // 登録された型情報の表（D-ECS-05）。登録は静的初期化から呼ばれるので、Get() は関数の中の static で持つ。
+    // 登録は静的初期化のあいだ（単一スレッド）だけに行い、実行中は読むだけにする。
+    class TypeRegistry
+    {
+      public:
+        [[nodiscard]] static TypeRegistry& Get();
+
+        // 同じ名前を 2 回登録するのはバグとして止める。
+        void RegisterComponent(ComponentTypeInfo info);
+        void RegisterEnum(EnumInfo info);
+
+        // 型名の順。
+        [[nodiscard]] std::span<const ComponentTypeInfo> GetComponents() const;
+        [[nodiscard]] std::span<const EnumInfo> GetEnums() const;
+
+        // 返す参照は、次の登録まで使える。
+        [[nodiscard]] std::optional<std::reference_wrapper<const ComponentTypeInfo>> FindComponent(
+            std::string_view type_name) const;
+        [[nodiscard]] std::optional<std::reference_wrapper<const EnumInfo>> FindEnum(std::string_view name) const;
+
+      private:
+        TypeRegistry() = default;
+
+        std::vector<ComponentTypeInfo> components;
+        std::vector<EnumInfo> enums;
+    };
+}

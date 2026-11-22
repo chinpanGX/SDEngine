@@ -1,0 +1,171 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// 公開ヘッダは json_fwd だけを読む（D-ENG-35）。json は値で持たず、間接的に持つ。
+#include <nlohmann/json_fwd.hpp>
+
+#include "Core/Reflection/ClassId.h"
+#include "Core/Result.h"
+
+namespace SDEngine
+{
+    // 21_通信と同期 3.4 節の ack の rejected のコードと同じ名前。
+    enum class FieldError
+    {
+        UnknownField,
+        BadValue,
+    };
+
+    // 型情報の ftype の値（notes C §8.2）。LayerMask、Curve、List、Struct は、C++ の型を足すときに使う。
+    enum class FieldType
+    {
+        Bool,
+        Int,
+        Float,
+        Vec2,
+        Vec3,
+        Vec4,
+        Quat,
+        Color,
+        String,
+        Enum,
+        LayerMask,
+        Ref,
+        Curve,
+        List,
+        Struct,
+    };
+
+    struct FieldRange
+    {
+        float min = 0.0f;
+        float max = 0.0f;
+        [[nodiscard]] bool operator==(const FieldRange&) const = default;
+    };
+
+    struct FieldMeta
+    {
+        std::optional<float> min;
+        std::optional<float> max;
+        std::optional<FieldRange> range;
+        std::string tooltip;
+        std::string header;
+        bool hide_in_inspector = false;
+        bool hdr = false;
+        bool show_alpha = false;
+        std::string unit;
+        std::optional<float> step;
+    };
+
+    // 条件付き表示（visibleIf、enabledIf）。1 つのフィールドと値の比較と、その and / or だけ。
+    // 評価はエディタだけで、ランタイムは見ない（21_通信と同期 3.4 節）。
+    struct FieldCondition
+    {
+        enum class Operator
+        {
+            Equal,
+            NotEqual,
+            In,
+            And,
+            Or,
+        };
+
+        Operator op = Operator::Equal;
+        // Equal、NotEqual、In のときの比べる相手のフィールド名（型情報の名前）。
+        std::string field;
+        // Equal、NotEqual は 1 つの値、In は値の配列。json を値で持たないよう、共有して持つ（GetValue() で読む）。
+        std::shared_ptr<const nlohmann::json> stored_value;
+        // And、Or のときの条件の並び。
+        std::vector<FieldCondition> children;
+
+        // Equal、NotEqual、In の比べる値（In は配列）。And、Or のときは null。
+        [[nodiscard]] const nlohmann::json& GetValue() const;
+
+        [[nodiscard]] static FieldCondition Equals(std::string field, nlohmann::json value);
+        [[nodiscard]] static FieldCondition NotEquals(std::string field, nlohmann::json value);
+        [[nodiscard]] static FieldCondition In(std::string field, std::vector<nlohmann::json> values);
+        [[nodiscard]] static FieldCondition And(std::vector<FieldCondition> children);
+        [[nodiscard]] static FieldCondition Or(std::vector<FieldCondition> children);
+    };
+
+    enum class RefKind
+    {
+        Asset,
+        Entity,
+    };
+
+    // 参照の種類。Inspector のピッカーの絞り込みとドラッグ＆ドロップの受け入れに使う。
+    struct RefInfo
+    {
+        RefKind kind = RefKind::Asset;
+        // kind が Asset のときのアセットの種類（Texture、Mesh など）。
+        std::string asset_type;
+        // kind が Entity のときの、持っていてほしいコンポーネントの型名（任意）。
+        std::vector<std::string> required_components;
+    };
+
+    struct FieldInfo
+    {
+        // 型情報の名前（camelCase）。
+        std::string name;
+        FieldType type = FieldType::Float;
+        // type が Enum のときの EnumInfo の名前。
+        std::string enum_name;
+        // type が Ref のときだけ。
+        std::optional<RefInfo> ref;
+        // C++ のフィールドの初期値（T{} の値）を JSON で返す。json を値で持たないよう、関数にしてある。
+        std::function<nlohmann::json()> default_value;
+        FieldMeta meta;
+        std::optional<FieldCondition> visible_if;
+        std::optional<FieldCondition> enabled_if;
+
+        // コンポーネントの実体（void*）のこのフィールドを JSON にする、JSON から書き込む。
+        // 書き込みは、失敗したときに実体を変えない。
+        std::function<nlohmann::json(const void* component)> read;
+        std::function<Result<void, FieldError>(void* component, const nlohmann::json& value)> write;
+    };
+
+    struct EnumValueInfo
+    {
+        std::string name;
+        int32_t value = 0;
+    };
+
+    struct EnumInfo
+    {
+        std::string name;
+        std::vector<EnumValueInfo> values;
+    };
+
+    struct ComponentTypeInfo
+    {
+        std::string type_name;
+        std::string category;
+        // true のコンポーネントは、保存と digest の対象外（21_通信と同期 3.4 節）。
+        bool runtime_only = false;
+        std::vector<std::string> former_names;
+        // YAML のクラス ID（D-ENG-59 (A)）。
+        int32_t class_id = static_cast<int32_t>(ClassId::Script);
+        // 現行の版（D-ENG-59 (E)。1 から始まる整数）。
+        int32_t serialized_version = 1;
+        std::vector<FieldInfo> fields;
+        // T{} を ToJson した値。型情報の既定値が、C++ のフィールドの初期値と一致することを確かめるテストが使う。
+        std::function<nlohmann::json()> default_to_json;
+
+        [[nodiscard]] std::optional<std::reference_wrapper<const FieldInfo>> FindField(std::string_view name) const;
+
+        // 全フィールドの値を、名前から値への JSON のオブジェクトにする。
+        [[nodiscard]] nlohmann::json ToJson(const void* component) const;
+
+        // value に書いてあるフィールドだけを書き込む。書いていないフィールドは変えない。
+        // 失敗したときは、それまでのフィールドは書き込み済みのまま。取り消したい呼び出し側は、コピーに対して呼ぶ。
+        [[nodiscard]] Result<void, FieldError> FromJson(void* component, const nlohmann::json& value) const;
+    };
+}

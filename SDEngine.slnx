@@ -9,14 +9,20 @@
     <Project Path="Runtime/Asset/Asset.vcxproj" Id="0fbd2e4b-f558-408f-bb53-6175ce2e482c" />
     <Project Path="Runtime/Scene/Scene.vcxproj" Id="e21c84e9-4d52-4613-b2bf-10991643cfc2" />
     <Project Path="Runtime/RenderPipeline/RenderPipeline.vcxproj" Id="c6537d32-4988-449a-b984-6c9abb11c32c" />
+    <Project Path="Runtime/EditorLink/EditorLink.vcxproj" Id="5b0e6c4a-3f1d-4e7b-9a52-7c8d1e2f3a64" />
     <Project Path="Runtime/Runtime/Runtime.vcxproj" Id="12800c52-33cd-45a8-b7f8-5d461a81e61c" />
   </Folder>
   <Folder Name="/Editor/">
     <Project Path="Editor/Editor.Core/Editor.Core.csproj" />
     <Project Path="Editor/Editor/Editor.csproj" />
   </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/ProtocolGen/ProtocolGen.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/Runtime.Tests/Runtime.Tests.vcxproj" Id="8469f752-d446-4a18-8a56-1fdf1d90f924" />
     <Project Path="Tests/Editor.Tests/Editor.Tests.csproj" />
+    <Project Path="Tests/Editor.UiTests/Editor.UiTests.csproj" />
+    <Project Path="Tests/Editor.Windows.Tests/Editor.Windows.Tests.csproj" />
   </Folder>
 </Solution>
