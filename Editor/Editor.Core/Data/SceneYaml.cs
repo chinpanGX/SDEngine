@@ -36,7 +36,7 @@ public static partial class SceneYaml
     private const string Header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
 
     /// <summary>本体が YAML のアセットの種類。ほかは、インポートしたアセット（D-ENG-61 (4)）。</summary>
-    private static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset"];
+    internal static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset"];
 
     [GeneratedRegex(@"^--- !u!(\d+) &(-?\d+)$")]
     private static partial Regex DocumentHeader();
@@ -309,7 +309,7 @@ public static partial class SceneYaml
 
     // ---- 読む ----
 
-    private sealed record Document(int Line, int ClassId, long FileId, string TopKey, YamlNode Body);
+    internal sealed record Document(int Line, int ClassId, long FileId, string TopKey, YamlNode Body);
 
     /// <summary>
     /// 根から深さ優先の順（親が先、兄弟は m_Children の順）のエンティティを返す。親は EntityData.Parent に入る。
@@ -385,7 +385,7 @@ public static partial class SceneYaml
         public long[] Children { get; set; } = [];
     }
 
-    private static List<Document> SplitDocuments(string yaml)
+    internal static List<Document> SplitDocuments(string yaml)
     {
         var documents = new List<Document>();
         var lines = yaml.Split('\n');
@@ -455,7 +455,7 @@ public static partial class SceneYaml
             : throw new SceneYamlException($"{key} が {{fileID: ...}} の形でない", document.Line);
     }
 
-    private static bool TryFileId(YamlNode node, out long id)
+    internal static bool TryFileId(YamlNode node, out long id)
     {
         id = 0;
         return node is { Kind: YamlNodeKind.Map } && node.GetText("fileID") is { } text
@@ -663,13 +663,13 @@ public static partial class SceneYaml
         }
     }
 
-    private static float ParseFloat(string text)
+    internal static float ParseFloat(string text)
     {
         var value = float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
         return float.IsFinite(value) ? value : throw new FormatException($"有限でない数: {text}");
     }
 
-    private static JsonArray ParseFloats(YamlNode node, string[] keys)
+    internal static JsonArray ParseFloats(YamlNode node, string[] keys)
     {
         if (node.Kind != YamlNodeKind.Map || node.Entries.Count != keys.Length)
         {

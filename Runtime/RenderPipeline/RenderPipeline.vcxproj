@@ -41,6 +41,7 @@
     <ClCompile Include="Volume\VolumeComponent.cpp" />
     <ClCompile Include="Volume\VolumeManager.cpp" />
     <ClCompile Include="Volume\VolumeProfile.cpp" />
+    <ClCompile Include="Volume\VolumeProfileLoader.cpp" />
     <ClCompile Include="Volume\VolumeStack.cpp" />
     <ClInclude Include="ShaderHotReload.h" />
     <ClInclude Include="Volume\VolumeComponent.h" />
@@ -49,6 +50,7 @@
     <ClInclude Include="Volume\VolumeManager.h" />
     <ClInclude Include="Volume\VolumeParameter.h" />
     <ClInclude Include="Volume\VolumeProfile.h" />
+    <ClInclude Include="Volume\VolumeProfileLoader.h" />
     <ClInclude Include="Volume\VolumeStack.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderPipeline.h" />

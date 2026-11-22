@@ -133,6 +133,7 @@
     <ClCompile Include="RenderPipeline\VolumeParameterTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeBlendTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <!-- Runtime.exe の Volume の入力の組み立て。CommandLine.cpp と同じく、同じソースをコンパイルする -->

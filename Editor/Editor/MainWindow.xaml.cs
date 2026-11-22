@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector;
@@ -31,6 +32,9 @@ public partial class MainWindow : Window
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
 
+    /// <summary>未保存のアセット（Volume Profile など）の一覧（13_Volume §3.2）。File メニューの Save が、未保存のものをすべて書く。</summary>
+    public DirtyAssetTracker DirtyAssets { get; } = new();
+
     /// <summary>開いているシーンの編集用のデータ（D-EDT-03）。シーンの読み込みと編集の要件が、これを使う。</summary>
     public SceneDocument Scene { get; } = new();
 
@@ -51,7 +55,7 @@ public partial class MainWindow : Window
         _logs = logs;
         // 本物の再生の口は FR-TIME-01〜03 でつなぐ。
         var viewModel = new MainWindowViewModel(
-            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter())), new UnavailablePlaybackControls(), panels.Panels);
+            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets), new UnavailablePlaybackControls(), panels.Panels);
         DataContext = viewModel;
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
