@@ -84,6 +84,11 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
 - **アルゴリズムは ranges 版を使う**（`std::ranges::sort(items)`、`std::ranges::find(items, target)`。D-ENG-31）。先頭と末尾を渡す版は、ranges 版が無いもの（`std::accumulate`、`std::reduce`、`std::iota` など `<numeric>` の関数）だけに使う。
   - メンバの値で比べたり探したりするときは射影を使う（`std::ranges::sort(lights, {}, &Light::intensity)`）。比べ方そのものを変えるときだけ、比べる関数を書く。
   - views（`std::views::filter`、`std::views::transform` など）は使わない。絞り込みは `for` と `if`、`map` は構造化束縛（`for (const auto& [key, value] : map)`）で書く。
+- **毎フレーム通る処理では、定常状態でヒープを確保しない**（D-ENG-37。NFR-11 のテストで確かめる）。対象は ECS のシステムの毎フレームの処理、RenderGraph の組み立てと実行、描画パス、ビューポートの ImGui。起動、読み込み、編集のときは確保してよい。
+  - コンテナはメンバに持って `clear()` で使い回し、最初に `reserve()` する。
+  - 毎フレームの文字列は `std::format_to_n` で `std::array<char, N>` に書き、ImGui には先頭と末尾で渡す。
+  - 毎フレーム新しい `Task` を作らない、`.Forget()` しない。毎フレーム `std::move_only_function` を作らない。
+  - `std::pmr` などのフレーム用アロケータは使わない（計測で足りないと分かったら考える）。
 - リソースは RAII で管理する。COM は `ComPtr`、所有するヒープは `std::unique_ptr`（共有が要るときだけ `shared_ptr`）。`delete` を書かない。
 - ポインタより参照を優先し、`const` を既定にする。C スタイルのキャストは使わない（`static_cast` など）。
 - 派生クラスの仮想関数には `override` を付け、`virtual` は書かない。
