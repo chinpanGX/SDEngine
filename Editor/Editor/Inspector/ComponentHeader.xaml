@@ -1,0 +1,88 @@
+<UserControl x:Class="SDEngine.Editor.Inspector.ComponentHeader"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core"
+             xmlns:rows="clr-namespace:SDEngine.Editor.Core.Inspector.Rows;assembly=Editor.Core"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ComponentInspectorViewModel}"
+             AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Component_{0}}">
+    <!-- コンポーネント 1 つ分（FR-INS-02）。折りたたみのヘッダ: 左から開閉の印、有効チェック（enabled があるときだけ）、名前、右に (?) と (⋮)。
+         ⋮ のメニューは Reset と Remove だけ（コピー / ペーストは作らない。D-SCOPE-13）。行は 2 列（左がラベル、右が値）で、
+         ラベルの列の幅は、パネルの中の全コンポーネントでそろえる（InspectorPanel の IsSharedSizeScope）。
+         値の欄は、型ごとの部品（FR-INS-03）ができるまで、値の文字を出すだけ。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <FontFamily x:Key="HeaderIconFont">/Fonts/#Material Symbols Outlined</FontFamily>
+
+        <Style x:Key="HeaderIconButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="FontFamily" Value="{StaticResource HeaderIconFont}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+
+        <Style x:Key="HeaderExpanderToggle" TargetType="ToggleButton" BasedOn="{StaticResource TreeExpanderToggle}">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <DataTemplate DataType="{x:Type rows:FieldRowViewModel}">
+            <Grid Margin="8,2,8,2" IsEnabled="{Binding IsEnabled}"
+                  Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
+                  AutomationProperties.AutomationId="{Binding Name, StringFormat=Field_{0}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.Name="{Binding Label}" />
+                <TextBlock Grid.Column="1" Text="{Binding Field.Value, Mode=OneWay}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <Border Background="{DynamicResource ComponentHeaderBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"
+                BorderThickness="0,1,0,0" Padding="4,3">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <ToggleButton Grid.Column="0" Style="{StaticResource HeaderExpanderToggle}"
+                              IsChecked="{Binding IsExpanded, Mode=TwoWay}" VerticalAlignment="Center"
+                              AutomationProperties.AutomationId="Component_Expander" AutomationProperties.Name="Expand" />
+                <CheckBox Grid.Column="1" IsChecked="{Binding IsEnabled, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,6,0"
+                          Visibility="{Binding HasEnabledToggle, Converter={StaticResource BoolToVisibility}}"
+                          ToolTip="Enabled" AutomationProperties.AutomationId="Component_Enabled" />
+                <TextBlock Grid.Column="2" Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold"
+                           AutomationProperties.AutomationId="Component_Name" />
+                <Button Grid.Column="3" Style="{StaticResource HeaderIconButton}" Content="help" Command="{Binding OpenHelpCommand}"
+                        ToolTip="Open Reference" AutomationProperties.AutomationId="Component_Help" AutomationProperties.Name="Help" />
+                <Button Grid.Column="4" Style="{StaticResource HeaderIconButton}" Content="more_vert" Click="OnMenuClick"
+                        ToolTip="Menu" AutomationProperties.AutomationId="Component_Menu" AutomationProperties.Name="Menu">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Reset" Command="{Binding ResetCommand}" AutomationProperties.AutomationId="Component_Reset" />
+                            <MenuItem Header="Remove" Command="{Binding RemoveCommand}" AutomationProperties.AutomationId="Component_Remove" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+            </Grid>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Rows}" Margin="0,4,0,6" Focusable="False"
+                      Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}"
+                      AutomationProperties.AutomationId="Component_Rows" />
+    </StackPanel>
+</UserControl>

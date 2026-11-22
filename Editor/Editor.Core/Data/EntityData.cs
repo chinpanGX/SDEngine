@@ -30,6 +30,12 @@ public sealed class EntityData
         return _components.Find(component => component.TypeName == typeName);
     }
 
+    /// <summary>コンポーネントの並びの中の位置。持っていなければ -1。</summary>
+    public int ComponentIndexOf(string typeName)
+    {
+        return _components.FindIndex(component => component.TypeName == typeName);
+    }
+
     internal List<EntityId> ChildList => _children;
 
     internal List<ComponentData> ComponentList => _components;

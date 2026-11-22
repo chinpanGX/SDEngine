@@ -2,14 +2,19 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core"
+             xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:InspectorPanelViewModel}"
              AutomationProperties.AutomationId="Panel_Inspector">
-    <!-- Inspector（FR-INS-01）。ヘッダ: Active、名前、Static、Tag、Layer。2 つ以上選んでいるときは文だけ。
+    <!-- Inspector（FR-INS-01、02）。ヘッダ: Active、名前、Static、Tag、Layer。その下に、コンポーネントごとの折りたたみ（ComponentHeader）。2 つ以上選んでいるときは文だけ。
          名前は Enter かフォーカスが外れたときに確定する（Q-EDT-12）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <Grid DataContext="{Binding Inspector}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
-        <TextBlock Text="{Binding MultiSelectionMessage}" Margin="8" TextWrapping="Wrap"
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="{Binding MultiSelectionMessage}" Margin="8" TextWrapping="Wrap"
                    Foreground="{DynamicResource SubTextColorBrush}" AutomationProperties.AutomationId="Inspector_MultiSelectionMessage"
                    VerticalAlignment="Top">
             <TextBlock.Style>
@@ -24,7 +29,7 @@
             </TextBlock.Style>
         </TextBlock>
 
-        <Grid DataContext="{Binding Header}" Margin="8" VerticalAlignment="Top" AutomationProperties.AutomationId="Inspector_Header">
+        <Grid Grid.Row="0" DataContext="{Binding Header}" Margin="8" VerticalAlignment="Top" AutomationProperties.AutomationId="Inspector_Header">
             <Grid.Style>
                 <Style TargetType="Grid">
                     <Setter Property="Visibility" Value="Visible" />
@@ -62,5 +67,17 @@
                           AutomationProperties.AutomationId="Inspector_Layer" />
             </StackPanel>
         </Grid>
+
+        <!-- ラベルの列の幅は、全コンポーネントでそろえる（IsSharedSizeScope） -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Components}" Grid.IsSharedSizeScope="True" Focusable="False"
+                          AutomationProperties.AutomationId="Inspector_Components">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <local:ComponentHeader />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
     </Grid>
 </UserControl>

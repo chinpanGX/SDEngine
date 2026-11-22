@@ -13,6 +13,7 @@ using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
+using SDEngine.Editor.Platform;
 using SDEngine.Editor.Registration;
 using SDEngine.Editor.Shell;
 using SDEngine.Editor.Themes;
@@ -68,7 +69,8 @@ public partial class MainWindow : Window
         // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
         _inspector = new InspectorViewModel(
-            Scene, Selection, UndoStack, SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"))));
+            Scene, Selection, UndoStack, SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json"))),
+            new ShellBrowser());
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector) : null;
 
