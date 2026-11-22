@@ -40,7 +40,13 @@ TEST_CASE("a texture written as a render target and then read gets RenderTarget 
             builder.Write(t);
         },
         [](RenderGraphContext&) {});
-    graph.AddPass("B", [&](RenderGraphBuilder& builder) { builder.Read(t); }, [](RenderGraphContext&) {});
+    graph.AddPass(
+        "B",
+        [&](RenderGraphBuilder& builder) {
+            builder.Read(t);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
 
     const Rg::CompiledGraph& compiled = graph.Compile();
     REQUIRE(compiled.pass_barrier_ranges.size() == 2);
@@ -67,6 +73,7 @@ TEST_CASE("a texture first used as a copy destination gets a transition from its
         [&](RenderGraphBuilder& builder) {
             t = builder.Create("T", SMALL);
             builder.Write(t, Rg::Access::CopyDest);
+            builder.AllowPassCulling(false);
         },
         [](RenderGraphContext&) {});
 
@@ -90,8 +97,20 @@ TEST_CASE("no barrier is emitted when the state does not change")
             builder.Write(t);
         },
         [](RenderGraphContext&) {});
-    graph.AddPass("B", [&](RenderGraphBuilder& builder) { builder.Read(t); }, [](RenderGraphContext&) {});
-    graph.AddPass("C", [&](RenderGraphBuilder& builder) { builder.Read(t); }, [](RenderGraphContext&) {});
+    graph.AddPass(
+        "B",
+        [&](RenderGraphBuilder& builder) {
+            builder.Read(t);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
+    graph.AddPass(
+        "C",
+        [&](RenderGraphBuilder& builder) {
+            builder.Read(t);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
 
     const Rg::CompiledGraph& compiled = graph.Compile();
     CHECK(BarriersBefore(compiled, 1).size() == 1);

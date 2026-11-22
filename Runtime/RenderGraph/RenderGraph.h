@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "Core/Assert.h"
 #include "Core/Result.h"
 #include "RenderGraph/PassFunction.h"
 #include "RenderGraph/RenderGraphBuilder.h"
@@ -81,8 +82,10 @@ namespace SDEngine::RenderGraph
     {
         static constexpr uint32_t NO_TRANSIENT = 0xFFFFFFFFu;
 
-        // 実行するパスの番号。登録した順（並べ替えない）。
+        // 実行するパスの番号。登録した順（並べ替えない）。カリングされたパスは入らない（FR-RG-03）。
         std::vector<uint32_t> pass_order;
+        // パスの番号ごとの、カリングされたかの印（1 ならカリング。登録したすべてのパスの分）。
+        std::vector<uint8_t> pass_culled;
         // パスの依存。各パスが読むリソースを最後に書いた、前のパス（カリング、バリア、Async Compute が使う）。
         std::vector<PassDependency> dependencies;
         // 遷移の計画。pass_order の位置ごとの範囲がパスの前の分、final_barrier_range が最後に取り込んだリソースを
@@ -95,8 +98,22 @@ namespace SDEngine::RenderGraph
         // リソースの番号から transient_descs の添字を引く。取り込んだものは NO_TRANSIENT。
         std::vector<uint32_t> transient_index_of_resource;
 
+        // Execute が回す、実行するパスの番号の一覧（pass_order と同じ）。
+        [[nodiscard]] std::span<const uint32_t> GetExecutionList() const noexcept
+        {
+            return this->pass_order;
+        }
+
+        // パスが、どの根にも届かずカリングされたか。pass は登録の番号。
+        [[nodiscard]] bool IsCulled(uint32_t pass) const
+        {
+            Check(pass < this->pass_culled.size(), "コンパイルの結果に無いパスの番号を使った");
+            return this->pass_culled[pass] != 0;
+        }
+
         // 計画を作る途中の作業場所（フレームごとに確保しないよう、容量を残す。D-ENG-37）。
         std::vector<uint32_t> scratch_last_writer;
+        std::vector<uint8_t> scratch_resource_live;
         std::vector<RenderHardwareInterface::ResourceState> scratch_state;
         std::vector<RenderHardwareInterface::ResourceState> scratch_pass_state;
         std::vector<uint32_t> scratch_pass_stamp;
@@ -128,8 +145,11 @@ namespace SDEngine::RenderGraph
         // 実物は、記述子と大きさと形式が同じものを、Execute より前に結ぶ。Execute のあいだ生きていること。
         void SetImportedTexture(TextureHandle handle, RenderHardwareInterface::Texture& texture);
 
-        // 実行の計画を作る。戻り値は、次の Reset か Compile まで有効。
+        // 実行の計画を作る。戻り値は、次の Reset か Compile まで有効。カリングも行う（FR-RG-03）。
         const CompiledGraph& Compile();
+
+        // Compile の結果（実行の一覧、パスごとのカリングの印）。Compile のあとに呼ぶ。
+        [[nodiscard]] const CompiledGraph& GetCompiledGraph() const;
 
         // 各パスの前に、そのパスのバリアをまとめて 1 回で出し、最後に取り込んだリソースを final_state へ戻す。
         // 結んでいない取り込みや、記述子と違う実物は、プログラムのバグとして Check で止める。

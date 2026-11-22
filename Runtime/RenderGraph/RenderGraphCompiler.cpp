@@ -11,6 +11,17 @@ namespace SDEngine::RenderGraph::Detail
         constexpr uint32_t NO_WRITER = 0xFFFFFFFFu;
         // 取り込んだリソースは、グラフの外で書かれている扱い（依存は作らない）。
         constexpr uint32_t EXTERNAL_WRITER = 0xFFFFFFFEu;
+
+        void AddDependency(CompiledGraph& compiled, size_t first_dependency, uint32_t pass_index, uint32_t writer)
+        {
+            const bool is_known = std::ranges::any_of(
+                std::span<const PassDependency>(compiled.dependencies).subspan(first_dependency),
+                [writer](const PassDependency& dependency) { return dependency.depends_on == writer; });
+            if (!is_known)
+            {
+                compiled.dependencies.push_back({.pass = pass_index, .depends_on = writer});
+            }
+        }
     }
 
     void BuildExecutionOrder(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
@@ -41,21 +52,75 @@ namespace SDEngine::RenderGraph::Detail
                 {
                     continue;
                 }
-                const bool is_known = std::ranges::any_of(
-                    std::span<const PassDependency>(compiled.dependencies).subspan(first_dependency),
-                    [writer](const PassDependency& dependency) { return dependency.depends_on == writer; });
-                if (!is_known)
-                {
-                    compiled.dependencies.push_back({.pass = pass_index, .depends_on = writer});
-                }
+                AddDependency(compiled, first_dependency, pass_index, writer);
             }
             for (const ResourceUse& use : pass.writes)
             {
+                // 同じリソースへ続けて書くパスは、書いた順を保つため、前の書き手にも依存する（書いたあとの書き）。
+                // 前の書き手を、根から逆にたどるカリングで落とさないためでもある。
+                const uint32_t previous_writer = compiled.scratch_last_writer[use.handle.index];
+                if (previous_writer != NO_WRITER && previous_writer != EXTERNAL_WRITER && previous_writer != pass_index)
+                {
+                    AddDependency(compiled, first_dependency, pass_index, previous_writer);
+                }
                 // 取り込んだリソースは、書いたパスがあっても、最初から書かれている扱いのまま。
-                if (compiled.scratch_last_writer[use.handle.index] != EXTERNAL_WRITER)
+                if (previous_writer != EXTERNAL_WRITER)
                 {
                     compiled.scratch_last_writer[use.handle.index] = pass_index;
                 }
+            }
+        }
+    }
+
+    void CullPasses(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
+                    CompiledGraph& compiled)
+    {
+        const auto pass_count = static_cast<uint32_t>(passes.size());
+        compiled.pass_culled.assign(pass_count, 1);
+        // 依存は前のパスにだけ向き、pass の昇順に並んでいる。後ろのパスから見ていけば、根からの到達を 1
+        // 回で決められる。
+        size_t dependency_end = compiled.dependencies.size();
+        for (uint32_t pass_index = pass_count; pass_index-- > 0;)
+        {
+            const RenderPass& pass = passes[pass_index];
+            if (pass.is_root || !pass.allow_culling)
+            {
+                compiled.pass_culled[pass_index] = 0;
+            }
+            // pass_index の依存は、dependencies の末尾側にまとまっている。
+            size_t dependency_begin = dependency_end;
+            while (dependency_begin > 0 && compiled.dependencies[dependency_begin - 1].pass == pass_index)
+            {
+                --dependency_begin;
+            }
+            if (compiled.pass_culled[pass_index] == 0)
+            {
+                for (size_t index = dependency_begin; index < dependency_end; ++index)
+                {
+                    compiled.pass_culled[compiled.dependencies[index].depends_on] = 0;
+                }
+            }
+            dependency_end = dependency_begin;
+        }
+
+        std::erase_if(compiled.pass_order,
+                      [&compiled](uint32_t pass_index) { return compiled.pass_culled[pass_index] != 0; });
+
+        compiled.scratch_resource_live.assign(resources.size(), 0);
+        for (const uint32_t pass_index : compiled.pass_order)
+        {
+            const RenderPass& pass = passes[pass_index];
+            for (const ResourceUse& use : pass.reads)
+            {
+                compiled.scratch_resource_live[use.handle.index] = 1;
+            }
+            for (const ResourceUse& use : pass.writes)
+            {
+                compiled.scratch_resource_live[use.handle.index] = 1;
+            }
+            for (const TextureHandle handle : pass.creates)
+            {
+                compiled.scratch_resource_live[handle.index] = 1;
             }
         }
     }

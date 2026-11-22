@@ -83,13 +83,15 @@ namespace SDEngine::RenderGraph
         const std::span<const RenderPass> pass_span(this->passes.data(), this->pass_count);
         const std::span<const ResourceRecord> resource_span(this->resources.data(), this->resource_count);
         Detail::BuildExecutionOrder(pass_span, resource_span, this->compiled);
+        Detail::CullPasses(pass_span, resource_span, this->compiled);
         Detail::PlanBarriers(pass_span, resource_span, this->compiled);
         this->compiled.transient_descs.clear();
         this->compiled.transient_index_of_resource.clear();
         for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
         {
             const ResourceRecord& record = this->resources[resource_index];
-            if (record.is_imported)
+            // 取り込んだものと、カリングで使われなくなったものは、プールに作らせない。
+            if (record.is_imported || this->compiled.scratch_resource_live[resource_index] == 0)
             {
                 this->compiled.transient_index_of_resource.push_back(CompiledGraph::NO_TRANSIENT);
                 continue;
@@ -130,6 +132,13 @@ namespace SDEngine::RenderGraph
                 continue;
             }
             const uint32_t transient_index = this->compiled.transient_index_of_resource[resource_index];
+            if (transient_index == CompiledGraph::NO_TRANSIENT)
+            {
+                // カリングで作らないリソース。実行するパスは使わないので、実物は引かれない。
+                this->resolved_textures.push_back(nullptr);
+                this->resolved_srv_indices.push_back(RenderGraphContext::NO_SRV_INDEX);
+                continue;
+            }
             this->resolved_textures.push_back(&pool.GetTexture(transient_index));
             this->resolved_srv_indices.push_back(pool.GetSrvIndex(transient_index));
         }
@@ -161,12 +170,19 @@ namespace SDEngine::RenderGraph
         commands.ResourceBarriers(this->transitions);
     }
 
+    const CompiledGraph& RenderGraph::GetCompiledGraph() const
+    {
+        Check(this->is_compiled, "Compile の前に GetCompiledGraph を呼んだ");
+        return this->compiled;
+    }
+
     void RenderGraph::Reset()
     {
         this->pass_count = 0;
         this->resource_count = 0;
         this->is_compiled = false;
         this->compiled.pass_order.clear();
+        this->compiled.pass_culled.clear();
         this->compiled.dependencies.clear();
         this->compiled.barriers.clear();
         this->compiled.pass_barrier_ranges.clear();

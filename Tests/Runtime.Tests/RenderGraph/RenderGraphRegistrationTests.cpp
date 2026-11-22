@@ -28,7 +28,11 @@ namespace
             },
             [](RenderGraphContext&) {});
         graph.AddPass(
-            LONG_PASS_NAME_2, [&color](RenderGraphBuilder& builder) { builder.Read(color); },
+            LONG_PASS_NAME_2,
+            [&color](RenderGraphBuilder& builder) {
+                builder.Read(color);
+                builder.AllowPassCulling(false);
+            },
             [](RenderGraphContext&) {});
     }
 }
@@ -91,7 +95,9 @@ TEST_CASE("an imported texture written by a pass is recorded as a root")
     CHECK_FALSE(graph.GetPass(2).is_root);
 
     const auto& compiled = graph.Compile();
-    CHECK(compiled.pass_order.size() == 3);
+    // Plain は出力を持たない（取り込んだリソースを読むだけ）ので、根に届かずカリングされる（FR-RG-03）。
+    CHECK(compiled.pass_order.size() == 2);
+    CHECK(compiled.IsCulled(2));
     CHECK(compiled.transient_descs.empty());
 }
 
@@ -106,6 +112,7 @@ TEST_CASE("Compile lists the created resources and not the imported ones")
         [&](RenderGraphBuilder& builder) {
             color = builder.Create("Color", {.width = 16, .height = 8, .format = Format::Rgba8Unorm});
             builder.Write(color);
+            builder.AllowPassCulling(false);
         },
         [](RenderGraphContext&) {});
 

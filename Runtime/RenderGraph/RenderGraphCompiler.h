@@ -18,6 +18,12 @@ namespace SDEngine::RenderGraph::Detail
     void BuildExecutionOrder(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
                              CompiledGraph& compiled);
 
+    // 根（RenderPass::is_root か、カリングを許さないパス）から、依存を逆にたどり、たどれなかったパスを
+    // compiled.pass_culled に印し、pass_order から外す（D-RG-03）。リソースは、実行するパスのどれかが作る・読む・書く
+    // ものだけを scratch_resource_live に印す。BuildExecutionOrder のあと、PlanBarriers の前に呼ぶ。GPU を使わない。
+    void CullPasses(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
+                    CompiledGraph& compiled);
+
     // 実行順に沿ってリソースごとの状態を追い、各パスの前に要る遷移と、フレームの終わりに取り込んだリソースを
     // final_state へ、トランジェントを作ったときの状態へ戻す遷移を作る。BuildExecutionOrder のあとに呼ぶ。結果は
     // compiled の barriers、pass_barrier_ranges、 final_barrier_range に入れる。状態は、まずリソース全体で追う。

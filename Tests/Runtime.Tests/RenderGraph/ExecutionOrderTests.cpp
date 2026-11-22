@@ -49,7 +49,13 @@ TEST_CASE("the dependency of each pass points to the last pass that wrote the re
             builder.Write(y);
         },
         [](RenderGraphContext&) {});
-    graph.AddPass("C", [&](RenderGraphBuilder& builder) { builder.Read(y); }, [](RenderGraphContext&) {});
+    graph.AddPass(
+        "C",
+        [&](RenderGraphBuilder& builder) {
+            builder.Read(y);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
 
     const Rg::CompiledGraph& compiled = graph.Compile();
     REQUIRE(compiled.pass_order.size() == 3);
@@ -80,6 +86,7 @@ TEST_CASE("a pass that reads two resources written by the same pass has one depe
         [&](RenderGraphBuilder& builder) {
             builder.Read(x);
             builder.Read(y);
+            builder.AllowPassCulling(false);
         },
         [](RenderGraphContext&) {});
 
@@ -98,6 +105,7 @@ TEST_CASE("independent passes keep the registration order")
             [&](RenderGraphBuilder& builder) {
                 const TextureHandle texture = builder.Create(name, SMALL);
                 builder.Write(texture);
+                builder.AllowPassCulling(false);
             },
             [](RenderGraphContext&) {});
     }
@@ -114,7 +122,13 @@ TEST_CASE("an imported texture can be read by the first pass")
 {
     Rg::RenderGraph graph;
     const TextureHandle imported = graph.ImportTexture("T", {.width = 8, .height = 8, .format = Format::Rgba8Unorm});
-    graph.AddPass("First", [&](RenderGraphBuilder& builder) { builder.Read(imported); }, [](RenderGraphContext&) {});
+    graph.AddPass(
+        "First",
+        [&](RenderGraphBuilder& builder) {
+            builder.Read(imported);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
 
     const Rg::CompiledGraph& compiled = graph.Compile();
     CHECK(compiled.pass_order.size() == 1);
