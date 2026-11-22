@@ -10,7 +10,30 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "2b54417f9022fa00";
+    public const string ProtocolHash = "1513066980d20f93";
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
+public enum GizmoPivot
+{
+    Pivot = 0,
+    Center = 1,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<GizmoSpace>))]
+public enum GizmoSpace
+{
+    Global = 0,
+    Local = 1,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<GizmoTool>))]
+public enum GizmoTool
+{
+    Hand = 0,
+    Move = 1,
+    Rotate = 2,
+    Scale = 3,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<HelloRejectCode>))]
@@ -94,6 +117,21 @@ public sealed record HelloReject
 
     [JsonPropertyName("message")]
     public string Message { get; init; } = "";
+}
+
+public sealed record SetTool
+{
+    public const string MessageType = "SetTool";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("tool")]
+    public GizmoTool Tool { get; init; } = GizmoTool.Move;
+
+    [JsonPropertyName("pivot")]
+    public GizmoPivot Pivot { get; init; } = GizmoPivot.Pivot;
+
+    [JsonPropertyName("space")]
+    public GizmoSpace Space { get; init; } = GizmoSpace.Global;
 }
 
 public sealed record Shutdown

@@ -1,7 +1,54 @@
 {
-  "schemaHash": "71e5245317354c1a",
+  "schemaHash": "18ee2f660157c879",
   "components": [],
   "enums": [
+    {
+      "name": "GizmoPivot",
+      "values": [
+        {
+          "name": "Pivot",
+          "value": 0
+        },
+        {
+          "name": "Center",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoSpace",
+      "values": [
+        {
+          "name": "Global",
+          "value": 0
+        },
+        {
+          "name": "Local",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoTool",
+      "values": [
+        {
+          "name": "Hand",
+          "value": 0
+        },
+        {
+          "name": "Move",
+          "value": 1
+        },
+        {
+          "name": "Rotate",
+          "value": 2
+        },
+        {
+          "name": "Scale",
+          "value": 3
+        }
+      ]
+    },
     {
       "name": "HelloRejectCode",
       "values": [

@@ -74,6 +74,37 @@ namespace SDEngine::EditorLink
         std::string reason;
     };
 
+    // ギズモのツールの状態（21_通信と同期 3.4 節、notes C §3 の制御のコマンド。最新が勝つので seq は付けない）。
+    // ランタイムの受け取り（ギズモの種類の切り替え）は FR-SV-05。それまでは、受けても何もしない。
+    enum class GizmoTool : int32_t
+    {
+        Hand,
+        Move,
+        Rotate,
+        Scale,
+    };
+
+    enum class GizmoPivot : int32_t
+    {
+        Pivot,
+        Center,
+    };
+
+    enum class GizmoSpace : int32_t
+    {
+        Global,
+        Local,
+    };
+
+    struct SetTool
+    {
+        static constexpr std::string_view TYPE_NAME = "SetTool";
+
+        GizmoTool tool = GizmoTool::Move;
+        GizmoPivot pivot = GizmoPivot::Pivot;
+        GizmoSpace space = GizmoSpace::Global;
+    };
+
     template <typename T>
     concept Message = requires {
         { T::TYPE_NAME } -> std::convertible_to<std::string_view>;

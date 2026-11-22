@@ -20,7 +20,7 @@
 | 型情報の書き出しと Inspector 生成 | FR-EDT-02 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | C# 側の生成の仕組みは、プロセス分離（FR-EDT-01）より先に要る（U-14-1）。生成物はビルドで `Build/` に書き、L1 がリポジトリと比べる。更新は `Tools/sd.ps1 protocol`（D-EDT-20）。[作業の計画](03_エディタの土台とVolume/FR-EDT-02.md) RESULT: PASS - L0 and L1 only (L2 は FR-TST-01 まで未実装) | 検証済み |
 | エディタとランタイムのプロセス分離 | FR-EDT-01 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | 型情報の生成（FR-EDT-02）のすぐあとに通す（06 C-2、04 R-13）。[作業の計画](03_エディタの土台とVolume/FR-EDT-01.md) RESULT: PASS - L0 and L1 only (L2 は FR-TST-01 まで未実装)。Editor.exe は待ち受け未実装（FR-EDT-13）のため、実機の接続は TcpListener を相手に Runtime.exe --editor で確認 | 検証済み |
 | ドッキングとレイアウトの復元 | FR-EDT-04 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-04.md) RESULT: PASS - L0, L1 and L2 UI automation. L2 image tests are not implemented yet. | 検証済み |
-| メニュー・ツールバー・ステータスバー | FR-EDT-05 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-05.md) | 未着手 |
+| メニュー・ツールバー・ステータスバー | FR-EDT-05 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-05.md) RunTests Debug は RESULT: PASS だが、S-01 の並びとアイコンの字形の目視（スクリーンショット）は未検証。 | 実装済み・未検証 |
 | Unity 風ダークテーマ | FR-EDT-06 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-06.md) | 未着手 |
 | 親子関係と Transform システム | FR-ECS-02 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-02.md) | 未着手 |
 | システムの自己登録と毎フレーム実行 | FR-ECS-03 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-03.md) | 未着手 |

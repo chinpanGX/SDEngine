@@ -17,6 +17,8 @@
   <ItemGroup>
     <!-- 既定レイアウト（S-01）。出力の Layout/ にコピーし、保存したレイアウトが無いときに読む。L1 のテストも同じファイルを読む -->
     <None Update="Layout\DefaultLayout.xml" CopyToOutputDirectory="PreserveNewest" />
+    <!-- ツールバーのアイコン（Material Symbols Outlined。Apache License 2.0、文は Fonts\MaterialSymbols-LICENSE.txt。Q-EDT-10、D-ENG-52） -->
+    <Resource Include="Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />

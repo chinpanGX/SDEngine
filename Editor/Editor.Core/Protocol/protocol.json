@@ -1,6 +1,53 @@
 {
-  "protocolHash": "2b54417f9022fa00",
+  "protocolHash": "1513066980d20f93",
   "enums": [
+    {
+      "name": "GizmoPivot",
+      "values": [
+        {
+          "name": "Pivot",
+          "value": 0
+        },
+        {
+          "name": "Center",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoSpace",
+      "values": [
+        {
+          "name": "Global",
+          "value": 0
+        },
+        {
+          "name": "Local",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoTool",
+      "values": [
+        {
+          "name": "Hand",
+          "value": 0
+        },
+        {
+          "name": "Move",
+          "value": 1
+        },
+        {
+          "name": "Rotate",
+          "value": 2
+        },
+        {
+          "name": "Scale",
+          "value": 3
+        }
+      ]
+    },
     {
       "name": "HelloRejectCode",
       "values": [
@@ -138,6 +185,33 @@
       ],
       "kind": "evt",
       "type": "HelloReject"
+    },
+    {
+      "fields": [
+        {
+          "default": "Move",
+          "enum": "GizmoTool",
+          "ftype": "enum",
+          "meta": {},
+          "name": "tool"
+        },
+        {
+          "default": "Pivot",
+          "enum": "GizmoPivot",
+          "ftype": "enum",
+          "meta": {},
+          "name": "pivot"
+        },
+        {
+          "default": "Global",
+          "enum": "GizmoSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "space"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetTool"
     },
     {
       "fields": [

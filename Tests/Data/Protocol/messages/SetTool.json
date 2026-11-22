@@ -1,0 +1,9 @@
+{
+  "kind": "cmd",
+  "type": "SetTool",
+  "body": {
+    "tool": "Rotate",
+    "pivot": "Center",
+    "space": "Local"
+  }
+}

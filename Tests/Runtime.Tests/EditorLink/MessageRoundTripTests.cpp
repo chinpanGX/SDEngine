@@ -13,8 +13,7 @@
 
 namespace
 {
-    template <typename T>
-    void CheckSampleRoundTripsThroughStruct(std::string_view name)
+    template <typename T> void CheckSampleRoundTripsThroughStruct(std::string_view name)
     {
         using namespace SDEngine::EditorLink;
         for (const auto& sample : SDEngine::Tests::LoadSharedProtocolSamples())
@@ -59,6 +58,7 @@ TEST_CASE("the sample of each connection message round trips through its C++ str
     CheckSampleRoundTripsThroughStruct<Heartbeat>("Heartbeat");
     CheckSampleRoundTripsThroughStruct<Bye>("Bye");
     CheckSampleRoundTripsThroughStruct<Shutdown>("Shutdown");
+    CheckSampleRoundTripsThroughStruct<SetTool>("SetTool");
 }
 
 // 「実装で確かめること」: C# が "G9" で書いた float の文字列を C++ が読み、ビット列まで一致する。
@@ -70,8 +70,7 @@ TEST_CASE("floats written by C# with 9 digits are read back bit for bit, and wri
     for (const auto& entry : floats)
     {
         const std::string text = entry["text"].get<std::string>();
-        const uint32_t expected_bits =
-            static_cast<uint32_t>(std::stoul(entry["bits"].get<std::string>(), nullptr, 16));
+        const uint32_t expected_bits = static_cast<uint32_t>(std::stoul(entry["bits"].get<std::string>(), nullptr, 16));
         CAPTURE(text);
 
         float value = 0.0f;

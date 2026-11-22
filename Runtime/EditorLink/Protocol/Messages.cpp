@@ -7,6 +7,10 @@ namespace SDEngine::EditorLink
 {
     SDENGINE_ENUM(HelloRejectCode, ProtocolMismatch, SchemaMismatch, BadSession)
 
+    SDENGINE_ENUM(GizmoTool, Hand, Move, Rotate, Scale)
+    SDENGINE_ENUM(GizmoPivot, Pivot, Center)
+    SDENGINE_ENUM(GizmoSpace, Global, Local)
+
     SDENGINE_MESSAGE(Hello, MessageKind::Event, SDENGINE_FIELD(protocol_hash), SDENGINE_FIELD(schema_hash),
                      SDENGINE_FIELD(build), SDENGINE_FIELD(pid), SDENGINE_FIELD(session), SDENGINE_FIELD(phase))
     SDENGINE_MESSAGE(HelloAck, MessageKind::Event)
@@ -16,6 +20,7 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(queue_depth), SDENGINE_FIELD(busy))
     SDENGINE_MESSAGE(Bye, MessageKind::Event)
     SDENGINE_MESSAGE(Shutdown, MessageKind::Command, SDENGINE_FIELD(reason))
+    SDENGINE_MESSAGE(SetTool, MessageKind::Command, SDENGINE_FIELD(tool), SDENGINE_FIELD(pivot), SDENGINE_FIELD(space))
 
     namespace Detail
     {
@@ -29,8 +34,7 @@ namespace SDEngine::EditorLink
             return body;
         }
 
-        Result<void, EnvelopeError> ReadMessageBody(const MessageInfo& info, const nlohmann::json& body,
-                                                    void* message)
+        Result<void, EnvelopeError> ReadMessageBody(const MessageInfo& info, const nlohmann::json& body, void* message)
         {
             if (!body.is_object())
             {
