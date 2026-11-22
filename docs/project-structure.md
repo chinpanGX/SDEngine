@@ -62,6 +62,8 @@ Assets/                       デモの資材（D-AST-05）。エンジンとエ
   Settings/                   Render Pipeline Asset（.renderpipeline）（D-ENG-52、D-ENG-60）
 Tools/
   sd.ps1                      よく使うコマンドの入口（build、test、editor、runtime、docs、check）
+  Format-Changed.ps1          変更した C++ のファイルを clang-format（Visual Studio に入っているもの）で整える。`-Check` で確かめるだけ
+  Gen-CompileCommands.ps1     clangd 用の compile_commands.json（Git に入れない）をリポジトリの直下に作る。`.vcxproj` を変えたら作り直す
   RunEditor.bat               ビルドして、エディタを起動する
   AssetConvert/               資材の変換と検証のスクリプト（Python）。変換の元のファイル（BVH）も置く（D-AST-08）
   ProtocolGen/                メッセージの定義から C# を生成するツール（C# のコンソール）（D-ENG-52）
@@ -164,7 +166,7 @@ flowchart TD
 | 対象 | コマンド | 注意 |
 |---|---|---|
 | まとめてビルドとテスト | `Tests\RunTests.bat [Debug または Release]` | 内部でプロジェクトごとにビルドする。結果は `Build/test-results.txt` |
-| よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する（Developer PowerShell でなくてもよい）。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る |
+| よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する（Developer PowerShell でなくてもよい）。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る。`build -Project <プロジェクト名>` で 1 つのプロジェクトだけをビルドし、`build -Quiet` でソリューション全体をビルドする。どちらも error と warning の行と、結果の 1 行だけを出す |
 | ビルドしてエディタを起動 | `Tools\RunEditor.bat [Debug または Release] [nobuild]` | NuGet の復元、Runtime.exe と Editor.exe のビルドのあと、Editor.exe を起動する。テストは実行しない。`nobuild` を付けると、ビルドせずに起動する |
 | C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=ARM64`（`vcvarsarm64.bat` のあと。D-ENV-14） | |
 | C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
