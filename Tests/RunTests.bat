@@ -107,8 +107,23 @@ set "FAILED=1"
 
 if not "!CS_BUILD_OK!"=="1" goto :skipcs
 >> "%LOG%" echo ===== L1 xUnit =====
-dotnet test "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% --no-build -nologo >> "%LOG%" 2>&1
-call :record "L1 C# unit tests (xUnit)"
+if exist "%BUILD%\TestResults\editor-tests.trx" del "%BUILD%\TestResults\editor-tests.trx"
+dotnet test "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% --no-build -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-tests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
+set "CS_TEST_RC=!ERRORLEVEL!"
+set "CS_SUMMARY=%BUILD%\TestResults\editor-tests-summary.txt"
+if not exist "%BUILD%\TestResults" mkdir "%BUILD%\TestResults"
+if exist "!CS_SUMMARY!" del "!CS_SUMMARY!"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.TrxSummary.ps1" -TrxPath "%BUILD%\TestResults\editor-tests.trx" -TestExitCode !CS_TEST_RC! > "!CS_SUMMARY!" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+rem If the summary script could not run, it writes no result line. Record the failure here.
+findstr /b /l /c:"[PASS] L1 C# unit tests" /c:"[FAIL] L1 C# unit tests" "!CS_SUMMARY!" > nul 2>&1
+if "!ERRORLEVEL!"=="0" goto :cssummaryok
+if exist "!CS_SUMMARY!" type "!CS_SUMMARY!" >> "%LOG%"
+>> "%OUT%" echo [FAIL] L1 C# unit tests (xUnit) - summary script wrote no result, see %LOG%
+set "FAILED=1"
+goto :csdone
+:cssummaryok
+type "!CS_SUMMARY!" >> "%OUT%"
 goto :csdone
 :skipcs
 >> "%OUT%" echo [SKIP] L1 C# unit tests - C# build failed
