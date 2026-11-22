@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Core/AutoRegistry.h"
 #include "Core/FrameTiming.h"
 #include "Core/Reflection/Reflect.h"
 #include "Scene/System.h"
@@ -41,14 +42,15 @@ namespace SDEngine::Scene
         std::function<std::unique_ptr<ISystem>()> factory;
     };
 
-    // 自己登録されたシステムの表。登録は静的初期化のあいだ（単一スレッド）だけに行う。
-    // 並びは登録の順（翻訳単位の順で決まる）なので、実行順には使わない。順番は BuildSchedule が決める。
+    // 自己登録されたシステムの表。中身は
+    // AutoRegistry<SystemDesc>（FR-EDT-11）。登録は静的初期化のあいだ（単一スレッド）だけに行う。
+    // 並びは名前の順（登録の順は翻訳単位の順で決まるので使わない）で、実行順ではない。順番は BuildSchedule が決める。
     class SystemRegistry
     {
       public:
         [[nodiscard]] static SystemRegistry& Get();
 
-        // 同じ名前を 2 回登録するのはバグとして止める。
+        // 同じ名前を 2 回登録するのはバグ。AutoRegistry が、最初に一覧を読むとき（BuildSchedule など）に止める。
         void Register(SystemDesc desc);
 
         [[nodiscard]] std::span<const SystemDesc> GetSystems() const;
@@ -57,8 +59,6 @@ namespace SDEngine::Scene
 
       private:
         SystemRegistry() = default;
-
-        std::vector<SystemDesc> systems;
     };
 
     template <typename T>

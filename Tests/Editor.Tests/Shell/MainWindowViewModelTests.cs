@@ -11,7 +11,7 @@ public sealed class MainWindowViewModelTests
     public void ToolbarAndToolsShareOneToolState()
     {
         var channel = new FakeRuntimeChannel(connected: true);
-        var window = new MainWindowViewModel(channel, new FakeShellCommands(), new FakePlaybackControls());
+        var window = new MainWindowViewModel(channel, new FakeShellCommands(), new FakePlaybackControls(), FakeShellCommands.SamplePanels);
         Assert.Same(window.Tools, window.Toolbar.Tools);
         window.Tools.SelectTool(TransformTool.Scale);
         Assert.Equal(GizmoTool.Scale, channel.LastSent<SetTool>().Tool);

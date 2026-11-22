@@ -6,6 +6,7 @@ using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Layout;
+using SDEngine.Editor.Registration;
 using SDEngine.Editor.Themes;
 
 namespace SDEngine.Editor;
@@ -16,12 +17,14 @@ public partial class MainWindow : Window
     private readonly RuntimeConnectionManager _connection;
     private readonly RuntimeEventRouter _events;
 
+    /// <param name="panels">登録したパネル（FR-EDT-11）。</param>
     /// <param name="connection">ランタイムの起動と接続の管理（FR-EDT-13）。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
-    public MainWindow(EditorSettingsPaths paths, RuntimeConnectionManager connection)
+    public MainWindow(EditorSettingsPaths paths, RuntimeConnectionManager connection, PanelCatalog panels)
     {
         _connection = connection;
         // 本物の再生の口は FR-TIME-01〜03 でつなぐ。
-        var viewModel = new MainWindowViewModel(connection.Channel, new WindowShellCommands(this), new UnavailablePlaybackControls());
+        var viewModel = new MainWindowViewModel(
+            connection.Channel, new WindowShellCommands(this, panels, () => DockManager), new UnavailablePlaybackControls(), panels.Panels);
         DataContext = viewModel;
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
@@ -34,7 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
 
-        _layout = new LayoutPersistence(paths, WriteWarning);
+        _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
     }
 

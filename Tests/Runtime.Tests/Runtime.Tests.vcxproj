@@ -68,6 +68,8 @@
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
+    <ClCompile Include="Core\AutoRegistryTests.cpp" />
+    <ClCompile Include="Core\DummyAutoRegistration.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
     <ClCompile Include="Core\CoreResultTests.cpp" />
@@ -130,6 +132,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Core\AutoRegistryTestEntry.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />

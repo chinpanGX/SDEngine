@@ -1,9 +1,12 @@
+using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Registration;
+
 namespace SDEngine.Editor.Core.Shell;
 
 /// <summary>
 /// 最上位の 7 つ（File / Edit / Assets / GameObject / Component / Window / Help。S-01）と中の項目。
 /// Assets、GameObject、Component は、FR-PRJ、FR-HIE-03、FR-INS-04 で項目を足す。
-/// Window の登録したパネルの一覧は FR-EDT-11 で足す。
+/// Window には、登録したパネル（FR-EDT-11）を並べる。
 /// </summary>
 public sealed class MainMenuViewModel
 {
@@ -14,7 +17,8 @@ public sealed class MainMenuViewModel
 
     public IReadOnlyList<MenuItemViewModel> Items { get; }
 
-    public static MainMenuViewModel Create(IShellCommands commands)
+    /// <param name="panels">登録したパネル（<see cref="EditorRegistry.Panels"/>）。Window メニューに、この順で並べる。</param>
+    public static MainMenuViewModel Create(IShellCommands commands, IReadOnlyList<PanelRegistration> panels)
     {
         return new MainMenuViewModel(
         [
@@ -34,15 +38,19 @@ public sealed class MainMenuViewModel
             new MenuItemViewModel("Assets"),
             new MenuItemViewModel("GameObject"),
             new MenuItemViewModel("Component"),
-            new MenuItemViewModel("Window", children:
-            [
-                new MenuItemViewModel("Rendering Debugger", commands.OpenRenderingDebugger),
-            ]),
+            new MenuItemViewModel("Window", children: [.. panels.Select(panel => CreatePanelItem(commands, panel))]),
             new MenuItemViewModel("Help", children:
             [
                 new MenuItemViewModel("About", commands.About),
             ]),
         ]);
+    }
+
+    // Rendering Debugger は、下段のタブのほかに別ウィンドウでも開ける（Q-DBG-06）ので、専用のコマンドにつなぐ。
+    private static MenuItemViewModel CreatePanelItem(IShellCommands commands, PanelRegistration panel)
+    {
+        var command = panel.Id == PanelIds.RenderingDebugger ? commands.OpenRenderingDebugger : commands.OpenPanel(panel.Id);
+        return new MenuItemViewModel(panel.Title, command);
     }
 
     /// <summary>子の無い項目（コマンドにつながる項目）を、メニューの順に返す。</summary>

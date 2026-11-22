@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Shell;
 
 namespace SDEngine.Editor.Tests.Fakes;
@@ -20,11 +21,19 @@ public sealed class FakeShellCommands : IShellCommands
         About = Make("About");
     }
 
+    /// <summary>Window メニューに並べる登録済みパネルの見本。RenderingDebugger は専用のコマンドにつながる。</summary>
+    public static IReadOnlyList<PanelRegistration> SamplePanels { get; } =
+    [
+        new("PanelA", "Panel A", typeof(object)),
+        new("PanelB", "Panel B", typeof(object)),
+        new("RenderingDebugger", "Rendering Debugger", typeof(object)),
+    ];
+
     public List<string> Calls { get; } = [];
 
     /// <summary>メニューの順に、つながるはずのコマンド。</summary>
     public IReadOnlyList<string> ExpectedCalls { get; } =
-        ["Save", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename", "OpenRenderingDebugger", "About"];
+        ["Save", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename", "OpenPanel:PanelA", "OpenPanel:PanelB", "OpenRenderingDebugger", "About"];
 
     public ICommand Save { get; }
 
@@ -43,6 +52,11 @@ public sealed class FakeShellCommands : IShellCommands
     public ICommand OpenRenderingDebugger { get; }
 
     public ICommand About { get; }
+
+    public ICommand OpenPanel(string panelId)
+    {
+        return Make($"OpenPanel:{panelId}");
+    }
 
     private RelayCommand Make(string name)
     {

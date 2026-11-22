@@ -63,11 +63,13 @@
     <ClInclude Include="Assert.h" />
     <ClInclude Include="Async.h" />
     <ClInclude Include="FatalError.h" />
+    <ClInclude Include="AutoRegistry.h" />
     <ClInclude Include="FrameTiming.h" />
     <ClInclude Include="Guid.h" />
     <ClInclude Include="Hash64.h" />
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
+    <ClInclude Include="MacroConcat.h" />
     <ClInclude Include="ProcessMemory.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />

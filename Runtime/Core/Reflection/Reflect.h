@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Core/Assert.h"
+#include "Core/MacroConcat.h"
 #include "Core/Reflection/FieldJson.h"
 #include "Core/Reflection/FieldJsonCollections.h"
 #include "Core/Reflection/FieldName.h"
@@ -159,9 +160,6 @@ namespace SDEngine
         return info;
     }
 }
-
-#define SDENGINE_DETAIL_CONCAT_INNER(a, b) a##b
-#define SDENGINE_DETAIL_CONCAT(a, b) SDENGINE_DETAIL_CONCAT_INNER(a, b)
 
 // コンポーネントのフィールドを 1 つ書く。SDENGINE_COMPONENT の引数の中だけで使う。
 // 第 1 引数は C++ のメンバ名（snake_case）。第 2 引数以降は FieldOptions の指示付き初期化。

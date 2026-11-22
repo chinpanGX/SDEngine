@@ -32,6 +32,9 @@ public interface IShellCommands
     /// <summary>Rendering Debugger を別ウィンドウで開く（Q-DBG-06。FR-DBG-01）。</summary>
     ICommand OpenRenderingDebugger { get; }
 
+    /// <summary>Window メニューの登録したパネルの項目（FR-EDT-11）。開いていれば前に出し、閉じていればフロートで出す。</summary>
+    ICommand OpenPanel(string panelId);
+
     ICommand About { get; }
 }
 
@@ -55,6 +58,8 @@ public class UnavailableShellCommands : IShellCommands
     public virtual ICommand OpenRenderingDebugger { get; } = Unavailable();
 
     public virtual ICommand About { get; } = Unavailable();
+
+    public virtual ICommand OpenPanel(string panelId) => Unavailable();
 
     private static RelayCommand Unavailable()
     {
