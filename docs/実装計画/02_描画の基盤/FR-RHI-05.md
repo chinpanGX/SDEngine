@@ -19,10 +19,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RHI | `RHI/ShaderCompiler.h/.cpp`（足す） | `ShaderIncludeHandler`（`.cpp` の中）、`ShaderBinary::dependencies` | `IDxcIncludeHandler` を実装し、`#include` で読んだファイルを記録する。インクルードしたファイルが変わったときも、そのシェーダを作り直すため。D3D12 のデバイスに触らないので、ワーカーから呼んでよい（D-ENG-53） |
+| RenderHardwareInterface | `RenderHardwareInterface/ShaderCompiler.h/.cpp`（足す） | `ShaderIncludeHandler`（`.cpp` の中）、`ShaderBinary::dependencies` | `IDxcIncludeHandler` を実装し、`#include` で読んだファイルを記録する。インクルードしたファイルが変わったときも、そのシェーダを作り直すため。D3D12 のデバイスに触らないので、ワーカーから呼んでよい（D-ENG-53） |
 | Core | `Core/FileWatcher.h/.cpp` | `SDEngine::FileWatcher` | フォルダ（サブフォルダを含む）の変更を `ReadDirectoryChangesW` で受け取る。受け取るスレッドは `SDEngine::StartThread()` で作る（D-ENG-38）。`TakeChangedPaths()` で、メインスレッドから変わったファイルの一覧を受け取る（メンバの `std::vector` を使い回す。D-ENG-37）。置き場所は [project-structure](../../project-structure.md) の Core（Platform のファイル監視） |
-| RHI | `RHI/PipelineCache.h/.cpp` | `SDEngine::RHI::PipelineCache` | メモリ上の表だけを持つ（ディスクへの保存（`ID3D12PipelineLibrary`）は作らない）。PSO の設定（シェーダのパス、入口、段、描画先の形式など）を鍵にして PSO を持ち、同じ設定の PSO を 2 回作らない。呼び出し側は `PipelineHandle` を持ち、毎フレーム `Get(handle)` で今の PSO を受け取る（差し替えが次のフレームから見える） |
-| RHI | `RHI/PipelineCache.h/.cpp` | `FindAffected(std::span<const std::string> changed_paths)`、`Replace(handle, ShaderBinary...)` | 変わったファイル（`dependencies` を含む）を使う PSO の一覧を返す。`Replace` はメインスレッドだけで呼び、PSO を作って差し替える（D-ENG-53） |
+| RenderHardwareInterface | `RenderHardwareInterface/PipelineCache.h/.cpp` | `SDEngine::RenderHardwareInterface::PipelineCache` | メモリ上の表だけを持つ（ディスクへの保存（`ID3D12PipelineLibrary`）は作らない）。PSO の設定（シェーダのパス、入口、段、描画先の形式など）を鍵にして PSO を持ち、同じ設定の PSO を 2 回作らない。呼び出し側は `PipelineHandle` を持ち、毎フレーム `Get(handle)` で今の PSO を受け取る（差し替えが次のフレームから見える） |
+| RenderHardwareInterface | `RenderHardwareInterface/PipelineCache.h/.cpp` | `FindAffected(std::span<const std::string> changed_paths)`、`Replace(handle, ShaderBinary...)` | 変わったファイル（`dependencies` を含む）を使う PSO の一覧を返す。`Replace` はメインスレッドだけで呼び、PSO を作って差し替える（D-ENG-53） |
 | RenderPipeline | `RenderPipeline/ShaderHotReload.h/.cpp` | `SDEngine::RenderPipeline::ShaderHotReload` | `FileWatcher` と `PipelineCache` をつなぐ。毎フレーム、メインスレッドで `TakeChangedPaths()` を受け、影響する PSO ごとにタスクを走らせる: `co_await Async::SwitchToThreadPool()` → DXC でコンパイル → `co_await Async::SwitchToMainThread()` → 成功なら `Replace`、失敗ならコンパイラの文（何行目のどんなエラーか。`ShaderError`）を `SDEngine::LogError` に書いて前の PSO を残す。同じ PSO のコンパイルが走っている間に変更が来たら、終わったあとにもう 1 回だけ回す |
 | Runtime.exe | `main.cpp`（変える） | — | `main` の最初で `SDEngine::TaskScheduler` を作る。毎フレーム `BeginFrame()` のあと `RunTiming(Initialization)`、`RunTiming(Simulation)`、`RunTiming(Presentation)` を順に回す（システムはまだ無いので、段階の続きの再開だけ。D-ENG-55）。元のフォルダ `Runtime/Shaders/`（場所はビルドのときに渡すか `--shader-dir` で受ける）を `ShaderHotReload` で見張り、元のフォルダが無いときだけ exe の隣の `Shaders/` を読む（D-ENG-57） |
 
@@ -41,10 +41,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 6. Runtime.exe の `main` で `TaskScheduler` を作って段階を回し、`ShaderHotReload` をつなぐ。窓を開いたまま `Runtime/Shaders/` のシェーダを書き換えて（ビルドし直さずに）色が変わることを、スクリーンショットで残す（D-ENG-57）。
 7. `RunTests.bat` を Debug と Release で実行する（Runtime.exe の起動と、L2 の画像テストが通ったままであること）。
 
-### テストコード（`Tests/Runtime.Tests/RHI/`、`Tests/Runtime.Tests/Core/`、`Tests/Runtime.Tests/RenderPipeline/`）
+### テストコード（`Tests/Runtime.Tests/RenderHardwareInterface/`、`Tests/Runtime.Tests/Core/`、`Tests/Runtime.Tests/RenderPipeline/`）
 
 ```cpp
-// RHI/ShaderCompilerTests.cpp（足す）
+// RenderHardwareInterface/ShaderCompilerTests.cpp（足す）
 TEST_CASE("ShaderCompiler resolves #include and records the included files")
 {
     // 一時フォルダに Common.hlsli と Main.hlsl（#include "Common.hlsli"）を書き、
@@ -66,7 +66,7 @@ TEST_CASE("FileWatcher reports a file written in the watched folder")
     // 一時フォルダを見張り、ファイルを書き換えたあと、TakeChangedPaths() を 2 秒まで繰り返して、そのパスが届く
 }
 
-// RHI/PipelineCacheTests.cpp
+// RenderHardwareInterface/PipelineCacheTests.cpp
 TEST_CASE("the same pipeline settings create the PSO only once")
 {
     // 同じ設定で 2 回 Create し、同じ handle と同じ PSO が返る

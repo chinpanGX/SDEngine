@@ -42,7 +42,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 // 1. Tests/Runtime.Tests/RenderPipeline/IdBufferTests.cpp（受け入れ条件 1 の GPU の部分）
 TEST_CASE("the id buffer returns the nearest entity at the requested pixel")
 {
-    auto device = SDEngine::RHI::Device::Create({.enable_debug_layer = true});
+    auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true});
     IdBufferPass pass(**device, 64, 64);
     // 番号 1: 左半分を覆う四角（奥）。番号 2: 中央の小さな四角（手前）。番号 3: 右上のアイコン
     const std::array<IdDraw, 2> draws = {

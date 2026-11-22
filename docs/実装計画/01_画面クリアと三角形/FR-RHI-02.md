@@ -23,12 +23,12 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RHI | `RHI/ShaderCompiler.h/.cpp` | `SDEngine::RHI::ShaderCompiler` | DXC をライブラリとして使う（`IDxcUtils`、`IDxcCompiler3`。D-ENG-03）。`Compile(path, entry_point, stage)` は `Result<ShaderBinary, ShaderError>` を返す（詳しい理由が要るので専用の型。D-ENG-20）。ターゲットは SM 6.6（`vs_6_6`、`ps_6_6`）。D3D12 のオブジェクトに触らないので、のちにワーカーから呼んでよい（D-ENG-53 の (3)）。`#include` とホットリロードは FR-RHI-05 で足す |
-| RHI | `RHI/ShaderCompiler.h` | `SDEngine::RHI::ShaderError` | コンパイラのエラーの文章（何行目のどんなエラーか）と `HRESULT` |
-| RHI | `RHI/RootSignature.h/.cpp` | `SDEngine::RHI::RootSignature` | グローバル bindless のルートシグネチャ 1 種類 ＋ ルート定数（D-ENG-03）。フラグは `CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED` と `SAMPLER_HEAP_DIRECTLY_INDEXED`。三角形の頂点の位置と色は、ルート定数で渡す |
-| RHI | `RHI/PipelineState.h/.cpp` | `SDEngine::RHI::GraphicsPipelineState` | グラフィックスの PSO。頂点シェーダ、ピクセルシェーダ、描画先の形式。深度は使わない（深度は FR-RHI-06） |
-| RHI | `RHI/CommandList.h/.cpp`（足す） | `SetPipeline()`、`SetRootConstants()`、`SetViewportAndScissor()`、`Draw(vertex_count)` | 三角形を描くのに要るものだけ |
-| RHI | `RHI/Device.h/.cpp`（足す） | `DeviceDesc::enable_gpu_based_validation` | GPU-Based Validation を有効にする。描画が変わる要件の L2 で使う（[40_検証](../../仕様書/品質/40_検証.md) §3.1）。下の三角形のテストで有効にする |
+| RenderHardwareInterface | `RenderHardwareInterface/ShaderCompiler.h/.cpp` | `SDEngine::RenderHardwareInterface::ShaderCompiler` | DXC をライブラリとして使う（`IDxcUtils`、`IDxcCompiler3`。D-ENG-03）。`Compile(path, entry_point, stage)` は `Result<ShaderBinary, ShaderError>` を返す（詳しい理由が要るので専用の型。D-ENG-20）。ターゲットは SM 6.6（`vs_6_6`、`ps_6_6`）。D3D12 のオブジェクトに触らないので、のちにワーカーから呼んでよい（D-ENG-53 の (3)）。`#include` とホットリロードは FR-RHI-05 で足す |
+| RenderHardwareInterface | `RenderHardwareInterface/ShaderCompiler.h` | `SDEngine::RenderHardwareInterface::ShaderError` | コンパイラのエラーの文章（何行目のどんなエラーか）と `HRESULT` |
+| RenderHardwareInterface | `RenderHardwareInterface/RootSignature.h/.cpp` | `SDEngine::RenderHardwareInterface::RootSignature` | グローバル bindless のルートシグネチャ 1 種類 ＋ ルート定数（D-ENG-03）。フラグは `CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED` と `SAMPLER_HEAP_DIRECTLY_INDEXED`。三角形の頂点の位置と色は、ルート定数で渡す |
+| RenderHardwareInterface | `RenderHardwareInterface/PipelineState.h/.cpp` | `SDEngine::RenderHardwareInterface::GraphicsPipelineState` | グラフィックスの PSO。頂点シェーダ、ピクセルシェーダ、描画先の形式。深度は使わない（深度は FR-RHI-06） |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `SetPipeline()`、`SetRootConstants()`、`SetViewportAndScissor()`、`Draw(vertex_count)` | 三角形を描くのに要るものだけ |
+| RenderHardwareInterface | `RenderHardwareInterface/Device.h/.cpp`（足す） | `DeviceDesc::enable_gpu_based_validation` | GPU-Based Validation を有効にする。描画が変わる要件の L2 で使う（[40_検証](../../仕様書/品質/40_検証.md) §3.1）。下の三角形のテストで有効にする |
 | シェーダ | `Runtime/Shaders/Triangle.hlsl` | `VSMain`、`PSMain` | 頂点バッファを使わず、`SV_VertexID` でルート定数から位置と色を取る。色は頂点の間で線形に補間する。`Runtime/Shaders/` は、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52 の (5)）。テストの exe の隣（`Build/tests/<構成>/Shaders/`）にもコピーする |
 | Asset | `Asset/ImageFile.h/.cpp` | `SDEngine::Asset::SaveImagePng()` | RGBA8 の画素（`std::span<const uint8_t>`、幅、高さ）を DirectXTex（WIC）で PNG に書く。受け入れ条件 4 の候補の保存に使う。読み込み（`LoadImagePng()`）は FR-TST-01 で足す（画像の読み込みは Asset で CPU のデータを返す。D-ENG-53 の (2)） |
 | テスト | `Tests/Runtime.Tests/Common/ReferenceRasterizer.h/.cpp` | `SDEngine::Tests::CountCoveredPixels()`、`IsCovered()` | CPU の参照のラスタライザ。画素の中心が三角形の内側か、辺の上なら top-left のフィルルールで決める。受け入れ条件 2、3 の比較先 |
@@ -48,23 +48,23 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 6. `Asset::SaveImagePng` を作り、三角形のテストの最後に候補を書く（下の 3。受け入れ条件 4）。書いた `Tests/Images/test_triangle.png` を開いて、三角形が写っていることを確かめる。
 7. Runtime.exe で三角形を描き、`RunTests.bat` の Runtime.exe の起動（`--frames 3 --debug-layer`）が通ることを確かめる。
 
-### テストコード（`Tests/Runtime.Tests/RHI/`、`Tests/Runtime.Tests/Common/`）
+### テストコード（`Tests/Runtime.Tests/RenderHardwareInterface/`、`Tests/Runtime.Tests/Common/`）
 
 ```cpp
-// RHI/ShaderCompilerTests.cpp（TRIANGLE_SHADER_PATH はテストの exe の隣の Shaders/Triangle.hlsl）
+// RenderHardwareInterface/ShaderCompilerTests.cpp（TRIANGLE_SHADER_PATH はテストの exe の隣の Shaders/Triangle.hlsl）
 TEST_CASE("ShaderCompiler compiles a vertex shader for SM 6.6")
 {
-    SDEngine::RHI::ShaderCompiler compiler;
-    const auto binary = compiler.Compile(TRIANGLE_SHADER_PATH, "VSMain", SDEngine::RHI::ShaderStage::Vertex);
+    SDEngine::RenderHardwareInterface::ShaderCompiler compiler;
+    const auto binary = compiler.Compile(TRIANGLE_SHADER_PATH, "VSMain", SDEngine::RenderHardwareInterface::ShaderStage::Vertex);
     REQUIRE(binary.has_value());
     CHECK(!binary->bytes.empty());
 }
 
 TEST_CASE("ShaderCompiler returns the compiler message for a broken shader")
 {
-    SDEngine::RHI::ShaderCompiler compiler;
+    SDEngine::RenderHardwareInterface::ShaderCompiler compiler;
     const auto binary = compiler.CompileSource("float4 VSMain() : SV_Position { return oops; }", "VSMain",
-                                               SDEngine::RHI::ShaderStage::Vertex);
+                                               SDEngine::RenderHardwareInterface::ShaderStage::Vertex);
     REQUIRE_FALSE(binary.has_value());
     CHECK(binary.error().message.find("oops") != std::string::npos);
 }
@@ -78,7 +78,7 @@ TEST_CASE("the reference rasterizer covers exactly half of a square split along 
     CHECK(upper + lower == 16);
 }
 
-// RHI/TriangleTests.cpp（受け入れ条件 1〜4。値を測る L2 を doctest の GPU のテストで判定する。D-TST-11）
+// RenderHardwareInterface/TriangleTests.cpp（受け入れ条件 1〜4。値を測る L2 を doctest の GPU のテストで判定する。D-TST-11）
 TEST_CASE("a triangle with known vertex colors matches the reference")
 {
     constexpr uint32_t SIZE = 256;  // 1% の判定に足りる画素数にする
@@ -86,7 +86,7 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
     // 頂点（画素の座標）と色。重心は (128, 106.67)
     const std::array<Vertex, 3> vertices = {{{{32, 32}, {1, 0, 0}}, {{224, 64}, {0, 1, 0}}, {{128, 224}, {0, 0, 1}}}};
 
-    auto device = SDEngine::RHI::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
+    auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
     REQUIRE(device.has_value());
     // ... FR-RHI-01 のクリアのテストと同じ手順で、クリアのあとに三角形を描いて読み戻し、pixels に入れる ...
 

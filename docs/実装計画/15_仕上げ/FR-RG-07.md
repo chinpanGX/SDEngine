@@ -22,8 +22,8 @@ GPU フレーム時間の平均は、暫定値（案）従来版の 105% 以下�
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| RHI | `RHI/Barrier.h/.cpp` | `SDEngine::RHI::BarrierMode`（`Legacy` / `Enhanced`）、`BarrierBatch` | バリアを方式に依らない形で受け、従来の `ResourceBarrier` か、Enhanced Barriers（`ID3D12GraphicsCommandList7::Barrier`）に変えて出す |
-| RHI | `RHI/Device.h/.cpp`（足す） | `SupportsEnhancedBarriers()` | `CheckFeatureSupport` で Enhanced Barriers が使えるかを確かめ、起動ログに書く |
+| RenderHardwareInterface | `RenderHardwareInterface/Barrier.h/.cpp` | `SDEngine::RenderHardwareInterface::BarrierMode`（`Legacy` / `Enhanced`）、`BarrierBatch` | バリアを方式に依らない形で受け、従来の `ResourceBarrier` か、Enhanced Barriers（`ID3D12GraphicsCommandList7::Barrier`）に変えて出す |
+| RenderHardwareInterface | `RenderHardwareInterface/Device.h/.cpp`（足す） | `SupportsEnhancedBarriers()` | `CheckFeatureSupport` で Enhanced Barriers が使えるかを確かめ、起動ログに書く |
 | RenderGraph | `RenderGraph/BarrierPlanner.h/.cpp`（「実行順とバリアの自動決定」FR-RG-02 で作ったもの。変える） | — | リソースの宣言から、Enhanced Barriers の Sync / Access / Layout を決める。方式と本数を Render Graph の出力（FR-RG-06）に足す |
 | Runtime.exe | `Runtime/Runtime/main.cpp`（変える） | — | バリアの方式を起動の引数で選べるようにする（両方で描いて比べるため。既定は Enhanced）。引数は D-EDT-16 の一覧に無いので、[40_検証](../../仕様書/品質/40_検証.md) の FR-TST-01 の行に足してから使う |
 | テスト | `Tests/Runtime.Tests/RenderGraph/EnhancedBarrierTests.cpp`、または `RunTests.bat` の L2 の行 | — | (a)〜(c) と GPU フレーム時間の記録 |

@@ -21,8 +21,8 @@ SER は「SER が使える環境でのみ」判定する（U-09）。使えな�
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| RHI | `RHI/RaytracingSupport.h/.cpp`（FR-GI-01 で作ったもの。足す） | `SupportsShaderExecutionReordering()` | `CheckFeatureSupport` で SER（SM 6.9）が使えるかを確かめ、起動ログに書く |
-| RHI | `RHI/ShaderCompiler.h/.cpp`（足す） | — | SM 6.9 のターゲットでコンパイルできるようにする |
+| RenderHardwareInterface | `RenderHardwareInterface/RaytracingSupport.h/.cpp`（FR-GI-01 で作ったもの。足す） | `SupportsShaderExecutionReordering()` | `CheckFeatureSupport` で SER（SM 6.9）が使えるかを確かめ、起動ログに書く |
+| RenderHardwareInterface | `RenderHardwareInterface/ShaderCompiler.h/.cpp`（足す） | — | SM 6.9 のターゲットでコンパイルできるようにする |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheTracePass.h/.cpp`（変える） | — | SER あり版を選べるようにする。使えない環境では SER なし版だけを使う |
 | シェーダ | `Runtime/Shaders/SurfaceCache/Trace.hlsl`（変える）、または SER あり版のシェーダ | — | 当たった先のマテリアルなどで並べ替えてからシェーディングする（書き方は「確認したいこと」の 1 の答えで決める。置き場所は D-ENG-52） |
 | テスト | `RunTests.bat` の行、または `Tests/Runtime.Tests/RenderPipeline/SerTests.cpp` | — | (a)、(b)。使えない環境では理由付きの SKIP を出す（SKIP は合格に数えない。[40_検証](../../仕様書/品質/40_検証.md) §3.5） |

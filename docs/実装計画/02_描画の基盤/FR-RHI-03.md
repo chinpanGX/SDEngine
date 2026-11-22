@@ -18,36 +18,36 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RHI | `RHI/MemoryAllocator.h/.cpp` | `SDEngine::RHI::MemoryAllocator` | `D3D12MA::Allocator` のラッパ。`CreateResource()`、`GetStatistics()`（確保バイト数と確保数。`MemoryStatistics` 構造体、`uint64_t` と `uint32_t`）。`Device` が 1 つ持つ |
-| RHI | `RHI/Fence.h/.cpp` | `SDEngine::RHI::Fence` | `ID3D12Fence` と待つためのイベント（Win32。D-ENG-27）。`Signal(queue)` は信号の値を返す。`Wait(value)`、`GetCompletedValue()`。FR-RHI-01 の `Device` が持つフェンスを、これに置き換える |
-| RHI | `RHI/CommandAllocatorPool.h/.cpp` | `SDEngine::RHI::CommandAllocatorPool` | 使い終わったコマンドアロケータを、フェンスの値と一緒に返してもらい、その値を GPU が過ぎたら `Reset()` して使い回す |
-| RHI | `RHI/RingAllocator.h` | `SDEngine::RHI::RingAllocator` | リングのオフセットの計算だけ（GPU を使わない）。`Allocate(size, alignment)` は `std::optional<uint64_t>`（空きが足りなければ空）。`Retire(frame_fence_value)`、`Reclaim(completed_fence_value)` |
-| RHI | `RHI/UploadRingBuffer.h/.cpp` | `SDEngine::RHI::UploadRingBuffer` | 起動時に 1 回作り、ずっと Map したままのアップロード用バッファ。`RingAllocator` で場所を決め、`UploadAllocation`（書き込み先の `std::span<std::byte>`、GPU の仮想アドレス、オフセット）を返す。大きさは 32 MiB を 1 つ（起動時に作る）。1 フレームで足りなければプログラムのバグとして `SDEngine::Check` で止める。テクスチャの読み込みのような大きな転送はリングを使わず、その場で作る一時的なアップロードバッファで送る（FR-RHI-04） |
-| RHI | `RHI/FrameResources.h/.cpp` | `SDEngine::RHI::FrameResources` | `Create(Device&, uint32_t frame_count = 2)`。フレーム・イン・フライトの数は 2 か 3 で、範囲の外は `SDEngine::Check` で止める（D-ENG-09 の「2〜3」。既定は遅延の小さい 2）。その数だけ、フレームごとのフェンスの値を持つ。`BeginFrame()` は、使い回すフレームの GPU の完了を待ち、そのフレームのアロケータとリングの場所を返してもらう。`EndFrame()` はキューに信号を出す。`GetCommandList()` |
-| RHI | `RHI/Texture.h/.cpp`（変える） | — | 確保を `MemoryAllocator` に替える（FR-RHI-01 の `CreateCommittedResource` から） |
+| RenderHardwareInterface | `RenderHardwareInterface/MemoryAllocator.h/.cpp` | `SDEngine::RenderHardwareInterface::MemoryAllocator` | `D3D12MA::Allocator` のラッパ。`CreateResource()`、`GetStatistics()`（確保バイト数と確保数。`MemoryStatistics` 構造体、`uint64_t` と `uint32_t`）。`Device` が 1 つ持つ |
+| RenderHardwareInterface | `RenderHardwareInterface/Fence.h/.cpp` | `SDEngine::RenderHardwareInterface::Fence` | `ID3D12Fence` と待つためのイベント（Win32。D-ENG-27）。`Signal(queue)` は信号の値を返す。`Wait(value)`、`GetCompletedValue()`。FR-RHI-01 の `Device` が持つフェンスを、これに置き換える |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandAllocatorPool.h/.cpp` | `SDEngine::RenderHardwareInterface::CommandAllocatorPool` | 使い終わったコマンドアロケータを、フェンスの値と一緒に返してもらい、その値を GPU が過ぎたら `Reset()` して使い回す |
+| RenderHardwareInterface | `RenderHardwareInterface/RingAllocator.h` | `SDEngine::RenderHardwareInterface::RingAllocator` | リングのオフセットの計算だけ（GPU を使わない）。`Allocate(size, alignment)` は `std::optional<uint64_t>`（空きが足りなければ空）。`Retire(frame_fence_value)`、`Reclaim(completed_fence_value)` |
+| RenderHardwareInterface | `RenderHardwareInterface/UploadRingBuffer.h/.cpp` | `SDEngine::RenderHardwareInterface::UploadRingBuffer` | 起動時に 1 回作り、ずっと Map したままのアップロード用バッファ。`RingAllocator` で場所を決め、`UploadAllocation`（書き込み先の `std::span<std::byte>`、GPU の仮想アドレス、オフセット）を返す。大きさは 32 MiB を 1 つ（起動時に作る）。1 フレームで足りなければプログラムのバグとして `SDEngine::Check` で止める。テクスチャの読み込みのような大きな転送はリングを使わず、その場で作る一時的なアップロードバッファで送る（FR-RHI-04） |
+| RenderHardwareInterface | `RenderHardwareInterface/FrameResources.h/.cpp` | `SDEngine::RenderHardwareInterface::FrameResources` | `Create(Device&, uint32_t frame_count = 2)`。フレーム・イン・フライトの数は 2 か 3 で、範囲の外は `SDEngine::Check` で止める（D-ENG-09 の「2〜3」。既定は遅延の小さい 2）。その数だけ、フレームごとのフェンスの値を持つ。`BeginFrame()` は、使い回すフレームの GPU の完了を待ち、そのフレームのアロケータとリングの場所を返してもらう。`EndFrame()` はキューに信号を出す。`GetCommandList()` |
+| RenderHardwareInterface | `RenderHardwareInterface/Texture.h/.cpp`（変える） | — | 確保を `MemoryAllocator` に替える（FR-RHI-01 の `CreateCommittedResource` から） |
 | Core | `Core/ProcessMemory.h/.cpp` | `SDEngine::GetPrivateBytes()` | `GetProcessMemoryInfo` の `PrivateUsage` を `uint64_t` で返す。受け入れ条件 3 の計測と、Runtime.exe のログに使う |
 | Runtime.exe | `main.cpp`（変える） | — | 毎フレームのクリアと三角形を `FrameResources` で回す。終わるときに D3D12MA の統計とプライベートバイト数をログに書く |
 
-- D3D12 Memory Allocator の `.cpp` は「ビルドは未設定」（[libraries](../../rules/libraries.md)）。RHI.vcxproj に `D3D12MemAlloc.cpp` を足し、`libraries.md` の表の「ビルド」の欄を直す（足し方は `libraries.md` に従う）。
+- D3D12 Memory Allocator の `.cpp` は「ビルドは未設定」（[libraries](../../rules/libraries.md)）。RenderHardwareInterface.vcxproj に `D3D12MemAlloc.cpp` を足し、`libraries.md` の表の「ビルド」の欄を直す（足し方は `libraries.md` に従う）。
 - 毎フレーム通る処理なので、定常状態でヒープを確保しない（D-ENG-37）。プールとリングのコンテナは、起動時に `reserve()` し、`clear()` で使い回す。
 - コマンドの記録はシングルスレッド（D-ENG-09）。
 
 ### 手順
 
-1. RHI.vcxproj に D3D12MA の `.cpp` を足し、`MemoryAllocator` を作る。`Texture` の確保をこれに替え、FR-RHI-01 と FR-RHI-02 のテストが通ることを確かめる。
+1. RenderHardwareInterface.vcxproj に D3D12MA の `.cpp` を足し、`MemoryAllocator` を作る。`Texture` の確保をこれに替え、FR-RHI-01 と FR-RHI-02 のテストが通ることを確かめる。
 2. `RingAllocator` を作る。GPU を使わないテストを先に書く（下の 1）。
 3. `Fence`、`CommandAllocatorPool`、`UploadRingBuffer`、`FrameResources` を作る。
 4. 1000 フレームのテスト（下の 2）を通す。
 5. Runtime.exe を `FrameResources` で回し、`RunTests.bat` の Runtime.exe の起動（`--frames 3 --debug-layer`）と、L2 の `test_triangle` の画像テスト（FR-TST-01）が通ったままであることを確かめる。
 6. 測ったプライベートバイト数の増加を、値と日付、基準機（RTX 3060 Ti）かどうかと一緒に、[実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足す。
 
-### テストコード（`Tests/Runtime.Tests/RHI/`）
+### テストコード（`Tests/Runtime.Tests/RenderHardwareInterface/`）
 
 ```cpp
-// RHI/RingAllocatorTests.cpp（GPU を使わない）
+// RenderHardwareInterface/RingAllocatorTests.cpp（GPU を使わない）
 TEST_CASE("RingAllocator aligns, wraps and reclaims by fence value")
 {
-    SDEngine::RHI::RingAllocator ring(1024);
+    SDEngine::RenderHardwareInterface::RingAllocator ring(1024);
     CHECK(ring.Allocate(100, 256) == 0);
     CHECK(ring.Allocate(100, 256) == 256);  // 揃えの分だけ進む
     ring.Retire(1);                          // フレーム 1 の分を締める
@@ -56,16 +56,16 @@ TEST_CASE("RingAllocator aligns, wraps and reclaims by fence value")
     CHECK(ring.Allocate(600, 256).has_value());  // 先頭に戻って取れる
 }
 
-// RHI/FrameResourcesTests.cpp（受け入れ条件 1〜3。L2 の決定的な値は doctest の GPU のテストで判定する。D-TST-11）
+// RenderHardwareInterface/FrameResourcesTests.cpp（受け入れ条件 1〜3。L2 の決定的な値は doctest の GPU のテストで判定する。D-TST-11）
 TEST_CASE("1000 frames keep D3D12MA statistics identical between frame 100 and frame 1000")
 {
-    auto device = SDEngine::RHI::Device::Create({.enable_debug_layer = true});
+    auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true});
     REQUIRE(device.has_value());
-    auto frames = SDEngine::RHI::FrameResources::Create(**device);  // 既定の 2 フレーム
+    auto frames = SDEngine::RenderHardwareInterface::FrameResources::Create(**device);  // 既定の 2 フレーム
     REQUIRE(frames.has_value());
     // 描画先、読み戻し先を作る ...
 
-    SDEngine::RHI::MemoryStatistics at_frame_100 = {};
+    SDEngine::RenderHardwareInterface::MemoryStatistics at_frame_100 = {};
     uint64_t private_bytes_at_100 = 0;
     for (uint32_t frame = 1; frame <= 1000; ++frame)
     {

@@ -21,8 +21,8 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| RHI | `RHI/CommandQueue.h/.cpp` | `SDEngine::RHI::CommandQueue`（`Direct` / `Compute`） | コンピュートのキューを足す。キューの間の待ち合わせ（フェンスの Signal / Wait）。`GetClockCalibration` とタイムスタンプの周波数を返す |
-| RHI | `RHI/CommandList.h/.cpp`（足す） | — | コンピュートのコマンドリストとアロケータのプール（フレーム・イン・フライト。D-ENG-09） |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandQueue.h/.cpp` | `SDEngine::RenderHardwareInterface::CommandQueue`（`Direct` / `Compute`） | コンピュートのキューを足す。キューの間の待ち合わせ（フェンスの Signal / Wait）。`GetClockCalibration` とタイムスタンプの周波数を返す |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | — | コンピュートのコマンドリストとアロケータのプール（フレーム・イン・フライト。D-ENG-09） |
 | RenderGraph | `RenderGraph/RenderGraph.h/.cpp`（変える） | `PassQueue`（`Graphics` / `AsyncCompute`） | パスの登録にキューの指定を足す。コンパイルで、キューをまたぐ依存に待ち合わせを入れ、キューごとに記録して投入する。全部をグラフィックスに置く版も選べる（(a) の比較のため。選ぶ起動の引数は D-EDT-16 の一覧に無いので、[40_検証](../../仕様書/品質/40_検証.md) の FR-TST-01 の行に足してから使う） |
 | RenderGraph | `RenderGraph/GpuTimer.h/.cpp`（「パスごとの PIX マーカーとタイムスタンプ」FR-RG-05 で作ったもの。変える） | — | コンピュートのキューのタイムスタンプを取り、2 つのキューの時計を突き合わせて、パスの区間を同じ時間軸に並べる |
 | RenderPipeline | GTAO のパス（「GTAO と SSR」FR-RND-07）と SCGI のキャッシュの更新の 4 つのパス（Allocate、Schedule、Trace、Evict。FR-GI-03）（変える） | — | キューを `AsyncCompute` にして登録する。SCGI の Resolve 以降（FR-GI-04）はグラフィックスのキューに残す（決めたことの 2） |

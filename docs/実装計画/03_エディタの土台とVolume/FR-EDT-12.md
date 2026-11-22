@@ -22,7 +22,7 @@ FR-RHI-01 の `Core/Log`（LogInfo / LogWarning / LogError）を広げる。メ�
 | Core | `Core/Log.h`（変える） | `LogInfo(category, message)`、`LogWarning(category, message)`、`LogError(category, message)` | カテゴリは文字列で受ける。カテゴリを渡さない今の関数は `"General"` にする |
 | EditorLink | `Runtime/EditorLink/LogForwarder.h/.cpp` | `SDEngine::EditorLink::LogForwarder` | `AddLogSink` で受けたログを、上限 256 件の並びにためる。あふれたら古いものを捨てて数える。`TakeBatch(now)` は前回から 100 ms 以上たっていれば、たまった分（最大 256 件）と「N 件省略」の 1 件を返す。時刻を引数で受け、テストで進められるようにする。`HelloAck` の前は送らずにため続け（同じ 256 件の上限）、`HelloAck` のあとの最初の `TakeBatch` で送る |
 | EditorLink | ネットワークスレッドの送信（FR-EDT-03 で作った所。変える） | — | ネットワークスレッドで `LogForwarder::TakeBatch` を呼び、空でなければ `SendLogBatch` で送る |
-| RHI | `RHI/ShaderCompiler.cpp`（変える） | — | コンパイルエラーを `category = "Shader"` とシェーダのファイルを `asset` に入れて書く（FR-RHI-05 のエラーの出し方を広げる） |
+| RenderHardwareInterface | `RenderHardwareInterface/ShaderCompiler.cpp`（変える） | — | コンパイルエラーを `category = "Shader"` とシェーダのファイルを `asset` に入れて書く（FR-RHI-05 のエラーの出し方を広げる） |
 | Editor.Core | `Logging/LogEntry.cs` | `SDEngine.Editor.Core.Logging.LogEntry`、`LogLevel` | `LogBatch` の 1 件と同じ項目。Console（FR-CON-01 の `ConsoleViewModel.Add`）が受ける型 |
 | Editor.Core | `Logging/LogStore.cs` | `LogStore` | `LogBatch` を受けて順に足し、`EntryAdded` と `Latest` を出す。エディタ自身の警告（レイアウトが読めない（FR-EDT-04）、digest のずれ（FR-EDT-14）など）も `AddEditorEntry` で同じ所に入れる。件数の上限は置かない（FR-CON-01 と同じ扱い） |
 | Editor.Core | `Logging/LogBatchHandler.cs` | `LogBatchHandler` | `RuntimeEventRouter` の `LogBatch` の受け手。`LogStore` に足す |

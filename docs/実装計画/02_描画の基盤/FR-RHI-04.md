@@ -16,24 +16,24 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 
 ### 作るファイルとクラス
 
-テクスチャのファイルの読み込みは、最初から Asset に置き、CPU の画素を返す。RHI は CPU の画素から GPU のテクスチャを作る API だけを持ち、GPU への転送と GPU のリソースの解放は RenderPipeline が行う（D-ENG-53）。RHI は Asset を参照できないので、つなぐのはテストと RenderPipeline。
+テクスチャのファイルの読み込みは、最初から Asset に置き、CPU の画素を返す。RenderHardwareInterface は CPU の画素から GPU のテクスチャを作る API だけを持ち、GPU への転送と GPU のリソースの解放は RenderPipeline が行う（D-ENG-53）。RenderHardwareInterface は Asset を参照できないので、つなぐのはテストと RenderPipeline。
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RHI | `RHI/DescriptorHeap.h/.cpp` | `SDEngine::RHI::DescriptorHeap` | シェーダから見える CBV/SRV/UAV のヒープ（65,536 個）とサンプラのヒープ（2,048 個。シェーダから見えるサンプラのヒープの上限）を 1 つずつ持つ。シェーダは `ResourceDescriptorHeap[index]` と `SamplerDescriptorHeap[index]` で引く（SM 6.6。D-ENG-03）。足りなくなったら測って増やす |
-| RHI | `RHI/DescriptorHeap.h` | `SDEngine::RHI::DescriptorIndex` | ヒープの中の番号（`uint32_t`）。空いた番号を使い回す（解放は、使っていたフレームの GPU の完了のあと） |
-| RHI | `RHI/Buffer.h/.cpp` | `SDEngine::RHI::Buffer` | `MemoryAllocator` で確保するバッファ。`Create(Device&, BufferDesc)`。SRV（構造化バッファとバイトアドレスバッファ）を作り、`GetSrvIndex()` で番号を返す |
-| RHI | `RHI/Texture.h/.cpp`（足す） | `Texture::Create(Device&, TextureDesc, std::span<const SubresourceData>)`、`GetSrvIndex()` | CPU の画素から 2D テクスチャ（ミップを含む）を作り、アップロードして SRV を作る。リングに入らない大きさは、その場で作る一時的なアップロードバッファで送る（FR-RHI-03 で決めたこと） |
-| RHI | `RHI/Samplers.h/.cpp` | `SDEngine::RHI::CreateDefaultSamplers()` | サンプラのヒープに、決まった番号でサンプラを作る（このテストでは点と線形の 2 つ）。番号はシェーダと共有する定数 |
+| RenderHardwareInterface | `RenderHardwareInterface/DescriptorHeap.h/.cpp` | `SDEngine::RenderHardwareInterface::DescriptorHeap` | シェーダから見える CBV/SRV/UAV のヒープ（65,536 個）とサンプラのヒープ（2,048 個。シェーダから見えるサンプラのヒープの上限）を 1 つずつ持つ。シェーダは `ResourceDescriptorHeap[index]` と `SamplerDescriptorHeap[index]` で引く（SM 6.6。D-ENG-03）。足りなくなったら測って増やす |
+| RenderHardwareInterface | `RenderHardwareInterface/DescriptorHeap.h` | `SDEngine::RenderHardwareInterface::DescriptorIndex` | ヒープの中の番号（`uint32_t`）。空いた番号を使い回す（解放は、使っていたフレームの GPU の完了のあと） |
+| RenderHardwareInterface | `RenderHardwareInterface/Buffer.h/.cpp` | `SDEngine::RenderHardwareInterface::Buffer` | `MemoryAllocator` で確保するバッファ。`Create(Device&, BufferDesc)`。SRV（構造化バッファとバイトアドレスバッファ）を作り、`GetSrvIndex()` で番号を返す |
+| RenderHardwareInterface | `RenderHardwareInterface/Texture.h/.cpp`（足す） | `Texture::Create(Device&, TextureDesc, std::span<const SubresourceData>)`、`GetSrvIndex()` | CPU の画素から 2D テクスチャ（ミップを含む）を作り、アップロードして SRV を作る。リングに入らない大きさは、その場で作る一時的なアップロードバッファで送る（FR-RHI-03 で決めたこと） |
+| RenderHardwareInterface | `RenderHardwareInterface/Samplers.h/.cpp` | `SDEngine::RenderHardwareInterface::CreateDefaultSamplers()` | サンプラのヒープに、決まった番号でサンプラを作る（このテストでは点と線形の 2 つ）。番号はシェーダと共有する定数 |
 | Asset | `Asset/TextureImage.h` | `SDEngine::Asset::TextureImage`、`ColorSpace` | 形式、幅、高さ、ミップごとの画素。`ColorSpace` は `Srgb` と `Linear` |
 | Asset | `Asset/TextureImporter.h/.cpp` | `SDEngine::Asset::ImportTexture(std::string_view path, ColorSpace)` | DirectXTex で DDS（`LoadFromDDSFile`）と PNG（`LoadFromWICFile`）を読み、`Result<TextureImage>` を返す。`ColorSpace::Srgb` は `_SRGB` の形式にする。`.meta` のインポート設定（FR-PRJ-05）ができたら、その設定から渡す。パスは `ToWide()` で渡す（D-ENG-21）。FR-PRJ-06 はこのファイルをそのまま広げる |
-| RenderPipeline | `RenderPipeline/TextureUploader.h/.cpp` | `SDEngine::RenderPipeline::UploadTexture(RHI::Device&, const Asset::TextureImage&)` | `TextureImage` から `RHI::Texture::Create` で GPU のテクスチャを作る。破棄は、使っていたフレームの GPU の完了のあと（`FrameResources` のフェンスの値で待つ）。D-ENG-53 の「転送と解放は RenderPipeline」 |
+| RenderPipeline | `RenderPipeline/TextureUploader.h/.cpp` | `SDEngine::RenderPipeline::UploadTexture(RenderHardwareInterface::Device&, const Asset::TextureImage&)` | `TextureImage` から `RenderHardwareInterface::Texture::Create` で GPU のテクスチャを作る。破棄は、使っていたフレームの GPU の完了のあと（`FrameResources` のフェンスの値で待つ）。D-ENG-53 の「転送と解放は RenderPipeline」 |
 | シェーダ | `Runtime/Shaders/TexturedQuad.hlsl` | `VSMain`、`PSMain` | `SV_VertexID` で四角形を作り、ルート定数で受けたテクスチャとサンプラの番号で `ResourceDescriptorHeap` から引いて描く。ビルドで `Build/bin/<構成>/Shaders/` にコピーされる（D-ENG-52） |
 | Runtime.exe | `Runtime/Runtime/TestScenes.cpp`（足す） | `test_textured_quad` | FR-TST-01 のテストシーンの表に足す（D-TST-05、D-TST-09）。コードで作った既知の模様（16×16 の市松模様と色の帯、ミップ 1 段）の `TextureImage` を `UploadTexture` で載せ、線形のサンプラで 256×256 の描画先に描く |
-| テスト | `Tests/Runtime.Tests/RHI/`、`Tests/Runtime.Tests/Asset/` | `BindlessTests`、`TextureImportTests` | 下のテストコード |
+| テスト | `Tests/Runtime.Tests/RenderHardwareInterface/`、`Tests/Runtime.Tests/Asset/` | `BindlessTests`、`TextureImportTests` | 下のテストコード |
 | テスト用データ | `Tests/Data/Textures/` | `known_2x2.png`、`known_4x4_mips.dds`、`Make-TestTextures.ps1` | 既知の画素の小さな PNG と DDS（ミップ 3 段）を Git に入れる。作り方のスクリプトも同じフォルダに置く（D-TST-09） |
 
-- `d3d12.h` を読むのは RHI の `.cpp` と `pch.h` だけ（[cpp-runtime](../../rules/cpp-runtime.md)）。DirectXTex のヘッダは、それを使うライブラリ（Asset）の `pch.h` に入れる（D-ENG-35）。
+- `d3d12.h` を読むのは RenderHardwareInterface の `.cpp` と `pch.h` だけ（[cpp-runtime](../../rules/cpp-runtime.md)）。DirectXTex のヘッダは、それを使うライブラリ（Asset）の `pch.h` に入れる（D-ENG-35）。
 - 失敗しうる読み込み（ファイルが無い、壊れている）は `Result` で返す。
 - テストの exe から `Tests/Data/` を引く場所は、FR-TST-02 のテストの共通部品（リポジトリの直下を探す関数）に足す。
 
@@ -46,7 +46,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 5. `TestScenes.cpp` に `test_textured_quad` を足し、`Tests/Images/manifest.json` に行（`approved: false`）を足す。`RunTests.bat` の L2 が候補（`Tests/Images/test_textured_quad.png`）を保存し、次の実行で `Runtime.exe --scene test_textured_quad --frames 1 --compare test_textured_quad --gpu-validation --debug-layer` で比べる（FR-TST-01、D-EDT-16）。
 6. `RunTests.bat` を Debug と Release で実行する。
 
-### テストコード（`Tests/Runtime.Tests/Asset/`、`Tests/Runtime.Tests/RHI/`）
+### テストコード（`Tests/Runtime.Tests/Asset/`、`Tests/Runtime.Tests/RenderHardwareInterface/`）
 
 ```cpp
 // Asset/TextureImportTests.cpp（L1。GPU を使わない）
@@ -76,7 +76,7 @@ TEST_CASE("loading a missing file returns an error instead of throwing")
     CHECK_FALSE(SDEngine::Asset::ImportTexture("does_not_exist.png", SDEngine::Asset::ColorSpace::Srgb).has_value());
 }
 
-// RHI/BindlessTests.cpp（GPU。点のサンプラで 1 画素ずつ写すので、結果は決定的）
+// RenderHardwareInterface/BindlessTests.cpp（GPU。点のサンプラで 1 画素ずつ写すので、結果は決定的）
 TEST_CASE("a texture read through ResourceDescriptorHeap is copied exactly to the render target")
 {
     // 64×64 の既知の模様のテクスチャを Texture::Create で作り、GetSrvIndex() をルート定数で渡して、
@@ -114,7 +114,7 @@ TEST_CASE("descriptor indices are reused only after the GPU has finished the fra
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- DirectXTex で読む処理は最初から Asset に置き、CPU の画素（`TextureImage`）を返す。RHI は CPU の画素から GPU のテクスチャを作る API だけを持ち、転送と解放は RenderPipeline が行う（D-ENG-53）。
+- DirectXTex で読む処理は最初から Asset に置き、CPU の画素（`TextureImage`）を返す。RenderHardwareInterface は CPU の画素から GPU のテクスチャを作る API だけを持ち、転送と解放は RenderPipeline が行う（D-ENG-53）。
 - 色空間は読み込みの引数 `ColorSpace` で指定し、sRGB は `_SRGB` の形式にする。`.meta` ができたら、その設定から渡す。
 - ディスクリプタヒープは、CBV/SRV/UAV が 65,536、サンプラが 2,048。足りなくなったら測って増やす。
 - テスト用の画像は `Tests/Data/Textures/` に置いて Git に入れ、作り方のスクリプトも同じ所に置く（D-TST-09）。

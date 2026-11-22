@@ -32,7 +32,7 @@
 
 | シーン | 足す機能 |
 |---|---|
-| `test_triangle` / `test_textured_quad` | RHI の基本（「三角形の描画」FR-RHI-02、「bindless とテクスチャ読み込み」FR-RHI-04） |
+| `test_triangle` / `test_textured_quad` | RenderHardwareInterface の基本（「三角形の描画」FR-RHI-02、「bindless とテクスチャ読み込み」FR-RHI-04） |
 | `test_sponza` | 総合（影・IBL・GI・PP）。Sponza は `Tools/GetSponza.ps1` で取得し、Git に入れない（[43_資材](../../仕様書/キャラクター/43_資材.md) §3、D-TST-09） |
 | `test_furnace`、`test_cornell_box` | エネルギー保存（リファレンス・パストレーサの furnace のテストにも使う。D-GI-11）、GI の色の回り込みとパストレーサとの比較 |
 | `test_volume_blend`、`test_pp_<effect>` | Volume のブレンド、ポストプロセスのエフェクト単体 |

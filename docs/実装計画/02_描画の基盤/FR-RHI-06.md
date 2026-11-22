@@ -18,15 +18,15 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 
 ### 作るファイルとクラス
 
-glTF の読み込みは最初から Asset に置き、CPU のデータを返す。GPU への転送と解放、何を描くかは RenderPipeline に置く。RHI は D3D12 の薄いラッパのまま（D-ENG-53）。名前は「glTF・テクスチャのインポータ」（FR-PRJ-06）と同じにし、FR-PRJ-06 はこのファイルを広げる（置き換えない）。
+glTF の読み込みは最初から Asset に置き、CPU のデータを返す。GPU への転送と解放、何を描くかは RenderPipeline に置く。RenderHardwareInterface は D3D12 の薄いラッパのまま（D-ENG-53）。名前は「glTF・テクスチャのインポータ」（FR-PRJ-06）と同じにし、FR-PRJ-06 はこのファイルを広げる（置き換えない）。
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Core | `Core/Math.h` | `SDEngine::Float3`、`Float4`、`Matrix4x4` と関数 | DirectXMath のラッパ（[02_規約](../../仕様書/基盤/02_規約.md) の行列の掛け順: 行ベクトル、`v * World * View * Proj`）。左手系の視点の行列と、Reverse-Z の透視投影（near が深度 1、far が深度 0。D-CNV-02）。このまとまりで要るものだけ |
 | Asset | `Asset/ModelData.h/.cpp` | `SDEngine::Asset::ModelData`、`MeshPrimitive`、`MaterialData`、`NodeData` | 中間データ。頂点（位置、法線、UV）、インデックス、マテリアルの番号、ノード（親の番号、ローカルの行列、メッシュの番号）、マテリアル（ベースカラーの係数とテクスチャのパス）。`CountMeshes()`、`CountMaterials()`、`CountTriangles()`、`ComputeBounds()`（数え方は下） |
 | Asset | `Asset/GltfImporter.h/.cpp` | `SDEngine::Asset::ImportGltf(std::string_view path)` | cgltf で読み（`CGLTF_IMPLEMENTATION` はこの `.cpp` で 1 回だけ定義する）、`Result<ModelData>` を返す。読み込み時に Z を反転し、巻き順も反転する（D-CNV-01）。CPU のデータだけ（GPU のバッファを作らない） |
-| RHI | `RHI/Texture.h/.cpp`（足す） | `Texture::CreateDepthStencil()` | `D32_FLOAT_S8X24_UINT` の深度（D-RND-10。ステンシルはまだ使わない）と DSV。クリアは 0、比較は `GREATER`（D-CNV-02） |
-| RenderPipeline | `RenderPipeline/ModelUploader.h/.cpp` | `SDEngine::RenderPipeline::UploadModel(RHI::Device&, const Asset::ModelData&)` | `ModelData` を GPU のバッファに載せ、テクスチャは `Asset::ImportTexture`（FR-RHI-04）で読んで `UploadTexture` で載せる。結果は `GpuModel`。破棄は、使っていたフレームの GPU の完了のあと（D-ENG-53） |
+| RenderHardwareInterface | `RenderHardwareInterface/Texture.h/.cpp`（足す） | `Texture::CreateDepthStencil()` | `D32_FLOAT_S8X24_UINT` の深度（D-RND-10。ステンシルはまだ使わない）と DSV。クリアは 0、比較は `GREATER`（D-CNV-02） |
+| RenderPipeline | `RenderPipeline/ModelUploader.h/.cpp` | `SDEngine::RenderPipeline::UploadModel(RenderHardwareInterface::Device&, const Asset::ModelData&)` | `ModelData` を GPU のバッファに載せ、テクスチャは `Asset::ImportTexture`（FR-RHI-04）で読んで `UploadTexture` で載せる。結果は `GpuModel`。破棄は、使っていたフレームの GPU の完了のあと（D-ENG-53） |
 | RenderPipeline | `RenderPipeline/SimpleMeshRenderer.h/.cpp` | `SDEngine::RenderPipeline::SimpleMeshRenderer` | `GpuModel` を、カメラ、Directional ライト 1 灯、環境光で描く。頂点とマテリアルは bindless の番号をルート定数で渡す（D-ENG-03）。定数はフレームごとのリングバッファ（D-ENG-09）。光の色と強さは単位なしの係数で、露出は掛けない。シェーダの線形の値をそのまま `R8G8B8A8_UNORM` に書く（sRGB への変換はポストプロセスで作る） |
 | RenderPipeline | `RenderPipeline/Camera.h` | `SDEngine::RenderPipeline::Camera` | 位置、回転（クォータニオン）、縦の画角、near、far。視点と投影の行列を作る |
 | シェーダ | `Runtime/Shaders/SimpleLit.hlsl` | `VSMain`、`PSMain` | `baseColor × (lightColor × max(0, dot(N, L)) + ambient)`。`baseColor` は係数 × テクスチャ。ビルドで `Build/bin/<構成>/Shaders/` にコピーされる（D-ENG-52） |
@@ -110,7 +110,7 @@ TEST_CASE("the depth buffer uses D32_FLOAT_S8X24_UINT with Reverse-Z")  // D-RND
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- glTF の読み込みは Asset（CPU のデータだけ）、GPU への転送と解放、描画は RenderPipeline に置く。RHI は D3D12 の薄いラッパのまま（D-ENG-53）。
+- glTF の読み込みは Asset（CPU のデータだけ）、GPU への転送と解放、描画は RenderPipeline に置く。RenderHardwareInterface は D3D12 の薄いラッパのまま（D-ENG-53）。
 - 簡易ライティングの光の色と強さは単位なしの係数で、露出は掛けない。線形の値をそのまま `R8G8B8A8_UNORM` に書き、Lambert のテストもその前提で期待値を作る。
 - メッシュ数は `meshes` の数、三角形数は全プリミティブのインデックス数 ÷ 3 の合計、AABB はノードの行列をかけ Z を反転したあとのシーン全体の箱。JSON 側も同じ定義で数える。
 - Sponza は `Tools/GetSponza.ps1` で glTF-Sample-Assets の決まったコミットから `Tests/Data/Sponza/` に取得し、`.gitignore` に足す。無いときは理由付きの SKIP にする（D-TST-09）。

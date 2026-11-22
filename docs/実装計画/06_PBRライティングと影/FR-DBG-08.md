@@ -16,14 +16,14 @@ PIX がある環境でキャプチャファイルが作れる。PIX が無い環
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| RHI | `RHI/PixCapture.h/.cpp` | `SDEngine::RHI::PixCapture` | `--pix` を付けて起動したときだけ、PIX のインストール先から `WinPixGpuCapturer.dll` を探し、D3D12 のデバイスを作る前に読み込む。引数が無いか、見つからなければ「使えない」を返す。次のフレームのキャプチャを要求し、`Build/Captures/<日時>.wpix` に書く |
+| RenderHardwareInterface | `RenderHardwareInterface/PixCapture.h/.cpp` | `SDEngine::RenderHardwareInterface::PixCapture` | `--pix` を付けて起動したときだけ、PIX のインストール先から `WinPixGpuCapturer.dll` を探し、D3D12 のデバイスを作る前に読み込む。引数が無いか、見つからなければ「使えない」を返す。次のフレームのキャプチャを要求し、`Build/Captures/<日時>.wpix` に書く |
 | EditorLink | `Runtime/EditorLink/` のメッセージの適用（足す） | — | キャプチャの要求のコマンドを受け、次のフレームの始めで `PixCapture` に渡す。PIX が使えるかをエディタに返す（D-ENG-52） |
 | Runtime.exe | `Runtime/Runtime/main.cpp`（足す） | — | 起動の引数 `--pix`（D-EDT-16）を読み、`PixCapture` に渡す。ヘッドレス実行でキャプチャを要求する形はテストで使う |
 | Editor.Core | `Editor.Core/Debugger/RenderingDebuggerToolbarViewModel.cs`（足す） | `RenderingDebuggerToolbarViewModel` | Capture (PIX) のボタンのコマンド。押すと「キャプチャを要求」の状態にし、ランタイムへコマンドを送る。ランタイムが「使えない」を返したときは無効 |
 | Editor.Core | ランタイムの起動の設定（足す） | — | ランタイムを `--pix` 付きで起動するかの設定を持つ |
 | Editor | `Editor/Debugger/RenderingDebuggerView.xaml`（足す） | — | 上の行の Capture (PIX) ボタン（S-07） |
 | テスト | `Tests/Editor.Tests/Debugger/PixCaptureCommandTests.cs` | — | ボタンのコマンドで「キャプチャを要求」の状態になり、メッセージが 1 件出ることと、使えないときに無効になることを確かめる（L1。PIX が無くても動く） |
-| テスト | `Tests/Runtime.Tests/RHI/PixCaptureTests.cpp` | — | DLL が見つかるときだけ、次のフレームをキャプチャして 10 秒以内に `Build/Captures/` に `.wpix`（サイズ > 0）ができることを確かめる。見つからなければ SKIP |
+| テスト | `Tests/Runtime.Tests/RenderHardwareInterface/PixCaptureTests.cpp` | — | DLL が見つかるときだけ、次のフレームをキャプチャして 10 秒以内に `Build/Captures/` に `.wpix`（サイズ > 0）ができることを確かめる。見つからなければ SKIP |
 
 - PIX のマーカー（FR-RG-05）とは別。マーカーは WinPixEventRuntime で常に出す。
 - エディタの中のフォルダは機能ごと（`Debugger/`）にする（D-ENG-52）。

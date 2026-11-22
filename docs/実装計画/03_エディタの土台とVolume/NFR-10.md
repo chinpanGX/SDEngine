@@ -22,7 +22,7 @@ D-PH-14 の並べ替えで、描画データの受け渡し（FR-ECS-04）はこ
 |---|---|---|---|
 | EditorLink | `Runtime/EditorLink/LatencyProbe.h/.cpp` | `LatencyProbe`（名前空間は EditorLink のほかのクラスに合わせる） | 測るときだけ有効にする。プロパティ変更（`SetFields`）を反映したフレーム番号 N0 を、命令の `seq` と一緒に覚える。毎フレーム、Present の前に Scene View の描画先の決まった画素を読み戻し用のバッファにコピーし、読み戻しが済んだら、その画素が変更前の色から変わった最初のフレームを N1 とする。入れ物は 100 回分を先に確保しておく（毎フレームは確保しない。D-ENG-37）。EditorLink に置くのは、メッセージの適用と同じライブラリで、doctest からリンクできるため（D-ENG-52） |
 | Runtime.exe | `Runtime/Runtime/main.cpp`、`CommandLine.cpp`（変える） | `--measure-latency <出力>` | 起動の引数（D-EDT-16）。受けたら `LatencyProbe` を有効にし、100 組の N0、N1 を、終わったときに出力のファイル（JSON）に書く。命令の反映はフレームの先頭でまとめて行う（Q-EDT-03）。N0 は、その命令を反映したフレームの番号 |
-| RHI | FR-RHI-01 の `ReadbackBuffer` を使う | — | 1 画素だけを読む。GPU の待ちでフレームを止めない（読み戻しは数フレーム遅れて済めばよい。N1 は、その画素を描いたフレームの番号で記録する） |
+| RenderHardwareInterface | FR-RHI-01 の `ReadbackBuffer` を使う | — | 1 画素だけを読む。GPU の待ちでフレームを止めない（読み戻しは数フレーム遅れて済めばよい。N1 は、その画素を描いたフレームの番号で記録する） |
 | テストシーン | `Tests/Scenes/latency_cube.json` | — | FR-ECS-06 のシーンの JSON。カメラと、内蔵プリミティブの Cube（FR-PLC-03）が 1 つ。Cube の Position を 2 つの値で切り替えると、決まった画素が Cube と背景のあいだで変わる位置にする（D-TST-09） |
 | 判定 | `Tests/Editor.UiTests/Latency/SceneViewLatencyTests.cs` | `SceneViewLatencyTests` | プロセスをまたぐ統合テスト（D-TST-09）。エディタの代わりに命令を送る側。GPU と Debug Layer を有効にした Runtime.exe を `--measure-latency` 付きで起動し（`--null-render` では絵が出ないため。D-TST-10）、上のシーンを全体送信（FR-EDT-14）で送ってから、Cube の Transform の Position の `SetFields` を 100 回送る。出力の 100 組から N1 − N0 の中央値を出し、2 以下かを判定する。GPU が使えない環境では理由を付けて SKIP |
 

@@ -6,7 +6,7 @@
 | 仕様書 | [11_RenderGraph](../../仕様書/描画/11_RenderGraph.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../../仕様書/描画/11_RenderGraph.md) §2、§3.1）、[40_検証](../../仕様書/品質/40_検証.md) §3.4、§3.7、決定記録（D-ENG-19、D-ENG-29、D-ENG-30、D-ENG-37、D-ENG-42、D-ENG-54、D-TST-09）、規約から作った。FR-RHI-03、FR-RHI-04 の上に作る。画像テストは、01 で作ったヘッドレス実行と画像比較 CLI（FR-TST-01）で判定する。RenderGraph のライブラリは RHI だけを参照する（[cpp-runtime](../../rules/cpp-runtime.md)）。FR-RG-02〜05 は、ここで作る登録の形の上に足す。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../../仕様書/描画/11_RenderGraph.md) §2、§3.1）、[40_検証](../../仕様書/品質/40_検証.md) §3.4、§3.7、決定記録（D-ENG-19、D-ENG-29、D-ENG-30、D-ENG-37、D-ENG-42、D-ENG-54、D-TST-09）、規約から作った。FR-RHI-03、FR-RHI-04 の上に作る。画像テストは、01 で作ったヘッドレス実行と画像比較 CLI（FR-TST-01）で判定する。RenderGraph のライブラリは RenderHardwareInterface だけを参照する（[cpp-runtime](../../rules/cpp-runtime.md)）。FR-RG-02〜05 は、ここで作る登録の形の上に足す。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -20,14 +20,14 @@ Unity 6 の RenderGraph と同じく、「登録 → コンパイル → 実行�
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderGraph | `RenderGraph/RenderGraph.h/.cpp` | `SDEngine::RenderGraph::RenderGraph` | `AddPass(std::string_view name, setup, execute)` でパスを登録する（D-RG-01）。`setup` は登録のときにすぐ呼び、`execute` はとっておいて実行のときに呼ぶ。`ImportTexture(RHI::Texture&)` でグラフの外のテクスチャ（出力先）を取り込み、`TextureHandle` を返す。`Compile()` で実行の計画を作り、`Execute(RHI::CommandList&)` で計画どおりに `execute` を呼ぶ。`Reset()` で次のフレームのために空にする（中のコンテナは `clear()` で使い回す。D-ENG-37） |
+| RenderGraph | `RenderGraph/RenderGraph.h/.cpp` | `SDEngine::RenderGraph::RenderGraph` | `AddPass(std::string_view name, setup, execute)` でパスを登録する（D-RG-01）。`setup` は登録のときにすぐ呼び、`execute` はとっておいて実行のときに呼ぶ。`ImportTexture(RenderHardwareInterface::Texture&)` でグラフの外のテクスチャ（出力先）を取り込み、`TextureHandle` を返す。`Compile()` で実行の計画を作り、`Execute(RenderHardwareInterface::CommandList&)` で計画どおりに `execute` を呼ぶ。`Reset()` で次のフレームのために空にする（中のコンテナは `clear()` で使い回す。D-ENG-37） |
 | RenderGraph | `RenderGraph/RenderGraph.h` | `AddPass` の条件と、パスの枠 | `requires std::invocable<Setup&, RenderGraphBuilder&> && std::invocable<Execute&, RenderGraphContext&>`（D-ENG-29）。パスの名前は `std::string_view` で受け、フレームをまたいで使い回すパスの枠の `std::string` に `assign` する（前のフレームの容量を使うので確保しない。D-ENG-30 の例外で、理由をコメントに書く。D-ENG-54） |
 | RenderGraph | `RenderGraph/PassFunction.h` | `SDEngine::RenderGraph::Detail::PassFunction<Capacity>` | `execute` をしまう自前の関数の型（D-ENG-54）。キャプチャの大きさに上限（`Capacity`。最初は 64 バイト）を持つ固定の領域に置き、ヒープを確保しない（D-ENG-37）。上限を超えたら `static_assert` で止める。ムーブだけできる。標準の `std::move_only_function` を使わない理由（確保しうる。D-ENG-19）をコメントに書く |
 | RenderGraph | `RenderGraph/RenderGraphBuilder.h/.cpp` | `SDEngine::RenderGraph::RenderGraphBuilder` | `setup` に渡す。`Create(TextureDesc)` は新しいリソースの `TextureHandle` を返す。`Read(handle)`、`Write(handle)` で、そのパスの読み書きを宣言する。`AllowPassCulling(false)` で、そのパスをカリングしない印を付ける（読み戻しのように出力を持たないパスのため。Unity と同じ名前） |
 | RenderGraph | `RenderGraph/RenderGraphResources.h` | `SDEngine::RenderGraph::TextureHandle`、`TextureDesc` | ハンドルはグラフの中のリソースの番号（`uint32_t`）。`TextureDesc` は幅、高さ、形式、クリアの値 |
-| RenderGraph | `RenderGraph/RenderGraphContext.h/.cpp` | `SDEngine::RenderGraph::RenderGraphContext` | `execute` に渡す。`GetCommandList()`、`GetTexture(handle)`（`RHI::Texture&`）、`GetSrvIndex(handle)` |
+| RenderGraph | `RenderGraph/RenderGraphContext.h/.cpp` | `SDEngine::RenderGraph::RenderGraphContext` | `execute` に渡す。`GetCommandList()`、`GetTexture(handle)`（`RenderHardwareInterface::Texture&`）、`GetSrvIndex(handle)` |
 | RenderGraph | `RenderGraph/RenderGraph.cpp` | `Compile()` の最初の形 | このまとまりの最初は、登録した順に実行し、`Create` したリソースをコミットされたリソースで作る。バリアは各パスの `execute` の中で `CommandList::Transition()`（FR-RHI-01）を呼んで出す。実行順とバリアの自動決定は FR-RG-02、カリングは FR-RG-03、メモリの共有は FR-RG-04 で足す |
-| RenderGraph | — | 取り込んだリソースとカリングの根 | `ImportTexture` で取り込んだリソースに書くパスと、`AllowPassCulling(false)` のパスを、カリング（FR-RG-03）の根にする。取り込みの最初と最後の状態（`RHI::ResourceState`）の引数は、状態の型を作る FR-RG-02 で足す |
+| RenderGraph | — | 取り込んだリソースとカリングの根 | `ImportTexture` で取り込んだリソースに書くパスと、`AllowPassCulling(false)` のパスを、カリング（FR-RG-03）の根にする。取り込みの最初と最後の状態（`RenderHardwareInterface::ResourceState`）の引数は、状態の型を作る FR-RG-02 で足す |
 | Runtime.exe | `Runtime/Runtime/TestScenes.cpp`（足す） | `test_render_graph` | FR-TST-01 のテストシーンの表に、下の 3 パス（描く → 反転 → 出力へ写す）を足す（D-TST-09）。出力先は `ImportTexture` で取り込む |
 | テスト | `Tests/Runtime.Tests/RenderGraph/` | `RenderGraphRegistrationTests`、`PassFunctionTests`、`ThreePassTests` | 下のテストコード |
 
@@ -58,7 +58,7 @@ TEST_CASE("AddPass calls setup immediately and records the declared reads, write
     uint32_t setup_calls = 0;
     graph.AddPass("A", [&](RenderGraphBuilder& builder) {
         ++setup_calls;
-        color = builder.Create({.width = 64, .height = 64, .format = SDEngine::RHI::Format::Rgba8Unorm});
+        color = builder.Create({.width = 64, .height = 64, .format = SDEngine::RenderHardwareInterface::Format::Rgba8Unorm});
         builder.Write(color);
     }, [](RenderGraphContext&) {});
     graph.AddPass("B", [&](RenderGraphBuilder& builder) { builder.Read(color); }, [](RenderGraphContext&) {});

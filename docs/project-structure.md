@@ -11,7 +11,7 @@
 
 - **ソリューションは 1 つ**（Q-EDT-08）。C++ と C# を同じ出力フォルダに出す。
 - **C++ は層ごとの静的ライブラリ**に分ける。理由は、変更した層とその上だけが再ビルドされることと、下の層が上の層を参照する誤りをプロジェクト参照でビルドエラーにできること。
-- **C++ のライブラリは 7 個**（Core、RHI、RenderGraph、Asset、Scene、RenderPipeline、EditorLink）。EditorLink は 2026-11-22 に足した（D-ENG-52）。
+- **C++ のライブラリは 7 個**（Core、RenderHardwareInterface、RenderGraph、Asset、Scene、RenderPipeline、EditorLink）。EditorLink は 2026-11-22 に足した（D-ENG-52）。
 - **C# は画面と、画面に依存しない部分に分ける。** 後者を xUnit でテストする（D-TST-06）。
 - **最初は小さく作る。** 分けすぎない。ビルドが遅くなったら測ってから調整する（効果はまだ測っていない一般論）。
 
@@ -31,7 +31,7 @@ packages/                     C++ の NuGet の復元先。Git には入れな�
 External/                     git submodule（EnTT、D3D12MA、doctest など）
 Runtime/
   Core/                       静的ライブラリ。ログ、メモリ、数学、Reflection、Platform（窓・入力・ファイル監視）。Result、Assert、終了の処理（TerminateHandler、FatalError）、StartThread、文字列の変換、StringHash、StandardHeaders.h（各 pch.h が読む）
-  RHI/                        静的ライブラリ。Render Hardware Interface。D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR）
+  RenderHardwareInterface/    静的ライブラリ。D3D12 の薄いラッパー（デバイス、キュー、bindless、D3D12MA、DXR）
   RenderGraph/                静的ライブラリ。パスをどう実行するか（依存、バリア、一時リソース、GPU タイマ）
   Asset/                      静的ライブラリ。アセットの管理（GUID と .meta、glTF・DDS・PNG・シェーダ・JSON の読み込み、ファイル監視によるホットリロード）。CPU 側のデータだけ。GPU への転送は RenderPipeline が行う
   Scene/                      静的ライブラリ。1 つのシーン（JSON で保存する単位）の実行時の中身。ECS の world（EnTT）とコンポーネント
@@ -90,7 +90,7 @@ flowchart TD
         SC["Scene<br/>ECS、コンポーネント"]
         AS["Asset<br/>GUID、読み込み、ホットリロード"]
         RG["RenderGraph<br/>パスをどう実行するか"]
-        RHI["RHI<br/>D3D12 の薄いラッパー"]
+        RenderHardwareInterface["RenderHardwareInterface<br/>D3D12 の薄いラッパー"]
         CORE["Core<br/>ログ、数学、Reflection、Platform"]
     end
     subgraph CS["Editor（C#）"]
@@ -104,8 +104,8 @@ flowchart TD
     EL --> SC
     RP --> RG
     RP --> AS
-    RG --> RHI
-    RHI --> CORE
+    RG --> RenderHardwareInterface
+    RenderHardwareInterface --> CORE
     SC --> AS
     AS --> CORE
     SC --> CORE
@@ -116,8 +116,8 @@ flowchart TD
 | 層 | 役割 | 参照先 |
 |---|---|---|
 | Core | 基盤（ログ、メモリ、数学、Reflection、窓・入力・ファイル監視） | なし |
-| RHI | D3D12 の薄いラッパー | Core |
-| RenderGraph | パスの依存、バリア、一時リソース、GPU タイマ | RHI |
+| RenderHardwareInterface | D3D12 の薄いラッパー | Core |
+| RenderGraph | パスの依存、バリア、一時リソース、GPU タイマ | RenderHardwareInterface |
 | Asset | アセットの管理（GUID と .meta、読み込み、ホットリロード）。CPU 側のデータだけ | Core |
 | RenderPipeline | パスの並び、Volume（`VolumeParameter`、`VolumeProfile`、`VolumeManager` など）、Renderer Feature、GI、ポストプロセス、ImGui と ImGuizmo のビルド。アセットの GPU への転送 | RenderGraph、Asset |
 | Scene | 1 つのシーンの実行時の中身。ECS の world とコンポーネント（`Volume` コンポーネントを含む） | Asset、Core |
@@ -141,7 +141,7 @@ flowchart TD
 - C++23（`/std:c++23`。D-ENG-32）、`/permissive-`、`/utf-8`、`/W4`、`/MP`（並列コンパイル）
 - 警告をエラーにするか（`/WX`）は未決。L0 の基準（警告を含めるか）と合わせて決める
 - 層ごとに**プリコンパイルヘッダ**（`pch.h`）を持つ。`d3d12.h` と標準ライブラリはここに集める
-- **ヘッダの規律:** `d3d12.h` を include するヘッダは RHI の内側に閉じ込める。公開ヘッダは前方宣言を使う
+- **ヘッダの規律:** `d3d12.h` を include するヘッダは RenderHardwareInterface の内側に閉じ込める。公開ヘッダは前方宣言を使う
 - Unity ビルド（複数の .cpp をまとめる方式）は使わない。必要になってから測って入れる
 - 出力先は `Build/bin/`（exe）、`Build/lib/`（静的ライブラリ）、`Build/tests/`（テスト）。設定は `Cpp.Common.props`（C++）と `Directory.Build.props`（C#）
 

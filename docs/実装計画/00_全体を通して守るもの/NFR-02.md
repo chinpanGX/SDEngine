@@ -19,7 +19,7 @@
 
 | ライブラリ・場所 | 名前 | 役割 |
 |---|---|---|
-| RHI | `RHI::Device` の Debug Layer の数え上げ（FR-RHI-01 で作る） | `ID3D12InfoQueue1::RegisterMessageCallback` でエラーと警告を数えてログに書く。`GetDebugMessageCount()` で数を返す。抑制しない |
+| RenderHardwareInterface | `RenderHardwareInterface::Device` の Debug Layer の数え上げ（FR-RHI-01 で作る） | `ID3D12InfoQueue1::RegisterMessageCallback` でエラーと警告を数えてログに書く。`GetDebugMessageCount()` で数を返す。抑制しない |
 | Runtime.exe | 終わるときの数の出力（FR-RHI-01 で作る） | 終わるときに「Debug Layer: エラー N、警告 M」をログに書き、1 つでもあれば終了コード 1 |
 | `Tests/Runtime.Tests/Common/` | GPU のテストの共通の確認 | GPU を使う doctest のテスト（値を測る L2 の判定を含む。D-TST-11）の終わりに、`GetDebugMessageCount() == 0` を確かめる |
 | ヘッドレス実行（FR-TST-01） | L2 の Debug Layer と GPU-Based Validation | L2 の画像テストは `--debug-layer --gpu-validation`（D-EDT-16）を付けて回し、Runtime.exe と同じく数が 0 でなければ終了コードを 0 以外にする（決めたことの 1） |

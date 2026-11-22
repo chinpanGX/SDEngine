@@ -19,11 +19,11 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 | RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp` | `SDEngine::RenderGraph::Detail::BuildExecutionOrder()` | Unity と同じく、登録の順を実行順の基本にし、宣言（どのパスがどのリソースを読み書きするか）から依存（各パスが読むリソースを最後に書いた前のパス）を求める。登録の順を並べ替えない。依存はカリング（FR-RG-03）、バリア、のちの Async Compute（FR-RG-08）に使う。まだどのパスも書いていないリソース（`Create` しただけで、取り込んだものでもない）を読む宣言はプログラムのバグとして `SDEngine::Check` で止める（毎フレームのループの中では例外を投げない。D-ENG-24）。依存は前のパスにだけ向くので、循環は起きない。GPU を使わない |
 | RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp` | `SDEngine::RenderGraph::Detail::PlanBarriers()` | 実行順に沿ってリソースごとの状態を追い、各パスの前に要る状態の遷移（前の状態、次の状態）の一覧を作る。結果は `CompiledGraph`（実行順、パスごとのバリアの一覧）に入れる。GPU を使わない |
 | RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Compile()`、`Execute()` | `Compile()` で上の 2 つを呼ぶ。`Execute()` は、各パスの `execute` の前に、そのパスのバリアをまとめて 1 回で出し、最後に取り込んだリソースを最後の状態へ戻す。FR-RG-01 で各パスの `execute` に書いた `Transition()` は消す |
-| RenderGraph | `RenderGraph/RenderGraph.h`（変える） | `ImportTexture(RHI::Texture&, RHI::ResourceState initial, RHI::ResourceState final)` | FR-RG-01 の `ImportTexture` に、取り込むときの状態と、フレームの終わりに戻す状態を足す |
+| RenderGraph | `RenderGraph/RenderGraph.h`（変える） | `ImportTexture(RenderHardwareInterface::Texture&, RenderHardwareInterface::ResourceState initial, RenderHardwareInterface::ResourceState final)` | FR-RG-01 の `ImportTexture` に、取り込むときの状態と、フレームの終わりに戻す状態を足す |
 | RenderGraph | `RenderGraph/RenderGraphBuilder.h`（足す） | `Read(handle, Access = Access::ShaderRead)`、`Write(handle, Access = Access::RenderTarget)`、`SDEngine::RenderGraph::Access` | リソースをどう使うかを受け取る。`Access` は `enum class` で、`ShaderRead`、`RenderTarget`、`DepthRead`、`DepthWrite`、`UnorderedAccess`、`CopySource`、`CopyDest`。既定は `Read` がシェーダから読む、`Write` が描画先で、深度、UAV、コピーは明示する |
-| RHI | `RHI/CommandList.h/.cpp`（足す） | `ResourceBarriers(std::span<const ResourceTransition>)` | 遷移の並びを 1 回の `ResourceBarrier` で出す。FR-RHI-01 の `Transition()` は残す |
-| RHI | `RHI/ResourceState.h` | `SDEngine::RHI::ResourceState` | `enum class`。RHI の公開ヘッダに `d3d12.h` を出さないために、自前の状態の型を置き、`.cpp` で `D3D12_RESOURCE_STATES` に変える |
-| RHI | `RHI/Device.h`（使う） | `DeviceDesc::enable_gpu_based_validation` | GPU-Based Validation を有効にする設定。01 のヘッドレス実行（FR-TST-01）の `--gpu-validation` が使うものを、doctest の GPU のテストからも使う。まだ `DeviceDesc` に無ければ、ここで足して `--gpu-validation` もそれを使う形にする（[40_検証](../../仕様書/品質/40_検証.md) §3.1） |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `ResourceBarriers(std::span<const ResourceTransition>)` | 遷移の並びを 1 回の `ResourceBarrier` で出す。FR-RHI-01 の `Transition()` は残す |
+| RenderHardwareInterface | `RenderHardwareInterface/ResourceState.h` | `SDEngine::RenderHardwareInterface::ResourceState` | `enum class`。RenderHardwareInterface の公開ヘッダに `d3d12.h` を出さないために、自前の状態の型を置き、`.cpp` で `D3D12_RESOURCE_STATES` に変える |
+| RenderHardwareInterface | `RenderHardwareInterface/Device.h`（使う） | `DeviceDesc::enable_gpu_based_validation` | GPU-Based Validation を有効にする設定。01 のヘッドレス実行（FR-TST-01）の `--gpu-validation` が使うものを、doctest の GPU のテストからも使う。まだ `DeviceDesc` に無ければ、ここで足して `--gpu-validation` もそれを使う形にする（[40_検証](../../仕様書/品質/40_検証.md) §3.1） |
 
 - `Compile()` は毎フレーム通るので、中の一覧は使い回す（D-ENG-37）。
 - 状態は、まずリソース全体（全サブリソース）で追う。ミップごとの状態が要る機能が出たら、そのときに広げる。
@@ -86,7 +86,7 @@ TEST_CASE("an imported texture starts in its initial state and returns to its fi
 // RenderGraph/BarrierValidationTests.cpp（GPU。受け入れ条件 1）
 TEST_CASE("the three-pass graph runs with GPU-based validation and no barrier warnings")
 {
-    auto device = SDEngine::RHI::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
+    auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
     REQUIRE(device.has_value());
     // FR-RG-01 の 3 パスを 3 フレーム回す
     CHECK((*device)->GetDebugMessageCount() == 0);  // バリアの警告を含む、すべてのエラーと警告

@@ -17,9 +17,9 @@
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
-| RHI | `RHI/RaytracingSupport.h/.cpp` | `SDEngine::RHI::GetRaytracingTier()` | `CheckFeatureSupport` で DXR Tier 1.1 を確かめ、起動ログに書く（NFR-01。[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13） |
-| RHI | `RHI/AccelerationStructure.h/.cpp` | `SDEngine::RHI::BottomLevelAS`、`TopLevelAS` | BLAS と TLAS のバッファ（D3D12MA）、スクラッチ、構築と更新（`ALLOW_UPDATE`）。`d3d12.h` は RHI の内側に閉じ込める |
-| RHI | `RHI/CommandList.h/.cpp`（足す） | `BuildAccelerationStructure()` など | 構築と更新のコマンド、UAV バリア |
+| RenderHardwareInterface | `RenderHardwareInterface/RaytracingSupport.h/.cpp` | `SDEngine::RenderHardwareInterface::GetRaytracingTier()` | `CheckFeatureSupport` で DXR Tier 1.1 を確かめ、起動ログに書く（NFR-01。[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13） |
+| RenderHardwareInterface | `RenderHardwareInterface/AccelerationStructure.h/.cpp` | `SDEngine::RenderHardwareInterface::BottomLevelAS`、`TopLevelAS` | BLAS と TLAS のバッファ（D3D12MA）、スクラッチ、構築と更新（`ALLOW_UPDATE`）。`d3d12.h` は RenderHardwareInterface の内側に閉じ込める |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `BuildAccelerationStructure()` など | 構築と更新のコマンド、UAV バリア |
 | RenderPipeline | `RenderPipeline/RaytracingScene.h/.cpp` | `SDEngine::RenderPipeline::RaytracingScene` | 描画データ（FR-ECS-04）のメッシュごとに BLAS を持ち、毎フレーム TLAS を作り直す。インスタンスごとに、ジオメトリとマテリアルの bindless の番号を表にして渡す |
 | RenderPipeline | `RenderPipeline/Passes/RayTracedShadowPass.h/.cpp` | `SDEngine::RenderPipeline::RayTracedShadowPass` | RenderGraph のパス（compute）。深度から位置を戻し、Directional Light へ `RayQuery` を飛ばして影のマスクを書く。マスクは検証と SCGI のトレースの土台に使い、Deferred Lighting の影は CSM（D-RND-05）のままにする（決めたことの 1） |
 | シェーダ | `Runtime/Shaders/Raytracing/RaytracingCommon.hlsli` | — | TLAS、インスタンスの表、bindless のジオメトリとマテリアルの読み方（置き場所は D-ENG-52） |

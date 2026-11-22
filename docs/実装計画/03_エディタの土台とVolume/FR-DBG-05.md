@@ -18,9 +18,9 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RHI | `RHI/MemoryStats.h/.cpp` | `SDEngine::RHI::GpuMemoryStats`（構造体）、`SDEngine::RHI::GetGpuMemoryStats(Device&)` | D3D12MA の `Allocator::GetBudget` から、使用量（`UsageBytes`）と予算（`BudgetBytes`）を取る。バイト数は `uint64_t`（D-ENG-47）。D3D12MA のヘッダは RHI の `.cpp` の中だけで読む（[cpp-runtime](../../rules/cpp-runtime.md)） |
+| RenderHardwareInterface | `RenderHardwareInterface/MemoryStats.h/.cpp` | `SDEngine::RenderHardwareInterface::GpuMemoryStats`（構造体）、`SDEngine::RenderHardwareInterface::GetGpuMemoryStats(Device&)` | D3D12MA の `Allocator::GetBudget` から、使用量（`UsageBytes`）と予算（`BudgetBytes`）を取る。バイト数は `uint64_t`（D-ENG-47）。D3D12MA のヘッダは RenderHardwareInterface の `.cpp` の中だけで読む（[cpp-runtime](../../rules/cpp-runtime.md)） |
 | RenderGraph | `RenderGraph/RenderGraph.h`（足す） | `GetAliasingSavingsBytes()` | エイリアスで減った量 = トランジェントリソースの大きさの合計（エイリアスしなかったときの量） − エイリアスに使ったヒープの大きさの合計（D-DBG-06）。グラフを組んだときに 1 回計算して覚えておき、毎フレームは計算しない |
-| RenderGraph | `RenderGraph/MemoryPanel.cpp`（値の元の RHI と RenderGraph を両方参照できるため。FR-DBG-01 の決めたこと） | `MemoryPanel` | 「Memory」パネル。ローカル（VRAM）とローカルでない（システムメモリ）の 2 組の使用量と予算、エイリアスで減った量を `ReadOnlyValue` で出す。値を書くときに `GetGpuMemoryStats` と `GetAliasingSavingsBytes` を呼ぶ（送る間隔のときだけ。毎フレームは呼ばない） |
+| RenderGraph | `RenderGraph/MemoryPanel.cpp`（値の元の RenderHardwareInterface と RenderGraph を両方参照できるため。FR-DBG-01 の決めたこと） | `MemoryPanel` | 「Memory」パネル。ローカル（VRAM）とローカルでない（システムメモリ）の 2 組の使用量と予算、エイリアスで減った量を `ReadOnlyValue` で出す。値を書くときに `GetGpuMemoryStats` と `GetAliasingSavingsBytes` を呼ぶ（送る間隔のときだけ。毎フレームは呼ばない） |
 | Editor | FR-DBG-01 の組み立てで出る | — | 新しい C# のクラスは作らない（`ReadOnlyValue` の部品で足りる）。表示は MiB で小数 1 桁（パネルが文字にして送る。テストではバイトで比べる） |
 
 - D3D12MA の `.cpp` のビルドは FR-RHI-03 で足す（[libraries](../../rules/libraries.md) の「`.cpp` のビルドは未設定」）。この要件では足さない。
@@ -33,21 +33,21 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 3. `MemoryPanel` を作り、パネルが書く値が、同じ時点の D3D12MA の統計と一致することを確かめる（下の 3）。
 4. `Tests\RunTests.bat` を回す。
 
-### テストコード（`Tests/Runtime.Tests/RHI/`、`Tests/Runtime.Tests/RenderGraph/`）
+### テストコード（`Tests/Runtime.Tests/RenderHardwareInterface/`、`Tests/Runtime.Tests/RenderGraph/`）
 
 ```cpp
-// RHI/GpuMemoryStatsTests.cpp
+// RenderHardwareInterface/GpuMemoryStatsTests.cpp
 TEST_CASE("GetGpuMemoryStats returns the same usage and budget as D3D12MA")                  // 1
 {
-    auto device = SDEngine::RHI::Device::Create({.enable_debug_layer = true});
+    auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true});
     REQUIRE(device.has_value());
-    auto buffer = SDEngine::RHI::Buffer::Create(**device, {.size_bytes = 4 * 1024 * 1024});   // 使用量を 0 でなくする
+    auto buffer = SDEngine::RenderHardwareInterface::Buffer::Create(**device, {.size_bytes = 4 * 1024 * 1024});   // 使用量を 0 でなくする
     REQUIRE(buffer.has_value());
 
     D3D12MA::Budget local = {};
     D3D12MA::Budget non_local = {};
     (*device)->GetAllocatorForTest().GetBudget(&local, &non_local);   // テストだけが D3D12MA を直接見る
-    const SDEngine::RHI::GpuMemoryStats stats = SDEngine::RHI::GetGpuMemoryStats(**device);
+    const SDEngine::RenderHardwareInterface::GpuMemoryStats stats = SDEngine::RenderHardwareInterface::GetGpuMemoryStats(**device);
 
     CHECK(stats.local.usage_bytes == local.UsageBytes);
     CHECK(stats.local.budget_bytes == local.BudgetBytes);

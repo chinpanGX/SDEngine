@@ -6,7 +6,7 @@
 | 仕様書 | [23_SceneView](../../仕様書/エディタ/23_SceneView.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、3.4 節）、Q-VP-02（Per-Monitor V2、物理ピクセル）、Q-VP-03（ドラッグ中は ResizeBuffers を間引く）、Q-VP-07（子ウィンドウとして埋め込む）、U-13、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節（起動、埋め込みウィンドウ。`ViewAttach{parentHwnd, 幅, 高さ, dpi}`、`ViewResize`、`ViewDetach`、`ViewReady`、`ViewLost`、`ViewFocus`、`DropOnView`）、D-EDT-04 の注記（HWND は値で渡してよい）、D-EDT-16（`QueryView{viewId}`）、D-EDT-17 の (2)（OS の API には P/Invoke を使ってよい）、D-TST-10（描いた結果を確かめる統合テストは GPU を使ってよい）、D-ENG-38、D-ENG-43、D-ENG-51、D-ENG-52（ランタイム側は `Runtime/EditorLink/`、エディタは `SceneView/`）、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.1 から作った。FR-RHI-01 の `Core/Window` と `RHI::SwapChain`、FR-EDT-01 の通信、FR-EDT-13 の起動、FR-EDT-08 の `UndoCommands`、FR-INS-03 の数値の欄の上に作る（どれも表で前にある）。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../仕様書/エディタ/23_SceneView.md) §2、3.4 節）、Q-VP-02（Per-Monitor V2、物理ピクセル）、Q-VP-03（ドラッグ中は ResizeBuffers を間引く）、Q-VP-07（子ウィンドウとして埋め込む）、U-13、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節（起動、埋め込みウィンドウ。`ViewAttach{parentHwnd, 幅, 高さ, dpi}`、`ViewResize`、`ViewDetach`、`ViewReady`、`ViewLost`、`ViewFocus`、`DropOnView`）、D-EDT-04 の注記（HWND は値で渡してよい）、D-EDT-16（`QueryView{viewId}`）、D-EDT-17 の (2)（OS の API には P/Invoke を使ってよい）、D-TST-10（描いた結果を確かめる統合テストは GPU を使ってよい）、D-ENG-38、D-ENG-43、D-ENG-51、D-ENG-52（ランタイム側は `Runtime/EditorLink/`、エディタは `SceneView/`）、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.1 から作った。FR-RHI-01 の `Core/Window` と `RenderHardwareInterface::SwapChain`、FR-EDT-01 の通信、FR-EDT-13 の起動、FR-EDT-08 の `UndoCommands`、FR-INS-03 の数値の欄の上に作る（どれも表で前にある）。
 
 **Ctrl+Z の最小の転送（D-PH-17）:** 受け入れ条件 4 の (2) は、Scene View の子ウィンドウが受けた Ctrl+Z がエディタのショートカットとして届くことが要る。ショートカットの全体（11 個のキー、`ShortcutFilter`、`ShortcutMap`）は表で後ろの「Unity 互換のショートカット」（FR-EDT-07）が持つが、この要件で Ctrl+Z だけの最小の形を作り、自分の番で確かめ終える。ランタイムは子ウィンドウが受けた Ctrl+Z を `Shortcut{chord: "Ctrl+Z"}` で返し、エディタは最小の `ShortcutDispatcher` で FR-EDT-08 の `UndoCommands` の Undo を呼ぶ。F の転送は FR-SV-03 で、ほかのキーと入力の分類は FR-EDT-07 で広げる。
 
@@ -24,7 +24,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Core | `Core/Window.h/.cpp`（変える） | `Window::CreateChild(parent_handle, width, height)`、`SetClientSize()` | 別プロセスの親の子ウィンドウ（`WS_CHILD` と `WS_VISIBLE`、枠なし）を W 版の API で作る（D-ENG-43）。親の HWND は `uint64_t` の値で受ける（D-EDT-04 の注記） |
-| RHI | `RHI/SwapChain.h/.cpp`（変える） | `SwapChain::Resize(width, height)`、`GetWidth()`、`GetHeight()` | GPU の完了を待ち、バックバッファと RTV を放してから `ResizeBuffers` し、RTV を作り直す |
+| RenderHardwareInterface | `RenderHardwareInterface/SwapChain.h/.cpp`（変える） | `SwapChain::Resize(width, height)`、`GetWidth()`、`GetHeight()` | GPU の完了を待ち、バックバッファと RTV を放してから `ResizeBuffers` し、RTV を作り直す |
 | EditorLink | `Runtime/EditorLink/ViewHost.h/.cpp` | `SDEngine::EditorLink::ViewHost` | `ViewAttach` / `ViewDetach` / `ViewResize` を受ける。子ウィンドウはウィンドウスレッド（`SDEngine::StartThread`。D-ENG-38、D-ENG-51）で作り、スワップチェーンはメインスレッドで持つ。`ViewResize` はフレームの先頭で最新の 1 つだけを使う（Q-VP-03）。`ViewReady`、`ViewLost`（親が先に消えた、Present が失敗した）、`ViewFocus`（子ウィンドウがクリックかキーを受けた）を送る。`parentHwnd = 0` は単独のウィンドウ（`--no-embed`） |
 | EditorLink | `Runtime/EditorLink/ViewHost.cpp` | `QueryView` の応答 | `QueryView{viewId}` に、スワップチェーンの幅と高さ（物理ピクセル）を返す（D-EDT-16） |
 | EditorLink | `Runtime/EditorLink/ViewDropTarget.h/.cpp` | `ViewDropTarget` | 子ウィンドウに OLE の `IDropTarget` を登録し（3.4 節の方式 A）、ドロップされたアセットの GUID と画素の座標を `DropOnView` で送る |
@@ -39,7 +39,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 
 ### 手順
 
-1. `RHI::SwapChain::Resize` を作り、GPU のテスト（下の 1）を先に書く。
+1. `RenderHardwareInterface::SwapChain::Resize` を作り、GPU のテスト（下の 1）を先に書く。
 2. `Core/Window::CreateChild` と `ViewHost` を作る。ウィンドウスレッドを分ける（D-ENG-51）。C++ の単体テスト（下の 2）。
 3. `SceneViewViewModel`、`IEditorFocus`、最小の `ShortcutDispatcher` と、ランタイムの Ctrl+Z の転送を作る。C# のテスト（下の 3、4）を先に書く。
 4. `SceneViewHost`、`SceneViewPanel` を作り、FR-EDT-04 の Scene の入れ物と替える。両方の exe を Per-Monitor V2 にする。
@@ -52,13 +52,13 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[23_SceneView](../../
 ### テストコード
 
 ```cpp
-// 1. Tests/Runtime.Tests/RHI/SwapChainResizeTests.cpp（受け入れ条件 1。GPU を使う）
+// 1. Tests/Runtime.Tests/RenderHardwareInterface/SwapChainResizeTests.cpp（受け入れ条件 1。GPU を使う）
 TEST_CASE("resizing a child window swap chain 50 times leaves no debug layer messages")
 {
-    auto device = SDEngine::RHI::Device::Create({.enable_debug_layer = true});
+    auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true});
     auto parent = SDEngine::Window::Create("parent", 640, 360);                 // テストのプロセスの中の親
     auto child = SDEngine::Window::CreateChild((*parent)->GetHandleValue(), 320, 180);
-    auto swap_chain = SDEngine::RHI::SwapChain::Create(**device, **child);
+    auto swap_chain = SDEngine::RenderHardwareInterface::SwapChain::Create(**device, **child);
     for (const auto& [index, size] : std::views::enumerate(TestSizes::Fifty()))
     {
         REQUIRE((*swap_chain)->Resize(size.width, size.height).has_value());

@@ -22,8 +22,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 | RenderGraph | `RenderGraph/RenderGraphCompiler.h/.cpp`（足す） | `SDEngine::RenderGraph::Detail::ComputeLifetimes()` | `Create` したリソース（トランジェント）ごとに、実行の一覧の中で最初に使うパスと最後に使うパスの番号を求める。カリングされたパス（FR-RG-03）は数えない。GPU を使わない |
 | RenderGraph | `RenderGraph/TransientAllocator.h/.cpp` | `SDEngine::RenderGraph::Detail::AssignTransientMemory(std::span<const TransientRequest>)` | 大きさ、揃え、寿命を受け取り、ヒープの中のオフセットと、ヒープ全体の大きさを返す（`TransientLayout`）。寿命が重なるリソースどうしは、メモリの範囲を重ねない。大きい順に、空いている所へ詰める。GPU を使わない |
 | RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Compile()`、`Execute()` | リソースの大きさと揃えは `GetResourceAllocationInfo` で取り、D3D12MA で確保したヒープに Placed Resource として作る（D-RG-03）。同じメモリを前に使っていたリソースから切り替わる所に、エイリアスのバリアを出し、描画先と深度は最初に使う前にクリアか `DiscardResource` で中身を決める |
-| RHI | `RHI/MemoryAllocator.h/.cpp`（足す） | `AllocateHeapMemory()`、`CreatePlacedTexture()` | ヒープのメモリだけを確保し、その中の決まったオフセットにテクスチャを作る（D3D12MA の `AllocateMemory` と `CreateAliasingResource` の案） |
-| RHI | `RHI/CommandList.h/.cpp`（足す） | `AliasingBarrier(before, after)`、`DiscardResource()` | エイリアスのバリアと、中身を捨てる命令 |
+| RenderHardwareInterface | `RenderHardwareInterface/MemoryAllocator.h/.cpp`（足す） | `AllocateHeapMemory()`、`CreatePlacedTexture()` | ヒープのメモリだけを確保し、その中の決まったオフセットにテクスチャを作る（D3D12MA の `AllocateMemory` と `CreateAliasingResource` の案） |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `AliasingBarrier(before, after)`、`DiscardResource()` | エイリアスのバリアと、中身を捨てる命令 |
 | Runtime.exe | `Runtime/Runtime/TestScenes.cpp`（変える） | `test_render_graph` | FR-RG-01 の 3 パスを、寿命の重ならない中間テクスチャを持つ 4 パスに広げる: A を描く → B = 1 - A → C に B を写す → 出力へ C を写す。A と C の寿命が重ならないので同じメモリを使う。最後の画像は FR-RG-01 と同じなので、FR-RG-01 で保存した候補をそのまま使う（テストシーンを増やさない） |
 
 - ヒープと Placed Resource は、グラフの構成（リソースの大きさと寿命）が変わったときだけ作り直し、毎フレームは使い回す（D-ENG-37）。

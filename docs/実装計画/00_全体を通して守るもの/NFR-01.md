@@ -20,7 +20,7 @@
 
 | ライブラリ・場所 | 名前 | 役割 |
 |---|---|---|
-| RHI | `RHI::Device` に足す、RT の段階を返す関数（例 `GetRaytracingTier()`） | `CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5)` で `RaytracingTier` を返す |
+| RenderHardwareInterface | `RenderHardwareInterface::Device` に足す、RT の段階を返す関数（例 `GetRaytracingTier()`） | `CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5)` で `RaytracingTier` を返す |
 | Runtime.exe | `--print-environment`（D-EDT-16） | OS のビルド番号、アダプタ名、ドライバの版、`RaytracingTier` を 1 行ずつ出して終える。アダプタ名とドライバの版は、FR-TST-01 の `Device::GetAdapterName()`、`GetDriverVersion()` を使い、性能の判定（NFR-07）と golden が古いことの検出（NFR-03）と共通にする |
 | `Tests/RunTests.bat` | 環境の節 | OS のビルド番号は、ビルドの前に bat で確かめて結果の最初に書く。`RaytracingTier` は、Runtime.exe のビルドの直後に `--print-environment` で確かめ、同じ環境の節（テストを回す前）に書く。満たすかを `[PASS]` / `[SKIP]` で書き、満たさないときは RT のテストを理由付きの `[SKIP]` にする（決めたことの 1） |
 | doctest の RT のテスト | 名前の `[rt]` | RT を使う doctest のテストは名前に `[rt]` を付ける。満たさないときは `RunTests.bat` が `[rt]` のテストを除いて回し、`[SKIP]` の行に理由を書く（決めたことの 2） |
@@ -38,13 +38,13 @@
 
 ### いつから、どう守り続けるか
 
-- 始まり: OS のビルド番号は今の `RunTests.bat` に足せる。`RaytracingTier` と `--print-environment` は「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RHI::Device` ができてから。アダプタ名とドライバの版は「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）から。
+- 始まり: OS のビルド番号は今の `RunTests.bat` に足せる。`RaytracingTier` と `--print-environment` は「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RenderHardwareInterface::Device` ができてから。アダプタ名とドライバの版は「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）から。
 - RT のテストの SKIP は、最初の RT のテスト（「DXR 基盤とレイクエリ影」FR-GI-01。13）から使う。
 - 続け方: 環境の節は `RunTests.bat` で毎回走る。RT を使うテストを足すたびに、`[rt]` かマニフェストの印を付ける。
 
 ### 先に要るもの
 
-- 「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RHI::Device`、「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）の引数の読み取りとアダプタ名、ドライバの版。
+- 「ウィンドウ・D3D12 初期化と画面クリア」（FR-RHI-01。01）の `RenderHardwareInterface::Device`、「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）の引数の読み取りとアダプタ名、ドライバの版。
 - RT のテストは「DXR 基盤とレイクエリ影」（FR-GI-01。13）から。DXR 非対応の GPU での描画は「DXR 非対応 GPU 向けフォールバック」（FR-GI-08。13）の要件で、この要件の範囲ではない。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）

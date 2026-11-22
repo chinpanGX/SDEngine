@@ -26,7 +26,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[03_非同期処理](
 | Core | `Core/Async.h/.cpp` | `SDEngine::Async::SwitchToThreadPool()`、`SwitchToMainThread()`、`RunOnThreadPool(function)` | 切り替えは待ち受けの型（`await_suspend` で列に積む）を返す。すでにメインスレッドにいるときの `SwitchToMainThread()` は `await_ready()` が真で、すぐ続ける。`SwitchToThreadPool()` はワーカーで呼んでも常に列に積む（D-ENG-55）。`RunOnThreadPool` はワーカーへ移ってから `function` を呼び、戻り値を `Task<R>` で返す（`function` は値で受ける。D-ENG-30）。`co_await` のあとは元のスレッドに戻らない。ワーカーから戻るときに再開する段階は FR-TASK-03（既定は `Simulation`） |
 | テスト | `Tests/Runtime.Tests/Common/TaskTestHelpers.h/.cpp` | `SDEngine::Tests::PumpMainThreadUntil(scheduler, condition)` | 条件が真になるまでメインスレッドの列を回す。5 秒で終わらなければ失敗にする（テスト全体が止まらないように） |
 
-- ワーカーでは RHI と ECS に触らない（D-ENG-09）。`SwitchToMainThread()` で戻ってから触る。
+- ワーカーでは RenderHardwareInterface と ECS に触らない（D-ENG-09）。`SwitchToMainThread()` で戻ってから触る。
 - テストは `TEST_CASE` ごとに `TaskScheduler` を作る（テストの exe の `main` では作らない。2 つ同時に作らないため）。Runtime.exe の `main` で作るのは FR-RHI-05（D-ENG-55）。
 - メインスレッドの列は、2 本の `std::vector` を入れ替えて使い回し、`clear()` で空にする（毎フレーム回すので、定常状態で確保しない。D-ENG-37）。
 

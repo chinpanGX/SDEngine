@@ -29,7 +29,7 @@
 | RenderPipeline（変更） | `RenderPipeline/PostProcess/ColorGradingLutPass.h/.cpp` | — | ACES 2.0 は焼いた LUT を引き、AgX は Troy Sobotka が公開している AgX の OCIO 設定から焼いた LUT（入手できなければ式）で LUT ビルダーに入れる |
 | RenderPipeline（変更） | Render Pipeline Asset | — | HDR Output（Off / HDR10 / scRGB）を持つ。Game View と、エディタ無しで動かすときのウィンドウに掛け、Scene View は SDR のまま（25_Inspector の S-10 に先に足す） |
 | RenderPipeline（変更） | `RenderPipeline/PostProcess/FinalPass.h/.cpp` | — | 出力エンコード: sRGB に加え、PQ（ST 2084）と scRGB（Paper White を 80 nit 基準で換算）（D-PP-01 の Final pass の最後） |
-| RHI（変更） | `RHI/SwapChain.h/.cpp` | `SwapChain::SetOutputColorSpace` | HDR10 と scRGB のフォーマットと色空間に切り替える。`CheckColorSpaceSupport` で確かめてから `SetColorSpace1` を呼び、結果を `Result` で返す |
+| RenderHardwareInterface（変更） | `RenderHardwareInterface/SwapChain.h/.cpp` | `SwapChain::SetOutputColorSpace` | HDR10 と scRGB のフォーマットと色空間に切り替える。`CheckColorSpaceSupport` で確かめてから `SetColorSpace1` を呼び、結果を `Result` で返す |
 | シェーダ | `Runtime/Shaders/PostProcess/`: `Tonemapping.hlsli`（変更）、`OutputEncoding.hlsli` | — | AgX の式、PQ と scRGB のエンコード |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/Aces2AgxTests.cpp` | — | 受け入れ条件 1、2（焼いた OCIO の出力と、LUT を通した GPU の出力を比べる） |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/HdrOutputTests.cpp` | — | 受け入れ条件 3〜5（PQ は CPU の ST 2084 の実装、scRGB は換算の式と比べる） |

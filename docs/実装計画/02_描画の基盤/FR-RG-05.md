@@ -21,27 +21,27 @@ PIX での表示は、PIX がある環境の PIX キャプチャボタン（FR-D
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RHI | `RHI/GpuMarkers.h/.cpp` | `SDEngine::RHI::GpuMarkers` | マーカーのラッパ。`Begin(CommandList&, std::string_view name)`、`End(CommandList&)`。WinPixEventRuntime の `PIXBeginEvent` に `"%.*s"` の書式で長さと先頭を渡す（毎フレーム一時的な `std::string` を作らない。D-ENG-42）。呼び出しを、テストのときだけでなくいつも CPU の記録（`GpuMarkerRecord`: Begin か End か、名前）に残し、`GetRecords()` で見せる。毎フレームの始めに `ClearRecords()` で空にして使い回す（確保しない。Render Graph 情報のデバッガ連携（FR-RG-06）でも使う） |
-| RHI | `RHI/TimestampQuery.h/.cpp` | `SDEngine::RHI::TimestampQuery` | タイムスタンプのクエリヒープと、フレーム・イン・フライトの数だけの読み戻し先。`Write(CommandList&, index)`、`Resolve(CommandList&, count)`、GPU が過ぎたフレームの値を読む `ReadTicks()`、`GetFrequency()`（`GetTimestampFrequency`） |
+| RenderHardwareInterface | `RenderHardwareInterface/GpuMarkers.h/.cpp` | `SDEngine::RenderHardwareInterface::GpuMarkers` | マーカーのラッパ。`Begin(CommandList&, std::string_view name)`、`End(CommandList&)`。WinPixEventRuntime の `PIXBeginEvent` に `"%.*s"` の書式で長さと先頭を渡す（毎フレーム一時的な `std::string` を作らない。D-ENG-42）。呼び出しを、テストのときだけでなくいつも CPU の記録（`GpuMarkerRecord`: Begin か End か、名前）に残し、`GetRecords()` で見せる。毎フレームの始めに `ClearRecords()` で空にして使い回す（確保しない。Render Graph 情報のデバッガ連携（FR-RG-06）でも使う） |
+| RenderHardwareInterface | `RenderHardwareInterface/TimestampQuery.h/.cpp` | `SDEngine::RenderHardwareInterface::TimestampQuery` | タイムスタンプのクエリヒープと、フレーム・イン・フライトの数だけの読み戻し先。`Write(CommandList&, index)`、`Resolve(CommandList&, count)`、GPU が過ぎたフレームの値を読む `ReadTicks()`、`GetFrequency()`（`GetTimestampFrequency`） |
 | RenderGraph | `RenderGraph/GpuTimer.h/.cpp` | `SDEngine::RenderGraph::GpuTimer` | パスごとに前後 2 つのタイムスタンプの番号を割り当て、読み戻した値からパスの時間（ミリ秒、`double`）を求める。タイムスタンプはフレーム・イン・フライトの数だけ遅れて読めるので、最新の読める値を持ち、`GetPassTimings()`（`std::span<const PassTiming>`: パスの名前、時間）で見せるだけにする。`GetTimingsFrame()` で、その値がどのフレームのものかを返す。Rendering Debugger への送り方は FR-DBG-03 で決める |
 | RenderGraph | `RenderGraph/RenderGraph.cpp`（変える） | `Execute()` | 実行するパスごとに、`execute` の前後で `GpuMarkers::Begin` / `End` とタイムスタンプを入れる（D-RG-04）。カリングされたパスには入れない |
 
-- WinPixEventRuntime の `pix3.h` と `USE_PIX` の定義は RHI の `pch.h` に入れる（D-ENG-35）。`WinPixEventRuntime.dll` は exe の隣にコピーされる（[libraries](../../rules/libraries.md)）。
+- WinPixEventRuntime の `pix3.h` と `USE_PIX` の定義は RenderHardwareInterface の `pch.h` に入れる（D-ENG-35）。`WinPixEventRuntime.dll` は exe の隣にコピーされる（[libraries](../../rules/libraries.md)）。
 - パスの名前は、FR-RG-01 で決めた形（使い回すパスの枠の `std::string`。D-ENG-54）でグラフに持ち、マーカーにはそれを渡す。
 - 記録とタイムスタンプの一覧は、毎フレーム使い回す（D-ENG-37）。
 
 ### 手順
 
-1. RHI の `pch.h` に PIX のヘッダを足し、`GpuMarkers` を作る。記録のテスト（下の 1）を先に書く。
+1. RenderHardwareInterface の `pch.h` に PIX のヘッダを足し、`GpuMarkers` を作る。記録のテスト（下の 1）を先に書く。
 2. `TimestampQuery` を作る。1 つのクリアの前後で 2 つの値を取り、差が 0 より大きいことを確かめる。
 3. `GpuTimer` を作り、`RenderGraph::Execute()` から呼ぶ。
 4. 受け入れ条件のテスト（下の 2）を通す。
 5. `RunTests.bat` を Debug と Release で実行する。
 
-### テストコード（`Tests/Runtime.Tests/RHI/`、`Tests/Runtime.Tests/RenderGraph/`）
+### テストコード（`Tests/Runtime.Tests/RenderHardwareInterface/`、`Tests/Runtime.Tests/RenderGraph/`）
 
 ```cpp
-// RHI/GpuMarkersTests.cpp（GPU のコマンドリストに記録するが、実行はしない）
+// RenderHardwareInterface/GpuMarkersTests.cpp（GPU のコマンドリストに記録するが、実行はしない）
 TEST_CASE("GpuMarkers records Begin and End with the pass name")
 {
     // Begin("Opaque")、End() を呼び、記録が {Begin "Opaque"}、{End} になる

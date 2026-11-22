@@ -25,7 +25,7 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
 | 略語 | 変数では小文字、型と関数では大文字のまま | `mysql_connection`、`MySQLConnection` |
 
 - メンバは**必ず `this->` を付けて参照する**。引数やローカルをメンバと同名にしない。隠蔽の警告 C4458 が出たら直す。
-- 名前は英語。広く知られた略語（`RHI`、`SRV`、`PSO`）は使ってよい。
+- 名前は英語。広く知られた略語（`SRV`、`PSO`、`RTV`）は、型、関数、変数の名前で使ってよい。**ライブラリ（モジュール）の名前と、それに合わせた名前空間とフォルダは略さない**（`RenderHardwareInterface`。`RHI` としない。D-CNV-10）。
 - **Win32 のヘッダがマクロで定義している名前の関数、メンバ、型は作らない**（`Yield`、`SendMessage`、`PostMessage`、`GetMessage`、`CreateWindow`、`LoadImage`、`GetObject`、`DrawText` など。D-ENG-39）。`windows.h` は全ライブラリの PCH に入っているので、マクロに置き換わってコンパイルできなくなる。ぶつかったら名前を変え、`#undef` で消さない。
 
 ## 書き方
@@ -76,7 +76,7 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
 - **スレッドと同期は標準ライブラリ**（`std::jthread`、`std::mutex`、`std::atomic`、`std::condition_variable`。D-ENG-27）。Win32 は、標準に無いこと（GPU のフェンスを待つイベント、`SetThreadDescription`、優先度）だけに使う。
   - **スレッドは `SDEngine::StartThread(name, function)`（`Core/Thread.h`）だけで作る**（D-ENG-38）。`std::jthread` や `std::thread` を直接作らない。MSVC では `std::set_terminate()` の処理がスレッドごとなので、`StartThread` が新しいスレッドで登録し、スレッド名を付け、一番外側で例外を捕まえてログに書く。
 - **非同期処理は `SDEngine::Task` と `co_await` で書く**（使い心地は UniTask に合わせる。D-ENG-28。仕様は [03_非同期処理](../仕様書/基盤/03_非同期処理.md)）。
-  - `co_await` のあとは元のスレッドに戻らない。ECS と RHI に触る前に `co_await SDEngine::Async::SwitchToMainThread()` を書く。
+  - `co_await` のあとは元のスレッドに戻らない。ECS と RenderHardwareInterface に触る前に `co_await SDEngine::Async::SwitchToMainThread()` を書く。
   - 待たずに走らせるときは `TaskVoid` を返して `.Forget()` を呼ぶ。`Task` を捨てない。`Task` は `[[nodiscard]]` なので、捨てると警告になる（D-ENG-55）。
   - 待つ関数（`WaitForTiming`、`NextFrame`、`DelayFrame` など）は `Task` ではなく、ヒープを確保しない待ち受けの型を返す（D-ENG-55、D-ENG-37）。
   - `SDEngine::SyncWait` はテストと起動時だけ。メインループの中では使わない。

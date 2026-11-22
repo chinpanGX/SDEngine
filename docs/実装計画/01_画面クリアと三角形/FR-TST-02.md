@@ -26,7 +26,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[40_検証](../../仕
 |---|---|---|---|
 | テスト | `Tests/Runtime.Tests/Core/` | — | 今ある Core のテスト（`Tests/Runtime.Tests/` の直下の `Core*Tests.cpp`、`BuildSettingsTests.cpp`）を移す。02 の非同期処理のテスト（`TaskTests.cpp` など。FR-TASK-01〜04）もここに置く |
 | テスト | `Tests/Runtime.Tests/Common/` | `SDEngine::Tests` の補助 | 今ある `ChildProcess.h/.cpp` を移す。複数のライブラリのテストで使う補助（FR-RHI-02 の `ReferenceRasterizer`、FR-TASK-02 の `PumpMainThreadUntil`、FR-TST-05 の許容値を読む関数）もここに置く |
-| テスト | `Tests/Runtime.Tests/Runtime.Tests.vcxproj`（変える） | — | 移したファイルのパスを直す。ライブラリごとのフォルダ（`RHI/`、`Asset/`、`RenderGraph/`、`RenderPipeline/` など）と参照するライブラリは、そのテストを足す要件のときに足す |
+| テスト | `Tests/Runtime.Tests/Runtime.Tests.vcxproj`（変える） | — | 移したファイルのパスを直す。ライブラリごとのフォルダ（`RenderHardwareInterface/`、`Asset/`、`RenderGraph/`、`RenderPipeline/` など）と参照するライブラリは、そのテストを足す要件のときに足す |
 | テスト | `Tests/RunTests.bat` | L1 の行 | 今のまま。変えない |
 
 - doctest の exe は 1 つのままにする。L0 の行に出るビルドの時間（D-ENG-36）を見て、遅くなったら分けるかを決める（決めたことの 2）。

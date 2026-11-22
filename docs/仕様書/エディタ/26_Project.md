@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | エディタ（Editor.exe、WPF）の Project パネルと、アセットの管理（GUID と `.meta`、ファイル監視とホットリロード、インポータ、検索）（FR-PRJ-01〜07） |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた。実装中に測るものは暫定値（案）で進める。[実装で確定すること](../実装で確定すること.md)） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: GUID と .meta の対象に `.vrma` を足し、02_規約 と合わせた。読み込みの置き場所（Asset、RenderPipeline、RHI）を決めた。DXC のコンパイルとワーカーの関係を足した。D-ENG-53）（2026-11-22: シーンのファイルの拡張子を `.scene` にし、`fileFormatVersion` を 2 にし、ヘッドレスのランタイムが `.meta` の無いアセットに当たったときの扱いと、VRM の `.meta` に MToon のマテリアルごとの上書きの値を持つことを足した。D-PH-15）（2026-11-22: Project での移動とリネームの画面の操作と、Scene のアセットの Inspector を決めた。D-EDT-18） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: GUID と .meta の対象に `.vrma` を足し、02_規約 と合わせた。読み込みの置き場所（Asset、RenderPipeline、RenderHardwareInterface）を決めた。DXC のコンパイルとワーカーの関係を足した。D-ENG-53）（2026-11-22: シーンのファイルの拡張子を `.scene` にし、`fileFormatVersion` を 2 にし、ヘッドレスのランタイムが `.meta` の無いアセットに当たったときの扱いと、VRM の `.meta` に MToon のマテリアルごとの上書きの値を持つことを足した。D-PH-15）（2026-11-22: Project での移動とリネームの画面の操作と、Scene のアセットの Inspector を決めた。D-EDT-18） |
 | 作成日 | 2026-11-20 |
 | 出典 | docs/1次情報/草案/01_requirements.md §13（FR-PRJ）、03_decisions.md（D-ENG-10、D-SCOPE-11〜13、D-EDT-03、D-VOL-07、D-CNV-01）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-10、Q-EDT-17）、未確認事項.md（U-02、U-03、U-04、U-11、U-12、U-15）、02_wireframes.md（S-04、S-06）、[決定記録.md](../../1次情報/決定記録.md)（D-ENG-53、D-PH-15）、作業の計画の決めたこと（[FR-PRJ-04](../../実装計画/06_PBRライティングと影/FR-PRJ-04.md)、[FR-PRJ-05](../../実装計画/03_エディタの土台とVolume/FR-PRJ-05.md)、[FR-EDT-09](../../実装計画/03_エディタの土台とVolume/FR-EDT-09.md)、[FR-TOON-07](../../実装計画/07_セルルック・スキニング・アニメーション/FR-TOON-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.5 節 |
 
@@ -36,7 +36,7 @@
 
 Project のドラッグ＆ドロップ（FR-PRJ-02）はアセットを指すので、GUID と .meta（FR-PRJ-05）を前提にしているように読める。そのため、GUID と `.meta` を使う部分は、FR-PRJ-05 ができてから確かめる。
 
-担当の分け方（2026-11-21、利用者の決定。2026-11-22 に D-ENG-53 で置き換えた）: DDS、PNG、glTF、FBX の読み込みは、最初（bindless とテクスチャ読み込み FR-RHI-04、glTF メッシュの簡易描画 FR-RHI-06）から Asset に置き、CPU のデータを返す。GPU への転送と GPU のリソースの解放は RenderPipeline が行い、RHI は CPU のデータから GPU のリソースを作る API だけを持つ。そのため、読み込みは最初から「元ファイル → メモリ上の中間データ → GPU リソース」の 2 段に分かれている（X-26-A）。glTF・テクスチャのインポータ（FR-PRJ-06）は、これにサブアセットの一覧を出すこと、ノード構成の問い合わせ（Q-EDT-17）に答えること、FBX（X-26-C）を足す。（2026-11-21 の「RHI の最小の経路を FR-PRJ-06 で 2 段に分ける」は、D-ENG-53 で置き換えた）
+担当の分け方（2026-11-21、利用者の決定。2026-11-22 に D-ENG-53 で置き換えた）: DDS、PNG、glTF、FBX の読み込みは、最初（bindless とテクスチャ読み込み FR-RHI-04、glTF メッシュの簡易描画 FR-RHI-06）から Asset に置き、CPU のデータを返す。GPU への転送と GPU のリソースの解放は RenderPipeline が行い、RenderHardwareInterface は CPU のデータから GPU のリソースを作る API だけを持つ。そのため、読み込みは最初から「元ファイル → メモリ上の中間データ → GPU リソース」の 2 段に分かれている（X-26-A）。glTF・テクスチャのインポータ（FR-PRJ-06）は、これにサブアセットの一覧を出すこと、ノード構成の問い合わせ（Q-EDT-17）に答えること、FBX（X-26-C）を足す。（2026-11-21 の「RenderHardwareInterface の最小の経路を FR-PRJ-06 で 2 段に分ける」は、D-ENG-53 で置き換えた）
 
 | 機能名 | 要件 | 優先度 | 受け入れ条件 | 出典 | ID |
 | --- | --- | --- | --- | --- | --- |
@@ -120,7 +120,7 @@ Project のドラッグ＆ドロップ（FR-PRJ-02）はアセットを指すの
 
 | ID | 決定 | 出典 |
 |---|---|---|
-| D-ENG-53 | (1) 「GUID と .meta」（FR-PRJ-05）の対象に `.vrma`（検索の種類は `t:AnimationClip`）と FBX（ModelImporter）を含める（26_Project と [02_規約.md](../基盤/02_規約.md) を合わせる）。(2) DDS、PNG、glTF、FBX の読み込みは、最初から Asset に置き（FR-RHI-04、FR-RHI-06 から）、CPU のデータを返す。GPU への転送と GPU のリソースの解放は RenderPipeline が行い、RHI は CPU のデータから GPU のリソースを作る API だけを持つ（§2 の「RHI の最小の経路を FR-PRJ-06 で 2 段に分ける」を置き換える）。(3) DXC のコンパイルは RHI に触らないので、ワーカーで行ってよい。PSO の作成と差し替えはメインスレッドで行う（D-ENG-09 の補足） | 決定記録（11-22） |
+| D-ENG-53 | (1) 「GUID と .meta」（FR-PRJ-05）の対象に `.vrma`（検索の種類は `t:AnimationClip`）と FBX（ModelImporter）を含める（26_Project と [02_規約.md](../基盤/02_規約.md) を合わせる）。(2) DDS、PNG、glTF、FBX の読み込みは、最初から Asset に置き（FR-RHI-04、FR-RHI-06 から）、CPU のデータを返す。GPU への転送と GPU のリソースの解放は RenderPipeline が行い、RenderHardwareInterface は CPU のデータから GPU のリソースを作る API だけを持つ（§2 の「RenderHardwareInterface の最小の経路を FR-PRJ-06 で 2 段に分ける」を置き換える）。(3) DXC のコンパイルは RenderHardwareInterface に触らないので、ワーカーで行ってよい。PSO の作成と差し替えはメインスレッドで行う（D-ENG-09 の補足） | 決定記録（11-22） |
 
 ### 3.7 2026-11-22 の決定（作業の計画の決めたこと。D-PH-15）
 

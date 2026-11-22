@@ -24,7 +24,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[40_検証](../../仕
 | Core | `Core/ImageCompare.h/.cpp` | `SDEngine::CompareImages(std::span<const uint8_t> a, std::span<const uint8_t> b, ...)` | 同じ大きさの 2 枚の RGBA8 の画像から、平均絶対誤差と最大誤差（0〜1 の値）を返す。差が 0 か（NFR-03）も分かる。GPU を使わない |
 | Asset | `Asset/ImageFile.h/.cpp`（足す） | `LoadImagePng()` | DirectXTex（WIC）で PNG を読み、CPU の画素を返す（D-ENG-53 の (2)）。書き込み（`SaveImagePng()`）は FR-RHI-02 で作った |
 | Asset | `Asset/ImageManifest.h/.cpp` | `SDEngine::Asset::ImageManifest` | `Tests/Images/manifest.json`（nlohmann/json）。画像ごとの承認の状態（`approved`）、作ったときの GPU 名とドライバの版（[40_検証](../../仕様書/品質/40_検証.md) §3.4） |
-| RHI | `RHI/Device.h/.cpp`（足す） | `GetAdapterName()`、`GetDriverVersion()` | マニフェストに書く GPU 名とドライバの版。GPU かドライバが違えば「GOLDEN-STALE」と出すため。NFR-01 の `--print-environment` も使う |
+| RenderHardwareInterface | `RenderHardwareInterface/Device.h/.cpp`（足す） | `GetAdapterName()`、`GetDriverVersion()` | マニフェストに書く GPU 名とドライバの版。GPU かドライバが違えば「GOLDEN-STALE」と出すため。NFR-01 の `--print-environment` も使う |
 | テスト | `Tests/tolerances.json` | — | 許容値を名前を付けて集める（D-TST-09、FR-TST-05）。画像テストの行（平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255）と、FR-RHI-01（±1/255）、FR-RHI-02（±2/255、±1%）で直書きした値 |
 | テスト | `Tests/Runtime.Tests/Common/Tolerances.h/.cpp` | `SDEngine::Tests::GetTolerance(name)` | doctest のテストが `tolerances.json` から名前で値を取る（FR-TST-05）。FR-RHI-01 と FR-RHI-02 のテストの直書きを、これに替える |
 | テスト | `Tests/RunTests.bat`（変える） | L2 の行 | 下の「`RunTests.bat` の L2」。ASCII だけで書く（[batch-files](../../rules/batch-files.md)） |
