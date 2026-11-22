@@ -80,7 +80,7 @@ namespace SDEngine::RenderPipeline
 
     TextureUploader::~TextureUploader() = default;
 
-    Result<GpuTexture> TextureUploader::Upload(const Asset::TextureImage& image)
+    Result<GpuTexture> TextureUploader::Upload(const Asset::TextureImage& image, UploadMethod method)
     {
         if (image.width == 0 || image.height == 0 || image.mips.empty())
         {
@@ -106,7 +106,7 @@ namespace SDEngine::RenderPipeline
         // アップロード元の用意と SRV の作成は、コピーを記録する前に済ませる。
         // 途中で失敗しても、コマンドリストに何も残さず、SRV の番号も漏らさないため。
         // 1 フレームで使う量がリングを超えると止まるので、半分を超えるものは、その場で作るバッファに逃がす。
-        const bool use_ring = footprints.total_bytes <= ring.GetSize() / 2;
+        const bool use_ring = method == UploadMethod::Auto && footprints.total_bytes <= ring.GetSize() / 2;
         std::optional<Rhi::UploadAllocation> allocation;
         std::unique_ptr<Rhi::Buffer> buffer;
         if (use_ring)

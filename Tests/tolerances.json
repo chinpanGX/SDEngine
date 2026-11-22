@@ -28,5 +28,11 @@
     "unit": "ratio",
     "description": "三角形に覆われた画素数と、CPU で top-left のフィルルールどおりにラスタライズした画素数との差の割合",
     "source": "40_検証 §3.7、FR-RHI-02"
+  },
+  "lambert.channel_error": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "法線と光の向きが既知の平面を簡易ライティング（Lambert の拡散 + 定数の環境光）で描いたときの、画素値と Lambert の式の差（各チャンネル）",
+    "source": "40_検証 §3.7、FR-RHI-06"
   }
 }

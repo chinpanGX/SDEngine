@@ -1,12 +1,15 @@
 #include "Runtime/TestScenes.h"
 
 #include <array>
+#include <cmath>
 #include <format>
 #include <span>
 #include <vector>
 
+#include "Asset/GltfImporter.h"
 #include "Asset/TextureImage.h"
 #include "Core/Log.h"
+#include "Core/StringConversion.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -17,6 +20,9 @@
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/Camera.h"
+#include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/SimpleMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 
 namespace SDEngine
@@ -259,14 +265,178 @@ namespace SDEngine
             return TestSceneImage{.width = SIZE, .height = SIZE, .pixels = std::move(*pixels)};
         }
 
+        std::optional<std::filesystem::path>& DataDirectoryOverride()
+        {
+            static std::optional<std::filesystem::path> directory;
+            return directory;
+        }
+
+        // 差し替えがあればそれを、無ければ exe の場所から上へたどって SDEngine.slnx のあるフォルダの Tests/Data
+        // を返す。
+        std::filesystem::path FindTestDataDirectory()
+        {
+            if (DataDirectoryOverride())
+            {
+                return *DataDirectoryOverride();
+            }
+            std::wstring buffer(MAX_PATH, L'\0');
+            const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+            buffer.resize(length);
+            std::error_code error;
+            for (std::filesystem::path directory = std::filesystem::path(buffer).parent_path(); !directory.empty();
+                 directory = directory.parent_path())
+            {
+                if (std::filesystem::exists(directory / "SDEngine.slnx", error))
+                {
+                    return directory / "Tests" / "Data";
+                }
+                if (directory == directory.root_path())
+                {
+                    break;
+                }
+            }
+            return std::filesystem::path("Tests") / "Data";
+        }
+
+        // FR-RHI-06。Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く。
+        // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
+        // 線形の値を、そのまま R8G8B8A8_UNORM に書く（sRGB への変換はポストプロセスで作る）ので、画は暗めに出る。
+        Result<TestSceneImage> RenderSponza(Rhi::Device& device, uint32_t frame_count)
+        {
+            constexpr uint32_t WIDTH = 640;
+            constexpr uint32_t HEIGHT = 360;
+            constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
+
+            const std::filesystem::path gltf_path = FindTestDataDirectory() / "Sponza" / "glTF" / "Sponza.gltf";
+            std::error_code error;
+            if (!std::filesystem::exists(gltf_path, error))
+            {
+                LogError(
+                    std::format("Sponza が無い: {}（Tools\\GetSponza.ps1 で取得する）", ToUtf8(gltf_path.wstring())));
+                return std::unexpected(TEST_SCENE_DATA_MISSING);
+            }
+            auto model = Report(Asset::ImportGltf(ToUtf8(gltf_path.generic_wstring())), "Sponza を読めない");
+            if (!model)
+            {
+                return std::unexpected(model.error());
+            }
+
+            auto heap = Report(Rhi::DescriptorHeap::Create(device), "ディスクリプタヒープを作れない");
+            if (!heap)
+            {
+                return std::unexpected(heap.error());
+            }
+            Rhi::CreateDefaultSamplers(device, **heap);
+            auto frames = Report(Rhi::FrameResources::Create(device), "フレームの資源を作れない");
+            if (!frames)
+            {
+                return std::unexpected(frames.error());
+            }
+            RenderPipeline::TextureUploader textures(device, **heap, **frames);
+            RenderPipeline::ModelUploader models(device, **heap, **frames, textures);
+            auto renderer =
+                Report(RenderPipeline::SimpleMeshRenderer::Create(device, **heap, **frames, Rhi::Format::Rgba8Unorm),
+                       "簡易描画を作れない");
+            if (!renderer)
+            {
+                return std::unexpected(renderer.error());
+            }
+            auto target =
+                Report(Rhi::Texture::CreateRenderTarget(device, WIDTH, HEIGHT, Rhi::Format::Rgba8Unorm, CLEAR_COLOR),
+                       "描画先のテクスチャを作れない");
+            if (!target)
+            {
+                return std::unexpected(target.error());
+            }
+            auto depth = Report(Rhi::Texture::CreateDepthStencil(device, WIDTH, HEIGHT), "深度を作れない");
+            if (!depth)
+            {
+                return std::unexpected(depth.error());
+            }
+            auto readback = Report(Rhi::ReadbackBuffer::Create(device, **target), "読み戻しのバッファを作れない");
+            if (!readback)
+            {
+                return std::unexpected(readback.error());
+            }
+
+            // カメラと光は、候補の画像を作るときに決めた値（シーンの定義）。Sponza
+            // の長い軸（X）の端から、反対の端を見る。
+            RenderPipeline::Camera camera =
+                RenderPipeline::Camera::LookAt({-11.0f, 2.0f, 0.5f}, {10.0f, 2.8f, 0.0f}, {0, 1, 0});
+            camera.fov_y = 1.0471976f;
+            camera.near_plane = 0.1f;
+            camera.far_plane = 100.0f;
+            RenderPipeline::SimpleLighting lighting;
+            const Float3 direction = {0.3f, 0.9f, 0.3f};
+            const float length =
+                std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+            lighting.to_light = {direction.x / length, direction.y / length, direction.z / length};
+            lighting.light_color = {1.0f, 0.95f, 0.85f};
+            lighting.ambient = {0.25f, 0.27f, 0.32f};
+
+            std::optional<RenderPipeline::GpuModel> gpu_model;
+            for (uint32_t frame = 0; frame < frame_count; ++frame)
+            {
+                auto recorded = (*frames)->BeginFrame();
+                if (recorded)
+                {
+                    textures.Collect();
+                    models.Collect();
+                    if (!gpu_model)
+                    {
+                        auto uploaded = Report(models.Upload(*model), "Sponza を GPU に載せられない");
+                        if (!uploaded)
+                        {
+                            return std::unexpected(uploaded.error());
+                        }
+                        gpu_model = std::move(*uploaded);
+                    }
+                    Rhi::CommandList& commands = (*frames)->GetCommandList();
+                    commands.ClearRenderTarget(**target, CLEAR_COLOR);
+                    (*renderer)->Render(*gpu_model, camera, lighting, **target, **depth);
+                    commands.CopyTextureToReadback(**target, **readback);
+                    recorded = (*frames)->EndFrame();
+                }
+                if (!recorded)
+                {
+                    LogError(std::format("フレーム {} を描けない: 0x{:08X}", frame,
+                                         static_cast<uint32_t>(recorded.error())));
+                    return std::unexpected(recorded.error());
+                }
+            }
+            if (const auto idle = (*frames)->WaitIdle(); !idle)
+            {
+                LogError(std::format("GPU の完了を待てない: 0x{:08X}", static_cast<uint32_t>(idle.error())));
+                return std::unexpected(idle.error());
+            }
+            auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
+            if (!pixels)
+            {
+                return std::unexpected(pixels.error());
+            }
+            if (gpu_model)
+            {
+                models.Release(std::move(*gpu_model));
+            }
+            models.Collect();
+            textures.Collect();
+            return TestSceneImage{.width = WIDTH, .height = HEIGHT, .pixels = std::move(*pixels)};
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 2> TEST_SCENES = {
-            {{"test_triangle", &RenderTriangle}, {"test_textured_quad", &RenderTexturedQuad}}};
+        constexpr std::array<TestScene, 3> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+                                                           {"test_textured_quad", &RenderTexturedQuad},
+                                                           {"test_sponza", &RenderSponza}}};
+    }
+
+    void SetTestDataDirectory(std::filesystem::path directory)
+    {
+        DataDirectoryOverride() = std::move(directory);
     }
 
     std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name)

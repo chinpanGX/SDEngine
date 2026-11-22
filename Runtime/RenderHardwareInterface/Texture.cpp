@@ -49,6 +49,55 @@ namespace SDEngine::RenderHardwareInterface
         return texture;
     }
 
+    Result<std::unique_ptr<Texture>> Texture::CreateDepthStencil(Device& device, uint32_t width, uint32_t height)
+    {
+        Check(width > 0 && height > 0, "テクスチャの大きさが 0");
+
+        D3D12_RESOURCE_DESC desc = {};
+        desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        desc.Width = width;
+        desc.Height = height;
+        desc.DepthOrArraySize = 1;
+        desc.MipLevels = 1;
+        desc.Format = Detail::ToDxgiFormat(Format::D32FloatS8X24Uint);
+        desc.SampleDesc.Count = 1;
+        desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+        desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+
+        // Reverse-Z: 遠いほうが 0（D-CNV-02）。
+        D3D12_CLEAR_VALUE clear_value = {};
+        clear_value.Format = desc.Format;
+        clear_value.DepthStencil.Depth = 0.0f;
+        clear_value.DepthStencil.Stencil = 0;
+        constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+        auto created = device.GetMemoryAllocator().CreateResource(desc, D3D12_HEAP_TYPE_DEFAULT,
+                                                                  static_cast<uint32_t>(INITIAL_STATE), &clear_value);
+        if (!created)
+        {
+            return std::unexpected(created.error());
+        }
+        std::unique_ptr<Texture> texture(new Texture());
+        texture->resource = created->GetResource();
+        texture->allocation = std::move(*created);
+        texture->width = width;
+        texture->height = height;
+        texture->format = Format::D32FloatS8X24Uint;
+        texture->state = static_cast<uint32_t>(INITIAL_STATE);
+
+        const D3D12_DESCRIPTOR_HEAP_DESC heap_desc = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV, .NumDescriptors = 1};
+        const HRESULT hr = device.GetD3D12Device()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&texture->dsv_heap));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        D3D12_DEPTH_STENCIL_VIEW_DESC dsv_desc = {};
+        dsv_desc.Format = desc.Format;
+        dsv_desc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+        device.GetD3D12Device()->CreateDepthStencilView(texture->resource.Get(), &dsv_desc,
+                                                        texture->dsv_heap->GetCPUDescriptorHandleForHeapStart());
+        return texture;
+    }
+
     Result<std::unique_ptr<Texture>> Texture::Create(Device& device, const TextureDesc& desc)
     {
         Check(desc.width > 0 && desc.height > 0, "テクスチャの大きさが 0");
@@ -147,6 +196,12 @@ namespace SDEngine::RenderHardwareInterface
     {
         Check(this->rtv_heap != nullptr, "描画先として作っていないテクスチャの RTV を求めた");
         return this->rtv_heap->GetCPUDescriptorHandleForHeapStart();
+    }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE Texture::GetDsv() const noexcept
+    {
+        Check(this->dsv_heap != nullptr, "深度として作っていないテクスチャの DSV を求めた");
+        return this->dsv_heap->GetCPUDescriptorHandleForHeapStart();
     }
 
     uint32_t Texture::GetState() const noexcept

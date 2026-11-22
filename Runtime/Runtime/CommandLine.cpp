@@ -33,8 +33,8 @@ namespace SDEngine
                 options.gpu_validation = true;
             }
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
-                     argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
-                     argument == "--editor")
+                     argument == "--compare" || argument == "--shader-dir" || argument == "--data-dir" ||
+                     argument == "--gltf" || argument == "--emit-protocol" || argument == "--editor")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -57,6 +57,14 @@ namespace SDEngine
                 else if (argument == "--shader-dir")
                 {
                     options.shader_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--data-dir")
+                {
+                    options.data_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--gltf")
+                {
+                    options.gltf_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--capture")
                 {
@@ -92,6 +100,10 @@ namespace SDEngine
         if (options.capture_path && options.compare_path)
         {
             return std::unexpected("--capture と --compare は一緒に使えない");
+        }
+        if (options.gltf_path && options.scene)
+        {
+            return std::unexpected("--gltf と --scene は一緒に使えない");
         }
         return options;
     }

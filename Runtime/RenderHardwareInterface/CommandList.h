@@ -51,6 +51,11 @@ namespace SDEngine::RenderHardwareInterface
         // DIRECTLY_INDEXED のルートシグネチャは、結びつけたヒープを求めるので SetPipeline より先に呼ぶ。
         void SetDescriptorHeaps(const DescriptorHeap& heap);
         void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target);
+        // 深度つき。depth は Texture::CreateDepthStencil で作ったもの（深度の書き込みの状態にする）。
+        void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target,
+                         Texture& depth);
+        // 深度を 0（Reverse-Z の最も遠い）、ステンシルを 0 にする（D-CNV-02）。
+        void ClearDepthStencil(Texture& depth);
         void SetRootConstants(std::span<const float> values);
         // テクスチャとサンプラの番号など、整数をそのまま渡す。
         void SetRootConstants(std::span<const uint32_t> values);

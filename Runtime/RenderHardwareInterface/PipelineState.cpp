@@ -15,14 +15,32 @@ namespace SDEngine::RenderHardwareInterface
     Result<std::unique_ptr<GraphicsPipelineState>> GraphicsPipelineState::Create(
         Device& device, const RootSignature& root, const ShaderBinary& vertex, const ShaderBinary& pixel, Format format)
     {
+        return Create(device, root, vertex, pixel, format, GraphicsPipelineOptions{});
+    }
+
+    Result<std::unique_ptr<GraphicsPipelineState>> GraphicsPipelineState::Create(
+        Device& device, const RootSignature& root, const ShaderBinary& vertex, const ShaderBinary& pixel, Format format,
+        const GraphicsPipelineOptions& options)
+    {
         D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
         desc.pRootSignature = root.Get();
         desc.VS = {vertex.bytes.data(), vertex.bytes.size()};
         desc.PS = {pixel.bytes.data(), pixel.bytes.size()};
         desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
         desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
+        if (options.double_sided)
+        {
+            desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+        }
         desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
-        desc.DepthStencilState.DepthEnable = FALSE;
+        desc.DepthStencilState.DepthEnable = options.depth_format.has_value() ? TRUE : FALSE;
+        desc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+        // Reverse-Z: 近いほど深度が大きい（D-CNV-02）。
+        desc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
+        if (options.depth_format)
+        {
+            desc.DSVFormat = Detail::ToDxgiFormat(*options.depth_format);
+        }
         desc.SampleMask = UINT_MAX;
         desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
         desc.NumRenderTargets = 1;

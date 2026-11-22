@@ -135,11 +135,15 @@
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="GltfImporter.cpp" />
     <ClCompile Include="ImageFile.cpp" />
     <ClCompile Include="ImageManifest.cpp" />
+    <ClCompile Include="ModelData.cpp" />
     <ClCompile Include="TextureImporter.cpp" />
+    <ClInclude Include="GltfImporter.h" />
     <ClInclude Include="ImageFile.h" />
     <ClInclude Include="ImageManifest.h" />
+    <ClInclude Include="ModelData.h" />
     <ClInclude Include="TextureImage.h" />
     <ClInclude Include="TextureImporter.h" />
   </ItemGroup>

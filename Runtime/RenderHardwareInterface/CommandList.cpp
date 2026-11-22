@@ -148,6 +148,26 @@ namespace SDEngine::RenderHardwareInterface
         this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     }
 
+    void CommandList::SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target,
+                                  Texture& depth)
+    {
+        this->Transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        this->Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        const auto rtv = target.GetRtv();
+        const auto dsv = depth.GetDsv();
+        this->list->OMSetRenderTargets(1, &rtv, FALSE, &dsv);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::ClearDepthStencil(Texture& depth)
+    {
+        this->Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        this->list->ClearDepthStencilView(depth.GetDsv(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 0.0f, 0, 0,
+                                          nullptr);
+    }
+
     void CommandList::SetRootConstants(std::span<const float> values)
     {
         Check(values.size() == RootSignature::CONSTANT_COUNT, "ルート定数の数がルートシグネチャと違う");

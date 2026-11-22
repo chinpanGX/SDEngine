@@ -65,6 +65,11 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] static Result<std::unique_ptr<Texture>> WrapRenderTarget(
             Device& device, Microsoft::WRL::ComPtr<ID3D12Resource> resource, Format format, uint32_t state);
 
+        // 深度とステンシルのテクスチャ（D32_FLOAT_S8X24_UINT。D-RND-10）と DSV。Reverse-Z（D-CNV-02）なので、
+        // クリアは深度 0、ステンシル 0。比較は GREATER（PSO 側）。シェーダからは読めない（SRV は作れない）。
+        [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateDepthStencil(Device& device, uint32_t width,
+                                                                                 uint32_t height);
+
         // シェーダから読むテクスチャの GPU のリソースを、コピー先の状態で作るだけ（中身は送らない）。
         // 送るのは RenderPipeline の TextureUploader（D-ENG-53）。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> Create(Device& device, const TextureDesc& desc);
@@ -79,6 +84,8 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] uint32_t GetMipLevels() const noexcept;
         [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
         [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetRtv() const noexcept;
+        // CreateDepthStencil で作ったものだけ。
+        [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetDsv() const noexcept;
 
         // 今の状態（D3D12_RESOURCE_STATES）。公開ヘッダに d3d12.h を出さないため整数で持つ。
         [[nodiscard]] uint32_t GetState() const noexcept;
@@ -101,6 +108,7 @@ namespace SDEngine::RenderHardwareInterface
         MemoryAllocation allocation;
         Microsoft::WRL::ComPtr<ID3D12Resource> resource;
         Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtv_heap;
+        Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsv_heap;
         uint32_t width = 0;
         uint32_t height = 0;
         uint32_t mip_levels = 1;

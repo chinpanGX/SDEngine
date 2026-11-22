@@ -48,6 +48,16 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::Texture> texture;
     };
 
+    // 送り元の置き場の選び方。
+    enum class UploadMethod : uint32_t
+    {
+        // 置き場の大きさがリングの半分までならリング、超えるなら一時的なバッファ。
+        Auto,
+        // いつも、その場で作る一時的なバッファ。1 フレームに多くのテクスチャを送る（モデルの読み込み）とき、
+        // リングを使い切って止まらないようにする。
+        Temporary,
+    };
+
     // CPU の画素（Asset::TextureImage）を GPU のテクスチャに載せ、GPU が使い終えたものを解放する（D-ENG-53）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。Upload は FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
     // device、heap、frames より先に壊す。
@@ -63,7 +73,8 @@ namespace SDEngine::RenderPipeline
         // 画素を送り、シェーダから読む状態へ遷移させ、SRV を作る。GPU への送りは今のフレームのコマンドに記録する。
         // 置き場の大きさがアップロードのリングの半分までならリング（D-ENG-68）、超えるならその場で作る一時的なバッファ。
         // 画像の形式やミップの段の数と大きさが、作るテクスチャと合わないときは E_INVALIDARG。
-        [[nodiscard]] Result<GpuTexture> Upload(const Asset::TextureImage& image);
+        [[nodiscard]] Result<GpuTexture> Upload(const Asset::TextureImage& image,
+                                                UploadMethod method = UploadMethod::Auto);
 
         // texture を、今のフレームの GPU の完了まで待つ列に入れる。解放は Collect。
         void Release(GpuTexture&& texture);
