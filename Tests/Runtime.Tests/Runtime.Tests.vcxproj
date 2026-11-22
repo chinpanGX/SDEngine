@@ -49,6 +49,7 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="LibraryNames.cpp" />
     <ClCompile Include="ExternalLibraries.cpp" />
+    <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
@@ -56,13 +57,17 @@
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
+    <ClCompile Include="Core\LogTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
-    <ProjectReference Include="..\..\Runtime\RHI\RHI.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />

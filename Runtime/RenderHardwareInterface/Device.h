@@ -1,0 +1,75 @@
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+
+#include <wrl/client.h>
+
+#include "Core/Result.h"
+
+struct ID3D12Device;
+struct ID3D12CommandQueue;
+struct ID3D12Fence;
+struct ID3D12InfoQueue1;
+struct IDXGIFactory6;
+struct IDXGIAdapter1;
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class CommandList;
+
+    struct DeviceDesc
+    {
+        // Debug Layer を有効にする。メッセージは抑制せず、エラーと警告を数えてログに書く（NFR-02）。
+        bool enable_debug_layer = false;
+    };
+
+    class Device
+    {
+      public:
+        [[nodiscard]] static Result<std::unique_ptr<Device>> Create(const DeviceDesc& desc);
+
+        ~Device();
+        Device(const Device&) = delete;
+        Device& operator=(const Device&) = delete;
+
+        [[nodiscard]] ID3D12Device* GetD3D12Device() const noexcept;
+        [[nodiscard]] ID3D12CommandQueue* GetDirectQueue() const noexcept;
+        [[nodiscard]] IDXGIFactory6* GetFactory() const noexcept;
+
+        // Debug Layer のエラー（CORRUPTION を含む）と警告の数。Debug Layer が無効なら 0。
+        [[nodiscard]] uint32_t GetDebugErrorCount() const noexcept;
+        [[nodiscard]] uint32_t GetDebugWarningCount() const noexcept;
+        [[nodiscard]] uint32_t GetDebugMessageCount() const noexcept;
+
+        // commands は End で閉じてから渡す。
+        [[nodiscard]] Result<void> ExecuteAndWait(CommandList& commands);
+        [[nodiscard]] Result<void> WaitForIdle();
+
+      private:
+        Device() = default;
+
+        Microsoft::WRL::ComPtr<IDXGIFactory6> factory;
+        Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+        Microsoft::WRL::ComPtr<ID3D12Device> device;
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> direct_queue;
+        Microsoft::WRL::ComPtr<ID3D12Fence> fence;
+        Microsoft::WRL::ComPtr<ID3D12InfoQueue1> info_queue;
+        uint32_t debug_callback_cookie = 0;
+        uint64_t fence_value = 0;
+        void* fence_event = nullptr;
+
+      public:
+        // Debug Layer のコールバック（.cpp の関数）が数えるので公開する。
+        // コールバックはどのスレッドから呼ばれるか決まっていないので atomic にする。
+        struct DebugMessageCounters
+        {
+            std::atomic<uint32_t> errors = 0;
+            std::atomic<uint32_t> warnings = 0;
+        };
+
+      private:
+        DebugMessageCounters debug_counters;
+    };
+}

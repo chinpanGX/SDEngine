@@ -41,7 +41,7 @@
     <ClInclude Include="RenderGraph.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Runtime\RHI\RHI.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

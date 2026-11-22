@@ -1,5 +1,0 @@
-#pragma once
-
-// RHI のプリコンパイルヘッダ。重くて変わらないヘッダだけを集める（D-ENG-35）。
-// このライブラリが使い始めた外部ライブラリのヘッダは、ここに足す。
-#include "Core/StandardHeaders.h"

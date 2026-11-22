@@ -1,0 +1,271 @@
+#include "pch.h"
+
+#include "RenderHardwareInterface/Device.h"
+
+#include "Core/Assert.h"
+#include "Core/Log.h"
+#include "Core/StringConversion.h"
+#include "Core/TerminateHandler.h"
+#include "RenderHardwareInterface/CommandList.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    namespace
+    {
+        std::string_view SeverityName(D3D12_MESSAGE_SEVERITY severity)
+        {
+            switch (severity)
+            {
+            case D3D12_MESSAGE_SEVERITY_CORRUPTION:
+                return "CORRUPTION";
+            case D3D12_MESSAGE_SEVERITY_ERROR:
+                return "ERROR";
+            case D3D12_MESSAGE_SEVERITY_WARNING:
+                return "WARNING";
+            case D3D12_MESSAGE_SEVERITY_INFO:
+                return "INFO";
+            case D3D12_MESSAGE_SEVERITY_MESSAGE:
+                return "MESSAGE";
+            }
+            return "UNKNOWN";
+        }
+
+        // Debug Layer のコールバック。C のコールバックは例外を捕まえる境目（D-ENG-24）。
+        void __stdcall OnDebugMessage(D3D12_MESSAGE_CATEGORY, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id,
+                                      LPCSTR description, void* context)
+        {
+            auto* counters = static_cast<Device::DebugMessageCounters*>(context);
+            const bool is_error =
+                severity == D3D12_MESSAGE_SEVERITY_CORRUPTION || severity == D3D12_MESSAGE_SEVERITY_ERROR;
+            const bool is_warning = severity == D3D12_MESSAGE_SEVERITY_WARNING;
+            if (is_error)
+            {
+                counters->errors.fetch_add(1, std::memory_order_relaxed);
+            }
+            else if (is_warning)
+            {
+                counters->warnings.fetch_add(1, std::memory_order_relaxed);
+            }
+            else
+            {
+                return;
+            }
+
+            try
+            {
+                const std::string line = std::format("D3D12 Debug Layer {} (ID {}): {}", SeverityName(severity),
+                                                     static_cast<int32_t>(id), description);
+                if (is_error)
+                {
+                    LogError(line);
+                }
+                else
+                {
+                    LogWarning(line);
+                }
+            }
+            catch (const std::bad_alloc&)
+            {
+                throw;
+            }
+            catch (...)
+            {
+                LogError(std::format("Debug Layer のメッセージをログに書けなかった: {}",
+                                     DescribeException(std::current_exception())));
+            }
+        }
+
+        Result<Microsoft::WRL::ComPtr<IDXGIAdapter1>> FindHighPerformanceAdapter(IDXGIFactory6& factory)
+        {
+            for (UINT index = 0;; ++index)
+            {
+                Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+                const HRESULT hr = factory.EnumAdapterByGpuPreference(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+                                                                      IID_PPV_ARGS(&adapter));
+                if (hr == DXGI_ERROR_NOT_FOUND)
+                {
+                    return std::unexpected(hr);
+                }
+                if (FAILED(hr))
+                {
+                    return std::unexpected(hr);
+                }
+                DXGI_ADAPTER_DESC1 desc = {};
+                adapter->GetDesc1(&desc);
+                // ソフトウェアのアダプタ（WARP など）は使わない（NFR-01 は DXR Tier 1.1 の GPU）。
+                if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0)
+                {
+                    continue;
+                }
+                return adapter;
+            }
+        }
+    }
+
+    Device::~Device()
+    {
+        if (this->direct_queue != nullptr && this->fence != nullptr && this->fence_event != nullptr)
+        {
+            // GPU が使っているリソースを先に壊さないよう、終わるまで待つ。失敗しても壊す処理は続ける。
+            const auto waited = this->WaitForIdle();
+            if (!waited)
+            {
+                LogError(std::format("デバイスを壊す前の GPU の待ちに失敗した: 0x{:08X}",
+                                     static_cast<uint32_t>(waited.error())));
+            }
+        }
+        if (this->info_queue != nullptr)
+        {
+            this->info_queue->UnregisterMessageCallback(static_cast<DWORD>(this->debug_callback_cookie));
+        }
+        if (this->fence_event != nullptr)
+        {
+            CloseHandle(this->fence_event);
+        }
+    }
+
+    Result<std::unique_ptr<Device>> Device::Create(const DeviceDesc& desc)
+    {
+        std::unique_ptr<Device> device(new Device());
+
+        UINT factory_flags = 0;
+        if (desc.enable_debug_layer)
+        {
+            Microsoft::WRL::ComPtr<ID3D12Debug> debug;
+            const HRESULT hr = D3D12GetDebugInterface(IID_PPV_ARGS(&debug));
+            if (FAILED(hr))
+            {
+                LogError(std::format("Debug Layer を有効にできない（D3D12SDKLayers.dll が無い）: 0x{:08X}",
+                                     static_cast<uint32_t>(hr)));
+                return std::unexpected(hr);
+            }
+            debug->EnableDebugLayer();
+            factory_flags |= DXGI_CREATE_FACTORY_DEBUG;
+        }
+
+        HRESULT hr = CreateDXGIFactory2(factory_flags, IID_PPV_ARGS(&device->factory));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+
+        auto adapter = FindHighPerformanceAdapter(*device->factory.Get());
+        if (!adapter)
+        {
+            LogError("使える GPU のアダプタが見つからない");
+            return std::unexpected(adapter.error());
+        }
+        device->adapter = std::move(*adapter);
+
+        // DXR（Tier 1.1。NFR-01）を使うので、機能レベル 12_1 を求める。
+        hr = D3D12CreateDevice(device->adapter.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&device->device));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+
+        DXGI_ADAPTER_DESC1 adapter_desc = {};
+        device->adapter->GetDesc1(&adapter_desc);
+        LogInfo(std::format("GPU: {}", ToUtf8(adapter_desc.Description)));
+
+        if (desc.enable_debug_layer)
+        {
+            hr = device->device.As(&device->info_queue);
+            if (FAILED(hr))
+            {
+                // 数えられないと Debug Layer のエラー 0（NFR-02）を確かめられないので、続けない。
+                LogError("ID3D12InfoQueue1 が取れない（Debug Layer のメッセージを数えられない）");
+                return std::unexpected(hr);
+            }
+            DWORD cookie = 0;
+            hr = device->info_queue->RegisterMessageCallback(&OnDebugMessage, D3D12_MESSAGE_CALLBACK_FLAG_NONE,
+                                                             &device->debug_counters, &cookie);
+            if (FAILED(hr))
+            {
+                return std::unexpected(hr);
+            }
+            device->debug_callback_cookie = cookie;
+        }
+
+        const D3D12_COMMAND_QUEUE_DESC queue_desc = {.Type = D3D12_COMMAND_LIST_TYPE_DIRECT};
+        hr = device->device->CreateCommandQueue(&queue_desc, IID_PPV_ARGS(&device->direct_queue));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        hr = device->device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&device->fence));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        device->fence_event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
+        if (device->fence_event == nullptr)
+        {
+            return std::unexpected(HRESULT_FROM_WIN32(GetLastError()));
+        }
+        return device;
+    }
+
+    ID3D12Device* Device::GetD3D12Device() const noexcept
+    {
+        return this->device.Get();
+    }
+
+    ID3D12CommandQueue* Device::GetDirectQueue() const noexcept
+    {
+        return this->direct_queue.Get();
+    }
+
+    IDXGIFactory6* Device::GetFactory() const noexcept
+    {
+        return this->factory.Get();
+    }
+
+    uint32_t Device::GetDebugErrorCount() const noexcept
+    {
+        return this->debug_counters.errors.load(std::memory_order_relaxed);
+    }
+
+    uint32_t Device::GetDebugWarningCount() const noexcept
+    {
+        return this->debug_counters.warnings.load(std::memory_order_relaxed);
+    }
+
+    uint32_t Device::GetDebugMessageCount() const noexcept
+    {
+        return this->GetDebugErrorCount() + this->GetDebugWarningCount();
+    }
+
+    Result<void> Device::ExecuteAndWait(CommandList& commands)
+    {
+        ID3D12CommandList* lists[] = {commands.GetD3D12CommandList()};
+        this->direct_queue->ExecuteCommandLists(1, lists);
+        return this->WaitForIdle();
+    }
+
+    Result<void> Device::WaitForIdle()
+    {
+        ++this->fence_value;
+        HRESULT hr = this->direct_queue->Signal(this->fence.Get(), this->fence_value);
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        if (this->fence->GetCompletedValue() < this->fence_value)
+        {
+            hr = this->fence->SetEventOnCompletion(this->fence_value, this->fence_event);
+            if (FAILED(hr))
+            {
+                return std::unexpected(hr);
+            }
+            WaitForSingleObject(this->fence_event, INFINITE);
+        }
+        // デバイスが失われていたら、待ちが終わっても結果は使えない。
+        hr = this->device->GetDeviceRemovedReason();
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        return {};
+    }
+}

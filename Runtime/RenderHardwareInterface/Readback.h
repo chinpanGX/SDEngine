@@ -1,0 +1,48 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include <wrl/client.h>
+
+#include "Core/Result.h"
+
+struct ID3D12Resource;
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class Device;
+    class Texture;
+
+    // Read は、CommandList::CopyTextureToReadback を GPU が終えてから呼ぶ。
+    class ReadbackBuffer
+    {
+      public:
+        // ミップ 0 だけを受ける。
+        [[nodiscard]] static Result<std::unique_ptr<ReadbackBuffer>> Create(Device& device, const Texture& texture);
+
+        ~ReadbackBuffer();
+        ReadbackBuffer(const ReadbackBuffer&) = delete;
+        ReadbackBuffer& operator=(const ReadbackBuffer&) = delete;
+
+        // 行の詰め物（256 バイトの境目）を除いて、上の行から詰めた画素を返す。
+        [[nodiscard]] Result<std::vector<uint8_t>> Read() const;
+
+        [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
+        // 256 バイトの境目にそろえた行のバイト数。
+        [[nodiscard]] uint32_t GetRowPitch() const noexcept;
+        [[nodiscard]] uint32_t GetWidth() const noexcept;
+        [[nodiscard]] uint32_t GetHeight() const noexcept;
+        [[nodiscard]] uint32_t GetBytesPerPixel() const noexcept;
+
+      private:
+        ReadbackBuffer() = default;
+
+        Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
+        uint32_t row_pitch = 0;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t bytes_per_pixel = 0;
+    };
+}

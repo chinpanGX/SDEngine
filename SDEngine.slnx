@@ -4,7 +4,7 @@
   </Configurations>
   <Folder Name="/Runtime/">
     <Project Path="Runtime/Core/Core.vcxproj" Id="8cced027-6eba-4d03-8950-47cf87fa8bcb" />
-    <Project Path="Runtime/RHI/RHI.vcxproj" Id="37957e6d-7c56-4c41-b5c3-d1110f75b8d1" />
+    <Project Path="Runtime/RenderHardwareInterface/RenderHardwareInterface.vcxproj" Id="37957e6d-7c56-4c41-b5c3-d1110f75b8d1" />
     <Project Path="Runtime/RenderGraph/RenderGraph.vcxproj" Id="71529b8c-bf73-4d1a-b6dd-6fb6f966ae3c" />
     <Project Path="Runtime/Asset/Asset.vcxproj" Id="0fbd2e4b-f558-408f-bb53-6175ce2e482c" />
     <Project Path="Runtime/Scene/Scene.vcxproj" Id="e21c84e9-4d52-4613-b2bf-10991643cfc2" />

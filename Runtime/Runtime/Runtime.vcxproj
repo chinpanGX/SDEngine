@@ -39,8 +39,11 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="AgilitySdkExports.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
   </ItemGroup>

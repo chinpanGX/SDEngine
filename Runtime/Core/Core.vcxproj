@@ -39,19 +39,23 @@
     <ClCompile Include="Core.cpp" />
     <ClCompile Include="Assert.cpp" />
     <ClCompile Include="FatalError.cpp" />
+    <ClCompile Include="Log.cpp" />
     <ClCompile Include="StringConversion.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
     <ClCompile Include="Thread.cpp" />
+    <ClCompile Include="Window.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Core.h" />
     <ClInclude Include="Assert.h" />
     <ClInclude Include="FatalError.h" />
+    <ClInclude Include="Log.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="StandardHeaders.h" />
     <ClInclude Include="StringConversion.h" />
     <ClInclude Include="StringHash.h" />
     <ClInclude Include="TerminateHandler.h" />
     <ClInclude Include="Thread.h" />
+    <ClInclude Include="Window.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

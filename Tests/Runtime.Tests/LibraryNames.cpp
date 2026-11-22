@@ -5,7 +5,7 @@
 
 #include "Asset/Asset.h"
 #include "Core/Core.h"
-#include "RHI/RHI.h"
+#include "RenderHardwareInterface/RenderHardwareInterface.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderPipeline/RenderPipeline.h"
 #include "Scene/Scene.h"
@@ -14,7 +14,7 @@
 TEST_CASE("each runtime library links and reports its name")
 {
     CHECK(std::string_view(SDEngine::Core::LibraryName()) == "Core");
-    CHECK(std::string_view(SDEngine::RHI::LibraryName()) == "RHI");
+    CHECK(std::string_view(SDEngine::RenderHardwareInterface::LibraryName()) == "RenderHardwareInterface");
     CHECK(std::string_view(SDEngine::RenderGraph::LibraryName()) == "RenderGraph");
     CHECK(std::string_view(SDEngine::Asset::LibraryName()) == "Asset");
     CHECK(std::string_view(SDEngine::Scene::LibraryName()) == "Scene");

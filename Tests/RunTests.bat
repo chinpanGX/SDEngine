@@ -94,10 +94,11 @@ set "FAILED=1"
 :cppdone
 
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
+rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
 >> "%LOG%" echo ===== L1 Runtime.exe startup =====
-"%BUILD%\bin\%CONFIG%\Runtime.exe" >> "%LOG%" 2>&1
-call :record "L1 Runtime.exe starts and exits with code 0"
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --frames 3 --debug-layer >> "%LOG%" 2>&1
+call :record "L1 Runtime.exe draws 3 frames with no Debug Layer errors or warnings"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed
