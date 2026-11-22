@@ -1,0 +1,48 @@
+#include "pch.h"
+
+#include "RenderGraph/RenderGraphBuilder.h"
+
+#include "Core/Assert.h"
+#include "RenderGraph/RenderGraph.h"
+
+namespace SDEngine::RenderGraph
+{
+    RenderGraphBuilder::RenderGraphBuilder(RenderGraph& graph_in, RenderPass& pass_in) noexcept
+        : graph(graph_in), pass(pass_in)
+    {
+    }
+
+    TextureHandle RenderGraphBuilder::Create(std::string_view name, const TextureDesc& desc)
+    {
+        Check(desc.width > 0 && desc.height > 0, "リソースの大きさが 0");
+        const TextureHandle handle = this->graph.AddTransientResource(name, desc);
+        this->pass.creates.push_back(handle);
+        return handle;
+    }
+
+    void RenderGraphBuilder::Read(TextureHandle handle)
+    {
+        Check(this->graph.IsValidHandle(handle), "グラフに無いリソースを読もうとした");
+        this->pass.reads.push_back(handle);
+    }
+
+    void RenderGraphBuilder::Write(TextureHandle handle)
+    {
+        Check(this->graph.IsValidHandle(handle), "グラフに無いリソースに書こうとした");
+        this->pass.writes.push_back(handle);
+        // 取り込んだリソースに書くパスは出力を持つので、カリングの根にする。
+        if (this->graph.IsImported(handle))
+        {
+            this->pass.is_root = true;
+        }
+    }
+
+    void RenderGraphBuilder::AllowPassCulling(bool allow) noexcept
+    {
+        this->pass.allow_culling = allow;
+        if (!allow)
+        {
+            this->pass.is_root = true;
+        }
+    }
+}

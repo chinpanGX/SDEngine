@@ -64,6 +64,7 @@
     <ProjectReference Include="..\..\Runtime\Asset\Asset.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderHardwareInterface\RenderHardwareInterface.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
     <ProjectReference Include="..\..\Runtime\EditorLink\EditorLink.vcxproj" />
   </ItemGroup>

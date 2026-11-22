@@ -57,6 +57,7 @@
     <ClCompile Include="LibraryNames.cpp" />
     <ClCompile Include="ExternalLibraries.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
+    <ClCompile Include="Common\AllocationCounter.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
     <ClCompile Include="Common\LoopbackServer.cpp" />
     <ClCompile Include="Common\ProtocolSamples.cpp" />
@@ -71,6 +72,9 @@
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
+    <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
+    <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
+    <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
@@ -119,6 +123,7 @@
     <ClCompile Include="RenderHardwareInterface\FrameResourcesTests.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />

@@ -10,6 +10,8 @@
 #include "Asset/TextureImage.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
+#include "RenderGraph/RenderGraph.h"
+#include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -34,6 +36,8 @@ namespace SDEngine
         // Tests/Runtime.Tests の TriangleTests（FR-RHI-02）と同じ大きさ、頂点、色、クリア色。
         constexpr uint32_t TRIANGLE_SIZE = 256;
         constexpr std::array<float, 4> TRIANGLE_CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
+        // RenderGraph::TextureDesc の既定のクリア色。
+        constexpr std::array<float, 4> DEFAULT_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
         // 各頂点は位置と RGBA の順。上から下へ増える画素座標をクリップ座標へ変換した値。
         constexpr std::array<float, 24> TRIANGLE_VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                              0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
@@ -265,6 +269,190 @@ namespace SDEngine
             return TestSceneImage{.width = SIZE, .height = SIZE, .pixels = std::move(*pixels)};
         }
 
+        // FR-RG-01。3 パス（描く → 反転 → 出力へ写す）を Render Graph で組んで描く。出力先は ImportTexture で宣言し、
+        // ヘッドレスの描画先を SetImportedTexture で結ぶ（D-TST-09）。
+        Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, uint32_t frame_count)
+        {
+            const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
+            if (!directory)
+            {
+                return std::unexpected(directory.error());
+            }
+            Rhi::ShaderCompiler compiler;
+            const auto triangle_vertex =
+                compiler.Compile(*directory / "Triangle.hlsl", "VSMain", Rhi::ShaderStage::Vertex);
+            const auto triangle_pixel =
+                compiler.Compile(*directory / "Triangle.hlsl", "PSMain", Rhi::ShaderStage::Pixel);
+            const auto invert_vertex = compiler.Compile(*directory / "Invert.hlsl", "VSMain", Rhi::ShaderStage::Vertex);
+            const auto invert_pixel = compiler.Compile(*directory / "Invert.hlsl", "PSMain", Rhi::ShaderStage::Pixel);
+            const auto quad_vertex =
+                compiler.Compile(*directory / "TexturedQuad.hlsl", "VSMain", Rhi::ShaderStage::Vertex);
+            const auto quad_pixel =
+                compiler.Compile(*directory / "TexturedQuad.hlsl", "PSMain", Rhi::ShaderStage::Pixel);
+            for (const auto* compiled :
+                 {&triangle_vertex, &triangle_pixel, &invert_vertex, &invert_pixel, &quad_vertex, &quad_pixel})
+            {
+                if (!*compiled)
+                {
+                    LogError(compiled->error().message);
+                    return std::unexpected(E_FAIL);
+                }
+            }
+            auto heap = Report(Rhi::DescriptorHeap::Create(device), "ディスクリプタヒープを作れない");
+            if (!heap)
+            {
+                return std::unexpected(heap.error());
+            }
+            Rhi::CreateDefaultSamplers(device, **heap);
+            auto root = Report(Rhi::RootSignature::Create(device), "ルートシグネチャを作れない");
+            if (!root)
+            {
+                return std::unexpected(root.error());
+            }
+            auto triangle_pipeline =
+                Report(Rhi::GraphicsPipelineState::Create(device, **root, *triangle_vertex, *triangle_pixel,
+                                                          Rhi::Format::Rgba8Unorm),
+                       "三角形の PSO を作れない");
+            auto invert_pipeline = Report(Rhi::GraphicsPipelineState::Create(device, **root, *invert_vertex,
+                                                                             *invert_pixel, Rhi::Format::Rgba8Unorm),
+                                          "反転の PSO を作れない");
+            auto quad_pipeline = Report(
+                Rhi::GraphicsPipelineState::Create(device, **root, *quad_vertex, *quad_pixel, Rhi::Format::Rgba8Unorm),
+                "写す PSO を作れない");
+            if (!triangle_pipeline || !invert_pipeline || !quad_pipeline)
+            {
+                return std::unexpected(E_FAIL);
+            }
+            auto output = Report(Rhi::Texture::CreateRenderTarget(device, TRIANGLE_SIZE, TRIANGLE_SIZE,
+                                                                  Rhi::Format::Rgba8Unorm, TRIANGLE_CLEAR_COLOR),
+                                 "描画先のテクスチャを作れない");
+            if (!output)
+            {
+                return std::unexpected(output.error());
+            }
+            auto readback = Report(Rhi::ReadbackBuffer::Create(device, **output), "読み戻しのバッファを作れない");
+            if (!readback)
+            {
+                return std::unexpected(readback.error());
+            }
+            auto commands = Report(Rhi::CommandList::Create(device), "コマンドリストを作れない");
+            if (!commands)
+            {
+                return std::unexpected(commands.error());
+            }
+            auto pool = Report(RenderGraph::TransientResourcePool::Create(device, **heap), "プールを作れない");
+            if (!pool)
+            {
+                return std::unexpected(pool.error());
+            }
+
+            const Rhi::DescriptorHeap* heap_pointer = heap->get();
+            const Rhi::RootSignature* root_pointer = root->get();
+            const Rhi::GraphicsPipelineState* triangle_pointer = triangle_pipeline->get();
+            const Rhi::GraphicsPipelineState* invert_pointer = invert_pipeline->get();
+            const Rhi::GraphicsPipelineState* quad_pointer = quad_pipeline->get();
+            const auto draw_full_screen = [heap_pointer, root_pointer](RenderGraph::RenderGraphContext& context,
+                                                                       const Rhi::GraphicsPipelineState& pipeline,
+                                                                       RenderGraph::TextureHandle source,
+                                                                       RenderGraph::TextureHandle target,
+                                                                       const std::array<float, 4>& clear_color) {
+                Rhi::CommandList& list = context.GetCommandList();
+                list.TransitionToShaderResource(context.GetTexture(source));
+                // 作った直後のレンダーターゲットは、最初の操作がクリアでないと Debug Layer がエラーにする。
+                list.ClearRenderTarget(context.GetTexture(target), clear_color);
+                list.SetDescriptorHeaps(*heap_pointer);
+                list.SetPipeline(*root_pointer, pipeline, context.GetTexture(target));
+                std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants = {};
+                constants[0] = context.GetSrvIndex(source);
+                constants[1] = Rhi::POINT_SAMPLER_INDEX;
+                list.SetRootConstants(std::span<const uint32_t>(constants));
+                list.SetViewportAndScissor(TRIANGLE_SIZE, TRIANGLE_SIZE);
+                list.Draw(6);
+            };
+
+            RenderGraph::RenderGraph graph;
+            for (uint32_t frame = 0; frame < frame_count; ++frame)
+            {
+                graph.Reset();
+                const RenderGraph::TextureHandle imported_output = graph.ImportTexture(
+                    "Output", {.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .format = Rhi::Format::Rgba8Unorm});
+                graph.SetImportedTexture(imported_output, **output);
+                // setup が作るハンドルは execute より後に決まるので、execute はローカルを参照でキャプチャする。
+                RenderGraph::TextureHandle a;
+                RenderGraph::TextureHandle b;
+                graph.AddPass(
+                    "Draw",
+                    [&a](RenderGraph::RenderGraphBuilder& builder) {
+                        a = builder.Create("A", {.width = TRIANGLE_SIZE,
+                                                 .height = TRIANGLE_SIZE,
+                                                 .format = Rhi::Format::Rgba8Unorm,
+                                                 .clear_color = TRIANGLE_CLEAR_COLOR});
+                        builder.Write(a);
+                    },
+                    [heap_pointer, root_pointer, triangle_pointer, &a](RenderGraph::RenderGraphContext& context) {
+                        Rhi::CommandList& list = context.GetCommandList();
+                        Rhi::Texture& target = context.GetTexture(a);
+                        list.ClearRenderTarget(target, TRIANGLE_CLEAR_COLOR);
+                        list.SetDescriptorHeaps(*heap_pointer);
+                        list.SetPipeline(*root_pointer, *triangle_pointer, target);
+                        list.SetRootConstants(TRIANGLE_VERTICES);
+                        list.SetViewportAndScissor(TRIANGLE_SIZE, TRIANGLE_SIZE);
+                        list.Draw(3);
+                    });
+                graph.AddPass(
+                    "Invert",
+                    [&a, &b](RenderGraph::RenderGraphBuilder& builder) {
+                        builder.Read(a);
+                        b = builder.Create(
+                            "B", {.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .format = Rhi::Format::Rgba8Unorm});
+                        builder.Write(b);
+                    },
+                    [&draw_full_screen, invert_pointer, &a, &b](RenderGraph::RenderGraphContext& context) {
+                        draw_full_screen(context, *invert_pointer, a, b, DEFAULT_CLEAR_COLOR);
+                    });
+                graph.AddPass(
+                    "CopyToOutput",
+                    [&b, imported_output](RenderGraph::RenderGraphBuilder& builder) {
+                        builder.Read(b);
+                        builder.Write(imported_output);
+                    },
+                    [&draw_full_screen, quad_pointer, &b, imported_output](RenderGraph::RenderGraphContext& context) {
+                        draw_full_screen(context, *quad_pointer, b, imported_output, TRIANGLE_CLEAR_COLOR);
+                    });
+
+                graph.Compile();
+                auto recorded = (*commands)->Begin();
+                if (recorded)
+                {
+                    recorded = graph.Execute(**pool, **commands);
+                }
+                if (recorded)
+                {
+                    (*commands)->CopyTextureToReadback(**output, **readback);
+                    recorded = (*commands)->End();
+                }
+                if (recorded)
+                {
+                    recorded = device.ExecuteAndWait(**commands);
+                }
+                if (!recorded)
+                {
+                    LogError(std::format("フレーム {} を描けない: 0x{:08X}", frame,
+                                         static_cast<uint32_t>(recorded.error())));
+                    return std::unexpected(recorded.error());
+                }
+                (*pool)->Collect(UINT64_MAX);
+                (*heap)->ReclaimResourceIndices(UINT64_MAX);
+            }
+
+            auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
+            if (!pixels)
+            {
+                return std::unexpected(pixels.error());
+            }
+            return TestSceneImage{.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .pixels = std::move(*pixels)};
+        }
+
         std::optional<std::filesystem::path>& DataDirectoryOverride()
         {
             static std::optional<std::filesystem::path> directory;
@@ -429,9 +617,10 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 3> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 4> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                            {"test_textured_quad", &RenderTexturedQuad},
-                                                           {"test_sponza", &RenderSponza}}};
+                                                           {"test_sponza", &RenderSponza},
+                                                           {"test_render_graph", &RenderRenderGraph}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

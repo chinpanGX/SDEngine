@@ -1,10 +1,169 @@
 #include "pch.h"
+
 #include "RenderGraph/RenderGraph.h"
+
+#include "Core/Assert.h"
+#include "RenderGraph/TransientResourcePool.h"
+#include "RenderHardwareInterface/Texture.h"
 
 namespace SDEngine::RenderGraph
 {
-    const char* LibraryName() noexcept
+    RenderPass& RenderGraph::BeginPass(std::string_view name)
     {
-        return "RenderGraph";
+        if (this->pass_count == this->passes.size())
+        {
+            this->passes.emplace_back();
+        }
+        RenderPass& pass = this->passes[this->pass_count];
+        ++this->pass_count;
+        // 前のフレームの容量を使うので確保しない。
+        pass.name.assign(name);
+        pass.reads.clear();
+        pass.writes.clear();
+        pass.creates.clear();
+        pass.allow_culling = true;
+        pass.is_root = false;
+        pass.execute.Reset();
+        this->is_compiled = false;
+        return pass;
+    }
+
+    TextureHandle RenderGraph::AddTransientResource(std::string_view name, const TextureDesc& desc)
+    {
+        if (this->resource_count == this->resources.size())
+        {
+            this->resources.emplace_back();
+        }
+        ResourceRecord& record = this->resources[this->resource_count];
+        record.name.assign(name);
+        record.desc = desc;
+        record.is_imported = false;
+        record.imported_texture = nullptr;
+        this->is_compiled = false;
+        return TextureHandle{.index = this->resource_count++};
+    }
+
+    TextureHandle RenderGraph::ImportTexture(std::string_view name, const ImportedTextureDesc& desc)
+    {
+        Check(desc.width > 0 && desc.height > 0, "取り込むリソースの大きさが 0");
+        const TextureHandle handle =
+            this->AddTransientResource(name, {.width = desc.width, .height = desc.height, .format = desc.format});
+        this->resources[handle.index].is_imported = true;
+        return handle;
+    }
+
+    void RenderGraph::SetImportedTexture(TextureHandle handle, RenderHardwareInterface::Texture& texture)
+    {
+        Check(this->IsValidHandle(handle), "グラフに無いリソースに実物を結ぼうとした");
+        ResourceRecord& record = this->resources[handle.index];
+        Check(record.is_imported, "取り込んでいないリソースに実物を結ぼうとした");
+        record.imported_texture = &texture;
+    }
+
+    bool RenderGraph::IsValidHandle(TextureHandle handle) const noexcept
+    {
+        return handle.IsValid() && handle.index < this->resource_count;
+    }
+
+    bool RenderGraph::IsImported(TextureHandle handle) const
+    {
+        Check(this->IsValidHandle(handle), "グラフに無いリソースのハンドルを使った");
+        return this->resources[handle.index].is_imported;
+    }
+
+    const CompiledGraph& RenderGraph::Compile()
+    {
+        this->compiled.pass_order.clear();
+        for (uint32_t pass_index = 0; pass_index < this->pass_count; ++pass_index)
+        {
+            this->compiled.pass_order.push_back(pass_index);
+        }
+        this->compiled.transient_descs.clear();
+        this->compiled.transient_index_of_resource.clear();
+        for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
+        {
+            const ResourceRecord& record = this->resources[resource_index];
+            if (record.is_imported)
+            {
+                this->compiled.transient_index_of_resource.push_back(CompiledGraph::NO_TRANSIENT);
+                continue;
+            }
+            this->compiled.transient_index_of_resource.push_back(
+                static_cast<uint32_t>(this->compiled.transient_descs.size()));
+            this->compiled.transient_descs.push_back(record.desc);
+        }
+        this->is_compiled = true;
+        return this->compiled;
+    }
+
+    Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands)
+    {
+        Check(this->is_compiled, "Compile の前に Execute を呼んだ");
+        if (const auto prepared = pool.Prepare(this->compiled.transient_descs); !prepared)
+        {
+            return std::unexpected(prepared.error());
+        }
+
+        this->resolved_textures.clear();
+        this->resolved_srv_indices.clear();
+        for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
+        {
+            const ResourceRecord& record = this->resources[resource_index];
+            if (record.is_imported)
+            {
+                Check(record.imported_texture != nullptr, "取り込んだリソースに実物を結んでいない");
+                Check(record.imported_texture->GetWidth() == record.desc.width &&
+                          record.imported_texture->GetHeight() == record.desc.height &&
+                          record.imported_texture->GetFormat() == record.desc.format,
+                      "取り込んだリソースの実物が、記述子と大きさか形式が違う");
+                this->resolved_textures.push_back(record.imported_texture);
+                this->resolved_srv_indices.push_back(RenderGraphContext::NO_SRV_INDEX);
+                continue;
+            }
+            const uint32_t transient_index = this->compiled.transient_index_of_resource[resource_index];
+            this->resolved_textures.push_back(&pool.GetTexture(transient_index));
+            this->resolved_srv_indices.push_back(pool.GetSrvIndex(transient_index));
+        }
+
+        RenderGraphContext context(commands, *this);
+        for (const uint32_t pass_index : this->compiled.pass_order)
+        {
+            this->passes[pass_index].execute(context);
+        }
+        return {};
+    }
+
+    void RenderGraph::Reset()
+    {
+        this->pass_count = 0;
+        this->resource_count = 0;
+        this->is_compiled = false;
+        this->compiled.pass_order.clear();
+        this->compiled.transient_descs.clear();
+        this->compiled.transient_index_of_resource.clear();
+        this->resolved_textures.clear();
+        this->resolved_srv_indices.clear();
+    }
+
+    uint32_t RenderGraph::GetPassCount() const noexcept
+    {
+        return this->pass_count;
+    }
+
+    const RenderPass& RenderGraph::GetPass(uint32_t index) const
+    {
+        Check(index < this->pass_count, "グラフに無いパスの番号を使った");
+        return this->passes[index];
+    }
+
+    uint32_t RenderGraph::GetResourceCount() const noexcept
+    {
+        return this->resource_count;
+    }
+
+    const ResourceRecord& RenderGraph::GetResource(TextureHandle handle) const
+    {
+        Check(this->IsValidHandle(handle), "グラフに無いリソースのハンドルを使った");
+        return this->resources[handle.index];
     }
 }
