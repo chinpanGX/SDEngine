@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -48,6 +49,22 @@ namespace SDEngine::Scene
         [[nodiscard]] std::optional<Entity> FindEntity(const Guid& guid);
 
         [[nodiscard]] uint32_t GetEntityCount() const noexcept;
+
+        // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
+        // 位置に入るので、消したあとの順番は追加順と変わることがある。
+        // function の中で T の追加と削除、エンティティの作成と削除はしない。ヒープを確保しない。
+        template <typename T, typename Function>
+            requires Component<T> && std::invocable<Function&, Entity>
+        void ForEach(Function&& function)
+        {
+            // EnTT の begin() は新しい方から回るので、古い方から回すために rbegin() を使う。
+            // storage<T>() 自体の rbegin() は、エンティティではなく T の値を回る。
+            const entt::sparse_set& storage = this->registry.storage<T>();
+            for (auto it = storage.rbegin(); it != storage.rend(); ++it)
+            {
+                function(Entity(*this, *it));
+            }
+        }
 
       private:
         friend class Entity;
