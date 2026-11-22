@@ -21,7 +21,9 @@ public class PanelCatalogTests
         Assert.Equal(PanelIds.All.Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
-            Assert.True(typeof(PlaceholderPanel).IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);
+            // Console は中身を作った（FR-CON-01）。ほかは、中身を作るまで入れ物。
+            var expected = panel.Id == PanelIds.Console ? typeof(SDEngine.Editor.Console.ConsolePanel) : typeof(PlaceholderPanel);
+            Assert.True(expected.IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);
         }
     }
 

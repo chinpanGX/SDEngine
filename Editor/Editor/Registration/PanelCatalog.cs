@@ -20,6 +20,12 @@ public sealed class PanelCatalog
 
     public EditorRegistry Registry { get; }
 
+    /// <summary>
+    /// ViewModel を、引数の無いコンストラクタで作る代わりに、あるものを渡す関数（null を返すと自分で作る）。
+    /// ログの受け口につないだ Console のように、パネルを閉じても持ち続けたい ViewModel に使う。
+    /// </summary>
+    public Func<Type, object?>? ViewModelProvider { get; set; }
+
     /// <summary>登録されたパネル。ID の順。</summary>
     public IReadOnlyList<PanelRegistration> Panels => Registry.Panels;
 
@@ -79,7 +85,8 @@ public sealed class PanelCatalog
     public FrameworkElement CreateView(string id)
     {
         var (panel, viewType) = _byId[id];
-        var viewModel = Activator.CreateInstance(panel.ViewModelType)
+        var viewModel = ViewModelProvider?.Invoke(panel.ViewModelType)
+            ?? Activator.CreateInstance(panel.ViewModelType)
             ?? throw new InvalidOperationException($"ViewModel を作れない: {panel.ViewModelType.FullName}");
         var view = (FrameworkElement)(Activator.CreateInstance(viewType)
             ?? throw new InvalidOperationException($"画面を作れない: {viewType.FullName}"));

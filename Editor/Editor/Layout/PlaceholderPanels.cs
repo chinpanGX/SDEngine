@@ -21,8 +21,5 @@ public sealed class InspectorPanelView() : PlaceholderPanel(PanelIds.Inspector);
 [EditorPanelView(typeof(ProjectPanelViewModel))]
 public sealed class ProjectPanelView() : PlaceholderPanel(PanelIds.Project);
 
-[EditorPanelView(typeof(ConsolePanelViewModel))]
-public sealed class ConsolePanelView() : PlaceholderPanel(PanelIds.Console);
-
 [EditorPanelView(typeof(RenderingDebuggerPanelViewModel))]
 public sealed class RenderingDebuggerPanelView() : PlaceholderPanel(PanelIds.RenderingDebugger);

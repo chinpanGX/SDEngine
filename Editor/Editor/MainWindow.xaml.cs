@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using SDEngine.Editor.Core.Connection;
+using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
@@ -44,6 +45,11 @@ public partial class MainWindow : Window
         {
             viewModel.StatusBar.SetLatestLog(latest.Level.ToString(), FirstLine(latest.Message));
         }
+
+        // Console（FR-CON-01）: LogStore につなぐ。パネルを閉じても、ログは持ち続ける。
+        var console = new ConsoleViewModel();
+        console.Attach(logs);
+        panels.ViewModelProvider = type => type == typeof(ConsoleViewModel) ? console : null;
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
