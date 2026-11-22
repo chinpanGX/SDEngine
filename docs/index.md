@@ -236,7 +236,7 @@
 | [1次情報](1次情報/README.md) | 24 |
 | [ビジュアルリファレンス](1次情報/ビジュアルリファレンス/README.md) | 33 |
 | [画像生成のプロンプト](1次情報/ビジュアルリファレンス/プロンプト.md) | 115 |
-| [決定記録](1次情報/決定記録.md) | 110 |
+| [決定記録](1次情報/決定記録.md) | 111 |
 | [概要（案）](1次情報/草案/00_overview.md) | 162 |
 | [機能要件](1次情報/草案/01_requirements.md) | 324 |
 | [画面ワイヤー](1次情報/草案/02_wireframes.md) | 718 |
@@ -272,13 +272,13 @@
 | [ファイルと git](rules/files-and-git.md) | 7 |
 | [利用ライブラリ](rules/libraries.md) | 92 |
 | [仕様書の書き方](rules/spec-writing.md) | 22 |
-| [docs を wiki として使う](rules/wiki.md) | 24 |
+| [docs を wiki として使う](rules/wiki.md) | 25 |
 
 ## docs 直下
 
 | ファイル | 行数 |
 |---|---|
-| [開発の進め方](development-rules.md) | 117 |
+| [開発の進め方](development-rules.md) | 119 |
 | [プロジェクト構成](project-structure.md) | 199 |
 | [docs（草案）](README.md) | 19 |
 | [開発環境](開発環境.md) | 57 |

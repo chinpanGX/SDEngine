@@ -5,6 +5,7 @@
 - **`index.md` は生成物。** 手で書き換えない。更新は `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`。
 - **`log.md` は作らない。** 変更の履歴は git log から読む: `pwsh -NoProfile -File docs/tools/Get-DocsLog.ps1`（`-Count`、`-Path`、`-Since`、`-Grep`、`-Files`、`-Body`）。
 - **実装計画の進み具合と次の要件は、ファイルを読まずにスクリプトで出す:** `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1`（`-All` で着手済みと保留の一覧も出す）。
+- **実装計画の状態の欄は、まとまりのファイルを読まずに、スクリプトで書き換える:** `pwsh -NoProfile -File docs/tools/Set-PlanStatus.ps1 -Id <要件 ID> -Status <状態> [-Note <補足に足す文>] [-Root <worktree>]`（補足の終わりに 1 文を足す。要件が 1 行に決まらなければ何も書かない）。
 - **作業の計画の「確認したいこと」は、スクリプトで一覧にする:** `pwsh -NoProfile -File docs/tools/Get-PlanQuestions.ps1`（`-Group 02` でまとまりを絞る、`-Summary` で件数だけ）。
 - **作る順番の整合性は、スクリプトで調べる:** `pwsh -NoProfile -File docs/tools/Test-PlanOrder.ps1`。作業の計画の「先に要るもの」の要件が表で前にあるか（D-PH-14。互いに依存する組の D-PH-16 と、前で最小の形を作る D-PH-17 と断った行は除く）と、表と作業の計画のファイルが 1 対 1 かを調べる。実装計画の順番や「先に要るもの」を変えたら実行する。
 - **docs を変えたら、コミットの前に、次の 2 つを実行する。**
