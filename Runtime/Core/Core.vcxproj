@@ -45,6 +45,9 @@
     <ClCompile Include="Guid.cpp" />
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="Window.cpp" />
+    <ClCompile Include="Reflection\FieldJson.cpp" />
+    <ClCompile Include="Reflection\TypeInfo.cpp" />
+    <ClCompile Include="Reflection\TypeRegistry.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Core.h" />
     <ClInclude Include="Assert.h" />
@@ -58,6 +61,13 @@
     <ClInclude Include="TerminateHandler.h" />
     <ClInclude Include="Thread.h" />
     <ClInclude Include="Window.h" />
+    <ClInclude Include="Reflection\ClassId.h" />
+    <ClInclude Include="Reflection\FieldJson.h" />
+    <ClInclude Include="Reflection\FieldName.h" />
+    <ClInclude Include="Reflection\Reflect.h" />
+    <ClInclude Include="Reflection\TypeInfo.h" />
+    <ClInclude Include="Reflection\TypeRegistry.h" />
+    <ClInclude Include="Reflection\ValueTypes.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

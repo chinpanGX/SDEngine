@@ -45,6 +45,12 @@
       <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
+      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="LibraryNames.cpp" />
@@ -59,6 +65,12 @@
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\GuidTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
+    <ClCompile Include="Asset\ComponentYamlTests.cpp" />
+    <ClCompile Include="Core\FieldJsonTests.cpp" />
+    <ClCompile Include="Core\FieldNameTests.cpp" />
+    <ClCompile Include="Core\TypeRegistryTests.cpp" />
+    <ClCompile Include="Scene\ComponentJsonTests.cpp" />
+    <ClCompile Include="Scene\TestComponents.cpp" />
     <ClCompile Include="Scene\SceneComponentTests.cpp" />
     <ClCompile Include="Scene\SceneEntityTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
@@ -68,6 +80,7 @@
   <ItemGroup>
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\TestGuid.h" />
+    <ClInclude Include="Scene\TestComponents.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

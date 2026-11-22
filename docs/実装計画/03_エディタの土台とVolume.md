@@ -16,7 +16,7 @@
 |---|---|---|---|---|
 | C# の単体テスト | FR-TST-03 | [40_検証](../仕様書/品質/40_検証.md) | [作業の計画](03_エディタの土台とVolume/FR-TST-03.md) | 検証済み |
 | エンティティとコンポーネントの構造 | FR-ECS-01 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-01.md) RESULT: PASS - L0 and L1 only (doctest 48 passed) | 検証済み |
-| コンポーネントの型情報（Reflection）登録 | FR-ECS-05 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-05.md) | 未着手 |
+| コンポーネントの型情報（Reflection）登録 | FR-ECS-05 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-05.md) RunTests Debug: RESULT: PASS - L0 and L1 only. L2 is not implemented yet. (doctest 73 件合格) | 検証済み |
 | 型情報の書き出しと Inspector 生成 | FR-EDT-02 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | C# 側の生成の仕組みは、プロセス分離（FR-EDT-01）より先に要る（U-14-1）。生成物はビルドで `Build/` に書き、L1 がリポジトリと比べる。更新は `Tools/sd.ps1 protocol`（D-EDT-20）。[作業の計画](03_エディタの土台とVolume/FR-EDT-02.md) | 未着手 |
 | エディタとランタイムのプロセス分離 | FR-EDT-01 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | 型情報の生成（FR-EDT-02）のすぐあとに通す（06 C-2、04 R-13）。[作業の計画](03_エディタの土台とVolume/FR-EDT-01.md) | 未着手 |
 | ドッキングとレイアウトの復元 | FR-EDT-04 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-04.md) | 未着手 |

@@ -1,0 +1,83 @@
+#include "pch.h"
+#include "Core/Reflection/TypeRegistry.h"
+
+#include "Core/Assert.h"
+
+namespace SDEngine
+{
+    namespace
+    {
+        // name の順を保ったまま、items に入れる。同じ名前が既にあれば false。
+        template <typename T>
+        bool InsertSorted(std::vector<T>& items, T item, std::string T::* name)
+        {
+            const auto position = std::ranges::lower_bound(items, item.*name, {}, name);
+            if (position != items.end() && (*position).*name == item.*name)
+            {
+                return false;
+            }
+            items.insert(position, std::move(item));
+            return true;
+        }
+
+        template <typename T>
+        const T* FindSorted(const std::vector<T>& items, std::string_view key, std::string T::* name)
+        {
+            const auto position = std::ranges::lower_bound(items, key, {}, name);
+            if (position == items.end() || (*position).*name != key)
+            {
+                return nullptr;
+            }
+            return &*position;
+        }
+    }
+
+    TypeRegistry& TypeRegistry::Get()
+    {
+        // 静的初期化の順番が決まっていないので、最初に呼ばれたときに作る。
+        static TypeRegistry instance;
+        return instance;
+    }
+
+    void TypeRegistry::RegisterComponent(ComponentTypeInfo info)
+    {
+        Check(InsertSorted(this->components, std::move(info), &ComponentTypeInfo::type_name),
+              "同じ名前のコンポーネントの型情報を 2 回登録した");
+    }
+
+    void TypeRegistry::RegisterEnum(EnumInfo info)
+    {
+        Check(InsertSorted(this->enums, std::move(info), &EnumInfo::name), "同じ名前の enum を 2 回登録した");
+    }
+
+    std::span<const ComponentTypeInfo> TypeRegistry::GetComponents() const
+    {
+        return this->components;
+    }
+
+    std::span<const EnumInfo> TypeRegistry::GetEnums() const
+    {
+        return this->enums;
+    }
+
+    std::optional<std::reference_wrapper<const ComponentTypeInfo>> TypeRegistry::FindComponent(
+        std::string_view type_name) const
+    {
+        const ComponentTypeInfo* found = FindSorted(this->components, type_name, &ComponentTypeInfo::type_name);
+        if (found == nullptr)
+        {
+            return std::nullopt;
+        }
+        return std::cref(*found);
+    }
+
+    std::optional<std::reference_wrapper<const EnumInfo>> TypeRegistry::FindEnum(std::string_view name) const
+    {
+        const EnumInfo* found = FindSorted(this->enums, name, &EnumInfo::name);
+        if (found == nullptr)
+        {
+            return std::nullopt;
+        }
+        return std::cref(*found);
+    }
+}

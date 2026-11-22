@@ -36,10 +36,14 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="ComponentRegistry.cpp" />
+    <ClCompile Include="EngineComponents.cpp" />
     <ClCompile Include="Entity.cpp" />
     <ClCompile Include="Scene.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Component.h" />
+    <ClInclude Include="ComponentRegistration.h" />
+    <ClInclude Include="ComponentRegistry.h" />
     <ClInclude Include="Entity.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneError.h" />
