@@ -905,6 +905,26 @@ TEST_CASE("child: SyncWait inside a timing" * doctest::skip())
     SDEngine::Tests::RunFrame(scheduler);
 }
 
+TEST_CASE("SyncWait on a thread pool worker stops with Check") // D-ENG-67
+{
+    const auto result = SDEngine::Tests::RunTestCaseInChildProcess("child: SyncWait on a thread pool worker");
+
+    INFO(result.output);
+    CHECK(result.exit_code == 3);
+    CHECK(result.output.find("[SDEngine] アサートの失敗: SyncWait をスレッドプールのワーカーから呼んだ") !=
+          std::string::npos);
+}
+
+TEST_CASE("child: SyncWait on a thread pool worker")
+{
+    if (!SDEngine::Tests::PrepareChildTestCase())
+    {
+        return;
+    }
+    SDEngine::TaskScheduler scheduler;
+    SDEngine::SyncWait(SDEngine::Async::RunOnThreadPool([] { (void)SDEngine::SyncWait(ReturnImmediately()); }));
+}
+
 TEST_CASE("SyncWait reports cancellation when a worker destroys its incomplete source")
 {
     const auto result = SDEngine::Tests::RunTestCaseInChildProcess("child: SyncWait source destroyed by worker");

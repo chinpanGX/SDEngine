@@ -15,8 +15,12 @@
 
 namespace SDEngine
 {
+    class TaskScheduler;
+
     namespace Detail
     {
+        [[nodiscard]] TaskScheduler& GetSyncWaitScheduler();
+
         // SyncWait が完了を待つための印。
         class SyncWaitSignal
         {
@@ -25,7 +29,7 @@ namespace SDEngine
 
             // メインスレッドで呼んだときは、待つあいだ RunMainThreadQueue() を回す。
             // ほかのスレッドでは、Set() まで止まって待つ。
-            void Wait();
+            void Wait(TaskScheduler& scheduler);
 
           private:
             std::mutex mutex;
@@ -91,16 +95,18 @@ namespace SDEngine
 
     // コルーチンでない所から Task を待ち、結果を返すか例外を投げ直す（D-ENG-55）。テストと起動時だけで使う。
     // メインループの中では使わない。TaskScheduler を作ってから呼ぶ。
-    // メインスレッドで呼んだときは、待つあいだ RunMainThreadQueue()（切り替えの列だけ）を回す。段階とフレームは進めないので、
-    // フレームや時間や条件を待つタスクは終わらない。
+    // メインスレッドで待つあいだは RunMainThreadQueue()（切り替えの列だけ）を回す。
+    // 段階とフレームは進めないので、フレームや時間や条件を待つタスクは終わらない。
     // RunTiming() や RunMainThreadQueue() の中（再開された続きの中）から呼んだときは、Check で止める。
+    // スレッドプールのワーカーから呼んだときも、Check で止める（D-ENG-67）。
     template <typename T>
         requires TaskValue<T>
     T SyncWait(Task<T> task)
     {
+        TaskScheduler& scheduler = Detail::GetSyncWaitScheduler();
         auto state = std::make_shared<Detail::SyncWaitState<T>>();
         Detail::RunSyncWait(std::move(task), state).Forget();
-        state->signal.Wait();
+        state->signal.Wait(scheduler);
         if (state->result.exception != nullptr)
         {
             std::rethrow_exception(state->result.exception);
