@@ -7,8 +7,10 @@ using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
+using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
 using SDEngine.Editor.Registration;
+using SDEngine.Editor.Shell;
 using SDEngine.Editor.Themes;
 
 namespace SDEngine.Editor;
@@ -20,6 +22,9 @@ public partial class MainWindow : Window
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
 
+    /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
+    public UndoStack UndoStack { get; } = new();
+
     /// <param name="panels">登録したパネル（FR-EDT-11）。</param>
     /// <param name="connection">ランタイムの起動と接続の管理（FR-EDT-13）。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
     /// <param name="logs">ログの置き場（FR-EDT-12）。ランタイムのログと、エディタ自身の警告が入る。</param>
@@ -29,7 +34,7 @@ public partial class MainWindow : Window
         _logs = logs;
         // 本物の再生の口は FR-TIME-01〜03 でつなぐ。
         var viewModel = new MainWindowViewModel(
-            connection.Channel, new WindowShellCommands(this, panels, () => DockManager), new UnavailablePlaybackControls(), panels.Panels);
+            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter())), new UnavailablePlaybackControls(), panels.Panels);
         DataContext = viewModel;
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。

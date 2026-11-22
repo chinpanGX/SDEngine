@@ -214,6 +214,8 @@
 
     <!-- ===== 入力欄 ===== -->
     <Style x:Key="ThemedTextBox" TargetType="TextBox">
+        <!-- TextBox 自身の取り消しは使わない。Undo は、入力を確定してからエディタの Undo を呼ぶ（FR-EDT-08） -->
+        <Setter Property="IsUndoEnabled" Value="False" />
         <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderColorBrush}" />

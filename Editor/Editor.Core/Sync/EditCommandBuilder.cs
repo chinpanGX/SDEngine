@@ -185,7 +185,7 @@ public sealed class EditCommandBuilder : IDisposable
     /// フィールド名か、入れ子の値の道（"localPosition.0"、"localPosition[0]"）の指す値を読む。
     /// <see cref="SceneDocument.SetFields"/> と同じ道の書き方。
     /// </summary>
-    private static bool TryReadPath(ComponentData component, string path, out JsonNode? value)
+    internal static bool TryReadPath(ComponentData component, string path, out JsonNode? value)
     {
         value = null;
         var segments = path.Split(['.', '[', ']'], StringSplitOptions.RemoveEmptyEntries);

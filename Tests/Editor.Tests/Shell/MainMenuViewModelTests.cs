@@ -1,6 +1,7 @@
 using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Shell;
+using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.Fakes;
 using Xunit;
 
@@ -53,5 +54,34 @@ public sealed class MainMenuViewModelTests
         var window = MainMenuViewModel.Create(new FakeShellCommands(), registry.Panels).Items.Single(item => item.Header == "Window");
         Assert.Equal(registry.Panels.Select(panel => panel.Title), window.Children.Select(item => item.Header));
         Assert.Equal(PanelIds.All.Count, window.Children.Count);
+    }
+}
+
+// FR-EDT-08: Edit メニューの Undo / Redo が UndoCommands につながる
+public sealed class EditMenuUndoTests
+{
+    private sealed class UndoShellCommands(UndoCommands undo) : UnavailableShellCommands
+    {
+        public override System.Windows.Input.ICommand Undo { get; } = undo.UndoCommand;
+
+        public override System.Windows.Input.ICommand Redo { get; } = undo.RedoCommand;
+    }
+
+    [Fact]
+    public void EditMenuUndoAndRedoCallTheUndoStack()
+    {
+        var stack = new UndoStack();
+        var log = new List<string>();
+        stack.Execute(new Tests.Undo.RecordingCommand(log, "edit"));
+        var menu = MainMenuViewModel.Create(new UndoShellCommands(new UndoCommands(stack, new Tests.Undo.FakeCommitter(() => { }))), []);
+        var edit = menu.Items.Single(item => item.Header == "Edit");
+        var undo = edit.Children.Single(item => item.Header == "Undo");
+        var redo = edit.Children.Single(item => item.Header == "Redo");
+        Assert.True(undo.Command!.CanExecute(null));
+        Assert.False(redo.Command!.CanExecute(null));
+        undo.Command.Execute(null);
+        Assert.True(redo.Command.CanExecute(null));
+        redo.Command.Execute(null);
+        Assert.Equal(["do edit", "undo edit", "do edit"], log);
     }
 }
