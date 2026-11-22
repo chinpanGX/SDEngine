@@ -7,7 +7,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ComponentInspectorViewModel}"
-             AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Component_{0}}">
+             AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}}">
     <!-- コンポーネント 1 つ分（FR-INS-02）。折りたたみのヘッダ: 左から開閉の印、有効チェック（enabled があるときだけ）、名前、右に (?) と (⋮)。
          ⋮ のメニューは Reset と Remove だけ（コピー / ペーストは作らない。D-SCOPE-13）。行は 2 列（左がラベル、右が値）で、
          ラベルの列の幅は、パネルの中の全コンポーネントでそろえる（InspectorPanel の IsSharedSizeScope）。
@@ -16,6 +16,7 @@
     <ResourceDictionary>
         <ResourceDictionary.MergedDictionaries>
             <local:FieldTemplates />
+            <local:TransformEditor />
         </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <FontFamily x:Key="HeaderIconFont">/Fonts/#Material Symbols Outlined</FontFamily>
@@ -36,19 +37,21 @@
         </Style>
 
         <DataTemplate DataType="{x:Type rows:FieldRowViewModel}">
-            <Grid Margin="8,2,8,2" IsEnabled="{Binding IsEnabled}"
-                  Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
-                  AutomationProperties.AutomationId="{Binding Name, StringFormat=Field_{0}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
-                           AutomationProperties.Name="{Binding Label}" />
-                <TextBlock Grid.Column="1" Text="{Binding Field.Value, Mode=OneWay}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-            </Grid>
+            <local:InspectorRow>
+                <Grid Margin="8,2,8,2" IsEnabled="{Binding IsEnabled}"
+                      Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.Name="{Binding Label}"
+                               AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Field.Value, Mode=OneWay}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="{Binding AutomationId}" />
+                </Grid>
+            </local:InspectorRow>
         </DataTemplate>
     </ResourceDictionary>
     </UserControl.Resources>
@@ -67,16 +70,16 @@
 
                 <ToggleButton Grid.Column="0" Style="{StaticResource HeaderExpanderToggle}"
                               IsChecked="{Binding IsExpanded, Mode=TwoWay}" VerticalAlignment="Center"
-                              AutomationProperties.AutomationId="Component_Expander" AutomationProperties.Name="Expand" />
+                              AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Expander}" AutomationProperties.Name="Expand" />
                 <CheckBox Grid.Column="1" IsChecked="{Binding IsEnabled, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,6,0"
                           Visibility="{Binding HasEnabledToggle, Converter={StaticResource BoolToVisibility}}"
-                          ToolTip="Enabled" AutomationProperties.AutomationId="Component_Enabled" />
+                          ToolTip="Enabled" AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Enabled}" />
                 <TextBlock Grid.Column="2" Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold"
-                           AutomationProperties.AutomationId="Component_Name" />
+                           AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Header}" />
                 <Button Grid.Column="3" Style="{StaticResource HeaderIconButton}" Content="help" Command="{Binding OpenHelpCommand}"
-                        ToolTip="Open Reference" AutomationProperties.AutomationId="Component_Help" AutomationProperties.Name="Help" />
+                        ToolTip="Open Reference" AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Help}" AutomationProperties.Name="Help" />
                 <Button Grid.Column="4" Style="{StaticResource HeaderIconButton}" Content="more_vert" Click="OnMenuClick"
-                        ToolTip="Menu" AutomationProperties.AutomationId="Component_Menu" AutomationProperties.Name="Menu">
+                        ToolTip="Menu" AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Menu}" AutomationProperties.Name="Menu">
                     <Button.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="Reset" Command="{Binding ResetCommand}" AutomationProperties.AutomationId="Component_Reset" />
@@ -87,8 +90,8 @@
             </Grid>
         </Border>
 
-        <ItemsControl ItemsSource="{Binding Rows}" Margin="0,4,0,6" Focusable="False"
+        <local:InspectorRows ItemsSource="{Binding Rows}" Margin="0,4,0,6" Focusable="False"
                       Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}"
-                      AutomationProperties.AutomationId="Component_Rows" />
+                      AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Rows}" />
     </StackPanel>
 </UserControl>

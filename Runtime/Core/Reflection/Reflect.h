@@ -81,6 +81,23 @@ namespace SDEngine
         using Element = T;
     };
 
+    // 参照のリスト。要素の参照の種類（アセットの種類、持っていてほしいコンポーネント）は、フィールドの指定から決める。
+    template <typename T> struct IsAssetRefList : std::false_type
+    {
+    };
+
+    template <> struct IsAssetRefList<std::vector<AssetRef>> : std::true_type
+    {
+    };
+
+    template <typename T> struct IsEntityRefList : std::false_type
+    {
+    };
+
+    template <> struct IsEntityRefList<std::vector<EntityRef>> : std::true_type
+    {
+    };
+
     // 名前を持たない、型だけの FieldInfo。リストの要素に使う。
     template <typename T>
         requires FieldValue<T>
@@ -135,6 +152,18 @@ namespace SDEngine
             info.ref = RefInfo{.kind = RefKind::Entity,
                                .asset_type = {},
                                .required_components = std::move(options.required_components)};
+        }
+        if constexpr (IsAssetRefList<Member>::value)
+        {
+            FieldInfo element = *info.element;
+            element.ref->asset_type = std::move(options.asset_type);
+            info.element = std::make_shared<const FieldInfo>(std::move(element));
+        }
+        else if constexpr (IsEntityRefList<Member>::value)
+        {
+            FieldInfo element = *info.element;
+            element.ref->required_components = std::move(options.required_components);
+            info.element = std::make_shared<const FieldInfo>(std::move(element));
         }
         info.default_value = [member]() { return FieldToJson(Self{}.*member); };
         info.meta = FieldMeta{

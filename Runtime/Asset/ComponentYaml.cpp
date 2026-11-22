@@ -162,6 +162,15 @@ namespace SDEngine::Asset
                 }
                 return BAD_VALUE;
             }
+            case FieldType::LayerMask: {
+                // ビットの集合は、符号なしの整数 1 つで書く。
+                if (!json.is_number_integer() || json.get<int64_t>() < 0 ||
+                    json.get<int64_t>() > static_cast<int64_t>(std::numeric_limits<uint32_t>::max()))
+                {
+                    return BAD_VALUE;
+                }
+                return std::to_string(json.get<int64_t>());
+            }
             case FieldType::Ref: {
                 if (!field.ref)
                 {
@@ -205,9 +214,37 @@ namespace SDEngine::Asset
                                    is_yaml_asset ? ASSET_TYPE_YAML : ASSET_TYPE_IMPORTED);
             }
             default:
-                // LayerMask、Curve、List、Struct は、C++ の型を足すときに書く。
+                // Curve、Struct は、C++ の型を足すときに書く。List は WriteComponentYaml が、要素ごとに書く。
                 return BAD_VALUE;
             }
+        }
+
+        // 並びのフィールドの本体（鍵の直後から行の終わりまで）。空は ": []"、そうでなければ ":"
+        // のあとに、鍵と同じ位置の
+        // "- 値" の行（Unity の配列と同じ）。
+        Result<std::string, FieldError> ListToYaml(const FieldInfo& field, const nlohmann::json& json,
+                                                   const YamlEntityIds& entity_ids)
+        {
+            if (!json.is_array() || !field.element)
+            {
+                return BAD_VALUE;
+            }
+            if (json.empty())
+            {
+                return std::string(": []");
+            }
+            std::string text = ":";
+            for (const nlohmann::json& item : json)
+            {
+                const auto value = ValueToYaml(*field.element, item, entity_ids);
+                if (!value)
+                {
+                    return value;
+                }
+                text += "\n- ";
+                text += *value;
+            }
+            return text;
         }
 
         template <typename T> std::optional<T> ParseNumber(c4::csubstr text)
@@ -326,6 +363,31 @@ namespace SDEngine::Asset
                     }
                 }
                 return BAD_VALUE;
+            }
+            case FieldType::LayerMask: {
+                const auto value = node.has_val() ? ParseNumber<uint32_t>(node.val()) : std::nullopt;
+                if (!value)
+                {
+                    return BAD_VALUE;
+                }
+                return nlohmann::json(static_cast<uint64_t>(*value));
+            }
+            case FieldType::List: {
+                if (!field.element || !node.is_seq())
+                {
+                    return BAD_VALUE;
+                }
+                nlohmann::json array = nlohmann::json::array();
+                for (const ryml::ConstNodeRef item : node.children())
+                {
+                    auto value = ValueFromYaml(*field.element, item, entity_ids);
+                    if (!value)
+                    {
+                        return value;
+                    }
+                    array.push_back(std::move(*value));
+                }
+                return array;
             }
             case FieldType::Ref: {
                 if (!field.ref)
@@ -451,6 +513,18 @@ namespace SDEngine::Asset
             const auto found = fields.find(field.name);
             if (found == fields.end())
             {
+                continue;
+            }
+            if (field.type == FieldType::List)
+            {
+                const auto list = ListToYaml(field, *found, entity_ids);
+                if (!list)
+                {
+                    return std::unexpected(list.error());
+                }
+                text += ToYamlName(field.name);
+                text += *list;
+                text += "\n";
                 continue;
             }
             const auto value = ValueToYaml(field, *found, entity_ids);

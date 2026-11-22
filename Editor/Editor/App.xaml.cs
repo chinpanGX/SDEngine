@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using SDEngine.Editor.Core.Connection;
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Settings;
@@ -16,10 +17,12 @@ public partial class App : Application
     {
         EditorSettingsPaths paths;
         RuntimeStartupOptions startup;
+        TestSceneOptions testScene;
         try
         {
             paths = EditorSettingsPaths.FromArgs(e.Args);
             startup = RuntimeStartupOptions.FromArgs(e.Args);
+            testScene = TestSceneOptions.FromArgs(e.Args);
         }
         catch (ArgumentException exception)
         {
@@ -49,7 +52,18 @@ public partial class App : Application
         var connection = RuntimeConnectionManager.Create(startup, context);
         // ログの置き場（FR-EDT-12）。ランタイムの LogBatch とエディタ自身の警告が入り、ステータスバーと Console が読む。
         var logs = new LogStore();
-        MainWindow = new MainWindow(paths, connection, panels, logs);
+        try
+        {
+            MainWindow = new MainWindow(paths, connection, panels, logs, testScene);
+        }
+        catch (Exception exception) when (exception is System.IO.IOException or SceneYamlException or InvalidOperationException)
+        {
+            // --test-scene、--select の指定が正しくない（UI テストの誤り）。ランタイムは、まだ起動していない。
+            Trace.TraceError($"テスト用のシーンを読めない: {exception.Message}");
+            connection.Dispose();
+            Shutdown(4);
+            return;
+        }
         MainWindow.Show();
         // 窓の ViewModel がつながってから、ランタイムを起動する（Connecting の表示を取りこぼさない）。
         connection.Start();

@@ -162,8 +162,34 @@ public static partial class SceneYaml
                 continue;
             }
             var value = data.Values.TryGetValue(field.Name, out var current) ? current : field.DefaultValue;
+            if (field.FieldType == "list")
+            {
+                AppendList(builder, schema, component.TypeName, field, value);
+                continue;
+            }
             builder.Append("  ").Append(YamlName(field.Name)).Append(": ")
                 .Append(FormatValue(schema, component.TypeName, field, value)).Append('\n');
+        }
+    }
+
+    /// <summary>並びのフィールド。空は <c>[]</c>、そうでなければ鍵と同じ位置に <c>- 値</c> の行を並べる（Unity の配列と同じ）。</summary>
+    private static void AppendList(
+        StringBuilder builder, SchemaDocument schema, string typeName, FieldSchema field, JsonNode? value)
+    {
+        if (value is not JsonArray items || field.Element is null)
+        {
+            throw new SceneYamlException($"{typeName}.{field.Name}: 要素の型が分かる配列でない");
+        }
+        builder.Append("  ").Append(YamlName(field.Name));
+        if (items.Count == 0)
+        {
+            builder.Append(": []\n");
+            return;
+        }
+        builder.Append(":\n");
+        foreach (var item in items)
+        {
+            builder.Append("  - ").Append(FormatValue(schema, typeName, field.Element, item)).Append('\n');
         }
     }
 
@@ -203,6 +229,11 @@ public static partial class SceneYaml
                 return SchemaValueCheck.TryGetNumber(value, out var integer) && integer == Math.Floor(integer)
                     ? ((long)integer).ToString(CultureInfo.InvariantCulture)
                     : Fail("整数でない");
+            case "layerMask":
+                // ビットの集合は、符号なしの整数 1 つで書く（C++ の ComponentYaml と同じ）。
+                return SchemaValueCheck.TryGetNumber(value, out var bits) && bits == Math.Floor(bits) && bits >= 0 && bits <= uint.MaxValue
+                    ? ((long)bits).ToString(CultureInfo.InvariantCulture)
+                    : Fail("0 から 4294967295 の整数でない");
             case "float":
                 return SchemaValueCheck.TryGetNumber(value, out var number) && double.IsFinite(number)
                     ? FloatText.Shortest((float)number)
@@ -599,6 +630,14 @@ public static partial class SceneYaml
                 };
             case "int":
                 return JsonValue.Create(long.Parse(Scalar(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+            case "layerMask":
+                return JsonValue.Create((long)uint.Parse(Scalar(), NumberStyles.None, CultureInfo.InvariantCulture));
+            case "list":
+                if (node.Kind != YamlNodeKind.Seq || field.Element is null)
+                {
+                    throw new InvalidDataException("並びでない");
+                }
+                return new JsonArray([.. node.Items.Select(item => ParseValue(schema, field.Element, item, guids))]);
             case "float":
                 return JsonValue.Create((double)ParseFloat(Scalar()));
             case "vec2":

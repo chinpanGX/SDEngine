@@ -101,6 +101,42 @@ namespace SDEngine::Asset
             return ids;
         }
 
+        // フィールド 1 つ分の YAML（鍵から行の終わりまで）。rapidyaml は、ブロックの並びを鍵より 2 つ下げて書く。
+        // Unity と同じく鍵と同じ位置に "- " を置くため、要素が 1 行（値か flow）の並びは自分で書く。
+        std::string EmitField(const ryml::ConstNodeRef item)
+        {
+            bool simple = item.is_seq() && item.num_children() > 0 && !item.is_flow();
+            if (simple)
+            {
+                for (const ryml::ConstNodeRef child : item.children())
+                {
+                    if (!child.has_val() && !child.is_flow())
+                    {
+                        simple = false;
+                        break;
+                    }
+                }
+            }
+            if (!simple)
+            {
+                return ryml::emitrs_yaml<std::string>(item);
+            }
+            std::string text(ToView(item.key()));
+            text += ":\n";
+            for (const ryml::ConstNodeRef child : item.children())
+            {
+                std::string element = ryml::emitrs_yaml<std::string>(child);
+                while (element.ends_with('\n'))
+                {
+                    element.pop_back();
+                }
+                text += "- ";
+                text += element;
+                text += '\n';
+            }
+            return text;
+        }
+
         Result<SceneDocumentData, SceneFileError> ParseDocument(uint32_t line, const DocumentHeader& header,
                                                                 std::string_view body)
         {
@@ -191,7 +227,7 @@ namespace SDEngine::Asset
                 }
                 else
                 {
-                    document.fields_yaml += ryml::emitrs_yaml<std::string>(item);
+                    document.fields_yaml += EmitField(item);
                 }
             }
             if (!has_version)

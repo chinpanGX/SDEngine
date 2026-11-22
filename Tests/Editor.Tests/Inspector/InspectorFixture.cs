@@ -71,6 +71,35 @@ internal static class InspectorFixture
         return ComponentOf(scene, entity, typeName, undo, browser);
     }
 
+    /// <summary>
+    /// リポジトリの schema.json（Light、Camera、Mesh Filter、Mesh Renderer を持つ）の型で、Transform だけを持つ
+    /// 新しいエンティティを作って選び、Inspector の ViewModel を返す（FR-INS-05）。
+    /// </summary>
+    public static (SceneDocument Scene, EntityData Entity, UndoStack Undo, InspectorViewModel Inspector) SelectNew(string name)
+    {
+        var (scene, selection, undo, schema) = Create();
+        var entity = scene.CreateEntity(name);
+        var inspector = new InspectorViewModel(scene, selection, undo, schema);
+        selection.Set([entity.Id], entity.Id);
+        return (scene, entity, undo, inspector);
+    }
+
+    /// <summary>リポジトリの schema.json の型で、指定した型のコンポーネントを持つエンティティを作り、その ViewModel を返す。</summary>
+    public static (SceneDocument Scene, EntityData Entity, UndoStack Undo, ComponentInspectorViewModel Component) ComponentOfNew(string typeName)
+    {
+        var (scene, _, undo, schema) = Create();
+        var entity = scene.CreateEntity(typeName + " Object");
+        scene.AddComponent(entity.Id, ComponentData.CreateDefault(schema, typeName));
+        var data = scene.Find(entity.Id)!.FindComponent(typeName)!;
+        var component = InspectorViewModelBuilder.Build(schema, data, new ComponentEditContext(scene, entity.Id, undo, null));
+        return (scene, entity, undo, component);
+    }
+
+    public static TransformView GetTransform(this SceneDocument scene, EntityData entity)
+    {
+        return new TransformView(scene.Find(entity.Id)!.FindComponent(TransformView.TypeName)!);
+    }
+
     public static void SetField(this SceneDocument scene, EntityData entity, string typeName, string field, JsonNode? value)
     {
         scene.SetFields(entity.Id, typeName, [(field, value)]);

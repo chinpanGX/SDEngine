@@ -19,7 +19,8 @@ public sealed class ColorFieldViewModel : FieldRowViewModel
         Components =
         [
             .. Enumerable.Range(0, field.Schema.Meta.ShowAlpha ? 4 : 3)
-                .Select(index => new VectorComponentViewModel(ChannelLabels[index], () => Value[index], value => CommitChannel(index, value))),
+                .Select(index => new VectorComponentViewModel(
+                    ChannelLabels[index], () => Value[index], value => CommitChannel(index, value), $"{AutomationId}.{ChannelLabels[index]}")),
         ];
         PropertyChanged += OnSelfPropertyChanged;
     }

@@ -165,7 +165,7 @@ internal static class SchemaValueCheck
         {
             case "bool":
                 return value is JsonValue flag && flag.TryGetValue<bool>(out _) ? null : "bool でない";
-            case "int" or "layermask":
+            case "int" or "layerMask":
                 return IsInteger(value) ? null : "整数でない";
             case "float":
                 return IsNumber(value) ? null : "数でない";
@@ -181,11 +181,34 @@ internal static class SchemaValueCheck
                 return DescribeEnum(schema, field, value);
             case "ref":
                 return DescribeReference(field, value);
-            case "curve" or "list" or "struct":
+            case "list":
+                return DescribeList(schema, field, value);
+            case "curve" or "struct":
                 return value is null ? "null" : null;
             default:
                 return $"知らないフィールドの型: {field.FieldType}";
         }
+    }
+
+    // 要素の型が分かれば、要素ごとに調べる。分からなければ、配列かどうかだけ。
+    private static string? DescribeList(SchemaDocument schema, FieldSchema field, JsonNode? value)
+    {
+        if (value is not JsonArray items)
+        {
+            return "配列でない";
+        }
+        if (field.Element is null)
+        {
+            return null;
+        }
+        for (var index = 0; index < items.Count; index++)
+        {
+            if (Describe(schema, field.Element, items[index]) is { } problem)
+            {
+                return $"[{index}]: {problem}";
+            }
+        }
+        return null;
     }
 
     private static string? DescribeEnum(SchemaDocument schema, FieldSchema field, JsonNode? value)

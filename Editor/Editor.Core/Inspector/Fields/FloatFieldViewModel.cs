@@ -14,6 +14,7 @@ namespace SDEngine.Editor.Core.Inspector.Fields;
 public sealed class FloatFieldViewModel : FieldRowViewModel
 {
     private FieldDragSession? _drag;
+    private string? _unitOverride;
 
     public FloatFieldViewModel(FieldViewModel field) : base(field)
     {
@@ -37,9 +38,25 @@ public sealed class FloatFieldViewModel : FieldRowViewModel
 
     public float? Step => Meta.Step;
 
-    public string Unit => Meta.Unit;
+    /// <summary>値の右に出す単位。<see cref="SetUnit"/> で替えていなければ、型情報の <c>unit</c>。</summary>
+    public string Unit => _unitOverride ?? Meta.Unit;
 
     public bool HasUnit => Unit.Length > 0;
+
+    /// <summary>
+    /// 単位を、ほかのフィールドの値で変わる単位（Light の Type ごとの Intensity など。<see cref="LightIntensityUnits"/>）に替える。
+    /// null で型情報の <c>unit</c> に戻す。
+    /// </summary>
+    internal void SetUnit(string? unit)
+    {
+        if (_unitOverride == unit)
+        {
+            return;
+        }
+        _unitOverride = unit;
+        OnPropertyChanged(nameof(Unit));
+        OnPropertyChanged(nameof(HasUnit));
+    }
 
     /// <summary>min、max（または range）に丸めた値。</summary>
     public float Clamp(float value)
