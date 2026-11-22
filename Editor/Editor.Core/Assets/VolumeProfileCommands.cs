@@ -46,14 +46,14 @@ public static class VolumeProfileCommands
         return new RemoveComponentCommand(document, typeName);
     }
 
-    private sealed class SetParameterCommand : IUndoableCommand
+    private sealed class SetParameterCommand : IMergeableCommand
     {
         private readonly VolumeProfileDocument _document;
         private readonly string _typeName;
         private readonly string _field;
         private readonly bool? _overrideState;
         private readonly bool _changeValue;
-        private readonly JsonNode? _value;
+        private JsonNode? _value;
         private VolumeParameterData? _old;
 
         public SetParameterCommand(
@@ -77,6 +77,18 @@ public static class VolumeProfileCommands
         public void Undo()
         {
             _document.RestoreParameter(_typeName, _field, _old ?? throw new InvalidOperationException("Do の前に Undo はできない"));
+        }
+
+        /// <summary>同じパラメータの、同じ種類の続けての変更（スライダーのドラッグ）なら、新しい値だけを取り込む。</summary>
+        bool IMergeableCommand.TryMerge(IUndoableCommand next)
+        {
+            if (next is not SetParameterCommand other || !ReferenceEquals(_document, other._document) || _typeName != other._typeName
+                || _field != other._field || _overrideState != other._overrideState || _changeValue != other._changeValue)
+            {
+                return false;
+            }
+            _value = other._value;
+            return true;
         }
     }
 

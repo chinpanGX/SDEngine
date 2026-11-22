@@ -1,5 +1,5 @@
 {
-  "schemaHash": "c0b085dfc904e935",
+  "schemaHash": "2b87bd2280d1e3f3",
   "components": [
     {
       "category": "Rendering",
@@ -514,5 +514,33 @@
     }
   ],
   "structs": [],
-  "volumeOverrides": []
+  "volumeOverrides": [
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "strength"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "flag"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "DummyOverrideA"
+    }
+  ]
 }

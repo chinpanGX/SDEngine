@@ -12,6 +12,7 @@
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/Reflection/TypeInfo.h"
 #include "Core/Reflection/TypeRegistry.h"
+#include "RenderPipeline/Volume/Overrides/DummyOverrideA.h"
 #include "RenderPipeline/VolumeTestComponents.h"
 
 namespace
@@ -179,4 +180,40 @@ TEST_CASE("a component with the name of an override is stopped")
     SDEngine::TypeRegistry::Get().RegisterComponent(MakeInfo("TestVolumeSecond", "Test"));
     REQUIRE(recorded_failures.size() == 1);
     CHECK_FALSE(SDEngine::TypeRegistry::Get().FindComponent("TestVolumeSecond").has_value());
+}
+
+// FR-INS-06: Inspector の Volume の確認に使う、本体側のダミーのオーバーライド（D-PH-17、D-PH-15）
+TEST_CASE("DummyOverrideA is an override of Post-processing with a Float and a Bool parameter, and not a component")
+{
+    const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());
+    CHECK_FALSE(FindByType(schema["components"], "DummyOverrideA").has_value());
+
+    const auto dummy = FindByType(schema["volumeOverrides"], "DummyOverrideA");
+    REQUIRE(dummy.has_value());
+    CHECK((*dummy)["category"] == "Post-processing");
+    REQUIRE((*dummy)["fields"].size() == 2);
+    CHECK((*dummy)["fields"][0]["name"] == "strength");
+    CHECK((*dummy)["fields"][0]["ftype"] == "float");
+    CHECK((*dummy)["fields"][0]["default"] == nlohmann::json{{"override", false}, {"value", 1.0}});
+    CHECK((*dummy)["fields"][1]["name"] == "flag");
+    CHECK((*dummy)["fields"][1]["ftype"] == "bool");
+    CHECK((*dummy)["fields"][1]["default"] == nlohmann::json{{"override", false}, {"value", false}});
+}
+
+TEST_CASE("DummyOverrideA is registered in the volume component registry and is created with its defaults")
+{
+    const auto& registry = SDEngine::RenderPipeline::VolumeComponentRegistry::Get();
+    const auto info = registry.Find("DummyOverrideA");
+    REQUIRE(info.has_value());
+    CHECK(info->get().category == "Post-processing");
+    CHECK(info->get().parameter_accessors.size() == 2);
+
+    const auto created = registry.Create(info->get());
+    const auto* dummy = dynamic_cast<const SDEngine::RenderPipeline::DummyOverrideA*>(created.get());
+    REQUIRE(dummy != nullptr);
+    CHECK(dummy->strength.value == 1.0f);
+    CHECK_FALSE(dummy->strength.override_state);
+    CHECK_FALSE(dummy->flag.value);
+    CHECK_FALSE(dummy->flag.override_state);
+    CHECK(dummy->active);
 }

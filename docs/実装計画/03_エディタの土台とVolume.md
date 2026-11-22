@@ -39,7 +39,7 @@
 | 基本コンポーネントの Inspector 表示 | FR-INS-05 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | Mesh Renderer の Materials の行の受け入れ条件は FR-INS-07 で確かめる（D-PH-20）。UI テスト用の Editor.exe の `--test-scene` と `--select` はここで作る（D-EDT-19）。[作業の計画](03_エディタの土台とVolume/FR-INS-05.md) RESULT: FAIL は FR-RHI-03 のメモリ増加の既知 2 件のみ。xUnit 450、UI 15 件成功。 | 検証済み |
 | Volume のコア | FR-VOL-01 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-01.md) Debug の RunTests は FR-RHI-03 の既知のメモリ増加 CHECK 2 件のみ FAIL。Release は未実行。 | 実装済み・未検証 |
 | Volume Profile の保存と読み込み | FR-VOL-02 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-02.md) Debug の RunTests は FR-RHI-03 の既知の CHECK 2 件のみ FAIL。Release は未検証。 | 実装済み・未検証 |
-| Volume の Inspector | FR-INS-06 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-06.md) | 未着手 |
+| Volume の Inspector | FR-INS-06 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](03_エディタの土台とVolume/FR-INS-06.md) 受け入れ条件 1〜3 は PASS。RunTests は既知の FAIL（FR-RHI-03 メモリ CHECK 2 件と Layout の UI テスト 1 件）のため未検証。 | 実装済み・未検証 |
 | テスト用ダミーオーバーライド | FR-VOL-03 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-03.md) | 未着手 |
 | Project のフォルダツリーとアセット一覧 | FR-PRJ-01 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-01.md) | 未着手 |
 | GUID と .meta | FR-PRJ-05 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-05.md) | 未着手 |

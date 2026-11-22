@@ -29,7 +29,7 @@ public sealed class UndoTransaction : IDisposable
     }
 
     /// <summary>
-    /// 変更を 1 項目として積む。同じ対象で連続する <see cref="SetFieldsCommand"/> は 1 つにまとめる
+    /// 変更を 1 項目として積む。同じ対象で連続する <see cref="SetFieldsCommand"/> など（<see cref="IMergeableCommand"/>）は 1 つにまとめる
     /// （Undo は最初の前の値、Redo は最後の値）ので、履歴は長さによらず小さい。変更が無ければ何も積まない。
     /// </summary>
     public void Commit()
@@ -41,7 +41,7 @@ public sealed class UndoTransaction : IDisposable
             var merged = new List<IUndoableCommand>();
             foreach (var command in _applied)
             {
-                if (merged.Count > 0 && merged[^1] is SetFieldsCommand last && command is SetFieldsCommand next && last.TryMerge(next))
+                if (merged.Count > 0 && merged[^1] is IMergeableCommand last && last.TryMerge(command))
                 {
                     continue;
                 }

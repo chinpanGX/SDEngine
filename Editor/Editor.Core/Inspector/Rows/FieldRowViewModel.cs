@@ -60,5 +60,10 @@ public class FieldRowViewModel : InspectorRowViewModel
         {
             OnPropertyChanged(e.PropertyName);
         }
+        else if (e.PropertyName == nameof(FieldViewModel.IsOverridden))
+        {
+            // Volume のオーバーライドは、override のチェックが外れた行を編集できない（IsEnabled に含まれる）。
+            OnPropertyChanged(nameof(IsEnabled));
+        }
     }
 }

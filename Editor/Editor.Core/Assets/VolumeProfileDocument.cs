@@ -81,6 +81,31 @@ public sealed class VolumeProfileDocument : ISavableAsset
         }
     }
 
+    /// <summary>
+    /// まだファイルが無い Profile（Inspector の New / Clone が作ったもの）に、未保存の印を付ける。
+    /// 内容を編集しなくても、保存の操作（Ctrl+S）でファイルに書かれるようにする。
+    /// </summary>
+    internal void MarkUnsaved()
+    {
+        Edited();
+    }
+
+    /// <summary>
+    /// 中身を複製した、別のパスの Profile（Inspector の Clone）。コンポーネントも、知らない項目も複製して持つ。
+    /// ファイルはまだ無いので、未保存の印が付く。
+    /// </summary>
+    internal VolumeProfileDocument CloneTo(string path)
+    {
+        var copy = new VolumeProfileDocument(Schema, path);
+        foreach (var component in _components)
+        {
+            copy._components.Add(component.Clone());
+        }
+        copy.Extras.AddRange(Extras);
+        copy.MarkUnsaved();
+        return copy;
+    }
+
     /// <summary>読み込み用。未保存の印を付けずに、末尾に足す。</summary>
     internal void AddLoaded(VolumeComponentData component)
     {

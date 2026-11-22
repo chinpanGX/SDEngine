@@ -78,7 +78,9 @@ public partial class MainWindow : Window
         // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
         var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
-        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser());
+        // Volume の Inspector（FR-INS-06）は、Profile の置き場（開いている Profile。保存の操作で書く未保存の一覧につなぐ）が要る。
+        var profiles = new VolumeProfileStore(schema, VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
+        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles);
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         testScene?.Apply(Scene, Selection, schema);
         panels.ViewModelProvider = type =>

@@ -70,6 +70,44 @@ public sealed class InspectorElements
         return _panel.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is not null;
     }
 
+    /// <summary>UI 自動化の ID の要素が、操作できる状態か（IsEnabled。Volume の、override のチェックが外れた行は false）。</summary>
+    public bool IsEnabled(string automationId)
+    {
+        return Find(automationId).IsEnabled;
+    }
+
+    /// <summary>UI 自動化の ID のチェックボックスが、チェックされているか。</summary>
+    public bool IsChecked(string automationId)
+    {
+        return Find(automationId).AsCheckBox().IsChecked == true;
+    }
+
+    /// <summary>UI 自動化の ID のチェックボックスを切り替える。</summary>
+    public void Toggle(string automationId)
+    {
+        Find(automationId).AsCheckBox().Toggle();
+        WaitUntilIdle();
+    }
+
+    /// <summary>UI 自動化の ID のボタンを押す。</summary>
+    public void Invoke(string automationId)
+    {
+        Find(automationId).AsButton().Invoke();
+        WaitUntilIdle();
+    }
+
+    private AutomationElement Find(string automationId)
+    {
+        return _panel.FindFirstDescendant(cf => cf.ByAutomationId(automationId))
+            ?? throw new InvalidOperationException($"Inspector に、UI 自動化の ID が {automationId} の要素が無い");
+    }
+
+    // 操作のあと、画面の更新（ViewModel の通知による再描画）が落ち着くまで、少し待つ。
+    private static void WaitUntilIdle()
+    {
+        Thread.Sleep(200);
+    }
+
     private List<string> Texts(Regex idPattern)
     {
         return [.. _panel.FindAllDescendants().Where(element => Matches(element, idPattern)).Select(element => element.Name)];
