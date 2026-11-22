@@ -3,7 +3,9 @@
 #include "RenderGraph/RenderGraph.h"
 
 #include "Core/Assert.h"
+#include "RenderGraph/RenderGraphCompiler.h"
 #include "RenderGraph/TransientResourcePool.h"
+#include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Texture.h"
 
 namespace SDEngine::RenderGraph
@@ -39,6 +41,8 @@ namespace SDEngine::RenderGraph
         record.desc = desc;
         record.is_imported = false;
         record.imported_texture = nullptr;
+        record.initial_state = RenderHardwareInterface::ResourceState::Common;
+        record.final_state = RenderHardwareInterface::ResourceState::Common;
         this->is_compiled = false;
         return TextureHandle{.index = this->resource_count++};
     }
@@ -48,7 +52,10 @@ namespace SDEngine::RenderGraph
         Check(desc.width > 0 && desc.height > 0, "取り込むリソースの大きさが 0");
         const TextureHandle handle =
             this->AddTransientResource(name, {.width = desc.width, .height = desc.height, .format = desc.format});
-        this->resources[handle.index].is_imported = true;
+        ResourceRecord& record = this->resources[handle.index];
+        record.is_imported = true;
+        record.initial_state = desc.initial_state;
+        record.final_state = desc.final_state;
         return handle;
     }
 
@@ -73,11 +80,10 @@ namespace SDEngine::RenderGraph
 
     const CompiledGraph& RenderGraph::Compile()
     {
-        this->compiled.pass_order.clear();
-        for (uint32_t pass_index = 0; pass_index < this->pass_count; ++pass_index)
-        {
-            this->compiled.pass_order.push_back(pass_index);
-        }
+        const std::span<const RenderPass> pass_span(this->passes.data(), this->pass_count);
+        const std::span<const ResourceRecord> resource_span(this->resources.data(), this->resource_count);
+        Detail::BuildExecutionOrder(pass_span, resource_span, this->compiled);
+        Detail::PlanBarriers(pass_span, resource_span, this->compiled);
         this->compiled.transient_descs.clear();
         this->compiled.transient_index_of_resource.clear();
         for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
@@ -116,6 +122,9 @@ namespace SDEngine::RenderGraph
                           record.imported_texture->GetHeight() == record.desc.height &&
                           record.imported_texture->GetFormat() == record.desc.format,
                       "取り込んだリソースの実物が、記述子と大きさか形式が違う");
+                Check(record.imported_texture->GetState() ==
+                          RenderHardwareInterface::ToD3D12State(record.initial_state),
+                      "取り込んだリソースの実物の今の状態が、記述子の initial_state と違う");
                 this->resolved_textures.push_back(record.imported_texture);
                 this->resolved_srv_indices.push_back(RenderGraphContext::NO_SRV_INDEX);
                 continue;
@@ -126,11 +135,30 @@ namespace SDEngine::RenderGraph
         }
 
         RenderGraphContext context(commands, *this);
-        for (const uint32_t pass_index : this->compiled.pass_order)
+        for (uint32_t position = 0; position < this->compiled.pass_order.size(); ++position)
         {
-            this->passes[pass_index].execute(context);
+            this->EmitBarriers(commands, this->compiled.pass_barrier_ranges[position]);
+            this->passes[this->compiled.pass_order[position]].execute(context);
         }
+        this->EmitBarriers(commands, this->compiled.final_barrier_range);
         return {};
+    }
+
+    void RenderGraph::EmitBarriers(RenderHardwareInterface::CommandList& commands, const BarrierRange& range)
+    {
+        if (range.count == 0)
+        {
+            return;
+        }
+        // 前の状態は実物が持つ（前のフレームの終わりの状態から始まるトランジェントのため）。計画の before は使わない。
+        this->transitions.clear();
+        for (uint32_t index = range.first; index < range.first + range.count; ++index)
+        {
+            const PlannedBarrier& barrier = this->compiled.barriers[index];
+            this->transitions.push_back(
+                {.texture = this->resolved_textures[barrier.resource.index], .after = barrier.after});
+        }
+        commands.ResourceBarriers(this->transitions);
     }
 
     void RenderGraph::Reset()
@@ -139,6 +167,10 @@ namespace SDEngine::RenderGraph
         this->resource_count = 0;
         this->is_compiled = false;
         this->compiled.pass_order.clear();
+        this->compiled.dependencies.clear();
+        this->compiled.barriers.clear();
+        this->compiled.pass_barrier_ranges.clear();
+        this->compiled.final_barrier_range = {};
         this->compiled.transient_descs.clear();
         this->compiled.transient_index_of_resource.clear();
         this->resolved_textures.clear();

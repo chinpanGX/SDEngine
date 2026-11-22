@@ -17,8 +17,10 @@ namespace SDEngine::RenderGraph
 
         // 名前は、使い回すリソースの枠の std::string に assign する（D-ENG-69。パスの名前と同じ理由）。
         [[nodiscard]] TextureHandle Create(std::string_view name, const TextureDesc& desc);
-        void Read(TextureHandle handle);
-        void Write(TextureHandle handle);
+        // access は使い方。バリアの状態を決める。既定は、Read がシェーダから読む、Write
+        // が描画先。深度、UAV、コピーは明示する。
+        void Read(TextureHandle handle, Access access = Access::ShaderRead);
+        void Write(TextureHandle handle, Access access = Access::RenderTarget);
         // false にすると、出力を持たないパス（読み戻しなど）をカリングしない（FR-RG-03）。
         void AllowPassCulling(bool allow) noexcept;
 

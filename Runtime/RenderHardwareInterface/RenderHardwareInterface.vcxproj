@@ -42,6 +42,8 @@
     <ClCompile Include="Device.cpp" />
     <ClCompile Include="ShaderCompiler.cpp" />
     <ClCompile Include="Format.cpp" />
+    <ClCompile Include="ResourceState.cpp" />
+    <ClInclude Include="ResourceState.h" />
     <ClCompile Include="Readback.cpp" />
     <ClCompile Include="SwapChain.cpp" />
     <ClCompile Include="Texture.cpp" />

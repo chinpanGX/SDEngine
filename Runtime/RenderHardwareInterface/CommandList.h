@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/ResourceState.h"
 
 struct ID3D12CommandAllocator;
 struct ID3D12GraphicsCommandList;
@@ -44,6 +45,10 @@ namespace SDEngine::RenderHardwareInterface
 
         // state は D3D12_RESOURCE_STATES。
         void Transition(Texture& texture, uint32_t state);
+        // 遷移の並びを、1 回の ResourceBarrier で出す。今の状態は各テクスチャが持つ。すでに after
+        // の状態のものは出さず、 出したものはテクスチャの状態を更新する。RenderGraph
+        // が、パスの前のバリアをまとめて出すために使う。
+        void ResourceBarriers(std::span<const ResourceTransition> transitions);
         // シェーダ（ピクセルとそれ以外）から読む状態へ遷移させる。
         // d3d12.h を出さずに、RenderPipeline から使えるようにする。
         void TransitionToShaderResource(Texture& texture);

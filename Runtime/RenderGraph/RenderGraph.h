@@ -2,6 +2,7 @@
 
 #include <concepts>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "RenderGraph/RenderGraphBuilder.h"
 #include "RenderGraph/RenderGraphContext.h"
 #include "RenderGraph/RenderGraphResources.h"
+#include "RenderHardwareInterface/ResourceState.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -31,8 +33,8 @@ namespace SDEngine::RenderGraph
     struct RenderPass
     {
         std::string name;
-        std::vector<TextureHandle> reads;
-        std::vector<TextureHandle> writes;
+        std::vector<ResourceUse> reads;
+        std::vector<ResourceUse> writes;
         std::vector<TextureHandle> creates;
         bool allow_culling = true;
         // カリング（FR-RG-03）の根。取り込んだリソースに書くパスと、AllowPassCulling(false) のパス。
@@ -47,6 +49,31 @@ namespace SDEngine::RenderGraph
         TextureDesc desc;
         bool is_imported = false;
         RenderHardwareInterface::Texture* imported_texture = nullptr;
+        // 取り込んだものだけ。ImportedTextureDesc と同じ。
+        RenderHardwareInterface::ResourceState initial_state = RenderHardwareInterface::ResourceState::Common;
+        RenderHardwareInterface::ResourceState final_state = RenderHardwareInterface::ResourceState::Common;
+    };
+
+    // pass は、depends_on のパス（登録の順で前）が書いたリソースを読む。
+    struct PassDependency
+    {
+        uint32_t pass = 0;
+        uint32_t depends_on = 0;
+    };
+
+    // リソースの状態の遷移の計画。before は計画のうえの前の状態で、Execute は実物の今の状態から出す。
+    struct PlannedBarrier
+    {
+        TextureHandle resource;
+        RenderHardwareInterface::ResourceState before = RenderHardwareInterface::ResourceState::Common;
+        RenderHardwareInterface::ResourceState after = RenderHardwareInterface::ResourceState::Common;
+    };
+
+    // CompiledGraph::barriers の中の、連続した範囲。
+    struct BarrierRange
+    {
+        uint32_t first = 0;
+        uint32_t count = 0;
     };
 
     // Compile() が作る実行の計画。CPU だけで作り、GPU のリソースは作らない。
@@ -54,12 +81,25 @@ namespace SDEngine::RenderGraph
     {
         static constexpr uint32_t NO_TRANSIENT = 0xFFFFFFFFu;
 
-        // 実行するパスの番号。最初は登録した順（FR-RG-02 で実行順を決める）。
+        // 実行するパスの番号。登録した順（並べ替えない）。
         std::vector<uint32_t> pass_order;
+        // パスの依存。各パスが読むリソースを最後に書いた、前のパス（カリング、バリア、Async Compute が使う）。
+        std::vector<PassDependency> dependencies;
+        // 遷移の計画。pass_order の位置ごとの範囲がパスの前の分、final_barrier_range が最後に取り込んだリソースを
+        // 最後の状態へ戻す分。
+        std::vector<PlannedBarrier> barriers;
+        std::vector<BarrierRange> pass_barrier_ranges;
+        BarrierRange final_barrier_range;
         // TransientResourcePool に用意させるリソースの記述子。並びはリソースの番号の順。
         std::vector<TextureDesc> transient_descs;
         // リソースの番号から transient_descs の添字を引く。取り込んだものは NO_TRANSIENT。
         std::vector<uint32_t> transient_index_of_resource;
+
+        // 計画を作る途中の作業場所（フレームごとに確保しないよう、容量を残す。D-ENG-37）。
+        std::vector<uint32_t> scratch_last_writer;
+        std::vector<RenderHardwareInterface::ResourceState> scratch_state;
+        std::vector<RenderHardwareInterface::ResourceState> scratch_pass_state;
+        std::vector<uint32_t> scratch_pass_stamp;
     };
 
     // 登録 → コンパイル → 実行（D-RG-01）。登録とコンパイルはデバイス無しで動く。
@@ -91,6 +131,7 @@ namespace SDEngine::RenderGraph
         // 実行の計画を作る。戻り値は、次の Reset か Compile まで有効。
         const CompiledGraph& Compile();
 
+        // 各パスの前に、そのパスのバリアをまとめて 1 回で出し、最後に取り込んだリソースを final_state へ戻す。
         // 結んでいない取り込みや、記述子と違う実物は、プログラムのバグとして Check で止める。
         // Compile のあとに呼ぶ。
         [[nodiscard]] Result<void> Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands);
@@ -111,6 +152,7 @@ namespace SDEngine::RenderGraph
         TextureHandle AddTransientResource(std::string_view name, const TextureDesc& desc);
         [[nodiscard]] bool IsValidHandle(TextureHandle handle) const noexcept;
         [[nodiscard]] bool IsImported(TextureHandle handle) const;
+        void EmitBarriers(RenderHardwareInterface::CommandList& commands, const BarrierRange& range);
 
         // 枠は壊さずに数だけ戻す（std::string の容量を、次のフレームで使うため）。
         std::vector<RenderPass> passes;
@@ -121,5 +163,6 @@ namespace SDEngine::RenderGraph
         bool is_compiled = false;
         std::vector<RenderHardwareInterface::Texture*> resolved_textures;
         std::vector<uint32_t> resolved_srv_indices;
+        std::vector<RenderHardwareInterface::ResourceTransition> transitions;
     };
 }

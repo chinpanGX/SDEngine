@@ -357,7 +357,6 @@ namespace SDEngine
                                                                        RenderGraph::TextureHandle target,
                                                                        const std::array<float, 4>& clear_color) {
                 Rhi::CommandList& list = context.GetCommandList();
-                list.TransitionToShaderResource(context.GetTexture(source));
                 // 作った直後のレンダーターゲットは、最初の操作がクリアでないと Debug Layer がエラーにする。
                 list.ClearRenderTarget(context.GetTexture(target), clear_color);
                 list.SetDescriptorHeaps(*heap_pointer);
@@ -374,8 +373,14 @@ namespace SDEngine
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 graph.Reset();
-                const RenderGraph::TextureHandle imported_output = graph.ImportTexture(
-                    "Output", {.width = TRIANGLE_SIZE, .height = TRIANGLE_SIZE, .format = Rhi::Format::Rgba8Unorm});
+                // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
+                const RenderGraph::TextureHandle imported_output =
+                    graph.ImportTexture("Output", {.width = TRIANGLE_SIZE,
+                                                   .height = TRIANGLE_SIZE,
+                                                   .format = Rhi::Format::Rgba8Unorm,
+                                                   .initial_state = frame == 0 ? Rhi::ResourceState::RenderTarget
+                                                                               : Rhi::ResourceState::CopySource,
+                                                   .final_state = Rhi::ResourceState::CopySource});
                 graph.SetImportedTexture(imported_output, **output);
                 // setup が作るハンドルは execute より後に決まるので、execute はローカルを参照でキャプチャする。
                 RenderGraph::TextureHandle a;

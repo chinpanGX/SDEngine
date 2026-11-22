@@ -50,9 +50,9 @@ TEST_CASE("AddPass calls setup immediately and records the declared reads, write
 
     CHECK(setup_calls == 1);
     CHECK(graph.GetPassCount() == 2);
-    CHECK(graph.GetPass(1).reads.front() == color);
+    CHECK(graph.GetPass(1).reads.front().handle == color);
     CHECK(graph.GetPass(0).name == "A");
-    CHECK(graph.GetPass(0).writes.front() == color);
+    CHECK(graph.GetPass(0).writes.front().handle == color);
     CHECK(graph.GetPass(0).creates.front() == color);
     CHECK(graph.GetResource(color).name == "Color");
     CHECK(graph.GetResource(color).desc.width == 64);

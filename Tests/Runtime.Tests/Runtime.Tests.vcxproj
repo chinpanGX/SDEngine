@@ -72,6 +72,9 @@
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
+    <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
+    <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
+    <ClCompile Include="RenderGraph\ExecutionOrderTests.cpp" />
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />

@@ -20,16 +20,16 @@ namespace SDEngine::RenderGraph
         return handle;
     }
 
-    void RenderGraphBuilder::Read(TextureHandle handle)
+    void RenderGraphBuilder::Read(TextureHandle handle, Access access)
     {
         Check(this->graph.IsValidHandle(handle), "グラフに無いリソースを読もうとした");
-        this->pass.reads.push_back(handle);
+        this->pass.reads.push_back({.handle = handle, .access = access});
     }
 
-    void RenderGraphBuilder::Write(TextureHandle handle)
+    void RenderGraphBuilder::Write(TextureHandle handle, Access access)
     {
         Check(this->graph.IsValidHandle(handle), "グラフに無いリソースに書こうとした");
-        this->pass.writes.push_back(handle);
+        this->pass.writes.push_back({.handle = handle, .access = access});
         // 取り込んだリソースに書くパスは出力を持つので、カリングの根にする。
         if (this->graph.IsImported(handle))
         {

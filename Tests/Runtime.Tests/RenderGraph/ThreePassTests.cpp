@@ -47,7 +47,6 @@ namespace
                         Rg::TextureHandle source, Rg::TextureHandle target, const std::array<float, 4>& clear_color)
     {
         Rhi::CommandList& commands = context.GetCommandList();
-        commands.TransitionToShaderResource(context.GetTexture(source));
         // 作った直後のレンダーターゲットは、最初の操作がクリアでないと Debug Layer がエラーにする。
         commands.ClearRenderTarget(context.GetTexture(target), clear_color);
         commands.SetDescriptorHeaps(heap);
@@ -146,7 +145,11 @@ TEST_CASE("three passes: draw, invert, copy to output")
         // setup が作るハンドルは、execute より後に決まる。execute は、Execute が終わるまで生きるローカルを
         // 参照でキャプチャして読む（登録の時点の値のコピーは、まだ無効なハンドル）。
         const Rg::TextureHandle imported_output = graph.ImportTexture(
-            "Output", {.width = IMAGE_SIZE, .height = IMAGE_SIZE, .format = Rhi::Format::Rgba8Unorm});
+            "Output", {.width = IMAGE_SIZE,
+                       .height = IMAGE_SIZE,
+                       .format = Rhi::Format::Rgba8Unorm,
+                       .initial_state = frame == 0 ? Rhi::ResourceState::RenderTarget : Rhi::ResourceState::CopySource,
+                       .final_state = Rhi::ResourceState::CopySource});
         graph.SetImportedTexture(imported_output, **output);
         Rg::TextureHandle a;
         Rg::TextureHandle b;

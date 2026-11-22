@@ -120,6 +120,44 @@ namespace SDEngine::RenderHardwareInterface
         texture.SetState(state);
     }
 
+    void CommandList::ResourceBarriers(std::span<const ResourceTransition> transitions)
+    {
+        // 1 回の呼び出しの数は少ない（パスが触るリソースの数）ので、固定の長さの置き場に詰める。
+        constexpr size_t MAX_BARRIERS = 32;
+        std::array<D3D12_RESOURCE_BARRIER, MAX_BARRIERS> barriers = {};
+        std::array<Texture*, MAX_BARRIERS> textures = {};
+        std::array<uint32_t, MAX_BARRIERS> states = {};
+        uint32_t count = 0;
+        for (const ResourceTransition& transition : transitions)
+        {
+            Check(transition.texture != nullptr, "遷移させるテクスチャが空");
+            const uint32_t after = ToD3D12State(transition.after);
+            if (transition.texture->GetState() == after)
+            {
+                continue;
+            }
+            Check(count < MAX_BARRIERS, "1 回に出すバリアの数が上限を超えた");
+            D3D12_RESOURCE_BARRIER& barrier = barriers[count];
+            barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            barrier.Transition.pResource = transition.texture->GetResource();
+            barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+            barrier.Transition.StateBefore = static_cast<D3D12_RESOURCE_STATES>(transition.texture->GetState());
+            barrier.Transition.StateAfter = static_cast<D3D12_RESOURCE_STATES>(after);
+            textures[count] = transition.texture;
+            states[count] = after;
+            ++count;
+        }
+        if (count == 0)
+        {
+            return;
+        }
+        this->list->ResourceBarrier(count, barriers.data());
+        for (uint32_t index = 0; index < count; ++index)
+        {
+            textures[index]->SetState(states[index]);
+        }
+    }
+
     void CommandList::TransitionToShaderResource(Texture& texture)
     {
         this->Transition(texture,
