@@ -1,7 +1,7 @@
 # C++ の整形。規約は docs/rules/coding-style.md
 BasedOnStyle: Microsoft
 Language: Cpp
-Standard: c++20
+Standard: Latest
 IndentWidth: 4
 ColumnLimit: 120
 PointerAlignment: Left
@@ -10,3 +10,5 @@ SortIncludes: Never
 # 名前空間の中もインデントする（C# と同じ見た目。土台のコードがそうなっている）
 NamespaceIndentation: All
 FixNamespaceComments: false
+# concepts の requires 節は独立した行に置く（D-ENG-29）
+RequiresClausePosition: OwnLine

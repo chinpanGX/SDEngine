@@ -1,6 +1,6 @@
 # SDEngine
 
-DX12 の C++20 ランタイム（`Runtime/`）と WPF の C# エディタ（`Editor/`）で作るゲームエンジン。文書は [docs/README.md](docs/README.md) から読む。
+DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Editor/`）で作るゲームエンジン。文書は [docs/README.md](docs/README.md) から読む。
 
 ## ライセンス
 

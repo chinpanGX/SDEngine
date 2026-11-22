@@ -31,10 +31,61 @@ C#（Editor）は `.editorconfig` に従う（[csharp-editor.md](csharp-editor.m
 
 - ヘッダは `.h`。ガードは `#pragma once`（include ガードは書かない）。`.cpp` の先頭は `#include "pch.h"`（[cpp-runtime.md](cpp-runtime.md)）。
 - `using namespace` は書かない。
-- **例外は使わない**。失敗は `HRESULT` か戻り値で返し、呼び出し側が必ず確認する。DX12 の API に合わせる。
-  - 例外でしかエラーを受けられない外部ライブラリ（rapidyaml。D-ENG-14）は、そのライブラリを呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す。例外を関数の外へ出さない。自分のコードでは `throw` を書かない。
+- **呼び出し側がすぐ対処する、起こりうる失敗は `SD::Result<T, E = HRESULT>` で返す**（`Core/Result.h`。D-ENG-20、D-ENG-33）。呼び出し側は必ず確認する。
+  - `SD::Result` は標準の `std::expected<T, E>` の別名。失敗は `return std::unexpected(hr);` で返す。確認し忘れは `[[nodiscard]]` の警告（C4834）で分かる。
+  - 値を返さないものは `Result<void>`。`bool` と出力引数で返さない。
+  - 失敗の理由は既定で `HRESULT`。詳しい理由が要るもの（シェーダのコンパイル、`.meta` の読み込みなど）だけ、専用の型を `E` に使う。
+  - 「見つからない」が正常な結果である検索は `std::optional<T>` で返す。
+- **深いところで続けられなくなり、その処理をまるごとやめる失敗は、例外を投げてよい**（D-ENG-24）。標準ライブラリが投げる例外もそのまま使ってよい。
+  - 例外は、次の境目で必ず捕まえ、ログを書いて報告する。握りつぶさない: アセットの読み込みの入口、エディタからのコマンドを処理する所、各スレッドの一番外側、`WndProc` と C や COM のコールバック、非同期のタスク。
+  - 毎フレームのループの中では投げない。
+  - `std::bad_alloc` は境目でも捕まえない。`std::set_terminate()` で登録した処理が、例外の内容をログに書いてから終える。
+  - rapidyaml の例外は、`.meta` を読む関数の中で捕まえて `Result` に変える（D-ENG-14）。
+- **アサートは `SD::Check` と `SD::Assert`**（`Core/Assert.h`。D-ENG-22）。プログラムのバグを見つけるために使い、起こりうる失敗には使わない（それは `Result` で返す）。
+  - `SD::Check(condition, message)` は Release でも確かめる。初期化や、破れたまま進むとデータが壊れる所など、軽くて大事なチェックに使う。
+  - `SD::Assert(condition, message)` は Debug だけで確かめる。重いチェック（ループで全要素を調べるなど）は `if constexpr (SD::IS_DEBUG)` で囲み、Release では評価しない。
+  - メッセージは固定の文字列にする（条件の式はログに残らないので、何が破れたかを書く）。
+  - 失敗したら、場所とメッセージに加えて、`std::stacktrace` の呼び出し履歴もログに書く（D-ENG-34）。`std::set_terminate()` の処理も同じ。
+  - 標準の `assert` とアサート用のマクロは使わない。コンパイル時に分かることは `static_assert` で確かめる。
+- **STL のコンテナを積極的に使う**（`std::vector`、`std::unordered_map` など。D-ENG-19）。自前のコンテナは、STL で足りない理由があるときだけ作り、理由をコメントに残す。
+  - メモリ確保の失敗（`std::bad_alloc`）は回復できないものとして捕まえない（プロセスを終える）。
+- **文字列は UTF-8 の `std::string` で持つ**（D-ENG-21）。exe は UTF-8 モードのマニフェストで動かし、`UNICODE` は定義しない。Win32 は A 版に UTF-8 をそのまま渡す。
+  - UTF-16 しか受けない API（DX12 の `SetName`、DXGI、DXC、DirectXTex など）を呼ぶ所でだけ、`Core` の `ToWide()` / `ToUtf8()` で変換する。`std::wstring` を持ち回らない。
+  - `u8"..."` のリテラルは使わない（C++20 以降は `char8_t` になり、`std::string` に入らない）。`/utf-8` を指定しているので、ふつうの `"..."` が UTF-8 になる。
+- **整数は、すべて幅を決めた型**（`int32_t`、`uint32_t`、`uint64_t` など。D-ENG-26）。`int` や `size_t` の変数は持たない。
+  - `size()` や `sizeof` が返す `size_t` は、受け取るときに `static_cast` で変換する。要素を順に回すだけなら範囲 for を使い、添字を持たない。
+- RTTI（`dynamic_cast`、`typeid`）は使ってよい（D-ENG-25）。
+- **スレッドと同期は標準ライブラリ**（`std::jthread`、`std::mutex`、`std::atomic`、`std::condition_variable`。D-ENG-27）。Win32 は、標準に無いこと（GPU のフェンスを待つイベント、`SetThreadDescription`、優先度）だけに使う。
+- **非同期処理は `SD::Task` と `co_await` で書く**（使い心地は UniTask に合わせる。D-ENG-28。仕様は [03_非同期処理](../仕様書/基盤/03_非同期処理.md)）。
+  - `co_await` のあとは元のスレッドに戻らない。ECS と RHI に触る前に `co_await SD::Async::SwitchToMainThread()` を書く。
+  - 待たずに走らせるときは `TaskVoid` を返して `.Forget()` を呼ぶ。`Task` を捨てない。
+  - `SD::SyncWait` はテストと起動時だけ。メインループの中では使わない。
+- **テンプレートの条件は concepts の `requires` 節で書く**（D-ENG-29）。`std::enable_if` は使わない。
+  - 公開ヘッダのテンプレートには必ず条件を付ける。`.cpp` の中だけで使うものは任意。
+  - 書き方は `requires` 節だけにする。`template <std::integral T>` と、`auto` で受ける省略形（`void F(std::integral auto value)`）は使わない。`requires` の行は `.clang-format` が独立させる。
+  - 自分で作る concept は PascalCase（`Awaitable`、`Component`）。標準にある concept（`std::integral`、`std::invocable`、`std::predicate` など）は作り直さない。
+- **文字列と並びの受け渡しは、次の書き方だけにする**（D-ENG-30）。
+
+  | 場面 | 書き方 | 使わない書き方 |
+  |---|---|---|
+  | 引数: 文字列を読むだけ | `std::string_view name` | `const std::string&`、`const char*`、`const std::string_view&` |
+  | 引数: 並びを読むだけ | `std::span<const T> items` | `const std::vector<T>&`、ポインタと要素数の 2 引数、`const std::span<T>` |
+  | 引数: 呼び出し側が用意したメモリに書く | `std::span<T> out` | `T*` と要素数、`std::vector<T>&` |
+  | 引数: 受け取って中に持つ | `std::string` / `std::vector<T>` を値で受け、`std::move` で入れる | `string_view` で受けてコピーする |
+  | 戻り値: 自分のメンバを見せる | `std::string_view` / `std::span<const T>` | `const std::string&`、`const std::vector<T>&` |
+  | 戻り値: 新しく作ったもの | `std::string` / `std::vector<T>` | `string_view`、`span`、出力引数 |
+
+  - `string_view` と `span` は値で渡し、メンバ変数にしない。見せた `string_view` / `span` が使えるのは、そのオブジェクトが生きていて中身を変えないあいだだけ。
+  - `std::span<T, N>` は使わない。渡すときはコンテナをそのまま渡し、`std::span(...)` と書くのは `subspan` などで切り出すときだけ。
+  - **コルーチン（`Task`、`TaskVoid` を返す関数）は例外**: 引数は持ち主になる型（`std::string`、`std::vector<T>`）を値で受け、`string_view`、`span`、参照では受けない。`Task<T>` の `T` にも使わない。指す先のデータが、コルーチンの再開より先に消えることがあるため。
+  - `\0` で終わる文字列しか受けない API（Win32 の A 版、C の関数）には、`std::string(name).c_str()` で渡す。先頭と末尾で受ける関数がある API（ImGui の `TextUnformatted` など）は、そちらを使って `std::string` を作らない。
+  - 文字列をキーにする `std::unordered_map` は `std::unordered_map<std::string, T, SD::StringHash, std::equal_to<>>` と書き、`string_view` のまま検索する（`SD::StringHash` は `Core` の透過的ハッシュ）。
+  - 「無い」を `nullptr` で表さない。空で足りるなら空の `string_view` / `span`、空と無いを区別するときは `std::optional` で包む。
+- **アルゴリズムは ranges 版を使う**（`std::ranges::sort(items)`、`std::ranges::find(items, target)`。D-ENG-31）。先頭と末尾を渡す版は、ranges 版が無いもの（`std::accumulate`、`std::reduce`、`std::iota` など `<numeric>` の関数）だけに使う。
+  - メンバの値で比べたり探したりするときは射影を使う（`std::ranges::sort(lights, {}, &Light::intensity)`）。比べ方そのものを変えるときだけ、比べる関数を書く。
+  - views（`std::views::filter`、`std::views::transform` など）は使わない。絞り込みは `for` と `if`、`map` は構造化束縛（`for (const auto& [key, value] : map)`）で書く。
 - リソースは RAII で管理する。COM は `ComPtr`、所有するヒープは `std::unique_ptr`（共有が要るときだけ `shared_ptr`）。`delete` を書かない。
-- 参照を優先し、`const` を既定にする。C スタイルのキャストは使わない（`static_cast` など）。
+- ポインタより参照を優先し、`const` を既定にする。C スタイルのキャストは使わない（`static_cast` など）。
 - 派生クラスの仮想関数には `override` を付け、`virtual` は書かない。
 
 ## 整形

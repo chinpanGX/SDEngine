@@ -44,14 +44,18 @@ msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:Restore
 call :record "L0 restore: C++ NuGet packages"
 
 rem ---- L0 build ----
+rem The C++ build time is written next to the result, to notice when builds get slower (D-ENG-36).
+rem It is an incremental build unless Build\ was deleted first.
 >> "%LOG%" echo ===== L0 C++ build: Runtime.Tests =====
+call :stamp
 msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
-call :record "L0 C++ build: Runtime.Tests and its libraries"
+call :record "L0 C++ build: Runtime.Tests and its libraries" timed
 if "!RC!"=="0" set "CPP_BUILD_OK=1"
 
 >> "%LOG%" echo ===== L0 C++ build: Runtime.exe =====
+call :stamp
 msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=x64 -m -v:m -nologo >> "%LOG%" 2>&1
-call :record "L0 C++ build: Runtime.exe"
+call :record "L0 C++ build: Runtime.exe" timed
 
 >> "%LOG%" echo ===== L0 C# build: Editor.Tests =====
 dotnet build "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
@@ -103,12 +107,22 @@ type "%OUT%"
 popd
 exit /b 2
 
+:stamp
+set "START="
+for /f "usebackq delims=" %%t in (`powershell -NoProfile -Command "(Get-Date).ToString('o')"`) do set "START=%%t"
+exit /b 0
+
 :record
 set "RC=%ERRORLEVEL%"
+set "ELAPSED="
+if not "%~2"=="timed" goto :recordresult
+if not defined START goto :recordresult
+for /f "usebackq delims=" %%s in (`powershell -NoProfile -Command "'{0:N1} s' -f ((Get-Date) - [datetime]::Parse('%START%')).TotalSeconds"`) do set "ELAPSED= - build time %%s"
+:recordresult
 if "%RC%"=="0" goto :recordpass
->> "%OUT%" echo [FAIL] %~1 - exit code %RC%
+>> "%OUT%" echo [FAIL] %~1 - exit code %RC%%ELAPSED%
 set "FAILED=1"
 exit /b 0
 :recordpass
->> "%OUT%" echo [PASS] %~1
+>> "%OUT%" echo [PASS] %~1%ELAPSED%
 exit /b 0

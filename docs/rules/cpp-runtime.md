@@ -11,6 +11,9 @@ paths:
 - 依存は `Core <- RHI <- RenderGraph <- RenderPipeline`、`Core <- Asset <- Scene`、`RenderPipeline -> Asset`。上向きの参照を作らない。**RenderPipeline は Scene を参照しない**（Runtime.exe がつなぐ）。
 - include は `Runtime/` からの相対で書く（`#include "Core/Core.h"`）。外部ライブラリは `<>`。
 - 各ライブラリは `pch.h`（プリコンパイルヘッダ）を持つ。`.cpp` の先頭で `#include "pch.h"`。
+  - **`pch.h` には、重くて変わらないヘッダ（`windows.h`、DirectX 12、STL、外部ライブラリ）を入れる。** 自分のヘッダはよく変わるので入れない（D-ENG-35）。
+  - `import std;` は使わない（外部ライブラリが中で STL を読むので速くならず、`#include` との順番でエラーになる。D-ENG-35）。モジュールも今は使わない（D-ENG-36）。
 - `d3d12.h` を include するヘッダは RHI の内側に閉じ込める。公開ヘッダは前方宣言を使う。
-- 設定は `Cpp.Common.props`。C++20、`/W4`、`/utf-8`。ライブラリを足したら `SDEngine.slnx` に追加する。
+- **ビルドの速さを重視する**（D-ENG-35）。公開ヘッダは前方宣言を基本にし、重い実装は `.cpp` に置き、使わない `#include` を書かない。C++ のビルドの時間は `Build/test-results.txt` の結果の行に出る（D-ENG-36）。
+- 設定は `Cpp.Common.props`。C++23（D-ENG-32）、`/W4`、`/utf-8`。ライブラリを足したら `SDEngine.slnx` に追加する。
 - 命名、エラー処理、整形などのコーディング規約は [coding-style.md](coding-style.md)。
