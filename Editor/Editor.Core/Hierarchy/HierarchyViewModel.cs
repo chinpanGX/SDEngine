@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Hierarchy;
 
@@ -25,12 +26,14 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     private HierarchySearchQuery _query = new("");
     private EntityId? _anchor;
 
-    public HierarchyViewModel(SceneDocument document, SelectionService selection)
+    /// <param name="undo">ドラッグ＆ドロップ（FR-HIE-02）の Undo 先。渡さないときは、ドロップできない（<see cref="Drop"/> が null）。</param>
+    public HierarchyViewModel(SceneDocument document, SelectionService selection, UndoStack? undo = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(selection);
         _document = document;
         _selection = selection;
+        Drop = undo is null ? null : new HierarchyDrop(document, undo);
         _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true);
         VisibleRows = new ReadOnlyObservableCollection<HierarchyRowViewModel>(_visible);
 
@@ -39,6 +42,9 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         _document.MetadataChanged += OnMetadataChanged;
         _selection.Changed += OnSelectionChanged;
     }
+
+    /// <summary>行のドラッグ＆ドロップ（FR-HIE-02）。Undo の履歴を渡さなかったときは null。</summary>
+    public HierarchyDrop? Drop { get; }
 
     /// <summary>見えている行を、上から順に平らに並べたもの。先頭はシーンの行。展開した親の子だけが入る（検索中は、当てはまる行だけ）。</summary>
     public ReadOnlyObservableCollection<HierarchyRowViewModel> VisibleRows { get; }
@@ -64,6 +70,9 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
 
     /// <summary>主の選択の行。選んでいない、または検索で見えていない行でも、エンティティがあれば返す。</summary>
     public HierarchyRowViewModel? PrimaryRow => CurrentRow();
+
+    /// <summary>いま選んでいるエンティティ（選んだ順）。ドラッグ＆ドロップ（FR-HIE-02）が、動かすものを決めるのに読む。</summary>
+    public IReadOnlyList<EntityId> SelectedIds => _selection.Selected;
 
     /// <summary>行を探す。無ければ null（シーンの行は探せない）。</summary>
     public HierarchyRowViewModel? FindRow(EntityId id)

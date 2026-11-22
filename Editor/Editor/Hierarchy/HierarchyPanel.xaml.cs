@@ -16,10 +16,24 @@ namespace SDEngine.Editor.Hierarchy;
 /// 選択は ViewModel だけが持つので、マウスとキーボードの操作は ListBox に任せず、ここで ViewModel の呼び出しにする。
 /// キー: 上下（Shift で範囲）、Home、End、右矢印で開く／最初の子へ、左矢印で閉じる／親へ、Alt+右矢印／Alt+左矢印で、選んだ行
 /// （選んでいなければシーンのすべて）の子孫をまとめて開く／閉じる、Ctrl+A で見えている行をすべて選ぶ。
+/// 行のドラッグ＆ドロップ（FR-HIE-02）: 選んだ行（選んでいない行から始めたときは、その行だけ）を <see cref="HierarchyDrop"/> で動かす。
+/// 落とす位置は、行の中の高さで、上の 4 分の 1 が行の上、下の 4 分の 1 が行の下、あいだが行の中。落とせない所は禁止のカーソル。
 /// </summary>
 [EditorPanelView(typeof(HierarchyPanelViewModel))]
 public partial class HierarchyPanel : UserControl
 {
+    private const string DragFormat = "SDEngine.HierarchyEntities";
+    private const double EdgeFraction = 0.25;
+    private const double AutoScrollMargin = 24;
+
+    private Point _dragOrigin;
+    private HierarchyRowViewModel? _dragRow;
+    private HierarchyRowViewModel? _pendingClickRow;
+    private IReadOnlyList<EntityId> _dragSources = [];
+    private DropIndicatorAdorner? _indicator;
+    private AdornerLayer? _indicatorLayer;
+    private DropPosition _indicatorPosition;
+
     public HierarchyPanel()
     {
         InitializeComponent();
@@ -64,16 +78,178 @@ public partial class HierarchyPanel : UserControl
         {
             modifiers |= ClickModifiers.Shift;
         }
+        _dragRow = null;
+        _pendingClickRow = null;
         if (row.IsSceneRow)
         {
             hierarchy.ClearSelection();
         }
         else
         {
-            hierarchy.Click(row.Id, modifiers);
+            _dragRow = row;
+            _dragOrigin = e.GetPosition(RowList);
+            if (modifiers == ClickModifiers.None && row.IsSelected && hierarchy.SelectedIds.Count > 1)
+            {
+                // 複数を選んだままドラッグできるよう、その行だけの選択への切り替えは、ドラッグにならずに離したときまで待つ。
+                _pendingClickRow = row;
+            }
+            else
+            {
+                hierarchy.Click(row.Id, modifiers);
+            }
         }
         item.Focus();
         e.Handled = true;
+    }
+
+    private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_pendingClickRow is { } row && Hierarchy is { } hierarchy)
+        {
+            hierarchy.Click(row.Id, ClickModifiers.None);
+        }
+        _dragRow = null;
+        _pendingClickRow = null;
+    }
+
+    // ---- ドラッグ＆ドロップ（FR-HIE-02） ----
+
+    private void OnPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _dragRow is not { } row || Hierarchy is not { Drop: not null } hierarchy)
+        {
+            return;
+        }
+        var moved = e.GetPosition(RowList) - _dragOrigin;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        _dragRow = null;
+        _pendingClickRow = null;
+        _dragSources = row.IsSelected ? [.. hierarchy.SelectedIds] : [row.Id];
+        try
+        {
+            DragDrop.DoDragDrop(RowList, new DataObject(DragFormat, "entities"), DragDropEffects.Move);
+        }
+        finally
+        {
+            _dragSources = [];
+            ClearDropIndicator();
+        }
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        if (Hierarchy is not { Drop: { } drop } || _dragSources.Count == 0 || !e.Data.GetDataPresent(DragFormat))
+        {
+            return;
+        }
+
+        ScrollNearEdge(e);
+        var (target, position, item) = ResolveDrop(e);
+        if (drop.CanDrop(_dragSources, target, position))
+        {
+            e.Effects = DragDropEffects.Move;
+            ShowDropIndicator(item, position);
+        }
+        else
+        {
+            ClearDropIndicator();
+        }
+    }
+
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        ClearDropIndicator();
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        ClearDropIndicator();
+        if (Hierarchy is not { Drop: { } drop } || _dragSources.Count == 0 || !e.Data.GetDataPresent(DragFormat))
+        {
+            return;
+        }
+        var (target, position, _) = ResolveDrop(e);
+        drop.Drop(_dragSources, target, position);
+    }
+
+    // マウスの下の行と、行の中の高さ（上の 4 分の 1 が「上」、下の 4 分の 1 が「下」、あいだが「中」）から、落とす位置を決める。
+    // シーンの行と、行の無い所は、根の最後（行の中の高さは見ない）。
+    private (EntityId? Target, DropPosition Position, ListBoxItem? Item) ResolveDrop(DragEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source
+            || FindAncestor<ListBoxItem>(source) is not { DataContext: HierarchyRowViewModel row } item)
+        {
+            return (null, DropPosition.Root, null);
+        }
+        if (row.IsSceneRow)
+        {
+            return (null, DropPosition.Root, item);
+        }
+
+        var height = item.ActualHeight;
+        var y = e.GetPosition(item).Y;
+        var position = y < height * EdgeFraction ? DropPosition.Above
+            : y > height * (1 - EdgeFraction) ? DropPosition.Below
+            : DropPosition.Inside;
+        return (row.Id, position, item);
+    }
+
+    // 仮想化した一覧の端の近くでは、ドラッグ中に 1 行ずつ巻き取る（DragOver は、マウスが止まっていても繰り返し来る）。
+    private void ScrollNearEdge(DragEventArgs e)
+    {
+        var y = e.GetPosition(RowList).Y;
+        if (FindDescendant<ScrollViewer>(RowList) is not { } scrollViewer)
+        {
+            return;
+        }
+        if (y < AutoScrollMargin)
+        {
+            scrollViewer.LineUp();
+        }
+        else if (y > RowList.ActualHeight - AutoScrollMargin)
+        {
+            scrollViewer.LineDown();
+        }
+    }
+
+    private void ShowDropIndicator(ListBoxItem? item, DropPosition position)
+    {
+        if (item is null)
+        {
+            ClearDropIndicator();
+            return;
+        }
+        if (_indicator is not null && ReferenceEquals(_indicator.AdornedElement, item) && _indicatorPosition == position)
+        {
+            return;
+        }
+        ClearDropIndicator();
+        if (AdornerLayer.GetAdornerLayer(item) is not { } layer || TryFindResource("TextColorBrush") is not Brush brush)
+        {
+            return;
+        }
+        _indicator = new DropIndicatorAdorner(item, position == DropPosition.Root ? DropPosition.Inside : position, brush);
+        _indicatorLayer = layer;
+        _indicatorPosition = position;
+        layer.Add(_indicator);
+    }
+
+    private void ClearDropIndicator()
+    {
+        if (_indicator is not null)
+        {
+            _indicatorLayer?.Remove(_indicator);
+        }
+        _indicator = null;
+        _indicatorLayer = null;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -155,12 +331,62 @@ public partial class HierarchyPanel : UserControl
         return null;
     }
 
+    private static T? FindDescendant<T>(DependencyObject start)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(start); index++)
+        {
+            var child = VisualTreeHelper.GetChild(start, index);
+            if (child is T match)
+            {
+                return match;
+            }
+            if (FindDescendant<T>(child) is { } found)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
     // テキストの Run のように Visual でないものは、論理の木をたどる。
     private static DependencyObject? ParentOf(DependencyObject element)
     {
         return element is Visual or System.Windows.Media.Media3D.Visual3D
             ? VisualTreeHelper.GetParent(element)
             : LogicalTreeHelper.GetParent(element);
+    }
+}
+
+/// <summary>落とす位置の印（行の上か下の線、行の中の枠）。行の入れ物に重ねて描く。色はテーマの文字色。</summary>
+internal sealed class DropIndicatorAdorner : Adorner
+{
+    private readonly DropPosition _position;
+    private readonly Pen _pen;
+
+    public DropIndicatorAdorner(UIElement element, DropPosition position, Brush brush)
+        : base(element)
+    {
+        IsHitTestVisible = false;
+        _position = position;
+        _pen = new Pen(brush, 2);
+    }
+
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        var size = AdornedElement.RenderSize;
+        switch (_position)
+        {
+            case DropPosition.Above:
+                drawingContext.DrawLine(_pen, new Point(0, 1), new Point(size.Width, 1));
+                break;
+            case DropPosition.Below:
+                drawingContext.DrawLine(_pen, new Point(0, size.Height - 1), new Point(size.Width, size.Height - 1));
+                break;
+            default:
+                drawingContext.DrawRectangle(null, _pen, new Rect(1, 1, Math.Max(0, size.Width - 2), Math.Max(0, size.Height - 2)));
+                break;
+        }
     }
 }
 

@@ -85,8 +85,8 @@ public partial class MainWindow : Window
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser());
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         testScene?.Apply(Scene, Selection, schema);
-        // Hierarchy（FR-HIE-01）: シーンと選択につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
-        _hierarchy = new HierarchyViewModel(Scene, Selection);
+        // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
+        _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();

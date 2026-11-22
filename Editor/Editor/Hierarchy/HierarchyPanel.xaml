@@ -10,7 +10,7 @@
     <!-- Hierarchy（FR-HIE-01）。上の行: 作成メニューの場所（FR-HIE-03 が足す）と検索欄（名前の部分一致だけの最小の形。FR-HIE-06 が広げる）。
          下: 見えている行だけを平らに並べた ListBox（VirtualizingStackPanel の Recycling で仮想化する）。字下げは Depth。
          選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの ListBoxItem のスタイルを土台にする）。
-         マウスとキーボードは code-behind が ViewModel に渡す。
+         マウスとキーボードは code-behind が ViewModel に渡す。行のドラッグ＆ドロップ（FR-HIE-02）も code-behind（落とす位置は上・中・下の 3 つ）。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <UserControl.Resources>
         <local:DepthIndentConverter x:Key="DepthIndent" />
@@ -39,7 +39,9 @@
                  Background="{DynamicResource InputBackgroundBrush}"
                  VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
                  ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 PreviewMouseLeftButtonDown="OnPreviewMouseLeftButtonDown" PreviewKeyDown="OnPreviewKeyDown"
+                 PreviewMouseLeftButtonDown="OnPreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="OnPreviewMouseLeftButtonUp"
+                 PreviewMouseMove="OnPreviewMouseMove" PreviewKeyDown="OnPreviewKeyDown"
+                 AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop"
                  AutomationProperties.AutomationId="HierarchyList">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>

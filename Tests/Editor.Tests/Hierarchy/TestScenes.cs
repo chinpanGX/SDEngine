@@ -55,6 +55,18 @@ internal static class TestScenes
         document.SetFields(id, EntityInfoView.TypeName, [("name", System.Text.Json.Nodes.JsonValue.Create(name))]);
     }
 
+    /// <summary>エンティティの子の ID（兄弟の順）。</summary>
+    public static IReadOnlyList<EntityId> Children(this SceneDocument document, EntityId id)
+    {
+        return document.Find(id)!.Children;
+    }
+
+    /// <summary>エンティティの親の ID。根なら null。</summary>
+    public static EntityId? Parent(this SceneDocument document, EntityId id)
+    {
+        return document.Find(id)!.Parent;
+    }
+
     /// <summary>シーンの並びで、最後のエンティティ。</summary>
     public static EntityId LastEntity(this SceneDocument document)
     {

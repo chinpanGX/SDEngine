@@ -15,6 +15,8 @@ public sealed class SceneDocument
     private readonly List<EntityId> _roots = [];
 
     private string? _filePath;
+    private int _groupDepth;
+    private List<SceneChange>? _pending;
 
     public event EventHandler<SceneChangedEventArgs>? Changed;
 
@@ -46,6 +48,17 @@ public sealed class SceneDocument
     public bool IsDirty { get; private set; }
 
     public IReadOnlyList<EntityId> Roots => _roots;
+
+    /// <summary>
+    /// 閉じる（Dispose）まで、変更の通知（<see cref="Changed"/>）を溜めて、閉じるときに 1 回にまとめて出す（変化の並びはそのまま）。
+    /// 親子と Transform の変更を、ランタイムへ 1 つの <c>Batch</c>（Undo 1 回の単位）で送るために使う。入れ子にでき、いちばん外が閉じたときに出す。
+    /// <see cref="IsDirty"/> は、変更した時点で変わる。変化が無ければ通知は出さない。
+    /// </summary>
+    public IDisposable BeginChangeGroup()
+    {
+        _groupDepth++;
+        return new ChangeGroup(this);
+    }
 
     public int EntityCount => _entities.Count;
 
@@ -313,6 +326,40 @@ public sealed class SceneDocument
     private void Raise(params SceneChange[] changes)
     {
         IsDirty = true;
+        if (_groupDepth > 0)
+        {
+            (_pending ??= []).AddRange(changes);
+            return;
+        }
         Changed?.Invoke(this, new SceneChangedEventArgs(changes));
+    }
+
+    private void EndChangeGroup()
+    {
+        if (--_groupDepth > 0)
+        {
+            return;
+        }
+        var pending = _pending;
+        _pending = null;
+        if (pending is { Count: > 0 })
+        {
+            Changed?.Invoke(this, new SceneChangedEventArgs(pending));
+        }
+    }
+
+    private sealed class ChangeGroup(SceneDocument document) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            document.EndChangeGroup();
+        }
     }
 }
