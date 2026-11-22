@@ -7,7 +7,7 @@
 | 位置づけ | 作業の順序とルール。検証の中身は [40_検証](仕様書/品質/40_検証.md)、環境は [開発環境.md](開発環境.md) |
 | 優先順位 | 実装の根拠は仕様書（`docs/仕様書/`）。決定は決定記録（`1次情報/決定記録.md`）> 草案 03。草案どうしが食い違うときは 03 > 06 > 01 > 02 > 00（U-06）。草案は変更しない（D-DOC-04）。このファイルは作業の進め方についてだけ従う |
 | 状態の見方 | **確定** = 合意済み。**案** = 提案の段階で、まだ合意していない |
-| 変更履歴 | v0.1: 初版。v0.2: 別セッションのチェック（指摘 16 件）を受けて、役割とモデルの割り当て、golden の承認、禁止事項、取り込み条件を追加。v0.3: マイルストーンをなくし、1 つのプロンプトで実装計画の最後まで進める形にした（03 の D-PH-08、D-PH-09）。2026-11-21: 優先順位、L0 の基準、許容値の置き場を、決まった内容（40_検証）に合わせた。2026-11-22: 作業するブランチを main に固定した（D-ENV-11）。2026-11-22: 実装とコードレビューを Codex に任せ（D-PH-21）、実装は実装専用の worktree とまとまりごとのブランチで行って main にマージする形にした（D-ENV-12） |
+| 変更履歴 | v0.1: 初版。v0.2: 別セッションのチェック（指摘 16 件）を受けて、役割とモデルの割り当て、golden の承認、禁止事項、取り込み条件を追加。v0.3: マイルストーンをなくし、1 つのプロンプトで実装計画の最後まで進める形にした（03 の D-PH-08、D-PH-09）。2026-11-21: 優先順位、L0 の基準、許容値の置き場を、決まった内容（40_検証）に合わせた。2026-11-22: 作業するブランチを main に固定した（D-ENV-11）。2026-11-22: 実装とコードレビューを Codex に任せ（D-PH-21）、実装は実装専用の worktree とまとまりごとのブランチで行って main にマージする形にした（D-ENV-12）。2026-11-22: 先のまとまりを並行して進める 2 つ目の worktree を置いた（D-ENV-15） |
 
 ## 1. 基本方針（確定）
 
@@ -69,7 +69,7 @@
 - 進める役だけが行うこと: 次の要件を選ぶ、決定と未確定事項の判断、仕様書と決定記録の書き換え、動作検証のサブエージェントを起こす、コミットとマージ。
 - Codex は `AGENTS.md` を入口にして `docs/rules/` を読む。ルールは `docs/rules/` にだけ書き、`AGENTS.md` には役割と読む場所だけを書く。
 - Codex は、実装専用の worktree を作業の場所にして（`-C C:\Work\SDEngine-impl`）、サンドボックスなし（`--dangerously-bypass-approvals-and-sandbox`）で動かす。サンドボックスの中では、別ユーザーで動くため NuGet と MSBuild がアクセスを拒否され、ビルドが通らない（D-PH-21）。
-- **Codex には `Tools/codex.ps1` で頼む**（文章を毎回書かない）。1 回に 1 要件。頼む文面の型は `Tools/codex/`（`impl.md`、`fix.md`、`review.md`、`docs.md`）で、変えるときはその型を書き換える。報告は `Build/codex/` に書かれ、スクリプトはそれだけを出す。進める役は Codex の作業のログを読まない。
+- **Codex には `Tools/codex.ps1` で頼む**（文章を毎回書かない）。1 回に 1 要件（worktree ごと。2 つ目の worktree は `-WorkTree C:\Work\SDEngine-impl2`。D-ENV-15）。頼む文面の型は `Tools/codex/`（`impl.md`、`fix.md`、`review.md`、`docs.md`）で、変えるときはその型を書き換える。報告は `Build/codex/` に書かれ、スクリプトはそれだけを出す。進める役は Codex の作業のログを読まない。
   - 実装: `pwsh -NoProfile -File Tools/codex.ps1 impl -Id <要件 ID>`
   - 失敗を直すだけ（新しい機能は作らない）: `pwsh -NoProfile -File Tools/codex.ps1 fix -Id <関係する要件 ID> -Note <失敗の一覧と、docs で決まっている直し方>`
   - レビュー: `pwsh -NoProfile -File Tools/codex.ps1 review -Id <要件 ID> -Base HEAD -Verify <検証の結果のファイルか 1 行>`（コミット前の、その要件の変更を見る。まとまりをまとめて見るときは `-Base main`）
@@ -105,7 +105,7 @@
 | 項目 | 内容 | 状態 |
 |---|---|---|
 | 作業するブランチ | **実装は、実装計画のまとまり（1 ファイル）ごとのブランチ `impl/<ファイルの番号>` で行う。** docs の作業（決定、仕様書、実装計画）は `main` で直接行う（D-ENV-12。D-ENV-11 を置き換え） | 確定 |
-| 作業する場所 | 実装専用の worktree を 1 つ、`C:\Work\SDEngine-impl` に置いて使い回す（`Build/` の差分ビルドを保つため）。無ければ `git worktree add C:\Work\SDEngine-impl -b impl/<番号> main` で作る。docs の作業は元のフォルダ（`C:\Work\SDEngine`）で行う | 確定 |
+| 作業する場所 | 実装専用の worktree を `C:\Work\SDEngine-impl` に置いて使い回す（`Build/` の差分ビルドを保つため）。先のまとまりを並行して進める 2 つ目の worktree を `C:\Work\SDEngine-impl2` に置く。それぞれが自分の `Build/` を持ち、Codex は worktree ごとに 1 つ、同時に最大 2 つ動かす。2 つ目では、先に要るものがまだ `main` に入っていない要件を、入るまで飛ばす（D-ENV-15）。無ければ `git worktree add C:\Work\SDEngine-impl -b impl/<番号> main` で作る。docs の作業は元のフォルダ（`C:\Work\SDEngine`）で行う | 確定 |
 | マージ | まとまりが終わったら、worktree で `Tests/RunTests.bat` を通してから、元のフォルダで `git merge --no-ff impl/<番号>` する。マージしたブランチは消す | 確定 |
 | 新しいリポジトリの既定名 | `init.defaultBranch = main`（PC 全体の git 設定） | 確定（設定済み） |
 | 完了の根拠 | worktree で `Tests/RunTests.bat` を通した結果 | 確定 |
