@@ -139,7 +139,11 @@ public partial class MainWindow : Window
         var assetCatalog = repositoryRoot is not null && database is not null
             ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
             : null;
-        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog);
+        // Material の Inspector（FR-INS-08）: 開いている Material の置き場（未保存の一覧につなぐ）と、アセットの選択（Project の .mat のダブルクリックと --select-asset が入れる）。
+        var materials = new MaterialStore(repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
+        var assetSelection = new AssetSelectionService();
+        _inspector = new InspectorViewModel(
+            Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection);
         // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
         RuntimeRequiredGuard? runtimeGuard = null;
@@ -179,6 +183,8 @@ public partial class MainWindow : Window
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
         testScene?.Apply(Scene, Selection, schema, database);
+        // --select-asset（FR-INS-08）。シーンの選択のあとに入れる（アセットの選択が、エンティティの選択を外す）。
+        testScene?.ApplyAssetSelection(assetSelection);
         // シーンの保存と読み込み（FR-EDT-09）: File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
         // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
         var serializer = new SceneSerializer(schema);
@@ -215,6 +221,7 @@ public partial class MainWindow : Window
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
+        project.AssetSelection = assetSelection;
         // ファイル監視とホットリロード（FR-PRJ-03）: Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
         new AssetReloadedHandler().Attach(_events);
@@ -224,6 +231,7 @@ public partial class MainWindow : Window
             _assetSource = source;
             _assetWatcher = new AssetWatcher(database, source);
             profiles.FileWritten += _assetWatcher.Ledger.Record;
+            materials.FileWritten += _assetWatcher.Ledger.Record;
             saveService.FileWritten += _assetWatcher.Ledger.Record;
             _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
             _documentReloader = new DocumentReloader(
