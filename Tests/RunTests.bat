@@ -107,7 +107,8 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
-"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix --test-case-exclude="white furnace*" >> "%LOG%" 2>&1
+rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix --test-case-exclude="white furnace*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
 rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
