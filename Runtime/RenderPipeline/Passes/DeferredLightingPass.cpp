@@ -9,6 +9,7 @@
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -51,7 +52,10 @@ namespace SDEngine::RenderPipeline
                     context.GetSrvIndex(d.targets.gbuffer[2]),
                     context.GetSrvIndex(d.targets.gbuffer[3]),
                     depth.GetSrvIndex(),
-                    depth.GetStencilSrvIndex()};
+                    depth.GetStencilSrvIndex(),
+                    d.cluster_culler->GetSrvIndex(),
+                    d.cluster_constants_offset,
+                    d.punctual_lights_offset};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

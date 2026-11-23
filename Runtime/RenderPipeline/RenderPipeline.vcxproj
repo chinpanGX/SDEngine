@@ -75,6 +75,10 @@
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
     <ClCompile Include="Passes\TonemapPass.cpp" />
     <ClCompile Include="Exposure.cpp" />
+    <ClCompile Include="ClusterGrid.cpp" />
+    <ClCompile Include="PunctualLights.cpp" />
+    <ClCompile Include="Passes\ClusteredLightCullingPass.cpp" />
+    <ClCompile Include="Passes\TransparentPass.cpp" />
     <ClInclude Include="DeferredRenderer.h" />
     <ClInclude Include="FrameConstants.h" />
     <ClInclude Include="GBuffer.h" />
@@ -88,6 +92,11 @@
     <ClInclude Include="Passes\DeferredLightingPass.h" />
     <ClInclude Include="Passes\TonemapPass.h" />
     <ClInclude Include="Exposure.h" />
+    <ClInclude Include="ClusterGrid.h" />
+    <ClInclude Include="PunctualLights.h" />
+    <ClInclude Include="LightingStats.h" />
+    <ClInclude Include="Passes\ClusteredLightCullingPass.h" />
+    <ClInclude Include="Passes\TransparentPass.h" />
     <ClCompile Include="RenderScene.cpp" />
     <ClInclude Include="RenderScene.h" />
     <ClInclude Include="Camera.h" />

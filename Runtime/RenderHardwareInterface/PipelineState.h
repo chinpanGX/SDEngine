@@ -46,6 +46,9 @@ namespace SDEngine::RenderHardwareInterface
         bool depth_write = true;
         // true なら、出力をアルファでブレンドする（色は src * a + dst * (1 - a)。描く先のアルファは変えない）。
         bool alpha_blend = false;
+        // true なら、Premultiplied Alpha でブレンドする（色は src + dst * (1 - a)。src は a
+        // を掛けて出力する。D-RND-04）。 alpha_blend と同時には使わない。描く先のアルファは変えない。
+        bool premultiplied_alpha = false;
     };
 
     class GraphicsPipelineState

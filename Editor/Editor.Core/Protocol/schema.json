@@ -1,5 +1,5 @@
 {
-  "schemaHash": "8ca1bf972bf4981c",
+  "schemaHash": "ff8838c924e2cb9b",
   "builtinAssets": {
     "assets": [
       {
@@ -157,6 +157,51 @@
           "ftype": "enum",
           "meta": {},
           "name": "type"
+        },
+        {
+          "default": 10.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "range",
+          "visibleIf": {
+            "field": "type",
+            "op": "!=",
+            "value": "Directional"
+          }
+        },
+        {
+          "default": 30.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              179.0
+            ]
+          },
+          "name": "spotAngle",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Spot"
+          }
+        },
+        {
+          "default": 21.8020802,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              179.0
+            ]
+          },
+          "name": "innerSpotAngle",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Spot"
+          }
         },
         {
           "default": [

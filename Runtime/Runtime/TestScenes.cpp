@@ -893,6 +893,10 @@ namespace SDEngine
                 LogError(std::format("GPU の完了を待てない: 0x{:08X}", static_cast<uint32_t>(idle.error())));
                 return std::unexpected(idle.error());
             }
+            if (const RenderPipeline::LightingStats stats = deferred_pointer->CollectLightingStats(); stats.is_valid)
+            {
+                LogInfo(std::format("クラスタードライト: 上限を超えて捨てた数 = {}", stats.dropped_light_count));
+            }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
             {
@@ -969,20 +973,34 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // 1024 灯のクラスタードライトと透明物（FR-RND-03。40_検証 §3.8）。Point と Spot を合わせて 1024 灯と、
+        // Premultiplied Alpha の透明の板 4 枚（Tests/Data/Material/ClusteredLights の .mat）。シーンは
+        // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
+        Result<TestSceneImage> RenderClusteredLights(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_clustered_lights.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 8> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 9> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                            {"test_textured_quad", &RenderTexturedQuad},
                                                            {"test_sponza", &RenderSponza},
                                                            {"test_primitives", &RenderPrimitives},
                                                            {"test_furnace", &RenderFurnace},
                                                            {"test_overlay", &RenderOverlayScene},
                                                            {"test_volume_gizmo", &RenderVolumeGizmoScene},
-                                                           {"test_render_graph", &RenderRenderGraph}}};
+                                                           {"test_render_graph", &RenderRenderGraph},
+                                                           {"test_clustered_lights", &RenderClusteredLights}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

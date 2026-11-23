@@ -103,6 +103,8 @@
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
+    <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />

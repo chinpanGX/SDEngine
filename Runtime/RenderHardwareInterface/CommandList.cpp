@@ -316,6 +316,29 @@ namespace SDEngine::RenderHardwareInterface
         this->list->Dispatch(group_count_x, group_count_y, group_count_z);
     }
 
+    void CommandList::TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after)
+    {
+        if (before == after)
+        {
+            return;
+        }
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        barrier.Transition.pResource = buffer.GetResource();
+        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        barrier.Transition.StateBefore = static_cast<D3D12_RESOURCE_STATES>(ToD3D12State(before));
+        barrier.Transition.StateAfter = static_cast<D3D12_RESOURCE_STATES>(ToD3D12State(after));
+        this->list->ResourceBarrier(1, &barrier);
+    }
+
+    void CommandList::UavBarrier(Buffer& buffer)
+    {
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+        barrier.UAV.pResource = buffer.GetResource();
+        this->list->ResourceBarrier(1, &barrier);
+    }
+
     void CommandList::CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback)
     {
         Check(buffer.GetDesc().allow_unordered_access, "UAV にできないバッファを読み戻した");

@@ -49,6 +49,17 @@ namespace SDEngine::RenderHardwareInterface
             blend.DestBlendAlpha = D3D12_BLEND_ONE;
             blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
         }
+        if (options.premultiplied_alpha && !color_formats.empty())
+        {
+            D3D12_RENDER_TARGET_BLEND_DESC& blend = desc.BlendState.RenderTarget[0];
+            blend.BlendEnable = TRUE;
+            blend.SrcBlend = D3D12_BLEND_ONE;
+            blend.DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+            blend.BlendOp = D3D12_BLEND_OP_ADD;
+            blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
+            blend.DestBlendAlpha = D3D12_BLEND_ONE;
+            blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        }
         desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
         if (options.double_sided)
         {

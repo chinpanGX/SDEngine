@@ -20,6 +20,8 @@ namespace SDEngine::RenderHardwareInterface
         UnorderedAccess,
         CopySource,
         CopyDest,
+        // ピクセルシェーダとそれ以外（コンピュートなど）のシェーダから読む。バッファの SRV 用（FR-RND-03）。
+        AllShaderResource,
     };
 
     // D3D12_RESOURCE_STATES の値（Texture::GetState と同じ型）に変える。

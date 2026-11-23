@@ -17,6 +17,8 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class ClusteredLightCuller;
+
     // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
     struct DeferredDrawItem
     {
@@ -25,6 +27,15 @@ namespace SDEngine::RenderPipeline
         uint32_t index_count = 0;
         uint32_t object_offset = 0;
         bool double_sided = false;
+    };
+
+    // 透明の描画項目 1 つ分。sort_distance は、カメラから物体の中心までの距離で、大きいほど奥。order
+    // は登録の順（同じ距離の ときの並びを保つ）。
+    struct TransparentDrawItem
+    {
+        DeferredDrawItem draw;
+        float sort_distance = 0.0f;
+        uint32_t order = 0;
     };
 
     // DeferredRenderer が持ち、パスの execute が、ポインタで読む（execute のキャプチャを PassFunction
@@ -38,10 +49,21 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gbuffer[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lighting;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> tonemap;
+        // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
+        // クラスタごとのライトリストを作る（パス 7）。出力のバッファも持つ。
+        std::unique_ptr<ClusteredLightCuller> cluster_culler;
 
         std::vector<DeferredDrawItem> draws;
+        // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
+        std::vector<TransparentDrawItem> transparent_draws;
         RenderHardwareInterface::DescriptorIndex ring_index = 0;
         uint32_t frame_offset = 0;
+        // リングの中の ClusterConstants と PunctualLightGpu の並びの場所、ライトの数、捨てた数を読み戻す枠。
+        uint32_t cluster_constants_offset = 0;
+        uint32_t punctual_lights_offset = 0;
+        uint32_t punctual_light_count = 0;
+        uint32_t cluster_slot = 0;
         uint32_t width = 0;
         uint32_t height = 0;
         // 出力が sRGB の形式でないとき、Tonemap のパスが sRGB の符号化をする。

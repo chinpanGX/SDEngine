@@ -65,6 +65,10 @@ namespace SDEngine::RenderPipeline
         Float3 color = {1, 1, 1};
         float intensity = 1.0f;
         bool cast_shadows = false;
+        // Point と Spot の届く距離（m）と、Spot の外側と内側の角度（度。全角）。Directional は使わない（FR-RND-03）。
+        float range = 10.0f;
+        float spot_angle = 30.0f;
+        float inner_spot_angle = 21.80208f;
         // ID バッファのアイコンに書くエンティティの番号（0 は無し。FR-SV-04）。
         uint32_t entity_index = 0;
     };

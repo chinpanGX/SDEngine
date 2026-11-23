@@ -1,0 +1,77 @@
+#include "pch.h"
+
+#include "RenderPipeline/Passes/TransparentPass.h"
+
+#include <algorithm>
+#include <array>
+
+#include "RenderGraph/RenderGraphBuilder.h"
+#include "RenderGraph/RenderGraphContext.h"
+#include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
+#include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/RootSignature.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
+
+namespace SDEngine::RenderPipeline
+{
+    void SortTransparentBackToFront(std::span<TransparentDrawItem> items)
+    {
+        // std::sort は確保しない。order を二番目の鍵にして、同じ距離の並びを決める。
+        std::sort(items.begin(), items.end(), [](const TransparentDrawItem& a, const TransparentDrawItem& b) {
+            if (a.sort_distance != b.sort_distance)
+            {
+                return a.sort_distance > b.sort_distance;
+            }
+            return a.order < b.order;
+        });
+    }
+
+    void AddTransparentPass(RenderGraph::RenderGraph& graph, RenderGraph::TextureHandle depth, DeferredPassData& data)
+    {
+        namespace Rhi = RenderHardwareInterface;
+        DeferredPassData* pass_data = &data;
+        graph.AddPass(
+            "Transparent",
+            [depth, pass_data](RenderGraph::RenderGraphBuilder& builder) {
+                // Scene Color は Deferred Lighting が作ったものに、重ねて描く。深度は読むだけだが、描画先の DSV
+                // （書き込みの状態）で結ぶ（GBuffer と同じ。PSO は深度に書かない）。
+                builder.Write(pass_data->scene_color);
+                builder.Write(depth, RenderGraph::Access::DepthWrite);
+            },
+            [pass_data](RenderGraph::RenderGraphContext& context) {
+                const DeferredPassData& d = *pass_data;
+                if (d.transparent_draws.empty())
+                {
+                    return;
+                }
+                Rhi::CommandList& commands = context.GetCommandList();
+                Rhi::Texture& scene_color = context.GetTexture(d.scene_color);
+                Rhi::Texture& depth_texture = context.GetTexture(d.targets.depth);
+                commands.SetDescriptorHeaps(*d.heap);
+                commands.SetViewportAndScissor(d.width, d.height);
+                const Rhi::GraphicsPipelineState* current = nullptr;
+                for (const TransparentDrawItem& item : d.transparent_draws)
+                {
+                    const Rhi::GraphicsPipelineState* wanted = d.transparent[item.draw.double_sided ? 1 : 0].get();
+                    if (wanted != current)
+                    {
+                        commands.SetPipeline(*d.root, *wanted, scene_color, depth_texture);
+                        current = wanted;
+                    }
+                    const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
+                        item.draw.vertex_index,
+                        item.draw.index_index,
+                        d.ring_index,
+                        d.frame_offset,
+                        item.draw.object_offset,
+                        d.cluster_culler->GetSrvIndex(),
+                        d.cluster_constants_offset,
+                        d.punctual_lights_offset};
+                    commands.SetRootConstants(std::span<const uint32_t>(values));
+                    commands.Draw(item.draw.index_count);
+                }
+            });
+    }
+}

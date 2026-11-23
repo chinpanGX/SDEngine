@@ -19,12 +19,7 @@ float ShadowStub(float3 world_position, float3 normal)
     return 1.0;
 }
 
-// PunctualLights と GI のスタブ（光なし）。
-float3 PunctualLightsStub(float3 world_position, float3 normal, float3 view)
-{
-    return float3(0.0, 0.0, 0.0);
-}
-
+// GI のスタブ（光なし）。PunctualLights は ClusteredLighting.hlsli（FR-RND-03）に替えた。
 float3 GiStub(float3 world_position, float3 normal)
 {
     return float3(0.0, 0.0, 0.0);

@@ -27,6 +27,9 @@ Light:
   m_GameObject: {fileID: -6799976246779207423}
   m_Enabled: 1
   m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
   m_Color: {r: 1, g: 0.957, b: 0.898, a: 1}
   m_Intensity: 1e+05
   m_ShadowType: 1

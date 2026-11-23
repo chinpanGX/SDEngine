@@ -93,6 +93,11 @@ namespace SDEngine::RenderHardwareInterface
         // buffer は allow_unordered_access で作ったもので、コンピュートが書いたあとに呼ぶ（UAV の状態から
         // コピー元の状態へ遷移させ、また UAV に戻す。作ったまま（COMMON）から UAV へ暗黙に昇格した状態として扱う）。
         void CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback);
+        // バッファの状態を before から after へ遷移させる（バッファは今の状態を持たないので、呼び出し側が覚えて渡す）。
+        // 同じ状態なら何もしない。
+        void TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after);
+        // UAV に書いたバッファを、あとのコンピュートが読み書きする前に、書き終えるのを待つ（UAV のバリア）。
+        void UavBarrier(Buffer& buffer);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
         // texture の (x, y) から readback の大きさの領域だけを写す（readback は ReadbackBuffer::Create(device, 幅,
         // 高さ, 形式) で作ったもの。形式は texture と同じ）。領域は texture の中に収める。

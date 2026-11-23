@@ -28,6 +28,9 @@ namespace SDEngine::RenderHardwareInterface
             return static_cast<uint32_t>(D3D12_RESOURCE_STATE_COPY_SOURCE);
         case ResourceState::CopyDest:
             return static_cast<uint32_t>(D3D12_RESOURCE_STATE_COPY_DEST);
+        case ResourceState::AllShaderResource:
+            return static_cast<uint32_t>(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
+                                         D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
         Check(false, "知らないリソースの状態");
         return 0;

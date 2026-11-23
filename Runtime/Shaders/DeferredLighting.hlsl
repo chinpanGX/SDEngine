@@ -1,11 +1,15 @@
 // パス 8: Deferred Lighting（D-RND-01）。フルスクリーンで GBuffer を読み、Scene Color（HDR）に書く。
-// Directional ライトの直接光と、IBL のスタブの環境光（LightingStubs.hlsli）を足す。影、PunctualLights、GI もスタブ。
+// Directional ライトの直接光と、Point と Spot の直接光（クラスタのライトリスト。ClusteredLighting.hlsli）、IBL のスタブの環境光
+// （LightingStubs.hlsli）を足す。影と GI はスタブ。
 // ステンシルの印のある画素（トゥーン。Q-TOON-12）は飛ばす（0 を書く。トゥーンの描画経路が後で上書きする）。
 // GBuffer の無い画素（深度 0）は、IBL のスタブと同じ放射輝度を書く。
 //
 // ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2〜5 GBuffer0〜3 の SRV の番号
 //             6 深度の SRV の番号  7 ステンシルの SRV の番号
+//             8 クラスタの出力のバッファの SRV の番号  9 ClusterConstants のバイトオフセット
+//             10 PunctualLightGpu の並びのバイトオフセット（どちらもリングの中）
 #include "Brdf.hlsli"
+#include "ClusteredLighting.hlsli"
 #include "GBufferEncoding.hlsli"
 #include "LightingStubs.hlsli"
 
@@ -19,6 +23,9 @@ cbuffer LightingConstants : register(b0)
     uint gbuffer3_index;
     uint depth_index;
     uint stencil_index;
+    uint cluster_buffer_index;
+    uint cluster_constants_offset;
+    uint punctual_lights_offset;
 };
 
 static const uint FRAME_INVERSE_VIEW_PROJ = 128;
@@ -107,7 +114,15 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
                             SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
         color += brdf * PI * light_radiance * n_dot_l * ShadowStub(world_position, normal);
     }
-    color += PunctualLightsStub(world_position, normal, view) + GiStub(world_position, normal);
+    {
+        const ClusterConstants cluster_constants = LoadClusterConstants(ring, cluster_constants_offset);
+        ByteAddressBuffer clusters = ResourceDescriptorHeap[cluster_buffer_index];
+        const float view_depth = mul(float4(world_position, 1.0), cluster_constants.view).z;
+        const uint cluster_index = ComputeClusterIndex(cluster_constants, uint2(position.xy), view_depth);
+        color += AccumulatePunctualLights(ring, punctual_lights_offset, clusters, cluster_index, world_position,
+                                          normal, view, diffuse_color, f0, roughness, n_dot_v);
+    }
+    color += GiStub(world_position, normal);
     color += emission;
     return float4(color, 1.0);
 }

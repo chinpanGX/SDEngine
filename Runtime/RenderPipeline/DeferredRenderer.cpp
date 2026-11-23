@@ -3,6 +3,8 @@
 #include "RenderPipeline/DeferredRenderer.h"
 
 #include <array>
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "Core/Assert.h"
@@ -20,10 +22,13 @@
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/LitMaterial.h"
+#include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
 #include "RenderPipeline/Passes/DepthPrepass.h"
 #include "RenderPipeline/Passes/GBufferPass.h"
 #include "RenderPipeline/Passes/TonemapPass.h"
+#include "RenderPipeline/Passes/TransparentPass.h"
+#include "RenderPipeline/PunctualLights.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -89,7 +94,8 @@ namespace SDEngine::RenderPipeline
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
         const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
-        if (!prepass || !gbuffer || !lighting || !tonemap)
+        const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
+        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent)
         {
             return std::unexpected(E_FAIL);
         }
@@ -131,6 +137,22 @@ namespace SDEngine::RenderPipeline
                 return std::unexpected(gbuffer_pso.error());
             }
             data.gbuffer[double_sided] = std::move(*gbuffer_pso);
+
+            // 透明: 深度は読むだけ（書かない）。Premultiplied Alpha（D-RND-04）。
+            Rhi::GraphicsPipelineOptions transparent_options;
+            transparent_options.depth_format = DEPTH_FORMAT;
+            transparent_options.depth_write = false;
+            transparent_options.double_sided = double_sided != 0;
+            transparent_options.premultiplied_alpha = true;
+            auto transparent_pso =
+                Report(Rhi::GraphicsPipelineState::Create(device, *data.root, transparent->vertex, transparent->pixel,
+                                                          SCENE_COLOR_FORMAT, transparent_options),
+                       "Transparent の PSO を作れない");
+            if (!transparent_pso)
+            {
+                return std::unexpected(transparent_pso.error());
+            }
+            data.transparent[double_sided] = std::move(*transparent_pso);
         }
 
         // フルスクリーンの三角形は、裏表を見ない。
@@ -154,6 +176,15 @@ namespace SDEngine::RenderPipeline
         }
         data.tonemap = std::move(*tonemap_pso);
 
+        auto culler = Report(ClusteredLightCuller::Create(device, heap, *data.root, frames.GetFrameCount()),
+                             "Clustered Light Culling の準備ができない");
+        if (!culler)
+        {
+            return std::unexpected(culler.error());
+        }
+        data.cluster_culler = std::move(*culler);
+        renderer->frame_count = frames.GetFrameCount();
+
         const auto ring_srv = Report(frames.GetUploadRing().GetOrCreateSrv(heap), "リングの SRV を作れない");
         if (!ring_srv)
         {
@@ -168,6 +199,8 @@ namespace SDEngine::RenderPipeline
     {
         DeferredPassData& d = this->data;
         d.draws.clear();
+        d.transparent_draws.clear();
+        d.punctual_light_count = 0;
         if (!view.camera)
         {
             return;
@@ -252,7 +285,7 @@ namespace SDEngine::RenderPipeline
                     converted = MakeLitMaterial(*gpu_material, *material_model, white);
                     material = &converted;
                 }
-                if (material == nullptr || material->transparent)
+                if (material == nullptr)
                 {
                     continue;
                 }
@@ -278,13 +311,58 @@ namespace SDEngine::RenderPipeline
                 std::memcpy(base + object_offset, &object, sizeof(object));
                 ++object_count;
 
-                d.draws.push_back({.vertex_index = primitive.vertices->GetSrvIndex(),
-                                   .index_index = primitive.indices->GetSrvIndex(),
-                                   .index_count = primitive.index_count,
-                                   .object_offset = base_offset + static_cast<uint32_t>(object_offset),
-                                   .double_sided = material->double_sided});
+                const DeferredDrawItem draw = {.vertex_index = primitive.vertices->GetSrvIndex(),
+                                               .index_index = primitive.indices->GetSrvIndex(),
+                                               .index_count = primitive.index_count,
+                                               .object_offset = base_offset + static_cast<uint32_t>(object_offset),
+                                               .double_sided = material->double_sided};
+                if (material->transparent)
+                {
+                    // 物体の中心（ワールド行列の移動）のカメラからの距離（D-RND-04）。
+                    const float dx = item.world.m[3][0] - view.camera->position.x;
+                    const float dy = item.world.m[3][1] - view.camera->position.y;
+                    const float dz = item.world.m[3][2] - view.camera->position.z;
+                    d.transparent_draws.push_back({.draw = draw,
+                                                   .sort_distance = std::sqrt(dx * dx + dy * dy + dz * dz),
+                                                   .order = static_cast<uint32_t>(d.transparent_draws.size())});
+                }
+                else
+                {
+                    d.draws.push_back(draw);
+                }
             }
         }
+        SortTransparentBackToFront(d.transparent_draws);
+
+        // Point と Spot（クラスタードライト。FR-RND-03）。ClusterConstants のあとに、PunctualLightGpu の並びを書く。
+        uint32_t punctual_total = 0;
+        for (const RenderLight& light : scene.lights)
+        {
+            if (light.type != RenderLightType::Directional)
+            {
+                ++punctual_total;
+            }
+        }
+        punctual_total = std::min(punctual_total, MAX_PUNCTUAL_LIGHTS);
+        const uint64_t cluster_size = sizeof(ClusterConstants) + uint64_t{punctual_total} * sizeof(PunctualLightGpu);
+        const auto cluster_allocation = this->frames.GetUploadRing().Allocate(cluster_size);
+        Check(cluster_allocation.has_value(), "クラスタの定数とライトをリングから取れない");
+        Check(cluster_allocation->offset + cluster_size <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
+        std::byte* const cluster_base = cluster_allocation->data.data();
+        auto* const lights_out = reinterpret_cast<PunctualLightGpu*>(cluster_base + sizeof(ClusterConstants));
+        d.punctual_light_count = PackPunctualLights(scene, std::span<PunctualLightGpu>(lights_out, punctual_total));
+        ClusterConstants cluster = {};
+        cluster.view = view.camera->GetViewMatrix();
+        cluster.tan_half_fov_y = std::tan(view.camera->fov_y * 0.5f);
+        cluster.aspect = static_cast<float>(view.width) / static_cast<float>(view.height);
+        cluster.near_plane = view.camera->near_plane;
+        cluster.far_plane = view.camera->far_plane;
+        cluster.light_count = d.punctual_light_count;
+        cluster.screen_width = view.width;
+        cluster.screen_height = view.height;
+        std::memcpy(cluster_base, &cluster, sizeof(cluster));
+        d.cluster_constants_offset = static_cast<uint32_t>(cluster_allocation->offset);
+        d.punctual_lights_offset = d.cluster_constants_offset + static_cast<uint32_t>(sizeof(ClusterConstants));
     }
 
     void DeferredRenderer::Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
@@ -313,6 +391,10 @@ namespace SDEngine::RenderPipeline
                          : ComputeExposureFromEv100(
                                ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
         this->PrepareDraws(scene, view, models, materials);
+        // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
+        d.cluster_slot = this->render_counter % this->frame_count;
+        ++this->render_counter;
+        d.cluster_culler->CollectSlot(d.cluster_slot);
 
         const RenderGraph::TextureHandle depth =
             graph.ImportTexture("Depth", {.width = view.width,
@@ -328,8 +410,23 @@ namespace SDEngine::RenderPipeline
             return;
         }
         AddGBufferPass(graph, depth, d);
+        AddClusteredLightCullingPass(graph, d);
         AddDeferredLightingPass(graph, d);
+        if (!d.transparent_draws.empty())
+        {
+            AddTransparentPass(graph, depth, d);
+        }
         AddTonemapPass(graph, output, d);
+    }
+
+    LightingStats DeferredRenderer::CollectLightingStats()
+    {
+        if (this->render_counter == 0)
+        {
+            return {};
+        }
+        this->data.cluster_culler->CollectSlot((this->render_counter - 1) % this->frame_count);
+        return this->data.cluster_culler->GetStats();
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept

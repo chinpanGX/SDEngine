@@ -234,7 +234,10 @@ public class BasicComponentsEditTests
         var (_, _, _, light) = InspectorFixture.ComponentOfNew("Light");
         var (_, _, _, camera) = InspectorFixture.ComponentOfNew("Camera");
 
-        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type"], light.Rows.Select(row => row.Label));
+        // Range は Point と Spot、Spot Angle と Inner Spot Angle は Spot のときだけ出る（visibleIf。FR-RND-03）。Unity の Light と同じ並び
+        Assert.Equal(
+            ["Type", "Range", "Spot Angle", "Inner Spot Angle", "Color", "Intensity", "Shadow Type"],
+            light.Rows.Select(row => row.Label));
         Assert.Equal(
             [
                 "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask",

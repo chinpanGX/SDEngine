@@ -3,6 +3,8 @@
 //
 // ルート定数: 0 頂点バッファの番号  1 インデックスバッファの番号  2 アップロードのリング全体の番号
 //             3 フレームの定数のバイトオフセット  4 物体の定数のバイトオフセット
+//             5〜7 は Transparent だけが使う: 5 クラスタの出力のバッファの SRV の番号  6 ClusterConstants のバイトオフセット
+//             7 PunctualLightGpu の並びのバイトオフセット
 // フレームの定数と物体の定数は、RenderPipeline/FrameConstants.h と同じ並び。
 #ifndef DRAW_COMMON_HLSLI
 #define DRAW_COMMON_HLSLI
@@ -14,6 +16,9 @@ cbuffer DrawConstants : register(b0)
     uint frame_ring_index;
     uint frame_ring_offset;
     uint object_ring_offset;
+    uint cluster_buffer_index;
+    uint cluster_constants_offset;
+    uint punctual_lights_offset;
 };
 
 static const uint FRAME_VIEW_PROJ = 0;
