@@ -2,6 +2,7 @@ using System.Diagnostics;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.UIA3;
+using SDEngine.Editor.Core.Settings;
 
 namespace SDEngine.Editor.UiTests;
 
@@ -118,6 +119,8 @@ public sealed class EditorApp : IDisposable
         {
             startInfo.ArgumentList.Add(arg);
         }
+        // 利用者のマウス・キーボード・フォーカスを奪わない（D-PH-31）。すべての起動の道で付ける。
+        startInfo.ArgumentList.Add(EditorLaunchOptions.NoActivateArgument);
         return Process.Start(startInfo) ?? throw new InvalidOperationException($"起動できない: {exe}");
     }
 

@@ -22,6 +22,8 @@ public partial class App : Application
 
         base.OnStartup(e);
         MainWindow = new MainWindow(paths);
+        // --no-activate（テスト用）のときは、前面に出さず、フォーカスも取らない。
+        MainWindow.ShowActivated = !EditorLaunchOptions.HasNoActivate(e.Args);
         MainWindow.Show();
     }
 }
