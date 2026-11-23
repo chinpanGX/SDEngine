@@ -96,7 +96,7 @@
 
 | ID | 決定 | 出典 |
 |---|---|---|
-| D-EDT-16 | エディタとランタイムのメッセージと起動の引数を足す（[21_通信と同期.md](21_通信と同期.md) §3.4）。この仕様書に関わるもの: イベント `Picked{viewId, guid, ctrl, shift}`（FR-SV-04）。問い合わせ `QueryViewCamera{viewId}`（位置、向き、速度）と `SetViewOptions.cameraSpeed`（FR-SV-03）。問い合わせ `QueryView{viewId}`（スワップチェーンの物理ピクセルの大きさ。FR-SV-01）。問い合わせ `QueryGizmo{viewId}`（ギズモの軸の画面上の位置。FR-SV-05）。テストだけの命令 `InjectInput{viewId, events}`（`--test-mode` で起動したときだけ受け付ける。FR-EDT-07、FR-SV-03、FR-SV-05） | 決定記録（11-22） |
+| D-EDT-16 | エディタとランタイムのメッセージと起動の引数を足す（[21_通信と同期.md](21_通信と同期.md) §3.4）。この仕様書に関わるもの: イベント `Picked{viewId, guid, ctrl, shift}`（FR-SV-04）。問い合わせ `QueryViewCamera{viewId}`（応答はビュー ID、位置、向き、速度、注視点、注視点までの距離、yaw と pitch。角度は度。D-EDT-31）と `SetViewOptions.cameraSpeed`（FR-SV-03）。問い合わせ `QueryView{viewId}`（スワップチェーンの物理ピクセルの大きさ。FR-SV-01）。問い合わせ `QueryGizmo{viewId}`（ギズモの軸の画面上の位置。FR-SV-05）。テストだけの命令 `InjectInput{viewId, events}`（`--test-mode` で起動したときだけ受け付ける。FR-EDT-07、FR-SV-03、FR-SV-05） | 決定記録（11-22） |
 | D-EDT-17 | (3) F キーは、ランタイムがショートカットとしてエディタに返し、エディタが `FocusSelection` を送る。ほかの項目は [22_エディタ共通.md](22_エディタ共通.md)、[25_Inspector.md](25_Inspector.md) | 決定記録（11-22） |
 | D-EDT-22 | Scene View の Gizmos メニューに、Grid と Icons に加えて Volume の項目を足す（Unity の Gizmos メニューと同じく型ごとの切り替え）。「Local Volume のギズモ」（FR-SV-07）の「Gizmos が有効なら」は、この項目が有効なときと読む。既定は有効 | 決定記録（11-22） |
 
