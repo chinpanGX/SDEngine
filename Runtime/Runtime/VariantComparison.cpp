@@ -95,6 +95,12 @@ namespace SDEngine
             TestSceneRequest variant_request = request;
             variant_request.barrier_mode = applied.barrier_mode;
             variant_request.barrier_report = &run.barrier;
+            if (is_barrier_mode)
+            {
+                // 1 フレーム目には、従来のレイアウトから COMMON へ出す 1 回きりのバリアが入る。
+                // バリアの本数は、それが済んだ 2 フレーム目以降の定常のフレームで数える（FR-RG-07）。
+                variant_request.frame_count = std::max(request.frame_count, 2u);
+            }
             variant_request.pass_timings = has_timings ? &run.timings : nullptr;
             LogInfo(std::format("--compare-variants: {}={} で描く", variants.setting, run.value));
             const auto image = scene(device, variant_request);
@@ -163,7 +169,7 @@ namespace SDEngine
                 {"adapter", std::string(device.GetAdapterName())},
                 {"width", first.width},
                 {"height", first.height},
-                {"frames", request.frame_count},
+                {"frames", is_barrier_mode ? std::max(request.frame_count, 2u) : request.frame_count},
                 {"discarded_frames", runs[0].timings.discard_frames},
                 {"image",
                  {{"mean_absolute_error", difference.mean_absolute_error},

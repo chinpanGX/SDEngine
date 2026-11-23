@@ -1,0 +1,50 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "RenderPipeline/Camera.h"
+#include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderPipeline/RenderScene.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class Texture;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    // 1 つのビューの描画の入力（Scene View、Game View、ヘッドレスで同じ形）。
+    struct RenderView
+    {
+        // 描くカメラ。無いときは、深度のクリアだけをする。
+        std::optional<Camera> camera;
+        // 前のフレームのカメラ（モーションベクトル用）。無いときは camera と同じ。
+        std::optional<Camera> previous_camera;
+        // 出力の大きさ。深度のテクスチャと同じ。
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // 深度とステンシル（Texture::CreateDepthStencil）。呼び出し側が持ち、描画のあとも Editor Overlay が使う。
+        // DeferredRenderer が、最初に使うときに、シェーダから読む SRV（CreateDepthSrv）を作る。
+        RenderHardwareInterface::Texture* depth = nullptr;
+        // 描画モードとデバッグ表示（FR-SV-08。DebugViewSettings の、このビューの値）。
+        DrawMode draw_mode = DrawMode::Shaded;
+        DebugViewMode debug_view_mode = DebugViewMode::None;
+    };
+
+    // RenderScene のカメラから、ビューを作る。
+    [[nodiscard]] inline RenderView MakeRenderView(const RenderScene& scene, uint32_t width, uint32_t height,
+                                                   RenderHardwareInterface::Texture* depth)
+    {
+        RenderView view;
+        if (scene.camera)
+        {
+            view.camera = scene.camera->camera;
+            view.previous_camera = scene.camera->previous_camera;
+        }
+        view.width = width;
+        view.height = height;
+        view.depth = depth;
+        return view;
+    }
+}

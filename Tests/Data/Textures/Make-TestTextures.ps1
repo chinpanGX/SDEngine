@@ -92,4 +92,6 @@ function Write-Dds([string]$path) {
 
 Write-Png (Join-Path $directory 'known_2x2.png') 2 2 ([byte[]](255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255))
 Write-Dds (Join-Path $directory 'known_4x4_mips.dds')
+# DebugView の Ambient Occlusion のテスト用。G が 204（0.8）の 1x1。Occlusion は線形で読むので 0.8 になる。
+Write-Png (Join-Path $directory '../Material/DebugView/occlusion_g204.png') 1 1 ([byte[]](0, 204, 0, 255))
 Write-Host 'known_2x2.png と known_4x4_mips.dds を作った'

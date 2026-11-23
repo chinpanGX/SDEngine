@@ -21,4 +21,7 @@ public static class BuiltinAssets
 
     /// <summary>Material。</summary>
     public static readonly AssetRef DefaultMaterial = new(Guid, 10303);
+
+    /// <summary>Shader。</summary>
+    public static readonly AssetRef LitShader = new(Guid, 4800000);
 }

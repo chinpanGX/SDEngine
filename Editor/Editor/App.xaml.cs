@@ -23,6 +23,12 @@ public partial class App : Application
             paths = EditorSettingsPaths.FromArgs(e.Args);
             startup = RuntimeStartupOptions.FromArgs(e.Args);
             testScene = TestSceneOptions.FromArgs(e.Args);
+            // PIX のキャプチャは、ランタイムを --pix 付きで起動したときだけ使える（FR-DBG-08）。
+            startup = startup with
+            {
+                RuntimeArguments = RuntimeLaunchSettings.Load(paths.RuntimeLaunchFile)
+                    .ResolveRuntimeArguments(startup.RuntimeArguments, () => PixInstallation.IsInstalled()),
+            };
         }
         catch (ArgumentException exception)
         {

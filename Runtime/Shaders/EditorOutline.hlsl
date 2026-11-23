@@ -1,4 +1,4 @@
-// Editor Overlay の選択アウトライン（FR-SV-02）。選んだメッシュを白で塗ったマスク（SimpleLit.hlsl の MaskPSMain）から、
+// Editor Overlay の選択アウトライン（FR-SV-02）。選んだメッシュを白で塗ったマスク（EditorMesh.hlsl の MaskPSMain）から、
 // 輪郭の外側 1 画素（マスクが 0 で、上下左右と斜めの 8 近傍のどれかがマスク内の画素）を、指定色で塗る。
 // ほかの画素は何も書かない（discard）。画面全体を 1 つの三角形で覆う。
 //

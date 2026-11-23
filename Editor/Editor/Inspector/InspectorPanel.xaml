@@ -3,6 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core"
              xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+             xmlns:material="clr-namespace:SDEngine.Editor.Inspector.Material"
+             xmlns:volume="clr-namespace:SDEngine.Editor.Inspector.Volume"
+             xmlns:rpa="clr-namespace:SDEngine.Editor.Inspector.RenderPipeline"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:InspectorPanelViewModel}"
@@ -10,7 +13,16 @@
     <!-- Inspector（FR-INS-01、02）。ヘッダ: Active、名前、Static、Tag、Layer。その下に、コンポーネントごとの折りたたみ（ComponentHeader）。2 つ以上選んでいるときは文だけ。
          名前は Enter かフォーカスが外れたときに確定する（Q-EDT-12）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <material:LitMaterialInspectorView />
+                <local:FieldTemplates />
+                <volume:VolumeEditorView />
+                <local:AssetInspectors />
+                <rpa:RenderPipelineAssetInspectorView />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        </ResourceDictionary>
     </UserControl.Resources>
     <Grid DataContext="{Binding Inspector}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
         <Grid.RowDefinitions>
@@ -74,6 +86,11 @@
         <!-- ラベルの列の幅は、全コンポーネントでそろえる（IsSharedSizeScope）。一番下に Add Component のボタン（1 つ選んでいるときだけ。FR-INS-04） -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>
+                <!-- Material（.mat）を選んでいるとき（FR-INS-08）。エンティティの欄とは同時に出ない -->
+                <ContentControl Content="{Binding Material}" Focusable="False" IsTabStop="False" />
+                <!-- Scene と Volume Profile のアセットを選んでいるとき（FR-PRJ-04） -->
+                <ContentControl Content="{Binding AssetInfo}" Focusable="False" IsTabStop="False" />
+                <ContentControl Content="{Binding AssetView}" Focusable="False" IsTabStop="False" />
                 <ItemsControl ItemsSource="{Binding Components}" Grid.IsSharedSizeScope="True" Focusable="False"
                               AutomationProperties.AutomationId="Inspector_Components">
                     <ItemsControl.ItemTemplate>

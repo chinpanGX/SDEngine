@@ -69,14 +69,44 @@ public sealed class EditorApp : IDisposable
     /// </summary>
     /// <param name="testScene">シーンのファイル。相対パスはリポジトリの直下から。</param>
     /// <param name="select">選ぶエンティティの名前（複数は <c>,</c> で区切る）。null なら何も選ばない。</param>
-    public static EditorApp Launch(string testScene, string? select = null)
+    /// <param name="selectAsset">選んだ状態で起動するアセット（<c>--select-asset</c>。FR-INS-08）。相対パスはリポジトリの直下から。Inspector に Material が出る。</param>
+    public static EditorApp Launch(string testScene, string? select = null, string? selectAsset = null)
     {
         var settings = TempFolder.Create();
         try
         {
             var scenePath = Path.IsPathRooted(testScene) ? testScene : Path.Combine(BuildOutput.RepositoryRoot, testScene);
             string[] arguments = ["--settings-dir", settings.Path, "--no-spawn", "--test-scene", scenePath];
-            var app = LaunchWithArguments(select is null ? arguments : [.. arguments, "--select", select]);
+            if (select is not null)
+            {
+                arguments = [.. arguments, "--select", select];
+            }
+            if (selectAsset is not null)
+            {
+                var assetPath = Path.IsPathRooted(selectAsset) ? selectAsset : Path.Combine(BuildOutput.RepositoryRoot, selectAsset);
+                arguments = [.. arguments, "--select-asset", assetPath];
+            }
+            var app = LaunchWithArguments(arguments);
+            app._ownedSettings = settings;
+            return app;
+        }
+        catch
+        {
+            TryDelete(settings);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Render Pipeline Asset のファイル（<c>--select-asset</c>）を Inspector に出した状態で Editor.exe を起動する（FR-INS-09）。
+    /// 設定のフォルダは使い捨てのものを作り、閉じるときに消す。ランタイムは起動しない。
+    /// </summary>
+    public static EditorApp LaunchWithAsset(string assetPath)
+    {
+        var settings = TempFolder.Create();
+        try
+        {
+            var app = LaunchWithArguments(["--settings-dir", settings.Path, "--no-spawn", "--select-asset", assetPath]);
             app._ownedSettings = settings;
             return app;
         }
@@ -138,6 +168,8 @@ public sealed class EditorApp : IDisposable
     public string DropCommand(string command)
     {
         var box = FindElementAnywhere("TestDropHook")?.AsTextBox() ?? throw new InvalidOperationException("ドロップの入口が無い（--test-drop-hook で起動していない）");
+        // 同じ文字列だと TextChanged が起きないので、先に空にする（空は TestDropHook で何もしない）。
+        box.Text = "";
         box.Text = command;
         Thread.Sleep(300);
         return FindElementAnywhere("TestDropHook")?.HelpText ?? "";

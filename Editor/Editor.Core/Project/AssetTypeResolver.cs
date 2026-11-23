@@ -37,6 +37,7 @@ public static class AssetTypeResolver
         [".vrm"] = Vrm,
         [".vrma"] = AnimationClip,
         [".scene"] = Scene,   // t:Scene に要る対応だけ（シーンの読み書きは FR-EDT-09）
+        [".mat"] = Material,
     };
 
     /// <summary>種類の名前。決まらない拡張子（<c>.hlsl</c> など）は null（汎用のアイコンで並べる）。</summary>

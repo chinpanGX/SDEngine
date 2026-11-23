@@ -42,6 +42,13 @@
       "checkedBy": ""
     },
     {
+      "path": "Assets/Settings/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-24",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Editor/Editor/Fonts/MaterialSymbolsOutlined.ttf",
       "source": "https://github.com/google/material-design-icons (variablefont/MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].ttf)",
       "license": "Apache-2.0",
@@ -112,6 +119,20 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Tests/Data/Inspector/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Material/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Meta/",
       "source": "自作",
       "license": "自作",
@@ -130,6 +151,13 @@
       "source": "自作",
       "license": "自作",
       "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/RenderPipeline/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-24",
       "checkedBy": "実装者"
     },
     {

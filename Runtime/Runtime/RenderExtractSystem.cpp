@@ -119,8 +119,11 @@ namespace SDEngine
             const RenderPipeline::Camera render_camera = MakeCamera(GetWorld(entity), camera);
             if (!out.camera)
             {
-                out.camera =
-                    RenderPipeline::RenderCamera{.camera = render_camera, .volume_mask = camera.volume_mask.bits};
+                out.camera = RenderPipeline::RenderCamera{.camera = render_camera,
+                                                          .volume_mask = camera.volume_mask.bits,
+                                                          .aperture = camera.aperture,
+                                                          .shutter_speed = camera.shutter_speed,
+                                                          .iso = camera.iso};
             }
             RenderPipeline::RenderCameraEntry entry{.entity = entity.GetGuid(),
                                                     .position = render_camera.position,
@@ -144,6 +147,12 @@ namespace SDEngine
             }
         });
 
+        if (out.camera)
+        {
+            out.camera->previous_camera = this->previous_camera;
+            this->previous_camera = out.camera->camera;
+        }
+
         // 光: 有効でアクティブなもの。Directional の向きは、ワールド行列の +Z（Unity
         // と同じ）の逆が、面から光源への向き。
         scene.ForEach<Scene::Light>([&](Scene::Entity entity) {
@@ -160,10 +169,16 @@ namespace SDEngine
                                   .color = {light.color.r, light.color.g, light.color.b},
                                   .intensity = light.intensity,
                                   .cast_shadows = light.shadow_type != Scene::ShadowType::NoShadows,
+                                  .depth_bias = light.depth_bias,
+                                  .normal_bias = light.normal_bias,
+                                  .range = light.range,
+                                  .spot_angle = light.spot_angle,
+                                  .inner_spot_angle = light.inner_spot_angle,
                                   .entity_index = entity.GetPickId()});
         });
 
         // メッシュ: MeshFilter と有効な MeshRenderer を持つアクティブなエンティティ。
+        this->current_worlds.clear();
         if (extract.models != nullptr)
         {
             ModelLibrary& models = *extract.models;
@@ -180,11 +195,23 @@ namespace SDEngine
                 }
                 RenderPipeline::RenderMeshItem item;
                 item.world = ToMatrix(GetWorld(entity));
+                const Guid entity_guid = entity.GetGuid();
+                const auto previous =
+                    std::ranges::lower_bound(this->previous_worlds, entity_guid, {}, &EntityWorld::entity);
+                item.previous_world = previous != this->previous_worlds.end() && previous->entity == entity_guid
+                                          ? previous->world
+                                          : item.world;
+                this->current_worlds.push_back({.entity = entity_guid, .world = item.world});
                 item.model = mesh->model;
                 item.mesh = mesh->mesh;
                 item.material_first = static_cast<uint32_t>(out.materials.size());
                 for (const AssetRef& reference : renderer.materials)
                 {
+                    if (models.IsLitMaterialFile(reference))
+                    {
+                        out.materials.push_back(RenderPipeline::RenderMaterialRef{.asset = reference});
+                        continue;
+                    }
                     const auto material = models.FindMaterial(reference);
                     out.materials.push_back(material ? RenderPipeline::RenderMaterialRef{.model = material->model,
                                                                                          .material = material->material}
@@ -196,6 +223,9 @@ namespace SDEngine
                 out.meshes.push_back(item);
             });
         }
+
+        std::ranges::sort(this->current_worlds, {}, &EntityWorld::entity);
+        std::swap(this->previous_worlds, this->current_worlds);
 
         // Volume: Layer、有効、ワールド行列は VolumeInputBuilder が入れる。
         static const VolumeProfileResolver NO_PROFILES = [](std::string_view) { return nullptr; };

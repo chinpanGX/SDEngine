@@ -53,6 +53,48 @@
     "description": "KayKit の同じモデルの FBX 版と glTF 版の読み込み結果の、AABB（ModelData::ComputeBounds）の各成分の差の最大",
     "source": "40_検証 §3.7、FR-PRJ-06"
   },
+  "white_furnace": {
+    "value": 0.02,
+    "unit": "ratio",
+    "description": "ホワイトファーネステスト（test_furnace）。6 つの球の画素の平均輝度と、背景の画素の平均輝度の差（背景に対する相対）",
+    "source": "D-TST-04、40_検証 §3.7、FR-RND-01"
+  },
+  "motion_vector.error_pixels": {
+    "value": 0.25,
+    "unit": "px",
+    "description": "既知の速さで動かした物体の、中央の画素のモーションベクトルと、式の値の差（画素の単位に直した値）",
+    "source": "40_検証 §3.7、FR-RND-01"
+  },
+  "pbr_neutral": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "PBR Neutral のシェーダの出力と、Khronos のサンプルの式を CPU に写した参照との最大誤差（8 ビットに丸める前の float の差を 1/255 の単位で測る）",
+    "source": "D-TST-04、D-PP-08、40_検証 §3.7、FR-RND-02"
+  },
+  "exposure_ev100_gpu_cpu": {
+    "value": 1e-5,
+    "unit": "ratio",
+    "description": "EV100 から求めた露出係数の、CPU の式と GPU から読み戻した値の相対誤差（float の同じ式なので絞れる）",
+    "source": "40_検証 §3.7、FR-RND-02"
+  },
+  "debug_view_albedo": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "Albedo のデバッグ表示と、GBuffer0（R8G8B8A8_SRGB）に書いて読んだ基底色（線形）との各チャンネルの差",
+    "source": "FR-SV-08、40_検証 §3.7"
+  },
+  "debug_view_normal": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "Normal のデバッグ表示と、法線の符号化値（n * 0.5 + 0.5）との各チャンネルの差",
+    "source": "FR-SV-08、40_検証 §3.7"
+  },
+  "debug_view_material": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "Smoothness、Metallic、Ambient Occlusion のデバッグ表示と、マテリアルの値（GBuffer の 8bit に丸めた値）との差",
+    "source": "FR-DBG-07、40_検証 §3.7"
+  },
   "variant_frame_time_ratio": {
     "value": 1.05,
     "unit": "ratio",
