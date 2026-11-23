@@ -8,12 +8,10 @@ namespace SDEngine::EditorLink
 {
     ViewHost::ViewHost(IViewSurface& surface, SendFunction send) : surface(surface), send(std::move(send))
     {
-        this->surface.SetEvents(
-            {.on_focus = [this](bool focused) { this->NotifyFocus(focused); },
-             .on_shortcut = [this](std::string_view chord) { this->NotifyShortcut(std::string(chord)); },
-             .on_drop = [this](std::string_view guid, int32_t x,
-                               int32_t y) { this->NotifyDrop(std::string(guid), x, y); },
-             .on_input = [this](const InputEvent& event) { this->NotifyInput(event); }});
+        this->surface.SetEvents({.on_focus = [this](bool focused) { this->NotifyFocus(focused); },
+                                 .on_drop = [this](std::string_view guid, int32_t x,
+                                                   int32_t y) { this->NotifyDrop(std::string(guid), x, y); },
+                                 .on_input = [this](const InputEvent& event) { this->NotifyInput(event); }});
     }
 
     ViewHost::~ViewHost()
@@ -159,12 +157,6 @@ namespace SDEngine::EditorLink
         this->pending_events.push_back({.type = PendingEvent::Type::Focus, .focused = focused});
     }
 
-    void ViewHost::NotifyShortcut(std::string chord)
-    {
-        const std::lock_guard lock(this->events_mutex);
-        this->pending_events.push_back({.type = PendingEvent::Type::Shortcut, .text = std::move(chord)});
-    }
-
     void ViewHost::NotifyDrop(std::string guid, int32_t x, int32_t y)
     {
         const std::lock_guard lock(this->events_mutex);
@@ -210,9 +202,6 @@ namespace SDEngine::EditorLink
             {
             case PendingEvent::Type::Focus:
                 this->Emit(MakeEnvelope(ViewFocus{.focused = event.focused}));
-                break;
-            case PendingEvent::Type::Shortcut:
-                this->Emit(MakeEnvelope(Shortcut{.chord = std::move(event.text)}));
                 break;
             case PendingEvent::Type::Drop:
                 this->Emit(MakeEnvelope(DropOnView{.guid = std::move(event.text), .x = event.x, .y = event.y}));

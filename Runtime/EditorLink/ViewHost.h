@@ -20,7 +20,6 @@ namespace SDEngine::EditorLink
     struct ViewSurfaceEvents
     {
         std::function<void(bool focused)> on_focus;
-        std::function<void(std::string_view chord)> on_shortcut;
         // guid は 32 桁の小文字。x と y は、描画先の画素の座標。
         std::function<void(std::string_view guid, int32_t x, int32_t y)> on_drop;
         // マウスとキーの入力（カメラ操作。FR-SV-03）。
@@ -77,7 +76,6 @@ namespace SDEngine::EditorLink
         [[nodiscard]] QueryViewResult AnswerQueryView() const;
 
         void NotifyFocus(bool focused);
-        void NotifyShortcut(std::string chord);
         void NotifyDrop(std::string guid, int32_t x, int32_t y);
 
         // 子ウィンドウが受けたマウスとキーの入力を積む先（FR-SV-03）。ウィンドウのスレッドから積むので、キューは
@@ -91,7 +89,6 @@ namespace SDEngine::EditorLink
             enum class Type : uint8_t
             {
                 Focus,
-                Shortcut,
                 Drop,
             };
 
