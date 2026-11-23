@@ -78,8 +78,9 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     public ReadOnlyObservableCollection<HierarchyRowViewModel> VisibleRows { get; }
 
     /// <summary>
-    /// 検索の文字（最小の形。D-PH-20）。空でないあいだは、名前に文字を含むエンティティだけを、字下げなしの平らな一覧で出す。
-    /// 空に戻すとツリーに戻る。
+    /// 検索の文字（FR-HIE-06。D-SCOPE-12）。空白で区切った語（名前の一部、<c>t:Light</c> のような種類）をすべて満たすエンティティだけを、
+    /// 字下げなしの平らな一覧で出す（祖先の行は出さない。Unity と同じ）。一覧の中でも選択と、リネームなどの操作はできる。
+    /// 空（空白だけを含む）に戻すとツリーに戻り、選択したエンティティの祖先をすべて開く。
     /// </summary>
     public string SearchText
     {
@@ -91,7 +92,12 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
             {
                 return;
             }
+            var wasSearching = !_query.IsEmpty;
             _query = new HierarchySearchQuery(value);
+            if (wasSearching && _query.IsEmpty)
+            {
+                ExpandAncestorsOfSelection();
+            }
             RefreshVisible();
         }
     }
@@ -319,6 +325,9 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                     RefreshActive(reparented.Id);
                     structural = true;
                     break;
+                case ComponentAdded or ComponentRemoved:
+                    structural |= !_query.IsEmpty;   // 検索中は、種類の語で当てはまるかが変わる
+                    break;
                 case FieldsChanged { TypeName: EntityInfoView.TypeName } active when active.Paths.Contains("isActive"):
                     RefreshActive(active.Id);
                     break;
@@ -338,6 +347,29 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
             RefreshVisible();
         }
         RefreshSceneRow();
+    }
+
+    // 検索を消してツリーに戻るとき、選択したエンティティが見えるよう、祖先をすべて開く（D-SCOPE-12）。
+    private void ExpandAncestorsOfSelection()
+    {
+        foreach (var id in _selection.Selected)
+        {
+            for (var parent = _document.Find(id)?.Parent; parent is { } ancestor; parent = _document.Find(ancestor)?.Parent)
+            {
+                if (_rows.TryGetValue(ancestor, out var row) && !row.IsExpanded)
+                {
+                    _suspendRefresh++;
+                    try
+                    {
+                        row.IsExpanded = true;
+                    }
+                    finally
+                    {
+                        _suspendRefresh--;
+                    }
+                }
+            }
+        }
     }
 
     private void OnMetadataChanged(object? sender, EventArgs e)
@@ -510,7 +542,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
             foreach (var entity in _document.Entities())
             {
                 var row = _rows[entity.Id];
-                if (_query.Matches(row.Name))
+                if (_query.Matches(entity))
                 {
                     row.Depth = 0;
                     row.HasChildren = entity.Children.Count > 0;

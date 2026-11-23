@@ -385,7 +385,8 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
     [InlineData("Main Camera", "", true)]
     public void SearchQueryMatchesPartOfTheNameIgnoringCase(string name, string text, bool expected)
     {
-        Assert.Equal(expected, new HierarchySearchQuery(text).Matches(name));
+        var (document, ids) = TestScenes.Tree(name);
+        Assert.Equal(expected, new HierarchySearchQuery(text).Matches(document.Find(ids[name])!));
         Assert.Equal(text.Length == 0, new HierarchySearchQuery(text).IsEmpty);
     }
 }
