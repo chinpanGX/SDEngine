@@ -182,3 +182,6 @@ compile_commands.json
 
 # ===== Sponza（Tools/GetSponza.ps1 が取得する。D-TST-09）=====
 Tests/Data/Sponza/
+
+# ===== 利用者が用意したフォントの元の zip（約 61 MB。D-ENG-73）=====
+docs/1次情報/Noto_Sans_JP.zip
