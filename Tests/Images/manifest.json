@@ -31,12 +31,12 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_overlay": {
-      "approved": false,
+      "approved": true,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_primitives": {
-      "approved": false,
+      "approved": true,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
@@ -61,7 +61,7 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_volume_gizmo": {
-      "approved": false,
+      "approved": true,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     }
