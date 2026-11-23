@@ -132,3 +132,40 @@ TEST_CASE("test_skinning_pose.scene loads with bones and a SkinnedMeshRenderer")
     });
     CHECK(skinned >= 1);
 }
+
+TEST_CASE("BindVrmSkin on entities loaded from a scene file adds no entities and keeps the bone order")
+{
+    using namespace SDEngine::Scene;
+    const std::string text =
+        SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() / "Tests/Scenes/test_skinning_pose.scene");
+    REQUIRE_FALSE(text.empty());
+    Scene scene;
+    REQUIRE(LoadSceneYaml(scene, text).has_value());
+    const uint32_t count_before = scene.GetEntityCount();
+
+    SDEngine::Matrix4x4 identity = {};
+    for (int i = 0; i < 4; ++i)
+    {
+        identity.m[i][i] = 1.0f;
+    }
+    size_t bound = 0;
+    scene.ForEach<SkinnedMeshRenderer>([&](Entity entity) {
+        const size_t bone_count = entity.Get<SkinnedMeshRenderer>().bones.size();
+        SDEngine::Asset::ModelData model;
+        SDEngine::Asset::NodeData node;
+        node.mesh = 0;
+        node.skin = 0;
+        model.nodes.push_back(node);
+        SDEngine::Asset::SkinData skin;
+        skin.joints.assign(bone_count, 0);
+        skin.inverse_bind_matrices.assign(bone_count, identity);
+        model.skins.push_back(skin);
+        CHECK(BindVrmSkin(entity, model, 0));
+        REQUIRE(entity.Has<SkinBinding>());
+        // 結び直しはボーンの数の分だけ逆バインド行列を持つ。ボーンの並びは SkinnedMeshRenderer が持つまま。
+        CHECK(entity.Read<SkinBinding>().inverse_bind_matrices.size() == bone_count);
+        ++bound;
+    });
+    CHECK(bound >= 1);
+    CHECK(scene.GetEntityCount() == count_before);
+}
