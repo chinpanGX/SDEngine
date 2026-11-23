@@ -53,6 +53,9 @@ public partial class HierarchyPanel : UserControl
         return style;
     }
 
+    // 右クリックした行（シーンの行と、行でない所は null）。右クリックのメニューの Create は、これを親にして作る（FR-HIE-03）。
+    private EntityId? _contextParent;
+
     private HierarchyViewModel? Hierarchy => (DataContext as HierarchyPanelViewModel)?.Hierarchy;
 
     private void OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -120,6 +123,10 @@ public partial class HierarchyPanel : UserControl
     // 右クリックは、選んでいない行ならその行だけを選んでから、メニューを出す（Unity と同じ。選んでいる行の上なら、選択はそのまま）。
     private void OnPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
+        _contextParent = e.OriginalSource is DependencyObject target
+            && FindAncestor<ListBoxItem>(target) is { DataContext: HierarchyRowViewModel { IsSceneRow: false } clicked }
+            ? clicked.Id
+            : null;
         if (Hierarchy is not { } hierarchy || e.OriginalSource is not DependencyObject source)
         {
             return;
@@ -127,6 +134,48 @@ public partial class HierarchyPanel : UserControl
         if (FindAncestor<ListBoxItem>(source) is { DataContext: HierarchyRowViewModel { IsSceneRow: false, IsSelected: false } row })
         {
             hierarchy.Click(row.Id, ClickModifiers.None);
+        }
+    }
+
+    // ---- 作成メニュー（FR-HIE-03） ----
+
+    private CreateMenuViewModel? CreateMenu => (DataContext as HierarchyPanelViewModel)?.CreateMenu;
+
+    // 右クリックのメニューの Create: 開くたびに、右クリックした行を親にする項目を作り直す。
+    private void OnContextMenuOpened(object sender, RoutedEventArgs e)
+    {
+        ContextCreate.Items.Clear();
+        if (CreateMenu is { } menu)
+        {
+            FillCreateItems(ContextCreate.Items, menu.Items, _contextParent, "Hierarchy_Context_Create_");
+        }
+        ContextCreate.IsEnabled = ContextCreate.Items.Count > 0;
+        _contextParent = null;   // キーボードで開いたメニューに、前の右クリックの行を持ち越さない
+    }
+
+    // 上の行のボタン: 最上位に作る項目を、ボタンの下に出す。
+    private void OnCreateButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (CreateMenu is not { } menu)
+        {
+            return;
+        }
+        var popup = new ContextMenu { PlacementTarget = CreateButton, Placement = PlacementMode.Bottom };
+        FillCreateItems(popup.Items, menu.Items, null, "Hierarchy_Create_");
+        popup.IsOpen = true;
+    }
+
+    private static void FillCreateItems(ItemCollection target, IEnumerable<Core.Shell.MenuItemViewModel> items, EntityId? parent, string idPrefix)
+    {
+        foreach (var item in items)
+        {
+            var entry = new MenuItem { Header = item.Header, Command = item.Command, CommandParameter = parent };
+            System.Windows.Automation.AutomationProperties.SetAutomationId(entry, idPrefix + item.Header.Replace(" ", ""));
+            if (item.Children.Count > 0)
+            {
+                FillCreateItems(entry.Items, item.Children, parent, idPrefix);
+            }
+            target.Add(entry);
         }
     }
 

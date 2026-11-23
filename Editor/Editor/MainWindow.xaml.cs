@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
     private readonly HierarchyViewModel _hierarchy;
+    private readonly CreateMenuViewModel _createMenu;
     private readonly SyncSession _sync;
     private readonly EditCommandBuilder _edits;
     private readonly IDisposable? _assetSource;
@@ -67,10 +68,13 @@ public partial class MainWindow : Window
     {
         _connection = connection;
         _logs = logs;
+        var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
+        // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。
+        _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema);
         // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
         var playback = new PlaybackViewModel(connection.Channel);
         var shellCommands = new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets);
-        var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels);
+        var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels, _createMenu.Items);
         DataContext = viewModel;
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
@@ -92,8 +96,7 @@ public partial class MainWindow : Window
         var console = new ConsoleViewModel();
         console.Attach(logs);
         // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
-        // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
-        var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
+        // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。型情報は、メニュー（GameObject の作成の項目）より前に読む。
         // Volume の Inspector（FR-INS-06）は、Profile の置き場（開いている Profile。保存の操作で書く未保存の一覧につなぐ）が要る。
         // GUID の表（AssetDatabase。FR-PRJ-05）は先に作って走査し、Profile の置き場と Project で同じものを使う。リポジトリが見つからないときは、表の無いまま（パスのまま引く）。
         var repositoryRoot = FindRepositoryRoot();
@@ -141,7 +144,7 @@ public partial class MainWindow : Window
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
-            : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy)
+            : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy, _createMenu)
             : type == typeof(ProjectViewModel) ? project
             : null;
 

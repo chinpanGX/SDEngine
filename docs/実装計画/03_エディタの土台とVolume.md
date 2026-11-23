@@ -63,7 +63,7 @@
 | Local Volume のギズモ | FR-SV-07 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-07.md) | 未着手 |
 | Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | 名前の部分一致だけの最小の検索をここで作り、検索の 100 ms もここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) RESULT: PASS (Debug。xUnit 520、UI 16。HierarchyUiTests は Toggle パターンで全行を開く。約 5 分 40 秒)。 | 検証済み |
 | Hierarchy のドラッグ＆ドロップ | FR-HIE-02 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-02.md) RunTests Debug は PASS（xUnit 520、FlaUI 16）。Release と画面でのドラッグは未検証。 | 実装済み・未検証 |
-| Hierarchy の作成メニュー | FR-HIE-03 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-03.md) | 未着手 |
+| Hierarchy の作成メニュー | FR-HIE-03 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-03.md) RunTests.bat Debug は RESULT: PASS（UI は CreateEntityIntegration）。NFR-05 の対象への追加は、その仕組みができたときに足す。 | 検証済み |
 | リネーム・複製・削除 | FR-HIE-04 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-04.md) RESULT: PASS（Debug、xUnit 686 件）。 | 検証済み |
 | 非アクティブの灰色表示 | FR-HIE-05 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-05.md) RESULT: PASS（Debug、xUnit 692 件）。灰色のスクリーンショットは未取得。 | 検証済み |
 | Hierarchy の検索 | FR-HIE-06 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | FR-HIE-01 の最小の検索を広げる（D-PH-20、D-PH-17）。[作業の計画](03_エディタの土台とVolume/FR-HIE-06.md) RESULT: PASS（Debug、xUnit 714 件）。 | 検証済み |

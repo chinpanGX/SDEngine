@@ -7,11 +7,11 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:HierarchyPanelViewModel}"
              AutomationProperties.AutomationId="Panel_Hierarchy">
-    <!-- Hierarchy（FR-HIE-01）。上の行: 作成メニューの場所（FR-HIE-03 が足す）と検索欄（名前の部分一致だけの最小の形。FR-HIE-06 が広げる）。
+    <!-- Hierarchy（FR-HIE-01）。上の行: 作成メニューのボタン（FR-HIE-03。押すと最上位に作る項目を出す。右クリックのメニューの Create は、右クリックした行の子に作る）と検索欄（名前の部分一致だけの最小の形。FR-HIE-06 が広げる）。
          下: 見えている行だけを平らに並べた ListBox（VirtualizingStackPanel の Recycling で仮想化する）。字下げは Depth。
          選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの ListBoxItem のスタイルを土台にする）。
          マウスとキーボードは code-behind が ViewModel に渡す。行のドラッグ＆ドロップ（FR-HIE-02）も code-behind（落とす位置は上・中・下の 3 つ）。
-         名前の入力（FR-HIE-04）は行のテンプレートの RenameBox（Enter か、フォーカスが外れたら確定、Esc は取りやめ）。右クリックのメニューは Rename、Duplicate、Delete。
+         名前の入力（FR-HIE-04）は行のテンプレートの RenameBox（Enter か、フォーカスが外れたら確定、Esc は取りやめ）。右クリックのメニューは Create（開くたびに、code-behind が項目を作る）、Rename、Duplicate、Delete。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <UserControl.Resources>
         <local:DepthIndentConverter x:Key="DepthIndent" />
@@ -29,8 +29,8 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <ContentControl x:Name="CreateMenuSlot" Grid.Column="0" Margin="0,0,4,0"
-                            AutomationProperties.AutomationId="Hierarchy_CreateMenuSlot" />
+            <Button x:Name="CreateButton" Grid.Column="0" Margin="0,0,4,0" Content="+ &#x25BE;" MinWidth="36" Click="OnCreateButtonClick"
+                    AutomationProperties.AutomationId="Hierarchy_CreateButton" AutomationProperties.Name="Create" />
             <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      AutomationProperties.AutomationId="HierarchySearch" AutomationProperties.Name="Search" />
@@ -47,7 +47,9 @@
                  AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop"
                  AutomationProperties.AutomationId="HierarchyList">
             <ListBox.ContextMenu>
-                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}" Opened="OnContextMenuOpened">
+                    <MenuItem x:Name="ContextCreate" Header="Create" AutomationProperties.AutomationId="Hierarchy_Context_Create" />
+                    <Separator />
                     <MenuItem Header="Rename" InputGestureText="F2" Command="{Binding Commands.Rename}"
                               AutomationProperties.AutomationId="Hierarchy_Context_Rename" />
                     <MenuItem Header="Duplicate" InputGestureText="Ctrl+D" Command="{Binding Commands.Duplicate}"
