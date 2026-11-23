@@ -69,6 +69,9 @@ namespace SDEngine::RenderPipeline
     // VolumeStack の値から、Uber の効果の旗と値を埋める（Scene Color、LUT、Bloom、Dirt の番号は呼び出し側）。
     void FillUberEffects(const VolumeStack& stack, const BloomPlan& bloom, UberConstants& constants);
 
+    // Dirt の SRV の番号を入れる。0（引けなかった）なら Dirt の旗を下ろして掛けない。
+    void ApplyDirtTexture(UberConstants& constants, uint32_t dirt_index);
+
     // VolumeStack の値から、Film Grain の強さ、応答、フレームごとのずれを埋める（テクスチャの番号は呼び出し側）。
     void FillFinalEffects(const VolumeStack& stack, uint32_t frame, FinalConstants& constants);
 }

@@ -49,6 +49,13 @@ namespace SDEngine::RenderPipeline
             "Thin1.png",   "Thin2.png",   "Medium1.png", "Medium2.png", "Medium3.png",
             "Medium4.png", "Medium5.png", "Medium6.png", "Large01.png", "Large02.png"};
 
+        // 引けなかったとき LoadTexture は白を返す。白を掛けると一様に変わるので、0（掛けない）にする。
+        uint32_t LoadOptionalTexture(MaterialCache& materials, const AssetRef& reference, bool srgb)
+        {
+            const uint32_t index = materials.LoadTexture(reference, srgb);
+            return index == materials.GetWhiteTextureIndex() ? 0 : index;
+        }
+
         // Bloom の Dirt と Film Grain のテクスチャの SRV の番号を、state に入れる（FR-PP-02）。0 なら掛けない。
         void PrepareLensTextures(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state,
                                  uint32_t frame)
@@ -61,7 +68,7 @@ namespace SDEngine::RenderPipeline
                 const Bloom& bloom = stack.Get<Bloom>();
                 if (bloom.dirt_intensity.value > 0.0f && !(bloom.dirt_texture.value == AssetRef{}))
                 {
-                    state.dirt_index = materials.LoadTexture(bloom.dirt_texture.value, true);
+                    state.dirt_index = LoadOptionalTexture(materials, bloom.dirt_texture.value, true);
                 }
             }
             if (!stack.IsActive<FilmGrain>())
@@ -71,7 +78,7 @@ namespace SDEngine::RenderPipeline
             const FilmGrain& grain = stack.Get<FilmGrain>();
             if (grain.type.value == FilmGrainLookup::Custom)
             {
-                state.grain_index = materials.LoadTexture(grain.texture.value, false);
+                state.grain_index = LoadOptionalTexture(materials, grain.texture.value, false);
                 return;
             }
             const auto index = static_cast<size_t>(grain.type.value);

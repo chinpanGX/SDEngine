@@ -92,6 +92,15 @@ namespace SDEngine::RenderPipeline
         }
     }
 
+    void ApplyDirtTexture(UberConstants& constants, uint32_t dirt_index)
+    {
+        constants.dirt_index = dirt_index;
+        if (dirt_index == 0)
+        {
+            constants.flags &= ~UBER_FLAG_BLOOM_DIRT;
+        }
+    }
+
     void FillFinalEffects(const VolumeStack& stack, uint32_t frame, FinalConstants& constants)
     {
         constants.grain_intensity = 0.0f;

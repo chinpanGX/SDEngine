@@ -1,7 +1,7 @@
 // Bloom のパス（FR-PP-02）。URP の Bloom に沿った自前の解釈（段の数と寸法は PostProcessEffects.cpp の MakeBloomPlan）。
 //   PSPrefilter: Scene Color から、しきい値とクランプをかけて最初の縮小の大きさへ縮める
 //   PSDownsample: 1 段下の大きさへ縮める（4 タップの双線形）
-//   PSUpsample: 下の段を引き伸ばし、同じ大きさの上の段と Scatter で混ぜる（High Quality なら 4 タップのテント）
+//   PSUpsample: 下の段を引き伸ばし、同じ大きさの上の段と Scatter で混ぜる（High Quality ならバイキュービック）
 //
 // ルート定数: 0 入力の SRV の番号  1 上の段の SRV の番号（Upsample だけ）  2 threshold  3 clamp  4 scatter
 //            5 High Quality（0 か 1）
@@ -62,11 +62,7 @@ float4 PSUpsample(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Tar
     float3 blurred;
     if (high_quality != 0)
     {
-        uint width, height;
-        low.GetDimensions(width, height);
-        const float2 texel = 0.5 / float2(width, height);
-        blurred = (SampleBilinear(low, uv + texel * float2(-1, -1)).rgb + SampleBilinear(low, uv + texel * float2(1, -1)).rgb +
-                   SampleBilinear(low, uv + texel * float2(-1, 1)).rgb + SampleBilinear(low, uv + texel * float2(1, 1)).rgb) * 0.25;
+        blurred = SampleBicubic(low, uv).rgb;
     }
     else
     {

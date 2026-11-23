@@ -131,6 +131,20 @@ TEST_CASE(
     CHECK_FALSE(fixture.Stack().IsActive<FilmGrain>());
 }
 
+TEST_CASE("LensEffectsActive: Dirt が引けない（SRV が 0）とき、Dirt の旗は立たない (FR-PP-02)")
+{
+    UberConstants uber;
+    uber.flags = UBER_FLAG_BLOOM | UBER_FLAG_BLOOM_DIRT;
+    ApplyDirtTexture(uber, 0);
+    CHECK((uber.flags & UBER_FLAG_BLOOM_DIRT) == 0);
+    CHECK((uber.flags & UBER_FLAG_BLOOM) != 0);
+    ApplyDirtTexture(uber, 5);
+    CHECK(uber.dirt_index == 5);
+    uber.flags |= UBER_FLAG_BLOOM_DIRT;
+    ApplyDirtTexture(uber, 5);
+    CHECK((uber.flags & UBER_FLAG_BLOOM_DIRT) != 0);
+}
+
 TEST_CASE("LensEffectsActive: Bloom の段の数は URP と同じ求め方で、Max Iterations が上限 (FR-PP-02)")
 {
     const LensStackFixture fixture([](VolumeProfile& profile) { Set(profile.Add<Bloom>().intensity, 1.0f); });

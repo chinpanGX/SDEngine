@@ -154,11 +154,7 @@ namespace SDEngine::RenderPipeline
                 {
                     constants.bloom_index = context.GetSrvIndex(s->bloom_result);
                 }
-                constants.dirt_index = s->dirt_index;
-                if (s->dirt_index == 0)
-                {
-                    constants.flags &= ~UBER_FLAG_BLOOM_DIRT; // Dirt のテクスチャが引けなければ掛けない
-                }
+                ApplyDirtTexture(constants, s->dirt_index); // Dirt のテクスチャが引けなければ掛けない
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
                 std::memcpy(values.data(), &constants, sizeof(constants));
                 commands.SetRootConstants(std::span<const uint32_t>(values));
