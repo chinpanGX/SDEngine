@@ -47,7 +47,7 @@ Tests/
   Runtime.Tests/              doctest の exe。ライブラリごとにフォルダを分ける
   Editor.Tests/               xUnit。フォルダはエディタの機能ごと
   Editor.UiTests/             UI 自動化（FlaUI）と、プロセスをまたぐ統合テスト（D-TST-09）
-  Data/<機能>/                C++ と C# で共有するテスト用のデータ。Sponza/ は Tools/GetSponza.ps1 で取り、Git に入れない（D-TST-09）
+  Data/<機能>/                C++ と C# で共有するテスト用のデータ。Sponza/ の本体は Tools/GetSponza.ps1 で取り、Git に入れない。エディタの `AssetDatabase` と同じ形の `.meta` だけを入れる（D-TST-09、FR-ECS-04、D-ENG-74）
   Scenes/                     テストシーン（<名前>.scene。Unity と同じ YAML）（D-TST-09、D-ENG-59）
   Images/                     画像の候補（<シーン名>.png）と manifest.json（D-TST-09）
   tolerances.json             画像テストの許容値（D-TST-09）

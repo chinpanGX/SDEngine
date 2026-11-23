@@ -29,7 +29,7 @@ Profile のファイルを書くのはエディタだけ（D-EDT-03、[21_通信
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 編集 → 保存 → 読み込みの往復で完全一致 | `VolumeProfileSerializerTests`: Profile を作ってパラメータを編集し、保存して読み込み直したものと、元のメモリ上の Profile、書いたファイルのバイト列を比べる。全パラメータ型（9 型。Vector4 は FR-PP-04 で足し、10 型にする。D-VOL-15）と、型情報に無い項目を含める | `Build/test-log.txt` の xUnit の結果 |
+| 編集 → 保存 → 読み込みの往復で完全一致 | `VolumeProfileSerializerTests`: Profile を作ってパラメータを編集し、保存して読み込み直したものと、元のメモリ上の Profile、書いたファイルのバイト列を比べる。全パラメータ型（9 型。Vector4 は FR-PP-04 で足し、10 型にする。D-VOL-15。FR-PP-04 でこのテストも 10 型に広げる。D-VOL-16）と、型情報に無い項目を含める | `Build/test-log.txt` の xUnit の結果 |
 | （補助）ランタイムが同じ値を読む | `VolumeProfileLoaderTests`: エディタが書いた見本ファイルを C++ で読み、値が一致する | `Build/test-log.txt` の doctest の結果 |
 | （規約）全体 | `Tests\RunTests.bat Debug` と `Release` | `Build/test-results.txt` |
 
@@ -38,7 +38,7 @@ Profile のファイルを書くのはエディタだけ（D-EDT-03、[21_通信
 - Volume のコア（FR-VOL-01）
 - 型情報の書き出しと Inspector 生成（FR-EDT-02）、メニュー・ツールバー・ステータスバー（FR-EDT-05。File の Save）、全編集操作の Undo / Redo（FR-EDT-08）
 - C# の単体テスト（FR-TST-03）
-- このあとの要件でつなぐもの: 接続中にエディタから届いた Profile（`SyncDoc`）で `VolumeProfile` を作り直す受け口（EditorLink。D-ENG-52）はシーン全体送信と差分同期（FR-EDT-14）、Texture の参照を GUID に替えるのは FR-PRJ-05、シーンと一緒に書くことと終了時の保存確認はシーンの保存と読み込み（FR-EDT-09）、Ctrl+S は FR-EDT-07
+- このあとの要件でつなぐもの: 接続中にエディタから届いた Profile（`SyncDoc`）で `VolumeProfile` を作り直す受け口（EditorLink。D-ENG-52）はシーン全体送信と差分同期（FR-EDT-14）、Texture の参照を GUID に替えるのは FR-INS-07（D-EDT-33）、シーンと一緒に書くことと終了時の保存確認はシーンの保存と読み込み（FR-EDT-09）、Ctrl+S は FR-EDT-07
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 

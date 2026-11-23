@@ -32,6 +32,7 @@
 | Asset | `AssetRegistry`（FR-PRJ-05）の監視 | — | ランタイムのファイル監視で `.meta` の追加、削除、移動を GUID の表に反映する（[02_規約](../../仕様書/基盤/02_規約.md) §3.4） |
 | Runtime.exe | 接続していないとき（ヘッドレス）のドキュメントの監視 | — | 接続中は監視しない（3.5 節） |
 | Editor.Tests / 統合テスト | `Assets/AssetWatcherTests.cs`、`Assets/DocumentReloaderTests.cs` と、反映時間を測る統合テスト（L2-i） | xUnit | 一覧の反映、競合の確認、Profile・テクスチャの反映時間 |
+| Editor.Core、EditorLink | `Editor/Editor.Core/Protocol/protocol.json` | `SyncBegin` の `reason` | `DocumentReload` を足す（値は 9。`Manual` の後ろ。protocol.json）。ファイル監視でドキュメントを読み直したときの全体同期に使う（D-EDT-32 (1)） |
 
 ### 動作検証（受け入れ条件ごと）
 
