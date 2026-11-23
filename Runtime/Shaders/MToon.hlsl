@@ -10,6 +10,7 @@
 #include "ClusteredLighting.hlsli"
 #include "DrawCommon.hlsli"
 #include "MToonShading.h"
+#include "PbrNeutral.hlsli"
 #include "Shadows.hlsli"
 
 static const uint TOON_BASE_COLOR = 48;
@@ -231,8 +232,10 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
 
     if (toon_debug_view != MTOON_DEBUG_OFF)
     {
-        // 式の途中の値（FR-DBG-09）。Tonemap の露出の掛け算を打ち消して、値をそのまま出す。
-        return ToonExposureCompensate(MToonDebugTerm((int)toon_debug_view, surface, main_light, direct, sh9), exposure);
+        // 式の途中の値（FR-DBG-09）。Tonemap の露出の掛け算と PBR Neutral を打ち消して、値をそのまま出す
+        // （Toon は Tonemap より前の Scene Color に描くため、逆関数で戻す）。
+        const float3 term = MToonDebugTerm((int)toon_debug_view, surface, main_light, direct, sh9);
+        return ToonExposureCompensate(PbrNeutralInverse(term), exposure);
     }
     return ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9), exposure);
 }

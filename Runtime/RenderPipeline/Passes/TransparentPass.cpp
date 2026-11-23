@@ -13,6 +13,7 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
+#include "RenderPipeline/Toon/ToonDebugView.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -59,6 +60,11 @@ namespace SDEngine::RenderPipeline
                 const Rhi::GraphicsPipelineState* current = nullptr;
                 for (const TransparentDrawItem& item : d.transparent_draws)
                 {
+                    // OutlineOnly（FR-DBG-09）は、トゥーンの本体（MToon の BLEND）を描かない。
+                    if (item.toon && d.toon_debug_view == static_cast<uint32_t>(ToonDebugViewMode::OutlineOnly))
+                    {
+                        continue;
+                    }
                     const int double_sided = item.draw.double_sided ? 1 : 0;
                     const Rhi::GraphicsPipelineState* wanted =
                         item.toon ? d.toon_transparent[double_sided][item.depth_write ? 1 : 0].get()
@@ -77,7 +83,8 @@ namespace SDEngine::RenderPipeline
                         d.cluster_culler->GetSrvIndex(),
                         d.cluster_constants_offset,
                         d.punctual_lights_offset,
-                        d.shadow_offset};
+                        d.shadow_offset,
+                        item.toon ? d.toon_debug_view : 0u};
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(item.draw.index_count);
                 }

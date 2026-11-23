@@ -31,4 +31,25 @@ float3 PbrNeutralToneMapping(float3 color)
     return lerp(color, new_peak * float3(1.0f, 1.0f, 1.0f), g);
 }
 
+// PbrNeutralToneMapping の逆関数（FR-DBG-09 のトゥーンのデバッグ表示用。値を Tonemap のあとにそのまま出す）。
+// 入力は [0, 1] に切る。灰色（Shading、Shadow、GI）は厳密に戻る。色つき（Rim、Emission）は、出力のピークが 0.76 未満なら厳密で、
+// それ以上は彩度を落とす項（desaturation）を無視した近似（shortcut: 明るい色つきの値は、少し暗く出る。FR-PP-01 のあとは Tonemap を
+// 飛ばす経路に変えて、この関数を消す）。
+float3 PbrNeutralInverse(float3 mapped)
+{
+    const float start_compression = 0.8f - 0.04f;
+    const float d = 1.0f - start_compression;
+
+    float3 color = clamp(mapped, 0.0f, 0.999f);
+    const float peak = max(color.r, max(color.g, color.b));
+    if (peak >= start_compression)
+    {
+        color *= (d * d / (1.0f - peak) + start_compression - d) / peak;
+    }
+
+    const float m = min(color.r, min(color.g, color.b));
+    const float x = m < 0.04f ? sqrt(m / 6.25f) : m + 0.04f;
+    return color + (x - m);
+}
+
 #endif
