@@ -40,7 +40,7 @@ namespace
     namespace Rhi = SDEngine::RenderHardwareInterface;
     using SDEngine::Tests::ReferenceRaycaster;
 
-    constexpr uint32_t IMAGE_SIZE = 256;
+    constexpr uint32_t IMAGE_SIZE = 512;
     constexpr float CAMERA_HEIGHT = 6.0f;
     constexpr float FOV_Y = 1.0471976f;
     // 内蔵のモデルのメッシュの番号（Cube、Sphere、Plane の順）。
@@ -207,7 +207,7 @@ TEST_CASE("[rt] ray traced shadows match a CPU reference and the cascaded shadow
     REQUIRE(uploaded.has_value());
     const GpuModel model = std::move(*uploaded);
     Rhi::CommandList& commands = (*frames)->GetCommandList();
-    REQUIRE((*raytracing)->Update(commands, scene, std::span<const GpuModel>(&model, 1), 0).has_value());
+    REQUIRE((*raytracing)->Update(commands, scene, std::span<const GpuModel>(&model, 1), nullptr, 0).has_value());
     CHECK((*raytracing)->GetInstanceCount(0) == 3);
     (*pass)->Record(commands, gpu.GetHeap(), (*sample_buffer)->GetSrvIndex(), (*output)->GetUavIndex(), count,
                     (*raytracing)->GetTlas().GetSrvIndex(), to_light);
@@ -243,8 +243,8 @@ TEST_CASE("[rt] ray traced shadows match a CPU reference and the cascaded shadow
         models.Collect();
         Rhi::CommandList& next = (*frames)->GetCommandList();
         const uint64_t before = Tests::GetThreadAllocationCount();
-        REQUIRE((*raytracing)->Update(next, scene, std::span<const GpuModel>(&model, 1), 0).has_value());
-        REQUIRE((*raytracing)->Update(next, scene, std::span<const GpuModel>(&model, 1), 0).has_value());
+        REQUIRE((*raytracing)->Update(next, scene, std::span<const GpuModel>(&model, 1), nullptr, 0).has_value());
+        REQUIRE((*raytracing)->Update(next, scene, std::span<const GpuModel>(&model, 1), nullptr, 0).has_value());
         const uint64_t allocations = Tests::GetThreadAllocationCount() - before;
         CHECK(allocations == 0);
         REQUIRE((*frames)->EndFrame().has_value());
@@ -252,8 +252,7 @@ TEST_CASE("[rt] ray traced shadows match a CPU reference and the cascaded shadow
     }
 
     // 受け入れ条件 2: CSM（Deferred の影）と比べる。CSM の影の有無は、「影あり」「影なし」「太陽なし」の 3
-    // 回の描画から、 太陽の寄与の割合（0〜1）を求め、0.5 で二値にする。平面の画素だけを比べる（箱と球の側面は、CSM
-    // のバイアスの 影響が大きく、比べる対象にしない）。
+    // 回の描画から、 太陽の寄与の割合（0〜1）を求め、0.5 で二値にする。幾何のある全画素（平面、箱、球）を比べる。
     // RT の描画までに、Debug Layer のメッセージは 0。2 台目のデバイス（DeferredFixture）の作成の警告 989 が
     // こちらのデバイスのコールバックにも届くので、作成の前に確かめる。
     CHECK(device.GetDebugMessageCount() == 0);
@@ -269,17 +268,13 @@ TEST_CASE("[rt] ray traced shadows match a CPU reference and the cascaded shadow
     const Tests::DeferredFrame ambient = fixture.Render(no_sun);
     CHECK(fixture.GetDebugMessageCount() == 0);
 
-    size_t ground_pixels = 0;
+    size_t compared_pixels = 0;
     size_t csm_mismatches = 0;
     for (uint32_t y = 0; y < IMAGE_SIZE; ++y)
     {
         for (uint32_t x = 0; x < IMAGE_SIZE; ++x)
         {
             const size_t index = static_cast<size_t>(y) * IMAGE_SIZE + x;
-            if (instances[index] != 0)
-            {
-                continue;
-            }
             const float range = full.scene_color.At(x, y, 1) - ambient.scene_color.At(x, y, 1);
             if (range <= 0.0f)
             {
@@ -287,13 +282,13 @@ TEST_CASE("[rt] ray traced shadows match a CPU reference and the cascaded shadow
             }
             const float sun_fraction = (csm.scene_color.At(x, y, 1) - ambient.scene_color.At(x, y, 1)) / range;
             const uint32_t csm_lit = sun_fraction >= 0.5f ? 1u : 0u;
-            ++ground_pixels;
+            ++compared_pixels;
             csm_mismatches += csm_lit != traced[index] ? 1 : 0;
         }
     }
-    REQUIRE(ground_pixels > 0);
-    const double csm_ratio = static_cast<double>(csm_mismatches) / static_cast<double>(ground_pixels);
-    LogInfo(std::format("RT の影と CSM の不一致（平面の画素）: {} / {} ({:.5f})", csm_mismatches, ground_pixels,
+    REQUIRE(compared_pixels > 0);
+    const double csm_ratio = static_cast<double>(csm_mismatches) / static_cast<double>(compared_pixels);
+    LogInfo(std::format("RT の影と CSM の不一致（幾何の全画素）: {} / {} ({:.5f})", csm_mismatches, compared_pixels,
                         csm_ratio));
     CHECK(csm_ratio <= Tests::GetTolerance("rt_shadow_vs_shadow_map"));
 }

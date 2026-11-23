@@ -21,6 +21,8 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class MaterialCache;
+
     // シーンの BLAS（メッシュのプリミティブごとに 1 回だけ構築）と TLAS（毎フレーム作り直す）、インスタンスの表
     // （RaytracingInstanceData の並び。TLAS の InstanceID が行番号）を持つ（FR-GI-01）。
     // 毎フレームのヒープ確保は 0（NFR-11）。BLAS を新しく作るフレームだけ確保する。
@@ -33,9 +35,12 @@ namespace SDEngine::RenderPipeline
             uint32_t max_instances);
 
         // scene のメッシュから、必要な BLAS を構築し、slot のインスタンスの表と TLAS を構築するコマンドを記録する。
-        // models は scene.meshes[].model の添字で引く。
+        // models は scene.meshes[].model の添字で引く。半透明かは Deferred
+        // と同じく、マテリアルの参照（scene.materials） を materials で引いて決める（materials が
+        // nullptr、または引けないときは、半透明にしない）。 毎フレーム TLAS を作り直す（ALLOW_UPDATE
+        // の更新は使わない）。
         [[nodiscard]] Result<void> Update(RenderHardwareInterface::CommandList& commands, const RenderScene& scene,
-                                          std::span<const GpuModel> models, uint32_t slot);
+                                          std::span<const GpuModel> models, MaterialCache* materials, uint32_t slot);
 
         [[nodiscard]] RenderHardwareInterface::TopLevelAS& GetTlas() noexcept
         {
@@ -59,10 +64,19 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::TopLevelAS> tlas;
         // slot ごとのインスタンスの表（Upload ヒープ）。
         std::vector<std::unique_ptr<RenderHardwareInterface::Buffer>> tables;
-        // プリミティブのインデックスバッファを鍵にする（GpuPrimitive が生きている間は動かない）。
-        std::unordered_map<const RenderHardwareInterface::Buffer*,
-                           std::unique_ptr<RenderHardwareInterface::BottomLevelAS>>
-            blases;
+        // プリミティブのインデックスバッファを鍵にする。モデルを解放してアドレスが再利用されても古い BLAS を使わない
+        // ように、頂点バッファと数も覚えて照合する。keep_frames 回の更新のあいだ使われなかったものは捨てる。
+        struct BlasEntry
+        {
+            std::unique_ptr<RenderHardwareInterface::BottomLevelAS> blas;
+            const RenderHardwareInterface::Buffer* vertices = nullptr;
+            uint32_t index_count = 0;
+            uint64_t last_used = 0;
+        };
+        std::unordered_map<const RenderHardwareInterface::Buffer*, BlasEntry> blases;
+        uint64_t update_count = 0;
+        uint32_t keep_frames = 0;
+        bool overflow_warned = false;
         // 毎フレーム使い回す（確保しない）。
         std::vector<RenderHardwareInterface::TlasInstance> instances;
         uint32_t max_instances = 0;

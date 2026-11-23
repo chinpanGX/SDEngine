@@ -110,7 +110,7 @@
   "rt_shadow_vs_shadow_map": {
     "value": 0.01,
     "unit": "ratio",
-    "description": "RT の影と、Deferred の影（CSM。PCF を 0.5 で二値化）の、影か光かが食い違う画素の割合（地面の画素に対する）",
+    "description": "RT の影と、Deferred の影（CSM。PCF を 0.5 で二値化）の、影か光かが食い違う画素の割合（幾何のある全画素に対する）",
     "source": "40_検証 §3.7、FR-GI-01"
   }
 }

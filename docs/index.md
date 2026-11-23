@@ -208,7 +208,7 @@
 | [FR-DEMO-01 デモ v1（屋外の時刻進行）](実装計画/12_デモv1/FR-DEMO-01.md) | 146 |
 | [13 Surface Cache GI](実装計画/13_SurfaceCacheGI.md) | 20 |
 | [FR-DBG-11 GI デバッグパネル](実装計画/13_SurfaceCacheGI/FR-DBG-11.md) | 136 |
-| [FR-GI-01 DXR 基盤とレイクエリ影](実装計画/13_SurfaceCacheGI/FR-GI-01.md) | 139 |
+| [FR-GI-01 DXR 基盤とレイクエリ影](実装計画/13_SurfaceCacheGI/FR-GI-01.md) | 141 |
 | [FR-GI-02 リファレンス・パストレーサ](実装計画/13_SurfaceCacheGI/FR-GI-02.md) | 139 |
 | [FR-GI-03 SCGI のキャッシュ本体](実装計画/13_SurfaceCacheGI/FR-GI-03.md) | 156 |
 | [FR-GI-04 SCGI の Resolve とライティング合成](実装計画/13_SurfaceCacheGI/FR-GI-04.md) | 152 |

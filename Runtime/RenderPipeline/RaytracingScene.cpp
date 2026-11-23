@@ -3,11 +3,14 @@
 #include "RenderPipeline/RaytracingScene.h"
 
 #include <cstring>
+#include <format>
 
 #include "Core/Assert.h"
+#include "Core/Log.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderPipeline/MaterialCache.h"
 #include "Shaders/Raytracing/RaytracingInstance.h"
 
 namespace SDEngine::RenderPipeline
@@ -26,6 +29,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RaytracingScene> self(new RaytracingScene());
         self->device = &device;
         self->max_instances = max_instances;
+        self->keep_frames = slot_count + 1;
         auto tlas = Rhi::TopLevelAS::Create(device, max_instances, slot_count);
         if (!tlas)
         {
@@ -63,10 +67,12 @@ namespace SDEngine::RenderPipeline
     }
 
     Result<void> RaytracingScene::Update(Rhi::CommandList& commands, const RenderScene& scene,
-                                         std::span<const GpuModel> models, uint32_t slot)
+                                         std::span<const GpuModel> models, MaterialCache* materials, uint32_t slot)
     {
         Check(slot < this->tables.size(), "RaytracingScene::Update の slot が範囲外");
         this->instances.clear();
+        ++this->update_count;
+        bool overflow = false;
         const std::span<std::byte> table = this->tables[slot]->Map();
         auto* rows = reinterpret_cast<RaytracingInstanceData*>(table.data());
 
@@ -77,23 +83,40 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const GpuModel& model = models[item.model];
+            uint32_t primitive_index = 0;
             for (const GpuPrimitive& primitive : model.meshes[item.mesh].primitives)
             {
+                const uint32_t material_slot = primitive_index++;
                 if (!primitive.vertices || !primitive.indices || primitive.index_count == 0)
                 {
                     continue;
                 }
-                // 半透明のメッシュは影を落とさない。
-                if (primitive.material < model.materials.size() &&
-                    model.materials[primitive.material].base_color_factor.w < 1.0f)
+                // 半透明のメッシュは影を落とさない（DeferredRenderer と同じ判定。モデルのマテリアルは不透明）。
+                if (materials != nullptr && material_slot < item.material_count)
                 {
-                    continue;
+                    const RenderMaterialRef& reference = scene.materials[item.material_first + material_slot];
+                    if (reference.asset.guid != Guid{})
+                    {
+                        const LitMaterialGpu* lit = materials->Find(reference.asset);
+                        if (lit != nullptr && lit->transparent)
+                        {
+                            continue;
+                        }
+                    }
                 }
                 if (this->instances.size() >= this->max_instances)
                 {
+                    overflow = true;
                     break;
                 }
                 auto found = this->blases.find(primitive.indices.get());
+                if (found != this->blases.end() && (found->second.vertices != primitive.vertices.get() ||
+                                                    found->second.index_count != primitive.index_count))
+                {
+                    // アドレスが再利用された古い BLAS。
+                    this->blases.erase(found);
+                    found = this->blases.end();
+                }
                 if (found == this->blases.end())
                 {
                     Rhi::BlasDesc desc;
@@ -108,7 +131,10 @@ namespace SDEngine::RenderPipeline
                         return std::unexpected(blas.error());
                     }
                     commands.BuildBottomLevelAS(**blas);
-                    found = this->blases.emplace(primitive.indices.get(), std::move(*blas)).first;
+                    found = this->blases
+                                .emplace(primitive.indices.get(), BlasEntry{std::move(*blas), primitive.vertices.get(),
+                                                                            primitive.index_count, 0})
+                                .first;
                 }
 
                 const uint32_t row = static_cast<uint32_t>(this->instances.size());
@@ -122,7 +148,8 @@ namespace SDEngine::RenderPipeline
                     }
                 }
                 instance.instance_id = row;
-                instance.blas = found->second.get();
+                found->second.last_used = this->update_count;
+                instance.blas = found->second.blas.get();
                 this->instances.push_back(instance);
 
                 RaytracingInstanceData& data = rows[row];
@@ -136,6 +163,16 @@ namespace SDEngine::RenderPipeline
                 }
             }
         }
+        if (overflow && !this->overflow_warned)
+        {
+            this->overflow_warned = true;
+            LogWarning("Render", std::format("RT のインスタンスが上限 {} を超えた。超えた分は影を落とさない",
+                                             this->max_instances));
+        }
+        // 使われなくなった BLAS を捨てる（飛行中のフレームが使い終えるまで残す）。
+        std::erase_if(this->blases, [this](const auto& entry) {
+            return entry.second.last_used + this->keep_frames < this->update_count;
+        });
         this->tlas->SetInstances(slot, this->instances);
         commands.BuildTopLevelAS(*this->tlas, slot);
         return {};
