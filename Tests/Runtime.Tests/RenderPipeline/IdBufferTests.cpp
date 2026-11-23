@@ -21,7 +21,7 @@
 #include "RenderPipeline/EditorPasses/PickReadback.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/RenderScene.h"
-#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 
 // FR-SV-04 クリック選択（ID バッファ）の GPU の部分。メッシュとアイコンの番号、深度での前後、読み戻し。
@@ -62,8 +62,8 @@ namespace
                 std::make_unique<RenderPipeline::TextureUploader>(*this->device, *this->heap, *this->frames);
             this->models = std::make_unique<RenderPipeline::ModelUploader>(*this->device, *this->heap, *this->frames,
                                                                            *this->textures);
-            auto created_renderer = RenderPipeline::SimpleMeshRenderer::Create(*this->device, *this->heap,
-                                                                               *this->frames, Rhi::Format::Rgba8Unorm);
+            auto created_renderer =
+                RenderPipeline::EditorMeshRenderer::Create(*this->device, *this->heap, *this->frames);
             REQUIRE(created_renderer.has_value());
             this->renderer = std::move(*created_renderer);
             auto created_pass = RenderPipeline::IdBufferPass::Create(*this->device, *this->heap, *this->frames);
@@ -116,7 +116,7 @@ namespace
         std::unique_ptr<Rhi::FrameResources> frames;
         std::unique_ptr<RenderPipeline::TextureUploader> textures;
         std::unique_ptr<RenderPipeline::ModelUploader> models;
-        std::unique_ptr<RenderPipeline::SimpleMeshRenderer> renderer;
+        std::unique_ptr<RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<RenderPipeline::IdBufferPass> pass;
         std::unique_ptr<RenderPipeline::PickReadback> readback;
     };

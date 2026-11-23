@@ -1,0 +1,9 @@
+{
+  "kind": "cmd",
+  "type": "DocSet",
+  "body": {
+    "guid": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "kind": "RenderPipelineAsset",
+    "body": "%YAML 1.1\n"
+  }
+}

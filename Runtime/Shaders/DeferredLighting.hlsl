@@ -1,0 +1,151 @@
+// パス 8: Deferred Lighting（D-RND-01）。フルスクリーンで GBuffer を読み、Scene Color（HDR）に書く。
+// Directional ライトの直接光と、Point と Spot の直接光（クラスタのライトリスト。ClusteredLighting.hlsli）、IBL のスタブの環境光
+// （LightingStubs.hlsli）を足す。影は Shadows.hlsli（FR-RND-04）。GI はスタブ。
+// ステンシルの印のある画素（トゥーン。Q-TOON-12）は飛ばす（0 を書く。トゥーンの描画経路が後で上書きする）。
+// GBuffer の無い画素（深度 0）は、IBL のスタブと同じ放射輝度を書く。
+//
+// ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2〜5 GBuffer0〜3 の SRV の番号
+//             6 深度の SRV の番号  7 ステンシルの SRV の番号
+//             8 クラスタの出力のバッファの SRV の番号  9 ClusterConstants のバイトオフセット
+//             10 PunctualLightGpu の並びのバイトオフセット（どちらもリングの中）  11 影の定数のバイトオフセット
+//             12 デバッグ表示（0 なし、1 ライティングのみ=Albedo を白にする、2 CSM の分割=分割の色を掛ける。FR-DBG-07）
+#include "Brdf.hlsli"
+#include "ClusteredLighting.hlsli"
+#include "GBufferEncoding.hlsli"
+#include "LightingStubs.hlsli"
+#include "Shadows.hlsli"
+
+cbuffer LightingConstants : register(b0)
+{
+    uint frame_ring_index;
+    uint frame_ring_offset;
+    uint gbuffer0_index;
+    uint gbuffer1_index;
+    uint gbuffer2_index;
+    uint gbuffer3_index;
+    uint depth_index;
+    uint stencil_index;
+    uint cluster_buffer_index;
+    uint cluster_constants_offset;
+    uint punctual_lights_offset;
+    uint shadow_ring_offset;
+    uint lighting_debug;
+};
+
+static const uint LIGHTING_DEBUG_ONLY = 1;
+static const uint LIGHTING_DEBUG_CASCADES = 2;
+
+// CSM の分割の色（カスケード 0〜3。URP の Rendering Debugger の色は未確認なので、見分けやすい 4 色にした）。
+static const float3 CASCADE_TINTS[4] = {float3(1.0, 0.35, 0.35), float3(0.35, 1.0, 0.35), float3(0.4, 0.5, 1.0),
+                                         float3(1.0, 1.0, 0.35)};
+
+static const uint FRAME_INVERSE_VIEW_PROJ = 128;
+static const uint FRAME_CAMERA = 192;
+static const uint FRAME_LIGHT_DIRECTION = 208;
+static const uint FRAME_LIGHT_RADIANCE = 224;
+static const uint FRAME_SCREEN = 240;
+
+float4 VSMain(uint id : SV_VertexID, out float2 uv : TEXCOORD0) : SV_Position
+{
+    // 画面全体を覆う 1 つの三角形。
+    uv = float2((id << 1) & 2, id & 2);
+    return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
+}
+
+float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
+{
+    const int3 pixel = int3(int2(position.xy), 0);
+    Texture2D<float> depth_texture = ResourceDescriptorHeap[depth_index];
+    const float depth = depth_texture.Load(pixel);
+    if (depth <= 0.0)
+    {
+        return float4(SampleIblSpecularStub(float3(0, 1, 0), 0.0), 1.0);
+    }
+    Texture2D<uint2> stencil_texture = ResourceDescriptorHeap[stencil_index];
+    if (stencil_texture.Load(pixel).y != 0)
+    {
+        return float4(0, 0, 0, 1);
+    }
+
+    ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
+    const float4x4 inverse_view_projection = float4x4(
+        asfloat(ring.Load4(frame_ring_offset + FRAME_INVERSE_VIEW_PROJ)),
+        asfloat(ring.Load4(frame_ring_offset + FRAME_INVERSE_VIEW_PROJ + 16)),
+        asfloat(ring.Load4(frame_ring_offset + FRAME_INVERSE_VIEW_PROJ + 32)),
+        asfloat(ring.Load4(frame_ring_offset + FRAME_INVERSE_VIEW_PROJ + 48)));
+    const float3 camera_position = asfloat(ring.Load3(frame_ring_offset + FRAME_CAMERA));
+    const float3 to_light = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_DIRECTION));
+    const float3 light_radiance = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_RADIANCE));
+    const float4 screen = asfloat(ring.Load4(frame_ring_offset + FRAME_SCREEN));
+
+    // 深度から世界座標を求める（Reverse-Z。D-CNV-02）。
+    const float2 ndc = float2((position.x) * screen.z * 2.0 - 1.0, 1.0 - (position.y) * screen.w * 2.0);
+    const float4 world_homogeneous = mul(float4(ndc, depth, 1.0), inverse_view_projection);
+    const float3 world_position = world_homogeneous.xyz / world_homogeneous.w;
+
+    Texture2D<float4> gbuffer0 = ResourceDescriptorHeap[gbuffer0_index];
+    Texture2D<float4> gbuffer1 = ResourceDescriptorHeap[gbuffer1_index];
+    Texture2D<float4> gbuffer2 = ResourceDescriptorHeap[gbuffer2_index];
+    Texture2D<float4> gbuffer3 = ResourceDescriptorHeap[gbuffer3_index];
+    const float4 g0 = gbuffer0.Load(pixel);
+    const float4 g1 = gbuffer1.Load(pixel);
+    const float4 g2 = gbuffer2.Load(pixel);
+    const float3 emission = gbuffer3.Load(pixel).rgb;
+
+    // ライティングのみ（URP の Lighting Debug Mode と同じ考え方）は、Albedo を白にして、同じライティングを通す。
+    const float3 albedo = lighting_debug == LIGHTING_DEBUG_ONLY ? float3(1, 1, 1) : g0.rgb;
+    const float metallic = g1.r;
+    const float occlusion = g1.a;
+    const float3 normal = DecodeNormalOct24(g2.rgb);
+    const float smoothness = g2.a;
+
+    const float perceptual_roughness = 1.0 - smoothness;
+    const float roughness = max(perceptual_roughness * perceptual_roughness, MIN_ROUGHNESS);
+    const float3 view = normalize(camera_position - world_position);
+    const float n_dot_v = max(dot(normal, view), 1e-4);
+    const float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
+    const float3 diffuse_color = albedo * (1.0 - metallic);
+
+    // 環境光（IBL のスタブ）。反射率は (f0 * A + B) にマルチスキャッタリングの補償を掛けたもの。拡散は、鏡面に回った分
+    // を引いて、エネルギーを保つ。
+    const float2 dfg = EnvironmentBrdfApprox(perceptual_roughness, n_dot_v);
+    const float3 specular_reflectance = (f0 * dfg.x + dfg.y) * MultiScatterCompensation(f0, dfg);
+    const float3 reflection = reflect(-view, normal);
+    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuseStub(normal) * occlusion;
+    color += specular_reflectance * SampleIblSpecularStub(reflection, perceptual_roughness) *
+             SpecularOcclusion(n_dot_v, occlusion, roughness);
+
+    // Directional ライトの直接光。強さは、URP と同じく π を掛けた放射照度として扱う（拡散は albedo、鏡面は π * BRDF）。
+    const float n_dot_l = saturate(dot(normal, to_light));
+    if (n_dot_l > 0.0)
+    {
+        const float3 half_vector = normalize(view + to_light);
+        const float n_dot_h = saturate(dot(normal, half_vector));
+        const float v_dot_h = saturate(dot(view, half_vector));
+        const float3 brdf = DiffuseLambert(diffuse_color) +
+                            SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
+        color += brdf * PI * light_radiance * n_dot_l *
+                 SampleDirectionalShadow(ring, shadow_ring_offset, world_position);
+    }
+    {
+        const ClusterConstants cluster_constants = LoadClusterConstants(ring, cluster_constants_offset);
+        ByteAddressBuffer clusters = ResourceDescriptorHeap[cluster_buffer_index];
+        const float view_depth = mul(float4(world_position, 1.0), cluster_constants.view).z;
+        const uint cluster_index = ComputeClusterIndex(cluster_constants, uint2(position.xy), view_depth);
+        color += AccumulatePunctualLights(ring, punctual_lights_offset, shadow_ring_offset, clusters,
+                                          cluster_index, world_position,
+                                          normal, view, diffuse_color, f0, roughness, n_dot_v);
+    }
+    color += GiStub(world_position, normal);
+    // ライティングのみは、拡散と鏡面の直接光と環境光だけを見せる（自発光は入れない）。
+    if (lighting_debug != LIGHTING_DEBUG_ONLY)
+    {
+        color += emission;
+    }
+    if (lighting_debug == LIGHTING_DEBUG_CASCADES)
+    {
+        const uint cascade = SelectCascade(ring, shadow_ring_offset, world_position);
+        color *= cascade == NO_SHADOW_INDEX ? float3(1, 1, 1) : CASCADE_TINTS[cascade];
+    }
+    return float4(color, 1.0);
+}

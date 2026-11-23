@@ -2,6 +2,8 @@
 
 #include "RenderHardwareInterface/CommandList.h"
 
+#include <ranges>
+
 #include "Core/Assert.h"
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -192,9 +194,15 @@ namespace SDEngine::RenderHardwareInterface
         }
 
         // メモリの持ち主の切り替え。after の中身は未定義（Layout を UNDEFINED から始め、DISCARD を付ける）。
-        void AliasingEnhanced(ID3D12GraphicsCommandList7& list, Texture& after, uint32_t& emitted)
+        void AliasingEnhanced(ID3D12GraphicsCommandList& legacy_list, ID3D12GraphicsCommandList7& list, Texture& after,
+                              uint32_t& emitted)
         {
-            const EnhancedBarrierDesc target = ToEnhancedBarrierFromD3D12State(after.GetState());
+            // 従来の状態（RENDER_TARGET など）のまま Enhanced のバリアを出すと、Debug Layer が相互運用の違反とする。
+            // 先に COMMON へ戻し、バリアのあとで元の状態に合う Layout にする。
+            const uint32_t state = after.GetState();
+            const EnhancedBarrierDesc target = ToEnhancedBarrierFromD3D12State(state);
+            LeaveLegacyState(legacy_list, after, emitted);
+            after.SetState(state);
             Check(target.is_valid, "Enhanced Barriers の表に無いリソースの状態");
             D3D12_TEXTURE_BARRIER barrier = {};
             barrier.SyncBefore = D3D12_BARRIER_SYNC_ALL;
@@ -361,7 +369,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         if (this->barrier_mode == BarrierMode::Enhanced)
         {
-            AliasingEnhanced(*this->list7.Get(), after, this->emitted_barriers);
+            AliasingEnhanced(*this->list.Get(), *this->list7.Get(), after, this->emitted_barriers);
             return;
         }
         D3D12_RESOURCE_BARRIER barrier = {};
@@ -376,7 +384,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         if (this->barrier_mode == BarrierMode::Enhanced)
         {
-            AliasingEnhanced(*this->list7.Get(), after, this->emitted_barriers);
+            AliasingEnhanced(*this->list.Get(), *this->list7.Get(), after, this->emitted_barriers);
             return;
         }
         // pResourceBefore が nullptr は、重なるすべてのリソースを指す（D3D12 の決まり）。
@@ -433,11 +441,74 @@ namespace SDEngine::RenderHardwareInterface
         this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     }
 
+    void CommandList::SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                                  std::span<Texture* const> targets, Texture& depth)
+    {
+        Check(!targets.empty() && targets.size() <= D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT,
+              "描画先の数が 1 から 8 の外");
+        std::array<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> rtvs = {};
+        for (const auto& [index, target] : std::views::enumerate(targets))
+        {
+            Check(target != nullptr, "描画先のテクスチャが空");
+            this->Transition(*target, D3D12_RESOURCE_STATE_RENDER_TARGET);
+            rtvs[index] = target->GetRtv();
+        }
+        this->Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        const auto dsv = depth.GetDsv();
+        this->list->OMSetRenderTargets(static_cast<UINT>(targets.size()), rtvs.data(), FALSE, &dsv);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                                           Texture& depth)
+    {
+        this->Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        const auto dsv = depth.GetDsv();
+        this->list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetStencilReference(uint32_t reference)
+    {
+        this->list->OMSetStencilRef(reference);
+    }
+
     void CommandList::ClearDepthStencil(Texture& depth)
     {
         this->Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
         this->list->ClearDepthStencilView(depth.GetDsv(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 0.0f, 0, 0,
                                           nullptr);
+    }
+
+    void CommandList::ClearShadowMap(Texture& shadow_map, uint32_t slice)
+    {
+        this->Transition(shadow_map, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        this->list->ClearDepthStencilView(shadow_map.GetDsv(slice), D3D12_CLEAR_FLAG_DEPTH, 0.0f, 0, 0, nullptr);
+    }
+
+    void CommandList::SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                                           Texture& shadow_map, uint32_t slice)
+    {
+        this->Transition(shadow_map, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        const auto dsv = shadow_map.GetDsv(slice);
+        this->list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetViewportAndScissorRect(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+    {
+        const D3D12_VIEWPORT viewport{
+            static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height), 0, 1};
+        const D3D12_RECT scissor{static_cast<LONG>(x), static_cast<LONG>(y), static_cast<LONG>(x + width),
+                                 static_cast<LONG>(y + height)};
+        this->list->RSSetViewports(1, &viewport);
+        this->list->RSSetScissorRects(1, &scissor);
     }
 
     void CommandList::SetRootConstants(std::span<const float> values)
@@ -470,6 +541,65 @@ namespace SDEngine::RenderHardwareInterface
     void CommandList::Draw(uint32_t vertex_count)
     {
         this->list->DrawInstanced(vertex_count, 1, 0, 0);
+    }
+
+    void CommandList::SetComputePipeline(const RootSignature& root, const ComputePipelineState& pipeline)
+    {
+        this->list->SetComputeRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+    }
+
+    void CommandList::SetComputeRootConstants(std::span<const uint32_t> values)
+    {
+        Check(values.size() == RootSignature::CONSTANT_COUNT, "ルート定数の数がルートシグネチャと違う");
+        this->list->SetComputeRoot32BitConstants(0, static_cast<UINT>(values.size()), values.data(), 0);
+    }
+
+    void CommandList::Dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z)
+    {
+        this->list->Dispatch(group_count_x, group_count_y, group_count_z);
+    }
+
+    void CommandList::TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after)
+    {
+        if (before == after)
+        {
+            return;
+        }
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        barrier.Transition.pResource = buffer.GetResource();
+        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        barrier.Transition.StateBefore = static_cast<D3D12_RESOURCE_STATES>(ToD3D12State(before));
+        barrier.Transition.StateAfter = static_cast<D3D12_RESOURCE_STATES>(ToD3D12State(after));
+        this->list->ResourceBarrier(1, &barrier);
+    }
+
+    void CommandList::UavBarrier(Buffer& buffer)
+    {
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+        barrier.UAV.pResource = buffer.GetResource();
+        this->list->ResourceBarrier(1, &barrier);
+    }
+
+    void CommandList::CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback)
+    {
+        Check(buffer.GetDesc().allow_unordered_access, "UAV にできないバッファを読み戻した");
+        Check(readback.GetBufferSize() > 0 && readback.GetBufferSize() <= buffer.GetSize(),
+              "読み戻しのバッファがバッファより大きい");
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        barrier.Transition.pResource = buffer.GetResource();
+        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
+        this->list->ResourceBarrier(1, &barrier);
+        this->list->CopyBufferRegion(readback.GetResource(), 0, buffer.GetResource(), 0, readback.GetBufferSize());
+        // 次の使い方のために UAV へ戻す。
+        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE;
+        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        this->list->ResourceBarrier(1, &barrier);
     }
 
     void CommandList::CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback)

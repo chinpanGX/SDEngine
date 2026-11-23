@@ -10,7 +10,8 @@ namespace SDEngine::RenderHardwareInterface
     enum class ShaderStage
     {
         Vertex,
-        Pixel
+        Pixel,
+        Compute
     };
     struct ShaderBinary
     {

@@ -144,6 +144,18 @@ public sealed class AssetDatabase
         }
     }
 
+    /// <summary>
+    /// 新しくできたアセットを表に載せる（<c>.meta</c> が無ければ作る。FR-PRJ-04 の Create が使う）。対象の拡張子でなければ何もしない。
+    /// </summary>
+    public void Track(string path)
+    {
+        var asset = Normalize(path);
+        if (MetaFile.IsSupported(asset))
+        {
+            Register(asset);
+        }
+    }
+
     private void Register(string asset)
     {
         var metaPath = FullPath(asset + MetaFile.MetaExtension);

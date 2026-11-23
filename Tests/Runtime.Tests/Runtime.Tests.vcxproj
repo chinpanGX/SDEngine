@@ -64,6 +64,7 @@
     <ClCompile Include="Common\TestFiles.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
+    <ClCompile Include="Common\GpuTestContext.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
     <ClCompile Include="Common\TolerancesHashTests.cpp" />
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
@@ -105,7 +106,21 @@
     <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
-    <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
+    <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
+    <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
+    <ClCompile Include="RenderPipeline\ShadowAtlasTests.cpp" />
+    <ClCompile Include="RenderPipeline\ShadowSettingsTests.cpp" />
+    <ClCompile Include="RenderPipeline\RenderPipelineAssetTests.cpp" />
+    <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
+    <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
+    <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
+    <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
+    <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
+    <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
+    <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
+    <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
@@ -141,6 +156,8 @@
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
+    <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
@@ -158,6 +175,8 @@
     <ClCompile Include="EditorLink\MessageRoundTripTests.cpp" />
     <ClCompile Include="EditorLink\PlayStateMessageTests.cpp" />
     <ClCompile Include="EditorLink\FrameCaptureServiceTests.cpp" />
+    <ClCompile Include="EditorLink\PixCaptureServiceTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\PixCaptureTests.cpp" />
     <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
     <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
@@ -249,7 +268,9 @@
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
+    <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\Tolerances.h" />
+    <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
@@ -267,6 +288,7 @@
   <Import Project="..\..\Cpp.Packages.targets" />
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
+    <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>

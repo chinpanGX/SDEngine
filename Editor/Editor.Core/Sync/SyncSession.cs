@@ -58,7 +58,7 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
     private static readonly HashSet<string> DocumentCommands =
     [
         CreateEntity.MessageType, DestroyEntity.MessageType, Reparent.MessageType, AddComponent.MessageType,
-        RemoveComponent.MessageType, SetFields.MessageType, Batch.MessageType,
+        RemoveComponent.MessageType, SetFields.MessageType, Batch.MessageType, DocPatch.MessageType, DocSet.MessageType,
     ];
 
     private readonly IRuntimeChannel _inner;
@@ -536,6 +536,19 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
             EntityCount = _scene.EntityCount,
         }));
         foreach (var (kind, guid) in references)
+        {
+            if (_documents?.GetYaml(kind, guid) is { } yaml)
+            {
+                _inner.Send(Envelope.Create(EnvelopeKind.Command, SyncDoc.MessageType, new SyncDoc
+                {
+                    Epoch = _epoch,
+                    Guid = guid,
+                    Kind = kind,
+                    Yaml = yaml,
+                }));
+            }
+        }
+        foreach (var (kind, guid) in _documents?.GetExtraDocuments() ?? [])
         {
             if (_documents?.GetYaml(kind, guid) is { } yaml)
             {

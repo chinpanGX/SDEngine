@@ -508,7 +508,7 @@ TEST_CASE("ModelLibrary resolves the builtin meshes and the default material wit
             REQUIRE(mesh.has_value());
             CHECK(models.GetModel(mesh->model).meshes[mesh->mesh].name == asset.name);
         }
-        else
+        else if (asset.kind == SDEngine::Asset::BuiltinAssetKind::Material)
         {
             const auto material = models.FindMaterial(reference);
             REQUIRE(material.has_value());

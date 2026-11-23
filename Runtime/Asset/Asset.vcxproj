@@ -155,6 +155,8 @@
     <ClCompile Include="ImageManifest.cpp" />
     <ClCompile Include="BuiltinAssets.cpp" />
     <ClCompile Include="BuiltinPrimitives.cpp" />
+    <ClCompile Include="MaterialLoader.cpp" />
+    <ClCompile Include="RenderPipelineAssetLoader.cpp" />
     <ClCompile Include="MeshCompare.cpp" />
     <ClCompile Include="ModelData.cpp" />
     <ClCompile Include="TextureImporter.cpp" />
@@ -172,6 +174,10 @@
     <ClInclude Include="ImageManifest.h" />
     <ClInclude Include="BuiltinAssets.h" />
     <ClInclude Include="BuiltinPrimitives.h" />
+    <ClInclude Include="LitMaterialDesc.h" />
+    <ClInclude Include="MaterialLoader.h" />
+    <ClInclude Include="RenderPipelineAssetDesc.h" />
+    <ClInclude Include="RenderPipelineAssetLoader.h" />
     <ClInclude Include="MeshCompare.h" />
     <ClInclude Include="ModelData.h" />
     <ClInclude Include="TextureImage.h" />

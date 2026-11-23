@@ -15,7 +15,7 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/EditorOverlay/EditorOverlayColors.h"
-#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -135,7 +135,7 @@ namespace SDEngine::RenderPipeline
     }
 
     bool SelectionOutlinePass::Render(const RenderScene& scene, std::span<const GpuModel> models,
-                                      SimpleMeshRenderer& mesh_renderer, Rhi::Texture& target)
+                                      EditorMeshRenderer& mesh_renderer, Rhi::Texture& target)
     {
         this->Collect();
         if (!scene.camera ||

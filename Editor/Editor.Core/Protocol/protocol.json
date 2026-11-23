@@ -1,6 +1,60 @@
 {
-  "protocolHash": "92e5004f3da4f582",
+  "protocolHash": "842975137fbaf4a1",
   "enums": [
+    {
+      "name": "DebugViewMode",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Albedo",
+          "value": 1
+        },
+        {
+          "name": "Normal",
+          "value": 2
+        },
+        {
+          "name": "Smoothness",
+          "value": 3
+        },
+        {
+          "name": "Metallic",
+          "value": 4
+        },
+        {
+          "name": "AmbientOcclusion",
+          "value": 5
+        },
+        {
+          "name": "LightingOnly",
+          "value": 6
+        },
+        {
+          "name": "ShadowCascades",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "DrawMode",
+      "values": [
+        {
+          "name": "Shaded",
+          "value": 0
+        },
+        {
+          "name": "Wireframe",
+          "value": 1
+        },
+        {
+          "name": "ShadedWireframe",
+          "value": 2
+        }
+      ]
+    },
     {
       "name": "GizmoPivot",
       "values": [
@@ -426,6 +480,11 @@
       "type": "CaptureFrameResult"
     },
     {
+      "fields": [],
+      "kind": "cmd",
+      "type": "CapturePix"
+    },
+    {
       "fields": [
         {
           "default": "",
@@ -663,6 +722,54 @@
       ],
       "kind": "evt",
       "type": "DigestResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DocPatch"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "body"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DocSet"
     },
     {
       "fields": [
@@ -1213,6 +1320,42 @@
     {
       "fields": [
         {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "ok"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        }
+      ],
+      "kind": "evt",
+      "type": "PixCaptured"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "available"
+        }
+      ],
+      "kind": "evt",
+      "type": "PixStatus"
+    },
+    {
+      "fields": [
+        {
           "default": "stopped",
           "ftype": "string",
           "meta": {},
@@ -1508,6 +1651,28 @@
     {
       "fields": [
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": {
+            "debugViewMode": "None",
+            "drawMode": "Shaded"
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "renderMode",
+          "struct": "RenderMode"
+        }
+      ],
+      "kind": "evt",
+      "type": "RenderModeChanged"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -1756,6 +1921,16 @@
           "meta": {},
           "name": "gizmos",
           "struct": "ViewGizmos"
+        },
+        {
+          "default": {
+            "debugViewMode": "None",
+            "drawMode": "Shaded"
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "renderMode",
+          "struct": "RenderMode"
         }
       ],
       "kind": "cmd",
@@ -2354,6 +2529,25 @@
         }
       ],
       "name": "RejectedCommand"
+    },
+    {
+      "fields": [
+        {
+          "default": "Shaded",
+          "enum": "DrawMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "drawMode"
+        },
+        {
+          "default": "None",
+          "enum": "DebugViewMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "debugViewMode"
+        }
+      ],
+      "name": "RenderMode"
     },
     {
       "fields": [

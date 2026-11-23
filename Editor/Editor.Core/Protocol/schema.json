@@ -1,5 +1,5 @@
 {
-  "schemaHash": "43520deed63b88cd",
+  "schemaHash": "3027352e372034e0",
   "builtinAssets": {
     "assets": [
       {
@@ -21,6 +21,11 @@
         "fileID": 10303,
         "kind": "Material",
         "name": "DefaultMaterial"
+      },
+      {
+        "fileID": 4800000,
+        "kind": "Shader",
+        "name": "LitShader"
       }
     ],
     "guid": "5d3e0000000000000000000000000001"
@@ -73,6 +78,24 @@
           "ftype": "layerMask",
           "meta": {},
           "name": "volumeMask"
+        },
+        {
+          "default": 16.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "aperture"
+        },
+        {
+          "default": 0.00499999989,
+          "ftype": "float",
+          "meta": {},
+          "name": "shutterSpeed"
+        },
+        {
+          "default": 200.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "iso"
         }
       ],
       "formerNames": [],
@@ -136,6 +159,51 @@
           "name": "type"
         },
         {
+          "default": 10.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "range",
+          "visibleIf": {
+            "field": "type",
+            "op": "!=",
+            "value": "Directional"
+          }
+        },
+        {
+          "default": 30.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              179.0
+            ]
+          },
+          "name": "spotAngle",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Spot"
+          }
+        },
+        {
+          "default": 21.8020802,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              179.0
+            ]
+          },
+          "name": "innerSpotAngle",
+          "visibleIf": {
+            "field": "type",
+            "op": "==",
+            "value": "Spot"
+          }
+        },
+        {
           "default": [
             1.0,
             1.0,
@@ -160,6 +228,38 @@
           "ftype": "enum",
           "meta": {},
           "name": "shadowType"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              10.0
+            ]
+          },
+          "name": "depthBias",
+          "visibleIf": {
+            "field": "shadowType",
+            "op": "==",
+            "value": "SoftShadows"
+          }
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              10.0
+            ]
+          },
+          "name": "normalBias",
+          "visibleIf": {
+            "field": "shadowType",
+            "op": "==",
+            "value": "SoftShadows"
+          }
         }
       ],
       "formerNames": [],
@@ -401,6 +501,60 @@
         {
           "name": "Orthographic",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "DebugViewMode",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Albedo",
+          "value": 1
+        },
+        {
+          "name": "Normal",
+          "value": 2
+        },
+        {
+          "name": "Smoothness",
+          "value": 3
+        },
+        {
+          "name": "Metallic",
+          "value": 4
+        },
+        {
+          "name": "AmbientOcclusion",
+          "value": 5
+        },
+        {
+          "name": "LightingOnly",
+          "value": 6
+        },
+        {
+          "name": "ShadowCascades",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "DrawMode",
+      "values": [
+        {
+          "name": "Shaded",
+          "value": 0
+        },
+        {
+          "name": "Wireframe",
+          "value": 1
+        },
+        {
+          "name": "ShadedWireframe",
+          "value": 2
         }
       ]
     },

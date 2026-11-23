@@ -86,8 +86,19 @@
     </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}"
-          IsEnabled="{Binding IsRuntimeAvailable}">
+    <DockPanel Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
+    <!-- 上の行（S-07）。今は Capture (PIX) だけ（FR-DBG-08）。ランタイムが止まっているときの無効は、ボタンのコマンドが決める。 -->
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,4,6,4" DataContext="{Binding Toolbar}"
+                AutomationProperties.AutomationId="RenderingDebugger_Toolbar">
+        <Button Content="Capture (PIX)" Command="{Binding CapturePixCommand}" Style="{DynamicResource ThemedButton}" Padding="8,2"
+                ToolTip="次のフレームを PIX でキャプチャする。ランタイムが --pix で起動していて、PIX が入っているときだけ使える"
+                AutomationProperties.AutomationId="RenderingDebugger.CapturePix" />
+        <TextBlock Text="{Binding LastCapturePath}" Margin="8,0,0,0" VerticalAlignment="Center"
+                   Foreground="{DynamicResource SubTextColorBrush}" AutomationProperties.AutomationId="RenderingDebugger_CapturePixPath" />
+        <TextBlock Text="{Binding LastCaptureError}" Margin="8,0,0,0" VerticalAlignment="Center"
+                   Foreground="{DynamicResource SubTextColorBrush}" AutomationProperties.AutomationId="RenderingDebugger_CapturePixError" />
+    </StackPanel>
+    <Grid IsEnabled="{Binding IsRuntimeAvailable}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="160" MinWidth="80" />
             <ColumnDefinition Width="Auto" />
@@ -102,4 +113,5 @@
             <ItemsControl ItemsSource="{Binding SelectedPanel.Widgets}" AutomationProperties.AutomationId="RenderingDebugger_Widgets" />
         </ScrollViewer>
     </Grid>
+    </DockPanel>
 </UserControl>

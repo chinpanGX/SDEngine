@@ -116,8 +116,13 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
 rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
-pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix --test-case-exclude="white furnace*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
+rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
+rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
+>> "%LOG%" echo ===== L1 doctest: white furnace =====
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="white furnace*" >> "%LOG%" 2>&1
+call :record "L1 furnace (white furnace test, FR-RND-01)"
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
 set /a L1_SKIP+=1
@@ -131,6 +136,32 @@ goto :cppdone
 >> "%OUT%" echo [SKIP] L1 C++ unit tests - C++ build failed
 set "FAILED=1"
 :cppdone
+
+rem PIX capture test (FR-DBG-08, test suite RequiresPix): needs WinPixGpuCapturer.dll and Runtime.exe. PIX is optional (U-03-3).
+rem doctest cannot SKIP at run time, so the test prints a PIX-SKIP line when the dll is not found: SKIP with a reason, never PASS.
+rem Set SDENGINE_PIX_ROOT to an empty folder to check the SKIP path on a machine that has PIX.
+if not "!CPP_BUILD_OK!"=="1" goto :pixdone
+if not "!RUNTIME_BUILD_OK!"=="1" goto :pixdone
+>> "%LOG%" echo ===== L1 doctest: RequiresPix =====
+set "PIX_OUT=%BUILD%\pix-test-output.txt"
+set "PIX_INFO="
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite=RequiresPix > "!PIX_OUT!" 2>&1
+set "PIX_RC=!ERRORLEVEL!"
+type "!PIX_OUT!" >> "%LOG%"
+if not "!PIX_RC!"=="0" goto :pixfail
+%SystemRoot%\System32\findstr.exe /b /c:"PIX-SKIP:" "!PIX_OUT!" >nul
+if "!ERRORLEVEL!"=="0" goto :pixskip
+for /f "delims=" %%l in ('%SystemRoot%\System32\findstr.exe /b /c:"PIX-CAPTURE:" "%BUILD%\pix-test-output.txt"') do set "PIX_INFO=%%l"
+>> "%OUT%" echo [PASS] L1 PIX capture - wrote a non-empty .wpix within 10 seconds (!PIX_INFO!)
+goto :pixdone
+:pixskip
+>> "%OUT%" echo [SKIP] L1 PIX capture - WinPixGpuCapturer.dll was not found (PIX is optional, U-03-3)
+set /a L1_SKIP+=1
+goto :pixdone
+:pixfail
+>> "%OUT%" echo [FAIL] L1 PIX capture - see %LOG%
+set "FAILED=1"
+:pixdone
 
 rem License ledger check (NFR-08, D-AST-12). Does not depend on the build. [INFO] lines go to the result file.
 >> "%LOG%" echo ===== L1 license ledger =====
@@ -274,9 +305,35 @@ type "%OUT%"
 popd
 exit /b !FAILED!
 
+:l2resolve
+rem Image name -> scene name and extra arguments. test_debug_view_<mode> is the scene test_debug_view drawn in that mode (FR-SV-08).
+set "SCENE=%~1"
+set "SCENE_ARGS="
+if /i "%~1"=="test_debug_view_shaded" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_wireframe" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_wireframe" set "SCENE_ARGS=--draw-mode wireframe"
+if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE_ARGS=--draw-mode shaded-wireframe"
+if /i "%~1"=="test_debug_view_albedo" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_albedo" set "SCENE_ARGS=--debug-view albedo"
+if /i "%~1"=="test_debug_view_normal" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_normal" set "SCENE_ARGS=--debug-view normal"
+if /i "%~1"=="test_debug_view_smoothness" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_smoothness" set "SCENE_ARGS=--debug-view smoothness"
+if /i "%~1"=="test_debug_view_metallic" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_metallic" set "SCENE_ARGS=--debug-view metallic"
+if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE_ARGS=--debug-view ambient-occlusion"
+if /i "%~1"=="test_debug_view_lighting_only" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_lighting_only" set "SCENE_ARGS=--debug-view lighting-only"
+if /i "%~1"=="test_shadows_cascades" set "SCENE=test_shadows"
+if /i "%~1"=="test_shadows_cascades" set "SCENE_ARGS=--debug-view shadow-cascades"
+exit /b 0
+
 :l2image
 >> "%LOG%" echo ----- L2 image: %~1 -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
+call :l2resolve "%~1"
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! !SCENE_ARGS! --frames 1 --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
 set "L2RC=%ERRORLEVEL%"
 set /a L2_IMAGES+=1
 if "%L2RC%"=="0" goto :l2pass
@@ -333,13 +390,14 @@ mkdir "%DET%\Images"
 rem --compare reads tolerances.json one folder above the candidate.
 copy /y "%ROOT%\Tests\tolerances.json" "%DET%\tolerances.json" >nul
 >> "%LOG%" echo ----- L2 determinism: %~1 (1st run: capture) -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
+call :l2resolve "%~1"
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! !SCENE_ARGS! --frames 1 --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
 set "L2RC=%ERRORLEVEL%"
 rem Exit code 5 = the scene needs data that is not there (Sponza). Not a FAIL: a SKIP with a reason, counted in SKIP.
 if "%L2RC%"=="5" goto :l2detskip
 if not "%L2RC%"=="0" goto :l2detfail
 >> "%LOG%" echo ----- L2 determinism: %~1 (2nd run: compare) -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! !SCENE_ARGS! --frames 1 --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
 type "%DET%\second-run.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /C:"identical=true" "%DET%\second-run.txt" >nul
 if errorlevel 1 goto :l2detfail

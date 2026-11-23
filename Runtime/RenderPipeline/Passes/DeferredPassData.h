@@ -1,0 +1,124 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "RenderGraph/RenderGraphResources.h"
+#include "RenderHardwareInterface/DescriptorIndexAllocator.h"
+#include "RenderPipeline/GBuffer.h"
+#include "RenderPipeline/Shadows/ShadowAtlas.h"
+#include "RenderPipeline/Shadows/ShadowConstants.h"
+#include "RenderPipeline/Shadows/ShadowSettings.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class DescriptorHeap;
+    class GraphicsPipelineState;
+    class RootSignature;
+    class Texture;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    class ClusteredLightCuller;
+
+    // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
+    struct DeferredDrawItem
+    {
+        RenderHardwareInterface::DescriptorIndex vertex_index = 0;
+        RenderHardwareInterface::DescriptorIndex index_index = 0;
+        uint32_t index_count = 0;
+        uint32_t object_offset = 0;
+        bool double_sided = false;
+    };
+
+    // 影を割り当てるライト 1 つ分の、影を描くときのバイアスと位置。
+    struct PunctualShadowBias
+    {
+        float depth_bias = 1.0f;
+        float normal_bias = 1.0f;
+        Float3 position;
+    };
+
+    // 透明の描画項目 1 つ分。sort_distance は、カメラから物体の中心までの距離で、大きいほど奥。order
+    // は登録の順（同じ距離の ときの並びを保つ）。
+    struct TransparentDrawItem
+    {
+        DeferredDrawItem draw;
+        float sort_distance = 0.0f;
+        uint32_t order = 0;
+    };
+
+    // DeferredRenderer が持ち、パスの execute が、ポインタで読む（execute のキャプチャを PassFunction
+    // の上限に収めるため。 FR-RG-01）。Render ごとに、draws とリングの場所を書き換える。
+    struct DeferredPassData
+    {
+        RenderHardwareInterface::DescriptorHeap* heap = nullptr;
+        std::unique_ptr<RenderHardwareInterface::RootSignature> root;
+        // 添字は double_sided。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> prepass[2];
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gbuffer[2];
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lighting;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> tonemap;
+        // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
+        // 影を描く（深度だけ。FR-RND-04）。
+        // 添字は ShadowDepthBiasLevel。段ごとにラスタライザの深度バイアスが違う。
+        std::array<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>, SHADOW_DEPTH_BIAS_LEVELS>
+            shadow_caster;
+        // クラスタごとのライトリストを作る（パス 7）。出力のバッファも持つ。
+        std::unique_ptr<ClusteredLightCuller> cluster_culler;
+
+        // 影のテクスチャ（Directional の CSM の配列と、Point と Spot のアトラス）。Create で作る。
+        std::unique_ptr<RenderHardwareInterface::Texture> cascade_shadow_map;
+        std::unique_ptr<RenderHardwareInterface::Texture> atlas_shadow_map;
+        ShadowSettings shadow_settings;
+        ShadowAtlas shadow_atlas;
+        // 影を割り当てるライトの作業用（容量は使い回す）。punctual_biases は PunctualLightGpu の並びの番号ごとの
+        // (深度, 法線) バイアス。
+        std::vector<ShadowAtlasLightInput> shadow_inputs;
+        std::vector<PunctualShadowBias> punctual_biases;
+        // Directional の深度バイアスと法線バイアス、カスケードごとの 1 テクセルのワールドの大きさ（影を描く側が使う）。
+        Float2 directional_bias = {1.0f, 1.0f};
+        float cascade_texel_size[MAX_SHADOW_CASCADES] = {};
+        // リングの中の ShadowConstants の場所。cascade_count が 0 なら Directional の影を描かない。
+        uint32_t shadow_offset = 0;
+        uint32_t shadow_cascade_count = 0;
+        // 影を描く不透明の描画項目の数と、タイルの数（shadow_atlas.tiles.size()）は、パスが読む。
+        // デバッグ表示（FR-SV-08）。debug_view_pso は debug_view の描画先（DEBUG_VIEW_FORMAT）へ、debug_present
+        // は出力へ書く。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_view_pso;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_present;
+        // 出力を 1 色で塗る（Wireframe の背景）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_fill;
+        // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> wireframe;
+
+        std::vector<DeferredDrawItem> draws;
+        // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
+        std::vector<TransparentDrawItem> transparent_draws;
+        RenderHardwareInterface::DescriptorIndex ring_index = 0;
+        uint32_t frame_offset = 0;
+        // リングの中の ClusterConstants と PunctualLightGpu の並びの場所、ライトの数、捨てた数を読み戻す枠。
+        uint32_t cluster_constants_offset = 0;
+        uint32_t punctual_lights_offset = 0;
+        uint32_t punctual_light_count = 0;
+        uint32_t cluster_slot = 0;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // 出力が sRGB の形式でないとき、Tonemap のパスが sRGB の符号化をする。
+        bool encode_srgb = false;
+        // Tonemap のパスが Scene Color に掛ける露出係数（Render ごとにカメラの絞り・シャッター速度・ISO から求める）。
+        float exposure = 1.0f;
+        // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。
+        uint32_t lighting_debug = 0;
+
+        // GBuffer のパスの setup が作り、Deferred Lighting のパスが読む。
+        GBufferTargets targets;
+        RenderGraph::TextureHandle scene_color;
+        // デバッグ表示のパスが作る、線形の値の描画先（DebugViewMode が None のときは無効）。
+        RenderGraph::TextureHandle debug_view;
+    };
+}

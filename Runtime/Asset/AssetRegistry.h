@@ -29,6 +29,11 @@ namespace SDEngine::Asset
         // assets_folder が無いときは、空の表になる（警告は書かない）。
         void Scan(const std::filesystem::path& project_root, std::string_view assets_folder = "Assets");
 
+        // 走査するフォルダの並びを受け取る形（FR-RND-01。Runtime.exe の --asset-root）。フォルダは project_root からの
+        // 相対パスで、表のパスも project_root からの相対。フォルダが重なって同じファイルを 2 回見つけても、2 回目は
+        // 載せない（警告も書かない）。無いフォルダは飛ばす。
+        void Scan(const std::filesystem::path& project_root, std::span<const std::string> asset_folders);
+
         // 直近の Scan と同じ場所をもう一度走査する（.meta の追加、削除、移動を表に反映する。FR-PRJ-03）。
         // 表が変わったら true。Scan をまだ呼んでいないときは何もせず false。
         // 返してあった string_view（FindPath）は使えなくなる。メインスレッドの、描画の外で呼ぶこと。
@@ -59,7 +64,7 @@ namespace SDEngine::Asset
         void AddWarning(std::string message);
 
         std::filesystem::path scanned_root;
-        std::string scanned_assets_folder;
+        std::vector<std::string> scanned_assets_folders;
         bool is_scanned = false;
         std::unordered_map<AssetGuid, std::string, AssetGuidHash> path_by_guid;
         std::unordered_map<std::string, AssetGuid, StringHash, std::equal_to<>> guid_by_path;

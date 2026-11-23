@@ -81,6 +81,12 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateDepthStencil(Device& device, uint32_t width,
                                                                                  uint32_t height);
 
+        // 影の深度のテクスチャ（D32_FLOAT の 2D 配列。FR-RND-04）。array_size 枚のスライスごとに DSV を持ち、SRV は
+        // CreateSrv が配列全体（array_size が 1 のときは普通の 2D）を R32_FLOAT で作る。Reverse-Z なので、クリアは深度
+        // 0、比較は GREATER。
+        [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateShadowMap(Device& device, uint32_t width,
+                                                                              uint32_t height, uint32_t array_size);
+
         // シェーダから読むテクスチャの GPU のリソースを、コピー先の状態で作るだけ（中身は送らない）。
         // 送るのは RenderPipeline の TextureUploader（D-ENG-53）。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> Create(Device& device, const TextureDesc& desc);
@@ -97,6 +103,9 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetRtv() const noexcept;
         // CreateDepthStencil で作ったものだけ。
         [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetDsv() const noexcept;
+        // CreateShadowMap で作ったものの、slice 枚目の DSV。
+        [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE GetDsv(uint32_t slice) const noexcept;
+        [[nodiscard]] uint32_t GetArraySize() const noexcept;
 
         // 今の状態（D3D12_RESOURCE_STATES）。公開ヘッダに d3d12.h を出さないため整数で持つ。
         [[nodiscard]] uint32_t GetState() const noexcept;
@@ -107,8 +116,15 @@ namespace SDEngine::RenderHardwareInterface
 
         // SRV を作り、heap から番号を 1 つ割り当てる。番号を heap へ返すのは、GPU の完了を知っている持ち主。
         [[nodiscard]] Result<void> CreateSrv(DescriptorHeap& heap);
-        // CreateSrv を呼んだあとだけ呼べる。
+        // CreateSrv を呼んだあとだけ呼べる。深度のテクスチャでは、CreateDepthSrv の深度の番号。
         [[nodiscard]] DescriptorIndex GetSrvIndex() const noexcept;
+        // CreateDepthStencil で作ったものだけ。深度の面（R32_FLOAT）と、ステンシルの面（R8_UINT。G チャンネル）の
+        // SRV を 1 組作る。Deferred Lighting が、世界座標の復元と、トゥーンの画素の判定（Q-TOON-12）に使う。
+        // 番号を heap へ返すのは、GPU の完了を知っている持ち主（CreateSrv と同じ）。
+        [[nodiscard]] Result<void> CreateDepthSrv(DescriptorHeap& heap);
+        [[nodiscard]] bool HasSrv() const noexcept;
+        // CreateDepthSrv を呼んだあとだけ呼べる。
+        [[nodiscard]] DescriptorIndex GetStencilSrvIndex() const noexcept;
 
         // 全ミップのコピーの並びと、置き場の大きさ。
         [[nodiscard]] CopyableFootprints GetCopyableFootprints() const;
@@ -126,10 +142,15 @@ namespace SDEngine::RenderHardwareInterface
         uint32_t width = 0;
         uint32_t height = 0;
         uint32_t mip_levels = 1;
+        uint32_t array_size = 1;
+        uint32_t dsv_increment = 0;
+        // CreateShadowMap で作ったか（SRV の形式が R32_FLOAT になる）。
+        bool is_shadow_map = false;
         Format format = Format::Rgba8Unorm;
         uint32_t state = 0;
         uint32_t layout = 0;
         DescriptorIndex srv_index = 0;
+        DescriptorIndex stencil_srv_index = 0;
         bool has_srv = false;
     };
 }

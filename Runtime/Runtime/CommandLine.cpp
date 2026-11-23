@@ -1,5 +1,7 @@
 #include "Runtime/CommandLine.h"
 
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <format>
 
@@ -74,6 +76,14 @@ namespace SDEngine
             {
                 options.gpu_validation = true;
             }
+            else if (argument == "--pix")
+            {
+                options.pix = true;
+            }
+            else if (argument == "--pix-capture")
+            {
+                options.pix_capture = true;
+            }
             else if (argument == "--null-render")
             {
                 options.null_render = true;
@@ -118,8 +128,8 @@ namespace SDEngine
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
-                     argument == "--measure-latency" || argument == "--barrier-mode" ||
-                     argument == "--compare-variants")
+                     argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
+                     argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -150,6 +160,10 @@ namespace SDEngine
                 else if (argument == "--data-dir")
                 {
                     options.data_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--asset-root")
+                {
+                    options.asset_roots.emplace_back(*value);
                 }
                 else if (argument == "--project-dir")
                 {
@@ -205,6 +219,53 @@ namespace SDEngine
                 else if (argument == "--pass-timings")
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--draw-mode")
+                {
+                    if (*value == "shaded")
+                    {
+                        options.draw_mode = RenderPipeline::DrawMode::Shaded;
+                    }
+                    else if (*value == "wireframe")
+                    {
+                        options.draw_mode = RenderPipeline::DrawMode::Wireframe;
+                    }
+                    else if (*value == "shaded-wireframe")
+                    {
+                        options.draw_mode = RenderPipeline::DrawMode::ShadedWireframe;
+                    }
+                    else
+                    {
+                        return std::unexpected(std::format(
+                            "--draw-mode の値が shaded、wireframe、shaded-wireframe のどれでもない: {}", *value));
+                    }
+                }
+                else if (argument == "--debug-view")
+                {
+                    struct DebugViewName
+                    {
+                        std::string_view name;
+                        RenderPipeline::DebugViewMode mode;
+                    };
+                    static constexpr std::array<DebugViewName, 8> NAMES = {{
+                        {"none", RenderPipeline::DebugViewMode::None},
+                        {"albedo", RenderPipeline::DebugViewMode::Albedo},
+                        {"normal", RenderPipeline::DebugViewMode::Normal},
+                        {"smoothness", RenderPipeline::DebugViewMode::Smoothness},
+                        {"metallic", RenderPipeline::DebugViewMode::Metallic},
+                        {"ambient-occlusion", RenderPipeline::DebugViewMode::AmbientOcclusion},
+                        {"lighting-only", RenderPipeline::DebugViewMode::LightingOnly},
+                        {"shadow-cascades", RenderPipeline::DebugViewMode::ShadowCascades},
+                    }};
+                    const auto found = std::ranges::find(NAMES, *value, &DebugViewName::name);
+                    if (found == NAMES.end())
+                    {
+                        return std::unexpected(std::format(
+                            "--debug-view の値が none、albedo、normal、smoothness、metallic、ambient-occlusion、"
+                            "lighting-only、shadow-cascades のどれでもない: {}",
+                            *value));
+                    }
+                    options.debug_view_mode = found->mode;
                 }
                 else if (argument == "--resolution")
                 {
@@ -283,6 +344,12 @@ namespace SDEngine
         {
             return std::unexpected("--pass-timings と --resolution は --scene と一緒に使う");
         }
+        if ((options.draw_mode != RenderPipeline::DrawMode::Shaded ||
+             options.debug_view_mode != RenderPipeline::DebugViewMode::None) &&
+            !options.scene)
+        {
+            return std::unexpected("--draw-mode と --debug-view は --scene と一緒に使う");
+        }
         if (options.compare_variants && !options.scene)
         {
             return std::unexpected("--compare-variants は --scene と一緒に使う");
@@ -294,6 +361,10 @@ namespace SDEngine
         if (options.scene_file && !options.scene)
         {
             return std::unexpected("--scene-file は --scene と一緒に使う");
+        }
+        if (options.pix_capture && !(options.pix && options.scene))
+        {
+            return std::unexpected("--pix-capture は --pix と --scene と一緒に使う");
         }
         if (options.editor_overlay && !options.scene)
         {

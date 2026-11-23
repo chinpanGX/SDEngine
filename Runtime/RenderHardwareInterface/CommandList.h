@@ -20,6 +20,7 @@ namespace SDEngine::RenderHardwareInterface
     class DescriptorHeap;
     class RootSignature;
     class GraphicsPipelineState;
+    class ComputePipelineState;
     class Device;
     class Buffer;
     class Texture;
@@ -82,8 +83,22 @@ namespace SDEngine::RenderHardwareInterface
         // 深度つき。depth は Texture::CreateDepthStencil で作ったもの（深度の書き込みの状態にする）。
         void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target,
                          Texture& depth);
+        // 描画先が複数（MRT。最大 8。GBuffer）のとき。targets の並びが、シェーダの SV_Target の番号と PSO の
+        // 描画先の形式の並びになる。
+        void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                         std::span<Texture* const> targets, Texture& depth);
+        // 深度の書き込みだけ（描画先なし。Depth Prepass）。
+        void SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& depth);
+        void SetStencilReference(uint32_t reference);
         // 深度を 0（Reverse-Z の最も遠い）、ステンシルを 0 にする（D-CNV-02）。
         void ClearDepthStencil(Texture& depth);
+        // 影の深度（CreateShadowMap）の slice 枚目を深度 0（Reverse-Z の最も遠い）にする。
+        void ClearShadowMap(Texture& shadow_map, uint32_t slice);
+        // 影の深度の slice 枚目に深度だけを書く（描画先なし）。
+        void SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& shadow_map,
+                                  uint32_t slice);
+        // 左上が (x, y)、大きさが width x height のビューポートとシザー（アトラスの 1 枚のタイル）。
+        void SetViewportAndScissorRect(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
         void SetRootConstants(std::span<const float> values);
         // テクスチャとサンプラの番号など、整数をそのまま渡す。
         void SetRootConstants(std::span<const uint32_t> values);
@@ -91,6 +106,20 @@ namespace SDEngine::RenderHardwareInterface
         // シザー矩形だけを変える（ビューポートはそのまま）。左上が (left, top)、右下は含まない。
         void SetScissor(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom);
         void Draw(uint32_t vertex_count);
+        // コンピュートの PSO とルートシグネチャを結びつける。SetDescriptorHeaps のあとに呼ぶ。
+        void SetComputePipeline(const RootSignature& root, const ComputePipelineState& pipeline);
+        // SetRootConstants と同じ 24 個の定数を、コンピュートのルートに渡す。
+        void SetComputeRootConstants(std::span<const uint32_t> values);
+        void Dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z);
+        // buffer の先頭から readback（ReadbackBuffer::CreateForBuffer で作ったもの）の大きさだけ写す。
+        // buffer は allow_unordered_access で作ったもので、コンピュートが書いたあとに呼ぶ（UAV の状態から
+        // コピー元の状態へ遷移させ、また UAV に戻す。作ったまま（COMMON）から UAV へ暗黙に昇格した状態として扱う）。
+        void CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback);
+        // バッファの状態を before から after へ遷移させる（バッファは今の状態を持たないので、呼び出し側が覚えて渡す）。
+        // 同じ状態なら何もしない。
+        void TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after);
+        // UAV に書いたバッファを、あとのコンピュートが読み書きする前に、書き終えるのを待つ（UAV のバリア）。
+        void UavBarrier(Buffer& buffer);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
         // texture の (x, y) から readback の大きさの領域だけを写す（readback は ReadbackBuffer::Create(device, 幅,
         // 高さ, 形式) で作ったもの。形式は texture と同じ）。領域は texture の中に収める。

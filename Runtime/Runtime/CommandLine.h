@@ -11,6 +11,7 @@
 #include "Core/Guid.h"
 #include "Core/Result.h"
 #include "EditorLink/EditorSession.h"
+#include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine
@@ -37,6 +38,12 @@ namespace SDEngine
         bool debug_layer = false;
         // D-EDT-16。GPU-Based Validation は遅いので、付けたときだけ有効にする。
         bool gpu_validation = false;
+        // D-EDT-16。D3D12 のデバイスを作る前に PIX の GPU キャプチャ用の DLL を読み込む（FR-DBG-08）。PIX が無ければ、
+        // 警告を出して通常どおり動く。
+        bool pix = false;
+        // --scene のとき、2 フレーム目を PIX でキャプチャし、Build/Captures/ に .wpix を書く（--pix
+        // と一緒に使う。--frames は 2 以上。テスト用）。
+        bool pix_capture = false;
         // 窓を作らず、このテストシーンを描画先のテクスチャに描く（D-TST-08）。
         std::optional<std::string> scene;
         // --scene の ECS のテストシーンが読むシーンのファイル（YAML）。無ければ Tests/Scenes/<名前>.scene。
@@ -53,10 +60,17 @@ namespace SDEngine
         // の表を作る（FR-PRJ-05）。 無ければ、exe の場所から上へたどって SDEngine.slnx
         // のあるフォルダ。それも無ければ、表は作らない。
         std::optional<std::filesystem::path> project_dir;
+        // GUID の表に足す走査のフォルダ（--asset-root。何回でも付けられる。FR-RND-01）。project_dir（無ければ
+        // Tests/Data） からの相対か、その下の絶対パス。既定の Assets/ に足す。
+        std::vector<std::filesystem::path> asset_roots;
         // 窓に描くとき、三角形の代わりに、この glTF を簡易ライティングで描く（FR-RHI-06）。
         std::optional<std::filesystem::path> gltf_path;
         // --scene の描画先の大きさ（<幅>x<高さ>）。無ければ、テストシーンごとの既定の大きさ（FR-DBG-03）。
         std::optional<Resolution> resolution;
+        // --scene の描画モードとデバッグ表示（FR-SV-08。--draw-mode shaded / wireframe / shaded-wireframe、--debug-view
+        // none / albedo / normal）。無ければ Shaded と None。
+        RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
+        RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
         // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
         std::optional<std::filesystem::path> pass_timings_path;
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>。FR-RG-07）。既定は enhanced。GPU が Enhanced Barriers
