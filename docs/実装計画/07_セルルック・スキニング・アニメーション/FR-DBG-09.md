@@ -33,7 +33,7 @@
 1. `ToonDebugViewMode` と `ToonDebugPanel` を作り、テスト 1、2 を先に書いて失敗を確かめてから通す。
 2. `MToonDebugTerm()` とテスト 3 を作って通す。
 3. `ToonForwardPass`、`ToonOutlinePass`、`MToon.hlsl` に表示の種類を足す。
-4. 6 つの表示の画像を描き、候補を作る（承認待ち。描き分け方は確認したいことの 1）。
+4. 6 つの表示の画像を描き、候補を作る（承認待ち。描き分け方は決めたこと 2）。
 5. `Off` のときの `test_toon` の候補との差が 0 であることを確かめる（D-TST-12 の (1)）。
 6. `RunTests.bat` を回す。
 
@@ -68,7 +68,7 @@ TEST_CASE("each debug term equals the matching intermediate value of the referen
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 表示ごとの画像テスト | Off 以外の 6 つの表示の種類ごとに、ヘッドレス実行（FR-TST-01）で `test_toon` を描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。表示の種類の選び方は確認したいことの 1 | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
+| 表示ごとの画像テスト | Off 以外の 6 つの表示の種類ごとに、ヘッドレス実行（FR-TST-01）で `test_toon` を描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。表示の種類は `--debug-widget` で選び、マニフェストの項目の `scene` と `args` に書く（決めたこと 2） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
 | （補助）登録とウィジェット | `ToonDebugPanelTests.cpp`（L1） | `Build/test-results.txt` の「L1 C++ unit tests (doctest)」の行 |
 | （補助）表示の値 | `MToonShadingTests.cpp` のテスト 3（L1） | 同上 |
 | （共通）Debug Layer | エラーと警告が 0（NFR-02） | `Build/test-log.txt` |
@@ -84,10 +84,10 @@ TEST_CASE("each debug term equals the matching intermediate value of the referen
 - `OutlineOnly` で本体を描かないとき、アウトラインの裏面の描画が本体の深度（Depth Prepass）で隠れる所が残ること（Depth Prepass はトゥーンの物体を入れたまま）。本体の形が黒く抜けて見えるなら、そのまま記録し、Depth Prepass から外すかは報告する。
 - 表示の値を露出とトーンマップを通さずに出す経路が、FR-SV-08 の `DebugViewPass` と同じ扱いになること（Toon は Forward で描くので、`DebugViewPass` ではなく `ToonForwardPass` で出す）。
 
-### 確認したいこと
-
-1. ヘッドレス実行で、トゥーンの表示の種類を選ぶ方法が無い。Rendering Debugger のウィジェットはエディタとのメッセージ（`DebugSetWidget`）で変えるもので、[40_検証](../../仕様書/品質/40_検証.md) の Runtime.exe の引数の一覧に、デバッグ表示を選ぶ引数は無い（Material / Lighting のデバッグ表示（FR-DBG-07）も同じ）。案: (a) デバッグパネルのウィジェットに値を入れる汎用の引数（例: `--debug-widget <パネル>/<ウィジェット>=<値>`）を足し、40_検証 の注に書く。マニフェストの項目に引数を持たせる形（FR-ANIM-02 の確認したいことの 1 の (a)）と組み合わせる、(b) 表示の種類ごとにシーンのファイルを分け、シーンにデバッグ表示の設定を書く（シーンに描画の設定でない値が入る）。おすすめは (a)（FR-DBG-07、FR-DBG-11 にも使える）。MToon のシェーディング（FR-TOON-02）の確認したいことの 1 と一緒に決める。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 表示の種類は、Off のほかに、Lit と Shade の混ぜ具合（Shading Shift / Shading Toony を掛けたあとの係数）、影の受け、GI Equalization の環境光、Rim（MatCap と Parametric Rim）、Emission、アウトラインだけ、の 6 つにし、MToon の式の項の名前（`VRMC_materials_mtoon` 1.0）にそろえる。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+2. 自己解決（D-PH-31）: デバッグパネルのウィジェットに起動時に値を入れる汎用の引数 `--debug-widget <パネル>/<ウィジェット>=<値>`（何回でも付けられる）を足す。中では、エディタからの `DebugSetWidget` と同じ関数を呼ぶ（経路を 2 つにしない）。6 つの表示の画像は、マニフェストの項目 `test_toon_debug_<表示の名前>` に `"scene": "test_toon_upper_body"` と `"args": ["--debug-widget", "Toon/View=<表示の名前>"]` を書いて描く（FR-ANIM-02 の決めたこと 3、FR-TOON-02 の決めたこと 4）。パネルとウィジェットの名前は Rendering Debugger に出す名前と同じにし、作るときに引数の名前と一緒に 40_検証 の起動の引数の注に足す。理由: 表示の種類ごとにシーンを分けずに済み、Material / Lighting のデバッグ表示（FR-DBG-07）、Post / TAA のパネル（FR-DBG-10）、GI の Debug View（FR-DBG-11）も同じ引数で画像にできる。

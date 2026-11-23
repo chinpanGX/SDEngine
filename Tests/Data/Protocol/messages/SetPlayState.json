@@ -1,0 +1,8 @@
+{
+  "kind": "cmd",
+  "type": "SetPlayState",
+  "body": {
+    "state": "paused",
+    "stepFrame": true
+  }
+}

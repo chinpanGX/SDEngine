@@ -1,5 +1,5 @@
 {
-  "protocolHash": "999bc02897797cdc",
+  "protocolHash": "74a7af6c041f47b4",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -160,6 +160,137 @@
       ],
       "kind": "cmd",
       "type": "CreateEntity"
+    },
+    {
+      "fields": [],
+      "kind": "qry",
+      "type": "DebugGetPanels"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "definitions"
+        }
+      ],
+      "kind": "rsp",
+      "type": "DebugGetPanelsResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "panel"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "widget"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugInvoke"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "evt",
+      "type": "DebugPanelsChanged"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "panel"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "widget"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugSetWidget"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": "",
+            "ftype": "string",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "panels"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "hz"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugSubscribe"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "values"
+        }
+      ],
+      "kind": "evt",
+      "type": "DebugValues"
     },
     {
       "fields": [
@@ -595,6 +726,24 @@
     {
       "fields": [
         {
+          "default": "stopped",
+          "ftype": "string",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "frameIndex"
+        }
+      ],
+      "kind": "evt",
+      "type": "PlayStateChanged"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -609,6 +758,30 @@
       ],
       "kind": "cmd",
       "type": "RemoveComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "passes"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "resources"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "accesses"
+        }
+      ],
+      "kind": "evt",
+      "type": "RenderGraphSnapshot"
     },
     {
       "fields": [
@@ -691,6 +864,36 @@
     {
       "fields": [
         {
+          "default": "stopped",
+          "ftype": "string",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "stepFrame"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetPlayState"
+    },
+    {
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "live"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetRenderGraphLive"
+    },
+    {
+      "fields": [
+        {
           "default": [],
           "element": {
             "default": "",
@@ -711,6 +914,18 @@
       ],
       "kind": "cmd",
       "type": "SetSelection"
+    },
+    {
+      "fields": [
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "timeScale"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetTimeScale"
     },
     {
       "fields": [
@@ -750,6 +965,18 @@
       ],
       "kind": "cmd",
       "type": "Shutdown"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "evt",
+      "type": "StaleRevision"
     },
     {
       "fields": [

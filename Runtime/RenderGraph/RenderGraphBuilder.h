@@ -1,0 +1,31 @@
+#pragma once
+
+#include <string_view>
+
+#include "RenderGraph/RenderGraphResources.h"
+
+namespace SDEngine::RenderGraph
+{
+    class RenderGraph;
+    struct RenderPass;
+
+    // setup に渡す。パスが作る、読む、書くリソースを宣言する。
+    class RenderGraphBuilder
+    {
+      public:
+        RenderGraphBuilder(RenderGraph& graph_in, RenderPass& pass_in) noexcept;
+
+        // 名前は、使い回すリソースの枠の std::string に assign する（D-ENG-69。パスの名前と同じ理由）。
+        [[nodiscard]] TextureHandle Create(std::string_view name, const TextureDesc& desc);
+        // access は使い方。バリアの状態を決める。既定は、Read がシェーダから読む、Write
+        // が描画先。深度、UAV、コピーは明示する。
+        void Read(TextureHandle handle, Access access = Access::ShaderRead);
+        void Write(TextureHandle handle, Access access = Access::RenderTarget);
+        // false にすると、出力を持たないパス（読み戻しなど）をカリングしない（FR-RG-03）。
+        void AllowPassCulling(bool allow) noexcept;
+
+      private:
+        RenderGraph& graph;
+        RenderPass& pass;
+    };
+}

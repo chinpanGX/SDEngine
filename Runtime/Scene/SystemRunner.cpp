@@ -22,21 +22,38 @@ namespace SDEngine::Scene
 
     void SystemRunner::Run(Scene& scene, bool is_playing)
     {
-        TaskScheduler& scheduler = TaskScheduler::GetCurrent();
+        this->Run(scene, FrameAdvance{.run_play_only = is_playing, .is_step = false});
+    }
+
+    void SystemRunner::Run(Scene& scene, FrameAdvance advance)
+    {
         const auto now = std::chrono::steady_clock::now();
-        const double delta_seconds =
-            this->has_run ? std::chrono::duration<double>(now - this->last_run_time).count() : 0.0;
+        const float real_delta_seconds =
+            this->has_run ? std::chrono::duration<float>(now - this->last_run_time).count() : 0.0f;
         this->last_run_time = now;
         this->has_run = true;
+        this->Run(scene, advance, real_delta_seconds);
+    }
 
-        SystemContext context{scene, delta_seconds, scheduler.GetFrameCount()};
+    GameClock& SystemRunner::GetGameClock()
+    {
+        return this->game_clock;
+    }
+
+    void SystemRunner::Run(Scene& scene, FrameAdvance advance, float raw_delta_seconds)
+    {
+        TaskScheduler& scheduler = TaskScheduler::GetCurrent();
+        // コマ送りの 1 フレームは、実際の経過時間ではなく固定の時間を渡す（止めていた時間で結果が変わらないように）。
+        const float delta_seconds = advance.is_step ? STEP_DELTA_SECONDS : raw_delta_seconds;
+
+        SystemContext context{scene, this->game_clock.Advance(delta_seconds)};
         for (uint32_t stage = 0; stage < FRAME_TIMING_COUNT; ++stage)
         {
             // 待っているタスクの続きが、その段階のシステムより先に動く（FR-TASK-03）。
             scheduler.RunTiming(static_cast<FrameTiming>(stage));
             for (Entry& entry : this->stages[stage])
             {
-                if (is_playing || entry.run_mode == SystemRunMode::Always)
+                if (advance.run_play_only || entry.run_mode == SystemRunMode::Always)
                 {
                     entry.system->Update(context);
                 }

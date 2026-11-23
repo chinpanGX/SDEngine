@@ -108,7 +108,7 @@ TEST_CASE("the lowest point of the feet at t = 0.5 is recorded")  // (5)。暫�
 | (1) 姿勢が CPU 参照値（double）と一致 | `ClipSamplerTests`: 時刻の並びで、float の実装の結果と double の参照を比べる（q と −q は同じとみなす。L1） | `Build/test-results.txt` の「L1 C++ unit tests (doctest)」の行と、`Build/test-log.txt` の最大誤差 |
 | (2) 変換式と腰の倍率 | `HumanoidRetargetTests`: 同梱のモデルに歩行を当て、各 Humanoid ボーンの回転と Hips の位置を double の式と比べる（L1） | 同上と、計算した倍率 |
 | (3) ループ | `ClipSamplerTests` のループのテスト（L1） | 同上 |
-| (4) `test_animation_pose` の画像テスト | ヘッドレス実行（FR-TST-01）で `--animation-time 0.5` を付けて描き、候補（`Tests/Images/test_animation_pose.png`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。`RunTests.bat` の L2 がこの引数を付ける方法は確認したいことの 1 | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
+| (4) `test_animation_pose` の画像テスト | ヘッドレス実行（FR-TST-01）で `--animation-time 0.5` を付けて描き、候補（`Tests/Images/test_animation_pose.png`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。`RunTests.bat` の L2 は、マニフェストの項目の `args` にある `--animation-time 0.5` を付ける（決めたこと 3） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
 | (5) 足の最下点の高さ | 足の最下点のテスト（L1）で、`test_animation_pose` の姿勢の変形後の頂点の最小の y を測り、記録する（暫定値） | `Build/test-log.txt` の値（[実装で確定すること](../../仕様書/実装で確定すること.md) に渡す） |
 | （補助）Inspector | `AnimatorInspectorViewModelTests`（L1） | `Build/test-results.txt` の「L1 C# unit tests (xUnit)」の行 |
 | （共通）ヒープ確保 | 再生中の毎フレームのヒープ確保 0（NFR-11。`Runtime.exe --count-allocations --play` で `test_animation_pose` を回す） | `Build/test-results.txt` |
@@ -125,11 +125,11 @@ TEST_CASE("the lowest point of the feet at t = 0.5 is recorded")  // (5)。暫�
 - 腰の高さの比が、2026-11-20 の実測（0.9081 / 0.9399）と同じになること。違えば、どちらの値の取り方が違うかを報告する。
 - Mesh Renderer の Materials の欄（FR-INS-07）に、要素の数と「+」「−」がすでにあれば、Clips の欄はそれを使い、Animator 専用の部品を作らない。
 
-### 確認したいこと
-
-1. `RunTests.bat` の L2 が、`test_animation_pose` だけに `--animation-time 0.5` を付ける方法が決まっていない。FR-TST-01 の L2 は、どの画像も同じ引数（`--scene <ファイル名> --frames <N> --compare <その PNG> --debug-layer --gpu-validation`）で回す。案: (a) マニフェスト（`Tests/Images/manifest.json`）の項目に、そのシーンだけに付ける引数を持たせる、(b) シーンのファイルに固定の再生位置を書く（Animator に保存しない値を足すことになる）、(c) `RunTests.bat` にシーンの名前で分ける行を書く。おすすめは (a)。MToon のシェーディング（FR-TOON-02）の確認したいことの 1（1 つのシーンから複数の画像）と一緒に決める。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. `test_animation_pose` は歩行の t = 0.5 秒にする。ヘッドレス実行（FR-TST-01）に、Animator の再生位置を固定する引数を足す（再生はせず、その時刻の姿勢を 1 回当てて描く）。
 2. 再生位置は、型情報に載せない、ランタイム専用の別のコンポーネントに持ち、停止でシーンを送り直すときに消える形にする。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: マニフェスト（`Tests/Images/manifest.json`）の画像の項目に、省略できる 2 つの欄を足す。`args`（文字列の並び。L2 が共通の引数 `--scene <シーン> --frames <N> --compare <その PNG> --debug-layer --gpu-validation` のあとに付ける）と `scene`（描くシーンの名前。省略したときは画像の名前と同じ）。`test_animation_pose` の項目は `"args": ["--animation-time", "0.5"]` を持つ。`ImageManifest`（FR-TST-01）がこの 2 つを読み、マニフェストと画像の 1 対 1 のテストに「`scene` のシーンのファイルがある」ことを足す。シーンのファイルに再生位置を書く案と、`RunTests.bat` にシーンの名前で分ける行を書く案は採らない。理由: 引数の要る画像や、1 つのシーンから描く画像が増えても、マニフェストの項目を足すだけで `RunTests.bat` と Runtime.exe を変えずに済む。

@@ -20,7 +20,7 @@
 |---|---|---|---|
 | Scene | `Scene/Light.h`（足す） | `SDEngine::Scene::Light` | FR-INS-05 で作った Shadow Type（`shadowType`。No Shadows / Soft Shadows）の下に、Depth Bias と Normal Bias を足す（S-03 の注）。Shadow Type が Soft Shadows のときだけ出す（`visibleIf`）。型情報の名前は Unity の Light のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)） |
 | RenderPipeline | `RenderPipeline/RenderScene.h`（足す） | `RenderLight::casts_shadows`、`depth_bias`、`normal_bias` | `RenderExtractSystem`（FR-ECS-04）が Light から写す |
-| RenderPipeline | `RenderPipeline/Shadows/ShadowSettings.h` | `SDEngine::RenderPipeline::ShadowSettings` | Max Distance（既定 150 m）、Cascade Count（既定 4）、Resolution（既定 2048）。S-10 の図の値を既定値にする。Render Pipeline Asset の Inspector（FR-INS-09）ができたら、そこから値を受け取る。それまではこの構造体の既定値を使う |
+| RenderPipeline | `RenderPipeline/Shadows/ShadowSettings.h` | `SDEngine::RenderPipeline::ShadowSettings` | Max Distance（既定 150 m）、Cascade Count（既定 4）、Resolution（既定 2048）、Point / Spot のタイルの大きさ（`additional_light_tile_size`。既定 512。決めたこと 7）。S-10 の図の値を既定値にする。Render Pipeline Asset の Inspector（FR-INS-09）ができたら、そこから値を受け取る。それまではこの構造体の既定値を使う |
 | RenderPipeline | `RenderPipeline/Shadows/CascadedShadowMap.h/.cpp` | `SDEngine::RenderPipeline::ComputeCascadeSplits()`、`ComputeCascadeProjection()`、`CascadedShadowSetup` | Directional の分割の範囲（対数と均等を半分ずつ混ぜる。λ = 0.5）と、分割ごとのライトの正射影を求める。分割の視錐台を囲む球で正射影の大きさを決め、射影の原点をシャドウマップのテクセルの単位にスナップして、カメラが動いても影が揺れないようにする（D-RND-05）。GPU を使わない |
 | RenderPipeline | `RenderPipeline/Shadows/ShadowAtlas.h/.cpp` | `SDEngine::RenderPipeline::ShadowAtlas`、`AllocateShadowAtlas()` | Point / Spot の影を 4096 × 4096 の 1 枚のアトラスに割り当てる。Point は 6 面をアトラスに並べる。入りきらないときは、カメラに近いライトから残す。割り当ての結果（ライトごとのタイルの矩形と、面ごとのビュー射影）を返す。GPU を使わない。結果の配列は使い回す（毎フレームの確保をしない） |
 | RenderPipeline | `RenderPipeline/Passes/ShadowMapPass.h/.cpp` | `SDEngine::RenderPipeline::AddShadowMapPass()` | パス 3。Shadow Type が Soft Shadows のライトだけ、CSM 配列（`D32_FLOAT` の 2D 配列、4 枚）とシャドウアトラス（`D32_FLOAT`）に深度を描く。ライトの Depth Bias と Normal Bias を掛ける。Reverse-Z（D-CNV-02）なので、クリアは 0、比較は `GREATER` |
@@ -113,11 +113,6 @@ TEST_CASE("shadow settings default to the S-10 values")
 - Depth Bias の値を PSO のラスタライザの深度バイアスにどう写すか（Unity の「テクセルの大きさに比例する」掛け方に合わせる。出典をコメントに書く）。
 - 4 つの分割の境目で影の濃さが段になるか（段になるときも、境目のブレンドは足さない。D-RND-05 に無いため）。
 
-### 確認したいこと
-
-1. Depth Bias と Normal Bias の既定値と範囲。仕様書（25_Inspector の S-03 の注、12_描画）は「Light の Depth Bias と Normal Bias で持つ」とだけ書き、既定値が無い（Unity の Light の既定は Depth Bias 1、Normal Bias 1 だが、決定は無い）。
-2. Point / Spot のシャドウアトラスのタイルの大きさ（ライトごとの影の解像度）。D-RND-05 と決めたこと 3 はアトラスの大きさ（4096 × 4096）だけで、タイルの大きさ（固定か、カメラからの距離で変えるか、Render Pipeline Asset に項目を持つか）が決まっていない。S-10 の Shadows には Directional の Resolution しか無い。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. `test_shadows` は、平面に柱と箱を並べ、奥まで続く列で 4 つの分割の境目が画面に入るようにする。Point と Spot を 1 つずつ置き、どちらも影を落とす。カメラと太陽の向きは固定。
@@ -125,3 +120,8 @@ TEST_CASE("shadow settings default to the S-10 values")
 3. シャドウアトラスは 4096 × 4096 の 1 枚で、Point は 6 面をアトラスに並べる。入りきらないときは、カメラに近い順に残す。
 4. ライトごとの影の有無は、Unity と同じく Light の Shadow Type（No Shadows / Soft Shadows）で持つ。仕様書を先に直す（直してある）。
 5. 深度バイアスは、Unity と同じく Light の Depth Bias と Normal Bias で持つ。仕様書を先に直す（直してある）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+6. 自己解決（D-PH-31）: 既定値は Unity の Light と同じ Depth Bias 1、Normal Bias 1、範囲はどちらも 0〜10（型情報の `meta` の min、max）。値は `Scene::Light` のフィールドの初期値と `meta` に置き、`test_shadows` の画像を最後の人の確認で見て決める。理由: Unity のシーンの値をそのまま写せ、変えるときも 1 か所で済む。
+7. 自己解決（D-PH-31）: Point / Spot のタイルは固定の 1 つの大きさにし、既定は 512 × 512（Point は 1 面ごとに 512 × 512 を 6 枚。4096 × 4096 のアトラスに 64 枚入る）。値は `ShadowSettings` の `additional_light_tile_size` に置く。カメラからの距離で変える形や Render Pipeline Asset の欄は、要るようになったら `ShadowSettings` に足して渡す。理由: 割り当てが単純なままで、あとで欄を足すときも `ShadowSettings` を通して渡すだけで済む。

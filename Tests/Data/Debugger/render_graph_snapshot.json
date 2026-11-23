@@ -1,0 +1,22 @@
+{
+  "passes": [
+    { "name": "GBuffer", "order": 0, "queue": "Graphics", "culled": false },
+    { "name": "Lighting", "order": 1, "queue": "Graphics", "culled": false },
+    { "name": "Output", "order": 2, "queue": "Graphics", "culled": false },
+    { "name": "Unused", "order": -1, "queue": "Graphics", "culled": true }
+  ],
+  "resources": [
+    { "name": "GBufferAlbedo", "firstPass": "GBuffer", "lastPass": "Lighting" },
+    { "name": "LightingResult", "firstPass": "Lighting", "lastPass": "Output" },
+    { "name": "Output", "firstPass": "Output", "lastPass": "Output" },
+    { "name": "UnusedResult", "firstPass": "", "lastPass": "" }
+  ],
+  "accesses": [
+    { "pass": "GBuffer", "resource": "GBufferAlbedo", "kind": "W" },
+    { "pass": "Lighting", "resource": "GBufferAlbedo", "kind": "R" },
+    { "pass": "Lighting", "resource": "LightingResult", "kind": "W" },
+    { "pass": "Output", "resource": "LightingResult", "kind": "RW" },
+    { "pass": "Output", "resource": "Output", "kind": "W" },
+    { "pass": "Unused", "resource": "UnusedResult", "kind": "W" }
+  ]
+}

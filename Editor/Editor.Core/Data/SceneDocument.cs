@@ -14,10 +14,32 @@ public sealed class SceneDocument
     private readonly Dictionary<EntityId, EntityData> _entities = [];
     private readonly List<EntityId> _roots = [];
 
+    private string? _filePath;
+    private int _groupDepth;
+    private List<SceneChange>? _pending;
+
     public event EventHandler<SceneChangedEventArgs>? Changed;
 
+    /// <summary>
+    /// シーンの名前、保存先、未保存かどうか（<see cref="DisplayName"/>、<see cref="FilePath"/>、<see cref="IsDirty"/>）だけが変わったときに出す。
+    /// 中身の変更は <see cref="Changed"/> で通知する（そのときも <see cref="IsDirty"/> は変わるが、こちらは出さない）。Hierarchy の先頭の行が読む。
+    /// </summary>
+    public event EventHandler? MetadataChanged;
+
     /// <summary>無ければ null（まだ保存していないシーン）。</summary>
-    public string? FilePath { get; set; }
+    public string? FilePath
+    {
+        get => _filePath;
+        set
+        {
+            if (_filePath == value)
+            {
+                return;
+            }
+            _filePath = value;
+            MetadataChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     /// <summary>ファイル名から拡張子を除いたもの。ファイルが無ければ Untitled。</summary>
     public string DisplayName => string.IsNullOrEmpty(FilePath) ? UntitledName : Path.GetFileNameWithoutExtension(FilePath);
@@ -27,11 +49,27 @@ public sealed class SceneDocument
 
     public IReadOnlyList<EntityId> Roots => _roots;
 
+    /// <summary>
+    /// 閉じる（Dispose）まで、変更の通知（<see cref="Changed"/>）を溜めて、閉じるときに 1 回にまとめて出す（変化の並びはそのまま）。
+    /// 親子と Transform の変更を、ランタイムへ 1 つの <c>Batch</c>（Undo 1 回の単位）で送るために使う。入れ子にでき、いちばん外が閉じたときに出す。
+    /// <see cref="IsDirty"/> は、変更した時点で変わる。変化が無ければ通知は出さない。
+    /// </summary>
+    public IDisposable BeginChangeGroup()
+    {
+        _groupDepth++;
+        return new ChangeGroup(this);
+    }
+
     public int EntityCount => _entities.Count;
 
     public void MarkSaved()
     {
+        if (!IsDirty)
+        {
+            return;
+        }
         IsDirty = false;
+        MetadataChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public EntityData? Find(EntityId id)
@@ -288,6 +326,40 @@ public sealed class SceneDocument
     private void Raise(params SceneChange[] changes)
     {
         IsDirty = true;
+        if (_groupDepth > 0)
+        {
+            (_pending ??= []).AddRange(changes);
+            return;
+        }
         Changed?.Invoke(this, new SceneChangedEventArgs(changes));
+    }
+
+    private void EndChangeGroup()
+    {
+        if (--_groupDepth > 0)
+        {
+            return;
+        }
+        var pending = _pending;
+        _pending = null;
+        if (pending is { Count: > 0 })
+        {
+            Changed?.Invoke(this, new SceneChangedEventArgs(pending));
+        }
+    }
+
+    private sealed class ChangeGroup(SceneDocument document) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            document.EndChangeGroup();
+        }
     }
 }

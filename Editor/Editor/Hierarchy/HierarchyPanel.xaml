@@ -1,0 +1,68 @@
+<UserControl x:Class="SDEngine.Editor.Hierarchy.HierarchyPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Hierarchy;assembly=Editor.Core"
+             xmlns:local="clr-namespace:SDEngine.Editor.Hierarchy"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:HierarchyPanelViewModel}"
+             AutomationProperties.AutomationId="Panel_Hierarchy">
+    <!-- Hierarchy（FR-HIE-01）。上の行: 作成メニューの場所（FR-HIE-03 が足す）と検索欄（名前の部分一致だけの最小の形。FR-HIE-06 が広げる）。
+         下: 見えている行だけを平らに並べた ListBox（VirtualizingStackPanel の Recycling で仮想化する）。字下げは Depth。
+         選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの ListBoxItem のスタイルを土台にする）。
+         マウスとキーボードは code-behind が ViewModel に渡す。行のドラッグ＆ドロップ（FR-HIE-02）も code-behind（落とす位置は上・中・下の 3 つ）。
+         色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <UserControl.Resources>
+        <local:DepthIndentConverter x:Key="DepthIndent" />
+        <local:BoolToHiddenConverter x:Key="BoolToHidden" />
+    </UserControl.Resources>
+    <Grid DataContext="{Binding Hierarchy}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ContentControl x:Name="CreateMenuSlot" Grid.Column="0" Margin="0,0,4,0"
+                            AutomationProperties.AutomationId="Hierarchy_CreateMenuSlot" />
+            <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.AutomationId="HierarchySearch" AutomationProperties.Name="Search" />
+        </Grid>
+
+        <ListBox Grid.Row="1" x:Name="RowList" ItemsSource="{Binding VisibleRows}"
+                 SelectionMode="Extended" IsTextSearchEnabled="False" BorderThickness="0"
+                 Background="{DynamicResource InputBackgroundBrush}"
+                 VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
+                 ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 PreviewMouseLeftButtonDown="OnPreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="OnPreviewMouseLeftButtonUp"
+                 PreviewMouseMove="OnPreviewMouseMove" PreviewKeyDown="OnPreviewKeyDown"
+                 AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop"
+                 AutomationProperties.AutomationId="HierarchyList">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel IsVirtualizing="True" VirtualizationMode="Recycling" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:HierarchyRowViewModel}">
+                    <StackPanel Orientation="Horizontal" Margin="{Binding Depth, Converter={StaticResource DepthIndent}}">
+                        <ToggleButton x:Name="Expander" Style="{DynamicResource TreeExpanderToggle}"
+                                      IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                      Visibility="{Binding ShowExpander, Converter={StaticResource BoolToHidden}}" />
+                        <TextBlock x:Name="NameText" Text="{Binding Name}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                    </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsSceneRow}" Value="True">
+                            <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</UserControl>

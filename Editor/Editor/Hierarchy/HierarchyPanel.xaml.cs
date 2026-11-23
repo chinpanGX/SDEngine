@@ -1,0 +1,422 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Registration;
+
+namespace SDEngine.Editor.Hierarchy;
+
+/// <summary>
+/// Hierarchy パネルの画面（FR-HIE-01）。ViewModel は <see cref="HierarchyViewModel"/>（DataContext は <see cref="HierarchyPanelViewModel"/>）。
+/// 選択は ViewModel だけが持つので、マウスとキーボードの操作は ListBox に任せず、ここで ViewModel の呼び出しにする。
+/// キー: 上下（Shift で範囲）、Home、End、右矢印で開く／最初の子へ、左矢印で閉じる／親へ、Alt+右矢印／Alt+左矢印で、選んだ行
+/// （選んでいなければシーンのすべて）の子孫をまとめて開く／閉じる、Ctrl+A で見えている行をすべて選ぶ。
+/// 行のドラッグ＆ドロップ（FR-HIE-02）: 選んだ行（選んでいない行から始めたときは、その行だけ）を <see cref="HierarchyDrop"/> で動かす。
+/// 落とす位置は、行の中の高さで、上の 4 分の 1 が行の上、下の 4 分の 1 が行の下、あいだが行の中。落とせない所は禁止のカーソル。
+/// </summary>
+[EditorPanelView(typeof(HierarchyPanelViewModel))]
+public partial class HierarchyPanel : UserControl
+{
+    private const string DragFormat = "SDEngine.HierarchyEntities";
+    private const double EdgeFraction = 0.25;
+    private const double AutoScrollMargin = 24;
+
+    private Point _dragOrigin;
+    private HierarchyRowViewModel? _dragRow;
+    private HierarchyRowViewModel? _pendingClickRow;
+    private IReadOnlyList<EntityId> _dragSources = [];
+    private DropIndicatorAdorner? _indicator;
+    private AdornerLayer? _indicatorLayer;
+    private DropPosition _indicatorPosition;
+
+    public HierarchyPanel()
+    {
+        InitializeComponent();
+        RowList.ItemContainerStyle = CreateItemContainerStyle();
+    }
+
+    // 行の入れ物（ListBoxItem）。テーマのスタイル（ControlStyles.xaml。選択の背景はテーマのキー）を土台にして、選択と名前を ViewModel の行に結ぶ。
+    // 土台は、アプリの辞書にあるときだけ使う（テーマを読んでいない環境でも、画面を作れるように、XAML の BasedOn にはしない）。
+    private Style CreateItemContainerStyle()
+    {
+        var style = new Style(typeof(ListBoxItem), TryFindResource(typeof(ListBoxItem)) as Style);
+        style.Setters.Add(new Setter(ListBoxItem.IsSelectedProperty, new Binding(nameof(HierarchyRowViewModel.IsSelected)) { Mode = BindingMode.OneWay }));
+        style.Setters.Add(new Setter(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(HierarchyRowViewModel.Name))));
+        style.Setters.Add(new Setter(PaddingProperty, new Thickness(2, 1, 2, 1)));
+        return style;
+    }
+
+    private HierarchyViewModel? Hierarchy => (DataContext as HierarchyPanelViewModel)?.Hierarchy;
+
+    private void OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Hierarchy is not { } hierarchy || e.OriginalSource is not DependencyObject source)
+        {
+            return;
+        }
+        // 開閉のボタンは、ボタン自身に任せる。
+        if (FindAncestor<ToggleButton>(source) is not null)
+        {
+            return;
+        }
+        if (FindAncestor<ListBoxItem>(source) is not { DataContext: HierarchyRowViewModel row } item)
+        {
+            return;
+        }
+
+        var modifiers = ClickModifiers.None;
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            modifiers |= ClickModifiers.Ctrl;
+        }
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+        {
+            modifiers |= ClickModifiers.Shift;
+        }
+        _dragRow = null;
+        _pendingClickRow = null;
+        if (row.IsSceneRow)
+        {
+            hierarchy.ClearSelection();
+        }
+        else
+        {
+            _dragRow = row;
+            _dragOrigin = e.GetPosition(RowList);
+            if (modifiers == ClickModifiers.None && row.IsSelected && hierarchy.SelectedIds.Count > 1)
+            {
+                // 複数を選んだままドラッグできるよう、その行だけの選択への切り替えは、ドラッグにならずに離したときまで待つ。
+                _pendingClickRow = row;
+            }
+            else
+            {
+                hierarchy.Click(row.Id, modifiers);
+            }
+        }
+        item.Focus();
+        e.Handled = true;
+    }
+
+    private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_pendingClickRow is { } row && Hierarchy is { } hierarchy)
+        {
+            hierarchy.Click(row.Id, ClickModifiers.None);
+        }
+        _dragRow = null;
+        _pendingClickRow = null;
+    }
+
+    // ---- ドラッグ＆ドロップ（FR-HIE-02） ----
+
+    private void OnPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _dragRow is not { } row || Hierarchy is not { Drop: not null } hierarchy)
+        {
+            return;
+        }
+        var moved = e.GetPosition(RowList) - _dragOrigin;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        _dragRow = null;
+        _pendingClickRow = null;
+        _dragSources = row.IsSelected ? [.. hierarchy.SelectedIds] : [row.Id];
+        try
+        {
+            DragDrop.DoDragDrop(RowList, new DataObject(DragFormat, "entities"), DragDropEffects.Move);
+        }
+        finally
+        {
+            _dragSources = [];
+            ClearDropIndicator();
+        }
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        if (Hierarchy is not { Drop: { } drop } || _dragSources.Count == 0 || !e.Data.GetDataPresent(DragFormat))
+        {
+            return;
+        }
+
+        ScrollNearEdge(e);
+        var (target, position, item) = ResolveDrop(e);
+        if (drop.CanDrop(_dragSources, target, position))
+        {
+            e.Effects = DragDropEffects.Move;
+            ShowDropIndicator(item, position);
+        }
+        else
+        {
+            ClearDropIndicator();
+        }
+    }
+
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        ClearDropIndicator();
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        ClearDropIndicator();
+        if (Hierarchy is not { Drop: { } drop } || _dragSources.Count == 0 || !e.Data.GetDataPresent(DragFormat))
+        {
+            return;
+        }
+        var (target, position, _) = ResolveDrop(e);
+        drop.Drop(_dragSources, target, position);
+    }
+
+    // マウスの下の行と、行の中の高さ（上の 4 分の 1 が「上」、下の 4 分の 1 が「下」、あいだが「中」）から、落とす位置を決める。
+    // シーンの行と、行の無い所は、根の最後（行の中の高さは見ない）。
+    private (EntityId? Target, DropPosition Position, ListBoxItem? Item) ResolveDrop(DragEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source
+            || FindAncestor<ListBoxItem>(source) is not { DataContext: HierarchyRowViewModel row } item)
+        {
+            return (null, DropPosition.Root, null);
+        }
+        if (row.IsSceneRow)
+        {
+            return (null, DropPosition.Root, item);
+        }
+
+        var height = item.ActualHeight;
+        var y = e.GetPosition(item).Y;
+        var position = y < height * EdgeFraction ? DropPosition.Above
+            : y > height * (1 - EdgeFraction) ? DropPosition.Below
+            : DropPosition.Inside;
+        return (row.Id, position, item);
+    }
+
+    // 仮想化した一覧の端の近くでは、ドラッグ中に 1 行ずつ巻き取る（DragOver は、マウスが止まっていても繰り返し来る）。
+    private void ScrollNearEdge(DragEventArgs e)
+    {
+        var y = e.GetPosition(RowList).Y;
+        if (FindDescendant<ScrollViewer>(RowList) is not { } scrollViewer)
+        {
+            return;
+        }
+        if (y < AutoScrollMargin)
+        {
+            scrollViewer.LineUp();
+        }
+        else if (y > RowList.ActualHeight - AutoScrollMargin)
+        {
+            scrollViewer.LineDown();
+        }
+    }
+
+    private void ShowDropIndicator(ListBoxItem? item, DropPosition position)
+    {
+        if (item is null)
+        {
+            ClearDropIndicator();
+            return;
+        }
+        if (_indicator is not null && ReferenceEquals(_indicator.AdornedElement, item) && _indicatorPosition == position)
+        {
+            return;
+        }
+        ClearDropIndicator();
+        if (AdornerLayer.GetAdornerLayer(item) is not { } layer || TryFindResource("TextColorBrush") is not Brush brush)
+        {
+            return;
+        }
+        _indicator = new DropIndicatorAdorner(item, position == DropPosition.Root ? DropPosition.Inside : position, brush);
+        _indicatorLayer = layer;
+        _indicatorPosition = position;
+        layer.Add(_indicator);
+    }
+
+    private void ClearDropIndicator()
+    {
+        if (_indicator is not null)
+        {
+            _indicatorLayer?.Remove(_indicator);
+        }
+        _indicator = null;
+        _indicatorLayer = null;
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Hierarchy is not { } hierarchy || e.OriginalSource is TextBox)
+        {
+            return;
+        }
+        // Alt を押しているときの矢印キーは、Key.System で届く。
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        var alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+
+        switch (key)
+        {
+            case Key.Down:
+                hierarchy.MoveSelection(1, shift);
+                break;
+            case Key.Up:
+                hierarchy.MoveSelection(-1, shift);
+                break;
+            case Key.Home:
+                hierarchy.MoveSelectionToEdge(false, shift);
+                break;
+            case Key.End:
+                hierarchy.MoveSelectionToEdge(true, shift);
+                break;
+            case Key.Right when alt:
+                hierarchy.SetExpanded(PrimaryOrNull(hierarchy), true);
+                break;
+            case Key.Left when alt:
+                hierarchy.SetExpanded(PrimaryOrNull(hierarchy), false);
+                break;
+            case Key.Right:
+                hierarchy.ExpandOrEnter();
+                break;
+            case Key.Left:
+                hierarchy.CollapseOrLeave();
+                break;
+            case Key.A when ctrl:
+                hierarchy.SelectAllVisible();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+        ScrollPrimaryIntoView(hierarchy);
+    }
+
+    private static EntityId? PrimaryOrNull(HierarchyViewModel hierarchy)
+    {
+        return hierarchy.PrimaryRow?.Id;
+    }
+
+    // 主の選択の行が見える所までスクロールし、キーボードの焦点を移す（仮想化で、行の入れ物がまだ無いことがある）。
+    private void ScrollPrimaryIntoView(HierarchyViewModel hierarchy)
+    {
+        if (hierarchy.PrimaryRow is not { } row)
+        {
+            return;
+        }
+        RowList.ScrollIntoView(row);
+        RowList.Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Loaded,
+            () => (RowList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem)?.Focus());
+    }
+
+    private static T? FindAncestor<T>(DependencyObject start)
+        where T : DependencyObject
+    {
+        for (var current = start; current is not null; current = ParentOf(current))
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+        }
+        return null;
+    }
+
+    private static T? FindDescendant<T>(DependencyObject start)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(start); index++)
+        {
+            var child = VisualTreeHelper.GetChild(start, index);
+            if (child is T match)
+            {
+                return match;
+            }
+            if (FindDescendant<T>(child) is { } found)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    // テキストの Run のように Visual でないものは、論理の木をたどる。
+    private static DependencyObject? ParentOf(DependencyObject element)
+    {
+        return element is Visual or System.Windows.Media.Media3D.Visual3D
+            ? VisualTreeHelper.GetParent(element)
+            : LogicalTreeHelper.GetParent(element);
+    }
+}
+
+/// <summary>落とす位置の印（行の上か下の線、行の中の枠）。行の入れ物に重ねて描く。色はテーマの文字色。</summary>
+internal sealed class DropIndicatorAdorner : Adorner
+{
+    private readonly DropPosition _position;
+    private readonly Pen _pen;
+
+    public DropIndicatorAdorner(UIElement element, DropPosition position, Brush brush)
+        : base(element)
+    {
+        IsHitTestVisible = false;
+        _position = position;
+        _pen = new Pen(brush, 2);
+    }
+
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        var size = AdornedElement.RenderSize;
+        switch (_position)
+        {
+            case DropPosition.Above:
+                drawingContext.DrawLine(_pen, new Point(0, 1), new Point(size.Width, 1));
+                break;
+            case DropPosition.Below:
+                drawingContext.DrawLine(_pen, new Point(0, size.Height - 1), new Point(size.Width, size.Height - 1));
+                break;
+            default:
+                drawingContext.DrawRectangle(null, _pen, new Rect(1, 1, Math.Max(0, size.Width - 2), Math.Max(0, size.Height - 2)));
+                break;
+        }
+    }
+}
+
+/// <summary>行の深さを、左の余白にする（1 段 14 px）。</summary>
+public sealed class DepthIndentConverter : IValueConverter
+{
+    private const double IndentPerLevel = 14;
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return new Thickness(value is int depth ? depth * IndentPerLevel : 0, 0, 0, 0);
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotSupportedException();
+    }
+}
+
+/// <summary>偽のとき Hidden（場所は残す。子の無い行の名前を、兄弟の行と揃えるため）。</summary>
+public sealed class BoolToHiddenConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        return value is true ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotSupportedException();
+    }
+}

@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "999bc02897797cdc";
+    public const string ProtocolHash = "74a7af6c041f47b4";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -148,6 +148,90 @@ public sealed record CreateEntity
 
     [JsonPropertyName("components")]
     public JsonNode? Components { get; init; }
+}
+
+public sealed record DebugGetPanels
+{
+    public const string MessageType = "DebugGetPanels";
+    public const string MessageKind = "qry";
+}
+
+public sealed record DebugGetPanelsResult
+{
+    public const string MessageType = "DebugGetPanelsResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+
+    [JsonPropertyName("definitions")]
+    public JsonNode? Definitions { get; init; }
+}
+
+public sealed record DebugInvoke
+{
+    public const string MessageType = "DebugInvoke";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("panel")]
+    public string Panel { get; init; } = "";
+
+    [JsonPropertyName("widget")]
+    public string Widget { get; init; } = "";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+}
+
+public sealed record DebugPanelsChanged
+{
+    public const string MessageType = "DebugPanelsChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+}
+
+public sealed record DebugSetWidget
+{
+    public const string MessageType = "DebugSetWidget";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("panel")]
+    public string Panel { get; init; } = "";
+
+    [JsonPropertyName("widget")]
+    public string Widget { get; init; } = "";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+
+    [JsonPropertyName("value")]
+    public JsonNode? Value { get; init; }
+}
+
+public sealed record DebugSubscribe
+{
+    public const string MessageType = "DebugSubscribe";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("panels")]
+    public IReadOnlyList<string> Panels { get; init; } = [];
+
+    [JsonPropertyName("hz")]
+    public int Hz { get; init; } = 0;
+}
+
+public sealed record DebugValues
+{
+    public const string MessageType = "DebugValues";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
+
+    [JsonPropertyName("values")]
+    public JsonNode? Values { get; init; }
 }
 
 public sealed record DestroyEntity
@@ -360,6 +444,18 @@ public sealed record PickAtResult
     public JsonNode? Normal { get; init; }
 }
 
+public sealed record PlayStateChanged
+{
+    public const string MessageType = "PlayStateChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("state")]
+    public string State { get; init; } = "stopped";
+
+    [JsonPropertyName("frameIndex")]
+    public int FrameIndex { get; init; } = 0;
+}
+
 public sealed record RemoveComponent
 {
     public const string MessageType = "RemoveComponent";
@@ -370,6 +466,21 @@ public sealed record RemoveComponent
 
     [JsonPropertyName("component")]
     public string Component { get; init; } = "";
+}
+
+public sealed record RenderGraphSnapshot
+{
+    public const string MessageType = "RenderGraphSnapshot";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("passes")]
+    public JsonNode? Passes { get; init; }
+
+    [JsonPropertyName("resources")]
+    public JsonNode? Resources { get; init; }
+
+    [JsonPropertyName("accesses")]
+    public JsonNode? Accesses { get; init; }
 }
 
 public sealed record Reparent
@@ -420,6 +531,27 @@ public sealed record SetFields
     public JsonNode? Fields { get; init; }
 }
 
+public sealed record SetPlayState
+{
+    public const string MessageType = "SetPlayState";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("state")]
+    public string State { get; init; } = "stopped";
+
+    [JsonPropertyName("stepFrame")]
+    public bool StepFrame { get; init; } = false;
+}
+
+public sealed record SetRenderGraphLive
+{
+    public const string MessageType = "SetRenderGraphLive";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("live")]
+    public bool Live { get; init; } = true;
+}
+
 public sealed record SetSelection
 {
     public const string MessageType = "SetSelection";
@@ -430,6 +562,15 @@ public sealed record SetSelection
 
     [JsonPropertyName("primary")]
     public string Primary { get; init; } = "";
+}
+
+public sealed record SetTimeScale
+{
+    public const string MessageType = "SetTimeScale";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("timeScale")]
+    public float TimeScale { get; init; } = 1f;
 }
 
 public sealed record SetTool
@@ -454,6 +595,15 @@ public sealed record Shutdown
 
     [JsonPropertyName("reason")]
     public string Reason { get; init; } = "";
+}
+
+public sealed record StaleRevision
+{
+    public const string MessageType = "StaleRevision";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("revision")]
+    public int Revision { get; init; } = 0;
 }
 
 public sealed record Stats

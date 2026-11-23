@@ -19,8 +19,8 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Editor.Core | `Assets/AssetFactory.cs` | `SDEngine.Editor.Core.Assets.AssetFactory` | `Create(kind, folder, name)` で、種類ごとの初期の中身と `.meta` を `IAssetFileSystem`（FR-PRJ-01）に書き、作ったファイルのパスと GUID を返す。中身は既存の書き手で作る: Scene は `SceneSerializer`（FR-EDT-09）、Volume Profile は `VolumeProfileSerializer`（FR-VOL-02）、Material は `MaterialSerializer`（FR-INS-08）。`.meta` は `MetaFile`（FR-PRJ-05）で、Scene は `DefaultImporter`、Volume Profile と Material は `NativeFormatImporter`（`mainObjectFileID` は 11400000 と 2100000）。書いたあとに `AssetDatabase` に載せる |
-| Editor.Core | `Assets/NewAssetTemplates.cs` | `NewAssetTemplates.Scene()`、`VolumeProfile()`、`Material()` | 初期の中身のドキュメント。Volume Profile は空（主のオブジェクト `&11400000` だけで、`components` が空）。Scene は Unity の新しいシーンと同じく Main Camera と Directional Light を持つ（GameObject とコンポーネントを別のドキュメントにする。値は「確認したいこと」の 2）。Material は Lit の既定値（`m_Shader` は内蔵の Lit の固定 GUID、`m_SavedProperties` は FR-INS-08 の `LitMaterialProperties` の既定値） |
-| Editor.Core | `Project/CreateAssetViewModel.cs` | `SDEngine.Editor.Core.Project.CreateAssetViewModel` | Create のメニューの項目（Scene、Volume Profile、Material）とコマンド。初期の名前は Unity と同じ（New Scene、New Volume Profile、New Material）。作る先は Project で今開いているフォルダ（`ProjectViewModel.SelectedFolder`）。作ったら、そのアセットを選び（`SelectionService`。FR-EDT-10）、名前を編集できる状態（FR-PRJ-05 の `BeginRename`）にして、Inspector に出す。作成は Undo の対象にしない（NFR-05） |
+| Editor.Core | `Assets/NewAssetTemplates.cs` | `NewAssetTemplates.Scene()`、`VolumeProfile()`、`Material()` | 初期の中身のドキュメント。Volume Profile は空（主のオブジェクト `&11400000` だけで、`components` が空）。Scene は Unity の新しいシーンと同じく Main Camera と Directional Light を持つ（GameObject とコンポーネントを別のドキュメントにする。値は決めたこと 7）。Material は Lit の既定値（`m_Shader` は内蔵の Lit の固定 GUID、`m_SavedProperties` は FR-INS-08 の `LitMaterialProperties` の既定値） |
+| Editor.Core | `Project/CreateAssetViewModel.cs` | `SDEngine.Editor.Core.Project.CreateAssetViewModel` | Create のメニューの項目（Scene、Volume Profile、Material）とコマンド。初期の名前は Unity と同じ（New Scene、New Volume Profile、New Material。同じ名前があれば番号を足す。決めたこと 6）。作る先は Project で今開いているフォルダ（`ProjectViewModel.SelectedFolder`）。作ったら、そのアセットを選び（`SelectionService`。FR-EDT-10）、名前を編集できる状態（FR-PRJ-05 の `BeginRename`）にして、Inspector に出す。作成は Undo の対象にしない（NFR-05） |
 | Editor.Core | Inspector の切り替え（FR-INS-01 の入口に足す） | Scene のアセットの Inspector | Scene のアセットを選んだときは、名前とパスだけを出す（D-EDT-18 (5)） |
 | Editor | `Project/ProjectPanel.xaml(.cs)`（足す） | 右クリックの Create と `+ Create` | `CreateAssetViewModel` につなぐ。AutomationId は `Project.Create.Scene` などにする |
 | Editor.Tests | `Project/CreateAssetViewModelTests.cs` | xUnit | (a)〜(c)、初期の名前と中身、`.meta` |
@@ -119,11 +119,6 @@ public void Create_edit_save_reload_with_the_runtime_connected()
 - Volume Profile のアセットを Project で選んだときの Inspector（Volume の Inspector（FR-INS-06）はコンポーネントの CustomEditor なので、Profile 単体を出す画面がそのまま使えるか）。使えないときは、FR-INS-06 の `VolumeComponentViewModel` の一覧を Profile だけで出す形にする。
 - Unity の新しいシーンの Main Camera と Directional Light の YAML（項目と値）を、Unity のファイルで確かめる。
 
-### 確認したいこと
-
-1. 同じフォルダに同じ名前（`New Material.mat` など）があるときの名前の付け方。仕様書と決定に無い（Unity は「New Material 1.mat」のように番号を足す。Volume の Clone（FR-INS-06）は「<元の名前> 1」と決めてある）。
-2. 新しいシーンの Main Camera と Directional Light の値（位置、向き、Light の Intensity と色、Camera の Tag が MainCamera か）。決めたこと 2 は「Unity の新しいシーンと同じく持つ」だけで、値は決まっていない（Unity の値は物理単位でないので、Directional Light の Intensity（lux）はそのまま写せない。D-CNV-04）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. Material の (b)、(c) も、この要件で確かめる。D-PH-14 でこの要件を Material（Lit）の Inspector（FR-INS-08）のあとに移したので、保留にしない。
@@ -131,3 +126,8 @@ public void Create_edit_save_reload_with_the_runtime_connected()
 3. Scene のファイルの拡張子は `.scene`（シーンの保存と読み込み（FR-EDT-09）と同じ）。Material は `.mat` で、中身は D-ENG-60 の形にする。
 4. アセットの作成は、Unity と同じく Undo の対象にしない。「エディタ編集の Undo 可能性」（NFR-05）の範囲から外すことを、仕様書に書く（書いてある）。
 5. Scene のアセットの Inspector（D-EDT-18）: 名前とパスだけを出す。(b)、(c) は Volume Profile と Material で確かめる。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+6. 自己解決（D-PH-31）: 同じフォルダに同じ名前があれば、Unity と同じく名前の後ろに「 1」「 2」…と、使われていない一番小さい番号を足す（`New Material 1.mat`）。比べるときは拡張子を含めたファイル名で、大文字と小文字を区別しない。名前の決め方は `AssetNaming.MakeUnique(folder, baseName, extension)` の 1 か所に置き、Volume の Clone（FR-INS-06）の「<元の名前> 1」と同じ形にする。理由: Unity と同じ動きで、複製などほかの作成も同じ関数を使える。
+7. 自己解決（D-PH-31）: 位置と向きは Unity の新しいシーンと同じにする。Main Camera は位置 (0, 1, -10)、回転なし、Tag は MainCamera。Directional Light は位置 (0, 3, 0)、回転 (50, -30, 0)（度）、色は Unity と同じ sRGB (255, 244, 214)。Intensity は物理単位（D-CNV-04）で 100000 lux（晴れた日の太陽。FR-RND-02 の Camera の既定値（f/16、1/200 s、ISO 200。FR-RND-02 の決めたこと 4）で白く飛ばない明るさ）。値は `NewAssetTemplates.Scene()` の 1 か所に定数で置き、最後の人の確認で見た目を見て決める。理由: Unity から来た人に同じ配置で始められ、値を変えるときも 1 か所で済む。

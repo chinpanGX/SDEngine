@@ -1,0 +1,9 @@
+{
+  "name": "Render Graph",
+  "widgets": [
+    {
+      "name": "graph",
+      "widget": "renderGraphMatrix"
+    }
+  ]
+}

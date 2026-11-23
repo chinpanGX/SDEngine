@@ -18,7 +18,7 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Scene | `Scene/Light.h`（足す） | `SDEngine::Scene::Light` | FR-INS-05 で作った Light に、Point / Spot の項目（Range、Spot Angle。Inner Spot Angle を持つかは「確認したいこと」の 2）を足す。型情報の名前は Unity の Light のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)）。Type が Point / Spot のときだけ出す（`visibleIf`）。Intensity の単位の表（FR-INS-05 の `LightIntensityUnits`）は Point / Spot の単位（D-CNV-04）を使う |
+| Scene | `Scene/Light.h`（足す） | `SDEngine::Scene::Light` | FR-INS-05 で作った Light に、Point / Spot の項目（Range、Spot Angle、Inner Spot Angle。既定値は決めたこと 7）を足す。型情報の名前は Unity の Light のシリアライズ名から `m_` を除いたもの（D-ENG-61 (7)）。Type が Point / Spot のときだけ出す（`visibleIf`）。Intensity の単位の表（FR-INS-05 の `LightIntensityUnits`）は Point / Spot の単位（D-CNV-04。lm で持つ。決めたこと 6）を使う |
 | RenderPipeline | `RenderPipeline/RenderScene.h`（足す） | `RenderLight` の範囲と角度 | `RenderExtractSystem`（FR-ECS-04）が Light から写す |
 | RenderPipeline | `RenderPipeline/PunctualLights.h/.cpp` | `SDEngine::RenderPipeline::PunctualLightBuffer` | `RenderScene` の Point / Spot ライトを GPU の構造化バッファ（`PunctualLightGpu` の並び）に詰める。光の強さは物理単位から放射の値に変えて詰める（D-CNV-04）。バッファは最大数で起動時に作り、毎フレームは `UploadRingBuffer`（FR-RHI-03）で送る（毎フレームの確保をしない。D-ENG-37） |
 | RenderPipeline | `RenderPipeline/ClusterGrid.h/.cpp` | `SDEngine::RenderPipeline::ClusterGrid`、`ComputeClusterIndex()`、`ComputeClusterBounds()` | 16×9×24 のクラスタ（D-RND-05）。奥行きは near と far（カメラの値）のあいだを対数で 24 に分ける。CPU と HLSL で同じ式。CPU の版はテストの参照に使う |
@@ -31,7 +31,7 @@
 | RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `UavBarrier()`、`ClearUavUint()` | カウンタを 0 にする命令と、UAV のバリア |
 | シェーダ | `Runtime/Shaders/ClusterGrid.hlsli` | `ComputeClusterIndex`、`ComputeClusterBounds` | CPU と同じ式 |
 | シェーダ | `Runtime/Shaders/ClusteredLightCulling.hlsl` | `CSMain` | クラスタの AABB（ビュー空間）とライトの範囲（Point は球、Spot は円錐を囲む球）の交差でリストを作る。上限を超えた数をカウンタに `InterlockedAdd` で足す |
-| シェーダ | `Runtime/Shaders/ClusteredLighting.hlsli` | `AccumulatePunctualLights`、`DistanceAttenuation`、`SpotAttenuation` | クラスタのライトリストを読んで Point / Spot を足す。減衰は逆 2 乗に、Range で 0 へ落とす窓関数を掛ける（URP、HDRP と同じ考え方）。Spot は円錐の角度の縁で滑らかに 0 へ落とす（内側の角度の扱いは「確認したいこと」の 2）。Deferred Lighting と Transparent とトゥーン（FR-TOON-03）が共有する |
+| シェーダ | `Runtime/Shaders/ClusteredLighting.hlsli` | `AccumulatePunctualLights`、`DistanceAttenuation`、`SpotAttenuation` | クラスタのライトリストを読んで Point / Spot を足す。減衰は逆 2 乗に、Range で 0 へ落とす窓関数を掛ける（URP、HDRP と同じ考え方）。Spot は円錐の角度の縁で滑らかに 0 へ落とす（Inner Spot Angle から Spot Angle のあいだで落とす。URP と同じ式。決めたこと 7）。Deferred Lighting と Transparent とトゥーン（FR-TOON-03）が共有する |
 | シェーダ | `Runtime/Shaders/Transparent.hlsl` | `VSMain`、`PSMain` | 透明の Lit マテリアル。BRDF は `Brdf.hlsli`、環境光は IBL のスタブ（FR-RND-01）。出力の色にアルファを掛けて書く（Premultiplied） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ClusterGridTests.cpp` | — | 対数の奥行きの分割、クラスタの境界、減衰の式（Range で 0）、透明物の並べ方の CPU テスト |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ClusteredLightCullingTests.cpp` | — | CPU 参照で求めたクラスタごとのライトの集合と、GPU のリストを読み戻して比べる（doctest の GPU のテスト。D-TST-11） |
@@ -44,7 +44,7 @@
 ### 手順
 
 1. `ClusterGrid`（CPU）と `ClusterGridTests` の分割と境界のテストを先に書いて通す（下の 1）。`DistanceAttenuation` の CPU の版と、透明物の並べ方の関数も同じファイルのテストで通す。
-2. `Scene::Light` に Range と Spot Angle（と、確認したいことの 2 で決まれば Inner Spot Angle）を足し、型情報と C# の生成物を作り直す。`RenderLight` に写す。FR-INS-05 の UI テストの期待に、Point / Spot のときの行を足す。
+2. `Scene::Light` に Range、Spot Angle、Inner Spot Angle（決めたこと 7）を足し、型情報と C# の生成物を作り直す。`RenderLight` に写す。FR-INS-05 の UI テストの期待に、Point / Spot のときの行を足す。
 3. RenderGraph にバッファの一時リソースを足し、FR-RG-02 と FR-RG-04 のテストにバッファの場合を足す。
 4. `PunctualLightBuffer`、`ClusteredLightCulling.hlsl`、`AddClusteredLightCullingPass` を作り、`ClusteredLightCullingTests` を通す（下の 2）。
 5. `ClusteredLighting.hlsli` を作り、Deferred Lighting の PunctualLights のスタブを置き換える。
@@ -122,11 +122,6 @@ TEST_CASE("GPU cluster light lists equal the CPU reference for the clustered lig
 - Spot の円錐とクラスタの交差を、円錐を囲む球で判定したときに、リストが長くなりすぎないか（長いときは円錐の判定に替える。CPU 参照も同じ式に替える）。
 - Point / Spot の光の単位（lm / cd）から放射の値への変え方（Point は lm を 4π で割って cd にする。HDRP と同じ式で、出典をコメントに書く）。
 
-### 確認したいこと
-
-1. Point / Spot の Intensity の単位。D-CNV-04 は「Point / Spot = lm / cd」、FR-INS-05 の `LightIntensityUnits` は「Point / Spot = lm（cd を選ぶ場面は、Light の機能を作るときに足す）」としているが、lm と cd のどちらで持つか（Unity の HDRP のように単位を選べるようにするか、どちらかに固定するか）が決まっていない。
-2. Range、Spot Angle、Inner Spot Angle の既定値。仕様書（25_Inspector の S-03 の注）は「Type によって項目（Range、Spot Angle など）が変わる」とだけ書き、項目の並びと既定値が無い（Unity の既定は Range 10、Spot Angle 30、Inner Spot Angle 21.8 だが、決定は無い）。Inner Spot Angle を持つかも決まっていない。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. `test_clustered_lights` は、平面と箱を並べた単純な場に、固定のシードで位置と色を決めた Point / Spot を合わせて 1024 灯置き、Premultiplied Alpha の透明の板を数枚重ねる。カメラは固定。
@@ -134,3 +129,8 @@ TEST_CASE("GPU cluster light lists equal the CPU reference for the clustered lig
 3. 1 クラスタあたりのライトに上限を持ち、超えたライトは捨てて、超えた数を Rendering Debugger で数えられるようにする。`test_clustered_lights` は超えない配置にする。
 4. Point / Spot の減衰は、逆 2 乗に Range で 0 へ落とす窓関数を掛ける（URP、HDRP と同じ考え方）。
 5. 透明物は、物体の中心のカメラからの距離で、奥から手前へ並べる。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+6. 自己解決（D-PH-31）: Point と Spot の Intensity は lm で持つ（FR-INS-05 の `LightIntensityUnits` と同じ。D-CNV-04 の lm / cd のうち lm）。描画のときに cd に変える関数を 1 か所に置き、Point は lm / 4π、Spot も HDRP の Reflector を切ったときと同じ lm / 4π にする（円錐の角度を変えても明るさが変わらない）。cd で持つ選択は、要るようになったら Light に単位の enum を後ろに足して広げる（D-ENG-62 (1)）。理由: 今ある Inspector の単位の表と食い違わず、単位を選べる形もあとから足せる。
+7. 自己解決（D-PH-31）: Inner Spot Angle も持ち（URP の Light と同じ）、既定値は Unity と同じ Range 10 m、Spot Angle 30°、Inner Spot Angle 21.80208°。範囲は Range 0 以上、Spot Angle 1〜179°、Inner Spot Angle 0〜179°（描くときに Spot Angle 以下に切る）。並びは Unity の Light の Inspector と同じ（Type の下に Range、Spot のときだけ角度の 2 行）。値は `Scene::Light` のフィールドの初期値と型情報の `meta`（min、max）に置く。理由: Unity のシーンの値をそのまま写せ、変えるときも 1 か所で済む。

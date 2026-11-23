@@ -1,3 +1,4 @@
+using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Tests.Fakes;
@@ -68,6 +69,32 @@ public sealed class ToolbarViewModelTests
         toolbar.Playback.PauseCommand.Execute(null);
         toolbar.Playback.StepCommand.Execute(null);
         Assert.Equal(["Play", "Pause", "Step"], playback.Calls);
+    }
+
+    [Fact]
+    public void RealPlaybackViewModelIsConnectedToTheToolbarButtons()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var playback = new PlaybackViewModel(channel);
+        var toolbar = new ToolbarViewModel(new ToolState(channel), playback);
+        Assert.False(toolbar.Playback.StepCommand.CanExecute(null));
+        toolbar.Playback.PlayCommand.Execute(null);
+        Assert.Equal("playing", channel.LastSent<SetPlayState>().State);
+        playback.OnPlayStateChanged("paused");
+        toolbar.Playback.StepCommand.Execute(null);
+        Assert.True(channel.LastSent<SetPlayState>().StepFrame);
+    }
+
+    [Fact]
+    public void TimeScaleFieldIsConnectedToThePlaybackViewModel()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var playback = new PlaybackViewModel(channel);
+        var toolbar = new ToolbarViewModel(new ToolState(channel), playback);
+        Assert.Equal(1.0, toolbar.Playback.TimeScale);
+        toolbar.Playback.TimeScale = 9.0;
+        Assert.Equal(4.0, toolbar.Playback.TimeScale);
+        Assert.Equal(4.0f, channel.LastSent<SetTimeScale>().TimeScale);
     }
 
     [Fact]

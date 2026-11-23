@@ -1,0 +1,14 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- アセットの種類ごとのアイコン（FR-PRJ-01）。字形は Material Symbols Outlined（Q-EDT-10。Unity のアイコンは使わない、NFR-08）。
+         キーは「AssetIcon.（IconKey）」。IconKey は AssetItemViewModel が決める（種類の名前、Folder、Generic）。
+         種類を足すときは、ここに 1 行足す。 -->
+    <sys:String x:Key="AssetIcon.Folder">&#xE2C7;</sys:String>           <!-- folder -->
+    <sys:String x:Key="AssetIcon.Generic">&#xE873;</sys:String>          <!-- description -->
+    <sys:String x:Key="AssetIcon.VolumeProfile">&#xE429;</sys:String>    <!-- tune -->
+    <sys:String x:Key="AssetIcon.Model">&#xF720;</sys:String>            <!-- deployed_code -->
+    <sys:String x:Key="AssetIcon.Texture2D">&#xE3F4;</sys:String>        <!-- image -->
+    <sys:String x:Key="AssetIcon.VRM">&#xE7FD;</sys:String>              <!-- person -->
+    <sys:String x:Key="AssetIcon.AnimationClip">&#xE71C;</sys:String>    <!-- animation -->
+</ResourceDictionary>

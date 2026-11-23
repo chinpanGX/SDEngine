@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
@@ -8,7 +9,11 @@ using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
+using SDEngine.Editor.Core.Debugger;
+using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
+using SDEngine.Editor.Core.Playback;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
@@ -28,6 +33,7 @@ public partial class MainWindow : Window
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
+    private readonly HierarchyViewModel _hierarchy;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
@@ -53,9 +59,10 @@ public partial class MainWindow : Window
     {
         _connection = connection;
         _logs = logs;
-        // 本物の再生の口は FR-TIME-01〜03 でつなぐ。
+        // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
+        var playback = new PlaybackViewModel(connection.Channel);
         var viewModel = new MainWindowViewModel(
-            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets), new UnavailablePlaybackControls(), panels.Panels);
+            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets), playback, panels.Panels);
         DataContext = viewModel;
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
@@ -64,6 +71,7 @@ public partial class MainWindow : Window
         // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ピッキング、ギズモの受け手は、それぞれの要件が足す。
         _events = new RuntimeEventRouter(connection.Channel);
         new StatsHandler(viewModel.StatusBar).Attach(_events);
+        playback.Attach(_events);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));
@@ -83,14 +91,40 @@ public partial class MainWindow : Window
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles);
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         testScene?.Apply(Scene, Selection, schema);
+        // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
+        _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
+        // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
+        // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
+        var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();
+        // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
+        var debugger = new RenderingDebuggerViewModel(connection.Channel);
+        debugger.Attach(_events);
         panels.ViewModelProvider = type =>
-            type == typeof(ConsoleViewModel) ? console : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector) : null;
+            type == typeof(ConsoleViewModel) ? console
+            : type == typeof(RenderingDebuggerViewModel) ? debugger
+            : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
+            : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy)
+            : type == typeof(ProjectViewModel) ? project
+            : null;
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
+    }
+
+    /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>
+    private static string? FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "SDEngine.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+        return null;
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -107,6 +141,7 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _inspector.Dispose();
+        _hierarchy.Dispose();
         _events.Dispose();
         _connection.Dispose();
     }

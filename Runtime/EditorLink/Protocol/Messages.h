@@ -216,7 +216,35 @@ namespace SDEngine::EditorLink
         std::string primary;
     };
 
+    // 再生の状態（21_通信と同期 3.4 節、notes C §3.4。最新が勝つので seq は付けない）。state は "stopped" / "playing" /
+    // "paused"。 step_frame は、state が "paused" のときだけ意味がある（真なら 1 フレームだけ進めて、Paused に戻る）。
+    struct SetPlayState
+    {
+        static constexpr std::string_view TYPE_NAME = "SetPlayState";
+
+        std::string state = "stopped";
+        bool step_frame = false;
+    };
+
+    // Time Scale（FR-TIME-03。制御のコマンドなので最新が勝ち、seq は付けない）。システムに渡す経過時間全体に掛ける。
+    // 0〜4 への丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。
+    struct SetTimeScale
+    {
+        static constexpr std::string_view TYPE_NAME = "SetTimeScale";
+
+        float time_scale = 1.0f;
+    };
+
     // ---- イベント（ランタイムからエディタへ）----
+
+    // 再生の状態が変わった（SetPlayState を受けて反映した）。state は SetPlayState と同じ文字列。
+    struct PlayStateChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayStateChanged";
+
+        std::string state = "stopped";
+        int32_t frame_index = 0;
+    };
 
     // level は "Trace"、"Debug"、"Info"、"Warning"、"Error" など。time は UTC のミリ秒（Unix 時刻）。
     // シェーダのコンパイルエラーは category = "Shader" にして、asset に GUID を入れる（FR-EDT-12）。
@@ -342,6 +370,99 @@ namespace SDEngine::EditorLink
         int32_t entity_count = 0;
         // コンポーネントの型名から値へのオブジェクト。guid が空のときは空。
         nlohmann::json components = nlohmann::json::object();
+    };
+
+    // ---- Rendering Debugger（FR-DBG-01。21_通信と同期 3.4 節、29_RenderingDebugger 3.5 節）----
+    // パネルの定義と値は、実行時に形が決まるので JSON のまま運ぶ（仮 ID D-ENG-70）。
+
+    // 全パネルの定義を取る。応答は DebugGetPanelsResult。
+    struct DebugGetPanels
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugGetPanels";
+    };
+
+    // definitions は、パネルの定義の配列（Core の WriteDebugPanelDefinitions の形）。revision は定義の版。
+    struct DebugGetPanelsResult
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugGetPanelsResult";
+
+        int32_t revision = 0;
+        nlohmann::json definitions = nlohmann::json::array();
+    };
+
+    // 定義が変わった。エディタは DebugGetPanels で取り直す。
+    struct DebugPanelsChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugPanelsChanged";
+
+        int32_t revision = 0;
+    };
+
+    // 購読したパネルの今の値。values は、パネルの名前から「ウィジェットの名前から値へのオブジェクト」へのオブジェクト。
+    struct DebugValues
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugValues";
+
+        int32_t revision = 0;
+        nlohmann::json values = nlohmann::json::object();
+    };
+
+    // 見えているパネルの名前の並びと、更新の Hz。並びが空なら止まる。hz が 0 以下なら既定（5 Hz）。10 Hz まで。
+    struct DebugSubscribe
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugSubscribe";
+
+        std::vector<std::string> panels;
+        int32_t hz = 0;
+    };
+
+    // ウィジェットの値を変える。revision が今の定義の版と違えば、ランタイムは StaleRevision を返す。
+    struct DebugSetWidget
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugSetWidget";
+
+        std::string panel;
+        std::string widget;
+        int32_t revision = 0;
+        nlohmann::json value;
+    };
+
+    // ボタンを押す。revision の扱いは DebugSetWidget と同じ。
+    struct DebugInvoke
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugInvoke";
+
+        std::string panel;
+        std::string widget;
+        int32_t revision = 0;
+    };
+
+    // DebugSetWidget か DebugInvoke の revision が古かった。revision は今の版。エディタは定義を取り直す。
+    struct StaleRevision
+    {
+        static constexpr std::string_view TYPE_NAME = "StaleRevision";
+
+        int32_t revision = 0;
+    };
+
+    // Render Graph のグラフの情報（FR-RG-06）。本文は RenderGraph の ToJson と同じ passes、resources、accesses の
+    // 3 つの配列。グラフの構成が変わったときと、SetRenderGraphLive で Paused にしたときに送る（Q-DBG-02）。
+    struct RenderGraphSnapshot
+    {
+        static constexpr std::string_view TYPE_NAME = "RenderGraphSnapshot";
+
+        nlohmann::json passes = nlohmann::json::array();
+        nlohmann::json resources = nlohmann::json::array();
+        nlohmann::json accesses = nlohmann::json::array();
+    };
+
+    // Render Graph Viewer の Live / Paused。live が false の間は、構成が変わっても送らない。false にしたとき
+    // と、true に戻したときに、そのときのグラフの情報を 1 回送る。
+    struct SetRenderGraphLive
+    {
+        static constexpr std::string_view TYPE_NAME = "SetRenderGraphLive";
+
+        bool live = true;
     };
 
     template <typename T>

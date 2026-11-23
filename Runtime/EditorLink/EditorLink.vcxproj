@@ -36,6 +36,7 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="DebugPanelService.cpp" />
     <ClCompile Include="EditorLifetime.cpp" />
     <ClCompile Include="EditorSession.cpp" />
     <ClCompile Include="LogForwarder.cpp" />
@@ -45,9 +46,11 @@
     <ClCompile Include="Protocol\MessageRegistry.cpp" />
     <ClCompile Include="Protocol\Messages.cpp" />
     <ClCompile Include="Protocol\ProtocolWriter.cpp" />
+    <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
     <ClCompile Include="StatsSender.cpp" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="DebugPanelService.h" />
     <ClInclude Include="EditorLifetime.h" />
     <ClInclude Include="EditorSession.h" />
     <ClInclude Include="LogForwarder.h" />
@@ -57,12 +60,14 @@
     <ClInclude Include="Protocol\MessageRegistry.h" />
     <ClInclude Include="Protocol\Messages.h" />
     <ClInclude Include="Protocol\ProtocolWriter.h" />
+    <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
     <ClInclude Include="StatsSender.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
     <ProjectReference Include="..\..\Runtime\Scene\Scene.vcxproj" />
+    <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />
     <ProjectReference Include="..\..\Runtime\RenderPipeline\RenderPipeline.vcxproj" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

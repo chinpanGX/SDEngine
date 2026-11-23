@@ -21,11 +21,14 @@ public class PanelCatalogTests
         Assert.Equal(PanelIds.All.Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
-            // Console（FR-CON-01）と Inspector（FR-INS-01）は中身を作った。ほかは、中身を作るまで入れ物。
+            // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）は中身を作った。ほかは、中身を作るまで入れ物。
             var expected = panel.Id switch
             {
+                PanelIds.Hierarchy => typeof(SDEngine.Editor.Hierarchy.HierarchyPanel),
                 PanelIds.Console => typeof(SDEngine.Editor.Console.ConsolePanel),
                 PanelIds.Inspector => typeof(SDEngine.Editor.Inspector.InspectorPanel),
+                PanelIds.Project => typeof(SDEngine.Editor.Project.ProjectPanel),
+                PanelIds.RenderingDebugger => typeof(SDEngine.Editor.Debugger.RenderingDebuggerPanel),
                 _ => typeof(PlaceholderPanel),
             };
             Assert.True(expected.IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);
@@ -40,6 +43,35 @@ public class PanelCatalogTests
             var view = Scan().CreateView(PanelIds.Game);
             Assert.IsType<GamePanelViewModel>(view.DataContext);
             Assert.IsType<GamePanelView>(view);
+        });
+    }
+
+    // FR-DBG-01: Rendering Debugger の画面は、XAML のリソース（Inspector と同じ部品の DataTemplate を含む）を読み込んで作れる。
+    [Fact]
+    public void CreateViewBuildsTheRenderingDebuggerPanel()
+    {
+        StaTest.Run(() =>
+        {
+            var view = Scan().CreateView(PanelIds.RenderingDebugger);
+            Assert.IsType<SDEngine.Editor.Core.Debugger.RenderingDebuggerViewModel>(view.DataContext);
+            Assert.IsType<SDEngine.Editor.Debugger.RenderingDebuggerPanel>(view);
+        });
+    }
+
+    // FR-HIE-01: Hierarchy の画面は、テーマを読んでいなくても作れ、ViewModel をつなげば行が出る。
+    [Fact]
+    public void CreateViewBuildsTheHierarchyPanelAndShowsTheRows()
+    {
+        StaTest.Run(() =>
+        {
+            var view = Scan().CreateView(PanelIds.Hierarchy);
+            Assert.IsType<SDEngine.Editor.Core.Hierarchy.HierarchyPanelViewModel>(view.DataContext);
+            Assert.IsType<SDEngine.Editor.Hierarchy.HierarchyPanel>(view);
+
+            var document = new SDEngine.Editor.Core.Data.SceneDocument();
+            var hierarchy = new SDEngine.Editor.Core.Hierarchy.HierarchyViewModel(document, new SDEngine.Editor.Core.Selection.SelectionService());
+            view.DataContext = new SDEngine.Editor.Core.Hierarchy.HierarchyPanelViewModel(hierarchy);
+            Assert.Single(hierarchy.VisibleRows);   // シーンの行だけ
         });
     }
 }

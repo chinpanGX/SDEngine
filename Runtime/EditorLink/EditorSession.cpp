@@ -2,16 +2,20 @@
 #include "EditorLink/EditorSession.h"
 
 #include <charconv>
+#include <cmath>
 #include <thread>
 
 #include "Core/Guid.h"
 #include "Core/Log.h"
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/Reflection/TypeRegistry.h"
+#include "Core/TaskScheduler.h"
 #include "Core/TerminateHandler.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
+#include "Scene/GameClock.h"
+#include "Scene/PlayController.h"
 #include "Scene/Scene.h"
 
 namespace SDEngine::EditorLink
@@ -38,6 +42,59 @@ namespace SDEngine::EditorLink
             }
             return "Unknown";
         }
+    }
+
+    bool ApplySetTimeScale(Scene::GameClock& clock, const SetTimeScale& message)
+    {
+        if (!std::isfinite(message.time_scale))
+        {
+            return false;
+        }
+        clock.SetTimeScale(message.time_scale);
+        return true;
+    }
+
+    bool ApplySetPlayState(Scene::PlayController& controller, const SetPlayState& message)
+    {
+        if (message.state == "stopped")
+        {
+            controller.SetState(Scene::PlayState::Stopped);
+        }
+        else if (message.state == "playing")
+        {
+            controller.SetState(Scene::PlayState::Playing);
+        }
+        else if (message.state == "paused")
+        {
+            // すでに Paused のときに、出していないコマ送りを消さない。
+            if (controller.GetState() != Scene::PlayState::Paused)
+            {
+                controller.SetState(Scene::PlayState::Paused);
+            }
+            if (message.step_frame)
+            {
+                controller.RequestStep();
+            }
+        }
+        else
+        {
+            return false;
+        }
+        return true;
+    }
+
+    std::string_view ToMessageString(Scene::PlayState state)
+    {
+        switch (state)
+        {
+        case Scene::PlayState::Stopped:
+            return "stopped";
+        case Scene::PlayState::Playing:
+            return "playing";
+        case Scene::PlayState::Paused:
+            return "paused";
+        }
+        return "stopped";
     }
 
     Hello BuildHello(std::string_view session, int32_t pid)
@@ -234,6 +291,16 @@ namespace SDEngine::EditorLink
                         summary.rejected.push_back(result.error());
                     }
                 }
+                else if (this->play_controller && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetPlayState::TYPE_NAME)
+                {
+                    this->HandleSetPlayState(envelope);
+                }
+                else if (this->game_clock && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetTimeScale::TYPE_NAME)
+                {
+                    this->HandleSetTimeScale(envelope);
+                }
                 else if (envelope.kind == MessageKind::Query && envelope.type == DumpWorld::TYPE_NAME)
                 {
                     this->AnswerDumpWorld(scene, envelope);
@@ -256,6 +323,42 @@ namespace SDEngine::EditorLink
             }
         });
         return summary;
+    }
+
+    void EditorSession::SetPlayController(Scene::PlayController* controller)
+    {
+        this->play_controller = controller;
+    }
+
+    void EditorSession::SetGameClock(Scene::GameClock* clock)
+    {
+        this->game_clock = clock;
+    }
+
+    void EditorSession::HandleSetTimeScale(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<SetTimeScale>(envelope);
+        if (!message || !ApplySetTimeScale(*this->game_clock, *message))
+        {
+            LogWarning("[EditorLink] SetTimeScale を読めない。無視する");
+        }
+    }
+
+    void EditorSession::HandleSetPlayState(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<SetPlayState>(envelope);
+        if (!message || !ApplySetPlayState(*this->play_controller, *message))
+        {
+            LogWarning("[EditorLink] SetPlayState を読めない。無視する");
+            return;
+        }
+        PlayStateChanged changed;
+        changed.state = std::string(ToMessageString(this->play_controller->GetState()));
+        changed.frame_index = static_cast<int32_t>(TaskScheduler::GetCurrent().GetFrameCount());
+        if (const auto sent = this->Send(MakeEnvelope(changed)); !sent)
+        {
+            LogWarning("[EditorLink] PlayStateChanged を送れない");
+        }
     }
 
     void EditorSession::AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope)

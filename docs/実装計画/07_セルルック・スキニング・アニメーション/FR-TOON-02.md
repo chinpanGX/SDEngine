@@ -28,7 +28,7 @@
 | シェーダ | `Runtime/Shaders/MToonReadback.hlsl` | `CSMain` | テスト用。入力の並び（構造化バッファ）に `MToonShade()` を掛け、結果をバッファに書く |
 | Runtime.exe | `Runtime/Runtime/RenderExtractSystem.cpp`（足す） | — | Mesh Renderer のマテリアルが VRM の MToon のサブアセット（FR-TOON-01 の `ListSubAssets()`）のとき、描画項目に MToon の印を付ける |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp` | — | 下のテストコード |
-| テストシーン | `Tests/Scenes/test_toon.scene` | — | 同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯。カメラは正面の上半身と全身の 2 つ（決めたことの 1。[40_検証](../../仕様書/品質/40_検証.md) §3.8）。モデルは、エディタの「モデルのドラッグ配置」（FR-PLC-02）の道筋で置いたエンティティ（Mesh Renderer）として持つ。「ECS から RenderGraph への描画データ受け渡し」（FR-ECS-04）の `test_sponza.scene` と同じく、1 度生成して Git に入れる |
+| テストシーン | `Tests/Scenes/test_toon_upper_body.scene`、`test_toon_full_body.scene`（決めたこと 4） | — | 同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯。カメラは正面の上半身と全身の 2 つ（決めたことの 1。[40_検証](../../仕様書/品質/40_検証.md) §3.8）。モデルは、エディタの「モデルのドラッグ配置」（FR-PLC-02）の道筋で置いたエンティティ（Mesh Renderer）として持つ。「ECS から RenderGraph への描画データ受け渡し」（FR-ECS-04）の `test_sponza.scene` と同じく、1 度生成して Git に入れる |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。共通ヘッダは C++ からも include するので、RenderPipeline と Runtime.Tests のインクルードパスに `Runtime/Shaders/` を通す（「SCGI のキャッシュ本体」FR-GI-03 の共通ヘッダと同じ置き方）。
 - UV アニメーションは作らない（Q-TOON-03）。
@@ -42,7 +42,7 @@
 3. `MToonShading.h` を書き、テスト 1、2（受け入れ条件 (2)）を通す。
 4. `MToonReadback.hlsl` とテスト 3（受け入れ条件 (3)）を作って通す。測った最大誤差を `Build/test-log.txt` に出す。
 5. `MToonMaterialGpu`、`ToonAmbient`、`ToonLightInput`、`ToonDrawList`、`ToonForwardPass`（最小の形）、`MToon.hlsl` を作る。`RenderExtractSystem` に MToon の印を足す。
-6. エディタで同梱のモデルを置いて `test_toon.scene` を作り、Git に入れる。ヘッドレス実行で描き、候補の画像（`Tests/Images/`）とマニフェストの項目を作る（承認待ち）。
+6. エディタで同梱のモデルを置いて `test_toon_upper_body.scene` と `test_toon_full_body.scene` を作り、Git に入れる。ヘッドレス実行で描き、候補の画像（`Tests/Images/`）とマニフェストの項目を作る（承認待ち）。
 7. `RunTests.bat` を回し、L2 の `test_toon` の行と Debug Layer の数を確かめる。
 
 ### テストコード（`Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp`）
@@ -87,7 +87,7 @@ TEST_CASE("MToon on the GPU matches the double reference within 1e-4 x max(1, |c
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| (1) 画像テスト | ヘッドレス実行（FR-TST-01）で `test_toon` の 2 つのカメラを描き、候補（`Tests/Images/test_toon*.png`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。`--debug-layer --gpu-validation` を付ける。2 つのカメラの画像の分け方は確認したいことの 1 | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
+| (1) 画像テスト | ヘッドレス実行（FR-TST-01）で `test_toon` の 2 つのカメラを描き、候補（`Tests/Images/test_toon*.png`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。`--debug-layer --gpu-validation` を付ける。2 つのカメラは `test_toon_upper_body.scene` と `test_toon_full_body.scene` に分ける（決めたこと 4） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
 | (2) 共通ヘッダの CPU 一致 ≤ 1e-5 | テスト 1、2（L1） | `Build/test-results.txt` の「L1 C++ unit tests (doctest)」の行と、`Build/test-log.txt` の最大誤差 |
 | (3) GPU と CPU の差 ≤ 1e-4 × max(1, \|cpu\|) | テスト 3（doctest の GPU のテスト。D-TST-11）。測った最大誤差を記録する（暫定値） | 同上と、最大誤差の記録（[実装で確定すること](../../仕様書/実装で確定すること.md) に渡す） |
 | (4) UniVRM との見比べ（L3） | 最後の人の確認で 1 回行う（[99_人の確認](../99_人の確認.md)）。この要件では行わない | — |
@@ -105,13 +105,13 @@ TEST_CASE("MToon on the GPU matches the double reference within 1e-4 x max(1, |c
 - 共通ヘッダの float の結果と double の参照の差が 1e-5 に入るか。`pow` と `exp` のような関数で入らないときは、項ごとのテストで場所を突き止めてから報告する（許容値は変えない。[build-and-test](../../rules/build-and-test.md)）。
 - GI Equalization の向き（SH9 を引く法線と、平均を取る上下の向き）が、`VRMC_materials_mtoon` 1.0 の式と UniVRM の MToon10 で同じこと。違えば、仕様の式に合わせて報告する。
 
-### 確認したいこと
-
-1. 1 つのテストシーンから複数の画像を描く形が決まっていない。`test_toon` はカメラが 2 つ（決めたことの 1）で、トゥーンの描画経路とアルファ（FR-TOON-03）の専用の配置、アウトライン（FR-TOON-04）の幅モード 3 通り × カメラの距離 2 通り、トゥーン用デバッグパネル（FR-DBG-09）の 6 つの表示も、`test_toon` から描く。今のヘッドレス実行は、画像の名前＝シーンの名前（FR-TST-01 の `--scene <ファイル名>`）で、カメラや表示を選ぶ引数が無い（[40_検証](../../仕様書/品質/40_検証.md) の引数の一覧にも無い）。案: (a) 画像ごとにシーンのファイルを分ける（`test_toon_upper_body.scene`、`test_toon_full_body.scene` など。`test_pp_<effect>` と同じ名前の付け方）、(b) カメラ（とデバッグ表示）を選ぶ引数を足し、マニフェストの項目に引数を持たせる。おすすめは (a)（引数を増やさず、FR-TST-01 の 1 画像 1 シーンのまま）。どちらでも、FR-TOON-03 の専用の配置が FR-TOON-02 の候補画像を変えない形にする（D-TST-12 の (1)）。
-2. 露出を掛けた光で求めた MToon の色（決めたことの 3）を、Tonemap（FR-RND-02）でさらに露出を掛ける Scene Color に書くと、露出が 2 回掛かる。Emission と MatCap は光に比例しないので、露出の掛け方が Lit と変わる。案: (a) MToon の出力を露出で割って Scene Color に書く（Tonemap の露出と打ち消す。光の項だけが露出の基準で見える）、(b) MToon の式には物理単位の光をそのまま渡し、露出は Tonemap だけで掛ける（決めたことの 3 を改める）。おすすめは (a)（決めたことの 3 を変えずに済む）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. `test_toon` は、同梱のモデルを T ポーズのまま原点に置き、Directional ライト 1 灯と Point ライト 1 灯、カメラは正面の上半身と全身の 2 つ。L3 の UniVRM との見比べも同じ配置にする。
 2. SH9 ができるまでの定数の環境光は、FR-RND-01 の IBL のスタブと同じ一様な放射輝度を、SH9 の L0 の係数の形で渡す（差し替えのときに式を変えずに済む）。
 3. ライトの色と強さに露出を掛けた値を MToon の式に渡し、Lit と同じ露出の基準で見えるようにする。UniVRM との見比べ（L3）で最後に確かめる。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+4. 自己解決（D-PH-31）: `test_toon` は、画像ごとにシーンのファイルを分ける（`test_sky`、`test_time_of_day` のパターンと同じ扱い）。この要件で作るのは `test_toon_upper_body.scene` と `test_toon_full_body.scene`（同じ配置で、カメラだけが違う。各 1 つのカメラ）。トゥーンの描画経路とアルファ（FR-TOON-03）の専用の配置は `test_toon_alpha.scene`、アウトライン（FR-TOON-04）は幅モードとカメラの距離ごとのシーンに分け、FR-TOON-02 の候補画像を変えない（D-TST-12 の (1)）。同じシーンから表示や引数を変えて描く画像（FR-DBG-09 の 6 つの表示など）は、マニフェストの項目の `scene` と `args` で描く（FR-ANIM-02 の決めたこと 3）。40_検証 §3.8 の `test_toon` の行は、この `test_toon_*` の組を指すものと読む。理由: 1 画像 1 シーンのまま引数を増やさず、シーンを足すだけで画像を足せる。
+5. 自己解決（D-PH-31）: MToon のシェーダは、決めたこと 3 のとおり露出を掛けた光で色を求め、Scene Color に書く直前に露出で割る（Tonemap が掛ける露出と打ち消す）。割る処理は `MToonShading.h` の 1 つの関数 `ToonExposureCompensate()` に置き、露出は Tonemap と同じ露出係数（固定露出と暫定トーンマップ（FR-RND-02）の `Exposure.hlsli`）を定数で受ける。Emission と MatCap は割ったあとに見える値が UniVRM と同じになる。UniVRM との見比べ（L3）で違って見えたら、この関数だけを差し替えて (b)（物理単位の光をそのまま渡し、露出は Tonemap だけで掛ける）に移れる。理由: 決めたこと 3 を変えずに露出が 2 回掛かるのを防げ、方式の切り替えが 1 か所で済む。

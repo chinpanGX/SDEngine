@@ -20,7 +20,7 @@
 | RenderPipeline | `RenderPipeline/Debug/LightingDebugPanel.cpp` | `SDEngine::RenderPipeline::LightingDebugPanel` | タブ名は Lighting。Lighting の表示の項目（None、ライティングのみ、CSM の分割）を選ぶ `Enum` のウィジェットと、クラスタのライトの上限を超えて捨てた数（FR-RND-03 の `LightingStats`）を出す `ReadOnlyValue` のウィジェット（表示の項目とは別）。自己登録する |
 | RenderPipeline | `RenderPipeline/Debug/DrawMode.h`（足す） | `DebugViewMode` | FR-SV-08 の値の後ろに、`Smoothness`、`Metallic`、`AmbientOcclusion`、`LightingOnly`、`ShadowCascades` を足す（値は振り直さない。D-ENG-62 (1)）。名前は URP の Rendering Debugger にそろえる |
 | RenderPipeline | `RenderPipeline/Passes/DebugViewPass.cpp`（足す） | — | Smoothness（GBuffer2 の A）、Metallic（GBuffer1 の R）、Ambient Occlusion（GBuffer1 の A）を灰色で出す。CSM の分割は、画素のビュー空間の深度から選ばれる分割（FR-RND-04 の `SelectCascade`）を 4 色で塗り、ライティングの結果に掛ける（露出とトーンマップの扱いは「ライティングのみ」と同じ） |
-| RenderPipeline | `RenderPipeline/Passes/DeferredLightingPass.cpp`（足す） | — | 「ライティングのみ」のとき、Albedo を白にして、拡散と鏡面の直接光と環境光を足す（決めたこと 2）。そのあとに露出とトーンマップを通すかは「確認したいこと」の 1 |
+| RenderPipeline | `RenderPipeline/Passes/DeferredLightingPass.cpp`（足す） | — | 「ライティングのみ」のとき、Albedo を白にして、拡散と鏡面の直接光と環境光を足す（決めたこと 2）。そのあとに露出とトーンマップを通す（決めたこと 4） |
 | シェーダ | `Runtime/Shaders/DebugView.hlsl`（足す） | — | 上の項目の出力 |
 | シェーダ | `Runtime/Shaders/DeferredLighting.hlsl`（足す） | — | 「ライティングのみ」の切り替え（定数で選ぶ） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/DebugViewSettingsTests.cpp`（FR-SV-08 で作ったものに足す） | — | パネルのウィジェットの変更（`SetWidget`）と Scene View からの変更が、同じ `DebugViewSettings` を書き換え、パネルの `WriteValues` が今の値を返すこと（Q-DBG-04） |
@@ -100,13 +100,13 @@ public void Changing_the_material_panel_updates_the_scene_view_toolbar()
 - URP の Rendering Debugger の Material と Lighting の表示の名前（`DebugMaterialMode`、`DebugLightingMode` の項目名）を、URP のソースで確かめて `DebugViewMode` の名前と表示名にそろえる。取得日と版をコメントに書く。
 - CSM の分割の 4 色（URP の Rendering Debugger の色に合わせる）。
 
-### 確認したいこと
-
-1. 「ライティングのみ」と「CSM の分割」に露出とトーンマップを掛けるか。FR-SV-08 の決めたこと 1 は「デバッグ表示は露出とトーンマップを通さない」だが、この 2 つはライティングの結果（HDR の放射輝度）を出すので、通さないと白く飛ぶ。URP は Lighting Debug Mode でもトーンマップを掛ける。どちらにするかが決まっていない。
-2. Material の表示と Lighting の表示を同時に選べるか。URP の Rendering Debugger は Material と Lighting を別の設定に持ち、両方を選べるが、Scene View の Debug のドロップダウン（S-05）は 1 つ。`DebugViewSettings` を 1 つの値にするか、Material と Lighting の 2 つの値にするかが決まっていない（FR-SV-08 の確認したいことの 1、2 と一緒に決める。FR-SV-08 の前の確認したいことの 1 は、2026-11-23 に `SetViewOptions` に足す形で決めた）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 表示の項目は、仕様書に書かれた 7 つ（Albedo、Normal、Smoothness、Metallic、Ambient Occlusion、ライティングのみ、CSM の分割）だけにし、名前は URP の Rendering Debugger にそろえる。
 2. 「ライティングのみ」は、Albedo を白にして、拡散と鏡面の直接光と環境光を足したもの（URP の Lighting Debug Mode と同じ考え方）。
 3. Ambient Occlusion は GBuffer1 の A（Occlusion）を出し、GTAO（FR-RND-07）ができたら掛け合わせた値に変える。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+4. 自己解決（D-PH-31）: 「ライティングのみ」と「CSM の分割」は、Deferred Lighting の結果に固定露出と暫定トーンマップ（FR-RND-02）を通して出す（URP の Lighting Debug Mode と同じ）。Material の表示（Albedo、Normal、Smoothness、Metallic、Ambient Occlusion）は、FR-SV-08 の決めたこと 1 のとおり通さない。通すかどうかは `DebugViewMode` ごとに答える 1 つの関数（`UsesExposureAndTonemap(DebugViewMode)`）で決め、`DeferredRenderer` はその結果でパスを登録する。理由: 項目ごとの扱いが 1 か所にまとまり、あとで項目を足すときも関数に 1 行足すだけで済む。
+5. 自己解決（D-PH-31）: `DebugViewSettings` のデバッグ表示は 1 つの値（`DebugViewMode`）のままにし、Material と Lighting は同時に選べない。Material のパネルと Lighting のパネルは同じ値を読み書きし、今の値が自分の項目に無いパネルは None を出す（片方で選ぶと、もう片方は None になる）。理由: Scene View の Debug のドロップダウン（S-05）と `SetViewOptions` の `renderMode.debugViewMode`（FR-SV-08 の決めたこと 4）が 1 つの値なのでそろい、同時に選ぶ形が要るようになったら `renderMode` に値を後ろに足して広げられる。
