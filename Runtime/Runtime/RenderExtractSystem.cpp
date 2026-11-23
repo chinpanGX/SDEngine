@@ -213,9 +213,13 @@ namespace SDEngine
                         continue;
                     }
                     const auto material = models.FindMaterial(reference);
-                    out.materials.push_back(material ? RenderPipeline::RenderMaterialRef{.model = material->model,
-                                                                                         .material = material->material}
-                                                     : RenderPipeline::RenderMaterialRef{});
+                    out.materials.push_back(
+                        material
+                            ? RenderPipeline::RenderMaterialRef{.model = material->model,
+                                                                .material = material->material,
+                                                                .mtoon =
+                                                                    !models.GetMToonMaterials(material->model).empty()}
+                            : RenderPipeline::RenderMaterialRef{});
                 }
                 item.material_count = static_cast<uint32_t>(renderer.materials.size());
                 item.selected = std::ranges::find(extract.selection, entity.GetGuid()) != extract.selection.end();

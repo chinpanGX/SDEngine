@@ -27,6 +27,9 @@ namespace SDEngine::RenderPipeline
         uint32_t model = NO_MODEL;
         uint32_t material = 0;
         AssetRef asset;
+        // VRM の MToon マテリアル（FR-TOON-02）。model と material は MToonMaterialDesc
+        // の表（VrmModel::materials）の番号でもある。 ToonDrawList がこの印で MToon の描画項目を集める。
+        bool mtoon = false;
     };
 
     // メッシュを描く項目 1 つ分。model と mesh は、RenderScene を読む側が持つモデルの表の番号と、そのモデルの中の

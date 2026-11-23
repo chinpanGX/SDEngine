@@ -30,6 +30,9 @@ namespace SDEngine::RenderPipeline
         // 描画モードとデバッグ表示（FR-SV-08。DebugViewSettings の、このビューの値）。
         DrawMode draw_mode = DrawMode::Shaded;
         DebugViewMode debug_view_mode = DebugViewMode::None;
+        // true なら、登録された Render Feature（Toon Forward など）を足さない。Deferred Lighting 直後の Scene Color を
+        // 確かめるテスト用。
+        bool skip_render_features = false;
     };
 
     // RenderScene のカメラから、ビューを作る。

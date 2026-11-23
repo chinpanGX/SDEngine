@@ -1,0 +1,19 @@
+fileFormatVersion: 2
+guid: 5a1e7c0d3b6f4e2a8c9d1f0b2a3c4d5e
+ModelImporter:
+  subAssets:
+  - type: Mesh
+    name: ToonAlpha
+    fileID: 4300000
+  - type: Material
+    name: Opaque
+    fileID: 2100000
+  - type: Material
+    name: Blend
+    fileID: 2100002
+  - type: Material
+    name: Mask
+    fileID: 2100004
+  - type: Material
+    name: BlendZWrite
+    fileID: 2100006

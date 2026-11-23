@@ -10,6 +10,7 @@
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/ModelData.h"
+#include "Asset/Vrm/MToonMaterialDesc.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "RenderPipeline/ModelUploader.h"
@@ -60,6 +61,8 @@ namespace SDEngine
 
         [[nodiscard]] uint32_t GetModelCount() const noexcept;
         [[nodiscard]] const Asset::ModelData& GetModel(uint32_t model) const;
+        // .vrm の MToon マテリアル（ModelData::materials と同じ並び。.vrm 以外は空）。
+        [[nodiscard]] std::span<const Asset::MToonMaterialDesc> GetMToonMaterials(uint32_t model) const;
 
         // まだ GPU に載せていないモデルを載せる。失敗したモデルは、それ以降も載せない（そのモデルを指す描画項目は
         // 描かない）。1 つでも失敗したら、最初の失敗の HRESULT を返す（ほかのモデルは載せ続ける）。
@@ -82,6 +85,8 @@ namespace SDEngine
             // .meta の subAssets の、type が Mesh と Material の行の fileID。書いてある順。
             std::vector<int64_t> mesh_file_ids;
             std::vector<int64_t> material_file_ids;
+            // .vrm の MToon マテリアル（materials と同じ並び）。.vrm 以外は空。
+            std::vector<Asset::MToonMaterialDesc> mtoon_materials;
             bool uploaded = false;
             bool upload_failed = false;
         };

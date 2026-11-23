@@ -77,6 +77,18 @@
     "description": "EV100 から求めた露出係数の、CPU の式と GPU から読み戻した値の相対誤差（float の同じ式なので絞れる）",
     "source": "40_検証 §3.7、FR-RND-02"
   },
+  "mtoon_cpu": {
+    "value": 1e-5,
+    "unit": "absolute",
+    "description": "MToon のシェーディングの共通ヘッダ（float の C++）と、double の CPU 参照実装との最大の絶対誤差",
+    "source": "FR-TOON-02、Q-TOON-06"
+  },
+  "mtoon_gpu": {
+    "value": 1e-4,
+    "unit": "scaled",
+    "description": "MToon のシェーディングの GPU の結果と CPU 参照実装の、成分ごとの |gpu - cpu| / max(1, |cpu|) の最大。暫定値（測った最大誤差を記録し、最後の人の確認で決める）",
+    "source": "FR-TOON-02、実装で確定すること"
+  },
   "debug_view_albedo": {
     "value": 1,
     "unit": "1/255",
