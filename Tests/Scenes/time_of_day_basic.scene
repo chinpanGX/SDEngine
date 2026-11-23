@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &-5570193308531903999
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: b2b2b2b2b2b2b2b2b2b2b2b2b2b2b201
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7985599346896809689}
+  - component: {fileID: 8542343429549752235}
+--- !u!4 &-7985599346896809689
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5570193308531903999}
+  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &8542343429549752235
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5570193308531903999}
+  m_Enabled: 1
+  m_Type: 1
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 1
+  m_ShadowType: 0
+--- !u!1 &-5570193308531903998
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: b2b2b2b2b2b2b2b2b2b2b2b2b2b2b202
+  m_Name: "Time Of Day"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5394767331375505549}
+  - component: {fileID: 3104765704869891883}
+--- !u!4 &-5394767331375505549
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5570193308531903998}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &3104765704869891883
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: -5570193308531903998}
+  m_TypeName: "TimeOfDay"
+  m_Time: 0.8125
+  m_DayLength: 37.5
+  m_SunSource: {fileID: -5570193308531903999}
+  m_OrbitTilt: 12.25
