@@ -43,6 +43,7 @@
     <ClCompile Include="ShaderCompiler.cpp" />
     <ClCompile Include="Format.cpp" />
     <ClCompile Include="ResourceState.cpp" />
+    <ClInclude Include="BarrierMode.h" />
     <ClInclude Include="ResourceState.h" />
     <ClCompile Include="Readback.cpp" />
     <ClCompile Include="SwapChain.cpp" />

@@ -88,5 +88,11 @@
     "unit": "1/255",
     "description": "Normal のデバッグ表示と、法線の符号化値（n * 0.5 + 0.5）との各チャンネルの差",
     "source": "FR-SV-08、40_検証 §3.7"
+  },
+  "variant_frame_time_ratio": {
+    "value": 1.05,
+    "unit": "ratio",
+    "description": "--compare-variants で 2 つの設定の GPU フレーム時間（--pass-timings の frame_ms）を比べたときの、2 つ目を 1 つ目で割った比の上限。暫定（根拠は無い。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 が読む",
+    "source": "40_検証 §3.5、§3.9、FR-RG-07、実装で確定すること"
   }
 }

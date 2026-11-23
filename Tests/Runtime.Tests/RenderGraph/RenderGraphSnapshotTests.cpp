@@ -153,13 +153,13 @@ TEST_CASE("a write with UnorderedAccess is read-write even when the pass declare
     CHECK(FindAccess(graph.CaptureSnapshot(), "Fill", "Target") == Rg::AccessKind::ReadWrite);
 }
 
-TEST_CASE("the snapshot JSON has only passes, resources and accesses and equals the shared test data")
+TEST_CASE("the snapshot JSON has the graph keys and the barrier keys, and the graph part equals the shared test data")
 {
     Rg::RenderGraph graph;
     BuildThreePassGraphWithUnusedPass(graph);
     graph.Compile();
 
-    const nlohmann::json json = Rg::ToJson(graph.CaptureSnapshot());
+    nlohmann::json json = Rg::ToJson(graph.CaptureSnapshot());
     REQUIRE(json.is_object());
     std::vector<std::string> keys;
     for (const auto& [key, value] : json.items())
@@ -167,7 +167,10 @@ TEST_CASE("the snapshot JSON has only passes, resources and accesses and equals 
         keys.push_back(key);
     }
     std::ranges::sort(keys);
-    CHECK(keys == std::vector<std::string>{"accesses", "passes", "resources"});
+    CHECK(keys == std::vector<std::string>{"accesses", "barrierCount", "barrierMode", "passes", "resources"});
+    // 方式と本数（FR-RG-07）は BarrierCountTests が確かめる。共有のデータ（C# のデバッガが読む）には入れない。
+    json.erase("barrierMode");
+    json.erase("barrierCount");
 
     // C# の ViewModel テストと同じファイル（D-TST-09）。
     const auto path = SDEngine::Tests::FindRepositoryRoot() / "Tests/Data/Debugger/render_graph_snapshot.json";

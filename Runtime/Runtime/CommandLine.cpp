@@ -40,6 +40,26 @@ namespace SDEngine
         }
     }
 
+    Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
+                                                  std::string_view value)
+    {
+        if (setting == "barrier-mode")
+        {
+            if (value == "legacy")
+            {
+                options.barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
+                return {};
+            }
+            if (value == "enhanced")
+            {
+                options.barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
+                return {};
+            }
+            return std::unexpected(std::format("barrier-mode の値が legacy か enhanced でない: {}", value));
+        }
+        return std::unexpected(std::format("知らない設定: {}", setting));
+    }
+
     Result<CommandLineOptions, std::string> ParseCommandLine(std::span<const std::string_view> arguments)
     {
         CommandLineOptions options;
@@ -107,7 +127,7 @@ namespace SDEngine
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
-                     argument == "--debug-view")
+                     argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -161,6 +181,38 @@ namespace SDEngine
                 else if (argument == "--measure-latency")
                 {
                     options.measure_latency_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--barrier-mode")
+                {
+                    if (const auto applied = ApplyVariantSetting(options, "barrier-mode", *value); !applied)
+                    {
+                        return std::unexpected(std::format("--barrier-mode: {}", applied.error()));
+                    }
+                }
+                else if (argument == "--compare-variants")
+                {
+                    const size_t equal = value->find('=');
+                    const size_t comma = value->find(',');
+                    if (equal == std::string_view::npos || comma == std::string_view::npos || comma < equal ||
+                        equal == 0 || comma == equal + 1 || comma + 1 >= value->size())
+                    {
+                        return std::unexpected(
+                            std::format("--compare-variants の値が <設定>=<値A>,<値B> の形でない: {}", *value));
+                    }
+                    VariantComparisonRequest request{.setting = std::string(value->substr(0, equal)),
+                                                     .value_a =
+                                                         std::string(value->substr(equal + 1, comma - equal - 1)),
+                                                     .value_b = std::string(value->substr(comma + 1))};
+                    // 値を、起動の引数と同じ関数で確かめる（知らない設定や値は、描く前に止める）。
+                    CommandLineOptions probe;
+                    for (const std::string& variant : {request.value_a, request.value_b})
+                    {
+                        if (const auto applied = ApplyVariantSetting(probe, request.setting, variant); !applied)
+                        {
+                            return std::unexpected(std::format("--compare-variants: {}", applied.error()));
+                        }
+                    }
+                    options.compare_variants = std::move(request);
                 }
                 else if (argument == "--pass-timings")
                 {
@@ -288,6 +340,14 @@ namespace SDEngine
             !options.scene)
         {
             return std::unexpected("--draw-mode と --debug-view は --scene と一緒に使う");
+        }
+        if (options.compare_variants && !options.scene)
+        {
+            return std::unexpected("--compare-variants は --scene と一緒に使う");
+        }
+        if (options.compare_variants && (options.capture_path || options.compare_path))
+        {
+            return std::unexpected("--compare-variants は --capture と --compare とは一緒に使えない");
         }
         if (options.scene_file && !options.scene)
         {

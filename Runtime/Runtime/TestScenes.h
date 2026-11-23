@@ -10,6 +10,7 @@
 #include "Core/Result.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -49,6 +50,14 @@ namespace SDEngine
         uint32_t height = 0;
     };
 
+    // 描いたときのバリアの方式と本数（FR-RG-07）。Render Graph のパスで描かないテストシーンは書かない。
+    struct BarrierReport
+    {
+        RenderHardwareInterface::BarrierMode mode = RenderHardwareInterface::BarrierMode::Legacy;
+        uint32_t count = 0;
+        bool is_valid = false;
+    };
+
     struct TestSceneRequest
     {
         uint32_t frame_count = 1;
@@ -64,6 +73,11 @@ namespace SDEngine
         RenderHardwareInterface::PixCapture* pix_capture = nullptr;
         // キャプチャするフレーム（0 から数える）。
         uint32_t pix_capture_frame = 0;
+        // リソースバリアの方式（FR-RG-07）。Render Graph のパスで描くテストシーンだけが当てる。使えない GPU では Legacy
+        // にする。
+        RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
+        // 描いたあとの、Render Graph の方式と最後のフレームで出したバリアの本数の置き場（無ければ書かない）。
+        BarrierReport* barrier_report = nullptr;
         // true なら、エディタ用の表示（Editor Overlay と ImGui。FR-SV-02）も描く。ECS のシーンのテストシーンだけ。
         bool editor_overlay = false;
         // 描画モードとデバッグ表示（FR-SV-08。--draw-mode、--debug-view）。ECS のシーンのテストシーンだけ。
@@ -82,4 +96,7 @@ namespace SDEngine
     // C++ で組み立てたテストシーンの表（D-TST-09）。シーンのファイル（FR-ECS-06、FR-EDT-09）ができたら、
     // Tests/Scenes/<名前>.scene を読む形に置き換える。
     [[nodiscard]] std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name);
+
+    // Tests/Data/（--data-dir の差し替えを含む）。tolerances.json はこの 1 つ上にある。
+    [[nodiscard]] std::filesystem::path GetTestDataDirectory();
 }

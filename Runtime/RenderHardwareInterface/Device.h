@@ -55,6 +55,9 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] uint32_t GetDebugWarningCount() const noexcept;
         [[nodiscard]] uint32_t GetDebugMessageCount() const noexcept;
 
+        // Enhanced Barriers を使えるか（D3D12_OPTIONS12 の EnhancedBarriersSupported。FR-RG-07）。
+        [[nodiscard]] bool SupportsEnhancedBarriers() const noexcept;
+
         // commands は End で閉じてから渡す。
         [[nodiscard]] Result<void> ExecuteAndWait(CommandList& commands);
         [[nodiscard]] Result<void> WaitForIdle();
@@ -73,6 +76,7 @@ namespace SDEngine::RenderHardwareInterface
         std::string adapter_name;
         std::string driver_version;
         uint32_t debug_callback_cookie = 0;
+        bool supports_enhanced_barriers = false;
 
       public:
         // Debug Layer のコールバック（.cpp の関数）が数えるので公開する。

@@ -4,7 +4,7 @@ namespace SDEngine.Editor.UiTests.SceneView;
 
 // FR-SV-01 の受け入れ条件 4 の (2) の実際のフォーカス（U-13。L2。UI 自動化）: Inspector の数値欄に入力 → Scene View の子ウィンドウをクリック →
 // Ctrl+Z で、入力が確定してから Undo される。子ウィンドウの Ctrl+Z は、InputQueue から ViewCameraService の ShortcutFilter を通って Shortcut として届く（FR-EDT-07）。ViewFocus が先に出る順は、ViewHostTests が確かめる。
-// 利用者の入力を奪わないため、クリックは子ウィンドウへ WM_RBUTTONDOWN/UP を直接送り（左クリックは、選択の置き換えとギズモのドラッグを始めるので使わない。ギズモのドラッグの終わりが、確定した値を書き戻す）、Ctrl+Z は WM_KEYDOWN を直接送る。Ctrl の判定は、
+// 利用者の入力を奪わないため、クリックは子ウィンドウへ WM_LBUTTONDOWN/UP を直接送り（PostLeftClickAtCenter。実際のカーソルは動かさない）、Ctrl+Z は WM_KEYDOWN を直接送る。Ctrl の判定は、
 // ランタイムのテスト用の入口（SDENGINE_TEST_INPUT_HOOK の「modifiers ctrl」）で、GetKeyState の代わりに差し替える。
 public sealed class SceneViewFocusUiTests
 {
@@ -34,8 +34,8 @@ public sealed class SceneViewFocusUiTests
             box.Text = "7";
             Assert.Equal("7", box.Text);
 
-            // 子ウィンドウのクリック（右ボタン。WM_RBUTTONDOWN/UP）で、入力が確定する（子ウィンドウが ViewFocus を送り、エディタが WPF のフォーカスを外す）。
-            NativeWindows.PostRightClickAtCenter(child);
+            // 子ウィンドウのクリック（左ボタン。WM_LBUTTONDOWN/UP）で、入力が確定する（子ウィンドウが ViewFocus を送り、エディタが WPF のフォーカスを外す）。
+            NativeWindows.PostLeftClickAtCenter(child);
             WaitUntil(() => app.Inspector().TextBox(PositionX).Text == "7", "確定した値が欄に残る");
 
             // Ctrl+Z: Ctrl の状態をテスト用の入口で差し替え、WM_KEYDOWN の Z を送る（実際のキーボードは使わない）。

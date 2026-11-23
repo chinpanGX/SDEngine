@@ -1,6 +1,7 @@
 using System.Numerics;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.SceneView;
+using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Placement;
 
@@ -49,12 +50,9 @@ public sealed class PlacementService
         var world = Matrix4x4.Identity;
         for (EntityId? current = id; current is { } entityId; current = document.Find(entityId)?.Parent)
         {
-            if (document.Find(entityId)?.FindComponent(TransformView.TypeName) is { } data)
+            if (document.Find(entityId) is { } entity)
             {
-                var transform = new TransformView(data);
-                world *= Matrix4x4.CreateScale(transform.LocalScale)
-                    * Matrix4x4.CreateFromQuaternion(transform.LocalRotation)
-                    * Matrix4x4.CreateTranslation(transform.LocalPosition);
+                world *= ReparentCommand.LocalMatrix(entity);
             }
         }
         return world;

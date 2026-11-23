@@ -12,6 +12,7 @@
 #include "Core/Result.h"
 #include "EditorLink/EditorSession.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine
 {
@@ -19,6 +20,15 @@ namespace SDEngine
     {
         uint32_t width = 0;
         uint32_t height = 0;
+    };
+
+    // --compare-variants <設定>=<値A>,<値B>（FR-RG-07）。同じシーンを 2 つの設定で順に描いて比べる。<設定>
+    // は、同じ名前の 起動の引数（--barrier-mode など）と同じ関数（ApplyVariantSetting）で当てる。
+    struct VariantComparisonRequest
+    {
+        std::string setting;
+        std::string value_a;
+        std::string value_b;
     };
 
     struct CommandLineOptions
@@ -63,6 +73,12 @@ namespace SDEngine
         RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
         // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
         std::optional<std::filesystem::path> pass_timings_path;
+        // リソースバリアの方式（--barrier-mode <legacy|enhanced>。FR-RG-07）。既定は enhanced。GPU が Enhanced Barriers
+        // に対応しないときは、起動のときにログを書いて legacy にする。
+        RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
+        // --scene のとき、同じシーンを 2 つの設定で描いて画像を比べる（FR-RG-07）。--pass-timings があれば、設定ごとの
+        // GPU フレーム時間も測る。
+        std::optional<VariantComparisonRequest> compare_variants;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
         // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。
@@ -97,6 +113,11 @@ namespace SDEngine
         // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
         std::optional<std::string> fault_corrupt;
     };
+
+    // 設定の名前（起動の引数の名前から "--" を除いたもの。今は "barrier-mode"）と値から、options
+    // に当てる。知らない設定や値は 理由（日本語）を返す。起動の引数と --compare-variants が同じ関数を使う。
+    [[nodiscard]] Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
+                                                                std::string_view value);
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。
     [[nodiscard]] Result<CommandLineOptions, std::string> ParseCommandLine(std::span<const std::string_view> arguments);
