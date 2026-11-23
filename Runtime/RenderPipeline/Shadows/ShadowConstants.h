@@ -25,19 +25,17 @@ namespace SDEngine::RenderPipeline
         uint32_t cascade_srv = 0;
         uint32_t atlas_srv = 0;
         uint32_t comparison_sampler = 0;
-        // Directional
-        // の深度バイアスと法線バイアス（テクセルの倍数）。バイアスは影を描く側で掛けるので、シェーダは読まない。
-        float directional_depth_bias = 1.0f;
-        float directional_normal_bias = 1.0f;
+        // バイアスは影を描く側で掛けるので、受け手の定数には持たない。Shadows.hlsli の SHADOW_BIAS（320）の並びを保つ詰め物。
+        uint32_t padding0[2] = {};
         // 1 / SHADOW_ATLAS_SIZE。
         float atlas_inverse_size = 0.0f;
-        uint32_t padding = 0;
+        uint32_t padding1 = 0;
     };
     static_assert(sizeof(ShadowConstants) == 336);
     static_assert(offsetof(ShadowConstants, cascade_far) == 256);
     static_assert(offsetof(ShadowConstants, camera_forward_depth) == 288);
     static_assert(offsetof(ShadowConstants, cascade_count) == 304);
-    static_assert(offsetof(ShadowConstants, directional_depth_bias) == 320);
+    static_assert(offsetof(ShadowConstants, atlas_inverse_size) == 328);
 
     // アトラスのタイル 1 枚分（96 バイト）。
     struct ShadowTileGpu
@@ -48,10 +46,8 @@ namespace SDEngine::RenderPipeline
         float uv_size = 0.0f;
         // 距離 1 での 1 テクセルのワールドの大きさ（m）。
         float texel_size_at_unit_distance = 0.0f;
-        // ライトの深度バイアスと法線バイアス（テクセルの倍数）。
-        float depth_bias = 1.0f;
-        float normal_bias = 1.0f;
-        float padding[2] = {};
+        // バイアスは影を描く側で掛けるので持たない。96 バイトの並びを保つ詰め物。
+        float padding[4] = {};
     };
     static_assert(sizeof(ShadowTileGpu) == 96);
 
@@ -60,8 +56,10 @@ namespace SDEngine::RenderPipeline
     constexpr uint32_t SHADOW_DEPTH_BIAS_LEVELS = 21;
     constexpr float SHADOW_DEPTH_BIAS_STEP = 0.5f;
     // Depth Bias 1 あたりの、DepthBias（整数。D32_FLOAT では 2^-24 前後の単位）と
-    // SlopeScaledDepthBias（テクセルの傾きの倍数）。 Unity の Depth Bias
-    // が「影のテクセルの大きさに比例する」のに合わせ、傾きに比例する側を主にする。
+    // SlopeScaledDepthBias（テクセルの傾きの倍数）。傾きに比例する側を主にする。
+    // 出典: Unity URP 17 の ShadowUtils.GetShadowBias と Shadows.hlsl の ApplyShadowBias。Unity は depth bias を
+    // ワールドで光の向きにずらす（影のテクセルの大きさに比例）。ここでは同じ性質を、ラスタライザの深度バイアス
+    // （傾きに比例）で近似する。掛ける定数は、test_shadows でアクネが出ない最小になるよう決めた値。
     constexpr int32_t SHADOW_DEPTH_BIAS_UNITS = 16384;
     constexpr float SHADOW_SLOPE_BIAS_PER_UNIT = 4.0f;
 

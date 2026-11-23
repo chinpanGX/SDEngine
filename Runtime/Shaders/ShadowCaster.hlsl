@@ -1,6 +1,9 @@
 // 影の深度を描く（FR-RND-04）。不透明のメッシュの位置を、リングの中の行列（ルート定数 3 のバイトオフセット）で
-// 影のクリップ空間へ写す。Normal Bias は、頂点を法線方向へ normal_scale（Point と Spot は、ライトからの距離を掛ける）だけ
-// ずらして掛ける（Unity の URP も、影を描く側で法線方向にずらす）。Depth Bias は PSO のラスタライザの深度バイアス。
+// 影のクリップ空間へ写す。Normal Bias は、頂点を法線の逆向き（内向き）へ normal_scale（Point と Spot は、ライトからの距離を掛ける）だけ
+// ずらして掛ける。出典: Unity URP 17 の Shadows.hlsl の ApplyShadowBias は、影を描く側で positionWS += normalWS * shadowBias.y
+// とし、ShadowUtils.GetShadowBias が normal bias を負の値で渡すので、実質は内向きになる。Normal Bias を大きくするほど
+// 受け手の面から離れ、アクネが減る。Unity は depth bias もワールドで光の向きにずらすが、ここではラスタライザの
+// 深度バイアスで近似する（ShadowConstants.h）。Depth Bias は PSO のラスタライザの深度バイアス。
 // ピクセルシェーダは何もしない。
 cbuffer ShadowCasterConstants : register(b0)
 {
@@ -30,7 +33,7 @@ float4 VSMain(uint id : SV_VertexID) : SV_Position
     const float3 normal =
         normalize(float3(dot(local_normal, row0.xyz), dot(local_normal, row1.xyz), dot(local_normal, row2.xyz)));
     const float scale = is_punctual != 0 ? normal_scale * length(world - light_position) : normal_scale;
-    world += normal * scale;
+    world -= normal * scale;
     const float4x4 view_projection =
         float4x4(asfloat(ring.Load4(matrix_offset)), asfloat(ring.Load4(matrix_offset + 16)),
                  asfloat(ring.Load4(matrix_offset + 32)), asfloat(ring.Load4(matrix_offset + 48)));

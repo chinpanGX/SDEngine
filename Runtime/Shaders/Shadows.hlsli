@@ -10,7 +10,7 @@ static const uint SHADOW_CASCADE_FAR = 256;
 static const uint SHADOW_CASCADE_TEXEL = 272;
 static const uint SHADOW_CAMERA_FORWARD = 288;
 static const uint SHADOW_COUNTS = 304;  // uint4 カスケードの数、配列の SRV、アトラスの SRV、比較サンプラ
-static const uint SHADOW_BIAS = 320;    // float4 Directional の深度バイアス、法線バイアス、1 / アトラスの大きさ
+static const uint SHADOW_BIAS = 320;    // float4 未使用 2 つ、1 / アトラスの大きさ（+8）
 static const uint SHADOW_TILES = 336;
 static const uint SHADOW_TILE_STRIDE = 96;
 static const uint NO_SHADOW_INDEX = 0xFFFFFFFF;
@@ -50,8 +50,7 @@ float ShadowPcfAtlas(Texture2D<float> map, SamplerComparisonState compare, float
 }
 
 // Directional の影。0 で影、1 で光が当たる。カスケードの奥の端より遠い位置と、影の無いときは 1。
-float SampleDirectionalShadow(ByteAddressBuffer ring, uint shadow_offset, float3 world_position, float3 normal,
-                              float3 to_light)
+float SampleDirectionalShadow(ByteAddressBuffer ring, uint shadow_offset, float3 world_position)
 {
     const uint4 counts = ring.Load4(shadow_offset + SHADOW_COUNTS);
     if (counts.x == 0)
@@ -84,9 +83,8 @@ float SampleDirectionalShadow(ByteAddressBuffer ring, uint shadow_offset, float3
 }
 
 // Point と Spot の影。shadow_index は PunctualLightGpu の shadow_index。Point は 6 面（+X、-X、+Y、-Y、+Z、-Z）から選ぶ。
-// light_direction は、面から光源へ向かう単位ベクトル。
 float SamplePunctualShadow(ByteAddressBuffer ring, uint shadow_offset, uint shadow_index, bool is_spot,
-                           float3 light_position, float3 world_position, float3 normal, float3 light_direction)
+                           float3 light_position, float3 world_position)
 {
     if (shadow_index == NO_SHADOW_INDEX)
     {

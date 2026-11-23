@@ -446,8 +446,6 @@ namespace SDEngine::RenderPipeline
                 const Matrix4x4 camera_view = view.camera->GetViewMatrix();
                 constants.camera_forward_depth = {camera_view.m[0][2], camera_view.m[1][2], camera_view.m[2][2],
                                                   camera_view.m[3][2]};
-                constants.directional_depth_bias = light.depth_bias;
-                constants.directional_normal_bias = light.normal_bias;
                 d.directional_bias = {light.depth_bias, light.normal_bias};
                 for (uint32_t index = 0; index < MAX_SHADOW_CASCADES; ++index)
                 {
@@ -502,8 +500,6 @@ namespace SDEngine::RenderPipeline
             gpu.uv_offset = {static_cast<float>(tile.x) * inverse_size, static_cast<float>(tile.y) * inverse_size};
             gpu.uv_size = static_cast<float>(tile.size) * inverse_size;
             gpu.texel_size_at_unit_distance = tile.texel_size_at_unit_distance;
-            gpu.depth_bias = d.punctual_biases[tile.light_index].depth_bias;
-            gpu.normal_bias = d.punctual_biases[tile.light_index].normal_bias;
             std::memcpy(base + sizeof(ShadowConstants) + index * sizeof(ShadowTileGpu), &gpu, sizeof(gpu));
         }
         for (const ShadowAtlasLight& light : d.shadow_atlas.lights)
