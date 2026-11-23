@@ -19,14 +19,14 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Exposure.h/.cpp` | `SDEngine::RenderPipeline::Exposure`、`ExposureMode` | 拡張のオーバーライド（D-PP-04。Add Override のカテゴリは Exposure。D-VOL-10）。§3.2 の Mode、Fixed EV100、Compensation、Limit Min / Max、Adaptation Speed、Histogram Percentages と、HDRP の Exposure のドキュメントにあるほかの項目（出典の URL を付ける）。Mode の値と動かす項目の範囲は「確認したいこと」の 2、3。`IsActive()` は HDRP に合わせる |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Exposure.h/.cpp` | `SDEngine::RenderPipeline::Exposure`、`ExposureMode` | 拡張のオーバーライド（D-PP-04。Add Override のカテゴリは Exposure。D-VOL-10）。§3.2 の Mode、Fixed EV100、Compensation、Limit Min / Max、Adaptation Speed、Histogram Percentages と、HDRP の Exposure のドキュメントにあるほかの項目（出典の URL を付ける）。Mode の値と動かす項目の範囲は決めたこと 5、3。`IsActive()` は HDRP に合わせる |
 | RenderPipeline | `RenderPipeline/Exposure.h/.cpp`（足す） | `ComputeHistogramBin(luminance, ev_min, ev_max)`、`ComputeTargetEv(std::span<const uint32_t> histogram, const ExposureSettings&)`、`AdaptEv(current, target, speed, delta_seconds)` | FR-RND-02 の EV100 の式の隣に、ヒストグラムのビンの求め方、Histogram Percentages の範囲の平均からの目標の EV、Limit と Compensation、近づけ方（HDRP の式）を置く。HLSL と同じ順で計算する（テストの期待値もこの関数で出す） |
 | RenderPipeline | `RenderPipeline/PostProcess/ExposureState.h/.cpp` | `SDEngine::RenderPipeline::ExposureState` | ビューごとの露出の GPU のバッファ（今の EV、プリエクスポージャの係数、前のフレームの係数）と、128 ビンのヒストグラムのバッファ。`PostProcessViewState`（FR-PP-01）に持たせる。テストと Rendering Debugger（このあとの FR-DBG-10）が読み戻す。最初のフレームの値は「実装で確かめること」 |
 | RenderPipeline | `RenderPipeline/PostProcess/ExposurePasses.h/.cpp` | `AddExposureHistogramPass()`、`AddExposureAdaptPass()` | D-PP-01 の先頭の「Exposure（自動露出の計測）」。Scene Color（プリエクスポージャで割り戻した値）の輝度のヒストグラム（HDRP と同じ 128 ビン。EV の範囲は HDRP の既定）をコンピュートで作り、目標の EV を求めて近づけ、`ExposureState` に書く。Fixed と Physical Camera ではヒストグラムを作らず、EV を直接書く。`PostProcessPass` の Exposure のスタブを替える |
 | RenderPipeline | `RenderPipeline/FrameConstants.h`（足す） | `FrameConstants::exposure_buffer_index` | ライティングのシェーダが前のフレームの露出（プリエクスポージャの係数）を bindless で読むための番号 |
 | RenderPipeline | `RenderPipeline/Passes/DeferredLightingPass.cpp`、`RenderPipeline/Toon/ToonForwardPass.cpp`、`ToonOutlinePass.cpp`、`RenderPipeline/Passes/TransparentPass.cpp`、`RenderPipeline/Sky/SkyPass.cpp`（変える） | — | プリエクスポージャ: ライティングの出力（Emission を含む）に、前のフレームで求めた露出を掛ける（HDRP と同じ。D-PP-04、D-CNV-04）。シェーダの変更は `Exposure.hlsli` の関数を呼ぶだけにする |
-| RenderPipeline | `RenderPipeline/PostProcess/UberPass.cpp`（変える） | — | FR-PP-01 で Uber に置いた暫定の露出（FR-PP-01 の「確認したいこと」の 1 の答え次第）を外す |
-| RenderPipeline | Default Profile のファイル（変える） | — | Exposure を足す（[13_Volume](../../仕様書/描画/13_Volume.md) §3.2）。中身は「確認したいこと」の 5 |
+| RenderPipeline | `RenderPipeline/PostProcess/UberPass.cpp`（変える） | — | FR-PP-01 で Uber に置いた暫定の露出（FR-PP-01 の決めたこと 4 の `ApplyTemporaryExposure()`）を外す |
+| RenderPipeline | Default Profile のファイル（変える） | — | Exposure を足す（[13_Volume](../../仕様書/描画/13_Volume.md) §3.2）。中身は決めたこと 8 |
 | シェーダ | `Runtime/Shaders/Exposure.hlsli`（足す） | `GetPreExposure()`、`ComputeHistogramBin`、`ComputeTargetEv`、`AdaptEv` | CPU と同じ式 |
 | シェーダ | `Runtime/Shaders/PostProcess/ExposureHistogram.hlsl`、`ExposureAdapt.hlsl` | `CSMain` | ヒストグラム（グループ共有メモリで数えてから `InterlockedAdd` で足す）と、目標の EV と近づけ |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ExposureHistogramTests.cpp` | — | 受け入れ条件 1 |
@@ -46,7 +46,7 @@
 2. `Exposure` のオーバーライドを作り、自己登録のマクロで登録する（カテゴリは Exposure）。型情報と C# の生成物を作り直す。
 3. `Exposure.h` に CPU の式を足し、`ExposureTests` の既知の値を通す（下の 1）。テストを先に書く。
 4. `ExposureState`、`ExposureHistogram.hlsl`、`AddExposureHistogramPass` を作り、`ExposureHistogramTests` を通す（下の 2）。
-5. `ExposureAdapt.hlsl`、`AddExposureAdaptPass` を作る。Fixed と Physical Camera の EV の書き方を作る（Physical Camera は「確認したいこと」の 4）。
+5. `ExposureAdapt.hlsl`、`AddExposureAdaptPass` を作る。Fixed と Physical Camera の EV の書き方を作る（Physical Camera は決めたこと 7）。
 6. `FrameConstants` と `Exposure.hlsli` の `GetPreExposure()` を足し、ライティングのパスでプリエクスポージャを掛ける。Uber の暫定の露出を外す。`PreExposureTests` を通す（下の 3）。
 7. `AutoExposureTests` を通し（下の 4）、測った EV の差を `Build/test-log.txt` に書く。値を [実装で確定すること](../../仕様書/実装で確定すること.md) への記録として報告する（仕様書への記録は進める役。D-PH-21）。
 8. Default Profile に Exposure を足す。前のテストシーンの候補画像が変わるときは D-TST-12 のとおりに扱う。
@@ -93,8 +93,8 @@ TEST_CASE("automatic histogram exposure converges to the CPU target within the s
 }
 ```
 
-- `MakeUniformLuminanceScene`、`RunAutoExposureFrames`、`RenderSceneColorAfterFrames` は `Tests/Runtime.Tests/Common/` に置き、FR-TOD-05 も使う。フレームの経過時間は「確認したいこと」の 6。
-- 受け入れ条件 2 の「+1 EV」の向きは「確認したいこと」の 1。上のコードは案（Compensation +1）で書いた。
+- `MakeUniformLuminanceScene`、`RunAutoExposureFrames`、`RenderSceneColorAfterFrames` は `Tests/Runtime.Tests/Common/` に置き、FR-TOD-05 も使う。フレームの経過時間は決めたこと 9。
+- 受け入れ条件 2 の「+1 EV」の向きは決めたこと 4（Compensation +1）。上のコードはその形で書いた。
 - テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
 
 ### 動作検証（受け入れ条件ごと）
@@ -121,18 +121,18 @@ TEST_CASE("automatic histogram exposure converges to the CPU target within the s
 - 環境キューブ、Reflection Probe のキャプチャ（FR-RND-05）にプリエクスポージャを掛けるか。HDRP と同じく、キャプチャは掛けない値で持ち、使う側で掛ける形かを確かめる。
 - MToon（FR-TOON-02）のシェーディングの定数（影の色など）が、プリエクスポージャを掛けたあとも MToon の参照（`MToonReference`）と比べたテストを通るか。
 
-### 確認したいこと
-
-1. 受け入れ条件 2 の「露出を +1 EV 変えたとき、出力が 2 倍」の向き。EV100 を +1 すると露出の係数は半分になる（FR-RND-02 の式）ので、何を +1 するかで 2 倍にも半分にもなる。案: Compensation を +1 したとき（Fixed で Fixed EV100 を −1 するのと同じ）に、Scene Color が 2 倍になることを確かめる。
-2. Mode の値（enum の整数）と選択肢。§3.2 と D-PP-04 は Fixed / Automatic Histogram / Physical Camera の 3 つで、HDRP の enum（Fixed 0、Automatic 1、Curve Mapping 2、Use Physical Camera 3、Automatic Histogram 4）とは数も並びも違う。案: D-ENG-62 (1) のとおり、D-PP-04 の並びで Fixed 0、Automatic Histogram 1、Physical Camera 2 と宣言する（HDRP の番号は使わない）。
-3. HDRP の項目のうち、動きを作る範囲。決めたことは「ほかの項目と既定値は HDRP に合わせる」だが、HDRP には Metering Mode（Average、Spot、Center Weighted、Mask、Procedural）、Luminance Source、Curve Remapping などがあり、すべてを動かすかが決まっていない。案: 項目と既定値は HDRP のものをすべて持つ。動きを作るのは Metering Mode の Average、Spot、Center Weighted だけにし、Mask、Procedural、Curve Remapping は値を持つだけで、選ばれたら `LogWarning` で「未実装」を 1 回出す。
-4. Physical Camera の値の持ち場所。FR-RND-02 の決めたことの 1 は「FR-PP-03 で Exposure の Physical Camera モードに移す」で、Camera の 3 つのフィールド（絞り・シャッター速度・ISO）を Exposure へ動かすのか、使い方だけを移すのかが読み分けられない。案: HDRP と同じく、値は Camera に残し、Exposure の Physical Camera モードがメインの描くカメラの値を読む（Camera のファイルと Inspector は変えない）。
-5. Default Profile に入れる Exposure の中身。13_Volume §3.2 は「Exposure と Tonemapping（PBR Neutral）」とだけ書き、Mode が決まっていない。Mode で前のテストシーンの明るさが変わる。案: Mode を Physical Camera にする（FR-RND-02 の Camera の値の明るさのままにし、前のテストシーンの候補をできるだけ変えない。D-TST-12）。
-6. 自動露出の近づけに使う経過時間。テストとヘッドレス実行で実際の経過時間を使うと、60 フレーム後の EV が実行ごとに変わる。案: テストとヘッドレス実行は、コマ送り（FR-TIME-01）と同じ固定の `STEP_DELTA_SECONDS`（1/60 秒）で進める。エディタとの接続中は実際の経過時間（Time Scale を掛けたもの。FR-TIME-03）を使う。
-7. Adaptation Speed の数。§3.2 と受け入れ条件 3 は「Adaptation Speed」1 つだが、HDRP は Speed Dark to Light と Speed Light to Dark の 2 つ（と Adaptation Mode）を持つ。受け入れ条件 3 の「既定値」がどちらを指すかも決まらない。案: HDRP と同じく 2 つ（と Adaptation Mode）を持ち、§3.2 の「Adaptation Speed」は 2 つの総称と読む。受け入れ条件 3 は、2 つとも HDRP の既定値で測る。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- Exposure の項目は §3.2 の主なパラメータの名前を使い、ほかの項目と既定値は HDRP の Exposure のドキュメントに合わせ、出典の URL を付ける。
-- ヒストグラムは HDRP と同じ 128 ビン。EV の範囲は HDRP の既定に合わせる。
-- プリエクスポージャには、前のフレームで求めた露出を使う（HDRP と同じ）。受け入れ条件 2 は、露出が落ち着いてから測る。
+1. Exposure の項目は §3.2 の主なパラメータの名前を使い、ほかの項目と既定値は HDRP の Exposure のドキュメントに合わせ、出典の URL を付ける。
+2. ヒストグラムは HDRP と同じ 128 ビン。EV の範囲は HDRP の既定に合わせる。
+3. プリエクスポージャには、前のフレームで求めた露出を使う（HDRP と同じ）。受け入れ条件 2 は、露出が落ち着いてから測る。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+4. 自己解決（D-PH-31）: 受け入れ条件 2 の「+1 EV」は、Compensation を +1 したとき（Fixed で Fixed EV100 を −1 したときと同じ）と読み、そのとき Scene Color が 2 倍になることを確かめる。理由: Unity と HDRP の Compensation の向き（+ で明るく）にそろい、テストのコードを変えずに済む。
+5. 決まっていた（根拠: D-ENG-62 (1) は enum の整数を宣言の順に 0 から振ると決め、D-PP-04 の並びは Fixed / Automatic Histogram / Physical Camera）: `ExposureMode` は Fixed 0、Automatic Histogram 1、Physical Camera 2 と C++ で値を明示して宣言する。HDRP の番号は使わない。
+6. 自己解決（D-PH-31）: 項目と既定値は HDRP の Exposure のものをすべて持つ。動きを作るのは Metering Mode の Average、Spot、Center Weighted だけにし、Mask、Procedural、Luminance Source、Curve Remapping は値を持つだけで、選ばれたら `LogWarning` で「未実装」を 1 回出す（FR-PP-01 の ACES 2.0 と AgX と同じ扱い）。理由: ファイルの形が HDRP とそろい、動きを足すときもファイルと Inspector を変えずに済む。
+7. 自己解決（D-PH-31）: 絞り・シャッター速度・ISO は、HDRP と同じく Camera に残し（Camera のファイルと Inspector は変えない）、Exposure の Physical Camera モードがメインの描くカメラの値を読む。FR-RND-02 の決めたこと 1 の「移す」は、使い方を移すと読む。理由: Unity のシーンの Camera の値をそのまま写せ、カメラごとに露出を変えられる形のまま残る。
+8. 自己解決（D-PH-31）: Default Profile の Exposure の Mode は Physical Camera にする（ほかの値は HDRP の既定）。理由: 固定露出と暫定トーンマップ（FR-RND-02）の Camera の値の明るさのままで、前のテストシーンの候補をできるだけ変えない（D-TST-12）。値は 13_Volume §3.2 の中身の決まりの中で選べ、最後の人の確認で変えるときもファイル 1 つで済む。
+9. 自己解決（D-PH-31）: 自動露出の近づけに使う経過時間は、テストとヘッドレス実行ではコマ送り（FR-TIME-01）と同じ固定の `STEP_DELTA_SECONDS`（1/60 秒。`--fixed-delta` があればその値。FR-ANIM-03 の決めたこと 3）、エディタとの接続中は実際の経過時間に Time Scale を掛けたもの（FR-TIME-03）を使う。経過時間は `Time` の 1 つの値から読み、Exposure は経過時間の出どころを知らない。理由: 60 フレーム後の EV が実行ごとに同じになり、出どころを替えるときも `Time` の側だけで済む。
+10. 自己解決（D-PH-31）: HDRP と同じく Speed Dark to Light、Speed Light to Dark の 2 つと Adaptation Mode を持ち、§3.2 の「Adaptation Speed」は 2 つの総称と読む。受け入れ条件 3 は、2 つとも HDRP の既定値で測る。理由: HDRP のシーンの値を写せ、§3.2 の 1 つの名前とも食い違わない。

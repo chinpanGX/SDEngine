@@ -22,10 +22,10 @@
 | Runtime.exe | `Runtime/Runtime/RenderExtractSystem.cpp`（足す） | `RenderScene::cameras`、`RenderCamera::is_main` | Camera を持つエンティティを、Hierarchy の順で `RenderScene` に並べ、`FindMainCamera` の結果に印を付ける。名前も写す（Camera 欄に出す） |
 | RenderPipeline | `RenderPipeline/ViewRenderState.h/.cpp` | `SDEngine::RenderPipeline::ViewRenderState` | ビューごとにフレームをまたいで持つもの: `VolumeStack`（カメラごと。13_Volume §3.2）、`PostProcessViewState`（LUT と露出。FR-PP-01、FR-PP-03）。Scene View と Game View が 1 つずつ持つ。ビューを作るときに作り、定常状態でヒープを確保しない |
 | RenderPipeline | `RenderPipeline/DeferredRenderer.h/.cpp`（変える） | `Render(RenderGraph&, const RenderScene&, const RenderView&, ViewRenderState&)` | ビューごとの状態を受け取る形にする。`RenderView` のカメラで Volume をブレンドする |
-| RenderPipeline | `RenderPipeline/GameViewLayout.h/.cpp` | `SDEngine::RenderPipeline::ComputeGameViewLayout(panel_size, aspect, resolution)` | 描く大きさと、パネルの中の描く範囲（アスペクトを保つ余白）を求める。Aspect と Res の関係は「確認したいこと」の 1 |
+| RenderPipeline | `RenderPipeline/GameViewLayout.h/.cpp` | `SDEngine::RenderPipeline::ComputeGameViewLayout(panel_size, aspect, resolution)` | 描く大きさと、パネルの中の描く範囲（アスペクトを保つ余白）を求める。Aspect と Res の関係は決めたこと 4 |
 | RenderPipeline | `RenderPipeline/ImGui/NoCameraOverlay.h/.cpp` | `NoCameraOverlay` | メインカメラが無いとき、黒地に「メインカメラがありません」を Dear ImGui で描く（D-ENG-08。Unity の「No cameras rendering」に当たる） |
 | RenderPipeline | `RenderPipeline/ImGui/StatsOverlay.h/.cpp`（変える） | — | ビューごとに出すかを持つ。Scene View と Game View で同じものを使う（FR-SV-02） |
-| EditorLink | `Runtime/EditorLink/ViewHost.h/.cpp`（変える） | — | ビューの種類（Scene / Game）ごとにスワップチェーンを 1 つ持ち、同じフレームで両方描く（Q-VP-04）。Game View はメインカメラの `RenderView` で描き、ポストプロセスを通す。メインカメラが無いときは `NoCameraOverlay` を描く。ビューの種類と Stats と解像度の受け取り方は「確認したいこと」の 3 |
+| EditorLink | `Runtime/EditorLink/ViewHost.h/.cpp`（変える） | — | ビューの種類（Scene / Game）ごとにスワップチェーンを 1 つ持ち、同じフレームで両方描く（Q-VP-04）。Game View はメインカメラの `RenderView` で描き、ポストプロセスを通す。メインカメラが無いときは `NoCameraOverlay` を描く。ビューの種類と Stats と解像度の受け取り方は決めたこと 6 |
 | EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `GameViewState`（evt） | メインカメラの名前（無ければ空）を、変わったときだけ送る（Camera 欄に出す） |
 | Editor.Core | `GameView/GameViewViewModel.cs` | `SDEngine.Editor.Core.GameView.GameViewViewModel` | Camera 欄（`GameViewState` の名前。読み取りだけ。無いときは「なし」）、Aspect（Free Aspect、16:9、16:10、4:3）、Res（1920x1080、1280x720）、Stats の切り替え。パネルの大きさと DPI から物理ピクセルを出してランタイムに送る（`SceneViewViewModel` と同じ形）。選択は `%LOCALAPPDATA%\SDEngine\Editor\` のレイアウトの設定に残す（D-ENG-52 の (7)） |
 | Editor | `GameView/GameViewPanel.xaml(.cs)` | `GameViewPanel` | S-12 のツールバー（ビューの外の WPF。Q-VP-05）と、ランタイムの絵を出す領域。`[EditorPanel]` で登録する（D-EDT-09。FR-EDT-11）。AutomationId は `GameView.Toolbar.Camera`、`.Aspect`、`.Res`、`.Stats` |
@@ -33,7 +33,7 @@
 | テスト | `Tests/Runtime.Tests/Scene/MainCameraTests.cpp` | — | メインカメラが 2 つ以上のときに最初のものを選ぶこと、Tag の無いカメラを選ばないこと、無効の Camera を選ばないこと、無いときに `nullopt` |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/GameViewLayoutTests.cpp` | — | Aspect と Res から求めた描く大きさと余白 |
 | テスト | `Tests/Editor.Tests/GameView/GameViewViewModelTests.cs` | — | 選択肢の並び（Unity の既定）、Camera 欄が選べないこと、Stats の切り替えでランタイムへ送るメッセージ |
-| テストシーン | 受け入れ条件 1 のシーン | — | 「確認したいこと」の 2。メインカメラと、Tag の無いカメラ（Scene View のカメラの代わり）を違う位置に置く |
+| テストシーン | 受け入れ条件 1 のシーン | — | 決めたこと 5。メインカメラと、Tag の無いカメラ（Scene View のカメラの代わり）を違う位置に置く |
 
 - Volume のブレンドは、Game View はメインカメラの位置と Volume Mask、Scene View は Scene View のカメラで行う（13_Volume §3.2。VolumeStack はカメラごと）。
 - 自動露出と LUT の状態はビューごとに持つ（Scene View の露出が Game View に混ざらない）。
@@ -44,10 +44,10 @@
 1. `FindMainCamera` を作る。テストを先に書く（下の 1）。
 2. `RenderExtractSystem` で、カメラの並びとメインカメラの印と名前を `RenderScene` に写す。
 3. `ViewRenderState` を作り、`DeferredRenderer::Render` をビューごとの状態を受け取る形にする。Scene View とヘッドレス実行も同じ形にし、今までのテストシーンの候補が変わらないことを確かめる。
-4. `ComputeGameViewLayout` を作る。テストを先に書く（下の 2。「確認したいこと」の 1 の答えで期待を書く）。
-5. `ViewHost` を 2 つのビューに広げ、Game View をメインカメラで描く。`NoCameraOverlay` を作る。メッセージを足す（「確認したいこと」の 3）。
+4. `ComputeGameViewLayout` を作る。テストを先に書く（下の 2。決めたこと 4 で期待を書く）。
+5. `ViewHost` を 2 つのビューに広げ、Game View をメインカメラで描く。`NoCameraOverlay` を作る。メッセージを足す（決めたこと 6）。
 6. `RuntimeViewHost` を分け、`GameViewViewModel`、`GameViewPanel` を作る。テストを先に書く（下の 3）。
-7. 受け入れ条件 1 のシーンを作り、ヘッドレス実行で候補を作る（「確認したいこと」の 2）。
+7. 受け入れ条件 1 のシーンを作り、ヘッドレス実行で候補を作る（決めたこと 5）。
 8. エディタを起動し、Scene View と Game View を並べて、Game View にメインカメラの絵と Stats が出ることを確かめ、スクリーンショットを残す。
 
 ### テストコード
@@ -87,7 +87,7 @@ public void Toolbar_choices_follow_the_unity_defaults_and_the_camera_is_read_onl
 }
 ```
 
-- `GameViewLayoutTests` の `GameViewResolution::Panel` は、「確認したいこと」の 1 の案（Res の「パネルの大きさ」）で書いた。答えが違えば期待を書き直す。
+- `GameViewLayoutTests` の `GameViewResolution::Panel` は、決めたこと 4（Res の先頭の「Panel」）で書いた。
 - テストは、空のスタブでビルドを通してから失敗を確かめ、そのあとで実装する（[development-rules](../../development-rules.md) §4）。
 
 ### 動作検証（受け入れ条件ごと）
@@ -114,14 +114,14 @@ public void Toolbar_choices_follow_the_unity_defaults_and_the_camera_is_read_onl
 - Q-VP-04 の「同じフレームで両方描く」で、2 つのスワップチェーンの Present の順と待ち（片方のビューが隠れているとき）。
 - Scene View のカメラの `ViewRenderState` と、Game View のものを分けたとき、Rendering Debugger（FR-DBG-06 の Volume のパネルなど）がどちらのビューを見るか。今の決まり（メインカメラを選ぶ購読）のままで足りるか。
 
-### 確認したいこと
-
-1. Aspect と Res の関係。S-12 は Aspect と Res を別の欄に持つが、決めたことの Res の選択肢（1920x1080、1280x720）に「パネルの大きさ」が無く、Res を固定したときに Aspect（16:10、4:3 など）が何を意味するかが決まっていない（Unity は 1 つの欄に、アスペクトと固定の解像度を並べる）。案: Res の先頭に「パネルの大きさ」（既定）を足す。Res が「パネルの大きさ」のときは、Aspect の比でパネルに収まる最大の大きさで描く（余白は黒）。Res を固定したときは、その解像度で描いてパネルに収まるよう縮め、Aspect の欄は無効にする。
-2. 受け入れ条件 1 の画像テストのシーンと解像度の渡し方。決めたことは「シーンは `test_pp_tonemapping`、指定の解像度」だが、FR-TST-01 の CLI は候補の PNG の名前からシーンを決めるので、`test_pp_tonemapping` の候補（FR-PP-01）と別の候補にできず、解像度を渡す引数も無い。案: `test_pp_tonemapping` を写して Tag の無いカメラを足した `Tests/Scenes/test_game_view.scene` を作り（テストシーンの一覧 FR-TST-04 と 40_検証 §3.8 に足す）、Runtime.exe に `--resolution <幅>x<高さ>` を足して 1920x1080 で撮る。ヘッドレス実行はいつも Game View と同じ経路（メインカメラ）で描く。
-3. Game View のためのメッセージ。21_通信と同期 には、ビューが Scene View か Game View かを伝える項目と、Game View の Stats の切り替え、解像度（Res）の指定の送り方が無い。案: `ViewAttach` に `kind`（`scene` / `game`）を足し、`SetViewOptions` に `viewId` ごとの `showStats` と `resolution`（`panel` か幅と高さ）を足す。メインカメラの名前は新しいイベント `GameViewState` で送る（21_通信と同期 の変更）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- Aspect と Res の選択肢は Unity の Game View の既定に合わせ、Aspect は Free Aspect、16:9、16:10、4:3、Res は 1920x1080、1280x720 から始める。
-- 画像テストは、エディタを通さず、ヘッドレス実行でメインカメラの出力を指定の解像度で撮る。メインカメラは Scene View のカメラと違う位置に置く。シーンは `test_pp_tonemapping`（FR-PP-01）。
-- メインカメラが無いときは黒地に「メインカメラがありません」と出す。2 つ以上のときは Hierarchy の順で最初のものを使う。
+1. Aspect と Res の選択肢は Unity の Game View の既定に合わせ、Aspect は Free Aspect、16:9、16:10、4:3、Res は 1920x1080、1280x720 から始める。
+2. 画像テストは、エディタを通さず、ヘッドレス実行でメインカメラの出力を指定の解像度で撮る。メインカメラは Scene View のカメラと違う位置に置く。シーンは `test_pp_tonemapping`（FR-PP-01）。
+3. メインカメラが無いときは黒地に「メインカメラがありません」と出す。2 つ以上のときは Hierarchy の順で最初のものを使う。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+4. 自己解決（D-PH-31）: Res の選択肢の先頭に「Panel」（パネルの大きさ。既定）を足す。Res が Panel のときは、Aspect の比でパネルに収まる最大の大きさで描き（Free Aspect はパネル全体）、余白は黒にする。Res を固定したときは、その解像度で描いてパネルに収まるよう縮めて出し（収まるときは等倍）、Aspect の欄は無効にする。選択肢は `GameViewAspect` と `GameViewResolution` の表の 1 か所に置き、`ComputeGameViewLayout()` だけがこの規則を持つ。理由: Unity の 1 つの欄の形に寄せるときも、選択肢を足すときも、表と 1 つの関数を変えるだけで済む。
+5. 自己解決（D-PH-31）: 受け入れ条件 1 のシーンは、`test_pp_tonemapping` を写して Tag の無いカメラ（Scene View のカメラの代わり）を足した `Tests/Scenes/test_game_view.scene` にし（画像ごとにシーンを分ける。FR-TOON-02 の決めたこと 4 と同じ）、作るときにテストシーンの一覧（FR-TST-04）と 40_検証 §3.8 に足す。解像度は、40_検証 の起動の引数の注にある `--resolution <幅>x<高さ>`（FR-DBG-03）を使い、マニフェストの項目の `args` に `["--resolution", "1920x1080"]` を書く（FR-ANIM-02 の決めたこと 3）。ヘッドレス実行は、いつも Game View と同じ経路（メインカメラの `RenderView`）で描く。理由: 新しい引数を足さず、既にある画像テストの形のまま Game View の経路を確かめられる。
+6. 自己解決（D-PH-31）: `ViewAttach` に `kind`（`scene` / `game`。省略は `scene`）を足し、`SetViewOptions` に `viewId` ごとの `showStats`、`aspect`、`resolution`（`panel` か `{width, height}`）を足す。メインカメラの名前（無いときは空）は、新しいイベント `GameViewState{viewId, mainCameraName}` で、メインカメラが替わったときに送る。足すメッセージは、作るときに [21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §3.4 の一覧に足す（仕様書を先に直す）。理由: 省略のときの値が今の動きと同じなので、Scene View の側を変えずに足せ、ビューの種類が増えても `kind` の値を足すだけで済む。
