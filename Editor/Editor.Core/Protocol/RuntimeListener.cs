@@ -110,6 +110,17 @@ public sealed class RuntimeListener : IDisposable
         _acceptThread?.Join();
     }
 
+    private bool IsDisposed
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _disposed;
+            }
+        }
+    }
+
     private void Raise(Action action)
     {
         if (_context is null)
@@ -131,12 +142,17 @@ public sealed class RuntimeListener : IDisposable
             {
                 client = _listener.AcceptTcpClient();
             }
-            catch (SocketException)
+            catch (Exception exception) when (exception is SocketException or ObjectDisposedException
+                or InvalidOperationException or OperationCanceledException)
             {
-                return;
-            }
-            catch (ObjectDisposedException)
-            {
+                // Dispose が Stop() で待ち受けを閉じると、Accept は、中断（SocketException）、破棄済み、
+                // Not listening（InvalidOperationException。Stop() が次の Accept より先に済んだとき）のどれかで抜ける。
+                // 止めるよう頼まれたあとなら、静かに抜ける。そうでなければ握りつぶさず、既存のエラーの流れに出す。
+                if (!IsDisposed)
+                {
+                    var message = $"待ち受けが止まった: {exception.Message}";
+                    Raise(() => ProtocolError?.Invoke(message));
+                }
                 return;
             }
 
