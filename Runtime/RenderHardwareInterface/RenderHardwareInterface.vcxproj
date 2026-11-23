@@ -95,6 +95,8 @@
     <ClCompile Include="FrameResources.cpp" />
     <ClCompile Include="GpuMarkers.cpp" />
     <ClInclude Include="GpuMarkers.h" />
+    <ClCompile Include="PixCapture.cpp" />
+    <ClInclude Include="PixCapture.h" />
     <ClCompile Include="TimestampQuery.cpp" />
     <ClInclude Include="TimestampQuery.h" />
     <ClInclude Include="FrameResources.h" />

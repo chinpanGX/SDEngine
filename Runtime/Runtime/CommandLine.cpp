@@ -54,6 +54,14 @@ namespace SDEngine
             {
                 options.gpu_validation = true;
             }
+            else if (argument == "--pix")
+            {
+                options.pix = true;
+            }
+            else if (argument == "--pix-capture")
+            {
+                options.pix_capture = true;
+            }
             else if (argument == "--null-render")
             {
                 options.null_render = true;
@@ -202,6 +210,10 @@ namespace SDEngine
         if (options.scene_file && !options.scene)
         {
             return std::unexpected("--scene-file は --scene と一緒に使う");
+        }
+        if (options.pix_capture && !(options.pix && options.scene))
+        {
+            return std::unexpected("--pix-capture は --pix と --scene と一緒に使う");
         }
         if (options.capture_path && options.compare_path)
         {

@@ -42,6 +42,7 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/FrameCaptureService.h"
+#include "EditorLink/PixCaptureService.h"
 #include "EditorLink/StatsSender.h"
 #include "EditorLink/ViewHost.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
@@ -57,6 +58,7 @@
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/MemoryAllocator.h"
 #include "RenderHardwareInterface/PipelineCache.h"
+#include "RenderHardwareInterface/PixCapture.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Readback.h"
@@ -315,6 +317,22 @@ namespace
         return judged.kind;
     }
 
+    std::optional<std::filesystem::path> FindProjectDirectory(const SDEngine::CommandLineOptions& options);
+
+    // PIX のキャプチャ（.wpix）の書き先（D-ENG-52）。プロジェクトの根の Build/Captures/。根が無ければ exe の隣の
+    // Captures/。
+    std::filesystem::path GetCapturesDirectory(const SDEngine::CommandLineOptions& options)
+    {
+        if (const auto project_directory = FindProjectDirectory(options))
+        {
+            return *project_directory / "Build" / "Captures";
+        }
+        std::wstring buffer(MAX_PATH, L'\0');
+        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        buffer.resize(length);
+        return std::filesystem::path(buffer).parent_path() / "Captures";
+    }
+
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
     int32_t RunHeadless(const SDEngine::CommandLineOptions& options)
     {
@@ -325,6 +343,12 @@ namespace
             return SDEngine::ExitCode::BAD_ARGUMENTS;
         }
 
+        // PIX の DLL は、D3D12 のデバイスを作る前に読み込む（FR-DBG-08）。
+        SDEngine::RenderHardwareInterface::PixCapture pix_capture;
+        if (options.pix)
+        {
+            pix_capture.LoadCapturer();
+        }
         const bool enable_debug_layer = SDEngine::IS_DEBUG || options.debug_layer;
         auto device = SDEngine::RenderHardwareInterface::Device::Create(
             {.enable_debug_layer = enable_debug_layer, .enable_gpu_based_validation = options.gpu_validation});
@@ -360,6 +384,27 @@ namespace
             }
             request.pass_timings = &pass_timings;
         }
+        if (options.pix_capture)
+        {
+            if (!pix_capture.IsAvailable())
+            {
+                // PIX が無い環境は FAIL でなく理由付きの SKIP にする（U-03-3）。
+                SDEngine::LogWarning("PIX の WinPixGpuCapturer.dll を使えないので、PIX のキャプチャは SKIP する");
+                return SDEngine::ExitCode::MISSING_DATA;
+            }
+            const std::filesystem::path capture_file =
+                SDEngine::RenderHardwareInterface::PixCapture::MakeCaptureFileName(GetCapturesDirectory(options));
+            if (frame_count < 2)
+            {
+                SDEngine::LogError("--pix-capture には --frames を 2 以上にする");
+                return SDEngine::ExitCode::BAD_ARGUMENTS;
+            }
+            static_cast<void>(pix_capture.RequestCapture(capture_file));
+            request.pix_capture = &pix_capture;
+            // 1 フレーム目は描画先が未初期化で、PIX がキャプチャの始めに描画先をコピーすると Debug Layer が
+            // エラー（ID 1422）を出す。メッセージは抑制せず、描画先が初期化された 2 フレーム目を撮る。
+            request.pix_capture_frame = 1;
+        }
         const auto image = (*scene)(**device, request);
         if (!image)
         {
@@ -380,6 +425,18 @@ namespace
         const uint32_t warnings = (*device)->GetDebugWarningCount();
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+
+        if (options.pix_capture)
+        {
+            const auto captured = pix_capture.TakeResult();
+            if (!captured || !captured->ok)
+            {
+                SDEngine::LogError(std::format("PIX のキャプチャに失敗した: {}",
+                                               captured ? captured->error : std::string("キャプチャが始まらなかった")));
+                return SDEngine::ExitCode::FAIL;
+            }
+            SDEngine::LogInfo(std::format("PIX のキャプチャを書いた: {}", captured->path.string()));
+        }
 
         if (options.pass_timings_path)
         {
@@ -482,6 +539,9 @@ namespace
             SDEngine::LogError("RuntimeReady を送れない");
             return 1;
         }
+        // GPU を使わないので、PIX のキャプチャは使えない（FR-DBG-08）。
+        static_cast<void>(
+            editor.Send(SDEngine::EditorLink::MakeEnvelope(SDEngine::EditorLink::PixStatus{.available = false})));
         SDEngine::LogInfo("--null-render: GPU を使わずに待つ");
 
         using Clock = std::chrono::steady_clock;
@@ -660,6 +720,12 @@ namespace
         }
 
         ReportProgress(editor.get(), "Device", 30);
+        // PIX の DLL は、D3D12 のデバイスを作る前に読み込む（FR-DBG-08）。
+        SDEngine::RenderHardwareInterface::PixCapture pix_capture;
+        if (options.pix)
+        {
+            pix_capture.LoadCapturer();
+        }
         // Debug の構成では常に、Release では --debug-layer のときだけ有効にする（D-ENG-51）。
         const bool enable_debug_layer = SDEngine::IS_DEBUG || options.debug_layer;
         auto device = SDEngine::RenderHardwareInterface::Device::Create(
@@ -789,6 +855,7 @@ namespace
 
         // 初期化が終わった。エディタはこれを受けて、Connected にする（FR-EDT-13。全体送りができたら FR-EDT-14
         // が移す）。
+        std::optional<SDEngine::EditorLink::PixCaptureService> pix_service;
         if (editor)
         {
             const std::string agility_sdk =
@@ -800,6 +867,12 @@ namespace
             {
                 SDEngine::LogError("RuntimeReady を送れない");
             }
+            // PIX のキャプチャが使えるかを、エディタに 1 回知らせる（FR-DBG-08）。
+            pix_service.emplace(pix_capture, GetCapturesDirectory(options),
+                                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                                    static_cast<void>(editor->Send(envelope));
+                                });
+            pix_service->SendStatus();
         }
 
         // Stats は 10 Hz まで送る（FR-EDT-03）。接続が閉じていて送れないときは、何もしない（切断の扱いは FR-EDT-13
@@ -972,6 +1045,7 @@ namespace
                                             debug_service->HandleMessage(envelope);
                                             render_graph_sender->HandleMessage(envelope);
                                             frame_capture->HandleMessage(envelope);
+                                            pix_service->HandleMessage(envelope);
                                             if (view_host)
                                             {
                                                 view_host->HandleMessage(envelope);
@@ -1014,6 +1088,8 @@ namespace
             // GPU の差し替えを記録したフレームのコマンドを出し終えてから、エディタに知らせる（AssetReloaded）。
             std::vector<std::string> reloaded_guids;
             bool capture_in_flight = false;
+            // 依頼があれば、このフレームのコマンドを記録する前に PIX のキャプチャを始める（FR-DBG-08）。
+            pix_capture.OnFrameBegin();
             auto recorded = (*frames)->BeginFrame();
             if (recorded)
             {
@@ -1159,6 +1235,11 @@ namespace
                         static_cast<void>(editor->SendAssetReloaded({.guid = std::move(guid), .kind = "Texture"}));
                     }
                 }
+            }
+            pix_capture.OnFrameEnd();
+            if (pix_service)
+            {
+                pix_service->Update();
             }
             if (!recorded)
             {

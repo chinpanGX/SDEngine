@@ -120,3 +120,23 @@ TEST_CASE("--pass-timings needs --scene")
 {
     CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());
 }
+
+// FR-DBG-08: --pix は PIX の DLL を読み込む。--pix-capture は、ヘッドレスで 2 フレーム目を撮る（テスト用）。
+TEST_CASE("--pix is read, and --pix-capture needs --pix and --scene")
+{
+    const auto plain = Parse({"--scene", "test_triangle"});
+    REQUIRE(plain.has_value());
+    CHECK_FALSE(plain->pix);
+    CHECK_FALSE(plain->pix_capture);
+
+    const auto only_pix = Parse({"--pix"});
+    REQUIRE(only_pix.has_value());
+    CHECK(only_pix->pix);
+
+    const auto capture = Parse({"--pix", "--scene", "test_triangle", "--frames", "2", "--pix-capture"});
+    REQUIRE(capture.has_value());
+    CHECK(capture->pix_capture);
+
+    CHECK_FALSE(Parse({"--scene", "test_triangle", "--pix-capture"}).has_value());
+    CHECK_FALSE(Parse({"--pix", "--pix-capture"}).has_value());
+}

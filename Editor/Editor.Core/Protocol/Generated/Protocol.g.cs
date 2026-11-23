@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "ab2d5178d24afda5";
+    public const string ProtocolHash = "c01401d5f5229426";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -250,6 +250,12 @@ public sealed record CaptureFrameResult
 
     [JsonPropertyName("error")]
     public string Error { get; init; } = "";
+}
+
+public sealed record CapturePix
+{
+    public const string MessageType = "CapturePix";
+    public const string MessageKind = "cmd";
 }
 
 public sealed record CreateEntity
@@ -631,6 +637,30 @@ public sealed record PickAtResult
 
     [JsonPropertyName("normal")]
     public JsonNode? Normal { get; init; }
+}
+
+public sealed record PixCaptured
+{
+    public const string MessageType = "PixCaptured";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("ok")]
+    public bool Ok { get; init; } = false;
+
+    [JsonPropertyName("path")]
+    public string Path { get; init; } = "";
+
+    [JsonPropertyName("error")]
+    public string Error { get; init; } = "";
+}
+
+public sealed record PixStatus
+{
+    public const string MessageType = "PixStatus";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("available")]
+    public bool Available { get; init; } = false;
 }
 
 public sealed record PlayStateChanged

@@ -1,5 +1,5 @@
 {
-  "protocolHash": "ab2d5178d24afda5",
+  "protocolHash": "c01401d5f5229426",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -370,6 +370,11 @@
       ],
       "kind": "rsp",
       "type": "CaptureFrameResult"
+    },
+    {
+      "fields": [],
+      "kind": "cmd",
+      "type": "CapturePix"
     },
     {
       "fields": [
@@ -1077,6 +1082,42 @@
       ],
       "kind": "rsp",
       "type": "PickAtResult"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "ok"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        }
+      ],
+      "kind": "evt",
+      "type": "PixCaptured"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "available"
+        }
+      ],
+      "kind": "evt",
+      "type": "PixStatus"
     },
     {
       "fields": [

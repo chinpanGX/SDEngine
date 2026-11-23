@@ -12,6 +12,7 @@
 namespace SDEngine::RenderHardwareInterface
 {
     class Device;
+    class PixCapture;
 }
 
 namespace SDEngine
@@ -56,6 +57,11 @@ namespace SDEngine
         std::optional<std::filesystem::path> scene_file;
         // 無いときは測らない。
         PassTimingCapture* pass_timings = nullptr;
+        // 無いときはキャプチャしない。pix_capture_frame のフレームの前後で OnFrameBegin と OnFrameEnd
+        // を呼ぶ（FR-DBG-08）。
+        RenderHardwareInterface::PixCapture* pix_capture = nullptr;
+        // キャプチャするフレーム（0 から数える）。
+        uint32_t pix_capture_frame = 0;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。

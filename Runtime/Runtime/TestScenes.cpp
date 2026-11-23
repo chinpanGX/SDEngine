@@ -22,6 +22,7 @@
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/PixCapture.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Samplers.h"
@@ -53,6 +54,34 @@ namespace SDEngine
         // 各頂点は位置と RGBA の順。上から下へ増える画素座標をクリップ座標へ変換した値。
         constexpr std::array<float, 24> TRIANGLE_VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                              0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
+
+        // フレームの前後で PIX のキャプチャを始めて終える（FR-DBG-08）。途中で戻っても、終える。
+        class PixFrameScope
+        {
+          public:
+            explicit PixFrameScope(Rhi::PixCapture* target, bool is_target_frame)
+                : capture(is_target_frame ? target : nullptr)
+            {
+                if (this->capture != nullptr)
+                {
+                    this->capture->OnFrameBegin();
+                }
+            }
+
+            ~PixFrameScope()
+            {
+                if (this->capture != nullptr)
+                {
+                    this->capture->OnFrameEnd();
+                }
+            }
+
+            PixFrameScope(const PixFrameScope&) = delete;
+            PixFrameScope& operator=(const PixFrameScope&) = delete;
+
+          private:
+            Rhi::PixCapture* capture;
+        };
 
         template <typename T> Result<T> Report(Result<T> result, std::string_view what)
         {
@@ -116,6 +145,7 @@ namespace SDEngine
 
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 auto recorded = (*commands)->Begin();
                 if (recorded)
                 {
@@ -235,6 +265,7 @@ namespace SDEngine
 
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 auto recorded = (*frames)->BeginFrame();
                 if (recorded)
                 {
@@ -393,6 +424,7 @@ namespace SDEngine
             RenderGraph::RenderGraph graph;
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 graph.Reset();
                 // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
                 const RenderGraph::TextureHandle imported_output =
@@ -659,6 +691,7 @@ namespace SDEngine
             RenderGraph::RenderGraph graph;
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
                 system_runner.Run(scene, true);
                 if (extract.scene.meshes.empty() || !extract.scene.camera)

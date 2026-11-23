@@ -25,6 +25,12 @@ namespace SDEngine
         bool debug_layer = false;
         // D-EDT-16。GPU-Based Validation は遅いので、付けたときだけ有効にする。
         bool gpu_validation = false;
+        // D-EDT-16。D3D12 のデバイスを作る前に PIX の GPU キャプチャ用の DLL を読み込む（FR-DBG-08）。PIX が無ければ、
+        // 警告を出して通常どおり動く。
+        bool pix = false;
+        // --scene のとき、2 フレーム目を PIX でキャプチャし、Build/Captures/ に .wpix を書く（--pix
+        // と一緒に使う。--frames は 2 以上。テスト用）。
+        bool pix_capture = false;
         // 窓を作らず、このテストシーンを描画先のテクスチャに描く（D-TST-08）。
         std::optional<std::string> scene;
         // --scene の ECS のテストシーンが読むシーンのファイル（YAML）。無ければ Tests/Scenes/<名前>.scene。

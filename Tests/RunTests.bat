@@ -107,7 +107,7 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
-"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza >> "%LOG%" 2>&1
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
@@ -122,6 +122,32 @@ goto :cppdone
 >> "%OUT%" echo [SKIP] L1 C++ unit tests - C++ build failed
 set "FAILED=1"
 :cppdone
+
+rem PIX capture test (FR-DBG-08, test suite RequiresPix): needs WinPixGpuCapturer.dll and Runtime.exe. PIX is optional (U-03-3).
+rem doctest cannot SKIP at run time, so the test prints a PIX-SKIP line when the dll is not found: SKIP with a reason, never PASS.
+rem Set SDENGINE_PIX_ROOT to an empty folder to check the SKIP path on a machine that has PIX.
+if not "!CPP_BUILD_OK!"=="1" goto :pixdone
+if not "!RUNTIME_BUILD_OK!"=="1" goto :pixdone
+>> "%LOG%" echo ===== L1 doctest: RequiresPix =====
+set "PIX_OUT=%BUILD%\pix-test-output.txt"
+set "PIX_INFO="
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite=RequiresPix > "!PIX_OUT!" 2>&1
+set "PIX_RC=!ERRORLEVEL!"
+type "!PIX_OUT!" >> "%LOG%"
+if not "!PIX_RC!"=="0" goto :pixfail
+%SystemRoot%\System32\findstr.exe /b /c:"PIX-SKIP:" "!PIX_OUT!" >nul
+if "!ERRORLEVEL!"=="0" goto :pixskip
+for /f "delims=" %%l in ('%SystemRoot%\System32\findstr.exe /b /c:"PIX-CAPTURE:" "%BUILD%\pix-test-output.txt"') do set "PIX_INFO=%%l"
+>> "%OUT%" echo [PASS] L1 PIX capture - wrote a non-empty .wpix within 10 seconds (!PIX_INFO!)
+goto :pixdone
+:pixskip
+>> "%OUT%" echo [SKIP] L1 PIX capture - WinPixGpuCapturer.dll was not found (PIX is optional, U-03-3)
+set /a L1_SKIP+=1
+goto :pixdone
+:pixfail
+>> "%OUT%" echo [FAIL] L1 PIX capture - see %LOG%
+set "FAILED=1"
+:pixdone
 
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).

@@ -78,6 +78,10 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(CaptureFrameResult, MessageKind::Response, SDENGINE_FIELD(written), SDENGINE_FIELD(width),
                      SDENGINE_FIELD(height), SDENGINE_FIELD(error))
 
+    SDENGINE_MESSAGE(CapturePix, MessageKind::Command)
+    SDENGINE_MESSAGE(PixStatus, MessageKind::Event, SDENGINE_FIELD(available))
+    SDENGINE_MESSAGE(PixCaptured, MessageKind::Event, SDENGINE_FIELD(ok), SDENGINE_FIELD(path), SDENGINE_FIELD(error))
+
     SDENGINE_MESSAGE(DebugGetPanels, MessageKind::Query)
     SDENGINE_MESSAGE(DebugGetPanelsResult, MessageKind::Response, SDENGINE_FIELD(revision), SDENGINE_FIELD(definitions))
     SDENGINE_MESSAGE(DebugPanelsChanged, MessageKind::Event, SDENGINE_FIELD(revision))

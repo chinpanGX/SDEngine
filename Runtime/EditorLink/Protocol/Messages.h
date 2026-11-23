@@ -396,6 +396,35 @@ namespace SDEngine::EditorLink
         std::string error;
     };
 
+    // ---- PIX のキャプチャ（FR-DBG-08。D-PH-31 の決めたこと 3）----
+
+    // 次のフレームを PIX でキャプチャする（Rendering Debugger の上の行の Capture (PIX)）。ファイルは、ランタイムが
+    // Build/Captures/ に日時の名前で書く（D-ENG-52）。結果は PixCaptured。
+    struct CapturePix
+    {
+        static constexpr std::string_view TYPE_NAME = "CapturePix";
+    };
+
+    // PIX のキャプチャが使えるか。ランタイムが RuntimeReady のあとに 1 回送る。--pix で起動していて、
+    // WinPixGpuCapturer.dll を読み込めたときだけ true。
+    struct PixStatus
+    {
+        static constexpr std::string_view TYPE_NAME = "PixStatus";
+
+        bool available = false;
+    };
+
+    // キャプチャを書き終えた、または失敗した。ok が true のとき path は書いた .wpix の絶対パス。false のとき error
+    // に理由（日本語）。
+    struct PixCaptured
+    {
+        static constexpr std::string_view TYPE_NAME = "PixCaptured";
+
+        bool ok = false;
+        std::string path;
+        std::string error;
+    };
+
     // ---- Rendering Debugger（FR-DBG-01。21_通信と同期 3.4 節、29_RenderingDebugger 3.5 節）----
     // パネルの定義と値は、実行時に形が決まるので JSON のまま運ぶ（仮 ID D-ENG-70）。
 

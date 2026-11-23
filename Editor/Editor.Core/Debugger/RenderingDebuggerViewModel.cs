@@ -37,15 +37,20 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     /// <summary>つながっていない状態で作る（パネルの登録が、引数なしで作れるようにするため）。何も送らない。</summary>
     public RenderingDebuggerViewModel()
     {
+        Toolbar = new RenderingDebuggerToolbarViewModel();
     }
 
     public RenderingDebuggerViewModel(IRuntimeChannel channel)
     {
         _channel = channel;
+        Toolbar = new RenderingDebuggerToolbarViewModel(channel);
         IsRuntimeAvailable = channel.IsConnected;
         channel.Disconnected += () => IsRuntimeAvailable = false;
         channel.Connected += () => IsRuntimeAvailable = true;
     }
+
+    /// <summary>パネルの上の行（S-07）。今は Capture (PIX) のボタンだけ（FR-DBG-08）。</summary>
+    public RenderingDebuggerToolbarViewModel Toolbar { get; }
 
     /// <summary>パネルの一覧（タブ。名前の順）。</summary>
     public ObservableCollection<DebugPanelViewModel> Panels { get; } = [];
@@ -78,6 +83,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         router.Register<DebugValues>(OnValuesReceived);
         router.Register<RenderGraphSnapshot>(OnRenderGraphSnapshotReceived);
         router.Register<StaleRevision>(_ => RequestPanels());
+        Toolbar.Attach(router);
         if (_channel?.IsConnected == true)
         {
             RequestPanels();
