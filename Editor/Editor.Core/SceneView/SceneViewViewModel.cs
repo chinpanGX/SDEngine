@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Protocol;
@@ -13,6 +14,8 @@ namespace SDEngine.Editor.Core.SceneView;
 /// 大きさは、パネルの大きさ（DIP）と DPI から物理ピクセルを出して送る（四捨五入。Q-VP-02）。
 /// ランタイムをつなぎ直したら、<c>ViewAttach</c> を送り直す。入れ物を作り直したとき（HWND が変わった）も同じ。
 /// 送った <c>ViewAttach</c> と <c>ViewDetach</c> の数は <see cref="StatusText"/> に出し、UI 自動化が読む（作業の計画の決めたこと 4）。
+/// カメラ（FR-SV-03）: <c>ViewCamera</c> で届いた最後のカメラを <see cref="CameraState"/> に記録し、<c>ViewAttach</c> のあと、
+/// 知っていれば <c>SetViewCamera</c> で送り直す（D-EDT-21。知らなければ送らない）。
 /// </summary>
 [EditorPanel(PanelIds.Scene, "Scene")]
 public sealed class SceneViewViewModel : ObservableObject
@@ -49,9 +52,29 @@ public sealed class SceneViewViewModel : ObservableObject
     {
         Selection = selection;
         _channel = channel;
+        CameraState = new ViewCameraState();
+        Options = new SceneViewOptions(channel);
+        Toolbar = new SceneViewToolbarViewModel(Options, CameraState);
+        // ヨーとピッチの表示（UI 自動化が読む）を、カメラの記録に合わせて直す。
+        CameraState.Changed += viewId =>
+        {
+            if (viewId == SceneViewId)
+            {
+                OnPropertyChanged(nameof(StatusText));
+            }
+        };
         channel.MessageReceived += OnMessageReceived;
         channel.Disconnected += OnDisconnected;
     }
+
+    /// <summary>ランタイムが報告した最後のカメラ（FR-SV-03）。記録はこの 1 つだけ。</summary>
+    public ViewCameraState CameraState { get; }
+
+    /// <summary>このビューの表示の設定。<c>SetViewOptions</c> を送るのはこれだけ。</summary>
+    public SceneViewOptions Options { get; }
+
+    /// <summary>ツールバー（カメラ設定の速度の数値欄）。</summary>
+    public SceneViewToolbarViewModel Toolbar { get; }
 
     /// <summary>選択。Scene View のアウトラインとクリック選択（FR-SV-02、FR-SV-04）が使う。</summary>
     public SelectionService Selection { get; }
@@ -63,8 +86,14 @@ public sealed class SceneViewViewModel : ObservableObject
 
     public int DetachCount => _detachCount;
 
-    /// <summary>入れ物の <c>AutomationProperties.ItemStatus</c> に結ぶ。<c>attach=1;detach=0</c> の形（D-PH-15）。</summary>
-    public string StatusText => $"attach={_attachCount};detach={_detachCount}";
+    /// <summary>
+    /// 入れ物の <c>AutomationProperties.ItemStatus</c> に結ぶ。<c>attach=1;detach=0</c> の形（D-PH-15）。
+    /// ランタイムからカメラ（<c>ViewCamera</c>）が届いたあとは、ヨーとピッチ（度）も足す（<c>attach=1;detach=0;yaw=12.5;pitch=-3.0</c>。
+    /// UI 自動化が、カメラの向きの符号を読む）。
+    /// </summary>
+    public string StatusText => CameraState.LastCamera(SceneViewId) is { } camera
+        ? string.Create(CultureInfo.InvariantCulture, $"attach={_attachCount};detach={_detachCount};yaw={camera.YawDegrees:F1};pitch={camera.PitchDegrees:F1}")
+        : $"attach={_attachCount};detach={_detachCount}";
 
     /// <summary>
     /// ランタイムからのイベントの受け手を足す。<c>ViewFocus</c>（フォーカスを受けたら <paramref name="focus"/> で入力を確定する）と
@@ -72,6 +101,7 @@ public sealed class SceneViewViewModel : ObservableObject
     /// </summary>
     public void Attach(RuntimeEventRouter router, IEditorFocus focus)
     {
+        CameraState.Attach(router);
         router.Register<ViewFocus>(message =>
         {
             if (message.ViewId == SceneViewId && message.Focused)
@@ -237,6 +267,29 @@ public sealed class SceneViewViewModel : ObservableObject
         _attachCount++;
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(IsAttached));
+        SendLastKnownCamera();
+    }
+
+    /// <summary>
+    /// <c>ViewAttach</c> のあと、最後に知ったカメラを <c>SetViewCamera</c> で送り直す（D-EDT-21）。ランタイムを起動し直しても、カメラが
+    /// 既定に戻らないため。知らなければ送らない。
+    /// </summary>
+    private void SendLastKnownCamera()
+    {
+        if (CameraState.LastCamera(SceneViewId) is not { } camera)
+        {
+            return;
+        }
+        var message = new SetViewCamera
+        {
+            ViewId = SceneViewId,
+            Position = ViewCameraState.WriteVector3(camera.Position),
+            Rotation = ViewCameraState.WriteQuaternion(camera.Rotation),
+            // 止まっているあいだにツールバーで変えた速度を、記録の古い速度で上書きしない。
+            Speed = Options.CameraSpeed,
+            Distance = camera.Distance,
+        };
+        _channel.Send(Envelope.Create(EnvelopeKind.Command, SetViewCamera.MessageType, message));
     }
 
     private void OnMessageReceived(Envelope envelope)

@@ -61,6 +61,12 @@ namespace SDEngine::RenderPipeline
         void Render(const RenderScene& scene, std::span<const GpuModel> models,
                     RenderHardwareInterface::Texture& target, RenderHardwareInterface::Texture& depth);
 
+        // scene の selected なメッシュだけを、白（RGBA すべて 1）で mask に塗る（選択アウトラインのマスク。FR-SV-02）。
+        // 深度は見ない（隠れた部分も塗る）。mask は Rgba8Unorm の描画先で、まず 0 でクリアする。選んだメッシュが無い、
+        // またはカメラが無いときは何もせず false（mask はクリアしない）。塗ったら true。
+        bool RenderSelectionMask(const RenderScene& scene, std::span<const GpuModel> models,
+                                 RenderHardwareInterface::Texture& mask);
+
         // model 1 つを、camera と lighting で描く（ECS を通さない簡易の入口。--gltf の窓とテスト用）。
         // model の draws から RenderScene を組み立てて、上の Render に渡す。
         void Render(const GpuModel& model, const Camera& camera, const SimpleLighting& lighting,
@@ -75,6 +81,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::RootSignature> root;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> pipeline;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> double_sided_pipeline;
+        // 選択アウトラインのマスク用（両面、深度なし、Rgba8Unorm）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> mask_pipeline;
         // アップロードのリング全体の SRV の番号（リングの持ち物。ここでは返さない）。
         RenderHardwareInterface::DescriptorIndex ring_srv_index = 0;
         // 1 モデルの入口が組み立てる RenderScene（使い回す）。

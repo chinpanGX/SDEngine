@@ -62,6 +62,32 @@ namespace SDEngine
             {
                 options.no_embed = true;
             }
+            else if (argument == "--test-mode")
+            {
+                options.test_mode = true;
+            }
+            else if (argument == "--editor-overlay")
+            {
+                options.editor_overlay = true;
+                // 値は省ける。あれば、`,` 区切りの GUID（選択アウトラインを描くエンティティ）。
+                if (index + 1 < arguments.size() && !arguments[index + 1].starts_with("--"))
+                {
+                    ++index;
+                    std::string_view rest = arguments[index];
+                    while (!rest.empty())
+                    {
+                        const auto separator = rest.find(',');
+                        const std::string_view text = rest.substr(0, separator);
+                        const auto guid = Guid::Parse(text);
+                        if (!guid)
+                        {
+                            return std::unexpected(std::format("--editor-overlay の値が GUID の並びでない: {}", text));
+                        }
+                        options.overlay_selection.push_back(*guid);
+                        rest = separator == std::string_view::npos ? std::string_view() : rest.substr(separator + 1);
+                    }
+                }
+            }
             else if (argument == "--no-exit-on-disconnect")
             {
                 options.no_exit_on_disconnect = true;
@@ -207,6 +233,10 @@ namespace SDEngine
         if (options.scene_file && !options.scene)
         {
             return std::unexpected("--scene-file は --scene と一緒に使う");
+        }
+        if (options.editor_overlay && !options.scene)
+        {
+            return std::unexpected("--editor-overlay は --scene と一緒に使う");
         }
         if (options.capture_path && options.compare_path)
         {

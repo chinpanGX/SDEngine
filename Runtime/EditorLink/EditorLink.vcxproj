@@ -51,6 +51,10 @@
     <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
     <ClCompile Include="StatsSender.cpp" />
+    <ClCompile Include="InputInjector.cpp" />
+    <ClCompile Include="SceneCameraController.cpp" />
+    <ClCompile Include="SelectionBounds.cpp" />
+    <ClCompile Include="ViewCameraService.cpp" />
     <ClCompile Include="ViewDropTarget.cpp" />
     <ClCompile Include="ViewHost.cpp" />
     <ClCompile Include="Sync\SyncReceiver.cpp" />
@@ -72,6 +76,10 @@
     <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
     <ClInclude Include="StatsSender.h" />
+    <ClInclude Include="InputInjector.h" />
+    <ClInclude Include="SceneCameraController.h" />
+    <ClInclude Include="SelectionBounds.h" />
+    <ClInclude Include="ViewCameraService.h" />
     <ClInclude Include="ViewDropTarget.h" />
     <ClInclude Include="ViewHost.h" />
     <ClInclude Include="Sync\SyncReceiver.h" />

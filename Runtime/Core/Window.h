@@ -5,12 +5,21 @@
 #include <memory>
 #include <string_view>
 
+#include "Core/Input.h"
 #include "Core/Result.h"
 
 struct HWND__;
 
 namespace SDEngine
 {
+    // 修飾キーを押しているか。
+    struct ModifierKeys
+    {
+        bool ctrl = false;
+        bool shift = false;
+        bool alt = false;
+    };
+
     // 子ウィンドウが受けた入力。ウィンドウを作ったスレッドから呼ばれる。
     struct ChildWindowEvents
     {
@@ -18,10 +27,17 @@ namespace SDEngine
         std::function<void(bool focused)> on_focus;
         // chord は Ctrl+Z の形。
         std::function<void(std::string_view chord)> on_shortcut;
+        // 修飾キーの状態の取り方。空のときは
+        // GetKeyState（実際のキーボードの状態）を使う。テストが、実際のキーを押さずに WM_KEYDOWN だけで Ctrl+Z
+        // を起こすために、差し替えられる（テスト用の設定のときだけ、呼び側が設定する）。
+        std::function<ModifierKeys()> get_modifiers;
         // テスト用の入口。WM_COPYDATA（dwData が
         // TEST_INPUT_COPYDATA_ID）の文字列を渡す。呼び側が、テスト用の設定のときだけ設定する。
         // 実際のカーソルやドラッグを使わずに、別プロセスのテストが入力を起こすため。
         std::function<void(std::string_view payload)> on_test_input;
+        // マウスとキーの入力（カメラ操作。FR-SV-03）。座標は子ウィンドウの画素。修飾キーは get_modifiers（無ければ
+        // GetKeyState）の値。
+        std::function<void(const InputEvent& event)> on_input;
     };
 
     // ChildWindowEvents::on_test_input に渡す WM_COPYDATA の dwData（"SDTI"）。

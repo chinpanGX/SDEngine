@@ -28,6 +28,7 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
@@ -533,6 +534,10 @@ namespace SDEngine
             Float3 ambient;
             // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
             std::string_view asset_folder;
+            // true なら、--editor-overlay が無くても、エディタ用の表示（FR-SV-02）を描く。
+            bool always_editor_overlay = false;
+            // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
+            std::string_view default_selection;
         };
 
         // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す（FR-DBG-03）。出力先は ImportTexture で
@@ -583,6 +588,20 @@ namespace SDEngine
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.volume_profiles = nullptr;
             extract.scene.ambient = options.ambient;
+            // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
+            const bool overlay_enabled = request.editor_overlay || options.always_editor_overlay;
+            extract.selection.clear();
+            if (overlay_enabled)
+            {
+                if (!request.selection.empty())
+                {
+                    extract.selection = request.selection;
+                }
+                else if (const auto guid = Guid::Parse(options.default_selection))
+                {
+                    extract.selection.push_back(*guid);
+                }
+            }
             auto heap = Report(Rhi::DescriptorHeap::Create(device), "ディスクリプタヒープを作れない");
             if (!heap)
             {
@@ -606,6 +625,7 @@ namespace SDEngine
                 ~ExtractContextReset()
                 {
                     this->context.models = nullptr;
+                    this->context.selection.clear();
                     this->context.scene = {};
                 }
             } extract_reset{extract};
@@ -615,6 +635,19 @@ namespace SDEngine
             if (!renderer)
             {
                 return std::unexpected(renderer.error());
+            }
+            // エディタ用の表示（Editor Overlay と ImGui）。Stats は描かない（値が毎回変わり、画像で比べられない）。
+            std::unique_ptr<RenderPipeline::EditorOverlay> overlay;
+            if (overlay_enabled)
+            {
+                auto created = Report(
+                    RenderPipeline::EditorOverlay::Create(device, **heap, **frames, textures, Rhi::Format::Rgba8Unorm),
+                    "エディタ用の表示を作れない");
+                if (!created)
+                {
+                    return std::unexpected(created.error());
+                }
+                overlay = std::move(*created);
             }
             auto target =
                 Report(Rhi::Texture::CreateRenderTarget(device, WIDTH, HEIGHT, Rhi::Format::Rgba8Unorm, CLEAR_COLOR),
@@ -698,6 +731,25 @@ namespace SDEngine
                             renderer_pointer->Render(*scene_pointer, library_pointer->GetGpuModels(),
                                                      context.GetTexture(output), *depth_pointer);
                         });
+                    if (overlay)
+                    {
+                        // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
+                        RenderPipeline::EditorOverlay* overlay_pointer = overlay.get();
+                        graph.AddPass(
+                            "Editor Overlay",
+                            [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
+                            [output, overlay_pointer, renderer_pointer, depth_pointer, library_pointer,
+                             scene_pointer](RenderGraph::RenderGraphContext& context) {
+                                overlay_pointer->RenderOverlay(*scene_pointer, library_pointer->GetGpuModels(),
+                                                               *renderer_pointer, context.GetTexture(output),
+                                                               *depth_pointer, {});
+                            });
+                        graph.AddPass(
+                            "ImGui", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
+                            [output, overlay_pointer, scene_pointer](RenderGraph::RenderGraphContext& context) {
+                                overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output), {});
+                            });
+                    }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
                     if (averager && frame == 0)
                     {
@@ -790,6 +842,19 @@ namespace SDEngine
         // 内蔵のプリミティブ（Cube、Sphere、Plane。FR-PLC-03）を並べたシーン。固定の GUID を BuiltinAssets
         // の表で解決して描く ので、データのフォルダは要らない。既定のマテリアルは白の基底色（Lit の既定のマテリアルへは
         // FR-RND-01 で替える）。
+        // エディタ用の表示（FR-SV-02）の画像テスト。ライト、カメラ、Volume、選んだ物（Cube）を 1
+        // つずつ置き、カメラは固定。 Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）を常に描く。
+        Result<TestSceneImage> RenderOverlayScene(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_overlay.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .always_editor_overlay = true,
+                                   .default_selection = "a7000000000000000000000000000006"});
+        }
+
         Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(
@@ -803,10 +868,11 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 5> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 6> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                            {"test_textured_quad", &RenderTexturedQuad},
                                                            {"test_sponza", &RenderSponza},
                                                            {"test_primitives", &RenderPrimitives},
+                                                           {"test_overlay", &RenderOverlayScene},
                                                            {"test_render_graph", &RenderRenderGraph}}};
     }
 

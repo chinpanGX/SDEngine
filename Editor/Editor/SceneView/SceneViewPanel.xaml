@@ -3,14 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:SDEngine.Editor.SceneView"
              AutomationProperties.AutomationId="Panel_Scene">
-    <!-- Scene View（FR-SV-01）。上: WPF のツールバー（FR-SV-03、FR-SV-06 などが足す。Q-VP-05）。下: ランタイムの絵を入れる入れ物。
+    <!-- Scene View（FR-SV-01）。上: WPF のツールバー（カメラ設定は FR-SV-03。FR-SV-06 などが足す。Q-VP-05）。下: ランタイムの絵を入れる入れ物。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <Grid Background="{DynamicResource PanelBackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <StackPanel x:Name="Toolbar" Grid.Row="0" Orientation="Horizontal" />
+        <local:SceneViewToolbar x:Name="Toolbar" Grid.Row="0" DataContext="{Binding Toolbar}" />
         <local:SceneViewHost x:Name="Host" Grid.Row="1"
                              AutomationProperties.AutomationId="SceneViewHost"
                              AutomationProperties.ItemStatus="{Binding StatusText, Mode=OneWay}" />

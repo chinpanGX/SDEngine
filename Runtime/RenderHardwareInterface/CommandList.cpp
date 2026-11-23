@@ -249,6 +249,13 @@ namespace SDEngine::RenderHardwareInterface
         this->list->RSSetScissorRects(1, &scissor);
     }
 
+    void CommandList::SetScissor(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom)
+    {
+        const D3D12_RECT scissor{static_cast<LONG>(left), static_cast<LONG>(top), static_cast<LONG>(right),
+                                 static_cast<LONG>(bottom)};
+        this->list->RSSetScissorRects(1, &scissor);
+    }
+
     void CommandList::Draw(uint32_t vertex_count)
     {
         this->list->DrawInstanced(vertex_count, 1, 0, 0);

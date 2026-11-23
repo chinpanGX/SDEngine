@@ -1,5 +1,5 @@
 {
-  "schemaHash": "ad313d96289bb34c",
+  "schemaHash": "43520deed63b88cd",
   "builtinAssets": {
     "assets": [
       {
@@ -481,6 +481,60 @@
         },
         {
           "name": "BadSession",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "InputEventKind",
+      "values": [
+        {
+          "name": "KeyDown",
+          "value": 0
+        },
+        {
+          "name": "KeyUp",
+          "value": 1
+        },
+        {
+          "name": "MouseDown",
+          "value": 2
+        },
+        {
+          "name": "MouseUp",
+          "value": 3
+        },
+        {
+          "name": "MouseMove",
+          "value": 4
+        },
+        {
+          "name": "MouseWheel",
+          "value": 5
+        },
+        {
+          "name": "Reset",
+          "value": 6
+        },
+        {
+          "name": "Advance",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "InputMouseButton",
+      "values": [
+        {
+          "name": "Left",
+          "value": 0
+        },
+        {
+          "name": "Right",
+          "value": 1
+        },
+        {
+          "name": "Middle",
           "value": 2
         }
       ]

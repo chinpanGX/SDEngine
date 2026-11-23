@@ -1,5 +1,6 @@
 #include "Runtime/RenderExtractSystem.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <DirectXMath.h>
@@ -187,6 +188,7 @@ namespace SDEngine
                                                      : RenderPipeline::RenderMaterialRef{});
                 }
                 item.material_count = static_cast<uint32_t>(renderer.materials.size());
+                item.selected = std::ranges::find(extract.selection, entity.GetGuid()) != extract.selection.end();
                 out.meshes.push_back(item);
             });
         }

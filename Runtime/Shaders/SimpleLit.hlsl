@@ -92,3 +92,9 @@ float4 PSMain(Interpolants input) : SV_Target
     const float3 lit = light_color * max(0, dot(normal, to_light)) + ambient;
     return float4(base_color.rgb * lit, 1);
 }
+
+// 選択アウトラインのマスク（FR-SV-02）。選んだメッシュが覆う画素を、白（アルファ 1）で塗る。頂点は VSMain と同じ。
+float4 MaskPSMain(Interpolants input) : SV_Target
+{
+    return float4(1, 1, 1, 1);
+}

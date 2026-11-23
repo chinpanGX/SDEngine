@@ -73,6 +73,8 @@ namespace SDEngine::RenderHardwareInterface
         // テクスチャとサンプラの番号など、整数をそのまま渡す。
         void SetRootConstants(std::span<const uint32_t> values);
         void SetViewportAndScissor(uint32_t width, uint32_t height);
+        // シザー矩形だけを変える（ビューポートはそのまま）。左上が (left, top)、右下は含まない。
+        void SetScissor(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom);
         void Draw(uint32_t vertex_count);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
         // buffer の offset から、footprint の並びでテクスチャの 1 つのサブリソースへ写す。buffer はアップロード用で、

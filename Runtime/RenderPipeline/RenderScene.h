@@ -33,6 +33,8 @@ namespace SDEngine::RenderPipeline
         uint32_t mesh = 0;
         uint32_t material_first = 0;
         uint32_t material_count = 0;
+        // エディタで選んでいるエンティティのメッシュか（選択アウトラインの対象。FR-SV-02）。
+        bool selected = false;
     };
 
     enum class RenderLightType : int32_t
