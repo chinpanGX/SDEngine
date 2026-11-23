@@ -25,6 +25,7 @@ static const uint TOON_LIGHT_COLOR = 192; // xyz 色 x 強さ x 露出
 static const uint TOON_AMBIENT = 208;   // SH9 の 9 係数（16 バイトずつ）
 static const uint TOON_TEXTURES = 352;  // 1 つ 32 バイト x 7（base, shade, shift, emissive, matcap, rim, normal）
 static const uint TOON_TEXTURE_STRIDE = 32;
+static const uint TOON_PREVIOUS_WORLD = 576; // 前のフレームのワールド行列（float4 x 3。モーションベクトル用）
 
 struct ToonInterpolants
 {
@@ -32,6 +33,15 @@ struct ToonInterpolants
     float3 world_position : TEXCOORD0;
     float3 world_normal : NORMAL;
     float2 uv : TEXCOORD1;
+    float4 clip_position : TEXCOORD2;
+    float4 previous_clip_position : TEXCOORD3;
+};
+
+// Toon Forward が書く 2 つの出力。モーションベクトルは GBuffer.hlsl と同じ（NDC の差。y は下向き）。
+struct ToonForwardOutput
+{
+    float4 color : SV_Target0;
+    float2 motion : SV_Target1;
 };
 
 ToonInterpolants MToonVS(uint id : SV_VertexID)
@@ -49,9 +59,20 @@ ToonInterpolants MToonVS(uint id : SV_VertexID)
     const float4 world1 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD + 16));
     const float4 world2 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD + 32));
 
-    const float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
+    const float4 previous0 = asfloat(ring.Load4(object_ring_offset + TOON_PREVIOUS_WORLD));
+    const float4 previous1 = asfloat(ring.Load4(object_ring_offset + TOON_PREVIOUS_WORLD + 16));
+    const float4 previous2 = asfloat(ring.Load4(object_ring_offset + TOON_PREVIOUS_WORLD + 32));
+
+    // 位置の式は DrawCommon.hlsli の VSMain と同じ（precise）。Depth Prepass の深度と、Toon Forward の深度を、
+    // ビットまで一致させる（深度比較は EQUAL。MToonDepth.hlsl もこの頂点シェーダを使う）。
+    precise float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
+    precise float4 clip_position = mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_VIEW_PROJ));
+    const float3 previous_position = TransformAffine(position, 1.0, previous0, previous1, previous2);
     ToonInterpolants output;
-    output.position = mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_VIEW_PROJ));
+    output.position = clip_position;
+    output.clip_position = clip_position;
+    output.previous_clip_position =
+        mul(float4(previous_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_PREVIOUS_VIEW_PROJ));
     output.world_position = world_position;
     output.world_normal = TransformAffine(normal, 0.0, world0, world1, world2);
     output.uv = uv;
@@ -74,7 +95,8 @@ float4 SampleToonTexture(ByteAddressBuffer ring, SamplerState texture_sampler, u
     return texture.Sample(texture_sampler, rotated + transform.xy);
 }
 
-float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_Target
+// 色（露出で割る前の HDR を、露出で補正したもの）とアルファを返す。MASK は clip する。
+float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
 {
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
     const float3 camera_position = asfloat(ring.Load3(frame_ring_offset + FRAME_CAMERA));
@@ -92,7 +114,7 @@ float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_
 
     SamplerState texture_sampler = SamplerDescriptorHeap[sampler_index];
     const float4 base_sample = SampleToonTexture(ring, texture_sampler, 0, input.uv);
-    const float alpha = base_color.a * base_sample.a;
+    alpha = base_color.a * base_sample.a;
     if (flags.x != 0)
     {
         clip(alpha - params.z);
@@ -204,6 +226,25 @@ float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_
         sh9.c[k] = asfloat(ring.Load3(object_ring_offset + TOON_AMBIENT + k * 16));
     }
 
-    const float3 color = ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9), exposure);
-    return float4(color, 1.0);
+    return ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9), exposure);
+}
+
+// Toon Forward（OPAQUE と MASK。深度 EQUAL）。Scene Color とモーションベクトルへ書く。
+ToonForwardOutput PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace)
+{
+    float alpha;
+    ToonForwardOutput output;
+    output.color = float4(ShadeToon(input, is_front_face, alpha), 1.0);
+    const float2 current_ndc = input.clip_position.xy / input.clip_position.w;
+    const float2 previous_ndc = input.previous_clip_position.xy / input.previous_clip_position.w;
+    output.motion = float2(current_ndc.x - previous_ndc.x, previous_ndc.y - current_ndc.y) * 0.5;
+    return output;
+}
+
+// Transparent（BLEND）。Premultiplied Alpha で Scene Color へ重ねる（Transparent.hlsl と同じ）。
+float4 PSMainTransparent(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_Target
+{
+    float alpha;
+    const float3 color = ShadeToon(input, is_front_face, alpha);
+    return float4(color * alpha, alpha);
 }

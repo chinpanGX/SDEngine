@@ -1088,13 +1088,25 @@ namespace SDEngine
             return RenderToon(device, request, "test_toon_full_body.scene");
         }
 
+        // Toon の透明（FR-TOON-03）。Tests/Data/Toon/toon_alpha.vrm（Tools/Make-ToonTestVrm.ps1 で作る）の
+        // OPAQUE、MASK、BLEND、 BLEND + ZWrite の四角形を並べる。
+        Result<TestSceneImage> RenderToonAlpha(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_toon_alpha.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Toon"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 14> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 15> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
@@ -1106,6 +1118,7 @@ namespace SDEngine
                                                             {"test_render_graph", &RenderRenderGraph},
                                                             {"test_clustered_lights", &RenderClusteredLights},
                                                             {"test_shadows", &RenderShadows},
+                                                            {"test_toon_alpha", &RenderToonAlpha},
                                                             {"test_toon_upper_body", &RenderToonUpperBody},
                                                             {"test_toon_full_body", &RenderToonFullBody}}};
     }

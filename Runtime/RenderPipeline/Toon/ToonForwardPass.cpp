@@ -23,9 +23,11 @@ namespace SDEngine::RenderPipeline
         graph.AddPass(
             "ToonForward",
             [depth, pass_data](RenderGraph::RenderGraphBuilder& builder) {
-                // Scene Color は Deferred Lighting が作ったものに、重ねて描く。深度に書く。描画先の DSV
-                // （書き込みの状態）で結ぶ。
+                // Scene Color は Deferred Lighting が作ったものに、重ねて描く。Motion Vectors は GBuffer が
+                // 作ったものに、MToon の分を書く（消さない）。深度は Depth Prepass の値と EQUAL で比べ、書かない。
+                // 描画先の DSV（書き込みの状態）で結ぶ。
                 builder.Write(pass_data->scene_color);
+                builder.Write(pass_data->targets.motion_vectors);
                 builder.Write(depth, RenderGraph::Access::DepthWrite);
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
@@ -37,6 +39,7 @@ namespace SDEngine::RenderPipeline
                 Rhi::CommandList& commands = context.GetCommandList();
                 Rhi::Texture& scene_color = context.GetTexture(d.scene_color);
                 Rhi::Texture& depth_texture = context.GetTexture(d.targets.depth);
+                std::array<Rhi::Texture*, 2> targets = {&scene_color, &context.GetTexture(d.targets.motion_vectors)};
                 commands.SetDescriptorHeaps(*d.heap);
                 commands.SetViewportAndScissor(d.width, d.height);
                 const Rhi::GraphicsPipelineState* current = nullptr;
@@ -45,7 +48,7 @@ namespace SDEngine::RenderPipeline
                     const Rhi::GraphicsPipelineState* wanted = d.toon[item.double_sided ? 1 : 0].get();
                     if (wanted != current)
                     {
-                        commands.SetPipeline(*d.root, *wanted, scene_color, depth_texture);
+                        commands.SetPipeline(*d.root, *wanted, std::span<Rhi::Texture* const>(targets), depth_texture);
                         current = wanted;
                     }
                     const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {

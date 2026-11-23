@@ -37,6 +37,11 @@ namespace SDEngine::RenderPipeline
         float rim_lighting_mix = 1.0f;
         float alpha_cutoff = 0.5f;
         bool alpha_mask = false;
+        // BLEND（Transparent のパスで描く）。transparent_with_z_write は深度を書くか、render_queue_offset は
+        // 透明の並べ替えの第 1 の鍵（FR-TOON-03）。
+        bool blend = false;
+        bool transparent_with_z_write = false;
+        int32_t render_queue_offset = 0;
         bool double_sided = false;
         MToonTextureGpu base_texture;
         MToonTextureGpu shade_multiply_texture;

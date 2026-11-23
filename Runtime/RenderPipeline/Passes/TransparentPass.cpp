@@ -20,6 +20,11 @@ namespace SDEngine::RenderPipeline
     {
         // std::sort は確保しない。order を二番目の鍵にして、同じ距離の並びを決める。
         std::sort(items.begin(), items.end(), [](const TransparentDrawItem& a, const TransparentDrawItem& b) {
+            // 第 1 の鍵は renderQueueOffsetNumber（小さいほど先）。次に距離。
+            if (a.queue_offset != b.queue_offset)
+            {
+                return a.queue_offset < b.queue_offset;
+            }
             if (a.sort_distance != b.sort_distance)
             {
                 return a.sort_distance > b.sort_distance;
@@ -54,7 +59,10 @@ namespace SDEngine::RenderPipeline
                 const Rhi::GraphicsPipelineState* current = nullptr;
                 for (const TransparentDrawItem& item : d.transparent_draws)
                 {
-                    const Rhi::GraphicsPipelineState* wanted = d.transparent[item.draw.double_sided ? 1 : 0].get();
+                    const int double_sided = item.draw.double_sided ? 1 : 0;
+                    const Rhi::GraphicsPipelineState* wanted =
+                        item.toon ? d.toon_transparent[double_sided][item.depth_write ? 1 : 0].get()
+                                  : d.transparent[double_sided].get();
                     if (wanted != current)
                     {
                         commands.SetPipeline(*d.root, *wanted, scene_color, depth_texture);

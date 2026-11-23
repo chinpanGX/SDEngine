@@ -117,6 +117,8 @@
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
     <ClCompile Include="RenderPipeline\MToonShadingTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonAlphaStateTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonStencilTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />

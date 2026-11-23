@@ -10,7 +10,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // MToon の物体 1 回の描画の定数（576 バイト）。MToon.hlsl の TOON_* と同じ並び。リングでは、通常の
+    // MToon の物体 1 回の描画の定数（624 バイト）。MToon.hlsl の TOON_* と同じ並び。リングでは、通常の
     // ObjectConstants（176 バイト）MTOON_OBJECT_SLOTS 個分の場所を使う。
     struct MToonTextureConstants
     {
@@ -43,9 +43,12 @@ namespace SDEngine::RenderPipeline
         Float4 ambient[9];      // xyz SH9 の係数（ToonAmbient）
         // base、shade_multiply、shading_shift、emissive、matcap、rim_multiply、normal の順。
         MToonTextureConstants textures[7];
+        // 前のフレームのワールド行列（モーションベクトル用。Toon Forward が書く）。
+        Float4 previous_world_column0;
+        Float4 previous_world_column1;
+        Float4 previous_world_column2;
     };
-    static_assert(sizeof(MToonObjectConstants) == 576);
-    // リングで使う ObjectConstants の個数（切り上げ）。
+    static_assert(sizeof(MToonObjectConstants) == 624); // リングで使う ObjectConstants の個数（切り上げ）。
     inline constexpr uint32_t MTOON_OBJECT_SLOTS =
         static_cast<uint32_t>((sizeof(MToonObjectConstants) + sizeof(ObjectConstants) - 1) / sizeof(ObjectConstants));
     static_assert(offsetof(MToonObjectConstants, normal) == 160);
@@ -56,15 +59,19 @@ namespace SDEngine::RenderPipeline
     static_assert(offsetof(MToonObjectConstants, params) == 128);
     static_assert(offsetof(MToonObjectConstants, alpha_mask) == 144);
     static_assert(offsetof(MToonObjectConstants, textures) == 352);
+    static_assert(offsetof(MToonObjectConstants, previous_world_column0) == 576);
 
     // マテリアルと、ワールド行列と露出から、物体の定数を作る。
     [[nodiscard]] inline MToonObjectConstants MakeMToonObjectConstants(const MToonMaterialGpu& m,
-                                                                       const Matrix4x4& world, float exposure,
+                                                                       const Matrix4x4& world,
+                                                                       const Matrix4x4& previous_world, float exposure,
                                                                        const MToonLight& light,
                                                                        const MToonSh9& ambient) noexcept
     {
         MToonObjectConstants c = {};
         StoreAffineColumns(world, c.world_column0, c.world_column1, c.world_column2);
+        StoreAffineColumns(previous_world, c.previous_world_column0, c.previous_world_column1,
+                           c.previous_world_column2);
         c.base_color = m.base_color;
         c.shade = {m.shade_color.x, m.shade_color.y, m.shade_color.z, m.shading_shift};
         c.emission = {m.emission.x, m.emission.y, m.emission.z, m.shading_toony};

@@ -22,6 +22,7 @@
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
+#include "RenderPipeline/Toon/ToonAlpha.h"
 #include "RenderPipeline/Toon/ToonAmbient.h"
 #include "RenderPipeline/Toon/ToonLightInput.h"
 #include "RenderPipeline/LitMaterial.h"
@@ -34,7 +35,7 @@
 #include "RenderPipeline/Passes/TonemapPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
-#include "RenderPipeline/Toon/ToonForwardPass.h"
+#include "RenderPipeline/Toon/ToonRenderFeature.h"
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
@@ -139,13 +140,15 @@ namespace SDEngine::RenderPipeline
         const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
         const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
         const auto toon = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS");
+        const auto toon_prepass = CompilePair(compiler, *directory, "MToonDepth.hlsl", "MToonVS", "PSDepth");
+        const auto toon_transparent = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS", "PSMainTransparent");
         const auto shadow_caster = CompilePair(compiler, *directory, "ShadowCaster.hlsl");
         const auto debug_view = CompilePair(compiler, *directory, "DebugView.hlsl");
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
-        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !toon || !shadow_caster || !debug_view ||
-            !debug_present || !background_fill || !wireframe)
+        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !toon || !toon_prepass ||
+            !toon_transparent || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe)
         {
             return std::unexpected(E_FAIL);
         }
@@ -161,6 +164,8 @@ namespace SDEngine::RenderPipeline
             Rhi::GraphicsPipelineOptions prepass_options;
             prepass_options.depth_format = DEPTH_FORMAT;
             prepass_options.double_sided = double_sided != 0;
+            // Lit は参照値 0 を書く（MToon の印 1 の前に Lit が来たら、印を消す）。
+            prepass_options.stencil = Rhi::StencilMode::WriteReference;
             auto prepass_pso =
                 Report(Rhi::GraphicsPipelineState::Create(device, *data.root, prepass->vertex, prepass->pixel,
                                                           std::span<const Rhi::Format>(), prepass_options),
@@ -204,19 +209,55 @@ namespace SDEngine::RenderPipeline
             }
             data.transparent[double_sided] = std::move(*transparent_pso);
 
-            // MToon: 不透明として深度に書く（Forward+）。
+            // MToon の Depth Prepass（OPAQUE と MASK）。深度を書き、ステンシルに 1 を書く。
+            Rhi::GraphicsPipelineOptions toon_prepass_options;
+            toon_prepass_options.depth_format = DEPTH_FORMAT;
+            toon_prepass_options.double_sided = double_sided != 0;
+            toon_prepass_options.stencil = Rhi::StencilMode::WriteReference;
+            auto toon_prepass_pso =
+                Report(Rhi::GraphicsPipelineState::Create(device, *data.root, toon_prepass->vertex, toon_prepass->pixel,
+                                                          std::span<const Rhi::Format>(), toon_prepass_options),
+                       "MToon の Depth Prepass の PSO を作れない");
+            if (!toon_prepass_pso)
+            {
+                return std::unexpected(toon_prepass_pso.error());
+            }
+            data.toon_prepass[double_sided] = std::move(*toon_prepass_pso);
+
+            // MToon の Toon Forward（パス 9）: 深度は EQUAL で書かない。Scene Color と Motion Vectors に書く。
             Rhi::GraphicsPipelineOptions toon_options;
             toon_options.depth_format = DEPTH_FORMAT;
-            toon_options.depth_write = true;
+            toon_options.depth_compare = Rhi::DepthCompare::Equal;
+            toon_options.depth_write = false;
             toon_options.double_sided = double_sided != 0;
+            const std::array<Rhi::Format, 2> toon_formats = {SCENE_COLOR_FORMAT, MOTION_VECTORS_FORMAT};
             auto toon_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, toon->vertex, toon->pixel,
-                                                                      SCENE_COLOR_FORMAT, toon_options),
+                                                                      toon_formats, toon_options),
                                    "MToon の PSO を作れない");
             if (!toon_pso)
             {
                 return std::unexpected(toon_pso.error());
             }
             data.toon[double_sided] = std::move(*toon_pso);
+
+            // MToon の BLEND（パス 13）。Premultiplied Alpha。transparentWithZWrite で深度を書く PSO を選ぶ。
+            for (int z_write = 0; z_write < 2; ++z_write)
+            {
+                Rhi::GraphicsPipelineOptions toon_blend_options;
+                toon_blend_options.depth_format = DEPTH_FORMAT;
+                toon_blend_options.depth_write = z_write != 0;
+                toon_blend_options.double_sided = double_sided != 0;
+                toon_blend_options.premultiplied_alpha = true;
+                auto toon_blend_pso = Report(
+                    Rhi::GraphicsPipelineState::Create(device, *data.root, toon_transparent->vertex,
+                                                       toon_transparent->pixel, SCENE_COLOR_FORMAT, toon_blend_options),
+                    "MToon の Transparent の PSO を作れない");
+                if (!toon_blend_pso)
+                {
+                    return std::unexpected(toon_blend_pso.error());
+                }
+                data.toon_transparent[double_sided][z_write] = std::move(*toon_blend_pso);
+            }
         }
 
         // 影の深度（D32_FLOAT）。Depth Bias は PSO のラスタライザの深度バイアスで掛ける（Normal Bias は
@@ -521,17 +562,42 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const MToonMaterialGpu& toon_material = toon_model.mtoon_materials[toon_index];
-            const MToonObjectConstants toon_object =
-                MakeMToonObjectConstants(toon_material, item.world, d.exposure, toon_light, ambient);
+            const MToonObjectConstants toon_object = MakeMToonObjectConstants(
+                toon_material, item.world, item.previous_world, d.exposure, toon_light, ambient);
             const uint64_t toon_offset = sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
             Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
             std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
             object_count += MTOON_OBJECT_SLOTS;
-            d.toon_draws.push_back({.vertex_index = primitive.vertices->GetSrvIndex(),
-                                    .index_index = primitive.indices->GetSrvIndex(),
-                                    .index_count = primitive.index_count,
-                                    .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
-                                    .double_sided = toon_material.double_sided});
+            const DeferredDrawItem toon_draw = {.vertex_index = primitive.vertices->GetSrvIndex(),
+                                                .index_index = primitive.indices->GetSrvIndex(),
+                                                .index_count = primitive.index_count,
+                                                .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
+                                                .double_sided = toon_material.double_sided};
+            const Asset::AlphaMode alpha_mode = toon_material.blend        ? Asset::AlphaMode::Blend
+                                                : toon_material.alpha_mask ? Asset::AlphaMode::Mask
+                                                                           : Asset::AlphaMode::Opaque;
+            const ToonAlphaState alpha_state =
+                ResolveToonAlphaState({.alpha_mode = alpha_mode,
+                                       .alpha_cutoff = toon_material.alpha_cutoff,
+                                       .transparent_with_z_write = toon_material.transparent_with_z_write,
+                                       .render_queue_offset_number = toon_material.render_queue_offset});
+            if (alpha_state.pass == ToonPass::Transparent)
+            {
+                // BLEND は Depth Prepass に入れず、Transparent のパスで、renderQueueOffsetNumber、距離の順に描く。
+                const float dx = item.world.m[3][0] - view.camera->position.x;
+                const float dy = item.world.m[3][1] - view.camera->position.y;
+                const float dz = item.world.m[3][2] - view.camera->position.z;
+                d.transparent_draws.push_back({.draw = toon_draw,
+                                               .sort_distance = std::sqrt(dx * dx + dy * dy + dz * dz),
+                                               .order = static_cast<uint32_t>(d.transparent_draws.size()),
+                                               .queue_offset = alpha_state.queue_offset,
+                                               .toon = true,
+                                               .depth_write = alpha_state.depth_write});
+            }
+            else
+            {
+                d.toon_draws.push_back(toon_draw);
+            }
         }
         SortTransparentBackToFront(d.transparent_draws);
 
@@ -730,10 +796,7 @@ namespace SDEngine::RenderPipeline
             AddShadowMapPass(graph, d);
             AddClusteredLightCullingPass(graph, d);
             AddDeferredLightingPass(graph, d);
-            if (!d.toon_draws.empty())
-            {
-                AddToonForwardPass(graph, depth, d);
-            }
+            ToonRenderFeature::AddPasses(graph, depth, d);
             if (!d.transparent_draws.empty())
             {
                 AddTransparentPass(graph, depth, d);

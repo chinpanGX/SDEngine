@@ -41,6 +41,9 @@ namespace SDEngine::RenderPipeline
         gpu.rim_lighting_mix = desc.rim_lighting_mix_factor;
         gpu.alpha_cutoff = desc.alpha_cutoff;
         gpu.alpha_mask = desc.alpha_mode == Asset::AlphaMode::Mask;
+        gpu.blend = desc.alpha_mode == Asset::AlphaMode::Blend;
+        gpu.transparent_with_z_write = desc.transparent_with_z_write;
+        gpu.render_queue_offset = desc.render_queue_offset_number;
         gpu.double_sided = desc.double_sided;
         gpu.base_texture = MakeTexture(desc.base_color_texture, texture_to_bindless, white_texture);
         gpu.shade_multiply_texture = MakeTexture(desc.shade_multiply_texture, texture_to_bindless, white_texture);
