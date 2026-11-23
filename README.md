@@ -2,6 +2,8 @@
 
 DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Editor/`）で作るゲームエンジン。文書は [docs/README.md](docs/README.md) から読む。
 
+ゲーム制作を始める方は、[エディタ利用ガイド](docs/エディタ利用ガイド.md) を参照してください。初回の準備、普段の起動、最初のシーンを保存するまでの操作をまとめています。
+
 ## ライセンス
 
 ソースコード（`Runtime/`、`Editor/`、`Tests/`、`Tools/` のスクリプト、`docs/`）は、[MIT License](LICENSE)。
