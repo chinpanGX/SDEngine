@@ -166,6 +166,8 @@ CLAUDE.local.md
 # ===== Obsidian（docs を wiki として開く）=====
 # 見た目やタブなどの設定は個人ごとに変わるので、フォルダごと除外する
 docs/.obsidian/
+# 画像の確認のページ（docs/tools/Update-ImageReview.ps1 の生成物）
+docs/reviews/
 
 # ===== ルール（実体は docs/rules/。.claude/rules はそこへのジャンクション）=====
 # git がジャンクション越しに二重に追跡しないよう、ジャンクションを無視する。作成は install.ps1 -Item rules-link

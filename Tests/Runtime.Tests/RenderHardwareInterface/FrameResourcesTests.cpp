@@ -36,8 +36,8 @@ namespace
                                                 0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
     constexpr uint32_t FRAME_COUNT = 1000;
     constexpr uint32_t MEASURED_FRAME = 100;
-    // 暫定値（案）。最後の人の確認で決める（実装で確定すること）。
-    constexpr uint64_t PRIVATE_BYTES_GROWTH_LIMIT = 1024 * 1024;
+    // 上限は 8 MB（D-ENG-71）。
+    constexpr uint64_t PRIVATE_BYTES_GROWTH_LIMIT = 8 * 1024 * 1024;
 
     // フレーム 100 と 1000 の、D3D12MA の統計とプライベートバイト数を比べる（FR-RHI-03 の受け入れ条件 2、3）。
     void RunFrames(uint32_t frames_in_flight)

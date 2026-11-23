@@ -12,7 +12,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[10_RHI](../../仕様
 
 1. Debug Layer のエラーが 0。
 2. 1000 フレーム連続で動かし、フレーム 100 とフレーム 1000 で、D3D12MA の確保バイト数と確保数が完全一致する（L2。決定的な値）。
-3. プロセスのプライベートバイト数の増加（フレーム 100 → 1000）は、暫定値（案）1 MB 以下で進め、測った値を記録し、最後の人の確認で決める（[実装で確定すること](../../仕様書/実装で確定すること.md)）。
+3. プロセスのプライベートバイト数の増加（フレーム 100 → 1000）が 8 MB 以下（D-ENG-71。測った値は[実装で確定すること](../../仕様書/実装で確定すること.md)）。
 
 ### 作るファイルとクラス
 
@@ -85,7 +85,7 @@ TEST_CASE("1000 frames keep D3D12MA statistics identical between frame 100 and f
 
     const uint64_t growth = SDEngine::GetPrivateBytes() - private_bytes_at_100;  // 減ったときの扱いは実装で確かめる
     MESSAGE("private bytes growth (frame 100 -> 1000): " << growth);  // 測った値を記録する
-    CHECK(growth <= 1024 * 1024);  // 暫定値（案）1 MB
+    CHECK(growth <= 8 * 1024 * 1024);  // D-ENG-71: 8 MB
     CHECK((*device)->GetDebugMessageCount() == 0);
 }
 
@@ -103,7 +103,7 @@ TEST_CASE("FrameResources runs 1000 frames with 3 frames in flight as well")
 |---|---|---|
 | 1. Debug Layer のエラー 0 | テストの `GetDebugMessageCount() == 0`。`RunTests.bat` の Runtime.exe の起動 | `Build/test-results.txt`、`Build/test-log.txt` |
 | 2. D3D12MA の統計の完全一致 | `FrameResourcesTests`（GPU で 1000 フレーム回す。ウィンドウを使わない。L2 の決定的な値なので doctest の GPU のテストで判定する。D-TST-11） | doctest の結果（`Build/test-log.txt`） |
-| 3. プライベートバイト数の増加 | 同じテストの `MESSAGE` の行と、1 MB 以下の判定 | `Build/test-log.txt` の「private bytes growth」の行と、[実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足した値（手順 6） |
+| 3. プライベートバイト数の増加 | 同じテストの `MESSAGE` の行と、8 MB 以下の判定 | `Build/test-log.txt` の「private bytes growth」の行と、[実装で確定すること](../../仕様書/実装で確定すること.md) の「メモリの増加（1000 フレーム）」の行に書き足した値（手順 6） |
 | フレーム数 2 と 3、範囲の外 | `FrameResourcesTests` の「3 frames in flight」と子プロセスのテスト | doctest の結果 |
 | リングの計算 | `RingAllocatorTests` | doctest の結果 |
 | （規約）自分のコードの警告 0 | `RunTests.bat` の「L0 C++ compiler warnings」 | `Build/test-results.txt` |
@@ -113,7 +113,7 @@ TEST_CASE("FrameResources runs 1000 frames with 3 frames in flight as well")
 ### 実装で確かめること
 
 - D3D12MA の「確保バイト数と確保数」に、`D3D12MA::TotalStatistics` のどの値を使うか（`Total.Stats` の `AllocationBytes` と `AllocationCount` の案で進める）。
-- プライベートバイト数が、Debug Layer やドライバの事情で、フレーム 100 → 1000 のあいだに揺れるか。揺れが 1 MB を超えたら、暫定値を変えずに記録して報告する（[development-rules](../../development-rules.md) §2.2）。
+- プライベートバイト数が、Debug Layer やドライバの事情で、フレーム 100 → 1000 のあいだに揺れるか。揺れが 8 MB（D-ENG-71）を超えたら、上限を変えずに記録して報告する（[development-rules](../../development-rules.md) §2.2）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
