@@ -136,17 +136,22 @@ public partial class MainWindow : Window
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog);
         // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
+        RuntimeRequiredGuard? runtimeGuard = null;
+        RuntimeQueryService? modelQueries = null;
+        Func<string, string?>? pathOfGuid = null;
         if (database is not null)
         {
-            var runtimeGuard = new RuntimeRequiredGuard(connection);
+            runtimeGuard = new RuntimeRequiredGuard(connection);
             runtimeGuard.NoticeRaised += WriteWarning;
+            modelQueries = new RuntimeQueryService(connection.Channel);
+            pathOfGuid = guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
             new ModelDropPlacer(
                 Scene,
                 Selection,
                 UndoStack,
                 schema,
-                new RuntimeQueryService(connection.Channel),
-                guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null,
+                modelQueries,
+                pathOfGuid,
                 database.GetSubAssets,
                 runtimeGuard.TryRequire,
                 WriteWarning).Attach(_events);
@@ -178,6 +183,18 @@ public partial class MainWindow : Window
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
+        // Project から Hierarchy へのモデルのドロップ（FR-PRJ-02）: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする（U-12）。
+        if (database is not null && runtimeGuard is not null && modelQueries is not null && pathOfGuid is not null)
+        {
+            _hierarchy.ModelDrop = new HierarchyDropHandler(
+                Scene,
+                modelQueries,
+                new ModelEntityBuilder(Scene, Selection, UndoStack, schema, database.GetSubAssets, WriteWarning),
+                pathOfGuid,
+                () => runtimeGuard.IsAvailable,
+                runtimeGuard.TryRequire,
+                WriteWarning);
+        }
         // Edit メニューの Duplicate、Delete、Rename（FR-HIE-04）は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
@@ -220,6 +237,17 @@ public partial class MainWindow : Window
             var hook = TestDockHook.Create(DockManager);
             System.Windows.Controls.DockPanel.SetDock(hook, System.Windows.Controls.Dock.Top);
             root.Children.Insert(0, hook);
+        }
+        // Project の一覧からのドロップを、マウスを使わずに起こす入口（FR-PRJ-02。UI テスト用）。
+        if (TestDropHook.IsRequested() && database is not null && Content is System.Windows.Controls.DockPanel dropRoot)
+        {
+            var dropHook = TestDropHook.Create(
+                this,
+                (assetPath, fileId, type) => database.TryGetGuid(assetPath, out var guid) && (type ?? AssetTypeResolver.Resolve(assetPath)) is { } resolved
+                    ? new AssetDragData(guid, fileId ?? AssetDragData.MainAssetFileId, resolved)
+                    : null);
+            System.Windows.Controls.DockPanel.SetDock(dropHook, System.Windows.Controls.Dock.Top);
+            dropRoot.Children.Insert(0, dropHook);
         }
 
         // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ。FR-EDT-09。ほかのショートカットは FR-EDT-07）。

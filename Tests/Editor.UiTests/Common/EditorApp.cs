@@ -109,6 +109,40 @@ public sealed class EditorApp : IDisposable
         return LaunchWithArguments(["--settings-dir", settingsDir, "--runtime-arg", "--debug-layer", "--test-dock-hook"]);
     }
 
+    /// <summary>
+    /// <see cref="LaunchWithGpuRuntimeAndScene"/> に、Project の一覧からのドロップの入口（<c>--test-drop-hook</c>）を付ける。マウスを使わずに、
+    /// Hierarchy と Inspector へのドロップを起こすため（FR-PRJ-02）。
+    /// </summary>
+    public static EditorApp LaunchWithGpuRuntimeAndDropHook(string testScene, string? select = null)
+    {
+        var settings = TempFolder.Create();
+        try
+        {
+            var scenePath = Path.IsPathRooted(testScene) ? testScene : Path.Combine(BuildOutput.RepositoryRoot, testScene);
+            string[] arguments = ["--settings-dir", settings.Path, "--test-scene", scenePath, "--runtime-arg", "--debug-layer", "--test-drop-hook"];
+            var app = LaunchWithArguments(select is null ? arguments : [.. arguments, "--select", select]);
+            app._ownedSettings = settings;
+            return app;
+        }
+        catch
+        {
+            TryDelete(settings);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// ドロップの入口へ「落とし先の自動化ID アセットのパス [fileID 種類]」を書く。<c>--test-drop-hook</c> で起動したときだけ使える。
+    /// 返すのは、ドロップが返した効果（<c>None</c> は落とせない表示）。
+    /// </summary>
+    public string DropCommand(string command)
+    {
+        var box = FindElementAnywhere("TestDropHook")?.AsTextBox() ?? throw new InvalidOperationException("ドロップの入口が無い（--test-drop-hook で起動していない）");
+        box.Text = command;
+        Thread.Sleep(300);
+        return FindElementAnywhere("TestDropHook")?.HelpText ?? "";
+    }
+
     /// <summary>ドッキングの入口へ「操作 パネルの ID」（<c>float Scene</c>、<c>dock Scene</c>）を書く。<c>--test-dock-hook</c> で起動したときだけ使える。</summary>
     public void DockCommand(string command)
     {

@@ -25,17 +25,11 @@ public sealed class ModelDropPlacer
     public static readonly TimeSpan PickTimeout = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan NodeTreeTimeout = TimeSpan.FromSeconds(30);
 
-    private static readonly string[] s_modelExtensions = [".gltf", ".glb", ".fbx"];
-
-    private readonly SceneDocument _document;
-    private readonly SelectionService _selection;
-    private readonly UndoStack _undo;
-    private readonly SchemaDocument _schema;
     private readonly RuntimeQueryService _queries;
     private readonly Func<string, string?> _pathOfGuid;
-    private readonly Func<string, IReadOnlyList<MetaSubAsset>> _subAssets;
     private readonly Func<bool> _tryRequireRuntime;
     private readonly Action<string> _warn;
+    private readonly ModelEntityBuilder _builder;
 
     /// <param name="pathOfGuid">アセットの GUID からパス（無ければ null）。</param>
     /// <param name="subAssets">パスの <c>.meta</c> のサブアセットの表。</param>
@@ -52,13 +46,9 @@ public sealed class ModelDropPlacer
         Func<bool> tryRequireRuntime,
         Action<string> warn)
     {
-        _document = document;
-        _selection = selection;
-        _undo = undo;
-        _schema = schema;
         _queries = queries;
         _pathOfGuid = pathOfGuid;
-        _subAssets = subAssets;
+        _builder = new ModelEntityBuilder(document, selection, undo, schema, subAssets, warn);
         _tryRequireRuntime = tryRequireRuntime;
         _warn = warn;
     }
@@ -86,7 +76,7 @@ public sealed class ModelDropPlacer
     public async Task<EntityId?> PlaceAsync(DropOnView drop)
     {
         var path = _pathOfGuid(drop.Guid);
-        if (path is null || !s_modelExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+        if (path is null || !ModelEntityBuilder.IsModelPath(path))
         {
             // モデルでないもの（テクスチャなど）は、Scene View では受けない。
             return null;
@@ -109,7 +99,7 @@ public sealed class ModelDropPlacer
                 return null;
             }
             var position = ViewCameraState.ReadVector3(pick.Position) ?? Vector3.Zero;
-            return Create(drop.Guid, path, tree, position);
+            return _builder.Create(drop.Guid, path, tree, null, position);
         }
         catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
         {
@@ -117,129 +107,5 @@ public sealed class ModelDropPlacer
             _warn($"モデルを置けなかった（{path}）: {exception.Message}");
             return null;
         }
-    }
-
-    private EntityId? Create(string guid, string path, QueryNodeTreeResult tree, Vector3 position)
-    {
-        var nodes = (tree.Nodes as JsonArray ?? []).OfType<JsonObject>().ToList();
-        if (nodes.Count == 0)
-        {
-            _warn($"モデルを置けない（{path}）: ノードが無い");
-            return null;
-        }
-        var subs = _subAssets(path);
-        var meshes = (tree.Meshes as JsonArray ?? []).OfType<JsonObject>().ToList();
-        var materials = (tree.Materials as JsonArray ?? []).OfType<JsonObject>().ToList();
-
-        var ids = nodes.Select(_ => EntityId.NewId()).ToList();
-        var children = nodes.Select(_ => new List<int>()).ToList();
-        var roots = new List<int>();
-        for (var i = 0; i < nodes.Count; i++)
-        {
-            var parent = (int?)nodes[i]["parent"] ?? -1;
-            if (parent >= 0 && parent < nodes.Count && parent != i)
-            {
-                children[parent].Add(i);
-            }
-            else
-            {
-                roots.Add(i);
-            }
-        }
-
-        var commands = new List<IUndoableCommand>();
-        var name = Path.GetFileNameWithoutExtension(path);
-        EntityId? container = null;
-        EntityId rootId;
-        if (roots.Count == 1)
-        {
-            rootId = ids[roots[0]];
-        }
-        else
-        {
-            container = EntityId.NewId();
-            rootId = container.Value;
-            var components = Basic(name);
-            new TransformView(components[1]).LocalPosition = position;
-            commands.Add(new CreateEntityCommand(_document, rootId, null, name, components));
-        }
-
-        void Visit(int index, EntityId? parent)
-        {
-            var node = nodes[index];
-            var nodeName = (string?)node["name"] is { Length: > 0 } text ? text : name;
-            var components = Basic(nodeName);
-            var transform = new TransformView(components[1]);
-            transform.LocalPosition = parent is null && container is null
-                ? position
-                : ViewCameraState.ReadVector3(node["translation"]) ?? Vector3.Zero;
-            transform.LocalRotation = ViewCameraState.ReadQuaternion(node["rotation"]) ?? Quaternion.Identity;
-            transform.LocalScale = ViewCameraState.ReadVector3(node["scale"]) ?? Vector3.One;
-            AddMesh(components, guid, node, meshes, materials, subs);
-            commands.Add(new CreateEntityCommand(_document, ids[index], parent ?? container, nodeName, components));
-            foreach (var child in children[index])
-            {
-                Visit(child, ids[index]);
-            }
-        }
-
-        foreach (var root in roots)
-        {
-            Visit(root, null);
-        }
-        _undo.Execute(new CompositeCommand("Place " + name, commands));
-        _selection.Set([rootId], rootId);
-        return rootId;
-    }
-
-    private List<ComponentData> Basic(string name)
-    {
-        var info = ComponentData.CreateDefault(_schema, EntityInfoView.TypeName);
-        new EntityInfoView(info).Name = name;
-        return [info, ComponentData.CreateDefault(_schema, TransformView.TypeName)];
-    }
-
-    private void AddMesh(
-        List<ComponentData> components, string guid, JsonObject node, List<JsonObject> meshes, List<JsonObject> materials, IReadOnlyList<MetaSubAsset> subs)
-    {
-        var meshIndex = (int?)node["mesh"] ?? -1;
-        if (meshIndex < 0 || meshIndex >= meshes.Count)
-        {
-            return;
-        }
-        var mesh = meshes[meshIndex];
-        var meshSub = Find(subs, "Mesh", (string?)mesh["name"], meshIndex);
-        if (meshSub is null)
-        {
-            _warn($"メッシュ {(string?)mesh["name"]} が .meta のサブアセットに無い（そのノードは描かない）");
-            return;
-        }
-        var filter = ComponentData.CreateDefault(_schema, "MeshFilter");
-        filter.Set("mesh", new AssetRef(guid, meshSub.FileId).ToJson());
-        var refs = new JsonArray();
-        foreach (var materialNode in mesh["materials"] as JsonArray ?? [])
-        {
-            var materialIndex = (int?)materialNode ?? -1;
-            if (materialIndex >= 0 && materialIndex < materials.Count
-                && Find(subs, "Material", (string?)materials[materialIndex]["name"], materialIndex) is { } materialSub)
-            {
-                refs.Add(new AssetRef(guid, materialSub.FileId).ToJson());
-            }
-            else
-            {
-                refs.Add(BuiltinAssets.DefaultMaterial.ToJson());
-            }
-        }
-        var renderer = ComponentData.CreateDefault(_schema, "MeshRenderer");
-        renderer.Set("materials", refs);
-        components.Add(filter);
-        components.Add(renderer);
-    }
-
-    // 種類と名前で引く。名前が合わなければ、同じ種類の中の index 番目（.meta の並びは、ファイルの中の順番）。
-    private static MetaSubAsset? Find(IReadOnlyList<MetaSubAsset> subs, string type, string? name, int index)
-    {
-        var sameType = subs.Where(sub => sub.Type == type).ToList();
-        return sameType.FirstOrDefault(sub => sub.Name == name) ?? (index < sameType.Count ? sameType[index] : null);
     }
 }

@@ -51,6 +51,12 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     public HierarchyDrop? Drop { get; }
 
     /// <summary>
+    /// Project から落とされたモデルを作る（FR-PRJ-02）。ランタイムとアセットの GUID の表に要るので、作ったあとに、組み立てる側（MainWindow）が渡す。
+    /// 渡していないあいだ（ランタイムの無い環境、テスト）は、Project からのドロップを受けない。
+    /// </summary>
+    public HierarchyDropHandler? ModelDrop { get; set; }
+
+    /// <summary>
     /// 名前の変更、複製、削除のコマンド（FR-HIE-04）。Edit メニュー、右クリックのメニュー、ショートカット（FR-EDT-07）が同じものを呼ぶ。
     /// Undo の履歴を渡さなかったときは null。
     /// </summary>
