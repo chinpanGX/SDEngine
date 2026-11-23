@@ -35,10 +35,11 @@ namespace SDEngine::RenderPipeline
             uint32_t max_instances);
 
         // scene のメッシュから、必要な BLAS を構築し、slot のインスタンスの表と TLAS を構築するコマンドを記録する。
-        // models は scene.meshes[].model の添字で引く。半透明かは Deferred
-        // と同じく、マテリアルの参照（scene.materials） を materials で引いて決める（materials が
-        // nullptr、または引けないときは、半透明にしない）。 毎フレーム TLAS を作り直す（ALLOW_UPDATE
-        // の更新は使わない）。
+        // models は scene.meshes[].model の添字で引く。
+        // 半透明かは Deferred と同じく、マテリアルの参照（scene.materials）を materials で引いて決める
+        // （materials が nullptr、または引けないときは、半透明にしない）。
+        // 毎フレーム TLAS を作り直す（ALLOW_UPDATE の更新は使わない）。
+        // Update は 1 フレームに 1 回だけ呼ぶ（BLAS を捨てる keep_frames は Update の呼び出し回数で数える）。
         [[nodiscard]] Result<void> Update(RenderHardwareInterface::CommandList& commands, const RenderScene& scene,
                                           std::span<const GpuModel> models, MaterialCache* materials, uint32_t slot);
 
