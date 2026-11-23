@@ -22,7 +22,7 @@ public sealed class RenderGraphDebuggerTests
     private static RenderGraphViewerViewModel ViewerOf(DebuggerFixture fixture)
     {
         return Assert.IsType<RenderGraphViewerViewModel>(
-            Assert.Single(fixture.Debugger.Panels.Single(panel => panel.Name == "Render Graph").Widgets));
+            Assert.Single(fixture.Debugger.Panels.Single(panel => panel.Name == "Render Graph").Widgets.OfType<RenderGraphViewerViewModel>()));
     }
 
     [Fact]

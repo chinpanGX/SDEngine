@@ -222,6 +222,8 @@ if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRo
 rem Determinism (NFR-03): the same scene drawn twice must give identical images.
 >> "%LOG%" echo ===== L2 determinism =====
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
+rem Pass GPU timings (FR-DBG-03): test_sponza at 1080p, the first 120 frames dropped, the next 60 averaged. Not the reference GPU = SKIP with the values.
+call :l2passtimings
 >> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
@@ -295,6 +297,20 @@ exit /b 0
 set "FAILED=1"
 exit /b 0
 
+:l2passtimings
+set "PT_JSON=%BUILD%\pass_timings.json"
+if exist "%PT_JSON%" del "%PT_JSON%"
+>> "%LOG%" echo ----- L2 pass GPU timings -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --frames 180 --pass-timings "%PT_JSON%" --debug-layer >> "%LOG%" 2>&1
+set "PT_RC=%ERRORLEVEL%"
+set "PT_LINES=%BUILD%\pass_timings_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.PassTimings.ps1" -JsonPath "%PT_JSON%" -RuntimeExitCode %PT_RC% > "%PT_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%PT_LINES%" >> "%OUT%"
+type "%PT_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%PT_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
+exit /b 0
 :novs
 >> "%OUT%" echo [ERROR] Visual Studio C++ tools not found (vswhere)
 type "%OUT%"

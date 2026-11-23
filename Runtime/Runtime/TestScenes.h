@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Core/Result.h"
+#include "RenderGraph/PassTimingAverager.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -31,9 +32,33 @@ namespace SDEngine
     // その直下の Tests/Data/ を使う。
     void SetTestDataDirectory(std::filesystem::path directory);
 
-    // frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
+    // パスごとの GPU 時間を測る指定と、その結果（FR-DBG-03）。Render Graph のパスで描くテストシーンだけが測る。
+    struct PassTimingCapture
+    {
+        // 最初に捨てるフレームの数と、そのあと平均するフレームの数。
+        uint32_t discard_frames = 120;
+        uint32_t window_frames = 60;
+        // 結果。passes は、カリングされたパスを含む。
+        RenderGraph::PassTimingResult result;
+        uint32_t sample_count = 0;
+        // 描いた大きさ。
+        uint32_t width = 0;
+        uint32_t height = 0;
+    };
+
+    struct TestSceneRequest
+    {
+        uint32_t frame_count = 1;
+        // 0 は、テストシーンごとの既定の大きさ（--resolution）。
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // 無いときは測らない。
+        PassTimingCapture* pass_timings = nullptr;
+    };
+
+    // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
     using RenderTestSceneFunction = Result<TestSceneImage> (*)(RenderHardwareInterface::Device& device,
-                                                               uint32_t frame_count);
+                                                               const TestSceneRequest& request);
 
     // C++ で組み立てたテストシーンの表（D-TST-09）。シーンのファイル（FR-ECS-06、FR-EDT-09）ができたら、
     // Tests/Scenes/<名前>.scene を読む形に置き換える。

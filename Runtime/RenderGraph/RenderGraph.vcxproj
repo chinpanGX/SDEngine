@@ -44,12 +44,14 @@
     <ClCompile Include="RenderGraphPanel.cpp" />
     <ClCompile Include="RenderGraphSnapshotJson.cpp" />
     <ClCompile Include="GpuTimer.cpp" />
+    <ClCompile Include="PassTimingAverager.cpp" />
     <ClCompile Include="TransientAllocator.cpp" />
     <ClCompile Include="TransientResourcePool.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderGraph.h" />
     <ClInclude Include="MemoryPanel.h" />
     <ClInclude Include="GpuTimer.h" />
+    <ClInclude Include="PassTimingAverager.h" />
     <ClInclude Include="PassFunction.h" />
     <ClInclude Include="RenderGraphBuilder.h" />
     <ClInclude Include="RenderGraphCompiler.h" />
