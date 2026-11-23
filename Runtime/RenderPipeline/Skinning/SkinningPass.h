@@ -86,7 +86,8 @@ namespace SDEngine::RenderPipeline
         };
         struct Dispatch
         {
-            Deformed* target = nullptr;
+            uint32_t item_index = 0;
+            uint32_t primitive_index = 0;
             RenderHardwareInterface::DescriptorIndex bind_srv = 0;
             RenderHardwareInterface::DescriptorIndex skin_srv = 0;
             uint32_t bones_offset = 0;
@@ -113,7 +114,6 @@ namespace SDEngine::RenderPipeline
         std::vector<Dispatch> dispatches;
         // dispatches を作ったフレーム（同じフレームの 2 つめの View でも、変形の一覧を消さない）。
         uint64_t dispatch_frame = UINT64_MAX;
-        bool has_skinned_items = false;
         std::vector<Retired> retired;
     };
 }

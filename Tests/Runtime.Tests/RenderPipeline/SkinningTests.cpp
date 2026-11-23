@@ -204,6 +204,10 @@ TEST_CASE("skinning does not dispatch again while the bone matrices stay the sam
         }
         (*pass)->Prepare(scene, std::span<const GpuModel>(&*model, 1));
         const uint32_t count = (*pass)->GetDispatchCount();
+        // 変形する項目が無いフレームは、パスを登録しない。
+        RenderGraph::RenderGraph graph;
+        (*pass)->AddPass(graph);
+        CHECK(graph.GetPassCount() == (count == 0 ? 0u : 1u));
         REQUIRE((*frames)->EndFrame().has_value());
         return count;
     };

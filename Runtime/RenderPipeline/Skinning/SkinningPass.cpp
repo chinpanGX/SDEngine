@@ -140,8 +140,20 @@ namespace SDEngine::RenderPipeline
         if (this->dispatch_frame != this->frames->GetFrameFenceValue())
         {
             this->dispatches.clear();
-            this->has_skinned_items = false;
             this->dispatch_frame = this->frames->GetFrameFenceValue();
+            // 項目が減って余ったインスタンスの変形後のバッファは、完了待ちの解放に回す。
+            // フレームの最初の Prepare だけで縮める（dispatches は添字で持つので、同じフレームの後の View では縮めない）。
+            for (size_t index = scene.meshes.size(); index < this->instances.size(); ++index)
+            {
+                for (Deformed& old : this->instances[index].primitives)
+                {
+                    this->Retire(old);
+                }
+            }
+            if (this->instances.size() > scene.meshes.size())
+            {
+                this->instances.resize(scene.meshes.size());
+            }
         }
         // 使い終えた変形後のバッファを、GPU の完了のあとに解放する。
         const uint64_t completed = this->frames->GetCompletedFenceValue();
@@ -170,7 +182,6 @@ namespace SDEngine::RenderPipeline
             {
                 continue;
             }
-            this->has_skinned_items = true;
             Check(item.bone_first + item.bone_count <= scene.bone_matrices.size(), "骨の行列の範囲が表の外");
             const GpuMesh& mesh = models[item.model].meshes[item.mesh];
             if (instance.model != item.model || instance.mesh != item.mesh ||
@@ -240,7 +251,8 @@ namespace SDEngine::RenderPipeline
                     deformed.state = Rhi::ResourceState::Common;
                 }
                 Dispatch dispatch;
-                dispatch.target = &deformed;
+                dispatch.item_index = item_index;
+                dispatch.primitive_index = static_cast<uint32_t>(primitive);
                 dispatch.bind_srv = source.vertices->GetSrvIndex();
                 dispatch.skin_srv = source.skin->GetSrvIndex();
                 dispatch.bones_offset = static_cast<uint32_t>(allocation->offset + written);
@@ -253,8 +265,8 @@ namespace SDEngine::RenderPipeline
 
     void SkinningPass::AddPass(RenderGraph::RenderGraph& graph)
     {
-        // 骨が動かないフレームも、スキンのある間は登録する（パスの組が変わると、パスの時間の平均が 0 になる）。
-        if (!this->has_skinned_items)
+        // 変形する項目が無いフレーム（骨が動かないフレームを含む）は、パスを登録しない。
+        if (this->dispatches.empty())
         {
             return;
         }
@@ -267,7 +279,7 @@ namespace SDEngine::RenderPipeline
                 commands.SetComputePipeline(*self->root, *self->pipeline);
                 for (const Dispatch& dispatch : self->dispatches)
                 {
-                    Deformed& target = *dispatch.target;
+                    Deformed& target = self->instances[dispatch.item_index].primitives[dispatch.primitive_index];
                     commands.TransitionBuffer(*target.buffer, target.state, Rhi::ResourceState::UnorderedAccess);
                     std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {};
                     values[0] = dispatch.bind_srv;
