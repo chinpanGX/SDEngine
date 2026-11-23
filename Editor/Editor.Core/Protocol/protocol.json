@@ -1,5 +1,5 @@
 {
-  "protocolHash": "11082dacc71352ac",
+  "protocolHash": "19fa5e55fc8bee58",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -199,6 +199,10 @@
         {
           "name": "Manual",
           "value": 8
+        },
+        {
+          "name": "DocumentReload",
+          "value": 9
         }
       ]
     }
@@ -267,6 +271,24 @@
       ],
       "kind": "cmd",
       "type": "AddComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        }
+      ],
+      "kind": "evt",
+      "type": "AssetReloaded"
     },
     {
       "fields": [

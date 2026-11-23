@@ -1,5 +1,5 @@
 {
-  "schemaHash": "047187c3bcd585f0",
+  "schemaHash": "fc76c18aea620491",
   "builtinAssets": {
     "assets": [
       {
@@ -649,6 +649,10 @@
         {
           "name": "Manual",
           "value": 8
+        },
+        {
+          "name": "DocumentReload",
+          "value": 9
         }
       ]
     },

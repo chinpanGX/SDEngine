@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "11082dacc71352ac";
+    public const string ProtocolHash = "19fa5e55fc8bee58";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -95,6 +95,7 @@ public enum SyncReason
     SceneOpen = 6,
     SchemaReload = 7,
     Manual = 8,
+    DocumentReload = 9,
 }
 
 public sealed record BatchItem
@@ -189,6 +190,18 @@ public sealed record AddComponent
 
     [JsonPropertyName("data")]
     public JsonNode? Data { get; init; }
+}
+
+public sealed record AssetReloaded
+{
+    public const string MessageType = "AssetReloaded";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; init; } = "";
 }
 
 public sealed record Batch

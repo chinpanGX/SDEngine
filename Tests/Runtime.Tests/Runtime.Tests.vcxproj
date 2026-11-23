@@ -79,6 +79,7 @@
     <ClCompile Include="Asset\BuiltinPrimitivesTests.cpp" />
     <ClCompile Include="Asset\MeshCompareTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
+    <ClCompile Include="Asset\TextureReloaderTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\AliasingSavingsTests.cpp" />
@@ -100,6 +101,7 @@
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />

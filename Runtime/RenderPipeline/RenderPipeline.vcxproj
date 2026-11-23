@@ -69,7 +69,9 @@
     <ClInclude Include="Camera.h" />
     <ClInclude Include="ModelUploader.h" />
     <ClInclude Include="SimpleMeshRenderer.h" />
+    <ClCompile Include="GuidTextureTable.cpp" />
     <ClCompile Include="TextureUploader.cpp" />
+    <ClInclude Include="GuidTextureTable.h" />
     <ClInclude Include="TextureUploader.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderPipeline.h" />

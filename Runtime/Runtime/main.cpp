@@ -20,6 +20,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/TextureReloader.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
@@ -59,6 +60,7 @@
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
 #include "Scene/PlayController.h"
 #include "Scene/EntityInfo.h"
@@ -670,11 +672,36 @@ namespace
             SDEngine::LogError(std::format("描画用の PSO を作れない: {}", DescribeHresult(pipeline.error())));
             return 1;
         }
-        auto hot_reload = SDEngine::RenderPipeline::ShaderHotReload::Create(pipeline_cache, *directory);
+        // 差し替えが終わったことをログに書く。エディタにつながっていれば Console
+        // に届くので、接続中も再コンパイルが動くことを、 統合テストがログで確かめる（FR-PRJ-03）。シェーダは GUID
+        // を持たないので、AssetReloaded では知らせない。
+        auto hot_reload = SDEngine::RenderPipeline::ShaderHotReload::Create(
+            pipeline_cache, *directory, {.on_replaced = [](SDEngine::RenderHardwareInterface::PipelineHandle) {
+                SDEngine::LogInfo("[ShaderHotReload] シェーダを再コンパイルして PSO を差し替えた");
+            }});
         if (!hot_reload)
         {
             SDEngine::LogError(std::format("シェーダの監視を始められない: {}", DescribeHresult(hot_reload.error())));
             return 1;
+        }
+
+        // Assets/ のテクスチャの監視と、GUID で引く GPU のテクスチャの表（FR-PRJ-03）。.meta の追加、削除、移動も
+        // この監視で GUID の表に反映する。frames、heap、device より先に壊れるよう、これらのあとに宣言する。
+        SDEngine::RenderPipeline::TextureUploader asset_textures(**device, **heap, **frames);
+        SDEngine::RenderPipeline::GuidTextureTable guid_textures(asset_textures);
+        std::unique_ptr<SDEngine::Asset::TextureReloader> texture_reloader;
+        if (project_directory)
+        {
+            auto reloader = SDEngine::Asset::TextureReloader::Create(*project_directory, asset_registry);
+            if (reloader)
+            {
+                texture_reloader = std::move(*reloader);
+            }
+            else
+            {
+                SDEngine::LogWarning(std::format("テクスチャの監視を始められない（ホットリロードしない）: {}",
+                                                 DescribeHresult(reloader.error())));
+            }
         }
 
         // 初期化が終わった。エディタはこれを受けて、Connected にする（FR-EDT-13。全体送りができたら FR-EDT-14
@@ -875,6 +902,8 @@ namespace
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
 
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
+            // GPU の差し替えを記録したフレームのコマンドを出し終えてから、エディタに知らせる（AssetReloaded）。
+            std::vector<std::string> reloaded_guids;
             auto recorded = (*frames)->BeginFrame();
             if (recorded)
             {
@@ -884,6 +913,22 @@ namespace
                     SDEngine::LogError(
                         std::format("GPU のタイムスタンプを読めない: {}", DescribeHresult(timed.error())));
                     return 1;
+                }
+                asset_textures.Collect();
+                if (texture_reloader)
+                {
+                    for (const SDEngine::Asset::ReloadedTexture& texture : texture_reloader->Update())
+                    {
+                        const auto replaced = guid_textures.Replace(texture.guid, texture.image);
+                        if (!replaced)
+                        {
+                            SDEngine::LogError(std::format("{} を GPU に載せられない: {}", texture.path,
+                                                           DescribeHresult(replaced.error())));
+                            continue;
+                        }
+                        SDEngine::LogInfo(std::format("テクスチャを読み直した: {}", texture.path));
+                        reloaded_guids.push_back(texture.guid.ToString());
+                    }
                 }
                 commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
                 if (gltf_view)
@@ -953,6 +998,13 @@ namespace
             if (recorded)
             {
                 recorded = (*swap_chain)->Present();
+                if (recorded && editor)
+                {
+                    for (std::string& guid : reloaded_guids)
+                    {
+                        static_cast<void>(editor->SendAssetReloaded({.guid = std::move(guid), .kind = "Texture"}));
+                    }
+                }
             }
             if (!recorded)
             {
@@ -985,6 +1037,8 @@ namespace
             SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
         }
+        guid_textures.Clear();
+        asset_textures.Collect();
         if (scene_view)
         {
             scene_view->library.ReleaseAll(scene_view->uploader);

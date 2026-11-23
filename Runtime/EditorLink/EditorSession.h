@@ -132,6 +132,8 @@ namespace SDEngine::EditorLink
         // ランタイムからエディタへのイベントと応答を送る窓口。
         [[nodiscard]] Result<void, SendError> SendLogBatch(const LogBatch& message);
         [[nodiscard]] Result<void, SendError> SendStats(const Stats& message);
+        // 読み直したアセットの GPU のリソースを差し替え終えたときに送る（FR-PRJ-03）。
+        [[nodiscard]] Result<void, SendError> SendAssetReloaded(const AssetReloaded& message);
         [[nodiscard]] Result<void, SendError> SendGizmoBegin(const GizmoBegin& message);
         [[nodiscard]] Result<void, SendError> SendGizmoUpdate(const GizmoUpdate& message);
         [[nodiscard]] Result<void, SendError> SendGizmoEnd(const GizmoEnd& message);

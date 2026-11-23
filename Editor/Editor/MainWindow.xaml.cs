@@ -15,12 +15,14 @@ using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
+using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
 using SDEngine.Editor.Platform;
+using SDEngine.Editor.Project;
 using SDEngine.Editor.Registration;
 using SDEngine.Editor.Shell;
 using SDEngine.Editor.Themes;
@@ -37,6 +39,9 @@ public partial class MainWindow : Window
     private readonly HierarchyViewModel _hierarchy;
     private readonly SyncSession _sync;
     private readonly EditCommandBuilder _edits;
+    private readonly IDisposable? _assetSource;
+    private readonly AssetWatcher? _assetWatcher;
+    private readonly DocumentReloader? _documentReloader;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
@@ -116,6 +121,19 @@ public partial class MainWindow : Window
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
+        // ファイル監視とホットリロード（FR-PRJ-03）: Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
+        // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
+        new AssetReloadedHandler().Attach(_events);
+        if (repositoryRoot is not null && database is not null && Directory.Exists(Path.Combine(repositoryRoot, database.AssetsFolder)))
+        {
+            var source = new FileSystemChangeSource(Path.Combine(repositoryRoot, database.AssetsFolder), syncContext);
+            _assetSource = source;
+            _assetWatcher = new AssetWatcher(database, source);
+            profiles.FileWritten += _assetWatcher.Ledger.Record;
+            _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
+            _documentReloader = new DocumentReloader(
+                profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
+        }
         // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
         debugger.Attach(_events);
@@ -174,6 +192,9 @@ public partial class MainWindow : Window
         base.OnClosed(e);
         _inspector.Dispose();
         _hierarchy.Dispose();
+        _documentReloader?.Dispose();
+        _assetWatcher?.Dispose();
+        _assetSource?.Dispose();
         _events.Dispose();
         _edits.Dispose();
         _sync.Dispose();

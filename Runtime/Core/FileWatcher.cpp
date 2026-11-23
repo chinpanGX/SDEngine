@@ -78,6 +78,14 @@ namespace SDEngine
         return this->taken_paths;
     }
 
+    std::span<const std::string> FileWatcher::TakeRemovedPaths()
+    {
+        this->taken_removed_paths.clear();
+        const std::scoped_lock lock(this->mutex);
+        this->taken_removed_paths.swap(this->pending_removed_paths);
+        return this->taken_removed_paths;
+    }
+
     void FileWatcher::Watch(const std::stop_token& stop_token)
     {
         HANDLE watched_directory = static_cast<HANDLE>(this->directory_handle);
@@ -85,7 +93,8 @@ namespace SDEngine
         if (io_event == nullptr)
         {
             this->start_result = HRESULT_FROM_WIN32(GetLastError());
-            LogError(std::format("ファイル監視のイベントを作れない: 0x{:08X}", static_cast<unsigned>(this->start_result)));
+            LogError(
+                std::format("ファイル監視のイベントを作れない: 0x{:08X}", static_cast<unsigned>(this->start_result)));
             this->armed.count_down();
             return;
         }
@@ -144,14 +153,17 @@ namespace SDEngine
             for (;;)
             {
                 const auto* information = reinterpret_cast<const FILE_NOTIFY_INFORMATION*>(cursor);
+                const bool is_gone =
+                    information->Action == FILE_ACTION_REMOVED || information->Action == FILE_ACTION_RENAMED_OLD_NAME;
                 if (information->Action == FILE_ACTION_ADDED || information->Action == FILE_ACTION_MODIFIED ||
-                    information->Action == FILE_ACTION_RENAMED_NEW_NAME)
+                    information->Action == FILE_ACTION_RENAMED_NEW_NAME || is_gone)
                 {
                     const std::wstring_view name(information->FileName, information->FileNameLength / sizeof(WCHAR));
                     std::string path = ToUtf8((this->directory / name).native());
-                    if (std::ranges::find(this->pending_paths, path) == this->pending_paths.end())
+                    std::vector<std::string>& target = is_gone ? this->pending_removed_paths : this->pending_paths;
+                    if (std::ranges::find(target, path) == target.end())
                     {
-                        this->pending_paths.push_back(std::move(path));
+                        target.push_back(std::move(path));
                     }
                 }
                 if (information->NextEntryOffset == 0)

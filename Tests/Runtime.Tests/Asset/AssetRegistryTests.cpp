@@ -181,3 +181,30 @@ TEST_CASE("AssetRegistry finds the path from the text of a GUID and treats anyth
     CHECK_FALSE(registry.FindPath("").has_value());
     std::filesystem::remove_all(root);
 }
+
+TEST_CASE("AssetRegistry Rescan reflects an added, removed and moved meta and tells whether the table changed")
+{
+    const std::filesystem::path root = SDEngine::Tests::MakeTemporaryDirectory();
+    WriteFile(root, "Assets/A.png", "x");
+    WriteMeta(root, "Assets/A.png", GUID_A);
+    AssetRegistry registry;
+    CHECK_FALSE(registry.Rescan()); // Scan の前は何もしない
+    registry.Scan(root);
+    CHECK_FALSE(registry.Rescan()); // 何も変わっていない
+
+    WriteFile(root, "Assets/B.png", "x");
+    WriteMeta(root, "Assets/B.png", GUID_B);
+    CHECK(registry.Rescan());
+    CHECK(registry.FindPath(Guid(GUID_B)) == "Assets/B.png");
+
+    std::filesystem::create_directories(root / "Assets/Moved");
+    std::filesystem::rename(root / "Assets/A.png", root / "Assets/Moved/A.png");
+    std::filesystem::rename(root / "Assets/A.png.meta", root / "Assets/Moved/A.png.meta");
+    CHECK(registry.Rescan());
+    CHECK(registry.FindPath(Guid(GUID_A)) == "Assets/Moved/A.png");
+
+    std::filesystem::remove(root / "Assets/B.png.meta");
+    CHECK(registry.Rescan());
+    CHECK_FALSE(registry.FindPath(Guid(GUID_B)).has_value());
+    std::filesystem::remove_all(root);
+}

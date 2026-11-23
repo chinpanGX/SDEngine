@@ -74,6 +74,39 @@ public sealed class VolumeProfileStore
 
     public SchemaDocument Schema { get; }
 
+    /// <summary>開いた Profile がファイルに書かれたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う（FR-PRJ-03）。</summary>
+    public event Action<string>? FileWritten;
+
+    /// <summary>すでに開いている Profile。開いていなければ null（ファイルは読まない）。</summary>
+    public VolumeProfileDocument? FindOpen(string path)
+    {
+        return _documents.GetValueOrDefault(Normalize(path));
+    }
+
+    /// <summary>
+    /// ファイルから Profile を読み直した、新しい入れ物（置き場には足さない。外部の変更の取り込み用。FR-PRJ-03）。
+    /// パスで保存した参照は、<see cref="Find(string?, out string?)"/> と同じく GUID に直す。読めないときは null（<paramref name="error"/> に理由）。
+    /// </summary>
+    internal VolumeProfileDocument? ReadFromDisk(string path, out string? error)
+    {
+        error = null;
+        var key = Normalize(path);
+        try
+        {
+            var loaded = VolumeProfileSerializer.Load(FullPath(key), Schema);
+            if (_database is not null)
+            {
+                PathReferenceMigration.MigrateProfileReferences(loaded, _database);
+            }
+            return loaded;
+        }
+        catch (Exception exception) when (exception is VolumeProfileException or IOException or UnauthorizedAccessException)
+        {
+            error = $"読み込めない: {key}（{exception.Message}）";
+            return null;
+        }
+    }
+
     public string ProjectRoot { get; }
 
     /// <summary>パスの書き方をそろえる（前後の空白を取り、<c>\</c> を <c>/</c> にする）。</summary>
@@ -166,9 +199,20 @@ public sealed class VolumeProfileStore
         if (_documents.TryGetValue(key, out var old) && !ReferenceEquals(old, document))
         {
             _tracker?.Unregister(old);
+            old.Saved -= OnSaved;
         }
         _documents[key] = document;
+        document.Saved -= OnSaved;
+        document.Saved += OnSaved;
         _tracker?.Register(document);
+    }
+
+    private void OnSaved(object? sender, EventArgs e)
+    {
+        if (sender is VolumeProfileDocument { Path: { } path })
+        {
+            FileWritten?.Invoke(System.IO.Path.GetFullPath(path));
+        }
     }
 
     /// <summary>開いた Profile から外す（New / Clone の Undo。未保存の一覧からも外す）。</summary>
@@ -179,6 +223,7 @@ public sealed class VolumeProfileStore
         {
             _documents.Remove(key);
         }
+        document.Saved -= OnSaved;
         _tracker?.Unregister(document);
     }
 }

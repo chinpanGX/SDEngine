@@ -41,6 +41,9 @@ namespace SDEngine::Asset
 
     void AssetRegistry::Scan(const std::filesystem::path& project_root, std::string_view assets_folder)
     {
+        this->scanned_root = project_root;
+        this->scanned_assets_folder = std::string(assets_folder);
+        this->is_scanned = true;
         this->path_by_guid.clear();
         this->guid_by_path.clear();
         this->warnings.clear();
@@ -108,6 +111,20 @@ namespace SDEngine::Asset
             this->path_by_guid.emplace(meta->guid, file);
             this->guid_by_path.emplace(file, meta->guid);
         }
+    }
+
+    bool AssetRegistry::Rescan()
+    {
+        if (!this->is_scanned)
+        {
+            return false;
+        }
+        const auto before = this->path_by_guid;
+        // Scan が member を書き換えるので、引数は先に写す。
+        const std::filesystem::path root = this->scanned_root;
+        const std::string folder = this->scanned_assets_folder;
+        this->Scan(root, folder);
+        return before != this->path_by_guid;
     }
 
     std::optional<std::string_view> AssetRegistry::FindPath(const AssetGuid& guid) const

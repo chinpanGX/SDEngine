@@ -12,7 +12,7 @@ namespace SDEngine::EditorLink
     SDENGINE_ENUM(GizmoSpace, Global, Local)
     SDENGINE_ENUM(PickMode, Entity, Depth)
     SDENGINE_ENUM(SyncReason, Connect, DigestMismatch, Rejected, SeqGap, AckStall, PlayStop, SceneOpen, SchemaReload,
-                  Manual)
+                  Manual, DocumentReload)
     SDENGINE_ENUM(SyncFailCode, CountMismatch, DigestMismatch, BadEntity, BadDoc)
     SDENGINE_ENUM(RejectCode, UnknownEntity, UnknownComponent, UnknownField, BadValue, DuplicateGuid, HierarchyCycle,
                   UnknownType, EpochStale, Internal)
@@ -100,6 +100,7 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(detail))
     SDENGINE_MESSAGE(Ack, MessageKind::Event, SDENGINE_FIELD(epoch), SDENGINE_FIELD(applied), SDENGINE_FIELD(rejected),
                      SDENGINE_FIELD(frame_index))
+    SDENGINE_MESSAGE(AssetReloaded, MessageKind::Event, SDENGINE_FIELD(guid), SDENGINE_FIELD(kind))
     SDENGINE_MESSAGE(NeedResync, MessageKind::Event, SDENGINE_FIELD(epoch), SDENGINE_FIELD(reason))
     SDENGINE_MESSAGE(DigestCheck, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(seq),
                      SDENGINE_FIELD(entity_count), SDENGINE_FIELD(digest))

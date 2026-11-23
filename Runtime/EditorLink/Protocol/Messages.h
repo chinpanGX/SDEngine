@@ -481,6 +481,7 @@ namespace SDEngine::EditorLink
         SceneOpen,
         SchemaReload,
         Manual,
+        DocumentReload,
     };
 
     struct SyncBegin
@@ -579,6 +580,16 @@ namespace SDEngine::EditorLink
         int32_t applied = 0;
         std::vector<RejectedCommand> rejected;
         int32_t frame_index = 0;
+    };
+
+    // ランタイムが監視しているソースのアセット（テクスチャなど）を読み直し、GPU のリソースを差し替え終えたとき
+    // （FR-PRJ-03、D-EDT-23）。guid は 32 桁の小文字の 16 進数、kind は "Texture" などのアセットの種類。
+    struct AssetReloaded
+    {
+        static constexpr std::string_view TYPE_NAME = "AssetReloaded";
+
+        std::string guid;
+        std::string kind;
     };
 
     enum class ResyncReason : int32_t

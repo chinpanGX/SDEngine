@@ -44,6 +44,9 @@ public sealed class VolumeProfileDocument : ISavableAsset
 
     public event EventHandler? DirtyChanged;
 
+    /// <summary>ファイルに書いたあと（<see cref="Save"/>）。ファイル監視が、自分の書き込みを無視するために使う（FR-PRJ-03）。</summary>
+    public event EventHandler? Saved;
+
     /// <summary>内容が変わったとき（編集、Undo、Redo）。</summary>
     public event EventHandler? Changed;
 
@@ -68,6 +71,7 @@ public sealed class VolumeProfileDocument : ISavableAsset
         File.WriteAllText(temporary, text, new UTF8Encoding(false));
         File.Move(temporary, path, overwrite: true);
         MarkSaved();
+        Saved?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>いまの内容を、保存済みとする。</summary>
@@ -104,6 +108,22 @@ public sealed class VolumeProfileDocument : ISavableAsset
         copy.Extras.AddRange(Extras);
         copy.MarkUnsaved();
         return copy;
+    }
+
+    /// <summary>
+    /// 中身（コンポーネントと知らない項目）を、別の Profile の複製に入れ替えて、前の中身を返す（外部の変更の取り込みと、その Undo。FR-PRJ-03）。
+    /// 編集の 1 つとして数える（未保存の印が付く。ファイルと同じ内容を取り込んだときは、呼び出し側が <see cref="MarkSaved"/> する）。
+    /// </summary>
+    internal (List<VolumeComponentData> Components, List<KeyValuePair<string, YamlNode>> Extras) ReplaceContent(
+        IReadOnlyList<VolumeComponentData> components, IReadOnlyList<KeyValuePair<string, YamlNode>> extras)
+    {
+        var old = (_components.ToList(), Extras.ToList());
+        _components.Clear();
+        _components.AddRange(components.Select(component => component.Clone()));
+        Extras.Clear();
+        Extras.AddRange(extras);
+        Edited();
+        return old;
     }
 
     /// <summary>読み込み用。未保存の印を付けずに、末尾に足す。</summary>

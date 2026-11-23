@@ -43,6 +43,9 @@ public sealed class AssetDatabase
 
     public string AssetsFolder { get; }
 
+    /// <summary>このクラスが <c>.meta</c> を書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う（FR-PRJ-03）。</summary>
+    public event Action<string>? FileWritten;
+
     /// <summary>表にある、アセットの数。</summary>
     public int Count => _pathByGuid.Count;
 
@@ -183,9 +186,10 @@ public sealed class AssetDatabase
         }
     }
 
-    private static void WriteMeta(string path, MetaFile meta)
+    private void WriteMeta(string path, MetaFile meta)
     {
         File.WriteAllText(path, meta.Write(), new System.Text.UTF8Encoding(false));
+        FileWritten?.Invoke(path);
     }
 
     /// <summary>
