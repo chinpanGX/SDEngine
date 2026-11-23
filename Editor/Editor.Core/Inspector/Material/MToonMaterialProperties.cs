@@ -17,8 +17,11 @@ public sealed record MToonRowSpec(MToonRowKind Kind, string Label, string Id, st
 /// <summary>MToon の節と行の表（S-11）。行を足すのはここに 1 行足すだけ。</summary>
 public static class MToonMaterialProperties
 {
-    /// <summary>Shader の欄の名前。MToon の固定で、Lit の対応表（<see cref="MaterialInspectorRegistry"/>）には足さない（Lit の選択肢を変えないため）。</summary>
+    /// <summary>Shader の欄の名前。対応表（<see cref="MaterialInspectorRegistry"/>）にもこの名前で登録する。</summary>
     public const string ShaderName = "MToon";
+
+    /// <summary>MToon の Shader の GUID。内蔵アセットの schema にまだ無いので、Editor 側の固定値（.mat の MToon の選択用）。</summary>
+    public const string ShaderGuid = "5d3e0000000000000000000000000002";
 
     public static readonly IReadOnlyList<string> AlphaModes = ["Opaque", "Mask", "Blend"];
 
