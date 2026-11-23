@@ -79,8 +79,7 @@ public sealed class MToonMaterialInspectorViewModelTests : IDisposable
         }
         Assert.Equal("Face (Material, MToon)", view.Header);
         Assert.Equal("MToon", view.Shader.SelectedShader);
-        Assert.Equal(["Lit", "MToon"], view.Shader.Choices);
-        Assert.Equal("MToon", view.Shader.SelectedShader);
+        Assert.Equal(["MToon"], view.Shader.Choices);
         Assert.Contains("later", view.UvAnimationNote);
     }
 

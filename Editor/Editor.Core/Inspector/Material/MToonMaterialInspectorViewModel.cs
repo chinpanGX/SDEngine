@@ -97,8 +97,8 @@ public sealed class MToonShaderRowViewModel : MaterialRowViewModel
 
     public override string AutomationId => "Inspector.MToon.Shader";
 
-    /// <summary>選択肢は対応表の Shader 名。VRM 内は MToon 固定なので行を変えられない（読み取り専用）。</summary>
-    public IReadOnlyList<string> Choices { get; } = MaterialInspectorRegistry.ShaderNames;
+    /// <summary>選択肢は MToon の 1 つだけ（決めたこと 4。VRM 内は MToon 固定で、行を変えられない）。</summary>
+    public IReadOnlyList<string> Choices { get; } = [MToonMaterialProperties.ShaderName];
 
     public string SelectedShader => MToonMaterialProperties.ShaderName;
 }
