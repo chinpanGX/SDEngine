@@ -29,7 +29,7 @@
 | RenderPipeline | `Volume/VolumeManager.h/.cpp` | `VolumeManager` | `VolumeInput` の列と Default Profile から、D-VOL-03 のブレンドを行う（安定ソート、Volume Mask と Layer の絞り込み、Box / Sphere までの最短距離）。毎フレーム通るので、定常状態でヒープを確保しない（NFR-11） |
 | Scene | `Components/Volume.h/.cpp` | `SDEngine::Scene::Volume` | ECS のコンポーネント（D-VOL-05: Mode、Blend Distance、Weight、Priority、Profile、Local の形状 Box / Sphere）。Box は `center` と `size`（既定 1, 1, 1）、Sphere は `center` と `radius`（既定 0.5）をローカル空間で持つ（D-VOL-12）。Profile はパスで指す（D-VOL-11）。型情報を登録する（FR-ECS-05） |
 | Scene | 既存の Camera のコンポーネント | Volume Mask のフィールド | LayerMask。既定は全 Layer（§3.2） |
-| Runtime.exe | `Runtime/Runtime/VolumeInputBuilder.h/.cpp` | `BuildVolumeInputs()` | 毎フレーム、ECS の `Volume` と Layer とワールド行列を `VolumeInput` の列にして `VolumeManager` に渡す。FR-ECS-04 で、描画データの取り出しのシステムに移す |
+| Runtime.exe | `Runtime/Runtime/VolumeInputBuilder.h/.cpp` | `VolumeInputBuilder::Build(scene, resolve, out)` | GUID をキーに有効になった順を保持する状態付きビルダ。シーン読み込み時は作り直す。毎フレーム、ECS の `Volume` と Layer とワールド行列を `VolumeInput` の列にして `VolumeManager` に渡す。FR-ECS-04 で、描画データの取り出しのシステムに移す |
 | Runtime.Tests | `RenderPipeline/VolumeParameterTests.cpp`、`RenderPipeline/VolumeBlendTests.cpp` | doctest | 受け入れ条件の各項目。期待値は D-VOL-03 の式を手で計算した値 |
 | Runtime.Tests | `RenderPipeline/VolumeSchemaTests.cpp`、`Core/SchemaWriterTests.cpp`（FR-EDT-02 で作ったものに足す） | doctest | テストの中で登録したオーバーライドが `volumeOverrides` に出て、`components` に出ない。パラメータの `ftype`、メタ情報、`{"override", "value"}` の既定値。カテゴリの誤りと型名の重なりで止まることは、FR-ECS-05 の登録のテストと同じ方法で確かめる |
 | Editor.Tests | `Schema/SchemaDocumentTests.cs`（FR-EDT-02 で作ったものに足す） | xUnit | `volumeOverrides` が `VolumeOverrides` に読まれ、`FindComponent` では引けない。キーが無い JSON は空で読める |

@@ -18,10 +18,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーシ�
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/Sky/SunState.h/.cpp` | `SDEngine::RenderPipeline::SunState` | 太陽の向きと照度。`Update(const RenderScene&)` で前のフレームと比べ、動いたか（`HasMoved()`）を返す。環境キューブを作り直す契機にする（D-RND-06）。動いたとみなす差は「確認したいこと」の 2 |
-| RenderPipeline（変更） | `RenderPipeline/Sky/EnvironmentCube.h/.cpp`（FR-RND-05） | `EnvironmentCube` | 太陽が動き続けるときは、作り直しを数フレームに分け、1 フレームに 1 面ずつ（6 フレームで 1 周）更新する（Q-TOD-03）。1 フレームの面の数は `EnvironmentCubeSettings::faces_per_frame`（既定 1）の 1 か所に置く。作りかけの面は別のキューブに書き、6 面がそろったら入れ替えて、鏡面プリフィルタと SH9 を作り直す（作りかけの面を描画に使わない）。全面を 1 フレームで作る場合は「確認したいこと」の 3 |
+| RenderPipeline | `RenderPipeline/Sky/SunState.h/.cpp` | `SDEngine::RenderPipeline::SunState` | 太陽の向きと照度。`Update(const RenderScene&)` で前のフレームと比べ、動いたか（`HasMoved()`）を返す。環境キューブを作り直す契機にする（D-RND-06）。動いたとみなす差は決めたこと 6 |
+| RenderPipeline（変更） | `RenderPipeline/Sky/EnvironmentCube.h/.cpp`（FR-RND-05） | `EnvironmentCube` | 太陽が動き続けるときは、作り直しを数フレームに分け、1 フレームに 1 面ずつ（6 フレームで 1 周）更新する（Q-TOD-03）。1 フレームの面の数は `EnvironmentCubeSettings::faces_per_frame`（既定 1）の 1 か所に置く。作りかけの面は別のキューブに書き、6 面がそろったら入れ替えて、鏡面プリフィルタと SH9 を作り直す（作りかけの面を描画に使わない）。止まっていたあとの最初の変化と、シーンを読んだ最初のフレームは、6 面を 1 フレームで作る（決めたこと 7） |
 | RenderPipeline（変更） | 空の LUT のパス（FR-RND-05 の `AtmosphereLutPasses`） | — | 空の LUT は毎フレーム、今の太陽の向きで更新する（Q-TOD-03）。FR-RND-05 で毎フレームにしてあることを確かめる |
-| RenderPipeline（変更） | 影（FR-RND-04 の `CascadedShadowSetup`、`ShadowMapPass`） | — | CSM が `RenderScene` の太陽の向きに毎フレーム追従することを確かめる。太陽が地平線の下のときの影の扱いは「確認したいこと」の 1 に合わせる |
+| RenderPipeline（変更） | 影（FR-RND-04 の `CascadedShadowSetup`、`ShadowMapPass`） | — | CSM が `RenderScene` の太陽の向きに毎フレーム追従することを確かめる。太陽が地平線の下のときは、透過率が 0 になったライトの影を描かない（決めたこと 5） |
 | Runtime.exe（変更） | `Runtime/Runtime/RenderExtractSystem.cpp`（FR-ECS-04） | — | 空・影・環境光の太陽は、Lighting の Sun Source のライト（空なら最も明るい Directional Light。`ResolveSunLight`）。Time Of Day が回したライトがそれと同じなら、時刻に追従する（D-TOD-04）。`TimeOfDaySystem`（Simulation）のあとの Presentation の段階なので、同じフレームの向きが入る |
 | Scene | `Scene/Lighting/SunLight.h/.cpp`（変更） | `SDEngine::Scene::CheckSunSourceMismatch` | Lighting の Sun Source（`ResolveSunLight` の結果）と、使われている Time Of Day（Hierarchy の順で最初の 1 つ）の Sun Source が別のライトを指すときに、Console に警告を 1 回出す（D-TOD-04）。同じ状態が続くあいだは繰り返さない。`TimeOfDaySystem` から毎フレーム呼ぶ。ヒープを確保しない |
 | Tests | `Tests/Runtime.Tests/Scene/SunLightTests.cpp`（変更） | — | 2 つが別のライトを指すときに警告が 1 回だけ出る。同じライトのとき、Time Of Day が無いときは出ない（CPU） |
@@ -115,8 +115,8 @@ TEST_CASE("a moving sun refreshes one cube face per frame and swaps after six fr
 3. 空・影・環境光は Lighting の Sun Source のライトを使い、Time Of Day の Sun Source と別のライトを指すときは Console に警告を 1 回出す（D-TOD-04）。
 4. 夜の「弱い環境光」（Q-TOD-04）は、特別な仕組みを足さず大気散乱の結果のままにする。真夜中（0.0）の画像と環境光の値を記録し、最後の人の確認（[99](../99_人の確認.md)）で決める（D-PH-23。2026-11-22、利用者の決定）。
 
-### 確認したいこと
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-1. 太陽が地平線の下にあるとき（時刻 0.0 など）の Directional Light の光と影。大気散乱は空の色を暗くするが、Directional Light の照度は Light の Intensity のままなので、真夜中に地面の下から照らすことになる（案: HDRP と同じく、Physically Based Sky があるときは Directional Light の色に、カメラの位置での大気の透過率（Transmittance LUT）を掛ける。地平線の下では 0 になり、影も描かない）。真夜中の画像（D-PH-23 の (2) の記録）の見え方が、これで大きく変わる。
-2. 太陽が「動いた」とみなす差。浮動小数の誤差で毎フレーム作り直さないための値（案: 向きのなす角が 0.01° 以上、または照度か色が変わったとき）。
-3. 太陽が飛んだとき（停止中にスライダーで時刻を大きく変えたとき、シーンを読んだ最初のフレーム）にも面を分けるか（案: 動き続けるときだけ分け、前のフレームで止まっていたときの最初の変化とシーンを読んだときは、6 面を 1 フレームで作る。停止中に Time を動かすと空と影がすぐ変わる（S-16）ため）。
+5. 自己解決（D-PH-31）: HDRP と同じく、Physically Based Sky があるときは、Directional Light の色に、カメラの位置での大気の透過率（Transmittance LUT を太陽の向きで引いた値）を掛ける。地平線の下では透過率が 0 になり、光は届かず、そのライトの影も描かない（`ShadowMapPass` は透過率が 0 のライトを飛ばす）。掛ける処理は `SunTransmittance()` の 1 か所に置き、Physically Based Sky が無いときは 1 を返す。真夜中（0.0）の画像と環境光の値は、決めたこと 4 のとおり記録し、最後の人の確認で見る。理由: 夜に地面の下から照らすことが無くなり、夕方の太陽の色も大気から自然に付き、掛け方を変えるときも 1 つの関数で済む。
+6. 自己解決（D-PH-31）: 太陽が動いたとみなすのは、前のフレームと比べて、向きのなす角が 0.01° 以上のとき、または照度か色（各成分）が相対で 1e-4 以上変わったとき。2 つのしきい値は `SunState` の定数（`kMovedAngleDeg`、`kMovedRelativeIntensity`）の 1 か所に置く。理由: 浮動小数の誤差で毎フレーム作り直さず、値を変えるときも定数を変えるだけで済む。
+7. 自己解決（D-PH-31）: 面を分けるのは、太陽が続けて動いているときだけにする。前のフレームで止まっていたときの最初の変化（停止中にスライダーで時刻を変えた最初のフレーム）と、シーンを読んだ最初のフレームは、6 面を 1 フレームで作り、プリフィルタと SH9 も同じフレームで作り直す。判定は `EnvironmentCube` の `RebuildMode`（`Split` / `Full`）を返す 1 つの関数に置く。理由: 停止中に時刻を動かすと空と影がすぐ変わる（S-16）ことを守り、動き続けるときの負荷は Q-TOD-03 のとおり分けられる。

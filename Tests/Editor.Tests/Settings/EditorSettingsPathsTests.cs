@@ -47,4 +47,11 @@ public class EditorSettingsPathsTests
     {
         Assert.Throws<ArgumentException>(() => EditorSettingsPaths.FromArgs(["--settings-dir", value]));
     }
+
+    [Fact]
+    public void NoActivateArgumentIsDetectedOnlyWhenPresent()
+    {
+        Assert.True(EditorLaunchOptions.HasNoActivate(["--settings-dir", @"D:\x", "--no-activate"]));
+        Assert.False(EditorLaunchOptions.HasNoActivate(["--settings-dir", @"D:\x"]));
+    }
 }

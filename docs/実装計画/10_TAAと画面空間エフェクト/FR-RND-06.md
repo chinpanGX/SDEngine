@@ -137,10 +137,10 @@ TEST_CASE("outline contrast with and without TAA is recorded")
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. 画像テスト | ヘッドレス実行（FR-TST-01）で `test_taa` を `--frames` で決まったフレーム数だけ描き、`--compare <候補>` で比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。GPU-Based Validation を有効にする。カメラを動かすかは「確認したいこと」の 1 | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補 |
+| 1. 画像テスト | ヘッドレス実行（FR-TST-01）で `test_taa` を `--frames` で決まったフレーム数だけ描き、`--compare <候補>` で比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。GPU-Based Validation を有効にする。カメラは `--camera-motion` で 1 フレームごとに動かし、8 フレーム目を比べる（決めたこと 1） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補 |
 | 2. Halton が CPU の列と完全一致 | `JitterSequenceTests`: エンジンの列と、テストの中で整数の割り算から求めた Halton 列を 24 フレーム分すべて比べる | `Build/test-log.txt` の doctest の結果 |
 | 3. 再投影位置の誤差 ≤ 0.5 画素 | `TaaReprojectionTests`（doctest の GPU のテスト。D-TST-11）: 目印のあるシーンでカメラを既知の量だけ動かし、TAA と同じ関数で求めた履歴の位置を読み戻して、CPU でジッタを除いた前のフレームの行列から求めた位置と比べる | `Build/test-log.txt` の目印ごとの誤差と doctest の結果 |
-| 4. 時間安定性（暫定 ≤ 1/255） | `TaaReprojectionTests` の静止カメラの 60 フレーム。画素ごとの標準偏差の平均を記録する。入らないときの扱いは「確認したいこと」の 3 | `Build/test-log.txt` の測定値。[実装で確定すること](../../仕様書/実装で確定すること.md) の行に測った値を足す（記録） |
+| 4. 時間安定性（暫定 ≤ 1/255） | `TaaReprojectionTests` の静止カメラの 60 フレーム。画素ごとの標準偏差の平均を記録する。入らないときの扱いは決めたこと 3（別の行 `L1 taa-stability` で FAIL のまま、状態は「実装済み・未検証」） | `Build/test-log.txt` の測定値。[実装で確定すること](../../仕様書/実装で確定すること.md) の行に測った値を足す（記録） |
 | （16 の注、Q-TOON-04）アウトラインのにじみ | アウトラインのパスは深度と MV を書く（D-RND-10。FR-TOON-04 で作ったもの）。Anti-aliasing の None と TAA で `test_toon` と同じ配置を描き、アウトラインの画素のコントラストを測って記録する（暫定。最後の人の確認で決める） | `Build/test-log.txt` の測定値 |
 | （D-TST-12）前のテストシーンの候補画像 | 扱い (1)（切れる）: 前のテストシーン（03、06〜09 のテストシーン）のカメラは Anti-aliasing を None にして保存し、候補画像を変えない | `Build/test-results.txt` の L2 の行（前のシーンが候補のまま PASS） |
 | （規約）Debug Layer 0（NFR-02）、毎フレームのヒープ確保 0（NFR-11。`--count-allocations`） | `RunTests.bat` | `Build/test-results.txt` |
@@ -164,15 +164,15 @@ TEST_CASE("outline contrast with and without TAA is recorded")
 - 時間安定性を測る画像は、1/255 の単位に合わせて最終出力（8 ビット）にする。
 - `TemporalHistory` をビューごとに持つとき、Scene View を複数開いても履歴が混ざらないこと（`viewId` ごとに 1 つ）。
 
-### 確認したいこと
-
-1. `test_taa` の画像テストでカメラを動かすかと、その方法。40_検証 §3.8 の `test_taa` は「既知のオフセットでカメラを動かす（TAA の画像テストと再投影のテスト）」と書くが、ヘッドレス実行（FR-TST-01）にはカメラを毎フレーム動かす手段が無く、起動の引数の一覧（40_検証 §2 の注）にも無い。再投影のテスト（受け入れ条件 3）は doctest の中でカメラを動かせるので、決まっていないのは画像テストの方だけ。被写界深度とモーションブラー（FR-PP-05）の Camera Only の画像テストも同じ手段を使う。案: 起動の引数 `--camera-motion <x>,<y>,<z>`（1 フレームあたりのカメラの移動、m）を足し、`test_taa` は 8 フレーム（ジッタの 1 周）を動かしながら描いて最後のフレームを比べる。引数の名前は 40_検証 §2 の注に足す。
-2. Scene View の描画に TAA を掛けるか。Camera の Anti-aliasing は Game のカメラのコンポーネントの値で、Scene View のカメラ（エディタのカメラ。FR-SV-03）はコンポーネントを持たない。案: URP の Scene View の扱いをソースで確かめて合わせる。確かめるまでは、Scene View は None（ジッタも掛けない）にする（グリッド、ギズモ、ピッキング（FR-SV-04）の ID バッファがジッタで揺れないため）。
-3. 時間安定性（受け入れ条件 4）が暫定値の ≤ 1/255 に入らないとき、`TaaReprojectionTests` をどう表すか。暫定値なので「測った値を記録し、最後の人の確認で決める」だが、doctest の `CHECK` が FAIL になると `RunTests.bat` が FAIL のままになり、テストの skip や許容値の書き換えはできない（[development-rules](../../development-rules.md) §2.2）。FR-RND-01 の確認したいことの 1（ファーネス）と同じ問題。案: FR-RND-01 の確認したいことの 1 の答えと同じ扱いにする（決まるまでは、暫定値の判定を `CHECK` にせず値の記録だけにし、要件は「実装済み・未検証」に留める）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 - トゥーンのアウトラインのパスは、深度とモーションベクトルを書く（D-RND-10。12_描画 のパス表は書き換えてある）。
 - Halton 列は基数 2 と 3 の先頭 8 点を繰り返す。
 - 画像テストと再投影のテストのシーンは、細い線と高いコントラストの縁を持つ `test_taa` をテストシーンの一覧（FR-TST-04）に足し、受け入れ条件 1、3、4 で使う。中身は着手時に決め、40_検証 §3.8 に書く（仕様書の変更）。
 - TAA の有効・無効は、URP と同じくカメラの Anti-aliasing（None / TAA）で選ぶ。既定は TAA。25_Inspector の Camera に先に足す（仕様書の変更）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+1. 自己解決（D-PH-31）: 画像テストではカメラを動かす。Runtime.exe に起動の引数 `--camera-motion <x>,<y>,<z>`（1 フレームあたりのカメラの移動。m、ワールド座標）を足し、毎フレームの更新の始めに描くカメラの Transform に足す。`test_taa` は、マニフェストの項目の `args` に `--frames 8 --camera-motion 0.01,0,0` を書き（ジッタの 1 周。FR-ANIM-02 の決めたこと 3）、8 フレーム目の出力を比べる。移動の量は暫定で、候補を見て最後の人の確認で決める。Motion Blur の Camera Only（FR-PP-05）も同じ引数を使う。引数の名前は、作るときに 40_検証 §2 の起動の引数の注に足す。理由: シーンのファイルに描画と関係の無い動きを書かずに済み、回転を足すときも `--camera-rotation` のような引数を同じ場所に足すだけで済む。
+2. 自己解決（D-PH-31）: Scene View の描画には TAA を掛けない（Anti-aliasing は None、ジッタも掛けない）。Scene View のカメラの設定の構造体（FR-SV-03 のエディタのカメラ）に `anti_aliasing` の欄を 1 つ置き、既定を None にして `RenderView::anti_aliasing` に写す。URP の Scene View の扱いは、作るときに URP のソースで確かめてコメントに出典を書き、違えばこの既定値だけを変える。理由: グリッド、ギズモ、ピッキング（FR-SV-04）の ID バッファがジッタで揺れず、合わせるときも既定値 1 つで済む。
+3. 自己解決（D-PH-31）: 暫定値の行は暫定値で判定して進める（[40_検証](../../仕様書/品質/40_検証.md) の暫定値の表の注）ので、`TaaReprojectionTests` の時間安定性は `CHECK`（暫定値 ≤ 1/255 は `tolerances.json` の名前付きの行から読む）のまま残し、測った値を `Build/test-log.txt` に書く。扱いは FR-RND-01 の決めたこと 5 と同じで、`RunTests.bat` ではこのテストだけを別の行（`L1 taa-stability`）に分けて出し、入らなければその行は FAIL のまま、FR-RND-06 の状態を「実装済み・未検証」にして測った値を補足に書く。ほかの要件はその行を除いた行で判断して先へ進む（テストの削除・skip、許容値の書き換えはしない。[development-rules](../../development-rules.md) §2.2）。最後の人の確認で利用者が値を決める。理由: 失敗を隠さずに見せ続けられ、値が決まったら `tolerances.json` の 1 行を変えるだけで済む。

@@ -19,10 +19,10 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/ChannelMixer.h/.cpp` | `ChannelMixer` | Red / Green / Blue 出力ごとの係数 |
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/LiftGammaGain.h/.cpp` | `LiftGammaGain` | Lift、Gamma、Gain。値の型は「確認したいこと」の 3 |
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/ShadowsMidtonesHighlights.h/.cpp` | `ShadowsMidtonesHighlights` | 各色 ＋ 範囲。各色の値の型は「確認したいこと」の 3 |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/LiftGammaGain.h/.cpp` | `LiftGammaGain` | Lift、Gamma、Gain。値の型は決めたこと 5 |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/ShadowsMidtonesHighlights.h/.cpp` | `ShadowsMidtonesHighlights` | 各色 ＋ 範囲。各色の値の型は決めたこと 5 |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/SplitToning.h/.cpp` | `SplitToning` | Shadows、Highlights、Balance |
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/ColorCurves.h/.cpp` | `ColorCurves` | Master / Red / Green / Blue / Hue vs Hue / Hue vs Sat / Sat vs Sat / Lum vs Sat の 8 本の Curve パラメータ。既定のカーブは URP と同じ（キーの無いカーブの扱いは「確認したいこと」の 2）。Hue vs Hue、Hue vs Sat は前後の繰り返しを Loop にする（FR-INS-10 の決めたこと） |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/ColorCurves.h/.cpp` | `ColorCurves` | Master / Red / Green / Blue / Hue vs Hue / Hue vs Sat / Sat vs Sat / Lum vs Sat の 8 本の Curve パラメータ。既定のカーブは URP と同じ（キーの無いカーブの扱いは決めたこと 4）。Hue vs Hue、Hue vs Sat は前後の繰り返しを Loop にする（FR-INS-10 の決めたこと） |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/ColorLookup.h/.cpp` | `ColorLookup` | Lookup Texture（URP と同じ、横に並べた 2D のストリップ。読める大きさも URP のドキュメントに合わせる）、Contribution。`IsActive()` は URP と同じ（テクスチャがあり、大きさが正しく、Contribution > 0） |
 | RenderPipeline | `RenderPipeline/Volume/AnimationCurve.h/.cpp` | `SDEngine::RenderPipeline::AnimationCurve`、`Keyframe`、`CurveWrapMode`、`Evaluate(float time) const` | Curve パラメータ（D-VOL-02）の値と評価。キーは Unity の Keyframe と同じ `time`、`value`、`inTangent`、`outTangent`、前後の繰り返しは `preWrapMode`、`postWrapMode`（ファイルでは `m_Curve` の `inSlope`、`outSlope` と `m_PreInfinity`、`m_PostInfinity`。D-ENG-62 (8)。weighted は持たない）。キーの間は Unity と同じエルミート補間。Volume のパラメータと同じ RenderPipeline に置く（D-ENG-52 の (2)）。評価はヒープを確保しない |
 | RenderPipeline | `RenderPipeline/PostProcess/CurveTexture.h/.cpp` | `SDEngine::RenderPipeline::CurveTexture` | Color Curves の 8 本を、LUT ビルダーが読める 1 次元のテクスチャ（URP と同じ 128 の幅。8 本を 8 行に並べた 2D）に CPU で焼いて上げる。`ColorGradingLut`（FR-PP-01）と同じく、VolumeStack のハッシュが変わったときだけ作り直す（D-PP-02） |
@@ -107,15 +107,15 @@ TEST_CASE("color lookup applied in the uber pass matches the CPU reference withi
 ### 実装で確かめること
 
 - Unity の `m_PreInfinity`、`m_PostInfinity` の整数と、WrapMode（Clamp、Loop、PingPong）の対応。Unity が書いたファイルで確かめ、FR-VOL-02 の `VolumeProfileSerializer`（C#）と `VolumeProfileLoader`（C++）が同じ整数を使っていることを確かめる。
-- URP の Color Curves が、Hue vs Hue などのキーの無いカーブで返す値（URP の `TextureCurve` の `zeroValue`）。「確認したいこと」の 2 の答えに合わせて参照実装を書く。
-
-### 確認したいこと
-
-1. Color Lookup の Lookup Texture のインポートの設定。URP のドキュメントは LUT のテクスチャを「sRGB を切る、mip を作らない、圧縮しない」で読み込むよう求めるが、テクスチャのインポータ（FR-PRJ-06）の `.meta` の設定にそれを合わせるか、違うときにどうするかが決まっていない。案: URP と同じく、設定が違うときは Console に警告を 1 回出し、`IsActive()` を false にする（値は直さない）。テスト用の LUT の `.meta` はその設定で置く。
-2. キーの無い Curve の値と、Color Curves の既定のカーブ。Unity の AnimationCurve はキーが無いと 0 を返すが、URP の Color Curves の Hue vs Hue、Hue vs Sat、Sat vs Sat、Lum vs Sat は、キーが無いと中立の値（0.5）を返す（`TextureCurve` の `zeroValue`）。13_Volume §3.2 の Curve の形（Unity の AnimationCurve）には、この中立の値が無い。案: `AnimationCurve` は Unity と同じく 0 を返し、`ColorCurves` の側で、キーの無い 4 本は 0.5（中立）として焼く（Profile のファイルの形は変えない）。
-3. Lift Gamma Gain と Shadows Midtones Highlights の値の型。URP はどちらも `Vector4Parameter`（xyz が色、w が全体の明るさのずれ）だが、D-VOL-02 のパラメータ型（Vector2 を足した 9 型）に Vector4 が無い。案: Vector2 を足した D-VOL-12 と同じ形で、パラメータ型に Vector4 を足す（補間は lerp。ファイルは D-ENG-61 (1) の `{x, y, z, w}`）。D-VOL-02 と 13_Volume の変更なので、仕様書を先に書き換える（テスト用ダミーオーバーライド FR-VOL-03 の「9 型をすべて使う」にも響く）。
+- URP の Color Curves が、Hue vs Hue などのキーの無いカーブで返す値（URP の `TextureCurve` の `zeroValue`）。決めたこと 4 に合わせて参照実装を書く。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- Color Lookup の判定: §3.1 で確かめた URP の順序に従う。内部の LUT に入らないなら、Uber の出力を読み戻して CPU 参照実装と ≤ 2/255 で比べる。
-- Lookup Texture の形式は URP と同じ（横に並べた 2D のストリップ）。読める大きさも URP のドキュメントに合わせる。
+1. Color Lookup の判定: §3.1 で確かめた URP の順序に従う。内部の LUT に入らないなら、Uber の出力を読み戻して CPU 参照実装と ≤ 2/255 で比べる。
+2. Lookup Texture の形式は URP と同じ（横に並べた 2D のストリップ）。読める大きさも URP のドキュメントに合わせる。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: URP と同じく、Lookup Texture のインポートの設定（sRGB を切る、mip を作らない、圧縮しない）が違うときは、Console に警告を 1 回出して `ColorLookup::IsActive()` を false にする（値は直さない）。テスト用の LUT の `.meta` は、その設定で置く。判定はテクスチャのインポータ（FR-PRJ-06）の設定を読む 1 つの関数 `IsValidLookupTexture()` に置く。理由: URP と同じ見え方になり、条件を足すときも関数 1 つで済む。
+4. 自己解決（D-PH-31）: `AnimationCurve` は Unity と同じくキーが無いと 0 を返す。`ColorCurves` の側で、キーの無い Hue vs Hue、Hue vs Sat、Sat vs Sat、Lum vs Sat の 4 本は中立の値 0.5 として焼く（URP の `TextureCurve` の `zeroValue` と同じ。カーブごとの中立の値は `ColorCurves` の表の 1 か所に置く）。Profile のファイルの形は変えない。理由: ファイルの形を Unity と同じに保ったまま、URP と同じ結果になる。
+5. 自己解決（D-PH-31）: Vector2 を足した D-VOL-12 と同じ形で、Volume のパラメータ型に Vector4 を足す（補間は成分ごとの lerp。D-VOL-13 と同じ。ファイルは D-ENG-61 (1) の `{x: , y: , z: , w: }`）。Lift Gamma Gain と Shadows Midtones Highlights の各色は URP と同じ Vector4（xyz が色、w が全体の明るさのずれ）にする。作るときに、先に [13_Volume](../../仕様書/描画/13_Volume.md) のパラメータ型を直して決定記録に D- を足し、テスト用ダミーオーバーライド（FR-VOL-03）に Vector4 のパラメータを 1 つ足して「型をすべて使う」を保つ。理由: Unity のファイルの値をそのまま写せ、型を足す手順は Vector2 と同じで済む。

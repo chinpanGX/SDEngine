@@ -15,7 +15,7 @@
 ### 作る
 
 - Unity の Global / Local Volume を、同じクラス名・同じブレンド式で再現し、ポストプロセスなどを Volume で付け替えられるようにする（D-SCOPE-02）
-- パラメータ型一式（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2。Vector2 は D-VOL-12）
+- パラメータ型一式（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2、Vector4。Vector2 は D-VOL-12、Vector4 は D-VOL-15）
 - `Volume` コンポーネント（Global / Local、Box / Sphere。Box は center と size、Sphere は center と radius。D-VOL-12）、Default Profile、Profile の保存と読み込み（Unity と同じ YAML。D-ENG-59）
 - 効果が 0 のコンポーネントをパスごと飛ばす仕組み（D-VOL-08）
 - テスト用のダミーのオーバーライド 2 種（FR-VOL-03）
@@ -38,7 +38,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Volume のコア | Volume のコア: パラメータ型一式（D-VOL-02）、VolumeComponent の自己登録、VolumeProfile、VolumeManager と VolumeStack、ブレンド（D-VOL-03）、Default Profile、`Volume` コンポーネント（Global / Local、Box / Sphere。Box は center と size（既定 1, 1, 1）、Sphere は center と radius（既定 0.5）。D-VOL-12）。オーバーライドの型情報は、`schema.json` の `volumeOverrides` の節に、コンポーネント（`components`）と分けて書く（D-VOL-14） | 必須 | 確定: CPU テスト: Global と Local の重なり、priority（同じ priority は登録順）、weight、blendDistance（カメラの位置から測る。形状までの距離は Transform の回転と拡大も含めて測る。D-VOL-12）、override の有無、カメラの Volume Mask と Volume の Layer による絞り込み、有効チェックを外した Volume が効かないこと（誤差 ≤ 1e-5。§3.2） | 01 §5、D-VOL-01〜06、D-VOL-12、未確定事項 X-13-01、X-13-02 の推奨（2026-11-21、利用者の決定） | FR-VOL-01 |
 | Volume Profile の保存と読み込み | Profile の保存と読み込み（D-VOL-07。形式は D-ENG-59 で JSON から Unity と同じ YAML に置き換えた。§3.1 の例）。拡張子は `.volumeprofile`。編集はメモリ上の Profile に入れ、ファイルに書くのは保存の操作（Ctrl+S）のとき。GUID は `.meta` だけに持ち、表記はハイフンなし、小文字の 16 進数 32 桁（§3.2） | 必須 | 確定: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04） | 01 §5、D-VOL-07、未確定事項 X-13-05、X-25-07 の推奨（2026-11-21、利用者の決定）、D-ENG-59 | FR-VOL-02 |
-| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種。名前は `DummyOverrideA` と `DummyOverrideB`、カテゴリは Post-processing（新しいカテゴリは作らない）。本物のオーバーライドを足したあとも、Release の Editor.exe でも Add Override に出し続ける | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。ViewModel テストで、Add Override の候補一覧にダミー 2 種が含まれる。追加 → 値の編集 → 保存 → 読み込みの往復で、値が完全一致する。ダミー 2 種で、D-VOL-02 の型（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2。Vector2 は D-VOL-12 で足した）をすべて使う。Add Override のメニューに出ることは、UI 自動化（FlaUI。`Tests/Editor.UiTests/`、L2。画素は比べない）で確かめる | 01 §5、D-VOL-10、未確定事項 X-13-04 の推奨（2026-11-21、利用者の決定）。UI 自動化の道具は FlaUI。作業の計画の決めたこと（FR-VOL-03。D-PH-15） | FR-VOL-03 |
+| テスト用ダミーオーバーライド | テスト用のダミーオーバーライド 2 種。名前は `DummyOverrideA` と `DummyOverrideB`、カテゴリは Post-processing（新しいカテゴリは作らない）。本物のオーバーライドを足したあとも、Release の Editor.exe でも Add Override に出し続ける | 必須 | 確定: 編集と保存ができる（保存の往復は完全一致）。ViewModel テストで、Add Override の候補一覧にダミー 2 種が含まれる。追加 → 値の編集 → 保存 → 読み込みの往復で、値が完全一致する。ダミー 2 種で、D-VOL-02 の型（Float、ClampedFloat、MinFloat、Color、Bool、Enum、Texture、Curve、Vector2、Vector4。Vector2 は D-VOL-12、Vector4 は D-VOL-15 で足した）をすべて使う。Add Override のメニューに出ることは、UI 自動化（FlaUI。`Tests/Editor.UiTests/`、L2。画素は比べない）で確かめる | 01 §5、D-VOL-10、未確定事項 X-13-04 の推奨（2026-11-21、利用者の決定）。UI 自動化の道具は FlaUI。作業の計画の決めたこと（FR-VOL-03。D-PH-15） | FR-VOL-03 |
 | 無効な効果のパス省略 | 効果が 0 のコンポーネント（`IsActive()` が false）は、そのパスごと飛ばす | 必須 | 確定: 該当パスが RenderGraph に入らないことを確かめる | 01 §5、D-VOL-08 | FR-VOL-04 |
 
 Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspector.md)）、Volume のデバッグ表示は FR-DBG-06（[29_RenderingDebugger.md](../エディタ/29_RenderingDebugger.md)）、Local Volume の形状とブレンド距離のギズモは FR-SV-07（[23_SceneView.md](../エディタ/23_SceneView.md)）、Volume の作成メニューは FR-HIE-03（[24_Hierarchy.md](../エディタ/24_Hierarchy.md)）。
@@ -64,6 +64,8 @@ Volume の Inspector は FR-INS-06（[25_Inspector.md](../エディタ/25_Inspec
 | D-VOL-13 | Vector2 は、float と同じく成分ごとに lerp で補間する | 決定記録（11-22） | 11-22 |
 | D-VOL-14 | Volume のオーバーライド（`VolumeComponent` の派生）の型情報は、`schema.json` の `volumeOverrides` の節に、コンポーネントの `components` と同じ形（`type`、`category`、`classId`（114）、`serializedVersion`、`formerNames`、`fields`）で書く。パラメータのフィールドは `ftype` が値の型（ClampedFloat は `range`、MinFloat は `min` のメタ情報、Texture は `ref`）で、既定値は `{"override", "value"}` の形。オーバーライドの active は Profile のドキュメントの `m_Active` で持ち、フィールドにしない。自己登録のマクロは、RenderPipeline のオーバーライドの登録と、Core の型情報の登録（コンポーネントとは別の一覧）の両方に入れる。`category` は D-VOL-10 の 4 つのどれかで、型名はコンポーネントと重ねない（登録の時点で止める）。Add Component は `components` だけを、Add Override は `volumeOverrides` だけを一覧にする | 作業の計画の整合を見たエージェントの報告で、オーバーライドを `schema.json` に載せる道筋が無く、コンポーネントとして登録すると Add Component の一覧に混ざることが分かった。D-PH-15 のおすすめの案で決めた（作業の計画の決めたこと（FR-VOL-01））。仮の ID（決定記録に足すときに置き換える） | 11-23 |
 | D-PH-15（該当部分） | テスト用ダミーオーバーライド（FR-VOL-03）の名前は `DummyOverrideA` と `DummyOverrideB`、カテゴリは既存の Post-processing（D-VOL-10 の 4 つに 5 つ目を足さない）。本物のオーバーライドを足したあとも、Add Override に出し続ける（受け入れ条件の UI 自動化を Release の Editor.exe でも回すため） | 作業の計画の「確認したいこと」を、おすすめの案で決めた（作業の計画の決めたこと（FR-VOL-03））。利用者の指示（2026-11-22）:「これからはすべておすすめどおりで決めて、ループしてほしい」。決定記録（11-22） | 11-22 |
+
+| D-VOL-15 | パラメータ型に Vector4 を足す。成分ごとに lerp で補間し、ファイルでは `{x: , y: , z: , w: }` と書く。Lift Gamma Gain と Shadows Midtones Highlights の各色は xyz が色、w が全体の明るさのずれ。テスト用ダミーにも Vector4 を足す | 決定記録（11-23）、FR-PP-04 | 11-23 |
 
 ブレンド（D-VOL-03）:
 

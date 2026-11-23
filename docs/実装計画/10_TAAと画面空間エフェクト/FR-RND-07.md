@@ -21,7 +21,7 @@
 |---|---|---|---|
 | RenderPipeline | `RenderPipeline/ScreenSpace/DepthPyramidPass.h/.cpp` | `AddDepthPyramidPass`、`DepthPyramid` | パス 4（Depth Pyramid（Hi-Z））。Depth Prepass の深度から、mip ごとに 2×2 の最も手前の値（Reverse-Z なので最大。D-CNV-02）を取った HZB（`R32_FLOAT` の mip 付き）をコンピュートで作る。奇数の大きさの端も含める。GTAO か SSR のどちらかが有効なときだけ足す |
 | RenderPipeline | `RenderPipeline/ScreenSpace/GtaoPass.h/.cpp` | `AddGtaoPass` | パス 5（GTAO）。Depth と GBuffer2 の法線から、半解像度で GTAO（水平線をスライスごとに探す）の AO を求め、深度を見た双方向のぼかしと全解像度への拡大（`R8_UNORM`）を行う。拡大の段で、「Toon: Receive SSAO」が false なら、ステンシルのトゥーンの印の画素に 1 を書く（受け入れ条件 2 で読み戻すのはこの全解像度の AO） |
-| RenderPipeline | `RenderPipeline/ScreenSpace/SsrPass.h/.cpp` | `AddSsrPass` | パス 12（SSR）。GBuffer の法線と Smoothness、HZB でレイを進め、当たった画素の前のフレームの色（`TemporalHistory` の色を、前のフレームの行列で再投影して引く）を鏡面の間接光にする。出力は SSR の色と当たりの確からしさ（`R16G16B16A16_FLOAT`。A が確からしさ）。「Toon: Receive SSR」が false なら、トゥーンの印の画素に 0 を書く（受け入れ条件 2 で読み戻すのはこの出力）。続けて、Scene Color に合成する（合成の式は「確認したいこと」の 1） |
+| RenderPipeline | `RenderPipeline/ScreenSpace/SsrPass.h/.cpp` | `AddSsrPass` | パス 12（SSR）。GBuffer の法線と Smoothness、HZB でレイを進め、当たった画素の前のフレームの色（`TemporalHistory` の色を、前のフレームの行列で再投影して引く）を鏡面の間接光にする。出力は SSR の色と当たりの確からしさ（`R16G16B16A16_FLOAT`。A が確からしさ）。「Toon: Receive SSR」が false なら、トゥーンの印の画素に 0 を書く（受け入れ条件 2 で読み戻すのはこの出力）。続けて、Scene Color に合成する（合成の式は決めたこと 1） |
 | RenderPipeline | `RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h/.cpp` | `SDEngine::RenderPipeline::ScreenSpaceAmbientOcclusion` | オーバーライド（`VolumeComponent` の派生。自己登録のマクロで、カテゴリは Lighting。D-VOL-10）。Mode = GTAO（§3.3）。項目、既定値、範囲は URP 6.7 のドキュメントのとおりにし、出典の URL を付ける（D-CNV-06）。URP で Volume のオーバーライドでないもの（URP の SSAO は Renderer Feature）は、名前だけ URP に合わせる。`IsActive()` は強さが 0 より大きいとき |
 | RenderPipeline | `RenderPipeline/ScreenSpace/ScreenSpaceReflection.h/.cpp` | `SDEngine::RenderPipeline::ScreenSpaceReflection` | オーバーライド。項目の決め方は Screen Space Ambient Occlusion と同じ。`IsActive()` は URP の SSR と同じ条件 |
 | RenderPipeline（足す） | `RenderPipeline/Passes/DeferredLightingPass.cpp`、`Runtime/Shaders/DeferredLighting.hlsl` | — | GTAO の AO を、GBuffer1 の A（マテリアルの Occlusion）と掛けて間接光（SH9 と鏡面の IBL）に効かせる。直接光に効かせる強さは URP の SSAO の「Direct Lighting Strength」に合わせる。GTAO が無いときは AO を 1 とする（内蔵の白のテクスチャを指す） |
@@ -33,7 +33,7 @@
 | Tests | `Tests/Runtime.Tests/RenderPipeline/DepthPyramidTests.cpp` | — | 既知の深度（奇数の大きさを含む）から作った HZB の各 mip が、CPU で求めた最大値と一致する（doctest の GPU のテスト） |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/ToonScreenSpaceTests.cpp` | — | 受け入れ条件 2（AO と SSR の出力を読み戻す。doctest の GPU のテスト。D-TST-11） |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/ScreenSpacePassSkipTests.cpp` | — | 2 つのオーバーライドの `IsActive()` が false のとき、パス 4、5、12 が Render Graph の出力（FR-RG-06）に無いこと（FR-VOL-04 のテストの形） |
-| テストシーン | `Tests/Scenes/test_gtao_ssr.scene`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1、2。滑らかな床（Smoothness 0.9。SSR が映る）、壁と箱の物陰（GTAO が出る）、その前にトゥーンのキャラクター（同梱の VRM。床と壁に近く置き、AO と反射が掛かる位置）、Directional Light、Global Volume（Screen Space Ambient Occlusion と Screen Space Reflection を有効、固定露出）。カメラの Anti-aliasing は None（SSR の前のフレームの色は TAA が無くても要る。「確認したいこと」の 2）。細かい中身は 40_検証 §3.8 に書き足す（手順 8） |
+| テストシーン | `Tests/Scenes/test_gtao_ssr.scene`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1、2。滑らかな床（Smoothness 0.9。SSR が映る）、壁と箱の物陰（GTAO が出る）、その前にトゥーンのキャラクター（同梱の VRM。床と壁に近く置き、AO と反射が掛かる位置）、Directional Light、Global Volume（Screen Space Ambient Occlusion と Screen Space Reflection を有効、固定露出）。カメラの Anti-aliasing は None（SSR の前のフレームの色は TAA が無くても要る。決めたこと 2）。細かい中身は 40_検証 §3.8 に書き足す（手順 8） |
 
 - GTAO の Async Compute への振り分けは「Async Compute へのパス振り分け」（FR-RG-08。15 仕上げ）で行う。この要件ではグラフィックスのキューに置く。
 - 毎フレームのヒープ確保をしない（NFR-11）。HZB の mip の数は大きさから決め、大きさが変わったフレームだけ作り直す（RenderGraph の一時リソース）。
@@ -123,15 +123,15 @@ TEST_CASE("GTAO, SSR and the depth pyramid are not in the graph when both overri
 - URP 6.7 の SSAO と SSR の項目名、既定値、範囲（ドキュメントの URL と取得日をコメントに書く）。URP の SSAO の Method の項目と、GTAO の扱い（§3.3 の Mode = GTAO）を照らし合わせる。
 - GTAO の式（スライスの数、ステップの数、半径の扱い）は、元の論文（Jimenez et al. 2016）と URP / HDRP の実装に合わせる。確かめたものをコメントに書く。
 - 前のフレームの色はプリエクスポージャ済み（FR-PP-03）なので、前のフレームの露出との比を掛けてから使う（FR-RND-06 の `TemporalHistory` の露出）。
-- 法線は GBuffer2（八面体 24bit。FR-RND-01）から読む。トゥーンの画素は GBuffer を書かないので、true のときの求め方は「確認したいこと」の 3。
-
-### 確認したいこと
-
-1. SSR の結果を Scene Color にどう合成するか。パス表（D-RND-01）では SSR（パス 12）が Deferred Lighting（パス 8）と Sky（パス 11）のあとにあり、Deferred Lighting は鏡面の IBL（プリフィルタ済みキューブと Reflection Probe。FR-RND-05）をすでに Scene Color に足している。SSR を上に足すだけだと、鏡面の間接光を二重に数える。HDRP は SSR を Lighting の前に求め、確からしさで IBL と混ぜる。案: 合成のパスで、GBuffer から同じ鏡面の IBL を求め直し、`Scene Color += 確からしさ × (SSR の色 − 鏡面の IBL) × 鏡面の係数（DFG）` にする（パスの順は変えない）。
-2. Camera の Anti-aliasing が None（TAA が無い）ときの、SSR の「前フレームの色」の出どころ。`TemporalHistory` は TAA の出力を持つが、TAA を切ると履歴が無い。案: SSR が有効なときは、Anti-aliasing によらず、Transparent の前の Scene Color を `TemporalHistory` に写して次のフレームで使う（TAA が有効なときは TAA の出力を使う）。最初のフレームは SSR の寄与を 0 にする。
-3. 「Toon: Receive SSAO / SSR」が true のとき、トゥーンの画素の AO と SSR を何から求めるか。トゥーンの物体は GBuffer を書かず（Toon Forward。パス 9）、パス表の GTAO と SSR の入力（Normal、Smoothness）がトゥーンの画素には無い。また GTAO（パス 5）は Toon Forward（パス 9）より前に走る。案: GTAO は、トゥーンの印の画素では深度から法線を復元して求める（URP の SSAO の法線の元を Depth にしたときと同じ考え方）。SSR は、トゥーンの画素では深度から復元した法線と、MToon には Smoothness が無いので固定の値（URP の Lit の既定の Smoothness 0.5）で求める。受け入れ条件 2 の「true のとき 1 でない画素がある」は、この求め方で確かめる。
+- 法線は GBuffer2（八面体 24bit。FR-RND-01）から読む。トゥーンの画素は GBuffer を書かないので、true のときは深度から復元した法線で求める（決めたこと 3）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 - Screen Space Ambient Occlusion と Screen Space Reflection の項目、既定値、範囲は、URP 6.7 のドキュメントのとおりにし、出典の URL を付ける（D-CNV-06）。URP で Volume のオーバーライドでないものは、名前だけ URP に合わせる。
 - 画像テストのシーンは、床の反射と物陰がある背景にトゥーンのキャラを置いた `test_gtao_ssr` をテストシーンの一覧（FR-TST-04）に足し、受け入れ条件 1、2 で使う。中身は着手時に決め、40_検証 §3.8 に書く（仕様書の変更）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+1. 自己解決（D-PH-31）: パスの順は変えず、SSR の合成のパスで、GBuffer から同じ鏡面の IBL（プリフィルタ済みキューブと Reflection Probe。FR-RND-05）を求め直し、`Scene Color += 確からしさ × (SSR の色 − 鏡面の IBL) × 鏡面の係数（DFG）` にする。鏡面の IBL を求める関数は Deferred Lighting と同じ HLSL の関数（共通のヘッダ）を使う。理由: 鏡面の間接光を二重に数えず、HDRP のように SSR を Lighting の前に移すときも、合成の式を Deferred Lighting に移すだけで済む。
+2. 自己解決（D-PH-31）: SSR が有効なときは、Camera の Anti-aliasing によらず前のフレームの色を持つ。TAA が有効なときは TAA の出力（`TemporalHistory`）を使い、None のときは Transparent の前の Scene Color を `TemporalHistory` の色に写すパスを足して次のフレームで使う。履歴が無いフレーム（最初のフレーム、解像度を変えた直後）は SSR の寄与を 0 にする。理由: 履歴の持ち主を `TemporalHistory` の 1 つにまとめたまま、写すパスの有無だけで両方の場合に対応できる。
+3. 自己解決（D-PH-31）: 「Toon: Receive SSAO / SSR」が true のとき、トゥーンの印（ステンシル）の画素では、法線を深度から復元して求める（URP の SSAO で法線の元を Depth にしたときと同じ考え方）。SSR の Smoothness は、MToon に無いので固定の値 0.5（URP の Lit の既定）を使い、`ToonScreenSpaceSmoothness` の定数 1 か所に置く。GTAO（パス 5）は Toon Forward（パス 9）より前に走るが、深度は Depth Prepass で書いてあるので、この求め方で足りる。受け入れ条件 2 の「true のとき 1 でない画素がある」は、この求め方で確かめる。理由: パスの順も GBuffer も変えずに済み、MToon に Smoothness の欄を足すときは定数を差し替えるだけで済む。

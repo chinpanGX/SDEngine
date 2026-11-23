@@ -28,7 +28,7 @@
 | RenderPipeline | `RenderPipeline/PostProcess/UberPass.h/.cpp`（変える） | `UberConstants` | Lens Distortion → Chromatic Aberration → Bloom 合成（+Dirt）→ Vignette のスタブを実装に替える（D-PP-01）。効かない効果は定数で飛ばす（Uber は 1 パスなので、パスの省略ではなく定数で切る） |
 | RenderPipeline | `RenderPipeline/PostProcess/FinalPass.h/.cpp`（変える） | — | Film Grain のスタブを実装に替える（D-PP-01）。ノイズのずらしは、フレーム番号から決まる値にする（同じフレーム数なら同じ画像） |
 | RenderPipeline | `RenderPipeline/PostProcess/FilmGrainTextures.h/.cpp` | `FilmGrainTextures` | 同梱したノイズテクスチャを Type ごとに読み込んで持つ（起動時に 1 回。読み込みは Asset。D-ENG-53 (2)） |
-| Tools | `Tools/MakeFilmGrainTextures.ps1`（または同じ役の C# のコンソール） | — | Film Grain の Type ごとのノイズテクスチャを作る。Unity の資材は使わない（NFR-08）。作ったテクスチャは Git に入れ、NFR-08 の台帳に載せる。置き場所は「確認したいこと」の 2 |
+| Tools | `Tools/MakeFilmGrainTextures.ps1`（または同じ役の C# のコンソール） | — | Film Grain の Type ごとのノイズテクスチャを作る。Unity の資材は使わない（NFR-08）。作ったテクスチャは Git に入れ、NFR-08 の台帳に載せる。置き場所は決めたこと 4 |
 | シェーダ | `Runtime/Shaders/PostProcess/Bloom.hlsl` | `PrefilterCS` などの入口（または `PSMain` の組） | しきい値、縮小、拡大。High Quality Filtering は URP と同じく拡大でバイキュービックを使う |
 | シェーダ | `Runtime/Shaders/PostProcess/Uber.hlsl`、`Final.hlsl`（変える） | — | 各効果の式（URP と同じ式。出典をコメントに書く） |
 | シェーダ | `Runtime/Shaders/PostProcess/LensDistortion.hlsli`、`LensDistortionReadback.hlsl` | `DistortUv`、`CSMain` | Uber とテストで同じ関数を使う。テスト用のシェーダは、UV の並びを `DistortUv` で変えてバッファに書く |
@@ -109,12 +109,12 @@ TEST_CASE("uber constants turn off lens effects that are not active")
 - URP の Film Grain の Type ごとのテクスチャの大きさとタイルの仕方。作るノイズテクスチャの大きさを合わせる（見た目は URP と同じでなくてよい。NFR-08 で写せないため）。
 - Chromatic Aberration で URP がスペクトルのテクスチャを使うか。使うなら、そのテクスチャも `Tools/` のスクリプトで作る。
 
-### 確認したいこと
-
-1. Bloom の Dirt Texture の確かめ方。Dirt Texture / Intensity は要件の項目だが、Unity の資材の Dirt テクスチャは使えず（NFR-08）、テストに使う Dirt テクスチャが決まっていない。案: Film Grain と同じ `Tools/` のスクリプトで Dirt のテスト用のテクスチャも作って `Tests/Data/PostProcess/` に置き、`test_pp_bloom` の Profile に入れて 1 枚で確かめる（ランタイムには同梱しない）。
-2. ランタイムに同梱するテクスチャ（Film Grain のノイズ）の置き場所と、exe からの読み方。D-ENG-52 はシェーダ（`Runtime/Shaders/`）の置き場所だけを決めていて、同梱するデータの置き場所が無い。案: `Runtime/Resources/PostProcess/FilmGrain/` に置き、シェーダと同じくビルドで `Build/bin/<構成>/Resources/` にコピーする（開発中は元のフォルダを読む。D-ENG-57 と同じ形）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- Film Grain のノイズテクスチャは、作るスクリプトを `Tools/` に置き、作ったテクスチャを同梱する（Unity の資材は使わない。NFR-08）。種類の名前は URP と同じにする。
-- 40_検証 の暫定値の行「画素位置の計算」の Lens Distortion の分は、既知の点の移った先を CPU の式と比べて測り、値を記録する。合否には使わない（D-PP-07）。
+1. Film Grain のノイズテクスチャは、作るスクリプトを `Tools/` に置き、作ったテクスチャを同梱する（Unity の資材は使わない。NFR-08）。種類の名前は URP と同じにする。
+2. 40_検証 の暫定値の行「画素位置の計算」の Lens Distortion の分は、既知の点の移った先を CPU の式と比べて測り、値を記録する。合否には使わない（D-PP-07）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: Dirt のテスト用のテクスチャも、Film Grain と同じ `Tools/MakeFilmGrainTextures.ps1`（作るテクスチャの表に 1 行足す）で作り、`.meta` と一緒に `Tests/Data/PostProcess/` に置いて Git に入れる（ランタイムには同梱しない）。`test_pp_bloom` の Profile の Dirt Texture と Dirt Intensity に入れ、1 枚の画像で確かめる。理由: Unity の資材を使わず（NFR-08）、テクスチャを足すときも同じスクリプトの表に足すだけで済む。
+4. 自己解決（D-PH-31）: ランタイムに同梱するデータは `Runtime/Resources/` に置き（Film Grain は `Runtime/Resources/PostProcess/FilmGrain/`）、シェーダと同じくビルドで `Build/bin/<構成>/Resources/` にコピーする。Runtime.exe は、開発中はシェーダと同じく元のフォルダを読む（D-ENG-57 と同じ形。場所はビルドのときに渡す）。置き場所を引く関数は `Core` の 1 つ（`GetResourceDirectory()`）にまとめる。理由: シェーダと同じ流れに乗り、同梱するデータが増えても置く場所が 1 つに決まる。

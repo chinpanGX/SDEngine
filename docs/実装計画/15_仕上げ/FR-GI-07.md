@@ -4,38 +4,93 @@
 |---|---|
 | まとまり | [15 仕上げ](../15_仕上げ.md) |
 | 仕様書 | [15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) |
-| 詳しさ | 骨組み（D-PH-13） |
+| 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §2）、D-GI-08 の v3、D-RG-07、D-ENG-04、U-03、U-09、規約から作った。SER の部分は、任意の「SER によるトレースの並べ替え」（FR-GI-07-SER）に分けてある。
+仕様書の要件と受け入れ条件（[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §2）、D-GI-08 の v3、D-RG-07、D-ENG-04、D-ENG-09、U-03、U-09、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[coding-style](../../rules/coding-style.md) から作った。SER の部分は、任意の「SER によるトレースの並べ替え」（FR-GI-07-SER）に分けてある。キューの振り分け、待ち合わせ、比べ方、計測は「Async Compute へのパス振り分け」（FR-RG-08）で作ったもの（`SetQueue`、`PlanQueueSyncs`、`--compare-variants async-compute=off,on`、`L2 async-*` の 3 行）を使う。SCGI のパスの名前は「SCGI のキャッシュ本体」（FR-GI-03）と「SCGI の Resolve とライティング合成」（FR-GI-04）の作業の計画に合わせる（`SurfaceCacheAllocatePass`、`SurfaceCacheSchedulePass`、`SurfaceCacheTracePass`、`SurfaceCacheEvictPass`、`SurfaceCacheResolvePass`）。
 
 ### 受け入れ条件（仕様書のまま）
 
 01 の「PIX で前後を記録する」は、自前の計測での判定に替える（U-03-3）。Async Compute へのパス振り分け（FR-RG-08。[11_RenderGraph](../../仕様書/描画/11_RenderGraph.md)）と同じテストで判定する（画像の一致、キューが Compute、2 つのキューの区間の重なり、フレーム時間の暫定値）。
 
-### 作るファイルとクラス（名前と役割だけ）
+### 作るファイルとクラス
 
-| ライブラリ | ファイル | クラス・関数 | 役割 |
+| ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/SurfaceCache/Passes/*.h/.cpp`（FR-GI-03、04 で作ったもの。変える） | — | キャッシュの更新の 4 つのパス（Allocate、Schedule、Trace、Evict）を `AsyncCompute` で登録する（FR-RG-08 の `PassQueue`。FR-RG-08 の決めたことの 2）。Resolve 以降はグラフィックスのキューに残す。グラフィックスのキューで書いたリソースを読むときの待ち合わせは、RenderGraph に任せる |
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.h/.cpp`（変える） | — | 全部をグラフィックスに置く版でも同じ結果になるよう、パスの間の依存を宣言で表す（暗黙の順番に頼らない） |
-| テスト | `Tests/Runtime.Tests/RenderGraph/AsyncComputeTests.cpp`（FR-RG-08 で作ったもの） | — | 同じテストで判定する |
+| RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheAllocatePass.cpp`、`SurfaceCacheSchedulePass.cpp`、`SurfaceCacheTracePass.cpp`、`SurfaceCacheEvictPass.cpp`（FR-GI-03 で作ったもの。変える） | — | 4 つのパスを `SetQueue(QueueType::Compute)` で登録する（FR-RG-08 の決めたことの 2）。各パスが読む・書くバッファとテクスチャ（キャッシュのハッシュ表、パッチの並び、BLAS / TLAS、GBuffer の深度と法線）を、すべて宣言で書く（暗黙の順番に頼らない。決めたこと 2） |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.h/.cpp`（変える） | `SurfaceCacheGIFeature` | 4 つのパスの登録の順と、Resolve 以降（グラフィックス）との依存を宣言でつなぐ。キャッシュの本体（フレームをまたいで持つバッファ）は、Render Graph に取り込んだリソースとして渡し、フレームの終わりの状態（`final_state`）を `UnorderedAccess` にそろえる（次のフレームの Allocate がコンピュートのキューで読む。決めたこと 3） |
+| RenderPipeline | `RenderPipeline/RaytracingScene.h/.cpp`（「DXR 基盤とレイクエリ影」FR-GI-01 で作ったもの。確かめる） | — | TLAS の作り直しと BLAS の更新（「スキニングメッシュの BLAS 更新」FR-GI-06）は、グラフィックスのキューに残し、Trace の前に依存として宣言する（Trace がコンピュートのキューで TLAS を読む） |
+| シェーダ | `Runtime/Shaders/SurfaceCache/Allocate.hlsl`、`Schedule.hlsl`、`Trace.hlsl`、`Evict.hlsl`（FR-GI-03 で作ったもの） | `CSMain` | 中身は変えない。コンピュートのキューでも同じルートシグネチャで動くことを確かめる（ピクセルシェーダの可視性を使わない） |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheQueueTests.cpp` | — | SCGI の Feature が組むパスの並びを、デバイス無しのグラフで確かめる（4 つが `Compute`、Resolve 以降が `Graphics`、キューをまたぐ依存に待ち合わせが入る） |
+| テスト | `Tests/RunTests.bat` の `L2 async-variants`、`L2 async-queues`、`L2 async-frame-time`（FR-RG-08 で作ったもの） | — | 同じ行で判定する。`Test-RenderGraphQueues.ps1` に渡すパスの名前に、SCGI の 4 つを入れておく（FR-RG-08 で入れてあれば変えない） |
 
 - FR-RG-08 で SCGI の振り分けまで済むので、FR-RG-08 と同じテストの結果で、両方の状態を同時に「検証済み」にする。まとまりの表の補足の欄に、FR-RG-08 と同じテストで判定したことを書く（決めたことの 1）。
+- この要件で足す中身は、SCGI のパスの宣言の詰めと、それを確かめる CPU テストだけ。
+
+### 手順
+
+1. `SurfaceCacheQueueTests` を先に書く（下の 1、2）。FR-RG-08 の時点で通るなら、そのまま次へ進む。
+2. SCGI の 4 つのパスの読み書きの宣言を見直し、取り込んだキャッシュの本体の `final_state` を `UnorderedAccess` にする。TLAS の更新を Trace の前の依存として宣言する。
+3. `RunTests.bat` に `L2 async-variants-cornell`（`--scene test_cornell_box --compare-variants async-compute=off,on --debug-layer --gpu-validation`）を足し、Sponza が無い環境でも差が範囲内であることを確かめる（補助。決めたこと 4）。
+4. `RunTests.bat` を回し、FR-RG-08 の 3 行の結果で、両方の要件の状態を書く。
+
+### テストコード
+
+```cpp
+// Tests/Runtime.Tests/RenderPipeline/SurfaceCacheQueueTests.cpp
+TEST_CASE("surface cache update passes run on the compute queue and resolve stays on graphics")
+{
+    using namespace SDEngine::RenderGraph;
+    RenderGraph graph;
+    Tests::BuildSurfaceCacheGraph(graph);   // GBuffer → SCGI の 4 つ → Resolve → Lighting（SurfaceCacheGIFeature の登録をデバイス無しで呼ぶ）
+    graph.Compile();
+    const RenderGraphSnapshot snapshot = graph.CaptureSnapshot();
+    for (const char* name : {"SurfaceCacheAllocate", "SurfaceCacheSchedule", "SurfaceCacheTrace", "SurfaceCacheEvict"})
+    {
+        CHECK(FindPass(snapshot, name).queue == QueueType::Compute);
+    }
+    CHECK(FindPass(snapshot, "SurfaceCacheResolve").queue == QueueType::Graphics);
+}
+
+TEST_CASE("surface cache passes have a wait before trace and a signal before resolve")
+{
+    // compiled.queue_syncs に、GBuffer（Graphics）→ Allocate（Compute）の組と、Evict（Compute）→ Resolve（Graphics）の組があり、
+    // Compute の 4 つの間には待ち合わせが無いことを確かめる
+}
+
+TEST_CASE("the persistent surface cache ends each frame in the unordered access state")
+{
+    // 取り込んだキャッシュのバッファの final_state が UnorderedAccess で、Allocate の前の遷移が計画に無いことを確かめる
+}
+```
+
+- パスの名前は、FR-GI-03 と FR-GI-04 で `AddPass` に渡した名前に合わせる。`FindPass` は FR-RG-06 のテストの関数を使う。
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 画像の一致 | FR-RG-08 の (a)（Async 版と同期版の画像の差が画像テストの行の範囲内） | `Build/test-results.txt` の行 |
-| キューが Compute | FR-RG-08 の (b)。SCGI のキャッシュの更新の 4 つのパスのキューが Compute | doctest の結果 |
-| 2 つのキューの区間の重なり | FR-RG-08 の暫定の方法（`GetClockCalibration`。できなければ外して記録） | doctest の結果と記録 |
-| フレーム時間の暫定値 | FR-RG-08 と同じ（同期版の 105% 以下。値を記録） | 記録した値 |
+| 画像の一致 | FR-RG-08 の (a)（`L2 async-variants`。Async 版と同期版の画像の差が画像テストの行の範囲内） | `Build/test-results.txt` の行 |
+| キューが Compute | FR-RG-08 の (b)（`L2 async-queues`）と `SurfaceCacheQueueTests`（L1）。SCGI のキャッシュの更新の 4 つのパスのキューが Compute | `Build/test-results.txt`、doctest の結果 |
+| 2 つのキューの区間の重なり | FR-RG-08 の暫定の方法（`GetClockCalibration`。できなければ外して記録）。Trace の区間がグラフィックスのパスの区間と重なる | `Build/perf/async.json` |
+| フレーム時間の暫定値 | FR-RG-08 と同じ（同期版の 105% 以下。`variant_frame_time_ratio`。値を記録） | `Build/perf/async.json` |
+| （共通）Debug Layer、ヒープ確保 | エラーと警告が 0（NFR-02）。毎フレームのヒープ確保 0（NFR-11） | `Build/test-log.txt`、`Build/test-results.txt` |
 
 ### 先に要るもの
 
 - Async Compute へのパス振り分け（FR-RG-08）
-- SCGI のキャッシュ本体（FR-GI-03）、SCGI の Resolve とライティング合成（FR-GI-04）
+- SCGI のキャッシュ本体（FR-GI-03）、SCGI の Resolve とライティング合成（FR-GI-04）、スキニングメッシュの BLAS 更新（FR-GI-06）
+
+### 実装で確かめること
+
+- Trace が `RayQuery` で TLAS を読むとき、コンピュートのキューで TLAS の状態（`RAYTRACING_ACCELERATION_STRUCTURE`）の扱いに Debug Layer の警告が出ないか。
+- 重なりが小さいとき、Trace のディスパッチの大きさ（Quality のプリセット。FR-GI-04）で重なりがどう変わるか（値を記録するだけで、プリセットは変えない）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. FR-RG-08 を作り終えた時点でこの要件の中身も済むので、FR-RG-08 と同じテストの結果で、両方の状態を同時に「検証済み」にする。補足の欄に、同じテストで判定したことを書く。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+2. 自己解決（D-PH-31）: SCGI の 4 つのパスの間の順番は、読み書きの宣言（依存）だけで決め、`SurfaceCacheGIFeature` の登録の順に頼らない。確かめるのは `SurfaceCacheQueueTests`（CPU）。理由: キューを分けても全部グラフィックスに戻しても同じ順番になり、パスを足すときも宣言を書くだけで済む。
+3. 自己解決（D-PH-31）: フレームをまたいで持つキャッシュの本体は、Render Graph に取り込んだリソースとし、フレームの終わりの状態を `UnorderedAccess` にそろえる。理由: 次のフレームの Allocate がコンピュートのキューで遷移なしに読め、キューをまたぐ遷移がグラフィックスの側だけで済む（FR-RG-08 の決めたこと 4）。
+4. 自己解決（D-PH-31）: Sponza が無い環境でも振り分けの崩れに気付けるよう、`test_cornell_box` で `--compare-variants async-compute=off,on` を回す行（`L2 async-variants-cornell`。画像テストの行で PASS / FAIL を出す）を足す。受け入れ条件の判定は FR-RG-08 の `test_sponza` の行で行い、この行は Sponza が無いときの補助にする。理由: Git に入っているシーンで毎回確かめられ、比べ方は同じ引数のままで済む。

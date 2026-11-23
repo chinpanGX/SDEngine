@@ -10,6 +10,8 @@
 
 ## 1. 目的と範囲
 
+VRM の `.meta` の `ModelImporter` の下に `vrmMaterialOverrides` を置く。各項目は `materialIndex`（glTF の `materials` の順）と `values`（変更した `VRMC_materials_mtoon` の項目名と D-ENG-61 (1) の形式の値）を持つ（FR-TOON-07、D-EDT-29）。
+
 目的: プロジェクトのアセット（Scene、Volume Profile、Material、RenderPipelineAsset、テクスチャ、メッシュ（glTF、FBX）、VRM、`.vrma`）を、フォルダツリーと一覧で扱い、GUID と `.meta` で管理する。外部での変更をファイル監視で反映する（Unity の Project と同じ操作感）。
 
 作る:
@@ -49,6 +51,10 @@ Project のドラッグ＆ドロップ（FR-PRJ-02）はアセットを指すの
 | Project の検索 | 検索: 検索ボックスに入れた文字を名前に含むアセットを、フォルダをまたいで一覧に出す。`t:Material` のように書くと、アセットの種類で絞り込む（D-SCOPE-12）。`t:` に使える種類名は 3.5 節 | 必須 | 絞り込み結果の ViewModel テスト（名前、種類、両方） | 01 FR-PRJ-07 | FR-PRJ-07 |
 
 優先度は、01 に FR 単位の優先度が無いため、D-SCOPE-14 と U-09 に従い、すべて「必須」とした（FR-PRJ には任意・ストレッチ項目が無い）。
+
+FR-PRJ-04 で同名のアセットがあるときは、拡張子の前に空白と未使用の最小の正整数を付ける。例は `New Material 1.mat`。（D-DOC-105）
+
+`Assets/Settings/` に複数の `.renderpipeline` があれば、大文字小文字を区別しない序数順で最初のファイルを使い、警告を出す。既定名は `DefaultPipeline.renderpipeline`、同じフォルダの `DefaultVolumeProfile.volumeprofile` を指す（FR-INS-09）。（D-DOC-121）
 
 ## 3. 決定事項
 

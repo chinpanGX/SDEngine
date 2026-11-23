@@ -18,7 +18,9 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 4. worktree の状態を確かめる: `git -C C:\Work\SDEngine-impl status --short` と `git -C C:\Work\SDEngine-impl branch --show-current`。未コミットの変更があれば、その要件の続きとして、要件の担当に同じ要件を渡す（要件の担当が続きから始める）。worktree が無ければ `git worktree add C:\Work\SDEngine-impl -b impl/<番号> main` で作る。
 5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、`pwsh -NoProfile -File Tools/codex.ps1 fix -Id NFR-01 -Note "D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる"` を background で実行する。そのあと要件の担当に、要件 ID `NFR-01`、補足「続き: 動作検証の条件は『Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること』。コミットのメッセージは『ビルドの対象を Arm64 にした（D-ENV-14）』。NFR-01 の状態の欄は変えない（Set-PlanStatus.ps1 を呼ばない）」を渡す。
 
-## 0.5 並行して進める（D-ENV-15）
+## 0.5 並行して進める（D-ENV-15、D-PH-33）
+
+- 3 つ目と 4 つ目の worktree `C:\Work\SDEngine-impl3`、`C:\Work\SDEngine-impl4` も使ってよい（D-PH-33、D-PH-34）。空いた worktree には、`pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <ほかの worktree で作っている ID>]` で出た要件を配る。ブランチは `impl/<番号><英字>`（例: `impl/03c`）で切り、同じまとまりのブランチどうしは、区切りごとに取り込み合う。担当が報告せずに止まっていないかを、10 分ごとに `git -C <worktree> log -1` と `status` で見回り、止まっていれば、すぐに SendMessage で続きを頼む（D-PH-34 の L）。2 つ目と同じ扱いで、作業の計画の「先に要るもの」がそろっている要件だけを回す。担当の補足に worktree のパスとブランチを書く。
 
 - 2 つ目の worktree `C:\Work\SDEngine-impl2` で、先のまとまり（初めは 03）を同時に進める。無ければ `git worktree add C:\Work\SDEngine-impl2 -b impl/<番号> <ブランチ>` で作る（Arm64 化がまだ `main` に無いあいだは `impl/01` から切る）。`Tools/sd.ps1` と `RunTests.bat` はその worktree の中で実行する。`-WorkTree C:\Work\SDEngine-impl2` を付けて `Tools/codex.ps1` を呼ぶ。
 - 2 つ目では、作業の計画の「先に要るもの」の要件がまだ `main` に入っていない要件を飛ばし（状態は未着手のまま。保留にはしない）、`main` に入ったら `git -C C:\Work\SDEngine-impl2 merge main` して作る。
@@ -55,7 +57,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 ## 3. まとまりの終わりに
 
 0. **後回しにしたレビュー（D-PH-27）:** `git -C <worktree> log main..HEAD --format=%B` の、`レビュー待ち: <ID>` の行の ID から、`レビュー済み: <ID>` の行がある ID を除いたものが残り。残りの要件をまとめて、補足「続き: まとめてレビュー: <ID>,<ID>,...」で要件の担当を 1 つ起こし、返事を §2 の 2 と同じに判定する（D-PH-29。差分 200 行以下の要件は、要件ごとのレビューをせず、ここでまとめて見る）。Codex がまだ上限なら、担当が Opus の代わりのレビュー役に頼む（D-PH-28）。残りが無くなってから 1 へ。
-1. worktree で `cmd /c Tests\RunTests.bat Debug` を実行し、結果を確かめる（保留と未検証の要件の分を除いて PASS であること）。
+1. worktree で `cmd /c Tests\RunTests.bat Debug` と `cmd /c Tests\RunTests.bat Release` を、絞り込み無し（UI 自動化も全部）で実行し、結果を確かめる（保留と未検証の要件の分を除いて PASS であること。D-PH-33）。落ちたら、関係する要件の担当を「続き: 直す内容」で起こして直す。
 2. `main`（`C:\Work\SDEngine`）で `git merge --no-ff impl/<番号>`。
    - docs だけの衝突は、両方の内容を残して直す（決定記録は両方の行を残す）。コードの衝突は、両方の変更の意図がはっきりしているもの（ビルドのファイル（`.vcxproj`、`.csproj`、`.slnx`）に両方が足したファイルの行、別々の関数や項目を足しただけの所）は、両方を残して解く。解いたら、そのブランチで Debug の `RunTests.bat` を通してからコミットする（D-ENV-16）。同じ所を両方が違う形に書き換えていて、どちらを取るか決められない衝突は、マージを中止して報告して終わる。マージする前に、相手の worktree で要件の担当が動いていないことを確かめる（作業中の worktree に `main` をマージしない）。
    - `main` に、ほかのセッションの未コミットの変更があってマージできないときは、触らずに 10 分おいてやり直す。3 回だめなら報告して終わる。
