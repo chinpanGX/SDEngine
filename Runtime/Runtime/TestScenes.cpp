@@ -1100,13 +1100,19 @@ namespace SDEngine
                                    .asset_folder = "Toon"});
         }
 
+        // スキニング（FR-TOON-05）。ポーズを付けた同梱 VRM。
+        Result<TestSceneImage> RenderSkinningPose(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_skinning_pose.scene");
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 15> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 16> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
@@ -1120,7 +1126,8 @@ namespace SDEngine
                                                             {"test_shadows", &RenderShadows},
                                                             {"test_toon_alpha", &RenderToonAlpha},
                                                             {"test_toon_upper_body", &RenderToonUpperBody},
-                                                            {"test_toon_full_body", &RenderToonFullBody}}};
+                                                            {"test_toon_full_body", &RenderToonFullBody},
+                                                            {"test_skinning_pose", &RenderSkinningPose}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

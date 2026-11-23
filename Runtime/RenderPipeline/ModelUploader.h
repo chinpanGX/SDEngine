@@ -28,6 +28,10 @@ namespace SDEngine::RenderPipeline
     {
         std::unique_ptr<RenderHardwareInterface::Buffer> vertices;
         std::unique_ptr<RenderHardwareInterface::Buffer> indices;
+        // スキニング用の JOINTS / WEIGHTS（Asset::SkinVertex の並び、24
+        // バイト。頂点と同じ順）。スキンの無いプリミティブは null。
+        std::unique_ptr<RenderHardwareInterface::Buffer> skin;
+        uint32_t vertex_count = 0;
         uint32_t index_count = 0;
         // GpuModel::materials の番号。マテリアルの無いプリミティブは、最後の既定のマテリアル。
         uint32_t material = 0;

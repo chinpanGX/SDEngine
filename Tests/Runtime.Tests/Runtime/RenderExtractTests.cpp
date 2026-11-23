@@ -15,6 +15,7 @@
 #include "Asset/BuiltinAssets.h"
 #include "Common/AllocationCounter.h"
 #include "Common/TemporaryDirectory.h"
+#include "Common/TestFiles.h"
 #include "Common/TestGuid.h"
 #include "Core/Math.h"
 #include "RenderPipeline/RenderScene.h"
@@ -26,6 +27,10 @@
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneLoader.h"
+#include "Scene/SkinBinding.h"
+#include "Scene/SkinnedMeshRenderer.h"
+#include "Scene/SkinningPoseSystem.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
@@ -438,6 +443,54 @@ TEST_CASE("RenderExtractSystem does not allocate in the steady state") // NFR-11
 
     CHECK(after == before);
     CHECK(fixture.Output().meshes.size() == 2);
+}
+
+TEST_CASE("test_skinning_pose: pose and extract do not allocate in the steady state") // NFR-11
+{
+    // 同梱の VRM を引くので、プロジェクトの根はリポジトリの直下。
+    const std::filesystem::path root = SDEngine::Tests::FindRepositoryRoot();
+    SDEngine::Asset::AssetRegistry registry;
+    registry.Scan(root);
+    SDEngine::ModelLibrary models(registry, root);
+    auto& context = SDEngine::GetRenderExtractContext();
+    context.models = &models;
+    context.volume_profiles = nullptr;
+    context.selection.clear();
+    context.scene = {};
+
+    SDEngine::Scene::Scene scene;
+    const std::string text = SDEngine::Tests::ReadAllBytes(root / "Tests/Scenes/test_skinning_pose.scene");
+    REQUIRE_FALSE(text.empty());
+    const auto loaded = SDEngine::Scene::LoadSceneYaml(scene, text);
+    REQUIRE(loaded.has_value());
+
+    SDEngine::Scene::SkinningPoseSystem pose_system;
+    SDEngine::RenderExtractSystem extract_system;
+    const auto frame = [&] {
+        SDEngine::Scene::UpdateTransforms(scene);
+        SDEngine::Scene::SystemContext system_context{scene, {}};
+        pose_system.Update(system_context);
+        extract_system.Update(system_context);
+    };
+    // 初回は VRM の読み込みとスキンの結び直しで確保する。
+    frame();
+    frame();
+    frame();
+    REQUIRE_FALSE(context.scene.meshes.empty());
+    CHECK(context.scene.meshes.front().bone_count > 1);
+    CHECK_FALSE(context.scene.bone_matrices.empty());
+
+    const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+    for (int32_t index = 0; index < 10; ++index)
+    {
+        frame();
+    }
+    const uint64_t after = SDEngine::Tests::GetThreadAllocationCount();
+    // 変換の更新（UpdateTransforms）も含めて、定常状態では確保しない。
+    CHECK(after == before);
+
+    context.models = nullptr;
+    context.scene = {};
 }
 
 TEST_CASE("RenderScene::Clear empties the lists and keeps the capacity")

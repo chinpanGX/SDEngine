@@ -52,6 +52,10 @@
     <ClCompile Include="Light.cpp" />
     <ClCompile Include="MeshFilter.cpp" />
     <ClCompile Include="MeshRenderer.cpp" />
+    <ClCompile Include="SkinnedMeshRenderer.cpp" />
+    <ClCompile Include="VrmNodeReference.cpp" />
+    <ClCompile Include="SkinningPoseSystem.cpp" />
+    <ClCompile Include="Vrm\VrmSkinBinder.cpp" />
     <ClCompile Include="Transform.cpp" />
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
@@ -81,6 +85,11 @@
     <ClInclude Include="Light.h" />
     <ClInclude Include="MeshFilter.h" />
     <ClInclude Include="MeshRenderer.h" />
+    <ClInclude Include="SkinnedMeshRenderer.h" />
+    <ClInclude Include="VrmNodeReference.h" />
+    <ClInclude Include="SkinBinding.h" />
+    <ClInclude Include="SkinningPoseSystem.h" />
+    <ClInclude Include="Vrm\VrmSkinBinder.h" />
     <ClInclude Include="Transform.h" />
     <ClInclude Include="TransformMath.h" />
     <ClInclude Include="FrameTime.h" />

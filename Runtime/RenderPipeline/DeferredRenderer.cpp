@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/DeferredRenderer.h"
 
 #include <array>
@@ -329,6 +330,12 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(culler.error());
         }
         data.cluster_culler = std::move(*culler);
+        auto skinning = Report(SkinningPass::Create(device, heap, frames, *data.root), "スキニングの準備ができない");
+        if (!skinning)
+        {
+            return std::unexpected(skinning.error());
+        }
+        renderer->skinning = std::move(*skinning);
         renderer->frame_count = frames.GetFrameCount();
         // デバッグ表示と Wireframe（FR-SV-08）。
         auto debug_view_pso =
@@ -444,8 +451,9 @@ namespace SDEngine::RenderPipeline
 
         const uint32_t white = materials.GetWhiteTextureIndex();
         uint32_t object_count = 0;
-        for (const RenderMeshItem& item : scene.meshes)
+        for (uint32_t item_index = 0; item_index < scene.meshes.size(); ++item_index)
         {
+            const RenderMeshItem& item = scene.meshes[item_index];
             // まだ GPU に載せていないモデル（meshes が空）の項目は描かない。
             if (item.model >= models.size() || item.mesh >= models[item.model].meshes.size())
             {
@@ -516,7 +524,10 @@ namespace SDEngine::RenderPipeline
                 std::memcpy(base + object_offset, &object, sizeof(object));
                 ++object_count;
 
-                const DeferredDrawItem draw = {.vertex_index = primitive.vertices->GetSrvIndex(),
+                // スキンのあるメッシュは、変形後の頂点のバッファを読む（FR-TOON-05）。
+                Rhi::DescriptorIndex vertex_srv = primitive.vertices->GetSrvIndex();
+                static_cast<void>(this->skinning->FindDeformed(item_index, primitive_index - 1, vertex_srv));
+                const DeferredDrawItem draw = {.vertex_index = vertex_srv,
                                                .index_index = primitive.indices->GetSrvIndex(),
                                                .index_count = primitive.index_count,
                                                .object_offset = base_offset + static_cast<uint32_t>(object_offset),
@@ -569,7 +580,9 @@ namespace SDEngine::RenderPipeline
             Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
             std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
             object_count += MTOON_OBJECT_SLOTS;
-            const DeferredDrawItem toon_draw = {.vertex_index = primitive.vertices->GetSrvIndex(),
+            Rhi::DescriptorIndex toon_vertex_srv = primitive.vertices->GetSrvIndex();
+            static_cast<void>(this->skinning->FindDeformed(entry.mesh_item, primitive_index, toon_vertex_srv));
+            const DeferredDrawItem toon_draw = {.vertex_index = toon_vertex_srv,
                                                 .index_index = primitive.indices->GetSrvIndex(),
                                                 .index_count = primitive.index_count,
                                                 .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
@@ -756,6 +769,7 @@ namespace SDEngine::RenderPipeline
                                ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso))
                          : ComputeExposureFromEv100(
                                ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
+        this->skinning->Prepare(scene, models);
         this->PrepareDraws(scene, view, models, materials);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
         d.cluster_slot = this->render_counter % this->frame_count;
@@ -770,6 +784,7 @@ namespace SDEngine::RenderPipeline
                                           .final_state = Rhi::ResourceState::DepthWrite});
         graph.SetImportedTexture(depth, *view.depth);
 
+        this->skinning->AddPass(graph);
         AddDepthPrepass(graph, depth, d);
         if (!view.camera)
         {
