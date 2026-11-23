@@ -26,6 +26,14 @@
       "checkedBy": ""
     },
     {
+      "path": "Assets/Motions/Idle/",
+      "source": "https://github.com/pixiv/ChatVRM (public/idle_loop.vrma。コミット b542aa00e19dccf9fc48ba340cf7eee011d2329a。D-AST-09)",
+      "license": "MIT",
+      "licenseFile": "Assets/Motions/Idle/LICENSE.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
       "path": "Assets/Motions/Walk/",
       "source": "https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset",
       "license": "CC-BY-NC-4.0",
