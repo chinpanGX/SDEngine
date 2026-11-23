@@ -59,6 +59,7 @@
     <ClCompile Include="ViewHost.cpp" />
     <ClCompile Include="Sync\SyncReceiver.cpp" />
     <ClCompile Include="FaultInjector.cpp" />
+    <ClCompile Include="GizmoController.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="ChildWindowSurface.h" />
     <ClInclude Include="DebugPanelService.h" />
@@ -83,6 +84,7 @@
     <ClInclude Include="ViewHost.h" />
     <ClInclude Include="Sync\SyncReceiver.h" />
     <ClInclude Include="FaultInjector.h" />
+    <ClInclude Include="GizmoController.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

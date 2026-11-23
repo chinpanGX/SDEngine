@@ -77,7 +77,8 @@ public sealed class EditCommandBuilder : IDisposable
 
     private void OnChanged(object? sender, SceneChangedEventArgs e)
     {
-        if (!_channel.IsConnected)
+        // ランタイムがすでに同じ値の変更（ギズモのドラッグ中）は、送り返さない。
+        if (e.FromRuntime || !_channel.IsConnected)
         {
             return;
         }

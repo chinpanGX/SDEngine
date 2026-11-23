@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "fd444d58bcbe42af";
+    public const string ProtocolHash = "5e5b26a7dbb890b8";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -704,6 +704,39 @@ public sealed record PlayStateChanged
 
     [JsonPropertyName("frameIndex")]
     public int FrameIndex { get; init; } = 0;
+}
+
+public sealed record QueryGizmo
+{
+    public const string MessageType = "QueryGizmo";
+    public const string MessageKind = "qry";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+}
+
+public sealed record QueryGizmoResult
+{
+    public const string MessageType = "QueryGizmoResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+
+    [JsonPropertyName("visible")]
+    public bool Visible { get; init; } = false;
+
+    [JsonPropertyName("center")]
+    public JsonNode? Center { get; init; }
+
+    [JsonPropertyName("xAxis")]
+    public JsonNode? XAxis { get; init; }
+
+    [JsonPropertyName("yAxis")]
+    public JsonNode? YAxis { get; init; }
+
+    [JsonPropertyName("zAxis")]
+    public JsonNode? ZAxis { get; init; }
 }
 
 public sealed record QueryView

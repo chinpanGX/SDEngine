@@ -16,6 +16,7 @@ public sealed class SceneDocument
 
     private string? _filePath;
     private int _groupDepth;
+    private int _runtimeOriginDepth;
     private List<SceneChange>? _pending;
 
     public event EventHandler<SceneChangedEventArgs>? Changed;
@@ -58,6 +59,17 @@ public sealed class SceneDocument
     {
         _groupDepth++;
         return new ChangeGroup(this);
+    }
+
+    /// <summary>
+    /// 閉じる（Dispose）まで、変更の通知（<see cref="Changed"/>）の <see cref="SceneChangedEventArgs.FromRuntime"/> を真にする。
+    /// ランタイムがすでに同じ値になっている変更（ギズモのドラッグ中）を、ランタイムへ送り返さないために使う。入れ子にできる。
+    /// <see cref="BeginChangeGroup"/> の中の変更は、まとめて出すときの通知なので、この印は付かない。
+    /// </summary>
+    public IDisposable BeginRuntimeOriginChange()
+    {
+        _runtimeOriginDepth++;
+        return new RuntimeOriginScope(this);
     }
 
     public int EntityCount => _entities.Count;
@@ -331,7 +343,7 @@ public sealed class SceneDocument
             (_pending ??= []).AddRange(changes);
             return;
         }
-        Changed?.Invoke(this, new SceneChangedEventArgs(changes));
+        Changed?.Invoke(this, new SceneChangedEventArgs(changes, _runtimeOriginDepth > 0));
     }
 
     private void EndChangeGroup()
@@ -345,6 +357,21 @@ public sealed class SceneDocument
         if (pending is { Count: > 0 })
         {
             Changed?.Invoke(this, new SceneChangedEventArgs(pending));
+        }
+    }
+
+    private sealed class RuntimeOriginScope(SceneDocument document) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            document._runtimeOriginDepth--;
         }
     }
 

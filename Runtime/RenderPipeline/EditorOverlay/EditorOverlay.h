@@ -31,6 +31,21 @@ namespace SDEngine::RenderPipeline
     class SimpleMeshRenderer;
     class TextureUploader;
 
+    // ビューポート内の ImGui のフレームに、外（EditorLink のギズモ。FR-SV-05）が足す窓口。RenderPipeline は EditorLink
+    // を 参照しないので、この窓口を通す。メインスレッド（コマンドを記録するスレッド）から呼ばれる。
+    class IImGuiClient
+    {
+      public:
+        virtual ~IImGuiClient() = default;
+
+        // ImGui のフレームを始める直前。ビューポートの ImGui
+        // のコンテキストが現在になっている。入力（マウスの位置とボタン）を ImGui の io に渡す。
+        virtual void BeforeFrame(uint32_t width, uint32_t height) = 0;
+
+        // ImGui のフレームの中（アイコンのあと、Stats のあと）。ImGuizmo などを描く。
+        virtual void Draw(const RenderScene& scene, uint32_t width, uint32_t height) = 0;
+    };
+
     // エディタのビューポートに足す表示の指定（FR-SV-02）。
     struct EditorOverlayOptions
     {
@@ -40,6 +55,8 @@ namespace SDEngine::RenderPipeline
         bool draw_selection_outline = true;
         // Stats（FPS、CPU / GPU 時間）の元。null なら Stats は描かない（画像テストは、毎回変わる値を描かない）。
         const FrameStats* stats = nullptr;
+        // ImGui のフレームに足すもの（ギズモ）。null なら足さない。
+        IImGuiClient* imgui_client = nullptr;
     };
 
     // ビューポート内の表示（D-RND-01 の 16「Editor Overlay」と

@@ -2,6 +2,8 @@
 
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 
+#include <imgui.h>
+
 #include "Core/Log.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/EditorOverlay/GridRenderer.h"
@@ -71,6 +73,12 @@ namespace SDEngine::RenderPipeline
     void EditorOverlay::RenderImGui(const RenderScene& scene, RenderHardwareInterface::Texture& target,
                                     const EditorOverlayOptions& options)
     {
+        if (options.imgui_client != nullptr)
+        {
+            // 入力は、ImGui のフレームを始める前に io へ渡す（NewFrame が受け取る）。
+            ImGui::SetCurrentContext(this->imgui->GetContext());
+            options.imgui_client->BeforeFrame(target.GetWidth(), target.GetHeight());
+        }
         this->imgui->BeginFrame(target.GetWidth(), target.GetHeight());
         if (options.draw_icons)
         {
@@ -79,6 +87,10 @@ namespace SDEngine::RenderPipeline
         if (options.stats != nullptr)
         {
             StatsOverlay::Draw(*options.stats);
+        }
+        if (options.imgui_client != nullptr)
+        {
+            options.imgui_client->Draw(scene, target.GetWidth(), target.GetHeight());
         }
         this->imgui->Render(target);
     }

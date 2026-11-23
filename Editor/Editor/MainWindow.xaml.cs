@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private readonly CreateMenuViewModel _createMenu;
     private readonly SyncSession _sync;
     private readonly EditCommandBuilder _edits;
+    private readonly GizmoSession _gizmo;
     private readonly IDisposable? _assetSource;
     private readonly AssetWatcher? _assetWatcher;
     private readonly DocumentReloader? _documentReloader;
@@ -120,6 +121,9 @@ public partial class MainWindow : Window
         _sync = new SyncSession(connection.Channel, Scene, schema, new VolumeProfileSyncSource(profiles), context: syncContext);
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
+        // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
+        _gizmo = new GizmoSession(Scene, UndoStack, _sync, dragging => _sync.IsDragging = dragging);
+        _gizmo.Attach(_events);
         connection.AttachSync(_sync);
         // 再生の停止のあとの全体送りと、再生状態ごとの digest の判定（FR-TIME-02）。
         playback.AttachSync(_sync);
@@ -216,6 +220,7 @@ public partial class MainWindow : Window
         _assetWatcher?.Dispose();
         _assetSource?.Dispose();
         _events.Dispose();
+        _gizmo.Dispose();
         _edits.Dispose();
         _sync.Dispose();
         _connection.Dispose();

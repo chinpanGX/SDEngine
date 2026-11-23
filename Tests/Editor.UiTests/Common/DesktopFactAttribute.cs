@@ -37,6 +37,19 @@ public sealed class GpuDesktopFactAttribute : FactAttribute
     }
 }
 
+/// <summary><see cref="GpuDesktopFactAttribute"/> の Theory 版（データごとに Runtime.exe を起動するテスト）。</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class GpuDesktopTheoryAttribute : TheoryAttribute
+{
+    public GpuDesktopTheoryAttribute()
+    {
+        var reason = DesktopCheck.UnavailableReason ?? GpuCheck.UnavailableReason;
+        if (reason is not null)
+        {
+            Skip = reason;
+        }
+    }
+}
 internal static class GpuCheck
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
