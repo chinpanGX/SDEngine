@@ -16,13 +16,14 @@ public sealed class DebugPanelViewModel : ObservableObject, IDisposable
     private readonly Action<string, string, JsonNode?> _setWidget;
     private bool _applying;
 
-    internal DebugPanelViewModel(JsonObject definition, Action<string, string, JsonNode?> setWidget, Action<string, string> invoke)
+    internal DebugPanelViewModel(
+        JsonObject definition, Action<string, string, JsonNode?> setWidget, Action<string, string> invoke, Action<bool>? setRenderGraphLive = null)
     {
         Name = definition["name"] is JsonValue value && value.TryGetValue<string>(out var name) && name.Length > 0
             ? name
             : throw new InvalidDataException("パネルの定義に name が無い");
         _setWidget = setWidget;
-        _widgets = DebugWidgetViewModelFactory.Create(definition, widgetId => invoke(Name, widgetId));
+        _widgets = DebugWidgetViewModelFactory.Create(definition, widgetId => invoke(Name, widgetId), setRenderGraphLive);
         foreach (var row in _widgets.Widgets.OfType<FieldRowViewModel>())
         {
             row.PropertyChanged += OnRowPropertyChanged;
@@ -34,6 +35,15 @@ public sealed class DebugPanelViewModel : ObservableObject, IDisposable
 
     /// <summary>ウィジェットの ViewModel（定義の順）。値のウィジェットは Inspector と同じ <see cref="FieldRowViewModel"/> の派生。</summary>
     public IReadOnlyList<object> Widgets => _widgets.Widgets;
+
+    /// <summary>ランタイムが送った Render Graph の情報（<c>RenderGraphSnapshot</c>）を、このパネルの Render Graph Viewer に当てる。</summary>
+    internal void ApplyRenderGraphSnapshot(RenderGraphSnapshotModel snapshot)
+    {
+        foreach (var viewer in _widgets.Widgets.OfType<RenderGraphViewerViewModel>())
+        {
+            viewer.Apply(snapshot);
+        }
+    }
 
     /// <summary><c>DebugValues</c> の、このパネルの分（ウィジェットの名前から値へのオブジェクト）を反映する。無いウィジェットは前の値のまま。</summary>
     internal void ApplyValues(JsonObject values)

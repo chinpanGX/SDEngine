@@ -76,8 +76,8 @@
 | モデルのドラッグ配置 | FR-PLC-02 | [28_配置](../仕様書/エディタ/28_配置.md) | GUID と .meta（FR-PRJ-05）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-02.md) | 未着手 |
 | Project のドラッグ＆ドロップ | FR-PRJ-02 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-02.md) | 未着手 |
 | Unity 互換のショートカット | FR-EDT-07 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-07.md) | 未着手 |
-| Render Graph Viewer | FR-DBG-04 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-04.md) | 未着手 |
-| Render Graph 情報のデバッガ連携 | FR-RG-06 | [11_RenderGraph](../仕様書/描画/11_RenderGraph.md) | [作業の計画](03_エディタの土台とVolume/FR-RG-06.md) | 未着手 |
+| Render Graph Viewer | FR-DBG-04 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-04.md) RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above. | 検証済み |
+| Render Graph 情報のデバッガ連携 | FR-RG-06 | [11_RenderGraph](../仕様書/描画/11_RenderGraph.md) | [作業の計画](03_エディタの土台とVolume/FR-RG-06.md) RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above. | 検証済み |
 | GPU メモリ表示 | FR-DBG-05 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-05.md) | 未着手 |
 | Volume デバッグパネル | FR-DBG-06 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-06.md) | 未着手 |
 | パスごとの GPU 時間 | FR-DBG-03 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-03.md) | 未着手 |

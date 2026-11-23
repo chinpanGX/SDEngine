@@ -72,6 +72,10 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type vm:RenderGraphViewerViewModel}">
+            <local:RenderGraphViewer />
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:LineGraphWidgetViewModel}">
             <StackPanel Margin="8,4,8,4" AutomationProperties.AutomationId="{Binding Name, StringFormat=DebugWidget_{0}}">
                 <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Margin="0,0,0,2" />

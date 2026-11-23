@@ -42,7 +42,7 @@
   <ItemDefinitionGroup>
     <Link>
       <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
-      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib /WHOLEARCHIVE:RenderGraph.lib %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup>

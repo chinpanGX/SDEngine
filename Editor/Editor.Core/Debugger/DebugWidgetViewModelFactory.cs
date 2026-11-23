@@ -11,7 +11,8 @@ namespace SDEngine.Editor.Core.Debugger;
 /// enum、bool、int、float は、定義から <see cref="ComponentSchema"/> と <see cref="ComponentData"/> を作り、
 /// <see cref="InspectorViewModelBuilder.Build(SchemaDocument, ComponentData)"/> の <c>Rows</c> から Inspector と同じ部品を取る
 /// （<c>FieldViewModel</c> は直接作らない。FR-INS-03）。ボタン、読み取り専用の値、表、折れ線グラフはここで作る。
-/// Render Graph 用の行列表示（<c>renderGraphMatrix</c>）は FR-DBG-04 で作るので、今は並びに入れない。
+/// Render Graph 用の行列表示（<c>renderGraphMatrix</c>）は、<see cref="RenderGraphViewerViewModel"/>（FR-DBG-04）にする。
+/// 中身のグラフの情報は、<c>DebugValues</c> ではなく <c>RenderGraphSnapshot</c> イベント（FR-RG-06）で届く。
 /// </summary>
 public static class DebugWidgetViewModelFactory
 {
@@ -46,8 +47,9 @@ public static class DebugWidgetViewModelFactory
 
     /// <param name="definition">パネルの定義（<c>name</c> と <c>widgets</c> を持つオブジェクト）。</param>
     /// <param name="invoke">ボタンが押されたときに呼ぶ（引数は widget_id）。</param>
+    /// <param name="setRenderGraphLive">Render Graph Viewer の Live / Paused が変わったときに呼ぶ（引数は Live か）。</param>
     /// <exception cref="InvalidDataException">定義の形が正しくないとき。</exception>
-    public static Result Create(JsonObject definition, Action<string> invoke)
+    public static Result Create(JsonObject definition, Action<string> invoke, Action<bool>? setRenderGraphLive = null)
     {
         var widgetDefinitions = (definition["widgets"] as JsonArray
             ?? throw new InvalidDataException("パネルの定義に widgets が無い"))
@@ -89,7 +91,7 @@ public static class DebugWidgetViewModelFactory
                 widgets.Add(rowsByName[name]);
                 continue;
             }
-            var created = CreateOther(widget, name, invoke);
+            var created = CreateOther(widget, name, invoke, setRenderGraphLive);
             if (created is null)
             {
                 continue;
@@ -103,7 +105,7 @@ public static class DebugWidgetViewModelFactory
         return new Result(widgets, inspector, targets);
     }
 
-    private static object? CreateOther(JsonObject widget, string name, Action<string> invoke)
+    private static object? CreateOther(JsonObject widget, string name, Action<string> invoke, Action<bool>? setRenderGraphLive)
     {
         var meta = widget["meta"] as JsonObject;
         switch (OptionalString(widget, "widget"))
@@ -122,8 +124,9 @@ public static class DebugWidgetViewModelFactory
             case "lineGraph":
                 return new LineGraphWidgetViewModel(name, widget["length"]?.GetValue<int>() ?? 0);
             case "renderGraphMatrix":
-                // FR-DBG-04 で作る。
-                return null;
+                var viewer = new RenderGraphViewerViewModel();
+                viewer.LiveChanged += live => setRenderGraphLive?.Invoke(live);
+                return viewer;
             case var unknown:
                 throw new InvalidDataException($"知らないウィジェットの種類: {unknown}（{name}）");
         }

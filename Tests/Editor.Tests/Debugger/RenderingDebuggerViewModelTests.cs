@@ -165,14 +165,15 @@ public sealed class RenderingDebuggerViewModelTests
         var fixture = DebuggerFixture.CreateWithDefinitions(definitions);
         Assert.Equal(["A", "B"], fixture.Debugger.Panels.Select(panel => panel.Name));
         var panel = fixture.Debugger.Panels[0];
-        // renderGraphMatrix は FR-DBG-04 で作るので、今は並びに入らない。
+        // renderGraphMatrix は Render Graph Viewer（FR-DBG-04）になる。
         Assert.Collection(
             panel.Widgets,
             widget => Assert.Equal(["Off", "On"], Assert.IsType<EnumFieldViewModel>(widget).Choices),
             widget => Assert.IsType<BoolFieldViewModel>(widget),
             widget => Assert.IsType<IntFieldViewModel>(widget),
             widget => Assert.IsType<ReadOnlyValueWidgetViewModel>(widget),
-            widget => Assert.IsType<TableWidgetViewModel>(widget));
+            widget => Assert.IsType<TableWidgetViewModel>(widget),
+            widget => Assert.IsType<RenderGraphViewerViewModel>(widget));
 
         // enum の既定値は最初の値。visibleIf は、別のウィジェットの値で評価する。
         var mode = (EnumFieldViewModel)panel.Widgets[0];

@@ -76,6 +76,9 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(DebugInvoke, MessageKind::Command, SDENGINE_FIELD(panel), SDENGINE_FIELD(widget),
                      SDENGINE_FIELD(revision))
     SDENGINE_MESSAGE(StaleRevision, MessageKind::Event, SDENGINE_FIELD(revision))
+    SDENGINE_MESSAGE(RenderGraphSnapshot, MessageKind::Event, SDENGINE_FIELD(passes), SDENGINE_FIELD(resources),
+                     SDENGINE_FIELD(accesses))
+    SDENGINE_MESSAGE(SetRenderGraphLive, MessageKind::Command, SDENGINE_FIELD(live))
 
     namespace Detail
     {

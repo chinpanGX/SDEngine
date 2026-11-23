@@ -63,6 +63,19 @@ internal sealed class DebuggerFixture
         Channel.RaiseMessage(Envelope.Create(EnvelopeKind.Response, DebugGetPanelsResult.MessageType, message));
     }
 
+    /// <summary>ランタイムの <c>RenderGraphSnapshot</c> イベント（本文は passes、resources、accesses の 3 つの配列）を受け取る。</summary>
+    public void ReceiveRenderGraphSnapshot(string snapshotJson)
+    {
+        var body = (JsonObject)JsonNode.Parse(snapshotJson)!;
+        var message = new RenderGraphSnapshot
+        {
+            Passes = body["passes"]?.DeepClone(),
+            Resources = body["resources"]?.DeepClone(),
+            Accesses = body["accesses"]?.DeepClone(),
+        };
+        Channel.RaiseMessage(Envelope.Create(EnvelopeKind.Event, RenderGraphSnapshot.MessageType, message));
+    }
+
     public void ReceiveValues(string valuesJson, int revision = 1)
     {
         var message = new DebugValues { Revision = revision, Values = JsonNode.Parse(valuesJson) };

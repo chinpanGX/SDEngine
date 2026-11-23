@@ -445,6 +445,26 @@ namespace SDEngine::EditorLink
         int32_t revision = 0;
     };
 
+    // Render Graph のグラフの情報（FR-RG-06）。本文は RenderGraph の ToJson と同じ passes、resources、accesses の
+    // 3 つの配列。グラフの構成が変わったときと、SetRenderGraphLive で Paused にしたときに送る（Q-DBG-02）。
+    struct RenderGraphSnapshot
+    {
+        static constexpr std::string_view TYPE_NAME = "RenderGraphSnapshot";
+
+        nlohmann::json passes = nlohmann::json::array();
+        nlohmann::json resources = nlohmann::json::array();
+        nlohmann::json accesses = nlohmann::json::array();
+    };
+
+    // Render Graph Viewer の Live / Paused。live が false の間は、構成が変わっても送らない。false にしたとき
+    // と、true に戻したときに、そのときのグラフの情報を 1 回送る。
+    struct SetRenderGraphLive
+    {
+        static constexpr std::string_view TYPE_NAME = "SetRenderGraphLive";
+
+        bool live = true;
+    };
+
     template <typename T>
     concept Message = requires {
         { T::TYPE_NAME } -> std::convertible_to<std::string_view>;

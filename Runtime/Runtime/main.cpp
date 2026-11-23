@@ -30,9 +30,11 @@
 #include "EditorLink/DebugPanelService.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
+#include "EditorLink/RenderGraphSnapshotSender.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/StatsSender.h"
 #include "RenderGraph/GpuTimer.h"
+#include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -70,6 +72,26 @@ namespace
                                                 0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
     // D3D12_RESOURCE_STATE_PRESENT。Runtime.exe では d3d12.h を読まないため（cpp-runtime.md）。
     constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
+
+    // 今のフレームの描画の構成（クリア → シーン。バックバッファへ描く）を、Render Graph に宣言して Compile する。
+    // 描画の実行はまだ Render Graph を通していない（RenderPipeline の要件で置き換える）ので、execute は空。
+    // Render Graph Viewer（FR-DBG-04）へグラフの情報を送る元にする（FR-RG-06）。
+    void DeclareFrameStructure(SDEngine::RenderGraph::RenderGraph& graph,
+                               const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+    {
+        namespace Rg = SDEngine::RenderGraph;
+        graph.Reset();
+        const Rg::TextureHandle output = graph.ImportTexture(
+            "BackBuffer",
+            {.width = back_buffer.GetWidth(), .height = back_buffer.GetHeight(), .format = back_buffer.GetFormat()});
+        graph.AddPass(
+            "Clear", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
+            [](Rg::RenderGraphContext&) {});
+        graph.AddPass(
+            "Scene", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
+            [](Rg::RenderGraphContext&) {});
+        graph.Compile();
+    }
 
     std::string DescribeHresult(HRESULT hr)
     {
@@ -520,6 +542,15 @@ namespace
                 static_cast<void>(editor->Send(envelope));
             });
         }
+        // Render Graph Viewer（FR-DBG-04）へのグラフの情報の送信（FR-RG-06）。構成が変わったときだけ送る。
+        SDEngine::RenderGraph::RenderGraph frame_graph;
+        std::optional<SDEngine::EditorLink::RenderGraphSnapshotSender> render_graph_sender;
+        if (editor)
+        {
+            render_graph_sender.emplace([&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
         using Clock = std::chrono::steady_clock;
         std::optional<Clock::time_point> previous_frame_start;
         float frames_per_second = 0.0f;
@@ -585,6 +616,7 @@ namespace
                 editor->ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
                     NoteEditorMessage(envelope, editor_lifetime);
                     debug_service->HandleMessage(envelope);
+                    render_graph_sender->HandleMessage(envelope);
                 });
                 exit_request = editor->GetExitRequest();
                 if (exit_request)
@@ -599,6 +631,8 @@ namespace
                 // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
                 editor->PumpLogs(frame_start);
                 debug_service->Update(frame_start);
+                DeclareFrameStructure(frame_graph, (*swap_chain)->GetCurrentBackBuffer());
+                render_graph_sender->Update(frame_graph);
             }
             // 段階の続きの再開と、システムの実行は SystemRunner
             // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。

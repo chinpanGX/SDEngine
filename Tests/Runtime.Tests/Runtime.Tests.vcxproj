@@ -49,7 +49,7 @@
   <ItemDefinitionGroup>
     <Link>
       <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
-      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib /WHOLEARCHIVE:RenderGraph.lib %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -87,6 +87,8 @@
     <ClCompile Include="RenderGraph\PassMarkerAndTimestampTests.cpp" />
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
+    <ClCompile Include="RenderGraph\RenderGraphPanelTests.cpp" />
+    <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
     <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
@@ -129,6 +131,7 @@
     <ClCompile Include="EditorLink\MessageRoundTripTests.cpp" />
     <ClCompile Include="EditorLink\PlayStateMessageTests.cpp" />
     <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
+    <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
     <ClCompile Include="EditorLink\StatsSenderTests.cpp" />

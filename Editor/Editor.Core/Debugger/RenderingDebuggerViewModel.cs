@@ -23,6 +23,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     private readonly IRuntimeChannel? _channel;
     private bool _isVisible = true;
     private bool _rebuilding;
+    private RenderGraphSnapshotModel? _latestRenderGraph;
 
     [ObservableProperty]
     private DebugPanelViewModel? _selectedPanel;
@@ -75,6 +76,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         router.Register<DebugGetPanelsResult>(OnPanelsReceived);
         router.Register<DebugPanelsChanged>(_ => RequestPanels());
         router.Register<DebugValues>(OnValuesReceived);
+        router.Register<RenderGraphSnapshot>(OnRenderGraphSnapshotReceived);
         router.Register<StaleRevision>(_ => RequestPanels());
         if (_channel?.IsConnected == true)
         {
@@ -104,6 +106,10 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     {
         var selectedName = SelectedPanel?.Name;
         _rebuilding = true;
+        // 作り直しても、Render Graph Viewer の Live / Paused と表示の設定を引き継ぐ（ランタイムは Paused のままなので）。
+        var viewerStates = Panels.ToDictionary(
+            panel => panel.Name,
+            panel => panel.Widgets.OfType<RenderGraphViewerViewModel>().Select(viewer => (viewer.IsLive, viewer.ShowCulled, viewer.PassFilter)).ToList());
         foreach (var old in Panels)
         {
             old.Dispose();
@@ -117,7 +123,25 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
             {
                 try
                 {
-                    Panels.Add(new DebugPanelViewModel(definition, SendSetWidget, SendInvoke));
+                    var panel = new DebugPanelViewModel(definition, SendSetWidget, SendInvoke, SendRenderGraphLive);
+                    if (_latestRenderGraph is { } latest)
+                    {
+                        // 定義より先に届いた情報（ランタイムは、構成が変わったときだけ送る）を、作ったばかりの画面に当てる。
+                        panel.ApplyRenderGraphSnapshot(latest);
+                    }
+                    if (viewerStates.TryGetValue(panel.Name, out var states))
+                    {
+                        // 情報を当てたあとで Paused にする（先に止めると、表が空のままになる）。Paused は SetRenderGraphLive で
+                        // ランタイムにも伝わるので、ランタイムの状態と合う。
+                        var viewers = panel.Widgets.OfType<RenderGraphViewerViewModel>().ToList();
+                        for (var index = 0; index < viewers.Count && index < states.Count; index++)
+                        {
+                            viewers[index].ShowCulled = states[index].ShowCulled;
+                            viewers[index].PassFilter = states[index].PassFilter;
+                            viewers[index].IsLive = states[index].IsLive;
+                        }
+                    }
+                    Panels.Add(panel);
                 }
                 catch (InvalidDataException)
                 {
@@ -151,6 +175,33 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// <c>RenderGraphSnapshot</c>（FR-RG-06）を、Render Graph Viewer に当てる。ランタイムは構成が変わったときだけ送るので、最新のものを
+    /// 持っておき、あとから作った画面にも当てる。形が正しくない情報は捨てる。
+    /// </summary>
+    internal void OnRenderGraphSnapshotReceived(RenderGraphSnapshot message)
+    {
+        RenderGraphSnapshotModel snapshot;
+        try
+        {
+            snapshot = RenderGraphSnapshotModel.Parse(new JsonObject
+            {
+                ["passes"] = message.Passes?.DeepClone(),
+                ["resources"] = message.Resources?.DeepClone(),
+                ["accesses"] = message.Accesses?.DeepClone(),
+            });
+        }
+        catch (InvalidDataException)
+        {
+            return;
+        }
+        _latestRenderGraph = snapshot;
+        foreach (var panel in Panels)
+        {
+            panel.ApplyRenderGraphSnapshot(snapshot);
+        }
+    }
+
     private void Subscribe()
     {
         var panels = _isVisible && SelectedPanel is { } selected ? new[] { selected.Name } : [];
@@ -161,6 +212,11 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     {
         var message = new DebugSetWidget { Panel = panelName, Widget = widgetId, Revision = Revision, Value = value };
         Send(Envelope.Create(EnvelopeKind.Command, DebugSetWidget.MessageType, message));
+    }
+
+    private void SendRenderGraphLive(bool live)
+    {
+        Send(Envelope.Create(EnvelopeKind.Command, SetRenderGraphLive.MessageType, new SetRenderGraphLive { Live = live }));
     }
 
     private void SendInvoke(string panelName, string widgetId)

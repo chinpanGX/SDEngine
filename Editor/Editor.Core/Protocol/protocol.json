@@ -1,5 +1,5 @@
 {
-  "protocolHash": "ec473fbc2f4b3c0e",
+  "protocolHash": "74a7af6c041f47b4",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -762,6 +762,30 @@
     {
       "fields": [
         {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "passes"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "resources"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "accesses"
+        }
+      ],
+      "kind": "evt",
+      "type": "RenderGraphSnapshot"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -854,6 +878,18 @@
       ],
       "kind": "cmd",
       "type": "SetPlayState"
+    },
+    {
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "live"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetRenderGraphLive"
     },
     {
       "fields": [

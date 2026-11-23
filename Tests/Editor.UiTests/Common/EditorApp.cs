@@ -68,6 +68,14 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
+    /// Editor.exe を、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（D-TST-10。FR-RG-06 の送信を実際の出力で確かめる）。
+    /// </summary>
+    public static EditorApp LaunchWithGpuRuntime(string settingsDir)
+    {
+        return LaunchWithArguments(["--settings-dir", settingsDir, "--runtime-arg", "--debug-layer"]);
+    }
+
+    /// <summary>
     /// Editor.exe を、実際の Runtime.exe を <c>--null-render</c> で起動する形で起動する（FR-EDT-13）。
     /// ランタイムは、<c>RuntimeReady</c> を送る前に <paramref name="initDelayMs"/> ミリ秒待つ。Connecting の表示を、読む側が取りこぼさないため。
     /// </summary>
