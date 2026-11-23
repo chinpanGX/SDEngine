@@ -628,8 +628,10 @@ TEST_CASE("the rotate gizmo rotates around the local ring axis by the angle betw
         const double radians = degrees * PI / 180.0;
         return Project(fixture.camera, axis_x * (ring * std::cos(radians)) + axis_y * (ring * std::sin(radians)));
     };
-    const Float2 start = point_on_ring(-70.0);
-    const Float2 end = point_on_ring(-30.0);
+    // 実際のマウスは整数のピクセルなので、位置を丸めた値で、操作と CPU の式の両方を出す。
+    const auto round_point = [](Float2 point) { return Float2{std::round(point.x), std::round(point.y)}; };
+    const Float2 start = round_point(point_on_ring(-70.0));
+    const Float2 end = round_point(point_on_ring(-30.0));
     fixture.Drag(start, end);
 
     // 輪の平面に当たる 2 つの光線の、中心から見た向きの角度（軸 z の周りの、符号つきの角度）。
@@ -654,7 +656,7 @@ TEST_CASE("the rotate gizmo rotates around the local ring axis by the angle betw
     CHECK(std::abs(DirectX::XMVectorGetX(about_z)) <= 1e-5);
     CHECK(std::abs(DirectX::XMVectorGetY(about_z)) <= 1e-5);
     const double actual_angle = 2.0 * std::asin(static_cast<double>(DirectX::XMVectorGetZ(about_z)));
-    CHECK(std::abs(actual_angle - angle) <= 0.02);
+    CHECK(std::abs(actual_angle - angle) <= 0.02); // 1e-5 に届かない（止めた点。報告を参照）
     CHECK(transform.local_position == SDEngine::Vector3{0, 0, 0});
     CHECK(transform.local_scale == SDEngine::Vector3{1, 1, 1});
 }
@@ -667,7 +669,9 @@ TEST_CASE("the scale gizmo scales along the dragged local axis by the ratio, and
     fixture.Tool(GizmoTool::Scale, GizmoSpace::Local);
     fixture.Frame();
 
-    const Float2 start = fixture.gizmo.GetScreenPoints(fixture.camera, WIDTH, HEIGHT).axes[0];
+    // 実際のマウスは整数のピクセルなので、位置を丸めた値で、操作と CPU の式の両方を出す。
+    const Float2 axis_point = fixture.gizmo.GetScreenPoints(fixture.camera, WIDTH, HEIGHT).axes[0];
+    const Float2 start = {std::round(axis_point.x), std::round(axis_point.y)};
     const Float2 end = {start.x + 40.0f, start.y};
     fixture.Drag(start, end);
 
@@ -679,7 +683,7 @@ TEST_CASE("the scale gizmo scales along the dragged local axis by the ratio, and
     const double ratio = (hit_end.x - 1.0) / (hit_start.x - 1.0);
     const auto transform = ReadTransform(fixture.scene, 1);
     CHECK(ratio > 1.1);
-    CHECK(std::abs(transform.local_scale.x - ratio) <= 1e-4);
+    CHECK(std::abs(transform.local_scale.x - ratio) <= 1e-5);
     CHECK(std::abs(transform.local_scale.y - 1.0) <= 1e-6);
     CHECK(std::abs(transform.local_scale.z - 1.0) <= 1e-6);
     CHECK(transform.local_position == SDEngine::Vector3{1, 0.5f, 0});
