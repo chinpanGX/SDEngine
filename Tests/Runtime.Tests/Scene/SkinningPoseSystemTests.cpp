@@ -151,6 +151,7 @@ TEST_CASE("BindVrmSkin on entities loaded from a scene file adds no entities and
     size_t bound = 0;
     scene.ForEach<SkinnedMeshRenderer>([&](Entity entity) {
         const size_t bone_count = entity.Get<SkinnedMeshRenderer>().bones.size();
+        const auto bones_before = entity.Get<SkinnedMeshRenderer>().bones;
         SDEngine::Asset::ModelData model;
         SDEngine::Asset::NodeData node;
         node.mesh = 0;
@@ -162,6 +163,12 @@ TEST_CASE("BindVrmSkin on entities loaded from a scene file adds no entities and
         model.skins.push_back(skin);
         CHECK(BindVrmSkin(entity, model, 0));
         REQUIRE(entity.Has<SkinBinding>());
+        const auto& bones_after = entity.Get<SkinnedMeshRenderer>().bones;
+        REQUIRE(bones_after.size() == bones_before.size());
+        for (size_t i = 0; i < bones_before.size(); ++i)
+        {
+            CHECK(bones_after[i].guid == bones_before[i].guid);
+        }
         // 結び直しはボーンの数の分だけ逆バインド行列を持つ。ボーンの並びは SkinnedMeshRenderer が持つまま。
         CHECK(entity.Read<SkinBinding>().inverse_bind_matrices.size() == bone_count);
         ++bound;

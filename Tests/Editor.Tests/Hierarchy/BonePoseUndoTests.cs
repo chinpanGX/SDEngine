@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Numerics;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
@@ -59,6 +60,6 @@ public sealed class BonePoseUndoTests
         Assert.Equal(before, View().LocalRotation);
         Assert.Equal(sentBefore + 1, channel.Sent<SetFields>().Count);
         var sent = channel.Sent<SetFields>()[^1];
-        Assert.NotNull(sent.Fields!["localRotation"]);
+        Assert.True(JsonNode.DeepEquals(ViewCameraState.WriteQuaternion(before), sent.Fields!["localRotation"]));
     }
 }
