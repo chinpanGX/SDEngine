@@ -238,7 +238,7 @@
 | [1次情報](1次情報/README.md) | 24 |
 | [ビジュアルリファレンス](1次情報/ビジュアルリファレンス/README.md) | 33 |
 | [画像生成のプロンプト](1次情報/ビジュアルリファレンス/プロンプト.md) | 115 |
-| [決定記録](1次情報/決定記録.md) | 196 |
+| [決定記録](1次情報/決定記録.md) | 201 |
 | [概要（案）](1次情報/草案/00_overview.md) | 162 |
 | [機能要件](1次情報/草案/01_requirements.md) | 324 |
 | [画面ワイヤー](1次情報/草案/02_wireframes.md) | 718 |
@@ -267,7 +267,7 @@
 | ファイル | 行数 |
 |---|---|
 | [バッチファイル](rules/batch-files.md) | 11 |
-| [ビルドとテスト](rules/build-and-test.md) | 44 |
+| [ビルドとテスト](rules/build-and-test.md) | 45 |
 | [C++ のコーディング規約](rules/coding-style.md) | 147 |
 | [C++（Runtime）](rules/cpp-runtime.md) | 20 |
 | [C#（Editor）](rules/csharp-editor.md) | 16 |

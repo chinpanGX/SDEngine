@@ -19,6 +19,8 @@ set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=Debug"
 rem 2nd argument: filter for the L2 UI automation (dotnet test --filter). "none" skips it (D-PH-33). Empty = run all.
 set "UI_FILTER=%~2"
+rem 3rd argument: "noimages" skips the L2 image tests (the Release run at the end of a group, D-PH-51).
+set "IMAGE_MODE=%~3"
 
 pushd "%~dp0.." || exit /b 2
 set "ROOT=%CD%"
@@ -37,6 +39,7 @@ set "UI_ALL_SKIPPED=0"
 set "WINDOWS_TEST_BUILD_OK=0"
 set "RUNTIME_BUILD_OK=0"
 set "L2_IMAGES=0"
+set "IMAGES_SKIPPED=0"
 set "L2_STALE=0"
 set "L2_SKIP=0"
 set "L1_SKIP=0"
@@ -218,6 +221,7 @@ set "FAILED=1"
 rem ---- L2 image tests ----
 rem Each image Tests\Images\<scene>.png is drawn headless by Runtime.exe and compared (40_verification 3.4, D-ENG-57):
 rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 = missing data (SKIP with a reason).
+if /i "%IMAGE_MODE%"=="noimages" goto :skipimages
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
 >> "%LOG%" echo ===== L2 image tests =====
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
@@ -237,15 +241,23 @@ goto :l2done
 :skipl2
 >> "%OUT%" echo [SKIP] L2 image tests - Runtime.exe build failed
 set "FAILED=1"
+goto :l2done
+:skipimages
+>> "%OUT%" echo [SKIP] L2 image tests - noimages (Release at the end of a group runs L0 and L1 only, D-PH-51)
+set "IMAGES_SKIPPED=1"
 :l2done
 
 >> "%OUT%" echo.
 if not "!FAILED!"=="0" goto :resultfail
+if "!IMAGES_SKIPPED!"=="1" goto :resultimagesskipped
 if "!UI_ALL_SKIPPED!"=="1" goto :resultuiskipped
 >> "%OUT%" echo RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above.
 goto :resultdone
 :resultuiskipped
 >> "%OUT%" echo RESULT: PASS - L0, L1 and L2 image tests. L2 UI automation skipped. Pending approval and SKIP are listed above.
+goto :resultdone
+:resultimagesskipped
+>> "%OUT%" echo RESULT: PASS - L0 and L1. L2 image tests skipped (noimages). L2 UI automation: see above. Pending approval and SKIP are listed above.
 goto :resultdone
 :resultfail
 >> "%OUT%" echo RESULT: FAIL - details: %LOG%
