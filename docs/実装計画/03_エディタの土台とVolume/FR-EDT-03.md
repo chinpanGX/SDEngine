@@ -146,3 +146,7 @@ public void UnknownEventType_IsCountedAndIgnored() { }
 4. `Stats` の送信とステータスバーへのつなぎは、この要件で作る。FR-DBG-02 は値の元を `FrameStats` に替える。
 5. `DumpWorld` は notes C §3 の一覧（N-21-01 で採用）にあるので、この要件でメッセージと答えを作る（FR-PLC-05 などの統合テストが使う）。
 6. `SceneCommandApplier` は `Scene&` を持たず、`Apply(Scene&, const Envelope&)` で受ける（FR-EDT-14 の `Scene` の持ち替えのため）。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+1. 並びのフィールドの最小の形（`FieldTraits<std::vector<T>>`、`FieldInfo::element`、型情報の `element`）は、この要件だけで作る（決めたことの 1。D-ENG-70）。基本コンポーネントの Inspector 表示（FR-INS-05）は、これを使って Mesh Renderer の `materials` を登録し、YAML の並びと C# の `FieldSchema.Element` だけを足す（FR-INS-05 の決めたこと（D-PH-37）の 1）。impl/03 の実装（この要件は fa77d84）と同じ分け方。

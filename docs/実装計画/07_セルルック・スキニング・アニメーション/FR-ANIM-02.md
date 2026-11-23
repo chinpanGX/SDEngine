@@ -21,7 +21,7 @@
 | Scene | `Scene/AnimatorSystem.h/.cpp` | `SDEngine::Scene::AnimatorSystem` | Simulation の段階で、Transform のシステム（`TransformSystem`）の前に動く（D-ECS-06、D-ECS-07）。動く時の区別は「再生中だけ」（D-ECS-09）。`FrameTime::delta_seconds`（Time Scale を掛けたあと。FR-TIME-03）× Speed で再生位置を進め、今のクリップ 1 本を `SampleClip()` と `RetargetHumanoid()` でボーンの Transform に書く（D-ANIM-01、D-ANIM-04）。初めて動くときに、根の下の `VrmNodeReference`（FR-TOON-05）と VRM の Humanoid のボーンの対応（FR-TOON-01）から、ボーンのエンティティを結び付ける。停止中は動かず、シーンに保存したポーズのまま（Q-ANIM-04）。毎フレームのヒープ確保をしない（D-ENG-37） |
 | Scene | `Scene/Animation/ClipSampler.h/.cpp` | `SDEngine::Scene::SampleClip()`、`WrapClipTime()` | 再生位置 t の姿勢（Humanoid のボーンごとの、正規化されたローカル回転と Hips の移動）を求める。補間は位置が線形、回転が球面線形（Q-ANIM-02）。`WrapClipTime()`: len は全チャンネルのキーの時刻の最大値（`AnimationClip::GetLength()`。FR-ANIM-01）。Loop のときは t mod len（len ちょうどは 0 として最初のキーを使う）。最後と最初のキーが同じクリップでも同じ姿勢を 2 回描かない（t mod len が len にならないので、最後のキーの姿勢は描かない）。Loop でないときは len で止める |
 | Scene | `Scene/Animation/HumanoidRetarget.h/.cpp` | `SDEngine::Scene::RetargetHumanoid()`、`HumanoidRestPose` | VRM Animation の仕様の変換式 `B.LocalRotation = L · W⁻¹ · NormalizedLocalRotation · W` で、モデルのレストの回転を吸収する。Hips の位置に（モデルの腰の高さ / `.vrma` のレストの腰の高さ）を掛ける（Q-ANIM-06）。`HumanoidRestPose` は、モデル（VRM）と `.vrma` のレストの姿勢から、式の L と W と腰の高さを前もって求めて持つ |
-| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`、`main.cpp`（足す） | `--animation-time <秒>` | ヘッドレス実行（FR-TST-01）で Animator の再生位置を固定する（[40_検証](../../仕様書/品質/40_検証.md) の引数の一覧にある）。再生はせず、全部の Animator にその時刻の姿勢を 1 回当てて描く。数でない値は終了コード 2（D-ENG-57） |
+| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`、`main.cpp`（足す） | `--animation-time <秒>`、`--play` | `--animation-time`: ヘッドレス実行（FR-TST-01）で Animator の再生位置を固定する（[40_検証](../../仕様書/品質/40_検証.md) の引数の一覧にある）。再生はせず、全部の Animator にその時刻の姿勢を 1 回当てて描く。数でない値は終了コード 2（D-ENG-57）。`--play`: 起動したら再生の状態にする（`PlayController::SetState(Playing)` だけの最小の形。下の動作検証のヒープ確保の行が使う。決めたこと 4） |
 | Editor.Core | `Inspector/AnimatorInspectorViewModel.cs` | `SDEngine.Editor.Core.Inspector.AnimatorInspectorViewModel` | S-16 の Animator。Clips は Unity の配列の見せ方（要素の数、要素ごとのアセット参照の欄（FR-INS-07）、「+」で末尾に空の要素を足し、「−」で選んだ要素を消す。並べ替えは作らない）。Current Clip、Speed（0 以上）、Loop。変更はコマンドにして Undo に積み、ランタイムへ送る（`SetFieldsCommand`。FR-EDT-08）。再生位置は出さない |
 | Editor | `Editor/Inspector/AnimatorInspectorView.xaml` | — | S-16 の Animator の並び |
 | テスト | `Tests/Runtime.Tests/Scene/ClipSamplerTests.cpp`、`HumanoidRetargetTests.cpp`、`AnimatorSystemTests.cpp` | — | 下のテストコード |
@@ -36,7 +36,7 @@
 1. `SampleClip()`、`WrapClipTime()` と、そのテスト（下の 1、3）を作る。テストを先に書き、空の関数で失敗を確かめる。
 2. `HumanoidRestPose`、`RetargetHumanoid()` と、そのテスト（下の 2）を作る。
 3. `Animator`、`AnimatorPlaybackState`、`AnimatorSystem` を登録し、テスト 4、5 を通す。型情報の列挙と実行順の一覧に出ることも確かめる（FR-ECS-07 の決めたことの 1）。
-4. `--animation-time` を足し、`test_animation_pose.scene` をエディタで作って（同梱のモデルを置き、Animator を付けて Clips[0] に歩行を入れる）Git に入れる。ヘッドレス実行で描いて候補を作る（承認待ち）。
+4. `--animation-time` を足し、`test_animation_pose.scene` をシーンの YAML（02_規約 §3.4）を直接書いて作り（同梱のモデルを置き、Animator を付けて Clips[0] に歩行を入れる。D-TST-15）、読み込みのテストで開けることを確かめて Git に入れる。ヘッドレス実行で描いて候補を作る（承認待ち）。
 5. 足の最下点の高さを測るテスト（下の 6）で値を記録する。
 6. `AnimatorInspectorViewModel` と画面を作り、テストを通す。
 7. `RunTests.bat` を回す。
@@ -133,3 +133,7 @@ TEST_CASE("the lowest point of the feet at t = 0.5 is recorded")  // (5)。暫�
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
 3. 自己解決（D-PH-31）: マニフェスト（`Tests/Images/manifest.json`）の画像の項目に、省略できる 2 つの欄を足す。`args`（文字列の並び。L2 が共通の引数 `--scene <シーン> --frames <N> --compare <その PNG> --debug-layer --gpu-validation` のあとに付ける）と `scene`（描くシーンの名前。省略したときは画像の名前と同じ）。`test_animation_pose` の項目は `"args": ["--animation-time", "0.5"]` を持つ。`ImageManifest`（FR-TST-01）がこの 2 つを読み、マニフェストと画像の 1 対 1 のテストに「`scene` のシーンのファイルがある」ことを足す。シーンのファイルに再生位置を書く案と、`RunTests.bat` にシーンの名前で分ける行を書く案は採らない。理由: 引数の要る画像や、1 つのシーンから描く画像が増えても、マニフェストの項目を足すだけで `RunTests.bat` と Runtime.exe を変えずに済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+4. Runtime.exe の `--play` は、表でいちばん前にそれを使う（動作検証の `--count-allocations --play`）この要件で、起動したら `PlayController::SetState(Playing)` にするだけの最小の形で作る（D-PH-17）。デモ v1（FR-DEMO-01）の決めたこと 8 と、11 の再生中の操作の要件は、これを使う。理由: 使う要件のうち最も前で作れば、あとの要件は前に作られた引数を使うだけになる。

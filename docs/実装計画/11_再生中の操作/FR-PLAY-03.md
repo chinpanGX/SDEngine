@@ -140,3 +140,7 @@ TEST_CASE("mouse motion without the right button does not turn the camera")
 3. 自己解決（D-PH-31）: 角度の向きは、yaw 0 でカメラが中心の −Z 側（Unity の既定のカメラと同じく +Z を見る）、ドラッグの右で yaw が増え（中心のまわりを右へ回る）、上へのドラッグで pitch が増える（見下ろす）。向きは `ApplyOrbitInput` の符号の 1 か所で決める。理由: Unity の Scene View の右ドラッグの見回しと同じ感覚になり、逆にしたくなっても符号を変えるだけで済む。
 4. 自己解決（D-PH-31）: Target が空で Animator を持つエンティティも無いとき、または Target の参照先が消えたときは、そのフレームはカメラの Transform を書かず、警告を 1 回だけ出す（FR-ANIM-04 と同じ出し方）。理由: シーンを組み立て途中でも再生でき、中心の決め方を変えるときも `FindOrbitCenter` の 1 か所で済む。
 5. 自己解決（D-PH-31）: 暫定値は `OrbitSettings` の既定値に置き、コンポーネントの項目にはしない（Inspector に出さない）。理由: 仕様書の項目は Target だけで、最後の人の確認で値を決めたあとに Inspector に出すことになっても、`OrbitCamera` に `OrbitSettings` のフィールドを移すだけで済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+6. `--count-allocations --play` の `--play`（起動したら再生の状態にする）は、表でいちばん前にそれを使う「Animator コンポーネントとボーン更新」（FR-ANIM-02。07）で最小の形を作ったものを使う。この要件では足さない（デモ v1（FR-DEMO-01）は、`--frames` を省いたときのフレーム数だけを足す）。理由: ヒープ確保の確認（NFR-11）に要る引数が、表で前の要件でそろう（D-PH-17）。

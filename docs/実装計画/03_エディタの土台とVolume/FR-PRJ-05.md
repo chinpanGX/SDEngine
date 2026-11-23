@@ -16,7 +16,7 @@
 
 ### 作るファイルとクラス（名前と役割だけ）
 
-`.meta` は YAML で、書くのはエディタだけ、読むのはエディタとランタイム（D-ENG-12、D-ENG-13）。GUID はハイフンなし、小文字の 16 進数 32 桁、サブアセットは `{"guid", "fileID"}`（D-CNV-09。シーンや Profile の YAML の中では `{fileID: <ID>, guid: <GUID>, type: <2 か 3>}`。D-ENG-59 (A)）。対象は Scene、VolumeProfile、Material、RenderPipelineAsset、テクスチャ、メッシュ（glTF、FBX）、VRM、`.vrma`（D-ENG-53）。`fileFormatVersion` は Unity の今の `.meta` と同じ 2。
+`.meta` は YAML で、書くのはエディタだけ、読むのはエディタとランタイム（D-ENG-12、D-ENG-13）。テストのデータの `.meta` は、実装者かテストのコードが書いてよい（D-ENG-74。D-ENG-13 の例外）。GUID はハイフンなし、小文字の 16 進数 32 桁、サブアセットは `{"guid", "fileID"}`（D-CNV-09。シーンや Profile の YAML の中では `{fileID: <ID>, guid: <GUID>, type: <2 か 3>}`。D-ENG-59 (A)）。対象は Scene、VolumeProfile、Material、RenderPipelineAsset、テクスチャ、メッシュ（glTF、FBX）、VRM、`.vrma`（D-ENG-53）。`fileFormatVersion` は Unity の今の `.meta` と同じ 2。
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
@@ -57,3 +57,4 @@
 4. Profile の Texture のパラメータ: ここでは替えず、アセット参照フィールドの割り当て（FR-INS-07）で GUID に替える（D-EDT-33。[FR-VOL-02](FR-VOL-02.md) の決めたこと 1）。値の形と前の形のパスの引き直しは D-EDT-32 (2)。
 5. 移動とリネームの API と CPU テストは FR-PRJ-05 で作る。
 6. 画面の操作（D-EDT-18）: Unity と同じ形で足す。リネームは F2 か右クリック > Rename で一覧の名前をその場で編集し、Enter で確定、Esc でやめる。移動はアセットをフォルダツリーか一覧のフォルダへドラッグする。行き先に同じ名前があるときは操作をやめて Console に警告を出す。ファイルの操作なので Undo の対象にしない（NFR-05 の範囲から外す）。
+7. glTF のサブアセットの fileID（2026-11-23。D-ENG-74、D-PH-37）: Unity と同じ並びで振る。Mesh は 4300000 + 2n、Material は 2100000 + 2n（n は glTF の `meshes`、`materials` の番号）。impl/03 の `Tests/Data/Sponza/glTF/Sponza.gltf.meta` は Material が 2100000、2100002、2100004…と 2 ずつで、同じ振り方。

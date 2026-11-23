@@ -23,13 +23,13 @@
 |---|---|---|
 | `Assets/LICENSES.json` | 台帳 | ファイル（またはフォルダ）ごとに、出所、ライセンス、確認した日、確認した人。形は D-AST-12（下の決めたことの 5）。今ある `Assets/Characters/`、`Assets/Environment/`、`Assets/Motions/` から書く。あとで `Assets/Scenes/`、`Assets/Settings/`（D-ENG-52 の (9)）も載せる |
 | `Editor/Editor/Fonts/` | エディタのリソース | エディタに同梱するフォント（Noto Sans JP の Regular と Bold。SIL OFL 1.1。D-ENG-72）とアイコン（Material Symbols。Apache-2.0）と、それぞれのライセンスの文（D-ENG-52 の (10)）。Editor のプロジェクトに同梱するフォント、アイコン、画像のファイルすべてを「エディタのリソース」とし、台帳に載せる（決めたことの 3） |
-| `Tests/Check-Licenses.ps1`（L1） | 台帳の検査 | `Assets/`、エディタのリソース、`Tests/Data/` の Git に入れたすべてのファイル（`git ls-files` で取る。Sponza のように Git に入れないものは見ない）が、台帳のどれかの項目（ファイルかフォルダ。パスはリポジトリの直下からの相対）に入り、項目に 4 つの欄がそろっていることを確かめる。`licenseFile` が書いてあれば、そのファイルがあることも確かめる。`checkedBy` が空の項目は FAIL にせず、数を結果に出す（D-AST-12）。`RunTests.bat` から回す。FR-AST-02 の 4 つの検査（[43_資材](../../仕様書/キャラクター/43_資材.md) §3.4）とは別の検査にする（決めたことの 2、D-AST-10） |
+| `Tests/Check-Licenses.ps1`（L1） | 台帳の検査 | `Assets/`、エディタのリソース、`Tests/Data/` の Git に入れたすべてのファイル（`git ls-files` で取る。Sponza の本体のように Git に入れないものは見ない。`Tests/Data/Sponza/` の `.meta` だけは自作として台帳の項目に載せる（Sponza の本体は Khronos のもので、Git に入れないので台帳の対象外。D-AST-11、D-ENG-74））が、台帳のどれかの項目（ファイルかフォルダ。パスはリポジトリの直下からの相対）に入り、項目の `path`、`source`、`license` がそろい、`licenseFile` が書いてあればそのファイルがあることを確かめる（`checkedOn` と `checkedBy` は空でよい。D-AST-12）。`checkedBy` が空の項目は FAIL にせず、数を結果に出す（D-AST-12）。`RunTests.bat` から回す。FR-AST-02 の 4 つの検査（[43_資材](../../仕様書/キャラクター/43_資材.md) §3.4）とは別の検査にする（決めたことの 2、D-AST-10） |
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. 台帳に 4 つの欄 | 台帳の検査が、各項目の欄を確かめる | `Build/test-results.txt` の L1 の行 |
+| 1. 台帳の欄（`path`、`source`、`license`。`licenseFile` があればそのファイル） | 台帳の検査が、各項目の欄を確かめる | `Build/test-results.txt` の L1 の行 |
 | 2. すべてのファイルが台帳にある | 台帳の検査が通る。検証のエージェントが、台帳に無いファイルを一時的に置いて FAIL になることを確かめ、消す | `Build/test-results.txt` の 2 回分の行 |
 | 3. フォルダごとの LICENSE | 「資材のライセンスとクレジットの明記」（FR-AST-02。07）の検査の (2)（資材のフォルダごとに LICENSE で始まるファイルがある）。FR-AST-02 を作る前は、検証のエージェントが資材のフォルダごとに LICENSE があることをファイルを探して確かめる | 同上、探した結果 |
 | 4. 中身の正しさは L3 | 新しいアセットを足したら、[99 人の確認](../99_人の確認.md) で利用者が台帳を見る項目に足す | 99 の記録 |

@@ -31,11 +31,11 @@ GPU フレーム時間の平均は、暫定値（案）従来版の 105% 以下�
 | RenderGraph | `RenderGraph/RenderGraph.h/.cpp`（足す） | `CompiledGraph::barrier_mode`、`CompiledGraph::emitted_barrier_count`、`SetBarrierMode()` | `Compile()` で本数を数えて残す。`EmitBarriers()` は Enhanced で出さない遷移を飛ばす（計画は 1 つ、出し方だけが違う） |
 | RenderGraph | `RenderGraph/RenderGraphSnapshot.h/.cpp`、`RenderGraphSnapshotJson.cpp`（FR-RG-06 で作ったもの。足す） | `RenderGraphSnapshot::barrier_mode`、`barrier_count` | (c) の「Render Graph の出力に方式と本数を残す」。JSON には `barrierMode`（`"legacy"` / `"enhanced"`）と `barrierCount` を足す。Render Graph Viewer（FR-DBG-04）は値を出すだけ（表示を足すのは要るとき） |
 | Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`main.cpp` | — | `--barrier-mode <legacy\|enhanced>`（既定 `enhanced`。使えないときは `legacy` にしてログに書く）と、汎用の `--compare-variants <設定>=<値A>,<値B>`（決めたこと 4）を足す。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す（「名前を書いていない引数は、作るときに名前を決めてこの注に足す」） |
-| Runtime.exe | `Runtime/Runtime/VariantComparison.h/.cpp` | `RunVariantComparison()` | 同じシーンを 2 つの設定で順に描き、最後のフレームの出力を `CompareImages`（`Core/ImageCompare`）で比べ、`tolerances.json` の画像テストの行（平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255）で判定する。`--measure-frame-time <出力>` があれば、設定ごとに §3.5 の測り方（120 フレームを捨て、600 フレームの平均）で GPU フレーム時間を測り、JSON に平均、比、Render Graph の方式と本数、アダプタ名を書く。終了コードは D-ENG-57（0 PASS、1 FAIL、5 データが無い） |
-| ツール | `Tools/Test-FrameTimeRatio.ps1` | — | `--measure-frame-time` の JSON を読み、比を `Tests/tolerances.json` の行（`-Tolerance <行の名前>`。既定は `variant_frame_time_ratio`、暫定 1.05。決めたこと 5）と比べて PASS / FAIL を出す。アダプタ名に RTX Spark N1X が無ければ値を出して SKIP（§3.5） |
+| Runtime.exe | `Runtime/Runtime/VariantComparison.h/.cpp` | `RunVariantComparison()` | 同じシーンを 2 つの設定で順に描き、最後のフレームの出力を `CompareImages`（`Core/ImageCompare`）で比べ、`tolerances.json` の画像テストの行（平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255）で判定する。`--pass-timings <出力>`（FR-DBG-03 で作ったもの。決めたこと 6）があれば、設定ごとに §3.5 の測り方（`--frames 720` で、120 フレームを捨て、600 フレームの平均）で GPU フレーム時間を測り、FR-DBG-03 の JSON に、設定ごとの `frame_ms`、比、Render Graph の方式と本数を足して書く（アダプタ名は FR-DBG-03 の欄）。終了コードは D-ENG-57（0 PASS、1 FAIL、5 データが無い） |
+| ツール | `Tools/Test-FrameTimeRatio.ps1` | — | `--pass-timings` と `--compare-variants` の JSON を読み、比を `Tests/tolerances.json` の行（`-Tolerance <行の名前>`。既定は `variant_frame_time_ratio`、暫定 1.05。決めたこと 5）と比べて PASS / FAIL を出す。アダプタ名に RTX Spark N1X が無ければ値を出して SKIP（§3.5） |
 | テスト | `Tests/Runtime.Tests/RenderHardwareInterface/EnhancedBarrierMappingTests.cpp` | — | `ToEnhancedBarrier` の表がすべての `ResourceState` を覆い、読む状態の Access に書き込みが入らないこと（CPU） |
 | テスト | `Tests/Runtime.Tests/RenderGraph/BarrierCountTests.cpp` | — | (c) の CPU テスト。Deferred の形の Render Graph（FR-RG-02 のテストのグラフに、GBuffer → Lighting → Post の並びを足したもの）を、デバイス無しで 2 つの方式でコンパイルし、Enhanced の本数が従来以下で、スナップショットの JSON に方式と本数が出ること |
-| テスト | `Tests/RunTests.bat`（変える） | — | L2 に 2 行を足す: `L2 barrier-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants barrier-mode=legacy,enhanced --debug-layer --gpu-validation`）と `L2 barrier-frame-time`（同じ引数に `--measure-frame-time Build/perf/barrier.json` を付け、`Test-FrameTimeRatio.ps1` で判定） |
+| テスト | `Tests/RunTests.bat`（変える） | — | L2 に 2 行を足す: `L2 barrier-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants barrier-mode=legacy,enhanced --debug-layer --gpu-validation`）と `L2 barrier-frame-time`（同じ引数に `--frames 720 --pass-timings Build/perf/barrier.json` を付け、`Test-FrameTimeRatio.ps1` で判定） |
 
 - Sponza は `Tools/GetSponza.ps1` で `Tests/Data/Sponza/` に取る。無いときは終了コード 5 で、理由を付けた SKIP にする（D-TST-09。SKIP は合格に数えない）。
 - 方式は `CommandList` の中だけで切り替える。RenderGraph と各パスのコードは方式を知らない（後から Enhanced だけにするときも `CommandList` を変えるだけで済む）。
@@ -45,7 +45,7 @@ GPU フレーム時間の平均は、暫定値（案）従来版の 105% 以下�
 1. `BarrierMode`、`EnhancedBarrierDesc`、`ToEnhancedBarrier` を作る。テストを先に書く（下の 1）。
 2. `CountEmittedBarriers` と `CompiledGraph` の本数を作り、スナップショットに足す。テストを先に書く（下の 2）。
 3. `Device::SupportsEnhancedBarriers`、`CommandList` の方式の切り替え、`Texture` の Layout を作る。既存の L1 と L2 がすべて `legacy` で通ることを確かめてから、既定を `enhanced` にして通ることを確かめる。
-4. `--barrier-mode`、`--compare-variants`、`--measure-frame-time` と `VariantComparison` を作り、40_検証 の引数の注に名前を足す。
+4. `--barrier-mode`、`--compare-variants` と `VariantComparison` を作り、`--compare-variants` のときの `--pass-timings` の書き方を足す（決めたこと 6）。40_検証 の引数の注に名前を足す。
 5. `Tests/tolerances.json` に `variant_frame_time_ratio` を足し、40_検証 §3.9 の変更履歴に書く（D-TST-04。FR-TST-05 の手順）。`Test-FrameTimeRatio.ps1` を作る。
 6. `RunTests.bat` に 2 行を足し、回す。比と本数を、まとまりの表の補足と [実装で確定すること](../../仕様書/実装で確定すること.md) の行に沿って記録する。
 
@@ -128,3 +128,7 @@ TEST_CASE("render graph snapshot json keeps the barrier mode and count")
 3. 自己解決（D-PH-31）: (c) の「本数」は、そのフレームで `CommandList` に実際に出したバリアの数（遷移とエイリアシングの合計）にし、Enhanced では前後の Sync / Access / Layout がすべて同じ遷移を出さない。理由: 方式による違いがそのまま本数に出て、数え方が 1 つの関数（`CountEmittedBarriers`）で済む。
 4. 自己解決（D-PH-31）: 2 つの版の比較は、Runtime.exe の汎用の引数 `--compare-variants <設定>=<値A>,<値B>` で 1 回の実行の中で行い、`<設定>` は同じ名前の起動の引数（ここでは `--barrier-mode`）と同じ関数で当てる。Async Compute へのパス振り分け（FR-RG-08）と SER によるトレースの並べ替え（FR-GI-07-SER）も同じ引数を使う。理由: golden を使わない「2 つの版の比較」を 1 つの仕組みにまとめ、比べる設定を足すときは設定の名前を 1 つ登録するだけで済む。
 5. 自己解決（D-PH-31）: GPU フレーム時間の比の閾値は、`Tests/tolerances.json` に `variant_frame_time_ratio`（暫定 1.05）として 1 か所に置き、FR-RG-08、FR-GI-07、FR-GI-07-SER も同じ行を使う。値は測って記録し、最後の人の確認で決める。理由: 暫定値を変えるときに 1 行を書き換えるだけで済み、変更履歴（40_検証 §3.9）にも残る。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+6. GPU フレーム時間は、新しい引数を作らず、「パスごとの GPU 時間」（FR-DBG-03）で作った `--pass-timings <出力>` で測る（NFR-07 の決めたこと 5）。`--compare-variants` と一緒に渡すと、設定ごとの `frame_ms`（最初の 120 フレームを捨てた残りの平均。§3.5 の測り方では `--frames 720`）と比を同じ JSON に書く。FR-RG-08、FR-GI-07-SER、FR-RND-08 も同じ形で使う。理由: 40_検証 §2 の注（NFR-07 は `--pass-timings` と同じ引数）に合い、実装済みの引数（impl/03 の `--pass-timings`）を広げるだけで済む。

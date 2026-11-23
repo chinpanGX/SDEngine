@@ -28,7 +28,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 | Editor | Inspector の部品（FR-INS-01〜03 の XAML） | AutomationId | `Inspector.<コンポーネントの型名>.<フィールド名>`。ヘッダは `Inspector.<型名>.Header`。Transform の軸は `Inspector.Transform.localPosition.X` のように軸名を足す。フィールド名は型情報の名前（Unity のシリアライズ名から `m_` を除いたもの。D-ENG-61 (7)） |
 | テストシーン | `Tests/Scenes/inspector_basic.scene` | — | FR-ECS-06 のシーンのファイル（YAML）。Directional Light（Transform、Light）、Camera（Transform、Camera）、Cube（Transform、Mesh Filter、Mesh Renderer）の 3 つ（D-TST-09）。Cube の Mesh Filter の `mesh` と Mesh Renderer の `materials` は、この要件では空（無参照）にする |
 | Editor | `App.xaml.cs`（変える） | `--test-scene <シーンのファイル>`、`--select <エンティティ名>` | UI テスト用の起動の引数。`--test-scene` は FR-ECS-06 のシーンのファイルを読む（D-EDT-16）。`--select` は、読んだシーンのその名前のエンティティを選んだ状態（`SelectionService.Set`）で起動する。複数は `,` で区切る（D-EDT-19）。選ぶ UI（Hierarchy の FR-HIE-01、クリック選択の FR-SV-04）は表で後ろにあるので、この要件で最初に使う UI テストのために作る |
-| Core | `Core/Reflection/FieldJson.h`、`Core/Reflection/TypeInfo.h`、`Core/Reflection/SchemaWriter.cpp`（FR-ECS-05、FR-EDT-02 で作ったものに足す） | `FieldTraits<std::vector<T>>`、`FieldInfo::element`、`FieldInfoToSchemaJson()` | 並びのフィールド（`ftype` が `list`）の最小の形（D-PH-17。最初の使い手が Mesh Renderer の `materials`）。`std::vector<T>` を JSON の配列で読み書きし、要素の型を `FieldInfo::element`（要素 1 つ分の `FieldInfo`。名前は空）に持つ。型情報には `"element": {"ftype": ..., "ref": ...}` を書く（D-EDT-27）。今ある型（`FieldType::List` はあるが使われていない）と関数の形は変えず、足すだけ。要素に使える型は、今ある値の型（`AssetRef` を含む）だけにする（並びの並び、構造体の並びは作らない） |
+| Core | `Core/Reflection/FieldJson.h`、`Core/Reflection/TypeInfo.h`、`Core/Reflection/SchemaWriter.cpp`（編集結果とランタイム応答のやり取り（FR-EDT-03）で作ったもの。この要件では変えない） | `FieldTraits<std::vector<T>>`、`FieldInfo::element`、`FieldInfoToSchemaJson()` | 並びのフィールド（`ftype` が `list`）の C++ の型と型情報（`element`）は、表で前にある FR-EDT-03 が作る（D-ENG-70）。この要件は、最初の使い手として Mesh Renderer の `materials`（`std::vector<AssetRef>`）を登録して使い、型情報に `"element": {"ftype": "ref", "ref": ...}` が書かれることを下の 6 のテストで確かめるだけにする（D-EDT-27） |
 | Asset | `Asset/ComponentYaml.cpp`（FR-ECS-05 で作ったものに足す） | — | 並びを YAML のブロックの並び（`m_Materials:` の下に `- {fileID: , guid: , type: }`。Unity の MeshRenderer と同じ）で書き、読む。空は `[]`。Mesh Filter の `mesh` は 1 つの `AssetRef` なので、今ある `AssetRef` の読み書き（`m_Mesh: {fileID: 0}` が無参照）をそのまま使う |
 | Editor.Core | `Schema/SchemaDocument.cs`（FR-EDT-02 で作ったものに足す）、`Data/ComponentData.cs` と C# のシーンの YAML（FR-ECS-06） | `FieldSchema.Element` | `element` を読む（無ければ null）。`list` の値を配列として検証し、YAML の並びを読み書きする |
 | UI テスト | `Tests/Editor.UiTests/Common/EditorApp.cs`（FR-EDT-04 で作ったものに足す） | `EditorApp.Launch(testScene, select)` | `--test-scene` と `--select` を付けて Editor.exe を起動する |
@@ -51,7 +51,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[25_Inspector](../../
 
 ### 手順
 
-1. 並びのフィールドの最小の形（`FieldTraits<std::vector<T>>`、`FieldInfo::element`、型情報の `element`、C++ と C# の YAML の並び、`FieldSchema.Element`）を、テストを先に書いて足す（下の 6）。
+1. 並びのフィールドのうち、この要件で足す分（C++ と C# の YAML の並び、`FieldSchema.Element`）を、テストを先に書いて足す（下の 6）。C++ の型と型情報の `element`（`FieldTraits<std::vector<T>>`、`FieldInfo::element`）は FR-EDT-03 で作ってあるものを使う。
 2. Light、Camera、Mesh Filter、Mesh Renderer の構造体と型情報の登録を、上の表のフィールドで作る。既定値の一致のテスト（FR-EDT-02 の `SchemaWriterTests`）が、この 4 つでも通ることを確かめる。
 3. `EulerAngles` のテストを先に書き（下の 1）、実装する。
 4. `TransformEditorViewModel` と、Light、Camera を編集して Undo するテストを先に書き（下の 2、3）、実装する。
@@ -167,7 +167,7 @@ public class BasicComponentsTests
 3. UI テストのエンティティは、Editor.exe の `--test-scene <シーンのファイル>` で FR-ECS-06 のシーンのファイルを読ませて作る（D-EDT-16 と同じ）。ファイルは `Tests/Scenes/<名前>.scene` に置く（D-ENG-59）。選ぶのは `--select <エンティティ名>`（D-EDT-19）。
 4. AutomationId は `Inspector.<コンポーネントの型名>.<フィールド名>`、ヘッダは `Inspector.<型名>.Header`。
 5. Light の Shadow Type のフィールド名（2026-11-23）: `shadowType` にする。D-EDT-17 の (5) で表示名は Nicify の規則だけで作る（型情報に表示名を足さない）ので、S-03 の「Shadow Type」になる名前にする（前の `shadows` では「Shadows」になり、S-03 と D-PH-18 に合わなかった）。enum の値は `NoShadows` / `SoftShadows`（Nicify で No Shadows / Soft Shadows）。ファイルの名前は `m_ShadowType`（D-ENG-59 (C)）。
-6. Mesh Renderer の `materials`（2026-11-23。D-EDT-27。仮の ID）: 型情報の `list` に要素の型（`element`）を足し、`std::vector<AssetRef>` を持つ並びのフィールドの最小の形をこの要件で作る（D-PH-17）。実装済みの FR-ECS-05、FR-EDT-02 のコード（`FieldJson.h`、`TypeInfo.h`、`SchemaWriter.cpp`、`SchemaDocument.cs`）には足すだけで、今ある形は変えない。並びの行（Unity の配列の見せ方）は FR-INS-07 で作る。
+6. Mesh Renderer の `materials`（2026-11-23。D-EDT-27。仮の ID）: `std::vector<AssetRef>` を持つ並びのフィールドにする。C++ の型と型情報の `element` は FR-EDT-03 で作ったものを使い、この要件は YAML の並びと C# の `FieldSchema.Element` を足す（受け持ちは下の「決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）」の 1 で改めた）。並びの行（Unity の配列の見せ方）は FR-INS-07 で作る。
 7. Mesh Filter（2026-11-23。仮 ID D-ECS-10）: メッシュの参照は Unity と同じく Mesh Filter（`MeshFilter`、クラス ID 33、`category` は Rendering、フィールド `mesh: AssetRef`（`assetType` は Mesh、既定は無参照）、ファイルの名前は `m_Mesh`）に持ち、Mesh Renderer は `enabled` と `materials` のままにする（FR-ECS-04 の決めたこと、20_ECS 3.3 節）。構造体と型情報の登録はこの要件で作り（表で FR-ECS-04 より前にあるため）、`inspector_basic.scene` の Cube と UI テストに足す。Mesh の行は FR-INS-07 で作る。
 
 ### テストコード（並びのフィールド。手順 1）
@@ -188,3 +188,7 @@ TEST_CASE("MeshRenderer materials is a list of Material references in the schema
 }
 // 2 つの要素を持つ materials を ComponentYaml で書いて読み、同じ値に戻る（C# の SceneYaml でも同じ）
 ```
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+1. 並びのフィールドの最小の形の受け持ち（決めたことの 6 を置き換える）: C++ の `FieldTraits<std::vector<T>>`、`FieldInfo::element`、型情報（`schema.json`、`protocol.json`）の `element` は、表で前にある編集結果とランタイム応答のやり取り（FR-EDT-03。D-ENG-70）で作る。この要件は、それを使って Mesh Renderer の `materials` を登録し、残りの分（C++ の `ComponentYaml.cpp` と `SceneFile.cpp` の YAML の並び、C# の `FieldSchema.Element`、`ComponentData.cs` と `SceneYaml.cs` の並び）を足す。型情報の `element` が正しく書かれることは、この要件の `ListFieldTests` で確かめる。impl/03 の実装（FR-EDT-03 は fa77d84、この要件は eb94ce6）と同じ分け方。

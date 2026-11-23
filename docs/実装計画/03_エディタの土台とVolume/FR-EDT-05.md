@@ -32,7 +32,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共�
 | Editor | `Fonts/MaterialSymbolsOutlined.ttf`、ライセンスの文 | — | ツールバーのアイコン（Q-EDT-10）。文字コードで出し、ボタンには名前のツールチップを付ける。台帳 `Assets/LICENSES.json` に載せる（NFR-08） |
 
 - ViewModel は `CommunityToolkit.Mvvm` の `ObservableObject` と `RelayCommand` で書く。
-- メニューの中の項目（Unity に合わせ、このまとまりで作るコマンドだけ）: File は Save（Ctrl+S。FR-EDT-09 で使えるようにする）と Exit、Edit は Undo、Redo（FR-EDT-08）、Duplicate、Delete、Rename（FR-HIE-04）、Window は登録したパネルの一覧（FR-EDT-11）と Rendering Debugger を別ウィンドウで開く（Q-DBG-06。FR-DBG-01）、Help は About。Assets、GameObject、Component は、FR-PRJ、FR-HIE-03、FR-INS-04 で項目を足す。
+- メニューの中の項目（Unity に合わせ、このまとまりで作るコマンドだけ）: File は Save（Ctrl+S。この要件では使えない状態で置き、Volume Profile の保存と読み込み（FR-VOL-02）が未保存のアセットを書くコマンドをつなぎ、シーンの保存と読み込み（FR-EDT-09）がシーンも書く `SaveService` に替える）と Exit、Edit は Undo、Redo（FR-EDT-08）、Duplicate、Delete、Rename（FR-HIE-04）、Window は登録したパネルの一覧（FR-EDT-11）と Rendering Debugger を別ウィンドウで開く（Q-DBG-06。FR-DBG-01）、Help は About。Assets、GameObject、Component は、FR-PRJ、FR-HIE-03、FR-INS-04 で項目を足す。
 - Debug Layer の状態は、`Debug Layer ON` / `Debug Layer OFF` と、`Stats` のエラー数が 1 以上のときは `Debug Layer ON (3 errors)` のようにその数を出す。
 - 後の要件でコマンドを差し替えたら、その要件で下のテストに 1 行足す。
 
@@ -139,7 +139,7 @@ public void StatusBarShowsConnectionLatestLogTimesAndDebugLayer()  // 5
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. メニューの中の項目は、Unity に合わせ、このまとまりで作るコマンドだけ: File は Save（FR-EDT-09 ができるまでは使えない）と Exit、Edit は Undo、Redo、Duplicate、Delete、Rename、Window は登録したパネルの一覧（FR-EDT-11）と Rendering Debugger を別ウィンドウで開く（Q-DBG-06）、Help は About。Assets、GameObject、Component は、FR-PRJ、FR-HIE-03、FR-INS-04 で項目を足す。
+1. メニューの中の項目は、Unity に合わせ、このまとまりで作るコマンドだけ: File は Save（FR-VOL-02 ができるまでは使えない。2026-11-23 に改めた。下の「決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）」の 1）と Exit、Edit は Undo、Redo、Duplicate、Delete、Rename、Window は登録したパネルの一覧（FR-EDT-11）と Rendering Debugger を別ウィンドウで開く（Q-DBG-06）、Help は About。Assets、GameObject、Component は、FR-PRJ、FR-HIE-03、FR-INS-04 で項目を足す。
 2. ツールバーのアイコンは、Material Symbols Outlined のフォントを `Editor/Editor/Fonts/` に置き（D-ENG-52）、文字コードで出す。ライセンスの文を同梱し、台帳（`Assets/LICENSES.json`、NFR-08）に載せる。ボタンには名前のツールチップを付ける。
 3. XAML の結び付けは、UI 自動化で、メニューの 7 つとツールバーのボタンが AutomationId で見つかり、押すと選ばれた状態が変わることだけを確かめる（受け入れ条件には足さない）。
 4. Debug Layer の状態は ON / OFF と、`Stats` のエラー数が 1 以上のときはその数を出す。
@@ -149,3 +149,7 @@ public void StatusBarShowsConnectionLatestLogTimesAndDebugLayer()  // 5
 1. `SetTool` は notes C §3 の一覧（N-21-01 で採用）にある制御のコマンドで、表で最初に送るこの要件で C++ に登録し、生成物を書き直す。本文は `{tool, pivot, space}` の enum。ランタイムの受け取りは FR-SV-05。
 2. 送信の窓口 `IRuntimeChannel` をこの要件で作る。実装済みの `RuntimeListener` は `sealed` で変えないので、本物は包むだけの `RuntimeListenerChannel` にし、テストは `FakeRuntimeChannel` で行う。ほかの要件（FR-EDT-03、FR-EDT-08、FR-SV-03、FR-SV-06、FR-PLC-04 など）の送信も、この窓口と偽物を使う。
 3. ステータスバーの `SetStats` は、FR-EDT-03 の `StatsHandler` がつなぐ（`Stats` の送信も FR-EDT-03）。Display Stats（FR-DBG-02）は値の元を替えるだけ。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+1. File の Save の使えるようになる時点: この要件では使えない状態で置く。表で後ろの Volume Profile の保存と読み込み（FR-VOL-02）が、`DirtyAssetTracker.SaveAllCommand`（未保存のアセットをすべて書く）を Save につなぎ、そこから使える。シーンの保存と読み込み（FR-EDT-09）が、シーンと未保存のアセットを一緒に書く `SaveService` に替える。Ctrl+S のキーは Unity 互換のショートカット（FR-EDT-07）。前の「FR-EDT-09 ができるまでは使えない」は、FR-VOL-02 の作業の計画と食い違っていたので改めた。impl/03 の実装（FR-VOL-02 は ab2a1c1、FR-EDT-09 は 8724ea2）と同じ。

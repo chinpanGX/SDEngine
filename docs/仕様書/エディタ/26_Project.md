@@ -126,6 +126,7 @@ FR-PRJ-04 で同名のアセットがあるときは、拡張子の前に空白�
 | Render Pipeline Asset のファイル | `.renderpipeline`（Unity は汎用の `.asset` だが、Project の一覧は拡張子で種類を決める（FR-PRJ-01）ので、`.volumeprofile` と同じく専用にする）。主のオブジェクトは 114 の `&11400000` で、最上位の鍵は `MonoBehaviour:`（D-ENG-61 (3)）、型名を `m_TypeName` に持つ。項目は [25_Inspector.md](25_Inspector.md) の S-10 の並び | D-ENG-60、D-ENG-59、D-ENG-61（決定記録（11-22）。2026-11-22 に足した） |
 | Material と Render Pipeline Asset の読み込み | Asset が CPU のデータ（`LitMaterialDesc` と同じ形の構造体）を返し、RenderPipeline がそれを受け取る（Asset は Core だけを参照する。[project-structure.md](../../project-structure.md)） | D-ENG-60（決定記録（11-22）。2026-11-22 に足した） |
 | 参照の `type` | アセットの本体の中の参照 `{fileID, guid, type}` の `type` は、2 が本体が YAML のアセット（Scene、Volume Profile、Material、Render Pipeline Asset）、3 がインポートしたアセット（テクスチャ、モデル、VRM、`.vrma`）。Unity と同じ | D-ENG-61 (4)（決定記録（11-22）。2026-11-22 に足した） |
+| glTF のサブアセットの fileID | Unity と同じ並びで振る: Mesh は 4300000 + 2n、Material は 2100000 + 2n（n は glTF の `meshes`、`materials` の番号）。テストのデータ（`Tests/Data/` の下）の `.meta` は、実装者かテストのコードが、エディタと同じ形で書いてよい（D-ENG-13 の例外） | D-ENG-74（決定記録（11-23）。D-PH-37 のおすすめの案） |
 | シーンの読み込み | シーンの YAML は Asset が読んで CPU のデータを返し、Scene がそれでワールドを作る（Material と同じ分担。[project-structure.md](../../project-structure.md)） | D-ENG-61 (8)（決定記録（11-22）。2026-11-22 に足した） |
 
 ### 3.6 2026-11-22 の決定（決定記録）

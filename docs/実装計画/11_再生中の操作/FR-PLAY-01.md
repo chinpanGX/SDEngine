@@ -28,7 +28,7 @@
 | テスト | `Tests/Runtime.Tests/Core/InputCollectorTests.cpp` | — | イベントの並びから 1 フレームの状態へのまとめ方 |
 | テスト | `Tests/Runtime.Tests/Scene/PlayInputTests.cpp` | — | 受け入れ条件 1 |
 | テスト | `Tests/Editor.UiTests/PlayInputTests.cs` | — | 受け入れ条件 2。本物の Editor.exe を起動し、再生、Game View へのフォーカス、2 キーの送信を FlaUI で行う。Current Clip は、クリップを替えたときにランタイムが出す情報のログの 1 行（FR-ANIM-04）を、Console（FR-EDT-12 の経路）で待って読む（D-EDT-16。通信のメッセージは足さない） |
-| テストシーン | `Tests/Scenes/test_play_input.scene` | — | 同梱のモデルに Animator（Clips[0] アイドル、Clips[1] 歩行）と Clip Key Input を付け、メインカメラを 1 つ置く。受け入れ条件 2 と、FR-PLAY-02、FR-ANIM-04 の統合テストに使う（決めたこと 5） |
+| テストシーン | `Tests/Scenes/test_play_input.scene` | — | 同梱のモデル（エンティティの名前は `Character`。決めたこと 8）に Animator（Clips[0] アイドル、Clips[1] 歩行）と Clip Key Input を付け、メインカメラを 1 つ置く。受け入れ条件 2 と、FR-PLAY-02、FR-ANIM-04 の統合テストに使う（決めたこと 5） |
 
 ### 手順
 
@@ -136,3 +136,8 @@ public async Task PressingTwoInGameViewSwitchesCurrentClipToOne()  // 2
 4. 自己解決（D-PH-31）: `PlayInput` は `Scene` の中ではなくランタイム（`main.cpp`）が 1 つ持ち、`SystemContext::play_input` で渡す。理由: 全体送り（FR-EDT-14）で `Scene` を持ち替えても入力が消えず、ほかのランタイム全体の値を渡すときも `SystemContext` に足すだけで済む。
 5. 自己解決（D-PH-31）: 受け入れ条件 2 と FR-PLAY-02、FR-ANIM-04 の統合テストは、テストシーン `Tests/Scenes/test_play_input.scene`（同梱のモデル、Animator の Clips[0] アイドル と Clips[1] 歩行、Clip Key Input、メインカメラ）で回す。画像テストではないので、40_検証 §3.8 の表には足さない。デモのシーン（FR-DEMO-01）の資材を待たずに作れる。理由: デモのシーンができる前に確かめられ、デモ v1 の (f) は同じテストをデモのシーンでも回すだけで済む。
 6. 自己解決（D-PH-31）: FR-ANIM-04 のログの行の形は「`Animator: <エンティティの名前> clip -> <番号>`」（カテゴリ `Animation`、種類は情報）にする。UI 自動化のテストはこの文字列を探す。理由: 行の形を 1 か所に決めておけば、テストとデモ（FR-DEMO-01）の UI 自動化で同じ待ち方を使い回せる。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+7. `--count-allocations --play` の `--play`（起動したら再生の状態にする）は、表でいちばん前にそれを使う「Animator コンポーネントとボーン更新」（FR-ANIM-02。07）で最小の形を作ったものを使う。この要件では足さない（デモ v1（FR-DEMO-01）は、`--frames` を省いたときのフレーム数だけを足す）。理由: ヒープ確保の確認（NFR-11）に要る引数が、表で前の要件でそろう（D-PH-17）。
+8. 受け入れ条件 2 のテストシーン（`test_play_input.scene`）のキャラクターのエンティティの名前は `Character` にする（デモのシーンも同じ。FR-DEMO-01 の決めたこと 9）。UI 自動化は「`Animator: Character clip -> 1`」を待つ。理由: テストとデモで待つ文字列を 1 つにできる。

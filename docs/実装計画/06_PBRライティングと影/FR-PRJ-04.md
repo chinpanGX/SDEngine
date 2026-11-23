@@ -117,7 +117,7 @@ public void Create_edit_save_reload_with_the_runtime_connected()
 ### 実装で確かめること
 
 - Volume Profile のアセットを Project で選んだときの Inspector（Volume の Inspector（FR-INS-06）はコンポーネントの CustomEditor なので、Profile 単体を出す画面がそのまま使えるか）。使えないときは、FR-INS-06 の `VolumeComponentViewModel` の一覧を Profile だけで出す形にする。
-- Unity の新しいシーンの Main Camera と Directional Light の YAML（項目と値）を、Unity のファイルで確かめる。
+- Unity の新しいシーンの Main Camera と Directional Light の YAML（項目と値）を、Unity のファイルで確かめる（手順は決めたこと 8。新しいシーンは URP のシーンの雛形 `Basic.unity`）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
@@ -131,3 +131,7 @@ public void Create_edit_save_reload_with_the_runtime_connected()
 
 6. 自己解決（D-PH-31）: 同じフォルダに同じ名前があれば、Unity と同じく名前の後ろに「 1」「 2」…と、使われていない一番小さい番号を足す（`New Material 1.mat`）。比べるときは拡張子を含めたファイル名で、大文字と小文字を区別しない。名前の決め方は `AssetNaming.MakeUnique(folder, baseName, extension)` の 1 か所に置き、Volume の Clone（FR-INS-06）の「<元の名前> 1」と同じ形にする。理由: Unity と同じ動きで、複製などほかの作成も同じ関数を使える。
 7. 自己解決（D-PH-31）: 位置と向きは Unity の新しいシーンと同じにする。Main Camera は位置 (0, 1, -10)、回転なし、Tag は MainCamera。Directional Light は位置 (0, 3, 0)、回転 (50, -30, 0)（度）、色は Unity と同じ sRGB (255, 244, 214)。Intensity は物理単位（D-CNV-04）で 100000 lux（晴れた日の太陽。FR-RND-02 の Camera の既定値（f/16、1/200 s、ISO 200。FR-RND-02 の決めたこと 4）で白く飛ばない明るさ）。値は `NewAssetTemplates.Scene()` の 1 か所に定数で置き、最後の人の確認で見た目を見て決める。理由: Unity から来た人に同じ配置で始められ、値を変えるときも 1 か所で済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+8. 「Unity のファイルで確かめる」の手順は、固定露出と暫定トーンマップ（FR-RND-02）の決めたこと 5 に従う（docs に書いてある名前と値を正とし、無いものはこの PC の Unity 6000.6.10f1 のインストール先のファイルを読んで確かめ、確かめられないときは docs の値で進めて報告に書く）。
