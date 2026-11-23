@@ -6,7 +6,7 @@
 | 仕様書 | [21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §2）、3.1 節の D-EDT-15、3.3 節の U-12、3.4 節「ハングと孤児（N-21-09、X-15、X-16）」「ギズモと面への配置（N-21-05、X-12、X-14）」「停止中のメニューからの作成（X-10）」「非機能の測り方（N-21-10）」、§4 の S-15、[40_検証](../../仕様書/品質/40_検証.md) §3.6、D-EDT-16（`CaptureFrame`）、D-EDT-17 の (2)（OS の API には P/Invoke を使ってよい）、D-TST-09、D-TST-10、D-ENG-52、決定記録（D-ENG-59。保存して読み直すシーンのファイル、D-EDT-21。`SetViewCamera`）、規約から作った。FR-EDT-13 の接続の管理、FR-EDT-14 の全体送りと digest、FR-EDT-16 の照合（`HandshakeRejected`）の上に作る。表の順（D-PH-14）では、ランタイム画像の Scene View 表示（FR-SV-01）、移動・回転・拡大ギズモ（FR-SV-05）、Undo（FR-EDT-08）、描画データの受け渡し（FR-ECS-04）のあとにあるので、受け入れ条件 1〜4 をすべてこの要件で確かめる。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §2）、3.1 節の D-EDT-15、3.3 節の U-12、3.4 節「ハングと孤児（N-21-09、X-15、X-16）」「ギズモと面への配置（N-21-05、X-12、X-14）」「停止中のメニューからの作成（X-10）」「非機能の測り方（N-21-10）」、§4 の S-15、[40_検証](../../仕様書/品質/40_検証.md) §3.6、D-EDT-16（`CaptureFrame`）、D-EDT-17 の (2)（OS の API には P/Invoke を使ってよい）、D-TST-09、D-TST-10、D-ENG-52、決定記録（D-ENG-59。保存して読み直すシーンのファイル、D-EDT-21。`SetViewCamera`、D-EDT-31。`SetViewCamera` の距離と `QueryViewCameraResult` の項目）、規約から作った。FR-EDT-13 の接続の管理、FR-EDT-14 の全体送りと digest、FR-EDT-16 の照合（`HandshakeRejected`）の上に作る。表の順（D-PH-14）では、ランタイム画像の Scene View 表示（FR-SV-01）、移動・回転・拡大ギズモ（FR-SV-05）、Undo（FR-EDT-08）、描画データの受け渡し（FR-ECS-04）のあとにあるので、受け入れ条件 1〜4 をすべてこの要件で確かめる。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -19,7 +19,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `Connection/RuntimeConnectionManager.cs`（足す） | 切断の検知、`Disconnected` イベント、`RestartCommand` | 切断に気づいたら Stopped にし、終了コードを持ち、`Disconnected` を出す。再起動はボタンだけで、自動では再起動しない（X-15）。再起動したら全体送り（きっかけ `Connect`）。ビューは `ViewAttach` のあとに、最後に知ったカメラを `SetViewCamera` で送り直す（FR-SV-03 で作ったもの。D-EDT-21） |
+| Editor.Core | `Connection/RuntimeConnectionManager.cs`（足す） | 切断の検知、`Disconnected` イベント、`RestartCommand` | 切断に気づいたら Stopped にし、終了コードを持ち、`Disconnected` を出す。再起動はボタンだけで、自動では再起動しない（X-15）。再起動したら全体送り（きっかけ `Connect`）。ビューは `ViewAttach` のあとに、最後に知ったカメラを `SetViewCamera{viewId, position, rotation, speed, distance}` で送り直し、注視点までの距離で回転の中心も戻す（FR-SV-03 で作ったもの。D-EDT-21、D-EDT-31） |
 | Editor.Core | `Connection/HangDetector.cs` | `HangDetector`、`HangState` | 両側の `Heartbeat`（暫定値（案）1 秒）。心拍が途絶えたら「応答なし」（3 秒）、心拍は来るが `frameIndex` が進まないなら「メインループの停止」（10 秒）。`busy` の予告があればその時間まで待つ（既定 60 秒）。デバッガがつながっていれば「デバッガで停止中」。どの場合も自動で強制終了せず、[待つ] / [強制終了して再起動] を利用者が選ぶ（X-16） |
 | Editor.Core | `Connection/DebuggerProbe.cs` | `IDebuggerProbe`、`DebuggerProbe` | 別のプロセスにデバッガがつながっているかを `CheckRemoteDebuggerPresent` で調べる。P/Invoke で書く（D-EDT-17 の (2)）。テストでは偽の実装に替える |
 | Editor.Core | `Connection/RuntimeRequiredGuard.cs` | `RuntimeRequiredGuard` | ランタイムが止まっている間は、ランタイムの協力が要る操作のコマンド（モデルの配置、深度からのピッキングなど）を使えなくし、「ランタイムを起動してください」を出す。データの編集と保存と Undo は使える（U-12） |
@@ -40,7 +40,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[21_通信と同期](
 3. `Disconnected` を `GizmoSession` につなぎ、ドラッグ中の切断のテストを書く（下の 3。受け入れ条件 4）。
 4. EditorLink の心拍、`--editor-pid` の見張り、`Shutdown` を作る。
 5. 統合テストを書く（下の 4。受け入れ条件 2、3 の前半）。`--null-render` のランタイムに接続し、ランタイムを強制終了し、5 秒待ってから、エディタのデータの digest（FR-EDT-14 の `SceneDigest`）と、保存して読み直した結果（FR-ECS-06 の `SceneYaml`）を比べる。再起動して Connected に戻ることも確かめる。孤児のテスト（エディタ役のプロセスを強制終了するとランタイムが終わる）も足す。
-6. 画像の統合テストを書く（下の 5。受け入れ条件 3 の後半）。描いた結果を確かめるので、ランタイムは GPU と Debug Layer を有効にして起動する（D-TST-10）。カメラは、再起動後の `ViewAttach` のあとにエディタが `SetViewCamera` で終了前のカメラに戻す（D-EDT-21）。終了前と再起動後に `CaptureFrame{viewId, path, editorOverlay: false}`（D-EDT-16）で画像を書き、`PngDiff` で比べる。
+6. 画像の統合テストを書く（下の 5。受け入れ条件 3 の後半）。描いた結果を確かめるので、ランタイムは GPU と Debug Layer を有効にして起動する（D-TST-10）。カメラは、再起動後の `ViewAttach` のあとにエディタが `SetViewCamera` で終了前のカメラ（位置、向き、速度と、注視点までの距離）に戻す（D-EDT-21、D-EDT-31）。終了前と再起動後に `CaptureFrame{viewId, path, editorOverlay: false}`（D-EDT-16）で画像を書き、`PngDiff` で比べる。
 7. `SceneViewPanel.xaml` に S-15 の表示を置き、UI 自動化のテストを書く（下の 6。受け入れ条件 1）。
 8. `Tests\RunTests.bat` を回す。
 
@@ -107,7 +107,7 @@ public async Task KillingTheRuntime_KeepsEditorDataDigestAndSaveReload()
 public async Task ImageAfterRestart_MatchesImageBeforeKill()
 {
     // GPU のランタイムに接続 → CaptureFrame(editorOverlay: false) で before.png →
-    // ランタイムを強制終了 → RestartCommand → Connected → SetViewCamera で終了前のカメラに戻ったのを QueryViewCamera で待つ（D-EDT-21）→ CaptureFrame で after.png →
+    // ランタイムを強制終了 → RestartCommand → Connected → SetViewCamera で終了前のカメラに戻ったのを QueryViewCamera で待つ（QueryViewCameraResult の位置、向き、注視点、距離が終了前と同じ。D-EDT-21、D-EDT-31）→ CaptureFrame で after.png →
     // PngDiff が D-TST-04 の画像テストの許容値の範囲。GPU が無いときは理由付きの SKIP
 }
 
@@ -139,11 +139,11 @@ public void KillingTheRuntime_ShowsStoppedStatusAndRestartButton()
 - 別のプロセスにデバッガがつながっているかの判別（`CheckRemoteDebuggerPresent`）の動作（21 3.4 節「ハングと孤児」: 実装の最初に確かめる。[実装で確定すること](../../仕様書/実装で確定すること.md) §2）。
 - 強制終了から Stopped になるまでの時間。測った値を記録する。
 - `PngDiff` の誤差が、同じ 2 枚で C++ の `CompareImages` と同じ値になるか（FR-TST-01 の共有のテスト用の画像で確かめる）。
-- 再起動したランタイムのカメラが終了前と同じか。Scene View のカメラはランタイムが持ち、エディタは `ViewCamera` で最後に知ったカメラを `ViewAttach` のあとに `SetViewCamera` で送り直す（D-EDT-21。FR-SV-03 で作る）ので、送り直しが画像の取得より先に終わるのを待つ。
+- 再起動したランタイムのカメラが終了前と同じか。Scene View のカメラはランタイムが持ち、エディタは `ViewCamera` で最後に知ったカメラ（注視点、向き、距離、速度）を `ViewAttach` のあとに `SetViewCamera` で送り直す（D-EDT-21、D-EDT-31。FR-SV-03 で作る）ので、送り直しが画像の取得より先に終わるのを待つ。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 受け入れ条件 3 の画像の部分は、表の順が描画データの受け渡し（FR-ECS-04）と Scene View（FR-SV-01）のあとになった（D-PH-14）ので、この要件で確かめる。ランタイムは GPU と Debug Layer を有効にして起動し（D-TST-10）、画像は `CaptureFrame`（D-EDT-16）で取る（おすすめの「後で確かめ、それまで実装済み・未検証」は、D-PH-14 に合わせて取りやめた）。
 2. S-15 の表示は、Scene View（FR-SV-01）が前にできているので、はじめから Scene View のパネルの中に置く（おすすめの「メインウィンドウの中央に置き、FR-SV-01 で移す」は、D-PH-14 に合わせて取りやめた）。
 3. 受け入れ条件 4（ギズモの切断）は、FR-SV-05 の `GizmoSession` の切断の処理（開始の値に戻し、Undo を積まない）を、この要件の `RuntimeConnectionManager.Disconnected` につないで、L1 で確かめる（おすすめの「FR-SV-05 で作り、それまで未検証」は、FR-SV-05 と FR-EDT-08 が前になったので、つなぐ所だけをこの要件に残した）。
-4. 受け入れ条件 3 の「起動し直した後の画像が一致」のカメラは、`SetViewCamera`（D-EDT-21。表で前の FR-SV-03 で作る）で終了前のカメラに戻して満たす。
+4. 受け入れ条件 3 の「起動し直した後の画像が一致」のカメラは、`SetViewCamera`（D-EDT-21。表で前の FR-SV-03 で作る）で終了前のカメラに戻して満たす。注視点までの距離も送り、回転の中心を戻す（D-EDT-31）。
