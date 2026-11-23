@@ -165,6 +165,12 @@ call :record "L1 license ledger (Assets/LICENSES.json)"
 type "%BUILD%\license-check.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\license-check.txt" >> "%OUT%"
 
+rem Source size limits of the Runtime start-up code (NFR-12).
+>> "%LOG%" echo ===== L1 source size =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-SourceSize.ps1" > "%BUILD%\source-size.txt" 2>&1
+call :record "L1 source size (main.cpp, App/*.cpp)"
+type "%BUILD%\source-size.txt" >> "%LOG%"
+
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime

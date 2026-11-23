@@ -1,0 +1,226 @@
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <vector>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <thread>
+
+#include <windows.h>
+
+#include <nlohmann/json.hpp>
+
+#include "Asset/AssetRegistry.h"
+#include "Asset/TextureReloader.h"
+#include "Asset/GltfImporter.h"
+#include "Asset/ImageFile.h"
+#include "Core/Assert.h"
+#include "Core/DebugPanel.h"
+#include "Core/FrameStats.h"
+#include "Core/Log.h"
+#include "Core/ProcessMemory.h"
+#include "Core/TaskScheduler.h"
+#include "Core/Reflection/SchemaWriter.h"
+#include "Core/TerminateHandler.h"
+#include "Core/Window.h"
+#include "EditorLink/ChildWindowSurface.h"
+#include "EditorLink/DebugPanelService.h"
+#include "RenderPipeline/Debug/DisplayStatsPanel.h"
+#include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
+#include "RenderPipeline/Debug/VolumeDebugPanel.h"
+#include "EditorLink/EditorLifetime.h"
+#include "EditorLink/EditorSession.h"
+#include "EditorLink/RenderGraphSnapshotSender.h"
+#include "EditorLink/Protocol/Messages.h"
+#include "EditorLink/Protocol/ProtocolWriter.h"
+#include "EditorLink/FaultInjector.h"
+#include "EditorLink/FrameCaptureService.h"
+#include "EditorLink/PixCaptureService.h"
+#include "EditorLink/NodeTreeService.h"
+#include "EditorLink/GizmoController.h"
+#include "EditorLink/Picking.h"
+#include "EditorLink/StatsSender.h"
+#include "EditorLink/SelectionBounds.h"
+#include "EditorLink/ViewCameraService.h"
+#include "EditorLink/ViewHost.h"
+#include "RenderPipeline/Volume/VolumeProfileDigest.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "EditorLink/Sync/SyncReceiver.h"
+#include "Runtime/LatencyMeasurement.h"
+#include "RenderGraph/GpuTimer.h"
+#include "RenderGraph/MemoryPanel.h"
+#include "RenderGraph/PassTimingAverager.h"
+#include "RenderGraph/RenderGraph.h"
+#include "RenderGraph/TransientResourcePool.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
+#include "RenderHardwareInterface/AgilitySdk.h"
+#include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
+#include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/MemoryAllocator.h"
+#include "RenderHardwareInterface/PipelineCache.h"
+#include "RenderHardwareInterface/PixCapture.h"
+#include "RenderHardwareInterface/RootSignature.h"
+#include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/Readback.h"
+#include "RenderHardwareInterface/Samplers.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
+#include "RenderHardwareInterface/SwapChain.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/Camera.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
+#include "RenderPipeline/EditorPasses/IdBufferPass.h"
+#include "RenderPipeline/EditorPasses/PickReadback.h"
+#include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/GuidTextureTable.h"
+#include "RenderPipeline/ShaderHotReload.h"
+#include "Scene/PlayController.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneHolder.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemRunner.h"
+#include "Scene/SystemSchedule.h"
+#include "RenderPipeline/DeferredRenderer.h"
+#include "Asset/MaterialLoader.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
+#include "Asset/RenderPipelineAssetLoader.h"
+#include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
+#include "RenderPipeline/TextureUploader.h"
+#include "Runtime/CommandLine.h"
+#include "Runtime/ExitCodes.h"
+#include "Runtime/ImageComparison.h"
+#include "Runtime/ModelLibrary.h"
+#include "Runtime/RenderExtractSystem.h"
+#include "Runtime/TestScenes.h"
+#include "Runtime/VariantComparison.h"
+#include "Runtime/App/AppCommon.h"
+#include "Runtime/App/SceneViewTools.h"
+#include "Runtime/App/EditorConnection.h"
+
+namespace SDEngine::App
+{
+    // メッセージを受けるたびに呼ぶ。終了の判定（Shutdown）は EditorLifetime が行う。
+    void NoteEditorMessage(const SDEngine::EditorLink::Envelope& envelope,
+                           SDEngine::EditorLink::EditorLifetime& editor_lifetime)
+    {
+        editor_lifetime.NoteMessage(envelope);
+        SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+        // 選択（SetSelection）は、選択アウトラインの対象として、描画データの取り出しに渡す（FR-SV-02）。
+        if (envelope.kind == SDEngine::EditorLink::MessageKind::Command &&
+            envelope.type == SDEngine::EditorLink::SetSelection::TYPE_NAME)
+        {
+            const auto message = SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::SetSelection>(envelope);
+            if (!message)
+            {
+                SDEngine::LogWarning("[EditorLink] SetSelection の本文を読めない");
+                return;
+            }
+            std::vector<SDEngine::Guid>& selection = SDEngine::GetRenderExtractContext().selection;
+            selection.clear();
+            for (const std::string& id : message->ids)
+            {
+                if (const auto guid = SDEngine::Guid::Parse(id))
+                {
+                    selection.push_back(*guid);
+                }
+            }
+        }
+    }
+
+    // D3D12 もウィンドウも作らず、エディタとのやり取りだけを続ける（--null-render。統合テスト用）。
+    // Shutdown、エディタの終了、切断（--no-exit-on-disconnect が無いとき）、--frames の数で終わる。
+    int32_t RunNullRender(const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
+                          SDEngine::EditorLink::EditorLifetime& editor_lifetime,
+                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::SceneHolder& scene_holder,
+                          SDEngine::EditorLink::SyncReceiver& sync_receiver,
+                          std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
+                          SDEngine::Scene::PlayController& play_controller,
+                          const SDEngine::Asset::AssetRegistry& asset_registry,
+                          const std::optional<std::filesystem::path>& project_directory)
+    {
+        ReportProgress(&editor, "Null", 100);
+        if (options.init_delay_ms > 0)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(options.init_delay_ms));
+        }
+        if (!editor.SendRuntimeReady({.adapter = "", .dxr_tier = "", .debug_layer = false, .agility_sdk = ""}))
+        {
+            SDEngine::LogError("RuntimeReady を送れない");
+            return 1;
+        }
+        // GPU を使わないので、PIX のキャプチャは使えない（FR-DBG-08）。
+        static_cast<void>(
+            editor.Send(SDEngine::EditorLink::MakeEnvelope(SDEngine::EditorLink::PixStatus{.available = false})));
+        // ハングの検知の心拍（FR-EDT-15）。メインループの frameIndex を載せる。
+        editor.StartHeartbeat();
+        SDEngine::LogInfo("--null-render: GPU を使わずに待つ");
+
+        using Clock = std::chrono::steady_clock;
+        SDEngine::EditorLink::StatsSender stats_sender(
+            [&editor](std::string_view json) { static_cast<void>(editor.SendJson(json)); });
+        // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
+        SDEngine::DebugPanels debug_panels;
+        SDEngine::EditorLink::DebugPanelService debug_service(
+            debug_panels,
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
+        // Scene View のカメラ（FR-SV-03）。GPU もウィンドウも要らないので、ここでも同じように動く（統合テスト）。
+        // F の対象の箱を求めるため、メッシュの境界は、GPU に載せない ModelLibrary から引く。
+        std::optional<SDEngine::ModelLibrary> models;
+        models.emplace(asset_registry, project_directory.value_or(std::filesystem::path()));
+        SDEngine::EditorLink::ViewCameraService camera_service(
+            {.test_mode = options.test_mode},
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
+            [&] { return ComputeEditorSelectionBounds(scene_holder, models ? &*models : nullptr); });
+        SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
+        uint32_t frame = 0;
+        Clock::time_point previous_frame = Clock::now();
+        while (options.frame_count == 0 || frame < options.frame_count)
+        {
+            editor.SetHeartbeatFrameIndex(static_cast<int32_t>(frame));
+            editor.ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
+                                   [&](const SDEngine::EditorLink::Envelope& envelope) {
+                                       NoteEditorMessage(envelope, editor_lifetime);
+                                       debug_service.HandleMessage(envelope);
+                                       camera_service.HandleMessage(envelope);
+                                   });
+            if (fault_injector)
+            {
+                fault_injector->Apply(scene_holder.Get());
+            }
+            if (const auto exit_request = editor.GetExitRequest())
+            {
+                return *exit_request;
+            }
+            if (const auto reason = editor_lifetime.CheckExit(editor))
+            {
+                SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
+                break;
+            }
+            // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
+            editor.PumpLogs(Clock::now());
+            debug_service.Update(Clock::now());
+            const Clock::time_point now = Clock::now();
+            camera_service.Update(std::chrono::duration<float>(now - previous_frame).count(), now);
+            previous_frame = now;
+            scheduler.BeginFrame();
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
+            stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
+            ++frame;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return 0;
+    }
+} // namespace SDEngine::App
