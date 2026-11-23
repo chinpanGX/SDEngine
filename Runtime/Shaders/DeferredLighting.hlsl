@@ -137,7 +137,11 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
                                           normal, view, diffuse_color, f0, roughness, n_dot_v);
     }
     color += GiStub(world_position, normal);
-    color += emission;
+    // ライティングのみは、拡散と鏡面の直接光と環境光だけを見せる（自発光は入れない）。
+    if (lighting_debug != LIGHTING_DEBUG_ONLY)
+    {
+        color += emission;
+    }
     if (lighting_debug == LIGHTING_DEBUG_CASCADES)
     {
         const uint cascade = SelectCascade(ring, shadow_ring_offset, world_position);

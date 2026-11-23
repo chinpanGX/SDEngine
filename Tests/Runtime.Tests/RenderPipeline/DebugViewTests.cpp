@@ -224,8 +224,8 @@ TEST_CASE("albedo debug view writes the linear base color within 1/255")
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
-// Tests/Data/Material/DebugView/known_values.mat（Metallic 0.3、Smoothness 0.6）。Occlusion は、マテリアルに Occlusion
-// の テクスチャが無いので 1（GBuffer のシェーダは、白のテクスチャと強さで 1 と混ぜる）。GBuffer は 8bit
+// Tests/Data/Material/DebugView/known_values.mat（Metallic 0.3、Smoothness 0.6、Occlusion は G が 0.8 の 1x1 の
+// テクスチャと強さ 1。GBuffer のシェーダは、G と強さで 1 と混ぜる）。GBuffer は 8bit
 // なので丸めた値で比べる。
 TEST_CASE("smoothness, metallic and occlusion debug views write the material values")
 {
@@ -237,7 +237,7 @@ TEST_CASE("smoothness, metallic and occlusion debug views write the material val
     };
     const std::array<Case, 3> cases = {{{DebugViewMode::Smoothness, 0.6f, "smoothness"},
                                         {DebugViewMode::Metallic, 0.3f, "metallic"},
-                                        {DebugViewMode::AmbientOcclusion, 1.0f, "ambient occlusion"}}};
+                                        {DebugViewMode::AmbientOcclusion, 0.8f, "ambient occlusion"}}};
     const double tolerance = Tests::GetTolerance("debug_view_material");
     for (const Case& test : cases)
     {

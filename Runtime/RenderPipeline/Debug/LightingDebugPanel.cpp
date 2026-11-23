@@ -38,6 +38,8 @@ namespace SDEngine::RenderPipeline
             DebugViewMode mode;
         };
 
+        // 表示名と CSM の 4 色は、URP のデバッグ表示（Lighting Debug Mode、Shadow Cascades）に合わせたつもりだが、
+        // URP のソースで確かめていない（版と取得日の記録なし。確かめたらここに書く）。
         constexpr std::array<LightingItem, 3> LIGHTING_ITEMS{{{"None", DebugViewMode::None},
                                                               {"Lighting Only", DebugViewMode::LightingOnly},
                                                               {"Shadow Cascades", DebugViewMode::ShadowCascades}}};

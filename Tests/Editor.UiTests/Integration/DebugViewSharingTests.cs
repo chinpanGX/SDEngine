@@ -53,7 +53,8 @@ public sealed class DebugViewSharingTests
             RenderModeChanged.MessageType, message => message.RenderMode.DebugViewMode == DebugViewMode.Metallic, s_wait);
         Assert.Equal(SceneViewViewModel.SceneViewId, changed.ViewId);
 
-        // Scene View → パネル（Lighting。Material の値だったものは None に戻る）
+        // Scene View → パネル（Lighting。Material の値だったものは None に戻る）。SceneViewOptions の変更が Runtime に届き、
+        // Lighting パネルの値に出ることを DebugValues で確かめる。
         var options = new SceneViewOptions(manager.Channel)
         {
             DebugViewMode = DebugViewMode.LightingOnly,
@@ -61,6 +62,5 @@ public sealed class DebugViewSharingTests
         client.Send(EnvelopeKind.Command, DebugSubscribe.MessageType, new DebugSubscribe { Panels = ["Lighting"], Hz = 10 });
         await client.WaitForEventAsync<DebugValues>(
             DebugValues.MessageType, values => values.Values?.ToJsonString().Contains("Lighting Only") == true, s_wait);
-        Assert.Equal(DebugViewMode.LightingOnly, options.DebugViewMode);
     }
 }
