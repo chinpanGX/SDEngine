@@ -168,6 +168,8 @@ public sealed class EditorApp : IDisposable
     public string DropCommand(string command)
     {
         var box = FindElementAnywhere("TestDropHook")?.AsTextBox() ?? throw new InvalidOperationException("ドロップの入口が無い（--test-drop-hook で起動していない）");
+        // 同じ文字列だと TextChanged が起きないので、先に空にする（空は TestDropHook で何もしない）。
+        box.Text = "";
         box.Text = command;
         Thread.Sleep(300);
         return FindElementAnywhere("TestDropHook")?.HelpText ?? "";
