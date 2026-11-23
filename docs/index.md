@@ -217,15 +217,15 @@
 | [14 デモ v2](実装計画/14_デモv2.md) | 12 |
 | [FR-DEMO-02 デモ v2（GI の時刻追従）](実装計画/14_デモv2/FR-DEMO-02.md) | 127 |
 | [15 仕上げ](実装計画/15_仕上げ.md) | 20 |
-| [FR-DBG-12 Rendering Debugger のゲーム画面上のオーバーレイ](実装計画/15_仕上げ/FR-DBG-12.md) | 47 |
-| [FR-GI-07-SER SER によるトレースの並べ替え](実装計画/15_仕上げ/FR-GI-07-SER.md) | 43 |
-| [FR-GI-07 GI の Async Compute 実行](実装計画/15_仕上げ/FR-GI-07.md) | 41 |
+| [FR-DBG-12 Rendering Debugger のゲーム画面上のオーバーレイ](実装計画/15_仕上げ/FR-DBG-12.md) | 127 |
+| [FR-GI-07-SER SER によるトレースの並べ替え](実装計画/15_仕上げ/FR-GI-07-SER.md) | 105 |
+| [FR-GI-07 GI の Async Compute 実行](実装計画/15_仕上げ/FR-GI-07.md) | 96 |
 | [FR-GI-08 DXR 非対応 GPU 向けフォールバック](実装計画/15_仕上げ/FR-GI-08.md) | 27 |
-| [FR-RG-07 Enhanced Barriers への切替](実装計画/15_仕上げ/FR-RG-07.md) | 48 |
-| [FR-RG-08 Async Compute へのパス振り分け](実装計画/15_仕上げ/FR-RG-08.md) | 50 |
-| [FR-RND-08 アップスケーラの選択](実装計画/15_仕上げ/FR-RND-08.md) | 55 |
-| [FR-RND-09 任意の高品質影・拡散項](実装計画/15_仕上げ/FR-RND-09.md) | 49 |
-| [FR-RND-10 FXAA](実装計画/15_仕上げ/FR-RND-10.md) | 47 |
+| [FR-RG-07 Enhanced Barriers への切替](実装計画/15_仕上げ/FR-RG-07.md) | 130 |
+| [FR-RG-08 Async Compute へのパス振り分け](実装計画/15_仕上げ/FR-RG-08.md) | 150 |
+| [FR-RND-08 アップスケーラの選択](実装計画/15_仕上げ/FR-RND-08.md) | 143 |
+| [FR-RND-09 任意の高品質影・拡散項](実装計画/15_仕上げ/FR-RND-09.md) | 130 |
+| [FR-RND-10 FXAA](実装計画/15_仕上げ/FR-RND-10.md) | 118 |
 | [99 人の確認](実装計画/99_人の確認.md) | 15 |
 | [実装計画](実装計画/README.md) | 65 |
 
