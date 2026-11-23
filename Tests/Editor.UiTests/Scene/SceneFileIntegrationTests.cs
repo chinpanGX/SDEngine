@@ -109,6 +109,16 @@ public sealed class SceneFileIntegrationTests : IDisposable
         manager.Start();
         // Connected は、全体送り（SyncApplied）のあと。これ以降のフレームに、シーンが入っている。
         await manager.WaitForStateAsync(ConnectionState.Connected, s_wait);
+        // 接続して描くビューは、シーンの Camera ではなく Scene View のカメラで描く（FR-SV-03）。単体の描画（シーンの Camera）と同じ絵を比べるため、
+        // Scene View のカメラを、シーンの Main Camera（test_primitives.scene）の位置と向きに合わせる。
+        var cameraSent = session.Send(Envelope.Create(EnvelopeKind.Command, SetViewCamera.MessageType, new SetViewCamera
+        {
+            ViewId = SceneViewViewModel.SceneViewId,
+            Position = ViewCameraState.WriteVector3(new System.Numerics.Vector3(0f, 2.5f, -7f)),
+            Rotation = ViewCameraState.WriteQuaternion(new System.Numerics.Quaternion(0.139173f, 0f, 0f, 0.990268f)),
+            Distance = 10f,
+        }));
+        Assert.Equal(SendResult.Sent, cameraSent);
         var sent = session.Send(Envelope.Create(
             EnvelopeKind.Query, CaptureFrame.MessageType, new CaptureFrame { ViewId = SceneViewViewModel.SceneViewId, Path = captured, EditorOverlay = false }) with { Corr = corr });
         Assert.Equal(SendResult.Sent, sent);

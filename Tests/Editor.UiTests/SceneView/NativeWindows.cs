@@ -114,6 +114,18 @@ internal static class NativeWindows
         PostMouse(handle, 0x0202, x, y);
     }
 
+    /// <summary>
+    /// 窓の中心を、右ボタンで押して離す（WM_RBUTTONDOWN と WM_RBUTTONUP を直接送る。実際のカーソルとフォーカスは動かさない）。
+    /// 子ウィンドウにフォーカスを渡すが、左クリックと違い、選択の置き換えもギズモのドラッグも始めない。
+    /// </summary>
+    public static void PostRightClickAtCenter(IntPtr handle)
+    {
+        var rect = GetScreenRect(handle);
+        var (x, y) = (rect.Width / 2, rect.Height / 2);
+        PostMouse(handle, 0x0204, x, y, 0x0002);
+        PostMouse(handle, 0x0205, x, y);
+    }
+
     /// <summary>窓へ WM_KEYDOWN を直接送る（実際のキーボードは使わない。修飾キーの状態は、受け手のテスト用の入口で別に決める）。</summary>
     public static void PostKeyDown(IntPtr handle, int virtualKey)
     {

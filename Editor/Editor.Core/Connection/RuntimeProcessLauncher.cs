@@ -96,9 +96,9 @@ public sealed class RuntimeProcessLauncher : IRuntimeProcessLauncher
                     _process.Kill(entireProcessTree: true);
                 }
             }
-            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
             {
-                // すでに終わっている。
+                // すでに終わっている。木の中の一部が先に終わっていると、Kill(entireProcessTree) は AggregateException（中身は Win32Exception）を投げる。
             }
         }
 
