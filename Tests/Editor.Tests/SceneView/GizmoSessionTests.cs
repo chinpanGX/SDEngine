@@ -307,4 +307,57 @@ public sealed class GizmoSessionTests
         channel.RaiseMessage(Envelope.Create(EnvelopeKind.Event, GizmoCancel.MessageType, new GizmoCancel { Session = 2 }));
         Assert.False(stack.IsTransactionOpen);
     }
+
+    // 開始の値がエディタの今の値と違うセッション（未確定の入力が確定したあとに届いた Begin）は、反映せず、End でエディタの値を送る。
+    [Fact]
+    public void BeginWithValueDifferentFromDocumentKeepsDocumentValueAndAddsNoUndo()
+    {
+        var (document, cube) = OneEntity();
+        var stack = new UndoStack();
+        var channel = new FakeRuntimeChannel(connected: true);
+        var session = new GizmoSession(document, stack, channel);
+        stack.Execute(SetFieldsCommand.Create(document, cube, "Transform", ("localPosition", new JsonArray(7.0, 0.0, 0.0))));
+        var undoCount = stack.UndoCount;
+
+        session.OnBegin(Begin(1, State(cube, Vector3.Zero)));
+        session.OnUpdate(Update(1, State(cube, Vector3.Zero)));
+        session.OnEnd(End(1, State(cube, Vector3.Zero)));
+
+        Assert.Equal([7.0, 0, 0], Position(document, cube));
+        Assert.Equal(undoCount, stack.UndoCount);
+        var echo = Assert.Single(channel.Sent<SetFields>());
+        Assert.Equal([7.0, 0, 0], SentPosition(echo));
+    }
+
+    // 開始の値と同じ値で終わったドラッグは、Undo を積まない。
+    [Fact]
+    public void EndWithBeginValueAddsNoUndo()
+    {
+        var (document, cube) = OneEntity();
+        var stack = new UndoStack();
+        var session = new GizmoSession(document, stack, new FakeRuntimeChannel(connected: true));
+
+        session.OnBegin(Begin(1, State(cube, Vector3.Zero)));
+        session.OnEnd(End(1, State(cube, Vector3.Zero)));
+
+        Assert.Equal(0, stack.UndoCount);
+    }
+
+    // BeginTransaction が失敗した（別のドラッグが履歴を使っている）セッションも、End でエディタの値を送る。
+    [Fact]
+    public void IgnoredSessionSendsDocumentValuesOnEnd()
+    {
+        var (document, cube) = OneEntity();
+        var stack = new UndoStack();
+        var channel = new FakeRuntimeChannel(connected: true);
+        var session = new GizmoSession(document, stack, channel);
+        using var other = stack.BeginTransaction("Other");
+
+        session.OnBegin(Begin(1, State(cube, Vector3.Zero)));
+        session.OnEnd(End(1, State(cube, new Vector3(4, 0, 0))));
+
+        var echo = Assert.Single(channel.Sent<SetFields>());
+        Assert.Equal([0.0, 0, 0], SentPosition(echo));
+        Assert.Equal([0.0, 0, 0], Position(document, cube));
+    }
 }

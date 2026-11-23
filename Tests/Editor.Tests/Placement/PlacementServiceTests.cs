@@ -154,6 +154,28 @@ public sealed class PlacementServiceTests
     }
 
     [Fact]
+    public void AParentWithANonUnitRotationStillPutsTheChildAtThePivot()
+    {
+        var rig = Make("Root(A)");
+        var document = rig.Document;
+        var root = document.Roots[0];
+        var data = ComponentData.CreateDefault(Schema, TransformView.TypeName);
+        document.AddComponent(root, data);
+        var q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1.1f);
+        _ = new TransformView(data)
+        {
+            LocalPosition = new Vector3(1, 1, 1),
+            LocalRotation = new Quaternion(q.X * 3, q.Y * 3, q.Z * 3, q.W * 3),
+            LocalScale = new Vector3(2f),
+        };
+        Pivot(rig, new Vector3(-3, 2, 8));
+
+        var created = rig.Menu.Create(EntityTemplates.Get("Camera"), document.Children(root).Single());
+
+        AssertNear(new Vector3(-3, 2, 8), WorldPosition(document, created));
+    }
+
+    [Fact]
     public void AParentWithoutATransformCountsAsIdentity()
     {
         var rig = Make();
@@ -194,6 +216,8 @@ public sealed class PlacementServiceTests
             });
     }
 
+    private static Quaternion Normalized(Quaternion q) => q.LengthSquared() > 0 ? Quaternion.Normalize(q) : Quaternion.Identity;
+
     private static Vector3 WorldPosition(SceneDocument document, EntityId id)
     {
         var world = Matrix4x4.Identity;
@@ -206,7 +230,7 @@ public sealed class PlacementServiceTests
             }
             var view = new TransformView(data);
             var local = Matrix4x4.CreateScale(view.LocalScale)
-                * Matrix4x4.CreateFromQuaternion(view.LocalRotation)
+                * Matrix4x4.CreateFromQuaternion(Normalized(view.LocalRotation))
                 * Matrix4x4.CreateTranslation(view.LocalPosition);
             world *= local;
         }

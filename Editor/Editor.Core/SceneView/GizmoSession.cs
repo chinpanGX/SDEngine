@@ -24,10 +24,16 @@ public sealed class GizmoSession : IDisposable
     private readonly IRuntimeChannel _channel;
     private readonly Action<bool>? _onDraggingChanged;
     private readonly List<EntityId> _targets = [];
+    private readonly Dictionary<EntityId, TransformValues> _expected = [];
+    private readonly List<EntityId> _ignoredTargets = [];
     private UndoTransaction? _transaction;
     private int _session;
+    private int? _ignoredSession;
+    private bool _stale;
     private bool _open;
     private RuntimeConnectionManager? _manager;
+
+    private readonly record struct TransformValues(System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale);
 
     /// <param name="document">エディタのデータ。</param>
     /// <param name="stack">Undo の履歴。</param>
@@ -81,6 +87,8 @@ public sealed class GizmoSession : IDisposable
         {
             Close(rollBack: true);
         }
+        _ignoredSession = null;
+        _ignoredTargets.Clear();
         UndoTransaction transaction;
         try
         {
@@ -94,16 +102,41 @@ public sealed class GizmoSession : IDisposable
         catch (InvalidOperationException)
         {
             // 別のドラッグ（Inspector のスライダーなど）が履歴を使っている。このセッションの Update と End は無視する。
+            // ただしランタイムは先に動かしているので、End と Cancel でエディタの値を送って戻す。
+            _ignoredSession = message.Session;
+            foreach (var state in message.Entities)
+            {
+                if (EntityId.TryParse(state.Guid, out var ignoredId) && _document.Find(ignoredId)?.FindComponent(TransformView.TypeName) is not null)
+                {
+                    _ignoredTargets.Add(ignoredId);
+                }
+            }
             return;
         }
         _transaction = transaction;
         _session = message.Session;
         _targets.Clear();
+        _expected.Clear();
+        _stale = false;
         foreach (var state in message.Entities)
         {
-            if (EntityId.TryParse(state.Guid, out var id) && _document.Find(id)?.FindComponent(TransformView.TypeName) is not null)
+            if (EntityId.TryParse(state.Guid, out var id) && _document.Find(id)?.FindComponent(TransformView.TypeName) is { } component)
             {
                 _targets.Add(id);
+                // ランタイムの開始の値がエディタの今の値と違うなら（未確定の入力が、このドラッグの開始のあとに確定したなど）、
+                // エディタの値が正なので、このセッションは反映しない（エディタの確定値が正。21 §3.4）。
+                var current = new TransformView(component);
+                if (ViewCameraState.ReadVector3(state.LocalPosition) is { } p
+                    && ViewCameraState.ReadQuaternion(state.LocalRotation) is { } r
+                    && ViewCameraState.ReadVector3(state.LocalScale) is { } sc
+                    && current.LocalPosition == p && current.LocalRotation == r && current.LocalScale == sc)
+                {
+                    _expected[id] = new TransformValues(p, r, sc);
+                }
+                else
+                {
+                    _stale = true;
+                }
             }
         }
         _open = true;
@@ -123,6 +156,10 @@ public sealed class GizmoSession : IDisposable
     /// <summary>ドラッグの終了。最後の値を入れて Undo を 1 項目積み、確定の値をランタイムへ送る。</summary>
     public void OnEnd(GizmoEnd message)
     {
+        if (TryFinishIgnored(message.Session))
+        {
+            return;
+        }
         if (!_open || message.Session != _session)
         {
             return;
@@ -136,6 +173,10 @@ public sealed class GizmoSession : IDisposable
     /// <summary>取りやめ。開始の値に戻し、Undo を積まず、開始の値をランタイムへ送る（ランタイムの先の動きを戻すため）。</summary>
     public void OnCancel(GizmoCancel message)
     {
+        if (TryFinishIgnored(message.Session))
+        {
+            return;
+        }
         if (!_open || message.Session != _session)
         {
             return;
@@ -143,6 +184,19 @@ public sealed class GizmoSession : IDisposable
         var targets = _targets.ToArray();
         Close(rollBack: true);
         SendCurrentValues(targets);
+    }
+
+    private bool TryFinishIgnored(int session)
+    {
+        if (_ignoredSession != session)
+        {
+            return false;
+        }
+        _ignoredSession = null;
+        var targets = _ignoredTargets.ToArray();
+        _ignoredTargets.Clear();
+        SendCurrentValues(targets);
+        return true;
     }
 
     private void OnDisconnected()
@@ -156,7 +210,7 @@ public sealed class GizmoSession : IDisposable
 
     private void Apply(IReadOnlyList<GizmoEntityState> states)
     {
-        if (_transaction is null)
+        if (_transaction is null || _stale)
         {
             return;
         }
@@ -173,6 +227,13 @@ public sealed class GizmoSession : IDisposable
             }
             // 値が変わらないなら、コマンドにしない（動かさずに終わったドラッグが、何もしない Undo を積まないため）。
             var current = new TransformView(_document.Find(id)!.FindComponent(TransformView.TypeName)!);
+            // 途中でエディタの値が外から変わったら（Inspector の確定など）、エディタの値が正。これ以降は反映しない。
+            if (_expected.TryGetValue(id, out var expected)
+                && (current.LocalPosition != expected.Position || current.LocalRotation != expected.Rotation || current.LocalScale != expected.Scale))
+            {
+                _stale = true;
+                return;
+            }
             if (current.LocalPosition == position && current.LocalRotation == rotation && current.LocalScale == scale)
             {
                 continue;
@@ -184,6 +245,7 @@ public sealed class GizmoSession : IDisposable
                 ("localPosition", Write(position.X, position.Y, position.Z)),
                 ("localRotation", Write(rotation.X, rotation.Y, rotation.Z, rotation.W)),
                 ("localScale", Write(scale.X, scale.Y, scale.Z))));
+            _expected[id] = new TransformValues(position, rotation, scale);
         }
     }
 

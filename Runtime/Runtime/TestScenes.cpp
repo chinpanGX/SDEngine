@@ -909,6 +909,14 @@ namespace SDEngine
                                    .default_selection = "a8000000000000000000000000000004"});
         }
 
+        // 配置（FR-PLC-02）の統合テスト用シーン。床（Plane）と箱（Cube）、固定のカメラ。
+        Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(
+                device, request,
+                {.scene_file = "test_placement.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
+        }
+
         Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(
@@ -922,12 +930,13 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 7> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 8> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                            {"test_textured_quad", &RenderTexturedQuad},
                                                            {"test_sponza", &RenderSponza},
                                                            {"test_primitives", &RenderPrimitives},
                                                            {"test_overlay", &RenderOverlayScene},
                                                            {"test_volume_gizmo", &RenderVolumeGizmoScene},
+                                                           {"test_placement", &RenderPlacementScene},
                                                            {"test_render_graph", &RenderRenderGraph}}};
     }
 
