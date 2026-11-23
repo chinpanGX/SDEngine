@@ -2,6 +2,9 @@
 
 #include "Asset/Vrm/MToonMaterialDesc.h"
 
+#include <array>
+#include <charconv>
+
 #include "Core/Log.h"
 
 namespace SDEngine::Asset
@@ -330,6 +333,17 @@ namespace SDEngine::Asset
                 target = static_cast<std::remove_reference_t<decltype(target)>>(found->second[0]);
             }
         };
+        // 列挙型は範囲の外の値を無視する（既定のまま）。
+        const auto enumeration = [&](std::string_view key, auto& target, int32_t count) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                const float raw = found->second[0];
+                if (raw >= 0.0f && raw < static_cast<float>(count))
+                {
+                    target = static_cast<std::remove_reference_t<decltype(target)>>(static_cast<int32_t>(raw));
+                }
+            }
+        };
         const auto flag = [&values](std::string_view key, bool& target) {
             if (const auto found = values.find(key); found != values.end())
             {
@@ -343,7 +357,7 @@ namespace SDEngine::Asset
             }
         };
 
-        integer("alphaMode", desc.alpha_mode);
+        enumeration("alphaMode", desc.alpha_mode, 3);
         number("alphaCutoff", desc.alpha_cutoff);
         flag("doubleSided", desc.double_sided);
         flag("transparentWithZWrite", desc.transparent_with_z_write);
@@ -362,9 +376,64 @@ namespace SDEngine::Asset
         number("parametricRimFresnelPowerFactor", desc.parametric_rim_fresnel_power_factor);
         number("parametricRimLiftFactor", desc.parametric_rim_lift_factor);
         number("rimLightingMixFactor", desc.rim_lighting_mix_factor);
-        integer("outlineWidthMode", desc.outline_width_mode);
+        enumeration("outlineWidthMode", desc.outline_width_mode, 3);
         number("outlineWidthFactor", desc.outline_width_factor);
         color3("outlineColorFactor", desc.outline_color_factor);
         number("outlineLightingMixFactor", desc.outline_lighting_mix_factor);
+    }
+
+    bool ApplyVrmMaterialPatch(std::vector<MToonMaterialDesc>& materials, std::string_view path,
+                               const nlohmann::json& value)
+    {
+        // 経路は vrmMaterialOverrides/<index>/<key>。
+        constexpr std::string_view PREFIX = "vrmMaterialOverrides/";
+        if (!path.starts_with(PREFIX))
+        {
+            return false;
+        }
+        path.remove_prefix(PREFIX.size());
+        const size_t slash = path.find('/');
+        if (slash == std::string_view::npos || slash == 0)
+        {
+            return false;
+        }
+        size_t index = 0;
+        const auto [end, error] = std::from_chars(path.data(), path.data() + slash, index);
+        if (error != std::errc{} || end != path.data() + slash || index >= materials.size())
+        {
+            return false;
+        }
+        MetaVrmMaterialOverride override_values{.material_index = static_cast<int32_t>(index)};
+        std::array<float, 4> numbers{0.0f, 0.0f, 0.0f, 1.0f};
+        if (value.is_number())
+        {
+            numbers[0] = value.get<float>();
+        }
+        else if (value.is_object())
+        {
+            for (size_t channel = 0; channel < 4; ++channel)
+            {
+                const auto found = value.find(std::string(1, "rgba"[channel]));
+                if (found != value.end())
+                {
+                    if (!found->is_number())
+                    {
+                        return false;
+                    }
+                    numbers[channel] = found->get<float>();
+                }
+                else if (channel < 3)
+                {
+                    return false;
+                }
+            }
+        }
+        else
+        {
+            return false;
+        }
+        override_values.values.emplace(std::string(path.substr(slash + 1)), numbers);
+        ApplyVrmMaterialOverrides(materials[index], override_values);
+        return true;
     }
 }

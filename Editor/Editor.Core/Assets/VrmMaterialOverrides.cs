@@ -137,15 +137,18 @@ public sealed class VrmMaterialOverrides : ISavableAsset
         ValueChanged?.Invoke(this, new VrmMaterialValueChangedEventArgs(materialIndex, key, value));
     }
 
-    /// <summary><c>.meta</c> だけを書く。<c>.meta</c> が無いときは何もしない。</summary>
+    /// <summary><c>.meta</c> だけを書く。<c>.meta</c> が無い、または読めないときは、失われる編集を黙って捨てず、
+    /// <see cref="IOException"/> を投げて未保存のまま残す。未保存の印は、書けたあとだけ外す。</summary>
     public void Save()
     {
-        if (_meta is not null)
+        if (_meta is null)
         {
-            var items = _overrides.OrderBy(pair => pair.Key).Select(pair => new MetaVrmMaterialOverride(pair.Key, pair.Value));
-            _meta = _meta.WithVrmMaterialOverrides(items);
-            File.WriteAllText(_metaPath, _meta.Write(), new UTF8Encoding(false));
+            throw new IOException($"{Path.GetFileName(_metaPath)} が無いか読めないので、マテリアルの上書きを保存できない。");
         }
+        var items = _overrides.OrderBy(pair => pair.Key).Select(pair => new MetaVrmMaterialOverride(pair.Key, pair.Value));
+        var next = _meta.WithVrmMaterialOverrides(items);
+        File.WriteAllText(_metaPath, next.Write(), new UTF8Encoding(false));
+        _meta = next;
         if (_dirty)
         {
             _dirty = false;

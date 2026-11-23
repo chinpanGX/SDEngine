@@ -51,6 +51,9 @@ public abstract class MToonRowViewModel : MaterialRowViewModel
     /// <summary>上書きしている値か（画面で印を付ける用）。</summary>
     public bool IsOverridden => Owner.Document.IsOverridden(Owner.MaterialIndex, Spec.Key);
 
+    /// <summary>この行の（o）の欄に出すテクスチャの文字（読み取り専用）。無い行は null。</summary>
+    public string? TextureText => Spec.TextureKey is { } key ? Owner.Document.TextureText(Owner.MaterialIndex, key) : null;
+
     protected float[] Current => Owner.Document.Get(Owner.MaterialIndex, Spec.Key);
 
     protected void Write(float[] value) => Owner.Apply(Spec.Key, $"Set {Label}", value);
@@ -83,6 +86,45 @@ public sealed class MToonSliderRowViewModel : MToonRowViewModel
     public void BeginDrag() => Owner.BeginDrag($"Set {Label}");
 
     public void EndDrag() => Owner.EndDrag();
+}
+
+/// <summary>Shader の行。MToon の固定で、選択肢は 1 つだけ（変えられない）。</summary>
+public sealed class MToonShaderRowViewModel : MaterialRowViewModel
+{
+    internal MToonShaderRowViewModel() : base("Shader", "Shader")
+    {
+    }
+
+    public override string AutomationId => "Inspector.MToon.Shader";
+
+    public IReadOnlyList<string> Choices { get; } = [MToonMaterialProperties.ShaderName];
+
+    public string SelectedShader => MToonMaterialProperties.ShaderName;
+}
+
+/// <summary>整数の行（Render Queue Offset）。書くときに丸める。</summary>
+public sealed class MToonIntegerRowViewModel : MToonRowViewModel
+{
+    internal MToonIntegerRowViewModel(MToonMaterialInspectorViewModel owner, MToonRowSpec spec) : base(owner, spec)
+    {
+    }
+
+    public int Minimum => (int)Spec.Minimum;
+
+    public int Maximum => (int)Spec.Maximum;
+
+    public int Value
+    {
+        get => (int)Math.Round(Current[0]);
+        set
+        {
+            var clamped = Math.Clamp(value, Minimum, Maximum);
+            if (clamped != Value)
+            {
+                Write([clamped]);
+            }
+        }
+    }
 }
 
 /// <summary>チェックの行（値は 0 か 1）。</summary>
@@ -168,7 +210,7 @@ public sealed class MToonTextRowViewModel : MToonRowViewModel
 }
 
 /// <summary>
-/// VRM の MToon マテリアルの Inspector（FR-TOON-07）。Rendering、Lighting、GI、Emission、Rim、Outline、Textures（読み取り専用）の順。UV Animation は見出しだけ。
+/// VRM の MToon マテリアルの Inspector（FR-TOON-07）。Shader の欄、Rendering、Lighting、Global Illumination、Emission、Rim、Outline の順。テクスチャは各行の（o）に読み取り専用で出す。UV Animation は見出しだけ。
 /// 値の変更は <see cref="SetVrmMaterialValueCommand"/> で Undo に 1 つ積み、<see cref="VrmMaterialOverrides"/> に入れる（保存は <c>.meta</c> だけ）。
 /// </summary>
 public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposable
@@ -194,6 +236,9 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
 
     public IReadOnlyList<MaterialSectionViewModel> Sections { get; }
 
+    /// <summary>Shader の欄。MToon の固定で変えられない（S-11）。</summary>
+    public MToonShaderRowViewModel Shader { get; } = new();
+
     /// <summary>UV Animation は読むだけで描画では使わない（Q-TOON-03）。</summary>
     public string UvAnimationNote => "UV Animation (later)";
 
@@ -207,6 +252,7 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
         MToonRowKind.Choice => new MToonChoiceRowViewModel(this, spec),
         MToonRowKind.Toggle => new MToonToggleRowViewModel(this, spec),
         MToonRowKind.Slider => new MToonSliderRowViewModel(this, spec),
+        MToonRowKind.Integer => new MToonIntegerRowViewModel(this, spec),
         MToonRowKind.Color => new MToonColorRowViewModel(this, spec),
         _ => new MToonTextRowViewModel(this, spec),
     };

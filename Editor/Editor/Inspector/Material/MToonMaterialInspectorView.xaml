@@ -9,6 +9,13 @@
         <local:FieldTemplates />
     </ResourceDictionary.MergedDictionaries>
 
+    <DataTemplate DataType="{x:Type vm:MToonShaderRowViewModel}">
+        <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedShader, Mode=OneWay}" IsEnabled="False"
+                      AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type vm:MToonChoiceRowViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
             <ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
@@ -29,6 +36,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Slider Grid.Column="0" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Value, Mode=OneWay}"
                         SmallChange="0.01" IsMoveToPointEnabled="True" VerticalAlignment="Center" Margin="0,0,6,0"
@@ -37,15 +45,31 @@
                 <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" MinWidth="64"
                          Text="{Binding Value, UpdateSourceTrigger=LostFocus, StringFormat=G6}" PreviewKeyDown="OnNumberKeyDown"
                          AutomationProperties.AutomationId="{Binding AutomationId}" />
+                <TextBlock Grid.Column="2" Text="{Binding TextureText}" VerticalAlignment="Center" Margin="8,0,0,0"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SubTextColorBrush}"
+                           AutomationProperties.Name="{Binding TextureText}" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Texture}" />
             </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:MToonIntegerRowViewModel}">
+        <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
+            <TextBox Style="{DynamicResource ThemedTextBox}" MinWidth="64" HorizontalAlignment="Left" PreviewKeyDown="OnNumberKeyDown"
+                     Text="{Binding Value, UpdateSourceTrigger=LostFocus}"
+                     AutomationProperties.AutomationId="{Binding AutomationId}" />
         </local:InspectorRow>
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type vm:MToonColorRowViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
-            <TextBox Style="{DynamicResource ThemedTextBox}" MinWidth="72" PreviewKeyDown="OnNumberKeyDown"
-                     Text="{Binding ColorText, UpdateSourceTrigger=LostFocus}"
-                     AutomationProperties.AutomationId="{Binding AutomationId}" />
+            <StackPanel Orientation="Horizontal">
+                <TextBox Style="{DynamicResource ThemedTextBox}" MinWidth="72" PreviewKeyDown="OnNumberKeyDown"
+                         Text="{Binding ColorText, UpdateSourceTrigger=LostFocus}"
+                         AutomationProperties.AutomationId="{Binding AutomationId}" />
+                <TextBlock Text="{Binding TextureText}" VerticalAlignment="Center" Margin="8,0,0,0"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SubTextColorBrush}"
+                           AutomationProperties.Name="{Binding TextureText}" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Texture}" />
+            </StackPanel>
         </local:InspectorRow>
     </DataTemplate>
 
@@ -60,6 +84,7 @@
         <StackPanel Grid.IsSharedSizeScope="True">
             <TextBlock Text="{Binding Header}" FontWeight="SemiBold" Margin="8,8,8,4" Foreground="{DynamicResource TextColorBrush}"
                        AutomationProperties.Name="{Binding Header}" AutomationProperties.AutomationId="Inspector.MToon.Header" />
+            <ContentControl Content="{Binding Shader}" Focusable="False" />
             <ItemsControl ItemsSource="{Binding Sections}" Focusable="False" />
             <TextBlock Text="{Binding UvAnimationNote}" FontWeight="SemiBold" Margin="8,10,8,2" Foreground="{DynamicResource SubTextColorBrush}"
                        AutomationProperties.Name="{Binding UvAnimationNote}" AutomationProperties.AutomationId="Inspector.MToon.UvAnimation.Heading" />

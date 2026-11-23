@@ -16,18 +16,23 @@ public class MToonMaterialInspectorUiTests
         var inspector = app.Inspector();
         var labels = inspector.RowLabels("MToon").ToList();
 
-        // 節の見出しは仕様書の順で並ぶ。UV Animation は見出しだけ（後で作る）。
-        string[] headings = ["Rendering", "Lighting", "GI", "Emission", "Rim", "Outline", "Textures"];
-        var found = headings.Select(h => labels.IndexOf(h)).ToArray();
-        Assert.All(found, i => Assert.True(i >= 0));
-        Assert.Equal(found.OrderBy(i => i), found);
+        // 仕様書 S-11 の図の見出しと行を、上から順に並べた全部（実装の表とは別に写した。UV Animation は見出しだけ）。
+        string[] expected =
+        [
+            "Rendering", "Alpha Mode", "Cutoff", "Double Sided", "Transparent ZWrite", "Render Queue Offset",
+            "Lighting", "Lit Color", "Shade Color", "Shading Shift", "Shading Toony", "Normal Map",
+            "Global Illumination", "GI Equalization",
+            "Emission", "Emission",
+            "Rim", "MatCap", "Parametric Rim Color", "Rim Fresnel Power", "Rim Lift", "Rim Multiply Texture", "Rim Lighting Mix",
+            "Outline", "Outline Width Mode", "Outline Width", "Outline Color", "Outline Lighting Mix",
+            "UV Animation (later)",
+        ];
+        var known = expected.ToHashSet();
+        Assert.Equal(expected, labels.Where(known.Contains).ToList());
+        Assert.DoesNotContain("Textures", labels);
+        Assert.True(inspector.Exists("Inspector.MToon.Shader"));
 
-        // Outline の行名は D-PH-37 の名前。
-        string[] outline = ["Outline Width Mode", "Outline Width", "Outline Color", "Outline Lighting Mix"];
-        Assert.All(outline, l => Assert.Contains(l, labels));
-        Assert.Contains("UV Animation (later)", labels);
-
-        foreach (var id in new[] { "LitColor", "ShadeColor", "ShadingShift", "ShadingToony", "Emission", "MatCap", "OutlineWidthMode", "BaseMap" })
+        foreach (var id in new[] { "LitColor", "ShadeColor", "ShadingShift", "ShadingToony", "Emission", "MatCap", "OutlineWidthMode", "NormalMap", "RimMultiplyTexture", "RenderQueueOffset" })
         {
             Assert.True(inspector.Exists("Inspector.MToon." + id), id);
         }

@@ -24,10 +24,8 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    MToonMaterialGpu MakeMToonMaterial(const Asset::MToonMaterialDesc& desc,
-                                       std::span<const uint32_t> texture_to_bindless, uint32_t white_texture)
+    void ApplyMToonScalars(MToonMaterialGpu& gpu, const Asset::MToonMaterialDesc& desc)
     {
-        MToonMaterialGpu gpu;
         gpu.base_color = desc.base_color_factor;
         gpu.shade_color = desc.shade_color_factor;
         gpu.emission = desc.emissive_factor;
@@ -45,6 +43,13 @@ namespace SDEngine::RenderPipeline
         gpu.transparent_with_z_write = desc.transparent_with_z_write;
         gpu.render_queue_offset = desc.render_queue_offset_number;
         gpu.double_sided = desc.double_sided;
+    }
+
+    MToonMaterialGpu MakeMToonMaterial(const Asset::MToonMaterialDesc& desc,
+                                       std::span<const uint32_t> texture_to_bindless, uint32_t white_texture)
+    {
+        MToonMaterialGpu gpu;
+        ApplyMToonScalars(gpu, desc);
         gpu.base_texture = MakeTexture(desc.base_color_texture, texture_to_bindless, white_texture);
         gpu.shade_multiply_texture = MakeTexture(desc.shade_multiply_texture, texture_to_bindless, white_texture);
         gpu.shading_shift_texture = MakeTexture(desc.shading_shift_texture, texture_to_bindless, white_texture);

@@ -14,9 +14,12 @@ public sealed class VrmMaterialOverridesTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, true);
 
     // 材料 1 つだけの最小の glb（JSON チャンクだけ）と、その .meta を作る。
-    internal static string CreateVrm(string dir)
+    internal static string CreateVrm(string dir, bool withMToonFields = true)
     {
-        var json = Encoding.UTF8.GetBytes("{\"asset\":{\"version\":\"2.0\"},\"materials\":[{\"name\":\"Face\",\"extensions\":{\"VRMC_materials_mtoon\":{\"shadingToonyFactor\":0.5}}}]}");
+        var material = withMToonFields
+            ? "{\"name\":\"Face\",\"extensions\":{\"VRMC_materials_mtoon\":{\"shadingToonyFactor\":0.5}}}"
+            : "{\"name\":\"Face\"}";
+        var json = Encoding.UTF8.GetBytes("{\"asset\":{\"version\":\"2.0\"},\"materials\":[" + material + "]}");
         var padded = new byte[(json.Length + 3) / 4 * 4];
         Array.Fill(padded, (byte)' ');
         json.CopyTo(padded, 0);
@@ -76,4 +79,46 @@ public sealed class VrmMaterialOverridesTests : IDisposable
         Assert.False(doc.IsOverridden(0, "alphaCutoff"));
         Assert.Equal([0.5f], doc.Get(0, "alphaCutoff"));
     }
+
+    [Fact]
+    public void Save_without_a_meta_throws_and_keeps_the_edit_unsaved()
+    {
+        var path = CreateVrm(_dir);
+        File.Delete(path + ".meta");
+        var doc = new VrmMaterialOverrides(path);
+        doc.Set(0, "alphaCutoff", [0.8f]);
+
+        Assert.Throws<IOException>(doc.Save);
+
+        Assert.True(doc.IsDirty);
+        Assert.True(doc.IsOverridden(0, "alphaCutoff"));
+    }
+
+    // C++ の Runtime.Tests が読む見本（Tests/Data/Toon/toon_overrides.vrm.meta）は、C# の書き手が出した形そのまま。
+    internal static string WriteOverridesSample()
+    {
+        var meta = MetaFile.Read(RepoFile.Read("Tests/Data/Toon/toon_alpha.vrm.meta"))
+            .WithVrmMaterialOverrides(
+            [
+                new MetaVrmMaterialOverride(1, new Dictionary<string, float[]>
+                {
+                    ["alphaMode"] = [2f],
+                    ["alphaCutoff"] = [0.25f],
+                    ["doubleSided"] = [1f],
+                    ["shadeColorFactor"] = [0.1f, 0.2f, 0.3f, 1f],
+                    ["outlineWidthMode"] = [1f],
+                    ["renderQueueOffsetNumber"] = [-3f],
+                }),
+            ]);
+        return meta.Write();
+    }
+
+    [Fact]
+    public void Runtime_sample_meta_is_what_the_csharp_writer_produces()
+    {
+        var expected = Normalize(RepoFile.Read("Tests/Data/Toon/toon_overrides.vrm.meta"));
+        Assert.Equal(expected, Normalize(WriteOverridesSample()));
+    }
+
+    private static string Normalize(string text) => text.Replace("\r", "", StringComparison.Ordinal);
 }
