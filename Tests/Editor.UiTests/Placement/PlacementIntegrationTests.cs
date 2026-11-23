@@ -122,7 +122,6 @@ public sealed class PlacementIntegrationTests
                 Dpi = 96,
             });
             await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, _ => true, s_wait);
-            var forward = Rotate(Vector3.UnitZ);
             client.Send(EnvelopeKind.Command, SetViewCamera.MessageType, new SetViewCamera
             {
                 Position = ViewCameraState.WriteVector3(s_eye),
@@ -161,7 +160,6 @@ public sealed class PlacementIntegrationTests
             // 何も無い所は、注視点までの距離（カメラから 10 m）に置く。差が 1e-5 以内。
             Assert.True(Math.Abs(Vector3.Distance(Position(scene, inAir), s_eye) - PivotDistance) <= 1e-5f, $"空: {Position(scene, inAir)}");
             Assert.True(Vector3.Distance(Position(scene, inAir), s_eye + (RayOf(sky.X, sky.Y) * PivotDistance)) <= 1e-3f);
-            _ = forward;
 
             // 補助: 置いたものは Undo 1 回で消える（3 回の置きは別々）。
             undo.Undo();

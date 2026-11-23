@@ -201,4 +201,20 @@ public sealed class ModelDropPlacerTests
         Assert.Equal(0, rig.Document.EntityCount);
         Assert.Single(rig.Warnings);
     }
+
+    [Fact]
+    public async Task Drop_WhenTheDepthReadbackFails_DoesNotPlaceAtTheOrigin_AndWarns()
+    {
+        var rig = new Rig();
+        var task = rig.Placer.PlaceAsync(Drop());
+        var pick = rig.Channel.SentEnvelopes.First(e => e.Type == PickAt.MessageType);
+        rig.Channel.RaiseMessage(
+            Envelope.Create(EnvelopeKind.Response, PickAtResult.MessageType, new PickAtResult())
+                with { Corr = pick.Corr, Ok = false, Error = new JsonObject { ["message"] = "深度を読み戻せなかった" } });
+        rig.Answer(Vector3.One, new JsonArray(Node("barrel", -1, 0, Vector3.Zero)));
+
+        Assert.Null(await task);
+        Assert.Equal(0, rig.Document.EntityCount);
+        Assert.Single(rig.Warnings);
+    }
 }
