@@ -15,7 +15,7 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/EditorOverlay/IconRenderer.h"
-#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -178,7 +178,7 @@ namespace SDEngine::RenderPipeline
     }
 
     bool IdBufferPass::Render(const RenderScene& scene, std::span<const GpuModel> models,
-                              SimpleMeshRenderer& mesh_renderer, uint32_t width, uint32_t height, bool draw_icons)
+                              EditorMeshRenderer& mesh_renderer, uint32_t width, uint32_t height, bool draw_icons)
     {
         this->Collect();
         if (width == 0 || height == 0 || !this->EnsureTextures(width, height))

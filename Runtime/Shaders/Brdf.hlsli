@@ -47,10 +47,10 @@ float2 EnvironmentBrdfApprox(float perceptual_roughness, float n_dot_v)
     return max(float2(-1.04, 1.04) * a004 + r.zw, float2(1e-3, 0.0));
 }
 
-// マルチスキャッタリング補償の係数（Fdez-Aguera）。(A + B) は 1 回の散乱で返る分で、残りを f0 で足し戻す。
+// マルチスキャッタリング補償の入口。まだ補償しない（係数 1）。補償の式と DFG の LUT は FR-RND-05 で入れる。
 float3 MultiScatterCompensation(float3 f0, float2 dfg)
 {
-    return 1.0 + f0 * (1.0 / (dfg.x + dfg.y) - 1.0);
+    return float3(1.0, 1.0, 1.0);
 }
 
 // Specular Occlusion の入口。まだ補正しない（係数 1）。
