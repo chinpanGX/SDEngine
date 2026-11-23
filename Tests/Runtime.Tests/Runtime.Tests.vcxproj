@@ -75,6 +75,8 @@
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
+    <ClCompile Include="Asset\BuiltinAssetsTests.cpp" />
+    <ClCompile Include="Asset\BuiltinPrimitivesTests.cpp" />
     <ClCompile Include="Asset\MeshCompareTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />

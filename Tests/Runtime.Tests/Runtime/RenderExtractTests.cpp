@@ -12,6 +12,7 @@
 #include <doctest/doctest.h>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/BuiltinAssets.h"
 #include "Common/AllocationCounter.h"
 #include "Common/TemporaryDirectory.h"
 #include "Common/TestGuid.h"
@@ -388,4 +389,34 @@ TEST_CASE("ModelLibrary does not draw a model whose .meta is missing")
 
     CHECK_FALSE(models.FindMesh(MeshRef()).has_value());
     CHECK(models.GetModelCount() == 0);
+}
+
+// 内蔵アセット（FR-PLC-03）は、ファイルも .meta も GUID の表も使わずに、固定の GUID と fileID で引ける。
+TEST_CASE("ModelLibrary resolves the builtin meshes and the default material without a GUID table")
+{
+    SDEngine::Asset::AssetRegistry registry;
+    SDEngine::ModelLibrary models(registry, std::filesystem::path());
+    const SDEngine::Guid guid = SDEngine::Asset::BuiltinAssets::GetGuid().GetGuid();
+
+    for (const auto& asset : SDEngine::Asset::BuiltinAssets::GetAssets())
+    {
+        const SDEngine::AssetRef reference{.guid = guid, .file_id = asset.file_id};
+        if (asset.kind == SDEngine::Asset::BuiltinAssetKind::Mesh)
+        {
+            const auto mesh = models.FindMesh(reference);
+            REQUIRE(mesh.has_value());
+            CHECK(models.GetModel(mesh->model).meshes[mesh->mesh].name == asset.name);
+        }
+        else
+        {
+            const auto material = models.FindMaterial(reference);
+            REQUIRE(material.has_value());
+            CHECK(models.GetModel(material->model).materials[material->material].name == asset.name);
+        }
+    }
+    // 3 つのメッシュと 1 つのマテリアルは、同じモデル（1 つ）に入る。
+    CHECK(models.GetModelCount() == 1);
+
+    // 内蔵の GUID で、表に無い fileID は引けない。
+    CHECK_FALSE(models.FindMesh({.guid = guid, .file_id = 1}).has_value());
 }

@@ -50,7 +50,7 @@
 | 経過時間と Time Scale | FR-TIME-03 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-03.md) RESULT は FR-RHI-03 の既知のメモリ増加 CHECK 2 件のみ FAIL、ほかは PASS（doctest 328/330、C# 351）。 | 検証済み |
 | Project の検索 | FR-PRJ-07 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-07.md) | 未着手 |
 | ファイル監視とホットリロード | FR-PRJ-03 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-03.md) | 未着手 |
-| 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) | 未着手 |
+| 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) RESULT: PASS - L0, L1 and L2 image tests（Debug）。画像の候補は承認待ち。 | 検証済み |
 | Rendering Debugger の登録の仕組み | FR-DBG-01 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-01.md) RunTests Debug: 受け入れ条件 1・2 は PASS。L1 doctest の FAIL は既知で揺れる FR-RHI-03 のメモリ増加の CHECK のみ。 | 検証済み |
 | Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) | 未着手 |
 | ランタイム画像の Scene View 表示 | FR-SV-01 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-01.md) | 未着手 |

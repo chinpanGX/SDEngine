@@ -147,6 +147,8 @@
     <ClCompile Include="FbxImporter.cpp" />
     <ClCompile Include="ImageFile.cpp" />
     <ClCompile Include="ImageManifest.cpp" />
+    <ClCompile Include="BuiltinAssets.cpp" />
+    <ClCompile Include="BuiltinPrimitives.cpp" />
     <ClCompile Include="MeshCompare.cpp" />
     <ClCompile Include="ModelData.cpp" />
     <ClCompile Include="TextureImporter.cpp" />
@@ -154,6 +156,8 @@
     <ClInclude Include="FbxImporter.h" />
     <ClInclude Include="ImageFile.h" />
     <ClInclude Include="ImageManifest.h" />
+    <ClInclude Include="BuiltinAssets.h" />
+    <ClInclude Include="BuiltinPrimitives.h" />
     <ClInclude Include="MeshCompare.h" />
     <ClInclude Include="ModelData.h" />
     <ClInclude Include="TextureImage.h" />

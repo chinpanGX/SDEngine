@@ -521,22 +521,26 @@ namespace SDEngine
         // GUID と fileID を GUID の表（Tests/Data/Sponza の .meta）で引く。
         // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
         // 線形の値を、そのまま R8G8B8A8_UNORM に書く（sRGB への変換はポストプロセスで作る）ので、画は暗めに出る。
-        Result<TestSceneImage> RenderSponza(Rhi::Device& device, uint32_t frame_count)
+        // ECS のテストシーン（Tests/Scenes/<名前>.scene）を描くときの違い。
+        struct EcsSceneOptions
         {
-            constexpr uint32_t WIDTH = 640;
-            constexpr uint32_t HEIGHT = 360;
+            std::string_view scene_file;
+            uint32_t width = 0;
+            uint32_t height = 0;
+            Float3 ambient;
+            // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
+            std::string_view asset_folder;
+        };
+
+        Result<TestSceneImage> RenderEcsScene(Rhi::Device& device, uint32_t frame_count, const EcsSceneOptions& options)
+        {
+            const uint32_t WIDTH = options.width;
+            const uint32_t HEIGHT = options.height;
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
 
             const std::filesystem::path data_directory = FindTestDataDirectory();
-            const std::filesystem::path gltf_path = data_directory / "Sponza" / "glTF" / "Sponza.gltf";
-            std::error_code error;
-            if (!std::filesystem::exists(gltf_path, error))
-            {
-                LogError(
-                    std::format("Sponza が無い: {}（Tools\\GetSponza.ps1 で取得する）", ToUtf8(gltf_path.wstring())));
-                return std::unexpected(TEST_SCENE_DATA_MISSING);
-            }
-            const std::filesystem::path scene_path = data_directory.parent_path() / "Scenes" / "test_sponza.scene";
+            const std::filesystem::path scene_path =
+                data_directory.parent_path() / "Scenes" / std::filesystem::path(options.scene_file);
             std::ifstream scene_stream(scene_path, std::ios::binary);
             if (!scene_stream)
             {
@@ -548,7 +552,10 @@ namespace SDEngine
 
             // GUID の表（Sponza の .meta）と、シーンの ECS。
             Asset::AssetRegistry registry;
-            registry.Scan(data_directory, "Sponza");
+            if (!options.asset_folder.empty())
+            {
+                registry.Scan(data_directory, options.asset_folder);
+            }
             Scene::Scene scene;
             if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text); !loaded)
             {
@@ -566,7 +573,7 @@ namespace SDEngine
             RenderExtractContext& extract = GetRenderExtractContext();
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.volume_profiles = nullptr;
-            extract.scene.ambient = {0.25f, 0.27f, 0.32f};
+            extract.scene.ambient = options.ambient;
             auto heap = Report(Rhi::DescriptorHeap::Create(device), "ディスクリプタヒープを作れない");
             if (!heap)
             {
@@ -664,15 +671,45 @@ namespace SDEngine
             textures.Collect();
             return TestSceneImage{.width = WIDTH, .height = HEIGHT, .pixels = std::move(*pixels)};
         }
+
+        Result<TestSceneImage> RenderSponza(Rhi::Device& device, uint32_t frame_count)
+        {
+            const std::filesystem::path gltf_path = FindTestDataDirectory() / "Sponza" / "glTF" / "Sponza.gltf";
+            std::error_code error;
+            if (!std::filesystem::exists(gltf_path, error))
+            {
+                LogError(
+                    std::format("Sponza が無い: {}（Tools\\GetSponza.ps1 で取得する）", ToUtf8(gltf_path.wstring())));
+                return std::unexpected(TEST_SCENE_DATA_MISSING);
+            }
+            return RenderEcsScene(device, frame_count,
+                                  {.scene_file = "test_sponza.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Sponza"});
+        }
+
+        // 内蔵のプリミティブ（Cube、Sphere、Plane。FR-PLC-03）を並べたシーン。固定の GUID を BuiltinAssets
+        // の表で解決して描く ので、データのフォルダは要らない。既定のマテリアルは白の基底色（Lit の既定のマテリアルへは
+        // FR-RND-01 で替える）。
+        Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, uint32_t frame_count)
+        {
+            return RenderEcsScene(
+                device, frame_count,
+                {.scene_file = "test_primitives.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 4> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 5> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                            {"test_textured_quad", &RenderTexturedQuad},
                                                            {"test_sponza", &RenderSponza},
+                                                           {"test_primitives", &RenderPrimitives},
                                                            {"test_render_graph", &RenderRenderGraph}}};
     }
 

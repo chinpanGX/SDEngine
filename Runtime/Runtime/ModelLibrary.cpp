@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "Asset/BuiltinAssets.h"
 #include "Asset/FbxImporter.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/MetaFile.h"
@@ -149,17 +150,48 @@ namespace SDEngine
         return index;
     }
 
+    uint32_t ModelLibrary::LoadBuiltinModel()
+    {
+        if (this->builtin_model)
+        {
+            return *this->builtin_model;
+        }
+        Model model;
+        model.path = "(builtin)";
+        model.data = Asset::BuiltinAssets::CreateModelData();
+        // CreateModelData は、表の順に、種類ごとに並べる。
+        for (const Asset::BuiltinAssetInfo& asset : Asset::BuiltinAssets::GetAssets())
+        {
+            (asset.kind == Asset::BuiltinAssetKind::Mesh ? model.mesh_file_ids : model.material_file_ids)
+                .push_back(asset.file_id);
+        }
+        const uint32_t index = static_cast<uint32_t>(this->models.size());
+        this->models.push_back(std::move(model));
+        this->gpu_models.emplace_back();
+        this->builtin_model = index;
+        return index;
+    }
+
     ModelLibrary::Resolved ModelLibrary::ResolveUncached(const AssetRef& reference)
     {
         const std::string guid_text = reference.guid.ToString();
-        const auto path = this->registry.FindPath(guid_text);
-        if (!path)
+        std::optional<uint32_t> model_index;
+        if (Asset::AssetGuid(reference.guid) == Asset::BuiltinAssets::GetGuid())
         {
-            LogWarning(LOG_CATEGORY, std::format("GUID {} のアセットが GUID の表に無い（fileID {}。描かない）",
-                                                 guid_text, reference.file_id));
-            return {};
+            // 内蔵アセットにはファイルも .meta も無いので、GUID の表を引かない（FR-PLC-03）。
+            model_index = this->LoadBuiltinModel();
         }
-        const auto model_index = this->LoadModel(std::string(*path));
+        else
+        {
+            const auto path = this->registry.FindPath(guid_text);
+            if (!path)
+            {
+                LogWarning(LOG_CATEGORY, std::format("GUID {} のアセットが GUID の表に無い（fileID {}。描かない）",
+                                                     guid_text, reference.file_id));
+                return {};
+            }
+            model_index = this->LoadModel(std::string(*path));
+        }
         if (!model_index)
         {
             return {};

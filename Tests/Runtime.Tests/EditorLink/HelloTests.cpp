@@ -32,7 +32,7 @@ TEST_CASE("the hashes in Hello equal the hashes written by --emit-protocol")
     CHECK_FALSE(hello.protocol_hash.empty());
     CHECK_FALSE(hello.schema_hash.empty());
     CHECK(hello.protocol_hash == HashWrittenIn(SDEngine::EditorLink::WriteProtocolJson(), "protocolHash"));
-    CHECK(hello.schema_hash == HashWrittenIn(SDEngine::WriteSchemaJson(), "schemaHash"));
+    CHECK(hello.schema_hash == HashWrittenIn(SDEngine::EditorLink::WriteEditorSchemaJson(), "schemaHash"));
     CHECK(hello.session == "test-session");
     CHECK(hello.pid == 1234);
     CHECK_FALSE(hello.build.empty());

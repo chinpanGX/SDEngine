@@ -1,5 +1,30 @@
 {
-  "schemaHash": "f7c84ab75ff035ab",
+  "schemaHash": "42c3c7c1a121c41c",
+  "builtinAssets": {
+    "assets": [
+      {
+        "fileID": 10202,
+        "kind": "Mesh",
+        "name": "Cube"
+      },
+      {
+        "fileID": 10207,
+        "kind": "Mesh",
+        "name": "Sphere"
+      },
+      {
+        "fileID": 10209,
+        "kind": "Mesh",
+        "name": "Plane"
+      },
+      {
+        "fileID": 10303,
+        "kind": "Material",
+        "name": "DefaultMaterial"
+      }
+    ],
+    "guid": "5d3e0000000000000000000000000001"
+  },
   "components": [
     {
       "category": "Rendering",

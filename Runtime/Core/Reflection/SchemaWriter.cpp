@@ -266,6 +266,11 @@ namespace SDEngine
 
     std::string WriteSchemaJson()
     {
+        return WriteSchemaJson(nlohmann::json());
+    }
+
+    std::string WriteSchemaJson(const nlohmann::json& builtin_assets)
+    {
         nlohmann::json components = nlohmann::json::array();
         // コンポーネントのフィールドが使う構造体だけを書く（メッセージだけの構造体は protocol.json に書く）。
         std::set<std::string> used_enums;
@@ -306,6 +311,10 @@ namespace SDEngine
         document["volumeOverrides"] = std::move(volume_overrides);
         document["enums"] = std::move(enums);
         document["structs"] = std::move(structs);
+        if (!builtin_assets.is_null())
+        {
+            document["builtinAssets"] = builtin_assets;
+        }
         return WriteHashedJson(document, "schemaHash");
     }
 }

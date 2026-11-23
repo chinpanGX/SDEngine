@@ -154,7 +154,7 @@ namespace
             return 1;
         }
         if (!WriteBinaryFile(directory / "protocol.json", SDEngine::EditorLink::WriteProtocolJson()) ||
-            !WriteBinaryFile(directory / "schema.json", SDEngine::WriteSchemaJson()))
+            !WriteBinaryFile(directory / "schema.json", SDEngine::EditorLink::WriteEditorSchemaJson()))
         {
             return 1;
         }
