@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 位置づけ | 作る順番の 3 番目。前: [描画の基盤](02_描画の基盤.md)、次: [PBR ライティングと影](06_PBRライティングと影.md)（04 と 05 は、2026-11-22 にこのまとまりに合わせた。D-PH-14） |
+| 位置づけ | 作る順番の 3 番目。前: [描画の基盤](02_描画の基盤.md)、次: [Runtime の起動処理の分割](05_Runtimeの起動処理の分割.md)（04 と 05 は、2026-11-22 にこのまとまりに合わせた。D-PH-14。05 は 2026-11-23 に別の中身で足した。D-PH-44） |
 | 使い方 | 状態の欄の意味と進め方は [README](README.md)。進み具合と次の要件は `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1` |
 
 エディタとランタイムの通信、ECS、Inspector、Volume のコア、描画データの受け渡し、GUID とシーンの保存、時間と再生、Scene View、Hierarchy、Project、Console、配置の操作、Rendering Debugger の最初の版。
