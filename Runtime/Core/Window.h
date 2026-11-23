@@ -25,8 +25,6 @@ namespace SDEngine
     {
         // クリックかキーを受けたとき（true）と、フォーカスを失ったとき（false）。
         std::function<void(bool focused)> on_focus;
-        // chord は Ctrl+Z の形。
-        std::function<void(std::string_view chord)> on_shortcut;
         // 修飾キーの状態の取り方。空のときは
         // GetKeyState（実際のキーボードの状態）を使う。テストが、実際のキーを押さずに WM_KEYDOWN だけで Ctrl+Z
         // を起こすために、差し替えられる（テスト用の設定のときだけ、呼び側が設定する）。

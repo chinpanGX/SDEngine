@@ -3,7 +3,7 @@ using Xunit;
 namespace SDEngine.Editor.UiTests.SceneView;
 
 // FR-SV-01 の受け入れ条件 4 の (2) の実際のフォーカス（U-13。L2。UI 自動化）: Inspector の数値欄に入力 → Scene View の子ウィンドウをクリック →
-// Ctrl+Z で、入力が確定してから Undo される。子ウィンドウから Ctrl+Z を届ける最小の転送（D-PH-17）も、ここで判定する。
+// Ctrl+Z で、入力が確定してから Undo される。子ウィンドウの Ctrl+Z は、InputQueue から ViewCameraService の ShortcutFilter を通って Shortcut として届く（FR-EDT-07）。ViewFocus が先に出る順は、ViewHostTests が確かめる。
 // 利用者の入力を奪わないため、クリックは子ウィンドウへ WM_RBUTTONDOWN/UP を直接送り（左クリックは、選択の置き換えとギズモのドラッグを始めるので使わない。ギズモのドラッグの終わりが、確定した値を書き戻す）、Ctrl+Z は WM_KEYDOWN を直接送る。Ctrl の判定は、
 // ランタイムのテスト用の入口（SDENGINE_TEST_INPUT_HOOK の「modifiers ctrl」）で、GetKeyState の代わりに差し替える。
 public sealed class SceneViewFocusUiTests

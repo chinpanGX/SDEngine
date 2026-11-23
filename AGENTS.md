@@ -1,6 +1,8 @@
-# SDEngine（Codex 向け）
+# SDEngine（AGENTS.md）
 
-Codex が読む入口。中身は [CLAUDE.md](CLAUDE.md) と [docs/rules/](docs/rules/) が正で、ここには Codex の役割と、ルールを読む場所だけを書く（二重に書かない）。役割の分け方は [docs/development-rules.md](docs/development-rules.md) §3。
+**Codex は使わない（D-PH-40）。** このファイルは、D-PH-40 より前に始めた `/run-plan` の頼む文面（`Tools/codex/`）が読むために残している。それらが終わったら、`Tools/codex.ps1`、`Tools/codex/`、`Tools/Watch-Codex.ps1` と一緒に消す。
+
+元は Codex が読む入口。中身は [CLAUDE.md](CLAUDE.md) と [docs/rules/](docs/rules/) が正で、ここには Codex の役割と、ルールを読む場所だけを書く（二重に書かない）。役割の分け方は [docs/development-rules.md](docs/development-rules.md) §3。
 
 ## 最初に読む
 

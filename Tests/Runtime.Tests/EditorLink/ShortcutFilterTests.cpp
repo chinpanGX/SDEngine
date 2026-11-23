@@ -114,4 +114,7 @@ TEST_CASE("Ctrl shortcuts are still returned during a right drag")
     filter.Classify(Mouse(InputEventType::MouseDown, MouseButton::Right));
 
     CHECK(filter.Classify(KeyDown('Z', true)) == KeyRole::Shortcut);
+    // 修飾キーの無い W はカメラのキー、R はどちらでもない（空のスタブがすべて Shortcut を返しても通らないように）。
+    CHECK(filter.Classify(KeyDown('W')) == KeyRole::Camera);
+    CHECK(filter.Classify(KeyDown('R')) == KeyRole::None);
 }

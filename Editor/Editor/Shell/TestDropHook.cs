@@ -15,7 +15,7 @@ namespace SDEngine.Editor.Shell;
 /// Project のドラッグが運ぶ <see cref="System.Windows.DataObject"/>（<see cref="ProjectDragData"/>）を作り、落とし先のウィンドウが OLE に登録している
 /// <c>IDropTarget</c>（<c>DragEnter</c>、<c>DragOver</c>、<c>Drop</c>）を、落とし先の要素の中心の座標で呼ぶ。WPF のドラッグ＆ドロップのイベント
 /// （<c>DragOver</c>、<c>Drop</c>）は、本物のドラッグのときと同じ経路で、落とし先の画面の部品に届く。落とし先が <c>HierarchyList</c> のときは、
-/// 空いた所（一覧の下の端）に落とす。FlaUI の本物のマウス入力は、利用者の入力を奪うので使わない（D-PH-31）。
+/// 空いた所（一覧の下の端）に落とす。FlaUI の本物のマウス入力は、利用者の入力を奪うので使わない（docs/rules/build-and-test.md、NoRealInputGuardTests）。
 /// 結果は、<c>HelpText</c>（<c>effect=None</c> など、<c>Drop</c> が返した効果）と、画面の変化で確かめる。
 /// </summary>
 internal static class TestDropHook
