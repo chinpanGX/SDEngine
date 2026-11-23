@@ -1,0 +1,55 @@
+<UserControl x:Class="SDEngine.Editor.SceneView.SceneViewPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SDEngine.Editor.SceneView"
+             AutomationProperties.AutomationId="Panel_Scene">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisible" />
+        <!-- 止まっている間は入れ物を隠す（HwndHost の上には WPF を重ねて描けないため）。 -->
+        <Style x:Key="HostStyle" TargetType="local:SceneViewHost">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding RuntimeStopped.IsVisible}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <!-- Scene View（FR-SV-01）。上: WPF のツールバー（カメラ設定は FR-SV-03。FR-SV-06 などが足す。Q-VP-05）。下: ランタイムの絵を入れる入れ物。
+         ランタイムが止まっている、またはハングしている間（FR-EDT-15。S-15）は、入れ物を隠して、同じ場所に WPF で停止の表示を出す。
+         色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <Grid Background="{DynamicResource PanelBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <local:SceneViewToolbar x:Name="Toolbar" Grid.Row="0" DataContext="{Binding Toolbar}" />
+        <local:SceneViewHost x:Name="Host" Grid.Row="1" Style="{StaticResource HostStyle}"
+                             AutomationProperties.AutomationId="SceneViewHost"
+                             AutomationProperties.ItemStatus="{Binding StatusText, Mode=OneWay}" />
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    DataContext="{Binding RuntimeStopped}"
+                    Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisible}}"
+                    AutomationProperties.AutomationId="RuntimeStoppedPanel">
+            <TextBlock Text="{Binding Title}" FontSize="18" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextColorBrush}"
+                       AutomationProperties.AutomationId="RuntimeStoppedText" />
+            <TextBlock Text="{Binding ExitCodeText}" Margin="0,6,0,0" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource SubTextColorBrush}"
+                       AutomationProperties.AutomationId="RuntimeExitCodeText" />
+            <TextBlock Text="{Binding Detail}" Margin="0,4,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="360"
+                       Foreground="{DynamicResource SubTextColorBrush}"
+                       AutomationProperties.AutomationId="RuntimeStoppedDetail" />
+            <Button Content="Restart Runtime" Margin="0,12,0,0" Padding="12,4" HorizontalAlignment="Center"
+                    Command="{Binding RestartCommand}"
+                    Visibility="{Binding IsStopped, Converter={StaticResource BoolToVisible}}"
+                    AutomationProperties.AutomationId="RestartRuntimeButton" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0"
+                        Visibility="{Binding IsHung, Converter={StaticResource BoolToVisible}}">
+                <Button Content="Wait" Padding="12,4" Margin="0,0,8,0" Command="{Binding WaitCommand}"
+                        AutomationProperties.AutomationId="WaitRuntimeButton" />
+                <Button Content="Force Quit and Restart" Padding="12,4" Command="{Binding ForceRestartCommand}"
+                        AutomationProperties.AutomationId="ForceRestartRuntimeButton" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

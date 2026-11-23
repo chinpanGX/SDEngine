@@ -3,9 +3,12 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <span>
 #include <vector>
 
+#include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/TextureImage.h"
 #include "Core/Log.h"
@@ -25,9 +28,17 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "Runtime/ModelLibrary.h"
+#include "Runtime/RenderExtractSystem.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneLoader.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemRunner.h"
+#include "Scene/SystemSchedule.h"
 
 namespace SDEngine
 {
@@ -53,8 +64,9 @@ namespace SDEngine
             return result;
         }
 
-        Result<TestSceneImage> RenderTriangle(Rhi::Device& device, uint32_t frame_count)
+        Result<TestSceneImage> RenderTriangle(Rhi::Device& device, const TestSceneRequest& request)
         {
+            const uint32_t frame_count = request.frame_count;
             const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
             if (!directory)
             {
@@ -166,8 +178,9 @@ namespace SDEngine
 
         // FR-RHI-04。コードで作った既知の模様のテクスチャを TextureUploader で載せ、
         // bindless で引いて、線形のサンプラで描く。
-        Result<TestSceneImage> RenderTexturedQuad(Rhi::Device& device, uint32_t frame_count)
+        Result<TestSceneImage> RenderTexturedQuad(Rhi::Device& device, const TestSceneRequest& request)
         {
+            const uint32_t frame_count = request.frame_count;
             constexpr uint32_t SIZE = 256;
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
             const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
@@ -273,8 +286,9 @@ namespace SDEngine
 
         // FR-RG-01。3 パス（描く → 反転 → 出力へ写す）を Render Graph で組んで描く。出力先は ImportTexture で宣言し、
         // ヘッドレスの描画先を SetImportedTexture で結ぶ（D-TST-09）。
-        Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, uint32_t frame_count)
+        Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, const TestSceneRequest& request)
         {
+            const uint32_t frame_count = request.frame_count;
             const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
             if (!directory)
             {
@@ -505,29 +519,92 @@ namespace SDEngine
             return std::filesystem::path("Tests") / "Data";
         }
 
-        // FR-RHI-06。Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く。
+        // Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く（FR-RHI-06）。
+        // シーンは Tests/Scenes/test_sponza.scene（YAML）を読んで ECS に作り、システムの実行（Transform、描画データの
+        // 取り出し）で RenderScene にして、SimpleMeshRenderer に渡す（FR-ECS-04）。メッシュとマテリアルは、シーンの
+        // GUID と fileID を GUID の表（Tests/Data/Sponza の .meta）で引く。
         // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
         // 線形の値を、そのまま R8G8B8A8_UNORM に書く（sRGB への変換はポストプロセスで作る）ので、画は暗めに出る。
-        Result<TestSceneImage> RenderSponza(Rhi::Device& device, uint32_t frame_count)
+        // ECS のテストシーン（Tests/Scenes/<名前>.scene）を描くときの違い。
+        struct EcsSceneOptions
         {
-            constexpr uint32_t WIDTH = 640;
-            constexpr uint32_t HEIGHT = 360;
+            std::string_view scene_file;
+            uint32_t width = 0;
+            uint32_t height = 0;
+            Float3 ambient;
+            // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
+            std::string_view asset_folder;
+            // true なら、--editor-overlay が無くても、エディタ用の表示（FR-SV-02）を描く。
+            bool always_editor_overlay = false;
+            // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
+            std::string_view default_selection;
+            // false なら、Local Volume のギズモ（FR-SV-07）を描かない（test_overlay の画像は、Volume
+            // のギズモを含めない）。
+            bool draw_volume_gizmos = true;
+        };
+
+        // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す（FR-DBG-03）。出力先は ImportTexture で
+        // 宣言し、ヘッドレスの描画先を SetImportedTexture で結ぶ。後のまとまりの描画のパスは、この組み立てに足す。
+        // request.pass_timings があれば、毎フレームの GPU の完了を待って読み、捨てたあとの窓の平均を返す。
+        Result<TestSceneImage> RenderEcsScene(Rhi::Device& device, const TestSceneRequest& request,
+                                              const EcsSceneOptions& options)
+        {
+            const uint32_t frame_count = request.frame_count;
+            const uint32_t WIDTH = request.width != 0 ? request.width : options.width;
+            const uint32_t HEIGHT = request.height != 0 ? request.height : options.height;
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
 
-            const std::filesystem::path gltf_path = FindTestDataDirectory() / "Sponza" / "glTF" / "Sponza.gltf";
-            std::error_code error;
-            if (!std::filesystem::exists(gltf_path, error))
+            const std::filesystem::path data_directory = FindTestDataDirectory();
+            const std::filesystem::path scene_path = request.scene_file ? *request.scene_file
+                                                                        : data_directory.parent_path() / "Scenes" /
+                                                                              std::filesystem::path(options.scene_file);
+            std::ifstream scene_stream(scene_path, std::ios::binary);
+            if (!scene_stream)
             {
-                LogError(
-                    std::format("Sponza が無い: {}（Tools\\GetSponza.ps1 で取得する）", ToUtf8(gltf_path.wstring())));
-                return std::unexpected(TEST_SCENE_DATA_MISSING);
+                LogError(std::format("シーンのファイルを開けない: {}", ToUtf8(scene_path.wstring())));
+                return std::unexpected(E_FAIL);
             }
-            auto model = Report(Asset::ImportGltf(ToUtf8(gltf_path.generic_wstring())), "Sponza を読めない");
-            if (!model)
-            {
-                return std::unexpected(model.error());
-            }
+            const std::string scene_text((std::istreambuf_iterator<char>(scene_stream)),
+                                         std::istreambuf_iterator<char>());
 
+            // GUID の表（Sponza の .meta）と、シーンの ECS。
+            Asset::AssetRegistry registry;
+            if (!options.asset_folder.empty())
+            {
+                registry.Scan(data_directory, options.asset_folder);
+            }
+            Scene::Scene scene;
+            if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text); !loaded)
+            {
+                LogError(std::format("シーンのファイルを読めない（{} 行目）: {}", loaded.error().line,
+                                     loaded.error().message));
+                return std::unexpected(E_FAIL);
+            }
+            const auto schedule = Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems());
+            if (!schedule)
+            {
+                LogError(std::format("システムの順番を決められない: {}", schedule.error().message));
+                return std::unexpected(E_FAIL);
+            }
+            Scene::SystemRunner system_runner(*schedule);
+            RenderExtractContext& extract = GetRenderExtractContext();
+            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
+            extract.volume_profiles = nullptr;
+            extract.scene.ambient = options.ambient;
+            // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
+            const bool overlay_enabled = request.editor_overlay || options.always_editor_overlay;
+            extract.selection.clear();
+            if (overlay_enabled)
+            {
+                if (!request.selection.empty())
+                {
+                    extract.selection = request.selection;
+                }
+                else if (const auto guid = Guid::Parse(options.default_selection))
+                {
+                    extract.selection.push_back(*guid);
+                }
+            }
             auto heap = Report(Rhi::DescriptorHeap::Create(device), "ディスクリプタヒープを作れない");
             if (!heap)
             {
@@ -540,13 +617,40 @@ namespace SDEngine
                 return std::unexpected(frames.error());
             }
             RenderPipeline::TextureUploader textures(device, **heap, **frames);
-            RenderPipeline::ModelUploader models(device, **heap, **frames, textures);
+            RenderPipeline::ModelUploader uploader(device, **heap, **frames, textures);
+            // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
+            ModelLibrary library(registry, data_directory);
+            extract.models = &library;
+            // 呼び出し元に残さないよう、どの終わり方でも外す。
+            struct ExtractContextReset
+            {
+                RenderExtractContext& context;
+                ~ExtractContextReset()
+                {
+                    this->context.models = nullptr;
+                    this->context.selection.clear();
+                    this->context.scene = {};
+                }
+            } extract_reset{extract};
             auto renderer =
                 Report(RenderPipeline::SimpleMeshRenderer::Create(device, **heap, **frames, Rhi::Format::Rgba8Unorm),
                        "簡易描画を作れない");
             if (!renderer)
             {
                 return std::unexpected(renderer.error());
+            }
+            // エディタ用の表示（Editor Overlay と ImGui）。Stats は描かない（値が毎回変わり、画像で比べられない）。
+            std::unique_ptr<RenderPipeline::EditorOverlay> overlay;
+            if (overlay_enabled)
+            {
+                auto created = Report(
+                    RenderPipeline::EditorOverlay::Create(device, **heap, **frames, textures, Rhi::Format::Rgba8Unorm),
+                    "エディタ用の表示を作れない");
+                if (!created)
+                {
+                    return std::unexpected(created.error());
+                }
+                overlay = std::move(*created);
             }
             auto target =
                 Report(Rhi::Texture::CreateRenderTarget(device, WIDTH, HEIGHT, Rhi::Format::Rgba8Unorm, CLEAR_COLOR),
@@ -565,44 +669,131 @@ namespace SDEngine
             {
                 return std::unexpected(readback.error());
             }
+            auto pool = Report(RenderGraph::TransientResourcePool::Create(device, **heap), "プールを作れない");
+            if (!pool)
+            {
+                return std::unexpected(pool.error());
+            }
+            auto timer =
+                Report(RenderGraph::GpuTimer::Create(device, (*frames)->GetFrameCount()), "GPU のタイマを作れない");
+            if (!timer)
+            {
+                return std::unexpected(timer.error());
+            }
+            Rhi::GpuMarkers markers;
+            PassTimingCapture* capture = request.pass_timings;
+            std::optional<RenderGraph::PassTimingAverager> averager;
+            if (capture != nullptr)
+            {
+                averager.emplace(capture->window_frames);
+            }
+            RenderPipeline::SimpleMeshRenderer* renderer_pointer = renderer->get();
+            Rhi::Texture* depth_pointer = depth->get();
+            ModelLibrary* library_pointer = &library;
+            const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
 
-            // カメラと光は、候補の画像を作るときに決めた値（シーンの定義）。Sponza
-            // の長い軸（X）の端から、反対の端を見る。
-            RenderPipeline::Camera camera =
-                RenderPipeline::Camera::LookAt({-11.0f, 2.0f, 0.5f}, {10.0f, 2.8f, 0.0f}, {0, 1, 0});
-            camera.fov_y = 1.0471976f;
-            camera.near_plane = 0.1f;
-            camera.far_plane = 100.0f;
-            RenderPipeline::SimpleLighting lighting;
-            const Float3 direction = {0.3f, 0.9f, 0.3f};
-            const float length =
-                std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
-            lighting.to_light = {direction.x / length, direction.y / length, direction.z / length};
-            lighting.light_color = {1.0f, 0.95f, 0.85f};
-            lighting.ambient = {0.25f, 0.27f, 0.32f};
-
-            std::optional<RenderPipeline::GpuModel> gpu_model;
+            RenderGraph::RenderGraph graph;
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
+                system_runner.Run(scene, true);
+                if (extract.scene.meshes.empty() || !extract.scene.camera)
+                {
+                    LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
+                    return std::unexpected(E_FAIL);
+                }
                 auto recorded = (*frames)->BeginFrame();
                 if (recorded)
                 {
                     textures.Collect();
-                    models.Collect();
-                    if (!gpu_model)
+                    uploader.Collect();
+                    if (const auto uploaded = library.UploadPending(uploader); !uploaded)
                     {
-                        auto uploaded = Report(models.Upload(*model), "Sponza を GPU に載せられない");
-                        if (!uploaded)
-                        {
-                            return std::unexpected(uploaded.error());
-                        }
-                        gpu_model = std::move(*uploaded);
+                        return std::unexpected(uploaded.error());
                     }
                     Rhi::CommandList& commands = (*frames)->GetCommandList();
-                    commands.ClearRenderTarget(**target, CLEAR_COLOR);
-                    (*renderer)->Render(*gpu_model, camera, lighting, **target, **depth);
-                    commands.CopyTextureToReadback(**target, **readback);
-                    recorded = (*frames)->EndFrame();
+                    graph.Reset();
+                    // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
+                    const RenderGraph::TextureHandle output =
+                        graph.ImportTexture("Output", {.width = WIDTH,
+                                                       .height = HEIGHT,
+                                                       .format = Rhi::Format::Rgba8Unorm,
+                                                       .initial_state = frame == 0 ? Rhi::ResourceState::RenderTarget
+                                                                                   : Rhi::ResourceState::CopySource,
+                                                       .final_state = Rhi::ResourceState::CopySource});
+                    graph.SetImportedTexture(output, **target);
+                    graph.AddPass(
+                        "Clear", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
+                        [output](RenderGraph::RenderGraphContext& context) {
+                            context.GetCommandList().ClearRenderTarget(context.GetTexture(output), DEFAULT_CLEAR_COLOR);
+                        });
+                    graph.AddPass(
+                        "Scene", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
+                        [output, renderer_pointer, depth_pointer, library_pointer,
+                         scene_pointer](RenderGraph::RenderGraphContext& context) {
+                            renderer_pointer->Render(*scene_pointer, library_pointer->GetGpuModels(),
+                                                     context.GetTexture(output), *depth_pointer);
+                        });
+                    if (overlay)
+                    {
+                        // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
+                        RenderPipeline::EditorOverlay* overlay_pointer = overlay.get();
+                        const bool draw_volumes = options.draw_volume_gizmos;
+                        graph.AddPass(
+                            "Editor Overlay",
+                            [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
+                            [output, overlay_pointer, renderer_pointer, depth_pointer, library_pointer, scene_pointer,
+                             draw_volumes](RenderGraph::RenderGraphContext& context) {
+                                const RenderPipeline::EditorOverlayOptions overlay_options{.draw_volumes =
+                                                                                               draw_volumes};
+                                overlay_pointer->RenderOverlay(*scene_pointer, library_pointer->GetGpuModels(),
+                                                               *renderer_pointer, context.GetTexture(output),
+                                                               *depth_pointer, overlay_options);
+                            });
+                        graph.AddPass(
+                            "ImGui", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
+                            [output, overlay_pointer, scene_pointer](RenderGraph::RenderGraphContext& context) {
+                                overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output), {});
+                            });
+                    }
+                    const RenderGraph::CompiledGraph& compiled = graph.Compile();
+                    if (averager && frame == 0)
+                    {
+                        std::vector<std::string> names;
+                        std::vector<std::string> culled_names;
+                        for (uint32_t pass = 0; pass < graph.GetPassCount(); ++pass)
+                        {
+                            (compiled.IsCulled(pass) ? culled_names : names).push_back(graph.GetPass(pass).name);
+                        }
+                        averager->SetPasses(std::move(names), std::move(culled_names));
+                    }
+                    recorded = (*timer)->BeginFrame(commands);
+                    if (recorded)
+                    {
+                        markers.ClearRecords();
+                        recorded = graph.Execute(**pool, commands, markers, **timer);
+                    }
+                    if (recorded)
+                    {
+                        // 読み戻しの複写はヘッドレスだけの作業なので、フレームの最後のタイムスタンプのあとに置く。
+                        (*timer)->EndFrame(commands);
+                        commands.CopyTextureToReadback(**target, **readback);
+                        recorded = (*frames)->EndFrame();
+                    }
+                }
+                if (recorded && averager)
+                {
+                    // 測るときは、フレームごとに GPU の完了を待ち、そのフレームの結果を読む（60 フレームがそろう）。
+                    recorded = (*frames)->WaitIdle();
+                    if (recorded)
+                    {
+                        recorded = (*timer)->CollectLatest();
+                    }
+                    if (recorded && frame >= capture->discard_frames)
+                    {
+                        averager->AddFrame((*timer)->GetTimingsFrame(), (*timer)->GetPassTimings(),
+                                           (*timer)->GetFrameMilliseconds());
+                    }
                 }
                 if (!recorded)
                 {
@@ -610,6 +801,15 @@ namespace SDEngine
                                          static_cast<uint32_t>(recorded.error())));
                     return std::unexpected(recorded.error());
                 }
+            }
+            if (averager)
+            {
+                const auto averages = averager->GetAverages();
+                capture->result.passes.assign(averages.begin(), averages.end());
+                capture->result.frame_milliseconds = averager->GetFrameMilliseconds();
+                capture->sample_count = averager->GetSampleCount();
+                capture->width = WIDTH;
+                capture->height = HEIGHT;
             }
             if (const auto idle = (*frames)->WaitIdle(); !idle)
             {
@@ -621,13 +821,63 @@ namespace SDEngine
             {
                 return std::unexpected(pixels.error());
             }
-            if (gpu_model)
-            {
-                models.Release(std::move(*gpu_model));
-            }
-            models.Collect();
+            library.ReleaseAll(uploader);
+            uploader.Collect();
             textures.Collect();
             return TestSceneImage{.width = WIDTH, .height = HEIGHT, .pixels = std::move(*pixels)};
+        }
+
+        Result<TestSceneImage> RenderSponza(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            const std::filesystem::path gltf_path = FindTestDataDirectory() / "Sponza" / "glTF" / "Sponza.gltf";
+            std::error_code error;
+            if (!std::filesystem::exists(gltf_path, error))
+            {
+                LogError(
+                    std::format("Sponza が無い: {}（Tools\\GetSponza.ps1 で取得する）", ToUtf8(gltf_path.wstring())));
+                return std::unexpected(TEST_SCENE_DATA_MISSING);
+            }
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_sponza.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Sponza"});
+        }
+
+        // 内蔵のプリミティブ（Cube、Sphere、Plane。FR-PLC-03）を並べたシーン。固定の GUID を BuiltinAssets
+        // の表で解決して描く ので、データのフォルダは要らない。既定のマテリアルは白の基底色（Lit の既定のマテリアルへは
+        // FR-RND-01 で替える）。
+        // エディタ用の表示（FR-SV-02）の画像テスト。ライト、カメラ、Volume、選んだ物（Cube）を 1
+        // つずつ置き、カメラは固定。 Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）を常に描く。
+        Result<TestSceneImage> RenderOverlayScene(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_overlay.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .always_editor_overlay = true,
+                                   .default_selection = "a7000000000000000000000000000006",
+                                   .draw_volume_gizmos = false});
+        }
+
+        Result<TestSceneImage> RenderVolumeGizmoScene(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_volume_gizmo.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .always_editor_overlay = true,
+                                   .default_selection = "a8000000000000000000000000000004"});
+        }
+
+        Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(
+                device, request,
+                {.scene_file = "test_primitives.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
         }
 
         struct TestScene
@@ -636,9 +886,12 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 4> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 7> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                            {"test_textured_quad", &RenderTexturedQuad},
                                                            {"test_sponza", &RenderSponza},
+                                                           {"test_primitives", &RenderPrimitives},
+                                                           {"test_overlay", &RenderOverlayScene},
+                                                           {"test_volume_gizmo", &RenderVolumeGizmoScene},
                                                            {"test_render_graph", &RenderRenderGraph}}};
     }
 

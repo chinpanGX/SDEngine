@@ -1,0 +1,523 @@
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "Asset/AssetRegistry.h"
+#include "Asset/BuiltinAssets.h"
+#include "Common/AllocationCounter.h"
+#include "Common/TemporaryDirectory.h"
+#include "Common/TestGuid.h"
+#include "Core/Math.h"
+#include "RenderPipeline/RenderScene.h"
+#include "Runtime/ModelLibrary.h"
+#include "Runtime/RenderExtractSystem.h"
+#include "Scene/Camera.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Light.h"
+#include "Scene/MeshFilter.h"
+#include "Scene/MeshRenderer.h"
+#include "Scene/Scene.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/Transform.h"
+#include "Scene/TransformSystem.h"
+#include "Scene/Volume.h"
+
+using SDEngine::Tests::TestGuid;
+
+namespace
+{
+    constexpr std::string_view MODEL_GUID = "0123456789abcdef0123456789abcdef";
+    constexpr int64_t MESH_FILE_ID = 4300000;
+    constexpr int64_t MATERIAL_FILE_ID = 2100000;
+
+    std::string Base64(const std::vector<uint8_t>& bytes)
+    {
+        constexpr std::string_view TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        std::string text;
+        for (size_t i = 0; i < bytes.size(); i += 3)
+        {
+            const uint32_t b0 = bytes[i];
+            const uint32_t b1 = i + 1 < bytes.size() ? bytes[i + 1] : 0;
+            const uint32_t b2 = i + 2 < bytes.size() ? bytes[i + 2] : 0;
+            const uint32_t value = (b0 << 16) | (b1 << 8) | b2;
+            text += TABLE[(value >> 18) & 63];
+            text += TABLE[(value >> 12) & 63];
+            text += i + 1 < bytes.size() ? TABLE[(value >> 6) & 63] : '=';
+            text += i + 2 < bytes.size() ? TABLE[value & 63] : '=';
+        }
+        return text;
+    }
+
+    // 三角形 1 つ、メッシュ 1 つ（tri）、マテリアル 1 つ（paint）を、埋め込みのバッファで持つ glTF。
+    std::string MakeGltf()
+    {
+        std::vector<uint8_t> buffer(44, 0);
+        const std::array<float, 9> positions = {0, 0, 1, 1, 0, 1, 0, 1, 1};
+        std::memcpy(buffer.data(), positions.data(), sizeof(positions));
+        const std::array<uint16_t, 3> indices = {0, 1, 2};
+        std::memcpy(buffer.data() + 36, indices.data(), sizeof(indices));
+        return R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"n","mesh":0}],)"
+               R"("meshes":[{"name":"tri","primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],)"
+               R"("materials":[{"name":"paint"}],)"
+               R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,1],"max":[1,1,1]},)"
+               R"({"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],)"
+               R"("bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],)"
+               R"("buffers":[{"byteLength":44,"uri":"data:application/octet-stream;base64,)" +
+               Base64(buffer) + R"("}]})";
+    }
+
+    std::string MakeMeta()
+    {
+        return "fileFormatVersion: 2\nguid: " + std::string(MODEL_GUID) +
+               "\nModelImporter:\n  subAssets:\n  - type: Mesh\n    name: tri\n    fileID: 4300000\n"
+               "  - type: Material\n    name: paint\n    fileID: 2100000\n";
+    }
+
+    void WriteFile(const std::filesystem::path& path, const std::string& text)
+    {
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream stream(path, std::ios::binary);
+        stream << text;
+    }
+
+    SDEngine::AssetRef MeshRef()
+    {
+        return {.guid = *SDEngine::Guid::Parse(MODEL_GUID), .file_id = MESH_FILE_ID};
+    }
+
+    SDEngine::AssetRef MaterialRef()
+    {
+        return {.guid = *SDEngine::Guid::Parse(MODEL_GUID), .file_id = MATERIAL_FILE_ID};
+    }
+
+    // Assets/tri.gltf と .meta を持つ一時のプロジェクトと、その GUID の表、モデルの表。RenderExtractContext
+    // に入力を置き、 壊すときに外す。
+    class ExtractFixture
+    {
+      public:
+        ExtractFixture()
+        {
+            const std::filesystem::path assets = this->directory.GetPath() / "Assets";
+            WriteFile(assets / "tri.gltf", MakeGltf());
+            WriteFile(assets / "tri.gltf.meta", MakeMeta());
+            this->registry.Scan(this->directory.GetPath());
+            this->models = std::make_unique<SDEngine::ModelLibrary>(this->registry, this->directory.GetPath());
+            auto& context = SDEngine::GetRenderExtractContext();
+            context.models = this->models.get();
+            context.volume_profiles = nullptr;
+            context.selection.clear();
+            context.scene = {};
+        }
+
+        ~ExtractFixture()
+        {
+            auto& context = SDEngine::GetRenderExtractContext();
+            context.models = nullptr;
+            context.volume_profiles = nullptr;
+            context.selection.clear();
+            context.scene = {};
+        }
+
+        ExtractFixture(const ExtractFixture&) = delete;
+        ExtractFixture& operator=(const ExtractFixture&) = delete;
+
+        // 親 (1,2,3) の子 (0,0,5) に MeshFilter と MeshRenderer を付けたエンティティを作る。
+        SDEngine::Scene::Entity AddMesh(uint32_t id, SDEngine::AssetRef mesh, std::vector<SDEngine::AssetRef> materials)
+        {
+            auto entity = *this->scene.CreateEntity(TestGuid(id));
+            entity.Add(SDEngine::Scene::Transform{});
+            entity.Add(SDEngine::Scene::MeshFilter{.mesh = mesh});
+            entity.Add(SDEngine::Scene::MeshRenderer{.enabled = true, .materials = std::move(materials)});
+            return entity;
+        }
+
+        void Run()
+        {
+            SDEngine::Scene::UpdateTransforms(this->scene);
+            SDEngine::Scene::SystemContext context{this->scene, {}};
+            this->system.Update(context);
+        }
+
+        [[nodiscard]] const SDEngine::RenderPipeline::RenderScene& Output() const
+        {
+            return SDEngine::GetRenderExtractContext().scene;
+        }
+
+        SDEngine::Tests::TemporaryDirectory directory;
+        SDEngine::Asset::AssetRegistry registry;
+        std::unique_ptr<SDEngine::ModelLibrary> models;
+        SDEngine::Scene::Scene scene;
+        SDEngine::RenderExtractSystem system;
+    };
+}
+
+// ECS から RenderGraph への描画データ受け渡し（FR-ECS-04）
+TEST_CASE("RenderExtractSystem is registered for the Presentation stage and always runs")
+{
+    const auto found = SDEngine::Scene::SystemRegistry::Get().Find("RenderExtractSystem");
+    REQUIRE(found.has_value());
+    CHECK(found->get().timing == SDEngine::FrameTiming::Presentation);
+    CHECK(found->get().run_mode == SDEngine::Scene::SystemRunMode::Always);
+}
+
+TEST_CASE("RenderExtractSystem turns MeshFilter and MeshRenderer into a mesh item with the world matrix")
+{
+    ExtractFixture fixture;
+    auto parent = *fixture.scene.CreateEntity(TestGuid(1));
+    parent.Add(SDEngine::Scene::Transform{.local_position = {1.0f, 2.0f, 3.0f}});
+    auto child = fixture.AddMesh(2, MeshRef(), {MaterialRef()});
+    child.Get<SDEngine::Scene::Transform>().local_position = {0.0f, 0.0f, 5.0f};
+    REQUIRE(fixture.scene.SetParent(child, parent, 0).has_value());
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 1);
+    CHECK(out.meshes[0].model == 0);
+    CHECK(out.meshes[0].mesh == 0);
+    // 行ベクトルの並びで、移動は最後の行。親 (1,2,3) の子 (0,0,5) は (1,2,8)。
+    CHECK(out.meshes[0].world.m[3][0] == doctest::Approx(1.0f));
+    CHECK(out.meshes[0].world.m[3][1] == doctest::Approx(2.0f));
+    CHECK(out.meshes[0].world.m[3][2] == doctest::Approx(8.0f));
+    CHECK(out.meshes[0].world.m[0][0] == doctest::Approx(1.0f));
+    REQUIRE(out.meshes[0].material_count == 1);
+    const auto& material = out.materials[out.meshes[0].material_first];
+    CHECK(material.model == 0);
+    CHECK(material.material == 0);
+}
+
+TEST_CASE("RenderExtractSystem does not draw what cannot be drawn")
+{
+    ExtractFixture fixture;
+    // 引ける: 描く。
+    fixture.AddMesh(1, MeshRef(), {});
+    // GUID の表に無いメッシュ、無参照、マテリアルの fileID を指したメッシュ: 描かない。
+    fixture.AddMesh(2, {.guid = TestGuid(99), .file_id = MESH_FILE_ID}, {});
+    fixture.AddMesh(3, {}, {});
+    fixture.AddMesh(4, {.guid = *SDEngine::Guid::Parse(MODEL_GUID), .file_id = MATERIAL_FILE_ID}, {});
+    fixture.AddMesh(5, {.guid = *SDEngine::Guid::Parse(MODEL_GUID), .file_id = 777}, {});
+    // 無効な MeshRenderer、アクティブでないエンティティ、MeshFilter の無いエンティティ: 描かない。
+    fixture.AddMesh(6, MeshRef(), {}).Get<SDEngine::Scene::MeshRenderer>().enabled = false;
+    {
+        auto inactive = fixture.AddMesh(7, MeshRef(), {});
+        inactive.Add(SDEngine::Scene::EntityInfo{.name = "off", .is_active = false});
+    }
+    fixture.AddMesh(8, MeshRef(), {}).Remove<SDEngine::Scene::MeshFilter>();
+
+    fixture.Run();
+
+    CHECK(fixture.Output().meshes.size() == 1);
+}
+
+// ビューポート内オーバーレイ表示（FR-SV-02）: 選択アウトラインの対象。
+TEST_CASE("RenderExtractSystem marks only the mesh items of the selected entities")
+{
+    ExtractFixture fixture;
+    fixture.AddMesh(1, MeshRef(), {});
+    fixture.AddMesh(2, MeshRef(), {});
+    fixture.AddMesh(3, MeshRef(), {});
+    SDEngine::GetRenderExtractContext().selection = {TestGuid(2), TestGuid(99)};
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 3);
+    uint32_t selected_count = 0;
+    for (const auto& item : out.meshes)
+    {
+        selected_count += item.selected ? 1 : 0;
+    }
+    CHECK(selected_count == 1);
+    // ForEach の順は決まっていないので、どれが選ばれたかは、選択を空にして取り出し直した差で確かめる。
+    SDEngine::GetRenderExtractContext().selection.clear();
+    fixture.Run();
+    for (const auto& item : fixture.Output().meshes)
+    {
+        CHECK_FALSE(item.selected);
+    }
+}
+
+// クリック選択（FR-SV-04）: ID バッファに書く番号。メッシュ、光、カメラ、Volume が、エンティティの番号を持つ。
+TEST_CASE("RenderExtractSystem gives every mesh, light, camera and Volume the pick id of its entity")
+{
+    ExtractFixture fixture;
+    const auto mesh = fixture.AddMesh(1, MeshRef(), {});
+    auto light = *fixture.scene.CreateEntity(TestGuid(2));
+    light.Add(SDEngine::Scene::Transform{});
+    light.Add(SDEngine::Scene::Light{});
+    auto camera = *fixture.scene.CreateEntity(TestGuid(3));
+    camera.Add(SDEngine::Scene::Transform{});
+    camera.Add(SDEngine::Scene::Camera{});
+    auto volume = *fixture.scene.CreateEntity(TestGuid(4));
+    volume.Add(SDEngine::Scene::Transform{});
+    volume.Add(SDEngine::Scene::Volume{});
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 1);
+    REQUIRE(out.lights.size() == 1);
+    REQUIRE(out.cameras.size() == 1);
+    REQUIRE(out.volumes.size() == 1);
+    CHECK(out.meshes[0].entity_index == mesh.GetPickId());
+    CHECK(out.lights[0].entity_index == light.GetPickId());
+    CHECK(out.cameras[0].entity_index == camera.GetPickId());
+    CHECK(out.volumes[0].entity_index == volume.GetPickId());
+    // 0 は無しの印。どの番号も 0 でなく、重ならない。
+    const std::array<uint32_t, 4> indices = {out.meshes[0].entity_index, out.lights[0].entity_index,
+                                             out.cameras[0].entity_index, out.volumes[0].entity_index};
+    for (uint32_t i = 0; i < indices.size(); ++i)
+    {
+        CHECK(indices[i] != 0u);
+        for (uint32_t j = i + 1; j < indices.size(); ++j)
+        {
+            CHECK(indices[i] != indices[j]);
+        }
+    }
+    // 番号から、元のエンティティの GUID を引ける（Picking が使う対応表）。
+    const auto found = fixture.scene.FindEntityByPickId(out.lights[0].entity_index);
+    REQUIRE(found.has_value());
+    CHECK(found->GetGuid() == TestGuid(2));
+}
+
+TEST_CASE("an unresolved or empty material reference falls back to the material of the mesh")
+{
+    ExtractFixture fixture;
+    fixture.AddMesh(1, MeshRef(), {SDEngine::AssetRef{}, {.guid = TestGuid(99), .file_id = 1}, MaterialRef()});
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 1);
+    REQUIRE(out.meshes[0].material_count == 3);
+    const auto first = out.meshes[0].material_first;
+    CHECK(out.materials[first].model == SDEngine::RenderPipeline::NO_MODEL);
+    CHECK(out.materials[first + 1].model == SDEngine::RenderPipeline::NO_MODEL);
+    CHECK(out.materials[first + 2].model == 0);
+}
+
+TEST_CASE("RenderExtractSystem takes the first enabled Camera and the lights from the world matrix")
+{
+    ExtractFixture fixture;
+    // 無効なカメラは飛ばし、次の有効なカメラを使う。
+    auto disabled = *fixture.scene.CreateEntity(TestGuid(1));
+    disabled.Add(SDEngine::Scene::Transform{});
+    disabled.Add(SDEngine::Scene::Camera{.enabled = false});
+    auto camera_entity = *fixture.scene.CreateEntity(TestGuid(2));
+    // Y 軸まわりに 90 度回して、+Z を +X へ向ける（左手系）。
+    const float half = 0.7853981633974483f;
+    camera_entity.Add(SDEngine::Scene::Transform{.local_position = {1.0f, 2.0f, 3.0f},
+                                                 .local_rotation = {0.0f, std::sin(half), 0.0f, std::cos(half)}});
+    camera_entity.Add(SDEngine::Scene::Camera{
+        .field_of_view = 90.0f, .near_clip_plane = 0.5f, .far_clip_plane = 50.0f, .volume_mask = {.bits = 6}});
+    // Directional は、+Z を向く光。面から光源への向きは -Z。
+    auto light_entity = *fixture.scene.CreateEntity(TestGuid(3));
+    light_entity.Add(SDEngine::Scene::Transform{});
+    light_entity.Add(SDEngine::Scene::Light{.color = {1.0f, 0.5f, 0.25f, 1.0f}, .intensity = 2.0f});
+    auto off_light = *fixture.scene.CreateEntity(TestGuid(4));
+    off_light.Add(SDEngine::Scene::Transform{});
+    off_light.Add(SDEngine::Scene::Light{.enabled = false});
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.camera.has_value());
+    const auto& camera = out.camera->camera;
+    CHECK(camera.position.x == doctest::Approx(1.0f));
+    CHECK(camera.position.y == doctest::Approx(2.0f));
+    CHECK(camera.position.z == doctest::Approx(3.0f));
+    CHECK(camera.fov_y == doctest::Approx(1.5707963f));
+    CHECK(camera.near_plane == doctest::Approx(0.5f));
+    CHECK(camera.far_plane == doctest::Approx(50.0f));
+    CHECK(out.camera->volume_mask == 6u);
+    // カメラの回転が、ワールド行列の回転と同じ（+Z が +X へ向く）。
+    const SDEngine::Matrix4x4 rotation = SDEngine::MakeRotation(camera.rotation);
+    CHECK(rotation.m[2][0] == doctest::Approx(1.0f));
+    CHECK(rotation.m[2][2] == doctest::Approx(0.0f).epsilon(0.0001));
+
+    REQUIRE(out.lights.size() == 1);
+    const auto& light = out.lights[0];
+    CHECK(light.type == SDEngine::RenderPipeline::RenderLightType::Directional);
+    CHECK(light.to_light.z == doctest::Approx(-1.0f));
+    CHECK(light.intensity == doctest::Approx(2.0f));
+    CHECK(light.color.y == doctest::Approx(0.5f));
+}
+
+// FR-DBG-06: Volume パネルの Camera の候補。有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the MainCamera first")
+{
+    ExtractFixture fixture;
+    auto first = *fixture.scene.CreateEntity(TestGuid(1));
+    first.Add(SDEngine::Scene::Transform{.local_position = {1.0f, 0.0f, 0.0f}});
+    first.Add(SDEngine::Scene::Camera{});
+    auto main_camera = *fixture.scene.CreateEntity(TestGuid(2));
+    main_camera.Add(SDEngine::Scene::Transform{.local_position = {2.0f, 0.0f, 0.0f}});
+    main_camera.Add(SDEngine::Scene::EntityInfo{.name = "Main", .tag_string = "MainCamera"});
+    main_camera.Add(SDEngine::Scene::Camera{.volume_mask = {.bits = 6u}});
+    auto disabled = *fixture.scene.CreateEntity(TestGuid(3));
+    disabled.Add(SDEngine::Scene::Transform{});
+    disabled.Add(SDEngine::Scene::Camera{.enabled = false});
+
+    fixture.Run();
+
+    const auto& cameras = fixture.Output().cameras;
+    REQUIRE(cameras.size() == 2);
+    CHECK(cameras[0].entity == TestGuid(2));
+    CHECK(cameras[0].volume_mask == 6u);
+    CHECK(cameras[0].position.x == doctest::Approx(2.0f));
+    CHECK(cameras[1].entity == TestGuid(1));
+    // 描くカメラは、これまでどおり最初の有効なもの。
+    REQUIRE(fixture.Output().camera.has_value());
+    CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(1.0f));
+}
+
+TEST_CASE("RenderExtractSystem passes the Volume inputs to the RenderScene")
+{
+    ExtractFixture fixture;
+    auto entity = *fixture.scene.CreateEntity(TestGuid(1));
+    entity.Add(SDEngine::Scene::Transform{});
+    entity.Add(SDEngine::Scene::Volume{.priority = 3.0f});
+
+    fixture.Run();
+
+    REQUIRE(fixture.Output().volumes.size() == 1);
+    CHECK(fixture.Output().volumes[0].priority == doctest::Approx(3.0f));
+}
+
+TEST_CASE("RenderExtractSystem without models draws no mesh but still extracts the camera")
+{
+    ExtractFixture fixture;
+    SDEngine::GetRenderExtractContext().models = nullptr;
+    fixture.AddMesh(1, MeshRef(), {});
+    auto camera_entity = *fixture.scene.CreateEntity(TestGuid(2));
+    camera_entity.Add(SDEngine::Scene::Transform{});
+    camera_entity.Add(SDEngine::Scene::Camera{});
+
+    fixture.Run();
+
+    CHECK(fixture.Output().meshes.empty());
+    CHECK(fixture.Output().camera.has_value());
+}
+
+TEST_CASE("RenderExtractSystem does not allocate in the steady state") // NFR-11
+{
+    ExtractFixture fixture;
+    fixture.AddMesh(1, MeshRef(), {MaterialRef()});
+    fixture.AddMesh(2, MeshRef(), {MaterialRef()});
+    // 引けない参照があっても、2 回目からは確保しない（引けなかったことも覚える）。
+    fixture.AddMesh(3, {.guid = TestGuid(99), .file_id = 1}, {});
+    auto camera_entity = *fixture.scene.CreateEntity(TestGuid(4));
+    camera_entity.Add(SDEngine::Scene::Transform{});
+    camera_entity.Add(SDEngine::Scene::Camera{});
+    auto light_entity = *fixture.scene.CreateEntity(TestGuid(5));
+    light_entity.Add(SDEngine::Scene::Transform{});
+    light_entity.Add(SDEngine::Scene::Light{});
+    auto volume_entity = *fixture.scene.CreateEntity(TestGuid(6));
+    volume_entity.Add(SDEngine::Scene::Transform{});
+    volume_entity.Add(SDEngine::Scene::Volume{});
+
+    fixture.Run();
+    fixture.Run();
+
+    const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+    for (int32_t frame = 0; frame < 10; ++frame)
+    {
+        SDEngine::Scene::SystemContext context{fixture.scene, {}};
+        fixture.system.Update(context);
+    }
+    const uint64_t after = SDEngine::Tests::GetThreadAllocationCount();
+
+    CHECK(after == before);
+    CHECK(fixture.Output().meshes.size() == 2);
+}
+
+TEST_CASE("RenderScene::Clear empties the lists and keeps the capacity")
+{
+    SDEngine::RenderPipeline::RenderScene scene;
+    scene.meshes.resize(10);
+    scene.materials.resize(10);
+    scene.lights.resize(2);
+    scene.volumes.resize(3);
+    scene.camera = SDEngine::RenderPipeline::RenderCamera{};
+    scene.ambient = {0.5f, 0.5f, 0.5f};
+    const size_t capacity = scene.meshes.capacity();
+
+    scene.Clear();
+
+    CHECK(scene.meshes.empty());
+    CHECK(scene.materials.empty());
+    CHECK(scene.lights.empty());
+    CHECK(scene.volumes.empty());
+    CHECK_FALSE(scene.camera.has_value());
+    CHECK(scene.meshes.capacity() == capacity);
+    CHECK(scene.ambient.x == doctest::Approx(0.5f));
+}
+
+TEST_CASE("ModelLibrary finds the mesh and the material by fileID in the .meta")
+{
+    ExtractFixture fixture;
+    const auto mesh = fixture.models->FindMesh(MeshRef());
+    REQUIRE(mesh.has_value());
+    CHECK(mesh->model == 0);
+    CHECK(mesh->mesh == 0);
+    const auto material = fixture.models->FindMaterial(MaterialRef());
+    REQUIRE(material.has_value());
+    CHECK(material->material == 0);
+    // 種類が違う参照（メッシュの fileID をマテリアルとして引く）は引けない。
+    CHECK_FALSE(fixture.models->FindMaterial(MeshRef()).has_value());
+    CHECK_FALSE(fixture.models->FindMesh(MaterialRef()).has_value());
+    CHECK_FALSE(fixture.models->FindMesh({}).has_value());
+    CHECK(fixture.models->GetModelCount() == 1);
+    CHECK_FALSE(fixture.models->IsUploaded(0));
+}
+
+TEST_CASE("ModelLibrary does not draw a model whose .meta is missing")
+{
+    SDEngine::Tests::TemporaryDirectory directory;
+    WriteFile(directory.GetPath() / "Assets" / "tri.gltf", MakeGltf());
+    SDEngine::Asset::AssetRegistry registry;
+    registry.Scan(directory.GetPath());
+    SDEngine::ModelLibrary models(registry, directory.GetPath());
+
+    CHECK_FALSE(models.FindMesh(MeshRef()).has_value());
+    CHECK(models.GetModelCount() == 0);
+}
+
+// 内蔵アセット（FR-PLC-03）は、ファイルも .meta も GUID の表も使わずに、固定の GUID と fileID で引ける。
+TEST_CASE("ModelLibrary resolves the builtin meshes and the default material without a GUID table")
+{
+    SDEngine::Asset::AssetRegistry registry;
+    SDEngine::ModelLibrary models(registry, std::filesystem::path());
+    const SDEngine::Guid guid = SDEngine::Asset::BuiltinAssets::GetGuid().GetGuid();
+
+    for (const auto& asset : SDEngine::Asset::BuiltinAssets::GetAssets())
+    {
+        const SDEngine::AssetRef reference{.guid = guid, .file_id = asset.file_id};
+        if (asset.kind == SDEngine::Asset::BuiltinAssetKind::Mesh)
+        {
+            const auto mesh = models.FindMesh(reference);
+            REQUIRE(mesh.has_value());
+            CHECK(models.GetModel(mesh->model).meshes[mesh->mesh].name == asset.name);
+        }
+        else
+        {
+            const auto material = models.FindMaterial(reference);
+            REQUIRE(material.has_value());
+            CHECK(models.GetModel(material->model).materials[material->material].name == asset.name);
+        }
+    }
+    // 3 つのメッシュと 1 つのマテリアルは、同じモデル（1 つ）に入る。
+    CHECK(models.GetModelCount() == 1);
+
+    // 内蔵の GUID で、表に無い fileID は引けない。
+    CHECK_FALSE(models.FindMesh({.guid = guid, .file_id = 1}).has_value());
+}

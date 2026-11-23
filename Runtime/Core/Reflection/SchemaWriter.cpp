@@ -44,6 +44,10 @@ namespace SDEngine
                 return "list";
             case FieldType::Struct:
                 return "struct";
+            case FieldType::Int64:
+                return "int64";
+            case FieldType::Json:
+                return "json";
             }
             Check(false, "知らない FieldType");
             return {};
@@ -145,7 +149,7 @@ namespace SDEngine
             }
             if (!ref.required_components.empty())
             {
-                json["requiredComponents"] = ref.required_components;
+                json["requires"] = ref.required_components;
             }
             return json;
         }
@@ -177,6 +181,14 @@ namespace SDEngine
         {
             json["enum"] = field.enum_name;
         }
+        if (field.type == FieldType::Struct)
+        {
+            json["struct"] = field.struct_name;
+        }
+        if (field.element)
+        {
+            json["element"] = FieldInfoToSchemaJson(*field.element);
+        }
         if (field.ref)
         {
             json["ref"] = RefToJson(*field.ref);
@@ -204,6 +216,37 @@ namespace SDEngine
         return {{"name", info.name}, {"values", std::move(values)}};
     }
 
+    nlohmann::json StructInfoToSchemaJson(const StructInfo& info)
+    {
+        nlohmann::json fields = nlohmann::json::array();
+        for (const FieldInfo& field : info.fields)
+        {
+            fields.push_back(FieldInfoToSchemaJson(field));
+        }
+        return {{"name", info.name}, {"fields", std::move(fields)}};
+    }
+
+    void CollectFieldTypeNames(const FieldInfo& field, std::set<std::string>& enums, std::set<std::string>& structs)
+    {
+        if (field.type == FieldType::Enum)
+        {
+            enums.insert(field.enum_name);
+        }
+        if (field.element)
+        {
+            CollectFieldTypeNames(*field.element, enums, structs);
+        }
+        if (field.type == FieldType::Struct && structs.insert(field.struct_name).second)
+        {
+            const auto info = TypeRegistry::Get().FindStruct(field.struct_name);
+            Check(info.has_value(), "フィールドが使う構造体が登録されていない");
+            for (const FieldInfo& member : info->get().fields)
+            {
+                CollectFieldTypeNames(member, enums, structs);
+            }
+        }
+    }
+
     std::string WriteHashedJson(const nlohmann::json& document, std::string_view hash_key)
     {
         Check(document.is_object(), "ハッシュを足す JSON はオブジェクトでなければならない");
@@ -223,13 +266,40 @@ namespace SDEngine
 
     std::string WriteSchemaJson()
     {
+        return WriteSchemaJson(nlohmann::json());
+    }
+
+    std::string WriteSchemaJson(const nlohmann::json& builtin_assets)
+    {
         nlohmann::json components = nlohmann::json::array();
+        // コンポーネントのフィールドが使う構造体だけを書く（メッセージだけの構造体は protocol.json に書く）。
+        std::set<std::string> used_enums;
+        std::set<std::string> used_structs;
         for (const ComponentTypeInfo& component : TypeRegistry::Get().GetComponents())
         {
             if (!component.runtime_only)
             {
                 components.push_back(ComponentToJson(component));
+                for (const FieldInfo& field : component.fields)
+                {
+                    CollectFieldTypeNames(field, used_enums, used_structs);
+                }
             }
+        }
+        // オーバーライドのフィールドも、使う enum と構造体を集める（enums は全部書く）。
+        nlohmann::json volume_overrides = nlohmann::json::array();
+        for (const ComponentTypeInfo& info : TypeRegistry::Get().GetVolumeOverrides())
+        {
+            volume_overrides.push_back(ComponentToJson(info));
+            for (const FieldInfo& field : info.fields)
+            {
+                CollectFieldTypeNames(field, used_enums, used_structs);
+            }
+        }
+        nlohmann::json structs = nlohmann::json::array();
+        for (const std::string& name : used_structs)
+        {
+            structs.push_back(StructInfoToSchemaJson(TypeRegistry::Get().FindStruct(name)->get()));
         }
         nlohmann::json enums = nlohmann::json::array();
         for (const EnumInfo& info : TypeRegistry::Get().GetEnums())
@@ -238,7 +308,13 @@ namespace SDEngine
         }
         nlohmann::json document = nlohmann::json::object();
         document["components"] = std::move(components);
+        document["volumeOverrides"] = std::move(volume_overrides);
         document["enums"] = std::move(enums);
+        document["structs"] = std::move(structs);
+        if (!builtin_assets.is_null())
+        {
+            document["builtinAssets"] = builtin_assets;
+        }
         return WriteHashedJson(document, "schemaHash");
     }
 }

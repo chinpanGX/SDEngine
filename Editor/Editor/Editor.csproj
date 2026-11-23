@@ -6,6 +6,8 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>SDEngine.Editor</RootNamespace>
     <AssemblyName>Editor</AssemblyName>
+    <!-- Per-Monitor V2 の DPI 対応（FR-SV-01。Q-VP-02。Runtime.exe の Cpp.Utf8.manifest と同じ設定） -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <!-- ドッキング（D-EDT-07）と、その CommunityToolkit.Mvvm 連携 -->
@@ -13,10 +15,17 @@
     <PackageReference Include="Dirkster.AvalonDock.Mvvm.CommunityToolkit" />
     <!-- レイアウトの保存と復元（XML）。5.0 から本体と別のパッケージ（FR-EDT-04） -->
     <PackageReference Include="Dirkster.AvalonDock.Serializer.Xml" />
+    <!-- ドッキングのテーマ。VS2013 Dark を土台に、D-EDT-08 の色で上書きする（FR-EDT-06、Q-EDT-09） -->
+    <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" />
   </ItemGroup>
   <ItemGroup>
     <!-- 既定レイアウト（S-01）。出力の Layout/ にコピーし、保存したレイアウトが無いときに読む。L1 のテストも同じファイルを読む -->
     <None Update="Layout\DefaultLayout.xml" CopyToOutputDirectory="PreserveNewest" />
+    <!-- ツールバーのアイコン（Material Symbols Outlined。Apache License 2.0、文は Fonts\MaterialSymbols-LICENSE.txt。Q-EDT-10、D-ENG-52） -->
+    <Resource Include="Fonts\MaterialSymbolsOutlined.ttf" />
+    <!-- 本文のフォント（Noto Sans JP の Regular と Bold。SIL OFL 1.1、文は Fonts\NotoSansJP-OFL.txt。Q-EDT-09、D-ENG-72、D-ENG-73） -->
+    <Resource Include="Fonts\NotoSansJP-Regular.ttf" />
+    <Resource Include="Fonts\NotoSansJP-Bold.ttf" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />

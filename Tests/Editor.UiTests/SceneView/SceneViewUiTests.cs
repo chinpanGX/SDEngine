@@ -1,0 +1,78 @@
+using Xunit;
+
+namespace SDEngine.Editor.UiTests.SceneView;
+
+// FR-SV-01 の受け入れ条件 3 と 4 の (1)（L2。UI 自動化）。本物の Editor.exe が、実際の Runtime.exe を GPU と Debug Layer を有効にして
+// 起動し、Scene パネルの入れ物にランタイムの子ウィンドウが入る。GPU もデスクトップも要る（無いときは理由付きで SKIP）。
+public sealed class SceneViewUiTests
+{
+    [GpuDesktopFact]
+    public void TheRuntimeChildWindowExistsAndItsFrameMatchesThePanelWithinOnePixel()
+    {
+        using var settings = TempFolder.Create();
+        using var app = EditorApp.LaunchWithGpuRuntime(settings.Path);
+        var view = SceneViewElements.Open(app);
+
+        view.WaitForStatus("attach=1;detach=0");
+        var child = view.WaitForChildWindow();
+
+        Assert.True(NativeWindows.IsWindowAlive(child));
+        var childRect = NativeWindows.GetScreenRect(child);
+        var hostRect = NativeWindows.GetScreenRect(view.ContainerHandle());
+        var panel = view.Panel.BoundingRectangle;
+        // 入れ物はパネルの中身いっぱいに広がる（ツールバーは、足す要件が増やす分だけ上に付く）。入れ物と子ウィンドウが 1 画素以内で重なり、
+        // 入れ物の外枠がパネルの外枠の中にある。
+        Assert.InRange(Math.Abs(childRect.Left - hostRect.Left), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Top - hostRect.Top), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Right - hostRect.Right), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Bottom - hostRect.Bottom), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Left - panel.Left), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Right - panel.Right), 0, 1);
+        Assert.InRange(Math.Abs(childRect.Bottom - panel.Bottom), 0, 1);
+        Assert.True(childRect.Width > 100 && childRect.Height > 100, $"子ウィンドウが小さすぎる: {childRect}");
+
+        // ランタイムの絵が Scene View に出ている証拠。クリアの色（0.25, 0.5, 0.75 → 64, 128, 191）の画素が、子ウィンドウの右下の隅（左上は Stats 窓、ギズモが重なる）にある。
+        // 画面全体も、画像として残す（Build/TestResults/scene-view.png）。
+        var corner = FlaUI.Core.Capturing.Capture.Rectangle(new System.Drawing.Rectangle(childRect.Right - 12, childRect.Bottom - 12, 8, 8));
+        var pixel = corner.Bitmap.GetPixel(4, 4);
+        var directory = Path.Combine(BuildOutput.RepositoryRoot, "Build", "TestResults");
+        Directory.CreateDirectory(directory);
+        FlaUI.Core.Capturing.Capture.Rectangle(new System.Drawing.Rectangle(panel.Left, panel.Top, panel.Width, panel.Height))
+            .ToFile(Path.Combine(directory, "scene-view.png"));
+        Assert.InRange(pixel.R, 56, 72);
+        Assert.InRange(pixel.G, 120, 136);
+        Assert.InRange(pixel.B, 183, 199);
+        app.CloseNormally();
+    }
+
+    [GpuDesktopFact]
+    public void TheChildWindowSizeFollowsTheEditorWindowSize()
+    {
+        using var settings = TempFolder.Create();
+        using var app = EditorApp.LaunchWithGpuRuntime(settings.Path);
+        var view = SceneViewElements.Open(app);
+        view.WaitForStatus("attach=1;detach=0");
+        var child = view.WaitForChildWindow();
+        var before = NativeWindows.GetScreenRect(child);
+
+        var window = app.MainWindow;
+        window.Patterns.Transform.Pattern.Resize(window.BoundingRectangle.Width - 200, window.BoundingRectangle.Height - 120);
+
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        NativeWindows.Rect after;
+        do
+        {
+            Thread.Sleep(100);
+            after = NativeWindows.GetScreenRect(child);
+        }
+        while (after.Width == before.Width && after.Height == before.Height && DateTime.UtcNow < deadline);
+
+        Assert.True(after.Width < before.Width || after.Height < before.Height, $"子ウィンドウの大きさが変わらない: {before} → {after}");
+        var host = NativeWindows.GetScreenRect(view.ContainerHandle());
+        Assert.InRange(Math.Abs(after.Width - host.Width), 0, 1);
+        Assert.InRange(Math.Abs(after.Height - host.Height), 0, 1);
+        // 大きさを変えたあとも、描き先は 1 つのまま（つなぎ直していない）。
+        Assert.Equal("attach=1;detach=0", view.Status());
+        app.CloseNormally();
+    }
+}

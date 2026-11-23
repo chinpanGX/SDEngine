@@ -40,8 +40,8 @@ paths:
 | meshoptimizer | `External/meshoptimizer` | v1.3 | 2026-11-21 | メッシュの最適化。FBX の頂点をまとめる（`generateVertexRemap`。FR-PRJ-06）。ほかの機能は、使うときに足す | `Asset` が `allocator.cpp` と `indexgenerator.cpp` をビルドする。ほかの `.cpp` は未設定 |
 | ufbx | `External/ufbx` | v0.23.1 | 2026-11-23 | FBX の読み込み（D-ENG-16。FR-PRJ-06）。ライセンスは MIT とパブリックドメインの選択（`LICENSE`。2026-11-23 に確かめた）。NFR-08 の台帳には載せない（D-AST-11） | `Asset` が `ufbx.c` を C としてビルドする（警告は出さない設定） |
 | nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON（通信のメッセージ、型情報（`protocol.json`、`schema.json`）など。Scene と Profile は D-ENG-59 で YAML にしたので使わない） | ヘッダだけ（`single_include`） |
-| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | `.cpp` のビルドは未設定 |
-| ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | `.cpp` のビルドは未設定。新しいタグが無いので、コミットで固定した |
+| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | RenderPipeline で `imgui.cpp`、`imgui_draw.cpp`、`imgui_tables.cpp`、`imgui_widgets.cpp` をビルド（FR-SV-02）。描画は自前のバックエンド（`RenderPipeline/ImGui/ImGuiRenderer`）で、公式の `backends/` は使わない |
+| ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | RenderPipeline で `ImGuizmo.cpp` をビルドする（D-ENG-52。警告は出さない設定）。新しいタグが無いので、コミットで固定した |
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
 
 - 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決めて、この表を書き換える。
@@ -55,6 +55,7 @@ paths:
 | AvalonDock | `Dirkster.AvalonDock` | 5.0.2 | 2026-11-21 | `Editor` | ドッキング（D-EDT-07） |
 | AvalonDock の MVVM 連携 | `Dirkster.AvalonDock.Mvvm.CommunityToolkit` | 5.0.2 | 2026-11-21 | `Editor` | AvalonDock と CommunityToolkit.Mvvm の連携 |
 | AvalonDock のレイアウトの XML 保存 | `Dirkster.AvalonDock.Serializer.Xml` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのレイアウトの保存と復元（`XmlLayoutSerializer`。FR-EDT-04）。AvalonDock 5.0 でレイアウトの保存が本体から別のパッケージに分かれた。AvalonDock の一部として使う（D-EDT-07） |
+| AvalonDock の VS2013 テーマ | `Dirkster.AvalonDock.Themes.VS2013` | 5.0.2 | 2026-11-23 | `Editor` | ドッキングのテーマ。`Vs2013DarkTheme` を土台に、D-EDT-08 の色で上書きする（`Editor/Editor/Themes/AvalonDockTheme.xaml`。Q-EDT-09、FR-EDT-06）。AvalonDock の一部として使う（D-EDT-07） |
 | FlaUI | `FlaUI.Core`、`FlaUI.UIA3` | 5.0.0 | 2026-11-23 | `Editor.UiTests` | UI 自動化。xUnit から本物の Editor.exe を起動して操作する（D-ENG-17、`Tests/Editor.UiTests/`、L2）。MIT |
 | VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | YAML の読み書き: `.meta`（D-ENG-15）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
@@ -65,6 +66,7 @@ paths:
 
 | ライブラリ | 入れ方 | 使い道 | 決定 | 補足 |
 |---|---|---|---|---|
+| ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
 | NVIDIA FLIP（LDR-FLIP） | C++ の git submodule（`External/flip`。公式のリポジトリ https://github.com/NVlabs/flip の v1.6、commit `7967578`。タグが無いのでコミットで固定する） | 画像比較の CLI の FLIP の平均（`Core/ImageCompare` の `ComputeFlipMean()`。アップスケーラの選択 FR-RND-08 で入れる） | D-GI-11、D-PH-37 | BSD-3-Clause（`LICENSE`。2026-11-23 に確かめた）。ヘッダだけ（`src/cpp/FLIP.h`）。テストの期待値 `Tests/Data/Flip/expected.json` は、固定したコミットの `src/tests/test.py` の `expected_ldr_mean` を写す（FR-RND-08 の決めたこと 8） |
 

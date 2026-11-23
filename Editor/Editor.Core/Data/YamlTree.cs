@@ -1,0 +1,262 @@
+using System.Globalization;
+using System.Text;
+using VYaml.Parser;
+
+namespace SDEngine.Editor.Core.Data;
+
+internal enum YamlNodeKind
+{
+    Scalar,
+    Map,
+    Seq,
+}
+
+/// <summary>
+/// シーンのファイルの 1 つのドキュメントの本文を持つ木。型の意味は知らない。
+/// 未知のコンポーネントと、型情報から無くなったフィールドを、そのまま保持して書き戻すために使う（21_通信と同期 3.4 節）。
+/// </summary>
+internal sealed class YamlNode
+{
+    private YamlNode(YamlNodeKind kind)
+    {
+        Kind = kind;
+    }
+
+    public YamlNodeKind Kind { get; }
+
+    /// <summary>Scalar の文字列。引用符は含まない。</summary>
+    public string Text { get; private init; } = string.Empty;
+
+    public bool Quoted { get; private init; }
+
+    /// <summary>Map と Seq を 1 行（{...}、[...]）で書くか。</summary>
+    public bool Flow { get; private init; }
+
+    public List<KeyValuePair<string, YamlNode>> Entries { get; } = [];
+
+    public List<YamlNode> Items { get; } = [];
+
+    public static YamlNode Scalar(string text, bool quoted = false)
+    {
+        return new YamlNode(YamlNodeKind.Scalar) { Text = text, Quoted = quoted };
+    }
+
+    public static YamlNode Map(bool flow)
+    {
+        return new YamlNode(YamlNodeKind.Map) { Flow = flow };
+    }
+
+    public static YamlNode Seq(bool flow)
+    {
+        return new YamlNode(YamlNodeKind.Seq) { Flow = flow };
+    }
+
+    public YamlNode? Get(string key)
+    {
+        foreach (var (name, value) in this.Entries)
+        {
+            if (name == key)
+            {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Scalar か、無ければ null。</summary>
+    public string? GetText(string key)
+    {
+        return this.Get(key) is { Kind: YamlNodeKind.Scalar } node ? node.Text : null;
+    }
+}
+
+internal static class YamlTree
+{
+    /// <summary>引用符が要らない、読み違えようのない文字だけの文字列か。</summary>
+    private static bool IsPlainSafe(string text)
+    {
+        if (text.Length == 0 || text is "true" or "false" or "null" or "~" or "yes" or "no" or "on" or "off")
+        {
+            return false;
+        }
+        return text.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_' or '.' or '-' or '+' or '/');
+    }
+
+    public static string Quote(string value)
+    {
+        var builder = new StringBuilder("\"");
+        foreach (var c in value)
+        {
+            switch (c)
+            {
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
+                default:
+                    if (c < 0x20)
+                    {
+                        builder.Append("\\x").Append(((int)c).ToString("X2", CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        builder.Append(c);
+                    }
+                    break;
+            }
+        }
+        return builder.Append('"').ToString();
+    }
+
+    private static string ScalarText(YamlNode node)
+    {
+        return node.Quoted || !IsPlainSafe(node.Text) ? Quote(node.Text) : node.Text;
+    }
+
+    private static string FlowText(YamlNode node)
+    {
+        switch (node.Kind)
+        {
+            case YamlNodeKind.Scalar:
+                return ScalarText(node);
+            case YamlNodeKind.Map:
+                return "{" + string.Join(", ", node.Entries.Select(entry => $"{entry.Key}: {FlowText(entry.Value)}")) + "}";
+            default:
+                return "[" + string.Join(", ", node.Items.Select(FlowText)) + "]";
+        }
+    }
+
+    private static bool IsInline(YamlNode node)
+    {
+        return node.Kind == YamlNodeKind.Scalar || node.Flow
+            || (node.Kind == YamlNodeKind.Map && node.Entries.Count == 0)
+            || (node.Kind == YamlNodeKind.Seq && node.Items.Count == 0);
+    }
+
+    /// <summary>
+    /// 項目を、indent 個の空白の位置から書く。ブロックの並びは、Unity と同じく鍵と同じ位置に "- " を置く。
+    /// 各行の終わりに LF を付ける。
+    /// </summary>
+    public static void EmitEntries(StringBuilder builder, IEnumerable<KeyValuePair<string, YamlNode>> entries, int indent)
+    {
+        var pad = new string(' ', indent);
+        foreach (var (key, value) in entries)
+        {
+            if (IsInline(value))
+            {
+                builder.Append(pad).Append(key).Append(": ").Append(InlineText(value)).Append('\n');
+            }
+            else if (value.Kind == YamlNodeKind.Map)
+            {
+                builder.Append(pad).Append(key).Append(":\n");
+                EmitEntries(builder, value.Entries, indent + 2);
+            }
+            else
+            {
+                builder.Append(pad).Append(key).Append(":\n");
+                foreach (var item in value.Items)
+                {
+                    EmitSeqItem(builder, item, indent);
+                }
+            }
+        }
+    }
+
+    private static string InlineText(YamlNode node)
+    {
+        if (node.Kind == YamlNodeKind.Scalar)
+        {
+            return ScalarText(node);
+        }
+        return FlowText(node);
+    }
+
+    private static void EmitSeqItem(StringBuilder builder, YamlNode item, int indent)
+    {
+        var pad = new string(' ', indent);
+        if (IsInline(item))
+        {
+            builder.Append(pad).Append("- ").Append(InlineText(item)).Append('\n');
+            return;
+        }
+        if (item.Kind != YamlNodeKind.Map)
+        {
+            throw new NotSupportedException("並びの中の並びは書けない");
+        }
+        // 最初の項目は "- " と同じ行に置き、残りは 2 つ下げて揃える。
+        var inner = new StringBuilder();
+        EmitEntries(inner, item.Entries, indent + 2);
+        var text = inner.ToString();
+        builder.Append(pad).Append("- ").Append(text.AsSpan(indent + 2));
+    }
+
+    /// <summary>VYaml でドキュメントの本文を木にする。誤りは YamlException。</summary>
+    /// <exception cref="YamlParserException">YAML として読めないとき。</exception>
+    public static YamlNode Parse(string body)
+    {
+        var parser = YamlParser.FromBytes(Encoding.UTF8.GetBytes(body));
+        while (parser.Read())
+        {
+            if (parser.CurrentEventType is ParseEventType.MappingStart or ParseEventType.SequenceStart or ParseEventType.Scalar)
+            {
+                return ReadNode(ref parser);
+            }
+        }
+        throw new InvalidDataException("ドキュメントの本文が空");
+    }
+
+    private static YamlNode ReadNode(ref YamlParser parser)
+    {
+        switch (parser.CurrentEventType)
+        {
+            case ParseEventType.Scalar:
+            {
+                var text = parser.TryGetScalarAsString(out var value) ? value : string.Empty;
+                parser.Read();
+                return YamlNode.Scalar(text ?? string.Empty);
+            }
+            case ParseEventType.MappingStart:
+            {
+                parser.Read();
+                var entries = new List<KeyValuePair<string, YamlNode>>();
+                while (parser.CurrentEventType != ParseEventType.MappingEnd)
+                {
+                    var key = parser.GetScalarAsString() ?? string.Empty;
+                    parser.Read();
+                    entries.Add(new(key, ReadNode(ref parser)));
+                }
+                parser.Read();
+                // 値がスカラーだけのマップは、Unity のベクトルや参照と同じく 1 行で書く。
+                var map = YamlNode.Map(entries.Count > 0 && entries.All(entry => entry.Value.Kind == YamlNodeKind.Scalar));
+                map.Entries.AddRange(entries);
+                return map;
+            }
+            case ParseEventType.SequenceStart:
+            {
+                parser.Read();
+                var items = new List<YamlNode>();
+                while (parser.CurrentEventType != ParseEventType.SequenceEnd)
+                {
+                    items.Add(ReadNode(ref parser));
+                }
+                parser.Read();
+                var seq = YamlNode.Seq(false);
+                seq.Items.AddRange(items);
+                return seq;
+            }
+            default:
+                throw new InvalidDataException($"読めない YAML の要素: {parser.CurrentEventType}");
+        }
+    }
+}

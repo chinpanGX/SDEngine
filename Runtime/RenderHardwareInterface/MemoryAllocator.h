@@ -101,6 +101,9 @@ namespace SDEngine::RenderHardwareInterface
 
         [[nodiscard]] ResourceAllocationInfo GetTextureAllocationInfo(const D3D12_RESOURCE_DESC& desc) const;
 
+        // D3D12MA の本体。D3D12MA のヘッダを読む .cpp（MemoryStats.cpp とテスト）が統計を取るのに使う。
+        [[nodiscard]] D3D12MA::Allocator& GetNativeAllocator() noexcept;
+
         // 全体を数え直すので重い。テストと終了時のログだけで呼ぶ。
         [[nodiscard]] MemoryStatistics GetStatistics() const;
 

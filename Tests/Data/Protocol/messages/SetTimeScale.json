@@ -1,0 +1,7 @@
+{
+  "kind": "cmd",
+  "type": "SetTimeScale",
+  "body": {
+    "timeScale": 1.5
+  }
+}

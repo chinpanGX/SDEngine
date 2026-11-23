@@ -6,6 +6,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include <nlohmann/json_fwd.hpp>
 
@@ -22,72 +23,82 @@ namespace SDEngine
         { ReflectEnumInfo(value) } -> std::same_as<const EnumInfo&>;
     };
 
-    // フィールドの C++ の型から、型情報の ftype を引く。
+    // SDENGINE_STRUCT が、構造体のある名前空間に作る関数（ADL で見つかる）が返す StructInfo を持つ構造体。
     template <typename T>
-    struct FieldTraits;
+    concept ReflectedStruct = std::is_class_v<T> && requires(const T* value) {
+        { ReflectStructInfo(value) } -> std::same_as<const StructInfo&>;
+    };
 
-    template <>
-    struct FieldTraits<bool>
+    // フィールドの C++ の型から、型情報の ftype を引く。
+    template <typename T> struct FieldTraits;
+
+    template <> struct FieldTraits<bool>
     {
         static constexpr FieldType TYPE = FieldType::Bool;
     };
 
-    template <>
-    struct FieldTraits<int32_t>
+    template <> struct FieldTraits<int32_t>
     {
         static constexpr FieldType TYPE = FieldType::Int;
     };
 
-    template <>
-    struct FieldTraits<float>
+    // 64 bit の整数（digest、fileID）。JSON では整数で書く（D-ENG-70）。
+    template <> struct FieldTraits<int64_t>
+    {
+        static constexpr FieldType TYPE = FieldType::Int64;
+    };
+
+    template <> struct FieldTraits<float>
     {
         static constexpr FieldType TYPE = FieldType::Float;
     };
 
-    template <>
-    struct FieldTraits<Vector2>
+    template <> struct FieldTraits<Vector2>
     {
         static constexpr FieldType TYPE = FieldType::Vec2;
     };
 
-    template <>
-    struct FieldTraits<Vector3>
+    template <> struct FieldTraits<Vector3>
     {
         static constexpr FieldType TYPE = FieldType::Vec3;
     };
 
-    template <>
-    struct FieldTraits<Vector4>
+    template <> struct FieldTraits<Vector4>
     {
         static constexpr FieldType TYPE = FieldType::Vec4;
     };
 
-    template <>
-    struct FieldTraits<Quaternion>
+    template <> struct FieldTraits<Quaternion>
     {
         static constexpr FieldType TYPE = FieldType::Quat;
     };
 
-    template <>
-    struct FieldTraits<Color>
+    template <> struct FieldTraits<Color>
     {
         static constexpr FieldType TYPE = FieldType::Color;
     };
 
-    template <>
-    struct FieldTraits<std::string>
+    template <> struct FieldTraits<Curve>
+    {
+        static constexpr FieldType TYPE = FieldType::Curve;
+    };
+
+    template <> struct FieldTraits<std::string>
     {
         static constexpr FieldType TYPE = FieldType::String;
     };
 
-    template <>
-    struct FieldTraits<EntityRef>
+    template <> struct FieldTraits<LayerMask>
+    {
+        static constexpr FieldType TYPE = FieldType::LayerMask;
+    };
+
+    template <> struct FieldTraits<EntityRef>
     {
         static constexpr FieldType TYPE = FieldType::Ref;
     };
 
-    template <>
-    struct FieldTraits<AssetRef>
+    template <> struct FieldTraits<AssetRef>
     {
         static constexpr FieldType TYPE = FieldType::Ref;
     };
@@ -97,6 +108,28 @@ namespace SDEngine
     struct FieldTraits<E>
     {
         static constexpr FieldType TYPE = FieldType::Enum;
+    };
+
+    // メッセージだけの、JSON のままのフィールド（命令の本文、表）。コンポーネントでは使えない。
+    template <> struct FieldTraits<nlohmann::json>
+    {
+        static constexpr FieldType TYPE = FieldType::Json;
+    };
+
+    // SDENGINE_STRUCT で登録した構造体。
+    template <typename T>
+        requires ReflectedStruct<T>
+    struct FieldTraits<T>
+    {
+        static constexpr FieldType TYPE = FieldType::Struct;
+    };
+
+    // 要素の型が FieldTraits を持つ std::vector。要素の FieldInfo は FieldInfo::element に持つ。
+    template <typename T>
+        requires requires { FieldTraits<T>::TYPE; }
+    struct FieldTraits<std::vector<T>>
+    {
+        static constexpr FieldType TYPE = FieldType::List;
     };
 
     template <typename T>
@@ -110,29 +143,42 @@ namespace SDEngine
     // float は有効桁 9 桁で書く（N-21-01）。
     [[nodiscard]] nlohmann::json FieldToJson(bool value);
     [[nodiscard]] nlohmann::json FieldToJson(int32_t value);
+    [[nodiscard]] nlohmann::json FieldToJson(int64_t value);
     [[nodiscard]] nlohmann::json FieldToJson(float value);
     [[nodiscard]] nlohmann::json FieldToJson(const Vector2& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Vector3& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Vector4& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Quaternion& value);
     [[nodiscard]] nlohmann::json FieldToJson(const Color& value);
+    [[nodiscard]] nlohmann::json FieldToJson(const Curve& value);
     [[nodiscard]] nlohmann::json FieldToJson(const std::string& value);
+    // 符号なしの整数（ビットの集合）。
+    [[nodiscard]] nlohmann::json FieldToJson(const LayerMask& value);
     // 無参照は null。
     [[nodiscard]] nlohmann::json FieldToJson(const EntityRef& value);
     [[nodiscard]] nlohmann::json FieldToJson(const AssetRef& value);
+    // JSON のまま（複製）。
+    [[nodiscard]] nlohmann::json FieldToJson(const nlohmann::json& value);
 
     // 失敗したときは out を変えない。
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, bool& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, int32_t& out);
+    // 整数だけを受ける（int64 に収まる範囲）。
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, int64_t& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, float& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Vector2& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Vector3& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Vector4& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Quaternion& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Color& out);
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Curve& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, std::string& out);
+    // 0 から 4294967295 の整数だけを受ける。
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, LayerMask& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, EntityRef& out);
     [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, AssetRef& out);
+    // どんな JSON でも受ける。
+    [[nodiscard]] Result<void, FieldError> FieldFromJson(const nlohmann::json& json, nlohmann::json& out);
 
     // enum は SDENGINE_ENUM に書いた名前の文字列。値が EnumInfo に無いときはバグとして止める。
     [[nodiscard]] nlohmann::json EnumToJson(const EnumInfo& info, int32_t value);

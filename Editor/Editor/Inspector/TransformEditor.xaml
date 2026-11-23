@@ -1,0 +1,50 @@
+<ResourceDictionary x:Class="SDEngine.Editor.Inspector.TransformEditor"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:rows="clr-namespace:SDEngine.Editor.Core.Inspector.Rows;assembly=Editor.Core"
+                    xmlns:fields="clr-namespace:SDEngine.Editor.Core.Inspector.Fields;assembly=Editor.Core">
+    <!-- Transform の手書きの Inspector（FR-INS-05。TransformEditorViewModel）の行: 左がラベル（Position、Rotation、Scale）、
+         右が軸ラベル付きの 3 つの数値欄（X、Y、Z。S-03）。ラベルの列の幅は、ほかの行とそろえる（InspectorPanel の IsSharedSizeScope）。
+         UI 自動化の ID は Inspector.Transform.<フィールド名>（ラベルは .Label、軸の欄は .X、.Y、.Z）。値は Enter かフォーカスが外れたときに確定する。
+         色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <DataTemplate x:Key="TransformAxisTemplate" DataType="{x:Type fields:VectorComponentViewModel}">
+        <local:InspectorRow>
+            <Grid Margin="0,0,4,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Label}" Margin="0,0,3,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource SubTextColorBrush}"
+                           AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" MinWidth="40"
+                         Text="{Binding Value, UpdateSourceTrigger=LostFocus, StringFormat=G6}" PreviewKeyDown="OnAxisKeyDown"
+                         AutomationProperties.AutomationId="{Binding AutomationId}" />
+            </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type rows:TransformVectorRowViewModel}">
+        <local:InspectorRow>
+            <Grid Margin="8,2,8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.Name="{Binding Label}"
+                           AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                <local:InspectorRows Grid.Column="1" ItemsSource="{Binding Components}" ItemTemplate="{StaticResource TransformAxisTemplate}"
+                              Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </local:InspectorRows>
+            </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
+</ResourceDictionary>

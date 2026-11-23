@@ -1,0 +1,711 @@
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+#include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
+
+#include "Asset/ModelData.h"
+#include "Core/DebugPanel.h"
+#include "Core/FrameStats.h"
+#include "Core/Math.h"
+#include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
+#include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/Readback.h"
+#include "RenderHardwareInterface/Samplers.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/Camera.h"
+#include "RenderPipeline/Debug/DisplayStatsPanel.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlayColors.h"
+#include "RenderPipeline/EditorOverlay/GridRenderer.h"
+#include "RenderPipeline/EditorOverlay/IconRenderer.h"
+#include "RenderPipeline/EditorOverlay/SelectionOutlinePass.h"
+#include "RenderPipeline/EditorOverlay/VolumeGizmoRenderer.h"
+#include "RenderPipeline/ImGui/ImGuiRenderer.h"
+#include "RenderPipeline/ImGui/StatsOverlay.h"
+#include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/RenderScene.h"
+#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/TextureUploader.h"
+
+// FR-SV-02 ビューポート内オーバーレイ表示。グリッド、選択アウトライン、アイコン、Stats。
+namespace
+{
+    namespace Rhi = SDEngine::RenderHardwareInterface;
+    using namespace SDEngine;
+
+    constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
+
+    struct Pixel
+    {
+        uint8_t r = 0;
+        uint8_t g = 0;
+        uint8_t b = 0;
+        uint8_t a = 0;
+        [[nodiscard]] friend bool operator==(const Pixel&, const Pixel&) = default;
+    };
+
+    // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
+    struct OverlayFixture
+    {
+        explicit OverlayFixture(uint32_t size_ = 64) : size(size_)
+        {
+            auto created_device =
+                Rhi::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
+            REQUIRE(created_device.has_value());
+            this->device = std::move(*created_device);
+            auto created_heap = Rhi::DescriptorHeap::Create(*this->device);
+            REQUIRE(created_heap.has_value());
+            this->heap = std::move(*created_heap);
+            Rhi::CreateDefaultSamplers(*this->device, *this->heap);
+            auto created_frames = Rhi::FrameResources::Create(*this->device);
+            REQUIRE(created_frames.has_value());
+            this->frames = std::move(*created_frames);
+            this->textures =
+                std::make_unique<RenderPipeline::TextureUploader>(*this->device, *this->heap, *this->frames);
+            this->models = std::make_unique<RenderPipeline::ModelUploader>(*this->device, *this->heap, *this->frames,
+                                                                           *this->textures);
+            auto created_renderer = RenderPipeline::SimpleMeshRenderer::Create(*this->device, *this->heap,
+                                                                               *this->frames, Rhi::Format::Rgba8Unorm);
+            REQUIRE(created_renderer.has_value());
+            this->renderer = std::move(*created_renderer);
+            auto created_overlay = RenderPipeline::EditorOverlay::Create(*this->device, *this->heap, *this->frames,
+                                                                         *this->textures, Rhi::Format::Rgba8Unorm);
+            REQUIRE(created_overlay.has_value());
+            this->overlay = std::move(*created_overlay);
+            auto created_target =
+                Rhi::Texture::CreateRenderTarget(*this->device, size_, size_, Rhi::Format::Rgba8Unorm, CLEAR_COLOR);
+            REQUIRE(created_target.has_value());
+            this->target = std::move(*created_target);
+            auto created_depth = Rhi::Texture::CreateDepthStencil(*this->device, size_, size_);
+            REQUIRE(created_depth.has_value());
+            this->depth = std::move(*created_depth);
+            auto created_readback = Rhi::ReadbackBuffer::Create(*this->device, *this->target);
+            REQUIRE(created_readback.has_value());
+            this->readback = std::move(*created_readback);
+            auto created_second_readback = Rhi::ReadbackBuffer::Create(*this->device, *this->target);
+            REQUIRE(created_second_readback.has_value());
+            this->second_readback = std::move(*created_second_readback);
+        }
+
+        ~OverlayFixture()
+        {
+            // 記録済みのコマンドを GPU が終えてから、リソースを壊す。
+            (void)this->frames->WaitIdle();
+        }
+
+        // 1 フレームの記録を開いて、draw を呼び、target を読み戻した画素（RGBA8）を返す。target は黒（アルファ 1）で
+        // クリアし、深度も 0 でクリアしてから draw を呼ぶ。
+        template <typename Draw> std::vector<uint8_t> Frame(Draw&& draw)
+        {
+            REQUIRE(this->frames->BeginFrame().has_value());
+            this->textures->Collect();
+            this->models->Collect();
+            Rhi::CommandList& commands = this->frames->GetCommandList();
+            commands.ClearRenderTarget(*this->target, CLEAR_COLOR);
+            commands.ClearDepthStencil(*this->depth);
+            draw(commands);
+            commands.CopyTextureToReadback(*this->target, *this->readback);
+            REQUIRE(this->frames->EndFrame().has_value());
+            REQUIRE(this->frames->WaitIdle().has_value());
+            auto pixels = this->readback->Read();
+            REQUIRE(pixels.has_value());
+            return std::move(*pixels);
+        }
+
+        [[nodiscard]] Pixel At(const std::vector<uint8_t>& pixels, uint32_t x, uint32_t y) const
+        {
+            const size_t offset = (static_cast<size_t>(y) * this->size + x) * 4;
+            return {pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]};
+        }
+
+        uint32_t size;
+        std::unique_ptr<Rhi::Device> device;
+        std::unique_ptr<Rhi::DescriptorHeap> heap;
+        std::unique_ptr<Rhi::FrameResources> frames;
+        std::unique_ptr<RenderPipeline::TextureUploader> textures;
+        std::unique_ptr<RenderPipeline::ModelUploader> models;
+        std::unique_ptr<RenderPipeline::SimpleMeshRenderer> renderer;
+        std::unique_ptr<RenderPipeline::EditorOverlay> overlay;
+        std::unique_ptr<Rhi::Texture> target;
+        std::unique_ptr<Rhi::Texture> depth;
+        std::unique_ptr<Rhi::ReadbackBuffer> readback;
+        std::unique_ptr<Rhi::ReadbackBuffer> second_readback;
+    };
+
+    // 2 x 2 の平面（y = 0、法線は +Y）。
+    Asset::MeshPrimitive MakePlane()
+    {
+        Asset::MeshPrimitive plane;
+        plane.vertices = {{{-1, 0, -1}, {0, 1, 0}, {0, 1}},
+                          {{-1, 0, 1}, {0, 1, 0}, {0, 0}},
+                          {{1, 0, 1}, {0, 1, 0}, {1, 0}},
+                          {{1, 0, -1}, {0, 1, 0}, {1, 1}}};
+        plane.indices = {0, 1, 2, 0, 2, 3};
+        plane.material = 0;
+        return plane;
+    }
+
+    // 斜めの辺を持つ三角形（y = 0）。
+    Asset::MeshPrimitive MakeTriangle()
+    {
+        Asset::MeshPrimitive triangle;
+        triangle.vertices = {
+            {{-1, 0, -1}, {0, 1, 0}, {0, 1}}, {{-1, 0, 1}, {0, 1, 0}, {0, 0}}, {{1, 0, -1}, {0, 1, 0}, {1, 1}}};
+        triangle.indices = {0, 1, 2};
+        triangle.material = 0;
+        return triangle;
+    }
+
+    // 真上から見るカメラ。y = 0 の面の、幅 2 * half_width（m）が画面の幅になる。
+    RenderPipeline::Camera MakeTopDownCamera(float height, float half_width)
+    {
+        RenderPipeline::Camera camera = RenderPipeline::Camera::LookAt({0, height, 0}, {0, 0, 0}, {0, 0, 1});
+        camera.fov_y = 2 * std::atan(half_width / height);
+        return camera;
+    }
+
+    bool IsInside(const std::vector<uint8_t>& mask, uint32_t size, int32_t x, int32_t y)
+    {
+        if (x < 0 || y < 0 || x >= static_cast<int32_t>(size) || y >= static_cast<int32_t>(size))
+        {
+            return false;
+        }
+        return mask[(static_cast<size_t>(y) * size + static_cast<size_t>(x)) * 4 + 3] > 127;
+    }
+
+    // 少なくとも 1 画素が閾値より明るい画素の数を、[x0, x1) x [y0, y1) で数える。
+    uint32_t CountBright(const OverlayFixture& fixture, const std::vector<uint8_t>& pixels, uint32_t x0, uint32_t y0,
+                         uint32_t x1, uint32_t y1, uint8_t threshold)
+    {
+        uint32_t count = 0;
+        for (uint32_t y = y0; y < y1; ++y)
+        {
+            for (uint32_t x = x0; x < x1; ++x)
+            {
+                const Pixel pixel = fixture.At(pixels, x, y);
+                if (std::max({pixel.r, pixel.g, pixel.b}) > threshold)
+                {
+                    ++count;
+                }
+            }
+        }
+        return count;
+    }
+}
+
+TEST_CASE("the editor overlay colors are kept as sRGB 8 bit values and converted to the target format")
+{
+    // 選択アウトラインの色: sRGB (255, 102, 0)、不透明（D-EDT-18）。
+    CHECK(RenderPipeline::SELECTION_OUTLINE_COLOR.r == 255);
+    CHECK(RenderPipeline::SELECTION_OUTLINE_COLOR.g == 102);
+    CHECK(RenderPipeline::SELECTION_OUTLINE_COLOR.b == 0);
+    CHECK(RenderPipeline::SELECTION_OUTLINE_COLOR.a == 255);
+
+    // UNORM は、値をそのまま 255 で割る。
+    const auto unorm = RenderPipeline::ToTargetColor(RenderPipeline::SELECTION_OUTLINE_COLOR, Rhi::Format::Rgba8Unorm);
+    CHECK(unorm[0] == doctest::Approx(1.0f));
+    CHECK(unorm[1] == doctest::Approx(102.0f / 255.0f));
+    CHECK(unorm[2] == doctest::Approx(0.0f));
+    CHECK(unorm[3] == doctest::Approx(1.0f));
+    // _SRGB は、書くときに線形から sRGB へ変換されるので、sRGB を線形にした値を渡す。
+    const auto srgb =
+        RenderPipeline::ToTargetColor(RenderPipeline::SELECTION_OUTLINE_COLOR, Rhi::Format::Rgba8UnormSrgb);
+    CHECK(srgb[0] == doctest::Approx(1.0f));
+    CHECK(srgb[1] == doctest::Approx(std::pow((102.0f / 255.0f + 0.055f) / 1.055f, 2.4f)));
+    CHECK(srgb[3] == doctest::Approx(1.0f));
+}
+
+TEST_CASE("ProjectToScreen maps a world point to a pixel and rejects points behind the camera")
+{
+    RenderPipeline::RenderScene scene;
+    // +Z を向く、縦の画角 90 度のカメラ。
+    RenderPipeline::Camera camera;
+    camera.fov_y = 1.5707963267948966f;
+    scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+
+    float x = 0;
+    float y = 0;
+    // 真正面は、画面の中心。
+    REQUIRE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {0, 0, 5}, 200, 100, x, y));
+    CHECK(x == doctest::Approx(100.0f));
+    CHECK(y == doctest::Approx(50.0f));
+    // 上へ（y = +z）は画面の上端（縦の画角 90 度）。
+    REQUIRE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {0, 5, 5}, 200, 100, x, y));
+    CHECK(x == doctest::Approx(100.0f));
+    CHECK(y == doctest::Approx(0.0f).epsilon(0.001));
+    // 右へ。横の画角は、縦の画角とアスペクト比 2 で決まる（tan(45 度) / 2 = 0.5）。
+    REQUIRE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {5, 0, 5}, 200, 100, x, y));
+    CHECK(x == doctest::Approx(150.0f));
+    // 後ろ、視点の位置は描かない。
+    CHECK_FALSE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {0, 0, -5}, 200, 100, x, y));
+    CHECK_FALSE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {0, 0, 0}, 200, 100, x, y));
+    // カメラが無いとき。
+    scene.camera.reset();
+    CHECK_FALSE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {0, 0, 5}, 200, 100, x, y));
+}
+
+TEST_CASE("the selection outline paints exactly the one pixel ring outside the selected mask in the specified color")
+{
+    OverlayFixture fixture;
+    Asset::ModelData model;
+    model.materials.push_back({});
+    // メッシュ 0: 選ぶ三角形（斜めの辺を持つ）。メッシュ 1: 選ばない平面。
+    model.meshes.push_back({{MakeTriangle()}});
+    model.meshes.push_back({{MakePlane()}});
+    model.nodes.push_back({.parent = -1, .local = {}, .mesh = 0});
+
+    // 三角形は画面の左、小さな平面は右に置く。平面は選ばないので、輪郭は付かない。
+    RenderPipeline::RenderScene scene;
+    scene.camera = RenderPipeline::RenderCamera{.camera = MakeTopDownCamera(5.0f, 2.5f)};
+    scene.meshes.push_back({.world = MakeTranslation({-1.2f, 0, 0}), .model = 0, .mesh = 0, .selected = true});
+    scene.meshes.push_back({.world = Multiply(MakeScaling({0.5f, 1, 0.5f}), MakeTranslation({1.5f, 0, 0})),
+                            .model = 0,
+                            .mesh = 1,
+                            .selected = false});
+
+    REQUIRE(fixture.frames->BeginFrame().has_value());
+    fixture.textures->Collect();
+    fixture.models->Collect();
+    auto uploaded = fixture.models->Upload(model);
+    REQUIRE(uploaded.has_value());
+    // 同じフレームでモデルを載せるので、Frame は使わず、ここで記録する。
+    Rhi::CommandList& commands = fixture.frames->GetCommandList();
+    const std::span<const RenderPipeline::GpuModel> models(&*uploaded, 1);
+
+    auto draw_scene = [&]() {
+        commands.ClearRenderTarget(*fixture.target, CLEAR_COLOR);
+        fixture.renderer->Render(scene, models, *fixture.target, *fixture.depth);
+    };
+    // 1 回目: シーンだけ。
+    draw_scene();
+    commands.CopyTextureToReadback(*fixture.target, *fixture.readback);
+    // 2 回目: シーンに、選択アウトラインを足す。
+    draw_scene();
+    REQUIRE(fixture.overlay->GetSelectionOutline().Render(scene, models, *fixture.renderer, *fixture.target));
+    commands.CopyTextureToReadback(*fixture.target, *fixture.second_readback);
+    REQUIRE(fixture.overlay->GetSelectionOutline().GetMask() != nullptr);
+    // マスク（選んだメッシュの画素が RGBA すべて 1）も読み戻す。
+    auto mask_readback = Rhi::ReadbackBuffer::Create(*fixture.device, *fixture.target);
+    REQUIRE(mask_readback.has_value());
+    commands.CopyTextureToReadback(*fixture.overlay->GetSelectionOutline().GetMask(), **mask_readback);
+    REQUIRE(fixture.frames->EndFrame().has_value());
+    REQUIRE(fixture.frames->WaitIdle().has_value());
+    auto scene_only = fixture.readback->Read();
+    auto with_outline = fixture.second_readback->Read();
+    auto mask = (*mask_readback)->Read();
+    REQUIRE(scene_only.has_value());
+    REQUIRE(with_outline.has_value());
+    REQUIRE(mask.has_value());
+
+    const auto expected_color =
+        RenderPipeline::ToTargetColor(RenderPipeline::SELECTION_OUTLINE_COLOR, Rhi::Format::Rgba8Unorm);
+    const Pixel outline_color = {static_cast<uint8_t>(std::lround(expected_color[0] * 255.0f)),
+                                 static_cast<uint8_t>(std::lround(expected_color[1] * 255.0f)),
+                                 static_cast<uint8_t>(std::lround(expected_color[2] * 255.0f)),
+                                 static_cast<uint8_t>(std::lround(expected_color[3] * 255.0f))};
+    CHECK(outline_color == Pixel{255, 102, 0, 255});
+
+    uint32_t mask_count = 0;
+    uint32_t ring_count = 0;
+    for (int32_t y = 0; y < static_cast<int32_t>(fixture.size); ++y)
+    {
+        for (int32_t x = 0; x < static_cast<int32_t>(fixture.size); ++x)
+        {
+            const bool inside = IsInside(*mask, fixture.size, x, y);
+            bool near_inside = false;
+            for (int32_t dy = -1; dy <= 1; ++dy)
+            {
+                for (int32_t dx = -1; dx <= 1; ++dx)
+                {
+                    near_inside = near_inside || IsInside(*mask, fixture.size, x + dx, y + dy);
+                }
+            }
+            const bool on_ring = !inside && near_inside;
+            mask_count += inside ? 1 : 0;
+            ring_count += on_ring ? 1 : 0;
+            const Pixel actual = fixture.At(*with_outline, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+            // 輪郭の外側 1 画素は、指定色。そのほかは、シーンだけを描いたときのまま。
+            const Pixel expected =
+                on_ring ? outline_color : fixture.At(*scene_only, static_cast<uint32_t>(x), static_cast<uint32_t>(y));
+            if (actual != expected)
+            {
+                CHECK_MESSAGE(false, "pixel (", x, ",", y, ") is (", int(actual.r), ",", int(actual.g), ",",
+                              int(actual.b), ",", int(actual.a), ") expected (", int(expected.r), ",", int(expected.g),
+                              ",", int(expected.b), ",", int(expected.a), ")");
+                break;
+            }
+        }
+    }
+    // 選んだ三角形（面積 2 m^2、1 m あたり 12.8 画素）の中が塗られ、輪郭の画素がある。
+    CHECK(mask_count > 200);
+    CHECK(ring_count > 40);
+    // 選ばない平面（画面の右）には、輪郭が付かない。
+    for (uint32_t y = 0; y < fixture.size; ++y)
+    {
+        for (uint32_t x = fixture.size * 3 / 4; x < fixture.size; ++x)
+        {
+            CHECK(fixture.At(*with_outline, x, y) == fixture.At(*scene_only, x, y));
+        }
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+    fixture.models->Release(std::move(*uploaded));
+}
+
+TEST_CASE("the selection outline draws nothing when no mesh is selected")
+{
+    OverlayFixture fixture;
+    Asset::ModelData model;
+    model.materials.push_back({});
+    model.meshes.push_back({{MakePlane()}});
+    model.nodes.push_back({.parent = -1, .local = {}, .mesh = 0});
+    RenderPipeline::RenderScene scene;
+    scene.camera = RenderPipeline::RenderCamera{.camera = MakeTopDownCamera(5.0f, 2.5f)};
+    scene.meshes.push_back({.world = {}, .model = 0, .mesh = 0, .selected = false});
+
+    REQUIRE(fixture.frames->BeginFrame().has_value());
+    fixture.textures->Collect();
+    auto uploaded = fixture.models->Upload(model);
+    REQUIRE(uploaded.has_value());
+    const std::span<const RenderPipeline::GpuModel> models(&*uploaded, 1);
+    Rhi::CommandList& commands = fixture.frames->GetCommandList();
+    commands.ClearRenderTarget(*fixture.target, CLEAR_COLOR);
+    fixture.renderer->Render(scene, models, *fixture.target, *fixture.depth);
+    CHECK_FALSE(fixture.overlay->GetSelectionOutline().Render(scene, models, *fixture.renderer, *fixture.target));
+    // カメラが無いときも、何もしない。
+    scene.meshes[0].selected = true;
+    scene.camera.reset();
+    CHECK_FALSE(fixture.overlay->GetSelectionOutline().Render(scene, models, *fixture.renderer, *fixture.target));
+    REQUIRE(fixture.frames->EndFrame().has_value());
+    REQUIRE(fixture.frames->WaitIdle().has_value());
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+    fixture.models->Release(std::move(*uploaded));
+}
+
+TEST_CASE("the grid draws 1 m lines on the y = 0 plane and fades with the distance from the camera")
+{
+    OverlayFixture fixture;
+    RenderPipeline::RenderScene scene;
+    // 画面の幅が 5 m（1 m が 12.8 画素）になる、真上からのカメラ。x = 0 の線が画面の真ん中を通る。
+    scene.camera = RenderPipeline::RenderCamera{.camera = MakeTopDownCamera(5.0f, 2.5f)};
+    const std::vector<uint8_t> near_pixels = fixture.Frame(
+        [&](Rhi::CommandList&) { fixture.overlay->GetGrid().Render(scene, *fixture.target, *fixture.depth); });
+
+    // x = 0 の線（真ん中の 2 画素）は、グリッドの色が混ざって明るくなる。
+    const Pixel line = fixture.At(near_pixels, 31, 20);
+    CHECK(line.r > 20);
+    CHECK(line.r == line.g);
+    CHECK(line.a == 255);
+    // 線と線の間（x = -1.2 m ごろ）は、何も描かない（クリア色のまま）。
+    CHECK(fixture.At(near_pixels, 16, 20) == Pixel{0, 0, 0, 255});
+    // 1 m ごとの線: x = -1 m は 32 - 12.8 = 19.2 画素のあたり。
+    uint32_t bright = 0;
+    for (uint32_t x = 17; x <= 21; ++x)
+    {
+        bright += fixture.At(near_pixels, x, 20).r > 5 ? 1 : 0;
+    }
+    CHECK(bright >= 1);
+
+    // 同じ画面の大きさで、カメラを 95 m の高さに上げると、薄くなる（100 m で消える）。
+    scene.camera = RenderPipeline::RenderCamera{.camera = MakeTopDownCamera(95.0f, 2.5f)};
+    const std::vector<uint8_t> far_pixels = fixture.Frame(
+        [&](Rhi::CommandList&) { fixture.overlay->GetGrid().Render(scene, *fixture.target, *fixture.depth); });
+    const Pixel far_line = fixture.At(far_pixels, 31, 20);
+    CHECK(far_line.r < line.r / 2);
+
+    // カメラが無いときは、何も描かない。
+    scene.camera.reset();
+    const std::vector<uint8_t> none = fixture.Frame(
+        [&](Rhi::CommandList&) { fixture.overlay->GetGrid().Render(scene, *fixture.target, *fixture.depth); });
+    CHECK(CountBright(fixture, none, 0, 0, fixture.size, fixture.size, 0) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the icon font is the Material Symbols set and has the glyphs for lights, cameras and volumes")
+{
+    OverlayFixture fixture;
+    RenderPipeline::IconRenderer& icons = fixture.overlay->GetIcons();
+    REQUIRE(icons.HasFont());
+    CHECK(icons.HasGlyph(RenderPipeline::OverlayIconKind::Light));
+    CHECK(icons.HasGlyph(RenderPipeline::OverlayIconKind::Camera));
+    CHECK(icons.HasGlyph(RenderPipeline::OverlayIconKind::Volume));
+    CHECK(RenderPipeline::IconRenderer::GetCodepoint(RenderPipeline::OverlayIconKind::Light) == 0xE0F0);
+    // UTF-8 の字形は、コードポイントと同じ。
+    const auto glyph = RenderPipeline::IconRenderer::GetGlyph(RenderPipeline::OverlayIconKind::Camera);
+    REQUIRE(glyph.size() == 3);
+    const uint32_t decoded = ((static_cast<uint32_t>(static_cast<uint8_t>(glyph[0])) & 0x0F) << 12) |
+                             ((static_cast<uint32_t>(static_cast<uint8_t>(glyph[1])) & 0x3F) << 6) |
+                             (static_cast<uint32_t>(static_cast<uint8_t>(glyph[2])) & 0x3F);
+    CHECK(decoded == RenderPipeline::IconRenderer::GetCodepoint(RenderPipeline::OverlayIconKind::Camera));
+}
+
+TEST_CASE("icons are drawn at a constant screen size at the projected position of lights, cameras and volumes")
+{
+    OverlayFixture fixture(128);
+    RenderPipeline::RenderScene scene;
+    // 原点から +Z を向く、縦の画角 90 度のカメラ。
+    RenderPipeline::Camera camera;
+    camera.fov_y = 1.5707963267948966f;
+    scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+    // ライトは、正面 5 m（画面の中心）。
+    scene.lights.push_back({.type = RenderPipeline::RenderLightType::Point, .position = {0, 0, 5}});
+
+    float near_x = 0;
+    float near_y = 0;
+    REQUIRE(RenderPipeline::IconRenderer::ProjectToScreen(scene, {0, 0, 5}, 128, 128, near_x, near_y));
+
+    const auto draw_with = [&](const RenderPipeline::EditorOverlayOptions& options) {
+        return fixture.Frame([&](Rhi::CommandList&) { fixture.overlay->RenderImGui(scene, *fixture.target, options); });
+    };
+    const std::vector<uint8_t> with_icons = draw_with({});
+    const uint32_t half = static_cast<uint32_t>(RenderPipeline::IconRenderer::ICON_SIZE);
+    const uint32_t cx = static_cast<uint32_t>(near_x);
+    const uint32_t cy = static_cast<uint32_t>(near_y);
+    const uint32_t near_count = CountBright(fixture, with_icons, cx - half, cy - half, cx + half, cy + half, 100);
+    CHECK(near_count > 20);
+
+    // ライトを 4 倍遠くへ置いても（画面上の位置は同じ）、アイコンの大きさは変わらない。
+    scene.lights[0].position = {0, 0, 20};
+    const std::vector<uint8_t> far_icons = draw_with({});
+    const uint32_t far_count = CountBright(fixture, far_icons, cx - half, cy - half, cx + half, cy + half, 100);
+    CHECK(far_count == near_count);
+
+    // アイコンの表示を切ると、何も描かない。
+    RenderPipeline::EditorOverlayOptions no_icons;
+    no_icons.draw_icons = false;
+    const std::vector<uint8_t> hidden = draw_with(no_icons);
+    CHECK(CountBright(fixture, hidden, 0, 0, fixture.size, fixture.size, 0) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("Stats text is drawn in the top left corner only when a FrameStats is given")
+{
+    OverlayFixture fixture(128);
+    RenderPipeline::RenderScene scene;
+    FrameStats stats(8);
+    for (uint32_t frame = 0; frame < 8; ++frame)
+    {
+        stats.AddFrame({.cpu_milliseconds = 10.0f, .gpu_milliseconds = 8.0f});
+    }
+
+    RenderPipeline::EditorOverlayOptions with_stats;
+    with_stats.stats = &stats;
+    const std::vector<uint8_t> drawn =
+        fixture.Frame([&](Rhi::CommandList&) { fixture.overlay->RenderImGui(scene, *fixture.target, with_stats); });
+    CHECK(CountBright(fixture, drawn, 0, 0, 128, 64, 100) > 30);
+
+    const std::vector<uint8_t> hidden =
+        fixture.Frame([&](Rhi::CommandList&) { fixture.overlay->RenderImGui(scene, *fixture.target, {}); });
+    CHECK(CountBright(fixture, hidden, 0, 0, 128, 128, 0) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+// 受け入れ条件 3: Stats の文字は画像で見ず、値の取得を確かめる。ビューポートの Stats は、Display Stats（FR-DBG-02）の
+// パネルと同じ FrameStats から読む。
+TEST_CASE("the viewport Stats reads the same FrameStats values as the Display Stats panel, finite and above 0")
+{
+    FrameStats stats(FrameStats::kDefaultHistoryLength);
+    for (uint32_t frame = 0; frame < 10; ++frame)
+    {
+        stats.AddFrame({.cpu_milliseconds = 8.0f + static_cast<float>(frame % 2), .gpu_milliseconds = 5.0f});
+    }
+    RenderPipeline::SetDisplayStatsPanelSource(&stats);
+    DebugPanels panels;
+    IDebugPanel* panel = panels.Find("Display Stats");
+    REQUIRE(panel != nullptr);
+    DebugValueWriter writer;
+    panel->WriteValues(writer);
+    RenderPipeline::SetDisplayStatsPanelSource(nullptr);
+    const nlohmann::json& values = writer.GetValues();
+
+    const RenderPipeline::StatsValues overlay = RenderPipeline::StatsOverlay::ReadValues(stats);
+    for (const float value : {overlay.fps, overlay.cpu_milliseconds, overlay.gpu_milliseconds})
+    {
+        CHECK(std::isfinite(value));
+        CHECK(value > 0.0f);
+    }
+    CHECK(overlay.fps == doctest::Approx(values["FPS"].get<float>()));
+    CHECK(overlay.cpu_milliseconds == doctest::Approx(values["CPU"].get<float>()));
+    CHECK(overlay.gpu_milliseconds == doctest::Approx(values["GPU"].get<float>()));
+    CHECK(RenderPipeline::StatsOverlay::FormatCpu(
+              {.fps = 100.0f, .cpu_milliseconds = 8.5f, .gpu_milliseconds = 5.0f}) == "CPU 8.50 ms");
+    CHECK(RenderPipeline::StatsOverlay::FormatGpu(
+              {.fps = 100.0f, .cpu_milliseconds = 8.5f, .gpu_milliseconds = 5.0f}) == "GPU 5.00 ms");
+    CHECK(RenderPipeline::StatsOverlay::FormatFps(
+              {.fps = 100.0f, .cpu_milliseconds = 8.5f, .gpu_milliseconds = 5.0f}) == "FPS 100.0");
+}
+
+namespace
+{
+    // 原点を向く、縦の画角 60 度のカメラ（z = -6）。大きさ 2 の箱（原点中心）の手前の面の縁は、画面の中心から
+    // 約 11 画素（64 x 64 のとき）。
+    RenderPipeline::RenderScene MakeVolumeScene(RenderPipeline::VolumeShape shape, bool selected, float blend)
+    {
+        RenderPipeline::RenderScene scene;
+        RenderPipeline::Camera camera = RenderPipeline::Camera::LookAt({0, 0, -6}, {0, 0, 0}, {0, 1, 0});
+        camera.fov_y = 1.0471975511965976f;
+        scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+        RenderPipeline::VolumeInput volume;
+        volume.mode = RenderPipeline::VolumeMode::Local;
+        volume.shape = shape;
+        volume.size = {2.0f, 2.0f, 2.0f};
+        volume.radius = 1.0f;
+        volume.blend_distance = blend;
+        volume.selected = selected;
+        scene.volumes.push_back(volume);
+        return scene;
+    }
+
+    // [x0, x1) x [y0, y1) の緑の最大値（ギズモの色は緑が強い）。
+    uint32_t MaxGreen(const OverlayFixture& fixture, const std::vector<uint8_t>& pixels, uint32_t x0, uint32_t y0,
+                      uint32_t x1, uint32_t y1)
+    {
+        uint32_t best = 0;
+        for (uint32_t y = y0; y < y1; ++y)
+        {
+            for (uint32_t x = x0; x < x1; ++x)
+            {
+                best = std::max<uint32_t>(best, fixture.At(pixels, x, y).g);
+            }
+        }
+        return best;
+    }
+
+    std::vector<uint8_t> RenderVolumeGizmo(OverlayFixture& fixture, const RenderPipeline::RenderScene& scene)
+    {
+        return fixture.Frame([&](Rhi::CommandList&) {
+            fixture.overlay->GetVolumeGizmo().Render(scene, *fixture.target, *fixture.depth);
+        });
+    }
+}
+
+TEST_CASE("the volume gizmo color is sRGB (51, 204, 26) with the specified opacities")
+{
+    CHECK(RenderPipeline::VOLUME_GIZMO_COLOR.r == 51);
+    CHECK(RenderPipeline::VOLUME_GIZMO_COLOR.g == 204);
+    CHECK(RenderPipeline::VOLUME_GIZMO_COLOR.b == 26);
+    CHECK(RenderPipeline::VOLUME_GIZMO_SHAPE_ALPHA == doctest::Approx(0.5f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_BLEND_ALPHA == doctest::Approx(0.25f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_SELECTED_SHAPE_ALPHA == doctest::Approx(1.0f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_SELECTED_BLEND_ALPHA == doctest::Approx(0.5f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_SELECTED_FILL_ALPHA == doctest::Approx(0.1f));
+}
+
+TEST_CASE("the volume gizmo draws a box outline, brighter and filled when selected")
+{
+    OverlayFixture fixture;
+    // 手前の面の左の縁は、x = 21 画素のあたり。真ん中（面の中）には、選んでいなければ何も描かない。
+    const auto normal = RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, false, 0.0f));
+    const uint32_t normal_edge = MaxGreen(fixture, normal, 18, 28, 25, 36);
+    // 実線の不透明度 0.5: 緑 204 の約半分（sRGB の値を UNORM に書くので、そのまま）。
+    CHECK(normal_edge > 40);
+    CHECK(normal_edge < 140);
+    CHECK(fixture.At(normal, 32, 32) == Pixel{0, 0, 0, 255});
+    // 色は緑（赤と青より強い）。
+    uint32_t red_over_green = 0;
+    for (uint32_t x = 0; x < fixture.size; ++x)
+    {
+        for (uint32_t y = 0; y < fixture.size; ++y)
+        {
+            const Pixel pixel = fixture.At(normal, x, y);
+            red_over_green += (pixel.r > pixel.g || pixel.b > pixel.g) ? 1 : 0;
+        }
+    }
+    CHECK(red_over_green == 0);
+
+    const auto selected = RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, true, 0.0f));
+    // 選んだものは実線が濃い（不透明度 1.0）。
+    CHECK(MaxGreen(fixture, selected, 18, 28, 25, 36) > normal_edge + 40);
+    // 面を不透明度 0.1 で塗る: 204 * 0.1 = 約 20。
+    const Pixel inside = fixture.At(selected, 32, 32);
+    CHECK(inside.g >= 12);
+    CHECK(inside.g <= 40);
+    CHECK(inside.g > inside.r);
+    CHECK(inside.a == 255);
+    // 箱の外は塗らない。
+    CHECK(fixture.At(selected, 4, 4) == Pixel{0, 0, 0, 255});
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the volume gizmo draws the blend distance range as a dashed outline, fainter than the shape")
+{
+    OverlayFixture fixture;
+    const auto without_blend =
+        RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, false, 0.0f));
+    const auto with_blend = RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, false, 1.0f));
+    // 範囲は、各面を 1 m 外へ出した箱（手前の面の縁は、中心から約 28 画素 = x が 4 のあたり）。形状の外側に線が出る。
+    const uint32_t count_without = CountBright(fixture, without_blend, 0, 0, 16, 64, 0);
+    const uint32_t count_with = CountBright(fixture, with_blend, 0, 0, 16, 64, 0);
+    CHECK(count_without == 0);
+    CHECK(count_with > 0);
+    // 破線の不透明度 0.25 は、実線の 0.5 より薄い。
+    CHECK(MaxGreen(fixture, with_blend, 2, 20, 8, 44) < MaxGreen(fixture, with_blend, 18, 28, 25, 36));
+    // 破線なので、同じ長さの実線より少ない画素になる（途切れる）。左の縁の列（x
+    // の範囲）を縦に見て、線のある行が全部ではない。
+    uint32_t rows_with_line = 0;
+    for (uint32_t y = 16; y < 48; ++y)
+    {
+        uint32_t row = 0;
+        for (uint32_t x = 2; x < 8; ++x)
+        {
+            row = std::max<uint32_t>(row, fixture.At(with_blend, x, y).g);
+        }
+        rows_with_line += row > 0 ? 1 : 0;
+    }
+    CHECK(rows_with_line > 0);
+    CHECK(rows_with_line < 32);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the volume gizmo draws a sphere, and skips Global, disabled and no-camera cases")
+{
+    OverlayFixture fixture;
+    // 半径 1 の球の輪郭（中心から約 11 画素）。
+    auto scene = MakeVolumeScene(RenderPipeline::VolumeShape::Sphere, false, 0.0f);
+    const auto sphere = RenderVolumeGizmo(fixture, scene);
+    CHECK(MaxGreen(fixture, sphere, 18, 28, 25, 36) > 30);
+    CHECK(fixture.At(sphere, 26, 26).g == 0);
+    // 選ぶと、面を塗る。
+    scene.volumes[0].selected = true;
+    const auto selected = RenderVolumeGizmo(fixture, scene);
+    CHECK(fixture.At(selected, 26, 26).g >= 12);
+
+    // Global の Volume は、形が無いので描かない。
+    scene.volumes[0].mode = RenderPipeline::VolumeMode::Global;
+    CHECK(CountBright(fixture, RenderVolumeGizmo(fixture, scene), 0, 0, 64, 64, 0) == 0);
+    // 無効な Volume は描かない。
+    scene.volumes[0].mode = RenderPipeline::VolumeMode::Local;
+    scene.volumes[0].enabled = false;
+    CHECK(CountBright(fixture, RenderVolumeGizmo(fixture, scene), 0, 0, 64, 64, 0) == 0);
+    // カメラが無いときは描かない。
+    scene.volumes[0].enabled = true;
+    scene.camera.reset();
+    CHECK(CountBright(fixture, RenderVolumeGizmo(fixture, scene), 0, 0, 64, 64, 0) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the volume gizmo is drawn by the editor overlay only when the Gizmos Volume option is on")
+{
+    OverlayFixture fixture;
+    const auto scene = MakeVolumeScene(RenderPipeline::VolumeShape::Box, true, 0.0f);
+    // Gizmos の Volume の項目が無効なら、EditorOverlay は描かない。
+    const RenderPipeline::EditorOverlayOptions hidden{
+        .draw_grid = false, .draw_selection_outline = false, .draw_volumes = false};
+    const auto none = fixture.Frame([&](Rhi::CommandList&) {
+        fixture.overlay->RenderOverlay(scene, {}, *fixture.renderer, *fixture.target, *fixture.depth, hidden);
+    });
+    CHECK(CountBright(fixture, none, 0, 0, 64, 64, 0) == 0);
+    const RenderPipeline::EditorOverlayOptions shown{
+        .draw_grid = false, .draw_selection_outline = false, .draw_volumes = true};
+    const auto drawn = fixture.Frame([&](Rhi::CommandList&) {
+        fixture.overlay->RenderOverlay(scene, {}, *fixture.renderer, *fixture.target, *fixture.depth, shown);
+    });
+    CHECK(CountBright(fixture, drawn, 0, 0, 64, 64, 0) > 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}

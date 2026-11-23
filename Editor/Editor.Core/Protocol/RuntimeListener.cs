@@ -143,16 +143,22 @@ public sealed class RuntimeListener : IDisposable
                 client = _listener.AcceptTcpClient();
             }
             catch (Exception exception) when (exception is SocketException or ObjectDisposedException
-                or InvalidOperationException or OperationCanceledException)
+                or InvalidOperationException or OperationCanceledException or NullReferenceException)
             {
                 // Dispose が Stop() で待ち受けを閉じると、Accept は、中断（SocketException）、破棄済み、
                 // Not listening（InvalidOperationException。Stop() が次の Accept より先に済んだとき）のどれかで抜ける。
+                // Stop() と Accept が競合すると、TcpListener の内部で NullReferenceException になることもある。
                 // 止めるよう頼まれたあとなら、静かに抜ける。そうでなければ握りつぶさず、既存のエラーの流れに出す。
                 if (!IsDisposed)
                 {
                     var message = $"待ち受けが止まった: {exception.Message}";
                     Raise(() => ProtocolError?.Invoke(message));
                 }
+                return;
+            }
+            catch (InvalidOperationException)
+            {
+                // 受け付けを始める前に Dispose された（Stop 済みで、待ち受けていない）。
                 return;
             }
 

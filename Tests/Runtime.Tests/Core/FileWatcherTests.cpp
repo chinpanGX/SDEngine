@@ -89,3 +89,28 @@ TEST_CASE("NormalizePathKey ignores case and separators")
 {
     CHECK(SDEngine::NormalizePathKey("C:\\Dir\\File.HLSL") == SDEngine::NormalizePathKey("c:/dir/./file.hlsl"));
 }
+
+TEST_CASE("FileWatcher reports a deleted file and the old name of a renamed file as removed")
+{
+    SDEngine::Tests::TemporaryDirectory directory;
+    const auto deleted = directory.GetPath() / "Deleted.txt";
+    const auto renamed = directory.GetPath() / "Before.txt";
+    SDEngine::Tests::WriteTextFile(deleted, "a");
+    SDEngine::Tests::WriteTextFile(renamed, "b");
+    auto watcher = SDEngine::FileWatcher::Create(directory.GetPath());
+    REQUIRE(watcher.has_value());
+
+    std::filesystem::remove(deleted);
+    std::filesystem::rename(renamed, directory.GetPath() / "After.txt");
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    const auto removed = (*watcher)->TakeRemovedPaths();
+    std::vector<std::string> keys;
+    for (const auto& path : removed)
+    {
+        keys.push_back(SDEngine::NormalizePathKey(path));
+    }
+    CHECK(std::ranges::find(keys, SDEngine::NormalizePathKey(deleted.string())) != keys.end());
+    CHECK(std::ranges::find(keys, SDEngine::NormalizePathKey(renamed.string())) != keys.end());
+    CHECK((*watcher)->TakeRemovedPaths().empty());
+}

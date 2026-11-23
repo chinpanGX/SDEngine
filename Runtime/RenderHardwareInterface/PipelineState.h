@@ -20,6 +20,11 @@ namespace SDEngine::RenderHardwareInterface
         std::optional<Format> depth_format;
         // true なら裏面も描く（カリングなし）。既定は裏面を捨てる（表は時計回り）。
         bool double_sided = false;
+        // false なら深度に書かない（深度テストだけする。グリッドなどのオーバーレイ用）。depth_format
+        // があるときだけ意味がある。
+        bool depth_write = true;
+        // true なら、出力をアルファでブレンドする（色は src * a + dst * (1 - a)。描く先のアルファは変えない）。
+        bool alpha_blend = false;
     };
 
     class GraphicsPipelineState

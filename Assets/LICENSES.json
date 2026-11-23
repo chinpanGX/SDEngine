@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "path": "Assets/Characters/VRM1_Constraint_Twist_Sample/",
+      "source": "https://github.com/vrm-c/vrm-specification/tree/master/samples/VRM1_Constraint_Twist_Sample",
+      "license": "LicenseRef-VRM-1.0",
+      "licenseFile": "Assets/Characters/VRM1_Constraint_Twist_Sample/LICENSE.md",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Assets/Environment/KayKit/CityBuilderBits/",
+      "source": "https://kaylousberg.com/game-assets/city-builder-bits",
+      "license": "CC0-1.0",
+      "licenseFile": "Assets/Environment/KayKit/CityBuilderBits/LICENSE.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Assets/Environment/KayKit/Forest/",
+      "source": "https://kaylousberg.com/game-assets/forest-nature-pack",
+      "license": "CC0-1.0",
+      "licenseFile": "Assets/Environment/KayKit/Forest/License.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Assets/Motions/Idle/",
+      "source": "https://github.com/pixiv/ChatVRM (public/idle_loop.vrma。コミット b542aa00e19dccf9fc48ba340cf7eee011d2329a。D-AST-09)",
+      "license": "MIT",
+      "licenseFile": "Assets/Motions/Idle/LICENSE.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Assets/Motions/Walk/",
+      "source": "https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset",
+      "license": "CC-BY-NC-4.0",
+      "licenseFile": "Assets/Motions/Walk/LICENSE.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Editor/Editor/Fonts/MaterialSymbolsOutlined.ttf",
+      "source": "https://github.com/google/material-design-icons (variablefont/MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].ttf)",
+      "license": "Apache-2.0",
+      "licenseFile": "Editor/Editor/Fonts/MaterialSymbols-LICENSE.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Editor/Editor/Fonts/MaterialSymbols-LICENSE.txt",
+      "source": "https://github.com/google/material-design-icons/blob/master/LICENSE",
+      "license": "Apache-2.0",
+      "licenseFile": "Editor/Editor/Fonts/MaterialSymbols-LICENSE.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Editor/Editor/Fonts/NotoSansJP-Regular.ttf",
+      "source": "https://fonts.google.com/noto/specimen/Noto+Sans+JP (Noto_Sans_JP.zip。D-ENG-73)",
+      "license": "OFL-1.1",
+      "licenseFile": "Editor/Editor/Fonts/NotoSansJP-OFL.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Editor/Editor/Fonts/NotoSansJP-Bold.ttf",
+      "source": "https://fonts.google.com/noto/specimen/Noto+Sans+JP (Noto_Sans_JP.zip。D-ENG-73)",
+      "license": "OFL-1.1",
+      "licenseFile": "Editor/Editor/Fonts/NotoSansJP-OFL.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Editor/Editor/Fonts/NotoSansJP-OFL.txt",
+      "source": "https://fonts.google.com/noto/specimen/Noto+Sans+JP (Noto_Sans_JP.zip。D-ENG-73)",
+      "license": "OFL-1.1",
+      "licenseFile": "Editor/Editor/Fonts/NotoSansJP-OFL.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/KayKit/",
+      "source": "https://www.kaylousberg.com (KayKit Medieval Hexagon Pack 1.0。LICENSE の記載)",
+      "license": "CC0-1.0",
+      "licenseFile": "Tests/Data/KayKit/LICENSE",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/Placement/",
+      "source": "https://www.kaylousberg.com (KayKit Medieval Hexagon Pack 1.0。Tests/Data/KayKit/ の barrel と hexagons_medieval.png の複製。.meta はエディタが作った)",
+      "license": "CC0-1.0",
+      "licenseFile": "Tests/Data/KayKit/LICENSE",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/Debugger/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Hierarchy/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Meta/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Protocol/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Scene/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Sponza/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Sync/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Textures/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Volume/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    }
+  ]
+}

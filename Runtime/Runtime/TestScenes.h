@@ -6,7 +6,9 @@
 #include <string_view>
 #include <vector>
 
+#include "Core/Guid.h"
 #include "Core/Result.h"
+#include "RenderGraph/PassTimingAverager.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -31,9 +33,39 @@ namespace SDEngine
     // その直下の Tests/Data/ を使う。
     void SetTestDataDirectory(std::filesystem::path directory);
 
-    // frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
+    // パスごとの GPU 時間を測る指定と、その結果（FR-DBG-03）。Render Graph のパスで描くテストシーンだけが測る。
+    struct PassTimingCapture
+    {
+        // 最初に捨てるフレームの数と、そのあと平均するフレームの数。
+        uint32_t discard_frames = 120;
+        uint32_t window_frames = 60;
+        // 結果。passes は、カリングされたパスを含む。
+        RenderGraph::PassTimingResult result;
+        uint32_t sample_count = 0;
+        // 描いた大きさ。
+        uint32_t width = 0;
+        uint32_t height = 0;
+    };
+
+    struct TestSceneRequest
+    {
+        uint32_t frame_count = 1;
+        // 0 は、テストシーンごとの既定の大きさ（--resolution）。
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // ECS のテストシーンが読むシーンのファイル。無ければ Tests/Scenes/<名前>.scene（--scene-file）。
+        std::optional<std::filesystem::path> scene_file;
+        // 無いときは測らない。
+        PassTimingCapture* pass_timings = nullptr;
+        // true なら、エディタ用の表示（Editor Overlay と ImGui。FR-SV-02）も描く。ECS のシーンのテストシーンだけ。
+        bool editor_overlay = false;
+        // 選択アウトラインを描くエンティティの GUID。editor_overlay のときだけ使う。空なら、テストシーンごとの既定。
+        std::vector<Guid> selection;
+    };
+
+    // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
     using RenderTestSceneFunction = Result<TestSceneImage> (*)(RenderHardwareInterface::Device& device,
-                                                               uint32_t frame_count);
+                                                               const TestSceneRequest& request);
 
     // C++ で組み立てたテストシーンの表（D-TST-09）。シーンのファイル（FR-ECS-06、FR-EDT-09）ができたら、
     // Tests/Scenes/<名前>.scene を読む形に置き換える。

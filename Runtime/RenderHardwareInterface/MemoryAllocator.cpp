@@ -126,6 +126,11 @@ namespace SDEngine::RenderHardwareInterface
         return {.size = info.SizeInBytes, .alignment = info.Alignment};
     }
 
+    D3D12MA::Allocator& MemoryAllocator::GetNativeAllocator() noexcept
+    {
+        return *this->allocator;
+    }
+
     MemoryStatistics MemoryAllocator::GetStatistics() const
     {
         D3D12MA::TotalStatistics total = {};

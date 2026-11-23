@@ -42,7 +42,7 @@
   <ItemDefinitionGroup>
     <Link>
       <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
-      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:RenderPipeline.lib /WHOLEARCHIVE:EditorLink.lib /WHOLEARCHIVE:RenderGraph.lib %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup>
@@ -57,6 +57,10 @@
     <ClCompile Include="CommandLine.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="TestScenes.cpp" />
+    <ClCompile Include="VolumeInputBuilder.cpp" />
+    <ClCompile Include="ModelLibrary.cpp" />
+    <ClCompile Include="LatencyMeasurement.cpp" />
+    <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -73,14 +77,21 @@
     <ClInclude Include="ExitCodes.h" />
     <ClInclude Include="ImageComparison.h" />
     <ClInclude Include="TestScenes.h" />
+    <ClInclude Include="VolumeInputBuilder.h" />
+    <ClInclude Include="ModelLibrary.h" />
+    <ClInclude Include="LatencyMeasurement.h" />
+    <ClInclude Include="RenderExtractSystem.h" />
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="..\..\Cpp.Packages.targets" />
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
+    <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
+    <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

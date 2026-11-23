@@ -1,0 +1,11 @@
+{
+  "kind": "evt",
+  "type": "DigestResult",
+  "body": {
+    "epoch": 2,
+    "seq": 41,
+    "match": false,
+    "entityCount": 4,
+    "digest": 1234567890123
+  }
+}

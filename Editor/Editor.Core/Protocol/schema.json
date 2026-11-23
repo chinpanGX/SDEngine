@@ -1,7 +1,473 @@
 {
-  "schemaHash": "71e5245317354c1a",
-  "components": [],
+  "schemaHash": "43520deed63b88cd",
+  "builtinAssets": {
+    "assets": [
+      {
+        "fileID": 10202,
+        "kind": "Mesh",
+        "name": "Cube"
+      },
+      {
+        "fileID": 10207,
+        "kind": "Mesh",
+        "name": "Sphere"
+      },
+      {
+        "fileID": 10209,
+        "kind": "Mesh",
+        "name": "Plane"
+      },
+      {
+        "fileID": 10303,
+        "kind": "Material",
+        "name": "DefaultMaterial"
+      }
+    ],
+    "guid": "5d3e0000000000000000000000000001"
+  },
+  "components": [
+    {
+      "category": "Rendering",
+      "classId": 20,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "Perspective",
+          "enum": "CameraProjection",
+          "ftype": "enum",
+          "meta": {},
+          "name": "projection"
+        },
+        {
+          "default": 60.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              179.0
+            ]
+          },
+          "name": "fieldOfView"
+        },
+        {
+          "default": 0.300000012,
+          "ftype": "float",
+          "meta": {
+            "header": "Clipping Planes"
+          },
+          "name": "nearClipPlane"
+        },
+        {
+          "default": 1000.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "farClipPlane"
+        },
+        {
+          "default": 4294967295,
+          "ftype": "layerMask",
+          "meta": {},
+          "name": "volumeMask"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Camera"
+    },
+    {
+      "category": "Core",
+      "classId": 1,
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "name"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "isActive"
+        },
+        {
+          "default": "Untagged",
+          "ftype": "string",
+          "meta": {},
+          "name": "tagString"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "layer"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "staticEditorFlags"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "EntityInfo"
+    },
+    {
+      "category": "Rendering",
+      "classId": 108,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "Directional",
+          "enum": "LightType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "type"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {},
+          "name": "color"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "intensity"
+        },
+        {
+          "default": "NoShadows",
+          "enum": "ShadowType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "shadowType"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Light"
+    },
+    {
+      "category": "Rendering",
+      "classId": 33,
+      "fields": [
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "mesh",
+          "ref": {
+            "assetType": "Mesh",
+            "kind": "asset"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "MeshFilter"
+    },
+    {
+      "category": "Rendering",
+      "classId": 23,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "assetType": "Material",
+              "kind": "asset"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "materials"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "MeshRenderer"
+    },
+    {
+      "category": "Transform",
+      "classId": 4,
+      "fields": [
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localPosition"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "ftype": "quat",
+          "meta": {},
+          "name": "localRotation"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localScale"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Transform"
+    },
+    {
+      "category": "Rendering",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": "Global",
+          "enum": "VolumeMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": "Box",
+          "enum": "VolumeShape",
+          "ftype": "enum",
+          "meta": {},
+          "name": "shape",
+          "visibleIf": {
+            "field": "mode",
+            "op": "==",
+            "value": "Local"
+          }
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "blendDistance",
+          "visibleIf": {
+            "field": "mode",
+            "op": "==",
+            "value": "Local"
+          }
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "weight"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "priority"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "profile"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "center",
+          "visibleIf": {
+            "field": "mode",
+            "op": "==",
+            "value": "Local"
+          }
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "size",
+          "visibleIf": {
+            "children": [
+              {
+                "field": "mode",
+                "op": "==",
+                "value": "Local"
+              },
+              {
+                "field": "shape",
+                "op": "==",
+                "value": "Box"
+              }
+            ],
+            "op": "and"
+          }
+        },
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "radius",
+          "visibleIf": {
+            "children": [
+              {
+                "field": "mode",
+                "op": "==",
+                "value": "Local"
+              },
+              {
+                "field": "shape",
+                "op": "==",
+                "value": "Sphere"
+              }
+            ],
+            "op": "and"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Volume"
+    }
+  ],
   "enums": [
+    {
+      "name": "CameraProjection",
+      "values": [
+        {
+          "name": "Perspective",
+          "value": 0
+        },
+        {
+          "name": "Orthographic",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "DummyBlendMode",
+      "values": [
+        {
+          "name": "Add",
+          "value": 0
+        },
+        {
+          "name": "Multiply",
+          "value": 1
+        },
+        {
+          "name": "Screen",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "GizmoPivot",
+      "values": [
+        {
+          "name": "Pivot",
+          "value": 0
+        },
+        {
+          "name": "Center",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoSpace",
+      "values": [
+        {
+          "name": "Global",
+          "value": 0
+        },
+        {
+          "name": "Local",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoTool",
+      "values": [
+        {
+          "name": "Hand",
+          "value": 0
+        },
+        {
+          "name": "Move",
+          "value": 1
+        },
+        {
+          "name": "Rotate",
+          "value": 2
+        },
+        {
+          "name": "Scale",
+          "value": 3
+        }
+      ]
+    },
     {
       "name": "HelloRejectCode",
       "values": [
@@ -18,6 +484,386 @@
           "value": 2
         }
       ]
+    },
+    {
+      "name": "InputEventKind",
+      "values": [
+        {
+          "name": "KeyDown",
+          "value": 0
+        },
+        {
+          "name": "KeyUp",
+          "value": 1
+        },
+        {
+          "name": "MouseDown",
+          "value": 2
+        },
+        {
+          "name": "MouseUp",
+          "value": 3
+        },
+        {
+          "name": "MouseMove",
+          "value": 4
+        },
+        {
+          "name": "MouseWheel",
+          "value": 5
+        },
+        {
+          "name": "Reset",
+          "value": 6
+        },
+        {
+          "name": "Advance",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "InputMouseButton",
+      "values": [
+        {
+          "name": "Left",
+          "value": 0
+        },
+        {
+          "name": "Right",
+          "value": 1
+        },
+        {
+          "name": "Middle",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "LightType",
+      "values": [
+        {
+          "name": "Directional",
+          "value": 1
+        },
+        {
+          "name": "Point",
+          "value": 2
+        },
+        {
+          "name": "Spot",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "name": "PickMode",
+      "values": [
+        {
+          "name": "Entity",
+          "value": 0
+        },
+        {
+          "name": "Depth",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "RejectCode",
+      "values": [
+        {
+          "name": "UnknownEntity",
+          "value": 0
+        },
+        {
+          "name": "UnknownComponent",
+          "value": 1
+        },
+        {
+          "name": "UnknownField",
+          "value": 2
+        },
+        {
+          "name": "BadValue",
+          "value": 3
+        },
+        {
+          "name": "DuplicateGuid",
+          "value": 4
+        },
+        {
+          "name": "HierarchyCycle",
+          "value": 5
+        },
+        {
+          "name": "UnknownType",
+          "value": 6
+        },
+        {
+          "name": "EpochStale",
+          "value": 7
+        },
+        {
+          "name": "Internal",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "name": "ResyncReason",
+      "values": [
+        {
+          "name": "SeqGap",
+          "value": 0
+        },
+        {
+          "name": "Rejected",
+          "value": 1
+        },
+        {
+          "name": "EpochStale",
+          "value": 2
+        },
+        {
+          "name": "InternalError",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "ShadowType",
+      "values": [
+        {
+          "name": "NoShadows",
+          "value": 0
+        },
+        {
+          "name": "SoftShadows",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "SyncFailCode",
+      "values": [
+        {
+          "name": "CountMismatch",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "BadEntity",
+          "value": 2
+        },
+        {
+          "name": "BadDoc",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "SyncReason",
+      "values": [
+        {
+          "name": "Connect",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "Rejected",
+          "value": 2
+        },
+        {
+          "name": "SeqGap",
+          "value": 3
+        },
+        {
+          "name": "AckStall",
+          "value": 4
+        },
+        {
+          "name": "PlayStop",
+          "value": 5
+        },
+        {
+          "name": "SceneOpen",
+          "value": 6
+        },
+        {
+          "name": "SchemaReload",
+          "value": 7
+        },
+        {
+          "name": "Manual",
+          "value": 8
+        },
+        {
+          "name": "DocumentReload",
+          "value": 9
+        }
+      ]
+    },
+    {
+      "name": "VolumeMode",
+      "values": [
+        {
+          "name": "Global",
+          "value": 0
+        },
+        {
+          "name": "Local",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "VolumeShape",
+      "values": [
+        {
+          "name": "Box",
+          "value": 0
+        },
+        {
+          "name": "Sphere",
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "structs": [],
+  "volumeOverrides": [
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "strength"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "flag"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.5
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "amount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.25
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "floorValue"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {
+            "hdr": true,
+            "showAlpha": true
+          },
+          "name": "tint"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "DummyOverrideA"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "Multiply"
+          },
+          "enum": "DummyBlendMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": null
+          },
+          "ftype": "ref",
+          "meta": {},
+          "name": "mask",
+          "ref": {
+            "assetType": "Texture",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "response"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.5,
+              0.5
+            ]
+          },
+          "ftype": "vec2",
+          "meta": {},
+          "name": "center"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "DummyOverrideB"
     }
   ]
 }

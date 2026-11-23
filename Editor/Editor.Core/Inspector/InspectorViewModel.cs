@@ -1,0 +1,194 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector.Volume;
+using SDEngine.Editor.Core.Platform;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Undo;
+
+namespace SDEngine.Editor.Core.Inspector;
+
+/// <summary>
+/// Inspector パネルの ViewModel。選択を見て中身を切り替える。
+/// 1 つ選んでいるとき: <see cref="Header"/> とコンポーネントの一覧。2 つ以上: 文だけ。0 個: 何も出さない。
+/// </summary>
+public sealed class InspectorViewModel : ObservableObject, IDisposable
+{
+    private static readonly IReadOnlyList<ComponentInspectorViewModel> NoComponents = [];
+
+    private readonly SceneDocument _scene;
+    private readonly SelectionService _selection;
+    private readonly UndoStack _undo;
+    private readonly SchemaDocument _schema;
+    private readonly IExternalBrowser? _browser;
+    private readonly VolumeProfileStore? _profiles;
+    private readonly AssetReferenceCatalog? _assets;
+    private EntityId? _targetId;
+    private bool _isMultiSelection;
+    private string? _multiSelectionMessage;
+    private EntityHeaderViewModel? _header;
+    private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
+
+    /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
+    /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
+    /// <param name="profiles">開いている Volume Profile の置き場（FR-INS-06）。null のときは、Volume は型情報からの自動表示になる。</param>
+    /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口（FR-INS-07）。null のときは、名前を引けず、選択リストは None だけになる。</param>
+    public InspectorViewModel(
+        SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
+        VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null)
+    {
+        _browser = browser;
+        _profiles = profiles;
+        _assets = assets;
+        _scene = scene;
+        _selection = selection;
+        _undo = undo;
+        _schema = schema;
+        _selection.Changed += OnSelectionChanged;
+        _scene.Changed += OnSceneChanged;
+        Rebuild();
+    }
+
+    /// <summary>1 つ選んでいるときのエンティティ。それ以外は null。</summary>
+    public EntityId? TargetId
+    {
+        get => _targetId;
+        private set
+        {
+            if (SetProperty(ref _targetId, value))
+            {
+                OnPropertyChanged(nameof(CanAddComponent));
+            }
+        }
+    }
+
+    public bool IsMultiSelection
+    {
+        get => _isMultiSelection;
+        private set => SetProperty(ref _isMultiSelection, value);
+    }
+
+    /// <summary>「N 個のオブジェクトを選択中。複数の同時編集には対応しない」。2 つ以上選んでいるときだけ。</summary>
+    public string? MultiSelectionMessage
+    {
+        get => _multiSelectionMessage;
+        private set => SetProperty(ref _multiSelectionMessage, value);
+    }
+
+    public EntityHeaderViewModel? Header
+    {
+        get => _header;
+        private set => SetProperty(ref _header, value);
+    }
+
+    /// <summary>EntityInfo 以外のコンポーネント（型情報にあるもの）。FR-INS-02 の画面が使う。</summary>
+    public IReadOnlyList<ComponentInspectorViewModel> Components
+    {
+        get => _components;
+        private set
+        {
+            if (SetProperty(ref _components, value))
+            {
+                OnPropertyChanged(nameof(Transform));
+                OnPropertyChanged(nameof(Volume));
+            }
+        }
+    }
+
+    /// <summary>選んでいるエンティティの Volume の手書きの Inspector（FR-INS-06）。無ければ（Volume を持たない、Profile の置き場が無い）null。</summary>
+    public VolumeEditorViewModel? Volume =>
+        _components.Select(component => component.CustomEditor).OfType<VolumeEditorViewModel>().FirstOrDefault();
+
+    /// <summary>選んでいるエンティティの Transform の手書きの Inspector（FR-INS-05）。無ければ null。</summary>
+    public TransformEditorViewModel? Transform =>
+        _components.Select(component => component.CustomEditor).OfType<TransformEditorViewModel>().FirstOrDefault();
+
+    /// <summary>
+    /// Add Component のボタンを出すか（1 つ選んでいるときだけ。FR-INS-04）。
+    /// 2 つ以上選んでいるときは、編集欄が出ないので、Add Component も出さない。
+    /// </summary>
+    public bool CanAddComponent => _targetId is not null;
+
+    /// <summary>
+    /// Add Component のポップアップの中身を、開くたびに新しく作る（検索文字は空から始まる）。
+    /// 1 つ選んでいないときは null。使い終えたら Dispose する。
+    /// </summary>
+    public AddComponentViewModel? CreateAddComponent()
+    {
+        return _targetId is { } id ? new AddComponentViewModel(_scene, id, _undo, _schema) : null;
+    }
+
+    public void Dispose()
+    {
+        _selection.Changed -= OnSelectionChanged;
+        _scene.Changed -= OnSceneChanged;
+        _header?.Dispose();
+        DisposeComponents(_components);
+    }
+
+    private void OnSelectionChanged(object? sender, EventArgs e)
+    {
+        // 入力中の名前は、確定してから切り替える（Unity と同じ）。
+        _header?.CommitName();
+        Rebuild();
+    }
+
+    private void OnSceneChanged(object? sender, SceneChangedEventArgs e)
+    {
+        // 対象が消えた、全体が入れ替わった、コンポーネントが増減した。値の変更は、ヘッダが自分で追う。
+        var target = TargetId;
+        if (e.Changes.Any(change => change is DocumentReplaced or EntityDestroyed
+                or ComponentAdded or ComponentRemoved && IsAbout(change, target)))
+        {
+            Rebuild();
+        }
+    }
+
+    private static bool IsAbout(SceneChange change, EntityId? target)
+    {
+        return change switch
+        {
+            ComponentAdded added => added.Id == target,
+            ComponentRemoved removed => removed.Id == target,
+            _ => true,
+        };
+    }
+
+    private void Rebuild()
+    {
+        var oldHeader = _header;
+        var oldComponents = _components;
+        var ids = _selection.Selected;
+        var single = ids.Count == 1 && _scene.Find(ids[0]) is { } entity && entity.FindComponent(EntityInfoView.TypeName) is not null
+            ? entity
+            : null;
+
+        TargetId = single?.Id;
+        IsMultiSelection = ids.Count >= 2;
+        MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
+        Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
+        Components = single is null ? NoComponents : BuildComponents(single);
+        oldHeader?.Dispose();
+        DisposeComponents(oldComponents);
+    }
+
+    private static void DisposeComponents(IReadOnlyList<ComponentInspectorViewModel> components)
+    {
+        foreach (var component in components)
+        {
+            component.Dispose();
+        }
+    }
+
+    private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
+    {
+        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets);
+        return
+        [
+            .. entity.Components
+                .Where(component => component.TypeName != EntityInfoView.TypeName && _schema.FindComponent(component.TypeName) is not null)
+                .Select(component => InspectorViewModelBuilder.Build(_schema, component, context)),
+        ];
+    }
+}

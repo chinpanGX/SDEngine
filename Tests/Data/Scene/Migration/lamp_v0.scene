@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &81985529216486895
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 0123456789abcdef0123456789abcdef
+  m_Name: "Root"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 4294967295
+  m_Component:
+  - component: {fileID: 6832940105243508215}
+--- !u!4 &6832940105243508215
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 81985529216486895}
+  m_LocalPosition: {x: 1, y: 2, z: 3}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: -5513345743594029383}
+  m_Father: {fileID: 0}
+--- !u!1 &2459565876494606882
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: 11111111111111112222222222222222
+  m_Name: "Child"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5513345743594029383}
+  - component: {fileID: -7216741435592726064}
+--- !u!4 &-5513345743594029383
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2459565876494606882}
+  m_LocalPosition: {x: 0.5, y: 0, z: -1.25}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 2, y: 2, z: 2}
+  m_Children:
+  - {fileID: 5110838704577358136}
+  m_Father: {fileID: 6832940105243508215}
+--- !u!114 &-7216741435592726064
+MonoBehaviour:
+  serializedVersion: 0
+  m_GameObject: {fileID: 2459565876494606882}
+  m_TypeName: "TestLamp"
+  m_Mode: 1
+  m_Brightness: 2.5
+  m_SpotAngle: 45
+--- !u!1 &-4919131752989213765
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb
+  m_Name: "Grandchild"
+  m_IsActive: 0
+  m_TagString: "Player"
+  m_Layer: 5
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5110838704577358136}
+--- !u!4 &5110838704577358136
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -4919131752989213765}
+  m_LocalPosition: {x: 0, y: 0.1, z: 0}
+  m_LocalRotation: {x: 0, y: 0.70710677, z: 0, w: 0.70710677}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: -5513345743594029383}

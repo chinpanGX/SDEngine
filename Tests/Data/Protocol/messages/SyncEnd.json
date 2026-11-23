@@ -1,0 +1,9 @@
+{
+  "kind": "cmd",
+  "type": "SyncEnd",
+  "body": {
+    "epoch": 2,
+    "entityCount": 4,
+    "digest": -6148914691236517206
+  }
+}

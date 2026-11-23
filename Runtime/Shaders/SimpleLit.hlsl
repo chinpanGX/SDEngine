@@ -12,7 +12,7 @@
 //   16: 頂点バッファの番号   17: インデックスバッファの番号
 //   18: ベースカラーのテクスチャの番号
 //   19: アップロードのリング全体の番号   20: リングの中のフレームの定数のバイトオフセット
-//   21 - 23: 空き
+//   21: エンティティの番号（IdPSMain が ID バッファへ書く。FR-SV-04。0 は無し）   22 - 23: 空き
 cbuffer Constants : register(b0)
 {
     float4 world_column0;
@@ -24,7 +24,8 @@ cbuffer Constants : register(b0)
     uint texture_index;
     uint frame_ring_index;
     uint frame_ring_offset;
-    uint3 unused;
+    uint entity_id;
+    uint2 unused;
 };
 
 // フレームの定数は、アップロードのリング（バイトアドレスバッファ。D-ENG-09）の frame_ring_offset から、次の並びで置く。
@@ -91,4 +92,22 @@ float4 PSMain(Interpolants input) : SV_Target
     const float3 normal = normalize(input.normal);
     const float3 lit = light_color * max(0, dot(normal, to_light)) + ambient;
     return float4(base_color.rgb * lit, 1);
+}
+
+// 選択アウトラインのマスク（FR-SV-02）。選んだメッシュが覆う画素を、白（アルファ 1）で塗る。頂点は VSMain と同じ。
+float4 MaskPSMain(Interpolants input) : SV_Target
+{
+    return float4(1, 1, 1, 1);
+}
+
+// ID バッファ（FR-SV-04。R32_UINT）。メッシュが覆う画素に、エンティティの番号を書く。頂点は VSMain と同じ。
+// 通常の描画（PSMain）と同じに、アルファが半分より小さい画素は捨てる（見えている画素と、選べるものをそろえる）。
+uint IdPSMain(Interpolants input) : SV_Target
+{
+    ByteAddressBuffer frame = ResourceDescriptorHeap[frame_ring_index];
+    const uint sampler_index = frame.Load(frame_ring_offset + FRAME_LIGHT_DIRECTION + 12);
+    Texture2D<float4> base_texture = ResourceDescriptorHeap[texture_index];
+    SamplerState linear_sampler = SamplerDescriptorHeap[sampler_index];
+    clip(base_color_factor.a * base_texture.Sample(linear_sampler, input.uv).a - 0.5);
+    return entity_id;
 }

@@ -1,0 +1,9 @@
+{
+  "kind": "cmd",
+  "type": "DestroyEntity",
+  "epoch": 1,
+  "seq": 4,
+  "body": {
+    "guid": "000000000000000000000000000000a1"
+  }
+}

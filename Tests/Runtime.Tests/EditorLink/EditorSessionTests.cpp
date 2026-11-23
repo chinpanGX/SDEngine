@@ -80,3 +80,49 @@ TEST_CASE("a message that is not valid JSON closes the connection without throwi
     CHECK_FALSE((*session)->IsConnected());
     CHECK(server.IsPeerClosed());
 }
+
+// ハングの検知（FR-EDT-15。21_通信と同期 3.4 節）: ネットワーク側のスレッドが、メインループの frameIndex を載せた
+// Heartbeat を一定間隔で送る。 メインスレッドがフレームを進めなくても（ProcessCommands
+// を呼ばなくても）、心拍は止まらない。
+TEST_CASE("EditorSession sends Heartbeat with the main loop frame index even when the main loop does not run")
+{
+    SDEngine::Tests::LoopbackServer server;
+    auto session = EditorSession::Connect({"127.0.0.1", server.GetPort()});
+    REQUIRE(session.has_value());
+    REQUIRE(server.Accept());
+
+    (*session)->SetHeartbeatFrameIndex(41);
+    (*session)->StartHeartbeat(std::chrono::milliseconds(20));
+    const auto first = server.ReadFrame();
+    REQUIRE(first.has_value());
+    const auto first_envelope = Envelope::Parse(*first);
+    REQUIRE(first_envelope.has_value());
+    CHECK(first_envelope->type == "Heartbeat");
+    const auto first_body = SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::Heartbeat>(*first_envelope);
+    REQUIRE(first_body.has_value());
+    CHECK(first_body->frame_index == 41);
+    CHECK(first_body->busy == 0);
+
+    (*session)->SetHeartbeatFrameIndex(42);
+    (*session)->SetHeartbeatBusy(30000);
+    // frameIndex が 42 になった心拍が来るまで読む（先に積まれた 41 の心拍は読み捨てる）。
+    int32_t last_n = first_body->n;
+    bool saw_new_frame = false;
+    for (int i = 0; i < 50 && !saw_new_frame; ++i)
+    {
+        const auto frame = server.ReadFrame();
+        REQUIRE(frame.has_value());
+        const auto envelope = Envelope::Parse(*frame);
+        REQUIRE(envelope.has_value());
+        const auto body = SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::Heartbeat>(*envelope);
+        REQUIRE(body.has_value());
+        CHECK(body->n > last_n);
+        last_n = body->n;
+        if (body->frame_index == 42)
+        {
+            CHECK(body->busy == 30000);
+            saw_new_frame = true;
+        }
+    }
+    CHECK(saw_new_frame);
+}

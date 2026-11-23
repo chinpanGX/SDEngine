@@ -123,6 +123,13 @@ goto :cppdone
 set "FAILED=1"
 :cppdone
 
+rem License ledger check (NFR-08, D-AST-12). Does not depend on the build. [INFO] lines go to the result file.
+>> "%LOG%" echo ===== L1 license ledger =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-Licenses.ps1" > "%BUILD%\license-check.txt" 2>&1
+call :record "L1 license ledger (Assets/LICENSES.json)"
+type "%BUILD%\license-check.txt" >> "%LOG%"
+%SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\license-check.txt" >> "%OUT%"
+
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
@@ -175,12 +182,15 @@ if /i "!UI_FILTER!"=="none" goto :skipuifilter
 if not "!UI_BUILD_OK!"=="1" goto :skipui
 >> "%LOG%" echo ===== L2 UI automation =====
 if exist "%BUILD%\TestResults\editor-uitests.trx" del "%BUILD%\TestResults\editor-uitests.trx"
+rem Measured values (for the final human check, FR-EDT-13): the tests append to measurements.txt, copied to the log below.
+if exist "%BUILD%\TestResults\measurements.txt" del "%BUILD%\TestResults\measurements.txt"
 set "UI_FILTER_ARG="
 set "UI_LABEL=L2 UI automation (FlaUI)"
 if not "!UI_FILTER!"=="" set UI_FILTER_ARG=--filter "!UI_FILTER!"
 if not "!UI_FILTER!"=="" set "UI_LABEL=L2 UI automation (FlaUI, filter: !UI_FILTER!)"
 dotnet test "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% --no-build !UI_FILTER_ARG! -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-uitests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
 set "UI_TEST_RC=!ERRORLEVEL!"
+if exist "%BUILD%\TestResults\measurements.txt" type "%BUILD%\TestResults\measurements.txt" >> "%LOG%"
 set "UI_SUMMARY=%BUILD%\TestResults\editor-uitests-summary.txt"
 if exist "!UI_SUMMARY!" del "!UI_SUMMARY!"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.TrxSummary.ps1" -TrxPath "%BUILD%\TestResults\editor-uitests.trx" -TestExitCode !UI_TEST_RC! -Label "!UI_LABEL!" -AllowAllSkipped > "!UI_SUMMARY!" 2>> "%LOG%"
@@ -219,6 +229,8 @@ if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRo
 rem Determinism (NFR-03): the same scene drawn twice must give identical images.
 >> "%LOG%" echo ===== L2 determinism =====
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
+rem Pass GPU timings (FR-DBG-03): test_sponza at 1080p, the first 120 frames dropped, the next 60 averaged. Not the reference GPU = SKIP with the values.
+call :l2passtimings
 >> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
@@ -292,6 +304,20 @@ exit /b 0
 set "FAILED=1"
 exit /b 0
 
+:l2passtimings
+set "PT_JSON=%BUILD%\pass_timings.json"
+if exist "%PT_JSON%" del "%PT_JSON%"
+>> "%LOG%" echo ----- L2 pass GPU timings -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --frames 180 --pass-timings "%PT_JSON%" --debug-layer >> "%LOG%" 2>&1
+set "PT_RC=%ERRORLEVEL%"
+set "PT_LINES=%BUILD%\pass_timings_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.PassTimings.ps1" -JsonPath "%PT_JSON%" -RuntimeExitCode %PT_RC% > "%PT_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%PT_LINES%" >> "%OUT%"
+type "%PT_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%PT_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
+exit /b 0
 :novs
 >> "%OUT%" echo [ERROR] Visual Studio C++ tools not found (vswhere)
 type "%OUT%"
