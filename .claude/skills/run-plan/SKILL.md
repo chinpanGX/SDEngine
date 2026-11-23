@@ -20,7 +20,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 ## 0.5 並行して進める（D-ENV-15、D-PH-33）
 
-- 3 つ目の worktree `C:\Work\SDEngine-impl3` も使ってよい（D-PH-33）。2 つ目と同じ扱いで、作業の計画の「先に要るもの」がそろっている要件だけを回す。担当の補足に worktree のパスとブランチを書く。
+- 3 つ目と 4 つ目の worktree `C:\Work\SDEngine-impl3`、`C:\Work\SDEngine-impl4` も使ってよい（D-PH-33、D-PH-34）。空いた worktree には、`pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <ほかの worktree で作っている ID>]` で出た要件を配る。ブランチは `impl/<番号><英字>`（例: `impl/03c`）で切り、同じまとまりのブランチどうしは、区切りごとに取り込み合う。担当が報告せずに止まっていないかを、10 分ごとに `git -C <worktree> log -1` と `status` で見回り、止まっていれば、すぐに SendMessage で続きを頼む（D-PH-34 の L）。2 つ目と同じ扱いで、作業の計画の「先に要るもの」がそろっている要件だけを回す。担当の補足に worktree のパスとブランチを書く。
 
 - 2 つ目の worktree `C:\Work\SDEngine-impl2` で、先のまとまり（初めは 03）を同時に進める。無ければ `git worktree add C:\Work\SDEngine-impl2 -b impl/<番号> <ブランチ>` で作る（Arm64 化がまだ `main` に無いあいだは `impl/01` から切る）。`Tools/sd.ps1` と `RunTests.bat` はその worktree の中で実行する。`-WorkTree C:\Work\SDEngine-impl2` を付けて `Tools/codex.ps1` を呼ぶ。
 - 2 つ目では、作業の計画の「先に要るもの」の要件がまだ `main` に入っていない要件を飛ばし（状態は未着手のまま。保留にはしない）、`main` に入ったら `git -C C:\Work\SDEngine-impl2 merge main` して作る。

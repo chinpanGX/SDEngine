@@ -1,0 +1,56 @@
+# 作業の計画の「先に要るもの」がそろっていて、今すぐ作れる「未着手」の要件を出す（D-PH-34）。
+# -Root の worktree の実装計画の表で状態を見る。先に要るものの要件が、どれも「未着手」でなければ、そろっているとみなす。
+# 「先に要るもの」の節が無い作業の計画は、本文に出てくる ID のうち、表で自分より前にあるもの（D-PH-14）を先に要るものとみなす。
+# 表に無い ID（00 の要件、仕様書だけの ID）は、そろっているとみなす。保留（補足に「保留:」）の要件は出さない。
+param(
+    [string]$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
+    [string]$Group,          # 例: 03。省略するとすべてのまとまり
+    [string[]]$Exclude = @() # 別の worktree で作っている要件など、出さない ID
+)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$planDir = Join-Path $Root 'docs/実装計画'
+
+# 表の行: | 機能名 | ID | 仕様書 | 作業の計画と補足 | 状態 |
+$status = @{}; $index = @{}; $order = [System.Collections.Generic.List[object]]::new()
+foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter '*.md' | Where-Object { $_.Name -match '^\d{2}_' } | Sort-Object Name)) {
+    $g = $f.Name.Substring(0, 2)
+    foreach ($line in (Get-Content -LiteralPath $f.FullName -Encoding utf8)) {
+        if ($line -notmatch '^\|') { continue }
+        $cells = $line.Trim().Trim('|').Split('|') | ForEach-Object { $_.Trim() }
+        if ($cells.Count -lt 5) { continue }
+        $id = $cells[1]
+        if ($id -notmatch '^(FR|NFR)-[A-Z0-9-]+$') { continue }
+        if ($status.ContainsKey($id)) { continue }  # 要件の表の行（最初に出る行）だけを使う
+        $st = $cells[$cells.Count - 1]
+        $status[$id] = $st
+        $index[$id] = $order.Count
+        $order.Add([pscustomobject]@{ Group = $g; Id = $id; Name = $cells[0]; Status = $st; Held = ($cells[3] -match '保留:'); Dir = $f.BaseName })
+    }
+}
+
+foreach ($r in $order) {
+    if ($Group -and $r.Group -ne $Group) { continue }
+    if ($r.Status -ne '未着手' -or $r.Held -or $Exclude -contains $r.Id) { continue }
+    $planFile = Join-Path $planDir (Join-Path $r.Dir "$($r.Id).md")
+    $missing = @()
+    if (Test-Path -LiteralPath $planFile) {
+        $lines = @(Get-Content -LiteralPath $planFile -Encoding utf8)
+        $hasSection = [bool]($lines | Where-Object { $_ -match '^#+\s*先に要るもの' })
+        $in = -not $hasSection
+        foreach ($line in $lines) {
+            if ($hasSection) {
+                if ($line -match '^#+\s*先に要るもの') { $in = $true; continue }
+                if ($in -and $line -match '^#') { break }
+                if (-not $in) { continue }
+            }
+            foreach ($m in [regex]::Matches($line, '(?<![A-Z0-9-])(?:FR|NFR)-[A-Z0-9]+(?:-[0-9A-Z]+)*(?![A-Z0-9])')) {
+                $p = $m.Value
+                if ($p -eq $r.Id -or -not $status.ContainsKey($p)) { continue }
+                if (-not $hasSection -and $index[$p] -ge $index[$r.Id]) { continue }
+                if ($status[$p] -eq '未着手' -and $missing -notcontains $p) { $missing += $p }
+            }
+        }
+    }
+    if ($missing.Count -eq 0) { Write-Output "$($r.Group) $($r.Id) $($r.Name)" }
+}
