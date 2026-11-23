@@ -313,6 +313,16 @@ if /i "%~1"=="test_debug_view_albedo" set "SCENE=test_debug_view"
 if /i "%~1"=="test_debug_view_albedo" set "SCENE_ARGS=--debug-view albedo"
 if /i "%~1"=="test_debug_view_normal" set "SCENE=test_debug_view"
 if /i "%~1"=="test_debug_view_normal" set "SCENE_ARGS=--debug-view normal"
+if /i "%~1"=="test_debug_view_smoothness" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_smoothness" set "SCENE_ARGS=--debug-view smoothness"
+if /i "%~1"=="test_debug_view_metallic" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_metallic" set "SCENE_ARGS=--debug-view metallic"
+if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE_ARGS=--debug-view ambient-occlusion"
+if /i "%~1"=="test_debug_view_lighting_only" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_lighting_only" set "SCENE_ARGS=--debug-view lighting-only"
+if /i "%~1"=="test_shadows_cascades" set "SCENE=test_shadows"
+if /i "%~1"=="test_shadows_cascades" set "SCENE_ARGS=--debug-view shadow-cascades"
 exit /b 0
 
 :l2image

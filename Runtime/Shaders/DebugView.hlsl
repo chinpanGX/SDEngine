@@ -6,8 +6,9 @@
 //   PSFill    出力を 1 色で塗る（Wireframe の背景。ClearRenderTarget は出力の作成時のクリア色と違うと Debug Layer
 //             が警告するので、描いて塗る）。
 //
-// ルート定数: 0 GBuffer0 の SRV  1 GBuffer2 の SRV  2 深度の SRV  3 項目（1 Albedo、2 Normal。DebugViewMode と同じ値）
+// ルート定数: 0 GBuffer0 の SRV  1 GBuffer2 の SRV  2 深度の SRV  3 項目（DebugViewMode と同じ値。1 Albedo、2 Normal、3 Smoothness、4 Metallic、5 Ambient Occlusion）
 //             4 デバッグの描画先の SRV（PSPresent）  5 sRGB の符号化をするか（0 か 1。PSPresent、PSFill）
+//             9 GBuffer1 の SRV（Metallic = R、Ambient Occlusion = A）
 //             6〜8 塗りつぶしの色 RGB（float のビット。PSFill。表示の値で、sRGB の出力のときは線形に直して書く）
 #include "GBufferEncoding.hlsli"
 
@@ -22,10 +23,14 @@ cbuffer DebugViewConstants : register(b0)
     uint fill_r;
     uint fill_g;
     uint fill_b;
+    uint gbuffer1_index;
 };
 
 static const uint MODE_ALBEDO = 1;
 static const uint MODE_NORMAL = 2;
+static const uint MODE_SMOOTHNESS = 3;
+static const uint MODE_METALLIC = 4;
+static const uint MODE_AMBIENT_OCCLUSION = 5;
 
 float4 VSMain(uint id : SV_VertexID) : SV_Position
 {
@@ -51,6 +56,21 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     {
         Texture2D<float4> gbuffer2 = ResourceDescriptorHeap[gbuffer2_index];
         color = DecodeNormalOct24(gbuffer2.Load(pixel).rgb) * 0.5 + 0.5;
+    }
+    else if (mode == MODE_SMOOTHNESS)
+    {
+        Texture2D<float4> gbuffer2 = ResourceDescriptorHeap[gbuffer2_index];
+        color = gbuffer2.Load(pixel).a;
+    }
+    else if (mode == MODE_METALLIC)
+    {
+        Texture2D<float4> gbuffer1 = ResourceDescriptorHeap[gbuffer1_index];
+        color = gbuffer1.Load(pixel).r;
+    }
+    else if (mode == MODE_AMBIENT_OCCLUSION)
+    {
+        Texture2D<float4> gbuffer1 = ResourceDescriptorHeap[gbuffer1_index];
+        color = gbuffer1.Load(pixel).a;
     }
     return float4(color, 1.0);
 }

@@ -19,5 +19,18 @@ namespace SDEngine::RenderPipeline
         None,
         Albedo,
         Normal,
+        Smoothness,
+        Metallic,
+        AmbientOcclusion,
+        LightingOnly,
+        ShadowCascades,
     };
+
+    // デバッグ表示のうち、Deferred Lighting の結果に固定露出とトーンマップを通して出すもの（ライティングのみ、CSM
+    // の分割。 URP の Lighting Debug Mode と同じ）。Material の表示は通さず、GBuffer
+    // の値を線形のまま出す（FR-SV-08、FR-DBG-07）。
+    [[nodiscard]] constexpr bool UsesExposureAndTonemap(DebugViewMode mode) noexcept
+    {
+        return mode == DebugViewMode::LightingOnly || mode == DebugViewMode::ShadowCascades;
+    }
 }

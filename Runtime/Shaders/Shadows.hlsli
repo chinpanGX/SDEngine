@@ -49,6 +49,35 @@ float ShadowPcfAtlas(Texture2D<float> map, SamplerComparisonState compare, float
     return sum / 25.0;
 }
 
+// カスケードの選択（FR-RND-04）。ビュー空間の深度が、各カスケードの奥の端（cascade_far）のどれを超えたかを数える。
+uint SelectCascadeByDepth(float4 cascade_far, uint cascade_count, float view_depth)
+{
+    uint cascade = 0;
+    [unroll] for (uint c = 0; c < 3; ++c)
+    {
+        cascade += (c + 1 < cascade_count && view_depth >= cascade_far[c]) ? 1 : 0;
+    }
+    return cascade;
+}
+
+// 世界座標が属するカスケードの番号。影の無いときと、最後のカスケードの奥の端より遠いときは NO_SHADOW_INDEX（CSM の分割の表示用）。
+uint SelectCascade(ByteAddressBuffer ring, uint shadow_offset, float3 world_position)
+{
+    const uint4 counts = ring.Load4(shadow_offset + SHADOW_COUNTS);
+    if (counts.x == 0)
+    {
+        return NO_SHADOW_INDEX;
+    }
+    const float4 camera_forward = asfloat(ring.Load4(shadow_offset + SHADOW_CAMERA_FORWARD));
+    const float view_depth = dot(world_position, camera_forward.xyz) + camera_forward.w;
+    const float4 cascade_far = asfloat(ring.Load4(shadow_offset + SHADOW_CASCADE_FAR));
+    if (view_depth >= cascade_far[counts.x - 1])
+    {
+        return NO_SHADOW_INDEX;
+    }
+    return SelectCascadeByDepth(cascade_far, counts.x, view_depth);
+}
+
 // Directional の影。0 で影、1 で光が当たる。カスケードの奥の端より遠い位置と、影の無いときは 1。
 float SampleDirectionalShadow(ByteAddressBuffer ring, uint shadow_offset, float3 world_position)
 {
@@ -64,11 +93,7 @@ float SampleDirectionalShadow(ByteAddressBuffer ring, uint shadow_offset, float3
     {
         return 1.0;
     }
-    uint cascade = 0;
-    [unroll] for (uint c = 0; c < 3; ++c)
-    {
-        cascade += (c + 1 < counts.x && view_depth >= cascade_far[c]) ? 1 : 0;
-    }
+    const uint cascade = SelectCascadeByDepth(cascade_far, counts.x, view_depth);
     const float4 clip = mul(float4(world_position, 1.0), LoadShadowMatrix(ring, shadow_offset + SHADOW_CASCADE_VP + cascade * 64));
     const float2 uv = clip.xy * float2(0.5, -0.5) + 0.5;
     if (any(uv < 0.0) || any(uv > 1.0) || clip.z < 0.0 || clip.z > 1.0)

@@ -224,6 +224,49 @@ TEST_CASE("albedo debug view writes the linear base color within 1/255")
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
+// Tests/Data/Material/DebugView/known_values.mat（Metallic 0.3、Smoothness 0.6）。Occlusion は、マテリアルに Occlusion
+// の テクスチャが無いので 1（GBuffer のシェーダは、白のテクスチャと強さで 1 と混ぜる）。GBuffer は 8bit
+// なので丸めた値で比べる。
+TEST_CASE("smoothness, metallic and occlusion debug views write the material values")
+{
+    struct Case
+    {
+        DebugViewMode mode;
+        float expected;
+        const char* name;
+    };
+    const std::array<Case, 3> cases = {{{DebugViewMode::Smoothness, 0.6f, "smoothness"},
+                                        {DebugViewMode::Metallic, 0.3f, "metallic"},
+                                        {DebugViewMode::AmbientOcclusion, 1.0f, "ambient occlusion"}}};
+    const double tolerance = Tests::GetTolerance("debug_view_material");
+    for (const Case& test : cases)
+    {
+        DeferredFixture fixture(VIEW_SIZE, VIEW_SIZE);
+        RenderPipeline::RenderScene scene = MakeCubeScene({0, 0, -3}, {20, 20, 1});
+        scene.materials.push_back(
+            {.asset = {.guid = *Guid::Parse("6a0000000000000000000000000000d2"), .file_id = 2100000}});
+        scene.meshes[0].material_count = 1;
+        const auto frame = fixture.Render(scene, DrawMode::Shaded, test.mode);
+        REQUIRE(frame.debug_view.values.size() == static_cast<size_t>(VIEW_SIZE) * VIEW_SIZE * 4);
+        double worst = 0.0;
+        for (uint32_t y = VIEW_SIZE / 4; y < VIEW_SIZE * 3 / 4; ++y)
+        {
+            for (uint32_t x = VIEW_SIZE / 4; x < VIEW_SIZE * 3 / 4; ++x)
+            {
+                for (uint32_t channel = 0; channel < 3; ++channel)
+                {
+                    const double error =
+                        std::abs(static_cast<double>(frame.debug_view.At(x, y, channel)) - test.expected) * 255.0;
+                    worst = std::max(worst, error);
+                }
+            }
+        }
+        LogInfo(std::format("{} debug view: 最大誤差 {:.3f} / 255（許容 {}）", test.name, worst, tolerance));
+        CHECK_MESSAGE(worst <= tolerance, test.name);
+        CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+}
+
 TEST_CASE("normal debug view writes n * 0.5 + 0.5 within 2/255 for the three visible faces")
 {
     DeferredFixture fixture(VIEW_SIZE, VIEW_SIZE);

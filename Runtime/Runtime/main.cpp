@@ -35,6 +35,7 @@
 #include "EditorLink/ChildWindowSurface.h"
 #include "EditorLink/DebugPanelService.h"
 #include "RenderPipeline/Debug/DisplayStatsPanel.h"
+#include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
 #include "RenderPipeline/Debug/VolumeDebugPanel.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
@@ -1400,6 +1401,28 @@ namespace
         // 参照を引けない）は作らない。RenderExtractSystem
         // は毎フレーム動くので、メッシュとカメラが取り出されたフレームだけ描く。
         std::optional<SceneView> scene_view;
+        // Material / Lighting パネル（FR-DBG-07）。Scene View と同じ DebugViewSettings と view_id を読み書きする。
+        if (camera_service)
+        {
+            SDEngine::RenderPipeline::DebugViewSettings& panel_settings = camera_service->GetDebugViewSettings();
+            SDEngine::RenderPipeline::SetMaterialDebugPanelSource(&panel_settings, SDEngine::EditorLink::SCENE_VIEW_ID);
+            SDEngine::RenderPipeline::SetLightingDebugPanelSource(
+                &panel_settings, SDEngine::EditorLink::SCENE_VIEW_ID, [&scene_view] {
+                    if (scene_view && scene_view->deferred)
+                    {
+                        return scene_view->deferred->CollectLightingStats();
+                    }
+                    return SDEngine::RenderPipeline::LightingStats{};
+                });
+        }
+        struct MaterialLightingPanelReset
+        {
+            ~MaterialLightingPanelReset()
+            {
+                SDEngine::RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
+                SDEngine::RenderPipeline::SetLightingDebugPanelSource(nullptr, 0, {});
+            }
+        } material_lighting_panel_reset;
         // Material の編集（DocPatch / DocSet。FR-INS-08）。MaterialCache は描画ループの中で遅れて作るので、まだ無い間の
         // 編集は、順番を保ったまま溜めて、作った直後に流す。
         struct PendingMaterialEdit
