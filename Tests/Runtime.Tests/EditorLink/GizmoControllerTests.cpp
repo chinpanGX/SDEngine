@@ -158,10 +158,12 @@ namespace
     }
 
     SDEngine::Scene::Entity AddEntity(SDEngine::Scene::Scene& scene, uint32_t id, const SDEngine::Vector3& position,
-                                      const SDEngine::Quaternion& rotation = {})
+                                      const SDEngine::Quaternion& rotation = {},
+                                      const SDEngine::Vector3& scale = {1.0f, 1.0f, 1.0f})
     {
         auto entity = *scene.CreateEntity(TestGuid(id));
-        entity.Add(SDEngine::Scene::Transform{.local_position = position, .local_rotation = rotation});
+        entity.Add(
+            SDEngine::Scene::Transform{.local_position = position, .local_rotation = rotation, .local_scale = scale});
         return entity;
     }
 
@@ -1001,6 +1003,38 @@ TEST_CASE("dragging the scale gizmo with Ctrl scales by a multiple of the step, 
         else
         {
             CHECK(OffMultiple(moved, 0.1) > 0.02);
+        }
+    }
+}
+
+TEST_CASE("dragging the scale gizmo with Ctrl from a start scale other than 1 snaps the ratio to the step")
+{
+    // ImGuizmo は、始めの拡大に対する倍率を刻みの倍数にそろえる。始めが 1.5 なら、動いた量は 1.5 * 0.1 * n。
+    constexpr double START_SCALE = 1.5;
+    for (const bool ctrl : {true, false})
+    {
+        CAPTURE(ctrl);
+        Fixture fixture;
+        AddEntity(fixture.scene, 1, {1, 0.5f, 0}, {}, {static_cast<float>(START_SCALE), 1.0f, 1.0f});
+        fixture.Select({1});
+        fixture.Tool(GizmoTool::Scale, GizmoSpace::Local);
+        fixture.SetSnap(0.25f, 15.0f, 0.1f);
+        fixture.Frame();
+
+        const Float2 start = fixture.gizmo.GetScreenPoints(fixture.camera, WIDTH, HEIGHT).axes[0];
+        fixture.ctrl = ctrl;
+        fixture.Drag(start, {start.x + 43.0f, start.y});
+
+        const auto transform = ReadTransform(fixture.scene, 1);
+        const double ratio = static_cast<double>(transform.local_scale.x) / START_SCALE;
+        CHECK(std::abs(ratio - 1.0) > 0.05);
+        if (ctrl)
+        {
+            CHECK(OffMultiple(ratio, 0.1) < 1e-4);
+        }
+        else
+        {
+            CHECK(OffMultiple(ratio, 0.1) > 0.02);
         }
     }
 }
