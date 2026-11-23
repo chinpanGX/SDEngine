@@ -11,6 +11,9 @@ $requiredFiles = @(
     'Assets/Motions/Walk/walk_normal_002.vrma',
     'Assets/Motions/Walk/LICENSE.txt',
     'Assets/Motions/Walk/NOTICE.md',
+    'Assets/Motions/Idle/idle_loop.vrma',
+    'Assets/Motions/Idle/LICENSE.txt',
+    'Assets/Motions/Idle/NOTICE.md',
     'Tools/AssetConvert/README.md',
     'Tools/AssetConvert/bvh_to_vrma.py',
     'Tools/AssetConvert/bvhlib.py',
@@ -62,12 +65,13 @@ foreach ($folder in @('Assets/Environment/KayKit/Forest', 'Assets/Environment/Ka
     }
 }
 # 43_assets 3.4: license, README row and NOTICE checks (FR-AST-02).
-# Asset folders = the "place" column of 3.1. Add the idle motion folder after it is placed (D-AST-09).
+# Asset folders = the "place" column of 3.1. The idle motion folder was added after it was placed (D-AST-13).
 $assetFolders = @(
     'Assets/Characters/VRM1_Constraint_Twist_Sample',
     'Assets/Environment/KayKit/Forest',
     'Assets/Environment/KayKit/CityBuilderBits',
-    'Assets/Motions/Walk'
+    'Assets/Motions/Walk',
+    'Assets/Motions/Idle'
 )
 $readmePath = Join-Path $RepoRoot 'README.md'
 $readmeLinks = @()   # normalized link targets (array of path segments)
@@ -134,8 +138,6 @@ foreach ($folder in $assetFolders) {
         $problems.Add("(4) CC BY-NC folder without NOTICE.md: $folder")
     }
 }
-
-# The idle motion is not placed yet (D-AST-09). Add it here after it is placed and written in 3.1.
 
 $problems | ForEach-Object { Write-Output "[CheckAssets] $_" }
 if ($problems.Count -gt 0) { exit 1 }
