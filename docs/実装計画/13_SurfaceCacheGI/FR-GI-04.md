@@ -19,13 +19,13 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheQuality.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheQuality`、`SurfaceCacheQualityPreset`、`GetQualityPreset()` | Low / Medium / High / Custom の enum と、§3.5 の表（最小セル、Sample Count、容量、Distance Fallback）。暫定値で進める。GPU を使わない |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheQuality.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheQuality`、`SurfaceCacheQualityPreset`、`GetQualityPreset()` | Low / Medium / High / Custom の enum と、§3.5 の表（Size、最小セル、Sample Count、容量、Distance Fallback。最小セルは Size / 256。決めたこと 7）。暫定値で進める。GPU を使わない |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheResolvePass.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheResolvePass` | 半解像度の画素ごとに、位置のまわりの 8 つのセル（同じ法線の方向）のパッチを三線形に補間して放射照度を出す（パス 6 の出力。D-RND-01）。パッチが無いセルは重みから外し、全部無いときは SH9 の値を使う |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheATrousPass.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheATrousPass` | À-Trous（5 × 5 の B3 スプラインの核、間隔 1、2、4 の 3 回。深度と法線で重みを止める。決めたこと 3） |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheTemporalPass.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheTemporalPass` | 時間累積。モーションベクトル（FR-RND-06）で前のフレームの結果を引き、深度と法線が合わないときは捨てる。混ぜる割合は決めたこと 3 |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheUpsamplePass.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheUpsamplePass` | 半解像度から全解像度へ、深度と法線で重みを付けた 2 × 2 の補間（joint bilateral）で拡大する。出力は `R16G16B16A16_FLOAT` の間接拡散の放射照度（パス 8 の入力） |
 | RenderPipeline | `RenderPipeline/Passes/DeferredLightingPass.cpp`（足す） | `DeferredLightingMode::IndirectDiffuseOnly` | 間接拡散の放射照度を入力に足し、アルベド / π を掛けて合成する（パス 8 の入力の GI。D-RND-01）。SCGI が有効なときは、SH9 の拡散の環境光の代わりに使う（決めたこと 4）。「間接拡散の項だけを出す」モードを足す（決めたことの 1）。GI デバッグパネル（FR-DBG-11）の GI Only も同じモードを使う |
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.cpp`（足す） | — | Resolve から Upsample までの 4 つのパスを、Trace のあと、Deferred Lighting の前に登録する。オーバーライドの Quality（FR-GI-05 ができるまでは Medium）から最小セル、Sample Count、容量、Distance Fallback を決める |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.cpp`（足す） | — | Resolve から Upsample までの 4 つのパスを、Trace のあと、Deferred Lighting の前に登録する。オーバーライドの Quality（FR-GI-05 ができるまでは Medium）から Size、最小セル、Sample Count、容量、Distance Fallback を決める（クリップマップの Size もプリセットの値にする。決めたこと 7） |
 | シェーダ | `Runtime/Shaders/SurfaceCache/Resolve.hlsl`、`ATrous.hlsl`、`Temporal.hlsl`、`Upsample.hlsl` | `CSMain` | 上のパスのコンピュート（置き場所は D-ENG-52） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheQualityTests.cpp` | — | 受け入れ条件 3（L1） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheAccuracyTests.cpp` | — | 受け入れ条件 1、2、4。`test_cornell_box` で、パストレーサの正解（FR-GI-02 の決めたこと 9 の float の正解）と比べる。時間安定性は 60 フレームを読み戻して求める（値を測る L2 なので doctest の GPU のテスト。D-TST-11）。相対平均誤差は `ComputeRelativeMeanError()`（FR-GI-02） |
@@ -52,16 +52,17 @@
 TEST_CASE("quality presets match the table in 15_SurfaceCacheGI section 3.5")  // 受け入れ条件 3
 {
     using namespace SDEngine::RenderPipeline;
-    struct Expected { SurfaceCacheQuality quality; float min_cell; uint32_t sample_count; uint32_t capacity; bool distance_fallback; };
+    struct Expected { SurfaceCacheQuality quality; float size; float min_cell; uint32_t sample_count; uint32_t capacity; bool distance_fallback; };
     const Expected table[] = {
-        {SurfaceCacheQuality::Low, 0.5f, 1, 1u << 18, false},
-        {SurfaceCacheQuality::Medium, 0.25f, 2, 1u << 18, false},
-        {SurfaceCacheQuality::High, 0.25f, 4, 1u << 19, true},
+        {SurfaceCacheQuality::Low, 128.0f, 0.5f, 1, 1u << 18, false},
+        {SurfaceCacheQuality::Medium, 64.0f, 0.25f, 2, 1u << 18, false},
+        {SurfaceCacheQuality::High, 64.0f, 0.25f, 4, 1u << 19, true},
     };
     for (const Expected& expected : table)
     {
         const SurfaceCacheQualityPreset preset = GetQualityPreset(expected.quality);
-        CHECK(preset.min_cell_size == expected.min_cell);
+        CHECK(preset.size == expected.size);
+        CHECK(preset.min_cell_size == expected.min_cell);  // = size / 256
         CHECK(preset.sample_count == expected.sample_count);
         CHECK(preset.capacity == expected.capacity);
         CHECK(preset.distance_fallback == expected.distance_fallback);
@@ -145,3 +146,7 @@ TEST_CASE("GI-only lighting matches the path traced indirect diffuse within 15%"
 4. 自己解決（D-PH-31）: SCGI が有効なとき、Deferred Lighting の拡散の環境光（SH9）を SCGI の間接拡散で置き換える（足さない）。鏡面の環境光（プリフィルタ済みキューブ）はそのまま。GTAO の AO は、置き換えたあとの GI の項にも SH9 のときと同じく掛ける。トゥーン（Toon Forward）は、この要件では SH9 の GI Equalization（Q-TOON-04）のままにする。理由: 光を 2 回数えず、トゥーンに SCGI を渡すときも、Toon Forward の環境光の入力を 1 つ替えるだけで済む。
 5. 自己解決（D-PH-31）: 「収束後」は、静止カメラで 256 フレーム回したあととする（`warm_up_frames = 256`）。理由: Temporal Smoothing 0.9 の EMA が十分に落ち着くフレーム数で、テストの定数 1 つで変えられる。
 6. 自己解決（D-PH-31）: `test_sponza` の Global Volume に SCGI を入れるのは、この要件で行い、`test_sponza` の未承認の候補を作り直して 40_検証 §3.9 の変更履歴に書く（D-TST-12 の (2)。`test_sponza` は「GI を含む総合」の画像なので切らない。D-TST-05）。理由: 総合の画像に GI を入れる時期が 1 つに決まり、以後の要件の候補が GI 込みでそろう。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+7. Quality プリセットに Size を持たせる（[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §3.5 の表に Size の列を足した）。Low 128 m、Medium 64 m、High 64 m で、最小セルは Size / 256（Low 0.5 m、Medium と High 0.25 m。§3.5 の最小セルの値と同じ）。Quality が Custom でないときは、クリップマップの Size（FR-GI-03 の決めたこと 5、9 の段の範囲 Size / 2^(3 − 段)）にもプリセットの Size を使う。理由: Size から最小セルと段の範囲が 1 つの式で決まり、Low の最小セル 0.5 m を段の数や式を変えずに表せる（段 0 の範囲 16 m、段 3 は 128 m）。

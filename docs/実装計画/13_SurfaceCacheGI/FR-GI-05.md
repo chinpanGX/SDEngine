@@ -23,8 +23,8 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h/.cpp`（変える） | `SDEngine::RenderPipeline::SurfaceCacheGlobalIllumination` | FR-GI-03 の 5 項目に、Intensity、Quality、Warm-up Sample Multiplier、Patch Budget を足して 9 項目にそろえる。並びは仕様書の項目の順。項目は `VolumeParameter<T>`（FR-VOL-01）で持ち、型情報（Reflection）に名前を Unity と同じにして登録する（D-GI-05。型情報の名前は Unity のシリアライズ名から `m_` を除いたもの。D-ENG-61 (7)）。型、範囲、既定値は決めたことの 1 と決めたこと 4。Size、Sample Count、Distance Fallback の欄は、Quality が Custom でないとき Inspector で無効にする（型情報の表示の条件で。決めたことの 2。書き方は決めたこと 5） |
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheSettings.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheSettings`、`ResolveSurfaceCacheSettings()` | ブレンド後のオーバーライドと Quality プリセット（FR-GI-04）から、パスが使う値（最小セル、Sample Count、容量、Distance Fallback、Intensity、Warm-up Sample Multiplier、Temporal Smoothing、Patch Budget）を決める。Quality が Custom のときだけ欄の値を使い、ほかのときは §3.5 の表の値を使う。Size から最小セルを求める式は決めたこと 6。GPU を使わない |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h/.cpp`（変える） | `SDEngine::RenderPipeline::SurfaceCacheGlobalIllumination` | FR-GI-03 の 5 項目に、Intensity、Quality、Warm-up Sample Multiplier、Patch Budget を足して 9 項目にそろえる。並びは仕様書の項目の順。項目は `VolumeParameter<T>`（FR-VOL-01）で持ち、型情報（Reflection）に名前を Unity と同じにして登録する（D-GI-05。型情報の名前は Unity のシリアライズ名から `m_` を除いたもの。D-ENG-61 (7)）。型、範囲、既定値は決めたこと 4（と FR-GI-03 の決めたこと 8）。Unity 6.7 は調べない（決めたこと 10）。Size、Sample Count、Distance Fallback の欄は、Quality が Custom でないとき Inspector で無効にする（型情報の表示の条件で。決めたことの 2。書き方は決めたこと 5） |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheSettings.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheSettings`、`ResolveSurfaceCacheSettings()` | ブレンド後のオーバーライドと Quality プリセット（FR-GI-04）から、パスが使う値（最小セル、Sample Count、容量、Distance Fallback、Intensity、Warm-up Sample Multiplier、Temporal Smoothing、Patch Budget）を決める。Quality が Custom のときだけ欄の値を使い、ほかのときは §3.5 の表の値を使う。Size から最小セルを求める式は決めたこと 6、Custom でないときの Size は §3.5 の表の Size（決めたこと 9）。GPU を使わない |
 | RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.cpp`（変える） | — | 毎フレーム VolumeStack から値を読み、`ResolveSurfaceCacheSettings()` の結果をキャッシュとパスに渡す。容量が変わったらキャッシュを作り直す。State が Disabled なら SCGI のパスを入れない（「無効な効果のパス省略」FR-VOL-04。キャッシュの中身は残す。決めたこと 7） |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheSchedulePass.cpp`（FR-GI-03 で作ったもの。変える） | — | Trace するパッチの数を Patch Budget で打ち切る（FR-GI-03 の `kDefaultPatchBudget` を置き換える。決めたことの 3） |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheTracePass.cpp`（変える） | — | サンプル数 n が少ないパッチ（決めたこと 8）は、Sample Count × Warm-up Sample Multiplier 本のレイを飛ばす |
@@ -38,7 +38,7 @@
 
 ### 手順
 
-1. Unity 6.7 の SCGI のドキュメントで、9 項目の型、範囲、既定値を調べ、出典の URL をコードのコメントに書く（決めたことの 1）。分からないものは決めたこと 4 の値にし、[実装で確定すること](../../仕様書/実装で確定すること.md) の行に記録する。
+1. 9 項目の型、範囲、既定値は、決めたこと 4（と FR-GI-03 の決めたこと 8）の値で作る。Unity 6.7 のドキュメントは調べない（実装者はブラウザを使えない。決めたこと 10）。コードのコメントには「暫定（FR-GI-05 の決めたこと 4）」と書き、値を [実装で確定すること](../../仕様書/実装で確定すること.md) の行に記録する。
 2. `SurfaceCacheOverrideTests`（下の 1〜3）を先に書いて失敗を確かめる。
 3. 4 項目を足し、表示の条件を付け、型情報と C# の生成物を作り直す。
 4. `ResolveSurfaceCacheSettings()` を作り、Schedule と Trace と Deferred Lighting に値をつなぐ。
@@ -131,12 +131,12 @@ public void SurfaceCacheOverrideListsNineItemsAndDisablesPresetFieldsUnlessCusto
 ### 実装で確かめること
 
 - 型情報の表示の条件（`visibleIf` のほかに、無効にする `enabledIf` が FR-INS-03 にあるか）。無ければ決めたこと 5 の形で足す。
-- Unity 6.7 の SCGI の各項目の型と範囲（特に State の選択肢、Size の単位、Sample Count が整数か）。整数の項目は、決めたこと 4 のとおり ClampedFloat で持って丸める。
+- 決めたこと 4 の暫定の型と範囲で、Inspector の操作（Size の単位 m、Sample Count と Patch Budget を整数に丸めること）が分かりにくくないか。整数の項目は、決めたこと 4 のとおり ClampedFloat で持って丸める。Unity 6.7 の値との突き合わせは、最後の人の確認で行う（決めたこと 10）。
 - Quality を Custom から ほかに変えたとき、欄に入っていた値が残るか（Unity と同じく残す）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. 各項目の型、範囲、既定値は、着手時に Unity 6.7 の SCGI の型と範囲と既定値を調べて合わせる。分からないものは §3.5 の Medium の値を既定にし、[実装で確定すること](../../仕様書/実装で確定すること.md) の行に記録する。
+1. 各項目の型、範囲、既定値は、着手時に Unity 6.7 の SCGI の型と範囲と既定値を調べて合わせる。分からないものは §3.5 の Medium の値を既定にし、[実装で確定すること](../../仕様書/実装で確定すること.md) の行に記録する。（2026-11-23 に決めたこと 10 で改めた。調べずに決めたこと 4 の値で作る）
 2. Quality が Custom のときだけ、Size、Sample Count、Distance Fallback の欄の値を使う。ほかのときは §3.5 の表の値を使い、Inspector では欄を無効にする（型情報の表示の条件で）。
 3. Patch Budget は、1 フレームに Trace するパッチの数の上限とする（容量（§3.5）とは別の項目）。
 
@@ -144,6 +144,11 @@ public void SurfaceCacheOverrideListsNineItemsAndDisablesPresetFieldsUnlessCusto
 
 4. 自己解決（D-PH-31）: 決めたことの 1 で Unity の値が分からなかったときの暫定の型と既定値は、FR-GI-03 の 5 項目（決めたこと 8）に加えて、Intensity = MinFloat（最小 0、既定 1）、Quality = Enum（Low / Medium / High / Custom。既定 Medium）、Warm-up Sample Multiplier = ClampedFloat（1〜8、既定 4）、Patch Budget = ClampedFloat（1024〜262144、既定 16384）。Sample Count と Patch Budget は D-VOL-02 に整数の型が無いので ClampedFloat で持ち、`ResolveSurfaceCacheSettings()` で整数に丸める。理由: 新しい Volume のパラメータの型を足さずに作れ、整数の型を足すときも `ResolveSurfaceCacheSettings()` の丸めを外すだけで済む。
 5. 自己解決（D-PH-31）: 「Custom でないとき欄を無効にする」は、型情報の meta に `enabledIf: {field: "quality", equals: "Custom"}` を足して表す（`visibleIf` と同じ書き方）。FR-INS-03 の表示の条件に `enabledIf` が無ければ、この要件で足す（無効の欄は表示はするが編集できない）。理由: 隠すのではなく無効にする仕様に合い、ほかのオーバーライドも同じ meta で使える。
-6. 自己解決（D-PH-31）: Custom のときの最小セルは Size / 256（D-GI-03 の Size 64 m、最小セル 0.25 m の比）とし、段は 4 のまま、段ごとにセルを 2 倍にする。容量は Custom のときも §3.5 の Medium の 2^18 を使う（容量の欄は持たない）。理由: 欄を増やさずに Size の意味が決まり、容量の欄が要るようになったら `SurfaceCacheSettings` に足すだけで済む。
+6. 自己解決（D-PH-31）: Custom のときの最小セルは Size / 256（D-GI-03 の Size 64 m、最小セル 0.25 m の比。Custom でないときも同じ式。決めたこと 9）とし、段は 4 のまま、段ごとにセルを 2 倍にする。容量は Custom のときも §3.5 の Medium の 2^18 を使う（容量の欄は持たない）。理由: 欄を増やさずに Size の意味が決まり、容量の欄が要るようになったら `SurfaceCacheSettings` に足すだけで済む。
 7. 自己解決（D-PH-31）: State が Disabled のときはパスを入れず、キャッシュの中身は残す（次に Enabled にしたとき続きから使う）。中身を消すのは Reset Cache（FR-LGT-02）と容量の変更だけ。理由: 切り替えでの再収束を避けられ、消す操作が 1 か所に決まる。
 8. 自己解決（D-PH-31）: Warm-up Sample Multiplier を掛けるのは、蓄積したサンプル数 n が 暫定値 16 未満のパッチ（`kWarmUpSampleThreshold`）。理由: 新しく確保したパッチだけが早く落ち着き、境の値は定数 1 つで変えられる。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+9. Custom でないときの Size は、[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §3.5 の表の Size（Low 128 m、Medium 64 m、High 64 m）にし、最小セルはどの Quality でも Size / 256 で求める（決めたこと 6 と同じ式。FR-GI-04 の決めたこと 7）。`ResolveSurfaceCacheSettings()` は Size も返し、クリップマップの段の範囲（FR-GI-03 の決めたこと 5、9）に使う。理由: 最小セルと段の範囲の式が Custom とほかで 1 つにそろい、§3.5 の最小セルの値がそのまま出る。
+10. 9 項目の型、範囲、既定値は、Unity 6.7 のドキュメントを調べずに、決めたこと 4 と FR-GI-03 の決めたこと 8 の値で作る（決めたことの 1 の「着手時に調べる」を改める）。値は [実装で確定すること](../../仕様書/実装で確定すること.md) の行に記録し、Unity の値との突き合わせは最後の人の確認で行う。理由: 実装者（Codex）はブラウザを切って起動するので調べられず、値は Volume のオーバーライドの宣言の数行で後から変えられる。

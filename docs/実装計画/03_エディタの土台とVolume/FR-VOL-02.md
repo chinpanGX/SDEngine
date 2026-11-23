@@ -20,7 +20,7 @@ Profile のファイルを書くのはエディタだけ（D-EDT-03、[21_通信
 |---|---|---|---|
 | Editor.Core | `Assets/VolumeProfileDocument.cs` | `SDEngine.Editor.Core.Assets.VolumeProfileDocument` | メモリ上の Profile。コンポーネントは型の名前とパラメータ（override と値）の汎用の入れ物で持ち、型情報で検証する（D-ECS-08 と同じ考え方）。型情報に無いコンポーネントとパラメータは保持し、保存のときに書き戻す。編集で未保存マーク（*）を付け、編集は Undo のコマンドで行う（FR-EDT-08） |
 | Editor.Core | `Assets/VolumeProfileSerializer.cs` | `VolumeProfileSerializer` | `.volumeprofile` の YAML の読み書き（VYaml。D-ENG-15、D-ENG-59）。外枠は `%YAML 1.1`、`%TAG !u! tag:unity3d.com,2011:`、1 オブジェクト 1 ドキュメントの `--- !u!<クラス ID> &<fileID>`（(A)）。Profile のドキュメント（114、`&11400000`、型名は `m_TypeName`、`components`（`m_` を付けない）にオーバーライドの `{fileID: <ID>}` の並び）と、オーバーライド 1 つにつき 1 ドキュメント（114、fileID は型名の UTF-8 の hash64、型名は `m_TypeName`）にする（(D)、D-ENG-61 (2)、(5)）。114 の最上位の鍵は `MonoBehaviour:`（D-ENG-61 (3)）。項目の名前は型情報の名前の `m_` 付き（(C)）。パラメータは `m_OverrideState` と `m_Value` の組（D-ENG-61 (2)）。値は bool が 0 / 1、enum が整数、Color が `{r: , g: , b: , a: }`、Vector2 が `{x: , y: }`（D-ENG-61 (1)）、GUID にしたあとの Texture が `{fileID, guid, type: 3}`（Texture 本体の fileID は 0。D-EDT-32 (2)）。Vector4 は FR-PP-04 で足し、`{x: , y: , z: , w: }` で書く（D-VOL-15）。fileID は符号付きの 64 bit 整数（D-ENG-61 (5)）。版はドキュメントごとの `serializedVersion`（(E)）。例は [13_Volume](../../仕様書/描画/13_Volume.md) §3.1。Curve は Unity の AnimationCurve の形（`m_Curve` の下にキーごとの `time`、`value`、`inSlope`、`outSlope`、と `m_PreInfinity`、`m_PostInfinity`。weighted は持たない。D-ENG-62 (8)）。enum の値は宣言の順に 0 から振る（D-ENG-62 (1)）。float は読み戻すと同じ値になる最短の 10 進表記（D-ENG-62 (5)） |
-| Editor.Core | `Assets/DirtyAssetTracker.cs` | `DirtyAssetTracker` | 未保存のアセットの一覧。保存のコマンドで、未保存の Profile をすべて書く。コマンドは File メニュー（FR-EDT-05）の Save につなぐ。Ctrl+S のキーは Unity 互換のショートカット（FR-EDT-07）でつなぐ |
+| Editor.Core | `Assets/DirtyAssetTracker.cs` | `DirtyAssetTracker` | 未保存のアセットの一覧。保存のコマンド（`SaveAllCommand`）で、未保存の Profile をすべて書く（シーンは書かない）。コマンドは File メニュー（FR-EDT-05 で使えない状態で置いた Save）につなぎ、Save はここから使える。シーンの保存と読み込み（FR-EDT-09）が、シーンと一緒に書く `SaveService` に替え、終了時の確認にもこの一覧を使う。Ctrl+S のキーは Unity 互換のショートカット（FR-EDT-07）でつなぐ（決めたこと（D-PH-37）の 1） |
 | RenderPipeline | `Volume/VolumeProfileLoader.h/.cpp` | `LoadVolumeProfile()` | YAML（rapidyaml。D-ENG-14、D-ENG-59）から `VolumeProfile` を作る。失敗は `Result` で返す（rapidyaml の例外はこの関数の中で捕まえる）。ここではファイルから読む。接続中は `SyncDoc` の中の同じ YAML の文字列から作る（D-ENG-59 (E)。FR-EDT-14 でつなぐ） |
 | Editor.Tests | `Assets/VolumeProfileSerializerTests.cs` | xUnit | 往復の完全一致。型情報に無いコンポーネントとパラメータが書き戻される |
 | Runtime.Tests | `RenderPipeline/VolumeProfileLoaderTests.cpp` | doctest | エディタと同じ見本ファイル（`Tests/Data/Volume/`。D-TST-09）を読み、値が一致する |
@@ -59,3 +59,7 @@ Profile のファイルを書くのはエディタだけ（D-EDT-03、[21_通信
 ### 実装で確かめること
 
 - VYaml と rapidyaml が、Unity のタグ（`%TAG`、`!u!`）とアンカー（`&<fileID>`）を読み書きできるか（FR-ECS-06 で確かめた結果を使う）。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+1. File の Save とのつなぎ方: この要件で `DirtyAssetTracker.SaveAllCommand` を File メニューの Save（FR-EDT-05 で使えない状態で置いたもの）につなぎ、Save は未保存のアセットだけを書く形で使えるようになる。シーンも書くのは FR-EDT-09 の `SaveService`（そのときに Save の先を替える）。FR-EDT-05 の「Save は FR-EDT-09 まで使えない」は古い記述として、FR-EDT-05 の側を直した。impl/03 の実装（コミット ab2a1c1）に合わせた。

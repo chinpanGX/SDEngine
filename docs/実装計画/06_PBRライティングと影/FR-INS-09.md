@@ -33,7 +33,7 @@ UI 自動化（FlaUI）: S-10 の要素が、この仕様書の S-10 の図（02
 | テスト | `Tests/Editor.UiTests/Inspector/RenderPipelineAssetInspectorUiTests.cs` | — | 受け入れ条件。S-10 の要素のうち、この要件で今ある要素の並びと名前を FlaUI で確かめる（L2） |
 
 - この要件で今ある S-10 の要素: Rendering（Rendering Path、Depth Priming）、Quality（HDR、Render Scale）、Shadows（Max Distance、Cascade Count、Resolution）、Post-processing（Grading Mode、LUT Size）、Volumes（Default Volume Profile）、Toon（Toon: Receive SSAO、Toon: Receive SSR）、Renderer Features（一覧と Add Renderer Feature）。
-- あとの要件で足す要素（§4 の S-10 の注）: HDR Output は「AgX・HDR 出力」（FR-PP-07）、Upscaler Priority は「アップスケーラの選択」（FR-RND-08。D-RND-08）、Renderer Features の「Toon (MToon)」と「Surface Cache GI」は、それぞれ「セルルック、スキニング、アニメーション」と「Surface Cache GI」。足す要件で、UI 自動化のテストの期待にも足す（決めたこと 3）。受け入れ条件の「HDR Output を足したもの」の照らし合わせは、FR-PP-07 で行う。
+- あとの要件で足す要素（§4 の S-10 の注）: HDR Output は「AgX・HDR 出力」（FR-PP-07）、Upscaler Priority は「アップスケーラの選択」（FR-RND-08。D-RND-08）、Renderer Features の「Toon (MToon)」と「Surface Cache GI」は、それぞれ「セルルック、スキニング、アニメーション」と「Surface Cache GI」。足す要件で、UI 自動化のテストの期待にも足す（決めたこと 3）。受け入れ条件の「HDR Output を足したもの」の照らし合わせは、FR-PP-07 で行う（FR-PP-07 の動作検証の表の UI 自動化の行。FR-PP-07 の決めたこと 3）。
 - Rendering Path、Depth Priming、HDR、Render Scale、Grading Mode、LUT Size は、値を持って保存し、画面に出すまで。動きにつなぐのは、それぞれの機能を作るとき。
 - 「Toon: Receive SSAO / SSR」の判定は「GTAO と SSR」（FR-RND-07）で行う。この要件では値を持ち、保存して、画面に出すまで。
 

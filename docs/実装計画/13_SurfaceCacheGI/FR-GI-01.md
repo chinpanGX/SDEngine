@@ -38,7 +38,7 @@
 
 ### 手順
 
-1. `GetRaytracingTier()` を作り、起動ログに出す。開発機（D-ENV-13）で Tier 1.1 が返ることを確かめる。
+1. `GetRaytracingTier()` を作り、起動ログに出す。開発機（D-ENV-13）で Tier 1.1 が返り、`RayQuery`（`-T cs_6_5` 以上）のシェーダがコンパイルできることを確かめる。使えなければ、`[rt]` のテストが理由付きの SKIP になることを `RunTests.bat` の結果で確かめ、利用者に報告する（SKIP は合格に数えない。決めたこと 7）。
 2. `BottomLevelAS`、`TopLevelAS` と構築のコマンドを作る。`AccelerationStructureTests` を先に書く（下の 1）。
 3. `ReferenceRaycaster` を作り、CPU だけのテスト（下の 2）を通す。
 4. `RaytracingInstanceData`、`RaytracingScene`、`RaytracingCommon.hlsli` を作る。
@@ -117,7 +117,7 @@ TEST_CASE("ray traced shadow mask and the cascaded shadow map differ by at most 
 
 ### 実装で確かめること
 
-- 開発機（Arm64。D-ENV-14、D-ENV-13）の GPU とドライバで、DXR Tier 1.1 と `RayQuery`（SM 6.5 以上）が使えるか。DXC の `-T cs_6_5` 以上でコンパイルできるか。
+- 開発機（Arm64。D-ENV-14、D-ENV-13）の GPU とドライバで、DXR Tier 1.1 と `RayQuery`（SM 6.5 以上）が使えるか。DXC の `-T cs_6_5` 以上でコンパイルできるか。使えないときの進め方は決めたこと 7。
 - TLAS を毎フレーム作り直す時間（`test_sponza` の 1080p で）。NFR-07 の予算に効くときは、変わったインスタンスだけを更新する形（`PERFORM_UPDATE`）に替える（`RaytracingScene` の中だけで替えられる）。
 - 受け入れ条件 1 の不一致が三角形の縁の画素に集まるか（GPU の交差判定の縁の扱いと、CPU の double の差）。集まるときは、その数を記録する（許容値は変えない）。
 - 受け入れ条件 2 の値が、CSM の Depth Bias と Normal Bias（FR-RND-04 の決めたこと 6）でどれだけ変わるか。
@@ -133,3 +133,7 @@ TEST_CASE("ray traced shadow mask and the cascaded shadow map differ by at most 
 4. 自己解決（D-PH-31）: インスタンスの表の 1 行は、C++ と HLSL で共有するヘッダ `RaytracingInstance.h` の `RaytracingInstanceData` に置き、`InstanceID()` で引く。項目を足すときは、このヘッダとサイズの `static_assert` だけを直す。理由: SCGI とパストレーサが同じ読み方を使え、CPU のテストでも同じ型を使える。
 5. 自己解決（D-PH-31）: 影のレイは、GBuffer の法線の方向へ始点をずらす（ずらす量は 暫定値 `kShadowRayNormalOffset = 0.01` m × カメラからの距離 / 10 m を下限 0.001 m で切ったもの）。`TMin` は 0、`TMax` は 1000 m。CPU の参照も同じ始点を使う。値は受け入れ条件 1 の不一致の値と一緒に記録し、最後の人の確認で決める。理由: 両方の比較が同じ始点を使うので、値を変えても受け入れ条件 1 の意味が変わらない。
 6. 自己解決（D-PH-31）: `test_rt_shadow` の値は、地面 20 m × 20 m の平面（内蔵の Plane）、1 m の箱（原点から x = −2 m）、半径 0.5 m の球（x = +2 m）、Directional Light は仰角 40°、方位 30°、カメラは高さ 6 m から原点を見下ろす固定のもの、解像度 512 × 512。理由: 2 つの影が平面の上で重ならずに画面に入り、配置の変更はシーンのファイルだけで済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+7. 開発機（Arm64。D-ENV-14、D-ENV-13）で DXR Tier 1.1 か `RayQuery` が使えないと分かったときは、止めずに手順を進めてコードを作り、`[rt]` のテストが理由（Tier の値、コンパイルのエラー）付きの `[SKIP]` になることを `RunTests.bat` の結果で確かめる。SKIP は合格に数えない（D-GI-13、40_検証 §3.5）ので、この要件と RT を使う要件（FR-GI-02〜06）の状態は「実装済み・未検証」にし、補足に理由を書いて、まとまりの表の補足と [99_人の確認](../99_人の確認.md) で利用者に報告する。CPU だけのテスト（`ReferenceRaycaster` など）は通す。理由: D-GI-13 の SKIP の扱いのまま進め、ドライバや GPU が替わったときは同じテストを回し直すだけで済む。

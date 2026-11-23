@@ -27,7 +27,7 @@
 | RenderPipeline | `RenderPipeline/ImGui/StatsOverlay.h/.cpp`（変える） | — | ビューごとに出すかを持つ。Scene View と Game View で同じものを使う（FR-SV-02） |
 | EditorLink | `Runtime/EditorLink/ViewHost.h/.cpp`（変える） | — | ビューの種類（Scene / Game）ごとにスワップチェーンを 1 つ持ち、同じフレームで両方描く（Q-VP-04）。Game View はメインカメラの `RenderView` で描き、ポストプロセスを通す。メインカメラが無いときは `NoCameraOverlay` を描く。ビューの種類と Stats と解像度の受け取り方は決めたこと 6 |
 | EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `GameViewState`（evt） | メインカメラの名前（無ければ空）を、変わったときだけ送る（Camera 欄に出す） |
-| Editor.Core | `GameView/GameViewViewModel.cs` | `SDEngine.Editor.Core.GameView.GameViewViewModel` | Camera 欄（`GameViewState` の名前。読み取りだけ。無いときは「なし」）、Aspect（Free Aspect、16:9、16:10、4:3）、Res（1920x1080、1280x720）、Stats の切り替え。パネルの大きさと DPI から物理ピクセルを出してランタイムに送る（`SceneViewViewModel` と同じ形）。選択は `%LOCALAPPDATA%\SDEngine\Editor\` のレイアウトの設定に残す（D-ENG-52 の (7)） |
+| Editor.Core | `GameView/GameViewViewModel.cs` | `SDEngine.Editor.Core.GameView.GameViewViewModel` | Camera 欄（`GameViewState` の名前。読み取りだけ。無いときは「なし」）、Aspect（Free Aspect、16:9、16:10、4:3）、Res（Panel、1920x1080、1280x720。既定は Panel。決めたこと 4）、Stats の切り替え。パネルの大きさと DPI から物理ピクセルを出してランタイムに送る（`SceneViewViewModel` と同じ形）。選択は `%LOCALAPPDATA%\SDEngine\Editor\` のレイアウトの設定に残す（D-ENG-52 の (7)） |
 | Editor | `GameView/GameViewPanel.xaml(.cs)` | `GameViewPanel` | S-12 のツールバー（ビューの外の WPF。Q-VP-05）と、ランタイムの絵を出す領域。`[EditorPanel]` で登録する（D-EDT-09。FR-EDT-11）。AutomationId は `GameView.Toolbar.Camera`、`.Aspect`、`.Res`、`.Stats` |
 | Editor | `SceneView/RuntimeViewHost.cs`（`SceneView/SceneViewHost.cs` から分ける） | `RuntimeViewHost : HwndHost` | 入れ物の子ウィンドウ（FR-SV-01 の `SceneViewHost` の中身）を Scene View と Game View で使い回す。`SceneViewHost` はこれの派生にする |
 | テスト | `Tests/Runtime.Tests/Scene/MainCameraTests.cpp` | — | メインカメラが 2 つ以上のときに最初のものを選ぶこと、Tag の無いカメラを選ばないこと、無効の Camera を選ばないこと、無いときに `nullopt` |
@@ -82,7 +82,8 @@ public void Toolbar_choices_follow_the_unity_defaults_and_the_camera_is_read_onl
 {
     var viewModel = new GameViewViewModel(new FakeRuntimeConnection());
     Assert.Equal(["Free Aspect", "16:9", "16:10", "4:3"], viewModel.AspectChoices);
-    Assert.Equal(["1920x1080", "1280x720"], viewModel.ResolutionChoices);
+    Assert.Equal(["Panel", "1920x1080", "1280x720"], viewModel.ResolutionChoices);   // 先頭は Panel（決めたこと 4）
+    Assert.Equal("Panel", viewModel.SelectedResolution);
     Assert.False(viewModel.IsCameraSelectable);
 }
 ```
@@ -116,7 +117,7 @@ public void Toolbar_choices_follow_the_unity_defaults_and_the_camera_is_read_onl
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. Aspect と Res の選択肢は Unity の Game View の既定に合わせ、Aspect は Free Aspect、16:9、16:10、4:3、Res は 1920x1080、1280x720 から始める。
+1. Aspect と Res の選択肢は Unity の Game View の既定に合わせ、Aspect は Free Aspect、16:9、16:10、4:3、Res は 1920x1080、1280x720 から始める（Res の先頭の Panel は決めたこと 4 で足した。決めたこと 7）。
 2. 画像テストは、エディタを通さず、ヘッドレス実行でメインカメラの出力を指定の解像度で撮る。メインカメラは Scene View のカメラと違う位置に置く。シーンは `test_pp_tonemapping`（FR-PP-01）。
 3. メインカメラが無いときは黒地に「メインカメラがありません」と出す。2 つ以上のときは Hierarchy の順で最初のものを使う。
 
@@ -125,3 +126,7 @@ public void Toolbar_choices_follow_the_unity_defaults_and_the_camera_is_read_onl
 4. 自己解決（D-PH-31）: Res の選択肢の先頭に「Panel」（パネルの大きさ。既定）を足す。Res が Panel のときは、Aspect の比でパネルに収まる最大の大きさで描き（Free Aspect はパネル全体）、余白は黒にする。Res を固定したときは、その解像度で描いてパネルに収まるよう縮めて出し（収まるときは等倍）、Aspect の欄は無効にする。選択肢は `GameViewAspect` と `GameViewResolution` の表の 1 か所に置き、`ComputeGameViewLayout()` だけがこの規則を持つ。理由: Unity の 1 つの欄の形に寄せるときも、選択肢を足すときも、表と 1 つの関数を変えるだけで済む。
 5. 自己解決（D-PH-31）: 受け入れ条件 1 のシーンは、`test_pp_tonemapping` を写して Tag の無いカメラ（Scene View のカメラの代わり）を足した `Tests/Scenes/test_game_view.scene` にし（画像ごとにシーンを分ける。FR-TOON-02 の決めたこと 4 と同じ）、作るときにテストシーンの一覧（FR-TST-04）と 40_検証 §3.8 に足す。解像度は、40_検証 の起動の引数の注にある `--resolution <幅>x<高さ>`（FR-DBG-03）を使い、マニフェストの項目の `args` に `["--resolution", "1920x1080"]` を書く（FR-ANIM-02 の決めたこと 3）。ヘッドレス実行は、いつも Game View と同じ経路（メインカメラの `RenderView`）で描く。理由: 新しい引数を足さず、既にある画像テストの形のまま Game View の経路を確かめられる。
 6. 自己解決（D-PH-31）: `ViewAttach` に `kind`（`scene` / `game`。省略は `scene`）を足し、`SetViewOptions` に `viewId` ごとの `showStats`、`aspect`、`resolution`（`panel` か `{width, height}`）を足す。メインカメラの名前（無いときは空）は、新しいイベント `GameViewState{viewId, mainCameraName}` で、メインカメラが替わったときに送る。足すメッセージは、作るときに [21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §3.4 の一覧に足す（仕様書を先に直す）。理由: 省略のときの値が今の動きと同じなので、Scene View の側を変えずに足せ、ビューの種類が増えても `kind` の値を足すだけで済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+7. Res の選択肢は、決めたこと 4 のとおり Panel、1920x1080、1280x720 の順にし、既定は Panel にする。`GameViewViewModelTests` の `ResolutionChoices` の期待値と `GameViewViewModel` の行を、この並びに直した（決めたこと 1 の 2 つだけの並びは、決めたこと 4 より前の書き方）。理由: 新しい方の決めたこと 4 と `GameViewLayoutTests` の `GameViewResolution::Panel` に合い、パネルの大きさで描く今の Scene View と同じ動きが既定になる。
