@@ -1,5 +1,5 @@
 {
-  "schemaHash": "d3682bc39f905104",
+  "schemaHash": "8ca1bf972bf4981c",
   "builtinAssets": {
     "assets": [
       {
@@ -78,6 +78,24 @@
           "ftype": "layerMask",
           "meta": {},
           "name": "volumeMask"
+        },
+        {
+          "default": 16.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "aperture"
+        },
+        {
+          "default": 0.00499999989,
+          "ftype": "float",
+          "meta": {},
+          "name": "shutterSpeed"
+        },
+        {
+          "default": 200.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "iso"
         }
       ],
       "formerNames": [],

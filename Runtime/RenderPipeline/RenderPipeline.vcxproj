@@ -73,6 +73,8 @@
     <ClCompile Include="Passes\DepthPrepass.cpp" />
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
+    <ClCompile Include="Passes\TonemapPass.cpp" />
+    <ClCompile Include="Exposure.cpp" />
     <ClInclude Include="DeferredRenderer.h" />
     <ClInclude Include="FrameConstants.h" />
     <ClInclude Include="GBuffer.h" />
@@ -84,6 +86,8 @@
     <ClInclude Include="Passes\DepthPrepass.h" />
     <ClInclude Include="Passes\GBufferPass.h" />
     <ClInclude Include="Passes\DeferredLightingPass.h" />
+    <ClInclude Include="Passes\TonemapPass.h" />
+    <ClInclude Include="Exposure.h" />
     <ClCompile Include="RenderScene.cpp" />
     <ClInclude Include="RenderScene.h" />
     <ClInclude Include="Camera.h" />

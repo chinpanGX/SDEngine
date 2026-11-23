@@ -39,13 +39,17 @@ public class BasicComponentsTests
 
         Assert.Equal(["Transform", "Camera"], inspector.ComponentHeaders());
         // 見出し（Clipping Planes）の行も並びに含める
-        Assert.Equal(["Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask"],
+        Assert.Equal(["Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask",
+                      "Aperture", "Shutter Speed", "Iso"],
                      inspector.RowLabels("Camera"));
         Assert.True(inspector.Exists("Inspector.Camera.projection"));
         Assert.True(inspector.Exists("Inspector.Camera.fieldOfView"));
         Assert.True(inspector.Exists("Inspector.Camera.nearClipPlane"));
         Assert.True(inspector.Exists("Inspector.Camera.farClipPlane"));
         Assert.True(inspector.Exists("Inspector.Camera.volumeMask"));
+        Assert.True(inspector.Exists("Inspector.Camera.aperture"));
+        Assert.True(inspector.Exists("Inspector.Camera.shutterSpeed"));
+        Assert.True(inspector.Exists("Inspector.Camera.iso"));
         app.CloseNormally();
     }
 

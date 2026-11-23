@@ -56,28 +56,4 @@ namespace SDEngine::RenderPipeline
                 commands.Draw(3);
             });
     }
-
-    void AddTemporaryOutputCopyPass(RenderGraph::RenderGraph& graph, RenderGraph::TextureHandle output,
-                                    const DeferredPassData& data)
-    {
-        const DeferredPassData* pass_data = &data;
-        const RenderGraph::TextureHandle scene_color = data.scene_color;
-        graph.AddPass(
-            "Temporary Output",
-            [scene_color, output](RenderGraph::RenderGraphBuilder& builder) {
-                builder.Read(scene_color);
-                builder.Write(output);
-            },
-            [scene_color, output, pass_data](RenderGraph::RenderGraphContext& context) {
-                const DeferredPassData& d = *pass_data;
-                Rhi::CommandList& commands = context.GetCommandList();
-                commands.SetDescriptorHeaps(*d.heap);
-                commands.SetPipeline(*d.root, *d.output_copy, context.GetTexture(output));
-                commands.SetViewportAndScissor(d.width, d.height);
-                const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
-                    context.GetSrvIndex(scene_color), d.encode_srgb ? 1u : 0u};
-                commands.SetRootConstants(std::span<const uint32_t>(values));
-                commands.Draw(3);
-            });
-    }
 }

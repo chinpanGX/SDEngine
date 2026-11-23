@@ -100,4 +100,22 @@ namespace SDEngine::RenderHardwareInterface
         }
         return pipeline;
     }
+
+    ComputePipelineState::~ComputePipelineState() = default;
+
+    Result<std::unique_ptr<ComputePipelineState>> ComputePipelineState::Create(Device& device,
+                                                                               const RootSignature& root,
+                                                                               const ShaderBinary& compute)
+    {
+        D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
+        desc.pRootSignature = root.Get();
+        desc.CS = {compute.bytes.data(), compute.bytes.size()};
+        std::unique_ptr<ComputePipelineState> pipeline(new ComputePipelineState());
+        const HRESULT hr = device.GetD3D12Device()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&pipeline->handle));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        return pipeline;
+    }
 }

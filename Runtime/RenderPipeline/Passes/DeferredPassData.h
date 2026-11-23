@@ -37,15 +37,17 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> prepass[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gbuffer[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lighting;
-        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> output_copy;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> tonemap;
 
         std::vector<DeferredDrawItem> draws;
         RenderHardwareInterface::DescriptorIndex ring_index = 0;
         uint32_t frame_offset = 0;
         uint32_t width = 0;
         uint32_t height = 0;
-        // 出力が sRGB の形式でないとき、仮の出力のパスが sRGB の符号化をする。
+        // 出力が sRGB の形式でないとき、Tonemap のパスが sRGB の符号化をする。
         bool encode_srgb = false;
+        // Tonemap のパスが Scene Color に掛ける露出係数（Render ごとにカメラの絞り・シャッター速度・ISO から求める）。
+        float exposure = 1.0f;
 
         // GBuffer のパスの setup が作り、Deferred Lighting のパスが読む。
         GBufferTargets targets;

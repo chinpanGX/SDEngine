@@ -30,6 +30,8 @@ namespace SDEngine::RenderHardwareInterface
         BufferHeap heap = BufferHeap::Default;
         // 0 ならバイトアドレスバッファ。0 でなければ、その大きさの要素を持つ構造化バッファ。
         uint32_t stride = 0;
+        // true なら UAV を作れる（Default のバッファだけ。コンピュートが書く）。
+        bool allow_unordered_access = false;
     };
 
     // MemoryAllocator で確保するバッファ。SRV を作ると、HLSL からは ResourceDescriptorHeap[番号] で読める。
@@ -47,6 +49,12 @@ namespace SDEngine::RenderHardwareInterface
         // CreateSrv を呼んだあとだけ呼べる。
         [[nodiscard]] DescriptorIndex GetSrvIndex() const noexcept;
 
+        // UAV を作り、heap から番号を 1 つ割り当てる。BufferDesc::allow_unordered_access が true のときだけ。
+        // HLSL からは ResourceDescriptorHeap[番号] で RWStructuredBuffer や RWByteAddressBuffer として使える。
+        [[nodiscard]] Result<void> CreateUav(DescriptorHeap& heap);
+        // CreateUav を呼んだあとだけ呼べる。
+        [[nodiscard]] DescriptorIndex GetUavIndex() const noexcept;
+
         // アップロード用のバッファだけ。CPU が書く先を返す。
         [[nodiscard]] std::span<std::byte> Map() const noexcept;
 
@@ -61,6 +69,8 @@ namespace SDEngine::RenderHardwareInterface
         BufferDesc desc;
         std::byte* mapped = nullptr;
         DescriptorIndex srv_index = 0;
+        DescriptorIndex uav_index = 0;
         bool has_srv = false;
+        bool has_uav = false;
     };
 }

@@ -7,6 +7,7 @@
 
 #include "Core/Guid.h"
 #include "Core/Math.h"
+#include "Core/PhysicalCamera.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
@@ -75,6 +76,10 @@ namespace SDEngine::RenderPipeline
         std::optional<Camera> previous_camera;
         // この Camera に効く Volume の Layer（13_Volume §3.2）。
         uint32_t volume_mask = 0xFFFFFFFFu;
+        // 物理カメラの値（FR-RND-02。露出を決める）。Scene::Camera から RenderExtractSystem が写す。
+        float aperture = DEFAULT_CAMERA_APERTURE;
+        float shutter_speed = DEFAULT_CAMERA_SHUTTER_SPEED;
+        float iso = DEFAULT_CAMERA_ISO;
     };
 
     // Rendering Debugger の Volume パネル（FR-DBG-06）の Camera の候補 1 つ分。ECS のカメラのほか、Scene View

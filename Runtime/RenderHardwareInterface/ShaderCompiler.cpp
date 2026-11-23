@@ -116,8 +116,10 @@ namespace SDEngine::RenderHardwareInterface
         if (FAILED(hr))
             return std::unexpected(ShaderError{"DXC の初期化に失敗しました", hr});
         const auto entry = SDEngine::ToWide(entry_point);
-        std::vector<const wchar_t*> arguments = {L"-E", entry.c_str(), L"-T",
-                                                 stage == ShaderStage::Vertex ? L"vs_6_6" : L"ps_6_6"};
+        const wchar_t* const target = stage == ShaderStage::Vertex  ? L"vs_6_6"
+                                      : stage == ShaderStage::Pixel ? L"ps_6_6"
+                                                                    : L"cs_6_6";
+        std::vector<const wchar_t*> arguments = {L"-E", entry.c_str(), L"-T", target};
         // ファイル名を引数に渡すと、DXC のエラーの文が「ファイル名:行:列」の形になる。
         const std::wstring source_name = source_path.empty() ? std::wstring() : source_path.wstring();
         const std::wstring include_directory =

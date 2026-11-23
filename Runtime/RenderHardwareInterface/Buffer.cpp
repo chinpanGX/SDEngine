@@ -27,6 +27,11 @@ namespace SDEngine::RenderHardwareInterface
         resource_desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
 
         const bool is_upload = desc.heap == BufferHeap::Upload;
+        Check(!desc.allow_unordered_access || !is_upload, "アップロード用のバッファは UAV にできない");
+        if (desc.allow_unordered_access)
+        {
+            resource_desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        }
         // アップロード用のヒープは GENERIC_READ でしか作れない。
         auto allocation = device.GetMemoryAllocator().CreateResource(
             resource_desc, is_upload ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_DEFAULT,
@@ -86,6 +91,47 @@ namespace SDEngine::RenderHardwareInterface
         this->srv_index = *index;
         this->has_srv = true;
         return {};
+    }
+
+    Result<void> Buffer::CreateUav(DescriptorHeap& heap)
+    {
+        Check(this->desc.allow_unordered_access, "allow_unordered_access でないバッファに UAV を作った");
+        Check(!this->has_uav, "UAV を 2 回作った");
+        const auto index = heap.AllocateResourceIndex();
+        if (!index)
+        {
+            return std::unexpected(index.error());
+        }
+
+        D3D12_UNORDERED_ACCESS_VIEW_DESC uav = {};
+        uav.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+        if (this->desc.stride == 0)
+        {
+            uav.Format = DXGI_FORMAT_R32_TYPELESS;
+            uav.Buffer.NumElements = static_cast<UINT>(this->desc.size_bytes / 4);
+            uav.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_RAW;
+        }
+        else
+        {
+            uav.Format = DXGI_FORMAT_UNKNOWN;
+            uav.Buffer.NumElements = static_cast<UINT>(this->desc.size_bytes / this->desc.stride);
+            uav.Buffer.StructureByteStride = this->desc.stride;
+        }
+
+        Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
+        Check(SUCCEEDED(this->allocation.GetResource()->GetDevice(IID_PPV_ARGS(&d3d12_device))),
+              "GetDevice に失敗した");
+        d3d12_device->CreateUnorderedAccessView(this->allocation.GetResource(), nullptr, &uav,
+                                                heap.GetResourceCpuHandle(*index));
+        this->uav_index = *index;
+        this->has_uav = true;
+        return {};
+    }
+
+    DescriptorIndex Buffer::GetUavIndex() const noexcept
+    {
+        Check(this->has_uav, "UAV を作る前に番号を求めた");
+        return this->uav_index;
     }
 
     DescriptorIndex Buffer::GetSrvIndex() const noexcept

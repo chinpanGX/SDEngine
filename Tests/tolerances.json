@@ -64,5 +64,17 @@
     "unit": "px",
     "description": "既知の速さで動かした物体の、中央の画素のモーションベクトルと、式の値の差（画素の単位に直した値）",
     "source": "40_検証 §3.7、FR-RND-01"
+  },
+  "pbr_neutral": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "PBR Neutral のシェーダの出力と、Khronos のサンプルの式を CPU に写した参照との最大誤差（8 ビットに丸める前の float の差を 1/255 の単位で測る）",
+    "source": "D-TST-04、D-PP-08、40_検証 §3.7、FR-RND-02"
+  },
+  "exposure_ev100_gpu_cpu": {
+    "value": 1e-5,
+    "unit": "ratio",
+    "description": "EV100 から求めた露出係数の、CPU の式と GPU から読み戻した値の相対誤差（float の同じ式なので絞れる）",
+    "source": "40_検証 §3.7、FR-RND-02"
   }
 }

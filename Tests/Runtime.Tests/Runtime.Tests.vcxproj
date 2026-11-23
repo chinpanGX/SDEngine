@@ -64,6 +64,7 @@
     <ClCompile Include="Common\TestFiles.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
+    <ClCompile Include="Common\GpuTestContext.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
     <ClCompile Include="Common\TolerancesHashTests.cpp" />
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
@@ -101,6 +102,9 @@
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
+    <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
@@ -249,7 +253,9 @@
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
+    <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\Tolerances.h" />
+    <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

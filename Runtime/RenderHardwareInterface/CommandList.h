@@ -18,6 +18,7 @@ namespace SDEngine::RenderHardwareInterface
     class DescriptorHeap;
     class RootSignature;
     class GraphicsPipelineState;
+    class ComputePipelineState;
     class Device;
     class Buffer;
     class Texture;
@@ -83,6 +84,15 @@ namespace SDEngine::RenderHardwareInterface
         // シザー矩形だけを変える（ビューポートはそのまま）。左上が (left, top)、右下は含まない。
         void SetScissor(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom);
         void Draw(uint32_t vertex_count);
+        // コンピュートの PSO とルートシグネチャを結びつける。SetDescriptorHeaps のあとに呼ぶ。
+        void SetComputePipeline(const RootSignature& root, const ComputePipelineState& pipeline);
+        // SetRootConstants と同じ 24 個の定数を、コンピュートのルートに渡す。
+        void SetComputeRootConstants(std::span<const uint32_t> values);
+        void Dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z);
+        // buffer の先頭から readback（ReadbackBuffer::CreateForBuffer で作ったもの）の大きさだけ写す。
+        // buffer は allow_unordered_access で作ったもので、コンピュートが書いたあとに呼ぶ（UAV の状態から
+        // コピー元の状態へ遷移させ、また UAV に戻す。作ったまま（COMMON）から UAV へ暗黙に昇格した状態として扱う）。
+        void CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
         // texture の (x, y) から readback の大きさの領域だけを写す（readback は ReadbackBuffer::Create(device, 幅,
         // 高さ, 形式) で作ったもの。形式は texture と同じ）。領域は texture の中に収める。

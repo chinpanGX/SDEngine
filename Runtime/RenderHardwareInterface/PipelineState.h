@@ -75,4 +75,25 @@ namespace SDEngine::RenderHardwareInterface
         GraphicsPipelineState() = default;
         Microsoft::WRL::ComPtr<ID3D12PipelineState> handle;
     };
+
+    // コンピュートの PSO。ルートシグネチャは、グラフィックスと同じグローバル bindless のもの（D-ENG-03）。
+    // PipelineCache には、まだ載せない（Graphics 専用の設計のため。FR-RND-03 で広げる）。
+    class ComputePipelineState
+    {
+      public:
+        [[nodiscard]] static Result<std::unique_ptr<ComputePipelineState>> Create(Device& device,
+                                                                                  const RootSignature& root,
+                                                                                  const ShaderBinary& compute);
+        ~ComputePipelineState();
+        ComputePipelineState(const ComputePipelineState&) = delete;
+        ComputePipelineState& operator=(const ComputePipelineState&) = delete;
+        [[nodiscard]] ID3D12PipelineState* Get() const noexcept
+        {
+            return this->handle.Get();
+        }
+
+      private:
+        ComputePipelineState() = default;
+        Microsoft::WRL::ComPtr<ID3D12PipelineState> handle;
+    };
 }

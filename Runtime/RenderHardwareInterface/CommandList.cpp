@@ -299,6 +299,42 @@ namespace SDEngine::RenderHardwareInterface
         this->list->DrawInstanced(vertex_count, 1, 0, 0);
     }
 
+    void CommandList::SetComputePipeline(const RootSignature& root, const ComputePipelineState& pipeline)
+    {
+        this->list->SetComputeRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+    }
+
+    void CommandList::SetComputeRootConstants(std::span<const uint32_t> values)
+    {
+        Check(values.size() == RootSignature::CONSTANT_COUNT, "ルート定数の数がルートシグネチャと違う");
+        this->list->SetComputeRoot32BitConstants(0, static_cast<UINT>(values.size()), values.data(), 0);
+    }
+
+    void CommandList::Dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z)
+    {
+        this->list->Dispatch(group_count_x, group_count_y, group_count_z);
+    }
+
+    void CommandList::CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback)
+    {
+        Check(buffer.GetDesc().allow_unordered_access, "UAV にできないバッファを読み戻した");
+        Check(readback.GetBufferSize() > 0 && readback.GetBufferSize() <= buffer.GetSize(),
+              "読み戻しのバッファがバッファより大きい");
+        D3D12_RESOURCE_BARRIER barrier = {};
+        barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        barrier.Transition.pResource = buffer.GetResource();
+        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
+        this->list->ResourceBarrier(1, &barrier);
+        this->list->CopyBufferRegion(readback.GetResource(), 0, buffer.GetResource(), 0, readback.GetBufferSize());
+        // 次の使い方のために UAV へ戻す。
+        barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE;
+        barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        this->list->ResourceBarrier(1, &barrier);
+    }
+
     void CommandList::CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback)
     {
         Check(texture.GetWidth() == readback.GetWidth() && texture.GetHeight() == readback.GetHeight(),

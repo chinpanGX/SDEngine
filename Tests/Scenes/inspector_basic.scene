@@ -61,6 +61,9 @@ Camera:
   m_NearClipPlane: 0.3
   m_FarClipPlane: 1000
   m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
 --- !u!1 &-6799976246779207421
 GameObject:
   serializedVersion: 1

@@ -7,6 +7,7 @@
 
 #include "Core/Assert.h"
 #include "Core/Log.h"
+#include "Core/PhysicalCamera.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
@@ -16,11 +17,13 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
+#include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
 #include "RenderPipeline/Passes/DepthPrepass.h"
 #include "RenderPipeline/Passes/GBufferPass.h"
+#include "RenderPipeline/Passes/TonemapPass.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -85,8 +88,8 @@ namespace SDEngine::RenderPipeline
         const auto prepass = CompilePair(compiler, *directory, "DepthPrepass.hlsl");
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
-        const auto output_copy = CompilePair(compiler, *directory, "TemporaryOutputCopy.hlsl");
-        if (!prepass || !gbuffer || !lighting || !output_copy)
+        const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
+        if (!prepass || !gbuffer || !lighting || !tonemap)
         {
             return std::unexpected(E_FAIL);
         }
@@ -142,15 +145,14 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(lighting_pso.error());
         }
         data.lighting = std::move(*lighting_pso);
-        auto copy_pso =
-            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, output_copy->vertex, output_copy->pixel,
-                                                      output_format, fullscreen_options),
-                   "仮の出力の PSO を作れない");
-        if (!copy_pso)
+        auto tonemap_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, tonemap->vertex,
+                                                                     tonemap->pixel, output_format, fullscreen_options),
+                                  "Tonemap の PSO を作れない");
+        if (!tonemap_pso)
         {
-            return std::unexpected(copy_pso.error());
+            return std::unexpected(tonemap_pso.error());
         }
-        data.output_copy = std::move(*copy_pso);
+        data.tonemap = std::move(*tonemap_pso);
 
         const auto ring_srv = Report(frames.GetUploadRing().GetOrCreateSrv(heap), "リングの SRV を作れない");
         if (!ring_srv)
@@ -304,6 +306,12 @@ namespace SDEngine::RenderPipeline
         d.targets = {};
         d.width = view.width;
         d.height = view.height;
+        // カメラが無い（Scene View など）ときは、既定の物理カメラの値で露出を決める。
+        d.exposure = scene.camera
+                         ? ComputeExposureFromEv100(
+                               ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso))
+                         : ComputeExposureFromEv100(
+                               ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
         this->PrepareDraws(scene, view, models, materials);
 
         const RenderGraph::TextureHandle depth =
@@ -321,7 +329,7 @@ namespace SDEngine::RenderPipeline
         }
         AddGBufferPass(graph, depth, d);
         AddDeferredLightingPass(graph, d);
-        AddTemporaryOutputCopyPass(graph, output, d);
+        AddTonemapPass(graph, output, d);
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept

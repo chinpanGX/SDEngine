@@ -236,7 +236,10 @@ public class BasicComponentsEditTests
 
         Assert.Equal(["Type", "Color", "Intensity", "Shadow Type"], light.Rows.Select(row => row.Label));
         Assert.Equal(
-            ["Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask"],
+            [
+                "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask",
+                "Aperture", "Shutter Speed", "Iso",
+            ],
             camera.Rows.Select(row => row.Label));
         Assert.True(light.HasEnabledToggle);
         Assert.True(camera.HasEnabledToggle);
