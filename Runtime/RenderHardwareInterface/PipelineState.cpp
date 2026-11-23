@@ -61,6 +61,10 @@ namespace SDEngine::RenderHardwareInterface
             blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
         }
         desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
+        if (options.fill_mode == FillMode::Wireframe)
+        {
+            desc.RasterizerState.FillMode = D3D12_FILL_MODE_WIREFRAME;
+        }
         if (options.double_sided)
         {
             desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;

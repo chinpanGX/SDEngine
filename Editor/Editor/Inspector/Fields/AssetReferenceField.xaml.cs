@@ -44,4 +44,9 @@ public partial class AssetReferenceField : UserControl
             AssetPickerWindow.Open(viewModel.CreatePicker());
         }
     }
+
+    private void OnOpenClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.Open();
+    }
 }

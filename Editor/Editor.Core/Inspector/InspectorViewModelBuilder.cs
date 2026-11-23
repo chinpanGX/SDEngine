@@ -304,6 +304,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>アセット参照の欄が名前と選択リストを引く窓口。履歴につないでいない、またはプロジェクトが無いときは null。</summary>
     internal AssetReferenceCatalog? Assets => _context?.Assets ?? _assets;
 
+    /// <summary>アセット参照の欄から、アセットを Inspector で開く窓口（FR-INS-08）。無いときは null。</summary>
+    internal Action<string>? OpenAsset => _context?.OpenAsset;
+
     /// <summary>エンティティ参照の欄が、参照先の名前と選択リストを引くシーン。履歴につないでいないときは null。</summary>
     internal SceneDocument? Scene => _context?.Scene;
 

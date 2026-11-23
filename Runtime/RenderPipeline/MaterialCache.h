@@ -4,10 +4,14 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <unordered_map>
+
+#include <nlohmann/json_fwd.hpp>
 
 #include "Asset/AssetGuid.h"
 #include "Asset/AssetRegistry.h"
+#include "Asset/LitMaterialDesc.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "RenderPipeline/LitMaterial.h"
@@ -40,11 +44,26 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] uint32_t GetWhiteTextureIndex();
 
         // 引いた結果とテクスチャをすべて捨てる（テクスチャは Release に渡す）。ファイルを読み直したいとき。
+        // DocSet、DocPatch で受けた、保存していない編集も捨てる。
         void Clear();
+
+        // DocSet（21_通信と同期）: ファイルと同じ YAML で、その GUID の Material の内容を置き換え、GPU 側を作り直す
+        // （次の Find で作る）。読めなかったときは false で、何も変えない。
+        [[nodiscard]] bool SetDocument(const Asset::AssetGuid& guid, std::string_view yaml);
+
+        // DocPatch: その GUID の Material の値 1 つを書き換え、GPU 側を作り直す。まだ読んでいなければ、ファイルを読んで
+        // から書く。経路と値の形は Asset::ApplyMaterialPatch。書けなかったときは false で、何も変えない。
+        [[nodiscard]] bool PatchDocument(const Asset::AssetGuid& guid, std::string_view path,
+                                         const nlohmann::json& value);
 
       private:
         MaterialCache(TextureUploader& uploader, const Asset::AssetRegistry& registry,
                       std::filesystem::path project_root);
+
+        // 編集（DocSet、DocPatch）が入っていればそれ、無ければファイルから読んだ内容。引けなかったときは nullopt。
+        [[nodiscard]] std::optional<Asset::LitMaterialDesc> ResolveDesc(const Asset::AssetGuid& guid);
+        // 内容から、描画で使う形を作る（テクスチャは引いて載せる）。
+        [[nodiscard]] LitMaterialGpu BuildGpu(const Asset::LitMaterialDesc& desc);
 
         // 欄のテクスチャを引く。空の参照は白。読めなかったときも白（警告は 1 回）。
         [[nodiscard]] uint32_t LoadTexture(const AssetRef& reference, bool srgb);
@@ -55,5 +74,7 @@ namespace SDEngine::RenderPipeline
         GpuTexture white;
         std::unordered_map<Asset::AssetGuid, std::optional<LitMaterialGpu>, Asset::AssetGuidHash> materials;
         std::unordered_map<Asset::AssetGuid, GpuTexture, Asset::AssetGuidHash> textures;
+        // エディタから受けた、保存していない編集の内容（DocSet、DocPatch）。ファイルより先に使う。
+        std::unordered_map<Asset::AssetGuid, Asset::LitMaterialDesc, Asset::AssetGuidHash> edits;
     };
 }

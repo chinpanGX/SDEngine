@@ -135,4 +135,70 @@ public sealed class SceneViewToolbarViewModelTests
         Assert.Equal(2, channel.Sent<SetViewOptions>().Count);
         Assert.Equal(10f, channel.LastSent<SetViewOptions>().CameraSpeed);
     }
+
+    // FR-SV-08: 描画モードとデバッグ表示。
+
+    [Fact]
+    public void SelectingADebugViewSendsOneMessageWithAllTheValues()
+    {
+        var (channel, view) = Build();
+        view.Toolbar.CameraSpeed = 3;
+        channel.Clear();
+
+        view.Toolbar.SelectedDebugViewMode = DebugViewMode.Albedo;
+
+        var sent = Assert.Single(channel.Sent<SetViewOptions>());
+        Assert.Equal(DebugViewMode.Albedo, sent.RenderMode.DebugViewMode);
+        Assert.Equal(DrawMode.Shaded, sent.RenderMode.DrawMode);
+        // いつも今の値をすべて載せる。
+        Assert.Equal(3f, sent.CameraSpeed);
+    }
+
+    [Fact]
+    public void SelectingADrawModeSendsOneMessageAndKeepsTheDebugView()
+    {
+        var (channel, view) = Build();
+        view.Toolbar.SelectedDebugViewMode = DebugViewMode.Normal;
+        channel.Clear();
+
+        view.Toolbar.SelectedDrawMode = DrawMode.Wireframe;
+
+        var sent = Assert.Single(channel.Sent<SetViewOptions>());
+        Assert.Equal(DrawMode.Wireframe, sent.RenderMode.DrawMode);
+        Assert.Equal(DebugViewMode.Normal, sent.RenderMode.DebugViewMode);
+    }
+
+    [Fact]
+    public void AValueFromTheRuntimeUpdatesTheSelectionWithoutEcho()
+    {
+        var (channel, view) = Build();
+        var changed = new List<string?>();
+        view.Toolbar.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        channel.RaiseMessage(Envelope.Create(
+            EnvelopeKind.Event,
+            RenderModeChanged.MessageType,
+            new RenderModeChanged
+            {
+                ViewId = SceneViewViewModel.SceneViewId,
+                RenderMode = new RenderMode { DrawMode = DrawMode.ShadedWireframe, DebugViewMode = DebugViewMode.Normal },
+            }));
+
+        Assert.Equal(DebugViewMode.Normal, view.Toolbar.SelectedDebugViewMode);
+        Assert.Equal(DrawMode.ShadedWireframe, view.Toolbar.SelectedDrawMode);
+        Assert.Contains(nameof(SceneViewToolbarViewModel.SelectedDebugViewMode), changed);
+        Assert.Empty(channel.Sent<SetViewOptions>());
+    }
+
+    [Fact]
+    public void TheRenderModeIsSentAgainWhenTheRuntimeReconnects()
+    {
+        var (channel, view) = Build();
+        view.Toolbar.SelectedDebugViewMode = DebugViewMode.Albedo;
+        channel.Clear();
+
+        channel.RaiseConnected();
+
+        Assert.Equal(DebugViewMode.Albedo, channel.LastSent<SetViewOptions>().RenderMode.DebugViewMode);
+    }
 }

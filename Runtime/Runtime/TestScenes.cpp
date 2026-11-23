@@ -836,10 +836,12 @@ namespace SDEngine
                             context.GetCommandList().ClearRenderTarget(context.GetTexture(output), DEFAULT_CLEAR_COLOR);
                         });
                     // D-RND-01 のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
-                    deferred_pointer->Render(
-                        graph, *scene_pointer,
-                        RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer),
-                        library.GetGpuModels(), *material_pointer, output);
+                    RenderPipeline::RenderView render_view =
+                        RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
+                    render_view.draw_mode = request.draw_mode;
+                    render_view.debug_view_mode = request.debug_view_mode;
+                    deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
+                                             *material_pointer, output);
                     if (overlay)
                     {
                         // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
@@ -1005,6 +1007,18 @@ namespace SDEngine
                 {.scene_file = "test_primitives.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
         }
 
+        // 描画モードとデバッグ表示の画像テスト（FR-SV-08）。既知の基底色の平面、箱、球を固定のカメラで描く。
+        // モードは --draw-mode、--debug-view で選ぶ（画像の名前は test_debug_view_<モード名>）。
+        Result<TestSceneImage> RenderDebugView(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_debug_view.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
         // ホワイトファーネステスト（FR-RND-01。40_検証 §3.8）。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
         // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は IBL のスタブ。白、L = 1）。
         Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
@@ -1048,11 +1062,12 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 11> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 12> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
                                                             {"test_furnace", &RenderFurnace},
+                                                            {"test_debug_view", &RenderDebugView},
                                                             {"test_overlay", &RenderOverlayScene},
                                                             {"test_volume_gizmo", &RenderVolumeGizmoScene},
                                                             {"test_placement", &RenderPlacementScene},

@@ -3,6 +3,7 @@
 #include "RenderPipeline/MaterialCache.h"
 
 #include <format>
+#include <nlohmann/json.hpp>
 #include <string>
 
 #include "Asset/MaterialLoader.h"
@@ -77,6 +78,7 @@ namespace SDEngine::RenderPipeline
         }
         this->textures.clear();
         this->materials.clear();
+        this->edits.clear();
     }
 
     uint32_t MaterialCache::LoadTexture(const AssetRef& reference, bool srgb)
@@ -118,6 +120,74 @@ namespace SDEngine::RenderPipeline
         return slot.GetSrvIndex();
     }
 
+    std::optional<Asset::LitMaterialDesc> MaterialCache::ResolveDesc(const Asset::AssetGuid& guid)
+    {
+        if (const auto edited = this->edits.find(guid); edited != this->edits.end())
+        {
+            return edited->second;
+        }
+        const auto path = this->registry.FindPath(guid);
+        if (!path)
+        {
+            LogWarning(LOG_CATEGORY,
+                       std::format("GUID {} のマテリアルが GUID の表に無い（描かない）", guid.ToString()));
+            return std::nullopt;
+        }
+        const auto desc = Asset::LoadMaterialFile(std::filesystem::path(
+            std::u8string(reinterpret_cast<const char8_t*>(FullPathUtf8(this->project_root, *path).c_str()))));
+        if (!desc)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} を読めない: {}（描かない）", *path, desc.error().message));
+            return std::nullopt;
+        }
+        return *desc;
+    }
+
+    LitMaterialGpu MaterialCache::BuildGpu(const Asset::LitMaterialDesc& desc)
+    {
+        LitMaterialGpu material;
+        material.base_color = desc.base_color;
+        material.emission_color = desc.emission_color;
+        material.metallic = desc.metallic;
+        material.smoothness = desc.smoothness;
+        material.occlusion_strength = desc.occlusion_strength;
+        material.alpha_cutoff = desc.alpha_clip ? desc.alpha_cutoff : 0.0f;
+        material.base_texture = this->LoadTexture(desc.base_map, true);
+        material.metallic_gloss_texture = this->LoadTexture(desc.metallic_gloss_map, false);
+        material.occlusion_texture = this->LoadTexture(desc.occlusion_map, false);
+        material.emission_texture = this->LoadTexture(desc.emission_map, true);
+        material.has_metallic_gloss_map = desc.metallic_gloss_map.guid != Guid{};
+        material.double_sided = desc.double_sided;
+        material.transparent = desc.surface_type == Asset::SurfaceType::Transparent;
+        return material;
+    }
+
+    bool MaterialCache::SetDocument(const Asset::AssetGuid& guid, std::string_view yaml)
+    {
+        const auto desc = Asset::LoadMaterial(yaml);
+        if (!desc)
+        {
+            LogWarning(LOG_CATEGORY, std::format("DocSet の Material を読めない: {}", desc.error().message));
+            return false;
+        }
+        this->edits[guid] = *desc;
+        // 作り直す（次の Find で作る）。テクスチャは残す（同じものを使うことが多い）。
+        this->materials.erase(guid);
+        return true;
+    }
+
+    bool MaterialCache::PatchDocument(const Asset::AssetGuid& guid, std::string_view path, const nlohmann::json& value)
+    {
+        auto desc = this->ResolveDesc(guid);
+        if (!desc || !Asset::ApplyMaterialPatch(*desc, path, value))
+        {
+            return false;
+        }
+        this->edits[guid] = *desc;
+        this->materials.erase(guid);
+        return true;
+    }
+
     const LitMaterialGpu* MaterialCache::Find(const AssetRef& reference)
     {
         if (reference.guid == Guid{})
@@ -131,36 +201,13 @@ namespace SDEngine::RenderPipeline
         }
         // 読めなかったことも覚える（警告は最初の 1 回だけ）。
         this->materials[guid] = std::nullopt;
-        const auto path = this->registry.FindPath(guid);
-        if (!path)
-        {
-            LogWarning(LOG_CATEGORY,
-                       std::format("GUID {} のマテリアルが GUID の表に無い（描かない）", guid.ToString()));
-            return nullptr;
-        }
-        const auto desc = Asset::LoadMaterialFile(std::filesystem::path(
-            std::u8string(reinterpret_cast<const char8_t*>(FullPathUtf8(this->project_root, *path).c_str()))));
+        const auto desc = this->ResolveDesc(guid);
         if (!desc)
         {
-            LogWarning(LOG_CATEGORY, std::format("{} を読めない: {}（描かない）", *path, desc.error().message));
             return nullptr;
         }
-        LitMaterialGpu material;
-        material.base_color = desc->base_color;
-        material.emission_color = desc->emission_color;
-        material.metallic = desc->metallic;
-        material.smoothness = desc->smoothness;
-        material.occlusion_strength = desc->occlusion_strength;
-        material.alpha_cutoff = desc->alpha_clip ? desc->alpha_cutoff : 0.0f;
-        material.base_texture = this->LoadTexture(desc->base_map, true);
-        material.metallic_gloss_texture = this->LoadTexture(desc->metallic_gloss_map, false);
-        material.occlusion_texture = this->LoadTexture(desc->occlusion_map, false);
-        material.emission_texture = this->LoadTexture(desc->emission_map, true);
-        material.has_metallic_gloss_map = desc->metallic_gloss_map.guid != Guid{};
-        material.double_sided = desc->double_sided;
-        material.transparent = desc->surface_type == Asset::SurfaceType::Transparent;
         auto& stored = this->materials[guid];
-        stored = material;
+        stored = this->BuildGpu(*desc);
         return &*stored;
     }
 }

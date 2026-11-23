@@ -62,6 +62,8 @@ namespace SDEngine::RenderPipeline
         // をまだ呼んでいないときは、is_valid が false。
         [[nodiscard]] LightingStats CollectLightingStats();
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
+        // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
 
       private:
         DeferredRenderer(RenderHardwareInterface::DescriptorHeap& heap,

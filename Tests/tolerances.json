@@ -77,6 +77,18 @@
     "description": "EV100 から求めた露出係数の、CPU の式と GPU から読み戻した値の相対誤差（float の同じ式なので絞れる）",
     "source": "40_検証 §3.7、FR-RND-02"
   },
+  "debug_view_albedo": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "Albedo のデバッグ表示と、GBuffer0（R8G8B8A8_SRGB）に書いて読んだ基底色（線形）との各チャンネルの差",
+    "source": "FR-SV-08、40_検証 §3.7"
+  },
+  "debug_view_normal": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "Normal のデバッグ表示と、法線の符号化値（n * 0.5 + 0.5）との各チャンネルの差",
+    "source": "FR-SV-08、40_検証 §3.7"
+  },
   "variant_frame_time_ratio": {
     "value": 1.05,
     "unit": "ratio",

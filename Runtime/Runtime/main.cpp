@@ -90,6 +90,7 @@
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "Asset/MaterialLoader.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
@@ -553,6 +554,8 @@ namespace
         SDEngine::TestSceneRequest request{.frame_count = frame_count};
         request.scene_file = options.scene_file;
         request.editor_overlay = options.editor_overlay;
+        request.draw_mode = options.draw_mode;
+        request.debug_view_mode = options.debug_view_mode;
         request.selection = options.overlay_selection;
         request.asset_roots = options.asset_roots;
         if (options.resolution)
@@ -1397,6 +1400,79 @@ namespace
         // 参照を引けない）は作らない。RenderExtractSystem
         // は毎フレーム動くので、メッシュとカメラが取り出されたフレームだけ描く。
         std::optional<SceneView> scene_view;
+        // Material の編集（DocPatch / DocSet。FR-INS-08）。MaterialCache は描画ループの中で遅れて作るので、まだ無い間の
+        // 編集は、順番を保ったまま溜めて、作った直後に流す。
+        struct PendingMaterialEdit
+        {
+            SDEngine::Asset::AssetGuid guid;
+            std::string path;
+            nlohmann::json value;
+            std::string yaml;
+            bool is_set = false;
+        };
+        std::vector<PendingMaterialEdit> pending_material_edits;
+        const auto apply_material_edit = [&scene_view](const PendingMaterialEdit& edit) {
+            if (edit.is_set)
+            {
+                return scene_view->materials->SetDocument(edit.guid, edit.yaml);
+            }
+            return scene_view->materials->PatchDocument(edit.guid, edit.path, edit.value);
+        };
+        const auto queue_material_edit = [&scene_view, &pending_material_edits,
+                                          &apply_material_edit](PendingMaterialEdit edit) {
+            if (scene_view && scene_view->materials)
+            {
+                return apply_material_edit(edit);
+            }
+            // 積む前に、パスと値の形（YAML の読めるか）を確かめる。不正な編集は、ack ではなく BadValue で返す。
+            if (edit.is_set)
+            {
+                if (!SDEngine::Asset::LoadMaterial(edit.yaml))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                SDEngine::Asset::LitMaterialDesc scratch;
+                if (!SDEngine::Asset::ApplyMaterialPatch(scratch, edit.path, edit.value))
+                {
+                    return false;
+                }
+            }
+            pending_material_edits.push_back(std::move(edit));
+            return true;
+        };
+        sync_receiver.SetDocumentEditHandlers(
+            [&queue_material_edit](const SDEngine::EditorLink::DocPatch& patch) {
+                const auto guid = SDEngine::Asset::AssetGuid::Parse(patch.guid);
+                if (!guid)
+                {
+                    return false;
+                }
+                return queue_material_edit(PendingMaterialEdit{*guid, patch.path, patch.value, {}, false});
+            },
+            [&queue_material_edit](const SDEngine::EditorLink::DocSet& set) {
+                if (set.kind != "Material")
+                {
+                    return false;
+                }
+                const auto guid = SDEngine::Asset::AssetGuid::Parse(set.guid);
+                if (!guid)
+                {
+                    return false;
+                }
+                return queue_material_edit(PendingMaterialEdit{*guid, {}, {}, set.body, true});
+            });
+        struct DocumentEditHandlerReset
+        {
+            SDEngine::EditorLink::SyncReceiver& receiver;
+
+            ~DocumentEditHandlerReset()
+            {
+                this->receiver.SetDocumentEditHandlers({}, {});
+            }
+        } document_edit_handler_reset{sync_receiver};
         struct ExtractContextReset
         {
             ~ExtractContextReset()
@@ -1601,6 +1677,11 @@ namespace
                         }
                         scene_view->deferred = std::move(*deferred);
                         scene_view->materials = std::move(*materials);
+                        for (const PendingMaterialEdit& edit : pending_material_edits)
+                        {
+                            static_cast<void>(apply_material_edit(edit));
+                        }
+                        pending_material_edits.clear();
                         scene_view->graph_pool = std::move(*graph_pool);
                         auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(**device, **heap, **frames,
                                                                                              back_buffer.GetFormat());
@@ -1646,11 +1727,21 @@ namespace
                              .initial_state = SDEngine::RenderHardwareInterface::ResourceState::RenderTarget,
                              .final_state = SDEngine::RenderHardwareInterface::ResourceState::RenderTarget});
                         scene_graph.SetImportedTexture(output_handle, back_buffer);
-                        scene_view->deferred->Render(
-                            scene_graph, render_scene,
-                            SDEngine::RenderPipeline::MakeRenderView(render_scene, back_buffer.GetWidth(),
-                                                                     back_buffer.GetHeight(), scene_view->depth.get()),
-                            scene_view->library.GetGpuModels(), *scene_view->materials, output_handle);
+                        // 描画モードとデバッグ表示（FR-SV-08）。エディタにつないでいないときは、Shaded と None。
+                        SDEngine::RenderPipeline::RenderView render_view = SDEngine::RenderPipeline::MakeRenderView(
+                            render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), scene_view->depth.get());
+                        if (camera_service)
+                        {
+                            const SDEngine::RenderPipeline::DebugViewSettings& debug_view_settings =
+                                camera_service->GetDebugViewSettings();
+                            render_view.draw_mode =
+                                debug_view_settings.GetDrawMode(SDEngine::EditorLink::SCENE_VIEW_ID);
+                            render_view.debug_view_mode =
+                                debug_view_settings.GetDebugViewMode(SDEngine::EditorLink::SCENE_VIEW_ID);
+                        }
+                        scene_view->deferred->Render(scene_graph, render_scene, render_view,
+                                                     scene_view->library.GetGpuModels(), *scene_view->materials,
+                                                     output_handle);
                         scene_graph.Compile();
                         scene_view->graph_markers.ClearRecords();
                         if (const auto executed = scene_graph.Execute(*scene_view->graph_pool, commands,

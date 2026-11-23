@@ -11,6 +11,7 @@
 #include "Core/Guid.h"
 #include "Core/Result.h"
 #include "EditorLink/EditorSession.h"
+#include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine
@@ -66,6 +67,10 @@ namespace SDEngine
         std::optional<std::filesystem::path> gltf_path;
         // --scene の描画先の大きさ（<幅>x<高さ>）。無ければ、テストシーンごとの既定の大きさ（FR-DBG-03）。
         std::optional<Resolution> resolution;
+        // --scene の描画モードとデバッグ表示（FR-SV-08。--draw-mode shaded / wireframe / shaded-wireframe、--debug-view
+        // none / albedo / normal）。無ければ Shaded と None。
+        RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
+        RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
         // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
         std::optional<std::filesystem::path> pass_timings_path;
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>。FR-RG-07）。既定は enhanced。GPU が Enhanced Barriers

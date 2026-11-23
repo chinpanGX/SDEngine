@@ -15,11 +15,13 @@ public sealed class TestSceneOptions
 {
     public const string TestSceneArgument = "--test-scene";
     public const string SelectArgument = "--select";
+    public const string SelectAssetArgument = "--select-asset";
 
-    private TestSceneOptions(string? scenePath, IReadOnlyList<string> select)
+    private TestSceneOptions(string? scenePath, IReadOnlyList<string> select, string? selectAsset = null)
     {
         ScenePath = scenePath;
         Select = select;
+        SelectAsset = selectAsset;
     }
 
     /// <summary>読むシーンのファイル。<c>--test-scene</c> が無いときは null。</summary>
@@ -27,6 +29,12 @@ public sealed class TestSceneOptions
 
     /// <summary>選ぶエンティティの名前（引数に書いた順）。</summary>
     public IReadOnlyList<string> Select { get; }
+
+    /// <summary>
+    /// <c>--select-asset</c>（FR-INS-08）: 選んだ状態で起動するアセットの、リポジトリからの相対パス（<c>/</c> 区切り）。無ければ null。
+    /// Project で選んだときと同じく、アセットの選択の共有に載せる。<c>Assets/</c> の外（<c>Tests/Data/</c>）のファイルも受ける。
+    /// </summary>
+    public string? SelectAsset { get; }
 
     /// <summary>テストのシーンを読む指定があるか。</summary>
     public bool IsRequested => ScenePath is not null;
@@ -37,9 +45,10 @@ public sealed class TestSceneOptions
     {
         string? scene = null;
         string? select = null;
+        string? selectAsset = null;
         for (var i = 0; i < args.Count; i++)
         {
-            if (args[i] is not (TestSceneArgument or SelectArgument))
+            if (args[i] is not (TestSceneArgument or SelectArgument or SelectAssetArgument))
             {
                 continue;
             }
@@ -51,6 +60,10 @@ public sealed class TestSceneOptions
             if (args[i] == TestSceneArgument)
             {
                 scene ??= args[i + 1];
+            }
+            else if (args[i] == SelectAssetArgument)
+            {
+                selectAsset ??= args[i + 1];
             }
             else
             {
@@ -66,7 +79,7 @@ public sealed class TestSceneOptions
         var names = select is null
             ? []
             : select.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new TestSceneOptions(scene, names);
+        return new TestSceneOptions(scene, names, selectAsset?.Replace('\\', '/'));
     }
 
     /// <summary>
@@ -107,6 +120,15 @@ public sealed class TestSceneOptions
         if (ids.Count > 0)
         {
             selection.Set(ids, ids[0]);
+        }
+    }
+
+    /// <summary><see cref="SelectAsset"/> のアセットを、アセットの選択の共有に載せる（Inspector が Material を出す）。指定が無ければ何もしない。</summary>
+    public void ApplyAssetSelection(Selection.AssetSelectionService assetSelection)
+    {
+        if (SelectAsset is not null)
+        {
+            assetSelection.Select(SelectAsset);
         }
     }
 }

@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     private readonly CreateMenuViewModel _createMenu;
     private readonly SyncSession _sync;
     private readonly EditCommandBuilder _edits;
+    private readonly MaterialSyncBridge _materialSync;
     private readonly GizmoSession _gizmo;
     private readonly IDisposable? _assetSource;
     private readonly AssetWatcher? _assetWatcher;
@@ -139,7 +140,11 @@ public partial class MainWindow : Window
         var assetCatalog = repositoryRoot is not null && database is not null
             ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
             : null;
-        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog);
+        // Material の Inspector（FR-INS-08）: 開いている Material の置き場（未保存の一覧につなぐ）と、アセットの選択（Project の .mat のダブルクリックと --select-asset が入れる）。
+        var materials = new MaterialStore(repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
+        var assetSelection = new AssetSelectionService();
+        _inspector = new InspectorViewModel(
+            Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection);
         // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
         RuntimeRequiredGuard? runtimeGuard = null;
@@ -166,9 +171,11 @@ public partial class MainWindow : Window
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
         // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。
         var syncContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
-        _sync = new SyncSession(connection.Channel, Scene, schema, new VolumeProfileSyncSource(profiles), context: syncContext);
+        _sync = new SyncSession(connection.Channel, Scene, schema, new CompositeSyncDocumentSource(new VolumeProfileSyncSource(profiles), new MaterialSyncSource(materials)), context: syncContext);
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
+        // Material の編集は DocPatch / DocSet でランタイムへ送る（FR-INS-08）。
+        _materialSync = new MaterialSyncBridge(materials, _sync);
         // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
         _gizmo = new GizmoSession(Scene, UndoStack, _sync, dragging => _sync.IsDragging = dragging);
         _gizmo.Attach(_events);
@@ -179,6 +186,8 @@ public partial class MainWindow : Window
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
         testScene?.Apply(Scene, Selection, schema, database);
+        // --select-asset（FR-INS-08）。シーンの選択のあとに入れる（アセットの選択が、エンティティの選択を外す）。
+        testScene?.ApplyAssetSelection(assetSelection);
         // シーンの保存と読み込み（FR-EDT-09）: File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
         // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
         var serializer = new SceneSerializer(schema);
@@ -215,6 +224,14 @@ public partial class MainWindow : Window
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
+        project.AssetSelection = assetSelection;
+        // Create（FR-PRJ-04）: エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
+        AssetFactory? assetFactory = null;
+        if (database is not null)
+        {
+            assetFactory = new AssetFactory(database, schema);
+            project.CreateAsset = new CreateAssetViewModel(assetFactory, project, assetSelection);
+        }
         // ファイル監視とホットリロード（FR-PRJ-03）: Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
         new AssetReloadedHandler().Attach(_events);
@@ -224,7 +241,12 @@ public partial class MainWindow : Window
             _assetSource = source;
             _assetWatcher = new AssetWatcher(database, source);
             profiles.FileWritten += _assetWatcher.Ledger.Record;
+            materials.FileWritten += _assetWatcher.Ledger.Record;
             saveService.FileWritten += _assetWatcher.Ledger.Record;
+            if (assetFactory is not null)
+            {
+                assetFactory.FileWritten += _assetWatcher.Ledger.Record;
+            }
             _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
             _documentReloader = new DocumentReloader(
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
@@ -359,6 +381,7 @@ public partial class MainWindow : Window
         _events.Dispose();
         _gizmo.Dispose();
         _edits.Dispose();
+        _materialSync.Dispose();
         _sync.Dispose();
         _runtimeStopped.Dispose();
         _hangDetector.Dispose();

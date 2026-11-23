@@ -105,6 +105,20 @@ public sealed class AssetReferenceCatalog
         return _database.GetSubAssets(path).FirstOrDefault(sub => sub.FileId == fileId)?.Name;
     }
 
+    /// <summary>
+    /// 参照の値が指すアセットのファイルのパス（プロジェクトの根からの相対パス。サブアセットは元のファイル）。
+    /// None、組み込みのアセット、GUID が表に無いときは null。
+    /// </summary>
+    public string? FindPath(JsonNode? reference)
+    {
+        if (reference is not JsonObject json || json["guid"] is not JsonValue guidNode || !guidNode.TryGetValue<string>(out var guidText)
+            || !AssetGuid.TryParse(guidText, out var guid) || !_database.TryGetPath(guid, out var path))
+        {
+            return null;
+        }
+        return path;
+    }
+
     private static bool MatchesName(IReadOnlyList<string> terms, string name)
     {
         return terms.All(term => name.Contains(term, StringComparison.OrdinalIgnoreCase));
