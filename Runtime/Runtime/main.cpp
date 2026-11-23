@@ -102,8 +102,10 @@ namespace
     // 今のフレームの描画の構成（クリア → シーン。バックバッファへ描く）を、Render Graph に宣言して Compile する。
     // 描画の実行はまだ Render Graph を通していない（RenderPipeline の要件で置き換える）ので、execute は空。
     // Render Graph Viewer（FR-DBG-04）へグラフの情報を送る元にする（FR-RG-06）。
+    // with_picking のときは、クリック選択（FR-SV-04）の ID バッファの描画と読み戻しを、Editor Overlay の前に足す
+    // （ID テクスチャへの書き込み → 読み戻しの読み取り。FR-RG-01、D-RND-10）。
     void DeclareFrameStructure(SDEngine::RenderGraph::RenderGraph& graph,
-                               const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+                               const SDEngine::RenderHardwareInterface::Texture& back_buffer, bool with_picking)
     {
         namespace Rg = SDEngine::RenderGraph;
         graph.Reset();
@@ -116,6 +118,28 @@ namespace
         graph.AddPass(
             "Scene", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
             [](Rg::RenderGraphContext&) {});
+        if (with_picking)
+        {
+            const Rg::TextureHandle ids =
+                graph.ImportTexture("IdBuffer", {.width = back_buffer.GetWidth(),
+                                                 .height = back_buffer.GetHeight(),
+                                                 .format = SDEngine::RenderHardwareInterface::Format::R32Uint});
+            const Rg::TextureHandle pick_result = graph.ImportTexture(
+                "PickResult", {.width = 1, .height = 1, .format = SDEngine::RenderHardwareInterface::Format::R32Uint});
+            graph.AddPass(
+                "IdBuffer", [ids](Rg::RenderGraphBuilder& builder) { builder.Write(ids); },
+                [](Rg::RenderGraphContext&) {});
+            graph.AddPass(
+                "PickReadback",
+                [ids, pick_result](Rg::RenderGraphBuilder& builder) {
+                    builder.Read(ids);
+                    builder.Write(pick_result);
+                },
+                [](Rg::RenderGraphContext&) {});
+            graph.AddPass(
+                "EditorOverlay", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
+                [](Rg::RenderGraphContext&) {});
+        }
         graph.Compile();
     }
 
@@ -269,7 +293,15 @@ namespace
         }
         while (const auto result = view.pick_readback->Poll())
         {
-            picking.Complete(result->tag, result->value);
+            if (result->succeeded)
+            {
+                picking.Complete(result->tag, result->value, result->scene_id);
+            }
+            else
+            {
+                // 読み戻せなかった。背景（0）として扱わず、捨てる（選択を変えない）。
+                picking.Cancel(result->tag);
+            }
         }
     }
 
@@ -285,7 +317,7 @@ namespace
                        SDEngine::RenderHardwareInterface::Device& device,
                        SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
                        SDEngine::RenderHardwareInterface::FrameResources& frames,
-                       const SDEngine::RenderPipeline::RenderScene& scene,
+                       const SDEngine::RenderPipeline::RenderScene& scene, uint64_t scene_id,
                        const SDEngine::RenderHardwareInterface::Texture& back_buffer)
     {
         if (!picking.HasPending())
@@ -321,7 +353,7 @@ namespace
         {
             const bool inside = request->x >= 0 && request->y >= 0;
             if (!inside || !view.pick_readback->Request(*view.id_pass->GetTexture(), static_cast<uint32_t>(request->x),
-                                                        static_cast<uint32_t>(request->y), request->id))
+                                                        static_cast<uint32_t>(request->y), request->id, scene_id))
             {
                 picking.Cancel(request->id);
             }
@@ -822,7 +854,12 @@ namespace
                 [&editor](const SDEngine::EditorLink::Envelope& envelope) {
                     static_cast<void>(editor->Send(envelope));
                 },
-                [&scene_holder](uint32_t entity_index) -> std::optional<SDEngine::Guid> {
+                [&scene_holder](uint64_t scene_id, uint32_t entity_index) -> std::optional<SDEngine::Guid> {
+                    // 読み戻しのあいだにシーンが入れ替わったら、番号は別のシーンのものなので引かない。
+                    if (scene_holder.Get().GetId() != scene_id)
+                    {
+                        return std::nullopt;
+                    }
                     const auto entity = scene_holder.Get().FindEntityByPickId(entity_index);
                     return entity ? std::optional<SDEngine::Guid>(entity->GetGuid()) : std::nullopt;
                 });
@@ -1157,7 +1194,7 @@ namespace
                 debug_service->Update(frame_start);
                 // 入力とカメラの操作を進める（ViewCamera は 10 Hz まで）。メッセージを処理したあと、描くより前。
                 camera_service->Update(std::chrono::duration<float>(frame_start - previous_frame).count(), frame_start);
-                DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer());
+                DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer(), picking.has_value());
                 render_graph_sender->Update(frame_graph);
             }
             // 段階の続きの再開と、システムの実行は SystemRunner
@@ -1231,8 +1268,10 @@ namespace
                     gltf_view->renderer->Render(*gltf_view->gpu_model, gltf_view->camera, gltf_view->lighting,
                                                 back_buffer, *gltf_view->depth);
                 }
-                else if (scene_view && !SDEngine::GetRenderExtractContext().scene.meshes.empty() &&
-                         SDEngine::GetRenderExtractContext().scene.camera)
+                // エディタのビューは、メッシュが 0 件でも描く（グリッド、アイコン、クリック選択の ID バッファのため。
+                // ライトだけのシーンでも、アイコンを選べ、背景のクリックで選択を解除できる。FR-SV-04）。
+                else if (scene_view && SDEngine::GetRenderExtractContext().scene.camera &&
+                         (!SDEngine::GetRenderExtractContext().scene.meshes.empty() || editor != nullptr))
                 {
                     if (!scene_view->renderer)
                     {
@@ -1272,7 +1311,8 @@ namespace
                     if (picking)
                     {
                         RenderPicking(*picking, *scene_view, **device, **heap, **frames,
-                                      SDEngine::GetRenderExtractContext().scene, back_buffer);
+                                      SDEngine::GetRenderExtractContext().scene, scene_holder.Get().GetId(),
+                                      back_buffer);
                     }
                     // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
                     if (editor != nullptr && !scene_view->overlay_failed)

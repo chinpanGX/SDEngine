@@ -19,8 +19,12 @@ namespace SDEngine::RenderPipeline
     struct PickReadbackResult
     {
         uint64_t tag = 0;
-        // ID バッファのその画素の値（0 は無し）。
+        // Request に渡した、描いたシーンの ID（Scene::GetId）。番号は、そのシーンの中でだけ意味を持つ。
+        uint64_t scene_id = 0;
+        // ID バッファのその画素の値（0 は無し）。succeeded が false のときは意味を持たない。
         uint32_t value = 0;
+        // 読み戻せたか。false なら、値は 0 ではなく「読めなかった」（背景のクリックとして扱わない）。
+        bool succeeded = true;
     };
 
     // ID バッファ（R32_UINT）の 1 画素を、GPU から CPU へ読み戻す（FR-SV-04。Q-PLC-01: ピッキングの読み戻し。1 フレーム
@@ -37,15 +41,17 @@ namespace SDEngine::RenderPipeline
 
         // 今のフレーム（BeginFrame と EndFrame のあいだ）に、id_texture の (x, y) の 1 画素を読み戻す命令を記録する。
         // id_texture は R32_UINT。範囲の外か、バッファを作れなければ false。
-        [[nodiscard]] bool Request(RenderHardwareInterface::Texture& id_texture, uint32_t x, uint32_t y, uint64_t tag);
+        // scene_id は、id_texture を描いたシーンの ID（結果に付いて返る）。
+        [[nodiscard]] bool Request(RenderHardwareInterface::Texture& id_texture, uint32_t x, uint32_t y, uint64_t tag,
+                                   uint64_t scene_id);
 
         // GPU が終えた読み戻しを、頼んだ順に 1 つ返す。無ければ nullopt。
         [[nodiscard]] std::optional<PickReadbackResult> Poll();
 
         // まだ受け取っていない頼みの数。
-        [[nodiscard]] size_t GetPendingCount() const noexcept
+        [[nodiscard]] uint32_t GetPendingCount() const noexcept
         {
-            return this->in_flight.size();
+            return static_cast<uint32_t>(this->in_flight.size());
         }
 
       private:
@@ -53,6 +59,7 @@ namespace SDEngine::RenderPipeline
         {
             std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> buffer;
             uint64_t tag = 0;
+            uint64_t scene_id = 0;
             // この頼みを記録したフレームの信号の値。
             uint64_t fence_value = 0;
         };

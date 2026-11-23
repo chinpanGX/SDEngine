@@ -471,14 +471,15 @@ namespace SDEngine::EditorLink
     inline constexpr int32_t SCENE_VIEW_ID = 0;
 
     // クリック選択の結果（FR-SV-04。D-EDT-16）。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
-    // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が空。ctrl と shift は、押した時点の
-    // 修飾キー。
+    // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が null。ctrl と shift
+    // は、押した時点の 修飾キー。
     struct Picked
     {
         static constexpr std::string_view TYPE_NAME = "Picked";
 
         int32_t view_id = SCENE_VIEW_ID;
-        std::string guid;
+        // GUID の文字列。何も無い画素は null（JSON の null。nlohmann::json の既定値）。
+        nlohmann::json guid;
         bool ctrl = false;
         bool shift = false;
     };

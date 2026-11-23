@@ -28,7 +28,13 @@
 namespace
 {
     namespace Rhi = SDEngine::RenderHardwareInterface;
-    using namespace SDEngine;
+    namespace RenderPipeline = SDEngine::RenderPipeline;
+    namespace Asset = SDEngine::Asset;
+    using SDEngine::Float3;
+    using SDEngine::MakeScaling;
+    using SDEngine::MakeTranslation;
+    using SDEngine::Multiply;
+    constexpr uint64_t SCENE_ID = 3;
 
     struct IdPoint
     {
@@ -91,7 +97,7 @@ namespace
             uint64_t tag = 0;
             for (const IdPoint& point : points)
             {
-                REQUIRE(this->readback->Request(*this->pass->GetTexture(), point.x, point.y, tag++));
+                REQUIRE(this->readback->Request(*this->pass->GetTexture(), point.x, point.y, tag++, SCENE_ID));
             }
             REQUIRE(this->frames->EndFrame().has_value());
             REQUIRE(this->frames->WaitIdle().has_value());
@@ -278,11 +284,11 @@ TEST_CASE("a readback outside the id buffer is refused, and results come back in
     REQUIRE(uploaded.has_value());
     const std::span<const RenderPipeline::GpuModel> gpu_models(&*uploaded, 1);
     REQUIRE(fixture.pass->Render(scene, gpu_models, *fixture.renderer, TARGET_SIZE, TARGET_SIZE));
-    CHECK_FALSE(fixture.readback->Request(*fixture.pass->GetTexture(), TARGET_SIZE, 0, 100));
-    CHECK_FALSE(fixture.readback->Request(*fixture.pass->GetTexture(), 0, TARGET_SIZE, 101));
+    CHECK_FALSE(fixture.readback->Request(*fixture.pass->GetTexture(), TARGET_SIZE, 0, 100, SCENE_ID));
+    CHECK_FALSE(fixture.readback->Request(*fixture.pass->GetTexture(), 0, TARGET_SIZE, 101, SCENE_ID));
     CHECK(fixture.readback->GetPendingCount() == 0);
-    REQUIRE(fixture.readback->Request(*fixture.pass->GetTexture(), TARGET_SIZE / 2, TARGET_SIZE / 2, 11));
-    REQUIRE(fixture.readback->Request(*fixture.pass->GetTexture(), 0, 0, 12));
+    REQUIRE(fixture.readback->Request(*fixture.pass->GetTexture(), TARGET_SIZE / 2, TARGET_SIZE / 2, 11, SCENE_ID));
+    REQUIRE(fixture.readback->Request(*fixture.pass->GetTexture(), 0, 0, 12, SCENE_ID));
     CHECK(fixture.readback->GetPendingCount() == 2);
     // GPU が終えるまで（EndFrame の前）は、受け取れない。
     CHECK_FALSE(fixture.readback->Poll().has_value());
@@ -295,6 +301,8 @@ TEST_CASE("a readback outside the id buffer is refused, and results come back in
     REQUIRE(second.has_value());
     CHECK(first->tag == 11);
     CHECK(first->value == 7u);
+    CHECK(first->succeeded);
+    CHECK(first->scene_id == SCENE_ID);
     CHECK(second->tag == 12);
     CHECK(second->value == 0u);
     CHECK_FALSE(fixture.readback->Poll().has_value());

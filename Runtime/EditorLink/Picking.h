@@ -48,8 +48,10 @@ namespace SDEngine::EditorLink
     {
       public:
         using SendFunction = std::function<void(const Envelope&)>;
-        // ID バッファの番号から GUID を引く。0、削除済み、世代が違う番号は nullopt（Scene::FindEntityByPickId）。
-        using ResolveFunction = std::function<std::optional<Guid>(uint32_t entity_index)>;
+        // ID バッファの番号から GUID を引く。scene_id は、ID バッファを描いたシーンの ID（Scene::GetId）。今のシーンと
+        // 違うとき（読み戻しのあいだにシーンが入れ替わった）は、番号が別のエンティティを指すので nullopt にする。
+        // 0、削除済み、世代が違う番号も nullopt（Scene::FindEntityByPickId）。
+        using ResolveFunction = std::function<std::optional<Guid>(uint64_t scene_id, uint32_t entity_index)>;
 
         // 左ボタンを離した位置が、押した位置からこの画素数以内なら、クリックとする。
         static constexpr float CLICK_TOLERANCE_PIXELS = 4.0f;
@@ -69,16 +71,17 @@ namespace SDEngine::EditorLink
         // たまった頼みを 1 つ取り出す（クリックを先に）。取り出した頼みは、Complete か Cancel で閉じるまで、結果待ち。
         [[nodiscard]] std::optional<PickRequest> TakePending();
 
-        // 読み戻した番号を渡す（0 は何も無い）。Click は Picked、Query は PickAtResult を送る。
-        void Complete(uint64_t request_id, uint32_t entity_index);
+        // 読み戻した番号を渡す（0 は何も無い）。scene_id は、ID バッファを描いたシーンの ID。Click は Picked、Query は
+        // PickAtResult を送る。
+        void Complete(uint64_t request_id, uint32_t entity_index, uint64_t scene_id);
 
         // 読み戻せなかった。Click は何も送らず捨て、Query は当たらなかったとして応答する。
         void Cancel(uint64_t request_id);
 
         // 結果待ちの頼みの数。
-        [[nodiscard]] size_t GetInFlightCount() const noexcept
+        [[nodiscard]] uint32_t GetInFlightCount() const noexcept
         {
-            return this->in_flight.size();
+            return static_cast<uint32_t>(this->in_flight.size());
         }
 
       private:

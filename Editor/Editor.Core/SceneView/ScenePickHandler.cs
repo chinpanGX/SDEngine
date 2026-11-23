@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Selection;
@@ -39,7 +40,13 @@ public sealed class ScenePickHandler
             return;
         }
         var additive = message.Ctrl || message.Shift;
-        if (!EntityId.TryParse(message.Guid, out var id))
+        // guid は、何も無い画素のとき JSON の null（文字列でなければ、何も無いものとして扱う）。
+        string? text = null;
+        if (message.Guid is JsonValue value)
+        {
+            value.TryGetValue(out text);
+        }
+        if (!EntityId.TryParse(text, out var id))
         {
             // 何も無い所。修飾キーなしなら選択を空にし、Ctrl か Shift なら何もしない。
             if (!additive)

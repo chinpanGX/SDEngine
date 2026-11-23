@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.SceneView;
@@ -16,7 +17,7 @@ public sealed class ScenePickHandlerTests
     private static readonly EntityId IdC = EntityId.Parse("000000000000000000000000000000c3");
 
     private static Picked Pick(EntityId? id, bool ctrl = false, bool shift = false) =>
-        new() { Guid = id?.ToString() ?? "", Ctrl = ctrl, Shift = shift };
+        new() { Guid = id is null ? null : JsonValue.Create(id.Value.ToString()), Ctrl = ctrl, Shift = shift };
 
     [Fact]
     public void ClickWithoutModifiersReplacesTheSelection()
@@ -106,7 +107,7 @@ public sealed class ScenePickHandlerTests
         var selection = new SelectionService();
         selection.Set([IdA], primary: IdA);
 
-        new ScenePickHandler(selection, connected: () => true).OnPicked(new Picked { Guid = "not-a-guid" });
+        new ScenePickHandler(selection, connected: () => true).OnPicked(new Picked { Guid = JsonValue.Create("not-a-guid") });
 
         Assert.Empty(selection.Selected);
     }
@@ -142,7 +143,7 @@ public sealed class ScenePickHandlerTests
         var selection = new SelectionService();
         new ScenePickHandler(selection, connected: () => true).Attach(router);
 
-        channel.RaiseMessage(Envelope.Create(EnvelopeKind.Event, Picked.MessageType, new Picked { Guid = IdB.ToString(), Ctrl = false, Shift = false }));
+        channel.RaiseMessage(Envelope.Create(EnvelopeKind.Event, Picked.MessageType, new Picked { Guid = JsonValue.Create(IdB.ToString()), Ctrl = false, Shift = false }));
 
         Assert.Equal([IdB], selection.Selected);
         Assert.Equal(0, router.UnhandledCount);

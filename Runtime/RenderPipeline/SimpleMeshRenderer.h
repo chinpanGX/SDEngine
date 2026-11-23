@@ -91,6 +91,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> mask_pipeline;
         // ID バッファ用（両面、深度あり、R32_UINT）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> id_pipeline;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> id_double_sided_pipeline;
         // アップロードのリング全体の SRV の番号（リングの持ち物。ここでは返さない）。
         RenderHardwareInterface::DescriptorIndex ring_srv_index = 0;
         // 1 モデルの入口が組み立てる RenderScene（使い回す）。

@@ -139,7 +139,7 @@ namespace SDEngine::EditorLink
         this->Emit(response);
     }
 
-    void Picking::Complete(uint64_t request_id, uint32_t entity_index)
+    void Picking::Complete(uint64_t request_id, uint32_t entity_index, uint64_t scene_id)
     {
         const auto found = std::ranges::find(this->in_flight, request_id, &PickRequest::id);
         if (found == this->in_flight.end())
@@ -151,7 +151,7 @@ namespace SDEngine::EditorLink
         std::optional<Guid> guid;
         if (entity_index != 0 && this->resolve)
         {
-            guid = this->resolve(entity_index);
+            guid = this->resolve(scene_id, entity_index);
         }
         if (request.kind == PickRequestKind::Click)
         {
@@ -161,6 +161,7 @@ namespace SDEngine::EditorLink
             {
                 picked.guid = guid->ToString();
             }
+            // 何も無いときは、guid は JSON の null のまま。
             picked.ctrl = request.ctrl;
             picked.shift = request.shift;
             this->Emit(MakeEnvelope(picked));

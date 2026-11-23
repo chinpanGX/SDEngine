@@ -1,5 +1,5 @@
 {
-  "protocolHash": "3f8e786d6a6c90fd",
+  "protocolHash": "fd444d58bcbe42af",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -1135,8 +1135,8 @@
           "name": "viewId"
         },
         {
-          "default": "",
-          "ftype": "string",
+          "default": null,
+          "ftype": "json",
           "meta": {},
           "name": "guid"
         },
