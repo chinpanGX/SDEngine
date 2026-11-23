@@ -106,15 +106,39 @@ namespace SDEngine
         RenderPipeline::RenderScene& out = extract.scene;
         out.Clear();
 
-        // カメラ: 最初の有効でアクティブなもの。
+        // カメラ: 最初の有効でアクティブなものを描く。Volume パネルの Camera
+        // の候補には、有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+        size_t main_camera_count = 0;
         scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
             const Scene::Camera& camera = entity.Read<Scene::Camera>();
-            if (out.camera || !camera.enabled || !IsActive(entity))
+            if (!camera.enabled || !IsActive(entity))
             {
                 return;
             }
-            out.camera = RenderPipeline::RenderCamera{.camera = MakeCamera(GetWorld(entity), camera),
-                                                      .volume_mask = camera.volume_mask.bits};
+            const RenderPipeline::Camera render_camera = MakeCamera(GetWorld(entity), camera);
+            if (!out.camera)
+            {
+                out.camera =
+                    RenderPipeline::RenderCamera{.camera = render_camera, .volume_mask = camera.volume_mask.bits};
+            }
+            RenderPipeline::RenderCameraEntry entry{
+                .entity = entity.GetGuid(), .position = render_camera.position, .volume_mask = camera.volume_mask.bits};
+            bool is_main = false;
+            if (entity.Has<Scene::EntityInfo>())
+            {
+                const Scene::EntityInfo& info = entity.Get<Scene::EntityInfo>();
+                is_main = info.tag_string == "MainCamera";
+            }
+            if (is_main)
+            {
+                out.cameras.insert(out.cameras.begin() + static_cast<std::ptrdiff_t>(main_camera_count),
+                                   std::move(entry));
+                ++main_camera_count;
+            }
+            else
+            {
+                out.cameras.push_back(std::move(entry));
+            }
         });
 
         // 光: 有効でアクティブなもの。Directional の向きは、ワールド行列の +Z（Unity

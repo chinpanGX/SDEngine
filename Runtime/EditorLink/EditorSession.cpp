@@ -102,7 +102,7 @@ namespace SDEngine::EditorLink
     {
         Hello hello;
         hello.protocol_hash = ReadHashField(WriteProtocolJson(), "protocolHash");
-        hello.schema_hash = ReadHashField(WriteSchemaJson(), "schemaHash");
+        hello.schema_hash = ReadHashField(WriteEditorSchemaJson(), "schemaHash");
         hello.build = IS_DEBUG ? "Runtime (Debug)" : "Runtime (Release)";
         hello.pid = pid;
         hello.session = std::string(session);

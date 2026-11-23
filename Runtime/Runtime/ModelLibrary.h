@@ -114,6 +114,8 @@ namespace SDEngine
         // path のモデルを読んで、モデルの番号を返す。読めなかったときは警告を書いて
         // std::nullopt（読めなかったことも覚える）。
         [[nodiscard]] std::optional<uint32_t> LoadModel(const std::string& path);
+        // 内蔵アセット（BuiltinAssets）を 1 つのモデルとして持つ。最初に引いたときに作る。
+        [[nodiscard]] uint32_t LoadBuiltinModel();
 
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;
@@ -121,6 +123,7 @@ namespace SDEngine
         std::vector<RenderPipeline::GpuModel> gpu_models;
         // パスから、モデルの番号。読めなかったパスは std::nullopt。
         std::unordered_map<std::string, std::optional<uint32_t>> model_by_path;
+        std::optional<uint32_t> builtin_model;
         std::unordered_map<Key, Resolved, KeyHash> resolved;
     };
 }

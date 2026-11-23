@@ -72,3 +72,30 @@ TEST_CASE("--fault corrupt takes <guid>:<field>, and other forms are refused")
     CHECK_FALSE(Parse({"--fault", "drop-seq=3"}).has_value());
     CHECK_FALSE(Parse({"--fault"}).has_value());
 }
+
+// FR-DBG-03: パスごとの GPU 時間を書き出す引数（40_検証 の FR-TST-01 の注。NFR-07 も同じ引数で測る）。
+TEST_CASE("--pass-timings and --resolution are read")
+{
+    const auto options = Parse({"--scene", "test_sponza", "--resolution", "1920x1080", "--frames", "180",
+                                "--pass-timings", "Build/pass_timings.json"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->resolution.has_value());
+    CHECK(options->resolution->width == 1920);
+    CHECK(options->resolution->height == 1080);
+    REQUIRE(options->pass_timings_path.has_value());
+    CHECK(options->pass_timings_path->generic_string() == "Build/pass_timings.json");
+    CHECK(options->frame_count == 180);
+}
+
+TEST_CASE("--resolution rejects a value that is not <width>x<height>")
+{
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "1920"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "0x1080"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "1920x"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "axb"}).has_value());
+}
+
+TEST_CASE("--pass-timings needs --scene")
+{
+    CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());
+}

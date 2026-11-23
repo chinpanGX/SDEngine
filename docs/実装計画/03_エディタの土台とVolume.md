@@ -50,7 +50,7 @@
 | 経過時間と Time Scale | FR-TIME-03 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-03.md) RESULT は FR-RHI-03 の既知のメモリ増加 CHECK 2 件のみ FAIL、ほかは PASS（doctest 328/330、C# 351）。 | 検証済み |
 | Project の検索 | FR-PRJ-07 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-07.md) RunTests Debug は PASS（xUnit 805）。検索欄の XAML の見た目と実機の操作は未確認。 | 検証済み |
 | ファイル監視とホットリロード | FR-PRJ-03 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-03.md) | 未着手 |
-| 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) | 未着手 |
+| 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) RESULT: PASS - L0, L1 and L2 image tests（Debug）。画像の候補は承認待ち。 | 検証済み |
 | Rendering Debugger の登録の仕組み | FR-DBG-01 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-01.md) RunTests Debug: 受け入れ条件 1・2 は PASS。L1 doctest の FAIL は既知で揺れる FR-RHI-03 のメモリ増加の CHECK のみ。 | 検証済み |
 | Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) | 未着手 |
 | ランタイム画像の Scene View 表示 | FR-SV-01 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-01.md) | 未着手 |
@@ -64,9 +64,9 @@
 | Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | 名前の部分一致だけの最小の検索をここで作り、検索の 100 ms もここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) RESULT: PASS (Debug。xUnit 520、UI 16。HierarchyUiTests は Toggle パターンで全行を開く。約 5 分 40 秒)。 | 検証済み |
 | Hierarchy のドラッグ＆ドロップ | FR-HIE-02 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-02.md) RunTests Debug は PASS（xUnit 520、FlaUI 16）。Release と画面でのドラッグは未検証。 | 実装済み・未検証 |
 | Hierarchy の作成メニュー | FR-HIE-03 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-03.md) | 未着手 |
-| リネーム・複製・削除 | FR-HIE-04 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-04.md) | 未着手 |
-| 非アクティブの灰色表示 | FR-HIE-05 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-05.md) | 未着手 |
-| Hierarchy の検索 | FR-HIE-06 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | FR-HIE-01 の最小の検索を広げる（D-PH-20、D-PH-17）。[作業の計画](03_エディタの土台とVolume/FR-HIE-06.md) | 未着手 |
+| リネーム・複製・削除 | FR-HIE-04 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-04.md) RESULT: PASS（Debug、xUnit 686 件）。 | 検証済み |
+| 非アクティブの灰色表示 | FR-HIE-05 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-05.md) RESULT: PASS（Debug、xUnit 692 件）。灰色のスクリーンショットは未取得。 | 検証済み |
+| Hierarchy の検索 | FR-HIE-06 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | FR-HIE-01 の最小の検索を広げる（D-PH-20、D-PH-17）。[作業の計画](03_エディタの土台とVolume/FR-HIE-06.md) RESULT: PASS（Debug、xUnit 714 件）。 | 検証済み |
 | Hierarchy・Scene View・Inspector の選択共有 | FR-EDT-10 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-10.md) | 未着手 |
 | 作成物の注視点への配置 | FR-PLC-01 | [28_配置](../仕様書/エディタ/28_配置.md) | 作成メニュー（FR-HIE-03）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-01.md) | 未着手 |
 | グリッドスナップ | FR-PLC-04 | [28_配置](../仕様書/エディタ/28_配置.md) | [作業の計画](03_エディタの土台とVolume/FR-PLC-04.md) | 未着手 |
@@ -78,7 +78,7 @@
 | Unity 互換のショートカット | FR-EDT-07 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-07.md) | 未着手 |
 | Render Graph Viewer | FR-DBG-04 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-04.md) RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above. | 検証済み |
 | Render Graph 情報のデバッガ連携 | FR-RG-06 | [11_RenderGraph](../仕様書/描画/11_RenderGraph.md) | [作業の計画](03_エディタの土台とVolume/FR-RG-06.md) RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above. | 検証済み |
-| GPU メモリ表示 | FR-DBG-05 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-05.md) | 未着手 |
-| Volume デバッグパネル | FR-DBG-06 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-06.md) | 未着手 |
-| パスごとの GPU 時間 | FR-DBG-03 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-03.md) | 未着手 |
+| GPU メモリ表示 | FR-DBG-05 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-05.md) RESULT: PASS（Debug）。パネルのスクリーンショットは未取得。 | 実装済み・未検証 |
+| Volume デバッグパネル | FR-DBG-06 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-06.md) RESULT: PASS（Debug）。Scene View の候補は口だけ（FR-SV-01 で足す）。パラメータの表は 1 行 1 値の形。 | 検証済み |
+| パスごとの GPU 時間 | FR-DBG-03 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-03.md) RESULT: PASS（Debug）。L2 pass GPU timings は PASS（比 0.994）。窓の描画はまだ Render Graph を実行しないので、窓のパネルの時間の表は空。 | 検証済み |
 | 値変更から Scene View 反映までの遅延 | NFR-10 | [41_非機能](../仕様書/品質/41_非機能.md) | [作業の計画](03_エディタの土台とVolume/NFR-10.md) | 未着手 |

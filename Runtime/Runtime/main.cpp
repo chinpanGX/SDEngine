@@ -17,6 +17,8 @@
 
 #include <windows.h>
 
+#include <nlohmann/json.hpp>
+
 #include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
@@ -29,6 +31,7 @@
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
 #include "EditorLink/DebugPanelService.h"
+#include "RenderPipeline/Debug/VolumeDebugPanel.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
@@ -38,6 +41,8 @@
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderGraph/GpuTimer.h"
+#include "RenderGraph/MemoryPanel.h"
+#include "RenderGraph/PassTimingAverager.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
@@ -56,6 +61,7 @@
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/ShaderHotReload.h"
 #include "Scene/PlayController.h"
+#include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneHolder.h"
 #include "Scene/SystemRegistry.h"
@@ -157,7 +163,7 @@ namespace
             return 1;
         }
         if (!WriteBinaryFile(directory / "protocol.json", SDEngine::EditorLink::WriteProtocolJson()) ||
-            !WriteBinaryFile(directory / "schema.json", SDEngine::WriteSchemaJson()))
+            !WriteBinaryFile(directory / "schema.json", SDEngine::EditorLink::WriteEditorSchemaJson()))
         {
             return 1;
         }
@@ -225,6 +231,54 @@ namespace
         return camera;
     }
 
+    // --pass-timings の JSON を書く（FR-DBG-03）。パスごとの平均、合計、フレームの差、比、アダプタ名、判定。
+    // 判定の種類を返す。書けないときは nullopt。
+    std::optional<SDEngine::RenderGraph::JudgeKind> WritePassTimings(const std::filesystem::path& path,
+                                                                     const SDEngine::PassTimingCapture& capture,
+                                                                     const std::string& adapter_name,
+                                                                     const SDEngine::TestSceneRequest& request,
+                                                                     uint32_t debug_layer_messages)
+    {
+        namespace Rg = SDEngine::RenderGraph;
+        if (capture.result.passes.empty())
+        {
+            SDEngine::LogError("このテストシーンは Render Graph のパスで描いていないので、パスの時間を測れない");
+            return std::nullopt;
+        }
+        const Rg::JudgeResult judged = Rg::JudgePassTimings(capture.result, adapter_name);
+        double total = 0.0;
+        nlohmann::json passes = nlohmann::json::array();
+        for (const Rg::PassTimingAverage& pass : capture.result.passes)
+        {
+            passes.push_back(
+                {{"name", pass.name}, {"average_ms", pass.average_milliseconds}, {"culled", pass.is_culled}});
+            total += pass.is_culled ? 0.0 : pass.average_milliseconds;
+        }
+        const double frame = capture.result.frame_milliseconds;
+        const char* const result_name = judged.kind == Rg::JudgeKind::Pass   ? "pass"
+                                        : judged.kind == Rg::JudgeKind::Skip ? "skip"
+                                                                             : "fail";
+        const nlohmann::json json = {{"result", result_name},
+                                     {"reason", judged.reason},
+                                     {"adapter", adapter_name},
+                                     {"width", capture.width},
+                                     {"height", capture.height},
+                                     {"frames", request.frame_count},
+                                     {"discarded_frames", capture.discard_frames},
+                                     {"sample_count", capture.sample_count},
+                                     {"passes", passes},
+                                     {"total_ms", total},
+                                     {"frame_ms", frame},
+                                     {"ratio", frame > 0.0 ? total / frame : 0.0},
+                                     {"debug_layer_messages", debug_layer_messages}};
+        if (!WriteBinaryFile(path, json.dump(2) + "\n"))
+        {
+            return std::nullopt;
+        }
+        SDEngine::LogInfo(std::format("パスの時間（{}）: {}", result_name, judged.reason));
+        return judged.kind;
+    }
+
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
     int32_t RunHeadless(const SDEngine::CommandLineOptions& options)
     {
@@ -251,7 +305,25 @@ namespace
             SDEngine::SetTestDataDirectory(*options.data_dir);
         }
         const uint32_t frame_count = std::max(options.frame_count, 1u);
-        const auto image = (*scene)(**device, frame_count);
+        SDEngine::PassTimingCapture pass_timings;
+        SDEngine::TestSceneRequest request{.frame_count = frame_count};
+        if (options.resolution)
+        {
+            request.width = options.resolution->width;
+            request.height = options.resolution->height;
+        }
+        if (options.pass_timings_path)
+        {
+            // 最初の 120 フレームを捨て、続く 60 フレームを平均する（FR-DBG-03）。
+            if (frame_count <= pass_timings.discard_frames)
+            {
+                SDEngine::LogError(
+                    std::format("--pass-timings には --frames を {} より大きくする", pass_timings.discard_frames));
+                return SDEngine::ExitCode::BAD_ARGUMENTS;
+            }
+            request.pass_timings = &pass_timings;
+        }
+        const auto image = (*scene)(**device, request);
         if (!image)
         {
             // 描くのに要るデータ（Sponza など）が無いときは、FAIL でなく理由付きの SKIP にする（D-ENG-57）。
@@ -272,6 +344,20 @@ namespace
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
 
+        if (options.pass_timings_path)
+        {
+            const auto judged = WritePassTimings(*options.pass_timings_path, pass_timings,
+                                                 std::string((*device)->GetAdapterName()), request, errors + warnings);
+            if (!judged)
+            {
+                return SDEngine::ExitCode::FAIL;
+            }
+            if (*judged == SDEngine::RenderGraph::JudgeKind::Fail || errors + warnings != 0)
+            {
+                return SDEngine::ExitCode::FAIL;
+            }
+            return SDEngine::ExitCode::PASS;
+        }
         if (options.compare_path)
         {
             return SDEngine::CompareWithCandidate(*image, *options.compare_path, (*device)->GetAdapterName(),
@@ -615,6 +701,28 @@ namespace
         }
         // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
         SDEngine::DebugPanels debug_panels;
+        // 「Memory」パネル（FR-DBG-05）の値の元。トランジェントのプールは、この組み立てにまだ無いので渡さない。
+        SDEngine::RenderGraph::SetMemoryPanelSources(device->get(), nullptr);
+        // 「Volume」パネル（FR-DBG-06）の値の元。ECS から取り出した RenderScene の Camera の候補と Volume を読む。
+        // Default Profile は Render Pipeline Asset（FR-INS-09）がまだ無いので null。Camera の候補が変わったら、
+        // パネルの定義を作り直す。解除は、この宣言の寿命の終わり。
+        SDEngine::RenderPipeline::SetVolumeDebugPanelSource(
+            {.scene = &SDEngine::GetRenderExtractContext().scene,
+             .default_profile = nullptr,
+             .entity_name = [&scene_holder](const SDEngine::Guid& guid) -> std::string {
+                 const auto entity = scene_holder.Get().FindEntity(guid);
+                 return entity && entity->Has<SDEngine::Scene::EntityInfo>()
+                            ? entity->Read<SDEngine::Scene::EntityInfo>().name
+                            : std::string();
+             },
+             .on_definition_changed = [&debug_panels] { debug_panels.MarkChanged(); }});
+        struct VolumeDebugPanelReset
+        {
+            ~VolumeDebugPanelReset()
+            {
+                SDEngine::RenderPipeline::SetVolumeDebugPanelSource({});
+            }
+        } volume_debug_panel_reset;
         std::optional<SDEngine::EditorLink::DebugPanelService> debug_service;
         if (editor)
         {
@@ -631,6 +739,17 @@ namespace
                 static_cast<void>(editor->Send(envelope));
             });
         }
+        // 「Render Graph」パネルの Pass timings の値の元（FR-DBG-03）。窓の描画はまだ Render Graph
+        // のパスで実行していないので、 パスの集まりは空のまま（表は空）。解除は、この宣言の寿命の終わり。
+        SDEngine::RenderGraph::PassTimingAverager pass_timing_averager(60);
+        SDEngine::RenderGraph::SetPassTimingPanelSource(&pass_timing_averager);
+        struct PassTimingPanelReset
+        {
+            ~PassTimingPanelReset()
+            {
+                SDEngine::RenderGraph::SetPassTimingPanelSource(nullptr);
+            }
+        } pass_timing_panel_reset;
         using Clock = std::chrono::steady_clock;
         std::optional<Clock::time_point> previous_frame_start;
         float frames_per_second = 0.0f;
@@ -840,6 +959,10 @@ namespace
                 SDEngine::LogError(std::format("フレーム {} を描けない: {}", frame, DescribeHresult(recorded.error())));
                 return 1;
             }
+            // 「Render Graph」パネルの Pass timings（FR-DBG-03）。GpuTimer
+            // が読めた最新のフレームだけ足す（同じ読み戻しは数えない）。
+            pass_timing_averager.AddFrame((*gpu_timer)->GetTimingsFrame(), (*gpu_timer)->GetPassTimings(),
+                                          (*gpu_timer)->GetFrameMilliseconds());
             if (stats_sender)
             {
                 // CPU 時間は、メインループ 1 回分。GPU 時間は測っていないので負の値を渡し、Display Stats（FR-DBG-02）が

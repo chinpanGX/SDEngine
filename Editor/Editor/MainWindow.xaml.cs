@@ -64,8 +64,8 @@ public partial class MainWindow : Window
         _logs = logs;
         // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
         var playback = new PlaybackViewModel(connection.Channel);
-        var viewModel = new MainWindowViewModel(
-            connection.Channel, new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets), playback, panels.Panels);
+        var shellCommands = new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets);
+        var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels);
         DataContext = viewModel;
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
@@ -110,6 +110,8 @@ public partial class MainWindow : Window
         testScene?.Apply(Scene, Selection, schema, database);
         // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
+        // Edit メニューの Duplicate、Delete、Rename（FR-HIE-04）は、Hierarchy のコマンドにつなぐ。
+        shellCommands.AttachHierarchy(_hierarchy.Commands!);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。

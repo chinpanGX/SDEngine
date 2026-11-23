@@ -9,7 +9,8 @@ internal static class TestScenes
     private static readonly Lazy<SchemaDocument> Schema = new(SampleScenes.LoadSchema);
 
     /// <summary>
-    /// <c>Root(A(A1,A2),B)</c> の形で、名前と親子（兄弟の順）を書いて、シーンを作る。名前は ( ) , を含まない文字列（前後の空白は捨てる）。
+    /// <c>Root(A(A1,A2),B)</c> の形で、名前と親子（兄弟の順）を書いて、シーンを作る。名前は ( ) , [ を含まない文字列（前後の空白は捨てる）。
+    /// 名前の直後の <c>[Light]</c> は、そのコンポーネントを持たせる書き方（<c>[Camera;Light]</c> で複数）。
     /// 根は 1 つ以上並べてよい（<c>A,B</c>）。返す辞書は、名前からエンティティの ID を引く（名前は重ならないこと）。
     /// </summary>
     public static (SceneDocument Document, IReadOnlyDictionary<string, EntityId> Ids) Tree(string spec)
@@ -55,6 +56,18 @@ internal static class TestScenes
         document.SetFields(id, EntityInfoView.TypeName, [("name", System.Text.Json.Nodes.JsonValue.Create(name))]);
     }
 
+    /// <summary>エンティティの EntityInfo の窓口（名前など）。</summary>
+    public static EntityInfoView EntityInfo(this SceneDocument document, EntityId id)
+    {
+        return new EntityInfoView(document.Find(id)!.FindComponent(EntityInfoView.TypeName)!);
+    }
+
+    /// <summary>シーンのファイルの文字列（D-ENG-59）。GUID、親、並び、コンポーネントの比較に使う。</summary>
+    public static string Write(SceneDocument document)
+    {
+        return SceneYaml.Write(document, Schema.Value);
+    }
+
     /// <summary>エンティティの子の ID（兄弟の順）。</summary>
     public static IReadOnlyList<EntityId> Children(this SceneDocument document, EntityId id)
     {
@@ -77,11 +90,25 @@ internal static class TestScenes
         string spec, ref int position, EntityId? parent, int index, SceneDocument document, Dictionary<string, EntityId> ids)
     {
         var start = position;
-        while (position < spec.Length && spec[position] is not ('(' or ')' or ','))
+        while (position < spec.Length && spec[position] is not ('(' or ')' or ',' or '['))
         {
             position++;
         }
         var name = spec[start..position].Trim();
+        var extra = new List<ComponentData>();
+        if (position < spec.Length && spec[position] == '[')
+        {
+            var close = spec.IndexOf(']', position);
+            if (close < 0)
+            {
+                throw new FormatException($"] が足りない: {spec}");
+            }
+            foreach (var typeName in spec[(position + 1)..close].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                extra.Add(ComponentData.CreateDefault(Schema.Value, typeName));
+            }
+            position = close + 1;
+        }
         if (name.Length == 0)
         {
             throw new FormatException($"{start} 文字目に名前が要る: {spec}");
@@ -89,7 +116,7 @@ internal static class TestScenes
 
         var id = EntityId.NewId();
         ids.Add(name, id);
-        document.CreateEntity(id, parent, index, [SampleScenes.Info(Schema.Value, name)]);
+        document.CreateEntity(id, parent, index, [SampleScenes.Info(Schema.Value, name), .. extra]);
 
         if (position < spec.Length && spec[position] == '(')
         {

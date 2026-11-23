@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Selection;
@@ -18,6 +19,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
 {
     private readonly SceneDocument _document;
     private readonly SelectionService _selection;
+    private readonly UndoStack? _undo;
     private readonly Dictionary<EntityId, HierarchyRowViewModel> _rows = [];
     private readonly ObservableCollection<HierarchyRowViewModel> _visible = [];
     private readonly HierarchyRowViewModel _sceneRow;
@@ -33,7 +35,9 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(selection);
         _document = document;
         _selection = selection;
+        _undo = undo;
         Drop = undo is null ? null : new HierarchyDrop(document, undo);
+        Commands = undo is null ? null : new HierarchyCommands(document, selection, undo, this);
         _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true);
         VisibleRows = new ReadOnlyObservableCollection<HierarchyRowViewModel>(_visible);
 
@@ -46,12 +50,37 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     /// <summary>行のドラッグ＆ドロップ（FR-HIE-02）。Undo の履歴を渡さなかったときは null。</summary>
     public HierarchyDrop? Drop { get; }
 
+    /// <summary>
+    /// 名前の変更、複製、削除のコマンド（FR-HIE-04）。Edit メニュー、右クリックのメニュー、ショートカット（FR-EDT-07）が同じものを呼ぶ。
+    /// Undo の履歴を渡さなかったときは null。
+    /// </summary>
+    public HierarchyCommands? Commands { get; }
+
+    /// <summary>名前を入力中の行。無ければ null。</summary>
+    public HierarchyRowViewModel? EditingRow { get; private set; }
+
+    /// <summary>入力中の行があれば、入力を確定する（フォーカスが外れたとき、別の操作に移るとき）。</summary>
+    public void CommitEditing()
+    {
+        EditingRow?.CommitRename();
+    }
+
+    /// <summary>エンティティの名前の入力を始める。行が無い、または見えていない（検索で外れた、閉じた親の中）ときは何もしない。</summary>
+    public void BeginRename(EntityId id)
+    {
+        if (_rows.TryGetValue(id, out var row) && _visible.Contains(row))
+        {
+            row.BeginRename();
+        }
+    }
+
     /// <summary>見えている行を、上から順に平らに並べたもの。先頭はシーンの行。展開した親の子だけが入る（検索中は、当てはまる行だけ）。</summary>
     public ReadOnlyObservableCollection<HierarchyRowViewModel> VisibleRows { get; }
 
     /// <summary>
-    /// 検索の文字（最小の形。D-PH-20）。空でないあいだは、名前に文字を含むエンティティだけを、字下げなしの平らな一覧で出す。
-    /// 空に戻すとツリーに戻る。
+    /// 検索の文字（FR-HIE-06。D-SCOPE-12）。空白で区切った語（名前の一部、<c>t:Light</c> のような種類）をすべて満たすエンティティだけを、
+    /// 字下げなしの平らな一覧で出す（祖先の行は出さない。Unity と同じ）。一覧の中でも選択と、リネームなどの操作はできる。
+    /// 空（空白だけを含む）に戻すとツリーに戻り、選択したエンティティの祖先をすべて開く。
     /// </summary>
     public string SearchText
     {
@@ -63,7 +92,12 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
             {
                 return;
             }
+            var wasSearching = !_query.IsEmpty;
             _query = new HierarchySearchQuery(value);
+            if (wasSearching && _query.IsEmpty)
+            {
+                ExpandAncestorsOfSelection();
+            }
             RefreshVisible();
         }
     }
@@ -277,14 +311,25 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                     }
                     break;
                 case EntityDestroyed destroyed:
-                    structural |= _rows.Remove(destroyed.Id);
+                    if (_rows.Remove(destroyed.Id, out var removedRow))
+                    {
+                        DetachRow(removedRow);
+                        structural = true;
+                    }
                     if (_anchor == destroyed.Id)
                     {
                         _anchor = null;
                     }
                     break;
-                case EntityReparented:
+                case EntityReparented reparented:
+                    RefreshActive(reparented.Id);
                     structural = true;
+                    break;
+                case ComponentAdded or ComponentRemoved:
+                    structural |= !_query.IsEmpty;   // 検索中は、種類の語で当てはまるかが変わる
+                    break;
+                case FieldsChanged { TypeName: EntityInfoView.TypeName } active when active.Paths.Contains("isActive"):
+                    RefreshActive(active.Id);
                     break;
                 case FieldsChanged { TypeName: EntityInfoView.TypeName } fields when fields.Paths.Contains("name"):
                     if (_rows.TryGetValue(fields.Id, out var row) && _document.Find(fields.Id) is { } renamed)
@@ -302,6 +347,29 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
             RefreshVisible();
         }
         RefreshSceneRow();
+    }
+
+    // 検索を消してツリーに戻るとき、選択したエンティティが見えるよう、祖先をすべて開く（D-SCOPE-12）。
+    private void ExpandAncestorsOfSelection()
+    {
+        foreach (var id in _selection.Selected)
+        {
+            for (var parent = _document.Find(id)?.Parent; parent is { } ancestor; parent = _document.Find(ancestor)?.Parent)
+            {
+                if (_rows.TryGetValue(ancestor, out var row) && !row.IsExpanded)
+                {
+                    _suspendRefresh++;
+                    try
+                    {
+                        row.IsExpanded = true;
+                    }
+                    finally
+                    {
+                        _suspendRefresh--;
+                    }
+                }
+            }
+        }
     }
 
     private void OnMetadataChanged(object? sender, EventArgs e)
@@ -332,7 +400,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     {
         foreach (var row in _rows.Values)
         {
-            row.ExpandedChanged -= OnRowExpandedChanged;
+            DetachRow(row);
         }
         _rows.Clear();
         _anchor = null;
@@ -348,8 +416,102 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         // 根は、最初から開く（Unity の Hierarchy のシーンの直下と同じ見え方）。子は閉じる。
         var row = new HierarchyRowViewModel(entity.Id, NameOf(entity)) { IsExpanded = entity.Parent is null };
         row.IsSelected = _selection.Selected.Contains(entity.Id);
+        row.IsActive = IsActiveWithAncestors(entity);
         row.ExpandedChanged += OnRowExpandedChanged;
+        row.EditingStarting += OnRowEditingStarting;
+        row.RenameRequested += OnRowRenameRequested;
+        row.PropertyChanged += OnRowPropertyChanged;
         return row;
+    }
+
+    // 消えた（作り直す）行の、イベントの結びを外し、入力中なら取りやめる。
+    private void DetachRow(HierarchyRowViewModel row)
+    {
+        row.ExpandedChanged -= OnRowExpandedChanged;
+        row.EditingStarting -= OnRowEditingStarting;
+        row.RenameRequested -= OnRowRenameRequested;
+        row.PropertyChanged -= OnRowPropertyChanged;
+        if (ReferenceEquals(EditingRow, row))
+        {
+            row.CancelRename();
+            EditingRow = null;
+        }
+    }
+
+    // 入力できる行は 1 つだけ。別の行の入力を始めるときは、先の行を確定する。
+    private void OnRowEditingStarting(HierarchyRowViewModel row)
+    {
+        EditingRow?.CommitRename();
+    }
+
+    private void OnRowPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(HierarchyRowViewModel.IsEditing) && sender is HierarchyRowViewModel row)
+        {
+            EditingRow = row.IsEditing ? row : (ReferenceEquals(EditingRow, row) ? null : EditingRow);
+        }
+    }
+
+    // 名前の確定は、EntityInfo の name の SetFieldsCommand 1 回（Undo の履歴が無いときは、積まずに直接書く）。
+    private void OnRowRenameRequested(HierarchyRowViewModel row, string name)
+    {
+        if (_document.Find(row.Id)?.FindComponent(EntityInfoView.TypeName) is null)
+        {
+            return;
+        }
+        var command = SetFieldsCommand.Create(_document, row.Id, EntityInfoView.TypeName, ("name", JsonValue.Create(name)));
+        if (_undo is null)
+        {
+            command.Do();
+        }
+        else
+        {
+            _undo.Execute(command);
+        }
+    }
+
+    // 自分と祖先がすべて有効か（FR-HIE-05）。
+    private bool IsActiveWithAncestors(EntityData entity)
+    {
+        for (EntityData? current = entity; current is not null; current = current.Parent is { } parent ? _document.Find(parent) : null)
+        {
+            if (!IsEntityActive(current))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool IsEntityActive(EntityData entity)
+    {
+        return entity.FindComponent(EntityInfoView.TypeName) is not { } info || new EntityInfoView(info).IsActive;
+    }
+
+    // そのエンティティと子孫の行の IsActive を直す（有効の変更と親の変更のとき。祖先の結果を下に渡し、祖先をたどり直さない）。
+    private void RefreshActive(EntityId id)
+    {
+        if (_document.Find(id) is not { } entity)
+        {
+            return;
+        }
+        RefreshActive(entity, entity.Parent is { } parent && _document.Find(parent) is { } parentEntity ? IsActiveWithAncestors(parentEntity) : true);
+    }
+
+    private void RefreshActive(EntityData entity, bool parentActive)
+    {
+        var active = parentActive && IsEntityActive(entity);
+        if (_rows.TryGetValue(entity.Id, out var row))
+        {
+            row.IsActive = active;
+        }
+        foreach (var childId in entity.Children)
+        {
+            if (_document.Find(childId) is { } child)
+            {
+                RefreshActive(child, active);
+            }
+        }
     }
 
     private void RefreshSceneRow()
@@ -380,7 +542,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
             foreach (var entity in _document.Entities())
             {
                 var row = _rows[entity.Id];
-                if (_query.Matches(row.Name))
+                if (_query.Matches(entity))
                 {
                     row.Depth = 0;
                     row.HasChildren = entity.Children.Count > 0;

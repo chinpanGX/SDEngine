@@ -112,7 +112,7 @@ switch ($Command) {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         $generator = Join-Path $root 'Tools\ProtocolGen\ProtocolGen.csproj'
-        & dotnet run --project $generator -c $Configuration -- (Join-Path $protocolDir 'protocol.json') (Join-Path $protocolDir 'Generated')
+        & dotnet run --project $generator -c $Configuration -- (Join-Path $protocolDir 'protocol.json') (Join-Path $protocolDir 'schema.json') (Join-Path $protocolDir 'Generated')
         exit $LASTEXITCODE
     }
 }

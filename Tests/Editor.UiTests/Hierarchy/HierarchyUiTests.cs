@@ -47,12 +47,14 @@ public class HierarchyUiTests(Xunit.Abstractions.ITestOutputHelper output)
     // 行は仮想化で使い回され、押したあとは見えている行が変わるので、押したあとは見えている行を取り直す。
     // 使い回しで古くなったボタンを何度も押さないよう、行の名前（このシーンでは重複なし）ごとに 1 回だけ押す。
     // キー入力（SendInput）は、デスクトップの状態によって「アクセスが拒否されました」で失敗した（マウスの Click も同じ）ので使わない。
-    // Toggle は 1 回に約 2 秒かかる（WPF の ToggleButton の UIA の応答）ので、このテストは数分かかる。
+    // Toggle は 1 回に数 ms で、全部で数秒かかる（所要時間はテストの出力に出る）。
     private int OpenAllRows(AutomationElement list)
     {
         var scroll = list.Patterns.Scroll.PatternOrDefault;
         Assert.NotNull(scroll);
         var done = new HashSet<string>();
+        var swToggle = new System.Diagnostics.Stopwatch();
+        var swAll = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow.AddMinutes(5);
         int pressedInRound;
         do
@@ -72,7 +74,7 @@ public class HierarchyUiTests(Xunit.Abstractions.ITestOutputHelper output)
                     var toggle = button.Patterns.Toggle.PatternOrDefault;
                     if (toggle != null && toggle.ToggleState.ValueOrDefault == ToggleState.Off && done.Add(item.Name))
                     {
-                        toggle.Toggle();
+                        swToggle.Start(); toggle.Toggle(); swToggle.Stop();
                         pressed++;
                     }
                 }
@@ -90,6 +92,7 @@ public class HierarchyUiTests(Xunit.Abstractions.ITestOutputHelper output)
         }
         while (pressedInRound > 0 && DateTime.UtcNow < deadline);
         output.WriteLine($"開いた行（押したボタン）: {done.Count}");
+        output.WriteLine($"全部開くのにかかった時間: {swAll.ElapsedMilliseconds} ms（うち Toggle {done.Count} 回で {swToggle.ElapsedMilliseconds} ms）");
         scroll.SetScrollPercent(FlaUI.Core.Patterns.ScrollPatternConstants.NoScroll, 0);
         return done.Count;
     }

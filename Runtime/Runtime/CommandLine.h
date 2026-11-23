@@ -12,6 +12,12 @@
 
 namespace SDEngine
 {
+    struct Resolution
+    {
+        uint32_t width = 0;
+        uint32_t height = 0;
+    };
+
     struct CommandLineOptions
     {
         // 0 は、ウィンドウが閉じられるまで描き続ける。--scene のときは 1 フレームとして扱う。
@@ -34,6 +40,10 @@ namespace SDEngine
         std::optional<std::filesystem::path> project_dir;
         // 窓に描くとき、三角形の代わりに、この glTF を簡易ライティングで描く（FR-RHI-06）。
         std::optional<std::filesystem::path> gltf_path;
+        // --scene の描画先の大きさ（<幅>x<高さ>）。無ければ、テストシーンごとの既定の大きさ（FR-DBG-03）。
+        std::optional<Resolution> resolution;
+        // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
+        std::optional<std::filesystem::path> pass_timings_path;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
         // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。

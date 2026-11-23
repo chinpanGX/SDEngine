@@ -2,8 +2,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
+#include "Core/Guid.h"
 #include "Core/Math.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
@@ -59,6 +61,20 @@ namespace SDEngine::RenderPipeline
         uint32_t volume_mask = 0xFFFFFFFFu;
     };
 
+    // Rendering Debugger の Volume パネル（FR-DBG-06）の Camera の候補 1 つ分。ECS のカメラのほか、Scene View
+    // のカメラ（EditorLink のビューのカメラ。D-ENG-52）も、名前、位置、Volume Mask を決めて足せる。
+    struct RenderCameraEntry
+    {
+        // ECS のカメラのエンティティ（名前は、パネルが GUID で引く）。
+        Guid entity;
+        // ECS に無いカメラ（Scene View）の名前。文字列リテラルなど、ずっと生きているものを指す。空なら entity で引く。
+        // 文字列を持たないのは、毎フレームの確保を避けるため（NFR-11）。
+        std::string_view fixed_name;
+        Float3 position = {0, 0, 0};
+        // Scene View のカメラは全 Layer（0xFFFFFFFF）にする。
+        uint32_t volume_mask = 0xFFFFFFFFu;
+    };
+
     // 描画用のデータのスナップショット（D-ECS-03）。RenderGraph のパスはこれだけを読み、ECS を直接見ない。
     // ECS から作るのは Runtime.exe の RenderExtractSystem（RenderPipeline は Scene を参照しない。D-ENG-52）。
     // コンテナは使い回し、Clear は容量を残す（定常状態でヒープを確保しない。NFR-11）。
@@ -70,6 +86,8 @@ namespace SDEngine::RenderPipeline
         // 描画に使う Camera。無いときは何も描かない。
         std::optional<RenderCamera> camera;
         std::vector<VolumeInput> volumes;
+        // Volume パネルの Camera の候補（有効でアクティブな ECS のカメラ。Tag が MainCamera のものを先頭にする）。
+        std::vector<RenderCameraEntry> cameras;
         // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格 FR-RND-01 まで）が使う仮のもの。
         Float3 ambient = {0.1f, 0.1f, 0.1f};
 

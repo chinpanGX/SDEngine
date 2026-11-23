@@ -5,6 +5,7 @@
 #include <ranges>
 
 #include "Core/Assert.h"
+#include "RenderPipeline/Volume/VolumeBlendTrace.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
@@ -126,6 +127,11 @@ namespace SDEngine::RenderPipeline
         this->default_profile = profile;
     }
 
+    void VolumeManager::SetTrace(VolumeBlendTrace* new_trace)
+    {
+        this->trace = new_trace;
+    }
+
     void VolumeManager::Update(VolumeStack& stack, std::span<const VolumeInput> volumes, const Vector3& camera_position,
                                LayerMask volume_mask)
     {
@@ -133,6 +139,11 @@ namespace SDEngine::RenderPipeline
         if (this->default_profile != nullptr)
         {
             ApplyProfile(stack, *this->default_profile, 1.0f);
+        }
+        if (this->trace != nullptr)
+        {
+            this->trace->Clear();
+            this->trace->RecordDefaults(stack);
         }
 
         this->order.clear();
@@ -164,6 +175,10 @@ namespace SDEngine::RenderPipeline
                 t = volume.weight * (squared_blend > 0.0f ? 1.0f - squared_distance / squared_blend : 1.0f);
             }
             ApplyProfile(stack, *volume.profile, t);
+            if (this->trace != nullptr && t > 0.0f)
+            {
+                this->trace->RecordStep(index, t);
+            }
         }
     }
 }

@@ -12,6 +12,7 @@
 #include <doctest/doctest.h>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/BuiltinAssets.h"
 #include "Common/AllocationCounter.h"
 #include "Common/TemporaryDirectory.h"
 #include "Common/TestGuid.h"
@@ -278,6 +279,34 @@ TEST_CASE("RenderExtractSystem takes the first enabled Camera and the lights fro
     CHECK(light.color.y == doctest::Approx(0.5f));
 }
 
+// FR-DBG-06: Volume パネルの Camera の候補。有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the MainCamera first")
+{
+    ExtractFixture fixture;
+    auto first = *fixture.scene.CreateEntity(TestGuid(1));
+    first.Add(SDEngine::Scene::Transform{.local_position = {1.0f, 0.0f, 0.0f}});
+    first.Add(SDEngine::Scene::Camera{});
+    auto main_camera = *fixture.scene.CreateEntity(TestGuid(2));
+    main_camera.Add(SDEngine::Scene::Transform{.local_position = {2.0f, 0.0f, 0.0f}});
+    main_camera.Add(SDEngine::Scene::EntityInfo{.name = "Main", .tag_string = "MainCamera"});
+    main_camera.Add(SDEngine::Scene::Camera{.volume_mask = {.bits = 6u}});
+    auto disabled = *fixture.scene.CreateEntity(TestGuid(3));
+    disabled.Add(SDEngine::Scene::Transform{});
+    disabled.Add(SDEngine::Scene::Camera{.enabled = false});
+
+    fixture.Run();
+
+    const auto& cameras = fixture.Output().cameras;
+    REQUIRE(cameras.size() == 2);
+    CHECK(cameras[0].entity == TestGuid(2));
+    CHECK(cameras[0].volume_mask == 6u);
+    CHECK(cameras[0].position.x == doctest::Approx(2.0f));
+    CHECK(cameras[1].entity == TestGuid(1));
+    // 描くカメラは、これまでどおり最初の有効なもの。
+    REQUIRE(fixture.Output().camera.has_value());
+    CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(1.0f));
+}
+
 TEST_CASE("RenderExtractSystem passes the Volume inputs to the RenderScene")
 {
     ExtractFixture fixture;
@@ -388,4 +417,34 @@ TEST_CASE("ModelLibrary does not draw a model whose .meta is missing")
 
     CHECK_FALSE(models.FindMesh(MeshRef()).has_value());
     CHECK(models.GetModelCount() == 0);
+}
+
+// 内蔵アセット（FR-PLC-03）は、ファイルも .meta も GUID の表も使わずに、固定の GUID と fileID で引ける。
+TEST_CASE("ModelLibrary resolves the builtin meshes and the default material without a GUID table")
+{
+    SDEngine::Asset::AssetRegistry registry;
+    SDEngine::ModelLibrary models(registry, std::filesystem::path());
+    const SDEngine::Guid guid = SDEngine::Asset::BuiltinAssets::GetGuid().GetGuid();
+
+    for (const auto& asset : SDEngine::Asset::BuiltinAssets::GetAssets())
+    {
+        const SDEngine::AssetRef reference{.guid = guid, .file_id = asset.file_id};
+        if (asset.kind == SDEngine::Asset::BuiltinAssetKind::Mesh)
+        {
+            const auto mesh = models.FindMesh(reference);
+            REQUIRE(mesh.has_value());
+            CHECK(models.GetModel(mesh->model).meshes[mesh->mesh].name == asset.name);
+        }
+        else
+        {
+            const auto material = models.FindMaterial(reference);
+            REQUIRE(material.has_value());
+            CHECK(models.GetModel(material->model).materials[material->material].name == asset.name);
+        }
+    }
+    // 3 つのメッシュと 1 つのマテリアルは、同じモデル（1 つ）に入る。
+    CHECK(models.GetModelCount() == 1);
+
+    // 内蔵の GUID で、表に無い fileID は引けない。
+    CHECK_FALSE(models.FindMesh({.guid = guid, .file_id = 1}).has_value());
 }

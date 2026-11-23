@@ -9,6 +9,7 @@
 
 namespace SDEngine::RenderPipeline
 {
+    class VolumeBlendTrace;
     class VolumeProfile;
     class VolumeStack;
 
@@ -25,6 +26,10 @@ namespace SDEngine::RenderPipeline
         // 欄は Render Pipeline Asset（FR-INS-09）。呼び出し側が持つ Profile を指し、Update のあいだ生かしておく。
         void SetDefaultProfile(const VolumeProfile* profile);
 
+        // ブレンドの途中の記録先（FR-DBG-06）。Update のたびに、記録を作り直す。null（既定）は記録しない。
+        // 呼び出し側が持ち、Update のあいだ生かしておく。
+        void SetTrace(VolumeBlendTrace* trace);
+
         // stack を、既定値、Default Profile、対象の Volume の順に重ねた値にする。
         // 対象は、有効で Profile と正の weight を持ち、Layer が volume_mask に含まれる Volume。
         // 毎フレーム通るので、並べ替えの作業領域をメンバで使い回し、定常状態ではヒープを確保しない（D-ENG-37）。
@@ -33,6 +38,7 @@ namespace SDEngine::RenderPipeline
 
       private:
         const VolumeProfile* default_profile = nullptr;
+        VolumeBlendTrace* trace = nullptr;
         std::vector<uint32_t> order;
     };
 }

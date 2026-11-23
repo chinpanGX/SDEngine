@@ -75,10 +75,15 @@
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
+    <ClCompile Include="Asset\BuiltinAssetsTests.cpp" />
+    <ClCompile Include="Asset\BuiltinPrimitivesTests.cpp" />
     <ClCompile Include="Asset\MeshCompareTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
+    <ClCompile Include="RenderGraph\AliasingSavingsTests.cpp" />
+    <ClCompile Include="RenderGraph\MemoryPanelTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\GpuMemoryStatsTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
@@ -86,6 +91,7 @@
     <ClCompile Include="RenderGraph\ExecutionOrderTests.cpp" />
     <ClCompile Include="RenderGraph\PassMarkerAndTimestampTests.cpp" />
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
+    <ClCompile Include="RenderGraph\PassTimingTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphPanelTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />
@@ -175,6 +181,7 @@
     <ClCompile Include="RenderPipeline\VolumeTestComponents.cpp" />
     <ClCompile Include="RenderPipeline\VolumeParameterTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeBlendTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeDebugPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />

@@ -3,6 +3,7 @@
 
 #include <set>
 
+#include "Asset/BuiltinAssets.h"
 #include "Core/Assert.h"
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/Reflection/TypeRegistry.h"
@@ -10,6 +11,11 @@
 
 namespace SDEngine::EditorLink
 {
+    std::string WriteEditorSchemaJson()
+    {
+        return WriteSchemaJson(Asset::BuiltinAssets::ToSchemaJson());
+    }
+
     std::string WriteProtocolJson()
     {
         nlohmann::json messages = nlohmann::json::array();

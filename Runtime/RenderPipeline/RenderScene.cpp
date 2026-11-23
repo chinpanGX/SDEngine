@@ -11,5 +11,6 @@ namespace SDEngine::RenderPipeline
         this->lights.clear();
         this->camera.reset();
         this->volumes.clear();
+        this->cameras.clear();
     }
 }
