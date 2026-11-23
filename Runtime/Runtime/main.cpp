@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -13,6 +14,7 @@
 
 #include <windows.h>
 
+#include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
 #include "Core/Log.h"
@@ -23,6 +25,7 @@
 #include "Core/Window.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "RenderGraph/GpuTimer.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -32,10 +35,15 @@
 #include "RenderHardwareInterface/PipelineCache.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/Camera.h"
+#include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/ShaderHotReload.h"
+#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
@@ -115,6 +123,47 @@ namespace
         return 0;
     }
 
+    // --gltf で指定した glTF を、窓に簡易ライティングで描くための一式（FR-RHI-06）。
+    // device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
+    struct GltfView
+    {
+        GltfView(SDEngine::RenderHardwareInterface::Device& device,
+                 SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
+                 SDEngine::RenderHardwareInterface::FrameResources& frames)
+            : textures(device, heap, frames), models(device, heap, frames, textures)
+        {
+        }
+
+        SDEngine::RenderPipeline::TextureUploader textures;
+        SDEngine::RenderPipeline::ModelUploader models;
+        std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
+        std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
+        SDEngine::Asset::ModelData model;
+        std::optional<SDEngine::RenderPipeline::GpuModel> gpu_model;
+        SDEngine::RenderPipeline::Camera camera;
+        SDEngine::RenderPipeline::SimpleLighting lighting;
+    };
+
+    // モデルの箱がちょうど入る位置から、中心を見るカメラ（Z の手前から、少し上を見下ろす）。
+    SDEngine::RenderPipeline::Camera MakeCameraFor(const SDEngine::Bounds& bounds)
+    {
+        if (bounds.IsEmpty())
+        {
+            return {};
+        }
+        const SDEngine::Float3 center = {(bounds.min.x + bounds.max.x) / 2, (bounds.min.y + bounds.max.y) / 2,
+                                         (bounds.min.z + bounds.max.z) / 2};
+        const float dx = bounds.max.x - bounds.min.x;
+        const float dy = bounds.max.y - bounds.min.y;
+        const float dz = bounds.max.z - bounds.min.z;
+        const float radius = std::max(0.001f, std::sqrt(dx * dx + dy * dy + dz * dz) / 2);
+        SDEngine::RenderPipeline::Camera camera = SDEngine::RenderPipeline::Camera::LookAt(
+            {center.x, center.y + radius * 0.3f, center.z - radius * 1.5f}, center, {0, 1, 0});
+        camera.near_plane = radius * 0.01f;
+        camera.far_plane = radius * 10;
+        return camera;
+    }
+
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
     int32_t RunHeadless(const SDEngine::CommandLineOptions& options)
     {
@@ -136,10 +185,20 @@ namespace
         SDEngine::LogInfo(std::format("Debug Layer: {}、GPU-Based Validation: {}", enable_debug_layer ? "有効" : "無効",
                                       options.gpu_validation ? "有効" : "無効"));
 
+        if (options.data_dir)
+        {
+            SDEngine::SetTestDataDirectory(*options.data_dir);
+        }
         const uint32_t frame_count = std::max(options.frame_count, 1u);
         const auto image = (*scene)(**device, frame_count);
         if (!image)
         {
+            // 描くのに要るデータ（Sponza など）が無いときは、FAIL でなく理由付きの SKIP にする（D-ENG-57）。
+            if (image.error() == SDEngine::TEST_SCENE_DATA_MISSING)
+            {
+                SDEngine::LogWarning("描くのに要るデータが無いので、このテストシーンは SKIP する");
+                return SDEngine::ExitCode::MISSING_DATA;
+            }
             return SDEngine::ExitCode::FAIL;
         }
         if (const auto waited = (*device)->WaitForIdle(); !waited)
@@ -195,8 +254,8 @@ namespace
                 return 1;
             }
             editor = std::move(*connected);
-            SDEngine::LogInfo(std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host,
-                                          options.editor_endpoint->port));
+            SDEngine::LogInfo(
+                std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
         }
 
         auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
@@ -237,6 +296,12 @@ namespace
         if (!frames)
         {
             SDEngine::LogError(std::format("フレームのリソースを作れない: {}", DescribeHresult(frames.error())));
+            return 1;
+        }
+        auto gpu_timer = SDEngine::RenderGraph::GpuTimer::Create(**device, (*frames)->GetFrameCount());
+        if (!gpu_timer)
+        {
+            SDEngine::LogError(std::format("GPU のタイマを作れない: {}", DescribeHresult(gpu_timer.error())));
             return 1;
         }
 
@@ -287,6 +352,46 @@ namespace
             return 1;
         }
 
+        std::optional<GltfView> gltf_view;
+        if (options.gltf_path)
+        {
+            const std::u8string utf8_path = options.gltf_path->generic_u8string();
+            auto model = SDEngine::Asset::ImportGltf(std::string(utf8_path.begin(), utf8_path.end()));
+            if (!model)
+            {
+                SDEngine::LogError(std::format("glTF を読めない: {}", DescribeHresult(model.error())));
+                return 1;
+            }
+            SDEngine::RenderHardwareInterface::CreateDefaultSamplers(**device, **heap);
+            gltf_view.emplace(**device, **heap, **frames);
+            gltf_view->model = std::move(*model);
+            auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(
+                **device, **heap, **frames, (*swap_chain)->GetCurrentBackBuffer().GetFormat());
+            if (!renderer)
+            {
+                SDEngine::LogError(std::format("簡易描画を作れない: {}", DescribeHresult(renderer.error())));
+                return 1;
+            }
+            gltf_view->renderer = std::move(*renderer);
+            auto depth = SDEngine::RenderHardwareInterface::Texture::CreateDepthStencil(
+                **device, (*swap_chain)->GetCurrentBackBuffer().GetWidth(),
+                (*swap_chain)->GetCurrentBackBuffer().GetHeight());
+            if (!depth)
+            {
+                SDEngine::LogError(std::format("深度を作れない: {}", DescribeHresult(depth.error())));
+                return 1;
+            }
+            gltf_view->depth = std::move(*depth);
+            gltf_view->camera = MakeCameraFor(gltf_view->model.ComputeBounds());
+            const SDEngine::Float3 light = {0.3f, 0.9f, -0.3f};
+            const float length = std::sqrt(light.x * light.x + light.y * light.y + light.z * light.z);
+            gltf_view->lighting.to_light = {light.x / length, light.y / length, light.z / length};
+            gltf_view->lighting.ambient = {0.25f, 0.27f, 0.32f};
+            SDEngine::LogInfo(std::format("glTF を読んだ: メッシュ {}、マテリアル {}、三角形 {}",
+                                          gltf_view->model.CountMeshes(), gltf_view->model.CountMaterials(),
+                                          gltf_view->model.CountTriangles()));
+        }
+
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
@@ -317,13 +422,41 @@ namespace
             if (recorded)
             {
                 SDEngine::RenderHardwareInterface::CommandList& commands = (*frames)->GetCommandList();
+                if (const auto timed = (*gpu_timer)->BeginFrame(commands); !timed)
+                {
+                    SDEngine::LogError(
+                        std::format("GPU のタイムスタンプを読めない: {}", DescribeHresult(timed.error())));
+                    return 1;
+                }
                 commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
-                commands.SetDescriptorHeaps(**heap);
-                commands.SetPipeline(**root, pipeline_cache.Get(*pipeline), back_buffer);
-                commands.SetRootConstants(VERTICES);
-                commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
-                commands.Draw(3);
+                if (gltf_view)
+                {
+                    gltf_view->textures.Collect();
+                    gltf_view->models.Collect();
+                    if (!gltf_view->gpu_model)
+                    {
+                        auto uploaded = gltf_view->models.Upload(gltf_view->model);
+                        if (!uploaded)
+                        {
+                            SDEngine::LogError(
+                                std::format("glTF を GPU に載せられない: {}", DescribeHresult(uploaded.error())));
+                            return 1;
+                        }
+                        gltf_view->gpu_model = std::move(*uploaded);
+                    }
+                    gltf_view->renderer->Render(*gltf_view->gpu_model, gltf_view->camera, gltf_view->lighting,
+                                                back_buffer, *gltf_view->depth);
+                }
+                else
+                {
+                    commands.SetDescriptorHeaps(**heap);
+                    commands.SetPipeline(**root, pipeline_cache.Get(*pipeline), back_buffer);
+                    commands.SetRootConstants(VERTICES);
+                    commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
+                    commands.Draw(3);
+                }
                 commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
+                (*gpu_timer)->EndFrame(commands);
                 recorded = (*frames)->EndFrame();
             }
             if (recorded)
@@ -371,6 +504,9 @@ int main(int argc, char** argv)
     const UINT original_console_code_page = GetConsoleOutputCP();
     SetConsoleOutputCP(CP_UTF8);
 
+    // WIC を使う画像の読み書きのため、COM(MTA) を終わりまで初期化しておく。
+    const HRESULT com_result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
     // マニフェストが付いていないと、日本語のパスが OS の既定の文字コードで壊れる。
     // 気づかずに進まないよう、ここで止める（D-ENG-21）。
     SDEngine::Check(GetACP() == CP_UTF8, "UTF-8 モードで動いていない（Cpp.Utf8.manifest が埋め込まれていない）");
@@ -394,6 +530,10 @@ int main(int argc, char** argv)
         exit_code = SDEngine::ExitCode::BAD_ARGUMENTS;
     }
 
+    if (SUCCEEDED(com_result))
+    {
+        CoUninitialize();
+    }
     SetConsoleOutputCP(original_console_code_page);
     return exit_code;
 }

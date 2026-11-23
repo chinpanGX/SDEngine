@@ -12,7 +12,8 @@ namespace SDEngine::RenderHardwareInterface
         D3D12_ROOT_PARAMETER1 constants = {};
         constants.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
         constants.Constants.Num32BitValues = CONSTANT_COUNT;
-        constants.ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+        // bindless のテクスチャとサンプラの番号を、ピクセルシェーダでも読む（FR-RHI-04）。
+        constants.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
         D3D12_VERSIONED_ROOT_SIGNATURE_DESC desc = {};
         desc.Version = D3D_ROOT_SIGNATURE_VERSION_1_1;
         desc.Desc_1_1.NumParameters = 1;

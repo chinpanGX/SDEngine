@@ -29,8 +29,8 @@ namespace SDEngine::RenderHardwareInterface
         static constexpr uint32_t MAX_FRAME_COUNT = 3;
 
         // frame_count が 2 か 3 の外なら Check で止める。
-        [[nodiscard]] static Result<std::unique_ptr<FrameResources>> Create(
-            Device& device, uint32_t frame_count = DEFAULT_FRAME_COUNT);
+        [[nodiscard]] static Result<std::unique_ptr<FrameResources>> Create(Device& device,
+                                                                            uint32_t frame_count = DEFAULT_FRAME_COUNT);
 
         ~FrameResources();
         FrameResources(const FrameResources&) = delete;
@@ -47,6 +47,11 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] CommandList& GetCommandList() noexcept;
         [[nodiscard]] UploadRingBuffer& GetUploadRing() noexcept;
         [[nodiscard]] uint32_t GetFrameCount() const noexcept;
+        // 今のフレームの EndFrame が出す信号の値。このフレームのコマンドが使うものを、この値の完了まで残すために使う。
+        // BeginFrame から EndFrame までのあいだに、ほかの信号（WaitIdle など）を出すと、この値はずれる。
+        [[nodiscard]] uint64_t GetFrameFenceValue() const noexcept;
+        // GPU が過ぎた信号の値。
+        [[nodiscard]] uint64_t GetCompletedFenceValue() const;
 
       private:
         explicit FrameResources(Device& owner);

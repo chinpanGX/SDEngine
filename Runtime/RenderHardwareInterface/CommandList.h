@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/ResourceState.h"
 
 struct ID3D12CommandAllocator;
 struct ID3D12GraphicsCommandList;
@@ -18,10 +19,15 @@ namespace SDEngine::RenderHardwareInterface
     class RootSignature;
     class GraphicsPipelineState;
     class Device;
+    class Buffer;
     class Texture;
     class ReadbackBuffer;
+    class UploadRingBuffer;
+    struct SubresourceFootprint;
+    struct UploadAllocation;
 
-    // 引数なしの Begin は、自分の 1 つのアロケータを使うので、前の記録を GPU が終えてから呼ぶ。複数フレームは FrameResources が使う。
+    // 引数なしの Begin は、自分の 1 つのアロケータを使うので、前の記録を GPU が終えてから呼ぶ。複数フレームは
+    // FrameResources が使う。
     // 各コマンドは、テクスチャを要る状態へ自動で遷移させる（呼び出し側が状態を覚えなくてよいように）。
     class CommandList
     {
@@ -39,14 +45,49 @@ namespace SDEngine::RenderHardwareInterface
 
         // state は D3D12_RESOURCE_STATES。
         void Transition(Texture& texture, uint32_t state);
+        // 遷移の並びを、1 回の ResourceBarrier で出す。今の状態は各テクスチャが持つ。すでに after
+        // の状態のものは出さず、 出したものはテクスチャの状態を更新する。RenderGraph
+        // が、パスの前のバリアをまとめて出すために使う。
+        void ResourceBarriers(std::span<const ResourceTransition> transitions);
+        // 同じメモリに置いた before から after へ、メモリの持ち主を切り替える（エイリアスのバリア）。after
+        // の中身は未定義 になる。
+        void AliasingBarrier(Texture& before, Texture& after);
+        // after と重なる範囲を使っていたすべてのリソース（相手が決まらないとき）から、after へ切り替える。
+        void AliasingBarrierFromAll(Texture& after);
+        // 中身を捨てる。Placed Resource を切り替えた直後の描画先の中身を決めるのに、クリアの代わりに使える。
+        // texture は、描画先として使える状態（RenderTarget）にあるときに呼ぶ。
+        void DiscardResource(Texture& texture);
+        // シェーダ（ピクセルとそれ以外）から読む状態へ遷移させる。
+        // d3d12.h を出さずに、RenderPipeline から使えるようにする。
+        void TransitionToShaderResource(Texture& texture);
         void ClearRenderTarget(Texture& texture, const std::array<float, 4>& color);
         // DIRECTLY_INDEXED のルートシグネチャは、結びつけたヒープを求めるので SetPipeline より先に呼ぶ。
         void SetDescriptorHeaps(const DescriptorHeap& heap);
         void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target);
+        // 深度つき。depth は Texture::CreateDepthStencil で作ったもの（深度の書き込みの状態にする）。
+        void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target,
+                         Texture& depth);
+        // 深度を 0（Reverse-Z の最も遠い）、ステンシルを 0 にする（D-CNV-02）。
+        void ClearDepthStencil(Texture& depth);
         void SetRootConstants(std::span<const float> values);
+        // テクスチャとサンプラの番号など、整数をそのまま渡す。
+        void SetRootConstants(std::span<const uint32_t> values);
         void SetViewportAndScissor(uint32_t width, uint32_t height);
         void Draw(uint32_t vertex_count);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
+        // buffer の offset から、footprint の並びでテクスチャの 1 つのサブリソースへ写す。buffer はアップロード用で、
+        // offset は 512 バイトの境目。テクスチャは自動でコピー先の状態にする。
+        void CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,
+                                 const SubresourceFootprint& footprint);
+        // アップロードのリングの allocation（offset が 512 バイトの境目）から、同じように写す。
+        void CopyUploadToTexture(const UploadRingBuffer& ring, const UploadAllocation& allocation, Texture& texture,
+                                 uint32_t subresource, const SubresourceFootprint& footprint);
+
+        // DEFAULT ヒープのバッファ dst（作ったまま、1 回目の書き込み）へ、size バイト写し、シェーダから読む状態にする。
+        // src は、アップロード用のバッファ（srcOffset から）か、リングの allocation。
+        void CopyBufferToDefaultBuffer(const Buffer& src, uint64_t src_offset, Buffer& dst, uint64_t size);
+        void CopyUploadToDefaultBuffer(const UploadRingBuffer& ring, const UploadAllocation& allocation, Buffer& dst,
+                                       uint64_t size);
 
         [[nodiscard]] ID3D12GraphicsCommandList* GetD3D12CommandList() const noexcept;
 

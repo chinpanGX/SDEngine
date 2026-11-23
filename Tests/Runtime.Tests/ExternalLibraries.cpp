@@ -22,6 +22,7 @@
 #include <nlohmann/json.hpp>
 #include <pix3.h>
 #include <ryml.hpp>
+#include <ufbx.h>
 
 #include <doctest/doctest.h>
 
@@ -78,6 +79,20 @@ TEST_CASE("header-only and source libraries are visible")
     CHECK_MESSAGE(false, "Dear ImGui is not the docking branch");
 #endif
     CHECK(sizeof(ImGuizmo::OPERATION) > 0);
+}
+
+TEST_CASE("ufbx and meshoptimizer (built in Asset) link")
+{
+    // ufbx は、存在しないファイルをエラーで返す（Asset がビルドした ufbx.c にリンクできている）
+    ufbx_error error = {};
+    ufbx_scene* scene = ufbx_load_file("no-such-file.fbx", nullptr, &error);
+    CHECK(scene == nullptr);
+    CHECK(error.type == UFBX_ERROR_FILE_NOT_FOUND);
+
+    // meshoptimizer: 同じ頂点を 1 つにまとめる（Asset がビルドした indexgenerator.cpp にリンクできている）
+    const float vertices[4] = {1.0f, 2.0f, 1.0f, 3.0f};
+    unsigned int remap[4] = {};
+    CHECK(meshopt_generateVertexRemap(remap, nullptr, 4, vertices, 4, sizeof(float)) == 3);
 }
 
 TEST_CASE("rapidyaml reads YAML and reports a broken file as an exception that can be caught")

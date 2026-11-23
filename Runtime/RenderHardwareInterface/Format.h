@@ -8,6 +8,9 @@ namespace SDEngine::RenderHardwareInterface
     enum class Format : uint32_t
     {
         Rgba8Unorm,
+        Rgba8UnormSrgb,
+        // 深度とステンシル（D-RND-10）。ステンシルはまだ使わない。シェーダからは読まない。
+        D32FloatS8X24Uint,
     };
 
     [[nodiscard]] uint32_t GetBytesPerPixel(Format format) noexcept;

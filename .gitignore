@@ -177,3 +177,6 @@ docs/.obsidian/
 # ===== clangd（Tools/Gen-CompileCommands.ps1 が作る）=====
 compile_commands.json
 .cache/
+
+# ===== Sponza（Tools/GetSponza.ps1 が取得する。D-TST-09）=====
+Tests/Data/Sponza/

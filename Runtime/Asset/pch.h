@@ -6,3 +6,6 @@
 
 #include <nlohmann/json.hpp>
 #include <ryml.hpp>
+
+#include <wincodec.h>
+#include <DirectXTex.h>

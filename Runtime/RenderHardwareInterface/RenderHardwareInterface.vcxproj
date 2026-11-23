@@ -42,6 +42,8 @@
     <ClCompile Include="Device.cpp" />
     <ClCompile Include="ShaderCompiler.cpp" />
     <ClCompile Include="Format.cpp" />
+    <ClCompile Include="ResourceState.cpp" />
+    <ClInclude Include="ResourceState.h" />
     <ClCompile Include="Readback.cpp" />
     <ClCompile Include="SwapChain.cpp" />
     <ClCompile Include="Texture.cpp" />
@@ -66,6 +68,11 @@
   <ItemGroup>
     <ClCompile Include="DescriptorHeap.cpp" />
     <ClInclude Include="DescriptorHeap.h" />
+    <ClInclude Include="DescriptorIndexAllocator.h" />
+    <ClCompile Include="Buffer.cpp" />
+    <ClInclude Include="Buffer.h" />
+    <ClCompile Include="Samplers.cpp" />
+    <ClInclude Include="Samplers.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="PipelineState.cpp" />
@@ -84,6 +91,10 @@
     <ClCompile Include="UploadRingBuffer.cpp" />
     <ClInclude Include="UploadRingBuffer.h" />
     <ClCompile Include="FrameResources.cpp" />
+    <ClCompile Include="GpuMarkers.cpp" />
+    <ClInclude Include="GpuMarkers.h" />
+    <ClCompile Include="TimestampQuery.cpp" />
+    <ClInclude Include="TimestampQuery.h" />
     <ClInclude Include="FrameResources.h" />
   </ItemGroup>
   <ItemGroup>
