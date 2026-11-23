@@ -2,6 +2,8 @@
 
 #include "RenderHardwareInterface/CommandList.h"
 
+#include <ranges>
+
 #include "Core/Assert.h"
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -220,6 +222,42 @@ namespace SDEngine::RenderHardwareInterface
         this->list->SetGraphicsRootSignature(root.Get());
         this->list->SetPipelineState(pipeline.Get());
         this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                                  std::span<Texture* const> targets, Texture& depth)
+    {
+        Check(!targets.empty() && targets.size() <= D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT,
+              "描画先の数が 1 から 8 の外");
+        std::array<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> rtvs = {};
+        for (const auto& [index, target] : std::views::enumerate(targets))
+        {
+            Check(target != nullptr, "描画先のテクスチャが空");
+            this->Transition(*target, D3D12_RESOURCE_STATE_RENDER_TARGET);
+            rtvs[index] = target->GetRtv();
+        }
+        this->Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        const auto dsv = depth.GetDsv();
+        this->list->OMSetRenderTargets(static_cast<UINT>(targets.size()), rtvs.data(), FALSE, &dsv);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                                           Texture& depth)
+    {
+        this->Transition(depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        const auto dsv = depth.GetDsv();
+        this->list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetStencilReference(uint32_t reference)
+    {
+        this->list->OMSetStencilRef(reference);
     }
 
     void CommandList::ClearDepthStencil(Texture& depth)

@@ -58,6 +58,8 @@
 #include "RenderGraph/MemoryPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "RenderGraph/RenderGraph.h"
+#include "RenderGraph/TransientResourcePool.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -87,6 +89,9 @@
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
+#include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
@@ -263,8 +268,8 @@ namespace
         SDEngine::RenderPipeline::SimpleLighting lighting;
     };
 
-    // ECS のシーンを窓に描くための一式（FR-ECS-04）。RenderExtractSystem が作る RenderScene を、SimpleMeshRenderer
-    // が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
+    // ECS のシーンを窓に描くための一式（FR-ECS-04）。RenderExtractSystem が作る RenderScene を、DeferredRenderer
+    // （FR-RND-01）が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
     struct SceneView
     {
         SceneView(SDEngine::RenderHardwareInterface::Device& device,
@@ -279,6 +284,13 @@ namespace
         SDEngine::RenderPipeline::TextureUploader textures;
         SDEngine::RenderPipeline::ModelUploader uploader;
         SDEngine::ModelLibrary library;
+        // Deferred 描画（FR-RND-01）。シーンの描画はこれ。材質の表は textures より先に壊す（宣言の逆順）。
+        std::unique_ptr<SDEngine::RenderPipeline::MaterialCache> materials;
+        std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
+        std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
+        SDEngine::RenderGraph::RenderGraph graph;
+        SDEngine::RenderHardwareInterface::GpuMarkers graph_markers;
+        // 選択マスク（アウトライン）と ID バッファ（クリック選択）は、まだ SimpleMeshRenderer が描く。
         std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
         // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
@@ -541,6 +553,7 @@ namespace
         request.scene_file = options.scene_file;
         request.editor_overlay = options.editor_overlay;
         request.selection = options.overlay_selection;
+        request.asset_roots = options.asset_roots;
         if (options.resolution)
         {
             request.width = options.resolution->width;
@@ -909,7 +922,21 @@ namespace
         const auto project_directory = FindProjectDirectory(options);
         if (project_directory)
         {
-            asset_registry.Scan(*project_directory);
+            std::vector<std::string> asset_folders = {"Assets"};
+            for (const std::filesystem::path& root : options.asset_roots)
+            {
+                // 絶対パスは、プロジェクトの下のものだけ、相対にして足す（表のパスはプロジェクトからの相対）。
+                const std::filesystem::path relative =
+                    root.is_absolute() ? root.lexically_relative(*project_directory) : root;
+                if (relative.empty() || *relative.begin() == "..")
+                {
+                    SDEngine::LogWarning(
+                        std::format("--asset-root がプロジェクトの外（無視する）: {}", root.generic_string()));
+                    continue;
+                }
+                asset_folders.push_back(relative.generic_string());
+            }
+            asset_registry.Scan(*project_directory, asset_folders);
             SDEngine::LogInfo(
                 std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
         }
@@ -1536,6 +1563,25 @@ namespace
                     if (!scene_view->renderer)
                     {
                         SDEngine::RenderHardwareInterface::CreateDefaultSamplers(**device, **heap);
+                        auto deferred = SDEngine::RenderPipeline::DeferredRenderer::Create(**device, **heap, **frames,
+                                                                                           back_buffer.GetFormat());
+                        if (!deferred)
+                        {
+                            SDEngine::LogError(
+                                std::format("Deferred 描画を作れない: {}", DescribeHresult(deferred.error())));
+                            return 1;
+                        }
+                        auto materials = SDEngine::RenderPipeline::MaterialCache::Create(
+                            scene_view->textures, asset_registry, project_directory.value_or(std::filesystem::path()));
+                        auto graph_pool = SDEngine::RenderGraph::TransientResourcePool::Create(**device, **heap);
+                        if (!materials || !graph_pool)
+                        {
+                            SDEngine::LogError(std::string("マテリアルの表かグラフのプールを作れない"));
+                            return 1;
+                        }
+                        scene_view->deferred = std::move(*deferred);
+                        scene_view->materials = std::move(*materials);
+                        scene_view->graph_pool = std::move(*graph_pool);
                         auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(**device, **heap, **frames,
                                                                                              back_buffer.GetFormat());
                         if (!renderer)
@@ -1565,8 +1611,36 @@ namespace
                     {
                         SDEngine::LogWarning("GPU に載せられなかったモデルがある（そのモデルは描かない）");
                     }
-                    scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
-                                                 scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
+                    // D-RND-01 のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）を、Render Graph
+                    // で実行する。
+                    {
+                        const SDEngine::RenderPipeline::RenderScene& render_scene =
+                            SDEngine::GetRenderExtractContext().scene;
+                        SDEngine::RenderGraph::RenderGraph& scene_graph = scene_view->graph;
+                        scene_graph.Reset();
+                        const SDEngine::RenderGraph::TextureHandle output_handle = scene_graph.ImportTexture(
+                            "Back Buffer",
+                            {.width = back_buffer.GetWidth(),
+                             .height = back_buffer.GetHeight(),
+                             .format = back_buffer.GetFormat(),
+                             .initial_state = SDEngine::RenderHardwareInterface::ResourceState::RenderTarget,
+                             .final_state = SDEngine::RenderHardwareInterface::ResourceState::RenderTarget});
+                        scene_graph.SetImportedTexture(output_handle, back_buffer);
+                        scene_view->deferred->Render(
+                            scene_graph, render_scene,
+                            SDEngine::RenderPipeline::MakeRenderView(render_scene, back_buffer.GetWidth(),
+                                                                     back_buffer.GetHeight(), scene_view->depth.get()),
+                            scene_view->library.GetGpuModels(), *scene_view->materials, output_handle);
+                        scene_graph.Compile();
+                        scene_view->graph_markers.ClearRecords();
+                        if (const auto executed = scene_graph.Execute(*scene_view->graph_pool, commands,
+                                                                      scene_view->graph_markers, **gpu_timer);
+                            !executed)
+                        {
+                            SDEngine::LogError(std::format("シーンを描けない: {}", DescribeHresult(executed.error())));
+                            return 1;
+                        }
+                    }
                     // Gizmos メニューの値（FR-SV-06）。エディタにつないでいないときは、すべてオン。
                     const SDEngine::EditorLink::ViewOptions view_options =
                         camera_service ? camera_service->GetViewOptions() : SDEngine::EditorLink::ViewOptions{};

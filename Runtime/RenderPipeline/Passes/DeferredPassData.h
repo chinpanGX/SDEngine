@@ -1,0 +1,54 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "RenderGraph/RenderGraphResources.h"
+#include "RenderHardwareInterface/DescriptorIndexAllocator.h"
+#include "RenderPipeline/GBuffer.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class DescriptorHeap;
+    class GraphicsPipelineState;
+    class RootSignature;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
+    struct DeferredDrawItem
+    {
+        RenderHardwareInterface::DescriptorIndex vertex_index = 0;
+        RenderHardwareInterface::DescriptorIndex index_index = 0;
+        uint32_t index_count = 0;
+        uint32_t object_offset = 0;
+        bool double_sided = false;
+    };
+
+    // DeferredRenderer が持ち、パスの execute が、ポインタで読む（execute のキャプチャを PassFunction
+    // の上限に収めるため。 FR-RG-01）。Render ごとに、draws とリングの場所を書き換える。
+    struct DeferredPassData
+    {
+        RenderHardwareInterface::DescriptorHeap* heap = nullptr;
+        std::unique_ptr<RenderHardwareInterface::RootSignature> root;
+        // 添字は double_sided。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> prepass[2];
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gbuffer[2];
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lighting;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> output_copy;
+
+        std::vector<DeferredDrawItem> draws;
+        RenderHardwareInterface::DescriptorIndex ring_index = 0;
+        uint32_t frame_offset = 0;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // 出力が sRGB の形式でないとき、仮の出力のパスが sRGB の符号化をする。
+        bool encode_srgb = false;
+
+        // GBuffer のパスの setup が作り、Deferred Lighting のパスが読む。
+        GBufferTargets targets;
+        RenderGraph::TextureHandle scene_color;
+    };
+}

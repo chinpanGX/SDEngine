@@ -98,14 +98,16 @@ namespace SDEngine::RenderHardwareInterface
         desc.Height = height;
         desc.DepthOrArraySize = 1;
         desc.MipLevels = 1;
-        desc.Format = Detail::ToDxgiFormat(Format::D32FloatS8X24Uint);
+        // Deferred Lighting が深度とステンシルを SRV で読む（FR-RND-01）ので、リソースは typeless で作り、DSV と SRV で
+        // 形式を指定する。
+        desc.Format = DXGI_FORMAT_R32G8X24_TYPELESS;
         desc.SampleDesc.Count = 1;
         desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
         desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
 
         // Reverse-Z: 遠いほうが 0（D-CNV-02）。
         D3D12_CLEAR_VALUE clear_value = {};
-        clear_value.Format = desc.Format;
+        clear_value.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
         clear_value.DepthStencil.Depth = 0.0f;
         clear_value.DepthStencil.Stencil = 0;
         constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_DEPTH_WRITE;
@@ -130,7 +132,7 @@ namespace SDEngine::RenderHardwareInterface
             return std::unexpected(hr);
         }
         D3D12_DEPTH_STENCIL_VIEW_DESC dsv_desc = {};
-        dsv_desc.Format = desc.Format;
+        dsv_desc.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
         dsv_desc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
         device.GetD3D12Device()->CreateDepthStencilView(texture->resource.Get(), &dsv_desc,
                                                         texture->dsv_heap->GetCPUDescriptorHandleForHeapStart());
@@ -279,6 +281,51 @@ namespace SDEngine::RenderHardwareInterface
     {
         Check(this->has_srv, "SRV を作る前に番号を求めた");
         return this->srv_index;
+    }
+
+    Result<void> Texture::CreateDepthSrv(DescriptorHeap& heap)
+    {
+        Check(!this->has_srv, "SRV を 2 回作った");
+        Check(this->dsv_heap != nullptr, "深度として作っていないテクスチャの深度の SRV を作った");
+        const auto depth_index = heap.AllocateResourceIndex();
+        if (!depth_index)
+        {
+            return std::unexpected(depth_index.error());
+        }
+        const auto stencil_index = heap.AllocateResourceIndex();
+        if (!stencil_index)
+        {
+            // 取った番号は、まだ GPU が使っていないので、すぐ返してよい。
+            heap.FreeResourceIndex(*depth_index, 0);
+            return std::unexpected(stencil_index.error());
+        }
+        Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
+        Check(SUCCEEDED(this->resource->GetDevice(IID_PPV_ARGS(&d3d12_device))), "GetDevice に失敗した");
+        D3D12_SHADER_RESOURCE_VIEW_DESC srv = {};
+        srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+        srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+        srv.Texture2D.MipLevels = 1;
+        srv.Format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
+        srv.Texture2D.PlaneSlice = 0;
+        d3d12_device->CreateShaderResourceView(this->resource.Get(), &srv, heap.GetResourceCpuHandle(*depth_index));
+        srv.Format = DXGI_FORMAT_X32_TYPELESS_G8X24_UINT;
+        srv.Texture2D.PlaneSlice = 1;
+        d3d12_device->CreateShaderResourceView(this->resource.Get(), &srv, heap.GetResourceCpuHandle(*stencil_index));
+        this->srv_index = *depth_index;
+        this->stencil_srv_index = *stencil_index;
+        this->has_srv = true;
+        return {};
+    }
+
+    bool Texture::HasSrv() const noexcept
+    {
+        return this->has_srv;
+    }
+
+    DescriptorIndex Texture::GetStencilSrvIndex() const noexcept
+    {
+        Check(this->has_srv && this->dsv_heap != nullptr, "深度の SRV を作る前にステンシルの番号を求めた");
+        return this->stencil_srv_index;
     }
 
     CopyableFootprints Texture::GetCopyableFootprints() const

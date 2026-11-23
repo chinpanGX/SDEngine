@@ -208,3 +208,27 @@ TEST_CASE("AssetRegistry Rescan reflects an added, removed and moved meta and te
     CHECK_FALSE(registry.FindPath(Guid(GUID_B)).has_value());
     std::filesystem::remove_all(root);
 }
+
+TEST_CASE("AssetRegistry scans every folder of the given list and counts an overlapping file once")
+{
+    const std::filesystem::path root = SDEngine::Tests::MakeTemporaryDirectory();
+    WriteFile(root, "Assets/Textures/Brick.png", "x");
+    WriteMeta(root, "Assets/Textures/Brick.png", GUID_A);
+    WriteFile(root, "Tests/Data/Material/Metal.png", "x");
+    WriteMeta(root, "Tests/Data/Material/Metal.png", GUID_B);
+
+    AssetRegistry registry;
+    const std::vector<std::string> folders = {"Assets", "Tests/Data", "Tests/Data/Material", "Missing"};
+    registry.Scan(root, folders);
+
+    CHECK(registry.GetCount() == 2);
+    CHECK(registry.FindPath(Guid(GUID_A)) == "Assets/Textures/Brick.png");
+    CHECK(registry.FindPath(Guid(GUID_B)) == "Tests/Data/Material/Metal.png");
+    CHECK(registry.GetWarnings().empty());
+
+    // 同じ並びで作り直される。
+    std::filesystem::remove(root / "Tests/Data/Material/Metal.png.meta");
+    CHECK(registry.Rescan());
+    CHECK(registry.GetCount() == 1);
+    std::filesystem::remove_all(root);
+}

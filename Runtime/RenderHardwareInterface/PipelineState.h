@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <optional>
+#include <span>
 #include <wrl/client.h>
 #include "Core/Result.h"
 #include "RenderHardwareInterface/Format.h"
@@ -13,11 +14,31 @@ namespace SDEngine::RenderHardwareInterface
     class RootSignature;
     struct ShaderBinary;
 
+    // 深度の比較。Reverse-Z（D-CNV-02）なので、近いほど大きい。
+    enum class DepthCompare : uint32_t
+    {
+        Greater,
+        // Depth Prepass の深度と同じ値の画素だけを描く（GBuffer。D-RND-01）。
+        Equal,
+    };
+
+    // ステンシルの使い方。ステンシルの参照値は CommandList::SetStencilReference で決める（D-RND-10）。
+    enum class StencilMode : uint32_t
+    {
+        None,
+        // 深度テストを通った画素のステンシルを、参照値で置き換える（トゥーンの印を書く）。
+        WriteReference,
+        // ステンシルが参照値と等しい画素だけを描く。ステンシルは書き換えない。
+        TestEqualReference,
+    };
+
     struct GraphicsPipelineOptions
     {
-        // 値があるときは、その形式の深度で Reverse-Z の深度テストをする（比較は GREATER、書き込みあり。D-CNV-02）。
-        // 無いときは深度を使わない。
+        // 値があるときは、その形式の深度で Reverse-Z の深度テストをする（比較は depth_compare、書き込みは depth_write。
+        // D-CNV-02）。無いときは深度を使わない。
         std::optional<Format> depth_format;
+        DepthCompare depth_compare = DepthCompare::Greater;
+        StencilMode stencil = StencilMode::None;
         // true なら裏面も描く（カリングなし）。既定は裏面を捨てる（表は時計回り）。
         bool double_sided = false;
         // false なら深度に書かない（深度テストだけする。グリッドなどのオーバーレイ用）。depth_format
@@ -38,6 +59,10 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] static Result<std::unique_ptr<GraphicsPipelineState>> Create(
             Device& device, const RootSignature& root, const ShaderBinary& vertex, const ShaderBinary& pixel,
             Format format, const GraphicsPipelineOptions& options);
+        // 描画先が複数（MRT。最大 8）、または 0（深度だけ）の PSO。ブレンドは alpha_blend が描画先 0 にだけ効く。
+        [[nodiscard]] static Result<std::unique_ptr<GraphicsPipelineState>> Create(
+            Device& device, const RootSignature& root, const ShaderBinary& vertex, const ShaderBinary& pixel,
+            std::span<const Format> color_formats, const GraphicsPipelineOptions& options);
         ~GraphicsPipelineState();
         GraphicsPipelineState(const GraphicsPipelineState&) = delete;
         GraphicsPipelineState& operator=(const GraphicsPipelineState&) = delete;

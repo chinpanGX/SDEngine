@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "Core/Guid.h"
@@ -52,6 +53,17 @@ namespace SDEngine
         void Update(Scene::SystemContext& context) override;
 
       private:
+        // 前のフレームのワールド行列を、エンティティの GUID の順に並べたもの（モーションベクトル用。FR-RND-01）。
+        // 毎フレームの確保を避けるため、2 本の vector を入れ替えて使い回す。
+        struct EntityWorld
+        {
+            Guid entity;
+            Matrix4x4 world;
+        };
+
         VolumeInputBuilder volume_inputs;
+        std::vector<EntityWorld> previous_worlds;
+        std::vector<EntityWorld> current_worlds;
+        std::optional<RenderPipeline::Camera> previous_camera;
     };
 }

@@ -104,8 +104,15 @@ namespace SDEngine::RenderHardwareInterface
 
         // SRV を作り、heap から番号を 1 つ割り当てる。番号を heap へ返すのは、GPU の完了を知っている持ち主。
         [[nodiscard]] Result<void> CreateSrv(DescriptorHeap& heap);
-        // CreateSrv を呼んだあとだけ呼べる。
+        // CreateSrv を呼んだあとだけ呼べる。深度のテクスチャでは、CreateDepthSrv の深度の番号。
         [[nodiscard]] DescriptorIndex GetSrvIndex() const noexcept;
+        // CreateDepthStencil で作ったものだけ。深度の面（R32_FLOAT）と、ステンシルの面（R8_UINT。G チャンネル）の
+        // SRV を 1 組作る。Deferred Lighting が、世界座標の復元と、トゥーンの画素の判定（Q-TOON-12）に使う。
+        // 番号を heap へ返すのは、GPU の完了を知っている持ち主（CreateSrv と同じ）。
+        [[nodiscard]] Result<void> CreateDepthSrv(DescriptorHeap& heap);
+        [[nodiscard]] bool HasSrv() const noexcept;
+        // CreateDepthSrv を呼んだあとだけ呼べる。
+        [[nodiscard]] DescriptorIndex GetStencilSrvIndex() const noexcept;
 
         // 全ミップのコピーの並びと、置き場の大きさ。
         [[nodiscard]] CopyableFootprints GetCopyableFootprints() const;
@@ -126,6 +133,7 @@ namespace SDEngine::RenderHardwareInterface
         Format format = Format::Rgba8Unorm;
         uint32_t state = 0;
         DescriptorIndex srv_index = 0;
+        DescriptorIndex stencil_srv_index = 0;
         bool has_srv = false;
     };
 }

@@ -57,13 +57,20 @@ TEST_CASE("the builtin model has the 3 primitive meshes and the default material
         {
             CHECK(model.meshes[mesh_count++].name == asset.name);
         }
-        else
+        else if (asset.kind == BuiltinAssetKind::Material)
         {
             ++material_count;
         }
     }
     CHECK(mesh_count == 3);
     CHECK(material_count == 1);
+}
+
+TEST_CASE("the builtin Lit shader is in the table but is not a part of the builtin model (D-ENG-60)")
+{
+    CHECK(BuiltinAssets::IsLitShader(BuiltinAssets::GetGuid(), 4800000));
+    CHECK_FALSE(BuiltinAssets::IsLitShader(BuiltinAssets::GetGuid(), 10303));
+    CHECK_FALSE(BuiltinAssets::IsLitShader(AssetGuid(), 4800000));
 }
 
 TEST_CASE("schema.json carries the builtinAssets section with the GUID and every asset")
@@ -75,7 +82,10 @@ TEST_CASE("schema.json carries the builtinAssets section with the GUID and every
     {
         const auto& entry = section["assets"][static_cast<size_t>(index)];
         CHECK(entry["name"].get<std::string>() == asset.name);
-        CHECK(entry["kind"].get<std::string>() == (asset.kind == BuiltinAssetKind::Mesh ? "Mesh" : "Material"));
+        const char* kind = asset.kind == BuiltinAssetKind::Mesh       ? "Mesh"
+                           : asset.kind == BuiltinAssetKind::Material ? "Material"
+                                                                      : "Shader";
+        CHECK(entry["kind"].get<std::string>() == kind);
         CHECK(entry["fileID"].get<int64_t>() == asset.file_id);
     }
 

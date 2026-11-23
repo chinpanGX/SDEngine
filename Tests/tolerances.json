@@ -52,5 +52,17 @@
     "unit": "m",
     "description": "KayKit の同じモデルの FBX 版と glTF 版の読み込み結果の、AABB（ModelData::ComputeBounds）の各成分の差の最大",
     "source": "40_検証 §3.7、FR-PRJ-06"
+  },
+  "white_furnace": {
+    "value": 0.02,
+    "unit": "ratio",
+    "description": "ホワイトファーネステスト（test_furnace）。6 つの球の画素の平均輝度と、背景の画素の平均輝度の差（背景に対する相対）",
+    "source": "D-TST-04、40_検証 §3.7、FR-RND-01"
+  },
+  "motion_vector.error_pixels": {
+    "value": 0.25,
+    "unit": "px",
+    "description": "既知の速さで動かした物体の、中央の画素のモーションベクトルと、式の値の差（画素の単位に直した値）",
+    "source": "40_検証 §3.7、FR-RND-01"
   }
 }

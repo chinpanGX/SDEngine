@@ -49,6 +49,9 @@ namespace SDEngine
         // の表を作る（FR-PRJ-05）。 無ければ、exe の場所から上へたどって SDEngine.slnx
         // のあるフォルダ。それも無ければ、表は作らない。
         std::optional<std::filesystem::path> project_dir;
+        // GUID の表に足す走査のフォルダ（--asset-root。何回でも付けられる。FR-RND-01）。project_dir（無ければ
+        // Tests/Data） からの相対か、その下の絶対パス。既定の Assets/ に足す。
+        std::vector<std::filesystem::path> asset_roots;
         // 窓に描くとき、三角形の代わりに、この glTF を簡易ライティングで描く（FR-RHI-06）。
         std::optional<std::filesystem::path> gltf_path;
         // --scene の描画先の大きさ（<幅>x<高さ>）。無ければ、テストシーンごとの既定の大きさ（FR-DBG-03）。

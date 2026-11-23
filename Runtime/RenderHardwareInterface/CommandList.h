@@ -67,6 +67,13 @@ namespace SDEngine::RenderHardwareInterface
         // 深度つき。depth は Texture::CreateDepthStencil で作ったもの（深度の書き込みの状態にする）。
         void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target,
                          Texture& depth);
+        // 描画先が複数（MRT。最大 8。GBuffer）のとき。targets の並びが、シェーダの SV_Target の番号と PSO の
+        // 描画先の形式の並びになる。
+        void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                         std::span<Texture* const> targets, Texture& depth);
+        // 深度の書き込みだけ（描画先なし。Depth Prepass）。
+        void SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& depth);
+        void SetStencilReference(uint32_t reference);
         // 深度を 0（Reverse-Z の最も遠い）、ステンシルを 0 にする（D-CNV-02）。
         void ClearDepthStencil(Texture& depth);
         void SetRootConstants(std::span<const float> values);

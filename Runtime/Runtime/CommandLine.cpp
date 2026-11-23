@@ -106,7 +106,7 @@ namespace SDEngine
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
-                     argument == "--measure-latency")
+                     argument == "--measure-latency" || argument == "--asset-root")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -137,6 +137,10 @@ namespace SDEngine
                 else if (argument == "--data-dir")
                 {
                     options.data_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--asset-root")
+                {
+                    options.asset_roots.emplace_back(*value);
                 }
                 else if (argument == "--project-dir")
                 {

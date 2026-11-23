@@ -67,6 +67,8 @@ namespace SDEngine
         bool editor_overlay = false;
         // 選択アウトラインを描くエンティティの GUID。editor_overlay のときだけ使う。空なら、テストシーンごとの既定。
         std::vector<Guid> selection;
+        // GUID の表に足す走査のフォルダ（--asset-root）。Tests/Data の下のものだけが効く（それ以外は警告して無視）。
+        std::vector<std::filesystem::path> asset_roots;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
