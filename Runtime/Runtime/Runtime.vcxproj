@@ -63,6 +63,19 @@
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
+    <ClCompile Include="App\AppCommon.cpp" />
+    <ClCompile Include="App\EditorConnection.cpp" />
+    <ClCompile Include="App\DebugTools.cpp" />
+    <ClCompile Include="App\FrameLoop.cpp" />
+    <ClCompile Include="App\FrameRecord.cpp" />
+    <ClCompile Include="App\GraphicsContext.cpp" />
+    <ClCompile Include="App\SceneSource.cpp" />
+    <ClCompile Include="App\FrameSetup.cpp" />
+    <ClCompile Include="App\HeadlessRun.cpp" />
+    <ClCompile Include="App\ProtocolEmitter.cpp" />
+    <ClCompile Include="App\ScenePicking.cpp" />
+    <ClCompile Include="App\RuntimeApp.cpp" />
+    <ClCompile Include="App\SceneViewTools.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
@@ -75,6 +88,18 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="App\AppCommon.h" />
+    <ClInclude Include="App\EditorConnection.h" />
+    <ClInclude Include="App\DebugTools.h" />
+    <ClInclude Include="App\FrameLoop.h" />
+    <ClInclude Include="App\GraphicsContext.h" />
+    <ClInclude Include="App\SceneSource.h" />
+    <ClInclude Include="App\FrameSetup.h" />
+    <ClInclude Include="App\HeadlessRun.h" />
+    <ClInclude Include="App\ProtocolEmitter.h" />
+    <ClInclude Include="App\RuntimeApp.h" />
+    <ClInclude Include="App\SceneViewTools.h" />
+    <ClInclude Include="App\SceneView.h" />
     <ClInclude Include="ExitCodes.h" />
     <ClInclude Include="ImageComparison.h" />
     <ClInclude Include="VariantComparison.h" />
