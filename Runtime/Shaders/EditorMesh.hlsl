@@ -1,6 +1,5 @@
-// glTF メッシュの簡易描画（FR-RHI-06。Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
-// Directional ライト 1 灯の Lambert 拡散 + 定数の環境光。どちらにもベースカラー（係数 x テクスチャ）を掛ける。
-// 光の色と強さは単位なしの係数で、露出は掛けない。線形の値をそのまま書く（sRGB への変換はポストプロセスで作る）。
+// エディタ用のメッシュの描画（選択アウトラインのマスク FR-SV-02 と ID バッファ FR-SV-04）。ライティングはしない（見た目の描画は
+// Deferred 描画。FR-RND-01）。
 //
 // 頂点とインデックスは bindless のバイトアドレスバッファから引く（D-ENG-03）。頂点は 32 バイト:
 // 位置 (float3)、法線 (float3)、UV (float2)。インデックスは uint32。描くのは DrawInstanced(インデックス数)。
@@ -29,12 +28,9 @@ cbuffer Constants : register(b0)
 };
 
 // フレームの定数は、アップロードのリング（バイトアドレスバッファ。D-ENG-09）の frame_ring_offset から、次の並びで置く。
-//   0: ViewProj (64 バイト)   64: 光へ向かう向き (float3) + サンプラの番号 (uint)
-//   80: 光の色 (float3)       96: 環境光 (float3)
+//   0: ViewProj (64 バイト)   64: サンプラの番号 (uint)。16 バイトで切り上げて 80 バイト
 static const uint FRAME_VIEW_PROJ = 0;
-static const uint FRAME_LIGHT_DIRECTION = 64;
-static const uint FRAME_LIGHT_COLOR = 80;
-static const uint FRAME_AMBIENT = 96;
+static const uint FRAME_SAMPLER_INDEX = 64;
 
 struct Interpolants
 {
@@ -74,26 +70,6 @@ Interpolants VSMain(uint id : SV_VertexID)
     return output;
 }
 
-float4 PSMain(Interpolants input) : SV_Target
-{
-    ByteAddressBuffer frame = ResourceDescriptorHeap[frame_ring_index];
-    const uint4 direction_and_sampler = frame.Load4(frame_ring_offset + FRAME_LIGHT_DIRECTION);
-    const float3 to_light = asfloat(direction_and_sampler.xyz);
-    const uint sampler_index = direction_and_sampler.w;
-    const float3 light_color = asfloat(frame.Load3(frame_ring_offset + FRAME_LIGHT_COLOR));
-    const float3 ambient = asfloat(frame.Load3(frame_ring_offset + FRAME_AMBIENT));
-
-    Texture2D<float4> base_texture = ResourceDescriptorHeap[texture_index];
-    SamplerState linear_sampler = SamplerDescriptorHeap[sampler_index];
-    const float4 base_color = base_color_factor * base_texture.Sample(linear_sampler, input.uv);
-    // アルファが半分より小さい画素は捨てる（葉や鎖の抜き。glTF の alphaMode の違いは見ない。半透明の合成は FR-RND 以降）。
-    clip(base_color.a - 0.5);
-
-    const float3 normal = normalize(input.normal);
-    const float3 lit = light_color * max(0, dot(normal, to_light)) + ambient;
-    return float4(base_color.rgb * lit, 1);
-}
-
 // 選択アウトラインのマスク（FR-SV-02）。選んだメッシュが覆う画素を、白（アルファ 1）で塗る。頂点は VSMain と同じ。
 float4 MaskPSMain(Interpolants input) : SV_Target
 {
@@ -101,11 +77,11 @@ float4 MaskPSMain(Interpolants input) : SV_Target
 }
 
 // ID バッファ（FR-SV-04。R32_UINT）。メッシュが覆う画素に、エンティティの番号を書く。頂点は VSMain と同じ。
-// 通常の描画（PSMain）と同じに、アルファが半分より小さい画素は捨てる（見えている画素と、選べるものをそろえる）。
+// Deferred 描画の GBuffer と同じに、アルファが半分より小さい画素は捨てる（見えている画素と、選べるものをそろえる）。
 uint IdPSMain(Interpolants input) : SV_Target
 {
     ByteAddressBuffer frame = ResourceDescriptorHeap[frame_ring_index];
-    const uint sampler_index = frame.Load(frame_ring_offset + FRAME_LIGHT_DIRECTION + 12);
+    const uint sampler_index = frame.Load(frame_ring_offset + FRAME_SAMPLER_INDEX);
     Texture2D<float4> base_texture = ResourceDescriptorHeap[texture_index];
     SamplerState linear_sampler = SamplerDescriptorHeap[sampler_index];
     clip(base_color_factor.a * base_texture.Sample(linear_sampler, input.uv).a - 0.5);

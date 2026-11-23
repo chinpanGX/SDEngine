@@ -21,7 +21,7 @@ namespace SDEngine::RenderPipeline
     {
         namespace Rhi = RenderHardwareInterface;
 
-        // シェーダ（SimpleLit.hlsl）が、頂点を 32 バイトの並びで読む。
+        // シェーダ（EditorMesh.hlsl）が、頂点を 32 バイトの並びで読む。
         static_assert(sizeof(Asset::Vertex) == 32);
 
         Asset::TextureImage MakeWhiteImage()

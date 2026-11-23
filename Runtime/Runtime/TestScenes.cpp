@@ -34,7 +34,7 @@
 #include "RenderPipeline/DeferredRenderer.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
-#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
@@ -556,7 +556,7 @@ namespace SDEngine
 
         // Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く（FR-RHI-06）。
         // シーンは Tests/Scenes/test_sponza.scene（YAML）を読んで ECS に作り、システムの実行（Transform、描画データの
-        // 取り出し）で RenderScene にして、SimpleMeshRenderer に渡す（FR-ECS-04）。メッシュとマテリアルは、シーンの
+        // 取り出し）で RenderScene にして、EditorMeshRenderer に渡す（FR-ECS-04）。メッシュとマテリアルは、シーンの
         // GUID と fileID を GUID の表（Tests/Data/Sponza の .meta）で引く。
         // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
         // 線形の値を、そのまま R8G8B8A8_UNORM に書く（sRGB への変換はポストプロセスで作る）ので、画は暗めに出る。
@@ -709,13 +709,12 @@ namespace SDEngine
             {
                 return std::unexpected(material_cache.error());
             }
-            // エディタ用の表示の選択マスクと ID バッファは、SimpleMeshRenderer が描く（Editor Overlay のときだけ）。
-            std::unique_ptr<RenderPipeline::SimpleMeshRenderer> renderer;
+            // エディタ用の表示の選択マスクと ID バッファは、EditorMeshRenderer が描く（Editor Overlay のときだけ）。
+            std::unique_ptr<RenderPipeline::EditorMeshRenderer> renderer;
             if (request.editor_overlay || options.always_editor_overlay)
             {
-                auto simple = Report(
-                    RenderPipeline::SimpleMeshRenderer::Create(device, **heap, **frames, Rhi::Format::Rgba8Unorm),
-                    "簡易描画を作れない");
+                auto simple = Report(RenderPipeline::EditorMeshRenderer::Create(device, **heap, **frames),
+                                     "エディタ用メッシュ描画を作れない");
                 if (!simple)
                 {
                     return std::unexpected(simple.error());
@@ -770,7 +769,7 @@ namespace SDEngine
             {
                 averager.emplace(capture->window_frames);
             }
-            RenderPipeline::SimpleMeshRenderer* renderer_pointer = renderer.get();
+            RenderPipeline::EditorMeshRenderer* renderer_pointer = renderer.get();
             RenderPipeline::DeferredRenderer* deferred_pointer = deferred->get();
             RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();

@@ -93,7 +93,7 @@
 #include "Asset/MaterialLoader.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
-#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
@@ -249,27 +249,6 @@ namespace
         return 0;
     }
 
-    // --gltf で指定した glTF を、窓に簡易ライティングで描くための一式（FR-RHI-06）。
-    // device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
-    struct GltfView
-    {
-        GltfView(SDEngine::RenderHardwareInterface::Device& device,
-                 SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
-                 SDEngine::RenderHardwareInterface::FrameResources& frames)
-            : textures(device, heap, frames), models(device, heap, frames, textures)
-        {
-        }
-
-        SDEngine::RenderPipeline::TextureUploader textures;
-        SDEngine::RenderPipeline::ModelUploader models;
-        std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
-        std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
-        SDEngine::Asset::ModelData model;
-        std::optional<SDEngine::RenderPipeline::GpuModel> gpu_model;
-        SDEngine::RenderPipeline::Camera camera;
-        SDEngine::RenderPipeline::SimpleLighting lighting;
-    };
-
     // ECS のシーンを窓に描くための一式（FR-ECS-04）。RenderExtractSystem が作る RenderScene を、DeferredRenderer
     // （FR-RND-01）が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
     struct SceneView
@@ -292,8 +271,8 @@ namespace
         std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
         SDEngine::RenderGraph::RenderGraph graph;
         SDEngine::RenderHardwareInterface::GpuMarkers graph_markers;
-        // 選択マスク（アウトライン）と ID バッファ（クリック選択）は、まだ SimpleMeshRenderer が描く。
-        std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
+        // 選択マスク（アウトライン）と ID バッファ（クリック選択）は、まだ EditorMeshRenderer が描く。
+        std::unique_ptr<SDEngine::RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
         // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
         // を立てて 二度と作らない。textures、uploader より先に壊す。
@@ -1356,7 +1335,8 @@ namespace
             }
         } display_stats_panel_reset;
 
-        std::optional<GltfView> gltf_view;
+        // --gltf のときは、glTF を読めるかの確認とログだけをする（簡易ライティングの表示は FR-RND-01 で無くした）。
+        bool gltf_mode = false;
         if (options.gltf_path)
         {
             const std::u8string utf8_path = options.gltf_path->generic_u8string();
@@ -1366,37 +1346,12 @@ namespace
                 SDEngine::LogError(std::format("glTF を読めない: {}", DescribeHresult(model.error())));
                 return 1;
             }
-            SDEngine::RenderHardwareInterface::CreateDefaultSamplers(**device, **heap);
-            gltf_view.emplace(**device, **heap, **frames);
-            gltf_view->model = std::move(*model);
-            auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(
-                **device, **heap, **frames, (*swap_chain)->GetCurrentBackBuffer().GetFormat());
-            if (!renderer)
-            {
-                SDEngine::LogError(std::format("簡易描画を作れない: {}", DescribeHresult(renderer.error())));
-                return 1;
-            }
-            gltf_view->renderer = std::move(*renderer);
-            auto depth = SDEngine::RenderHardwareInterface::Texture::CreateDepthStencil(
-                **device, (*swap_chain)->GetCurrentBackBuffer().GetWidth(),
-                (*swap_chain)->GetCurrentBackBuffer().GetHeight());
-            if (!depth)
-            {
-                SDEngine::LogError(std::format("深度を作れない: {}", DescribeHresult(depth.error())));
-                return 1;
-            }
-            gltf_view->depth = std::move(*depth);
-            gltf_view->camera = MakeCameraFor(gltf_view->model.ComputeBounds());
-            const SDEngine::Float3 light = {0.3f, 0.9f, -0.3f};
-            const float length = std::sqrt(light.x * light.x + light.y * light.y + light.z * light.z);
-            gltf_view->lighting.to_light = {light.x / length, light.y / length, light.z / length};
-            gltf_view->lighting.ambient = {0.25f, 0.27f, 0.32f};
-            SDEngine::LogInfo(std::format("glTF を読んだ: メッシュ {}、マテリアル {}、三角形 {}",
-                                          gltf_view->model.CountMeshes(), gltf_view->model.CountMaterials(),
-                                          gltf_view->model.CountTriangles()));
+            gltf_mode = true;
+            SDEngine::LogInfo(std::format("glTF を読んだ: メッシュ {}、マテリアル {}、三角形 {}", model->CountMeshes(),
+                                          model->CountMaterials(), model->CountTriangles()));
         }
 
-        // ECS のシーンの描画（FR-ECS-04）。--gltf のときは、そちらを描く。プロジェクトのフォルダが無いとき（メッシュの
+        // ECS のシーンの描画（FR-ECS-04）。--gltf のときは、描かない。プロジェクトのフォルダが無いとき（メッシュの
         // 参照を引けない）は作らない。RenderExtractSystem
         // は毎フレーム動くので、メッシュとカメラが取り出されたフレームだけ描く。
         std::optional<SceneView> scene_view;
@@ -1489,7 +1444,7 @@ namespace
             return static_cast<const SDEngine::RenderPipeline::VolumeProfile*>(
                 sync_receiver.FindDocument(SDEngine::RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
         };
-        if (!gltf_view && project_directory)
+        if (!gltf_mode && project_directory)
         {
             // 描画の道具（シェーダ、深度）は、描くものが取り出された最初のフレームで作る（何も描かない起動を重くしない）。
             scene_view.emplace(**device, **heap, **frames, asset_registry, *project_directory);
@@ -1581,7 +1536,7 @@ namespace
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
             previous_frame = frame_start;
             // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
-            if (camera_service && !gltf_view)
+            if (camera_service && !gltf_mode)
             {
                 SDEngine::GetRenderExtractContext().scene.camera =
                     SDEngine::RenderPipeline::RenderCamera{.camera = MakeSceneViewCamera(camera_service->GetCamera())};
@@ -1625,36 +1580,14 @@ namespace
                     }
                 }
                 // ECS のシーンを描くフレームか（メッシュとカメラが取り出されている）。
-                const bool draws_scene = !gltf_view && scene_view &&
+                const bool draws_scene = !gltf_mode && scene_view &&
                                          !SDEngine::GetRenderExtractContext().scene.meshes.empty() &&
                                          SDEngine::GetRenderExtractContext().scene.camera;
                 commands.ClearRenderTarget(back_buffer, draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
-                if (gltf_view)
-                {
-                    if (!EnsureDepthSize(**device, **frames, gltf_view->depth, back_buffer))
-                    {
-                        return 1;
-                    }
-                    gltf_view->textures.Collect();
-                    gltf_view->models.Collect();
-                    if (!gltf_view->gpu_model)
-                    {
-                        auto uploaded = gltf_view->models.Upload(gltf_view->model);
-                        if (!uploaded)
-                        {
-                            SDEngine::LogError(
-                                std::format("glTF を GPU に載せられない: {}", DescribeHresult(uploaded.error())));
-                            return 1;
-                        }
-                        gltf_view->gpu_model = std::move(*uploaded);
-                    }
-                    gltf_view->renderer->Render(*gltf_view->gpu_model, gltf_view->camera, gltf_view->lighting,
-                                                back_buffer, *gltf_view->depth);
-                }
                 // エディタのビューは、メッシュが 0 件でも描く（グリッド、アイコン、クリック選択の ID バッファのため。
                 // ライトだけのシーンでも、アイコンを選べ、背景のクリックで選択を解除できる。FR-SV-04）。
-                else if (scene_view && SDEngine::GetRenderExtractContext().scene.camera &&
-                         (!SDEngine::GetRenderExtractContext().scene.meshes.empty() || editor != nullptr))
+                if (!gltf_mode && scene_view && SDEngine::GetRenderExtractContext().scene.camera &&
+                    (!SDEngine::GetRenderExtractContext().scene.meshes.empty() || editor != nullptr))
                 {
                     if (!scene_view->renderer)
                     {
@@ -1683,8 +1616,8 @@ namespace
                         }
                         pending_material_edits.clear();
                         scene_view->graph_pool = std::move(*graph_pool);
-                        auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(**device, **heap, **frames,
-                                                                                             back_buffer.GetFormat());
+                        auto renderer =
+                            SDEngine::RenderPipeline::EditorMeshRenderer::Create(**device, **heap, **frames);
                         if (!renderer)
                         {
                             SDEngine::LogError(

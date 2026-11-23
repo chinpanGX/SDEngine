@@ -267,6 +267,11 @@ namespace SDEngine::Tests
         }
 
         // 描いたあとの Debug Layer のエラーと警告の数。
+        [[nodiscard]] RenderHardwareInterface::Format GetDepthFormat() const
+        {
+            return this->depth->GetFormat();
+        }
+
         [[nodiscard]] uint32_t GetDebugMessageCount() const
         {
             return this->device->GetDebugMessageCount();

@@ -68,7 +68,7 @@
     <ClInclude Include="Volume\VolumeProfileDigest.h" />
     <ClInclude Include="Volume\VolumeProfileLoader.h" />
     <ClInclude Include="Volume\VolumeStack.h" />
-    <ClCompile Include="SimpleMeshRenderer.cpp" />
+    <ClCompile Include="EditorMeshRenderer.cpp" />
     <ClCompile Include="DeferredRenderer.cpp" />
     <ClCompile Include="GBuffer.cpp" />
     <ClCompile Include="LitMaterial.cpp" />
@@ -116,7 +116,7 @@
     <ClInclude Include="RenderScene.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="ModelUploader.h" />
-    <ClInclude Include="SimpleMeshRenderer.h" />
+    <ClInclude Include="EditorMeshRenderer.h" />
     <ClCompile Include="GuidTextureTable.cpp" />
     <ClCompile Include="TextureUploader.cpp" />
     <ClInclude Include="GuidTextureTable.h" />

@@ -103,7 +103,7 @@
     <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
-    <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
     <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
