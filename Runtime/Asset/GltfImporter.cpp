@@ -2,11 +2,13 @@
 
 #include "Asset/GltfImporter.h"
 
+#include "Asset/GltfInternal.h"
+
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 
-// cgltf の実装は、この .cpp で 1 回だけ作る。
+// cgltf の実装は、この .cpp で 1 回だけ作る（GltfInternal.h が先に宣言の部分を読む。実装の部分は二重に読めない）。
 #define CGLTF_IMPLEMENTATION
 #include <cgltf.h>
 
@@ -68,21 +70,6 @@ namespace SDEngine::Asset
                 return HRESULT_FROM_WIN32(ERROR_BAD_FORMAT);
             }
         }
-
-        struct ParsedGltf
-        {
-            cgltf_data* data = nullptr;
-            ParsedGltf() = default;
-            ParsedGltf(const ParsedGltf&) = delete;
-            ParsedGltf& operator=(const ParsedGltf&) = delete;
-            ~ParsedGltf()
-            {
-                if (this->data != nullptr)
-                {
-                    cgltf_free(this->data);
-                }
-            }
-        };
 
         const cgltf_accessor* FindAttribute(const cgltf_primitive& primitive, cgltf_attribute_type type)
         {
@@ -292,31 +279,56 @@ namespace SDEngine::Asset
         }
     }
 
-    Result<ModelData> ImportGltf(std::string_view path)
+    Result<ParsedGltf> ParseGltfFile(std::string_view path)
     {
         cgltf_options options = {};
         options.file.read = &ReadFile;
         options.file.release = &ReleaseFile;
         const std::string path_text(path);
 
-        ParsedGltf parsed;
-        cgltf_result result = cgltf_parse_file(&options, path_text.c_str(), &parsed.data);
+        cgltf_data* raw = nullptr;
+        cgltf_result result = cgltf_parse_file(&options, path_text.c_str(), &raw);
+        ParsedGltf parsed(raw);
         if (result == cgltf_result_success)
         {
-            result = cgltf_load_buffers(&options, parsed.data, path_text.c_str());
+            result = cgltf_load_buffers(&options, raw, path_text.c_str());
         }
         if (result == cgltf_result_success)
         {
-            result = cgltf_validate(parsed.data);
+            result = cgltf_validate(raw);
         }
         if (result != cgltf_result_success)
         {
             LogError(std::format("glTF を読めない（cgltf の結果 {}）: {}", static_cast<int>(result), path));
             return std::unexpected(ToHresult(result));
         }
+        return parsed;
+    }
 
-        const cgltf_data& data = *parsed.data;
-        const std::filesystem::path directory = std::filesystem::path(ToWide(path)).parent_path();
+    Result<ParsedGltf> ParseGltfMemory(std::span<const std::byte> bytes)
+    {
+        cgltf_options options = {};
+        cgltf_data* raw = nullptr;
+        cgltf_result result = cgltf_parse(&options, bytes.data(), static_cast<cgltf_size>(bytes.size()), &raw);
+        ParsedGltf parsed(raw);
+        if (result == cgltf_result_success)
+        {
+            result = cgltf_load_buffers(&options, raw, nullptr);
+        }
+        if (result == cgltf_result_success)
+        {
+            result = cgltf_validate(raw);
+        }
+        if (result != cgltf_result_success)
+        {
+            LogError(std::format("glTF（メモリ上）を読めない（cgltf の結果 {}）", static_cast<int>(result)));
+            return std::unexpected(ToHresult(result));
+        }
+        return parsed;
+    }
+
+    ModelData BuildModelData(const cgltf_data& data, const std::filesystem::path& directory)
+    {
         ModelData model;
         model.textures.reserve(data.images_count);
         for (cgltf_size i = 0; i < data.images_count; ++i)
@@ -348,5 +360,15 @@ namespace SDEngine::Asset
             model.nodes.push_back(ReadNode(data.nodes[i], data));
         }
         return model;
+    }
+
+    Result<ModelData> ImportGltf(std::string_view path)
+    {
+        Result<ParsedGltf> parsed = ParseGltfFile(path);
+        if (!parsed)
+        {
+            return std::unexpected(parsed.error());
+        }
+        return BuildModelData(parsed->Get(), std::filesystem::path(ToWide(path)).parent_path());
     }
 }

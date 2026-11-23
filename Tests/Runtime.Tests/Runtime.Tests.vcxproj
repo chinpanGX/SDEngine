@@ -74,6 +74,8 @@
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
+    <ClCompile Include="Asset\VrmImporterTests.cpp" />
+    <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
     <ClCompile Include="Asset\BuiltinAssetsTests.cpp" />
     <ClCompile Include="Asset\BuiltinPrimitivesTests.cpp" />
@@ -216,6 +218,7 @@
     <ClCompile Include="RenderHardwareInterface\TimestampQueryTests.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />

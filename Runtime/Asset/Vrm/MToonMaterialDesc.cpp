@@ -1,0 +1,315 @@
+#include "pch.h"
+
+#include "Asset/Vrm/MToonMaterialDesc.h"
+
+#include "Core/Log.h"
+
+namespace SDEngine::Asset
+{
+    namespace
+    {
+        // 読んでいる途中の失敗は、最初の 1 件の理由だけを error に残し、以降の読み込みは何もしない。
+        // nlohmann/json の例外を使わずに、項目の名前つきの理由を返すため。
+        struct Reader
+        {
+            std::span<const int32_t> texture_images;
+            std::string_view material_name;
+            std::string error;
+        };
+
+        const nlohmann::json* Find(const nlohmann::json& object, const char* key)
+        {
+            const auto found = object.find(key);
+            return found == object.end() ? nullptr : &*found;
+        }
+
+        void Fail(Reader& reader, std::string_view key, std::string_view why)
+        {
+            if (reader.error.empty())
+            {
+                reader.error = std::format("{} {}", key, why);
+            }
+        }
+
+        void ReadNumber(Reader& reader, const nlohmann::json& object, const char* key, float& out)
+        {
+            const nlohmann::json* value = Find(object, key);
+            if (!reader.error.empty() || value == nullptr)
+            {
+                return;
+            }
+            if (!value->is_number())
+            {
+                Fail(reader, key, "が数値ではない");
+                return;
+            }
+            out = value->get<float>();
+        }
+
+        void ReadInteger(Reader& reader, const nlohmann::json& object, const char* key, int32_t& out)
+        {
+            const nlohmann::json* value = Find(object, key);
+            if (!reader.error.empty() || value == nullptr)
+            {
+                return;
+            }
+            if (!value->is_number_integer())
+            {
+                Fail(reader, key, "が整数ではない");
+                return;
+            }
+            out = value->get<int32_t>();
+        }
+
+        void ReadBool(Reader& reader, const nlohmann::json& object, const char* key, bool& out)
+        {
+            const nlohmann::json* value = Find(object, key);
+            if (!reader.error.empty() || value == nullptr)
+            {
+                return;
+            }
+            if (!value->is_boolean())
+            {
+                Fail(reader, key, "が真偽値ではない");
+                return;
+            }
+            out = value->get<bool>();
+        }
+
+        // 数値 count 個の配列。count 個の数値でなければ、out は変えない。
+        bool ReadNumbers(Reader& reader, const nlohmann::json& object, const char* key, float* out, uint32_t count)
+        {
+            const nlohmann::json* value = Find(object, key);
+            if (!reader.error.empty() || value == nullptr)
+            {
+                return false;
+            }
+            if (!value->is_array() || value->size() != count ||
+                !std::ranges::all_of(*value, [](const nlohmann::json& item) { return item.is_number(); }))
+            {
+                Fail(reader, key, std::format("が数値 {} 個の配列ではない", count));
+                return false;
+            }
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                out[i] = (*value)[i].get<float>();
+            }
+            return true;
+        }
+
+        void ReadFloat3(Reader& reader, const nlohmann::json& object, const char* key, Float3& out)
+        {
+            float values[3] = {out.x, out.y, out.z};
+            if (ReadNumbers(reader, object, key, values, 3))
+            {
+                out = {values[0], values[1], values[2]};
+            }
+        }
+
+        void ReadFloat4(Reader& reader, const nlohmann::json& object, const char* key, Float4& out)
+        {
+            float values[4] = {out.x, out.y, out.z, out.w};
+            if (ReadNumbers(reader, object, key, values, 4))
+            {
+                out = {values[0], values[1], values[2], values[3]};
+            }
+        }
+
+        void ReadTransform(Reader& reader, const nlohmann::json& transform, const char* key, MToonTextureRef& out)
+        {
+            out.has_transform = true;
+            float offset[2] = {out.transform_offset.x, out.transform_offset.y};
+            if (ReadNumbers(reader, transform, "offset", offset, 2))
+            {
+                out.transform_offset = {offset[0], offset[1]};
+            }
+            float scale[2] = {out.transform_scale.x, out.transform_scale.y};
+            if (ReadNumbers(reader, transform, "scale", scale, 2))
+            {
+                out.transform_scale = {scale[0], scale[1]};
+            }
+            ReadNumber(reader, transform, "rotation", out.transform_rotation);
+            ReadInteger(reader, transform, "texCoord", out.transform_tex_coord);
+            if (reader.error.empty())
+            {
+                LogInfo(std::format("マテリアル {} の {} が KHR_texture_transform を使っている", reader.material_name,
+                                    key));
+            }
+        }
+
+        // textureInfo（index、texCoord、scale、KHR_texture_transform）を読む。key のテクスチャが無ければ何もしない。
+        void ReadTexture(Reader& reader, const nlohmann::json& object, const char* key, MToonTextureRef& out)
+        {
+            const nlohmann::json* info = Find(object, key);
+            if (!reader.error.empty() || info == nullptr)
+            {
+                return;
+            }
+            if (!info->is_object())
+            {
+                Fail(reader, key, "がオブジェクトではない");
+                return;
+            }
+            int32_t index = -1;
+            ReadInteger(reader, *info, "index", index);
+            if (!reader.error.empty())
+            {
+                return;
+            }
+            if (index < 0 || static_cast<size_t>(index) >= reader.texture_images.size())
+            {
+                Fail(reader, key, std::format("の index {} が textures の範囲の外", index));
+                return;
+            }
+            out.texture = reader.texture_images[static_cast<size_t>(index)];
+            int32_t tex_coord = 0;
+            ReadInteger(reader, *info, "texCoord", tex_coord);
+            if (tex_coord < 0)
+            {
+                Fail(reader, key, "の texCoord が負");
+                return;
+            }
+            out.tex_coord = static_cast<uint32_t>(tex_coord);
+            ReadNumber(reader, *info, "scale", out.scale);
+
+            const nlohmann::json* extensions = Find(*info, "extensions");
+            const nlohmann::json* transform =
+                extensions != nullptr && extensions->is_object() ? Find(*extensions, "KHR_texture_transform") : nullptr;
+            if (transform != nullptr && transform->is_object())
+            {
+                ReadTransform(reader, *transform, key, out);
+            }
+        }
+
+        void ReadAlphaMode(Reader& reader, const nlohmann::json& material, AlphaMode& out)
+        {
+            const nlohmann::json* value = Find(material, "alphaMode");
+            if (!reader.error.empty() || value == nullptr)
+            {
+                return;
+            }
+            const std::string text = value->is_string() ? value->get<std::string>() : std::string();
+            if (text == "OPAQUE")
+            {
+                out = AlphaMode::Opaque;
+            }
+            else if (text == "MASK")
+            {
+                out = AlphaMode::Mask;
+            }
+            else if (text == "BLEND")
+            {
+                out = AlphaMode::Blend;
+            }
+            else
+            {
+                Fail(reader, "alphaMode", "が OPAQUE、MASK、BLEND のどれでもない");
+            }
+        }
+
+        void ReadOutlineWidthMode(Reader& reader, const nlohmann::json& mtoon, OutlineWidthMode& out)
+        {
+            const nlohmann::json* value = Find(mtoon, "outlineWidthMode");
+            if (!reader.error.empty() || value == nullptr)
+            {
+                return;
+            }
+            const std::string text = value->is_string() ? value->get<std::string>() : std::string();
+            if (text == "none")
+            {
+                out = OutlineWidthMode::None;
+            }
+            else if (text == "worldCoordinates")
+            {
+                out = OutlineWidthMode::WorldCoordinates;
+            }
+            else if (text == "screenCoordinates")
+            {
+                out = OutlineWidthMode::ScreenCoordinates;
+            }
+            else
+            {
+                Fail(reader, "outlineWidthMode", "が none、worldCoordinates、screenCoordinates のどれでもない");
+            }
+        }
+
+        void ReadMToonExtension(Reader& reader, const nlohmann::json& mtoon, MToonMaterialDesc& out)
+        {
+            ReadBool(reader, mtoon, "transparentWithZWrite", out.transparent_with_z_write);
+            ReadInteger(reader, mtoon, "renderQueueOffsetNumber", out.render_queue_offset_number);
+            ReadFloat3(reader, mtoon, "shadeColorFactor", out.shade_color_factor);
+            ReadTexture(reader, mtoon, "shadeMultiplyTexture", out.shade_multiply_texture);
+            ReadNumber(reader, mtoon, "shadingShiftFactor", out.shading_shift_factor);
+            ReadTexture(reader, mtoon, "shadingShiftTexture", out.shading_shift_texture);
+            ReadNumber(reader, mtoon, "shadingToonyFactor", out.shading_toony_factor);
+            ReadNumber(reader, mtoon, "giEqualizationFactor", out.gi_equalization_factor);
+            ReadFloat3(reader, mtoon, "matcapFactor", out.matcap_factor);
+            ReadTexture(reader, mtoon, "matcapTexture", out.matcap_texture);
+            ReadFloat3(reader, mtoon, "parametricRimColorFactor", out.parametric_rim_color_factor);
+            ReadNumber(reader, mtoon, "parametricRimFresnelPowerFactor", out.parametric_rim_fresnel_power_factor);
+            ReadNumber(reader, mtoon, "parametricRimLiftFactor", out.parametric_rim_lift_factor);
+            ReadTexture(reader, mtoon, "rimMultiplyTexture", out.rim_multiply_texture);
+            ReadNumber(reader, mtoon, "rimLightingMixFactor", out.rim_lighting_mix_factor);
+            ReadOutlineWidthMode(reader, mtoon, out.outline_width_mode);
+            ReadNumber(reader, mtoon, "outlineWidthFactor", out.outline_width_factor);
+            ReadTexture(reader, mtoon, "outlineWidthMultiplyTexture", out.outline_width_multiply_texture);
+            ReadFloat3(reader, mtoon, "outlineColorFactor", out.outline_color_factor);
+            ReadNumber(reader, mtoon, "outlineLightingMixFactor", out.outline_lighting_mix_factor);
+            ReadTexture(reader, mtoon, "uvAnimationMaskTexture", out.uv_animation_mask_texture);
+            ReadNumber(reader, mtoon, "uvAnimationScrollXSpeedFactor", out.uv_animation_scroll_x_speed_factor);
+            ReadNumber(reader, mtoon, "uvAnimationScrollYSpeedFactor", out.uv_animation_scroll_y_speed_factor);
+            ReadNumber(reader, mtoon, "uvAnimationRotationSpeedFactor", out.uv_animation_rotation_speed_factor);
+        }
+    }
+
+    Result<MToonMaterialDesc, std::string> ReadMToonMaterial(const nlohmann::json& material,
+                                                             std::span<const int32_t> texture_images)
+    {
+        if (!material.is_object())
+        {
+            return std::unexpected(std::string("マテリアルがオブジェクトではない"));
+        }
+        MToonMaterialDesc desc;
+        const nlohmann::json* name = Find(material, "name");
+        if (name != nullptr && name->is_string())
+        {
+            desc.name = name->get<std::string>();
+        }
+        Reader reader{texture_images, desc.name, {}};
+
+        ReadAlphaMode(reader, material, desc.alpha_mode);
+        ReadNumber(reader, material, "alphaCutoff", desc.alpha_cutoff);
+        ReadBool(reader, material, "doubleSided", desc.double_sided);
+        ReadFloat3(reader, material, "emissiveFactor", desc.emissive_factor);
+        ReadTexture(reader, material, "emissiveTexture", desc.emissive_texture);
+        ReadTexture(reader, material, "normalTexture", desc.normal_texture);
+
+        const nlohmann::json* pbr = Find(material, "pbrMetallicRoughness");
+        if (pbr != nullptr && pbr->is_object())
+        {
+            ReadFloat4(reader, *pbr, "baseColorFactor", desc.base_color_factor);
+            ReadTexture(reader, *pbr, "baseColorTexture", desc.base_color_texture);
+        }
+
+        const nlohmann::json* extensions = Find(material, "extensions");
+        const nlohmann::json* mtoon =
+            extensions != nullptr && extensions->is_object() ? Find(*extensions, "VRMC_materials_mtoon") : nullptr;
+        if (mtoon != nullptr)
+        {
+            if (!mtoon->is_object())
+            {
+                Fail(reader, "VRMC_materials_mtoon", "がオブジェクトではない");
+            }
+            else
+            {
+                ReadMToonExtension(reader, *mtoon, desc);
+            }
+        }
+
+        if (!reader.error.empty())
+        {
+            return std::unexpected(std::format("マテリアル {}: {}", desc.name, reader.error));
+        }
+        return desc;
+    }
+}

@@ -30,6 +30,7 @@ public sealed class ProjectSearchTests : IDisposable
             "Assets/Textures/Hall_Floor.png",
             "Assets/Textures/Brick.dds",
             "Assets/Motions/Hall_Walk.vrma",
+            "Assets/Characters/Avatar.vrm",
             "Assets/Scenes/Hall.scene",
         })
         {
@@ -76,6 +77,15 @@ public sealed class ProjectSearchTests : IDisposable
         Assert.Equal(["Hall_Walk"], Project("t:AnimationClip").Items.Select(item => item.Name));
         Assert.Equal(["Hall"], Project("t:Scene").Items.Select(item => item.Name));
         Assert.Equal(["Hall"], Project("T:model").Items.Select(item => item.Name));
+    }
+
+    [Fact]   // FR-TOON-01: .vrm は VRM の種類で並ぶ
+    public void Vrm_files_are_listed_as_the_VRM_type_and_found_by_t_VRM()
+    {
+        Assert.Equal(["Avatar"], Project("t:VRM").Items.Select(item => item.Name));
+        Assert.Equal(["Avatar"], Project("t:vrm avatar").Items.Select(item => item.Name));
+        Assert.All(Project("t:VRM").Items, item => Assert.Equal(AssetTypeResolver.Vrm, item.AssetType));
+        Assert.DoesNotContain("Avatar", Project("t:Model").Items.Select(item => item.Name));
     }
 
     [Fact]   // 4（両方）
