@@ -18,5 +18,11 @@ namespace SDEngine::RenderPipeline
         ClampedFloatParameter amount{0.5f, 0.0f, 1.0f};
         MinFloatParameter floor_value{0.25f, 0.0f};
         ColorParameter tint{Color{1.0f, 1.0f, 1.0f, 1.0f}, true, true};
+
+        // strength が 0 より大きいときだけ効果がある（URP の Bloom の intensity > 0 と同じ形。FR-VOL-04）。
+        [[nodiscard]] bool IsActive() const override
+        {
+            return VolumeComponent::IsActive() && this->strength.value > 0.0f;
+        }
     };
 }

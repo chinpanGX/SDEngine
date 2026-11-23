@@ -64,6 +64,7 @@
     <ClInclude Include="Volume\VolumeProfile.h" />
     <ClInclude Include="Volume\VolumeProfileDigest.h" />
     <ClInclude Include="Volume\VolumeProfileLoader.h" />
+    <ClInclude Include="Volume\VolumePasses.h" />
     <ClInclude Include="Volume\VolumeStack.h" />
     <ClCompile Include="SimpleMeshRenderer.cpp" />
     <ClCompile Include="RenderScene.cpp" />

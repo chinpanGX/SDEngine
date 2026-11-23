@@ -27,6 +27,23 @@ namespace SDEngine::RenderPipeline
             return static_cast<const T&>(this->GetComponent(VolumeComponentRegistry::Get().FindRequired(typeid(T))));
         }
 
+        // Get<T>() と同じ（URP の VolumeStack.GetComponent<T>() の名前。FR-VOL-04）。型の引きは登録の配列を
+        // 順に比べるだけで、ヒープを確保しない（D-ENG-37）。
+        template <typename T>
+            requires std::derived_from<T, VolumeComponent>
+        [[nodiscard]] const T& GetComponent() const
+        {
+            return this->Get<T>();
+        }
+
+        // 効果のパスを足すかどうか（FR-VOL-04）。ブレンド後の値の IsActive()。
+        template <typename T>
+            requires std::derived_from<T, VolumeComponent>
+        [[nodiscard]] bool IsActive() const
+        {
+            return this->Get<T>().IsActive();
+        }
+
         // スタックにない型はバグとして止める。ブレンド（VolumeManager）が書くために、書き込み用の参照も返す。
         [[nodiscard]] VolumeComponent& GetComponent(const VolumeComponentInfo& info);
         [[nodiscard]] const VolumeComponent& GetComponent(const VolumeComponentInfo& info) const;
