@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- C++ の exe を UTF-8 モードで動かす（D-ENG-21）。Cpp.Common.props が、exe（Application）にだけ埋め込む。
-     A 版の Win32 API、CRT、std::filesystem::path::string() が、OS の既定の文字コードの代わりに UTF-8 を使う。 -->
+     A 版の Win32 API、CRT、std::filesystem::path::string() が、OS の既定の文字コードの代わりに UTF-8 を使う。
+     Per-Monitor V2 の DPI 対応は、エディタの入れ物の子ウィンドウを物理ピクセルで作るため（FR-SV-01。Q-VP-02）。 -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <application>
     <windowsSettings>
       <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
     </windowsSettings>
   </application>
 </assembly>

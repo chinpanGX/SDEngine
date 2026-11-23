@@ -62,6 +62,9 @@ namespace SDEngine
         uint32_t init_delay_ms = 0;
         // 付けると、切断でも HelloReject でも終わらずに待つ（開発用。D-ENV-03、X-03）。
         bool no_exit_on_disconnect = false;
+        // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（FR-SV-01。ブレークポイントで止めても
+        // エディタが固まらない。3.4 節の (4)）。
+        bool no_embed = false;
     };
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。

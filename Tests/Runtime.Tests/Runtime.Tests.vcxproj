@@ -118,6 +118,7 @@
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Core\LogSinkTests.cpp" />
+    <ClCompile Include="EditorLink\ChildWindowSurfaceTests.cpp" />
     <ClCompile Include="EditorLink\LogForwarderTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
@@ -144,6 +145,8 @@
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
     <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
+    <ClCompile Include="EditorLink\ViewDropTargetTests.cpp" />
+    <ClCompile Include="EditorLink\ViewHostTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
@@ -167,6 +170,7 @@
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\SwapChainResizeTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\PipelineCacheTests.cpp" />
     <ClCompile Include="RenderPipeline\ShaderHotReloadTests.cpp" />

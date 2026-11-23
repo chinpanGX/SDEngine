@@ -29,6 +29,31 @@ public sealed class EditorApp : IDisposable
 
     public Window MainWindow { get; }
 
+    /// <summary>Editor.exe のプロセス ID（フロートの窓など、メインウィンドウの外の窓を探すため）。</summary>
+    public int ProcessId => _process.Id;
+
+    /// <summary>
+    /// 自動化 ID が <paramref name="automationId"/> の要素を、メインウィンドウと、同じプロセスの最上位の窓（フロートの窓、ポップアップ）から、
+    /// 今あるものだけ探す。待たない。無ければ null。
+    /// </summary>
+    public AutomationElement? FindElementAnywhere(string automationId)
+    {
+        var found = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+        if (found is not null)
+        {
+            return found;
+        }
+        foreach (var window in _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id)))
+        {
+            found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
     /// <summary>
     /// Editor.exe を起動し、メインウィンドウが出るまで待つ。ランタイムは起動しない（<c>--no-spawn</c>。GPU の窓を出さないため）。
     /// </summary>
@@ -73,6 +98,44 @@ public sealed class EditorApp : IDisposable
     public static EditorApp LaunchWithGpuRuntime(string settingsDir)
     {
         return LaunchWithArguments(["--settings-dir", settingsDir, "--runtime-arg", "--debug-layer"]);
+    }
+
+    /// <summary>
+    /// <see cref="LaunchWithGpuRuntime"/> に、ドッキングの操作の入口（<c>--test-dock-hook</c>）を付ける。マウスを使わずに、フロートなどを起こすため。
+    /// </summary>
+    public static EditorApp LaunchWithGpuRuntimeAndDockHook(string settingsDir)
+    {
+        return LaunchWithArguments(["--settings-dir", settingsDir, "--runtime-arg", "--debug-layer", "--test-dock-hook"]);
+    }
+
+    /// <summary>ドッキングの入口へ「操作 パネルの ID」（<c>float Scene</c>、<c>dock Scene</c>）を書く。<c>--test-dock-hook</c> で起動したときだけ使える。</summary>
+    public void DockCommand(string command)
+    {
+        var box = FindElementAnywhere("TestDockHook")?.AsTextBox() ?? throw new InvalidOperationException("ドッキングの入口が無い（--test-dock-hook で起動していない）");
+        box.Text = command;
+        Thread.Sleep(200);
+    }
+
+    /// <summary>
+    /// シーンのファイルを読んで、そのエンティティを選び、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（FR-SV-01。
+    /// Inspector で入力し、Scene View の子ウィンドウをクリックする UI 自動化のため）。設定のフォルダは使い捨てで、閉じるときに消す。
+    /// </summary>
+    public static EditorApp LaunchWithGpuRuntimeAndScene(string testScene, string select)
+    {
+        var settings = TempFolder.Create();
+        try
+        {
+            var scenePath = Path.IsPathRooted(testScene) ? testScene : Path.Combine(BuildOutput.RepositoryRoot, testScene);
+            var app = LaunchWithArguments(
+                ["--settings-dir", settings.Path, "--test-scene", scenePath, "--select", select, "--runtime-arg", "--debug-layer"]);
+            app._ownedSettings = settings;
+            return app;
+        }
+        catch
+        {
+            TryDelete(settings);
+            throw;
+        }
     }
 
     /// <summary>

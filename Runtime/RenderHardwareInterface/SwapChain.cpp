@@ -17,7 +17,6 @@ namespace SDEngine::RenderHardwareInterface
     {
         Check(window != nullptr, "スワップチェーンを作るウィンドウが null");
 
-        constexpr Format FORMAT = Format::Rgba8Unorm;
         DXGI_SWAP_CHAIN_DESC1 desc = {};
         desc.Width = width;
         desc.Height = height;
@@ -42,29 +41,63 @@ namespace SDEngine::RenderHardwareInterface
         }
 
         std::unique_ptr<SwapChain> swap_chain(new SwapChain());
+        swap_chain->device = &device;
+        swap_chain->width = width;
+        swap_chain->height = height;
         hr = swap_chain1.As(&swap_chain->swap_chain);
         if (FAILED(hr))
         {
             return std::unexpected(hr);
         }
-        for (uint32_t index = 0; index < BUFFER_COUNT; ++index)
+        if (const auto created = swap_chain->CreateBackBuffers(); !created)
         {
-            Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
-            hr = swap_chain->swap_chain->GetBuffer(index, IID_PPV_ARGS(&buffer));
-            if (FAILED(hr))
-            {
-                return std::unexpected(hr);
-            }
-            auto texture = Texture::WrapRenderTarget(device, std::move(buffer), FORMAT, D3D12_RESOURCE_STATE_PRESENT);
-            if (!texture)
-            {
-                return std::unexpected(texture.error());
-            }
-            swap_chain->back_buffers[index] = std::move(*texture);
+            return std::unexpected(created.error());
         }
         return swap_chain;
     }
 
+    Result<void> SwapChain::CreateBackBuffers()
+    {
+        for (uint32_t index = 0; index < BUFFER_COUNT; ++index)
+        {
+            Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
+            const HRESULT hr = this->swap_chain->GetBuffer(index, IID_PPV_ARGS(&buffer));
+            if (FAILED(hr))
+            {
+                return std::unexpected(hr);
+            }
+            auto texture =
+                Texture::WrapRenderTarget(*this->device, std::move(buffer), FORMAT, D3D12_RESOURCE_STATE_PRESENT);
+            if (!texture)
+            {
+                return std::unexpected(texture.error());
+            }
+            this->back_buffers[index] = std::move(*texture);
+        }
+        return {};
+    }
+
+    Result<void> SwapChain::Resize(uint32_t new_width, uint32_t new_height)
+    {
+        Check(new_width > 0 && new_height > 0, "スワップチェーンの大きさが 0");
+        // バックバッファを GPU が使い終えてから放す（ResizeBuffers は、参照が残っていると失敗する）。
+        if (const auto idle = this->device->WaitForIdle(); !idle)
+        {
+            return std::unexpected(idle.error());
+        }
+        for (auto& buffer : this->back_buffers)
+        {
+            buffer.reset();
+        }
+        const HRESULT hr = this->swap_chain->ResizeBuffers(0, new_width, new_height, DXGI_FORMAT_UNKNOWN, 0);
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        this->width = new_width;
+        this->height = new_height;
+        return this->CreateBackBuffers();
+    }
     Texture& SwapChain::GetCurrentBackBuffer() noexcept
     {
         return *this->back_buffers[this->swap_chain->GetCurrentBackBufferIndex()];

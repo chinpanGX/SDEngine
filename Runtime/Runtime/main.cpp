@@ -30,6 +30,7 @@
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
+#include "EditorLink/ChildWindowSurface.h"
 #include "EditorLink/DebugPanelService.h"
 #include "RenderPipeline/Debug/VolumeDebugPanel.h"
 #include "EditorLink/EditorLifetime.h"
@@ -37,6 +38,7 @@
 #include "EditorLink/RenderGraphSnapshotSender.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/StatsSender.h"
+#include "EditorLink/ViewHost.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/MemoryPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
@@ -105,6 +107,31 @@ namespace
     std::string DescribeHresult(HRESULT hr)
     {
         return std::format("0x{:08X}", static_cast<uint32_t>(hr));
+    }
+
+    // スワップチェーンの大きさが変わったら、深度も同じ大きさで作り直す。まだ作っていなければ何もしない。
+    // GPU が使い終えてから放す。
+    SDEngine::Result<void> EnsureDepthSize(SDEngine::RenderHardwareInterface::Device& device,
+                                           SDEngine::RenderHardwareInterface::FrameResources& frames,
+                                           std::unique_ptr<SDEngine::RenderHardwareInterface::Texture>& depth,
+                                           const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+    {
+        if (!depth || (depth->GetWidth() == back_buffer.GetWidth() && depth->GetHeight() == back_buffer.GetHeight()))
+        {
+            return {};
+        }
+        if (const auto idle = frames.WaitIdle(); !idle)
+        {
+            return std::unexpected(idle.error());
+        }
+        auto created = SDEngine::RenderHardwareInterface::Texture::CreateDepthStencil(device, back_buffer.GetWidth(),
+                                                                                      back_buffer.GetHeight());
+        if (!created)
+        {
+            return std::unexpected(created.error());
+        }
+        depth = std::move(*created);
+        return {};
     }
 
     // 終わるときに、確保中の GPU メモリとプライベートバイト数をログに残す（FR-RHI-03）。
@@ -562,7 +589,10 @@ namespace
             ReportProgress(editor.get(), "Window", 10);
         }
 
-        auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
+        // エディタに埋め込むときの最上位の窓は、見せない。描くのは、ViewAttach で作る子ウィンドウ（FR-SV-01）。
+        // 子ウィンドウができるまでの描き先と、メッセージを処理するスレッドの持ち主として、窓そのものは持つ。
+        const bool embedded = editor != nullptr && !options.no_embed;
+        auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT, !embedded);
         if (!window)
         {
             SDEngine::LogError(std::format("ウィンドウを作れない: {}", DescribeHresult(window.error())));
@@ -597,6 +627,20 @@ namespace
             SDEngine::LogError(std::format("スワップチェーンを作れない: {}", DescribeHresult(swap_chain.error())));
             return 1;
         }
+        // device と swap_chain より後ろに置く（Detach が GPU の完了を待つため）。view_host は surface より先に壊す。
+        std::optional<SDEngine::EditorLink::ChildWindowSurface> view_surface;
+        std::optional<SDEngine::EditorLink::ViewHost> view_host;
+        if (embedded)
+        {
+            view_surface.emplace(**device, **swap_chain);
+            view_host.emplace(*view_surface, [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
+        // 子ウィンドウにつながっていれば、そのスワップチェーン。そうでなければ最上位の窓のもの。
+        const auto active_swap_chain = [&]() -> SDEngine::RenderHardwareInterface::SwapChain& {
+            return view_surface ? view_surface->GetActiveSwapChain() : **swap_chain;
+        };
         auto frames = SDEngine::RenderHardwareInterface::FrameResources::Create(**device);
         if (!frames)
         {
@@ -819,6 +863,10 @@ namespace
                     NoteEditorMessage(envelope, editor_lifetime);
                     debug_service->HandleMessage(envelope);
                     render_graph_sender->HandleMessage(envelope);
+                    if (view_host)
+                    {
+                        view_host->HandleMessage(envelope);
+                    }
                 });
                 exit_request = editor->GetExitRequest();
                 if (exit_request)
@@ -830,10 +878,15 @@ namespace
                     SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
                     break;
                 }
+                // 大きさの変更は、フレームの先頭で最新の 1 つだけ使う（Q-VP-03）。描き先を決める前に行う。
+                if (view_host)
+                {
+                    view_host->BeginFrame();
+                }
                 // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
                 editor->PumpLogs(frame_start);
                 debug_service->Update(frame_start);
-                DeclareFrameStructure(frame_graph, (*swap_chain)->GetCurrentBackBuffer());
+                DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer());
                 render_graph_sender->Update(frame_graph);
             }
             // 段階の続きの再開と、システムの実行は SystemRunner
@@ -843,7 +896,8 @@ namespace
             // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
             system_runner.Run(scene, play_controller.BeginFrame());
 
-            SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
+            SDEngine::RenderHardwareInterface::SwapChain& output = active_swap_chain();
+            SDEngine::RenderHardwareInterface::Texture& back_buffer = output.GetCurrentBackBuffer();
             auto recorded = (*frames)->BeginFrame();
             if (recorded)
             {
@@ -857,6 +911,10 @@ namespace
                 commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
                 if (gltf_view)
                 {
+                    if (!EnsureDepthSize(**device, **frames, gltf_view->depth, back_buffer))
+                    {
+                        return 1;
+                    }
                     gltf_view->textures.Collect();
                     gltf_view->models.Collect();
                     if (!gltf_view->gpu_model)
@@ -897,6 +955,10 @@ namespace
                         scene_view->renderer = std::move(*renderer);
                         scene_view->depth = std::move(*depth);
                     }
+                    if (!EnsureDepthSize(**device, **frames, scene_view->depth, back_buffer))
+                    {
+                        return 1;
+                    }
                     scene_view->textures.Collect();
                     scene_view->uploader.Collect();
                     // 載せられなかったモデルは ModelLibrary がログに書き、そのモデルの項目は描かない。
@@ -921,7 +983,15 @@ namespace
             }
             if (recorded)
             {
-                recorded = (*swap_chain)->Present();
+                recorded = output.Present();
+                if (!recorded && view_host && view_surface->IsAttached())
+                {
+                    // 埋め込みの描き先が使えなくなっても、ランタイムは止めない。エディタが ViewAttach を送り直す。
+                    SDEngine::LogError(
+                        std::format("子ウィンドウに Present できない: {}", DescribeHresult(recorded.error())));
+                    view_host->ReportLost("PresentFailed");
+                    recorded = {};
+                }
             }
             if (!recorded)
             {
@@ -946,6 +1016,11 @@ namespace
                                                                            (*device)->GetDebugErrorCount())});
             }
             ++frame;
+            if (embedded && !view_surface->IsAttached())
+            {
+                // 描き先が無い（最上位の窓は隠れている）あいだは、空回りしない。
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
         }
 
         // スワップチェーンが使っているバッファを GPU が終えてから壊す。

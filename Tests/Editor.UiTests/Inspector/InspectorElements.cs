@@ -89,6 +89,12 @@ public sealed class InspectorElements
         WaitUntilIdle();
     }
 
+    /// <summary>UI 自動化の ID のテキストボックス（数値の欄など）。</summary>
+    public TextBox TextBox(string automationId)
+    {
+        return Find(automationId).AsTextBox();
+    }
+
     /// <summary>UI 自動化の ID のボタンを押す。</summary>
     public void Invoke(string automationId)
     {

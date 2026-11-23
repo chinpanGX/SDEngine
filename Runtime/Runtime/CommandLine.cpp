@@ -56,6 +56,10 @@ namespace SDEngine
             {
                 options.null_render = true;
             }
+            else if (argument == "--no-embed")
+            {
+                options.no_embed = true;
+            }
             else if (argument == "--no-exit-on-disconnect")
             {
                 options.no_exit_on_disconnect = true;

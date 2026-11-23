@@ -14,6 +14,8 @@ using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
+using SDEngine.Editor.Core.SceneView;
+using SDEngine.Editor.Core.Shortcuts;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
@@ -21,6 +23,7 @@ using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
 using SDEngine.Editor.Platform;
 using SDEngine.Editor.Registration;
+using SDEngine.Editor.SceneView;
 using SDEngine.Editor.Shell;
 using SDEngine.Editor.Themes;
 
@@ -61,7 +64,8 @@ public partial class MainWindow : Window
         _logs = logs;
         // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
         var playback = new PlaybackViewModel(connection.Channel);
-        var shellCommands = new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets);
+        var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter());
+        var shellCommands = new WindowShellCommands(this, panels, () => DockManager, undoCommands, DirtyAssets);
         var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels);
         DataContext = viewModel;
 
@@ -72,6 +76,10 @@ public partial class MainWindow : Window
         _events = new RuntimeEventRouter(connection.Channel);
         new StatsHandler(viewModel.StatusBar).Attach(_events);
         playback.Attach(_events);
+        // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
+        var sceneView = new SceneViewViewModel(Selection, connection.Channel);
+        sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
+        new ShortcutDispatcher(undoCommands, WriteWarning).Attach(_events);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));
@@ -109,6 +117,7 @@ public partial class MainWindow : Window
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger
+            : type == typeof(SceneViewViewModel) ? sceneView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
             : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy)
             : type == typeof(ProjectViewModel) ? project
@@ -119,6 +128,12 @@ public partial class MainWindow : Window
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
+        if (TestDockHook.IsRequested() && Content is System.Windows.Controls.DockPanel root)
+        {
+            var hook = TestDockHook.Create(DockManager);
+            System.Windows.Controls.DockPanel.SetDock(hook, System.Windows.Controls.Dock.Top);
+            root.Children.Insert(0, hook);
+        }
     }
 
     private static AssetDatabase CreateDatabase(string repositoryRoot, LogStore logs)

@@ -80,6 +80,22 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(accesses))
     SDENGINE_MESSAGE(SetRenderGraphLive, MessageKind::Command, SDENGINE_FIELD(live))
 
+    SDENGINE_MESSAGE(ViewAttach, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(parent_hwnd),
+                     SDENGINE_FIELD(width), SDENGINE_FIELD(height), SDENGINE_FIELD(dpi))
+    SDENGINE_MESSAGE(ViewResize, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(width),
+                     SDENGINE_FIELD(height), SDENGINE_FIELD(dpi))
+    SDENGINE_MESSAGE(ViewDetach, MessageKind::Command, SDENGINE_FIELD(view_id))
+    SDENGINE_MESSAGE(ViewReady, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(width),
+                     SDENGINE_FIELD(height))
+    SDENGINE_MESSAGE(ViewLost, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(reason))
+    SDENGINE_MESSAGE(ViewFocus, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(focused))
+    SDENGINE_MESSAGE(Shortcut, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(chord))
+    SDENGINE_MESSAGE(DropOnView, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(guid), SDENGINE_FIELD(x),
+                     SDENGINE_FIELD(y))
+    SDENGINE_MESSAGE(QueryView, MessageKind::Query, SDENGINE_FIELD(view_id))
+    SDENGINE_MESSAGE(QueryViewResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(attached),
+                     SDENGINE_FIELD(width), SDENGINE_FIELD(height))
+
     namespace Detail
     {
         nlohmann::json WriteMessageBody(const MessageInfo& info, const void* message)
