@@ -8,7 +8,7 @@
 
 D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger](../../仕様書/エディタ/29_RenderingDebugger.md) §2 と注、3.2 節の D-RG-04、3.4 節の U-03（2））、[40_検証](../../仕様書/品質/40_検証.md) §3.5（性能の測り方、基準機でないとき、スキップの扱い）、決定記録、規約から作った。パスごとの PIX マーカーとタイムスタンプ（FR-RG-05。02 で作る）のタイムスタンプを使い、Rendering Debugger の「Render Graph」パネル（§4 の表）に出す。パネルは、表で先にある Render Graph Viewer（FR-DBG-04）が `RenderGraphPanel` として作ってある。ここでは、そのパネルにパスと時間の一覧（S-07 の下の段の Pass timings）を足す。
 
-判定は、ヘッドレス実行の CLI（FR-TST-01。01 で作る）で `test_sponza`（FR-RHI-06 で作ったテストシーン）を描いて行う。D-PH-14 の並べ替えで、描画データの受け渡し（FR-ECS-04）はこの要件より前になったので、`test_sponza` は Render Graph のパスで描かれている（FR-ECS-04 の `RenderScene` の経路）。
+判定は、ヘッドレス実行の CLI（FR-TST-01。01 で作る）で `test_sponza`（FR-RHI-06 で作ったテストシーン）を描いて行う。FR-ECS-04 の `RenderScene` の経路を使い、この要件で `RenderEcsScene` を Render Graph のパスに載せ替えてから測る。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -35,6 +35,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 - `test_sponza` は 03 の時点の Render Graph のパス（描画データの受け渡しの経路）で判定し、パスが増えるまとまりごとに測り直す。
 
 ### 手順
+
+- `RenderEcsScene` を Render Graph のパスに載せ替え、読み戻しの複写をフレーム最後のタイムスタンプの後に置く。既存の `test_sponza` の画像が許容値内で一致することを確かめる（542ed07）。
 
 1. `PassTimingAverager` と `JudgePassTimings` のテストを、合成したタイムスタンプで先に書き（下の 1〜3）、実装する。
 2. FR-RG-05 の読み戻しから `PassTimingAverager` に値を入れる。
@@ -102,7 +104,7 @@ TEST_CASE("JudgePassTimings checks (a), (b) and the reference GPU")             
 - 「パスごとの PIX マーカーとタイムスタンプ」（FR-RG-05。02）: パスごとの時間と、フレームの最初と最後のタイムスタンプ（`GpuTimer`）。
 - 「glTF メッシュの簡易描画」（FR-RHI-06。02）: `test_sponza`、`Tools/GetSponza.ps1`、Sponza が無いときの SKIP。
 - 「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）: ヘッドレス実行と `RunTests.bat` の L2。
-- 「ECS から RenderGraph への描画データ受け渡し」（FR-ECS-04。03）: `test_sponza` を Render Graph のパスで描く経路。
+- 「ECS から RenderGraph への描画データ受け渡し」（FR-ECS-04。03）: `RenderScene` と `RenderEcsScene` の描画経路。
 - 「Render Graph Viewer」（FR-DBG-04。03）: 時間の表を足す `RenderGraphPanel`。
 
 ### 実装で確かめること
@@ -113,6 +115,6 @@ TEST_CASE("JudgePassTimings checks (a), (b) and the reference GPU")             
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 判定は、ヘッドレス実行の CLI（FR-TST-01）にパスごとの時間を書き出す引数を足し、`RunTests.bat` が結果を読む形（案 B）。受け入れ条件の「ヘッドレス実行」と、`test_sponza` を CLI で開く形にそろう。引数は `--pass-timings <出力>` と `--resolution <幅>x<高さ>`（仕様書の一覧に足す。上の注）。
-2. `test_sponza` は、FR-RHI-06 の経路の Sponza を Render Graph のパスで描いたものを判定し、パスが増えるまとまりごとに測り直す。D-PH-14 で描画データの受け渡し（FR-ECS-04）がこの要件より前になり、Render Graph のパスで描かれるので、保留にしない。
+2. `test_sponza` は、FR-RHI-06 の経路の Sponza を Render Graph のパスで描いたものを判定し、パスが増えるまとまりごとに測り直す。FR-ECS-04 の経路をこの要件で Render Graph のパスに載せ替える。
 3. （2026-11-23）平均の結果の構造体は `PassTimingAverage`、ファイルは `PassTimingAverager.h/.cpp` にする（FR-RG-05 の `PassTiming` と名前がぶつかるため）。「フレームの最初と最後のタイムスタンプの差」は、FR-RG-05 の `GpuTimer::GetFrameMilliseconds()`（フレームの最初と最後に書くタイムスタンプ）を使う。
 4. （2026-11-23。利用者の判断を待たずに決めた）±10% を守れないときの扱いは、利用者に聞かずに、上の注のとおり閾値を変えずに記録し、「実装済み・未検証」のまま次へ進む。前に書いた「直すか最適化するかは利用者が決める」は取りやめた。

@@ -10,6 +10,8 @@
 
 ## 1. 目的と範囲
 
+VRM の `.meta` の `ModelImporter` の下に `vrmMaterialOverrides` を置く。各項目は `materialIndex`（glTF の `materials` の順）と `values`（変更した `VRMC_materials_mtoon` の項目名と D-ENG-61 (1) の形式の値）を持つ（FR-TOON-07、D-EDT-29）。
+
 目的: プロジェクトのアセット（Scene、Volume Profile、Material、RenderPipelineAsset、テクスチャ、メッシュ（glTF、FBX）、VRM、`.vrma`）を、フォルダツリーと一覧で扱い、GUID と `.meta` で管理する。外部での変更をファイル監視で反映する（Unity の Project と同じ操作感）。
 
 作る:
