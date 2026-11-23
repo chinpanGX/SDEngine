@@ -8,6 +8,7 @@
 #include "ClusteredLighting.hlsli"
 #include "DrawCommon.hlsli"
 #include "LightingStubs.hlsli"
+#include "Shadows.hlsli"
 
 struct TransparentInterpolants
 {
@@ -102,14 +103,16 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
         const float v_dot_h = saturate(dot(view, half_vector));
         const float3 brdf = DiffuseLambert(diffuse_color) +
                             SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
-        color += brdf * PI * light_radiance * n_dot_l * ShadowStub(input.world_position, normal);
+        color += brdf * PI * light_radiance * n_dot_l *
+                 SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position, normal, to_light);
     }
 
     const ClusterConstants cluster_constants = LoadClusterConstants(ring, cluster_constants_offset);
     ByteAddressBuffer clusters = ResourceDescriptorHeap[cluster_buffer_index];
     const float view_depth = mul(float4(input.world_position, 1.0), cluster_constants.view).z;
     const uint cluster_index = ComputeClusterIndex(cluster_constants, uint2(input.position.xy), view_depth);
-    color += AccumulatePunctualLights(ring, punctual_lights_offset, clusters, cluster_index, input.world_position,
+    color += AccumulatePunctualLights(ring, punctual_lights_offset, shadow_ring_offset, clusters,
+                                      cluster_index, input.world_position,
                                       normal, view, diffuse_color, f0, roughness, n_dot_v);
     color += emission;
     // Premultiplied Alpha。

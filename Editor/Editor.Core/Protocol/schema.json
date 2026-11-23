@@ -1,5 +1,5 @@
 {
-  "schemaHash": "ff8838c924e2cb9b",
+  "schemaHash": "a3f523923ee76602",
   "builtinAssets": {
     "assets": [
       {
@@ -228,6 +228,38 @@
           "ftype": "enum",
           "meta": {},
           "name": "shadowType"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              10.0
+            ]
+          },
+          "name": "depthBias",
+          "visibleIf": {
+            "field": "shadow_type",
+            "op": "==",
+            "value": "SoftShadows"
+          }
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              10.0
+            ]
+          },
+          "name": "normalBias",
+          "visibleIf": {
+            "field": "shadow_type",
+            "op": "==",
+            "value": "SoftShadows"
+          }
         }
       ],
       "formerNames": [],

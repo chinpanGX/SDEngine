@@ -169,6 +169,8 @@ namespace SDEngine
                                   .color = {light.color.r, light.color.g, light.color.b},
                                   .intensity = light.intensity,
                                   .cast_shadows = light.shadow_type != Scene::ShadowType::NoShadows,
+                                  .depth_bias = light.depth_bias,
+                                  .normal_bias = light.normal_bias,
                                   .range = light.range,
                                   .spot_angle = light.spot_angle,
                                   .inner_spot_angle = light.inner_spot_angle,

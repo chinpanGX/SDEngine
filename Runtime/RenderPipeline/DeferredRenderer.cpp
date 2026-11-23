@@ -26,9 +26,12 @@
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
 #include "RenderPipeline/Passes/DepthPrepass.h"
 #include "RenderPipeline/Passes/GBufferPass.h"
+#include "RenderPipeline/Passes/ShadowMapPass.h"
 #include "RenderPipeline/Passes/TonemapPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/PunctualLights.h"
+#include "RenderPipeline/Shadows/CascadedShadowMap.h"
+#include "RenderPipeline/Shadows/ShadowConstants.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -95,7 +98,8 @@ namespace SDEngine::RenderPipeline
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
         const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
         const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
-        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent)
+        const auto shadow_caster = CompilePair(compiler, *directory, "ShadowCaster.hlsl");
+        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !shadow_caster)
         {
             return std::unexpected(E_FAIL);
         }
@@ -155,6 +159,39 @@ namespace SDEngine::RenderPipeline
             data.transparent[double_sided] = std::move(*transparent_pso);
         }
 
+        // 影の深度（D32_FLOAT）。バイアスは受け手の側で掛けるので、PSO の深度バイアスは使わない。薄い面も落とすように、
+        // 裏面も描く。
+        Rhi::GraphicsPipelineOptions caster_options;
+        caster_options.depth_format = Rhi::Format::D32Float;
+        caster_options.double_sided = true;
+        auto caster_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, shadow_caster->vertex, shadow_caster->pixel,
+                                                      std::span<const Rhi::Format>(), caster_options),
+                   "影の PSO を作れない");
+        if (!caster_pso)
+        {
+            return std::unexpected(caster_pso.error());
+        }
+        data.shadow_caster = std::move(*caster_pso);
+
+        auto cascade_map =
+            Report(Rhi::Texture::CreateShadowMap(device, data.shadow_settings.resolution,
+                                                 data.shadow_settings.resolution, data.shadow_settings.cascade_count),
+                   "カスケードの影のテクスチャを作れない");
+        auto atlas_map = Report(Rhi::Texture::CreateShadowMap(device, SHADOW_ATLAS_SIZE, SHADOW_ATLAS_SIZE, 1),
+                                "影のアトラスを作れない");
+        if (!cascade_map || !atlas_map)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.cascade_shadow_map = std::move(*cascade_map);
+        data.atlas_shadow_map = std::move(*atlas_map);
+        if (!Report(data.cascade_shadow_map->CreateSrv(heap), "カスケードの影の SRV を作れない") ||
+            !Report(data.atlas_shadow_map->CreateSrv(heap), "影のアトラスの SRV を作れない"))
+        {
+            return std::unexpected(E_FAIL);
+        }
+
         // フルスクリーンの三角形は、裏表を見ない。
         Rhi::GraphicsPipelineOptions fullscreen_options;
         fullscreen_options.double_sided = true;
@@ -201,6 +238,9 @@ namespace SDEngine::RenderPipeline
         d.draws.clear();
         d.transparent_draws.clear();
         d.punctual_light_count = 0;
+        d.shadow_cascade_count = 0;
+        d.shadow_atlas.tiles.clear();
+        d.shadow_atlas.lights.clear();
         if (!view.camera)
         {
             return;
@@ -363,6 +403,102 @@ namespace SDEngine::RenderPipeline
         std::memcpy(cluster_base, &cluster, sizeof(cluster));
         d.cluster_constants_offset = static_cast<uint32_t>(cluster_allocation->offset);
         d.punctual_lights_offset = d.cluster_constants_offset + static_cast<uint32_t>(sizeof(ClusterConstants));
+
+        this->PrepareShadows(scene, view, aspect, std::span<PunctualLightGpu>(lights_out, punctual_total));
+    }
+
+    void DeferredRenderer::PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
+                                          std::span<PunctualLightGpu> punctual_lights)
+    {
+        DeferredPassData& d = this->data;
+        ShadowConstants constants = {};
+        constants.cascade_srv = d.cascade_shadow_map->GetSrvIndex();
+        constants.atlas_srv = d.atlas_shadow_map->GetSrvIndex();
+        constants.comparison_sampler = Rhi::SHADOW_COMPARISON_SAMPLER_INDEX;
+        constants.atlas_inverse_size = 1.0f / static_cast<float>(SHADOW_ATLAS_SIZE);
+
+        // Directional: フレームの定数と同じ、最初の Directional の光。
+        for (const RenderLight& light : scene.lights)
+        {
+            if (light.type != RenderLightType::Directional)
+            {
+                continue;
+            }
+            if (light.cast_shadows)
+            {
+                const CascadedShadowSetup setup =
+                    ComputeCascadedShadowSetup(*view.camera, aspect, light.to_light, d.shadow_settings);
+                d.shadow_cascade_count = setup.cascade_count;
+                constants.cascade_count = setup.cascade_count;
+                for (uint32_t index = 0; index < setup.cascade_count; ++index)
+                {
+                    constants.cascade_view_projection[index] = setup.cascades[index].view_projection;
+                    constants.cascade_far[index] = setup.splits[index + 1];
+                    constants.cascade_texel_size[index] = setup.cascades[index].texel_size;
+                }
+                const Matrix4x4 camera_view = view.camera->GetViewMatrix();
+                constants.camera_forward_depth = {camera_view.m[0][2], camera_view.m[1][2], camera_view.m[2][2],
+                                                  camera_view.m[3][2]};
+                constants.directional_depth_bias = light.depth_bias;
+                constants.directional_normal_bias = light.normal_bias;
+            }
+            break;
+        }
+
+        // Point と Spot: PackPunctualLights と同じ順で、影を持つものをアトラスに割り当てる。
+        d.shadow_inputs.clear();
+        d.punctual_biases.clear();
+        uint32_t packed = 0;
+        for (const RenderLight& light : scene.lights)
+        {
+            if (light.type == RenderLightType::Directional)
+            {
+                continue;
+            }
+            if (packed >= punctual_lights.size())
+            {
+                break;
+            }
+            d.punctual_biases.push_back({light.depth_bias, light.normal_bias});
+            if (light.cast_shadows)
+            {
+                ShadowAtlasLightInput input;
+                input.light_index = packed;
+                input.is_point = light.type == RenderLightType::Point;
+                input.position = light.position;
+                input.spot_direction = {-light.to_light.x, -light.to_light.y, -light.to_light.z};
+                input.spot_angle = light.spot_angle;
+                input.range = light.range;
+                d.shadow_inputs.push_back(input);
+            }
+            ++packed;
+        }
+        AllocateShadowAtlas(d.shadow_inputs, view.camera->position, d.shadow_settings, d.shadow_atlas);
+
+        const uint64_t size = sizeof(ShadowConstants) + d.shadow_atlas.tiles.size() * sizeof(ShadowTileGpu);
+        const auto allocation = this->frames.GetUploadRing().Allocate(size);
+        Check(allocation.has_value(), "影の定数をリングから取れない");
+        Check(allocation->offset + size <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
+        std::byte* const base = allocation->data.data();
+        std::memcpy(base, &constants, sizeof(constants));
+        const float inverse_size = 1.0f / static_cast<float>(SHADOW_ATLAS_SIZE);
+        for (size_t index = 0; index < d.shadow_atlas.tiles.size(); ++index)
+        {
+            const ShadowAtlasTile& tile = d.shadow_atlas.tiles[index];
+            ShadowTileGpu gpu = {};
+            gpu.view_projection = tile.view_projection;
+            gpu.uv_offset = {static_cast<float>(tile.x) * inverse_size, static_cast<float>(tile.y) * inverse_size};
+            gpu.uv_size = static_cast<float>(tile.size) * inverse_size;
+            gpu.texel_size_at_unit_distance = tile.texel_size_at_unit_distance;
+            gpu.depth_bias = d.punctual_biases[tile.light_index].x;
+            gpu.normal_bias = d.punctual_biases[tile.light_index].y;
+            std::memcpy(base + sizeof(ShadowConstants) + index * sizeof(ShadowTileGpu), &gpu, sizeof(gpu));
+        }
+        for (const ShadowAtlasLight& light : d.shadow_atlas.lights)
+        {
+            punctual_lights[light.light_index].shadow_index = light.first_tile;
+        }
+        d.shadow_offset = static_cast<uint32_t>(allocation->offset);
     }
 
     void DeferredRenderer::Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
@@ -410,6 +546,7 @@ namespace SDEngine::RenderPipeline
             return;
         }
         AddGBufferPass(graph, depth, d);
+        AddShadowMapPass(graph, d);
         AddClusteredLightCullingPass(graph, d);
         AddDeferredLightingPass(graph, d);
         if (!d.transparent_draws.empty())

@@ -77,6 +77,13 @@ namespace SDEngine::RenderHardwareInterface
         void SetStencilReference(uint32_t reference);
         // 深度を 0（Reverse-Z の最も遠い）、ステンシルを 0 にする（D-CNV-02）。
         void ClearDepthStencil(Texture& depth);
+        // 影の深度（CreateShadowMap）の slice 枚目を深度 0（Reverse-Z の最も遠い）にする。
+        void ClearShadowMap(Texture& shadow_map, uint32_t slice);
+        // 影の深度の slice 枚目に深度だけを書く（描画先なし）。
+        void SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& shadow_map,
+                                  uint32_t slice);
+        // 左上が (x, y)、大きさが width x height のビューポートとシザー（アトラスの 1 枚のタイル）。
+        void SetViewportAndScissorRect(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
         void SetRootConstants(std::span<const float> values);
         // テクスチャとサンプラの番号など、整数をそのまま渡す。
         void SetRootConstants(std::span<const uint32_t> values);

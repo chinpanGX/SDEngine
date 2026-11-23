@@ -236,7 +236,7 @@ public class BasicComponentsEditTests
 
         // Range は Point と Spot、Spot Angle と Inner Spot Angle は Spot のときだけ出る（visibleIf。FR-RND-03）。Unity の Light と同じ並び
         Assert.Equal(
-            ["Type", "Range", "Spot Angle", "Inner Spot Angle", "Color", "Intensity", "Shadow Type"],
+            ["Type", "Range", "Spot Angle", "Inner Spot Angle", "Color", "Intensity", "Shadow Type", "Depth Bias", "Normal Bias"],
             light.Rows.Select(row => row.Label));
         Assert.Equal(
             [

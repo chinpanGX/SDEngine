@@ -986,21 +986,34 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // 影（FR-RND-04。40_検証 §3.8）。Directional のカスケードの影と、Spot と Point のアトラスの影。シーンは
+        // Tests/Scenes/test_shadows.scene（マテリアルは Tests/Data/Material/Furnace の白、Metallic 0）。
+        Result<TestSceneImage> RenderShadows(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_shadows.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 9> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
-                                                           {"test_textured_quad", &RenderTexturedQuad},
-                                                           {"test_sponza", &RenderSponza},
-                                                           {"test_primitives", &RenderPrimitives},
-                                                           {"test_furnace", &RenderFurnace},
-                                                           {"test_overlay", &RenderOverlayScene},
-                                                           {"test_volume_gizmo", &RenderVolumeGizmoScene},
-                                                           {"test_render_graph", &RenderRenderGraph},
-                                                           {"test_clustered_lights", &RenderClusteredLights}}};
+        constexpr std::array<TestScene, 10> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+                                                            {"test_textured_quad", &RenderTexturedQuad},
+                                                            {"test_sponza", &RenderSponza},
+                                                            {"test_primitives", &RenderPrimitives},
+                                                            {"test_furnace", &RenderFurnace},
+                                                            {"test_overlay", &RenderOverlayScene},
+                                                            {"test_volume_gizmo", &RenderVolumeGizmoScene},
+                                                            {"test_render_graph", &RenderRenderGraph},
+                                                            {"test_clustered_lights", &RenderClusteredLights},
+                                                            {"test_shadows", &RenderShadows}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

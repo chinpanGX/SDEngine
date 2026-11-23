@@ -104,6 +104,9 @@
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
+    <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
+    <ClCompile Include="RenderPipeline\ShadowAtlasTests.cpp" />
+    <ClCompile Include="RenderPipeline\ShadowSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />

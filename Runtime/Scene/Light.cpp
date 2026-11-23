@@ -16,5 +16,9 @@ namespace SDEngine::Scene
                                       .visible_if = FieldCondition::Equals("type", "Spot")),
                        SDENGINE_FIELD(inner_spot_angle, .range = FieldRange{0.0f, 179.0f},
                                       .visible_if = FieldCondition::Equals("type", "Spot")),
-                       SDENGINE_FIELD(color), SDENGINE_FIELD(intensity, .min = 0.0f), SDENGINE_FIELD(shadow_type))
+                       SDENGINE_FIELD(color), SDENGINE_FIELD(intensity, .min = 0.0f), SDENGINE_FIELD(shadow_type),
+                       SDENGINE_FIELD(depth_bias, .range = FieldRange{0.0f, 10.0f},
+                                      .visible_if = FieldCondition::Equals("shadow_type", "SoftShadows")),
+                       SDENGINE_FIELD(normal_bias, .range = FieldRange{0.0f, 10.0f},
+                                      .visible_if = FieldCondition::Equals("shadow_type", "SoftShadows")))
 }

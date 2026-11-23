@@ -13,12 +13,6 @@ float3 SampleIblSpecularStub(float3 reflection, float perceptual_roughness)
     return float3(1.0, 1.0, 1.0);
 }
 
-// Shadows のスタブ（影なし）。
-float ShadowStub(float3 world_position, float3 normal)
-{
-    return 1.0;
-}
-
 // GI のスタブ（光なし）。PunctualLights は ClusteredLighting.hlsli（FR-RND-03）に替えた。
 float3 GiStub(float3 world_position, float3 normal)
 {

@@ -55,7 +55,8 @@ namespace SDEngine::RenderPipeline
                     depth.GetStencilSrvIndex(),
                     d.cluster_culler->GetSrvIndex(),
                     d.cluster_constants_offset,
-                    d.punctual_lights_offset};
+                    d.punctual_lights_offset,
+                    d.shadow_offset};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

@@ -35,5 +35,8 @@ namespace SDEngine::Scene
         Color color{1.0f, 1.0f, 1.0f, 1.0f};
         float intensity = 1.0f;
         ShadowType shadow_type = ShadowType::NoShadows;
+        // Soft Shadows のときだけ使う。Unity の Light と同じ既定値（1）と範囲（0 から 10。FR-RND-04）。
+        float depth_bias = 1.0f;
+        float normal_bias = 1.0f;
     };
 }

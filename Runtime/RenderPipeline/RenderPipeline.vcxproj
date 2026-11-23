@@ -79,6 +79,9 @@
     <ClCompile Include="PunctualLights.cpp" />
     <ClCompile Include="Passes\ClusteredLightCullingPass.cpp" />
     <ClCompile Include="Passes\TransparentPass.cpp" />
+    <ClCompile Include="Passes\ShadowMapPass.cpp" />
+    <ClCompile Include="Shadows\CascadedShadowMap.cpp" />
+    <ClCompile Include="Shadows\ShadowAtlas.cpp" />
     <ClInclude Include="DeferredRenderer.h" />
     <ClInclude Include="FrameConstants.h" />
     <ClInclude Include="GBuffer.h" />
@@ -97,6 +100,11 @@
     <ClInclude Include="LightingStats.h" />
     <ClInclude Include="Passes\ClusteredLightCullingPass.h" />
     <ClInclude Include="Passes\TransparentPass.h" />
+    <ClInclude Include="Passes\ShadowMapPass.h" />
+    <ClInclude Include="Shadows\ShadowConstants.h" />
+    <ClInclude Include="Shadows\CascadedShadowMap.h" />
+    <ClInclude Include="Shadows\ShadowAtlas.h" />
+    <ClInclude Include="Shadows\ShadowSettings.h" />
     <ClCompile Include="RenderScene.cpp" />
     <ClInclude Include="RenderScene.h" />
     <ClInclude Include="Camera.h" />

@@ -65,6 +65,10 @@ namespace SDEngine::RenderPipeline
         Float3 color = {1, 1, 1};
         float intensity = 1.0f;
         bool cast_shadows = false;
+        // 影の深度バイアスと法線バイアス（Light の Depth Bias と Normal
+        // Bias。シャドウマップのテクセルの大きさの倍数。FR-RND-04）。
+        float depth_bias = 1.0f;
+        float normal_bias = 1.0f;
         // Point と Spot の届く距離（m）と、Spot の外側と内側の角度（度。全角）。Directional は使わない（FR-RND-03）。
         float range = 10.0f;
         float spot_angle = 30.0f;

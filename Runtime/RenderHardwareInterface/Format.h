@@ -17,6 +17,8 @@ namespace SDEngine::RenderHardwareInterface
         Rg16Float,
         // 深度とステンシル（D-RND-10）。ステンシルはまだ使わない。シェーダからは読まない。
         D32FloatS8X24Uint,
+        // 影の深度（FR-RND-04）。シェーダからは R32_FLOAT で読む。
+        D32Float,
     };
 
     [[nodiscard]] uint32_t GetBytesPerPixel(Format format) noexcept;

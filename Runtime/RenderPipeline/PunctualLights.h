@@ -27,7 +27,9 @@ namespace SDEngine::RenderPipeline
         // Spot の外側の角度の半分の cos（クラスタとの交差の判定に使う）。Point は -1。
         float cos_outer_angle = -1.0f;
         uint32_t type = PUNCTUAL_LIGHT_POINT;
-        uint32_t padding[2] = {};
+        // 影のタイル（ShadowTileGpu の並びの番号。Point は 6 枚の先頭）。影が無いときは 0xFFFFFFFF。
+        uint32_t shadow_index = 0xFFFFFFFFu;
+        uint32_t padding = 0;
     };
     static_assert(sizeof(PunctualLightGpu) == 64);
 

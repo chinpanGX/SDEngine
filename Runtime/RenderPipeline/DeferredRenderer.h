@@ -10,6 +10,7 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/Passes/DeferredPassData.h"
+#include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/RenderView.h"
 
@@ -69,6 +70,10 @@ namespace SDEngine::RenderPipeline
         // scene のメッシュを、描く項目にして data.draws に入れ、物体の定数とフレームの定数をリングへ書く。
         void PrepareDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
                           MaterialCache& materials);
+        // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
+        // は書き込み済みのライトの並び。
+        void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
+                            std::span<PunctualLightGpu> punctual_lights);
 
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;

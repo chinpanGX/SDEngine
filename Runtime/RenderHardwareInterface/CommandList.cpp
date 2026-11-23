@@ -267,6 +267,33 @@ namespace SDEngine::RenderHardwareInterface
                                           nullptr);
     }
 
+    void CommandList::ClearShadowMap(Texture& shadow_map, uint32_t slice)
+    {
+        this->Transition(shadow_map, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        this->list->ClearDepthStencilView(shadow_map.GetDsv(slice), D3D12_CLEAR_FLAG_DEPTH, 0.0f, 0, 0, nullptr);
+    }
+
+    void CommandList::SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline,
+                                           Texture& shadow_map, uint32_t slice)
+    {
+        this->Transition(shadow_map, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        const auto dsv = shadow_map.GetDsv(slice);
+        this->list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
+        this->list->SetGraphicsRootSignature(root.Get());
+        this->list->SetPipelineState(pipeline.Get());
+        this->list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+
+    void CommandList::SetViewportAndScissorRect(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+    {
+        const D3D12_VIEWPORT viewport{
+            static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height), 0, 1};
+        const D3D12_RECT scissor{static_cast<LONG>(x), static_cast<LONG>(y), static_cast<LONG>(x + width),
+                                 static_cast<LONG>(y + height)};
+        this->list->RSSetViewports(1, &viewport);
+        this->list->RSSetScissorRects(1, &scissor);
+    }
+
     void CommandList::SetRootConstants(std::span<const float> values)
     {
         Check(values.size() == RootSignature::CONSTANT_COUNT, "ルート定数の数がルートシグネチャと違う");

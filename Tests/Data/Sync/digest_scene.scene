@@ -33,6 +33,8 @@ Light:
   m_Color: {r: 1, g: 0.957, b: 0.898, a: 1}
   m_Intensity: 1e+05
   m_ShadowType: 1
+  m_DepthBias: 1
+  m_NormalBias: 1
 --- !u!1 &-6799976246779207422
 GameObject:
   serializedVersion: 1

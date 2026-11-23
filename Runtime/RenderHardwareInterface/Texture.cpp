@@ -139,6 +139,64 @@ namespace SDEngine::RenderHardwareInterface
         return texture;
     }
 
+    Result<std::unique_ptr<Texture>> Texture::CreateShadowMap(Device& device, uint32_t width, uint32_t height,
+                                                              uint32_t array_size)
+    {
+        Check(width > 0 && height > 0 && array_size > 0, "影のテクスチャの大きさが 0");
+
+        D3D12_RESOURCE_DESC desc = {};
+        desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        desc.Width = width;
+        desc.Height = height;
+        desc.DepthOrArraySize = static_cast<UINT16>(array_size);
+        desc.MipLevels = 1;
+        // DSV は D32_FLOAT、SRV は R32_FLOAT で作るので、リソースは typeless。
+        desc.Format = DXGI_FORMAT_R32_TYPELESS;
+        desc.SampleDesc.Count = 1;
+        desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+        desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+
+        D3D12_CLEAR_VALUE clear_value = {};
+        clear_value.Format = DXGI_FORMAT_D32_FLOAT;
+        clear_value.DepthStencil.Depth = 0.0f;
+        constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+        auto created = device.GetMemoryAllocator().CreateResource(desc, D3D12_HEAP_TYPE_DEFAULT,
+                                                                  static_cast<uint32_t>(INITIAL_STATE), &clear_value);
+        if (!created)
+        {
+            return std::unexpected(created.error());
+        }
+        std::unique_ptr<Texture> texture(new Texture());
+        texture->resource = created->GetResource();
+        texture->allocation = std::move(*created);
+        texture->width = width;
+        texture->height = height;
+        texture->array_size = array_size;
+        texture->is_shadow_map = true;
+        texture->format = Format::D32Float;
+        texture->state = static_cast<uint32_t>(INITIAL_STATE);
+
+        const D3D12_DESCRIPTOR_HEAP_DESC heap_desc = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV,
+                                                      .NumDescriptors = array_size};
+        const HRESULT hr = device.GetD3D12Device()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&texture->dsv_heap));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        texture->dsv_increment =
+            device.GetD3D12Device()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+        for (uint32_t slice = 0; slice < array_size; ++slice)
+        {
+            D3D12_DEPTH_STENCIL_VIEW_DESC dsv_desc = {};
+            dsv_desc.Format = DXGI_FORMAT_D32_FLOAT;
+            dsv_desc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+            dsv_desc.Texture2DArray.FirstArraySlice = slice;
+            dsv_desc.Texture2DArray.ArraySize = 1;
+            device.GetD3D12Device()->CreateDepthStencilView(texture->resource.Get(), &dsv_desc, texture->GetDsv(slice));
+        }
+        return texture;
+    }
+
     Result<std::unique_ptr<Texture>> Texture::Create(Device& device, const TextureDesc& desc)
     {
         Check(desc.width > 0 && desc.height > 0, "テクスチャの大きさが 0");
@@ -245,6 +303,19 @@ namespace SDEngine::RenderHardwareInterface
         return this->dsv_heap->GetCPUDescriptorHandleForHeapStart();
     }
 
+    D3D12_CPU_DESCRIPTOR_HANDLE Texture::GetDsv(uint32_t slice) const noexcept
+    {
+        Check(this->dsv_heap != nullptr && slice < this->array_size, "DSV のスライスの番号が範囲の外");
+        D3D12_CPU_DESCRIPTOR_HANDLE handle = this->dsv_heap->GetCPUDescriptorHandleForHeapStart();
+        handle.ptr += static_cast<SIZE_T>(slice) * this->dsv_increment;
+        return handle;
+    }
+
+    uint32_t Texture::GetArraySize() const noexcept
+    {
+        return this->array_size;
+    }
+
     uint32_t Texture::GetState() const noexcept
     {
         return this->state;
@@ -268,6 +339,16 @@ namespace SDEngine::RenderHardwareInterface
         srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
         srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         srv.Texture2D.MipLevels = this->mip_levels;
+        if (this->is_shadow_map)
+        {
+            srv.Format = DXGI_FORMAT_R32_FLOAT;
+            if (this->array_size > 1)
+            {
+                srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+                srv.Texture2DArray.MipLevels = 1;
+                srv.Texture2DArray.ArraySize = this->array_size;
+            }
+        }
 
         Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
         Check(SUCCEEDED(this->resource->GetDevice(IID_PPV_ARGS(&d3d12_device))), "GetDevice に失敗した");

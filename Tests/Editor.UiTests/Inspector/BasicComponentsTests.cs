@@ -19,7 +19,7 @@ public class BasicComponentsTests
 
         Assert.Equal(["Transform", "Light"], inspector.ComponentHeaders());
         Assert.Equal(["Position", "Rotation", "Scale"], inspector.RowLabels("Transform"));
-        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type"], inspector.RowLabels("Light"));
+        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type", "Depth Bias", "Normal Bias"], inspector.RowLabels("Light"));   // Shadow Type が Soft Shadows のときは Depth Bias と Normal Bias が足される（FR-RND-04）
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Position"));
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Rotation"));
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Scale"));

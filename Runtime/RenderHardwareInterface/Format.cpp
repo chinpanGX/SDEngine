@@ -15,6 +15,7 @@ namespace SDEngine::RenderHardwareInterface
         case Format::Rgba8UnormSrgb:
         case Format::R32Uint:
         case Format::Rg16Float:
+        case Format::D32Float:
             return 4;
         case Format::Rgba16Float:
         case Format::D32FloatS8X24Uint:
@@ -42,6 +43,8 @@ namespace SDEngine::RenderHardwareInterface
                 return DXGI_FORMAT_R16G16_FLOAT;
             case Format::D32FloatS8X24Uint:
                 return DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
+            case Format::D32Float:
+                return DXGI_FORMAT_D32_FLOAT;
             }
             Check(false, "知らない形式");
             return DXGI_FORMAT_UNKNOWN;

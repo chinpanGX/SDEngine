@@ -7,6 +7,7 @@
 
 #include "Brdf.hlsli"
 #include "ClusterGrid.hlsli"
+#include "Shadows.hlsli"
 
 // 距離による減衰。逆 2 乗に、range で 0 へ落とす窓関数 saturate(1 - (d / range)^4)^2 を掛ける。
 float DistanceAttenuation(float distance, float range)
@@ -25,8 +26,10 @@ float SpotAttenuation(float cos_angle, float spot_angle_scale, float spot_angle_
     return fade * fade;
 }
 
-// 1 つのクラスタが指すライトの直接光。lights_offset は、リングの中の PunctualLightGpu の並びの場所。
-float3 AccumulatePunctualLights(ByteAddressBuffer ring, uint lights_offset, ByteAddressBuffer clusters,
+// 1 つのクラスタが指すライトの直接光。lights_offset は、リングの中の PunctualLightGpu の並びの場所。shadow_offset は
+// ShadowConstants の場所（影の項は Shadows.hlsli。FR-RND-04）。
+float3 AccumulatePunctualLights(ByteAddressBuffer ring, uint lights_offset, uint shadow_offset,
+                                ByteAddressBuffer clusters,
                                 uint cluster_index, float3 world_position, float3 normal, float3 view,
                                 float3 diffuse_color, float3 f0, float roughness, float n_dot_v)
 {
@@ -51,7 +54,8 @@ float3 AccumulatePunctualLights(ByteAddressBuffer ring, uint lights_offset, Byte
         }
         const float3 radiance = asfloat(ring.Load3(base + 16));
         float attenuation = DistanceAttenuation(distance, position_range.w);
-        if (ring.Load(base + 52) == 1)
+        const bool is_spot = ring.Load(base + 52) == 1;
+        if (is_spot)
         {
             const float spot_angle_scale = asfloat(ring.Load(base + 28));
             const float3 spot_direction = asfloat(ring.Load3(base + 32));
@@ -63,7 +67,9 @@ float3 AccumulatePunctualLights(ByteAddressBuffer ring, uint lights_offset, Byte
         const float v_dot_h = saturate(dot(view, half_vector));
         const float3 brdf =
             DiffuseLambert(diffuse_color) + SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
-        result += brdf * PI * radiance * attenuation * n_dot_l;
+        const float shadow = SamplePunctualShadow(ring, shadow_offset, ring.Load(base + 56), is_spot,
+                                                  position_range.xyz, world_position, normal, light_direction);
+        result += brdf * PI * radiance * attenuation * n_dot_l * shadow;
     }
     return result;
 }

@@ -7,12 +7,15 @@
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderPipeline/GBuffer.h"
+#include "RenderPipeline/Shadows/ShadowAtlas.h"
+#include "RenderPipeline/Shadows/ShadowSettings.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
     class DescriptorHeap;
     class GraphicsPipelineState;
     class RootSignature;
+    class Texture;
 }
 
 namespace SDEngine::RenderPipeline
@@ -51,8 +54,24 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> tonemap;
         // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
+        // 影を描く（深度だけ。FR-RND-04）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> shadow_caster;
         // クラスタごとのライトリストを作る（パス 7）。出力のバッファも持つ。
         std::unique_ptr<ClusteredLightCuller> cluster_culler;
+
+        // 影のテクスチャ（Directional の CSM の配列と、Point と Spot のアトラス）。Create で作る。
+        std::unique_ptr<RenderHardwareInterface::Texture> cascade_shadow_map;
+        std::unique_ptr<RenderHardwareInterface::Texture> atlas_shadow_map;
+        ShadowSettings shadow_settings;
+        ShadowAtlas shadow_atlas;
+        // 影を割り当てるライトの作業用（容量は使い回す）。punctual_biases は PunctualLightGpu の並びの番号ごとの
+        // (深度, 法線) バイアス。
+        std::vector<ShadowAtlasLightInput> shadow_inputs;
+        std::vector<Float2> punctual_biases;
+        // リングの中の ShadowConstants の場所。cascade_count が 0 なら Directional の影を描かない。
+        uint32_t shadow_offset = 0;
+        uint32_t shadow_cascade_count = 0;
+        // 影を描く不透明の描画項目の数と、タイルの数（shadow_atlas.tiles.size()）は、パスが読む。
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
