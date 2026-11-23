@@ -56,8 +56,8 @@ internal static class TimeOfDaySunEdit
         {
             if (parent.FindComponent(TransformView.TypeName) is { } transform)
             {
-                // ランタイムは XMQuaternionMultiply(accumulated, 親のローカル)。Concatenate は引数が逆の順。
-                accumulated = Quaternion.Concatenate(new TransformView(transform).LocalRotation, accumulated);
+                // ランタイムの XMQuaternionMultiply(accumulated, 親のローカル) と同じ順。
+                accumulated = Quaternion.Concatenate(accumulated, new TransformView(transform).LocalRotation);
             }
             current = parent;
         }

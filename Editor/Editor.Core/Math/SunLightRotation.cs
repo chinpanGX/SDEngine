@@ -31,10 +31,10 @@ public static class SunLightRotation
         return Look(forward, up);
     }
 
-    /// <summary>親のワールド回転を打ち消した、ローカルの回転（ランタイムの world × inverse(親)。System.Numerics の Concatenate は引数の順がその逆）。</summary>
+    /// <summary>親のワールド回転を打ち消した、ローカルの回転（ランタイムの XMQuaternionMultiply(world, inverse(親)) と同じ順）。</summary>
     public static Quaternion LocalRotation(float time, float orbitTiltDegrees, Quaternion parentWorld)
     {
-        return Quaternion.Normalize(Quaternion.Concatenate(Quaternion.Inverse(parentWorld), WorldRotation(time, orbitTiltDegrees)));
+        return Quaternion.Normalize(Quaternion.Concatenate(WorldRotation(time, orbitTiltDegrees), Quaternion.Inverse(parentWorld)));
     }
 
     // MakeLookRotation（左手系、行ベクトル）。クォータニオンは DirectXMath の XMQuaternionRotationMatrix と同じ分岐で取る。

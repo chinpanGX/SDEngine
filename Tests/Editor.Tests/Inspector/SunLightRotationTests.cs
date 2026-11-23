@@ -103,7 +103,20 @@ public class SunLightRotationTests
         var world = SunLightRotation.WorldRotation(0.3f, 12.25f);
         var local = SunLightRotation.LocalRotation(0.3f, 12.25f, parentRotation);
 
-        // ランタイムの世界の回転は XMQuaternionMultiply(local, parent)。Concatenate は引数が逆の順。
-        AssertSame(world, Quaternion.Concatenate(parentRotation, local));
+        // ランタイムの世界の回転は XMQuaternionMultiply(local, parent) で、Concatenate(local, parent) と同じ順。
+        AssertSame(world, Quaternion.Concatenate(local, parentRotation));
+    }
+
+    [Fact]
+    public void Two_level_parent_with_different_axes_keeps_the_light_pointing_away_from_the_sun()
+    {
+        var parentWorld = Quaternion.Concatenate(
+            Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.9f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -0.6f));
+        var local = SunLightRotation.LocalRotation(0.3f, 12.25f, parentWorld);
+        var world = Quaternion.Concatenate(local, parentWorld);
+
+        var forward = Vector3.Transform(Vector3.UnitZ, world);
+        var expected = -SunLightRotation.Direction(0.3f, 12.25f);
+        Assert.True((forward - expected).Length() < 1e-4f);
     }
 }
