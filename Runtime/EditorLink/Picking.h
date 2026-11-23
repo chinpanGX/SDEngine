@@ -1,0 +1,104 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <vector>
+
+#include "Core/Guid.h"
+#include "Core/Input.h"
+#include "EditorLink/Protocol/Envelope.h"
+#include "EditorLink/Protocol/Messages.h"
+
+namespace SDEngine::EditorLink
+{
+    enum class PickRequestKind : uint8_t
+    {
+        // 子ウィンドウの左クリック。結果は、イベント Picked で送る。
+        Click,
+        // 問い合わせ PickAt（mode = entity）。結果は、応答 PickAtResult で返す。
+        Query,
+    };
+
+    // ID バッファの 1 画素を読み戻す頼み。
+    struct PickRequest
+    {
+        // TakePending が付ける番号（Complete と Cancel で、頼みを指す）。
+        uint64_t id = 0;
+        PickRequestKind kind = PickRequestKind::Click;
+        // 描画先の画素（左上が原点）。
+        int32_t x = 0;
+        int32_t y = 0;
+        // 押した時点の修飾キー（Click のとき）。
+        bool ctrl = false;
+        bool shift = false;
+        // PickAt の corr（Query のとき）。
+        std::optional<int64_t> corr;
+    };
+
+    // クリック選択（FR-SV-04）。子ウィンドウの左クリックと、問い合わせ PickAt を、ID バッファの読み戻しの頼みにし、
+    // 結果（エンティティの番号）を GUID に直して、Picked か PickAtResult で送る。GPU は使わない（読み戻しは、描く側が
+    // TakePending の頼みを受けて行い、結果を Complete で返す）。メインスレッドで使う。
+    //
+    // クリック: 左ボタンを押して（Alt なし。Alt+左ドラッグはカメラの回転）、ほとんど動かさずに離したとき。修飾キー
+    // （Ctrl、Shift）は押した時点のもの。ほかのボタンを押す、Reset が来るとその押下は捨てる。
+    // 頼みは、同じ種類で未処理のものがあれば、古いほうを捨てて最新だけ残す（PickAt の注。ドラッグ中の連続問い合わせの
+    // 渋滞を避ける。捨てた PickAt に応答は返さない）。
+    class Picking
+    {
+      public:
+        using SendFunction = std::function<void(const Envelope&)>;
+        // ID バッファの番号から GUID を引く。0、削除済み、世代が違う番号は nullopt（Scene::FindEntityByPickId）。
+        using ResolveFunction = std::function<std::optional<Guid>(uint32_t entity_index)>;
+
+        // 左ボタンを離した位置が、押した位置からこの画素数以内なら、クリックとする。
+        static constexpr float CLICK_TOLERANCE_PIXELS = 4.0f;
+
+        Picking(SendFunction send, ResolveFunction resolve);
+
+        // 入力 1 件（InputQueue から取り出したもの。FR-SV-03）。クリックを見つけたら、頼みをためる。
+        void HandleInput(const InputEvent& event);
+
+        // PickAt なら処理して true（mode = entity は頼みをためる。mode = depth は、面の位置は FR-PLC-02 が作るので、
+        // 当たらなかったとして、すぐ応答する）。ほかは何もせず false。
+        bool HandleMessage(const Envelope& envelope);
+
+        // 頼みがあるか。
+        [[nodiscard]] bool HasPending() const noexcept;
+
+        // たまった頼みを 1 つ取り出す（クリックを先に）。取り出した頼みは、Complete か Cancel で閉じるまで、結果待ち。
+        [[nodiscard]] std::optional<PickRequest> TakePending();
+
+        // 読み戻した番号を渡す（0 は何も無い）。Click は Picked、Query は PickAtResult を送る。
+        void Complete(uint64_t request_id, uint32_t entity_index);
+
+        // 読み戻せなかった。Click は何も送らず捨て、Query は当たらなかったとして応答する。
+        void Cancel(uint64_t request_id);
+
+        // 結果待ちの頼みの数。
+        [[nodiscard]] size_t GetInFlightCount() const noexcept
+        {
+            return this->in_flight.size();
+        }
+
+      private:
+        void Emit(const Envelope& envelope) const;
+        void SendQueryResult(const PickRequest& request, const std::optional<Guid>& guid) const;
+
+        SendFunction send;
+        ResolveFunction resolve;
+
+        struct Press
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            bool ctrl = false;
+            bool shift = false;
+        };
+        std::optional<Press> press;
+        std::optional<PickRequest> pending_click;
+        std::optional<PickRequest> pending_query;
+        std::vector<PickRequest> in_flight;
+        uint64_t next_id = 1;
+    };
+}

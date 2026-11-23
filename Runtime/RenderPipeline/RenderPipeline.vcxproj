@@ -80,6 +80,8 @@
     <ClCompile Include="EditorOverlay\GridRenderer.cpp" />
     <ClCompile Include="EditorOverlay\IconRenderer.cpp" />
     <ClCompile Include="EditorOverlay\SelectionOutlinePass.cpp" />
+    <ClCompile Include="EditorPasses\IdBufferPass.cpp" />
+    <ClCompile Include="EditorPasses\PickReadback.cpp" />
     <ClCompile Include="ImGui\ImGuiRenderer.cpp" />
     <ClCompile Include="ImGui\StatsOverlay.cpp" />
     <ClInclude Include="EditorOverlay\EditorOverlay.h" />
@@ -87,6 +89,8 @@
     <ClInclude Include="EditorOverlay\GridRenderer.h" />
     <ClInclude Include="EditorOverlay\IconRenderer.h" />
     <ClInclude Include="EditorOverlay\SelectionOutlinePass.h" />
+    <ClInclude Include="EditorPasses\IdBufferPass.h" />
+    <ClInclude Include="EditorPasses\PickReadback.h" />
     <ClInclude Include="ImGui\ImGuiRenderer.h" />
     <ClInclude Include="ImGui\StatsOverlay.h" />
     <!-- Dear ImGui（ビューポート内の UI。D-ENG-08）。ImGuizmo は FR-SV-05 でビルドする。使う .cpp だけをビルドし、警告は出さない設定にする -->

@@ -1,5 +1,5 @@
 {
-  "protocolHash": "3db632961b6748d0",
+  "protocolHash": "3f8e786d6a6c90fd",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -1125,6 +1125,36 @@
       ],
       "kind": "rsp",
       "type": "PickAtResult"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "ctrl"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "shift"
+        }
+      ],
+      "kind": "evt",
+      "type": "Picked"
     },
     {
       "fields": [

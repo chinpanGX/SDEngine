@@ -31,6 +31,9 @@ namespace SDEngine::EditorLink
         // 選択物の箱（空なら FocusSelection は何もしない）。
         using SelectionBoundsFunction = std::function<Bounds()>;
         using Clock = std::chrono::steady_clock;
+        // 取り出した入力 1 件ごとに、カメラに渡す前に呼ぶ（クリック選択 Picking
+        // が、同じ入力からクリックを見つける。FR-SV-04）。
+        using InputObserver = std::function<void(const InputEvent&)>;
 
         ViewCameraService(ViewCameraServiceOptions options, SendFunction send,
                           SelectionBoundsFunction selection_bounds);
@@ -42,6 +45,11 @@ namespace SDEngine::EditorLink
         // フレームの先頭（メッセージを処理したあと）で呼ぶ。たまった入力を処理し、右ドラッグ中の移動を進め、
         // 変わっていれば ViewCamera を送る（10 Hz まで。止まったら最後の値）。
         void Update(float delta_seconds, Clock::time_point now);
+
+        void SetInputObserver(InputObserver observer)
+        {
+            this->input_observer = std::move(observer);
+        }
 
         [[nodiscard]] InputQueue& GetInputQueue() noexcept
         {
@@ -69,6 +77,7 @@ namespace SDEngine::EditorLink
         ViewCameraServiceOptions options;
         SendFunction send;
         SelectionBoundsFunction selection_bounds;
+        InputObserver input_observer;
         InputQueue queue;
         InputInjector injector;
         SceneCameraController camera;

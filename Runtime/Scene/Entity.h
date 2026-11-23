@@ -24,6 +24,12 @@ namespace SDEngine::Scene
 
         [[nodiscard]] Guid GetGuid() const;
 
+        // ID バッファ（FR-SV-04）に書く番号。1 から始まり、0
+        // は無しの印。生きているあいだ変わらず、削除したエンティティの
+        // 番号は、同じ場所に作った別のエンティティに使い回さない（EnTT の世代を含む。U-04）。番号から引くのは
+        // Scene::FindEntityByPickId。
+        [[nodiscard]] uint32_t GetPickId() const;
+
         // EntityGuid は GUID の表と対なので、Add、Remove、Get では触れない（GUID は GetGuid で読む）。
         // すでに同じ型を持っているときは、バグとして止める。
         template <typename T>

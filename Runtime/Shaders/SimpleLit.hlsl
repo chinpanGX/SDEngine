@@ -12,7 +12,7 @@
 //   16: 頂点バッファの番号   17: インデックスバッファの番号
 //   18: ベースカラーのテクスチャの番号
 //   19: アップロードのリング全体の番号   20: リングの中のフレームの定数のバイトオフセット
-//   21 - 23: 空き
+//   21: エンティティの番号（IdPSMain が ID バッファへ書く。FR-SV-04。0 は無し）   22 - 23: 空き
 cbuffer Constants : register(b0)
 {
     float4 world_column0;
@@ -24,7 +24,8 @@ cbuffer Constants : register(b0)
     uint texture_index;
     uint frame_ring_index;
     uint frame_ring_offset;
-    uint3 unused;
+    uint entity_id;
+    uint2 unused;
 };
 
 // フレームの定数は、アップロードのリング（バイトアドレスバッファ。D-ENG-09）の frame_ring_offset から、次の並びで置く。
@@ -97,4 +98,11 @@ float4 PSMain(Interpolants input) : SV_Target
 float4 MaskPSMain(Interpolants input) : SV_Target
 {
     return float4(1, 1, 1, 1);
+}
+
+// ID バッファ（FR-SV-04。R32_UINT）。メッシュが覆う画素に、エンティティの番号を書く。頂点は VSMain と同じ。
+// アルファの抜きは見ない（葉や鎖の透けた所も、メッシュの一部として選べる）。
+uint IdPSMain(Interpolants input) : SV_Target
+{
+    return entity_id;
 }

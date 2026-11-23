@@ -1,0 +1,86 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <vector>
+
+#include "Core/Result.h"
+#include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/RenderScene.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class DescriptorHeap;
+    class Device;
+    class FrameResources;
+    class GraphicsPipelineState;
+    class RootSignature;
+    class Texture;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    class SimpleMeshRenderer;
+
+    // クリック選択の ID バッファ（FR-SV-04。D-RND-10 の (3)）。R32_UINT（0 は無し、1 からエンティティの番号）と
+    // 深度に、RenderScene のメッシュ（RenderMeshItem::entity_index）と、アイコンの四角（ライト、カメラ、Volume。
+    // IconRenderer と同じ位置と大きさ。IconRenderer::ICON_SIZE 画素）の番号を書く。深度で手前のものが残る。
+    // エディタで表示しているときだけ、Editor Overlay（Editor パスの 16）より前に使う。大きさは描く先に合わせる。
+    // 描くものの並びは持たず、毎フレームの確保は無い（定常状態でヒープを確保しない。D-ENG-37）。
+    // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames より先に壊す。
+    class IdBufferPass
+    {
+      public:
+        [[nodiscard]] static Result<std::unique_ptr<IdBufferPass>> Create(
+            RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
+            RenderHardwareInterface::FrameResources& frames);
+
+        ~IdBufferPass();
+        IdBufferPass(const IdBufferPass&) = delete;
+        IdBufferPass& operator=(const IdBufferPass&) = delete;
+
+        // ID バッファを width x height にそろえて 0 でクリアし、scene を描く（カメラが無いときは、クリアだけ）。
+        // 今のフレーム（BeginFrame と EndFrame のあいだ）のコマンドリストに記録する。作れなければ false。
+        // mesh_renderer は、メッシュの描画に使う（SimpleMeshRenderer::RenderIds）。
+        [[nodiscard]] bool Render(const RenderScene& scene, std::span<const GpuModel> models,
+                                  SimpleMeshRenderer& mesh_renderer, uint32_t width, uint32_t height);
+
+        // 直近の Render が使った ID バッファ（R32_UINT）。まだ作っていないときは null。読み戻し（PickReadback）が読む。
+        [[nodiscard]] RenderHardwareInterface::Texture* GetTexture() const noexcept
+        {
+            return this->id_texture.get();
+        }
+
+        // ワールドの位置を、アイコンの四角の中心（NDC の x、y と、深度 z）にする。視点の後ろ（または近づきすぎ）なら
+        // false。IconRenderer::ProjectToScreen と同じ判定。
+        [[nodiscard]] static bool ProjectToNdc(const RenderScene& scene, const Float3& world, uint32_t width,
+                                               uint32_t height, Float3& ndc);
+
+      private:
+        struct PendingTexture
+        {
+            std::unique_ptr<RenderHardwareInterface::Texture> id;
+            std::unique_ptr<RenderHardwareInterface::Texture> depth;
+            uint64_t fence_value = 0;
+        };
+
+        IdBufferPass(RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
+                     RenderHardwareInterface::FrameResources& frames);
+
+        // GPU が使い終えた古いテクスチャを解放する。
+        void Collect();
+        [[nodiscard]] bool EnsureTextures(uint32_t width, uint32_t height);
+        void DrawIcon(const RenderScene& scene, const Float3& position, uint32_t entity_index, uint32_t width,
+                      uint32_t height);
+
+        RenderHardwareInterface::Device& device;
+        RenderHardwareInterface::DescriptorHeap& heap;
+        RenderHardwareInterface::FrameResources& frames;
+        std::unique_ptr<RenderHardwareInterface::RootSignature> root;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> icon_pipeline;
+        std::unique_ptr<RenderHardwareInterface::Texture> id_texture;
+        std::unique_ptr<RenderHardwareInterface::Texture> depth_texture;
+        std::vector<PendingTexture> pending_textures;
+    };
+}

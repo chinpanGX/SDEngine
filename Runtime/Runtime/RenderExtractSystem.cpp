@@ -122,8 +122,10 @@ namespace SDEngine
                 out.camera =
                     RenderPipeline::RenderCamera{.camera = render_camera, .volume_mask = camera.volume_mask.bits};
             }
-            RenderPipeline::RenderCameraEntry entry{
-                .entity = entity.GetGuid(), .position = render_camera.position, .volume_mask = camera.volume_mask.bits};
+            RenderPipeline::RenderCameraEntry entry{.entity = entity.GetGuid(),
+                                                    .position = render_camera.position,
+                                                    .volume_mask = camera.volume_mask.bits,
+                                                    .entity_index = entity.GetPickId()};
             bool is_main = false;
             if (entity.Has<Scene::EntityInfo>())
             {
@@ -157,7 +159,8 @@ namespace SDEngine
                                   .to_light = {-forward.x, -forward.y, -forward.z},
                                   .color = {light.color.r, light.color.g, light.color.b},
                                   .intensity = light.intensity,
-                                  .cast_shadows = light.shadow_type != Scene::ShadowType::NoShadows});
+                                  .cast_shadows = light.shadow_type != Scene::ShadowType::NoShadows,
+                                  .entity_index = entity.GetPickId()});
         });
 
         // メッシュ: MeshFilter と有効な MeshRenderer を持つアクティブなエンティティ。
@@ -189,6 +192,7 @@ namespace SDEngine
                 }
                 item.material_count = static_cast<uint32_t>(renderer.materials.size());
                 item.selected = std::ranges::find(extract.selection, entity.GetGuid()) != extract.selection.end();
+                item.entity_index = entity.GetPickId();
                 out.meshes.push_back(item);
             });
         }

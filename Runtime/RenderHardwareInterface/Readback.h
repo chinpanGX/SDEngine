@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/Format.h"
 
 struct ID3D12Resource;
 
@@ -21,6 +22,10 @@ namespace SDEngine::RenderHardwareInterface
       public:
         // ミップ 0 だけを受ける。
         [[nodiscard]] static Result<std::unique_ptr<ReadbackBuffer>> Create(Device& device, const Texture& texture);
+        // width x height 画素の領域だけを受ける（CommandList::CopyTextureRegionToReadback で写す。1
+        // 画素の読み戻し用）。
+        [[nodiscard]] static Result<std::unique_ptr<ReadbackBuffer>> Create(Device& device, uint32_t width,
+                                                                            uint32_t height, Format format);
 
         ~ReadbackBuffer();
         ReadbackBuffer(const ReadbackBuffer&) = delete;
