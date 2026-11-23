@@ -48,6 +48,7 @@ public partial class MainWindow : Window
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
     private readonly RenderPipelineAssetDocument? _pipelineDocument;
+    private readonly RenderPipelineAssetEditSender? _pipelineSender;
     private readonly HierarchyViewModel _hierarchy;
     private readonly SelectionPruner _selectionPruner;
     private readonly SelectionSync _selectionSync;
@@ -139,7 +140,7 @@ public partial class MainWindow : Window
         var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
         // Render Pipeline Asset（FR-INS-09）: --select-asset のファイル、無ければ Assets/Settings/ の先頭の .renderpipeline を、未保存の一覧に載せて読む。
         // ファイルが無いときは何も出さない（既定のファイルは、プロジェクトに入れてある）。--select-asset のときだけ Inspector に出す。
-        _pipelineDocument = LoadPipelineDocument(testScene, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath));
+        _pipelineDocument = LoadPipelineDocument(testScene, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), message => logs.AddEditorEntry(LogLevel.Warning, message));
         if (_pipelineDocument is not null)
         {
             DirtyAssets.Register(_pipelineDocument);
@@ -178,6 +179,11 @@ public partial class MainWindow : Window
         _sync = new SyncSession(connection.Channel, Scene, schema, new CompositeSyncSource(new VolumeProfileSyncSource(profiles), new RenderPipelineAssetSyncSource(_pipelineDocument)), context: syncContext);
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
+        // Render Pipeline Asset の編集と Undo は、DocPatch（参照は DocSet）でランタイムへ送る（FR-INS-09、D-DOC-120）。
+        if (_pipelineDocument is not null)
+        {
+            _pipelineSender = new RenderPipelineAssetEditSender(_pipelineDocument, _sync);
+        }
         // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
         _gizmo = new GizmoSession(Scene, UndoStack, _sync, dragging => _sync.IsDragging = dragging);
         _gizmo.Attach(_events);
@@ -335,16 +341,13 @@ public partial class MainWindow : Window
     /// Render Pipeline Asset（FR-INS-09）を読む。<c>--select-asset</c> のファイルがあればそれ、無ければ <c>Assets/Settings/</c> の先頭のファイル。
     /// どちらも無い、または読めないときは null（読めないことはログに残す）。
     /// </summary>
-    private static RenderPipelineAssetDocument? LoadPipelineDocument(TestSceneOptions? testScene, string projectRoot)
+    private static RenderPipelineAssetDocument? LoadPipelineDocument(TestSceneOptions? testScene, string projectRoot, Action<string> warn)
     {
-        var path = testScene?.SelectAssetPath ?? RenderPipelineAssetLocator.Find(projectRoot);
-        if (path is null)
-        {
-            return null;
-        }
+        var path = testScene?.SelectAssetPath;
         try
         {
-            return RenderPipelineAssetSerializer.ReadFile(path);
+            // --select-asset のファイルはそのまま読む。無ければ Locator が探し、無ければ既定のファイルを作る。複数あれば Console に警告を出す。
+            return path is not null ? RenderPipelineAssetSerializer.ReadFile(path) : RenderPipelineAssetLocator.LoadOrCreate(projectRoot, warn);
         }
         catch (Exception exception) when (exception is RenderPipelineAssetException or IOException)
         {

@@ -49,7 +49,8 @@ namespace SDEngine::RenderPipeline
             std::vector<std::string> labels;
             for (const RenderCameraEntry& camera : cameras)
             {
-                std::string base = camera.fixed_name.empty() ? EntityName(camera.entity) : std::string(camera.fixed_name);
+                std::string base =
+                    camera.fixed_name.empty() ? EntityName(camera.entity) : std::string(camera.fixed_name);
                 if (base.empty())
                 {
                     base = "Camera";
@@ -139,14 +140,15 @@ namespace SDEngine::RenderPipeline
                                 {.tooltip = "Volume を調べるカメラ（Volume Mask と位置を使う）"});
                 builder.AddEnum("component", "VolumeComponentType", ToViews(this->components),
                                 {.tooltip = "パラメータを表に出すオーバーライド"});
-                builder.AddTable("volumes",
-                                 {{.name = "name", .ftype = "string"},
-                                  {.name = "mode", .ftype = "string"},
-                                  {.name = "priority", .ftype = "float"},
-                                  {.name = "weight", .ftype = "float"},
-                                  {.name = "influence", .ftype = "float"},
-                                  {.name = "note", .ftype = "string"}},
-                                 {.tooltip = "このカメラに影響している Volume（適用する順。Influence はブレンドの係数 t）"});
+                builder.AddTable(
+                    "volumes",
+                    {{.name = "name", .ftype = "string"},
+                     {.name = "mode", .ftype = "string"},
+                     {.name = "priority", .ftype = "float"},
+                     {.name = "weight", .ftype = "float"},
+                     {.name = "influence", .ftype = "float"},
+                     {.name = "note", .ftype = "string"}},
+                    {.tooltip = "このカメラに影響している Volume（適用する順。Influence はブレンドの係数 t）"});
                 builder.AddTable("parameters",
                                  {{.name = "parameter", .ftype = "string"},
                                   {.name = "source", .ftype = "string"},
@@ -235,7 +237,9 @@ namespace SDEngine::RenderPipeline
 
             void Blend(const RenderScene& scene, const RenderCameraEntry& camera)
             {
-                this->manager.SetDefaultProfile(panel_source.default_profile);
+                this->manager.SetDefaultProfile(panel_source.default_profile_provider
+                                                    ? panel_source.default_profile_provider()
+                                                    : panel_source.default_profile);
                 this->manager.SetTrace(&this->trace);
                 this->manager.Update(this->stack, scene.volumes, ToVector3(camera.position),
                                      LayerMask{camera.volume_mask});
@@ -272,7 +276,8 @@ namespace SDEngine::RenderPipeline
                 {
                     const auto add = [&](std::string_view source_name, const nlohmann::json& value,
                                          const nlohmann::json& overridden) {
-                        rows.push_back(nlohmann::json::array({field.name, std::string(source_name), value, overridden}));
+                        rows.push_back(
+                            nlohmann::json::array({field.name, std::string(source_name), value, overridden}));
                     };
                     add("Default", ToCell(field, ReadField(field, defaults)["value"]), nullptr);
                     for (const VolumeBlendStep& step : this->trace.GetSteps())

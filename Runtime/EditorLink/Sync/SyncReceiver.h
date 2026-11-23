@@ -28,6 +28,10 @@ namespace SDEngine::EditorLink
         std::function<Asset::LoadedAsset(std::string_view yaml)> load;
         // 読んだ中身の digest（HashDocument の値）。
         std::function<uint64_t(const void* data)> digest;
+        // DocSet（丸ごとの置き換え）を反映する。読めなかったときは false。空なら、この種類は DocSet を受けない。
+        std::function<bool(std::string_view guid, std::string_view yaml)> apply_set;
+        // DocPatch（1 項目の変更）を反映する。反映できなかったときは false。空なら、この種類は DocPatch を受けない。
+        std::function<bool(std::string_view guid, std::string_view path, const nlohmann::json& value)> apply_patch;
     };
 
     // エディタからの同期のメッセージ（ドキュメントの命令、全体送り直し、digest の確認）を受けて、フレームの先頭で
@@ -104,6 +108,8 @@ namespace SDEngine::EditorLink
         void HandleDocumentCommand(const Envelope& envelope);
         void HandleSyncBegin(const Envelope& envelope);
         void HandleSyncDoc(const Envelope& envelope);
+        void HandleDocSet(const Envelope& envelope);
+        void HandleDocPatch(const Envelope& envelope);
         void HandleSyncChunk(const Envelope& envelope);
         bool HandleSyncEnd(const Envelope& envelope);
         void HandleDigestCheck(const Envelope& envelope);
@@ -119,6 +125,8 @@ namespace SDEngine::EditorLink
         Asset::AssetCache cache;
         SceneCommandApplier applier;
         std::unordered_map<std::string, SyncDocumentKind> kinds;
+        // DocSet で届いた guid の種類（DocPatch の宛先。全体送りで届いたものは live_documents から引く）。
+        std::unordered_map<std::string, std::string> set_kinds;
         std::deque<Envelope> queue;
         std::vector<Envelope> outgoing;
 

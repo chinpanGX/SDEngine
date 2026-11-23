@@ -21,7 +21,8 @@ namespace SDEngine::EditorLink
         bool IsSyncCommand(std::string_view type)
         {
             return type == SyncBegin::TYPE_NAME || type == SyncDoc::TYPE_NAME || type == SyncChunk::TYPE_NAME ||
-                   type == SyncEnd::TYPE_NAME || type == DigestCheck::TYPE_NAME;
+                   type == SyncEnd::TYPE_NAME || type == DigestCheck::TYPE_NAME || type == DocSet::TYPE_NAME ||
+                   type == DocPatch::TYPE_NAME;
         }
 
         SyncDocumentKind MakeVolumeProfileKind()
@@ -220,6 +221,14 @@ namespace SDEngine::EditorLink
         {
             this->HandleSyncDoc(envelope);
         }
+        else if (envelope.type == DocSet::TYPE_NAME)
+        {
+            this->HandleDocSet(envelope);
+        }
+        else if (envelope.type == DocPatch::TYPE_NAME)
+        {
+            this->HandleDocPatch(envelope);
+        }
         else if (envelope.type == SyncChunk::TYPE_NAME)
         {
             this->HandleSyncChunk(envelope);
@@ -330,6 +339,55 @@ namespace SDEngine::EditorLink
             return;
         }
         this->staging->documents[message->guid] = DocumentEntry{.kind = message->kind, .handle = std::move(handle)};
+    }
+
+    void SyncReceiver::HandleDocSet(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<DocSet>(envelope);
+        if (!message)
+        {
+            return;
+        }
+        const auto kind = this->kinds.find(message->kind);
+        if (kind == this->kinds.end() || !kind->second.apply_set)
+        {
+            LogWarning(CATEGORY, std::format("DocSet の種類を受けられない: {}", message->kind));
+            return;
+        }
+        if (!kind->second.apply_set(message->guid, message->body))
+        {
+            LogWarning(CATEGORY, std::format("DocSet を反映できない: {} {}", message->kind, message->guid));
+            return;
+        }
+        this->set_kinds[message->guid] = message->kind;
+    }
+
+    void SyncReceiver::HandleDocPatch(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<DocPatch>(envelope);
+        if (!message)
+        {
+            return;
+        }
+        std::string kind_name;
+        if (const auto live = this->live_documents.find(message->guid); live != this->live_documents.end())
+        {
+            kind_name = live->second.kind;
+        }
+        else if (const auto set = this->set_kinds.find(message->guid); set != this->set_kinds.end())
+        {
+            kind_name = set->second;
+        }
+        const auto kind = this->kinds.find(kind_name);
+        if (kind == this->kinds.end() || !kind->second.apply_patch)
+        {
+            LogWarning(CATEGORY, std::format("DocPatch の宛先のドキュメントが無い: {}", message->guid));
+            return;
+        }
+        if (!kind->second.apply_patch(message->guid, message->path, message->value))
+        {
+            LogWarning(CATEGORY, std::format("DocPatch を反映できない: {} {}", message->guid, message->path));
+        }
     }
 
     void SyncReceiver::HandleSyncChunk(const Envelope& envelope)

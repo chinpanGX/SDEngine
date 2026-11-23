@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "6f3e62d02d2fc4da";
+    public const string ProtocolHash = "d04e0e397b3f84ad";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -487,6 +487,36 @@ public sealed record DigestResult
 
     [JsonPropertyName("digest")]
     public long Digest { get; init; } = 0;
+}
+
+public sealed record DocPatch
+{
+    public const string MessageType = "DocPatch";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("path")]
+    public string Path { get; init; } = "";
+
+    [JsonPropertyName("value")]
+    public JsonNode? Value { get; init; }
+}
+
+public sealed record DocSet
+{
+    public const string MessageType = "DocSet";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; init; } = "";
+
+    [JsonPropertyName("body")]
+    public string Body { get; init; } = "";
 }
 
 public sealed record DropOnView

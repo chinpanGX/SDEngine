@@ -78,6 +78,9 @@ public sealed class RenderPipelineAssetDocument : ISavableAsset
     /// <summary>知らない項目（書き戻すために持つ）。</summary>
     internal List<KeyValuePair<string, YamlNode>> Extras { get; } = [];
 
+    /// <summary>読んだファイルの項目の並び（知らない項目も含む）。書き戻すときに、この順で出す。新しく作った文書では空。</summary>
+    internal List<string> KeyOrder { get; } = [];
+
     public string Name => Path is null ? "Untitled" : System.IO.Path.GetFileNameWithoutExtension(Path);
 
     public string DisplayName => IsDirty ? Name + "*" : Name;

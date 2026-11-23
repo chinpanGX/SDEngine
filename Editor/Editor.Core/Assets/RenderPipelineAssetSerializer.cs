@@ -66,6 +66,17 @@ public static class RenderPipelineAssetSerializer
         }
         entries.Add(new("m_RendererFeatures", features));
         entries.AddRange(document.Extras);
+        if (document.KeyOrder.Count > 0)
+        {
+            // 読んだファイルの並びを保つ（知らない項目を末尾に寄せない）。並びに無い項目（新しい項目）は、そのあとに足す。
+            var rank = document.KeyOrder.Select((key, index) => (key, index)).ToDictionary(pair => pair.key, pair => pair.index);
+            entries = entries
+                .Select((entry, index) => (entry, index))
+                .OrderBy(pair => rank.TryGetValue(pair.entry.Key, out var r) ? r : int.MaxValue)
+                .ThenBy(pair => pair.index)
+                .Select(pair => pair.entry)
+                .ToList();
+        }
 
         var builder = new StringBuilder(Header);
         builder.Append(CultureInfo.InvariantCulture, $"--- !u!{ScriptClassId} &{FileId}\n");
@@ -119,6 +130,7 @@ public static class RenderPipelineAssetSerializer
         var document = new RenderPipelineAssetDocument(path, values);
         foreach (var entry in body.Entries)
         {
+            document.KeyOrder.Add(entry.Key);
             if (!KnownKeys.Contains(entry.Key))
             {
                 document.Extras.Add(entry);

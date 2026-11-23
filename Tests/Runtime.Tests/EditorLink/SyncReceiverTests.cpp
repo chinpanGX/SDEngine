@@ -2,6 +2,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -346,4 +347,43 @@ TEST_CASE("the applied-command observer gets the seq and the frame of each appli
     CHECK(seen[1].seq == 2);
     CHECK(seen[1].frame == 42);
     CHECK(seen[1].type == "SetFields");
+}
+
+TEST_CASE("DocSet and DocPatch reach the registered kind, and a patch to an unknown guid is dropped")
+{
+    Fixture fixture;
+    std::string set_guid;
+    std::string set_body;
+    std::string patch_guid;
+    std::string patch_path;
+    nlohmann::json patch_value;
+    SyncDocumentKind kind;
+    kind.load = [](std::string_view) { return SDEngine::Asset::LoadedAsset{}; };
+    kind.digest = [](const void*) { return uint64_t{0}; };
+    kind.apply_set = [&](std::string_view guid, std::string_view yaml) {
+        set_guid = guid;
+        set_body = yaml;
+        return true;
+    };
+    kind.apply_patch = [&](std::string_view guid, std::string_view path, const nlohmann::json& value) {
+        patch_guid = guid;
+        patch_path = path;
+        patch_value = value;
+        return true;
+    };
+    fixture.receiver.RegisterDocumentKind("RenderPipelineAsset", std::move(kind));
+
+    // 宛先が無いうちの DocPatch は捨てる。
+    fixture.Send(MakeEnvelope(DocPatch{.guid = MISSING, .path = "m_Hdr", .value = true}));
+    fixture.receiver.ApplyFrame(1);
+    CHECK(patch_path.empty());
+
+    fixture.Send(MakeEnvelope(DocSet{.guid = ENTITY_A, .kind = "RenderPipelineAsset", .body = "yaml-body"}));
+    fixture.Send(MakeEnvelope(DocPatch{.guid = ENTITY_A, .path = "m_ShadowResolution", .value = 1024}));
+    fixture.receiver.ApplyFrame(2);
+    CHECK(set_guid == ENTITY_A);
+    CHECK(set_body == "yaml-body");
+    CHECK(patch_guid == ENTITY_A);
+    CHECK(patch_path == "m_ShadowResolution");
+    CHECK(patch_value == 1024);
 }

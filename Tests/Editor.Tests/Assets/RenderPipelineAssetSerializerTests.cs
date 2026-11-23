@@ -102,4 +102,64 @@ public sealed class RenderPipelineAssetSerializerTests : IDisposable
         Assert.Equal(4, document.Values.ShadowCascadeCount);
         Assert.Equal(2048, document.Values.ShadowResolution);
     }
+
+    [Fact]
+    public void Locator_writes_meta_and_empty_profile_and_sets_reference()
+    {
+        var document = RenderPipelineAssetLocator.LoadOrCreate(_root);
+
+        var folder = Path.Combine(_root, "Assets", "Settings");
+        var meta = MetaFile.Read(File.ReadAllText(document.Path + ".meta"));
+        Assert.Equal(MetaFile.NativeFormatImporter, meta.ImporterName);
+        Assert.Equal(11400000, meta.MainObjectFileId);
+        var profilePath = Path.Combine(folder, RenderPipelineAssetLocator.DefaultProfileFileName);
+        Assert.True(File.Exists(profilePath));
+        Assert.Contains("components: []", File.ReadAllText(profilePath), StringComparison.Ordinal);
+        var profileMeta = MetaFile.Read(File.ReadAllText(profilePath + ".meta"));
+        Assert.Equal(MetaFile.NativeFormatImporter, profileMeta.ImporterName);
+        Assert.Equal(11400000, profileMeta.MainObjectFileId);
+        Assert.Equal(new RenderPipelineAssetReference(11400000, profileMeta.Guid.ToString()), document.Values.DefaultVolumeProfile);
+        var reread = RenderPipelineAssetSerializer.ReadFile(document.Path!);
+        Assert.Equal(document.Values.DefaultVolumeProfile, reread.Values.DefaultVolumeProfile);
+    }
+
+    [Fact]
+    public void Locator_warns_when_several_assets_exist()
+    {
+        var folder = Path.Combine(_root, "Assets", "Settings");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "b.renderpipeline"), Known());
+        File.WriteAllText(Path.Combine(folder, "A.renderpipeline"), Known());
+        var warnings = new List<string>();
+
+        var document = RenderPipelineAssetLocator.LoadOrCreate(_root, warnings.Add);
+
+        Assert.Equal("A.renderpipeline", Path.GetFileName(document.Path));
+        var warning = Assert.Single(warnings);
+        Assert.Contains("A.renderpipeline", warning, StringComparison.Ordinal);
+        Assert.Contains("b.renderpipeline", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Locator_does_not_warn_for_single_asset()
+    {
+        var folder = Path.Combine(_root, "Assets", "Settings");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "A.renderpipeline"), Known());
+        var warnings = new List<string>();
+
+        RenderPipelineAssetLocator.LoadOrCreate(_root, warnings.Add);
+
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void Unknown_keys_keep_their_original_order()
+    {
+        var text = Known().Replace("  m_LutSize: 16\n", "  m_LutSize: 16\n  m_Future: 7\n", StringComparison.Ordinal)
+            .Replace("MonoBehaviour:\n", "MonoBehaviour:\n  m_First: 1\n", StringComparison.Ordinal);
+        var document = RenderPipelineAssetSerializer.Read(text, "known.renderpipeline");
+
+        Assert.Equal(text, RenderPipelineAssetSerializer.Write(document));
+    }
 }

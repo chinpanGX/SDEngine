@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include "Asset/RenderPipelineAssetLoader.h"
+#include "Common/TemporaryDirectory.h"
 #include "Common/TestData.h"
 
 namespace
@@ -67,8 +68,8 @@ TEST_CASE("LoadRenderPipelineAsset rejects a wrong header or top key")
 TEST_CASE("SelectRenderPipelineAssetFile picks the first by case-insensitive ordinal order")
 {
     namespace fs = std::filesystem;
-    const fs::path directory = fs::temp_directory_path() / "sd_rpa_select_test";
-    fs::remove_all(directory);
+    const SDEngine::Tests::TemporaryDirectory temporary;
+    const fs::path directory = temporary.GetPath() / "settings";
     CHECK_FALSE(SDEngine::Asset::SelectRenderPipelineAssetFile(directory).has_value());
     fs::create_directories(directory);
     CHECK_FALSE(SDEngine::Asset::SelectRenderPipelineAssetFile(directory).has_value());
@@ -79,5 +80,4 @@ TEST_CASE("SelectRenderPipelineAssetFile picks the first by case-insensitive ord
     const auto selected = SDEngine::Asset::SelectRenderPipelineAssetFile(directory);
     REQUIRE(selected.has_value());
     CHECK(selected->filename().string() == "A.renderpipeline");
-    fs::remove_all(directory);
 }

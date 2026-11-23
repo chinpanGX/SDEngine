@@ -855,6 +855,28 @@ namespace SDEngine::EditorLink
         std::string yaml;
     };
 
+    // ドキュメント（Render Pipeline Asset など）1 つの丸ごとの置き換え（D-ENG-59 (E)）。body はファイルと同じ YAML
+    // の文字列。 全体送りの SyncDoc と違い、同期の途中でなくても届く。
+    struct DocSet
+    {
+        static constexpr std::string_view TYPE_NAME = "DocSet";
+
+        std::string guid;
+        std::string kind;
+        std::string body;
+    };
+
+    // ドキュメント 1 つの 1 項目の変更。path はドキュメントの項目の経路（Render Pipeline Asset では YAML
+    // のキー名）、value は新しい値の JSON。 対象は、全体送りか DocSet で届いた guid のドキュメント。
+    struct DocPatch
+    {
+        static constexpr std::string_view TYPE_NAME = "DocPatch";
+
+        std::string guid;
+        std::string path;
+        nlohmann::json value;
+    };
+
     // シーンのファイルと同じ YAML の文字列（D-ENG-59 (E)）を、ドキュメントの切れ目で分けた一片。index の順に
     // つなぐと、シーンの YAML の全体になる（親が子より先）。暫定値（案）256 KiB 程度で分ける。
     struct SyncChunk

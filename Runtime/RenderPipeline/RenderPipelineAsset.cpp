@@ -17,6 +17,125 @@ namespace SDEngine::RenderPipeline
     void RenderPipelineAsset::SetDesc(Asset::RenderPipelineAssetDesc value)
     {
         this->desc = std::move(value);
+        ++this->revision;
+    }
+
+    uint64_t RenderPipelineAsset::GetRevision() const noexcept
+    {
+        return this->revision;
+    }
+
+    bool RenderPipelineAsset::ApplyPatch(std::string_view path, const nlohmann::json& value)
+    {
+        Asset::RenderPipelineAssetDesc next = this->desc;
+        const auto set_bool = [&](bool& target) {
+            if (!value.is_boolean())
+            {
+                return false;
+            }
+            target = value.get<bool>();
+            return true;
+        };
+        const auto set_int = [&](int32_t& target) {
+            if (!value.is_number_integer())
+            {
+                return false;
+            }
+            target = value.get<int32_t>();
+            return true;
+        };
+        const auto set_float = [&](float& target) {
+            if (!value.is_number())
+            {
+                return false;
+            }
+            target = value.get<float>();
+            return true;
+        };
+        bool ok = false;
+        if (path == "m_RenderingPath")
+        {
+            int32_t number = 0;
+            ok = set_int(number);
+            next.rendering_path = static_cast<Asset::RenderingPath>(number);
+        }
+        else if (path == "m_DepthPriming")
+        {
+            ok = set_bool(next.depth_priming);
+        }
+        else if (path == "m_Hdr")
+        {
+            ok = set_bool(next.hdr);
+        }
+        else if (path == "m_RenderScale")
+        {
+            ok = set_float(next.render_scale);
+        }
+        else if (path == "m_ShadowMaxDistance")
+        {
+            ok = set_float(next.shadow_max_distance);
+        }
+        else if (path == "m_ShadowCascadeCount")
+        {
+            ok = set_int(next.shadow_cascade_count);
+        }
+        else if (path == "m_ShadowResolution")
+        {
+            ok = set_int(next.shadow_resolution);
+        }
+        else if (path == "m_GradingMode")
+        {
+            int32_t number = 0;
+            ok = set_int(number);
+            next.grading_mode = static_cast<Asset::GradingMode>(number);
+        }
+        else if (path == "m_LutSize")
+        {
+            ok = set_int(next.lut_size);
+        }
+        else if (path == "m_ToonReceiveSsao")
+        {
+            ok = set_bool(next.toon_receive_ssao);
+        }
+        else if (path == "m_ToonReceiveSsr")
+        {
+            ok = set_bool(next.toon_receive_ssr);
+        }
+        else if (path == "m_DefaultVolumeProfile")
+        {
+            if (value.is_null())
+            {
+                next.default_volume_profile = {};
+                ok = true;
+            }
+            else if (value.is_object() && value.contains("guid") && value["guid"].is_string())
+            {
+                const auto guid = Guid::Parse(value["guid"].get<std::string>());
+                if (guid)
+                {
+                    next.default_volume_profile = AssetRef{.guid = *guid, .file_id = value.value("fileID", int64_t{0})};
+                    ok = true;
+                }
+            }
+        }
+        else if (path == "m_RendererFeatures")
+        {
+            if (value.is_array() &&
+                std::ranges::all_of(value, [](const nlohmann::json& item) { return item.is_string(); }))
+            {
+                next.renderer_features.clear();
+                for (const auto& item : value)
+                {
+                    next.renderer_features.push_back(item.get<std::string>());
+                }
+                ok = true;
+            }
+        }
+        if (ok)
+        {
+            this->SetDesc(std::move(next));
+        }
+        return ok;
     }
 
     ShadowSettings RenderPipelineAsset::GetShadowSettings() const

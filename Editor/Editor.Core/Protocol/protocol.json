@@ -1,5 +1,5 @@
 {
-  "protocolHash": "6f3e62d02d2fc4da",
+  "protocolHash": "d04e0e397b3f84ad",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -668,6 +668,54 @@
       ],
       "kind": "evt",
       "type": "DigestResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DocPatch"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "body"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DocSet"
     },
     {
       "fields": [

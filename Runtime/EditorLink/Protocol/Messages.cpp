@@ -142,6 +142,8 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(entity_count))
     SDENGINE_MESSAGE(SyncDoc, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(guid), SDENGINE_FIELD(kind),
                      SDENGINE_FIELD(yaml))
+    SDENGINE_MESSAGE(DocSet, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(kind), SDENGINE_FIELD(body))
+    SDENGINE_MESSAGE(DocPatch, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(path), SDENGINE_FIELD(value))
     SDENGINE_MESSAGE(SyncChunk, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(index),
                      SDENGINE_FIELD(yaml))
     SDENGINE_MESSAGE(SyncEnd, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(entity_count),

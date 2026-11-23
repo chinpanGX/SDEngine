@@ -67,6 +67,12 @@ public sealed class RenderPipelineAssetSyncSource(RenderPipelineAssetDocument? d
 
     private string? Guid()
     {
+        return GuidOf(document);
+    }
+
+    /// <summary>ファイルの <c>.meta</c> の GUID。.meta が無い、読めないときは null。</summary>
+    public static string? GuidOf(RenderPipelineAssetDocument? document)
+    {
         if (document?.Path is not { } path || !File.Exists(path + ".meta"))
         {
             return null;
