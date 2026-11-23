@@ -272,7 +272,7 @@
 | [ファイルと git](rules/files-and-git.md) | 7 |
 | [利用ライブラリ](rules/libraries.md) | 93 |
 | [仕様書の書き方](rules/spec-writing.md) | 22 |
-| [docs を wiki として使う](rules/wiki.md) | 25 |
+| [docs を wiki として使う](rules/wiki.md) | 26 |
 
 ## docs 直下
 
