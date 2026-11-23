@@ -101,8 +101,13 @@ float4 MaskPSMain(Interpolants input) : SV_Target
 }
 
 // ID バッファ（FR-SV-04。R32_UINT）。メッシュが覆う画素に、エンティティの番号を書く。頂点は VSMain と同じ。
-// アルファの抜きは見ない（葉や鎖の透けた所も、メッシュの一部として選べる）。
+// 通常の描画（PSMain）と同じに、アルファが半分より小さい画素は捨てる（見えている画素と、選べるものをそろえる）。
 uint IdPSMain(Interpolants input) : SV_Target
 {
+    ByteAddressBuffer frame = ResourceDescriptorHeap[frame_ring_index];
+    const uint sampler_index = frame.Load(frame_ring_offset + FRAME_LIGHT_DIRECTION + 12);
+    Texture2D<float4> base_texture = ResourceDescriptorHeap[texture_index];
+    SamplerState linear_sampler = SamplerDescriptorHeap[sampler_index];
+    clip(base_color_factor.a * base_texture.Sample(linear_sampler, input.uv).a - 0.5);
     return entity_id;
 }

@@ -275,10 +275,10 @@ TEST_CASE("RenderExtractSystem gives every mesh, light, camera and Volume the pi
     // 0 は無しの印。どの番号も 0 でなく、重ならない。
     const std::array<uint32_t, 4> indices = {out.meshes[0].entity_index, out.lights[0].entity_index,
                                              out.cameras[0].entity_index, out.volumes[0].entity_index};
-    for (size_t i = 0; i < indices.size(); ++i)
+    for (uint32_t i = 0; i < indices.size(); ++i)
     {
         CHECK(indices[i] != 0u);
-        for (size_t j = i + 1; j < indices.size(); ++j)
+        for (uint32_t j = i + 1; j < indices.size(); ++j)
         {
             CHECK(indices[i] != indices[j]);
         }

@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "c835bf153a346318";
+    public const string ProtocolHash = "3ad9522c7cc4d47c";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -718,7 +718,7 @@ public sealed record Picked
     public int ViewId { get; init; } = 0;
 
     [JsonPropertyName("guid")]
-    public string Guid { get; init; } = "";
+    public JsonNode? Guid { get; init; }
 
     [JsonPropertyName("ctrl")]
     public bool Ctrl { get; init; } = false;
@@ -737,6 +737,39 @@ public sealed record PlayStateChanged
 
     [JsonPropertyName("frameIndex")]
     public int FrameIndex { get; init; } = 0;
+}
+
+public sealed record QueryGizmo
+{
+    public const string MessageType = "QueryGizmo";
+    public const string MessageKind = "qry";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+}
+
+public sealed record QueryGizmoResult
+{
+    public const string MessageType = "QueryGizmoResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+
+    [JsonPropertyName("visible")]
+    public bool Visible { get; init; } = false;
+
+    [JsonPropertyName("center")]
+    public JsonNode? Center { get; init; }
+
+    [JsonPropertyName("xAxis")]
+    public JsonNode? XAxis { get; init; }
+
+    [JsonPropertyName("yAxis")]
+    public JsonNode? YAxis { get; init; }
+
+    [JsonPropertyName("zAxis")]
+    public JsonNode? ZAxis { get; init; }
 }
 
 public sealed record QueryNodeTree

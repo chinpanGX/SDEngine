@@ -2,13 +2,10 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
-using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.SceneView;
 using SDEngine.Editor.Core.Schema;
-using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Sync;
-using SDEngine.Editor.Core.Undo;
 using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
@@ -23,6 +20,7 @@ public sealed class PickingIntegrationTests
 
     private static readonly TimeSpan s_connectedWithin = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan s_pickAtWithin = TimeSpan.FromSeconds(1);
 
     // カメラは (0, 0, -10) から +Z を見る（縦の画角 60 度、800 x 600）。z = 0 の面の半分の高さは 10 * tan(30 度)。
     private static (float X, float Y) PixelOf(float worldX, float worldY)
@@ -40,14 +38,13 @@ public sealed class PickingIntegrationTests
     {
         var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
             BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
+        // Tests/Scenes/picking_basic.scene（D-ENG-59）: Cube 2 つ（(0, 0, 0)、(2, 0, 0)）と Point Light（(-3, 2, 0)）。固定の GUID。
         var scene = new SceneDocument();
-        var menu = new CreateMenuViewModel(scene, new SelectionService(), new UndoStack(), schema);
-        var cubeA = menu.Create(EntityTemplates.Get("Cube"), null);
-        var cubeB = menu.Create(EntityTemplates.Get("Cube"), null);
-        var light = menu.Create(EntityTemplates.Get("PointLight"), null);
-        SetPosition(scene, cubeA, 0, 0, 0);
-        SetPosition(scene, cubeB, 2, 0, 0);
-        SetPosition(scene, light, -3, 2, 0);
+        scene.ReplaceAll(SceneYaml.Read(File.ReadAllText(Path.Combine(
+            BuildOutput.RepositoryRoot, "Tests", "Scenes", "picking_basic.scene")), schema));
+        var cubeA = EntityId.Parse("a8000000000000000000000000000001");
+        var cubeB = EntityId.Parse("a8000000000000000000000000000002");
+        var light = EntityId.Parse("a8000000000000000000000000000003");
 
         using var parent = TestParentWindow.Create();
         using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", "--test-mode"]);
@@ -90,7 +87,7 @@ public sealed class PickingIntegrationTests
         // クリック（InjectInput）。Ctrl なし、Ctrl あり、Shift あり、何も無い画素。
         var clicks = new (float X, float Y)[] { cubeAPixel, cubeBPixel, lightPixel, cubeAPixel, emptyPixel };
         var modifiers = new (bool Ctrl, bool Shift)[] { (false, false), (true, false), (false, true), (false, false), (false, false) };
-        var expected = new[] { cubeA.ToString(), cubeB.ToString(), light.ToString(), cubeA.ToString(), "" };
+        var expected = new string?[] { cubeA.ToString(), cubeB.ToString(), light.ToString(), cubeA.ToString(), null };
         for (var i = 0; i < clicks.Length; i++)
         {
             var before = client.Events<Picked>(Picked.MessageType).Count;
@@ -107,23 +104,90 @@ public sealed class PickingIntegrationTests
             }
 
             var picked = client.Events<Picked>(Picked.MessageType)[before];
-            Assert.Equal(expected[i], picked.Guid);
+            // 何も無い画素は、空の文字列ではなく JSON の null。
+            Assert.Equal(expected[i], picked.Guid?.GetValue<string>());
             Assert.Equal(ctrl, picked.Ctrl);
             Assert.Equal(shift, picked.Shift);
         }
 
-        // Debug Layer のエラーが 0。
-        await Task.Delay(500);
-        var stats = client.Events<Stats>(Stats.MessageType);
-        Assert.All(stats, s => Assert.Equal(0, s.DebugLayerErrorCount));
+        // Debug Layer が有効で、エラーが 0。最後のクリックのあとに届いた Stats で確かめる（届かなければ失敗）。
+        // Stats の DebugLayerErrorCount は、エラー（警告は含まない）の数。
+        var statsBefore = client.Events<Stats>(Stats.MessageType).Count;
+        var statsDeadline = DateTime.UtcNow + s_wait;
+        while (client.Events<Stats>(Stats.MessageType).Count == statsBefore)
+        {
+            Assert.True(DateTime.UtcNow < statsDeadline, "最後のクリックのあとの Stats が届かなかった");
+            await Task.Delay(50);
+        }
+
+        var lastStats = client.Events<Stats>(Stats.MessageType).Skip(statsBefore);
+        Assert.All(lastStats, s =>
+        {
+            Assert.True(s.DebugLayerEnabled);
+            Assert.Equal(0, s.DebugLayerErrorCount);
+        });
     }
 
-    private static void SetPosition(SceneDocument scene, EntityId id, float x, float y, float z)
+    // メッシュが 0 件（ライトだけ）のシーンでも、アイコンを選べ、背景のクリックで選択を解除できる（描くメッシュが無いと
+    // ID バッファを描かず、クリックが捨てられた不具合の再現）。
+    [GpuDesktopFact]
+    public async Task LightOnlyScene_PicksTheIcon_AndTheBackgroundIsNull()
     {
-        scene.SetFields(id, "Transform", [("localPosition", new JsonArray(x, y, z))]);
+        var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
+            BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
+        var scene = new SceneDocument();
+        scene.ReplaceAll(SceneYaml.Read(File.ReadAllText(Path.Combine(
+            BuildOutput.RepositoryRoot, "Tests", "Scenes", "picking_light_only.scene")), schema));
+        var light = EntityId.Parse("a8000000000000000000000000000011");
+
+        using var parent = TestParentWindow.Create();
+        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, ["--debug-layer", "--test-mode"]);
+        using var session = new SyncSession(manager.Channel, scene, schema, null, TimeProvider.System, new SyncSessionOptions());
+        manager.AttachSync(session);
+        using var client = new RuntimeQueryClient(manager.Channel);
+        manager.Start();
+        await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
+
+        client.Send(EnvelopeKind.Command, ViewAttach.MessageType, new ViewAttach
+        {
+            ParentHwnd = parent.Handle.ToInt64(),
+            Width = Width,
+            Height = Height,
+            Dpi = 96,
+        });
+        await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, _ => true, s_wait);
+        client.Send(EnvelopeKind.Command, SetViewCamera.MessageType, new SetViewCamera
+        {
+            Position = ViewCameraState.WriteVector3(new Vector3(0, 0, -10)),
+            Rotation = ViewCameraState.WriteQuaternion(Quaternion.Identity),
+            Speed = 2f,
+            Distance = 10f,
+        });
+
+        var lightPixel = PixelOf(-3, 2);
+        var emptyPixel = PixelOf(5.5f, -3.5f);
+        await WaitForPickAsync(client, lightPixel, light.ToString());
+        Assert.False((await PickAtAsync(client, emptyPixel)).Hit);
+
+        foreach (var (pixel, expected) in new[] { (lightPixel, light.ToString()), (emptyPixel, (string?)null) })
+        {
+            var before = client.Events<Picked>(Picked.MessageType).Count;
+            client.Send(EnvelopeKind.Command, InjectInput.MessageType, new InjectInput { Events = [
+                Mouse(InputEventKind.MouseDown, pixel.X, pixel.Y, false, false),
+                Mouse(InputEventKind.MouseUp, pixel.X, pixel.Y, false, false)] });
+            var deadline = DateTime.UtcNow + s_wait;
+            while (client.Events<Picked>(Picked.MessageType).Count == before)
+            {
+                Assert.True(DateTime.UtcNow < deadline, "ライトだけのシーンで、クリックの Picked が届かなかった");
+                await Task.Delay(20);
+            }
+
+            Assert.Equal(expected, client.Events<Picked>(Picked.MessageType)[before].Guid?.GetValue<string>());
+        }
     }
 
-    private static async Task<PickAtResult> PickAtAsync(RuntimeQueryClient client, (float X, float Y) pixel)
+    // PickAt の応答の期限は 1 秒（21_通信と同期 §3.4）。準備を待つあいだは、WaitForPickAsync が長い期限で呼ぶ。
+    private static async Task<PickAtResult> PickAtAsync(RuntimeQueryClient client, (float X, float Y) pixel, TimeSpan? timeout = null)
     {
         return await client.AskAsync<PickAt, PickAtResult>(PickAt.MessageType, new PickAt
         {
@@ -131,7 +195,7 @@ public sealed class PickingIntegrationTests
             X = (int)pixel.X,
             Y = (int)pixel.Y,
             Mode = PickMode.Entity,
-        });
+        }, timeout ?? s_pickAtWithin);
     }
 
     private static async Task WaitForPickAsync(RuntimeQueryClient client, (float X, float Y) pixel, string guid)
@@ -139,7 +203,7 @@ public sealed class PickingIntegrationTests
         var deadline = DateTime.UtcNow + s_wait;
         while (true)
         {
-            var result = await PickAtAsync(client, pixel);
+            var result = await PickAtAsync(client, pixel, s_wait);
             if (result.Guid == guid)
             {
                 return;
@@ -148,5 +212,4 @@ public sealed class PickingIntegrationTests
             await Task.Delay(100);
         }
     }
-
 }

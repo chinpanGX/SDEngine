@@ -2,6 +2,7 @@
 
 #include "RenderPipeline/EditorPasses/PickReadback.h"
 
+#include <array>
 #include <cstring>
 
 #include "Core/Log.h"
@@ -43,7 +44,7 @@ namespace SDEngine::RenderPipeline
         return buffer;
     }
 
-    bool PickReadback::Request(Rhi::Texture& id_texture, uint32_t x, uint32_t y, uint64_t tag)
+    bool PickReadback::Request(Rhi::Texture& id_texture, uint32_t x, uint32_t y, uint64_t tag, uint64_t scene_id)
     {
         if (id_texture.GetFormat() != Rhi::Format::R32Uint || x >= id_texture.GetWidth() || y >= id_texture.GetHeight())
         {
@@ -57,6 +58,7 @@ namespace SDEngine::RenderPipeline
         this->frames.GetCommandList().CopyTextureRegionToReadback(id_texture, x, y, *buffer);
         this->in_flight.push_back({.buffer = std::move(buffer),
                                    .tag = tag,
+                                   .scene_id = scene_id,
                                    .is_depth = false,
                                    .fence_value = this->frames.GetFrameFenceValue()});
         return true;
@@ -78,6 +80,7 @@ namespace SDEngine::RenderPipeline
         this->frames.GetCommandList().CopyDepthPixelToReadback(depth_texture, x, y, *buffer);
         this->in_flight.push_back({.buffer = std::move(buffer),
                                    .tag = tag,
+                                   .scene_id = 0,
                                    .is_depth = true,
                                    .fence_value = this->frames.GetFrameFenceValue()});
         return true;
@@ -91,22 +94,31 @@ namespace SDEngine::RenderPipeline
         }
         Entry entry = std::move(this->in_flight.front());
         this->in_flight.erase(this->in_flight.begin());
-        PickReadbackResult result{.tag = entry.tag, .value = 0, .is_depth = entry.is_depth, .depth = 0.0f};
-        const auto pixels = entry.buffer->Read();
-        if (pixels && pixels->size() >= sizeof(uint32_t))
+        PickReadbackResult result{.tag = entry.tag,
+                                  .scene_id = entry.scene_id,
+                                  .value = 0,
+                                  .succeeded = true,
+                                  .is_depth = entry.is_depth,
+                                  .depth = 0.0f};
+        // 1 画素（4 バイト）なので、格納先へ直接読む（確保しない）。
+        static_assert(sizeof(uint32_t) == 4 && sizeof(float) == 4);
+        std::array<uint8_t, sizeof(uint32_t)> pixel{};
+        if (const auto read = entry.buffer->ReadInto(pixel); read)
         {
             if (entry.is_depth)
             {
-                std::memcpy(&result.depth, pixels->data(), sizeof(float));
+                std::memcpy(&result.depth, pixel.data(), sizeof(float));
             }
             else
             {
-                std::memcpy(&result.value, pixels->data(), sizeof(uint32_t));
+                std::memcpy(&result.value, pixel.data(), sizeof(uint32_t));
             }
         }
         else
         {
-            LogError("ID の読み戻しを読めない（何も無いとして扱う）");
+            result.succeeded = false;
+            LogError(entry.is_depth ? "深度の読み戻しを読めない（この頼みは捨てる）"
+                                    : "ID の読み戻しを読めない（この頼みは捨てる）");
         }
         this->free_buffers.push_back(std::move(entry.buffer));
         return result;

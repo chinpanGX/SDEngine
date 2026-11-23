@@ -98,7 +98,7 @@ namespace SDEngine::EditorLink
     };
 
     // ギズモのツールの状態（21_通信と同期 3.4 節、notes C §3 の制御のコマンド。最新が勝つので seq は付けない）。
-    // ランタイムの受け取り（ギズモの種類の切り替え）は FR-SV-05。それまでは、受けても何もしない。
+    // ランタイムは受け取ると、ギズモの種類、基準点、座標系を切り替える（FR-SV-05）。
     enum class GizmoTool : int32_t
     {
         Hand,
@@ -520,14 +520,15 @@ namespace SDEngine::EditorLink
     inline constexpr int32_t SCENE_VIEW_ID = 0;
 
     // クリック選択の結果（FR-SV-04。D-EDT-16）。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
-    // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が空。ctrl と shift は、押した時点の
-    // 修飾キー。
+    // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が null。ctrl と shift
+    // は、押した時点の 修飾キー。
     struct Picked
     {
         static constexpr std::string_view TYPE_NAME = "Picked";
 
         int32_t view_id = SCENE_VIEW_ID;
-        std::string guid;
+        // GUID の文字列。何も無い画素は null（JSON の null。nlohmann::json の既定値）。
+        nlohmann::json guid;
         bool ctrl = false;
         bool shift = false;
     };
@@ -740,6 +741,29 @@ namespace SDEngine::EditorLink
         float distance = 10.0f;
         float yaw = 0.0f;
         float pitch = 0.0f;
+    };
+
+    // ギズモの軸の画面上の位置の問い合わせ（D-EDT-16。FR-SV-05）。
+    struct QueryGizmo
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryGizmo";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // 座標は、ビューの物理ピクセル（左上が原点）。center はギズモの中心、x_axis、y_axis、z_axis は、各軸のつかめる位置
+    // （軸の先に近い、軸の上の点）。ギズモが出ていないとき（選択が無い、Hand ツール、カメラの後ろ）は visible が
+    // false。
+    struct QueryGizmoResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryGizmoResult";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        bool visible = false;
+        Vector2 center;
+        Vector2 x_axis;
+        Vector2 y_axis;
+        Vector2 z_axis;
     };
 
     // ---- 全体送り直しと同期の確認（FR-EDT-14。21_通信と同期 3.4 節、notes C §3.3、§3.6、§7）----

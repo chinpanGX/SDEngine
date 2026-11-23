@@ -58,7 +58,7 @@
 | ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) RunTests Debug（UI は絞り込み）PASS（3a1619c）。 | 検証済み |
 | Scene View のカメラ操作 | FR-SV-03 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | `SetViewCamera`（D-EDT-21）はここで作り、FR-EDT-15 が使う。[作業の計画](03_エディタの土台とVolume/FR-SV-03.md) RunTests Debug（UI は絞り込み）PASS（4c96746）。 | 検証済み |
 | クリック選択（ID バッファ） | FR-SV-04 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | アイコンをクリックで選ぶ部分は、ビューポート内の表示（FR-SV-02）のあとに足す。[作業の計画](03_エディタの土台とVolume/FR-SV-04.md) RunTests Debug（UI は絞り込み）PASS（d0c4e15）。 | 検証済み |
-| 移動・回転・拡大ギズモ | FR-SV-05 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-05.md) | 未着手 |
+| 移動・回転・拡大ギズモ | FR-SV-05 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-05.md) RESULT: PASS（Debug、UI は Gizmo、Picking、NoRealInput で絞った）。条件 2 の UI 自動化（GizmoUiTests）は未作成で、統合テストだけで判定した（UI テストのプロセスはランタイムに問い合わせられない）。 | 実装済み・未検証 |
 | Gizmos メニューの表示切替 | FR-SV-06 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | Gizmos メニューの Volume の項目はここで足し、FR-SV-07 が見る（D-EDT-22）。[作業の計画](03_エディタの土台とVolume/FR-SV-06.md) | 未着手 |
 | Local Volume のギズモ | FR-SV-07 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-07.md) | 未着手 |
 | Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | 名前の部分一致だけの最小の検索をここで作り、検索の 100 ms もここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) RESULT: PASS (Debug。xUnit 520、UI 16。HierarchyUiTests は Toggle パターンで全行を開く。約 5 分 40 秒)。 | 検証済み |

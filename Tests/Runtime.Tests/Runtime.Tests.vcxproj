@@ -167,6 +167,7 @@
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
     <ClCompile Include="EditorLink\PickingTests.cpp" />
+    <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->

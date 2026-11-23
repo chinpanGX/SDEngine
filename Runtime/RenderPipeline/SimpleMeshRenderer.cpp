@@ -25,6 +25,36 @@ namespace SDEngine::RenderPipeline
     {
         namespace Rhi = RenderHardwareInterface;
 
+        struct ResolvedMaterial
+        {
+            const GpuModel* model = nullptr;
+            const GpuMaterial* material = nullptr;
+        };
+
+        // マテリアルは、描画項目の指定があればそれ、無ければプリミティブが持つもの（通常の描画と ID バッファの描画で
+        // 同じ解決にする）。
+        ResolvedMaterial ResolveMaterial(const RenderScene& scene, std::span<const GpuModel> models,
+                                         const GpuModel& model, const RenderMeshItem& item,
+                                         const GpuPrimitive& primitive, uint32_t primitive_index)
+        {
+            ResolvedMaterial resolved{.model = &model, .material = &model.materials[primitive.material]};
+            if (primitive_index < item.material_count)
+            {
+                const RenderMaterialRef& reference = scene.materials[item.material_first + primitive_index];
+                // 指したモデルをまだ載せていないときは、プリミティブが持つマテリアルのまま。
+                if (reference.model != NO_MODEL)
+                {
+                    Check(reference.model < models.size(), "描画項目のマテリアルのモデルの番号が表の外");
+                    if (reference.material < models[reference.model].materials.size())
+                    {
+                        resolved.model = &models[reference.model];
+                        resolved.material = &resolved.model->materials[reference.material];
+                    }
+                }
+            }
+            return resolved;
+        }
+
         // SimpleLit.hlsl の「フレームの定数バッファ」の並び（float 28 個）。
         struct FrameConstants
         {
@@ -149,8 +179,8 @@ namespace SDEngine::RenderPipeline
             LogError(id_pixel.error().message);
             return std::unexpected(E_FAIL);
         }
+        // 通常の描画と同じに、片面のマテリアルは裏面を描かない（画面に写らない面を選べないように）。
         Rhi::GraphicsPipelineOptions id_options;
-        id_options.double_sided = true;
         id_options.depth_format = Rhi::Format::D32FloatS8X24Uint;
         auto id = Report(Rhi::GraphicsPipelineState::Create(device, *renderer->root, *vertex, *id_pixel,
                                                             Rhi::Format::R32Uint, id_options),
@@ -160,6 +190,15 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(id.error());
         }
         renderer->id_pipeline = std::move(*id);
+        id_options.double_sided = true;
+        auto id_double_sided = Report(Rhi::GraphicsPipelineState::Create(device, *renderer->root, *vertex, *id_pixel,
+                                                                         Rhi::Format::R32Uint, id_options),
+                                      "ID バッファ用の両面 PSO を作れない");
+        if (!id_double_sided)
+        {
+            return std::unexpected(id_double_sided.error());
+        }
+        renderer->id_double_sided_pipeline = std::move(*id_double_sided);
 
         // フレームごとの定数は、FrameResources のリングから取る。リング全体を読む SRV は 1 回だけ作る。
         const auto ring_srv = Report(frames.GetUploadRing().GetOrCreateSrv(heap), "リングの SRV を作れない");
@@ -270,8 +309,8 @@ namespace SDEngine::RenderPipeline
         const uint32_t frame_ring_offset = static_cast<uint32_t>(allocation->offset);
 
         commands.SetDescriptorHeaps(this->heap);
-        commands.SetPipeline(*this->root, *this->id_pipeline, id_target, id_depth);
         commands.SetViewportAndScissor(id_target.GetWidth(), id_target.GetHeight());
+        const Rhi::GraphicsPipelineState* current = nullptr;
         for (const RenderMeshItem& item : scene.meshes)
         {
             if (item.entity_index == 0 || item.model >= models.size())
@@ -284,16 +323,29 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const auto& m = item.world.m;
+            uint32_t primitive_index = 0;
             for (const GpuPrimitive& primitive : model.meshes[item.mesh].primitives)
             {
+                // 通常の描画と同じマテリアルで、裏面の扱い（片面か両面か）とアルファの抜きをそろえる。
+                const ResolvedMaterial resolved =
+                    ResolveMaterial(scene, models, model, item, primitive, primitive_index);
+                ++primitive_index;
+                const GpuMaterial& material = *resolved.material;
+                const Rhi::GraphicsPipelineState* wanted =
+                    material.double_sided ? this->id_double_sided_pipeline.get() : this->id_pipeline.get();
+                if (wanted != current)
+                {
+                    commands.SetPipeline(*this->root, *wanted, id_target, id_depth);
+                    current = wanted;
+                }
                 const DrawConstants constants = {
                     .world_column0 = {m[0][0], m[1][0], m[2][0], m[3][0]},
                     .world_column1 = {m[0][1], m[1][1], m[2][1], m[3][1]},
                     .world_column2 = {m[0][2], m[1][2], m[2][2], m[3][2]},
-                    .base_color_factor = {1, 1, 1, 1},
+                    .base_color_factor = material.base_color_factor,
                     .vertex_buffer_index = primitive.vertices->GetSrvIndex(),
                     .index_buffer_index = primitive.indices->GetSrvIndex(),
-                    .texture_index = 0,
+                    .texture_index = resolved.model->textures[material.texture].GetSrvIndex(),
                     .frame_ring_index = this->ring_srv_index,
                     .frame_ring_offset = frame_ring_offset,
                     .entity_id = item.entity_index,
@@ -365,25 +417,11 @@ namespace SDEngine::RenderPipeline
             uint32_t primitive_index = 0;
             for (const GpuPrimitive& primitive : model.meshes[item.mesh].primitives)
             {
-                // マテリアルは、描画項目の指定があればそれ、無ければプリミティブが持つもの。
-                const GpuModel* material_model = &model;
-                const GpuMaterial* material_pointer = &model.materials[primitive.material];
-                if (primitive_index < item.material_count)
-                {
-                    const RenderMaterialRef& reference = scene.materials[item.material_first + primitive_index];
-                    // 指したモデルをまだ載せていないときは、プリミティブが持つマテリアルのまま。
-                    if (reference.model != NO_MODEL)
-                    {
-                        Check(reference.model < models.size(), "描画項目のマテリアルのモデルの番号が表の外");
-                        if (reference.material < models[reference.model].materials.size())
-                        {
-                            material_model = &models[reference.model];
-                            material_pointer = &material_model->materials[reference.material];
-                        }
-                    }
-                }
+                const ResolvedMaterial resolved =
+                    ResolveMaterial(scene, models, model, item, primitive, primitive_index);
+                const GpuModel* material_model = resolved.model;
                 ++primitive_index;
-                const GpuMaterial& material = *material_pointer;
+                const GpuMaterial& material = *resolved.material;
                 const Rhi::GraphicsPipelineState* wanted =
                     material.double_sided ? this->double_sided_pipeline.get() : this->pipeline.get();
                 if (wanted != current)

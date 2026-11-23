@@ -93,7 +93,13 @@
     <ClInclude Include="EditorPasses\PickReadback.h" />
     <ClInclude Include="ImGui\ImGuiRenderer.h" />
     <ClInclude Include="ImGui\StatsOverlay.h" />
-    <!-- Dear ImGui（ビューポート内の UI。D-ENG-08）。ImGuizmo は FR-SV-05 でビルドする。使う .cpp だけをビルドし、警告は出さない設定にする -->
+    <!-- Dear ImGui と ImGuizmo（ビューポート内の UI とギズモ。D-ENG-08、D-ENG-52）。使う .cpp だけをビルドし、警告は出さない設定にする。
+         ギズモの操作（GizmoController）は EditorLink が持つ -->
+    <ClCompile Include="..\..\External\ImGuizmo\src\ImGuizmo.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)imguizmo\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\External\imgui\imgui.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>

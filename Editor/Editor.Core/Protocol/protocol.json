@@ -1,5 +1,5 @@
 {
-  "protocolHash": "c835bf153a346318",
+  "protocolHash": "3ad9522c7cc4d47c",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -1189,8 +1189,8 @@
           "name": "viewId"
         },
         {
-          "default": "",
-          "ftype": "string",
+          "default": null,
+          "ftype": "json",
           "meta": {},
           "name": "guid"
         },
@@ -1227,6 +1227,72 @@
       ],
       "kind": "evt",
       "type": "PlayStateChanged"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "qry",
+      "type": "QueryGizmo"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "visible"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "xAxis"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "yAxis"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "zAxis"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryGizmoResult"
     },
     {
       "fields": [

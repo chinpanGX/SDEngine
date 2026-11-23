@@ -54,6 +54,22 @@ namespace SDEngine::RenderHardwareInterface
 
     Result<std::vector<uint8_t>> ReadbackBuffer::Read() const
     {
+        std::vector<uint8_t> pixels(static_cast<uint64_t>(this->width) * this->bytes_per_pixel * this->height);
+        const auto read = this->ReadInto(pixels);
+        if (!read)
+        {
+            return std::unexpected(read.error());
+        }
+        return pixels;
+    }
+
+    Result<void> ReadbackBuffer::ReadInto(std::span<uint8_t> destination) const
+    {
+        const uint32_t row_bytes = this->width * this->bytes_per_pixel;
+        if (destination.size() < static_cast<uint64_t>(row_bytes) * this->height)
+        {
+            return std::unexpected(E_INVALIDARG);
+        }
         const uint64_t size = static_cast<uint64_t>(this->row_pitch) * this->height;
         const D3D12_RANGE read_range = {0, static_cast<SIZE_T>(size)};
         void* mapped = nullptr;
@@ -63,19 +79,17 @@ namespace SDEngine::RenderHardwareInterface
             return std::unexpected(hr);
         }
 
-        const uint32_t row_bytes = this->width * this->bytes_per_pixel;
-        std::vector<uint8_t> pixels(static_cast<uint64_t>(row_bytes) * this->height);
         const auto* source = static_cast<const uint8_t*>(mapped);
         for (uint32_t y = 0; y < this->height; ++y)
         {
-            std::memcpy(pixels.data() + static_cast<uint64_t>(y) * row_bytes,
+            std::memcpy(destination.data() + static_cast<uint64_t>(y) * row_bytes,
                         source + static_cast<uint64_t>(y) * this->row_pitch, row_bytes);
         }
 
         // CPU は書いていないので、書いた範囲は空にする。
         const D3D12_RANGE written_range = {0, 0};
         this->buffer->Unmap(0, &written_range);
-        return pixels;
+        return {};
     }
 
     Result<uint32_t> ReadbackBuffer::ReadPixel(uint32_t x, uint32_t y) const

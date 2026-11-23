@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include <wrl/client.h>
@@ -33,6 +34,9 @@ namespace SDEngine::RenderHardwareInterface
 
         // 行の詰め物（256 バイトの境目）を除いて、上の行から詰めた画素を返す。
         [[nodiscard]] Result<std::vector<uint8_t>> Read() const;
+        // Read と同じ中身を、呼び出し側の領域に書く（確保しない。destination は GetWidth() * GetHeight() *
+        // GetBytesPerPixel() バイト以上。小さければ E_INVALIDARG）。
+        [[nodiscard]] Result<void> ReadInto(std::span<uint8_t> destination) const;
 
         // 1 画素だけを読む（毎フレーム読んでも確保しない。NFR-10）。画素の先頭の最大 4
         // バイトを、先頭のバイトを下位にして 詰めて返す。範囲の外は E_INVALIDARG。

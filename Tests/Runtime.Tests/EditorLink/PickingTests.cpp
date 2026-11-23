@@ -31,14 +31,18 @@ namespace
     using SDEngine::Tests::TestGuid;
 
     constexpr uint32_t ENTITY_SEVEN = 7;
+    constexpr uint64_t SCENE_ID = 5;
 
     struct Fixture
     {
         Fixture()
             : picking([this](const Envelope& envelope) { this->sent.push_back(envelope); },
-                      [](uint32_t index) -> std::optional<SDEngine::Guid> {
-                          // 7 だけが生きているエンティティ。ほかは、削除済み（古い画素）。
-                          return index == ENTITY_SEVEN ? std::optional<SDEngine::Guid>(TestGuid(7)) : std::nullopt;
+                      [](uint64_t scene_id, uint32_t index) -> std::optional<SDEngine::Guid> {
+                          // 今のシーン（SCENE_ID）の 7 だけが生きているエンティティ。ほかは、削除済み（古い画素）。
+                          // 別のシーンで描いた番号は、同じ 7 でも別のエンティティなので引かない。
+                          return scene_id == SCENE_ID && index == ENTITY_SEVEN
+                                     ? std::optional<SDEngine::Guid>(TestGuid(7))
+                                     : std::nullopt;
                       })
         {
         }
@@ -92,7 +96,7 @@ TEST_CASE("a click is answered with Picked carrying the entity GUID and the modi
     // GPU が読み戻すまでは、何も送らない。
     CHECK(fixture.sent.empty());
 
-    fixture.picking.Complete(request->id, ENTITY_SEVEN);
+    fixture.picking.Complete(request->id, ENTITY_SEVEN, SCENE_ID);
 
     REQUIRE(fixture.sent.size() == 1);
     CHECK(fixture.sent[0].type == Picked::TYPE_NAME);
@@ -101,6 +105,7 @@ TEST_CASE("a click is answered with Picked carrying the entity GUID and the modi
     REQUIRE(picked.has_value());
     CHECK(picked->view_id == 0);
     CHECK(picked->guid == TestGuid(7).ToString());
+    CHECK(picked->guid.is_string());
     CHECK(picked->ctrl);
     CHECK_FALSE(picked->shift);
     CHECK(fixture.picking.GetInFlightCount() == 0);
@@ -115,7 +120,7 @@ TEST_CASE("Shift is carried the same way, and the modifiers are the ones at the 
     const auto request = fixture.picking.TakePending();
     REQUIRE(request.has_value());
 
-    fixture.picking.Complete(request->id, ENTITY_SEVEN);
+    fixture.picking.Complete(request->id, ENTITY_SEVEN, SCENE_ID);
 
     const auto picked = ReadMessage<Picked>(fixture.sent.at(0));
     REQUIRE(picked.has_value());
@@ -123,22 +128,24 @@ TEST_CASE("Shift is carried the same way, and the modifiers are the ones at the 
     CHECK(picked->shift);
 }
 
-TEST_CASE("an empty pixel and a number that no longer names an entity are answered with an empty GUID")
+TEST_CASE("an empty pixel and a number that no longer names an entity are answered with a null GUID")
 {
     Fixture fixture;
     fixture.Click(10, 10);
-    fixture.picking.Complete(fixture.picking.TakePending()->id, 0);
+    fixture.picking.Complete(fixture.picking.TakePending()->id, 0, SCENE_ID);
     fixture.Click(10, 10);
     // 番号 99 は、削除された（Scene が引けない）エンティティ。
-    fixture.picking.Complete(fixture.picking.TakePending()->id, 99);
+    fixture.picking.Complete(fixture.picking.TakePending()->id, 99, SCENE_ID);
 
     REQUIRE(fixture.sent.size() == 2);
     for (const Envelope& envelope : fixture.sent)
     {
         const auto picked = ReadMessage<Picked>(envelope);
         REQUIRE(picked.has_value());
-        CHECK(picked->guid.empty());
+        CHECK(picked->guid.is_null());
     }
+    // 通信上の値も null（空の文字列ではない）。
+    CHECK(fixture.sent[0].body.at("guid").is_null());
 }
 
 TEST_CASE("only a left press and release without Alt and without moving is a click")
@@ -213,7 +220,7 @@ TEST_CASE("PickAt is answered with the GUID, the same corr and ok, and only the 
     // 古いほうの 11 は捨てる（応答しない）。
     CHECK(fixture.sent.empty());
 
-    fixture.picking.Complete(request->id, ENTITY_SEVEN);
+    fixture.picking.Complete(request->id, ENTITY_SEVEN, SCENE_ID);
 
     REQUIRE(fixture.sent.size() == 1);
     CHECK(fixture.sent[0].type == PickAtResult::TYPE_NAME);
@@ -230,7 +237,7 @@ TEST_CASE("PickAt on an empty pixel misses, and other views miss at once")
 {
     Fixture fixture;
     fixture.SendPickAt(5, 6, 21);
-    fixture.picking.Complete(fixture.picking.TakePending()->id, 0);
+    fixture.picking.Complete(fixture.picking.TakePending()->id, 0, SCENE_ID);
     REQUIRE(fixture.sent.size() == 1);
     CHECK(fixture.sent[0].corr == 21);
     CHECK_FALSE(ReadMessage<PickAtResult>(fixture.sent[0])->hit);
@@ -269,7 +276,7 @@ TEST_CASE("a click comes before a PickAt, and Cancel drops a click but answers a
     CHECK(fixture.picking.GetInFlightCount() == 0);
 
     // 閉じた頼みへの Complete や Cancel は、何もしない。
-    fixture.picking.Complete(first->id, ENTITY_SEVEN);
+    fixture.picking.Complete(first->id, ENTITY_SEVEN, SCENE_ID);
     fixture.picking.Cancel(second->id);
     CHECK(fixture.sent.size() == 1);
 }
@@ -483,4 +490,20 @@ TEST_CASE("the Reverse-Z depth is turned back into the surface position, near an
         // 受け入れ条件 2 の暫定値（案）1e-3 m。厳しすぎるか緩すぎるかは、最後の人の確認で決める。
         CHECK(error < 1e-3f);
     }
+}
+
+TEST_CASE("a number read back from a scene that has since been replaced is not resolved in the new scene")
+{
+    Fixture fixture;
+    fixture.Click(10, 10);
+    const auto request = fixture.picking.TakePending();
+    REQUIRE(request.has_value());
+
+    // 古いシーン（SCENE_ID + 1）で描いた番号 7 は、今のシーンの 7（別のエンティティ）に当たってはいけない。
+    fixture.picking.Complete(request->id, ENTITY_SEVEN, SCENE_ID + 1);
+
+    REQUIRE(fixture.sent.size() == 1);
+    const auto picked = ReadMessage<Picked>(fixture.sent[0]);
+    REQUIRE(picked.has_value());
+    CHECK(picked->guid.is_null());
 }

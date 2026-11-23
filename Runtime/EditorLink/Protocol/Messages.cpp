@@ -128,6 +128,9 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(QueryViewCameraResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(position),
                      SDENGINE_FIELD(rotation), SDENGINE_FIELD(speed), SDENGINE_FIELD(pivot), SDENGINE_FIELD(distance),
                      SDENGINE_FIELD(yaw), SDENGINE_FIELD(pitch))
+    SDENGINE_MESSAGE(QueryGizmo, MessageKind::Query, SDENGINE_FIELD(view_id))
+    SDENGINE_MESSAGE(QueryGizmoResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(visible),
+                     SDENGINE_FIELD(center), SDENGINE_FIELD(x_axis), SDENGINE_FIELD(y_axis), SDENGINE_FIELD(z_axis))
     SDENGINE_MESSAGE(SyncBegin, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(reason),
                      SDENGINE_FIELD(entity_count))
     SDENGINE_MESSAGE(SyncDoc, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(guid), SDENGINE_FIELD(kind),

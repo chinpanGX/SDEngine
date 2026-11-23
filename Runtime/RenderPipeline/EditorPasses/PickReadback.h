@@ -19,11 +19,18 @@ namespace SDEngine::RenderPipeline
     struct PickReadbackResult
     {
         uint64_t tag = 0;
-        // ID バッファのその画素の値（0 は無し）。深度の読み戻し（is_depth）のときは使わない。
+        // Request に渡した、描いたシーンの ID（Scene::GetId）。番号は、そのシーンの中でだけ意味を持つ。ID
+        // の読み戻しだけが使う。
+        uint64_t scene_id = 0;
+        // ID バッファのその画素の値（0 は無し）。succeeded が false
+        // のときは意味を持たない。深度の読み戻し（is_depth）のときは使わない。
         uint32_t value = 0;
+        // 読み戻せたか。false なら、値は 0 ではなく「読めなかった」（背景のクリックとして扱わない）。ID も深度も同じ。
+        bool succeeded = true;
         // RequestDepth の結果か。
         bool is_depth = false;
-        // 深度（Reverse-Z。near が 1、far が 0、何も描いていない画素は 0。D-CNV-02）。is_depth のときだけ。
+        // 深度（Reverse-Z。near が 1、far が 0、何も描いていない画素は 0。D-CNV-02）。is_depth かつ succeeded
+        // のときだけ。
         float depth = 0.0f;
     };
 
@@ -41,7 +48,9 @@ namespace SDEngine::RenderPipeline
 
         // 今のフレーム（BeginFrame と EndFrame のあいだ）に、id_texture の (x, y) の 1 画素を読み戻す命令を記録する。
         // id_texture は R32_UINT。範囲の外か、バッファを作れなければ false。
-        [[nodiscard]] bool Request(RenderHardwareInterface::Texture& id_texture, uint32_t x, uint32_t y, uint64_t tag);
+        // scene_id は、id_texture を描いたシーンの ID（結果に付いて返る）。
+        [[nodiscard]] bool Request(RenderHardwareInterface::Texture& id_texture, uint32_t x, uint32_t y, uint64_t tag,
+                                   uint64_t scene_id);
 
         // 今のフレームに、深度テクスチャ（D32FloatS8X24Uint）の (x, y) の深度 1 つを読み戻す命令を記録する（FR-PLC-02。
         // Q-PLC-01: ID と同じ読み戻しの仕組み）。結果は Poll で、is_depth = true
@@ -53,9 +62,9 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] std::optional<PickReadbackResult> Poll();
 
         // まだ受け取っていない頼みの数。
-        [[nodiscard]] size_t GetPendingCount() const noexcept
+        [[nodiscard]] uint32_t GetPendingCount() const noexcept
         {
-            return this->in_flight.size();
+            return static_cast<uint32_t>(this->in_flight.size());
         }
 
       private:
@@ -66,6 +75,7 @@ namespace SDEngine::RenderPipeline
         {
             std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> buffer;
             uint64_t tag = 0;
+            uint64_t scene_id = 0;
             bool is_depth = false;
             // この頼みを記録したフレームの信号の値。
             uint64_t fence_value = 0;
