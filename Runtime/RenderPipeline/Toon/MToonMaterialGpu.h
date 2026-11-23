@@ -47,6 +47,10 @@ namespace SDEngine::RenderPipeline
         MToonTextureGpu emissive_texture;
         MToonTextureGpu matcap_texture;
         MToonTextureGpu rim_multiply_texture;
+        // Normal Map（線形で読む）。指定が無いときは normal_texture_set が false で、法線を変えない。
+        MToonTextureGpu normal_texture;
+        bool normal_texture_set = false;
+        float normal_texture_scale = 1.0f;
     };
 
     // texture_to_bindless は、ModelData::textures の添字から bindless の番号への対応。範囲の外とテクスチャ無しは

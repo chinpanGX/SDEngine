@@ -1,11 +1,12 @@
 // MToon（VRMC_materials_mtoon 1.0）を、Scene Color（HDR）へ Forward+ で描く（FR-TOON-02、D-TOON-04）。
 // Deferred Lighting のあと、Transparent の前に呼ぶ。式は MToonShading.h（C++ の参照実装と同じ）。
 // 光は Directional 1 つと、クラスタのライトリストの Point と Spot を 1 灯ずつ MToonDirectLight で足す。環境光は
-// 一様な放射輝度 1 の SH9（SH9 ができるまで。ToonAmbient.cpp と同じ）。Scene Color に書く前に露出で割る
+// ToonAmbient の SH9。光と SH9 は、物体の定数で渡す（ToonLightInput、ToonAmbient）。Scene Color に書く前に露出で割る
 // （ToonExposureCompensate）。
 //
 // ルート定数は DrawCommon.hlsli のとおり。物体の定数は MToonObjectConstants（RenderPipeline/Toon）の並び。
-// 頂点の形式は 32 バイト（位置、法線、UV 0）。UV 1 以降は無いので、テクスチャの tex_coord は見ない。
+// 頂点の形式は 32 バイト（位置、法線、UV 0）。UV 1 以降は無いので、テクスチャの tex_coord は見ない。接線も無いので、
+// Normal Map の接線は UV の微分から作る。
 #include "ClusteredLighting.hlsli"
 #include "DrawCommon.hlsli"
 #include "MToonShading.h"
@@ -17,8 +18,12 @@ static const uint TOON_EMISSION = 80;   // xyz Emission、w shading_toony
 static const uint TOON_MATCAP = 96;     // xyz MatCap の係数、w gi_equalization
 static const uint TOON_RIM = 112;       // xyz Rim の色、w fresnel_power
 static const uint TOON_PARAMS = 128;    // x rim_lift, y rim_lighting_mix, z alpha_cutoff, w exposure
-static const uint TOON_FLAGS = 144;     // x alpha_mask, y shading_shift のテクスチャの有無, z その scale
-static const uint TOON_TEXTURES = 160;  // 1 つ 32 バイト x 6（base, shade, shift, emissive, matcap, rim）
+static const uint TOON_FLAGS = 144;     // x alpha_mask, y shading_shift のテクスチャの有無, z その scale, w Normal Map の有無
+static const uint TOON_NORMAL = 160;    // x Normal Map の scale
+static const uint TOON_LIGHT_DIR = 176; // xyz 表面から光へ
+static const uint TOON_LIGHT_COLOR = 192; // xyz 色 x 強さ x 露出
+static const uint TOON_AMBIENT = 208;   // SH9 の 9 係数（16 バイトずつ）
+static const uint TOON_TEXTURES = 352;  // 1 つ 32 バイト x 7（base, shade, shift, emissive, matcap, rim, normal）
 static const uint TOON_TEXTURE_STRIDE = 32;
 
 struct ToonInterpolants
@@ -74,8 +79,8 @@ float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
     const float3 camera_position = asfloat(ring.Load3(frame_ring_offset + FRAME_CAMERA));
     const uint sampler_index = ring.Load(frame_ring_offset + FRAME_CAMERA + 12);
-    const float3 to_light = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_DIRECTION));
-    const float3 light_radiance = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_RADIANCE));
+    const float3 to_light = asfloat(ring.Load3(object_ring_offset + TOON_LIGHT_DIR));
+    const float3 light_color = asfloat(ring.Load3(object_ring_offset + TOON_LIGHT_COLOR));
     const float4 base_color = asfloat(ring.Load4(object_ring_offset + TOON_BASE_COLOR));
     const float4 shade = asfloat(ring.Load4(object_ring_offset + TOON_SHADE));
     const float4 emission = asfloat(ring.Load4(object_ring_offset + TOON_EMISSION));
@@ -97,6 +102,26 @@ float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_
     if (!is_front_face)
     {
         normal = -normal;
+    }
+    if (flags.w != 0)
+    {
+        // 接線は UV の微分から作る（Khronos の式。ddy の向きの符号に依らない）。
+        // shortcut: UV が鏡像（左右反転）の面の向きは見ない。頂点に接線を持たせるとき（FR-TOON の後続）に直す。
+        const float3 dp1 = ddx(input.world_position);
+        const float3 dp2 = ddy(input.world_position);
+        const float2 duv1 = ddx(input.uv);
+        const float2 duv2 = ddy(input.uv);
+        const float det = duv1.x * duv2.y - duv2.x * duv1.y;
+        MToonNormalMapInput map_input;
+        map_input.normal = normal;
+        float3 tangent = (duv2.y * dp1 - duv1.y * dp2) / (abs(det) > 1e-12 ? det : 1e-12);
+        tangent = tangent - normal * dot(normal, tangent);
+        tangent = dot(tangent, tangent) > 1e-20 ? normalize(tangent) : normalize(cross(normal, float3(0.0, 1.0, 0.01)));
+        map_input.tangent = tangent;
+        map_input.bitangent = cross(normal, tangent);
+        map_input.sampled = SampleToonTexture(ring, texture_sampler, 6, input.uv).rgb;
+        map_input.scale = asfloat(ring.Load(object_ring_offset + TOON_NORMAL));
+        normal = MToonApplyNormalMap(map_input);
     }
     const float3 view = normalize(camera_position - input.world_position);
 
@@ -132,7 +157,7 @@ float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_
     {
         MToonLight light;
         light.direction = to_light;
-        light.color = light_radiance * exposure;
+        light.color = light_color;
         light.shadow_attenuation = SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);
         direct += MToonDirectLight(surface, light);
     }
@@ -172,13 +197,12 @@ float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_
         direct += MToonDirectLight(surface, light);
     }
 
-    // 環境光: 一様な放射輝度 1 の SH9（L0 の係数 2 sqrt(pi)）。
+    // 環境光: SH9（ToonAmbient）。
     MToonSh9 sh9;
     [unroll] for (uint k = 0; k < 9; ++k)
     {
-        sh9.c[k] = float3(0.0, 0.0, 0.0);
+        sh9.c[k] = asfloat(ring.Load3(object_ring_offset + TOON_AMBIENT + k * 16));
     }
-    sh9.c[0] = float3(3.5449077, 3.5449077, 3.5449077);
 
     const float3 color = ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9), exposure);
     return float4(color, 1.0);

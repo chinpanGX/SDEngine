@@ -50,6 +50,9 @@ namespace SDEngine::RenderPipeline
         gpu.emissive_texture = MakeTexture(desc.emissive_texture, texture_to_bindless, white_texture);
         gpu.matcap_texture = MakeTexture(desc.matcap_texture, texture_to_bindless, white_texture);
         gpu.rim_multiply_texture = MakeTexture(desc.rim_multiply_texture, texture_to_bindless, white_texture);
+        gpu.normal_texture = MakeTexture(desc.normal_texture, texture_to_bindless, white_texture);
+        gpu.normal_texture_set = desc.normal_texture.IsSet();
+        gpu.normal_texture_scale = desc.normal_texture.scale;
         return gpu;
     }
 }

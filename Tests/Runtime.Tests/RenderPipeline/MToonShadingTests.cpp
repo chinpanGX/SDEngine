@@ -70,6 +70,27 @@ namespace
         return cases;
     }
 
+    // Normal Map の入力: 傾いた TBN（直交でなくてもよい。接線は UV の微分から作るため）と、法線のテクスチャの値と scale
+    // を 振る。
+    std::vector<MToonNormalMapInput> MakeNormalMapCases()
+    {
+        std::vector<MToonNormalMapInput> cases;
+        for (const float tilt : {0.0f, 0.4f, 1.1f})
+            for (const float scale : {0.0f, 0.5f, 1.0f, 2.0f})
+                for (const float3 sampled :
+                     {float3{0.5f, 0.5f, 1.0f}, float3{0.8f, 0.3f, 0.9f}, float3{0.1f, 0.9f, 0.7f}})
+                {
+                    MToonNormalMapInput c{};
+                    c.normal = normalize(float3{std::sin(tilt), 0.6f, std::cos(tilt)});
+                    c.tangent = normalize(float3{std::cos(tilt), 0.1f, -std::sin(tilt)});
+                    c.bitangent = normalize(float3{0.05f, 1.0f, 0.2f});
+                    c.sampled = sampled;
+                    c.scale = scale;
+                    cases.push_back(c);
+                }
+        return cases;
+    }
+
     double MaxError(const float3& actual, const Double3& expected)
     {
         return std::max(
@@ -122,6 +143,28 @@ TEST_CASE("each MToon term matches the reference on its own") // (2) の補助�
     CHECK(emission_error <= tolerance);
 }
 
+TEST_CASE("the shared MToon Normal Map function matches the double reference within 1e-5") // (2)
+{
+    double max_error = 0.0;
+    for (const MToonNormalMapInput& c : MakeNormalMapCases())
+    {
+        max_error = std::max(max_error, MaxError(MToonApplyNormalMap(c), Reference::ApplyNormalMap(c)));
+    }
+    SDEngine::LogInfo(std::format("MToon Normal Map CPU max error: {}", max_error));
+    CHECK(max_error <= SDEngine::Tests::GetTolerance("mtoon_cpu"));
+}
+
+TEST_CASE("a flat Normal Map sample keeps the geometric normal")
+{
+    MToonNormalMapInput c = MakeNormalMapCases().front();
+    c.sampled = {0.5f, 0.5f, 1.0f};
+    c.scale = 1.0f;
+    const float3 result = MToonApplyNormalMap(c);
+    CHECK(result.x == doctest::Approx(c.normal.x).epsilon(1e-5));
+    CHECK(result.y == doctest::Approx(c.normal.y).epsilon(1e-5));
+    CHECK(result.z == doctest::Approx(c.normal.z).epsilon(1e-5));
+}
+
 TEST_CASE("MToon shading keeps its basic behaviour")
 {
     MToonShadeInput c = MakeCases().front();
@@ -150,6 +193,24 @@ TEST_CASE("MToon on the GPU matches the double reference within 1e-4 x max(1, |c
         max_scaled_error = std::max(max_scaled_error, MaxScaledError(gpu_values[i], Reference::Shade(inputs[i])));
     }
     SDEngine::LogInfo(std::format("MToon GPU max scaled error: {}", max_scaled_error)); // 暫定値の記録
+    CHECK(max_scaled_error <= SDEngine::Tests::GetTolerance("mtoon_gpu"));
+    CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the MToon Normal Map on the GPU matches the double reference within 1e-4 x max(1, |cpu|)") // (3)
+{
+    SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
+    const std::vector<MToonNormalMapInput> inputs = MakeNormalMapCases();
+    const std::vector<float3> gpu_values =
+        SDEngine::Tests::RunComputeAndReadBack<float3>(gpu, "MToonNormalReadback.hlsl", inputs);
+    REQUIRE(gpu_values.size() == inputs.size());
+    double max_scaled_error = 0.0;
+    for (size_t i = 0; i < inputs.size(); ++i)
+    {
+        max_scaled_error =
+            std::max(max_scaled_error, MaxScaledError(gpu_values[i], Reference::ApplyNormalMap(inputs[i])));
+    }
+    SDEngine::LogInfo(std::format("MToon Normal Map GPU max scaled error: {}", max_scaled_error));
     CHECK(max_scaled_error <= SDEngine::Tests::GetTolerance("mtoon_gpu"));
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }

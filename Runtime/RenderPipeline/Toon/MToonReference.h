@@ -12,5 +12,6 @@ namespace SDEngine::RenderPipeline::MToonReference
     [[nodiscard]] Double3 GlobalIllumination(const MToonSurface& surface, const MToonSh9& sh9);
     [[nodiscard]] Double3 Rim(const MToonSurface& surface, const Double3& lighting);
     [[nodiscard]] Double3 Emission(const MToonSurface& surface);
+    [[nodiscard]] Double3 ApplyNormalMap(const MToonNormalMapInput& input);
     [[nodiscard]] Double3 Shade(const MToonShadeInput& input);
 }

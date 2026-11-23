@@ -21,6 +21,9 @@
 #include "RenderHardwareInterface/UploadRingBuffer.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
+#include "RenderPipeline/Toon/MToonObjectConstants.h"
+#include "RenderPipeline/Toon/ToonAmbient.h"
+#include "RenderPipeline/Toon/ToonLightInput.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
@@ -351,6 +354,7 @@ namespace SDEngine::RenderPipeline
             return;
         }
 
+        this->toon_list.Build(scene);
         uint32_t primitive_total = 0;
         for (const RenderMeshItem& item : scene.meshes)
         {
@@ -358,16 +362,11 @@ namespace SDEngine::RenderPipeline
             {
                 const auto count = static_cast<uint32_t>(models[item.model].meshes[item.mesh].primitives.size());
                 primitive_total += count;
-                // MToon の物体の定数は、ObjectConstants 2 つ分（MToonObjectConstants）。
-                for (uint32_t i = 0; i < count && i < item.material_count; ++i)
-                {
-                    if (scene.materials[item.material_first + i].mtoon)
-                    {
-                        ++primitive_total;
-                    }
-                }
             }
         }
+        // MToon の物体の定数は、ObjectConstants MTOON_OBJECT_SLOTS 個分（MToonObjectConstants）。Lit の分は 1 個で
+        // 数えてあるので、MToon の項目は残りを足す。
+        primitive_total += static_cast<uint32_t>(this->toon_list.Entries().size()) * (MTOON_OBJECT_SLOTS - 1);
         const uint64_t size = sizeof(FrameConstants) + static_cast<uint64_t>(primitive_total) * sizeof(ObjectConstants);
         const auto allocation = this->frames.GetUploadRing().Allocate(size);
         Check(allocation.has_value(), "フレームの定数をリングから取れない");
@@ -384,11 +383,14 @@ namespace SDEngine::RenderPipeline
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
         frame.screen = {static_cast<float>(view.width), static_cast<float>(view.height),
                         1.0f / static_cast<float>(view.width), 1.0f / static_cast<float>(view.height)};
-        // 最初の Directional の光だけを使う。光が無いときは、光なし。
+        // 最初の Directional の光だけを使う。光が無いときは、光なし（色 0）。MToon にも同じ光を渡す。
+        MToonLight toon_light = {};
+        toon_light.direction = {0.0f, 1.0f, 0.0f};
         for (const RenderLight& light : scene.lights)
         {
             if (light.type == RenderLightType::Directional)
             {
+                toon_light = ToonLightInput::Make(light, light.to_light, d.exposure, 1.0f);
                 frame.to_light = light.to_light;
                 frame.light_radiance = {light.color.x * light.intensity, light.color.y * light.intensity,
                                         light.color.z * light.intensity};
@@ -416,29 +418,11 @@ namespace SDEngine::RenderPipeline
                                                          : nullptr;
                 ++primitive_index;
 
-                // VRM（MToon）のマテリアルは、Lit の描画項目に入れず、Toon の Forward+ で描く。
+                // VRM（MToon）のマテリアルは、Lit の描画項目に入れず、Toon の Forward+ で描く（下の ToonDrawList の
+                // loop）。
                 if (reference != nullptr && reference->mtoon)
                 {
-                    const GpuModel& toon_model = reference->model != NO_MODEL && reference->model < models.size()
-                                                     ? models[reference->model]
-                                                     : model;
-                    const uint32_t toon_index = reference->model != NO_MODEL ? reference->material : primitive.material;
-                    if (toon_index < toon_model.mtoon_materials.size())
-                    {
-                        const MToonObjectConstants toon_object =
-                            MakeMToonObjectConstants(toon_model.mtoon_materials[toon_index], item.world, d.exposure);
-                        const uint64_t toon_offset =
-                            sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
-                        Check(object_count + 2 <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
-                        std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
-                        object_count += 2;
-                        d.toon_draws.push_back({.vertex_index = primitive.vertices->GetSrvIndex(),
-                                                .index_index = primitive.indices->GetSrvIndex(),
-                                                .index_count = primitive.index_count,
-                                                .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
-                                                .double_sided = toon_model.mtoon_materials[toon_index].double_sided});
-                        continue;
-                    }
+                    continue;
                 }
 
                 LitMaterialGpu converted;
@@ -510,6 +494,44 @@ namespace SDEngine::RenderPipeline
                     d.draws.push_back(draw);
                 }
             }
+        }
+        // MToon の描画項目。ToonDrawList の項目ごとに、物体の定数（光と環境光 SH9 を含む）を書く。MToon のマテリアルの
+        // 番号が表の外のものは描かない。
+        const MToonSh9 ambient = ToonAmbient::Constant();
+        for (const ToonDrawList::Entry& entry : this->toon_list.Entries())
+        {
+            const RenderMeshItem& item = scene.meshes[entry.mesh_item];
+            if (item.model >= models.size() || item.mesh >= models[item.model].meshes.size())
+            {
+                continue;
+            }
+            const GpuModel& model = models[item.model];
+            const uint32_t primitive_index = entry.material_slot - item.material_first;
+            if (primitive_index >= model.meshes[item.mesh].primitives.size())
+            {
+                continue;
+            }
+            const GpuPrimitive& primitive = model.meshes[item.mesh].primitives[primitive_index];
+            const RenderMaterialRef& reference = scene.materials[entry.material_slot];
+            const GpuModel& toon_model =
+                reference.model != NO_MODEL && reference.model < models.size() ? models[reference.model] : model;
+            const uint32_t toon_index = reference.model != NO_MODEL ? reference.material : primitive.material;
+            if (toon_index >= toon_model.mtoon_materials.size())
+            {
+                continue;
+            }
+            const MToonMaterialGpu& toon_material = toon_model.mtoon_materials[toon_index];
+            const MToonObjectConstants toon_object =
+                MakeMToonObjectConstants(toon_material, item.world, d.exposure, toon_light, ambient);
+            const uint64_t toon_offset = sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
+            Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
+            std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
+            object_count += MTOON_OBJECT_SLOTS;
+            d.toon_draws.push_back({.vertex_index = primitive.vertices->GetSrvIndex(),
+                                    .index_index = primitive.indices->GetSrvIndex(),
+                                    .index_count = primitive.index_count,
+                                    .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
+                                    .double_sided = toon_material.double_sided});
         }
         SortTransparentBackToFront(d.transparent_draws);
 

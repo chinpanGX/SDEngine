@@ -116,6 +116,20 @@ namespace SDEngine::RenderPipeline::MToonReference
         return {surface.emission.x, surface.emission.y, surface.emission.z};
     }
 
+    // 仕様 normalTexture: タンジェント空間の法線を TBN でワールドへ（xy に scale）。
+    Double3 ApplyNormalMap(const MToonNormalMapInput& input)
+    {
+        const double tx = (static_cast<double>(input.sampled.x) * 2.0 - 1.0) * input.scale;
+        const double ty = (static_cast<double>(input.sampled.y) * 2.0 - 1.0) * input.scale;
+        const double tz = static_cast<double>(input.sampled.z) * 2.0 - 1.0;
+        const V3 t = Widen(input.tangent);
+        const V3 b = Widen(input.bitangent);
+        const V3 n = Widen(input.normal);
+        const V3 v{t.x * tx + b.x * ty + n.x * tz, t.y * tx + b.y * ty + n.y * tz, t.z * tx + b.z * ty + n.z * tz};
+        const double length = std::sqrt(Dot(v, v));
+        return {v.x / length, v.y / length, v.z / length};
+    }
+
     Double3 Shade(const MToonShadeInput& input)
     {
         const Double3 direct = DirectLight(input.surface, input.light);

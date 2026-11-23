@@ -228,6 +228,7 @@ namespace SDEngine::RenderPipeline
                 load(desc.emissive_texture, false);
                 load(desc.matcap_texture, false);
                 load(desc.rim_multiply_texture, false);
+                load(desc.normal_texture, true);
             }
             if (load_error != S_OK)
             {
@@ -241,6 +242,11 @@ namespace SDEngine::RenderPipeline
                 {
                     gpu.shading_shift_texture.index =
                         table_linear[static_cast<size_t>(desc.shading_shift_texture.texture)];
+                }
+                if (desc.normal_texture.IsSet() &&
+                    static_cast<size_t>(desc.normal_texture.texture) < table_linear.size())
+                {
+                    gpu.normal_texture.index = table_linear[static_cast<size_t>(desc.normal_texture.texture)];
                 }
                 // MatCap のテクスチャが無いときは、MatCap を足さない（係数だけの白を足さない）。
                 if (!desc.matcap_texture.IsSet())

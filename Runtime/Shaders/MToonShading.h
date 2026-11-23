@@ -36,13 +36,24 @@ struct MToonLight
 {
     float3 direction;         // 表面から光へ。正規化済み
     float3 color;             // 色 × 強さ（露出を掛けた値。ToonLightInput）
-    float shadow_attenuation; // 影と距離の減衰の積（0 から 1）
+    float shadow_attenuation; // 影の減衰（0 が影の中、1 が光の中）。距離の減衰は color に掛けておく
 };
 
 // SH9 の 9 係数（放射輝度の SH 係数。順は L0、L1(y, z, x)、L2(xy, yz, 3zz-1, xz, xx-yy)）。
 struct MToonSh9
 {
     float3 c[9];
+};
+
+// Normal Map を当てるための入力。tangent と bitangent は呼ぶ側が求める（頂点に接線は無いので、シェーダは UV
+// の微分から作る）。
+struct MToonNormalMapInput
+{
+    float3 normal;    // 形状の法線。ワールド、正規化済み
+    float3 tangent;   // ワールド、正規化済み
+    float3 bitangent; // ワールド、正規化済み
+    float3 sampled;   // 法線のテクスチャを引いた値（0 から 1）
+    float scale;      // normalTexture.scale（xy に掛ける）
 };
 
 // 入力 1 組（テストの入出力の並びで使う）。
@@ -56,6 +67,14 @@ struct MToonShadeInput
 MTOON_FN float MToonLinearStep(float a, float b, float t)
 {
     return saturate((t - a) / max(b - a, (float)MTOON_LINEARSTEP_MIN_WIDTH));
+}
+
+// 法線のテクスチャの値（0 から 1 を -1 から 1 に戻し、xy に scale を掛ける）で、形状の法線を傾けた単位ベクトル。
+MTOON_FN float3 MToonApplyNormalMap(MToonNormalMapInput m)
+{
+    const float3 tangent_space = {(m.sampled.x * 2.0f - 1.0f) * m.scale, (m.sampled.y * 2.0f - 1.0f) * m.scale,
+                                  m.sampled.z * 2.0f - 1.0f};
+    return normalize(m.tangent * tangent_space.x + m.bitangent * tangent_space.y + m.normal * tangent_space.z);
 }
 
 // 影の受け: shading = linearstep(-1 + toony, 1 - toony, dot(N, L) + shift) に影の減衰を掛けた係数（0 が Shade、1 が
