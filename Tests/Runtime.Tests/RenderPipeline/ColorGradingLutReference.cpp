@@ -91,6 +91,8 @@ namespace SDEngine::Tests
             return {((r - 1.0f) * c.y + 1.0f) * c.z, ((g - 1.0f) * c.y + 1.0f) * c.z, ((b - 1.0f) * c.y + 1.0f) * c.z};
         }
 
+        // 出典: Unity URP の Neutral（Unity SRP Core の Tonemapping.hlsl の NeutralCurve / NeutralTonemap、
+        // LutBuilderHdr.shader から呼ぶ式。Hable の Filmic 曲線を白の点で正規化する）。式だけを CPU で書き直した。
         float NeutralCurve(float x)
         {
             const float a = 0.2f;
@@ -110,6 +112,9 @@ namespace SDEngine::Tests
                     Saturate(NeutralCurve(x.z * white_scale) * white_scale)};
         }
 
+        // 出典: Unity URP の AcesTonemap（フルでない経路。Unity SRP Core の ACES.hlsl と LutBuilderHdr.shader）。
+        // 元は Academy ACES の CTL（RRT のグロー、レッドモディファイア、彩度、ODT）と、Unity が使う RRT + ODT の
+        // 当てはめ曲線（a=2.785085 b=0.107772 c=2.936045 d=0.887122 e=0.806889）。式だけを CPU で書き直した。
         float AcesRgbToSaturation(Float3 c)
         {
             const float tiny = 1e-10f;
@@ -157,7 +162,7 @@ namespace SDEngine::Tests
 
         float AcesCurve(float t)
         {
-            return (t * (t + 0.0245786f) - 0.000090537f) / (t * (0.983729f * t + 0.4329510f) + 0.238081f);
+            return (t * (2.785085f * t + 0.107772f)) / (t * (2.936045f * t + 0.887122f) + 0.806889f);
         }
 
         float SmoothStep01(float x)
@@ -168,9 +173,9 @@ namespace SDEngine::Tests
 
         Float3 AcesTonemap(Float3 color)
         {
-            Float3 aces = {0.6f * (0.4397010f * color.x + 0.3829780f * color.y + 0.1773350f * color.z),
-                           0.6f * (0.0897923f * color.x + 0.8134230f * color.y + 0.0967616f * color.z),
-                           0.6f * (0.0175440f * color.x + 0.1115440f * color.y + 0.8707040f * color.z)};
+            Float3 aces = {0.4397010f * color.x + 0.3829780f * color.y + 0.1773350f * color.z,
+                           0.0897923f * color.x + 0.8134230f * color.y + 0.0967616f * color.z,
+                           0.0175440f * color.x + 0.1115440f * color.y + 0.8707040f * color.z};
             const float saturation = AcesRgbToSaturation(aces);
             const float s = AcesSigmoidShaper((saturation - 0.4f) / 0.2f);
             const float glow = 1.0f + AcesGlowInv(AcesRgbToYc(aces), 0.05f * s, 0.08f);
@@ -188,9 +193,17 @@ namespace SDEngine::Tests
             const float luma = 0.2722287f * cg.x + 0.6740818f * cg.y + 0.0536895f * cg.z;
             cg = {luma + (cg.x - luma) * 0.96f, luma + (cg.y - luma) * 0.96f, luma + (cg.z - luma) * 0.96f};
             cg = {AcesCurve(cg.x), AcesCurve(cg.y), AcesCurve(cg.z)};
-            return {Saturate(1.70505f * cg.x - 0.62179f * cg.y - 0.08326f * cg.z),
-                    Saturate(-0.13026f * cg.x + 1.14080f * cg.y - 0.01055f * cg.z),
-                    Saturate(-0.02400f * cg.x - 0.12897f * cg.y + 1.15297f * cg.z)};
+            const float luma2 = 0.2722287f * cg.x + 0.6740818f * cg.y + 0.0536895f * cg.z;
+            cg = {luma2 + (cg.x - luma2) * 0.93f, luma2 + (cg.y - luma2) * 0.93f, luma2 + (cg.z - luma2) * 0.93f};
+            const Float3 xyz = {0.6624541811f * cg.x + 0.1340042065f * cg.y + 0.1561876870f * cg.z,
+                                0.2722287168f * cg.x + 0.6740817658f * cg.y + 0.0536895174f * cg.z,
+                                -0.0055746495f * cg.x + 0.0040607335f * cg.y + 1.0103391003f * cg.z};
+            const Float3 d65 = {0.98722400f * xyz.x - 0.00611327f * xyz.y + 0.01595330f * xyz.z,
+                                -0.00759836f * xyz.x + 1.00186000f * xyz.y + 0.00533002f * xyz.z,
+                                0.00307257f * xyz.x - 0.00509595f * xyz.y + 1.08168000f * xyz.z};
+            return {Saturate(3.2409699419f * d65.x - 1.5373831776f * d65.y - 0.4986107603f * d65.z),
+                    Saturate(-0.9692436363f * d65.x + 1.8759675015f * d65.y + 0.0415550574f * d65.z),
+                    Saturate(0.0556300797f * d65.x - 0.2039769589f * d65.y + 1.0569715142f * d65.z)};
         }
     }
 

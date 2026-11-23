@@ -9,6 +9,7 @@
 
 #include "Common/GpuTestContext.h"
 #include "Common/Tolerances.h"
+#include "Core/Log.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Texture.h"
@@ -117,7 +118,8 @@ namespace
                 }
             }
         }
-        MESSAGE(std::string(label), ": max abs error ", worst * 255.0f, " / 255 (tolerance ", tolerance * 255.0f, ")");
+        SDEngine::LogInfo(std::string(label) + ": max abs error " + std::to_string(worst * 255.0f) +
+                          " / 255 (tolerance " + std::to_string(tolerance * 255.0f) + ")");
         CHECK(worst <= tolerance);
     }
 }

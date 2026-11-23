@@ -43,6 +43,23 @@ namespace SDEngine::RenderPipeline
         {
         } // FR-PP-04
 
+        // Uber の中の効果（D-PP-01 の順。LUT の適用の前後）と、Final の Film Grain。実装は FR-PP-02。
+        void UberLensDistortionStub()
+        {
+        }
+        void UberChromaticAberrationStub()
+        {
+        }
+        void UberBloomCompositeStub()
+        {
+        }
+        void UberVignetteStub()
+        {
+        }
+        void FinalFilmGrainStub()
+        {
+        }
+
         Result<std::unique_ptr<Rhi::GraphicsPipelineState>> MakePipeline(Rhi::Device& device,
                                                                          const Rhi::RootSignature& root,
                                                                          Rhi::ShaderCompiler& compiler,
@@ -128,6 +145,9 @@ namespace SDEngine::RenderPipeline
                 builder.Write(s->uber_output);
             },
             [scene_color, s](RenderGraph::RenderGraphContext& context) {
+                UberLensDistortionStub();
+                UberChromaticAberrationStub();
+                UberBloomCompositeStub();
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(*s->heap);
                 commands.SetPipeline(*s->root, *s->uber, context.GetTexture(s->uber_output));
@@ -137,6 +157,7 @@ namespace SDEngine::RenderPipeline
                     std::bit_cast<uint32_t>(s->exposure * s->parameters.post_exposure_scale)};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
+                UberVignetteStub(); // LUT の適用（トーンマップ込み）のあと
             });
 
         graph.AddPass(
@@ -146,6 +167,7 @@ namespace SDEngine::RenderPipeline
                 builder.Write(output);
             },
             [output, s](RenderGraph::RenderGraphContext& context) {
+                FinalFilmGrainStub(); // ディザの前
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(*s->heap);
                 commands.SetPipeline(*s->root, *s->final_pass, context.GetTexture(output));

@@ -17,7 +17,7 @@ cbuffer LutConstants : register(b0)
     float lms_r;
     float lms_g;
     float lms_b;
-        float contrast;
+    float contrast;
     float filter_r;
     float filter_g;
     float filter_b;

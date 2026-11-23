@@ -26,8 +26,10 @@ float3 NeutralTonemap(float3 x)
            white_scale;
 }
 
-// URP の AcesTonemap（フルでない経路）。sRGB から ACES2065-1 へ、グローとレッドモディファイア、
-// ACEScg へ変換して彩度を落とし、RRT と ODT の当てはめ曲線を通して sRGB に戻す。
+// URP の AcesTonemap（フルでない経路。Unity SRP Core の ACES.hlsl と LutBuilderHdr.shader の式。
+// 元は Academy ACES の CTL 実装と、Unity の RRT + ODT の当てはめ曲線）。
+// sRGB から ACES2065-1 へ、グローとレッドモディファイア、ACEScg へ変換して彩度を落とし、当てはめ曲線と
+// ODT の彩度（0.93）を通して、AP1 から D60 を D65 に変えて Rec. 709 に戻す。
 float AcesRgbToSaturation(float3 c)
 {
     const float tiny = 1e-10f;
@@ -76,9 +78,14 @@ float3 AcesTonemap(float3 color)
                                           0.0175440f, 0.1115440f, 0.8707040f);
     const float3x3 ap0_to_ap1 = float3x3(1.4514393161f, -0.2365107469f, -0.2149285693f, -0.0765537733f, 1.1762296998f,
                                          -0.0996759265f, 0.0083161484f, -0.0060324498f, 0.9977163014f);
-    const float3x3 ap1_to_srgb = float3x3(1.70505f, -0.62179f, -0.08326f, -0.13026f, 1.14080f, -0.01055f, -0.02400f,
-                                          -0.12897f, 1.15297f);
-    float3 aces = mul(srgb_to_ap0, color) * 0.6f;
+    const float3x3 ap1_to_xyz = float3x3(0.6624541811f, 0.1340042065f, 0.1561876870f, 0.2722287168f, 0.6740817658f,
+                                         0.0536895174f, -0.0055746495f, 0.0040607335f, 1.0103391003f);
+    const float3x3 d60_to_d65 = float3x3(0.98722400f, -0.00611327f, 0.01595330f, -0.00759836f, 1.00186000f,
+                                         0.00533002f, 0.00307257f, -0.00509595f, 1.08168000f);
+    const float3x3 xyz_to_rec709 = float3x3(3.2409699419f, -1.5373831776f, -0.4986107603f, -0.9692436363f,
+                                            1.8759675015f, 0.0415550574f, 0.0556300797f, -0.2039769589f,
+                                            1.0569715142f);
+    float3 aces = mul(srgb_to_ap0, color);
 
     const float saturation = AcesRgbToSaturation(aces);
     const float s = AcesSigmoidShaper((saturation - 0.4f) / 0.2f);
@@ -92,8 +99,14 @@ float3 AcesTonemap(float3 color)
     float3 acescg = max(0.0f, mul(ap0_to_ap1, aces));
     const float luma = dot(acescg, float3(0.2722287f, 0.6740818f, 0.0536895f));
     acescg = lerp(luma.xxx, acescg, 0.96f);
-    acescg = (acescg * (acescg + 0.0245786f) - 0.000090537f) / (acescg * (0.983729f * acescg + 0.4329510f) + 0.238081f);
-    return saturate(mul(ap1_to_srgb, acescg));
+    const float a = 2.785085f;
+    const float b = 0.107772f;
+    const float c = 2.936045f;
+    const float d = 0.887122f;
+    const float e = 0.806889f;
+    float3 linear_cv = (acescg * (a * acescg + b)) / (acescg * (c * acescg + d) + e);
+    linear_cv = lerp(dot(linear_cv, float3(0.2722287f, 0.6740818f, 0.0536895f)).xxx, linear_cv, 0.93f);
+    return saturate(mul(xyz_to_rec709, mul(d60_to_d65, mul(ap1_to_xyz, linear_cv))));
 }
 
 float3 ApplyTonemap(int mode, float3 color)
