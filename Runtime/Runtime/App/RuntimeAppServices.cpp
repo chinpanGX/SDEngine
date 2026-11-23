@@ -14,38 +14,38 @@
 
 namespace SDEngine::App
 {
-    RuntimeApp::VolumeDebugPanelReset::~VolumeDebugPanelReset()
+    VolumeDebugPanelReset::~VolumeDebugPanelReset()
     {
         RenderPipeline::SetVolumeDebugPanelSource({});
     }
 
-    RuntimeApp::LatencyObserverReset::~LatencyObserverReset()
+    LatencyObserverReset::~LatencyObserverReset()
     {
         receiver.SetCommandAppliedObserver({});
     }
 
-    RuntimeApp::PassTimingPanelReset::~PassTimingPanelReset()
+    PassTimingPanelReset::~PassTimingPanelReset()
     {
         RenderGraph::SetPassTimingPanelSource(nullptr);
     }
 
-    RuntimeApp::DisplayStatsPanelReset::~DisplayStatsPanelReset()
+    DisplayStatsPanelReset::~DisplayStatsPanelReset()
     {
         RenderPipeline::SetDisplayStatsPanelSource(nullptr);
     }
 
-    RuntimeApp::MaterialLightingPanelReset::~MaterialLightingPanelReset()
+    MaterialLightingPanelReset::~MaterialLightingPanelReset()
     {
         RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
         RenderPipeline::SetLightingDebugPanelSource(nullptr, 0, {});
     }
 
-    RuntimeApp::DocumentEditHandlerReset::~DocumentEditHandlerReset()
+    DocumentEditHandlerReset::~DocumentEditHandlerReset()
     {
         receiver.SetDocumentEditHandlers({}, {});
     }
 
-    RuntimeApp::ExtractContextReset::~ExtractContextReset()
+    ExtractContextReset::~ExtractContextReset()
     {
         RenderExtractContext& context = GetRenderExtractContext();
         context.models = nullptr;
@@ -55,54 +55,55 @@ namespace SDEngine::App
 
     Bounds RuntimeApp::SelectionBounds()
     {
-        return ComputeEditorSelectionBounds(scene_holder, scene_view ? &scene_view->library : nullptr);
+        return ComputeEditorSelectionBounds(scene.scene_holder,
+                                            render.scene_view ? &render.scene_view->library : nullptr);
     }
 
     RenderHardwareInterface::SwapChain& RuntimeApp::ActiveSwapChain()
     {
-        return view_surface ? view_surface->GetActiveSwapChain() : *swap_chain;
+        return view_tools.view_surface ? view_tools.view_surface->GetActiveSwapChain() : *graphics.swap_chain;
     }
 
     std::optional<int32_t> RuntimeApp::CreateEditorServices()
     {
-        if (!editor)
+        if (!connection.editor)
         {
             return std::nullopt;
         }
         // Scene は読み戻しのあいだに入れ替わることがあるので、頼んだときの ID と違えば引かない。
-        picking.emplace(SendFn(), [this](uint64_t scene_id, uint32_t entity_index) -> std::optional<Guid> {
-            if (scene_holder.Get().GetId() != scene_id)
+        view_tools.picking.emplace(SendFn(), [this](uint64_t scene_id, uint32_t entity_index) -> std::optional<Guid> {
+            if (scene.scene_holder.Get().GetId() != scene_id)
             {
                 return std::nullopt;
             }
-            const auto entity = scene_holder.Get().FindEntityByPickId(entity_index);
+            const auto entity = scene.scene_holder.Get().FindEntityByPickId(entity_index);
             return entity ? std::optional<Guid>(entity->GetGuid()) : std::nullopt;
         });
-        if (project_directory)
+        if (scene.project_directory)
         {
-            node_tree_service.emplace(SendFn(), asset_registry, *project_directory);
+            view_tools.node_tree_service.emplace(SendFn(), scene.asset_registry, *scene.project_directory);
         }
-        gizmo.emplace(
-            SendFn(), [this]() -> Scene::Scene& { return scene_holder.Get(); },
-            [this](const auto& ref) { return FindMeshLocalBounds(gizmo_models, ref); });
-        camera_service.emplace(EditorLink::ViewCameraServiceOptions{.test_mode = options.test_mode}, SendFn(),
-                               [this] { return SelectionBounds(); });
-        if (embedded)
+        view_tools.gizmo.emplace(
+            SendFn(), [this]() -> Scene::Scene& { return scene.scene_holder.Get(); },
+            [this](const auto& ref) { return FindMeshLocalBounds(view_tools.gizmo_models, ref); });
+        view_tools.camera_service.emplace(EditorLink::ViewCameraServiceOptions{.test_mode = options.test_mode},
+                                          SendFn(), [this] { return SelectionBounds(); });
+        if (connection.embedded)
         {
-            view_surface.emplace(*device, *swap_chain);
-            view_host.emplace(*view_surface, SendFn());
-            view_host->SetInputQueue(&camera_service->GetInputQueue());
+            view_tools.view_surface.emplace(*graphics.device, *graphics.swap_chain);
+            view_tools.view_host.emplace(*view_tools.view_surface, SendFn());
+            view_tools.view_host->SetInputQueue(&view_tools.camera_service->GetInputQueue());
         }
         // ギズモが先に入力を見る（FR-SV-05）。
-        camera_service->SetInputObserver([this](const auto& event) {
+        view_tools.camera_service->SetInputObserver([this](const auto& event) {
             const auto& back_buffer = ActiveSwapChain().GetCurrentBackBuffer();
-            const RenderPipeline::Camera camera = MakeSceneViewCamera(camera_service->GetCamera());
+            const RenderPipeline::Camera camera = MakeSceneViewCamera(view_tools.camera_service->GetCamera());
             const bool consumed =
-                gizmo->ConsumesForPicking(event, camera, back_buffer.GetWidth(), back_buffer.GetHeight());
-            gizmo->HandleInput(event);
+                view_tools.gizmo->ConsumesForPicking(event, camera, back_buffer.GetWidth(), back_buffer.GetHeight());
+            view_tools.gizmo->HandleInput(event);
             if (!consumed)
             {
-                picking->HandleInput(event);
+                view_tools.picking->HandleInput(event);
             }
         });
         return std::nullopt;
@@ -110,56 +111,58 @@ namespace SDEngine::App
 
     void RuntimeApp::StartEditorServices()
     {
-        if (editor)
+        if (connection.editor)
         {
-            if (!editor->SendRuntimeReady({.adapter = std::string(device->GetAdapterName()),
-                                           .dxr_tier = "",
-                                           .debug_layer = enable_debug_layer,
-                                           .agility_sdk = agility_sdk}))
+            if (!connection.editor->SendRuntimeReady({.adapter = std::string(graphics.device->GetAdapterName()),
+                                                      .dxr_tier = "",
+                                                      .debug_layer = graphics.enable_debug_layer,
+                                                      .agility_sdk = graphics.agility_sdk}))
             {
                 LogError("RuntimeReady を送れない");
             }
-            pix_service.emplace(pix_capture, GetCapturesDirectory(options), SendFn());
-            pix_service->SendStatus();
-            editor->StartHeartbeat();
-            stats_sender.emplace([this](std::string_view json) { static_cast<void>(editor->SendJson(json)); });
+            debug.pix_service.emplace(graphics.pix_capture, GetCapturesDirectory(options), SendFn());
+            debug.pix_service->SendStatus();
+            connection.editor->StartHeartbeat();
+            debug.stats_sender.emplace(
+                [this](std::string_view json) { static_cast<void>(connection.editor->SendJson(json)); });
         }
         InstallDebugPanelSources();
     }
 
     void RuntimeApp::InstallDebugPanelSources()
     {
-        RenderGraph::SetMemoryPanelSources(device.get(), nullptr);
+        RenderGraph::SetMemoryPanelSources(graphics.device.get(), nullptr);
         RenderPipeline::SetVolumeDebugPanelSource(
             {.scene = &GetRenderExtractContext().scene,
              .default_profile_provider = [this]() -> const RenderPipeline::VolumeProfile* {
-                 return default_volume_profile ? &*default_volume_profile : nullptr;
+                 return scene.default_volume_profile ? &*scene.default_volume_profile : nullptr;
              },
              .entity_name = [this](const Guid& guid) -> std::string {
-                 const auto entity = scene_holder.Get().FindEntity(guid);
+                 const auto entity = scene.scene_holder.Get().FindEntity(guid);
                  return entity && entity->Has<Scene::EntityInfo>() ? entity->Read<Scene::EntityInfo>().name
                                                                    : std::string();
              },
-             .on_definition_changed = [this] { debug_panels.MarkChanged(); }});
-        if (editor)
+             .on_definition_changed = [this] { debug.debug_panels.MarkChanged(); }});
+        if (connection.editor)
         {
-            debug_service.emplace(debug_panels, SendFn());
-            frame_capture.emplace(SendFn());
+            debug.debug_service.emplace(debug.debug_panels, SendFn());
+            debug.frame_capture.emplace(SendFn());
         }
         // 遅れの測定（--measure-latency）。
         if (options.measure_latency_path)
         {
-            latency.emplace(*options.measure_latency_path, frames->GetFrameCount());
-            sync_receiver.SetCommandAppliedObserver([this](int32_t seq, int32_t applied_frame, std::string_view type) {
-                latency->OnCommandApplied(seq, applied_frame, type);
-            });
+            debug.latency.emplace(*options.measure_latency_path, graphics.frames->GetFrameCount());
+            scene.sync_receiver.SetCommandAppliedObserver(
+                [this](int32_t seq, int32_t applied_frame, std::string_view type) {
+                    debug.latency->OnCommandApplied(seq, applied_frame, type);
+                });
         }
-        frame_graph.SetBarrierMode(barrier_mode);
-        if (editor)
+        debug.frame_graph.SetBarrierMode(graphics.barrier_mode);
+        if (connection.editor)
         {
-            render_graph_sender.emplace(SendFn());
+            debug.render_graph_sender.emplace(SendFn());
         }
-        RenderGraph::SetPassTimingPanelSource(&pass_timing_averager);
-        RenderPipeline::SetDisplayStatsPanelSource(&frame_stats);
+        RenderGraph::SetPassTimingPanelSource(&debug.pass_timing_averager);
+        RenderPipeline::SetDisplayStatsPanelSource(&debug.frame_stats);
     }
 } // namespace SDEngine::App

@@ -52,7 +52,12 @@
 #include "RenderPipeline/ShaderHotReload.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "Runtime/App/DebugTools.h"
+#include "Runtime/App/EditorConnection.h"
+#include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneView.h"
+#include "Runtime/App/SceneViewTools.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/LatencyMeasurement.h"
 #include "Scene/PlayController.h"
@@ -87,54 +92,11 @@ namespace SDEngine::App
       private:
         using Clock = std::chrono::steady_clock;
 
-        // グローバルな表示元の解除は、宣言の寿命の終わりに行う（下のメンバーの位置で、壊す順が決まる）。
-        struct VolumeDebugPanelReset
-        {
-            ~VolumeDebugPanelReset();
-        };
-        struct LatencyObserverReset
-        {
-            EditorLink::SyncReceiver& receiver;
-
-            ~LatencyObserverReset();
-        };
-        struct PassTimingPanelReset
-        {
-            ~PassTimingPanelReset();
-        };
-        struct DisplayStatsPanelReset
-        {
-            ~DisplayStatsPanelReset();
-        };
-        struct MaterialLightingPanelReset
-        {
-            ~MaterialLightingPanelReset();
-        };
-        struct DocumentEditHandlerReset
-        {
-            EditorLink::SyncReceiver& receiver;
-
-            ~DocumentEditHandlerReset();
-        };
-        struct ExtractContextReset
-        {
-            ~ExtractContextReset();
-        };
-        // Material の編集（DocPatch / DocSet。FR-INS-08）。MaterialCache は描画ループの中で遅れて作るので、まだ無い間の
-        // 編集は、順番を保ったまま溜めて、作った直後に流す。
-        struct PendingMaterialEdit
-        {
-            Asset::AssetGuid guid;
-            std::string path;
-            nlohmann::json value;
-            std::string yaml;
-            bool is_set = false;
-        };
-
         // エディタへ送る道具。各サービスに渡す。this を持つので、RuntimeApp は動かさない。
         auto SendFn()
         {
-            return [this](const EditorLink::Envelope& envelope) { static_cast<void>(editor->Send(envelope)); };
+            return
+                [this](const EditorLink::Envelope& envelope) { static_cast<void>(connection.editor->Send(envelope)); };
         }
         Bounds SelectionBounds();
         void DispatchEditorMessage(const EditorLink::Envelope& envelope);
@@ -161,67 +123,12 @@ namespace SDEngine::App
         void UpdateStats(Clock::time_point frame_start);
 
         const CommandLineOptions& options;
-        std::optional<Scene::SystemRunner> system_runner;
-        Asset::AssetRegistry asset_registry;
-        std::optional<std::filesystem::path> project_directory;
-        RenderPipeline::RenderPipelineAsset render_pipeline_asset;
-        std::optional<RenderPipeline::VolumeProfile> default_volume_profile;
-        uint64_t applied_pipeline_revision = 0;
-        Scene::SceneHolder scene_holder{std::make_unique<Scene::Scene>()};
-        EditorLink::SyncReceiver sync_receiver{scene_holder};
-        std::optional<EditorLink::FaultInjector> fault_injector;
-        Scene::PlayController play_controller;
-        std::unique_ptr<EditorLink::EditorSession> editor;
-        EditorLink::EditorLifetime editor_lifetime;
-        bool embedded = false;
-        std::unique_ptr<Window> window;
-        RenderHardwareInterface::PixCapture pix_capture;
-        bool enable_debug_layer = false;
-        std::unique_ptr<RenderHardwareInterface::Device> device;
-        std::string agility_sdk;
-        std::unique_ptr<RenderHardwareInterface::SwapChain> swap_chain;
-        std::optional<EditorLink::Picking> picking;
-        std::optional<EditorLink::NodeTreeService> node_tree_service;
-        ModelLibrary* gizmo_models = nullptr;
-        std::optional<EditorLink::GizmoController> gizmo;
-        std::optional<EditorLink::ViewCameraService> camera_service;
-        std::optional<EditorLink::ChildWindowSurface> view_surface;
-        std::optional<EditorLink::ViewHost> view_host;
-        std::unique_ptr<RenderHardwareInterface::FrameResources> frames;
-        RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
-        std::unique_ptr<RenderGraph::GpuTimer> gpu_timer;
-        std::unique_ptr<RenderHardwareInterface::DescriptorHeap> heap;
-        std::unique_ptr<RenderHardwareInterface::RootSignature> root;
-        std::optional<RenderHardwareInterface::PipelineCache> pipeline_cache;
-        RenderHardwareInterface::PipelineHandle pipeline;
-        std::unique_ptr<RenderPipeline::ShaderHotReload> hot_reload;
-        std::optional<RenderPipeline::TextureUploader> asset_textures;
-        std::optional<RenderPipeline::GuidTextureTable> guid_textures;
-        std::unique_ptr<Asset::TextureReloader> texture_reloader;
-        std::optional<EditorLink::PixCaptureService> pix_service;
-        std::optional<EditorLink::StatsSender> stats_sender;
-        DebugPanels debug_panels;
-        VolumeDebugPanelReset volume_debug_panel_reset;
-        std::optional<EditorLink::DebugPanelService> debug_service;
-        std::optional<EditorLink::FrameCaptureService> frame_capture;
-        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> capture_readback;
-        std::optional<LatencyMeasurement> latency;
-        LatencyObserverReset latency_observer_reset{sync_receiver};
-        RenderGraph::RenderGraph frame_graph;
-        std::optional<EditorLink::RenderGraphSnapshotSender> render_graph_sender;
-        RenderGraph::PassTimingAverager pass_timing_averager{60};
-        PassTimingPanelReset pass_timing_panel_reset;
-        FrameStats frame_stats;
-        uint64_t last_gpu_timings_frame = 0;
-        float latest_gpu_milliseconds = 0.0f;
-        bool has_gpu_milliseconds = false;
-        DisplayStatsPanelReset display_stats_panel_reset;
-        bool gltf_mode = false;
-        std::optional<SceneView> scene_view;
-        MaterialLightingPanelReset material_lighting_panel_reset;
-        std::vector<PendingMaterialEdit> pending_material_edits;
-        DocumentEditHandlerReset document_edit_handler_reset{sync_receiver};
-        ExtractContextReset extract_reset;
+        SceneSource scene;
+        EditorConnection connection;
+        GraphicsContext graphics;
+        SceneViewTools view_tools;
+        DebugTools debug{scene.sync_receiver};
+        SceneRender render{scene.sync_receiver};
         uint32_t frame = 0;
         Clock::time_point previous_frame = Clock::now();
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。

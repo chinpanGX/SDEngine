@@ -26,32 +26,34 @@ namespace SDEngine::App
                 LogError(std::format("glTF を読めない: {}", DescribeHresult(model.error())));
                 return 1;
             }
-            gltf_mode = true;
+            render.gltf_mode = true;
             LogInfo(std::format("glTF を読んだ: メッシュ {}、マテリアル {}、三角形 {}", model->CountMeshes(),
                                 model->CountMaterials(), model->CountTriangles()));
         }
 
-        if (camera_service)
+        if (view_tools.camera_service)
         {
-            auto* panel_settings = &camera_service->GetDebugViewSettings();
+            auto* panel_settings = &view_tools.camera_service->GetDebugViewSettings();
             RenderPipeline::SetMaterialDebugPanelSource(panel_settings, EditorLink::SCENE_VIEW_ID);
             RenderPipeline::SetLightingDebugPanelSource(panel_settings, EditorLink::SCENE_VIEW_ID, [this] {
-                return scene_view && scene_view->deferred ? scene_view->deferred->CollectLightingStats()
-                                                          : RenderPipeline::LightingStats{};
+                return render.scene_view && render.scene_view->deferred
+                           ? render.scene_view->deferred->CollectLightingStats()
+                           : RenderPipeline::LightingStats{};
             });
         }
         InstallDocumentEditHandlers();
         GetRenderExtractContext().volume_profiles =
             [this](std::string_view reference) -> const RenderPipeline::VolumeProfile* {
             return static_cast<const RenderPipeline::VolumeProfile*>(
-                sync_receiver.FindDocument(RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
+                scene.sync_receiver.FindDocument(RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
         };
 
-        if (!gltf_mode && project_directory)
+        if (!render.gltf_mode && scene.project_directory)
         {
-            scene_view.emplace(*device, *heap, *frames, asset_registry, *project_directory);
-            GetRenderExtractContext().models = &scene_view->library;
-            gizmo_models = &scene_view->library;
+            render.scene_view.emplace(*graphics.device, *graphics.heap, *graphics.frames, scene.asset_registry,
+                                      *scene.project_directory);
+            GetRenderExtractContext().models = &render.scene_view->library;
+            view_tools.gizmo_models = &render.scene_view->library;
             GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
         }
         return std::nullopt;
@@ -61,14 +63,14 @@ namespace SDEngine::App
     {
         if (edit.is_set)
         {
-            return scene_view->materials->SetDocument(edit.guid, edit.yaml);
+            return render.scene_view->materials->SetDocument(edit.guid, edit.yaml);
         }
-        return scene_view->materials->PatchDocument(edit.guid, edit.path, edit.value);
+        return render.scene_view->materials->PatchDocument(edit.guid, edit.path, edit.value);
     }
 
     bool RuntimeApp::QueueMaterialEdit(PendingMaterialEdit edit)
     {
-        if (scene_view && scene_view->materials)
+        if (render.scene_view && render.scene_view->materials)
         {
             return ApplyMaterialEdit(edit);
         }
@@ -88,23 +90,23 @@ namespace SDEngine::App
                 return false;
             }
         }
-        pending_material_edits.push_back(std::move(edit));
+        render.pending_material_edits.push_back(std::move(edit));
         return true;
     }
 
     void RuntimeApp::InstallDocumentEditHandlers()
     {
-        sync_receiver.SetDocumentEditHandlers(
+        scene.sync_receiver.SetDocumentEditHandlers(
             [this](const EditorLink::DocPatch& patch) {
                 const auto guid = Asset::AssetGuid::Parse(patch.guid);
                 if (!guid)
                 {
                     return false;
                 }
-                const auto file = asset_registry.FindPath(*guid);
+                const auto file = scene.asset_registry.FindPath(*guid);
                 if (file && file->ends_with(".renderpipeline"))
                 {
-                    return render_pipeline_asset.ApplyPatch(patch.path, patch.value);
+                    return scene.render_pipeline_asset.ApplyPatch(patch.path, patch.value);
                 }
                 return QueueMaterialEdit(PendingMaterialEdit{*guid, patch.path, patch.value, {}, false});
             },
@@ -117,7 +119,7 @@ namespace SDEngine::App
                         LogWarning(std::format("Render Pipeline Asset を読めない: {}", desc.error().message));
                         return false;
                     }
-                    render_pipeline_asset.SetDesc(std::move(*desc));
+                    scene.render_pipeline_asset.SetDesc(std::move(*desc));
                     return true;
                 }
                 if (set.kind != "Material")
@@ -135,11 +137,11 @@ namespace SDEngine::App
 
     void RuntimeApp::ReloadDefaultVolumeProfile()
     {
-        default_volume_profile.reset();
-        if (project_directory)
+        scene.default_volume_profile.reset();
+        if (scene.project_directory)
         {
-            default_volume_profile =
-                RenderPipeline::LoadDefaultVolumeProfile(render_pipeline_asset, asset_registry, *project_directory);
+            scene.default_volume_profile = RenderPipeline::LoadDefaultVolumeProfile(
+                scene.render_pipeline_asset, scene.asset_registry, *scene.project_directory);
         }
     }
 } // namespace SDEngine::App

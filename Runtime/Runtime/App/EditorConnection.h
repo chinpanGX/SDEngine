@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 
 #include "Asset/AssetRegistry.h"
@@ -16,6 +17,19 @@
 
 namespace SDEngine::App
 {
+    // エディタとのつなぎ。editor は、つながないとき（単体の窓）は null。
+    struct EditorConnection
+    {
+        EditorConnection(std::optional<uint32_t> editor_pid, bool exit_on_disconnect)
+            : editor_lifetime(editor_pid, exit_on_disconnect)
+        {
+        }
+
+        std::unique_ptr<EditorLink::EditorSession> editor;
+        EditorLink::EditorLifetime editor_lifetime;
+        bool embedded = false;
+    };
+
     // メッセージを受けるたびに呼ぶ。終了の判定（Shutdown）は EditorLifetime が行う。
     void NoteEditorMessage(const EditorLink::Envelope& envelope, EditorLink::EditorLifetime& editor_lifetime);
 

@@ -56,7 +56,7 @@ namespace SDEngine::App
     }
 
     RuntimeApp::RuntimeApp(const CommandLineOptions& command_line)
-        : options(command_line), editor_lifetime(command_line.editor_pid, !command_line.no_exit_on_disconnect)
+        : options(command_line), connection(command_line.editor_pid, !command_line.no_exit_on_disconnect)
     {
     }
 
@@ -69,18 +69,18 @@ namespace SDEngine::App
             LogError(std::format("システムの順番を決められない: {}", schedule.error().message));
             return 1;
         }
-        system_runner.emplace(*schedule);
-        LogExecutionOrder(*system_runner);
+        scene.system_runner.emplace(*schedule);
+        LogExecutionOrder(*scene.system_runner);
 
         // GUID からパスを引く表（FR-PRJ-05）。
-        project_directory = FindProjectDirectory(options);
-        if (project_directory)
+        scene.project_directory = FindProjectDirectory(options);
+        if (scene.project_directory)
         {
             std::vector<std::string> asset_folders = {"Assets"};
             for (const std::filesystem::path& asset_root : options.asset_roots)
             {
                 const std::filesystem::path relative =
-                    asset_root.is_absolute() ? asset_root.lexically_relative(*project_directory) : asset_root;
+                    asset_root.is_absolute() ? asset_root.lexically_relative(*scene.project_directory) : asset_root;
                 if (relative.empty() || *relative.begin() == "..")
                 {
                     LogWarning(
@@ -89,12 +89,13 @@ namespace SDEngine::App
                 }
                 asset_folders.push_back(relative.generic_string());
             }
-            asset_registry.Scan(*project_directory, asset_folders);
-            LogInfo(
-                std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
+            scene.asset_registry.Scan(*scene.project_directory, asset_folders);
+            LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
+                                scene.project_directory->generic_string()));
 
             // Render Pipeline Asset（FR-INS-09）。
-            const auto asset_file = Asset::SelectRenderPipelineAssetFile(*project_directory / "Assets" / "Settings");
+            const auto asset_file =
+                Asset::SelectRenderPipelineAssetFile(*scene.project_directory / "Assets" / "Settings");
             if (!asset_file)
             {
                 LogInfo("Render Pipeline Asset が無い。既定値で動く");
@@ -106,18 +107,18 @@ namespace SDEngine::App
             }
             else
             {
-                render_pipeline_asset.SetDesc(std::move(*loaded));
+                scene.render_pipeline_asset.SetDesc(std::move(*loaded));
                 LogInfo(std::format("Render Pipeline Asset: {}", asset_file->generic_string()));
             }
         }
         ReloadDefaultVolumeProfile();
-        applied_pipeline_revision = render_pipeline_asset.GetRevision();
+        scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
 
         if (options.fault_corrupt)
         {
-            fault_injector = EditorLink::FaultInjector::ParseCorrupt(*options.fault_corrupt);
+            scene.fault_injector = EditorLink::FaultInjector::ParseCorrupt(*options.fault_corrupt);
         }
-        play_controller.SetState(Scene::PlayState::Playing);
+        scene.play_controller.SetState(Scene::PlayState::Playing);
         return std::nullopt;
     }
 
@@ -134,51 +135,52 @@ namespace SDEngine::App
             LogError(std::format("エディタにつなげない: {}", DescribeHresult(connected.error())));
             return 1;
         }
-        editor = std::move(*connected);
-        editor->SetExitOnReject(!options.no_exit_on_disconnect);
-        play_controller.SetState(Scene::PlayState::Stopped);
-        editor->SetPlayController(&play_controller);
-        editor->SetGameClock(&system_runner->GetGameClock());
+        connection.editor = std::move(*connected);
+        connection.editor->SetExitOnReject(!options.no_exit_on_disconnect);
+        scene.play_controller.SetState(Scene::PlayState::Stopped);
+        connection.editor->SetPlayController(&scene.play_controller);
+        connection.editor->SetGameClock(&scene.system_runner->GetGameClock());
         LogInfo(std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
-        if (!editor->SendHello(EditorLink::BuildHello(options.session, GetCurrentProcessId())))
+        if (!connection.editor->SendHello(EditorLink::BuildHello(options.session, GetCurrentProcessId())))
         {
             LogError("Hello を送れない");
             return 1;
         }
         if (options.null_render)
         {
-            return RunNullRender(options, *editor, editor_lifetime, *system_runner, scene_holder, sync_receiver,
-                                 fault_injector, play_controller, asset_registry, project_directory);
+            return RunNullRender(options, *connection.editor, connection.editor_lifetime, *scene.system_runner,
+                                 scene.scene_holder, scene.sync_receiver, scene.fault_injector, scene.play_controller,
+                                 scene.asset_registry, scene.project_directory);
         }
-        ReportProgress(editor.get(), "Window", 10);
+        ReportProgress(connection.editor.get(), "Window", 10);
         return std::nullopt;
     }
 
     std::optional<int32_t> RuntimeApp::CreateWindowAndDevice()
     {
-        embedded = editor != nullptr && !options.no_embed;
-        auto created_window = Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT, !embedded);
+        connection.embedded = connection.editor != nullptr && !options.no_embed;
+        auto created_window = Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT, !connection.embedded);
         if (!created_window)
         {
             LogError(std::format("ウィンドウを作れない: {}", DescribeHresult(created_window.error())));
             return 1;
         }
-        window = std::move(*created_window);
+        graphics.window = std::move(*created_window);
 
-        ReportProgress(editor.get(), "Device", 30);
+        ReportProgress(connection.editor.get(), "Device", 30);
         if (options.pix)
         {
-            pix_capture.LoadCapturer();
+            graphics.pix_capture.LoadCapturer();
         }
-        enable_debug_layer = IS_DEBUG || options.debug_layer;
+        graphics.enable_debug_layer = IS_DEBUG || options.debug_layer;
         auto created_device = RenderHardwareInterface::Device::Create(
-            {.enable_debug_layer = enable_debug_layer, .enable_gpu_based_validation = options.gpu_validation});
+            {.enable_debug_layer = graphics.enable_debug_layer, .enable_gpu_based_validation = options.gpu_validation});
         if (!created_device)
         {
             LogError(std::format("D3D12 のデバイスを作れない: {}", DescribeHresult(created_device.error())));
             return 1;
         }
-        device = std::move(*created_device);
+        graphics.device = std::move(*created_device);
 
         const auto sdk = RenderHardwareInterface::GetLoadedAgilitySdkVersion();
         if (!sdk)
@@ -188,46 +190,46 @@ namespace SDEngine::App
         }
         LogInfo(std::format("Agility SDK: {}.{}.{}.{}（SDK バージョン {}）: {}", sdk->major, sdk->minor, sdk->build,
                             sdk->revision, sdk->minor, sdk->path));
-        LogInfo(std::format("Debug Layer: {}", enable_debug_layer ? "有効" : "無効"));
-        agility_sdk = std::format("{}.{}.{}.{}", sdk->major, sdk->minor, sdk->build, sdk->revision);
+        LogInfo(std::format("Debug Layer: {}", graphics.enable_debug_layer ? "有効" : "無効"));
+        graphics.agility_sdk = std::format("{}.{}.{}.{}", sdk->major, sdk->minor, sdk->build, sdk->revision);
 
-        auto created_swap_chain = RenderHardwareInterface::SwapChain::Create(*device, window->GetHandle(),
-                                                                             window->GetWidth(), window->GetHeight());
+        auto created_swap_chain = RenderHardwareInterface::SwapChain::Create(
+            *graphics.device, graphics.window->GetHandle(), graphics.window->GetWidth(), graphics.window->GetHeight());
         if (!created_swap_chain)
         {
             LogError(std::format("スワップチェーンを作れない: {}", DescribeHresult(created_swap_chain.error())));
             return 1;
         }
-        swap_chain = std::move(*created_swap_chain);
+        graphics.swap_chain = std::move(*created_swap_chain);
         return std::nullopt;
     }
 
     int32_t RuntimeApp::Shutdown()
     {
         // スワップチェーンが使っているバッファを GPU が終えてから壊す。
-        if (const auto waited = frames->WaitIdle(); !waited)
+        if (const auto waited = graphics.frames->WaitIdle(); !waited)
         {
             LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
         }
-        if (latency)
+        if (debug.latency)
         {
             // 100 組そろう前に終わったときも、あるぶんを残す。
-            latency->Poll(*frames);
-            latency->WriteOutput();
+            debug.latency->Poll(*graphics.frames);
+            debug.latency->WriteOutput();
         }
-        guid_textures->Clear();
-        asset_textures->Collect();
-        if (scene_view)
+        graphics.guid_textures->Clear();
+        graphics.asset_textures->Collect();
+        if (render.scene_view)
         {
-            scene_view->library.ReleaseAll(scene_view->uploader);
-            scene_view->uploader.Collect();
-            scene_view->textures.Collect();
+            render.scene_view->library.ReleaseAll(render.scene_view->uploader);
+            render.scene_view->uploader.Collect();
+            render.scene_view->textures.Collect();
         }
-        const uint32_t errors = device->GetDebugErrorCount();
-        const uint32_t warnings = device->GetDebugWarningCount();
+        const uint32_t errors = graphics.device->GetDebugErrorCount();
+        const uint32_t warnings = graphics.device->GetDebugWarningCount();
         LogInfo(std::format("描いたフレーム: {}", frame));
-        LogMemoryUsage(*device);
+        LogMemoryUsage(*graphics.device);
         LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
         if (exit_request)
         {
