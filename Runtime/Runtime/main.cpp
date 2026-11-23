@@ -46,6 +46,7 @@
 #include "EditorLink/ViewHost.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
 #include "EditorLink/Sync/SyncReceiver.h"
+#include "Runtime/LatencyMeasurement.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/MemoryPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
@@ -849,6 +850,26 @@ namespace
             });
         }
         std::unique_ptr<SDEngine::RenderHardwareInterface::ReadbackBuffer> capture_readback;
+        // 値の変更（SetFields）から Scene View
+        // の絵に出るまでの遅れの測定（NFR-10。--measure-latency）。測る間だけ作る。
+        std::optional<SDEngine::LatencyMeasurement> latency;
+        if (options.measure_latency_path)
+        {
+            latency.emplace(*options.measure_latency_path, (*frames)->GetFrameCount());
+            sync_receiver.SetCommandAppliedObserver(
+                [&latency](int32_t seq, int32_t applied_frame, std::string_view type) {
+                    latency->OnCommandApplied(seq, applied_frame, type);
+                });
+        }
+        struct LatencyObserverReset
+        {
+            SDEngine::EditorLink::SyncReceiver& receiver;
+
+            ~LatencyObserverReset()
+            {
+                this->receiver.SetCommandAppliedObserver({});
+            }
+        } latency_observer_reset{sync_receiver};
         // Render Graph Viewer（FR-DBG-04）へのグラフの情報の送信（FR-RG-06）。構成が変わったときだけ送る。
         SDEngine::RenderGraph::RenderGraph frame_graph;
         std::optional<SDEngine::EditorLink::RenderGraphSnapshotSender> render_graph_sender;
@@ -1137,6 +1158,11 @@ namespace
                         frame_capture->Fail("読み戻しのバッファを作れない");
                     }
                 }
+                // 遅れの測定: 描き終えた絵の中央の画素を読み戻しに写す（GPU の完了は待たない）。
+                if (latency)
+                {
+                    latency->RecordCopy(**device, **frames, commands, back_buffer, static_cast<int32_t>(frame));
+                }
                 commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
                 (*gpu_timer)->EndFrame(commands);
                 recorded = (*frames)->EndFrame();
@@ -1164,6 +1190,10 @@ namespace
             {
                 SDEngine::LogError(std::format("フレーム {} を描けない: {}", frame, DescribeHresult(recorded.error())));
                 return 1;
+            }
+            if (latency)
+            {
+                latency->Poll(**frames);
             }
             if (capture_in_flight)
             {
@@ -1207,6 +1237,12 @@ namespace
         {
             SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
+        }
+        if (latency)
+        {
+            // 100 組そろう前に終わったときも、あるぶんを残す。
+            latency->Poll(**frames);
+            latency->WriteOutput();
         }
         guid_textures.Clear();
         asset_textures.Collect();

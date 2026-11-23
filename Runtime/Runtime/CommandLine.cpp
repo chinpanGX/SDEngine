@@ -71,7 +71,8 @@ namespace SDEngine
                      argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
-                     argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file")
+                     argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
+                     argument == "--measure-latency")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -117,6 +118,10 @@ namespace SDEngine
                             std::format("--fault の値が corrupt=<guid>:<field> の形でない: {}", *value));
                     }
                     options.fault_corrupt = std::string(value->substr(CORRUPT_PREFIX.size()));
+                }
+                else if (argument == "--measure-latency")
+                {
+                    options.measure_latency_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--pass-timings")
                 {
@@ -210,6 +215,10 @@ namespace SDEngine
         if (options.null_render && !options.editor_endpoint)
         {
             return std::unexpected("--null-render は --editor と一緒に使う");
+        }
+        if (options.measure_latency_path && (!options.editor_endpoint || options.null_render || options.scene))
+        {
+            return std::unexpected("--measure-latency は --editor と一緒に使い、--null-render と --scene とは使えない");
         }
         if (options.gltf_path && options.scene)
         {

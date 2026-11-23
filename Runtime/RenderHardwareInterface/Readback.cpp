@@ -71,6 +71,34 @@ namespace SDEngine::RenderHardwareInterface
         return pixels;
     }
 
+    Result<uint32_t> ReadbackBuffer::ReadPixel(uint32_t x, uint32_t y) const
+    {
+        if (x >= this->width || y >= this->height)
+        {
+            return std::unexpected(E_INVALIDARG);
+        }
+        const uint64_t offset =
+            static_cast<uint64_t>(y) * this->row_pitch + static_cast<uint64_t>(x) * this->bytes_per_pixel;
+        const uint32_t byte_count = std::min<uint32_t>(this->bytes_per_pixel, 4);
+        // 読む 1 画素の範囲だけを CPU に見せる。
+        const D3D12_RANGE read_range = {static_cast<SIZE_T>(offset), static_cast<SIZE_T>(offset + byte_count)};
+        void* mapped = nullptr;
+        const HRESULT hr = this->buffer->Map(0, &read_range, &mapped);
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        const auto* source = static_cast<const uint8_t*>(mapped) + offset;
+        uint32_t pixel = 0;
+        for (uint32_t i = 0; i < byte_count; ++i)
+        {
+            pixel |= static_cast<uint32_t>(source[i]) << (8 * i);
+        }
+        const D3D12_RANGE written_range = {0, 0};
+        this->buffer->Unmap(0, &written_range);
+        return pixel;
+    }
+
     ID3D12Resource* ReadbackBuffer::GetResource() const noexcept
     {
         return this->buffer.Get();

@@ -29,6 +29,10 @@ namespace SDEngine::RenderHardwareInterface
         // 行の詰め物（256 バイトの境目）を除いて、上の行から詰めた画素を返す。
         [[nodiscard]] Result<std::vector<uint8_t>> Read() const;
 
+        // 1 画素だけを読む（毎フレーム読んでも確保しない。NFR-10）。画素の先頭の最大 4
+        // バイトを、先頭のバイトを下位にして 詰めて返す。範囲の外は E_INVALIDARG。
+        [[nodiscard]] Result<uint32_t> ReadPixel(uint32_t x, uint32_t y) const;
+
         [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
         // 256 バイトの境目にそろえた行のバイト数。
         [[nodiscard]] uint32_t GetRowPitch() const noexcept;

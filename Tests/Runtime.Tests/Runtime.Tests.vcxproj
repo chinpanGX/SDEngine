@@ -125,6 +125,7 @@
     <ClCompile Include="Asset\AssetCacheTests.cpp" />
     <ClCompile Include="EditorLink\SyncReceiverTests.cpp" />
     <ClCompile Include="EditorLink\FaultInjectorTests.cpp" />
+    <ClCompile Include="EditorLink\LatencyProbeTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Core\LogSinkTests.cpp" />

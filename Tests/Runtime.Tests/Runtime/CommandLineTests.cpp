@@ -120,3 +120,20 @@ TEST_CASE("--pass-timings needs --scene")
 {
     CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());
 }
+
+// NFR-10: 値の変更から Scene View に出るまでの遅れの測定（D-EDT-16）。
+TEST_CASE("--measure-latency takes the output file and needs an editor and a GPU")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:7000", "--measure-latency", "latency.json"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->measure_latency_path.has_value());
+    CHECK(options->measure_latency_path->generic_string() == "latency.json");
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->measure_latency_path.has_value());
+
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000", "--measure-latency"}).has_value());
+    CHECK_FALSE(Parse({"--measure-latency", "latency.json"}).has_value());
+    // --null-render は絵を描かないので、遅れを測れない。
+    CHECK_FALSE(
+        Parse({"--editor", "127.0.0.1:7000", "--null-render", "--measure-latency", "latency.json"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_triangle", "--measure-latency", "latency.json"}).has_value());
+}

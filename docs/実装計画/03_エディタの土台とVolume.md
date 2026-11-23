@@ -81,4 +81,4 @@
 | GPU メモリ表示 | FR-DBG-05 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-05.md) RESULT: PASS（Debug）。パネルのスクリーンショットは未取得。 | 実装済み・未検証 |
 | Volume デバッグパネル | FR-DBG-06 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-06.md) RESULT: PASS（Debug）。Scene View の候補は口だけ（FR-SV-01 で足す）。パラメータの表は 1 行 1 値の形。 | 検証済み |
 | パスごとの GPU 時間 | FR-DBG-03 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-03.md) RESULT: PASS（Debug）。L2 pass GPU timings は PASS（比 0.994）。窓の描画はまだ Render Graph を実行しないので、窓のパネルの時間の表は空。 | 検証済み |
-| 値変更から Scene View 反映までの遅延 | NFR-10 | [41_非機能](../仕様書/品質/41_非機能.md) | [作業の計画](03_エディタの土台とVolume/NFR-10.md) | 未着手 |
+| 値変更から Scene View 反映までの遅延 | NFR-10 | [41_非機能](../仕様書/品質/41_非機能.md) | [作業の計画](03_エディタの土台とVolume/NFR-10.md) RunTests.bat Debug（UI は Latency）は RESULT: PASS。遅れ N1-N0 の中央値は 0 フレーム（100 組。基準は 2 フレーム以内）。最後の人の確認は不要。 | 検証済み |

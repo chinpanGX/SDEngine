@@ -52,7 +52,12 @@ internal static class TestLog
 
     public static void Record(string name, TimeSpan elapsed)
     {
-        var line = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"[MEASURE] {name}: {elapsed.TotalSeconds:F3} s");
+        Write(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"[MEASURE] {name}: {elapsed.TotalSeconds:F3} s"));
+    }
+
+    /// <summary>測った値の 1 行を、そのまま記録する（時間以外の値。例: NFR-10 の遅れのフレーム数）。</summary>
+    public static void Write(string line)
+    {
         Console.WriteLine(line);
         try
         {

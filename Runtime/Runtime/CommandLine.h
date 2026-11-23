@@ -68,6 +68,9 @@ namespace SDEngine
         // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（FR-SV-01。ブレークポイントで止めても
         // エディタが固まらない。3.4 節の (4)）。
         bool no_embed = false;
+        // 値の変更（SetFields）から Scene View の絵に出るまでの遅れを測り、100 組の N0、N1 をこの JSON に書く
+        // （NFR-10。D-EDT-16）。--editor と一緒に使う（GPU で描く。--null-render と --scene とは使えない）。
+        std::optional<std::filesystem::path> measure_latency_path;
         // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
         std::optional<std::string> fault_corrupt;
     };
