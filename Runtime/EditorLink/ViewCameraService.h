@@ -1,0 +1,80 @@
+#pragma once
+
+#include <chrono>
+#include <functional>
+#include <vector>
+
+#include "Core/Input.h"
+#include "Core/Math.h"
+#include "EditorLink/InputInjector.h"
+#include "EditorLink/Protocol/Envelope.h"
+#include "EditorLink/Protocol/Messages.h"
+#include "EditorLink/SceneCameraController.h"
+
+namespace SDEngine::EditorLink
+{
+    struct ViewCameraServiceOptions
+    {
+        // --test-mode。true のとき、InjectInput を受け付け、フレームの時間でのカメラの移動をやめる
+        // （移動は InjectInput の Advance だけで進める。テストが、移動量を CPU の式と 1e-4 以内で比べるため）。
+        bool test_mode = false;
+    };
+
+    // Scene View のカメラの持ち主（FR-SV-03）。入力（子ウィンドウの Win32 の入力と InjectInput は同じ InputQueue
+    // に入る）を SceneCameraController に渡し、SetViewOptions、SetViewCamera、FocusSelection、QueryViewCamera
+    // を受け、ViewCamera と F の Shortcut を送る。ウィンドウも GPU も使わないので、--null-render
+    // でも同じように動く。メインスレッドで使う。
+    class ViewCameraService
+    {
+      public:
+        using SendFunction = std::function<void(const Envelope&)>;
+        // 選択物の箱（空なら FocusSelection は何もしない）。
+        using SelectionBoundsFunction = std::function<Bounds()>;
+        using Clock = std::chrono::steady_clock;
+
+        ViewCameraService(ViewCameraServiceOptions options, SendFunction send,
+                          SelectionBoundsFunction selection_bounds);
+
+        // InjectInput、SetViewOptions、SetViewCamera、FocusSelection、QueryViewCamera なら処理して true。ほかは何もせず
+        // false。
+        bool HandleMessage(const Envelope& envelope);
+
+        // フレームの先頭（メッセージを処理したあと）で呼ぶ。たまった入力を処理し、右ドラッグ中の移動を進め、
+        // 変わっていれば ViewCamera を送る（10 Hz まで。止まったら最後の値）。
+        void Update(float delta_seconds, Clock::time_point now);
+
+        [[nodiscard]] InputQueue& GetInputQueue() noexcept
+        {
+            return this->queue;
+        }
+        [[nodiscard]] SceneCameraController& GetCamera() noexcept
+        {
+            return this->camera;
+        }
+        [[nodiscard]] const SceneCameraController& GetCamera() const noexcept
+        {
+            return this->camera;
+        }
+
+        [[nodiscard]] QueryViewCameraResult AnswerQuery() const;
+
+        // ViewCamera を送る間隔の下限（10 Hz）。
+        static constexpr std::chrono::milliseconds SEND_INTERVAL{100};
+
+      private:
+        void DrainInput();
+        void SendViewCameraIfChanged(Clock::time_point now);
+        void Emit(const Envelope& envelope) const;
+
+        ViewCameraServiceOptions options;
+        SendFunction send;
+        SelectionBoundsFunction selection_bounds;
+        InputQueue queue;
+        InputInjector injector;
+        SceneCameraController camera;
+        std::vector<InputEvent> drained;
+        uint64_t sent_revision = 0;
+        bool has_sent = false;
+        Clock::time_point last_sent;
+    };
+}

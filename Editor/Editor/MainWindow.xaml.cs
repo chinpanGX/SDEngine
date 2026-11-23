@@ -91,7 +91,7 @@ public partial class MainWindow : Window
         // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
         var sceneView = new SceneViewViewModel(Selection, connection.Channel);
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
-        new ShortcutDispatcher(undoCommands, WriteWarning).Attach(_events);
+        new ShortcutDispatcher(undoCommands, WriteWarning, Selection, connection.Channel).Attach(_events);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));

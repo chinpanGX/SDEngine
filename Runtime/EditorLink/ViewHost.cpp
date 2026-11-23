@@ -12,7 +12,8 @@ namespace SDEngine::EditorLink
             {.on_focus = [this](bool focused) { this->NotifyFocus(focused); },
              .on_shortcut = [this](std::string_view chord) { this->NotifyShortcut(std::string(chord)); },
              .on_drop = [this](std::string_view guid, int32_t x,
-                               int32_t y) { this->NotifyDrop(std::string(guid), x, y); }});
+                               int32_t y) { this->NotifyDrop(std::string(guid), x, y); },
+             .on_input = [this](const InputEvent& event) { this->NotifyInput(event); }});
     }
 
     ViewHost::~ViewHost()
@@ -168,6 +169,19 @@ namespace SDEngine::EditorLink
     {
         const std::lock_guard lock(this->events_mutex);
         this->pending_events.push_back({.type = PendingEvent::Type::Drop, .text = std::move(guid), .x = x, .y = y});
+    }
+
+    void ViewHost::SetInputQueue(InputQueue* queue) noexcept
+    {
+        this->input_queue = queue;
+    }
+
+    void ViewHost::NotifyInput(const InputEvent& event)
+    {
+        if (InputQueue* queue = this->input_queue.load())
+        {
+            queue->Push(event);
+        }
     }
 
     void ViewHost::Emit(const Envelope& envelope) const

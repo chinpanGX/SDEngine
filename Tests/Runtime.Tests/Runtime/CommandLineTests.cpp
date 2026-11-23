@@ -50,6 +50,13 @@ TEST_CASE("--no-embed draws in a standalone window even when an editor is connec
     CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
 }
 
+// FR-SV-03: テストだけの命令 InjectInput を受け付ける入口（D-EDT-16）。
+TEST_CASE("--test-mode turns on the test-only entry")
+{
+    CHECK(Parse({"--editor", "127.0.0.1:7000", "--test-mode"})->test_mode);
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->test_mode);
+}
+
 TEST_CASE("bad values of the startup arguments are refused")
 {
     CHECK_FALSE(Parse({"--editor-pid", "abc"}).has_value());

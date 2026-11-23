@@ -566,6 +566,120 @@ namespace SDEngine::EditorLink
         int32_t height = 0;
     };
 
+    // ---- Scene View のカメラ（FR-SV-03。21_通信と同期 3.4 節）----
+
+    // InjectInput の 1 件（Core/Input.h の InputEvent と同じ中身）。key は Windows の仮想キーコード。x と y
+    // は子ウィンドウの画素。 wheel は 1 目盛りを 1 とする。advance は、seconds
+    // だけカメラの時間を進める（テストが、フレームの時間に頼らず、 移動量を決めるため）。
+    enum class InputEventKind : int32_t
+    {
+        KeyDown,
+        KeyUp,
+        MouseDown,
+        MouseUp,
+        MouseMove,
+        MouseWheel,
+        Reset,
+        Advance,
+    };
+
+    enum class InputMouseButton : int32_t
+    {
+        Left,
+        Right,
+        Middle,
+    };
+
+    struct InputEventMessage
+    {
+        InputEventKind kind = InputEventKind::Reset;
+        InputMouseButton button = InputMouseButton::Left;
+        int32_t key = 0;
+        float x = 0.0f;
+        float y = 0.0f;
+        float wheel = 0.0f;
+        float seconds = 0.0f;
+        bool ctrl = false;
+        bool shift = false;
+        bool alt = false;
+    };
+
+    // テストだけの命令（--test-mode で起動したランタイムだけが受け付ける。D-EDT-16）。Win32
+    // の入力と同じ道（InputQueue）に入れる。
+    struct InjectInput
+    {
+        static constexpr std::string_view TYPE_NAME = "InjectInput";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::vector<InputEventMessage> events;
+    };
+
+    // ビューの表示の設定（制御のコマンド。seq 無し）。エディタの SceneViewOptions が、いつも今の値をすべて載せて送る。
+    // 受けた側は、本文の値でそのビューの設定を丸ごと置き換える。後の要件（FR-SV-06、FR-PLC-04、FR-SV-08）が足す。
+    struct SetViewOptions
+    {
+        static constexpr std::string_view TYPE_NAME = "SetViewOptions";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        float camera_speed = 5.0f;
+    };
+
+    // 選択物の AABB の中心を注視点にする（F キー。D-EDT-17 の (3)）。
+    struct FocusSelection
+    {
+        static constexpr std::string_view TYPE_NAME = "FocusSelection";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // ランタイムの Scene View のカメラをこの値にする（D-EDT-21）。position はカメラの位置、rotation は向き、distance は
+    // 位置から注視点までの距離（注視点は position + 前方 *
+    // distance。再起動のあとも、Alt+左ドラッグの回転の中心を同じにするため）。
+    struct SetViewCamera
+    {
+        static constexpr std::string_view TYPE_NAME = "SetViewCamera";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        Vector3 position;
+        Quaternion rotation;
+        float speed = 5.0f;
+        float distance = 10.0f;
+    };
+
+    // カメラが動いているあいだ 10 Hz まで、止まったら最後の値を送る。pivot は注視点、distance は注視点までの距離。
+    struct ViewCamera
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewCamera";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        Vector3 pivot;
+        Quaternion rotation;
+        float distance = 10.0f;
+        float speed = 5.0f;
+    };
+
+    struct QueryViewCamera
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryViewCamera";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // 位置、向き、速度（D-EDT-16）。pivot と distance も返す。yaw と pitch は度。
+    struct QueryViewCameraResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryViewCameraResult";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        Vector3 position;
+        Quaternion rotation;
+        float speed = 5.0f;
+        Vector3 pivot;
+        float distance = 10.0f;
+        float yaw = 0.0f;
+        float pitch = 0.0f;
+    };
+
     // ---- 全体送り直しと同期の確認（FR-EDT-14。21_通信と同期 3.4 節、notes C §3.3、§3.6、§7）----
     // epoch は、全体送り直しのたびに 1 つ増える。SyncBegin の epoch が新しい世代を始める。
     // この 4 つ（SyncBegin、SyncDoc、SyncChunk、SyncEnd）は Envelope の seq を持たない。

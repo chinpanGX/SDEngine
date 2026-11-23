@@ -1,0 +1,168 @@
+#include "pch.h"
+
+#include "EditorLink/ViewCameraService.h"
+
+#include "Core/Log.h"
+
+namespace SDEngine::EditorLink
+{
+    namespace
+    {
+        constexpr int32_t KEY_F = 'F';
+
+        Vector3 ToVector3(const Float3& value)
+        {
+            return {value.x, value.y, value.z};
+        }
+
+        Quaternion ToQuaternion(const Float4& value)
+        {
+            return {value.x, value.y, value.z, value.w};
+        }
+    }
+
+    ViewCameraService::ViewCameraService(ViewCameraServiceOptions options, SendFunction send,
+                                         SelectionBoundsFunction selection_bounds)
+        : options(options), send(std::move(send)), selection_bounds(std::move(selection_bounds)),
+          injector({.test_mode = options.test_mode}, this->queue)
+    {
+        this->drained.reserve(256);
+    }
+
+    void ViewCameraService::Emit(const Envelope& envelope) const
+    {
+        if (this->send)
+        {
+            this->send(envelope);
+        }
+    }
+
+    bool ViewCameraService::HandleMessage(const Envelope& envelope)
+    {
+        if (envelope.type == InjectInput::TYPE_NAME)
+        {
+            const auto message = ReadMessage<InjectInput>(envelope);
+            if (!message)
+            {
+                LogWarning("[EditorLink] InjectInput の本文を読めない");
+                return true;
+            }
+            if (message->view_id == SCENE_VIEW_ID && this->injector.Apply(*message))
+            {
+                // 続けて届く QueryViewCamera が、この入力を反映した値を返すように、すぐ処理する。
+                this->DrainInput();
+            }
+            return true;
+        }
+        if (envelope.type == SetViewOptions::TYPE_NAME)
+        {
+            const auto message = ReadMessage<SetViewOptions>(envelope);
+            if (!message)
+            {
+                LogWarning("[EditorLink] SetViewOptions の本文を読めない");
+                return true;
+            }
+            if (message->view_id == SCENE_VIEW_ID)
+            {
+                // 本文の値で、そのビューの設定を丸ごと置き換える。
+                this->camera.SetSpeed(message->camera_speed);
+            }
+            return true;
+        }
+        if (envelope.type == SetViewCamera::TYPE_NAME)
+        {
+            const auto message = ReadMessage<SetViewCamera>(envelope);
+            if (!message)
+            {
+                LogWarning("[EditorLink] SetViewCamera の本文を読めない");
+                return true;
+            }
+            if (message->view_id == SCENE_VIEW_ID)
+            {
+                this->camera.SetCamera(
+                    {message->position.x, message->position.y, message->position.z},
+                    {message->rotation.x, message->rotation.y, message->rotation.z, message->rotation.w},
+                    message->distance, message->speed);
+            }
+            return true;
+        }
+        if (envelope.type == FocusSelection::TYPE_NAME)
+        {
+            const auto message = ReadMessage<FocusSelection>(envelope);
+            if (message && message->view_id == SCENE_VIEW_ID && this->selection_bounds)
+            {
+                this->camera.FocusOn(this->selection_bounds());
+            }
+            return true;
+        }
+        if (envelope.type == QueryViewCamera::TYPE_NAME)
+        {
+            this->DrainInput();
+            Envelope response = MakeEnvelope(this->AnswerQuery());
+            response.corr = envelope.corr;
+            response.ok = true;
+            this->Emit(response);
+            return true;
+        }
+        return false;
+    }
+
+    QueryViewCameraResult ViewCameraService::AnswerQuery() const
+    {
+        QueryViewCameraResult result;
+        result.position = ToVector3(this->camera.GetPosition());
+        result.rotation = ToQuaternion(this->camera.GetRotation());
+        result.speed = this->camera.GetSpeed();
+        result.pivot = ToVector3(this->camera.GetPivot());
+        result.distance = this->camera.GetDistance();
+        result.yaw = this->camera.GetYawDegrees();
+        result.pitch = this->camera.GetPitchDegrees();
+        return result;
+    }
+
+    void ViewCameraService::DrainInput()
+    {
+        this->queue.DrainInto(this->drained);
+        for (const InputEvent& event : this->drained)
+        {
+            // 右ドラッグ中でない F は、カメラに渡さず、ショートカットとしてエディタに返す（D-EDT-17 の (3)）。
+            if (event.type == InputEventType::KeyDown && event.key == KEY_F && !event.ctrl && !event.shift &&
+                !event.alt && !this->camera.IsFlying())
+            {
+                this->Emit(MakeEnvelope(Shortcut{.view_id = SCENE_VIEW_ID, .chord = "F"}));
+                continue;
+            }
+            this->camera.HandleInput(event);
+        }
+    }
+
+    void ViewCameraService::Update(float delta_seconds, Clock::time_point now)
+    {
+        this->DrainInput();
+        if (!this->options.test_mode)
+        {
+            this->camera.Update(delta_seconds);
+        }
+        this->SendViewCameraIfChanged(now);
+    }
+
+    void ViewCameraService::SendViewCameraIfChanged(Clock::time_point now)
+    {
+        if (this->camera.GetRevision() == this->sent_revision)
+        {
+            return;
+        }
+        if (this->has_sent && now - this->last_sent < SEND_INTERVAL)
+        {
+            return;
+        }
+        this->sent_revision = this->camera.GetRevision();
+        this->last_sent = now;
+        this->has_sent = true;
+        this->Emit(MakeEnvelope(ViewCamera{.view_id = SCENE_VIEW_ID,
+                                           .pivot = ToVector3(this->camera.GetPivot()),
+                                           .rotation = ToQuaternion(this->camera.GetRotation()),
+                                           .distance = this->camera.GetDistance(),
+                                           .speed = this->camera.GetSpeed()}));
+    }
+}

@@ -62,6 +62,10 @@ namespace SDEngine
             {
                 options.no_embed = true;
             }
+            else if (argument == "--test-mode")
+            {
+                options.test_mode = true;
+            }
             else if (argument == "--editor-overlay")
             {
                 options.editor_overlay = true;

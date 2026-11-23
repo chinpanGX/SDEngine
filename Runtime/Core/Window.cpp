@@ -2,6 +2,8 @@
 
 #include "Core/Window.h"
 
+#include <windowsx.h>
+
 #include "Core/Assert.h"
 #include "Core/StringConversion.h"
 
@@ -10,6 +12,41 @@ namespace SDEngine
     namespace
     {
         constexpr const wchar_t* WINDOW_CLASS_NAME = L"SDEngine.Window";
+
+        // 修飾キーの状態。get_modifiers があればそれ（テスト）、無ければ実際のキーボード。
+        ModifierKeys ReadModifiers(const ChildWindowEvents& events)
+        {
+            if (events.get_modifiers)
+            {
+                return events.get_modifiers();
+            }
+            return {.ctrl = GetKeyState(VK_CONTROL) < 0,
+                    .shift = GetKeyState(VK_SHIFT) < 0,
+                    .alt = GetKeyState(VK_MENU) < 0};
+        }
+
+        void PushInput(const ChildWindowEvents& events, InputEvent event)
+        {
+            if (!events.on_input)
+            {
+                return;
+            }
+            const ModifierKeys keys = ReadModifiers(events);
+            event.ctrl = keys.ctrl;
+            event.shift = keys.shift;
+            event.alt = keys.alt;
+            events.on_input(event);
+        }
+
+        // 実際のマウスのボタンを押しているときだけ、マウスをキャプチャする（子ウィンドウの外へ出ても、ドラッグを続けるため）。
+        // PostMessage
+        // で送られた入力（テスト）では、キャプチャしない（離すメッセージが来ないと、利用者のマウスを奪うため）。
+        bool IsPhysicalButtonDown(MouseButton button)
+        {
+            const int32_t key =
+                button == MouseButton::Left ? VK_LBUTTON : (button == MouseButton::Right ? VK_RBUTTON : VK_MBUTTON);
+            return GetKeyState(key) < 0;
+        }
 
         // ウィンドウクラスはプロセスで 1 回だけ登録する（同じ名前の 2 回目の登録は失敗するため）。
         Result<void> RegisterWindowClass(WNDPROC procedure)
@@ -188,12 +225,63 @@ namespace SDEngine
                 return 1;
             case WM_LBUTTONDOWN:
             case WM_MBUTTONDOWN:
-            case WM_RBUTTONDOWN:
+            case WM_RBUTTONDOWN: {
                 // 別プロセスの子ウィンドウは、クリックだけではキーボードフォーカスを受けない。
                 SetFocus(handle);
                 if (window->child_events.on_focus)
                 {
                     window->child_events.on_focus(true);
+                }
+                const MouseButton button = message == WM_LBUTTONDOWN   ? MouseButton::Left
+                                           : message == WM_RBUTTONDOWN ? MouseButton::Right
+                                                                       : MouseButton::Middle;
+                if (IsPhysicalButtonDown(button))
+                {
+                    SetCapture(handle);
+                }
+                PushInput(window->child_events, {.type = InputEventType::MouseDown,
+                                                 .button = button,
+                                                 .x = static_cast<float>(GET_X_LPARAM(lparam)),
+                                                 .y = static_cast<float>(GET_Y_LPARAM(lparam))});
+                break;
+            }
+            case WM_LBUTTONUP:
+            case WM_MBUTTONUP:
+            case WM_RBUTTONUP: {
+                const MouseButton button = message == WM_LBUTTONUP   ? MouseButton::Left
+                                           : message == WM_RBUTTONUP ? MouseButton::Right
+                                                                     : MouseButton::Middle;
+                if (GetCapture() == handle && !IsPhysicalButtonDown(MouseButton::Left) &&
+                    !IsPhysicalButtonDown(MouseButton::Right) && !IsPhysicalButtonDown(MouseButton::Middle))
+                {
+                    ReleaseCapture();
+                }
+                PushInput(window->child_events, {.type = InputEventType::MouseUp,
+                                                 .button = button,
+                                                 .x = static_cast<float>(GET_X_LPARAM(lparam)),
+                                                 .y = static_cast<float>(GET_Y_LPARAM(lparam))});
+                break;
+            }
+            case WM_MOUSEMOVE:
+                PushInput(window->child_events, {.type = InputEventType::MouseMove,
+                                                 .x = static_cast<float>(GET_X_LPARAM(lparam)),
+                                                 .y = static_cast<float>(GET_Y_LPARAM(lparam))});
+                break;
+            case WM_MOUSEWHEEL:
+                PushInput(window->child_events, {.type = InputEventType::MouseWheel,
+                                                 .wheel = static_cast<float>(GET_WHEEL_DELTA_WPARAM(wparam)) /
+                                                          static_cast<float>(WHEEL_DELTA)});
+                break;
+            case WM_KEYUP:
+            case WM_SYSKEYUP:
+                PushInput(window->child_events, {.type = InputEventType::KeyUp, .key = static_cast<int32_t>(wparam)});
+                break;
+            case WM_SYSKEYDOWN:
+                // 30 ビット目は、押しっぱなしの繰り返し。カメラの操作には 1 回目だけ渡す。
+                if ((lparam & (1 << 30)) == 0)
+                {
+                    PushInput(window->child_events,
+                              {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
                 }
                 break;
             case WM_COPYDATA:
@@ -214,21 +302,30 @@ namespace SDEngine
                 {
                     window->child_events.on_focus(message == WM_SETFOCUS);
                 }
+                if (message == WM_KILLFOCUS)
+                {
+                    // 押したままのキーとボタンを、カメラに残さない。
+                    if (window->child_events.on_input)
+                    {
+                        window->child_events.on_input({.type = InputEventType::Reset});
+                    }
+                }
                 break;
             case WM_KEYDOWN:
                 // Ctrl+Z だけの最小の転送（D-PH-17）。入力の分類は FR-EDT-07 が足す。
                 if (wparam == static_cast<uintptr_t>('Z') && window->child_events.on_shortcut)
                 {
-                    const ModifierKeys keys = window->child_events.get_modifiers
-                                                  ? window->child_events.get_modifiers()
-                                                  : ModifierKeys{.ctrl = GetKeyState(VK_CONTROL) < 0,
-                                                                 .shift = GetKeyState(VK_SHIFT) < 0,
-                                                                 .alt = GetKeyState(VK_MENU) < 0};
+                    const ModifierKeys keys = ReadModifiers(window->child_events);
                     if (keys.ctrl && !keys.shift && !keys.alt)
                     {
                         window->child_events.on_shortcut("Ctrl+Z");
                         return 0;
                     }
+                }
+                if ((lparam & (1 << 30)) == 0)
+                {
+                    PushInput(window->child_events,
+                              {.type = InputEventType::KeyDown, .key = static_cast<int32_t>(wparam)});
                 }
                 break;
             default:

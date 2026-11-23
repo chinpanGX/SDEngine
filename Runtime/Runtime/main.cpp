@@ -43,6 +43,8 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/StatsSender.h"
+#include "EditorLink/SelectionBounds.h"
+#include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewHost.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
 #include "EditorLink/Sync/SyncReceiver.h"
@@ -417,6 +419,42 @@ namespace
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
     }
 
+    // F（FocusSelection）の対象の箱。選択（SetSelection）したエンティティの箱（FR-SV-03）。モデルが無いとき（ランタイムが
+    // プロジェクトのフォルダを知らない）は、メッシュのエンティティも 1 m の立方体で扱う。
+    SDEngine::Bounds ComputeEditorSelectionBounds(SDEngine::Scene::SceneHolder& scene_holder,
+                                                  SDEngine::ModelLibrary* models)
+    {
+        const SDEngine::EditorLink::MeshBoundsFunction mesh_bounds =
+            [models](const SDEngine::AssetRef& reference) -> std::optional<SDEngine::Bounds> {
+            if (models == nullptr)
+            {
+                return std::nullopt;
+            }
+            const auto mesh = models->FindMesh(reference);
+            if (!mesh)
+            {
+                return std::nullopt;
+            }
+            const SDEngine::Asset::ModelData& model = models->GetModel(mesh->model);
+            if (mesh->mesh >= model.meshes.size())
+            {
+                return std::nullopt;
+            }
+            return SDEngine::EditorLink::ComputeMeshLocalBounds(model.meshes[mesh->mesh]);
+        };
+        return SDEngine::EditorLink::ComputeSelectionBounds(scene_holder.Get(),
+                                                            SDEngine::GetRenderExtractContext().selection, mesh_bounds);
+    }
+
+    // Scene View のカメラ（FR-SV-03）から、描画の Camera を作る。
+    SDEngine::RenderPipeline::Camera MakeSceneViewCamera(const SDEngine::EditorLink::SceneCameraController& controller)
+    {
+        SDEngine::RenderPipeline::Camera camera;
+        camera.position = controller.GetPosition();
+        camera.rotation = controller.GetRotation();
+        return camera;
+    }
+
     // エディタへ初期化の段階を知らせる。送れなくても、初期化は続ける（切断は、ループの中で扱う）。
     void ReportProgress(SDEngine::EditorLink::EditorSession* editor, std::string_view stage, int32_t percent)
     {
@@ -461,7 +499,9 @@ namespace
                           SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::SceneHolder& scene_holder,
                           SDEngine::EditorLink::SyncReceiver& sync_receiver,
                           std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
-                          SDEngine::Scene::PlayController& play_controller)
+                          SDEngine::Scene::PlayController& play_controller,
+                          const SDEngine::Asset::AssetRegistry& asset_registry,
+                          const std::optional<std::filesystem::path>& project_directory)
     {
         ReportProgress(&editor, "Null", 100);
         if (options.init_delay_ms > 0)
@@ -483,14 +523,24 @@ namespace
         SDEngine::EditorLink::DebugPanelService debug_service(
             debug_panels,
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
+        // Scene View のカメラ（FR-SV-03）。GPU もウィンドウも要らないので、ここでも同じように動く（統合テスト）。
+        // F の対象の箱を求めるため、メッシュの境界は、GPU に載せない ModelLibrary から引く。
+        std::optional<SDEngine::ModelLibrary> models;
+        models.emplace(asset_registry, project_directory.value_or(std::filesystem::path()));
+        SDEngine::EditorLink::ViewCameraService camera_service(
+            {.test_mode = options.test_mode},
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
+            [&] { return ComputeEditorSelectionBounds(scene_holder, models ? &*models : nullptr); });
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
+        Clock::time_point previous_frame = Clock::now();
         while (options.frame_count == 0 || frame < options.frame_count)
         {
             editor.ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
                                    [&](const SDEngine::EditorLink::Envelope& envelope) {
                                        NoteEditorMessage(envelope, editor_lifetime);
                                        debug_service.HandleMessage(envelope);
+                                       camera_service.HandleMessage(envelope);
                                    });
             if (fault_injector)
             {
@@ -508,6 +558,9 @@ namespace
             // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
             editor.PumpLogs(Clock::now());
             debug_service.Update(Clock::now());
+            const Clock::time_point now = Clock::now();
+            camera_service.Update(std::chrono::duration<float>(now - previous_frame).count(), now);
+            previous_frame = now;
             scheduler.BeginFrame();
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
@@ -635,7 +688,7 @@ namespace
             if (options.null_render)
             {
                 return RunNullRender(options, *editor, editor_lifetime, system_runner, scene_holder, sync_receiver,
-                                     fault_injector, play_controller);
+                                     fault_injector, play_controller, asset_registry, project_directory);
             }
             ReportProgress(editor.get(), "Window", 10);
         }
@@ -679,6 +732,21 @@ namespace
             return 1;
         }
         // device と swap_chain より後ろに置く（Detach が GPU の完了を待つため）。view_host は surface より先に壊す。
+        // Scene View のカメラ（FR-SV-03）。子ウィンドウのスレッドが入力を積むので、view_surface と view_host
+        // より先に宣言する （後に壊れる）。F の対象の箱は、シーンの道具（scene_view）ができてから置く。
+        std::function<SDEngine::Bounds()> selection_bounds_source;
+        std::optional<SDEngine::EditorLink::ViewCameraService> camera_service;
+        if (editor)
+        {
+            camera_service.emplace(
+                SDEngine::EditorLink::ViewCameraServiceOptions{.test_mode = options.test_mode},
+                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                    static_cast<void>(editor->Send(envelope));
+                },
+                [&selection_bounds_source] {
+                    return selection_bounds_source ? selection_bounds_source() : SDEngine::Bounds{};
+                });
+        }
         std::optional<SDEngine::EditorLink::ChildWindowSurface> view_surface;
         std::optional<SDEngine::EditorLink::ViewHost> view_host;
         if (embedded)
@@ -687,6 +755,7 @@ namespace
             view_host.emplace(*view_surface, [&editor](const SDEngine::EditorLink::Envelope& envelope) {
                 static_cast<void>(editor->Send(envelope));
             });
+            view_host->SetInputQueue(&camera_service->GetInputQueue());
         }
         // 子ウィンドウにつながっていれば、そのスワップチェーン。そうでなければ最上位の窓のもの。
         const auto active_swap_chain = [&]() -> SDEngine::RenderHardwareInterface::SwapChain& {
@@ -935,9 +1004,13 @@ namespace
             // 環境光の設定が ECS に入るまでの仮の値（簡易ライティング。FR-RND-01 まで）。
             SDEngine::GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
         }
+        selection_bounds_source = [&] {
+            return ComputeEditorSelectionBounds(scene_holder, scene_view ? &scene_view->library : nullptr);
+        };
 
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
+        Clock::time_point previous_frame = Clock::now();
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
         std::optional<int32_t> exit_request;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
@@ -956,6 +1029,10 @@ namespace
                                             if (view_host)
                                             {
                                                 view_host->HandleMessage(envelope);
+                                            }
+                                            if (camera_service)
+                                            {
+                                                camera_service->HandleMessage(envelope);
                                             }
                                         });
                 if (fault_injector)
@@ -980,6 +1057,8 @@ namespace
                 // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
                 editor->PumpLogs(frame_start);
                 debug_service->Update(frame_start);
+                // 入力とカメラの操作を進める（ViewCamera は 10 Hz まで）。メッセージを処理したあと、描くより前。
+                camera_service->Update(std::chrono::duration<float>(frame_start - previous_frame).count(), frame_start);
                 DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer());
                 render_graph_sender->Update(frame_graph);
             }
@@ -989,6 +1068,13 @@ namespace
             (*hot_reload)->Update();
             // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
+            previous_frame = frame_start;
+            // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
+            if (camera_service && !gltf_view)
+            {
+                SDEngine::GetRenderExtractContext().scene.camera =
+                    SDEngine::RenderPipeline::RenderCamera{.camera = MakeSceneViewCamera(camera_service->GetCamera())};
+            }
 
             SDEngine::RenderHardwareInterface::SwapChain& output = active_swap_chain();
             SDEngine::RenderHardwareInterface::Texture& back_buffer = output.GetCurrentBackBuffer();

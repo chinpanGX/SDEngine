@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Core/Input.h"
 #include "Core/Result.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
@@ -21,6 +23,8 @@ namespace SDEngine::EditorLink
         std::function<void(std::string_view chord)> on_shortcut;
         // guid は 32 桁の小文字。x と y は、描画先の画素の座標。
         std::function<void(std::string_view guid, int32_t x, int32_t y)> on_drop;
+        // マウスとキーの入力（カメラ操作。FR-SV-03）。
+        std::function<void(const InputEvent& event)> on_input;
     };
 
     // エディタの入れ物に埋め込む描画先（子ウィンドウとスワップチェーン）。ViewHost がこの窓口だけを使うので、
@@ -76,6 +80,11 @@ namespace SDEngine::EditorLink
         void NotifyShortcut(std::string chord);
         void NotifyDrop(std::string guid, int32_t x, int32_t y);
 
+        // 子ウィンドウが受けたマウスとキーの入力を積む先（FR-SV-03）。ウィンドウのスレッドから積むので、キューは
+        // ViewHost より長く生きること。 null なら捨てる。
+        void SetInputQueue(InputQueue* queue) noexcept;
+        void NotifyInput(const InputEvent& event);
+
       private:
         struct PendingEvent
         {
@@ -105,5 +114,6 @@ namespace SDEngine::EditorLink
         std::optional<ViewResize> pending_resize;
         std::mutex events_mutex;
         std::vector<PendingEvent> pending_events;
+        std::atomic<InputQueue*> input_queue = nullptr;
     };
 }

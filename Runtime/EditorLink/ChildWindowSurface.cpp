@@ -40,8 +40,9 @@ namespace SDEngine::EditorLink
         }
 
         // テスト用の入口（環境変数 SDENGINE_TEST_INPUT_HOOK が設定されているときだけ）。「drop <guid> <x> <y>」を、OLE
-        // のドロップを受けたのと同じ on_drop に渡す。「modifiers ctrl」で、修飾キーの状態（WM_KEYDOWN の Ctrl の判定）を差し替える。実際のドラッグ（カーソルを奪う）を使わずに、別プロセスのテストが
-        // DropOnView を起こすため。
+        // のドロップを受けたのと同じ on_drop に渡す。「modifiers ctrl」で、修飾キーの状態（WM_KEYDOWN の Ctrl
+        // の判定）を差し替える。実際のドラッグ（カーソルを奪う）を使わずに、別プロセスのテストが DropOnView
+        // を起こすため。
         bool IsTestInputHookEnabled()
         {
             char value[8] = {};
@@ -97,12 +98,14 @@ namespace SDEngine::EditorLink
                 }
                 else
                 {
-                    ChildWindowEvents child_events{.on_focus = events.on_focus, .on_shortcut = events.on_shortcut};
+                    ChildWindowEvents child_events{
+                        .on_focus = events.on_focus, .on_shortcut = events.on_shortcut, .on_input = events.on_input};
                     if (IsTestInputHookEnabled())
                     {
                         const auto modifiers = std::make_shared<TestModifierState>();
                         child_events.get_modifiers = [modifiers] {
-                            return ModifierKeys{.ctrl = modifiers->ctrl, .shift = modifiers->shift, .alt = modifiers->alt};
+                            return ModifierKeys{
+                                .ctrl = modifiers->ctrl, .shift = modifiers->shift, .alt = modifiers->alt};
                         };
                         child_events.on_test_input = [&events, modifiers](std::string_view payload) {
                             HandleTestInput(payload, events, *modifiers);

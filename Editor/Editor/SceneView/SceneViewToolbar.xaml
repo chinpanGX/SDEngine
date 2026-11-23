@@ -1,0 +1,15 @@
+<UserControl x:Class="SDEngine.Editor.SceneView.SceneViewToolbar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AutomationProperties.AutomationId="SceneViewToolbar">
+    <!-- Scene View のツールバー（FR-SV-03）。カメラ設定: 速度の数値欄（右ドラッグ中のホイールでも変わる。変えたら SceneViewOptions が
+         SetViewOptions.cameraSpeed を送る）。Gizmos、Snap、描画モードなどは FR-SV-06 などが足す。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <StackPanel Orientation="Horizontal" Margin="4,2">
+        <TextBlock Text="Camera Speed" VerticalAlignment="Center" Margin="0,0,6,0"
+                   Foreground="{DynamicResource SubTextColorBrush}" />
+        <TextBox Width="64" Style="{DynamicResource ThemedTextBox}"
+                 Text="{Binding CameraSpeed, Mode=TwoWay, UpdateSourceTrigger=LostFocus, StringFormat=0.###}"
+                 AutomationProperties.AutomationId="SceneViewCameraSpeed"
+                 ToolTip="WASD、Q、E で動く速さ（メートル毎秒）。右ドラッグ中のホイールでも変わる" />
+    </StackPanel>
+</UserControl>

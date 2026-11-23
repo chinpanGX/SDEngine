@@ -67,6 +67,9 @@ namespace SDEngine
         // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（FR-SV-01。ブレークポイントで止めても
         // エディタが固まらない。3.4 節の (4)）。
         bool no_embed = false;
+        // テスト用の入口を有効にする（FR-SV-03）。テストだけの命令 InjectInput を受け付け、Scene View
+        // のカメラは、フレームの時間では動かさず、InjectInput の Advance でだけ進める。
+        bool test_mode = false;
         // エディタ用の表示（Editor Overlay と ImGui。グリッド、アイコン、選択アウトライン）も描く（FR-SV-02）。--scene
         // と 一緒に使う。値（`,` 区切りの GUID）があれば、そのエンティティに選択アウトラインを描く。
         bool editor_overlay = false;
