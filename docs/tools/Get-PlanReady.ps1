@@ -47,6 +47,7 @@ foreach ($r in $order) {
             foreach ($m in [regex]::Matches($line, '(?<![A-Z0-9-])(?:FR|NFR)-[A-Z0-9]+(?:-[0-9A-Z]+)*(?![A-Z0-9])')) {
                 $p = $m.Value
                 if ($p -eq $r.Id -or -not $status.ContainsKey($p)) { continue }
+                if ($order[$index[$p]].Group -eq '00') { continue }  # 00 は作るときに当てはめる決まりで、状態は変わらない
                 if (-not $hasSection -and $index[$p] -ge $index[$r.Id]) { continue }
                 if ($status[$p] -eq '未着手' -and $missing -notcontains $p) { $missing += $p }
             }
