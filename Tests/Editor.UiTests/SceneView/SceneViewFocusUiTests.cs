@@ -8,7 +8,8 @@ namespace SDEngine.Editor.UiTests.SceneView;
 // ランタイムのテスト用の入口（SDENGINE_TEST_INPUT_HOOK の「modifiers ctrl」）で、GetKeyState の代わりに差し替える。
 public sealed class SceneViewFocusUiTests
 {
-    private const string Scene = "Tests/Scenes/inspector_basic.scene";
+    // 中央に Cube A が写るシーン（クリックは、物に当たれば選択を保ち、何も無い所なら選択を外す。FR-SV-04）。
+    private const string Scene = "Tests/Scenes/picking_basic.scene";
     private const string PositionX = "Inspector.Transform.localPosition.X";
 
     private const string TestInputHookVariable = "SDENGINE_TEST_INPUT_HOOK";
@@ -21,7 +22,7 @@ public sealed class SceneViewFocusUiTests
         Environment.SetEnvironmentVariable(TestInputHookVariable, "1");
         try
         {
-            using var app = EditorApp.LaunchWithGpuRuntimeAndScene(Scene, select: "Cube");
+            using var app = EditorApp.LaunchWithGpuRuntimeAndScene(Scene, select: "Cube A");
             var view = SceneViewElements.Open(app);
             view.WaitForStatus("attach=1;detach=0");
             var child = view.WaitForChildWindow();
