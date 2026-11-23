@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Registration;
 
@@ -49,6 +50,26 @@ public partial class ProjectPanel : UserControl
         {
             BeginRenameOfSelection();
             e.Handled = true;
+        }
+    }
+
+    // + Create: 押した位置の下にメニューを開く。
+    private void OnCreateButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+    }
+
+    // 右クリック > Create と + Create のメニューの項目。Tag が AssetKind の名前。
+    private void OnCreateClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ProjectViewModel project && sender is MenuItem { Tag: string tag } && Enum.TryParse<AssetKind>(tag, out var kind))
+        {
+            project.CreateAsset?.Execute(kind);
         }
     }
 
