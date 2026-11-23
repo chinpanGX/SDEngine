@@ -12,14 +12,12 @@ namespace SDEngine::Asset
         // nlohmann/json の例外を使わずに、項目の名前つきの理由を返すため。
         struct Reader
         {
-            std::span<const int32_t> texture_images;
-            std::string_view material_name;
             std::string error;
         };
 
-        const nlohmann::json* Find(const nlohmann::json& object, const char* key)
+        const nlohmann::json* Find(const nlohmann::json& object, std::string_view key)
         {
-            const auto found = object.find(key);
+            const auto found = object.find(std::string(key));
             return found == object.end() ? nullptr : &*found;
         }
 
@@ -31,7 +29,7 @@ namespace SDEngine::Asset
             }
         }
 
-        void ReadNumber(Reader& reader, const nlohmann::json& object, const char* key, float& out)
+        void ReadNumber(Reader& reader, const nlohmann::json& object, std::string_view key, float& out)
         {
             const nlohmann::json* value = Find(object, key);
             if (!reader.error.empty() || value == nullptr)
@@ -46,7 +44,7 @@ namespace SDEngine::Asset
             out = value->get<float>();
         }
 
-        void ReadInteger(Reader& reader, const nlohmann::json& object, const char* key, int32_t& out)
+        void ReadInteger(Reader& reader, const nlohmann::json& object, std::string_view key, int32_t& out)
         {
             const nlohmann::json* value = Find(object, key);
             if (!reader.error.empty() || value == nullptr)
@@ -61,7 +59,7 @@ namespace SDEngine::Asset
             out = value->get<int32_t>();
         }
 
-        void ReadBool(Reader& reader, const nlohmann::json& object, const char* key, bool& out)
+        void ReadBool(Reader& reader, const nlohmann::json& object, std::string_view key, bool& out)
         {
             const nlohmann::json* value = Find(object, key);
             if (!reader.error.empty() || value == nullptr)
@@ -77,54 +75,55 @@ namespace SDEngine::Asset
         }
 
         // 数値 count 個の配列。count 個の数値でなければ、out は変えない。
-        bool ReadNumbers(Reader& reader, const nlohmann::json& object, const char* key, float* out, uint32_t count)
+        bool ReadNumbers(Reader& reader, const nlohmann::json& object, std::string_view key, std::span<float> out)
         {
             const nlohmann::json* value = Find(object, key);
             if (!reader.error.empty() || value == nullptr)
             {
                 return false;
             }
-            if (!value->is_array() || value->size() != count ||
+            if (!value->is_array() || value->size() != out.size() ||
                 !std::ranges::all_of(*value, [](const nlohmann::json& item) { return item.is_number(); }))
             {
-                Fail(reader, key, std::format("が数値 {} 個の配列ではない", count));
+                Fail(reader, key, std::format("が数値 {} 個の配列ではない", out.size()));
                 return false;
             }
-            for (uint32_t i = 0; i < count; ++i)
+            for (size_t i = 0; i < out.size(); ++i)
             {
                 out[i] = (*value)[i].get<float>();
             }
             return true;
         }
 
-        void ReadFloat3(Reader& reader, const nlohmann::json& object, const char* key, Float3& out)
+        void ReadFloat3(Reader& reader, const nlohmann::json& object, std::string_view key, Float3& out)
         {
             float values[3] = {out.x, out.y, out.z};
-            if (ReadNumbers(reader, object, key, values, 3))
+            if (ReadNumbers(reader, object, key, values))
             {
                 out = {values[0], values[1], values[2]};
             }
         }
 
-        void ReadFloat4(Reader& reader, const nlohmann::json& object, const char* key, Float4& out)
+        void ReadFloat4(Reader& reader, const nlohmann::json& object, std::string_view key, Float4& out)
         {
             float values[4] = {out.x, out.y, out.z, out.w};
-            if (ReadNumbers(reader, object, key, values, 4))
+            if (ReadNumbers(reader, object, key, values))
             {
                 out = {values[0], values[1], values[2], values[3]};
             }
         }
 
-        void ReadTransform(Reader& reader, const nlohmann::json& transform, const char* key, MToonTextureRef& out)
+        void ReadTransform(Reader& reader, std::string_view material_name, const nlohmann::json& transform,
+                           std::string_view key, MToonTextureRef& out)
         {
             out.has_transform = true;
             float offset[2] = {out.transform_offset.x, out.transform_offset.y};
-            if (ReadNumbers(reader, transform, "offset", offset, 2))
+            if (ReadNumbers(reader, transform, "offset", offset))
             {
                 out.transform_offset = {offset[0], offset[1]};
             }
             float scale[2] = {out.transform_scale.x, out.transform_scale.y};
-            if (ReadNumbers(reader, transform, "scale", scale, 2))
+            if (ReadNumbers(reader, transform, "scale", scale))
             {
                 out.transform_scale = {scale[0], scale[1]};
             }
@@ -132,13 +131,13 @@ namespace SDEngine::Asset
             ReadInteger(reader, transform, "texCoord", out.transform_tex_coord);
             if (reader.error.empty())
             {
-                LogInfo(std::format("マテリアル {} の {} が KHR_texture_transform を使っている", reader.material_name,
-                                    key));
+                LogInfo(std::format("マテリアル {} の {} が KHR_texture_transform を使っている", material_name, key));
             }
         }
 
         // textureInfo（index、texCoord、scale、KHR_texture_transform）を読む。key のテクスチャが無ければ何もしない。
-        void ReadTexture(Reader& reader, const nlohmann::json& object, const char* key, MToonTextureRef& out)
+        void ReadTexture(Reader& reader, std::span<const int32_t> texture_images, std::string_view material_name,
+                         const nlohmann::json& object, std::string_view key, MToonTextureRef& out)
         {
             const nlohmann::json* info = Find(object, key);
             if (!reader.error.empty() || info == nullptr)
@@ -156,12 +155,12 @@ namespace SDEngine::Asset
             {
                 return;
             }
-            if (index < 0 || static_cast<size_t>(index) >= reader.texture_images.size())
+            if (index < 0 || static_cast<size_t>(index) >= texture_images.size())
             {
                 Fail(reader, key, std::format("の index {} が textures の範囲の外", index));
                 return;
             }
-            out.texture = reader.texture_images[static_cast<size_t>(index)];
+            out.texture = texture_images[static_cast<size_t>(index)];
             int32_t tex_coord = 0;
             ReadInteger(reader, *info, "texCoord", tex_coord);
             if (tex_coord < 0)
@@ -177,7 +176,7 @@ namespace SDEngine::Asset
                 extensions != nullptr && extensions->is_object() ? Find(*extensions, "KHR_texture_transform") : nullptr;
             if (transform != nullptr && transform->is_object())
             {
-                ReadTransform(reader, *transform, key, out);
+                ReadTransform(reader, material_name, *transform, key, out);
             }
         }
 
@@ -233,29 +232,32 @@ namespace SDEngine::Asset
             }
         }
 
-        void ReadMToonExtension(Reader& reader, const nlohmann::json& mtoon, MToonMaterialDesc& out)
+        void ReadMToonExtension(Reader& reader, std::span<const int32_t> texture_images, const nlohmann::json& mtoon,
+                                MToonMaterialDesc& out)
         {
             ReadBool(reader, mtoon, "transparentWithZWrite", out.transparent_with_z_write);
             ReadInteger(reader, mtoon, "renderQueueOffsetNumber", out.render_queue_offset_number);
             ReadFloat3(reader, mtoon, "shadeColorFactor", out.shade_color_factor);
-            ReadTexture(reader, mtoon, "shadeMultiplyTexture", out.shade_multiply_texture);
+            ReadTexture(reader, texture_images, out.name, mtoon, "shadeMultiplyTexture", out.shade_multiply_texture);
             ReadNumber(reader, mtoon, "shadingShiftFactor", out.shading_shift_factor);
-            ReadTexture(reader, mtoon, "shadingShiftTexture", out.shading_shift_texture);
+            ReadTexture(reader, texture_images, out.name, mtoon, "shadingShiftTexture", out.shading_shift_texture);
             ReadNumber(reader, mtoon, "shadingToonyFactor", out.shading_toony_factor);
             ReadNumber(reader, mtoon, "giEqualizationFactor", out.gi_equalization_factor);
             ReadFloat3(reader, mtoon, "matcapFactor", out.matcap_factor);
-            ReadTexture(reader, mtoon, "matcapTexture", out.matcap_texture);
+            ReadTexture(reader, texture_images, out.name, mtoon, "matcapTexture", out.matcap_texture);
             ReadFloat3(reader, mtoon, "parametricRimColorFactor", out.parametric_rim_color_factor);
             ReadNumber(reader, mtoon, "parametricRimFresnelPowerFactor", out.parametric_rim_fresnel_power_factor);
             ReadNumber(reader, mtoon, "parametricRimLiftFactor", out.parametric_rim_lift_factor);
-            ReadTexture(reader, mtoon, "rimMultiplyTexture", out.rim_multiply_texture);
+            ReadTexture(reader, texture_images, out.name, mtoon, "rimMultiplyTexture", out.rim_multiply_texture);
             ReadNumber(reader, mtoon, "rimLightingMixFactor", out.rim_lighting_mix_factor);
             ReadOutlineWidthMode(reader, mtoon, out.outline_width_mode);
             ReadNumber(reader, mtoon, "outlineWidthFactor", out.outline_width_factor);
-            ReadTexture(reader, mtoon, "outlineWidthMultiplyTexture", out.outline_width_multiply_texture);
+            ReadTexture(reader, texture_images, out.name, mtoon, "outlineWidthMultiplyTexture",
+                        out.outline_width_multiply_texture);
             ReadFloat3(reader, mtoon, "outlineColorFactor", out.outline_color_factor);
             ReadNumber(reader, mtoon, "outlineLightingMixFactor", out.outline_lighting_mix_factor);
-            ReadTexture(reader, mtoon, "uvAnimationMaskTexture", out.uv_animation_mask_texture);
+            ReadTexture(reader, texture_images, out.name, mtoon, "uvAnimationMaskTexture",
+                        out.uv_animation_mask_texture);
             ReadNumber(reader, mtoon, "uvAnimationScrollXSpeedFactor", out.uv_animation_scroll_x_speed_factor);
             ReadNumber(reader, mtoon, "uvAnimationScrollYSpeedFactor", out.uv_animation_scroll_y_speed_factor);
             ReadNumber(reader, mtoon, "uvAnimationRotationSpeedFactor", out.uv_animation_rotation_speed_factor);
@@ -275,20 +277,20 @@ namespace SDEngine::Asset
         {
             desc.name = name->get<std::string>();
         }
-        Reader reader{texture_images, desc.name, {}};
+        Reader reader;
 
         ReadAlphaMode(reader, material, desc.alpha_mode);
         ReadNumber(reader, material, "alphaCutoff", desc.alpha_cutoff);
         ReadBool(reader, material, "doubleSided", desc.double_sided);
         ReadFloat3(reader, material, "emissiveFactor", desc.emissive_factor);
-        ReadTexture(reader, material, "emissiveTexture", desc.emissive_texture);
-        ReadTexture(reader, material, "normalTexture", desc.normal_texture);
+        ReadTexture(reader, texture_images, desc.name, material, "emissiveTexture", desc.emissive_texture);
+        ReadTexture(reader, texture_images, desc.name, material, "normalTexture", desc.normal_texture);
 
         const nlohmann::json* pbr = Find(material, "pbrMetallicRoughness");
         if (pbr != nullptr && pbr->is_object())
         {
             ReadFloat4(reader, *pbr, "baseColorFactor", desc.base_color_factor);
-            ReadTexture(reader, *pbr, "baseColorTexture", desc.base_color_texture);
+            ReadTexture(reader, texture_images, desc.name, *pbr, "baseColorTexture", desc.base_color_texture);
         }
 
         const nlohmann::json* extensions = Find(material, "extensions");
@@ -302,7 +304,7 @@ namespace SDEngine::Asset
             }
             else
             {
-                ReadMToonExtension(reader, *mtoon, desc);
+                ReadMToonExtension(reader, texture_images, *mtoon, desc);
             }
         }
 

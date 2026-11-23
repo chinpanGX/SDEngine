@@ -5,6 +5,7 @@
 #include "Asset/GltfInternal.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
+#include "Core/TerminateHandler.h"
 
 namespace SDEngine::Asset
 {
@@ -121,7 +122,7 @@ namespace SDEngine::Asset
                 return BadFormat("VRMC_vrm.specVersion が文字列ではない");
             }
             result.spec_version = spec_version->get<std::string>();
-            if (!result.spec_version.starts_with("1.0"))
+            if (result.spec_version != "1.0")
             {
                 return Fail(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED),
                             std::format("VRMC_vrm.specVersion {} は読まない（1.0 だけ）", result.spec_version));
@@ -155,7 +156,7 @@ namespace SDEngine::Asset
             return result;
         }
 
-        // nlohmann/json の例外は、ここで失敗に変える（D-ENG-24。bad_alloc は捕まえず、プロセスを終える）。
+        // 例外は、ここで失敗に変える（D-ENG-24、D-ENG-41。bad_alloc は捕まえず、プロセスを終える）。
         Result<VrmModel, VrmImportError> ReadVrmCatching(const cgltf_data& data, const std::filesystem::path& directory)
         {
             try
@@ -165,6 +166,16 @@ namespace SDEngine::Asset
             catch (const nlohmann::json::exception& exception)
             {
                 return BadFormat(std::format("JSON の形が違う: {}", exception.what()));
+            }
+            catch (const std::bad_alloc&)
+            {
+                throw;
+            }
+            catch (...)
+            {
+                const std::string reason = DescribeException(std::current_exception());
+                LogError(std::format("VRM を読むときに例外が出た: {}", reason));
+                return BadFormat(std::format("例外が出た: {}", reason));
             }
         }
     }
