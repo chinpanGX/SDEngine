@@ -3,7 +3,7 @@
 - まとめて実行: `Tests\RunTests.bat [Debug|Release]`。サブエージェントは `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> [-Configuration Release] [-Filter <UI の絞り込み|none>]` で起こして待つ（D-PH-42。シェルのコマンドは `timeout` を長くしても約 3 分で裏に回されるため。`RUNNING` なら同じコマンドをくり返す。固定の sleep で待たない）。L0（ビルド）と L1（単体テスト）を実行する。L2（画像テスト）は、ヘッドレスの画像テストができるまで SKIP と表示される。2 つ目の引数 `Tests\RunTests.bat Debug "<フィルタ>"` で、L2 UI automation を `dotnet test --filter` で絞れる（例: `FullyQualifiedName~Layout`）。`none` なら UI 自動化を動かさず SKIP と表示する（D-PH-33）。
 - 結果は `Build/test-results.txt`、全ログは `Build/test-log.txt`。C++ のビルドの時間も結果の行に出る（D-ENG-36。`Build/` を消していなければ差分ビルドの時間）。
 - C++ のビルドのログに自分のコードの警告（`warning C`、`warning LNK`）が 1 つでもあれば、L0 を FAIL にする（D-ENG-44）。差分ビルドでは、そのときコンパイルしたファイルだけを見る。
-- 完了を宣言する前に、`RunTests.bat` の結果を出す。実行していないものは「未検証」と書く。
+- まとまりの完了を宣言する前に、`RunTests.bat` の結果を出す（要件ごとの完了は、受け入れ条件のテストの結果。D-PH-50）。実行していないものは「未検証」と書く。
 - ビルドの対象は Arm64 だけ（D-ENV-14）。C++ は `vcvarsarm64.bat` を呼んでから `msbuild <.vcxproj> -p:Platform=ARM64`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。
 - 検証の失敗を、テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で解決しない（`docs/development-rules.md` §2.2）。
 
@@ -14,7 +14,7 @@
 | 区切り | 回すもの |
 |---|---|
 | 実装と直しのあいだ | 関係するプロジェクトのビルドと、関係するテストだけ（下の絞り方） |
-| 要件ごとの動作検証 | `cmd /c Tests\RunTests.bat Debug "<UI の絞り込み>"`（サブエージェントは `Tools/Run-Tests.ps1 -Filter`）を 1 回（直したあとの検証でも 1 回）。L0 と L1 と画像テストは全部、UI 自動化はその要件の受け入れ条件にあるテストだけ。UI 自動化が要らない要件は `none`。Release は回さない |
+| 要件ごとの動作検証 | 全体の `RunTests.bat`（`Run-Tests.ps1`）は回さない（D-PH-50）。関係するプロジェクトのビルド（`sd.ps1 build -Project`）と、その要件の受け入れ条件にあるテストだけ（doctest の `-tc`/`-ts`、xUnit と UI 自動化の `--filter`）を Debug で実行する。画像テストは回さない。Release は回さない |
 | まとまりの終わり（`main` にマージする前） | `RunTests.bat Debug` と `RunTests.bat Release` を、絞り込みなしで（UI 自動化も全部） |
 
 絞り方:
