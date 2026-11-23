@@ -201,6 +201,11 @@ namespace SDEngine
         static const VolumeProfileResolver NO_PROFILES = [](std::string_view) { return nullptr; };
         const VolumeProfileResolver& resolve_profile = extract.volume_profiles ? extract.volume_profiles : NO_PROFILES;
         this->volume_inputs.Build(scene, resolve_profile, out.volumes);
+        // 選択: 選んでいる Volume のギズモを強調する（FR-SV-07）。
+        for (RenderPipeline::VolumeInput& volume : out.volumes)
+        {
+            volume.selected = std::ranges::find(extract.selection, volume.entity) != extract.selection.end();
+        }
     }
 
     // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always（D-ECS-09）。

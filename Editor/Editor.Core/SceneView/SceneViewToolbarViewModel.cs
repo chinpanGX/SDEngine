@@ -1,13 +1,14 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// Scene View のツールバー（FR-SV-03）。カメラ設定の速度の数値欄（3.4 節「カメラ速度の変え方」）と、Snap の刻み（FR-PLC-04）。
+/// Scene View のツールバー（FR-SV-03、FR-SV-06）。カメラ設定の速度の数値欄（3.4 節「カメラ速度の変え方」）と、Snap の刻み（FR-PLC-04）、Gizmos メニューの Grid、Icons、Volume の切り替え。
 /// 数値欄を変えたら <see cref="SceneViewOptions.CameraSpeed"/> を変える（送るのは <see cref="SceneViewOptions"/>）。
 /// ランタイムが右ドラッグ中のホイールで速度を変えたら、<c>ViewCamera</c> の <c>speed</c> を受けて表示を直す。
-/// Gizmos、描画モードなどのボタンは、それぞれの要件（FR-SV-06 など）がここに足す。
+/// 切り替えも <see cref="SceneViewOptions"/> の値を変えるだけで、Undo には積まない（D-EDT-10）。描画モードなどのボタンは、それぞれの要件がここに足す。
 /// </summary>
 public sealed class SceneViewToolbarViewModel : ObservableObject
 {
@@ -17,10 +18,16 @@ public sealed class SceneViewToolbarViewModel : ObservableObject
     {
         _options = options;
         Snap = new SnapSettingsViewModel(options);
+        ToggleGridCommand = new RelayCommand(() => _options.ShowGrid = !_options.ShowGrid);
+        ToggleIconsCommand = new RelayCommand(() => _options.ShowIcons = !_options.ShowIcons);
+        ToggleVolumeCommand = new RelayCommand(() => _options.ShowVolume = !_options.ShowVolume);
         options.Changed += () =>
         {
             OnPropertyChanged(nameof(CameraSpeed));
             OnPropertyChanged(nameof(SnapButtonText));
+            OnPropertyChanged(nameof(ShowGrid));
+            OnPropertyChanged(nameof(ShowIcons));
+            OnPropertyChanged(nameof(ShowVolume));
         };
         cameraState.Changed += viewId =>
         {
@@ -36,6 +43,33 @@ public sealed class SceneViewToolbarViewModel : ObservableObject
 
     /// <summary>Snap ボタンの文字（移動の刻み。例 <c>Snap 0.25</c>）。</summary>
     public string SnapButtonText => string.Create(CultureInfo.InvariantCulture, $"Snap {Snap.MoveStep:0.###}");
+
+    /// <summary>Gizmos メニューの Grid（チェックに結ぶ）。</summary>
+    public bool ShowGrid
+    {
+        get => _options.ShowGrid;
+        set => _options.ShowGrid = value;
+    }
+
+    /// <summary>Gizmos メニューの Icons。</summary>
+    public bool ShowIcons
+    {
+        get => _options.ShowIcons;
+        set => _options.ShowIcons = value;
+    }
+
+    /// <summary>Gizmos メニューの Volume（D-EDT-22）。</summary>
+    public bool ShowVolume
+    {
+        get => _options.ShowVolume;
+        set => _options.ShowVolume = value;
+    }
+
+    public IRelayCommand ToggleGridCommand { get; }
+
+    public IRelayCommand ToggleIconsCommand { get; }
+
+    public IRelayCommand ToggleVolumeCommand { get; }
 
     /// <summary>カメラ速度（メートル毎秒）。数値欄に結ぶ。範囲の外は <see cref="SceneViewOptions"/> が丸める。</summary>
     public double CameraSpeed

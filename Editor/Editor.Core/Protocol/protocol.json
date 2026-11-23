@@ -1,5 +1,5 @@
 {
-  "protocolHash": "0f76e113f3083af0",
+  "protocolHash": "92e5004f3da4f582",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -1745,6 +1745,17 @@
           "meta": {},
           "name": "snap",
           "struct": "ViewSnap"
+        },
+        {
+          "default": {
+            "grid": true,
+            "icons": true,
+            "volume": true
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "gizmos",
+          "struct": "ViewGizmos"
         }
       ],
       "kind": "cmd",
@@ -2343,6 +2354,29 @@
         }
       ],
       "name": "RejectedCommand"
+    },
+    {
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "grid"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "icons"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "volume"
+        }
+      ],
+      "name": "ViewGizmos"
     },
     {
       "fields": [

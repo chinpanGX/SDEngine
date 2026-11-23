@@ -28,6 +28,7 @@ namespace SDEngine::EditorLink
     SDENGINE_STRUCT(InputEventMessage, SDENGINE_FIELD(kind), SDENGINE_FIELD(button), SDENGINE_FIELD(key),
                     SDENGINE_FIELD(x), SDENGINE_FIELD(y), SDENGINE_FIELD(wheel), SDENGINE_FIELD(seconds),
                     SDENGINE_FIELD(ctrl), SDENGINE_FIELD(shift), SDENGINE_FIELD(alt))
+    SDENGINE_STRUCT(ViewGizmos, SDENGINE_FIELD(grid), SDENGINE_FIELD(icons), SDENGINE_FIELD(volume))
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
     SDENGINE_STRUCT(ViewSnap, SDENGINE_FIELD(move), SDENGINE_FIELD(rotate), SDENGINE_FIELD(scale))
@@ -120,7 +121,7 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(width), SDENGINE_FIELD(height))
     SDENGINE_MESSAGE(InjectInput, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(events))
     SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed),
-                     SDENGINE_FIELD(snap))
+                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos))
     SDENGINE_MESSAGE(FocusSelection, MessageKind::Command, SDENGINE_FIELD(view_id))
     SDENGINE_MESSAGE(SetViewCamera, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(position),
                      SDENGINE_FIELD(rotation), SDENGINE_FIELD(speed), SDENGINE_FIELD(distance))

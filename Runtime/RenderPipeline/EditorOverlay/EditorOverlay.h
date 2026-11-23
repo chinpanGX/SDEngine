@@ -30,6 +30,7 @@ namespace SDEngine::RenderPipeline
     class SelectionOutlinePass;
     class SimpleMeshRenderer;
     class TextureUploader;
+    class VolumeGizmoRenderer;
 
     // ビューポート内の ImGui のフレームに、外（EditorLink のギズモ。FR-SV-05）が足す窓口。RenderPipeline は EditorLink
     // を 参照しないので、この窓口を通す。メインスレッド（コマンドを記録するスレッド）から呼ばれる。
@@ -53,6 +54,8 @@ namespace SDEngine::RenderPipeline
         bool draw_grid = true;
         bool draw_icons = true;
         bool draw_selection_outline = true;
+        // Local Volume のギズモ（FR-SV-07）。Gizmos メニューの Volume の項目（FR-SV-06。ViewOptions::show_volume）。
+        bool draw_volumes = true;
         // Stats（FPS、CPU / GPU 時間）の元。null なら Stats は描かない（画像テストは、毎回変わる値を描かない）。
         const FrameStats* stats = nullptr;
         // ImGui のフレームに足すもの（ギズモ）。null なら足さない。
@@ -61,7 +64,7 @@ namespace SDEngine::RenderPipeline
 
     // ビューポート内の表示（D-RND-01 の 16「Editor Overlay」と
     // 17「ImGui（ビューポート内）」）。エディタで表示しているときだけ、 シーンを描いたあとに足す。
-    //   RenderOverlay: グリッド → 選択アウトライン（描く先へ直接）。
+    //   RenderOverlay: グリッド → Volume のギズモ → 選択アウトライン（描く先へ直接）。
     //   RenderImGui:   アイコン → Stats（Dear ImGui。ビューポートの Back Buffer へ）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames、textures より先に壊す。
     class EditorOverlay
@@ -100,6 +103,10 @@ namespace SDEngine::RenderPipeline
         {
             return *this->outline;
         }
+        [[nodiscard]] VolumeGizmoRenderer& GetVolumeGizmo() noexcept
+        {
+            return *this->volume_gizmo;
+        }
         [[nodiscard]] IconRenderer& GetIcons() noexcept
         {
             return *this->icons;
@@ -117,5 +124,6 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<IconRenderer> icons;
         std::unique_ptr<GridRenderer> grid;
         std::unique_ptr<SelectionOutlinePass> outline;
+        std::unique_ptr<VolumeGizmoRenderer> volume_gizmo;
     };
 }

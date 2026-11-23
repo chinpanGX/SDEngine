@@ -8,7 +8,7 @@ namespace SDEngine.Editor.UiTests.SceneView;
 // ランタイムのテスト用の入口（SDENGINE_TEST_INPUT_HOOK の「modifiers ctrl」）で、GetKeyState の代わりに差し替える。
 public sealed class SceneViewFocusUiTests
 {
-    // 中央に Cube A が写るシーン（クリックは、物に当たれば選択を保ち、何も無い所なら選択を外す。FR-SV-04）。
+    // 子ウィンドウの中心をクリックして選択を置き換えても Inspector が残るよう、メッシュを持つ Cube A（原点。既定のカメラの中心に写る。FR-SV-04）を選ぶ。
     private const string Scene = "Tests/Scenes/picking_basic.scene";
     private const string PositionX = "Inspector.Transform.localPosition.X";
 

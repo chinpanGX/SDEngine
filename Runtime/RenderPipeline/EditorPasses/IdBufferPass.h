@@ -43,8 +43,10 @@ namespace SDEngine::RenderPipeline
         // ID バッファを width x height にそろえて 0 でクリアし、scene を描く（カメラが無いときは、クリアだけ）。
         // 今のフレーム（BeginFrame と EndFrame のあいだ）のコマンドリストに記録する。作れなければ false。
         // mesh_renderer は、メッシュの描画に使う（SimpleMeshRenderer::RenderIds）。
+        // draw_icons が false なら、アイコンの四角は描かない（Gizmos メニューの Icons がオフ。FR-SV-06）。
         [[nodiscard]] bool Render(const RenderScene& scene, std::span<const GpuModel> models,
-                                  SimpleMeshRenderer& mesh_renderer, uint32_t width, uint32_t height);
+                                  SimpleMeshRenderer& mesh_renderer, uint32_t width, uint32_t height,
+                                  bool draw_icons = true);
 
         // 直近の Render が使った ID バッファ（R32_UINT）。まだ作っていないときは null。読み戻し（PickReadback）が読む。
         [[nodiscard]] RenderHardwareInterface::Texture* GetTexture() const noexcept

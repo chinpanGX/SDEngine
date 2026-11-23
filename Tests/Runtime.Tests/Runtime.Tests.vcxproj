@@ -166,6 +166,7 @@
     <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
     <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
+    <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
     <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />

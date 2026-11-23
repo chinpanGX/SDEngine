@@ -26,6 +26,7 @@
 #include "RenderPipeline/EditorOverlay/GridRenderer.h"
 #include "RenderPipeline/EditorOverlay/IconRenderer.h"
 #include "RenderPipeline/EditorOverlay/SelectionOutlinePass.h"
+#include "RenderPipeline/EditorOverlay/VolumeGizmoRenderer.h"
 #include "RenderPipeline/ImGui/ImGuiRenderer.h"
 #include "RenderPipeline/ImGui/StatsOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
@@ -538,4 +539,173 @@ TEST_CASE("the viewport Stats reads the same FrameStats values as the Display St
               {.fps = 100.0f, .cpu_milliseconds = 8.5f, .gpu_milliseconds = 5.0f}) == "GPU 5.00 ms");
     CHECK(RenderPipeline::StatsOverlay::FormatFps(
               {.fps = 100.0f, .cpu_milliseconds = 8.5f, .gpu_milliseconds = 5.0f}) == "FPS 100.0");
+}
+
+namespace
+{
+    // 原点を向く、縦の画角 60 度のカメラ（z = -6）。大きさ 2 の箱（原点中心）の手前の面の縁は、画面の中心から
+    // 約 11 画素（64 x 64 のとき）。
+    RenderPipeline::RenderScene MakeVolumeScene(RenderPipeline::VolumeShape shape, bool selected, float blend)
+    {
+        RenderPipeline::RenderScene scene;
+        RenderPipeline::Camera camera = RenderPipeline::Camera::LookAt({0, 0, -6}, {0, 0, 0}, {0, 1, 0});
+        camera.fov_y = 1.0471975511965976f;
+        scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+        RenderPipeline::VolumeInput volume;
+        volume.mode = RenderPipeline::VolumeMode::Local;
+        volume.shape = shape;
+        volume.size = {2.0f, 2.0f, 2.0f};
+        volume.radius = 1.0f;
+        volume.blend_distance = blend;
+        volume.selected = selected;
+        scene.volumes.push_back(volume);
+        return scene;
+    }
+
+    // [x0, x1) x [y0, y1) の緑の最大値（ギズモの色は緑が強い）。
+    uint32_t MaxGreen(const OverlayFixture& fixture, const std::vector<uint8_t>& pixels, uint32_t x0, uint32_t y0,
+                      uint32_t x1, uint32_t y1)
+    {
+        uint32_t best = 0;
+        for (uint32_t y = y0; y < y1; ++y)
+        {
+            for (uint32_t x = x0; x < x1; ++x)
+            {
+                best = std::max<uint32_t>(best, fixture.At(pixels, x, y).g);
+            }
+        }
+        return best;
+    }
+
+    std::vector<uint8_t> RenderVolumeGizmo(OverlayFixture& fixture, const RenderPipeline::RenderScene& scene)
+    {
+        return fixture.Frame([&](Rhi::CommandList&) {
+            fixture.overlay->GetVolumeGizmo().Render(scene, *fixture.target, *fixture.depth);
+        });
+    }
+}
+
+TEST_CASE("the volume gizmo color is sRGB (51, 204, 26) with the specified opacities")
+{
+    CHECK(RenderPipeline::VOLUME_GIZMO_COLOR.r == 51);
+    CHECK(RenderPipeline::VOLUME_GIZMO_COLOR.g == 204);
+    CHECK(RenderPipeline::VOLUME_GIZMO_COLOR.b == 26);
+    CHECK(RenderPipeline::VOLUME_GIZMO_SHAPE_ALPHA == doctest::Approx(0.5f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_BLEND_ALPHA == doctest::Approx(0.25f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_SELECTED_SHAPE_ALPHA == doctest::Approx(1.0f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_SELECTED_BLEND_ALPHA == doctest::Approx(0.5f));
+    CHECK(RenderPipeline::VOLUME_GIZMO_SELECTED_FILL_ALPHA == doctest::Approx(0.1f));
+}
+
+TEST_CASE("the volume gizmo draws a box outline, brighter and filled when selected")
+{
+    OverlayFixture fixture;
+    // 手前の面の左の縁は、x = 21 画素のあたり。真ん中（面の中）には、選んでいなければ何も描かない。
+    const auto normal = RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, false, 0.0f));
+    const uint32_t normal_edge = MaxGreen(fixture, normal, 18, 28, 25, 36);
+    // 実線の不透明度 0.5: 緑 204 の約半分（sRGB の値を UNORM に書くので、そのまま）。
+    CHECK(normal_edge > 40);
+    CHECK(normal_edge < 140);
+    CHECK(fixture.At(normal, 32, 32) == Pixel{0, 0, 0, 255});
+    // 色は緑（赤と青より強い）。
+    uint32_t red_over_green = 0;
+    for (uint32_t x = 0; x < fixture.size; ++x)
+    {
+        for (uint32_t y = 0; y < fixture.size; ++y)
+        {
+            const Pixel pixel = fixture.At(normal, x, y);
+            red_over_green += (pixel.r > pixel.g || pixel.b > pixel.g) ? 1 : 0;
+        }
+    }
+    CHECK(red_over_green == 0);
+
+    const auto selected = RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, true, 0.0f));
+    // 選んだものは実線が濃い（不透明度 1.0）。
+    CHECK(MaxGreen(fixture, selected, 18, 28, 25, 36) > normal_edge + 40);
+    // 面を不透明度 0.1 で塗る: 204 * 0.1 = 約 20。
+    const Pixel inside = fixture.At(selected, 32, 32);
+    CHECK(inside.g >= 12);
+    CHECK(inside.g <= 40);
+    CHECK(inside.g > inside.r);
+    CHECK(inside.a == 255);
+    // 箱の外は塗らない。
+    CHECK(fixture.At(selected, 4, 4) == Pixel{0, 0, 0, 255});
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the volume gizmo draws the blend distance range as a dashed outline, fainter than the shape")
+{
+    OverlayFixture fixture;
+    const auto without_blend =
+        RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, false, 0.0f));
+    const auto with_blend = RenderVolumeGizmo(fixture, MakeVolumeScene(RenderPipeline::VolumeShape::Box, false, 1.0f));
+    // 範囲は、各面を 1 m 外へ出した箱（手前の面の縁は、中心から約 28 画素 = x が 4 のあたり）。形状の外側に線が出る。
+    const uint32_t count_without = CountBright(fixture, without_blend, 0, 0, 16, 64, 0);
+    const uint32_t count_with = CountBright(fixture, with_blend, 0, 0, 16, 64, 0);
+    CHECK(count_without == 0);
+    CHECK(count_with > 0);
+    // 破線の不透明度 0.25 は、実線の 0.5 より薄い。
+    CHECK(MaxGreen(fixture, with_blend, 2, 20, 8, 44) < MaxGreen(fixture, with_blend, 18, 28, 25, 36));
+    // 破線なので、同じ長さの実線より少ない画素になる（途切れる）。左の縁の列（x
+    // の範囲）を縦に見て、線のある行が全部ではない。
+    uint32_t rows_with_line = 0;
+    for (uint32_t y = 16; y < 48; ++y)
+    {
+        uint32_t row = 0;
+        for (uint32_t x = 2; x < 8; ++x)
+        {
+            row = std::max<uint32_t>(row, fixture.At(with_blend, x, y).g);
+        }
+        rows_with_line += row > 0 ? 1 : 0;
+    }
+    CHECK(rows_with_line > 0);
+    CHECK(rows_with_line < 32);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the volume gizmo draws a sphere, and skips Global, disabled and no-camera cases")
+{
+    OverlayFixture fixture;
+    // 半径 1 の球の輪郭（中心から約 11 画素）。
+    auto scene = MakeVolumeScene(RenderPipeline::VolumeShape::Sphere, false, 0.0f);
+    const auto sphere = RenderVolumeGizmo(fixture, scene);
+    CHECK(MaxGreen(fixture, sphere, 18, 28, 25, 36) > 30);
+    CHECK(fixture.At(sphere, 26, 26).g == 0);
+    // 選ぶと、面を塗る。
+    scene.volumes[0].selected = true;
+    const auto selected = RenderVolumeGizmo(fixture, scene);
+    CHECK(fixture.At(selected, 26, 26).g >= 12);
+
+    // Global の Volume は、形が無いので描かない。
+    scene.volumes[0].mode = RenderPipeline::VolumeMode::Global;
+    CHECK(CountBright(fixture, RenderVolumeGizmo(fixture, scene), 0, 0, 64, 64, 0) == 0);
+    // 無効な Volume は描かない。
+    scene.volumes[0].mode = RenderPipeline::VolumeMode::Local;
+    scene.volumes[0].enabled = false;
+    CHECK(CountBright(fixture, RenderVolumeGizmo(fixture, scene), 0, 0, 64, 64, 0) == 0);
+    // カメラが無いときは描かない。
+    scene.volumes[0].enabled = true;
+    scene.camera.reset();
+    CHECK(CountBright(fixture, RenderVolumeGizmo(fixture, scene), 0, 0, 64, 64, 0) == 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the volume gizmo is drawn by the editor overlay only when the Gizmos Volume option is on")
+{
+    OverlayFixture fixture;
+    const auto scene = MakeVolumeScene(RenderPipeline::VolumeShape::Box, true, 0.0f);
+    // Gizmos の Volume の項目が無効なら、EditorOverlay は描かない。
+    const RenderPipeline::EditorOverlayOptions hidden{
+        .draw_grid = false, .draw_selection_outline = false, .draw_volumes = false};
+    const auto none = fixture.Frame([&](Rhi::CommandList&) {
+        fixture.overlay->RenderOverlay(scene, {}, *fixture.renderer, *fixture.target, *fixture.depth, hidden);
+    });
+    CHECK(CountBright(fixture, none, 0, 0, 64, 64, 0) == 0);
+    const RenderPipeline::EditorOverlayOptions shown{
+        .draw_grid = false, .draw_selection_outline = false, .draw_volumes = true};
+    const auto drawn = fixture.Frame([&](Rhi::CommandList&) {
+        fixture.overlay->RenderOverlay(scene, {}, *fixture.renderer, *fixture.target, *fixture.depth, shown);
+    });
+    CHECK(CountBright(fixture, drawn, 0, 0, 64, 64, 0) > 0);
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
 }

@@ -66,6 +66,7 @@ namespace SDEngine::EditorLink
             {
                 // 本文の値で、そのビューの設定を丸ごと置き換える。
                 this->camera.SetSpeed(message->camera_speed);
+                this->view_options.Apply(*message);
             }
             return true;
         }

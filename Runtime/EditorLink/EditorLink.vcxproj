@@ -57,6 +57,7 @@
     <ClCompile Include="SceneCameraController.cpp" />
     <ClCompile Include="SelectionBounds.cpp" />
     <ClCompile Include="ViewCameraService.cpp" />
+    <ClCompile Include="ViewOptions.cpp" />
     <ClCompile Include="ViewDropTarget.cpp" />
     <ClCompile Include="ViewHost.cpp" />
     <ClCompile Include="Sync\SyncReceiver.cpp" />
@@ -85,6 +86,7 @@
     <ClInclude Include="SceneCameraController.h" />
     <ClInclude Include="SelectionBounds.h" />
     <ClInclude Include="ViewCameraService.h" />
+    <ClInclude Include="ViewOptions.h" />
     <ClInclude Include="ViewDropTarget.h" />
     <ClInclude Include="ViewHost.h" />
     <ClInclude Include="Sync\SyncReceiver.h" />

@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "0f76e113f3083af0";
+    public const string ProtocolHash = "92e5004f3da4f582";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -212,6 +212,19 @@ public sealed record RejectedCommand
 
     [JsonPropertyName("code")]
     public RejectCode Code { get; init; } = RejectCode.Internal;
+}
+
+public sealed record ViewGizmos
+{
+
+    [JsonPropertyName("grid")]
+    public bool Grid { get; init; } = true;
+
+    [JsonPropertyName("icons")]
+    public bool Icons { get; init; } = true;
+
+    [JsonPropertyName("volume")]
+    public bool Volume { get; init; } = true;
 }
 
 public sealed record ViewSnap
@@ -1047,6 +1060,9 @@ public sealed record SetViewOptions
 
     [JsonPropertyName("snap")]
     public ViewSnap Snap { get; init; } = new();
+
+    [JsonPropertyName("gizmos")]
+    public ViewGizmos Gizmos { get; init; } = new();
 }
 
 public sealed record Shortcut

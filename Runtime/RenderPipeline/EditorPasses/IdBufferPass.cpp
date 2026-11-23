@@ -178,7 +178,7 @@ namespace SDEngine::RenderPipeline
     }
 
     bool IdBufferPass::Render(const RenderScene& scene, std::span<const GpuModel> models,
-                              SimpleMeshRenderer& mesh_renderer, uint32_t width, uint32_t height)
+                              SimpleMeshRenderer& mesh_renderer, uint32_t width, uint32_t height, bool draw_icons)
     {
         this->Collect();
         if (width == 0 || height == 0 || !this->EnsureTextures(width, height))
@@ -194,6 +194,10 @@ namespace SDEngine::RenderPipeline
         }
         static_cast<void>(mesh_renderer.RenderIds(scene, models, *this->id_texture, *this->depth_texture));
 
+        if (!draw_icons)
+        {
+            return true;
+        }
         // アイコンの四角。メッシュと同じ深度で競う。
         commands.SetDescriptorHeaps(this->heap);
         commands.SetPipeline(*this->root, *this->icon_pipeline, *this->id_texture, *this->depth_texture);
