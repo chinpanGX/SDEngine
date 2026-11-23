@@ -55,6 +55,8 @@ namespace SDEngine::RenderPipeline
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
+        // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
 
       private:
         DeferredRenderer(RenderHardwareInterface::DescriptorHeap& heap,

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "8ca1bf972bf4981c",
+  "schemaHash": "fd11ca48d5599098",
   "builtinAssets": {
     "assets": [
       {
@@ -424,6 +424,40 @@
         {
           "name": "Orthographic",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "DebugViewMode",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Albedo",
+          "value": 1
+        },
+        {
+          "name": "Normal",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "DrawMode",
+      "values": [
+        {
+          "name": "Shaded",
+          "value": 0
+        },
+        {
+          "name": "Wireframe",
+          "value": 1
+        },
+        {
+          "name": "ShadedWireframe",
+          "value": 2
         }
       ]
     },

@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderPipeline/RenderScene.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -26,6 +27,9 @@ namespace SDEngine::RenderPipeline
         // 深度とステンシル（Texture::CreateDepthStencil）。呼び出し側が持ち、描画のあとも Editor Overlay が使う。
         // DeferredRenderer が、最初に使うときに、シェーダから読む SRV（CreateDepthSrv）を作る。
         RenderHardwareInterface::Texture* depth = nullptr;
+        // 描画モードとデバッグ表示（FR-SV-08。DebugViewSettings の、このビューの値）。
+        DrawMode draw_mode = DrawMode::Shaded;
+        DebugViewMode debug_view_mode = DebugViewMode::None;
     };
 
     // RenderScene のカメラから、ビューを作る。

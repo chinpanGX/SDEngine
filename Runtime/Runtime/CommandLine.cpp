@@ -106,7 +106,8 @@ namespace SDEngine
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
-                     argument == "--measure-latency" || argument == "--asset-root")
+                     argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
+                     argument == "--debug-view")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -164,6 +165,46 @@ namespace SDEngine
                 else if (argument == "--pass-timings")
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--draw-mode")
+                {
+                    if (*value == "shaded")
+                    {
+                        options.draw_mode = RenderPipeline::DrawMode::Shaded;
+                    }
+                    else if (*value == "wireframe")
+                    {
+                        options.draw_mode = RenderPipeline::DrawMode::Wireframe;
+                    }
+                    else if (*value == "shaded-wireframe")
+                    {
+                        options.draw_mode = RenderPipeline::DrawMode::ShadedWireframe;
+                    }
+                    else
+                    {
+                        return std::unexpected(std::format(
+                            "--draw-mode の値が shaded、wireframe、shaded-wireframe のどれでもない: {}", *value));
+                    }
+                }
+                else if (argument == "--debug-view")
+                {
+                    if (*value == "none")
+                    {
+                        options.debug_view_mode = RenderPipeline::DebugViewMode::None;
+                    }
+                    else if (*value == "albedo")
+                    {
+                        options.debug_view_mode = RenderPipeline::DebugViewMode::Albedo;
+                    }
+                    else if (*value == "normal")
+                    {
+                        options.debug_view_mode = RenderPipeline::DebugViewMode::Normal;
+                    }
+                    else
+                    {
+                        return std::unexpected(
+                            std::format("--debug-view の値が none、albedo、normal のどれでもない: {}", *value));
+                    }
                 }
                 else if (argument == "--resolution")
                 {
@@ -241,6 +282,12 @@ namespace SDEngine
         if ((options.pass_timings_path || options.resolution) && !options.scene)
         {
             return std::unexpected("--pass-timings と --resolution は --scene と一緒に使う");
+        }
+        if ((options.draw_mode != RenderPipeline::DrawMode::Shaded ||
+             options.debug_view_mode != RenderPipeline::DebugViewMode::None) &&
+            !options.scene)
+        {
+            return std::unexpected("--draw-mode と --debug-view は --scene と一緒に使う");
         }
         if (options.scene_file && !options.scene)
         {

@@ -1,6 +1,40 @@
 {
-  "protocolHash": "6f3e62d02d2fc4da",
+  "protocolHash": "6d78ed1343a20bdf",
   "enums": [
+    {
+      "name": "DebugViewMode",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Albedo",
+          "value": 1
+        },
+        {
+          "name": "Normal",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "DrawMode",
+      "values": [
+        {
+          "name": "Shaded",
+          "value": 0
+        },
+        {
+          "name": "Wireframe",
+          "value": 1
+        },
+        {
+          "name": "ShadedWireframe",
+          "value": 2
+        }
+      ]
+    },
     {
       "name": "GizmoPivot",
       "values": [
@@ -1549,6 +1583,28 @@
     {
       "fields": [
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": {
+            "debugViewMode": "None",
+            "drawMode": "Shaded"
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "renderMode",
+          "struct": "RenderMode"
+        }
+      ],
+      "kind": "evt",
+      "type": "RenderModeChanged"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -1797,6 +1853,16 @@
           "meta": {},
           "name": "gizmos",
           "struct": "ViewGizmos"
+        },
+        {
+          "default": {
+            "debugViewMode": "None",
+            "drawMode": "Shaded"
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "renderMode",
+          "struct": "RenderMode"
         }
       ],
       "kind": "cmd",
@@ -2395,6 +2461,25 @@
         }
       ],
       "name": "RejectedCommand"
+    },
+    {
+      "fields": [
+        {
+          "default": "Shaded",
+          "enum": "DrawMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "drawMode"
+        },
+        {
+          "default": "None",
+          "enum": "DebugViewMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "debugViewMode"
+        }
+      ],
+      "name": "RenderMode"
     },
     {
       "fields": [

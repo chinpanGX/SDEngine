@@ -552,6 +552,8 @@ namespace
         SDEngine::TestSceneRequest request{.frame_count = frame_count};
         request.scene_file = options.scene_file;
         request.editor_overlay = options.editor_overlay;
+        request.draw_mode = options.draw_mode;
+        request.debug_view_mode = options.debug_view_mode;
         request.selection = options.overlay_selection;
         request.asset_roots = options.asset_roots;
         if (options.resolution)
@@ -1626,11 +1628,21 @@ namespace
                              .initial_state = SDEngine::RenderHardwareInterface::ResourceState::RenderTarget,
                              .final_state = SDEngine::RenderHardwareInterface::ResourceState::RenderTarget});
                         scene_graph.SetImportedTexture(output_handle, back_buffer);
-                        scene_view->deferred->Render(
-                            scene_graph, render_scene,
-                            SDEngine::RenderPipeline::MakeRenderView(render_scene, back_buffer.GetWidth(),
-                                                                     back_buffer.GetHeight(), scene_view->depth.get()),
-                            scene_view->library.GetGpuModels(), *scene_view->materials, output_handle);
+                        // 描画モードとデバッグ表示（FR-SV-08）。エディタにつないでいないときは、Shaded と None。
+                        SDEngine::RenderPipeline::RenderView render_view = SDEngine::RenderPipeline::MakeRenderView(
+                            render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), scene_view->depth.get());
+                        if (camera_service)
+                        {
+                            const SDEngine::RenderPipeline::DebugViewSettings& debug_view_settings =
+                                camera_service->GetDebugViewSettings();
+                            render_view.draw_mode =
+                                debug_view_settings.GetDrawMode(SDEngine::EditorLink::SCENE_VIEW_ID);
+                            render_view.debug_view_mode =
+                                debug_view_settings.GetDebugViewMode(SDEngine::EditorLink::SCENE_VIEW_ID);
+                        }
+                        scene_view->deferred->Render(scene_graph, render_scene, render_view,
+                                                     scene_view->library.GetGpuModels(), *scene_view->materials,
+                                                     output_handle);
                         scene_graph.Compile();
                         scene_view->graph_markers.ClearRecords();
                         if (const auto executed = scene_graph.Execute(*scene_view->graph_pool, commands,

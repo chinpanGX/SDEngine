@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -32,6 +33,7 @@
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/RenderView.h"
@@ -83,6 +85,10 @@ namespace SDEngine::Tests
     {
         FloatImage scene_color;
         FloatImage motion_vectors;
+        // デバッグ表示（DebugViewMode が None 以外）の描画先（R16G16B16A16_FLOAT）。それ以外は空。
+        FloatImage debug_view;
+        // 出力（Rgba8Unorm。0〜1 に直した値）。
+        FloatImage output;
     };
 
     // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
@@ -141,6 +147,14 @@ namespace SDEngine::Tests
                 Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::Rg16Float);
             REQUIRE(created_motion_readback.has_value());
             this->motion_readback = std::move(*created_motion_readback);
+            auto created_debug_readback =
+                Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::Rgba16Float);
+            REQUIRE(created_debug_readback.has_value());
+            this->debug_readback = std::move(*created_debug_readback);
+            auto created_output_readback =
+                Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::Rgba8Unorm);
+            REQUIRE(created_output_readback.has_value());
+            this->output_readback = std::move(*created_output_readback);
         }
 
         ~DeferredFixture()
@@ -156,7 +170,9 @@ namespace SDEngine::Tests
         static constexpr uint32_t SPHERE_MESH = 1;
 
         // scene を 1 フレーム描いて、Scene Color と Motion Vectors を読み戻す。
-        DeferredFrame Render(const RenderPipeline::RenderScene& scene)
+        DeferredFrame Render(const RenderPipeline::RenderScene& scene,
+                             RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded,
+                             RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None)
         {
             namespace Rhi = RenderHardwareInterface;
             REQUIRE(this->frames->BeginFrame().has_value());
@@ -181,14 +197,35 @@ namespace SDEngine::Tests
             this->graph.SetImportedTexture(output_handle, *this->output);
             const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
             const uint64_t allocations_before = GetThreadAllocationCount();
-            this->renderer->Render(
-                this->graph, scene, RenderPipeline::MakeRenderView(scene, this->width, this->height, this->depth.get()),
-                std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials, output_handle);
+            RenderPipeline::RenderView view =
+                RenderPipeline::MakeRenderView(scene, this->width, this->height, this->depth.get());
+            view.draw_mode = draw_mode;
+            view.debug_view_mode = debug_view_mode;
+            this->renderer->Render(this->graph, scene, view,
+                                   std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
+                                   output_handle);
             const RenderGraph::TextureHandle scene_color = this->renderer->GetSceneColor();
             const RenderGraph::TextureHandle motion = this->renderer->GetGBufferTargets().motion_vectors;
-            REQUIRE(scene_color.IsValid());
-            this->AddReadbackPass("Readback Scene Color", scene_color, *this->color_readback);
-            this->AddReadbackPass("Readback Motion Vectors", motion, *this->motion_readback);
+            const RenderGraph::TextureHandle debug_view_handle = this->renderer->GetDebugView();
+            const bool plain =
+                draw_mode == RenderPipeline::DrawMode::Shaded && debug_view_mode == RenderPipeline::DebugViewMode::None;
+            if (plain)
+            {
+                REQUIRE(scene_color.IsValid());
+            }
+            if (scene_color.IsValid())
+            {
+                this->AddReadbackPass("Readback Scene Color", scene_color, *this->color_readback);
+            }
+            if (motion.IsValid())
+            {
+                this->AddReadbackPass("Readback Motion Vectors", motion, *this->motion_readback);
+            }
+            if (debug_view_handle.IsValid())
+            {
+                this->AddReadbackPass("Readback Debug View", debug_view_handle, *this->debug_readback);
+            }
+            this->AddReadbackPass("Readback Output", output_handle, *this->output_readback);
             this->graph.Compile();
             this->register_allocations = GetThreadAllocationCount() - allocations_before;
             REQUIRE(this->timer->BeginFrame(commands).has_value());
@@ -199,9 +236,34 @@ namespace SDEngine::Tests
             REQUIRE(this->frames->WaitIdle().has_value());
 
             DeferredFrame frame;
-            frame.scene_color = this->ReadHalfImage(*this->color_readback, 4);
-            frame.motion_vectors = this->ReadHalfImage(*this->motion_readback, 2);
+            if (scene_color.IsValid())
+            {
+                frame.scene_color = this->ReadHalfImage(*this->color_readback, 4);
+            }
+            if (motion.IsValid())
+            {
+                frame.motion_vectors = this->ReadHalfImage(*this->motion_readback, 2);
+            }
+            if (debug_view_handle.IsValid())
+            {
+                frame.debug_view = this->ReadHalfImage(*this->debug_readback, 4);
+            }
+            frame.output = this->ReadByteImage(*this->output_readback);
+            this->last_pass_names.clear();
+            for (uint32_t index = 0; index < this->graph.GetPassCount(); ++index)
+            {
+                if (!this->graph.GetCompiledGraph().IsCulled(index))
+                {
+                    this->last_pass_names.push_back(this->graph.GetPass(index).name);
+                }
+            }
             return frame;
+        }
+
+        // 直近の Render で実行した（カリングされなかった）パスの名前（登録した順）。
+        [[nodiscard]] const std::vector<std::string>& GetExecutedPassNames() const noexcept
+        {
+            return this->last_pass_names;
         }
 
         // 描いたあとの Debug Layer のエラーと警告の数。
@@ -239,6 +301,24 @@ namespace SDEngine::Tests
                 [handle, target](RenderGraph::RenderGraphContext& context) {
                     context.GetCommandList().CopyTextureRegionToReadback(context.GetTexture(handle), 0, 0, *target);
                 });
+        }
+
+        [[nodiscard]] FloatImage ReadByteImage(const RenderHardwareInterface::ReadbackBuffer& readback) const
+        {
+            auto bytes = readback.Read();
+            REQUIRE(bytes.has_value());
+            FloatImage image;
+            image.width = this->width;
+            image.height = this->height;
+            image.channels = 4;
+            const size_t count = static_cast<size_t>(this->width) * this->height * 4;
+            REQUIRE(bytes->size() == count);
+            image.values.resize(count);
+            for (size_t index = 0; index < count; ++index)
+            {
+                image.values[index] = static_cast<float>((*bytes)[index]) / 255.0f;
+            }
+            return image;
         }
 
         [[nodiscard]] FloatImage ReadHalfImage(const RenderHardwareInterface::ReadbackBuffer& readback,
@@ -280,6 +360,9 @@ namespace SDEngine::Tests
         RenderHardwareInterface::GpuMarkers markers;
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> color_readback;
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> motion_readback;
+        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> debug_readback;
+        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> output_readback;
+        std::vector<std::string> last_pass_names;
         std::optional<RenderPipeline::GpuModel> builtin_model;
         RenderGraph::RenderGraph graph;
     };

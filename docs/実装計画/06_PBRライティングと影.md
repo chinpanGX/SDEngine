@@ -13,7 +13,7 @@ GBuffer、Lit、クラスタードライト、影。
 | 固定露出と暫定トーンマップ | FR-RND-02 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-02.md) test_furnace の候補画像の作り直しと 40_検証 §3.9 への記録が未了（人の判断待ち）。ほかの検証は PASS。 | 実装済み・未検証 |
 | クラスタードライトと透明パス | FR-RND-03 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-03.md) | 未着手 |
 | 影（CSM・シャドウアトラス） | FR-RND-04 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-04.md) | 未着手 |
-| 描画モード切替とデバッグ表示 | FR-SV-08 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](06_PBRライティングと影/FR-SV-08.md) | 未着手 |
+| 描画モード切替とデバッグ表示 | FR-SV-08 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](06_PBRライティングと影/FR-SV-08.md) FR-SV-08 の受け入れ条件は Debug で PASS（test_debug_view_* の画像 5 件、DebugViewTests、xUnit）。L2 の test_furnace など 5 件は FR-RND-02 以前の基準画像のため FAIL | 検証済み |
 | Material（Lit）の Inspector | FR-INS-08 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-08.md) | 未着手 |
 | アセットの新規作成 | FR-PRJ-04 | [26_Project](../仕様書/エディタ/26_Project.md) | Material の作成と編集を確かめるため、Material（Lit）の Inspector（FR-INS-08）のあとに置く。[作業の計画](06_PBRライティングと影/FR-PRJ-04.md) | 未着手 |
 | Render Pipeline Asset の Inspector | FR-INS-09 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-09.md) | 未着手 |

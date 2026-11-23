@@ -32,6 +32,13 @@ namespace SDEngine::RenderHardwareInterface
         TestEqualReference,
     };
 
+    // 三角形の塗り方。Wireframe は三角形の辺だけを描く（FR-SV-08 の Wireframe 表示）。
+    enum class FillMode : uint32_t
+    {
+        Solid,
+        Wireframe,
+    };
+
     struct GraphicsPipelineOptions
     {
         // 値があるときは、その形式の深度で Reverse-Z の深度テストをする（比較は depth_compare、書き込みは depth_write。
@@ -46,6 +53,7 @@ namespace SDEngine::RenderHardwareInterface
         bool depth_write = true;
         // true なら、出力をアルファでブレンドする（色は src * a + dst * (1 - a)。描く先のアルファは変えない）。
         bool alpha_blend = false;
+        FillMode fill_mode = FillMode::Solid;
     };
 
     class GraphicsPipelineState

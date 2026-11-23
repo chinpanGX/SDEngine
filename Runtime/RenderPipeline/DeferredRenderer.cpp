@@ -23,7 +23,9 @@
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
 #include "RenderPipeline/Passes/DepthPrepass.h"
 #include "RenderPipeline/Passes/GBufferPass.h"
+#include "RenderPipeline/Passes/DebugViewPass.h"
 #include "RenderPipeline/Passes/TonemapPass.h"
+#include "RenderPipeline/Passes/WireframePass.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -89,7 +91,12 @@ namespace SDEngine::RenderPipeline
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
         const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
-        if (!prepass || !gbuffer || !lighting || !tonemap)
+        const auto debug_view = CompilePair(compiler, *directory, "DebugView.hlsl");
+        const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
+        const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
+        const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
+        if (!prepass || !gbuffer || !lighting || !tonemap || !debug_view || !debug_present || !background_fill ||
+            !wireframe)
         {
             return std::unexpected(E_FAIL);
         }
@@ -153,6 +160,47 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(tonemap_pso.error());
         }
         data.tonemap = std::move(*tonemap_pso);
+
+        // デバッグ表示と Wireframe（FR-SV-08）。
+        auto debug_view_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, debug_view->vertex, debug_view->pixel,
+                                                      DEBUG_VIEW_FORMAT, fullscreen_options),
+                   "デバッグ表示の PSO を作れない");
+        if (!debug_view_pso)
+        {
+            return std::unexpected(debug_view_pso.error());
+        }
+        data.debug_view_pso = std::move(*debug_view_pso);
+        auto debug_present_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, debug_present->vertex, debug_present->pixel,
+                                                      output_format, fullscreen_options),
+                   "デバッグ表示の出力の PSO を作れない");
+        if (!debug_present_pso)
+        {
+            return std::unexpected(debug_present_pso.error());
+        }
+        data.debug_present = std::move(*debug_present_pso);
+        auto background_fill_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, background_fill->vertex,
+                                                      background_fill->pixel, output_format, fullscreen_options),
+                   "背景の塗りつぶしの PSO を作れない");
+        if (!background_fill_pso)
+        {
+            return std::unexpected(background_fill_pso.error());
+        }
+        data.background_fill = std::move(*background_fill_pso);
+        Rhi::GraphicsPipelineOptions wireframe_options;
+        wireframe_options.double_sided = true;
+        wireframe_options.fill_mode = Rhi::FillMode::Wireframe;
+        auto wireframe_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, wireframe->vertex, wireframe->pixel,
+                                                      output_format, wireframe_options),
+                   "Wireframe の PSO を作れない");
+        if (!wireframe_pso)
+        {
+            return std::unexpected(wireframe_pso.error());
+        }
+        data.wireframe = std::move(*wireframe_pso);
 
         const auto ring_srv = Report(frames.GetUploadRing().GetOrCreateSrv(heap), "リングの SRV を作れない");
         if (!ring_srv)
@@ -303,6 +351,7 @@ namespace SDEngine::RenderPipeline
 
         DeferredPassData& d = this->data;
         d.scene_color = {};
+        d.debug_view = {};
         d.targets = {};
         d.width = view.width;
         d.height = view.height;
@@ -327,9 +376,27 @@ namespace SDEngine::RenderPipeline
         {
             return;
         }
+        if (view.draw_mode == DrawMode::Wireframe)
+        {
+            // 辺だけ。GBuffer 以降の Shaded のパスは登録しない（Scene View のクリア色の上に黒の線）。
+            AddWireframePass(graph, output, true, d);
+            return;
+        }
         AddGBufferPass(graph, depth, d);
-        AddDeferredLightingPass(graph, d);
-        AddTonemapPass(graph, output, d);
+        if (view.debug_view_mode != DebugViewMode::None)
+        {
+            // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない。
+            AddDebugViewPass(graph, output, view.debug_view_mode, d);
+        }
+        else
+        {
+            AddDeferredLightingPass(graph, d);
+            AddTonemapPass(graph, output, d);
+        }
+        if (view.draw_mode == DrawMode::ShadedWireframe)
+        {
+            AddWireframePass(graph, output, false, d);
+        }
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept
@@ -340,5 +407,10 @@ namespace SDEngine::RenderPipeline
     const GBufferTargets& DeferredRenderer::GetGBufferTargets() const noexcept
     {
         return this->data.targets;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetDebugView() const noexcept
+    {
+        return this->data.debug_view;
     }
 }

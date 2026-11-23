@@ -10,7 +10,23 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "6f3e62d02d2fc4da";
+    public const string ProtocolHash = "6d78ed1343a20bdf";
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
+public enum DebugViewMode
+{
+    None = 0,
+    Albedo = 1,
+    Normal = 2,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<DrawMode>))]
+public enum DrawMode
+{
+    Shaded = 0,
+    Wireframe = 1,
+    ShadedWireframe = 2,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -212,6 +228,16 @@ public sealed record RejectedCommand
 
     [JsonPropertyName("code")]
     public RejectCode Code { get; init; } = RejectCode.Internal;
+}
+
+public sealed record RenderMode
+{
+
+    [JsonPropertyName("drawMode")]
+    public DrawMode DrawMode { get; init; } = DrawMode.Shaded;
+
+    [JsonPropertyName("debugViewMode")]
+    public DebugViewMode DebugViewMode { get; init; } = DebugViewMode.None;
 }
 
 public sealed record ViewGizmos
@@ -951,6 +977,18 @@ public sealed record RenderGraphSnapshot
     public JsonNode? Accesses { get; init; }
 }
 
+public sealed record RenderModeChanged
+{
+    public const string MessageType = "RenderModeChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+
+    [JsonPropertyName("renderMode")]
+    public RenderMode RenderMode { get; init; } = new();
+}
+
 public sealed record Reparent
 {
     public const string MessageType = "Reparent";
@@ -1093,6 +1131,9 @@ public sealed record SetViewOptions
 
     [JsonPropertyName("gizmos")]
     public ViewGizmos Gizmos { get; init; } = new();
+
+    [JsonPropertyName("renderMode")]
+    public RenderMode RenderMode { get; init; } = new();
 }
 
 public sealed record Shortcut
