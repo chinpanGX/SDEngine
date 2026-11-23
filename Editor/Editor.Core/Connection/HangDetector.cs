@@ -78,10 +78,7 @@ public sealed class HangDetector : IDisposable
     {
         get
         {
-            lock (_gate)
-            {
-                return Evaluate();
-            }
+            return Evaluate();
         }
     }
 
@@ -170,10 +167,10 @@ public sealed class HangDetector : IDisposable
 
     private void Raise()
     {
-        HangState state;
+        // _process() と IsDebuggerAttached は _gate の外で呼ぶ（manager の _gate とのロック順の逆転を避ける）。
+        var state = Evaluate();
         lock (_gate)
         {
-            state = Evaluate();
             if (state == _reported)
             {
                 return;
@@ -183,12 +180,17 @@ public sealed class HangDetector : IDisposable
         StateChanged?.Invoke(state);
     }
 
-    // 呼ぶときは _gate を持っている。
+    // _gate は時刻の判定だけで持ち、外部の呼び出し（_process、デバッガの判別）はロックの外で行う。
     private HangState Evaluate()
     {
-        var now = _time.GetUtcNow();
-        var notResponding = now >= Later(_lastHeartbeat + _options.NotRespondingAfter, _busyUntil);
-        var stalled = now >= Later(_lastProgress + _options.MainLoopStalledAfter, _busyUntil);
+        bool notResponding;
+        bool stalled;
+        lock (_gate)
+        {
+            var now = _time.GetUtcNow();
+            notResponding = now >= Later(_lastHeartbeat + _options.NotRespondingAfter, _busyUntil);
+            stalled = now >= Later(_lastProgress + _options.MainLoopStalledAfter, _busyUntil);
+        }
         if (!notResponding && !stalled)
         {
             return HangState.Responsive;

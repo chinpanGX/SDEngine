@@ -98,8 +98,7 @@ namespace SDEngine::EditorLink
                 }
                 else
                 {
-                    ChildWindowEvents child_events{
-                        .on_focus = events.on_focus, .on_shortcut = events.on_shortcut, .on_input = events.on_input};
+                    ChildWindowEvents child_events{.on_focus = events.on_focus, .on_input = events.on_input};
                     if (IsTestInputHookEnabled())
                     {
                         const auto modifiers = std::make_shared<TestModifierState>();

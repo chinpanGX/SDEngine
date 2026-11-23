@@ -132,6 +132,12 @@ internal static class NativeWindows
         PostMessage(handle, 0x0100, new IntPtr(virtualKey), IntPtr.Zero);
     }
 
+    /// <summary>窓へ WM_KEYUP を直接送る（実際のキーボードは使わない）。</summary>
+    public static void PostKeyUp(IntPtr handle, int virtualKey)
+    {
+        PostMessage(handle, 0x0101, new IntPtr(virtualKey), IntPtr.Zero);
+    }
+
     /// <summary>
     /// 別プロセスの窓へ、WM_COPYDATA で文字列を送る（ランタイムのテスト用の入口。<c>SDENGINE_TEST_INPUT_HOOK</c> を付けて起動したときだけ受ける）。
     /// 受け手が処理し終えるまで待つ。受け取られれば true。

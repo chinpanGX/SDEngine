@@ -392,7 +392,7 @@ TEST_CASE("a depth PickAt is queued apart from an entity PickAt, and only the ne
     CHECK(fixture.sent.empty());
 }
 
-TEST_CASE("CompleteDepth answers PickAtResult with the position on the surface, and Cancel answers a miss")
+TEST_CASE("CompleteDepth answers PickAtResult with the position on the surface, and Cancel answers a failure")
 {
     Fixture fixture;
     const Camera camera = Camera::LookAt({0, 5, -10}, {0, 0, 0}, {0, 1, 0});
@@ -416,12 +416,13 @@ TEST_CASE("CompleteDepth answers PickAtResult with the position on the surface, 
     CHECK(Distance({result->position.x, result->position.y, result->position.z}, surface) < 0.05f);
     CHECK(fixture.picking.GetInFlightCount() == 0);
 
-    // 読み戻せなかった depth の頼みは、当たらなかったとして答える。
+    // 読み戻せなかった depth の頼みは、「何も無い所」とは別に、失敗（ok = false と error）として答える。
     fixture.SendPickAt(1, 1, 52, PickMode::Depth);
     fixture.picking.Cancel(fixture.picking.TakePending()->id);
     REQUIRE(fixture.sent.size() == 2);
     CHECK(fixture.sent[1].corr == 52);
-    CHECK_FALSE(ReadMessage<PickAtResult>(fixture.sent[1])->hit);
+    CHECK(fixture.sent[1].ok == false);
+    CHECK(fixture.sent[1].error.has_value());
 }
 
 TEST_CASE("ResolveDepthPick returns the point on the ray at the pivot distance where nothing was drawn")

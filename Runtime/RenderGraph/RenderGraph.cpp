@@ -88,6 +88,8 @@ namespace SDEngine::RenderGraph
         Detail::CullPasses(pass_span, resource_span, this->compiled);
         Detail::ComputeLifetimes(pass_span, resource_span, this->compiled);
         Detail::PlanBarriers(pass_span, resource_span, this->compiled);
+        this->compiled.barrier_mode = this->barrier_mode;
+        this->compiled.emitted_barrier_count = Detail::CountEmittedBarriers(this->compiled, this->barrier_mode);
         this->compiled.transient_descs.clear();
         this->compiled.transient_index_of_resource.clear();
         this->compiled.transient_lifetimes.clear();
@@ -109,10 +111,17 @@ namespace SDEngine::RenderGraph
         return this->compiled;
     }
 
+    void RenderGraph::SetBarrierMode(RenderHardwareInterface::BarrierMode mode) noexcept
+    {
+        this->barrier_mode = mode;
+    }
+
     RenderGraphSnapshot RenderGraph::CaptureSnapshot() const
     {
         Check(this->is_compiled, "Compile の前に CaptureSnapshot を呼んだ");
         RenderGraphSnapshot snapshot;
+        snapshot.barrier_mode = this->compiled.barrier_mode;
+        snapshot.barrier_count = this->compiled.emitted_barrier_count;
         snapshot.passes.reserve(this->pass_count);
         snapshot.resources.reserve(this->resource_count);
 
@@ -278,6 +287,7 @@ namespace SDEngine::RenderGraph
             this->resolved_srv_indices.push_back(pool.GetSrvIndex(transient_index));
         }
 
+        const uint32_t barriers_before = commands.GetEmittedBarrierCount();
         RenderGraphContext context(commands, *this);
         for (uint32_t position = 0; position < this->compiled.pass_order.size(); ++position)
         {
@@ -291,6 +301,8 @@ namespace SDEngine::RenderGraph
             markers.End(commands);
         }
         this->EmitBarriers(commands, this->compiled.final_barrier_range);
+        // Compile の見積もりを、CommandList が実際に出した本数（エイリアスと従来の遷移を含む）で置き換える。
+        this->compiled.emitted_barrier_count = commands.GetEmittedBarrierCount() - barriers_before;
         return {};
     }
 
