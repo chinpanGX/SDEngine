@@ -277,9 +277,15 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>アセット参照の欄から開く。アセットの選択を替える（エンティティの選択は外れ、Project で選んだときと同じ Inspector が出る）。</summary>
+    private void OpenAsset(string path)
+    {
+        _assetSelection?.Select(path);
+    }
+
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
-        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets);
+        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset);
         return
         [
             .. entity.Components

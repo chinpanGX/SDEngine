@@ -38,16 +38,22 @@ public sealed class MaterialDocument : ISavableAsset
     private YamlNode _body;
     private long _revision;
     private long _savedRevision;
+    // 保存した（または読んだ）ときの内容。Undo などで保存した内容へ戻ったとき、未保存の印を消すために比べる。
+    private string? _savedText;
 
     internal MaterialDocument(YamlNode body, string? path, long fileId = MainFileId)
     {
         _body = body;
         Path = path;
         FileId = fileId;
+        _savedText = MaterialSerializer.Write(this);
     }
 
     /// <summary>ファイルのパス。まだ無いときは null。</summary>
     public string? Path { get; }
+
+    /// <summary>横の <c>.meta</c> の GUID（32 桁の 16 進）。<c>.meta</c> が無い、または読めないときは null（ランタイムへ送れない）。</summary>
+    public string? Guid { get; internal set; }
 
     public long FileId { get; }
 
@@ -98,6 +104,7 @@ public sealed class MaterialDocument : ISavableAsset
             document.SetColor(key, value);
         }
         document._savedRevision = document._revision;
+        document._savedText = MaterialSerializer.Write(document);
         return document;
     }
 
@@ -242,6 +249,7 @@ public sealed class MaterialDocument : ISavableAsset
     {
         var wasDirty = IsDirty;
         _savedRevision = _revision;
+        _savedText = MaterialSerializer.Write(this);
         if (wasDirty)
         {
             DirtyChanged?.Invoke(this, EventArgs.Empty);
@@ -252,6 +260,11 @@ public sealed class MaterialDocument : ISavableAsset
     {
         var wasDirty = IsDirty;
         _revision++;
+        // 保存した内容へ戻ったときは、未保存でなくなる（Undo で戻した、同じ値を入れ直した）。
+        if (IsDirty && _savedText is not null && MaterialSerializer.Write(this) == _savedText)
+        {
+            _savedRevision = _revision;
+        }
         Changed?.Invoke(this, EventArgs.Empty);
         if (wasDirty != IsDirty)
         {

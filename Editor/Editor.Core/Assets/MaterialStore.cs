@@ -32,10 +32,29 @@ public sealed class MaterialStore(string projectRoot, DirtyAssetTracker? tracker
         var full = Path.IsPathRooted(path) ? path : Path.Combine(ProjectRoot, key);
         // 保存先は、読んだファイルの場所（相対パスで開いても、絶対パスで書く）。
         var located = MaterialSerializer.Load(Path.GetFullPath(full));
+        located.Guid = ReadGuid(located.Path!);
         located.Saved += (_, _) => FileWritten?.Invoke(located.Path!);
         _documents[key] = located;
         tracker?.Register(located);
+        Opened?.Invoke(located);
         return located;
+    }
+
+    /// <summary>Material を新しく開いたとき（<see cref="Open"/> が読み込んだとき。すでに開いていたときは出ない）。</summary>
+    public event Action<MaterialDocument>? Opened;
+
+    /// <summary>横の <c>.meta</c>（<c>&lt;ファイル&gt;.meta</c>）の GUID。<c>Assets/</c> の外のファイルも読む。無い、読めないときは null。</summary>
+    public static string? ReadGuid(string materialPath)
+    {
+        var metaPath = materialPath + MetaFile.MetaExtension;
+        try
+        {
+            return File.Exists(metaPath) ? MetaFile.Read(File.ReadAllText(metaPath)).Guid.ToString() : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or MetaFileException)
+        {
+            return null;
+        }
     }
 
     private static string Normalize(string path)

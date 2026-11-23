@@ -58,7 +58,7 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
     private static readonly HashSet<string> DocumentCommands =
     [
         CreateEntity.MessageType, DestroyEntity.MessageType, Reparent.MessageType, AddComponent.MessageType,
-        RemoveComponent.MessageType, SetFields.MessageType, Batch.MessageType,
+        RemoveComponent.MessageType, SetFields.MessageType, Batch.MessageType, DocPatch.MessageType, DocSet.MessageType,
     ];
 
     private readonly IRuntimeChannel _inner;

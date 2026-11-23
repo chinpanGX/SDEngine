@@ -1399,6 +1399,63 @@ namespace
         // 参照を引けない）は作らない。RenderExtractSystem
         // は毎フレーム動くので、メッシュとカメラが取り出されたフレームだけ描く。
         std::optional<SceneView> scene_view;
+        // Material の編集（DocPatch / DocSet。FR-INS-08）。MaterialCache は描画ループの中で遅れて作るので、まだ無い間の
+        // 編集は、順番を保ったまま溜めて、作った直後に流す。
+        struct PendingMaterialEdit
+        {
+            SDEngine::Asset::AssetGuid guid;
+            std::string path;
+            nlohmann::json value;
+            std::string yaml;
+            bool is_set = false;
+        };
+        std::vector<PendingMaterialEdit> pending_material_edits;
+        const auto apply_material_edit = [&scene_view](const PendingMaterialEdit& edit) {
+            if (edit.is_set)
+            {
+                return scene_view->materials->SetDocument(edit.guid, edit.yaml);
+            }
+            return scene_view->materials->PatchDocument(edit.guid, edit.path, edit.value);
+        };
+        const auto queue_material_edit = [&scene_view, &pending_material_edits,
+                                          &apply_material_edit](PendingMaterialEdit edit) {
+            if (scene_view && scene_view->materials)
+            {
+                return apply_material_edit(edit);
+            }
+            pending_material_edits.push_back(std::move(edit));
+            return true;
+        };
+        sync_receiver.SetDocumentEditHandlers(
+            [&queue_material_edit](const SDEngine::EditorLink::DocPatch& patch) {
+                const auto guid = SDEngine::Asset::AssetGuid::Parse(patch.guid);
+                if (!guid)
+                {
+                    return false;
+                }
+                return queue_material_edit(PendingMaterialEdit{*guid, patch.path, patch.value, {}, false});
+            },
+            [&queue_material_edit](const SDEngine::EditorLink::DocSet& set) {
+                if (set.kind != "Material")
+                {
+                    return false;
+                }
+                const auto guid = SDEngine::Asset::AssetGuid::Parse(set.guid);
+                if (!guid)
+                {
+                    return false;
+                }
+                return queue_material_edit(PendingMaterialEdit{*guid, {}, {}, set.body, true});
+            });
+        struct DocumentEditHandlerReset
+        {
+            SDEngine::EditorLink::SyncReceiver& receiver;
+
+            ~DocumentEditHandlerReset()
+            {
+                this->receiver.SetDocumentEditHandlers({}, {});
+            }
+        } document_edit_handler_reset{sync_receiver};
         struct ExtractContextReset
         {
             ~ExtractContextReset()
@@ -1603,6 +1660,11 @@ namespace
                         }
                         scene_view->deferred = std::move(*deferred);
                         scene_view->materials = std::move(*materials);
+                        for (const PendingMaterialEdit& edit : pending_material_edits)
+                        {
+                            static_cast<void>(apply_material_edit(edit));
+                        }
+                        pending_material_edits.clear();
                         scene_view->graph_pool = std::move(*graph_pool);
                         auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(**device, **heap, **frames,
                                                                                              back_buffer.GetFormat());

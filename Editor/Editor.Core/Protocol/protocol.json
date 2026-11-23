@@ -1,5 +1,5 @@
 {
-  "protocolHash": "6d78ed1343a20bdf",
+  "protocolHash": "0e16d0731e260e64",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -702,6 +702,54 @@
       ],
       "kind": "evt",
       "type": "DigestResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DocPatch"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "body"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DocSet"
     },
     {
       "fields": [

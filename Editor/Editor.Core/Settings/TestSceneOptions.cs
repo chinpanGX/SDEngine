@@ -79,7 +79,7 @@ public sealed class TestSceneOptions
         var names = select is null
             ? []
             : select.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new TestSceneOptions(scene, names, selectAsset?.Replace((char)92, (char)47));
+        return new TestSceneOptions(scene, names, selectAsset?.Replace('\\', '/'));
     }
 
     /// <summary>

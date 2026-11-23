@@ -874,6 +874,30 @@ namespace SDEngine::EditorLink
         std::string yaml;
     };
 
+    // ドキュメント（Material）の値 1 つの変更（21_通信と同期。epoch と seq を持つドキュメントの命令）。
+    // path は .mat の中の経路（"m_SavedProperties.m_Floats._Metallic"、"m_SavedProperties.m_Colors._BaseColor"、
+    // "m_SavedProperties.m_TexEnvs._BaseMap"）。value は、Floats が数、Colors が [r, g, b, a]、TexEnvs が
+    // {"guid": 32 桁の 16 進, "fileID": 数}。保存していない編集を、ファイルを書く前に描画へ見せる。
+    struct DocPatch
+    {
+        static constexpr std::string_view TYPE_NAME = "DocPatch";
+
+        std::string guid;
+        std::string path;
+        nlohmann::json value;
+    };
+
+    // ドキュメント（Material）の全体の置き換え（ドキュメントの命令）。body はファイルと同じ YAML。
+    // 複数の値が一度に変わる Undo、Redo、シェーダの切り替えで使う。kind は "Material"。
+    struct DocSet
+    {
+        static constexpr std::string_view TYPE_NAME = "DocSet";
+
+        std::string guid;
+        std::string kind;
+        std::string body;
+    };
+
     // シーンのファイルと同じ YAML の文字列（D-ENG-59 (E)）を、ドキュメントの切れ目で分けた一片。index の順に
     // つなぐと、シーンの YAML の全体になる（親が子より先）。暫定値（案）256 KiB 程度で分ける。
     struct SyncChunk

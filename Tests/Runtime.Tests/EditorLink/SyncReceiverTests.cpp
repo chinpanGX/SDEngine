@@ -347,3 +347,49 @@ TEST_CASE("the applied-command observer gets the seq and the frame of each appli
     CHECK(seen[1].frame == 42);
     CHECK(seen[1].type == "SetFields");
 }
+
+// FR-INS-08: Material の編集（DocPatch / DocSet）
+TEST_CASE("DocPatch and DocSet reach the document edit handlers and are acked")
+{
+    Fixture fixture;
+    std::vector<std::string> seen;
+    fixture.receiver.SetDocumentEditHandlers(
+        [&seen](const DocPatch& patch) {
+            seen.push_back("patch:" + patch.path + ":" + patch.value.dump());
+            return true;
+        },
+        [&seen](const DocSet& set) {
+            seen.push_back("set:" + set.kind + ":" + set.body);
+            return true;
+        });
+    fixture.Send(Command("DocPatch",
+                         {{"guid", MISSING}, {"path", "m_SavedProperties.m_Floats._Metallic"}, {"value", 0.5}}, 1, 1));
+    fixture.Send(Command("DocSet", {{"guid", MISSING}, {"kind", "Material"}, {"body", "yaml"}}, 1, 2));
+    fixture.receiver.ApplyFrame(3);
+
+    REQUIRE(seen.size() == 2);
+    CHECK(seen[0] == "patch:m_SavedProperties.m_Floats._Metallic:0.5");
+    CHECK(seen[1] == "set:Material:yaml");
+    const auto acks = Take<Ack>(fixture.receiver);
+    REQUIRE(acks.size() == 1);
+    CHECK(acks[0].applied == 2);
+    CHECK(acks[0].rejected.empty());
+}
+
+TEST_CASE("DocPatch is rejected with BadValue when no handler is set or the handler fails")
+{
+    Fixture fixture;
+    fixture.Send(Command("DocPatch", {{"guid", MISSING}, {"path", "p"}, {"value", 1}}, 1, 1));
+    fixture.receiver.SetDocumentEditHandlers([](const DocPatch&) { return false; },
+                                             [](const DocSet&) { return false; });
+    fixture.Send(Command("DocSet", {{"guid", MISSING}, {"kind", "Material"}, {"body", ""}}, 1, 2));
+    fixture.receiver.ApplyFrame(1);
+
+    const auto acks = Take<Ack>(fixture.receiver);
+    REQUIRE(acks.size() == 1);
+    REQUIRE(acks[0].rejected.size() == 2);
+    CHECK(acks[0].rejected[0].seq == 1);
+    CHECK(acks[0].rejected[0].code == RejectCode::BadValue);
+    CHECK(acks[0].rejected[1].seq == 2);
+    CHECK(acks[0].rejected[1].code == RejectCode::BadValue);
+}

@@ -21,7 +21,8 @@ namespace SDEngine::EditorLink
         bool IsSyncCommand(std::string_view type)
         {
             return type == SyncBegin::TYPE_NAME || type == SyncDoc::TYPE_NAME || type == SyncChunk::TYPE_NAME ||
-                   type == SyncEnd::TYPE_NAME || type == DigestCheck::TYPE_NAME;
+                   type == SyncEnd::TYPE_NAME || type == DigestCheck::TYPE_NAME || type == DocPatch::TYPE_NAME ||
+                   type == DocSet::TYPE_NAME;
         }
 
         SyncDocumentKind MakeVolumeProfileKind()
@@ -272,9 +273,25 @@ namespace SDEngine::EditorLink
             return;
         }
 
-        const auto result = this->applier.Apply(this->holder.Get(), envelope);
         this->last_seq = static_cast<int32_t>(seq);
         this->ack_pending = true;
+        if (envelope.type == DocPatch::TYPE_NAME || envelope.type == DocSet::TYPE_NAME)
+        {
+            // ドキュメントの値の変更は、シーンではなく描画側のドキュメント（Material）へ渡す。
+            if (this->ApplyDocumentEdit(envelope))
+            {
+                if (this->applied_observer)
+                {
+                    this->applied_observer(this->last_seq, this->current_frame, envelope.type);
+                }
+            }
+            else
+            {
+                this->rejected.push_back({.seq = this->last_seq, .code = RejectCode::BadValue});
+            }
+            return;
+        }
+        const auto result = this->applier.Apply(this->holder.Get(), envelope);
         if (!result)
         {
             this->rejected.push_back({.seq = this->last_seq, .code = ToRejectCode(result.error())});
@@ -283,6 +300,31 @@ namespace SDEngine::EditorLink
         {
             this->applied_observer(this->last_seq, this->current_frame, envelope.type);
         }
+    }
+
+    bool SyncReceiver::ApplyDocumentEdit(const Envelope& envelope)
+    {
+        if (envelope.type == DocPatch::TYPE_NAME)
+        {
+            const auto message = ReadMessage<DocPatch>(envelope);
+            if (!message || !this->patch_handler)
+            {
+                return false;
+            }
+            return this->patch_handler(*message);
+        }
+        const auto message = ReadMessage<DocSet>(envelope);
+        if (!message || !this->set_handler)
+        {
+            return false;
+        }
+        return this->set_handler(*message);
+    }
+
+    void SyncReceiver::SetDocumentEditHandlers(DocPatchHandler on_patch, DocSetHandler on_set)
+    {
+        this->patch_handler = std::move(on_patch);
+        this->set_handler = std::move(on_set);
     }
 
     void SyncReceiver::HandleSyncBegin(const Envelope& envelope)
