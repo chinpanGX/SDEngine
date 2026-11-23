@@ -181,7 +181,13 @@ float4 VSFill(uint id : SV_VertexID) : SV_Position
         static const float2 UV[4] = {float2(-1, -1), float2(1, -1), float2(1, 1), float2(-1, 1)};
         const uint axis = face / 2;
         const float sign_value = (face % 2) ? 1.0 : -1.0;
-        const float2 uv = UV[corner];
+        float2 uv = UV[corner];
+        // 同じ並びで両側の面を描くと巻き順が同じになり、片方が内向きになる。+側は u と v を入れ替えて逆にし、6 面とも
+        // 外向きにする。
+        if (sign_value > 0.0)
+        {
+            uv = uv.yx;
+        }
         // 軸を (axis, b, c) の巡回の並びにして、外側から見て同じ向きの面にする。
         float3 p;
         p[axis] = sign_value;

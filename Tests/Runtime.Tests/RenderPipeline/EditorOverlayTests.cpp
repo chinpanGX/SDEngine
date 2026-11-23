@@ -633,6 +633,75 @@ TEST_CASE("the volume gizmo draws a box outline, brighter and filled when select
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 
+TEST_CASE("the selected volume fill is drawn once on the outward facing sides of a box and a sphere")
+{
+    OverlayFixture fixture;
+    // 外から見る: 手前の面と奥の面が、どちらも塗られず、手前の面が 1 回だけ塗られる（不透明度 0.1 で 1 回は約 20、
+    // 2 回重なると約 38）。
+    for (const auto shape : {RenderPipeline::VolumeShape::Box, RenderPipeline::VolumeShape::Sphere})
+    {
+        const auto outside = RenderVolumeGizmo(fixture, MakeVolumeScene(shape, true, 0.0f));
+        // 球の中心の列と行には、軸の平面の円の線が通るので、外した点を見る。
+        const Pixel inside = fixture.At(outside, 26, 26);
+        CHECK(inside.g >= 14);
+        CHECK(inside.g <= 28);
+    }
+    // 外から見て斜めの向き（上から見下ろす）でも、1 回だけ塗る。
+    {
+        auto scene = MakeVolumeScene(RenderPipeline::VolumeShape::Box, true, 0.0f);
+        RenderPipeline::Camera camera = RenderPipeline::Camera::LookAt({3, 4, -6}, {0, 0, 0}, {0, 1, 0});
+        camera.fov_y = 1.0471975511965976f;
+        scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+        const auto tilted = RenderVolumeGizmo(fixture, scene);
+        const Pixel center = fixture.At(tilted, 32, 32);
+        CHECK(center.g >= 14);
+        CHECK(center.g <= 28);
+    }
+    // 中から見る（カメラが箱の中）: 6 面とも外向きなので、内側から見ると全部が裏面で、何も塗らない。
+    {
+        auto scene = MakeVolumeScene(RenderPipeline::VolumeShape::Box, true, 0.0f);
+        scene.volumes[0].size = {20.0f, 20.0f, 20.0f};
+        RenderPipeline::Camera camera = RenderPipeline::Camera::LookAt({0, 0, 0}, {0, 0, 1}, {0, 1, 0});
+        camera.fov_y = 1.0471975511965976f;
+        scene.camera = RenderPipeline::RenderCamera{.camera = camera};
+        const auto from_inside = RenderVolumeGizmo(fixture, scene);
+        CHECK(fixture.At(from_inside, 32, 32).g == 0);
+        CHECK(fixture.At(from_inside, 10, 50).g == 0);
+    }
+    CHECK(fixture.device->GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("the volume gizmo blend range extends by the blend distance in world units under a non uniform scale")
+{
+    using RenderPipeline::VolumeGizmoRenderer;
+    RenderPipeline::VolumeInput box;
+    box.shape = RenderPipeline::VolumeShape::Box;
+    box.size = {2.0f, 4.0f, 6.0f};
+    box.local_to_world = {2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.0f, 0.0f, 0.0f,
+                          0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    // ワールドの半サイズ: x = 1 * 2 + 1、y = 2 * 4 + 1、z = 3 * 0.5 + 1。
+    const auto half = VolumeGizmoRenderer::ComputeLocalHalfExtent(box, 1.0f);
+    CHECK(half.x * 2.0f == doctest::Approx(3.0f));
+    CHECK(half.y * 4.0f == doctest::Approx(9.0f));
+    CHECK(half.z * 0.5f == doctest::Approx(2.5f));
+    // 拡大率 0 の軸は、距離に入れない（有限の値を返す）。
+    box.local_to_world.m[1][1] = 0.0f;
+    CHECK(std::isfinite(VolumeGizmoRenderer::ComputeLocalHalfExtent(box, 1.0f).y));
+
+    RenderPipeline::VolumeInput sphere;
+    sphere.shape = RenderPipeline::VolumeShape::Sphere;
+    sphere.radius = 2.0f;
+    sphere.local_to_world = {3.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                             0.0f, 0.0f, 2.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    // ワールドの半径は 最大拡大率 3 * 半径 2 + ブレンド 1 = 7 になる。
+    const auto sphere_half = VolumeGizmoRenderer::ComputeLocalHalfExtent(sphere, 1.0f);
+    CHECK(sphere_half.x * 3.0f == doctest::Approx(7.0f));
+    CHECK(sphere_half.y == doctest::Approx(sphere_half.x));
+    CHECK(sphere_half.z == doctest::Approx(sphere_half.x));
+    // ブレンド距離 0 は、形状そのまま。
+    CHECK(VolumeGizmoRenderer::ComputeLocalHalfExtent(sphere, 0.0f).x == doctest::Approx(2.0f));
+}
+
 TEST_CASE("the volume gizmo draws the blend distance range as a dashed outline, fainter than the shape")
 {
     OverlayFixture fixture;

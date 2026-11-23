@@ -2,7 +2,9 @@
 
 #include "RenderPipeline/EditorOverlay/VolumeGizmoRenderer.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 
 #include "Core/Assert.h"
@@ -59,17 +61,47 @@ namespace SDEngine::RenderPipeline
             return result;
         }
 
-        // 単位形状（Box は [-1, 1]、Sphere は半径 1）から、クリップ空間への行列。extra は、範囲を広げる距離。
+        // 単位形状（Box は [-1, 1]、Sphere は半径 1）から、クリップ空間への行列。extra は、範囲を広げるワールドの距離。
         Matrix4x4 MakeTransform(const VolumeInput& volume, float extra, const Matrix4x4& view_projection)
         {
-            const Float3 half =
-                volume.shape == VolumeShape::Box
-                    ? Float3{volume.size.x * 0.5f + extra, volume.size.y * 0.5f + extra, volume.size.z * 0.5f + extra}
-                    : Float3{volume.radius + extra, volume.radius + extra, volume.radius + extra};
+            const Float3 half = VolumeGizmoRenderer::ComputeLocalHalfExtent(volume, extra);
             const Matrix4x4 local =
                 Multiply(MakeScaling(half), MakeTranslation({volume.center.x, volume.center.y, volume.center.z}));
             return Multiply(Multiply(local, ToMatrix(volume.local_to_world)), view_projection);
         }
+
+        // local_to_world の軸（行）の拡大率。
+        float AxisScale(const DirectX::XMFLOAT4X4& matrix, uint32_t axis) noexcept
+        {
+            const float x = matrix.m[axis][0];
+            const float y = matrix.m[axis][1];
+            const float z = matrix.m[axis][2];
+            return std::sqrt(x * x + y * y + z * z);
+        }
+    }
+
+    Float3 VolumeGizmoRenderer::ComputeLocalHalfExtent(const VolumeInput& volume, float extra) noexcept
+    {
+        if (volume.shape == VolumeShape::Sphere)
+        {
+            float max_scale = 0.0f;
+            for (uint32_t axis = 0; axis < 3; ++axis)
+            {
+                max_scale = std::max(max_scale, AxisScale(volume.local_to_world, axis));
+            }
+            // ワールドの半径は 半径 * 最大拡大率 + extra（DistanceToVolume と同じ）。
+            const float radius = std::abs(volume.radius) + (max_scale > 0.0f ? extra / max_scale : 0.0f);
+            return {radius, radius, radius};
+        }
+        const std::array<float, 3> size{volume.size.x, volume.size.y, volume.size.z};
+        std::array<float, 3> half{};
+        for (uint32_t axis = 0; axis < 3; ++axis)
+        {
+            // 拡大率が 0 の軸は、つぶれた面で距離に入れないので、extra を足さない。
+            const float scale = AxisScale(volume.local_to_world, axis);
+            half[axis] = std::abs(size[axis]) * 0.5f + (scale > 0.0f ? extra / scale : 0.0f);
+        }
+        return {half[0], half[1], half[2]};
     }
 
     VolumeGizmoRenderer::VolumeGizmoRenderer(Rhi::DescriptorHeap& heap_, Rhi::FrameResources& frames_,
