@@ -167,6 +167,7 @@ public partial class MainWindow : Window
         // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
         _gizmo = new GizmoSession(Scene, UndoStack, _sync, dragging => _sync.IsDragging = dragging);
         _gizmo.Attach(_events);
+        _gizmo.AttachConnection(connection);
         connection.AttachSync(_sync);
         // 再生の停止のあとの全体送りと、再生状態ごとの digest の判定（FR-TIME-02）。
         playback.AttachSync(_sync);

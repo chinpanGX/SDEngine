@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Sync;
@@ -26,6 +27,7 @@ public sealed class GizmoSession : IDisposable
     private UndoTransaction? _transaction;
     private int _session;
     private bool _open;
+    private RuntimeConnectionManager? _manager;
 
     /// <param name="document">エディタのデータ。</param>
     /// <param name="stack">Undo の履歴。</param>
@@ -52,9 +54,20 @@ public sealed class GizmoSession : IDisposable
         router.Register<GizmoCancel>(OnCancel);
     }
 
+    /// <summary>接続の管理の <see cref="RuntimeConnectionManager.Disconnected"/>（プロセス終了などで Stopped になったとき）も、切断として受ける（FR-EDT-15）。</summary>
+    public void AttachConnection(RuntimeConnectionManager manager)
+    {
+        _manager = manager;
+        manager.Disconnected += OnDisconnected;
+    }
+
     public void Dispose()
     {
         _channel.Disconnected -= OnDisconnected;
+        if (_manager is not null)
+        {
+            _manager.Disconnected -= OnDisconnected;
+        }
         if (_open)
         {
             Close(rollBack: true);
