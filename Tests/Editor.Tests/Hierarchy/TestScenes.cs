@@ -55,6 +55,18 @@ internal static class TestScenes
         document.SetFields(id, EntityInfoView.TypeName, [("name", System.Text.Json.Nodes.JsonValue.Create(name))]);
     }
 
+    /// <summary>エンティティの EntityInfo の窓口（名前など）。</summary>
+    public static EntityInfoView EntityInfo(this SceneDocument document, EntityId id)
+    {
+        return new EntityInfoView(document.Find(id)!.FindComponent(EntityInfoView.TypeName)!);
+    }
+
+    /// <summary>シーンのファイルの文字列（D-ENG-59）。GUID、親、並び、コンポーネントの比較に使う。</summary>
+    public static string Write(SceneDocument document)
+    {
+        return SceneYaml.Write(document, Schema.Value);
+    }
+
     /// <summary>エンティティの子の ID（兄弟の順）。</summary>
     public static IReadOnlyList<EntityId> Children(this SceneDocument document, EntityId id)
     {

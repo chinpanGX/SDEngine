@@ -19,6 +19,7 @@ namespace SDEngine.Editor.Hierarchy;
 /// （選んでいなければシーンのすべて）の子孫をまとめて開く／閉じる、Ctrl+A で見えている行をすべて選ぶ。
 /// 行のドラッグ＆ドロップ（FR-HIE-02）: 選んだ行（選んでいない行から始めたときは、その行だけ）を <see cref="HierarchyDrop"/> で動かす。
 /// 落とす位置は、行の中の高さで、上の 4 分の 1 が行の上、下の 4 分の 1 が行の下、あいだが行の中。落とせない所は禁止のカーソル。
+/// 名前の入力（FR-HIE-04）: ダブルクリックで行の中の入力欄に入り（F2 と右クリックの Rename は <see cref="HierarchyCommands"/>）、Enter かフォーカスが外れたら確定、Esc は取りやめ。
 /// </summary>
 [EditorPanelView(typeof(HierarchyPanelViewModel))]
 public partial class HierarchyPanel : UserControl
@@ -65,6 +66,11 @@ public partial class HierarchyPanel : UserControl
         {
             return;
         }
+        // 名前の入力欄の中のクリックは、入力欄に任せる（カーソルの移動、範囲の選択）。
+        if (FindAncestor<TextBox>(source) is not null)
+        {
+            return;
+        }
         if (FindAncestor<ListBoxItem>(source) is not { DataContext: HierarchyRowViewModel row } item)
         {
             return;
@@ -81,6 +87,14 @@ public partial class HierarchyPanel : UserControl
         }
         _dragRow = null;
         _pendingClickRow = null;
+        if (e.ClickCount == 2 && !row.IsSceneRow && modifiers == ClickModifiers.None)
+        {
+            // ダブルクリックは、その行だけを選んで、名前の入力に入る（FR-HIE-04）。
+            hierarchy.Click(row.Id, ClickModifiers.None);
+            hierarchy.BeginRename(row.Id);
+            e.Handled = true;
+            return;
+        }
         if (row.IsSceneRow)
         {
             hierarchy.ClearSelection();
@@ -101,6 +115,19 @@ public partial class HierarchyPanel : UserControl
         }
         item.Focus();
         e.Handled = true;
+    }
+
+    // 右クリックは、選んでいない行ならその行だけを選んでから、メニューを出す（Unity と同じ。選んでいる行の上なら、選択はそのまま）。
+    private void OnPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Hierarchy is not { } hierarchy || e.OriginalSource is not DependencyObject source)
+        {
+            return;
+        }
+        if (FindAncestor<ListBoxItem>(source) is { DataContext: HierarchyRowViewModel { IsSceneRow: false, IsSelected: false } row })
+        {
+            hierarchy.Click(row.Id, ClickModifiers.None);
+        }
     }
 
     private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -299,6 +326,63 @@ public partial class HierarchyPanel : UserControl
         }
         e.Handled = true;
         ScrollPrimaryIntoView(hierarchy);
+    }
+
+    // ---- 名前の入力（FR-HIE-04） ----
+
+    // Enter で確定、Esc で取りやめる。終わったら、キーボードの焦点を行に戻す（上下の矢印キーが続けて使えるように）。
+    private void OnRenameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: HierarchyRowViewModel row })
+        {
+            return;
+        }
+        switch (e.Key)
+        {
+            case Key.Enter:
+                row.CommitRename();
+                break;
+            case Key.Escape:
+                row.CancelRename();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+        FocusRow(row);
+    }
+
+    // フォーカスが外れたら確定する。仮想化で入れ物が別の行に使い回されて DataContext が入れ替わったときも外れるので、
+    // 入れ物の行ではなく、入力中の行（ViewModel が覚えている）を確定する。
+    private void OnRenameLostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        Hierarchy?.CommitEditing();
+    }
+
+    // 入力欄が出たら、焦点を移して、全部を選ぶ（Unity と同じ）。
+    private void OnRenameVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not TextBox { IsVisible: true } box)
+        {
+            return;
+        }
+        box.Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Input,
+            () =>
+            {
+                if (box.IsVisible)
+                {
+                    box.Focus();
+                    box.SelectAll();
+                }
+            });
+    }
+
+    private void FocusRow(HierarchyRowViewModel row)
+    {
+        RowList.Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Loaded,
+            () => (RowList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem)?.Focus());
     }
 
     private static EntityId? PrimaryOrNull(HierarchyViewModel hierarchy)

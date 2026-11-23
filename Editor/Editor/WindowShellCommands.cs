@@ -4,6 +4,7 @@ using AvalonDock;
 using AvalonDock.Layout;
 using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Registration;
@@ -12,16 +13,22 @@ namespace SDEngine.Editor;
 
 /// <summary>
 /// メニューの行き先のうち、画面だけで済むもの（Exit、About、Window のパネル）と、Undo / Redo（FR-EDT-08）、
-/// 未保存のアセットの保存（Save。FR-VOL-02。シーンの保存は FR-EDT-09 で足す）。ほかは、作る要件で差し替えるまで使えない。
+/// 未保存のアセットの保存（Save。FR-VOL-02。シーンの保存は FR-EDT-09 で足す）、Hierarchy の Duplicate、Delete、Rename（FR-HIE-04。AttachHierarchy でつなぐ）。ほかは、作る要件で差し替えるまで使えない。
 /// </summary>
 public sealed class WindowShellCommands : UnavailableShellCommands
 {
     private readonly PanelCatalog _panels;
     private readonly Func<DockingManager> _dock;
+    private readonly ForwardingCommand _duplicate;
+    private readonly ForwardingCommand _delete;
+    private readonly ForwardingCommand _rename;
 
     /// <param name="dock">ドッキングの管理。窓の画面ができてから返す（コマンドは、それより前に作られる）。</param>
     public WindowShellCommands(Window owner, PanelCatalog panels, Func<DockingManager> dock, UndoCommands undo, DirtyAssetTracker dirtyAssets)
     {
+        _duplicate = new ForwardingCommand();
+        _delete = new ForwardingCommand();
+        _rename = new ForwardingCommand();
         _panels = panels;
         _dock = dock;
         Exit = new RelayCommand(owner.Close);
@@ -40,6 +47,20 @@ public sealed class WindowShellCommands : UnavailableShellCommands
     public override ICommand Undo { get; }
 
     public override ICommand Redo { get; }
+
+    public override ICommand Duplicate => _duplicate;
+
+    public override ICommand Delete => _delete;
+
+    public override ICommand Rename => _rename;
+
+    /// <summary>Edit メニューの Duplicate、Delete、Rename を、Hierarchy のコマンド（FR-HIE-04）につなぐ。Hierarchy は窓の部品より後に作るので、あとから呼ぶ。</summary>
+    public void AttachHierarchy(HierarchyCommands commands)
+    {
+        _duplicate.SetTarget(commands.Duplicate);
+        _delete.SetTarget(commands.Delete);
+        _rename.SetTarget(commands.Rename);
+    }
 
     public override ICommand OpenPanel(string panelId)
     {

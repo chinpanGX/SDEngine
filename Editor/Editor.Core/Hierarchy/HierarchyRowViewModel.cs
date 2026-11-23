@@ -28,6 +28,12 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
+    [ObservableProperty]
+    private bool _isEditing;
+
+    [ObservableProperty]
+    private string _editingName = "";
+
     internal HierarchyRowViewModel(EntityId id, string name, bool isSceneRow = false)
     {
         Id = id;
@@ -39,6 +45,52 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     public EntityId Id { get; }
 
     public bool IsSceneRow { get; }
+
+    /// <summary>名前の入力を始める（Enter かフォーカスが外れたら <see cref="CommitRename"/>、Esc は <see cref="CancelRename"/>）。シーンの行は入力できない。
+    /// すでに別の行が入力中なら、その行を先に確定する。<see cref="EditingName"/> は、いまの名前から始まる。</summary>
+    public void BeginRename()
+    {
+        if (IsSceneRow || IsEditing)
+        {
+            return;
+        }
+        EditingStarting?.Invoke(this);
+        EditingName = Name;
+        IsEditing = true;
+    }
+
+    /// <summary>入力を確定する。名前が変わっていれば 1 回の Undo にする（Q-EDT-12）。変わっていなければ何も積まない。空の名前もそのまま受ける。</summary>
+    public void CommitRename()
+    {
+        if (!IsEditing)
+        {
+            return;
+        }
+        IsEditing = false;
+        var text = EditingName;
+        if (text != Name)
+        {
+            RenameRequested?.Invoke(this, text);
+        }
+        EditingName = Name;
+    }
+
+    /// <summary>入力を取りやめて、元の名前に戻す。Undo には積まない。</summary>
+    public void CancelRename()
+    {
+        if (!IsEditing)
+        {
+            return;
+        }
+        IsEditing = false;
+        EditingName = Name;
+    }
+
+    /// <summary>入力を始めるところ（別の行の入力を確定するため）。</summary>
+    internal event Action<HierarchyRowViewModel>? EditingStarting;
+
+    /// <summary>確定した新しい名前。<see cref="HierarchyViewModel"/> が Undo に積む。</summary>
+    internal event Action<HierarchyRowViewModel, string>? RenameRequested;
 
     /// <summary>開閉が変わった。画面の開閉ボタンと <see cref="HierarchyViewModel"/> の両方から変わる。</summary>
     internal event Action<HierarchyRowViewModel>? ExpandedChanged;

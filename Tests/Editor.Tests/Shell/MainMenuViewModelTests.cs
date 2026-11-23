@@ -85,3 +85,71 @@ public sealed class EditMenuUndoTests
         Assert.Equal(["do edit", "undo edit", "do edit"], log);
     }
 }
+
+// FR-EDT-05、FR-HIE-04: Edit メニューの Duplicate / Delete / Rename が Hierarchy のコマンドにつながる
+public sealed class EditMenuHierarchyTests
+{
+    private sealed class HierarchyShellCommands : UnavailableShellCommands
+    {
+        private readonly ForwardingCommand _duplicate = new();
+        private readonly ForwardingCommand _delete = new();
+        private readonly ForwardingCommand _rename = new();
+
+        public override System.Windows.Input.ICommand Duplicate => _duplicate;
+
+        public override System.Windows.Input.ICommand Delete => _delete;
+
+        public override System.Windows.Input.ICommand Rename => _rename;
+
+        // WindowShellCommands.AttachHierarchy と同じつなぎ方
+        public void AttachHierarchy(SDEngine.Editor.Core.Hierarchy.HierarchyCommands commands)
+        {
+            _duplicate.SetTarget(commands.Duplicate);
+            _delete.SetTarget(commands.Delete);
+            _rename.SetTarget(commands.Rename);
+        }
+    }
+
+    [Fact]
+    public void EditMenuDuplicateDeleteRenameReachTheHierarchyCommands()
+    {
+        var (document, ids) = TestScenes.Tree("Root(A,B)");
+        var selection = new Core.Selection.SelectionService();
+        var stack = new UndoStack();
+        var hierarchy = new Core.Hierarchy.HierarchyViewModel(document, selection, stack);
+        var shell = new HierarchyShellCommands();
+        var menu = MainMenuViewModel.Create(shell, []);
+        var edit = menu.Items.Single(item => item.Header == "Edit");
+        var duplicate = edit.Children.Single(item => item.Header == "Duplicate").Command!;
+        var delete = edit.Children.Single(item => item.Header == "Delete").Command!;
+        var rename = edit.Children.Single(item => item.Header == "Rename").Command!;
+
+        // つなぐ前は使えない
+        Assert.False(duplicate.CanExecute(null));
+
+        shell.AttachHierarchy(hierarchy.Commands!);
+
+        // 選択が無いと使えない
+        Assert.False(duplicate.CanExecute(null));
+        Assert.False(delete.CanExecute(null));
+        Assert.False(rename.CanExecute(null));
+
+        selection.Set([ids["A"]], ids["A"]);
+        Assert.True(duplicate.CanExecute(null));
+        Assert.True(delete.CanExecute(null));
+        Assert.True(rename.CanExecute(null));
+
+        rename.Execute(null);
+        Assert.True(hierarchy.FindRow(ids["A"])!.IsEditing);
+        hierarchy.FindRow(ids["A"])!.CancelRename();
+
+        duplicate.Execute(null);
+        Assert.Equal(3, document.Children(ids["Root"]).Count);
+        Assert.Equal(1, stack.UndoCount);
+
+        delete.Execute(null);
+        Assert.Equal(2, stack.UndoCount);
+        Assert.Empty(selection.Selected);
+        Assert.False(delete.CanExecute(null));
+    }
+}

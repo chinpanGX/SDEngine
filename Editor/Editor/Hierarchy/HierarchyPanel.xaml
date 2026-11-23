@@ -11,10 +11,12 @@
          下: 見えている行だけを平らに並べた ListBox（VirtualizingStackPanel の Recycling で仮想化する）。字下げは Depth。
          選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの ListBoxItem のスタイルを土台にする）。
          マウスとキーボードは code-behind が ViewModel に渡す。行のドラッグ＆ドロップ（FR-HIE-02）も code-behind（落とす位置は上・中・下の 3 つ）。
+         名前の入力（FR-HIE-04）は行のテンプレートの RenameBox（Enter か、フォーカスが外れたら確定、Esc は取りやめ）。右クリックのメニューは Rename、Duplicate、Delete。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <UserControl.Resources>
         <local:DepthIndentConverter x:Key="DepthIndent" />
         <local:BoolToHiddenConverter x:Key="BoolToHidden" />
+        <BooleanToVisibilityConverter x:Key="BoolToVisible" />
     </UserControl.Resources>
     <Grid DataContext="{Binding Hierarchy}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
         <Grid.RowDefinitions>
@@ -41,8 +43,19 @@
                  ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  PreviewMouseLeftButtonDown="OnPreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="OnPreviewMouseLeftButtonUp"
                  PreviewMouseMove="OnPreviewMouseMove" PreviewKeyDown="OnPreviewKeyDown"
+                 PreviewMouseRightButtonDown="OnPreviewMouseRightButtonDown"
                  AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop"
                  AutomationProperties.AutomationId="HierarchyList">
+            <ListBox.ContextMenu>
+                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                    <MenuItem Header="Rename" InputGestureText="F2" Command="{Binding Commands.Rename}"
+                              AutomationProperties.AutomationId="Hierarchy_Context_Rename" />
+                    <MenuItem Header="Duplicate" InputGestureText="Ctrl+D" Command="{Binding Commands.Duplicate}"
+                              AutomationProperties.AutomationId="Hierarchy_Context_Duplicate" />
+                    <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding Commands.Delete}"
+                              AutomationProperties.AutomationId="Hierarchy_Context_Delete" />
+                </ContextMenu>
+            </ListBox.ContextMenu>
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
                     <VirtualizingStackPanel IsVirtualizing="True" VirtualizationMode="Recycling" />
@@ -55,8 +68,18 @@
                                       IsChecked="{Binding IsExpanded, Mode=TwoWay}"
                                       Visibility="{Binding ShowExpander, Converter={StaticResource BoolToHidden}}" />
                         <TextBlock x:Name="NameText" Text="{Binding Name}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                        <!-- 名前の入力（F2、ダブルクリック、右クリックの Rename。FR-HIE-04）。入力中は IsEditing の行だけに出す。仮想化で入れ物が使い回されても、
+                             IsEditing は行の ViewModel が持つので、入力欄は別の行に移らない。TextBox の自分の取り消しは切る（Undo はエディタの履歴だけ。FR-EDT-08）。 -->
+                        <TextBox x:Name="RenameBox" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisible}}" MinWidth="96" Margin="2,0,0,0" IsUndoEnabled="False"
+                                 Style="{DynamicResource ThemedTextBox}"
+                                 Text="{Binding EditingName, UpdateSourceTrigger=PropertyChanged}"
+                                 PreviewKeyDown="OnRenameKeyDown" LostKeyboardFocus="OnRenameLostFocus" IsVisibleChanged="OnRenameVisibleChanged"
+                                 AutomationProperties.AutomationId="HierarchyRenameBox" AutomationProperties.Name="Rename" />
                     </StackPanel>
                     <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                            <Setter TargetName="NameText" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsSceneRow}" Value="True">
                             <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold" />
                         </DataTrigger>
