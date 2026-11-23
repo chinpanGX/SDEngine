@@ -51,10 +51,10 @@
 
 ```cpp
 // Tests/Runtime.Tests/RenderHardwareInterface/AccelerationStructureTests.cpp
-TEST_CASE("a ray query hits a single triangle BLAS through the TLAS")
+TEST_CASE("[rt] a ray query hits a single triangle BLAS through the TLAS")
 {
     GpuTestContext gpu({.enable_gpu_based_validation = true});
-    REQUIRE(SDEngine::RenderHardwareInterface::GetRaytracingTier(gpu.Device()) >= RaytracingTier::Tier1_1);
+    // [rt] のテスト。Tier 1.1 未満では RunTests.bat が除いて回し、理由付きの [SKIP] にする（D-GI-13、NFR-01）
     // z = 0 の三角形 1 つの BLAS と、単位行列の TLAS を作る。
     // 三角形の内側を通るレイ 2 本と、外側を通るレイ 2 本を RayQuery で飛ばし、当たり外れと t を読み戻す
     const auto hits = TraceRaysAgainstSingleTriangle(gpu);
@@ -129,7 +129,7 @@ TEST_CASE("ray traced shadow mask and the cascaded shadow map differ by at most 
 
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-3. 自己解決（D-PH-31）: DXR Tier 1.1 未満の GPU では、起動ログに警告を書き、`RaytracingScene` と RT を使うパス（この要件、FR-GI-02〜06）を登録しない（DXR 非対応 GPU 向けフォールバック（FR-GI-08）は作らない。D-PH-22）。GPU のテストは、Tier を `REQUIRE` で確かめて FAIL にする（SKIP にしない。開発機は DXR 対応。D-ENV-01）。理由: 登録しない形にしておけば、フォールバックを足すときも登録の分かれ目の 1 か所で済む。
+3. 自己解決（D-PH-31）: DXR Tier 1.1 未満の GPU では、起動ログに警告を書き、`RaytracingScene` と RT を使うパス（この要件、FR-GI-02〜06）を登録しない（DXR 非対応 GPU 向けフォールバック（FR-GI-08）は作らない。D-PH-22）。GPU のテストは名前に `[rt]` を付け、Tier 1.1 未満では `RunTests.bat` が除いて回し、理由付きの `[SKIP]` にする（2026-11-23 に「`REQUIRE` で FAIL にする」から改めた。D-GI-13、NFR-01 の決めたこと 2）。SKIP は合格に数えないので、開発機（D-ENV-01）では PASS が要る。理由: 登録しない形にしておけば、フォールバックを足すときも登録の分かれ目の 1 か所で済む。
 4. 自己解決（D-PH-31）: インスタンスの表の 1 行は、C++ と HLSL で共有するヘッダ `RaytracingInstance.h` の `RaytracingInstanceData` に置き、`InstanceID()` で引く。項目を足すときは、このヘッダとサイズの `static_assert` だけを直す。理由: SCGI とパストレーサが同じ読み方を使え、CPU のテストでも同じ型を使える。
 5. 自己解決（D-PH-31）: 影のレイは、GBuffer の法線の方向へ始点をずらす（ずらす量は 暫定値 `kShadowRayNormalOffset = 0.01` m × カメラからの距離 / 10 m を下限 0.001 m で切ったもの）。`TMin` は 0、`TMax` は 1000 m。CPU の参照も同じ始点を使う。値は受け入れ条件 1 の不一致の値と一緒に記録し、最後の人の確認で決める。理由: 両方の比較が同じ始点を使うので、値を変えても受け入れ条件 1 の意味が変わらない。
 6. 自己解決（D-PH-31）: `test_rt_shadow` の値は、地面 20 m × 20 m の平面（内蔵の Plane）、1 m の箱（原点から x = −2 m）、半径 0.5 m の球（x = +2 m）、Directional Light は仰角 40°、方位 30°、カメラは高さ 6 m から原点を見下ろす固定のもの、解像度 512 × 512。理由: 2 つの影が平面の上で重ならずに画面に入り、配置の変更はシーンのファイルだけで済む。

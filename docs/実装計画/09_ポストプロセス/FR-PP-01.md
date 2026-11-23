@@ -27,7 +27,7 @@
 | RenderPipeline | `RenderPipeline/PostProcess/ColorGradingParameters.h/.cpp` | `SDEngine::RenderPipeline::ColorGradingParameters`、`MakeColorGradingParameters(const VolumeStack&)` | LUT ビルダーに渡す定数（White Balance の係数行列、Color Adjustments の値、Tonemapping の Mode）。CPU 参照実装も同じ構造体を受ける。White Balance の係数行列は URP と同じ式で CPU で求める |
 | RenderPipeline | `RenderPipeline/PostProcess/UberPass.h/.cpp` | `AddUberPass()` | Lens Distortion 〜 Vignette（スタブ）と、Color Grading LUT の適用（トーンマップ込み）。出力は `R16G16B16A16_FLOAT` の中間の描画先（Final のディザの前に 8 bit に丸めない） |
 | RenderPipeline | `RenderPipeline/PostProcess/FinalPass.h/.cpp` | `AddFinalPass()` | Film Grain（スタブ）、ディザ、出力エンコード（sRGB。PQ / scRGB は FR-PP-07）。出力は `R8G8B8A8_UNORM_SRGB` の描画先（FR-RND-02 の暫定のパスと同じ） |
-| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Tonemapping.h/.cpp` | `SDEngine::RenderPipeline::Tonemapping`、`TonemappingMode` | Mode の enum は D-PP-03 の 6 つ。値は宣言の順に 0 から明示し、振り直さない: None 0、Neutral 1、ACES 2、ACES 2.0 3、AgX 4、PBR Neutral 5（D-ENG-62 (1)）。Neutral / ACES / PBR Neutral を実装する。ACES 2.0 と AgX は FR-PP-07 まで None と同じに扱い、`LogWarning` で「未実装」を 1 回出す。HDR 出力の項目（Paper White、Min / Max Nits）は値を持つだけ（FR-PP-07）。`IsActive()` は Mode が None でないとき（URP と同じ） |
+| RenderPipeline | `RenderPipeline/PostProcess/Overrides/Tonemapping.h/.cpp` | `SDEngine::RenderPipeline::Tonemapping`、`TonemappingMode` | Mode の enum は D-PP-08 の 5 つ。値は宣言の順に 0 から明示し、振り直さない: None 0、Neutral 1、ACES 2、AgX 3、PBR Neutral 4（D-ENG-62 (1)）。Neutral / ACES / PBR Neutral を実装する。AgX は FR-PP-07 まで None と同じに扱い、`LogWarning` で「未実装」を 1 回出す。HDR 出力の項目（Paper White、Min / Max Nits）は値を持つだけ（FR-PP-07）。`IsActive()` は Mode が None でないとき（URP と同じ） |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/ColorAdjustments.h/.cpp` | `ColorAdjustments` | Post Exposure、Contrast、Color Filter、Hue Shift、Saturation。全項目と既定値と範囲は URP 6.7 のドキュメントから（下の注） |
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/WhiteBalance.h/.cpp` | `WhiteBalance` | Temperature、Tint |
 | RenderPipeline | `RenderPipeline/DeferredRenderer.cpp`（変える） | — | `AddTonemapPass`（FR-RND-02）の呼び出しを `AddPostProcessPasses` に替える。`TonemapPass.h/.cpp` と `Tonemap.hlsl` は消す（D-PP-06 の「置き換える」） |
@@ -38,7 +38,7 @@
 | シェーダ | `Runtime/Shaders/PostProcess/ColorSpace.hlsli` | `LinearToLogC`、`LogCToLinear`、`LinearToSrgb` ほか | LogC（URP と同じ定数）と色空間の変換 |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ColorGradingLutReference.h/.cpp` | `SDEngine::Tests::BuildColorGradingLutReference(const ColorGradingParameters&, uint32_t size)` | LUT ビルダーの CPU 参照実装（テストの期待値）。Neutral と ACES は URP のシェーダの式に合わせる。コードは写さず、式の出典（URP のファイルと版、ACES の元の公開実装）をコメントに書く。PBR Neutral は FR-RND-02 の `PbrNeutralReference` を使う |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ColorGradingLutTests.cpp` | — | 受け入れ条件 1 |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/TonemappingModeTests.cpp` | — | ACES 2.0 と AgX が None と同じ LUT になり、警告が 1 回だけ出ること。Mode の整数の値。`IsActive()` が false のときパスが入らないこと（FR-VOL-04 の形） |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/TonemappingModeTests.cpp` | — | AgX が None と同じ LUT になり、警告が 1 回だけ出ること。Mode の整数の値。`IsActive()` が false のときパスが入らないこと（FR-VOL-04 の形） |
 | テストシーン | `Tests/Scenes/test_pp_tonemapping.scene`、`test_pp_color_adjustments.scene`、`test_pp_white_balance.scene` と、それぞれの `.volumeprofile`（D-TST-09、D-ENG-59） | — | 受け入れ条件 2。全効果で共通の小さなシーン（色の帯と明るさの段階が並ぶ面、球、床、Directional Light、固定露出。[40_検証](../../仕様書/品質/40_検証.md) §3.8）を 1 つ作り、効果ごとに Global Volume の Profile だけを替える。FR-PP-02〜07 も同じものを使う |
 
 - パラメータの全項目、既定値、範囲は Unity URP 6.7 のドキュメントから一覧を作り、出典の URL をコードのコメントと報告に書く（§3.2 の注）。
@@ -85,15 +85,15 @@ TEST_CASE("the color grading LUT baked on the GPU matches the CPU reference with
 }
 
 // Tests/Runtime.Tests/RenderPipeline/TonemappingModeTests.cpp
-TEST_CASE("Tonemapping mode values follow the declaration order of D-PP-03")
+TEST_CASE("Tonemapping mode values follow the declaration order of D-PP-08")
 {
     CHECK(static_cast<int32_t>(TonemappingMode::None) == 0);
-    CHECK(static_cast<int32_t>(TonemappingMode::PbrNeutral) == 5);
+    CHECK(static_cast<int32_t>(TonemappingMode::PbrNeutral) == 4);
 }
 
-TEST_CASE("ACES 2.0 and AgX bake the same LUT as None and warn once until FR-PP-07")
+TEST_CASE("AgX bakes the same LUT as None and warns once until FR-PP-07")
 {
-    // ACES 2.0 で 2 フレーム焼く。LUT が None と一致し、警告の数が 1
+    // AgX で 2 フレーム焼く。LUT が None と一致し、警告の数が 1
 }
 
 TEST_CASE("the LUT is rebuilt only when the volume stack hash changes")
@@ -112,7 +112,7 @@ TEST_CASE("the LUT is rebuilt only when the volume stack hash changes")
 |---|---|---|
 | 1. LUT が CPU 参照実装と ≤ 2/255 | `ColorGradingLutTests`（doctest の GPU のテスト。D-TST-11）: Tonemapping の 3 モード、Color Adjustments と White Balance の値を変えた組み合わせで 32³ の LUT を焼いて読み戻し、各チャンネルを比べる | `Build/test-log.txt` の組み合わせごとの最大誤差と doctest の結果 |
 | 2. 画像テスト | ヘッドレス実行（FR-TST-01）で `test_pp_tonemapping`、`test_pp_color_adjustments`、`test_pp_white_balance` を描き、`--compare` で候補と比べる（D-TST-04 の画像テストの行。承認前は候補との差。U-03-4） | `Build/test-results.txt` の L2 の 3 行、`Tests/Images/manifest.json` の候補 |
-| （関連）未実装のモード | `TonemappingModeTests`: ACES 2.0 と AgX を選んだとき、None と同じ LUT になり、警告が 1 回だけ出る | `Build/test-log.txt` の doctest の結果 |
+| （関連）未実装のモード | `TonemappingModeTests`: AgX を選んだとき、None と同じ LUT になり、警告が 1 回だけ出る | `Build/test-log.txt` の doctest の結果 |
 | （関連）PBR Neutral | 「固定露出と暫定トーンマップ」（FR-RND-02）の `PbrNeutralTests`（公式サンプル実装との一致 ≤ 2/255）が、関数を LUT から使う形にしたあとも通る | `Build/test-results.txt` |
 | （D-TST-12）前のテストシーンの候補画像 | 扱い (2)（切れない）: 暫定トーンマップ（FR-RND-02）を LUT に移し、Final のディザと出力エンコードを足すので、06〜08 のテストシーンの候補で差が出たものは、未承認（`approved: false`）のものに限って作り直してよい。作り直したら、変更履歴（40_検証 §3.9）に要件 ID、シーン名、理由を書く。承認済みの golden は書き換えない | 変更履歴の行、`Tests/Images/manifest.json` |
 | （規約）Debug Layer 0（NFR-02）、毎フレームのヒープ確保 0（NFR-11） | `Tests\RunTests.bat Debug` と `Release` | `Build/test-results.txt` |
@@ -135,7 +135,7 @@ TEST_CASE("the LUT is rebuilt only when the volume stack hash changes")
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. `test_pp_<effect>` は、全効果で共通の小さなシーン（色の帯と明るさの段階が並ぶ面、球、床、Directional Light、固定露出）を 1 つ作り、効果ごとに Global Volume の Profile だけを替える。FR-PP-02〜07 も同じものを使う。細かい中身は着手時に決め、40_検証 §3.8 に書く（仕様書の変更）。
-2. ACES 2.0 と AgX は、FR-PP-07 までは None と同じに扱い、Console に「未実装」の警告を 1 回出す。
+2. AgX は、FR-PP-07 までは None と同じに扱い、Console に「未実装」の警告を 1 回出す。
 3. Neutral と ACES の CPU 参照実装は URP のシェーダの式に合わせる。コードは写さず、式の出典（URP のファイルと版、ACES の元の公開実装）を参照実装のコメントに書く。
 
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）

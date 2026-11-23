@@ -22,7 +22,7 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | 資材 | `Assets/Scenes/demo_outdoor.scene`（FR-DEMO-01 で作ったもの。変える） | — | Global Volume の Profile に Surface Cache Global Illumination オーバーライドを足し、Render Pipeline Asset の Renderer Features の Surface Cache GI を有効にする。Temporal Smoothing をデモ用の値にする（Q-DEMO-02。決めたこと 6）。比べるときのカメラは、シーンに保存したメインカメラの位置と向き（再生しないので Orbit Camera は動かない。決めたことの 2） |
-| 資材 | デモの Volume Profile（`Assets/` の `.volumeprofile`。FR-DEMO-01 で作ったもの。変える） | — | 上のオーバーライドを持つ |
+| 資材 | デモの Volume Profile（`Assets/Scenes/demo_outdoor.volumeprofile`。FR-DEMO-01 で作ったもの。変える） | — | 上のオーバーライドを持つ |
 | Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（FR-DEMO-01 で作ったもの。足す） | `--time-of-day <0〜1>` | すべての `TimeOfDay`（FR-TOD-01）の時刻をその値に固定し、再生しても進めない（Q-TOD-07 の「時刻を固定」）。パストレーサの候補を作るときと、テストの両方で使う。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す（決めたこと 4） |
 | Scene | `Scene/Systems/TimeOfDaySystem.h/.cpp`（時刻による太陽の向きの決定 FR-TOD-02 で作ったもの。足す） | `SetFixedTimeOfDay()` | 固定の時刻を持つと、時刻を進める処理を飛ばす（太陽の向き、空、影、環境光は固定の時刻から決まる。FR-TOD-02、FR-TOD-03） |
 | 画像 | `Tests/Images/demo_outdoor_pt_000.png`、`_025`、`_050`、`_075`（と `manifest.json` の項目） | — | パストレーサの間接拡散のみの正解画像。`Runtime.exe --scene Assets/Scenes/demo_outdoor.scene --time-of-day <時刻> --path-tracer indirect-diffuse --spp 4096 --seed 1 --resolution 960x540` で描き、候補として保存する（U-03-4。承認は最後の人の確認）。空と太陽を光源にする（D-GI-11）。マニフェストの項目は `"kind": "reference"`（L2 で描き直さず、テストが読むだけの画像。決めたこと 5）と、作った引数を `args` に持つ |

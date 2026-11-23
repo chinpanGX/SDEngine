@@ -42,7 +42,7 @@
 3. `MToonShading.h` を書き、テスト 1、2（受け入れ条件 (2)）を通す。
 4. `MToonReadback.hlsl` とテスト 3（受け入れ条件 (3)）を作って通す。測った最大誤差を `Build/test-log.txt` に出す。
 5. `MToonMaterialGpu`、`ToonAmbient`、`ToonLightInput`、`ToonDrawList`、`ToonForwardPass`（最小の形）、`MToon.hlsl` を作る。`RenderExtractSystem` に MToon の印を足す。
-6. エディタで同梱のモデルを置いて `test_toon_upper_body.scene` と `test_toon_full_body.scene` を作り、Git に入れる。ヘッドレス実行で描き、候補の画像（`Tests/Images/`）とマニフェストの項目を作る（承認待ち）。
+6. 同梱のモデルを置いた `test_toon_upper_body.scene` と `test_toon_full_body.scene` を、シーンの YAML（02_規約 §3.4）を直接書いて作り（D-TST-15）、読み込みのテストで開けることを確かめて Git に入れる。ヘッドレス実行で描き、候補の画像（`Tests/Images/`）とマニフェストの項目を作る（承認待ち）。
 7. `RunTests.bat` を回し、L2 の `test_toon` の行と Debug Layer の数を確かめる。
 
 ### テストコード（`Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp`）

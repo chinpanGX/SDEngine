@@ -36,7 +36,7 @@
 1. `SampleClip()`、`WrapClipTime()` と、そのテスト（下の 1、3）を作る。テストを先に書き、空の関数で失敗を確かめる。
 2. `HumanoidRestPose`、`RetargetHumanoid()` と、そのテスト（下の 2）を作る。
 3. `Animator`、`AnimatorPlaybackState`、`AnimatorSystem` を登録し、テスト 4、5 を通す。型情報の列挙と実行順の一覧に出ることも確かめる（FR-ECS-07 の決めたことの 1）。
-4. `--animation-time` を足し、`test_animation_pose.scene` をエディタで作って（同梱のモデルを置き、Animator を付けて Clips[0] に歩行を入れる）Git に入れる。ヘッドレス実行で描いて候補を作る（承認待ち）。
+4. `--animation-time` を足し、`test_animation_pose.scene` をシーンの YAML（02_規約 §3.4）を直接書いて作り（同梱のモデルを置き、Animator を付けて Clips[0] に歩行を入れる。D-TST-15）、読み込みのテストで開けることを確かめて Git に入れる。ヘッドレス実行で描いて候補を作る（承認待ち）。
 5. 足の最下点の高さを測るテスト（下の 6）で値を記録する。
 6. `AnimatorInspectorViewModel` と画面を作り、テストを通す。
 7. `RunTests.bat` を回す。

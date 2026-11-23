@@ -103,7 +103,7 @@ public void CameraAntiAliasingRowOffersNoneFxaaAndTaa()
 ### 実装で確かめること
 
 - Unity の URP のカメラの Anti-aliasing のシリアライズ名と値（URP は None 0、FXAA 1、SMAA 2、TAA 3）と、この型の値（None 0、TAA 1、FXAA 2）の違い。Unity のシーンを写すときの変換が要るかを、FR-RND-06 の型情報の名前と一緒に確かめ、要るなら変換の表を 1 か所に置く（値は振り直さない。D-ENG-62 (1)）。
-- HDR 出力（ACES 2.0・AgX・HDR 出力 FR-PP-07）のとき、FXAA の輝度を出力エンコードの前の値で求めて縁が崩れないか。
+- HDR 出力（AgX・HDR 出力 FR-PP-07）のとき、FXAA の輝度を出力エンコードの前の値で求めて縁が崩れないか。
 
 ### 決めたこと（2026-11-22）
 

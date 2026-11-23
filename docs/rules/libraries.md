@@ -66,8 +66,6 @@ paths:
 | ライブラリ | 入れ方 | 使い道 | 決定 | 補足 |
 |---|---|---|---|---|
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
-| OpenColorIO（PyOpenColorIO） | Python のパッケージ（`Tools/OcioBake/` のスクリプトだけで使う道具。エンジンにはリンクしない） | ACES 2.0 と AgX の LUT と比較用の値を焼く。焼いた結果は Git に入れ、テストはそれを読む（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手元、版、ライセンスを、入れるときにこの表に書く |
-| AgX の OCIO 設定 | Troy Sobotka が公開している AgX の OCIO 設定のファイル（`Tools/OcioBake/` の焼く処理が読む） | AgX の LUT を焼く（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手先と版を記録する。入手できなければ、FR-PP-07 の受け入れ条件のとおり式の参照実装に替える |
 
 ## 足し方と、版の上げ方
 

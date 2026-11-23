@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15）（2026-11-22: シーンとアセットの本体を Unity と同じ YAML にし、テストシーンを `<名前>.scene` に、Render Pipeline Asset を `.renderpipeline` にした。型情報の生成物の書き直しの手順を書いた。D-ENG-59、D-ENG-60、D-EDT-20）（2026-11-22: シーンの YAML は Asset が読んで CPU のデータを返し、Scene がそれでワールドを作る分担を書いた。D-ENG-61） |
+| 版 | v0.4（2026-11-20: `Assets/` と `Tools/AssetConvert/` を追加）（2026-11-22: EditorLink と、テスト、データ、ツールの置き場所を足した。D-ENG-52、D-TST-09）（2026-11-22: `Runtime/Shaders/Luts/` と `Tests/RunTests.TrxSummary.ps1` を足した。作業の計画の決めたこと（FR-PP-07、FR-TST-03）。D-PH-15）（2026-11-22: シーンとアセットの本体を Unity と同じ YAML にし、テストシーンを `<名前>.scene` に、Render Pipeline Asset を `.renderpipeline` にした。型情報の生成物の書き直しの手順を書いた。D-ENG-59、D-ENG-60、D-EDT-20）（2026-11-22: シーンの YAML は Asset が読んで CPU のデータを返し、Scene がそれでワールドを作る分担を書いた。D-ENG-61）（2026-11-23: `Runtime/Shaders/Luts/` と `Tools/OcioBake/` を消した。D-PP-08） |
 | 対象 | リポジトリの土台で作る、ソリューションとプロジェクトの構成 |
 | 状態 | **作成済み**（2026-11-20）。変更するときは、このファイルを先に書き換える |
 | 関連 | [1次情報/草案/03_decisions.md](1次情報/草案/03_decisions.md) の D-ENV、D-EDT-05。[開発環境.md](開発環境.md)。計画書 §3.1（レイヤ構成） |
@@ -38,7 +38,6 @@ Runtime/
   RenderPipeline/             静的ライブラリ。何を描くか（パスの並び、Volume、Renderer Feature、Surface Cache GI、ポストプロセス）。URP の RenderPipeline 相当
   EditorLink/                 静的ライブラリ。エディタとつなぐランタイム側（通信とネットワークのスレッド、メッセージの適用、エディタ用のビュー、カメラ、ピッキング、ギズモの操作）（D-ENG-52）
   Shaders/                    HLSL。ビルドで Build/bin/<構成>/Shaders/ にコピーし、ホットリロードはここを見張る（D-ENG-52）
-    Luts/                     Tools/OcioBake/ で焼いた ACES 2.0 などの LUT（.cube）。Git に入れる。ビルドで Build/bin/<構成>/Shaders/Luts/ にコピーする（FR-PP-07。D-PH-15）
   Runtime/                    Runtime.exe。main と組み立てだけ（D-ENG-52）
 Editor/
   Editor/                     Editor.exe（WPF）。画面だけ。機能ごとのフォルダ（Inspector/、Project/、Console/、SceneView/、Hierarchy/、Debugger/）。Fonts/ に同梱のフォントとアイコン（D-ENG-52）
@@ -67,7 +66,6 @@ Tools/
   RunEditor.bat               ビルドして、エディタを起動する
   AssetConvert/               資材の変換と検証のスクリプト（Python）。変換の元のファイル（BVH）も置く（D-AST-08）
   ProtocolGen/                メッセージの定義から C# を生成するツール（C# のコンソール）（D-ENG-52）
-  OcioBake/                   OCIO で LUT を焼くツール（Python）。焼いた LUT は Git に入れる（D-ENG-52）
   GetSponza.ps1               Sponza を Tests/Data/Sponza/ に取ってくる（D-TST-09）
 Build/                        出力。Git には入れない
   bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す

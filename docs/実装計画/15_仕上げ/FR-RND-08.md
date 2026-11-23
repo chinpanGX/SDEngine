@@ -118,7 +118,7 @@ public void MovingAnUpscalerUpIsUndoableAndSavedToYaml()
 ### 先に要るもの
 
 - TAA とジッタ（FR-RND-06）
-- PP パイプラインの骨格と基本トーンマップ（FR-PP-01）、ACES 2.0・AgX・HDR 出力（FR-PP-07。出力段と合わせて動く。12_描画 §5）
+- PP パイプラインの骨格と基本トーンマップ（FR-PP-01）、AgX・HDR 出力（FR-PP-07。出力段と合わせて動く。12_描画 §5）
 - Render Pipeline Asset の Inspector（FR-INS-09）
 - ヘッドレス実行と画像比較 CLI（FR-TST-01）、許容値と golden の変更履歴（FR-TST-05）
 - Enhanced Barriers への切替（FR-RG-07。`--compare-variants`、`--measure-frame-time`）

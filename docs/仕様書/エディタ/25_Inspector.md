@@ -155,7 +155,7 @@ Light の Range は既定 10 m、Spot Angle は 30°、Inner Spot Angle は 21.8
 |  +--------------------------------------------------------+  |
 |  | v [x] Tonemapping                            (?)  (:)  |  |
 |  |   ALL  NONE                                            |  |
-|  |   [x] Mode            [ACES 2.0              v]        |  |
+|  |   [x] Mode            [AgX                   v]        |  |
 |  | v [x] Bloom                                  (?)  (:)  |  |
 |  |   ALL  NONE                                            |  |
 |  |   [x] Threshold       [1.0       ]                     |  |
@@ -328,7 +328,7 @@ Add Component のポップアップ（Rendering を開いたところ）:
 - URP Asset に相当するアセット。Renderer Features の一覧に、トゥーンと SCGI の RenderFeature が並ぶ（D-RG-05）。それぞれ、「セルルック、スキニング、アニメーション」と「Surface Cache GI」を作るときに足す。
 - 値は例。Upscaler Priority（図の `(--)`）は、「アップスケーラの選択」（FR-RND-08）を作るときに足す（D-RND-08）。
 - Default Volume Profile は、Volume の Default Profile（Unity 6 の Default Volume Profile 相当。D-VOL-06）を指すアセット参照の欄（FR-INS-07）。中身は Exposure と Tonemapping（PBR Neutral）だけ（[13_Volume.md](../描画/13_Volume.md) §3.2。未確定事項 X-13-03 の推奨。2026-11-21、利用者の決定）。02 の S-10 には無い欄で、2026-11-21 に足した。
-- HDR Output（Off / HDR10 / scRGB）は、Game View と、エディタ無しで動かすときのウィンドウに掛ける。Scene View は SDR のまま。「ACES 2.0・AgX・HDR 出力」を作るときに足す（[14_ポストプロセス.md](../描画/14_ポストプロセス.md) の FR-PP-07。3.6 節）。02 の S-10 には無い欄で、2026-11-22 に足した。
+- HDR Output（Off / HDR10 / scRGB）は、Game View と、エディタ無しで動かすときのウィンドウに掛ける。Scene View は SDR のまま。「AgX・HDR 出力」を作るときに足す（[14_ポストプロセス.md](../描画/14_ポストプロセス.md) の FR-PP-07。3.6 節）。02 の S-10 には無い欄で、2026-11-22 に足した。
 - 「Toon: Receive SSAO」「Toon: Receive SSR」は、トゥーンの画素に SSAO と SSR を掛けるかの bool。既定は両方 false（掛けない）。マテリアルと Volume には置かない（[16_セルルックとスキニング.md](../キャラクター/16_セルルックとスキニング.md) §2 の注。未確定事項 N-16-04 の推奨。2026-11-21、利用者の決定）。02 の S-10 には無い欄で、2026-11-21 に足した。判定は「GTAO と SSR」（FR-RND-07。[12_描画.md](../描画/12_描画.md)）。
 
 ## 5. 他の仕様書への依存

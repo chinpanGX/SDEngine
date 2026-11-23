@@ -73,7 +73,7 @@ FR-GI-04 の収束後の測定は静止カメラで 256 フレーム経過した
 
 | ID | 決定 | 日付 | 出典 |
 |---|---|---|---|
-| D-SCOPE-03 | 最新機能を取り入れる: Surface Cache GI（Unity 6.7 の SCGI 相当）、ACES 2.0 / AgX / Khronos PBR Neutral と HDR 出力、URP 6.7 相当の SSR / GTAO | 11-18 | 03 §2 |
+| D-SCOPE-03 | 最新機能を取り入れる: Surface Cache GI（Unity 6.7 の SCGI 相当）、AgX / Khronos PBR Neutral と HDR 出力（ACES 2.0 は D-PP-08 でやめた）、URP 6.7 相当の SSR / GTAO | 11-18 | 03 §2 |
 | D-SCOPE-14 | 完成の定義は、01 の §2〜§18、§21、§22 の全範囲（ポストプロセスを含む）。「画面クリアと三角形」から「仕上げ」までのすべてを作る。期間は固定しない。目的はポートフォリオ。（U-09 により、NFR（01 §19）を含め、任意・ストレッチ項目を除く。03 への追記は未実施） | 11-20 | 03 §2、U-09 |
 | D-ENV-01 | 開発機は Windows 11 と DXR Tier 1.1 対応 GPU。理由: SCGI に DXR が必須 | 11-18 | 03 §3 |
 | D-ENG-04 | レイトレーシングは DXR 1.1 のインライン `RayQuery`。SM 6.9 の SER は「仕上げ」で任意に試す。1.72x のプレビュー機能は追わない | 11-18 | 03 §4 |
