@@ -616,6 +616,13 @@ namespace SDEngine
             {
                 return std::unexpected(frames.error());
             }
+            Rhi::BarrierMode barrier_mode = request.barrier_mode;
+            if (barrier_mode == Rhi::BarrierMode::Enhanced && !device.SupportsEnhancedBarriers())
+            {
+                LogWarning("この GPU は Enhanced Barriers を使えないので、従来のバリアで描く");
+                barrier_mode = Rhi::BarrierMode::Legacy;
+            }
+            (*frames)->GetCommandList().SetBarrierMode(barrier_mode);
             RenderPipeline::TextureUploader textures(device, **heap, **frames);
             RenderPipeline::ModelUploader uploader(device, **heap, **frames, textures);
             // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
@@ -693,6 +700,7 @@ namespace SDEngine
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
 
             RenderGraph::RenderGraph graph;
+            graph.SetBarrierMode(barrier_mode);
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
@@ -757,6 +765,12 @@ namespace SDEngine
                             });
                     }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
+                    if (request.barrier_report != nullptr)
+                    {
+                        request.barrier_report->mode = compiled.barrier_mode;
+                        request.barrier_report->count = compiled.emitted_barrier_count;
+                        request.barrier_report->is_valid = true;
+                    }
                     if (averager && frame == 0)
                     {
                         std::vector<std::string> names;
@@ -898,6 +912,11 @@ namespace SDEngine
     void SetTestDataDirectory(std::filesystem::path directory)
     {
         DataDirectoryOverride() = std::move(directory);
+    }
+
+    std::filesystem::path GetTestDataDirectory()
+    {
+        return FindTestDataDirectory();
     }
 
     std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name)

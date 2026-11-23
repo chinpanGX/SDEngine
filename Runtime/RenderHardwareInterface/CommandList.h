@@ -8,10 +8,12 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/BarrierMode.h"
 #include "RenderHardwareInterface/ResourceState.h"
 
 struct ID3D12CommandAllocator;
 struct ID3D12GraphicsCommandList;
+struct ID3D12GraphicsCommandList7;
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -42,6 +44,12 @@ namespace SDEngine::RenderHardwareInterface
         // FrameResources が使い回すアロケータで記録を始める。アロケータは GPU が使い終え、Reset してあるものを渡す。
         [[nodiscard]] Result<void> Begin(ID3D12CommandAllocator& external_allocator);
         [[nodiscard]] Result<void> End();
+
+        // バリアの出し方（FR-RG-07）。既定は Legacy。Enhanced は Device::SupportsEnhancedBarriers が true
+        // のときだけ選べる （Create で ID3D12GraphicsCommandList7
+        // を取れなかったときも選べない）。記録の途中で切り替えない。
+        void SetBarrierMode(BarrierMode mode);
+        [[nodiscard]] BarrierMode GetBarrierMode() const noexcept;
 
         // state は D3D12_RESOURCE_STATES。
         void Transition(Texture& texture, uint32_t state);
@@ -104,5 +112,8 @@ namespace SDEngine::RenderHardwareInterface
 
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> list;
+        // Enhanced Barriers 用。取れなければ空。
+        Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList7> list7;
+        BarrierMode barrier_mode = BarrierMode::Legacy;
     };
 }

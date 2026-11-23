@@ -231,6 +231,9 @@ rem Determinism (NFR-03): the same scene drawn twice must give identical images.
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
 rem Pass GPU timings (FR-DBG-03): test_sponza at 1080p, the first 120 frames dropped, the next 60 averaged. Not the reference GPU = SKIP with the values.
 call :l2passtimings
+rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
+call :l2barriervariants
+call :l2barrierframetime
 >> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
@@ -274,6 +277,35 @@ exit /b 0
 :l2skip
 >> "%OUT%" echo [SKIP] L2 image %~1 - missing data (exit code 5, see the log)
 set /a L2_SKIP+=1
+exit /b 0
+
+:l2barriervariants
+>> "%LOG%" echo ----- L2 barrier-variants -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --compare-variants barrier-mode=legacy,enhanced --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "BV_RC=%ERRORLEVEL%"
+if "%BV_RC%"=="0" >> "%OUT%" echo [PASS] L2 barrier-variants - legacy and enhanced barriers give the same image within the image test tolerance, Debug Layer and GPU-Based Validation messages 0, enhanced barrier count not above legacy (FR-RG-07)
+if "%BV_RC%"=="0" exit /b 0
+if "%BV_RC%"=="5" >> "%OUT%" echo [SKIP] L2 barrier-variants - missing data or Enhanced Barriers not supported (exit code 5, see the log)
+if "%BV_RC%"=="5" set /a L2_SKIP+=1
+if "%BV_RC%"=="5" exit /b 0
+>> "%OUT%" echo [FAIL] L2 barrier-variants - Runtime.exe exit code %BV_RC% (image difference, Debug Layer message or barrier count, see the log)
+set "FAILED=1"
+exit /b 0
+
+:l2barrierframetime
+set "BF_JSON=%BUILD%\perf\barrier.json"
+if not exist "%BUILD%\perf" mkdir "%BUILD%\perf"
+if exist "%BF_JSON%" del "%BF_JSON%"
+>> "%LOG%" echo ----- L2 barrier-frame-time -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --frames 720 --compare-variants barrier-mode=legacy,enhanced --debug-layer --gpu-validation --pass-timings "%BF_JSON%" >> "%LOG%" 2>&1
+set "BF_RC=%ERRORLEVEL%"
+set "BF_LINES=%BUILD%\perf\barrier_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-FrameTimeRatio.ps1" -JsonPath "%BF_JSON%" -RuntimeExitCode %BF_RC% > "%BF_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%BF_LINES%" >> "%OUT%"
+type "%BF_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%BF_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
 exit /b 0
 
 :l2determinism

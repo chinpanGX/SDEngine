@@ -60,6 +60,8 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
+        // Enhanced Barriers 用。取れなくても従来のバリアで動く（SetBarrierMode が止める）。
+        commands->list.As(&commands->list7);
         // 作った直後は記録中なので、閉じて Begin から使う形にそろえる。
         hr = commands->list->Close();
         if (FAILED(hr))
@@ -104,10 +106,130 @@ namespace SDEngine::RenderHardwareInterface
         return {};
     }
 
+    namespace
+    {
+        // 1 回の ResourceBarriers で出せる数の上限（パスが触るリソースの数。固定の置き場に詰め、確保しない）。
+        constexpr size_t MAX_BARRIERS = 32;
+        constexpr uint32_t ALL_SUBRESOURCES = 0xFFFFFFFFu;
+
+        // before の Sync と Access は今の状態（D3D12 の値）から、Layout は texture が持つ値から作る。
+        D3D12_TEXTURE_BARRIER MakeTextureBarrier(Texture& texture, const EnhancedBarrierDesc& before,
+                                                 const EnhancedBarrierDesc& after)
+        {
+            D3D12_TEXTURE_BARRIER barrier = {};
+            barrier.SyncBefore = static_cast<D3D12_BARRIER_SYNC>(before.sync);
+            barrier.SyncAfter = static_cast<D3D12_BARRIER_SYNC>(after.sync);
+            barrier.AccessBefore = static_cast<D3D12_BARRIER_ACCESS>(before.access);
+            barrier.AccessAfter = static_cast<D3D12_BARRIER_ACCESS>(after.access);
+            barrier.LayoutBefore = static_cast<D3D12_BARRIER_LAYOUT>(texture.GetLayout());
+            barrier.LayoutAfter = static_cast<D3D12_BARRIER_LAYOUT>(after.layout);
+            barrier.pResource = texture.GetResource();
+            // NumMipLevels が 0 のときは IndexOrFirstMipLevel がサブリソースの番号で、0xFFFFFFFF は全サブリソース。
+            barrier.Subresources.IndexOrFirstMipLevel = ALL_SUBRESOURCES;
+            barrier.Subresources.NumMipLevels = 0;
+            barrier.Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE;
+            return barrier;
+        }
+
+        // Sync、Access、Layout がすべて同じなら、バリアは要らない。
+        bool NeedsEnhancedBarrier(const Texture& texture, const EnhancedBarrierDesc& before,
+                                  const EnhancedBarrierDesc& after)
+        {
+            return before.sync != after.sync || before.access != after.access || texture.GetLayout() != after.layout;
+        }
+
+        void SubmitTextureBarriers(ID3D12GraphicsCommandList7& list, const D3D12_TEXTURE_BARRIER* barriers,
+                                   uint32_t count)
+        {
+            D3D12_BARRIER_GROUP group = {};
+            group.Type = D3D12_BARRIER_TYPE_TEXTURE;
+            group.NumBarriers = count;
+            group.pTextureBarriers = barriers;
+            list.Barrier(1, &group);
+        }
+
+        // 従来の API で作ったままのテクスチャ（Layout が LAYOUT_LEGACY）を、従来のバリアで COMMON へ遷移させ、Enhanced
+        // のバリアを使える形にする。最初の 1 回だけ出る。
+        void LeaveLegacyState(ID3D12GraphicsCommandList& list, Texture& texture)
+        {
+            if (texture.GetLayout() != LAYOUT_LEGACY)
+            {
+                return;
+            }
+            constexpr uint32_t COMMON_STATE = 0;
+            if (texture.GetState() != COMMON_STATE)
+            {
+                D3D12_RESOURCE_BARRIER barrier = {};
+                barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+                barrier.Transition.pResource = texture.GetResource();
+                barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+                barrier.Transition.StateBefore = static_cast<D3D12_RESOURCE_STATES>(texture.GetState());
+                barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COMMON;
+                list.ResourceBarrier(1, &barrier);
+            }
+            texture.SetState(COMMON_STATE);
+            texture.SetLayout(static_cast<uint32_t>(D3D12_BARRIER_LAYOUT_COMMON));
+        }
+
+        // 今の状態から after の組へ。出した（または状態だけ更新した）ら、texture の状態と Layout を更新する。
+        void TransitionEnhanced(ID3D12GraphicsCommandList& legacy_list, ID3D12GraphicsCommandList7& list,
+                                Texture& texture, uint32_t state, const EnhancedBarrierDesc& after)
+        {
+            LeaveLegacyState(legacy_list, texture);
+            const EnhancedBarrierDesc before = ToEnhancedBarrierFromD3D12State(texture.GetState());
+            Check(before.is_valid && after.is_valid, "Enhanced Barriers の表に無いリソースの状態");
+            if (NeedsEnhancedBarrier(texture, before, after))
+            {
+                const D3D12_TEXTURE_BARRIER barrier = MakeTextureBarrier(texture, before, after);
+                SubmitTextureBarriers(list, &barrier, 1);
+            }
+            texture.SetState(state);
+            texture.SetLayout(after.layout);
+        }
+
+        // メモリの持ち主の切り替え。after の中身は未定義（Layout を UNDEFINED から始め、DISCARD を付ける）。
+        void AliasingEnhanced(ID3D12GraphicsCommandList7& list, Texture& after)
+        {
+            const EnhancedBarrierDesc target = ToEnhancedBarrierFromD3D12State(after.GetState());
+            Check(target.is_valid, "Enhanced Barriers の表に無いリソースの状態");
+            D3D12_TEXTURE_BARRIER barrier = {};
+            barrier.SyncBefore = D3D12_BARRIER_SYNC_ALL;
+            barrier.SyncAfter = static_cast<D3D12_BARRIER_SYNC>(target.sync);
+            barrier.AccessBefore = D3D12_BARRIER_ACCESS_NO_ACCESS;
+            barrier.AccessAfter = static_cast<D3D12_BARRIER_ACCESS>(target.access);
+            barrier.LayoutBefore = D3D12_BARRIER_LAYOUT_UNDEFINED;
+            barrier.LayoutAfter = static_cast<D3D12_BARRIER_LAYOUT>(target.layout);
+            barrier.pResource = after.GetResource();
+            barrier.Subresources.IndexOrFirstMipLevel = ALL_SUBRESOURCES;
+            barrier.Subresources.NumMipLevels = 0;
+            barrier.Flags = D3D12_TEXTURE_BARRIER_FLAG_DISCARD;
+            SubmitTextureBarriers(list, &barrier, 1);
+            after.SetLayout(target.layout);
+        }
+    }
+
+    void CommandList::SetBarrierMode(BarrierMode mode)
+    {
+        Check(mode == BarrierMode::Legacy || this->list7 != nullptr,
+              "Enhanced Barriers を使えない CommandList で Enhanced を選んだ");
+        this->barrier_mode = mode;
+    }
+
+    BarrierMode CommandList::GetBarrierMode() const noexcept
+    {
+        return this->barrier_mode;
+    }
+
     void CommandList::Transition(Texture& texture, uint32_t state)
     {
         if (texture.GetState() == state)
         {
+            return;
+        }
+        if (this->barrier_mode == BarrierMode::Enhanced)
+        {
+            TransitionEnhanced(*this->list.Get(), *this->list7.Get(), texture, state,
+                               ToEnhancedBarrierFromD3D12State(state));
             return;
         }
         D3D12_RESOURCE_BARRIER barrier = {};
@@ -122,8 +244,51 @@ namespace SDEngine::RenderHardwareInterface
 
     void CommandList::ResourceBarriers(std::span<const ResourceTransition> transitions)
     {
+        if (this->barrier_mode == BarrierMode::Enhanced)
+        {
+            // D3D12_TEXTURE_BARRIER の並びは固定の置き場に詰め、毎フレームの確保を避ける。
+            std::array<D3D12_TEXTURE_BARRIER, MAX_BARRIERS> barriers = {};
+            std::array<Texture*, MAX_BARRIERS> textures = {};
+            std::array<uint32_t, MAX_BARRIERS> states = {};
+            std::array<uint32_t, MAX_BARRIERS> layouts = {};
+            uint32_t barrier_count = 0;
+            uint32_t update_count = 0;
+            for (const ResourceTransition& transition : transitions)
+            {
+                Check(transition.texture != nullptr, "遷移させるテクスチャが空");
+                const uint32_t after_state = ToD3D12State(transition.after);
+                if (transition.texture->GetState() == after_state)
+                {
+                    continue;
+                }
+                LeaveLegacyState(*this->list.Get(), *transition.texture);
+                Check(update_count < MAX_BARRIERS, "1 回に出すバリアの数が上限を超えた");
+                const EnhancedBarrierDesc before = ToEnhancedBarrierFromD3D12State(transition.texture->GetState());
+                const EnhancedBarrierDesc after = ToEnhancedBarrier(transition.after);
+                Check(before.is_valid && after.is_valid, "Enhanced Barriers の表に無いリソースの状態");
+                if (NeedsEnhancedBarrier(*transition.texture, before, after))
+                {
+                    barriers[barrier_count] = MakeTextureBarrier(*transition.texture, before, after);
+                    ++barrier_count;
+                }
+                textures[update_count] = transition.texture;
+                states[update_count] = after_state;
+                layouts[update_count] = after.layout;
+                ++update_count;
+            }
+            if (barrier_count > 0)
+            {
+                SubmitTextureBarriers(*this->list7.Get(), barriers.data(), barrier_count);
+            }
+            for (uint32_t index = 0; index < update_count; ++index)
+            {
+                textures[index]->SetState(states[index]);
+                textures[index]->SetLayout(layouts[index]);
+            }
+            return;
+        }
+
         // 1 回の呼び出しの数は少ない（パスが触るリソースの数）ので、固定の長さの置き場に詰める。
-        constexpr size_t MAX_BARRIERS = 32;
         std::array<D3D12_RESOURCE_BARRIER, MAX_BARRIERS> barriers = {};
         std::array<Texture*, MAX_BARRIERS> textures = {};
         std::array<uint32_t, MAX_BARRIERS> states = {};
@@ -160,6 +325,11 @@ namespace SDEngine::RenderHardwareInterface
 
     void CommandList::AliasingBarrier(Texture& before, Texture& after)
     {
+        if (this->barrier_mode == BarrierMode::Enhanced)
+        {
+            AliasingEnhanced(*this->list7.Get(), after);
+            return;
+        }
         D3D12_RESOURCE_BARRIER barrier = {};
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;
         barrier.Aliasing.pResourceBefore = before.GetResource();
@@ -169,6 +339,11 @@ namespace SDEngine::RenderHardwareInterface
 
     void CommandList::AliasingBarrierFromAll(Texture& after)
     {
+        if (this->barrier_mode == BarrierMode::Enhanced)
+        {
+            AliasingEnhanced(*this->list7.Get(), after);
+            return;
+        }
         // pResourceBefore が nullptr は、重なるすべてのリソースを指す（D3D12 の決まり）。
         D3D12_RESOURCE_BARRIER barrier = {};
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;
