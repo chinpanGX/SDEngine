@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -8,6 +9,7 @@
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
+#include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -30,6 +32,14 @@ namespace SDEngine::RenderPipeline
         uint32_t index_count = 0;
         uint32_t object_offset = 0;
         bool double_sided = false;
+    };
+
+    // 影を割り当てるライト 1 つ分の、影を描くときのバイアスと位置。
+    struct PunctualShadowBias
+    {
+        float depth_bias = 1.0f;
+        float normal_bias = 1.0f;
+        Float3 position;
     };
 
     // 透明の描画項目 1 つ分。sort_distance は、カメラから物体の中心までの距離で、大きいほど奥。order
@@ -55,7 +65,9 @@ namespace SDEngine::RenderPipeline
         // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
         // 影を描く（深度だけ。FR-RND-04）。
-        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> shadow_caster;
+        // 添字は ShadowDepthBiasLevel。段ごとにラスタライザの深度バイアスが違う。
+        std::array<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>, SHADOW_DEPTH_BIAS_LEVELS>
+            shadow_caster;
         // クラスタごとのライトリストを作る（パス 7）。出力のバッファも持つ。
         std::unique_ptr<ClusteredLightCuller> cluster_culler;
 
@@ -67,7 +79,10 @@ namespace SDEngine::RenderPipeline
         // 影を割り当てるライトの作業用（容量は使い回す）。punctual_biases は PunctualLightGpu の並びの番号ごとの
         // (深度, 法線) バイアス。
         std::vector<ShadowAtlasLightInput> shadow_inputs;
-        std::vector<Float2> punctual_biases;
+        std::vector<PunctualShadowBias> punctual_biases;
+        // Directional の深度バイアスと法線バイアス、カスケードごとの 1 テクセルのワールドの大きさ（影を描く側が使う）。
+        Float2 directional_bias = {1.0f, 1.0f};
+        float cascade_texel_size[MAX_SHADOW_CASCADES] = {};
         // リングの中の ShadowConstants の場所。cascade_count が 0 なら Directional の影を描かない。
         uint32_t shadow_offset = 0;
         uint32_t shadow_cascade_count = 0;

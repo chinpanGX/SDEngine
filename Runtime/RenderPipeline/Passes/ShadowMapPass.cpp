@@ -3,6 +3,7 @@
 #include "RenderPipeline/Passes/ShadowMapPass.h"
 
 #include <array>
+#include <bit>
 
 #include <d3d12.h>
 
@@ -19,13 +20,25 @@ namespace SDEngine::RenderPipeline
 
     namespace
     {
-        // 1 枚の影の深度に、不透明の描画項目を、ring の matrix_offset にある行列で描く。
-        void DrawCasters(Rhi::CommandList& commands, const DeferredPassData& d, uint32_t matrix_offset)
+        // 1 枚の影の深度に、不透明の描画項目を、ring の matrix_offset にある行列で描く。Normal Bias は頂点シェーダが、
+        // 頂点を法線方向へ normal_scale（Directional は m、Point と Spot は距離 1 あたりの m）だけずらして掛ける。
+        // punctual が true なら、ずらす量にライトの位置 light_position からの距離を掛ける。
+        void DrawCasters(Rhi::CommandList& commands, const DeferredPassData& d, uint32_t matrix_offset,
+                         float normal_scale, const Float3& light_position, bool punctual)
         {
             for (const DeferredDrawItem& item : d.draws)
             {
                 const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
-                    item.vertex_index, item.index_index, d.ring_index, matrix_offset, item.object_offset};
+                    item.vertex_index,
+                    item.index_index,
+                    d.ring_index,
+                    matrix_offset,
+                    item.object_offset,
+                    std::bit_cast<uint32_t>(normal_scale),
+                    std::bit_cast<uint32_t>(light_position.x),
+                    std::bit_cast<uint32_t>(light_position.y),
+                    std::bit_cast<uint32_t>(light_position.z),
+                    punctual ? 1u : 0u};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(item.index_count);
             }
@@ -58,22 +71,27 @@ namespace SDEngine::RenderPipeline
                     {
                         continue;
                     }
-                    commands.SetPipelineDepthOnly(*d.root, *d.shadow_caster, cascades, slice);
+                    commands.SetPipelineDepthOnly(*d.root, *d.shadow_caster[ShadowDepthBiasLevel(d.directional_bias.x)],
+                                                  cascades, slice);
                     commands.SetViewportAndScissor(cascade_size, cascade_size);
-                    DrawCasters(commands, d, d.shadow_offset + slice * static_cast<uint32_t>(sizeof(Matrix4x4)));
+                    DrawCasters(commands, d, d.shadow_offset + slice * static_cast<uint32_t>(sizeof(Matrix4x4)),
+                                d.directional_bias.y * d.cascade_texel_size[slice], Float3{}, false);
                 }
 
                 commands.ClearShadowMap(atlas, 0);
                 if (!d.shadow_atlas.tiles.empty() && !d.draws.empty())
                 {
-                    commands.SetPipelineDepthOnly(*d.root, *d.shadow_caster, atlas, 0);
                     for (size_t index = 0; index < d.shadow_atlas.tiles.size(); ++index)
                     {
                         const ShadowAtlasTile& tile = d.shadow_atlas.tiles[index];
+                        const PunctualShadowBias& bias = d.punctual_biases[tile.light_index];
+                        commands.SetPipelineDepthOnly(*d.root, *d.shadow_caster[ShadowDepthBiasLevel(bias.depth_bias)],
+                                                      atlas, 0);
                         commands.SetViewportAndScissorRect(tile.x, tile.y, tile.size, tile.size);
                         DrawCasters(commands, d,
                                     d.shadow_offset + static_cast<uint32_t>(sizeof(ShadowConstants)) +
-                                        static_cast<uint32_t>(index * sizeof(ShadowTileGpu)));
+                                        static_cast<uint32_t>(index * sizeof(ShadowTileGpu)),
+                                    bias.normal_bias * tile.texel_size_at_unit_distance, bias.position, true);
                     }
                 }
 

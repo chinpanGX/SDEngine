@@ -65,6 +65,8 @@ namespace SDEngine::RenderHardwareInterface
         {
             desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
         }
+        desc.RasterizerState.DepthBias = options.depth_bias;
+        desc.RasterizerState.SlopeScaledDepthBias = options.slope_scaled_depth_bias;
         desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
         desc.DepthStencilState.DepthEnable = options.depth_format.has_value() ? TRUE : FALSE;
         desc.DepthStencilState.DepthWriteMask =

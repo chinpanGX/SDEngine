@@ -159,20 +159,27 @@ namespace SDEngine::RenderPipeline
             data.transparent[double_sided] = std::move(*transparent_pso);
         }
 
-        // 影の深度（D32_FLOAT）。バイアスは受け手の側で掛けるので、PSO の深度バイアスは使わない。薄い面も落とすように、
-        // 裏面も描く。
-        Rhi::GraphicsPipelineOptions caster_options;
-        caster_options.depth_format = Rhi::Format::D32Float;
-        caster_options.double_sided = true;
-        auto caster_pso =
-            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, shadow_caster->vertex, shadow_caster->pixel,
-                                                      std::span<const Rhi::Format>(), caster_options),
-                   "影の PSO を作れない");
-        if (!caster_pso)
+        // 影の深度（D32_FLOAT）。Depth Bias は PSO のラスタライザの深度バイアスで掛ける（Normal Bias は
+        // ShadowCaster.hlsl）。 ライトごとの値に合わせて選べるように、段ごとに PSO
+        // を作る。薄い面も落とすように、裏面も描く。Reverse-Z なので、 奥へずらすには負の値。
+        for (uint32_t level = 0; level < SHADOW_DEPTH_BIAS_LEVELS; ++level)
         {
-            return std::unexpected(caster_pso.error());
+            const float bias = static_cast<float>(level) * SHADOW_DEPTH_BIAS_STEP;
+            Rhi::GraphicsPipelineOptions caster_options;
+            caster_options.depth_format = Rhi::Format::D32Float;
+            caster_options.double_sided = true;
+            caster_options.depth_bias = -static_cast<int32_t>(bias * static_cast<float>(SHADOW_DEPTH_BIAS_UNITS));
+            caster_options.slope_scaled_depth_bias = -bias * SHADOW_SLOPE_BIAS_PER_UNIT;
+            auto caster_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, shadow_caster->vertex,
+                                                                        shadow_caster->pixel,
+                                                                        std::span<const Rhi::Format>(), caster_options),
+                                     "影の PSO を作れない");
+            if (!caster_pso)
+            {
+                return std::unexpected(caster_pso.error());
+            }
+            data.shadow_caster[level] = std::move(*caster_pso);
         }
-        data.shadow_caster = std::move(*caster_pso);
 
         auto cascade_map =
             Report(Rhi::Texture::CreateShadowMap(device, data.shadow_settings.resolution,
@@ -441,6 +448,11 @@ namespace SDEngine::RenderPipeline
                                                   camera_view.m[3][2]};
                 constants.directional_depth_bias = light.depth_bias;
                 constants.directional_normal_bias = light.normal_bias;
+                d.directional_bias = {light.depth_bias, light.normal_bias};
+                for (uint32_t index = 0; index < MAX_SHADOW_CASCADES; ++index)
+                {
+                    d.cascade_texel_size[index] = constants.cascade_texel_size[index];
+                }
             }
             break;
         }
@@ -459,7 +471,7 @@ namespace SDEngine::RenderPipeline
             {
                 break;
             }
-            d.punctual_biases.push_back({light.depth_bias, light.normal_bias});
+            d.punctual_biases.push_back({light.depth_bias, light.normal_bias, light.position});
             if (light.cast_shadows)
             {
                 ShadowAtlasLightInput input;
@@ -490,8 +502,8 @@ namespace SDEngine::RenderPipeline
             gpu.uv_offset = {static_cast<float>(tile.x) * inverse_size, static_cast<float>(tile.y) * inverse_size};
             gpu.uv_size = static_cast<float>(tile.size) * inverse_size;
             gpu.texel_size_at_unit_distance = tile.texel_size_at_unit_distance;
-            gpu.depth_bias = d.punctual_biases[tile.light_index].x;
-            gpu.normal_bias = d.punctual_biases[tile.light_index].y;
+            gpu.depth_bias = d.punctual_biases[tile.light_index].depth_bias;
+            gpu.normal_bias = d.punctual_biases[tile.light_index].normal_bias;
             std::memcpy(base + sizeof(ShadowConstants) + index * sizeof(ShadowTileGpu), &gpu, sizeof(gpu));
         }
         for (const ShadowAtlasLight& light : d.shadow_atlas.lights)

@@ -1,7 +1,6 @@
 // 影（FR-RND-04）。Directional の CSM（4 枚の D32_FLOAT の配列）と、Point と Spot のシャドウアトラス（4096 x 4096、
 // 512 のタイル）を、比較サンプラ（Reverse-Z なので GREATER_EQUAL）の PCF 5 x 5 で引く。カスケードの間のブレンドはしない（D-RND-05）。
-// バイアスは受け手の側で掛ける。ワールド座標を、法線の向きに normal_bias テクセル、光の向きに depth_bias テクセル
-// 動かしてから、影のクリップ空間に写す（テクセル = その位置での影のテクセルのワールドの大きさ）。
+// バイアスは影を描く側で掛ける（Normal Bias は ShadowCaster.hlsl、Depth Bias は影の PSO のラスタライザ）。受け手は掛けない。
 // 定数の並びは RenderPipeline/Shadows/ShadowConstants.h と同じ。shadow_offset は、リングの中の ShadowConstants の場所。
 #ifndef SHADOWS_HLSLI
 #define SHADOWS_HLSLI
@@ -71,10 +70,7 @@ float SampleDirectionalShadow(ByteAddressBuffer ring, uint shadow_offset, float3
     {
         cascade += (c + 1 < counts.x && view_depth >= cascade_far[c]) ? 1 : 0;
     }
-    const float texel = asfloat(ring.Load(shadow_offset + SHADOW_CASCADE_TEXEL + cascade * 4));
-    const float4 bias = asfloat(ring.Load4(shadow_offset + SHADOW_BIAS));
-    const float3 biased = world_position + normal * (bias.y * texel) + to_light * (bias.x * texel);
-    const float4 clip = mul(float4(biased, 1.0), LoadShadowMatrix(ring, shadow_offset + SHADOW_CASCADE_VP + cascade * 64));
+    const float4 clip = mul(float4(world_position, 1.0), LoadShadowMatrix(ring, shadow_offset + SHADOW_CASCADE_VP + cascade * 64));
     const float2 uv = clip.xy * float2(0.5, -0.5) + 0.5;
     if (any(uv < 0.0) || any(uv > 1.0) || clip.z < 0.0 || clip.z > 1.0)
     {
@@ -118,10 +114,7 @@ float SamplePunctualShadow(ByteAddressBuffer ring, uint shadow_offset, uint shad
     }
     const uint base = shadow_offset + SHADOW_TILES + tile * SHADOW_TILE_STRIDE;
     const float4 rect = asfloat(ring.Load4(base + 64));  // uv_offset.xy、uv_size、距離 1 でのテクセルの大きさ
-    const float4 bias = asfloat(ring.Load4(base + 80));  // 深度バイアス、法線バイアス
-    const float texel = rect.w * length(world_position - light_position);
-    const float3 biased = world_position + normal * (bias.y * texel) + light_direction * (bias.x * texel);
-    const float4 clip = mul(float4(biased, 1.0), LoadShadowMatrix(ring, base));
+    const float4 clip = mul(float4(world_position, 1.0), LoadShadowMatrix(ring, base));
     if (clip.w <= 0.0)
     {
         return 1.0;
