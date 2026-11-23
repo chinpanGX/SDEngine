@@ -32,7 +32,7 @@ TEST_CASE("TimeOfDay defaults match the registered type info")
     CHECK(defaults.day_length == 120.0f);
     CHECK(defaults.sun_source == SDEngine::EntityRef{});
     CHECK(defaults.orbit_tilt == 35.0f);
-    CHECK(SDEngine::Scene::TimeOfDay::kMinDayLength == 1.0f);
+    CHECK(SDEngine::Scene::TimeOfDay::MIN_DAY_LENGTH == 1.0f);
 
     const auto info = SDEngine::TypeRegistry::Get().FindComponent("TimeOfDay");
     REQUIRE(info.has_value());
@@ -43,7 +43,7 @@ TEST_CASE("TimeOfDay defaults match the registered type info")
     CHECK(Field(type, "time").default_value() == nlohmann::json(0.5));
     CHECK(Field(type, "time").meta.range == SDEngine::FieldRange{0.0f, 1.0f});
     CHECK(Field(type, "dayLength").default_value() == nlohmann::json(120.0));
-    CHECK(Field(type, "dayLength").meta.min == SDEngine::Scene::TimeOfDay::kMinDayLength);
+    CHECK(Field(type, "dayLength").meta.min == SDEngine::Scene::TimeOfDay::MIN_DAY_LENGTH);
     CHECK(Field(type, "dayLength").meta.unit == "sec");
     CHECK(Field(type, "sunSource").default_value().is_null());
     REQUIRE(Field(type, "sunSource").ref.has_value());

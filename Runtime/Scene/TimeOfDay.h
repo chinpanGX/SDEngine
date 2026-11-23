@@ -10,7 +10,7 @@ namespace SDEngine::Scene
     struct TimeOfDay
     {
         // day_length の下限（秒）。0 での割り算を防ぐため、型情報の min とシステムの両方がこの値を使う。
-        static constexpr float kMinDayLength = 1.0f;
+        static constexpr float MIN_DAY_LENGTH = 1.0f;
 
         float time = 0.5f;
         float day_length = 120.0f;
