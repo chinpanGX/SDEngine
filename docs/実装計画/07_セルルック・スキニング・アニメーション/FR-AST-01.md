@@ -25,10 +25,10 @@
 | 資材 | 調べるもの |
 |---|---|
 | キャラクター | `Assets/Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm`、同じフォルダの `LICENSE.md` |
-| 背景（Forest Nature Pack） | `Assets/Environment/KayKit/Forest/` があり、`.gltf` が 1 つ以上ある |
-| 背景（City Builder Bits） | `Assets/Environment/KayKit/CityBuilderBits/` があり、`.gltf` が 1 つ以上ある |
+| 背景（Forest Nature Pack） | `Assets/Environment/KayKit/Forest/` があり、`.gltf` が 1 つ以上ある（ファイルだけを数える）。各 `.gltf` が参照する外部のバッファ（`.bin`）とテクスチャ（`data:` は除く）が、`.gltf` の隣にある |
+| 背景（City Builder Bits） | `Assets/Environment/KayKit/CityBuilderBits/` があり、`.gltf` が 1 つ以上ある（ファイルだけを数える）。各 `.gltf` が参照する外部のバッファ（`.bin`）とテクスチャ（`data:` は除く）が、`.gltf` の隣にある |
 | 歩行 | `Assets/Motions/Walk/walk_normal_002.vrma`、同じフォルダの `LICENSE.txt`、`NOTICE.md` |
-| 歩行の変換のスクリプトと元の BVH | `Tools/AssetConvert/README.md`、`Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh`、`Tools/AssetConvert/source/` の LICENSE で始まるファイル |
+| 歩行の変換のスクリプトと元の BVH | `Tools/AssetConvert/README.md`、`bvh_to_vrma.py`、`bvhlib.py`、`tpose_fit.py`（同じフォルダ）、`Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh`、`Tools/AssetConvert/source/` の LICENSE で始まるファイル |
 | アイドル | 置いたら足す（§3.1 の表に場所が書かれたあと） |
 
 - 今ある資材（キャラクター、KayKit の 2 パック、歩行）は、§3.1 の場所に置かれている（2026-11-22 に `Assets/` を見て確かめた）。
@@ -67,20 +67,24 @@ $requiredFiles = @(
     'Assets/Motions/Walk/LICENSE.txt',
     'Assets/Motions/Walk/NOTICE.md',
     'Tools/AssetConvert/README.md',
+    'Tools/AssetConvert/bvh_to_vrma.py',
+    'Tools/AssetConvert/bvhlib.py',
+    'Tools/AssetConvert/tpose_fit.py',
     'Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh'
 )
 foreach ($file in $requiredFiles) {
     if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot $file) -PathType Leaf)) { $problems.Add("missing file: $file") }
 }
-if (-not (Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'Tools/AssetConvert/source') -Filter 'LICENSE*' -ErrorAction SilentlyContinue)) {
+if (-not (Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'Tools/AssetConvert/source') -File -Filter 'LICENSE*' -ErrorAction SilentlyContinue)) {
     $problems.Add('missing LICENSE in Tools/AssetConvert/source')
 }
 # 43_assets 3.1: folders that must contain glTF models
 foreach ($folder in @('Assets/Environment/KayKit/Forest', 'Assets/Environment/KayKit/CityBuilderBits')) {
     $path = Join-Path $RepoRoot $folder
-    if (-not (Test-Path -LiteralPath $path -PathType Container) -or -not (Get-ChildItem -LiteralPath $path -Recurse -Filter *.gltf)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Container) -or -not (Get-ChildItem -LiteralPath $path -Recurse -File -Filter *.gltf)) {
         $problems.Add("missing glTF folder: $folder")
     }
+    # 各 .gltf の buffers[].uri と images[].uri（data: 以外）を ConvertFrom-Json で読み、隣にあるかを調べる。無ければ "missing glTF reference: <パス>" を足す（実装は Tests/CheckAssets.ps1）
 }
 
 $problems | ForEach-Object { Write-Output "[CheckAssets] $_" }

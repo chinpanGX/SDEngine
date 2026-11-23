@@ -12,6 +12,9 @@ $requiredFiles = @(
     'Assets/Motions/Walk/LICENSE.txt',
     'Assets/Motions/Walk/NOTICE.md',
     'Tools/AssetConvert/README.md',
+    'Tools/AssetConvert/bvh_to_vrma.py',
+    'Tools/AssetConvert/bvhlib.py',
+    'Tools/AssetConvert/tpose_fit.py',
     'Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh'
 )
 foreach ($file in $requiredFiles) {
@@ -21,19 +24,43 @@ foreach ($file in $requiredFiles) {
 }
 $sourceDir = Join-Path $RepoRoot 'Tools/AssetConvert/source'
 if (-not (Test-Path -LiteralPath $sourceDir -PathType Container) -or
-    -not (Get-ChildItem -LiteralPath $sourceDir -Filter 'LICENSE*' -ErrorAction SilentlyContinue)) {
+    -not (Get-ChildItem -LiteralPath $sourceDir -File -Filter 'LICENSE*' -ErrorAction SilentlyContinue)) {
     $problems.Add('missing LICENSE in Tools/AssetConvert/source')
 }
 
 # 43_assets 3.1: folders that must contain glTF models
 foreach ($folder in @('Assets/Environment/KayKit/Forest', 'Assets/Environment/KayKit/CityBuilderBits')) {
     $path = Join-Path $RepoRoot $folder
-    if (-not (Test-Path -LiteralPath $path -PathType Container) -or
-        -not (Get-ChildItem -LiteralPath $path -Recurse -Filter *.gltf)) {
+    $gltfs = @()
+    if (Test-Path -LiteralPath $path -PathType Container) {
+        $gltfs = @(Get-ChildItem -LiteralPath $path -Recurse -File -Filter *.gltf)
+    }
+    if ($gltfs.Count -eq 0) {
         $problems.Add("missing glTF folder: $folder")
+        continue
+    }
+    # External buffers and textures referenced by each glTF must exist (data: URIs are embedded).
+    foreach ($gltf in $gltfs) {
+        $rel = $gltf.FullName.Substring($RepoRoot.TrimEnd('\', '/').Length + 1).Replace('\', '/')
+        try {
+            $json = Get-Content -LiteralPath $gltf.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        } catch {
+            $problems.Add("unreadable glTF: $rel")
+            continue
+        }
+        $uris = @()
+        foreach ($item in @($json.buffers) + @($json.images)) {
+            if ($item -and $item.uri) { $uris += [string]$item.uri }
+        }
+        foreach ($uri in $uris) {
+            if ($uri -like 'data:*') { continue }
+            $refPath = Join-Path $gltf.DirectoryName ([System.Uri]::UnescapeDataString($uri))
+            if (-not (Test-Path -LiteralPath $refPath -PathType Leaf)) {
+                $problems.Add("missing glTF reference: $($rel | Split-Path -Parent | ForEach-Object { $_.Replace('\', '/') })/$uri (from $rel)")
+            }
+        }
     }
 }
-
 # 43_assets 3.4: license, README row and NOTICE checks (FR-AST-02).
 # Asset folders = the "place" column of 3.1. Add the idle motion folder after it is placed (D-AST-09).
 $assetFolders = @(
