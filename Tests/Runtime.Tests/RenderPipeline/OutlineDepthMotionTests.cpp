@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -82,8 +83,11 @@ namespace
                 ++changed;
                 // アウトラインの画素は Scene Color が変わり、Motion Vectors が球の動きと同じ向きと量で書かれる（D-RND-10）。
                 CHECK(outlined.frame.scene_color.At(x, ROW, 0) != none.frame.scene_color.At(x, ROW, 0));
-                CHECK(outlined.frame.motion_vectors.At(x, ROW, 0) == doctest::Approx(body_u).epsilon(0.25));
-                CHECK(outlined.frame.motion_vectors.At(x, ROW, 1) == doctest::Approx(0.0f).epsilon(0.01));
+                // Approx の許容は scale(1.0) を含み、body_u（約 0.02）では緩すぎるため、本体の動きとの比で直接比べる。
+                const float u = outlined.frame.motion_vectors.At(x, ROW, 0);
+                CHECK(u > body_u * 0.75f);
+                CHECK(u < body_u * 1.25f);
+                CHECK(std::fabs(outlined.frame.motion_vectors.At(x, ROW, 1)) < body_u * 0.25f);
             }
         }
         CHECK(changed > 0);
