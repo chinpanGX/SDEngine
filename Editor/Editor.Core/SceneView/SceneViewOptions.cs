@@ -6,8 +6,7 @@ namespace SDEngine.Editor.Core.SceneView;
 /// 1 つのビューの表示の設定の持ち主（FR-SV-03）。<c>SetViewOptions</c> を送るのは、このクラスだけ。
 /// どの値が変わっても、つないだときも、今の値をすべて載せた <c>SetViewOptions</c> を送る（最新が勝つ制御のコマンド。部分送りにしない）。
 /// つながっていないあいだは送らない。値はエディタを閉じると忘れる。
-/// <c>viewId</c>、<c>cameraSpeed</c>、スナップの刻み <c>snap</c>（FR-PLC-04）、Gizmos の表示（FR-SV-06。Grid、Icons、Volume。既定はすべてオン）を持つ。描画モード（FR-SV-08）は、
-/// それぞれの要件がここに足す。
+/// <c>viewId</c>、<c>cameraSpeed</c>、スナップの刻み <c>snap</c>（FR-PLC-04）、Gizmos の表示（FR-SV-06。Grid、Icons、Volume。既定はすべてオン）、描画モードとデバッグ表示（FR-SV-08。Shaded と None）を持つ。
 /// </summary>
 public sealed class SceneViewOptions
 {
@@ -24,6 +23,8 @@ public sealed class SceneViewOptions
     private bool _showGrid = true;
     private bool _showIcons = true;
     private bool _showVolume = true;
+    private DrawMode _drawMode = DrawMode.Shaded;
+    private DebugViewMode _debugViewMode = DebugViewMode.None;
 
     public SceneViewOptions(IRuntimeChannel channel, int viewId = SceneViewViewModel.SceneViewId)
     {
@@ -93,6 +94,38 @@ public sealed class SceneViewOptions
         set => SetGizmo(ref _showVolume, value);
     }
 
+    /// <summary>描画モード（Shaded、Wireframe、Shaded Wireframe。FR-SV-08）。変えたら、今の値をすべて送る。</summary>
+    public DrawMode DrawMode
+    {
+        get => _drawMode;
+        set
+        {
+            if (value == _drawMode)
+            {
+                return;
+            }
+            _drawMode = value;
+            Changed?.Invoke();
+            Send();
+        }
+    }
+
+    /// <summary>デバッグ表示（None が Lit。FR-SV-08）。変えたら、今の値をすべて送る。</summary>
+    public DebugViewMode DebugViewMode
+    {
+        get => _debugViewMode;
+        set
+        {
+            if (value == _debugViewMode)
+            {
+                return;
+            }
+            _debugViewMode = value;
+            Changed?.Invoke();
+            Send();
+        }
+    }
+
     /// <summary>設定が変わったとき（エディタの操作でも、ランタイムの報告でも）。</summary>
     public event Action? Changed;
 
@@ -108,6 +141,22 @@ public sealed class SceneViewOptions
             return;
         }
         _cameraSpeed = clamped;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// ランタイムから届いた描画モードとデバッグ表示（<c>RenderModeChanged</c>。Rendering Debugger から変えたとき。Q-DBG-04）を取り込む。
+    /// ランタイムはすでにその値なので、送り返さない。
+    /// </summary>
+    public void SetRenderModeFromRuntime(RenderMode renderMode)
+    {
+        ArgumentNullException.ThrowIfNull(renderMode);
+        if (renderMode.DrawMode == _drawMode && renderMode.DebugViewMode == _debugViewMode)
+        {
+            return;
+        }
+        _drawMode = renderMode.DrawMode;
+        _debugViewMode = renderMode.DebugViewMode;
         Changed?.Invoke();
     }
 
@@ -138,6 +187,7 @@ public sealed class SceneViewOptions
                 CameraSpeed = _cameraSpeed,
                 Snap = _snap,
                 Gizmos = new ViewGizmos { Grid = _showGrid, Icons = _showIcons, Volume = _showVolume },
+                RenderMode = new RenderMode { DrawMode = _drawMode, DebugViewMode = _debugViewMode },
             }));
     }
 }

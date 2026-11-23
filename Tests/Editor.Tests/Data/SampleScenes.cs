@@ -158,6 +158,35 @@ internal static class SampleScenes
         return scene;
     }
 
+    public static readonly EntityId PointLightId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a111");
+    public static readonly EntityId SpotLightId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a112");
+
+    /// <summary>
+    /// UI テスト（FR-INS-05 の Point / Spot の行）の見本のシーン。Tests/Scenes/inspector_lights.scene と同じ内容:
+    /// Point Light と Spot Light の 2 つ（Transform、Light）。Type 以外の Light の値は既定。
+    /// </summary>
+    public static SceneDocument InspectorLights(SchemaDocument schema)
+    {
+        var scene = new SceneDocument();
+
+        var point = ComponentData.CreateDefault(schema, "Light");
+        point.Set("type", JsonValue.Create("Point"));
+        scene.CreateEntity(PointLightId, null, 0, [
+            Info(schema, "Point Light"),
+            Transform(schema, [0, 2, 0], [0, 0, 0, 1], [1, 1, 1]),
+            point,
+        ]);
+
+        var spot = ComponentData.CreateDefault(schema, "Light");
+        spot.Set("type", JsonValue.Create("Spot"));
+        scene.CreateEntity(SpotLightId, null, 1, [
+            Info(schema, "Spot Light"),
+            Transform(schema, [2, 2, 0], [0, 0, 0, 1], [1, 1, 1]),
+            spot,
+        ]);
+        return scene;
+    }
+
     private static float[] Euler(float x, float y, float z)
     {
         var q = Core.Mathematics.EulerAngles.ToQuaternion(new System.Numerics.Vector3(x, y, z));

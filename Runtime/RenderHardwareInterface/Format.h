@@ -11,8 +11,14 @@ namespace SDEngine::RenderHardwareInterface
         Rgba8UnormSrgb,
         // 符号なし 32 ビット整数（ID バッファ。FR-SV-04。D-RND-10 の (3)）。ブレンドはできない。
         R32Uint,
+        // HDR の Scene Color と GBuffer3 の Emission（D-RND-02）。
+        Rgba16Float,
+        // Motion Vectors（D-RND-02）。
+        Rg16Float,
         // 深度とステンシル（D-RND-10）。ステンシルはまだ使わない。シェーダからは読まない。
         D32FloatS8X24Uint,
+        // 影の深度（FR-RND-04）。シェーダからは R32_FLOAT で読む。
+        D32Float,
     };
 
     [[nodiscard]] uint32_t GetBytesPerPixel(Format format) noexcept;

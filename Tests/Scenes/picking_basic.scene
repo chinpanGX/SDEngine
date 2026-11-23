@@ -96,5 +96,5 @@ Light:
   m_Enabled: 1
   m_Type: 2
   m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
-  m_Intensity: 0.3
+  m_Intensity: 800
   m_ShadowType: 0

@@ -1,0 +1,9 @@
+{
+  "kind": "evt",
+  "type": "PixCaptured",
+  "body": {
+    "ok": true,
+    "path": "C:/Work/SDEngine/Build/Captures/20261123-153000.wpix",
+    "error": ""
+  }
+}

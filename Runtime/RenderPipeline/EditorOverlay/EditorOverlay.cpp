@@ -64,7 +64,7 @@ namespace SDEngine::RenderPipeline
     }
 
     void EditorOverlay::RenderOverlay(const RenderScene& scene, std::span<const GpuModel> models,
-                                      SimpleMeshRenderer& mesh_renderer, RenderHardwareInterface::Texture& target,
+                                      EditorMeshRenderer& mesh_renderer, RenderHardwareInterface::Texture& target,
                                       RenderHardwareInterface::Texture& depth, const EditorOverlayOptions& options)
     {
         if (options.draw_grid)

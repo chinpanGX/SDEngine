@@ -52,6 +52,38 @@ namespace SDEngine::RenderHardwareInterface
         return readback;
     }
 
+    Result<std::unique_ptr<ReadbackBuffer>> ReadbackBuffer::CreateForBuffer(Device& device, uint64_t size_bytes)
+    {
+        Check(size_bytes > 0, "読み戻しの大きさが 0");
+        Check(size_bytes <= UINT32_MAX, "バッファの読み戻しが 4 GiB 以上");
+        D3D12_RESOURCE_DESC desc = {};
+        desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        desc.Width = size_bytes;
+        desc.Height = 1;
+        desc.DepthOrArraySize = 1;
+        desc.MipLevels = 1;
+        desc.Format = DXGI_FORMAT_UNKNOWN;
+        desc.SampleDesc.Count = 1;
+        desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+
+        const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_READBACK};
+        std::unique_ptr<ReadbackBuffer> readback(new ReadbackBuffer());
+        const HRESULT hr = device.GetD3D12Device()->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+                                                                            D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                                                            IID_PPV_ARGS(&readback->buffer));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        // 1 行のバイト列として扱う（Read と ReadInto がそのまま使える）。
+        readback->row_pitch = static_cast<uint32_t>(size_bytes);
+        readback->width = static_cast<uint32_t>(size_bytes);
+        readback->height = 1;
+        readback->bytes_per_pixel = 1;
+        readback->buffer_size = size_bytes;
+        return readback;
+    }
+
     Result<std::vector<uint8_t>> ReadbackBuffer::Read() const
     {
         std::vector<uint8_t> pixels(static_cast<uint64_t>(this->width) * this->bytes_per_pixel * this->height);
@@ -143,5 +175,10 @@ namespace SDEngine::RenderHardwareInterface
     uint32_t ReadbackBuffer::GetBytesPerPixel() const noexcept
     {
         return this->bytes_per_pixel;
+    }
+
+    uint64_t ReadbackBuffer::GetBufferSize() const noexcept
+    {
+        return this->buffer_size;
     }
 }

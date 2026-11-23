@@ -28,7 +28,7 @@ namespace SDEngine::RenderPipeline
     class IconRenderer;
     class ImGuiRenderer;
     class SelectionOutlinePass;
-    class SimpleMeshRenderer;
+    class EditorMeshRenderer;
     class TextureUploader;
     class VolumeGizmoRenderer;
 
@@ -88,7 +88,7 @@ namespace SDEngine::RenderPipeline
         // Editor Overlay のパス。depth は、シーンを描いた深度（target と同じ大きさ）。mesh_renderer
         // は、選択マスクを描くのに使う。
         void RenderOverlay(const RenderScene& scene, std::span<const GpuModel> models,
-                           SimpleMeshRenderer& mesh_renderer, RenderHardwareInterface::Texture& target,
+                           EditorMeshRenderer& mesh_renderer, RenderHardwareInterface::Texture& target,
                            RenderHardwareInterface::Texture& depth, const EditorOverlayOptions& options);
 
         // ImGui（ビューポート内）のパス。

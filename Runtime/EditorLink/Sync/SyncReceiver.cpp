@@ -21,7 +21,8 @@ namespace SDEngine::EditorLink
         bool IsSyncCommand(std::string_view type)
         {
             return type == SyncBegin::TYPE_NAME || type == SyncDoc::TYPE_NAME || type == SyncChunk::TYPE_NAME ||
-                   type == SyncEnd::TYPE_NAME || type == DigestCheck::TYPE_NAME;
+                   type == SyncEnd::TYPE_NAME || type == DigestCheck::TYPE_NAME || type == DocPatch::TYPE_NAME ||
+                   type == DocSet::TYPE_NAME;
         }
 
         SyncDocumentKind MakeVolumeProfileKind()
@@ -272,9 +273,25 @@ namespace SDEngine::EditorLink
             return;
         }
 
-        const auto result = this->applier.Apply(this->holder.Get(), envelope);
         this->last_seq = static_cast<int32_t>(seq);
         this->ack_pending = true;
+        if (envelope.type == DocPatch::TYPE_NAME || envelope.type == DocSet::TYPE_NAME)
+        {
+            // ドキュメントの値の変更は、シーンではなく描画側のドキュメント（Material）へ渡す。
+            if (this->ApplyDocumentEdit(envelope))
+            {
+                if (this->applied_observer)
+                {
+                    this->applied_observer(this->last_seq, this->current_frame, envelope.type);
+                }
+            }
+            else
+            {
+                this->rejected.push_back({.seq = this->last_seq, .code = RejectCode::BadValue});
+            }
+            return;
+        }
+        const auto result = this->applier.Apply(this->holder.Get(), envelope);
         if (!result)
         {
             this->rejected.push_back({.seq = this->last_seq, .code = ToRejectCode(result.error())});
@@ -283,6 +300,31 @@ namespace SDEngine::EditorLink
         {
             this->applied_observer(this->last_seq, this->current_frame, envelope.type);
         }
+    }
+
+    bool SyncReceiver::ApplyDocumentEdit(const Envelope& envelope)
+    {
+        if (envelope.type == DocPatch::TYPE_NAME)
+        {
+            const auto message = ReadMessage<DocPatch>(envelope);
+            if (!message || !this->patch_handler)
+            {
+                return false;
+            }
+            return this->patch_handler(*message);
+        }
+        const auto message = ReadMessage<DocSet>(envelope);
+        if (!message || !this->set_handler)
+        {
+            return false;
+        }
+        return this->set_handler(*message);
+    }
+
+    void SyncReceiver::SetDocumentEditHandlers(DocPatchHandler on_patch, DocSetHandler on_set)
+    {
+        this->patch_handler = std::move(on_patch);
+        this->set_handler = std::move(on_set);
     }
 
     void SyncReceiver::HandleSyncBegin(const Envelope& envelope)
@@ -315,8 +357,14 @@ namespace SDEngine::EditorLink
         }
         if (kind == this->kinds.end())
         {
-            LogWarning(CATEGORY,
-                       std::format("知らない種類のドキュメントを受けた（{}）。GUID だけを同期に使う", message->kind));
+            // Material や Render Pipeline Asset のように、シーンの digest に入らず、描画側が持つアセットは、
+            // つなぎ直しの全体送りで、保存していない編集を DocSet と同じ経路で反映する
+            // （FR-INS-08、FR-INS-09、D-EDT-36）。読めなくても、全体送りは止めない。
+            if (!this->set_handler ||
+                !this->set_handler(DocSet{.guid = message->guid, .kind = message->kind, .body = message->yaml}))
+            {
+                LogWarning(CATEGORY, std::format("{} を反映できない（{}）。ファイルの内容を使う", message->kind, message->guid));
+            }
             return;
         }
         // 新しいワールドの参照を先に増やす。同じ内容は読み込み直さない（古いワールドを捨てたあとも残る）。

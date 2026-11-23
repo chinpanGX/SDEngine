@@ -162,6 +162,10 @@ namespace SDEngine
         // CreateModelData は、表の順に、種類ごとに並べる。
         for (const Asset::BuiltinAssetInfo& asset : Asset::BuiltinAssets::GetAssets())
         {
+            if (asset.kind == Asset::BuiltinAssetKind::Shader)
+            {
+                continue;
+            }
             (asset.kind == Asset::BuiltinAssetKind::Mesh ? model.mesh_file_ids : model.material_file_ids)
                 .push_back(asset.file_id);
         }
@@ -261,9 +265,26 @@ namespace SDEngine
         return ResolvedMesh{.model = result.model, .mesh = result.index};
     }
 
+    bool ModelLibrary::IsLitMaterialFile(const AssetRef& reference)
+    {
+        if (reference == AssetRef{} || Asset::AssetGuid(reference.guid) == Asset::BuiltinAssets::GetGuid())
+        {
+            return false;
+        }
+        const Key key{.guid = reference.guid, .file_id = reference.file_id};
+        if (const auto known = this->material_files.find(key); known != this->material_files.end())
+        {
+            return known->second;
+        }
+        const auto path = this->registry.FindPath(reference.guid.ToString());
+        const bool is_material = path && ToLowerExtension(std::string(*path)) == ".mat";
+        this->material_files.emplace(key, is_material);
+        return is_material;
+    }
+
     std::optional<ResolvedMaterial> ModelLibrary::FindMaterial(const AssetRef& reference)
     {
-        if (reference == AssetRef{})
+        if (reference == AssetRef{} || this->IsLitMaterialFile(reference))
         {
             return std::nullopt;
         }

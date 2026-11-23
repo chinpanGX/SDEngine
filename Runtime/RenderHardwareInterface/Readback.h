@@ -28,6 +28,11 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] static Result<std::unique_ptr<ReadbackBuffer>> Create(Device& device, uint32_t width,
                                                                             uint32_t height, Format format);
 
+        // バッファの size_bytes バイトを受ける（CommandList::CopyBufferToReadback で写す）。Read は、その
+        // バイト列をそのまま返す（行の詰め物なし）。
+        [[nodiscard]] static Result<std::unique_ptr<ReadbackBuffer>> CreateForBuffer(Device& device,
+                                                                                     uint64_t size_bytes);
+
         ~ReadbackBuffer();
         ReadbackBuffer(const ReadbackBuffer&) = delete;
         ReadbackBuffer& operator=(const ReadbackBuffer&) = delete;
@@ -48,6 +53,8 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] uint32_t GetWidth() const noexcept;
         [[nodiscard]] uint32_t GetHeight() const noexcept;
         [[nodiscard]] uint32_t GetBytesPerPixel() const noexcept;
+        // CreateForBuffer で作ったときのバイト数。テクスチャ用は 0。
+        [[nodiscard]] uint64_t GetBufferSize() const noexcept;
 
       private:
         ReadbackBuffer() = default;
@@ -57,5 +64,7 @@ namespace SDEngine::RenderHardwareInterface
         uint32_t width = 0;
         uint32_t height = 0;
         uint32_t bytes_per_pixel = 0;
+        // CreateForBuffer で作ったときのバイト数（そうでなければ 0）。
+        uint64_t buffer_size = 0;
     };
 }

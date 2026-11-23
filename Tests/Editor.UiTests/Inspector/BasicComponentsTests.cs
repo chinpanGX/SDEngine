@@ -8,6 +8,8 @@ namespace SDEngine.Editor.UiTests;
 public class BasicComponentsTests
 {
     private const string Scene = "Tests/Scenes/inspector_basic.scene";
+    // Point Light と Spot Light を持つシーン（Light の Type ごとの行の出し分け。FR-RND-03）
+    private const string LightsScene = "Tests/Scenes/inspector_lights.scene";
 
     [DesktopFact]
     public void Inspector_shows_transform_and_light_items_in_the_S03_order()
@@ -17,7 +19,7 @@ public class BasicComponentsTests
 
         Assert.Equal(["Transform", "Light"], inspector.ComponentHeaders());
         Assert.Equal(["Position", "Rotation", "Scale"], inspector.RowLabels("Transform"));
-        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type"], inspector.RowLabels("Light"));
+        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type", "Depth Bias", "Normal Bias"], inspector.RowLabels("Light"));   // Shadow Type が Soft Shadows のときは Depth Bias と Normal Bias が足される（FR-RND-04）
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Position"));
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Rotation"));
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Scale"));
@@ -31,6 +33,33 @@ public class BasicComponentsTests
         app.CloseNormally();
     }
 
+    // Light の Range、Spot Angle、Inner Spot Angle は、Type が Point / Spot のときだけ出る（FR-RND-03。`visibleIf`）。
+    [DesktopFact]
+    public void Inspector_shows_the_range_row_for_a_point_light()
+    {
+        using var app = EditorApp.Launch(testScene: LightsScene, select: "Point Light");
+        var inspector = app.Inspector();
+
+        Assert.Equal(["Type", "Range", "Color", "Intensity", "Shadow Type"], inspector.RowLabels("Light"));
+        Assert.True(inspector.Exists("Inspector.Light.range"));
+        Assert.False(inspector.Exists("Inspector.Light.spotAngle"));
+        Assert.False(inspector.Exists("Inspector.Light.innerSpotAngle"));
+        app.CloseNormally();
+    }
+
+    [DesktopFact]
+    public void Inspector_shows_the_range_and_spot_angle_rows_for_a_spot_light()
+    {
+        using var app = EditorApp.Launch(testScene: LightsScene, select: "Spot Light");
+        var inspector = app.Inspector();
+
+        Assert.Equal(["Type", "Range", "Spot Angle", "Inner Spot Angle", "Color", "Intensity", "Shadow Type"], inspector.RowLabels("Light"));
+        Assert.True(inspector.Exists("Inspector.Light.range"));
+        Assert.True(inspector.Exists("Inspector.Light.spotAngle"));
+        Assert.True(inspector.Exists("Inspector.Light.innerSpotAngle"));
+        app.CloseNormally();
+    }
+
     [DesktopFact]
     public void Inspector_shows_camera_items_in_order()
     {
@@ -39,13 +68,17 @@ public class BasicComponentsTests
 
         Assert.Equal(["Transform", "Camera"], inspector.ComponentHeaders());
         // 見出し（Clipping Planes）の行も並びに含める
-        Assert.Equal(["Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask"],
+        Assert.Equal(["Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask",
+                      "Aperture", "Shutter Speed", "Iso"],
                      inspector.RowLabels("Camera"));
         Assert.True(inspector.Exists("Inspector.Camera.projection"));
         Assert.True(inspector.Exists("Inspector.Camera.fieldOfView"));
         Assert.True(inspector.Exists("Inspector.Camera.nearClipPlane"));
         Assert.True(inspector.Exists("Inspector.Camera.farClipPlane"));
         Assert.True(inspector.Exists("Inspector.Camera.volumeMask"));
+        Assert.True(inspector.Exists("Inspector.Camera.aperture"));
+        Assert.True(inspector.Exists("Inspector.Camera.shutterSpeed"));
+        Assert.True(inspector.Exists("Inspector.Camera.iso"));
         app.CloseNormally();
     }
 

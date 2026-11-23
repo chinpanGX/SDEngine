@@ -27,9 +27,14 @@ Light:
   m_GameObject: {fileID: -5570193308531903999}
   m_Enabled: 1
   m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Intensity: 1
   m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
 --- !u!1 &-5570193308531903998
 GameObject:
   serializedVersion: 1

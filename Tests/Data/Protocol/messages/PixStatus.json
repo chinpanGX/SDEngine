@@ -1,0 +1,7 @@
+{
+  "kind": "evt",
+  "type": "PixStatus",
+  "body": {
+    "available": true
+  }
+}

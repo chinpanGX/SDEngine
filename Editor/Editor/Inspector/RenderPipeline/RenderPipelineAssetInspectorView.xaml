@@ -1,0 +1,121 @@
+<ResourceDictionary x:Class="SDEngine.Editor.Inspector.RenderPipeline.RenderPipelineAssetInspectorView"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector.RenderPipeline;assembly=Editor.Core">
+    <!-- Render Pipeline Asset の Inspector（FR-INS-09。S-10）。節の見出しと、その下の行（ラベル、値）。
+         UI 自動化の ID: Inspector.RenderPipelineAsset.<項目名>（値）と .Label。節の見出しは Inspector.RenderPipelineAsset.Section.<節名>。
+         Default Volume Profile の選択は .Pick、Renderer Features の追加は .Add。
+         色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <Style x:Key="RenderPipelineAssetRow" TargetType="local:InspectorRow">
+        <Setter Property="Margin" Value="8,2,8,2" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="HeaderTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.Name="{Binding Label}"
+                               AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:InspectorRow">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter Grid.Column="0" ContentSource="Header" ContentTemplate="{TemplateBinding HeaderTemplate}" />
+                        <ContentPresenter Grid.Column="1" ContentSource="Content" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetBoolRow}">
+        <local:InspectorRow Style="{StaticResource RenderPipelineAssetRow}" Header="{Binding}">
+            <CheckBox IsChecked="{Binding Value, Mode=TwoWay}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                      AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetChoiceRow}">
+        <local:InspectorRow Style="{StaticResource RenderPipelineAssetRow}" Header="{Binding}">
+            <ComboBox ItemsSource="{Binding Options}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                      AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetFloatRow}">
+        <local:InspectorRow Style="{StaticResource RenderPipelineAssetRow}" Header="{Binding}">
+            <TextBox Style="{DynamicResource ThemedTextBox}" Text="{Binding Value, UpdateSourceTrigger=LostFocus}"
+                     AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetReferenceRow}">
+        <local:InspectorRow Style="{StaticResource RenderPipelineAssetRow}" Header="{Binding}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0"
+                        Background="{DynamicResource PanelBackgroundBrush}" AllowDrop="True" DragOver="OnReferenceDragOver" Drop="OnReferenceDrop">
+                    <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.Name="{Binding DisplayText}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+                </Border>
+                <Button Grid.Column="1" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnReferencePickClick"
+                        ToolTip="Select" AutomationProperties.Name="Select"
+                        AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
+            </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetFeaturesRow}">
+        <StackPanel Margin="8,2,8,2">
+            <ItemsControl ItemsSource="{Binding Features}" Focusable="False" AutomationProperties.AutomationId="{Binding AutomationId}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,1,0,1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding}" VerticalAlignment="Center" AutomationProperties.Name="{Binding}" />
+                            <Button Grid.Column="1" Content="Remove" Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnFeatureRemoveClick"
+                                    AutomationProperties.Name="Remove" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Add Renderer Feature" Style="{DynamicResource ThemedButton}" Margin="0,6,0,0" Padding="8,4"
+                    Click="OnFeatureAddClick" AutomationProperties.Name="Add Renderer Feature"
+                    AutomationProperties.AutomationId="{Binding AddAutomationId}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetSection}">
+        <StackPanel>
+            <Border Background="{DynamicResource ComponentHeaderBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"
+                    BorderThickness="0,1,0,1" Padding="8,3" Margin="0,8,0,2">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" AutomationProperties.Name="{Binding Name}"
+                           AutomationProperties.AutomationId="{Binding AutomationId}" />
+            </Border>
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetInspectorViewModel}">
+        <StackPanel AutomationProperties.AutomationId="Inspector.RenderPipelineAsset" Grid.IsSharedSizeScope="True">
+            <TextBlock Text="{Binding Title}" Margin="8,8,8,0" FontWeight="SemiBold" AutomationProperties.Name="{Binding Title}"
+                       AutomationProperties.AutomationId="Inspector.RenderPipelineAsset.Title" />
+            <ItemsControl ItemsSource="{Binding Sections}" Focusable="False" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

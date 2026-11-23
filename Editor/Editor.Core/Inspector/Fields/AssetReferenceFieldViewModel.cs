@@ -111,8 +111,36 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
         return AssetPickerViewModel.ForAssets(AssetType, Field.Owner.Assets, Assign);
     }
 
+    /// <summary>
+    /// 参照先の Material（<c>.mat</c>）のパス。Material 以外、None、組み込み、見つからないときは null。
+    /// </summary>
+    public string? MaterialPath
+    {
+        get
+        {
+            var path = Field.Owner.Assets?.FindPath(Reference);
+            return path is not null && path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase) ? path : null;
+        }
+    }
+
+    /// <summary>参照先の Material を Inspector で開けるか。</summary>
+    public bool CanOpen => Field.Owner.OpenAsset is not null && MaterialPath is not null;
+
+    /// <summary>
+    /// 参照先の Material を Inspector で開く（Project で選んだときと同じ Material の Inspector が出る。S-09。FR-INS-08）。
+    /// 開けないとき（<see cref="CanOpen"/> が false）は何もしない。
+    /// </summary>
+    public void Open()
+    {
+        if (Field.Owner.OpenAsset is { } open && MaterialPath is { } path)
+        {
+            open(path);
+        }
+    }
+
     internal void NotifyValueChanged()
     {
+        OnPropertyChanged(nameof(CanOpen));
         OnPropertyChanged(nameof(Reference));
         OnPropertyChanged(nameof(IsNone));
         OnPropertyChanged(nameof(DisplayText));

@@ -31,7 +31,7 @@
 #include "RenderPipeline/ImGui/StatsOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/RenderScene.h"
-#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 
 // FR-SV-02 ビューポート内オーバーレイ表示。グリッド、選択アウトライン、アイコン、Stats。
@@ -71,8 +71,8 @@ namespace
                 std::make_unique<RenderPipeline::TextureUploader>(*this->device, *this->heap, *this->frames);
             this->models = std::make_unique<RenderPipeline::ModelUploader>(*this->device, *this->heap, *this->frames,
                                                                            *this->textures);
-            auto created_renderer = RenderPipeline::SimpleMeshRenderer::Create(*this->device, *this->heap,
-                                                                               *this->frames, Rhi::Format::Rgba8Unorm);
+            auto created_renderer =
+                RenderPipeline::EditorMeshRenderer::Create(*this->device, *this->heap, *this->frames);
             REQUIRE(created_renderer.has_value());
             this->renderer = std::move(*created_renderer);
             auto created_overlay = RenderPipeline::EditorOverlay::Create(*this->device, *this->heap, *this->frames,
@@ -131,7 +131,7 @@ namespace
         std::unique_ptr<Rhi::FrameResources> frames;
         std::unique_ptr<RenderPipeline::TextureUploader> textures;
         std::unique_ptr<RenderPipeline::ModelUploader> models;
-        std::unique_ptr<RenderPipeline::SimpleMeshRenderer> renderer;
+        std::unique_ptr<RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<RenderPipeline::EditorOverlay> overlay;
         std::unique_ptr<Rhi::Texture> target;
         std::unique_ptr<Rhi::Texture> depth;
@@ -279,9 +279,15 @@ TEST_CASE("the selection outline paints exactly the one pixel ring outside the s
     Rhi::CommandList& commands = fixture.frames->GetCommandList();
     const std::span<const RenderPipeline::GpuModel> models(&*uploaded, 1);
 
+    // 背景は、すべてのメッシュの形を白で塗ったもの（見た目の描画は Deferred 描画で、ここでは使わない）。
+    RenderPipeline::RenderScene background = scene;
+    for (auto& item : background.meshes)
+    {
+        item.selected = true;
+    }
     auto draw_scene = [&]() {
         commands.ClearRenderTarget(*fixture.target, CLEAR_COLOR);
-        fixture.renderer->Render(scene, models, *fixture.target, *fixture.depth);
+        REQUIRE(fixture.renderer->RenderSelectionMask(background, models, *fixture.target, false));
     };
     // 1 回目: シーンだけ。
     draw_scene();
@@ -376,7 +382,6 @@ TEST_CASE("the selection outline draws nothing when no mesh is selected")
     const std::span<const RenderPipeline::GpuModel> models(&*uploaded, 1);
     Rhi::CommandList& commands = fixture.frames->GetCommandList();
     commands.ClearRenderTarget(*fixture.target, CLEAR_COLOR);
-    fixture.renderer->Render(scene, models, *fixture.target, *fixture.depth);
     CHECK_FALSE(fixture.overlay->GetSelectionOutline().Render(scene, models, *fixture.renderer, *fixture.target));
     // カメラが無いときも、何もしない。
     scene.meshes[0].selected = true;

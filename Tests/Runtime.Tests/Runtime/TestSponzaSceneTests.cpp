@@ -135,7 +135,8 @@ namespace
         const SDEngine::Float4 light_rotation = SDEngine::MakeLookRotation(
             {-LIGHT_TO_LIGHT.x / length, -LIGHT_TO_LIGHT.y / length, -LIGHT_TO_LIGHT.z / length}, {0, 1, 0});
         light.Add(Scn::Transform{.local_rotation = ToQuaternion(light_rotation)});
-        light.Add(Scn::Light{.color = {1.0f, 0.95f, 0.85f, 1.0f}, .intensity = 1.0f});
+        // 強さは lux（物理単位。D-TST-19）。既定の物理カメラ（EV100 約 14.6）で、前の基準画像に近い明るさになる。
+        light.Add(Scn::Light{.color = {1.0f, 0.95f, 0.85f, 1.0f}, .intensity = 30000.0f});
     }
 }
 
