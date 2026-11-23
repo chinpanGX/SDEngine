@@ -62,6 +62,32 @@ namespace SDEngine
             {
                 options.no_embed = true;
             }
+            else if (argument == "--test-mode")
+            {
+                options.test_mode = true;
+            }
+            else if (argument == "--editor-overlay")
+            {
+                options.editor_overlay = true;
+                // 値は省ける。あれば、`,` 区切りの GUID（選択アウトラインを描くエンティティ）。
+                if (index + 1 < arguments.size() && !arguments[index + 1].starts_with("--"))
+                {
+                    ++index;
+                    std::string_view rest = arguments[index];
+                    while (!rest.empty())
+                    {
+                        const auto separator = rest.find(',');
+                        const std::string_view text = rest.substr(0, separator);
+                        const auto guid = Guid::Parse(text);
+                        if (!guid)
+                        {
+                            return std::unexpected(std::format("--editor-overlay の値が GUID の並びでない: {}", text));
+                        }
+                        options.overlay_selection.push_back(*guid);
+                        rest = separator == std::string_view::npos ? std::string_view() : rest.substr(separator + 1);
+                    }
+                }
+            }
             else if (argument == "--no-exit-on-disconnect")
             {
                 options.no_exit_on_disconnect = true;
@@ -71,7 +97,8 @@ namespace SDEngine
                      argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
-                     argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file")
+                     argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
+                     argument == "--measure-latency")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -117,6 +144,10 @@ namespace SDEngine
                             std::format("--fault の値が corrupt=<guid>:<field> の形でない: {}", *value));
                     }
                     options.fault_corrupt = std::string(value->substr(CORRUPT_PREFIX.size()));
+                }
+                else if (argument == "--measure-latency")
+                {
+                    options.measure_latency_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--pass-timings")
                 {
@@ -203,6 +234,10 @@ namespace SDEngine
         {
             return std::unexpected("--scene-file は --scene と一緒に使う");
         }
+        if (options.editor_overlay && !options.scene)
+        {
+            return std::unexpected("--editor-overlay は --scene と一緒に使う");
+        }
         if (options.capture_path && options.compare_path)
         {
             return std::unexpected("--capture と --compare は一緒に使えない");
@@ -210,6 +245,10 @@ namespace SDEngine
         if (options.null_render && !options.editor_endpoint)
         {
             return std::unexpected("--null-render は --editor と一緒に使う");
+        }
+        if (options.measure_latency_path && (!options.editor_endpoint || options.null_render || options.scene))
+        {
+            return std::unexpected("--measure-latency は --editor と一緒に使い、--null-render と --scene とは使えない");
         }
         if (options.gltf_path && options.scene)
         {

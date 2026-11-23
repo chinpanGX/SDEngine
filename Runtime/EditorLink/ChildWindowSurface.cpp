@@ -4,6 +4,7 @@
 
 #include <ole2.h>
 
+#include <atomic>
 #include <sstream>
 
 #include "Core/Log.h"
@@ -39,24 +40,48 @@ namespace SDEngine::EditorLink
         }
 
         // テスト用の入口（環境変数 SDENGINE_TEST_INPUT_HOOK が設定されているときだけ）。「drop <guid> <x> <y>」を、OLE
-        // のドロップを受けたのと同じ on_drop に渡す。実際のドラッグ（カーソルを奪う）を使わずに、別プロセスのテストが
-        // DropOnView を起こすため。
+        // のドロップを受けたのと同じ on_drop に渡す。「modifiers ctrl」で、修飾キーの状態（WM_KEYDOWN の Ctrl
+        // の判定）を差し替える。実際のドラッグ（カーソルを奪う）を使わずに、別プロセスのテストが DropOnView
+        // を起こすため。
         bool IsTestInputHookEnabled()
         {
             char value[8] = {};
             return GetEnvironmentVariableA("SDENGINE_TEST_INPUT_HOOK", value, sizeof(value)) > 0;
         }
 
-        void HandleTestInput(std::string_view payload, const ViewSurfaceEvents& events)
+        // テスト用の修飾キーの状態。「modifiers ctrl shift alt」で押した状態にし、「modifiers none」で全部離す。
+        // 実際のキーボードを使わずに、WM_KEYDOWN だけで Ctrl+Z を起こすため（ウィンドウスレッドだけが読み書きする）。
+        struct TestModifierState
+        {
+            std::atomic<bool> ctrl = false;
+            std::atomic<bool> shift = false;
+            std::atomic<bool> alt = false;
+        };
+
+        void HandleTestInput(std::string_view payload, const ViewSurfaceEvents& events, TestModifierState& modifiers)
         {
             std::istringstream stream{std::string(payload)};
             std::string command;
-            std::string guid;
-            int32_t x = 0;
-            int32_t y = 0;
-            if ((stream >> command >> guid >> x >> y) && command == "drop" && events.on_drop)
+            stream >> command;
+            if (command == "drop")
             {
-                events.on_drop(guid, x, y);
+                std::string guid;
+                int32_t x = 0;
+                int32_t y = 0;
+                if ((stream >> guid >> x >> y) && events.on_drop)
+                {
+                    events.on_drop(guid, x, y);
+                }
+            }
+            else if (command == "modifiers")
+            {
+                modifiers.ctrl = modifiers.shift = modifiers.alt = false;
+                for (std::string key; stream >> key;)
+                {
+                    modifiers.ctrl = modifiers.ctrl || key == "ctrl";
+                    modifiers.shift = modifiers.shift || key == "shift";
+                    modifiers.alt = modifiers.alt || key == "alt";
+                }
             }
         }
 
@@ -73,11 +98,17 @@ namespace SDEngine::EditorLink
                 }
                 else
                 {
-                    ChildWindowEvents child_events{.on_focus = events.on_focus, .on_shortcut = events.on_shortcut};
+                    ChildWindowEvents child_events{
+                        .on_focus = events.on_focus, .on_shortcut = events.on_shortcut, .on_input = events.on_input};
                     if (IsTestInputHookEnabled())
                     {
-                        child_events.on_test_input = [&events](std::string_view payload) {
-                            HandleTestInput(payload, events);
+                        const auto modifiers = std::make_shared<TestModifierState>();
+                        child_events.get_modifiers = [modifiers] {
+                            return ModifierKeys{
+                                .ctrl = modifiers->ctrl, .shift = modifiers->shift, .alt = modifiers->alt};
+                        };
+                        child_events.on_test_input = [&events, modifiers](std::string_view payload) {
+                            HandleTestInput(payload, events, *modifiers);
                         };
                     }
                     (*window)->SetChildEvents(std::move(child_events));

@@ -53,7 +53,7 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
         // 値の行は、型情報からの自動表示の部品を使う。Volume 自身の手書きの Inspector は、探さない（自分を作り直さない）。
         _body = new ComponentInspectorViewModel(schema.FindComponent(TypeName)!, data, _context, schema, allowCustomEditor: false);
 
-        Overrides = new VolumeOverridesRowViewModel(_context.Undo, schema, _context.Browser);
+        Overrides = new VolumeOverridesRowViewModel(_context.Undo, schema, _context.Browser, _context.Assets);
         Profile = new VolumeProfileRowViewModel(
             new RelayCommand(NewProfile), new RelayCommand(CloneProfile, () => Profile?.HasProfile == true),
             AssignProfile, _context.Assets);

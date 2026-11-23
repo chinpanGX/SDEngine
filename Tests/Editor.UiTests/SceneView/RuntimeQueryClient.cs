@@ -44,7 +44,7 @@ internal sealed class RuntimeQueryClient : IDisposable
         }
     }
 
-    public async Task<TResponse> AskAsync<TRequest, TResponse>(string type, TRequest message)
+    public async Task<TResponse> AskAsync<TRequest, TResponse>(string type, TRequest message, TimeSpan? timeout = null)
         where TRequest : notnull
     {
         var corr = Interlocked.Increment(ref _nextCorr);
@@ -57,7 +57,7 @@ internal sealed class RuntimeQueryClient : IDisposable
             _pending.TryRemove(corr, out _);
             throw new InvalidOperationException($"{type} を送れない: {result}");
         }
-        var response = await completion.Task.WaitAsync(s_timeout);
+        var response = await completion.Task.WaitAsync(timeout ?? s_timeout);
         return response.ReadBody<TResponse>();
     }
 

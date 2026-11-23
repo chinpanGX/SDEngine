@@ -3,6 +3,8 @@
 
 #include <charconv>
 #include <cmath>
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 
 #include "Core/Guid.h"
@@ -10,6 +12,7 @@
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/Reflection/TypeRegistry.h"
 #include "Core/TaskScheduler.h"
+#include "Core/Thread.h"
 #include "Core/TerminateHandler.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/Sync/SyncReceiver.h"
@@ -134,7 +137,49 @@ namespace SDEngine::EditorLink
 
     EditorSession::~EditorSession()
     {
+        // 心拍のスレッドを先に止める（このあとで connection を壊すため）。
+        if (this->heartbeat_thread.joinable())
+        {
+            this->heartbeat_thread.request_stop();
+            this->heartbeat_thread.join();
+        }
         RemoveLogSink(this->log_sink_handle);
+    }
+
+    void EditorSession::StartHeartbeat(std::chrono::milliseconds interval)
+    {
+        if (this->heartbeat_thread.joinable())
+        {
+            return;
+        }
+        this->heartbeat_thread = StartThread("SD EditorLink heartbeat", [this, interval](std::stop_token stop_token) {
+            std::mutex mutex;
+            std::condition_variable_any wake;
+            int32_t n = 0;
+            while (!stop_token.stop_requested())
+            {
+                Heartbeat message;
+                message.n = n++;
+                message.frame_index = this->heartbeat_frame_index.load(std::memory_order_relaxed);
+                message.busy = this->heartbeat_busy.load(std::memory_order_relaxed);
+                if (const auto sent = this->Send(MakeEnvelope(message)); !sent && sent.error() == SendError::Closed)
+                {
+                    return;
+                }
+                std::unique_lock lock(mutex);
+                wake.wait_for(lock, stop_token, interval, [] { return false; });
+            }
+        });
+    }
+
+    void EditorSession::SetHeartbeatFrameIndex(int32_t frame_index)
+    {
+        this->heartbeat_frame_index.store(frame_index, std::memory_order_relaxed);
+    }
+
+    void EditorSession::SetHeartbeatBusy(int32_t busy_milliseconds)
+    {
+        this->heartbeat_busy.store(busy_milliseconds, std::memory_order_relaxed);
     }
 
     uint32_t EditorSession::PumpLogs(std::chrono::steady_clock::time_point now)

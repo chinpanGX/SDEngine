@@ -6,8 +6,8 @@ namespace SDEngine.Editor.UiTests;
 
 // 受け入れ条件 2（FR-HIE-01）: Sponza と VRM のボーンを合わせた階層（数百行）を出したとき、画面の上に実際に作られた項目の数が 100 以下
 // （仮想化の確認）。本物の Editor.exe を --test-scene Tests/Data/Hierarchy/LargeHierarchy.scene で起動する（D-EDT-16）。
-// 全部の行を開いてから数える。開くのは、キー入力（SendInput）ではなく、各行の開閉のボタンの UIA の Toggle パターンで行う
-// （SendInput は、デスクトップの状態によって拒否されることがあり、テストが不安定になる）。
+// 全部の行を開いてから数える。開くのは、キー入力（合成の入力）ではなく、各行の開閉のボタンの UIA の Toggle パターンで行う
+// （合成の入力は、デスクトップの状態によって拒否されることがあり、テストが不安定になる）。
 public class HierarchyUiTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private const string LargeHierarchy = "Tests/Data/Hierarchy/LargeHierarchy.scene";
@@ -46,7 +46,7 @@ public class HierarchyUiTests(Xunit.Abstractions.ITestOutputHelper output)
     // 押すものが無くなったら、一覧をページ単位でスクロールして下まで行く。下まで行っても押したものがあれば、上からやり直す。
     // 行は仮想化で使い回され、押したあとは見えている行が変わるので、押したあとは見えている行を取り直す。
     // 使い回しで古くなったボタンを何度も押さないよう、行の名前（このシーンでは重複なし）ごとに 1 回だけ押す。
-    // キー入力（SendInput）は、デスクトップの状態によって「アクセスが拒否されました」で失敗した（マウスの Click も同じ）ので使わない。
+    // キー入力（合成の入力）は、デスクトップの状態によって「アクセスが拒否されました」で失敗した（マウスの Click も同じ）ので使わない。
     // Toggle は 1 回に数 ms で、全部で数秒かかる（所要時間はテストの出力に出る）。
     private int OpenAllRows(AutomationElement list)
     {

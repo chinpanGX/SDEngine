@@ -156,6 +156,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     private readonly ComponentData _data;
     private readonly ComponentEditContext? _context;
     private readonly IFieldEditSink? _sink;
+    private readonly AssetReferenceCatalog? _assets;
     private readonly Dictionary<string, FieldViewModel> _fieldsByName = [];
     private readonly Dictionary<string, FieldRowViewModel> _rowsByName = [];
     private readonly Uri? _helpUrl;
@@ -163,11 +164,13 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     /// <param name="allowCustomEditor">偽のとき、手書きの Inspector を探さない（手書きの Inspector が、中で型情報からの自動表示を使うとき）。</param>
     /// <param name="sink">編集を、シーンのコンポーネントでなく別の入れ物（Volume Profile）に書くとき。無ければシーンに書く。</param>
+    /// <param name="assets">文脈が無い（別の入れ物に書く）ときの、アセット参照の欄の窓口。文脈があればその <c>Assets</c> を使う。</param>
     internal ComponentInspectorViewModel(
         ComponentSchema schema, ComponentData data, ComponentEditContext? context = null, SchemaDocument? document = null,
-        bool allowCustomEditor = true, IFieldEditSink? sink = null)
+        bool allowCustomEditor = true, IFieldEditSink? sink = null, AssetReferenceCatalog? assets = null)
     {
         _sink = sink;
+        _assets = assets;
         Document = document;
         _schema = schema;
         _data = data;
@@ -299,7 +302,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     internal SchemaDocument? Document { get; }
 
     /// <summary>アセット参照の欄が名前と選択リストを引く窓口。履歴につないでいない、またはプロジェクトが無いときは null。</summary>
-    internal AssetReferenceCatalog? Assets => _context?.Assets;
+    internal AssetReferenceCatalog? Assets => _context?.Assets ?? _assets;
 
     /// <summary>エンティティ参照の欄が、参照先の名前と選択リストを引くシーン。履歴につないでいないときは null。</summary>
     internal SceneDocument? Scene => _context?.Scene;

@@ -128,6 +128,13 @@ goto :cppdone
 set "FAILED=1"
 :cppdone
 
+rem License ledger check (NFR-08, D-AST-12). Does not depend on the build. [INFO] lines go to the result file.
+>> "%LOG%" echo ===== L1 license ledger =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-Licenses.ps1" > "%BUILD%\license-check.txt" 2>&1
+call :record "L1 license ledger (Assets/LICENSES.json)"
+type "%BUILD%\license-check.txt" >> "%LOG%"
+%SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\license-check.txt" >> "%OUT%"
+
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime

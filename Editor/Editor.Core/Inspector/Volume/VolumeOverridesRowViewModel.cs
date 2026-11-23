@@ -20,11 +20,13 @@ public sealed class VolumeOverridesRowViewModel : InspectorRowViewModel, IDispos
     private readonly UndoStack _undo;
     private readonly SchemaDocument _schema;
     private readonly IExternalBrowser? _browser;
+    private readonly AssetReferenceCatalog? _assets;
     private VolumeProfileDocument? _profile;
     private IReadOnlyList<VolumeComponentViewModel> _components = NoComponents;
 
-    internal VolumeOverridesRowViewModel(UndoStack undo, SchemaDocument schema, IExternalBrowser? browser)
+    internal VolumeOverridesRowViewModel(UndoStack undo, SchemaDocument schema, IExternalBrowser? browser, AssetReferenceCatalog? assets = null)
     {
+        _assets = assets;
         _undo = undo;
         _schema = schema;
         _browser = browser;
@@ -118,7 +120,7 @@ public sealed class VolumeOverridesRowViewModel : InspectorRowViewModel, IDispos
         {
             next.Add(reusable.Remove(component, out var existing)
                 ? existing
-                : new VolumeComponentViewModel(_profile!, component, _schema.FindVolumeOverride(component.TypeName)!, _undo, _schema, _browser));
+                : new VolumeComponentViewModel(_profile!, component, _schema.FindVolumeOverride(component.TypeName)!, _undo, _schema, _browser, _assets));
         }
         Components = next;
         DisposeAll(reusable.Values);

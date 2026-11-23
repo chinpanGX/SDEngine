@@ -17,6 +17,12 @@ namespace SDEngine::Scene
         return this->GetRegistry().get<EntityGuid>(this->handle).guid;
     }
 
+    uint32_t Entity::GetPickId() const
+    {
+        Check(this->IsValid(), "無効な Entity の ID バッファの番号を読んだ");
+        return static_cast<uint32_t>(entt::to_integral(this->handle)) + 1u;
+    }
+
     uint64_t Entity::GetRevision() const
     {
         Check(this->IsValid(), "無効な Entity の世代番号を読んだ");

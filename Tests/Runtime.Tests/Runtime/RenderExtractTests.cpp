@@ -114,6 +114,7 @@ namespace
             auto& context = SDEngine::GetRenderExtractContext();
             context.models = this->models.get();
             context.volume_profiles = nullptr;
+            context.selection.clear();
             context.scene = {};
         }
 
@@ -122,6 +123,7 @@ namespace
             auto& context = SDEngine::GetRenderExtractContext();
             context.models = nullptr;
             context.volume_profiles = nullptr;
+            context.selection.clear();
             context.scene = {};
         }
 
@@ -214,6 +216,77 @@ TEST_CASE("RenderExtractSystem does not draw what cannot be drawn")
     fixture.Run();
 
     CHECK(fixture.Output().meshes.size() == 1);
+}
+
+// ビューポート内オーバーレイ表示（FR-SV-02）: 選択アウトラインの対象。
+TEST_CASE("RenderExtractSystem marks only the mesh items of the selected entities")
+{
+    ExtractFixture fixture;
+    fixture.AddMesh(1, MeshRef(), {});
+    fixture.AddMesh(2, MeshRef(), {});
+    fixture.AddMesh(3, MeshRef(), {});
+    SDEngine::GetRenderExtractContext().selection = {TestGuid(2), TestGuid(99)};
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 3);
+    uint32_t selected_count = 0;
+    for (const auto& item : out.meshes)
+    {
+        selected_count += item.selected ? 1 : 0;
+    }
+    CHECK(selected_count == 1);
+    // ForEach の順は決まっていないので、どれが選ばれたかは、選択を空にして取り出し直した差で確かめる。
+    SDEngine::GetRenderExtractContext().selection.clear();
+    fixture.Run();
+    for (const auto& item : fixture.Output().meshes)
+    {
+        CHECK_FALSE(item.selected);
+    }
+}
+
+// クリック選択（FR-SV-04）: ID バッファに書く番号。メッシュ、光、カメラ、Volume が、エンティティの番号を持つ。
+TEST_CASE("RenderExtractSystem gives every mesh, light, camera and Volume the pick id of its entity")
+{
+    ExtractFixture fixture;
+    const auto mesh = fixture.AddMesh(1, MeshRef(), {});
+    auto light = *fixture.scene.CreateEntity(TestGuid(2));
+    light.Add(SDEngine::Scene::Transform{});
+    light.Add(SDEngine::Scene::Light{});
+    auto camera = *fixture.scene.CreateEntity(TestGuid(3));
+    camera.Add(SDEngine::Scene::Transform{});
+    camera.Add(SDEngine::Scene::Camera{});
+    auto volume = *fixture.scene.CreateEntity(TestGuid(4));
+    volume.Add(SDEngine::Scene::Transform{});
+    volume.Add(SDEngine::Scene::Volume{});
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 1);
+    REQUIRE(out.lights.size() == 1);
+    REQUIRE(out.cameras.size() == 1);
+    REQUIRE(out.volumes.size() == 1);
+    CHECK(out.meshes[0].entity_index == mesh.GetPickId());
+    CHECK(out.lights[0].entity_index == light.GetPickId());
+    CHECK(out.cameras[0].entity_index == camera.GetPickId());
+    CHECK(out.volumes[0].entity_index == volume.GetPickId());
+    // 0 は無しの印。どの番号も 0 でなく、重ならない。
+    const std::array<uint32_t, 4> indices = {out.meshes[0].entity_index, out.lights[0].entity_index,
+                                             out.cameras[0].entity_index, out.volumes[0].entity_index};
+    for (uint32_t i = 0; i < indices.size(); ++i)
+    {
+        CHECK(indices[i] != 0u);
+        for (uint32_t j = i + 1; j < indices.size(); ++j)
+        {
+            CHECK(indices[i] != indices[j]);
+        }
+    }
+    // 番号から、元のエンティティの GUID を引ける（Picking が使う対応表）。
+    const auto found = fixture.scene.FindEntityByPickId(out.lights[0].entity_index);
+    REQUIRE(found.has_value());
+    CHECK(found->GetGuid() == TestGuid(2));
 }
 
 TEST_CASE("an unresolved or empty material reference falls back to the material of the mesh")

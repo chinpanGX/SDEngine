@@ -234,6 +234,34 @@ public class SceneDigestTests
         Assert.Equal([("VolumeProfile", SyncSamples.ProfileGuid)], references);
     }
 
+    // 前の形の Texture（空の文字列と、GUID に直せなかったパス）は、Runtime が registry なしで読むと無参照になる。digest も無参照と同じにする。
+    [Theory]
+    [InlineData("")]
+    [InlineData("Assets/Textures/Gone.png")]
+    public void ProfileDigest_CountsAnUnresolvedLegacyTexturePathAsNoReference(string legacy)
+    {
+        var schema = SampleScenes.LoadSchema();
+        var asNull = SyncSamples.BuildProfile(schema);
+        VolumeProfileCommands.Set(asNull, "DummyOverrideB", "mask", true, null).Do();
+        var asLegacy = SyncSamples.BuildProfile(schema);
+        VolumeProfileCommands.Set(asLegacy, "DummyOverrideB", "mask", true, JsonValue.Create(legacy)).Do();
+
+        Assert.Equal(VolumeProfileDigest.Compute(asNull, schema), VolumeProfileDigest.Compute(asLegacy, schema));
+    }
+
+    [Fact]
+    public void ProfileDigest_KeepsEverySignificantBitOfA64BitFileId()
+    {
+        var schema = SampleScenes.LoadSchema();
+        JsonObject Reference(long fileId) => new() { ["guid"] = "11111111111111111111111111111111", ["fileID"] = fileId };
+        var a = SyncSamples.BuildProfile(schema);
+        VolumeProfileCommands.Set(a, "DummyOverrideB", "mask", true, Reference(9007199254740992)).Do();
+        var b = SyncSamples.BuildProfile(schema);
+        VolumeProfileCommands.Set(b, "DummyOverrideB", "mask", true, Reference(9007199254740993)).Do();
+
+        Assert.NotEqual(VolumeProfileDigest.Compute(a, schema), VolumeProfileDigest.Compute(b, schema));
+    }
+
     // 共有のテスト用データ。再作りは SD_REGENERATE_SYNC_DATA=1 で、このテストを 1 回走らせる（新しいデータを作るときだけ）。
     [Fact]
     public void SharedDigestCases_MatchTheFileThatTheCppTestsAlsoRead()
