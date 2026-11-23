@@ -1,5 +1,7 @@
 #include "Runtime/CommandLine.h"
 
+#include <algorithm>
+#include <array>
 #include <charconv>
 #include <format>
 
@@ -240,23 +242,30 @@ namespace SDEngine
                 }
                 else if (argument == "--debug-view")
                 {
-                    if (*value == "none")
+                    struct DebugViewName
                     {
-                        options.debug_view_mode = RenderPipeline::DebugViewMode::None;
-                    }
-                    else if (*value == "albedo")
+                        std::string_view name;
+                        RenderPipeline::DebugViewMode mode;
+                    };
+                    static constexpr std::array<DebugViewName, 8> NAMES = {{
+                        {"none", RenderPipeline::DebugViewMode::None},
+                        {"albedo", RenderPipeline::DebugViewMode::Albedo},
+                        {"normal", RenderPipeline::DebugViewMode::Normal},
+                        {"smoothness", RenderPipeline::DebugViewMode::Smoothness},
+                        {"metallic", RenderPipeline::DebugViewMode::Metallic},
+                        {"ambient-occlusion", RenderPipeline::DebugViewMode::AmbientOcclusion},
+                        {"lighting-only", RenderPipeline::DebugViewMode::LightingOnly},
+                        {"shadow-cascades", RenderPipeline::DebugViewMode::ShadowCascades},
+                    }};
+                    const auto found = std::ranges::find(NAMES, *value, &DebugViewName::name);
+                    if (found == NAMES.end())
                     {
-                        options.debug_view_mode = RenderPipeline::DebugViewMode::Albedo;
+                        return std::unexpected(std::format(
+                            "--debug-view の値が none、albedo、normal、smoothness、metallic、ambient-occlusion、"
+                            "lighting-only、shadow-cascades のどれでもない: {}",
+                            *value));
                     }
-                    else if (*value == "normal")
-                    {
-                        options.debug_view_mode = RenderPipeline::DebugViewMode::Normal;
-                    }
-                    else
-                    {
-                        return std::unexpected(
-                            std::format("--debug-view の値が none、albedo、normal のどれでもない: {}", *value));
-                    }
+                    options.debug_view_mode = found->mode;
                 }
                 else if (argument == "--resolution")
                 {

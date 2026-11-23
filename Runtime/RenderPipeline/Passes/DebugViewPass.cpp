@@ -26,6 +26,7 @@ namespace SDEngine::RenderPipeline
             [pass_data](RenderGraph::RenderGraphBuilder& builder) {
                 const GBufferTargets& targets = pass_data->targets;
                 builder.Read(targets.gbuffer[0]);
+                builder.Read(targets.gbuffer[1]);
                 builder.Read(targets.gbuffer[2]);
                 builder.Read(targets.depth);
                 pass_data->debug_view = builder.Create("Debug View", {.width = pass_data->width,
@@ -45,8 +46,16 @@ namespace SDEngine::RenderPipeline
                 commands.SetPipeline(*d.root, *d.debug_view_pso, target);
                 commands.SetViewportAndScissor(d.width, d.height);
                 const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
-                    context.GetSrvIndex(d.targets.gbuffer[0]), context.GetSrvIndex(d.targets.gbuffer[2]),
-                    depth.GetSrvIndex(), mode_value};
+                    context.GetSrvIndex(d.targets.gbuffer[0]),
+                    context.GetSrvIndex(d.targets.gbuffer[2]),
+                    depth.GetSrvIndex(),
+                    mode_value,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    context.GetSrvIndex(d.targets.gbuffer[1])};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

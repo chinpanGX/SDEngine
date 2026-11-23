@@ -90,6 +90,7 @@ namespace SDEngine::EditorLink
       private:
         void DrainInput();
         void SendViewCameraIfChanged(Clock::time_point now);
+        void SendRenderModeIfChanged();
         void Emit(const Envelope& envelope) const;
 
         ViewCameraServiceOptions options;
@@ -104,6 +105,9 @@ namespace SDEngine::EditorLink
         RenderPipeline::DebugViewSettings debug_view_settings;
         std::vector<InputEvent> drained;
         uint64_t sent_revision = 0;
+        // 描画モードとデバッグ表示（debug_view_settings）で、エディタへ送った版。Rendering
+        // Debugger（FR-DBG-07）の変更を伝える。
+        uint64_t sent_render_mode_revision = 0;
         bool has_sent = false;
         Clock::time_point last_sent;
     };

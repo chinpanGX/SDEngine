@@ -7,7 +7,8 @@ namespace SDEngine::RenderPipeline
 {
     // 通信に載せる列挙型（EditorLink::RenderMode の値）。
     SDENGINE_ENUM(DrawMode, Shaded, Wireframe, ShadedWireframe)
-    SDENGINE_ENUM(DebugViewMode, None, Albedo, Normal)
+    SDENGINE_ENUM(DebugViewMode, None, Albedo, Normal, Smoothness, Metallic, AmbientOcclusion, LightingOnly,
+                  ShadowCascades)
 }
 
 namespace SDEngine::EditorLink

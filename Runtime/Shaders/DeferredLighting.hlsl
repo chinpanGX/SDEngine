@@ -8,6 +8,7 @@
 //             6 深度の SRV の番号  7 ステンシルの SRV の番号
 //             8 クラスタの出力のバッファの SRV の番号  9 ClusterConstants のバイトオフセット
 //             10 PunctualLightGpu の並びのバイトオフセット（どちらもリングの中）  11 影の定数のバイトオフセット
+//             12 デバッグ表示（0 なし、1 ライティングのみ=Albedo を白にする、2 CSM の分割=分割の色を掛ける。FR-DBG-07）
 #include "Brdf.hlsli"
 #include "ClusteredLighting.hlsli"
 #include "GBufferEncoding.hlsli"
@@ -28,7 +29,15 @@ cbuffer LightingConstants : register(b0)
     uint cluster_constants_offset;
     uint punctual_lights_offset;
     uint shadow_ring_offset;
+    uint lighting_debug;
 };
+
+static const uint LIGHTING_DEBUG_ONLY = 1;
+static const uint LIGHTING_DEBUG_CASCADES = 2;
+
+// CSM の分割の色（カスケード 0〜3。URP の Rendering Debugger の色は未確認なので、見分けやすい 4 色にした）。
+static const float3 CASCADE_TINTS[4] = {float3(1.0, 0.35, 0.35), float3(0.35, 1.0, 0.35), float3(0.4, 0.5, 1.0),
+                                         float3(1.0, 1.0, 0.35)};
 
 static const uint FRAME_INVERSE_VIEW_PROJ = 128;
 static const uint FRAME_CAMERA = 192;
@@ -83,7 +92,8 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     const float4 g2 = gbuffer2.Load(pixel);
     const float3 emission = gbuffer3.Load(pixel).rgb;
 
-    const float3 albedo = g0.rgb;
+    // ライティングのみ（URP の Lighting Debug Mode と同じ考え方）は、Albedo を白にして、同じライティングを通す。
+    const float3 albedo = lighting_debug == LIGHTING_DEBUG_ONLY ? float3(1, 1, 1) : g0.rgb;
     const float metallic = g1.r;
     const float occlusion = g1.a;
     const float3 normal = DecodeNormalOct24(g2.rgb);
@@ -127,6 +137,15 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
                                           normal, view, diffuse_color, f0, roughness, n_dot_v);
     }
     color += GiStub(world_position, normal);
-    color += emission;
+    // ライティングのみは、拡散と鏡面の直接光と環境光だけを見せる（自発光は入れない）。
+    if (lighting_debug != LIGHTING_DEBUG_ONLY)
+    {
+        color += emission;
+    }
+    if (lighting_debug == LIGHTING_DEBUG_CASCADES)
+    {
+        const uint cascade = SelectCascade(ring, shadow_ring_offset, world_position);
+        color *= cascade == NO_SHADOW_INDEX ? float3(1, 1, 1) : CASCADE_TINTS[cascade];
+    }
     return float4(color, 1.0);
 }

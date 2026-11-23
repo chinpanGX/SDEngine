@@ -148,6 +148,7 @@ namespace SDEngine::EditorLink
             this->camera.Update(delta_seconds);
         }
         this->SendViewCameraIfChanged(now);
+        this->SendRenderModeIfChanged();
     }
 
     void ViewCameraService::SendViewCameraIfChanged(Clock::time_point now)
@@ -168,5 +169,18 @@ namespace SDEngine::EditorLink
                                            .rotation = ToQuaternion(this->camera.GetRotation()),
                                            .distance = this->camera.GetDistance(),
                                            .speed = this->camera.GetSpeed()}));
+    }
+
+    void ViewCameraService::SendRenderModeIfChanged()
+    {
+        if (this->debug_view_settings.GetRevision() == this->sent_render_mode_revision)
+        {
+            return;
+        }
+        this->sent_render_mode_revision = this->debug_view_settings.GetRevision();
+        this->Emit(MakeEnvelope(RenderModeChanged{
+            .view_id = SCENE_VIEW_ID,
+            .render_mode = {.draw_mode = this->debug_view_settings.GetDrawMode(SCENE_VIEW_ID),
+                            .debug_view_mode = this->debug_view_settings.GetDebugViewMode(SCENE_VIEW_ID)}}));
     }
 }

@@ -112,6 +112,8 @@ namespace SDEngine::RenderPipeline
         bool encode_srgb = false;
         // Tonemap のパスが Scene Color に掛ける露出係数（Render ごとにカメラの絞り・シャッター速度・ISO から求める）。
         float exposure = 1.0f;
+        // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。
+        uint32_t lighting_debug = 0;
 
         // GBuffer のパスの setup が作り、Deferred Lighting のパスが読む。
         GBufferTargets targets;

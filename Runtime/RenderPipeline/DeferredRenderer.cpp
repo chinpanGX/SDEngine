@@ -608,9 +608,14 @@ namespace SDEngine::RenderPipeline
             return;
         }
         AddGBufferPass(graph, depth, d);
-        if (view.debug_view_mode != DebugViewMode::None)
+        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
+                           : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
+                                                                                   : 0u;
+        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode))
         {
-            // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない。
+            // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない（Material の表示）。
+            // ライティングのみと CSM の分割は、下の通常の経路で Deferred Lighting
+            // のシェーダが出す（UsesExposureAndTonemap）。
             AddDebugViewPass(graph, output, view.debug_view_mode, d);
         }
         else

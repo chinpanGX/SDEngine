@@ -1,5 +1,5 @@
 {
-  "schemaHash": "f452a6d015742920",
+  "schemaHash": "5dbc0f491112462a",
   "builtinAssets": {
     "assets": [
       {
@@ -518,6 +518,26 @@
         {
           "name": "Normal",
           "value": 2
+        },
+        {
+          "name": "Smoothness",
+          "value": 3
+        },
+        {
+          "name": "Metallic",
+          "value": 4
+        },
+        {
+          "name": "AmbientOcclusion",
+          "value": 5
+        },
+        {
+          "name": "LightingOnly",
+          "value": 6
+        },
+        {
+          "name": "ShadowCascades",
+          "value": 7
         }
       ]
     },

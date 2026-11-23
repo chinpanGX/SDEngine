@@ -56,7 +56,8 @@ namespace SDEngine::RenderPipeline
                     d.cluster_culler->GetSrvIndex(),
                     d.cluster_constants_offset,
                     d.punctual_lights_offset,
-                    d.shadow_offset};
+                    d.shadow_offset,
+                    d.lighting_debug};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

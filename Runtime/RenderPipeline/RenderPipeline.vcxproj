@@ -43,6 +43,8 @@
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
+    <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
+    <ClCompile Include="Debug\LightingDebugPanel.cpp" />
     <ClCompile Include="Debug\DebugViewSettings.cpp" />
     <ClCompile Include="Volume\VolumeBlendTrace.cpp" />
     <ClCompile Include="Volume\VolumeComponent.cpp" />
@@ -56,6 +58,7 @@
     <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
+    <ClInclude Include="Debug\MaterialLightingDebugPanels.h" />
     <ClInclude Include="Debug\DebugViewSettings.h" />
     <ClInclude Include="Debug\DrawMode.h" />
     <ClInclude Include="Volume\VolumeBlendTrace.h" />

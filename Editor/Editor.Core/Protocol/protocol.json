@@ -1,5 +1,5 @@
 {
-  "protocolHash": "0e16d0731e260e64",
+  "protocolHash": "842975137fbaf4a1",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -15,6 +15,26 @@
         {
           "name": "Normal",
           "value": 2
+        },
+        {
+          "name": "Smoothness",
+          "value": 3
+        },
+        {
+          "name": "Metallic",
+          "value": 4
+        },
+        {
+          "name": "AmbientOcclusion",
+          "value": 5
+        },
+        {
+          "name": "LightingOnly",
+          "value": 6
+        },
+        {
+          "name": "ShadowCascades",
+          "value": 7
         }
       ]
     },

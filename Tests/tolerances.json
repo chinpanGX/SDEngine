@@ -89,6 +89,12 @@
     "description": "Normal のデバッグ表示と、法線の符号化値（n * 0.5 + 0.5）との各チャンネルの差",
     "source": "FR-SV-08、40_検証 §3.7"
   },
+  "debug_view_material": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "Smoothness、Metallic、Ambient Occlusion のデバッグ表示と、マテリアルの値（GBuffer の 8bit に丸めた値）との差",
+    "source": "FR-DBG-07、40_検証 §3.7"
+  },
   "variant_frame_time_ratio": {
     "value": 1.05,
     "unit": "ratio",

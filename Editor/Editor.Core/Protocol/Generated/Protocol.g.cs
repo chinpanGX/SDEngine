@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "0e16d0731e260e64";
+    public const string ProtocolHash = "842975137fbaf4a1";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -19,6 +19,11 @@ public enum DebugViewMode
     None = 0,
     Albedo = 1,
     Normal = 2,
+    Smoothness = 3,
+    Metallic = 4,
+    AmbientOcclusion = 5,
+    LightingOnly = 6,
+    ShadowCascades = 7,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DrawMode>))]
