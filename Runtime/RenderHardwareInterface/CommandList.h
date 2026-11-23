@@ -77,6 +77,9 @@ namespace SDEngine::RenderHardwareInterface
         void SetScissor(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom);
         void Draw(uint32_t vertex_count);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
+        // texture の (x, y) から readback の大きさの領域だけを写す（readback は ReadbackBuffer::Create(device, 幅,
+        // 高さ, 形式) で作ったもの。形式は texture と同じ）。領域は texture の中に収める。
+        void CopyTextureRegionToReadback(Texture& texture, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
         // buffer の offset から、footprint の並びでテクスチャの 1 つのサブリソースへ写す。buffer はアップロード用で、
         // offset は 512 バイトの境目。テクスチャは自動でコピー先の状態にする。
         void CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,

@@ -285,6 +285,34 @@ namespace SDEngine::RenderHardwareInterface
         this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
     }
 
+    void CommandList::CopyTextureRegionToReadback(Texture& texture, uint32_t x, uint32_t y,
+                                                  const ReadbackBuffer& readback)
+    {
+        Check(x + readback.GetWidth() <= texture.GetWidth() && y + readback.GetHeight() <= texture.GetHeight(),
+              "読み戻しの領域がテクスチャの外");
+        Check(readback.GetBytesPerPixel() == GetBytesPerPixel(texture.GetFormat()),
+              "読み戻しのバッファとテクスチャの画素の大きさが違う");
+        this->Transition(texture, D3D12_RESOURCE_STATE_COPY_SOURCE);
+
+        D3D12_TEXTURE_COPY_LOCATION destination = {};
+        destination.pResource = readback.GetResource();
+        destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        destination.PlacedFootprint.Offset = 0;
+        destination.PlacedFootprint.Footprint.Format = Detail::ToDxgiFormat(texture.GetFormat());
+        destination.PlacedFootprint.Footprint.Width = readback.GetWidth();
+        destination.PlacedFootprint.Footprint.Height = readback.GetHeight();
+        destination.PlacedFootprint.Footprint.Depth = 1;
+        destination.PlacedFootprint.Footprint.RowPitch = readback.GetRowPitch();
+
+        D3D12_TEXTURE_COPY_LOCATION source = {};
+        source.pResource = texture.GetResource();
+        source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        source.SubresourceIndex = 0;
+
+        const D3D12_BOX box = {x, y, 0, x + readback.GetWidth(), y + readback.GetHeight(), 1};
+        this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, &box);
+    }
+
     void CommandList::CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,
                                           const SubresourceFootprint& footprint)
     {

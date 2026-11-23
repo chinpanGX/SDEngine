@@ -12,12 +12,19 @@ namespace SDEngine::RenderHardwareInterface
 
     Result<std::unique_ptr<ReadbackBuffer>> ReadbackBuffer::Create(Device& device, const Texture& texture)
     {
-        const uint32_t bytes_per_pixel = SDEngine::RenderHardwareInterface::GetBytesPerPixel(texture.GetFormat());
+        return Create(device, texture.GetWidth(), texture.GetHeight(), texture.GetFormat());
+    }
+
+    Result<std::unique_ptr<ReadbackBuffer>> ReadbackBuffer::Create(Device& device, uint32_t width, uint32_t height,
+                                                                   Format format)
+    {
+        Check(width > 0 && height > 0, "読み戻しの大きさが 0");
+        const uint32_t bytes_per_pixel = SDEngine::RenderHardwareInterface::GetBytesPerPixel(format);
         // コピー先の行は 256 バイトの境目にそろえる決まり（D3D12_TEXTURE_DATA_PITCH_ALIGNMENT）。
-        const uint32_t row_bytes = texture.GetWidth() * bytes_per_pixel;
+        const uint32_t row_bytes = width * bytes_per_pixel;
         const uint32_t row_pitch =
             (row_bytes + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
-        const uint64_t size = static_cast<uint64_t>(row_pitch) * texture.GetHeight();
+        const uint64_t size = static_cast<uint64_t>(row_pitch) * height;
 
         D3D12_RESOURCE_DESC desc = {};
         desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
@@ -39,8 +46,8 @@ namespace SDEngine::RenderHardwareInterface
             return std::unexpected(hr);
         }
         readback->row_pitch = row_pitch;
-        readback->width = texture.GetWidth();
-        readback->height = texture.GetHeight();
+        readback->width = width;
+        readback->height = height;
         readback->bytes_per_pixel = bytes_per_pixel;
         return readback;
     }

@@ -49,5 +49,7 @@ namespace SDEngine::RenderPipeline
         const VolumeProfile* profile = nullptr;
         // Volume が有効になった順。同じ priority の並びを決める（13_Volume §3.2）。
         uint32_t registration_order = 0;
+        // ID バッファのアイコンに書くエンティティの番号（0 は無し。FR-SV-04）。ブレンドは読まない。
+        uint32_t entity_index = 0;
     };
 }

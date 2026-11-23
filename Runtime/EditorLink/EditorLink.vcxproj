@@ -52,6 +52,7 @@
     <ClCompile Include="SceneCommandApplier.cpp" />
     <ClCompile Include="StatsSender.cpp" />
     <ClCompile Include="InputInjector.cpp" />
+    <ClCompile Include="Picking.cpp" />
     <ClCompile Include="SceneCameraController.cpp" />
     <ClCompile Include="SelectionBounds.cpp" />
     <ClCompile Include="ViewCameraService.cpp" />
@@ -77,6 +78,7 @@
     <ClInclude Include="SceneCommandApplier.h" />
     <ClInclude Include="StatsSender.h" />
     <ClInclude Include="InputInjector.h" />
+    <ClInclude Include="Picking.h" />
     <ClInclude Include="SceneCameraController.h" />
     <ClInclude Include="SelectionBounds.h" />
     <ClInclude Include="ViewCameraService.h" />

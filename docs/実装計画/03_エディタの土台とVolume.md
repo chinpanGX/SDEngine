@@ -55,9 +55,9 @@
 | Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) RunTests.bat Debug は RESULT: PASS（UI は DisplayStats）。 | 検証済み |
 | ランタイム画像の Scene View 表示 | FR-SV-01 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-01.md) RESULT: PASS（Debug、UI は SceneView で絞った）。フロートした窓の実際のドラッグ、実際のドラッグ＆ドロップ、ブレークポイントでの固まりは最後の人の確認（L3）。Scene は文書で隠せないので、非表示→再表示はタブ切替で見る。 | 検証済み |
 | シーンの保存と読み込み | FR-EDT-09 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | GUID と .meta（FR-PRJ-05）と、描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-EDT-09.md) RunTests.bat Debug は RESULT: PASS（受け入れ条件 1〜6 が PASS）。CaptureFrame の viewId は仮の 0（FR-SV-01 のあとにつなぎ直す）、Ctrl+N/O/S/Shift+S は MainWindow で直接つないだ（FR-EDT-07 が置き換える）ので、人の判断を待つ。 CaptureFrame の viewId を SCENE_VIEW_ID につないだ。RunTests.bat Debug（UI は Scene）は RESULT: PASS。Ctrl+N/O/S/Shift+S は FR-EDT-07（FR-SV-03 のあと）が置き換えるまで MainWindow で直接つないだまま。 | 検証済み |
-| ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) | 未着手 |
-| Scene View のカメラ操作 | FR-SV-03 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | `SetViewCamera`（D-EDT-21）はここで作り、FR-EDT-15 が使う。[作業の計画](03_エディタの土台とVolume/FR-SV-03.md) | 未着手 |
-| クリック選択（ID バッファ） | FR-SV-04 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | アイコンをクリックで選ぶ部分は、ビューポート内の表示（FR-SV-02）のあとに足す。[作業の計画](03_エディタの土台とVolume/FR-SV-04.md) | 未着手 |
+| ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) RunTests Debug（UI は絞り込み）PASS（3a1619c）。 | 検証済み |
+| Scene View のカメラ操作 | FR-SV-03 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | `SetViewCamera`（D-EDT-21）はここで作り、FR-EDT-15 が使う。[作業の計画](03_エディタの土台とVolume/FR-SV-03.md) RunTests Debug（UI は絞り込み）PASS（4c96746）。 | 検証済み |
+| クリック選択（ID バッファ） | FR-SV-04 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | アイコンをクリックで選ぶ部分は、ビューポート内の表示（FR-SV-02）のあとに足す。[作業の計画](03_エディタの土台とVolume/FR-SV-04.md) RunTests Debug（UI は絞り込み）PASS（d0c4e15）。 | 検証済み |
 | 移動・回転・拡大ギズモ | FR-SV-05 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-05.md) | 未着手 |
 | Gizmos メニューの表示切替 | FR-SV-06 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | Gizmos メニューの Volume の項目はここで足し、FR-SV-07 が見る（D-EDT-22）。[作業の計画](03_エディタの土台とVolume/FR-SV-06.md) | 未着手 |
 | Local Volume のギズモ | FR-SV-07 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-07.md) | 未着手 |

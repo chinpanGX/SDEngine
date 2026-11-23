@@ -494,6 +494,19 @@ namespace SDEngine::EditorLink
 
     inline constexpr int32_t SCENE_VIEW_ID = 0;
 
+    // クリック選択の結果（FR-SV-04。D-EDT-16）。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
+    // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が空。ctrl と shift は、押した時点の
+    // 修飾キー。
+    struct Picked
+    {
+        static constexpr std::string_view TYPE_NAME = "Picked";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::string guid;
+        bool ctrl = false;
+        bool shift = false;
+    };
+
     // エディタの入れ物の子ウィンドウとして、ランタイムの描画先を作る。parent_hwnd は HWND の値（D-EDT-04 の注記）。
     // 0 は単独のウィンドウ（--no-embed）なので、エディタは送らない。
     struct ViewAttach

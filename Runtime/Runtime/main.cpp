@@ -43,6 +43,7 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/FrameCaptureService.h"
+#include "EditorLink/Picking.h"
 #include "EditorLink/StatsSender.h"
 #include "EditorLink/SelectionBounds.h"
 #include "EditorLink/ViewCameraService.h"
@@ -70,6 +71,8 @@
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
+#include "RenderPipeline/EditorPasses/IdBufferPass.h"
+#include "RenderPipeline/EditorPasses/PickReadback.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
@@ -254,7 +257,82 @@ namespace
         // を立てて 二度と作らない。textures、uploader より先に壊す。
         std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> overlay;
         bool overlay_failed = false;
+        // クリック選択（FR-SV-04）の ID バッファと読み戻し。最初の頼みで作る。作れなかったら、pick_failed を立てて
+        // 二度と作らない。textures、uploader より先に壊す（宣言の逆順）。
+        std::unique_ptr<SDEngine::RenderPipeline::IdBufferPass> id_pass;
+        std::unique_ptr<SDEngine::RenderPipeline::PickReadback> pick_readback;
+        bool pick_failed = false;
     };
+
+    // クリック選択（FR-SV-04）の GPU の仕事。GPU が終えた読み戻しを受け取って Picking に返す（PollPicking。シーンを描く
+    // かどうかによらず毎フレーム）。頼みがあれば、ID バッファを描いて 1 画素ずつ読み戻す（RenderPicking。シーンを描いた
+    // あと、Editor Overlay より前）。ID バッファは、頼みがあるフレームだけ描く。
+    void PollPicking(SDEngine::EditorLink::Picking& picking, SceneView& view)
+    {
+        if (!view.pick_readback)
+        {
+            return;
+        }
+        while (const auto result = view.pick_readback->Poll())
+        {
+            picking.Complete(result->tag, result->value);
+        }
+    }
+
+    void CancelPendingPicks(SDEngine::EditorLink::Picking& picking)
+    {
+        while (const auto request = picking.TakePending())
+        {
+            picking.Cancel(request->id);
+        }
+    }
+
+    void RenderPicking(SDEngine::EditorLink::Picking& picking, SceneView& view,
+                       SDEngine::RenderHardwareInterface::Device& device,
+                       SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
+                       SDEngine::RenderHardwareInterface::FrameResources& frames,
+                       const SDEngine::RenderPipeline::RenderScene& scene,
+                       const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+    {
+        if (!picking.HasPending())
+        {
+            return;
+        }
+        if (view.pick_failed || !view.renderer)
+        {
+            CancelPendingPicks(picking);
+            return;
+        }
+        if (!view.id_pass)
+        {
+            auto pass = SDEngine::RenderPipeline::IdBufferPass::Create(device, heap, frames);
+            if (!pass)
+            {
+                view.pick_failed = true;
+                SDEngine::LogError(
+                    std::format("クリック選択の ID バッファを作れない（選べない）: {}", DescribeHresult(pass.error())));
+                CancelPendingPicks(picking);
+                return;
+            }
+            view.id_pass = std::move(*pass);
+            view.pick_readback = std::make_unique<SDEngine::RenderPipeline::PickReadback>(device, frames);
+        }
+        if (!view.id_pass->Render(scene, view.library.GetGpuModels(), *view.renderer, back_buffer.GetWidth(),
+                                  back_buffer.GetHeight()))
+        {
+            CancelPendingPicks(picking);
+            return;
+        }
+        while (const auto request = picking.TakePending())
+        {
+            const bool inside = request->x >= 0 && request->y >= 0;
+            if (!inside || !view.pick_readback->Request(*view.id_pass->GetTexture(), static_cast<uint32_t>(request->x),
+                                                        static_cast<uint32_t>(request->y), request->id))
+            {
+                picking.Cancel(request->id);
+            }
+        }
+    }
 
     // モデルの箱がちょうど入る位置から、中心を見るカメラ（Z の手前から、少し上を見下ろす）。
     SDEngine::RenderPipeline::Camera MakeCameraFor(const SDEngine::Bounds& bounds)
@@ -776,6 +854,20 @@ namespace
         // Scene View のカメラ（FR-SV-03）。子ウィンドウのスレッドが入力を積むので、view_surface と view_host
         // より先に宣言する （後に壊れる）。F の対象の箱は、シーンの道具（scene_view）ができてから置く。
         std::function<SDEngine::Bounds()> selection_bounds_source;
+        // クリック選択（FR-SV-04）。左クリックと PickAt を、ID バッファの読み戻しの頼みにして、結果を Picked と
+        // PickAtResult で送る。番号から GUID は Scene が引く。camera_service が入力を渡すので、それより先に宣言する。
+        std::optional<SDEngine::EditorLink::Picking> picking;
+        if (editor)
+        {
+            picking.emplace(
+                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                    static_cast<void>(editor->Send(envelope));
+                },
+                [&scene_holder](uint32_t entity_index) -> std::optional<SDEngine::Guid> {
+                    const auto entity = scene_holder.Get().FindEntityByPickId(entity_index);
+                    return entity ? std::optional<SDEngine::Guid>(entity->GetGuid()) : std::nullopt;
+                });
+        }
         std::optional<SDEngine::EditorLink::ViewCameraService> camera_service;
         if (editor)
         {
@@ -787,6 +879,8 @@ namespace
                 [&selection_bounds_source] {
                     return selection_bounds_source ? selection_bounds_source() : SDEngine::Bounds{};
                 });
+            camera_service->SetInputObserver(
+                [&picking](const SDEngine::InputEvent& event) { picking->HandleInput(event); });
         }
         std::optional<SDEngine::EditorLink::ChildWindowSurface> view_surface;
         std::optional<SDEngine::EditorLink::ViewHost> view_host;
@@ -1108,6 +1202,10 @@ namespace
                                             {
                                                 camera_service->HandleMessage(envelope);
                                             }
+                                            if (picking)
+                                            {
+                                                picking->HandleMessage(envelope);
+                                            }
                                         });
                 if (fault_injector)
                 {
@@ -1166,6 +1264,10 @@ namespace
                     return 1;
                 }
                 asset_textures.Collect();
+                if (picking && scene_view)
+                {
+                    PollPicking(*picking, *scene_view);
+                }
                 if (texture_reloader)
                 {
                     for (const SDEngine::Asset::ReloadedTexture& texture : texture_reloader->Update())
@@ -1245,6 +1347,12 @@ namespace
                     }
                     scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
                                                  scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
+                    // クリック選択の ID バッファ（FR-SV-04）。Editor Overlay より前。頼みがあるフレームだけ描く。
+                    if (picking)
+                    {
+                        RenderPicking(*picking, *scene_view, **device, **heap, **frames,
+                                      SDEngine::GetRenderExtractContext().scene, back_buffer);
+                    }
                     // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
                     // CaptureFrame の editorOverlay が false のフレームは、足さずに書く（D-EDT-16。FR-EDT-15
                     // の再起動の前後の画像は、 フレームごとに変わる Stats を含めずに比べる）。
@@ -1316,6 +1424,11 @@ namespace
                 if (latency)
                 {
                     latency->RecordCopy(**device, **frames, commands, back_buffer, static_cast<int32_t>(frame));
+                }
+                // 描くシーンが無くて、ID バッファを描けなかった頼みは、何も選べないものとして返す（応答を待たせない）。
+                if (picking && picking->HasPending())
+                {
+                    CancelPendingPicks(*picking);
                 }
                 commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
                 (*gpu_timer)->EndFrame(commands);

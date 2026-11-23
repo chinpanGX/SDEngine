@@ -125,6 +125,10 @@ namespace SDEngine::EditorLink
         this->queue.DrainInto(this->drained);
         for (const InputEvent& event : this->drained)
         {
+            if (this->input_observer)
+            {
+                this->input_observer(event);
+            }
             // 右ドラッグ中でない F は、カメラに渡さず、ショートカットとしてエディタに返す（D-EDT-17 の (3)）。
             if (event.type == InputEventType::KeyDown && event.key == KEY_F && !event.ctrl && !event.shift &&
                 !event.alt && !this->camera.IsFlying())

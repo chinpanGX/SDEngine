@@ -102,6 +102,7 @@
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
+    <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
@@ -164,6 +165,7 @@
     <ClCompile Include="EditorLink\SceneCameraControllerTests.cpp" />
     <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
+    <ClCompile Include="EditorLink\PickingTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
@@ -185,6 +187,7 @@
     <ClCompile Include="Scene\TestComponents.cpp" />
     <ClCompile Include="Scene\SceneComponentTests.cpp" />
     <ClCompile Include="Scene\SceneEntityTests.cpp" />
+    <ClCompile Include="Scene\EntityPickIdTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />

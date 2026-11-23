@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "811bd9d0dc9f7925";
+    public const string ProtocolHash = "9e4c4f367b787a5f";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -707,6 +707,24 @@ public sealed record PickAtResult
 
     [JsonPropertyName("normal")]
     public JsonNode? Normal { get; init; }
+}
+
+public sealed record Picked
+{
+    public const string MessageType = "Picked";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("ctrl")]
+    public bool Ctrl { get; init; } = false;
+
+    [JsonPropertyName("shift")]
+    public bool Shift { get; init; } = false;
 }
 
 public sealed record PlayStateChanged

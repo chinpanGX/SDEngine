@@ -109,6 +109,8 @@ public partial class MainWindow : Window
         // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
         new ShortcutDispatcher(undoCommands, WriteWarning, Selection, connection.Channel).Attach(_events);
+        // クリック選択（FR-SV-04）: ランタイムの Picked を選択に反映する。つながっていない（ランタイムが止まっている）あいだは何もしない（U-12）。
+        new ScenePickHandler(Selection, () => connection.State == ConnectionState.Connected).Attach(_events);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));

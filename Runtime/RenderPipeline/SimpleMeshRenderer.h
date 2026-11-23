@@ -67,6 +67,12 @@ namespace SDEngine::RenderPipeline
         bool RenderSelectionMask(const RenderScene& scene, std::span<const GpuModel> models,
                                  RenderHardwareInterface::Texture& mask);
 
+        // scene のメッシュ（entity_index が 0 でないもの）を、エンティティの番号で id_target（R32_UINT）へ描く（ID
+        // バッファ。FR-SV-04）。id_depth（id_target と同じ大きさ）の深度テストで、手前のものが残る。両面を描く。
+        // id_target と id_depth のクリアは呼び出し側（IdBufferPass）。カメラが無いときは何もせず false。
+        bool RenderIds(const RenderScene& scene, std::span<const GpuModel> models,
+                       RenderHardwareInterface::Texture& id_target, RenderHardwareInterface::Texture& id_depth);
+
         // model 1 つを、camera と lighting で描く（ECS を通さない簡易の入口。--gltf の窓とテスト用）。
         // model の draws から RenderScene を組み立てて、上の Render に渡す。
         void Render(const GpuModel& model, const Camera& camera, const SimpleLighting& lighting,
@@ -83,6 +89,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> double_sided_pipeline;
         // 選択アウトラインのマスク用（両面、深度なし、Rgba8Unorm）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> mask_pipeline;
+        // ID バッファ用（両面、深度あり、R32_UINT）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> id_pipeline;
         // アップロードのリング全体の SRV の番号（リングの持ち物。ここでは返さない）。
         RenderHardwareInterface::DescriptorIndex ring_srv_index = 0;
         // 1 モデルの入口が組み立てる RenderScene（使い回す）。

@@ -109,6 +109,8 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(Shortcut, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(chord))
     SDENGINE_MESSAGE(DropOnView, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(guid), SDENGINE_FIELD(x),
                      SDENGINE_FIELD(y))
+    SDENGINE_MESSAGE(Picked, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(guid), SDENGINE_FIELD(ctrl),
+                     SDENGINE_FIELD(shift))
     SDENGINE_MESSAGE(QueryView, MessageKind::Query, SDENGINE_FIELD(view_id))
     SDENGINE_MESSAGE(QueryViewResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(attached),
                      SDENGINE_FIELD(width), SDENGINE_FIELD(height))

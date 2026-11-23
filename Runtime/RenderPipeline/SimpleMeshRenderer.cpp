@@ -55,7 +55,8 @@ namespace SDEngine::RenderPipeline
             uint32_t texture_index;
             uint32_t frame_ring_index;
             uint32_t frame_ring_offset;
-            uint32_t padding[3];
+            uint32_t entity_id;
+            uint32_t padding[2];
         };
         static_assert(sizeof(DrawConstants) == Rhi::RootSignature::CONSTANT_COUNT * 4);
 
@@ -141,6 +142,25 @@ namespace SDEngine::RenderPipeline
         }
         renderer->mask_pipeline = std::move(*mask);
 
+        // ID バッファ用（FR-SV-04）。頂点は同じで、ピクセルシェーダだけ IdPSMain。R32_UINT と深度に描く。
+        const auto id_pixel = compiler.Compile(*directory / "SimpleLit.hlsl", "IdPSMain", Rhi::ShaderStage::Pixel);
+        if (!id_pixel)
+        {
+            LogError(id_pixel.error().message);
+            return std::unexpected(E_FAIL);
+        }
+        Rhi::GraphicsPipelineOptions id_options;
+        id_options.double_sided = true;
+        id_options.depth_format = Rhi::Format::D32FloatS8X24Uint;
+        auto id = Report(Rhi::GraphicsPipelineState::Create(device, *renderer->root, *vertex, *id_pixel,
+                                                            Rhi::Format::R32Uint, id_options),
+                         "ID バッファ用の PSO を作れない");
+        if (!id)
+        {
+            return std::unexpected(id.error());
+        }
+        renderer->id_pipeline = std::move(*id);
+
         // フレームごとの定数は、FrameResources のリングから取る。リング全体を読む SRV は 1 回だけ作る。
         const auto ring_srv = Report(frames.GetUploadRing().GetOrCreateSrv(heap), "リングの SRV を作れない");
         if (!ring_srv)
@@ -217,6 +237,66 @@ namespace SDEngine::RenderPipeline
                     .texture_index = 0,
                     .frame_ring_index = this->ring_srv_index,
                     .frame_ring_offset = frame_ring_offset,
+                    .entity_id = 0,
+                    .padding = {},
+                };
+                std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values;
+                std::memcpy(values.data(), &constants, sizeof(constants));
+                commands.SetRootConstants(std::span<const uint32_t>(values));
+                commands.Draw(primitive.index_count);
+            }
+        }
+        return true;
+    }
+
+    bool SimpleMeshRenderer::RenderIds(const RenderScene& scene, std::span<const GpuModel> models,
+                                       Rhi::Texture& id_target, Rhi::Texture& id_depth)
+    {
+        Check(id_target.GetWidth() == id_depth.GetWidth() && id_target.GetHeight() == id_depth.GetHeight(),
+              "ID バッファと深度の大きさが違う");
+        if (!scene.camera)
+        {
+            return false;
+        }
+        Rhi::CommandList& commands = this->frames.GetCommandList();
+        const float aspect = static_cast<float>(id_target.GetWidth()) / static_cast<float>(id_target.GetHeight());
+        FrameConstants frame_data = {};
+        frame_data.view_projection = scene.camera->camera.GetViewProjectionMatrix(aspect);
+        frame_data.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
+        const auto allocation = this->frames.GetUploadRing().Allocate(sizeof(FrameConstants));
+        Check(allocation.has_value(), "フレームの定数をリングから取れない");
+        std::memcpy(allocation->data.data(), &frame_data, sizeof(frame_data));
+        Check(allocation->offset <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
+        const uint32_t frame_ring_offset = static_cast<uint32_t>(allocation->offset);
+
+        commands.SetDescriptorHeaps(this->heap);
+        commands.SetPipeline(*this->root, *this->id_pipeline, id_target, id_depth);
+        commands.SetViewportAndScissor(id_target.GetWidth(), id_target.GetHeight());
+        for (const RenderMeshItem& item : scene.meshes)
+        {
+            if (item.entity_index == 0 || item.model >= models.size())
+            {
+                continue;
+            }
+            const GpuModel& model = models[item.model];
+            if (item.mesh >= model.meshes.size())
+            {
+                continue;
+            }
+            const auto& m = item.world.m;
+            for (const GpuPrimitive& primitive : model.meshes[item.mesh].primitives)
+            {
+                const DrawConstants constants = {
+                    .world_column0 = {m[0][0], m[1][0], m[2][0], m[3][0]},
+                    .world_column1 = {m[0][1], m[1][1], m[2][1], m[3][1]},
+                    .world_column2 = {m[0][2], m[1][2], m[2][2], m[3][2]},
+                    .base_color_factor = {1, 1, 1, 1},
+                    .vertex_buffer_index = primitive.vertices->GetSrvIndex(),
+                    .index_buffer_index = primitive.indices->GetSrvIndex(),
+                    .texture_index = 0,
+                    .frame_ring_index = this->ring_srv_index,
+                    .frame_ring_offset = frame_ring_offset,
+                    .entity_id = item.entity_index,
                     .padding = {},
                 };
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values;
@@ -322,6 +402,7 @@ namespace SDEngine::RenderPipeline
                     .texture_index = material_model->textures[material.texture].GetSrvIndex(),
                     .frame_ring_index = this->ring_srv_index,
                     .frame_ring_offset = frame_ring_offset,
+                    .entity_id = 0,
                     .padding = {},
                 };
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values;
