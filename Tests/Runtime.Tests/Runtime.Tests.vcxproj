@@ -105,6 +105,10 @@
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\BoxProjectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
+    <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
+    <ClCompile Include="RenderPipeline\AtmosphereReference.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
     <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
     <ClCompile Include="RenderPipeline\ShadowAtlasTests.cpp" />
@@ -199,6 +203,7 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
+    <ClCompile Include="Scene\SunLightTests.cpp" />
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />

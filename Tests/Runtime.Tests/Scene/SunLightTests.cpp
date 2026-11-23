@@ -1,0 +1,77 @@
+#include <doctest/doctest.h>
+
+#include "Common/TestGuid.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Light.h"
+#include "Scene/ReflectionProbe.h"
+#include "Scene/Scene.h"
+#include "Scene/SunLight.h"
+
+using SDEngine::Tests::TestGuid;
+using namespace SDEngine::Scene;
+
+namespace
+{
+    Entity AddLight(Scene& scene, uint32_t id, LightType type, float intensity, SDEngine::Color color = {1, 1, 1, 1})
+    {
+        auto entity = scene.CreateEntity(TestGuid(id));
+        REQUIRE(entity.has_value());
+        entity->Add(Light{.type = type, .color = color, .intensity = intensity});
+        return *entity;
+    }
+}
+
+// 受け入れ条件（FR-RND-05 の太陽の決め方）
+TEST_CASE("ResolveSunLight picks the brightest directional light when no sun source is set")
+{
+    Scene scene;
+    CHECK_FALSE(ResolveSunLight(scene).has_value());
+    AddLight(scene, 1, LightType::Directional, 1.0f);
+    const Entity bright = AddLight(scene, 2, LightType::Directional, 3.0f);
+    AddLight(scene, 3, LightType::Point, 100.0f); // Directional でないものは選ばない
+    const auto sun = ResolveSunLight(scene);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == bright.GetGuid());
+}
+
+TEST_CASE("ResolveSunLight compares luminance of intensity times color")
+{
+    Scene scene;
+    // 輝度は 1 * 0.0722 と 0.5 * 0.7152。緑の弱い光の方が明るい。
+    AddLight(scene, 1, LightType::Directional, 1.0f, {0, 0, 1, 1});
+    const Entity green = AddLight(scene, 2, LightType::Directional, 0.5f, {0, 1, 0, 1});
+    const auto sun = ResolveSunLight(scene);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == green.GetGuid());
+}
+
+TEST_CASE("ResolveSunLight prefers the earlier light on a tie and skips disabled lights")
+{
+    Scene scene;
+    const Entity first = AddLight(scene, 1, LightType::Directional, 2.0f);
+    AddLight(scene, 2, LightType::Directional, 2.0f);
+    auto sun = ResolveSunLight(scene);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == first.GetGuid());
+
+    Scene other;
+    auto off = other.CreateEntity(TestGuid(1));
+    off->Add(Light{.enabled = false, .intensity = 10.0f});
+    const Entity on = AddLight(other, 2, LightType::Directional, 1.0f);
+    auto inactive = other.CreateEntity(TestGuid(3));
+    inactive->Add(Light{.intensity = 10.0f});
+    inactive->Add(EntityInfo{.is_active = false});
+    sun = ResolveSunLight(other);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == on.GetGuid());
+}
+
+TEST_CASE("ReflectionProbe has the Unity defaults")
+{
+    const ReflectionProbe probe;
+    CHECK(probe.box_size.x == 10.0f);
+    CHECK(probe.box_size.y == 10.0f);
+    CHECK(probe.box_size.z == 10.0f);
+    CHECK(probe.box_offset.x == 0.0f);
+    CHECK_FALSE(probe.box_projection);
+}

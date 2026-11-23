@@ -41,6 +41,9 @@
     <ClCompile Include="ShaderHotReload.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideA.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
+    <ClCompile Include="Volume\Overrides\PhysicallyBasedSky.cpp" />
+    <ClCompile Include="AtmosphereParameters.cpp" />
+    <ClCompile Include="AtmosphereLuts.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
     <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
@@ -57,6 +60,9 @@
     <ClInclude Include="ShaderHotReload.h" />
     <ClInclude Include="Volume\Overrides\DummyOverrideA.h" />
     <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
+    <ClInclude Include="Volume\Overrides\PhysicallyBasedSky.h" />
+    <ClInclude Include="AtmosphereParameters.h" />
+    <ClInclude Include="AtmosphereLuts.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
     <ClInclude Include="Debug\MaterialLightingDebugPanels.h" />
@@ -119,6 +125,7 @@
     <ClInclude Include="Shadows\ShadowSettings.h" />
     <ClCompile Include="RenderScene.cpp" />
     <ClInclude Include="RenderScene.h" />
+    <ClInclude Include="ReflectionProbeData.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="ModelUploader.h" />
     <ClInclude Include="EditorMeshRenderer.h" />
