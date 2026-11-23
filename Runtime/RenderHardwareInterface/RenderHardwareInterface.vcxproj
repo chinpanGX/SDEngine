@@ -85,6 +85,8 @@
     <ClInclude Include="Fence.h" />
     <ClCompile Include="MemoryAllocator.cpp" />
     <ClInclude Include="MemoryAllocator.h" />
+    <ClCompile Include="MemoryStats.cpp" />
+    <ClInclude Include="MemoryStats.h" />
     <ClCompile Include="CommandAllocatorPool.cpp" />
     <ClInclude Include="CommandAllocatorPool.h" />
     <ClInclude Include="RingAllocator.h" />

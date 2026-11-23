@@ -34,6 +34,7 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/StatsSender.h"
 #include "RenderGraph/GpuTimer.h"
+#include "RenderGraph/MemoryPanel.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
@@ -535,6 +536,8 @@ namespace
         }
         // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
         SDEngine::DebugPanels debug_panels;
+        // 「Memory」パネル（FR-DBG-05）の値の元。トランジェントのプールは、この組み立てにまだ無いので渡さない。
+        SDEngine::RenderGraph::SetMemoryPanelSources(device->get(), nullptr);
         std::optional<SDEngine::EditorLink::DebugPanelService> debug_service;
         if (editor)
         {

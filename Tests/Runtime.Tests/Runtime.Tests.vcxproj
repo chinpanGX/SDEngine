@@ -79,6 +79,9 @@
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
+    <ClCompile Include="RenderGraph\AliasingSavingsTests.cpp" />
+    <ClCompile Include="RenderGraph\MemoryPanelTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\GpuMemoryStatsTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
