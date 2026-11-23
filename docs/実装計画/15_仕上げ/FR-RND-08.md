@@ -6,7 +6,7 @@
 | 仕様書 | [12_描画](../../仕様書/描画/12_描画.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、D-RND-08、Q-RND-03、D-RND-01（パス 14）、D-GI-11、D-ENG-52、D-ENG-57、D-ENG-60、D-ENG-62、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) の S-10 とその注（Upscaler Priority はこの要件で足す）、[40_検証](../../仕様書/品質/40_検証.md) §2 の注（FLIP）、§3.4、§3.5、§3.7、[実装で確定すること](../../仕様書/実装で確定すること.md)、[libraries](../../rules/libraries.md)、[coding-style](../../rules/coding-style.md) から作った。TAA は「TAA とジッタ」（FR-RND-06）の `TemporalHistory`、`AddTemporalAntiAliasingPass`、`GetHaltonJitter`、`ApplyJitter` を広げる。Render Pipeline Asset は「Render Pipeline Asset の Inspector」（FR-INS-09）の `Asset::RenderPipelineAssetDesc`（Render Scale を既に持つ）と `RenderPipeline::RenderPipelineAsset` に足す。2 つの設定の比較と時間の比は、「Enhanced Barriers への切替」（FR-RG-07）の `--compare-variants`、`--measure-frame-time`、`Tools/Test-FrameTimeRatio.ps1` を使う。
+仕様書の要件と受け入れ条件（[12_描画](../../仕様書/描画/12_描画.md) §2）、D-RND-08、Q-RND-03、D-RND-01（パス 14）、D-GI-11、D-ENG-52、D-ENG-57、D-ENG-60、D-ENG-62、[25_Inspector](../../仕様書/エディタ/25_Inspector.md) の S-10 とその注（Upscaler Priority はこの要件で足す）、[40_検証](../../仕様書/品質/40_検証.md) §2 の注（FLIP）、§3.4、§3.5、§3.7、[実装で確定すること](../../仕様書/実装で確定すること.md)、[libraries](../../rules/libraries.md)、[coding-style](../../rules/coding-style.md) から作った。TAA は「TAA とジッタ」（FR-RND-06）の `TemporalHistory`、`AddTemporalAntiAliasingPass`、`GetHaltonJitter`、`ApplyJitter` を広げる。Render Pipeline Asset は「Render Pipeline Asset の Inspector」（FR-INS-09）の `Asset::RenderPipelineAssetDesc`（Render Scale を既に持つ）と `RenderPipeline::RenderPipelineAsset` に足す。2 つの設定の比較と時間の比は、「Enhanced Barriers への切替」（FR-RG-07）の `--compare-variants`、`--pass-timings`（FR-DBG-03 で作ったもの）、`Tools/Test-FrameTimeRatio.ps1` を使う。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -25,15 +25,15 @@
 | RenderPipeline | `RenderPipeline/DeferredRenderer.cpp`（変える） | — | `IsUpscaling()` のとき、GBuffer から TAA の手前までを内部解像度で描き、パス 14 を選んだアップスケーラにする。カメラの Anti-aliasing が None でも、アップスケールのときはジッタを入れる（決めたこと 6）。パス 15 以降（ポストプロセス）は出力解像度 |
 | RenderPipeline | `RenderPipeline/RenderPipelineAsset.h/.cpp`（変える） | `GetUpscaleSettings()` | Render Scale と Upscaler Priority を渡す |
 | Asset | `Asset/RenderPipelineAssetDesc.h`、`RenderPipelineAssetLoader.cpp`（足す） | `upscaler_priority` | `.renderpipeline` の `upscalerPriority`（整数の並び。D-ENG-61 (1)）。無いときの既定は決めたこと 4 の並び |
-| Core | `Core/ImageCompare.h/.cpp`（足す） | `ComputeFlipMean()` | NVIDIA FLIP（LDR）の平均を返す（D-GI-11。決めたことの 2）。`Runtime.exe --compare` と `--compare-variants` の結果にも FLIP の平均を書く。FLIP は [libraries](../../rules/libraries.md) の手順で `External/` に足す |
+| Core | `Core/ImageCompare.h/.cpp`（足す） | `ComputeFlipMean()` | NVIDIA FLIP（LDR）の平均を返す（D-GI-11。決めたことの 2）。`Runtime.exe --compare` と `--compare-variants` の結果にも FLIP の平均を書く。FLIP は [libraries](../../rules/libraries.md) の手順で `External/flip`（git submodule）に足し、`src/cpp/FLIP.h` を使う（決めたこと 8） |
 | Editor.Core / Editor | Render Pipeline Asset の Inspector（FR-INS-09 で作ったもの。足す） | — | S-10 の Quality に Upscaler Priority の行（並びの編集。上下に動かすボタン。Unity の Upscaler Priority List と同じ見せ方）。変更は `DocPatch`（FR-INS-09 と同じ送り方） |
 | シェーダ | `Runtime/Shaders/Upscale/Taau.hlsl` | `CSMain` | TAAU のコンピュート（置き場所は D-ENG-52） |
 | Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`main.cpp` | — | `--upscaler <taau\|fsr\|dlss\|xess>`（優先順位を無視してその方式に固定。使えなければ終了コード 5）と `--render-scale <値>` を足し、`--compare-variants` の設定として `render-scale` を登録する。`--compare-variants` に、判定に使う許容値の行を選ぶ `--variant-tolerance <行の名前>`（既定は画像テストの行）を足す。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/UpscalerSelectorTests.cpp` | — | 環境ごとの選択結果の表の CPU テスト |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/UpscaleSettingsTests.cpp` | — | 内部解像度の丸めと、Render Scale 1.0 で使わないこと |
-| テスト | `Tests/Runtime.Tests/Core/ImageCompareTests.cpp`（足す） | — | FLIP の平均が、FLIP の参照実装で求めた値（`Tests/Data/Flip/` の 2 枚と `expected.json`）と 1e-4 以内で一致する |
+| テスト | `Tests/Runtime.Tests/Core/ImageCompareTests.cpp`（足す） | — | FLIP の平均が、FLIP の公式のテストの値と 1e-4 以内で一致する。画像は FLIP のリポジトリの 2 枚（`External/flip/images/reference.png`、`test.png`）をそのまま読み、値は `Tests/Data/Flip/expected.json` から読む（作り方は決めたこと 8） |
 | テスト | `Tests/Editor.Tests/Inspector/RenderPipelineAssetUpscalerTests.cs` | — | Upscaler Priority の行の並べ替えが Undo でき、YAML の `upscalerPriority` に保存されて読み戻せる |
-| テスト | `Tests/Images/manifest.json`、`Tests/RunTests.bat`（変える） | — | 方式ごとの画像テストの項目 `test_upscale_<taau\|fsr\|dlss\|xess>`（`scene` は `test_taa`、`args` は `--resolution 1920x1080 --render-scale 0.6666667 --upscaler <方式>`。FR-ANIM-02 の決めたこと 3 の形）。L2 に方式ごとの 2 行: `L2 upscale-flip-<方式>`（`--compare-variants render-scale=1,0.6666667 --upscaler <方式> --variant-tolerance upscaler_flip_mean`）と `L2 upscale-time-<方式>`（`--measure-frame-time` と `Test-FrameTimeRatio.ps1 -Tolerance upscaler_frame_time_ratio`） |
+| テスト | `Tests/Images/manifest.json`、`Tests/RunTests.bat`（変える） | — | 方式ごとの画像テストの項目 `test_upscale_<taau\|fsr\|dlss\|xess>`（`scene` は `test_taa`、`args` は `--resolution 1920x1080 --render-scale 0.6666667 --upscaler <方式>`。FR-ANIM-02 の決めたこと 3 の形）。L2 に方式ごとの 2 行: `L2 upscale-flip-<方式>`（`--compare-variants render-scale=1,0.6666667 --upscaler <方式> --variant-tolerance upscaler_flip_mean`）と `L2 upscale-time-<方式>`（`--frames 720 --pass-timings Build/perf/upscale_<方式>.json` と `Test-FrameTimeRatio.ps1 -Tolerance upscaler_frame_time_ratio`） |
 
 - 外部の SDK と FLIP を足すときは [libraries](../../rules/libraries.md) の手順に従う（版、使い道、ライセンス、導入日を一覧に書く）。
 - `Tests/tolerances.json` に `upscaler_flip_mean`（暫定 0.1）と `upscaler_frame_time_ratio`（暫定 0.7）を足し、40_検証 §3.9 の変更履歴に書く（FR-TST-05）。
@@ -42,7 +42,7 @@
 
 1. ライセンスを調べる（決めたことの 1、5）。結果を、まとまりの表の補足と [99_人の確認](../99_人の確認.md) に報告として書く。同梱すると判断した SDK だけ、[libraries](../../rules/libraries.md) の手順で足す。
 2. `UpscalerKind`、`SelectUpscaler`、`ComputeInternalResolution` を作る。テストを先に書く（下の 1、2）。
-3. FLIP を足し、`ComputeFlipMean` を作る。テストを先に書く（下の 3）。`--compare` と `--compare-variants` の結果に FLIP の平均を書く。
+3. FLIP を `External/flip` に足し（[libraries](../../rules/libraries.md) の「入れる予定」の行を上の表に移す）、`Tests/Data/Flip/expected.json` を決めたこと 8 の形で作り、`ComputeFlipMean` を作る。テストを先に書く（下の 3）。`--compare` と `--compare-variants` の結果に FLIP の平均を書く。
 4. `TaauUpscaler` と `Taau.hlsl` を作り、`DeferredRenderer` の内部解像度とパス 14 を替える。Render Scale 1.0 のとき、06〜13 の画像テストが候補のまま通ることを確かめる（D-TST-12 の (1)）。
 5. `RenderPipelineAssetDesc` と Inspector に Upscaler Priority を足す。C# のテストを先に書く（下の 4）。
 6. 同梱すると決めた SDK のラッパを 1 つずつ作る。
@@ -88,7 +88,7 @@ TEST_CASE("internal resolution rounds to even sizes and render scale 1 disables 
 // Tests/Runtime.Tests/Core/ImageCompareTests.cpp
 TEST_CASE("FLIP mean matches the reference implementation")
 {
-    // Tests/Data/Flip/reference.png と test.png を読み、ComputeFlipMean の値が expected.json の値（参照実装で求めたもの）と
+    // External/flip/images/reference.png と test.png を読み、ComputeFlipMean の値が Tests/Data/Flip/expected.json の mean（FLIP の公式のテストの値）と
     // 1e-4 以内であることを確かめる。同じ画像どうしは 0 になることも確かめる
 }
 ```
@@ -118,10 +118,10 @@ public void MovingAnUpscalerUpIsUndoableAndSavedToYaml()
 ### 先に要るもの
 
 - TAA とジッタ（FR-RND-06）
-- PP パイプラインの骨格と基本トーンマップ（FR-PP-01）、ACES 2.0・AgX・HDR 出力（FR-PP-07。出力段と合わせて動く。12_描画 §5）
+- PP パイプラインの骨格と基本トーンマップ（FR-PP-01）、AgX・HDR 出力（FR-PP-07。出力段と合わせて動く。12_描画 §5）
 - Render Pipeline Asset の Inspector（FR-INS-09）
 - ヘッドレス実行と画像比較 CLI（FR-TST-01）、許容値と golden の変更履歴（FR-TST-05）
-- Enhanced Barriers への切替（FR-RG-07。`--compare-variants`、`--measure-frame-time`）
+- Enhanced Barriers への切替（FR-RG-07。`--compare-variants`、`--pass-timings`）
 
 ### 実装で確かめること
 
@@ -141,3 +141,8 @@ public void MovingAnUpscalerUpIsUndoableAndSavedToYaml()
 5. 自己解決（D-PH-31）: ライセンスの報告は、利用者の返事を待たずに手順 1 で書き、ライセンスの文面で同梱できると判断できたものだけを足して進める。判断できないものは足さず、その方式は SKIP（「実装済み・未検証」）として理由を記録し、最後の人の確認で報告する。理由: D-PH-31 のとおり止まらずに進め、足すかどうかを後から変えてもラッパ 1 つの追加で済む。
 6. 自己解決（D-PH-31）: Render Scale が 1.0 のときはアップスケーラを使わず、FR-RND-06 の TAA（カメラの Anti-aliasing）のままにする。1.0 未満のときは、カメラの Anti-aliasing に関わらず、選んだアップスケーラがパス 14 を担い、ジッタを入れる。理由: 既定（1.0）で今の画像テストを変えず、アップスケールの有無が Render Scale の 1 つの値で決まる。
 7. 自己解決（D-PH-31）: 画像テストのシーンは `test_taa`（細い線と高いコントラストの縁）を使い、方式ごとの画像はマニフェストの `scene` と `args` で描く（新しいシーンを作らない）。FLIP と時間の暫定値は `tolerances.json` の `upscaler_flip_mean`（0.1）と `upscaler_frame_time_ratio`（0.7）に置き、`--compare-variants` に `--variant-tolerance` で行を選ばせる。理由: TAA と同じ見えにくい所で比べられ、暫定値を変えるときも 1 行で済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+8. FLIP は、NVIDIA の公式のリポジトリ（https://github.com/NVlabs/flip 、BSD-3-Clause）の v1.6（commit `7967578`。タグが無いのでコミットで固定する。入れるときに新しい版が出ていれば、その版にする）を git submodule で `External/flip` に入れ、C++ の 1 つのヘッダ `src/cpp/FLIP.h` の LDR-FLIP を使う（[libraries](../../rules/libraries.md) の「入れる予定」）。`Tests/Data/Flip/expected.json` は、新しく値を求めず、固定したコミットの公式のテスト（`src/tests/test.py`）が同じ 2 枚（`images/reference.png`、`test.png`）に期待する LDR の平均（`expected_ldr_mean`。2026-11-23 の main では 0.159693。67 ppd の既定の観察の条件）を写して作る。欄は `mean`、`ppd`、`source`（リポジトリ、コミット、ファイルと変数の名前）。版を上げたときは、その版の `test.py` の値に写し直す。理由: 参照実装のツールを Arm64 で別にビルドせずに、公式が確かめた値で比べられ、画像も submodule のものを読むだけで新しく作らない。
+9. GPU フレーム時間は、FR-DBG-03 の `--pass-timings` で測る（FR-RG-07 の決めたこと 6。新しい引数を作らない）。理由: GPU フレーム時間を測る引数を 1 つにそろえる。

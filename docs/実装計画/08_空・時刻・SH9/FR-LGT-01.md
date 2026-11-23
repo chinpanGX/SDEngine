@@ -38,7 +38,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[30_LightingとGameVi
 ### 手順
 
 0. 前の要件の形を確かめる: シーンのファイルの読み書き（FR-EDT-09、FR-ECS-06）が RenderSettings のドキュメントを読み飛ばしているか、エラーにしているか。参照の欄（FR-INS-03）を、Inspector の外（Lighting ウィンドウ）で使えるか。
-1. `EnvironmentSettings` と、シーンのファイルの RenderSettings の読み書きを作る。テストを先に書く（下の 1）。Unity で作ったシーンのファイルを 1 つ開き、RenderSettings の項目名（`m_Sun`、`m_AmbientIntensity`、`m_ReflectionIntensity`）を確かめる（D-ENG-62 (2)）。
+1. `EnvironmentSettings` と、シーンのファイルの RenderSettings の読み書きを作る。テストを先に書く（下の 1）。Unity のシーンのファイルを 1 つ読み、RenderSettings の項目名（`m_Sun`、`m_AmbientIntensity`、`m_ReflectionIntensity`）を確かめる（D-ENG-62 (2)。読むファイルと、確かめられないときの扱いは決めたこと 3）。
 2. `EnvironmentSettingsViewModel`、`LightingWindowViewModel`、`SetEnvironmentSettingsCommand` を作る。テストを先に書く（下の 2）。
 3. `LightingWindow` を作り、Window メニューから開けるようにする。UI 自動化のテストを書く（下の 3）。
 4. `Scene::RenderSettings`、通信のメッセージ、`SceneCommandApplier` の受け口を作る。C++ の YAML の往復のテスト（`RenderSettingsYamlTests`）を通す。
@@ -141,7 +141,7 @@ TEST_CASE("ResolveSunLight uses the sun source when it is a directional light")
 
 ### 実装で確かめること
 
-- Unity の RenderSettings の項目名と、Environment Intensity（Unity の Intensity Multiplier）と Reflection Intensity の範囲を、Unity のファイルとドキュメントで確かめる（D-ENG-62 (2)、D-RND-10）。
+- Unity の RenderSettings の項目名と、Environment Intensity（Unity の Intensity Multiplier）と Reflection Intensity の範囲を、Unity のファイルとドキュメントで確かめる（D-ENG-62 (2)、D-RND-10。手順は決めたこと 3）。
 - Window メニューのどこに置くか（Unity は Window > Rendering > Lighting）を、メニュー（FR-EDT-05）の並びに合わせる。
 - Sun Source の欄に Directional Light 以外の Light を落としたときの扱いを、参照の欄（FR-INS-03）の `requires` の仕組みでできるか確かめる。できなければ、後から変えやすい形で決めて（D-PH-31）、決めた内容と理由をコミットの本文に「自己解決: ...」の行で書く。
 
@@ -160,3 +160,7 @@ TEST_CASE("ResolveSunLight uses the sun source when it is a directional light")
 
 1. 自己解決（D-PH-31）: RenderSettings の値は、シーンのドキュメントへの `DocPatch{guid, path, value}`（FR-INS-08 の決めたこと 3 と同じ命令）で送る。`guid` はシーンの GUID、`path` は RenderSettings の中の経路（例: `RenderSettings.m_AmbientIntensity`、`RenderSettings.m_Sun`）。1 回の編集で 3 つの値を変えるとき（Undo など）は `DocPatch` を続けて送る。全体送り直し（`SyncDoc` のシーンの YAML）には RenderSettings がそのまま入る（決めたこと（D-ENG-62）の `--- !u!104 &2`）。ランタイムは `path` の先頭が `RenderSettings` のものを、RenderSettings を持つ 1 つのリソースへ写す関数 1 つで受ける。理由: 新しいメッセージを足さずに済み、RenderSettings の項目を足すときも経路が増えるだけで済む。
 2. 自己解決（D-PH-31）: Sun Source が指すライトが消されたときは、参照の値（エンティティの GUID）を消さずに残し、解決できないあいだは空として扱って、空のときの規則（最も明るい Directional Light。FR-RND-05 の決めたこと 5）で選ぶ。Inspector の欄は Unity と同じく「Missing」と出す（参照の欄（FR-INS-03）の解決できない参照の出し方）。Undo で消したライトが同じ GUID で戻ると、参照もそのまま解決する。理由: 消したときに参照を書き換える処理と、その Undo が要らず、ほかの参照の欄とも同じ扱いになる。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+3. 「Unity のファイルで確かめる」の手順は、固定露出と暫定トーンマップ（FR-RND-02）の決めたこと 5 に従う（docs に書いてある名前と値を正とし、無いものはこの PC の Unity 6000.6.10f1 のインストール先のファイルを読んで確かめ、確かめられないときは docs の値で進めて報告に書く）。シーンのファイルは、URP の空のテンプレートの `SampleScene.unity` を読む。

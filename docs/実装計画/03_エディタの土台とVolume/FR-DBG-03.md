@@ -26,7 +26,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[29_RenderingDebugger
 | RenderGraph | 同上 | `PassTimingAverage`（構造体） | `name`、`average_milliseconds`、`is_culled`。カリングされたパスは時間を持たない。FR-RG-05 の `PassTiming`（1 フレームのパスの名前と時間）と同じ名前空間にあるので、別の名前にする |
 | RenderGraph | 同上 | `SDEngine::RenderGraph::JudgePassTimings(result, adapter_name)` | (a)(b) と基準機の判定。結果は `Pass`、`Fail`、`Skip` と理由。判定を関数に分け、doctest で答えの分かっている値から確かめる |
 | RenderGraph | `RenderGraph/RenderGraphPanel.cpp`（FR-DBG-04 で作ったものに足す） | `RenderGraphPanel` | パスごとの GPU 時間（60 フレームの平均）の表（`Table`）と合計（S-07 の Pass timings）を足す。値は `PassTimingAverager` から書く |
-| Runtime.exe | `Runtime/Runtime/CommandLine.cpp`、`main.cpp`（変える） | `--pass-timings <出力>`、`--resolution <幅>x<高さ>` | FR-TST-01 のヘッドレス実行に足す引数（下の注）。`--pass-timings` を受けたら、`--frames` のうち最後の 60 フレームの平均を `PassTimingAverager` で出し、パスごとの平均、合計、フレームの差、比、アダプタ名、`JudgePassTimings` の結果を JSON に書く |
+| Runtime.exe | `Runtime/Runtime/CommandLine.cpp`、`main.cpp`（変える） | `--pass-timings <出力>`、`--resolution <幅>x<高さ>` | FR-TST-01 のヘッドレス実行に足す引数（下の注）。`--pass-timings` を受けたら、`--frames` のうち最後の 60 フレームの平均（120 フレームを捨てる形には NFR-07 で替える。D-PH-37）を `PassTimingAverager` で出し、パスごとの平均、合計、フレームの差、比、アダプタ名、`JudgePassTimings` の結果を JSON に書く |
 | テストの実行 | `Tests/RunTests.bat`（変える） | 「L2 pass GPU timings」の行 | `Runtime.exe --scene test_sponza --resolution 1920x1080 --frames 180 --pass-timings Build/pass_timings.json` を実行し、JSON の結果を PowerShell で読んで PASS / FAIL / SKIP の行を書く。SKIP のときも数値と理由を残す。Sponza が無いとき（`Tools/GetSponza.ps1` で取っていない）は、理由を付けて SKIP（D-TST-09） |
 
 - 平均は、捨てたあとの 60 フレームの各パスの時間の算術平均。(b) の「フレームの最初と最後のタイムスタンプの差」も、同じ 60 フレームの平均で比べる。

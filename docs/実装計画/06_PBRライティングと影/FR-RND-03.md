@@ -117,7 +117,7 @@ TEST_CASE("GPU cluster light lists equal the CPU reference for the clustered lig
 
 ### 実装で確かめること
 
-- Range、Spot Angle の型情報の名前（Unity の Light のシリアライズ名を Unity のファイルで確かめ、`m_` を除いて付ける。D-ENG-61 (7)）。
+- Range、Spot Angle の型情報の名前（Unity の Light のシリアライズ名を Unity のファイルで確かめ、`m_` を除いて付ける。D-ENG-61 (7)。手順は決めたこと 8）。
 - 1 クラスタあたりの上限（`MAX_LIGHTS_PER_CLUSTER`）の値。`test_clustered_lights` の配置で 1 クラスタに入る最大の数を測ってログに書き、それより大きい 2 の冪にする。
 - Spot の円錐とクラスタの交差を、円錐を囲む球で判定したときに、リストが長くなりすぎないか（長いときは円錐の判定に替える。CPU 参照も同じ式に替える）。
 - Point / Spot の光の単位（lm / cd）から放射の値への変え方（Point は lm を 4π で割って cd にする。HDRP と同じ式で、出典をコメントに書く）。
@@ -134,3 +134,7 @@ TEST_CASE("GPU cluster light lists equal the CPU reference for the clustered lig
 
 6. 自己解決（D-PH-31）: Point と Spot の Intensity は lm で持つ（FR-INS-05 の `LightIntensityUnits` と同じ。D-CNV-04 の lm / cd のうち lm）。描画のときに cd に変える関数を 1 か所に置き、Point は lm / 4π、Spot も HDRP の Reflector を切ったときと同じ lm / 4π にする（円錐の角度を変えても明るさが変わらない）。cd で持つ選択は、要るようになったら Light に単位の enum を後ろに足して広げる（D-ENG-62 (1)）。理由: 今ある Inspector の単位の表と食い違わず、単位を選べる形もあとから足せる。
 7. 自己解決（D-PH-31）: Inner Spot Angle も持ち（URP の Light と同じ）、既定値は Unity と同じ Range 10 m、Spot Angle 30°、Inner Spot Angle 21.80208°。範囲は Range 0 以上、Spot Angle 1〜179°、Inner Spot Angle 0〜179°（描くときに Spot Angle 以下に切る）。並びは Unity の Light の Inspector と同じ（Type の下に Range、Spot のときだけ角度の 2 行）。値は `Scene::Light` のフィールドの初期値と型情報の `meta`（min、max）に置く。理由: Unity のシーンの値をそのまま写せ、変えるときも 1 か所で済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+8. 「Unity のファイルで確かめる」の手順は、固定露出と暫定トーンマップ（FR-RND-02）の決めたこと 5 に従う（docs に書いてある名前と値を正とし、無いものはこの PC の Unity 6000.6.10f1 のインストール先のファイルを読んで確かめ、確かめられないときは docs の値で進めて報告に書く）。

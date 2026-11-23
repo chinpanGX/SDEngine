@@ -111,7 +111,7 @@ TEST_CASE("PBR Neutral on the GPU matches the Khronos sample within 2/255")
 ### 実装で確かめること
 
 - KhronosGroup/ToneMapping の PBR Neutral のサンプルの式（`startCompression`、`desaturation` の定数）。写すときに取得日とコミットを記録する。
-- Camera の 3 つのフィールドの型情報の名前。D-ENG-61 (7)（Unity のシリアライズ名から `m_` を除く）に従い、Unity の Camera の Physical Camera の絞り、シャッター速度、ISO のシリアライズ名を Unity のファイルで確かめて付ける。
+- Camera の 3 つのフィールドの型情報の名前。D-ENG-61 (7)（Unity のシリアライズ名から `m_` を除く）に従い、Unity の Camera の Physical Camera の絞り、シャッター速度、ISO のシリアライズ名を Unity のファイルで確かめて付ける（手順は決めたこと 5）。
 - `log2` と `exp2` の GPU と CPU の差で、相対誤差 1e-5 に入るか。入らないときは、許容値を変えずに、式の順（`exp2(-ev100)` の形など）を CPU と GPU でそろえる。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
@@ -123,3 +123,7 @@ TEST_CASE("PBR Neutral on the GPU matches the Khronos sample within 2/255")
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
 4. 自己解決（D-PH-31）: 既定値は Unity の Physical Camera の既定と同じ、絞り f/16、シャッター速度 1/200 s（0.005）、ISO 200（EV100 ≈ 14.6。晴れた日の屋外の明るさ）。値は `Scene::Camera` のフィールドの初期値の 1 か所に置き、型情報の既定値もそこから作る。放射輝度 1 の一様な環境で描く `test_furnace` のように、この既定では暗くなりすぎるテストシーンは、シーンのカメラに EV100 0 になる値（f/1、1 s、ISO 100）を書く。ほかの前のテストシーンの明るさは、作り直した候補（D-TST-12 の (2)）を最後の人の確認で見て決める。理由: Unity と同じ値で分かりやすく、変えるときも初期値 1 か所と候補の作り直しで済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+5. 作業の計画の「Unity のファイルで確かめる」（この要件、FR-RND-03、FR-RND-04、FR-INS-08、FR-PRJ-04、FR-LGT-01 ほか）は、次の 1 つの手順で行う。(1) docs（決定記録、仕様書、作業の計画）に名前と値が書いてある所は、それを正とし、Unity のファイルで確かめ直さない。(2) docs に無い名前と値は、この PC に入っている Unity 6000.6.10f1 のインストール先（既定は `C:/Program Files/Unity/Hub/Editor/6000.6.10f1/Editor/Data/Resources/PackageManager/`）のファイルを読んで確かめる。Unity は起動せず、プロジェクトも作らない（ライセンスとエディタの起動に頼らない）。読むファイル: シーンの Camera、Light、RenderSettings は、URP の空のテンプレート `ProjectTemplates/com.unity.template.urp-blank-*.tgz` の `package/ProjectData~/Assets/Scenes/SampleScene.unity`（`Build/` の下に展開して読む）。新しいシーンの中身は URP のシーンの雛形 `BuiltInPackages/com.unity.render-pipelines.universal/Editor/SceneTemplates/Basic.unity`。URP の Lit の既定値は同じパッケージの `Shaders/Lit.shader`。HDRP の項目は `BuiltInPackages/com.unity.render-pipelines.high-definition/`。確かめた版とファイルの場所をコードのコメントに書き、Unity のファイルはリポジトリに写さない。(3) ファイルが無い、項目が見つからないなど、確かめられないときは、止めずに docs の値（docs に無ければ Unity のドキュメントにある名前と値）で進め、確かめられなかった項目と使った値を、要件の報告に「Unity のファイルで未確認」として書く。理由: CLI だけで読め、新しく作るもの（Unity のプロジェクト、スクリプト）が無く、確かめられないときも作業が止まらない。

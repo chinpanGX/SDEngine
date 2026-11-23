@@ -6,7 +6,7 @@
 | 仕様書 | [任意/描画](../../仕様書/任意/描画.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[任意/描画](../../仕様書/任意/描画.md) §2、§3.3）、D-ENG-04、D-GI-08、D-GI-12、D-ENG-52、D-TST-09、D-ENG-57、U-03、U-09、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13、[coding-style](../../rules/coding-style.md) から作った。任意で、完成の定義に入らない（U-09）。SER が使える環境でのみ作り、判定する。必須の要件のあとに、ほかの要件と同じ流れで作る（D-PH-22）。DXR の判定は「DXR 基盤とレイクエリ影」（FR-GI-01）の `RenderHardwareInterface/RaytracingSupport.h` に足し、Trace のパスは「SCGI のキャッシュ本体」（FR-GI-03）の `SurfaceCacheTracePass` を変える。2 つの版の比較と GPU フレーム時間の比は、「Enhanced Barriers への切替」（FR-RG-07）の `--compare-variants`、`--measure-frame-time`、`variant_frame_time_ratio` を使う。
+仕様書の要件と受け入れ条件（[任意/描画](../../仕様書/任意/描画.md) §2、§3.3）、D-ENG-04、D-GI-08、D-GI-12、D-ENG-52、D-TST-09、D-ENG-57、U-03、U-09、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13、[coding-style](../../rules/coding-style.md) から作った。任意で、完成の定義に入らない（U-09）。SER が使える環境でのみ作り、判定する。必須の要件のあとに、ほかの要件と同じ流れで作る（D-PH-22）。DXR の判定は「DXR 基盤とレイクエリ影」（FR-GI-01）の `RenderHardwareInterface/RaytracingSupport.h` に足し、Trace のパスは「SCGI のキャッシュ本体」（FR-GI-03）の `SurfaceCacheTracePass` を変える。2 つの版の比較と GPU フレーム時間の比は、「Enhanced Barriers への切替」（FR-RG-07）の `--compare-variants`、`--pass-timings`（FR-DBG-03 で作ったもの）、`variant_frame_time_ratio` を使う。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -26,7 +26,7 @@ SER は「SER が使える環境でのみ」判定する（U-09）。使えな�
 | Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`main.cpp` | — | `--surface-cache-trace <ray-query\|ser>`（既定 `ray-query`）を足し、`--compare-variants surface-cache-trace=ray-query,ser`（FR-RG-07）の設定として登録する。SER が使えないときに `ser` を選んだら、終了コード 5 で理由を出す（SKIP。D-ENG-57）。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す |
 | テスト | `Tests/Runtime.Tests/RenderHardwareInterface/SerSupportTests.cpp` | — | `CheckFeatureSupport` の結果から `ShaderExecutionReorderingSupport` を決める関数の表（CPU。与えた値） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheTraceModeTests.cpp` | — | 使えない環境で `ShaderExecutionReordering` を選ぶと `RayQuery` に戻ること、2 つの版で Trace の読み書きの宣言が同じこと（CPU。デバイス無しのグラフ） |
-| テスト | `Tests/RunTests.bat`（変える） | — | L2 に 2 行: `L2 ser-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants surface-cache-trace=ray-query,ser --debug-layer --gpu-validation`）と `L2 ser-frame-time`（`--measure-frame-time Build/perf/ser.json` と `Test-FrameTimeRatio.ps1`）。SER が使えないときは終了コード 5 で理由付きの SKIP（SKIP は合格に数えない。[40_検証](../../仕様書/品質/40_検証.md) §3.5） |
+| テスト | `Tests/RunTests.bat`（変える） | — | L2 に 2 行: `L2 ser-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants surface-cache-trace=ray-query,ser --debug-layer --gpu-validation`）と `L2 ser-frame-time`（`--frames 720 --pass-timings Build/perf/ser.json` と `Test-FrameTimeRatio.ps1`）。SER が使えないときは終了コード 5 で理由付きの SKIP（SKIP は合格に数えない。[40_検証](../../仕様書/品質/40_検証.md) §3.5） |
 
 - Sponza は `Tools/GetSponza.ps1` で `Tests/Data/Sponza/` に取る。無いときは理由を付けて SKIP にする（D-TST-09）。
 
@@ -84,7 +84,7 @@ TEST_CASE("both trace modes declare the same reads and writes on the compute que
 ### 先に要るもの
 
 - GI の Async Compute 実行（FR-GI-07）、SCGI のキャッシュ本体（FR-GI-03）、DXR 基盤とレイクエリ影（FR-GI-01）
-- Enhanced Barriers への切替（FR-RG-07。`--compare-variants`、`--measure-frame-time`）
+- Enhanced Barriers への切替（FR-RG-07。`--compare-variants`、`--pass-timings`）
 - 完成の定義の必須の要件がすべて終わっていること（任意/描画 §1）
 
 ### 実装で確かめること
@@ -103,3 +103,7 @@ TEST_CASE("both trace modes declare the same reads and writes on the compute que
 3. 自己解決（D-PH-31）: 並べ替えのキーは、当たった先のマテリアルの番号（外れたレイは空の番号）にし、キーの計算は `TraceSer.hlsl` の 1 つの関数 `MakeReorderKey()` に置く。理由: シェーディングの分岐がマテリアルで決まるので効きが見込め、測ったあとに別のキー（パッチの向きなど）を試すときもこの関数だけを変えれば済む。
 4. 自己解決（D-PH-31）: 当たった先のシェーディングと結果の書き込みは `TraceCommon.hlsli` に切り出して 2 つの版で共有し、SER の版で違うのは「トレース → 並べ替え → 共有の関数」の流れだけにする。理由: (a) の画像の差が並べ替えだけから出るようにでき、シェーディングを直すときも 1 か所で済む。
 5. 自己解決（D-PH-31）: SER が使えない環境では、`--surface-cache-trace ser` を終了コード 5（描くのに要るものが無い。D-ENG-57）にし、`RunTests.bat` の 2 行は理由付きの SKIP にする。理由: 決まっている終了コードと SKIP の数え方（§3.5）のままで、使えない理由が結果の行に残る。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+6. GPU フレーム時間は、新しい引数を作らず、「パスごとの GPU 時間」（FR-DBG-03）で作った `--pass-timings <出力>` で測る（NFR-07 の決めたこと 5）。`--compare-variants` と一緒に渡すと、設定ごとの `frame_ms`（最初の 120 フレームを捨てた残りの平均。§3.5 の測り方では `--frames 720`）と比を同じ JSON に書く。理由: GPU フレーム時間を測る引数を 1 つにそろえる（FR-RG-07 の決めたこと 6）。

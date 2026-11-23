@@ -18,16 +18,17 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/Debug/PostTaaDebugPanel.cpp` | `SDEngine::RenderPipeline::PostTaaDebugPanel` | `IDebugPanel`（FR-DBG-01）。タブ名は「Post / TAA」（S-07 の図）。ウィジェットは 4 つ: 表示を選ぶ `Enum`（None、Motion Vectors、TAA History Rejection）、露出のヒストグラムを重ねる `Bool`、ジッタを止める `Bool`、今の EV100 を出す `ReadOnlyValue`（`ExposureState` の読み戻し）。値は `PostTaaDebugSettings` を読み書きする。`SDENGINE_DEBUG_PANEL` で自己登録する（既存ファイルを変えない） |
-| RenderPipeline | `RenderPipeline/Debug/PostTaaDebugSettings.h` | `SDEngine::RenderPipeline::PostTaaDebugSettings` | 上の 3 つの設定（表示、ヒストグラムを重ねるか、ジッタを止めるか）。ランタイムに 1 つ持ち、`DeferredRenderer` が読む。全画面の表示（Motion Vectors、TAA History Rejection）は `DebugViewMode` の後ろに足し、ヒストグラムとジッタを止めるのはこの構造体の bool にする（決めたこと 1） |
+| RenderPipeline | `RenderPipeline/Debug/PostTaaDebugPanel.cpp` | `SDEngine::RenderPipeline::PostTaaDebugPanel` | `IDebugPanel`（FR-DBG-01）。タブ名は「Post / TAA」（S-07 の図）。ウィジェットは 4 つ: 表示を選ぶ `Enum`（ID `view`。None、Motion Vectors、TAA History Rejection）、露出のヒストグラムを重ねる `Bool`（ID `exposureHistogram`）、ジッタを止める `Bool`（ID `freezeJitter`）、今の EV100 を出す `ReadOnlyValue`（`ExposureState` の読み戻し）。表示の `Enum` は `DebugViewSettings`（FR-SV-08）の `DebugViewMode` を読み書きし（Scene View の Debug のドロップダウンと同じ値。ほかの表示が選ばれているときは None と出す）、2 つの `Bool` は `PostTaaDebugSettings` を読み書きする（決めたこと 1、3）。`SDENGINE_DEBUG_PANEL` で自己登録する（既存ファイルを変えない） |
+| RenderPipeline | `RenderPipeline/Debug/PostTaaDebugSettings.h` | `SDEngine::RenderPipeline::PostTaaDebugSettings` | パネルだけが持つ 2 つの bool（`show_exposure_histogram`、`freeze_jitter`）。表示の種類は持たない。ランタイムに 1 つ持ち、`DeferredRenderer` が読む（決めたこと 1、3） |
+| RenderPipeline（足す） | `RenderPipeline/Debug/DrawMode.h`（FR-SV-08） | `DebugViewMode::MotionVectors`、`DebugViewMode::TaaHistoryRejection` | 全画面の表示の 2 つを `DebugViewMode` の後ろに足す（値は振り直さない。D-ENG-62 (1)。決めたこと 1） |
 | RenderPipeline | `RenderPipeline/Debug/ExposureHistogramDebugPass.h/.cpp` | `AddExposureHistogramDebugPass` | 露出のヒストグラム（FR-PP-03 のヒストグラムのバッファ。128 ビン）の棒、Histogram Percentages の範囲（低い側と高い側の境の線）、今の EV と目標の EV の線を、最終出力の画面の下の帯に重ねて描く（D-DBG-06。HDRP の Exposure のデバッグ表示と同じ並び）。Final pass のあとに足す |
 | RenderPipeline | `RenderPipeline/Debug/MotionVectorDebugPass.h/.cpp` | `AddMotionVectorDebugPass` | Motion Vectors（`R16G16_FLOAT`。D-RND-02）を、向きを色相、長さを明るさにして全画面に出す（色の付け方は URP の Rendering Debugger の Motion Vectors の表示に合わせる）。`DebugViewPass`（FR-SV-08）と同じく、露出とトーンマップを通さずに出力に写す |
 | RenderPipeline | `RenderPipeline/Debug/TaaDebugPass.h/.cpp` | `AddTaaHistoryRejectionDebugPass` | `TemporalAntiAliasingPass` が書いた「近傍クリップで履歴を変えた量」（YCoCg の距離を 0〜1 にしたもの）をヒートマップ（黒 → 赤 → 黄 → 白）で全画面に出す |
 | RenderPipeline（足す） | `RenderPipeline/TemporalAA/TemporalAntiAliasingPass.cpp`、`Runtime/Shaders/TemporalAA/TemporalAA.hlsl` | `TemporalAntiAliasingInputs::rejection_output` | 表示に TAA History Rejection を選んだときだけ、クリップで変えた量を `R16_FLOAT` の一時リソースに書く（選んでいないときは書き込み先を作らず、シェーダの分岐は定数で切る） |
 | RenderPipeline（足す） | `RenderPipeline/DeferredRenderer.cpp` | — | `PostTaaDebugSettings` を見て、選んだ表示のパスだけを足す（選んでいないときは足さない）。ジッタを止めるときは、`GetHaltonJitter` の代わりに 0 を使う（TAA は動かしたまま） |
-| Runtime.exe（足す） | `Runtime/Runtime/CommandLine.h/.cpp` | `--debug-view` の値 | ヘッドレス実行で表示を選ぶ。`--debug-view` は FR-SV-08 の引数に `motion_vectors` と `taa_history_rejection` を足す（`DebugViewMode` に足す名前。決めたこと 1）。ヒストグラムとジッタを止めるのは、専用の引数を足さず、汎用の `--debug-widget PostTaa/ExposureHistogram=1`、`--debug-widget PostTaa/FreezeJitter=1`（FR-DBG-09 の決めたこと 2）で入れる。足した引数の名前は 40_検証 §2 の注に足す（「名前を書いていない引数は、作るときに名前を決めてこの注に足す」） |
+| Runtime.exe（足す） | `Runtime/Runtime/CommandLine.h/.cpp` | `--debug-view` の値 | ヘッドレス実行で表示を選ぶ。`--debug-view` は FR-SV-08 の引数に `motion_vectors` と `taa_history_rejection` を足す（`DebugViewMode` に足す名前。決めたこと 1）。ヒストグラムとジッタを止めるのは、専用の引数を足さず、汎用の `--debug-widget PostTaa/exposureHistogram=true`、`--debug-widget PostTaa/freezeJitter=true`（FR-DBG-09 の決めたこと 2、3。ウィジェットは ID で書く）で入れる。足した引数の名前は 40_検証 §2 の注に足す（「名前を書いていない引数は、作るときに名前を決めてこの注に足す」） |
 | シェーダ | `Runtime/Shaders/Debug/`: `ExposureHistogram.hlsl`、`MotionVectors.hlsl`、`TaaHistoryRejection.hlsl` | `VSMain`、`PSMain`、`CSMain` | 各表示 |
-| Tests | `Tests/Runtime.Tests/RenderPipeline/PostTaaDebugPanelTests.cpp` | — | パネルのウィジェットの変更が `PostTaaDebugSettings` を書き換え、`WriteValues` が今の値と EV100 を返すこと |
+| Tests | `Tests/Runtime.Tests/RenderPipeline/PostTaaDebugPanelTests.cpp` | — | パネルのウィジェットの変更が `DebugViewSettings` の表示と `PostTaaDebugSettings` の 2 つの bool を書き換え、`WriteValues` が今の値と EV100 を返すこと |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/PostTaaDebugPassTests.cpp` | — | 選んでいないときに 3 つのデバッグのパスが Render Graph の出力（FR-RG-06）に無いこと。Motion Vectors の表示で、既知の動きの画素が期待の色になること（doctest の GPU のテスト。D-TST-11） |
 | Tests | `Tests/Editor.Tests/Debugger/PostTaaDebugPanelViewModelTests.cs` | — | `Tests/Data/Debugger/debug_panel_post_taa.json`（C++ のテストの出力で作る共有のデータ。D-TST-09）から、Rendering Debugger のパネルの一覧に「Post / TAA」が現れ、4 つのウィジェットの部品になること |
 | テストシーン | `test_pp_exposure`（FR-PP-03）、`test_taa`（FR-RND-06） | — | マニフェストに、表示ごとの項目（`test_pp_exposure_histogram`、`test_taa_motion_vectors`、`test_taa_history_rejection`、`test_taa_freeze_jitter`）を足す |
@@ -51,13 +52,14 @@
 // Tests/Runtime.Tests/RenderPipeline/PostTaaDebugPanelTests.cpp
 TEST_CASE("the Post / TAA panel writes its widgets into the shared settings")
 {
+    SDEngine::RenderPipeline::DebugViewSettings view_settings;     // FR-SV-08。Scene View の Debug と共有
     SDEngine::RenderPipeline::PostTaaDebugSettings settings;
-    SDEngine::RenderPipeline::PostTaaDebugPanel panel(settings);
+    SDEngine::RenderPipeline::PostTaaDebugPanel panel(view_settings, settings);
 
-    panel.SetWidget(DISPLAY_WIDGET, PostTaaDebugDisplay::MotionVectors);
-    panel.SetWidget(HISTOGRAM_WIDGET, true);
-    panel.SetWidget(FREEZE_JITTER_WIDGET, true);
-    CHECK(settings.display == PostTaaDebugDisplay::MotionVectors);
+    panel.SetWidget("view", "motion_vectors");                   // 表示は DebugViewMode に書く（決めたこと 1）
+    panel.SetWidget("exposureHistogram", true);
+    panel.SetWidget("freezeJitter", true);
+    CHECK(view_settings.GetDebugViewMode() == SDEngine::RenderPipeline::DebugViewMode::MotionVectors);
     CHECK(settings.show_exposure_histogram);
     CHECK(settings.freeze_jitter);
 }
@@ -126,3 +128,7 @@ public void Post_TAA_panel_is_built_from_the_registered_definition()
 
 1. 自己解決（D-PH-31）: Motion Vectors と TAA History Rejection は全画面の表示なので、`DebugViewMode` の後ろに足し（値は振り直さない。D-ENG-62 (1)）、Scene View の Debug のドロップダウンと共有する（Q-DBG-04 と同じ扱い。ツールバーの一覧にも出る）。ヒストグラムを重ねるかとジッタを止めるかは、重ねる表示と切り替えなので、パネルだけが持つ `PostTaaDebugSettings` の bool にする。ヘッドレスでは、全画面の表示は `--debug-view`、2 つの bool は `--debug-widget`（FR-DBG-09 の決めたこと 2）で選ぶ。理由: 全画面の表示を 1 つの enum に集めたまま、重ねる表示は enum を増やさずにパネルの bool を足すだけで増やせる。
 2. 自己解決（D-PH-31）: 露出のヒストグラムは、Scene View とヘッドレスの最終出力にだけ重ね、Game View には重ねない。重ねるかの判定は、ビューの種類（`RenderView` の Scene / Game / ヘッドレス）を見る 1 つの関数に置く。理由: Game View の上のオーバーレイは任意の Rendering Debugger のオーバーレイ（FR-DBG-12）の範囲なので、そのときにこの関数の条件を変えるだけで Game View にも出せる。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+3. 表示の種類（None、Motion Vectors、TAA History Rejection）は、決めたこと 1 のとおり `DebugViewMode`（FR-SV-08）の後ろに足した値で持ち、`PostTaaDebugSettings` は持たない。`PostTaaDebugSettings` は、ヒストグラムを重ねるかとジッタを止めるかの 2 つの bool だけにする。パネルの表示の `Enum` は `DebugViewSettings` の値を読み書きする（Scene View の Debug のドロップダウンと同じ値。パネルの 3 つ以外が選ばれているときは None と出す）。作るファイルとクラスの表とテストコードにあった `PostTaaDebugDisplay` と `settings.display` は、決めたこと 1 より前の書き方なので、この形に直した。ウィジェットの ID は `view`、`exposureHistogram`、`freezeJitter`、`--debug-widget` の bool の値は `true` で書く（FR-DBG-09 の決めたこと 3、GI デバッグパネル（FR-DBG-11）の `rayVisualization=true` と同じ）。理由: 全画面の表示の値を 1 か所に集め、Scene View とパネルで同じ表示が別々の値を持つことを防ぐ。

@@ -23,9 +23,9 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| 資材 | `Assets/Scenes/demo_outdoor.scene`、`.meta` | — | [43_資材](../../仕様書/キャラクター/43_資材.md) §3.2 の暫定の規則で組む: キャラクターを原点、半径 4〜15 m に Forest Nature Pack の木、岩、草、茂み、半径 25〜50 m に City Builder Bits の建物を 6 倍、南（−Z）の空を開ける、地面は単色（草の色）の Lit の平面。Time Of Day（`time` 0.0 で保存）、Sun Source の Directional Light、Global Volume（Physically Based Sky、Exposure）、Clip Key Input を付けたキャラクター（Animator の Clips[0] アイドル、Clips[1] 歩行）、Orbit Camera を付けたメインカメラを置く。テストシーン（`Tests/Scenes/` の `test_` で始まるもの。D-TST-09）とは分ける |
-| 資材 | `Tools/Make-DemoOutdoorScene.ps1` | — | §3.2 の規則で、固定のシードから近景と遠景の位置、向き、種類を決め、シーンの YAML（D-ENG-59）を書く。資材の GUID は各 `.meta` から読む。書いたあと、エディタで 1 回開いて保存し、エディタが書く形にそろえる（決めたこと 4） |
-| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（足す） | `--play`、`--day-length <秒>`、`--frame-stats <path>` | `--play`: 起動したら再生の状態にする（`PlayController::SetState(Playing)`）。`--day-length`: すべての `TimeOfDay::day_length` を上書きする。`--fixed-delta`（FR-ANIM-03 で足したもの）: 毎フレームの経過時間を固定する。`--frames` を省いて `--play` と `--day-length` を渡したときは、フレーム数を `round(day_length / fixed_delta) + 1` にする（時刻 0 から 1 まで。決めたこと 2）。数でない値や、`--frame-stats` だけを渡したときは終了コード 2（D-ENG-57） |
+| 資材 | `Assets/Scenes/demo_outdoor.scene`、`.meta` | — | [43_資材](../../仕様書/キャラクター/43_資材.md) §3.2 の暫定の規則で組む: キャラクターを原点、半径 4〜15 m に Forest Nature Pack の木、岩、草、茂み、半径 25〜50 m に City Builder Bits の建物を 6 倍、南（−Z）の空を開ける、地面は単色（草の色）の Lit の平面。Time Of Day（`time` 0.0 で保存）、Sun Source の Directional Light、Global Volume（Physically Based Sky、Exposure）、Clip Key Input を付けたキャラクター（エンティティの名前は `Character`。Animator の Clips[0] アイドル、Clips[1] 歩行。決めたこと 9）、Orbit Camera を付けたメインカメラを置く。テストシーン（`Tests/Scenes/` の `test_` で始まるもの。D-TST-09）とは分ける |
+| 資材 | `Tools/Make-DemoOutdoorScene.ps1` | — | §3.2 の規則で、固定のシードから近景と遠景の位置、向き、種類を決め、シーンの YAML（D-ENG-59）を書く。資材の GUID は各 `.meta` から読む。Global Volume の Profile（`Assets/Scenes/demo_outdoor.volumeprofile` と `.meta`。Physically Based Sky と Exposure を持つ。FR-DEMO-02 が変える）も YAML を直接書く（D-TST-15）。書いたあと、UI 自動化でエディタに 1 回開かせて保存させ、エディタが書く形にそろえる（決めたこと 4、D-TST-15） |
+| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（足す） | `--day-length <秒>`、`--frame-stats <path>`（`--play` は FR-ANIM-02 で足したもの） | `--play`（FR-ANIM-02 で足したもの）: 起動したら再生の状態にする。`--day-length`: すべての `TimeOfDay::day_length` を上書きする。`--fixed-delta`（FR-ANIM-03 で足したもの）: 毎フレームの経過時間を固定する。`--frames` を省いて `--play` と `--day-length` を渡したときは、フレーム数を `round(day_length / fixed_delta) + 1` にする（時刻 0 から 1 まで。決めたこと 2）。数でない値や、`--frame-stats` だけを渡したときは終了コード 2（D-ENG-57） |
 | RenderPipeline | `RenderPipeline/FrameStatistics.h/.cpp` | `SDEngine::RenderPipeline::AddFrameStatisticsPass()`、`FrameStatisticsReadback` | `--frame-stats` のときだけ登録するパス。Tonemap のあと、出力エンコードの前の線形の値（FR-RND-02 の Tonemap の出力）を読み、NaN の数、Inf の数、Rec.709 の輝度（0.2126 R + 0.7152 G + 0.0722 B）の和を、Compute のグループごとの和 → 1 つの和の 2 段で集め、読み戻しのリング（3 フレーム分）に写す。平均は CPU で和 ÷ 画素数。読み戻しは数フレーム遅れて届くので、フレーム番号と一緒に受け、最後のフレームのあとに残りを待って書く |
 | シェーダ | `Runtime/Shaders/FrameStatistics.hlsl` | `CSReduceTile`、`CSReduceFinal` | 上の 2 段の集計。和は `uint` の NaN / Inf の数と、`float` の輝度の和（グループの中は共有メモリで足し、グループの結果は倍精度を使わずに 2 段目で足す） |
 | Runtime.exe | `Runtime/Runtime/DemoRunStats.h/.cpp` | `SDEngine::DemoFrameRecord`、`DemoRunStats`、`JudgeDemoRun()` | フレームごとの記録（フレーム番号、時刻、NaN の数、Inf の数、平均輝度、ボーンの変化の最大の角度）を固定の大きさの配列（フレーム数で 1 回だけ確保）にためる。`JudgeDemoRun(stats, max_luminance_delta)` が (a)〜(d) の判定と、隣り合うフレームの差の最大値を返す。GPU を使わないので doctest で確かめる |
@@ -38,9 +38,9 @@
 
 ### 手順
 
-1. `Make-DemoOutdoorScene.ps1` でデモのシーンを作り、エディタで開いて保存する。キャラクター（約 1.6 m）と木（約 4.2 m）と建物（6 倍で約 9.9 m）の高さの比を測って記録する（43_資材 §3.2）。
+1. `Make-DemoOutdoorScene.ps1` でデモのシーンと Volume Profile を作り、UI 自動化でエディタに開かせて保存させる（D-TST-15）。キャラクター（約 1.6 m）と木（約 4.2 m）と建物（6 倍で約 9.9 m）の高さの比を測って記録する（43_資材 §3.2）。
 2. `DemoRunStats` と `JudgeDemoRun` を作る。テストを先に書く（下の 1）。
-3. `--play`、`--day-length`、`--frame-stats` を足す。引数の誤りのテスト（`CommandLineTests`。無ければ作る）を先に書く（下の 2）。
+3. `--day-length`、`--frame-stats` を足し、FR-ANIM-02 で作った `--play` に、`--frames` を省いたときのフレーム数の求め方を足す（決めたこと 8）。引数の誤りのテスト（`CommandLineTests`）を先に書く（下の 2）。
 4. `FrameStatistics.hlsl` と `AddFrameStatisticsPass` を作る。既知の画像（NaN と Inf を 1 画素ずつ入れた 4 × 4 と、一様な灰色）で、数と平均が合うことを GPU のテスト（D-TST-11）で確かめる（下の 3）。
 5. `tolerances.json` に `demo_flicker_max_luminance_delta` を足し（§3.7 → §3.9 → JSON の順）、`RunTests.bat` に `L2 demo run` の行を足す。
 6. `DemoSceneTests` と、`PlayInputTests.cs` の `[Theory]` を足す。
@@ -129,13 +129,18 @@ public async Task PressingTwoInGameViewSwitchesCurrentClipToOne(string scene) { 
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. ヘッドレスの通し再生は、Runtime.exe に `--play`、`--day-length <秒>`、`--fixed-delta <秒>`、`--frame-stats <path>` を足して行う（D-EDT-16 で決定記録に入った）。Day Length と経過時間の値は、Q-DEMO-02 に沿って着手時に決めて記録する。
+1. ヘッドレスの通し再生は、Runtime.exe の `--play`、`--day-length <秒>`、`--fixed-delta <秒>`、`--frame-stats <path>` で行う（D-EDT-16 で決定記録に入った）。この要件で足すのは `--day-length` と `--frame-stats` で、`--play` は FR-ANIM-02、`--fixed-delta` は FR-ANIM-03 で作ったものを使う（決めたこと 8）。Day Length と経過時間の値は、Q-DEMO-02 に沿って着手時に決めて記録する。
 2. (b)(c) の平均輝度は、最終出力（トーンマップ後、出力エンコードの前の線形の値）の Rec.709 の輝度の、画面全体の平均で測る。
 3. デモのシーンは `Assets/Scenes/demo_outdoor.scene` に置く（置き場所は D-ENG-52）。テストシーン（`test_` で始まる）とは分ける。
 
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-4. 自己解決（D-PH-31）: デモのシーンは、手で置かず、`Tools/Make-DemoOutdoorScene.ps1`（固定のシードで §3.2 の規則どおりに置き、YAML を書く）で作り、エディタで 1 回開いて保存する。生成物の `.scene` を Git に入れる。理由: 最後の人の確認で置き方の暫定値（半径、倍率、南の開け方）が変わっても、スクリプトの値を変えて作り直すだけで済む。
+4. 自己解決（D-PH-31）: デモのシーンは、手で置かず、`Tools/Make-DemoOutdoorScene.ps1`（固定のシードで §3.2 の規則どおりに置き、YAML を書く）で作り、UI 自動化でエディタに 1 回開かせて保存させる（D-TST-15）。生成物の `.scene` を Git に入れる。理由: 最後の人の確認で置き方の暫定値（半径、倍率、南の開け方）が変わっても、スクリプトの値を変えて作り直すだけで済む。
 5. 自己解決（D-PH-31）: 通し再生の暫定値は `--day-length 60`（S-16 の既定 120 秒の半分）、`--fixed-delta 0.0333333`（30 fps）、フレーム数は `round(day_length / fixed_delta) + 1` = 1801（時刻 0 から 1 まで）。(d) は、フレーム 0 と比べた Humanoid のボーンのローカル回転の最大の角度が 0.01° を超えるフレームがあれば「変わる」とする。どの値も、測った値と時間を記録し、最後の人の確認で決める。理由: Q-DEMO-02 の「短くしすぎない」を守りながらテストの時間を抑え、値は引数とスクリプトの 1 か所で変えられる。
 6. 自己解決（D-PH-31）: (a)〜(d) の判定は Runtime.exe の中の `JudgeDemoRun()`（純粋な関数）で行い、終了コード（0 / 1）で `RunTests.bat` に返す。フレームごとの値は CSV（`Build/demo_frame_stats.csv`）に書く。(c) の許容値は `Tests/tolerances.json` の `demo_flicker_max_luminance_delta` から読む。理由: 判定を doctest で確かめられ、FR-DEMO-02 が同じ記録の形に列を足すだけで使える。
 7. 自己解決（D-PH-31）: (f) の CPU テストは、11 のテストの fixture がシーンのファイルを受け取れる形にして、デモのシーンでも同じテストを回す（別のテストを書き直さない）。UI 自動化は FR-PLAY-01 のテストを `[Theory]` にして 2 つのシーンで回す。理由: 再生中の操作の条件を 1 か所で持ち、シーンを足すときは行を 1 つ足すだけで済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+8. `--play`（起動したら `PlayController::SetState(Playing)` にするだけの最小の形）は、表でいちばん前に `--count-allocations --play` を使う「Animator コンポーネントとボーン更新」（FR-ANIM-02。07）で作る。11 の再生中の操作の要件と、この要件は、それを使う。この要件では、`--frames` を省いて `--play` と `--day-length` を渡したときのフレーム数（決めたこと 5）と、`--frame-stats` だけを渡したときの引数の誤りを足す。理由: ヒープ確保の確認（NFR-11）に `--play` を使う最初の要件で作れば、後ろの要件が先の要件の引数を待たずに済み、この要件は足す分だけで済む（D-PH-17）。
+9. キャラクターのエンティティの名前は `Character` にする（デモのシーンと `test_play_input.scene` の両方。`Make-DemoOutdoorScene.ps1` が書く）。切り替えのログ（FR-ANIM-04）は「`Animator: Character clip -> <番号>`」になり、UI 自動化（FR-PLAY-01 の `PlayInputTests`）は 2 つのシーンで同じ文字列を待つ。理由: `[Theory]` の 2 つの行で待つ文字列を変えずに済み、FR-ANIM-04 と FR-PLAY-01 のテストに書いた名前に合う。

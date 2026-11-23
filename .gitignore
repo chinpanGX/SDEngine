@@ -186,3 +186,6 @@ compile_commands.json
 Tests/Data/Sponza/**
 !Tests/Data/Sponza/**/
 !Tests/Data/Sponza/**/*.meta
+
+# ===== 利用者が用意したフォントの元の zip（約 61 MB。D-ENG-73）=====
+docs/1次情報/Noto_Sans_JP.zip
