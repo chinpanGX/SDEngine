@@ -6,17 +6,11 @@
 
 #include "Asset/ImageFile.h"
 #include "Asset/ImageManifest.h"
+#include "Common/TestFiles.h"
 
-namespace
-{
-    std::filesystem::path MakeTemporaryDirectory()
-    {
-        const auto directory = std::filesystem::temp_directory_path() / "SDEngine.Runtime.Tests" / "ImageFile";
-        std::filesystem::remove_all(directory);
-        std::filesystem::create_directories(directory);
-        return directory;
-    }
-}
+// 一時フォルダは、プロセスの番号付きの共通の関数で作る。決まった名前だと、並列の doctest や
+// ほかの worktree のテストと同じフォルダを消し合う（D-PH-42）。
+using SDEngine::Tests::MakeTemporaryDirectory;
 
 TEST_CASE("a PNG written and read back has the same pixels")
 {
