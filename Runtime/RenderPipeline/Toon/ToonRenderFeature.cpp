@@ -5,6 +5,7 @@
 #include "Core/AutoRegistry.h"
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/RenderFeature.h"
+#include "RenderPipeline/Toon/ToonDebugView.h"
 #include "RenderPipeline/Toon/ToonForwardPass.h"
 #include "RenderPipeline/Toon/ToonOutlinePass.h"
 
@@ -15,7 +16,11 @@ namespace SDEngine::RenderPipeline
     {
         if (!data.toon_draws.empty())
         {
-            AddToonForwardPass(graph, depth, data);
+            // OutlineOnly は本体を描かず、アウトラインだけ（FR-DBG-09。Depth Prepass は Toon を含んだまま）。
+            if (GetToonDebugSettings().view != ToonDebugViewMode::OutlineOnly)
+            {
+                AddToonForwardPass(graph, depth, data);
+            }
             if (!data.toon_outline_draws.empty())
             {
                 AddToonOutlinePass(graph, depth, data);

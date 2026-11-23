@@ -120,6 +120,7 @@
     <ClCompile Include="RenderPipeline\OutlineWidthTests.cpp" />
     <ClCompile Include="RenderPipeline\OutlineDepthMotionTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonAlphaStateTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonDebugPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonStencilTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />

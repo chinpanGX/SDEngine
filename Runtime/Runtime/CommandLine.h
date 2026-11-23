@@ -71,6 +71,14 @@ namespace SDEngine
         // none / albedo / normal）。無ければ Shaded と None。
         RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
         RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
+        // --debug-widget <パネル>/<ウィジェット>=<値>（FR-DBG-09。何回でも。--scene と一緒）。解釈のときに適用する。
+        struct DebugWidgetArgument
+        {
+            std::string panel;
+            std::string widget;
+            std::string value;
+        };
+        std::vector<DebugWidgetArgument> debug_widgets;
         // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
         std::optional<std::filesystem::path> pass_timings_path;
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>。FR-RG-07）。既定は enhanced。GPU が Enhanced Barriers

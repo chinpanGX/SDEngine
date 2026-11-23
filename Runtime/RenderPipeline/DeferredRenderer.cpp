@@ -26,6 +26,7 @@
 #include "Shaders/MToonOutline.h"
 #include "RenderPipeline/Toon/ToonAlpha.h"
 #include "RenderPipeline/Toon/ToonAmbient.h"
+#include "RenderPipeline/Toon/ToonDebugView.h"
 #include "RenderPipeline/Toon/ToonLightInput.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
@@ -809,6 +810,7 @@ namespace SDEngine::RenderPipeline
             return;
         }
         AddGBufferPass(graph, depth, d);
+        d.toon_debug_view = static_cast<uint32_t>(GetToonDebugSettings().view);
         d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
                            : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
                                                                                    : 0u;

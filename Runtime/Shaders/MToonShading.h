@@ -145,4 +145,49 @@ MTOON_FN float3 ToonExposureCompensate(float3 color, float exposure)
     return color / exposure;
 }
 
+// FR-DBG-09: トゥーンのデバッグ表示の種類（ToonDebugViewMode と同じ値）。0 は表示しない。
+#define MTOON_DEBUG_OFF 0
+#define MTOON_DEBUG_SHADING 1
+#define MTOON_DEBUG_SHADOW 2
+#define MTOON_DEBUG_GI_EQUALIZATION 3
+#define MTOON_DEBUG_RIM 4
+#define MTOON_DEBUG_EMISSION 5
+
+// 式の途中の値を返す（露出とトーンマップを通さない色）。Shading は影の受けの係数、Shadow は影の減衰、
+// GiEqualization は GI の項（SH9 を GI Equalization で混ぜ、Lit を掛けた色）、Rim と Emission はその項の色。
+// direct は MToonDirectLight の合計（ライトが複数のときは呼ぶ側が足す）。mode が 0 のときは使わない。
+MTOON_FN float3 MToonDebugTerm(int mode, MToonSurface s, MToonLight l, float3 direct, MToonSh9 sh9)
+{
+    float3 result;
+    result.x = 0.0f;
+    result.y = 0.0f;
+    result.z = 0.0f;
+    if (mode == MTOON_DEBUG_SHADING)
+    {
+        const float factor = MToonShadingFactor(s, l);
+        result.x = factor;
+        result.y = factor;
+        result.z = factor;
+    }
+    else if (mode == MTOON_DEBUG_SHADOW)
+    {
+        result.x = l.shadow_attenuation;
+        result.y = l.shadow_attenuation;
+        result.z = l.shadow_attenuation;
+    }
+    else if (mode == MTOON_DEBUG_GI_EQUALIZATION)
+    {
+        result = MToonGlobalIllumination(s, sh9);
+    }
+    else if (mode == MTOON_DEBUG_RIM)
+    {
+        result = MToonRim(s, direct + MToonGlobalIllumination(s, sh9));
+    }
+    else if (mode == MTOON_DEBUG_EMISSION)
+    {
+        result = MToonEmission(s);
+    }
+    return result;
+}
+
 #endif

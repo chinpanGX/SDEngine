@@ -129,6 +129,8 @@ namespace SDEngine::RenderPipeline
         float exposure = 1.0f;
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。
         uint32_t lighting_debug = 0;
+        // Toon のシェーダへ渡すデバッグ表示（ToonDebugViewMode の値。0 なし。FR-DBG-09）。
+        uint32_t toon_debug_view = 0;
 
         // GBuffer のパスの setup が作り、Deferred Lighting のパスが読む。
         GBufferTargets targets;

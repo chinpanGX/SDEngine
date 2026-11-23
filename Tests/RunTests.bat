@@ -332,6 +332,18 @@ if /i "%~1"=="test_debug_view_lighting_only" set "SCENE=test_debug_view"
 if /i "%~1"=="test_debug_view_lighting_only" set "SCENE_ARGS=--debug-view lighting-only"
 if /i "%~1"=="test_shadows_cascades" set "SCENE=test_shadows"
 if /i "%~1"=="test_shadows_cascades" set "SCENE_ARGS=--debug-view shadow-cascades"
+if /i "%~1"=="test_toon_debug_shading" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_shading" set "SCENE_ARGS=--debug-widget Toon/view=shading"
+if /i "%~1"=="test_toon_debug_shadow" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_shadow" set "SCENE_ARGS=--debug-widget Toon/view=shadow"
+if /i "%~1"=="test_toon_debug_gi_equalization" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_gi_equalization" set "SCENE_ARGS=--debug-widget Toon/view=gi_equalization"
+if /i "%~1"=="test_toon_debug_rim" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_rim" set "SCENE_ARGS=--debug-widget Toon/view=rim"
+if /i "%~1"=="test_toon_debug_emission" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_emission" set "SCENE_ARGS=--debug-widget Toon/view=emission"
+if /i "%~1"=="test_toon_debug_outline_only" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_outline_only" set "SCENE_ARGS=--debug-widget Toon/view=outline_only"
 exit /b 0
 
 :l2image

@@ -143,6 +143,41 @@ TEST_CASE("each MToon term matches the reference on its own") // (2) の補助�
     CHECK(emission_error <= tolerance);
 }
 
+TEST_CASE("each debug term equals the matching intermediate value of the reference") // FR-DBG-09 テスト 3
+{
+    double errors[5] = {};
+    for (const MToonShadeInput& c : MakeCases())
+    {
+        const float3 direct = MToonDirectLight(c.surface, c.light);
+        const Double3 ref_direct = Reference::DirectLight(c.surface, c.light);
+        const Double3 ref_gi = Reference::GlobalIllumination(c.surface, c.sh9);
+        const double factor = Reference::ShadingFactor(c.surface, c.light);
+        const double shadow = c.light.shadow_attenuation;
+        const Double3 ref_lighting{ref_direct.x + ref_gi.x, ref_direct.y + ref_gi.y, ref_direct.z + ref_gi.z};
+        const Double3 expected[5] = {{factor, factor, factor},
+                                     {shadow, shadow, shadow},
+                                     ref_gi,
+                                     Reference::Rim(c.surface, ref_lighting),
+                                     Reference::Emission(c.surface)};
+        const int modes[5] = {MTOON_DEBUG_SHADING, MTOON_DEBUG_SHADOW, MTOON_DEBUG_GI_EQUALIZATION, MTOON_DEBUG_RIM,
+                              MTOON_DEBUG_EMISSION};
+        for (int i = 0; i < 5; ++i)
+        {
+            errors[i] =
+                std::max(errors[i], MaxError(MToonDebugTerm(modes[i], c.surface, c.light, direct, c.sh9), expected[i]));
+        }
+    }
+    const double tolerance = SDEngine::Tests::GetTolerance("mtoon_cpu");
+    for (const double error : errors)
+    {
+        CHECK(error <= tolerance);
+    }
+    // Off は使わない値。0 を返す
+    const MToonShadeInput c = MakeCases().front();
+    const float3 off = MToonDebugTerm(MTOON_DEBUG_OFF, c.surface, c.light, float3{}, c.sh9);
+    CHECK(off.x == 0.0f);
+}
+
 TEST_CASE("the shared MToon Normal Map function matches the double reference within 1e-5") // (2)
 {
     double max_error = 0.0;

@@ -44,6 +44,7 @@
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
     <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
+    <ClCompile Include="Debug\ToonDebugPanel.cpp" />
     <ClCompile Include="Debug\LightingDebugPanel.cpp" />
     <ClCompile Include="Debug\DebugViewSettings.cpp" />
     <ClCompile Include="RenderPipelineAsset.cpp" />
@@ -129,6 +130,7 @@
     <ClInclude Include="Toon\ToonForwardPass.h" />
     <ClInclude Include="Toon\ToonOutlinePass.h" />
     <ClInclude Include="Toon\ToonAlpha.h" />
+    <ClInclude Include="Toon\ToonDebugView.h" />
     <ClInclude Include="Toon\ToonRenderFeature.h" />
     <ClInclude Include="RenderFeature.h" />
     <ClInclude Include="Toon\MToonObjectConstants.h" />

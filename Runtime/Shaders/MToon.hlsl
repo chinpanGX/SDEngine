@@ -179,12 +179,12 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
 
     // 直接光。Directional。
     float3 direct = float3(0.0, 0.0, 0.0);
+    MToonLight main_light;
     {
-        MToonLight light;
-        light.direction = to_light;
-        light.color = light_color;
-        light.shadow_attenuation = SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);
-        direct += MToonDirectLight(surface, light);
+        main_light.direction = to_light;
+        main_light.color = light_color;
+        main_light.shadow_attenuation = SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);
+        direct += MToonDirectLight(surface, main_light);
     }
 
     // Point と Spot（クラスタのライトリスト）。
@@ -229,6 +229,11 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
         sh9.c[k] = asfloat(ring.Load3(object_ring_offset + TOON_AMBIENT + k * 16));
     }
 
+    if (toon_debug_view != MTOON_DEBUG_OFF)
+    {
+        // 式の途中の値（FR-DBG-09）。Tonemap の露出の掛け算を打ち消して、値をそのまま出す。
+        return ToonExposureCompensate(MToonDebugTerm((int)toon_debug_view, surface, main_light, direct, sh9), exposure);
+    }
     return ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9), exposure);
 }
 
