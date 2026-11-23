@@ -133,5 +133,5 @@ public void TimeOfDayRoundTripsExactly(bool changeAll)
 
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-4. 自己解決（D-PH-31）: Day Length の `min` は 1 秒。Inspector で 1 未満を入れると 1 に丸める（`min` のメタ情報の働き）。ランタイムの FR-TOD-02 の割り算の前にも同じ下限で切る（シーンのファイルを手で書き換えたとき）。下限は `TimeOfDay::kMinDayLength` の 1 か所に置く。理由: 0 での割り算を 2 か所で防げ、値を変えるときも 1 か所で済む。
+4. 自己解決（D-PH-31）: Day Length の `min` は 1 秒。Inspector で 1 未満を入れると 1 に丸める（`min` のメタ情報の働き）。ランタイムの FR-TOD-02 の割り算の前にも同じ下限で切る（シーンのファイルを手で書き換えたとき）。下限は `TimeOfDay::MIN_DAY_LENGTH` の 1 か所に置く。理由: 0 での割り算を 2 か所で防げ、値を変えるときも 1 か所で済む。
 5. 決まっていた（根拠: 17_アニメーションと時刻 の S-16 の図。Day Length 120 と Orbit Tilt 35 も図の値が既定値になっている）: `time` の既定は 0.5（南中）。
