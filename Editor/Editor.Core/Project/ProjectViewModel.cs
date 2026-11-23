@@ -25,6 +25,8 @@ public sealed partial class ProjectViewModel : ObservableObject
     private readonly AssetDatabase? _database;
     private readonly LogStore? _logs;
     private readonly Dictionary<string, FolderNodeViewModel> _nodes = new(StringComparer.Ordinal);
+    private string _searchText = string.Empty;
+    private IReadOnlyList<string>? _allFiles;
 
     [ObservableProperty]
     private FolderNodeViewModel? _selectedFolder;
@@ -75,6 +77,7 @@ public sealed partial class ProjectViewModel : ObservableObject
         var expanded = _nodes.Values.Where(node => node.IsExpanded).Select(node => node.RelativePath).ToHashSet(StringComparer.Ordinal);
         _nodes.Clear();
         Folders.Clear();
+        _allFiles = null;
         if (_fileSystem.FolderExists(Root))
         {
             var rootNode = BuildNode(Root, expanded);
@@ -82,6 +85,10 @@ public sealed partial class ProjectViewModel : ObservableObject
             Folders.Add(rootNode);
         }
         SelectFolder(keep is not null && _nodes.ContainsKey(keep) ? keep : Root);
+        if (IsSearching)
+        {
+            ApplySearch();   // 外部の変更や動かしたあとも、検索の結果を今のディスクに合わせる
+        }
     }
 
     private FolderNodeViewModel BuildNode(string path, HashSet<string> expanded)
@@ -99,6 +106,7 @@ public sealed partial class ProjectViewModel : ObservableObject
     {
         if (path is not null && _nodes.ContainsKey(path))
         {
+            SearchText = string.Empty;   // フォルダへ移ったら、検索は終わる
             SelectFolder(path);
         }
     }
@@ -151,6 +159,49 @@ public sealed partial class ProjectViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 検索の文字（FR-PRJ-07）。名前の語と <c>t:</c> の種類（<see cref="AssetSearchQuery"/>）。空でないときは <see cref="Items"/> を、
+    /// フォルダをまたいだ検索結果にする。空に戻すと、選んでいるフォルダの中身に戻る。
+    /// </summary>
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (_searchText == text)
+            {
+                return;
+            }
+            _searchText = text;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsSearching));
+            if (IsSearching)
+            {
+                ApplySearch();
+            }
+            else if (SelectedFolder is { } folder)
+            {
+                SelectFolder(folder.RelativePath);
+            }
+        }
+    }
+
+    /// <summary>検索の結果を出している最中か（空白だけの文字は、検索にしない）。</summary>
+    public bool IsSearching => !AssetSearchQuery.Parse(_searchText).IsEmpty;
+
+    // 1 文字ごとに Assets/ を全部列挙し直さないよう、ファイルの一覧は覚えておく（Rebuild で捨てる）。.meta の表は t:Mesh のときだけ読む。
+    private void ApplySearch()
+    {
+        var query = AssetSearchQuery.Parse(_searchText);
+        _allFiles ??= AssetSearch.ListFiles(_fileSystem, Root);
+        Items.Clear();
+        foreach (var item in AssetSearch.Find(query, _allFiles, _database, OpenItem))
+        {
+            Items.Add(item);
+        }
+    }
+
     /// <summary>名前をその場で編集している行。無いとき null。</summary>
     public AssetItemViewModel? RenamingItem { get; private set; }
 
@@ -158,7 +209,7 @@ public sealed partial class ProjectViewModel : ObservableObject
     public void BeginRename(AssetItemViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (_database is null || item.RelativePath == Root)
+        if (_database is null || item.RelativePath == Root || item.SubAssetFileId is not null)
         {
             return;
         }
@@ -224,7 +275,7 @@ public sealed partial class ProjectViewModel : ObservableObject
             return;
         }
         var moved = new List<(string From, string To)>();
-        foreach (var item in items.ToList())
+        foreach (var item in items.Where(row => row.SubAssetFileId is null).ToList())   // サブアセットは親と一緒に動くので、単独では動かさない
         {
             var result = _database.Move(item.RelativePath, folder);
             if (!result.Succeeded)
@@ -239,6 +290,17 @@ public sealed partial class ProjectViewModel : ObservableObject
         if (moved.Count > 0)
         {
             Reselect(moved);
+        }
+    }
+
+    /// <summary>一覧の空いた所に落としたとき。選んでいるフォルダへ動かす。検索中は、一覧に別々のフォルダの行が並ぶので、何もしない。</summary>
+    /// <param name="items">動かす行。</param>
+    public void MoveToCurrentFolder(IEnumerable<AssetItemViewModel> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (!IsSearching && SelectedFolder is { } current)
+        {
+            MoveTo(items, current.RelativePath);
         }
     }
 

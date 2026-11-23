@@ -7,7 +7,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ProjectViewModel}"
              AutomationProperties.AutomationId="Panel_Project">
-    <!-- Project（FR-PRJ-01）。左: フォルダツリー。右: 上にパンくず（検索欄は FR-PRJ-07 が右端に足す）、下にアイコンと名前の一覧。
+    <!-- Project（FR-PRJ-01）。左: フォルダツリー。右: 上にパンくず、右端に検索欄（FR-PRJ-07）、下にアイコンと名前の一覧。
          サムネイルは作らない（D-SCOPE-11）。色はテーマのキーを使う（FR-EDT-06）。字形は AssetIcons.xaml（AssetIconConverter が引く）。 -->
     <UserControl.Resources>
         <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
@@ -76,6 +76,12 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- 検索欄（S-06 の [Search]。FR-PRJ-07）。名前の語と「t:Material」のような種類。入れるたびに絞り込み、空にするとフォルダの中身に戻る。 -->
+            <TextBox Grid.Row="0" Width="180" Margin="4" HorizontalAlignment="Right" VerticalContentAlignment="Center"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="名前を含むアセットを探す。t:Texture2D のように種類でも絞れる"
+                     Style="{DynamicResource ThemedTextBox}" AutomationProperties.AutomationId="Project_Search" />
 
             <ListBox Grid.Row="1" x:Name="ItemList" ItemsSource="{Binding Items}"
                      MouseDoubleClick="OnItemDoubleClick" SelectionMode="Extended"

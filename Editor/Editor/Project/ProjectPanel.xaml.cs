@@ -143,16 +143,17 @@ public partial class ProjectPanel : UserControl
         }
     }
 
-    // フォルダの上に落としたら、そのフォルダへ。何もない所は、今開いているフォルダへ（元の場所なら何も起きない）。
+    // フォルダの上に落としたら、そのフォルダへ。何もない所は、今開いているフォルダへ（元の場所なら何も起きない。検索中は何もしない）。
     private void OnListDrop(object sender, DragEventArgs e)
     {
         if (FindDataContext<AssetItemViewModel>(e.OriginalSource) is { IsFolder: true } item)
         {
             DropItems(e, item.RelativePath);
         }
-        else if (DataContext is ProjectViewModel { SelectedFolder: { } current })
+        else if (DataContext is ProjectViewModel project && e.Data.GetData(DragFormat) is AssetItemViewModel[] items)
         {
-            DropItems(e, current.RelativePath);
+            project.MoveToCurrentFolder(items);   // 検索中は何もしない
+            e.Handled = true;
         }
     }
 

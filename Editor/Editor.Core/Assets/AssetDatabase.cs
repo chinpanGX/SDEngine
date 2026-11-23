@@ -72,6 +72,23 @@ public sealed class AssetDatabase
         return Normalize(value);
     }
 
+    /// <summary>
+    /// アセットの <c>.meta</c> にあるサブアセットの表（名前、種類、<c>fileID</c>。FR-PRJ-06 のインポータが書く）。
+    /// <c>.meta</c> が無い、読めない、表が無いときは空（警告は <see cref="Refresh"/> が出すので、ここでは出さない）。
+    /// </summary>
+    public IReadOnlyList<MetaSubAsset> GetSubAssets(string path)
+    {
+        var metaPath = FullPath(path + MetaFile.MetaExtension);
+        try
+        {
+            return File.Exists(metaPath) ? MetaFile.Read(File.ReadAllText(metaPath)).SubAssets : [];
+        }
+        catch (Exception exception) when (exception is MetaFileException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>パスの書き方をそろえる（前後の空白を取り、<c>\</c> を <c>/</c> にする）。</summary>
     public static string Normalize(string path)
     {
