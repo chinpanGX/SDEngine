@@ -215,7 +215,7 @@
 | [FR-LGT-02 Realtime GI の状態パネル](実装計画/13_SurfaceCacheGI/FR-LGT-02.md) | 115 |
 | [FR-LGT-03 Active Override の表示](実装計画/13_SurfaceCacheGI/FR-LGT-03.md) | 107 |
 | [14 デモ v2](実装計画/14_デモv2.md) | 12 |
-| [FR-DEMO-02 デモ v2（GI の時刻追従）](実装計画/14_デモv2/FR-DEMO-02.md) | 50 |
+| [FR-DEMO-02 デモ v2（GI の時刻追従）](実装計画/14_デモv2/FR-DEMO-02.md) | 127 |
 | [15 仕上げ](実装計画/15_仕上げ.md) | 20 |
 | [FR-DBG-12 Rendering Debugger のゲーム画面上のオーバーレイ](実装計画/15_仕上げ/FR-DBG-12.md) | 47 |
 | [FR-GI-07-SER SER によるトレースの並べ替え](実装計画/15_仕上げ/FR-GI-07-SER.md) | 43 |
