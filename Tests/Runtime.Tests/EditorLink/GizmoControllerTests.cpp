@@ -658,7 +658,7 @@ TEST_CASE("the rotate gizmo rotates around the local ring axis by the angle betw
     CHECK(std::abs(DirectX::XMVectorGetX(about_z)) <= 1e-5);
     CHECK(std::abs(DirectX::XMVectorGetY(about_z)) <= 1e-5);
     const double actual_angle = 2.0 * std::asin(static_cast<double>(DirectX::XMVectorGetZ(about_z)));
-    CHECK(std::abs(actual_angle - angle) <= 0.02); // 1e-5 に届かない（止めた点。報告を参照）
+    CHECK(std::abs(actual_angle - angle) <= 0.02); // 回転は 0.02 rad 以内（D-EDT-34）
     CHECK(transform.local_position == SDEngine::Vector3{0, 0, 0});
     CHECK(transform.local_scale == SDEngine::Vector3{1, 1, 1});
 }

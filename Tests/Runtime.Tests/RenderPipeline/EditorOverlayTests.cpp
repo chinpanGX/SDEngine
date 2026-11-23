@@ -636,7 +636,7 @@ TEST_CASE("the volume gizmo draws a box outline, brighter and filled when select
 TEST_CASE("the selected volume fill is drawn once on the outward facing sides of a box and a sphere")
 {
     OverlayFixture fixture;
-    // 外から見る: 手前の面と奥の面が、どちらも塗られず、手前の面が 1 回だけ塗られる（不透明度 0.1 で 1 回は約 20、
+    // 外から見る: 奥の面は裏面なので塗られず、手前の面だけが 1 回塗られる（不透明度 0.1 で 1 回は約 20、
     // 2 回重なると約 38）。
     for (const auto shape : {RenderPipeline::VolumeShape::Box, RenderPipeline::VolumeShape::Sphere})
     {

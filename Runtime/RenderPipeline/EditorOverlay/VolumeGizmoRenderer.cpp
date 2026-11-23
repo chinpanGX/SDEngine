@@ -89,7 +89,8 @@ namespace SDEngine::RenderPipeline
             {
                 max_scale = std::max(max_scale, AxisScale(volume.local_to_world, axis));
             }
-            // ワールドの半径は 半径 * 最大拡大率 + extra（DistanceToVolume と同じ）。
+            // ワールドの半径は 半径 * 最大拡大率 + extra（最大の拡大率の軸で DistanceToVolume
+            // と一致する。拡大率が軸ごとに違うときは楕円体で近似する）。
             const float radius = std::abs(volume.radius) + (max_scale > 0.0f ? extra / max_scale : 0.0f);
             return {radius, radius, radius};
         }
