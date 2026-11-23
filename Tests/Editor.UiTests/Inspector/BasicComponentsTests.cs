@@ -8,6 +8,8 @@ namespace SDEngine.Editor.UiTests;
 public class BasicComponentsTests
 {
     private const string Scene = "Tests/Scenes/inspector_basic.scene";
+    // Point Light と Spot Light を持つシーン（Light の Type ごとの行の出し分け。FR-RND-03）
+    private const string LightsScene = "Tests/Scenes/inspector_lights.scene";
 
     [DesktopFact]
     public void Inspector_shows_transform_and_light_items_in_the_S03_order()
@@ -28,6 +30,33 @@ public class BasicComponentsTests
         Assert.True(inspector.Exists("Inspector.Light.color.R"));
         Assert.True(inspector.Exists("Inspector.Light.intensity"));
         Assert.True(inspector.Exists("Inspector.Light.shadowType"));
+        app.CloseNormally();
+    }
+
+    // Light の Range、Spot Angle、Inner Spot Angle は、Type が Point / Spot のときだけ出る（FR-RND-03。`visibleIf`）。
+    [DesktopFact]
+    public void Inspector_shows_the_range_row_for_a_point_light()
+    {
+        using var app = EditorApp.Launch(testScene: LightsScene, select: "Point Light");
+        var inspector = app.Inspector();
+
+        Assert.Equal(["Type", "Range", "Color", "Intensity", "Shadow Type"], inspector.RowLabels("Light"));
+        Assert.True(inspector.Exists("Inspector.Light.range"));
+        Assert.False(inspector.Exists("Inspector.Light.spotAngle"));
+        Assert.False(inspector.Exists("Inspector.Light.innerSpotAngle"));
+        app.CloseNormally();
+    }
+
+    [DesktopFact]
+    public void Inspector_shows_the_range_and_spot_angle_rows_for_a_spot_light()
+    {
+        using var app = EditorApp.Launch(testScene: LightsScene, select: "Spot Light");
+        var inspector = app.Inspector();
+
+        Assert.Equal(["Type", "Range", "Spot Angle", "Inner Spot Angle", "Color", "Intensity", "Shadow Type"], inspector.RowLabels("Light"));
+        Assert.True(inspector.Exists("Inspector.Light.range"));
+        Assert.True(inspector.Exists("Inspector.Light.spotAngle"));
+        Assert.True(inspector.Exists("Inspector.Light.innerSpotAngle"));
         app.CloseNormally();
     }
 
