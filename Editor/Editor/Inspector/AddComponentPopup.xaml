@@ -1,0 +1,71 @@
+<UserControl x:Class="SDEngine.Editor.Inspector.AddComponentPopup"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:AddComponentViewModel}"
+             AutomationProperties.AutomationId="AddComponentPopup">
+    <!-- Add Component のポップアップ（FR-INS-04、S-03）。検索欄、カテゴリの一覧、カテゴリの中の一覧。
+         検索中は、カテゴリをまたいだ 1 つの一覧。追加済みは灰色で選べない（「(added)」）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <Style x:Key="PopupRowButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,3" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Width="260" Background="{DynamicResource MenuBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"
+            BorderThickness="1" Padding="4" TextElement.Foreground="{DynamicResource TextColorBrush}">
+        <DockPanel>
+            <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Style="{DynamicResource ThemedTextBox}" Margin="0,0,0,4"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.AutomationId="AddComponent_Search" />
+
+            <!-- カテゴリの一覧 -->
+            <ItemsControl ItemsSource="{Binding Categories}" MaxHeight="320"
+                          Visibility="{Binding ShowsCategories, Converter={StaticResource BoolToVisibility}}"
+                          AutomationProperties.AutomationId="AddComponent_Categories">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource PopupRowButton}" Click="OnCategoryClick"
+                                AutomationProperties.AutomationId="{Binding Name, StringFormat=AddComponent_Category_{0}}">
+                            <Grid>
+                                <TextBlock Text="{Binding Name}" />
+                                <TextBlock Text="&gt;" HorizontalAlignment="Right" Foreground="{DynamicResource SubTextColorBrush}" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- カテゴリの中、または検索の結果 -->
+            <DockPanel Visibility="{Binding ShowsItems, Converter={StaticResource BoolToVisibility}}">
+                <Button DockPanel.Dock="Top" Style="{StaticResource PopupRowButton}" Click="OnBackClick"
+                        Content="{Binding BackLabel}"
+                        Visibility="{Binding ShowsBack, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.AutomationId="AddComponent_Back" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="320" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding VisibleItems}" AutomationProperties.AutomationId="AddComponent_Items">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource PopupRowButton}" IsEnabled="{Binding IsEnabled}" Click="OnItemClick"
+                                        AutomationProperties.AutomationId="{Binding TypeName, StringFormat=AddComponent_Item_{0}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding DisplayName}" />
+                                        <TextBlock Text=" (added)" Foreground="{DynamicResource SubTextColorBrush}"
+                                                   Visibility="{Binding IsAdded, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

@@ -3,8 +3,10 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Core/Assert.h"
+#include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/MessageRegistry.h"
@@ -47,6 +49,27 @@ namespace SDEngine::EditorLink
         std::string message;
     };
 
+    // 初期化の進捗（21_通信と同期 3.4 節の起動）。エディタは、これが来るたびに「進捗が止まった」の待ちを延ばす。
+    // stage は段階の名前（Device、Shaders、Assets など）。percent は 0〜100、分からないときは負の値。
+    struct InitProgress
+    {
+        static constexpr std::string_view TYPE_NAME = "InitProgress";
+
+        std::string stage;
+        int32_t percent = -1;
+    };
+
+    // 初期化が終わった。--null-render のときは adapter が空で、debug_layer は false になる。
+    struct RuntimeReady
+    {
+        static constexpr std::string_view TYPE_NAME = "RuntimeReady";
+
+        std::string adapter;
+        std::string dxr_tier;
+        bool debug_layer = false;
+        std::string agility_sdk;
+    };
+
     struct Heartbeat
     {
         static constexpr std::string_view TYPE_NAME = "Heartbeat";
@@ -72,6 +95,666 @@ namespace SDEngine::EditorLink
         static constexpr std::string_view TYPE_NAME = "Shutdown";
 
         std::string reason;
+    };
+
+    // ギズモのツールの状態（21_通信と同期 3.4 節、notes C §3 の制御のコマンド。最新が勝つので seq は付けない）。
+    // ランタイムの受け取り（ギズモの種類の切り替え）は FR-SV-05。それまでは、受けても何もしない。
+    enum class GizmoTool : int32_t
+    {
+        Hand,
+        Move,
+        Rotate,
+        Scale,
+    };
+
+    enum class GizmoPivot : int32_t
+    {
+        Pivot,
+        Center,
+    };
+
+    enum class GizmoSpace : int32_t
+    {
+        Global,
+        Local,
+    };
+
+    struct SetTool
+    {
+        static constexpr std::string_view TYPE_NAME = "SetTool";
+
+        GizmoTool tool = GizmoTool::Move;
+        GizmoPivot pivot = GizmoPivot::Pivot;
+        GizmoSpace space = GizmoSpace::Global;
+    };
+
+    // ---- ドキュメントの命令（21_通信と同期 3.4 節。epoch と seq は Envelope が持つ。通し番号と ack は FR-EDT-14）----
+    // エンティティは、エディタが発番した GUID（ハイフンなし小文字 32 桁の文字列）で指す（U-04）。
+    // 「親が無い（根）」は、空の文字列で書く。
+
+    struct CreateEntity
+    {
+        static constexpr std::string_view TYPE_NAME = "CreateEntity";
+
+        std::string guid;
+        std::string parent;
+        // 兄弟の中の位置（数より大きいときは末尾）。
+        int32_t index = 0;
+        // コンポーネントの型名から、そのコンポーネントの値（型情報の JSON のオブジェクト）へのオブジェクト。EntityInfo
+        // を含む。
+        nlohmann::json components = nlohmann::json::object();
+    };
+
+    // 子孫も消える。
+    struct DestroyEntity
+    {
+        static constexpr std::string_view TYPE_NAME = "DestroyEntity";
+
+        std::string guid;
+    };
+
+    struct Reparent
+    {
+        static constexpr std::string_view TYPE_NAME = "Reparent";
+
+        std::string guid;
+        std::string parent;
+        int32_t index = 0;
+    };
+
+    struct AddComponent
+    {
+        static constexpr std::string_view TYPE_NAME = "AddComponent";
+
+        std::string guid;
+        std::string component;
+        // 書いていないフィールドは、型情報の既定値。
+        nlohmann::json data = nlohmann::json::object();
+    };
+
+    struct RemoveComponent
+    {
+        static constexpr std::string_view TYPE_NAME = "RemoveComponent";
+
+        std::string guid;
+        std::string component;
+    };
+
+    struct SetFields
+    {
+        static constexpr std::string_view TYPE_NAME = "SetFields";
+
+        std::string guid;
+        std::string component;
+        // フィールド名、または経路（"a.b"、"a[2]"、配列の添字は ".2" でも書ける）から、値の JSON へのオブジェクト。
+        nlohmann::json fields = nlohmann::json::object();
+    };
+
+    // Batch の 1 つ分の命令。type は命令の型名（Batch は入れ子にできない）、body はその命令の本文。
+    struct BatchItem
+    {
+        std::string type;
+        nlohmann::json body = nlohmann::json::object();
+    };
+
+    // 上のどれかの並び。1 つの seq。並びの順に反映する。
+    struct Batch
+    {
+        static constexpr std::string_view TYPE_NAME = "Batch";
+
+        std::vector<BatchItem> commands;
+    };
+
+    // ---- 制御のコマンド（seq 無し。最新が勝つ）----
+
+    // 選択（Scene View のアウトライン用。FR-SV-02）。ドキュメントの命令ではなく、digest の対象外。
+    struct SetSelection
+    {
+        static constexpr std::string_view TYPE_NAME = "SetSelection";
+
+        std::vector<std::string> ids;
+        std::string primary;
+    };
+
+    // 再生の状態（21_通信と同期 3.4 節、notes C §3.4。最新が勝つので seq は付けない）。state は "stopped" / "playing" /
+    // "paused"。 step_frame は、state が "paused" のときだけ意味がある（真なら 1 フレームだけ進めて、Paused に戻る）。
+    struct SetPlayState
+    {
+        static constexpr std::string_view TYPE_NAME = "SetPlayState";
+
+        std::string state = "stopped";
+        bool step_frame = false;
+    };
+
+    // Time Scale（FR-TIME-03。制御のコマンドなので最新が勝ち、seq は付けない）。システムに渡す経過時間全体に掛ける。
+    // 0〜4 への丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。
+    struct SetTimeScale
+    {
+        static constexpr std::string_view TYPE_NAME = "SetTimeScale";
+
+        float time_scale = 1.0f;
+    };
+
+    // ---- イベント（ランタイムからエディタへ）----
+
+    // 再生の状態が変わった（SetPlayState を受けて反映した）。state は SetPlayState と同じ文字列。
+    struct PlayStateChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayStateChanged";
+
+        std::string state = "stopped";
+        int32_t frame_index = 0;
+    };
+
+    // level は "Trace"、"Debug"、"Info"、"Warning"、"Error" など。time は UTC のミリ秒（Unix 時刻）。
+    // シェーダのコンパイルエラーは category = "Shader" にして、asset に GUID を入れる（FR-EDT-12）。
+    struct LogEntryMessage
+    {
+        std::string level;
+        int64_t time = 0;
+        std::string category;
+        std::string message;
+        std::string file;
+        int32_t line = 0;
+        std::string asset;
+    };
+
+    struct LogBatch
+    {
+        static constexpr std::string_view TYPE_NAME = "LogBatch";
+
+        std::vector<LogEntryMessage> entries;
+    };
+
+    // gpu_ms は、測っていないとき負の値。
+    struct Stats
+    {
+        static constexpr std::string_view TYPE_NAME = "Stats";
+
+        float fps = 0.0f;
+        float cpu_ms = 0.0f;
+        float gpu_ms = -1.0f;
+        bool debug_layer_enabled = false;
+        int32_t debug_layer_error_count = 0;
+    };
+
+    // ギズモのドラッグ中のエンティティの、その時点のローカル Transform（絶対値。差分にしない）。
+    struct GizmoEntityState
+    {
+        std::string guid;
+        Vector3 local_position;
+        Quaternion local_rotation;
+        Vector3 local_scale{1.0f, 1.0f, 1.0f};
+    };
+
+    // session は、ランタイムが採番する整数（接続の中で一意）。
+    struct GizmoBegin
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoBegin";
+
+        int32_t session = 0;
+        GizmoTool tool = GizmoTool::Move;
+        GizmoSpace space = GizmoSpace::Global;
+        std::vector<GizmoEntityState> entities;
+    };
+
+    struct GizmoUpdate
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoUpdate";
+
+        int32_t session = 0;
+        std::vector<GizmoEntityState> entities;
+    };
+
+    struct GizmoEnd
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoEnd";
+
+        int32_t session = 0;
+        std::vector<GizmoEntityState> entities;
+    };
+
+    struct GizmoCancel
+    {
+        static constexpr std::string_view TYPE_NAME = "GizmoCancel";
+
+        int32_t session = 0;
+    };
+
+    // ---- 問い合わせ（エディタからランタイムへ）と応答 ----
+
+    enum class PickMode : int32_t
+    {
+        Entity,
+        Depth,
+    };
+
+    // x と y は、ビューの物理ピクセル。
+    struct PickAt
+    {
+        static constexpr std::string_view TYPE_NAME = "PickAt";
+
+        int32_t view_id = 0;
+        int32_t x = 0;
+        int32_t y = 0;
+        PickMode mode = PickMode::Entity;
+    };
+
+    // 当たらなかったときは hit = false で、guid は空。
+    struct PickAtResult
+    {
+        static constexpr std::string_view TYPE_NAME = "PickAtResult";
+
+        bool hit = false;
+        std::string guid;
+        Vector3 position;
+        Vector3 normal;
+    };
+
+    // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。
+    // guid が空ならエンティティ数（entityCount）、そうでなければ、そのエンティティの全コンポーネントを components
+    // に入れる。
+    struct DumpWorld
+    {
+        static constexpr std::string_view TYPE_NAME = "DumpWorld";
+
+        std::string guid;
+    };
+
+    // found は、guid を指定したときにそのエンティティがあったか（空のときは true）。
+    struct DumpWorldResult
+    {
+        static constexpr std::string_view TYPE_NAME = "DumpWorldResult";
+
+        bool found = false;
+        int32_t entity_count = 0;
+        // コンポーネントの型名から値へのオブジェクト。guid が空のときは空。
+        nlohmann::json components = nlohmann::json::object();
+    };
+
+    // 次のフレームを PNG に書く（FR-EDT-09。D-EDT-16）。ランタイムが描いた絵を取り出す、テスト用の問い合わせ。
+    // view_id は描くビュー（Scene View の接続まで、ランタイムの窓 1 つだけなので 0）。path は書く PNG の絶対パス。
+    // editor_overlay が false なら、ギズモ、グリッド、Stats などエディタ用の表示を消して書く（今のランタイムは、
+    // エディタ用の表示をまだ描かないので、どちらの値でも同じ絵になる）。応答は CaptureFrameResult。
+    struct CaptureFrame
+    {
+        static constexpr std::string_view TYPE_NAME = "CaptureFrame";
+
+        int32_t view_id = 0;
+        std::string path;
+        bool editor_overlay = false;
+    };
+
+    // written が false のときは、error に理由（日本語）。width と height は、書いた絵の大きさ（物理ピクセル）。
+    struct CaptureFrameResult
+    {
+        static constexpr std::string_view TYPE_NAME = "CaptureFrameResult";
+
+        bool written = false;
+        int32_t width = 0;
+        int32_t height = 0;
+        std::string error;
+    };
+
+    // ---- Rendering Debugger（FR-DBG-01。21_通信と同期 3.4 節、29_RenderingDebugger 3.5 節）----
+    // パネルの定義と値は、実行時に形が決まるので JSON のまま運ぶ（仮 ID D-ENG-70）。
+
+    // 全パネルの定義を取る。応答は DebugGetPanelsResult。
+    struct DebugGetPanels
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugGetPanels";
+    };
+
+    // definitions は、パネルの定義の配列（Core の WriteDebugPanelDefinitions の形）。revision は定義の版。
+    struct DebugGetPanelsResult
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugGetPanelsResult";
+
+        int32_t revision = 0;
+        nlohmann::json definitions = nlohmann::json::array();
+    };
+
+    // 定義が変わった。エディタは DebugGetPanels で取り直す。
+    struct DebugPanelsChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugPanelsChanged";
+
+        int32_t revision = 0;
+    };
+
+    // 購読したパネルの今の値。values は、パネルの名前から「ウィジェットの名前から値へのオブジェクト」へのオブジェクト。
+    struct DebugValues
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugValues";
+
+        int32_t revision = 0;
+        nlohmann::json values = nlohmann::json::object();
+    };
+
+    // 見えているパネルの名前の並びと、更新の Hz。並びが空なら止まる。hz が 0 以下なら既定（5 Hz）。10 Hz まで。
+    struct DebugSubscribe
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugSubscribe";
+
+        std::vector<std::string> panels;
+        int32_t hz = 0;
+    };
+
+    // ウィジェットの値を変える。revision が今の定義の版と違えば、ランタイムは StaleRevision を返す。
+    struct DebugSetWidget
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugSetWidget";
+
+        std::string panel;
+        std::string widget;
+        int32_t revision = 0;
+        nlohmann::json value;
+    };
+
+    // ボタンを押す。revision の扱いは DebugSetWidget と同じ。
+    struct DebugInvoke
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugInvoke";
+
+        std::string panel;
+        std::string widget;
+        int32_t revision = 0;
+    };
+
+    // DebugSetWidget か DebugInvoke の revision が古かった。revision は今の版。エディタは定義を取り直す。
+    struct StaleRevision
+    {
+        static constexpr std::string_view TYPE_NAME = "StaleRevision";
+
+        int32_t revision = 0;
+    };
+
+    // Render Graph のグラフの情報（FR-RG-06）。本文は RenderGraph の ToJson と同じ passes、resources、accesses の
+    // 3 つの配列。グラフの構成が変わったときと、SetRenderGraphLive で Paused にしたときに送る（Q-DBG-02）。
+    struct RenderGraphSnapshot
+    {
+        static constexpr std::string_view TYPE_NAME = "RenderGraphSnapshot";
+
+        nlohmann::json passes = nlohmann::json::array();
+        nlohmann::json resources = nlohmann::json::array();
+        nlohmann::json accesses = nlohmann::json::array();
+    };
+
+    // Render Graph Viewer の Live / Paused。live が false の間は、構成が変わっても送らない。false にしたとき
+    // と、true に戻したときに、そのときのグラフの情報を 1 回送る。
+    struct SetRenderGraphLive
+    {
+        static constexpr std::string_view TYPE_NAME = "SetRenderGraphLive";
+
+        bool live = true;
+    };
+
+    // ---- Scene View の埋め込み（FR-SV-01。21_通信と同期 3.4 節）----
+    // 大きさは、すべて物理ピクセル。view_id は、Scene View が 0（ほかのビューは、足す要件が決める）。
+
+    inline constexpr int32_t SCENE_VIEW_ID = 0;
+
+    // エディタの入れ物の子ウィンドウとして、ランタイムの描画先を作る。parent_hwnd は HWND の値（D-EDT-04 の注記）。
+    // 0 は単独のウィンドウ（--no-embed）なので、エディタは送らない。
+    struct ViewAttach
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewAttach";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        int64_t parent_hwnd = 0;
+        int32_t width = 0;
+        int32_t height = 0;
+        int32_t dpi = 96;
+    };
+
+    // 最新の大きさだけを、フレームの先頭で使う（Q-VP-03）。
+    struct ViewResize
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewResize";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        int32_t width = 0;
+        int32_t height = 0;
+        int32_t dpi = 96;
+    };
+
+    struct ViewDetach
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewDetach";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    struct ViewReady
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewReady";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        int32_t width = 0;
+        int32_t height = 0;
+    };
+
+    // 親が先に消えた、または Present が失敗した。reason は "ParentLost" か "PresentFailed"。
+    struct ViewLost
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewLost";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::string reason;
+    };
+
+    // 子ウィンドウがクリックかキーを受けた（focused が true）か、フォーカスを失った。
+    struct ViewFocus
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewFocus";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        bool focused = false;
+    };
+
+    // 子ウィンドウが受けたショートカット。chord は "Ctrl+Z" の形（FR-SV-01 は Ctrl+Z だけ。FR-EDT-07 が広げる）。
+    struct Shortcut
+    {
+        static constexpr std::string_view TYPE_NAME = "Shortcut";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::string chord;
+    };
+
+    // Project からドロップされたアセット。guid は 32 桁の小文字（ハイフンなし）、x と y は子ウィンドウの画素の座標。
+    struct DropOnView
+    {
+        static constexpr std::string_view TYPE_NAME = "DropOnView";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::string guid;
+        int32_t x = 0;
+        int32_t y = 0;
+    };
+
+    struct QueryView
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryView";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // スワップチェーンの物理ピクセルの大きさ（D-EDT-16）。つながっていないときは attached が false で、大きさは 0。
+    struct QueryViewResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryViewResult";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        bool attached = false;
+        int32_t width = 0;
+        int32_t height = 0;
+    };
+
+    // ---- 全体送り直しと同期の確認（FR-EDT-14。21_通信と同期 3.4 節、notes C §3.3、§3.6、§7）----
+    // epoch は、全体送り直しのたびに 1 つ増える。SyncBegin の epoch が新しい世代を始める。
+    // この 4 つ（SyncBegin、SyncDoc、SyncChunk、SyncEnd）は Envelope の seq を持たない。
+
+    // 全体送り直しのきっかけ（notes C §7.1）。
+    enum class SyncReason : int32_t
+    {
+        Connect,
+        DigestMismatch,
+        Rejected,
+        SeqGap,
+        AckStall,
+        PlayStop,
+        SceneOpen,
+        SchemaReload,
+        Manual,
+        DocumentReload,
+    };
+
+    struct SyncBegin
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncBegin";
+
+        int32_t epoch = 0;
+        SyncReason reason = SyncReason::Connect;
+        // 送るエンティティの数。SyncEnd と同じ値で、ステージングの前に大きさを知らせる。
+        int32_t entity_count = 0;
+    };
+
+    // 参照されているドキュメント（VolumeProfile、Material）を、ファイルと同じ YAML の文字列で運ぶ。
+    // エンティティより先に送る。kind は "VolumeProfile" など。
+    struct SyncDoc
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncDoc";
+
+        int32_t epoch = 0;
+        std::string guid;
+        std::string kind;
+        std::string yaml;
+    };
+
+    // シーンのファイルと同じ YAML の文字列（D-ENG-59 (E)）を、ドキュメントの切れ目で分けた一片。index の順に
+    // つなぐと、シーンの YAML の全体になる（親が子より先）。暫定値（案）256 KiB 程度で分ける。
+    struct SyncChunk
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncChunk";
+
+        int32_t epoch = 0;
+        int32_t index = 0;
+        std::string yaml;
+    };
+
+    // digest は、uint64 のビット列を int64 にしたもの（仮 ID D-ENG-70）。
+    struct SyncEnd
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncEnd";
+
+        int32_t epoch = 0;
+        int32_t entity_count = 0;
+        int64_t digest = 0;
+    };
+
+    struct SyncApplied
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncApplied";
+
+        int32_t epoch = 0;
+    };
+
+    enum class SyncFailCode : int32_t
+    {
+        CountMismatch,
+        DigestMismatch,
+        BadEntity,
+        BadDoc,
+    };
+
+    struct SyncFailed
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncFailed";
+
+        int32_t epoch = 0;
+        SyncFailCode code = SyncFailCode::BadEntity;
+        std::string detail;
+    };
+
+    // 反映できなかった命令のコード（21_通信と同期 3.4 節の ack の rejected）。Scene::SceneError と同じ名前。
+    enum class RejectCode : int32_t
+    {
+        UnknownEntity,
+        UnknownComponent,
+        UnknownField,
+        BadValue,
+        DuplicateGuid,
+        HierarchyCycle,
+        UnknownType,
+        EpochStale,
+        Internal,
+    };
+
+    struct RejectedCommand
+    {
+        int32_t seq = 0;
+        RejectCode code = RejectCode::Internal;
+    };
+
+    // 反映したフレームごとに最大 1 回。applied は反映した最後の seq（受信しただけでは返さない）。
+    struct Ack
+    {
+        static constexpr std::string_view TYPE_NAME = "Ack";
+
+        int32_t epoch = 0;
+        int32_t applied = 0;
+        std::vector<RejectedCommand> rejected;
+        int32_t frame_index = 0;
+    };
+
+    // ランタイムが監視しているソースのアセット（テクスチャなど）を読み直し、GPU のリソースを差し替え終えたとき
+    // （FR-PRJ-03、D-EDT-23）。guid は 32 桁の小文字の 16 進数、kind は "Texture" などのアセットの種類。
+    struct AssetReloaded
+    {
+        static constexpr std::string_view TYPE_NAME = "AssetReloaded";
+
+        std::string guid;
+        std::string kind;
+    };
+
+    enum class ResyncReason : int32_t
+    {
+        SeqGap,
+        Rejected,
+        EpochStale,
+        InternalError,
+    };
+
+    struct NeedResync
+    {
+        static constexpr std::string_view TYPE_NAME = "NeedResync";
+
+        int32_t epoch = 0;
+        ResyncReason reason = ResyncReason::SeqGap;
+    };
+
+    // seq の位置（その seq まで反映した時点）の digest を確かめる。ドキュメントの命令の並びの中に置く。
+    // seq は本文の値で、Envelope の seq は持たない。
+    struct DigestCheck
+    {
+        static constexpr std::string_view TYPE_NAME = "DigestCheck";
+
+        int32_t epoch = 0;
+        int32_t seq = 0;
+        int32_t entity_count = 0;
+        int64_t digest = 0;
+    };
+
+    // match が偽のとき、entity_count と digest はランタイム側の値。
+    struct DigestResult
+    {
+        static constexpr std::string_view TYPE_NAME = "DigestResult";
+
+        int32_t epoch = 0;
+        int32_t seq = 0;
+        bool match = true;
+        int32_t entity_count = 0;
+        int64_t digest = 0;
     };
 
     template <typename T>

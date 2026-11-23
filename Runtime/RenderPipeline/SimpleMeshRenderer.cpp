@@ -135,16 +135,55 @@ namespace SDEngine::RenderPipeline
     void SimpleMeshRenderer::Render(const GpuModel& model, const Camera& camera, const SimpleLighting& lighting,
                                     Rhi::Texture& target, Rhi::Texture& depth)
     {
+        RenderScene& scene = this->single_model_scene;
+        scene.Clear();
+        for (const GpuDraw& draw : model.draws)
+        {
+            scene.meshes.push_back({.world = draw.world, .model = 0, .mesh = draw.mesh});
+        }
+        scene.camera = RenderCamera{.camera = camera};
+        scene.lights.push_back({.type = RenderLightType::Directional,
+                                .to_light = lighting.to_light,
+                                .color = lighting.light_color,
+                                .intensity = 1.0f});
+        scene.ambient = lighting.ambient;
+        this->Render(scene, std::span<const GpuModel>(&model, 1), target, depth);
+    }
+
+    void SimpleMeshRenderer::Render(const RenderScene& scene, std::span<const GpuModel> models, Rhi::Texture& target,
+                                    Rhi::Texture& depth)
+    {
         Check(target.GetWidth() == depth.GetWidth() && target.GetHeight() == depth.GetHeight(),
               "描画先と深度の大きさが違う");
 
+        Rhi::CommandList& commands = this->frames.GetCommandList();
+        commands.ClearDepthStencil(depth);
+        if (!scene.camera)
+        {
+            return;
+        }
+
+        // 最初の Directional の光だけを使う（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。光が無いときは、光なし。
+        Float3 to_light = {0, 1, 0};
+        Float3 light_color = {0, 0, 0};
+        for (const RenderLight& light : scene.lights)
+        {
+            if (light.type == RenderLightType::Directional)
+            {
+                to_light = light.to_light;
+                light_color = {light.color.x * light.intensity, light.color.y * light.intensity,
+                               light.color.z * light.intensity};
+                break;
+            }
+        }
+
         const float aspect = static_cast<float>(target.GetWidth()) / static_cast<float>(target.GetHeight());
         FrameConstants frame_data = {};
-        frame_data.view_projection = camera.GetViewProjectionMatrix(aspect);
-        frame_data.to_light = lighting.to_light;
+        frame_data.view_projection = scene.camera->camera.GetViewProjectionMatrix(aspect);
+        frame_data.to_light = to_light;
         frame_data.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
-        frame_data.light_color = lighting.light_color;
-        frame_data.ambient = lighting.ambient;
+        frame_data.light_color = light_color;
+        frame_data.ambient = scene.ambient;
         // リングの範囲は、GPU がこのフレームを終えるまで再利用されない。足りなければ、リングが古いフレームを待つ。
         const auto allocation = this->frames.GetUploadRing().Allocate(sizeof(FrameConstants));
         Check(allocation.has_value(), "フレームの定数をリングから取れない");
@@ -152,17 +191,41 @@ namespace SDEngine::RenderPipeline
         Check(allocation->offset <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
         const uint32_t frame_ring_offset = static_cast<uint32_t>(allocation->offset);
 
-        Rhi::CommandList& commands = this->frames.GetCommandList();
-        commands.ClearDepthStencil(depth);
         commands.SetDescriptorHeaps(this->heap);
         commands.SetViewportAndScissor(target.GetWidth(), target.GetHeight());
 
         const Rhi::GraphicsPipelineState* current = nullptr;
-        for (const GpuDraw& draw : model.draws)
+        for (const RenderMeshItem& item : scene.meshes)
         {
-            for (const GpuPrimitive& primitive : model.meshes[draw.mesh].primitives)
+            Check(item.model < models.size(), "描画項目のモデルの番号が表の外");
+            const GpuModel& model = models[item.model];
+            // まだ GPU に載せていないモデル（meshes が空）の項目は描かない。
+            if (item.mesh >= model.meshes.size())
             {
-                const GpuMaterial& material = model.materials[primitive.material];
+                continue;
+            }
+            uint32_t primitive_index = 0;
+            for (const GpuPrimitive& primitive : model.meshes[item.mesh].primitives)
+            {
+                // マテリアルは、描画項目の指定があればそれ、無ければプリミティブが持つもの。
+                const GpuModel* material_model = &model;
+                const GpuMaterial* material_pointer = &model.materials[primitive.material];
+                if (primitive_index < item.material_count)
+                {
+                    const RenderMaterialRef& reference = scene.materials[item.material_first + primitive_index];
+                    // 指したモデルをまだ載せていないときは、プリミティブが持つマテリアルのまま。
+                    if (reference.model != NO_MODEL)
+                    {
+                        Check(reference.model < models.size(), "描画項目のマテリアルのモデルの番号が表の外");
+                        if (reference.material < models[reference.model].materials.size())
+                        {
+                            material_model = &models[reference.model];
+                            material_pointer = &material_model->materials[reference.material];
+                        }
+                    }
+                }
+                ++primitive_index;
+                const GpuMaterial& material = *material_pointer;
                 const Rhi::GraphicsPipelineState* wanted =
                     material.double_sided ? this->double_sided_pipeline.get() : this->pipeline.get();
                 if (wanted != current)
@@ -170,7 +233,7 @@ namespace SDEngine::RenderPipeline
                     commands.SetPipeline(*this->root, *wanted, target, depth);
                     current = wanted;
                 }
-                const auto& m = draw.world.m;
+                const auto& m = item.world.m;
                 const DrawConstants constants = {
                     .world_column0 = {m[0][0], m[1][0], m[2][0], m[3][0]},
                     .world_column1 = {m[0][1], m[1][1], m[2][1], m[3][1]},
@@ -178,7 +241,7 @@ namespace SDEngine::RenderPipeline
                     .base_color_factor = material.base_color_factor,
                     .vertex_buffer_index = primitive.vertices->GetSrvIndex(),
                     .index_buffer_index = primitive.indices->GetSrvIndex(),
-                    .texture_index = model.textures[material.texture].GetSrvIndex(),
+                    .texture_index = material_model->textures[material.texture].GetSrvIndex(),
                     .frame_ring_index = this->ring_srv_index,
                     .frame_ring_offset = frame_ring_offset,
                     .padding = {},

@@ -1,0 +1,102 @@
+{
+  "kind": "cmd",
+  "type": "Batch",
+  "epoch": 1,
+  "seq": 8,
+  "body": {
+    "commands": [
+      {
+        "type": "CreateEntity",
+        "body": {
+          "guid": "000000000000000000000000000000a1",
+          "parent": "",
+          "index": 0,
+          "components": {
+            "EntityInfo": {
+              "name": "Root",
+              "isActive": true,
+              "tagString": "Untagged",
+              "layer": 0,
+              "staticEditorFlags": false
+            },
+            "Transform": {
+              "localPosition": [
+                0,
+                0,
+                0
+              ],
+              "localRotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "localScale": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "CreateEntity",
+        "body": {
+          "guid": "000000000000000000000000000000b2",
+          "parent": "",
+          "index": 1,
+          "components": {
+            "EntityInfo": {
+              "name": "Child",
+              "isActive": true,
+              "tagString": "Untagged",
+              "layer": 0,
+              "staticEditorFlags": false
+            },
+            "Transform": {
+              "localPosition": [
+                4,
+                5,
+                6
+              ],
+              "localRotation": [
+                0,
+                0,
+                0,
+                1
+              ],
+              "localScale": [
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "Reparent",
+        "body": {
+          "guid": "000000000000000000000000000000b2",
+          "parent": "000000000000000000000000000000a1",
+          "index": 0
+        }
+      },
+      {
+        "type": "SetFields",
+        "body": {
+          "guid": "000000000000000000000000000000b2",
+          "component": "Transform",
+          "fields": {
+            "localPosition": [
+              4,
+              5,
+              6
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -3,6 +3,8 @@
 #include <charconv>
 #include <format>
 
+#include "EditorLink/FaultInjector.h"
+
 namespace SDEngine
 {
     namespace
@@ -15,6 +17,26 @@ namespace SDEngine
             }
             ++index;
             return arguments[index];
+        }
+
+        bool ParseNumber(std::string_view text, uint32_t& number)
+        {
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
+            return error == std::errc() && end == text.data() + text.size();
+        }
+
+        // 幅も高さも 1 以上にする（0 の描画先は作れないため）。
+        std::optional<Resolution> ParseResolution(std::string_view text)
+        {
+            const auto separator = text.find('x');
+            Resolution resolution;
+            if (separator == std::string_view::npos || !ParseNumber(text.substr(0, separator), resolution.width) ||
+                !ParseNumber(text.substr(separator + 1), resolution.height) || resolution.width == 0 ||
+                resolution.height == 0)
+            {
+                return std::nullopt;
+            }
+            return resolution;
         }
     }
 
@@ -32,9 +54,24 @@ namespace SDEngine
             {
                 options.gpu_validation = true;
             }
+            else if (argument == "--null-render")
+            {
+                options.null_render = true;
+            }
+            else if (argument == "--no-embed")
+            {
+                options.no_embed = true;
+            }
+            else if (argument == "--no-exit-on-disconnect")
+            {
+                options.no_exit_on_disconnect = true;
+            }
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
-                     argument == "--compare" || argument == "--shader-dir" || argument == "--data-dir" ||
-                     argument == "--gltf" || argument == "--emit-protocol" || argument == "--editor")
+                     argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
+                     argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
+                     argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
+                     argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
+                     argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -54,6 +91,10 @@ namespace SDEngine
                 {
                     options.scene = std::string(*value);
                 }
+                else if (argument == "--scene-file")
+                {
+                    options.scene_file = std::filesystem::path(*value);
+                }
                 else if (argument == "--shader-dir")
                 {
                     options.shader_dir = std::filesystem::path(*value);
@@ -61,6 +102,34 @@ namespace SDEngine
                 else if (argument == "--data-dir")
                 {
                     options.data_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--project-dir")
+                {
+                    options.project_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--fault")
+                {
+                    constexpr std::string_view CORRUPT_PREFIX = "corrupt=";
+                    if (!value->starts_with(CORRUPT_PREFIX) ||
+                        !EditorLink::FaultInjector::ParseCorrupt(value->substr(CORRUPT_PREFIX.size())))
+                    {
+                        return std::unexpected(
+                            std::format("--fault の値が corrupt=<guid>:<field> の形でない: {}", *value));
+                    }
+                    options.fault_corrupt = std::string(value->substr(CORRUPT_PREFIX.size()));
+                }
+                else if (argument == "--pass-timings")
+                {
+                    options.pass_timings_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--resolution")
+                {
+                    const auto resolution = ParseResolution(*value);
+                    if (!resolution)
+                    {
+                        return std::unexpected(std::format("--resolution の値が <幅>x<高さ> の形でない: {}", *value));
+                    }
+                    options.resolution = *resolution;
                 }
                 else if (argument == "--gltf")
                 {
@@ -77,6 +146,35 @@ namespace SDEngine
                 else if (argument == "--emit-protocol")
                 {
                     options.emit_protocol_directory = std::string(*value);
+                }
+                else if (argument == "--session")
+                {
+                    if (value->empty())
+                    {
+                        return std::unexpected("--session の値が空");
+                    }
+                    options.session = std::string(*value);
+                }
+                else if (argument == "--editor-pid" || argument == "--connect-retry" || argument == "--init-delay-ms")
+                {
+                    uint32_t number = 0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), number);
+                    if (error != std::errc() || end != value->data() + value->size())
+                    {
+                        return std::unexpected(std::format("{} の値が数でない: {}", argument, *value));
+                    }
+                    if (argument == "--editor-pid")
+                    {
+                        options.editor_pid = number;
+                    }
+                    else if (argument == "--connect-retry")
+                    {
+                        options.connect_retry_seconds = number;
+                    }
+                    else
+                    {
+                        options.init_delay_ms = number;
+                    }
                 }
                 else
                 {
@@ -97,9 +195,21 @@ namespace SDEngine
         {
             return std::unexpected("--capture と --compare は --scene と一緒に使う");
         }
+        if ((options.pass_timings_path || options.resolution) && !options.scene)
+        {
+            return std::unexpected("--pass-timings と --resolution は --scene と一緒に使う");
+        }
+        if (options.scene_file && !options.scene)
+        {
+            return std::unexpected("--scene-file は --scene と一緒に使う");
+        }
         if (options.capture_path && options.compare_path)
         {
             return std::unexpected("--capture と --compare は一緒に使えない");
+        }
+        if (options.null_render && !options.editor_endpoint)
+        {
+            return std::unexpected("--null-render は --editor と一緒に使う");
         }
         if (options.gltf_path && options.scene)
         {

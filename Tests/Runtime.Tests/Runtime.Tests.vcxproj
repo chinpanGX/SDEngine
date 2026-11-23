@@ -49,7 +49,7 @@
   <ItemDefinitionGroup>
     <Link>
       <!-- 自己登録の .obj をリンカが捨てないようにする（FR-ECS-05。D-PH-15） -->
-      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:EditorLink.lib %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/WHOLEARCHIVE:Scene.lib /WHOLEARCHIVE:RenderPipeline.lib /WHOLEARCHIVE:EditorLink.lib /WHOLEARCHIVE:RenderGraph.lib %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -69,12 +69,22 @@
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
     <ClCompile Include="Asset\ImageFileTests.cpp" />
     <ClCompile Include="Asset\ImageManifestConsistencyTests.cpp" />
+    <ClCompile Include="Core\AutoRegistryTests.cpp" />
+    <ClCompile Include="Core\DummyAutoRegistration.cpp" />
+    <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
+    <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
+    <ClCompile Include="Asset\BuiltinAssetsTests.cpp" />
+    <ClCompile Include="Asset\BuiltinPrimitivesTests.cpp" />
     <ClCompile Include="Asset\MeshCompareTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
+    <ClCompile Include="Asset\TextureReloaderTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
+    <ClCompile Include="RenderGraph\AliasingSavingsTests.cpp" />
+    <ClCompile Include="RenderGraph\MemoryPanelTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\GpuMemoryStatsTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
@@ -82,12 +92,16 @@
     <ClCompile Include="RenderGraph\ExecutionOrderTests.cpp" />
     <ClCompile Include="RenderGraph\PassMarkerAndTimestampTests.cpp" />
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
+    <ClCompile Include="RenderGraph\PassTimingTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
+    <ClCompile Include="RenderGraph\RenderGraphPanelTests.cpp" />
+    <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
     <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
@@ -96,6 +110,7 @@
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
+    <ClCompile Include="Core\FrameStatsTests.cpp" />
     <ClCompile Include="Core\MathTests.cpp" />
     <ClCompile Include="Core\TaskTests.cpp" />
     <ClCompile Include="Core\ThreadPoolTests.cpp" />
@@ -103,31 +118,97 @@
     <ClCompile Include="Core\WhenAllTests.cpp" />
     <ClCompile Include="Core\GuidTests.cpp" />
     <ClCompile Include="Core\Hash64Tests.cpp" />
+    <ClCompile Include="Core\DigestBytesTests.cpp" />
+    <ClCompile Include="Scene\WorldSwapTests.cpp" />
+    <ClCompile Include="Scene\SceneDigestTests.cpp" />
+    <ClCompile Include="Scene\FullVersusIncrementalTests.cpp" />
+    <ClCompile Include="Asset\AssetCacheTests.cpp" />
+    <ClCompile Include="EditorLink\SyncReceiverTests.cpp" />
+    <ClCompile Include="EditorLink\FaultInjectorTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
+    <ClCompile Include="Core\LogSinkTests.cpp" />
+    <ClCompile Include="EditorLink\ChildWindowSurfaceTests.cpp" />
+    <ClCompile Include="EditorLink\LogForwarderTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
+    <ClCompile Include="Asset\SceneFileTests.cpp" />
+    <ClCompile Include="Asset\MetaFileTests.cpp" />
+    <ClCompile Include="Asset\AssetRegistryTests.cpp" />
+    <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
+    <ClCompile Include="Core\FieldJsonCollectionTests.cpp" />
+    <ClCompile Include="Core\ListFieldTests.cpp" />
     <ClCompile Include="Core\FieldNameTests.cpp" />
     <ClCompile Include="Core\SchemaWriterTests.cpp" />
     <ClCompile Include="Core\TypeRegistryTests.cpp" />
+    <ClCompile Include="EditorLink\DebugPanelServiceTests.cpp" />
+    <ClCompile Include="EditorLink\EditorLifetimeTests.cpp" />
     <ClCompile Include="EditorLink\EditorSessionTests.cpp" />
     <ClCompile Include="EditorLink\EnvelopeTests.cpp" />
     <ClCompile Include="EditorLink\FrameCodecTests.cpp" />
     <ClCompile Include="EditorLink\HelloTests.cpp" />
     <ClCompile Include="EditorLink\MessageRoundTripTests.cpp" />
+    <ClCompile Include="EditorLink\PlayStateMessageTests.cpp" />
+    <ClCompile Include="EditorLink\FrameCaptureServiceTests.cpp" />
     <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
+    <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
+    <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
+    <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
+    <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
+    <ClCompile Include="EditorLink\ViewDropTargetTests.cpp" />
+    <ClCompile Include="EditorLink\ViewHostTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
+    <ClCompile Include="Runtime\CommandLineTests.cpp" />
+    <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
+    <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
+    <ClCompile Include="Scene\HierarchyTests.cpp" />
+    <ClCompile Include="Scene\TransformSystemTests.cpp" />
+    <ClCompile Include="Scene\SystemScheduleTests.cpp" />
+    <ClCompile Include="Scene\SystemRunnerTests.cpp" />
+    <ClCompile Include="Scene\PlayControllerTests.cpp" />
+    <ClCompile Include="Scene\PlayStopTests.cpp" />
+    <ClCompile Include="Scene\StepFrameTests.cpp" />
+    <ClCompile Include="Scene\GameClockTests.cpp" />
+    <ClCompile Include="Scene\DeterministicStepTests.cpp" />
+    <ClCompile Include="Scene\DummySystems.cpp" />
+    <ClCompile Include="Scene\SelfRegistrationTests.cpp" />
     <ClCompile Include="Scene\TestComponents.cpp" />
     <ClCompile Include="Scene\SceneComponentTests.cpp" />
     <ClCompile Include="Scene\SceneEntityTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\SwapChainResizeTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\PipelineCacheTests.cpp" />
     <ClCompile Include="RenderPipeline\ShaderHotReloadTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeTestComponents.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeParameterTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeBlendTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeDebugPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\DisplayStatsPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
+    <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
+    <ClCompile Include="Scene\VolumeComponentTests.cpp" />
+    <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
+    <ClCompile Include="Runtime\RenderExtractTests.cpp" />
+    <ClCompile Include="Runtime\TestSponzaSceneTests.cpp" />
+    <!-- Runtime.exe のモデルの表と、描画データの取り出し（FR-ECS-04）。CommandLine.cpp と同じく、同じソースをコンパイルする -->
+    <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <!-- Runtime.exe の Volume の入力の組み立て。CommandLine.cpp と同じく、同じソースをコンパイルする -->
+    <ClCompile Include="..\..\Runtime\Runtime\VolumeInputBuilder.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="RenderHardwareInterface\HeadlessClearTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\RingAllocatorTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\FrameResourcesTests.cpp" />
@@ -137,6 +218,7 @@
   <ItemGroup>
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Core\AutoRegistryTestEntry.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
     <ClInclude Include="Common\TestData.h" />
@@ -147,6 +229,7 @@
     <ClInclude Include="Common\TestFiles.h" />
     <ClInclude Include="Common\TestGuid.h" />
     <ClInclude Include="Scene\TestComponents.h" />
+    <ClInclude Include="Scene\SystemTestHelpers.h" />
     <ClInclude Include="Common\Tolerances.h" />
   </ItemGroup>
   <ItemGroup>

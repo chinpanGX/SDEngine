@@ -1,0 +1,47 @@
+#pragma once
+
+#include "RenderPipeline/RenderScene.h"
+#include "Runtime/ModelLibrary.h"
+#include "Runtime/VolumeInputBuilder.h"
+#include "Scene/System.h"
+
+namespace SDEngine
+{
+    // RenderExtractSystem の入力と出力（Runtime.exe の中で 1 つ）。システムは自己登録で作られ、コンストラクタに引数を
+    // 渡せないため、呼び出し側（main、テスト）はここに入力を置き、出力の scene を読む。
+    // 触るのは、システムを動かすスレッド（メインスレッド）だけ。
+    struct RenderExtractContext
+    {
+        // 出力。RenderExtractSystem が毎フレーム作り直す。ambient だけは呼び出し側が置く（環境光の設定が
+        // ECS に入るまでの仮のもの）。
+        RenderPipeline::RenderScene scene;
+        // 入力。メッシュとマテリアルの参照（GUID と fileID）を引く。null のときは、メッシュは描かない。
+        ModelLibrary* models = nullptr;
+        // 入力。Volume の profile の値（Profile の GUID）から Profile を引く。空のときは、Profile 無しの Volume
+        // になる。
+        VolumeProfileResolver volume_profiles;
+    };
+
+    [[nodiscard]] RenderExtractContext& GetRenderExtractContext();
+
+    // ECS から RenderScene を作る（FR-ECS-04）。Presentation の段階で、停止中の編集も画面に出すので「常に」動く
+    // （D-ECS-06、D-ECS-09）。
+    //
+    // 取り出すもの:
+    //  - メッシュ: MeshFilter と MeshRenderer（有効）を持つ、アクティブなエンティティ。ワールド行列は LocalToWorld。
+    //    メッシュとマテリアルの参照は ModelLibrary で引く。メッシュが引けないエンティティは描かない（警告は
+    //    ModelLibrary が最初の 1 回だけ書く）。マテリアルが引けない（無参照を含む）プリミティブは、メッシュが持つ
+    //    マテリアルを使う。
+    //  - カメラ: 有効でアクティブな最初の Camera（Perspective として扱う。Orthographic は FR-RND 以降）。
+    //  - 光: 有効でアクティブな Light。
+    //  - Volume: VolumeInputBuilder の出力（Layer、有効、ワールド行列を含む）。
+    // コンテナは使い回し、定常状態ではヒープを確保しない（NFR-11。新しい参照が現れたフレームを除く）。
+    class RenderExtractSystem final : public Scene::ISystem
+    {
+      public:
+        void Update(Scene::SystemContext& context) override;
+
+      private:
+        VolumeInputBuilder volume_inputs;
+    };
+}

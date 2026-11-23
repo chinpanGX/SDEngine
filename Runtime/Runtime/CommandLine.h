@@ -12,6 +12,12 @@
 
 namespace SDEngine
 {
+    struct Resolution
+    {
+        uint32_t width = 0;
+        uint32_t height = 0;
+    };
+
     struct CommandLineOptions
     {
         // 0 は、ウィンドウが閉じられるまで描き続ける。--scene のときは 1 フレームとして扱う。
@@ -21,6 +27,9 @@ namespace SDEngine
         bool gpu_validation = false;
         // 窓を作らず、このテストシーンを描画先のテクスチャに描く（D-TST-08）。
         std::optional<std::string> scene;
+        // --scene の ECS のテストシーンが読むシーンのファイル（YAML）。無ければ Tests/Scenes/<名前>.scene。
+        // エディタが保存したシーンを、単体で描くために使う（FR-EDT-09）。
+        std::optional<std::filesystem::path> scene_file;
         std::optional<std::filesystem::path> capture_path;
         std::optional<std::filesystem::path> compare_path;
         // シェーダを読み、見張るフォルダ（D-ENG-57）。無ければ、元のフォルダ Runtime/Shaders/、それも無ければ exe
@@ -28,12 +37,39 @@ namespace SDEngine
         std::optional<std::filesystem::path> shader_dir;
         // Tests/Data/ の場所（テストシーンが Sponza などを読む）。無ければ exe の場所から上へたどって探す。
         std::optional<std::filesystem::path> data_dir;
+        // プロジェクトの根（Assets/ のあるフォルダ）。起動時に、Assets/ の .meta を読んで GUID
+        // の表を作る（FR-PRJ-05）。 無ければ、exe の場所から上へたどって SDEngine.slnx
+        // のあるフォルダ。それも無ければ、表は作らない。
+        std::optional<std::filesystem::path> project_dir;
         // 窓に描くとき、三角形の代わりに、この glTF を簡易ライティングで描く（FR-RHI-06）。
         std::optional<std::filesystem::path> gltf_path;
+        // --scene の描画先の大きさ（<幅>x<高さ>）。無ければ、テストシーンごとの既定の大きさ（FR-DBG-03）。
+        std::optional<Resolution> resolution;
+        // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
+        std::optional<std::filesystem::path> pass_timings_path;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
         // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。
         std::optional<EditorLink::Endpoint> editor_endpoint;
+        // GPU に描かない（D3D12 のデバイスもウィンドウも作らない。統合テスト用。D-TST-10）。--editor と一緒に使う。
+        bool null_render = false;
+        // エディタが起動のときに渡す乱数のトークン（128 bit の 16 進 32 桁）。Hello
+        // で返す。開発用の入口（--no-spawn）では エディタも "dev" を使うので、無いときは "dev"（X-03）。
+        std::string session = "dev";
+        // エディタのプロセス ID。このプロセスが終わったら、ランタイムも終わる（孤児の対策。21_通信と同期 3.4 節）。
+        std::optional<uint32_t> editor_pid;
+        // つなげなかったとき、最長この秒数のあいだ 100 ミリ秒おきに再試行する。0 は再試行しない。
+        uint32_t connect_retry_seconds = 0;
+        // --null-render のとき、RuntimeReady を送る前に待つミリ秒（テスト用。エディタの Connecting の表示を、UI
+        // 自動化が 取りこぼさないようにする）。
+        uint32_t init_delay_ms = 0;
+        // 付けると、切断でも HelloReject でも終わらずに待つ（開発用。D-ENV-03、X-03）。
+        bool no_exit_on_disconnect = false;
+        // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（FR-SV-01。ブレークポイントで止めても
+        // エディタが固まらない。3.4 節の (4)）。
+        bool no_embed = false;
+        // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
+        std::optional<std::string> fault_corrupt;
     };
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。

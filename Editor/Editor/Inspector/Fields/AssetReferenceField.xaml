@@ -1,0 +1,23 @@
+<UserControl x:Class="SDEngine.Editor.Inspector.AssetReferenceField"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
+    <!-- アセット参照の欄（FR-INS-07）。名前（または None）と、選択リストを開くボタン。Project の一覧からのドロップでも割り当てる。
+         DataContext は AssetReferenceFieldViewModel（並びの要素の欄にも使う）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Border x:Name="Box" Grid.Column="0" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0"
+                Background="{DynamicResource PanelBackgroundBrush}">
+            <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextColorBrush}"
+                       AutomationProperties.Name="{Binding DisplayText}"
+                       AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </Border>
+        <Button Grid.Column="1" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnPickClick"
+                ToolTip="Select" AutomationProperties.Name="Select"
+                AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
+    </Grid>
+</UserControl>

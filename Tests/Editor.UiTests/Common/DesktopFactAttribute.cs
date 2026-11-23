@@ -20,6 +20,62 @@ public sealed class DesktopFactAttribute : FactAttribute
     }
 }
 
+/// <summary>
+/// 対話のデスクトップと、GPU で描ける本物の Runtime.exe が要るテスト（D-TST-10）。どちらかが無いときは、理由付きの SKIP にする。
+/// GPU の有無は、Runtime.exe を <c>--frames 1 --debug-layer</c> で起動して、終了コード 0（描けて、Debug Layer のエラーが 0）かで見る。
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class GpuDesktopFactAttribute : FactAttribute
+{
+    public GpuDesktopFactAttribute()
+    {
+        var reason = DesktopCheck.UnavailableReason ?? GpuCheck.UnavailableReason;
+        if (reason is not null)
+        {
+            Skip = reason;
+        }
+    }
+}
+
+internal static class GpuCheck
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>GPU で描けないときは理由、描けるときは null。</summary>
+    public static string? UnavailableReason { get; } = Check();
+
+    private static string? Check()
+    {
+        try
+        {
+            var startInfo = new System.Diagnostics.ProcessStartInfo(RuntimeExe.Path)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = System.IO.Path.GetDirectoryName(RuntimeExe.Path)!,
+            };
+            startInfo.ArgumentList.Add("--frames");
+            startInfo.ArgumentList.Add("1");
+            startInfo.ArgumentList.Add("--debug-layer");
+            using var process = System.Diagnostics.Process.Start(startInfo);
+            if (process is null)
+            {
+                return "Runtime.exe を起動できない";
+            }
+            if (!process.WaitForExit(Timeout))
+            {
+                process.Kill(entireProcessTree: true);
+                return "GPU のランタイムが時間内に終わらない";
+            }
+            return process.ExitCode == 0 ? null : $"GPU でランタイムを描けない（終了コード {process.ExitCode}）";
+        }
+        catch (Exception exception) when (exception is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return $"GPU のランタイムを確かめられない: {exception.Message}";
+        }
+    }
+}
+
 internal static class DesktopCheck
 {
     private const int SmCxScreen = 0;

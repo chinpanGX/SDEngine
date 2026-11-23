@@ -1,0 +1,10 @@
+{
+  "kind": "cmd",
+  "type": "DigestCheck",
+  "body": {
+    "epoch": 2,
+    "seq": 41,
+    "entityCount": 4,
+    "digest": 1234567890123
+  }
+}

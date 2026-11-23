@@ -55,7 +55,7 @@ namespace SDEngine::Scene
             {
                 table.remove = [](const Entity& entity) { entity.Remove<T>(); };
                 table.to_json = [type_name](const Entity& entity) {
-                    return FindInfo(type_name).ToJson(&entity.Get<T>());
+                    return FindInfo(type_name).ToJson(&entity.Read<T>());
                 };
                 table.add_from_json = [type_name](const Entity& entity,
                                                   const nlohmann::json& value) -> Result<void, FieldError> {
@@ -70,7 +70,7 @@ namespace SDEngine::Scene
                 table.set_from_json = [type_name](const Entity& entity,
                                                   const nlohmann::json& value) -> Result<void, FieldError> {
                     // 途中で失敗しても元の値を変えないよう、コピーに書いてから戻す。
-                    T component = entity.Get<T>();
+                    T component = entity.Read<T>();
                     if (const auto result = FindInfo(type_name).FromJson(&component, value); !result)
                     {
                         return result;
@@ -92,23 +92,24 @@ namespace SDEngine::Scene
 }
 
 // コンポーネントを登録する（D-ECS-05、D-ENV-09）。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
-// category は Add Component のメニューの分類、class_id は YAML のクラス ID（D-ENG-59 (A)。Unity に無い型は ClassId::Script）。
-// フィールドは SDENGINE_FIELD で並べる。
-// Scene.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:Scene.lib で残す（D-PH-15）。
-#define SDENGINE_COMPONENT(Type, category, class_id, ...)                                                           \
-    namespace                                                                                                       \
-    {                                                                                                               \
-        [[maybe_unused]] const ::SDEngine::Scene::ComponentRegistration<Type> SDENGINE_DETAIL_CONCAT(             \
-            sd_component_registration_, __COUNTER__)(#Type, category, class_id, false, []() {                       \
-            using SdSelf = Type;                                                                                    \
-            return std::vector<::SDEngine::FieldInfo>{__VA_ARGS__};                                                 \
-        }());                                                                                                       \
+// category は Add Component のメニューの分類、class_id は YAML のクラス ID（D-ENG-59 (A)。Unity に無い型は
+// ClassId::Script）。 フィールドは SDENGINE_FIELD で並べる。 Scene.lib の自己登録は、リンクで消えないよう
+// /WHOLEARCHIVE:Scene.lib で残す（D-PH-15）。
+#define SDENGINE_COMPONENT(Type, category, class_id, ...)                                                              \
+    namespace                                                                                                          \
+    {                                                                                                                  \
+        [[maybe_unused]] const ::SDEngine::Scene::ComponentRegistration<Type> SDENGINE_DETAIL_CONCAT(                  \
+            sd_component_registration_, __COUNTER__)(#Type, category, class_id, false, []() {                          \
+            using SdSelf = Type;                                                                                       \
+            [[maybe_unused]] constexpr bool SdAllowJson = false;                                                       \
+            return std::vector<::SDEngine::FieldInfo>{__VA_ARGS__};                                                    \
+        }());                                                                                                          \
     }
 
 // 保存と digest の対象外で、フィールドを持たないコンポーネントを登録する（EntityGuid など。21_通信と同期 3.4 節）。
-#define SDENGINE_RUNTIME_ONLY_COMPONENT(Type, class_id)                                                             \
-    namespace                                                                                                       \
-    {                                                                                                               \
-        [[maybe_unused]] const ::SDEngine::Scene::ComponentRegistration<Type> SDENGINE_DETAIL_CONCAT(             \
+#define SDENGINE_RUNTIME_ONLY_COMPONENT(Type, class_id)                                                                \
+    namespace                                                                                                          \
+    {                                                                                                                  \
+        [[maybe_unused]] const ::SDEngine::Scene::ComponentRegistration<Type> SDENGINE_DETAIL_CONCAT(                  \
             sd_component_registration_, __COUNTER__)(#Type, "", class_id, true, std::vector<::SDEngine::FieldInfo>{}); \
     }

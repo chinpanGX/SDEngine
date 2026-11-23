@@ -1,0 +1,30 @@
+{
+  "kind": "evt",
+  "type": "GizmoBegin",
+  "body": {
+    "session": 3,
+    "tool": "Move",
+    "space": "Local",
+    "entities": [
+      {
+        "guid": "000000000000000000000000000000b2",
+        "localPosition": [
+          1,
+          2,
+          3
+        ],
+        "localRotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "localScale": [
+          1,
+          1,
+          1
+        ]
+      }
+    ]
+  }
+}

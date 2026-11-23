@@ -1,0 +1,137 @@
+<UserControl x:Class="SDEngine.Editor.Project.ProjectPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Project;assembly=Editor.Core"
+             xmlns:local="clr-namespace:SDEngine.Editor.Project"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ProjectViewModel}"
+             AutomationProperties.AutomationId="Panel_Project">
+    <!-- Project（FR-PRJ-01）。左: フォルダツリー。右: 上にパンくず、右端に検索欄（FR-PRJ-07）、下にアイコンと名前の一覧。
+         サムネイルは作らない（D-SCOPE-11）。色はテーマのキーを使う（FR-EDT-06）。字形は AssetIcons.xaml（AssetIconConverter が引く）。 -->
+    <UserControl.Resources>
+        <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource PanelBackgroundBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200" MinWidth="80" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <TreeView Grid.Column="0" ItemsSource="{Binding Folders}" SelectedItemChanged="OnTreeSelectedItemChanged"
+                  AllowDrop="True" DragOver="OnDragOver" Drop="OnTreeDrop"
+                  Background="{DynamicResource InputBackgroundBrush}" BorderThickness="0"
+                  Foreground="{DynamicResource TextColorBrush}"
+                  AutomationProperties.AutomationId="Project_Tree">
+            <TreeView.ItemContainerStyle>
+                <Style TargetType="TreeViewItem">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                </Style>
+            </TreeView.ItemContainerStyle>
+            <TreeView.ItemTemplate>
+                <HierarchicalDataTemplate DataType="{x:Type vm:FolderNodeViewModel}" ItemsSource="{Binding Children}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,4,0"
+                                   Text="{Binding Source=Folder, Converter={x:Static local:AssetIconConverter.Instance}}"
+                                   Foreground="{DynamicResource SubTextColorBrush}" />
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+
+        <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch"
+                      Background="{DynamicResource BorderColorBrush}" />
+
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <ItemsControl Grid.Row="0" ItemsSource="{Binding Breadcrumbs}" Margin="4"
+                          AutomationProperties.AutomationId="Project_Breadcrumbs">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:FolderNodeViewModel}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="/" x:Name="Separator" Margin="2,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SubTextColorBrush}" />
+                            <Button Content="{Binding Name}" Padding="4,1" Style="{DynamicResource ThemedButton}"
+                                    Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding RelativePath}" />
+                        </StackPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsRoot}" Value="True">
+                                <Setter TargetName="Separator" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- 検索欄（S-06 の [Search]。FR-PRJ-07）。名前の語と「t:Material」のような種類。入れるたびに絞り込み、空にするとフォルダの中身に戻る。 -->
+            <TextBox Grid.Row="0" Width="180" Margin="4" HorizontalAlignment="Right" VerticalContentAlignment="Center"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="名前を含むアセットを探す。t:Texture2D のように種類でも絞れる"
+                     Style="{DynamicResource ThemedTextBox}" AutomationProperties.AutomationId="Project_Search" />
+
+            <ListBox Grid.Row="1" x:Name="ItemList" ItemsSource="{Binding Items}"
+                     MouseDoubleClick="OnItemDoubleClick" SelectionMode="Extended"
+                     KeyDown="OnItemListKeyDown" AllowDrop="True" DragOver="OnDragOver" Drop="OnListDrop"
+                     PreviewMouseLeftButtonDown="OnListMouseDown" PreviewMouseMove="OnListMouseMove"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     Background="{DynamicResource InputBackgroundBrush}" BorderThickness="0"
+                     Foreground="{DynamicResource TextColorBrush}"
+                     AutomationProperties.AutomationId="Project_Items">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Rename" InputGestureText="F2" Click="OnRenameClick"
+                                  AutomationProperties.AutomationId="Project_Rename" />
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:AssetItemViewModel}">
+                        <StackPanel Width="72" Margin="2" ToolTip="{Binding RelativePath}"
+                                    AutomationProperties.Name="{Binding Name}">
+                            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center"
+                                       Text="{Binding IconKey, Converter={x:Static local:AssetIconConverter.Instance}}"
+                                       Foreground="{DynamicResource SubTextColorBrush}" />
+                            <Grid>
+                                <!-- 名前の編集（F2、右クリック > Rename。FR-PRJ-05）。Enter で確定、Esc でやめる。フォーカスが外れたら確定する（Unity と同じ）。 -->
+                                <TextBlock Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center"
+                                         Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
+                                         IsVisibleChanged="OnRenameBoxVisibleChanged" PreviewKeyDown="OnRenameBoxKeyDown"
+                                         LostKeyboardFocus="OnRenameBoxLostFocus"
+                                         AutomationProperties.AutomationId="Project_RenameBox" />
+                            </Grid>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </Grid>
+</UserControl>

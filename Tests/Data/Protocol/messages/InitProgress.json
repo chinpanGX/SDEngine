@@ -1,0 +1,8 @@
+{
+  "kind": "evt",
+  "type": "InitProgress",
+  "body": {
+    "stage": "Device",
+    "percent": 40
+  }
+}

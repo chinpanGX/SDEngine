@@ -1,0 +1,262 @@
+{
+  "commands": [
+    {
+      "kind": "cmd",
+      "type": "CreateEntity",
+      "epoch": 1,
+      "seq": 1,
+      "body": {
+        "guid": "000000000000000000000000000000c1",
+        "parent": "",
+        "index": 0,
+        "components": {
+          "EntityInfo": {
+            "name": "A",
+            "isActive": true,
+            "tagString": "Untagged",
+            "layer": 0,
+            "staticEditorFlags": false
+          },
+          "Transform": {
+            "localPosition": [
+              0,
+              0,
+              0
+            ],
+            "localRotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "localScale": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "CreateEntity",
+      "epoch": 1,
+      "seq": 2,
+      "body": {
+        "guid": "000000000000000000000000000000c2",
+        "parent": "000000000000000000000000000000c1",
+        "index": 0,
+        "components": {
+          "EntityInfo": {
+            "name": "B",
+            "isActive": true,
+            "tagString": "Untagged",
+            "layer": 0,
+            "staticEditorFlags": false
+          },
+          "Transform": {
+            "localPosition": [
+              0,
+              1,
+              0
+            ],
+            "localRotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "localScale": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "CreateEntity",
+      "epoch": 1,
+      "seq": 3,
+      "body": {
+        "guid": "000000000000000000000000000000c3",
+        "parent": "000000000000000000000000000000c1",
+        "index": 0,
+        "components": {
+          "EntityInfo": {
+            "name": "C",
+            "isActive": true,
+            "tagString": "Untagged",
+            "layer": 0,
+            "staticEditorFlags": false
+          },
+          "Transform": {
+            "localPosition": [
+              2,
+              0,
+              0
+            ],
+            "localRotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "localScale": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "SetFields",
+      "epoch": 1,
+      "seq": 4,
+      "body": {
+        "guid": "000000000000000000000000000000c2",
+        "component": "Transform",
+        "fields": {
+          "localPosition": [
+            1,
+            2,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "AddComponent",
+      "epoch": 1,
+      "seq": 5,
+      "body": {
+        "guid": "000000000000000000000000000000c3",
+        "component": "Light",
+        "data": {
+          "intensity": 5.0,
+          "shadowType": "SoftShadows"
+        }
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "Reparent",
+      "epoch": 1,
+      "seq": 6,
+      "body": {
+        "guid": "000000000000000000000000000000c2",
+        "parent": "",
+        "index": 0
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "Batch",
+      "epoch": 1,
+      "seq": 7,
+      "body": {
+        "commands": [
+          {
+            "type": "CreateEntity",
+            "body": {
+              "guid": "000000000000000000000000000000c4",
+              "parent": "000000000000000000000000000000c2",
+              "index": 0,
+              "components": {
+                "EntityInfo": {
+                  "name": "D",
+                  "isActive": true,
+                  "tagString": "Untagged",
+                  "layer": 0,
+                  "staticEditorFlags": false
+                },
+                "Transform": {
+                  "localPosition": [
+                    0.5,
+                    0,
+                    0
+                  ],
+                  "localRotation": [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "localScale": [
+                    1,
+                    1,
+                    1
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "SetFields",
+            "body": {
+              "guid": "000000000000000000000000000000c4",
+              "component": "EntityInfo",
+              "fields": {
+                "name": "D renamed",
+                "layer": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "RemoveComponent",
+      "epoch": 1,
+      "seq": 8,
+      "body": {
+        "guid": "000000000000000000000000000000c3",
+        "component": "Light"
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "AddComponent",
+      "epoch": 1,
+      "seq": 9,
+      "body": {
+        "guid": "000000000000000000000000000000c3",
+        "component": "Camera",
+        "data": {}
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "DestroyEntity",
+      "epoch": 1,
+      "seq": 10,
+      "body": {
+        "guid": "000000000000000000000000000000c1"
+      }
+    },
+    {
+      "kind": "cmd",
+      "type": "SetFields",
+      "epoch": 1,
+      "seq": 11,
+      "body": {
+        "guid": "000000000000000000000000000000c2",
+        "component": "EntityInfo",
+        "fields": {
+          "name": "Renamed B"
+        }
+      }
+    }
+  ],
+  "finalSceneYaml": "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!1 \u0026194\nGameObject:\n  serializedVersion: 1\n  m_EntityGuid: 000000000000000000000000000000c2\n  m_Name: \u0022Renamed B\u0022\n  m_IsActive: 1\n  m_TagString: \u0022Untagged\u0022\n  m_Layer: 0\n  m_StaticEditorFlags: 0\n  m_Component:\n  - component: {fileID: -7443609150303755129}\n--- !u!4 \u0026-7443609150303755129\nTransform:\n  serializedVersion: 1\n  m_GameObject: {fileID: 194}\n  m_LocalPosition: {x: 1, y: 2, z: 3}\n  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}\n  m_LocalScale: {x: 1, y: 1, z: 1}\n  m_Children:\n  - {fileID: -5218212239897739480}\n  m_Father: {fileID: 0}\n--- !u!1 \u0026196\nGameObject:\n  serializedVersion: 1\n  m_EntityGuid: 000000000000000000000000000000c4\n  m_Name: \u0022D renamed\u0022\n  m_IsActive: 1\n  m_TagString: \u0022Untagged\u0022\n  m_Layer: 3\n  m_StaticEditorFlags: 0\n  m_Component:\n  - component: {fileID: -5218212239897739480}\n--- !u!4 \u0026-5218212239897739480\nTransform:\n  serializedVersion: 1\n  m_GameObject: {fileID: 196}\n  m_LocalPosition: {x: 0.5, y: 0, z: 0}\n  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}\n  m_LocalScale: {x: 1, y: 1, z: 1}\n  m_Children: []\n  m_Father: {fileID: -7443609150303755129}\n",
+  "entityCount": 2,
+  "digest": "5549ee38351a5f82"
+}

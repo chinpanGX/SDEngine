@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "VolumeProfile"
+  components:
+  - {fileID: 2672778047316163777}
+  - {fileID: -1788562217693991172}
+  - {fileID: 6205739338132944610}
+--- !u!114 &2672778047316163777
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "TestVolumeAll"
+  m_Active: 1
+  m_FloatValue:
+    m_OverrideState: 1
+    m_Value: 2.5
+  m_ClampedValue:
+    m_OverrideState: 0
+    m_Value: 0.5
+  m_FloorValue:
+    m_OverrideState: 1
+    m_Value: 4
+  m_Tint:
+    m_OverrideState: 1
+    m_Value: {r: 0.5, g: 1.5, b: 2, a: 0.25}
+  m_Flag:
+    m_OverrideState: 1
+    m_Value: 1
+  m_Quality:
+    m_OverrideState: 1
+    m_Value: 2
+  m_Mask:
+    m_OverrideState: 1
+    m_Value: {fileID: 0, guid: 0123456789abcdef0123456789abcdef, type: 3}
+  m_Response:
+    m_OverrideState: 1
+    m_Value:
+      m_Curve:
+      - time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 1
+      - time: 1
+        value: 1
+        inSlope: 1
+        outSlope: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+  m_Center:
+    m_OverrideState: 0
+    m_Value: {x: 0.25, y: 0.75}
+--- !u!114 &-1788562217693991172
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "TestVolumeSecond"
+  m_Active: 0
+  m_Strength:
+    m_OverrideState: 1
+    m_Value: 0.75
+  m_Legacy: {m_OverrideState: 1, m_Value: 3}
+--- !u!114 &6205739338132944610
+MonoBehaviour:
+  serializedVersion: 3
+  m_TypeName: "UnknownEffect"
+  m_Active: 1
+  m_Amount: {m_OverrideState: 1, m_Value: 0.5}
+  m_Names:
+  - alpha
+  - beta
+  m_Pair: {a: 1, b: 2}

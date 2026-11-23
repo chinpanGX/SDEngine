@@ -1,0 +1,126 @@
+<UserControl x:Class="SDEngine.Editor.Debugger.RenderGraphViewer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Debugger;assembly=Editor.Core"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:RenderGraphViewerViewModel}"
+             AutomationProperties.AutomationId="RenderGraphViewer">
+    <!-- Render Graph Viewer（FR-DBG-04。S-07）。行がリソース、列がパスの行列（セルは R / W / RW）。列の見出しはパスの行（選ぶと下に詳細が出る）。
+         上の段に [Filter passes]、[x] Show culled、Live / Paused。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <Style x:Key="PassHeaderItem" TargetType="ListBoxItem">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsCulled}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource SubTextColorBrush}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="DetailVisibility" TargetType="StackPanel">
+                <Setter Property="Visibility" Value="Visible" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding SelectedPass}" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid Margin="8,4,8,4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="Filter passes" VerticalAlignment="Center" Foreground="{DynamicResource SubTextColorBrush}" Margin="0,0,6,0" />
+            <TextBox Text="{Binding PassFilter, UpdateSourceTrigger=PropertyChanged}" Width="160" Style="{DynamicResource ThemedTextBox}"
+                     AutomationProperties.AutomationId="RenderGraphViewer_Filter" />
+            <CheckBox IsChecked="{Binding ShowCulled}" Content="Show culled" VerticalAlignment="Center" Margin="12,0,12,0"
+                      Foreground="{DynamicResource TextColorBrush}" AutomationProperties.AutomationId="RenderGraphViewer_ShowCulled" />
+            <ToggleButton IsChecked="{Binding IsLive}" Style="{DynamicResource ThemedToggleButton}" Padding="8,2"
+                          AutomationProperties.AutomationId="RenderGraphViewer_Live">
+                <TextBlock>
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="Paused" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLive}" Value="True">
+                                    <Setter Property="Text" Value="Live" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </ToggleButton>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="360"
+                      Background="{DynamicResource InputBackgroundBrush}">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <!-- リソース名の列と、生存区間の列の分の空き -->
+                    <Border Width="140" />
+                    <Border Width="150" />
+                    <ListBox ItemsSource="{Binding Passes}" SelectedItem="{Binding SelectedPass, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource PassHeaderItem}" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             AutomationProperties.AutomationId="RenderGraphViewer_Passes">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Width="90" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Name}"
+                                           AutomationProperties.AutomationId="{Binding Name, StringFormat=RenderGraphPass_{0}}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Resources}" AutomationProperties.AutomationId="RenderGraphViewer_Resources">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Name}" Width="140" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextColorBrush}"
+                                           AutomationProperties.AutomationId="{Binding Name, StringFormat=RenderGraphResource_{0}}" />
+                                <TextBlock Text="{Binding Lifetime}" Width="150" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource SubTextColorBrush}" />
+                                <ItemsControl ItemsSource="{Binding Cells}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Text}" Width="90" TextAlignment="Center" Foreground="{DynamicResource TextColorBrush}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 選んだパスの詳細（Selected pass） -->
+        <StackPanel Grid.Row="2" Margin="0,6,0,0" Style="{StaticResource DetailVisibility}"
+                    AutomationProperties.AutomationId="RenderGraphViewer_Detail" DataContext="{Binding}">
+            <TextBlock FontWeight="SemiBold" Text="{Binding SelectedPass.Name, StringFormat=Selected pass: {0}}" />
+            <TextBlock Text="{Binding SelectedPass.Kind, StringFormat=Kind: {0}}" Foreground="{DynamicResource SubTextColorBrush}" />
+            <TextBlock Text="{Binding SelectedPass.Queue, StringFormat=Queue: {0}}" Foreground="{DynamicResource SubTextColorBrush}" />
+            <TextBlock Text="{Binding SelectedPass.ReadsText, StringFormat=Reads: {0}}" Foreground="{DynamicResource SubTextColorBrush}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SelectedPass.WritesText, StringFormat=Writes: {0}}" Foreground="{DynamicResource SubTextColorBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+    </Grid>
+</UserControl>

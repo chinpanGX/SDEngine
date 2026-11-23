@@ -1,0 +1,152 @@
+<ResourceDictionary x:Class="SDEngine.Editor.Inspector.Volume.VolumeEditorView"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector.Volume;assembly=Editor.Core"
+                    xmlns:fields="clr-namespace:SDEngine.Editor.Core.Inspector.Fields;assembly=Editor.Core">
+    <!-- Volume の手書きの Inspector（FR-INS-06。VolumeEditorViewModel）の行（S-02）。Mode、Weight、Priority などの値の行は FieldTemplates の部品を使い、
+         Profile の行（名前と [New] [Clone]）、オーバーライドの一覧と [Add Override] を、ここの DataTemplate で出す。
+         オーバーライド 1 つは折りたたみのヘッダ（開閉、active のチェック、(?)、(:) の Reset と Remove）と、ALL / NONE、パラメータの行。
+         パラメータの行は「override チェック ｜ ラベル ｜ 値」。チェックが外れた行は灰色で編集できない。
+         ヘッダの見た目（HeaderIconButton、HeaderExpanderToggle）は、ComponentHeader の辞書から引く（DynamicResource）。
+         UI 自動化の ID: Profile は Inspector.Volume.profile（.Label、.New、.Clone）、オーバーライドは Inspector.<型名>.Header、.Active、.Help、.Menu、
+         .All、.None、.Expander、パラメータは Inspector.<型名>.<フィールド名>（値）と .Label、.Override。Add Override は Inspector.Volume.AddOverride。
+         色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <BooleanToVisibilityConverter x:Key="VolumeBoolToVisibility" />
+
+    <!-- Profile の行 -->
+    <DataTemplate DataType="{x:Type vm:VolumeProfileRowViewModel}">
+        <local:InspectorRow>
+            <Grid Margin="8,2,8,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.Name="{Binding Label}"
+                           AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                <!-- 既にある Profile は、Project の一覧からのドロップと、「...」の選択リストで割り当てる（FR-INS-07） -->
+                <Grid Grid.Column="1" Margin="0,0,6,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0"
+                            Background="{DynamicResource PanelBackgroundBrush}" ToolTip="{Binding ToolTip}" AllowDrop="True"
+                            DragOver="OnProfileDragOver" Drop="OnProfileDrop">
+                        <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.Name="{Binding DisplayText}"
+                                   AutomationProperties.AutomationId="{Binding AutomationId}" />
+                    </Border>
+                    <Button Grid.Column="1" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnProfilePickClick"
+                            ToolTip="Select" AutomationProperties.Name="Select"
+                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
+                </Grid>
+                <Button Grid.Column="2" Content="New" Style="{DynamicResource ThemedButton}" Padding="8,2" Margin="0,0,4,0"
+                        Command="{Binding NewCommand}" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.New}" />
+                <Button Grid.Column="3" Content="Clone" Style="{DynamicResource ThemedButton}" Padding="8,2"
+                        Command="{Binding CloneCommand}" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Clone}" />
+            </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <!-- パラメータ 1 行: override のチェックと、型ごとの部品の行（ラベルと値） -->
+    <DataTemplate DataType="{x:Type vm:VolumeParameterViewModel}">
+        <local:InspectorRow>
+            <Grid Visibility="{Binding IsVisible, Converter={StaticResource VolumeBoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <CheckBox Grid.Column="0" IsChecked="{Binding IsOverridden, Mode=TwoWay}" VerticalAlignment="Center" Margin="18,0,0,0"
+                          ToolTip="Override" AutomationProperties.AutomationId="{Binding OverrideAutomationId}" />
+                <ContentControl Grid.Column="1" Content="{Binding ValueRow}" Focusable="False" IsTabStop="False">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsOverridden}" Value="False">
+                                    <Setter Property="Opacity" Value="0.5" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
+            </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <!-- Texture と Curve の値（読み取り専用。画面からの編集は FR-INS-07、FR-INS-10） -->
+    <DataTemplate DataType="{x:Type vm:VolumeReadOnlyFieldViewModel}">
+        <local:InspectorRow Style="{DynamicResource InspectorFieldRow}" Header="{Binding}">
+            <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.Name="{Binding Text}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <!-- オーバーライド 1 つ分 -->
+    <DataTemplate DataType="{x:Type vm:VolumeComponentViewModel}">
+        <local:InspectorRow>
+            <StackPanel Margin="12,2,4,2">
+                <Border Background="{DynamicResource ComponentHeaderBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"
+                        BorderThickness="1" Padding="4,3">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ToggleButton Grid.Column="0" Style="{DynamicResource HeaderExpanderToggle}" IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                      VerticalAlignment="Center" AutomationProperties.Name="Expand"
+                                      AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Expander}" />
+                        <CheckBox Grid.Column="1" IsChecked="{Binding IsActive, Mode=TwoWay}" VerticalAlignment="Center" Margin="2,0,6,0"
+                                  ToolTip="Active" AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Active}" />
+                        <TextBlock Grid.Column="2" Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold"
+                                   AutomationProperties.Name="{Binding DisplayName}"
+                                   AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Header}" />
+                        <Button Grid.Column="3" Style="{DynamicResource HeaderIconButton}" Content="help" Command="{Binding OpenHelpCommand}"
+                                ToolTip="Open Reference" AutomationProperties.Name="Help"
+                                AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Help}" />
+                        <Button Grid.Column="4" Style="{DynamicResource HeaderIconButton}" Content="more_vert" Click="OnOverrideMenuClick"
+                                ToolTip="Menu" AutomationProperties.Name="Menu"
+                                AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Menu}">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Reset" Command="{Binding ResetCommand}" AutomationProperties.AutomationId="Override_Reset" />
+                                    <MenuItem Header="Remove" Command="{Binding RemoveCommand}" AutomationProperties.AutomationId="Override_Remove" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </Grid>
+                </Border>
+                <StackPanel Visibility="{Binding IsExpanded, Converter={StaticResource VolumeBoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal" Margin="26,4,0,2">
+                        <Button Content="ALL" Style="{DynamicResource ThemedButton}" Padding="8,1" Margin="0,0,4,0" Command="{Binding AllCommand}"
+                                AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.All}" />
+                        <Button Content="NONE" Style="{DynamicResource ThemedButton}" Padding="8,1" Command="{Binding NoneCommand}"
+                                AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.None}" />
+                    </StackPanel>
+                    <local:InspectorRows ItemsSource="{Binding Rows}" Margin="0,2,0,4" Focusable="False" />
+                </StackPanel>
+            </StackPanel>
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <!-- オーバーライドの一覧と [Add Override]。ポップアップの中身（AddOverridePopup）は、開くときにコードで作る -->
+    <DataTemplate DataType="{x:Type vm:VolumeOverridesRowViewModel}">
+        <local:InspectorRow>
+            <StackPanel>
+                <local:InspectorRows ItemsSource="{Binding Components}" Focusable="False" Margin="0,4,0,0" />
+                <Grid Margin="24,10,24,10" Visibility="{Binding CanAddOverride, Converter={StaticResource VolumeBoolToVisibility}}">
+                    <Button Content="Add Override" Style="{DynamicResource ThemedButton}" Padding="8,4" Click="OnAddOverrideClick"
+                            AutomationProperties.AutomationId="Inspector.Volume.AddOverride" />
+                    <Popup StaysOpen="False" AllowsTransparency="False" Placement="Top" Closed="OnAddOverrideClosed" />
+                </Grid>
+            </StackPanel>
+        </local:InspectorRow>
+    </DataTemplate>
+</ResourceDictionary>

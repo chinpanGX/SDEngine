@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: 11111111222222223333333344444444
+ModelImporter:
+  subAssets:
+  - type: Mesh
+    name: Floor
+    fileID: 4300000
+  - type: Material
+    name: Brick
+    fileID: -7

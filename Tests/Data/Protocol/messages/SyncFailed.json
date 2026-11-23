@@ -1,0 +1,9 @@
+{
+  "kind": "evt",
+  "type": "SyncFailed",
+  "body": {
+    "epoch": 2,
+    "code": "DigestMismatch",
+    "detail": "digest が合わない"
+  }
+}

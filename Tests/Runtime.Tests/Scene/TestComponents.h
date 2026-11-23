@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 
 #include "Core/Reflection/ValueTypes.h"
@@ -31,4 +32,38 @@ struct TestPose
     SDEngine::EntityRef target;
     SDEngine::AssetRef texture;
     SDEngine::AssetRef material;
+};
+
+// コピーと移動が、スイッチが入っているあいだだけ例外を投げる印（読み込みの境目が例外を Result
+// に変えることを確かめる）。
+struct TestThrowOnCopy
+{
+    static inline bool enabled = false;
+
+    TestThrowOnCopy() = default;
+    TestThrowOnCopy(const TestThrowOnCopy&)
+    {
+        Throw();
+    }
+    TestThrowOnCopy(TestThrowOnCopy&&)
+    {
+        Throw();
+    }
+    TestThrowOnCopy& operator=(const TestThrowOnCopy&) = default;
+    TestThrowOnCopy& operator=(TestThrowOnCopy&&) = default;
+
+  private:
+    static void Throw()
+    {
+        if (enabled)
+        {
+            throw std::runtime_error("TestFragile のコピーで投げた例外");
+        }
+    }
+};
+
+struct TestFragile
+{
+    int32_t value = 0;
+    TestThrowOnCopy trap;
 };

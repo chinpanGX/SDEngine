@@ -1,0 +1,37 @@
+{
+  "schemaHash": "volume-sample",
+  "components": [],
+  "volumeOverrides": [
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "TestVolumeAll",
+      "fields": [
+        { "default": { "override": false, "value": 1.0 }, "ftype": "float", "meta": { "tooltip": "ふつうの float" }, "name": "floatValue" },
+        { "default": { "override": false, "value": 0.5 }, "ftype": "float", "meta": { "range": [0.0, 2.0] }, "name": "clampedValue" },
+        { "default": { "override": false, "value": 3.0 }, "ftype": "float", "meta": { "min": 1.0 }, "name": "floorValue" },
+        { "default": { "override": false, "value": [0.1, 0.2, 0.3, 1.0] }, "ftype": "color", "meta": { "hdr": true, "showAlpha": true }, "name": "tint" },
+        { "default": { "override": false, "value": false }, "ftype": "bool", "meta": {}, "name": "flag" },
+        { "default": { "override": false, "value": "High" }, "enum": "TestVolumeQuality", "ftype": "enum", "meta": {}, "name": "quality" },
+        { "default": { "override": false, "value": { "guid": "11111111111111111111111111111111", "fileID": 0 } }, "ftype": "ref", "meta": {}, "name": "mask", "ref": { "assetType": "Texture", "kind": "asset" } },
+        { "default": { "override": false, "value": { "keys": [], "preInfinity": 2, "postInfinity": 2 } }, "ftype": "curve", "meta": {}, "name": "response" },
+        { "default": { "override": false, "value": [0.5, 0.5] }, "ftype": "vec2", "meta": {}, "name": "center" }
+      ]
+    },
+    {
+      "category": "Lighting",
+      "classId": 114,
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "TestVolumeSecond",
+      "fields": [
+        { "default": { "override": false, "value": 0.0 }, "ftype": "float", "meta": {}, "name": "strength" }
+      ]
+    }
+  ],
+  "enums": [
+    { "name": "TestVolumeQuality", "values": [ { "name": "Low", "value": 0 }, { "name": "High", "value": 1 }, { "name": "Ultra", "value": 2 } ] }
+  ]
+}

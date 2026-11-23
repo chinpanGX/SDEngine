@@ -1,0 +1,8 @@
+{
+  "kind": "evt",
+  "type": "NeedResync",
+  "body": {
+    "epoch": 2,
+    "reason": "SeqGap"
+  }
+}

@@ -69,6 +69,7 @@ namespace SDEngine::EditorLink
         [[maybe_unused]] const ::SDEngine::EditorLink::MessageRegistration SDENGINE_DETAIL_CONCAT(                     \
             sd_message_registration_, __COUNTER__)(#Type, kind, []() {                                                 \
             using SdSelf = Type;                                                                                       \
+            [[maybe_unused]] constexpr bool SdAllowJson = true;                                                        \
             return std::vector<::SDEngine::FieldInfo>{__VA_ARGS__};                                                    \
         }());                                                                                                          \
     }
