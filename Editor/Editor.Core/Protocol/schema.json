@@ -1,5 +1,5 @@
 {
-  "schemaHash": "5dbc0f491112462a",
+  "schemaHash": "3027352e372034e0",
   "builtinAssets": {
     "assets": [
       {
@@ -240,7 +240,7 @@
           },
           "name": "depthBias",
           "visibleIf": {
-            "field": "shadow_type",
+            "field": "shadowType",
             "op": "==",
             "value": "SoftShadows"
           }
@@ -256,7 +256,7 @@
           },
           "name": "normalBias",
           "visibleIf": {
-            "field": "shadow_type",
+            "field": "shadowType",
             "op": "==",
             "value": "SoftShadows"
           }
