@@ -9,7 +9,7 @@ DXR の基盤、パストレーサ、SCGI、Lighting ウィンドウ、GI のデ
 
 | 機能名 | ID | 仕様書 | 補足 | 状態 |
 |---|---|---|---|---|
-| DXR 基盤とレイクエリ影 | FR-GI-01 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-01.md) | 未着手 |
+| DXR 基盤とレイクエリ影 | FR-GI-01 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-01.md) 受け入れ条件 1・2 の doctest が PASS（不一致 0.00002 / 0.00125）。DeferredRenderer への登録は、読む側が無いため FR-GI-02 以降に回した。 | 検証済み |
 | リファレンス・パストレーサ | FR-GI-02 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-02.md) | 未着手 |
 | SCGI のキャッシュ本体 | FR-GI-03 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | D-GI-08 の v1。[作業の計画](13_SurfaceCacheGI/FR-GI-03.md) | 未着手 |
 | SCGI の Resolve とライティング合成 | FR-GI-04 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | D-GI-08 の v2。[作業の計画](13_SurfaceCacheGI/FR-GI-04.md) | 未着手 |

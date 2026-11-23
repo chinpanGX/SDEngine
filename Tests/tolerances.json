@@ -100,5 +100,17 @@
     "unit": "ratio",
     "description": "--compare-variants で 2 つの設定の GPU フレーム時間（--pass-timings の frame_ms）を比べたときの、2 つ目を 1 つ目で割った比の上限。暫定（根拠は無い。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 が読む",
     "source": "40_検証 §3.5、§3.9、FR-RG-07、実装で確定すること"
+  },
+  "rt_shadow_vs_cpu": {
+    "value": 0.001,
+    "unit": "ratio",
+    "description": "RT の影（インラインの RayQuery）と、CPU の参照のレイキャストの、影か光かが食い違う画素の割合（幾何のある画素に対する）",
+    "source": "40_検証 §3.7、FR-GI-01"
+  },
+  "rt_shadow_vs_shadow_map": {
+    "value": 0.01,
+    "unit": "ratio",
+    "description": "RT の影と、Deferred の影（CSM。PCF を 0.5 で二値化）の、影か光かが食い違う画素の割合（地面の画素に対する）",
+    "source": "40_検証 §3.7、FR-GI-01"
   }
 }

@@ -88,6 +88,8 @@
     <ClCompile Include="ClusterGrid.cpp" />
     <ClCompile Include="PunctualLights.cpp" />
     <ClCompile Include="Passes\ClusteredLightCullingPass.cpp" />
+    <ClCompile Include="Passes\RayTracedShadowPass.cpp" />
+    <ClCompile Include="RaytracingScene.cpp" />
     <ClCompile Include="Passes\TransparentPass.cpp" />
     <ClCompile Include="Passes\ShadowMapPass.cpp" />
     <ClCompile Include="Shadows\CascadedShadowMap.cpp" />
@@ -111,6 +113,8 @@
     <ClInclude Include="PunctualLights.h" />
     <ClInclude Include="LightingStats.h" />
     <ClInclude Include="Passes\ClusteredLightCullingPass.h" />
+    <ClInclude Include="Passes\RayTracedShadowPass.h" />
+    <ClInclude Include="RaytracingScene.h" />
     <ClInclude Include="Passes\TransparentPass.h" />
     <ClInclude Include="Passes\ShadowMapPass.h" />
     <ClInclude Include="Shadows\ShadowConstants.h" />

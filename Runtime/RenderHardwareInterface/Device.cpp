@@ -9,6 +9,7 @@
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Fence.h"
 #include "RenderHardwareInterface/MemoryAllocator.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -54,6 +55,24 @@ namespace SDEngine::RenderHardwareInterface
             }
             LogInfo(std::format("Enhanced Barriers: {}", options.EnhancedBarriersSupported ? "対応" : "非対応"));
             return options.EnhancedBarriersSupported != FALSE;
+        }
+
+        // DXR の Tier（NFR-01、FR-GI-01）。結果を起動ログに 1 行書く。Tier 1.1 未満は RT を使う機能を登録しない。
+        RaytracingTier LogRaytracingTier(ID3D12Device& device)
+        {
+            const auto tier = QueryRaytracingTier(device);
+            const auto text = std::format("DXR Tier: {}", tier == RaytracingTier::Tier1_1   ? "1.1"
+                                                          : tier == RaytracingTier::Tier1_0 ? "1.0"
+                                                                                            : "非対応");
+            if (tier >= RaytracingTier::Tier1_1)
+            {
+                LogInfo(text);
+            }
+            else
+            {
+                LogWarning(text + "（RayQuery を使う機能を登録しない）");
+            }
+            return tier;
         }
 
         std::string_view SeverityName(D3D12_MESSAGE_SEVERITY severity)
@@ -231,6 +250,8 @@ namespace SDEngine::RenderHardwareInterface
 
         LogBindlessSupport(*device->device.Get());
         device->supports_enhanced_barriers = QueryEnhancedBarriersSupport(*device->device.Get());
+        // Debug Layer のコールバックを付ける前に問い合わせて持つ（後からの問い合わせは警告 989 を数えてしまう）。
+        device->raytracing_tier = LogRaytracingTier(*device->device.Get());
 
         DXGI_ADAPTER_DESC1 adapter_desc = {};
         device->adapter->GetDesc1(&adapter_desc);
@@ -326,6 +347,11 @@ namespace SDEngine::RenderHardwareInterface
     uint32_t Device::GetDebugWarningCount() const noexcept
     {
         return this->debug_counters.warnings.load(std::memory_order_relaxed);
+    }
+
+    RaytracingTier Device::GetRaytracingTier() const noexcept
+    {
+        return this->raytracing_tier;
     }
 
     uint32_t Device::GetDebugMessageCount() const noexcept

@@ -5,6 +5,7 @@
 #include <ranges>
 
 #include "Core/Assert.h"
+#include "RenderHardwareInterface/AccelerationStructure.h"
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -64,6 +65,7 @@ namespace SDEngine::RenderHardwareInterface
         }
         // Enhanced Barriers 用。取れなくても従来のバリアで動く（SetBarrierMode が止める）。
         commands->list.As(&commands->list7);
+        commands->list.As(&commands->list4);
         // 作った直後は記録中なので、閉じて Begin から使う形にそろえる。
         hr = commands->list->Close();
         if (FAILED(hr))
@@ -581,6 +583,20 @@ namespace SDEngine::RenderHardwareInterface
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
         barrier.UAV.pResource = buffer.GetResource();
         this->list->ResourceBarrier(1, &barrier);
+    }
+
+    void CommandList::BuildBottomLevelAS(BottomLevelAS& blas)
+    {
+        Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");
+        blas.RecordBuild(*this->list4.Get());
+        this->UavBarrier(blas.GetResultBuffer());
+    }
+
+    void CommandList::BuildTopLevelAS(TopLevelAS& tlas, uint32_t slot)
+    {
+        Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");
+        tlas.RecordBuild(*this->list4.Get(), slot);
+        this->UavBarrier(tlas.GetResultBuffer());
     }
 
     void CommandList::CopyBufferToReadback(Buffer& buffer, const ReadbackBuffer& readback)

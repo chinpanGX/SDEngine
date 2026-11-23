@@ -63,6 +63,9 @@
     <ClCompile Include="Common\ProtocolSamples.cpp" />
     <ClCompile Include="Common\TestFiles.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
+<ClCompile Include="Common\ReferenceRaycaster.cpp" />
+<ClCompile Include="Common\ReferenceRaycasterTests.cpp" />
+<ClCompile Include="RenderPipeline\RayTracedShadowTests.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\GpuTestContext.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
@@ -101,6 +104,7 @@
     <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
     <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\AccelerationStructureTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
@@ -285,11 +289,13 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <RaytracingShader Include="$(SDRoot)Runtime\Shaders\Raytracing\*.*" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

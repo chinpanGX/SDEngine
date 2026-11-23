@@ -1055,13 +1055,25 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // RT の影（FR-GI-01。40_検証 §3.8）。地面、箱、球と、斜めの Directional Light。真上のカメラ。RT の影のマスクは
+        // Deferred の影（CSM）を置き換えないので、画像は CSM の影のまま（比べる値は RayTracedShadowTests が測る）。
+        Result<TestSceneImage> RenderRtShadow(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_rt_shadow.scene",
+                                   .width = 512,
+                                   .height = 512,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 12> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 13> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
@@ -1072,7 +1084,8 @@ namespace SDEngine
                                                             {"test_placement", &RenderPlacementScene},
                                                             {"test_render_graph", &RenderRenderGraph},
                                                             {"test_clustered_lights", &RenderClusteredLights},
-                                                            {"test_shadows", &RenderShadows}}};
+                                                            {"test_shadows", &RenderShadows},
+                                                            {"test_rt_shadow", &RenderRtShadow}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)
