@@ -1,5 +1,7 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Protocol;
 
 namespace SDEngine.Editor.Core.Connection;
@@ -73,6 +75,9 @@ public sealed class RuntimeConnectionManager : IDisposable
     private bool _transportConnected;
     private bool _disposed;
     private IConnectSync? _sync;
+    private Action<int>? _exitedHandler;
+    private int? _exitCode;
+    private readonly RelayCommand _restart;
 
     /// <param name="context">状態の変更とタイムアウトを戻す先。null のときは、呼ばれたスレッドでそのまま行う。</param>
     public RuntimeConnectionManager(
@@ -97,6 +102,7 @@ public sealed class RuntimeConnectionManager : IDisposable
         _endpoint.Disconnected += OnTransportDisconnected;
         _endpoint.MessageReceived += OnMessageReceived;
         _endpoint.HandshakeRejected += OnHandshakeRejected;
+        _restart = new RelayCommand(Restart, CanRestart);
     }
 
     /// <summary>
@@ -142,6 +148,42 @@ public sealed class RuntimeConnectionManager : IDisposable
         }
     }
 
+    /// <summary>止まったときのランタイムの終了コード（S-15 に出す）。まだ分からない、止まっていない、エディタが強制終了した、のときは null か、そのときの値。</summary>
+    public int? ExitCode
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _exitCode;
+            }
+        }
+    }
+
+    /// <summary>今のランタイムのプロセス。起動していない、起動に失敗したときは null。再起動で替わる。</summary>
+    public IRuntimeProcess? Process
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _process;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 再起動のボタン（S-15）。止まっている間だけ使える。押すと、ランタイムを起動し直し、接続したら全体送りをやり直す
+    /// （きっかけ <c>Connect</c>）。自動では押さない（X-15）。
+    /// </summary>
+    public ICommand RestartCommand => _restart;
+
+    /// <summary>ランタイムとの接続が切れた（Stopped になった）とき。状態の通知（<see cref="StateChanged"/>）のあとに起こす。ギズモのドラッグの取りやめなどが受ける。</summary>
+    public event Action? Disconnected;
+
+    /// <summary>止まったあとで、終了コードが分かったとき。</summary>
+    public event Action? StopInfoChanged;
+
     /// <summary>ランタイムに渡す乱数のトークン。<see cref="HandshakeValidator"/> も、これと同じ値を期待する。</summary>
     public string Session { get; }
 
@@ -182,6 +224,7 @@ public sealed class RuntimeConnectionManager : IDisposable
                     Spawn = startup.Spawn,
                     Session = session,
                     RuntimeArguments = startup.RuntimeArguments,
+                    EditorPid = startup.EditorPid ?? Environment.ProcessId,
                 },
                 context,
                 owned);
@@ -234,7 +277,12 @@ public sealed class RuntimeConnectionManager : IDisposable
         {
             return;
         }
+        LaunchProcess();
+    }
 
+    // ランタイムを起動して、終了を見張る。起動できなければ止まる。
+    private void LaunchProcess()
+    {
         IRuntimeProcess process;
         try
         {
@@ -247,16 +295,72 @@ public sealed class RuntimeConnectionManager : IDisposable
             Stop($"Could not start Runtime.exe: {exception.Message}", killProcess: false);
             return;
         }
+        Action<int> handler = exitCode => OnProcessExited(process, exitCode);
         lock (_gate)
         {
             _process = process;
+            _exitedHandler = handler;
         }
-        process.Exited += OnProcessExited;
+        process.Exited += handler;
         if (process.HasExited)
         {
             // 購読する前に終わっていた。終了コードは分からない。
-            OnProcessExited(-1);
+            OnProcessExited(process, -1);
         }
+    }
+
+    private bool CanRestart()
+    {
+        lock (_gate)
+        {
+            return _state == ConnectionState.Stopped && _started && _options.Spawn && !_disposed;
+        }
+    }
+
+    /// <summary>
+    /// 止まっているランタイムを起動し直す（<see cref="RestartCommand"/> と同じ）。待ち受けはそのままで、状態を Connecting に戻し、
+    /// ランタイムを起動する。止まっていないとき、始めていないとき、閉じたあと、ランタイムを起動しない入口（<c>--no-spawn</c>）では何もしない。
+    /// </summary>
+    public void Restart()
+    {
+        IRuntimeProcess? old;
+        Action<int>? oldHandler;
+        lock (_gate)
+        {
+            if (!CanRestart())
+            {
+                return;
+            }
+            old = _process;
+            oldHandler = _exitedHandler;
+            _process = null;
+            _exitedHandler = null;
+            _stopReason = null;
+            _exitCode = null;
+            _transportConnected = false;
+            _connectTimer = CreateTimer(_options.ConnectTimeout, TimeoutKind.Connect);
+            _totalTimer = CreateTimer(_options.InitTotalTimeout, TimeoutKind.Total);
+            SetState(ConnectionState.Connecting);
+        }
+        if (old is not null)
+        {
+            if (oldHandler is not null)
+            {
+                old.Exited -= oldHandler;
+            }
+            old.Kill();
+            old.Dispose();
+        }
+        LaunchProcess();
+    }
+
+    /// <summary>
+    /// 応答しないランタイムを、利用者が選んで強制終了し、起動し直す（[強制終了して再起動]。X-16）。自動では呼ばない。
+    /// </summary>
+    public void ForceRestart()
+    {
+        Stop("Runtime was force-quit.", killProcess: true);
+        Restart();
     }
 
     /// <summary>状態が <paramref name="state"/> になるまで待つ。<paramref name="timeout"/> までに ならなければ <see cref="TimeoutException"/>。</summary>
@@ -326,9 +430,9 @@ public sealed class RuntimeConnectionManager : IDisposable
             _sync.ConnectSyncApplied -= OnConnectSyncApplied;
             _sync.ConnectSyncFailed -= OnConnectSyncFailed;
         }
-        if (process is not null)
+        if (process is not null && _exitedHandler is not null)
         {
-            process.Exited -= OnProcessExited;
+            process.Exited -= _exitedHandler;
         }
 
         var exited = false;
@@ -385,6 +489,7 @@ public sealed class RuntimeConnectionManager : IDisposable
         }
         _state = state;
         StateChanged?.Invoke(state);
+        _restart.NotifyCanExecuteChanged();
     }
 
     private void Post(Action action)
@@ -414,6 +519,7 @@ public sealed class RuntimeConnectionManager : IDisposable
             CancelTimers();
             SetState(ConnectionState.Stopped);
         }
+        Disconnected?.Invoke();
         if (killProcess)
         {
             process?.Kill();
@@ -461,6 +567,14 @@ public sealed class RuntimeConnectionManager : IDisposable
 
     private void OnTransportDisconnected()
     {
+        lock (_gate)
+        {
+            // 再起動した直後に、前のランタイムの接続の終わりが届くことがある。新しいランタイムはまだつながっていないので、止めない。
+            if (_state == ConnectionState.Connecting && !_transportConnected)
+            {
+                return;
+            }
+        }
         Stop("Runtime connection lost.", killProcess: true);
     }
 
@@ -470,16 +584,33 @@ public sealed class RuntimeConnectionManager : IDisposable
         Stop(message, killProcess: false);
     }
 
-    private void OnProcessExited(int exitCode)
+    private void OnProcessExited(IRuntimeProcess process, int exitCode)
     {
         Post(() =>
         {
-            var wasConnected = State == ConnectionState.Connected;
+            bool wasConnected;
+            bool alreadyStopped;
+            lock (_gate)
+            {
+                if (!ReferenceEquals(_process, process) || _disposed)
+                {
+                    // 再起動で替わった、前のランタイムの終了。
+                    return;
+                }
+                _exitCode = exitCode;
+                wasConnected = _state == ConnectionState.Connected;
+                alreadyStopped = _state == ConnectionState.Stopped;
+            }
             Stop(
                 wasConnected
                     ? $"Runtime exited unexpectedly (exit code {exitCode})."
                     : $"Runtime exited before it was ready (exit code {exitCode}).",
                 killProcess: false);
+            if (alreadyStopped)
+            {
+                // 切断を先に見つけていた。終了コードだけが、あとから分かった。
+                StopInfoChanged?.Invoke();
+            }
         });
     }
 

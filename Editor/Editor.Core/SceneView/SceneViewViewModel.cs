@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Registration;
@@ -38,6 +39,7 @@ public sealed class SceneViewViewModel : ObservableObject
     private int _attachCount;
     private int _detachCount;
     private int _reattachCount;
+    private RuntimeStoppedViewModel? _runtimeStopped;
 
     /// <summary>描き先を失った（ParentLost 以外）あと、<c>ViewReady</c> を受けないまま <c>ViewAttach</c> を送り直す回数の上限。繰り返しを防ぐ。</summary>
     public const int MaxReattachAttempts = 3;
@@ -72,6 +74,16 @@ public sealed class SceneViewViewModel : ObservableObject
 
     /// <summary>このビューの表示の設定。<c>SetViewOptions</c> を送るのはこれだけ。</summary>
     public SceneViewOptions Options { get; }
+
+    /// <summary>
+    /// ランタイムが止まっている、またはハングしているときの表示（S-15。FR-EDT-15）。Scene View のパネルの中に置く。
+    /// 出ている間は、パネルが入れ物（<c>HwndHost</c>）を隠す（<c>HwndHost</c> の上には WPF を重ねて描けないため）。
+    /// </summary>
+    public RuntimeStoppedViewModel? RuntimeStopped
+    {
+        get => _runtimeStopped;
+        set => SetProperty(ref _runtimeStopped, value);
+    }
 
     /// <summary>ツールバー（カメラ設定の速度の数値欄）。</summary>
     public SceneViewToolbarViewModel Toolbar { get; }

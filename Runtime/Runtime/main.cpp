@@ -551,6 +551,8 @@ namespace
             SDEngine::LogError("RuntimeReady を送れない");
             return 1;
         }
+        // ハングの検知の心拍（FR-EDT-15）。メインループの frameIndex を載せる。
+        editor.StartHeartbeat();
         SDEngine::LogInfo("--null-render: GPU を使わずに待つ");
 
         using Clock = std::chrono::steady_clock;
@@ -574,6 +576,7 @@ namespace
         Clock::time_point previous_frame = Clock::now();
         while (options.frame_count == 0 || frame < options.frame_count)
         {
+            editor.SetHeartbeatFrameIndex(static_cast<int32_t>(frame));
             editor.ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
                                    [&](const SDEngine::EditorLink::Envelope& envelope) {
                                        NoteEditorMessage(envelope, editor_lifetime);
@@ -898,6 +901,8 @@ namespace
             {
                 SDEngine::LogError("RuntimeReady を送れない");
             }
+            // ハングの検知の心拍（FR-EDT-15）。メインループの frameIndex を載せる。
+            editor->StartHeartbeat();
         }
 
         // Stats は 10 Hz まで送る（FR-EDT-03）。接続が閉じていて送れないときは、何もしない（切断の扱いは FR-EDT-13
@@ -1085,6 +1090,7 @@ namespace
             const Clock::time_point frame_start = Clock::now();
             if (editor)
             {
+                editor->SetHeartbeatFrameIndex(static_cast<int32_t>(frame));
                 // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
                 // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
                 // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
@@ -1240,7 +1246,11 @@ namespace
                     scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
                                                  scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
                     // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
-                    if (editor != nullptr && !scene_view->overlay_failed)
+                    // CaptureFrame の editorOverlay が false のフレームは、足さずに書く（D-EDT-16。FR-EDT-15
+                    // の再起動の前後の画像は、 フレームごとに変わる Stats を含めずに比べる）。
+                    const bool capture_without_overlay =
+                        frame_capture && frame_capture->HasPending() && !frame_capture->GetPending().editor_overlay;
+                    if (editor != nullptr && !scene_view->overlay_failed && !capture_without_overlay)
                     {
                         if (!scene_view->overlay)
                         {
@@ -1278,7 +1288,8 @@ namespace
                     commands.Draw(3);
                 }
                 // CaptureFrame
-                // の依頼があれば、描き終えた絵を読み戻しのバッファに写す（エディタ用の表示は、まだ描かない）。
+                // の依頼があれば、描き終えた絵を読み戻しのバッファに写す（editorOverlay が false
+                // なら、エディタ用の表示は描いていない）。
                 if (frame_capture && frame_capture->HasPending())
                 {
                     if (!capture_readback || capture_readback->GetWidth() != back_buffer.GetWidth() ||

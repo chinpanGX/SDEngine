@@ -374,8 +374,8 @@ namespace SDEngine::EditorLink
 
     // 次のフレームを PNG に書く（FR-EDT-09。D-EDT-16）。ランタイムが描いた絵を取り出す、テスト用の問い合わせ。
     // view_id は描くビュー（Scene View の接続まで、ランタイムの窓 1 つだけなので 0）。path は書く PNG の絶対パス。
-    // editor_overlay が false なら、ギズモ、グリッド、Stats などエディタ用の表示を消して書く（今のランタイムは、
-    // エディタ用の表示をまだ描かないので、どちらの値でも同じ絵になる）。応答は CaptureFrameResult。
+    // editor_overlay が false なら、ギズモ、グリッド、Stats などエディタ用の表示を消して書く（ランタイムは、その
+    // フレームだけ、エディタ用の表示を描かない）。応答は CaptureFrameResult。
     struct CaptureFrame
     {
         static constexpr std::string_view TYPE_NAME = "CaptureFrame";

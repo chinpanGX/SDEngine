@@ -41,6 +41,8 @@ public partial class MainWindow : Window
 {
     private readonly LayoutPersistence _layout;
     private readonly RuntimeConnectionManager _connection;
+    private readonly HangDetector _hangDetector;
+    private readonly RuntimeStoppedViewModel _runtimeStopped;
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
@@ -92,6 +94,13 @@ public partial class MainWindow : Window
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
         new ConnectionStatusViewModel(connection).ConnectTo(viewModel.StatusBar);
+        // ランタイムが止まったとき、ハングしたときの表示（S-15。FR-EDT-15）は、Scene View のパネルの中に出す。ハングの検知は、ランタイムの心拍を見る。
+        // どちらも、自動では何もしない（再起動、強制終了は利用者がボタンで選ぶ。X-15、X-16）。
+        var uiContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
+        _hangDetector = new HangDetector(TimeProvider.System, () => connection.Process, new DebuggerProbe());
+        _hangDetector.Attach(connection.Channel);
+        _runtimeStopped = new RuntimeStoppedViewModel(connection, _hangDetector, uiContext);
+        sceneView.RuntimeStopped = _runtimeStopped;
 
         // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ピッキング、ギズモの受け手は、それぞれの要件が足す。
         _events = new RuntimeEventRouter(connection.Channel);
@@ -267,6 +276,8 @@ public partial class MainWindow : Window
         _events.Dispose();
         _edits.Dispose();
         _sync.Dispose();
+        _runtimeStopped.Dispose();
+        _hangDetector.Dispose();
         _connection.Dispose();
     }
 
