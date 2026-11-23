@@ -52,7 +52,7 @@
 | ファイル監視とホットリロード | FR-PRJ-03 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-03.md) RunTests.bat Debug は RESULT: PASS。10 回の最大値は Profile 0.096 秒、テクスチャ 0.033 秒、シェーダ 0.161 秒。Profile の完了は SyncApplied(DocumentReload)、GuidTextureTable の使い手とヘッドレスのドキュメント監視は後続の要件で足す。 | 検証済み |
 | 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) RESULT: PASS - L0, L1 and L2 image tests（Debug）。画像の候補は承認待ち。 | 検証済み |
 | Rendering Debugger の登録の仕組み | FR-DBG-01 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-01.md) RunTests Debug: 受け入れ条件 1・2 は PASS。L1 doctest の FAIL は既知で揺れる FR-RHI-03 のメモリ増加の CHECK のみ。 | 検証済み |
-| Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) | 未着手 |
+| Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) RunTests.bat Debug は RESULT: PASS（UI は DisplayStats）。 | 検証済み |
 | ランタイム画像の Scene View 表示 | FR-SV-01 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-01.md) | 未着手 |
 | シーンの保存と読み込み | FR-EDT-09 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | GUID と .meta（FR-PRJ-05）と、描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-EDT-09.md) | 未着手 |
 | ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) | 未着手 |

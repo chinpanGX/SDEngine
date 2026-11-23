@@ -110,6 +110,7 @@
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
+    <ClCompile Include="Core\FrameStatsTests.cpp" />
     <ClCompile Include="Core\MathTests.cpp" />
     <ClCompile Include="Core\TaskTests.cpp" />
     <ClCompile Include="Core\ThreadPoolTests.cpp" />
@@ -184,6 +185,7 @@
     <ClCompile Include="RenderPipeline\VolumeParameterTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeBlendTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeDebugPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\DisplayStatsPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />

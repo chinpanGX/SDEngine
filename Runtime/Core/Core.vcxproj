@@ -40,6 +40,7 @@
     <ClCompile Include="Assert.cpp" />
     <ClCompile Include="Async.cpp" />
     <ClCompile Include="FatalError.cpp" />
+    <ClCompile Include="FrameStats.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="Math.cpp" />
@@ -68,6 +69,7 @@
     <ClInclude Include="Async.h" />
     <ClInclude Include="DebugPanel.h" />
     <ClInclude Include="FatalError.h" />
+    <ClInclude Include="FrameStats.h" />
     <ClInclude Include="AutoRegistry.h" />
     <ClInclude Include="FrameTiming.h" />
     <ClInclude Include="Guid.h" />

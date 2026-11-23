@@ -134,7 +134,7 @@ public static class RenderGraphViewerAppExtensions
 
     // 同じ段にタブで重なっていることがあるので、見出しを選んで前に出す。見出しの文字（TextBlock）の親が TabItem で、UIA の SelectionItem で選ぶ
     // （合成マウス入力は使わない）。すでに前に出ている（見出しが無い）ときは何もしない。
-    private static void ShowPanelTab(EditorApp app, string title)
+    internal static void ShowPanelTab(EditorApp app, string title)
     {
         var header = app.MainWindow.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text).And(cf.ByName(title)));
         for (var element = header; element is not null; element = element.Parent)

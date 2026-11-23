@@ -25,6 +25,7 @@
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
 #include "Core/DebugPanel.h"
+#include "Core/FrameStats.h"
 #include "Core/Log.h"
 #include "Core/ProcessMemory.h"
 #include "Core/TaskScheduler.h"
@@ -32,6 +33,7 @@
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
 #include "EditorLink/DebugPanelService.h"
+#include "RenderPipeline/Debug/DisplayStatsPanel.h"
 #include "RenderPipeline/Debug/VolumeDebugPanel.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
@@ -778,8 +780,20 @@ namespace
             }
         } pass_timing_panel_reset;
         using Clock = std::chrono::steady_clock;
-        std::optional<Clock::time_point> previous_frame_start;
-        float frames_per_second = 0.0f;
+        // Display Stats（FR-DBG-02）と Stats イベントの元。GPU 時間は、GPU タイマの結果が読めた（数フレーム遅れる）
+        // ときに入れ替え、読めるまでは未計測（負の値）を Stats に渡す。
+        SDEngine::FrameStats frame_stats;
+        uint64_t last_gpu_timings_frame = 0;
+        float latest_gpu_milliseconds = 0.0f;
+        bool has_gpu_milliseconds = false;
+        SDEngine::RenderPipeline::SetDisplayStatsPanelSource(&frame_stats);
+        struct DisplayStatsPanelReset
+        {
+            ~DisplayStatsPanelReset()
+            {
+                SDEngine::RenderPipeline::SetDisplayStatsPanelSource(nullptr);
+            }
+        } display_stats_panel_reset;
 
         std::optional<GltfView> gltf_view;
         if (options.gltf_path)
@@ -857,12 +871,6 @@ namespace
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
             const Clock::time_point frame_start = Clock::now();
-            if (previous_frame_start)
-            {
-                const std::chrono::duration<float> interval = frame_start - *previous_frame_start;
-                frames_per_second = interval.count() > 0.0f ? 1.0f / interval.count() : 0.0f;
-            }
-            previous_frame_start = frame_start;
             if (editor)
             {
                 // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
@@ -1015,18 +1023,26 @@ namespace
             // が読めた最新のフレームだけ足す（同じ読み戻しは数えない）。
             pass_timing_averager.AddFrame((*gpu_timer)->GetTimingsFrame(), (*gpu_timer)->GetPassTimings(),
                                           (*gpu_timer)->GetFrameMilliseconds());
+            // CPU 時間は、メインループ 1 回の初めから Present を呼び終えるまで（Present の待ちを含む。FR-DBG-02）。
+            const std::chrono::duration<float, std::milli> cpu_time = Clock::now() - frame_start;
+            if (const uint64_t timings_frame = (*gpu_timer)->GetTimingsFrame();
+                timings_frame != 0 && timings_frame > last_gpu_timings_frame)
+            {
+                last_gpu_timings_frame = timings_frame;
+                latest_gpu_milliseconds = static_cast<float>((*gpu_timer)->GetFrameMilliseconds());
+                has_gpu_milliseconds = true;
+            }
+            frame_stats.AddFrame({.cpu_milliseconds = cpu_time.count(), .gpu_milliseconds = latest_gpu_milliseconds});
             if (stats_sender)
             {
-                // CPU 時間は、メインループ 1 回分。GPU 時間は測っていないので負の値を渡し、Display Stats（FR-DBG-02）が
-                // FrameStats の値に替える。
-                const std::chrono::duration<float, std::milli> cpu_time = Clock::now() - frame_start;
-                stats_sender->Update(Clock::now(),
-                                     SDEngine::EditorLink::StatsSample{.fps = frames_per_second,
-                                                                       .cpu_ms = cpu_time.count(),
-                                                                       .gpu_ms = -1.0f,
-                                                                       .debug_layer_enabled = enable_debug_layer,
-                                                                       .debug_layer_error_count = static_cast<int32_t>(
-                                                                           (*device)->GetDebugErrorCount())});
+                stats_sender->Update(
+                    Clock::now(),
+                    SDEngine::EditorLink::StatsSample{
+                        .fps = frame_stats.GetFps(),
+                        .cpu_ms = frame_stats.GetCpuMilliseconds(),
+                        .gpu_ms = has_gpu_milliseconds ? frame_stats.GetGpuMilliseconds() : -1.0f,
+                        .debug_layer_enabled = enable_debug_layer,
+                        .debug_layer_error_count = static_cast<int32_t>((*device)->GetDebugErrorCount())});
             }
             ++frame;
         }
