@@ -22,7 +22,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 - 実装専用の worktree は `C:\Work\SDEngine-impl`、`SDEngine-impl2`、`SDEngine-impl3`、`SDEngine-impl4`。各 worktree に同時に 1 要件まで割り当てる。
 - `pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <他で実装中のID>]` で候補を出す。互いに依存せず、同じファイルやクラスを作らない要件を選び、担当にパスとブランチを渡す。ビルドとテストは割り当て先で実行する。
-- 同じまとまりを分担する場合の枝名と取り込みは development-rules §5 に従う。担当の進捗は 10 分ごとに log と status で確かめ、報告せずに止まっていれば続きを頼む。main へのマージは 1 つずつ行う。
+- 同じまとまりを分担する場合の枝名と取り込みは development-rules §5 に従う。担当の進捗は 10 分ごとに log と status で確かめ、報告せずに止まっていれば続きを頼む。**担当の終わりの知らせ（task-notification の completed）が来たのに 1 行の返事が無いときは、見回りを待たずに、すぐ `git -C <worktree> log -1` と status を見て SendMessage で続きを頼む（D-PH-38）。** 担当を起こすプロンプトには「Codex、サブエージェント、長いコマンドは前面で待ち、返事の 1 行を出すまでターンを終えない」と書く。main へのマージは 1 つずつ行う。
 
 ## 1. まとまりの初めに
 

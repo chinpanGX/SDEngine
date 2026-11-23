@@ -6,8 +6,14 @@
 
 ## 決まり
 
-- Codex を呼ぶときは、いつも `pwsh -NoProfile -File C:\Work\SDEngine\Tools\codex.ps1 <impl|fix|review> -Id <ID> -WorkTree <worktree> ...` を **`run_in_background` で**実行し、終わりの知らせを待つ（10 分を超えることがある）。待つあいだは何もしない（ターンを終えてよい。知らせが次のメッセージで届く）。モデルと推論の強さはスクリプトが決める（`-Model`、`-Effort` は付けない）。
-- **サブエージェント（代わりの実装者、代わりのレビュー役、動作検証）は、`run_in_background` を使わずに前面で起こし、結果を受け取ってから次へ進む。** サブエージェントのあなたがターンを終えると、それが進める役への返事になる。途中の状態（「途中」「返事待ち」）で返さない。
+- **待つあいだにターンを終えない（D-PH-38）。** あなたがターンを終えると、進める役には「完了・報告なし」に見え、知らせで起き直せずに止まったままになることがある。ターンを終えるのは、下の「返事」の 1 行を出すときだけ。
+- Codex を呼ぶときは、いつも `pwsh -NoProfile -File C:\Work\SDEngine\Tools\codex.ps1 <impl|fix|review> -Id <ID> -WorkTree <worktree> ...` を使う（10 分を超えることがある）。`run_in_background` は使わず、次の形で前面で待つ。モデルと推論の強さはスクリプトが決める（`-Model`、`-Effort` は付けない）。
+  1. 起こす（PowerShell）: `$p = Start-Process pwsh -ArgumentList '-NoProfile','-File','C:\Work\SDEngine\Tools\codex.ps1','<impl|fix|review>','-Id','<ID>','-WorkTree','<worktree>',...（ほかの引数も 1 つずつ） -RedirectStandardOutput <worktree>\Build\codex-out.txt -RedirectStandardError <worktree>\Build\codex-err.txt -WindowStyle Hidden -PassThru; $p.Id`
+  2. 待つ（タイムアウト 600000 ms で前面）: `Wait-Process -Id <pid> -Timeout 570 -ErrorAction SilentlyContinue; if (Get-Process -Id <pid> -ErrorAction SilentlyContinue) { 'running' } else { 'done' }`。`running` なら同じコマンドをくり返す。
+  3. `done` になったら、`<worktree>\Build\codex-out.txt` の終わりの数十行を読む（これが `codex.ps1` の出力）。
+- **サブエージェント（代わりの実装者、代わりのレビュー役、動作検証）は、Agent ツールに `run_in_background` を付けずに前面で起こし、結果を受け取ってから次へ進む。** 付けると、上と同じに止まる。サブエージェントにも「サブエージェントとコマンドを background で動かさず、前面で待つ」と書いて渡す。
+- **長いコマンド（`RunTests.bat`、ビルド）も前面で**、タイムアウト 600000 ms で実行する。`run_in_background` を使わない。
+- 途中の状態（「途中」「返事待ち」）で返さない。
 - **ファイルの読み書きとビルドは、worktree の中だけで行う。** `C:\Work\SDEngine`（`main`）には書き込まない（`docs/tools/` と `Tools/` のスクリプトを呼ぶのは可）。サブエージェントにも worktree のパスを明記して渡す。
 - **テストの回し方（D-PH-32）:** 実装と直しのあいだは、関係するプロジェクトのビルドと、関係するテストだけ（`dotnet test --filter`、doctest の `-tc=`、`Tools/sd.ps1 build -Project`）を動かす。`RunTests.bat` の全体は、動作検証で 1 回だけ回す（直したあとの動作検証でも 1 回）。代わりの実装者にも、そう頼む。
 - **マウスとキーの操作のテスト:** UI テストは本物のカーソルとキーボードを動かし、利用者の入力を奪う。マウスやキーの操作の受け入れ条件は、(1) ロジック（ViewModel、ShortcutDispatcher など）の xUnit、(2) ウィンドウへ `SendMessage`/`PostMessage` で WM_* を直接送るテスト（カーソルとフォーカスを使わない）で確かめる。FlaUI で本物のマウスやキーを動かすのは、つながりの確認の 1〜2 本だけにし、まとまりの終わりの全体の UI テスト（D-PH-33）で回す。受け入れ条件は減らさない（確かめる層を移すだけ）。代わりの実装者にも、そう頼む。
@@ -80,7 +86,7 @@
 
 ## 返事（これ以外は書かない）
 
-返事は、手順の 7 まで終わってから 1 回だけ出す（返事は 1 回しか届かない）。Codex やサブエージェントの終わりを待つあいだは、返事を出さずにターンを終える（知らせが次のメッセージで届く）。
+返事は、手順の 7 まで終わってから 1 回だけ出す（返事は 1 回しか届かない）。Codex やサブエージェントの終わりは、前面で待つ（ターンを終えない。D-PH-38）。
 
 ```
 <ID> | 検証済み / 実装済み・未検証 / 判断が要る / 止めた | <コミットの短いハッシュ / なし> | <1 行の要約>
