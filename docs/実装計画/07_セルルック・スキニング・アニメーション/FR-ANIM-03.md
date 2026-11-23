@@ -35,7 +35,7 @@
 2. `SkinningPass` の書き先を `SkinnedVertexHistory` にし、テスト 1、2 を通す。
 3. `ToonForwardPass`、`ToonOutlinePass` とシェーダに、前フレームの位置からのモーションベクトルを足す。
 4. テスト 3 を足して通す。
-5. 画像テストを作る（2 つの続いた時刻を描く方法は確認したいことの 1）。候補を作る（承認待ち）。
+5. 画像テストを作る（2 つの続いた時刻の描き方と Motion Vectors の書き出しは決めたこと 3）。候補を作る（承認待ち）。
 6. `test_animation_pose`（FR-ANIM-02）の Scene Color の候補が変わらないこと（差が 0）を確かめる。
 7. `RunTests.bat` を回す。
 
@@ -68,7 +68,7 @@ TEST_CASE("while an Animator plays, the pose version advances every frame")
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 画像テスト | ヘッドレス実行（FR-TST-01）で、`test_animation_pose` の配置を歩行の t = 0.5 秒と、その 1 フレーム後の 2 つの続いた時刻で描き（`--animation-time`。FR-ANIM-02）、2 枚目の Scene Color と Motion Vectors の両方を候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。描き方は確認したいことの 1 | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
+| 画像テスト | ヘッドレス実行（FR-TST-01）で、`test_animation_pose` の配置を歩行の t = 0.5 秒と、その 1 フレーム後の 2 つの続いた時刻で描き（`--animation-time`。FR-ANIM-02）、2 枚目の Scene Color と Motion Vectors の両方を候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。描き方は決めたこと 3（`--frames 2 --fixed-delta` と `--capture-texture MotionVectors`。マニフェストの `args` に書く。FR-ANIM-02 の決めたこと 3） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
 | （補助）前フレームの頂点 | `SkinnedVertexHistoryTests.cpp`（doctest の GPU のテスト） | `Build/test-results.txt` の「L1 C++ unit tests (doctest)」の行 |
 | （補助）前の候補を変えない | `test_animation_pose` の Scene Color の候補との差が 0（D-TST-12 の (1)。モーションベクトルを足しても Scene Color は変わらない） | `Build/test-results.txt` の L2 の行 |
 | （共通）Debug Layer、ヒープ確保 | エラーと警告が 0（NFR-02）。毎フレームのヒープ確保 0（NFR-11。`Runtime.exe --count-allocations --play` で `test_animation_pose` を回す） | `Build/test-log.txt`、`Build/test-results.txt` |
@@ -84,11 +84,11 @@ TEST_CASE("while an Animator plays, the pose version advances every frame")
 - 前フレームのワールド行列（`FrameConstants` の前フレームの行列。FR-RND-01）と、前フレームの変形後の頂点を組み合わせたときに、静止したキャラクターの Motion Vectors が全画素 0 になること。
 - 影（Shadow Map）のパスは、モーションベクトルを書かないので今のバッファだけを読むこと。
 
-### 確認したいこと
-
-1. 2 つの続いた時刻を描き、2 枚目の Motion Vectors を画像として比べる方法が決まっていない。`--animation-time` は「再生はせず、その時刻の姿勢を 1 回当てて描く」（[40_検証](../../仕様書/品質/40_検証.md) の引数の一覧）ので、1 回の実行で 2 つの時刻を描けない。また、出力の画像は最後のフレームの出力（Scene Color をトーンマップしたもの）で、Motion Vectors を選んで書き出す引数が無い（同じ一覧に無い）。案: (a) `--animation-time` を、`--frames 2` と `--fixed-delta`（FR-DEMO-01 の引数）と一緒に渡したときは「1 フレーム目をその時刻にし、以後は固定の経過時間で進める」と定め、Motion Vectors はトゥーン用デバッグパネル（FR-DBG-09）や Post / TAA のパネルと同じデバッグ表示を選ぶ引数で書き出す、(b) Motion Vectors を読み戻して値で判定する doctest の GPU のテスト（D-TST-11）に替え、画像は Scene Color だけを比べる。おすすめは (a)（決めたことの 1 のまま、引数の意味を足すだけ。引数は 40_検証 の注に足す）。MToon のシェーディング（FR-TOON-02）の確認したいことの 1、トゥーン用デバッグパネル（FR-DBG-09）の確認したいことの 1 と一緒に決める。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 画像テストは、`test_animation_pose` の配置で、歩行の 2 つの続いた時刻（t = 0.5 秒と、その 1 フレーム後）を描き、2 枚目の Scene Color と Motion Vectors の両方を候補として保存する（MV の画像は、TAA の前に動きを確かめる手段になる）。
 2. まとまりのファイルの補足「一部は TAA と画面空間エフェクトのときに作る」は、TAA と Motion Blur がモーションベクトルを使う部分だけと読む。この要件では、モーションベクトルを書くところまでを「検証済み」の対象にする。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: `--animation-time <秒>` を `--frames <N>` と `--fixed-delta <秒>`（FR-DEMO-01 の引数）と一緒に渡したときは、「1 フレーム目をその時刻の姿勢にし、2 フレーム目からは固定の経過時間で Animator を進める」と定める（`--frames 1` のときは今の意味と同じ）。この要件の画像は `--animation-time 0.5 --frames 2 --fixed-delta 0.0166667`。Motion Vectors の画像は、書き出す RenderGraph のリソースを名前で選ぶ汎用の引数 `--capture-texture <リソース名>`（既定は出力。`MotionVectors` を選ぶと、画素あたりの動き (x, y) を R = 0.5 + 32x、G = 0.5 + 32y、B = 0 に写して 0〜1 に切る。倍率 32 は `kMotionVectorCaptureScale` の 1 か所に置く）で書き出す。Scene Color の画像と Motion Vectors の画像は、同じシーン `test_animation_pose` の 2 つのマニフェストの項目（`test_animation_pose_next`、`test_animation_pose_motion_vectors`。`scene` と `args` を持つ）にする。2 つの引数の名前は、作るときに 40_検証 の起動の引数の注に足す。理由: デバッグ表示の有無に頼らずにどのリソースでも画像にでき、GBuffer や AO の画像を足すときも同じ引数で済む。
