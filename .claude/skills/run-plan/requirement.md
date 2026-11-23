@@ -11,6 +11,8 @@
 - **ファイルの読み書きとビルドは、worktree の中だけで行う。** `C:\Work\SDEngine`（`main`）には書き込まない（`docs/tools/` と `Tools/` のスクリプトを呼ぶのは可）。サブエージェントにも worktree のパスを明記して渡す。
 - **テストの回し方（D-PH-32）:** 実装と直しのあいだは、関係するプロジェクトのビルドと、関係するテストだけ（`dotnet test --filter`、doctest の `-tc=`、`Tools/sd.ps1 build -Project`）を動かす。`RunTests.bat` の全体は、動作検証で 1 回だけ回す（直したあとの動作検証でも 1 回）。代わりの実装者にも、そう頼む。
 - **複数の要件（D-PH-32）:** 要件 ID がカンマでつないで渡されたら、並びの順に 1 件ずつ手順 1〜6 を回し、要件ごとにコミットする。手前の要件が「判断が要る」「止めた」になったら、残りは始めずに返す。返事は要件ごとに 1 行。
+- **先に要るもの:** 作業の計画に「先に要るもの」の節が無いことは、止める理由にしない。「作るファイルとクラス」「手順」で使う既存のクラスが worktree にあるかを確かめ、無いものだけを「判断が要る」にする。
+- **`RunTests.bat` は PowerShell から呼ぶ**（Git Bash の `cmd /c` から呼ぶと、結果が壊れることがある）。
 - **読むのは、報告だけ。** `codex.ps1` の出力、サブエージェントの返事、`<worktree>\Build\test-results.txt`。Codex の `.log`、`test-log.txt` の全文、コードの差分、作業の計画、まとまりのファイルは読まない（必要なら `grep` で該当行だけ）。
 - **状態の書き換え:** `pwsh -NoProfile -File C:\Work\SDEngine\docs\tools\Set-PlanStatus.ps1 -Root <worktree> -Id <ID> -Status <状態> [-Note <補足に足す文>]`。
 - git は `git -C <worktree>` で行う。ブランチを切り替えない。`main` に触らない。`git push` をしない。
