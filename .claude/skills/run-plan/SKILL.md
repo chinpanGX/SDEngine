@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、Claude だけで完結する: 実装と失敗の直しは Sonnet、動作検証は Sonnet、コードレビューは Opus のサブエージェントに任せる（D-PH-40）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
+description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、Claude だけで完結する: 実装と失敗の直しは Sonnet、動作検証は Sonnet、コードレビューは土台と大きい差分を Opus、ほかを Sonnet のサブエージェントに任せる（D-PH-40、D-PH-48）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
 argument-hint: "[開始するまとまりの番号（省略すると Get-PlanStatus の次の要件から）]"
 ---
 
@@ -22,7 +22,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 - 実装専用の worktree は `C:\Work\SDEngine-impl`、`SDEngine-impl2`、`SDEngine-impl3`、`SDEngine-impl4`（slot 1〜4）。各 worktree に同時に 1 要件まで割り当てる。worktree は使い回し、ほかの場所に新しく作らない（D-PH-43）。
 - `pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <他で実装中のID>]` で候補を出す。互いに依存せず、同じファイルやクラスを作らない要件を選び、担当にパスとブランチを渡す。ビルドとテストは割り当て先で実行する。
-- 同じまとまりを分担する場合の枝名と取り込みは development-rules §5 に従う。担当の進捗は 10 分ごとに log と status で確かめ、報告せずに止まっていれば続きを頼む。**担当の終わりの知らせ（task-notification の completed）が来たのに 1 行の返事が無いときは、見回りを待たずに、すぐ `git -C <worktree> log -1` と status を見て SendMessage で続きを頼む（D-PH-38）。** 担当を起こすプロンプトには「サブエージェントと長いコマンドは前面で待ち、返事の 1 行を出すまでターンを終えない」と書く。main へのマージは 1 つずつ行う。
+- 同じまとまりを分担する場合の枝名と取り込みは development-rules §5 に従う。**見回りは Monitor で行う（D-PH-46）。** 担当を起こしているあいだは、Monitor ツール（`timeout_ms: 1800000`）で `pwsh -NoProfile -File C:/Work/SDEngine/Tools/Watch-Worktrees.ps1` を動かし、出た行にだけ反応する。`COMMIT` は記録だけでよい（返事は担当の知らせで受ける）。`STALL` は、その worktree の担当が止まった疑いなので、`git -C <worktree> log -1` と status を見て、担当が生きていれば SendMessage で続きを頼み、終わっていれば同じ要件で起こし直す。`END`（30 分の期限）が来たら、Monitor を起こし直す。固定の時間ごとに `date`、`git status`、`ListAgents` を回して見回らない（そのたびに大きな文脈を読み直すため）。**担当の終わりの知らせ（task-notification の completed）が来たのに 1 行の返事が無いときは、見回りを待たずに、すぐ `git -C <worktree> log -1` と status を見て SendMessage で続きを頼む（D-PH-38）。** 担当を起こすプロンプトには「サブエージェントと長いコマンドは前面で待ち、返事の 1 行を出すまでターンを終えない」と書く。main へのマージは 1 つずつ行う。
 
 ## 1. まとまりの初めに
 
@@ -77,7 +77,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 - **要件ごとの作業の計画（`docs/実装計画/<番号>_<名前>/<ID>.md`）は読まない。** 実装者と検証のサブエージェントが、パスから自分で読む。進める役が要るのは「確認したいこと」だけで、それは `Get-PlanQuestions.ps1` で出す。
 - **まとまりのファイル（`docs/実装計画/<番号>_<名前>.md`）も、状態を変えるためには読まない。** 次の要件は `Get-PlanStatus.ps1` で出し、状態の書き換えはスクリプトで行う（状態の書き換え）。読むのは、§1 の初めに冒頭の説明を見るときだけ。
 - **状態の書き換え:** `pwsh -NoProfile -File C:\Work\SDEngine\docs\tools\Set-PlanStatus.ps1 -Root <worktree> -Id <ID> -Status <状態> [-Note <補足に足す文>]`。worktree のブランチにまだこのスクリプトが無くても動くよう、`main` のスクリプトを `-Root` で worktree に向けて呼ぶ。出力は 1 行。
-- 進み具合は、実装計画の状態の欄と git が正。会話が圧縮されたら、§0 の 2 と 4 から状況を取り直して続ける（覚えていることに頼らない）。
+- 進み具合は、実装計画の状態の欄と git が正。会話が圧縮されたら、§0 の 2 と 4 から状況を取り直して続ける（覚えていることに頼らない）。このプロジェクトでは、文脈を小さく保つために、自動の圧縮を早めに起こす設定にしてある（`.claude/settings.json` の `env`。D-PH-46）。圧縮は何度も起きる前提で、動いている担当（worktree、要件 ID）と、まとまりの段階は、いつでも `Use-Worktree.ps1 -List`、`Get-PlanStatus.ps1`、`git log main..<枝>` から取り直せるようにする。
 - サブエージェントには、ファイルのパスを渡す（中身を貼らない）。返事は 1 行で求める。
 - worktree ごとに 1 回に 1 要件。並列の上限は §0.5 に従う。要件の担当には、worktree のパスを渡す。
 
