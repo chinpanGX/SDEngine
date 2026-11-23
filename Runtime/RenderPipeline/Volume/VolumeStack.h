@@ -1,6 +1,7 @@
 #pragma once
 
 #include <concepts>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <typeindex>
@@ -16,6 +17,9 @@ namespace SDEngine::RenderPipeline
     {
       public:
         VolumeStack();
+
+        // 全コンポーネントの active、override、値から求めるハッシュ（D-PP-02）。ヒープを確保しない。
+        [[nodiscard]] uint64_t ComputeHash() const;
 
         // すべてのパラメータを、派生クラスの既定の値に戻す。ヒープを確保しない。
         void Reset();

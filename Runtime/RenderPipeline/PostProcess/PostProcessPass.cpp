@@ -22,6 +22,27 @@ namespace SDEngine::RenderPipeline
     {
         constexpr Rhi::Format UBER_FORMAT = Rhi::Format::Rgba16Float;
 
+        // まだ作っていない効果のスタブ（D-PP-01 の順。関数の並びが順序を表す）。Volume のオーバーライド
+        // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>（FR-VOL-04）でパスを足す。
+        void AddExposureStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-03
+        void AddDepthOfFieldStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-05
+        void AddMotionBlurStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-05
+        void AddPaniniProjectionStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-05
+        void AddBloomStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-04
+        void AddScreenSpaceLensFlareStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-04
+
         Result<std::unique_ptr<Rhi::GraphicsPipelineState>> MakePipeline(Rhi::Device& device,
                                                                          const Rhi::RootSignature& root,
                                                                          Rhi::ShaderCompiler& compiler,
@@ -73,20 +94,29 @@ namespace SDEngine::RenderPipeline
     }
 
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
-                              uint32_t width, uint32_t height, float exposure, RenderGraph::TextureHandle scene_color,
-                              RenderGraph::TextureHandle output)
+                              uint32_t width, uint32_t height, float exposure, bool dither,
+                              RenderGraph::TextureHandle scene_color, RenderGraph::TextureHandle output)
     {
-        state.parameters = MakeColorGradingParameters(stack);
+        state.parameters = MakeColorGradingParameters(stack, state.agx_warned);
         state.width = width;
         state.height = height;
         state.exposure = exposure;
+        state.dither = dither;
+        state.stack_hash = stack.ComputeHash();
         PostProcessViewState* s = &state;
+
+        AddExposureStub(graph, stack);
+        AddDepthOfFieldStub(graph, stack);
+        AddMotionBlurStub(graph, stack);
+        AddPaniniProjectionStub(graph, stack);
+        AddBloomStub(graph, stack);
+        AddScreenSpaceLensFlareStub(graph, stack);
 
         // グラフのリソースを読み書きしない（LUT はグラフの外）ので、消されないようにする。
         graph.AddPass(
             "Color Grading LUT", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
             [s](RenderGraph::RenderGraphContext& context) {
-                s->lut->Bake(context.GetCommandList(), *s->heap, *s->root, s->parameters);
+                s->lut->Bake(context.GetCommandList(), *s->heap, *s->root, s->parameters, s->stack_hash);
             });
 
         graph.AddPass(
@@ -104,7 +134,7 @@ namespace SDEngine::RenderPipeline
                 commands.SetViewportAndScissor(s->width, s->height);
                 const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
                     context.GetSrvIndex(scene_color), s->lut->GetTexture().GetSrvIndex(),
-                    std::bit_cast<uint32_t>(s->exposure)};
+                    std::bit_cast<uint32_t>(s->exposure * s->parameters.post_exposure_scale)};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

@@ -109,6 +109,7 @@ namespace SDEngine::RenderPipeline
         uint32_t height = 0;
         // 出力が sRGB の形式でないとき、Tonemap のパスが sRGB の符号化をする。
         bool encode_srgb = false;
+        bool dither = false; // 描くカメラの Dithering
         // Tonemap のパスが Scene Color に掛ける露出係数（Render ごとにカメラの絞り・シャッター速度・ISO から求める）。
         float exposure = 1.0f;
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。

@@ -623,6 +623,7 @@ namespace SDEngine::RenderPipeline
                                ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso))
                          : ComputeExposureFromEv100(
                                ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
+        d.dither = scene.camera && scene.camera->dithering;
         this->PrepareDraws(scene, view, models, materials);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
         d.cluster_slot = this->render_counter % this->frame_count;
@@ -669,7 +670,7 @@ namespace SDEngine::RenderPipeline
                 AddTransparentPass(graph, depth, d);
             }
             AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *post_state, d.width,
-                                 d.height, d.exposure, d.scene_color, output);
+                                 d.height, d.exposure, d.dither, d.scene_color, output);
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
         {

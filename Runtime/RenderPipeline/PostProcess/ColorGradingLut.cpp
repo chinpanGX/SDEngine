@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <span>
 
-#include "Core/Hash64.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -17,9 +16,6 @@
 
 namespace SDEngine::RenderPipeline
 {
-    static_assert(sizeof(ColorGradingParameters) == 11 * sizeof(uint32_t),
-                  "パディングが無いこと（ハッシュとルート定数の前提）");
-
     ColorGradingLut::ColorGradingLut() = default;
     ColorGradingLut::~ColorGradingLut() = default;
 
@@ -63,14 +59,13 @@ namespace SDEngine::RenderPipeline
     bool ColorGradingLut::Bake(RenderHardwareInterface::CommandList& commands,
                                const RenderHardwareInterface::DescriptorHeap& heap,
                                const RenderHardwareInterface::RootSignature& root,
-                               const ColorGradingParameters& parameters)
+                               const ColorGradingParameters& parameters, uint64_t stack_hash)
     {
-        const uint64_t hash = Hash64(std::as_bytes(std::span(&parameters, 1)));
-        if (this->bake_count > 0 && hash == this->last_hash)
+        if (this->bake_count > 0 && stack_hash == this->last_hash)
         {
             return false;
         }
-        this->last_hash = hash;
+        this->last_hash = stack_hash;
         ++this->bake_count;
 
         std::array<uint32_t, RenderHardwareInterface::RootSignature::CONSTANT_COUNT> constants = {};
@@ -79,14 +74,13 @@ namespace SDEngine::RenderPipeline
         constants[2] = std::bit_cast<uint32_t>(parameters.lms_balance[0]);
         constants[3] = std::bit_cast<uint32_t>(parameters.lms_balance[1]);
         constants[4] = std::bit_cast<uint32_t>(parameters.lms_balance[2]);
-        constants[5] = std::bit_cast<uint32_t>(parameters.post_exposure_scale);
-        constants[6] = std::bit_cast<uint32_t>(parameters.contrast);
-        constants[7] = std::bit_cast<uint32_t>(parameters.color_filter[0]);
-        constants[8] = std::bit_cast<uint32_t>(parameters.color_filter[1]);
-        constants[9] = std::bit_cast<uint32_t>(parameters.color_filter[2]);
-        constants[10] = std::bit_cast<uint32_t>(parameters.hue_shift);
-        constants[11] = std::bit_cast<uint32_t>(parameters.saturation);
-        constants[12] = SIZE;
+        constants[5] = std::bit_cast<uint32_t>(parameters.contrast);
+        constants[6] = std::bit_cast<uint32_t>(parameters.color_filter[0]);
+        constants[7] = std::bit_cast<uint32_t>(parameters.color_filter[1]);
+        constants[8] = std::bit_cast<uint32_t>(parameters.color_filter[2]);
+        constants[9] = std::bit_cast<uint32_t>(parameters.hue_shift);
+        constants[10] = std::bit_cast<uint32_t>(parameters.saturation);
+        constants[11] = SIZE;
 
         commands.TransitionToUnorderedAccess(*this->texture);
         commands.SetDescriptorHeaps(heap);

@@ -13,7 +13,7 @@ namespace SDEngine::RenderPipeline
     {
         int32_t tonemapping_mode = 0;
         float lms_balance[3] = {1.0f, 1.0f, 1.0f};
-        float post_exposure_scale = 1.0f; // 2^EV
+        float post_exposure_scale = 1.0f; // 2^EV。LUT には入れず、Uber が LUT を引く前に掛ける
         float contrast = 1.0f;            // 1 + c / 100
         float color_filter[3] = {1.0f, 1.0f, 1.0f};
         float hue_shift = 0.0f;  // 度 / 360
@@ -26,5 +26,5 @@ namespace SDEngine::RenderPipeline
     void ComputeWhiteBalanceCoefficients(float temperature, float tint, float out_lms[3]) noexcept;
 
     // VolumeStack の Tonemapping、Color Adjustments、White Balance から作る。AgX は None と同じ（警告は 1 回だけ）。
-    [[nodiscard]] ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack);
+    [[nodiscard]] ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack, bool& agx_warned);
 }

@@ -16,5 +16,5 @@ namespace SDEngine::Scene
                        SDENGINE_FIELD(field_of_view, .range = FieldRange{1.0f, 179.0f}),
                        SDENGINE_FIELD(near_clip_plane, .header = "Clipping Planes"), SDENGINE_FIELD(far_clip_plane),
                        SDENGINE_FIELD(volume_mask), SDENGINE_FIELD(aperture), SDENGINE_FIELD(shutter_speed),
-                       SDENGINE_FIELD(iso))
+                       SDENGINE_FIELD(iso), SDENGINE_FIELD(dithering))
 }

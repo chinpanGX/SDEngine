@@ -36,10 +36,12 @@ namespace SDEngine::RenderPipeline
         ColorGradingLut(const ColorGradingLut&) = delete;
         ColorGradingLut& operator=(const ColorGradingLut&) = delete;
 
-        // 初回か、パラメータが前と違うときだけ、焼くコマンドを積む（true）。同じなら何もしない（false）。
+        // 初回か、VolumeStack
+        // のハッシュ（VolumeStack::ComputeHash。D-PP-02）が前と違うときだけ、焼くコマンドを積む（true）。同じなら何もしない（false）。
         // 焼いたあとは、LUT は SRV で読む状態になる。
         bool Bake(RenderHardwareInterface::CommandList& commands, const RenderHardwareInterface::DescriptorHeap& heap,
-                  const RenderHardwareInterface::RootSignature& root, const ColorGradingParameters& parameters);
+                  const RenderHardwareInterface::RootSignature& root, const ColorGradingParameters& parameters,
+                  uint64_t stack_hash);
 
         // 焼いた回数（テスト用）。
         [[nodiscard]] uint32_t GetBakeCount() const noexcept;

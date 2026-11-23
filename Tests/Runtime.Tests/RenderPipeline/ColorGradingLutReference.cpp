@@ -110,20 +110,87 @@ namespace SDEngine::Tests
                     Saturate(NeutralCurve(x.z * white_scale) * white_scale)};
         }
 
+        float AcesRgbToSaturation(Float3 c)
+        {
+            const float tiny = 1e-10f;
+            const float mx = std::max(c.x, std::max(c.y, c.z));
+            const float mn = std::min(c.x, std::min(c.y, c.z));
+            return (std::max(mx, tiny) - std::max(mn, tiny)) / std::max(mx, 1e-2f);
+        }
+
+        float AcesRgbToYc(Float3 c)
+        {
+            const float chroma = std::sqrt(c.z * (c.z - c.y) + c.y * (c.y - c.x) + c.x * (c.x - c.z));
+            return (c.z + c.y + c.x + 1.75f * chroma) / 3.0f;
+        }
+
+        float AcesSigmoidShaper(float x)
+        {
+            const float t = std::max(1.0f - std::abs(x / 2.0f), 0.0f);
+            const float sign = x > 0.0f ? 1.0f : (x < 0.0f ? -1.0f : 0.0f);
+            return (1.0f + sign * (1.0f - t * t)) / 2.0f;
+        }
+
+        float AcesGlowInv(float yc, float gain, float mid)
+        {
+            if (yc <= (2.0f / 3.0f) * mid)
+            {
+                return gain;
+            }
+            if (yc >= 2.0f * mid)
+            {
+                return 0.0f;
+            }
+            return gain * (mid / yc - 0.5f);
+        }
+
+        float AcesRgbToHue(Float3 c)
+        {
+            if (c.x == c.y && c.y == c.z)
+            {
+                return 0.0f;
+            }
+            const float hue =
+                std::atan2(std::sqrt(3.0f) * (c.y - c.z), 2.0f * c.x - c.y - c.z) * (180.0f / 3.14159265f);
+            return hue < 0.0f ? hue + 360.0f : hue;
+        }
+
         float AcesCurve(float t)
         {
             return (t * (t + 0.0245786f) - 0.000090537f) / (t * (0.983729f * t + 0.4329510f) + 0.238081f);
         }
 
-        Float3 AcesTonemap(Float3 c)
+        float SmoothStep01(float x)
         {
-            Float3 v = {0.59719f * c.x + 0.35458f * c.y + 0.04823f * c.z,
-                        0.07600f * c.x + 0.90834f * c.y + 0.01566f * c.z,
-                        0.02840f * c.x + 0.13383f * c.y + 0.83777f * c.z};
-            v = {AcesCurve(v.x), AcesCurve(v.y), AcesCurve(v.z)};
-            return {Saturate(1.60475f * v.x - 0.53108f * v.y - 0.07367f * v.z),
-                    Saturate(-0.10208f * v.x + 1.10813f * v.y - 0.00605f * v.z),
-                    Saturate(-0.00327f * v.x - 0.07276f * v.y + 1.07602f * v.z)};
+            const float t = Saturate(x);
+            return t * t * (3.0f - 2.0f * t);
+        }
+
+        Float3 AcesTonemap(Float3 color)
+        {
+            Float3 aces = {0.6f * (0.4397010f * color.x + 0.3829780f * color.y + 0.1773350f * color.z),
+                           0.6f * (0.0897923f * color.x + 0.8134230f * color.y + 0.0967616f * color.z),
+                           0.6f * (0.0175440f * color.x + 0.1115440f * color.y + 0.8707040f * color.z)};
+            const float saturation = AcesRgbToSaturation(aces);
+            const float s = AcesSigmoidShaper((saturation - 0.4f) / 0.2f);
+            const float glow = 1.0f + AcesGlowInv(AcesRgbToYc(aces), 0.05f * s, 0.08f);
+            aces = {aces.x * glow, aces.y * glow, aces.z * glow};
+
+            float hue_centered = AcesRgbToHue(aces);
+            hue_centered = hue_centered < -180.0f ? hue_centered + 360.0f
+                                                  : (hue_centered > 180.0f ? hue_centered - 360.0f : hue_centered);
+            const float weight_base = SmoothStep01(1.0f - std::abs(2.0f * hue_centered / 135.0f));
+            aces.x += weight_base * weight_base * saturation * (0.03f - aces.x) * (1.0f - 0.82f);
+
+            Float3 cg = {std::max(0.0f, 1.4514393161f * aces.x - 0.2365107469f * aces.y - 0.2149285693f * aces.z),
+                         std::max(0.0f, -0.0765537733f * aces.x + 1.1762296998f * aces.y - 0.0996759265f * aces.z),
+                         std::max(0.0f, 0.0083161484f * aces.x - 0.0060324498f * aces.y + 0.9977163014f * aces.z)};
+            const float luma = 0.2722287f * cg.x + 0.6740818f * cg.y + 0.0536895f * cg.z;
+            cg = {luma + (cg.x - luma) * 0.96f, luma + (cg.y - luma) * 0.96f, luma + (cg.z - luma) * 0.96f};
+            cg = {AcesCurve(cg.x), AcesCurve(cg.y), AcesCurve(cg.z)};
+            return {Saturate(1.70505f * cg.x - 0.62179f * cg.y - 0.08326f * cg.z),
+                    Saturate(-0.13026f * cg.x + 1.14080f * cg.y - 0.01055f * cg.z),
+                    Saturate(-0.02400f * cg.x - 0.12897f * cg.y + 1.15297f * cg.z)};
         }
     }
 
@@ -139,9 +206,8 @@ namespace SDEngine::Tests
                (log.z - LOGC_MID_GRAY) * p.contrast + LOGC_MID_GRAY};
         c = Map(log, LogCToLinear);
 
-        c = {std::max(c.x * p.color_filter[0] * p.post_exposure_scale, 0.0f),
-             std::max(c.y * p.color_filter[1] * p.post_exposure_scale, 0.0f),
-             std::max(c.z * p.color_filter[2] * p.post_exposure_scale, 0.0f)};
+        c = {std::max(c.x * p.color_filter[0], 0.0f), std::max(c.y * p.color_filter[1], 0.0f),
+             std::max(c.z * p.color_filter[2], 0.0f)};
 
         if (p.hue_shift != 0.0f)
         {

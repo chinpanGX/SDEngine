@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -47,7 +48,7 @@ namespace
 
     // LUT を焼いて、全テクセルを読み戻す（RGBA の float。x が最も速い順）。
     std::vector<float> BakeAndRead(SDEngine::Tests::GpuTestContext& gpu, ColorGradingLut& lut,
-                                   const ColorGradingParameters& parameters, bool expect_baked)
+                                   const ColorGradingParameters& parameters, uint64_t stack_hash, bool expect_baked)
     {
         Rhi::Device& device = gpu.GetDevice();
         const uint32_t size = ColorGradingLut::SIZE;
@@ -60,7 +61,7 @@ namespace
         REQUIRE(commands.has_value());
         REQUIRE((*commands)->Begin().has_value());
         (*commands)->SetDescriptorHeaps(gpu.GetHeap());
-        CHECK(lut.Bake(**commands, gpu.GetHeap(), gpu.GetRootSignature(), parameters) == expect_baked);
+        CHECK(lut.Bake(**commands, gpu.GetHeap(), gpu.GetRootSignature(), parameters, stack_hash) == expect_baked);
         (*commands)->CopyTextureToReadback(lut.GetTexture(), **readback);
         REQUIRE((*commands)->End().has_value());
         REQUIRE(device.ExecuteAndWait(**commands).has_value());
@@ -88,7 +89,8 @@ namespace
         return result;
     }
 
-    void CheckAgainstReference(const std::vector<float>& texels, const ColorGradingParameters& parameters)
+    void CheckAgainstReference(const std::vector<float>& texels, const ColorGradingParameters& parameters,
+                               const char* label, bool display_range_only = false)
     {
         const uint32_t size = ColorGradingLut::SIZE;
         const float tolerance = static_cast<float>(SDEngine::Tests::GetTolerance("color_grading_lut")) / 255.0f;
@@ -102,14 +104,20 @@ namespace
                     const Float3 expected = SDEngine::Tests::ColorGradingReference(
                         parameters, {static_cast<float>(x) / (size - 1), static_cast<float>(y) / (size - 1),
                                      static_cast<float>(z) / (size - 1)});
+                    // 上限の無い出力（AgX は FR-PP-07 まで None と同じ）は、half の精度が絶対誤差で足りなくなる 1
+                    // を超える値を外す。
+                    if (display_range_only && std::max(expected.x, std::max(expected.y, expected.z)) > 1.0f)
+                    {
+                        continue;
+                    }
                     const size_t index = ((static_cast<size_t>(z) * size + y) * size + x) * 4;
-                    const float scale = std::max(1.0f, std::max(expected.x, std::max(expected.y, expected.z)));
-                    worst = std::max(worst, std::abs(texels[index] - expected.x) / scale);
-                    worst = std::max(worst, std::abs(texels[index + 1] - expected.y) / scale);
-                    worst = std::max(worst, std::abs(texels[index + 2] - expected.z) / scale);
+                    worst = std::max(worst, std::abs(texels[index] - expected.x));
+                    worst = std::max(worst, std::abs(texels[index + 1] - expected.y));
+                    worst = std::max(worst, std::abs(texels[index + 2] - expected.z));
                 }
             }
         }
+        MESSAGE(std::string(label), ": max abs error ", worst * 255.0f, " / 255 (tolerance ", tolerance * 255.0f, ")");
         CHECK(worst <= tolerance);
     }
 }
@@ -123,19 +131,18 @@ TEST_CASE("color grading LUT matches the CPU reference")
 
     ColorGradingParameters pbr;
     pbr.tonemapping_mode = 4;
-    CheckAgainstReference(BakeAndRead(gpu, **lut, pbr, true), pbr);
+    CheckAgainstReference(BakeAndRead(gpu, **lut, pbr, 1, true), pbr, "PBR Neutral");
 
     ColorGradingParameters graded;
     graded.tonemapping_mode = 2;
     graded.lms_balance[0] = 1.05f;
     graded.lms_balance[2] = 0.92f;
-    graded.post_exposure_scale = 1.41f;
     graded.contrast = 1.3f;
     graded.color_filter[1] = 0.9f;
     graded.color_filter[2] = 0.8f;
     graded.hue_shift = 20.0f / 360.0f;
     graded.saturation = 1.3f;
-    CheckAgainstReference(BakeAndRead(gpu, **lut, graded, true), graded);
+    CheckAgainstReference(BakeAndRead(gpu, **lut, graded, 2, true), graded, "ACES graded");
 
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
@@ -149,12 +156,49 @@ TEST_CASE("color grading LUT is baked again only when the parameters change")
 
     ColorGradingParameters parameters;
     parameters.tonemapping_mode = 1;
-    BakeAndRead(gpu, **lut, parameters, true);
+    BakeAndRead(gpu, **lut, parameters, 1, true);
     CHECK((*lut)->GetBakeCount() == 1);
-    BakeAndRead(gpu, **lut, parameters, false);
+    BakeAndRead(gpu, **lut, parameters, 1, false);
     CHECK((*lut)->GetBakeCount() == 1);
     parameters.saturation = 1.2f;
-    BakeAndRead(gpu, **lut, parameters, true);
+    BakeAndRead(gpu, **lut, parameters, 2, true);
     CHECK((*lut)->GetBakeCount() == 2);
+    CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("color grading LUT matches the CPU reference for Neutral, ACES and AgX")
+{
+    SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
+    auto lut = ColorGradingLut::Create(gpu.GetDevice(), gpu.GetHeap(), gpu.GetRootSignature(), gpu.GetCompiler(),
+                                       gpu.GetShaderPath(""));
+    REQUIRE(lut.has_value());
+
+    struct ModeCase
+    {
+        int mode;
+        const char* name;
+    };
+    const ModeCase modes[] = {{1, "Neutral"}, {2, "ACES"}, {3, "AgX"}};
+    uint64_t hash = 100;
+    for (const ModeCase& mode : modes)
+    {
+        ColorGradingParameters defaults;
+        defaults.tonemapping_mode = mode.mode;
+        CheckAgainstReference(BakeAndRead(gpu, **lut, defaults, ++hash, true), defaults,
+                              (std::string(mode.name) + " default").c_str(), mode.mode == 3);
+
+        ColorGradingParameters edge;
+        edge.tonemapping_mode = mode.mode;
+        edge.lms_balance[0] = 0.5f;
+        edge.lms_balance[2] = 1.6f;
+        edge.contrast = 1.5f;
+        edge.color_filter[0] = 0.0f;
+        edge.color_filter[1] = 1.0f;
+        edge.color_filter[2] = 1.0f;
+        edge.hue_shift = 0.5f;
+        edge.saturation = 0.0f;
+        CheckAgainstReference(BakeAndRead(gpu, **lut, edge, ++hash, true), edge,
+                              (std::string(mode.name) + " edge").c_str(), mode.mode == 3);
+    }
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }

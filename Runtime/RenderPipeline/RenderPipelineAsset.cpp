@@ -13,6 +13,11 @@ namespace SDEngine::RenderPipeline
 {
     RenderPipelineAsset::RenderPipelineAsset(Asset::RenderPipelineAssetDesc desc) : desc(std::move(desc))
     {
+        // 今は HDR 固定の 32 立方 LUT だけに対応する（FR-PP-01）。違う設定は読み込み時に 1 回だけ警告する。
+        if (this->desc.grading_mode != Asset::GradingMode::HighDynamicRange || this->desc.lut_size != 32)
+        {
+            LogWarning("Grading Mode は HDR、LUT Size は 32 だけに対応している。設定は無視して HDR、32 で動く");
+        }
     }
 
     const Asset::RenderPipelineAssetDesc& RenderPipelineAsset::GetDesc() const

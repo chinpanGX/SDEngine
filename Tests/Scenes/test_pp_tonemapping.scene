@@ -31,6 +31,7 @@ Camera:
   m_NearClipPlane: 0.1
   m_FarClipPlane: 100
   m_VolumeMask: 4294967295
+  m_Dithering: 1
 --- !u!1 &2
 GameObject:
   serializedVersion: 1

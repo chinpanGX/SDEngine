@@ -1,5 +1,5 @@
 {
-  "schemaHash": "21ac079240648103",
+  "schemaHash": "6537cf2eaf17838b",
   "builtinAssets": {
     "assets": [
       {
@@ -96,6 +96,12 @@
           "ftype": "float",
           "meta": {},
           "name": "iso"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "dithering"
         }
       ],
       "formerNames": [],
@@ -1133,6 +1139,33 @@
           "ftype": "enum",
           "meta": {},
           "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 300.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "paperWhite"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.00499999989
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "minNits"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1000.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "maxNits"
         }
       ],
       "formerNames": [],

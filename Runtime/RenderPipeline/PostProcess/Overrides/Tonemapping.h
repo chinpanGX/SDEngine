@@ -22,6 +22,11 @@ namespace SDEngine::RenderPipeline
     {
         EnumParameter<TonemappingMode> mode{TonemappingMode::None};
 
+        // HDR 出力の項目。値だけを持ち、今は使わない（HDR 出力は未対応）。
+        FloatParameter paper_white{300.0f};
+        FloatParameter min_nits{0.005f};
+        FloatParameter max_nits{1000.0f};
+
         [[nodiscard]] bool IsActive() const override
         {
             return VolumeComponent::IsActive() && this->mode.value != TonemappingMode::None;

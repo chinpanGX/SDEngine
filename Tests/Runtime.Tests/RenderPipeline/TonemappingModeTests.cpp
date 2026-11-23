@@ -26,8 +26,9 @@ TEST_CASE("Tonemapping mode enum values are fixed")
 TEST_CASE("Tonemapping default volume stack gives mode None and identical parameters each time")
 {
     SDEngine::RenderPipeline::VolumeStack stack;
-    const auto first = SDEngine::RenderPipeline::MakeColorGradingParameters(stack);
-    const auto second = SDEngine::RenderPipeline::MakeColorGradingParameters(stack);
+    bool flag = false;
+    const auto first = SDEngine::RenderPipeline::MakeColorGradingParameters(stack, flag);
+    const auto second = SDEngine::RenderPipeline::MakeColorGradingParameters(stack, flag);
     CHECK(first.tonemapping_mode == 0);
     CHECK(first == second);
 }
@@ -56,11 +57,12 @@ TEST_CASE("AgX gives the same parameters as None and warns once until FR-PP-07")
                    SDEngine::LayerMask{});
     const VolumeStack none_stack;
     // LUT は ColorGradingParameters だけから焼かれるので、同じなら同じ LUT になる。2 フレーム分を呼ぶ。
-    const auto frame1 = MakeColorGradingParameters(agx_stack);
-    const auto frame2 = MakeColorGradingParameters(agx_stack);
+    bool warned_flag = false;
+    const auto frame1 = MakeColorGradingParameters(agx_stack, warned_flag);
+    const auto frame2 = MakeColorGradingParameters(agx_stack, warned_flag);
     SDEngine::RemoveLogSink(handle);
 
-    CHECK(frame1 == MakeColorGradingParameters(none_stack));
+    CHECK(frame1 == MakeColorGradingParameters(none_stack, warned_flag));
     CHECK(frame2 == frame1);
     CHECK(warnings == 1);
 }

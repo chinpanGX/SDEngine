@@ -88,6 +88,8 @@ namespace SDEngine::RenderPipeline
         float aperture = DEFAULT_CAMERA_APERTURE;
         float shutter_speed = DEFAULT_CAMERA_SHUTTER_SPEED;
         float iso = DEFAULT_CAMERA_ISO;
+        // Final パスのディザ（FR-PP-01）。Scene::Camera から写す。
+        bool dithering = false;
     };
 
     // Rendering Debugger の Volume パネル（FR-DBG-06）の Camera の候補 1 つ分。ECS のカメラのほか、Scene View
