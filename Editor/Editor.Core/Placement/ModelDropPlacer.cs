@@ -91,8 +91,10 @@ public sealed class ModelDropPlacer
                 PickAt.MessageType, new PickAt { ViewId = drop.ViewId, X = drop.X, Y = drop.Y, Mode = PickMode.Depth }, PickTimeout);
             var treeTask = _queries.AskAsync<QueryNodeTree, QueryNodeTreeResult>(
                 QueryNodeTree.MessageType, new QueryNodeTree { Guid = drop.Guid }, NodeTreeTimeout);
-            var pick = await pickTask;
-            var tree = await treeTask;
+            // 片方が失敗しても、もう片方の例外を取りこぼさないように、両方を待つ。
+            await Task.WhenAll(pickTask, treeTask).ConfigureAwait(true);
+            var pick = pickTask.Result;
+            var tree = treeTask.Result;
             if (!tree.Found)
             {
                 _warn($"モデルを置けない（{path}）: {tree.Error}");

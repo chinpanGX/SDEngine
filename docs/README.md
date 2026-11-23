@@ -4,6 +4,7 @@
 
 | ファイル | 内容 |
 |---|---|
+| [エディタ利用ガイド](エディタ利用ガイド.md) | ゲーム制作者向け。Release 版を起動して、シーンを作成・保存する手順 |
 | [development-rules.md](development-rules.md) | 開発の進め方。作業の順序（実装、動作検証、レビュー）、テストの書き方、ブランチと worktree |
 | [project-structure.md](project-structure.md) | プロジェクト構成。フォルダ、依存の向き、ビルドの設定 |
 | [rules/](rules/) | 作業のルール（ビルドとテスト、C++、C#、バッチファイルなど）。Claude Code は `.claude/rules`（ジャンクション）から読む |

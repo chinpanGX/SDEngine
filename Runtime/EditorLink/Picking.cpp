@@ -189,9 +189,18 @@ namespace SDEngine::EditorLink
         }
         const PickRequest request = *found;
         this->in_flight.erase(found);
-        if (request.kind == PickRequestKind::Query || request.kind == PickRequestKind::Depth)
+        if (request.kind == PickRequestKind::Query)
         {
             this->SendQueryResult(request, std::nullopt);
+        }
+        else if (request.kind == PickRequestKind::Depth)
+        {
+            // 深度を読み戻せなかった: 「何も無い所」（hit = false で、光線上の点）とは別に、失敗として答える。
+            Envelope response = MakeEnvelope(PickAtResult{});
+            response.corr = request.corr;
+            response.ok = false;
+            response.error = nlohmann::json{{"message", "深度を読み戻せなかった"}};
+            this->Emit(response);
         }
     }
 

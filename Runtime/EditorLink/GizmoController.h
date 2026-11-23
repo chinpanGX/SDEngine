@@ -54,9 +54,10 @@ namespace SDEngine::EditorLink
     // の絶対値）を 1 フレームに 1 回まで送る。離したら GizmoEnd。
     // Esc、フォーカスを失う（Reset）、ツールか選択の変更は、開始の値に戻して GizmoCancel を送る。エディタが 1 回の Undo
     // にする。
-    // グリッドスナップ（FR-PLC-04）: Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻み（SetViewOptions
-    // で 受けた SnapSettings）を渡す。Ctrl の状態は、HandleInput で受ける入力の
-    // ctrl（最後に受けた値）。押していなければ渡さない。 値を丸める処理は、ImGuizmo の外に持たない（D-EDT-12）。
+    // グリッドスナップ（FR-PLC-04）: Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻みを渡す。
+    // 刻みは SetViewOptions で受けた SnapSettings。Ctrl の状態は、HandleInput で受ける入力の ctrl（最後に受けた値）。
+    // 押していなければ渡さない。値を丸める処理は、ImGuizmo の外に持たない（D-EDT-12）。
+    // 拡大は、始めの拡大に対する倍率が刻みの倍数になる（始めの拡大が 1 のときは、動いた量が刻みの倍数）。
     // ドラッグ中のマウスのキャプチャは、描画先のウィンドウ（Core/Window）が、ボタンを押しているあいだ行う（Q-VP-06）。
     //
     // 入力は HandleInput でためて、フレームの先頭の BeforeFrame で ImGui の io
@@ -97,8 +98,8 @@ namespace SDEngine::EditorLink
         // primary は、Pivot のときにギズモを置く主の選択。無い、または選択の外なら、最初のエンティティ。
         void SetSelection(std::span<const Guid> selection, const std::optional<Guid>& primary);
 
-        // SetTool、SetSelection、SetViewOptions（刻みだけを使う。受けたら true）、QueryGizmo（camera
-        // と大きさで答えを作って送る）。ほかは何もせず false。
+        // SetTool、SetSelection、SetViewOptions（刻みだけを使う）、QueryGizmo（camera と大きさで答えを作って送る）
+        // は、処理して true。ほかは何もせず false。
         bool HandleMessage(const Envelope& envelope, const RenderPipeline::Camera& camera, uint32_t width,
                            uint32_t height);
 
