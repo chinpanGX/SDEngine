@@ -200,18 +200,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         _anchor = id;
         if (modifiers.HasFlag(ClickModifiers.Ctrl))
         {
-            if (current.Contains(id))
-            {
-                var rest = current.Where(selected => selected != id).ToList();
-                EntityId? primary = _selection.Primary == id
-                    ? (rest.Count > 0 ? rest[^1] : null)
-                    : _selection.Primary;
-                _selection.Set(rest, primary);
-            }
-            else
-            {
-                _selection.Set([.. current, id], id);
-            }
+            _selection.Toggle(id);
             return;
         }
         _selection.Set([id], id);

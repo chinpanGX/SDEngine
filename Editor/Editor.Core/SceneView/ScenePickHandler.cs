@@ -10,8 +10,7 @@ namespace SDEngine.Editor.Core.SceneView;
 /// ランタイムのクリック選択の結果（<c>Picked</c>。FR-SV-04、D-EDT-16）を、<see cref="SelectionService"/> に反映する。
 /// 修飾キーなしは置き換え、Ctrl か Shift は追加（すでに選ばれているものは外す。Unity と同じ）。修飾キーなしで何も無い所なら、選択を空にする。
 /// ランタイムが止まっている（つながっていない）あいだは何もしない（U-12）。
-/// 追加と外すは、FR-INS-01 の最小の <see cref="SelectionService.Set"/> で新しい並びを作って置く
-/// （<c>Add</c> と <c>Toggle</c> は FR-EDT-10 が足し、そのときに置き換える。D-PH-17）。UI スレッドで使う。
+/// 追加と外すは <see cref="SelectionService.Toggle"/> で行う。UI スレッドで使う。
 /// </summary>
 public sealed class ScenePickHandler
 {
@@ -61,15 +60,6 @@ public sealed class ScenePickHandler
             return;
         }
 
-        var selected = _selection.Selected.ToList();
-        if (selected.Remove(id))
-        {
-            // 外す。主の選択を外したときは、残りの最後を主にする。
-            var primary = _selection.Primary == id ? (selected.Count > 0 ? selected[^1] : (EntityId?)null) : _selection.Primary;
-            _selection.Set(selected, primary);
-            return;
-        }
-        selected.Add(id);
-        _selection.Set(selected, id);
+        _selection.Toggle(id);
     }
 }

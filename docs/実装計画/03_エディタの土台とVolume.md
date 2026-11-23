@@ -67,7 +67,7 @@
 | リネーム・複製・削除 | FR-HIE-04 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-04.md) RESULT: PASS（Debug、xUnit 686 件）。 | 検証済み |
 | 非アクティブの灰色表示 | FR-HIE-05 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-05.md) RESULT: PASS（Debug、xUnit 692 件）。灰色のスクリーンショットは未取得。 | 検証済み |
 | Hierarchy の検索 | FR-HIE-06 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | FR-HIE-01 の最小の検索を広げる（D-PH-20、D-PH-17）。[作業の計画](03_エディタの土台とVolume/FR-HIE-06.md) RESULT: PASS（Debug、xUnit 714 件）。 | 検証済み |
-| Hierarchy・Scene View・Inspector の選択共有 | FR-EDT-10 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-10.md) | 未着手 |
+| Hierarchy・Scene View・Inspector の選択共有 | FR-EDT-10 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-10.md) RunTests Debug（Selection）で RESULT: PASS（2026-11-23）。 | 検証済み |
 | 作成物の注視点への配置 | FR-PLC-01 | [28_配置](../仕様書/エディタ/28_配置.md) | 作成メニュー（FR-HIE-03）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-01.md) RunTests.bat Debug（UI は Placement）は RESULT: PASS（PlacementServiceTests 9 件。xUnit 1052）。 | 検証済み |
 | グリッドスナップ | FR-PLC-04 | [28_配置](../仕様書/エディタ/28_配置.md) | [作業の計画](03_エディタの土台とVolume/FR-PLC-04.md) RunTests.bat Debug（UI は SceneView）は RESULT: PASS（xUnit 1130、UI 29）。Ctrl でそろえるのは GizmoController の doctest で確かめた。実際の Scene View で Ctrl を押して動かす画面は最後の人の確認（L3）。 | 検証済み |
 | 移動・回転・拡大の操作手段 | FR-PLC-05 | [28_配置](../仕様書/エディタ/28_配置.md) | [作業の計画](03_エディタの土台とVolume/FR-PLC-05.md) RunTests Debug（TransformEditUndo）で RESULT: PASS（2026-11-23）。 | 検証済み |

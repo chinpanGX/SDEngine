@@ -47,6 +47,8 @@ public partial class MainWindow : Window
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
     private readonly HierarchyViewModel _hierarchy;
+    private readonly SelectionPruner _selectionPruner;
+    private readonly SelectionSync _selectionSync;
     private readonly CreateMenuViewModel _createMenu;
     private readonly SyncSession _sync;
     private readonly EditCommandBuilder _edits;
@@ -112,6 +114,9 @@ public partial class MainWindow : Window
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
         // クリック選択（FR-SV-04）: ランタイムの Picked を選択に反映する。つながっていない（ランタイムが止まっている）あいだは何もしない（U-12）。
         new ScenePickHandler(Selection, () => connection.State == ConnectionState.Connected).Attach(_events);
+        // 選択の共有（FR-EDT-10）: 消えたエンティティを選択から外し、選択の変更を SetSelection でランタイムへ送る（つながっていないあいだは送らず、つないだとき送り直す）。
+        _selectionPruner = new SelectionPruner(Scene, Selection);
+        _selectionSync = new SelectionSync(Selection, connection.Channel);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));
@@ -346,6 +351,8 @@ public partial class MainWindow : Window
         base.OnClosed(e);
         _inspector.Dispose();
         _hierarchy.Dispose();
+        _selectionSync.Dispose();
+        _selectionPruner.Dispose();
         _documentReloader?.Dispose();
         _assetWatcher?.Dispose();
         _assetSource?.Dispose();
