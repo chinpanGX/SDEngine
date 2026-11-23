@@ -393,3 +393,25 @@ TEST_CASE("DocPatch is rejected with BadValue when no handler is set or the hand
     CHECK(acks[0].rejected[1].seq == 2);
     CHECK(acks[0].rejected[1].code == RejectCode::BadValue);
 }
+
+// FR-INS-08: つなぎ直しの全体送りに入った Material の SyncDoc は、DocSet の反映先へ回り、Scene の取り込みを止めない。
+TEST_CASE("a Material SyncDoc in a whole-scene send reaches the DocSet handler")
+{
+    Fixture fixture;
+    std::vector<std::string> seen;
+    fixture.receiver.SetDocumentEditHandlers([](const DocPatch&) { return true; },
+                                             [&seen](const DocSet& set) {
+                                                 seen.push_back(set.guid + ":" + set.kind + ":" + set.body);
+                                                 return true;
+                                             });
+    fixture.Send(MakeEnvelope(SyncBegin{.epoch = 2, .reason = SyncReason::Manual, .entity_count = 4}));
+    fixture.Send(MakeEnvelope(SyncDoc{.epoch = 2, .guid = MISSING, .kind = "Material", .yaml = "yaml"}));
+    fixture.Send(MakeEnvelope(SyncChunk{.epoch = 2, .index = 0, .yaml = fixture.scene_yaml}));
+    fixture.Send(MakeEnvelope(SyncEnd{.epoch = 2, .entity_count = 4, .digest = fixture.SceneDigest(false)}));
+    fixture.receiver.ApplyFrame();
+    fixture.receiver.ApplyFrame();
+
+    REQUIRE(seen.size() == 1);
+    CHECK(seen[0] == std::string(MISSING) + ":Material:yaml");
+    CHECK(Take<SyncApplied>(fixture.receiver).size() == 1);
+}

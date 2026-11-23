@@ -548,6 +548,19 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
                 }));
             }
         }
+        foreach (var (kind, guid) in _documents?.GetExtraDocuments() ?? [])
+        {
+            if (_documents?.GetYaml(kind, guid) is { } yaml)
+            {
+                _inner.Send(Envelope.Create(EnvelopeKind.Command, SyncDoc.MessageType, new SyncDoc
+                {
+                    Epoch = _epoch,
+                    Guid = guid,
+                    Kind = kind,
+                    Yaml = yaml,
+                }));
+            }
+        }
         var index = 0;
         foreach (var chunk in SplitIntoChunks(sceneYaml, _options.ChunkBytes))
         {

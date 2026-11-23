@@ -14,6 +14,9 @@ public sealed class MaterialStore(string projectRoot, DirtyAssetTracker? tracker
     /// <summary>Material がファイルに書かれたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う（FR-PRJ-03）。</summary>
     public event Action<string>? FileWritten;
 
+    /// <summary>開いている Material すべて（全体送りで、未保存の編集を運ぶ用）。</summary>
+    public IReadOnlyCollection<MaterialDocument> OpenDocuments => _documents.Values;
+
     /// <summary>すでに開いている Material。開いていなければ null（ファイルは読まない）。</summary>
     public MaterialDocument? Find(string path)
     {

@@ -78,4 +78,28 @@ public class MaterialSyncBridgeTests
 
         Assert.False(document.IsDirty);
     }
+
+    [Fact]
+    public void Full_resend_includes_an_open_material_with_unsaved_edits_only()
+    {
+        var schema = SampleScenes.LoadSchema();
+        var scene = SampleScenes.InspectorBasic(schema);
+        var store = new MaterialStore(RepoFile.Root);
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var session = new SyncSession(
+            channel, scene, schema, new MaterialSyncSource(store), new TestTimeProvider(), new SyncSessionOptions());
+        var document = store.Open(FloorLit);
+
+        session.StartConnectSync();
+        Assert.Empty(channel.Sent<SyncDoc>());   // 開いているだけで未保存の編集が無い Material は、Runtime がファイルから読むので送らない
+
+        channel.Clear();
+        new UndoStack().Execute(new SetMaterialPropertyCommand(document, new FloatChange("_Metallic", 0.75f)));
+        session.StartConnectSync();
+
+        var doc = Assert.Single(channel.Sent<SyncDoc>());
+        Assert.Equal("Material", doc.Kind);
+        Assert.Equal(FloorGuid, doc.Guid);
+        Assert.Equal(MaterialSerializer.Write(document), doc.Yaml);
+    }
 }

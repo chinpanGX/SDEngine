@@ -17,6 +17,7 @@ namespace SDEngine::EditorLink
     namespace
     {
         constexpr std::string_view CATEGORY = "EditorLink";
+        constexpr std::string_view MATERIAL_KIND = "Material";
 
         bool IsSyncCommand(std::string_view type)
         {
@@ -353,6 +354,18 @@ namespace SDEngine::EditorLink
         if (!guid)
         {
             this->FailStaging(SyncFailCode::BadDoc, std::format("ドキュメントの GUID が読めない: {}", message->guid));
+            return;
+        }
+        if (message->kind == MATERIAL_KIND)
+        {
+            // Material は、シーンの digest に入らず、描画側の MaterialCache
+            // が持つ。つなぎ直しの全体送りで、保存していない 編集を DocSet
+            // と同じ経路で反映する（FR-INS-08、21_通信と同期 §3.4）。読めなくても、全体送りは止めない。
+            if (!this->set_handler ||
+                !this->set_handler(DocSet{.guid = message->guid, .kind = message->kind, .body = message->yaml}))
+            {
+                LogWarning(CATEGORY, std::format("Material を反映できない（{}）。ファイルの内容を使う", message->guid));
+            }
             return;
         }
         if (kind == this->kinds.end())

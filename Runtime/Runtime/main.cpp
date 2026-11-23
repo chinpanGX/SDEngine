@@ -90,6 +90,7 @@
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "Asset/MaterialLoader.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
@@ -1422,6 +1423,22 @@ namespace
             if (scene_view && scene_view->materials)
             {
                 return apply_material_edit(edit);
+            }
+            // 積む前に、パスと値の形（YAML の読めるか）を確かめる。不正な編集は、ack ではなく BadValue で返す。
+            if (edit.is_set)
+            {
+                if (!SDEngine::Asset::LoadMaterial(edit.yaml))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                SDEngine::Asset::LitMaterialDesc scratch;
+                if (!SDEngine::Asset::ApplyMaterialPatch(scratch, edit.path, edit.value))
+                {
+                    return false;
+                }
             }
             pending_material_edits.push_back(std::move(edit));
             return true;

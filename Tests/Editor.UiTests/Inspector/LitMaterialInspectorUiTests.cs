@@ -60,3 +60,44 @@ public class LitMaterialInspectorUiTests
         app.CloseNormally();
     }
 }
+
+// 受け入れ条件（FR-INS-08）: Mesh Renderer の Materials 欄の Open ボタンを Invoke パターンで押すと、Material の Inspector が開く。
+// Open は GUID の表（Assets/ の走査）で .mat を引くので、Assets/ に .mat と .meta を一時的に置き、そこを指すシーンを一時フォルダに作る。
+public class MaterialOpenButtonUiTests
+{
+    private const string MaterialGuid = "6a0000000000000000000000000000f3";
+
+    [DesktopFact]
+    public void Open_button_in_the_materials_field_opens_the_material_inspector()
+    {
+        var root = BuildOutput.RepositoryRoot;
+        var assetFolder = Path.Combine(root, "Assets", "_UiTestMaterialOpen");
+        using var scene = TempFolder.Create();
+        try
+        {
+            Directory.CreateDirectory(assetFolder);
+            var material = File.ReadAllText(Path.Combine(root, "Tests/Data/Inspector/Floor_Lit.mat"));
+            File.WriteAllText(Path.Combine(assetFolder, "Floor_Lit.mat"), material);
+            File.WriteAllText(
+                Path.Combine(assetFolder, "Floor_Lit.mat.meta"),
+                $"fileFormatVersion: 2\nguid: {MaterialGuid}\nNativeFormatImporter:\n  mainObjectFileID: 2100000\n");
+            var sceneText = File.ReadAllText(Path.Combine(root, "Tests/Scenes/inspector_basic.scene"))
+                .Replace("guid: 5d3e0000000000000000000000000001, type: 2", $"guid: {MaterialGuid}, type: 2");
+            var scenePath = Path.Combine(scene.Path, "inspector_material_open.scene");
+            File.WriteAllText(scenePath, sceneText);
+
+            using var app = EditorApp.Launch(testScene: scenePath, select: "Cube");
+            var inspector = app.Inspector();
+            Assert.True(inspector.Exists("Inspector.MeshRenderer.materials.Element0.Open"));
+
+            inspector.Invoke("Inspector.MeshRenderer.materials.Element0.Open");
+
+            Assert.Equal([S09.Header], inspector.ComponentHeaders());
+            app.CloseNormally();
+        }
+        finally
+        {
+            try { Directory.Delete(assetFolder, true); } catch (IOException) { }
+        }
+    }
+}
