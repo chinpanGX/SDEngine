@@ -570,7 +570,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         // 作ったまま（COMMON）の DEFAULT バッファへ書き、SRV で読む状態へ遷移させる。
         void RecordCopyToDefaultBuffer(ID3D12GraphicsCommandList& list, ID3D12Resource& source, uint64_t source_offset,
-                                       Buffer& destination, uint64_t size)
+                                       Buffer& destination, uint64_t size, uint32_t& emitted_barriers)
         {
             Check(destination.GetDesc().heap == BufferHeap::Default, "DEFAULT ヒープでないバッファへ写した");
             Check(size > 0 && size <= destination.GetSize(), "バッファへ写す大きさが合わない");
@@ -581,23 +581,26 @@ namespace SDEngine::RenderHardwareInterface
             barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
             barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
             list.ResourceBarrier(1, &barrier);
+            ++emitted_barriers;
             list.CopyBufferRegion(destination.GetResource(), 0, &source, source_offset, size);
             barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
             barrier.Transition.StateAfter =
                 D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
             list.ResourceBarrier(1, &barrier);
+            ++emitted_barriers;
         }
     }
 
     void CommandList::CopyBufferToDefaultBuffer(const Buffer& src, uint64_t src_offset, Buffer& dst, uint64_t size)
     {
-        RecordCopyToDefaultBuffer(*this->list.Get(), *src.GetResource(), src_offset, dst, size);
+        RecordCopyToDefaultBuffer(*this->list.Get(), *src.GetResource(), src_offset, dst, size, this->emitted_barriers);
     }
 
     void CommandList::CopyUploadToDefaultBuffer(const UploadRingBuffer& ring, const UploadAllocation& allocation,
                                                 Buffer& dst, uint64_t size)
     {
-        RecordCopyToDefaultBuffer(*this->list.Get(), *ring.GetResource(), allocation.offset, dst, size);
+        RecordCopyToDefaultBuffer(*this->list.Get(), *ring.GetResource(), allocation.offset, dst, size,
+                                  this->emitted_barriers);
     }
 
     ID3D12GraphicsCommandList* CommandList::GetD3D12CommandList() const noexcept

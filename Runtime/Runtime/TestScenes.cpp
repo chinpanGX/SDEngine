@@ -701,6 +701,27 @@ namespace SDEngine
 
             RenderGraph::RenderGraph graph;
             graph.SetBarrierMode(barrier_mode);
+            if (barrier_mode == Rhi::BarrierMode::Enhanced)
+            {
+                // 従来の API で作った出力先の、Enhanced への移し替え（1 回だけ）は、計測するフレームの外で、
+                // 別の記録として出して待つ。フレームの中で出したバリアは全部数える（FR-RG-07 の (c)）。
+                auto prepared = (*frames)->BeginFrame();
+                if (prepared)
+                {
+                    (*frames)->GetCommandList().PrepareForEnhancedBarriers(**target);
+                    prepared = (*frames)->EndFrame();
+                }
+                if (prepared)
+                {
+                    prepared = (*frames)->WaitIdle();
+                }
+                if (!prepared)
+                {
+                    LogError(std::format("出力先の Enhanced への移し替えができない: 0x{:08X}",
+                                         static_cast<uint32_t>(prepared.error())));
+                    return std::unexpected(prepared.error());
+                }
+            }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
@@ -778,9 +799,6 @@ namespace SDEngine
                     recorded = (*timer)->BeginFrame(commands);
                     if (recorded)
                     {
-                        // 従来の API で作った出力先の、Enhanced への移し替え（1
-                        // 回だけ）は、グラフのバリアの本数に数えない。
-                        commands.PrepareForEnhancedBarriers(**target);
                         markers.ClearRecords();
                         recorded = graph.Execute(**pool, commands, markers, **timer);
                     }
