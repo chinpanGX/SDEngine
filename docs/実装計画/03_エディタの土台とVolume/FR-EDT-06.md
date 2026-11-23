@@ -6,7 +6,7 @@
 | 仕様書 | [22_エディタ共通](../../仕様書/エディタ/22_エディタ共通.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共通](../../仕様書/エディタ/22_エディタ共通.md) §2）、D-EDT-08 の色の表、Q-EDT-09（AvalonDock の VS2013 Dark を土台にし、フォントは Inter と Noto Sans JP）、D-EDT-17 の (1)（受け入れ条件 3 は画素ではなく WPF のブラシの解決で確かめる）、D-ENG-52（フォントは `Editor/Editor/Fonts/`）、D-ENG-56（AvalonDock のテーマのライブラリ）、D-TST-09、NFR-08（フォントの台帳）、[libraries](../../rules/libraries.md) から作った。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共通](../../仕様書/エディタ/22_エディタ共通.md) §2）、D-EDT-08 の色の表、Q-EDT-09（AvalonDock の VS2013 Dark を土台にし、フォントは Noto Sans JP だけ。D-ENG-72 で Inter をやめた）、D-ENG-72、D-ENG-73（同梱するフォントのファイル）、D-EDT-17 の (1)（受け入れ条件 3 は画素ではなく WPF のブラシの解決で確かめる）、D-ENG-52（フォントは `Editor/Editor/Fonts/`）、D-ENG-56（AvalonDock のテーマのライブラリ）、D-TST-09、NFR-08（フォントの台帳。形は D-AST-12）、[libraries](../../rules/libraries.md) から作った。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -24,8 +24,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共�
 | Editor | `Themes/ControlStyles.xaml` | 暗黙のスタイル | `Menu`、`ToolBar`、`TextBox`、`ListBoxItem` と `TreeViewItem`（選択とホバー）、`StatusBar` などのスタイル。色は `DarkTheme.xaml` のキーだけを `DynamicResource` で使う |
 | Editor | `Themes/AvalonDockTheme.xaml` | AvalonDock の上書き | `Vs2013DarkTheme` を土台にし、タブ列とパネルの色を `DarkTheme.xaml` のキーで上書きする（Q-EDT-09） |
 | Editor | `Themes/ThemeResources.cs` | `ThemeResources.Load(ResourceDictionary target)` | 上の 3 つを読み込む。`App.xaml` と、受け入れ条件 3 のテストが同じ関数を呼ぶ |
-| Editor | `App.xaml`（変える） | `Application.Resources` | `ThemeResources` で読み込む。フォントは `Inter` を主にし、無い字を `Noto Sans JP` で出す（WPF のフォントの代替指定。Q-EDT-09） |
-| Editor | `Fonts/`（同梱） | Inter、Noto Sans JP の可変フォント（各 1 ファイル）、ライセンスの文（SIL OFL 1.1） | 台帳 `Assets/LICENSES.json` に載せる（NFR-08）。可変フォントで WPF が太さを選べなければ、Regular と Bold の 2 つずつにする |
+| Editor | `App.xaml`（変える） | `Application.Resources` | `ThemeResources` で読み込む。フォントは `Noto Sans JP` だけを使う（英数字も日本語も。Q-EDT-09、D-ENG-72） |
+| Editor | `Fonts/`（同梱） | `NotoSansJP-Regular.ttf`、`NotoSansJP-Bold.ttf`、`NotoSansJP-OFL.txt`（SIL OFL 1.1） | 元は利用者が用意した `docs/1次情報/Noto_Sans_JP.zip`（Git に入れない。D-ENG-73）の `static/NotoSansJP-Regular.ttf`、`static/NotoSansJP-Bold.ttf`、`OFL.txt`。可変フォントは同梱しない（D-ENG-72）。台帳 `Assets/LICENSES.json` に D-AST-12 の形で載せる（`checkedOn` と `checkedBy` は空。NFR-08） |
 | 設定 | `Directory.Packages.props`、`Editor.csproj`（変える） | `Dirkster.AvalonDock.Themes.VS2013` | AvalonDock と同じ 5.0.2。[libraries](../../rules/libraries.md) の C# の表に版を書く（D-ENG-56 の「入れる予定」の表にあれば、そこから移す） |
 | Editor.Windows.Tests | `Tests/Editor.Windows.Tests/Theme/ThemeBrushTests.cs` | — | 受け入れ条件 3。テストのプロセスの中で WPF の部品を作り、背景のブラシを調べる（下のテスト 3）。置き場所は、ドッキングとレイアウトの復元（FR-EDT-04）で作ってある `Tests/Editor.Windows.Tests/`（`UseWPF`、`Editor` のプロジェクトを参照、`RunTests.bat` の「L1 Windows C# tests」の行）。STA のスレッドは、そこにある `StaTest.Run` で作る（パッケージは足さない）。`Tests/Editor.UiTests/` は WPF を参照しない（Editor.exe をプロセスとして起動するだけ）ので置かない |
 
@@ -37,7 +37,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[22_エディタ共�
 2. `DarkTheme.xaml` を作り、テスト 1 を通す。
 3. `Dirkster.AvalonDock.Themes.VS2013` を足し（`Directory.Packages.props`、`Editor.csproj`、`Tests/Editor.Windows.Tests/Editor.Windows.Tests.csproj`、`libraries.md`、WPF のライブラリなので `Tests/Editor.Windows.Tests/ExternalLibrariesTests.cs` に 1 つ。AvalonDock と同じ置き場所）、`AvalonDockTheme.xaml`、`ControlStyles.xaml`、`ThemeResources` を作る。
 4. FR-EDT-04、FR-EDT-05 で書いた XAML の色をキーに置き換え、テスト 2 を通す。
-5. フォントを同梱し、台帳に載せる。
+5. フォント（Noto Sans JP の Regular と Bold、OFL）を同梱し、台帳に載せる。
 6. `ThemeBrushTests`（下の 3）を `Tests/Editor.Windows.Tests/Theme/` に書く。プロジェクトは FR-EDT-04 で作ったものを使う。
 7. `Tests\RunTests.bat` を Debug と Release で通す。
 
@@ -119,7 +119,7 @@ public void MainPartsResolveToThemeBrushes() => StaTest.Run(() =>   // FR-EDT-04
 
 ### 実装で確かめること
 
-- WPF のフォントの代替指定（`FontFamily="./Fonts/#Inter, ./Fonts/#Noto Sans JP"`）で、同梱したフォントから日本語の字が出るか。可変フォントで太さを選べるか。
+- 同梱したフォント（`FontFamily="./Fonts/#Noto Sans JP"`）で、英数字と日本語の字が出るか。Regular と Bold の 2 ファイルから、WPF が `FontWeight` で太さを選べるか。
 - `Vs2013DarkTheme` の上書きのキー名が、AvalonDock 5.0.2 で変わっていないか。
 - `StaTest.Run` の中で `Window` を作ってレイアウトを済ませ、選択した `ListBoxItem` と `TreeViewItem` のコンテナを取れるか（取れなければ `Dispatcher` を回してから取る）。
 
@@ -127,5 +127,5 @@ public void MainPartsResolveToThemeBrushes() => StaTest.Run(() =>   // FR-EDT-04
 
 1. 受け入れ条件 3 の背景は、画素ではなく、テストのプロセスの中で WPF の部品の背景がテーマのキーのブラシに解決されることで確かめる（D-EDT-17 の (1) に従う。おすすめの「1 画素を取る」案は使わない）。
 2. 受け入れ条件 2 の検索の範囲は `Editor/` の下（テストは含めない）。形は `#` の 16 進（3、4、6、8 桁）、`Color.FromRgb` / `FromArgb`、`Colors.` / `Brushes.`、XAML の色の属性に `{` で始まらない値を書いたもの。
-3. 同梱するフォントは、Inter と Noto Sans JP の可変フォント（各 1 ファイル）。可変フォントで WPF が太さを選べなければ、Regular と Bold の 2 つずつにする。
+3. 同梱するフォントは、Noto Sans JP の Regular と Bold の固定フォント（2 ファイル）と OFL。Inter と可変フォントは使わない（2026-11-23。D-ENG-72 で置き換えた）。
 4. 受け入れ条件 3 のテストの置き場所（2026-11-23。実装済みのコードに合わせた）: `Tests/Editor.UiTests/` は WPF を参照せず、`[StaFact]` のパッケージも無い。テストのプロセスの中で WPF を動かすテストは、FR-EDT-04 で作った `Tests/Editor.Windows.Tests/`（`UseWPF`、`Editor` を参照、`StaTest.Run`）にあるので、そこに置く。パッケージは足さない。

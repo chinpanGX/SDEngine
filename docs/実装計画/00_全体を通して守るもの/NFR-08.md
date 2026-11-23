@@ -6,7 +6,7 @@
 | 仕様書 | [41_非機能](../../仕様書/品質/41_非機能.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2 と注）、[43_資材](../../仕様書/キャラクター/43_資材.md) §2、§3.4、D-AST-05、D-AST-10、D-ENG-52、Q-EDT-10、[40_検証](../../仕様書/品質/40_検証.md) §3.1 の L3 の 4 から作った。
+仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2 と注）、[43_資材](../../仕様書/キャラクター/43_資材.md) §2、§3.4、D-AST-05、D-AST-10、D-AST-12（台帳の形）、D-ENG-52、D-ENG-72（フォント）、Q-EDT-10、[40_検証](../../仕様書/品質/40_検証.md) §3.1 の L3 の 4 から作った。
 
 要件: Unity のアイコンやフォントは使わない。3D モデルは利用条件を確かめたものだけを使う。
 
@@ -21,9 +21,9 @@
 
 | 場所 | 名前 | 役割 |
 |---|---|---|
-| `Assets/LICENSES.json` | 台帳 | ファイル（またはフォルダ）ごとに、出所、ライセンス、確認した日、確認した人。今ある `Assets/Characters/`、`Assets/Environment/`、`Assets/Motions/` から書く。あとで `Assets/Scenes/`、`Assets/Settings/`（D-ENG-52 の (9)）も載せる |
-| `Editor/Editor/Fonts/` | エディタのリソース | エディタに同梱するフォント（Inter、Noto Sans JP。SIL OFL 1.1）とアイコン（Material Symbols。Apache-2.0）と、それぞれのライセンスの文（D-ENG-52 の (10)）。Editor のプロジェクトに同梱するフォント、アイコン、画像のファイルすべてを「エディタのリソース」とし、台帳に載せる（決めたことの 3） |
-| `Tests/` の検査スクリプト（L1） | 台帳の検査 | `Assets/`、エディタのリソース、`Tests/Data/` の Git に入れたすべてのファイル（`git ls-files` で取る。Sponza のように Git に入れないものは見ない）が、台帳のどれかの項目（ファイルかフォルダ。パスはリポジトリの直下からの相対）に入り、項目に 4 つの欄がそろっていることを確かめる。`RunTests.bat` から回す。FR-AST-02 の 4 つの検査（[43_資材](../../仕様書/キャラクター/43_資材.md) §3.4）とは別の検査にする（決めたことの 2、D-AST-10） |
+| `Assets/LICENSES.json` | 台帳 | ファイル（またはフォルダ）ごとに、出所、ライセンス、確認した日、確認した人。形は D-AST-12（下の決めたことの 5）。今ある `Assets/Characters/`、`Assets/Environment/`、`Assets/Motions/` から書く。あとで `Assets/Scenes/`、`Assets/Settings/`（D-ENG-52 の (9)）も載せる |
+| `Editor/Editor/Fonts/` | エディタのリソース | エディタに同梱するフォント（Noto Sans JP の Regular と Bold。SIL OFL 1.1。D-ENG-72）とアイコン（Material Symbols。Apache-2.0）と、それぞれのライセンスの文（D-ENG-52 の (10)）。Editor のプロジェクトに同梱するフォント、アイコン、画像のファイルすべてを「エディタのリソース」とし、台帳に載せる（決めたことの 3） |
+| `Tests/Check-Licenses.ps1`（L1） | 台帳の検査 | `Assets/`、エディタのリソース、`Tests/Data/` の Git に入れたすべてのファイル（`git ls-files` で取る。Sponza のように Git に入れないものは見ない）が、台帳のどれかの項目（ファイルかフォルダ。パスはリポジトリの直下からの相対）に入り、項目に 4 つの欄がそろっていることを確かめる。`licenseFile` が書いてあれば、そのファイルがあることも確かめる。`checkedBy` が空の項目は FAIL にせず、数を結果に出す（D-AST-12）。`RunTests.bat` から回す。FR-AST-02 の 4 つの検査（[43_資材](../../仕様書/キャラクター/43_資材.md) §3.4）とは別の検査にする（決めたことの 2、D-AST-10） |
 
 ### 動作検証（受け入れ条件ごと）
 
@@ -51,3 +51,37 @@
 2. FR-AST-02 の検査との関係は D-AST-10 に従う: FR-AST-02 は 43_資材 §3.4 の 4 つの検査だけを作り、台帳の検査は NFR-08 で別に作る（おすすめの「1 つの検査スクリプトにまとめる」は採らない）。
 3. 「エディタのリソース」は、Editor のプロジェクトに同梱するフォント、アイコン、画像のファイルすべて。置き場所は `Editor/Editor/Fonts/`（D-ENG-52 の (10)）で、台帳の検査はその場所を見る。
 4. 台帳の対象に `Tests/Data/` の Git に入れるファイルを足す（D-AST-11）。KayKit などの第三者の資材を置くため。自作のデータは、出所を「自作」と書いたフォルダの項目で載せる。`External/` のライブラリは台帳に載せず、`rules/libraries.md` の表で管理する。
+5. 台帳の形（2026-11-23。利用者の決定。D-AST-12）:
+   - 最上位は `version`（今は 1）と `entries` の配列。
+   - 各項目は `path`、`source`、`license`、`licenseFile`、`checkedOn`、`checkedBy`。
+   - `path` はリポジトリの直下からの相対。`/` で終われば、その下のすべてのファイルを含むフォルダの項目。1 つのファイルに複数の項目が当たるときは、いちばん長い `path` の項目を使う。
+   - `source` は入手元の URL か決定の ID。自作は `自作`。
+   - `license` は SPDX の名前（`CC0-1.0`、`OFL-1.1`、`Apache-2.0`、`CC-BY-NC-4.0`、`MIT` など）。SPDX に無いものは `LicenseRef-<名前>`（例: `LicenseRef-VRM-1.0`）、自作は `自作`。
+   - `licenseFile` は同梱したライセンスの文のパス。自作は省く。
+   - 確認した人: 実装者が項目を足すときは `checkedOn` と `checkedBy` を空にする。利用者が「99 人の確認」で見たら `checkedBy` を `利用者` にし、`checkedOn` に日付を書く。自作は実装者の確認で済ませ、`checkedBy` を `実装者` にする。
+   - 例:
+
+```json
+{
+  "version": 1,
+  "entries": [
+    {
+      "path": "Assets/Environment/KayKit/Forest/",
+      "source": "https://kaylousberg.com/game-assets/forest-nature-pack",
+      "license": "CC0-1.0",
+      "licenseFile": "Assets/Environment/KayKit/Forest/License.txt",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/Protocol/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "実装者"
+    }
+  ]
+}
+```
+
+   - worktree のブランチ（impl/03 など）には、FR-EDT-05 と FR-EDT-06 で作った 5 つの欄の台帳（`checkedBy` が `implementer (...)`）がある。この形に直し、`checkedOn` と `checkedBy` を空にする。

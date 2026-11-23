@@ -10,9 +10,9 @@
 
 ## 進め方
 
-1. `cmd /c Tests\RunTests.bat Debug > NUL 2>&1` を実行し、`Build/test-results.txt` と、`Build/test-log.txt` の失敗の行（`rg` で該当行と前後だけ。全文は読まない。`docs/rules/build-and-test.md` の「出力を絞る」）で失敗を一覧にする。補足にレビューの指摘があれば、それも直す対象にする。
+1. `docs/rules/build-and-test.md` に従って関係するビルドとテストを実行し、今回のテスト出力から失敗を特定する。RunTests.bat を使った場合は `Build/test-results.txt` と、`Build/test-log.txt` の失敗の行（`rg` で該当行と前後だけ。全文は読まない。`docs/rules/build-and-test.md` の「出力を絞る」）で失敗を一覧にする。補足にレビューの指摘があれば、それも直す対象にする。
 2. 失敗ごとに原因を調べてから直す。直し方は、作業の計画、仕様書、`docs/rules/` に合わせる。
-3. 直したら `RunTests.bat` をもう一度実行する。同じ失敗が 3 回続いたら、直すのをやめて報告する。
+3. 直したら失敗した条件を同じコマンドで再検証する。同じ失敗が 3 回続いたら、直すのをやめて報告する。
 4. **テストの削除・skip・無効化、期待値・許容値の書き換え、Debug Layer のメッセージの抑制で通さない**（`docs/development-rules.md` §2.2）。テストの期待が誤っていると考えたときは、テストを変えずに、根拠を書いて報告する。
 5. 直し方が docs で決まっておらず、設計の選択が要るときは、そこで止めて報告する。
 
