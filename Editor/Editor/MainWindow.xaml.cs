@@ -222,6 +222,13 @@ public partial class MainWindow : Window
         // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
+        // Create（FR-PRJ-04）: エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
+        AssetFactory? assetFactory = null;
+        if (database is not null)
+        {
+            assetFactory = new AssetFactory(database, schema);
+            project.CreateAsset = new CreateAssetViewModel(assetFactory, project, assetSelection);
+        }
         // ファイル監視とホットリロード（FR-PRJ-03）: Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
         new AssetReloadedHandler().Attach(_events);
@@ -233,6 +240,10 @@ public partial class MainWindow : Window
             profiles.FileWritten += _assetWatcher.Ledger.Record;
             materials.FileWritten += _assetWatcher.Ledger.Record;
             saveService.FileWritten += _assetWatcher.Ledger.Record;
+            if (assetFactory is not null)
+            {
+                assetFactory.FileWritten += _assetWatcher.Ledger.Record;
+            }
             _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
             _documentReloader = new DocumentReloader(
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);

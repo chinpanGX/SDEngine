@@ -28,6 +28,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly MaterialStore? _materials;
     private readonly AssetSelectionService? _assetSelection;
     private MaterialInspectorViewModelBase? _material;
+    private AssetInfoInspectorViewModel? _assetInfo;
     private EntityId? _targetId;
     private bool _isMultiSelection;
     private string? _multiSelectionMessage;
@@ -70,6 +71,15 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         get => _material;
         private set => SetProperty(ref _material, value);
+    }
+
+    /// <summary>
+    /// 選んでいる Scene か Volume Profile のアセットの Inspector（FR-PRJ-04）。選んでいなければ null。
+    /// </summary>
+    public AssetInfoInspectorViewModel? AssetInfo
+    {
+        get => _assetInfo;
+        private set => SetProperty(ref _assetInfo, value);
     }
 
     /// <summary>Material の Inspector を出しているか（画面が、エンティティの欄と切り替える）。</summary>
@@ -153,6 +163,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             _assetSelection.Changed -= OnAssetSelectionChanged;
         }
         _material?.Dispose();
+        _assetInfo?.Dispose();
         _header?.Dispose();
         DisposeComponents(_components);
     }
@@ -196,6 +207,26 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
         Material = created;
         OnPropertyChanged(nameof(HasMaterial));
+        old?.Dispose();
+        RebuildAssetInfo();
+    }
+
+    private void RebuildAssetInfo()
+    {
+        var old = _assetInfo;
+        AssetInfoInspectorViewModel? created = null;
+        if (_assetSelection?.Path is { } path)
+        {
+            if (path.EndsWith(".scene", StringComparison.OrdinalIgnoreCase))
+            {
+                created = new SceneAssetInspectorViewModel(path);
+            }
+            else if (path.EndsWith(".volumeprofile", StringComparison.OrdinalIgnoreCase) && _profiles?.Find(path) is { } profile)
+            {
+                created = new VolumeProfileAssetInspectorViewModel(path, profile, _undo, _schema, _browser, _assets);
+            }
+        }
+        AssetInfo = created;
         old?.Dispose();
     }
 

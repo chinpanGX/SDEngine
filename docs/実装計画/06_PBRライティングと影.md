@@ -15,7 +15,7 @@ GBuffer、Lit、クラスタードライト、影。
 | 影（CSM・シャドウアトラス） | FR-RND-04 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-04.md) | 未着手 |
 | 描画モード切替とデバッグ表示 | FR-SV-08 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](06_PBRライティングと影/FR-SV-08.md) | 未着手 |
 | Material（Lit）の Inspector | FR-INS-08 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-08.md) RESULT: FAIL（既知の画像 3 件 test_overlay、test_primitives、test_volume_gizmo のみ。test_sponza は SKIP。FR-RND-01 の Deferred 化で人の判断待ち）。LitMaterialInspector の UI テスト 2 件 PASS、xUnit 1232 件 PASS。DocSet/DocPatch の Runtime への送信と Mesh Renderer の Materials 欄からの入口は未実装 | 検証済み |
-| アセットの新規作成 | FR-PRJ-04 | [26_Project](../仕様書/エディタ/26_Project.md) | Material の作成と編集を確かめるため、Material（Lit）の Inspector（FR-INS-08）のあとに置く。[作業の計画](06_PBRライティングと影/FR-PRJ-04.md) | 未着手 |
+| アセットの新規作成 | FR-PRJ-04 | [26_Project](../仕様書/エディタ/26_Project.md) | Material の作成と編集を確かめるため、Material（Lit）の Inspector（FR-INS-08）のあとに置く。[作業の計画](06_PBRライティングと影/FR-PRJ-04.md) 動作検証: CreateAsset の xUnit 14 件と UI 自動化 1 件が PASS（画像テストの既知 3 件のみ FAIL）。 | 検証済み |
 | Render Pipeline Asset の Inspector | FR-INS-09 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-09.md) | 未着手 |
 | Material / Lighting のデバッグ表示 | FR-DBG-07 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](06_PBRライティングと影/FR-DBG-07.md) | 未着手 |
 | PIX キャプチャボタン | FR-DBG-08 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](06_PBRライティングと影/FR-DBG-08.md) RunTests.bat Debug の RESULT: PASS（PIX の .wpix が 10 秒以内にできた）。--pix-capture は 2 フレーム目を撮る。 | 検証済み |

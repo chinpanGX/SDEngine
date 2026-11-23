@@ -211,6 +211,27 @@ public sealed partial class ProjectViewModel : ObservableObject
         return _database is null ? null : AssetDragData.FromItem(item, _database);
     }
 
+    /// <summary>作成（FR-PRJ-04。右クリック > Create、<c>+ Create</c>）の窓口。窓が、<see cref="AssetFactory"/> につないで渡す。無いときは何もしない。</summary>
+    public CreateAssetViewModel? CreateAsset { get; set; }
+
+    /// <summary>そのパスのアセットの名前を、いま編集しているか。</summary>
+    public bool IsRenaming(string path)
+    {
+        return RenamingItem is { } item && string.Equals(item.RelativePath, path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>作ったアセットのある一覧の行（Create の後に、選択と名前の編集に使う）。無いとき null。</summary>
+    internal AssetItemViewModel? FindItem(string path)
+    {
+        return Items.FirstOrDefault(item => item.SubAssetFileId is null && string.Equals(item.RelativePath, path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>ツリーの検索を終えて、フォルダの中身に戻す（Create のあと、作ったアセットを一覧に出すため）。</summary>
+    internal void LeaveSearch()
+    {
+        SearchText = string.Empty;
+    }
+
     /// <summary>名前をその場で編集している行。無いとき null。</summary>
     public AssetItemViewModel? RenamingItem { get; private set; }
 
@@ -345,7 +366,7 @@ public sealed partial class ProjectViewModel : ObservableObject
         {
             Navigate(item.RelativePath);
         }
-        else if (item.SubAssetFileId is null && item.RelativePath.EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
+        else if (item.SubAssetFileId is null && item.AssetType is AssetTypeResolver.Material or AssetTypeResolver.VolumeProfile or AssetTypeResolver.Scene)
         {
             AssetSelection?.Select(item.RelativePath);
         }
