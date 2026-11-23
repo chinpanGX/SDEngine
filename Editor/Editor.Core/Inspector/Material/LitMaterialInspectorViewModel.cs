@@ -22,7 +22,7 @@ public abstract class MaterialRowViewModel : ObservableObject
     /// <summary>UI 自動化の ID の行の名前（<c>Inspector.Material.&lt;Id&gt;</c>）。</summary>
     public string Id { get; }
 
-    public string AutomationId => $"Inspector.Material.{Id}";
+    public virtual string AutomationId => $"Inspector.Material.{Id}";
 
     /// <summary>行の有効（共通の行のスタイルが読む）。</summary>
     public bool IsEnabled => true;
@@ -305,11 +305,11 @@ public sealed class MaterialTextureRowViewModel : MaterialRowViewModel
 }
 
 /// <summary>Surface Options、Surface Inputs のような、見出しと行のまとまり。</summary>
-public sealed class MaterialSectionViewModel(string title, string id, IReadOnlyList<MaterialRowViewModel> rows)
+public sealed class MaterialSectionViewModel(string title, string id, IReadOnlyList<MaterialRowViewModel> rows, string prefix = "Inspector.Material")
 {
     public string Title { get; } = title;
 
-    public string AutomationId => $"Inspector.Material.{id}";
+    public string AutomationId => $"{prefix}.{id}";
 
     public IReadOnlyList<MaterialRowViewModel> Rows { get; } = rows;
 }

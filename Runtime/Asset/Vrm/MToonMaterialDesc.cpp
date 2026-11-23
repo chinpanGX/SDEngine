@@ -314,4 +314,57 @@ namespace SDEngine::Asset
         }
         return desc;
     }
+
+    void ApplyVrmMaterialOverrides(MToonMaterialDesc& desc, const MetaVrmMaterialOverride& override_values)
+    {
+        const auto& values = override_values.values;
+        const auto number = [&values](std::string_view key, float& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = found->second[0];
+            }
+        };
+        const auto integer = [&](std::string_view key, auto& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = static_cast<std::remove_reference_t<decltype(target)>>(found->second[0]);
+            }
+        };
+        const auto flag = [&values](std::string_view key, bool& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = found->second[0] != 0.0f;
+            }
+        };
+        const auto color3 = [&values](std::string_view key, Float3& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = {found->second[0], found->second[1], found->second[2]};
+            }
+        };
+
+        integer("alphaMode", desc.alpha_mode);
+        number("alphaCutoff", desc.alpha_cutoff);
+        flag("doubleSided", desc.double_sided);
+        flag("transparentWithZWrite", desc.transparent_with_z_write);
+        integer("renderQueueOffsetNumber", desc.render_queue_offset_number);
+        if (const auto found = values.find("baseColorFactor"); found != values.end())
+        {
+            desc.base_color_factor = {found->second[0], found->second[1], found->second[2], found->second[3]};
+        }
+        color3("shadeColorFactor", desc.shade_color_factor);
+        number("shadingShiftFactor", desc.shading_shift_factor);
+        number("shadingToonyFactor", desc.shading_toony_factor);
+        number("giEqualizationFactor", desc.gi_equalization_factor);
+        color3("emissiveFactor", desc.emissive_factor);
+        color3("matcapFactor", desc.matcap_factor);
+        color3("parametricRimColorFactor", desc.parametric_rim_color_factor);
+        number("parametricRimFresnelPowerFactor", desc.parametric_rim_fresnel_power_factor);
+        number("parametricRimLiftFactor", desc.parametric_rim_lift_factor);
+        number("rimLightingMixFactor", desc.rim_lighting_mix_factor);
+        integer("outlineWidthMode", desc.outline_width_mode);
+        number("outlineWidthFactor", desc.outline_width_factor);
+        color3("outlineColorFactor", desc.outline_color_factor);
+        number("outlineLightingMixFactor", desc.outline_lighting_mix_factor);
+    }
 }
