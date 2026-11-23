@@ -7,6 +7,7 @@
 #include <iterator>
 #include <unordered_map>
 
+#include "Asset/AssetRegistry.h"
 #include "Asset/SceneFile.h"
 #include "Core/Reflection/FieldName.h"
 #include "Core/Reflection/TypeInfo.h"
@@ -108,13 +109,21 @@ namespace SDEngine::RenderPipeline
             return array;
         }
 
-        // パスの文字列か、{fileID: 0}（無参照）。GUID の参照（{fileID, guid, type}）は、GUID と
-        // .meta（FR-PRJ-05）ができたら読む（D-VOL-11）。
-        ReadResult ReadTexture(c4::yml::ConstNodeRef node)
+        // 参照の値を、{"guid", "fileID"} か null（無参照）の JSON にする。形は 3 つ（D-VOL-11）:
+        // GUID の参照 `{fileID, guid, type}`（今の形。type は読まない）、`{fileID: 0}`（無参照）、
+        // パスの文字列（前の形）。パスは registry があれば GUID に引き直し（fileID は 0）、引けない（registry が無い、
+        // 表に無い）ときと空の文字列は無参照にする（D-PH-15。「見つからない」）。
+        ReadResult ReadTexture(c4::yml::ConstNodeRef node, const Asset::AssetRegistry* registry)
         {
             if (node.has_val())
             {
-                return nlohmann::json(std::string(ToView(node.val())));
+                const std::string_view path = ToView(node.val());
+                const auto guid = registry != nullptr && !path.empty() ? registry->FindGuid(path) : std::nullopt;
+                if (!guid)
+                {
+                    return nlohmann::json(nullptr);
+                }
+                return nlohmann::json{{"guid", guid->ToString()}, {"fileID", 0}};
             }
             const auto file_id = Child(node, "fileID");
             const auto number = file_id && file_id->has_val() ? ParseNumber<int64_t>(file_id->val()) : std::nullopt;
@@ -122,11 +131,20 @@ namespace SDEngine::RenderPipeline
             {
                 return std::unexpected("パスの文字列か {fileID: ...} の形でない");
             }
-            if (Child(node, "guid") || *number != 0)
+            const auto guid = Child(node, "guid");
+            if (!guid)
             {
-                return std::unexpected("GUID の参照はまだ読めない（GUID と .meta は FR-PRJ-05）");
+                if (*number != 0)
+                {
+                    return std::unexpected("guid が無いのに fileID が 0 でない");
+                }
+                return nlohmann::json(nullptr);
             }
-            return nlohmann::json(std::string());
+            if (!guid->has_val())
+            {
+                return std::unexpected("guid が文字列でない");
+            }
+            return nlohmann::json{{"guid", std::string(ToView(guid->val()))}, {"fileID", *number}};
         }
 
         // Unity の AnimationCurve の形（D-ENG-62 (8)）: m_Curve（キーごとに
@@ -184,7 +202,7 @@ namespace SDEngine::RenderPipeline
             return curve;
         }
 
-        ReadResult ReadValue(const FieldInfo& field, c4::yml::ConstNodeRef node)
+        ReadResult ReadValue(const FieldInfo& field, c4::yml::ConstNodeRef node, const Asset::AssetRegistry* registry)
         {
             switch (field.type)
             {
@@ -226,7 +244,7 @@ namespace SDEngine::RenderPipeline
                 return std::unexpected(field.enum_name + " に無い値: " + std::to_string(*value));
             }
             case FieldType::Ref:
-                return ReadTexture(node);
+                return ReadTexture(node, registry);
             case FieldType::Curve:
                 return ReadCurve(node);
             default:
@@ -235,7 +253,8 @@ namespace SDEngine::RenderPipeline
         }
 
         // パラメータ 1 つ（`m_OverrideState` と `m_Value` だけの辞書）を、{"override", "value"} の JSON にする。
-        ReadResult ReadParameter(const FieldInfo& field, c4::yml::ConstNodeRef node)
+        ReadResult ReadParameter(const FieldInfo& field, c4::yml::ConstNodeRef node,
+                                 const Asset::AssetRegistry* registry)
         {
             const auto state_node = Child(node, KEY_OVERRIDE_STATE);
             const auto value_node = Child(node, KEY_VALUE);
@@ -248,7 +267,7 @@ namespace SDEngine::RenderPipeline
             {
                 return std::unexpected("m_OverrideState は 0 か 1");
             }
-            auto value = ReadValue(field, *value_node);
+            auto value = ReadValue(field, *value_node, registry);
             if (!value)
             {
                 return std::unexpected(value.error());
@@ -290,7 +309,8 @@ namespace SDEngine::RenderPipeline
         }
 
         // 型が登録されていなければ、読まずに飛ばす（成功として返す）。登録されていれば、profile に足して値を入れる。
-        Result<void, VolumeProfileError> ReadComponent(const Asset::SceneDocumentData& document, VolumeProfile& profile)
+        Result<void, VolumeProfileError> ReadComponent(const Asset::SceneDocumentData& document, VolumeProfile& profile,
+                                                       const Asset::AssetRegistry* registry)
         {
             if (document.class_id != SCRIPT_CLASS_ID || !document.type_name)
             {
@@ -346,7 +366,7 @@ namespace SDEngine::RenderPipeline
                     // 型情報にまだ無い項目（新しい版のファイル）は、読まずに飛ばす。
                     continue;
                 }
-                const auto json = ReadParameter(*field, item);
+                const auto json = ReadParameter(*field, item, registry);
                 if (!json)
                 {
                     return Fail(document.line, std::format("{}.{}: {}", type_name, key, json.error()));
@@ -360,7 +380,7 @@ namespace SDEngine::RenderPipeline
             return {};
         }
 
-        Result<VolumeProfile, VolumeProfileError> Build(std::string_view yaml)
+        Result<VolumeProfile, VolumeProfileError> Build(std::string_view yaml, const Asset::AssetRegistry* registry)
         {
             const auto file = Asset::ParseSceneYaml(yaml);
             if (!file)
@@ -409,7 +429,7 @@ namespace SDEngine::RenderPipeline
                     return Fail(profile_document->line,
                                 "components が指す fileID のドキュメントが無い: " + std::to_string(id));
                 }
-                if (const auto read = ReadComponent(*found->second, profile); !read)
+                if (const auto read = ReadComponent(*found->second, profile, registry); !read)
                 {
                     return std::unexpected(read.error());
                 }
@@ -418,12 +438,13 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    Result<VolumeProfile, VolumeProfileError> ParseVolumeProfile(std::string_view yaml)
+    Result<VolumeProfile, VolumeProfileError> ParseVolumeProfile(std::string_view yaml,
+                                                                 const Asset::AssetRegistry* registry)
     {
         // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
         try
         {
-            return Build(yaml);
+            return Build(yaml, registry);
         }
         catch (const c4::yml::ExceptionBasic&)
         {
@@ -431,7 +452,8 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    Result<VolumeProfile, VolumeProfileError> LoadVolumeProfile(const std::filesystem::path& path)
+    Result<VolumeProfile, VolumeProfileError> LoadVolumeProfile(const std::filesystem::path& path,
+                                                                const Asset::AssetRegistry* registry)
     {
         std::ifstream file(path, std::ios::binary);
         if (!file)
@@ -439,6 +461,6 @@ namespace SDEngine::RenderPipeline
             return Fail(0, "ファイルを開けない: " + ToUtf8(path.native()));
         }
         const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        return ParseVolumeProfile(text);
+        return ParseVolumeProfile(text, registry);
     }
 }

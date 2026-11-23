@@ -205,7 +205,7 @@ public static class VolumeProfileSerializer
         }
     }
 
-    // GUID と .meta（FR-PRJ-05）ができるまでは、パスの文字列で持つ（D-VOL-11）。GUID の参照は Unity と同じ {fileID, guid, type}。
+    // GUID の参照は Unity と同じ {fileID, guid, type}（今の形。D-VOL-11）。パスの文字列は前の形で、読み込みのとき GUID に直す（PathReferenceMigration）が、直せなかったものはそのまま書く。
     private static YamlNode FormatReference(FieldSchema field, JsonNode? value)
     {
         if (value is JsonValue text && text.TryGetValue<string>(out var path))

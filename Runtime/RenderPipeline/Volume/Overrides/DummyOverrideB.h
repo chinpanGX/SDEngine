@@ -21,7 +21,7 @@ namespace SDEngine::RenderPipeline
     struct DummyOverrideB : VolumeComponent
     {
         EnumParameter<DummyBlendMode> mode{DummyBlendMode::Multiply};
-        TextureParameter mask{std::string{}};
+        TextureParameter mask{};
         CurveParameter response;
         Vector2Parameter center{Vector2{0.5f, 0.5f}};
     };

@@ -149,7 +149,7 @@ public sealed class FieldSchema
                 "entity" => ReferenceKind.Entity,
                 var unknown => throw new InvalidDataException($"知らない参照の種類: {unknown}"),
             };
-            var required = reference["requiredComponents"] is JsonArray components
+            var required = (reference["requires"] ?? reference["requiredComponents"]) is JsonArray components
                 ? components.Select(component => component!.GetValue<string>()).ToList()
                 : [];
             Reference = new ReferenceSchema(kind, SchemaJson.OptionalString(reference, "assetType"), required);

@@ -102,6 +102,21 @@ public sealed class VolumeProfileSerializerTests : IDisposable
         Assert.DoesNotContain('\r', text);
     }
 
+    // Texture の GUID の参照（今の形）の見本。C++ の VolumeProfileLoaderTests も同じファイルを読む。
+    [Fact]
+    public void TextureGuidSampleIsReadAndWrittenBackByteForByte()
+    {
+        var text = VolumeSamples.ReadData("sample_texture_guid.volumeprofile");
+
+        var document = VolumeProfileSerializer.Read(text, _schema);
+
+        var mask = document.Find(VolumeSamples.All)!.Parameters["mask"];
+        Assert.True(mask.OverrideState);
+        Assert.Equal("0123456789abcdef0123456789abcdef", mask.Value!["guid"]!.GetValue<string>());
+        Assert.Equal(0, mask.Value!["fileID"]!.GetValue<long>());
+        Assert.Equal(text, VolumeProfileSerializer.Write(document));
+    }
+
     [Fact]
     public void SampleFileValuesAreRead()
     {

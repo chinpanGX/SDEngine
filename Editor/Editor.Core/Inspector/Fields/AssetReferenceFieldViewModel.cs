@@ -28,7 +28,11 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
         _index = index;
         var schema = list is null ? field.Schema.Reference : field.Schema.Element?.Reference;
         Schema = schema ?? throw new ArgumentException($"アセット参照でないフィールド: {field.Name}", nameof(field));
-        field.PropertyChanged += OnFieldChanged;
+        // 並びの要素は、並び（AssetReferenceListFieldViewModel）が値の変更を知らせる。要素は作り直されるので、ここでは購読しない。
+        if (list is null)
+        {
+            field.PropertyChanged += OnFieldChanged;
+        }
     }
 
     /// <summary>型情報の参照（<c>kind</c>、<c>assetType</c>）。</summary>
@@ -45,7 +49,8 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
     /// <summary>今の参照（<c>{"guid", "fileID"}</c>）。None は null。</summary>
     public JsonNode? Reference => _list is null ? Field.Value : _list.GetElement(_index);
 
-    public bool IsNone => Reference is null;
+    /// <summary>割り当てが無い（null か、前の形の空のパス）。</summary>
+    public bool IsNone => Reference is not { } reference || (reference is JsonValue text && text.TryGetValue<string>(out var path) && path.Length == 0);
 
     /// <summary>
     /// 欄の文字。アセットの名前（サブアセットは <c>.meta</c> の名前）、割り当てが無ければ「None (種類)」、参照先が見つからなければ「Missing (種類)」。
@@ -56,9 +61,14 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
         get
         {
             var reference = Reference;
-            if (reference is null)
+            if (reference is null || IsNone)
             {
                 return $"None ({AssetType})";
+            }
+            // 前の形（パスの文字列。Volume の Profile の Texture。D-VOL-11）は、パスをそのまま出す。
+            if (reference is JsonValue legacy && legacy.TryGetValue<string>(out var legacyPath))
+            {
+                return legacyPath;
             }
             if (Field.Owner.Assets is not { } catalog)
             {
@@ -114,6 +124,11 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
         {
             _list.SetElement(_index, value);
         }
+    }
+
+    private protected override void OnDetach()
+    {
+        Field.PropertyChanged -= OnFieldChanged;
     }
 
     private void OnFieldChanged(object? sender, PropertyChangedEventArgs e)

@@ -32,7 +32,7 @@
         {
           "name": "target",
           "ftype": "ref",
-          "ref": { "kind": "entity", "requiredComponents": ["Light"] },
+          "ref": { "kind": "entity", "requires": ["Light"] },
           "default": null,
           "meta": {}
         },

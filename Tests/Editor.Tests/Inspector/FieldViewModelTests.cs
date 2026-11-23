@@ -199,11 +199,19 @@ public class FieldViewModelTests
     [Fact]
     public void An_entity_reference_field_and_an_asset_reference_list_get_their_own_view_models()
     {
-        var entity = FieldFixture.Create("""{"name":"target","ftype":"ref","ref":{"kind":"entity","requiredComponents":["Transform"]},"default":null,"meta":{}}""");
+        var entity = FieldFixture.Create("""{"name":"target","ftype":"ref","ref":{"kind":"entity","requires":["Transform"]},"default":null,"meta":{}}""");
         var list = FieldFixture.Create("""{"name":"materials","ftype":"list","default":[],"meta":{},"element":{"name":"","ftype":"ref","default":null,"meta":{},"ref":{"kind":"asset","assetType":"Material"}}}""");
 
         Assert.Equal(["Transform"], Assert.IsType<EntityReferenceFieldViewModel>(entity).RequiredComponents);
         Assert.IsType<AssetReferenceListFieldViewModel>(list);
+    }
+
+    [Fact]
+    public void An_entity_reference_still_reads_the_old_requiredComponents_key()
+    {
+        var entity = FieldFixture.Create("""{"name":"target","ftype":"ref","ref":{"kind":"entity","requiredComponents":["Light"]},"default":null,"meta":{}}""");
+
+        Assert.Equal(["Light"], Assert.IsType<EntityReferenceFieldViewModel>(entity).RequiredComponents);
     }
 
     [Fact]

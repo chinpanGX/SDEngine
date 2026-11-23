@@ -72,11 +72,13 @@ TEST_CASE("bool, enum, texture and curve parameters are replaced when t > 0, and
     quality.Interp(quality, EnumParameter<TestVolumeQuality>{TestVolumeQuality::Ultra}, 0.1f);
     CHECK(quality.value == TestVolumeQuality::Ultra);
 
-    TextureParameter texture{"a.png"};
-    texture.Interp(texture, TextureParameter{"b.png"}, 0.0f);
-    CHECK(texture.value == "a.png");
-    texture.Interp(texture, TextureParameter{"b.png"}, 0.5f);
-    CHECK(texture.value == "b.png");
+    const AssetRef texture_a{*Guid::Parse("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), 0};
+    const AssetRef texture_b{*Guid::Parse("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), 0};
+    TextureParameter texture{texture_a};
+    texture.Interp(texture, TextureParameter{texture_b}, 0.0f);
+    CHECK(texture.value == texture_a);
+    texture.Interp(texture, TextureParameter{texture_b}, 0.5f);
+    CHECK(texture.value == texture_b);
 
     Curve target;
     target.keys.push_back(CurveKey{0.0f, 1.0f, 0.0f, 0.0f});
@@ -142,7 +144,7 @@ TEST_CASE("the parameter type decides ftype and meta of the field, and the defau
     REQUIRE(mask.ref.has_value());
     CHECK(mask.ref->kind == RefKind::Asset);
     CHECK(mask.ref->asset_type == "Texture");
-    CHECK(mask.default_value()["value"] == "Assets/Default.png");
+    CHECK(mask.default_value()["value"] == nlohmann::json{{"guid", "11111111111111111111111111111111"}, {"fileID", 0}});
 
     CHECK(FieldOf(info, "response").type == FieldType::Curve);
     CHECK(FieldOf(info, "center").type == FieldType::Vec2);

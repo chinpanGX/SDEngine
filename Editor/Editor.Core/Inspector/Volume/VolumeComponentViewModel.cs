@@ -145,10 +145,13 @@ public sealed class VolumeComponentViewModel : ObservableObject, IDisposable
             {
                 rows.Add(new HeaderRowViewModel(field));
             }
-            // Texture（ref）と Curve は、画面から編集しない（FR-INS-07、FR-INS-10）。
-            FieldRowViewModel value = field.Schema.FieldType is "ref" or "curve"
-                ? new VolumeReadOnlyFieldViewModel(field)
-                : FieldRowFactory.Create(field);
+            // Texture（アセット参照）は、ほかのアセット参照と同じ欄（ドロップ、選択リスト、Undo 1 回。FR-INS-07、D-VOL-11）。
+            // Curve は、画面から編集しない（FR-INS-10）。
+            FieldRowViewModel value = field.Schema is { FieldType: "ref", Reference.Kind: ReferenceKind.Asset }
+                ? new AssetReferenceFieldViewModel(field)
+                : field.Schema.FieldType is "ref" or "curve"
+                    ? new VolumeReadOnlyFieldViewModel(field)
+                    : FieldRowFactory.Create(field);
             rows.Add(new VolumeParameterViewModel(this, field, value));
         }
         return rows;

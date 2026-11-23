@@ -112,6 +112,11 @@ public sealed class AssetReferenceListFieldViewModel : FieldRowViewModel
 
     private void RebuildElements()
     {
+        // 捨てる要素は、フィールドの変更の購読を外す（外さないと、フィールドが古い要素を持ち続ける）。
+        foreach (var old in _elements)
+        {
+            old.Detach();
+        }
         _elements = [.. Enumerable.Range(0, Items().Count).Select(index => new AssetReferenceFieldViewModel(Field, this, index))];
     }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "Core/Reflection/ValueTypes.h"
@@ -15,6 +16,12 @@ enum class TestVolumeQuality : int32_t
     Ultra,
 };
 
+// TestVolumeAll の mask の既定の参照（GUID は 11 を 16 バイト並べた 32 桁）。
+inline constexpr SDEngine::AssetRef TEST_DEFAULT_MASK{
+    SDEngine::Guid{std::array<uint8_t, 16>{0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11,
+                                           0x11, 0x11, 0x11}},
+    0};
+
 struct TestVolumeAll : SDEngine::RenderPipeline::VolumeComponent
 {
     SDEngine::RenderPipeline::FloatParameter float_value{1.0f};
@@ -23,7 +30,7 @@ struct TestVolumeAll : SDEngine::RenderPipeline::VolumeComponent
     SDEngine::RenderPipeline::ColorParameter tint{SDEngine::Color{0.1f, 0.2f, 0.3f, 1.0f}, true, true};
     SDEngine::RenderPipeline::BoolParameter flag{false};
     SDEngine::RenderPipeline::EnumParameter<TestVolumeQuality> quality{TestVolumeQuality::High};
-    SDEngine::RenderPipeline::TextureParameter mask{"Assets/Default.png"};
+    SDEngine::RenderPipeline::TextureParameter mask{TEST_DEFAULT_MASK};
     SDEngine::RenderPipeline::CurveParameter response;
     SDEngine::RenderPipeline::Vector2Parameter center{SDEngine::Vector2{0.5f, 0.5f}};
 };

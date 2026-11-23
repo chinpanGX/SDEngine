@@ -282,7 +282,8 @@ TEST_CASE("every parameter type blends by its rule through the stack")
     source.tint = ColorParameter{Color{1.0f, 0.0f, 0.5f, 0.0f}, true, true};
     source.flag = BoolParameter{true};
     source.quality = EnumParameter<TestVolumeQuality>{TestVolumeQuality::Low};
-    source.mask = TextureParameter{"Assets/Other.png"};
+    const SDEngine::AssetRef other_mask{*SDEngine::Guid::Parse("22222222222222222222222222222222"), 0};
+    source.mask = TextureParameter{other_mask};
     source.center = Vector2Parameter{Vector2{1.5f, 0.5f}};
     source.response.value.keys.push_back(CurveKey{0.0f, 1.0f, 0.0f, 0.0f});
     for (uint32_t index = 0; index < source.GetParameterCount(); ++index)
@@ -308,7 +309,7 @@ TEST_CASE("every parameter type blends by its rule through the stack")
     // 置き換え（t > 0）
     CHECK(result.flag.value);
     CHECK(result.quality.value == TestVolumeQuality::Low);
-    CHECK(result.mask.value == "Assets/Other.png");
+    CHECK(result.mask.value == other_mask);
     CHECK(result.response.value == source.response.value);
     // (0.5, 0.5) -> (1.5, 0.5): x は 0.5 + 1.0 * 0.25 = 0.75
     CHECK(doctest::Approx(result.center.value.x).epsilon(TOLERANCE) == 0.75);

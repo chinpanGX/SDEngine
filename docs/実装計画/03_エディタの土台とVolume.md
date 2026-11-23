@@ -72,7 +72,7 @@
 | グリッドスナップ | FR-PLC-04 | [28_配置](../仕様書/エディタ/28_配置.md) | [作業の計画](03_エディタの土台とVolume/FR-PLC-04.md) | 未着手 |
 | 移動・回転・拡大の操作手段 | FR-PLC-05 | [28_配置](../仕様書/エディタ/28_配置.md) | [作業の計画](03_エディタの土台とVolume/FR-PLC-05.md) | 未着手 |
 | ランタイム停止時の継続と再起動 | FR-EDT-15 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | 受け入れ条件の「起動し直すと同じ絵になる」の画像テストは、描画データの取り出し（FR-ECS-04）のあとに確かめる。カメラは FR-SV-03 で作る `SetViewCamera` で戻す（D-EDT-21）。[作業の計画](03_エディタの土台とVolume/FR-EDT-15.md) | 未着手 |
-| アセット参照フィールドの割り当て | FR-INS-07 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | FR-INS-03 のアセット参照の型と、FR-INS-05 の Mesh Renderer の Materials の行の受け入れ条件も、ここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-INS-07.md) RunTests.bat Debug（UI は Inspector）は RESULT: PASS（受け入れ条件 1〜3 の自動テスト部分が PASS）。実際のドラッグ＆ドロップは L3。Volume の Texture パラメータの GUID 参照化は、Volume Profile の値の形の変更（C++ の TextureParameter）が要るので未実施で、人の判断を待つ。 | 実装済み・未検証 |
+| アセット参照フィールドの割り当て | FR-INS-07 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | FR-INS-03 のアセット参照の型と、FR-INS-05 の Mesh Renderer の Materials の行の受け入れ条件も、ここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-INS-07.md) RunTests.bat Debug（UI は Inspector）は RESULT: PASS（受け入れ条件 1〜3 の自動テスト部分が PASS）。実際のドラッグ＆ドロップは L3。Volume の Texture パラメータの GUID 参照化は、Volume Profile の値の形の変更（C++ の TextureParameter）が要るので未実施で、人の判断を待つ。 Volume の Texture パラメータを GUID 参照にした。RunTests.bat Debug（UI は Inspector｜Volume）は RESULT: PASS。実際のドラッグ＆ドロップは最後の人の確認（L3）。 | 検証済み |
 | モデルのドラッグ配置 | FR-PLC-02 | [28_配置](../仕様書/エディタ/28_配置.md) | GUID と .meta（FR-PRJ-05）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-02.md) | 未着手 |
 | Project のドラッグ＆ドロップ | FR-PRJ-02 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-02.md) | 未着手 |
 | Unity 互換のショートカット | FR-EDT-07 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-07.md) | 未着手 |

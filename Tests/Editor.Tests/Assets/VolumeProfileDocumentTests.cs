@@ -144,7 +144,8 @@ public sealed class VolumeProfileDocumentTests : IDisposable
         Assert.True(all.Active);
         Assert.Equal(9, all.Parameters.Count);
         Assert.All(all.Parameters.Values, parameter => Assert.False(parameter.OverrideState));
-        Assert.Equal("Assets/Default.png", all.Parameters["mask"].Value!.GetValue<string>());
+        Assert.Equal("11111111111111111111111111111111", all.Parameters["mask"].Value!["guid"]!.GetValue<string>());
+        Assert.Equal(0, all.Parameters["mask"].Value!["fileID"]!.GetValue<long>());
         Assert.Empty(document.Validate());
 
         _undo.Undo();

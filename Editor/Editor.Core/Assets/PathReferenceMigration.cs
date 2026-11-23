@@ -11,8 +11,8 @@ namespace SDEngine.Editor.Core.Assets;
 /// </summary>
 public static class PathReferenceMigration
 {
-    /// <summary>Texture の主のオブジェクトの fileID（Unity と同じ）。</summary>
-    public const long TextureMainFileId = 2800000;
+    /// <summary>Texture の本体を指す fileID。ほかのアセット参照（FR-INS-07 の欄）と同じ形で、サブアセットでない普通のアセットの fileID。</summary>
+    public const long TextureMainFileId = Project.AssetDragData.MainAssetFileId;
 
     /// <summary>
     /// シーンの Volume の <c>profile</c>（型情報の上は文字列）のパスを、GUID の文字列（32 桁。<see cref="AssetGuid"/>）に替える。

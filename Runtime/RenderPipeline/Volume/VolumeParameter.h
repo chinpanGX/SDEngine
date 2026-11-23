@@ -182,13 +182,13 @@ namespace SDEngine::RenderPipeline
         }
     };
 
-    // GUID と .meta（FR-PRJ-05）ができるまでは、アセットのパスの文字列で指す（D-VOL-11）。
-    // 型情報では、アセットの種類が Texture の参照（ref）にする。
-    class TextureParameter : public VolumeParameter<std::string>
+    // アセット（Texture）への参照。値は GUID とサブアセットの fileID（AssetRef。D-VOL-11。Texture の本体は fileID 0）。
+    // 型情報では、アセットの種類が Texture の参照（ref）にする。GUID からパスは Asset::AssetRegistry::FindPath で引く。
+    class TextureParameter : public VolumeParameter<AssetRef>
     {
       public:
         TextureParameter() = default;
-        explicit TextureParameter(std::string initial) : VolumeParameter<std::string>(std::move(initial))
+        explicit TextureParameter(AssetRef initial) : VolumeParameter<AssetRef>(initial)
         {
         }
 

@@ -138,7 +138,7 @@ public class VolumeEditorViewModelTests
         Assert.IsType<BoolFieldViewModel>(all.Parameter("flag").ValueRow);
         Assert.IsType<EnumFieldViewModel>(all.Parameter("quality").ValueRow);
         Assert.IsType<VectorFieldViewModel>(all.Parameter("center").ValueRow);
-        Assert.IsType<VolumeReadOnlyFieldViewModel>(all.Parameter("mask").ValueRow);
+        Assert.IsType<AssetReferenceFieldViewModel>(all.Parameter("mask").ValueRow);
         Assert.IsType<VolumeReadOnlyFieldViewModel>(all.Parameter("response").ValueRow);
         Assert.Equal("Ultra", ((EnumFieldViewModel)all.Parameter("quality").ValueRow).Value);
         Assert.Equal(2.5f, ((FloatFieldViewModel)all.Parameter("floatValue").ValueRow).Value);
@@ -274,28 +274,61 @@ public class VolumeEditorViewModelTests
     }
 
     [Fact]
-    public void Texture_shows_the_path_or_None_and_curve_shows_the_key_count_and_both_can_be_set_through_the_api()
+    public void Texture_is_an_asset_reference_row_that_takes_a_drop_with_undo_and_still_shows_the_old_path_form()
     {
         using var rig = new VolumeFixtures.Rig(VolumeFixtures.ProfilePath);
         var all = rig.Editor.Overrides.Component("TestVolumeAll");
         var mask = all.Parameter("mask");
         var response = all.Parameter("response");
 
-        Assert.Equal("Assets/Textures/Mask.png", ((VolumeReadOnlyFieldViewModel)mask.ValueRow).Text);
+        // 見本のファイルの Texture は前の形（パスの文字列）。.meta が無い（GUID に直せない）ので、そのまま出す。
+        var field = Assert.IsType<AssetReferenceFieldViewModel>(mask.ValueRow);
+        Assert.Equal("Texture", field.AssetType);
+        Assert.False(field.IsNone);
+        Assert.Equal("Assets/Textures/Mask.png", field.DisplayText);
         Assert.Equal("2 keys", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
 
-        mask.SetValue(null);
+        var guid = AssetGuid.NewId();
+        var dropped = new SDEngine.Editor.Core.Project.AssetDragData(guid, SDEngine.Editor.Core.Project.AssetDragData.MainAssetFileId, "Texture2D");
+        Assert.True(field.CanAccept(dropped));
+        Assert.False(field.CanAccept(new SDEngine.Editor.Core.Project.AssetDragData(guid, 0, "Material")));
+        Assert.True(field.Drop(dropped));
         response.SetValue(VolumeSamples.Curve((0, 0, 0, 0)));
 
-        Assert.Equal("None (Texture)", ((VolumeReadOnlyFieldViewModel)mask.ValueRow).Text);
+        var stored = Assert.IsType<JsonObject>(rig.Profile.Find("TestVolumeAll")!.Parameters["mask"].Value);
+        Assert.Equal(guid.ToString(), stored["guid"]!.GetValue<string>());
+        Assert.Equal(0, stored["fileID"]!.GetValue<long>());
         Assert.Equal("1 key", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
-        Assert.Equal(2, rig.Undo.UndoCount);
+        Assert.Equal(2, rig.Undo.UndoCount);   // ドロップは Undo 1 回
+
+        mask.SetValue(null);
+        Assert.True(field.IsNone);
+        Assert.Equal("None (Texture)", field.DisplayText);
+        Assert.Equal(3, rig.Undo.UndoCount);
 
         rig.Undo.Undo();
         rig.Undo.Undo();
+        rig.Undo.Undo();
 
-        Assert.Equal("Assets/Textures/Mask.png", ((VolumeReadOnlyFieldViewModel)mask.ValueRow).Text);
+        Assert.Equal("Assets/Textures/Mask.png", field.DisplayText);
         Assert.Equal("2 keys", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
+    }
+
+    [Fact]
+    public void A_texture_row_without_the_override_check_does_not_take_a_drop()
+    {
+        using var rig = new VolumeFixtures.Rig(VolumeFixtures.ProfilePath);
+        var all = rig.Editor.Overrides.Component("TestVolumeAll");
+        var mask = all.Parameter("mask");
+        mask.IsOverridden = false;
+        var undoCount = rig.Undo.UndoCount;
+
+        var field = Assert.IsType<AssetReferenceFieldViewModel>(mask.ValueRow);
+        var dropped = new SDEngine.Editor.Core.Project.AssetDragData(AssetGuid.NewId(), 0, "Texture2D");
+
+        Assert.False(field.CanAccept(dropped));
+        Assert.False(field.Drop(dropped));
+        Assert.Equal(undoCount, rig.Undo.UndoCount);
     }
 
     [Fact]

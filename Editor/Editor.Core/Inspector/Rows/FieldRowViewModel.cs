@@ -54,6 +54,21 @@ public class FieldRowViewModel : InspectorRowViewModel
         return Field.Owner.BeginFieldDrag(Field);
     }
 
+    /// <summary>
+    /// 包んだ <see cref="FieldViewModel"/> の変更の購読を外す。行を作り直して捨てるとき（並びの要素など）に呼ぶ。
+    /// 呼ばないと、フィールドが捨てた行を持ち続ける。
+    /// </summary>
+    internal void Detach()
+    {
+        Field.PropertyChanged -= OnFieldPropertyChanged;
+        OnDetach();
+    }
+
+    /// <summary>派生クラスが足した購読を外す。</summary>
+    private protected virtual void OnDetach()
+    {
+    }
+
     private void OnFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(FieldViewModel.IsVisible) or nameof(FieldViewModel.IsEnabled) or nameof(FieldViewModel.Value))

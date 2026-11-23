@@ -128,7 +128,7 @@ TEST_CASE("DummyOverrideB is created with its defaults, and the enum is listed i
     const auto* dummy = dynamic_cast<const SDEngine::RenderPipeline::DummyOverrideB*>(created.get());
     REQUIRE(dummy != nullptr);
     CHECK(dummy->mode.value == SDEngine::RenderPipeline::DummyBlendMode::Multiply);
-    CHECK(dummy->mask.value.empty());
+    CHECK(dummy->mask.value == SDEngine::AssetRef{});
     CHECK(dummy->center.value.x == 0.5f);
     CHECK(dummy->center.value.y == 0.5f);
     CHECK_FALSE(dummy->mode.override_state);

@@ -149,7 +149,7 @@ namespace SDEngine
             }
             if (!ref.required_components.empty())
             {
-                json["requiredComponents"] = ref.required_components;
+                json["requires"] = ref.required_components;
             }
             return json;
         }

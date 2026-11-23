@@ -6,9 +6,12 @@
 #include <string>
 #include <string_view>
 
+#include <fstream>
+
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include "Asset/AssetRegistry.h"
 #include "Common/TestFiles.h"
 #include "Core/Reflection/SchemaWriter.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
@@ -49,6 +52,22 @@ namespace
                                         "--- !u!114 &11400000\nMonoBehaviour:\n  serializedVersion: 1\n  m_TypeName: "
                                         "\"VolumeProfile\"\n  components:\n";
 
+    constexpr std::string_view MASK_GUID = "0123456789abcdef0123456789abcdef";
+
+    AssetRef MaskRef()
+    {
+        return AssetRef{*Guid::Parse(MASK_GUID), 0};
+    }
+
+    // Assets/Textures/Mask.png と、その .meta（GUID は guid）を root の下に作る。
+    void WriteMask(const std::filesystem::path& root, std::string_view guid)
+    {
+        std::filesystem::create_directories(root / "Assets" / "Textures");
+        std::ofstream(root / "Assets" / "Textures" / "Mask.png", std::ios::binary) << "x";
+        std::ofstream(root / "Assets" / "Textures" / "Mask.png.meta", std::ios::binary)
+            << "fileFormatVersion: 2\nguid: " << guid << "\nTextureImporter:\n  sRGBTexture: 1\n";
+    }
+
     std::string ErrorOf(const std::string& yaml)
     {
         auto profile = ParseVolumeProfile(yaml);
@@ -58,9 +77,16 @@ namespace
 }
 
 // 補助: ランタイムが同じ値を読む（FR-VOL-02）
+// sample.volumeprofile の Texture は前の形（パスの文字列）で、Assets/Textures/Mask.png の .meta の GUID
+// に引き直して読む。
 TEST_CASE("the profile the editor wrote is read with the same components and values")
 {
-    auto profile = LoadVolumeProfile(DataPath("sample.volumeprofile"));
+    const std::filesystem::path root = Tests::MakeTemporaryDirectory();
+    WriteMask(root, MASK_GUID);
+    Asset::AssetRegistry registry;
+    registry.Scan(root);
+    auto profile = LoadVolumeProfile(DataPath("sample.volumeprofile"), &registry);
+    std::filesystem::remove_all(root);
     INFO((profile.has_value() ? std::string() : profile.error().message));
     REQUIRE(profile.has_value());
 
@@ -88,7 +114,7 @@ TEST_CASE("the profile the editor wrote is read with the same components and val
     CHECK(all.quality.override_state);
     CHECK((all.quality.value == TestVolumeQuality::Ultra));
     CHECK(all.mask.override_state);
-    CHECK(all.mask.value == "Assets/Textures/Mask.png");
+    CHECK(all.mask.value == MaskRef());
     CHECK(all.response.override_state);
     REQUIRE(all.response.value.keys.size() == 2);
     CHECK(all.response.value.keys[0].time == 0.0f);
@@ -136,7 +162,7 @@ TEST_CASE("parameters missing from the file keep the registered defaults and an 
     CHECK(doctest::Approx(all.float_value.value).epsilon(TOLERANCE) == 5.0);
     CHECK_FALSE(all.flag.override_state);
     CHECK((all.quality.value == TestVolumeQuality::High));
-    CHECK(all.mask.value == "Assets/Default.png");
+    CHECK(all.mask.value == TEST_DEFAULT_MASK);
     CHECK(all.response.value.keys.empty());
 }
 
@@ -147,7 +173,7 @@ TEST_CASE("a profile whose components list is empty has no components")
     CHECK(empty->GetComponents().empty());
 }
 
-TEST_CASE("a texture written as none or an empty path reads as an empty path")
+TEST_CASE("a texture written as none or an empty path reads as no reference")
 {
     const std::string yaml = std::string(HEADER) +
                              "  - {fileID: 1}\n"
@@ -158,11 +184,54 @@ TEST_CASE("a texture written as none or an empty path reads as an empty path")
 
     REQUIRE(profile.has_value());
     CHECK(profile->Get<TestVolumeAll>().mask.override_state);
-    CHECK(profile->Get<TestVolumeAll>().mask.value.empty());
+    CHECK(profile->Get<TestVolumeAll>().mask.value == AssetRef{});
 
     auto quoted = ParseVolumeProfile(Replace(yaml, "{fileID: 0}", "\"\""));
     REQUIRE(quoted.has_value());
-    CHECK(quoted->Get<TestVolumeAll>().mask.value.empty());
+    CHECK(quoted->Get<TestVolumeAll>().mask.value == AssetRef{});
+}
+
+TEST_CASE("a texture written as a GUID reference reads as the GUID and the fileID, without a registry")
+{
+    auto profile = LoadVolumeProfile(DataPath("sample_texture_guid.volumeprofile"));
+
+    INFO((profile.has_value() ? std::string() : profile.error().message));
+    REQUIRE(profile.has_value());
+    const TestVolumeAll& all = profile->Get<TestVolumeAll>();
+    CHECK(all.mask.override_state);
+    CHECK(all.mask.value == MaskRef());
+    CHECK(doctest::Approx(all.float_value.value).epsilon(TOLERANCE) == 2.5);
+
+    const std::string sub_asset =
+        Replace(SampleText(), "m_Value: Assets/Textures/Mask.png",
+                "m_Value: {fileID: 2800000, guid: 0123456789abcdef0123456789abcdef, type: 3}");
+    auto with_file_id = ParseVolumeProfile(sub_asset);
+    REQUIRE(with_file_id.has_value());
+    CHECK(with_file_id->Get<TestVolumeAll>().mask.value == AssetRef{*Guid::Parse(MASK_GUID), 2800000});
+}
+
+TEST_CASE("a texture written as a path (the old form) without a registry or with an unknown path reads as no reference")
+{
+    auto without_registry = LoadVolumeProfile(DataPath("sample.volumeprofile"));
+    REQUIRE(without_registry.has_value());
+    CHECK(without_registry->Get<TestVolumeAll>().mask.override_state);
+    CHECK(without_registry->Get<TestVolumeAll>().mask.value == AssetRef{});
+    CHECK(doctest::Approx(without_registry->Get<TestVolumeAll>().float_value.value).epsilon(TOLERANCE) == 2.5);
+
+    const std::filesystem::path root = Tests::MakeTemporaryDirectory();
+    WriteMask(root, MASK_GUID);
+    Asset::AssetRegistry registry;
+    registry.Scan(root);
+    std::filesystem::remove_all(root);
+    auto unknown = ParseVolumeProfile(Replace(SampleText(), "Assets/Textures/Mask.png", "Assets/Other.png"), &registry);
+    REQUIRE(unknown.has_value());
+    CHECK(unknown->Get<TestVolumeAll>().mask.value == AssetRef{});
+}
+
+TEST_CASE("a texture reference without a guid but with a fileID is rejected")
+{
+    const std::string yaml = Replace(SampleText(), "m_Value: Assets/Textures/Mask.png", "m_Value: {fileID: 5}");
+    CHECK(ErrorOf(yaml).find("m_Mask") != std::string::npos);
 }
 
 TEST_CASE("broken files are rejected with a message, not read halfway")

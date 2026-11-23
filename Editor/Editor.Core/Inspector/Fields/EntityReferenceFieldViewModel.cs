@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Inspector.Rows;
 namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
-/// エンティティ参照の欄（<c>ftype</c> が <c>ref</c>、<c>{"kind":"entity","requiredComponents":[…]}</c>。FR-INS-07。25_Inspector 3.4 節）。
+/// エンティティ参照の欄（<c>ftype</c> が <c>ref</c>、<c>{"kind":"entity","requires":[…]}</c>。FR-INS-07。25_Inspector 3.4 節）。
 /// エンティティ名か None を出す。Hierarchy の行のドロップ（<see cref="Drop"/>）と、選択リスト（シーンのエンティティの一覧。<see cref="CreatePicker"/>）の
 /// どちらでも割り当てられる。受けるのは、<see cref="RequiredComponents"/> のコンポーネントをすべて持つエンティティだけ。
 /// 値は <c>{"entity": GUID}</c>（U-04）で、None は null。割り当ては Undo 1 回。参照先が消えたら None と出す（値は触らない）。
@@ -27,7 +27,7 @@ public sealed class EntityReferenceFieldViewModel : FieldRowViewModel, IDisposab
         }
     }
 
-    /// <summary>参照先が持っているべきコンポーネントの型名（型情報の <c>requiredComponents</c>）。</summary>
+    /// <summary>参照先が持っているべきコンポーネントの型名（型情報の <c>requires</c>）。</summary>
     public IReadOnlyList<string> RequiredComponents => Field.Schema.Reference!.RequiredComponents;
 
     /// <summary>値のエンティティの GUID。None と、形の違う値は null。参照先がシーンに無くても返す。</summary>

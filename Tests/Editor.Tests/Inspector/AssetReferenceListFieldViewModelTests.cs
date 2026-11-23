@@ -94,6 +94,28 @@ public sealed class AssetReferenceListFieldViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Elements_that_were_replaced_are_not_kept_alive_by_the_field()
+    {
+        List.Count = 2;
+        var replaced = WeakElements();
+        List.Count = 3;   // 要素を作り直す
+        List.Count = 1;
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.All(replaced, element => Assert.False(element.IsAlive));
+        Assert.Single(List.Elements);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private WeakReference[] WeakElements()
+    {
+        return [.. List.Elements.Select(element => new WeakReference(element))];
+    }
+
+    [Fact]
     public void Dropping_a_material_on_an_element_assigns_it_and_one_undo_restores_the_whole_list()
     {
         List.Count = 2;

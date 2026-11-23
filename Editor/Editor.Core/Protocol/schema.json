@@ -1,5 +1,5 @@
 {
-  "schemaHash": "fc76c18aea620491",
+  "schemaHash": "ad313d96289bb34c",
   "builtinAssets": {
     "assets": [
       {
@@ -771,7 +771,7 @@
         {
           "default": {
             "override": false,
-            "value": ""
+            "value": null
           },
           "ftype": "ref",
           "meta": {},

@@ -37,7 +37,7 @@ MonoBehaviour:
     m_Value: 1
   m_Mask:
     m_OverrideState: 0
-    m_Value: ""
+    m_Value: {fileID: 0}
   m_Response:
     m_OverrideState: 0
     m_Value:
