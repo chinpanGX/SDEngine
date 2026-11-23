@@ -17,8 +17,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーシ�
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Scene | `Scene/Components/TimeOfDay.h/.cpp` | `SDEngine::Scene::TimeOfDay` | データだけのコンポーネント（D-ECS-05）。`time`（float、0.0〜1.0。0.0 が 0 時、1.0 が 24 時。D-TOD-01。既定値は「確認したいこと」の 2）、`day_length`（float、秒、既定 120。Q-TOD-05）、`sun_source`（Directional Light のエンティティ参照。既定は無参照）、`orbit_tilt`（float、度、0〜89、既定 35） |
-| Scene | 同上 | `SDENGINE_COMPONENT(TimeOfDay, ...)`（FR-ECS-05 のマクロ） | クラス ID は Unity に無い型なので 114（D-ENG-59 (A)）。カテゴリは Rendering。メタ情報: `time` は `range`（0〜1。Inspector でスライダー）、`day_length` は `min`（値は「確認したいこと」の 1）と `unit`（sec）、`orbit_tilt` は `range`（0〜89）と `unit`（deg）、`sun_source` は `{"kind":"entity","requires":["Light"]}`（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §3.4）。型情報の名前は `time`、`dayLength`、`sunSource`、`orbitTilt`（`SDENGINE_FIELD` が camelCase にする） |
+| Scene | `Scene/TimeOfDay.h/.cpp` | `SDEngine::Scene::TimeOfDay` | データだけのコンポーネント（D-ECS-05）。`time`（float、0.0〜1.0。0.0 が 0 時、1.0 が 24 時。D-TOD-01。既定 0.5。決めたこと 5）、`day_length`（float、秒、既定 120。Q-TOD-05）、`sun_source`（Directional Light のエンティティ参照。既定は無参照）、`orbit_tilt`（float、度、0〜89、既定 35） |
+| Scene | 同上 | `SDENGINE_COMPONENT(TimeOfDay, ...)`（FR-ECS-05 のマクロ） | クラス ID は Unity に無い型なので 114（D-ENG-59 (A)）。カテゴリは Rendering。メタ情報: `time` は `range`（0〜1。Inspector でスライダー）、`day_length` は `min`（1。決めたこと 4）と `unit`（sec）、`orbit_tilt` は `range`（0〜89）と `unit`（deg）、`sun_source` は `{"kind":"entity","requires":["Light"]}`（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §3.4）。型情報の名前は `time`、`dayLength`、`sunSource`、`orbitTilt`（`SDENGINE_FIELD` が camelCase にする） |
 | Editor.Core | （作らない） | — | Inspector は型情報から組み立てる（FR-INS-03）。表示名は Nicify の規則（FR-INS-02）で Time、Day Length、Sun Source、Orbit Tilt になる（S-16）。停止中も時刻を動かせる（D-TOD-03）。動かしたときに空と影が変わるのは「時刻による太陽の向きの決定」（FR-TOD-02）と「太陽の向きへの空・影・環境光の追従」（FR-TOD-03） |
 | Tests | `Tests/Editor.Tests/Inspector/TimeOfDayInspectorTests.cs` | — | 受け入れ条件 1: 4 つの欄の種類（0〜1 のスライダー、数値、参照、数値）、名前、並び、既定値、単位、停止中に時刻を変えられること |
 | Tests | `Tests/Editor.Tests/Scene/TimeOfDaySerializationTests.cs` | — | 受け入れ条件 2: 保存 → 読み込みで完全一致 |
@@ -29,7 +29,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーシ�
 
 ### 手順
 
-0. 前の要件の形を確かめる: コンポーネントのファイルの置き場所（`Scene/` の直下か `Scene/Components/` か）、`SDENGINE_FIELD` のメタの書き方（`range`、`min`、`unit`、エンティティ参照の `requires`）、エンティティ参照のフィールドの型。新しいコンポーネントは、今あるコンポーネントと同じ形にする。
+0. 前の要件の形を確かめる: コンポーネントのファイルの置き場所（`Scene/` の直下。FR-TOON-05 の決めたこと 3）、`SDENGINE_FIELD` のメタの書き方（`range`、`min`、`unit`、エンティティ参照の `requires`）、エンティティ参照のフィールドの型。新しいコンポーネントは、今あるコンポーネントと同じ形にする。
 1. `TimeOfDay` と登録を作る。C++ のテストを先に書く（下の 1）。
 2. C# の Inspector のテストを書いて（下の 2）、型情報から組み立てた Inspector で通ることを確かめる。通らないとき（スライダーにならない、単位が出ないなど）は、FR-INS-03 の仕組みの不足として直す（Time Of Day 専用の画面は作らない）。
 3. 保存 → 読み込みのテストを書いて通す（下の 3）。
@@ -122,7 +122,7 @@ public void TimeOfDayRoundTripsExactly(bool changeAll)
 
 ### 実装で確かめること
 
-- `time` の既定値と Day Length の下限は、「確認したいこと」が決まってから型情報とテストに入れる。決まるまでは、この 2 つに当たる行を書かない。
+- `time` の既定値（0.5）と Day Length の下限（1 秒）は、決めたこと 4、5 のとおり型情報とテストに入れる（既定値のテストと、1 未満を入れると 1 になるテスト）。
 - エンティティ参照の `requires` が Light の Type（Directional）まで絞れるかを確かめる。絞れなければ、Directional でないときの扱いは FR-TOD-02 のシステムの警告（決めたことの 2）に任せる。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
@@ -131,7 +131,7 @@ public void TimeOfDayRoundTripsExactly(bool changeAll)
 2. Sun Source が Directional Light 以外の Light を指したとき: システムは向きを変えず、Console に警告を 1 回出す（FR-TOD-02 で作る）。
 3. 空と環境光が使う太陽は Lighting の Sun Source で、Time Of Day の `sun_source` は Time Of Day が回すライト（D-TOD-04）。
 
-### 確認したいこと
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-1. Day Length の下限。0 では時刻の進みの割り算（FR-TOD-02）ができない（案: `min` は 1 秒。Inspector で 1 未満を入れると 1 に丸める）。
-2. `time` の既定値。仕様書は範囲だけで既定値を書いていない（案: S-16 の図と同じ 0.5（南中））。
+4. 自己解決（D-PH-31）: Day Length の `min` は 1 秒。Inspector で 1 未満を入れると 1 に丸める（`min` のメタ情報の働き）。ランタイムの FR-TOD-02 の割り算の前にも同じ下限で切る（シーンのファイルを手で書き換えたとき）。下限は `TimeOfDay::kMinDayLength` の 1 か所に置く。理由: 0 での割り算を 2 か所で防げ、値を変えるときも 1 か所で済む。
+5. 決まっていた（根拠: 17_アニメーションと時刻 の S-16 の図。Day Length 120 と Orbit Tilt 35 も図の値が既定値になっている）: `time` の既定は 0.5（南中）。
