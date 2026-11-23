@@ -540,9 +540,10 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     /// <summary>見える行の並びを作り直し、いまの <see cref="VisibleRows"/> を、行の追加、削除、移動の最小の変更で合わせる。</summary>
     private void RefreshVisible()
     {
-        var desired = new List<HierarchyRowViewModel>(_rows.Count + 1) { _sceneRow };
+        var desired = new List<HierarchyRowViewModel>(_rows.Count + 1);
         if (_query.IsEmpty)
         {
+            desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
             AppendTree(desired);
         }
         else
