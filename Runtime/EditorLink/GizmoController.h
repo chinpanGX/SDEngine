@@ -32,6 +32,14 @@ namespace SDEngine::EditorLink
         Float2 axes[3];
     };
 
+    // グリッドスナップの刻み（FR-PLC-04、Q-PLC-02）。move はメートル、rotate は度、scale は拡大の倍率。
+    struct SnapSettings
+    {
+        float move = 0.25f;
+        float rotate = 15.0f;
+        float scale = 0.1f;
+    };
+
     // Move / Rotate / Scale のギズモの操作（FR-SV-05。D-ENG-52、D-EDT-10、Q-EDT-14、Q-VP-06）。
     // ImGuizmo（RenderPipeline がビルドする）を、ビューポートの ImGui のフレームの中で動かし、ドラッグを Transform
     // に反映する。
@@ -46,6 +54,9 @@ namespace SDEngine::EditorLink
     // の絶対値）を 1 フレームに 1 回まで送る。離したら GizmoEnd。
     // Esc、フォーカスを失う（Reset）、ツールか選択の変更は、開始の値に戻して GizmoCancel を送る。エディタが 1 回の Undo
     // にする。
+    // グリッドスナップ（FR-PLC-04）: Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻み（SetViewOptions
+    // で 受けた SnapSettings）を渡す。Ctrl の状態は、HandleInput で受ける入力の
+    // ctrl（最後に受けた値）。押していなければ渡さない。 値を丸める処理は、ImGuizmo の外に持たない（D-EDT-12）。
     // ドラッグ中のマウスのキャプチャは、描画先のウィンドウ（Core/Window）が、ボタンを押しているあいだ行う（Q-VP-06）。
     //
     // 入力は HandleInput でためて、フレームの先頭の BeforeFrame で ImGui の io
@@ -77,11 +88,17 @@ namespace SDEngine::EditorLink
         GizmoController& operator=(const GizmoController&) = delete;
 
         void SetTool(GizmoTool tool, GizmoPivot pivot, GizmoSpace space);
+        // スナップの刻み。0 以下と有限でない値は、既定値に戻す（ImGuizmo は 0 以下の刻みではスナップしない）。
+        void SetSnap(const SnapSettings& snap);
+        [[nodiscard]] const SnapSettings& GetSnap() const noexcept
+        {
+            return this->snap;
+        }
         // primary は、Pivot のときにギズモを置く主の選択。無い、または選択の外なら、最初のエンティティ。
         void SetSelection(std::span<const Guid> selection, const std::optional<Guid>& primary);
 
-        // SetTool、SetSelection（受けたら true）、QueryGizmo（camera と大きさで答えを作って送る）。ほかは何もせず
-        // false。
+        // SetTool、SetSelection、SetViewOptions（刻みだけを使う。受けたら true）、QueryGizmo（camera
+        // と大きさで答えを作って送る）。ほかは何もせず false。
         bool HandleMessage(const Envelope& envelope, const RenderPipeline::Camera& camera, uint32_t width,
                            uint32_t height);
 
@@ -165,6 +182,9 @@ namespace SDEngine::EditorLink
         GizmoTool tool = GizmoTool::Move;
         GizmoPivot pivot = GizmoPivot::Pivot;
         GizmoSpace space = GizmoSpace::Global;
+        SnapSettings snap;
+        // 最後に受けた入力の Ctrl の状態（Reset で false）。
+        bool ctrl_down = false;
         std::vector<Guid> selection;
         std::optional<Guid> primary;
         // 選択が変わった、ツールが変わった。Center の箱を求め直す。

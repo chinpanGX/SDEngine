@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "3ad9522c7cc4d47c";
+    public const string ProtocolHash = "0f76e113f3083af0";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -212,6 +212,19 @@ public sealed record RejectedCommand
 
     [JsonPropertyName("code")]
     public RejectCode Code { get; init; } = RejectCode.Internal;
+}
+
+public sealed record ViewSnap
+{
+
+    [JsonPropertyName("move")]
+    public float Move { get; init; } = 0.25f;
+
+    [JsonPropertyName("rotate")]
+    public float Rotate { get; init; } = 15f;
+
+    [JsonPropertyName("scale")]
+    public float Scale { get; init; } = 0.1f;
 }
 
 public sealed record Ack
@@ -1031,6 +1044,9 @@ public sealed record SetViewOptions
 
     [JsonPropertyName("cameraSpeed")]
     public float CameraSpeed { get; init; } = 5f;
+
+    [JsonPropertyName("snap")]
+    public ViewSnap Snap { get; init; } = new();
 }
 
 public sealed record Shortcut

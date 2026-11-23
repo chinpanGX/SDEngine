@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Core.SceneView;
 /// 1 つのビューの表示の設定の持ち主（FR-SV-03）。<c>SetViewOptions</c> を送るのは、このクラスだけ。
 /// どの値が変わっても、つないだときも、今の値をすべて載せた <c>SetViewOptions</c> を送る（最新が勝つ制御のコマンド。部分送りにしない）。
 /// つながっていないあいだは送らない。値はエディタを閉じると忘れる。
-/// この要件では <c>viewId</c> と <c>cameraSpeed</c> を持つ。Gizmos の表示（FR-SV-06）、スナップの刻み（FR-PLC-04）、描画モード（FR-SV-08）は、
+/// いまは <c>viewId</c>、<c>cameraSpeed</c>、スナップの刻み <c>snap</c>（FR-PLC-04）を持つ。Gizmos の表示（FR-SV-06）、描画モード（FR-SV-08）は、
 /// それぞれの要件がここに足す。
 /// </summary>
 public sealed class SceneViewOptions
@@ -20,6 +20,7 @@ public sealed class SceneViewOptions
 
     private readonly IRuntimeChannel _channel;
     private float _cameraSpeed = DefaultCameraSpeed;
+    private ViewSnap _snap = new();
 
     public SceneViewOptions(IRuntimeChannel channel, int viewId = SceneViewViewModel.SceneViewId)
     {
@@ -43,6 +44,26 @@ public sealed class SceneViewOptions
                 return;
             }
             _cameraSpeed = clamped;
+            Changed?.Invoke();
+            Send();
+        }
+    }
+
+    /// <summary>
+    /// グリッドスナップの刻み（移動はメートル、回転は度、拡大は倍率）。既定は Q-PLC-02 の値で、次の起動には引き継がない。
+    /// 変えたら、今の値をすべて送る。
+    /// </summary>
+    public ViewSnap Snap
+    {
+        get => _snap;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (value == _snap)
+            {
+                return;
+            }
+            _snap = value;
             Changed?.Invoke();
             Send();
         }
@@ -76,6 +97,6 @@ public sealed class SceneViewOptions
         _channel.Send(Envelope.Create(
             EnvelopeKind.Command,
             SetViewOptions.MessageType,
-            new SetViewOptions { ViewId = ViewId, CameraSpeed = _cameraSpeed }));
+            new SetViewOptions { ViewId = ViewId, CameraSpeed = _cameraSpeed, Snap = _snap }));
     }
 }

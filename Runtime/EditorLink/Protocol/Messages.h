@@ -677,14 +677,24 @@ namespace SDEngine::EditorLink
         std::vector<InputEventMessage> events;
     };
 
+    // グリッドスナップの刻み（Ctrl を押しながらのギズモのドラッグ。FR-PLC-04、Q-PLC-02）。move はメートル、rotate
+    // は度、 scale は拡大の倍率の刻み。
+    struct ViewSnap
+    {
+        float move = 0.25f;
+        float rotate = 15.0f;
+        float scale = 0.1f;
+    };
+
     // ビューの表示の設定（制御のコマンド。seq 無し）。エディタの SceneViewOptions が、いつも今の値をすべて載せて送る。
-    // 受けた側は、本文の値でそのビューの設定を丸ごと置き換える。後の要件（FR-SV-06、FR-PLC-04、FR-SV-08）が足す。
+    // 受けた側は、本文の値でそのビューの設定を丸ごと置き換える。後の要件（FR-SV-06、FR-SV-08）が足す。
     struct SetViewOptions
     {
         static constexpr std::string_view TYPE_NAME = "SetViewOptions";
 
         int32_t view_id = SCENE_VIEW_ID;
         float camera_speed = 5.0f;
+        ViewSnap snap;
     };
 
     // 選択物の AABB の中心を注視点にする（F キー。D-EDT-17 の (3)）。

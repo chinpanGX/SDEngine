@@ -232,17 +232,32 @@ namespace
 
         void MoveTo(const Float2& point)
         {
-            this->gizmo.HandleInput({.type = InputEventType::MouseMove, .x = point.x, .y = point.y});
+            this->gizmo.HandleInput(
+                {.type = InputEventType::MouseMove, .x = point.x, .y = point.y, .ctrl = this->ctrl});
         }
         void Press(const Float2& point)
         {
-            this->gizmo.HandleInput(
-                {.type = InputEventType::MouseDown, .button = MouseButton::Left, .x = point.x, .y = point.y});
+            this->gizmo.HandleInput({.type = InputEventType::MouseDown,
+                                     .button = MouseButton::Left,
+                                     .x = point.x,
+                                     .y = point.y,
+                                     .ctrl = this->ctrl});
         }
         void Release(const Float2& point)
         {
-            this->gizmo.HandleInput(
-                {.type = InputEventType::MouseUp, .button = MouseButton::Left, .x = point.x, .y = point.y});
+            this->gizmo.HandleInput({.type = InputEventType::MouseUp,
+                                     .button = MouseButton::Left,
+                                     .x = point.x,
+                                     .y = point.y,
+                                     .ctrl = this->ctrl});
+        }
+
+        // SetViewOptions を、ランタイムの入口（HandleMessage）から渡して、スナップの刻みを決める。
+        void SetSnap(float move, float rotate, float scale)
+        {
+            SDEngine::EditorLink::SetViewOptions options;
+            options.snap = {.move = move, .rotate = rotate, .scale = scale};
+            REQUIRE(this->gizmo.HandleMessage(MakeEnvelope(options), this->camera, WIDTH, HEIGHT));
         }
 
         // 点へ動かし、ボタンを押して、動かして、離す。各段階でフレームを進める（ImGui
@@ -284,6 +299,8 @@ namespace
         SDEngine::Scene::Scene scene;
         std::vector<Envelope> sent;
         Camera camera = MakeCamera();
+        // 以降の入力に付ける Ctrl の状態（実際のキーボードは使わない。入力の ctrl に載せる）。
+        bool ctrl = false;
         GizmoController gizmo;
     };
 
@@ -816,4 +833,197 @@ TEST_CASE("idle gizmo frames (no drag) do not allocate")
         ImGui::EndFrame();
     }
     CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
+}
+
+// FR-PLC-04: グリッドスナップ。Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻みを渡す。
+// 判定は、動いた量（GizmoEnd の値 − GizmoBegin の値）が刻みの倍数かで行う（ImGuizmo のスナップは、ドラッグを始めた
+// 位置からの動いた量をそろえる。値そのものは丸めない）。
+namespace
+{
+    // 値が刻みの倍数からどれだけ外れているか（刻みに対する割合。0 なら倍数）。
+    double OffMultiple(double value, double step)
+    {
+        const double ratio = value / step;
+        return std::abs(ratio - std::round(ratio));
+    }
+
+    // 移動ギズモの X 軸を、刻みの倍数にならない量だけ動かす。動いた量を返す。
+    double DragMoveX(Fixture& fixture, bool ctrl, double& raw_expected)
+    {
+        AddEntity(fixture.scene, 1, {0.1f, 0, 0});
+        fixture.Select({1});
+        fixture.Tool(GizmoTool::Move);
+        fixture.SetSnap(0.25f, 15.0f, 0.1f);
+        fixture.Frame();
+
+        const auto points = fixture.gizmo.GetScreenPoints(fixture.camera, WIDTH, HEIGHT);
+        REQUIRE(points.visible);
+        const Float2 start = points.axes[0];
+        const Float2 end = {start.x + 37.0f, start.y};
+        fixture.ctrl = ctrl;
+        fixture.Drag(start, end);
+        raw_expected = AxisTranslation(fixture.camera, {0.1, 0, 0}, {1, 0, 0}, start, end);
+        return static_cast<double>(ReadTransform(fixture.scene, 1).local_position.x) - 0.1;
+    }
+}
+
+TEST_CASE("dragging the move gizmo with Ctrl moves the position by a multiple of the step")
+{
+    Fixture fixture;
+    double raw = 0.0;
+    const double moved = DragMoveX(fixture, true, raw);
+
+    // 刻みにそろえない量（raw）は倍数ではない。そろえた結果は倍数で、0 ではない。
+    CHECK(OffMultiple(raw, 0.25) > 0.05);
+    CHECK(OffMultiple(moved, 0.25) < 1e-5);
+    CHECK(moved != 0.0);
+    // 近い倍数に寄る（半分の刻みより遠くへは行かない）。
+    CHECK(std::abs(moved - raw) <= 0.125 + 1e-5);
+    // GizmoEnd の値 − GizmoBegin の値も、同じ倍数。
+    const auto begins = fixture.Sent<SDEngine::EditorLink::GizmoBegin>();
+    const auto ends = fixture.Sent<SDEngine::EditorLink::GizmoEnd>();
+    REQUIRE(begins.size() == 1);
+    REQUIRE(ends.size() == 1);
+    const double reported = static_cast<double>(ends[0].entities[0].local_position.x) -
+                            static_cast<double>(begins[0].entities[0].local_position.x);
+    CHECK(OffMultiple(reported, 0.25) < 1e-5);
+}
+
+TEST_CASE("dragging the move gizmo without Ctrl does not snap")
+{
+    Fixture fixture;
+    double raw = 0.0;
+    const double moved = DragMoveX(fixture, false, raw);
+
+    CHECK(std::abs(moved - raw) <= TOLERANCE);
+    CHECK(OffMultiple(moved, 0.25) > 0.05);
+}
+
+TEST_CASE("the move step from SetViewOptions is used")
+{
+    Fixture fixture;
+    AddEntity(fixture.scene, 1, {0.1f, 0, 0});
+    fixture.Select({1});
+    fixture.Tool(GizmoTool::Move);
+    fixture.SetSnap(1.0f, 15.0f, 0.1f);
+    fixture.Frame();
+
+    const Float2 start = fixture.gizmo.GetScreenPoints(fixture.camera, WIDTH, HEIGHT).axes[0];
+    fixture.ctrl = true;
+    fixture.Drag(start, {start.x + 90.0f, start.y});
+
+    const double moved = static_cast<double>(ReadTransform(fixture.scene, 1).local_position.x) - 0.1;
+    CHECK(OffMultiple(moved, 1.0) < 1e-5);
+    CHECK(moved >= 1.0 - 1e-5);
+}
+
+TEST_CASE("dragging the rotate gizmo with Ctrl rotates by a multiple of the step, and without Ctrl does not")
+{
+    const double tilt = 20.0 * PI / 180.0;
+    const double half = tilt * 0.5;
+    for (const bool ctrl : {true, false})
+    {
+        CAPTURE(ctrl);
+        Fixture fixture;
+        AddEntity(fixture.scene, 1, {0, 0, 0},
+                  {static_cast<float>(std::sin(half)), 0.0f, 0.0f, static_cast<float>(std::cos(half))});
+        fixture.Select({1});
+        fixture.Tool(GizmoTool::Rotate, GizmoSpace::Local);
+        fixture.SetSnap(0.25f, 15.0f, 0.1f);
+        fixture.Frame();
+
+        const Vec3 axis_x = {1, 0, 0};
+        const Vec3 axis_y = {0, std::cos(tilt), std::sin(tilt)};
+        const double ring = 1.2 * GizmoController::ComputeScreenFactor(fixture.camera, WIDTH, HEIGHT, {0, 0, 0});
+        const auto point_on_ring = [&](double degrees) {
+            const double radians = degrees * PI / 180.0;
+            return Project(fixture.camera, axis_x * (ring * std::cos(radians)) + axis_y * (ring * std::sin(radians)));
+        };
+        // 43 度ぶん（15 度の倍数ではない）。
+        fixture.ctrl = ctrl;
+        fixture.Drag(point_on_ring(-70.0), point_on_ring(-27.0));
+
+        // ローカルの Z 軸の周りの回転の角度（エンティティの傾きの逆を掛けて取り出す）。
+        const auto transform = ReadTransform(fixture.scene, 1);
+        const DirectX::XMVECTOR actual_q = DirectX::XMVectorSet(transform.local_rotation.x, transform.local_rotation.y,
+                                                                transform.local_rotation.z, transform.local_rotation.w);
+        const DirectX::XMVECTOR tilt_q =
+            DirectX::XMQuaternionRotationAxis(DirectX::XMVectorSet(1, 0, 0, 0), static_cast<float>(tilt));
+        DirectX::XMVECTOR about_z = DirectX::XMQuaternionMultiply(DirectX::XMQuaternionInverse(tilt_q), actual_q);
+        if (DirectX::XMVectorGetW(about_z) < 0.0f)
+        {
+            about_z = DirectX::XMVectorNegate(about_z);
+        }
+        const double degrees = 2.0 * std::asin(static_cast<double>(DirectX::XMVectorGetZ(about_z))) * 180.0 / PI;
+        CHECK(std::abs(degrees) > 5.0);
+        if (ctrl)
+        {
+            CHECK(OffMultiple(degrees, 15.0) < 1e-3);
+        }
+        else
+        {
+            CHECK(OffMultiple(degrees, 15.0) > 0.02);
+        }
+    }
+}
+
+TEST_CASE("dragging the scale gizmo with Ctrl scales by a multiple of the step, and without Ctrl does not")
+{
+    for (const bool ctrl : {true, false})
+    {
+        CAPTURE(ctrl);
+        Fixture fixture;
+        AddEntity(fixture.scene, 1, {1, 0.5f, 0});
+        fixture.Select({1});
+        fixture.Tool(GizmoTool::Scale, GizmoSpace::Local);
+        fixture.SetSnap(0.25f, 15.0f, 0.1f);
+        fixture.Frame();
+
+        const Float2 start = fixture.gizmo.GetScreenPoints(fixture.camera, WIDTH, HEIGHT).axes[0];
+        fixture.ctrl = ctrl;
+        fixture.Drag(start, {start.x + 43.0f, start.y});
+
+        const auto transform = ReadTransform(fixture.scene, 1);
+        // 動いた量 = 拡大の値 − 始めの値（1）。
+        const double moved = static_cast<double>(transform.local_scale.x) - 1.0;
+        CHECK(moved > 0.05);
+        if (ctrl)
+        {
+            CHECK(OffMultiple(moved, 0.1) < 1e-4);
+            // ほかの軸は、そのまま。
+            CHECK(std::abs(transform.local_scale.y - 1.0) <= 1e-5);
+            CHECK(std::abs(transform.local_scale.z - 1.0) <= 1e-5);
+        }
+        else
+        {
+            CHECK(OffMultiple(moved, 0.1) > 0.02);
+        }
+    }
+}
+
+TEST_CASE("releasing Ctrl during a drag stops the snap")
+{
+    Fixture fixture;
+    AddEntity(fixture.scene, 1, {0.1f, 0, 0});
+    fixture.Select({1});
+    fixture.Tool(GizmoTool::Move);
+    fixture.SetSnap(0.25f, 15.0f, 0.1f);
+    fixture.Frame();
+
+    const Float2 start = fixture.gizmo.GetScreenPoints(fixture.camera, WIDTH, HEIGHT).axes[0];
+    fixture.ctrl = true;
+    fixture.Drag(start, {start.x + 37.0f, start.y}, /*release=*/false);
+    const double snapped = static_cast<double>(ReadTransform(fixture.scene, 1).local_position.x) - 0.1;
+    CHECK(OffMultiple(snapped, 0.25) < 1e-5);
+
+    // Ctrl を離して、少し動かす（マウスの動きに Ctrl の状態が載る）。
+    fixture.ctrl = false;
+    const Float2 end = {start.x + 41.0f, start.y};
+    fixture.MoveTo(end);
+    fixture.Frame();
+    fixture.Release(end);
+    fixture.Frame();
+    fixture.Frame();
+    const double moved = static_cast<double>(ReadTransform(fixture.scene, 1).local_position.x) - 0.1;
+    CHECK(std::abs(moved - AxisTranslation(fixture.camera, {0.1, 0, 0}, {1, 0, 0}, start, end)) <= TOLERANCE);
 }

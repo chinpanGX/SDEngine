@@ -270,6 +270,17 @@ namespace SDEngine::EditorLink
 
     GizmoController::~GizmoController() = default;
 
+    void GizmoController::SetSnap(const SnapSettings& new_snap)
+    {
+        const SnapSettings defaults;
+        const auto valid = [](float step, float fallback) {
+            return std::isfinite(step) && step > 0.0f ? step : fallback;
+        };
+        this->snap = {.move = valid(new_snap.move, defaults.move),
+                      .rotate = valid(new_snap.rotate, defaults.rotate),
+                      .scale = valid(new_snap.scale, defaults.scale)};
+    }
+
     void GizmoController::SetTool(GizmoTool new_tool, GizmoPivot new_pivot, GizmoSpace new_space)
     {
         if (new_tool == this->tool && new_pivot == this->pivot && new_space == this->space)
@@ -316,6 +327,17 @@ namespace SDEngine::EditorLink
             }
             return true;
         }
+        if (envelope.type == EditorLink::SetViewOptions::TYPE_NAME)
+        {
+            // カメラの速度などは ViewCameraService が受ける。ここは刻みだけを使う。
+            if (const auto message = ReadMessage<EditorLink::SetViewOptions>(envelope);
+                message && message->view_id == SCENE_VIEW_ID)
+            {
+                this->SetSnap(
+                    {.move = message->snap.move, .rotate = message->snap.rotate, .scale = message->snap.scale});
+            }
+            return true;
+        }
         if (envelope.type == EditorLink::SetSelection::TYPE_NAME)
         {
             if (const auto message = ReadMessage<EditorLink::SetSelection>(envelope))
@@ -359,6 +381,7 @@ namespace SDEngine::EditorLink
         case InputEventType::MouseDown:
         case InputEventType::MouseUp:
         case InputEventType::KeyDown:
+        case InputEventType::KeyUp:
         case InputEventType::Reset:
             break;
         default:
@@ -384,6 +407,8 @@ namespace SDEngine::EditorLink
         }
         for (const InputEvent& event : this->pending_input)
         {
+            // Ctrl の状態は、その入力の時点のもの（Reset は、押している状態をすべて捨てる）。
+            this->ctrl_down = event.type != InputEventType::Reset && event.ctrl;
             switch (event.type)
             {
             case InputEventType::MouseMove:
@@ -573,7 +598,19 @@ namespace SDEngine::EditorLink
         const float aspect = static_cast<float>(width) / static_cast<float>(height);
         const Matrix4x4 view = camera.GetViewMatrix();
         const Matrix4x4 projection = camera.GetProjectionMatrix(aspect);
-        ImGuizmo::Manipulate(&view.m[0][0], &projection.m[0][0], operation, mode, &matrix.m[0][0]);
+        // グリッドスナップ（FR-PLC-04）: Ctrl を押しているあいだだけ、今のツールの刻みを渡す（スナップは ImGuizmo
+        // の機能）。
+        float snap_values[3] = {this->snap.move, this->snap.move, this->snap.move};
+        if (this->tool == GizmoTool::Rotate)
+        {
+            snap_values[0] = snap_values[1] = snap_values[2] = this->snap.rotate;
+        }
+        else if (this->tool == GizmoTool::Scale)
+        {
+            snap_values[0] = snap_values[1] = snap_values[2] = this->snap.scale;
+        }
+        ImGuizmo::Manipulate(&view.m[0][0], &projection.m[0][0], operation, mode, &matrix.m[0][0], nullptr,
+                             this->ctrl_down ? snap_values : nullptr);
 
         const bool using_now = ImGuizmo::IsUsing();
         if (this->ignore_using)

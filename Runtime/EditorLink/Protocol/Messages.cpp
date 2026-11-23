@@ -30,6 +30,7 @@ namespace SDEngine::EditorLink
                     SDENGINE_FIELD(ctrl), SDENGINE_FIELD(shift), SDENGINE_FIELD(alt))
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
+    SDENGINE_STRUCT(ViewSnap, SDENGINE_FIELD(move), SDENGINE_FIELD(rotate), SDENGINE_FIELD(scale))
 
     SDENGINE_MESSAGE(Hello, MessageKind::Event, SDENGINE_FIELD(protocol_hash), SDENGINE_FIELD(schema_hash),
                      SDENGINE_FIELD(build), SDENGINE_FIELD(pid), SDENGINE_FIELD(session), SDENGINE_FIELD(phase))
@@ -118,7 +119,8 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(QueryViewResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(attached),
                      SDENGINE_FIELD(width), SDENGINE_FIELD(height))
     SDENGINE_MESSAGE(InjectInput, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(events))
-    SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed))
+    SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed),
+                     SDENGINE_FIELD(snap))
     SDENGINE_MESSAGE(FocusSelection, MessageKind::Command, SDENGINE_FIELD(view_id))
     SDENGINE_MESSAGE(SetViewCamera, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(position),
                      SDENGINE_FIELD(rotation), SDENGINE_FIELD(speed), SDENGINE_FIELD(distance))

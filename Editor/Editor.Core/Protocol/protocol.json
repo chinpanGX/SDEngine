@@ -1,5 +1,5 @@
 {
-  "protocolHash": "3ad9522c7cc4d47c",
+  "protocolHash": "0f76e113f3083af0",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -1734,6 +1734,17 @@
           "ftype": "float",
           "meta": {},
           "name": "cameraSpeed"
+        },
+        {
+          "default": {
+            "move": 0.25,
+            "rotate": 15.0,
+            "scale": 0.100000001
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "snap",
+          "struct": "ViewSnap"
         }
       ],
       "kind": "cmd",
@@ -2332,6 +2343,29 @@
         }
       ],
       "name": "RejectedCommand"
+    },
+    {
+      "fields": [
+        {
+          "default": 0.25,
+          "ftype": "float",
+          "meta": {},
+          "name": "move"
+        },
+        {
+          "default": 15.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "rotate"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {},
+          "name": "scale"
+        }
+      ],
+      "name": "ViewSnap"
     }
   ]
 }
