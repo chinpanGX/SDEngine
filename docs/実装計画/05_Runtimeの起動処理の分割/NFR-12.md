@@ -6,7 +6,7 @@
 | 仕様書 | [41_非機能](../../仕様書/品質/41_非機能.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2）、決定記録（D-PH-44、D-ENV-09、D-ENG-37、D-ENG-51、D-PH-42）、[coding-style](../../rules/coding-style.md)、[cpp-runtime](../../rules/cpp-runtime.md)、[project-structure](../../project-structure.md) から作った。行の番号は 2026-11-23 の `main`（4d76396）の `Runtime/Runtime/main.cpp`。06、07、08、15 のマージで変わるので、着手するときに `rg -n` で見出しのコメントを探し直す。
+仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2）、決定記録（D-PH-44、D-PH-45、D-ENV-09、D-ENG-37、D-ENG-51、D-PH-42）、[coding-style](../../rules/coding-style.md)、[cpp-runtime](../../rules/cpp-runtime.md)、[project-structure](../../project-structure.md) から作った。行の番号は 2026-11-23 の `main`（4d76396）の `Runtime/Runtime/main.cpp`。作業中だったブランチのマージで変わるので、着手するときに `rg -n` で見出しのコメントを探し直す。
 
 要件: Runtime.exe の起動処理（`Runtime/Runtime/main.cpp`）を役割ごとのファイルに分け、機能を足すときに `main.cpp` を書き換えずに済むようにする。動きは変えない。
 
@@ -91,7 +91,7 @@ if ($fail) { exit 1 }
 
 ### 作る順番の注意
 
-- 保留を外すのは、06、07、08、15 の worktree の分が `main` に入ったあと（[まとまりのファイル](../05_Runtimeの起動処理の分割.md)）。
+- 保留を外すのは、2026-11-23 20:45 の時点で作業中だったブランチ（`impl/03r`、`impl/06`、`impl/06b`、`impl/06c`、`impl/07`、`impl/08`、`impl/09`、`impl/15`）がすべて `main` に入ったあと（D-PH-45。[まとまりのファイル](../05_Runtimeの起動処理の分割.md)）。それらが終わりに近づいたら、新しいブランチを始めない。
 - 作るあいだは、ほかの worktree に新しい要件を割り当てない（`main.cpp` を触る要件と衝突するため）。作り終えて `main` にマージしたら、ほかの worktree は `Tools/Use-Worktree.ps1` で `main` を取り込んでから、次の要件に入る。
 - 分けたあとの要件は、`main.cpp` ではなく、役割の合う `App/` のファイルに足す。
 
