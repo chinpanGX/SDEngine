@@ -334,11 +334,13 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                 case ComponentAdded or ComponentRemoved:
                     structural |= !_query.IsEmpty;   // 検索中は、種類の語で当てはまるかが変わる
                     break;
-                case FieldsChanged { TypeName: EntityInfoView.TypeName } active when active.Paths.Contains("isActive"):
-                    RefreshActive(active.Id);
-                    break;
-                case FieldsChanged { TypeName: EntityInfoView.TypeName } fields when fields.Paths.Contains("name"):
-                    if (_rows.TryGetValue(fields.Id, out var row) && _document.Find(fields.Id) is { } renamed)
+                case FieldsChanged { TypeName: EntityInfoView.TypeName } fields:
+                    // 1 回の SetFields で isActive と name が同時に変わることがあるので、独立に見る。
+                    if (fields.Paths.Contains("isActive"))
+                    {
+                        RefreshActive(fields.Id);
+                    }
+                    if (fields.Paths.Contains("name") && _rows.TryGetValue(fields.Id, out var row) && _document.Find(fields.Id) is { } renamed)
                     {
                         row.Name = NameOf(renamed);
                         structural |= !_query.IsEmpty;
