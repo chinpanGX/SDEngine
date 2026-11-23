@@ -15,10 +15,14 @@ public sealed class HierarchyPanelViewModel
     {
     }
 
-    public HierarchyPanelViewModel(HierarchyViewModel hierarchy)
+    public HierarchyPanelViewModel(HierarchyViewModel hierarchy, CreateMenuViewModel? createMenu = null)
     {
         Hierarchy = hierarchy;
+        CreateMenu = createMenu;
     }
+
+    /// <summary>作成メニュー（FR-HIE-03）。つないでいなければ null（画面は作成の項目を出さない）。</summary>
+    public CreateMenuViewModel? CreateMenu { get; }
 
     /// <summary>つないでいなければ null（画面は何も出さない）。</summary>
     public HierarchyViewModel? Hierarchy { get; }

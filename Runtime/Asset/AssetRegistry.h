@@ -21,13 +21,18 @@ namespace SDEngine::Asset
     // 警告をログに書く。それらを GUID で指す参照は「見つからない」として扱う（D-PH-15）。
     // パスは、プロジェクトの根からの「/」区切りの相対パス（例:
     // Assets/Profiles/Sky.volumeprofile）。大文字小文字は区別する。
-    // ファイル監視での反映は、ファイル監視とホットリロード（FR-PRJ-03）が足す。
+    // ファイル監視での反映は、TextureReloader が .meta の変更を受けて Rescan を呼ぶ（FR-PRJ-03）。
     class AssetRegistry
     {
       public:
         // 表を作り直す。同じ GUID を重ねて見つけたときは、パスの順で先に見つけた方を残す。
         // assets_folder が無いときは、空の表になる（警告は書かない）。
         void Scan(const std::filesystem::path& project_root, std::string_view assets_folder = "Assets");
+
+        // 直近の Scan と同じ場所をもう一度走査する（.meta の追加、削除、移動を表に反映する。FR-PRJ-03）。
+        // 表が変わったら true。Scan をまだ呼んでいないときは何もせず false。
+        // 返してあった string_view（FindPath）は使えなくなる。メインスレッドの、描画の外で呼ぶこと。
+        bool Rescan();
 
         // 見つからないときは std::nullopt。返した値は、次の Scan までだけ使える。
         [[nodiscard]] std::optional<std::string_view> FindPath(const AssetGuid& guid) const;
@@ -53,6 +58,9 @@ namespace SDEngine::Asset
       private:
         void AddWarning(std::string message);
 
+        std::filesystem::path scanned_root;
+        std::string scanned_assets_folder;
+        bool is_scanned = false;
         std::unordered_map<AssetGuid, std::string, AssetGuidHash> path_by_guid;
         std::unordered_map<std::string, AssetGuid, StringHash, std::equal_to<>> guid_by_path;
         std::vector<std::string> warnings;

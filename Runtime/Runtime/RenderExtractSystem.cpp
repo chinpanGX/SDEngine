@@ -36,13 +36,13 @@ namespace SDEngine
         // ワールド行列は、ワールド行列を持たない（Transform の無い）エンティティでは単位行列。
         DirectX::XMFLOAT4X4 GetWorld(Scene::Entity entity)
         {
-            return entity.Has<Scene::LocalToWorld>() ? entity.Get<Scene::LocalToWorld>().matrix
+            return entity.Has<Scene::LocalToWorld>() ? entity.Read<Scene::LocalToWorld>().matrix
                                                      : Scene::LocalToWorld{}.matrix;
         }
 
         bool IsActive(Scene::Entity entity)
         {
-            return !entity.Has<Scene::EntityInfo>() || entity.Get<Scene::EntityInfo>().is_active;
+            return !entity.Has<Scene::EntityInfo>() || entity.Read<Scene::EntityInfo>().is_active;
         }
 
         Float3 Normalized(float x, float y, float z)
@@ -110,7 +110,7 @@ namespace SDEngine
         // の候補には、有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
         size_t main_camera_count = 0;
         scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
-            const Scene::Camera& camera = entity.Get<Scene::Camera>();
+            const Scene::Camera& camera = entity.Read<Scene::Camera>();
             if (!camera.enabled || !IsActive(entity))
             {
                 return;
@@ -144,7 +144,7 @@ namespace SDEngine
         // 光: 有効でアクティブなもの。Directional の向きは、ワールド行列の +Z（Unity
         // と同じ）の逆が、面から光源への向き。
         scene.ForEach<Scene::Light>([&](Scene::Entity entity) {
-            const Scene::Light& light = entity.Get<Scene::Light>();
+            const Scene::Light& light = entity.Read<Scene::Light>();
             if (!light.enabled || !IsActive(entity))
             {
                 return;
@@ -164,12 +164,12 @@ namespace SDEngine
         {
             ModelLibrary& models = *extract.models;
             scene.ForEach<Scene::MeshRenderer>([&](Scene::Entity entity) {
-                const Scene::MeshRenderer& renderer = entity.Get<Scene::MeshRenderer>();
+                const Scene::MeshRenderer& renderer = entity.Read<Scene::MeshRenderer>();
                 if (!renderer.enabled || !entity.Has<Scene::MeshFilter>() || !IsActive(entity))
                 {
                     return;
                 }
-                const auto mesh = models.FindMesh(entity.Get<Scene::MeshFilter>().mesh);
+                const auto mesh = models.FindMesh(entity.Read<Scene::MeshFilter>().mesh);
                 if (!mesh)
                 {
                     return;

@@ -65,6 +65,8 @@ namespace SDEngine
         // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（FR-SV-01。ブレークポイントで止めても
         // エディタが固まらない。3.4 節の (4)）。
         bool no_embed = false;
+        // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
+        std::optional<std::string> fault_corrupt;
     };
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。

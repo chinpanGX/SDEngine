@@ -44,15 +44,15 @@
 | Project のフォルダツリーとアセット一覧 | FR-PRJ-01 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-01.md) RunTests Debug は既知の FR-RHI-03 のメモリ増加 CHECK 以外 PASS（xUnit 362、FlaUI 12）。実際の Assets/ を開いた画面のスクリーンショットと大量ファイルでの固まりは未確認。 | 実装済み・未検証 |
 | GUID と .meta | FR-PRJ-05 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-05.md) RunTests Debug は PASS（doctest 514、xUnit 744）。WPF の F2 とドラッグの実機操作と、ランタイムが Profile の GUID を読む配線は未確認。 | 検証済み |
 | ECS から RenderGraph への描画データ受け渡し | FR-ECS-04 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-04.md) RunTests Debug は PASS。test_sponza は基準画像と許容内。Release の --count-allocations は未実施（Debug の L1 で確保 0 を確認）。 | 検証済み |
-| シーン全体送信と差分同期 | FR-EDT-14 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-14.md) | 未着手 |
+| シーン全体送信と差分同期 | FR-EDT-14 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-14.md) RunTests Debug（UI は Sync）は PASS（doctest、xUnit 780、UI 4 件）。Release の digest は控え有りで 0.03 ms。C# 側の digest 時間と WPF の実機の同期は未測定。 | 検証済み |
 | 時間の一時停止とコマ送り | FR-TIME-01 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-01.md) RESULT: FAIL は既知の FR-RHI-03 メモリ増加 CHECK 2 件のみ（それ以外は PASS）。 | 検証済み |
-| 再生と停止 | FR-TIME-02 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-02.md) | 未着手 |
+| 再生と停止 | FR-TIME-02 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-02.md) RunTests Debug（UI は PlayStop）は PASS（xUnit 794、UI 1 件）。再生中の描画フレームの参照とのぶつかりは未確認。 | 検証済み |
 | 経過時間と Time Scale | FR-TIME-03 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-03.md) RESULT は FR-RHI-03 の既知のメモリ増加 CHECK 2 件のみ FAIL、ほかは PASS（doctest 328/330、C# 351）。 | 検証済み |
-| Project の検索 | FR-PRJ-07 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-07.md) | 未着手 |
-| ファイル監視とホットリロード | FR-PRJ-03 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-03.md) | 未着手 |
+| Project の検索 | FR-PRJ-07 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-07.md) RunTests Debug は PASS（xUnit 805）。検索欄の XAML の見た目と実機の操作は未確認。 | 検証済み |
+| ファイル監視とホットリロード | FR-PRJ-03 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-03.md) RunTests.bat Debug は RESULT: PASS。10 回の最大値は Profile 0.096 秒、テクスチャ 0.033 秒、シェーダ 0.161 秒。Profile の完了は SyncApplied(DocumentReload)、GuidTextureTable の使い手とヘッドレスのドキュメント監視は後続の要件で足す。 | 検証済み |
 | 内蔵プリミティブ | FR-PLC-03 | [28_配置](../仕様書/エディタ/28_配置.md) | 描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-PLC-03.md) RESULT: PASS - L0, L1 and L2 image tests（Debug）。画像の候補は承認待ち。 | 検証済み |
 | Rendering Debugger の登録の仕組み | FR-DBG-01 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-01.md) RunTests Debug: 受け入れ条件 1・2 は PASS。L1 doctest の FAIL は既知で揺れる FR-RHI-03 のメモリ増加の CHECK のみ。 | 検証済み |
-| Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) | 未着手 |
+| Display Stats | FR-DBG-02 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-02.md) RunTests.bat Debug は RESULT: PASS（UI は DisplayStats）。 | 検証済み |
 | ランタイム画像の Scene View 表示 | FR-SV-01 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-01.md) RESULT: PASS（Debug、UI は SceneView で絞った）。フロートした窓の実際のドラッグ、実際のドラッグ＆ドロップ、ブレークポイントでの固まりは最後の人の確認（L3）。Scene は文書で隠せないので、非表示→再表示はタブ切替で見る。 | 検証済み |
 | シーンの保存と読み込み | FR-EDT-09 | [22_エディタ共通](../仕様書/エディタ/22_エディタ共通.md) | GUID と .meta（FR-PRJ-05）と、描画データの取り出し（FR-ECS-04）のあと。[作業の計画](03_エディタの土台とVolume/FR-EDT-09.md) | 未着手 |
 | ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) | 未着手 |
@@ -63,7 +63,7 @@
 | Local Volume のギズモ | FR-SV-07 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-07.md) | 未着手 |
 | Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | 名前の部分一致だけの最小の検索をここで作り、検索の 100 ms もここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) RESULT: PASS (Debug。xUnit 520、UI 16。HierarchyUiTests は Toggle パターンで全行を開く。約 5 分 40 秒)。 | 検証済み |
 | Hierarchy のドラッグ＆ドロップ | FR-HIE-02 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-02.md) RunTests Debug は PASS（xUnit 520、FlaUI 16）。Release と画面でのドラッグは未検証。 | 実装済み・未検証 |
-| Hierarchy の作成メニュー | FR-HIE-03 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-03.md) | 未着手 |
+| Hierarchy の作成メニュー | FR-HIE-03 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-03.md) RunTests.bat Debug は RESULT: PASS（UI は CreateEntityIntegration）。NFR-05 の対象への追加は、その仕組みができたときに足す。 | 検証済み |
 | リネーム・複製・削除 | FR-HIE-04 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-04.md) RESULT: PASS（Debug、xUnit 686 件）。 | 検証済み |
 | 非アクティブの灰色表示 | FR-HIE-05 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-05.md) RESULT: PASS（Debug、xUnit 692 件）。灰色のスクリーンショットは未取得。 | 検証済み |
 | Hierarchy の検索 | FR-HIE-06 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | FR-HIE-01 の最小の検索を広げる（D-PH-20、D-PH-17）。[作業の計画](03_エディタの土台とVolume/FR-HIE-06.md) RESULT: PASS（Debug、xUnit 714 件）。 | 検証済み |

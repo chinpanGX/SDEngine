@@ -43,6 +43,9 @@ public sealed class AssetDatabase
 
     public string AssetsFolder { get; }
 
+    /// <summary>このクラスが <c>.meta</c> を書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う（FR-PRJ-03）。</summary>
+    public event Action<string>? FileWritten;
+
     /// <summary>表にある、アセットの数。</summary>
     public int Count => _pathByGuid.Count;
 
@@ -70,6 +73,23 @@ public sealed class AssetDatabase
             return _pathByGuid.TryGetValue(guid, out var path) ? path : null;
         }
         return Normalize(value);
+    }
+
+    /// <summary>
+    /// アセットの <c>.meta</c> にあるサブアセットの表（名前、種類、<c>fileID</c>。FR-PRJ-06 のインポータが書く）。
+    /// <c>.meta</c> が無い、読めない、表が無いときは空（警告は <see cref="Refresh"/> が出すので、ここでは出さない）。
+    /// </summary>
+    public IReadOnlyList<MetaSubAsset> GetSubAssets(string path)
+    {
+        var metaPath = FullPath(path + MetaFile.MetaExtension);
+        try
+        {
+            return File.Exists(metaPath) ? MetaFile.Read(File.ReadAllText(metaPath)).SubAssets : [];
+        }
+        catch (Exception exception) when (exception is MetaFileException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>パスの書き方をそろえる（前後の空白を取り、<c>\</c> を <c>/</c> にする）。</summary>
@@ -166,9 +186,10 @@ public sealed class AssetDatabase
         }
     }
 
-    private static void WriteMeta(string path, MetaFile meta)
+    private void WriteMeta(string path, MetaFile meta)
     {
         File.WriteAllText(path, meta.Write(), new System.Text.UTF8Encoding(false));
+        FileWritten?.Invoke(path);
     }
 
     /// <summary>

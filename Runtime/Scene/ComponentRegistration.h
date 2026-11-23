@@ -55,7 +55,7 @@ namespace SDEngine::Scene
             {
                 table.remove = [](const Entity& entity) { entity.Remove<T>(); };
                 table.to_json = [type_name](const Entity& entity) {
-                    return FindInfo(type_name).ToJson(&entity.Get<T>());
+                    return FindInfo(type_name).ToJson(&entity.Read<T>());
                 };
                 table.add_from_json = [type_name](const Entity& entity,
                                                   const nlohmann::json& value) -> Result<void, FieldError> {
@@ -70,7 +70,7 @@ namespace SDEngine::Scene
                 table.set_from_json = [type_name](const Entity& entity,
                                                   const nlohmann::json& value) -> Result<void, FieldError> {
                     // 途中で失敗しても元の値を変えないよう、コピーに書いてから戻す。
-                    T component = entity.Get<T>();
+                    T component = entity.Read<T>();
                     if (const auto result = FindInfo(type_name).FromJson(&component, value); !result)
                     {
                         return result;

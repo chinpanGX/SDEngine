@@ -52,6 +52,8 @@
     <ClCompile Include="StatsSender.cpp" />
     <ClCompile Include="ViewDropTarget.cpp" />
     <ClCompile Include="ViewHost.cpp" />
+    <ClCompile Include="Sync\SyncReceiver.cpp" />
+    <ClCompile Include="FaultInjector.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="ChildWindowSurface.h" />
     <ClInclude Include="DebugPanelService.h" />
@@ -69,6 +71,8 @@
     <ClInclude Include="StatsSender.h" />
     <ClInclude Include="ViewDropTarget.h" />
     <ClInclude Include="ViewHost.h" />
+    <ClInclude Include="Sync\SyncReceiver.h" />
+    <ClInclude Include="FaultInjector.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

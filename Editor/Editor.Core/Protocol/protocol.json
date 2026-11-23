@@ -1,5 +1,5 @@
 {
-  "protocolHash": "833a9e1064dfe803",
+  "protocolHash": "359dababa460c8f5",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -77,9 +77,177 @@
           "value": 1
         }
       ]
+    },
+    {
+      "name": "RejectCode",
+      "values": [
+        {
+          "name": "UnknownEntity",
+          "value": 0
+        },
+        {
+          "name": "UnknownComponent",
+          "value": 1
+        },
+        {
+          "name": "UnknownField",
+          "value": 2
+        },
+        {
+          "name": "BadValue",
+          "value": 3
+        },
+        {
+          "name": "DuplicateGuid",
+          "value": 4
+        },
+        {
+          "name": "HierarchyCycle",
+          "value": 5
+        },
+        {
+          "name": "UnknownType",
+          "value": 6
+        },
+        {
+          "name": "EpochStale",
+          "value": 7
+        },
+        {
+          "name": "Internal",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "name": "ResyncReason",
+      "values": [
+        {
+          "name": "SeqGap",
+          "value": 0
+        },
+        {
+          "name": "Rejected",
+          "value": 1
+        },
+        {
+          "name": "EpochStale",
+          "value": 2
+        },
+        {
+          "name": "InternalError",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "SyncFailCode",
+      "values": [
+        {
+          "name": "CountMismatch",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "BadEntity",
+          "value": 2
+        },
+        {
+          "name": "BadDoc",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "SyncReason",
+      "values": [
+        {
+          "name": "Connect",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "Rejected",
+          "value": 2
+        },
+        {
+          "name": "SeqGap",
+          "value": 3
+        },
+        {
+          "name": "AckStall",
+          "value": 4
+        },
+        {
+          "name": "PlayStop",
+          "value": 5
+        },
+        {
+          "name": "SceneOpen",
+          "value": 6
+        },
+        {
+          "name": "SchemaReload",
+          "value": 7
+        },
+        {
+          "name": "Manual",
+          "value": 8
+        },
+        {
+          "name": "DocumentReload",
+          "value": 9
+        }
+      ]
     }
   ],
   "messages": [
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "applied"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "code": "Internal",
+              "seq": 0
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "RejectedCommand"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "rejected"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "frameIndex"
+        }
+      ],
+      "kind": "evt",
+      "type": "Ack"
+    },
     {
       "fields": [
         {
@@ -103,6 +271,24 @@
       ],
       "kind": "cmd",
       "type": "AddComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        }
+      ],
+      "kind": "evt",
+      "type": "AssetReloaded"
     },
     {
       "fields": [
@@ -303,6 +489,72 @@
       ],
       "kind": "cmd",
       "type": "DestroyEntity"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "seq"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "digest"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DigestCheck"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "seq"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "match"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "digest"
+        }
+      ],
+      "kind": "evt",
+      "type": "DigestResult"
     },
     {
       "fields": [
@@ -683,6 +935,25 @@
       ],
       "kind": "evt",
       "type": "LogBatch"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "SeqGap",
+          "enum": "ResyncReason",
+          "ftype": "enum",
+          "meta": {},
+          "name": "reason"
+        }
+      ],
+      "kind": "evt",
+      "type": "NeedResync"
     },
     {
       "fields": [
@@ -1110,6 +1381,146 @@
           "default": 0,
           "ftype": "int",
           "meta": {},
+          "name": "epoch"
+        }
+      ],
+      "kind": "evt",
+      "type": "SyncApplied"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "Connect",
+          "enum": "SyncReason",
+          "ftype": "enum",
+          "meta": {},
+          "name": "reason"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncBegin"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "index"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "yaml"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncChunk"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "yaml"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncDoc"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "digest"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncEnd"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "BadEntity",
+          "enum": "SyncFailCode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "code"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "detail"
+        }
+      ],
+      "kind": "evt",
+      "type": "SyncFailed"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
           "name": "viewId"
         },
         {
@@ -1349,6 +1760,24 @@
         }
       ],
       "name": "LogEntryMessage"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "seq"
+        },
+        {
+          "default": "Internal",
+          "enum": "RejectCode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "code"
+        }
+      ],
+      "name": "RejectedCommand"
     }
   ]
 }

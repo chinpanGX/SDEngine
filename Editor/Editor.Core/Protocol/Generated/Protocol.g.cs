@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "833a9e1064dfe803";
+    public const string ProtocolHash = "359dababa460c8f5";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -49,6 +49,53 @@ public enum PickMode
 {
     Entity = 0,
     Depth = 1,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<RejectCode>))]
+public enum RejectCode
+{
+    UnknownEntity = 0,
+    UnknownComponent = 1,
+    UnknownField = 2,
+    BadValue = 3,
+    DuplicateGuid = 4,
+    HierarchyCycle = 5,
+    UnknownType = 6,
+    EpochStale = 7,
+    Internal = 8,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ResyncReason>))]
+public enum ResyncReason
+{
+    SeqGap = 0,
+    Rejected = 1,
+    EpochStale = 2,
+    InternalError = 3,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<SyncFailCode>))]
+public enum SyncFailCode
+{
+    CountMismatch = 0,
+    DigestMismatch = 1,
+    BadEntity = 2,
+    BadDoc = 3,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<SyncReason>))]
+public enum SyncReason
+{
+    Connect = 0,
+    DigestMismatch = 1,
+    Rejected = 2,
+    SeqGap = 3,
+    AckStall = 4,
+    PlayStop = 5,
+    SceneOpen = 6,
+    SchemaReload = 7,
+    Manual = 8,
+    DocumentReload = 9,
 }
 
 public sealed record BatchItem
@@ -102,6 +149,34 @@ public sealed record LogEntryMessage
     public string Asset { get; init; } = "";
 }
 
+public sealed record RejectedCommand
+{
+
+    [JsonPropertyName("seq")]
+    public int Seq { get; init; } = 0;
+
+    [JsonPropertyName("code")]
+    public RejectCode Code { get; init; } = RejectCode.Internal;
+}
+
+public sealed record Ack
+{
+    public const string MessageType = "Ack";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("applied")]
+    public int Applied { get; init; } = 0;
+
+    [JsonPropertyName("rejected")]
+    public IReadOnlyList<RejectedCommand> Rejected { get; init; } = [];
+
+    [JsonPropertyName("frameIndex")]
+    public int FrameIndex { get; init; } = 0;
+}
+
 public sealed record AddComponent
 {
     public const string MessageType = "AddComponent";
@@ -115,6 +190,18 @@ public sealed record AddComponent
 
     [JsonPropertyName("data")]
     public JsonNode? Data { get; init; }
+}
+
+public sealed record AssetReloaded
+{
+    public const string MessageType = "AssetReloaded";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; init; } = "";
 }
 
 public sealed record Batch
@@ -241,6 +328,45 @@ public sealed record DestroyEntity
 
     [JsonPropertyName("guid")]
     public string Guid { get; init; } = "";
+}
+
+public sealed record DigestCheck
+{
+    public const string MessageType = "DigestCheck";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("seq")]
+    public int Seq { get; init; } = 0;
+
+    [JsonPropertyName("entityCount")]
+    public int EntityCount { get; init; } = 0;
+
+    [JsonPropertyName("digest")]
+    public long Digest { get; init; } = 0;
+}
+
+public sealed record DigestResult
+{
+    public const string MessageType = "DigestResult";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("seq")]
+    public int Seq { get; init; } = 0;
+
+    [JsonPropertyName("match")]
+    public bool Match { get; init; } = true;
+
+    [JsonPropertyName("entityCount")]
+    public int EntityCount { get; init; } = 0;
+
+    [JsonPropertyName("digest")]
+    public long Digest { get; init; } = 0;
 }
 
 public sealed record DropOnView
@@ -424,6 +550,18 @@ public sealed record LogBatch
 
     [JsonPropertyName("entries")]
     public IReadOnlyList<LogEntryMessage> Entries { get; init; } = [];
+}
+
+public sealed record NeedResync
+{
+    public const string MessageType = "NeedResync";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("reason")]
+    public ResyncReason Reason { get; init; } = ResyncReason.SeqGap;
 }
 
 public sealed record PickAt
@@ -682,6 +820,93 @@ public sealed record Stats
 
     [JsonPropertyName("debugLayerErrorCount")]
     public int DebugLayerErrorCount { get; init; } = 0;
+}
+
+public sealed record SyncApplied
+{
+    public const string MessageType = "SyncApplied";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+}
+
+public sealed record SyncBegin
+{
+    public const string MessageType = "SyncBegin";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("reason")]
+    public SyncReason Reason { get; init; } = SyncReason.Connect;
+
+    [JsonPropertyName("entityCount")]
+    public int EntityCount { get; init; } = 0;
+}
+
+public sealed record SyncChunk
+{
+    public const string MessageType = "SyncChunk";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("index")]
+    public int Index { get; init; } = 0;
+
+    [JsonPropertyName("yaml")]
+    public string Yaml { get; init; } = "";
+}
+
+public sealed record SyncDoc
+{
+    public const string MessageType = "SyncDoc";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; init; } = "";
+
+    [JsonPropertyName("yaml")]
+    public string Yaml { get; init; } = "";
+}
+
+public sealed record SyncEnd
+{
+    public const string MessageType = "SyncEnd";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("entityCount")]
+    public int EntityCount { get; init; } = 0;
+
+    [JsonPropertyName("digest")]
+    public long Digest { get; init; } = 0;
+}
+
+public sealed record SyncFailed
+{
+    public const string MessageType = "SyncFailed";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("epoch")]
+    public int Epoch { get; init; } = 0;
+
+    [JsonPropertyName("code")]
+    public SyncFailCode Code { get; init; } = SyncFailCode.BadEntity;
+
+    [JsonPropertyName("detail")]
+    public string Detail { get; init; } = "";
 }
 
 public sealed record ViewAttach

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "42c3c7c1a121c41c",
+  "schemaHash": "fc76c18aea620491",
   "builtinAssets": {
     "assets": [
       {
@@ -516,6 +516,68 @@
       ]
     },
     {
+      "name": "RejectCode",
+      "values": [
+        {
+          "name": "UnknownEntity",
+          "value": 0
+        },
+        {
+          "name": "UnknownComponent",
+          "value": 1
+        },
+        {
+          "name": "UnknownField",
+          "value": 2
+        },
+        {
+          "name": "BadValue",
+          "value": 3
+        },
+        {
+          "name": "DuplicateGuid",
+          "value": 4
+        },
+        {
+          "name": "HierarchyCycle",
+          "value": 5
+        },
+        {
+          "name": "UnknownType",
+          "value": 6
+        },
+        {
+          "name": "EpochStale",
+          "value": 7
+        },
+        {
+          "name": "Internal",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "name": "ResyncReason",
+      "values": [
+        {
+          "name": "SeqGap",
+          "value": 0
+        },
+        {
+          "name": "Rejected",
+          "value": 1
+        },
+        {
+          "name": "EpochStale",
+          "value": 2
+        },
+        {
+          "name": "InternalError",
+          "value": 3
+        }
+      ]
+    },
+    {
       "name": "ShadowType",
       "values": [
         {
@@ -525,6 +587,72 @@
         {
           "name": "SoftShadows",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "SyncFailCode",
+      "values": [
+        {
+          "name": "CountMismatch",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "BadEntity",
+          "value": 2
+        },
+        {
+          "name": "BadDoc",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "SyncReason",
+      "values": [
+        {
+          "name": "Connect",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "Rejected",
+          "value": 2
+        },
+        {
+          "name": "SeqGap",
+          "value": 3
+        },
+        {
+          "name": "AckStall",
+          "value": 4
+        },
+        {
+          "name": "PlayStop",
+          "value": 5
+        },
+        {
+          "name": "SceneOpen",
+          "value": 6
+        },
+        {
+          "name": "SchemaReload",
+          "value": 7
+        },
+        {
+          "name": "Manual",
+          "value": 8
+        },
+        {
+          "name": "DocumentReload",
+          "value": 9
         }
       ]
     },

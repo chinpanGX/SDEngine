@@ -11,6 +11,8 @@ namespace SDEngine.Editor.Core.Playback;
 /// 再生、一時停止、コマ送りのコマンド（FR-TIME-01）。押したら <c>SetPlayState</c>（制御のコマンド。seq 無し）を送る。
 /// 表示の状態（<see cref="State"/>）は、送った値ではなく、ランタイムが返す <c>PlayStateChanged</c> で更新する
 /// （ランタイムが確認した状態だけを見せる）。接続が切れたら <c>stopped</c> に戻す（notes C §3）。
+/// 停止（FR-TIME-02）は、<c>SetPlayState(stopped)</c> を送り、続けて <see cref="SyncSession"/> に全体送り（きっかけ <c>PlayStop</c>）を頼む。
+/// 再生中に再生のコマンドを押したときも、停止になる（S-01 に停止のボタンは無い）。確認した状態は <see cref="SyncSession.PlayState"/> にも写す。
 /// Time Scale（FR-TIME-03）は 0〜4 に丸め、変わったら <c>SetTimeScale</c> を送る。シーンにもエディタの設定にも保存せず、
 /// エディタを開いている間だけの値にする。ランタイムは既定 1 で始まるので、つなぎ直したときに 1 でなければ送り直す。
 /// </summary>
@@ -29,6 +31,8 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     private readonly RelayCommand _play;
     private readonly RelayCommand _pause;
     private readonly RelayCommand _step;
+    private readonly RelayCommand _stop;
+    private SyncSession? _sync;
     private string _state = Stopped;
     private double _timeScale = 1.0;
 
@@ -36,7 +40,8 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     public PlaybackViewModel(Action<Envelope> send)
     {
         _send = send;
-        _play = new RelayCommand(() => Send(Playing, false), () => _state != Playing);
+        _play = new RelayCommand(OnPlayPressed);
+        _stop = new RelayCommand(Stop);
         _pause = new RelayCommand(() => Send(Paused, false), () => _state == Playing);
         _step = new RelayCommand(() => Send(Paused, true), () => _state == Paused);
     }
@@ -62,9 +67,13 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
         };
     }
 
+    /// <summary>再生する。再生中に押すと停止（<see cref="StopCommand"/>）になる。</summary>
     public ICommand PlayCommand => _play;
 
     public ICommand PauseCommand => _pause;
+
+    /// <summary>停止: <c>SetPlayState(stopped)</c> を送り、全体送り（<c>PlayStop</c>）を頼む。エディタのデータは再生の影響を受けないので、そのまま送る（Q-PLAY-02）。</summary>
+    public ICommand StopCommand => _stop;
 
     /// <summary>Paused のときだけ使える。</summary>
     public ICommand StepCommand => _step;
@@ -95,6 +104,13 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
         }
     }
 
+    /// <summary>停止のあとの全体送りと、再生状態ごとの digest の判定（<see cref="WriterPolicy"/>）に使う同期を結ぶ。</summary>
+    public void AttachSync(SyncSession session)
+    {
+        _sync = session;
+        session.PlayState = _state;
+    }
+
     /// <summary><c>PlayStateChanged</c> の受け手として、<paramref name="router"/> に登録する。</summary>
     public void Attach(RuntimeEventRouter router)
     {
@@ -110,10 +126,33 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
         }
         if (SetProperty(ref _state, state, nameof(State)))
         {
+            if (_sync is not null)
+            {
+                _sync.PlayState = state;
+            }
             _play.NotifyCanExecuteChanged();
             _pause.NotifyCanExecuteChanged();
             _step.NotifyCanExecuteChanged();
         }
+    }
+
+    // 再生中は停止、ほかは再生。
+    private void OnPlayPressed()
+    {
+        if (_state == Playing)
+        {
+            Stop();
+        }
+        else
+        {
+            Send(Playing, false);
+        }
+    }
+
+    private void Stop()
+    {
+        Send(Stopped, false);
+        _sync?.RequestFullResync(SyncReason.PlayStop);
     }
 
     private void SendTimeScale()

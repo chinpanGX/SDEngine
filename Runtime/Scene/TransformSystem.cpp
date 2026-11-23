@@ -45,7 +45,7 @@ namespace SDEngine::Scene
             DirectX::XMFLOAT4X4 world = node.parent_world;
             if (entity.Has<Transform>())
             {
-                const Transform& transform = entity.Get<Transform>();
+                const Transform& transform = entity.Read<Transform>();
                 world = MultiplyMatrices(
                     ComposeLocalMatrix(transform.local_scale, transform.local_rotation, transform.local_position),
                     node.parent_world);
@@ -61,7 +61,7 @@ namespace SDEngine::Scene
 
             if (entity.Has<Children>())
             {
-                const std::vector<Guid>& children = entity.Get<Children>().children;
+                const std::vector<Guid>& children = entity.Read<Children>().children;
                 for (auto it = children.rbegin(); it != children.rend(); ++it)
                 {
                     this->stack.push_back(Node{*it, world});

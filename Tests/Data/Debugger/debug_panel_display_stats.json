@@ -1,0 +1,41 @@
+{
+  "name": "Display Stats",
+  "widgets": [
+    {
+      "name": "FPS",
+      "ftype": "float",
+      "widget": "readonly",
+      "meta": {
+        "tooltip": "履歴の CPU 時間の平均の逆数"
+      }
+    },
+    {
+      "name": "CPU",
+      "ftype": "float",
+      "widget": "readonly",
+      "meta": {
+        "unit": "ms",
+        "tooltip": "メインループ 1 回の CPU 時間"
+      }
+    },
+    {
+      "name": "GPU",
+      "ftype": "float",
+      "widget": "readonly",
+      "meta": {
+        "unit": "ms",
+        "tooltip": "フレームの最初と最後の GPU 時間の差"
+      }
+    },
+    {
+      "name": "CPU_history",
+      "widget": "lineGraph",
+      "length": 120
+    },
+    {
+      "name": "GPU_history",
+      "widget": "lineGraph",
+      "length": 120
+    }
+  ]
+}

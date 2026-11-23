@@ -92,14 +92,14 @@ namespace SDEngine::Scene
             std::vector<Guid> children;
             if (entity.Has<Children>())
             {
-                children = entity.Get<Children>().children;
+                children = entity.Read<Children>().children;
             }
             transform.children.emplace();
             for (const Guid& child : children)
             {
                 transform.children->push_back(ComponentFileId(child, TRANSFORM_TYPE));
             }
-            transform.father = entity.Has<Parent>() ? ComponentFileId(entity.Get<Parent>().parent, TRANSFORM_TYPE) : 0;
+            transform.father = entity.Has<Parent>() ? ComponentFileId(entity.Read<Parent>().parent, TRANSFORM_TYPE) : 0;
             components.push_back(std::move(transform));
 
             for (const ComponentOps& ops : ComponentRegistry::Get().GetAll())

@@ -23,12 +23,21 @@ internal sealed class FileExtras
 /// </summary>
 public sealed class ComponentData
 {
+    private static long s_lastRevision;
+
     private readonly Dictionary<string, JsonNode?> _values = [];
 
     public ComponentData(string typeName)
     {
         TypeName = typeName;
+        Revision = NextRevision();
     }
+
+    /// <summary>
+    /// 変更の世代番号。作ったときと、<see cref="Set"/>、<see cref="Touch"/> のたびに、プロセスの中で重ならない新しい番号になる。
+    /// digest のキャッシュ（<see cref="Sync.SceneDigestCache"/>）が、変わったエンティティだけ計算し直すために読む（N-21-03）。
+    /// </summary>
+    public long Revision { get; private set; }
 
     public string TypeName { get; }
 
@@ -60,6 +69,21 @@ public sealed class ComponentData
     public void Set(string field, JsonNode? value)
     {
         _values[field] = value;
+        Revision = NextRevision();
+    }
+
+    /// <summary>
+    /// <see cref="Get"/> で取った JsonNode の中を直接書き換えたときに呼ぶ（<see cref="Set"/> を通らないので、
+    /// 世代番号を進めないと digest のキャッシュが古いままになる）。
+    /// </summary>
+    public void Touch()
+    {
+        Revision = NextRevision();
+    }
+
+    private static long NextRevision()
+    {
+        return Interlocked.Increment(ref s_lastRevision);
     }
 
     /// <summary>値を複製した、別の入れ物にする。Undo と、エンティティの複製に使う。</summary>

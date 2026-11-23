@@ -7,11 +7,13 @@ namespace SDEngine.Editor.Core.Shell;
 public sealed class MainWindowViewModel
 {
     /// <param name="panels">登録したパネル。Window メニューに並べる（FR-EDT-11）。</param>
+    /// <param name="gameObjectItems">GameObject メニューの項目（作成メニュー。FR-HIE-03）。</param>
     public MainWindowViewModel(
-        IRuntimeChannel channel, IShellCommands commands, IPlaybackControls playback, IReadOnlyList<PanelRegistration> panels)
+        IRuntimeChannel channel, IShellCommands commands, IPlaybackControls playback, IReadOnlyList<PanelRegistration> panels,
+        IReadOnlyList<MenuItemViewModel>? gameObjectItems = null)
     {
         Tools = new ToolState(channel);
-        Menu = MainMenuViewModel.Create(commands, panels);
+        Menu = MainMenuViewModel.Create(commands, panels, gameObjectItems);
         Toolbar = new ToolbarViewModel(Tools, playback);
         StatusBar = new StatusBarViewModel();
     }

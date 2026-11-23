@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Assets;
@@ -44,6 +45,41 @@ public static class VolumeProfileCommands
     public static IUndoableCommand RemoveComponent(VolumeProfileDocument document, string typeName)
     {
         return new RemoveComponentCommand(document, typeName);
+    }
+
+    /// <summary>
+    /// 外部で書き換えられたファイルの内容を、編集として取り込む（FR-PRJ-03）。Undo で、取り込む前の中身に戻る。
+    /// <paramref name="loaded"/> の中身は複製して使う。
+    /// </summary>
+    public static IUndoableCommand ReplaceContent(VolumeProfileDocument document, VolumeProfileDocument loaded)
+    {
+        return new ReplaceContentCommand(document, loaded);
+    }
+
+    private sealed class ReplaceContentCommand : IUndoableCommand
+    {
+        private readonly VolumeProfileDocument _document;
+        private readonly VolumeProfileDocument _loaded;
+        private (List<VolumeComponentData> Components, List<KeyValuePair<string, YamlNode>> Extras)? _old;
+
+        public ReplaceContentCommand(VolumeProfileDocument document, VolumeProfileDocument loaded)
+        {
+            _document = document;
+            _loaded = loaded;
+        }
+
+        public string Name => $"Reload {_document.Name}";
+
+        public void Do()
+        {
+            _old = _document.ReplaceContent(_loaded.Components, _loaded.Extras);
+        }
+
+        public void Undo()
+        {
+            var old = _old ?? throw new InvalidOperationException("Do の前に Undo はできない");
+            _ = _document.ReplaceContent(old.Components, old.Extras);
+        }
     }
 
     private sealed class SetParameterCommand : IMergeableCommand

@@ -11,4 +11,6 @@
     <sys:String x:Key="AssetIcon.Texture2D">&#xE3F4;</sys:String>        <!-- image -->
     <sys:String x:Key="AssetIcon.VRM">&#xE7FD;</sys:String>              <!-- person -->
     <sys:String x:Key="AssetIcon.AnimationClip">&#xE71C;</sys:String>    <!-- animation -->
+    <sys:String x:Key="AssetIcon.Scene">&#xE53B;</sys:String>            <!-- layers -->
+    <sys:String x:Key="AssetIcon.Mesh">&#xE9FE;</sys:String>             <!-- view_in_ar（t:Mesh のサブアセットの行） -->
 </ResourceDictionary>

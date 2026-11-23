@@ -1,0 +1,9 @@
+{
+  "kind": "cmd",
+  "type": "SyncBegin",
+  "body": {
+    "epoch": 2,
+    "reason": "Manual",
+    "entityCount": 4
+  }
+}

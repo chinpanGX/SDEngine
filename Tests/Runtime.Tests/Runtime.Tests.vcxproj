@@ -79,6 +79,7 @@
     <ClCompile Include="Asset\BuiltinPrimitivesTests.cpp" />
     <ClCompile Include="Asset\MeshCompareTests.cpp" />
     <ClCompile Include="Asset\TextureImportTests.cpp" />
+    <ClCompile Include="Asset\TextureReloaderTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\AliasingSavingsTests.cpp" />
@@ -100,6 +101,7 @@
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
     <ClCompile Include="Core\CoreAssertTests.cpp" />
@@ -108,6 +110,7 @@
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
+    <ClCompile Include="Core\FrameStatsTests.cpp" />
     <ClCompile Include="Core\MathTests.cpp" />
     <ClCompile Include="Core\TaskTests.cpp" />
     <ClCompile Include="Core\ThreadPoolTests.cpp" />
@@ -115,6 +118,13 @@
     <ClCompile Include="Core\WhenAllTests.cpp" />
     <ClCompile Include="Core\GuidTests.cpp" />
     <ClCompile Include="Core\Hash64Tests.cpp" />
+    <ClCompile Include="Core\DigestBytesTests.cpp" />
+    <ClCompile Include="Scene\WorldSwapTests.cpp" />
+    <ClCompile Include="Scene\SceneDigestTests.cpp" />
+    <ClCompile Include="Scene\FullVersusIncrementalTests.cpp" />
+    <ClCompile Include="Asset\AssetCacheTests.cpp" />
+    <ClCompile Include="EditorLink\SyncReceiverTests.cpp" />
+    <ClCompile Include="EditorLink\FaultInjectorTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Core\LogSinkTests.cpp" />
@@ -159,6 +169,7 @@
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
+    <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
     <ClCompile Include="Scene\DeterministicStepTests.cpp" />
@@ -178,6 +189,7 @@
     <ClCompile Include="RenderPipeline\VolumeParameterTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeBlendTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeDebugPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\DisplayStatsPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />

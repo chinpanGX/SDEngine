@@ -41,6 +41,7 @@
     <ClCompile Include="SceneFile.cpp" />
     <ClCompile Include="AssetGuid.cpp" />
     <ClCompile Include="AssetRegistry.cpp" />
+    <ClCompile Include="AssetCache.cpp" />
     <ClCompile Include="MetaFile.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Asset.h" />
@@ -48,6 +49,7 @@
     <ClInclude Include="SceneFile.h" />
     <ClInclude Include="AssetGuid.h" />
     <ClInclude Include="AssetRegistry.h" />
+    <ClInclude Include="AssetCache.h" />
     <ClInclude Include="MetaFile.h" />
   </ItemGroup>
   <ItemGroup>
@@ -152,6 +154,7 @@
     <ClCompile Include="MeshCompare.cpp" />
     <ClCompile Include="ModelData.cpp" />
     <ClCompile Include="TextureImporter.cpp" />
+    <ClCompile Include="TextureReloader.cpp" />
     <ClInclude Include="GltfImporter.h" />
     <ClInclude Include="FbxImporter.h" />
     <ClInclude Include="ImageFile.h" />
@@ -162,6 +165,7 @@
     <ClInclude Include="ModelData.h" />
     <ClInclude Include="TextureImage.h" />
     <ClInclude Include="TextureImporter.h" />
+    <ClInclude Include="TextureReloader.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- ufbx（FBX の読み込み。D-ENG-16）。単一ファイルの C ライブラリ。C としてビルドし、警告は出さない設定にする -->

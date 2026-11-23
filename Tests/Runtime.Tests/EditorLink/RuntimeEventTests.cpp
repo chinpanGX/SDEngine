@@ -84,6 +84,9 @@ TEST_CASE("runtime events are written to the shared sample JSON")
     REQUIRE((*session)->SendStats(stats).has_value());
     CheckNextFrameIsSample(server, "Stats");
 
+    REQUIRE((*session)->SendAssetReloaded({.guid = "0123456789abcdef0123456789abcdef", .kind = "Texture"}).has_value());
+    CheckNextFrameIsSample(server, "AssetReloaded");
+
     GizmoBegin begin;
     begin.session = 3;
     begin.tool = GizmoTool::Move;
@@ -143,6 +146,7 @@ TEST_CASE("the sample of each new message round trips through its C++ struct")
     check.operator()<SetSelection>("SetSelection");
     check.operator()<LogBatch>("LogBatch");
     check.operator()<Stats>("Stats");
+    check.operator()<AssetReloaded>("AssetReloaded");
     check.operator()<GizmoBegin>("GizmoBegin");
     check.operator()<GizmoUpdate>("GizmoUpdate");
     check.operator()<GizmoEnd>("GizmoEnd");

@@ -20,10 +20,12 @@
 #include <nlohmann/json.hpp>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/TextureReloader.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
 #include "Core/DebugPanel.h"
+#include "Core/FrameStats.h"
 #include "Core/Log.h"
 #include "Core/ProcessMemory.h"
 #include "Core/TaskScheduler.h"
@@ -32,13 +34,17 @@
 #include "Core/Window.h"
 #include "EditorLink/ChildWindowSurface.h"
 #include "EditorLink/DebugPanelService.h"
+#include "RenderPipeline/Debug/DisplayStatsPanel.h"
 #include "RenderPipeline/Debug/VolumeDebugPanel.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "EditorLink/FaultInjector.h"
 #include "EditorLink/StatsSender.h"
 #include "EditorLink/ViewHost.h"
+#include "RenderPipeline/Volume/VolumeProfileDigest.h"
+#include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/MemoryPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
@@ -58,10 +64,12 @@
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
 #include "Scene/PlayController.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneHolder.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
@@ -422,7 +430,9 @@ namespace
     // Shutdown、エディタの終了、切断（--no-exit-on-disconnect が無いとき）、--frames の数で終わる。
     int32_t RunNullRender(const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
                           SDEngine::EditorLink::EditorLifetime& editor_lifetime,
-                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::Scene& scene,
+                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::SceneHolder& scene_holder,
+                          SDEngine::EditorLink::SyncReceiver& sync_receiver,
+                          std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
                           SDEngine::Scene::PlayController& play_controller)
     {
         ReportProgress(&editor, "Null", 100);
@@ -449,10 +459,15 @@ namespace
         uint32_t frame = 0;
         while (options.frame_count == 0 || frame < options.frame_count)
         {
-            editor.ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
-                NoteEditorMessage(envelope, editor_lifetime);
-                debug_service.HandleMessage(envelope);
-            });
+            editor.ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
+                                   [&](const SDEngine::EditorLink::Envelope& envelope) {
+                                       NoteEditorMessage(envelope, editor_lifetime);
+                                       debug_service.HandleMessage(envelope);
+                                   });
+            if (fault_injector)
+            {
+                fault_injector->Apply(scene_holder.Get());
+            }
             if (const auto exit_request = editor.GetExitRequest())
             {
                 return *exit_request;
@@ -466,7 +481,7 @@ namespace
             editor.PumpLogs(Clock::now());
             debug_service.Update(Clock::now());
             scheduler.BeginFrame();
-            system_runner.Run(scene, play_controller.BeginFrame());
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -549,8 +564,15 @@ namespace
             SDEngine::LogInfo(
                 std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
         }
-        // エディタとの同期（FR-EDT-14 以降）が Scene を持ち替えるまでは、起動時に作った空の Scene を回す。
-        SDEngine::Scene::Scene scene;
+        // 全体送り直し（FR-EDT-14）が Scene を持ち替えるので、Scene は SceneHolder が持つ。毎フレーム Get()
+        // で引き直し、 Scene& をフレームをまたいで持たない。
+        SDEngine::Scene::SceneHolder scene_holder(std::make_unique<SDEngine::Scene::Scene>());
+        SDEngine::EditorLink::SyncReceiver sync_receiver(scene_holder);
+        std::optional<SDEngine::EditorLink::FaultInjector> fault_injector;
+        if (options.fault_corrupt)
+        {
+            fault_injector = SDEngine::EditorLink::FaultInjector::ParseCorrupt(*options.fault_corrupt);
+        }
         // エディタにつながない実行（単体の Runtime.exe）は、常に再生中として回す。
         SDEngine::Scene::PlayController play_controller;
         play_controller.SetState(SDEngine::Scene::PlayState::Playing);
@@ -584,7 +606,8 @@ namespace
             }
             if (options.null_render)
             {
-                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene, play_controller);
+                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene_holder, sync_receiver,
+                                     fault_injector, play_controller);
             }
             ReportProgress(editor.get(), "Window", 10);
         }
@@ -695,11 +718,36 @@ namespace
             SDEngine::LogError(std::format("描画用の PSO を作れない: {}", DescribeHresult(pipeline.error())));
             return 1;
         }
-        auto hot_reload = SDEngine::RenderPipeline::ShaderHotReload::Create(pipeline_cache, *directory);
+        // 差し替えが終わったことをログに書く。エディタにつながっていれば Console
+        // に届くので、接続中も再コンパイルが動くことを、 統合テストがログで確かめる（FR-PRJ-03）。シェーダは GUID
+        // を持たないので、AssetReloaded では知らせない。
+        auto hot_reload = SDEngine::RenderPipeline::ShaderHotReload::Create(
+            pipeline_cache, *directory, {.on_replaced = [](SDEngine::RenderHardwareInterface::PipelineHandle) {
+                SDEngine::LogInfo("[ShaderHotReload] シェーダを再コンパイルして PSO を差し替えた");
+            }});
         if (!hot_reload)
         {
             SDEngine::LogError(std::format("シェーダの監視を始められない: {}", DescribeHresult(hot_reload.error())));
             return 1;
+        }
+
+        // Assets/ のテクスチャの監視と、GUID で引く GPU のテクスチャの表（FR-PRJ-03）。.meta の追加、削除、移動も
+        // この監視で GUID の表に反映する。frames、heap、device より先に壊れるよう、これらのあとに宣言する。
+        SDEngine::RenderPipeline::TextureUploader asset_textures(**device, **heap, **frames);
+        SDEngine::RenderPipeline::GuidTextureTable guid_textures(asset_textures);
+        std::unique_ptr<SDEngine::Asset::TextureReloader> texture_reloader;
+        if (project_directory)
+        {
+            auto reloader = SDEngine::Asset::TextureReloader::Create(*project_directory, asset_registry);
+            if (reloader)
+            {
+                texture_reloader = std::move(*reloader);
+            }
+            else
+            {
+                SDEngine::LogWarning(std::format("テクスチャの監視を始められない（ホットリロードしない）: {}",
+                                                 DescribeHresult(reloader.error())));
+            }
         }
 
         // 初期化が終わった。エディタはこれを受けて、Connected にする（FR-EDT-13。全体送りができたら FR-EDT-14
@@ -734,10 +782,10 @@ namespace
         SDEngine::RenderPipeline::SetVolumeDebugPanelSource(
             {.scene = &SDEngine::GetRenderExtractContext().scene,
              .default_profile = nullptr,
-             .entity_name = [&scene](const SDEngine::Guid& guid) -> std::string {
-                 const auto entity = scene.FindEntity(guid);
+             .entity_name = [&scene_holder](const SDEngine::Guid& guid) -> std::string {
+                 const auto entity = scene_holder.Get().FindEntity(guid);
                  return entity && entity->Has<SDEngine::Scene::EntityInfo>()
-                            ? entity->Get<SDEngine::Scene::EntityInfo>().name
+                            ? entity->Read<SDEngine::Scene::EntityInfo>().name
                             : std::string();
              },
              .on_definition_changed = [&debug_panels] { debug_panels.MarkChanged(); }});
@@ -776,8 +824,20 @@ namespace
             }
         } pass_timing_panel_reset;
         using Clock = std::chrono::steady_clock;
-        std::optional<Clock::time_point> previous_frame_start;
-        float frames_per_second = 0.0f;
+        // Display Stats（FR-DBG-02）と Stats イベントの元。GPU 時間は、GPU タイマの結果が読めた（数フレーム遅れる）
+        // ときに入れ替え、読めるまでは未計測（負の値）を Stats に渡す。
+        SDEngine::FrameStats frame_stats;
+        uint64_t last_gpu_timings_frame = 0;
+        float latest_gpu_milliseconds = 0.0f;
+        bool has_gpu_milliseconds = false;
+        SDEngine::RenderPipeline::SetDisplayStatsPanelSource(&frame_stats);
+        struct DisplayStatsPanelReset
+        {
+            ~DisplayStatsPanelReset()
+            {
+                SDEngine::RenderPipeline::SetDisplayStatsPanelSource(nullptr);
+            }
+        } display_stats_panel_reset;
 
         std::optional<GltfView> gltf_view;
         if (options.gltf_path)
@@ -829,9 +889,16 @@ namespace
             {
                 SDEngine::RenderExtractContext& context = SDEngine::GetRenderExtractContext();
                 context.models = nullptr;
+                context.volume_profiles = nullptr;
                 context.scene = {};
             }
         } extract_reset;
+        // Volume の Profile は、エディタが全体送りで運んだもの（SyncDoc）を、GUID で引く（FR-EDT-14）。
+        SDEngine::GetRenderExtractContext().volume_profiles =
+            [&sync_receiver](std::string_view reference) -> const SDEngine::RenderPipeline::VolumeProfile* {
+            return static_cast<const SDEngine::RenderPipeline::VolumeProfile*>(
+                sync_receiver.FindDocument(SDEngine::RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
+        };
         if (!gltf_view && project_directory)
         {
             // 描画の道具（シェーダ、深度）は、描くものが取り出された最初のフレームで作る（何も描かない起動を重くしない）。
@@ -848,26 +915,25 @@ namespace
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
             const Clock::time_point frame_start = Clock::now();
-            if (previous_frame_start)
-            {
-                const std::chrono::duration<float> interval = frame_start - *previous_frame_start;
-                frames_per_second = interval.count() > 0.0f ? 1.0f / interval.count() : 0.0f;
-            }
-            previous_frame_start = frame_start;
             if (editor)
             {
                 // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
                 // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
                 // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
-                editor->ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
-                    NoteEditorMessage(envelope, editor_lifetime);
-                    debug_service->HandleMessage(envelope);
-                    render_graph_sender->HandleMessage(envelope);
-                    if (view_host)
-                    {
-                        view_host->HandleMessage(envelope);
-                    }
-                });
+                editor->ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
+                                        [&](const SDEngine::EditorLink::Envelope& envelope) {
+                                            NoteEditorMessage(envelope, editor_lifetime);
+                                            debug_service->HandleMessage(envelope);
+                                            render_graph_sender->HandleMessage(envelope);
+                                            if (view_host)
+                                            {
+                                                view_host->HandleMessage(envelope);
+                                            }
+                                        });
+                if (fault_injector)
+                {
+                    fault_injector->Apply(scene_holder.Get());
+                }
                 exit_request = editor->GetExitRequest();
                 if (exit_request)
                 {
@@ -894,10 +960,12 @@ namespace
             scheduler.BeginFrame();
             (*hot_reload)->Update();
             // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
-            system_runner.Run(scene, play_controller.BeginFrame());
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
 
             SDEngine::RenderHardwareInterface::SwapChain& output = active_swap_chain();
             SDEngine::RenderHardwareInterface::Texture& back_buffer = output.GetCurrentBackBuffer();
+            // GPU の差し替えを記録したフレームのコマンドを出し終えてから、エディタに知らせる（AssetReloaded）。
+            std::vector<std::string> reloaded_guids;
             auto recorded = (*frames)->BeginFrame();
             if (recorded)
             {
@@ -907,6 +975,22 @@ namespace
                     SDEngine::LogError(
                         std::format("GPU のタイムスタンプを読めない: {}", DescribeHresult(timed.error())));
                     return 1;
+                }
+                asset_textures.Collect();
+                if (texture_reloader)
+                {
+                    for (const SDEngine::Asset::ReloadedTexture& texture : texture_reloader->Update())
+                    {
+                        const auto replaced = guid_textures.Replace(texture.guid, texture.image);
+                        if (!replaced)
+                        {
+                            SDEngine::LogError(std::format("{} を GPU に載せられない: {}", texture.path,
+                                                           DescribeHresult(replaced.error())));
+                            continue;
+                        }
+                        SDEngine::LogInfo(std::format("テクスチャを読み直した: {}", texture.path));
+                        reloaded_guids.push_back(texture.guid.ToString());
+                    }
                 }
                 commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
                 if (gltf_view)
@@ -992,6 +1076,13 @@ namespace
                     view_host->ReportLost("PresentFailed");
                     recorded = {};
                 }
+                if (recorded && editor)
+                {
+                    for (std::string& guid : reloaded_guids)
+                    {
+                        static_cast<void>(editor->SendAssetReloaded({.guid = std::move(guid), .kind = "Texture"}));
+                    }
+                }
             }
             if (!recorded)
             {
@@ -1002,18 +1093,26 @@ namespace
             // が読めた最新のフレームだけ足す（同じ読み戻しは数えない）。
             pass_timing_averager.AddFrame((*gpu_timer)->GetTimingsFrame(), (*gpu_timer)->GetPassTimings(),
                                           (*gpu_timer)->GetFrameMilliseconds());
+            // CPU 時間は、メインループ 1 回の初めから Present を呼び終えるまで（Present の待ちを含む。FR-DBG-02）。
+            const std::chrono::duration<float, std::milli> cpu_time = Clock::now() - frame_start;
+            if (const uint64_t timings_frame = (*gpu_timer)->GetTimingsFrame();
+                timings_frame != 0 && timings_frame > last_gpu_timings_frame)
+            {
+                last_gpu_timings_frame = timings_frame;
+                latest_gpu_milliseconds = static_cast<float>((*gpu_timer)->GetFrameMilliseconds());
+                has_gpu_milliseconds = true;
+            }
+            frame_stats.AddFrame({.cpu_milliseconds = cpu_time.count(), .gpu_milliseconds = latest_gpu_milliseconds});
             if (stats_sender)
             {
-                // CPU 時間は、メインループ 1 回分。GPU 時間は測っていないので負の値を渡し、Display Stats（FR-DBG-02）が
-                // FrameStats の値に替える。
-                const std::chrono::duration<float, std::milli> cpu_time = Clock::now() - frame_start;
-                stats_sender->Update(Clock::now(),
-                                     SDEngine::EditorLink::StatsSample{.fps = frames_per_second,
-                                                                       .cpu_ms = cpu_time.count(),
-                                                                       .gpu_ms = -1.0f,
-                                                                       .debug_layer_enabled = enable_debug_layer,
-                                                                       .debug_layer_error_count = static_cast<int32_t>(
-                                                                           (*device)->GetDebugErrorCount())});
+                stats_sender->Update(
+                    Clock::now(),
+                    SDEngine::EditorLink::StatsSample{
+                        .fps = frame_stats.GetFps(),
+                        .cpu_ms = frame_stats.GetCpuMilliseconds(),
+                        .gpu_ms = has_gpu_milliseconds ? frame_stats.GetGpuMilliseconds() : -1.0f,
+                        .debug_layer_enabled = enable_debug_layer,
+                        .debug_layer_error_count = static_cast<int32_t>((*device)->GetDebugErrorCount())});
             }
             ++frame;
             if (embedded && !view_surface->IsAttached())
@@ -1029,6 +1128,8 @@ namespace
             SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
         }
+        guid_textures.Clear();
+        asset_textures.Collect();
         if (scene_view)
         {
             scene_view->library.ReleaseAll(scene_view->uploader);

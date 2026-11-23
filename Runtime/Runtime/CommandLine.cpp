@@ -3,6 +3,8 @@
 #include <charconv>
 #include <format>
 
+#include "EditorLink/FaultInjector.h"
+
 namespace SDEngine
 {
     namespace
@@ -68,8 +70,8 @@ namespace SDEngine
                      argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
                      argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
-                     argument == "--gltf" || argument == "--project-dir" || argument == "--pass-timings" ||
-                     argument == "--resolution")
+                     argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
+                     argument == "--pass-timings" || argument == "--resolution")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -100,6 +102,17 @@ namespace SDEngine
                 else if (argument == "--project-dir")
                 {
                     options.project_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--fault")
+                {
+                    constexpr std::string_view CORRUPT_PREFIX = "corrupt=";
+                    if (!value->starts_with(CORRUPT_PREFIX) ||
+                        !EditorLink::FaultInjector::ParseCorrupt(value->substr(CORRUPT_PREFIX.size())))
+                    {
+                        return std::unexpected(
+                            std::format("--fault の値が corrupt=<guid>:<field> の形でない: {}", *value));
+                    }
+                    options.fault_corrupt = std::string(value->substr(CORRUPT_PREFIX.size()));
                 }
                 else if (argument == "--pass-timings")
                 {

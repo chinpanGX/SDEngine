@@ -12,6 +12,7 @@
 #include "Core/TaskScheduler.h"
 #include "Core/TerminateHandler.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "EditorLink/Sync/SyncReceiver.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
 #include "Scene/GameClock.h"
@@ -325,6 +326,60 @@ namespace SDEngine::EditorLink
         return summary;
     }
 
+    CommandSummary EditorSession::ProcessCommands(SyncReceiver& receiver, int32_t frame_index,
+                                                  const std::function<void(const Envelope&)>& other)
+    {
+        CommandSummary summary;
+        std::vector<Envelope> dump_worlds;
+        summary.received = this->ProcessReceived([&](const Envelope& envelope) {
+            try
+            {
+                if (receiver.Receive(envelope))
+                {
+                    return;
+                }
+                if (this->play_controller && envelope.kind == MessageKind::Command &&
+                    envelope.type == SetPlayState::TYPE_NAME)
+                {
+                    this->HandleSetPlayState(envelope);
+                }
+                else if (this->game_clock && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetTimeScale::TYPE_NAME)
+                {
+                    this->HandleSetTimeScale(envelope);
+                }
+                else if (envelope.kind == MessageKind::Query && envelope.type == DumpWorld::TYPE_NAME)
+                {
+                    dump_worlds.push_back(envelope);
+                }
+                else if (other)
+                {
+                    other(envelope);
+                }
+            }
+            catch (const std::bad_alloc&)
+            {
+                throw;
+            }
+            catch (...)
+            {
+                LogError(std::format("[EditorLink] {} の処理で例外が出た: {}", envelope.type,
+                                     DescribeException(std::current_exception())));
+            }
+        });
+
+        receiver.ApplyFrame(frame_index);
+        for (const Envelope& reply : receiver.TakeOutgoing())
+        {
+            static_cast<void>(this->Send(reply));
+        }
+        for (const Envelope& query : dump_worlds)
+        {
+            this->AnswerDumpWorld(receiver.GetScene(), query);
+        }
+        return summary;
+    }
+
     void EditorSession::SetPlayController(Scene::PlayController* controller)
     {
         this->play_controller = controller;
@@ -399,6 +454,11 @@ namespace SDEngine::EditorLink
     }
 
     Result<void, SendError> EditorSession::SendLogBatch(const LogBatch& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendAssetReloaded(const AssetReloaded& message)
     {
         return this->Send(MakeEnvelope(message));
     }

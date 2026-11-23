@@ -5,7 +5,7 @@ namespace SDEngine.Editor.Core.Shell;
 
 /// <summary>
 /// 最上位の 7 つ（File / Edit / Assets / GameObject / Component / Window / Help。S-01）と中の項目。
-/// Assets、GameObject、Component は、FR-PRJ、FR-HIE-03、FR-INS-04 で項目を足す。
+/// Assets、Component は、FR-PRJ、FR-INS-04 で項目を足す。GameObject は、作成メニュー（FR-HIE-03）の項目を並べる。
 /// Window には、登録したパネル（FR-EDT-11）を並べる。
 /// </summary>
 public sealed class MainMenuViewModel
@@ -18,7 +18,9 @@ public sealed class MainMenuViewModel
     public IReadOnlyList<MenuItemViewModel> Items { get; }
 
     /// <param name="panels">登録したパネル（<see cref="EditorRegistry.Panels"/>）。Window メニューに、この順で並べる。</param>
-    public static MainMenuViewModel Create(IShellCommands commands, IReadOnlyList<PanelRegistration> panels)
+    /// <param name="gameObjectItems">GameObject メニューの項目（Hierarchy の作成メニューと同じもの。<see cref="Hierarchy.CreateMenuViewModel.Items"/>）。無ければ空。</param>
+    public static MainMenuViewModel Create(
+        IShellCommands commands, IReadOnlyList<PanelRegistration> panels, IReadOnlyList<MenuItemViewModel>? gameObjectItems = null)
     {
         return new MainMenuViewModel(
         [
@@ -36,7 +38,7 @@ public sealed class MainMenuViewModel
                 new MenuItemViewModel("Rename", commands.Rename, "F2"),
             ]),
             new MenuItemViewModel("Assets"),
-            new MenuItemViewModel("GameObject"),
+            new MenuItemViewModel("GameObject", children: gameObjectItems),
             new MenuItemViewModel("Component"),
             new MenuItemViewModel("Window", children: [.. panels.Select(panel => CreatePanelItem(commands, panel))]),
             new MenuItemViewModel("Help", children:
