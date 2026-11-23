@@ -79,6 +79,6 @@
 | Render Graph Viewer | FR-DBG-04 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-04.md) RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above. | 検証済み |
 | Render Graph 情報のデバッガ連携 | FR-RG-06 | [11_RenderGraph](../仕様書/描画/11_RenderGraph.md) | [作業の計画](03_エディタの土台とVolume/FR-RG-06.md) RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above. | 検証済み |
 | GPU メモリ表示 | FR-DBG-05 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-05.md) RESULT: PASS（Debug）。パネルのスクリーンショットは未取得。 | 実装済み・未検証 |
-| Volume デバッグパネル | FR-DBG-06 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-06.md) | 未着手 |
+| Volume デバッグパネル | FR-DBG-06 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-06.md) RESULT: PASS（Debug）。Scene View の候補は口だけ（FR-SV-01 で足す）。パラメータの表は 1 行 1 値の形。 | 検証済み |
 | パスごとの GPU 時間 | FR-DBG-03 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](03_エディタの土台とVolume/FR-DBG-03.md) RESULT: PASS（Debug）。L2 pass GPU timings は PASS（比 0.994）。窓の描画はまだ Render Graph を実行しないので、窓のパネルの時間の表は空。 | 検証済み |
 | 値変更から Scene View 反映までの遅延 | NFR-10 | [41_非機能](../仕様書/品質/41_非機能.md) | [作業の計画](03_エディタの土台とVolume/NFR-10.md) | 未着手 |

@@ -31,6 +31,7 @@
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
 #include "EditorLink/DebugPanelService.h"
+#include "RenderPipeline/Debug/VolumeDebugPanel.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
@@ -57,6 +58,7 @@
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/ShaderHotReload.h"
 #include "Scene/PlayController.h"
+#include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
@@ -682,6 +684,26 @@ namespace
         SDEngine::DebugPanels debug_panels;
         // 「Memory」パネル（FR-DBG-05）の値の元。トランジェントのプールは、この組み立てにまだ無いので渡さない。
         SDEngine::RenderGraph::SetMemoryPanelSources(device->get(), nullptr);
+        // 「Volume」パネル（FR-DBG-06）の値の元。ECS から取り出した RenderScene の Camera の候補と Volume を読む。
+        // Default Profile は Render Pipeline Asset（FR-INS-09）がまだ無いので null。Camera の候補が変わったら、
+        // パネルの定義を作り直す。解除は、この宣言の寿命の終わり。
+        SDEngine::RenderPipeline::SetVolumeDebugPanelSource(
+            {.scene = &SDEngine::GetRenderExtractContext().scene,
+             .default_profile = nullptr,
+             .entity_name = [&scene](const SDEngine::Guid& guid) -> std::string {
+                 const auto entity = scene.FindEntity(guid);
+                 return entity && entity->Has<SDEngine::Scene::EntityInfo>()
+                            ? entity->Get<SDEngine::Scene::EntityInfo>().name
+                            : std::string();
+             },
+             .on_definition_changed = [&debug_panels] { debug_panels.MarkChanged(); }});
+        struct VolumeDebugPanelReset
+        {
+            ~VolumeDebugPanelReset()
+            {
+                SDEngine::RenderPipeline::SetVolumeDebugPanelSource({});
+            }
+        } volume_debug_panel_reset;
         std::optional<SDEngine::EditorLink::DebugPanelService> debug_service;
         if (editor)
         {

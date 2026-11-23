@@ -4,6 +4,7 @@
 
 #include <DirectXMath.h>
 
+#include "Core/Guid.h"
 #include "Core/Reflection/ValueTypes.h"
 
 namespace SDEngine::RenderPipeline
@@ -25,6 +26,9 @@ namespace SDEngine::RenderPipeline
     // Volume 1 つ分の入力。Scene に依存しない（RenderPipeline は Scene を参照しない。Runtime.exe が作って渡す）。
     struct VolumeInput
     {
+        // Volume のエンティティの GUID（Rendering Debugger の Volume パネルが、名前を引く。FR-DBG-06）。ブレンドは
+        // 読まない。名前の文字列を持たないのは、毎フレームの確保を避けるため（NFR-11）。
+        Guid entity;
         VolumeMode mode = VolumeMode::Global;
         VolumeShape shape = VolumeShape::Box;
         // ローカル空間の形状。Box は center と size、Sphere は center と radius（D-VOL-12）。

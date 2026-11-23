@@ -28,6 +28,7 @@ namespace SDEngine
         scene.ForEach<Scene::Volume>([&](Scene::Entity entity) {
             const Scene::Volume& volume = entity.Get<Scene::Volume>();
             RenderPipeline::VolumeInput input;
+            input.entity = entity.GetGuid();
             input.mode = volume.mode == Scene::VolumeMode::Local ? RenderPipeline::VolumeMode::Local
                                                                  : RenderPipeline::VolumeMode::Global;
             input.shape = volume.shape == Scene::VolumeShape::Sphere ? RenderPipeline::VolumeShape::Sphere

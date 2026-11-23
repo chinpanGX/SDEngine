@@ -8,6 +8,7 @@ x64/
 x86/
 ARM64/
 [Dd]ebug/
+!Runtime/**/Debug/
 [Rr]elease/
 [Dd]ebug[Pp]ublic/
 [Ll]og/

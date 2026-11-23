@@ -279,6 +279,34 @@ TEST_CASE("RenderExtractSystem takes the first enabled Camera and the lights fro
     CHECK(light.color.y == doctest::Approx(0.5f));
 }
 
+// FR-DBG-06: Volume パネルの Camera の候補。有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the MainCamera first")
+{
+    ExtractFixture fixture;
+    auto first = *fixture.scene.CreateEntity(TestGuid(1));
+    first.Add(SDEngine::Scene::Transform{.local_position = {1.0f, 0.0f, 0.0f}});
+    first.Add(SDEngine::Scene::Camera{});
+    auto main_camera = *fixture.scene.CreateEntity(TestGuid(2));
+    main_camera.Add(SDEngine::Scene::Transform{.local_position = {2.0f, 0.0f, 0.0f}});
+    main_camera.Add(SDEngine::Scene::EntityInfo{.name = "Main", .tag_string = "MainCamera"});
+    main_camera.Add(SDEngine::Scene::Camera{.volume_mask = {.bits = 6u}});
+    auto disabled = *fixture.scene.CreateEntity(TestGuid(3));
+    disabled.Add(SDEngine::Scene::Transform{});
+    disabled.Add(SDEngine::Scene::Camera{.enabled = false});
+
+    fixture.Run();
+
+    const auto& cameras = fixture.Output().cameras;
+    REQUIRE(cameras.size() == 2);
+    CHECK(cameras[0].entity == TestGuid(2));
+    CHECK(cameras[0].volume_mask == 6u);
+    CHECK(cameras[0].position.x == doctest::Approx(2.0f));
+    CHECK(cameras[1].entity == TestGuid(1));
+    // 描くカメラは、これまでどおり最初の有効なもの。
+    REQUIRE(fixture.Output().camera.has_value());
+    CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(1.0f));
+}
+
 TEST_CASE("RenderExtractSystem passes the Volume inputs to the RenderScene")
 {
     ExtractFixture fixture;
