@@ -27,6 +27,18 @@ namespace SDEngine::RenderHardwareInterface
         desc.VS = {vertex.bytes.data(), vertex.bytes.size()};
         desc.PS = {pixel.bytes.data(), pixel.bytes.size()};
         desc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
+        if (options.alpha_blend)
+        {
+            D3D12_RENDER_TARGET_BLEND_DESC& blend = desc.BlendState.RenderTarget[0];
+            blend.BlendEnable = TRUE;
+            blend.SrcBlend = D3D12_BLEND_SRC_ALPHA;
+            blend.DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+            blend.BlendOp = D3D12_BLEND_OP_ADD;
+            // 描く先のアルファは変えない。
+            blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
+            blend.DestBlendAlpha = D3D12_BLEND_ONE;
+            blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        }
         desc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
         if (options.double_sided)
         {
@@ -34,7 +46,8 @@ namespace SDEngine::RenderHardwareInterface
         }
         desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
         desc.DepthStencilState.DepthEnable = options.depth_format.has_value() ? TRUE : FALSE;
-        desc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+        desc.DepthStencilState.DepthWriteMask =
+            options.depth_write ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
         // Reverse-Z: 近いほど深度が大きい（D-CNV-02）。
         desc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
         if (options.depth_format)

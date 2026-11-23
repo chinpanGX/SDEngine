@@ -312,3 +312,38 @@ TEST_CASE("the scene digest with the referenced profile is checked at SyncEnd")
     REQUIRE(failed.size() == 1);
     CHECK(failed[0].code == SyncFailCode::DigestMismatch);
 }
+
+// NFR-10: 反映した命令の seq と、反映したフレームの番号（N0）を測定の側に知らせる。
+TEST_CASE("the applied-command observer gets the seq and the frame of each applied command")
+{
+    struct Seen
+    {
+        int32_t seq = 0;
+        int32_t frame = 0;
+        std::string type;
+    };
+
+    Fixture fixture;
+    std::vector<Seen> seen;
+    fixture.receiver.SetCommandAppliedObserver([&seen](int32_t seq, int32_t frame_index, std::string_view type) {
+        seen.push_back({seq, frame_index, std::string(type)});
+    });
+    fixture.Send(Command(
+        "CreateEntity",
+        {{"guid", ENTITY_A}, {"parent", ""}, {"index", 0}, {"components", {{"Transform", nlohmann::json::object()}}}},
+        1, 1));
+    fixture.Send(Command("SetFields",
+                         {{"guid", ENTITY_A}, {"component", "Transform"}, {"fields", {{"localPosition", {1, 2, 3}}}}},
+                         1, 2));
+    // 反映できなかった命令は知らせない。
+    fixture.Send(Command("SetFields",
+                         {{"guid", MISSING}, {"component", "Transform"}, {"fields", nlohmann::json::object()}}, 1, 3));
+    fixture.receiver.ApplyFrame(42);
+
+    REQUIRE(seen.size() == 2);
+    CHECK(seen[0].seq == 1);
+    CHECK(seen[0].type == "CreateEntity");
+    CHECK(seen[1].seq == 2);
+    CHECK(seen[1].frame == 42);
+    CHECK(seen[1].type == "SetFields");
+}

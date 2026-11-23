@@ -16,7 +16,7 @@ paths:
 
 使っている外部ライブラリの一覧と、足し方・版の上げ方。**ライブラリを足す、外す、版を変えるときは、この表を一緒に書き換える。**
 
-- 何を使うかの決定は `docs/1次情報/草案/03_decisions.md` と `docs/1次情報/決定記録.md`（D-ENV-05、D-ENG-02、D-ENG-05、D-ENG-08、D-ENG-14、D-ENG-15、D-ENG-16、D-ENG-17、D-EDT-07、Q-EDT-09、D-ENG-56、D-PH-15）。決まっていないライブラリは入れずに報告する。
+- 何を使うかの決定は `docs/1次情報/草案/03_decisions.md` と `docs/1次情報/決定記録.md`（D-ENV-05、D-ENG-02、D-ENG-05、D-ENG-08、D-ENG-14、D-ENG-15、D-ENG-16、D-ENG-17、D-EDT-07、Q-EDT-09、D-ENG-56、D-PH-15、D-GI-11、D-PH-37）。決まっていないライブラリは入れずに報告する。
 - 入れ方: DirectX 系は NuGet、それ以外の C++ は git submodule、C# は NuGet（D-ENV-05）。
 - 版は、入れるときの最新の安定版にする。
 
@@ -40,8 +40,8 @@ paths:
 | meshoptimizer | `External/meshoptimizer` | v1.3 | 2026-11-21 | メッシュの最適化。FBX の頂点をまとめる（`generateVertexRemap`。FR-PRJ-06）。ほかの機能は、使うときに足す | `Asset` が `allocator.cpp` と `indexgenerator.cpp` をビルドする。ほかの `.cpp` は未設定 |
 | ufbx | `External/ufbx` | v0.23.1 | 2026-11-23 | FBX の読み込み（D-ENG-16。FR-PRJ-06）。ライセンスは MIT とパブリックドメインの選択（`LICENSE`。2026-11-23 に確かめた）。NFR-08 の台帳には載せない（D-AST-11） | `Asset` が `ufbx.c` を C としてビルドする（警告は出さない設定） |
 | nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON（通信のメッセージ、型情報（`protocol.json`、`schema.json`）など。Scene と Profile は D-ENG-59 で YAML にしたので使わない） | ヘッダだけ（`single_include`） |
-| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | `.cpp` のビルドは未設定 |
-| ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | `.cpp` のビルドは未設定。新しいタグが無いので、コミットで固定した |
+| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | RenderPipeline で `imgui.cpp`、`imgui_draw.cpp`、`imgui_tables.cpp`、`imgui_widgets.cpp` をビルド（FR-SV-02）。描画は自前のバックエンド（`RenderPipeline/ImGui/ImGuiRenderer`）で、公式の `backends/` は使わない |
+| ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | RenderPipeline で `ImGuizmo.cpp` をビルドする（D-ENG-52。警告は出さない設定）。新しいタグが無いので、コミットで固定した |
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
 
 - 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決めて、この表を書き換える。
@@ -68,8 +68,7 @@ paths:
 |---|---|---|---|---|
 | ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
-| OpenColorIO（PyOpenColorIO） | Python のパッケージ（`Tools/OcioBake/` のスクリプトだけで使う道具。エンジンにはリンクしない） | ACES 2.0 と AgX の LUT と比較用の値を焼く。焼いた結果は Git に入れ、テストはそれを読む（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手元、版、ライセンスを、入れるときにこの表に書く |
-| AgX の OCIO 設定 | Troy Sobotka が公開している AgX の OCIO 設定のファイル（`Tools/OcioBake/` の焼く処理が読む） | AgX の LUT を焼く（FR-PP-07） | D-PH-15（作業の計画の決めたこと（FR-PP-07）） | 入手先と版を記録する。入手できなければ、FR-PP-07 の受け入れ条件のとおり式の参照実装に替える |
+| NVIDIA FLIP（LDR-FLIP） | C++ の git submodule（`External/flip`。公式のリポジトリ https://github.com/NVlabs/flip の v1.6、commit `7967578`。タグが無いのでコミットで固定する） | 画像比較の CLI の FLIP の平均（`Core/ImageCompare` の `ComputeFlipMean()`。アップスケーラの選択 FR-RND-08 で入れる） | D-GI-11、D-PH-37 | BSD-3-Clause（`LICENSE`。2026-11-23 に確かめた）。ヘッダだけ（`src/cpp/FLIP.h`）。テストの期待値 `Tests/Data/Flip/expected.json` は、固定したコミットの `src/tests/test.py` の `expected_ldr_mean` を写す（FR-RND-08 の決めたこと 8） |
 
 ## 足し方と、版の上げ方
 

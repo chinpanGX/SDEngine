@@ -48,6 +48,10 @@ namespace SDEngine::Scene
 
         [[nodiscard]] std::optional<Entity> FindEntity(const Guid& guid);
 
+        // Entity::GetPickId の番号から、生きているエンティティを引く。0、削除済み、世代が違う（同じ場所に作り直した）
+        // 番号は nullopt（ID バッファの古い画素が、別のエンティティを指さないため。U-04）。
+        [[nodiscard]] std::optional<Entity> FindEntityByPickId(uint32_t pick_id);
+
         [[nodiscard]] uint32_t GetEntityCount() const noexcept;
 
         // この Scene を区別する番号（プロセスの中で重ならない）。digest のキャッシュが、別の Scene

@@ -202,6 +202,15 @@ public sealed partial class ProjectViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 一覧の 1 行から、ドラッグで運ぶ中身を作る（FR-PRJ-02）。フォルダ、種類の無い行、GUID の表に無い行（表が無いときも）は null。
+    /// </summary>
+    public AssetDragData? CreateDragData(AssetItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return _database is null ? null : AssetDragData.FromItem(item, _database);
+    }
+
     /// <summary>名前をその場で編集している行。無いとき null。</summary>
     public AssetItemViewModel? RenamingItem { get; private set; }
 

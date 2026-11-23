@@ -22,6 +22,8 @@
 | RenderPipeline | `RenderPipeline/Passes/DepthPrepass.cpp` ほか、変形後の頂点を読むパス（足す） | — | 今のバッファを読む（入れ替えのあとの番号で引く） |
 | Scene | `Scene/SkinningPoseSystem.cpp`（足す） | — | Animator（FR-ANIM-02）がボーンを動かしたフレームでは、ボーンの `LocalToWorld` が変わるので、毎フレーム変形を求める（足すのは、これが成り立つことのテスト） |
 | シェーダ | `Runtime/Shaders/MToon.hlsl`、`Runtime/Shaders/MToonOutline.hlsl`（足す） | — | 前フレームの位置を頂点バッファの番号（bindless）で読んでモーションベクトルを出す。アウトラインは、前フレームの変形後の頂点を前フレームの法線方向に膨らませた位置を前の位置にする |
+| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`、`main.cpp`（足す） | `--fixed-delta <秒>`、`--capture-texture <リソース名>` | この要件で足す（決めたこと 3、4）。`--fixed-delta`: 毎フレームの経過時間をその秒数に固定する（Animator、Time Of Day、自動露出の近づけが同じ値を読む）。`--animation-time` と一緒に渡したときの意味は決めたこと 3。`--capture-texture`: `--capture` で書く画像を、出力の代わりに名前で選んだ RenderGraph のリソースにする（`MotionVectors` の写し方は決めたこと 3）。数でない値と、知らないリソース名は終了コード 2（D-ENG-57）。あとのデモ v1（FR-DEMO-01）、Exposure（FR-PP-03）、Motion Blur（FR-PP-05）もこの 2 つを使う |
+| テスト | `Tests/Runtime.Tests/Runtime/CommandLineTests.cpp`（無ければ作る。足す） | — | `--fixed-delta` と `--capture-texture` の読み取りと、誤った値で終了コード 2 になること |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SkinnedVertexHistoryTests.cpp` | — | 下のテストコード 1、2（doctest の GPU のテスト。D-TST-11） |
 | テスト | `Tests/Runtime.Tests/Scene/SkinningPoseSystemTests.cpp`（FR-TOON-05 で作ったものに足す） | — | 下のテストコード 3 |
 
@@ -35,7 +37,7 @@
 2. `SkinningPass` の書き先を `SkinnedVertexHistory` にし、テスト 1、2 を通す。
 3. `ToonForwardPass`、`ToonOutlinePass` とシェーダに、前フレームの位置からのモーションベクトルを足す。
 4. テスト 3 を足して通す。
-5. 画像テストを作る（2 つの続いた時刻の描き方と Motion Vectors の書き出しは決めたこと 3）。候補を作る（承認待ち）。
+5. Runtime.exe に `--fixed-delta` と `--capture-texture` を足し、`CommandLineTests` を通す（決めたこと 3、4）。足した引数の名前を 40_検証 の起動の引数の注に足すよう、進める役に報告する。画像テストを作る（2 つの続いた時刻の描き方と Motion Vectors の書き出しは決めたこと 3）。候補を作る（承認待ち）。
 6. `test_animation_pose`（FR-ANIM-02）の Scene Color の候補が変わらないこと（差が 0）を確かめる。
 7. `RunTests.bat` を回す。
 
@@ -91,4 +93,8 @@ TEST_CASE("while an Animator plays, the pose version advances every frame")
 
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-3. 自己解決（D-PH-31）: `--animation-time <秒>` を `--frames <N>` と `--fixed-delta <秒>`（FR-DEMO-01 の引数）と一緒に渡したときは、「1 フレーム目をその時刻の姿勢にし、2 フレーム目からは固定の経過時間で Animator を進める」と定める（`--frames 1` のときは今の意味と同じ）。この要件の画像は `--animation-time 0.5 --frames 2 --fixed-delta 0.0166667`。Motion Vectors の画像は、書き出す RenderGraph のリソースを名前で選ぶ汎用の引数 `--capture-texture <リソース名>`（既定は出力。`MotionVectors` を選ぶと、画素あたりの動き (x, y) を R = 0.5 + 32x、G = 0.5 + 32y、B = 0 に写して 0〜1 に切る。倍率 32 は `kMotionVectorCaptureScale` の 1 か所に置く）で書き出す。Scene Color の画像と Motion Vectors の画像は、同じシーン `test_animation_pose` の 2 つのマニフェストの項目（`test_animation_pose_next`、`test_animation_pose_motion_vectors`。`scene` と `args` を持つ）にする。2 つの引数の名前は、作るときに 40_検証 の起動の引数の注に足す。理由: デバッグ表示の有無に頼らずにどのリソースでも画像にでき、GBuffer や AO の画像を足すときも同じ引数で済む。
+3. 自己解決（D-PH-31）: `--animation-time <秒>` を `--frames <N>` と `--fixed-delta <秒>`（この要件で足す。決めたこと 4）と一緒に渡したときは、「1 フレーム目をその時刻の姿勢にし、2 フレーム目からは固定の経過時間で Animator を進める」と定める（`--frames 1` のときは今の意味と同じ）。この要件の画像は `--animation-time 0.5 --frames 2 --fixed-delta 0.0166667`。Motion Vectors の画像は、書き出す RenderGraph のリソースを名前で選ぶ汎用の引数 `--capture-texture <リソース名>`（既定は出力。`MotionVectors` を選ぶと、モーションベクトルの値 (x, y)（UV の単位。今のフレームの位置 − 前のフレームの位置。FR-RND-01）を R = 0.5 + 32x、G = 0.5 + 32y、B = 0 に写して 0〜1 に切る。倍率 32 は `kMotionVectorCaptureScale` の 1 か所に置く）で書き出す。Scene Color の画像と Motion Vectors の画像は、同じシーン `test_animation_pose` の 2 つのマニフェストの項目（`test_animation_pose_next`、`test_animation_pose_motion_vectors`。`scene` と `args` を持つ）にする。2 つの引数の名前は、作るときに 40_検証 の起動の引数の注に足す。理由: デバッグ表示の有無に頼らずにどのリソースでも画像にでき、GBuffer や AO の画像を足すときも同じ引数で済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+4. `--fixed-delta <秒>` と `--capture-texture <リソース名>` は、この要件で Runtime.exe に足す。実装計画の表で前にある要件で作る形にする（D-PH-17）。デモ v1（FR-DEMO-01）は、この要件で足した `--fixed-delta` を使い、`--day-length` と `--frame-stats` だけを足す（FR-DEMO-01 の作るファイルの表と決めたこと 1、8 は、この形になっている。`--play` は Animator コンポーネントとボーン更新（FR-ANIM-02）で作る）。Exposure（FR-PP-03）の決めたこと 9 と Motion Blur（FR-PP-05）の決めたこと 1 も、この要件の `--fixed-delta` を使う。`--fixed-delta` を `--animation-time` なしで渡したときは、毎フレームの経過時間をその値に固定するだけにする（FR-DEMO-01 の通し再生の意味）。決めたこと 3 の「FR-DEMO-01 の引数」は、互いに相手の要件で作ると読める古い書き方なので直した。`MotionVectors` の写し方の x、y は UV の単位（FR-RND-01 のモーションベクトルの形式）と書き直した（40_検証 の起動の引数の注の書き方も同じ直しが要るので、進める役に報告する）。理由: 使う要件のうち最も前のこの要件で作れば、どの要件も前に作られた引数を使うだけになり、引数の意味が 1 か所で決まる。

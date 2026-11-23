@@ -1,5 +1,5 @@
 {
-  "protocolHash": "c01401d5f5229426",
+  "protocolHash": "6f3e62d02d2fc4da",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -61,6 +61,60 @@
         },
         {
           "name": "BadSession",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "InputEventKind",
+      "values": [
+        {
+          "name": "KeyDown",
+          "value": 0
+        },
+        {
+          "name": "KeyUp",
+          "value": 1
+        },
+        {
+          "name": "MouseDown",
+          "value": 2
+        },
+        {
+          "name": "MouseUp",
+          "value": 3
+        },
+        {
+          "name": "MouseMove",
+          "value": 4
+        },
+        {
+          "name": "MouseWheel",
+          "value": 5
+        },
+        {
+          "name": "Reset",
+          "value": 6
+        },
+        {
+          "name": "Advance",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "InputMouseButton",
+      "values": [
+        {
+          "name": "Left",
+          "value": 0
+        },
+        {
+          "name": "Right",
+          "value": 1
+        },
+        {
+          "name": "Middle",
           "value": 2
         }
       ]
@@ -687,6 +741,18 @@
           "default": 0,
           "ftype": "int",
           "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "cmd",
+      "type": "FocusSelection"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
           "name": "session"
         },
         {
@@ -971,6 +1037,42 @@
     {
       "fields": [
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "alt": false,
+              "button": "Left",
+              "ctrl": false,
+              "key": 0,
+              "kind": "Reset",
+              "seconds": 0.0,
+              "shift": false,
+              "wheel": 0.0,
+              "x": 0.0,
+              "y": 0.0
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "InputEventMessage"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "events"
+        }
+      ],
+      "kind": "cmd",
+      "type": "InjectInput"
+    },
+    {
+      "fields": [
+        {
           "default": [],
           "element": {
             "default": {
@@ -1086,6 +1188,36 @@
     {
       "fields": [
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "ctrl"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "shift"
+        }
+      ],
+      "kind": "evt",
+      "type": "Picked"
+    },
+    {
+      "fields": [
+        {
           "default": false,
           "ftype": "bool",
           "meta": {},
@@ -1147,7 +1279,200 @@
         }
       ],
       "kind": "qry",
+      "type": "QueryGizmo"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "visible"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "xAxis"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "yAxis"
+        },
+        {
+          "default": [
+            0.0,
+            0.0
+          ],
+          "ftype": "vec2",
+          "meta": {},
+          "name": "zAxis"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryGizmoResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "qry",
+      "type": "QueryNodeTree"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "found"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "nodes"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "meshes"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "materials"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryNodeTreeResult"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "qry",
       "type": "QueryView"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "qry",
+      "type": "QueryViewCamera"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "position"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "ftype": "quat",
+          "meta": {},
+          "name": "rotation"
+        },
+        {
+          "default": 5.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "speed"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "pivot"
+        },
+        {
+          "default": 10.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "distance"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "yaw"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "pitch"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryViewCameraResult"
     },
     {
       "fields": [
@@ -1391,6 +1716,91 @@
       ],
       "kind": "cmd",
       "type": "SetTool"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "position"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "ftype": "quat",
+          "meta": {},
+          "name": "rotation"
+        },
+        {
+          "default": 5.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "speed"
+        },
+        {
+          "default": 10.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "distance"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetViewCamera"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 5.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "cameraSpeed"
+        },
+        {
+          "default": {
+            "move": 0.25,
+            "rotate": 15.0,
+            "scale": 0.100000001
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "snap",
+          "struct": "ViewSnap"
+        },
+        {
+          "default": {
+            "grid": true,
+            "icons": true,
+            "volume": true
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "gizmos",
+          "struct": "ViewGizmos"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetViewOptions"
     },
     {
       "fields": [
@@ -1653,6 +2063,51 @@
           "ftype": "int",
           "meta": {},
           "name": "viewId"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "pivot"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "ftype": "quat",
+          "meta": {},
+          "name": "rotation"
+        },
+        {
+          "default": 10.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "distance"
+        },
+        {
+          "default": 5.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "speed"
+        }
+      ],
+      "kind": "evt",
+      "type": "ViewCamera"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
         }
       ],
       "kind": "cmd",
@@ -1812,6 +2267,73 @@
     {
       "fields": [
         {
+          "default": "Reset",
+          "enum": "InputEventKind",
+          "ftype": "enum",
+          "meta": {},
+          "name": "kind"
+        },
+        {
+          "default": "Left",
+          "enum": "InputMouseButton",
+          "ftype": "enum",
+          "meta": {},
+          "name": "button"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "key"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "x"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "y"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "wheel"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "seconds"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "ctrl"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "shift"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "alt"
+        }
+      ],
+      "name": "InputEventMessage"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -1873,6 +2395,52 @@
         }
       ],
       "name": "RejectedCommand"
+    },
+    {
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "grid"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "icons"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "volume"
+        }
+      ],
+      "name": "ViewGizmos"
+    },
+    {
+      "fields": [
+        {
+          "default": 0.25,
+          "ftype": "float",
+          "meta": {},
+          "name": "move"
+        },
+        {
+          "default": 15.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "rotate"
+        },
+        {
+          "default": 0.100000001,
+          "ftype": "float",
+          "meta": {},
+          "name": "scale"
+        }
+      ],
+      "name": "ViewSnap"
     }
   ]
 }

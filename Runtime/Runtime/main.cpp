@@ -39,14 +39,21 @@
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
+#include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/FrameCaptureService.h"
 #include "EditorLink/PixCaptureService.h"
+#include "EditorLink/NodeTreeService.h"
+#include "EditorLink/GizmoController.h"
+#include "EditorLink/Picking.h"
 #include "EditorLink/StatsSender.h"
+#include "EditorLink/SelectionBounds.h"
+#include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewHost.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
 #include "EditorLink/Sync/SyncReceiver.h"
+#include "Runtime/LatencyMeasurement.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/MemoryPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
@@ -67,6 +74,9 @@
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
+#include "RenderPipeline/EditorPasses/IdBufferPass.h"
+#include "RenderPipeline/EditorPasses/PickReadback.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
@@ -102,8 +112,10 @@ namespace
     // 今のフレームの描画の構成（クリア → シーン。バックバッファへ描く）を、Render Graph に宣言して Compile する。
     // 描画の実行はまだ Render Graph を通していない（RenderPipeline の要件で置き換える）ので、execute は空。
     // Render Graph Viewer（FR-DBG-04）へグラフの情報を送る元にする（FR-RG-06）。
+    // with_picking のときは、クリック選択（FR-SV-04）の ID バッファの描画と読み戻しを、Editor Overlay の前に足す
+    // （ID テクスチャへの書き込み → 読み戻しの読み取り。FR-RG-01、D-RND-10）。
     void DeclareFrameStructure(SDEngine::RenderGraph::RenderGraph& graph,
-                               const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+                               const SDEngine::RenderHardwareInterface::Texture& back_buffer, bool with_picking)
     {
         namespace Rg = SDEngine::RenderGraph;
         graph.Reset();
@@ -116,6 +128,28 @@ namespace
         graph.AddPass(
             "Scene", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
             [](Rg::RenderGraphContext&) {});
+        if (with_picking)
+        {
+            const Rg::TextureHandle ids =
+                graph.ImportTexture("IdBuffer", {.width = back_buffer.GetWidth(),
+                                                 .height = back_buffer.GetHeight(),
+                                                 .format = SDEngine::RenderHardwareInterface::Format::R32Uint});
+            const Rg::TextureHandle pick_result = graph.ImportTexture(
+                "PickResult", {.width = 1, .height = 1, .format = SDEngine::RenderHardwareInterface::Format::R32Uint});
+            graph.AddPass(
+                "IdBuffer", [ids](Rg::RenderGraphBuilder& builder) { builder.Write(ids); },
+                [](Rg::RenderGraphContext&) {});
+            graph.AddPass(
+                "PickReadback",
+                [ids, pick_result](Rg::RenderGraphBuilder& builder) {
+                    builder.Read(ids);
+                    builder.Write(pick_result);
+                },
+                [](Rg::RenderGraphContext&) {});
+            graph.AddPass(
+                "EditorOverlay", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
+                [](Rg::RenderGraphContext&) {});
+        }
         graph.Compile();
     }
 
@@ -247,7 +281,144 @@ namespace
         SDEngine::ModelLibrary library;
         std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
+        // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
+        // を立てて 二度と作らない。textures、uploader より先に壊す。
+        std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> overlay;
+        bool overlay_failed = false;
+        // クリック選択（FR-SV-04）の ID バッファと読み戻し。最初の頼みで作る。作れなかったら、pick_failed を立てて
+        // 二度と作らない。textures、uploader より先に壊す（宣言の逆順）。
+        std::unique_ptr<SDEngine::RenderPipeline::IdBufferPass> id_pass;
+        std::unique_ptr<SDEngine::RenderPipeline::PickReadback> pick_readback;
+        bool pick_failed = false;
+        // 深度の読み戻し（PickAt の depth。FR-PLC-02）を頼んだときのカメラ。結果が戻るまで（1
+        // フレーム遅れてよい）持つ。
+        struct DepthPickEntry
+        {
+            uint64_t id = 0;
+            SDEngine::EditorLink::DepthPickContext context;
+        };
+        std::vector<DepthPickEntry> depth_picks;
     };
+
+    // クリック選択（FR-SV-04）の GPU の仕事。GPU が終えた読み戻しを受け取って Picking に返す（PollPicking。シーンを描く
+    // かどうかによらず毎フレーム）。頼みがあれば、ID バッファを描いて 1 画素ずつ読み戻す（RenderPicking。シーンを描いた
+    // あと、Editor Overlay より前）。ID バッファは、頼みがあるフレームだけ描く。
+    void PollPicking(SDEngine::EditorLink::Picking& picking, SceneView& view)
+    {
+        if (!view.pick_readback)
+        {
+            return;
+        }
+        while (const auto result = view.pick_readback->Poll())
+        {
+            if (!result->is_depth)
+            {
+                if (result->succeeded)
+                {
+                    picking.Complete(result->tag, result->value, result->scene_id);
+                }
+                else
+                {
+                    // 読み戻せなかった。背景（0）として扱わず、捨てる（選択を変えない）。
+                    picking.Cancel(result->tag);
+                }
+                continue;
+            }
+            const auto entry = std::ranges::find(view.depth_picks, result->tag, &SceneView::DepthPickEntry::id);
+            if (entry == view.depth_picks.end() || !result->succeeded)
+            {
+                // 深度が読めなかった、または頼みの記録が無い。捨てる。
+                if (entry != view.depth_picks.end())
+                {
+                    view.depth_picks.erase(entry);
+                }
+                picking.Cancel(result->tag);
+                continue;
+            }
+            const SDEngine::EditorLink::DepthPickContext context = entry->context;
+            view.depth_picks.erase(entry);
+            picking.CompleteDepth(result->tag, result->depth, context);
+        }
+    }
+
+    void CancelPendingPicks(SDEngine::EditorLink::Picking& picking)
+    {
+        while (const auto request = picking.TakePending())
+        {
+            picking.Cancel(request->id);
+        }
+    }
+
+    void RenderPicking(SDEngine::EditorLink::Picking& picking, SceneView& view,
+                       SDEngine::RenderHardwareInterface::Device& device,
+                       SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
+                       SDEngine::RenderHardwareInterface::FrameResources& frames,
+                       const SDEngine::RenderPipeline::RenderScene& scene, uint64_t scene_id,
+                       const SDEngine::RenderHardwareInterface::Texture& back_buffer, float pivot_distance,
+                       bool draw_icons)
+    {
+        if (!picking.HasPending())
+        {
+            return;
+        }
+        if (view.pick_failed || !view.renderer)
+        {
+            CancelPendingPicks(picking);
+            return;
+        }
+        if (!view.id_pass)
+        {
+            auto pass = SDEngine::RenderPipeline::IdBufferPass::Create(device, heap, frames);
+            if (!pass)
+            {
+                view.pick_failed = true;
+                SDEngine::LogError(
+                    std::format("クリック選択の ID バッファを作れない（選べない）: {}", DescribeHresult(pass.error())));
+                CancelPendingPicks(picking);
+                return;
+            }
+            view.id_pass = std::move(*pass);
+            view.pick_readback = std::make_unique<SDEngine::RenderPipeline::PickReadback>(device, frames);
+        }
+        if (!view.id_pass->Render(scene, view.library.GetGpuModels(), *view.renderer, back_buffer.GetWidth(),
+                                  back_buffer.GetHeight(), draw_icons))
+        {
+            CancelPendingPicks(picking);
+            return;
+        }
+        while (const auto request = picking.TakePending())
+        {
+            const bool inside = request->x >= 0 && request->y >= 0;
+            if (request->kind == SDEngine::EditorLink::PickRequestKind::Depth)
+            {
+                // 深度の読み戻し。カメラが無い（描いていない）ときは、何も写らないので、当たらなかったとして答える。
+                if (!inside || !scene.camera ||
+                    !view.pick_readback->RequestDepth(*view.id_pass->GetDepthTexture(),
+                                                      static_cast<uint32_t>(request->x),
+                                                      static_cast<uint32_t>(request->y), request->id))
+                {
+                    picking.Cancel(request->id);
+                    continue;
+                }
+                const SDEngine::RenderPipeline::Camera& camera = scene.camera->camera;
+                view.depth_picks.push_back({.id = request->id,
+                                            .context = {.eye = camera.position,
+                                                        .rotation = camera.rotation,
+                                                        .fov_y = camera.fov_y,
+                                                        .near_plane = camera.near_plane,
+                                                        .far_plane = camera.far_plane,
+                                                        .width = back_buffer.GetWidth(),
+                                                        .height = back_buffer.GetHeight(),
+                                                        .pivot_distance = pivot_distance}});
+                continue;
+            }
+            if (!inside || !view.pick_readback->Request(*view.id_pass->GetTexture(), static_cast<uint32_t>(request->x),
+                                                        static_cast<uint32_t>(request->y), request->id, scene_id))
+            {
+                picking.Cancel(request->id);
+            }
+        }
+    }
 
     // モデルの箱がちょうど入る位置から、中心を見るカメラ（Z の手前から、少し上を見下ろす）。
     SDEngine::RenderPipeline::Camera MakeCameraFor(const SDEngine::Bounds& bounds)
@@ -368,6 +539,8 @@ namespace
         SDEngine::PassTimingCapture pass_timings;
         SDEngine::TestSceneRequest request{.frame_count = frame_count};
         request.scene_file = options.scene_file;
+        request.editor_overlay = options.editor_overlay;
+        request.selection = options.overlay_selection;
         if (options.resolution)
         {
             request.width = options.resolution->width;
@@ -503,6 +676,47 @@ namespace
         service.Complete(readback.GetWidth(), readback.GetHeight());
     }
 
+    // F（FocusSelection）の対象の箱。選択（SetSelection）したエンティティの箱（FR-SV-03）。モデルが無いとき（ランタイムが
+    // プロジェクトのフォルダを知らない）は、メッシュのエンティティも 1 m の立方体で扱う。
+    std::optional<SDEngine::Bounds> FindMeshLocalBounds(SDEngine::ModelLibrary* models,
+                                                        const SDEngine::AssetRef& reference)
+    {
+        if (models == nullptr)
+        {
+            return std::nullopt;
+        }
+        const auto mesh = models->FindMesh(reference);
+        if (!mesh)
+        {
+            return std::nullopt;
+        }
+        const SDEngine::Asset::ModelData& model = models->GetModel(mesh->model);
+        if (mesh->mesh >= model.meshes.size())
+        {
+            return std::nullopt;
+        }
+        return SDEngine::EditorLink::ComputeMeshLocalBounds(model.meshes[mesh->mesh]);
+    }
+
+    SDEngine::Bounds ComputeEditorSelectionBounds(SDEngine::Scene::SceneHolder& scene_holder,
+                                                  SDEngine::ModelLibrary* models)
+    {
+        const SDEngine::EditorLink::MeshBoundsFunction mesh_bounds = [models](const SDEngine::AssetRef& reference) {
+            return FindMeshLocalBounds(models, reference);
+        };
+        return SDEngine::EditorLink::ComputeSelectionBounds(scene_holder.Get(),
+                                                            SDEngine::GetRenderExtractContext().selection, mesh_bounds);
+    }
+
+    // Scene View のカメラ（FR-SV-03）から、描画の Camera を作る。
+    SDEngine::RenderPipeline::Camera MakeSceneViewCamera(const SDEngine::EditorLink::SceneCameraController& controller)
+    {
+        SDEngine::RenderPipeline::Camera camera;
+        camera.position = controller.GetPosition();
+        camera.rotation = controller.GetRotation();
+        return camera;
+    }
+
     // エディタへ初期化の段階を知らせる。送れなくても、初期化は続ける（切断は、ループの中で扱う）。
     void ReportProgress(SDEngine::EditorLink::EditorSession* editor, std::string_view stage, int32_t percent)
     {
@@ -518,6 +732,26 @@ namespace
     {
         editor_lifetime.NoteMessage(envelope);
         SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+        // 選択（SetSelection）は、選択アウトラインの対象として、描画データの取り出しに渡す（FR-SV-02）。
+        if (envelope.kind == SDEngine::EditorLink::MessageKind::Command &&
+            envelope.type == SDEngine::EditorLink::SetSelection::TYPE_NAME)
+        {
+            const auto message = SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::SetSelection>(envelope);
+            if (!message)
+            {
+                SDEngine::LogWarning("[EditorLink] SetSelection の本文を読めない");
+                return;
+            }
+            std::vector<SDEngine::Guid>& selection = SDEngine::GetRenderExtractContext().selection;
+            selection.clear();
+            for (const std::string& id : message->ids)
+            {
+                if (const auto guid = SDEngine::Guid::Parse(id))
+                {
+                    selection.push_back(*guid);
+                }
+            }
+        }
     }
 
     // D3D12 もウィンドウも作らず、エディタとのやり取りだけを続ける（--null-render。統合テスト用）。
@@ -527,7 +761,9 @@ namespace
                           SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::SceneHolder& scene_holder,
                           SDEngine::EditorLink::SyncReceiver& sync_receiver,
                           std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
-                          SDEngine::Scene::PlayController& play_controller)
+                          SDEngine::Scene::PlayController& play_controller,
+                          const SDEngine::Asset::AssetRegistry& asset_registry,
+                          const std::optional<std::filesystem::path>& project_directory)
     {
         ReportProgress(&editor, "Null", 100);
         if (options.init_delay_ms > 0)
@@ -542,6 +778,8 @@ namespace
         // GPU を使わないので、PIX のキャプチャは使えない（FR-DBG-08）。
         static_cast<void>(
             editor.Send(SDEngine::EditorLink::MakeEnvelope(SDEngine::EditorLink::PixStatus{.available = false})));
+        // ハングの検知の心拍（FR-EDT-15）。メインループの frameIndex を載せる。
+        editor.StartHeartbeat();
         SDEngine::LogInfo("--null-render: GPU を使わずに待つ");
 
         using Clock = std::chrono::steady_clock;
@@ -552,14 +790,25 @@ namespace
         SDEngine::EditorLink::DebugPanelService debug_service(
             debug_panels,
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
+        // Scene View のカメラ（FR-SV-03）。GPU もウィンドウも要らないので、ここでも同じように動く（統合テスト）。
+        // F の対象の箱を求めるため、メッシュの境界は、GPU に載せない ModelLibrary から引く。
+        std::optional<SDEngine::ModelLibrary> models;
+        models.emplace(asset_registry, project_directory.value_or(std::filesystem::path()));
+        SDEngine::EditorLink::ViewCameraService camera_service(
+            {.test_mode = options.test_mode},
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); },
+            [&] { return ComputeEditorSelectionBounds(scene_holder, models ? &*models : nullptr); });
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
+        Clock::time_point previous_frame = Clock::now();
         while (options.frame_count == 0 || frame < options.frame_count)
         {
+            editor.SetHeartbeatFrameIndex(static_cast<int32_t>(frame));
             editor.ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
                                    [&](const SDEngine::EditorLink::Envelope& envelope) {
                                        NoteEditorMessage(envelope, editor_lifetime);
                                        debug_service.HandleMessage(envelope);
+                                       camera_service.HandleMessage(envelope);
                                    });
             if (fault_injector)
             {
@@ -577,6 +826,9 @@ namespace
             // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
             editor.PumpLogs(Clock::now());
             debug_service.Update(Clock::now());
+            const Clock::time_point now = Clock::now();
+            camera_service.Update(std::chrono::duration<float>(now - previous_frame).count(), now);
+            previous_frame = now;
             scheduler.BeginFrame();
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
@@ -704,7 +956,7 @@ namespace
             if (options.null_render)
             {
                 return RunNullRender(options, *editor, editor_lifetime, system_runner, scene_holder, sync_receiver,
-                                     fault_injector, play_controller);
+                                     fault_injector, play_controller, asset_registry, project_directory);
             }
             ReportProgress(editor.get(), "Window", 10);
         }
@@ -754,6 +1006,64 @@ namespace
             return 1;
         }
         // device と swap_chain より後ろに置く（Detach が GPU の完了を待つため）。view_host は surface より先に壊す。
+        // Scene View のカメラ（FR-SV-03）。子ウィンドウのスレッドが入力を積むので、view_surface と view_host
+        // より先に宣言する （後に壊れる）。F の対象の箱は、シーンの道具（scene_view）ができてから置く。
+        std::function<SDEngine::Bounds()> selection_bounds_source;
+        // クリック選択（FR-SV-04）。左クリックと PickAt を、ID バッファの読み戻しの頼みにして、結果を Picked と
+        // PickAtResult で送る。番号から GUID は Scene が引く。camera_service が入力を渡すので、それより先に宣言する。
+        std::optional<SDEngine::EditorLink::Picking> picking;
+        if (editor)
+        {
+            picking.emplace(
+                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                    static_cast<void>(editor->Send(envelope));
+                },
+                [&scene_holder](uint64_t scene_id, uint32_t entity_index) -> std::optional<SDEngine::Guid> {
+                    // 読み戻しのあいだにシーンが入れ替わったら、番号は別のシーンのものなので引かない。
+                    if (scene_holder.Get().GetId() != scene_id)
+                    {
+                        return std::nullopt;
+                    }
+                    const auto entity = scene_holder.Get().FindEntityByPickId(entity_index);
+                    return entity ? std::optional<SDEngine::Guid>(entity->GetGuid()) : std::nullopt;
+                });
+        }
+        // モデルのノード構成の問い合わせ QueryNodeTree（FR-PLC-02）。GUID の表でパスにして、その場で読んで答える。
+        std::optional<SDEngine::EditorLink::NodeTreeService> node_tree_service;
+        if (editor && project_directory)
+        {
+            node_tree_service.emplace(
+                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                    static_cast<void>(editor->Send(envelope));
+                },
+                asset_registry, *project_directory);
+        }
+        // ギズモ（FR-SV-05）。Center の箱に使うモデルの道具は、scene_view ができてから置く。
+        SDEngine::ModelLibrary* gizmo_models = nullptr;
+        std::optional<SDEngine::EditorLink::GizmoController> gizmo;
+        if (editor)
+        {
+            gizmo.emplace(
+                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                    static_cast<void>(editor->Send(envelope));
+                },
+                [&scene_holder]() -> SDEngine::Scene::Scene& { return scene_holder.Get(); },
+                [&gizmo_models](const SDEngine::AssetRef& reference) {
+                    return FindMeshLocalBounds(gizmo_models, reference);
+                });
+        }
+        std::optional<SDEngine::EditorLink::ViewCameraService> camera_service;
+        if (editor)
+        {
+            camera_service.emplace(
+                SDEngine::EditorLink::ViewCameraServiceOptions{.test_mode = options.test_mode},
+                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                    static_cast<void>(editor->Send(envelope));
+                },
+                [&selection_bounds_source] {
+                    return selection_bounds_source ? selection_bounds_source() : SDEngine::Bounds{};
+                });
+        }
         std::optional<SDEngine::EditorLink::ChildWindowSurface> view_surface;
         std::optional<SDEngine::EditorLink::ViewHost> view_host;
         if (embedded)
@@ -762,11 +1072,27 @@ namespace
             view_host.emplace(*view_surface, [&editor](const SDEngine::EditorLink::Envelope& envelope) {
                 static_cast<void>(editor->Send(envelope));
             });
+            view_host->SetInputQueue(&camera_service->GetInputQueue());
         }
         // 子ウィンドウにつながっていれば、そのスワップチェーン。そうでなければ最上位の窓のもの。
         const auto active_swap_chain = [&]() -> SDEngine::RenderHardwareInterface::SwapChain& {
             return view_surface ? view_surface->GetActiveSwapChain() : **swap_chain;
         };
+        if (editor)
+        {
+            // 入力は、ギズモが先に見る。ギズモの上で押した左ボタンは、クリック選択（FR-SV-04）に渡さない（FR-SV-05）。
+            camera_service->SetInputObserver([&](const SDEngine::InputEvent& event) {
+                const auto& back_buffer = active_swap_chain().GetCurrentBackBuffer();
+                const SDEngine::RenderPipeline::Camera camera = MakeSceneViewCamera(camera_service->GetCamera());
+                const bool consumed =
+                    gizmo->ConsumesForPicking(event, camera, back_buffer.GetWidth(), back_buffer.GetHeight());
+                gizmo->HandleInput(event);
+                if (!consumed)
+                {
+                    picking->HandleInput(event);
+                }
+            });
+        }
         auto frames = SDEngine::RenderHardwareInterface::FrameResources::Create(**device);
         if (!frames)
         {
@@ -873,6 +1199,8 @@ namespace
                                     static_cast<void>(editor->Send(envelope));
                                 });
             pix_service->SendStatus();
+            // ハングの検知の心拍（FR-EDT-15）。メインループの frameIndex を載せる。
+            editor->StartHeartbeat();
         }
 
         // Stats は 10 Hz まで送る（FR-EDT-03）。接続が閉じていて送れないときは、何もしない（切断の扱いは FR-EDT-13
@@ -922,6 +1250,26 @@ namespace
             });
         }
         std::unique_ptr<SDEngine::RenderHardwareInterface::ReadbackBuffer> capture_readback;
+        // 値の変更（SetFields）から Scene View
+        // の絵に出るまでの遅れの測定（NFR-10。--measure-latency）。測る間だけ作る。
+        std::optional<SDEngine::LatencyMeasurement> latency;
+        if (options.measure_latency_path)
+        {
+            latency.emplace(*options.measure_latency_path, (*frames)->GetFrameCount());
+            sync_receiver.SetCommandAppliedObserver(
+                [&latency](int32_t seq, int32_t applied_frame, std::string_view type) {
+                    latency->OnCommandApplied(seq, applied_frame, type);
+                });
+        }
+        struct LatencyObserverReset
+        {
+            SDEngine::EditorLink::SyncReceiver& receiver;
+
+            ~LatencyObserverReset()
+            {
+                this->receiver.SetCommandAppliedObserver({});
+            }
+        } latency_observer_reset{sync_receiver};
         // Render Graph Viewer（FR-DBG-04）へのグラフの情報の送信（FR-RG-06）。構成が変わったときだけ送る。
         SDEngine::RenderGraph::RenderGraph frame_graph;
         std::optional<SDEngine::EditorLink::RenderGraphSnapshotSender> render_graph_sender;
@@ -1023,12 +1371,17 @@ namespace
             // 描画の道具（シェーダ、深度）は、描くものが取り出された最初のフレームで作る（何も描かない起動を重くしない）。
             scene_view.emplace(**device, **heap, **frames, asset_registry, *project_directory);
             SDEngine::GetRenderExtractContext().models = &scene_view->library;
+            gizmo_models = &scene_view->library;
             // 環境光の設定が ECS に入るまでの仮の値（簡易ライティング。FR-RND-01 まで）。
             SDEngine::GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
         }
+        selection_bounds_source = [&] {
+            return ComputeEditorSelectionBounds(scene_holder, scene_view ? &scene_view->library : nullptr);
+        };
 
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
+        Clock::time_point previous_frame = Clock::now();
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
         std::optional<int32_t> exit_request;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
@@ -1036,21 +1389,40 @@ namespace
             const Clock::time_point frame_start = Clock::now();
             if (editor)
             {
+                editor->SetHeartbeatFrameIndex(static_cast<int32_t>(frame));
                 // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
                 // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
                 // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
-                editor->ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
-                                        [&](const SDEngine::EditorLink::Envelope& envelope) {
-                                            NoteEditorMessage(envelope, editor_lifetime);
-                                            debug_service->HandleMessage(envelope);
-                                            render_graph_sender->HandleMessage(envelope);
-                                            frame_capture->HandleMessage(envelope);
-                                            pix_service->HandleMessage(envelope);
-                                            if (view_host)
-                                            {
-                                                view_host->HandleMessage(envelope);
-                                            }
-                                        });
+                editor->ProcessCommands(
+                    sync_receiver, static_cast<int32_t>(frame), [&](const SDEngine::EditorLink::Envelope& envelope) {
+                        NoteEditorMessage(envelope, editor_lifetime);
+                        debug_service->HandleMessage(envelope);
+                        render_graph_sender->HandleMessage(envelope);
+                        frame_capture->HandleMessage(envelope);
+                        pix_service->HandleMessage(envelope);
+                        if (view_host)
+                        {
+                            view_host->HandleMessage(envelope);
+                        }
+                        if (camera_service)
+                        {
+                            camera_service->HandleMessage(envelope);
+                        }
+                        if (picking)
+                        {
+                            picking->HandleMessage(envelope);
+                        }
+                        if (node_tree_service)
+                        {
+                            node_tree_service->HandleMessage(envelope);
+                        }
+                        if (gizmo)
+                        {
+                            const auto& gizmo_back_buffer = active_swap_chain().GetCurrentBackBuffer();
+                            gizmo->HandleMessage(envelope, MakeSceneViewCamera(camera_service->GetCamera()),
+                                                 gizmo_back_buffer.GetWidth(), gizmo_back_buffer.GetHeight());
+                        }
+                    });
                 if (fault_injector)
                 {
                     fault_injector->Apply(scene_holder.Get());
@@ -1073,7 +1445,9 @@ namespace
                 // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
                 editor->PumpLogs(frame_start);
                 debug_service->Update(frame_start);
-                DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer());
+                // 入力とカメラの操作を進める（ViewCamera は 10 Hz まで）。メッセージを処理したあと、描くより前。
+                camera_service->Update(std::chrono::duration<float>(frame_start - previous_frame).count(), frame_start);
+                DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer(), picking.has_value());
                 render_graph_sender->Update(frame_graph);
             }
             // 段階の続きの再開と、システムの実行は SystemRunner
@@ -1082,6 +1456,13 @@ namespace
             (*hot_reload)->Update();
             // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
+            previous_frame = frame_start;
+            // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
+            if (camera_service && !gltf_view)
+            {
+                SDEngine::GetRenderExtractContext().scene.camera =
+                    SDEngine::RenderPipeline::RenderCamera{.camera = MakeSceneViewCamera(camera_service->GetCamera())};
+            }
 
             SDEngine::RenderHardwareInterface::SwapChain& output = active_swap_chain();
             SDEngine::RenderHardwareInterface::Texture& back_buffer = output.GetCurrentBackBuffer();
@@ -1101,6 +1482,10 @@ namespace
                     return 1;
                 }
                 asset_textures.Collect();
+                if (picking && scene_view)
+                {
+                    PollPicking(*picking, *scene_view);
+                }
                 if (texture_reloader)
                 {
                     for (const SDEngine::Asset::ReloadedTexture& texture : texture_reloader->Update())
@@ -1143,8 +1528,10 @@ namespace
                     gltf_view->renderer->Render(*gltf_view->gpu_model, gltf_view->camera, gltf_view->lighting,
                                                 back_buffer, *gltf_view->depth);
                 }
-                else if (scene_view && !SDEngine::GetRenderExtractContext().scene.meshes.empty() &&
-                         SDEngine::GetRenderExtractContext().scene.camera)
+                // エディタのビューは、メッシュが 0 件でも描く（グリッド、アイコン、クリック選択の ID バッファのため。
+                // ライトだけのシーンでも、アイコンを選べ、背景のクリックで選択を解除できる。FR-SV-04）。
+                else if (scene_view && SDEngine::GetRenderExtractContext().scene.camera &&
+                         (!SDEngine::GetRenderExtractContext().scene.meshes.empty() || editor != nullptr))
                 {
                     if (!scene_view->renderer)
                     {
@@ -1180,6 +1567,56 @@ namespace
                     }
                     scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
                                                  scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
+                    // Gizmos メニューの値（FR-SV-06）。エディタにつないでいないときは、すべてオン。
+                    const SDEngine::EditorLink::ViewOptions view_options =
+                        camera_service ? camera_service->GetViewOptions() : SDEngine::EditorLink::ViewOptions{};
+                    // クリック選択の ID バッファ（FR-SV-04）。Editor Overlay より前。頼みがあるフレームだけ描く。
+                    if (picking)
+                    {
+                        RenderPicking(*picking, *scene_view, **device, **heap, **frames,
+                                      SDEngine::GetRenderExtractContext().scene, scene_holder.Get().GetId(),
+                                      back_buffer, camera_service ? camera_service->GetCamera().GetDistance() : 10.0f,
+                                      view_options.show_icons);
+                    }
+                    // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
+                    // CaptureFrame の editorOverlay が false のフレームは、足さずに書く（D-EDT-16。FR-EDT-15
+                    // の再起動の前後の画像は、 フレームごとに変わる Stats を含めずに比べる）。
+                    const bool capture_without_overlay =
+                        frame_capture && frame_capture->HasPending() && !frame_capture->GetPending().editor_overlay;
+                    if (editor != nullptr && !scene_view->overlay_failed && !capture_without_overlay)
+                    {
+                        if (!scene_view->overlay)
+                        {
+                            auto overlay = SDEngine::RenderPipeline::EditorOverlay::Create(
+                                **device, **heap, **frames, scene_view->textures, back_buffer.GetFormat());
+                            if (overlay)
+                            {
+                                scene_view->overlay = std::move(*overlay);
+                            }
+                            else
+                            {
+                                scene_view->overlay_failed = true;
+                                SDEngine::LogError(std::format("エディタ用の表示を作れない（出さない）: {}",
+                                                               DescribeHresult(overlay.error())));
+                            }
+                        }
+                        if (scene_view->overlay)
+                        {
+                            // Gizmos メニューの Grid、Icons、Volume（FR-SV-06、FR-SV-07）。オフなら描かない。
+                            const SDEngine::RenderPipeline::EditorOverlayOptions overlay_options{
+                                .draw_grid = view_options.show_grid,
+                                .draw_icons = view_options.show_icons,
+                                .draw_volumes = view_options.show_volume,
+                                .stats = &frame_stats,
+                                .imgui_client = gizmo ? &*gizmo : nullptr};
+                            const SDEngine::RenderPipeline::RenderScene& render_scene =
+                                SDEngine::GetRenderExtractContext().scene;
+                            scene_view->overlay->RenderOverlay(render_scene, scene_view->library.GetGpuModels(),
+                                                               *scene_view->renderer, back_buffer, *scene_view->depth,
+                                                               overlay_options);
+                            scene_view->overlay->RenderImGui(render_scene, back_buffer, overlay_options);
+                        }
+                    }
                 }
                 else
                 {
@@ -1190,7 +1627,8 @@ namespace
                     commands.Draw(3);
                 }
                 // CaptureFrame
-                // の依頼があれば、描き終えた絵を読み戻しのバッファに写す（エディタ用の表示は、まだ描かない）。
+                // の依頼があれば、描き終えた絵を読み戻しのバッファに写す（editorOverlay が false
+                // なら、エディタ用の表示は描いていない）。
                 if (frame_capture && frame_capture->HasPending())
                 {
                     if (!capture_readback || capture_readback->GetWidth() != back_buffer.GetWidth() ||
@@ -1212,6 +1650,16 @@ namespace
                     {
                         frame_capture->Fail("読み戻しのバッファを作れない");
                     }
+                }
+                // 遅れの測定: 描き終えた絵の中央の画素を読み戻しに写す（GPU の完了は待たない）。
+                if (latency)
+                {
+                    latency->RecordCopy(**device, **frames, commands, back_buffer, static_cast<int32_t>(frame));
+                }
+                // 描くシーンが無くて、ID バッファを描けなかった頼みは、何も選べないものとして返す（応答を待たせない）。
+                if (picking && picking->HasPending())
+                {
+                    CancelPendingPicks(*picking);
                 }
                 commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
                 (*gpu_timer)->EndFrame(commands);
@@ -1245,6 +1693,10 @@ namespace
             {
                 SDEngine::LogError(std::format("フレーム {} を描けない: {}", frame, DescribeHresult(recorded.error())));
                 return 1;
+            }
+            if (latency)
+            {
+                latency->Poll(**frames);
             }
             if (capture_in_flight)
             {
@@ -1288,6 +1740,12 @@ namespace
         {
             SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
+        }
+        if (latency)
+        {
+            // 100 組そろう前に終わったときも、あるぶんを残す。
+            latency->Poll(**frames);
+            latency->WriteOutput();
         }
         guid_textures.Clear();
         asset_textures.Collect();

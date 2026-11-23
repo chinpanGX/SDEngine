@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Schema;
 
@@ -29,7 +30,9 @@ public static class VolumeProfileDigest
                 var parameter = component.Parameters.GetValueOrDefault(field.Name)
                     ?? VolumeProfileDocument.DefaultParameter(schema, field);
                 bytes.AppendU8(parameter.OverrideState ? (byte)1 : (byte)0);
-                if (!bytes.AppendField(schema, field, parameter.Value))
+                // 前の形のパスの文字列は、GUID に直せず残ったもの。Runtime は registry なしで読むと無参照（null）にするので、同じく null として数える。
+                var value = field.FieldType == "ref" && parameter.Value is JsonValue { } text && text.TryGetValue<string>(out _) ? null : parameter.Value;
+                if (!bytes.AppendField(schema, field, value))
                 {
                     bytes.AppendU8(0xFF);
                 }

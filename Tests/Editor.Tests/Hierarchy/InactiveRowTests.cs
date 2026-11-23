@@ -83,7 +83,25 @@ public sealed class InactiveRowTests
         Assert.False(hierarchy.FindRow(ids["A1"])!.IsActive);
         var (other, otherIds) = TestScenes.Tree("Root(A(A1))");
         document.ReplaceAll(other.Entities().ToList());
-        Assert.True(hierarchy.FindRow(otherIds["A1"]) is null || hierarchy.FindRow(otherIds["A1"])!.IsActive);
+        var replacedChild = hierarchy.FindRow(otherIds["A1"]);
+        Assert.NotNull(replacedChild);
+        Assert.True(replacedChild!.IsActive);
         Assert.All(hierarchy.VisibleRows.Where(row => !row.IsSceneRow), row => Assert.True(row.IsActive));
+    }
+
+    [Fact]
+    public void ChangingNameAndActiveInOneCommandUpdatesBoth()
+    {
+        var (document, ids) = TestScenes.Tree("Root(A)");
+        var hierarchy = new HierarchyViewModel(document, new SelectionService());
+        var row = hierarchy.FindRow(ids["A"])!;
+        hierarchy.SearchText = "Zed";
+        Assert.DoesNotContain(hierarchy.VisibleRows, r => r.Id == ids["A"]);
+        new UndoStack().Execute(SetFieldsCommand.Create(document, ids["A"], "EntityInfo",
+            ("isActive", System.Text.Json.Nodes.JsonValue.Create(false)),
+            ("name", System.Text.Json.Nodes.JsonValue.Create("Zed"))));
+        Assert.False(row.IsActive);
+        Assert.Equal("Zed", row.Name);
+        Assert.Contains(hierarchy.VisibleRows, r => r.Id == ids["A"]);
     }
 }

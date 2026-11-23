@@ -6,7 +6,7 @@
 | 仕様書 | [11_RenderGraph](../../仕様書/描画/11_RenderGraph.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[11_RenderGraph](../../仕様書/描画/11_RenderGraph.md) §2）、D-RG-07、D-ENG-09、D-TST-09、D-ENG-57、U-03、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 14、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[cpp-runtime](../../rules/cpp-runtime.md)、[coding-style](../../rules/coding-style.md) から作った。キューの型は「Render Graph 情報のデバッガ連携」（FR-RG-06）で `Graphics` だけの形で作った `RenderGraph/QueueType.h` の `QueueType` に `Compute` を足す。時間の計測は「パスごとの PIX マーカーとタイムスタンプ」（FR-RG-05）の `GpuTimer`、`TimestampQuery` を広げる。2 つの版の比較と GPU フレーム時間の比は、「Enhanced Barriers への切替」（FR-RG-07）で作った `--compare-variants`、`--measure-frame-time`、`Tools/Test-FrameTimeRatio.ps1`、`tolerances.json` の `variant_frame_time_ratio` をそのまま使う。
+仕様書の要件と受け入れ条件（[11_RenderGraph](../../仕様書/描画/11_RenderGraph.md) §2）、D-RG-07、D-ENG-09、D-TST-09、D-ENG-57、U-03、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 14、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[cpp-runtime](../../rules/cpp-runtime.md)、[coding-style](../../rules/coding-style.md) から作った。キューの型は「Render Graph 情報のデバッガ連携」（FR-RG-06）で `Graphics` だけの形で作った `RenderGraph/QueueType.h` の `QueueType` に `Compute` を足す。時間の計測は「パスごとの PIX マーカーとタイムスタンプ」（FR-RG-05）の `GpuTimer`、`TimestampQuery` を広げる。2 つの版の比較と GPU フレーム時間の比は、「Enhanced Barriers への切替」（FR-RG-07）で作った `--compare-variants`、`--pass-timings`（FR-DBG-03 で作ったもの）、`Tools/Test-FrameTimeRatio.ps1`、`tolerances.json` の `variant_frame_time_ratio` をそのまま使う。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -34,12 +34,12 @@
 | RenderGraph | `RenderGraph/RenderGraphSnapshot.cpp`（FR-RG-06 で作ったもの。足す） | — | `PassInfo::queue` に `RenderPass::queue` を写す（`SetAsyncComputeEnabled(false)` のときは `Graphics`） |
 | RenderPipeline | `RenderPipeline/ScreenSpace/GtaoPass.cpp`（「GTAO と SSR」FR-RND-07 で作ったもの。変える） | — | `AddGtaoPass` のパスを `SetQueue(QueueType::Compute)` で登録する。深度のピラミッドと Upsample はグラフィックスに残す |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/*.cpp`（「SCGI のキャッシュ本体」FR-GI-03 で作ったもの。変える） | — | Allocate、Schedule、Trace、Evict の 4 つを `Compute` で登録する（決めたことの 2）。Resolve 以降（FR-GI-04）はグラフィックスに残す。中身は「GI の Async Compute 実行」（FR-GI-07）で詰める |
-| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`main.cpp` | — | `--async-compute <on\|off>`（既定 `on`）と `--dump-render-graph <出力>`（最後のフレームのスナップショットを `ToJson` で書く）を足す。`--compare-variants async-compute=off,on`（FR-RG-07）で使える設定として `async-compute` を登録する。`--measure-frame-time` の JSON に、Async 版の `queueOverlapUs` と `clockCalibration`（`"ok"` / `"unavailable"`）を足す。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す |
+| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`main.cpp` | — | `--async-compute <on\|off>`（既定 `on`）と `--dump-render-graph <出力>`（最後のフレームのスナップショットを `ToJson` で書く）を足す。`--compare-variants async-compute=off,on`（FR-RG-07）で使える設定として `async-compute` を登録する。`--compare-variants` のときの `--pass-timings` の JSON に、Async 版の `queueOverlapUs` と `clockCalibration`（`"ok"` / `"unavailable"`）を足す。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す |
 | ツール | `Tools/Test-RenderGraphQueues.ps1` | — | `--dump-render-graph` の JSON を読み、名前で指定したパスの `queue` が `Compute` かを出す（(b)） |
 | ツール | `Tools/Test-FrameTimeRatio.ps1`（FR-RG-07 で作ったもの。足す） | `-RequireOverlap` | `queueOverlapUs > 0` を確かめる。`clockCalibration` が `unavailable` なら、この条件を外して「SKIP: 時計の突き合わせができない」と出す |
 | テスト | `Tests/Runtime.Tests/RenderGraph/AsyncComputePlanTests.cpp` | — | キューの割り当て、待ち合わせの組、全部グラフィックスの版、スナップショットのキュー（CPU。デバイス無し） |
 | テスト | `Tests/Runtime.Tests/RenderGraph/QueueOverlapTests.cpp` | — | 時計の突き合わせと区間の重なりの計算（CPU。与えた値） |
-| テスト | `Tests/RunTests.bat`（変える） | — | L2 に 3 行: `L2 async-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants async-compute=off,on --debug-layer --gpu-validation`）、`L2 async-queues`（`--dump-render-graph` と `Test-RenderGraphQueues.ps1`）、`L2 async-frame-time`（`--measure-frame-time Build/perf/async.json` と `Test-FrameTimeRatio.ps1 -RequireOverlap`）。GI の Async Compute 実行（FR-GI-07）も同じ 3 行で判定する |
+| テスト | `Tests/RunTests.bat`（変える） | — | L2 に 3 行: `L2 async-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants async-compute=off,on --debug-layer --gpu-validation`）、`L2 async-queues`（`--dump-render-graph` と `Test-RenderGraphQueues.ps1`）、`L2 async-frame-time`（`--frames 720 --pass-timings Build/perf/async.json` と `Test-FrameTimeRatio.ps1 -RequireOverlap`）。GI の Async Compute 実行（FR-GI-07）も同じ 3 行で判定する |
 
 - Sponza が無いときは、3 行とも終了コード 5 で理由を付けた SKIP（D-TST-09）。
 - Render Graph がバッファのハンドル（SCGI のキャッシュ。FR-GI-03 で足すもの）を持つときは、テクスチャと同じ規則で待ち合わせと状態を決める。
@@ -128,7 +128,7 @@ TEST_CASE("passes on the same queue never count as overlap")
 ### 先に要るもの
 
 - Render Graph のパス登録（FR-RG-01）〜Render Graph 情報のデバッガ連携（FR-RG-06）
-- Enhanced Barriers への切替（FR-RG-07。表の並びで先。`--compare-variants`、`--measure-frame-time`、`variant_frame_time_ratio`）
+- Enhanced Barriers への切替（FR-RG-07。表の並びで先。`--compare-variants`、`--pass-timings`、`variant_frame_time_ratio`）
 - GTAO と SSR（FR-RND-07）、SCGI のキャッシュ本体（FR-GI-03）、SCGI の Resolve とライティング合成（FR-GI-04）
 
 ### 実装で確かめること
@@ -148,3 +148,7 @@ TEST_CASE("passes on the same queue never count as overlap")
 4. 自己解決（D-PH-31）: キューをまたぐリソースの状態の遷移は、すべてグラフィックスのキューの側で行い、コンピュートのキューのパスは `UnorderedAccess`、`NonPixelShaderResource`、`Common` だけを使う（`ResourceState` に `NonPixelShaderResource` を後ろに足す）。理由: コンピュートのキューで出せない遷移を計画の段階で作らずに済み、対象のパスを足しても規則が変わらない。
 5. 自己解決（D-PH-31）: 区間の重なりは、2 つのキューの `GetClockCalibration` で CPU の時刻の軸にそろえた区間で測り、どちらかの `GetClockCalibration` が失敗したら JSON に `clockCalibration: "unavailable"` を書いて、その条件を SKIP（理由付き）にする。理由: [実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 14 の暫定の方法のままで、できないときの扱いが結果の行に残る。
 6. 自己解決（D-PH-31）: (b) は、実際のフレームの Render Graph の出力で判定するため、`--dump-render-graph <出力>` で最後のフレームのスナップショット（FR-RG-06 の JSON と同じ形）を書き出す。理由: エディタをつながずに Render Graph の出力を確かめられ、ほかの要件もパスの構成を同じ方法で確かめられる。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+7. GPU フレーム時間は、新しい引数を作らず、「パスごとの GPU 時間」（FR-DBG-03）で作った `--pass-timings <出力>` で測る（NFR-07 の決めたこと 5）。`--compare-variants` と一緒に渡すと、設定ごとの `frame_ms`（最初の 120 フレームを捨てた残りの平均。§3.5 の測り方では `--frames 720`）と比を同じ JSON に書く。理由: GPU フレーム時間を測る引数を 1 つにそろえる（FR-RG-07 の決めたこと 6）。

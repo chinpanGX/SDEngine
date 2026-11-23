@@ -102,6 +102,7 @@ namespace SDEngine::EditorLink
 
     void SyncReceiver::ApplyFrame(int32_t frame_index)
     {
+        this->current_frame = frame_index;
         if (this->staged_scene)
         {
             this->CompleteSwap();
@@ -141,6 +142,11 @@ namespace SDEngine::EditorLink
             this->rejected.clear();
             this->ack_pending = false;
         }
+    }
+
+    void SyncReceiver::SetCommandAppliedObserver(CommandAppliedObserver observer)
+    {
+        this->applied_observer = std::move(observer);
     }
 
     std::vector<Envelope> SyncReceiver::TakeOutgoing()
@@ -272,6 +278,10 @@ namespace SDEngine::EditorLink
         if (!result)
         {
             this->rejected.push_back({.seq = this->last_seq, .code = ToRejectCode(result.error())});
+        }
+        else if (this->applied_observer)
+        {
+            this->applied_observer(this->last_seq, this->current_frame, envelope.type);
         }
     }
 

@@ -40,6 +40,17 @@ internal sealed class SceneViewElements
         return host?.Properties.ItemStatus.ValueOrDefault ?? string.Empty;
     }
 
+    /// <summary>
+    /// ItemStatus のヨーとピッチ（度。<c>attach=1;detach=0;yaw=12.5;pitch=-3.0</c>。FR-SV-03）。ランタイムからカメラが届く前は null。
+    /// </summary>
+    public (float Yaw, float Pitch)? CameraAngles()
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(Status(), @"yaw=(-?\d+\.\d+);pitch=(-?\d+\.\d+)");
+        return match.Success
+            ? (float.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), float.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture))
+            : null;
+    }
+
     /// <summary>ItemStatus が <paramref name="expected"/> になるまで待つ。</summary>
     public void WaitForStatus(string expected, TimeSpan? timeout = null)
     {

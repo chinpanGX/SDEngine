@@ -53,7 +53,7 @@ TEST_CASE("PIX capture writes a non-empty .wpix within 10 seconds")
         return;
     }
     const auto start = std::chrono::steady_clock::now();
-    const ChildProcessResult result = RunRuntime({"--pix", "--scene", "test_triangle", "--frames", "2", "--pix-capture-first-frame"});
+    const ChildProcessResult result = RunRuntime({"--pix", "--scene", "test_triangle", "--frames", "2", "--pix-capture"});
     REQUIRE(result.exit_code == 0);
     const auto capture = FindNewestFile(CapturesDirectory(), ".wpix");
     REQUIRE(capture.has_value());
@@ -87,7 +87,7 @@ public void Capture_button_is_disabled_when_pix_is_unavailable()
 }
 ```
 
-- `--pix-capture-first-frame` は仮の名前。作るときに名前を決め、40_検証 の起動の引数の注に足す（「名前を書いていない引数は、作るときに名前を決めてこの注に足す」）。
+- 引数の名前は `--pix-capture` にした。1 フレーム目は Debug Layer のメッセージ（ID 1422）が出るため、2 フレーム目をキャプチャする（D-EDT-32。impl/06 edb5543）。40_検証 の起動の引数の注に足す。
 - 10 秒は、ランタイムを起動してから `.wpix` ができるまでを測る（子プロセスの起動を含む。ボタンを押してからの時間より長く測るので、条件より厳しい）。
 
 ### 動作検証（受け入れ条件ごと）

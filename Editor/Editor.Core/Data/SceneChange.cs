@@ -25,10 +25,17 @@ public sealed record DocumentReplaced : SceneChange;
 
 public sealed class SceneChangedEventArgs : EventArgs
 {
-    public SceneChangedEventArgs(IReadOnlyList<SceneChange> changes)
+    public SceneChangedEventArgs(IReadOnlyList<SceneChange> changes, bool fromRuntime = false)
     {
         Changes = changes;
+        FromRuntime = fromRuntime;
     }
 
     public IReadOnlyList<SceneChange> Changes { get; }
+
+    /// <summary>
+    /// 変更の元がランタイムの側にあり（ギズモのドラッグ。ランタイムが先に動かして見せている）、ランタイムへ送り返さない変更なら真。
+    /// <see cref="SceneDocument.BeginRuntimeOriginChange"/> の中で起きた変更が、これになる。
+    /// </summary>
+    public bool FromRuntime { get; }
 }

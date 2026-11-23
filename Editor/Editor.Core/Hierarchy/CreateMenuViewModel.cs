@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Placement;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Shell;
@@ -11,7 +12,8 @@ namespace SDEngine.Editor.Core.Hierarchy;
 /// Hierarchy の作成メニュー（FR-HIE-03）の項目とコマンド。右クリックのメニューと GameObject メニューが同じ <see cref="Items"/> を使う。
 /// 各項目のコマンドの引数は、親にするエンティティ（<see cref="EntityId"/>）。null（引数なし）は最上位に作る。
 /// Hierarchy でエンティティを右クリックして作るときは、画面がそのエンティティを渡す。作ったエンティティは選ぶ（Unity と同じ）。
-/// 1 回の作成が 1 回の Undo（<see cref="CreateEntityCommand"/>）。位置は原点（FR-PLC-01 が、注視点に替える）。
+/// 1 回の作成が 1 回の Undo（<see cref="CreateEntityCommand"/>）。位置は <see cref="PlacementService"/>（FR-PLC-01）が決める: Scene View の注視点（停止中は最後に受け取った値、無ければ原点）。
+/// 位置決めを渡さないときは原点。
 /// </summary>
 public sealed class CreateMenuViewModel
 {
@@ -19,8 +21,9 @@ public sealed class CreateMenuViewModel
     private readonly SelectionService _selection;
     private readonly UndoStack _undo;
     private readonly SchemaDocument _schema;
+    private readonly PlacementService? _placement;
 
-    public CreateMenuViewModel(SceneDocument document, SelectionService selection, UndoStack undo, SchemaDocument schema)
+    public CreateMenuViewModel(SceneDocument document, SelectionService selection, UndoStack undo, SchemaDocument schema, PlacementService? placement = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(selection);
@@ -30,6 +33,7 @@ public sealed class CreateMenuViewModel
         _selection = selection;
         _undo = undo;
         _schema = schema;
+        _placement = placement;
         Items =
         [
             Leaf("Create Empty", "CreateEmpty"),
@@ -50,7 +54,12 @@ public sealed class CreateMenuViewModel
         ArgumentNullException.ThrowIfNull(template);
         var id = EntityId.NewId();
         var validParent = parent is { } candidate && _document.Contains(candidate) ? parent : null;
-        _undo.Execute(new CreateEntityCommand(_document, id, validParent, template.Name, template.Build(_schema)));
+        var components = template.Build(_schema);
+        if (_placement is not null && components.FirstOrDefault(component => component.TypeName == TransformView.TypeName) is { } transform)
+        {
+            new TransformView(transform).LocalPosition = _placement.LocalPosition(_document, validParent);
+        }
+        _undo.Execute(new CreateEntityCommand(_document, id, validParent, template.Name, components));
         _selection.Set([id], id);
         return id;
     }

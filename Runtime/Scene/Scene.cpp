@@ -133,6 +133,21 @@ namespace SDEngine::Scene
         return Entity(*this, found->second);
     }
 
+    std::optional<Entity> Scene::FindEntityByPickId(uint32_t pick_id)
+    {
+        if (pick_id == 0)
+        {
+            return std::nullopt;
+        }
+        const entt::entity handle = static_cast<entt::entity>(pick_id - 1u);
+        // 世代まで合っている（今も生きている）ものだけ。
+        if (!this->registry.valid(handle) || !this->registry.all_of<EntityGuid>(handle))
+        {
+            return std::nullopt;
+        }
+        return Entity(*this, handle);
+    }
+
     uint32_t Scene::GetEntityCount() const noexcept
     {
         return static_cast<uint32_t>(this->entities.size());

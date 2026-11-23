@@ -105,6 +105,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:AssetItemViewModel}">
                         <StackPanel Width="72" Margin="2" ToolTip="{Binding RelativePath}"
+                                    AutomationProperties.AutomationId="{Binding RelativePath, StringFormat='Project_Item:{0}'}"
                                     AutomationProperties.Name="{Binding Name}">
                             <TextBlock FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center"
                                        Text="{Binding IconKey, Converter={x:Static local:AssetIconConverter.Instance}}"

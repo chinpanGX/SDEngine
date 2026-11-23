@@ -111,3 +111,7 @@ TEST_CASE("returning to a valid index clears the warning so the next invalid ind
 
 2. 自己解決（D-PH-31）: 再生中だけ持つ状態は、別のコンポーネントを足さず、FR-ANIM-02 の `AnimatorPlaybackState` にフィールドを足す（骨組みの `AnimatorPlayback` の名前は、FR-ANIM-02 の名前に合わせた）。「警告を出したか」は bool ではなく、警告を出した Current Clip の値で持ち、値が変われば新しい無効な番号として 1 回出す。理由: 再生の状態が 1 か所にまとまり、無効な値を何度変えても警告の数え方が 1 つの比較で決まる。
 3. 自己解決（D-PH-31）: 切り替えの判定は `ResolveClipSwitch()` の 1 つの関数に置く。あとでブレンド（クロスフェード）を足すときは、この関数の結果に前のクリップと混ぜる時間を足す形にする。理由: D-ANIM-04 の「ブレンドしない」を変える決定が出ても、`AnimatorSystem` の残りを変えずに済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+4. `--count-allocations --play` の `--play`（起動したら再生の状態にする）は、表でいちばん前にそれを使う「Animator コンポーネントとボーン更新」（FR-ANIM-02。07）で最小の形を作ったものを使う。この要件では足さない（デモ v1（FR-DEMO-01）は、`--frames` を省いたときのフレーム数だけを足す）。理由: ヒープ確保の確認（NFR-11）に要る引数が、表で前の要件でそろう（D-PH-17）。

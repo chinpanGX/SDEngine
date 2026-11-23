@@ -98,7 +98,7 @@ namespace SDEngine::EditorLink
     };
 
     // ギズモのツールの状態（21_通信と同期 3.4 節、notes C §3 の制御のコマンド。最新が勝つので seq は付けない）。
-    // ランタイムの受け取り（ギズモの種類の切り替え）は FR-SV-05。それまでは、受けても何もしない。
+    // ランタイムは受け取ると、ギズモの種類、基準点、座標系を切り替える（FR-SV-05）。
     enum class GizmoTool : int32_t
     {
         Hand,
@@ -351,6 +351,31 @@ namespace SDEngine::EditorLink
         Vector3 normal;
     };
 
+    // モデル（glTF）のノード構成を問い合わせる（Q-EDT-17。FR-PLC-02）。guid はモデルのアセットの
+    // GUID。ランタイムが元ファイル を読んで答える。エンティティの GUID は、エディタが発番する（応答には無い）。
+    struct QueryNodeTree
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryNodeTree";
+
+        std::string guid;
+    };
+
+    // found が false のときは、error に理由（GUID の表に無い、読めない、など）を入れ、配列は空。
+    // nodes: ノードの並び。1 つは { index, name, parent（根は -1）, mesh（無ければ -1）, translation（3）,
+    // rotation（クォータニオン x, y, z, w）, scale（3） }。座標は左手系（D-CNV-01）。親は子より前に並ぶとは限らない。
+    // meshes: メッシュの並び。1 つは { index, name, materials（プリミティブごとのマテリアルの番号。無ければ -1） }。
+    // materials: マテリアルの並び。1 つは { index, name }。
+    struct QueryNodeTreeResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryNodeTreeResult";
+
+        bool found = false;
+        std::string error;
+        nlohmann::json nodes = nlohmann::json::array();
+        nlohmann::json meshes = nlohmann::json::array();
+        nlohmann::json materials = nlohmann::json::array();
+    };
+
     // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。
     // guid が空ならエンティティ数（entityCount）、そうでなければ、そのエンティティの全コンポーネントを components
     // に入れる。
@@ -374,8 +399,8 @@ namespace SDEngine::EditorLink
 
     // 次のフレームを PNG に書く（FR-EDT-09。D-EDT-16）。ランタイムが描いた絵を取り出す、テスト用の問い合わせ。
     // view_id は描くビュー（Scene View の接続まで、ランタイムの窓 1 つだけなので 0）。path は書く PNG の絶対パス。
-    // editor_overlay が false なら、ギズモ、グリッド、Stats などエディタ用の表示を消して書く（今のランタイムは、
-    // エディタ用の表示をまだ描かないので、どちらの値でも同じ絵になる）。応答は CaptureFrameResult。
+    // editor_overlay が false なら、ギズモ、グリッド、Stats などエディタ用の表示を消して書く（ランタイムは、その
+    // フレームだけ、エディタ用の表示を描かない）。応答は CaptureFrameResult。
     struct CaptureFrame
     {
         static constexpr std::string_view TYPE_NAME = "CaptureFrame";
@@ -523,6 +548,20 @@ namespace SDEngine::EditorLink
 
     inline constexpr int32_t SCENE_VIEW_ID = 0;
 
+    // クリック選択の結果（FR-SV-04。D-EDT-16）。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
+    // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が null。ctrl と shift
+    // は、押した時点の 修飾キー。
+    struct Picked
+    {
+        static constexpr std::string_view TYPE_NAME = "Picked";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        // GUID の文字列。何も無い画素は null（JSON の null。nlohmann::json の既定値）。
+        nlohmann::json guid;
+        bool ctrl = false;
+        bool shift = false;
+    };
+
     // エディタの入れ物の子ウィンドウとして、ランタイムの描画先を作る。parent_hwnd は HWND の値（D-EDT-04 の注記）。
     // 0 は単独のウィンドウ（--no-embed）なので、エディタは送らない。
     struct ViewAttach
@@ -617,6 +656,162 @@ namespace SDEngine::EditorLink
         bool attached = false;
         int32_t width = 0;
         int32_t height = 0;
+    };
+
+    // ---- Scene View のカメラ（FR-SV-03。21_通信と同期 3.4 節）----
+
+    // InjectInput の 1 件（Core/Input.h の InputEvent と同じ中身）。key は Windows の仮想キーコード。x と y
+    // は子ウィンドウの画素。 wheel は 1 目盛りを 1 とする。advance は、seconds
+    // だけカメラの時間を進める（テストが、フレームの時間に頼らず、 移動量を決めるため）。
+    enum class InputEventKind : int32_t
+    {
+        KeyDown,
+        KeyUp,
+        MouseDown,
+        MouseUp,
+        MouseMove,
+        MouseWheel,
+        Reset,
+        Advance,
+    };
+
+    enum class InputMouseButton : int32_t
+    {
+        Left,
+        Right,
+        Middle,
+    };
+
+    struct InputEventMessage
+    {
+        InputEventKind kind = InputEventKind::Reset;
+        InputMouseButton button = InputMouseButton::Left;
+        int32_t key = 0;
+        float x = 0.0f;
+        float y = 0.0f;
+        float wheel = 0.0f;
+        float seconds = 0.0f;
+        bool ctrl = false;
+        bool shift = false;
+        bool alt = false;
+    };
+
+    // テストだけの命令（--test-mode で起動したランタイムだけが受け付ける。D-EDT-16）。Win32
+    // の入力と同じ道（InputQueue）に入れる。
+    struct InjectInput
+    {
+        static constexpr std::string_view TYPE_NAME = "InjectInput";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::vector<InputEventMessage> events;
+    };
+
+    // グリッドスナップの刻み（Ctrl を押しながらのギズモのドラッグ。FR-PLC-04、Q-PLC-02）。move はメートル、rotate
+    // は度、 scale は拡大の倍率の刻み。
+    struct ViewSnap
+    {
+        float move = 0.25f;
+        float rotate = 15.0f;
+        float scale = 0.1f;
+    };
+
+    // Gizmos メニューの表示の切り替え（FR-SV-06）。既定はすべてオン（Unity と同じ。Volume は D-EDT-22）。
+    struct ViewGizmos
+    {
+        bool grid = true;
+        bool icons = true;
+        bool volume = true;
+    };
+
+    // ビューの表示の設定（制御のコマンド。seq 無し）。エディタの SceneViewOptions が、いつも今の値をすべて載せて送る。
+    // 受けた側は、本文の値でそのビューの設定を丸ごと置き換える。後の要件（FR-SV-08）が足す。
+    struct SetViewOptions
+    {
+        static constexpr std::string_view TYPE_NAME = "SetViewOptions";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        float camera_speed = 5.0f;
+        ViewSnap snap;
+        ViewGizmos gizmos;
+    };
+
+    // 選択物の AABB の中心を注視点にする（F キー。D-EDT-17 の (3)）。
+    struct FocusSelection
+    {
+        static constexpr std::string_view TYPE_NAME = "FocusSelection";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // ランタイムの Scene View のカメラをこの値にする（D-EDT-21）。position はカメラの位置、rotation は向き、distance は
+    // 位置から注視点までの距離（注視点は position + 前方 *
+    // distance。再起動のあとも、Alt+左ドラッグの回転の中心を同じにするため）。
+    struct SetViewCamera
+    {
+        static constexpr std::string_view TYPE_NAME = "SetViewCamera";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        Vector3 position;
+        Quaternion rotation;
+        float speed = 5.0f;
+        float distance = 10.0f;
+    };
+
+    // カメラが動いているあいだ 10 Hz まで、止まったら最後の値を送る。pivot は注視点、distance は注視点までの距離。
+    struct ViewCamera
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewCamera";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        Vector3 pivot;
+        Quaternion rotation;
+        float distance = 10.0f;
+        float speed = 5.0f;
+    };
+
+    struct QueryViewCamera
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryViewCamera";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // 位置、向き、速度（D-EDT-16）。pivot と distance も返す。yaw と pitch は度。
+    struct QueryViewCameraResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryViewCameraResult";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        Vector3 position;
+        Quaternion rotation;
+        float speed = 5.0f;
+        Vector3 pivot;
+        float distance = 10.0f;
+        float yaw = 0.0f;
+        float pitch = 0.0f;
+    };
+
+    // ギズモの軸の画面上の位置の問い合わせ（D-EDT-16。FR-SV-05）。
+    struct QueryGizmo
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryGizmo";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // 座標は、ビューの物理ピクセル（左上が原点）。center はギズモの中心、x_axis、y_axis、z_axis は、各軸のつかめる位置
+    // （軸の先に近い、軸の上の点）。ギズモが出ていないとき（選択が無い、Hand ツール、カメラの後ろ）は visible が
+    // false。
+    struct QueryGizmoResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryGizmoResult";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        bool visible = false;
+        Vector2 center;
+        Vector2 x_axis;
+        Vector2 y_axis;
+        Vector2 z_axis;
     };
 
     // ---- 全体送り直しと同期の確認（FR-EDT-14。21_通信と同期 3.4 節、notes C §3.3、§3.6、§7）----

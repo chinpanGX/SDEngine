@@ -1,5 +1,6 @@
 #include "Runtime/RenderExtractSystem.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <DirectXMath.h>
@@ -121,8 +122,10 @@ namespace SDEngine
                 out.camera =
                     RenderPipeline::RenderCamera{.camera = render_camera, .volume_mask = camera.volume_mask.bits};
             }
-            RenderPipeline::RenderCameraEntry entry{
-                .entity = entity.GetGuid(), .position = render_camera.position, .volume_mask = camera.volume_mask.bits};
+            RenderPipeline::RenderCameraEntry entry{.entity = entity.GetGuid(),
+                                                    .position = render_camera.position,
+                                                    .volume_mask = camera.volume_mask.bits,
+                                                    .entity_index = entity.GetPickId()};
             bool is_main = false;
             if (entity.Has<Scene::EntityInfo>())
             {
@@ -156,7 +159,8 @@ namespace SDEngine
                                   .to_light = {-forward.x, -forward.y, -forward.z},
                                   .color = {light.color.r, light.color.g, light.color.b},
                                   .intensity = light.intensity,
-                                  .cast_shadows = light.shadow_type != Scene::ShadowType::NoShadows});
+                                  .cast_shadows = light.shadow_type != Scene::ShadowType::NoShadows,
+                                  .entity_index = entity.GetPickId()});
         });
 
         // メッシュ: MeshFilter と有効な MeshRenderer を持つアクティブなエンティティ。
@@ -187,6 +191,8 @@ namespace SDEngine
                                                      : RenderPipeline::RenderMaterialRef{});
                 }
                 item.material_count = static_cast<uint32_t>(renderer.materials.size());
+                item.selected = std::ranges::find(extract.selection, entity.GetGuid()) != extract.selection.end();
+                item.entity_index = entity.GetPickId();
                 out.meshes.push_back(item);
             });
         }
@@ -195,6 +201,11 @@ namespace SDEngine
         static const VolumeProfileResolver NO_PROFILES = [](std::string_view) { return nullptr; };
         const VolumeProfileResolver& resolve_profile = extract.volume_profiles ? extract.volume_profiles : NO_PROFILES;
         this->volume_inputs.Build(scene, resolve_profile, out.volumes);
+        // 選択: 選んでいる Volume のギズモを強調する（FR-SV-07）。
+        for (RenderPipeline::VolumeInput& volume : out.volumes)
+        {
+            volume.selected = std::ranges::find(extract.selection, volume.entity) != extract.selection.end();
+        }
     }
 
     // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always（D-ECS-09）。

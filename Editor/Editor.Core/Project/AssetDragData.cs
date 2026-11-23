@@ -17,6 +17,12 @@ public sealed record AssetDragData(AssetGuid Guid, long FileId, string AssetType
     /// <summary>WPF の <c>DataObject</c> に載せるときの形式名。値は <see cref="Serialize"/> の文字列。</summary>
     public const string DataFormat = "SDEngine.AssetDragData";
 
+    /// <summary>
+    /// ランタイムの Scene View の子ウィンドウ（OLE の <c>IDropTarget</c>）が読む、GUID だけの形式名（<c>ViewDropTarget</c>。FR-PLC-02）。
+    /// 値は GUID の文字列（UTF-16）。
+    /// </summary>
+    public const string GuidFormat = "SDEngine.AssetGuid";
+
     /// <summary>サブアセットでない普通のアセットを指すときの <c>fileID</c>。</summary>
     public const long MainAssetFileId = 0;
 

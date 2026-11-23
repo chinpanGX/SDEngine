@@ -38,7 +38,7 @@ public sealed class ThemeDockingAndFontTests
     });
 
     [Theory]
-    [InlineData("Inter", 'A')]
+    [InlineData("Noto Sans JP", 'A')]
     [InlineData("Noto Sans JP", 'あ')]
     public void BundledFontHasTheGlyph(string family, char sample) => StaTest.Run(() =>
     {
@@ -48,6 +48,19 @@ public sealed class ThemeDockingAndFontTests
         Assert.NotNull(found);
         Assert.True(found.GetTypefaces().First().TryGetGlyphTypeface(out var glyphs));
         Assert.True(glyphs.CharacterToGlyphMap.ContainsKey(sample));
+    });
+
+    [Fact]
+    public void RegularAndBoldAreChosenByFontWeight() => StaTest.Run(() =>
+    {
+        ThemeBrushTests.EnsureApplication();
+        var family = new FontFamily(new Uri("pack://application:,,,/Editor;component/Fonts/"), "./#Noto Sans JP");
+        var regular = new Typeface(family, FontStyles.Normal, FontWeights.Regular, FontStretches.Normal);
+        var bold = new Typeface(family, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        Assert.True(regular.TryGetGlyphTypeface(out var regularGlyphs));
+        Assert.True(bold.TryGetGlyphTypeface(out var boldGlyphs));
+        Assert.Equal(FontWeights.Regular, regularGlyphs.Weight);
+        Assert.Equal(FontWeights.Bold, boldGlyphs.Weight);
     });
 
     private static void AssertDockBrush(DockingManager manager, string dockKey, ResourceDictionary theme, string themeKey)

@@ -35,6 +35,10 @@
 | テスト | `Tests/Runtime.Tests/RenderPipeline/AnimationCurveTests.cpp` | — | カーブの評価 |
 | テストデータ | `Tests/Data/PostProcess/lut_identity_32.png`、`lut_warm_32.png` と `.meta` | — | Color Lookup のテスト用の 2D のストリップ（1024×32）。`Tools/` のスクリプトで作って Git に入れる（Unity の資材は使わない。NFR-08） |
 | テストシーン | `Tests/Scenes/test_pp_channel_mixer.scene` ほか 6 つと、それぞれの `.volumeprofile` | — | FR-PP-01 の共通のシーンの Profile を替えたもの（[40_検証](../../仕様書/品質/40_検証.md) §3.8 の `test_pp_<effect>`）。合否の条件ではないが、ほかの効果と同じく候補を作る |
+| Core ほか（Volume のパラメータ型） | `VolumeParameter<Vector4>` | — | Vector4 の型を足す。型情報の ftype は `vec4`、YAML は `{x, y, z, w}`（D-VOL-15、D-ENG-61 (1)）。補間は成分ごとの lerp（D-VOL-13 と同じ） |
+| RenderPipeline | `DummyOverrideA` か `DummyOverrideB`（FR-VOL-03） | — | Vector4 のパラメータを 1 つ足す（D-VOL-16） |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/DummyOverrideTests.cpp`（変える） | `DummyOverrideTests`（C++） | 「型をすべて使う」の期待を 10 型に広げる（D-VOL-16） |
+| テスト | `Tests/Editor.Tests/Assets/VolumeProfileSerializerTests.cs`（変える） | `VolumeProfileSerializerTests`（C#） | 保存と読み込みの往復を 10 型に広げる（D-VOL-16） |
 
 - 項目の全部、既定値、範囲は Unity URP 6.7 のドキュメントから一覧を作り、出典の URL をコードのコメントと報告に書く（§3.2 の注）。
 - カーブを編集する画面は「Color Curves 用カーブエディタ」（FR-INS-10）で作る。この要件は、Profile のファイル（D-ENG-59 の YAML）に書いたカーブで確かめる。
@@ -118,4 +122,4 @@ TEST_CASE("color lookup applied in the uber pass matches the CPU reference withi
 
 3. 自己解決（D-PH-31）: URP と同じく、Lookup Texture のインポートの設定（sRGB を切る、mip を作らない、圧縮しない）が違うときは、Console に警告を 1 回出して `ColorLookup::IsActive()` を false にする（値は直さない）。テスト用の LUT の `.meta` は、その設定で置く。判定はテクスチャのインポータ（FR-PRJ-06）の設定を読む 1 つの関数 `IsValidLookupTexture()` に置く。理由: URP と同じ見え方になり、条件を足すときも関数 1 つで済む。
 4. 自己解決（D-PH-31）: `AnimationCurve` は Unity と同じくキーが無いと 0 を返す。`ColorCurves` の側で、キーの無い Hue vs Hue、Hue vs Sat、Sat vs Sat、Lum vs Sat の 4 本は中立の値 0.5 として焼く（URP の `TextureCurve` の `zeroValue` と同じ。カーブごとの中立の値は `ColorCurves` の表の 1 か所に置く）。Profile のファイルの形は変えない。理由: ファイルの形を Unity と同じに保ったまま、URP と同じ結果になる。
-5. 自己解決（D-PH-31）: Vector2 を足した D-VOL-12 と同じ形で、Volume のパラメータ型に Vector4 を足す（補間は成分ごとの lerp。D-VOL-13 と同じ。ファイルは D-ENG-61 (1) の `{x: , y: , z: , w: }`）。Lift Gamma Gain と Shadows Midtones Highlights の各色は URP と同じ Vector4（xyz が色、w が全体の明るさのずれ）にする。作るときに、先に [13_Volume](../../仕様書/描画/13_Volume.md) のパラメータ型を直して決定記録に D- を足し、テスト用ダミーオーバーライド（FR-VOL-03）に Vector4 のパラメータを 1 つ足して「型をすべて使う」を保つ。理由: Unity のファイルの値をそのまま写せ、型を足す手順は Vector2 と同じで済む。
+5. 自己解決（D-PH-31）: Vector2 を足した D-VOL-12 と同じ形で、Volume のパラメータ型に Vector4 を足す（補間は成分ごとの lerp。D-VOL-13 と同じ。ファイルは D-ENG-61 (1) の `{x: , y: , z: , w: }`）。Lift Gamma Gain と Shadows Midtones Highlights の各色は URP と同じ Vector4（xyz が色、w が全体の明るさのずれ）にする。作るときに、[13_Volume](../../仕様書/描画/13_Volume.md) のパラメータ型と D-VOL-15 に従い、テスト用ダミーオーバーライド（FR-VOL-03）に Vector4 のパラメータを 1 つ足し、`DummyOverrideTests` の期待を 10 型に広げて「型をすべて使う」を確かめる（D-VOL-16）。理由: Unity のファイルの値をそのまま写せ、型を足す手順は Vector2 と同じで済む。

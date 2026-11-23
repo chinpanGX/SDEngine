@@ -1,3 +1,4 @@
+using System.Numerics;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.SceneView;
 using SDEngine.Editor.Core.Selection;
@@ -242,6 +243,105 @@ public sealed class SceneViewViewModelTests
         view.OnHostReady(0x1234, 800, 600, 96);
         channel.RaiseMessage(LostEnvelope("PresentFailed"));
         Assert.Equal(2 + SceneViewViewModel.MaxReattachAttempts + 1, channel.Sent<ViewAttach>().Count);
+    }
+
+    // FR-SV-03（D-EDT-21）: ViewAttach のあと、最後に知ったカメラを SetViewCamera で送り直す。
+    [Fact]
+    public void AfterViewAttach_TheLastKnownCameraIsSentWithSetViewCamera()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var view = new SceneViewViewModel(new SelectionService(), channel);
+        view.Attach(new RuntimeEventRouter(channel), new FakeEditorFocus(() => { }));
+        // ヨー 90 度（+X を向く）。注視点 (1, 2, 3) から 10 m 後ろが位置。
+        channel.RaiseMessage(ViewCameraStateTests.Event(new Vector3(1, 2, 3), ViewCameraStateTests.Yaw(90), distance: 10, speed: 7));
+
+        view.OnHostReady(0x1234, 800, 600, 96);
+        view.OnRuntimeReady();
+
+        var camera = channel.LastSent<SetViewCamera>();
+        var position = ViewCameraState.ReadVector3(camera.Position);
+        Assert.NotNull(position);
+        Assert.Equal(-9f, position.Value.X, 1e-4f);
+        Assert.Equal(2f, position.Value.Y, 1e-4f);
+        Assert.Equal(3f, position.Value.Z, 1e-4f);
+        var rotation = ViewCameraState.ReadQuaternion(camera.Rotation);
+        Assert.NotNull(rotation);
+        Assert.Equal(ViewCameraStateTests.Yaw(90).Y, rotation.Value.Y, 1e-5f);
+        Assert.Equal(7f, camera.Speed);
+        Assert.Equal(10f, camera.Distance);
+        Assert.Equal(SceneViewViewModel.SceneViewId, camera.ViewId);
+        // ViewAttach が先（届いた順）。
+        var types = channel.SentEnvelopes.Select(envelope => envelope.Type).ToList();
+        Assert.True(types.IndexOf(ViewAttach.MessageType) < types.IndexOf(SetViewCamera.MessageType), string.Join(",", types));
+    }
+
+    [Fact]
+    public void AfterViewAttach_NothingIsSentWhenNoCameraIsKnown()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var view = new SceneViewViewModel(new SelectionService(), channel);
+        view.Attach(new RuntimeEventRouter(channel), new FakeEditorFocus(() => { }));
+
+        view.OnHostReady(0x1234, 800, 600, 96);
+        view.OnRuntimeReady();
+
+        Assert.Single(channel.Sent<ViewAttach>());
+        Assert.Empty(channel.Sent<SetViewCamera>());
+    }
+
+    [Fact]
+    public void TheCameraIsSentAgainWhenTheRuntimeRestarts()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var view = new SceneViewViewModel(new SelectionService(), channel);
+        view.Attach(new RuntimeEventRouter(channel), new FakeEditorFocus(() => { }));
+        view.OnHostReady(0x1234, 800, 600, 96);
+        view.OnRuntimeReady();
+        channel.RaiseMessage(ViewCameraStateTests.Event(new Vector3(0, 0, 0), ViewCameraStateTests.Yaw(30), distance: 5, speed: 5));
+
+        // 落ちて起動し直した（新しい RuntimeReady で ViewAttach を送り直す）。
+        channel.RaiseDisconnected();
+        channel.RaiseConnected();
+        view.OnRuntimeReady();
+
+        Assert.Equal(2, channel.Sent<ViewAttach>().Count);
+        Assert.Single(channel.Sent<SetViewCamera>());
+    }
+
+    [Fact]
+    public void TheSpeedChangedWhileStoppedIsSentAfterRestart()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var view = new SceneViewViewModel(new SelectionService(), channel);
+        view.Attach(new RuntimeEventRouter(channel), new FakeEditorFocus(() => { }));
+        view.OnHostReady(0x1234, 800, 600, 96);
+        view.OnRuntimeReady();
+        channel.RaiseMessage(ViewCameraStateTests.Event(Vector3.Zero, ViewCameraStateTests.Yaw(30), distance: 5, speed: 5));
+
+        channel.RaiseDisconnected();
+        view.Options.CameraSpeed = 42f;
+        channel.RaiseConnected();
+        view.OnRuntimeReady();
+
+        Assert.Equal(2, channel.Sent<ViewAttach>().Count);
+        Assert.Equal(42f, channel.LastSent<SetViewCamera>().Speed);
+    }
+
+    [Fact]
+    public void StatusTextGetsYawAndPitchOnceACameraIsKnown()
+    {
+        var channel = new FakeRuntimeChannel(connected: true);
+        var view = new SceneViewViewModel(new SelectionService(), channel);
+        view.Attach(new RuntimeEventRouter(channel), new FakeEditorFocus(() => { }));
+        var changed = new List<string?>();
+        view.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.Equal("attach=0;detach=0", view.StatusText);
+
+        // ヨー 12.5 度、ピッチ 0。
+        channel.RaiseMessage(ViewCameraStateTests.Event(Vector3.Zero, ViewCameraStateTests.Yaw(12.5f), distance: 10, speed: 5));
+
+        Assert.Equal("attach=0;detach=0;yaw=12.5;pitch=0.0", view.StatusText);
+        Assert.Contains(nameof(SceneViewViewModel.StatusText), changed);
     }
 
     private static (FakeRuntimeChannel Channel, SceneViewViewModel View) AttachedView()

@@ -33,6 +33,11 @@ namespace SDEngine::RenderPipeline
         uint32_t mesh = 0;
         uint32_t material_first = 0;
         uint32_t material_count = 0;
+        // エディタで選んでいるエンティティのメッシュか（選択アウトラインの対象。FR-SV-02）。
+        bool selected = false;
+        // ID バッファ（FR-SV-04）に書くエンティティの番号。0 は無し（ID バッファに描かない）。番号から GUID への
+        // 対応は、Scene が持つ（RenderPipeline は Scene を参照しない）。
+        uint32_t entity_index = 0;
     };
 
     enum class RenderLightType : int32_t
@@ -52,6 +57,8 @@ namespace SDEngine::RenderPipeline
         Float3 color = {1, 1, 1};
         float intensity = 1.0f;
         bool cast_shadows = false;
+        // ID バッファのアイコンに書くエンティティの番号（0 は無し。FR-SV-04）。
+        uint32_t entity_index = 0;
     };
 
     struct RenderCamera
@@ -73,6 +80,8 @@ namespace SDEngine::RenderPipeline
         Float3 position = {0, 0, 0};
         // Scene View のカメラは全 Layer（0xFFFFFFFF）にする。
         uint32_t volume_mask = 0xFFFFFFFFu;
+        // ID バッファのアイコンに書くエンティティの番号（0 は無し。FR-SV-04）。
+        uint32_t entity_index = 0;
     };
 
     // 描画用のデータのスナップショット（D-ECS-03）。RenderGraph のパスはこれだけを読み、ECS を直接見ない。

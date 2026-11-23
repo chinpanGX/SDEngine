@@ -57,7 +57,7 @@ public class MToonMaterialInspectorViewModelTests
         ("Shade Color", new Color(0, 0, 0)), ("Shading Shift", 0.0f), ("Shading Toony", 0.9f),
         ("GI Equalization", 0.9f), ("MatCap", new Color(1, 1, 1)), ("Parametric Rim Color", new Color(0, 0, 0)),
         ("Rim Fresnel Power", 5.0f), ("Rim Lift", 0.0f), ("Rim Lighting Mix", 1.0f),
-        ("Width Mode", "None"), ("Width", 0.0f), ("Color", new Color(0, 0, 0)), ("Lighting Mix", 1.0f),
+        ("Outline Width Mode", "None"), ("Outline Width", 0.0f), ("Outline Color", new Color(0, 0, 0)), ("Outline Lighting Mix", 1.0f),
         // 既定値が「—」の行（Lit Color、Normal Map、Emission、Rim Multiply Texture）は、行があることだけを確かめる
     ];
 
@@ -100,7 +100,7 @@ public void S11_rows_exist_in_order_with_their_names()
 {
     using var app = EditorApp.Launch(testScene: "Tests/Scenes/test_toon_upper_body.scene");
     app.Project.Select("Assets/Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm", subAsset: 0);
-    Assert.Equal(S11Expected.Labels, app.Inspector.RowLabels());  // UV Animation の行は含めない
+    Assert.Equal(S11Expected.Labels, app.Inspector.RowLabels());  // UV Animation の行は含めない。Outline の行は表の表示名（決めたこと 5）
     Assert.True(app.Inspector.HasGroupHeader("UV Animation"));    // 見出しだけ
 }
 ```
@@ -136,3 +136,7 @@ public void S11_rows_exist_in_order_with_their_names()
 
 3. 自己解決（D-PH-31）: VRM の `.meta` の ModelImporter の下に `vrmMaterialOverrides` の並びを置く。項目は `materialIndex`（glTF の `materials` の順の番号）と `values`（変えた項目だけ。キーは `VRMC_materials_mtoon` の項目名、値は D-ENG-61 (1) の書き方）。読むのは `VrmImporter`（FR-TOON-01）で、`MToonMaterialDesc` に当てる関数 `ApplyVrmMaterialOverrides()` を 1 つ置く。Unity の `externalObjects` でマテリアルを外部のファイルに取り出す案は、MToon を書ける Material のファイルが要るので採らない。形は、この要件を作るときに [26_Project](../../仕様書/エディタ/26_Project.md) の `.meta` の節に足す（仕様書を先に直す）。理由: `.vrm` も Material のファイルも増やさず、項目を足すときもキーを 1 つ増やすだけで済む。
 4. 自己解決（D-PH-31）: Shader の行は、FR-INS-08 の決めたこと 4 と同じくドロップダウンで、選択肢は `MaterialInspectorRegistry` から作る。この要件で MToon を登録する。VRM の中のマテリアル（`.vrm` に入っているもの）は、選択肢を MToon の 1 つにして行を変えられなくする（`VRMC_materials_mtoon` の仕様の外に出ない）。`.mat` のマテリアルは、Lit と MToon を選べる（FR-INS-08 の決めたこと 4 の流れ）。理由: 対応表と「VRM の中のマテリアルは固定」の判定の 1 か所だけで、あとから VRM のマテリアルの切り替えを許す形にも変えられる。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+5. Outline の 4 つの行の表示名は、S-11 の表の表示名 Outline Width Mode、Outline Width、Outline Color、Outline Lighting Mix にする（図の Width Mode、Width、Color、Lighting Mix は古い書き方で、仕様書の図を表に合わせて直した）。ViewModel テストの期待値、UI 自動化のテストの期待値（`S11Expected.Labels`）、AutomationId（`Inspector.MToon.OutlineWidthMode` など）も同じ名前にする。理由: 表が `VRMC_materials_mtoon` の項目名（outlineWidthMode など）に合い、Rim の行（Rim Fresnel Power、Rim Lift）と同じく頭に項目の名前が付くので、`Row(label)` で引く名前と AutomationId が折りたたみをまたいで重ならない。

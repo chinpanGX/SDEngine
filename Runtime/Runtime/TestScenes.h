@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Core/Guid.h"
 #include "Core/Result.h"
 #include "RenderGraph/PassTimingAverager.h"
 
@@ -62,6 +63,10 @@ namespace SDEngine
         RenderHardwareInterface::PixCapture* pix_capture = nullptr;
         // キャプチャするフレーム（0 から数える）。
         uint32_t pix_capture_frame = 0;
+        // true なら、エディタ用の表示（Editor Overlay と ImGui。FR-SV-02）も描く。ECS のシーンのテストシーンだけ。
+        bool editor_overlay = false;
+        // 選択アウトラインを描くエンティティの GUID。editor_overlay のときだけ使う。空なら、テストシーンごとの既定。
+        std::vector<Guid> selection;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。

@@ -28,6 +28,9 @@ public sealed record RuntimeStartupOptions
 
     public IReadOnlyList<string> RuntimeArguments { get; init; } = [];
 
+    /// <summary>ランタイムの <c>--editor-pid</c> に渡すプロセス ID。null なら、このエディタ自身。統合テストが、エディタ役の別のプロセスを渡すために使う（孤児の対策の確かめ）。</summary>
+    public int? EditorPid { get; init; }
+
     /// <summary>Editor.exe の引数から作る。実行ファイル自身の名前は含めない。ほかの引数は無視する。</summary>
     /// <exception cref="ArgumentException">値が足りない、または正しくない。</exception>
     public static RuntimeStartupOptions FromArgs(IReadOnlyList<string> args)

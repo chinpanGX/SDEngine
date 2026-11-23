@@ -60,6 +60,12 @@ namespace SDEngine::EditorLink
         // ApplyFrame が作った返事（Ack、SyncApplied、SyncFailed、NeedResync、DigestResult）を作った順に返し、空にする。
         [[nodiscard]] std::vector<Envelope> TakeOutgoing();
 
+        // ドキュメントの命令を反映できたときに呼ぶ関数（NFR-10 の遅れの測定が、反映したフレームの番号を記録するため）。
+        // 引数は、命令の seq、ApplyFrame に渡された frame_index、命令の型名。反映できなかった命令では呼ばない。
+        // 空にすると呼ばない。メインスレッドの ApplyFrame の中で呼ぶ。
+        using CommandAppliedObserver = std::function<void(int32_t seq, int32_t frame_index, std::string_view type)>;
+        void SetCommandAppliedObserver(CommandAppliedObserver observer);
+
         // 今のシーン。ApplyFrame で替わることがあるので、毎回呼ぶ。
         [[nodiscard]] Scene::Scene& GetScene();
 
@@ -115,6 +121,10 @@ namespace SDEngine::EditorLink
         std::unordered_map<std::string, SyncDocumentKind> kinds;
         std::deque<Envelope> queue;
         std::vector<Envelope> outgoing;
+
+        CommandAppliedObserver applied_observer;
+        // ApplyFrame に渡された frame_index（ApplyFrame の間だけ使う）。
+        int32_t current_frame = 0;
 
         int32_t epoch = 1;
         int32_t last_seq = 0;

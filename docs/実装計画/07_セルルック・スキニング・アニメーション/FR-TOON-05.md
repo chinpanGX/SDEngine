@@ -33,11 +33,11 @@
 | Editor.Core | `Placement/ModelDropPlacer.cs`、`Hierarchy/HierarchyDropHandler.cs`（FR-PLC-02、FR-PRJ-02。足す） | — | ノード構成に skin があれば、そのメッシュのエンティティに Mesh Renderer ではなく Skinned Mesh Renderer を付け、`bones` に joints のノードから作ったエンティティを並べる。VRM から作った全エンティティに `VrmNodeReference` を付ける。GUID の発番と 1 回の Undo は FR-PLC-02 と同じ（D-TOON-10）。ボーンのエンティティはふつうのエンティティで、保存はシーンの保存と読み込み（FR-EDT-09）が Transform ごと全部書く |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SkinningTests.cpp`、`Tests/Runtime.Tests/Scene/SkinningPoseSystemTests.cpp`、`Tests/Runtime.Tests/Asset/VrmSkinImportTests.cpp` | — | 下のテストコード |
 | テスト | `Tests/Editor.Tests/Placement/VrmPlacementTests.cs` | — | ノード構成を返す偽物で、skin のあるモデルを置くと Skinned Mesh Renderer とボーンと `VrmNodeReference` ができ、1 回の Undo で消える |
-| テストシーン | `Tests/Scenes/test_skinning_pose.scene`（D-ENG-59） | — | 同梱のモデルで、両腕を下ろし、片膝を曲げ、首を少し回したポーズ。肘と膝のように重みが混ざる所が画面に入るカメラ（決めたことの 1）。エディタで同梱のモデルを置き、ボーンの回転を Inspector の Transform の欄で入れて保存し、Git に入れる |
+| テストシーン | `Tests/Scenes/test_skinning_pose.scene`（D-ENG-59） | — | 同梱のモデルで、両腕を下ろし、片膝を曲げ、首を少し回したポーズ。肘と膝のように重みが混ざる所が画面に入るカメラ（決めたことの 1）。シーンの YAML（02_規約 §3.4）を直接書いて作り、ボーンのエンティティの Transform に回転を書く（D-TST-15）。読み込みのテストで開けることを確かめて Git に入れる |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
 - Prefab は持たない（D-SCOPE-10）。VRM から作ったエンティティは、Unity の Prefab を展開した形に近い。
-- FR-TOON-02〜04 で Mesh Renderer として置いていた `test_toon` などのシーンは、この要件で置き直す（T ポーズのまま。絵は変わらない）。
+- FR-TOON-02〜04 で Mesh Renderer として置いていた `test_toon` などのシーンは、この要件で置き直す（T ポーズのまま。絵は変わらない）。アウトラインの幅モードごとの 6 つのシーン（FR-TOON-04）は手で直さず、置き直した `test_toon_upper_body.scene` と `test_toon_full_body.scene` から `Tools/Make-ToonOutlineVariants.ps1 -WriteScenes` で作り直す（決めたこと 4）。
 - スキニングしたメッシュの BLAS の更新は Surface Cache GI（FR-GI-06）で足す（D-TOON-08）。
 - アニメーション中に毎フレーム変形するのは「アニメーション中のスキニング実行」（FR-ANIM-03）で足す。
 
@@ -48,7 +48,7 @@
 3. `SkinnedMeshRenderer`、`VrmNodeReference`、`SkinBinding` を登録し、`BindVrmSkin()` と `SkinningPoseSystem` を作る。テスト 3、4 を通す。型情報の列挙と実行順の一覧に出ることも確かめる（FR-ECS-07 の決めたことの 1）。
 4. `RenderExtractSystem` と `DeferredRenderer` にスキンメッシュを足し、全パスが変形後の頂点バッファを使うようにする。
 5. `QueryNodeTree` の応答と、エディタの配置に skin を足す。`VrmPlacementTests` を通す。
-6. エディタで `test_skinning_pose.scene` を作り、ヘッドレス実行で描いて候補を作る（承認待ち）。`test_toon` などを置き直し、候補との差が 0 であることを確かめる。
+6. `test_skinning_pose.scene` を YAML を直接書いて作り（D-TST-15）、ヘッドレス実行で描いて候補を作る（承認待ち）。`test_toon` などを置き直し、候補との差が 0 であることを確かめる。
 7. `RunTests.bat` を回す。
 
 ### テストコード
@@ -138,3 +138,7 @@ public void Dropping_a_skinned_model_creates_bones_and_a_skinned_mesh_renderer_i
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
 3. 自己解決（D-PH-31）: コンポーネントのファイルは `Scene/` の直下に置く（`Scene/SkinnedMeshRenderer.h`、`Scene/VrmNodeReference.h`、`Scene/SkinBinding.h`）。詳細の 03 と、今のコード（`Runtime/Scene/` は直下だけ）と、06 の作業の計画（`Scene/Light.h`、`Scene/Camera.h`）がこの形にそろっている。08 の作業の計画に残る `Scene/Components/` は、08 の確認したいことを片付けるときに直下へ直す。理由: 既にあるコードとそろい、フォルダを分けたくなったときもインクルードの経路を一括で置き換えるだけで済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+4. `test_toon` などのシーンの置き直しは、シーンの YAML（02_規約 §3.4）を直接書いて行う（D-TST-15）。メッシュのエンティティを Skinned Mesh Renderer に替え、ボーンのエンティティと `VrmNodeReference` を足す（エディタの配置（`ModelDropPlacer`）と同じ形）。アウトラインの幅モードごとの 6 つのシーン（FR-TOON-04）は、置き直した `test_toon_upper_body.scene` と `test_toon_full_body.scene` から、FR-TOON-04 の決めたこと 6 のとおり `Make-ToonOutlineVariants.ps1 -WriteScenes` で作り直す（モデルの GUID の置き換えは `VrmNodeReference` の GUID にも当たる）。置き直したすべてのシーンで、候補との差が 0 であることを確かめる（D-TST-12 の (1)）。理由: 6 つのシーンを元の 2 つから作るので、置き直しの手間と食い違いが 2 つのシーンの分だけになる。

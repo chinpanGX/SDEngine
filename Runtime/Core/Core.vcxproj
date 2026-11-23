@@ -43,6 +43,7 @@
     <ClCompile Include="FrameStats.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
     <ClCompile Include="Log.cpp" />
+    <ClCompile Include="Input.cpp" />
     <ClCompile Include="Math.cpp" />
     <ClCompile Include="ProcessMemory.cpp" />
     <ClCompile Include="StringConversion.cpp" />
@@ -77,6 +78,7 @@
     <ClInclude Include="ImageCompare.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="MacroConcat.h" />
+    <ClInclude Include="Input.h" />
     <ClInclude Include="Math.h" />
     <ClInclude Include="ProcessMemory.h" />
     <ClInclude Include="Result.h" />

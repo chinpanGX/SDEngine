@@ -101,6 +101,8 @@
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\LambertTests.cpp" />
+    <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
+    <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
     <ClCompile Include="RenderPipeline\TextureUploaderTests.cpp" />
     <ClCompile Include="Core\BuildSettingsTests.cpp" />
@@ -125,6 +127,7 @@
     <ClCompile Include="Asset\AssetCacheTests.cpp" />
     <ClCompile Include="EditorLink\SyncReceiverTests.cpp" />
     <ClCompile Include="EditorLink\FaultInjectorTests.cpp" />
+    <ClCompile Include="EditorLink\LatencyProbeTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Core\LogSinkTests.cpp" />
@@ -160,6 +163,15 @@
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
     <ClCompile Include="EditorLink\ViewDropTargetTests.cpp" />
     <ClCompile Include="EditorLink\ViewHostTests.cpp" />
+    <ClCompile Include="EditorLink\InputInjectorTests.cpp" />
+    <ClCompile Include="EditorLink\ShortcutFilterTests.cpp" />
+    <ClCompile Include="EditorLink\SceneCameraControllerTests.cpp" />
+    <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
+    <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />
+    <ClCompile Include="EditorLink\NodeTreeServiceTests.cpp" />
+    <ClCompile Include="EditorLink\ViewOptionsTests.cpp" />
+    <ClCompile Include="EditorLink\PickingTests.cpp" />
+    <ClCompile Include="EditorLink\GizmoControllerTests.cpp" />
     <ClCompile Include="Runtime\EmitProtocolTests.cpp" />
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
@@ -181,6 +193,7 @@
     <ClCompile Include="Scene\TestComponents.cpp" />
     <ClCompile Include="Scene\SceneComponentTests.cpp" />
     <ClCompile Include="Scene\SceneEntityTests.cpp" />
+    <ClCompile Include="Scene\EntityPickIdTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
@@ -250,8 +263,11 @@
   <Import Project="..\..\Cpp.Packages.targets" />
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
+    <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
+    <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

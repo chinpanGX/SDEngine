@@ -37,10 +37,11 @@ public partial class ProjectPanel : UserControl
 
     // ---- リネームと移動（FR-PRJ-05、D-EDT-18）。操作は ProjectViewModel に任せ、ここは入力をつなぐだけ ----
 
-    private const string DragFormat = "SDEngine.Editor.ProjectItems";
+    private const string DragFormat = ProjectDragData.MoveFormat;
 
     private Point _dragStart;
     private bool _dragCandidate;
+    private AssetItemViewModel? _dragItem;
 
     private void OnItemListKeyDown(object sender, KeyEventArgs e)
     {
@@ -107,7 +108,8 @@ public partial class ProjectPanel : UserControl
     private void OnListMouseDown(object sender, MouseButtonEventArgs e)
     {
         _dragStart = e.GetPosition(null);
-        _dragCandidate = FindDataContext<AssetItemViewModel>(e.OriginalSource) is { IsRenaming: false };
+        _dragItem = FindDataContext<AssetItemViewModel>(e.OriginalSource);
+        _dragCandidate = _dragItem is { IsRenaming: false };
     }
 
     private void OnListMouseMove(object sender, MouseEventArgs e)
@@ -125,7 +127,9 @@ public partial class ProjectPanel : UserControl
         var items = ItemList.SelectedItems.OfType<AssetItemViewModel>().ToArray();
         if (items.Length > 0)
         {
-            DragDrop.DoDragDrop(ItemList, new DataObject(DragFormat, items), DragDropEffects.Move);
+            // Project の中の移動のほか、Hierarchy、Inspector、Scene View へ落とせるように、アセットの中身も載せる（FR-PRJ-02。押した行のもの）。
+            var asset = DataContext is ProjectViewModel project && _dragItem is { } pressed ? project.CreateDragData(pressed) : null;
+            DragDrop.DoDragDrop(ItemList, ProjectDragData.Create(items, asset), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link);
         }
     }
 

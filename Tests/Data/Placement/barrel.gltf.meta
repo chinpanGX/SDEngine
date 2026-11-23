@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: b4a11e10000000000000000000000001
+ModelImporter:
+  subAssets:
+  - type: Mesh
+    name: barrel
+    fileID: 4300000
+  - type: Material
+    name: hexagons_medieval
+    fileID: 2100000
