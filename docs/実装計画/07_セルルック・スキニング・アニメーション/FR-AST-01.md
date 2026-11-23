@@ -18,7 +18,7 @@
 |---|---|---|---|
 | テスト | `Tests/CheckAssets.ps1` | `-RepoRoot <パス>`（既定はスクリプトの 1 つ上） | PowerShell の検査スクリプト。§3.1 の表から写した一覧（下の表）のファイルとフォルダが、その場所にあるかを調べる。無いものを 1 行ずつ名前で出し、1 つでもあれば終了コード 1、全部あれば 0。資材のライセンスとクレジットの明記（FR-AST-02）の検査も、あとで同じスクリプトに足す |
 | テスト | `Tests/RunTests.bat`（足す） | L1 の行「L1 asset files and licenses (43_assets 3.1, 3.4)」 | `powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\CheckAssets.ps1"` を実行し、出力を `Build/test-log.txt` に足し、`call :record` で結果を `Build/test-results.txt` に 1 行書く。ビルドに依らないので、C++ と C# のビルドが失敗しても回す。`.bat` は ASCII だけで書く（[batch-files](../../rules/batch-files.md)） |
-| 資材 | `Assets/Motions/` の下のアイドル | — | 歩行と同じデータセットから立っている区間を切り出した `.vrma` と、LICENSE.txt、NOTICE.md（D-AST-09）。このまとまりに着手する前に、別の作業として作る（下の「アイドルの用意」） |
+| 資材 | `Assets/Motions/Idle/` のアイドル | — | ChatVRM の `idle_loop.vrma` と、LICENSE.txt（MIT）、NOTICE.md。2026-11-23 に置いた（D-AST-13。impl/03c 6643a5b）。この要件では作らず、検査の一覧に入れるだけ |
 
 検査の一覧（§3.1 の表の「場所」と「一緒に置いたもの」の列から写す。表が変わったら、スクリプトも同じ変更で直す）:
 
@@ -29,12 +29,12 @@
 | 背景（City Builder Bits） | `Assets/Environment/KayKit/CityBuilderBits/` があり、`.gltf` が 1 つ以上ある |
 | 歩行 | `Assets/Motions/Walk/walk_normal_002.vrma`、同じフォルダの `LICENSE.txt`、`NOTICE.md` |
 | 歩行の変換のスクリプトと元の BVH | `Tools/AssetConvert/README.md`、`Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh`、`Tools/AssetConvert/source/` の LICENSE で始まるファイル |
-| アイドル | 置いたら足す（§3.1 の表に場所が書かれたあと） |
+| アイドル | `Assets/Motions/Idle/idle_loop.vrma`、`Assets/Motions/Idle/LICENSE.txt`、`Assets/Motions/Idle/NOTICE.md`（D-AST-13） |
 
 - 今ある資材（キャラクター、KayKit の 2 パック、歩行）は、§3.1 の場所に置かれている（2026-11-22 に `Assets/` を見て確かめた）。
 - ライセンスの文の中身（LICENSE で始まるファイル、NOTICE.md、README.md の表）の検査は、FR-AST-02 で足す。この要件では、§3.1 の表に名前で書かれたファイルがあることだけを見る。
 
-アイドルの用意（このまとまりに着手する前に、実装のプロンプトとは別の作業として行う。U-15、§1 の「用意する順番」）:
+アイドルの用意（済み。2026-11-23 に、データセットに適した区間が無かったため、4 の ChatVRM の `idle_loop.vrma` を置いた。D-AST-13。検討の記録は [notes/visual/アイドルの候補.md](../../notes/visual/アイドルの候補.md)）:
 
 1. `Tools/AssetConvert/` のスクリプトで、歩行と同じデータセットの BVH から立っている区間を切り出し、`.vrma` に変換する。
 2. 切り出した区間を利用者に見せてから、`Assets/Motions/` の下に置く。
@@ -116,5 +116,5 @@ FAIL の確かめ方（作業ツリーのファイルの名前を変えない）
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. アイドルは、このまとまりに着手する前に、別の作業として、`Tools/AssetConvert/` のスクリプトで立っている区間を切り出して作り、利用者に区間を見せてから置く。適した区間が無ければ、D-AST-09 のとおり ChatVRM の `idle_loop.vrma` を置く。
+1. アイドルは、このまとまりに着手する前に、別の作業として、`Tools/AssetConvert/` のスクリプトで立っている区間を切り出して作り、利用者に区間を見せてから置く。適した区間が無ければ、D-AST-09 のとおり ChatVRM の `idle_loop.vrma` を置く。2026-11-23 に、適した区間が無かったため `idle_loop.vrma` を置いた（D-AST-13）。
 2. 検査スクリプトは PowerShell で書く（`RunTests.bat` が既に `powershell -NoProfile` を呼んでいて、追加の導入が要らない）。
