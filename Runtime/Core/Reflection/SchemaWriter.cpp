@@ -281,6 +281,16 @@ namespace SDEngine
                 }
             }
         }
+        // オーバーライドのフィールドも、使う enum と構造体を集める（enums は全部書く）。
+        nlohmann::json volume_overrides = nlohmann::json::array();
+        for (const ComponentTypeInfo& info : TypeRegistry::Get().GetVolumeOverrides())
+        {
+            volume_overrides.push_back(ComponentToJson(info));
+            for (const FieldInfo& field : info.fields)
+            {
+                CollectFieldTypeNames(field, used_enums, used_structs);
+            }
+        }
         nlohmann::json structs = nlohmann::json::array();
         for (const std::string& name : used_structs)
         {
@@ -293,6 +303,7 @@ namespace SDEngine
         }
         nlohmann::json document = nlohmann::json::object();
         document["components"] = std::move(components);
+        document["volumeOverrides"] = std::move(volume_overrides);
         document["enums"] = std::move(enums);
         document["structs"] = std::move(structs);
         return WriteHashedJson(document, "schemaHash");

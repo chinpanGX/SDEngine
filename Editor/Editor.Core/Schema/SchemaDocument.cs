@@ -232,19 +232,30 @@ public sealed record EnumSchema(string Name, IReadOnlyList<EnumValueSchema> Valu
 public sealed class SchemaDocument
 {
     private readonly Dictionary<string, ComponentSchema> _componentsByName;
+    private readonly Dictionary<string, ComponentSchema> _volumeOverridesByName;
     private readonly Dictionary<string, EnumSchema> _enumsByName;
 
-    private SchemaDocument(string schemaHash, IReadOnlyList<ComponentSchema> components, IReadOnlyList<EnumSchema> enums)
+    private SchemaDocument(
+        string schemaHash,
+        IReadOnlyList<ComponentSchema> components,
+        IReadOnlyList<ComponentSchema> volumeOverrides,
+        IReadOnlyList<EnumSchema> enums)
     {
         SchemaHash = schemaHash;
         Components = components;
+        VolumeOverrides = volumeOverrides;
         Enums = enums;
         _componentsByName = components.ToDictionary(component => component.TypeName);
+        _volumeOverridesByName = volumeOverrides.ToDictionary(info => info.TypeName);
         _enumsByName = enums.ToDictionary(info => info.Name);
     }
 
     public string SchemaHash { get; }
     public IReadOnlyList<ComponentSchema> Components { get; }
+
+    /// <summary>Volume のオーバーライドの型情報（D-VOL-14）。Components には含めない（Add Component に混ぜないため）。</summary>
+    public IReadOnlyList<ComponentSchema> VolumeOverrides { get; }
+
     public IReadOnlyList<EnumSchema> Enums { get; }
 
     /// <exception cref="System.Text.Json.JsonException">JSON として読めないとき。</exception>
@@ -257,15 +268,24 @@ public sealed class SchemaDocument
         var components = SchemaJson.RequiredArray(root, "components")
             .Select(component => new ComponentSchema(component?.AsObject() ?? throw new InvalidDataException("components に null がある")))
             .ToList();
+        // volumeOverrides の節が無い schema.json（古いもの、テストの見本）は、オーバーライドが無いものとして読む。
+        var volumeOverrides = (root["volumeOverrides"] as JsonArray ?? [])
+            .Select(info => new ComponentSchema(info?.AsObject() ?? throw new InvalidDataException("volumeOverrides に null がある")))
+            .ToList();
         var enums = SchemaJson.RequiredArray(root, "enums")
             .Select(ParseEnum)
             .ToList();
-        return new SchemaDocument(SchemaJson.RequiredString(root, "schemaHash"), components, enums);
+        return new SchemaDocument(SchemaJson.RequiredString(root, "schemaHash"), components, volumeOverrides, enums);
     }
 
     public ComponentSchema? FindComponent(string typeName)
     {
         return _componentsByName.GetValueOrDefault(typeName);
+    }
+
+    public ComponentSchema? FindVolumeOverride(string typeName)
+    {
+        return _volumeOverridesByName.GetValueOrDefault(typeName);
     }
 
     public EnumSchema? FindEnum(string name)

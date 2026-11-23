@@ -3,6 +3,7 @@ using System.Windows.Input;
 using AvalonDock;
 using AvalonDock.Layout;
 using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Registration;
@@ -10,7 +11,8 @@ using SDEngine.Editor.Registration;
 namespace SDEngine.Editor;
 
 /// <summary>
-/// メニューの行き先のうち、画面だけで済むもの（Exit、About、Window のパネル）と、Undo / Redo（FR-EDT-08）。ほかは、作る要件で差し替えるまで使えない。
+/// メニューの行き先のうち、画面だけで済むもの（Exit、About、Window のパネル）と、Undo / Redo（FR-EDT-08）、
+/// 未保存のアセットの保存（Save。FR-VOL-02。シーンの保存は FR-EDT-09 で足す）。ほかは、作る要件で差し替えるまで使えない。
 /// </summary>
 public sealed class WindowShellCommands : UnavailableShellCommands
 {
@@ -18,7 +20,7 @@ public sealed class WindowShellCommands : UnavailableShellCommands
     private readonly Func<DockingManager> _dock;
 
     /// <param name="dock">ドッキングの管理。窓の画面ができてから返す（コマンドは、それより前に作られる）。</param>
-    public WindowShellCommands(Window owner, PanelCatalog panels, Func<DockingManager> dock, UndoCommands undo)
+    public WindowShellCommands(Window owner, PanelCatalog panels, Func<DockingManager> dock, UndoCommands undo, DirtyAssetTracker dirtyAssets)
     {
         _panels = panels;
         _dock = dock;
@@ -26,7 +28,10 @@ public sealed class WindowShellCommands : UnavailableShellCommands
         About = new RelayCommand(() => MessageBox.Show(owner, "SDEngine Editor", "About", MessageBoxButton.OK));
         Undo = undo.UndoCommand;
         Redo = undo.RedoCommand;
+        Save = dirtyAssets.SaveAllCommand;
     }
+
+    public override ICommand Save { get; }
 
     public override ICommand Exit { get; }
 

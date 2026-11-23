@@ -1,5 +1,7 @@
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Platform;
+using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector;
@@ -8,4 +10,8 @@ namespace SDEngine.Editor.Core.Inspector;
 /// コンポーネントのヘッダの操作（有効チェック、Reset、Remove、ヘルプ）が使うもの。
 /// 操作は <see cref="Undo"/> のコマンドとして <see cref="Scene"/> を変える。ブラウザが無いとき（null）はヘルプを無効にする。
 /// </summary>
-public sealed record ComponentEditContext(SceneDocument Scene, EntityId Entity, UndoStack Undo, IExternalBrowser? Browser);
+/// <param name="Schema">型情報の全体。手書きの Inspector が、ほかの型（Volume のオーバーライド）の型情報を引くときに使う。無くてもよい。</param>
+/// <param name="Profiles">開いている Volume Profile の置き場（FR-INS-06）。無いとき、Volume は型情報からの自動表示になる。</param>
+public sealed record ComponentEditContext(
+    SceneDocument Scene, EntityId Entity, UndoStack Undo, IExternalBrowser? Browser,
+    SchemaDocument? Schema = null, VolumeProfileStore? Profiles = null);

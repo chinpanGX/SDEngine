@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
@@ -20,6 +22,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly UndoStack _undo;
     private readonly SchemaDocument _schema;
     private readonly IExternalBrowser? _browser;
+    private readonly VolumeProfileStore? _profiles;
     private EntityId? _targetId;
     private bool _isMultiSelection;
     private string? _multiSelectionMessage;
@@ -28,10 +31,13 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
+    /// <param name="profiles">開いている Volume Profile の置き場（FR-INS-06）。null のときは、Volume は型情報からの自動表示になる。</param>
     public InspectorViewModel(
-        SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null)
+        SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
+        VolumeProfileStore? profiles = null)
     {
         _browser = browser;
+        _profiles = profiles;
         _scene = scene;
         _selection = selection;
         _undo = undo;
@@ -82,9 +88,14 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _components, value))
             {
                 OnPropertyChanged(nameof(Transform));
+                OnPropertyChanged(nameof(Volume));
             }
         }
     }
+
+    /// <summary>選んでいるエンティティの Volume の手書きの Inspector（FR-INS-06）。無ければ（Volume を持たない、Profile の置き場が無い）null。</summary>
+    public VolumeEditorViewModel? Volume =>
+        _components.Select(component => component.CustomEditor).OfType<VolumeEditorViewModel>().FirstOrDefault();
 
     /// <summary>選んでいるエンティティの Transform の手書きの Inspector（FR-INS-05）。無ければ null。</summary>
     public TransformEditorViewModel? Transform =>
@@ -169,7 +180,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
-        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser);
+        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles);
         return
         [
             .. entity.Components

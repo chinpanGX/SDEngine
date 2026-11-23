@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Undo;
 /// フィールドの指定は <c>SceneDocument.SetFields</c> と同じ（フィールド名か、入れ子の値の道。"localPosition.0"）。
 /// 値は複製で持つ（呼んだ側が後で値を変えても、Undo の値は変わらない）。前の値は、<see cref="Do"/> の直前の値を複製して控える。
 /// </summary>
-public sealed class SetFieldsCommand : IUndoableCommand
+public sealed class SetFieldsCommand : IMergeableCommand
 {
     private readonly SceneDocument _document;
     private readonly EntityId _entity;
@@ -75,5 +75,10 @@ public sealed class SetFieldsCommand : IUndoableCommand
         }
         _newValues = next._newValues;
         return true;
+    }
+
+    bool IMergeableCommand.TryMerge(IUndoableCommand next)
+    {
+        return next is SetFieldsCommand other && TryMerge(other);
     }
 }

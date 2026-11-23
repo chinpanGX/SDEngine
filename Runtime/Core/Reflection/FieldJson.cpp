@@ -142,6 +142,19 @@ namespace SDEngine
         return FloatsToJson(values);
     }
 
+    nlohmann::json FieldToJson(const Curve& value)
+    {
+        nlohmann::json keys = nlohmann::json::array();
+        for (const CurveKey& key : value.keys)
+        {
+            keys.push_back({{"time", FloatToJson(key.time)},
+                            {"value", FloatToJson(key.value)},
+                            {"inSlope", FloatToJson(key.in_slope)},
+                            {"outSlope", FloatToJson(key.out_slope)}});
+        }
+        return {{"keys", std::move(keys)}, {"preInfinity", value.pre_infinity}, {"postInfinity", value.post_infinity}};
+    }
+
     nlohmann::json FieldToJson(const std::string& value)
     {
         return value;
@@ -350,6 +363,52 @@ namespace SDEngine
             return result;
         }
         out = Color{values[0], values[1], values[2], values[3]};
+        return {};
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Curve& out)
+    {
+        if (!json.is_object() || !json.contains("keys") || !json["keys"].is_array() || !json.contains("preInfinity") ||
+            !json.contains("postInfinity"))
+        {
+            return BAD_VALUE;
+        }
+        Curve curve;
+        for (const nlohmann::json& element : json["keys"])
+        {
+            if (!element.is_object())
+            {
+                return BAD_VALUE;
+            }
+            CurveKey key;
+            const std::array<std::pair<std::string_view, float*>, 4> members{{
+                {"time", &key.time},
+                {"value", &key.value},
+                {"inSlope", &key.in_slope},
+                {"outSlope", &key.out_slope},
+            }};
+            for (const auto& [name, target] : members)
+            {
+                if (!element.contains(name))
+                {
+                    return BAD_VALUE;
+                }
+                if (const auto result = FieldFromJson(element[name], *target); !result)
+                {
+                    return result;
+                }
+            }
+            curve.keys.push_back(key);
+        }
+        if (const auto result = FieldFromJson(json["preInfinity"], curve.pre_infinity); !result)
+        {
+            return result;
+        }
+        if (const auto result = FieldFromJson(json["postInfinity"], curve.post_infinity); !result)
+        {
+            return result;
+        }
+        out = std::move(curve);
         return {};
     }
 

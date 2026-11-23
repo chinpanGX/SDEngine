@@ -153,14 +153,19 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     private readonly ComponentSchema _schema;
     private readonly ComponentData _data;
     private readonly ComponentEditContext? _context;
+    private readonly IFieldEditSink? _sink;
     private readonly Dictionary<string, FieldViewModel> _fieldsByName = [];
     private readonly Dictionary<string, FieldRowViewModel> _rowsByName = [];
     private readonly Uri? _helpUrl;
     private bool _isExpanded = true;
 
+    /// <param name="allowCustomEditor">偽のとき、手書きの Inspector を探さない（手書きの Inspector が、中で型情報からの自動表示を使うとき）。</param>
+    /// <param name="sink">編集を、シーンのコンポーネントでなく別の入れ物（Volume Profile）に書くとき。無ければシーンに書く。</param>
     internal ComponentInspectorViewModel(
-        ComponentSchema schema, ComponentData data, ComponentEditContext? context = null, SchemaDocument? document = null)
+        ComponentSchema schema, ComponentData data, ComponentEditContext? context = null, SchemaDocument? document = null,
+        bool allowCustomEditor = true, IFieldEditSink? sink = null)
     {
+        _sink = sink;
         Document = document;
         _schema = schema;
         _data = data;
@@ -177,8 +182,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         Fields = fields;
         HasEnabledToggle = _fieldsByName.TryGetValue(EnabledFieldName, out var enabled) && enabled.Schema.FieldType == "bool";
         // 手書きの Inspector（Transform など）があれば、その行を使う。無ければ、型情報から自動で作る（FR-INS-03）。
-        CustomEditor = CustomEditorFactory.TryCreate(schema.TypeName, data, context);
-        Rows = CustomEditor?.Rows ?? BuildRows(fields);
+        CustomEditor = allowCustomEditor ? CustomEditorFactory.TryCreate(schema.TypeName, data, context) : null;
+        // 別の入れ物に書くとき（Volume のオーバーライド）は、行を持ち主（VolumeComponentViewModel）が作る。
+        Rows = CustomEditor?.Rows ?? (sink is null ? BuildRows(fields) : []);
 
         _helpUrl = UnityManualLink.GetUrl(schema.TypeName);
         ResetCommand = new RelayCommand(Reset, () => _context is not null);
@@ -302,6 +308,11 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
             // 直接書くと Undo にも Changed にも載らないので、編集を受け付けない（行は無効になる）。
             return;
         }
+        if (_sink is not null)
+        {
+            _sink.Undo.Execute(_sink.CreateSetValue(field, value));
+            return;
+        }
         if (_context is null)
         {
             field.SetValue(value);
@@ -313,12 +324,27 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>行の編集を受け付けるか。履歴につないでいないときは常に可。つないでいるときは、データに値があるときだけ。</summary>
     internal bool CanEdit(FieldViewModel field)
     {
-        return _context is null || field.IsStored;
+        // Volume のオーバーライドは、override のチェックが外れた行を編集できない（S-02）。
+        return _sink is not null ? !field.HasOverride || field.IsOverridden : _context is null || field.IsStored;
     }
 
     internal FieldDragSession BeginFieldDrag(FieldViewModel field)
     {
-        return new FieldDragSession(field, _context, TypeName);
+        return _sink is not null
+            ? new FieldDragSession(field, _sink.Undo, value => _sink.CreateSetValue(field, value), storedInData: true)
+            : new FieldDragSession(field, _context, TypeName);
+    }
+
+    /// <summary>
+    /// データが外から入れ替わったとき（持ち主が、入れ物の変更を写し直したあと）、値と条件付き表示を読み直させる。
+    /// </summary>
+    internal void NotifyDataReplaced()
+    {
+        foreach (var field in Fields)
+        {
+            field.NotifyDataChanged();
+        }
+        Refresh();
     }
 
     private IReadOnlyList<InspectorRowViewModel> BuildRows(List<FieldViewModel> fields)
@@ -396,11 +422,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        foreach (var field in Fields)
-        {
-            field.NotifyDataChanged();
-        }
-        Refresh();
+        NotifyDataReplaced();
         OnPropertyChanged(nameof(IsEnabled));
     }
 

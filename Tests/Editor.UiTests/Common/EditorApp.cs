@@ -136,11 +136,41 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
+    /// 自動化 ID が <paramref name="automationId"/> の要素を、メインウィンドウと、同じプロセスのポップアップの窓（WPF の Popup は別の窓）から探す。
+    /// <paramref name="timeout"/> までに見つからなければ null。
+    /// </summary>
+    public AutomationElement? WaitForElementAnywhere(string automationId, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var found = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+            if (found is null)
+            {
+                foreach (var window in _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id)))
+                {
+                    found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                    if (found is not null)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (found is not null)
+            {
+                return found;
+            }
+            Thread.Sleep(50);
+        }
+        return null;
+    }
+
+    /// <summary>
     /// 通常の手順で閉じる（ウィンドウの Close。終了時にレイアウトが保存される）。終了するまで待つ。
     /// </summary>
     public void CloseNormally()
     {
-        MainWindow.Close();
+        CloseWindowWhenEnabled();
         if (!_process.WaitForExit(CloseTimeout))
         {
             throw new TimeoutException($"Editor.exe が {CloseTimeout.TotalSeconds} 秒以内に終わらない");
@@ -148,6 +178,30 @@ public sealed class EditorApp : IDisposable
         if (_process.ExitCode != 0)
         {
             throw new InvalidOperationException($"Editor.exe の終了コードが {_process.ExitCode}");
+        }
+    }
+
+    /// <summary>
+    /// メインウィンドウを閉じる。<c>GetMainWindow</c> はプロセスの先頭の窓を返すので、フローティングのパネルの窓が先に出ていると、
+    /// それを返してしまい、無効な窓への Close が ElementNotEnabledException（COM 0x80040200）で失敗する揺れになる。
+    /// そのため、閉じる直前に自動化 ID が MainWindow の窓を探し直し、その窓が有効になるのを上限つきで待って閉じる。
+    /// </summary>
+    private void CloseWindowWhenEnabled()
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (true)
+        {
+            try
+            {
+                var window = _application.GetAllTopLevelWindows(_automation)
+                    .FirstOrDefault(w => w.AutomationId == "MainWindow") ?? MainWindow;
+                window.Close();
+                return;
+            }
+            catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(100);
+            }
         }
     }
 

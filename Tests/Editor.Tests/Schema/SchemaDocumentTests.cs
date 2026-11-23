@@ -79,4 +79,41 @@ public class SchemaDocumentTests
         Assert.Equal(1.0, second.Get("intensity")!.AsObject()["value"]!.GetValue<double>());
         Assert.Throws<KeyNotFoundException>(() => ComponentData.CreateDefault(schema, "NoSuchComponent"));
     }
+
+    [Fact]
+    public void Parse_ReadsVolumeOverridesSeparatelyFromComponents()
+    {
+        const string json = """
+            {
+              "schemaHash": "0000000000000000",
+              "components": [{"type": "Light", "category": "Rendering", "classId": 108, "fields": []}],
+              "volumeOverrides": [
+                {"type": "Bloom", "category": "Post-processing", "classId": 114, "serializedVersion": 1,
+                 "formerNames": [],
+                 "fields": [{"name": "intensity", "ftype": "float", "default": {"override": false, "value": 0.0}, "meta": {"min": 0.0}}]}
+              ],
+              "enums": [],
+              "structs": []
+            }
+            """;
+        var schema = SchemaDocument.Parse(json);
+
+        var bloom = Assert.Single(schema.VolumeOverrides);
+        Assert.Equal("Bloom", bloom.TypeName);
+        Assert.Equal("Post-processing", bloom.Category);
+        Assert.Same(bloom, schema.FindVolumeOverride("Bloom"));
+        Assert.Null(schema.FindComponent("Bloom"));
+        Assert.Null(schema.FindVolumeOverride("Light"));
+        Assert.False(bloom.FindField("intensity")!.DefaultValue!["override"]!.GetValue<bool>());
+        Assert.Single(schema.Components);
+    }
+
+    [Fact]
+    public void Parse_TreatsMissingVolumeOverridesAsEmpty()
+    {
+        var schema = SchemaDocument.Parse("""{"schemaHash": "0000000000000000", "components": [], "enums": []}""");
+
+        Assert.Empty(schema.VolumeOverrides);
+        Assert.Null(schema.FindVolumeOverride("Bloom"));
+    }
 }

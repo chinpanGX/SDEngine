@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core"
              xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+             xmlns:volume="clr-namespace:SDEngine.Editor.Inspector.Volume"
              xmlns:rows="clr-namespace:SDEngine.Editor.Core.Inspector.Rows;assembly=Editor.Core"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -17,6 +18,7 @@
         <ResourceDictionary.MergedDictionaries>
             <local:FieldTemplates />
             <local:TransformEditor />
+            <volume:VolumeEditorView />
         </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <FontFamily x:Key="HeaderIconFont">/Fonts/#Material Symbols Outlined</FontFamily>
