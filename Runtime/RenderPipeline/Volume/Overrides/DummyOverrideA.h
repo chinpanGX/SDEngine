@@ -1,17 +1,22 @@
 #pragma once
 
+#include "Core/Reflection/ValueTypes.h"
 #include "RenderPipeline/Volume/VolumeComponent.h"
 #include "RenderPipeline/Volume/VolumeParameter.h"
 
 namespace SDEngine::RenderPipeline
 {
-    // Inspector の Volume の確認に使う、テスト用のダミーのオーバーライド（FR-INS-06 の最小の形。D-PH-17）。
-    // Float と Bool のパラメータを 1 つずつ持つ。すぐ後ろの要件（FR-VOL-03）が DummyOverrideB を足して、9 種類の
-    // パラメータに広げる。本物のオーバーライドを足したあとも、Add Override に出し続ける（D-PH-15）。
-    // 描画には使わない。
+    // Inspector と Volume の確認に使う、テスト用のダミーのオーバーライド（FR-INS-06 の最小の形を、FR-VOL-03
+    // で広げた。D-PH-17）。 DummyOverrideB と合わせて、D-VOL-02 の 9
+    // 種類のパラメータ（Float、ClampedFloat、MinFloat、Color、Bool、Enum、 Texture、Curve、Vector2）をすべて持つ。A は
+    // Float、Bool、ClampedFloat、MinFloat、Color。 本物のオーバーライドを足したあとも、Release でも Add Override
+    // に出し続ける（D-PH-15）。描画には使わない。
     struct DummyOverrideA : VolumeComponent
     {
         FloatParameter strength{1.0f};
         BoolParameter flag{false};
+        ClampedFloatParameter amount{0.5f, 0.0f, 1.0f};
+        MinFloatParameter floor_value{0.25f, 0.0f};
+        ColorParameter tint{Color{1.0f, 1.0f, 1.0f, 1.0f}, true, true};
     };
 }

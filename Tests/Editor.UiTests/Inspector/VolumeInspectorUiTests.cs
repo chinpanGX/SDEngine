@@ -1,3 +1,4 @@
+using FlaUI.Core.AutomationElements;
 using Xunit;
 
 namespace SDEngine.Editor.UiTests;
@@ -31,7 +32,7 @@ public class VolumeInspectorUiTests
         Assert.True(inspector.Exists("Inspector.DummyOverrideA.Active"));
         Assert.True(inspector.Exists("Inspector.DummyOverrideA.All"));
         Assert.True(inspector.Exists("Inspector.DummyOverrideA.None"));
-        Assert.Equal(["Strength", "Flag"], inspector.RowLabels("DummyOverrideA"));
+        Assert.Equal(["Strength", "Flag", "Amount", "Floor Value", "Tint"], inspector.RowLabels("DummyOverrideA"));
         Assert.True(inspector.Exists("Inspector.DummyOverrideA.strength.Override"));
         Assert.True(inspector.Exists("Inspector.DummyOverrideA.strength"));
         Assert.True(inspector.Exists("Inspector.DummyOverrideA.flag.Override"));
@@ -72,5 +73,39 @@ public class VolumeInspectorUiTests
         Assert.True(inspector.IsEnabled("Inspector.DummyOverrideA.strength"));
         Assert.True(inspector.IsEnabled("Inspector.DummyOverrideA.flag"));
         app.CloseNormally();
+    }
+
+    // 受け入れ条件 5（FR-VOL-03）: Add Override のメニューに、ダミーの 2 種（AutomationId と名前）が出る。画素は見ない。
+    [DesktopFact]
+    public void The_add_override_menu_lists_both_dummy_overrides()
+    {
+        using var app = EditorApp.Launch(testScene: Scene, select: "Global Volume");
+        var inspector = app.Inspector();
+        var timeout = TimeSpan.FromSeconds(10);
+
+        inspector.Invoke("Inspector.Volume.AddOverride");
+        // ポップアップはカテゴリの一覧から始まる。Post-processing を開くと、その中の型が出る
+        var category = app.WaitForElementAnywhere("AddOverride_Category_Post-processing", timeout);
+        Assert.NotNull(category);
+        category.AsButton().Invoke();
+
+        var itemA = app.WaitForElementAnywhere("AddOverride_Item_DummyOverrideA", timeout);
+        var itemB = app.WaitForElementAnywhere("AddOverride_Item_DummyOverrideB", timeout);
+        Assert.NotNull(itemA);
+        Assert.NotNull(itemB);
+        Assert.Contains("Dummy Override A", TextsOf(itemA));
+        Assert.Contains("Dummy Override B", TextsOf(itemB));
+        // A は Profile に入っていて押せない（(added)）。B を押すと、追加してポップアップが閉じる
+        Assert.False(itemA.IsEnabled);
+        Assert.True(itemB.IsEnabled);
+        itemB.AsButton().Invoke();
+        Thread.Sleep(500);
+        app.CloseNormally();
+    }
+
+    // ボタンの中身は StackPanel なので、ボタンの Name は空になる。中の文字（TextBlock）の Name を読む。
+    private static IEnumerable<string> TextsOf(AutomationElement button)
+    {
+        return button.FindAllDescendants().Select(element => element.Name).Where(name => !string.IsNullOrEmpty(name));
     }
 }

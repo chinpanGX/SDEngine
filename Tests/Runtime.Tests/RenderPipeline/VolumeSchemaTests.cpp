@@ -183,7 +183,7 @@ TEST_CASE("a component with the name of an override is stopped")
 }
 
 // FR-INS-06: Inspector の Volume の確認に使う、本体側のダミーのオーバーライド（D-PH-17、D-PH-15）
-TEST_CASE("DummyOverrideA is an override of Post-processing with a Float and a Bool parameter, and not a component")
+TEST_CASE("DummyOverrideA is an override of Post-processing with its parameters in order, and not a component")
 {
     const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());
     CHECK_FALSE(FindByType(schema["components"], "DummyOverrideA").has_value());
@@ -191,13 +191,19 @@ TEST_CASE("DummyOverrideA is an override of Post-processing with a Float and a B
     const auto dummy = FindByType(schema["volumeOverrides"], "DummyOverrideA");
     REQUIRE(dummy.has_value());
     CHECK((*dummy)["category"] == "Post-processing");
-    REQUIRE((*dummy)["fields"].size() == 2);
+    REQUIRE((*dummy)["fields"].size() == 5);
     CHECK((*dummy)["fields"][0]["name"] == "strength");
     CHECK((*dummy)["fields"][0]["ftype"] == "float");
     CHECK((*dummy)["fields"][0]["default"] == nlohmann::json{{"override", false}, {"value", 1.0}});
     CHECK((*dummy)["fields"][1]["name"] == "flag");
     CHECK((*dummy)["fields"][1]["ftype"] == "bool");
     CHECK((*dummy)["fields"][1]["default"] == nlohmann::json{{"override", false}, {"value", false}});
+    CHECK((*dummy)["fields"][2]["name"] == "amount");
+    CHECK((*dummy)["fields"][2]["meta"]["range"] == nlohmann::json::array({0.0, 1.0}));
+    CHECK((*dummy)["fields"][3]["name"] == "floorValue");
+    CHECK((*dummy)["fields"][3]["meta"]["min"] == 0.0);
+    CHECK((*dummy)["fields"][4]["name"] == "tint");
+    CHECK((*dummy)["fields"][4]["ftype"] == "color");
 }
 
 TEST_CASE("DummyOverrideA is registered in the volume component registry and is created with its defaults")
@@ -206,7 +212,7 @@ TEST_CASE("DummyOverrideA is registered in the volume component registry and is 
     const auto info = registry.Find("DummyOverrideA");
     REQUIRE(info.has_value());
     CHECK(info->get().category == "Post-processing");
-    CHECK(info->get().parameter_accessors.size() == 2);
+    CHECK(info->get().parameter_accessors.size() == 5);
 
     const auto created = registry.Create(info->get());
     const auto* dummy = dynamic_cast<const SDEngine::RenderPipeline::DummyOverrideA*>(created.get());

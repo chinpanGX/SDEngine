@@ -128,6 +128,36 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
+    /// 自動化 ID が <paramref name="automationId"/> の要素を、メインウィンドウと、同じプロセスのポップアップの窓（WPF の Popup は別の窓）から探す。
+    /// <paramref name="timeout"/> までに見つからなければ null。
+    /// </summary>
+    public AutomationElement? WaitForElementAnywhere(string automationId, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var found = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+            if (found is null)
+            {
+                foreach (var window in _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id)))
+                {
+                    found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                    if (found is not null)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (found is not null)
+            {
+                return found;
+            }
+            Thread.Sleep(50);
+        }
+        return null;
+    }
+
+    /// <summary>
     /// 通常の手順で閉じる（ウィンドウの Close。終了時にレイアウトが保存される）。終了するまで待つ。
     /// </summary>
     public void CloseNormally()

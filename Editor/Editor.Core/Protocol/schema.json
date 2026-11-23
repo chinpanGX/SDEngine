@@ -1,5 +1,5 @@
 {
-  "schemaHash": "2b87bd2280d1e3f3",
+  "schemaHash": "f7c84ab75ff035ab",
   "components": [
     {
       "category": "Rendering",
@@ -380,6 +380,23 @@
       ]
     },
     {
+      "name": "DummyBlendMode",
+      "values": [
+        {
+          "name": "Add",
+          "value": 0
+        },
+        {
+          "name": "Multiply",
+          "value": 1
+        },
+        {
+          "name": "Screen",
+          "value": 2
+        }
+      ]
+    },
+    {
       "name": "GizmoPivot",
       "values": [
         {
@@ -536,11 +553,110 @@
           "ftype": "bool",
           "meta": {},
           "name": "flag"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.5
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "amount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.25
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "floorValue"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {
+            "hdr": true,
+            "showAlpha": true
+          },
+          "name": "tint"
         }
       ],
       "formerNames": [],
       "serializedVersion": 1,
       "type": "DummyOverrideA"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "Multiply"
+          },
+          "enum": "DummyBlendMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": ""
+          },
+          "ftype": "ref",
+          "meta": {},
+          "name": "mask",
+          "ref": {
+            "assetType": "Texture",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "response"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.5,
+              0.5
+            ]
+          },
+          "ftype": "vec2",
+          "meta": {},
+          "name": "center"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "DummyOverrideB"
     }
   ]
 }

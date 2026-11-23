@@ -39,6 +39,7 @@
     <ClCompile Include="RenderPipeline.cpp" />
     <ClCompile Include="ShaderHotReload.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideA.cpp" />
+    <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
     <ClCompile Include="Volume\VolumeComponent.cpp" />
     <ClCompile Include="Volume\VolumeManager.cpp" />
     <ClCompile Include="Volume\VolumeProfile.cpp" />
@@ -46,6 +47,7 @@
     <ClCompile Include="Volume\VolumeStack.cpp" />
     <ClInclude Include="ShaderHotReload.h" />
     <ClInclude Include="Volume\Overrides\DummyOverrideA.h" />
+    <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
     <ClInclude Include="Volume\VolumeComponent.h" />
     <ClInclude Include="Volume\VolumeComponentRegistration.h" />
     <ClInclude Include="Volume\VolumeInput.h" />
