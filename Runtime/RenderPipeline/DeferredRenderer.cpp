@@ -30,6 +30,8 @@
 #include "RenderPipeline/Passes/ShadowMapPass.h"
 #include "RenderPipeline/Passes/TonemapPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
+#include "RenderPipeline/Toon/MToonObjectConstants.h"
+#include "RenderPipeline/Toon/ToonForwardPass.h"
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
@@ -133,12 +135,13 @@ namespace SDEngine::RenderPipeline
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
         const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
         const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
+        const auto toon = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS");
         const auto shadow_caster = CompilePair(compiler, *directory, "ShadowCaster.hlsl");
         const auto debug_view = CompilePair(compiler, *directory, "DebugView.hlsl");
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
-        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !shadow_caster || !debug_view ||
+        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !toon || !shadow_caster || !debug_view ||
             !debug_present || !background_fill || !wireframe)
         {
             return std::unexpected(E_FAIL);
@@ -197,6 +200,20 @@ namespace SDEngine::RenderPipeline
                 return std::unexpected(transparent_pso.error());
             }
             data.transparent[double_sided] = std::move(*transparent_pso);
+
+            // MToon: 不透明として深度に書く（Forward+）。
+            Rhi::GraphicsPipelineOptions toon_options;
+            toon_options.depth_format = DEPTH_FORMAT;
+            toon_options.depth_write = true;
+            toon_options.double_sided = double_sided != 0;
+            auto toon_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, toon->vertex, toon->pixel,
+                                                                      SCENE_COLOR_FORMAT, toon_options),
+                                   "MToon の PSO を作れない");
+            if (!toon_pso)
+            {
+                return std::unexpected(toon_pso.error());
+            }
+            data.toon[double_sided] = std::move(*toon_pso);
         }
 
         // 影の深度（D32_FLOAT）。Depth Bias は PSO のラスタライザの深度バイアスで掛ける（Normal Bias は
@@ -324,6 +341,7 @@ namespace SDEngine::RenderPipeline
         DeferredPassData& d = this->data;
         d.draws.clear();
         d.transparent_draws.clear();
+        d.toon_draws.clear();
         d.punctual_light_count = 0;
         d.shadow_cascade_count = 0;
         d.shadow_atlas.tiles.clear();
@@ -338,7 +356,16 @@ namespace SDEngine::RenderPipeline
         {
             if (item.model < models.size() && item.mesh < models[item.model].meshes.size())
             {
-                primitive_total += static_cast<uint32_t>(models[item.model].meshes[item.mesh].primitives.size());
+                const auto count = static_cast<uint32_t>(models[item.model].meshes[item.mesh].primitives.size());
+                primitive_total += count;
+                // MToon の物体の定数は、ObjectConstants 2 つ分（MToonObjectConstants）。
+                for (uint32_t i = 0; i < count && i < item.material_count; ++i)
+                {
+                    if (scene.materials[item.material_first + i].mtoon)
+                    {
+                        ++primitive_total;
+                    }
+                }
             }
         }
         const uint64_t size = sizeof(FrameConstants) + static_cast<uint64_t>(primitive_total) * sizeof(ObjectConstants);
@@ -388,6 +415,31 @@ namespace SDEngine::RenderPipeline
                                                          ? &scene.materials[item.material_first + primitive_index]
                                                          : nullptr;
                 ++primitive_index;
+
+                // VRM（MToon）のマテリアルは、Lit の描画項目に入れず、Toon の Forward+ で描く。
+                if (reference != nullptr && reference->mtoon)
+                {
+                    const GpuModel& toon_model = reference->model != NO_MODEL && reference->model < models.size()
+                                                     ? models[reference->model]
+                                                     : model;
+                    const uint32_t toon_index = reference->model != NO_MODEL ? reference->material : primitive.material;
+                    if (toon_index < toon_model.mtoon_materials.size())
+                    {
+                        const MToonObjectConstants toon_object =
+                            MakeMToonObjectConstants(toon_model.mtoon_materials[toon_index], item.world, d.exposure);
+                        const uint64_t toon_offset =
+                            sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
+                        Check(object_count + 2 <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
+                        std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
+                        object_count += 2;
+                        d.toon_draws.push_back({.vertex_index = primitive.vertices->GetSrvIndex(),
+                                                .index_index = primitive.indices->GetSrvIndex(),
+                                                .index_count = primitive.index_count,
+                                                .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
+                                                .double_sided = toon_model.mtoon_materials[toon_index].double_sided});
+                        continue;
+                    }
+                }
 
                 LitMaterialGpu converted;
                 const LitMaterialGpu* material = nullptr;
@@ -656,6 +708,10 @@ namespace SDEngine::RenderPipeline
             AddShadowMapPass(graph, d);
             AddClusteredLightCullingPass(graph, d);
             AddDeferredLightingPass(graph, d);
+            if (!d.toon_draws.empty())
+            {
+                AddToonForwardPass(graph, depth, d);
+            }
             if (!d.transparent_draws.empty())
             {
                 AddTransparentPass(graph, depth, d);

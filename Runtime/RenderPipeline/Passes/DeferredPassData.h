@@ -64,6 +64,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> tonemap;
         // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> toon[2];
         // 影を描く（深度だけ。FR-RND-04）。
         // 添字は ShadowDepthBiasLevel。段ごとにラスタライザの深度バイアスが違う。
         std::array<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>, SHADOW_DEPTH_BIAS_LEVELS>
@@ -99,6 +100,7 @@ namespace SDEngine::RenderPipeline
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
         std::vector<TransparentDrawItem> transparent_draws;
+        std::vector<DeferredDrawItem> toon_draws;
         RenderHardwareInterface::DescriptorIndex ring_index = 0;
         uint32_t frame_offset = 0;
         // リングの中の ClusterConstants と PunctualLightGpu の並びの場所、ライトの数、捨てた数を読み戻す枠。

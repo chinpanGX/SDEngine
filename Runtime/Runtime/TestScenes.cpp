@@ -569,6 +569,9 @@ namespace SDEngine
             Float3 ambient;
             // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
             std::string_view asset_folder;
+            // リポジトリ直下からの相対の走査先（同梱の資材。例: Assets/Characters/...）。空でなければ、表の根を
+            // リポジトリ直下にし、asset_folder と --asset-root は Tests/Data の下として足す。
+            std::string_view repo_asset_folder;
             // true なら、--editor-overlay が無くても、エディタ用の表示（FR-SV-02）を描く。
             bool always_editor_overlay = false;
             // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
@@ -602,15 +605,22 @@ namespace SDEngine
             const std::string scene_text((std::istreambuf_iterator<char>(scene_stream)),
                                          std::istreambuf_iterator<char>());
 
-            // GUID の表（Sponza の .meta）と、シーンの ECS。
+            // GUID の表（Sponza の .meta）と、シーンの ECS。表のパスは project_root からの相対。
+            const std::filesystem::path project_root =
+                options.repo_asset_folder.empty() ? data_directory : data_directory.parent_path().parent_path();
+            const std::string data_prefix = options.repo_asset_folder.empty() ? std::string() : "Tests/Data/";
             Asset::AssetRegistry registry;
             {
                 // 走査のフォルダ: シーンごとの既定と、--asset-root（Tests/Data の下のものだけ。表のパスは Tests/Data
                 // からの相対）。
                 std::vector<std::string> asset_folders;
+                if (!options.repo_asset_folder.empty())
+                {
+                    asset_folders.emplace_back(options.repo_asset_folder);
+                }
                 if (!options.asset_folder.empty())
                 {
-                    asset_folders.emplace_back(options.asset_folder);
+                    asset_folders.push_back(data_prefix + std::string(options.asset_folder));
                 }
                 for (const std::filesystem::path& root : request.asset_roots)
                 {
@@ -622,11 +632,11 @@ namespace SDEngine
                             std::format("--asset-root がテストデータの外（無視する）: {}", root.generic_string()));
                         continue;
                     }
-                    asset_folders.push_back(relative.generic_string());
+                    asset_folders.push_back(data_prefix + relative.generic_string());
                 }
                 if (!asset_folders.empty())
                 {
-                    registry.Scan(data_directory, asset_folders);
+                    registry.Scan(project_root, asset_folders);
                 }
             }
             Scene::Scene scene;
@@ -682,7 +692,7 @@ namespace SDEngine
             RenderPipeline::TextureUploader textures(device, **heap, **frames);
             RenderPipeline::ModelUploader uploader(device, **heap, **frames, textures);
             // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
-            ModelLibrary library(registry, data_directory);
+            ModelLibrary library(registry, project_root);
             extract.models = &library;
             // 呼び出し元に残さないよう、どの終わり方でも外す。
             struct ExtractContextReset
@@ -703,7 +713,7 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
-            auto material_cache = Report(RenderPipeline::MaterialCache::Create(textures, registry, data_directory),
+            auto material_cache = Report(RenderPipeline::MaterialCache::Create(textures, registry, project_root),
                                          "マテリアルの表を作れない");
             if (!material_cache)
             {
@@ -1055,13 +1065,36 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // MToon（FR-TOON-02）。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
+        // 走査先で引く（Tests/Data に VRM を二重に持たない）。
+        Result<TestSceneImage> RenderToon(Rhi::Device& device, const TestSceneRequest& request,
+                                          std::string_view scene_file)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = scene_file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample"});
+        }
+
+        Result<TestSceneImage> RenderToonUpperBody(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_upper_body.scene");
+        }
+
+        Result<TestSceneImage> RenderToonFullBody(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_full_body.scene");
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 12> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 14> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
@@ -1072,7 +1105,9 @@ namespace SDEngine
                                                             {"test_placement", &RenderPlacementScene},
                                                             {"test_render_graph", &RenderRenderGraph},
                                                             {"test_clustered_lights", &RenderClusteredLights},
-                                                            {"test_shadows", &RenderShadows}}};
+                                                            {"test_shadows", &RenderShadows},
+                                                            {"test_toon_upper_body", &RenderToonUpperBody},
+                                                            {"test_toon_full_body", &RenderToonFullBody}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

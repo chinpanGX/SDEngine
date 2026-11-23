@@ -1,0 +1,165 @@
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <numbers>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "Common/GpuTestContext.h"
+#include "Common/Tolerances.h"
+#include "Core/Log.h"
+#include "Core/Math.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
+#include "RenderPipeline/Toon/MToonReference.h"
+#include "Shaders/MToonShading.h"
+
+// FR-TOON-02 受け入れ条件 (2)、(3)。共通ヘッダ（MToonShading.h）の float と、double の参照実装（MToonReference）と、GPU
+// を比べる。
+namespace
+{
+    namespace Reference = SDEngine::RenderPipeline::MToonReference;
+    using SDEngine::Double3;
+
+    // 入力の並び: 法線と光の向きの角度（0 から 180 度を 15 度ごと）、影の減衰（0、0.5、1）、shadingShift（-1、0、1）、
+    // shadingToony（0、0.5、0.9、1）、giEqualization（0、0.9、1）、rimFresnelPower（0.5、5）、rimLift（0、0.3）、
+    // rimLightingMix（0、1）。色と SH9 は固定の値。
+    std::vector<MToonShadeInput> MakeCases()
+    {
+        MToonSh9 sh9{};
+        for (int i = 0; i < 9; ++i)
+        {
+            sh9.c[i] = {0.9f / (1.0f + static_cast<float>(i)), 0.5f - 0.07f * static_cast<float>(i),
+                        0.2f + 0.05f * static_cast<float>(i % 3)};
+        }
+        const float3 view = normalize(float3{0.3f, 0.5f, 0.81f});
+        std::vector<MToonShadeInput> cases;
+        for (int degrees = 0; degrees <= 180; degrees += 15)
+        {
+            const float angle = static_cast<float>(degrees) * std::numbers::pi_v<float> / 180.0f;
+            for (const float shadow : {0.0f, 0.5f, 1.0f})
+                for (const float shift : {-1.0f, 0.0f, 1.0f})
+                    for (const float toony : {0.0f, 0.5f, 0.9f, 1.0f})
+                        for (const float gi : {0.0f, 0.9f, 1.0f})
+                            for (const float power : {0.5f, 5.0f})
+                                for (const float lift : {0.0f, 0.3f})
+                                    for (const float mix : {0.0f, 1.0f})
+                                    {
+                                        MToonShadeInput c{};
+                                        c.surface.normal = {0.0f, 1.0f, 0.0f};
+                                        c.surface.view = view;
+                                        c.surface.lit_color = {0.9f, 0.7f, 0.6f};
+                                        c.surface.shade_color = {0.4f, 0.3f, 0.35f};
+                                        c.surface.emission = {0.05f, 0.0f, 0.1f};
+                                        c.surface.matcap = {0.1f, 0.12f, 0.08f};
+                                        c.surface.rim_color = {0.8f, 0.9f, 1.0f};
+                                        c.surface.rim_multiply = {1.0f, 0.5f, 0.75f};
+                                        c.surface.shading_shift = shift;
+                                        c.surface.shading_toony = toony;
+                                        c.surface.gi_equalization = gi;
+                                        c.surface.rim_fresnel_power = power;
+                                        c.surface.rim_lift = lift;
+                                        c.surface.rim_lighting_mix = mix;
+                                        c.light.direction = {std::sin(angle), std::cos(angle), 0.0f};
+                                        c.light.color = {2.0f, 1.8f, 1.5f};
+                                        c.light.shadow_attenuation = shadow;
+                                        c.sh9 = sh9;
+                                        cases.push_back(c);
+                                    }
+        }
+        return cases;
+    }
+
+    double MaxError(const float3& actual, const Double3& expected)
+    {
+        return std::max(
+            {std::abs(actual.x - expected.x), std::abs(actual.y - expected.y), std::abs(actual.z - expected.z)});
+    }
+
+    double MaxScaledError(const float3& actual, const Double3& expected)
+    {
+        const auto scaled = [](double a, double e) { return std::abs(a - e) / std::max(1.0, std::abs(e)); };
+        return std::max({scaled(actual.x, expected.x), scaled(actual.y, expected.y), scaled(actual.z, expected.z)});
+    }
+}
+
+TEST_CASE("the shared MToon header compiled as C++ matches the double reference within 1e-5") // (2)
+{
+    double max_error = 0.0;
+    for (const MToonShadeInput& c : MakeCases())
+    {
+        max_error = std::max(max_error, MaxError(MToonShade(c.surface, c.light, c.sh9), Reference::Shade(c)));
+    }
+    SDEngine::LogInfo(std::format("MToon CPU max error: {}", max_error));
+    CHECK(max_error <= SDEngine::Tests::GetTolerance("mtoon_cpu"));
+}
+
+TEST_CASE("each MToon term matches the reference on its own") // (2) の補助。項ごとに切り分ける
+{
+    double factor_error = 0.0;
+    double direct_error = 0.0;
+    double gi_error = 0.0;
+    double rim_error = 0.0;
+    double emission_error = 0.0;
+    for (const MToonShadeInput& c : MakeCases())
+    {
+        factor_error = std::max(factor_error, std::abs(MToonShadingFactor(c.surface, c.light) -
+                                                       Reference::ShadingFactor(c.surface, c.light)));
+        direct_error = std::max(
+            direct_error, MaxError(MToonDirectLight(c.surface, c.light), Reference::DirectLight(c.surface, c.light)));
+        gi_error = std::max(gi_error, MaxError(MToonGlobalIllumination(c.surface, c.sh9),
+                                               Reference::GlobalIllumination(c.surface, c.sh9)));
+        const float3 lighting = float3{0.5f, 0.6f, 0.7f};
+        rim_error =
+            std::max(rim_error, MaxError(MToonRim(c.surface, lighting), Reference::Rim(c.surface, {0.5, 0.6, 0.7})));
+        emission_error = std::max(emission_error, MaxError(MToonEmission(c.surface), Reference::Emission(c.surface)));
+    }
+    const double tolerance = SDEngine::Tests::GetTolerance("mtoon_cpu");
+    CHECK(factor_error <= tolerance);
+    CHECK(direct_error <= tolerance);
+    CHECK(gi_error <= tolerance);
+    CHECK(rim_error <= tolerance);
+    CHECK(emission_error <= tolerance);
+}
+
+TEST_CASE("MToon shading keeps its basic behaviour")
+{
+    MToonShadeInput c = MakeCases().front();
+    c.light.shadow_attenuation = 1.0f;
+    c.surface.shading_shift = 0.0f;
+    c.surface.shading_toony = 0.5f;
+    c.light.direction = {0.0f, 1.0f, 0.0f}; // 法線と同じ向き: Lit
+    CHECK(MToonShadingFactor(c.surface, c.light) == doctest::Approx(1.0f));
+    c.light.direction = {0.0f, -1.0f, 0.0f}; // 逆: Shade
+    CHECK(MToonShadingFactor(c.surface, c.light) == doctest::Approx(0.0f));
+    c.light.direction = {0.0f, 1.0f, 0.0f};
+    c.light.shadow_attenuation = 0.0f; // 影の中は Shade
+    CHECK(MToonShadingFactor(c.surface, c.light) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("MToon on the GPU matches the double reference within 1e-4 x max(1, |cpu|)") // (3)
+{
+    SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
+    const std::vector<MToonShadeInput> inputs = MakeCases();
+    const std::vector<float3> gpu_values =
+        SDEngine::Tests::RunComputeAndReadBack<float3>(gpu, "MToonReadback.hlsl", inputs);
+    REQUIRE(gpu_values.size() == inputs.size());
+    double max_scaled_error = 0.0;
+    for (size_t i = 0; i < inputs.size(); ++i)
+    {
+        max_scaled_error = std::max(max_scaled_error, MaxScaledError(gpu_values[i], Reference::Shade(inputs[i])));
+    }
+    SDEngine::LogInfo(std::format("MToon GPU max scaled error: {}", max_scaled_error)); // 暫定値の記録
+    CHECK(max_scaled_error <= SDEngine::Tests::GetTolerance("mtoon_gpu"));
+    CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("MToon.hlsl compiles for the vertex and pixel stages")
+{
+    namespace Rhi = SDEngine::RenderHardwareInterface;
+    const auto directory = Rhi::GetShaderDirectory();
+    REQUIRE(directory.has_value());
+    Rhi::ShaderCompiler compiler;
+    CHECK(compiler.Compile(*directory / "MToon.hlsl", "MToonVS", Rhi::ShaderStage::Vertex).has_value());
+    CHECK(compiler.Compile(*directory / "MToon.hlsl", "PSMain", Rhi::ShaderStage::Pixel).has_value());
+}

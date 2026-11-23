@@ -1,0 +1,73 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "Core/Math.h"
+#include "RenderPipeline/FrameConstants.h"
+#include "RenderPipeline/Toon/MToonMaterialGpu.h"
+
+namespace SDEngine::RenderPipeline
+{
+    // MToon の物体 1 回の描画の定数（352 バイト）。MToon.hlsl の TOON_* と同じ並び。リングでは、通常の
+    // ObjectConstants（176 バイト）2 つ分の場所を使う。
+    struct MToonTextureConstants
+    {
+        uint32_t index;
+        uint32_t tex_coord;
+        float rotation;
+        uint32_t padding;
+        Float4 offset_scale; // xy offset、zw scale
+    };
+    static_assert(sizeof(MToonTextureConstants) == 32);
+
+    struct MToonObjectConstants
+    {
+        Float4 world_column0;
+        Float4 world_column1;
+        Float4 world_column2;
+        Float4 base_color;
+        Float4 shade;    // xyz Shade の色、w shading_shift
+        Float4 emission; // xyz Emission、w shading_toony
+        Float4 matcap;   // xyz MatCap の係数、w gi_equalization
+        Float4 rim;      // xyz Rim の色、w fresnel_power
+        Float4 params;   // x rim_lift、y rim_lighting_mix、z alpha_cutoff、w exposure
+        uint32_t alpha_mask;
+        uint32_t shading_shift_texture_set;
+        float shading_shift_texture_scale;
+        uint32_t padding;
+        // base、shade_multiply、shading_shift、emissive、matcap、rim_multiply の順。
+        MToonTextureConstants textures[6];
+    };
+    static_assert(sizeof(MToonObjectConstants) == 2 * sizeof(ObjectConstants));
+    static_assert(offsetof(MToonObjectConstants, base_color) == 48);
+    static_assert(offsetof(MToonObjectConstants, params) == 128);
+    static_assert(offsetof(MToonObjectConstants, alpha_mask) == 144);
+    static_assert(offsetof(MToonObjectConstants, textures) == 160);
+
+    // マテリアルと、ワールド行列と露出から、物体の定数を作る。
+    [[nodiscard]] inline MToonObjectConstants MakeMToonObjectConstants(const MToonMaterialGpu& m,
+                                                                       const Matrix4x4& world, float exposure) noexcept
+    {
+        MToonObjectConstants c = {};
+        StoreAffineColumns(world, c.world_column0, c.world_column1, c.world_column2);
+        c.base_color = m.base_color;
+        c.shade = {m.shade_color.x, m.shade_color.y, m.shade_color.z, m.shading_shift};
+        c.emission = {m.emission.x, m.emission.y, m.emission.z, m.shading_toony};
+        c.matcap = {m.matcap.x, m.matcap.y, m.matcap.z, m.gi_equalization};
+        c.rim = {m.rim_color.x, m.rim_color.y, m.rim_color.z, m.rim_fresnel_power};
+        c.params = {m.rim_lift, m.rim_lighting_mix, m.alpha_cutoff, exposure};
+        c.alpha_mask = m.alpha_mask ? 1u : 0u;
+        c.shading_shift_texture_set = m.shading_shift_texture_set ? 1u : 0u;
+        c.shading_shift_texture_scale = m.shading_shift_texture_scale;
+        const MToonTextureGpu* const sources[6] = {&m.base_texture,          &m.shade_multiply_texture,
+                                                   &m.shading_shift_texture, &m.emissive_texture,
+                                                   &m.matcap_texture,        &m.rim_multiply_texture};
+        for (int i = 0; i < 6; ++i)
+        {
+            const MToonTextureGpu& t = *sources[i];
+            c.textures[i] = {t.index, t.tex_coord, t.rotation, 0, {t.offset.x, t.offset.y, t.scale.x, t.scale.y}};
+        }
+        return c;
+    }
+}

@@ -1,0 +1,185 @@
+// MToon（VRMC_materials_mtoon 1.0）を、Scene Color（HDR）へ Forward+ で描く（FR-TOON-02、D-TOON-04）。
+// Deferred Lighting のあと、Transparent の前に呼ぶ。式は MToonShading.h（C++ の参照実装と同じ）。
+// 光は Directional 1 つと、クラスタのライトリストの Point と Spot を 1 灯ずつ MToonDirectLight で足す。環境光は
+// 一様な放射輝度 1 の SH9（SH9 ができるまで。ToonAmbient.cpp と同じ）。Scene Color に書く前に露出で割る
+// （ToonExposureCompensate）。
+//
+// ルート定数は DrawCommon.hlsli のとおり。物体の定数は MToonObjectConstants（RenderPipeline/Toon）の並び。
+// 頂点の形式は 32 バイト（位置、法線、UV 0）。UV 1 以降は無いので、テクスチャの tex_coord は見ない。
+#include "ClusteredLighting.hlsli"
+#include "DrawCommon.hlsli"
+#include "MToonShading.h"
+#include "Shadows.hlsli"
+
+static const uint TOON_BASE_COLOR = 48;
+static const uint TOON_SHADE = 64;      // xyz Shade の色、w shading_shift
+static const uint TOON_EMISSION = 80;   // xyz Emission、w shading_toony
+static const uint TOON_MATCAP = 96;     // xyz MatCap の係数、w gi_equalization
+static const uint TOON_RIM = 112;       // xyz Rim の色、w fresnel_power
+static const uint TOON_PARAMS = 128;    // x rim_lift, y rim_lighting_mix, z alpha_cutoff, w exposure
+static const uint TOON_FLAGS = 144;     // x alpha_mask, y shading_shift のテクスチャの有無, z その scale
+static const uint TOON_TEXTURES = 160;  // 1 つ 32 バイト x 6（base, shade, shift, emissive, matcap, rim）
+static const uint TOON_TEXTURE_STRIDE = 32;
+
+struct ToonInterpolants
+{
+    float4 position : SV_Position;
+    float3 world_position : TEXCOORD0;
+    float3 world_normal : NORMAL;
+    float2 uv : TEXCOORD1;
+};
+
+ToonInterpolants MToonVS(uint id : SV_VertexID)
+{
+    ByteAddressBuffer vertices = ResourceDescriptorHeap[vertex_buffer_index];
+    ByteAddressBuffer indices = ResourceDescriptorHeap[index_buffer_index];
+    ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
+
+    const uint vertex_offset = indices.Load(id * 4) * 32;
+    const float3 position = asfloat(vertices.Load3(vertex_offset));
+    const float3 normal = asfloat(vertices.Load3(vertex_offset + 12));
+    const float2 uv = asfloat(vertices.Load2(vertex_offset + 24));
+
+    const float4 world0 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD));
+    const float4 world1 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD + 16));
+    const float4 world2 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD + 32));
+
+    const float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
+    ToonInterpolants output;
+    output.position = mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_VIEW_PROJ));
+    output.world_position = world_position;
+    output.world_normal = TransformAffine(normal, 0.0, world0, world1, world2);
+    output.uv = uv;
+    return output;
+}
+
+// KHR_texture_transform を掛けた UV でテクスチャを引く。slot は TOON_TEXTURES の中の番号。
+float4 SampleToonTexture(ByteAddressBuffer ring, SamplerState texture_sampler, uint slot, float2 uv)
+{
+    const uint base = object_ring_offset + TOON_TEXTURES + slot * TOON_TEXTURE_STRIDE;
+    const uint4 head = ring.Load4(base);
+    const float4 transform = asfloat(ring.Load4(base + 16));
+    const float rotation = asfloat(head.z);
+    const float2 scaled = uv * transform.zw;
+    float sine;
+    float cosine;
+    sincos(rotation, sine, cosine);
+    const float2 rotated = float2(cosine * scaled.x + sine * scaled.y, -sine * scaled.x + cosine * scaled.y);
+    Texture2D<float4> texture = ResourceDescriptorHeap[head.x];
+    return texture.Sample(texture_sampler, rotated + transform.xy);
+}
+
+float4 PSMain(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_Target
+{
+    ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
+    const float3 camera_position = asfloat(ring.Load3(frame_ring_offset + FRAME_CAMERA));
+    const uint sampler_index = ring.Load(frame_ring_offset + FRAME_CAMERA + 12);
+    const float3 to_light = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_DIRECTION));
+    const float3 light_radiance = asfloat(ring.Load3(frame_ring_offset + FRAME_LIGHT_RADIANCE));
+    const float4 base_color = asfloat(ring.Load4(object_ring_offset + TOON_BASE_COLOR));
+    const float4 shade = asfloat(ring.Load4(object_ring_offset + TOON_SHADE));
+    const float4 emission = asfloat(ring.Load4(object_ring_offset + TOON_EMISSION));
+    const float4 matcap = asfloat(ring.Load4(object_ring_offset + TOON_MATCAP));
+    const float4 rim = asfloat(ring.Load4(object_ring_offset + TOON_RIM));
+    const float4 params = asfloat(ring.Load4(object_ring_offset + TOON_PARAMS));
+    const uint4 flags = ring.Load4(object_ring_offset + TOON_FLAGS);
+    const float exposure = params.w;
+
+    SamplerState texture_sampler = SamplerDescriptorHeap[sampler_index];
+    const float4 base_sample = SampleToonTexture(ring, texture_sampler, 0, input.uv);
+    const float alpha = base_color.a * base_sample.a;
+    if (flags.x != 0)
+    {
+        clip(alpha - params.z);
+    }
+
+    float3 normal = normalize(input.world_normal);
+    if (!is_front_face)
+    {
+        normal = -normal;
+    }
+    const float3 view = normalize(camera_position - input.world_position);
+
+    MToonSurface surface;
+    surface.normal = normal;
+    surface.view = view;
+    surface.lit_color = base_color.rgb * base_sample.rgb;
+    surface.shade_color = shade.rgb * SampleToonTexture(ring, texture_sampler, 1, input.uv).rgb;
+    surface.emission = emission.rgb * SampleToonTexture(ring, texture_sampler, 3, input.uv).rgb;
+    surface.shading_shift = shade.w;
+    if (flags.y != 0)
+    {
+        surface.shading_shift += SampleToonTexture(ring, texture_sampler, 2, input.uv).r * asfloat(flags.z);
+    }
+    surface.shading_toony = emission.w;
+    surface.gi_equalization = matcap.w;
+    surface.rim_color = rim.rgb;
+    surface.rim_fresnel_power = rim.w;
+    surface.rim_lift = params.x;
+    surface.rim_lighting_mix = params.y;
+    surface.rim_multiply = SampleToonTexture(ring, texture_sampler, 5, input.uv).rgb;
+
+    // MatCap の UV: 視線に直交する、ワールドの上を保った基底。MatCap のテクスチャが無いときは、係数が 0。
+    const float3 world_view_x = normalize(float3(view.z, 0.0, -view.x));
+    const float3 world_view_y = cross(view, world_view_x);
+    const float2 matcap_uv = float2(dot(world_view_x, normal), dot(world_view_y, normal)) * 0.5 + 0.5;
+    const uint matcap_index = ring.Load(object_ring_offset + TOON_TEXTURES + 4 * TOON_TEXTURE_STRIDE);
+    Texture2D<float4> matcap_texture = ResourceDescriptorHeap[matcap_index];
+    surface.matcap = matcap.rgb * matcap_texture.Sample(texture_sampler, matcap_uv).rgb;
+
+    // 直接光。Directional。
+    float3 direct = float3(0.0, 0.0, 0.0);
+    {
+        MToonLight light;
+        light.direction = to_light;
+        light.color = light_radiance * exposure;
+        light.shadow_attenuation = SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);
+        direct += MToonDirectLight(surface, light);
+    }
+
+    // Point と Spot（クラスタのライトリスト）。
+    const ClusterConstants cluster_constants = LoadClusterConstants(ring, cluster_constants_offset);
+    ByteAddressBuffer clusters = ResourceDescriptorHeap[cluster_buffer_index];
+    const float view_depth = mul(float4(input.world_position, 1.0), cluster_constants.view).z;
+    const uint cluster_index = ComputeClusterIndex(cluster_constants, uint2(input.position.xy), view_depth);
+    const uint count = min(clusters.Load(CLUSTER_COUNTS_OFFSET + cluster_index * 4), MAX_LIGHTS_PER_CLUSTER);
+    const uint index_base = CLUSTER_INDICES_OFFSET + cluster_index * MAX_LIGHTS_PER_CLUSTER * 4;
+    for (uint i = 0; i < count; ++i)
+    {
+        const uint base = punctual_lights_offset + clusters.Load(index_base + i * 4) * 64;
+        const float4 position_range = asfloat(ring.Load4(base));
+        const float3 light_vector = position_range.xyz - input.world_position;
+        const float distance = length(light_vector);
+        if (distance >= position_range.w)
+        {
+            continue;
+        }
+        const float3 light_direction = light_vector / max(distance, 1e-4);
+        float attenuation = DistanceAttenuation(distance, position_range.w);
+        const bool is_spot = ring.Load(base + 52) == 1;
+        if (is_spot)
+        {
+            const float spot_angle_scale = asfloat(ring.Load(base + 28));
+            const float3 spot_direction = asfloat(ring.Load3(base + 32));
+            const float spot_angle_offset = asfloat(ring.Load(base + 44));
+            attenuation *= SpotAttenuation(dot(-light_direction, spot_direction), spot_angle_scale, spot_angle_offset);
+        }
+        MToonLight light;
+        light.direction = light_direction;
+        light.color = asfloat(ring.Load3(base + 16)) * exposure * attenuation;
+        light.shadow_attenuation = SamplePunctualShadow(ring, shadow_ring_offset, ring.Load(base + 56), is_spot,
+                                                        position_range.xyz, input.world_position);
+        direct += MToonDirectLight(surface, light);
+    }
+
+    // 環境光: 一様な放射輝度 1 の SH9（L0 の係数 2 sqrt(pi)）。
+    MToonSh9 sh9;
+    [unroll] for (uint k = 0; k < 9; ++k)
+    {
+        sh9.c[k] = float3(0.0, 0.0, 0.0);
+    }
+    sh9.c[0] = float3(3.5449077, 3.5449077, 3.5449077);
+
+    const float3 color = ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9), exposure);
+    return float4(color, 1.0);
+}

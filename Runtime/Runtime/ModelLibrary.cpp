@@ -9,6 +9,7 @@
 #include "Asset/FbxImporter.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/MetaFile.h"
+#include "Asset/Vrm/VrmImporter.h"
 #include "Core/Log.h"
 
 namespace SDEngine
@@ -67,6 +68,11 @@ namespace SDEngine
         return this->models.at(model).data;
     }
 
+    std::span<const Asset::MToonMaterialDesc> ModelLibrary::GetMToonMaterials(uint32_t model) const
+    {
+        return this->models.at(model).mtoon_materials;
+    }
+
     std::span<const RenderPipeline::GpuModel> ModelLibrary::GetGpuModels() const noexcept
     {
         return this->gpu_models;
@@ -94,9 +100,24 @@ namespace SDEngine
 
         const std::string extension = ToLowerExtension(path);
         Result<Asset::ModelData> imported = std::unexpected(E_FAIL);
+        std::vector<Asset::MToonMaterialDesc> mtoon_materials;
         if (extension == ".gltf" || extension == ".glb")
         {
             imported = Asset::ImportGltf(full_utf8);
+        }
+        else if (extension == ".vrm")
+        {
+            // VRM 1.0（MToon）。ModelData は glTF と同じに扱い、MToon の値は別に持つ（FR-TOON-02）。
+            auto vrm = Asset::ImportVrm(full_utf8);
+            if (vrm)
+            {
+                imported = std::move(vrm->model);
+                mtoon_materials = std::move(vrm->materials);
+            }
+            else
+            {
+                imported = std::unexpected(vrm.error().code);
+            }
         }
         else if (extension == ".fbx")
         {
@@ -117,6 +138,7 @@ namespace SDEngine
         Model model;
         model.path = path;
         model.data = std::move(*imported);
+        model.mtoon_materials = std::move(mtoon_materials);
 
         const std::string meta_path = path + ".meta";
         const auto meta_text = ReadText(this->project_root / FromUtf8(meta_path));
@@ -312,7 +334,7 @@ namespace SDEngine
             {
                 continue;
             }
-            auto uploaded = uploader.Upload(model.data);
+            auto uploaded = uploader.Upload(model.data, model.mtoon_materials);
             if (!uploaded)
             {
                 model.upload_failed = true;

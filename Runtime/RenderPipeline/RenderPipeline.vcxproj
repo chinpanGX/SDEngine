@@ -89,6 +89,12 @@
     <ClCompile Include="PunctualLights.cpp" />
     <ClCompile Include="Passes\ClusteredLightCullingPass.cpp" />
     <ClCompile Include="Passes\TransparentPass.cpp" />
+    <ClCompile Include="Toon\MToonReference.cpp" />
+    <ClCompile Include="Toon\MToonMaterialGpu.cpp" />
+    <ClCompile Include="Toon\ToonAmbient.cpp" />
+    <ClCompile Include="Toon\ToonLightInput.cpp" />
+    <ClCompile Include="Toon\ToonDrawList.cpp" />
+    <ClCompile Include="Toon\ToonForwardPass.cpp" />
     <ClCompile Include="Passes\ShadowMapPass.cpp" />
     <ClCompile Include="Shadows\CascadedShadowMap.cpp" />
     <ClCompile Include="Shadows\ShadowAtlas.cpp" />
@@ -112,6 +118,13 @@
     <ClInclude Include="LightingStats.h" />
     <ClInclude Include="Passes\ClusteredLightCullingPass.h" />
     <ClInclude Include="Passes\TransparentPass.h" />
+    <ClInclude Include="Toon\MToonReference.h" />
+    <ClInclude Include="Toon\MToonMaterialGpu.h" />
+    <ClInclude Include="Toon\ToonAmbient.h" />
+    <ClInclude Include="Toon\ToonLightInput.h" />
+    <ClInclude Include="Toon\ToonDrawList.h" />
+    <ClInclude Include="Toon\ToonForwardPass.h" />
+    <ClInclude Include="Toon\MToonObjectConstants.h" />
     <ClInclude Include="Passes\ShadowMapPass.h" />
     <ClInclude Include="Shadows\ShadowConstants.h" />
     <ClInclude Include="Shadows\CascadedShadowMap.h" />
