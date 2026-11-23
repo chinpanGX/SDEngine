@@ -31,6 +31,11 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isEditing;
 
+    /// <summary>この行のエンティティと祖先がすべて有効か（FR-HIE-05）。偽なら画面は文字を灰色にする（Unity と同じく、祖先のどれかが無効なら、自分が有効でも偽）。
+    /// 表示だけで、選択や編集はできる。</summary>
+    [ObservableProperty]
+    private bool _isActive = true;
+
     [ObservableProperty]
     private string _editingName = "";
 

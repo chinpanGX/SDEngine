@@ -315,8 +315,12 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                         _anchor = null;
                     }
                     break;
-                case EntityReparented:
+                case EntityReparented reparented:
+                    RefreshActive(reparented.Id);
                     structural = true;
+                    break;
+                case FieldsChanged { TypeName: EntityInfoView.TypeName } active when active.Paths.Contains("isActive"):
+                    RefreshActive(active.Id);
                     break;
                 case FieldsChanged { TypeName: EntityInfoView.TypeName } fields when fields.Paths.Contains("name"):
                     if (_rows.TryGetValue(fields.Id, out var row) && _document.Find(fields.Id) is { } renamed)
@@ -380,6 +384,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         // 根は、最初から開く（Unity の Hierarchy のシーンの直下と同じ見え方）。子は閉じる。
         var row = new HierarchyRowViewModel(entity.Id, NameOf(entity)) { IsExpanded = entity.Parent is null };
         row.IsSelected = _selection.Selected.Contains(entity.Id);
+        row.IsActive = IsActiveWithAncestors(entity);
         row.ExpandedChanged += OnRowExpandedChanged;
         row.EditingStarting += OnRowEditingStarting;
         row.RenameRequested += OnRowRenameRequested;
@@ -430,6 +435,50 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         else
         {
             _undo.Execute(command);
+        }
+    }
+
+    // 自分と祖先がすべて有効か（FR-HIE-05）。
+    private bool IsActiveWithAncestors(EntityData entity)
+    {
+        for (EntityData? current = entity; current is not null; current = current.Parent is { } parent ? _document.Find(parent) : null)
+        {
+            if (!IsEntityActive(current))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool IsEntityActive(EntityData entity)
+    {
+        return entity.FindComponent(EntityInfoView.TypeName) is not { } info || new EntityInfoView(info).IsActive;
+    }
+
+    // そのエンティティと子孫の行の IsActive を直す（有効の変更と親の変更のとき。祖先の結果を下に渡し、祖先をたどり直さない）。
+    private void RefreshActive(EntityId id)
+    {
+        if (_document.Find(id) is not { } entity)
+        {
+            return;
+        }
+        RefreshActive(entity, entity.Parent is { } parent && _document.Find(parent) is { } parentEntity ? IsActiveWithAncestors(parentEntity) : true);
+    }
+
+    private void RefreshActive(EntityData entity, bool parentActive)
+    {
+        var active = parentActive && IsEntityActive(entity);
+        if (_rows.TryGetValue(entity.Id, out var row))
+        {
+            row.IsActive = active;
+        }
+        foreach (var childId in entity.Children)
+        {
+            if (_document.Find(childId) is { } child)
+            {
+                RefreshActive(child, active);
+            }
         }
     }
 

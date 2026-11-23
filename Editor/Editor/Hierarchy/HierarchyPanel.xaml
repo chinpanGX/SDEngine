@@ -80,6 +80,10 @@
                         <DataTrigger Binding="{Binding IsEditing}" Value="True">
                             <Setter TargetName="NameText" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
+                        <!-- 無効のエンティティ（祖先のどれかが無効も含む）は、補助・無効の文字の色にする（FR-HIE-05）。色は IsActive で決まるので、仮想化で入れ物が使い回されても前の行の色は残らない。 -->
+                        <DataTrigger Binding="{Binding IsActive}" Value="False">
+                            <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SubTextColorBrush}" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsSceneRow}" Value="True">
                             <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold" />
                         </DataTrigger>
