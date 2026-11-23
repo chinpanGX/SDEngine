@@ -43,6 +43,7 @@
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/FrameCaptureService.h"
+#include "EditorLink/NodeTreeService.h"
 #include "EditorLink/Picking.h"
 #include "EditorLink/StatsSender.h"
 #include "EditorLink/SelectionBounds.h"
@@ -262,6 +263,14 @@ namespace
         std::unique_ptr<SDEngine::RenderPipeline::IdBufferPass> id_pass;
         std::unique_ptr<SDEngine::RenderPipeline::PickReadback> pick_readback;
         bool pick_failed = false;
+        // 深度の読み戻し（PickAt の depth。FR-PLC-02）を頼んだときのカメラ。結果が戻るまで（1
+        // フレーム遅れてよい）持つ。
+        struct DepthPickEntry
+        {
+            uint64_t id = 0;
+            SDEngine::EditorLink::DepthPickContext context;
+        };
+        std::vector<DepthPickEntry> depth_picks;
     };
 
     // クリック選択（FR-SV-04）の GPU の仕事。GPU が終えた読み戻しを受け取って Picking に返す（PollPicking。シーンを描く
@@ -275,7 +284,20 @@ namespace
         }
         while (const auto result = view.pick_readback->Poll())
         {
-            picking.Complete(result->tag, result->value);
+            if (!result->is_depth)
+            {
+                picking.Complete(result->tag, result->value);
+                continue;
+            }
+            const auto entry = std::ranges::find(view.depth_picks, result->tag, &SceneView::DepthPickEntry::id);
+            if (entry == view.depth_picks.end())
+            {
+                picking.Cancel(result->tag);
+                continue;
+            }
+            const SDEngine::EditorLink::DepthPickContext context = entry->context;
+            view.depth_picks.erase(entry);
+            picking.CompleteDepth(result->tag, result->depth, context);
         }
     }
 
@@ -292,7 +314,7 @@ namespace
                        SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
                        SDEngine::RenderHardwareInterface::FrameResources& frames,
                        const SDEngine::RenderPipeline::RenderScene& scene,
-                       const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+                       const SDEngine::RenderHardwareInterface::Texture& back_buffer, float pivot_distance)
     {
         if (!picking.HasPending())
         {
@@ -326,6 +348,29 @@ namespace
         while (const auto request = picking.TakePending())
         {
             const bool inside = request->x >= 0 && request->y >= 0;
+            if (request->kind == SDEngine::EditorLink::PickRequestKind::Depth)
+            {
+                // 深度の読み戻し。カメラが無い（描いていない）ときは、何も写らないので、当たらなかったとして答える。
+                if (!inside || !scene.camera ||
+                    !view.pick_readback->RequestDepth(*view.id_pass->GetDepthTexture(),
+                                                      static_cast<uint32_t>(request->x),
+                                                      static_cast<uint32_t>(request->y), request->id))
+                {
+                    picking.Cancel(request->id);
+                    continue;
+                }
+                const SDEngine::RenderPipeline::Camera& camera = scene.camera->camera;
+                view.depth_picks.push_back({.id = request->id,
+                                            .context = {.eye = camera.position,
+                                                        .rotation = camera.rotation,
+                                                        .fov_y = camera.fov_y,
+                                                        .near_plane = camera.near_plane,
+                                                        .far_plane = camera.far_plane,
+                                                        .width = back_buffer.GetWidth(),
+                                                        .height = back_buffer.GetHeight(),
+                                                        .pivot_distance = pivot_distance}});
+                continue;
+            }
             if (!inside || !view.pick_readback->Request(*view.id_pass->GetTexture(), static_cast<uint32_t>(request->x),
                                                         static_cast<uint32_t>(request->y), request->id))
             {
@@ -868,6 +913,16 @@ namespace
                     return entity ? std::optional<SDEngine::Guid>(entity->GetGuid()) : std::nullopt;
                 });
         }
+        // モデルのノード構成の問い合わせ QueryNodeTree（FR-PLC-02）。GUID の表でパスにして、その場で読んで答える。
+        std::optional<SDEngine::EditorLink::NodeTreeService> node_tree_service;
+        if (editor && project_directory)
+        {
+            node_tree_service.emplace(
+                [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                    static_cast<void>(editor->Send(envelope));
+                },
+                asset_registry, *project_directory);
+        }
         std::optional<SDEngine::EditorLink::ViewCameraService> camera_service;
         if (editor)
         {
@@ -1206,6 +1261,10 @@ namespace
                                             {
                                                 picking->HandleMessage(envelope);
                                             }
+                                            if (node_tree_service)
+                                            {
+                                                node_tree_service->HandleMessage(envelope);
+                                            }
                                         });
                 if (fault_injector)
                 {
@@ -1351,7 +1410,8 @@ namespace
                     if (picking)
                     {
                         RenderPicking(*picking, *scene_view, **device, **heap, **frames,
-                                      SDEngine::GetRenderExtractContext().scene, back_buffer);
+                                      SDEngine::GetRenderExtractContext().scene, back_buffer,
+                                      camera_service ? camera_service->GetCamera().GetDistance() : 10.0f);
                     }
                     // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
                     // CaptureFrame の editorOverlay が false のフレームは、足さずに書く（D-EDT-16。FR-EDT-15

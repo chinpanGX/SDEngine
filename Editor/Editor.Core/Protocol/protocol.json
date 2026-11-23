@@ -1,5 +1,5 @@
 {
-  "protocolHash": "9e4c4f367b787a5f",
+  "protocolHash": "c835bf153a346318",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -1227,6 +1227,54 @@
       ],
       "kind": "evt",
       "type": "PlayStateChanged"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "qry",
+      "type": "QueryNodeTree"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "found"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "nodes"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "meshes"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "materials"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryNodeTreeResult"
     },
     {
       "fields": [

@@ -95,25 +95,35 @@ namespace SDEngine::EditorLink
                             .ctrl = false,
                             .shift = false,
                             .corr = envelope.corr};
-        if (message->mode != PickMode::Entity)
+        // 古い未処理の PickAt は、同じ種類（entity と depth は別）のものを捨てて、最新だけ残す。
+        if (message->mode == PickMode::Depth)
         {
-            // 面のワールド位置と法線は、配置（FR-PLC-02）が作る。それまでは、当たらなかったとして答える。
-            this->SendQueryResult(request, std::nullopt);
-            return true;
+            request.kind = PickRequestKind::Depth;
+            this->pending_depth = request;
         }
-        // 古い未処理の PickAt は捨てて、最新だけ残す。
-        this->pending_query = request;
+        else
+        {
+            this->pending_query = request;
+        }
         return true;
     }
 
     bool Picking::HasPending() const noexcept
     {
-        return this->pending_click.has_value() || this->pending_query.has_value();
+        return this->pending_click.has_value() || this->pending_query.has_value() || this->pending_depth.has_value();
     }
 
     std::optional<PickRequest> Picking::TakePending()
     {
-        std::optional<PickRequest>* slot = this->pending_click ? &this->pending_click : &this->pending_query;
+        std::optional<PickRequest>* slot = &this->pending_click;
+        if (!slot->has_value())
+        {
+            slot = &this->pending_query;
+        }
+        if (!slot->has_value())
+        {
+            slot = &this->pending_depth;
+        }
         if (!slot->has_value())
         {
             return std::nullopt;
@@ -178,9 +188,71 @@ namespace SDEngine::EditorLink
         }
         const PickRequest request = *found;
         this->in_flight.erase(found);
-        if (request.kind == PickRequestKind::Query)
+        if (request.kind == PickRequestKind::Query || request.kind == PickRequestKind::Depth)
         {
             this->SendQueryResult(request, std::nullopt);
         }
+    }
+
+    DepthPickResult Picking::ResolveDepthPick(int32_t x, int32_t y, float depth, const DepthPickContext& context)
+    {
+        DepthPickResult result;
+        if (context.width == 0 || context.height == 0)
+        {
+            return result;
+        }
+        const double aspect = static_cast<double>(context.width) / static_cast<double>(context.height);
+        const double half_height = std::tan(static_cast<double>(context.fov_y) * 0.5);
+        // 画素の中心の NDC（y は上が正）。
+        const double ndc_x = (static_cast<double>(x) + 0.5) / static_cast<double>(context.width) * 2.0 - 1.0;
+        const double ndc_y = 1.0 - (static_cast<double>(y) + 0.5) / static_cast<double>(context.height) * 2.0;
+        // ビュー空間で、奥行き 1 の面の上の点（カメラは +Z を向く）。
+        const double unit_x = ndc_x * half_height * aspect;
+        const double unit_y = ndc_y * half_height;
+        const Matrix4x4 rotation = MakeRotation(context.rotation);
+
+        result.hit = depth > 0.0f && depth <= 1.0f;
+        if (result.hit)
+        {
+            // Reverse-Z の深度（near が 1、far が 0。MakePerspectiveReverseZ）から、ビュー空間の奥行きに戻す。
+            const double near_plane = context.near_plane;
+            const double far_plane = context.far_plane;
+            const double view_z =
+                far_plane * near_plane / (near_plane - static_cast<double>(depth) * (near_plane - far_plane));
+            const Float3 in_view = {static_cast<float>(unit_x * view_z), static_cast<float>(unit_y * view_z),
+                                    static_cast<float>(view_z)};
+            const Float3 offset = TransformPoint(in_view, rotation);
+            result.position = {context.eye.x + offset.x, context.eye.y + offset.y, context.eye.z + offset.z};
+            return result;
+        }
+        // 何も無い画素: 光線の上の、カメラから pivot_distance の点。
+        const double length = std::sqrt(unit_x * unit_x + unit_y * unit_y + 1.0);
+        const Float3 direction = TransformPoint({static_cast<float>(unit_x / length),
+                                                 static_cast<float>(unit_y / length), static_cast<float>(1.0 / length)},
+                                                rotation);
+        result.position = {context.eye.x + direction.x * context.pivot_distance,
+                           context.eye.y + direction.y * context.pivot_distance,
+                           context.eye.z + direction.z * context.pivot_distance};
+        return result;
+    }
+
+    void Picking::CompleteDepth(uint64_t request_id, float depth, const DepthPickContext& context)
+    {
+        const auto found = std::ranges::find(this->in_flight, request_id, &PickRequest::id);
+        if (found == this->in_flight.end())
+        {
+            return;
+        }
+        const PickRequest request = *found;
+        this->in_flight.erase(found);
+        const DepthPickResult resolved = ResolveDepthPick(request.x, request.y, depth, context);
+        PickAtResult result;
+        result.hit = resolved.hit;
+        result.position = {resolved.position.x, resolved.position.y, resolved.position.z};
+        result.normal = {resolved.normal.x, resolved.normal.y, resolved.normal.z};
+        Envelope response = MakeEnvelope(result);
+        response.corr = request.corr;
+        response.ok = true;
+        this->Emit(response);
     }
 }

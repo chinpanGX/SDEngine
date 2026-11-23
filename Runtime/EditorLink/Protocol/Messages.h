@@ -351,6 +351,31 @@ namespace SDEngine::EditorLink
         Vector3 normal;
     };
 
+    // モデル（glTF）のノード構成を問い合わせる（Q-EDT-17。FR-PLC-02）。guid はモデルのアセットの
+    // GUID。ランタイムが元ファイル を読んで答える。エンティティの GUID は、エディタが発番する（応答には無い）。
+    struct QueryNodeTree
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryNodeTree";
+
+        std::string guid;
+    };
+
+    // found が false のときは、error に理由（GUID の表に無い、読めない、など）を入れ、配列は空。
+    // nodes: ノードの並び。1 つは { index, name, parent（根は -1）, mesh（無ければ -1）, translation（3）,
+    // rotation（クォータニオン x, y, z, w）, scale（3） }。座標は左手系（D-CNV-01）。親は子より前に並ぶとは限らない。
+    // meshes: メッシュの並び。1 つは { index, name, materials（プリミティブごとのマテリアルの番号。無ければ -1） }。
+    // materials: マテリアルの並び。1 つは { index, name }。
+    struct QueryNodeTreeResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryNodeTreeResult";
+
+        bool found = false;
+        std::string error;
+        nlohmann::json nodes = nlohmann::json::array();
+        nlohmann::json meshes = nlohmann::json::array();
+        nlohmann::json materials = nlohmann::json::array();
+    };
+
     // ランタイムのワールドの要約か、特定のエンティティの全コンポーネントの値を返す（テストと診断用）。
     // guid が空ならエンティティ数（entityCount）、そうでなければ、そのエンティティの全コンポーネントを components
     // に入れる。

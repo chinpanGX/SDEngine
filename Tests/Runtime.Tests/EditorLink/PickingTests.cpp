@@ -1,6 +1,8 @@
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -8,6 +10,7 @@
 #include "Common/TestGuid.h"
 #include "EditorLink/Picking.h"
 #include "EditorLink/ViewCameraService.h"
+#include "RenderPipeline/Camera.h"
 
 // FR-SV-04: クリック選択。左クリックと PickAt を ID バッファの読み戻しの頼みにし、番号を GUID に直して Picked と
 // PickAtResult で送る。GPU は使わない（番号は、テストが Complete に直接渡す）。
@@ -223,7 +226,7 @@ TEST_CASE("PickAt is answered with the GUID, the same corr and ok, and only the 
     CHECK(result->guid == TestGuid(7).ToString());
 }
 
-TEST_CASE("PickAt on an empty pixel misses, and the depth mode and other views miss at once")
+TEST_CASE("PickAt on an empty pixel misses, and other views miss at once")
 {
     Fixture fixture;
     fixture.SendPickAt(5, 6, 21);
@@ -233,17 +236,14 @@ TEST_CASE("PickAt on an empty pixel misses, and the depth mode and other views m
     CHECK_FALSE(ReadMessage<PickAtResult>(fixture.sent[0])->hit);
     CHECK(ReadMessage<PickAtResult>(fixture.sent[0])->guid.empty());
 
-    // 深度（面の位置）は FR-PLC-02。ここでは、頼みにせず、当たらなかったとしてすぐ返す。
-    fixture.SendPickAt(5, 6, 22, PickMode::Depth);
-    REQUIRE(fixture.sent.size() == 2);
-    CHECK(fixture.sent[1].corr == 22);
-    CHECK_FALSE(ReadMessage<PickAtResult>(fixture.sent[1])->hit);
-    CHECK_FALSE(fixture.picking.HasPending());
-
-    // Scene View（0）以外のビューは、まだ無い。
+    // Scene View（0）以外のビューは、まだ無い。深度のモードも同じ。
     fixture.SendPickAt(5, 6, 23, PickMode::Entity, /*view_id*/ 3);
+    REQUIRE(fixture.sent.size() == 2);
+    CHECK(fixture.sent[1].corr == 23);
+    CHECK_FALSE(fixture.picking.HasPending());
+    fixture.SendPickAt(5, 6, 24, PickMode::Depth, /*view_id*/ 3);
     REQUIRE(fixture.sent.size() == 3);
-    CHECK(fixture.sent[2].corr == 23);
+    CHECK(fixture.sent[2].corr == 24);
     CHECK_FALSE(fixture.picking.HasPending());
 }
 
@@ -310,4 +310,177 @@ TEST_CASE("the clicks in InjectInput reach Picking through the camera service")
     CHECK(request->ctrl);
     // 左クリックは、カメラを動かさない。
     CHECK(service.GetCamera().GetYawDegrees() == doctest::Approx(0.0f));
+}
+
+// FR-PLC-02: PickAt の depth。深度の 1 画素を読み戻して面のワールドの位置にして、PickAtResult で返す。
+namespace
+{
+    using SDEngine::EditorLink::DepthPickContext;
+    using SDEngine::RenderPipeline::Camera;
+
+    // 800 x 600、縦の画角 60 度、near 0.1、far 1000 のカメラ（Scene View の既定と同じ）。
+    DepthPickContext MakeContext(const Camera& camera, float pivot_distance = 10.0f)
+    {
+        return {.eye = camera.position,
+                .rotation = camera.rotation,
+                .fov_y = camera.fov_y,
+                .near_plane = camera.near_plane,
+                .far_plane = camera.far_plane,
+                .width = 800,
+                .height = 600,
+                .pivot_distance = pivot_distance};
+    }
+
+    // world の点が写る画素（切り捨てた整数）と、そこに書かれる深度（描画と同じ行列。D-CNV-02）。
+    struct Projected
+    {
+        int32_t x;
+        int32_t y;
+        float depth;
+    };
+
+    Projected Project(const Camera& camera, const SDEngine::Float3& world)
+    {
+        const SDEngine::Matrix4x4 view_projection = camera.GetViewProjectionMatrix(800.0f / 600.0f);
+        const SDEngine::Float3 ndc = [&] {
+            const auto& m = view_projection.m;
+            const float cx = world.x * m[0][0] + world.y * m[1][0] + world.z * m[2][0] + m[3][0];
+            const float cy = world.x * m[0][1] + world.y * m[1][1] + world.z * m[2][1] + m[3][1];
+            const float cz = world.x * m[0][2] + world.y * m[1][2] + world.z * m[2][2] + m[3][2];
+            const float cw = world.x * m[0][3] + world.y * m[1][3] + world.z * m[2][3] + m[3][3];
+            return SDEngine::Float3{cx / cw, cy / cw, cz / cw};
+        }();
+        return {.x = static_cast<int32_t>(std::floor((ndc.x * 0.5f + 0.5f) * 800.0f)),
+                .y = static_cast<int32_t>(std::floor((0.5f - ndc.y * 0.5f) * 600.0f)),
+                .depth = ndc.z};
+    }
+
+    float Distance(const SDEngine::Float3& a, const SDEngine::Float3& b)
+    {
+        return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
+    }
+}
+
+TEST_CASE("a depth PickAt is queued apart from an entity PickAt, and only the newest depth one is kept")
+{
+    Fixture fixture;
+    fixture.SendPickAt(5, 6, 41, PickMode::Depth);
+    fixture.SendPickAt(70, 80, 42, PickMode::Depth);
+    fixture.SendPickAt(9, 9, 43, PickMode::Entity);
+
+    CHECK(fixture.sent.empty());
+    // 種類ごとに最新だけ。順番は、entity の頼みが先、depth が後。
+    const auto entity = fixture.picking.TakePending();
+    const auto depth = fixture.picking.TakePending();
+    REQUIRE(entity.has_value());
+    REQUIRE(depth.has_value());
+    CHECK(entity->kind == PickRequestKind::Query);
+    CHECK(entity->corr == 43);
+    CHECK(depth->kind == PickRequestKind::Depth);
+    CHECK(depth->x == 70);
+    CHECK(depth->y == 80);
+    CHECK(depth->corr == 42);
+    CHECK_FALSE(fixture.picking.TakePending().has_value());
+    // 古い 41 には、答えない。
+    CHECK(fixture.sent.empty());
+}
+
+TEST_CASE("CompleteDepth answers PickAtResult with the position on the surface, and Cancel answers a miss")
+{
+    Fixture fixture;
+    const Camera camera = Camera::LookAt({0, 5, -10}, {0, 0, 0}, {0, 1, 0});
+    const SDEngine::Float3 surface = {1.5f, 0.0f, 2.0f};
+    const Projected projected = Project(camera, surface);
+
+    fixture.SendPickAt(projected.x, projected.y, 51, PickMode::Depth);
+    const auto request = fixture.picking.TakePending();
+    REQUIRE(request.has_value());
+    fixture.picking.CompleteDepth(request->id, projected.depth, MakeContext(camera));
+
+    REQUIRE(fixture.sent.size() == 1);
+    CHECK(fixture.sent[0].type == PickAtResult::TYPE_NAME);
+    CHECK(fixture.sent[0].corr == 51);
+    CHECK(fixture.sent[0].ok == true);
+    const auto result = ReadMessage<PickAtResult>(fixture.sent[0]);
+    REQUIRE(result.has_value());
+    CHECK(result->hit);
+    CHECK(result->guid.empty());
+    // 1 画素の幅（この距離で約 2 cm）の内に収まる。
+    CHECK(Distance({result->position.x, result->position.y, result->position.z}, surface) < 0.05f);
+    CHECK(fixture.picking.GetInFlightCount() == 0);
+
+    // 読み戻せなかった depth の頼みは、当たらなかったとして答える。
+    fixture.SendPickAt(1, 1, 52, PickMode::Depth);
+    fixture.picking.Cancel(fixture.picking.TakePending()->id);
+    REQUIRE(fixture.sent.size() == 2);
+    CHECK(fixture.sent[1].corr == 52);
+    CHECK_FALSE(ReadMessage<PickAtResult>(fixture.sent[1])->hit);
+}
+
+TEST_CASE("ResolveDepthPick returns the point on the ray at the pivot distance where nothing was drawn")
+{
+    // 回転したカメラ（ヨー 40 度、ピッチ -25 度）。何も描かれていない画素（深度 0）は、光線の上の pivot_distance の点。
+    const SDEngine::Float4 yaw = {0.0f, std::sin(0.35f), 0.0f, std::cos(0.35f)};
+    Camera camera;
+    camera.position = {3.0f, 4.0f, -5.0f};
+    camera.rotation = yaw;
+    constexpr float PIVOT_DISTANCE = 7.25f;
+    const DepthPickContext context = MakeContext(camera, PIVOT_DISTANCE);
+
+    for (const auto& [x, y] : std::vector<std::pair<int32_t, int32_t>>{{0, 0}, {400, 300}, {799, 599}, {123, 456}})
+    {
+        const auto result = Picking::ResolveDepthPick(x, y, 0.0f, context);
+        CHECK_FALSE(result.hit);
+        // 注視点までの距離との差が 1e-5 以内（FR-PLC-02 の受け入れ条件）。
+        CHECK(std::abs(Distance(result.position, camera.position) - PIVOT_DISTANCE) < 1e-5f);
+    }
+    // 画面の中心は、カメラの前方（回転した +Z）に出る。
+    const auto center = Picking::ResolveDepthPick(399, 299, 0.0f, context);
+    const float forward_x = 2.0f * std::sin(0.35f) * std::cos(0.35f);
+    const float forward_z = std::cos(0.35f) * std::cos(0.35f) - std::sin(0.35f) * std::sin(0.35f);
+    CHECK(center.position.x == doctest::Approx(camera.position.x + forward_x * PIVOT_DISTANCE).epsilon(0.01));
+    CHECK(center.position.z == doctest::Approx(camera.position.z + forward_z * PIVOT_DISTANCE).epsilon(0.01));
+
+    // 描かれた画素（深度 > 0）でない、あるいは画面の大きさが 0 のときも、当たらない。
+    DepthPickContext empty = context;
+    empty.width = 0;
+    CHECK_FALSE(Picking::ResolveDepthPick(1, 1, 0.5f, empty).hit);
+    CHECK_FALSE(Picking::ResolveDepthPick(1, 1, 1.5f, context).hit);
+}
+
+TEST_CASE("the Reverse-Z depth is turned back into the surface position, near and far (error recorded)")
+{
+    // 受け入れ条件 3: 深度から戻した誤差を、近い面と遠い面で測る。画素の中心を通る光線と面（カメラの正面に垂直な面）の
+    // 交点を正解にする（画素への量子化の誤差は含めない）。float の深度（Reverse-Z）の誤差を測る。
+    Camera camera;
+    camera.position = {0.0f, 0.0f, 0.0f};
+    camera.near_plane = 0.1f;
+    camera.far_plane = 1000.0f;
+    const DepthPickContext context = MakeContext(camera);
+    const SDEngine::Matrix4x4 view_projection = camera.GetViewProjectionMatrix(800.0f / 600.0f);
+
+    const float distances[] = {0.5f, 2.0f, 10.0f, 50.0f, 200.0f};
+    for (const float distance : distances)
+    {
+        // 画素の中心の光線と、奥行き distance の面の交点を、直接作る。
+        const int32_t x = 560;
+        const int32_t y = 130;
+        const double half_height = std::tan(static_cast<double>(camera.fov_y) * 0.5);
+        const double ndc_x = (x + 0.5) / 800.0 * 2.0 - 1.0;
+        const double ndc_y = 1.0 - (y + 0.5) / 600.0 * 2.0;
+        const SDEngine::Float3 expected = {static_cast<float>(ndc_x * half_height * (800.0 / 600.0) * distance),
+                                           static_cast<float>(ndc_y * half_height * distance), distance};
+        // 描画と同じ行列で、深度を作る。
+        const auto& m = view_projection.m;
+        const float clip_z = expected.x * m[0][2] + expected.y * m[1][2] + expected.z * m[2][2] + m[3][2];
+        const float clip_w = expected.x * m[0][3] + expected.y * m[1][3] + expected.z * m[2][3] + m[3][3];
+        const float depth = clip_z / clip_w;
+
+        const auto result = Picking::ResolveDepthPick(x, y, depth, context);
+        REQUIRE(result.hit);
+        const float error = Distance(result.position, expected);
+        MESSAGE("Reverse-Z の誤差: 奥行き " << distance << " m で " << error << " m");
+        // 受け入れ条件 2 の暫定値（案）1e-3 m。厳しすぎるか緩すぎるかは、最後の人の確認で決める。
+        CHECK(error < 1e-3f);
+    }
 }

@@ -52,6 +52,13 @@ namespace SDEngine::RenderPipeline
             return this->id_texture.get();
         }
 
+        // 直近の Render が使った深度（D32FloatS8X24Uint。Reverse-Z）。まだ作っていないときは null。面の位置の問い合わせ
+        // （PickAt の depth。FR-PLC-02）が読む。
+        [[nodiscard]] RenderHardwareInterface::Texture* GetDepthTexture() const noexcept
+        {
+            return this->depth_texture.get();
+        }
+
         // ワールドの位置を、アイコンの四角の中心（NDC の x、y と、深度 z）にする。視点の後ろ（または近づきすぎ）なら
         // false。IconRenderer::ProjectToScreen と同じ判定。
         [[nodiscard]] static bool ProjectToNdc(const RenderScene& scene, const Float3& world, uint32_t width,

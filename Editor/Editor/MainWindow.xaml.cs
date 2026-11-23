@@ -134,6 +134,23 @@ public partial class MainWindow : Window
             ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
             : null;
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog);
+        // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
+        // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
+        if (database is not null)
+        {
+            var runtimeGuard = new RuntimeRequiredGuard(connection);
+            runtimeGuard.NoticeRaised += WriteWarning;
+            new ModelDropPlacer(
+                Scene,
+                Selection,
+                UndoStack,
+                schema,
+                new RuntimeQueryService(connection.Channel),
+                guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null,
+                database.GetSubAssets,
+                runtimeGuard.TryRequire,
+                WriteWarning).Attach(_events);
+        }
         // ランタイムとの同期（FR-EDT-14）: 編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
         // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。

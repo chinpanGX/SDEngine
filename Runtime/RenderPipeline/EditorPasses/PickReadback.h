@@ -19,8 +19,12 @@ namespace SDEngine::RenderPipeline
     struct PickReadbackResult
     {
         uint64_t tag = 0;
-        // ID バッファのその画素の値（0 は無し）。
+        // ID バッファのその画素の値（0 は無し）。深度の読み戻し（is_depth）のときは使わない。
         uint32_t value = 0;
+        // RequestDepth の結果か。
+        bool is_depth = false;
+        // 深度（Reverse-Z。near が 1、far が 0、何も描いていない画素は 0。D-CNV-02）。is_depth のときだけ。
+        float depth = 0.0f;
     };
 
     // ID バッファ（R32_UINT）の 1 画素を、GPU から CPU へ読み戻す（FR-SV-04。Q-PLC-01: ピッキングの読み戻し。1 フレーム
@@ -39,6 +43,12 @@ namespace SDEngine::RenderPipeline
         // id_texture は R32_UINT。範囲の外か、バッファを作れなければ false。
         [[nodiscard]] bool Request(RenderHardwareInterface::Texture& id_texture, uint32_t x, uint32_t y, uint64_t tag);
 
+        // 今のフレームに、深度テクスチャ（D32FloatS8X24Uint）の (x, y) の深度 1 つを読み戻す命令を記録する（FR-PLC-02。
+        // Q-PLC-01: ID と同じ読み戻しの仕組み）。結果は Poll で、is_depth = true
+        // で返る。範囲の外か、バッファを作れなければ false。
+        [[nodiscard]] bool RequestDepth(RenderHardwareInterface::Texture& depth_texture, uint32_t x, uint32_t y,
+                                        uint64_t tag);
+
         // GPU が終えた読み戻しを、頼んだ順に 1 つ返す。無ければ nullopt。
         [[nodiscard]] std::optional<PickReadbackResult> Poll();
 
@@ -49,10 +59,14 @@ namespace SDEngine::RenderPipeline
         }
 
       private:
+        // 使い回しのバッファ（無ければ作る。4 バイトの 1 画素）。作れなければ null。
+        [[nodiscard]] std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> AcquireBuffer();
+
         struct Entry
         {
             std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> buffer;
             uint64_t tag = 0;
+            bool is_depth = false;
             // この頼みを記録したフレームの信号の値。
             uint64_t fence_value = 0;
         };
