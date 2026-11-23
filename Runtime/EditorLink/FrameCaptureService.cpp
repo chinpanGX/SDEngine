@@ -23,7 +23,7 @@ namespace SDEngine::EditorLink
         {
             failure.error = "CaptureFrame の本文を読めない";
         }
-        else if (message->view_id != MAIN_VIEW_ID)
+        else if (message->view_id != SCENE_VIEW_ID)
         {
             failure.error = std::format("知らないビュー: {}", message->view_id);
         }

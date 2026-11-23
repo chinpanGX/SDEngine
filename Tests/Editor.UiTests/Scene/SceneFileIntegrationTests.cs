@@ -4,6 +4,7 @@ using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Scene;
+using SDEngine.Editor.Core.SceneView;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Sync;
 using Xunit;
@@ -109,7 +110,7 @@ public sealed class SceneFileIntegrationTests : IDisposable
         // Connected は、全体送り（SyncApplied）のあと。これ以降のフレームに、シーンが入っている。
         await manager.WaitForStateAsync(ConnectionState.Connected, s_wait);
         var sent = session.Send(Envelope.Create(
-            EnvelopeKind.Query, CaptureFrame.MessageType, new CaptureFrame { ViewId = 0, Path = captured, EditorOverlay = false }) with { Corr = corr });
+            EnvelopeKind.Query, CaptureFrame.MessageType, new CaptureFrame { ViewId = SceneViewViewModel.SceneViewId, Path = captured, EditorOverlay = false }) with { Corr = corr });
         Assert.Equal(SendResult.Sent, sent);
         var finished = await Task.WhenAny(answer.Task, Task.Delay(s_wait));
         Assert.True(finished == answer.Task, "CaptureFrame の応答が届かない");

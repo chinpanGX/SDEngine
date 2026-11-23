@@ -1,5 +1,6 @@
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.SceneView;
 using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
@@ -169,7 +170,7 @@ public sealed class ViewResizeIntegrationTests
             var drop = await client.WaitForEventAsync<DropOnView>(DropOnView.MessageType, _ => true, TimeSpan.FromSeconds(10));
             Assert.Equal(guid, drop.Guid);
             Assert.Equal((123, 45), (drop.X, drop.Y));
-            Assert.Equal(0, drop.ViewId);
+            Assert.Equal(SceneViewViewModel.SceneViewId, drop.ViewId);
         }
         finally
         {

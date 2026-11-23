@@ -20,9 +20,6 @@ namespace SDEngine::EditorLink
         // エンベロープを送る先（EditorSession::Send など）。
         using SendFunction = std::function<void(const Envelope&)>;
 
-        // Scene View の接続（FR-SV-01）まで、ビューはランタイムの窓 1 つだけ。
-        static constexpr int32_t MAIN_VIEW_ID = 0;
-
         explicit FrameCaptureService(SendFunction send);
 
         // CaptureFrame の問い合わせなら処理して true。ほかのメッセージは何もせず false。
