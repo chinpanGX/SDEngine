@@ -8,10 +8,12 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/BarrierMode.h"
 #include "RenderHardwareInterface/ResourceState.h"
 
 struct ID3D12CommandAllocator;
 struct ID3D12GraphicsCommandList;
+struct ID3D12GraphicsCommandList7;
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -43,6 +45,19 @@ namespace SDEngine::RenderHardwareInterface
         // FrameResources が使い回すアロケータで記録を始める。アロケータは GPU が使い終え、Reset してあるものを渡す。
         [[nodiscard]] Result<void> Begin(ID3D12CommandAllocator& external_allocator);
         [[nodiscard]] Result<void> End();
+
+        // バリアの出し方（FR-RG-07）。既定は Legacy。Enhanced は Device::SupportsEnhancedBarriers が true
+        // のときだけ選べる （Create で ID3D12GraphicsCommandList7
+        // を取れなかったときも選べない）。記録の途中で切り替えない。
+        void SetBarrierMode(BarrierMode mode);
+        [[nodiscard]] BarrierMode GetBarrierMode() const noexcept;
+        // Begin から今までに、実際に出したバリアの本数（遷移、エイリアス、Enhanced で最初に出す従来の遷移の合計）。
+        [[nodiscard]] uint32_t GetEmittedBarrierCount() const noexcept;
+
+        // 従来の API で作ったままのテクスチャを、Enhanced のバリアを使える形へ、今の状態のまま移す。
+        // Enhanced のとき、最初の遷移の前に 1 回だけ要る従来の遷移（COMMON を経由する）を、フレームのバリアとは別に先に
+        // 済ませるために使う。Legacy のときと、移し済みのときは何もしない。
+        void PrepareForEnhancedBarriers(Texture& texture);
 
         // state は D3D12_RESOURCE_STATES。
         void Transition(Texture& texture, uint32_t state);
@@ -133,5 +148,9 @@ namespace SDEngine::RenderHardwareInterface
 
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> list;
+        // Enhanced Barriers 用。取れなければ空。
+        Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList7> list7;
+        BarrierMode barrier_mode = BarrierMode::Legacy;
+        uint32_t emitted_barriers = 0;
     };
 }

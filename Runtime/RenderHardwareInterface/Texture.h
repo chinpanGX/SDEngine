@@ -110,6 +110,9 @@ namespace SDEngine::RenderHardwareInterface
         // 今の状態（D3D12_RESOURCE_STATES）。公開ヘッダに d3d12.h を出さないため整数で持つ。
         [[nodiscard]] uint32_t GetState() const noexcept;
         void SetState(uint32_t new_state) noexcept;
+        // Enhanced Barriers のときの今の Layout（D3D12_BARRIER_LAYOUT の値。FR-RG-07）。状態と並べて持つ。
+        [[nodiscard]] uint32_t GetLayout() const noexcept;
+        void SetLayout(uint32_t new_layout) noexcept;
 
         // SRV を作り、heap から番号を 1 つ割り当てる。番号を heap へ返すのは、GPU の完了を知っている持ち主。
         [[nodiscard]] Result<void> CreateSrv(DescriptorHeap& heap);
@@ -145,6 +148,7 @@ namespace SDEngine::RenderHardwareInterface
         bool is_shadow_map = false;
         Format format = Format::Rgba8Unorm;
         uint32_t state = 0;
+        uint32_t layout = 0;
         DescriptorIndex srv_index = 0;
         DescriptorIndex stencil_srv_index = 0;
         bool has_srv = false;

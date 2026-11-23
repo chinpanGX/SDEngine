@@ -76,5 +76,11 @@
     "unit": "ratio",
     "description": "EV100 から求めた露出係数の、CPU の式と GPU から読み戻した値の相対誤差（float の同じ式なので絞れる）",
     "source": "40_検証 §3.7、FR-RND-02"
+  },
+  "variant_frame_time_ratio": {
+    "value": 1.05,
+    "unit": "ratio",
+    "description": "--compare-variants で 2 つの設定の GPU フレーム時間（--pass-timings の frame_ms）を比べたときの、2 つ目を 1 つ目で割った比の上限。暫定（根拠は無い。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 が読む",
+    "source": "40_検証 §3.5、§3.9、FR-RG-07、実装で確定すること"
   }
 }

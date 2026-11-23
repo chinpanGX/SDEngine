@@ -100,6 +100,7 @@
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
+#include "Runtime/VariantComparison.h"
 
 namespace
 {
@@ -590,6 +591,12 @@ namespace
             // 1 フレーム目は描画先が未初期化で、PIX がキャプチャの始めに描画先をコピーすると Debug Layer が
             // エラー（ID 1422）を出す。メッセージは抑制せず、描画先が初期化された 2 フレーム目を撮る。
             request.pix_capture_frame = 1;
+        }
+        request.barrier_mode = options.barrier_mode;
+        if (options.compare_variants)
+        {
+            // 2 つの設定で順に描いて画像を比べる（FR-RG-07）。frame_ms は --pass-timings があるときだけ測る。
+            return SDEngine::RunVariantComparison(**device, options, *scene, request);
         }
         const auto image = (*scene)(**device, request);
         if (!image)
@@ -1126,6 +1133,18 @@ namespace
             SDEngine::LogError(std::format("フレームのリソースを作れない: {}", DescribeHresult(frames.error())));
             return 1;
         }
+        // リソースバリアの方式（--barrier-mode。FR-RG-07）。使えない GPU では従来のバリアにする。
+        SDEngine::RenderHardwareInterface::BarrierMode barrier_mode = options.barrier_mode;
+        if (barrier_mode == SDEngine::RenderHardwareInterface::BarrierMode::Enhanced &&
+            !(*device)->SupportsEnhancedBarriers())
+        {
+            SDEngine::LogWarning("この GPU は Enhanced Barriers を使えないので、従来のバリアを使う");
+            barrier_mode = SDEngine::RenderHardwareInterface::BarrierMode::Legacy;
+        }
+        (*frames)->GetCommandList().SetBarrierMode(barrier_mode);
+        SDEngine::LogInfo(std::format(
+            "バリアの方式: {}",
+            barrier_mode == SDEngine::RenderHardwareInterface::BarrierMode::Enhanced ? "enhanced" : "legacy"));
         auto gpu_timer = SDEngine::RenderGraph::GpuTimer::Create(**device, (*frames)->GetFrameCount());
         if (!gpu_timer)
         {
@@ -1299,6 +1318,7 @@ namespace
         } latency_observer_reset{sync_receiver};
         // Render Graph Viewer（FR-DBG-04）へのグラフの情報の送信（FR-RG-06）。構成が変わったときだけ送る。
         SDEngine::RenderGraph::RenderGraph frame_graph;
+        frame_graph.SetBarrierMode(barrier_mode);
         std::optional<SDEngine::EditorLink::RenderGraphSnapshotSender> render_graph_sender;
         if (editor)
         {

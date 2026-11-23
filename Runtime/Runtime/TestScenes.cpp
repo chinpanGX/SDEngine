@@ -672,6 +672,13 @@ namespace SDEngine
             {
                 return std::unexpected(frames.error());
             }
+            Rhi::BarrierMode barrier_mode = request.barrier_mode;
+            if (barrier_mode == Rhi::BarrierMode::Enhanced && !device.SupportsEnhancedBarriers())
+            {
+                LogWarning("この GPU は Enhanced Barriers を使えないので、従来のバリアで描く");
+                barrier_mode = Rhi::BarrierMode::Legacy;
+            }
+            (*frames)->GetCommandList().SetBarrierMode(barrier_mode);
             RenderPipeline::TextureUploader textures(device, **heap, **frames);
             RenderPipeline::ModelUploader uploader(device, **heap, **frames, textures);
             // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
@@ -771,6 +778,28 @@ namespace SDEngine
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
 
             RenderGraph::RenderGraph graph;
+            graph.SetBarrierMode(barrier_mode);
+            if (barrier_mode == Rhi::BarrierMode::Enhanced)
+            {
+                // 従来の API で作った出力先の、Enhanced への移し替え（1 回だけ）は、計測するフレームの外で、
+                // 別の記録として出して待つ。フレームの中で出したバリアは全部数える（FR-RG-07 の (c)）。
+                auto prepared = (*frames)->BeginFrame();
+                if (prepared)
+                {
+                    (*frames)->GetCommandList().PrepareForEnhancedBarriers(**target);
+                    prepared = (*frames)->EndFrame();
+                }
+                if (prepared)
+                {
+                    prepared = (*frames)->WaitIdle();
+                }
+                if (!prepared)
+                {
+                    LogError(std::format("出力先の Enhanced への移し替えができない: 0x{:08X}",
+                                         static_cast<uint32_t>(prepared.error())));
+                    return std::unexpected(prepared.error());
+                }
+            }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
@@ -849,6 +878,13 @@ namespace SDEngine
                     {
                         markers.ClearRecords();
                         recorded = graph.Execute(**pool, commands, markers, **timer);
+                    }
+                    if (recorded && request.barrier_report != nullptr)
+                    {
+                        // Execute のあとの値は、CommandList が実際に出した本数。
+                        request.barrier_report->mode = compiled.barrier_mode;
+                        request.barrier_report->count = compiled.emitted_barrier_count;
+                        request.barrier_report->is_valid = true;
                     }
                     if (recorded)
                     {
@@ -954,6 +990,14 @@ namespace SDEngine
                                    .default_selection = "a8000000000000000000000000000004"});
         }
 
+        // 配置（FR-PLC-02）の統合テスト用シーン。床（Plane）と箱（Cube）、固定のカメラ。
+        Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(
+                device, request,
+                {.scene_file = "test_placement.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
+        }
+
         Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(
@@ -1004,13 +1048,14 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 10> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 11> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
                                                             {"test_furnace", &RenderFurnace},
                                                             {"test_overlay", &RenderOverlayScene},
                                                             {"test_volume_gizmo", &RenderVolumeGizmoScene},
+                                                            {"test_placement", &RenderPlacementScene},
                                                             {"test_render_graph", &RenderRenderGraph},
                                                             {"test_clustered_lights", &RenderClusteredLights},
                                                             {"test_shadows", &RenderShadows}}};
@@ -1019,6 +1064,11 @@ namespace SDEngine
     void SetTestDataDirectory(std::filesystem::path directory)
     {
         DataDirectoryOverride() = std::move(directory);
+    }
+
+    std::filesystem::path GetTestDataDirectory()
+    {
+        return FindTestDataDirectory();
     }
 
     std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name)

@@ -19,12 +19,6 @@ namespace SDEngine
         constexpr std::string_view MEAN_TOLERANCE_NAME = "image_test.mean_absolute_error";
         constexpr std::string_view MAX_TOLERANCE_NAME = "image_test.max_error";
 
-        struct ImageTolerance
-        {
-            double mean_absolute_error = 0.0;
-            double max_error = 0.0;
-        };
-
         // tolerances.json の値は、"unit" が "1/255" なら 255 分の 1 を単位にした数。0〜1 の誤差に直して返す。
         Result<double, std::string> ReadTolerance(const nlohmann::json& json, std::string_view name)
         {
@@ -42,43 +36,44 @@ namespace SDEngine
             return value / 255.0;
         }
 
-        Result<ImageTolerance, std::string> LoadImageTolerance(const std::filesystem::path& path)
-        {
-            // JSON の例外は、ファイルを読む関数の中で捕まえて Result に変える（D-ENG-14 と同じ扱い）。
-            try
-            {
-                std::ifstream stream(path, std::ios::binary);
-                if (!stream)
-                {
-                    return std::unexpected(std::format("許容値のファイルを開けない: {}", path.string()));
-                }
-                const auto json = nlohmann::json::parse(stream);
-                const auto mean = ReadTolerance(json, MEAN_TOLERANCE_NAME);
-                if (!mean)
-                {
-                    return std::unexpected(mean.error());
-                }
-                const auto max = ReadTolerance(json, MAX_TOLERANCE_NAME);
-                if (!max)
-                {
-                    return std::unexpected(max.error());
-                }
-                return ImageTolerance{.mean_absolute_error = *mean, .max_error = *max};
-            }
-            catch (const std::bad_alloc&)
-            {
-                throw;
-            }
-            catch (...)
-            {
-                return std::unexpected(std::format("許容値のファイルを読めない: {}: {}", path.string(),
-                                                   DescribeException(std::current_exception())));
-            }
-        }
-
         Asset::ImageManifestEntry MakeCurrentEntry(std::string_view gpu_name, std::string_view driver_version)
         {
-            return {.approved = false, .gpu_name = std::string(gpu_name), .driver_version = std::string(driver_version)};
+            return {
+                .approved = false, .gpu_name = std::string(gpu_name), .driver_version = std::string(driver_version)};
+        }
+    }
+
+    Result<ImageTolerance, std::string> LoadImageTolerance(const std::filesystem::path& path)
+    {
+        // JSON の例外は、ファイルを読む関数の中で捕まえて Result に変える（D-ENG-14 と同じ扱い）。
+        try
+        {
+            std::ifstream stream(path, std::ios::binary);
+            if (!stream)
+            {
+                return std::unexpected(std::format("許容値のファイルを開けない: {}", path.string()));
+            }
+            const auto json = nlohmann::json::parse(stream);
+            const auto mean = ReadTolerance(json, MEAN_TOLERANCE_NAME);
+            if (!mean)
+            {
+                return std::unexpected(mean.error());
+            }
+            const auto max = ReadTolerance(json, MAX_TOLERANCE_NAME);
+            if (!max)
+            {
+                return std::unexpected(max.error());
+            }
+            return ImageTolerance{.mean_absolute_error = *mean, .max_error = *max};
+        }
+        catch (const std::bad_alloc&)
+        {
+            throw;
+        }
+        catch (...)
+        {
+            return std::unexpected(std::format("許容値のファイルを読めない: {}: {}", path.string(),
+                                               DescribeException(std::current_exception())));
         }
     }
 
@@ -119,16 +114,16 @@ namespace SDEngine
             {
                 return ExitCode::BAD_ARGUMENTS;
             }
-            LogInfo(std::format("compare: scene={} result=NEW-CANDIDATE（候補が無かったので、描いた画像を承認待ちで書いた）",
-                                name));
+            LogInfo(std::format(
+                "compare: scene={} result=NEW-CANDIDATE（候補が無かったので、描いた画像を承認待ちで書いた）", name));
             return debug_message_count == 0 ? ExitCode::GOLDEN_STALE : ExitCode::FAIL;
         }
 
         const auto loaded = Asset::LoadImagePng(candidate);
         if (!loaded)
         {
-            LogError(std::format("候補を読めない: {}: 0x{:08X}", candidate.string(),
-                                 static_cast<uint32_t>(loaded.error())));
+            LogError(
+                std::format("候補を読めない: {}: 0x{:08X}", candidate.string(), static_cast<uint32_t>(loaded.error())));
             return ExitCode::BAD_ARGUMENTS;
         }
 

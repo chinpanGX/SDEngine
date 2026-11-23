@@ -7,6 +7,7 @@
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Internal.h"
 #include "RenderHardwareInterface/MemoryAllocator.h"
+#include "RenderHardwareInterface/ResourceState.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -124,6 +125,7 @@ namespace SDEngine::RenderHardwareInterface
         texture->height = height;
         texture->format = Format::D32FloatS8X24Uint;
         texture->state = static_cast<uint32_t>(INITIAL_STATE);
+        texture->layout = texture->state == 0 ? ToEnhancedBarrierFromD3D12State(0).layout : LAYOUT_LEGACY;
 
         const D3D12_DESCRIPTOR_HEAP_DESC heap_desc = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV, .NumDescriptors = 1};
         const HRESULT hr = device.GetD3D12Device()->CreateDescriptorHeap(&heap_desc, IID_PPV_ARGS(&texture->dsv_heap));
@@ -227,6 +229,7 @@ namespace SDEngine::RenderHardwareInterface
         texture->mip_levels = desc.mip_levels;
         texture->format = desc.format;
         texture->state = static_cast<uint32_t>(INITIAL_STATE);
+        texture->layout = texture->state == 0 ? ToEnhancedBarrierFromD3D12State(0).layout : LAYOUT_LEGACY;
         return texture;
     }
 
@@ -243,6 +246,7 @@ namespace SDEngine::RenderHardwareInterface
         texture->height = desc.Height;
         texture->format = format;
         texture->state = state;
+        texture->layout = state == 0 ? ToEnhancedBarrierFromD3D12State(0).layout : LAYOUT_LEGACY;
         if (const auto created = texture->CreateRtv(device); !created)
         {
             return std::unexpected(created.error());
@@ -324,6 +328,16 @@ namespace SDEngine::RenderHardwareInterface
     void Texture::SetState(uint32_t new_state) noexcept
     {
         this->state = new_state;
+    }
+
+    uint32_t Texture::GetLayout() const noexcept
+    {
+        return this->layout;
+    }
+
+    void Texture::SetLayout(uint32_t new_layout) noexcept
+    {
+        this->layout = new_layout;
     }
 
     Result<void> Texture::CreateSrv(DescriptorHeap& heap)

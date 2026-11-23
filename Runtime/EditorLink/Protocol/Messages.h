@@ -706,8 +706,8 @@ namespace SDEngine::EditorLink
         std::vector<InputEventMessage> events;
     };
 
-    // グリッドスナップの刻み（Ctrl を押しながらのギズモのドラッグ。FR-PLC-04、Q-PLC-02）。move はメートル、rotate
-    // は度、 scale は拡大の倍率の刻み。
+    // グリッドスナップの刻み（Ctrl を押しながらのギズモのドラッグ。FR-PLC-04、Q-PLC-02）。
+    // move はメートル、rotate は度、scale は拡大の倍率の刻み。
     struct ViewSnap
     {
         float move = 0.25f;

@@ -33,6 +33,10 @@ namespace SDEngine::RenderPipeline
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
             RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format color_format);
 
+        // 形状を extra だけワールドの距離で外へ出した範囲の、ローカル空間の半サイズ（Box は軸ごと、Sphere は 3 軸とも
+        // 同じ）。VolumeManager の距離の判定（Box は軸ごとの拡大率、Sphere は最大の拡大率）に合わせる。
+        [[nodiscard]] static Float3 ComputeLocalHalfExtent(const VolumeInput& volume, float extra) noexcept;
+
         ~VolumeGizmoRenderer();
         VolumeGizmoRenderer(const VolumeGizmoRenderer&) = delete;
         VolumeGizmoRenderer& operator=(const VolumeGizmoRenderer&) = delete;

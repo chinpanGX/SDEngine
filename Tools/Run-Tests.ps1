@@ -1,6 +1,6 @@
 # Start Tests\RunTests.bat in a worktree and wait for it in short steps (D-PH-42). ASCII only.
 #
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> [-Configuration Debug|Release] [-Filter <UI filter|none>]
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> [-Configuration Debug|Release] [-Filter <UI filter|none>] [-NoImages]
 #
 # Why: a subagent's shell command is moved to the background after about 180 s even with a longer timeout,
 # and the agent then waited with fixed sleeps. This script starts RunTests.bat once, waits at most
@@ -21,6 +21,9 @@ param(
 
     # 2nd argument of RunTests.bat: dotnet test --filter for the L2 UI automation, or 'none'. Empty = run all.
     [string]$Filter = '',
+
+    # 3rd argument of RunTests.bat 'noimages': skip the L2 image tests (the Release run at the end of a group, D-PH-51).
+    [switch]$NoImages,
 
     [ValidateRange(1, 175)]
     [int]$WaitSeconds = 170
@@ -49,7 +52,7 @@ function Get-LiveProcess($state) {
 $state = $null
 if (Test-Path -LiteralPath $stateFile) {
     $state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
-    if ($state.Configuration -ne $Configuration -or $state.Filter -ne $Filter) {
+    if ($state.Configuration -ne $Configuration -or $state.Filter -ne $Filter -or [bool]$state.NoImages -ne [bool]$NoImages) {
         Write-Output "NOTE: waiting for the run already started with Configuration=$($state.Configuration) Filter='$($state.Filter)' (not the arguments given now)."
     }
 }
@@ -57,6 +60,11 @@ if (Test-Path -LiteralPath $stateFile) {
 if (-not $state) {
     $filterArg = ''
     if ($Filter) { $filterArg = " `"$Filter`"" }
+    if ($NoImages) {
+        $uiArg = $Filter
+        if (-not $uiArg) { $uiArg = '' }
+        $filterArg = " `"$uiArg`" noimages"
+    }
     # /s: strip only the outer quotes, so the quoted path and filter stay intact.
     $cmdLine = "/d /s /c `"`"$bat`" $Configuration$filterArg > NUL 2>&1`""
     $p = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine -WorkingDirectory $WorkTree -WindowStyle Hidden -PassThru
@@ -66,6 +74,7 @@ if (-not $state) {
         StartedTicks  = (Get-Date).ToUniversalTime().Ticks
         Configuration = $Configuration
         Filter        = $Filter
+        NoImages      = [bool]$NoImages
     }
     $state | ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding ascii
     Write-Output "STARTED RunTests.bat $Configuration$filterArg in $WorkTree"

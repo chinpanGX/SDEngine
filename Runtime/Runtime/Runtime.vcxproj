@@ -56,6 +56,7 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="CommandLine.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
+    <ClCompile Include="VariantComparison.cpp" />
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
@@ -76,6 +77,7 @@
     <ClInclude Include="CommandLine.h" />
     <ClInclude Include="ExitCodes.h" />
     <ClInclude Include="ImageComparison.h" />
+    <ClInclude Include="VariantComparison.h" />
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
     <ClInclude Include="ModelLibrary.h" />

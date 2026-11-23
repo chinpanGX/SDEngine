@@ -15,6 +15,7 @@
 #include "RenderGraph/RenderGraphContext.h"
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderGraph/RenderGraphSnapshot.h"
+#include "RenderHardwareInterface/BarrierMode.h"
 #include "RenderHardwareInterface/ResourceState.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -96,6 +97,11 @@ namespace SDEngine::RenderGraph
         std::vector<PlannedBarrier> barriers;
         std::vector<BarrierRange> pass_barrier_ranges;
         BarrierRange final_barrier_range;
+        // バリアの方式と、出すバリアの本数（FR-RG-07）。Compile は、計画から遷移の本数を見積もる（Enhanced は
+        // Sync / Access / Layout がすべて同じ遷移を数えない。エイリアスと従来の遷移は数えない）。Execute
+        // のあとは、CommandList が実際に出した本数（エイリアスと、Enhanced で最初に出す従来の遷移を含む）に置き換わる。
+        RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
+        uint32_t emitted_barrier_count = 0;
         // TransientResourcePool に用意させるリソースの記述子。並びはリソースの番号の順。
         std::vector<TextureDesc> transient_descs;
         // リソースの番号から transient_descs の添字を引く。取り込んだものは NO_TRANSIENT。
@@ -170,6 +176,10 @@ namespace SDEngine::RenderGraph
         // のあとのグラフの情報（カリングされたパスも含む。FR-RG-06）。構成が変わったときだけ呼ぶ前提で、確保する。
         [[nodiscard]] RenderGraphSnapshot CaptureSnapshot() const;
 
+        // バリアの方式（既定は Legacy。FR-RG-07）。Compile の前に呼ぶ。Compile が方式ごとの本数を数える。出し方の違いは
+        // CommandList の中にあり、遷移の計画と Execute は方式を知らない。
+        void SetBarrierMode(RenderHardwareInterface::BarrierMode mode) noexcept;
+
         // パスとリソースの宣言（名前、読み書き、使い方、カリングの設定）から求める値。同じ構成なら同じ値で、
         // ヒープを確保しない（毎フレーム呼ぶ。D-ENG-37）。Compile の前でも呼べる。
         [[nodiscard]] uint64_t GetStructureHash() const noexcept;
@@ -202,6 +212,7 @@ namespace SDEngine::RenderGraph
         uint32_t resource_count = 0;
         CompiledGraph compiled;
         bool is_compiled = false;
+        RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
         std::vector<RenderHardwareInterface::Texture*> resolved_textures;
         std::vector<uint32_t> resolved_srv_indices;
         std::vector<RenderHardwareInterface::ResourceTransition> transitions;
