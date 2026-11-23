@@ -465,6 +465,162 @@ namespace SDEngine::EditorLink
         bool live = true;
     };
 
+    // ---- 全体送り直しと同期の確認（FR-EDT-14。21_通信と同期 3.4 節、notes C §3.3、§3.6、§7）----
+    // epoch は、全体送り直しのたびに 1 つ増える。SyncBegin の epoch が新しい世代を始める。
+    // この 4 つ（SyncBegin、SyncDoc、SyncChunk、SyncEnd）は Envelope の seq を持たない。
+
+    // 全体送り直しのきっかけ（notes C §7.1）。
+    enum class SyncReason : int32_t
+    {
+        Connect,
+        DigestMismatch,
+        Rejected,
+        SeqGap,
+        AckStall,
+        PlayStop,
+        SceneOpen,
+        SchemaReload,
+        Manual,
+    };
+
+    struct SyncBegin
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncBegin";
+
+        int32_t epoch = 0;
+        SyncReason reason = SyncReason::Connect;
+        // 送るエンティティの数。SyncEnd と同じ値で、ステージングの前に大きさを知らせる。
+        int32_t entity_count = 0;
+    };
+
+    // 参照されているドキュメント（VolumeProfile、Material）を、ファイルと同じ YAML の文字列で運ぶ。
+    // エンティティより先に送る。kind は "VolumeProfile" など。
+    struct SyncDoc
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncDoc";
+
+        int32_t epoch = 0;
+        std::string guid;
+        std::string kind;
+        std::string yaml;
+    };
+
+    // シーンのファイルと同じ YAML の文字列（D-ENG-59 (E)）を、ドキュメントの切れ目で分けた一片。index の順に
+    // つなぐと、シーンの YAML の全体になる（親が子より先）。暫定値（案）256 KiB 程度で分ける。
+    struct SyncChunk
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncChunk";
+
+        int32_t epoch = 0;
+        int32_t index = 0;
+        std::string yaml;
+    };
+
+    // digest は、uint64 のビット列を int64 にしたもの（仮 ID D-ENG-70）。
+    struct SyncEnd
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncEnd";
+
+        int32_t epoch = 0;
+        int32_t entity_count = 0;
+        int64_t digest = 0;
+    };
+
+    struct SyncApplied
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncApplied";
+
+        int32_t epoch = 0;
+    };
+
+    enum class SyncFailCode : int32_t
+    {
+        CountMismatch,
+        DigestMismatch,
+        BadEntity,
+        BadDoc,
+    };
+
+    struct SyncFailed
+    {
+        static constexpr std::string_view TYPE_NAME = "SyncFailed";
+
+        int32_t epoch = 0;
+        SyncFailCode code = SyncFailCode::BadEntity;
+        std::string detail;
+    };
+
+    // 反映できなかった命令のコード（21_通信と同期 3.4 節の ack の rejected）。Scene::SceneError と同じ名前。
+    enum class RejectCode : int32_t
+    {
+        UnknownEntity,
+        UnknownComponent,
+        UnknownField,
+        BadValue,
+        DuplicateGuid,
+        HierarchyCycle,
+        UnknownType,
+        EpochStale,
+        Internal,
+    };
+
+    struct RejectedCommand
+    {
+        int32_t seq = 0;
+        RejectCode code = RejectCode::Internal;
+    };
+
+    // 反映したフレームごとに最大 1 回。applied は反映した最後の seq（受信しただけでは返さない）。
+    struct Ack
+    {
+        static constexpr std::string_view TYPE_NAME = "Ack";
+
+        int32_t epoch = 0;
+        int32_t applied = 0;
+        std::vector<RejectedCommand> rejected;
+        int32_t frame_index = 0;
+    };
+
+    enum class ResyncReason : int32_t
+    {
+        SeqGap,
+        Rejected,
+        EpochStale,
+        InternalError,
+    };
+
+    struct NeedResync
+    {
+        static constexpr std::string_view TYPE_NAME = "NeedResync";
+
+        int32_t epoch = 0;
+        ResyncReason reason = ResyncReason::SeqGap;
+    };
+
+    // seq の位置（その seq まで反映した時点）の digest を確かめる。ドキュメントの命令の並びの中に置く。
+    // seq は本文の値で、Envelope の seq は持たない。
+    struct DigestCheck
+    {
+        static constexpr std::string_view TYPE_NAME = "DigestCheck";
+
+        int32_t epoch = 0;
+        int32_t seq = 0;
+        int32_t entity_count = 0;
+        int64_t digest = 0;
+    };
+
+    // match が偽のとき、entity_count と digest はランタイム側の値。
+    struct DigestResult
+    {
+        static constexpr std::string_view TYPE_NAME = "DigestResult";
+
+        int32_t epoch = 0;
+        int32_t seq = 0;
+        bool match = true;
+        int32_t entity_count = 0;
+        int64_t digest = 0;
+    };
+
     template <typename T>
     concept Message = requires {
         { T::TYPE_NAME } -> std::convertible_to<std::string_view>;

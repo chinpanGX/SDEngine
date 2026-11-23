@@ -1,0 +1,15 @@
+{
+  "kind": "evt",
+  "type": "Ack",
+  "body": {
+    "epoch": 2,
+    "applied": 41,
+    "rejected": [
+      {
+        "seq": 40,
+        "code": "UnknownEntity"
+      }
+    ],
+    "frameIndex": 3600
+  }
+}

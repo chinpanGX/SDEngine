@@ -109,6 +109,13 @@
     <ClCompile Include="Core\WhenAllTests.cpp" />
     <ClCompile Include="Core\GuidTests.cpp" />
     <ClCompile Include="Core\Hash64Tests.cpp" />
+    <ClCompile Include="Core\DigestBytesTests.cpp" />
+    <ClCompile Include="Scene\WorldSwapTests.cpp" />
+    <ClCompile Include="Scene\SceneDigestTests.cpp" />
+    <ClCompile Include="Scene\FullVersusIncrementalTests.cpp" />
+    <ClCompile Include="Asset\AssetCacheTests.cpp" />
+    <ClCompile Include="EditorLink\SyncReceiverTests.cpp" />
+    <ClCompile Include="EditorLink\FaultInjectorTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Core\LogSinkTests.cpp" />

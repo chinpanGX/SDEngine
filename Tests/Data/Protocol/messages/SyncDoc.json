@@ -1,0 +1,10 @@
+{
+  "kind": "cmd",
+  "type": "SyncDoc",
+  "body": {
+    "epoch": 2,
+    "guid": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "kind": "VolumeProfile",
+    "yaml": "%YAML 1.1\n"
+  }
+}

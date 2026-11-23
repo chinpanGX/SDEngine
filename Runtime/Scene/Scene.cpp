@@ -1,10 +1,30 @@
 #include "pch.h"
 #include "Scene/Scene.h"
 
+#include <atomic>
+
 #include "Scene/Hierarchy.h"
 
 namespace SDEngine::Scene
 {
+    namespace
+    {
+        uint64_t NextSceneId() noexcept
+        {
+            static std::atomic<uint64_t> next{1};
+            return next.fetch_add(1);
+        }
+    }
+
+    Scene::Scene() : id(NextSceneId())
+    {
+    }
+
+    uint64_t Scene::GetId() const noexcept
+    {
+        return this->id;
+    }
+
     Result<Entity, SceneError> Scene::CreateEntity(const Guid& guid)
     {
         if (this->entities.contains(guid))
@@ -13,6 +33,7 @@ namespace SDEngine::Scene
         }
         const entt::entity handle = this->registry.create();
         this->registry.emplace<EntityGuid>(handle, EntityGuid{guid});
+        this->registry.emplace<EntityRevision>(handle, EntityRevision{this->next_revision++});
         this->entities.emplace(guid, handle);
         this->root_order.push_back(guid);
         return Entity(*this, handle);
@@ -31,7 +52,7 @@ namespace SDEngine::Scene
             const Entity current = *this->FindEntity(doomed[index]);
             if (current.Has<Children>())
             {
-                const std::vector<Guid>& children = current.Get<Children>().children;
+                const std::vector<Guid>& children = current.Read<Children>().children;
                 doomed.insert(doomed.end(), children.begin(), children.end());
             }
         }
@@ -55,7 +76,7 @@ namespace SDEngine::Scene
             {
                 return std::unexpected(SceneError::HierarchyCycle);
             }
-            ancestor = ancestor->Has<Parent>() ? this->FindEntity(ancestor->Get<Parent>().parent) : std::nullopt;
+            ancestor = ancestor->Has<Parent>() ? this->FindEntity(ancestor->Read<Parent>().parent) : std::nullopt;
         }
 
         this->Detach(child);
@@ -92,7 +113,7 @@ namespace SDEngine::Scene
             std::erase(this->root_order, guid);
             return;
         }
-        const Entity parent = *this->FindEntity(entity.Get<Parent>().parent);
+        const Entity parent = *this->FindEntity(entity.Read<Parent>().parent);
         std::vector<Guid>& siblings = parent.Get<Children>().children;
         std::erase(siblings, guid);
         if (siblings.empty())

@@ -57,6 +57,7 @@
     <ClCompile Include="Thread.cpp" />
     <ClCompile Include="FileWatcher.cpp" />
     <ClCompile Include="Window.cpp" />
+    <ClCompile Include="Reflection\DigestBytes.cpp" />
     <ClCompile Include="Reflection\FieldJson.cpp" />
     <ClCompile Include="Reflection\SchemaWriter.cpp" />
     <ClCompile Include="Reflection\TypeInfo.cpp" />
@@ -93,6 +94,7 @@
     <ClInclude Include="FileWatcher.h" />
     <ClInclude Include="Window.h" />
     <ClInclude Include="Reflection\ClassId.h" />
+    <ClInclude Include="Reflection\DigestBytes.h" />
     <ClInclude Include="Reflection\FieldJson.h" />
     <ClInclude Include="Reflection\FieldName.h" />
     <ClInclude Include="Reflection\Reflect.h" />

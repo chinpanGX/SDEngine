@@ -52,6 +52,8 @@ namespace SDEngine
         uint32_t init_delay_ms = 0;
         // 付けると、切断でも HelloReject でも終わらずに待つ（開発用。D-ENV-03、X-03）。
         bool no_exit_on_disconnect = false;
+        // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
+        std::optional<std::string> fault_corrupt;
     };
 
     // arguments は、プログラム名を除いた引数。失敗の理由（日本語）を返す。

@@ -33,7 +33,10 @@
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "EditorLink/FaultInjector.h"
 #include "EditorLink/StatsSender.h"
+#include "RenderPipeline/Volume/VolumeProfileDigest.h"
+#include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
@@ -54,6 +57,7 @@
 #include "RenderPipeline/ShaderHotReload.h"
 #include "Scene/PlayController.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneHolder.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
@@ -309,7 +313,9 @@ namespace
     // Shutdown、エディタの終了、切断（--no-exit-on-disconnect が無いとき）、--frames の数で終わる。
     int32_t RunNullRender(const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
                           SDEngine::EditorLink::EditorLifetime& editor_lifetime,
-                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::Scene& scene,
+                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::SceneHolder& scene_holder,
+                          SDEngine::EditorLink::SyncReceiver& sync_receiver,
+                          std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
                           SDEngine::Scene::PlayController& play_controller)
     {
         ReportProgress(&editor, "Null", 100);
@@ -336,10 +342,15 @@ namespace
         uint32_t frame = 0;
         while (options.frame_count == 0 || frame < options.frame_count)
         {
-            editor.ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
-                NoteEditorMessage(envelope, editor_lifetime);
-                debug_service.HandleMessage(envelope);
-            });
+            editor.ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
+                                   [&](const SDEngine::EditorLink::Envelope& envelope) {
+                                       NoteEditorMessage(envelope, editor_lifetime);
+                                       debug_service.HandleMessage(envelope);
+                                   });
+            if (fault_injector)
+            {
+                fault_injector->Apply(scene_holder.Get());
+            }
             if (const auto exit_request = editor.GetExitRequest())
             {
                 return *exit_request;
@@ -353,7 +364,7 @@ namespace
             editor.PumpLogs(Clock::now());
             debug_service.Update(Clock::now());
             scheduler.BeginFrame();
-            system_runner.Run(scene, play_controller.BeginFrame());
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -436,8 +447,15 @@ namespace
             SDEngine::LogInfo(
                 std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
         }
-        // エディタとの同期（FR-EDT-14 以降）が Scene を持ち替えるまでは、起動時に作った空の Scene を回す。
-        SDEngine::Scene::Scene scene;
+        // 全体送り直し（FR-EDT-14）が Scene を持ち替えるので、Scene は SceneHolder が持つ。毎フレーム Get()
+        // で引き直し、 Scene& をフレームをまたいで持たない。
+        SDEngine::Scene::SceneHolder scene_holder(std::make_unique<SDEngine::Scene::Scene>());
+        SDEngine::EditorLink::SyncReceiver sync_receiver(scene_holder);
+        std::optional<SDEngine::EditorLink::FaultInjector> fault_injector;
+        if (options.fault_corrupt)
+        {
+            fault_injector = SDEngine::EditorLink::FaultInjector::ParseCorrupt(*options.fault_corrupt);
+        }
         // エディタにつながない実行（単体の Runtime.exe）は、常に再生中として回す。
         SDEngine::Scene::PlayController play_controller;
         play_controller.SetState(SDEngine::Scene::PlayState::Playing);
@@ -471,7 +489,8 @@ namespace
             }
             if (options.null_render)
             {
-                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene, play_controller);
+                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene_holder, sync_receiver,
+                                     fault_injector, play_controller);
             }
             ReportProgress(editor.get(), "Window", 10);
         }
@@ -666,9 +685,16 @@ namespace
             {
                 SDEngine::RenderExtractContext& context = SDEngine::GetRenderExtractContext();
                 context.models = nullptr;
+                context.volume_profiles = nullptr;
                 context.scene = {};
             }
         } extract_reset;
+        // Volume の Profile は、エディタが全体送りで運んだもの（SyncDoc）を、GUID で引く（FR-EDT-14）。
+        SDEngine::GetRenderExtractContext().volume_profiles =
+            [&sync_receiver](std::string_view reference) -> const SDEngine::RenderPipeline::VolumeProfile* {
+            return static_cast<const SDEngine::RenderPipeline::VolumeProfile*>(
+                sync_receiver.FindDocument(SDEngine::RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
+        };
         if (!gltf_view && project_directory)
         {
             // 描画の道具（シェーダ、深度）は、描くものが取り出された最初のフレームで作る（何も描かない起動を重くしない）。
@@ -696,11 +722,16 @@ namespace
                 // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
                 // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
                 // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
-                editor->ProcessCommands(scene, [&](const SDEngine::EditorLink::Envelope& envelope) {
-                    NoteEditorMessage(envelope, editor_lifetime);
-                    debug_service->HandleMessage(envelope);
-                    render_graph_sender->HandleMessage(envelope);
-                });
+                editor->ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
+                                        [&](const SDEngine::EditorLink::Envelope& envelope) {
+                                            NoteEditorMessage(envelope, editor_lifetime);
+                                            debug_service->HandleMessage(envelope);
+                                            render_graph_sender->HandleMessage(envelope);
+                                        });
+                if (fault_injector)
+                {
+                    fault_injector->Apply(scene_holder.Get());
+                }
                 exit_request = editor->GetExitRequest();
                 if (exit_request)
                 {
@@ -722,7 +753,7 @@ namespace
             scheduler.BeginFrame();
             (*hot_reload)->Update();
             // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
-            system_runner.Run(scene, play_controller.BeginFrame());
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
 
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
             auto recorded = (*frames)->BeginFrame();

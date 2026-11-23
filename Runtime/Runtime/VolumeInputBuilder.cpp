@@ -26,7 +26,7 @@ namespace SDEngine
         ++this->frame;
         size_t seen_count = 0;
         scene.ForEach<Scene::Volume>([&](Scene::Entity entity) {
-            const Scene::Volume& volume = entity.Get<Scene::Volume>();
+            const Scene::Volume& volume = entity.Read<Scene::Volume>();
             RenderPipeline::VolumeInput input;
             input.mode = volume.mode == Scene::VolumeMode::Local ? RenderPipeline::VolumeMode::Local
                                                                  : RenderPipeline::VolumeMode::Global;
@@ -43,11 +43,11 @@ namespace SDEngine
             // ワールド行列は UpdateTransforms が書く。まだ無いときは単位行列。
             if (entity.Has<Scene::LocalToWorld>())
             {
-                input.local_to_world = entity.Get<Scene::LocalToWorld>().matrix;
+                input.local_to_world = entity.Read<Scene::LocalToWorld>().matrix;
             }
             if (entity.Has<Scene::EntityInfo>())
             {
-                const Scene::EntityInfo& info = entity.Get<Scene::EntityInfo>();
+                const Scene::EntityInfo& info = entity.Read<Scene::EntityInfo>();
                 // 非アクティブなエンティティの Volume は効かない。Layer は 0〜31 に収まらないときは、どの Layer
                 // にも含まれない。
                 input.enabled = input.enabled && info.is_active;

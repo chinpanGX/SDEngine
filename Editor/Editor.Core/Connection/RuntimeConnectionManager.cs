@@ -50,7 +50,8 @@ public sealed record RuntimeConnectionOptions
 /// ランタイムの起動と接続の管理（FR-EDT-13）。<see cref="IRuntimeEndpoint"/> で 127.0.0.1 の port 0 に待ち受け、
 /// OS が割り当てたポートと乱数のトークン、自分の PID を引数にランタイムを起動し、<c>Hello</c> → <c>HelloAck</c>（待ち受けの側）→
 /// <c>InitProgress</c> → <c>RuntimeReady</c> の順を見て、状態（Connecting / Connected / Stopped）を持つ（N-21-08）。
-/// <c>RuntimeReady</c> を受けたときに Connected にする。全体送りの <c>SyncApplied</c> に移すのは FR-EDT-14。
+/// 全体送り（<see cref="IConnectSync"/>。<see cref="AttachSync"/> で渡す）があれば、<c>RuntimeReady</c> のあとに接続のときの全体送りを始め、
+/// その <c>SyncApplied</c> を受けたときに Connected にする（FR-EDT-14）。無いときは、<c>RuntimeReady</c> で Connected にする。
 /// 状態の変更は、待ち受けのイベントと同じ <see cref="SynchronizationContext"/>（UI スレッド）で起こす。時計は <see cref="TimeProvider"/> で替えられる。
 /// </summary>
 public sealed class RuntimeConnectionManager : IDisposable
@@ -71,6 +72,7 @@ public sealed class RuntimeConnectionManager : IDisposable
     private bool _started;
     private bool _transportConnected;
     private bool _disposed;
+    private IConnectSync? _sync;
 
     /// <param name="context">状態の変更とタイムアウトを戻す先。null のときは、呼ばれたスレッドでそのまま行う。</param>
     public RuntimeConnectionManager(
@@ -95,6 +97,25 @@ public sealed class RuntimeConnectionManager : IDisposable
         _endpoint.Disconnected += OnTransportDisconnected;
         _endpoint.MessageReceived += OnMessageReceived;
         _endpoint.HandshakeRejected += OnHandshakeRejected;
+    }
+
+    /// <summary>
+    /// 接続のときの全体送りを渡す。<see cref="Start"/> の前に呼ぶ。渡したあとは、<c>RuntimeReady</c> で全体送りを始め、
+    /// <see cref="IConnectSync.ConnectSyncApplied"/> で Connected にする。<see cref="IConnectSync.ConnectSyncFailed"/> では止まる（Stopped）。
+    /// </summary>
+    /// <exception cref="InvalidOperationException">すでに始めている、または渡している。</exception>
+    public void AttachSync(IConnectSync sync)
+    {
+        lock (_gate)
+        {
+            if (_started || _sync is not null)
+            {
+                throw new InvalidOperationException("全体送りは、始める前に 1 つだけ渡せる");
+            }
+            _sync = sync;
+        }
+        sync.ConnectSyncApplied += OnConnectSyncApplied;
+        sync.ConnectSyncFailed += OnConnectSyncFailed;
     }
 
     /// <summary>今の状態。始める前は Stopped。</summary>
@@ -300,6 +321,11 @@ public sealed class RuntimeConnectionManager : IDisposable
         _endpoint.Disconnected -= OnTransportDisconnected;
         _endpoint.MessageReceived -= OnMessageReceived;
         _endpoint.HandshakeRejected -= OnHandshakeRejected;
+        if (_sync is not null)
+        {
+            _sync.ConnectSyncApplied -= OnConnectSyncApplied;
+            _sync.ConnectSyncFailed -= OnConnectSyncFailed;
+        }
         if (process is not null)
         {
             process.Exited -= OnProcessExited;
@@ -472,17 +498,40 @@ public sealed class RuntimeConnectionManager : IDisposable
                 }
                 break;
             case RuntimeReady.MessageType:
+                IConnectSync? sync;
                 lock (_gate)
                 {
                     if (_state != ConnectionState.Connecting || _disposed)
                     {
                         break;
                     }
-                    // 全体送りの SyncApplied に移すのは FR-EDT-14。それまでは RuntimeReady で Connected にする。
                     CancelTimers();
-                    SetState(ConnectionState.Connected);
+                    sync = _sync;
+                    if (sync is null)
+                    {
+                        SetState(ConnectionState.Connected);
+                    }
                 }
+                // 初期化は終わった。全体送りの適用を待って Connected にする（接続のときの全体送りの失敗は、止まる理由になる）。
+                sync?.StartConnectSync();
                 break;
         }
+    }
+
+    private void OnConnectSyncApplied()
+    {
+        lock (_gate)
+        {
+            if (_state != ConnectionState.Connecting || _disposed)
+            {
+                return;
+            }
+            SetState(ConnectionState.Connected);
+        }
+    }
+
+    private void OnConnectSyncFailed(string reason)
+    {
+        Stop(reason, killProcess: true);
     }
 }

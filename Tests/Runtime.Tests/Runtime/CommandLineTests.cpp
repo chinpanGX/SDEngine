@@ -61,3 +61,14 @@ TEST_CASE("--project-dir gives the project root for the GUID table")
     CHECK_FALSE(Parse({}).value().project_dir.has_value());
     CHECK_FALSE(Parse({"--project-dir"}).has_value());
 }
+
+// FR-EDT-14: 故障の注入（テスト用）
+TEST_CASE("--fault corrupt takes <guid>:<field>, and other forms are refused")
+{
+    const auto options = Parse({"--fault", "corrupt=000000000000000000000000000000a1:localPosition"});
+    REQUIRE(options.has_value());
+    CHECK(options->fault_corrupt == "000000000000000000000000000000a1:localPosition");
+    CHECK_FALSE(Parse({"--fault", "corrupt=nope"}).has_value());
+    CHECK_FALSE(Parse({"--fault", "drop-seq=3"}).has_value());
+    CHECK_FALSE(Parse({"--fault"}).has_value());
+}

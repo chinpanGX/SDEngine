@@ -21,7 +21,7 @@ namespace SDEngine::Scene
     class Scene
     {
       public:
-        Scene() = default;
+        Scene();
         Scene(const Scene&) = delete;
         Scene& operator=(const Scene&) = delete;
         Scene(Scene&&) = delete;
@@ -50,6 +50,10 @@ namespace SDEngine::Scene
 
         [[nodiscard]] uint32_t GetEntityCount() const noexcept;
 
+        // この Scene を区別する番号（プロセスの中で重ならない）。digest のキャッシュが、別の Scene
+        // の値を使わないために読む。
+        [[nodiscard]] uint64_t GetId() const noexcept;
+
         // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
         // 位置に入るので、消したあとの順番は追加順と変わることがある。
         // function の中で T の追加と削除、エンティティの作成と削除はしない。ヒープを確保しない。
@@ -71,6 +75,10 @@ namespace SDEngine::Scene
 
         // 親（または根の並び）から外す。Parent と、空になった Children を消す。
         void Detach(Entity entity);
+
+        // Entity の世代番号に使う通し番号（EntityRevision）。1 から。
+        uint64_t next_revision = 1;
+        uint64_t id = 0;
 
         entt::registry registry;
         // GUID から entity を引く表（U-04）。entity から GUID は EntityGuid で引く。

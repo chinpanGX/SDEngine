@@ -11,9 +11,16 @@ namespace SDEngine::EditorLink
     SDENGINE_ENUM(GizmoPivot, Pivot, Center)
     SDENGINE_ENUM(GizmoSpace, Global, Local)
     SDENGINE_ENUM(PickMode, Entity, Depth)
+    SDENGINE_ENUM(SyncReason, Connect, DigestMismatch, Rejected, SeqGap, AckStall, PlayStop, SceneOpen, SchemaReload,
+                  Manual)
+    SDENGINE_ENUM(SyncFailCode, CountMismatch, DigestMismatch, BadEntity, BadDoc)
+    SDENGINE_ENUM(RejectCode, UnknownEntity, UnknownComponent, UnknownField, BadValue, DuplicateGuid, HierarchyCycle,
+                  UnknownType, EpochStale, Internal)
+    SDENGINE_ENUM(ResyncReason, SeqGap, Rejected, EpochStale, InternalError)
 
     // 構造体は、使うメッセージより前に登録する。
     SDENGINE_STRUCT(BatchItem, SDENGINE_FIELD(type), SDENGINE_FIELD(body))
+    SDENGINE_STRUCT(RejectedCommand, SDENGINE_FIELD(seq), SDENGINE_FIELD(code))
     SDENGINE_STRUCT(LogEntryMessage, SDENGINE_FIELD(level), SDENGINE_FIELD(time), SDENGINE_FIELD(category),
                     SDENGINE_FIELD(message), SDENGINE_FIELD(file), SDENGINE_FIELD(line), SDENGINE_FIELD(asset))
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
@@ -79,6 +86,25 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(RenderGraphSnapshot, MessageKind::Event, SDENGINE_FIELD(passes), SDENGINE_FIELD(resources),
                      SDENGINE_FIELD(accesses))
     SDENGINE_MESSAGE(SetRenderGraphLive, MessageKind::Command, SDENGINE_FIELD(live))
+
+    SDENGINE_MESSAGE(SyncBegin, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(reason),
+                     SDENGINE_FIELD(entity_count))
+    SDENGINE_MESSAGE(SyncDoc, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(guid), SDENGINE_FIELD(kind),
+                     SDENGINE_FIELD(yaml))
+    SDENGINE_MESSAGE(SyncChunk, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(index),
+                     SDENGINE_FIELD(yaml))
+    SDENGINE_MESSAGE(SyncEnd, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(entity_count),
+                     SDENGINE_FIELD(digest))
+    SDENGINE_MESSAGE(SyncApplied, MessageKind::Event, SDENGINE_FIELD(epoch))
+    SDENGINE_MESSAGE(SyncFailed, MessageKind::Event, SDENGINE_FIELD(epoch), SDENGINE_FIELD(code),
+                     SDENGINE_FIELD(detail))
+    SDENGINE_MESSAGE(Ack, MessageKind::Event, SDENGINE_FIELD(epoch), SDENGINE_FIELD(applied), SDENGINE_FIELD(rejected),
+                     SDENGINE_FIELD(frame_index))
+    SDENGINE_MESSAGE(NeedResync, MessageKind::Event, SDENGINE_FIELD(epoch), SDENGINE_FIELD(reason))
+    SDENGINE_MESSAGE(DigestCheck, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(seq),
+                     SDENGINE_FIELD(entity_count), SDENGINE_FIELD(digest))
+    SDENGINE_MESSAGE(DigestResult, MessageKind::Event, SDENGINE_FIELD(epoch), SDENGINE_FIELD(seq),
+                     SDENGINE_FIELD(match), SDENGINE_FIELD(entity_count), SDENGINE_FIELD(digest))
 
     namespace Detail
     {

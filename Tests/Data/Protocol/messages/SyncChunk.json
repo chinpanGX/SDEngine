@@ -1,0 +1,9 @@
+{
+  "kind": "cmd",
+  "type": "SyncChunk",
+  "body": {
+    "epoch": 2,
+    "index": 0,
+    "yaml": "--- !u!1 &1\n"
+  }
+}

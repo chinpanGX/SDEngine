@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
     private readonly HierarchyViewModel _hierarchy;
+    private readonly SyncSession _sync;
+    private readonly EditCommandBuilder _edits;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
@@ -92,6 +95,14 @@ public partial class MainWindow : Window
         var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
         var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles);
+        // ランタイムとの同期（FR-EDT-14）: 編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
+        // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
+        // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。
+        var syncContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
+        _sync = new SyncSession(connection.Channel, Scene, schema, new VolumeProfileSyncSource(profiles), context: syncContext);
+        _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
+        _edits = new EditCommandBuilder(Scene, _sync);
+        connection.AttachSync(_sync);
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
         testScene?.Apply(Scene, Selection, schema, database);
@@ -160,6 +171,8 @@ public partial class MainWindow : Window
         _inspector.Dispose();
         _hierarchy.Dispose();
         _events.Dispose();
+        _edits.Dispose();
+        _sync.Dispose();
         _connection.Dispose();
     }
 

@@ -49,6 +49,8 @@
     <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
     <ClCompile Include="StatsSender.cpp" />
+    <ClCompile Include="Sync\SyncReceiver.cpp" />
+    <ClCompile Include="FaultInjector.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="DebugPanelService.h" />
     <ClInclude Include="EditorLifetime.h" />
@@ -63,6 +65,8 @@
     <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
     <ClInclude Include="StatsSender.h" />
+    <ClInclude Include="Sync\SyncReceiver.h" />
+    <ClInclude Include="FaultInjector.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

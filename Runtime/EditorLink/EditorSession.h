@@ -28,6 +28,8 @@ namespace SDEngine::Scene
 
 namespace SDEngine::EditorLink
 {
+    class SyncReceiver;
+
     struct Endpoint
     {
         std::string host;
@@ -118,6 +120,14 @@ namespace SDEngine::EditorLink
         // scene は、呼ぶ側がその時の Scene を渡す（FR-EDT-14 が Scene を持ち替えるため、持ち続けない）。
         // 命令を処理する所は例外を捕まえる境目（D-ENG-24、D-ENG-41）。
         CommandSummary ProcessCommands(Scene::Scene& scene, const std::function<void(const Envelope&)>& other = {});
+
+        // ProcessCommands の、同期の受け手（SyncReceiver。FR-EDT-14）を使う版。ドキュメントの命令、全体送り直し、
+        // digest の確認は receiver に渡して、最後にまとめて反映する（ApplyFrame）。返事（Ack、SyncApplied、
+        // DigestResult など）はここで送る。DumpWorld の問い合わせは、反映のあとのワールドで答える。
+        // 反映で Scene が入れ替わることがあるので、呼んだあとは、持ってきた Scene& を使わず、receiver.GetScene()
+        // を引き直す。 返す CommandSummary は received だけを入れる（反映の数と rejected は Ack で返る）。
+        CommandSummary ProcessCommands(SyncReceiver& receiver, int32_t frame_index,
+                                       const std::function<void(const Envelope&)>& other = {});
 
         // ランタイムからエディタへのイベントと応答を送る窓口。
         [[nodiscard]] Result<void, SendError> SendLogBatch(const LogBatch& message);

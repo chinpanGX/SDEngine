@@ -51,6 +51,8 @@ namespace SDEngine::EditorLink
                 return "UnknownField";
             case SceneError::BadValue:
                 return "BadValue";
+            case SceneError::EpochStale:
+                return "EpochStale";
             case SceneError::Internal:
                 return "Internal";
             }

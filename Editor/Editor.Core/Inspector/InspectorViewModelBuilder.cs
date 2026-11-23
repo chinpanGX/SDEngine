@@ -73,6 +73,7 @@ public sealed class FieldViewModel : ObservableObject
         if (HasOverride)
         {
             EnsureStored()["value"] = copy;
+            _data.Touch();
         }
         else
         {
@@ -91,6 +92,7 @@ public sealed class FieldViewModel : ObservableObject
             throw new InvalidOperationException($"override を持たないフィールド: {Name}");
         }
         EnsureStored()["override"] = JsonValue.Create(isOverridden);
+        _data.Touch();
         OnPropertyChanged(nameof(IsOverridden));
     }
 
