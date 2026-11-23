@@ -108,3 +108,32 @@ TEST_CASE("--pass-timings needs --scene")
 {
     CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());
 }
+
+// FR-SV-02: --editor-overlay は、エディタ用の表示を描く。値（`,` 区切りの GUID）は選択アウトラインを描くエンティティ。
+TEST_CASE("--editor-overlay draws the editor overlay and takes an optional list of selected entities")
+{
+    const auto plain = Parse({"--scene", "test_overlay", "--editor-overlay"});
+    REQUIRE(plain.has_value());
+    CHECK(plain->editor_overlay);
+    CHECK(plain->overlay_selection.empty());
+
+    const auto with_selection =
+        Parse({"--scene", "test_primitives", "--editor-overlay",
+               "a6000000000000000000000000000004,a6000000000000000000000000000005", "--frames", "1"});
+    REQUIRE(with_selection.has_value());
+    CHECK(with_selection->editor_overlay);
+    REQUIRE(with_selection->overlay_selection.size() == 2);
+    CHECK(with_selection->overlay_selection[0].ToString() == "a6000000000000000000000000000004");
+    CHECK(with_selection->overlay_selection[1].ToString() == "a6000000000000000000000000000005");
+    CHECK(with_selection->frame_count == 1);
+
+    CHECK_FALSE(Parse({"--scene", "test_overlay"})->editor_overlay);
+}
+
+TEST_CASE("--editor-overlay needs --scene and a list of GUIDs")
+{
+    CHECK_FALSE(Parse({"--editor-overlay"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_overlay", "--editor-overlay", "not-a-guid"}).has_value());
+    CHECK_FALSE(
+        Parse({"--scene", "test_overlay", "--editor-overlay", "a6000000000000000000000000000004,zz"}).has_value());
+}

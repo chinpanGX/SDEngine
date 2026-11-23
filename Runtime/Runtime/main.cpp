@@ -39,6 +39,7 @@
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
+#include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/StatsSender.h"
@@ -63,6 +64,7 @@
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
@@ -240,6 +242,10 @@ namespace
         SDEngine::ModelLibrary library;
         std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
+        // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
+        // を立てて 二度と作らない。textures、uploader より先に壊す。
+        std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> overlay;
+        bool overlay_failed = false;
     };
 
     // モデルの箱がちょうど入る位置から、中心を見るカメラ（Z の手前から、少し上を見下ろす）。
@@ -338,6 +344,8 @@ namespace
         const uint32_t frame_count = std::max(options.frame_count, 1u);
         SDEngine::PassTimingCapture pass_timings;
         SDEngine::TestSceneRequest request{.frame_count = frame_count};
+        request.editor_overlay = options.editor_overlay;
+        request.selection = options.overlay_selection;
         if (options.resolution)
         {
             request.width = options.resolution->width;
@@ -424,6 +432,26 @@ namespace
     {
         editor_lifetime.NoteMessage(envelope);
         SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+        // 選択（SetSelection）は、選択アウトラインの対象として、描画データの取り出しに渡す（FR-SV-02）。
+        if (envelope.kind == SDEngine::EditorLink::MessageKind::Command &&
+            envelope.type == SDEngine::EditorLink::SetSelection::TYPE_NAME)
+        {
+            const auto message = SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::SetSelection>(envelope);
+            if (!message)
+            {
+                SDEngine::LogWarning("[EditorLink] SetSelection の本文を読めない");
+                return;
+            }
+            std::vector<SDEngine::Guid>& selection = SDEngine::GetRenderExtractContext().selection;
+            selection.clear();
+            for (const std::string& id : message->ids)
+            {
+                if (const auto guid = SDEngine::Guid::Parse(id))
+                {
+                    selection.push_back(*guid);
+                }
+            }
+        }
     }
 
     // D3D12 もウィンドウも作らず、エディタとのやり取りだけを続ける（--null-render。統合テスト用）。
@@ -1052,6 +1080,35 @@ namespace
                     }
                     scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
                                                  scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
+                    // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
+                    if (editor != nullptr && !scene_view->overlay_failed)
+                    {
+                        if (!scene_view->overlay)
+                        {
+                            auto overlay = SDEngine::RenderPipeline::EditorOverlay::Create(
+                                **device, **heap, **frames, scene_view->textures, back_buffer.GetFormat());
+                            if (overlay)
+                            {
+                                scene_view->overlay = std::move(*overlay);
+                            }
+                            else
+                            {
+                                scene_view->overlay_failed = true;
+                                SDEngine::LogError(std::format("エディタ用の表示を作れない（出さない）: {}",
+                                                               DescribeHresult(overlay.error())));
+                            }
+                        }
+                        if (scene_view->overlay)
+                        {
+                            const SDEngine::RenderPipeline::EditorOverlayOptions overlay_options{.stats = &frame_stats};
+                            const SDEngine::RenderPipeline::RenderScene& render_scene =
+                                SDEngine::GetRenderExtractContext().scene;
+                            scene_view->overlay->RenderOverlay(render_scene, scene_view->library.GetGpuModels(),
+                                                               *scene_view->renderer, back_buffer, *scene_view->depth,
+                                                               overlay_options);
+                            scene_view->overlay->RenderImGui(render_scene, back_buffer, overlay_options);
+                        }
+                    }
                 }
                 else
                 {

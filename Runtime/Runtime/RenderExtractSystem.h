@@ -1,5 +1,8 @@
 #pragma once
 
+#include <vector>
+
+#include "Core/Guid.h"
 #include "RenderPipeline/RenderScene.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/VolumeInputBuilder.h"
@@ -20,6 +23,10 @@ namespace SDEngine
         // 入力。Volume の profile の値（Profile の GUID）から Profile を引く。空のときは、Profile 無しの Volume
         // になる。
         VolumeProfileResolver volume_profiles;
+        // 入力。エディタで選んでいるエンティティの GUID（SetSelection と
+        // --editor-overlay。FR-SV-02）。これらのメッシュに RenderMeshItem::selected
+        // を付ける（選択アウトラインの対象）。
+        std::vector<Guid> selection;
     };
 
     [[nodiscard]] RenderExtractContext& GetRenderExtractContext();
@@ -35,6 +42,7 @@ namespace SDEngine
     //  - カメラ: 有効でアクティブな最初の Camera（Perspective として扱う。Orthographic は FR-RND 以降）。
     //  - 光: 有効でアクティブな Light。
     //  - Volume: VolumeInputBuilder の出力（Layer、有効、ワールド行列を含む）。
+    //  - 選択: メッシュのエンティティが RenderExtractContext::selection にあれば、RenderMeshItem::selected を立てる。
     // コンテナは使い回し、定常状態ではヒープを確保しない（NFR-11。新しい参照が現れたフレームを除く）。
     class RenderExtractSystem final : public Scene::ISystem
     {

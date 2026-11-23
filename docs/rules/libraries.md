@@ -40,7 +40,7 @@ paths:
 | meshoptimizer | `External/meshoptimizer` | v1.3 | 2026-11-21 | メッシュの最適化。FBX の頂点をまとめる（`generateVertexRemap`。FR-PRJ-06）。ほかの機能は、使うときに足す | `Asset` が `allocator.cpp` と `indexgenerator.cpp` をビルドする。ほかの `.cpp` は未設定 |
 | ufbx | `External/ufbx` | v0.23.1 | 2026-11-23 | FBX の読み込み（D-ENG-16。FR-PRJ-06）。ライセンスは MIT とパブリックドメインの選択（`LICENSE`。2026-11-23 に確かめた）。NFR-08 の台帳には載せない（D-AST-11） | `Asset` が `ufbx.c` を C としてビルドする（警告は出さない設定） |
 | nlohmann/json | `External/json` | v3.12.0 | 2026-11-21 | JSON（通信のメッセージ、型情報（`protocol.json`、`schema.json`）など。Scene と Profile は D-ENG-59 で YAML にしたので使わない） | ヘッダだけ（`single_include`） |
-| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | `.cpp` のビルドは未設定 |
+| Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | RenderPipeline で `imgui.cpp`、`imgui_draw.cpp`、`imgui_tables.cpp`、`imgui_widgets.cpp` をビルド（FR-SV-02）。描画は自前のバックエンド（`RenderPipeline/ImGui/ImGuiRenderer`）で、公式の `backends/` は使わない |
 | ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | `.cpp` のビルドは未設定。新しいタグが無いので、コミットで固定した |
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
 

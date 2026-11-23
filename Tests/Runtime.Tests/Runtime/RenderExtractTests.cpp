@@ -114,6 +114,7 @@ namespace
             auto& context = SDEngine::GetRenderExtractContext();
             context.models = this->models.get();
             context.volume_profiles = nullptr;
+            context.selection.clear();
             context.scene = {};
         }
 
@@ -122,6 +123,7 @@ namespace
             auto& context = SDEngine::GetRenderExtractContext();
             context.models = nullptr;
             context.volume_profiles = nullptr;
+            context.selection.clear();
             context.scene = {};
         }
 
@@ -214,6 +216,34 @@ TEST_CASE("RenderExtractSystem does not draw what cannot be drawn")
     fixture.Run();
 
     CHECK(fixture.Output().meshes.size() == 1);
+}
+
+// ビューポート内オーバーレイ表示（FR-SV-02）: 選択アウトラインの対象。
+TEST_CASE("RenderExtractSystem marks only the mesh items of the selected entities")
+{
+    ExtractFixture fixture;
+    fixture.AddMesh(1, MeshRef(), {});
+    fixture.AddMesh(2, MeshRef(), {});
+    fixture.AddMesh(3, MeshRef(), {});
+    SDEngine::GetRenderExtractContext().selection = {TestGuid(2), TestGuid(99)};
+
+    fixture.Run();
+
+    const auto& out = fixture.Output();
+    REQUIRE(out.meshes.size() == 3);
+    uint32_t selected_count = 0;
+    for (const auto& item : out.meshes)
+    {
+        selected_count += item.selected ? 1 : 0;
+    }
+    CHECK(selected_count == 1);
+    // ForEach の順は決まっていないので、どれが選ばれたかは、選択を空にして取り出し直した差で確かめる。
+    SDEngine::GetRenderExtractContext().selection.clear();
+    fixture.Run();
+    for (const auto& item : fixture.Output().meshes)
+    {
+        CHECK_FALSE(item.selected);
+    }
 }
 
 TEST_CASE("an unresolved or empty material reference falls back to the material of the mesh")

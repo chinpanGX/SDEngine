@@ -2,6 +2,7 @@
 
 #include "RenderPipeline/SimpleMeshRenderer.h"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 
@@ -122,6 +123,24 @@ namespace SDEngine::RenderPipeline
         }
         renderer->double_sided_pipeline = std::move(*double_sided);
 
+        // 選択アウトラインのマスク用。頂点は同じで、ピクセルシェーダだけ MaskPSMain。深度は使わない。
+        const auto mask_pixel = compiler.Compile(*directory / "SimpleLit.hlsl", "MaskPSMain", Rhi::ShaderStage::Pixel);
+        if (!mask_pixel)
+        {
+            LogError(mask_pixel.error().message);
+            return std::unexpected(E_FAIL);
+        }
+        Rhi::GraphicsPipelineOptions mask_options;
+        mask_options.double_sided = true;
+        auto mask = Report(Rhi::GraphicsPipelineState::Create(device, *renderer->root, *vertex, *mask_pixel,
+                                                              Rhi::Format::Rgba8Unorm, mask_options),
+                           "選択マスク用の PSO を作れない");
+        if (!mask)
+        {
+            return std::unexpected(mask.error());
+        }
+        renderer->mask_pipeline = std::move(*mask);
+
         // フレームごとの定数は、FrameResources のリングから取る。リング全体を読む SRV は 1 回だけ作る。
         const auto ring_srv = Report(frames.GetUploadRing().GetOrCreateSrv(heap), "リングの SRV を作れない");
         if (!ring_srv)
@@ -148,6 +167,65 @@ namespace SDEngine::RenderPipeline
                                 .intensity = 1.0f});
         scene.ambient = lighting.ambient;
         this->Render(scene, std::span<const GpuModel>(&model, 1), target, depth);
+    }
+
+    bool SimpleMeshRenderer::RenderSelectionMask(const RenderScene& scene, std::span<const GpuModel> models,
+                                                 Rhi::Texture& mask)
+    {
+        if (!scene.camera ||
+            std::ranges::none_of(scene.meshes, [](const RenderMeshItem& item) { return item.selected; }))
+        {
+            return false;
+        }
+        Rhi::CommandList& commands = this->frames.GetCommandList();
+        commands.ClearRenderTarget(mask, {0.0f, 0.0f, 0.0f, 0.0f});
+
+        const float aspect = static_cast<float>(mask.GetWidth()) / static_cast<float>(mask.GetHeight());
+        FrameConstants frame_data = {};
+        frame_data.view_projection = scene.camera->camera.GetViewProjectionMatrix(aspect);
+        frame_data.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
+        const auto allocation = this->frames.GetUploadRing().Allocate(sizeof(FrameConstants));
+        Check(allocation.has_value(), "フレームの定数をリングから取れない");
+        std::memcpy(allocation->data.data(), &frame_data, sizeof(frame_data));
+        Check(allocation->offset <= UINT32_MAX, "リングのオフセットが 32 ビットに入らない");
+        const uint32_t frame_ring_offset = static_cast<uint32_t>(allocation->offset);
+
+        commands.SetDescriptorHeaps(this->heap);
+        commands.SetPipeline(*this->root, *this->mask_pipeline, mask);
+        commands.SetViewportAndScissor(mask.GetWidth(), mask.GetHeight());
+        for (const RenderMeshItem& item : scene.meshes)
+        {
+            if (!item.selected || item.model >= models.size())
+            {
+                continue;
+            }
+            const GpuModel& model = models[item.model];
+            if (item.mesh >= model.meshes.size())
+            {
+                continue;
+            }
+            const auto& m = item.world.m;
+            for (const GpuPrimitive& primitive : model.meshes[item.mesh].primitives)
+            {
+                const DrawConstants constants = {
+                    .world_column0 = {m[0][0], m[1][0], m[2][0], m[3][0]},
+                    .world_column1 = {m[0][1], m[1][1], m[2][1], m[3][1]},
+                    .world_column2 = {m[0][2], m[1][2], m[2][2], m[3][2]},
+                    .base_color_factor = {1, 1, 1, 1},
+                    .vertex_buffer_index = primitive.vertices->GetSrvIndex(),
+                    .index_buffer_index = primitive.indices->GetSrvIndex(),
+                    .texture_index = 0,
+                    .frame_ring_index = this->ring_srv_index,
+                    .frame_ring_offset = frame_ring_offset,
+                    .padding = {},
+                };
+                std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values;
+                std::memcpy(values.data(), &constants, sizeof(constants));
+                commands.SetRootConstants(std::span<const uint32_t>(values));
+                commands.Draw(primitive.index_count);
+            }
+        }
+        return true;
     }
 
     void SimpleMeshRenderer::Render(const RenderScene& scene, std::span<const GpuModel> models, Rhi::Texture& target,

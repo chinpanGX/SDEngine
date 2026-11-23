@@ -6,7 +6,9 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "Core/Guid.h"
 #include "Core/Result.h"
 #include "EditorLink/EditorSession.h"
 
@@ -65,6 +67,10 @@ namespace SDEngine
         // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（FR-SV-01。ブレークポイントで止めても
         // エディタが固まらない。3.4 節の (4)）。
         bool no_embed = false;
+        // エディタ用の表示（Editor Overlay と ImGui。グリッド、アイコン、選択アウトライン）も描く（FR-SV-02）。--scene
+        // と 一緒に使う。値（`,` 区切りの GUID）があれば、そのエンティティに選択アウトラインを描く。
+        bool editor_overlay = false;
+        std::vector<Guid> overlay_selection;
         // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
         std::optional<std::string> fault_corrupt;
     };
