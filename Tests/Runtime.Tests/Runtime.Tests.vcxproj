@@ -109,6 +109,7 @@
     <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
     <ClCompile Include="RenderPipeline\ShadowAtlasTests.cpp" />
     <ClCompile Include="RenderPipeline\ShadowSettingsTests.cpp" />
+    <ClCompile Include="RenderPipeline\RenderPipelineAssetTests.cpp" />
     <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
@@ -153,6 +154,7 @@
     <ClCompile Include="Asset\SceneFileTests.cpp" />
     <ClCompile Include="Asset\MetaFileTests.cpp" />
     <ClCompile Include="Asset\MaterialLoaderTests.cpp" />
+    <ClCompile Include="Asset\RenderPipelineAssetLoaderTests.cpp" />
     <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />

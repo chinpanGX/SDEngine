@@ -5,6 +5,7 @@
              xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
              xmlns:material="clr-namespace:SDEngine.Editor.Inspector.Material"
              xmlns:volume="clr-namespace:SDEngine.Editor.Inspector.Volume"
+             xmlns:rpa="clr-namespace:SDEngine.Editor.Inspector.RenderPipeline"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:InspectorPanelViewModel}"
@@ -18,6 +19,7 @@
                 <local:FieldTemplates />
                 <volume:VolumeEditorView />
                 <local:AssetInspectors />
+                <rpa:RenderPipelineAssetInspectorView />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         </ResourceDictionary>
@@ -88,6 +90,7 @@
                 <ContentControl Content="{Binding Material}" Focusable="False" IsTabStop="False" />
                 <!-- Scene と Volume Profile のアセットを選んでいるとき（FR-PRJ-04） -->
                 <ContentControl Content="{Binding AssetInfo}" Focusable="False" IsTabStop="False" />
+                <ContentControl Content="{Binding AssetView}" Focusable="False" IsTabStop="False" />
                 <ItemsControl ItemsSource="{Binding Components}" Grid.IsSharedSizeScope="True" Focusable="False"
                               AutomationProperties.AutomationId="Inspector_Components">
                     <ItemsControl.ItemTemplate>

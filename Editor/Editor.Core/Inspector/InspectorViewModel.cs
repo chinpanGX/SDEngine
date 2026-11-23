@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector.Material;
+using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
 using SDEngine.Editor.Core.Schema;
@@ -32,6 +33,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private EntityId? _targetId;
     private bool _isMultiSelection;
     private string? _multiSelectionMessage;
+    private object? _assetView;
+    private readonly Func<string, RenderPipelineAssetDocument?>? _pipelineOpener;
     private EntityHeaderViewModel? _header;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
 
@@ -42,8 +45,9 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
-        AssetSelectionService? assetSelection = null)
+        AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null)
     {
+        _pipelineOpener = pipelineOpener;
         _browser = browser;
         _profiles = profiles;
         _assets = assets;
@@ -61,6 +65,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
         Rebuild();
         RebuildMaterial();
+        RebuildPipelineAsset();
     }
 
     /// <summary>
@@ -166,6 +171,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         _assetInfo?.Dispose();
         _header?.Dispose();
         DisposeComponents(_components);
+        ShowAsset(null);
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
@@ -178,6 +184,32 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             _assetSelection?.Clear();
         }
         Rebuild();
+        if (_selection.Selected.Count > 0)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    /// <summary>
+    /// シーンのオブジェクトを選んでいないときに、アセットの Inspector（Render Pipeline Asset など。FR-INS-09）を出す。
+    /// null で消す。オブジェクトを選ぶと消える。入れ替えたとき、前のものが IDisposable なら Dispose する。
+    /// </summary>
+    public void ShowAsset(object? view)
+    {
+        var old = _assetView;
+        if (ReferenceEquals(old, view))
+        {
+            return;
+        }
+        AssetView = view;
+        (old as IDisposable)?.Dispose();
+    }
+
+    /// <summary>表示中のアセットの Inspector の ViewModel。無ければ null。</summary>
+    public object? AssetView
+    {
+        get => _assetView;
+        private set => SetProperty(ref _assetView, value);
     }
 
     private void OnAssetSelectionChanged(object? sender, EventArgs e)
@@ -188,6 +220,20 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             _selection.Clear();
         }
         RebuildMaterial();
+        RebuildPipelineAsset();
+    }
+
+    private void RebuildPipelineAsset()
+    {
+        if (_assetSelection?.Path is { } path && _pipelineOpener is not null
+            && path.EndsWith(".renderpipeline", StringComparison.OrdinalIgnoreCase) && _pipelineOpener(path) is { } document)
+        {
+            ShowAsset(new RenderPipelineAssetInspectorViewModel(document, _undo, _assets));
+        }
+        else if (_assetView is RenderPipelineAssetInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
     }
 
     private void RebuildMaterial()

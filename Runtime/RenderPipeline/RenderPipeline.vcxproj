@@ -46,6 +46,7 @@
     <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
     <ClCompile Include="Debug\LightingDebugPanel.cpp" />
     <ClCompile Include="Debug\DebugViewSettings.cpp" />
+    <ClCompile Include="RenderPipelineAsset.cpp" />
     <ClCompile Include="Volume\VolumeBlendTrace.cpp" />
     <ClCompile Include="Volume\VolumeComponent.cpp" />
     <ClCompile Include="Volume\VolumeManager.cpp" />
@@ -61,6 +62,7 @@
     <ClInclude Include="Debug\MaterialLightingDebugPanels.h" />
     <ClInclude Include="Debug\DebugViewSettings.h" />
     <ClInclude Include="Debug\DrawMode.h" />
+    <ClInclude Include="RenderPipelineAsset.h" />
     <ClInclude Include="Volume\VolumeBlendTrace.h" />
     <ClInclude Include="Volume\VolumeComponent.h" />
     <ClInclude Include="Volume\VolumeComponentRegistration.h" />

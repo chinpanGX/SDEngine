@@ -53,6 +53,7 @@
 #include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewHost.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "Runtime/LatencyMeasurement.h"
 #include "RenderGraph/GpuTimer.h"
@@ -92,6 +93,8 @@
 #include "Scene/SystemSchedule.h"
 #include "RenderPipeline/DeferredRenderer.h"
 #include "Asset/MaterialLoader.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
+#include "Asset/RenderPipelineAssetLoader.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
@@ -930,6 +933,42 @@ namespace
             SDEngine::LogInfo(
                 std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
         }
+        // Render Pipeline Asset（FR-INS-09）。Assets/Settings/ の .renderpipeline の先頭の 1
+        // つを読む。無い、または読めない ときは、既定値で動く。動きにつながっているのは Shadows と Default Volume
+        // Profile だけ（ほかは保持）。
+        SDEngine::RenderPipeline::RenderPipelineAsset render_pipeline_asset;
+        std::optional<SDEngine::RenderPipeline::VolumeProfile> default_volume_profile;
+        if (project_directory)
+        {
+            const auto asset_file =
+                SDEngine::Asset::SelectRenderPipelineAssetFile(*project_directory / "Assets" / "Settings");
+            if (!asset_file)
+            {
+                SDEngine::LogInfo("Render Pipeline Asset が無い。既定値で動く");
+            }
+            else if (auto loaded = SDEngine::Asset::LoadRenderPipelineAssetFile(*asset_file); !loaded)
+            {
+                SDEngine::LogWarning(std::format("Render Pipeline Asset を読めない（既定値で動く）: {} {}",
+                                                 asset_file->generic_string(), loaded.error().message));
+            }
+            else
+            {
+                render_pipeline_asset.SetDesc(std::move(*loaded));
+                SDEngine::LogInfo(std::format("Render Pipeline Asset: {}", asset_file->generic_string()));
+            }
+        }
+        // Default Volume Profile を、アセットの参照から読み直す（起動時と、DocPatch / DocSet で変わったとき）。
+        // 無参照、表に無い、読めないときは、Default Profile 無しにする。
+        const auto reload_default_volume_profile = [&]() {
+            default_volume_profile.reset();
+            if (project_directory)
+            {
+                default_volume_profile = SDEngine::RenderPipeline::LoadDefaultVolumeProfile(
+                    render_pipeline_asset, asset_registry, *project_directory);
+            }
+        };
+        reload_default_volume_profile();
+        uint64_t applied_pipeline_revision = render_pipeline_asset.GetRevision();
         // 全体送り直し（FR-EDT-14）が Scene を持ち替えるので、Scene は SceneHolder が持つ。毎フレーム Get()
         // で引き直し、 Scene& をフレームをまたいで持たない。
         SDEngine::Scene::SceneHolder scene_holder(std::make_unique<SDEngine::Scene::Scene>());
@@ -1244,11 +1283,13 @@ namespace
         // 「Memory」パネル（FR-DBG-05）の値の元。トランジェントのプールは、この組み立てにまだ無いので渡さない。
         SDEngine::RenderGraph::SetMemoryPanelSources(device->get(), nullptr);
         // 「Volume」パネル（FR-DBG-06）の値の元。ECS から取り出した RenderScene の Camera の候補と Volume を読む。
-        // Default Profile は Render Pipeline Asset（FR-INS-09）がまだ無いので null。Camera の候補が変わったら、
+        // Default Profile は Render Pipeline Asset（FR-INS-09）のもの（無ければ null）。Camera の候補が変わったら、
         // パネルの定義を作り直す。解除は、この宣言の寿命の終わり。
         SDEngine::RenderPipeline::SetVolumeDebugPanelSource(
             {.scene = &SDEngine::GetRenderExtractContext().scene,
-             .default_profile = nullptr,
+             .default_profile_provider = [&default_volume_profile]() -> const SDEngine::RenderPipeline::VolumeProfile* {
+                 return default_volume_profile ? &*default_volume_profile : nullptr;
+             },
              .entity_name = [&scene_holder](const SDEngine::Guid& guid) -> std::string {
                  const auto entity = scene_holder.Get().FindEntity(guid);
                  return entity && entity->Has<SDEngine::Scene::EntityInfo>()
@@ -1422,15 +1463,33 @@ namespace
             return true;
         };
         sync_receiver.SetDocumentEditHandlers(
-            [&queue_material_edit](const SDEngine::EditorLink::DocPatch& patch) {
+            [&queue_material_edit, &render_pipeline_asset, &asset_registry](const SDEngine::EditorLink::DocPatch& patch) {
                 const auto guid = SDEngine::Asset::AssetGuid::Parse(patch.guid);
                 if (!guid)
                 {
                     return false;
                 }
+                // Render Pipeline Asset の GUID は、表の拡張子で見分ける。それ以外は Material へ渡す。
+                if (const auto asset_path = asset_registry.FindPath(*guid);
+                    asset_path && asset_path->ends_with(".renderpipeline"))
+                {
+                    return render_pipeline_asset.ApplyPatch(patch.path, patch.value);
+                }
                 return queue_material_edit(PendingMaterialEdit{*guid, patch.path, patch.value, {}, false});
             },
-            [&queue_material_edit](const SDEngine::EditorLink::DocSet& set) {
+            [&queue_material_edit, &render_pipeline_asset](const SDEngine::EditorLink::DocSet& set) {
+                if (set.kind == "RenderPipelineAsset")
+                {
+                    auto desc = SDEngine::Asset::LoadRenderPipelineAsset(set.body);
+                    if (!desc)
+                    {
+                        SDEngine::LogWarning(
+                            std::format("Render Pipeline Asset を読めない: {}", desc.error().message));
+                        return false;
+                    }
+                    render_pipeline_asset.SetDesc(std::move(*desc));
+                    return true;
+                }
                 if (set.kind != "Material")
                 {
                     return false;
@@ -1551,6 +1610,22 @@ namespace
                 DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer(), picking.has_value());
                 render_graph_sender->Update(frame_graph);
             }
+            // Render Pipeline Asset が編集で変わっていたら（DocPatch / DocSet。FR-INS-09）、動きにつながっている
+            // Shadows と Default Volume Profile を入れ直す。
+            if (render_pipeline_asset.GetRevision() != applied_pipeline_revision)
+            {
+                applied_pipeline_revision = render_pipeline_asset.GetRevision();
+                reload_default_volume_profile();
+                if (scene_view && scene_view->deferred)
+                {
+                    if (auto applied = scene_view->deferred->SetShadowSettings(
+                            **device, render_pipeline_asset.GetShadowSettings());
+                        !applied)
+                    {
+                        SDEngine::LogError(std::format("影の設定を反映できない: {}", DescribeHresult(applied.error())));
+                    }
+                }
+            }
             // 段階の続きの再開と、システムの実行は SystemRunner
             // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。
             scheduler.BeginFrame();
@@ -1615,8 +1690,9 @@ namespace
                     if (!scene_view->renderer)
                     {
                         SDEngine::RenderHardwareInterface::CreateDefaultSamplers(**device, **heap);
-                        auto deferred = SDEngine::RenderPipeline::DeferredRenderer::Create(**device, **heap, **frames,
-                                                                                           back_buffer.GetFormat());
+                        auto deferred = SDEngine::RenderPipeline::DeferredRenderer::Create(
+                            **device, **heap, **frames, back_buffer.GetFormat(),
+                            render_pipeline_asset.GetShadowSettings());
                         if (!deferred)
                         {
                             SDEngine::LogError(

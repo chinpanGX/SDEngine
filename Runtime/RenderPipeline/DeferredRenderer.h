@@ -36,9 +36,16 @@ namespace SDEngine::RenderPipeline
         // output_format は、Render に渡す出力の形式（Rgba8Unorm か Rgba8UnormSrgb）。
         [[nodiscard]] static Result<std::unique_ptr<DeferredRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
-            RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format output_format);
+            RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format output_format,
+            const ShadowSettings& shadow_settings = {});
 
         ~DeferredRenderer();
+
+        // 影の設定を入れ替える（Render Pipeline Asset の編集の同期。FR-INS-09）。CSM の解像度か分割の数が変わるときは、
+        // GPU の完了を待って、カスケードの影のテクスチャを作り直す。距離などの値は、次の Render から効く。
+        // Render のあいだ（BeginFrame と EndFrame の間）には呼ばない。
+        [[nodiscard]] Result<void> SetShadowSettings(RenderHardwareInterface::Device& device,
+                                                     const ShadowSettings& shadow_settings);
         DeferredRenderer(const DeferredRenderer&) = delete;
         DeferredRenderer& operator=(const DeferredRenderer&) = delete;
 

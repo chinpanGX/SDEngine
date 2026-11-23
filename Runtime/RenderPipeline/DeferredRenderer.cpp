@@ -79,15 +79,48 @@ namespace SDEngine::RenderPipeline
 
     DeferredRenderer::~DeferredRenderer() = default;
 
+    Result<void> DeferredRenderer::SetShadowSettings(Rhi::Device& device, const ShadowSettings& shadow_settings)
+    {
+        DeferredPassData& d = this->data;
+        const bool recreate = shadow_settings.resolution != d.shadow_settings.resolution ||
+                              shadow_settings.cascade_count != d.shadow_settings.cascade_count;
+        if (recreate)
+        {
+            if (const auto idle = this->frames.WaitIdle(); !idle)
+            {
+                return std::unexpected(idle.error());
+            }
+            auto cascade_map =
+                Report(Rhi::Texture::CreateShadowMap(device, shadow_settings.resolution, shadow_settings.resolution,
+                                                     shadow_settings.cascade_count),
+                       "カスケードの影のテクスチャを作れない");
+            if (!cascade_map)
+            {
+                return std::unexpected(cascade_map.error());
+            }
+            if (!Report((*cascade_map)->CreateSrv(this->heap), "カスケードの影の SRV を作れない"))
+            {
+                return std::unexpected(E_FAIL);
+            }
+            // GPU は待ったあとなので、古い番号はすぐ返せる。
+            this->heap.FreeResourceIndex(d.cascade_shadow_map->GetSrvIndex(), 0);
+            d.cascade_shadow_map = std::move(*cascade_map);
+        }
+        d.shadow_settings = shadow_settings;
+        return {};
+    }
+
     Result<std::unique_ptr<DeferredRenderer>> DeferredRenderer::Create(Rhi::Device& device, Rhi::DescriptorHeap& heap,
                                                                        Rhi::FrameResources& frames,
-                                                                       Rhi::Format output_format)
+                                                                       Rhi::Format output_format,
+                                                                       const ShadowSettings& shadow_settings)
     {
         Check(output_format == Rhi::Format::Rgba8Unorm || output_format == Rhi::Format::Rgba8UnormSrgb,
               "仮の出力のパスは Rgba8Unorm か Rgba8UnormSrgb だけ");
         std::unique_ptr<DeferredRenderer> renderer(new DeferredRenderer(heap, frames));
         DeferredPassData& data = renderer->data;
         data.encode_srgb = output_format == Rhi::Format::Rgba8Unorm;
+        data.shadow_settings = shadow_settings;
 
         const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
         if (!directory)

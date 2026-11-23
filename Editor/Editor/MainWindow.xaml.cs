@@ -9,6 +9,7 @@ using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector;
+using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
@@ -46,6 +47,8 @@ public partial class MainWindow : Window
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
+    private readonly RenderPipelineAssetDocument? _pipelineDocument;
+    private readonly RenderPipelineAssetEditSender? _pipelineSender;
     private readonly HierarchyViewModel _hierarchy;
     private readonly SelectionPruner _selectionPruner;
     private readonly SelectionSync _selectionSync;
@@ -136,6 +139,13 @@ public partial class MainWindow : Window
         var repositoryRoot = FindRepositoryRoot();
         var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
         var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
+        // Render Pipeline Asset（FR-INS-09）: --select-asset のファイル、無ければ Assets/Settings/ の先頭の .renderpipeline を、未保存の一覧に載せて読む。
+        // 無ければ既定のファイルを作る。複数あれば Console に警告を出す。--select-asset のときだけ Inspector に出す。
+        _pipelineDocument = LoadPipelineDocument(testScene, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), message => logs.AddEditorEntry(LogLevel.Warning, message));
+        if (_pipelineDocument is not null)
+        {
+            DirtyAssets.Register(_pipelineDocument);
+        }
         // アセット参照の欄（FR-INS-07）は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（リポジトリが見つからない）は、名前を引かない。
         var assetCatalog = repositoryRoot is not null && database is not null
             ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
@@ -144,7 +154,8 @@ public partial class MainWindow : Window
         var materials = new MaterialStore(repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
         var assetSelection = new AssetSelectionService();
         _inspector = new InspectorViewModel(
-            Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection);
+            Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
+            path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null);
         // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
         RuntimeRequiredGuard? runtimeGuard = null;
@@ -171,11 +182,16 @@ public partial class MainWindow : Window
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
         // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。
         var syncContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
-        _sync = new SyncSession(connection.Channel, Scene, schema, new CompositeSyncDocumentSource(new VolumeProfileSyncSource(profiles), new MaterialSyncSource(materials)), context: syncContext);
+        _sync = new SyncSession(connection.Channel, Scene, schema, new CompositeSyncDocumentSource(new VolumeProfileSyncSource(profiles), new MaterialSyncSource(materials), new RenderPipelineAssetSyncSource(_pipelineDocument)), context: syncContext);
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
         // Material の編集は DocPatch / DocSet でランタイムへ送る（FR-INS-08）。
         _materialSync = new MaterialSyncBridge(materials, _sync);
+        // Render Pipeline Asset の編集と Undo は、DocPatch（参照は DocSet）でランタイムへ送る（FR-INS-09、D-EDT-36）。
+        if (_pipelineDocument is not null)
+        {
+            _pipelineSender = new RenderPipelineAssetEditSender(_pipelineDocument, _sync);
+        }
         // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
         _gizmo = new GizmoSession(Scene, UndoStack, _sync, dragging => _sync.IsDragging = dragging);
         _gizmo.Attach(_events);
@@ -340,6 +356,37 @@ public partial class MainWindow : Window
         return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs);
     }
 
+    /// <summary>
+    /// Render Pipeline Asset（FR-INS-09）を読む。<c>--select-asset</c> のファイルがあればそれ、無ければ <c>Assets/Settings/</c> の先頭のファイル。
+    /// どちらも無い、または読めないときは null（読めないことはログに残す）。
+    /// </summary>
+    private static RenderPipelineAssetDocument? LoadPipelineDocument(TestSceneOptions? testScene, string projectRoot, Action<string> warn)
+    {
+        var path = testScene?.SelectAsset is { } asset && asset.EndsWith(".renderpipeline", StringComparison.OrdinalIgnoreCase)
+            ? (Path.IsPathRooted(asset) ? asset : Path.Combine(projectRoot, asset)) : null;
+        try
+        {
+            // --select-asset のファイルはそのまま読む。無ければ Locator が探し、無ければ既定のファイルを作る。複数あれば Console に警告を出す。
+            return path is not null ? RenderPipelineAssetSerializer.ReadFile(path) : RenderPipelineAssetLocator.LoadOrCreate(projectRoot, warn);
+        }
+        catch (Exception exception) when (exception is RenderPipelineAssetException or IOException)
+        {
+            Trace.TraceError($"Render Pipeline Asset を読めない: {path}: {exception.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>2 つのパスが同じファイルか。相対パスは、リポジトリの直下から。</summary>
+    private static bool IsSameFile(string? documentPath, string path, string? repositoryRoot)
+    {
+        if (documentPath is null)
+        {
+            return false;
+        }
+        var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
+        return string.Equals(Path.GetFullPath(documentPath), Path.GetFullPath(full), StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>
     private static string? FindRepositoryRoot()
     {
@@ -375,6 +422,7 @@ public partial class MainWindow : Window
         _hierarchy.Dispose();
         _selectionSync.Dispose();
         _selectionPruner.Dispose();
+        _pipelineSender?.Dispose();
         _documentReloader?.Dispose();
         _assetWatcher?.Dispose();
         _assetSource?.Dispose();

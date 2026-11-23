@@ -97,6 +97,26 @@ public sealed class EditorApp : IDisposable
         }
     }
 
+    /// <summary>
+    /// Render Pipeline Asset のファイル（<c>--select-asset</c>）を Inspector に出した状態で Editor.exe を起動する（FR-INS-09）。
+    /// 設定のフォルダは使い捨てのものを作り、閉じるときに消す。ランタイムは起動しない。
+    /// </summary>
+    public static EditorApp LaunchWithAsset(string assetPath)
+    {
+        var settings = TempFolder.Create();
+        try
+        {
+            var app = LaunchWithArguments(["--settings-dir", settings.Path, "--no-spawn", "--select-asset", assetPath]);
+            app._ownedSettings = settings;
+            return app;
+        }
+        catch
+        {
+            TryDelete(settings);
+            throw;
+        }
+    }
+
     /// <summary>Inspector パネルの要素を読む窓口（FR-INS-05）。コンポーネントが出るまで待つ。</summary>
     public InspectorElements Inspector()
     {

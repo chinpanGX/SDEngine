@@ -99,3 +99,60 @@ public sealed class VolumeProfileSyncSource(VolumeProfileStore store) : ISyncDoc
         return kind == VolumeProfileDigest.Kind && store.ResolvePath(guid) is { } path ? store.Find(path) : null;
     }
 }
+
+/// <summary>
+/// Render Pipeline Asset（FR-INS-09）を、種類 <c>RenderPipelineAsset</c> のドキュメントとして運ぶ <see cref="ISyncDocumentSource"/>。
+/// シーンが参照するものではないので digest には入らない（<see cref="HasKind"/> は偽）。全体送りのときに、<see cref="ISyncDocumentSource.GetExtraDocuments"/> として 1 つ送る。
+/// </summary>
+public sealed class RenderPipelineAssetSyncSource(RenderPipelineAssetDocument? document) : ISyncDocumentSource
+{
+    public const string Kind = "RenderPipelineAsset";
+
+    public bool HasKind(string kind)
+    {
+        return false;
+    }
+
+    public ulong? GetDigest(string kind, string guid)
+    {
+        return null;
+    }
+
+    public string? GetYaml(string kind, string guid)
+    {
+        return kind == Kind && Guid() == guid && document is not null ? RenderPipelineAssetSerializer.Write(document) : null;
+    }
+
+    public IEnumerable<(string Kind, string Guid)> GetExtraDocuments()
+    {
+        return Guid() is { } guid ? [(Kind, guid)] : [];
+    }
+
+    private string? Guid()
+    {
+        return GuidOf(document);
+    }
+
+    /// <summary>ファイルの <c>.meta</c> の GUID。.meta が無い、読めないときは null。</summary>
+    public static string? GuidOf(RenderPipelineAssetDocument? document)
+    {
+        if (document?.Path is not { } path || !File.Exists(path + ".meta"))
+        {
+            return null;
+        }
+        try
+        {
+            foreach (var line in File.ReadLines(path + ".meta"))
+            {
+                if (line.StartsWith("guid:", StringComparison.Ordinal))
+                {
+                    return line["guid:".Length..].Trim();
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+        return null;
+    }
+}

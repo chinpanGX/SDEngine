@@ -17,7 +17,6 @@ namespace SDEngine::EditorLink
     namespace
     {
         constexpr std::string_view CATEGORY = "EditorLink";
-        constexpr std::string_view MATERIAL_KIND = "Material";
 
         bool IsSyncCommand(std::string_view type)
         {
@@ -356,22 +355,16 @@ namespace SDEngine::EditorLink
             this->FailStaging(SyncFailCode::BadDoc, std::format("ドキュメントの GUID が読めない: {}", message->guid));
             return;
         }
-        if (message->kind == MATERIAL_KIND)
+        if (kind == this->kinds.end())
         {
-            // Material は、シーンの digest に入らず、描画側の MaterialCache
-            // が持つ。つなぎ直しの全体送りで、保存していない 編集を DocSet
-            // と同じ経路で反映する（FR-INS-08、21_通信と同期 §3.4）。読めなくても、全体送りは止めない。
+            // Material や Render Pipeline Asset のように、シーンの digest に入らず、描画側が持つアセットは、
+            // つなぎ直しの全体送りで、保存していない編集を DocSet と同じ経路で反映する
+            // （FR-INS-08、FR-INS-09、D-EDT-36）。読めなくても、全体送りは止めない。
             if (!this->set_handler ||
                 !this->set_handler(DocSet{.guid = message->guid, .kind = message->kind, .body = message->yaml}))
             {
-                LogWarning(CATEGORY, std::format("Material を反映できない（{}）。ファイルの内容を使う", message->guid));
+                LogWarning(CATEGORY, std::format("{} を反映できない（{}）。ファイルの内容を使う", message->kind, message->guid));
             }
-            return;
-        }
-        if (kind == this->kinds.end())
-        {
-            LogWarning(CATEGORY,
-                       std::format("知らない種類のドキュメントを受けた（{}）。GUID だけを同期に使う", message->kind));
             return;
         }
         // 新しいワールドの参照を先に増やす。同じ内容は読み込み直さない（古いワールドを捨てたあとも残る）。
