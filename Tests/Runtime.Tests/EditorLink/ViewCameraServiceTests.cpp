@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cmath>
+#include <string>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -161,6 +162,43 @@ TEST_CASE("F returns a Shortcut to the editor, but not during a right drag or wi
         {Mouse(InputEventKind::MouseDown, InputMouseButton::Right, 0, 0), Key(InputEventKind::KeyDown, 'F')});
 
     CHECK(fixture.Sent(Shortcut::TYPE_NAME).size() == 1);
+}
+
+TEST_CASE("InjectInput returns the eleven shortcuts as Shortcut in order and keeps them from the camera")
+{
+    Fixture fixture;
+    constexpr int32_t VK_F2_CODE = 0x71;
+    constexpr int32_t VK_DELETE_CODE = 0x2E;
+    const auto key = [](int32_t code, bool ctrl) {
+        InputEventMessage message = Key(InputEventKind::KeyDown, code);
+        message.ctrl = ctrl;
+        return message;
+    };
+
+    fixture.Inject({key('Q', false), key('W', false), key('E', false), key('R', false), key('F', false),
+                    key(VK_F2_CODE, false), key('D', true), key(VK_DELETE_CODE, false), key('Z', true), key('Y', true),
+                    key('S', true)});
+
+    const auto shortcuts = fixture.Sent(Shortcut::TYPE_NAME);
+    const std::vector<std::string> expected = {"Q",      "W",      "E",      "R",      "F",     "F2",
+                                               "Ctrl+D", "Delete", "Ctrl+Z", "Ctrl+Y", "Ctrl+S"};
+    REQUIRE(shortcuts.size() == expected.size());
+    for (size_t index = 0; index < expected.size(); ++index)
+    {
+        CHECK(ReadMessage<Shortcut>(shortcuts[index])->chord == expected[index]);
+    }
+}
+
+TEST_CASE("WASD Q E during a right drag are not returned as Shortcut")
+{
+    Fixture fixture;
+
+    fixture.Inject({Mouse(InputEventKind::MouseDown, InputMouseButton::Right, 0, 0), Key(InputEventKind::KeyDown, 'W'),
+                    Key(InputEventKind::KeyDown, 'A'), Key(InputEventKind::KeyDown, 'S'),
+                    Key(InputEventKind::KeyDown, 'D'), Key(InputEventKind::KeyDown, 'Q'),
+                    Key(InputEventKind::KeyDown, 'E')});
+
+    CHECK(fixture.Sent(Shortcut::TYPE_NAME).empty());
 }
 
 TEST_CASE("FocusSelection moves the pivot to the center of the selection box")

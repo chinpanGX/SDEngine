@@ -10,6 +10,7 @@
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/SceneCameraController.h"
+#include "EditorLink/ShortcutFilter.h"
 
 namespace SDEngine::EditorLink
 {
@@ -22,8 +23,8 @@ namespace SDEngine::EditorLink
 
     // Scene View のカメラの持ち主（FR-SV-03）。入力（子ウィンドウの Win32 の入力と InjectInput は同じ InputQueue
     // に入る）を SceneCameraController に渡し、SetViewOptions、SetViewCamera、FocusSelection、QueryViewCamera
-    // を受け、ViewCamera と F の Shortcut を送る。ウィンドウも GPU も使わないので、--null-render
-    // でも同じように動く。メインスレッドで使う。
+    // を受け、ViewCamera と、ShortcutFilter が分けたショートカットの Shortcut を送る。ウィンドウも GPU
+    // も使わないので、--null-render でも同じように動く。メインスレッドで使う。
     class ViewCameraService
     {
       public:
@@ -80,6 +81,7 @@ namespace SDEngine::EditorLink
         InputObserver input_observer;
         InputQueue queue;
         InputInjector injector;
+        ShortcutFilter shortcut_filter;
         SceneCameraController camera;
         std::vector<InputEvent> drained;
         uint64_t sent_revision = 0;
