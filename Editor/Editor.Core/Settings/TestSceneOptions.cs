@@ -1,3 +1,4 @@
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
@@ -74,7 +75,8 @@ public sealed class TestSceneOptions
     /// <exception cref="FileNotFoundException">シーンのファイルが無いとき。</exception>
     /// <exception cref="SceneYamlException">シーンのファイルが読めないとき。</exception>
     /// <exception cref="InvalidOperationException">選ぶ名前のエンティティがシーンに無いとき。</exception>
-    public void Apply(SceneDocument scene, SelectionService selection, SchemaDocument schema)
+    /// <param name="database">GUID の表。あれば、読んだシーンの Volume の <c>profile</c> のパスを GUID に直す（FR-PRJ-05。D-VOL-11）。</param>
+    public void Apply(SceneDocument scene, SelectionService selection, SchemaDocument schema, AssetDatabase? database = null)
     {
         if (ScenePath is null)
         {
@@ -85,6 +87,10 @@ public sealed class TestSceneOptions
             throw new FileNotFoundException($"{TestSceneArgument} のシーンのファイルが無い: {ScenePath}", ScenePath);
         }
         scene.ReplaceAll(SceneYaml.Read(File.ReadAllText(ScenePath), schema));
+        if (database is not null)
+        {
+            PathReferenceMigration.MigrateVolumeProfileReferences(scene, database);
+        }
 
         var named = scene.Entities()
             .Select(entity => (Entity: entity, Name: entity.FindComponent(EntityInfoView.TypeName) is { } info ? new EntityInfoView(info).Name : string.Empty))

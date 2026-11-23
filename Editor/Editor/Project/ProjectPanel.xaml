@@ -11,6 +11,7 @@
          サムネイルは作らない（D-SCOPE-11）。色はテーマのキーを使う（FR-EDT-06）。字形は AssetIcons.xaml（AssetIconConverter が引く）。 -->
     <UserControl.Resources>
         <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
     <Grid Background="{DynamicResource PanelBackgroundBrush}">
         <Grid.ColumnDefinitions>
@@ -20,6 +21,7 @@
         </Grid.ColumnDefinitions>
 
         <TreeView Grid.Column="0" ItemsSource="{Binding Folders}" SelectedItemChanged="OnTreeSelectedItemChanged"
+                  AllowDrop="True" DragOver="OnDragOver" Drop="OnTreeDrop"
                   Background="{DynamicResource InputBackgroundBrush}" BorderThickness="0"
                   Foreground="{DynamicResource TextColorBrush}"
                   AutomationProperties.AutomationId="Project_Tree">
@@ -76,7 +78,9 @@
             </ItemsControl>
 
             <ListBox Grid.Row="1" x:Name="ItemList" ItemsSource="{Binding Items}"
-                     MouseDoubleClick="OnItemDoubleClick"
+                     MouseDoubleClick="OnItemDoubleClick" SelectionMode="Extended"
+                     KeyDown="OnItemListKeyDown" AllowDrop="True" DragOver="OnDragOver" Drop="OnListDrop"
+                     PreviewMouseLeftButtonDown="OnListMouseDown" PreviewMouseMove="OnListMouseMove"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      Background="{DynamicResource InputBackgroundBrush}" BorderThickness="0"
                      Foreground="{DynamicResource TextColorBrush}"
@@ -86,6 +90,12 @@
                         <WrapPanel Orientation="Horizontal" />
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
+                <ListBox.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Rename" InputGestureText="F2" Click="OnRenameClick"
+                                  AutomationProperties.AutomationId="Project_Rename" />
+                    </ContextMenu>
+                </ListBox.ContextMenu>
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:AssetItemViewModel}">
                         <StackPanel Width="72" Margin="2" ToolTip="{Binding RelativePath}"
@@ -93,7 +103,25 @@
                             <TextBlock FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center"
                                        Text="{Binding IconKey, Converter={x:Static local:AssetIconConverter.Instance}}"
                                        Foreground="{DynamicResource SubTextColorBrush}" />
-                            <TextBlock Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <Grid>
+                                <!-- 名前の編集（F2、右クリック > Rename。FR-PRJ-05）。Enter で確定、Esc でやめる。フォーカスが外れたら確定する（Unity と同じ）。 -->
+                                <TextBlock Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center"
+                                         Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
+                                         IsVisibleChanged="OnRenameBoxVisibleChanged" PreviewKeyDown="OnRenameBoxKeyDown"
+                                         LostKeyboardFocus="OnRenameBoxLostFocus"
+                                         AutomationProperties.AutomationId="Project_RenameBox" />
+                            </Grid>
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

@@ -87,15 +87,20 @@ public partial class MainWindow : Window
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。
         var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
         // Volume の Inspector（FR-INS-06）は、Profile の置き場（開いている Profile。保存の操作で書く未保存の一覧につなぐ）が要る。
-        var profiles = new VolumeProfileStore(schema, VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
+        // GUID の表（AssetDatabase。FR-PRJ-05）は先に作って走査し、Profile の置き場と Project で同じものを使う。リポジトリが見つからないときは、表の無いまま（パスのまま引く）。
+        var repositoryRoot = FindRepositoryRoot();
+        var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
+        var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles);
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
-        testScene?.Apply(Scene, Selection, schema);
+        // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
+        testScene?.Apply(Scene, Selection, schema, database);
         // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
-        var project = FindRepositoryRoot() is { } repositoryRoot ? new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot)) : new ProjectViewModel();
+        // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
+        var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
         // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
         debugger.Attach(_events);
@@ -112,6 +117,18 @@ public partial class MainWindow : Window
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
+    }
+
+    private static AssetDatabase CreateDatabase(string repositoryRoot, LogStore logs)
+    {
+        var database = new AssetDatabase(repositoryRoot, logs);
+        database.Refresh();
+        return database;
+    }
+
+    private static ProjectViewModel CreateProject(string repositoryRoot, AssetDatabase database, LogStore logs)
+    {
+        return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs);
     }
 
     /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>

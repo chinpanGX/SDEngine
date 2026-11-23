@@ -17,6 +17,7 @@
 
 #include <windows.h>
 
+#include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
@@ -355,6 +356,33 @@ namespace
         }
     }
 
+    // プロジェクトの根: --project-dir、無ければ exe の場所から上へたどって SDEngine.slnx
+    // のあるフォルダ。見つからなければ空。
+    std::optional<std::filesystem::path> FindProjectDirectory(const SDEngine::CommandLineOptions& options)
+    {
+        if (options.project_dir)
+        {
+            return options.project_dir;
+        }
+        std::wstring buffer(MAX_PATH, L'\0');
+        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        buffer.resize(length);
+        std::error_code error;
+        for (std::filesystem::path directory = std::filesystem::path(buffer).parent_path(); !directory.empty();
+             directory = directory.parent_path())
+        {
+            if (std::filesystem::exists(directory / "SDEngine.slnx", error))
+            {
+                return directory;
+            }
+            if (directory == directory.root_path())
+            {
+                break;
+            }
+        }
+        return std::nullopt;
+    }
+
     int32_t Run(const SDEngine::CommandLineOptions& options)
     {
         if (!options.emit_protocol_directory.empty())
@@ -375,6 +403,16 @@ namespace
         }
         SDEngine::Scene::SystemRunner system_runner(*schedule);
         LogExecutionOrder(system_runner);
+        // GUID からパスを引く表（FR-PRJ-05）。起動時に Assets/ の .meta をすべて読んで作る。Scan の警告（.meta が無い、
+        // GUID が重なる）はログに出る。Volume の Profile と Profile の Texture は、この表で引く（Profile
+        // の読み込みの配線は FR-VOL-02 とシーンの同期が足す。VolumeInputBuilder の MakeGuidProfileResolver で引ける）。
+        SDEngine::Asset::AssetRegistry asset_registry;
+        if (const auto project_directory = FindProjectDirectory(options))
+        {
+            asset_registry.Scan(*project_directory);
+            SDEngine::LogInfo(
+                std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
+        }
         // エディタとの同期（FR-EDT-14 以降）が Scene を持ち替えるまでは、起動時に作った空の Scene を回す。
         SDEngine::Scene::Scene scene;
         // エディタにつながない実行（単体の Runtime.exe）は、常に再生中として回す。

@@ -14,11 +14,26 @@ namespace SDEngine::Scene
     class Scene;
 }
 
+namespace SDEngine::Asset
+{
+    class AssetRegistry;
+}
+
 namespace SDEngine
 {
-    // Volume の Profile のパスから、読み込み済みの Profile を返す。無いときと、読めていないときは null。
-    // Profile の読み込みと持ち主は FR-VOL-02 が決めるまで、呼び出し側が持つ。
-    using VolumeProfileResolver = std::function<const RenderPipeline::VolumeProfile*(std::string_view path)>;
+    // Volume の profile の値（Profile の GUID の文字列。FR-PRJ-05、D-VOL-11）から、読み込み済みの Profile を返す。
+    // 無いときと、読めていないときは null。Profile の読み込みと持ち主は FR-VOL-02 が決めるまで、呼び出し側が持つ。
+    // 値は、GUID でなくパスのときもある（読み込み済みの Profile をパスで引く呼び出し側と、テスト用）。
+    using VolumeProfileResolver = std::function<const RenderPipeline::VolumeProfile*(std::string_view reference)>;
+
+    // 読み込み済みの Profile を、ファイルのパス（プロジェクトの根からの / 区切り）で返す。無いときは null。
+    using VolumeProfileByPath = std::function<const RenderPipeline::VolumeProfile*(std::string_view path)>;
+
+    // GUID の参照で引く VolumeProfileResolver を作る。GUID を AssetRegistry でパスにしてから by_path で引く。
+    // GUID でない値（パスで保存した古い値、空）と、表に無い GUID は「見つからない」として null（D-PH-15）。
+    // registry は、返した関数より長く生きていること（Scan のあとに表が変わっても、都度引く）。
+    [[nodiscard]] VolumeProfileResolver MakeGuidProfileResolver(const Asset::AssetRegistry& registry,
+                                                                VolumeProfileByPath by_path);
 
     // 毎フレーム、ECS の Volume と、そのエンティティの Layer と有効、ワールド行列を、VolumeInput の列にする。
     // RenderPipeline が Scene を参照しないよう、Runtime.exe がつなぐ（D-ENG-52。FR-ECS-04 で、描画データの取り出しの

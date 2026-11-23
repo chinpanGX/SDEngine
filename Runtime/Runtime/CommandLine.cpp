@@ -44,7 +44,7 @@ namespace SDEngine
                      argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
                      argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
-                     argument == "--gltf")
+                     argument == "--gltf" || argument == "--project-dir")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -71,6 +71,10 @@ namespace SDEngine
                 else if (argument == "--data-dir")
                 {
                     options.data_dir = std::filesystem::path(*value);
+                }
+                else if (argument == "--project-dir")
+                {
+                    options.project_dir = std::filesystem::path(*value);
                 }
                 else if (argument == "--gltf")
                 {
