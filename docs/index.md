@@ -205,15 +205,15 @@
 | [12 デモ v1](実装計画/12_デモv1.md) | 12 |
 | [FR-DEMO-01 デモ v1（屋外の時刻進行）](実装計画/12_デモv1/FR-DEMO-01.md) | 141 |
 | [13 Surface Cache GI](実装計画/13_SurfaceCacheGI.md) | 20 |
-| [FR-DBG-11 GI デバッグパネル](実装計画/13_SurfaceCacheGI/FR-DBG-11.md) | 54 |
-| [FR-GI-01 DXR 基盤とレイクエリ影](実装計画/13_SurfaceCacheGI/FR-GI-01.md) | 53 |
-| [FR-GI-02 リファレンス・パストレーサ](実装計画/13_SurfaceCacheGI/FR-GI-02.md) | 55 |
-| [FR-GI-03 SCGI のキャッシュ本体](実装計画/13_SurfaceCacheGI/FR-GI-03.md) | 53 |
-| [FR-GI-04 SCGI の Resolve とライティング合成](実装計画/13_SurfaceCacheGI/FR-GI-04.md) | 52 |
-| [FR-GI-05 SCGI オーバーライドの項目](実装計画/13_SurfaceCacheGI/FR-GI-05.md) | 53 |
-| [FR-GI-06 スキニングメッシュの BLAS 更新](実装計画/13_SurfaceCacheGI/FR-GI-06.md) | 43 |
-| [FR-LGT-02 Realtime GI の状態パネル](実装計画/13_SurfaceCacheGI/FR-LGT-02.md) | 47 |
-| [FR-LGT-03 Active Override の表示](実装計画/13_SurfaceCacheGI/FR-LGT-03.md) | 46 |
+| [FR-DBG-11 GI デバッグパネル](実装計画/13_SurfaceCacheGI/FR-DBG-11.md) | 136 |
+| [FR-GI-01 DXR 基盤とレイクエリ影](実装計画/13_SurfaceCacheGI/FR-GI-01.md) | 135 |
+| [FR-GI-02 リファレンス・パストレーサ](実装計画/13_SurfaceCacheGI/FR-GI-02.md) | 139 |
+| [FR-GI-03 SCGI のキャッシュ本体](実装計画/13_SurfaceCacheGI/FR-GI-03.md) | 152 |
+| [FR-GI-04 SCGI の Resolve とライティング合成](実装計画/13_SurfaceCacheGI/FR-GI-04.md) | 147 |
+| [FR-GI-05 SCGI オーバーライドの項目](実装計画/13_SurfaceCacheGI/FR-GI-05.md) | 149 |
+| [FR-GI-06 スキニングメッシュの BLAS 更新](実装計画/13_SurfaceCacheGI/FR-GI-06.md) | 112 |
+| [FR-LGT-02 Realtime GI の状態パネル](実装計画/13_SurfaceCacheGI/FR-LGT-02.md) | 115 |
+| [FR-LGT-03 Active Override の表示](実装計画/13_SurfaceCacheGI/FR-LGT-03.md) | 107 |
 | [14 デモ v2](実装計画/14_デモv2.md) | 12 |
 | [FR-DEMO-02 デモ v2（GI の時刻追従）](実装計画/14_デモv2/FR-DEMO-02.md) | 50 |
 | [15 仕上げ](実装計画/15_仕上げ.md) | 20 |
