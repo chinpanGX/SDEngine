@@ -194,6 +194,14 @@ if ($DryRun) {
     exit 0
 }
 
+# Codex is no longer used (D-PH-40). Until the /run-plan runs started before D-PH-40 have ended, answer every
+# real call as 'limit reached', so their requirement agents hand the same prompt (-DryRun) to the Claude
+# substitutes (D-PH-27, D-PH-28). Delete this script and Tools\codex\ after those runs.
+Write-Output "task    : $Task $Id in $workDir ($branch)"
+Write-Output 'limit   : reached'
+Write-Output 'note    : Codex is not used any more (D-PH-40). Use the Claude implementer / reviewer (.claude/skills/run-plan/).'
+exit $LimitExitCode
+
 # No sandbox: inside it Codex runs as another user and NuGet and MSBuild are denied (D-PH-21).
 $modelArgs = @('-m', $Model, '-c', "model_reasoning_effort=`"$Effort`"")
 foreach ($f in $DisabledFeatures) { $modelArgs += @('--disable', $f) }

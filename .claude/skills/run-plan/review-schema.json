@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "findings", "checked"],
+  "properties": {
+    "verdict": { "type": "string", "enum": ["指摘なし", "指摘あり"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "file", "line", "summary", "basis", "fix"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["重大", "要修正", "軽微"] },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "summary": { "type": "string" },
+          "basis": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    },
+    "checked": { "type": "string" }
+  }
+}
