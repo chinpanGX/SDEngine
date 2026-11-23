@@ -410,6 +410,7 @@ public sealed class RuntimeConnectionManager : IDisposable
     {
         bool connected;
         IRuntimeProcess? process;
+        Action<int>? exitedHandler;
         lock (_gate)
         {
             if (_disposed)
@@ -419,6 +420,7 @@ public sealed class RuntimeConnectionManager : IDisposable
             _disposed = true;
             connected = _state == ConnectionState.Connected;
             process = _process;
+            exitedHandler = _exitedHandler;
             CancelTimers();
         }
         _endpoint.Connected -= OnTransportConnected;
@@ -430,9 +432,9 @@ public sealed class RuntimeConnectionManager : IDisposable
             _sync.ConnectSyncApplied -= OnConnectSyncApplied;
             _sync.ConnectSyncFailed -= OnConnectSyncFailed;
         }
-        if (process is not null && _exitedHandler is not null)
+        if (process is not null && exitedHandler is not null)
         {
-            process.Exited -= _exitedHandler;
+            process.Exited -= exitedHandler;
         }
 
         var exited = false;

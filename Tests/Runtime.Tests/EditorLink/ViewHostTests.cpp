@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewHost.h"
 
 // FR-SV-01 の ViewHost（GPU もウィンドウも使わない）。描画先は偽物に替える。
@@ -251,14 +252,22 @@ TEST_CASE("a parent that disappeared detaches the surface and sends ViewLost onc
     CHECK(SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::ViewLost>(fixture.sent[0])->reason == "ParentLost");
 }
 
-TEST_CASE("ViewFocus is sent before the Shortcut it belongs to, in the order they happened")
+TEST_CASE("ViewFocus is sent before the Shortcut of the same frame's Ctrl+Z (the real path through InputQueue)")
 {
     Fixture fixture;
+    SDEngine::EditorLink::ViewCameraService camera_service(
+        {.test_mode = false}, [&fixture](const Envelope& envelope) { fixture.sent.push_back(envelope); },
+        [] { return SDEngine::Bounds{}; });
+    fixture.host.SetInputQueue(&camera_service.GetInputQueue());
+
+    // クリックのフォーカスのあとに Ctrl+Z。ウィンドウのスレッドは、フォーカスを ViewHost に、キーを InputQueue に積む。
     fixture.surface.events.on_focus(true);
-    fixture.surface.events.on_shortcut("Ctrl+Z");
+    fixture.surface.events.on_input({.type = SDEngine::InputEventType::KeyDown, .key = 'Z', .ctrl = true});
     CHECK(fixture.sent.empty());
 
+    // main.cpp のフレームの順: ViewHost::BeginFrame（ViewFocus）、そのあと ViewCameraService::Update（Shortcut）。
     fixture.host.BeginFrame();
+    camera_service.Update(0.0f, SDEngine::EditorLink::ViewCameraService::Clock::now());
     REQUIRE(fixture.SentTypes() == std::vector<std::string>{"ViewFocus", "Shortcut"});
     CHECK(SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::ViewFocus>(fixture.sent[0])->focused);
     CHECK(SDEngine::EditorLink::ReadMessage<SDEngine::EditorLink::Shortcut>(fixture.sent[1])->chord == "Ctrl+Z");
@@ -279,7 +288,7 @@ TEST_CASE("a drop is sent as DropOnView with the pixel position")
 TEST_CASE("events that arrive after the surface was detached are dropped")
 {
     Fixture fixture;
-    fixture.surface.events.on_shortcut("Ctrl+Z");
+    fixture.surface.events.on_focus(true);
     fixture.surface.attached = false;
     fixture.host.BeginFrame();
     CHECK(fixture.sent.empty());
