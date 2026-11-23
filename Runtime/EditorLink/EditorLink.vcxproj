@@ -41,6 +41,7 @@
     <ClCompile Include="EditorLifetime.cpp" />
     <ClCompile Include="EditorSession.cpp" />
     <ClCompile Include="FrameCaptureService.cpp" />
+    <ClCompile Include="PixCaptureService.cpp" />
     <ClCompile Include="LogForwarder.cpp" />
     <ClCompile Include="Net\TcpConnection.cpp" />
     <ClCompile Include="Protocol\Envelope.cpp" />
@@ -69,6 +70,7 @@
     <ClInclude Include="ChildWindowSurface.h" />
     <ClInclude Include="DebugPanelService.h" />
     <ClInclude Include="FrameCaptureService.h" />
+    <ClInclude Include="PixCaptureService.h" />
     <ClInclude Include="EditorLifetime.h" />
     <ClInclude Include="EditorSession.h" />
     <ClInclude Include="LogForwarder.h" />

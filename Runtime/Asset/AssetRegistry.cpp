@@ -41,35 +41,47 @@ namespace SDEngine::Asset
 
     void AssetRegistry::Scan(const std::filesystem::path& project_root, std::string_view assets_folder)
     {
+        const std::array<std::string, 1> folders = {std::string(assets_folder)};
+        this->Scan(project_root, std::span<const std::string>(folders));
+    }
+
+    void AssetRegistry::Scan(const std::filesystem::path& project_root, std::span<const std::string> asset_folders)
+    {
         this->scanned_root = project_root;
-        this->scanned_assets_folder = std::string(assets_folder);
+        this->scanned_assets_folders.assign(asset_folders.begin(), asset_folders.end());
         this->is_scanned = true;
         this->path_by_guid.clear();
         this->guid_by_path.clear();
         this->warnings.clear();
 
-        const std::filesystem::path folder = project_root / std::u8string(assets_folder.begin(), assets_folder.end());
-        std::error_code error;
-        if (!std::filesystem::is_directory(folder, error))
-        {
-            return;
-        }
-
-        // 重なったときに残す方（先に見つけた方）を決めるため、パスの順に並べる。
+        // 重なったときに残す方（先に見つけた方）を決めるため、パスの順に並べる。フォルダが重なる指定でも、同じファイルは
+        // 1 回だけ数える。
         std::vector<std::string> files;
-        for (std::filesystem::recursive_directory_iterator it(folder, error), end; !error && it != end;
-             it.increment(error))
+        for (const std::string& assets_folder : asset_folders)
         {
-            if (it->is_regular_file(error))
+            const std::filesystem::path folder =
+                project_root / std::u8string(assets_folder.begin(), assets_folder.end());
+            std::error_code error;
+            if (!std::filesystem::is_directory(folder, error))
             {
-                files.push_back(ToUtf8Path(std::filesystem::relative(it->path(), project_root, error)));
+                continue;
+            }
+            for (std::filesystem::recursive_directory_iterator it(folder, error), end; !error && it != end;
+                 it.increment(error))
+            {
+                if (it->is_regular_file(error))
+                {
+                    files.push_back(ToUtf8Path(std::filesystem::relative(it->path(), project_root, error)));
+                }
+            }
+            if (error)
+            {
+                this->AddWarning(std::format("{} を最後まで走査できなかった: {}", assets_folder, error.message()));
             }
         }
-        if (error)
-        {
-            this->AddWarning(std::format("{} を最後まで走査できなかった: {}", assets_folder, error.message()));
-        }
         std::ranges::sort(files);
+        const auto duplicates = std::ranges::unique(files);
+        files.erase(duplicates.begin(), duplicates.end());
 
         for (const std::string& file : files)
         {
@@ -122,8 +134,8 @@ namespace SDEngine::Asset
         const auto before = this->path_by_guid;
         // Scan が member を書き換えるので、引数は先に写す。
         const std::filesystem::path root = this->scanned_root;
-        const std::string folder = this->scanned_assets_folder;
-        this->Scan(root, folder);
+        const std::vector<std::string> folders = this->scanned_assets_folders;
+        this->Scan(root, std::span<const std::string>(folders));
         return before != this->path_by_guid;
     }
 

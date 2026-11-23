@@ -10,6 +10,7 @@
 #include "Core/Result.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/MessageRegistry.h"
+#include "RenderPipeline/Debug/DrawMode.h"
 
 namespace SDEngine::EditorLink
 {
@@ -421,6 +422,35 @@ namespace SDEngine::EditorLink
         std::string error;
     };
 
+    // ---- PIX のキャプチャ（FR-DBG-08。D-PH-31 の決めたこと 3）----
+
+    // 次のフレームを PIX でキャプチャする（Rendering Debugger の上の行の Capture (PIX)）。ファイルは、ランタイムが
+    // Build/Captures/ に日時の名前で書く（D-ENG-52）。結果は PixCaptured。
+    struct CapturePix
+    {
+        static constexpr std::string_view TYPE_NAME = "CapturePix";
+    };
+
+    // PIX のキャプチャが使えるか。ランタイムが RuntimeReady のあとに 1 回送る。--pix で起動していて、
+    // WinPixGpuCapturer.dll を読み込めたときだけ true。
+    struct PixStatus
+    {
+        static constexpr std::string_view TYPE_NAME = "PixStatus";
+
+        bool available = false;
+    };
+
+    // キャプチャを書き終えた、または失敗した。ok が true のとき path は書いた .wpix の絶対パス。false のとき error
+    // に理由（日本語）。
+    struct PixCaptured
+    {
+        static constexpr std::string_view TYPE_NAME = "PixCaptured";
+
+        bool ok = false;
+        std::string path;
+        std::string error;
+    };
+
     // ---- Rendering Debugger（FR-DBG-01。21_通信と同期 3.4 節、29_RenderingDebugger 3.5 節）----
     // パネルの定義と値は、実行時に形が決まるので JSON のまま運ぶ（仮 ID D-ENG-70）。
 
@@ -694,8 +724,15 @@ namespace SDEngine::EditorLink
         bool volume = true;
     };
 
+    // 描画モードとデバッグ表示（FR-SV-08）。値は RenderPipeline の DrawMode と DebugViewMode（通信にそのまま載せる）。
+    struct RenderMode
+    {
+        RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
+        RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
+    };
+
     // ビューの表示の設定（制御のコマンド。seq 無し）。エディタの SceneViewOptions が、いつも今の値をすべて載せて送る。
-    // 受けた側は、本文の値でそのビューの設定を丸ごと置き換える。後の要件（FR-SV-08）が足す。
+    // 受けた側は、本文の値でそのビューの設定を丸ごと置き換える。
     struct SetViewOptions
     {
         static constexpr std::string_view TYPE_NAME = "SetViewOptions";
@@ -704,6 +741,17 @@ namespace SDEngine::EditorLink
         float camera_speed = 5.0f;
         ViewSnap snap;
         ViewGizmos gizmos;
+        RenderMode render_mode;
+    };
+
+    // ランタイムの描画モードとデバッグ表示が、SetViewOptions 以外（Rendering Debugger のパネル）で変わったときに送る
+    // （FR-SV-08）。エディタは受けた値で選択を直し、SetViewOptions を送り返さない。
+    struct RenderModeChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "RenderModeChanged";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        RenderMode render_mode;
     };
 
     // 選択物の AABB の中心を注視点にする（F キー。D-EDT-17 の (3)）。
@@ -824,6 +872,30 @@ namespace SDEngine::EditorLink
         std::string guid;
         std::string kind;
         std::string yaml;
+    };
+
+    // ドキュメント（Material）の値 1 つの変更（21_通信と同期。epoch と seq を持つドキュメントの命令）。
+    // path は .mat の中の経路（"m_SavedProperties.m_Floats._Metallic"、"m_SavedProperties.m_Colors._BaseColor"、
+    // "m_SavedProperties.m_TexEnvs._BaseMap"）。value は、Floats が数、Colors が [r, g, b, a]、TexEnvs が
+    // {"guid": 32 桁の 16 進, "fileID": 数}。保存していない編集を、ファイルを書く前に描画へ見せる。
+    struct DocPatch
+    {
+        static constexpr std::string_view TYPE_NAME = "DocPatch";
+
+        std::string guid;
+        std::string path;
+        nlohmann::json value;
+    };
+
+    // ドキュメント（Material）の全体の置き換え（ドキュメントの命令）。body はファイルと同じ YAML。
+    // 複数の値が一度に変わる Undo、Redo、シェーダの切り替えで使う。kind は "Material"。
+    struct DocSet
+    {
+        static constexpr std::string_view TYPE_NAME = "DocSet";
+
+        std::string guid;
+        std::string kind;
+        std::string body;
     };
 
     // シーンのファイルと同じ YAML の文字列（D-ENG-59 (E)）を、ドキュメントの切れ目で分けた一片。index の順に

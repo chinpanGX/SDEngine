@@ -18,8 +18,12 @@ namespace SDEngine::RenderPipeline
     {
         const RenderScene* scene = nullptr;
         const VolumeProfile* default_profile = nullptr;
-        // エンティティの GUID から名前を返す（カメラと Volume の名前。無いときは空の文字）。RenderScene は名前の文字列を
-        // 持たない（毎フレームの確保を避ける。NFR-11）ので、パネルが値を書くときだけ引く。null でもよい。
+        // 実行中に Default Profile が差し替わるとき（DocPatch。FR-INS-09）の引き先。あれば default_profile
+        // より先に使う。
+        std::function<const VolumeProfile*()> default_profile_provider;
+        // エンティティの GUID から名前を返す（カメラと Volume の名前。無いときは空の文字）。RenderScene
+        // は名前の文字列を 持たない（毎フレームの確保を避ける。NFR-11）ので、パネルが値を書くときだけ引く。null
+        // でもよい。
         std::function<std::string(const Guid&)> entity_name;
         std::function<void()> on_definition_changed;
     };

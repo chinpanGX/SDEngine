@@ -3,6 +3,14 @@
 
 #include "Core/Reflection/Reflect.h"
 
+namespace SDEngine::RenderPipeline
+{
+    // 通信に載せる列挙型（EditorLink::RenderMode の値）。
+    SDENGINE_ENUM(DrawMode, Shaded, Wireframe, ShadedWireframe)
+    SDENGINE_ENUM(DebugViewMode, None, Albedo, Normal, Smoothness, Metallic, AmbientOcclusion, LightingOnly,
+                  ShadowCascades)
+}
+
 namespace SDEngine::EditorLink
 {
     SDENGINE_ENUM(HelloRejectCode, ProtocolMismatch, SchemaMismatch, BadSession)
@@ -32,6 +40,7 @@ namespace SDEngine::EditorLink
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
     SDENGINE_STRUCT(ViewSnap, SDENGINE_FIELD(move), SDENGINE_FIELD(rotate), SDENGINE_FIELD(scale))
+    SDENGINE_STRUCT(RenderMode, SDENGINE_FIELD(draw_mode), SDENGINE_FIELD(debug_view_mode))
 
     SDENGINE_MESSAGE(Hello, MessageKind::Event, SDENGINE_FIELD(protocol_hash), SDENGINE_FIELD(schema_hash),
                      SDENGINE_FIELD(build), SDENGINE_FIELD(pid), SDENGINE_FIELD(session), SDENGINE_FIELD(phase))
@@ -88,6 +97,10 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(CaptureFrameResult, MessageKind::Response, SDENGINE_FIELD(written), SDENGINE_FIELD(width),
                      SDENGINE_FIELD(height), SDENGINE_FIELD(error))
 
+    SDENGINE_MESSAGE(CapturePix, MessageKind::Command)
+    SDENGINE_MESSAGE(PixStatus, MessageKind::Event, SDENGINE_FIELD(available))
+    SDENGINE_MESSAGE(PixCaptured, MessageKind::Event, SDENGINE_FIELD(ok), SDENGINE_FIELD(path), SDENGINE_FIELD(error))
+
     SDENGINE_MESSAGE(DebugGetPanels, MessageKind::Query)
     SDENGINE_MESSAGE(DebugGetPanelsResult, MessageKind::Response, SDENGINE_FIELD(revision), SDENGINE_FIELD(definitions))
     SDENGINE_MESSAGE(DebugPanelsChanged, MessageKind::Event, SDENGINE_FIELD(revision))
@@ -121,7 +134,8 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(width), SDENGINE_FIELD(height))
     SDENGINE_MESSAGE(InjectInput, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(events))
     SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed),
-                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos))
+                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos), SDENGINE_FIELD(render_mode))
+    SDENGINE_MESSAGE(RenderModeChanged, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(render_mode))
     SDENGINE_MESSAGE(FocusSelection, MessageKind::Command, SDENGINE_FIELD(view_id))
     SDENGINE_MESSAGE(SetViewCamera, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(position),
                      SDENGINE_FIELD(rotation), SDENGINE_FIELD(speed), SDENGINE_FIELD(distance))
@@ -138,6 +152,8 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(entity_count))
     SDENGINE_MESSAGE(SyncDoc, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(guid), SDENGINE_FIELD(kind),
                      SDENGINE_FIELD(yaml))
+    SDENGINE_MESSAGE(DocPatch, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(path), SDENGINE_FIELD(value))
+    SDENGINE_MESSAGE(DocSet, MessageKind::Command, SDENGINE_FIELD(guid), SDENGINE_FIELD(kind), SDENGINE_FIELD(body))
     SDENGINE_MESSAGE(SyncChunk, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(index),
                      SDENGINE_FIELD(yaml))
     SDENGINE_MESSAGE(SyncEnd, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(entity_count),

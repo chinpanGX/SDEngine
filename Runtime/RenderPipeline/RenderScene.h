@@ -7,6 +7,8 @@
 
 #include "Core/Guid.h"
 #include "Core/Math.h"
+#include "Core/PhysicalCamera.h"
+#include "Core/Reflection/ValueTypes.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 
@@ -17,10 +19,14 @@ namespace SDEngine::RenderPipeline
 
     // 描画項目のマテリアル 1 つ分の指定。model と material は、RenderScene を読む側が持つモデルの表の番号と、
     // そのモデルのマテリアルの番号。model が NO_MODEL のときは、プリミティブが持つマテリアルを使う。
+    //
+    // asset は、.mat（Lit マテリアル。D-ENG-60）を {guid, fileID} で指すとき。guid が 0 でなければ、model と material
+    // より先にこちらを使う（MaterialCache が引く）。
     struct RenderMaterialRef
     {
         uint32_t model = NO_MODEL;
         uint32_t material = 0;
+        AssetRef asset;
     };
 
     // メッシュを描く項目 1 つ分。model と mesh は、RenderScene を読む側が持つモデルの表の番号と、そのモデルの中の
@@ -29,6 +35,8 @@ namespace SDEngine::RenderPipeline
     struct RenderMeshItem
     {
         Matrix4x4 world;
+        // 前のフレームのワールド行列（モーションベクトル用）。前のフレームに無かったエンティティは world と同じ。
+        Matrix4x4 previous_world;
         uint32_t model = 0;
         uint32_t mesh = 0;
         uint32_t material_first = 0;
@@ -57,6 +65,14 @@ namespace SDEngine::RenderPipeline
         Float3 color = {1, 1, 1};
         float intensity = 1.0f;
         bool cast_shadows = false;
+        // 影の深度バイアスと法線バイアス（Light の Depth Bias と Normal
+        // Bias。シャドウマップのテクセルの大きさの倍数。FR-RND-04）。
+        float depth_bias = 1.0f;
+        float normal_bias = 1.0f;
+        // Point と Spot の届く距離（m）と、Spot の外側と内側の角度（度。全角）。Directional は使わない（FR-RND-03）。
+        float range = 10.0f;
+        float spot_angle = 30.0f;
+        float inner_spot_angle = 21.80208f;
         // ID バッファのアイコンに書くエンティティの番号（0 は無し。FR-SV-04）。
         uint32_t entity_index = 0;
     };
@@ -64,8 +80,14 @@ namespace SDEngine::RenderPipeline
     struct RenderCamera
     {
         Camera camera;
+        // 前のフレームの同じカメラ（モーションベクトル用）。無いときは camera と同じものとして扱う。
+        std::optional<Camera> previous_camera;
         // この Camera に効く Volume の Layer（13_Volume §3.2）。
         uint32_t volume_mask = 0xFFFFFFFFu;
+        // 物理カメラの値（FR-RND-02。露出を決める）。Scene::Camera から RenderExtractSystem が写す。
+        float aperture = DEFAULT_CAMERA_APERTURE;
+        float shutter_speed = DEFAULT_CAMERA_SHUTTER_SPEED;
+        float iso = DEFAULT_CAMERA_ISO;
     };
 
     // Rendering Debugger の Volume パネル（FR-DBG-06）の Camera の候補 1 つ分。ECS のカメラのほか、Scene View

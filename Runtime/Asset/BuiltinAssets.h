@@ -16,6 +16,7 @@ namespace SDEngine::Asset
     {
         Mesh,
         Material,
+        Shader,
     };
 
     // 内蔵アセット 1 つ。名前は C# の定数名にもなる（BuiltinAssets.g.cs）。
@@ -39,6 +40,10 @@ namespace SDEngine::Asset
 
         // guid が内蔵アセットの GUID でないときと、fileID の無いときは std::nullopt。
         [[nodiscard]] static std::optional<BuiltinAssetInfo> Find(const AssetGuid& guid, int64_t file_id) noexcept;
+
+        // 内蔵の Lit シェーダの参照か（Material の m_Shader の確認。D-ENG-60）。Shader の種類は表にだけあり、
+        // CreateModelData には入らない（シェーダはモデルの中身ではない）。
+        [[nodiscard]] static bool IsLitShader(const AssetGuid& guid, int64_t file_id) noexcept;
 
         // 内蔵のメッシュ 3 つ（表の順）と既定のマテリアル 1 つ（白の基底色）を 1 つのモデルにする。
         // 描く側は、通常のモデルと同じ経路で GPU に載せる（D-ENG-53）。

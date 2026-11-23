@@ -31,6 +31,9 @@ Camera:
   m_NearClipPlane: 0.1
   m_FarClipPlane: 100
   m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
 --- !u!1 &2
 GameObject:
   serializedVersion: 1
@@ -59,7 +62,7 @@ Light:
   m_Enabled: 1
   m_Type: 1
   m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
-  m_Intensity: 0.6
+  m_Intensity: 21000
   m_ShadowType: 0
 --- !u!1 &3
 GameObject:
@@ -89,7 +92,7 @@ Light:
   m_Enabled: 1
   m_Type: 2
   m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
-  m_Intensity: 0.3
+  m_Intensity: 800
   m_ShadowType: 0
 --- !u!1 &4
 GameObject:
@@ -122,6 +125,9 @@ Camera:
   m_NearClipPlane: 0.1
   m_FarClipPlane: 100
   m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
 --- !u!1 &5
 GameObject:
   serializedVersion: 1

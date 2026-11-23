@@ -17,6 +17,9 @@ public sealed class FakeRuntimeChannel(bool connected = false) : IRuntimeChannel
 
     public IReadOnlyList<Envelope> SentEnvelopes => _sent;
 
+    /// <summary>送った記録を空にする。</summary>
+    public void Clear() => _sent.Clear();
+
     public SendResult Send(Envelope envelope)
     {
         if (!IsConnected)

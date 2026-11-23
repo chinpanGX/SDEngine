@@ -21,7 +21,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    class SimpleMeshRenderer;
+    class EditorMeshRenderer;
 
     // クリック選択の ID バッファ（FR-SV-04。D-RND-10 の (3)）。R32_UINT（0 は無し、1 からエンティティの番号）と
     // 深度に、RenderScene のメッシュ（RenderMeshItem::entity_index）と、アイコンの四角（ライト、カメラ、Volume。
@@ -42,10 +42,10 @@ namespace SDEngine::RenderPipeline
 
         // ID バッファを width x height にそろえて 0 でクリアし、scene を描く（カメラが無いときは、クリアだけ）。
         // 今のフレーム（BeginFrame と EndFrame のあいだ）のコマンドリストに記録する。作れなければ false。
-        // mesh_renderer は、メッシュの描画に使う（SimpleMeshRenderer::RenderIds）。
+        // mesh_renderer は、メッシュの描画に使う（EditorMeshRenderer::RenderIds）。
         // draw_icons が false なら、アイコンの四角は描かない（Gizmos メニューの Icons がオフ。FR-SV-06）。
         [[nodiscard]] bool Render(const RenderScene& scene, std::span<const GpuModel> models,
-                                  SimpleMeshRenderer& mesh_renderer, uint32_t width, uint32_t height,
+                                  EditorMeshRenderer& mesh_renderer, uint32_t width, uint32_t height,
                                   bool draw_icons = true);
 
         // 直近の Render が使った ID バッファ（R32_UINT）。まだ作っていないときは null。読み戻し（PickReadback）が読む。

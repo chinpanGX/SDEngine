@@ -51,7 +51,12 @@ namespace SDEngine
 
         // 無参照（guid が 0）と、引けなかった参照は std::nullopt。
         [[nodiscard]] std::optional<ResolvedMesh> FindMesh(const AssetRef& reference);
+        // glTF などのモデルの中のマテリアル。.mat（Lit マテリアル）を指す参照は std::nullopt（IsLitMaterialFile
+        // で見分ける）。
         [[nodiscard]] std::optional<ResolvedMaterial> FindMaterial(const AssetRef& reference);
+        // GUID の表で .mat を指す参照か。描く側は MaterialCache で引く（FR-RND-01）。内蔵アセットは false。
+        // 引いた結果は覚える（毎フレーム呼ぶため、2 回目からヒープを確保しない。NFR-11）。
+        [[nodiscard]] bool IsLitMaterialFile(const AssetRef& reference);
 
         [[nodiscard]] uint32_t GetModelCount() const noexcept;
         [[nodiscard]] const Asset::ModelData& GetModel(uint32_t model) const;
@@ -125,5 +130,6 @@ namespace SDEngine
         std::unordered_map<std::string, std::optional<uint32_t>> model_by_path;
         std::optional<uint32_t> builtin_model;
         std::unordered_map<Key, Resolved, KeyHash> resolved;
+        std::unordered_map<Key, bool, KeyHash> material_files;
     };
 }

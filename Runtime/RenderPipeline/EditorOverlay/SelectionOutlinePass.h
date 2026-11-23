@@ -23,7 +23,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    class SimpleMeshRenderer;
+    class EditorMeshRenderer;
 
     // 選択アウトライン（FR-SV-02。Editor Overlay
     // の一部）。選んだエンティティ（RenderMeshItem::selected）のメッシュだけを 描いたマスクから、輪郭の外側 1 画素（8
@@ -43,7 +43,7 @@ namespace SDEngine::RenderPipeline
 
         // マスクを target と同じ大きさにそろえ、mesh_renderer でマスクを塗り、輪郭を target に塗る。選んだメッシュも
         // カメラも無いときは何もしない（false）。何かを塗ったら true。
-        bool Render(const RenderScene& scene, std::span<const GpuModel> models, SimpleMeshRenderer& mesh_renderer,
+        bool Render(const RenderScene& scene, std::span<const GpuModel> models, EditorMeshRenderer& mesh_renderer,
                     RenderHardwareInterface::Texture& target);
 
         // 直近の Render が使ったマスク（Rgba8Unorm。選んだメッシュの画素が RGBA すべて 1）。まだ作っていないときは

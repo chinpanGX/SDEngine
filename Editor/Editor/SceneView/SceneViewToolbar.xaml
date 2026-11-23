@@ -4,7 +4,7 @@
              AutomationProperties.AutomationId="SceneViewToolbar">
     <!-- Scene View のツールバー（FR-SV-03）。カメラ設定: 速度の数値欄（右ドラッグ中のホイールでも変わる。変えたら SceneViewOptions が
          SetViewOptions.cameraSpeed を送る）。Snap: 移動の刻みを出したボタンと、横の ▼ で開く小さな画面（移動、回転、拡大の 3 つの数値欄。FR-PLC-04。変えたら SceneViewOptions が
-         SetViewOptions.snap を送る）。Gizmos メニュー（FR-SV-06）。描画モードなどは、それぞれの要件が足す。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+         SetViewOptions.snap を送る）。Gizmos メニュー（FR-SV-06）。描画モードとデバッグ表示のドロップダウン（FR-SV-08）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <StackPanel Orientation="Horizontal" Margin="4,2">
         <TextBlock Text="Camera Speed" VerticalAlignment="Center" Margin="0,0,6,0"
                    Foreground="{DynamicResource SubTextColorBrush}" />
@@ -53,6 +53,18 @@
                 </Grid>
             </Border>
         </Popup>
+        <!-- 描画モードとデバッグ表示（FR-SV-08）。選ぶと SceneViewOptions が SetViewOptions.renderMode を送る。Rendering Debugger で変わったときは、
+             ランタイムの RenderModeChanged で選択が直る（送り返さない）。None は Lit のこと。 -->
+        <ComboBox Width="130" Margin="12,0,0,0" VerticalAlignment="Center"
+                  ItemsSource="{Binding DrawModes}" SelectedItem="{Binding SelectedDrawMode, Mode=TwoWay}"
+                  Foreground="{DynamicResource TextColorBrush}" Background="{DynamicResource PanelBackgroundBrush}"
+                  AutomationProperties.AutomationId="SceneView.Toolbar.DrawMode"
+                  AutomationProperties.Name="描画モード" ToolTip="描画モード（Shaded、Wireframe、ShadedWireframe）" />
+        <ComboBox Width="90" Margin="6,0,0,0" VerticalAlignment="Center"
+                  ItemsSource="{Binding DebugViewModes}" SelectedItem="{Binding SelectedDebugViewMode, Mode=TwoWay}"
+                  Foreground="{DynamicResource TextColorBrush}" Background="{DynamicResource PanelBackgroundBrush}"
+                  AutomationProperties.AutomationId="SceneView.Toolbar.DebugView"
+                  AutomationProperties.Name="デバッグ表示" ToolTip="デバッグ表示（None は通常の Lit）" />
         <!-- Gizmos メニュー（FR-SV-06）。Grid、Icons、Volume（D-EDT-22）のチェック。変えたら SceneViewOptions が SetViewOptions.gizmos を送る。 -->
         <Menu Margin="12,0,0,0" Background="{DynamicResource PanelBackgroundBrush}" VerticalAlignment="Center">
             <MenuItem Header="Gizmos v" Foreground="{DynamicResource SubTextColorBrush}"

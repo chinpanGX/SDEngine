@@ -10,7 +10,28 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "92e5004f3da4f582";
+    public const string ProtocolHash = "842975137fbaf4a1";
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
+public enum DebugViewMode
+{
+    None = 0,
+    Albedo = 1,
+    Normal = 2,
+    Smoothness = 3,
+    Metallic = 4,
+    AmbientOcclusion = 5,
+    LightingOnly = 6,
+    ShadowCascades = 7,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<DrawMode>))]
+public enum DrawMode
+{
+    Shaded = 0,
+    Wireframe = 1,
+    ShadedWireframe = 2,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -214,6 +235,16 @@ public sealed record RejectedCommand
     public RejectCode Code { get; init; } = RejectCode.Internal;
 }
 
+public sealed record RenderMode
+{
+
+    [JsonPropertyName("drawMode")]
+    public DrawMode DrawMode { get; init; } = DrawMode.Shaded;
+
+    [JsonPropertyName("debugViewMode")]
+    public DebugViewMode DebugViewMode { get; init; } = DebugViewMode.None;
+}
+
 public sealed record ViewGizmos
 {
 
@@ -331,6 +362,12 @@ public sealed record CaptureFrameResult
 
     [JsonPropertyName("error")]
     public string Error { get; init; } = "";
+}
+
+public sealed record CapturePix
+{
+    public const string MessageType = "CapturePix";
+    public const string MessageKind = "cmd";
 }
 
 public sealed record CreateEntity
@@ -481,6 +518,36 @@ public sealed record DigestResult
 
     [JsonPropertyName("digest")]
     public long Digest { get; init; } = 0;
+}
+
+public sealed record DocPatch
+{
+    public const string MessageType = "DocPatch";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("path")]
+    public string Path { get; init; } = "";
+
+    [JsonPropertyName("value")]
+    public JsonNode? Value { get; init; }
+}
+
+public sealed record DocSet
+{
+    public const string MessageType = "DocSet";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("guid")]
+    public string Guid { get; init; } = "";
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; init; } = "";
+
+    [JsonPropertyName("body")]
+    public string Body { get; init; } = "";
 }
 
 public sealed record DropOnView
@@ -753,6 +820,30 @@ public sealed record Picked
     public bool Shift { get; init; } = false;
 }
 
+public sealed record PixCaptured
+{
+    public const string MessageType = "PixCaptured";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("ok")]
+    public bool Ok { get; init; } = false;
+
+    [JsonPropertyName("path")]
+    public string Path { get; init; } = "";
+
+    [JsonPropertyName("error")]
+    public string Error { get; init; } = "";
+}
+
+public sealed record PixStatus
+{
+    public const string MessageType = "PixStatus";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("available")]
+    public bool Available { get; init; } = false;
+}
+
 public sealed record PlayStateChanged
 {
     public const string MessageType = "PlayStateChanged";
@@ -921,6 +1012,18 @@ public sealed record RenderGraphSnapshot
     public JsonNode? Accesses { get; init; }
 }
 
+public sealed record RenderModeChanged
+{
+    public const string MessageType = "RenderModeChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+
+    [JsonPropertyName("renderMode")]
+    public RenderMode RenderMode { get; init; } = new();
+}
+
 public sealed record Reparent
 {
     public const string MessageType = "Reparent";
@@ -1063,6 +1166,9 @@ public sealed record SetViewOptions
 
     [JsonPropertyName("gizmos")]
     public ViewGizmos Gizmos { get; init; } = new();
+
+    [JsonPropertyName("renderMode")]
+    public RenderMode RenderMode { get; init; } = new();
 }
 
 public sealed record Shortcut

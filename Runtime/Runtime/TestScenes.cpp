@@ -22,6 +22,7 @@
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/PixCapture.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Samplers.h"
@@ -30,7 +31,10 @@
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
-#include "RenderPipeline/SimpleMeshRenderer.h"
+#include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
@@ -54,6 +58,34 @@ namespace SDEngine
         // 各頂点は位置と RGBA の順。上から下へ増える画素座標をクリップ座標へ変換した値。
         constexpr std::array<float, 24> TRIANGLE_VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                              0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
+
+        // フレームの前後で PIX のキャプチャを始めて終える（FR-DBG-08）。途中で戻っても、終える。
+        class PixFrameScope
+        {
+          public:
+            explicit PixFrameScope(Rhi::PixCapture* target, bool is_target_frame)
+                : capture(is_target_frame ? target : nullptr)
+            {
+                if (this->capture != nullptr)
+                {
+                    this->capture->OnFrameBegin();
+                }
+            }
+
+            ~PixFrameScope()
+            {
+                if (this->capture != nullptr)
+                {
+                    this->capture->OnFrameEnd();
+                }
+            }
+
+            PixFrameScope(const PixFrameScope&) = delete;
+            PixFrameScope& operator=(const PixFrameScope&) = delete;
+
+          private:
+            Rhi::PixCapture* capture;
+        };
 
         template <typename T> Result<T> Report(Result<T> result, std::string_view what)
         {
@@ -117,6 +149,7 @@ namespace SDEngine
 
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 auto recorded = (*commands)->Begin();
                 if (recorded)
                 {
@@ -236,6 +269,7 @@ namespace SDEngine
 
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 auto recorded = (*frames)->BeginFrame();
                 if (recorded)
                 {
@@ -394,6 +428,7 @@ namespace SDEngine
             RenderGraph::RenderGraph graph;
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 graph.Reset();
                 // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
                 const RenderGraph::TextureHandle imported_output =
@@ -521,7 +556,7 @@ namespace SDEngine
 
         // Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く（FR-RHI-06）。
         // シーンは Tests/Scenes/test_sponza.scene（YAML）を読んで ECS に作り、システムの実行（Transform、描画データの
-        // 取り出し）で RenderScene にして、SimpleMeshRenderer に渡す（FR-ECS-04）。メッシュとマテリアルは、シーンの
+        // 取り出し）で RenderScene にして、EditorMeshRenderer に渡す（FR-ECS-04）。メッシュとマテリアルは、シーンの
         // GUID と fileID を GUID の表（Tests/Data/Sponza の .meta）で引く。
         // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
         // 線形の値を、そのまま R8G8B8A8_UNORM に書く（sRGB への変換はポストプロセスで作る）ので、画は暗めに出る。
@@ -569,9 +604,30 @@ namespace SDEngine
 
             // GUID の表（Sponza の .meta）と、シーンの ECS。
             Asset::AssetRegistry registry;
-            if (!options.asset_folder.empty())
             {
-                registry.Scan(data_directory, options.asset_folder);
+                // 走査のフォルダ: シーンごとの既定と、--asset-root（Tests/Data の下のものだけ。表のパスは Tests/Data
+                // からの相対）。
+                std::vector<std::string> asset_folders;
+                if (!options.asset_folder.empty())
+                {
+                    asset_folders.emplace_back(options.asset_folder);
+                }
+                for (const std::filesystem::path& root : request.asset_roots)
+                {
+                    const std::filesystem::path relative =
+                        root.is_absolute() ? root.lexically_relative(data_directory) : root;
+                    if (relative.empty() || *relative.begin() == "..")
+                    {
+                        LogWarning(
+                            std::format("--asset-root がテストデータの外（無視する）: {}", root.generic_string()));
+                        continue;
+                    }
+                    asset_folders.push_back(relative.generic_string());
+                }
+                if (!asset_folders.empty())
+                {
+                    registry.Scan(data_directory, asset_folders);
+                }
             }
             Scene::Scene scene;
             if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text); !loaded)
@@ -639,12 +695,31 @@ namespace SDEngine
                     this->context.scene = {};
                 }
             } extract_reset{extract};
-            auto renderer =
-                Report(RenderPipeline::SimpleMeshRenderer::Create(device, **heap, **frames, Rhi::Format::Rgba8Unorm),
-                       "簡易描画を作れない");
-            if (!renderer)
+            // Deferred 描画（FR-RND-01）。出力は、仮の出力のパスが sRGB にして Rgba8Unorm へ書く。
+            auto deferred =
+                Report(RenderPipeline::DeferredRenderer::Create(device, **heap, **frames, Rhi::Format::Rgba8Unorm),
+                       "Deferred 描画を作れない");
+            if (!deferred)
             {
-                return std::unexpected(renderer.error());
+                return std::unexpected(deferred.error());
+            }
+            auto material_cache = Report(RenderPipeline::MaterialCache::Create(textures, registry, data_directory),
+                                         "マテリアルの表を作れない");
+            if (!material_cache)
+            {
+                return std::unexpected(material_cache.error());
+            }
+            // エディタ用の表示の選択マスクと ID バッファは、EditorMeshRenderer が描く（Editor Overlay のときだけ）。
+            std::unique_ptr<RenderPipeline::EditorMeshRenderer> renderer;
+            if (request.editor_overlay || options.always_editor_overlay)
+            {
+                auto simple = Report(RenderPipeline::EditorMeshRenderer::Create(device, **heap, **frames),
+                                     "エディタ用メッシュ描画を作れない");
+                if (!simple)
+                {
+                    return std::unexpected(simple.error());
+                }
+                renderer = std::move(*simple);
             }
             // エディタ用の表示（Editor Overlay と ImGui）。Stats は描かない（値が毎回変わり、画像で比べられない）。
             std::unique_ptr<RenderPipeline::EditorOverlay> overlay;
@@ -694,7 +769,9 @@ namespace SDEngine
             {
                 averager.emplace(capture->window_frames);
             }
-            RenderPipeline::SimpleMeshRenderer* renderer_pointer = renderer->get();
+            RenderPipeline::EditorMeshRenderer* renderer_pointer = renderer.get();
+            RenderPipeline::DeferredRenderer* deferred_pointer = deferred->get();
+            RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
@@ -724,6 +801,7 @@ namespace SDEngine
             }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
                 system_runner.Run(scene, true);
                 if (extract.scene.meshes.empty() || !extract.scene.camera)
@@ -756,13 +834,13 @@ namespace SDEngine
                         [output](RenderGraph::RenderGraphContext& context) {
                             context.GetCommandList().ClearRenderTarget(context.GetTexture(output), DEFAULT_CLEAR_COLOR);
                         });
-                    graph.AddPass(
-                        "Scene", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
-                        [output, renderer_pointer, depth_pointer, library_pointer,
-                         scene_pointer](RenderGraph::RenderGraphContext& context) {
-                            renderer_pointer->Render(*scene_pointer, library_pointer->GetGpuModels(),
-                                                     context.GetTexture(output), *depth_pointer);
-                        });
+                    // D-RND-01 のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
+                    RenderPipeline::RenderView render_view =
+                        RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
+                    render_view.draw_mode = request.draw_mode;
+                    render_view.debug_view_mode = request.debug_view_mode;
+                    deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
+                                             *material_pointer, output);
                     if (overlay)
                     {
                         // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
@@ -852,6 +930,10 @@ namespace SDEngine
                 LogError(std::format("GPU の完了を待てない: 0x{:08X}", static_cast<uint32_t>(idle.error())));
                 return std::unexpected(idle.error());
             }
+            if (const RenderPipeline::LightingStats stats = deferred_pointer->CollectLightingStats(); stats.is_valid)
+            {
+                LogInfo(std::format("クラスタードライト: 上限を超えて捨てた数 = {}", stats.dropped_light_count));
+            }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
             {
@@ -924,20 +1006,73 @@ namespace SDEngine
                 {.scene_file = "test_primitives.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
         }
 
+        // 描画モードとデバッグ表示の画像テスト（FR-SV-08）。既知の基底色の平面、箱、球を固定のカメラで描く。
+        // モードは --draw-mode、--debug-view で選ぶ（画像の名前は test_debug_view_<モード名>）。
+        Result<TestSceneImage> RenderDebugView(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_debug_view.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
+        // ホワイトファーネステスト（FR-RND-01。40_検証 §3.8）。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
+        // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は IBL のスタブ。白、L = 1）。
+        Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_furnace.scene",
+                                   .width = 512,
+                                   .height = 256,
+                                   .ambient = {1.0f, 1.0f, 1.0f},
+                                   .asset_folder = "Material"});
+        }
+
+        // 1024 灯のクラスタードライトと透明物（FR-RND-03。40_検証 §3.8）。Point と Spot を合わせて 1024 灯と、
+        // Premultiplied Alpha の透明の板 4 枚（Tests/Data/Material/ClusteredLights の .mat）。シーンは
+        // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
+        Result<TestSceneImage> RenderClusteredLights(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_clustered_lights.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
+        // 影（FR-RND-04。40_検証 §3.8）。Directional のカスケードの影と、Spot と Point のアトラスの影。シーンは
+        // Tests/Scenes/test_shadows.scene（マテリアルは Tests/Data/Material/Furnace の白、Metallic 0）。
+        Result<TestSceneImage> RenderShadows(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_shadows.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 8> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
-                                                           {"test_textured_quad", &RenderTexturedQuad},
-                                                           {"test_sponza", &RenderSponza},
-                                                           {"test_primitives", &RenderPrimitives},
-                                                           {"test_overlay", &RenderOverlayScene},
-                                                           {"test_volume_gizmo", &RenderVolumeGizmoScene},
-                                                           {"test_placement", &RenderPlacementScene},
-                                                           {"test_render_graph", &RenderRenderGraph}}};
+        constexpr std::array<TestScene, 12> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+                                                            {"test_textured_quad", &RenderTexturedQuad},
+                                                            {"test_sponza", &RenderSponza},
+                                                            {"test_primitives", &RenderPrimitives},
+                                                            {"test_furnace", &RenderFurnace},
+                                                            {"test_debug_view", &RenderDebugView},
+                                                            {"test_overlay", &RenderOverlayScene},
+                                                            {"test_volume_gizmo", &RenderVolumeGizmoScene},
+                                                            {"test_placement", &RenderPlacementScene},
+                                                            {"test_render_graph", &RenderRenderGraph},
+                                                            {"test_clustered_lights", &RenderClusteredLights},
+                                                            {"test_shadows", &RenderShadows}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

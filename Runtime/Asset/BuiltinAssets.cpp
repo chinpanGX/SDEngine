@@ -15,11 +15,13 @@ namespace SDEngine::Asset
         constexpr std::string_view GUID_TEXT = "5d3e0000000000000000000000000001";
 
         // fileID は Unity の組み込みの値に合わせた（Cube、Sphere、Plane のメッシュと Default-Material）。
-        constexpr std::array<BuiltinAssetInfo, 4> ASSETS = {{
+        constexpr std::array<BuiltinAssetInfo, 5> ASSETS = {{
             {.name = "Cube", .kind = BuiltinAssetKind::Mesh, .file_id = 10202},
             {.name = "Sphere", .kind = BuiltinAssetKind::Mesh, .file_id = 10207},
             {.name = "Plane", .kind = BuiltinAssetKind::Mesh, .file_id = 10209},
             {.name = "DefaultMaterial", .kind = BuiltinAssetKind::Material, .file_id = 10303},
+            // Unity の Shader の fileID（4800000）。Material の m_Shader が指す内蔵の Lit（D-ENG-60）。
+            {.name = "LitShader", .kind = BuiltinAssetKind::Shader, .file_id = 4800000},
         }};
 
         std::string_view ToString(BuiltinAssetKind kind)
@@ -30,6 +32,8 @@ namespace SDEngine::Asset
                 return "Mesh";
             case BuiltinAssetKind::Material:
                 return "Material";
+            case BuiltinAssetKind::Shader:
+                return "Shader";
             }
             return "Mesh";
         }
@@ -76,11 +80,21 @@ namespace SDEngine::Asset
         return std::nullopt;
     }
 
+    bool BuiltinAssets::IsLitShader(const AssetGuid& guid, int64_t file_id) noexcept
+    {
+        const auto asset = Find(guid, file_id);
+        return asset && asset->kind == BuiltinAssetKind::Shader;
+    }
+
     ModelData BuiltinAssets::CreateModelData()
     {
         ModelData model;
         for (const BuiltinAssetInfo& asset : ASSETS)
         {
+            if (asset.kind == BuiltinAssetKind::Shader)
+            {
+                continue;
+            }
             if (asset.kind == BuiltinAssetKind::Mesh)
             {
                 model.meshes.push_back(CreateMesh(asset.name));
