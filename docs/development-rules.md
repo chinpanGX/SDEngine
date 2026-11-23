@@ -111,6 +111,9 @@
 |---|---|---|
 | 作業するブランチ | **実装は、実装計画のまとまり（1 ファイル）ごとのブランチ `impl/<ファイルの番号>` で行う。** docs の作業（決定、仕様書、実装計画）は `main` で直接行う（D-ENV-12。D-ENV-11 を置き換え） | 確定 |
 | 作業する場所 | 実装専用の worktree を `C:\Work\SDEngine-impl` に置いて使い回す（`Build/` の差分ビルドを保つため）。先のまとまりを並行して進める 2 つ目の worktree を `C:\Work\SDEngine-impl2` に置く。それぞれが自分の `Build/` を持ち、Codex は worktree ごとに 1 つ、同時に最大 2 つ動かす。2 つ目では、先に要るものがまだ `main` に入っていない要件を、入るまで飛ばす（D-ENV-15）。無ければ `git worktree add C:\Work\SDEngine-impl -b impl/<番号> main` で作る。docs の作業は元のフォルダ（`C:\Work\SDEngine`）で行う | 確定 |
+| 並列の実装 | worktree は 4 つまで（`C:\Work\SDEngine-impl`〜`C:\Work\SDEngine-impl4`）。1 つの worktree では、同時に 1 つの要件だけを作る（D-PH-34、D-PH-35） | 確定 |
+| 並列にしてよい要件 | 次をすべて満たすもの: (1) 互いに依存しない。作業の計画の「先に要るもの」（無ければ本文で表の前にある ID）が、その worktree のブランチで、どれも「未着手」でない。`pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> -Exclude <ほかの worktree で作っている ID>` で出す。(2) 同じファイルやクラスを新しく作らず、同じところを大きく書き換えない（作業の計画の「作るファイルとクラス」で確かめる）。登録の行を足すだけの共有のファイル（`.vcxproj`、`.csproj`、`App.xaml.cs`、`main.cpp`、`protocol.json` など）は、両方が触ってもよい（衝突は両方の行を残して解く） | 確定 |
+| 並列のブランチ | 同じまとまりを 2 つ以上の worktree で作るときは、`impl/<番号>` と `impl/<番号><英字>`（例: `impl/03b`）に分け、要件をコミットした区切りごとに、互いに `git merge` で取り込む。先のまとまりを作るときは、先に要るもののあるブランチを取り込んでから作る。`main` へのマージは 1 つずつ | 確定 |
 | マージ | まとまりが終わったら、worktree で `Tests/RunTests.bat` を通してから、元のフォルダで `git merge --no-ff impl/<番号>` する。マージしたブランチは消す | 確定 |
 | 新しいリポジトリの既定名 | `init.defaultBranch = main`（PC 全体の git 設定） | 確定（設定済み） |
 | 完了の根拠 | worktree で `Tests/RunTests.bat` を通した結果 | 確定 |

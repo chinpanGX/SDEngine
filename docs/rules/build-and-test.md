@@ -7,6 +7,25 @@
 - ビルドの対象は Arm64 だけ（D-ENV-14）。C++ は `vcvarsarm64.bat` を呼んでから `msbuild <.vcxproj> -p:Platform=ARM64`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。
 - 検証の失敗を、テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で解決しない（`docs/development-rules.md` §2.2）。
 
+## テストの絞り方と、全体を回すとき（D-PH-32、D-PH-33、D-PH-35）
+
+実装と直しのあいだは、関係するものだけをビルドしてテストする。全体の `RunTests.bat` は、決まった区切りでだけ回す。
+
+| 区切り | 回すもの |
+|---|---|
+| 実装と直しのあいだ | 関係するプロジェクトのビルドと、関係するテストだけ（下の絞り方） |
+| 要件ごとの動作検証 | `cmd /c Tests\RunTests.bat Debug "<UI の絞り込み>"` を 1 回（直したあとの検証でも 1 回）。L0 と L1 と画像テストは全部、UI 自動化はその要件の受け入れ条件にあるテストだけ。UI 自動化が要らない要件は `none`。Release は回さない |
+| まとまりの終わり（`main` にマージする前） | `RunTests.bat Debug` と `RunTests.bat Release` を、絞り込みなしで（UI 自動化も全部） |
+
+絞り方:
+
+- ビルド: `pwsh -NoProfile -File Tools/sd.ps1 build -Project <名前>`（`.vcxproj` か `.csproj` の名前。例: `Core`、`Editor.Core`）。
+- C++ の単体テスト（doctest）: ビルドしたあと `Build\tests\Debug\Runtime.Tests.exe -tc="<テストケースの名前>"`（`*` が使える）、またはスイートで `-ts="<スイートの名前>"`。
+- C# の単体テスト（xUnit）: `dotnet test Tests/Editor.Tests/Editor.Tests.csproj --filter "FullyQualifiedName~<名前>"`。
+- UI 自動化（FlaUI）: `dotnet test Tests/Editor.UiTests/Editor.UiTests.csproj --filter "FullyQualifiedName~<名前>"`、または `RunTests.bat` の 2 つ目の引数。`RunTests.bat` の引数には `|` を入れない（1 つの名前で絞る）。
+
+UI 自動化では、本物のマウスとキーボードを使わない（利用者の入力を奪うため）。UI Automation のパターン（Invoke、Value など）か、ウィンドウへの `PostMessage` で操作する。`NoRealInputGuardTests` が見張る。
+
 ## 出力を絞る（D-PH-30）
 
 読んだ出力は会話に残り、以降のターンで毎回入力し直されるため、要る行だけを読む。
