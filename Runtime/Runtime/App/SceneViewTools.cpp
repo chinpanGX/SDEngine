@@ -107,6 +107,9 @@
 #include "Runtime/TestScenes.h"
 #include "Runtime/VariantComparison.h"
 #include "Runtime/App/AppCommon.h"
+#include "Runtime/App/SceneSource.h"
+#include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/EditorConnection.h"
 #include "Runtime/App/SceneViewTools.h"
 
 namespace SDEngine::App
@@ -181,5 +184,61 @@ namespace SDEngine::App
         camera.position = controller.GetPosition();
         camera.rotation = controller.GetRotation();
         return camera;
+    }
+
+    Result<std::unique_ptr<SceneViewTools>, int32_t> SceneViewTools::Create(const CommandLineOptions& options,
+                                                                            SceneSource& scene,
+                                                                            EditorConnection& connection,
+                                                                            GraphicsContext& graphics)
+    {
+        auto created = std::make_unique<SceneViewTools>();
+        SceneViewTools& view_tools = *created;
+        if (!connection.editor)
+        {
+            return created;
+        }
+        // Scene は読み戻しのあいだに入れ替わることがあるので、頼んだときの ID と違えば引かない。
+        view_tools.picking.emplace(MakeSendFn(connection),
+                                   [&scene](uint64_t scene_id, uint32_t entity_index) -> std::optional<Guid> {
+                                       if (scene.scene_holder.Get().GetId() != scene_id)
+                                       {
+                                           return std::nullopt;
+                                       }
+                                       const auto entity = scene.scene_holder.Get().FindEntityByPickId(entity_index);
+                                       return entity ? std::optional<Guid>(entity->GetGuid()) : std::nullopt;
+                                   });
+        if (scene.project_directory)
+        {
+            view_tools.node_tree_service.emplace(MakeSendFn(connection), scene.asset_registry,
+                                                 *scene.project_directory);
+        }
+        view_tools.gizmo.emplace(
+            MakeSendFn(connection), [&scene]() -> Scene::Scene& { return scene.scene_holder.Get(); },
+            [&view_tools](const auto& ref) { return FindMeshLocalBounds(view_tools.gizmo_models, ref); });
+        // 選択の外形は、シーンの描画用のもの（gizmo_models）ができていれば、そこから引く。
+        view_tools.camera_service.emplace(EditorLink::ViewCameraServiceOptions{.test_mode = options.test_mode},
+                                          MakeSendFn(connection), [&scene, &view_tools] {
+                                              return ComputeEditorSelectionBounds(scene.scene_holder,
+                                                                                  view_tools.gizmo_models);
+                                          });
+        if (connection.embedded)
+        {
+            view_tools.view_surface.emplace(*graphics.device, *graphics.swap_chain);
+            view_tools.view_host.emplace(*view_tools.view_surface, MakeSendFn(connection));
+            view_tools.view_host->SetInputQueue(&view_tools.camera_service->GetInputQueue());
+        }
+        // ギズモが先に入力を見る（FR-SV-05）。
+        view_tools.camera_service->SetInputObserver([&view_tools, &graphics](const auto& event) {
+            const auto& back_buffer = view_tools.ActiveSwapChain(*graphics.swap_chain).GetCurrentBackBuffer();
+            const RenderPipeline::Camera camera = MakeSceneViewCamera(view_tools.camera_service->GetCamera());
+            const bool consumed =
+                view_tools.gizmo->ConsumesForPicking(event, camera, back_buffer.GetWidth(), back_buffer.GetHeight());
+            view_tools.gizmo->HandleInput(event);
+            if (!consumed)
+            {
+                view_tools.picking->HandleInput(event);
+            }
+        });
+        return created;
     }
 } // namespace SDEngine::App

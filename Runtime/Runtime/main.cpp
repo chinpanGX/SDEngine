@@ -4,6 +4,7 @@
 #include <vector>
 
 #include <windows.h>
+#include <objbase.h>
 
 #include "Core/Assert.h"
 #include "Core/Log.h"

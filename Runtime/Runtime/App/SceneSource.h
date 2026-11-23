@@ -9,6 +9,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "Runtime/CommandLine.h"
+#include "Core/Result.h"
 #include "Asset/AssetRegistry.h"
 #include "EditorLink/FaultInjector.h"
 #include "EditorLink/Sync/SyncReceiver.h"
@@ -21,9 +23,15 @@
 
 namespace SDEngine::App
 {
+    struct GraphicsContext;
+    struct SceneViewTools;
+
     // シーンの元になるもの（GUID の表、Scene、システムの順番、Render Pipeline Asset）。GPU のものは持たない。
     struct SceneSource
     {
+        // プロジェクトを探して、GUID の表と Render Pipeline Asset を読み、システムの順番を決める。
+        static Result<std::unique_ptr<SceneSource>, int32_t> Create(const CommandLineOptions& options);
+
         std::optional<Scene::SystemRunner> system_runner;
         Asset::AssetRegistry asset_registry;
         std::optional<std::filesystem::path> project_directory;
@@ -35,6 +43,9 @@ namespace SDEngine::App
         std::optional<EditorLink::FaultInjector> fault_injector;
         Scene::PlayController play_controller;
     };
+
+    // 既定の Volume Profile を、Render Pipeline Asset の今の中身から読み直す。
+    void ReloadDefaultVolumeProfile(SceneSource& scene);
 
     // Material の編集（DocPatch / DocSet。FR-INS-08）。MaterialCache は描画ループの中で遅れて作るので、まだ無い間の
     // 編集は、順番を保ったまま溜めて、作った直後に流す。
@@ -70,6 +81,14 @@ namespace SDEngine::App
         explicit SceneRender(EditorLink::SyncReceiver& receiver) : document_edit_handler_reset{receiver}
         {
         }
+
+        // --gltf の読み込みと、描画用の GPU のものを作る。表示元と編集の入口もここで入れる。
+        static Result<std::unique_ptr<SceneRender>, int32_t> Create(const CommandLineOptions& options,
+                                                                    SceneSource& scene, SceneViewTools& view_tools,
+                                                                    GraphicsContext& graphics);
+
+        bool ApplyMaterialEdit(const PendingMaterialEdit& edit);
+        bool QueueMaterialEdit(PendingMaterialEdit edit);
 
         bool gltf_mode = false;
         std::optional<SceneView> scene_view;

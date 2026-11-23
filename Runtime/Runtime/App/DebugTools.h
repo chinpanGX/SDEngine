@@ -4,6 +4,8 @@
 #include <memory>
 #include <optional>
 
+#include "Runtime/CommandLine.h"
+#include "Core/Result.h"
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
 #include "EditorLink/DebugPanelService.h"
@@ -19,6 +21,10 @@
 
 namespace SDEngine::App
 {
+    struct EditorConnection;
+    struct GraphicsContext;
+    struct SceneSource;
+
     // グローバルな表示元の解除は、宣言の寿命の終わりに行う（メンバーの位置で、壊す順が決まる）。
     struct VolumeDebugPanelReset
     {
@@ -47,6 +53,11 @@ namespace SDEngine::App
         explicit DebugTools(EditorLink::SyncReceiver& receiver) : latency_observer_reset{receiver}
         {
         }
+
+        // エディタへ送るサービスと、パネルの表示元を入れる。RuntimeReady を送り、ハートビートを始める。
+        static Result<std::unique_ptr<DebugTools>, int32_t> Create(const CommandLineOptions& options,
+                                                                   SceneSource& scene, EditorConnection& connection,
+                                                                   GraphicsContext& graphics);
 
         std::optional<EditorLink::PixCaptureService> pix_service;
         std::optional<EditorLink::StatsSender> stats_sender;

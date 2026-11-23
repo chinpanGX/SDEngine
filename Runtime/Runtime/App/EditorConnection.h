@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "Asset/AssetRegistry.h"
+#include "Core/Result.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/FaultInjector.h"
@@ -17,9 +18,16 @@
 
 namespace SDEngine::App
 {
+    struct SceneSource;
+
     // エディタとのつなぎ。editor は、つながないとき（単体の窓）は null。
     struct EditorConnection
     {
+        // つなぐ（エンドポイントが無ければ、editor が null のまま作る）。失敗は終了コードで返す。--null-render は、
+        // つないだあと RunNullRender で終えるので、その終了コードも失敗の側で返す（呼び出し側はそのまま終える）。
+        static Result<std::unique_ptr<EditorConnection>, int32_t> Create(const CommandLineOptions& options,
+                                                                         SceneSource& scene);
+
         EditorConnection(std::optional<uint32_t> editor_pid, bool exit_on_disconnect)
             : editor_lifetime(editor_pid, exit_on_disconnect)
         {
@@ -29,6 +37,14 @@ namespace SDEngine::App
         EditorLink::EditorLifetime editor_lifetime;
         bool embedded = false;
     };
+
+    // エディタへ送る道具。各サービスに渡す。connection への参照を持つので、connection より先に壊すこと。
+    inline auto MakeSendFn(EditorConnection& connection)
+    {
+        return [&connection](const EditorLink::Envelope& envelope) {
+            static_cast<void>(connection.editor->Send(envelope));
+        };
+    }
 
     // メッセージを受けるたびに呼ぶ。終了の判定（Shutdown）は EditorLifetime が行う。
     void NoteEditorMessage(const EditorLink::Envelope& envelope, EditorLink::EditorLifetime& editor_lifetime);

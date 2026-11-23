@@ -107,6 +107,7 @@
 #include "Runtime/TestScenes.h"
 #include "Runtime/VariantComparison.h"
 #include "Runtime/App/AppCommon.h"
+#include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/App/EditorConnection.h"
 
@@ -222,5 +223,43 @@ namespace SDEngine::App
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         return 0;
+    }
+
+    Result<std::unique_ptr<EditorConnection>, int32_t> EditorConnection::Create(const CommandLineOptions& options,
+                                                                                SceneSource& scene)
+    {
+        auto created = std::make_unique<EditorConnection>(options.editor_pid, !options.no_exit_on_disconnect);
+        EditorConnection& connection = *created;
+        if (!options.editor_endpoint)
+        {
+            return created;
+        }
+        auto connected = EditorLink::EditorSession::ConnectWithRetry(
+            *options.editor_endpoint, std::chrono::seconds(options.connect_retry_seconds));
+        if (!connected)
+        {
+            LogError(std::format("エディタにつなげない: {}", DescribeHresult(connected.error())));
+            return std::unexpected(1);
+        }
+        connection.editor = std::move(*connected);
+        connection.editor->SetExitOnReject(!options.no_exit_on_disconnect);
+        scene.play_controller.SetState(Scene::PlayState::Stopped);
+        connection.editor->SetPlayController(&scene.play_controller);
+        connection.editor->SetGameClock(&scene.system_runner->GetGameClock());
+        LogInfo(std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
+        if (!connection.editor->SendHello(EditorLink::BuildHello(options.session, GetCurrentProcessId())))
+        {
+            LogError("Hello を送れない");
+            return std::unexpected(1);
+        }
+        if (options.null_render)
+        {
+            return std::unexpected(RunNullRender(options, *connection.editor, connection.editor_lifetime,
+                                                 *scene.system_runner, scene.scene_holder, scene.sync_receiver,
+                                                 scene.fault_injector, scene.play_controller, scene.asset_registry,
+                                                 scene.project_directory));
+        }
+        ReportProgress(connection.editor.get(), "Window", 10);
+        return created;
     }
 } // namespace SDEngine::App
