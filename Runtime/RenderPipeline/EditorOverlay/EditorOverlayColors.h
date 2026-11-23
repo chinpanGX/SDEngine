@@ -22,6 +22,16 @@ namespace SDEngine::RenderPipeline
     inline constexpr OverlayColor8 GRID_COLOR = {128, 128, 128, 255};
     // ライト、カメラ、Volume のアイコンの色。
     inline constexpr OverlayColor8 ICON_COLOR = {230, 230, 230, 255};
+    // Volume のギズモの色。sRGB (51, 204, 26)（Unity の Volume のギズモの既定色 (0.2, 0.8, 0.1) と同じ。D-EDT-18）。
+    // アルファは、描くときに下の不透明度を掛ける。
+    inline constexpr OverlayColor8 VOLUME_GIZMO_COLOR = {51, 204, 26, 255};
+    // Volume のギズモの不透明度。選んでいないものは、形状の実線 0.5、ブレンド距離の範囲の破線 0.25。選んだものは、実線
+    // 1.0、破線 0.5 にして、形状の面を 0.1 で塗る。
+    inline constexpr float VOLUME_GIZMO_SHAPE_ALPHA = 0.5f;
+    inline constexpr float VOLUME_GIZMO_BLEND_ALPHA = 0.25f;
+    inline constexpr float VOLUME_GIZMO_SELECTED_SHAPE_ALPHA = 1.0f;
+    inline constexpr float VOLUME_GIZMO_SELECTED_BLEND_ALPHA = 0.5f;
+    inline constexpr float VOLUME_GIZMO_SELECTED_FILL_ALPHA = 0.1f;
 
     // 描く先の形式に合わせた、シェーダへ渡す色（0〜1）。オーバーレイはポストプロセスのあとの、表示用の値（sRGB）を
     // 描く。形式が UNORM（値をそのまま書く）なら sRGB の値を 255 で割ったもの。_SRGB（書くときに線形から sRGB

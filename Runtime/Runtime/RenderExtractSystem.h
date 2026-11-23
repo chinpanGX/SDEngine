@@ -43,6 +43,7 @@ namespace SDEngine
     //  - 光: 有効でアクティブな Light。
     //  - Volume: VolumeInputBuilder の出力（Layer、有効、ワールド行列を含む）。
     //  - 選択: メッシュのエンティティが RenderExtractContext::selection にあれば、RenderMeshItem::selected を立てる。
+    //  - 選択: Volume のエンティティも、selection にあれば VolumeInput::selected を立てる（FR-SV-07）。
     //  - ID バッファの番号: メッシュ、光、カメラ、Volume の entity_index に Entity::GetPickId を入れる（FR-SV-04）。
     // コンテナは使い回し、定常状態ではヒープを確保しない（NFR-11。新しい参照が現れたフレームを除く）。
     class RenderExtractSystem final : public Scene::ISystem

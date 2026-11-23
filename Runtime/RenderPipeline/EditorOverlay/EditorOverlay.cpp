@@ -9,6 +9,7 @@
 #include "RenderPipeline/EditorOverlay/GridRenderer.h"
 #include "RenderPipeline/EditorOverlay/IconRenderer.h"
 #include "RenderPipeline/EditorOverlay/SelectionOutlinePass.h"
+#include "RenderPipeline/EditorOverlay/VolumeGizmoRenderer.h"
 #include "RenderPipeline/ImGui/ImGuiRenderer.h"
 #include "RenderPipeline/ImGui/StatsOverlay.h"
 
@@ -46,6 +47,12 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(outline.error());
         }
         overlay->outline = std::move(*outline);
+        auto volume_gizmo = VolumeGizmoRenderer::Create(device, heap, frames, color_format);
+        if (!volume_gizmo)
+        {
+            return std::unexpected(volume_gizmo.error());
+        }
+        overlay->volume_gizmo = std::move(*volume_gizmo);
         auto imgui = ImGuiRenderer::Create(device, heap, frames, textures, color_format);
         if (!imgui)
         {
@@ -63,6 +70,10 @@ namespace SDEngine::RenderPipeline
         if (options.draw_grid)
         {
             this->grid->Render(scene, target, depth);
+        }
+        if (options.draw_volumes)
+        {
+            this->volume_gizmo->Render(scene, target, depth);
         }
         if (options.draw_selection_outline)
         {

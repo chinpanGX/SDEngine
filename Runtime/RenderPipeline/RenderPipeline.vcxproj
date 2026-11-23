@@ -80,6 +80,7 @@
     <ClCompile Include="EditorOverlay\GridRenderer.cpp" />
     <ClCompile Include="EditorOverlay\IconRenderer.cpp" />
     <ClCompile Include="EditorOverlay\SelectionOutlinePass.cpp" />
+    <ClCompile Include="EditorOverlay\VolumeGizmoRenderer.cpp" />
     <ClCompile Include="EditorPasses\IdBufferPass.cpp" />
     <ClCompile Include="EditorPasses\PickReadback.cpp" />
     <ClCompile Include="ImGui\ImGuiRenderer.cpp" />
@@ -89,6 +90,7 @@
     <ClInclude Include="EditorOverlay\GridRenderer.h" />
     <ClInclude Include="EditorOverlay\IconRenderer.h" />
     <ClInclude Include="EditorOverlay\SelectionOutlinePass.h" />
+    <ClInclude Include="EditorOverlay\VolumeGizmoRenderer.h" />
     <ClInclude Include="EditorPasses\IdBufferPass.h" />
     <ClInclude Include="EditorPasses\PickReadback.h" />
     <ClInclude Include="ImGui\ImGuiRenderer.h" />

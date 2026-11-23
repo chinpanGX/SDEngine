@@ -538,6 +538,9 @@ namespace SDEngine
             bool always_editor_overlay = false;
             // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
             std::string_view default_selection;
+            // false なら、Local Volume のギズモ（FR-SV-07）を描かない（test_overlay の画像は、Volume
+            // のギズモを含めない）。
+            bool draw_volume_gizmos = true;
         };
 
         // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す（FR-DBG-03）。出力先は ImportTexture で
@@ -734,14 +737,17 @@ namespace SDEngine
                     {
                         // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
                         RenderPipeline::EditorOverlay* overlay_pointer = overlay.get();
+                        const bool draw_volumes = options.draw_volume_gizmos;
                         graph.AddPass(
                             "Editor Overlay",
                             [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
-                            [output, overlay_pointer, renderer_pointer, depth_pointer, library_pointer,
-                             scene_pointer](RenderGraph::RenderGraphContext& context) {
+                            [output, overlay_pointer, renderer_pointer, depth_pointer, library_pointer, scene_pointer,
+                             draw_volumes](RenderGraph::RenderGraphContext& context) {
+                                const RenderPipeline::EditorOverlayOptions overlay_options{.draw_volumes =
+                                                                                               draw_volumes};
                                 overlay_pointer->RenderOverlay(*scene_pointer, library_pointer->GetGpuModels(),
                                                                *renderer_pointer, context.GetTexture(output),
-                                                               *depth_pointer, {});
+                                                               *depth_pointer, overlay_options);
                             });
                         graph.AddPass(
                             "ImGui", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
@@ -851,7 +857,19 @@ namespace SDEngine
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
                                    .always_editor_overlay = true,
-                                   .default_selection = "a7000000000000000000000000000006"});
+                                   .default_selection = "a7000000000000000000000000000006",
+                                   .draw_volume_gizmos = false});
+        }
+
+        Result<TestSceneImage> RenderVolumeGizmoScene(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_volume_gizmo.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .always_editor_overlay = true,
+                                   .default_selection = "a8000000000000000000000000000004"});
         }
 
         Result<TestSceneImage> RenderPrimitives(Rhi::Device& device, const TestSceneRequest& request)
@@ -867,11 +885,12 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 6> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 7> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                            {"test_textured_quad", &RenderTexturedQuad},
                                                            {"test_sponza", &RenderSponza},
                                                            {"test_primitives", &RenderPrimitives},
                                                            {"test_overlay", &RenderOverlayScene},
+                                                           {"test_volume_gizmo", &RenderVolumeGizmoScene},
                                                            {"test_render_graph", &RenderRenderGraph}}};
     }
 

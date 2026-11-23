@@ -1377,10 +1377,11 @@ namespace
                         }
                         if (scene_view->overlay)
                         {
-                            // Gizmos メニューの Grid と Icons（FR-SV-06）。オフなら描かない。
+                            // Gizmos メニューの Grid、Icons、Volume（FR-SV-06、FR-SV-07）。オフなら描かない。
                             const SDEngine::RenderPipeline::EditorOverlayOptions overlay_options{
                                 .draw_grid = view_options.show_grid,
                                 .draw_icons = view_options.show_icons,
+                                .draw_volumes = view_options.show_volume,
                                 .stats = &frame_stats,
                                 .imgui_client = gizmo ? &*gizmo : nullptr};
                             const SDEngine::RenderPipeline::RenderScene& render_scene =
