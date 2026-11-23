@@ -253,7 +253,10 @@ public partial class HierarchyPanel : UserControl
     private void OnDragLeave(object sender, DragEventArgs e)
     {
         ClearDropIndicator();
-        _runtimeNoticeShown = false;
+        // DragLeave は子の行の境目でも届くので、一覧の外へ出たときだけ戻す。
+        var pos = e.GetPosition(RowList);
+        if (pos.X < 0 || pos.Y < 0 || pos.X >= RowList.ActualWidth || pos.Y >= RowList.ActualHeight)
+            _runtimeNoticeShown = false;
     }
 
     // Project から落とすアセット（FR-PRJ-02）。モデルだけを受け、エンティティの行の上ならその子に、シーンの行と空いた所なら最上位に作る。

@@ -173,3 +173,31 @@ TEST_CASE("--editor-overlay needs --scene and a list of GUIDs")
     CHECK_FALSE(
         Parse({"--scene", "test_overlay", "--editor-overlay", "a6000000000000000000000000000004,zz"}).has_value());
 }
+
+// FR-RG-07: バリアの方式を選ぶ引数と、2 つの設定を比べる引数。
+TEST_CASE("--barrier-mode defaults to enhanced and reads legacy and enhanced")
+{
+    using SDEngine::RenderHardwareInterface::BarrierMode;
+    const auto by_default = Parse({"--scene", "test_sponza"});
+    REQUIRE(by_default.has_value());
+    CHECK(by_default->barrier_mode == BarrierMode::Enhanced);
+    const auto legacy = Parse({"--scene", "test_sponza", "--barrier-mode", "legacy"});
+    REQUIRE(legacy.has_value());
+    CHECK(legacy->barrier_mode == BarrierMode::Legacy);
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--barrier-mode", "fast"}).has_value());
+}
+
+TEST_CASE("--compare-variants reads the setting and two values and checks them")
+{
+    const auto options = Parse({"--scene", "test_sponza", "--compare-variants", "barrier-mode=legacy,enhanced"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->compare_variants.has_value());
+    CHECK(options->compare_variants->setting == "barrier-mode");
+    CHECK(options->compare_variants->value_a == "legacy");
+    CHECK(options->compare_variants->value_b == "enhanced");
+    // 形が違う、知らない設定、知らない値、--scene なしは止める。
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "barrier-mode=legacy"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "unknown=a,b"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "barrier-mode=legacy,fast"}).has_value());
+    CHECK_FALSE(Parse({"--compare-variants", "barrier-mode=legacy,enhanced"}).has_value());
+}

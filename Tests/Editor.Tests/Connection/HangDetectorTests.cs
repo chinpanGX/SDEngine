@@ -20,6 +20,27 @@ public sealed class HangDetectorTests
         }
     }
 
+    // ロック順の逆転（manager → hang と hang → manager）を防ぐため、_process() は HangDetector の内部のロックの外で呼ぶ。
+    // _process() の中から別スレッドで OnHeartbeat（内部のロックを取る）を呼んで待つ。ロックを持ったまま呼ぶと、ここで詰まる。
+    [Fact]
+    public void ProcessProvider_IsCalledOutsideTheInternalLock()
+    {
+        HangDetector? detector = null;
+        var reentered = false;
+        IRuntimeProcess? Provider()
+        {
+            var task = Task.Run(() => detector!.OnHeartbeat(frameIndex: 1));
+            reentered = task.Wait(TimeSpan.FromSeconds(5));
+            return _process;
+        }
+        detector = new HangDetector(_time, Provider, new FakeDebuggerProbe(attached: false));
+        _time.Advance(TimeSpan.FromSeconds(4));
+
+        _ = detector.State;
+
+        Assert.True(reentered);
+    }
+
     [Fact]
     public void NoHeartbeatForThreeSeconds_IsNotResponding_AndNeverKillsTheProcess()
     {

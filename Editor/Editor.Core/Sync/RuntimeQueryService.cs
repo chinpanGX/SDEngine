@@ -35,6 +35,11 @@ public sealed class RuntimeQueryService : IDisposable
                 throw new InvalidOperationException($"{type} を送れない: {result}");
             }
             var response = await completion.Task.WaitAsync(timeout).ConfigureAwait(true);
+            if (response.Ok == false)
+            {
+                var reason = response.Error?["message"]?.GetValue<string>() ?? "失敗の応答";
+                throw new InvalidOperationException($"{type} が失敗した: {reason}");
+            }
             return response.ReadBody<TResponse>();
         }
         finally

@@ -122,6 +122,10 @@ public sealed class SceneViewLatencyTests : IDisposable
         var final = await client.WaitForEventAsync<Stats>(Stats.MessageType, stats => stats.DebugLayerEnabled, TimeSpan.FromSeconds(10));
         Assert.True(final.DebugLayerEnabled);
         Assert.All(client.Events<Stats>(Stats.MessageType), stats => Assert.Equal(0, stats.DebugLayerErrorCount));
+        // Stats はエラーだけ数える。警告は、ランタイムが書く「D3D12 Debug Layer WARNING」行（Device.cpp）が無いことで確かめる。
+        var debugLayerLines = client.Events<LogBatch>(LogBatch.MessageType).SelectMany(batch => batch.Entries)
+            .Select(entry => entry.Message).Where(message => message.Contains("D3D12 Debug Layer", StringComparison.Ordinal)).ToList();
+        Assert.True(debugLayerLines.Count == 0, "測定中に Debug Layer の警告かエラーが出た:" + Environment.NewLine + string.Join(Environment.NewLine, debugLayerLines));
     }
 
     private static double Median(List<int> values)

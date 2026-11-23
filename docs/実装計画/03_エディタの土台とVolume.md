@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 位置づけ | 作る順番の 3 番目。前: [描画の基盤](02_描画の基盤.md)、次: [PBR ライティングと影](06_PBRライティングと影.md)（04 と 05 は、2026-11-22 にこのまとまりに合わせた。D-PH-14） |
+| 位置づけ | 作る順番の 3 番目。前: [描画の基盤](02_描画の基盤.md)、次: [Runtime の起動処理の分割](05_Runtimeの起動処理の分割.md)（04 と 05 は、2026-11-22 にこのまとまりに合わせた。D-PH-14。05 は 2026-11-23 に別の中身で足した。D-PH-44） |
 | 使い方 | 状態の欄の意味と進め方は [README](README.md)。進み具合と次の要件は `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1` |
 
 エディタとランタイムの通信、ECS、Inspector、Volume のコア、描画データの受け渡し、GUID とシーンの保存、時間と再生、Scene View、Hierarchy、Project、Console、配置の操作、Rendering Debugger の最初の版。
@@ -58,8 +58,8 @@
 | ビューポート内オーバーレイ表示 | FR-SV-02 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-02.md) RunTests Debug（UI は絞り込み）PASS（3a1619c）。 | 検証済み |
 | Scene View のカメラ操作 | FR-SV-03 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | `SetViewCamera`（D-EDT-21）はここで作り、FR-EDT-15 が使う。[作業の計画](03_エディタの土台とVolume/FR-SV-03.md) RunTests Debug（UI は絞り込み）PASS（4c96746）。 | 検証済み |
 | クリック選択（ID バッファ） | FR-SV-04 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | アイコンをクリックで選ぶ部分は、ビューポート内の表示（FR-SV-02）のあとに足す。[作業の計画](03_エディタの土台とVolume/FR-SV-04.md) RunTests Debug（UI は絞り込み）PASS（d0c4e15）。 | 検証済み |
-| 移動・回転・拡大ギズモ | FR-SV-05 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-05.md) RESULT: PASS（Debug、UI は Gizmo、Picking、NoRealInput で絞った）。条件 2 の UI 自動化（GizmoUiTests）は未作成で、統合テストだけで判定した（UI テストのプロセスはランタイムに問い合わせられない）。 | 実装済み・未検証 |
-| Gizmos メニューの表示切替 | FR-SV-06 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | Gizmos メニューの Volume の項目はここで足し、FR-SV-07 が見る（D-EDT-22）。[作業の計画](03_エディタの土台とVolume/FR-SV-06.md) RESULT: PASS（Debug、UI は SceneView で絞った。xUnit 985、SceneView の UI 28）。メニューの切り替えのスクリーンショットは未取得。 | 検証済み |
+| 移動・回転・拡大ギズモ | FR-SV-05 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-05.md) RESULT: PASS（Debug、UI は Gizmo、Picking、NoRealInput で絞った）。条件 2 の UI 自動化は、まとめてレビューの直しで GizmoUiTests を足した。回転の CPU 式との比較の許容値は 0.02 rad に決まった（D-EDT-34）。 | 実装済み・未検証 |
+| Gizmos メニューの表示切替 | FR-SV-06 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | Gizmos メニューの Volume の項目はここで足し、FR-SV-07 が見る（D-EDT-22）。[作業の計画](03_エディタの土台とVolume/FR-SV-06.md) RESULT: PASS（Debug、UI は SceneView で絞った。xUnit 985、SceneView の UI 28）。Grid と Icons の切り替えのスクリーンショットを Build/TestResults/gizmos-menu/ に撮った（PrintWindow、UI Automation）。 | 検証済み |
 | Local Volume のギズモ | FR-SV-07 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](03_エディタの土台とVolume/FR-SV-07.md) RESULT: PASS（Debug、UI は none。画像 test_volume_gizmo は決定的）。golden は候補のまま（承認は最後の人の確認）。 | 検証済み |
 | Hierarchy のツリー表示と複数選択 | FR-HIE-01 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | 名前の部分一致だけの最小の検索をここで作り、検索の 100 ms もここで確かめる（D-PH-20）。[作業の計画](03_エディタの土台とVolume/FR-HIE-01.md) RESULT: PASS (Debug。xUnit 520、UI 16。HierarchyUiTests は Toggle パターンで全行を開く。約 5 分 40 秒)。 | 検証済み |
 | Hierarchy のドラッグ＆ドロップ | FR-HIE-02 | [24_Hierarchy](../仕様書/エディタ/24_Hierarchy.md) | [作業の計画](03_エディタの土台とVolume/FR-HIE-02.md) RunTests Debug は PASS（xUnit 520、FlaUI 16）。Release と画面でのドラッグは未検証。 | 実装済み・未検証 |

@@ -19,6 +19,8 @@ set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=Debug"
 rem 2nd argument: filter for the L2 UI automation (dotnet test --filter). "none" skips it (D-PH-33). Empty = run all.
 set "UI_FILTER=%~2"
+rem 3rd argument: "noimages" skips the L2 image tests (the Release run at the end of a group, D-PH-51).
+set "IMAGE_MODE=%~3"
 
 pushd "%~dp0.." || exit /b 2
 set "ROOT=%CD%"
@@ -37,6 +39,7 @@ set "UI_ALL_SKIPPED=0"
 set "WINDOWS_TEST_BUILD_OK=0"
 set "RUNTIME_BUILD_OK=0"
 set "L2_IMAGES=0"
+set "IMAGES_SKIPPED=0"
 set "L2_STALE=0"
 set "L2_SKIP=0"
 set "L1_SKIP=0"
@@ -112,7 +115,8 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
-"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza >> "%LOG%" 2>&1
+rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
@@ -222,6 +226,7 @@ set "FAILED=1"
 rem ---- L2 image tests ----
 rem Each image Tests\Images\<scene>.png is drawn headless by Runtime.exe and compared (40_verification 3.4, D-ENG-57):
 rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 = missing data (SKIP with a reason).
+if /i "%IMAGE_MODE%"=="noimages" goto :skipimages
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
 >> "%LOG%" echo ===== L2 image tests =====
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
@@ -236,20 +241,31 @@ rem Determinism (NFR-03): the same scene drawn twice must give identical images.
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
 rem Pass GPU timings (FR-DBG-03): test_sponza at 1080p, the first 120 frames dropped, the next 60 averaged. Not the reference GPU = SKIP with the values.
 call :l2passtimings
+rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
+call :l2barriervariants
+call :l2barrierframetime
 >> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
 >> "%OUT%" echo [SKIP] L2 image tests - Runtime.exe build failed
 set "FAILED=1"
+goto :l2done
+:skipimages
+>> "%OUT%" echo [SKIP] L2 image tests - noimages (Release at the end of a group runs L0 and L1 only, D-PH-51)
+set "IMAGES_SKIPPED=1"
 :l2done
 
 >> "%OUT%" echo.
 if not "!FAILED!"=="0" goto :resultfail
+if "!IMAGES_SKIPPED!"=="1" goto :resultimagesskipped
 if "!UI_ALL_SKIPPED!"=="1" goto :resultuiskipped
 >> "%OUT%" echo RESULT: PASS - L0, L1, L2 UI automation and L2 image tests. Pending approval and SKIP are listed above.
 goto :resultdone
 :resultuiskipped
 >> "%OUT%" echo RESULT: PASS - L0, L1 and L2 image tests. L2 UI automation skipped. Pending approval and SKIP are listed above.
+goto :resultdone
+:resultimagesskipped
+>> "%OUT%" echo RESULT: PASS - L0 and L1. L2 image tests skipped (noimages). L2 UI automation: see above. Pending approval and SKIP are listed above.
 goto :resultdone
 :resultfail
 >> "%OUT%" echo RESULT: FAIL - details: %LOG%
@@ -279,6 +295,35 @@ exit /b 0
 :l2skip
 >> "%OUT%" echo [SKIP] L2 image %~1 - missing data (exit code 5, see the log)
 set /a L2_SKIP+=1
+exit /b 0
+
+:l2barriervariants
+>> "%LOG%" echo ----- L2 barrier-variants -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --compare-variants barrier-mode=legacy,enhanced --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "BV_RC=%ERRORLEVEL%"
+if "%BV_RC%"=="0" >> "%OUT%" echo [PASS] L2 barrier-variants - legacy and enhanced barriers give the same image within the image test tolerance, Debug Layer and GPU-Based Validation messages 0, enhanced barrier count not above legacy (FR-RG-07)
+if "%BV_RC%"=="0" exit /b 0
+if "%BV_RC%"=="5" >> "%OUT%" echo [SKIP] L2 barrier-variants - missing data or Enhanced Barriers not supported (exit code 5, see the log)
+if "%BV_RC%"=="5" set /a L2_SKIP+=1
+if "%BV_RC%"=="5" exit /b 0
+>> "%OUT%" echo [FAIL] L2 barrier-variants - Runtime.exe exit code %BV_RC% (image difference, Debug Layer message or barrier count, see the log)
+set "FAILED=1"
+exit /b 0
+
+:l2barrierframetime
+set "BF_JSON=%BUILD%\perf\barrier.json"
+if not exist "%BUILD%\perf" mkdir "%BUILD%\perf"
+if exist "%BF_JSON%" del "%BF_JSON%"
+>> "%LOG%" echo ----- L2 barrier-frame-time -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --frames 720 --compare-variants barrier-mode=legacy,enhanced --debug-layer --gpu-validation --pass-timings "%BF_JSON%" >> "%LOG%" 2>&1
+set "BF_RC=%ERRORLEVEL%"
+set "BF_LINES=%BUILD%\perf\barrier_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-FrameTimeRatio.ps1" -JsonPath "%BF_JSON%" -RuntimeExitCode %BF_RC% > "%BF_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%BF_LINES%" >> "%OUT%"
+type "%BF_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%BF_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
 exit /b 0
 
 :l2determinism
