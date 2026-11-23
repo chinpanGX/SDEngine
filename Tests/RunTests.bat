@@ -260,6 +260,10 @@ rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 
 if /i "%IMAGE_MODE%"=="noimages" goto :skipimages
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
 >> "%LOG%" echo ===== L2 image tests =====
+rem Derived VRM models for the toon outline scenes (FR-TOON-04) are made into Build\TestData\Toon before the scenes are drawn.
+pwsh -NoProfile -File "%ROOT%\Tools\Make-ToonOutlineVariants.ps1" >> "%LOG%" 2>&1
+if not "!ERRORLEVEL!"=="0" >> "%OUT%" echo [FAIL] L2 toon outline variants - Make-ToonOutlineVariants.ps1 failed
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
 if "!L2_IMAGES!"=="0" >> "%OUT%" echo [FAIL] L2 image tests - no image in Tests\Images
 if "!L2_IMAGES!"=="0" set "FAILED=1"

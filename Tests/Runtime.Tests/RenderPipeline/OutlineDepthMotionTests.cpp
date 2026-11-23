@@ -21,6 +21,7 @@ namespace
 
     constexpr uint32_t TARGET_SIZE = 64;
     constexpr uint32_t ROW = TARGET_SIZE / 2;
+    constexpr float MOVE_X = 0.2f;
 
     struct RowResult
     {
@@ -29,7 +30,7 @@ namespace
     };
 
     // 中央の Toon の球を 1 つ描き、中央の行の左半分（x = 0..31）の深度を読む。
-    RowResult RenderRow(Asset::OutlineWidthMode mode)
+    RowResult RenderRow(Asset::OutlineWidthMode mode, float move_x = 0.0f)
     {
         DeferredFixture fixture(TARGET_SIZE, TARGET_SIZE);
         RenderPipeline::MToonMaterialGpu toon;
@@ -49,7 +50,8 @@ namespace
         scene.materials.push_back({.model = DeferredFixture::BUILTIN_MODEL, .material = toon_index, .mtoon = true});
         RenderPipeline::RenderMeshItem item;
         item.world = Multiply(MakeScaling({2.0f, 2.0f, 2.0f}), MakeTranslation({0.0f, 0.0f, 0.0f}));
-        item.previous_world = item.world;
+        // 前のフレームは move_x だけ左にいた（今のフレームで +x に動いた）。
+        item.previous_world = Multiply(MakeScaling({2.0f, 2.0f, 2.0f}), MakeTranslation({-move_x, 0.0f, 0.0f}));
         item.model = DeferredFixture::BUILTIN_MODEL;
         item.mesh = DeferredFixture::SPHERE_MESH;
         item.material_first = 0;
@@ -65,20 +67,23 @@ namespace
 
     void CheckOutlineWritesDepth(Asset::OutlineWidthMode mode)
     {
-        const RowResult none = RenderRow(Asset::OutlineWidthMode::None);
-        const RowResult outlined = RenderRow(mode);
+        const RowResult none = RenderRow(Asset::OutlineWidthMode::None, MOVE_X);
+        const RowResult outlined = RenderRow(mode, MOVE_X);
         REQUIRE(none.depth.size() == TARGET_SIZE / 2);
         REQUIRE(outlined.depth.size() == TARGET_SIZE / 2);
+        // 球の本体の中央の画素の Motion Vectors（UV）。アウトラインの画素も、同じだけ動いたことを確かめる基準にする。
+        const float body_u = none.frame.motion_vectors.At(TARGET_SIZE / 2, ROW, 0);
+        REQUIRE(body_u > 0.0f);
         uint32_t changed = 0;
         for (uint32_t x = 0; x < TARGET_SIZE / 2; ++x)
         {
             if (outlined.depth[x] != none.depth[x])
             {
                 ++changed;
-                // アウトラインの画素は Scene Color が変わり、Motion Vectors（動かない物は 0）が書かれる。
+                // アウトラインの画素は Scene Color が変わり、Motion Vectors が球の動きと同じ向きと量で書かれる（D-RND-10）。
                 CHECK(outlined.frame.scene_color.At(x, ROW, 0) != none.frame.scene_color.At(x, ROW, 0));
-                CHECK(outlined.frame.motion_vectors.At(x, ROW, 0) == 0.0f);
-                CHECK(outlined.frame.motion_vectors.At(x, ROW, 1) == 0.0f);
+                CHECK(outlined.frame.motion_vectors.At(x, ROW, 0) == doctest::Approx(body_u).epsilon(0.25));
+                CHECK(outlined.frame.motion_vectors.At(x, ROW, 1) == doctest::Approx(0.0f).epsilon(0.01));
             }
         }
         CHECK(changed > 0);

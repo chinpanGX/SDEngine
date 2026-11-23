@@ -2,7 +2,6 @@
 
 #include "RenderPipeline/Toon/ToonOutlinePass.h"
 
-#include <algorithm>
 #include <array>
 
 #include "RenderGraph/RenderGraphBuilder.h"
