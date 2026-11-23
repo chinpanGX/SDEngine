@@ -97,9 +97,9 @@ namespace SDEngine::RenderGraph
         std::vector<PlannedBarrier> barriers;
         std::vector<BarrierRange> pass_barrier_ranges;
         BarrierRange final_barrier_range;
-        // バリアの方式と、実際に出す遷移の本数（FR-RG-07）。Compile が SetBarrierMode
-        // の方式で数える。遷移の計画（barriers）は 方式によらず 1 つで、Enhanced では Sync / Access / Layout
-        // がすべて同じ遷移を数えない。エイリアスのバリアは、 どちらの方式でも同じ本数なので数えない。
+        // バリアの方式と、出すバリアの本数（FR-RG-07）。Compile は、計画から遷移の本数を見積もる（Enhanced は
+        // Sync / Access / Layout がすべて同じ遷移を数えない。エイリアスと従来の遷移は数えない）。Execute
+        // のあとは、CommandList が実際に出した本数（エイリアスと、Enhanced で最初に出す従来の遷移を含む）に置き換わる。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
         uint32_t emitted_barrier_count = 0;
         // TransientResourcePool に用意させるリソースの記述子。並びはリソースの番号の順。

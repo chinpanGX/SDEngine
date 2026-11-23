@@ -287,6 +287,7 @@ namespace SDEngine::RenderGraph
             this->resolved_srv_indices.push_back(pool.GetSrvIndex(transient_index));
         }
 
+        const uint32_t barriers_before = commands.GetEmittedBarrierCount();
         RenderGraphContext context(commands, *this);
         for (uint32_t position = 0; position < this->compiled.pass_order.size(); ++position)
         {
@@ -300,6 +301,8 @@ namespace SDEngine::RenderGraph
             markers.End(commands);
         }
         this->EmitBarriers(commands, this->compiled.final_barrier_range);
+        // Compile の見積もりを、CommandList が実際に出した本数（エイリアスと従来の遷移を含む）で置き換える。
+        this->compiled.emitted_barrier_count = commands.GetEmittedBarrierCount() - barriers_before;
         return {};
     }
 

@@ -765,12 +765,6 @@ namespace SDEngine
                             });
                     }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
-                    if (request.barrier_report != nullptr)
-                    {
-                        request.barrier_report->mode = compiled.barrier_mode;
-                        request.barrier_report->count = compiled.emitted_barrier_count;
-                        request.barrier_report->is_valid = true;
-                    }
                     if (averager && frame == 0)
                     {
                         std::vector<std::string> names;
@@ -784,8 +778,18 @@ namespace SDEngine
                     recorded = (*timer)->BeginFrame(commands);
                     if (recorded)
                     {
+                        // 従来の API で作った出力先の、Enhanced への移し替え（1
+                        // 回だけ）は、グラフのバリアの本数に数えない。
+                        commands.PrepareForEnhancedBarriers(**target);
                         markers.ClearRecords();
                         recorded = graph.Execute(**pool, commands, markers, **timer);
+                    }
+                    if (recorded && request.barrier_report != nullptr)
+                    {
+                        // Execute のあとの値は、CommandList が実際に出した本数。
+                        request.barrier_report->mode = compiled.barrier_mode;
+                        request.barrier_report->count = compiled.emitted_barrier_count;
+                        request.barrier_report->is_valid = true;
                     }
                     if (recorded)
                     {

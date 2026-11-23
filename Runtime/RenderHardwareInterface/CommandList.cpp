@@ -73,6 +73,7 @@ namespace SDEngine::RenderHardwareInterface
 
     Result<void> CommandList::Begin()
     {
+        this->emitted_barriers = 0;
         HRESULT hr = this->allocator->Reset();
         if (FAILED(hr))
         {
@@ -88,6 +89,7 @@ namespace SDEngine::RenderHardwareInterface
 
     Result<void> CommandList::Begin(ID3D12CommandAllocator& external_allocator)
     {
+        this->emitted_barriers = 0;
         const HRESULT hr = this->list->Reset(&external_allocator, nullptr);
         if (FAILED(hr))
         {
@@ -139,8 +141,9 @@ namespace SDEngine::RenderHardwareInterface
         }
 
         void SubmitTextureBarriers(ID3D12GraphicsCommandList7& list, const D3D12_TEXTURE_BARRIER* barriers,
-                                   uint32_t count)
+                                   uint32_t count, uint32_t& emitted)
         {
+            emitted += count;
             D3D12_BARRIER_GROUP group = {};
             group.Type = D3D12_BARRIER_TYPE_TEXTURE;
             group.NumBarriers = count;
@@ -150,7 +153,7 @@ namespace SDEngine::RenderHardwareInterface
 
         // 従来の API で作ったままのテクスチャ（Layout が LAYOUT_LEGACY）を、従来のバリアで COMMON へ遷移させ、Enhanced
         // のバリアを使える形にする。最初の 1 回だけ出る。
-        void LeaveLegacyState(ID3D12GraphicsCommandList& list, Texture& texture)
+        void LeaveLegacyState(ID3D12GraphicsCommandList& list, Texture& texture, uint32_t& emitted)
         {
             if (texture.GetLayout() != LAYOUT_LEGACY)
             {
@@ -166,6 +169,7 @@ namespace SDEngine::RenderHardwareInterface
                 barrier.Transition.StateBefore = static_cast<D3D12_RESOURCE_STATES>(texture.GetState());
                 barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COMMON;
                 list.ResourceBarrier(1, &barrier);
+                ++emitted;
             }
             texture.SetState(COMMON_STATE);
             texture.SetLayout(static_cast<uint32_t>(D3D12_BARRIER_LAYOUT_COMMON));
@@ -173,22 +177,22 @@ namespace SDEngine::RenderHardwareInterface
 
         // 今の状態から after の組へ。出した（または状態だけ更新した）ら、texture の状態と Layout を更新する。
         void TransitionEnhanced(ID3D12GraphicsCommandList& legacy_list, ID3D12GraphicsCommandList7& list,
-                                Texture& texture, uint32_t state, const EnhancedBarrierDesc& after)
+                                Texture& texture, uint32_t state, const EnhancedBarrierDesc& after, uint32_t& emitted)
         {
-            LeaveLegacyState(legacy_list, texture);
+            LeaveLegacyState(legacy_list, texture, emitted);
             const EnhancedBarrierDesc before = ToEnhancedBarrierFromD3D12State(texture.GetState());
             Check(before.is_valid && after.is_valid, "Enhanced Barriers の表に無いリソースの状態");
             if (NeedsEnhancedBarrier(texture, before, after))
             {
                 const D3D12_TEXTURE_BARRIER barrier = MakeTextureBarrier(texture, before, after);
-                SubmitTextureBarriers(list, &barrier, 1);
+                SubmitTextureBarriers(list, &barrier, 1, emitted);
             }
             texture.SetState(state);
             texture.SetLayout(after.layout);
         }
 
         // メモリの持ち主の切り替え。after の中身は未定義（Layout を UNDEFINED から始め、DISCARD を付ける）。
-        void AliasingEnhanced(ID3D12GraphicsCommandList7& list, Texture& after)
+        void AliasingEnhanced(ID3D12GraphicsCommandList7& list, Texture& after, uint32_t& emitted)
         {
             const EnhancedBarrierDesc target = ToEnhancedBarrierFromD3D12State(after.GetState());
             Check(target.is_valid, "Enhanced Barriers の表に無いリソースの状態");
@@ -203,7 +207,7 @@ namespace SDEngine::RenderHardwareInterface
             barrier.Subresources.IndexOrFirstMipLevel = ALL_SUBRESOURCES;
             barrier.Subresources.NumMipLevels = 0;
             barrier.Flags = D3D12_TEXTURE_BARRIER_FLAG_DISCARD;
-            SubmitTextureBarriers(list, &barrier, 1);
+            SubmitTextureBarriers(list, &barrier, 1, emitted);
             after.SetLayout(target.layout);
         }
     }
@@ -220,6 +224,32 @@ namespace SDEngine::RenderHardwareInterface
         return this->barrier_mode;
     }
 
+    uint32_t CommandList::GetEmittedBarrierCount() const noexcept
+    {
+        return this->emitted_barriers;
+    }
+
+    void CommandList::PrepareForEnhancedBarriers(Texture& texture)
+    {
+        if (this->barrier_mode == BarrierMode::Enhanced)
+        {
+            // COMMON を経由して、今の状態のまま Enhanced のバリアを使える形にする（状態は変わらない）。
+            const uint32_t state = texture.GetState();
+            if (texture.GetLayout() == LAYOUT_LEGACY && state != 0)
+            {
+                const EnhancedBarrierDesc current = ToEnhancedBarrierFromD3D12State(state);
+                Check(current.is_valid, "Enhanced Barriers の表に無いリソースの状態");
+                LeaveLegacyState(*this->list.Get(), texture, this->emitted_barriers);
+                TransitionEnhanced(*this->list.Get(), *this->list7.Get(), texture, state, current,
+                                   this->emitted_barriers);
+            }
+            else
+            {
+                LeaveLegacyState(*this->list.Get(), texture, this->emitted_barriers);
+            }
+        }
+    }
+
     void CommandList::Transition(Texture& texture, uint32_t state)
     {
         if (texture.GetState() == state)
@@ -229,7 +259,7 @@ namespace SDEngine::RenderHardwareInterface
         if (this->barrier_mode == BarrierMode::Enhanced)
         {
             TransitionEnhanced(*this->list.Get(), *this->list7.Get(), texture, state,
-                               ToEnhancedBarrierFromD3D12State(state));
+                               ToEnhancedBarrierFromD3D12State(state), this->emitted_barriers);
             return;
         }
         D3D12_RESOURCE_BARRIER barrier = {};
@@ -239,7 +269,9 @@ namespace SDEngine::RenderHardwareInterface
         barrier.Transition.StateBefore = static_cast<D3D12_RESOURCE_STATES>(texture.GetState());
         barrier.Transition.StateAfter = static_cast<D3D12_RESOURCE_STATES>(state);
         this->list->ResourceBarrier(1, &barrier);
+        ++this->emitted_barriers;
         texture.SetState(state);
+        texture.SetLayout(LAYOUT_LEGACY);
     }
 
     void CommandList::ResourceBarriers(std::span<const ResourceTransition> transitions)
@@ -261,7 +293,7 @@ namespace SDEngine::RenderHardwareInterface
                 {
                     continue;
                 }
-                LeaveLegacyState(*this->list.Get(), *transition.texture);
+                LeaveLegacyState(*this->list.Get(), *transition.texture, this->emitted_barriers);
                 Check(update_count < MAX_BARRIERS, "1 回に出すバリアの数が上限を超えた");
                 const EnhancedBarrierDesc before = ToEnhancedBarrierFromD3D12State(transition.texture->GetState());
                 const EnhancedBarrierDesc after = ToEnhancedBarrier(transition.after);
@@ -278,7 +310,7 @@ namespace SDEngine::RenderHardwareInterface
             }
             if (barrier_count > 0)
             {
-                SubmitTextureBarriers(*this->list7.Get(), barriers.data(), barrier_count);
+                SubmitTextureBarriers(*this->list7.Get(), barriers.data(), barrier_count, this->emitted_barriers);
             }
             for (uint32_t index = 0; index < update_count; ++index)
             {
@@ -317,9 +349,11 @@ namespace SDEngine::RenderHardwareInterface
             return;
         }
         this->list->ResourceBarrier(count, barriers.data());
+        this->emitted_barriers += count;
         for (uint32_t index = 0; index < count; ++index)
         {
             textures[index]->SetState(states[index]);
+            textures[index]->SetLayout(LAYOUT_LEGACY);
         }
     }
 
@@ -327,7 +361,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         if (this->barrier_mode == BarrierMode::Enhanced)
         {
-            AliasingEnhanced(*this->list7.Get(), after);
+            AliasingEnhanced(*this->list7.Get(), after, this->emitted_barriers);
             return;
         }
         D3D12_RESOURCE_BARRIER barrier = {};
@@ -335,13 +369,14 @@ namespace SDEngine::RenderHardwareInterface
         barrier.Aliasing.pResourceBefore = before.GetResource();
         barrier.Aliasing.pResourceAfter = after.GetResource();
         this->list->ResourceBarrier(1, &barrier);
+        ++this->emitted_barriers;
     }
 
     void CommandList::AliasingBarrierFromAll(Texture& after)
     {
         if (this->barrier_mode == BarrierMode::Enhanced)
         {
-            AliasingEnhanced(*this->list7.Get(), after);
+            AliasingEnhanced(*this->list7.Get(), after, this->emitted_barriers);
             return;
         }
         // pResourceBefore が nullptr は、重なるすべてのリソースを指す（D3D12 の決まり）。
@@ -349,6 +384,7 @@ namespace SDEngine::RenderHardwareInterface
         barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;
         barrier.Aliasing.pResourceAfter = after.GetResource();
         this->list->ResourceBarrier(1, &barrier);
+        ++this->emitted_barriers;
     }
 
     void CommandList::DiscardResource(Texture& texture)
