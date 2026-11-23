@@ -1,0 +1,178 @@
+#include "Runtime/RenderExtractSystem.h"
+
+#include <cmath>
+
+#include <DirectXMath.h>
+
+#include "Core/FrameTiming.h"
+#include "Scene/Camera.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Light.h"
+#include "Scene/LocalToWorld.h"
+#include "Scene/MeshFilter.h"
+#include "Scene/MeshRenderer.h"
+#include "Scene/Scene.h"
+#include "Scene/SystemRegistry.h"
+
+namespace SDEngine
+{
+    namespace
+    {
+        constexpr float DEGREES_TO_RADIANS = 0.017453292519943295f;
+
+        Matrix4x4 ToMatrix(const DirectX::XMFLOAT4X4& source)
+        {
+            Matrix4x4 result;
+            for (int32_t row = 0; row < 4; ++row)
+            {
+                for (int32_t column = 0; column < 4; ++column)
+                {
+                    result.m[row][column] = source.m[row][column];
+                }
+            }
+            return result;
+        }
+
+        // ワールド行列は、ワールド行列を持たない（Transform の無い）エンティティでは単位行列。
+        DirectX::XMFLOAT4X4 GetWorld(Scene::Entity entity)
+        {
+            return entity.Has<Scene::LocalToWorld>() ? entity.Get<Scene::LocalToWorld>().matrix
+                                                     : Scene::LocalToWorld{}.matrix;
+        }
+
+        bool IsActive(Scene::Entity entity)
+        {
+            return !entity.Has<Scene::EntityInfo>() || entity.Get<Scene::EntityInfo>().is_active;
+        }
+
+        Float3 Normalized(float x, float y, float z)
+        {
+            const float length = std::sqrt(x * x + y * y + z * z);
+            return length > 0.0f ? Float3{x / length, y / length, z / length} : Float3{0.0f, 0.0f, 1.0f};
+        }
+
+        // 位置と回転（拡大縮小は捨てる）を、描画の Camera にする。回転は、行の長さを 1 にしてクォータニオンにする。
+        RenderPipeline::Camera MakeCamera(const DirectX::XMFLOAT4X4& world, const Scene::Camera& camera)
+        {
+            DirectX::XMFLOAT4X4 rotation = world;
+            for (int32_t row = 0; row < 3; ++row)
+            {
+                const Float3 axis = Normalized(world.m[row][0], world.m[row][1], world.m[row][2]);
+                rotation.m[row][0] = axis.x;
+                rotation.m[row][1] = axis.y;
+                rotation.m[row][2] = axis.z;
+            }
+            rotation.m[3][0] = rotation.m[3][1] = rotation.m[3][2] = 0.0f;
+            rotation.m[0][3] = rotation.m[1][3] = rotation.m[2][3] = 0.0f;
+            rotation.m[3][3] = 1.0f;
+            DirectX::XMFLOAT4 quaternion;
+            DirectX::XMStoreFloat4(&quaternion,
+                                   DirectX::XMQuaternionRotationMatrix(DirectX::XMLoadFloat4x4(&rotation)));
+
+            RenderPipeline::Camera result;
+            result.position = {world.m[3][0], world.m[3][1], world.m[3][2]};
+            result.rotation = {quaternion.x, quaternion.y, quaternion.z, quaternion.w};
+            result.fov_y = camera.field_of_view * DEGREES_TO_RADIANS;
+            result.near_plane = camera.near_clip_plane;
+            result.far_plane = camera.far_clip_plane;
+            return result;
+        }
+
+        RenderPipeline::RenderLightType ToRenderLightType(Scene::LightType type)
+        {
+            switch (type)
+            {
+            case Scene::LightType::Spot:
+                return RenderPipeline::RenderLightType::Spot;
+            case Scene::LightType::Point:
+                return RenderPipeline::RenderLightType::Point;
+            case Scene::LightType::Directional:
+                break;
+            }
+            return RenderPipeline::RenderLightType::Directional;
+        }
+    }
+
+    RenderExtractContext& GetRenderExtractContext()
+    {
+        static RenderExtractContext context;
+        return context;
+    }
+
+    void RenderExtractSystem::Update(Scene::SystemContext& context)
+    {
+        Scene::Scene& scene = context.scene;
+        RenderExtractContext& extract = GetRenderExtractContext();
+        RenderPipeline::RenderScene& out = extract.scene;
+        out.Clear();
+
+        // カメラ: 最初の有効でアクティブなもの。
+        scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
+            const Scene::Camera& camera = entity.Get<Scene::Camera>();
+            if (out.camera || !camera.enabled || !IsActive(entity))
+            {
+                return;
+            }
+            out.camera = RenderPipeline::RenderCamera{.camera = MakeCamera(GetWorld(entity), camera),
+                                                      .volume_mask = camera.volume_mask.bits};
+        });
+
+        // 光: 有効でアクティブなもの。Directional の向きは、ワールド行列の +Z（Unity
+        // と同じ）の逆が、面から光源への向き。
+        scene.ForEach<Scene::Light>([&](Scene::Entity entity) {
+            const Scene::Light& light = entity.Get<Scene::Light>();
+            if (!light.enabled || !IsActive(entity))
+            {
+                return;
+            }
+            const DirectX::XMFLOAT4X4 world = GetWorld(entity);
+            const Float3 forward = Normalized(world.m[2][0], world.m[2][1], world.m[2][2]);
+            out.lights.push_back({.type = ToRenderLightType(light.type),
+                                  .position = {world.m[3][0], world.m[3][1], world.m[3][2]},
+                                  .to_light = {-forward.x, -forward.y, -forward.z},
+                                  .color = {light.color.r, light.color.g, light.color.b},
+                                  .intensity = light.intensity,
+                                  .cast_shadows = light.shadow_type != Scene::ShadowType::NoShadows});
+        });
+
+        // メッシュ: MeshFilter と有効な MeshRenderer を持つアクティブなエンティティ。
+        if (extract.models != nullptr)
+        {
+            ModelLibrary& models = *extract.models;
+            scene.ForEach<Scene::MeshRenderer>([&](Scene::Entity entity) {
+                const Scene::MeshRenderer& renderer = entity.Get<Scene::MeshRenderer>();
+                if (!renderer.enabled || !entity.Has<Scene::MeshFilter>() || !IsActive(entity))
+                {
+                    return;
+                }
+                const auto mesh = models.FindMesh(entity.Get<Scene::MeshFilter>().mesh);
+                if (!mesh)
+                {
+                    return;
+                }
+                RenderPipeline::RenderMeshItem item;
+                item.world = ToMatrix(GetWorld(entity));
+                item.model = mesh->model;
+                item.mesh = mesh->mesh;
+                item.material_first = static_cast<uint32_t>(out.materials.size());
+                for (const AssetRef& reference : renderer.materials)
+                {
+                    const auto material = models.FindMaterial(reference);
+                    out.materials.push_back(material ? RenderPipeline::RenderMaterialRef{.model = material->model,
+                                                                                         .material = material->material}
+                                                     : RenderPipeline::RenderMaterialRef{});
+                }
+                item.material_count = static_cast<uint32_t>(renderer.materials.size());
+                out.meshes.push_back(item);
+            });
+        }
+
+        // Volume: Layer、有効、ワールド行列は VolumeInputBuilder が入れる。
+        static const VolumeProfileResolver NO_PROFILES = [](std::string_view) { return nullptr; };
+        const VolumeProfileResolver& resolve_profile = extract.volume_profiles ? extract.volume_profiles : NO_PROFILES;
+        this->volume_inputs.Build(scene, resolve_profile, out.volumes);
+    }
+
+    // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always（D-ECS-09）。
+    SDENGINE_SYSTEM(RenderExtractSystem, FrameTiming::Presentation, .run_mode = Scene::SystemRunMode::Always)
+}

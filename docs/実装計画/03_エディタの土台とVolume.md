@@ -43,7 +43,7 @@
 | テスト用ダミーオーバーライド | FR-VOL-03 | [13_Volume](../仕様書/描画/13_Volume.md) | [作業の計画](03_エディタの土台とVolume/FR-VOL-03.md) RunTests Debug: L0 全 PASS、C# 562 件、UI 19 件 PASS、C++ doctest は既知の FR-RHI-03 の 2 件のみ FAIL。 | 検証済み |
 | Project のフォルダツリーとアセット一覧 | FR-PRJ-01 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-01.md) RunTests Debug は既知の FR-RHI-03 のメモリ増加 CHECK 以外 PASS（xUnit 362、FlaUI 12）。実際の Assets/ を開いた画面のスクリーンショットと大量ファイルでの固まりは未確認。 | 実装済み・未検証 |
 | GUID と .meta | FR-PRJ-05 | [26_Project](../仕様書/エディタ/26_Project.md) | [作業の計画](03_エディタの土台とVolume/FR-PRJ-05.md) RunTests Debug は PASS（doctest 514、xUnit 744）。WPF の F2 とドラッグの実機操作と、ランタイムが Profile の GUID を読む配線は未確認。 | 検証済み |
-| ECS から RenderGraph への描画データ受け渡し | FR-ECS-04 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-04.md) | 未着手 |
+| ECS から RenderGraph への描画データ受け渡し | FR-ECS-04 | [20_ECS](../仕様書/基盤/20_ECS.md) | [作業の計画](03_エディタの土台とVolume/FR-ECS-04.md) RunTests Debug は PASS。test_sponza は基準画像と許容内。Release の --count-allocations は未実施（Debug の L1 で確保 0 を確認）。 | 検証済み |
 | シーン全体送信と差分同期 | FR-EDT-14 | [21_通信と同期](../仕様書/エディタ/21_通信と同期.md) | [作業の計画](03_エディタの土台とVolume/FR-EDT-14.md) | 未着手 |
 | 時間の一時停止とコマ送り | FR-TIME-01 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-01.md) RESULT: FAIL は既知の FR-RHI-03 メモリ増加 CHECK 2 件のみ（それ以外は PASS）。 | 検証済み |
 | 再生と停止 | FR-TIME-02 | [17_アニメーションと時刻](../仕様書/キャラクター/17_アニメーションと時刻.md) | [作業の計画](03_エディタの土台とVolume/FR-TIME-02.md) | 未着手 |

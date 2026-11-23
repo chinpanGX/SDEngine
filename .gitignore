@@ -179,4 +179,7 @@ compile_commands.json
 .cache/
 
 # ===== Sponza（Tools/GetSponza.ps1 が取得する。D-TST-09）=====
-Tests/Data/Sponza/
+# 本体は Git に入れない。.meta だけは入れる（エディタの AssetDatabase が作り、シーンの GUID の参照が指す。FR-ECS-04）。
+Tests/Data/Sponza/**
+!Tests/Data/Sponza/**/
+!Tests/Data/Sponza/**/*.meta

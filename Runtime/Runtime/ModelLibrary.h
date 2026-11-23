@@ -1,0 +1,126 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "Asset/AssetRegistry.h"
+#include "Asset/ModelData.h"
+#include "Core/Reflection/ValueTypes.h"
+#include "Core/Result.h"
+#include "RenderPipeline/ModelUploader.h"
+
+namespace SDEngine
+{
+    // モデルの中のメッシュ 1 つ（ModelLibrary のモデルの番号と、そのモデルの meshes の番号）。
+    struct ResolvedMesh
+    {
+        uint32_t model = 0;
+        uint32_t mesh = 0;
+    };
+
+    // モデルの中のマテリアル 1 つ（ModelLibrary のモデルの番号と、そのモデルの materials の番号）。
+    struct ResolvedMaterial
+    {
+        uint32_t model = 0;
+        uint32_t material = 0;
+    };
+
+    // `{guid, fileID}` のアセットの参照（D-CNV-09）から、読み込んだモデルの中のメッシュとマテリアルを引く。
+    // FR-EDT-14 の AssetCache ができるまでの、Runtime.exe の中の直接の読み込み（FR-ECS-04。できたら AssetCache
+    // に替える）。
+    //
+    // GUID は AssetRegistry でパスにし、そのモデルのファイル（.gltf、.glb、.fbx）を読む。fileID は、そのモデルの .meta
+    // の subAssets（type が Mesh と Material の行を、書いてある順に数える。ModelData の meshes、materials
+    // の順と同じ）で 番号にする。引けた結果も引けなかった結果も、参照ごとに覚える。引けなかった参照の警告は、最初の 1
+    // 回だけログに書く （FR-ECS-04）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶため。NFR-11）。
+    //
+    // GPU への転送は UploadPending（描画のスレッドで、フレームの BeginFrame と EndFrame のあいだに呼ぶ）が行う。
+    // GetGpuModels の番号は、引いた結果のモデルの番号と同じ。まだ転送していないモデルは、中身が空。
+    // 呼ぶのは、1 つのスレッド（メインスレッド）だけ。
+    class ModelLibrary
+    {
+      public:
+        // registry は、このクラスより長く生きていること。project_root は、registry の Scan に渡したフォルダ
+        // （registry のパスはここからの相対）。
+        ModelLibrary(const Asset::AssetRegistry& registry, std::filesystem::path project_root);
+
+        // 無参照（guid が 0）と、引けなかった参照は std::nullopt。
+        [[nodiscard]] std::optional<ResolvedMesh> FindMesh(const AssetRef& reference);
+        [[nodiscard]] std::optional<ResolvedMaterial> FindMaterial(const AssetRef& reference);
+
+        [[nodiscard]] uint32_t GetModelCount() const noexcept;
+        [[nodiscard]] const Asset::ModelData& GetModel(uint32_t model) const;
+
+        // まだ GPU に載せていないモデルを載せる。失敗したモデルは、それ以降も載せない（そのモデルを指す描画項目は
+        // 描かない）。1 つでも失敗したら、最初の失敗の HRESULT を返す（ほかのモデルは載せ続ける）。
+        [[nodiscard]] Result<void> UploadPending(RenderPipeline::ModelUploader& uploader);
+
+        // 載せたモデルを uploader に渡して捨てる。
+        void ReleaseAll(RenderPipeline::ModelUploader& uploader);
+
+        // 番号はモデルの番号。載せていないモデルは meshes が空。
+        [[nodiscard]] std::span<const RenderPipeline::GpuModel> GetGpuModels() const noexcept;
+
+        // 載せたモデルか。
+        [[nodiscard]] bool IsUploaded(uint32_t model) const;
+
+      private:
+        struct Model
+        {
+            std::string path;
+            Asset::ModelData data;
+            // .meta の subAssets の、type が Mesh と Material の行の fileID。書いてある順。
+            std::vector<int64_t> mesh_file_ids;
+            std::vector<int64_t> material_file_ids;
+            bool uploaded = false;
+            bool upload_failed = false;
+        };
+
+        enum class SubAssetType : uint8_t
+        {
+            Mesh,
+            Material,
+        };
+
+        struct Resolved
+        {
+            bool found = false;
+            SubAssetType type = SubAssetType::Mesh;
+            uint32_t model = 0;
+            uint32_t index = 0;
+            // 種類が違う使い方への警告を書いたか（最初の 1 回だけ）。
+            bool type_warned = false;
+        };
+
+        struct Key
+        {
+            Guid guid;
+            int64_t file_id = 0;
+            [[nodiscard]] bool operator==(const Key&) const = default;
+        };
+
+        struct KeyHash
+        {
+            [[nodiscard]] size_t operator()(const Key& key) const noexcept;
+        };
+
+        [[nodiscard]] Resolved& Resolve(const AssetRef& reference);
+        [[nodiscard]] Resolved ResolveUncached(const AssetRef& reference);
+        // path のモデルを読んで、モデルの番号を返す。読めなかったときは警告を書いて
+        // std::nullopt（読めなかったことも覚える）。
+        [[nodiscard]] std::optional<uint32_t> LoadModel(const std::string& path);
+
+        const Asset::AssetRegistry& registry;
+        std::filesystem::path project_root;
+        std::vector<Model> models;
+        std::vector<RenderPipeline::GpuModel> gpu_models;
+        // パスから、モデルの番号。読めなかったパスは std::nullopt。
+        std::unordered_map<std::string, std::optional<uint32_t>> model_by_path;
+        std::unordered_map<Key, Resolved, KeyHash> resolved;
+    };
+}

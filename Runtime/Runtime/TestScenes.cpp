@@ -3,9 +3,12 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <span>
 #include <vector>
 
+#include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/TextureImage.h"
 #include "Core/Log.h"
@@ -28,6 +31,13 @@
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "Runtime/ModelLibrary.h"
+#include "Runtime/RenderExtractSystem.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneLoader.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemRunner.h"
+#include "Scene/SystemSchedule.h"
 
 namespace SDEngine
 {
@@ -505,7 +515,10 @@ namespace SDEngine
             return std::filesystem::path("Tests") / "Data";
         }
 
-        // FR-RHI-06。Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く。
+        // Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く（FR-RHI-06）。
+        // シーンは Tests/Scenes/test_sponza.scene（YAML）を読んで ECS に作り、システムの実行（Transform、描画データの
+        // 取り出し）で RenderScene にして、SimpleMeshRenderer に渡す（FR-ECS-04）。メッシュとマテリアルは、シーンの
+        // GUID と fileID を GUID の表（Tests/Data/Sponza の .meta）で引く。
         // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
         // 線形の値を、そのまま R8G8B8A8_UNORM に書く（sRGB への変換はポストプロセスで作る）ので、画は暗めに出る。
         Result<TestSceneImage> RenderSponza(Rhi::Device& device, uint32_t frame_count)
@@ -514,7 +527,8 @@ namespace SDEngine
             constexpr uint32_t HEIGHT = 360;
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
 
-            const std::filesystem::path gltf_path = FindTestDataDirectory() / "Sponza" / "glTF" / "Sponza.gltf";
+            const std::filesystem::path data_directory = FindTestDataDirectory();
+            const std::filesystem::path gltf_path = data_directory / "Sponza" / "glTF" / "Sponza.gltf";
             std::error_code error;
             if (!std::filesystem::exists(gltf_path, error))
             {
@@ -522,12 +536,37 @@ namespace SDEngine
                     std::format("Sponza が無い: {}（Tools\\GetSponza.ps1 で取得する）", ToUtf8(gltf_path.wstring())));
                 return std::unexpected(TEST_SCENE_DATA_MISSING);
             }
-            auto model = Report(Asset::ImportGltf(ToUtf8(gltf_path.generic_wstring())), "Sponza を読めない");
-            if (!model)
+            const std::filesystem::path scene_path = data_directory.parent_path() / "Scenes" / "test_sponza.scene";
+            std::ifstream scene_stream(scene_path, std::ios::binary);
+            if (!scene_stream)
             {
-                return std::unexpected(model.error());
+                LogError(std::format("シーンのファイルを開けない: {}", ToUtf8(scene_path.wstring())));
+                return std::unexpected(E_FAIL);
             }
+            const std::string scene_text((std::istreambuf_iterator<char>(scene_stream)),
+                                         std::istreambuf_iterator<char>());
 
+            // GUID の表（Sponza の .meta）と、シーンの ECS。
+            Asset::AssetRegistry registry;
+            registry.Scan(data_directory, "Sponza");
+            Scene::Scene scene;
+            if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text); !loaded)
+            {
+                LogError(std::format("シーンのファイルを読めない（{} 行目）: {}", loaded.error().line,
+                                     loaded.error().message));
+                return std::unexpected(E_FAIL);
+            }
+            const auto schedule = Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems());
+            if (!schedule)
+            {
+                LogError(std::format("システムの順番を決められない: {}", schedule.error().message));
+                return std::unexpected(E_FAIL);
+            }
+            Scene::SystemRunner system_runner(*schedule);
+            RenderExtractContext& extract = GetRenderExtractContext();
+            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
+            extract.volume_profiles = nullptr;
+            extract.scene.ambient = {0.25f, 0.27f, 0.32f};
             auto heap = Report(Rhi::DescriptorHeap::Create(device), "ディスクリプタヒープを作れない");
             if (!heap)
             {
@@ -540,7 +579,20 @@ namespace SDEngine
                 return std::unexpected(frames.error());
             }
             RenderPipeline::TextureUploader textures(device, **heap, **frames);
-            RenderPipeline::ModelUploader models(device, **heap, **frames, textures);
+            RenderPipeline::ModelUploader uploader(device, **heap, **frames, textures);
+            // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
+            ModelLibrary library(registry, data_directory);
+            extract.models = &library;
+            // 呼び出し元に残さないよう、どの終わり方でも外す。
+            struct ExtractContextReset
+            {
+                RenderExtractContext& context;
+                ~ExtractContextReset()
+                {
+                    this->context.models = nullptr;
+                    this->context.scene = {};
+                }
+            } extract_reset{extract};
             auto renderer =
                 Report(RenderPipeline::SimpleMeshRenderer::Create(device, **heap, **frames, Rhi::Format::Rgba8Unorm),
                        "簡易描画を作れない");
@@ -566,41 +618,27 @@ namespace SDEngine
                 return std::unexpected(readback.error());
             }
 
-            // カメラと光は、候補の画像を作るときに決めた値（シーンの定義）。Sponza
-            // の長い軸（X）の端から、反対の端を見る。
-            RenderPipeline::Camera camera =
-                RenderPipeline::Camera::LookAt({-11.0f, 2.0f, 0.5f}, {10.0f, 2.8f, 0.0f}, {0, 1, 0});
-            camera.fov_y = 1.0471976f;
-            camera.near_plane = 0.1f;
-            camera.far_plane = 100.0f;
-            RenderPipeline::SimpleLighting lighting;
-            const Float3 direction = {0.3f, 0.9f, 0.3f};
-            const float length =
-                std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
-            lighting.to_light = {direction.x / length, direction.y / length, direction.z / length};
-            lighting.light_color = {1.0f, 0.95f, 0.85f};
-            lighting.ambient = {0.25f, 0.27f, 0.32f};
-
-            std::optional<RenderPipeline::GpuModel> gpu_model;
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
+                // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
+                system_runner.Run(scene, true);
+                if (extract.scene.meshes.empty() || !extract.scene.camera)
+                {
+                    LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
+                    return std::unexpected(E_FAIL);
+                }
                 auto recorded = (*frames)->BeginFrame();
                 if (recorded)
                 {
                     textures.Collect();
-                    models.Collect();
-                    if (!gpu_model)
+                    uploader.Collect();
+                    if (const auto uploaded = library.UploadPending(uploader); !uploaded)
                     {
-                        auto uploaded = Report(models.Upload(*model), "Sponza を GPU に載せられない");
-                        if (!uploaded)
-                        {
-                            return std::unexpected(uploaded.error());
-                        }
-                        gpu_model = std::move(*uploaded);
+                        return std::unexpected(uploaded.error());
                     }
                     Rhi::CommandList& commands = (*frames)->GetCommandList();
                     commands.ClearRenderTarget(**target, CLEAR_COLOR);
-                    (*renderer)->Render(*gpu_model, camera, lighting, **target, **depth);
+                    (*renderer)->Render(extract.scene, library.GetGpuModels(), **target, **depth);
                     commands.CopyTextureToReadback(**target, **readback);
                     recorded = (*frames)->EndFrame();
                 }
@@ -621,15 +659,11 @@ namespace SDEngine
             {
                 return std::unexpected(pixels.error());
             }
-            if (gpu_model)
-            {
-                models.Release(std::move(*gpu_model));
-            }
-            models.Collect();
+            library.ReleaseAll(uploader);
+            uploader.Collect();
             textures.Collect();
             return TestSceneImage{.width = WIDTH, .height = HEIGHT, .pixels = std::move(*pixels)};
         }
-
         struct TestScene
         {
             std::string_view name;
