@@ -201,7 +201,7 @@ Light:
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
-  m_Intensity: 1
+  m_Intensity: 30000
   m_ShadowType: 0
   m_DepthBias: 1
   m_NormalBias: 1
