@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Schema;
 
 namespace SDEngine.Editor.Tests;
@@ -109,6 +110,17 @@ internal static class SampleScenes
             ComponentData.CreateDefault(schema, "MeshFilter"),
             ComponentData.CreateDefault(schema, "MeshRenderer"),
         ]);
+        return scene;
+    }
+
+    /// <summary>
+    /// <see cref="InspectorBasic"/> の、Cube の Materials に内蔵の既定の Material を 1 つ足したもの。Tests/Scenes/inspector_basic.scene と同じ内容
+    /// （Inspector の Materials の行の UI テストの見本。FR-INS-07）。ダイジェストのテストは、Materials が空の <see cref="InspectorBasic"/> を使う。
+    /// </summary>
+    public static SceneDocument InspectorBasicWithMaterial(SchemaDocument schema)
+    {
+        var scene = InspectorBasic(schema);
+        scene.SetFields(CubeId, "MeshRenderer", [("materials", new JsonArray(BuiltinAssets.DefaultMaterial.ToJson()))]);
         return scene;
     }
 

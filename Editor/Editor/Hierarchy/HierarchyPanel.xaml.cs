@@ -209,7 +209,10 @@ public partial class HierarchyPanel : UserControl
         _dragSources = row.IsSelected ? [.. hierarchy.SelectedIds] : [row.Id];
         try
         {
-            DragDrop.DoDragDrop(RowList, new DataObject(DragFormat, "entities"), DragDropEffects.Move);
+            // エンティティ参照の欄（Inspector。FR-INS-07）へ落とせるように、GUID の並びも載せる。
+            var data = new DataObject(DragFormat, "entities");
+            data.SetData(Inspector.AssetDragDrop.EntityFormat, Inspector.AssetDragDrop.WriteEntities(_dragSources));
+            DragDrop.DoDragDrop(RowList, data, DragDropEffects.Move);
         }
         finally
         {

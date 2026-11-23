@@ -116,7 +116,11 @@ public partial class MainWindow : Window
         var repositoryRoot = FindRepositoryRoot();
         var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
         var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
-        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles);
+        // アセット参照の欄（FR-INS-07）は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（リポジトリが見つからない）は、名前を引かない。
+        var assetCatalog = repositoryRoot is not null && database is not null
+            ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
+            : null;
+        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog);
         // ランタイムとの同期（FR-EDT-14）: 編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
         // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。

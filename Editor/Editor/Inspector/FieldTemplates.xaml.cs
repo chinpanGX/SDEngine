@@ -122,4 +122,30 @@ public partial class FieldTemplates : ResourceDictionary
                 break;
         }
     }
+
+    // エンティティ参照の欄（FR-INS-07）。受けるかどうかと割り当ては ViewModel が行う。ここは Hierarchy のドラッグの中身を読んで渡すだけ。
+    private void OnEntityDragOver(object sender, DragEventArgs e)
+    {
+        var accepts = ((FrameworkElement)sender).DataContext is EntityReferenceFieldViewModel viewModel
+            && AssetDragDrop.ReadEntities(e.Data) is [var id] && viewModel.CanAccept(id);
+        e.Effects = accepts ? DragDropEffects.Link : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnEntityDrop(object sender, DragEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is EntityReferenceFieldViewModel viewModel)
+        {
+            viewModel.Drop(AssetDragDrop.ReadEntities(e.Data));
+        }
+        e.Handled = true;
+    }
+
+    private void OnEntityPickClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is EntityReferenceFieldViewModel viewModel)
+        {
+            AssetPickerWindow.Open(viewModel.CreatePicker());
+        }
+    }
 }

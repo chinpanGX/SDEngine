@@ -285,6 +285,10 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CustomEditor?.Dispose();
+        foreach (var row in _rowsByName.Values.OfType<IDisposable>())
+        {
+            row.Dispose();
+        }
         if (_context is not null)
         {
             _context.Scene.Changed -= OnSceneChanged;
@@ -293,6 +297,12 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     /// <summary>enum の値の一覧を引くための、型情報の全体。型情報のコンポーネント 1 つだけで作ったときは null。</summary>
     internal SchemaDocument? Document { get; }
+
+    /// <summary>アセット参照の欄が名前と選択リストを引く窓口。履歴につないでいない、またはプロジェクトが無いときは null。</summary>
+    internal AssetReferenceCatalog? Assets => _context?.Assets;
+
+    /// <summary>エンティティ参照の欄が、参照先の名前と選択リストを引くシーン。履歴につないでいないときは null。</summary>
+    internal SceneDocument? Scene => _context?.Scene;
 
     /// <summary>
     /// 行からの確定。履歴につないであれば、<see cref="SetFieldsCommand"/> 1 つ（Undo 1 回）として実行し、つないでなければ値だけを書き換える。
@@ -355,9 +365,14 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         foreach (var field in fields)
         {
             var schema = field.Schema;
-            // enabled はヘッダのチェック。hideInInspector は行を作らない。参照と並びの行は FR-INS-07 で作る（D-PH-15）。
-            if ((HasEnabledToggle && field.Name == EnabledFieldName) || schema.Meta.HideInInspector
-                || schema.Reference is not null || schema.FieldType is "ref" or "list")
+            // enabled はヘッダのチェック。hideInInspector は行を作らない。
+            if ((HasEnabledToggle && field.Name == EnabledFieldName) || schema.Meta.HideInInspector)
+            {
+                continue;
+            }
+            // 参照と並びの行は FR-INS-07。要素がアセット参照でない並びは、使う型が出るまで行を作らない。
+            var row = CreateReferenceRow(field);
+            if (row is null && (schema.Reference is not null || schema.FieldType is "ref" or "list"))
             {
                 continue;
             }
@@ -365,11 +380,31 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
             {
                 rows.Add(new HeaderRowViewModel(field));
             }
-            var row = FieldRowFactory.Create(field);
+            row ??= FieldRowFactory.Create(field);
             rows.Add(row);
             _rowsByName[field.Name] = row;
         }
         return rows;
+    }
+
+    // ftype が ref の欄（アセット、エンティティ）と、要素がアセット参照の並び。ほかは null。
+    private static FieldRowViewModel? CreateReferenceRow(FieldViewModel field)
+    {
+        var schema = field.Schema;
+        if (schema.FieldType == "ref")
+        {
+            return schema.Reference?.Kind switch
+            {
+                ReferenceKind.Asset => new AssetReferenceFieldViewModel(field),
+                ReferenceKind.Entity => new EntityReferenceFieldViewModel(field),
+                _ => null,
+            };
+        }
+        if (schema.FieldType == "list" && schema.Element is { FieldType: "ref", Reference.Kind: ReferenceKind.Asset })
+        {
+            return new AssetReferenceListFieldViewModel(field);
+        }
+        return null;
     }
 
     internal void Refresh()

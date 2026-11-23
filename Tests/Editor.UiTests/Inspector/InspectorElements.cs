@@ -95,6 +95,12 @@ public sealed class InspectorElements
         return Find(automationId).AsTextBox();
     }
 
+    /// <summary>UI 自動化の ID の要素の名前（ラベルの文字、欄に出ている名前）。</summary>
+    public string Text(string automationId)
+    {
+        return Find(automationId).Name;
+    }
+
     /// <summary>UI 自動化の ID のボタンを押す。</summary>
     public void Invoke(string automationId)
     {

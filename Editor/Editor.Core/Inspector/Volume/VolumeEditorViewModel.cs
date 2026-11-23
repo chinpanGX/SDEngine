@@ -1,9 +1,12 @@
+using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector.Fields;
 using SDEngine.Editor.Core.Inspector.Rows;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Registration;
+using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
@@ -52,7 +55,8 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
 
         Overrides = new VolumeOverridesRowViewModel(_context.Undo, schema, _context.Browser);
         Profile = new VolumeProfileRowViewModel(
-            new RelayCommand(NewProfile), new RelayCommand(CloneProfile, () => Profile?.HasProfile == true));
+            new RelayCommand(NewProfile), new RelayCommand(CloneProfile, () => Profile?.HasProfile == true),
+            AssignProfile, _context.Assets);
         Rows = BuildRows();
         Reload();
         _context.Scene.Changed += OnSceneChanged;
@@ -113,6 +117,17 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
     {
         var path = ProfileFileNamer.NewPath(_context.Scene.FilePath, EntityName(), _store.Exists);
         _context.Undo.Execute(VolumeInspectorCommands.AssignNewProfile(_context, _store, path, source: null));
+    }
+
+    // 既にある Profile を割り当てる（ドロップ、選択リスト）。profile は GUID の文字列（D-VOL-11）、None は空の文字。同じ値なら Undo に積まない。
+    private void AssignProfile(AssetDragData? data)
+    {
+        var value = data is null ? string.Empty : data.Guid.ToString();
+        if (JsonValues.GetString(_data.Get(ProfileField)) == value)
+        {
+            return;
+        }
+        _context.Undo.Execute(SetFieldsCommand.Create(_context.Scene, _context.Entity, TypeName, (ProfileField, JsonValue.Create(value))));
     }
 
     private void CloneProfile()

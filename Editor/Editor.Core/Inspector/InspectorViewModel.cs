@@ -23,6 +23,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly SchemaDocument _schema;
     private readonly IExternalBrowser? _browser;
     private readonly VolumeProfileStore? _profiles;
+    private readonly AssetReferenceCatalog? _assets;
     private EntityId? _targetId;
     private bool _isMultiSelection;
     private string? _multiSelectionMessage;
@@ -32,12 +33,14 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
     /// <param name="profiles">開いている Volume Profile の置き場（FR-INS-06）。null のときは、Volume は型情報からの自動表示になる。</param>
+    /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口（FR-INS-07）。null のときは、名前を引けず、選択リストは None だけになる。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
-        VolumeProfileStore? profiles = null)
+        VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null)
     {
         _browser = browser;
         _profiles = profiles;
+        _assets = assets;
         _scene = scene;
         _selection = selection;
         _undo = undo;
@@ -180,7 +183,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
-        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles);
+        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets);
         return
         [
             .. entity.Components

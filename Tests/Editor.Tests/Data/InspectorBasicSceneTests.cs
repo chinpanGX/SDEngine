@@ -13,7 +13,7 @@ public class InspectorBasicSceneTests
     {
         var schema = SampleScenes.LoadSchema();
 
-        Assert.Equal(RepoFile.Read(Path), SceneYaml.Write(SampleScenes.InspectorBasic(schema), schema));
+        Assert.Equal(RepoFile.Read(Path), SceneYaml.Write(SampleScenes.InspectorBasicWithMaterial(schema), schema));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class InspectorBasicSceneTests
         Assert.Equal(["EntityInfo", "Transform", "Camera"], entities[1].Components.Select(component => component.TypeName));
         Assert.Equal(["EntityInfo", "Transform", "MeshFilter", "MeshRenderer"], entities[2].Components.Select(component => component.TypeName));
         Assert.Null(entities[2].FindComponent("MeshFilter")!.Get("mesh"));
-        Assert.Empty(entities[2].FindComponent("MeshRenderer")!.Get("materials")!.AsArray());
+        Assert.Equal(["5d3e0000000000000000000000000001:10303"], entities[2].FindComponent("MeshRenderer")!.Get("materials")!.AsArray().Select(material => $"{material!["guid"]}:{material["fileID"]}"));
         Assert.All(entities.SelectMany(entity => entity.Components), component => Assert.Empty(component.Validate(schema)));
     }
 }

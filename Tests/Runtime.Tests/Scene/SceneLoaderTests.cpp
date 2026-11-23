@@ -303,7 +303,7 @@ TEST_CASE("the editor's inspector_basic scene is loaded and written back byte fo
     CHECK(camera->Get<SDEngine::Scene::Camera>().field_of_view == 60.0f);
     CHECK(camera->Get<SDEngine::Scene::Camera>().volume_mask.bits == 0xFFFFFFFFu);
     CHECK(cube->Get<SDEngine::Scene::MeshFilter>().mesh == SDEngine::AssetRef{});
-    CHECK(cube->Get<SDEngine::Scene::MeshRenderer>().materials.empty());
+    CHECK(cube->Get<SDEngine::Scene::MeshRenderer>().materials.size() == 1);
 
     const auto written = WriteSceneYaml(scene);
     REQUIRE(written.has_value());
@@ -314,7 +314,7 @@ TEST_CASE("the editor's inspector_basic scene is loaded and written back byte fo
 TEST_CASE("a MeshRenderer with materials is written in the block sequence form the editor writes")
 {
     std::string text = ReadScene("inspector_basic.scene");
-    Replace(text, "  m_Materials: []\n",
+    Replace(text, "  m_Materials:\n  - {fileID: 10303, guid: 5d3e0000000000000000000000000001, type: 2}\n",
             "  m_Materials:\n  - {fileID: 2100000, guid: 22222222222222222222222222222222, type: 2}\n"
             "  - {fileID: 2100000, guid: 33333333333333333333333333333333, type: 2}\n");
 

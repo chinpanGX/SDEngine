@@ -28,12 +28,23 @@
                            Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
                            AutomationProperties.Name="{Binding Label}"
                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
-                <Border Grid.Column="1" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,6,0"
-                        ToolTip="{Binding ToolTip}">
-                    <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               AutomationProperties.Name="{Binding DisplayText}"
-                               AutomationProperties.AutomationId="{Binding AutomationId}" />
-                </Border>
+                <!-- 既にある Profile は、Project の一覧からのドロップと、「...」の選択リストで割り当てる（FR-INS-07） -->
+                <Grid Grid.Column="1" Margin="0,0,6,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0"
+                            Background="{DynamicResource PanelBackgroundBrush}" ToolTip="{Binding ToolTip}" AllowDrop="True"
+                            DragOver="OnProfileDragOver" Drop="OnProfileDrop">
+                        <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.Name="{Binding DisplayText}"
+                                   AutomationProperties.AutomationId="{Binding AutomationId}" />
+                    </Border>
+                    <Button Grid.Column="1" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnProfilePickClick"
+                            ToolTip="Select" AutomationProperties.Name="Select"
+                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
+                </Grid>
                 <Button Grid.Column="2" Content="New" Style="{DynamicResource ThemedButton}" Padding="8,2" Margin="0,0,4,0"
                         Command="{Binding NewCommand}" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.New}" />
                 <Button Grid.Column="3" Content="Clone" Style="{DynamicResource ThemedButton}" Padding="8,2"

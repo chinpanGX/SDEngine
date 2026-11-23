@@ -52,4 +52,30 @@ public partial class VolumeEditorView : ResourceDictionary
         }
         popup.Child = null;
     }
+
+    // Profile の欄（FR-INS-07）。受けるかどうかと割り当ては ViewModel が行う。ここは WPF のドラッグの中身を読んで渡すだけ。
+    private void OnProfileDragOver(object sender, DragEventArgs e)
+    {
+        var accepts = ((FrameworkElement)sender).DataContext is VolumeProfileRowViewModel row
+            && row.CanAccept(AssetDragDrop.ReadAsset(e.Data));
+        e.Effects = accepts ? DragDropEffects.Link : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnProfileDrop(object sender, DragEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is VolumeProfileRowViewModel row)
+        {
+            row.Drop(AssetDragDrop.ReadAsset(e.Data));
+        }
+        e.Handled = true;
+    }
+
+    private void OnProfilePickClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is VolumeProfileRowViewModel row)
+        {
+            AssetPickerWindow.Open(row.CreatePicker());
+        }
+    }
 }

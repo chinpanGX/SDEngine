@@ -93,4 +93,5 @@ MeshRenderer:
   serializedVersion: 1
   m_GameObject: {fileID: -6799976246779207421}
   m_Enabled: 1
-  m_Materials: []
+  m_Materials:
+  - {fileID: 10303, guid: 5d3e0000000000000000000000000001, type: 2}

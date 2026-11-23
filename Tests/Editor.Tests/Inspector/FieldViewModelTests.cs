@@ -183,21 +183,42 @@ public class FieldViewModelTests
         Assert.Throws<ArgumentOutOfRangeException>(() => vm.CommitComponent(2, 1.0f));
     }
 
+    // FR-INS-07 受け入れ条件 2（型情報からの自動表示。FR-INS-03 から移した）: アセット参照の型（ftype が ref）の型ごとの ViewModel
     [Fact]
-    public void Reference_and_list_fields_get_no_row_but_other_types_fall_back_to_a_generic_row()
+    public void An_asset_reference_field_creates_the_asset_reference_view_model_with_its_asset_type()
+    {
+        var vm = FieldFixture.Create("""{"name":"mesh","ftype":"ref","ref":{"kind":"asset","assetType":"Mesh"},"default":null,"meta":{}}""");
+
+        var asset = Assert.IsType<AssetReferenceFieldViewModel>(vm);
+        Assert.Equal("Mesh", asset.AssetType);
+        Assert.Equal("Mesh", asset.Label);
+        Assert.True(asset.IsNone);
+        Assert.Null(asset.Field.Value);
+    }
+
+    [Fact]
+    public void An_entity_reference_field_and_an_asset_reference_list_get_their_own_view_models()
+    {
+        var entity = FieldFixture.Create("""{"name":"target","ftype":"ref","ref":{"kind":"entity","requiredComponents":["Transform"]},"default":null,"meta":{}}""");
+        var list = FieldFixture.Create("""{"name":"materials","ftype":"list","default":[],"meta":{},"element":{"name":"","ftype":"ref","default":null,"meta":{},"ref":{"kind":"asset","assetType":"Material"}}}""");
+
+        Assert.Equal(["Transform"], Assert.IsType<EntityReferenceFieldViewModel>(entity).RequiredComponents);
+        Assert.IsType<AssetReferenceListFieldViewModel>(list);
+    }
+
+    [Fact]
+    public void Unsupported_reference_and_list_fields_get_no_row_but_other_types_fall_back_to_a_generic_row()
     {
         var component = InspectorViewModelBuilder.Build(SchemaFixtures.Component("""
-            [{"name":"mesh","ftype":"ref","ref":{"kind":"asset","assetType":"Mesh"},"default":null,"meta":{}},
-             {"name":"target","ftype":"ref","ref":{"kind":"entity"},"default":null,"meta":{}},
+            [{"name":"values","ftype":"list","default":[],"meta":{},"element":{"name":"","ftype":"float","default":0,"meta":{}}},
              {"name":"materials","ftype":"list","element":"ref","default":[],"meta":{}},
              {"name":"rotation","ftype":"quat","default":[0,0,0,1],"meta":{}}]
             """), SchemaFixtures.EmptyData);
 
         Assert.Equal(["Rotation"], component.Rows.Select(row => row.Label));
         Assert.IsType<FieldRowViewModel>(component.Rows[0]);
-        Assert.Throws<KeyNotFoundException>(() => component.Field<FieldRowViewModel>("mesh"));
+        Assert.Throws<KeyNotFoundException>(() => component.Field<FieldRowViewModel>("values"));
     }
-
     [Fact]
     public void Commit_goes_through_one_set_fields_command_and_skips_an_unchanged_value()
     {

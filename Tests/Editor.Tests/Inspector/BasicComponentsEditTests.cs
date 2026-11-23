@@ -243,15 +243,17 @@ public class BasicComponentsEditTests
     }
 
     [Fact]
-    public void Mesh_filter_and_mesh_renderer_have_a_header_but_no_rows_until_asset_fields_exist()
+    public void Mesh_filter_and_mesh_renderer_have_a_header_and_the_asset_reference_rows()
     {
         var (_, _, _, filter) = InspectorFixture.ComponentOfNew("MeshFilter");
         var (_, _, _, renderer) = InspectorFixture.ComponentOfNew("MeshRenderer");
 
         Assert.Equal("Mesh Filter", filter.DisplayName);
         Assert.Equal("Mesh Renderer", renderer.DisplayName);
-        Assert.Empty(filter.Rows);
-        Assert.Empty(renderer.Rows);
+        // アセット参照の欄と並び（FR-INS-07。D-EDT-27）。Mesh Filter の Mesh は欄 1 つ、Mesh Renderer の Materials は並び
+        Assert.Equal("Mesh", Assert.IsType<SDEngine.Editor.Core.Inspector.Fields.AssetReferenceFieldViewModel>(Assert.Single(filter.Rows)).Label);
+        var materials = Assert.IsType<SDEngine.Editor.Core.Inspector.Fields.AssetReferenceListFieldViewModel>(Assert.Single(renderer.Rows));
+        Assert.Equal("Materials", materials.Label);
         Assert.True(renderer.HasEnabledToggle);
     }
 }

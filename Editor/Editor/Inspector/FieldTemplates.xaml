@@ -208,4 +208,37 @@
             </Grid>
         </local:InspectorRow>
     </DataTemplate>
+
+    <!-- アセット参照の欄と並び（FR-INS-07）。欄の中身は AssetReferenceField、並びは AssetReferenceListField（要素の欄も、この欄の DataTemplate） -->
+    <DataTemplate DataType="{x:Type fields:AssetReferenceFieldViewModel}">
+        <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
+            <local:AssetReferenceField />
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type fields:AssetReferenceListFieldViewModel}">
+        <local:AssetReferenceListField />
+    </DataTemplate>
+
+    <!-- エンティティ参照の欄（FR-INS-07）。名前（または None）と選択リストのボタン。Hierarchy の行のドロップでも割り当てる -->
+    <DataTemplate DataType="{x:Type fields:EntityReferenceFieldViewModel}">
+        <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0"
+                        Background="{DynamicResource PanelBackgroundBrush}" AllowDrop="True"
+                        DragOver="OnEntityDragOver" Drop="OnEntityDrop">
+                    <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextColorBrush}" AutomationProperties.Name="{Binding DisplayText}"
+                               AutomationProperties.AutomationId="{Binding AutomationId}" />
+                </Border>
+                <Button Grid.Column="1" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnEntityPickClick"
+                        ToolTip="Select" AutomationProperties.Name="Select"
+                        AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
+            </Grid>
+        </local:InspectorRow>
+    </DataTemplate>
 </ResourceDictionary>

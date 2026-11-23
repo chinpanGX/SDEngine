@@ -1,24 +1,64 @@
 using System.Windows.Input;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Inspector.Rows;
+using SDEngine.Editor.Core.Project;
 
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
 /// Volume の Inspector の Profile の行（S-02。「Profile ｜ 名前 ｜ [New] [Clone]」）。Volume の <c>profile</c> のパスと、そのファイルを読んだ
-/// Profile の名前（未保存のときは名前のあとに *）を出す。既にある Profile を欄に割り当てること（ドラッグ＆ドロップと選択リスト）は、
-/// アセット参照フィールドの割り当て（FR-INS-07）で足す。
+/// Profile の名前（未保存のときは名前のあとに *）を出す。既にある Profile は、ドロップ（<see cref="Drop"/>）と選択リスト
+/// （<see cref="CreatePicker"/>）で欄に割り当てる（FR-INS-07。<c>profile</c> は GUID の文字列で保存する。D-VOL-11）。
 /// </summary>
 public sealed class VolumeProfileRowViewModel : InspectorRowViewModel, IDisposable
 {
+    private readonly Action<AssetDragData?>? _assign;
+    private readonly AssetReferenceCatalog? _catalog;
     private string _path = string.Empty;
     private VolumeProfileDocument? _profile;
     private string? _error;
 
-    internal VolumeProfileRowViewModel(ICommand newCommand, ICommand cloneCommand)
+    /// <param name="assign">Profile の割り当て（Undo 1 回）。無いとき、割り当ては受け付けない。</param>
+    /// <param name="catalog">選択リストが Profile を探す窓口。無いとき、選択リストは None だけになる。</param>
+    internal VolumeProfileRowViewModel(
+        ICommand newCommand, ICommand cloneCommand, Action<AssetDragData?>? assign = null, AssetReferenceCatalog? catalog = null)
     {
         NewCommand = newCommand;
         CloneCommand = cloneCommand;
+        _assign = assign;
+        _catalog = catalog;
+    }
+
+    /// <summary>欄が受ける種類（Volume Profile）。</summary>
+    public string AssetType => AssetTypeResolver.VolumeProfile;
+
+    /// <summary>ドロップで受けられるか（Volume Profile で、サブアセットでないアセット）。</summary>
+    public bool CanAccept(AssetDragData? data)
+    {
+        return _assign is not null && data is { IsSubAsset: false } && data.Accepts(AssetType);
+    }
+
+    /// <summary>ドロップ。受けられれば割り当てて true、受けられなければ何もせず false。</summary>
+    public bool Drop(AssetDragData? data)
+    {
+        if (!CanAccept(data))
+        {
+            return false;
+        }
+        _assign!(data);
+        return true;
+    }
+
+    /// <summary>割り当てる（None は null）。Undo 1 回。</summary>
+    public void Assign(AssetDragData? data)
+    {
+        _assign?.Invoke(data);
+    }
+
+    /// <summary>選択リスト。割り当ては <see cref="Assign"/>。</summary>
+    public AssetPickerViewModel CreatePicker()
+    {
+        return AssetPickerViewModel.ForAssets(AssetType, _catalog, Assign);
     }
 
     public override string Label => "Profile";
