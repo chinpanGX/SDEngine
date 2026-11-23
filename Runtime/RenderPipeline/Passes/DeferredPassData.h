@@ -61,7 +61,6 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> prepass[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gbuffer[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lighting;
-        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> tonemap;
         // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
         // 影を描く（深度だけ。FR-RND-04）。

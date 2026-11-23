@@ -90,11 +90,14 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

@@ -36,6 +36,10 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Scene/Scene.h"
@@ -576,6 +580,9 @@ namespace SDEngine
             // false なら、Local Volume のギズモ（FR-SV-07）を描かない（test_overlay の画像は、Volume
             // のギズモを含めない）。
             bool draw_volume_gizmos = true;
+            // 空でなければ、Tests/Data/VolumeProfile/ のこの .volumeprofile を Default Profile にして、ポストプロセスの
+            // VolumeStack を作る（test_pp_*。FR-PP-01）。空なら Deferred 描画の内部の既定（PBR Neutral）を使う。
+            std::string_view volume_profile;
         };
 
         // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す（FR-DBG-03）。出力先は ImportTexture で
@@ -647,6 +654,23 @@ namespace SDEngine
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.volume_profiles = nullptr;
             extract.scene.ambient = options.ambient;
+            std::optional<RenderPipeline::VolumeProfile> volume_profile;
+            RenderPipeline::VolumeStack volume_stack;
+            RenderPipeline::VolumeManager volume_manager;
+            if (!options.volume_profile.empty())
+            {
+                const std::filesystem::path profile_path =
+                    data_directory / "VolumeProfile" / std::filesystem::path(options.volume_profile);
+                auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &registry);
+                if (!loaded)
+                {
+                    LogError(std::format("Volume Profile を読めない（{} 行目）: {}", loaded.error().line,
+                                         loaded.error().message));
+                    return std::unexpected(E_FAIL);
+                }
+                volume_profile.emplace(std::move(*loaded));
+                volume_manager.SetDefaultProfile(&*volume_profile);
+            }
             // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
             const bool overlay_enabled = request.editor_overlay || options.always_editor_overlay;
             extract.selection.clear();
@@ -775,6 +799,7 @@ namespace SDEngine
             Rhi::Texture* depth_pointer = depth->get();
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
+            const RenderPipeline::VolumeStack* volume_pointer = volume_profile ? &volume_stack : nullptr;
 
             RenderGraph::RenderGraph graph;
             graph.SetBarrierMode(barrier_mode);
@@ -839,8 +864,12 @@ namespace SDEngine
                         RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
+                    if (volume_profile)
+                    {
+                        volume_manager.Update(volume_stack, {}, Vector3{}, LayerMask{});
+                    }
                     deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
-                                             *material_pointer, output);
+                                             *material_pointer, output, volume_pointer);
                     if (overlay)
                     {
                         // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
@@ -1055,13 +1084,46 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // ポストプロセスの画像テスト（FR-PP-01。40_検証 §3.8 の
+        // test_pp_<effect>）。全効果で同じ中身のシーン（既知の基底色の 床、箱、球と Directional Light）で、Default
+        // Profile だけを替える。
+        Result<TestSceneImage> RenderPostProcessScene(Rhi::Device& device, const TestSceneRequest& request,
+                                                      std::string_view scene_file, std::string_view profile)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = scene_file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .volume_profile = profile});
+        }
+
+        Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_tonemapping.scene",
+                                          "test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorAdjustments(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_adjustments.scene",
+                                          "test_pp_color_adjustments.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpWhiteBalance(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_white_balance.scene",
+                                          "test_pp_white_balance.volumeprofile");
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 12> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 15> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
@@ -1072,7 +1134,10 @@ namespace SDEngine
                                                             {"test_placement", &RenderPlacementScene},
                                                             {"test_render_graph", &RenderRenderGraph},
                                                             {"test_clustered_lights", &RenderClusteredLights},
-                                                            {"test_shadows", &RenderShadows}}};
+                                                            {"test_shadows", &RenderShadows},
+                                                            {"test_pp_tonemapping", &RenderPpTonemapping},
+                                                            {"test_pp_color_adjustments", &RenderPpColorAdjustments},
+                                                            {"test_pp_white_balance", &RenderPpWhiteBalance}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

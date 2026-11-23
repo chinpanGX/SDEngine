@@ -113,6 +113,9 @@
     <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColorGradingLutReference.cpp" />
+    <ClCompile Include="RenderPipeline\ColorGradingLutTests.cpp" />
+    <ClCompile Include="RenderPipeline\TonemappingModeTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
@@ -268,6 +271,7 @@
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
+    <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
@@ -286,11 +290,14 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

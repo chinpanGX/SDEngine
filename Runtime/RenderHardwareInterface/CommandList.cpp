@@ -406,6 +406,11 @@ namespace SDEngine::RenderHardwareInterface
                          D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     }
 
+    void CommandList::TransitionToUnorderedAccess(Texture& texture)
+    {
+        this->Transition(texture, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    }
+
     void CommandList::ClearRenderTarget(Texture& texture, const std::array<float, 4>& color)
     {
         this->Transition(texture, D3D12_RESOURCE_STATE_RENDER_TARGET);
@@ -604,8 +609,20 @@ namespace SDEngine::RenderHardwareInterface
 
     void CommandList::CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback)
     {
-        Check(texture.GetWidth() == readback.GetWidth() && texture.GetHeight() == readback.GetHeight(),
-              "読み戻しのバッファとテクスチャの大きさが違う");
+        // 3D テクスチャは、CreateForBuffer で作った全体の大きさのバッファへ、行を 256 バイトに揃えて写す。
+        const uint32_t depth = texture.GetDepth();
+        uint32_t row_pitch = readback.GetRowPitch();
+        if (depth > 1)
+        {
+            row_pitch = (texture.GetWidth() * GetBytesPerPixel(texture.GetFormat()) + 255u) & ~255u;
+            Check(readback.GetBufferSize() >= static_cast<uint64_t>(row_pitch) * texture.GetHeight() * depth,
+                  "3D の読み戻しのバッファが小さい");
+        }
+        else
+        {
+            Check(texture.GetWidth() == readback.GetWidth() && texture.GetHeight() == readback.GetHeight(),
+                  "読み戻しのバッファとテクスチャの大きさが違う");
+        }
         this->Transition(texture, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
         D3D12_TEXTURE_COPY_LOCATION destination = {};
@@ -615,8 +632,8 @@ namespace SDEngine::RenderHardwareInterface
         destination.PlacedFootprint.Footprint.Format = Detail::ToDxgiFormat(texture.GetFormat());
         destination.PlacedFootprint.Footprint.Width = texture.GetWidth();
         destination.PlacedFootprint.Footprint.Height = texture.GetHeight();
-        destination.PlacedFootprint.Footprint.Depth = 1;
-        destination.PlacedFootprint.Footprint.RowPitch = readback.GetRowPitch();
+        destination.PlacedFootprint.Footprint.Depth = depth;
+        destination.PlacedFootprint.Footprint.RowPitch = row_pitch;
 
         D3D12_TEXTURE_COPY_LOCATION source = {};
         source.pResource = texture.GetResource();

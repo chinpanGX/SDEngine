@@ -28,7 +28,9 @@
 #include "RenderPipeline/Passes/GBufferPass.h"
 #include "RenderPipeline/Passes/DebugViewPass.h"
 #include "RenderPipeline/Passes/ShadowMapPass.h"
-#include "RenderPipeline/Passes/TonemapPass.h"
+#include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
+#include "RenderPipeline/PostProcess/PostProcessPass.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
@@ -131,15 +133,14 @@ namespace SDEngine::RenderPipeline
         const auto prepass = CompilePair(compiler, *directory, "DepthPrepass.hlsl");
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
-        const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
         const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
         const auto shadow_caster = CompilePair(compiler, *directory, "ShadowCaster.hlsl");
         const auto debug_view = CompilePair(compiler, *directory, "DebugView.hlsl");
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
-        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !shadow_caster || !debug_view ||
-            !debug_present || !background_fill || !wireframe)
+        if (!prepass || !gbuffer || !lighting || !transparent || !shadow_caster || !debug_view || !debug_present ||
+            !background_fill || !wireframe)
         {
             return std::unexpected(E_FAIL);
         }
@@ -251,14 +252,21 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(lighting_pso.error());
         }
         data.lighting = std::move(*lighting_pso);
-        auto tonemap_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, tonemap->vertex,
-                                                                     tonemap->pixel, output_format, fullscreen_options),
-                                  "Tonemap の PSO を作れない");
-        if (!tonemap_pso)
+
+        auto post_state =
+            Report(PostProcessViewState::Create(device, heap, *data.root, compiler, *directory, output_format),
+                   "PostProcess の準備ができない");
+        if (!post_state)
         {
-            return std::unexpected(tonemap_pso.error());
+            return std::unexpected(post_state.error());
         }
-        data.tonemap = std::move(*tonemap_pso);
+        renderer->post_state = std::move(*post_state);
+        renderer->post_state->encode_srgb = data.encode_srgb;
+        // Volume が渡されないときの既定: 従来の見た目を保つ PBR Neutral。
+        renderer->default_volume = std::make_unique<VolumeStack>();
+        static_cast<Tonemapping&>(
+            renderer->default_volume->GetComponent(VolumeComponentRegistry::Get().FindRequired(typeid(Tonemapping))))
+            .mode.value = TonemappingMode::PbrNeutral;
 
         auto culler = Report(ClusteredLightCuller::Create(device, heap, *data.root, frames.GetFrameCount()),
                              "Clustered Light Culling の準備ができない");
@@ -591,7 +599,7 @@ namespace SDEngine::RenderPipeline
 
     void DeferredRenderer::Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
                                   std::span<const GpuModel> models, MaterialCache& materials,
-                                  RenderGraph::TextureHandle output)
+                                  RenderGraph::TextureHandle output, const VolumeStack* volume_stack)
     {
         Check(view.depth != nullptr, "RenderView の深度が空");
         Check(view.depth->GetWidth() == view.width && view.depth->GetHeight() == view.height,
@@ -660,7 +668,8 @@ namespace SDEngine::RenderPipeline
             {
                 AddTransparentPass(graph, depth, d);
             }
-            AddTonemapPass(graph, output, d);
+            AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *post_state, d.width,
+                                 d.height, d.exposure, d.scene_color, output);
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
         {

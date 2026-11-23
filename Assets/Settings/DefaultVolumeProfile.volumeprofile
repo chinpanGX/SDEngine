@@ -4,4 +4,13 @@
 MonoBehaviour:
   serializedVersion: 1
   m_TypeName: "VolumeProfile"
-  components: []
+  components:
+  - {fileID: 1000001}
+--- !u!114 &1000001
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "Tonemapping"
+  m_Active: 1
+  m_Mode:
+    m_OverrideState: 1
+    m_Value: 4

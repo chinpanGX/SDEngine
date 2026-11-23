@@ -71,6 +71,12 @@
     "description": "PBR Neutral のシェーダの出力と、Khronos のサンプルの式を CPU に写した参照との最大誤差（8 ビットに丸める前の float の差を 1/255 の単位で測る）",
     "source": "D-TST-04、D-PP-08、40_検証 §3.7、FR-RND-02"
   },
+  "color_grading_lut": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "GPU で焼いた Color Grading LUT（32 立方、LogC 空間）と、CPU 参照との最大誤差（8 ビットに丸める前の float の差を 1/255 の単位で測る）",
+    "source": "D-PP-02、FR-PP-01"
+  },
   "exposure_ev100_gpu_cpu": {
     "value": 1e-5,
     "unit": "ratio",

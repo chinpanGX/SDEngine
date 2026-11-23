@@ -23,6 +23,12 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class VolumeStack;
+    struct PostProcessViewState;
+}
+
+namespace SDEngine::RenderPipeline
+{
     // Deferred 描画（URP の UniversalRenderer 相当。FR-RND-01）。RenderScene を、パス表（D-RND-01）の順に、今あるパス
     // （1 Depth Prepass、2 GBuffer、8 Deferred Lighting、仮の出力）の Render Graph のパスにして登録する。まだ無いパスは
     // 登録しない。パスは RenderScene だけを読み、ECS を見ない。
@@ -58,7 +64,8 @@ namespace SDEngine::RenderPipeline
         // で引き、無けれ ばモデルのマテリアル（glTF のベースカラー）。引けないものと、半透明（Surface Type が
         // Transparent）は描かない。 カメラが無いときは、深度のクリアだけをする。
         void Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
-                    std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output);
+                    std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output,
+                    const VolumeStack* volume_stack = nullptr);
 
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
@@ -87,6 +94,8 @@ namespace SDEngine::RenderPipeline
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;
         DeferredPassData data;
+        std::unique_ptr<PostProcessViewState> post_state;
+        std::unique_ptr<VolumeStack> default_volume;
         // 捨てた数の読み戻しの枠を回す（FR-RND-03）。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;

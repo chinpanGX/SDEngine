@@ -1,5 +1,5 @@
 {
-  "schemaHash": "3027352e372034e0",
+  "schemaHash": "21ac079240648103",
   "builtinAssets": {
     "assets": [
       {
@@ -865,6 +865,31 @@
       ]
     },
     {
+      "name": "TonemappingMode",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Neutral",
+          "value": 1
+        },
+        {
+          "name": "ACES",
+          "value": 2
+        },
+        {
+          "name": "AgX",
+          "value": 3
+        },
+        {
+          "name": "PbrNeutral",
+          "value": 4
+        }
+      ]
+    },
+    {
       "name": "VolumeMode",
       "values": [
         {
@@ -893,6 +918,82 @@
   ],
   "structs": [],
   "volumeOverrides": [
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "postExposure"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -100.0,
+              100.0
+            ]
+          },
+          "name": "contrast"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {
+            "hdr": true
+          },
+          "name": "colorFilter"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -180.0,
+              180.0
+            ]
+          },
+          "name": "hueShift"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -100.0,
+              100.0
+            ]
+          },
+          "name": "saturation"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ColorAdjustments"
+    },
     {
       "category": "Post-processing",
       "classId": 114,
@@ -1018,6 +1119,62 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "DummyOverrideB"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "None"
+          },
+          "enum": "TonemappingMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Tonemapping"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -100.0,
+              100.0
+            ]
+          },
+          "name": "temperature"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -100.0,
+              100.0
+            ]
+          },
+          "name": "tint"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "WhiteBalance"
     }
   ]
 }

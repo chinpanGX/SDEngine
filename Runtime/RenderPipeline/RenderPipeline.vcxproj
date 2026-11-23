@@ -42,6 +42,11 @@
     <ClCompile Include="Volume\Overrides\DummyOverrideA.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
+    <ClCompile Include="PostProcess\ColorGradingLut.cpp" />
+    <ClCompile Include="PostProcess\ColorGradingParameters.cpp" />
+    <ClCompile Include="PostProcess\Overrides\ColorAdjustments.cpp" />
+    <ClCompile Include="PostProcess\Overrides\Tonemapping.cpp" />
+    <ClCompile Include="PostProcess\Overrides\WhiteBalance.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
     <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
     <ClCompile Include="Debug\LightingDebugPanel.cpp" />
@@ -58,6 +63,11 @@
     <ClInclude Include="Volume\Overrides\DummyOverrideA.h" />
     <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
+    <ClInclude Include="PostProcess\ColorGradingLut.h" />
+    <ClInclude Include="PostProcess\ColorGradingParameters.h" />
+    <ClInclude Include="PostProcess\Overrides\ColorAdjustments.h" />
+    <ClInclude Include="PostProcess\Overrides\Tonemapping.h" />
+    <ClInclude Include="PostProcess\Overrides\WhiteBalance.h" />
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
     <ClInclude Include="Debug\MaterialLightingDebugPanels.h" />
     <ClInclude Include="Debug\DebugViewSettings.h" />
@@ -82,7 +92,7 @@
     <ClCompile Include="Passes\DepthPrepass.cpp" />
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
-    <ClCompile Include="Passes\TonemapPass.cpp" />
+    <ClCompile Include="PostProcess/PostProcessPass.cpp" />
     <ClCompile Include="Passes\DebugViewPass.cpp" />
     <ClCompile Include="Passes\WireframePass.cpp" />
     <ClCompile Include="Exposure.cpp" />
@@ -104,7 +114,7 @@
     <ClInclude Include="Passes\DepthPrepass.h" />
     <ClInclude Include="Passes\GBufferPass.h" />
     <ClInclude Include="Passes\DeferredLightingPass.h" />
-    <ClInclude Include="Passes\TonemapPass.h" />
+    <ClInclude Include="PostProcess/PostProcessPass.h" />
     <ClInclude Include="Passes\DebugViewPass.h" />
     <ClInclude Include="Passes\WireframePass.h" />
     <ClInclude Include="Exposure.h" />

@@ -1,0 +1,56 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+
+#include "Core/Result.h"
+#include "RenderPipeline/PostProcess/ColorGradingParameters.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class CommandList;
+    class DescriptorHeap;
+    class Device;
+    class ComputePipelineState;
+    class RootSignature;
+    class ShaderCompiler;
+    class Texture;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    // Color Grading の 32^3 LUT（LogC 空間、R16G16B16A16_FLOAT。FR-PP-01、D-PP-02）。
+    // パラメータのハッシュが変わったときだけ、コンピュートで焼き直す。
+    class ColorGradingLut
+    {
+      public:
+        static constexpr uint32_t SIZE = 32;
+
+        [[nodiscard]] static Result<std::unique_ptr<ColorGradingLut>> Create(
+            RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
+            const RenderHardwareInterface::RootSignature& root, RenderHardwareInterface::ShaderCompiler& compiler,
+            const std::filesystem::path& shader_directory);
+
+        ~ColorGradingLut();
+        ColorGradingLut(const ColorGradingLut&) = delete;
+        ColorGradingLut& operator=(const ColorGradingLut&) = delete;
+
+        // 初回か、パラメータが前と違うときだけ、焼くコマンドを積む（true）。同じなら何もしない（false）。
+        // 焼いたあとは、LUT は SRV で読む状態になる。
+        bool Bake(RenderHardwareInterface::CommandList& commands, const RenderHardwareInterface::DescriptorHeap& heap,
+                  const RenderHardwareInterface::RootSignature& root, const ColorGradingParameters& parameters);
+
+        // 焼いた回数（テスト用）。
+        [[nodiscard]] uint32_t GetBakeCount() const noexcept;
+        [[nodiscard]] RenderHardwareInterface::Texture& GetTexture() noexcept;
+
+      private:
+        ColorGradingLut();
+
+        std::unique_ptr<RenderHardwareInterface::Texture> texture;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> pipeline;
+        uint64_t last_hash = 0;
+        uint32_t bake_count = 0;
+    };
+}
