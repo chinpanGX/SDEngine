@@ -19,12 +19,12 @@
 
 分担（3.5 節）: ドキュメント（シーン、Profile、Material）と `.meta` と一覧はエディタが監視し、外部の変更を編集として取り込んでメッセージで届ける。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。シェーダの監視と再コンパイルは FR-RHI-05 のもの（見張るのは元のフォルダ `Runtime/Shaders/`。D-ENG-57 で D-ENG-52 の「コピー先を見張る」を直した）を使い、ここでは作らない。
 
-反映完了のイベントは、Profile はランタイムがその変更を適用した `Ack`（FR-EDT-14）、テクスチャはランタイムが GPU のリソースを差し替えたときに送る新しいイベント `AssetReloaded{guid, kind}`（21 3.4 節。仮 ID D-EDT-23。この要件で作る）にする。FR-RHI-05 のシェーダの完了はエディタに送らないので、テクスチャには使えない。
+反映完了のイベントは、Profile は `SyncBegin` の `reason` を `DocumentReload` にして全体を送り直し、その `epoch` の `SyncApplied` を受けた時点（`Ack` ではない。D-EDT-32 (1)、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md)）、テクスチャはランタイムが GPU のリソースを差し替えたときに送る新しいイベント `AssetReloaded{guid, kind}`（21 3.4 節。仮 ID D-EDT-23。この要件で作る）にする。シェーダの再コンパイルの完了はエディタに送らず、ランタイムのログで確かめる（D-EDT-32 (1)）。
 
 | ライブラリ | ファイル | クラス・関数 | 役割 |
 |---|---|---|---|
 | Editor.Core | `Assets/AssetWatcher.cs` | `SDEngine.Editor.Core.Assets.AssetWatcher` | `Assets/` の追加・変更・削除を監視し、Project の一覧と `.meta`（GUID と .meta、FR-PRJ-05 の `AssetDatabase`）に反映する。エディタが自分で書いたファイルの変更は無視する |
-| Editor.Core | `Assets/DocumentReloader.cs` | `DocumentReloader` | Profile などのドキュメントの外部の変更を読み直し、編集として取り込んでランタイムへ送る。未保存の編集があれば、「ファイルの内容を読み込む」と「自分の編集を残す」の 2 つで確認を出す（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md)） |
+| Editor.Core | `Assets/DocumentReloader.cs` | `DocumentReloader` | Profile などのドキュメントの外部の変更を読み直し、編集として取り込んでランタイムへ送る。Volume Profile の再読み込みは、`SyncBegin` の `reason` を `DocumentReload` にして全体を送り直す（D-EDT-32 (1)）。未保存の編集があれば、「ファイルの内容を読み込む」と「自分の編集を残す」の 2 つで確認を出す（[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md)） |
 | Asset | `TextureReloader.h/.cpp` | `TextureReloader` | テクスチャのファイルの変更を FR-RHI-05 の `FileWatcher` で受け、内容の指紋が前回と同じなら飛ばして読み直す。CPU のデータを返す（D-ENG-53） |
 | RenderPipeline | テクスチャの GPU リソースの差し替え | — | 読み直したテクスチャを、フェンスを待ってから差し替え、差し替えた GUID を返す（D-ENG-53） |
 | EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す）、`EditorSession`（足す） | `AssetReloaded`（evt） | 本文は `{guid, kind}`（`kind` は `Texture` などのアセットの種類）。Runtime.exe が差し替えの完了を受けて、エディタにつながっていれば送る。登録したら `Tools/sd.ps1 protocol` で生成物を書き直す（D-EDT-20） |
@@ -32,14 +32,15 @@
 | Asset | `AssetRegistry`（FR-PRJ-05）の監視 | — | ランタイムのファイル監視で `.meta` の追加、削除、移動を GUID の表に反映する（[02_規約](../../仕様書/基盤/02_規約.md) §3.4） |
 | Runtime.exe | 接続していないとき（ヘッドレス）のドキュメントの監視 | — | 接続中は監視しない（3.5 節） |
 | Editor.Tests / 統合テスト | `Assets/AssetWatcherTests.cs`、`Assets/DocumentReloaderTests.cs` と、反映時間を測る統合テスト（L2-i） | xUnit | 一覧の反映、競合の確認、Profile・テクスチャの反映時間 |
+| Editor.Core、EditorLink | `Editor/Editor.Core/Protocol/protocol.json` | `SyncBegin` の `reason` | `DocumentReload` を足す（値は 9。`Manual` の後ろ。protocol.json）。ファイル監視でドキュメントを読み直したときの全体同期に使う（D-EDT-32 (1)） |
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1、2. 1 秒以内に反映（10 回の最大値） | 統合テストで、Profile とテクスチャのファイルをそれぞれ 10 回書き換え、最終更新時刻から反映完了のイベント（Profile は `Ack`、テクスチャは `AssetReloaded`）までを測る。最大値が 1.0 秒以下。テクスチャは GPU を使って起動する（D-TST-10） | `Build/test-log.txt` に 10 回の値と最大値、`Build/test-results.txt` |
+| 1、2. 1 秒以内に反映（10 回の最大値） | 統合テストで、Profile とテクスチャのファイルをそれぞれ 10 回書き換え、最終更新時刻から反映完了（Profile は `DocumentReload` の全体同期のその `epoch` の `SyncApplied`、テクスチャは `AssetReloaded`。D-EDT-32 (1)）までを測る。最大値が 1.0 秒以下。テクスチャは GPU を使って起動する（D-TST-10） | `Build/test-log.txt` に 10 回の値と最大値、`Build/test-results.txt` |
 | 3. 最大値が不安定なときの扱い | 10 回の値と中央値を記録して、最後の人の確認に回す | `Build/test-log.txt` |
-| 4. シェーダはエディタ接続中も FR-RHI-05 が動く | エディタに接続した Runtime.exe で HLSL を書き換え、FR-RHI-05 の再コンパイルの完了が届く。エディタがシェーダの変更をランタイムへ送っていない | 同上 |
+| 4. シェーダはエディタ接続中も FR-RHI-05 が動く | エディタに接続した Runtime.exe で HLSL を書き換え、FR-RHI-05 の再コンパイルの完了をランタイムのログで確かめる（D-EDT-32 (1)）。エディタがシェーダの変更をランタイムへ送っていない | 同上 |
 | （補助）一覧の反映と競合 | `AssetWatcherTests`: 外部で追加・削除・変更したファイルが一覧と `.meta` に反映され、自分で書いたファイルは無視される。`DocumentReloaderTests`: 未保存の編集があるとき、2 つの選択肢のそれぞれで結果が正しい | `Build/test-log.txt` の xUnit の結果 |
 
 ### 先に要るもの
@@ -50,10 +51,10 @@
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-1. 反映完了のイベント: Profile はランタイムがその変更を適用した `Ack`（FR-EDT-14）、テクスチャはランタイムが GPU のリソースを差し替えたときに送る `AssetReloaded`（2026-11-23 に足した。下の「決めたこと（2026-11-23）」）。FR-RHI-05 の測り方と同じ形にそろえる。
+1. 反映完了のイベント: Profile は `DocumentReload` の全体同期の `SyncApplied`（`Ack` から D-EDT-32 (1) で置き換えた）、テクスチャはランタイムが GPU のリソースを差し替えたときに送る `AssetReloaded`（2026-11-23 に足した。下の「決めたこと（2026-11-23）」）。FR-RHI-05 の測り方と同じ形にそろえる。
 2. 未保存の編集があるときの競合の確認: 「ファイルの内容を読み込む」と「自分の編集を残す」の 2 つにする。
 
 ### 決めたこと（2026-11-23。食い違いの直し。D-PH-15）
 
 1. テクスチャの反映完了は、新しいイベント `AssetReloaded{guid, kind}` でエディタに知らせる（仮 ID D-EDT-23。21 3.4 節に足した）。FR-RHI-05 の再コンパイルの完了はエディタに送らないため、この要件でメッセージを作る。
-2. `Ack` を作るのは FR-EDT-14（以前の「FR-EDT-03」を直した）。シェーダの監視先は D-ENG-57 の元のフォルダ。
+2. `Ack` を作るのは FR-EDT-14（以前の「FR-EDT-03」を直した）。Profile の反映完了には使わない（D-EDT-32 (1)）。シェーダの監視先は D-ENG-57 の元のフォルダ。

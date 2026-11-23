@@ -42,7 +42,7 @@
 3. `MToonShading.h` を書き、テスト 1、2（受け入れ条件 (2)）を通す。
 4. `MToonReadback.hlsl` とテスト 3（受け入れ条件 (3)）を作って通す。測った最大誤差を `Build/test-log.txt` に出す。
 5. `MToonMaterialGpu`、`ToonAmbient`、`ToonLightInput`、`ToonDrawList`、`ToonForwardPass`（最小の形）、`MToon.hlsl` を作る。`RenderExtractSystem` に MToon の印を足す。
-6. エディタで同梱のモデルを置いて `test_toon_upper_body.scene` と `test_toon_full_body.scene` を作り、Git に入れる。ヘッドレス実行で描き、候補の画像（`Tests/Images/`）とマニフェストの項目を作る（承認待ち）。
+6. 同梱のモデルを置いた `test_toon_upper_body.scene` と `test_toon_full_body.scene` を、シーンの YAML（02_規約 §3.4）を直接書いて作り（D-TST-15）、読み込みのテストで開けることを確かめて Git に入れる。ヘッドレス実行で描き、候補の画像（`Tests/Images/`）とマニフェストの項目を作る（承認待ち）。
 7. `RunTests.bat` を回し、L2 の `test_toon` の行と Debug Layer の数を確かめる。
 
 ### テストコード（`Tests/Runtime.Tests/RenderPipeline/MToonShadingTests.cpp`）
@@ -115,3 +115,7 @@ TEST_CASE("MToon on the GPU matches the double reference within 1e-4 x max(1, |c
 
 4. 自己解決（D-PH-31）: `test_toon` は、画像ごとにシーンのファイルを分ける（`test_sky`、`test_time_of_day` のパターンと同じ扱い）。この要件で作るのは `test_toon_upper_body.scene` と `test_toon_full_body.scene`（同じ配置で、カメラだけが違う。各 1 つのカメラ）。トゥーンの描画経路とアルファ（FR-TOON-03）の専用の配置は `test_toon_alpha.scene`、アウトライン（FR-TOON-04）は幅モードとカメラの距離ごとのシーンに分け、FR-TOON-02 の候補画像を変えない（D-TST-12 の (1)）。同じシーンから表示や引数を変えて描く画像（FR-DBG-09 の 6 つの表示など）は、マニフェストの項目の `scene` と `args` で描く（FR-ANIM-02 の決めたこと 3）。40_検証 §3.8 の `test_toon` の行は、この `test_toon_*` の組を指すものと読む。理由: 1 画像 1 シーンのまま引数を増やさず、シーンを足すだけで画像を足せる。
 5. 自己解決（D-PH-31）: MToon のシェーダは、決めたこと 3 のとおり露出を掛けた光で色を求め、Scene Color に書く直前に露出で割る（Tonemap が掛ける露出と打ち消す）。割る処理は `MToonShading.h` の 1 つの関数 `ToonExposureCompensate()` に置き、露出は Tonemap と同じ露出係数（固定露出と暫定トーンマップ（FR-RND-02）の `Exposure.hlsli`）を定数で受ける。Emission と MatCap は割ったあとに見える値が UniVRM と同じになる。UniVRM との見比べ（L3）で違って見えたら、この関数だけを差し替えて (b)（物理単位の光をそのまま渡し、露出は Tonemap だけで掛ける）に移れる。理由: 決めたこと 3 を変えずに露出が 2 回掛かるのを防げ、方式の切り替えが 1 か所で済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+6. Exposure（自動・物理カメラ）（FR-PP-03）で露出がプリエクスポージャに替わったあとは、決めたこと 3 と 5 の「露出」を、Lit と同じプリエクスポージャの係数（`Exposure.hlsli` の `GetPreExposure()`。前のフレームで求めた露出）にする。MToon は、光の色と強さに `GetPreExposure()` を掛けた値で色を求め、Scene Color（プリエクスポージャの掛かった値を持つ）にそのまま書く。Tonemap は露出を掛けなくなるので、`ToonExposureCompensate()` は割らずにそのまま返す形にする（関数と呼ぶ場所は残し、決めたこと 5 の (b) へ移るときの差し替えの口にする）。Emission と MatCap は今までどおり露出を掛けずに書き、見える値は FR-PP-03 の前と同じになる。直すのは FR-PP-03 の作業で、FR-PP-03 の決めたこと 11 に同じ内容を書いた。理由: 露出の出どころを Lit と 1 つにそろえ、露出が 2 回掛かることも 0 回になることもなく、固定露出のときの候補画像が変わらない（D-TST-12）。

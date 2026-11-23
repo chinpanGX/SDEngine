@@ -30,13 +30,13 @@
 | 2. 出典の URL | `UrpReferenceTests` で、JSON の全項目に URL があることも確かめる | 同上 |
 | 3. 利用者がデータファイルを見る | 最後の人の確認（[99_人の確認](../99_人の確認.md)）に、`Tests/Data/urp_reference.json` を見ることを挙げる | 人の確認の記録 |
 
-- この要件は、残りの効果（Depth of Field、Motion Blur、Panini Projection、Screen Space Lens Flare、ACES 2.0 / AgX）を作る FR-PP-05〜07 のあとに置いた（D-PH-14）。自分の番で 18 種すべてを比べて確かめる。
+- この要件は、残りの効果（Depth of Field、Motion Blur、Panini Projection、Screen Space Lens Flare、AgX）を作る FR-PP-05〜07 のあとに置いた（D-PH-14）。自分の番で 18 種すべてを比べて確かめる。
 
 ### 先に要るもの
 
 - PP パイプラインの骨格と基本トーンマップ（FR-PP-01。§3.1 の LUT の順序の確認を含む）
 - Bloom・レンズ系の効果（FR-PP-02）、Exposure（自動・物理カメラ）（FR-PP-03）、カラーグレーディング効果（FR-PP-04）
-- 全部そろうのは、被写界深度とモーションブラー（FR-PP-05）、スクリーンスペース・レンズフレア（FR-PP-06）、ACES 2.0・AgX・HDR 出力（FR-PP-07）のあと
+- 全部そろうのは、被写界深度とモーションブラー（FR-PP-05）、スクリーンスペース・レンズフレア（FR-PP-06）、AgX・HDR 出力（FR-PP-07）のあと
 - コンポーネントの型情報（Reflection）登録（FR-ECS-05）
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）

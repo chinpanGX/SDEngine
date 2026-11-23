@@ -60,16 +60,33 @@ internal static class VolumeParameterValues
                 return true;
             case JsonObject reference:
                 if (reference["guid"] is not JsonValue guid || !guid.TryGetValue<string>(out var guidText)
-                    || !EntityId.TryParse(guidText, out _)
-                    || !SchemaValueCheck.TryGetNumber(reference["fileID"], out var fileId) || fileId != Math.Floor(fileId))
+                    || !EntityId.TryParse(guidText, out _) || !TryGetFileId(reference["fileID"], out var fileId))
                 {
                     return false;
                 }
-                normalized = new JsonObject { ["guid"] = guidText, ["fileID"] = (long)fileId };
+                normalized = new JsonObject { ["guid"] = guidText, ["fileID"] = fileId };
                 return true;
             default:
                 return false;
         }
+    }
+
+    // fileID は符号付き 64 bit 整数（D-CNV-09）。double を通すと 2^53 を超える値が丸められるので、long のまま読む。
+    private static bool TryGetFileId(JsonNode? node, out long fileId)
+    {
+        fileId = 0;
+        if (node is JsonValue value && value.TryGetValue<long>(out var exact))
+        {
+            fileId = exact;
+            return true;
+        }
+        if (!SchemaValueCheck.TryGetNumber(node, out var number) || !double.IsFinite(number) || number != Math.Floor(number)
+            || number < long.MinValue || number >= long.MaxValue)
+        {
+            return false;
+        }
+        fileId = (long)number;
+        return true;
     }
 
     private static JsonNode? NormalizeCurve(JsonNode? value)

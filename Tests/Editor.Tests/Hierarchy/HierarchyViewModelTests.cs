@@ -342,7 +342,7 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
             matchedCounts.Add(hierarchy.VisibleRows.Count);
             hierarchy.SearchText = "";
         });
-        Assert.All(matchedCounts, count => Assert.True(count > 1 && count < fullRows, $"検索の結果が不正: {count}/{fullRows}"));
+        Assert.All(matchedCounts, count => Assert.True(count > 0 && count < fullRows, $"検索の結果が不正: {count}/{fullRows}"));
         Assert.Equal(fullRows, hierarchy.VisibleRows.Count);
 
         output.WriteLine($"rows {document.EntityCount} (visible when all open {fullRows}): build {build:F2} ms, select {select:F2} ms, expand {expand:F2} ms, search {search:F2} ms");
@@ -359,8 +359,8 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
     {
         var (document, ids) = TestScenes.Tree("Root(Main Camera, Sun, Environment(Lamp))");
         var hierarchy = new HierarchyViewModel(document, new SelectionService()) { SearchText = "am" };
-        Assert.Equal([ids["Main Camera"], ids["Lamp"]], hierarchy.VisibleRows.Skip(1).Select(row => row.Id));
-        Assert.All(hierarchy.VisibleRows.Skip(1), row => Assert.Equal(0, row.Depth));   // 字下げなしの平らな一覧
+        Assert.Equal([ids["Main Camera"], ids["Lamp"]], hierarchy.VisibleRows.Select(row => row.Id));
+        Assert.All(hierarchy.VisibleRows, row => Assert.Equal(0, row.Depth));   // 字下げなしの平らな一覧
         hierarchy.SearchText = "";
         Assert.Contains(hierarchy.VisibleRows, row => row.Id == ids["Environment"]);   // ツリーに戻る
         Assert.Equal(1, hierarchy.VisibleRows.Single(row => row.Id == ids["Environment"]).Depth);
@@ -371,11 +371,11 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
     {
         var (document, ids) = TestScenes.Tree("Root(Alpha,Beta)");
         var hierarchy = new HierarchyViewModel(document, new SelectionService()) { SearchText = "ALPHA" };
-        Assert.Equal([ids["Alpha"]], hierarchy.VisibleRows.Skip(1).Select(row => row.Id));
+        Assert.Equal([ids["Alpha"]], hierarchy.VisibleRows.Select(row => row.Id));
 
         TestScenes.Rename(document, ids["Beta"], "alphabet");
 
-        Assert.Equal([ids["Alpha"], ids["Beta"]], hierarchy.VisibleRows.Skip(1).Select(row => row.Id));
+        Assert.Equal([ids["Alpha"], ids["Beta"]], hierarchy.VisibleRows.Select(row => row.Id));
     }
 
     [Theory]

@@ -51,6 +51,12 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     public HierarchyDrop? Drop { get; }
 
     /// <summary>
+    /// Project から落とされたモデルを作る（FR-PRJ-02）。ランタイムとアセットの GUID の表に要るので、作ったあとに、組み立てる側（MainWindow）が渡す。
+    /// 渡していないあいだ（ランタイムの無い環境、テスト）は、Project からのドロップを受けない。
+    /// </summary>
+    public HierarchyDropHandler? ModelDrop { get; set; }
+
+    /// <summary>
     /// 名前の変更、複製、削除のコマンド（FR-HIE-04）。Edit メニュー、右クリックのメニュー、ショートカット（FR-EDT-07）が同じものを呼ぶ。
     /// Undo の履歴を渡さなかったときは null。
     /// </summary>
@@ -194,18 +200,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         _anchor = id;
         if (modifiers.HasFlag(ClickModifiers.Ctrl))
         {
-            if (current.Contains(id))
-            {
-                var rest = current.Where(selected => selected != id).ToList();
-                EntityId? primary = _selection.Primary == id
-                    ? (rest.Count > 0 ? rest[^1] : null)
-                    : _selection.Primary;
-                _selection.Set(rest, primary);
-            }
-            else
-            {
-                _selection.Set([.. current, id], id);
-            }
+            _selection.Toggle(id);
             return;
         }
         _selection.Set([id], id);
@@ -328,11 +323,13 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                 case ComponentAdded or ComponentRemoved:
                     structural |= !_query.IsEmpty;   // 検索中は、種類の語で当てはまるかが変わる
                     break;
-                case FieldsChanged { TypeName: EntityInfoView.TypeName } active when active.Paths.Contains("isActive"):
-                    RefreshActive(active.Id);
-                    break;
-                case FieldsChanged { TypeName: EntityInfoView.TypeName } fields when fields.Paths.Contains("name"):
-                    if (_rows.TryGetValue(fields.Id, out var row) && _document.Find(fields.Id) is { } renamed)
+                case FieldsChanged { TypeName: EntityInfoView.TypeName } fields:
+                    // 1 回の SetFields で isActive と name が同時に変わることがあるので、独立に見る。
+                    if (fields.Paths.Contains("isActive"))
+                    {
+                        RefreshActive(fields.Id);
+                    }
+                    if (fields.Paths.Contains("name") && _rows.TryGetValue(fields.Id, out var row) && _document.Find(fields.Id) is { } renamed)
                     {
                         row.Name = NameOf(renamed);
                         structural |= !_query.IsEmpty;
@@ -532,9 +529,10 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     /// <summary>見える行の並びを作り直し、いまの <see cref="VisibleRows"/> を、行の追加、削除、移動の最小の変更で合わせる。</summary>
     private void RefreshVisible()
     {
-        var desired = new List<HierarchyRowViewModel>(_rows.Count + 1) { _sceneRow };
+        var desired = new List<HierarchyRowViewModel>(_rows.Count + 1);
         if (_query.IsEmpty)
         {
+            desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
             AppendTree(desired);
         }
         else

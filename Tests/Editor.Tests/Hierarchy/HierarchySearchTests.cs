@@ -4,11 +4,12 @@ using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.Layout;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace SDEngine.Editor.Tests;
 
 /// <summary>Hierarchy の検索（FR-HIE-06）。名前の一部、種類（<c>t:</c>）、空白で区切った語、検索を消したときの展開。</summary>
-public sealed class HierarchySearchTests
+public sealed class HierarchySearchTests(ITestOutputHelper output)
 {
     private static (SceneDocument, IReadOnlyDictionary<string, EntityId>) Scene() =>
         TestScenes.Tree("Root(Main Camera[Camera], Sun[Light], Environment(Floor, Lamp[Light]))");
@@ -86,7 +87,8 @@ public sealed class HierarchySearchTests
             results.Add(hierarchy.VisibleRows.Count);
             hierarchy.SearchText = "";
         });
-        Assert.All(results, count => Assert.True(count > 1, $"結果が空: {count}"));
+        Assert.All(results, count => Assert.True(count > 0, $"結果が空: {count}"));
+        output.WriteLine($"search {elapsed:F2} ms");   // 成功したときも測った値を出す（実装で確定することへ記録する）
         Assert.True(elapsed <= 100, $"search {elapsed} ms");
     }
 
@@ -170,13 +172,40 @@ public sealed class HierarchySearchTests
         Assert.Equal(expected, query.Matches(entity));
         Assert.Equal(string.IsNullOrWhiteSpace(text), query.IsEmpty);
     }
+
+    [Fact]
+    public void SearchShowsNoSceneRowAndIsEmptyWithoutMatches()
+    {
+        var (document, ids) = Scene();
+        var hierarchy = new HierarchyViewModel(document, new SelectionService()) { SearchText = "Lamp" };
+        Assert.Equal([ids["Lamp"]], hierarchy.VisibleRows.Select(row => row.Id));
+        hierarchy.SearchText = "zzz";
+        Assert.Empty(hierarchy.VisibleRows);
+        hierarchy.SearchText = "";
+        Assert.True(hierarchy.VisibleRows[0].IsSceneRow);
+    }
+
+    [Fact]
+    public void RenameAndActiveChangedTogetherStillRefreshResults()
+    {
+        var (document, ids) = Scene();
+        var hierarchy = new HierarchyViewModel(document, new SelectionService()) { SearchText = "t:Light La" };
+        Assert.Equal([ids["Lamp"]], hierarchy.ResultIds());
+
+        document.SetFields(ids["Sun"], EntityInfoView.TypeName,
+            [("isActive", System.Text.Json.Nodes.JsonValue.Create(false)), ("name", System.Text.Json.Nodes.JsonValue.Create("Lamp 2"))]);
+        Assert.Equal([ids["Sun"], ids["Lamp"]], hierarchy.ResultIds());
+        Assert.Equal("Lamp 2", hierarchy.VisibleRows.First(row => row.Id == ids["Sun"]).Name);
+        Assert.False(hierarchy.VisibleRows.First(row => row.Id == ids["Sun"]).IsActive);
+    }
 }
 
 internal static class HierarchySearchTestExtensions
 {
-    /// <summary>検索中の <see cref="HierarchyViewModel.VisibleRows"/> のエンティティの ID（シーンの行は出さない）。</summary>
+    /// <summary>検索中の <see cref="HierarchyViewModel.VisibleRows"/> のエンティティの ID（シーンの行は出ないことも確かめる）。</summary>
     public static IReadOnlyList<EntityId> ResultIds(this HierarchyViewModel hierarchy)
     {
-        return [.. hierarchy.VisibleRows.Where(row => !row.IsSceneRow).Select(row => row.Id)];
+        Assert.DoesNotContain(hierarchy.VisibleRows, row => row.IsSceneRow);   // 検索中はシーンの行も出ない
+        return [.. hierarchy.VisibleRows.Select(row => row.Id)];
     }
 }

@@ -65,10 +65,11 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
             {
                 return $"None ({AssetType})";
             }
-            // 前の形（パスの文字列。Volume の Profile の Texture。D-VOL-11）は、パスをそのまま出す。
-            if (reference is JsonValue legacy && legacy.TryGetValue<string>(out var legacyPath))
+            // 前の形（パスの文字列。Volume の Profile の Texture。D-VOL-11）は、GUID に直せなかったもの（Runtime は無参照として読む）。
+            // 保存のために値は残し、欄には「見つからない」を出す。元のパスは ToolTipText に出す。
+            if (reference is JsonValue legacy && legacy.TryGetValue<string>(out _))
             {
-                return legacyPath;
+                return $"Missing ({AssetType})";
             }
             if (Field.Owner.Assets is not { } catalog)
             {
@@ -77,6 +78,9 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
             return catalog.FindName(reference) ?? $"Missing ({AssetType})";
         }
     }
+
+    /// <summary>欄のツールチップ。GUID に直せなかった前の形のパスがあれば、そのパス。無ければ null。</summary>
+    public string? ToolTipText => Reference is JsonValue legacy && legacy.TryGetValue<string>(out var path) && path.Length > 0 ? path : null;
 
     /// <summary>ドロップで受けられるか（欄が編集できて、種類が合うとき）。</summary>
     public bool CanAccept(AssetDragData? data)
@@ -112,6 +116,7 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
         OnPropertyChanged(nameof(Reference));
         OnPropertyChanged(nameof(IsNone));
         OnPropertyChanged(nameof(DisplayText));
+        OnPropertyChanged(nameof(ToolTipText));
     }
 
     private void Write(JsonNode? value)

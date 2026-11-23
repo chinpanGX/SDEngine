@@ -32,7 +32,7 @@ public class MainWindowUiTests
 
         // 既定は Move。Rotate を押すと Rotate だけが選ばれる。
         var rotate = window.FindFirstDescendant(cf => cf.ByAutomationId("Tool.Rotate"))!.AsRadioButton();
-        rotate.Patterns.SelectionItem.Pattern.Select(); // UIA の操作。合成マウス入力は、入力が塞がれた環境で SendInput が拒否されるため使わない
+        rotate.Patterns.SelectionItem.Pattern.Select(); // UIA の操作。合成マウス入力は、入力が塞がれた環境で拒否されるため使わない
         foreach (var tool in tools)
         {
             var radio = window.FindFirstDescendant(cf => cf.ByAutomationId($"Tool.{tool}"))!.AsRadioButton();

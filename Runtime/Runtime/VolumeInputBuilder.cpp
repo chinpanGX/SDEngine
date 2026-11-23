@@ -29,6 +29,7 @@ namespace SDEngine
             const Scene::Volume& volume = entity.Read<Scene::Volume>();
             RenderPipeline::VolumeInput input;
             input.entity = entity.GetGuid();
+            input.entity_index = entity.GetPickId();
             input.mode = volume.mode == Scene::VolumeMode::Local ? RenderPipeline::VolumeMode::Local
                                                                  : RenderPipeline::VolumeMode::Global;
             input.shape = volume.shape == Scene::VolumeShape::Sphere ? RenderPipeline::VolumeShape::Sphere

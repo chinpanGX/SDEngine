@@ -174,6 +174,12 @@ public sealed class DigestBytes
     private static bool TryGetInteger(JsonNode? value, out long integer)
     {
         integer = 0;
+        // 64 bit の整数は、double を通さず long のまま読む（2^53 を超える fileID が丸められないように）。
+        if (value is JsonValue exact && exact.TryGetValue<long>(out var exactInteger))
+        {
+            integer = exactInteger;
+            return true;
+        }
         if (!SchemaValueCheck.TryGetNumber(value, out var number) || !double.IsFinite(number) || number != Math.Floor(number))
         {
             return false;

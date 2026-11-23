@@ -15,6 +15,7 @@ using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
+using SDEngine.Editor.Core.Placement;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.SceneView;
@@ -40,18 +41,24 @@ public partial class MainWindow : Window
 {
     private readonly LayoutPersistence _layout;
     private readonly RuntimeConnectionManager _connection;
+    private readonly HangDetector _hangDetector;
+    private readonly RuntimeStoppedViewModel _runtimeStopped;
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
     private readonly HierarchyViewModel _hierarchy;
+    private readonly SelectionPruner _selectionPruner;
+    private readonly SelectionSync _selectionSync;
     private readonly CreateMenuViewModel _createMenu;
     private readonly SyncSession _sync;
     private readonly EditCommandBuilder _edits;
+    private readonly GizmoSession _gizmo;
     private readonly IDisposable? _assetSource;
     private readonly AssetWatcher? _assetWatcher;
     private readonly DocumentReloader? _documentReloader;
     private readonly SceneFileCommands _sceneFiles;
     private readonly WindowTitleViewModel _title;
+    private readonly ShortcutMap _shortcuts;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
@@ -78,8 +85,10 @@ public partial class MainWindow : Window
         _connection = connection;
         _logs = logs;
         var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
-        // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。
-        _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema);
+        // Scene View（FR-SV-01）。作成メニューの位置（FR-PLC-01）が、そのカメラの記録を使うので、先に作る。
+        var sceneView = new SceneViewViewModel(Selection, connection.Channel);
+        // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。作ったものは Scene View の注視点に置く（FR-PLC-01）。
+        _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema, new PlacementService(sceneView.CameraState));
         // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
         var playback = new PlaybackViewModel(connection.Channel);
         var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter());
@@ -89,15 +98,25 @@ public partial class MainWindow : Window
 
         // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
         new ConnectionStatusViewModel(connection).ConnectTo(viewModel.StatusBar);
+        // ランタイムが止まったとき、ハングしたときの表示（S-15。FR-EDT-15）は、Scene View のパネルの中に出す。ハングの検知は、ランタイムの心拍を見る。
+        // どちらも、自動では何もしない（再起動、強制終了は利用者がボタンで選ぶ。X-15、X-16）。
+        var uiContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
+        _hangDetector = new HangDetector(TimeProvider.System, () => connection.Process, new DebuggerProbe());
+        _hangDetector.Attach(connection.Channel);
+        _runtimeStopped = new RuntimeStoppedViewModel(connection, _hangDetector, uiContext);
+        sceneView.RuntimeStopped = _runtimeStopped;
 
         // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ピッキング、ギズモの受け手は、それぞれの要件が足す。
         _events = new RuntimeEventRouter(connection.Channel);
         new StatsHandler(viewModel.StatusBar).Attach(_events);
         playback.Attach(_events);
         // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
-        var sceneView = new SceneViewViewModel(Selection, connection.Channel);
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
-        new ShortcutDispatcher(undoCommands, WriteWarning).Attach(_events);
+        // クリック選択（FR-SV-04）: ランタイムの Picked を選択に反映する。つながっていない（ランタイムが止まっている）あいだは何もしない（U-12）。
+        new ScenePickHandler(Selection, () => connection.State == ConnectionState.Connected).Attach(_events);
+        // 選択の共有（FR-EDT-10）: 消えたエンティティを選択から外し、選択の変更を SetSelection でランタイムへ送る（つながっていないあいだは送らず、つないだとき送り直す）。
+        _selectionPruner = new SelectionPruner(Scene, Selection);
+        _selectionSync = new SelectionSync(Selection, connection.Channel);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));
@@ -121,6 +140,28 @@ public partial class MainWindow : Window
             ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
             : null;
         _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog);
+        // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
+        // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
+        RuntimeRequiredGuard? runtimeGuard = null;
+        RuntimeQueryService? modelQueries = null;
+        Func<string, string?>? pathOfGuid = null;
+        if (database is not null)
+        {
+            runtimeGuard = new RuntimeRequiredGuard(connection);
+            runtimeGuard.NoticeRaised += WriteWarning;
+            modelQueries = new RuntimeQueryService(connection.Channel);
+            pathOfGuid = guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
+            new ModelDropPlacer(
+                Scene,
+                Selection,
+                UndoStack,
+                schema,
+                modelQueries,
+                pathOfGuid,
+                database.GetSubAssets,
+                runtimeGuard.TryRequire,
+                WriteWarning).Attach(_events);
+        }
         // ランタイムとの同期（FR-EDT-14）: 編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
         // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。
@@ -128,6 +169,10 @@ public partial class MainWindow : Window
         _sync = new SyncSession(connection.Channel, Scene, schema, new VolumeProfileSyncSource(profiles), context: syncContext);
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
+        // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
+        _gizmo = new GizmoSession(Scene, UndoStack, _sync, dragging => _sync.IsDragging = dragging);
+        _gizmo.Attach(_events);
+        _gizmo.AttachConnection(connection);
         connection.AttachSync(_sync);
         // 再生の停止のあとの全体送りと、再生状態ごとの digest の判定（FR-TIME-02）。
         playback.AttachSync(_sync);
@@ -148,8 +193,24 @@ public partial class MainWindow : Window
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
+        // Project から Hierarchy へのモデルのドロップ（FR-PRJ-02）: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする（U-12）。
+        if (database is not null && runtimeGuard is not null && modelQueries is not null && pathOfGuid is not null)
+        {
+            _hierarchy.ModelDrop = new HierarchyDropHandler(
+                Scene,
+                modelQueries,
+                new ModelEntityBuilder(Scene, Selection, UndoStack, schema, database.GetSubAssets, WriteWarning),
+                pathOfGuid,
+                () => runtimeGuard.IsAvailable,
+                runtimeGuard.TryRequire,
+                WriteWarning);
+        }
         // Edit メニューの Duplicate、Delete、Rename（FR-HIE-04）は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
+        // Unity 互換のショートカット 11 個（FR-EDT-07）: ランタイムの子ウィンドウが受けた Shortcut と、WPF のキー入力（Hierarchy などにフォーカスがあるとき）が、同じ表を通る。
+        // 行き先（Undo、Save、Duplicate など）は、メニューと同じコマンド。表は、行き先がそろったここで作る。
+        _shortcuts = ShortcutMap.Create(viewModel.Tools, shellCommands, new FocusSelectionCommand(Selection, connection.Channel));
+        new ShortcutDispatcher(_shortcuts, WriteWarning).Attach(_events);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
@@ -191,17 +252,48 @@ public partial class MainWindow : Window
             System.Windows.Controls.DockPanel.SetDock(hook, System.Windows.Controls.Dock.Top);
             root.Children.Insert(0, hook);
         }
+        // Project の一覧からのドロップを、マウスを使わずに起こす入口（FR-PRJ-02。UI テスト用）。
+        if (TestDropHook.IsRequested() && database is not null && Content is System.Windows.Controls.DockPanel dropRoot)
+        {
+            var dropHook = TestDropHook.Create(
+                this,
+                (assetPath, fileId, type) => database.TryGetGuid(assetPath, out var guid) && (type ?? AssetTypeResolver.Resolve(assetPath)) is { } resolved
+                    ? new AssetDragData(guid, fileId ?? AssetDragData.MainAssetFileId, resolved)
+                    : null);
+            System.Windows.Controls.DockPanel.SetDock(dropHook, System.Windows.Controls.Dock.Top);
+            dropRoot.Children.Insert(0, dropHook);
+        }
 
         // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ。FR-EDT-09。ほかのショートカットは FR-EDT-07）。
         SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
+        BindShortcuts(_shortcuts);
         BindFileMenuGestures(viewModel.Menu);
+    }
+
+    // 表の 11 個を、窓の InputBindings にする。Q / W / E / R、F、F2、Delete は、文字の入力と区別が付かないので、入力欄にフォーカスがあるあいだは受けない。
+    private void BindShortcuts(ShortcutMap map)
+    {
+        foreach (var (chord, command) in map.Commands)
+        {
+            if (!Enum.TryParse<Key>(chord.Key, ignoreCase: true, out var key))
+            {
+                WriteWarning($"キーに直せないショートカットを飛ばした: {chord}");
+                continue;
+            }
+            var modifiers = (chord.Ctrl ? ModifierKeys.Control : ModifierKeys.None)
+                | (chord.Shift ? ModifierKeys.Shift : ModifierKeys.None)
+                | (chord.Alt ? ModifierKeys.Alt : ModifierKeys.None);
+            // 修飾キーの無いキーは、KeyGesture の規則（Ctrl か Alt が要る）に合わないので、Key と Modifiers で作る。
+            InputBindings.Add(new KeyBinding { Command = chord.HasCommandModifier ? command : new TextInputGuardCommand(command), Key = key, Modifiers = modifiers });
+        }
     }
 
     // File メニューの項目の InputGestureText（Ctrl+S など）を、実際のキーにする。
     private void BindFileMenuGestures(MainMenuViewModel menu)
     {
         var file = menu.Items.First(item => item.Header == "File");
-        foreach (var item in file.Children.Where(item => item.Command is not null && item.InputGestureText.Length > 0))
+        foreach (var item in file.Children.Where(item => item.Command is not null && item.InputGestureText.Length > 0
+            && !(KeyChord.TryParse(item.InputGestureText, out var chord) && _shortcuts.TryGet(chord, out _))))
         {
             InputBindings.Add(new KeyBinding(item.Command, (KeyGesture)new KeyGestureConverter().ConvertFromInvariantString(item.InputGestureText)!));
         }
@@ -259,12 +351,17 @@ public partial class MainWindow : Window
         base.OnClosed(e);
         _inspector.Dispose();
         _hierarchy.Dispose();
+        _selectionSync.Dispose();
+        _selectionPruner.Dispose();
         _documentReloader?.Dispose();
         _assetWatcher?.Dispose();
         _assetSource?.Dispose();
         _events.Dispose();
+        _gizmo.Dispose();
         _edits.Dispose();
         _sync.Dispose();
+        _runtimeStopped.Dispose();
+        _hangDetector.Dispose();
         _connection.Dispose();
     }
 

@@ -4,7 +4,7 @@ namespace SDEngine.Editor.Core.Selection;
 
 /// <summary>
 /// 選ばれている <see cref="EntityId"/> の並びと、主の選択（FR-INS-01 の最小の形）。
-/// Hierarchy、Scene View、Inspector が共有する。足し外し、範囲の選択、消えたエンティティの整理は FR-EDT-10 が足す。
+/// Hierarchy、Scene View、Inspector が共有する（FR-EDT-10）。消えたエンティティの整理は <see cref="SelectionPruner"/>、ランタイムへの送信は <see cref="SelectionSync"/>。
 /// </summary>
 public sealed class SelectionService
 {
@@ -37,5 +37,35 @@ public sealed class SelectionService
         _selected = distinct;
         _primary = primary;
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>選択に足して、主にする。すでに選ばれていれば、主だけを移す。</summary>
+    public void Add(EntityId id)
+    {
+        if (_selected.Contains(id))
+        {
+            Set(_selected, id);
+            return;
+        }
+        Set([.. _selected, id], id);
+    }
+
+    /// <summary>選ばれていれば外し、無ければ足して主にする。主を外したら、残りの最後を主にする。</summary>
+    public void Toggle(EntityId id)
+    {
+        if (!_selected.Contains(id))
+        {
+            Add(id);
+            return;
+        }
+        var rest = _selected.Where(selected => selected != id).ToList();
+        var primary = _primary == id ? (rest.Count > 0 ? rest[^1] : (EntityId?)null) : _primary;
+        Set(rest, primary);
+    }
+
+    /// <summary>選択を空にする。すでに空なら何もしない。</summary>
+    public void Clear()
+    {
+        Set([], null);
     }
 }

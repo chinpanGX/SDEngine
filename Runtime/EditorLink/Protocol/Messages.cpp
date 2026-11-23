@@ -11,6 +11,8 @@ namespace SDEngine::EditorLink
     SDENGINE_ENUM(GizmoPivot, Pivot, Center)
     SDENGINE_ENUM(GizmoSpace, Global, Local)
     SDENGINE_ENUM(PickMode, Entity, Depth)
+    SDENGINE_ENUM(InputEventKind, KeyDown, KeyUp, MouseDown, MouseUp, MouseMove, MouseWheel, Reset, Advance)
+    SDENGINE_ENUM(InputMouseButton, Left, Right, Middle)
     SDENGINE_ENUM(SyncReason, Connect, DigestMismatch, Rejected, SeqGap, AckStall, PlayStop, SceneOpen, SchemaReload,
                   Manual, DocumentReload)
     SDENGINE_ENUM(SyncFailCode, CountMismatch, DigestMismatch, BadEntity, BadDoc)
@@ -23,8 +25,13 @@ namespace SDEngine::EditorLink
     SDENGINE_STRUCT(RejectedCommand, SDENGINE_FIELD(seq), SDENGINE_FIELD(code))
     SDENGINE_STRUCT(LogEntryMessage, SDENGINE_FIELD(level), SDENGINE_FIELD(time), SDENGINE_FIELD(category),
                     SDENGINE_FIELD(message), SDENGINE_FIELD(file), SDENGINE_FIELD(line), SDENGINE_FIELD(asset))
+    SDENGINE_STRUCT(InputEventMessage, SDENGINE_FIELD(kind), SDENGINE_FIELD(button), SDENGINE_FIELD(key),
+                    SDENGINE_FIELD(x), SDENGINE_FIELD(y), SDENGINE_FIELD(wheel), SDENGINE_FIELD(seconds),
+                    SDENGINE_FIELD(ctrl), SDENGINE_FIELD(shift), SDENGINE_FIELD(alt))
+    SDENGINE_STRUCT(ViewGizmos, SDENGINE_FIELD(grid), SDENGINE_FIELD(icons), SDENGINE_FIELD(volume))
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
+    SDENGINE_STRUCT(ViewSnap, SDENGINE_FIELD(move), SDENGINE_FIELD(rotate), SDENGINE_FIELD(scale))
 
     SDENGINE_MESSAGE(Hello, MessageKind::Event, SDENGINE_FIELD(protocol_hash), SDENGINE_FIELD(schema_hash),
                      SDENGINE_FIELD(build), SDENGINE_FIELD(pid), SDENGINE_FIELD(session), SDENGINE_FIELD(phase))
@@ -69,6 +76,9 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(mode))
     SDENGINE_MESSAGE(PickAtResult, MessageKind::Response, SDENGINE_FIELD(hit), SDENGINE_FIELD(guid),
                      SDENGINE_FIELD(position), SDENGINE_FIELD(normal))
+    SDENGINE_MESSAGE(QueryNodeTree, MessageKind::Query, SDENGINE_FIELD(guid))
+    SDENGINE_MESSAGE(QueryNodeTreeResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(error),
+                     SDENGINE_FIELD(nodes), SDENGINE_FIELD(meshes), SDENGINE_FIELD(materials))
     SDENGINE_MESSAGE(DumpWorld, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))
@@ -104,9 +114,26 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(Shortcut, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(chord))
     SDENGINE_MESSAGE(DropOnView, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(guid), SDENGINE_FIELD(x),
                      SDENGINE_FIELD(y))
+    SDENGINE_MESSAGE(Picked, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(guid), SDENGINE_FIELD(ctrl),
+                     SDENGINE_FIELD(shift))
     SDENGINE_MESSAGE(QueryView, MessageKind::Query, SDENGINE_FIELD(view_id))
     SDENGINE_MESSAGE(QueryViewResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(attached),
                      SDENGINE_FIELD(width), SDENGINE_FIELD(height))
+    SDENGINE_MESSAGE(InjectInput, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(events))
+    SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed),
+                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos))
+    SDENGINE_MESSAGE(FocusSelection, MessageKind::Command, SDENGINE_FIELD(view_id))
+    SDENGINE_MESSAGE(SetViewCamera, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(position),
+                     SDENGINE_FIELD(rotation), SDENGINE_FIELD(speed), SDENGINE_FIELD(distance))
+    SDENGINE_MESSAGE(ViewCamera, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(pivot),
+                     SDENGINE_FIELD(rotation), SDENGINE_FIELD(distance), SDENGINE_FIELD(speed))
+    SDENGINE_MESSAGE(QueryViewCamera, MessageKind::Query, SDENGINE_FIELD(view_id))
+    SDENGINE_MESSAGE(QueryViewCameraResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(position),
+                     SDENGINE_FIELD(rotation), SDENGINE_FIELD(speed), SDENGINE_FIELD(pivot), SDENGINE_FIELD(distance),
+                     SDENGINE_FIELD(yaw), SDENGINE_FIELD(pitch))
+    SDENGINE_MESSAGE(QueryGizmo, MessageKind::Query, SDENGINE_FIELD(view_id))
+    SDENGINE_MESSAGE(QueryGizmoResult, MessageKind::Response, SDENGINE_FIELD(view_id), SDENGINE_FIELD(visible),
+                     SDENGINE_FIELD(center), SDENGINE_FIELD(x_axis), SDENGINE_FIELD(y_axis), SDENGINE_FIELD(z_axis))
     SDENGINE_MESSAGE(SyncBegin, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(reason),
                      SDENGINE_FIELD(entity_count))
     SDENGINE_MESSAGE(SyncDoc, MessageKind::Command, SDENGINE_FIELD(epoch), SDENGINE_FIELD(guid), SDENGINE_FIELD(kind),

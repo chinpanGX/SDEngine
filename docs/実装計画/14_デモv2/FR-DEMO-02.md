@@ -22,7 +22,7 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | 資材 | `Assets/Scenes/demo_outdoor.scene`（FR-DEMO-01 で作ったもの。変える） | — | Global Volume の Profile に Surface Cache Global Illumination オーバーライドを足し、Render Pipeline Asset の Renderer Features の Surface Cache GI を有効にする。Temporal Smoothing をデモ用の値にする（Q-DEMO-02。決めたこと 6）。比べるときのカメラは、シーンに保存したメインカメラの位置と向き（再生しないので Orbit Camera は動かない。決めたことの 2） |
-| 資材 | デモの Volume Profile（`Assets/` の `.volumeprofile`。FR-DEMO-01 で作ったもの。変える） | — | 上のオーバーライドを持つ |
+| 資材 | デモの Volume Profile（`Assets/Scenes/demo_outdoor.volumeprofile`。FR-DEMO-01 で作ったもの。変える） | — | 上のオーバーライドを持つ |
 | Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（FR-DEMO-01 で作ったもの。足す） | `--time-of-day <0〜1>` | すべての `TimeOfDay`（FR-TOD-01）の時刻をその値に固定し、再生しても進めない（Q-TOD-07 の「時刻を固定」）。パストレーサの候補を作るときと、テストの両方で使う。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す（決めたこと 4） |
 | Scene | `Scene/Systems/TimeOfDaySystem.h/.cpp`（時刻による太陽の向きの決定 FR-TOD-02 で作ったもの。足す） | `SetFixedTimeOfDay()` | 固定の時刻を持つと、時刻を進める処理を飛ばす（太陽の向き、空、影、環境光は固定の時刻から決まる。FR-TOD-02、FR-TOD-03） |
 | 画像 | `Tests/Images/demo_outdoor_pt_000.png`、`_025`、`_050`、`_075`（と `manifest.json` の項目） | — | パストレーサの間接拡散のみの正解画像。`Runtime.exe --scene Assets/Scenes/demo_outdoor.scene --time-of-day <時刻> --path-tracer indirect-diffuse --spp 4096 --seed 1 --resolution 960x540` で描き、候補として保存する（U-03-4。承認は最後の人の確認）。空と太陽を光源にする（D-GI-11）。マニフェストの項目は `"kind": "reference"`（L2 で描き直さず、テストが読むだけの画像。決めたこと 5）と、作った引数を `args` に持つ |
@@ -125,3 +125,7 @@ TEST_CASE("demo scene indirect light follows each fixed time of day")
 6. 自己解決（D-PH-31）: Temporal Smoothing は、まず FR-GI-05 の既定値のまま測り、時間安定性が 2% を超える時刻があれば 0.05 ずつ上げて（上限 0.95）測り直し、使った値と 4 パターンの結果を記録する。値はデモの Profile に置き、最後の人の確認（通し再生の目視で時刻の追従の遅れも見る）で決める。理由: Q-DEMO-02 の「デモ用に調整する」を測った値で進められ、決めた値を変えるときも Profile の 1 つの値で済む。
 7. 自己解決（D-PH-31）: 描く大きさは、SCGI とパストレーサの両方で 960 × 540 にし、相対平均誤差と時間安定性の測り方は FR-GI-04 のテストから `SurfaceCacheMeasurements` に切り出して共有する。理由: 4096 spp の屋外の正解画像を作る時間を抑えつつ、Cornell Box と同じ式で比べられ、測り方を直すときも 1 か所で済む。
 8. 自己解決（D-PH-31）: `DemoGiTests` は、ほかの L1 と別の行（`L1 demo-gi`）で回す。15% を守れない時刻があれば、許容値を変えずにその行を FAIL のままにし、この要件の状態を「実装済み・未検証」にして値を補足に書き、ほかの要件は先へ進む（06 の FR-RND-01 の決めたこと 5 と同じ扱い）。理由: テストの削除や許容値の書き換えをせずに止まらず進め、最後の人の確認で夜を除くかを決めたら、その行の扱いだけを変えれば済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+9. デモのシーンのキャラクターのエンティティの名前は、FR-DEMO-01 の決めたこと 9 の `Character` のまま変えない（この要件でシーンを変えるときも）。理由: FR-DEMO-01 の UI 自動化（`Animator: Character clip -> 1` を待つ）が、この要件のあとも同じ文字列で通る。

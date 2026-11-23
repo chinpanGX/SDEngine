@@ -35,7 +35,7 @@ public sealed class VolumeComponentViewModel : ObservableObject, IDisposable
 
     internal VolumeComponentViewModel(
         VolumeProfileDocument profile, VolumeComponentData component, ComponentSchema schema, UndoStack undo, SchemaDocument document,
-        IExternalBrowser? browser)
+        IExternalBrowser? browser, AssetReferenceCatalog? assets = null)
     {
         _profile = profile;
         Component = component;
@@ -45,7 +45,7 @@ public sealed class VolumeComponentViewModel : ObservableObject, IDisposable
         DisplayName = DisplayNames.Nicify(schema.TypeName);
         _mirror = new ComponentData(schema.TypeName);
         FillMirror();
-        _inspector = new ComponentInspectorViewModel(schema, _mirror, null, document, allowCustomEditor: false, sink: new ProfileSink(profile, schema.TypeName, undo));
+        _inspector = new ComponentInspectorViewModel(schema, _mirror, null, document, allowCustomEditor: false, sink: new ProfileSink(profile, schema.TypeName, undo), assets: assets);
         Rows = BuildRows();
         Parameters = [.. Rows.OfType<VolumeParameterViewModel>()];
 

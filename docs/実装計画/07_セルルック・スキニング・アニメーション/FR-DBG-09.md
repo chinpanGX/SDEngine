@@ -16,8 +16,8 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/Debug/ToonDebugPanel.cpp` | `SDEngine::RenderPipeline::ToonDebugPanel` | Toon パネルを自己登録する（`SDENGINE_DEBUG_PANEL`。FR-DBG-01 の `IDebugPanel`。既存ファイルを変えない）。`Describe()` で「Toon View」の `Enum` のウィジェット（下の 7 つ）を 1 つ書き、`SetWidget()` で `ToonDebugSettings` を書き換える |
-| RenderPipeline | `RenderPipeline/Toon/ToonDebugView.h` | `SDEngine::RenderPipeline::ToonDebugViewMode`、`ToonDebugSettings` | トゥーンの表示の種類の `enum class`: `Off` と、`Shading`（Lit と Shade の混ぜ具合。Shading Shift / Shading Toony を掛けたあとの係数）、`Shadow`（影の受け）、`GiEqualization`（環境光）、`Rim`（MatCap と Parametric Rim）、`Emission`、`OutlineOnly` の 6 つ（決めたことの 1）。表示名は `VRMC_materials_mtoon` 1.0 の式の項にそろえる。`ToonDebugSettings` は今の値を持つ |
+| RenderPipeline | `RenderPipeline/Debug/ToonDebugPanel.cpp` | `SDEngine::RenderPipeline::ToonDebugPanel` | Toon パネルを自己登録する（`SDENGINE_DEBUG_PANEL`。FR-DBG-01 の `IDebugPanel`。既存ファイルを変えない）。`Describe()` で、ID が `view`、表示名が「Toon View」の `Enum` のウィジェット（下の 7 つ。項目ごとに ID と表示名の組）を 1 つ書き、`SetWidget()` で `ToonDebugSettings` を書き換える（ID と値の書き方は決めたこと 3） |
+| RenderPipeline | `RenderPipeline/Toon/ToonDebugView.h` | `SDEngine::RenderPipeline::ToonDebugViewMode`、`ToonDebugSettings` | トゥーンの表示の種類の `enum class`: `Off` と、`Shading`（Lit と Shade の混ぜ具合。Shading Shift / Shading Toony を掛けたあとの係数）、`Shadow`（影の受け）、`GiEqualization`（環境光）、`Rim`（MatCap と Parametric Rim）、`Emission`、`OutlineOnly` の 6 つ（決めたことの 1）。表示名は `VRMC_materials_mtoon` 1.0 の式の項にそろえる（Off、Shading、Shadow、GI Equalization、Rim、Emission、Outline Only）。`--debug-widget` とマニフェストで使う値の ID は snake_case（`off`、`shading`、`shadow`、`gi_equalization`、`rim`、`emission`、`outline_only`。決めたこと 3）。`ToonDebugSettings` は今の値を持つ |
 | RenderPipeline | `RenderPipeline/Toon/ToonForwardPass.cpp`、`ToonOutlinePass.cpp`（足す） | — | 選んだ表示の種類を、シェーダのルート定数で渡す。`OutlineOnly` では、トゥーンの本体（パス 9 と、パス 13 の BLEND の MToon）を描かず、アウトラインだけを描く |
 | 共通ヘッダ | `Runtime/Shaders/MToonShading.h`（FR-TOON-02。足す） | `MToonDebugTerm()` | 表示の種類ごとに、式の途中の値を返す。`Shading` と `Shadow` と `GiEqualization` は係数を灰色で、`Rim` と `Emission` はその項の色を返す（露出とトーンマップを通さない。FR-SV-08 のデバッグ表示と同じ扱い） |
 | シェーダ | `Runtime/Shaders/MToon.hlsl`（足す） | — | 表示の種類が `Off` でなければ、`MToonDebugTerm()` の値を出力する |
@@ -33,8 +33,8 @@
 1. `ToonDebugViewMode` と `ToonDebugPanel` を作り、テスト 1、2 を先に書いて失敗を確かめてから通す。
 2. `MToonDebugTerm()` とテスト 3 を作って通す。
 3. `ToonForwardPass`、`ToonOutlinePass`、`MToon.hlsl` に表示の種類を足す。
-4. 6 つの表示の画像を描き、候補を作る（承認待ち。描き分け方は決めたこと 2）。
-5. `Off` のときの `test_toon` の候補との差が 0 であることを確かめる（D-TST-12 の (1)）。
+4. 6 つの表示の画像を描き、候補を作る（承認待ち。描き分け方は決めたこと 2、3）。
+5. `Off` のときの `test_toon_upper_body` の候補との差が 0 であることを確かめる（D-TST-12 の (1)）。
 6. `RunTests.bat` を回す。
 
 ### テストコード
@@ -46,13 +46,15 @@ TEST_CASE("the Toon panel is registered and lists the seven view modes")
     const auto entries = SDEngine::AutoRegistry<SDEngine::DebugPanelEntry>::GetEntries();
     CHECK(std::ranges::any_of(entries, [](const auto& entry) { return entry.name == "Toon"; }));
     const auto definition = SDEngine::WriteDebugPanelDefinition("Toon");  // FR-DBG-01 の JSON
-    CHECK(EnumNames(definition, "Toon View") ==
+    CHECK(EnumLabels(definition, "view") ==   // 表示名
           std::vector<std::string>{"Off", "Shading", "Shadow", "GI Equalization", "Rim", "Emission", "Outline Only"});
+    CHECK(EnumIds(definition, "view") ==      // --debug-widget の値（決めたこと 3）
+          std::vector<std::string>{"off", "shading", "shadow", "gi_equalization", "rim", "emission", "outline_only"});
 }
 
 TEST_CASE("changing the widget sets the toon view mode")
 {
-    // SetWidget("Toon View", "Outline Only") のあと、ToonDebugSettings の値が OutlineOnly
+    // SetWidget("view", "outline_only") のあと、ToonDebugSettings の値が OutlineOnly
 }
 
 // RenderPipeline/MToonShadingTests.cpp（L1。足す）
@@ -68,7 +70,7 @@ TEST_CASE("each debug term equals the matching intermediate value of the referen
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 表示ごとの画像テスト | Off 以外の 6 つの表示の種類ごとに、ヘッドレス実行（FR-TST-01）で `test_toon` を描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。表示の種類は `--debug-widget` で選び、マニフェストの項目の `scene` と `args` に書く（決めたこと 2） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
+| 表示ごとの画像テスト | Off 以外の 6 つの表示の種類ごとに、ヘッドレス実行（FR-TST-01）で `test_toon_upper_body` を描き、候補（`Tests/Images/`）と比べる（D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。表示の種類は `--debug-widget Toon/view=<値の ID>` で選び、マニフェストの項目 `test_toon_debug_<値の ID>`（例: `test_toon_debug_gi_equalization`）の `scene` と `args` に書く（決めたこと 2、3） | `Build/test-results.txt` の L2 の行、`Tests/Images/manifest.json` の候補の行 |
 | （補助）登録とウィジェット | `ToonDebugPanelTests.cpp`（L1） | `Build/test-results.txt` の「L1 C++ unit tests (doctest)」の行 |
 | （補助）表示の値 | `MToonShadingTests.cpp` のテスト 3（L1） | 同上 |
 | （共通）Debug Layer | エラーと警告が 0（NFR-02） | `Build/test-log.txt` |
@@ -91,3 +93,7 @@ TEST_CASE("each debug term equals the matching intermediate value of the referen
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
 2. 自己解決（D-PH-31）: デバッグパネルのウィジェットに起動時に値を入れる汎用の引数 `--debug-widget <パネル>/<ウィジェット>=<値>`（何回でも付けられる）を足す。中では、エディタからの `DebugSetWidget` と同じ関数を呼ぶ（経路を 2 つにしない）。6 つの表示の画像は、マニフェストの項目 `test_toon_debug_<表示の名前>` に `"scene": "test_toon_upper_body"` と `"args": ["--debug-widget", "Toon/View=<表示の名前>"]` を書いて描く（FR-ANIM-02 の決めたこと 3、FR-TOON-02 の決めたこと 4）。パネルとウィジェットの名前は Rendering Debugger に出す名前と同じにし、作るときに引数の名前と一緒に 40_検証 の起動の引数の注に足す。理由: 表示の種類ごとにシーンを分けずに済み、Material / Lighting のデバッグ表示（FR-DBG-07）、Post / TAA のパネル（FR-DBG-10）、GI の Debug View（FR-DBG-11）も同じ引数で画像にできる。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+3. `--debug-widget <パネル>/<ウィジェット>=<値>` の `<ウィジェット>` と `<値>` は、画面に出す表示名ではなく、パネルの定義の ID（FR-DBG-01 の `SetWidget(widget_id, value)` の `widget_id` と、`Enum` の項目の ID）で書く。決めたこと 2 の「ウィジェットの名前は Rendering Debugger に出す名前と同じ」は、パネルの名前（`Toon`）だけに当てはめ、ウィジェットと値は ID にする。この要件では、ウィジェットの ID は `view`（表示名「Toon View」）、値の ID は snake_case の `off`、`shading`、`shadow`、`gi_equalization`、`rim`、`emission`、`outline_only`（表示名は Off、Shading、Shadow、GI Equalization、Rim、Emission、Outline Only）。6 つの画像は、マニフェストの項目 `test_toon_debug_<値の ID>` に `"scene": "test_toon_upper_body"` と `"args": ["--debug-widget", "Toon/view=<値の ID>"]` を書いて描く（決めたこと 2 の `Toon/View=<表示の名前>` と `test_toon_debug_<表示の名前>` を、この形に直す）。パネルの定義の `Enum` は、項目ごとに ID と表示名の組を持つ。理由: 表示名には空白が入り（GI Equalization、Outline Only）、引数とマニフェストの項目名とファイル名にそのまま使えない。GI デバッグパネル（FR-DBG-11）の `GI/debugView=<表示>` と `test_cornell_box_gi_<表示>`、露出ヒストグラムと TAA 確認表示（FR-DBG-10）の `PostTaa/exposureHistogram=true` とも同じ書き方になる。

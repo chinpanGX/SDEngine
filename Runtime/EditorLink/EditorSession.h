@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -7,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "Core/Result.h"
@@ -153,6 +155,19 @@ namespace SDEngine::EditorLink
 
         [[nodiscard]] bool IsConnected() const;
 
+        // 心拍を始める（FR-EDT-15。21_通信と同期 3.4 節「ハングと孤児」）。専用のスレッドが、interval おきに Heartbeat
+        // を送る。 メインスレッドが止まっていても送るので、エディタは「心拍が途絶えた（応答なし）」と「心拍は来るが
+        // frameIndex が 進まない（メインループの停止）」を見分けられる。RuntimeReady を送ったあとで呼ぶ。2
+        // 回目以降は何もしない。
+        void StartHeartbeat(std::chrono::milliseconds interval = std::chrono::milliseconds(1000));
+
+        // 心拍に載せるメインループのフレーム番号。メインスレッドが毎フレーム呼ぶ。
+        void SetHeartbeatFrameIndex(int32_t frame_index);
+
+        // 長い処理（シェーダのコンパイルなど）の予告。待ってほしいミリ秒を入れる。0
+        // は予告なし、負の値は長さ不明（エディタの既定で待つ）。
+        void SetHeartbeatBusy(int32_t busy_milliseconds);
+
         // HelloReject を受けたら、終了コードが入る。main が見て、後片付けをしてその終了コードで終わる（FR-EDT-16）。
         // 何も無ければ nullopt。
         [[nodiscard]] std::optional<int32_t> GetExitRequest() const;
@@ -173,5 +188,9 @@ namespace SDEngine::EditorLink
         bool exit_on_reject = true;
         Scene::PlayController* play_controller = nullptr;
         Scene::GameClock* game_clock = nullptr;
+        std::atomic<int32_t> heartbeat_frame_index{0};
+        std::atomic<int32_t> heartbeat_busy{0};
+        // 一番最後に置く（先に止めてから、connection などを壊す）。
+        std::jthread heartbeat_thread;
     };
 }

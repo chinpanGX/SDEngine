@@ -23,9 +23,9 @@
     <None Update="Layout\DefaultLayout.xml" CopyToOutputDirectory="PreserveNewest" />
     <!-- ツールバーのアイコン（Material Symbols Outlined。Apache License 2.0、文は Fonts\MaterialSymbols-LICENSE.txt。Q-EDT-10、D-ENG-52） -->
     <Resource Include="Fonts\MaterialSymbolsOutlined.ttf" />
-    <!-- 本文のフォント（Inter を主にし、日本語の字は Noto Sans JP。SIL OFL 1.1、文は Fonts\Inter-OFL.txt、Fonts\NotoSansJP-OFL.txt。Q-EDT-09、D-ENG-52） -->
-    <Resource Include="Fonts\Inter-Variable.ttf" />
-    <Resource Include="Fonts\NotoSansJP-Variable.ttf" />
+    <!-- 本文のフォント（Noto Sans JP の Regular と Bold。SIL OFL 1.1、文は Fonts\NotoSansJP-OFL.txt。Q-EDT-09、D-ENG-72、D-ENG-73） -->
+    <Resource Include="Fonts\NotoSansJP-Regular.ttf" />
+    <Resource Include="Fonts\NotoSansJP-Bold.ttf" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Editor.Core\Editor.Core.csproj" />

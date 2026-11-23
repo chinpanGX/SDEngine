@@ -76,6 +76,53 @@
     <ClCompile Include="TextureUploader.cpp" />
     <ClInclude Include="GuidTextureTable.h" />
     <ClInclude Include="TextureUploader.h" />
+    <ClCompile Include="EditorOverlay\EditorOverlay.cpp" />
+    <ClCompile Include="EditorOverlay\EditorOverlayColors.cpp" />
+    <ClCompile Include="EditorOverlay\GridRenderer.cpp" />
+    <ClCompile Include="EditorOverlay\IconRenderer.cpp" />
+    <ClCompile Include="EditorOverlay\SelectionOutlinePass.cpp" />
+    <ClCompile Include="EditorOverlay\VolumeGizmoRenderer.cpp" />
+    <ClCompile Include="EditorPasses\IdBufferPass.cpp" />
+    <ClCompile Include="EditorPasses\PickReadback.cpp" />
+    <ClCompile Include="ImGui\ImGuiRenderer.cpp" />
+    <ClCompile Include="ImGui\StatsOverlay.cpp" />
+    <ClInclude Include="EditorOverlay\EditorOverlay.h" />
+    <ClInclude Include="EditorOverlay\EditorOverlayColors.h" />
+    <ClInclude Include="EditorOverlay\GridRenderer.h" />
+    <ClInclude Include="EditorOverlay\IconRenderer.h" />
+    <ClInclude Include="EditorOverlay\SelectionOutlinePass.h" />
+    <ClInclude Include="EditorOverlay\VolumeGizmoRenderer.h" />
+    <ClInclude Include="EditorPasses\IdBufferPass.h" />
+    <ClInclude Include="EditorPasses\PickReadback.h" />
+    <ClInclude Include="ImGui\ImGuiRenderer.h" />
+    <ClInclude Include="ImGui\StatsOverlay.h" />
+    <!-- Dear ImGui と ImGuizmo（ビューポート内の UI とギズモ。D-ENG-08、D-ENG-52）。使う .cpp だけをビルドし、警告は出さない設定にする。
+         ギズモの操作（GizmoController）は EditorLink が持つ -->
+    <ClCompile Include="..\..\External\ImGuizmo\src\ImGuizmo.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)imguizmo\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\imgui\imgui.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)imgui\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\imgui\imgui_draw.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)imgui\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\imgui\imgui_tables.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)imgui\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\External\imgui\imgui_widgets.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <ObjectFileName>$(IntDir)imgui\</ObjectFileName>
+    </ClCompile>
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderPipeline.h" />
   </ItemGroup>

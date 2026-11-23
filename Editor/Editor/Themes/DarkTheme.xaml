@@ -37,6 +37,6 @@
     <Thickness x:Key="ElementSpacing">6,4</Thickness>
     <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
 
-    <!-- Inter を主にし、Inter に無い字（日本語）を Noto Sans JP で出す（Q-EDT-09）。同梱先は Editor/Fonts/ -->
-    <FontFamily x:Key="UiFontFamily">/Fonts/#Inter, /Fonts/#Noto Sans JP</FontFamily>
+    <!-- フォントは Noto Sans JP だけ（英数字も日本語も。Q-EDT-09、D-ENG-72）。Regular と Bold の 2 ファイルから、FontWeight で太さを選ぶ。同梱先は Editor/Fonts/ -->
+    <FontFamily x:Key="UiFontFamily">/Fonts/#Noto Sans JP</FontFamily>
 </ResourceDictionary>

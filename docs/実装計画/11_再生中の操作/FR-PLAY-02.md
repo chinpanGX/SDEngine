@@ -106,3 +106,7 @@ TEST_CASE("Clip Key Input system runs before the Animator system")
 
 1. 自己解決（D-PH-31）: キーは「押し続け」ではなく、そのフレームで押されたとき（`WasKeyPressed`）だけ番号を書く。対応は `kClipKeyBindings` の固定の表に置き、同じフレームで 1 と 2 が両方押されたら表の後ろ（2）を使う。理由: 押し続けても毎フレーム書き直さず、キーを増やすときは表に 1 行足すだけで済む。
 2. 自己解決（D-PH-31）: `ClipKeyInputSystem` は Simulation の段階で `AnimatorSystem` の前（`before`）に置く。Initialization の `PlayInputSystem`（FR-PLAY-01）は段階が前なので、前後の指定は要らない。理由: 同じフレームの入力で、その更新のうちに切り替わる（FR-ANIM-04 の「次の更新で」に合う）。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+3. `--count-allocations --play` の `--play`（起動したら再生の状態にする）は、表でいちばん前にそれを使う「Animator コンポーネントとボーン更新」（FR-ANIM-02。07）で最小の形を作ったものを使う。この要件では足さない（デモ v1（FR-DEMO-01）は、`--frames` を省いたときのフレーム数だけを足す）。理由: ヒープ確保の確認（NFR-11）に要る引数が、表で前の要件でそろう（D-PH-17）。

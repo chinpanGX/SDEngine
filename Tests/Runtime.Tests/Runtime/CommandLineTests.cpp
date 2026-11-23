@@ -50,6 +50,13 @@ TEST_CASE("--no-embed draws in a standalone window even when an editor is connec
     CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
 }
 
+// FR-SV-03: テストだけの命令 InjectInput を受け付ける入口（D-EDT-16）。
+TEST_CASE("--test-mode turns on the test-only entry")
+{
+    CHECK(Parse({"--editor", "127.0.0.1:7000", "--test-mode"})->test_mode);
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->test_mode);
+}
+
 TEST_CASE("bad values of the startup arguments are refused")
 {
     CHECK_FALSE(Parse({"--editor-pid", "abc"}).has_value());
@@ -119,4 +126,50 @@ TEST_CASE("--scene-file is read with --scene, and needs it")
 TEST_CASE("--pass-timings needs --scene")
 {
     CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());
+}
+
+// NFR-10: 値の変更から Scene View に出るまでの遅れの測定（D-EDT-16）。
+TEST_CASE("--measure-latency takes the output file and needs an editor and a GPU")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:7000", "--measure-latency", "latency.json"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->measure_latency_path.has_value());
+    CHECK(options->measure_latency_path->generic_string() == "latency.json");
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->measure_latency_path.has_value());
+
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000", "--measure-latency"}).has_value());
+    CHECK_FALSE(Parse({"--measure-latency", "latency.json"}).has_value());
+    // --null-render は絵を描かないので、遅れを測れない。
+    CHECK_FALSE(
+        Parse({"--editor", "127.0.0.1:7000", "--null-render", "--measure-latency", "latency.json"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_triangle", "--measure-latency", "latency.json"}).has_value());
+}
+
+// FR-SV-02: --editor-overlay は、エディタ用の表示を描く。値（`,` 区切りの GUID）は選択アウトラインを描くエンティティ。
+TEST_CASE("--editor-overlay draws the editor overlay and takes an optional list of selected entities")
+{
+    const auto plain = Parse({"--scene", "test_overlay", "--editor-overlay"});
+    REQUIRE(plain.has_value());
+    CHECK(plain->editor_overlay);
+    CHECK(plain->overlay_selection.empty());
+
+    const auto with_selection =
+        Parse({"--scene", "test_primitives", "--editor-overlay",
+               "a6000000000000000000000000000004,a6000000000000000000000000000005", "--frames", "1"});
+    REQUIRE(with_selection.has_value());
+    CHECK(with_selection->editor_overlay);
+    REQUIRE(with_selection->overlay_selection.size() == 2);
+    CHECK(with_selection->overlay_selection[0].ToString() == "a6000000000000000000000000000004");
+    CHECK(with_selection->overlay_selection[1].ToString() == "a6000000000000000000000000000005");
+    CHECK(with_selection->frame_count == 1);
+
+    CHECK_FALSE(Parse({"--scene", "test_overlay"})->editor_overlay);
+}
+
+TEST_CASE("--editor-overlay needs --scene and a list of GUIDs")
+{
+    CHECK_FALSE(Parse({"--editor-overlay"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_overlay", "--editor-overlay", "not-a-guid"}).has_value());
+    CHECK_FALSE(
+        Parse({"--scene", "test_overlay", "--editor-overlay", "a6000000000000000000000000000004,zz"}).has_value());
 }

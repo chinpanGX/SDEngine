@@ -109,7 +109,7 @@ TEST_CASE("shadow settings default to the S-10 values")
 
 ### 実装で確かめること
 
-- Depth Bias と Normal Bias の型情報の名前（Unity の Light のシリアライズ名を Unity のファイルで確かめ、`m_` を除いて付ける。D-ENG-61 (7)）。
+- Depth Bias と Normal Bias の型情報の名前（Unity の Light のシリアライズ名を Unity のファイルで確かめ、`m_` を除いて付ける。D-ENG-61 (7)。手順は決めたこと 8）。
 - Depth Bias の値を PSO のラスタライザの深度バイアスにどう写すか（Unity の「テクセルの大きさに比例する」掛け方に合わせる。出典をコメントに書く）。
 - 4 つの分割の境目で影の濃さが段になるか（段になるときも、境目のブレンドは足さない。D-RND-05 に無いため）。
 
@@ -125,3 +125,7 @@ TEST_CASE("shadow settings default to the S-10 values")
 
 6. 自己解決（D-PH-31）: 既定値は Unity の Light と同じ Depth Bias 1、Normal Bias 1、範囲はどちらも 0〜10（型情報の `meta` の min、max）。値は `Scene::Light` のフィールドの初期値と `meta` に置き、`test_shadows` の画像を最後の人の確認で見て決める。理由: Unity のシーンの値をそのまま写せ、変えるときも 1 か所で済む。
 7. 自己解決（D-PH-31）: Point / Spot のタイルは固定の 1 つの大きさにし、既定は 512 × 512（Point は 1 面ごとに 512 × 512 を 6 枚。4096 × 4096 のアトラスに 64 枚入る）。値は `ShadowSettings` の `additional_light_tile_size` に置く。カメラからの距離で変える形や Render Pipeline Asset の欄は、要るようになったら `ShadowSettings` に足して渡す。理由: 割り当てが単純なままで、あとで欄を足すときも `ShadowSettings` を通して渡すだけで済む。
+
+### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
+
+8. 「Unity のファイルで確かめる」の手順は、固定露出と暫定トーンマップ（FR-RND-02）の決めたこと 5 に従う（docs に書いてある名前と値を正とし、無いものはこの PC の Unity 6000.6.10f1 のインストール先のファイルを読んで確かめ、確かめられないときは docs の値で進めて報告に書く）。

@@ -94,6 +94,38 @@ public sealed class PathReferenceMigrationTests : IDisposable
         Assert.Contains("guid: " + guid, VolumeProfileSerializer.Write(profile));
     }
 
+    [Fact]
+    public void A_texture_saved_by_the_old_migration_with_file_id_2800000_becomes_the_main_asset_id()
+    {
+        _rig.WriteFile("Assets/Textures/Mask.png", "x");
+        var database = RefreshedDatabase();
+        database.TryGetGuid("Assets/Textures/Mask.png", out var guid);
+        var profile = VolumeProfileSerializer.Read(VolumeSamples.SampleText, _rig.Schema);
+        var mask = profile.Find(VolumeSamples.All)!.Parameters["mask"];
+        VolumeProfileCommands.Set(profile, VolumeSamples.All, "mask", true, new JsonObject { ["guid"] = guid.ToString(), ["fileID"] = 2800000L }).Do();
+
+        var count = PathReferenceMigration.MigrateProfileReferences(profile, database);
+
+        Assert.Equal(1, count);
+        Assert.Equal(PathReferenceMigration.TextureMainFileId, mask.Value!["fileID"]!.GetValue<long>());
+        var catalog = new SDEngine.Editor.Core.Inspector.AssetReferenceCatalog(database, new SDEngine.Editor.Core.Project.PhysicalAssetFileSystem(_rig.Root));
+        Assert.Equal("Mask", catalog.FindName(mask.Value));
+    }
+
+    [Fact]
+    public void A_file_id_2800000_of_a_missing_guid_is_left_as_it_is()
+    {
+        var database = RefreshedDatabase();
+        var profile = VolumeSerializerSample();
+        var mask = profile.Find(VolumeSamples.All)!.Parameters["mask"];
+        VolumeProfileCommands.Set(profile, VolumeSamples.All, "mask", true, new JsonObject { ["guid"] = AssetGuid.NewId().ToString(), ["fileID"] = 2800000L }).Do();
+
+        Assert.Equal(0, PathReferenceMigration.MigrateProfileReferences(profile, database));
+        Assert.Equal(2800000L, mask.Value!["fileID"]!.GetValue<long>());
+    }
+
+    private VolumeProfileDocument VolumeSerializerSample() => VolumeProfileSerializer.Read(VolumeSamples.SampleText, _rig.Schema);
+
     // ---- 実際の読み込みの経路（エディタが使う、シーンを読む処理と Profile の置き場）で GUID に直ること ----
 
     [Fact]

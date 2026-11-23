@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.Hierarchy;
@@ -35,6 +36,7 @@ public partial class HierarchyPanel : UserControl
     private DropIndicatorAdorner? _indicator;
     private AdornerLayer? _indicatorLayer;
     private DropPosition _indicatorPosition;
+    private bool _runtimeNoticeShown;
 
     public HierarchyPanel()
     {
@@ -225,6 +227,11 @@ public partial class HierarchyPanel : UserControl
     {
         e.Handled = true;
         e.Effects = DragDropEffects.None;
+        if (e.Data.GetDataPresent(AssetDragData.DataFormat))
+        {
+            OnAssetDragOver(e);
+            return;
+        }
         if (Hierarchy is not { Drop: { } drop } || _dragSources.Count == 0 || !e.Data.GetDataPresent(DragFormat))
         {
             return;
@@ -246,12 +253,53 @@ public partial class HierarchyPanel : UserControl
     private void OnDragLeave(object sender, DragEventArgs e)
     {
         ClearDropIndicator();
+        _runtimeNoticeShown = false;
+    }
+
+    // Project から落とすアセット（FR-PRJ-02）。モデルだけを受け、エンティティの行の上ならその子に、シーンの行と空いた所なら最上位に作る。
+    // ほかの種類と、ランタイムが止まっているあいだは、落とせない表示にする（止まっているときは、ドラッグ 1 回につき 1 回、起動を促す文を出す）。
+    private void OnAssetDragOver(DragEventArgs e)
+    {
+        if (Hierarchy?.ModelDrop is not { } handler)
+        {
+            return;
+        }
+        ScrollNearEdge(e);
+        var asset = Inspector.AssetDragDrop.ReadAsset(e.Data);
+        var (target, _, item) = ResolveDrop(e);
+        if (handler.CanDrop(asset, target))
+        {
+            e.Effects = DragDropEffects.Copy;
+            ShowDropIndicator(item, DropPosition.Inside);
+            return;
+        }
+        ClearDropIndicator();
+        if (!_runtimeNoticeShown && handler.IsAcceptedKind(asset))
+        {
+            _runtimeNoticeShown = true;
+            handler.NoticeIfRuntimeStopped();
+        }
+    }
+
+    private void OnAssetDrop(DragEventArgs e)
+    {
+        if (Hierarchy?.ModelDrop is { } handler)
+        {
+            var (target, _, _) = ResolveDrop(e);
+            _ = handler.DropSafeAsync(Inspector.AssetDragDrop.ReadAsset(e.Data), target);
+        }
     }
 
     private void OnDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
         ClearDropIndicator();
+        _runtimeNoticeShown = false;
+        if (e.Data.GetDataPresent(AssetDragData.DataFormat))
+        {
+            OnAssetDrop(e);
+            return;
+        }
         if (Hierarchy is not { Drop: { } drop } || _dragSources.Count == 0 || !e.Data.GetDataPresent(DragFormat))
         {
             return;

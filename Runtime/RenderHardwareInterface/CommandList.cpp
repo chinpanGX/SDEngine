@@ -249,6 +249,13 @@ namespace SDEngine::RenderHardwareInterface
         this->list->RSSetScissorRects(1, &scissor);
     }
 
+    void CommandList::SetScissor(uint32_t left, uint32_t top, uint32_t right, uint32_t bottom)
+    {
+        const D3D12_RECT scissor{static_cast<LONG>(left), static_cast<LONG>(top), static_cast<LONG>(right),
+                                 static_cast<LONG>(bottom)};
+        this->list->RSSetScissorRects(1, &scissor);
+    }
+
     void CommandList::Draw(uint32_t vertex_count)
     {
         this->list->DrawInstanced(vertex_count, 1, 0, 0);
@@ -276,6 +283,62 @@ namespace SDEngine::RenderHardwareInterface
         source.SubresourceIndex = 0;
 
         this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
+    }
+
+    void CommandList::CopyTextureRegionToReadback(Texture& texture, uint32_t x, uint32_t y,
+                                                  const ReadbackBuffer& readback)
+    {
+        Check(x + readback.GetWidth() <= texture.GetWidth() && y + readback.GetHeight() <= texture.GetHeight(),
+              "読み戻しの領域がテクスチャの外");
+        Check(readback.GetBytesPerPixel() == GetBytesPerPixel(texture.GetFormat()),
+              "読み戻しのバッファとテクスチャの画素の大きさが違う");
+        this->Transition(texture, D3D12_RESOURCE_STATE_COPY_SOURCE);
+
+        D3D12_TEXTURE_COPY_LOCATION destination = {};
+        destination.pResource = readback.GetResource();
+        destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        destination.PlacedFootprint.Offset = 0;
+        destination.PlacedFootprint.Footprint.Format = Detail::ToDxgiFormat(texture.GetFormat());
+        destination.PlacedFootprint.Footprint.Width = readback.GetWidth();
+        destination.PlacedFootprint.Footprint.Height = readback.GetHeight();
+        destination.PlacedFootprint.Footprint.Depth = 1;
+        destination.PlacedFootprint.Footprint.RowPitch = readback.GetRowPitch();
+
+        D3D12_TEXTURE_COPY_LOCATION source = {};
+        source.pResource = texture.GetResource();
+        source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        source.SubresourceIndex = 0;
+
+        const D3D12_BOX box = {x, y, 0, x + readback.GetWidth(), y + readback.GetHeight(), 1};
+        this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, &box);
+    }
+
+    void CommandList::CopyDepthPixelToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback)
+    {
+        Check(depth.GetFormat() == Format::D32FloatS8X24Uint, "深度の読み戻しは D32FloatS8X24Uint だけ");
+        Check(x < depth.GetWidth() && y < depth.GetHeight(), "読み戻しの画素が深度テクスチャの外");
+        Check(readback.GetWidth() == 1 && readback.GetHeight() == 1 && readback.GetBytesPerPixel() == sizeof(float),
+              "深度の読み戻しのバッファは 1 x 1 の 4 バイト");
+        this->Transition(depth, D3D12_RESOURCE_STATE_COPY_SOURCE);
+
+        D3D12_TEXTURE_COPY_LOCATION destination = {};
+        destination.pResource = readback.GetResource();
+        destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        destination.PlacedFootprint.Offset = 0;
+        // 深度の面（面 0）は R32_FLOAT として写す。
+        destination.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32_FLOAT;
+        destination.PlacedFootprint.Footprint.Width = 1;
+        destination.PlacedFootprint.Footprint.Height = 1;
+        destination.PlacedFootprint.Footprint.Depth = 1;
+        destination.PlacedFootprint.Footprint.RowPitch = readback.GetRowPitch();
+
+        D3D12_TEXTURE_COPY_LOCATION source = {};
+        source.pResource = depth.GetResource();
+        source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        source.SubresourceIndex = 0;
+
+        const D3D12_BOX box = {x, y, 0, x + 1, y + 1, 1};
+        this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, &box);
     }
 
     void CommandList::CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,

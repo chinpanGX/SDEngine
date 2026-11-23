@@ -4,7 +4,7 @@ using Xunit;
 namespace SDEngine.Editor.UiTests.SceneFiles;
 
 // FR-EDT-09 の画面: File メニューの項目、タイトルの未保存マーク（*）、終了時の確認（Save、Don't Save、Cancel の 3 つ）。
-// 本物の Editor.exe を起動する（L2）。操作は UIA（SendInput は、デスクトップの状態によって拒否されるので使わない）。
+// 本物の Editor.exe を起動する（L2）。操作は UIA（本物のキーとマウスの入力は使わない）。
 public class SceneFileUiTests
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
