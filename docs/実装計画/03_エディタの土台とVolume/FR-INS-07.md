@@ -20,7 +20,7 @@
 
 ### 作るファイルとクラス（名前と役割だけ）
 
-型情報の参照は `{"kind":"asset","assetType":…}`（3.4 節）。型情報からの自動表示（FR-INS-03）のアセット参照の型（欄）はここで作り、その受け入れ条件もここで確かめる（D-PH-20）。値は GUID とサブアセットの fileID（`{"guid", "fileID"}`。D-CNV-09）。Volume の Profile の欄と Profile の Texture のパラメータもこの欄に替わり、GUID の参照になる（D-VOL-11）。
+型情報の参照は `{"kind":"asset","assetType":…}`（3.4 節）。型情報からの自動表示（FR-INS-03）のアセット参照の型（欄）はここで作り、その受け入れ条件もここで確かめる（D-PH-20）。値は GUID とサブアセットの fileID（`{"guid", "fileID"}`。D-CNV-09）。Volume の Profile の欄と Profile の Texture のパラメータもこの欄に替わり、GUID の参照になる（D-VOL-11）。Texture のパラメータの値をパスから GUID 参照に替えるのは、この要件で行う。C++ は `AssetRef`、ftype は `ref`、YAML は `{fileID, guid, type: 3}`（Texture 本体の fileID は 0）。前の形のパスは、ランタイムが `AssetRegistry` で GUID に引き直し、引けなければ無参照とする（D-EDT-32 (2)、D-EDT-33）。
 
 エンティティ参照の欄（`{"kind":"entity","requires":[…]}`。25_Inspector 3.4 節）も、アセット参照の欄と一緒にこの要件で作る（FR-INS-03 の決めたことの 1 から引き継ぐ）。値はエンティティの GUID（U-04）で、Hierarchy の行のドロップと、`requires` のコンポーネントを持つエンティティの選択リストで割り当てる。
 

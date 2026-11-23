@@ -166,6 +166,8 @@ CLAUDE.local.md
 # ===== Obsidian（docs を wiki として開く）=====
 # 見た目やタブなどの設定は個人ごとに変わるので、フォルダごと除外する
 docs/.obsidian/
+# 画像の確認のページ（docs/tools/Update-ImageReview.ps1 の生成物）
+docs/reviews/
 
 # ===== ルール（実体は docs/rules/。.claude/rules はそこへのジャンクション）=====
 # git がジャンクション越しに二重に追跡しないよう、ジャンクションを無視する。作成は install.ps1 -Item rules-link
@@ -184,3 +186,6 @@ compile_commands.json
 Tests/Data/Sponza/**
 !Tests/Data/Sponza/**/
 !Tests/Data/Sponza/**/*.meta
+
+# ===== 利用者が用意したフォントの元の zip（約 61 MB。D-ENG-73）=====
+docs/1次情報/Noto_Sans_JP.zip

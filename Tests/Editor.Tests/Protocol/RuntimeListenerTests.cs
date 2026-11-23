@@ -164,6 +164,36 @@ public class RuntimeListenerTests
             listener.Send(Envelope.Create(EnvelopeKind.Event, Bye.MessageType, new Bye())));
     }
 
+    [Fact]
+    public void StartThenImmediateDispose_Repeatedly_DoesNotThrowOrRaiseErrors()
+    {
+        // 開始してすぐ止めると、停止が Accept より先に済んで Not listening になる競合があった。
+        var unhandled = new List<Exception>();
+        UnhandledExceptionEventHandler handler = (_, e) => unhandled.Add((Exception)e.ExceptionObject);
+        AppDomain.CurrentDomain.UnhandledException += handler;
+        try
+        {
+            var errors = 0;
+            for (var i = 0; i < 3000; i++)
+            {
+                var listener = new RuntimeListener(0, null);
+                listener.ProtocolError += _ => Interlocked.Increment(ref errors);
+                listener.Start();
+                if (i % 3 == 1)
+                {
+                    Thread.Yield();
+                }
+                listener.Dispose();
+            }
+            Assert.Equal(0, errors);
+            Assert.Empty(unhandled);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.UnhandledException -= handler;
+        }
+    }
+
     private static RuntimeListener CreateOn(FakeUiContext ui) => new(0, ui);
 
     private static async Task WaitUntilAsync(Func<bool> condition)
