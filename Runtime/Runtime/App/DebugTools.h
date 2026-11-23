@@ -11,6 +11,7 @@
 #include "EditorLink/DebugPanelService.h"
 #include "EditorLink/FrameCaptureService.h"
 #include "EditorLink/PixCaptureService.h"
+#include "EditorLink/PlayValuesSender.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
 #include "EditorLink/StatsSender.h"
 #include "EditorLink/Sync/SyncReceiver.h"
@@ -61,6 +62,7 @@ namespace SDEngine::App
 
         std::optional<EditorLink::PixCaptureService> pix_service;
         std::optional<EditorLink::StatsSender> stats_sender;
+        std::optional<EditorLink::PlayValuesSender> play_values_sender;
         DebugPanels debug_panels;
         VolumeDebugPanelReset volume_debug_panel_reset;
         std::optional<EditorLink::DebugPanelService> debug_service;

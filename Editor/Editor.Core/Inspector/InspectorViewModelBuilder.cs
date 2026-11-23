@@ -52,7 +52,8 @@ public sealed class FieldViewModel : ObservableObject
     public bool IsOverridden => HasOverride && Stored()?["override"]?.GetValue<bool>() == true;
 
     /// <summary>今の値。Volume のフィールドは、{"override", "value"} の value を返す。</summary>
-    public JsonNode? Value => HasOverride ? Stored()?["value"] : Raw();
+    /// <summary>再生中にランタイムが返した値があれば、その値（表示だけ。データは変えない。FR-TOD-02）。</summary>
+    public JsonNode? Value => !HasOverride && _owner.PlayValueOf(Name) is { } played ? played : HasOverride ? Stored()?["value"] : Raw();
 
     public bool IsVisible
     {
@@ -200,6 +201,10 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         if (_context is not null)
         {
             _context.Scene.Changed += OnSceneChanged;
+            if (_context.PlayValues is { } playValues)
+            {
+                playValues.Changed += OnPlayValuesChanged;
+            }
         }
         Refresh();
     }
@@ -295,6 +300,10 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         if (_context is not null)
         {
             _context.Scene.Changed -= OnSceneChanged;
+            if (_context.PlayValues is { } playValues)
+            {
+                playValues.Changed -= OnPlayValuesChanged;
+            }
         }
     }
 
@@ -456,6 +465,19 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     private void OpenHelp()
     {
         _context!.Browser!.Open(_helpUrl!);
+    }
+
+    internal JsonNode? PlayValueOf(string field)
+    {
+        return _context?.PlayValues is { } store && store.TryGet(_context.Entity, TypeName, field, out var value) ? value : null;
+    }
+
+    private void OnPlayValuesChanged()
+    {
+        foreach (var field in Fields)
+        {
+            field.NotifyDataChanged();
+        }
     }
 
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e)

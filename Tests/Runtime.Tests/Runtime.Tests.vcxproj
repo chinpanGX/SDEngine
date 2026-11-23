@@ -178,6 +178,7 @@
     <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
+    <ClCompile Include="EditorLink\PlayValuesSenderTests.cpp" />
     <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
     <ClCompile Include="EditorLink\ViewDropTargetTests.cpp" />
@@ -229,6 +230,8 @@
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayTests.cpp" />
+    <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
+    <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />

@@ -46,7 +46,7 @@ namespace SDEngine::Scene
         // コマ送りの 1 フレームは、実際の経過時間ではなく固定の時間を渡す（止めていた時間で結果が変わらないように）。
         const float delta_seconds = advance.is_step ? STEP_DELTA_SECONDS : raw_delta_seconds;
 
-        SystemContext context{scene, this->game_clock.Advance(delta_seconds)};
+        SystemContext context{scene, this->game_clock.Advance(delta_seconds), advance.run_play_only};
         for (uint32_t stage = 0; stage < FRAME_TIMING_COUNT; ++stage)
         {
             // 待っているタスクの続きが、その段階のシステムより先に動く（FR-TASK-03）。

@@ -1,5 +1,5 @@
 {
-  "protocolHash": "842975137fbaf4a1",
+  "protocolHash": "22b8bba7c1744ff7",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -1374,6 +1374,30 @@
     {
       "fields": [
         {
+          "default": [],
+          "element": {
+            "default": {
+              "component": "",
+              "entity": "",
+              "field": "",
+              "value": null
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "PlayValueEntry"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "values"
+        }
+      ],
+      "kind": "evt",
+      "type": "PlayValues"
+    },
+    {
+      "fields": [
+        {
           "default": 0,
           "ftype": "int",
           "meta": {},
@@ -2511,6 +2535,35 @@
         }
       ],
       "name": "LogEntryMessage"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "entity"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "component"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "field"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "name": "PlayValueEntry"
     },
     {
       "fields": [

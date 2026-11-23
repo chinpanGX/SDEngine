@@ -8,6 +8,9 @@
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/FrameSetup.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Scene/PlayState.h"
+#include "Scene/TimeOfDay.h"
+#include "Scene/TimeOfDaySystem.h"
 
 namespace SDEngine::App
 {
@@ -195,6 +198,31 @@ namespace SDEngine::App
         return false;
     }
 
+    namespace
+    {
+        // 再生中の時刻をエディタへ返す（FR-TOD-02。Inspector の表示だけに使う）。停止と一時停止では送らない。
+        void SendPlayValues(FrameContext& context)
+        {
+            auto& sender = context.debug.play_values_sender;
+            if (!sender)
+            {
+                return;
+            }
+            Scene::Scene& scene = context.scene.scene_holder.Get();
+            if (context.scene.play_controller.GetState() != Scene::PlayState::Playing)
+            {
+                sender->Reset();
+                return;
+            }
+            std::vector<Guid> stack;
+            if (const auto clock = Scene::FindFirstTimeOfDay(scene, stack))
+            {
+                sender->Update(FrameClock::now(), clock->GetGuid(), clock->Read<Scene::TimeOfDay>().time);
+            }
+        }
+
+    } // namespace
+
     void UpdateScene(FrameContext& context)
     {
         if (!context.connection.editor)
@@ -208,6 +236,7 @@ namespace SDEngine::App
         context.graphics.hot_reload->Update();
         // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
         scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame());
+        SendPlayValues(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
         if (context.view_tools.camera_service && !context.render.gltf_mode)
         {

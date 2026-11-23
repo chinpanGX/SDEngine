@@ -61,6 +61,8 @@
     <ClCompile Include="SystemSchedule.cpp" />
     <ClCompile Include="TransformSystem.cpp" />
     <ClCompile Include="TimeOfDay.cpp" />
+    <ClCompile Include="TimeOfDayMath.cpp" />
+    <ClCompile Include="TimeOfDaySystem.cpp" />
     <ClCompile Include="Volume.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Component.h" />
@@ -94,6 +96,8 @@
     <ClInclude Include="SystemSchedule.h" />
     <ClInclude Include="TransformSystem.h" />
     <ClInclude Include="TimeOfDay.h" />
+    <ClInclude Include="TimeOfDayMath.h" />
+    <ClInclude Include="TimeOfDaySystem.h" />
     <ClInclude Include="Volume.h" />
   </ItemGroup>
   <ItemGroup>

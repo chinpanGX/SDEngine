@@ -35,6 +35,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private string? _multiSelectionMessage;
     private object? _assetView;
     private readonly Func<string, RenderPipelineAssetDocument?>? _pipelineOpener;
+    private readonly PlayValueStore? _playValues;
     private EntityHeaderViewModel? _header;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
 
@@ -45,9 +46,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
-        AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null)
+        AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
+        PlayValueStore? playValues = null)
     {
         _pipelineOpener = pipelineOpener;
+        _playValues = playValues;
         _browser = browser;
         _profiles = profiles;
         _assets = assets;
@@ -331,7 +334,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
-        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset);
+        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, _playValues);
         return
         [
             .. entity.Components
