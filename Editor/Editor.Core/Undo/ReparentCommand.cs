@@ -115,7 +115,8 @@ public sealed class ReparentCommand : IUndoableCommand
         return world;
     }
 
-    private static Matrix4x4 LocalMatrix(EntityData entity)
+    // 回転は正規化して行列にする（ランタイムの ComposeLocalMatrix と同じ。Placement からも使う）。
+    internal static Matrix4x4 LocalMatrix(EntityData entity)
     {
         if (entity.FindComponent(TransformView.TypeName) is not { } component)
         {
