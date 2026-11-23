@@ -6,6 +6,7 @@
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/RenderFeature.h"
 #include "RenderPipeline/Toon/ToonForwardPass.h"
+#include "RenderPipeline/Toon/ToonOutlinePass.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -15,6 +16,10 @@ namespace SDEngine::RenderPipeline
         if (!data.toon_draws.empty())
         {
             AddToonForwardPass(graph, depth, data);
+            if (!data.toon_outline_draws.empty())
+            {
+                AddToonOutlinePass(graph, depth, data);
+            }
         }
     }
 

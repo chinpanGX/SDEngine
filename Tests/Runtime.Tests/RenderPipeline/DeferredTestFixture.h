@@ -91,6 +91,8 @@ namespace SDEngine::Tests
         FloatImage output;
         // ProbeStencil で頼んだ画素のステンシルの値（頼んだ順）。
         std::vector<uint8_t> stencil;
+        // ProbeDepth で頼んだ画素の深度（頼んだ順）。
+        std::vector<float> depth;
     };
 
     // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
@@ -183,6 +185,12 @@ namespace SDEngine::Tests
             return static_cast<uint32_t>(this->pending_toon_materials.size() - 1);
         }
 
+        // 次の Render の終わりに、(x, y) の深度を DeferredFrame::depth へ読み戻す（頼んだ順）。
+        void ProbeDepth(uint32_t x, uint32_t y)
+        {
+            this->depth_probes.push_back({x, y});
+        }
+
         // 次の Render の終わりに、(x, y) のステンシルの値を DeferredFrame::stencil へ読み戻す（頼んだ順）。
         void ProbeStencil(uint32_t x, uint32_t y)
         {
@@ -212,7 +220,7 @@ namespace SDEngine::Tests
                 for (RenderPipeline::MToonTextureGpu* texture :
                      {&added.base_texture, &added.shade_multiply_texture, &added.shading_shift_texture,
                       &added.emissive_texture, &added.matcap_texture, &added.rim_multiply_texture,
-                      &added.normal_texture})
+                      &added.normal_texture, &added.outline_width_texture})
                 {
                     texture->index = white_index;
                 }
@@ -275,6 +283,14 @@ namespace SDEngine::Tests
                 commands.CopyStencilPixelToReadback(*this->depth, probe_x, probe_y, **created);
                 stencil_readbacks.push_back(std::move(*created));
             }
+            std::vector<std::unique_ptr<Rhi::ReadbackBuffer>> depth_readbacks;
+            for (const auto& [probe_x, probe_y] : this->depth_probes)
+            {
+                auto created = Rhi::ReadbackBuffer::Create(*this->device, 1, 1, Rhi::Format::R32Uint);
+                REQUIRE(created.has_value());
+                commands.CopyDepthPixelToReadback(*this->depth, probe_x, probe_y, **created);
+                depth_readbacks.push_back(std::move(*created));
+            }
             REQUIRE(this->frames->EndFrame().has_value());
             REQUIRE(this->frames->WaitIdle().has_value());
 
@@ -298,6 +314,15 @@ namespace SDEngine::Tests
                 REQUIRE(bytes.has_value());
                 frame.stencil.push_back((*bytes)[0]);
             }
+            for (const auto& readback : depth_readbacks)
+            {
+                auto bytes = readback->Read();
+                REQUIRE(bytes.has_value());
+                float value = 0.0f;
+                std::memcpy(&value, bytes->data(), sizeof(float));
+                frame.depth.push_back(value);
+            }
+            this->depth_probes.clear();
             this->stencil_probes.clear();
             this->last_pass_names.clear();
             for (uint32_t index = 0; index < this->graph.GetPassCount(); ++index)
@@ -421,6 +446,7 @@ namespace SDEngine::Tests
         std::optional<RenderPipeline::GpuModel> builtin_model;
         std::vector<RenderPipeline::MToonMaterialGpu> pending_toon_materials;
         std::vector<std::pair<uint32_t, uint32_t>> stencil_probes;
+        std::vector<std::pair<uint32_t, uint32_t>> depth_probes;
         RenderGraph::RenderGraph graph;
     };
 }

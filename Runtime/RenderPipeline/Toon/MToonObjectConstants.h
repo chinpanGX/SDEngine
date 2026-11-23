@@ -47,8 +47,12 @@ namespace SDEngine::RenderPipeline
         Float4 previous_world_column0;
         Float4 previous_world_column1;
         Float4 previous_world_column2;
+        // アウトライン（Toon Outline が使う）。x 幅モード（0 なし、1 world、2 screen）、y 幅、z lighting_mix。
+        Float4 outline;
+        Float4 outline_color;
+        MToonTextureConstants outline_width_texture; // G チャンネルが幅の係数
     };
-    static_assert(sizeof(MToonObjectConstants) == 624); // リングで使う ObjectConstants の個数（切り上げ）。
+    static_assert(sizeof(MToonObjectConstants) == 688); // リングで使う ObjectConstants の個数（切り上げ）。
     inline constexpr uint32_t MTOON_OBJECT_SLOTS =
         static_cast<uint32_t>((sizeof(MToonObjectConstants) + sizeof(ObjectConstants) - 1) / sizeof(ObjectConstants));
     static_assert(offsetof(MToonObjectConstants, normal) == 160);
@@ -60,6 +64,9 @@ namespace SDEngine::RenderPipeline
     static_assert(offsetof(MToonObjectConstants, alpha_mask) == 144);
     static_assert(offsetof(MToonObjectConstants, textures) == 352);
     static_assert(offsetof(MToonObjectConstants, previous_world_column0) == 576);
+    static_assert(offsetof(MToonObjectConstants, outline) == 624);
+    static_assert(offsetof(MToonObjectConstants, outline_color) == 640);
+    static_assert(offsetof(MToonObjectConstants, outline_width_texture) == 656);
 
     // マテリアルと、ワールド行列と露出から、物体の定数を作る。
     [[nodiscard]] inline MToonObjectConstants MakeMToonObjectConstants(const MToonMaterialGpu& m,
@@ -96,6 +103,13 @@ namespace SDEngine::RenderPipeline
         {
             const MToonTextureGpu& t = *sources[i];
             c.textures[i] = {t.index, t.tex_coord, t.rotation, 0, {t.offset.x, t.offset.y, t.scale.x, t.scale.y}};
+        }
+        c.outline = {static_cast<float>(m.outline_width_mode), m.outline_width_factor, m.outline_lighting_mix, 0};
+        c.outline_color = {m.outline_color.x, m.outline_color.y, m.outline_color.z, 0};
+        {
+            const MToonTextureGpu& t = m.outline_width_texture;
+            c.outline_width_texture = {
+                t.index, t.tex_coord, t.rotation, 0, {t.offset.x, t.offset.y, t.scale.x, t.scale.y}};
         }
         return c;
     }

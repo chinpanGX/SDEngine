@@ -69,6 +69,10 @@ namespace SDEngine::RenderHardwareInterface
         {
             desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
         }
+        else if (options.cull_front)
+        {
+            desc.RasterizerState.CullMode = D3D12_CULL_MODE_FRONT;
+        }
         desc.RasterizerState.DepthBias = options.depth_bias;
         desc.RasterizerState.SlopeScaledDepthBias = options.slope_scaled_depth_bias;
         desc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);

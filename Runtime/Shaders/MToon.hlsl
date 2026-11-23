@@ -26,6 +26,9 @@ static const uint TOON_AMBIENT = 208;   // SH9 の 9 係数（16 バイトずつ
 static const uint TOON_TEXTURES = 352;  // 1 つ 32 バイト x 7（base, shade, shift, emissive, matcap, rim, normal）
 static const uint TOON_TEXTURE_STRIDE = 32;
 static const uint TOON_PREVIOUS_WORLD = 576; // 前のフレームのワールド行列（float4 x 3。モーションベクトル用）
+static const uint TOON_OUTLINE = 624;         // x 幅モード（0 なし、1 world、2 screen）、y 幅、z lighting_mix
+static const uint TOON_OUTLINE_COLOR = 640;   // xyz アウトラインの色
+static const uint TOON_OUTLINE_TEXTURE = 656; // 幅テクスチャ（32 バイト。G チャンネルが幅の係数）
 
 struct ToonInterpolants
 {

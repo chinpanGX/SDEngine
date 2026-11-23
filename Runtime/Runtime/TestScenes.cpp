@@ -1067,15 +1067,16 @@ namespace SDEngine
 
         // MToon（FR-TOON-02）。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
         // 走査先で引く（Tests/Data に VRM を二重に持たない）。
-        Result<TestSceneImage> RenderToon(Rhi::Device& device, const TestSceneRequest& request,
-                                          std::string_view scene_file)
+        Result<TestSceneImage> RenderToon(
+            Rhi::Device& device, const TestSceneRequest& request, std::string_view scene_file,
+            std::string_view repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample")
         {
             return RenderEcsScene(device, request,
                                   {.scene_file = scene_file,
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample"});
+                                   .repo_asset_folder = repo_asset_folder});
         }
 
         Result<TestSceneImage> RenderToonUpperBody(Rhi::Device& device, const TestSceneRequest& request)
@@ -1086,6 +1087,40 @@ namespace SDEngine
         Result<TestSceneImage> RenderToonFullBody(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderToon(device, request, "test_toon_full_body.scene");
+        }
+
+        // Toon のアウトライン（FR-TOON-04）。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
+        // に作る派生のモデルを使う。
+        constexpr std::string_view TOON_OUTLINE_FOLDER = "Build/TestData/Toon";
+
+        Result<TestSceneImage> RenderToonOutlineNoneNear(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_none_near.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineNoneFar(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_none_far.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineWorldNear(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_world_near.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineWorldFar(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_world_far.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineScreenNear(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_screen_near.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineScreenFar(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_screen_far.scene", TOON_OUTLINE_FOLDER);
         }
 
         // Toon の透明（FR-TOON-03）。Tests/Data/Toon/toon_alpha.vrm（Tools/Make-ToonTestVrm.ps1 で作る）の
@@ -1106,21 +1141,28 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 15> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
-                                                            {"test_textured_quad", &RenderTexturedQuad},
-                                                            {"test_sponza", &RenderSponza},
-                                                            {"test_primitives", &RenderPrimitives},
-                                                            {"test_furnace", &RenderFurnace},
-                                                            {"test_debug_view", &RenderDebugView},
-                                                            {"test_overlay", &RenderOverlayScene},
-                                                            {"test_volume_gizmo", &RenderVolumeGizmoScene},
-                                                            {"test_placement", &RenderPlacementScene},
-                                                            {"test_render_graph", &RenderRenderGraph},
-                                                            {"test_clustered_lights", &RenderClusteredLights},
-                                                            {"test_shadows", &RenderShadows},
-                                                            {"test_toon_alpha", &RenderToonAlpha},
-                                                            {"test_toon_upper_body", &RenderToonUpperBody},
-                                                            {"test_toon_full_body", &RenderToonFullBody}}};
+        constexpr std::array<TestScene, 21> TEST_SCENES = {
+            {{"test_triangle", &RenderTriangle},
+             {"test_textured_quad", &RenderTexturedQuad},
+             {"test_sponza", &RenderSponza},
+             {"test_primitives", &RenderPrimitives},
+             {"test_furnace", &RenderFurnace},
+             {"test_debug_view", &RenderDebugView},
+             {"test_overlay", &RenderOverlayScene},
+             {"test_volume_gizmo", &RenderVolumeGizmoScene},
+             {"test_placement", &RenderPlacementScene},
+             {"test_render_graph", &RenderRenderGraph},
+             {"test_clustered_lights", &RenderClusteredLights},
+             {"test_shadows", &RenderShadows},
+             {"test_toon_alpha", &RenderToonAlpha},
+             {"test_toon_upper_body", &RenderToonUpperBody},
+             {"test_toon_full_body", &RenderToonFullBody},
+             {"test_toon_outline_none_near", &RenderToonOutlineNoneNear},
+             {"test_toon_outline_none_far", &RenderToonOutlineNoneFar},
+             {"test_toon_outline_world_near", &RenderToonOutlineWorldNear},
+             {"test_toon_outline_world_far", &RenderToonOutlineWorldFar},
+             {"test_toon_outline_screen_near", &RenderToonOutlineScreenNear},
+             {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

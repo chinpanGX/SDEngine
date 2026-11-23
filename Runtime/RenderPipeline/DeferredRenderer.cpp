@@ -23,6 +23,7 @@
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
+#include "Shaders/MToonOutline.h"
 #include "RenderPipeline/Toon/ToonAlpha.h"
 #include "RenderPipeline/Toon/ToonAmbient.h"
 #include "RenderPipeline/Toon/ToonLightInput.h"
@@ -143,13 +144,15 @@ namespace SDEngine::RenderPipeline
         const auto toon = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS");
         const auto toon_prepass = CompilePair(compiler, *directory, "MToonDepth.hlsl", "MToonVS", "PSDepth");
         const auto toon_transparent = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS", "PSMainTransparent");
+        const auto toon_outline = CompilePair(compiler, *directory, "MToonOutline.hlsl", "OutlineVS", "OutlinePS");
         const auto shadow_caster = CompilePair(compiler, *directory, "ShadowCaster.hlsl");
         const auto debug_view = CompilePair(compiler, *directory, "DebugView.hlsl");
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
         if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !toon || !toon_prepass ||
-            !toon_transparent || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe)
+            !toon_transparent || !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill ||
+            !wireframe)
         {
             return std::unexpected(E_FAIL);
         }
@@ -240,6 +243,25 @@ namespace SDEngine::RenderPipeline
                 return std::unexpected(toon_pso.error());
             }
             data.toon[double_sided] = std::move(*toon_pso);
+
+            if (double_sided == 0)
+            {
+                // MToon のアウトライン（パス 10）: 表面を捨て、裏面を深度 Greater で書く。
+                Rhi::GraphicsPipelineOptions outline_options;
+                outline_options.depth_format = DEPTH_FORMAT;
+                outline_options.depth_compare = Rhi::DepthCompare::Greater;
+                outline_options.depth_write = true;
+                outline_options.cull_front = true;
+                auto outline_pso =
+                    Report(Rhi::GraphicsPipelineState::Create(device, *data.root, toon_outline->vertex,
+                                                              toon_outline->pixel, toon_formats, outline_options),
+                           "MToon のアウトラインの PSO を作れない");
+                if (!outline_pso)
+                {
+                    return std::unexpected(outline_pso.error());
+                }
+                data.toon_outline = std::move(*outline_pso);
+            }
 
             // MToon の BLEND（パス 13）。Premultiplied Alpha。transparentWithZWrite で深度を書く PSO を選ぶ。
             for (int z_write = 0; z_write < 2; ++z_write)
@@ -387,6 +409,7 @@ namespace SDEngine::RenderPipeline
         d.draws.clear();
         d.transparent_draws.clear();
         d.toon_draws.clear();
+        d.toon_outline_draws.clear();
         d.punctual_light_count = 0;
         d.shadow_cascade_count = 0;
         d.shadow_atlas.tiles.clear();
@@ -598,6 +621,10 @@ namespace SDEngine::RenderPipeline
             else
             {
                 d.toon_draws.push_back(toon_draw);
+                if (ShouldDrawOutline(toon_material.outline_width_mode, alpha_mode))
+                {
+                    d.toon_outline_draws.push_back(toon_draw);
+                }
             }
         }
         SortTransparentBackToFront(d.transparent_draws);

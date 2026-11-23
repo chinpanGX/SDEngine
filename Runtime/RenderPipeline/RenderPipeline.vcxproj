@@ -95,6 +95,7 @@
     <ClCompile Include="Toon\ToonLightInput.cpp" />
     <ClCompile Include="Toon\ToonDrawList.cpp" />
     <ClCompile Include="Toon\ToonForwardPass.cpp" />
+    <ClCompile Include="Toon\ToonOutlinePass.cpp" />
     <ClCompile Include="Toon\ToonAlpha.cpp" />
     <ClCompile Include="Toon\ToonRenderFeature.cpp" />
     <ClCompile Include="Passes\ShadowMapPass.cpp" />
@@ -126,6 +127,7 @@
     <ClInclude Include="Toon\ToonLightInput.h" />
     <ClInclude Include="Toon\ToonDrawList.h" />
     <ClInclude Include="Toon\ToonForwardPass.h" />
+    <ClInclude Include="Toon\ToonOutlinePass.h" />
     <ClInclude Include="Toon\ToonAlpha.h" />
     <ClInclude Include="Toon\ToonRenderFeature.h" />
     <ClInclude Include="RenderFeature.h" />

@@ -20,7 +20,7 @@ namespace SDEngine::RenderPipeline
     };
 
     // MToonMaterialDesc（FR-TOON-01）の値と、テクスチャの bindless の番号。LitMaterialGpu と同じく、物体ごとの定数に
-    // 描くたびにコピーするので、GPU のバッファは持たない。UV アニメーションとアウトラインは、この要件では使わない
+    // 描くたびにコピーするので、GPU のバッファは持たない。UV アニメーションは、この要件では使わない
     // （Q-TOON-03、FR-TOON-03）。
     struct MToonMaterialGpu
     {
@@ -56,6 +56,12 @@ namespace SDEngine::RenderPipeline
         MToonTextureGpu normal_texture;
         bool normal_texture_set = false;
         float normal_texture_scale = 1.0f;
+        // アウトライン（FR-TOON-04）。幅テクスチャは G チャンネルが幅の係数。
+        Asset::OutlineWidthMode outline_width_mode = Asset::OutlineWidthMode::None;
+        float outline_width_factor = 0.0f;
+        Float3 outline_color = {0, 0, 0};
+        float outline_lighting_mix = 1.0f;
+        MToonTextureGpu outline_width_texture;
     };
 
     // texture_to_bindless は、ModelData::textures の添字から bindless の番号への対応。範囲の外とテクスチャ無しは

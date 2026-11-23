@@ -70,6 +70,8 @@ namespace SDEngine::RenderPipeline
         // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> toon[2];
+        // MToon のアウトライン（パス 10）。前面カリング、深度 Greater で書く。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> toon_outline;
         // MToon（OPAQUE と MASK）の Depth Prepass。ステンシルに 1 を書く。添字は double_sided。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> toon_prepass[2];
         // MToon の BLEND（Transparent のパス）。添字は [double_sided][transparentWithZWrite]。
@@ -110,6 +112,8 @@ namespace SDEngine::RenderPipeline
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
         std::vector<TransparentDrawItem> transparent_draws;
         std::vector<DeferredDrawItem> toon_draws;
+        // アウトラインを描く MToon（toon_draws のうち ShouldDrawOutline が true のもの）。
+        std::vector<DeferredDrawItem> toon_outline_draws;
         RenderHardwareInterface::DescriptorIndex ring_index = 0;
         uint32_t frame_offset = 0;
         // リングの中の ClusterConstants と PunctualLightGpu の並びの場所、ライトの数、捨てた数を読み戻す枠。
