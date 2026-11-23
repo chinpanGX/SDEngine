@@ -174,8 +174,18 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
         }
     }
 
-    /// <summary>再生中は digest を送らない（X-13）。再生の状態をつなぐのは FR-TIME-02。</summary>
-    public bool IsPlaying { get; set; }
+    /// <summary>
+    /// ランタイムが確認した再生の状態（<c>stopped</c> / <c>playing</c> / <c>paused</c>）。digest の確認は、Stopped のときだけ行う
+    /// （<see cref="WriterPolicy.IsDigestCheckAllowed"/>。X-13）。<see cref="PlaybackViewModel"/> が <c>PlayStateChanged</c> を受けて更新する。
+    /// </summary>
+    public string PlayState { get; set; } = Playback.PlaybackViewModel.Stopped;
+
+    /// <summary>再生中か。<see cref="PlayState"/> の <c>playing</c> かどうか（設定すると <c>playing</c> / <c>stopped</c> にする）。</summary>
+    public bool IsPlaying
+    {
+        get => PlayState == Playback.PlaybackViewModel.Playing;
+        set => PlayState = value ? Playback.PlaybackViewModel.Playing : Playback.PlaybackViewModel.Stopped;
+    }
 
     /// <summary>ギズモのドラッグ中は digest を送らない（X-13）。</summary>
     public bool IsDragging { get; set; }
@@ -258,7 +268,7 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
                     FailAndResync(SyncReason.AckStall);
                     return;
                 }
-                if (!IsPlaying && !IsDragging && !_digestOutstanding && now - _lastDigestAt >= _options.DigestInterval)
+                if (WriterPolicy.IsDigestCheckAllowed(PlayState) && !IsDragging && !_digestOutstanding && now - _lastDigestAt >= _options.DigestInterval)
                 {
                     SendDigestCheck();
                 }
@@ -433,7 +443,10 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
                 SendStamped(envelope);
             }
             _lastDigestAt = _time.GetUtcNow();
-            SendDigestCheck();
+            if (WriterPolicy.IsDigestCheckAllowed(PlayState))
+            {
+                SendDigestCheck();
+            }
         }
         SyncApplied?.Invoke(reason);
         if (reason == SyncReason.Connect)

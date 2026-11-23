@@ -157,6 +157,7 @@
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
+    <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
     <ClCompile Include="Scene\DeterministicStepTests.cpp" />

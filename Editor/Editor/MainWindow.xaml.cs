@@ -103,6 +103,8 @@ public partial class MainWindow : Window
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
         connection.AttachSync(_sync);
+        // 再生の停止のあとの全体送りと、再生状態ごとの digest の判定（FR-TIME-02）。
+        playback.AttachSync(_sync);
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
         testScene?.Apply(Scene, Selection, schema, database);

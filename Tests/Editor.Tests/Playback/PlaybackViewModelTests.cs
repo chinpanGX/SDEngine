@@ -38,7 +38,8 @@ public sealed class PlaybackViewModelTests
         Assert.Equal("stopped", viewModel.State);
 
         viewModel.OnPlayStateChanged("playing");
-        Assert.False(viewModel.PlayCommand.CanExecute(null));
+        // 再生中に再生のコマンドを押すと停止になる（FR-TIME-02）。
+        Assert.True(viewModel.PlayCommand.CanExecute(null));
         Assert.True(viewModel.PauseCommand.CanExecute(null));
         Assert.False(viewModel.StepCommand.CanExecute(null));
         viewModel.PauseCommand.Execute(null);
