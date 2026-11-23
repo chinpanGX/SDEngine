@@ -156,6 +156,37 @@ namespace
         }
         return nearest;
     }
+
+    // 辺の上と判定する、副軸方向の距離（画素）。幅 1 画素の線は、主軸（x と y の変化の大きい方）に直交する方向に
+    // ±0.5 画素の平行四辺形で塗られる。理屈の端の 0.5 は塗る・塗らないが規則次第なので、0.45 以内を辺の上とする。
+    constexpr float ON_EDGE_RADIUS = 0.45f;
+
+    // 辺の上の画素か。中心の主軸方向の位置が辺の内側（両端を含まない）にあり、副軸方向に辺の中心線から
+    // ON_EDGE_RADIUS 以内。端点の外側は、D3D12 の線が端点から先へ伸びないので含めない。
+    bool IsOnEdgeBody(const std::vector<Segment>& segments, PixelPoint p)
+    {
+        for (const Segment& segment : segments)
+        {
+            if (!segment.is_edge)
+            {
+                continue;
+            }
+            const float dx = segment.b.x - segment.a.x;
+            const float dy = segment.b.y - segment.a.y;
+            const bool x_major = std::abs(dx) >= std::abs(dy);
+            const float major = x_major ? (p.x - segment.a.x) / dx : (p.y - segment.a.y) / dy;
+            if (major <= 0.0f || major >= 1.0f)
+            {
+                continue;
+            }
+            const float line_minor = x_major ? segment.a.y + dy * major : segment.a.x + dx * major;
+            if (std::abs((x_major ? p.y : p.x) - line_minor) <= ON_EDGE_RADIUS)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }
 
 TEST_CASE("albedo debug view writes the linear base color within 1/255")
@@ -283,26 +314,28 @@ TEST_CASE("wireframe draws the edges in black and leaves the interior at the cle
     CHECK(stray_black == 0);
     CHECK(interior_not_background == 0);
 
-    // 辺の中点の 1 画素以内に、黒がある。
-    for (const Segment& segment : segments)
+    // 辺の上の画素（IsOnEdgeBody。辺の本体の副軸方向 ON_EDGE_RADIUS 以内）を CPU で数え上げ、すべて黒を確かめる。
+    // 判定から外すのは、辺の端点の外側と、副軸方向の距離が ON_EDGE_RADIUS を超え 0.5 以下の画素（D3D12 の線の
+    // 規則。主軸に直交する方向 ±0.5 の平行四辺形を塗るので、斜めの線の垂線の距離は 0.5 より短い）。
+    uint32_t on_edge = 0;
+    uint32_t on_edge_not_black = 0;
+    for (uint32_t y = 0; y < VIEW_SIZE; ++y)
     {
-        if (!segment.is_edge)
+        for (uint32_t x = 0; x < VIEW_SIZE; ++x)
         {
-            continue;
-        }
-        const PixelPoint middle = {(segment.a.x + segment.b.x) * 0.5f, (segment.a.y + segment.b.y) * 0.5f};
-        bool found = false;
-        for (int dy = -1; dy <= 1; ++dy)
-        {
-            for (int dx = -1; dx <= 1; ++dx)
+            const PixelPoint center = {static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f};
+            if (IsOnEdgeBody(segments, center))
             {
-                const auto x = static_cast<uint32_t>(std::floor(middle.x)) + static_cast<uint32_t>(dx);
-                const auto y = static_cast<uint32_t>(std::floor(middle.y)) + static_cast<uint32_t>(dy);
-                found = found || is_black(x, y);
+                ++on_edge;
+                if (!is_black(x, y))
+                {
+                    ++on_edge_not_black;
+                }
             }
         }
-        CHECK(found);
     }
+    CHECK(on_edge > 0);
+    CHECK(on_edge_not_black == 0);
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 

@@ -43,8 +43,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_view_pso;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_present;
         // 出力を 1 色で塗る（Wireframe の背景）。
-        // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_fill;
+        // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> wireframe;
 
         std::vector<DeferredDrawItem> draws;
