@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EditorLink/Protocol/Messages.h"
+#include "RenderPipeline/Debug/DebugViewSettings.h"
 
 namespace SDEngine::EditorLink
 {
@@ -15,5 +16,9 @@ namespace SDEngine::EditorLink
 
         // 本文の値で、Gizmos の設定を丸ごと置き換える。
         void Apply(const SetViewOptions& message) noexcept;
+
+        // Gizmos に加えて、描画モードとデバッグ表示（renderMode）を、message.view_id
+        // のビューの設定に入れる（FR-SV-08）。 値が変わったかは settings.GetRevision() で分かる。
+        void Apply(const SetViewOptions& message, RenderPipeline::DebugViewSettings& settings);
     };
 }

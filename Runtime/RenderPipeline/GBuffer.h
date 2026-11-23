@@ -16,6 +16,8 @@ namespace SDEngine::RenderPipeline
     inline constexpr RenderHardwareInterface::Format GBUFFER3_FORMAT = RenderHardwareInterface::Format::Rgba16Float;
     inline constexpr RenderHardwareInterface::Format MOTION_VECTORS_FORMAT = RenderHardwareInterface::Format::Rg16Float;
     inline constexpr RenderHardwareInterface::Format SCENE_COLOR_FORMAT = RenderHardwareInterface::Format::Rgba16Float;
+    // デバッグ表示の描画先（FR-SV-08。線形の値のまま書く）。
+    inline constexpr RenderHardwareInterface::Format DEBUG_VIEW_FORMAT = RenderHardwareInterface::Format::Rgba16Float;
     inline constexpr RenderHardwareInterface::Format DEPTH_FORMAT = RenderHardwareInterface::Format::D32FloatS8X24Uint;
 
     // GBuffer のパスが書くリソース。Depth は、呼び出し側が持つ深度のテクスチャを取り込んだもの（深度は Render Graph

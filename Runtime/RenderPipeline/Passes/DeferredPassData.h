@@ -87,6 +87,14 @@ namespace SDEngine::RenderPipeline
         uint32_t shadow_offset = 0;
         uint32_t shadow_cascade_count = 0;
         // 影を描く不透明の描画項目の数と、タイルの数（shadow_atlas.tiles.size()）は、パスが読む。
+        // デバッグ表示（FR-SV-08）。debug_view_pso は debug_view の描画先（DEBUG_VIEW_FORMAT）へ、debug_present
+        // は出力へ書く。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_view_pso;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_present;
+        // 出力を 1 色で塗る（Wireframe の背景）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_fill;
+        // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> wireframe;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
@@ -108,5 +116,7 @@ namespace SDEngine::RenderPipeline
         // GBuffer のパスの setup が作り、Deferred Lighting のパスが読む。
         GBufferTargets targets;
         RenderGraph::TextureHandle scene_color;
+        // デバッグ表示のパスが作る、線形の値の描画先（DebugViewMode が None のときは無効）。
+        RenderGraph::TextureHandle debug_view;
     };
 }

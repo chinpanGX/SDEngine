@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
 using SDEngine.Editor.Core.Schema;
@@ -24,6 +25,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly IExternalBrowser? _browser;
     private readonly VolumeProfileStore? _profiles;
     private readonly AssetReferenceCatalog? _assets;
+    private readonly MaterialStore? _materials;
+    private readonly AssetSelectionService? _assetSelection;
+    private MaterialInspectorViewModelBase? _material;
+    private AssetInfoInspectorViewModel? _assetInfo;
     private EntityId? _targetId;
     private bool _isMultiSelection;
     private string? _multiSelectionMessage;
@@ -36,19 +41,49 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口（FR-INS-07）。null のときは、名前を引けず、選択リストは None だけになる。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
-        VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null)
+        VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
+        AssetSelectionService? assetSelection = null)
     {
         _browser = browser;
         _profiles = profiles;
         _assets = assets;
+        _materials = materials;
+        _assetSelection = assetSelection;
         _scene = scene;
         _selection = selection;
         _undo = undo;
         _schema = schema;
         _selection.Changed += OnSelectionChanged;
         _scene.Changed += OnSceneChanged;
+        if (_assetSelection is not null)
+        {
+            _assetSelection.Changed += OnAssetSelectionChanged;
+        }
         Rebuild();
+        RebuildMaterial();
     }
+
+    /// <summary>
+    /// 選んでいる Material（<c>.mat</c>）の Inspector（FR-INS-08。S-09）。Project で選んだとき、<c>--select-asset</c> で選んだときに出る。
+    /// 選んでいなければ null。エンティティを選ぶと、アセットの選択は外れる。
+    /// </summary>
+    public MaterialInspectorViewModelBase? Material
+    {
+        get => _material;
+        private set => SetProperty(ref _material, value);
+    }
+
+    /// <summary>
+    /// 選んでいる Scene か Volume Profile のアセットの Inspector（FR-PRJ-04）。選んでいなければ null。
+    /// </summary>
+    public AssetInfoInspectorViewModel? AssetInfo
+    {
+        get => _assetInfo;
+        private set => SetProperty(ref _assetInfo, value);
+    }
+
+    /// <summary>Material の Inspector を出しているか（画面が、エンティティの欄と切り替える）。</summary>
+    public bool HasMaterial => _material is not null;
 
     /// <summary>1 つ選んでいるときのエンティティ。それ以外は null。</summary>
     public EntityId? TargetId
@@ -123,6 +158,12 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
+        if (_assetSelection is not null)
+        {
+            _assetSelection.Changed -= OnAssetSelectionChanged;
+        }
+        _material?.Dispose();
+        _assetInfo?.Dispose();
         _header?.Dispose();
         DisposeComponents(_components);
     }
@@ -131,7 +172,62 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         // 入力中の名前は、確定してから切り替える（Unity と同じ）。
         _header?.CommitName();
+        // エンティティを選んだら、アセットの選択は外す（Material の Inspector を閉じる）。
+        if (_selection.Selected.Count > 0)
+        {
+            _assetSelection?.Clear();
+        }
         Rebuild();
+    }
+
+    private void OnAssetSelectionChanged(object? sender, EventArgs e)
+    {
+        // アセットを選んだら、エンティティの選択は外す。
+        if (_assetSelection?.Path is not null)
+        {
+            _selection.Clear();
+        }
+        RebuildMaterial();
+    }
+
+    private void RebuildMaterial()
+    {
+        var old = _material;
+        MaterialInspectorViewModelBase? created = null;
+        if (_assetSelection?.Path is { } path && _materials is not null && path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                created = MaterialInspectorRegistry.Create(_materials.Open(path), _undo, _assets);
+            }
+            catch (MaterialException exception)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Material を開けない: {exception.Message}");
+            }
+        }
+        Material = created;
+        OnPropertyChanged(nameof(HasMaterial));
+        old?.Dispose();
+        RebuildAssetInfo();
+    }
+
+    private void RebuildAssetInfo()
+    {
+        var old = _assetInfo;
+        AssetInfoInspectorViewModel? created = null;
+        if (_assetSelection?.Path is { } path)
+        {
+            if (path.EndsWith(".scene", StringComparison.OrdinalIgnoreCase))
+            {
+                created = new SceneAssetInspectorViewModel(path);
+            }
+            else if (path.EndsWith(".volumeprofile", StringComparison.OrdinalIgnoreCase) && _profiles?.Find(path) is { } profile)
+            {
+                created = new VolumeProfileAssetInspectorViewModel(path, profile, _undo, _schema, _browser, _assets);
+            }
+        }
+        AssetInfo = created;
+        old?.Dispose();
     }
 
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e)
@@ -181,9 +277,15 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>アセット参照の欄から開く。アセットの選択を替える（エンティティの選択は外れ、Project で選んだときと同じ Inspector が出る）。</summary>
+    private void OpenAsset(string path)
+    {
+        _assetSelection?.Select(path);
+    }
+
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
-        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets);
+        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset);
         return
         [
             .. entity.Components

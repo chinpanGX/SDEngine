@@ -72,6 +72,16 @@ namespace SDEngine::EditorLink
             return this->view_options;
         }
 
+        // 描画モードとデバッグ表示（FR-SV-08。ビューごと）。描画の前に、RenderView に載せる。
+        [[nodiscard]] const RenderPipeline::DebugViewSettings& GetDebugViewSettings() const noexcept
+        {
+            return this->debug_view_settings;
+        }
+        [[nodiscard]] RenderPipeline::DebugViewSettings& GetDebugViewSettings() noexcept
+        {
+            return this->debug_view_settings;
+        }
+
         [[nodiscard]] QueryViewCameraResult AnswerQuery() const;
 
         // ViewCamera を送る間隔の下限（10 Hz）。
@@ -91,6 +101,7 @@ namespace SDEngine::EditorLink
         ShortcutFilter shortcut_filter;
         SceneCameraController camera;
         ViewOptions view_options;
+        RenderPipeline::DebugViewSettings debug_view_settings;
         std::vector<InputEvent> drained;
         uint64_t sent_revision = 0;
         bool has_sent = false;

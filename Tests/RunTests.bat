@@ -300,9 +300,25 @@ type "%OUT%"
 popd
 exit /b !FAILED!
 
+:l2resolve
+rem Image name -> scene name and extra arguments. test_debug_view_<mode> is the scene test_debug_view drawn in that mode (FR-SV-08).
+set "SCENE=%~1"
+set "SCENE_ARGS="
+if /i "%~1"=="test_debug_view_shaded" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_wireframe" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_wireframe" set "SCENE_ARGS=--draw-mode wireframe"
+if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE_ARGS=--draw-mode shaded-wireframe"
+if /i "%~1"=="test_debug_view_albedo" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_albedo" set "SCENE_ARGS=--debug-view albedo"
+if /i "%~1"=="test_debug_view_normal" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_normal" set "SCENE_ARGS=--debug-view normal"
+exit /b 0
+
 :l2image
 >> "%LOG%" echo ----- L2 image: %~1 -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
+call :l2resolve "%~1"
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! !SCENE_ARGS! --frames 1 --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
 set "L2RC=%ERRORLEVEL%"
 set /a L2_IMAGES+=1
 if "%L2RC%"=="0" goto :l2pass
@@ -359,13 +375,14 @@ mkdir "%DET%\Images"
 rem --compare reads tolerances.json one folder above the candidate.
 copy /y "%ROOT%\Tests\tolerances.json" "%DET%\tolerances.json" >nul
 >> "%LOG%" echo ----- L2 determinism: %~1 (1st run: capture) -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
+call :l2resolve "%~1"
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! !SCENE_ARGS! --frames 1 --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
 set "L2RC=%ERRORLEVEL%"
 rem Exit code 5 = the scene needs data that is not there (Sponza). Not a FAIL: a SKIP with a reason, counted in SKIP.
 if "%L2RC%"=="5" goto :l2detskip
 if not "%L2RC%"=="0" goto :l2detfail
 >> "%LOG%" echo ----- L2 determinism: %~1 (2nd run: compare) -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene %~1 --frames 1 --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! !SCENE_ARGS! --frames 1 --compare "%DET%\Images\%~1.png" > "%DET%\second-run.txt" 2>&1
 type "%DET%\second-run.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /C:"identical=true" "%DET%\second-run.txt" >nul
 if errorlevel 1 goto :l2detfail

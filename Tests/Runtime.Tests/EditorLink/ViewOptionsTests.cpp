@@ -56,3 +56,38 @@ TEST_CASE("ViewCameraService applies the Gizmos of SetViewOptions and keeps the 
     CHECK(service.GetViewOptions().show_volume);
     CHECK(service.GetCamera().GetSpeed() == doctest::Approx(7.0f));
 }
+
+// FR-SV-08: SetViewOptions の renderMode（描画モードとデバッグ表示）。
+TEST_CASE("SetViewOptions puts the render mode into the settings of that view")
+{
+    using SDEngine::RenderPipeline::DebugViewMode;
+    using SDEngine::RenderPipeline::DebugViewSettings;
+    using SDEngine::RenderPipeline::DrawMode;
+
+    ViewOptions options;
+    DebugViewSettings settings;
+    SetViewOptions message = Make(true, true, true);
+    message.view_id = 3;
+    message.render_mode = {.draw_mode = DrawMode::ShadedWireframe, .debug_view_mode = DebugViewMode::Normal};
+    options.Apply(message, settings);
+    CHECK(settings.GetDrawMode(3) == DrawMode::ShadedWireframe);
+    CHECK(settings.GetDebugViewMode(3) == DebugViewMode::Normal);
+    CHECK(settings.GetDrawMode(1) == DrawMode::Shaded);
+
+    // 本文の値で丸ごと置き換える。
+    message.render_mode = {};
+    options.Apply(message, settings);
+    CHECK(settings.GetDrawMode(3) == DrawMode::Shaded);
+    CHECK(settings.GetDebugViewMode(3) == DebugViewMode::None);
+}
+
+TEST_CASE("The render mode survives the message round trip")
+{
+    SetViewOptions message = Make(true, true, true);
+    message.render_mode = {.draw_mode = SDEngine::RenderPipeline::DrawMode::Wireframe,
+                           .debug_view_mode = SDEngine::RenderPipeline::DebugViewMode::Albedo};
+    const auto read = SDEngine::EditorLink::ReadMessage<SetViewOptions>(MakeEnvelope(message));
+    REQUIRE(read);
+    CHECK(read->render_mode.draw_mode == SDEngine::RenderPipeline::DrawMode::Wireframe);
+    CHECK(read->render_mode.debug_view_mode == SDEngine::RenderPipeline::DebugViewMode::Albedo);
+}

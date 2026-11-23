@@ -1,10 +1,12 @@
 #include "pch.h"
 #include "Asset/MaterialLoader.h"
 
+#include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <sstream>
 
+#include <nlohmann/json.hpp>
 #include <ryml_std.hpp>
 
 #include "Asset/BuiltinAssets.h"
@@ -274,5 +276,138 @@ namespace SDEngine::Asset
         std::ostringstream buffer;
         buffer << file.rdbuf();
         return LoadMaterial(buffer.str());
+    }
+
+    namespace
+    {
+        constexpr std::string_view FLOATS_PREFIX = "m_SavedProperties.m_Floats.";
+        constexpr std::string_view COLORS_PREFIX = "m_SavedProperties.m_Colors.";
+        constexpr std::string_view TEXTURES_PREFIX = "m_SavedProperties.m_TexEnvs.";
+
+        bool ApplyFloatPatch(LitMaterialDesc& desc, std::string_view name, float value)
+        {
+            if (name == "_Metallic")
+            {
+                desc.metallic = value;
+            }
+            else if (name == "_Smoothness")
+            {
+                desc.smoothness = value;
+            }
+            else if (name == "_BumpScale")
+            {
+                desc.bump_scale = value;
+            }
+            else if (name == "_OcclusionStrength")
+            {
+                desc.occlusion_strength = value;
+            }
+            else if (name == "_Cutoff")
+            {
+                desc.alpha_cutoff = value;
+            }
+            else if (name == "_AlphaClip")
+            {
+                desc.alpha_clip = value > 0.5f;
+            }
+            else if (name == "_Surface")
+            {
+                desc.surface_type = value > 0.5f ? SurfaceType::Transparent : SurfaceType::Opaque;
+            }
+            else if (name == "_Cull")
+            {
+                // URP の _Cull は 0 が Off（両面）、2 が Back。
+                desc.double_sided = value < 0.5f;
+            }
+            else
+            {
+                return false;
+            }
+            return true;
+        }
+
+        AssetRef* FindTextureSlot(LitMaterialDesc& desc, std::string_view name)
+        {
+            if (name == "_BaseMap")
+            {
+                return &desc.base_map;
+            }
+            if (name == "_MetallicGlossMap")
+            {
+                return &desc.metallic_gloss_map;
+            }
+            if (name == "_BumpMap")
+            {
+                return &desc.bump_map;
+            }
+            if (name == "_OcclusionMap")
+            {
+                return &desc.occlusion_map;
+            }
+            if (name == "_EmissionMap")
+            {
+                return &desc.emission_map;
+            }
+            return nullptr;
+        }
+    }
+
+    bool ApplyMaterialPatch(LitMaterialDesc& desc, std::string_view path, const nlohmann::json& value)
+    {
+        if (path.starts_with(FLOATS_PREFIX))
+        {
+            if (!value.is_number())
+            {
+                return false;
+            }
+            LitMaterialDesc next = desc;
+            if (!ApplyFloatPatch(next, path.substr(FLOATS_PREFIX.size()), value.get<float>()))
+            {
+                return false;
+            }
+            desc = next;
+            return true;
+        }
+        if (path.starts_with(COLORS_PREFIX))
+        {
+            const std::string_view name = path.substr(COLORS_PREFIX.size());
+            if (!value.is_array() || value.size() != 4 ||
+                !std::ranges::all_of(value, [](const nlohmann::json& item) { return item.is_number(); }))
+            {
+                return false;
+            }
+            const Float4 color = {value[0].get<float>(), value[1].get<float>(), value[2].get<float>(),
+                                  value[3].get<float>()};
+            if (name == "_BaseColor")
+            {
+                desc.base_color = color;
+            }
+            else if (name == "_EmissionColor")
+            {
+                desc.emission_color = color;
+            }
+            else
+            {
+                return false;
+            }
+            return true;
+        }
+        if (path.starts_with(TEXTURES_PREFIX))
+        {
+            AssetRef* slot = FindTextureSlot(desc, path.substr(TEXTURES_PREFIX.size()));
+            if (slot == nullptr || !value.is_object() || !value.contains("guid") || !value["guid"].is_string() ||
+                !value.contains("fileID") || !value["fileID"].is_number_integer())
+            {
+                return false;
+            }
+            const auto guid = AssetGuid::Parse(value["guid"].get<std::string>());
+            if (!guid)
+            {
+                return false;
+            }
+            *slot = AssetRef{.guid = guid->GetGuid(), .file_id = value["fileID"].get<int64_t>()};
+            return true;
+        }
+        return false;
     }
 }

@@ -43,6 +43,7 @@
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
+    <ClCompile Include="Debug\DebugViewSettings.cpp" />
     <ClCompile Include="Volume\VolumeBlendTrace.cpp" />
     <ClCompile Include="Volume\VolumeComponent.cpp" />
     <ClCompile Include="Volume\VolumeManager.cpp" />
@@ -55,6 +56,8 @@
     <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
+    <ClInclude Include="Debug\DebugViewSettings.h" />
+    <ClInclude Include="Debug\DrawMode.h" />
     <ClInclude Include="Volume\VolumeBlendTrace.h" />
     <ClInclude Include="Volume\VolumeComponent.h" />
     <ClInclude Include="Volume\VolumeComponentRegistration.h" />
@@ -74,6 +77,8 @@
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
     <ClCompile Include="Passes\TonemapPass.cpp" />
+    <ClCompile Include="Passes\DebugViewPass.cpp" />
+    <ClCompile Include="Passes\WireframePass.cpp" />
     <ClCompile Include="Exposure.cpp" />
     <ClCompile Include="ClusterGrid.cpp" />
     <ClCompile Include="PunctualLights.cpp" />
@@ -94,6 +99,8 @@
     <ClInclude Include="Passes\GBufferPass.h" />
     <ClInclude Include="Passes\DeferredLightingPass.h" />
     <ClInclude Include="Passes\TonemapPass.h" />
+    <ClInclude Include="Passes\DebugViewPass.h" />
+    <ClInclude Include="Passes\WireframePass.h" />
     <ClInclude Include="Exposure.h" />
     <ClInclude Include="ClusterGrid.h" />
     <ClInclude Include="PunctualLights.h" />

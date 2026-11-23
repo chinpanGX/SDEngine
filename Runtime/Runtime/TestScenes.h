@@ -9,6 +9,7 @@
 #include "Core/Guid.h"
 #include "Core/Result.h"
 #include "RenderGraph/PassTimingAverager.h"
+#include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -79,6 +80,9 @@ namespace SDEngine
         BarrierReport* barrier_report = nullptr;
         // true なら、エディタ用の表示（Editor Overlay と ImGui。FR-SV-02）も描く。ECS のシーンのテストシーンだけ。
         bool editor_overlay = false;
+        // 描画モードとデバッグ表示（FR-SV-08。--draw-mode、--debug-view）。ECS のシーンのテストシーンだけ。
+        RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
+        RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
         // 選択アウトラインを描くエンティティの GUID。editor_overlay のときだけ使う。空なら、テストシーンごとの既定。
         std::vector<Guid> selection;
         // GUID の表に足す走査のフォルダ（--asset-root）。Tests/Data の下のものだけが効く（それ以外は警告して無視）。

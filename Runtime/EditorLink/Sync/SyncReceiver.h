@@ -66,6 +66,13 @@ namespace SDEngine::EditorLink
         using CommandAppliedObserver = std::function<void(int32_t seq, int32_t frame_index, std::string_view type)>;
         void SetCommandAppliedObserver(CommandAppliedObserver observer);
 
+        // DocPatch、DocSet を反映する関数（Material の編集。保存していない内容を描画へ見せる）。true を返せば反映済み、
+        // false は断る（rejected に BadValue で入れて返す）。空のままなら、どちらも断る。メインスレッドの
+        // ApplyFrame の中で呼ぶ。
+        using DocPatchHandler = std::function<bool(const DocPatch& patch)>;
+        using DocSetHandler = std::function<bool(const DocSet& set)>;
+        void SetDocumentEditHandlers(DocPatchHandler on_patch, DocSetHandler on_set);
+
         // 今のシーン。ApplyFrame で替わることがあるので、毎回呼ぶ。
         [[nodiscard]] Scene::Scene& GetScene();
 
@@ -102,6 +109,8 @@ namespace SDEngine::EditorLink
         // true を返したら、このフレームの処理を止める（SyncEnd が合ったとき）。
         bool Handle(const Envelope& envelope);
         void HandleDocumentCommand(const Envelope& envelope);
+        // DocPatch、DocSet を、登録された関数へ渡す。反映できなければ false。
+        [[nodiscard]] bool ApplyDocumentEdit(const Envelope& envelope);
         void HandleSyncBegin(const Envelope& envelope);
         void HandleSyncDoc(const Envelope& envelope);
         void HandleSyncChunk(const Envelope& envelope);
@@ -123,6 +132,8 @@ namespace SDEngine::EditorLink
         std::vector<Envelope> outgoing;
 
         CommandAppliedObserver applied_observer;
+        DocPatchHandler patch_handler;
+        DocSetHandler set_handler;
         // ApplyFrame に渡された frame_index（ApplyFrame の間だけ使う）。
         int32_t current_frame = 0;
 

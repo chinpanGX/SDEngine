@@ -1,0 +1,52 @@
+<ResourceDictionary x:Class="SDEngine.Editor.Inspector.AssetInspectors"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector;assembly=Editor.Core">
+    <!-- Scene と Volume Profile のアセットを Project で選んだときの Inspector（FR-PRJ-04）。ヘッダは「名前 (種類)」とパス。
+         Scene はそれだけ（編集するプロパティを持たない。D-EDT-18）。Volume Profile は、そのあとにオーバーライドの一覧と Add Override
+         （Volume の Inspector と同じ行。VolumeEditorView の DataTemplate）と [Save]。
+         UI 自動化の ID: Inspector.Asset.Header、Inspector.Asset.Path、Inspector.Asset.Save。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <FontFamily x:Key="HeaderIconFont">/Fonts/#Material Symbols Outlined</FontFamily>
+
+    <!-- Volume のオーバーライドの行が、ComponentHeader の辞書から引くスタイル（ここはコンポーネントの外なので、同じ形をここに置く） -->
+    <Style x:Key="HeaderIconButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="FontFamily" Value="{StaticResource HeaderIconFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+
+    <Style x:Key="HeaderExpanderToggle" TargetType="ToggleButton" BasedOn="{StaticResource TreeExpanderToggle}">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <DataTemplate DataType="{x:Type vm:SceneAssetInspectorViewModel}">
+        <StackPanel Margin="8">
+            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextColorBrush}"
+                       Text="{Binding Name, StringFormat={}{0} (Scene)}" AutomationProperties.Name="{Binding Name}"
+                       AutomationProperties.AutomationId="Inspector.Asset.Header" />
+            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SubTextColorBrush}" TextWrapping="Wrap" Text="{Binding Path}"
+                       AutomationProperties.AutomationId="Inspector.Asset.Path" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:VolumeProfileAssetInspectorViewModel}">
+        <StackPanel Grid.IsSharedSizeScope="True">
+            <StackPanel Margin="8">
+                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextColorBrush}"
+                           Text="{Binding Name, StringFormat={}{0} (Volume Profile)}" AutomationProperties.Name="{Binding Name}"
+                           AutomationProperties.AutomationId="Inspector.Asset.Header" />
+                <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SubTextColorBrush}" TextWrapping="Wrap" Text="{Binding Path}"
+                           AutomationProperties.AutomationId="Inspector.Asset.Path" />
+            </StackPanel>
+            <ContentControl Content="{Binding Overrides}" Focusable="False" IsTabStop="False" />
+            <Button Content="Save" Style="{DynamicResource ThemedButton}" Margin="24,0,24,12" Padding="8,4"
+                    Click="OnAssetSaveClick" AutomationProperties.AutomationId="Inspector.Asset.Save" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

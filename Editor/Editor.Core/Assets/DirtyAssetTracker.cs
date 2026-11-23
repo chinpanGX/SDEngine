@@ -78,7 +78,7 @@ public sealed class DirtyAssetTracker
                 asset.Save();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException
-                                               or VolumeProfileException)
+                                               or VolumeProfileException or MaterialException)
             {
                 failures.Add(new IOException($"{asset.Name} を保存できない: {exception.Message}", exception));
             }

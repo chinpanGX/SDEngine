@@ -83,6 +83,18 @@
                      ToolTip="名前を含むアセットを探す。t:Texture2D のように種類でも絞れる"
                      Style="{DynamicResource ThemedTextBox}" AutomationProperties.AutomationId="Project_Search" />
 
+            <!-- + Create（S-06）。押すと、右クリックの Create と同じ項目のメニューが開く。作る先は、今開いているフォルダ（FR-PRJ-04） -->
+            <Button Grid.Row="0" x:Name="CreateButton" Content="+ Create" Margin="4,4,196,4" Padding="8,2" HorizontalAlignment="Right"
+                    Style="{DynamicResource ThemedButton}" Click="OnCreateButtonClick" AutomationProperties.AutomationId="Project_CreateButton">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Scene" Tag="Scene" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_Scene" />
+                        <MenuItem Header="Volume Profile" Tag="VolumeProfile" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_VolumeProfile" />
+                        <MenuItem Header="Material" Tag="Material" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_Material" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+
             <ListBox Grid.Row="1" x:Name="ItemList" ItemsSource="{Binding Items}"
                      MouseDoubleClick="OnItemDoubleClick" SelectionMode="Extended"
                      KeyDown="OnItemListKeyDown" AllowDrop="True" DragOver="OnDragOver" Drop="OnListDrop"
@@ -98,6 +110,12 @@
                 </ListBox.ItemsPanel>
                 <ListBox.ContextMenu>
                     <ContextMenu>
+                        <MenuItem Header="Create" AutomationProperties.AutomationId="Project_Create">
+                            <MenuItem Header="Scene" Tag="Scene" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_Scene" />
+                            <MenuItem Header="Volume Profile" Tag="VolumeProfile" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_VolumeProfile" />
+                            <MenuItem Header="Material" Tag="Material" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_Material" />
+                        </MenuItem>
+                        <Separator />
                         <MenuItem Header="Rename" InputGestureText="F2" Click="OnRenameClick"
                                   AutomationProperties.AutomationId="Project_Rename" />
                     </ContextMenu>

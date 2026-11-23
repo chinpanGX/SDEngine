@@ -114,6 +114,14 @@ public sealed class SceneViewViewModel : ObservableObject
     public void Attach(RuntimeEventRouter router, IEditorFocus focus)
     {
         CameraState.Attach(router);
+        router.Register<RenderModeChanged>(message =>
+        {
+            // Rendering Debugger（FR-DBG-07）で変わった描画モードとデバッグ表示。ツールバーの選択を直し、送り返さない。
+            if (message.ViewId == Options.ViewId)
+            {
+                Options.SetRenderModeFromRuntime(message.RenderMode);
+            }
+        });
         router.Register<ViewFocus>(message =>
         {
             if (message.ViewId == SceneViewId && message.Focused)
