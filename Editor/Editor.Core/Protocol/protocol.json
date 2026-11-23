@@ -1,5 +1,5 @@
 {
-  "protocolHash": "5e5b26a7dbb890b8",
+  "protocolHash": "543486a6ff3b7ca1",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -1632,6 +1632,17 @@
           "ftype": "float",
           "meta": {},
           "name": "cameraSpeed"
+        },
+        {
+          "default": {
+            "grid": true,
+            "icons": true,
+            "volume": true
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "gizmos",
+          "struct": "ViewGizmos"
         }
       ],
       "kind": "cmd",
@@ -2230,6 +2241,29 @@
         }
       ],
       "name": "RejectedCommand"
+    },
+    {
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "grid"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "icons"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "volume"
+        }
+      ],
+      "name": "ViewGizmos"
     }
   ]
 }

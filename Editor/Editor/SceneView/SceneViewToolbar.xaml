@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="SceneViewToolbar">
     <!-- Scene View のツールバー（FR-SV-03）。カメラ設定: 速度の数値欄（右ドラッグ中のホイールでも変わる。変えたら SceneViewOptions が
-         SetViewOptions.cameraSpeed を送る）。Gizmos、Snap、描画モードなどは FR-SV-06 などが足す。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+         SetViewOptions.cameraSpeed を送る）。Gizmos メニュー（FR-SV-06）。Snap、描画モードなどは、それぞれの要件が足す。色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <StackPanel Orientation="Horizontal" Margin="4,2">
         <TextBlock Text="Camera Speed" VerticalAlignment="Center" Margin="0,0,6,0"
                    Foreground="{DynamicResource SubTextColorBrush}" />
@@ -11,5 +11,17 @@
                  Text="{Binding CameraSpeed, Mode=TwoWay, UpdateSourceTrigger=LostFocus, StringFormat=0.###}"
                  AutomationProperties.AutomationId="SceneViewCameraSpeed"
                  ToolTip="WASD、Q、E で動く速さ（メートル毎秒）。右ドラッグ中のホイールでも変わる" />
+        <!-- Gizmos メニュー（FR-SV-06）。Grid、Icons、Volume（D-EDT-22）のチェック。変えたら SceneViewOptions が SetViewOptions.gizmos を送る。 -->
+        <Menu Margin="12,0,0,0" Background="{DynamicResource PanelBackgroundBrush}" VerticalAlignment="Center">
+            <MenuItem Header="Gizmos v" Foreground="{DynamicResource SubTextColorBrush}"
+                      AutomationProperties.AutomationId="SceneViewGizmosMenu">
+                <MenuItem Header="Grid" IsCheckable="True" IsChecked="{Binding ShowGrid, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="SceneViewGizmos_Grid" />
+                <MenuItem Header="Icons" IsCheckable="True" IsChecked="{Binding ShowIcons, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="SceneViewGizmos_Icons" />
+                <MenuItem Header="Volume" IsCheckable="True" IsChecked="{Binding ShowVolume, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="SceneViewGizmos_Volume" />
+            </MenuItem>
+        </Menu>
     </StackPanel>
 </UserControl>

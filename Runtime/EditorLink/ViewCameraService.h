@@ -10,6 +10,7 @@
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/SceneCameraController.h"
+#include "EditorLink/ViewOptions.h"
 
 namespace SDEngine::EditorLink
 {
@@ -64,6 +65,12 @@ namespace SDEngine::EditorLink
             return this->camera;
         }
 
+        // SetViewOptions の Gizmos の値（FR-SV-06）。毎フレーム、グリッドとアイコンの描画に渡す。
+        [[nodiscard]] const ViewOptions& GetViewOptions() const noexcept
+        {
+            return this->view_options;
+        }
+
         [[nodiscard]] QueryViewCameraResult AnswerQuery() const;
 
         // ViewCamera を送る間隔の下限（10 Hz）。
@@ -81,6 +88,7 @@ namespace SDEngine::EditorLink
         InputQueue queue;
         InputInjector injector;
         SceneCameraController camera;
+        ViewOptions view_options;
         std::vector<InputEvent> drained;
         uint64_t sent_revision = 0;
         bool has_sent = false;

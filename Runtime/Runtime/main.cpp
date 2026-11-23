@@ -319,7 +319,7 @@ namespace
                        SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
                        SDEngine::RenderHardwareInterface::FrameResources& frames,
                        const SDEngine::RenderPipeline::RenderScene& scene, uint64_t scene_id,
-                       const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+                       const SDEngine::RenderHardwareInterface::Texture& back_buffer, bool draw_icons)
     {
         if (!picking.HasPending())
         {
@@ -345,7 +345,7 @@ namespace
             view.pick_readback = std::make_unique<SDEngine::RenderPipeline::PickReadback>(device, frames);
         }
         if (!view.id_pass->Render(scene, view.library.GetGpuModels(), *view.renderer, back_buffer.GetWidth(),
-                                  back_buffer.GetHeight()))
+                                  back_buffer.GetHeight(), draw_icons))
         {
             CancelPendingPicks(picking);
             return;
@@ -1347,12 +1347,15 @@ namespace
                     }
                     scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
                                                  scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
+                    // Gizmos メニューの値（FR-SV-06）。エディタにつないでいないときは、すべてオン。
+                    const SDEngine::EditorLink::ViewOptions view_options =
+                        camera_service ? camera_service->GetViewOptions() : SDEngine::EditorLink::ViewOptions{};
                     // クリック選択の ID バッファ（FR-SV-04）。Editor Overlay より前。頼みがあるフレームだけ描く。
                     if (picking)
                     {
                         RenderPicking(*picking, *scene_view, **device, **heap, **frames,
                                       SDEngine::GetRenderExtractContext().scene, scene_holder.Get().GetId(),
-                                      back_buffer);
+                                      back_buffer, view_options.show_icons);
                     }
                     // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
                     if (editor != nullptr && !scene_view->overlay_failed)
@@ -1374,8 +1377,12 @@ namespace
                         }
                         if (scene_view->overlay)
                         {
+                            // Gizmos メニューの Grid と Icons（FR-SV-06）。オフなら描かない。
                             const SDEngine::RenderPipeline::EditorOverlayOptions overlay_options{
-                                .stats = &frame_stats, .imgui_client = gizmo ? &*gizmo : nullptr};
+                                .draw_grid = view_options.show_grid,
+                                .draw_icons = view_options.show_icons,
+                                .stats = &frame_stats,
+                                .imgui_client = gizmo ? &*gizmo : nullptr};
                             const SDEngine::RenderPipeline::RenderScene& render_scene =
                                 SDEngine::GetRenderExtractContext().scene;
                             scene_view->overlay->RenderOverlay(render_scene, scene_view->library.GetGpuModels(),
