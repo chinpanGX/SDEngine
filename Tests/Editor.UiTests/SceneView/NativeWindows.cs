@@ -105,6 +105,21 @@ internal static class NativeWindows
         PostMessage(handle, message, new IntPtr(keys), new IntPtr(((y & 0xFFFF) << 16) | (x & 0xFFFF)));
     }
 
+    /// <summary>窓の中心を、左ボタンで押して離す（WM_LBUTTONDOWN と WM_LBUTTONUP を直接送る。実際のカーソルとフォーカスは動かさない）。</summary>
+    public static void PostLeftClickAtCenter(IntPtr handle)
+    {
+        var rect = GetScreenRect(handle);
+        var (x, y) = (rect.Width / 2, rect.Height / 2);
+        PostMouse(handle, 0x0201, x, y, 0x0001);
+        PostMouse(handle, 0x0202, x, y);
+    }
+
+    /// <summary>窓へ WM_KEYDOWN を直接送る（実際のキーボードは使わない。修飾キーの状態は、受け手のテスト用の入口で別に決める）。</summary>
+    public static void PostKeyDown(IntPtr handle, int virtualKey)
+    {
+        PostMessage(handle, 0x0100, new IntPtr(virtualKey), IntPtr.Zero);
+    }
+
     /// <summary>
     /// 別プロセスの窓へ、WM_COPYDATA で文字列を送る（ランタイムのテスト用の入口。<c>SDENGINE_TEST_INPUT_HOOK</c> を付けて起動したときだけ受ける）。
     /// 受け手が処理し終えるまで待つ。受け取られれば true。

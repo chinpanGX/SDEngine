@@ -11,6 +11,14 @@ struct HWND__;
 
 namespace SDEngine
 {
+    // 修飾キーを押しているか。
+    struct ModifierKeys
+    {
+        bool ctrl = false;
+        bool shift = false;
+        bool alt = false;
+    };
+
     // 子ウィンドウが受けた入力。ウィンドウを作ったスレッドから呼ばれる。
     struct ChildWindowEvents
     {
@@ -18,6 +26,9 @@ namespace SDEngine
         std::function<void(bool focused)> on_focus;
         // chord は Ctrl+Z の形。
         std::function<void(std::string_view chord)> on_shortcut;
+        // 修飾キーの状態の取り方。空のときは GetKeyState（実際のキーボードの状態）を使う。テストが、実際のキーを押さずに
+        // WM_KEYDOWN だけで Ctrl+Z を起こすために、差し替えられる（テスト用の設定のときだけ、呼び側が設定する）。
+        std::function<ModifierKeys()> get_modifiers;
         // テスト用の入口。WM_COPYDATA（dwData が
         // TEST_INPUT_COPYDATA_ID）の文字列を渡す。呼び側が、テスト用の設定のときだけ設定する。
         // 実際のカーソルやドラッグを使わずに、別プロセスのテストが入力を起こすため。

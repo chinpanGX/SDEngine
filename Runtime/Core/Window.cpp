@@ -217,11 +217,18 @@ namespace SDEngine
                 break;
             case WM_KEYDOWN:
                 // Ctrl+Z だけの最小の転送（D-PH-17）。入力の分類は FR-EDT-07 が足す。
-                if (wparam == static_cast<uintptr_t>('Z') && GetKeyState(VK_CONTROL) < 0 &&
-                    GetKeyState(VK_SHIFT) >= 0 && GetKeyState(VK_MENU) >= 0 && window->child_events.on_shortcut)
+                if (wparam == static_cast<uintptr_t>('Z') && window->child_events.on_shortcut)
                 {
-                    window->child_events.on_shortcut("Ctrl+Z");
-                    return 0;
+                    const ModifierKeys keys = window->child_events.get_modifiers
+                                                  ? window->child_events.get_modifiers()
+                                                  : ModifierKeys{.ctrl = GetKeyState(VK_CONTROL) < 0,
+                                                                 .shift = GetKeyState(VK_SHIFT) < 0,
+                                                                 .alt = GetKeyState(VK_MENU) < 0};
+                    if (keys.ctrl && !keys.shift && !keys.alt)
+                    {
+                        window->child_events.on_shortcut("Ctrl+Z");
+                        return 0;
+                    }
                 }
                 break;
             default:

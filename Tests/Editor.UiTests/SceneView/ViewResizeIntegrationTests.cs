@@ -122,25 +122,70 @@ public sealed class ViewResizeIntegrationTests
     [GpuDesktopFact]
     public async Task AClickAndCtrlZOnTheChildWindow_SendViewFocusThenShortcut()
     {
-        using var parent = TestParentWindow.Create();
-        using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
-        using var client = new RuntimeQueryClient(manager.Channel);
-        manager.Start();
-        await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
-        client.Send(EnvelopeKind.Command, ViewAttach.MessageType, new ViewAttach { ParentHwnd = parent.Handle.ToInt64(), Width = 400, Height = 300 });
-        await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, _ => true, TimeSpan.FromSeconds(20));
-        var child = NativeWindows.FindChild(parent.Handle, "SDEngine.Window");
-        var rect = NativeWindows.GetScreenRect(child);
+        // 実際のカーソルとキーボードは奪うので使わない。子ウィンドウへ WM_LBUTTONDOWN/UP と WM_KEYDOWN を直接送る。
+        // Ctrl の判定は GetKeyState に頼らず、ランタイムのテスト用の入口（SDENGINE_TEST_INPUT_HOOK）で「modifiers ctrl」と差し替える。
+        var previous = Environment.GetEnvironmentVariable(TestInputHookVariable);
+        Environment.SetEnvironmentVariable(TestInputHookVariable, "1");
+        try
+        {
+            using var parent = TestParentWindow.Create();
+            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+            using var client = new RuntimeQueryClient(manager.Channel);
+            manager.Start();
+            await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
+            client.Send(EnvelopeKind.Command, ViewAttach.MessageType, new ViewAttach { ParentHwnd = parent.Handle.ToInt64(), Width = 400, Height = 300 });
+            await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, _ => true, TimeSpan.FromSeconds(20));
+            var child = NativeWindows.FindChild(parent.Handle, "SDEngine.Window");
 
-        FlaUI.Core.Input.Mouse.Click(new System.Drawing.Point(rect.Left + (rect.Width / 2), rect.Top + (rect.Height / 2)));
-        await client.WaitForEventAsync<ViewFocus>(ViewFocus.MessageType, focus => focus.Focused, TimeSpan.FromSeconds(10));
-        FlaUI.Core.Input.Keyboard.TypeSimultaneously(FlaUI.Core.WindowsAPI.VirtualKeyShort.CONTROL, FlaUI.Core.WindowsAPI.VirtualKeyShort.KEY_Z);
+            NativeWindows.PostLeftClickAtCenter(child);
+            await client.WaitForEventAsync<ViewFocus>(ViewFocus.MessageType, focus => focus.Focused, TimeSpan.FromSeconds(10));
+            Assert.True(NativeWindows.SendCopyData(child, TestInputCopyDataId, "modifiers ctrl"), "子ウィンドウがテスト用の入口を受け取らなかった");
+            NativeWindows.PostKeyDown(child, 'Z');
 
-        var shortcut = await client.WaitForEventAsync<Shortcut>(Shortcut.MessageType, _ => true, TimeSpan.FromSeconds(10));
-        Assert.Equal("Ctrl+Z", shortcut.Chord);
-        // ViewFocus が先（届いた順）。
-        var types = client.EventTypesInOrder();
-        Assert.True(types.IndexOf(ViewFocus.MessageType) < types.IndexOf(Shortcut.MessageType), string.Join(",", types));
+            var shortcut = await client.WaitForEventAsync<Shortcut>(Shortcut.MessageType, _ => true, TimeSpan.FromSeconds(10));
+            Assert.Equal("Ctrl+Z", shortcut.Chord);
+            // ViewFocus が先（届いた順）。
+            var types = client.EventTypesInOrder();
+            Assert.True(types.IndexOf(ViewFocus.MessageType) < types.IndexOf(Shortcut.MessageType), string.Join(",", types));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(TestInputHookVariable, previous);
+        }
+    }
+
+    [GpuDesktopFact]
+    public async Task ZWithoutCtrl_IsNotForwardedAsAShortcut()
+    {
+        // 修飾キーの状態を差し替えられる入口があるので、Ctrl が押されていない Z は転送しないことも、WM_KEYDOWN で確かめる。
+        var previous = Environment.GetEnvironmentVariable(TestInputHookVariable);
+        Environment.SetEnvironmentVariable(TestInputHookVariable, "1");
+        try
+        {
+            using var parent = TestParentWindow.Create();
+            using var manager = RuntimeConnectionManager.CreateForRealRuntime(RuntimeExe.Path, "--debug-layer");
+            using var client = new RuntimeQueryClient(manager.Channel);
+            manager.Start();
+            await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
+            client.Send(EnvelopeKind.Command, ViewAttach.MessageType, new ViewAttach { ParentHwnd = parent.Handle.ToInt64(), Width = 400, Height = 300 });
+            await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, _ => true, TimeSpan.FromSeconds(20));
+            var child = NativeWindows.FindChild(parent.Handle, "SDEngine.Window");
+
+            // SendMessage（修飾キーの差し替え）は、先に PostMessage した WM_KEYDOWN より先に処理されるので、1 つずつ受け取ってから次へ進む。
+            Assert.True(NativeWindows.SendCopyData(child, TestInputCopyDataId, "modifiers ctrl"));
+            NativeWindows.PostKeyDown(child, 'Z');
+            await client.WaitForEventAsync<Shortcut>(Shortcut.MessageType, _ => true, TimeSpan.FromSeconds(10));
+
+            Assert.True(NativeWindows.SendCopyData(child, TestInputCopyDataId, "modifiers shift"));
+            NativeWindows.PostKeyDown(child, 'Z');
+            Thread.Sleep(1000);
+            // Ctrl の 1 回だけが届き、Shift だけの Z は転送されない。
+            Assert.Equal(1, client.EventTypesInOrder().Count(type => type == Shortcut.MessageType));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(TestInputHookVariable, previous);
+        }
     }
 
     [GpuDesktopFact]
