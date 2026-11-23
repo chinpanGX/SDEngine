@@ -2,8 +2,9 @@
 
 #include "RenderPipeline/Toon/ToonRenderFeature.h"
 
+#include "Core/AutoRegistry.h"
 #include "RenderPipeline/Passes/DeferredPassData.h"
-#include "RenderPipeline/RenderFeatureRegistry.h"
+#include "RenderPipeline/RenderFeature.h"
 #include "RenderPipeline/Toon/ToonForwardPass.h"
 
 namespace SDEngine::RenderPipeline
@@ -19,10 +20,8 @@ namespace SDEngine::RenderPipeline
 
     namespace
     {
-        // 自己登録。DeferredRenderer が AddPasses を参照するので、この翻訳単位はリンクから落ちない。
-        [[maybe_unused]] const bool REGISTERED = [] {
-            RenderFeatureRegistry::Register({ToonRenderFeature::NAME, &ToonRenderFeature::AddPasses});
-            return true;
-        }();
+        // 自己登録。RenderPipeline.lib は /WHOLEARCHIVE で残す（D-PH-15）。
+        SDENGINE_AUTO_REGISTER(RenderFeatureEntry, ToonRenderFeature,
+                               {.name = ToonRenderFeature::NAME, .add_passes = &ToonRenderFeature::AddPasses});
     }
 }

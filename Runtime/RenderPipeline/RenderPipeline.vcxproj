@@ -128,7 +128,7 @@
     <ClInclude Include="Toon\ToonForwardPass.h" />
     <ClInclude Include="Toon\ToonAlpha.h" />
     <ClInclude Include="Toon\ToonRenderFeature.h" />
-    <ClInclude Include="RenderFeatureRegistry.h" />
+    <ClInclude Include="RenderFeature.h" />
     <ClInclude Include="Toon\MToonObjectConstants.h" />
     <ClInclude Include="Passes\ShadowMapPass.h" />
     <ClInclude Include="Shadows\ShadowConstants.h" />

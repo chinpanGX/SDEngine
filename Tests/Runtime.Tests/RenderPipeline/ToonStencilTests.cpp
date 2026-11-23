@@ -39,9 +39,18 @@ namespace
 
     // 奥に巨大な Lit の球（前の面は z=10。画面いっぱい）、手前に小さい Toon の球。(32, 32) は Toon の球の上、(32, 8) は
     // Lit の球だけ。
-    std::vector<uint8_t> RenderAndProbe(bool blend)
+    struct ProbeResult
+    {
+        std::vector<uint8_t> stencil;
+        // Deferred Lighting 直後の Scene Color の R（Toon Forward を足さずに描いた値）。
+        float toon_pixel_r = 0.0f;
+        float lit_pixel_r = 0.0f;
+    };
+
+    ProbeResult RenderAndProbe(bool blend, bool skip_features)
     {
         DeferredFixture fixture(TARGET_SIZE, TARGET_SIZE);
+        fixture.skip_render_features = skip_features;
         RenderPipeline::MToonMaterialGpu toon;
         toon.blend = blend;
         const uint32_t toon_index = fixture.AddToonMaterial(toon);
@@ -60,13 +69,18 @@ namespace
 
         const Tests::DeferredFrame frame = fixture.Render(scene);
         CHECK(fixture.GetDebugMessageCount() == 0);
-        return frame.stencil;
+        ProbeResult result;
+        result.stencil = frame.stencil;
+        result.toon_pixel_r = frame.scene_color.At(TARGET_SIZE / 2, TARGET_SIZE / 2, 0);
+        result.lit_pixel_r = frame.scene_color.At(TARGET_SIZE / 2, 8, 0);
+        return result;
     }
 }
 
 TEST_CASE("toon pixels are marked in the stencil and skipped by deferred lighting") // FR-TOON-03
 {
-    const std::vector<uint8_t> stencil = RenderAndProbe(false);
+    const ProbeResult result = RenderAndProbe(false, false);
+    const std::vector<uint8_t>& stencil = result.stencil;
     REQUIRE(stencil.size() == 2);
     CHECK(stencil[0] == 1);
     CHECK(stencil[1] == 0);
@@ -74,8 +88,17 @@ TEST_CASE("toon pixels are marked in the stencil and skipped by deferred lightin
 
 TEST_CASE("BLEND toon pixels are not marked in the stencil") // FR-TOON-03
 {
-    const std::vector<uint8_t> stencil = RenderAndProbe(true);
+    const ProbeResult result = RenderAndProbe(true, false);
+    const std::vector<uint8_t>& stencil = result.stencil;
     REQUIRE(stencil.size() == 2);
     CHECK(stencil[0] == 0);
     CHECK(stencil[1] == 0);
+}
+
+TEST_CASE("deferred lighting leaves the toon pixel at the clear color and writes the lit pixel") // FR-TOON-03
+{
+    // Toon Forward を足さずに描く。Scene Color は Deferred Lighting の結果のまま。クリア色は (0, 0, 0, 0)。
+    const ProbeResult result = RenderAndProbe(false, true);
+    CHECK(result.toon_pixel_r == 0.0f);
+    CHECK(result.lit_pixel_r > 0.0f);
 }

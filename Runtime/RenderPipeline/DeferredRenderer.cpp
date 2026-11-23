@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "Core/Assert.h"
+#include "Core/AutoRegistry.h"
 #include "Core/Log.h"
 #include "Core/PhysicalCamera.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -35,7 +36,7 @@
 #include "RenderPipeline/Passes/TonemapPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
-#include "RenderPipeline/Toon/ToonRenderFeature.h"
+#include "RenderPipeline/RenderFeature.h"
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
@@ -796,7 +797,13 @@ namespace SDEngine::RenderPipeline
             AddShadowMapPass(graph, d);
             AddClusteredLightCullingPass(graph, d);
             AddDeferredLightingPass(graph, d);
-            ToonRenderFeature::AddPasses(graph, depth, d);
+            if (!view.skip_render_features)
+            {
+                for (const RenderFeatureEntry& feature : AutoRegistry<RenderFeatureEntry>::GetEntries())
+                {
+                    feature.add_passes(graph, depth, d);
+                }
+            }
             if (!d.transparent_draws.empty())
             {
                 AddTransparentPass(graph, depth, d);

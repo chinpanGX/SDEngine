@@ -97,6 +97,9 @@ namespace SDEngine::Tests
     class DeferredFixture
     {
       public:
+        // true なら、Toon Forward などの Render Feature を足さずに描く（Deferred Lighting 直後の Scene Color を見る）。
+        bool skip_render_features = false;
+
         DeferredFixture(uint32_t width_in, uint32_t height_in) : width(width_in), height(height_in)
         {
             namespace Rhi = RenderHardwareInterface;
@@ -232,6 +235,7 @@ namespace SDEngine::Tests
                 RenderPipeline::MakeRenderView(scene, this->width, this->height, this->depth.get());
             view.draw_mode = draw_mode;
             view.debug_view_mode = debug_view_mode;
+            view.skip_render_features = this->skip_render_features;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
                                    output_handle);
