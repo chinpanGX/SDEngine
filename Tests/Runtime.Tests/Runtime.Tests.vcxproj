@@ -75,6 +75,7 @@
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
     <ClCompile Include="Asset\VrmImporterTests.cpp" />
+    <ClCompile Include="Asset\VrmaImporterTests.cpp" />
     <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
     <ClCompile Include="Asset\BuiltinAssetsTests.cpp" />
