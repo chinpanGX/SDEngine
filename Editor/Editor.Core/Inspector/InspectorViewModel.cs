@@ -27,6 +27,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private EntityId? _targetId;
     private bool _isMultiSelection;
     private string? _multiSelectionMessage;
+    private object? _assetView;
     private EntityHeaderViewModel? _header;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
 
@@ -125,6 +126,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         _scene.Changed -= OnSceneChanged;
         _header?.Dispose();
         DisposeComponents(_components);
+        ShowAsset(null);
     }
 
     private void OnSelectionChanged(object? sender, EventArgs e)
@@ -132,6 +134,32 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         // 入力中の名前は、確定してから切り替える（Unity と同じ）。
         _header?.CommitName();
         Rebuild();
+        if (_selection.Selected.Count > 0)
+        {
+            ShowAsset(null);
+        }
+    }
+
+    /// <summary>
+    /// シーンのオブジェクトを選んでいないときに、アセットの Inspector（Render Pipeline Asset など。FR-INS-09）を出す。
+    /// null で消す。オブジェクトを選ぶと消える。入れ替えたとき、前のものが IDisposable なら Dispose する。
+    /// </summary>
+    public void ShowAsset(object? view)
+    {
+        var old = _assetView;
+        if (ReferenceEquals(old, view))
+        {
+            return;
+        }
+        AssetView = view;
+        (old as IDisposable)?.Dispose();
+    }
+
+    /// <summary>表示中のアセットの Inspector の ViewModel。無ければ null。</summary>
+    public object? AssetView
+    {
+        get => _assetView;
+        private set => SetProperty(ref _assetView, value);
     }
 
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e)

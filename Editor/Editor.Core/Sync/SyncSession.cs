@@ -535,7 +535,7 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
             Reason = reason,
             EntityCount = _scene.EntityCount,
         }));
-        foreach (var (kind, guid) in references)
+        foreach (var (kind, guid) in references.Concat(_documents?.ExtraDocuments ?? []))
         {
             if (_documents?.GetYaml(kind, guid) is { } yaml)
             {

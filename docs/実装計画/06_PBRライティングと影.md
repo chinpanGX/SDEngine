@@ -16,6 +16,6 @@ GBuffer、Lit、クラスタードライト、影。
 | 描画モード切替とデバッグ表示 | FR-SV-08 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](06_PBRライティングと影/FR-SV-08.md) | 未着手 |
 | Material（Lit）の Inspector | FR-INS-08 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-08.md) | 未着手 |
 | アセットの新規作成 | FR-PRJ-04 | [26_Project](../仕様書/エディタ/26_Project.md) | Material の作成と編集を確かめるため、Material（Lit）の Inspector（FR-INS-08）のあとに置く。[作業の計画](06_PBRライティングと影/FR-PRJ-04.md) | 未着手 |
-| Render Pipeline Asset の Inspector | FR-INS-09 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-09.md) | 未着手 |
+| Render Pipeline Asset の Inspector | FR-INS-09 | [25_Inspector](../仕様書/エディタ/25_Inspector.md) | [作業の計画](06_PBRライティングと影/FR-INS-09.md) 受け入れ条件の UI テスト 1 件 PASS、C++ 8 件と C# 11 件も PASS。 | 検証済み |
 | Material / Lighting のデバッグ表示 | FR-DBG-07 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](06_PBRライティングと影/FR-DBG-07.md) | 未着手 |
 | PIX キャプチャボタン | FR-DBG-08 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](06_PBRライティングと影/FR-DBG-08.md) RunTests.bat Debug の RESULT: PASS（PIX の .wpix が 10 秒以内にできた）。--pix-capture は 2 フレーム目を撮る。 | 検証済み |

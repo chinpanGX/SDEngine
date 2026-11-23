@@ -16,14 +16,21 @@ public sealed class TestSceneOptions
     public const string TestSceneArgument = "--test-scene";
     public const string SelectArgument = "--select";
 
-    private TestSceneOptions(string? scenePath, IReadOnlyList<string> select)
+    /// <summary><c>--select-asset &lt;アセットのファイル&gt;</c>。Render Pipeline Asset（.renderpipeline）を Inspector に出して起動する（FR-INS-09）。<c>--test-scene</c> は要らない。</summary>
+    public const string SelectAssetArgument = "--select-asset";
+
+    private TestSceneOptions(string? scenePath, IReadOnlyList<string> select, string? selectAssetPath)
     {
         ScenePath = scenePath;
         Select = select;
+        SelectAssetPath = selectAssetPath;
     }
 
     /// <summary>読むシーンのファイル。<c>--test-scene</c> が無いときは null。</summary>
     public string? ScenePath { get; }
+
+    /// <summary>Inspector に出す Render Pipeline Asset のファイル。<c>--select-asset</c> が無いときは null。</summary>
+    public string? SelectAssetPath { get; }
 
     /// <summary>選ぶエンティティの名前（引数に書いた順）。</summary>
     public IReadOnlyList<string> Select { get; }
@@ -37,9 +44,10 @@ public sealed class TestSceneOptions
     {
         string? scene = null;
         string? select = null;
+        string? asset = null;
         for (var i = 0; i < args.Count; i++)
         {
-            if (args[i] is not (TestSceneArgument or SelectArgument))
+            if (args[i] is not (TestSceneArgument or SelectArgument or SelectAssetArgument))
             {
                 continue;
             }
@@ -51,6 +59,10 @@ public sealed class TestSceneOptions
             if (args[i] == TestSceneArgument)
             {
                 scene ??= args[i + 1];
+            }
+            else if (args[i] == SelectAssetArgument)
+            {
+                asset ??= args[i + 1];
             }
             else
             {
@@ -66,7 +78,7 @@ public sealed class TestSceneOptions
         var names = select is null
             ? []
             : select.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new TestSceneOptions(scene, names);
+        return new TestSceneOptions(scene, names, asset);
     }
 
     /// <summary>

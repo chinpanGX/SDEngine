@@ -52,6 +52,7 @@
 #include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewHost.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "EditorLink/Sync/SyncReceiver.h"
 #include "Runtime/LatencyMeasurement.h"
 #include "RenderGraph/GpuTimer.h"
@@ -90,6 +91,8 @@
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
+#include "Asset/RenderPipelineAssetLoader.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
@@ -947,10 +950,69 @@ namespace
             SDEngine::LogInfo(
                 std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
         }
+        // Render Pipeline Asset（FR-INS-09）。Assets/Settings/ の .renderpipeline の先頭の 1
+        // つを読む。無い、または読めない ときは、既定値で動く。動きにつながっているのは Shadows と Default Volume
+        // Profile だけ（ほかは保持）。
+        SDEngine::RenderPipeline::RenderPipelineAsset render_pipeline_asset;
+        std::optional<SDEngine::RenderPipeline::VolumeProfile> default_volume_profile;
+        if (project_directory)
+        {
+            const auto asset_file =
+                SDEngine::Asset::SelectRenderPipelineAssetFile(*project_directory / "Assets" / "Settings");
+            if (!asset_file)
+            {
+                SDEngine::LogInfo("Render Pipeline Asset が無い。既定値で動く");
+            }
+            else if (auto loaded = SDEngine::Asset::LoadRenderPipelineAssetFile(*asset_file); !loaded)
+            {
+                SDEngine::LogWarning(std::format("Render Pipeline Asset を読めない（既定値で動く）: {} {}",
+                                                 asset_file->generic_string(), loaded.error().message));
+            }
+            else
+            {
+                render_pipeline_asset.SetDesc(std::move(*loaded));
+                SDEngine::LogInfo(std::format("Render Pipeline Asset: {}", asset_file->generic_string()));
+                const auto& reference = render_pipeline_asset.GetDesc().default_volume_profile;
+                const auto profile_path = reference.guid == SDEngine::Guid{}
+                                              ? std::nullopt
+                                              : asset_registry.FindPath(SDEngine::Asset::AssetGuid(reference.guid));
+                if (profile_path)
+                {
+                    auto profile = SDEngine::RenderPipeline::LoadVolumeProfile(*project_directory / *profile_path,
+                                                                               &asset_registry);
+                    if (profile)
+                    {
+                        default_volume_profile.emplace(std::move(*profile));
+                    }
+                    else
+                    {
+                        SDEngine::LogWarning("Default Volume Profile を読めない（無しで動く）");
+                    }
+                }
+            }
+        }
         // 全体送り直し（FR-EDT-14）が Scene を持ち替えるので、Scene は SceneHolder が持つ。毎フレーム Get()
         // で引き直し、 Scene& をフレームをまたいで持たない。
         SDEngine::Scene::SceneHolder scene_holder(std::make_unique<SDEngine::Scene::Scene>());
         SDEngine::EditorLink::SyncReceiver sync_receiver(scene_holder);
+        // Render Pipeline Asset の同期（FR-INS-09）。エディタの全体送りの SyncDoc（種類 RenderPipelineAsset）を読んで、
+        // 今の値に入れる。シーンが参照するものではないので digest には入らない。
+        {
+            SDEngine::EditorLink::SyncDocumentKind pipeline_kind;
+            pipeline_kind.load = [&render_pipeline_asset](std::string_view yaml) {
+                auto desc = SDEngine::Asset::LoadRenderPipelineAsset(yaml);
+                if (!desc)
+                {
+                    SDEngine::LogWarning(std::format("Render Pipeline Asset を読めない: {}", desc.error().message));
+                    return SDEngine::Asset::LoadedAsset{};
+                }
+                auto shared = std::make_shared<const SDEngine::Asset::RenderPipelineAssetDesc>(std::move(*desc));
+                render_pipeline_asset.SetDesc(*shared);
+                return SDEngine::Asset::LoadedAsset{.data = shared, .byte_size = yaml.size()};
+            };
+            pipeline_kind.digest = [](const void*) { return uint64_t{0}; };
+            sync_receiver.RegisterDocumentKind("RenderPipelineAsset", std::move(pipeline_kind));
+        }
         std::optional<SDEngine::EditorLink::FaultInjector> fault_injector;
         if (options.fault_corrupt)
         {
@@ -1261,11 +1323,11 @@ namespace
         // 「Memory」パネル（FR-DBG-05）の値の元。トランジェントのプールは、この組み立てにまだ無いので渡さない。
         SDEngine::RenderGraph::SetMemoryPanelSources(device->get(), nullptr);
         // 「Volume」パネル（FR-DBG-06）の値の元。ECS から取り出した RenderScene の Camera の候補と Volume を読む。
-        // Default Profile は Render Pipeline Asset（FR-INS-09）がまだ無いので null。Camera の候補が変わったら、
+        // Default Profile は Render Pipeline Asset（FR-INS-09）のもの（無ければ null）。Camera の候補が変わったら、
         // パネルの定義を作り直す。解除は、この宣言の寿命の終わり。
         SDEngine::RenderPipeline::SetVolumeDebugPanelSource(
             {.scene = &SDEngine::GetRenderExtractContext().scene,
-             .default_profile = nullptr,
+             .default_profile = default_volume_profile ? &*default_volume_profile : nullptr,
              .entity_name = [&scene_holder](const SDEngine::Guid& guid) -> std::string {
                  const auto entity = scene_holder.Get().FindEntity(guid);
                  return entity && entity->Has<SDEngine::Scene::EntityInfo>()
@@ -1583,8 +1645,9 @@ namespace
                     if (!scene_view->renderer)
                     {
                         SDEngine::RenderHardwareInterface::CreateDefaultSamplers(**device, **heap);
-                        auto deferred = SDEngine::RenderPipeline::DeferredRenderer::Create(**device, **heap, **frames,
-                                                                                           back_buffer.GetFormat());
+                        auto deferred = SDEngine::RenderPipeline::DeferredRenderer::Create(
+                            **device, **heap, **frames, back_buffer.GetFormat(),
+                            render_pipeline_asset.GetShadowSettings());
                         if (!deferred)
                         {
                             SDEngine::LogError(

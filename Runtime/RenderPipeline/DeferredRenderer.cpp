@@ -79,13 +79,15 @@ namespace SDEngine::RenderPipeline
 
     Result<std::unique_ptr<DeferredRenderer>> DeferredRenderer::Create(Rhi::Device& device, Rhi::DescriptorHeap& heap,
                                                                        Rhi::FrameResources& frames,
-                                                                       Rhi::Format output_format)
+                                                                       Rhi::Format output_format,
+                                                                       const ShadowSettings& shadow_settings)
     {
         Check(output_format == Rhi::Format::Rgba8Unorm || output_format == Rhi::Format::Rgba8UnormSrgb,
               "仮の出力のパスは Rgba8Unorm か Rgba8UnormSrgb だけ");
         std::unique_ptr<DeferredRenderer> renderer(new DeferredRenderer(heap, frames));
         DeferredPassData& data = renderer->data;
         data.encode_srgb = output_format == Rhi::Format::Rgba8Unorm;
+        data.shadow_settings = shadow_settings;
 
         const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
         if (!directory)

@@ -9,6 +9,7 @@ using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector;
+using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
@@ -46,6 +47,7 @@ public partial class MainWindow : Window
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
+    private readonly RenderPipelineAssetDocument? _pipelineDocument;
     private readonly HierarchyViewModel _hierarchy;
     private readonly SelectionPruner _selectionPruner;
     private readonly SelectionSync _selectionSync;
@@ -135,6 +137,13 @@ public partial class MainWindow : Window
         var repositoryRoot = FindRepositoryRoot();
         var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
         var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
+        // Render Pipeline Asset（FR-INS-09）: --select-asset のファイル、無ければ Assets/Settings/ の先頭の .renderpipeline を、未保存の一覧に載せて読む。
+        // ファイルが無いときは何も出さない（既定のファイルは、プロジェクトに入れてある）。--select-asset のときだけ Inspector に出す。
+        _pipelineDocument = LoadPipelineDocument(testScene, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath));
+        if (_pipelineDocument is not null)
+        {
+            DirtyAssets.Register(_pipelineDocument);
+        }
         // アセット参照の欄（FR-INS-07）は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（リポジトリが見つからない）は、名前を引かない。
         var assetCatalog = repositoryRoot is not null && database is not null
             ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
@@ -166,7 +175,7 @@ public partial class MainWindow : Window
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
         // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。
         var syncContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
-        _sync = new SyncSession(connection.Channel, Scene, schema, new VolumeProfileSyncSource(profiles), context: syncContext);
+        _sync = new SyncSession(connection.Channel, Scene, schema, new CompositeSyncSource(new VolumeProfileSyncSource(profiles), new RenderPipelineAssetSyncSource(_pipelineDocument)), context: syncContext);
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
         // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
@@ -179,6 +188,10 @@ public partial class MainWindow : Window
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
         testScene?.Apply(Scene, Selection, schema, database);
+        if (testScene?.SelectAssetPath is not null && _pipelineDocument is not null)
+        {
+            _inspector.ShowAsset(new RenderPipelineAssetInspectorViewModel(_pipelineDocument, UndoStack, assetCatalog));
+        }
         // シーンの保存と読み込み（FR-EDT-09）: File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
         // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
         var serializer = new SceneSerializer(schema);
@@ -316,6 +329,28 @@ public partial class MainWindow : Window
     private static ProjectViewModel CreateProject(string repositoryRoot, AssetDatabase database, LogStore logs)
     {
         return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs);
+    }
+
+    /// <summary>
+    /// Render Pipeline Asset（FR-INS-09）を読む。<c>--select-asset</c> のファイルがあればそれ、無ければ <c>Assets/Settings/</c> の先頭のファイル。
+    /// どちらも無い、または読めないときは null（読めないことはログに残す）。
+    /// </summary>
+    private static RenderPipelineAssetDocument? LoadPipelineDocument(TestSceneOptions? testScene, string projectRoot)
+    {
+        var path = testScene?.SelectAssetPath ?? RenderPipelineAssetLocator.Find(projectRoot);
+        if (path is null)
+        {
+            return null;
+        }
+        try
+        {
+            return RenderPipelineAssetSerializer.ReadFile(path);
+        }
+        catch (Exception exception) when (exception is RenderPipelineAssetException or IOException)
+        {
+            Trace.TraceError($"Render Pipeline Asset を読めない: {path}: {exception.Message}");
+            return null;
+        }
     }
 
     /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>

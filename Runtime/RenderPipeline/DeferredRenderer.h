@@ -36,7 +36,8 @@ namespace SDEngine::RenderPipeline
         // output_format は、Render に渡す出力の形式（Rgba8Unorm か Rgba8UnormSrgb）。
         [[nodiscard]] static Result<std::unique_ptr<DeferredRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
-            RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format output_format);
+            RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format output_format,
+            const ShadowSettings& shadow_settings = {});
 
         ~DeferredRenderer();
         DeferredRenderer(const DeferredRenderer&) = delete;

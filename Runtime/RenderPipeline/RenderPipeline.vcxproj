@@ -43,6 +43,7 @@
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
+    <ClCompile Include="RenderPipelineAsset.cpp" />
     <ClCompile Include="Volume\VolumeBlendTrace.cpp" />
     <ClCompile Include="Volume\VolumeComponent.cpp" />
     <ClCompile Include="Volume\VolumeManager.cpp" />
@@ -55,6 +56,7 @@
     <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
+    <ClInclude Include="RenderPipelineAsset.h" />
     <ClInclude Include="Volume\VolumeBlendTrace.h" />
     <ClInclude Include="Volume\VolumeComponent.h" />
     <ClInclude Include="Volume\VolumeComponentRegistration.h" />
