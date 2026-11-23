@@ -4,39 +4,107 @@
 |---|---|
 | まとまり | [13 SurfaceCacheGI](../13_SurfaceCacheGI.md) |
 | 仕様書 | [15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) |
-| 詳しさ | 骨組み（D-PH-13） |
+| 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §2）、D-ENG-04、D-ENV-01、D-GI-01、D-ENG-52、D-TST-09、D-ENG-59、D-TST-11、[40_検証](../../仕様書/品質/40_検証.md) §3.7、[cpp-runtime](../../rules/cpp-runtime.md)、規約から作った。
+仕様書の要件と受け入れ条件（[15_SurfaceCacheGI](../../仕様書/描画/15_SurfaceCacheGI.md) §2、§3.1、§5）、D-ENG-04（DXR 1.1 のインライン `RayQuery`）、D-ENV-01（DXR Tier 1.1）、D-GI-01、D-RND-05（Deferred Lighting の影は CSM のまま）、D-ENG-52、D-TST-09、D-ENG-59、D-TST-11、D-PH-15（RT の影の使い道）、[40_検証](../../仕様書/品質/40_検証.md) §3.7、§3.8 の `test_rt_shadow`、[cpp-runtime](../../rules/cpp-runtime.md)、[coding-style](../../rules/coding-style.md) から作った。GPU のテストの道具（`GpuTestContext`、`RunComputeAndReadBack`）は「固定露出と暫定トーンマップ」（FR-RND-02）、比べる CSM は「影（CSM・シャドウアトラス）」（FR-RND-04）の作業の計画に合わせた。
 
 ### 受け入れ条件（仕様書のまま）
 
 1. 遮蔽物が既知のシーンで、RT の影のマスクと、CPU の総当たりのレイキャストの結果の不一致の画素が 0.1% 以下（同じ幾何を厳密に解くので値を絞れる。D-TST-04 に行を足す）。
 2. 01 の「RT の影とシャドウマップの影の差が許容値内」は、暫定値（案）「マスクの不一致が 1% 以下」で進め、測った値を記録し、最後の人の確認で決める（[実装で確定すること](../../仕様書/実装で確定すること.md)。シャドウマップの解像度とバイアスで変わる）。
 
-### 作るファイルとクラス（名前と役割だけ）
+### 作るファイルとクラス
 
-| ライブラリ | ファイル | クラス・関数 | 役割 |
+| ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderHardwareInterface | `RenderHardwareInterface/RaytracingSupport.h/.cpp` | `SDEngine::RenderHardwareInterface::GetRaytracingTier()` | `CheckFeatureSupport` で DXR Tier 1.1 を確かめ、起動ログに書く（NFR-01。[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13） |
-| RenderHardwareInterface | `RenderHardwareInterface/AccelerationStructure.h/.cpp` | `SDEngine::RenderHardwareInterface::BottomLevelAS`、`TopLevelAS` | BLAS と TLAS のバッファ（D3D12MA）、スクラッチ、構築と更新（`ALLOW_UPDATE`）。`d3d12.h` は RenderHardwareInterface の内側に閉じ込める |
-| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `BuildAccelerationStructure()` など | 構築と更新のコマンド、UAV バリア |
-| RenderPipeline | `RenderPipeline/RaytracingScene.h/.cpp` | `SDEngine::RenderPipeline::RaytracingScene` | 描画データ（FR-ECS-04）のメッシュごとに BLAS を持ち、毎フレーム TLAS を作り直す。インスタンスごとに、ジオメトリとマテリアルの bindless の番号を表にして渡す |
-| RenderPipeline | `RenderPipeline/Passes/RayTracedShadowPass.h/.cpp` | `SDEngine::RenderPipeline::RayTracedShadowPass` | RenderGraph のパス（compute）。深度から位置を戻し、Directional Light へ `RayQuery` を飛ばして影のマスクを書く。マスクは検証と SCGI のトレースの土台に使い、Deferred Lighting の影は CSM（D-RND-05）のままにする（決めたことの 1） |
-| シェーダ | `Runtime/Shaders/Raytracing/RaytracingCommon.hlsli` | — | TLAS、インスタンスの表、bindless のジオメトリとマテリアルの読み方（置き場所は D-ENG-52） |
-| シェーダ | `Runtime/Shaders/Raytracing/RayTracedShadow.hlsl` | `CSMain` | 影のマスクのコンピュート |
-| テスト | `Tests/Runtime.Tests/Common/ReferenceRaycaster.h/.cpp` | `SDEngine::Tests::ComputeShadowMask()` | CPU の総当たりのレイキャスト（全三角形と交差を調べる）。受け入れ条件 1 の比較先 |
-| テスト | `Tests/Runtime.Tests/RenderPipeline/RayTracedShadowTests.cpp` | — | 受け入れ条件 1、2 |
-| テスト | `Tests/Scenes/test_rt_shadow.scene`（D-TST-09、D-ENG-59） | — | 地面の平面の上に、箱と球を 1 つずつ置き、Directional Light を斜めから当てる。テストシーンの一覧（FR-TST-04）に足す |
+| RenderHardwareInterface | `RenderHardwareInterface/RaytracingSupport.h/.cpp` | `SDEngine::RenderHardwareInterface::GetRaytracingTier()`、`RaytracingTier` | `CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5)` で DXR の Tier を返す。起動ログと `--print-environment`（NFR-01）に書く（[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13）。Tier 1.1 未満のときの扱いは決めたこと 3 |
+| RenderHardwareInterface | `RenderHardwareInterface/AccelerationStructure.h/.cpp` | `SDEngine::RenderHardwareInterface::BottomLevelAS`、`TopLevelAS`、`BlasDesc`、`TlasInstance` | BLAS と TLAS のバッファ（D3D12MA。`RAYTRACING_ACCELERATION_STRUCTURE` の状態）、スクラッチ、構築と更新（`ALLOW_UPDATE`、`PERFORM_UPDATE`）。`GetRaytracingAccelerationStructurePrebuildInfo` で大きさを求める。TLAS のインスタンスの配列とスクラッチは、最大数で確保して使い回す（NFR-11）。`d3d12.h` は RenderHardwareInterface の内側に閉じ込める（cpp-runtime） |
+| RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `BuildBottomLevelAS()`、`BuildTopLevelAS()`、`UavBarrier()` | 構築と更新のコマンドと、構築の後の UAV バリア |
+| RenderHardwareInterface | `RenderHardwareInterface/DescriptorHeap.cpp`（足す） | TLAS の SRV | bindless のヒープ（FR-RHI-04）に TLAS の SRV（`RAYTRACING_ACCELERATION_STRUCTURE`）を置く |
+| 共通ヘッダ（C++ と HLSL） | `Runtime/Shaders/Raytracing/RaytracingInstance.h` | `RaytracingInstanceData` | インスタンスごとの表の 1 行（頂点、インデックスの bindless の番号、頂点の並び、マテリアルの番号、オブジェクトからワールドへの行列の 3 × 4）。C++ と HLSL の両方でコンパイルできるように書く（決めたこと 4。D-GI-06 と同じ書き方） |
+| RenderPipeline | `RenderPipeline/RaytracingScene.h/.cpp` | `SDEngine::RenderPipeline::RaytracingScene` | 描画データ（`RenderScene`。FR-ECS-04）のメッシュごとに BLAS を 1 つ持つ（メッシュのアセットが読まれたときに 1 回構築）。毎フレーム TLAS を作り直し、`RaytracingInstanceData` の表（構造化バッファ）を書く。インスタンスの番号（`InstanceID`）は表の行の番号。透明物（Transparent）は入れない（D-GI-10 と同じく GI の対象外） |
+| RenderPipeline | `RenderPipeline/Passes/RayTracedShadowPass.h/.cpp` | `SDEngine::RenderPipeline::RayTracedShadowPass` | RenderGraph のパス（compute）。深度から位置を戻し、Directional Light へ `RayQuery`（`RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH`）を飛ばして影のマスク（`R8_UNORM`。1 = 光が届く）を書く。マスクは検証と SCGI のトレースの土台に使い、Deferred Lighting の影は CSM（D-RND-05）のままにする（決めたこと 1）。レイの始点のずらし方は決めたこと 5 |
+| RenderPipeline | `RenderPipeline/DeferredRenderer.cpp`（足す） | — | `RaytracingScene` の更新を GBuffer の前に、`RayTracedShadowPass` を GBuffer のあとに登録する。マスクを読むパスが無いフレームは、RenderGraph の未使用のパスの省略（FR-RG-02）で落ちる |
+| シェーダ | `Runtime/Shaders/Raytracing/RaytracingCommon.hlsli` | `TraceShadowRay()`、`LoadInstance()`、`LoadTriangle()` | TLAS、インスタンスの表、bindless のジオメトリとマテリアルの読み方。SCGI（FR-GI-03）とパストレーサ（FR-GI-02）も使う（置き場所は D-ENG-52） |
+| シェーダ | `Runtime/Shaders/Raytracing/RayTracedShadow.hlsl` | `CSMain` | 影のマスクのコンピュート（8 × 8 のスレッドグループ） |
+| テスト | `Tests/Runtime.Tests/Common/ReferenceRaycaster.h/.cpp` | `SDEngine::Tests::ReferenceRaycaster`、`ComputeShadowMask()` | CPU の総当たりのレイキャスト（全三角形と Möller–Trumbore で交差を調べる。double で計算）。受け入れ条件 1 の比較先。スキニングしたメッシュ（FR-GI-06）にも使う |
+| テスト | `Tests/Runtime.Tests/Common/TestSceneLoader.h/.cpp` | `SDEngine::Tests::LoadTestScene()` | `Tests/Scenes/<名前>.scene` を `LoadSceneYaml()`（FR-ECS-06）で読み、描画データの取り出し（FR-ECS-04）を 1 回通して `RenderScene` を返す。`--asset-root Tests/Data` と同じ走査先を足す（FR-RND-01 の決めたこと 7）。この要件から後の GPU のテストが使う |
+| テスト | `Tests/Runtime.Tests/RenderHardwareInterface/AccelerationStructureTests.cpp` | — | 三角形 1 つの BLAS と TLAS を作り、`RayQuery` のコンピュートで当たり外れを読み戻す（構築の最小の確認） |
+| テスト | `Tests/Runtime.Tests/RenderPipeline/RayTracedShadowTests.cpp` | — | 受け入れ条件 1、2（値を測る L2 なので doctest の GPU のテスト。D-TST-11） |
+| テストシーン | `Tests/Scenes/test_rt_shadow.scene`（D-TST-09、D-ENG-59） | — | 地面の平面の上に、箱と球を 1 つずつ置き、Directional Light を斜めから当てる（決めたこと 2）。値は決めたこと 6 |
 
-- [40_検証](../../仕様書/品質/40_検証.md) §3.7 の許容値の表（`Tests/tolerances.json`）に、受け入れ条件 1 の行を足す（仕様書の指示。変更履歴にも書く）。
+- [40_検証](../../仕様書/品質/40_検証.md) §3.7 の許容値の表（`Tests/tolerances.json`）に、受け入れ条件 1 の行（`rt_shadow_vs_cpu`、0.001）と、受け入れ条件 2 の暫定の行（`rt_shadow_vs_shadow_map`、0.01）を足す（仕様書の指示。§3.9 の変更履歴にも書く。FR-TST-05 のハッシュのテストを通す）。
+- `--asset-root` の走査先と `LoadTestScene()` は、FR-RND-01 の決めたこと 7 の仕組みをそのまま使う。
+
+### 手順
+
+1. `GetRaytracingTier()` を作り、起動ログに出す。開発機（D-ENV-13）で Tier 1.1 が返ることを確かめる。
+2. `BottomLevelAS`、`TopLevelAS` と構築のコマンドを作る。`AccelerationStructureTests` を先に書く（下の 1）。
+3. `ReferenceRaycaster` を作り、CPU だけのテスト（下の 2）を通す。
+4. `RaytracingInstanceData`、`RaytracingScene`、`RaytracingCommon.hlsli` を作る。
+5. `RayTracedShadowPass` と `RayTracedShadow.hlsl` を作り、`DeferredRenderer` に登録する。
+6. `test_rt_shadow.scene` と `TestSceneLoader` を作り、テストシーンの一覧（FR-TST-04）に足す。
+7. `RayTracedShadowTests`（下の 3、4）を通し、受け入れ条件 2 の値を記録する。
+8. `--count-allocations` で毎フレームのヒープ確保が 0 であることを確かめる（TLAS の作り直しを含む）。
+
+### テストコード
+
+```cpp
+// Tests/Runtime.Tests/RenderHardwareInterface/AccelerationStructureTests.cpp
+TEST_CASE("a ray query hits a single triangle BLAS through the TLAS")
+{
+    GpuTestContext gpu({.enable_gpu_based_validation = true});
+    REQUIRE(SDEngine::RenderHardwareInterface::GetRaytracingTier(gpu.Device()) >= RaytracingTier::Tier1_1);
+    // z = 0 の三角形 1 つの BLAS と、単位行列の TLAS を作る。
+    // 三角形の内側を通るレイ 2 本と、外側を通るレイ 2 本を RayQuery で飛ばし、当たり外れと t を読み戻す
+    const auto hits = TraceRaysAgainstSingleTriangle(gpu);
+    CHECK(hits == std::vector<bool>{true, true, false, false});
+    CHECK(gpu.GetDebugMessageCount() == 0);
+}
+
+// Tests/Runtime.Tests/RenderPipeline/RayTracedShadowTests.cpp（CPU だけ。GPU を使わない）
+TEST_CASE("the reference raycaster finds the occluder of a known box")
+{
+    // 平面の上 1 m に 1 m の箱。真上からの光で、箱の真下の点は影、箱から 2 m 離れた点は光が届く
+}
+
+// Tests/Runtime.Tests/RenderPipeline/RayTracedShadowTests.cpp
+TEST_CASE("ray traced shadow mask matches the brute-force CPU raycast within 0.1%")  // 受け入れ条件 1
+{
+    GpuTestContext gpu({.enable_gpu_based_validation = true});
+    const RenderScene scene = LoadTestScene("test_rt_shadow");
+    const ShadowMaskImage gpu_mask = RenderRayTracedShadowMask(gpu, scene, 512, 512);  // 深度と一緒に読み戻す
+    const ShadowMaskImage cpu_mask = ReferenceRaycaster(scene).ComputeShadowMask(gpu_mask.world_positions, scene.sun_direction);
+    const float mismatch = CountMismatchedPixels(gpu_mask, cpu_mask) / static_cast<float>(gpu_mask.CountGeometryPixels());
+    LogInfo("rt shadow vs cpu mismatch: {:.5f}", mismatch);
+    CHECK(mismatch <= GetTolerance("rt_shadow_vs_cpu"));  // 0.001
+    CHECK(gpu.GetDebugMessageCount() == 0);
+}
+
+TEST_CASE("ray traced shadow mask and the cascaded shadow map differ by at most 1% (provisional)")  // 受け入れ条件 2
+{
+    GpuTestContext gpu({.enable_gpu_based_validation = true});
+    const RenderScene scene = LoadTestScene("test_rt_shadow");
+    const ShadowMaskImage rt_mask = RenderRayTracedShadowMask(gpu, scene, 512, 512);
+    const ShadowMaskImage csm_mask = RenderCascadedShadowMask(gpu, scene, 512, 512);  // FR-RND-04 の Shadows.hlsli を 0 / 1 に切る
+    const float mismatch = CountMismatchedPixels(rt_mask, csm_mask) / static_cast<float>(rt_mask.CountGeometryPixels());
+    LogInfo("rt shadow vs csm mismatch: {:.5f}", mismatch);  // 測った値を記録する（実装で確定すること）
+    CHECK(mismatch <= GetTolerance("rt_shadow_vs_shadow_map"));  // 0.01（暫定）
+}
+```
+
+- `RenderCascadedShadowMask` は、PCF の 5 × 5 の結果を 0.5 で切って 0 / 1 にする（RT の影は 0 / 1 なので、半影の画素を数えないよう、どちらの値に近いかで比べる）。
+- 不一致を数える画素は、空（深度が遠方面）を除いた幾何のある画素だけにする（`CountGeometryPixels`）。
 
 ### 動作検証（受け入れ条件ごと）
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. CPU のレイキャストとの不一致 ≤ 0.1% | `RayTracedShadowTests`: `test_rt_shadow` で影のマスクを読み戻し、`ReferenceRaycaster` の結果と画素ごとに比べる（値を測る L2 なので doctest の GPU のテスト。D-TST-11） | doctest の結果（`Build/test-log.txt`） |
-| 2. シャドウマップとの不一致 ≤ 1%（暫定） | 同じテストで、CSM（FR-RND-04）の影のマスクと比べ、不一致の割合を記録する | doctest の結果と、記録した値 |
+| 1. CPU のレイキャストとの不一致 ≤ 0.1% | `RayTracedShadowTests`: `test_rt_shadow` で影のマスクを読み戻し、`ReferenceRaycaster` の結果と画素ごとに比べる（値を測る L2 なので doctest の GPU のテスト。D-TST-11） | `Build/test-results.txt` の該当行と、`Build/test-log.txt` の不一致の割合 |
+| 2. シャドウマップとの不一致 ≤ 1%（暫定） | 同じテストで、CSM（FR-RND-04）の影のマスクと比べ、不一致の割合を記録する | doctest の結果と、記録した値（[実装で確定すること](../../仕様書/実装で確定すること.md) の行） |
+| （補助）BLAS と TLAS の構築 | `AccelerationStructureTests`（L2 の GPU のテスト） | `Build/test-results.txt` の該当行 |
 | Debug Layer のエラーと警告が 0 | テストの `GetDebugMessageCount() == 0`、GPU-Based Validation を有効にして描く（[40_検証](../../仕様書/品質/40_検証.md) の L2） | `Build/test-log.txt` |
+| （D-TST-12）前のテストシーンの候補画像 | Deferred Lighting の影は CSM のままなので、前のテストシーンの候補は変わらない（扱い (1)） | `Build/test-results.txt` の L2 の行が候補のまま PASS |
 | （非機能）毎フレームのヒープ確保 0 | NFR-11 のテスト（Release。TLAS の作り直しを含む） | `Build/test-results.txt` |
 
 ### 先に要るもの
@@ -44,10 +112,24 @@
 - bindless とテクスチャ読み込み（FR-RHI-04）、glTF メッシュの簡易描画（FR-RHI-06）、フレームリソースとメモリ確保（FR-RHI-03）
 - Render Graph のパス登録（FR-RG-01）、実行順とバリアの自動決定（FR-RG-02）
 - Deferred 描画の骨格（FR-RND-01）、影（CSM・シャドウアトラス）（FR-RND-04。受け入れ条件 2 の比較相手）
-- ECS から RenderGraph への描画データ受け渡し（FR-ECS-04）
+- ECS から RenderGraph への描画データ受け渡し（FR-ECS-04）、シーンの保存と読み込み（FR-ECS-06。`LoadSceneYaml`）
 - テストシーンの一覧（FR-TST-04）
+
+### 実装で確かめること
+
+- 開発機（Arm64。D-ENV-14、D-ENV-13）の GPU とドライバで、DXR Tier 1.1 と `RayQuery`（SM 6.5 以上）が使えるか。DXC の `-T cs_6_5` 以上でコンパイルできるか。
+- TLAS を毎フレーム作り直す時間（`test_sponza` の 1080p で）。NFR-07 の予算に効くときは、変わったインスタンスだけを更新する形（`PERFORM_UPDATE`）に替える（`RaytracingScene` の中だけで替えられる）。
+- 受け入れ条件 1 の不一致が三角形の縁の画素に集まるか（GPU の交差判定の縁の扱いと、CPU の double の差）。集まるときは、その数を記録する（許容値は変えない）。
+- 受け入れ条件 2 の値が、CSM の Depth Bias と Normal Bias（FR-RND-04 の決めたこと 6）でどれだけ変わるか。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. RT の影のマスクは、検証と SCGI のトレースの土台として作る。Deferred Lighting の影は CSM（D-RND-05）のままにする。
 2. 遮蔽物が既知のテストシーンは `test_rt_shadow`（`Tests/Scenes/test_rt_shadow.scene`）。地面の平面の上に箱と球を 1 つずつ置き、Directional Light を斜めから当てる。FR-TST-04 の「機能を足すたびにテストシーンを足す」に従う。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: DXR Tier 1.1 未満の GPU では、起動ログに警告を書き、`RaytracingScene` と RT を使うパス（この要件、FR-GI-02〜06）を登録しない（DXR 非対応 GPU 向けフォールバック（FR-GI-08）は作らない。D-PH-22）。GPU のテストは、Tier を `REQUIRE` で確かめて FAIL にする（SKIP にしない。開発機は DXR 対応。D-ENV-01）。理由: 登録しない形にしておけば、フォールバックを足すときも登録の分かれ目の 1 か所で済む。
+4. 自己解決（D-PH-31）: インスタンスの表の 1 行は、C++ と HLSL で共有するヘッダ `RaytracingInstance.h` の `RaytracingInstanceData` に置き、`InstanceID()` で引く。項目を足すときは、このヘッダとサイズの `static_assert` だけを直す。理由: SCGI とパストレーサが同じ読み方を使え、CPU のテストでも同じ型を使える。
+5. 自己解決（D-PH-31）: 影のレイは、GBuffer の法線の方向へ始点をずらす（ずらす量は 暫定値 `kShadowRayNormalOffset = 0.01` m × カメラからの距離 / 10 m を下限 0.001 m で切ったもの）。`TMin` は 0、`TMax` は 1000 m。CPU の参照も同じ始点を使う。値は受け入れ条件 1 の不一致の値と一緒に記録し、最後の人の確認で決める。理由: 両方の比較が同じ始点を使うので、値を変えても受け入れ条件 1 の意味が変わらない。
+6. 自己解決（D-PH-31）: `test_rt_shadow` の値は、地面 20 m × 20 m の平面（内蔵の Plane）、1 m の箱（原点から x = −2 m）、半径 0.5 m の球（x = +2 m）、Directional Light は仰角 40°、方位 30°、カメラは高さ 6 m から原点を見下ろす固定のもの、解像度 512 × 512。理由: 2 つの影が平面の上で重ならずに画面に入り、配置の変更はシーンのファイルだけで済む。

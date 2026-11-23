@@ -489,6 +489,107 @@ namespace SDEngine::EditorLink
         bool live = true;
     };
 
+    // ---- Scene View の埋め込み（FR-SV-01。21_通信と同期 3.4 節）----
+    // 大きさは、すべて物理ピクセル。view_id は、Scene View が 0（ほかのビューは、足す要件が決める）。
+
+    inline constexpr int32_t SCENE_VIEW_ID = 0;
+
+    // エディタの入れ物の子ウィンドウとして、ランタイムの描画先を作る。parent_hwnd は HWND の値（D-EDT-04 の注記）。
+    // 0 は単独のウィンドウ（--no-embed）なので、エディタは送らない。
+    struct ViewAttach
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewAttach";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        int64_t parent_hwnd = 0;
+        int32_t width = 0;
+        int32_t height = 0;
+        int32_t dpi = 96;
+    };
+
+    // 最新の大きさだけを、フレームの先頭で使う（Q-VP-03）。
+    struct ViewResize
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewResize";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        int32_t width = 0;
+        int32_t height = 0;
+        int32_t dpi = 96;
+    };
+
+    struct ViewDetach
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewDetach";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    struct ViewReady
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewReady";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        int32_t width = 0;
+        int32_t height = 0;
+    };
+
+    // 親が先に消えた、または Present が失敗した。reason は "ParentLost" か "PresentFailed"。
+    struct ViewLost
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewLost";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::string reason;
+    };
+
+    // 子ウィンドウがクリックかキーを受けた（focused が true）か、フォーカスを失った。
+    struct ViewFocus
+    {
+        static constexpr std::string_view TYPE_NAME = "ViewFocus";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        bool focused = false;
+    };
+
+    // 子ウィンドウが受けたショートカット。chord は "Ctrl+Z" の形（FR-SV-01 は Ctrl+Z だけ。FR-EDT-07 が広げる）。
+    struct Shortcut
+    {
+        static constexpr std::string_view TYPE_NAME = "Shortcut";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::string chord;
+    };
+
+    // Project からドロップされたアセット。guid は 32 桁の小文字（ハイフンなし）、x と y は子ウィンドウの画素の座標。
+    struct DropOnView
+    {
+        static constexpr std::string_view TYPE_NAME = "DropOnView";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        std::string guid;
+        int32_t x = 0;
+        int32_t y = 0;
+    };
+
+    struct QueryView
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryView";
+
+        int32_t view_id = SCENE_VIEW_ID;
+    };
+
+    // スワップチェーンの物理ピクセルの大きさ（D-EDT-16）。つながっていないときは attached が false で、大きさは 0。
+    struct QueryViewResult
+    {
+        static constexpr std::string_view TYPE_NAME = "QueryViewResult";
+
+        int32_t view_id = SCENE_VIEW_ID;
+        bool attached = false;
+        int32_t width = 0;
+        int32_t height = 0;
+    };
+
     // ---- 全体送り直しと同期の確認（FR-EDT-14。21_通信と同期 3.4 節、notes C §3.3、§3.6、§7）----
     // epoch は、全体送り直しのたびに 1 つ増える。SyncBegin の epoch が新しい世代を始める。
     // この 4 つ（SyncBegin、SyncDoc、SyncChunk、SyncEnd）は Envelope の seq を持たない。

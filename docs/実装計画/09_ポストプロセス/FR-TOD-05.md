@@ -20,19 +20,19 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`、`main.cpp`（足す） | `--report-exposure <JSON のパス>` | ヘッドレス実行（`--scene`）の最後のフレームのあとに、メインのビューの `ExposureState`（FR-PP-03）を読み戻した EV と、最後のフレームの Scene Color から CPU で数えたヒストグラムの度数と、Exposure の設定を JSON に書く。テストの exe から ECS と描画データの取り出し（`RenderExtractSystem` は Runtime.exe の中。FR-ECS-04）を通して描く方法は「確認したいこと」の 1。下の表とテストコードは案で書いた |
+| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`、`main.cpp`（足す） | `--report-exposure <JSON のパス>` | ヘッドレス実行（`--scene`）の最後のフレームのあとに、メインのビューの `ExposureState`（FR-PP-03）を読み戻した EV と、最後のフレームの Scene Color から CPU で数えたヒストグラムの度数と、Exposure の設定を JSON に書く。テストの exe から ECS と描画データの取り出し（`RenderExtractSystem` は Runtime.exe の中。FR-ECS-04）を通して描く方法は決めたこと 3。下の表とテストコードは案で書いた |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/TimeOfDayExposureTests.cpp` | — | 受け入れ条件 1、2。Runtime.exe を子プロセス（`ChildProcess.h`）で昼と夜のシーンについて 60 フレームずつ走らせ、JSON の EV と、度数から `ComputeTargetEv`（FR-PP-03）で求めた期待の EV を比べる |
 | テスト | `Tests/Runtime.Tests/Common/ExposureReport.h/.cpp` | `SDEngine::Tests::LoadExposureReport(path)` | `--report-exposure` の JSON を読む |
 | テストシーン | `Tests/Scenes/test_time_of_day_exposure_000.scene`、`_050.scene`、Global Volume の `.volumeprofile`（D-TST-09、D-ENG-59） | — | `test_time_of_day_000` と `_050`（FR-TOD-03）を写し、Global Volume に Automatic Histogram の Exposure を入れたもの（`test_time_of_day` の候補画像は変えない）。Limit Min / Max は既定値のまま。時刻は固定し、再生しない（Q-TOD-07）。テストシーンの一覧（FR-TST-04）に足す |
 
 - 許容値は FR-PP-03 と同じ `Tests/tolerances.json` の `auto_exposure_convergence`（60 フレーム、0.1 EV）を読む。この要件で新しい項目を作らない。
-- フレームの経過時間は FR-PP-03 の「確認したいこと」の 6 の答えに従う（ヘッドレス実行で 60 フレームの結果が毎回同じになること）。
+- フレームの経過時間は FR-PP-03 の決めたこと 9 に従う（ヘッドレス実行で 60 フレームの結果が毎回同じになること）。
 - 夜の EV が Limit Min に当たったら、そのことを記録する（D-PH-23 の (3)）。
 
 ### 手順
 
 1. 2 つのテストシーンを作り、`Runtime.exe --scene test_time_of_day_exposure_050 --frames 60 --capture Build/<一時の PNG>` で描けることを確かめる。テストシーンの一覧（FR-TST-04 の表と 40_検証 §3.8 の `test_time_of_day_exposure` の行）と中身が合っていることを確かめる。
-2. `--report-exposure` を足す（「確認したいこと」の 1 の答えが別の形なら、それに替える）。
+2. `--report-exposure` を足す（決めたこと 3）。
 3. `TimeOfDayExposureTests` を書く。テストを先に書き、空のスタブ（JSON を読めない）で失敗することを確かめる。
 4. 昼と夜で測った EV、期待の EV、Limit Min に当たったかを `Build/test-log.txt` に書き、[実装で確定すること](../../仕様書/実装で確定すること.md) への記録として報告する（仕様書への記録は進める役。D-PH-21）。
 5. 追従しない（昼と夜で EV が変わらない、期待値に寄らない）ときは、露出が太陽の明るさに従う経路（`TimeOfDaySystem` → Directional Light → 空と環境光 → Scene Color → ヒストグラム）のどこで切れているかを調べて直す。
@@ -82,11 +82,11 @@ TEST_CASE("automatic exposure follows the day and night brightness of the time o
 - 夜（0.0）の Scene Color が、自動露出の EV の範囲（HDRP の既定の Limit Min）より暗いか。暗ければ、EV は Limit Min に張り付き、期待の EV（CPU）も同じ Limit で切った値になるので、受け入れ条件 1 は満たせるが、昼夜の差は Limit で決まる（記録する。D-PH-23 の (3)）。
 - 環境キューブ（FR-RND-05）は 1 フレームに 1 面ずつ作り直すので、時刻を固定したシーンでも最初の 6 フレームは環境光が変わる。60 フレームの中で収まっていることをログで確かめる。
 
-### 確認したいこと
-
-1. テストの exe から、シーンのファイルを ECS のシステム（`TimeOfDaySystem`）と描画データの取り出し（`RenderExtractSystem`。FR-ECS-04 で Runtime.exe の中に置いた）を通して描く方法。FR-PP-03 の `AutoExposureTests` は `RenderScene` を C++ で組めるが、この要件は Time Of Day が太陽を回した結果を使うので、ECS を通す必要がある。案: 上の表のとおり、Runtime.exe に `--report-exposure <JSON>` を足し、テストは子プロセス（`ChildProcess.h`）で走らせて JSON を読む（ライブラリの分け方を変えない）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- テストのシーンは、`test_time_of_day` を写したシーンに Automatic Histogram の Exposure を入れた `test_time_of_day_exposure` を、テストシーンの一覧（FR-TST-04）に足す。40_検証 §3.8 に書く（仕様書の変更）。
-- 夜の EV が Limit Min に当たるときの扱いは、Limit Min / Max を既定値のままにして進め、当たったらそのことを記録し、最後の人の確認（[99](../99_人の確認.md)）で決める（D-PH-23。2026-11-22、利用者の決定）。
+1. テストのシーンは、`test_time_of_day` を写したシーンに Automatic Histogram の Exposure を入れた `test_time_of_day_exposure` を、テストシーンの一覧（FR-TST-04）に足す。40_検証 §3.8 に書く（仕様書の変更）。
+2. 夜の EV が Limit Min に当たるときの扱いは、Limit Min / Max を既定値のままにして進め、当たったらそのことを記録し、最後の人の確認（[99](../99_人の確認.md)）で決める（D-PH-23。2026-11-22、利用者の決定）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: Runtime.exe に `--report-exposure <JSON のパス>` を足し、テストは子プロセス（`ChildProcess.h`）で Runtime.exe を走らせて JSON を読む（ECS のシステムと `RenderExtractSystem` をテストの exe に持ち込まず、ライブラリの分け方を変えない）。引数の名前は、作るときに 40_検証 の起動の引数の注に足す。理由: ほかの値（GI の統計など）を読み出したくなったときも、同じ JSON に項目を足すだけで済む。

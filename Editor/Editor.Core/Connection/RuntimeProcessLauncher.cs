@@ -46,6 +46,9 @@ public sealed class RuntimeProcessLauncher : IRuntimeProcessLauncher
         {
             UseShellExecute = false,
             WorkingDirectory = Path.GetDirectoryName(_runtimeExePath)!,
+            // Runtime.exe はコンソールのアプリ。コンソールの窓が出ると、エディタに埋め込んだ Scene View（FR-SV-01）の上に重なる。
+            // ログは LogBatch でエディタの Console に届く。単独の窓で動かす（--no-embed。ブレークポイントで止める開発用）ときだけ、コンソールを出す。
+            CreateNoWindow = !request.ExtraArguments.Contains("--no-embed"),
         };
         foreach (var argument in BuildArguments(request))
         {

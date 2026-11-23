@@ -47,6 +47,12 @@ Game View は、ポストプロセス込みの出力を出すので、PP パイ�
 - Environment Intensity は SH9 の拡散の倍率、Reflection Intensity は鏡面の IBL と Reflection Probe の倍率。既定はどちらも 1（Unity と同じ。D-RND-10。本文は [12_描画](../描画/12_描画.md)）。
 - Environment の値（Sky の種類、Sun Source、Environment Intensity、Reflection Intensity）は、Unity と同じく、シーンのファイルの RenderSettings（クラス ID 104）のドキュメントに持つ（D-ENG-61 (6)。ファイルの形は [02_規約.md](../基盤/02_規約.md) §3.4）。RenderSettings は `--- !u!104 &2` で GameObject より前に置き、項目名は Unity の RenderSettings に合わせる（Sun Source は `m_Sun`、Environment Intensity は `m_AmbientIntensity`、Reflection Intensity は `m_ReflectionIntensity`。作るときに Unity のファイルで確かめる）。Sky の種類は Physically Based Sky だけなので書かない（D-ENG-62 (2)、(3)）。
 
+FR-GV-01 の Res は Panel が既定。Panel では指定した Aspect で収まる最大サイズに描き、余白は黒、Free Aspect は全面を使う。固定解像度では Aspect 欄を無効にし、等倍で収まらないときだけ縮小する。（D-DOC-106）
+
+Sun Source の参照先を削除しても GUID は保持し、解決できるまでは自動選択する。Directional Light を照度と色の Rec.709 輝度の積で比べ、同値なら Hierarchy で先のライトを選ぶ（FR-LGT-01、FR-RND-05）。（D-DOC-107）
+
+Realtime GI は Renderer Feature の状態を Enabled / Disabled / Not Added で表示し、節が開いてウィンドウが見える間だけ統計を購読する。Open Rendering Debugger は GI タブを開く。Active Override は SCGI の全 9 項目を表示し、数値は小数 3 桁。該当する Volume がなければ Default Profile の値と from: Default を表示し、Edit in Inspector を無効にする（FR-LGT-02、FR-LGT-03）。（D-DOC-122）
+
 ## 3. 決定事項
 
 ### 3.1 03 の決定

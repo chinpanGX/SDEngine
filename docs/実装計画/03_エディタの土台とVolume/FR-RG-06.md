@@ -25,7 +25,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[11_RenderGraph](../.
 | RenderGraph | `RenderGraph/RenderGraph.h/.cpp`（足す） | `CaptureSnapshot()`、`GetStructureHash()` | コンパイル（`Compile()`。CPU だけ。FR-RG-01）のあとに、カリングされたパスも含めてスナップショットを作る（D-DBG-04: カリングされたパスも表示できる）。リソースの名前は、FR-RG-01 の `Create(name, desc)` と `ImportTexture(name, desc)` で付けた名前（D-ENG-69）。生存区間は FR-RG-04 の `ComputeLifetimes()` の結果。`GetStructureHash()` はパスとアクセスの並びから毎フレーム求める値で、ヒープを確保しない（D-ENG-37） |
 | RenderGraph | `RenderGraph/RenderGraphSnapshotJson.h/.cpp` | `SDEngine::RenderGraph::ToJson(const RenderGraphSnapshot&)` | `RenderGraphSnapshot` のイベントの本文にする JSON。`passes`、`resources`、`accesses` の 3 つの配列だけを持つ（下の「決めたこと」の 2） |
 | EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `RenderGraphSnapshot`（evt）、`SetRenderGraphLive`（cmd） | notes C §3.4、§3.6 の名前。送るのは、グラフの構成が変わったときと Paused にしたとき（Q-DBG-02） |
-| EditorLink | `Runtime/EditorLink/EditorSession.cpp`（足す） | — | 毎フレーム `GetStructureHash()` を前のフレームと比べ、変わったときだけ `CaptureSnapshot()` して送る。`SetRenderGraphLive` で Paused にしたときも 1 回送る。送ったときに、パス名の並びをログに 1 行書く（UI 自動化で使う） |
+| EditorLink | `Runtime/EditorLink/RenderGraphSnapshotSender.h/.cpp` | `RenderGraphSnapshotSender` | 毎フレーム `GetStructureHash()` を前のフレームと比べ、変わったときだけ `CaptureSnapshot()` して送る。`SetRenderGraphLive` で Paused にしたときも 1 回送る。ビューアは Paused 中の情報を保持し、Live に戻したときに最新のものを当てる。送ったときに、パス名の並びをログに 1 行書く（UI 自動化で使う） |
 | Editor.Core | `Debugger/RenderGraphSnapshotModel.cs`、`Debugger/RenderGraphViewerViewModel.cs`（FR-DBG-04 で作ったもの） | — | 新しくは作らない。C++ の JSON と項目の名前が合わなければ、ここで合わせる。FR-DBG-04 の `LiveChanged` を `SetRenderGraphLive` の送信につなぐ |
 
 - スナップショットを作るのは構成が変わったときだけなので、そのときの確保は定常状態に入らない（D-ENG-37）。

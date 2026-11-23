@@ -36,6 +36,7 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="ChildWindowSurface.cpp" />
     <ClCompile Include="DebugPanelService.cpp" />
     <ClCompile Include="EditorLifetime.cpp" />
     <ClCompile Include="EditorSession.cpp" />
@@ -50,9 +51,12 @@
     <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
     <ClCompile Include="StatsSender.cpp" />
+    <ClCompile Include="ViewDropTarget.cpp" />
+    <ClCompile Include="ViewHost.cpp" />
     <ClCompile Include="Sync\SyncReceiver.cpp" />
     <ClCompile Include="FaultInjector.cpp" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="ChildWindowSurface.h" />
     <ClInclude Include="DebugPanelService.h" />
     <ClInclude Include="FrameCaptureService.h" />
     <ClInclude Include="EditorLifetime.h" />
@@ -67,6 +71,8 @@
     <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
     <ClInclude Include="StatsSender.h" />
+    <ClInclude Include="ViewDropTarget.h" />
+    <ClInclude Include="ViewHost.h" />
     <ClInclude Include="Sync\SyncReceiver.h" />
     <ClInclude Include="FaultInjector.h" />
   </ItemGroup>

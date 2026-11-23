@@ -1,5 +1,5 @@
 {
-  "protocolHash": "ab0c0181c1a257ee",
+  "protocolHash": "ab2d5178d24afda5",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -613,6 +613,36 @@
     {
       "fields": [
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "x"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "y"
+        }
+      ],
+      "kind": "evt",
+      "type": "DropOnView"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -1069,6 +1099,48 @@
     {
       "fields": [
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "qry",
+      "type": "QueryView"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "attached"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryViewResult"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -1282,6 +1354,24 @@
     {
       "fields": [
         {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "chord"
+        }
+      ],
+      "kind": "evt",
+      "type": "Shortcut"
+    },
+    {
+      "fields": [
+        {
           "default": "",
           "ftype": "string",
           "meta": {},
@@ -1478,6 +1568,144 @@
       ],
       "kind": "evt",
       "type": "SyncFailed"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "parentHwnd"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        },
+        {
+          "default": 96,
+          "ftype": "int",
+          "meta": {},
+          "name": "dpi"
+        }
+      ],
+      "kind": "cmd",
+      "type": "ViewAttach"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "cmd",
+      "type": "ViewDetach"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "focused"
+        }
+      ],
+      "kind": "evt",
+      "type": "ViewFocus"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "reason"
+        }
+      ],
+      "kind": "evt",
+      "type": "ViewLost"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        }
+      ],
+      "kind": "evt",
+      "type": "ViewReady"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        },
+        {
+          "default": 96,
+          "ftype": "int",
+          "meta": {},
+          "name": "dpi"
+        }
+      ],
+      "kind": "cmd",
+      "type": "ViewResize"
     }
   ],
   "structs": [

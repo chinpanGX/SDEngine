@@ -41,6 +41,15 @@ TEST_CASE("the developer entry (X-03) keeps the runtime waiting")
     CHECK_FALSE(options->null_render);
 }
 
+// FR-SV-01: ブレークポイントで止めてもエディタが固まらない単独の窓（3.4 節の (4)）。
+TEST_CASE("--no-embed draws in a standalone window even when an editor is connected")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:7000", "--no-embed"});
+    REQUIRE(options.has_value());
+    CHECK(options->no_embed);
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
+}
+
 TEST_CASE("bad values of the startup arguments are refused")
 {
     CHECK_FALSE(Parse({"--editor-pid", "abc"}).has_value());

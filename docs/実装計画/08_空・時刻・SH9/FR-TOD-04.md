@@ -19,15 +19,15 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーシ�
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/Sky/AerialPerspective.h/.cpp` | `SDEngine::RenderPipeline::AerialPerspective` | Volume のオーバーライド「Aerial Perspective」（`VolumeComponent` の派生。自己登録のマクロで、カテゴリは Sky。D-VOL-10）。`enabled`（`VolumeParameter<bool>`）を持つ（D-TOD-05、D-TOD-06）。`enabled` の既定値と、ほかのパラメータは「確認したいこと」の 3 |
-| RenderPipeline | `RenderPipeline/Sky/AerialPerspectivePasses.h/.cpp` | `AddAerialPerspectiveLutPass`、`AddAerialPerspectivePass` | `AddAerialPerspectiveLutPass` は、カメラの錐台を 32³ に分け、奥行きごとの散乱光（RGB）と透過率（A に平均の 1 値）を 3D の LUT（`R16G16B16A16_FLOAT`）に焼くコンピュートのパス。Transmittance と Multi-scattering の LUT（FR-RND-05）を使う。`AddAerialPerspectivePass` は、Deferred Lighting（パス 8）とトゥーン（パス 9、10）のあと、Sky（パス 11）の前に、不透明の Scene Color に `color × 透過率 + 散乱光` を掛ける（空の画素は飛ばす）。LUT の奥行きの範囲は「確認したいこと」の 4 |
+| RenderPipeline | `RenderPipeline/Sky/AerialPerspective.h/.cpp` | `SDEngine::RenderPipeline::AerialPerspective` | Volume のオーバーライド「Aerial Perspective」（`VolumeComponent` の派生。自己登録のマクロで、カテゴリは Sky。D-VOL-10）。`enabled`（`VolumeParameter<bool>`）を持つ（D-TOD-05、D-TOD-06）。`enabled` の既定は true、ほかのパラメータは足さない（決めたこと 3） |
+| RenderPipeline | `RenderPipeline/Sky/AerialPerspectivePasses.h/.cpp` | `AddAerialPerspectiveLutPass`、`AddAerialPerspectivePass` | `AddAerialPerspectiveLutPass` は、カメラの錐台を 32³ に分け、奥行きごとの散乱光（RGB）と透過率（A に平均の 1 値）を 3D の LUT（`R16G16B16A16_FLOAT`）に焼くコンピュートのパス。Transmittance と Multi-scattering の LUT（FR-RND-05）を使う。`AddAerialPerspectivePass` は、Deferred Lighting（パス 8）とトゥーン（パス 9、10）のあと、Sky（パス 11）の前に、不透明の Scene Color に `color × 透過率 + 散乱光` を掛ける（空の画素は飛ばす）。LUT の奥行きはカメラから 32 km までを 32 枚に均等に分ける（決めたこと 4） |
 | RenderPipeline（変更） | `RenderPipeline/DeferredRenderer.cpp` | — | VolumeStack の `AerialPerspective` の `enabled` が true のときだけ、2 つのパスを登録する |
 | RenderPipeline（変更） | 透明パス（パス 13。FR-RND-03） | — | 透明物のシェーダで、同じ 3D LUT を画素の深度で引いて掛ける（Premultiplied Alpha なので、散乱光はアルファを掛けて足す）。LUT が無いときは掛けない形をシェーダの定数で切り替える |
 | シェーダ | `Runtime/Shaders/Sky/`: `AerialPerspectiveLut.hlsl`、`AerialPerspective.hlsl`、`AerialPerspectiveCommon.hlsli` | `CSMain`、`ApplyAerialPerspective` | 大気散乱の式は `Sky/AtmosphereCommon.hlsli`（FR-RND-05）を使う。`ApplyAerialPerspective` は不透明のパスと透明のシェーダが共有する |
 | シェーダ（テスト用） | `Runtime/Shaders/Sky/AerialPerspectiveReadback.hlsl` | `CSMain` | 与えた画面の位置と距離で LUT を引いて `ApplyAerialPerspective` を掛けた色をバッファに書く（FR-RND-02 の `ExposureReadback.hlsl` と同じ置き方） |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/AtmosphereReference.h/.cpp`（FR-RND-05。足す） | `IntegrateAerialPerspectiveReference` | カメラから距離 d までの散乱光と透過率を、LUT を使わず同じ式で double で積分する CPU 参照実装 |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/AerialPerspectiveTests.cpp` | — | 受け入れ条件 2（doctest の GPU のテスト。D-TST-11）と、Enabled が切れているときにパスが登録されないこと（CPU） |
-| テストシーン | `Tests/Scenes/test_aerial_perspective.scene`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1。遠くまで同じ箱を並べたシーン（40_検証 §3.8）。Global Volume の Profile に Physically Based Sky と Aerial Perspective（Enabled を入れる）と固定露出を持つ。細かい中身は「確認したいこと」の 1。候補画像は `Tests/Images/test_aerial_perspective.png` で、`manifest.json` に `approved: false` で載せる |
+| テストシーン | `Tests/Scenes/test_aerial_perspective.scene`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1。遠くまで同じ箱を並べたシーン（40_検証 §3.8）。Global Volume の Profile に Physically Based Sky と Aerial Perspective（Enabled を入れる）と固定露出を持つ。細かい中身は決めたこと 1。候補画像は `Tests/Images/test_aerial_perspective.png` で、`manifest.json` に `approved: false` で載せる |
 
 ### 手順
 
@@ -52,7 +52,7 @@ TEST_CASE("aerial perspective from the 3D LUT matches the CPU formula within 2/2
     double max_error = 0.0;
     for (const auto& [index, test_case] : std::views::enumerate(cases))
     {
-        const auto expected = ApplyAerialPerspectiveReference(atmosphere, test_case);  // 比べる量は「確認したいこと」の 2
+        const auto expected = ApplyAerialPerspectiveReference(atmosphere, test_case);  // 比べる量は決めたこと 2
         max_error = std::max(max_error, MaxAbsDifference(actual[index], expected));
     }
     MESSAGE("aerial perspective max error ", max_error * 255.0, " / 255");
@@ -94,7 +94,7 @@ TEST_CASE("aerial perspective passes are added only when the override is present
 
 ### 実装で確かめること
 
-- 3D LUT の奥行きの刻みと、太陽が地平線の下のときの値を、論文と UE の実装の説明で確かめる（刻みの分布は「確認したいこと」の 4 が決まってから入れる）。
+- 3D LUT の奥行きの刻みと、太陽が地平線の下のときの値を、論文と UE の実装の説明で確かめる（刻みの分布は決めたこと 4）。
 - 透明物のシェーダが、Premultiplied Alpha のまま空気遠近を掛けられるか（散乱光にアルファを掛ける形）を、透明物を含むシーンの出力画像で確かめる。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
@@ -104,9 +104,9 @@ TEST_CASE("aerial perspective passes are added only when the override is present
 - 切り替えは、Volume のオーバーライド「Aerial Perspective」（カテゴリは Sky）に持たせた Enabled で行い、前のテストシーンでは切る（D-TOD-05、D-TOD-06。D-TST-12 の (1)）。前のテストシーンの Profile にはこのオーバーライドが無いので、書き換えない。
 - 画像テストのシーンは、遠くまで同じ箱を並べた `test_aerial_perspective` をテストシーンの一覧（FR-TST-04）に足す。中身は着手時に決め、40_検証 §3.8 に書く（仕様書の変更）。
 
-### 確認したいこと
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-1. `test_aerial_perspective` の細かい中身（40_検証 §3.8 は「遠くまで同じ箱を並べたシーン」だけ）。案: `test_sky` と同じ地面に、1 m の箱をカメラから 10 m、100 m、1 km、5 km、10 km の距離に 1 つずつ並べ、大きさを距離に比例させて同じ見かけの大きさにする。太陽は仰角 30°（Directional Light の向きで直接与える。Time Of Day は置かない）、露出は `test_sky` と同じ。決めたら 40_検証 §3.8 に書く（仕様書の変更）。
-2. 「≤ 2/255」で比べる量。案: 固定の入力色（灰色 0.5）に空気遠近を掛けた HDR の色に、固定露出の係数を掛け、0〜1 に切り詰めた値（トーンマップの前）を成分ごとに比べる。散乱光と透過率を別々に比べる案もある。
-3. Aerial Perspective のオーバーライドの Enabled の既定値と、Enabled 以外のパラメータ（D-TOD-06 は「方式を作るときに足す」）。案: Enabled の既定は true（オーバーライドを Profile に足せば掛かり、外せば掛からない。HDRP の Fog の Enable と同じ考え方）。ほかのパラメータは足さない（大気の値は Physically Based Sky のものを使う）。距離の倍率（かすみの強さを絵作りで変える値）が要るかは、デモ v1 で見てから決める。
-4. 3D LUT の奥行きの範囲と分布。案: Hillaire 2020 と同じく、カメラから 32 km までを 32 枚に均等に分け、範囲の外は最後の 1 枚の値を使う。
+1. 自己解決（D-PH-31）: `test_aerial_perspective` は、`test_sky` と同じ地面に、1 m の箱をカメラから 10 m、100 m、1 km、5 km、10 km の距離に 1 つずつ並べ、大きさを距離に比例させて（10 m の箱を 1 m とし、距離 d の箱は d / 10 m）同じ見かけの大きさにする。太陽は仰角 30°（Directional Light の向きで直接与える。Time Of Day は置かない）、照度 100000 lux、露出は `test_sky` と同じ（FR-RND-05 の決めたこと 8）。40_検証 §3.8 の表には、作るときにこの中身を書く（仕様書を先に直す）。理由: 距離の桁ごとのかすみの違いが 1 枚で見え、箱を足すときもシーンのファイルに足すだけで済む。
+2. 自己解決（D-PH-31）: 「≤ 2/255」で比べるのは、固定の入力色（灰色 0.5）に空気遠近を掛けた HDR の色に固定露出の係数を掛け、0〜1 に切り詰めた値（トーンマップの前）の成分ごとの差。散乱光と透過率を別々に比べる CHECK は足さない（記録用に、2 つの最大の差を `MESSAGE` でログに出す）。比べる量を作る処理はテストの `ApplyAerialPerspectiveReference()` の 1 か所に置く。理由: 画面に出る値の誤差を 1 つの許容値で判定でき、別々の判定が要るときもログの値から許容値を決めて足せる。
+3. 自己解決（D-PH-31）: Aerial Perspective のオーバーライドの Enabled の既定は true（オーバーライドを Profile に足せば掛かり、外せば掛からない。HDRP の Fog の Enable と同じ考え方）。ほかのパラメータは足さず、大気の値は Physically Based Sky のものを使う。距離の倍率（かすみの強さを絵作りで変える値）は、デモ v1（FR-DEMO-01）で見て要るときに `VolumeParameter<float>`（既定 1）として足す。理由: 前のテストシーンの Profile にはこのオーバーライドが無いので切れたまま（D-TST-12 の (1)）で、パラメータを足すときも Volume の仕組みに 1 つ足すだけで済む。
+4. 自己解決（D-PH-31）: 3D LUT の奥行きは、Hillaire 2020 と同じく、カメラから 32 km までを 32 枚に均等に分け（1 枚 1 km）、範囲の外は最後の 1 枚の値を使う。範囲と枚数は `AerialPerspectiveSettings`（`max_distance_km` 32、`slice_count` 32）の 1 か所に置く。理由: 論文の値で始められ、近くの刻みを細かくしたいときは設定と LUT を引く関数（`AerialPerspectiveSliceFromDistance()`）を変えるだけで済む。

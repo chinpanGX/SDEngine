@@ -6,6 +6,8 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>SDEngine.Editor</RootNamespace>
     <AssemblyName>Editor</AssemblyName>
+    <!-- Per-Monitor V2 の DPI 対応（FR-SV-01。Q-VP-02。Runtime.exe の Cpp.Utf8.manifest と同じ設定） -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <!-- ドッキング（D-EDT-07）と、その CommunityToolkit.Mvvm 連携 -->

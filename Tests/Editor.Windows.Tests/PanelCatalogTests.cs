@@ -21,7 +21,7 @@ public class PanelCatalogTests
         Assert.Equal(PanelIds.All.Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
-            // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）は中身を作った。ほかは、中身を作るまで入れ物。
+            // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）、Scene（FR-SV-01）は中身を作った。ほかは、中身を作るまで入れ物。
             var expected = panel.Id switch
             {
                 PanelIds.Hierarchy => typeof(SDEngine.Editor.Hierarchy.HierarchyPanel),
@@ -29,6 +29,7 @@ public class PanelCatalogTests
                 PanelIds.Inspector => typeof(SDEngine.Editor.Inspector.InspectorPanel),
                 PanelIds.Project => typeof(SDEngine.Editor.Project.ProjectPanel),
                 PanelIds.RenderingDebugger => typeof(SDEngine.Editor.Debugger.RenderingDebuggerPanel),
+                PanelIds.Scene => typeof(SDEngine.Editor.SceneView.SceneViewPanel),
                 _ => typeof(PlaceholderPanel),
             };
             Assert.True(expected.IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);

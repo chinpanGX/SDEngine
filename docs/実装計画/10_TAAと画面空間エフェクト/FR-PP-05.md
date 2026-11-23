@@ -28,7 +28,7 @@
 | シェーダ | `Runtime/Shaders/PostProcess/`: `DepthOfFieldGaussian.hlsl`、`DepthOfFieldBokeh.hlsl`、`MotionBlur.hlsl`、`PaniniProjection.hlsl`、`PaniniProjection.h` | `CSMain`、`PSMain` | 各効果の式 |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/PaniniProjectionTests.cpp` | — | Panini Projection で既知の点が移った先を、CPU の式と比べて測る（記録だけ。D-PP-07） |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/DepthOfFieldMotionBlurPassSkipTests.cpp` | — | 3 つのオーバーライドを効かない値にしたとき、そのパスが Render Graph の出力（FR-RG-06）に無いこと（FR-VOL-04 の形） |
-| テストシーン | `test_pp_depth_of_field_gaussian`、`test_pp_depth_of_field_bokeh`、`test_pp_motion_blur`、`test_pp_motion_blur_objects`、`test_pp_panini_projection`（`Tests/Scenes/`。D-TST-09、D-ENG-59） | — | 受け入れ条件 1。FR-PP-01 で決めた共通のシーンの Profile を替えたもの（Depth of Field は奥行きの差が要るので、共通のシーンの球と床の距離で前ぼけと後ぼけが出る焦点にする）。`test_pp_motion_blur` はカメラを動かす（動かし方は FR-RND-06 の確認したいことの 1）。`test_pp_motion_blur_objects` は時間を固定したアニメーションのキャラクター（`test_animation_pose` と同じ形）を 1 フレーム進めて描く（描き方は「確認したいこと」の 1） |
+| テストシーン | `test_pp_depth_of_field_gaussian`、`test_pp_depth_of_field_bokeh`、`test_pp_motion_blur`、`test_pp_motion_blur_objects`、`test_pp_panini_projection`（`Tests/Scenes/`。D-TST-09、D-ENG-59） | — | 受け入れ条件 1。FR-PP-01 で決めた共通のシーンの Profile を替えたもの（Depth of Field は奥行きの差が要るので、共通のシーンの球と床の距離で前ぼけと後ぼけが出る焦点にする）。`test_pp_motion_blur` はカメラを動かす（動かし方は FR-RND-06 の決めたこと 1 の `--camera-motion`）。`test_pp_motion_blur_objects` は時間を固定したアニメーションのキャラクター（`test_animation_pose` と同じ形）を 1 フレーム進めて描く（描き方は決めたこと 1） |
 
 - Volume のオーバーライドの置き場所は D-ENG-52 の (2)（RenderPipeline）、シェーダの置き場所は D-ENG-52 の (5)（`Runtime/Shaders/`）。
 - 毎フレームのヒープ確保をしない（NFR-11）。パスの一時リソースは RenderGraph が持つ。
@@ -98,11 +98,11 @@ TEST_CASE("panini projection moves known points where the CPU formula says")
 - Motion Blur の Camera Only で、ジッタの分を動きに入れないこと（ジッタを除いた行列を使う。静止カメラでぼけが 0 になる）。
 - Panini の Crop to Fit の式（拡大率の求め方）を URP の `PaniniProjection.shader` で確かめる。
 
-### 確認したいこと
-
-1. `test_pp_motion_blur_objects`（Camera and Objects）を「1 フレーム進めて描く」方法。`--animation-time` は「再生せず、その時刻の姿勢を 1 回当てて描く」（40_検証 §2 の注）ので、1 回の実行で 2 つの続いた時刻を描けず、前のフレームの頂点（`SkinnedVertexHistory`）が今と同じになって Motion Vectors が 0 になる。アニメーション中のスキニング実行（FR-ANIM-03）の確認したいことの 1 と同じ問題。案: FR-ANIM-03 の確認したいことの 1 と同じ答えにする（例: `--animation-time <開始の秒>` と `--frames 2` を合わせたときは、1 フレーム目を開始の時刻、2 フレーム目を `--fixed-delta` だけ進めた時刻で当てる）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 - Motion Blur の画像テストの動き: TAA の再投影のテスト（FR-RND-06）と同じく、既知のオフセットでカメラを動かす。Camera and Objects は、時間を固定したアニメーションのキャラクター（`test_animation_pose` と同じ形）を 1 フレーム進めて描く。
 - 40_検証 の暫定値の行「画素位置の計算」の Panini Projection の分は、既知の点の移った先を CPU の式と比べて測り、値を記録する。合否には使わない（D-PP-07）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+1. 自己解決（D-PH-31）: アニメーション中のスキニング実行（FR-ANIM-03）の決めたこと 3 と同じにする。`test_pp_motion_blur_objects` は、マニフェストの項目の `args` に `--animation-time 0.5 --frames 2 --fixed-delta 0.0166667` を書き（FR-ANIM-02 の決めたこと 3）、1 フレーム目を t = 0.5 秒の姿勢、2 フレーム目を固定の経過時間だけ進めた姿勢で描いて、2 フレーム目の出力を比べる。Camera Only の `test_pp_motion_blur` のカメラの動きは、FR-RND-06 の決めたこと 1 の `--camera-motion` で与える。理由: 07 で決めた引数の意味をそのまま使い、新しい引数を足さずに済む。

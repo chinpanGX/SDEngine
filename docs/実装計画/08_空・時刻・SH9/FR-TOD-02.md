@@ -21,9 +21,9 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーシ�
 |---|---|---|---|
 | Scene | `Scene/TimeOfDayMath.h/.cpp` | `SDEngine::Scene::ComputeSunDirection(float time, float orbit_tilt_degrees)` | 上の式。`Float3` を返す。角度はデータが度、計算はラジアン（[02_規約](../../仕様書/基盤/02_規約.md)）。float で計算する |
 | Scene | 同上 | `SDEngine::Scene::AdvanceTimeOfDay(float time, float delta_seconds, float day_length)` | 時刻の進め方（1 フレームに（経過時間 × Time Scale）/ Day Length。§2 の注）。1.0 を超えたら 0.0 側に戻す（`t − floor(t)`。1 フレームで 1 日以上進んでも 0〜1 に収める）。経過時間には Time Scale を掛けたもの（`SystemContext` の値。FR-TIME-03）を渡す |
-| Scene | 同上 | `SDEngine::Scene::ComputeSunLightRotation(Float3 sun_direction)` | ライトの Transform の +Z（前方。光の進む向き）を −s に向けるクォータニオン（Unity と同じ）。ロールの決め方は「確認したいこと」の 1 |
+| Scene | 同上 | `SDEngine::Scene::ComputeSunLightRotation(Float3 sun_direction)` | ライトの Transform の +Z（前方。光の進む向き）を −s に向けるクォータニオン（Unity と同じ）。ロールの決め方は決めたこと 1 |
 | Scene | `Scene/Systems/TimeOfDaySystem.h/.cpp` | `SDEngine::Scene::TimeOfDaySystem` | `SDENGINE_SYSTEM` で Simulation の段階、`SystemRunMode::Always` で登録し、`TransformSystem` の前に置く（`before`）。再生中は時刻を進め、停止中は進めずに、今の時刻に向きだけ合わせる（D-TOD-03、D-ECS-09）。Sun Source の Directional Light の Transform の回転を書き換える。Time Of Day が 2 つ以上あるときは Hierarchy の順（根から深さ優先。D-ENG-62 (7)）で最初の 1 つだけを使い、Sun Source が Directional Light でないときは向きを変えない。どちらも Console に警告を 1 回出す（FR-TOD-01 の決めたこと）。同じ状態が続くあいだは繰り返さず、状態が直ったら次に起きたときにまた出す。毎フレーム通るのでヒープを確保しない（D-ENG-37） |
-| EditorLink | `Runtime/EditorLink/`（変更。通信の層。D-ENG-52 の (1)） | 時刻の返送 | 再生中に進んだ時刻を、表示のためにエディタに返す（Q-TOD-06）。メッセージの形と頻度は「確認したいこと」の 2 |
+| EditorLink | `Runtime/EditorLink/`（変更。通信の層。D-ENG-52 の (1)） | 時刻の返送 | 再生中に進んだ時刻を、表示のためにエディタに返す（Q-TOD-06）。メッセージは `PlayValues`、送るのは 0.1 秒ごと（決めたこと 2） |
 | Editor.Core | Inspector の Time の欄（FR-INS-03 の組み立て。変更） | — | 再生中は、返ってきた時刻でスライダーの表示だけを動かす。エディタが持つデータと Undo の履歴は書き換えない（Q-TOD-06、[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §3.4）。停止したら、エディタのデータの値の表示に戻る |
 | Tests | `Tests/Runtime.Tests/Scene/TimeOfDayMathTests.cpp` | — | 受け入れ条件 1、2。期待値は同じ式を double で計算する |
 | Tests | `Tests/Runtime.Tests/Scene/TimeOfDaySystemTests.cpp` | — | 停止中は時刻が進まないこと、Sun Source のライトの Transform の +Z が −s になること、2 つ以上あるときに最初の 1 つだけが効いて警告が 1 回出ること、Directional Light でないときに向きが変わらず警告が 1 回出ること（CPU） |
@@ -148,7 +148,7 @@ public void PlaybackTimeMovesTheSliderButNotTheEditorData()
 
 - Directional Light の向きは、Unity と同じく、ライトの Transform の +Z（前方）を光の進む向きとする。「影（CSM・シャドウアトラス）」（FR-RND-04）で作った形と違えば、そちらに合わせて報告する。
 
-### 確認したいこと
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-1. ライトの回転のロール（+Z を −s に向けたときの、+Y の向き）。−s が ±Y に平行になる時刻（Orbit Tilt が 0 のときの 0.0 と 0.5）で、上向きの基準が決まらない（案: Unity の `Quaternion.LookRotation(−s, +Y)` と同じ。平行のときは基準を +Z にする）。影のテクセルスナップ（FR-RND-04）がロールに依るかも合わせて見る。
-2. 再生中の時刻をエディタに返すメッセージの形と頻度。[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) に、ランタイムのシステムの結果をエディタに返すメッセージが無い（案: エンティティとフィールドと値を持つ「表示用の値」のメッセージを 1 つ足し、送るのは 0.1 秒ごと。protocol.json に足す）。
+1. 自己解決（D-PH-31）: ロールは Unity の `Quaternion.LookRotation(−s, +Y)` と同じにする。−s と +Y がほぼ平行（内積の絶対値が 0.9999 を超える）のときは、上向きの基準を +Z にする。CSM のライトのビュー（FR-RND-04 の `CascadedShadowSetup`）も、この関数の回転から作り、ロールの基準を 1 か所にする。テクセルスナップは、ライトのビューの軸の上で行うので、ロールが時刻とともに連続して変わるあいだも、1 フレームの中ではずれない（基準を切り替える瞬間だけ影の格子が回る）。理由: Unity のシーンと同じ向きになり、基準の切り替えの値を変えるときも 1 つの関数で済む。
+2. 自己解決（D-PH-31）: ランタイムのシステムの結果を表示のためにエディタへ返すメッセージ `PlayValues{values: [{entity, component, field, value}]}` を 1 つ足す（C++ の登録から `protocol.json` に出る。21_通信と同期 の「足すメッセージ」の注には作るときに足す）。送るのは再生中（Playing）だけで、0.1 秒ごと（`Stats` の 10 Hz と同じ上限）に、変わった値だけをまとめて送る。エディタは Inspector の表示にだけ使い、エディタのデータと Undo には書かない（21 §3.4 の再生状態ごとの書き込み者の表のとおり）。停止で全体送り直しをすると、表示もエディタのデータに戻る。理由: 時刻のほかに Animator の Current Clip など、ランタイムが進める値を同じメッセージで返せる。

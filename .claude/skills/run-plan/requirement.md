@@ -10,7 +10,10 @@
 - **サブエージェント（代わりの実装者、代わりのレビュー役、動作検証）は、`run_in_background` を使わずに前面で起こし、結果を受け取ってから次へ進む。** サブエージェントのあなたがターンを終えると、それが進める役への返事になる。途中の状態（「途中」「返事待ち」）で返さない。
 - **ファイルの読み書きとビルドは、worktree の中だけで行う。** `C:\Work\SDEngine`（`main`）には書き込まない（`docs/tools/` と `Tools/` のスクリプトを呼ぶのは可）。サブエージェントにも worktree のパスを明記して渡す。
 - **テストの回し方（D-PH-32）:** 実装と直しのあいだは、関係するプロジェクトのビルドと、関係するテストだけ（`dotnet test --filter`、doctest の `-tc=`、`Tools/sd.ps1 build -Project`）を動かす。`RunTests.bat` の全体は、動作検証で 1 回だけ回す（直したあとの動作検証でも 1 回）。代わりの実装者にも、そう頼む。
+- **マウスとキーの操作のテスト:** UI テストは本物のカーソルとキーボードを動かし、利用者の入力を奪う。マウスやキーの操作の受け入れ条件は、(1) ロジック（ViewModel、ShortcutDispatcher など）の xUnit、(2) ウィンドウへ `SendMessage`/`PostMessage` で WM_* を直接送るテスト（カーソルとフォーカスを使わない）で確かめる。FlaUI で本物のマウスやキーを動かすのは、つながりの確認の 1〜2 本だけにし、まとまりの終わりの全体の UI テスト（D-PH-33）で回す。受け入れ条件は減らさない（確かめる層を移すだけ）。代わりの実装者にも、そう頼む。
 - **複数の要件（D-PH-32）:** 要件 ID がカンマでつないで渡されたら、並びの順に 1 件ずつ手順 1〜6 を回し、要件ごとにコミットする。手前の要件が「判断が要る」「止めた」になったら、残りは始めずに返す。返事は要件ごとに 1 行。
+- **先に要るもの:** 作業の計画に「先に要るもの」の節が無いことは、止める理由にしない。「作るファイルとクラス」「手順」で使う既存のクラスが worktree にあるかを確かめ、無いものだけを「判断が要る」にする。
+- **`RunTests.bat` は PowerShell から呼ぶ**（Git Bash の `cmd /c` から呼ぶと、結果が壊れることがある）。
 - **読むのは、報告だけ。** `codex.ps1` の出力、サブエージェントの返事、`<worktree>\Build\test-results.txt`。Codex の `.log`、`test-log.txt` の全文、コードの差分、作業の計画、まとまりのファイルは読まない（必要なら `grep` で該当行だけ）。
 - **状態の書き換え:** `pwsh -NoProfile -File C:\Work\SDEngine\docs\tools\Set-PlanStatus.ps1 -Root <worktree> -Id <ID> -Status <状態> [-Note <補足に足す文>]`。
 - git は `git -C <worktree>` で行う。ブランチを切り替えない。`main` に触らない。`git push` をしない。
@@ -42,7 +45,7 @@
   あなたは SDEngine の実装の担当の代わり（D-PH-27）。作業の場所は <worktree>（ここが「このフォルダ」）。
   `pwsh -NoProfile -File C:\Work\SDEngine\Tools\codex.ps1 <impl|fix> -Id <ID> -WorkTree <worktree> -Note "<同じ補足>" -DryRun` を実行し、出力の「----- prompt -----」より後が頼む文面。それに従い、文面の「報告」の形だけを返す。
   作業ツリーに途中の変更があれば、上限で止まった作業の続きとして引き継ぐ。git のコミット、ブランチの切り替え、main に触ることはしない。
-  ファイルの読み書きは、いつも <worktree>\ で始まる絶対パスで行い、コマンドは <worktree> に移ってから実行する。C:\Work\SDEngine（main）には、読む以外で触らない。
+  ファイルの読み書きは、いつも <worktree>\ で始まる絶対パスで行う。PowerShell と Bash のコマンドは、毎回 `Set-Location <worktree>;`（Bash は `cd <worktree> &&`）で始める（シェルの初めの場所は C:\Work\SDEngine（main）なので、相対パスが main に書き込まれる）。C:\Work\SDEngine（main）には、読む以外で触らない。
   ```
   返ってきた報告を、Codex の報告と同じに扱う。
 - **review:** 待たずに、代わりのレビュー役（Agent ツール、`model: opus`、`subagent_type: general-purpose`）を 1 つ起こす（D-PH-28）。実装した側と分けるため、実装の経緯と実装者の報告は渡さない。プロンプトは次の形だけにする:

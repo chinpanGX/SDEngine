@@ -64,6 +64,8 @@ public partial class App : Application
             Shutdown(4);
             return;
         }
+        // --no-activate（テスト用）のときは、前面に出さず、フォーカスも取らない。
+        MainWindow.ShowActivated = !EditorLaunchOptions.HasNoActivate(e.Args);
         MainWindow.Show();
         // 窓の ViewModel がつながってから、ランタイムを起動する（Connecting の表示を取りこぼさない）。
         connection.Start();
