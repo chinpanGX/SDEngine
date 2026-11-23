@@ -30,9 +30,13 @@ static const float3 LUMA = float3(0.2126729f, 0.7151522f, 0.0721750f);
 
 float3 GradeColor(float3 log_color)
 {
+    const bool aces = tonemapping_mode == 2;
     float3 c = LogCToLinear(log_color);
     c = LmsToLinear(LinearToLms(c) * float3(lms_r, lms_g, lms_b));
-    c = LogCToLinear((LinearToLogC(c) - LOGC_MID_GRAY) * contrast + LOGC_MID_GRAY);
+    // URP の LutBuilderHdr と同じく、ACES はコントラストを ACEScc で行い、ACEScg に変えて続ける。
+    const float3 log_c = aces ? LinearToAcescc(mul(SRGB_TO_AP0, c)) : LinearToLogC(c);
+    const float3 log_graded = (log_c - LOGC_MID_GRAY) * contrast + LOGC_MID_GRAY;
+    c = aces ? mul(AP0_TO_AP1, AcesccToLinear(log_graded)) : LogCToLinear(log_graded);
     c *= float3(filter_r, filter_g, filter_b);
     c = max(c, 0.0f);
     if (hue_shift != 0.0f)

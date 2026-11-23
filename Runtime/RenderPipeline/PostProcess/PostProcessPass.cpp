@@ -148,6 +148,7 @@ namespace SDEngine::RenderPipeline
                 UberLensDistortionStub();
                 UberChromaticAberrationStub();
                 UberBloomCompositeStub();
+                UberVignetteStub(); // LUT の適用（トーンマップ込み）の前（D-PP-01）
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(*s->heap);
                 commands.SetPipeline(*s->root, *s->uber, context.GetTexture(s->uber_output));
@@ -157,7 +158,6 @@ namespace SDEngine::RenderPipeline
                     std::bit_cast<uint32_t>(s->exposure * s->parameters.post_exposure_scale)};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
-                UberVignetteStub(); // LUT の適用（トーンマップ込み）のあと
             });
 
         graph.AddPass(

@@ -1,6 +1,7 @@
 #include "RenderPipeline/ColorGradingLutReference.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "RenderPipeline/PbrNeutralReference.h"
@@ -112,12 +113,57 @@ namespace SDEngine::Tests
                     Saturate(NeutralCurve(x.z * white_scale) * white_scale)};
         }
 
-        // 出典: Unity URP の AcesTonemap（フルでない経路。Unity SRP Core の ACES.hlsl と LutBuilderHdr.shader）。
-        // 元は Academy ACES の CTL（RRT のグロー、レッドモディファイア、彩度、ODT）と、Unity が使う RRT + ODT の
-        // 当てはめ曲線（a=2.785085 b=0.107772 c=2.936045 d=0.887122 e=0.806889）。式だけを CPU で書き直した。
+        // 出典: Unity URP の AcesTonemap（フルでない経路）。Unity Graphics リポジトリの master（URP 6.7 相当。
+        // D-SCOPE-03）の Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl の AcesTonemap と
+        // ACES.hlsl、 Universal の LutBuilderHdr.shader（ACEScc のコントラスト、ACEScg で続ける）。当てはめ曲線は
+        // Stephen Hill （BakingLab/ACES.hlsl）。シェーダ Tonemapping.hlsli と同じ式を CPU で書き直した。入力は
+        // ACEScg（AP1、線形）。
+        using Mat3 = std::array<float, 9>;
+        constexpr Mat3 AP1_TO_AP0 = {0.6954522414f, 0.1406786965f,  0.1638690622f, 0.0447945634f, 0.8596711185f,
+                                     0.0955343182f, -0.0055258826f, 0.0040252103f, 1.0015006723f};
+        constexpr Mat3 AP0_TO_AP1 = {1.4514393161f,  -0.2365107469f, -0.2149285693f, -0.0765537733f, 1.1762296998f,
+                                     -0.0996759265f, 0.0083161484f,  -0.0060324498f, 0.9977163014f};
+        constexpr Mat3 SRGB_TO_AP0 = {0.4397010f, 0.3829780f, 0.1773350f, 0.0897923f, 0.8134230f,
+                                      0.0967616f, 0.0175440f, 0.1115440f, 0.8707040f};
+        constexpr Mat3 AP1_TO_XYZ = {0.6624541811f, 0.1340042065f,  0.1561876870f, 0.2722287168f, 0.6740817658f,
+                                     0.0536895174f, -0.0055746495f, 0.0040607335f, 1.0103391003f};
+        constexpr Mat3 XYZ_TO_AP1 = {1.6410233797f, -0.3248032942f, -0.2364246952f, -0.6636628587f, 1.6153315917f,
+                                     0.0167563477f, 0.0117218943f,  -0.0082844420f, 0.9883948585f};
+        constexpr Mat3 D60_TO_D65 = {0.98722400f, -0.00611327f, 0.01595330f,  -0.00759836f, 1.00186000f,
+                                     0.00533002f, 0.00307257f,  -0.00509595f, 1.08168000f};
+        constexpr Mat3 XYZ_TO_REC709 = {3.2409699419f, -1.5373831776f, -0.4986107603f, -0.9692436363f, 1.8759675015f,
+                                        0.0415550574f, 0.0556300797f,  -0.2039769589f, 1.0569715142f};
+
+        Float3 Mul(const Mat3& m, Float3 v)
+        {
+            return {m[0] * v.x + m[1] * v.y + m[2] * v.z, m[3] * v.x + m[4] * v.y + m[5] * v.z,
+                    m[6] * v.x + m[7] * v.y + m[8] * v.z};
+        }
+
+        float AcesY(Float3 c)
+        {
+            return 0.272229f * c.x + 0.674082f * c.y + 0.0536895f * c.z;
+        }
+
+        float LinearToAcescc(float x)
+        {
+            x = std::clamp(x, 0.0f, 65504.0f);
+            return x < 0.00003051757f ? (std::log2(0.00001525878f + x * 0.5f) + 9.72f) / 17.52f
+                                      : (std::log2(x) + 9.72f) / 17.52f;
+        }
+
+        float AcesccToLinear(float x)
+        {
+            if (x < -0.3013698630f)
+            {
+                return (std::exp2(x * 17.52f - 9.72f) - std::exp2(-16.0f)) * 2.0f;
+            }
+            return std::exp2(std::min(x, (std::log2(65504.0f) + 9.72f) / 17.52f) * 17.52f - 9.72f);
+        }
+
         float AcesRgbToSaturation(Float3 c)
         {
-            const float tiny = 1e-10f;
+            const float tiny = 1e-4f;
             const float mx = std::max(c.x, std::max(c.y, c.z));
             const float mn = std::min(c.x, std::min(c.y, c.z));
             return (std::max(mx, tiny) - std::max(mn, tiny)) / std::max(mx, 1e-2f);
@@ -125,7 +171,7 @@ namespace SDEngine::Tests
 
         float AcesRgbToYc(Float3 c)
         {
-            const float chroma = std::sqrt(c.z * (c.z - c.y) + c.y * (c.y - c.x) + c.x * (c.x - c.z));
+            const float chroma = std::sqrt(std::max(c.z * (c.z - c.y) + c.y * (c.y - c.x) + c.x * (c.x - c.z), 0.0f));
             return (c.z + c.y + c.x + 1.75f * chroma) / 3.0f;
         }
 
@@ -136,7 +182,7 @@ namespace SDEngine::Tests
             return (1.0f + sign * (1.0f - t * t)) / 2.0f;
         }
 
-        float AcesGlowInv(float yc, float gain, float mid)
+        float AcesGlowFwd(float yc, float gain, float mid)
         {
             if (yc <= (2.0f / 3.0f) * mid)
             {
@@ -160,50 +206,54 @@ namespace SDEngine::Tests
             return hue < 0.0f ? hue + 360.0f : hue;
         }
 
-        float AcesCurve(float t)
-        {
-            return (t * (2.785085f * t + 0.107772f)) / (t * (2.936045f * t + 0.887122f) + 0.806889f);
-        }
-
         float SmoothStep01(float x)
         {
             const float t = Saturate(x);
             return t * t * (3.0f - 2.0f * t);
         }
 
-        Float3 AcesTonemap(Float3 color)
+        Float3 AcesDarkToDimSurround(Float3 linear_cv)
         {
-            Float3 aces = {0.4397010f * color.x + 0.3829780f * color.y + 0.1773350f * color.z,
-                           0.0897923f * color.x + 0.8134230f * color.y + 0.0967616f * color.z,
-                           0.0175440f * color.x + 0.1115440f * color.y + 0.8707040f * color.z};
+            const Float3 xyz = Mul(AP1_TO_XYZ, linear_cv);
+            const float divisor = std::max(xyz.x + xyz.y + xyz.z, 1e-4f);
+            const float x = xyz.x / divisor;
+            const float y_small = xyz.y / divisor;
+            const float y = std::pow(std::clamp(xyz.y, 0.0f, 65504.0f), 0.9811f);
+            const float m = y / std::max(y_small, 1e-4f);
+            return Mul(XYZ_TO_AP1, {x * m, y, (1.0f - x - y_small) * m});
+        }
+
+        Float3 AcesTonemap(Float3 acescg_in)
+        {
+            Float3 aces = Mul(AP1_TO_AP0, acescg_in);
             const float saturation = AcesRgbToSaturation(aces);
             const float s = AcesSigmoidShaper((saturation - 0.4f) / 0.2f);
-            const float glow = 1.0f + AcesGlowInv(AcesRgbToYc(aces), 0.05f * s, 0.08f);
+            const float glow = 1.0f + AcesGlowFwd(AcesRgbToYc(aces), 0.05f * s, 0.08f);
             aces = {aces.x * glow, aces.y * glow, aces.z * glow};
 
             float hue_centered = AcesRgbToHue(aces);
             hue_centered = hue_centered < -180.0f ? hue_centered + 360.0f
                                                   : (hue_centered > 180.0f ? hue_centered - 360.0f : hue_centered);
-            const float weight_base = SmoothStep01(1.0f - std::abs(2.0f * hue_centered / 135.0f));
-            aces.x += weight_base * weight_base * saturation * (0.03f - aces.x) * (1.0f - 0.82f);
+            float hue_weight = SmoothStep01(1.0f - std::abs(2.0f * hue_centered / 135.0f));
+            hue_weight *= hue_weight;
+            aces.x += hue_weight * saturation * (0.03f - aces.x) * (1.0f - 0.82f);
 
-            Float3 cg = {std::max(0.0f, 1.4514393161f * aces.x - 0.2365107469f * aces.y - 0.2149285693f * aces.z),
-                         std::max(0.0f, -0.0765537733f * aces.x + 1.1762296998f * aces.y - 0.0996759265f * aces.z),
-                         std::max(0.0f, 0.0083161484f * aces.x - 0.0060324498f * aces.y + 0.9977163014f * aces.z)};
-            const float luma = 0.2722287f * cg.x + 0.6740818f * cg.y + 0.0536895f * cg.z;
+            Float3 cg = Mul(AP0_TO_AP1, aces);
+            cg = {std::max(cg.x, 0.0f), std::max(cg.y, 0.0f), std::max(cg.z, 0.0f)};
+            const float luma = AcesY(cg);
             cg = {luma + (cg.x - luma) * 0.96f, luma + (cg.y - luma) * 0.96f, luma + (cg.z - luma) * 0.96f};
-            cg = {AcesCurve(cg.x), AcesCurve(cg.y), AcesCurve(cg.z)};
-            const float luma2 = 0.2722287f * cg.x + 0.6740818f * cg.y + 0.0536895f * cg.z;
-            cg = {luma2 + (cg.x - luma2) * 0.93f, luma2 + (cg.y - luma2) * 0.93f, luma2 + (cg.z - luma2) * 0.93f};
-            const Float3 xyz = {0.6624541811f * cg.x + 0.1340042065f * cg.y + 0.1561876870f * cg.z,
-                                0.2722287168f * cg.x + 0.6740817658f * cg.y + 0.0536895174f * cg.z,
-                                -0.0055746495f * cg.x + 0.0040607335f * cg.y + 1.0103391003f * cg.z};
-            const Float3 d65 = {0.98722400f * xyz.x - 0.00611327f * xyz.y + 0.01595330f * xyz.z,
-                                -0.00759836f * xyz.x + 1.00186000f * xyz.y + 0.00533002f * xyz.z,
-                                0.00307257f * xyz.x - 0.00509595f * xyz.y + 1.08168000f * xyz.z};
-            return {Saturate(3.2409699419f * d65.x - 1.5373831776f * d65.y - 0.4986107603f * d65.z),
-                    Saturate(-0.9692436363f * d65.x + 1.8759675015f * d65.y + 0.0415550574f * d65.z),
-                    Saturate(0.0556300797f * d65.x - 0.2039769589f * d65.y + 1.0569715142f * d65.z)};
+
+            const float a = 0.0245786f;
+            const float b = 0.000090537f;
+            const float c = 0.983729f;
+            const float d = 0.4329510f;
+            const float e = 0.238081f;
+            auto fit = [&](float x) { return (x * (x + a) - b) / (x * (c * x + d) + e); };
+            Float3 cv = AcesDarkToDimSurround({fit(cg.x), fit(cg.y), fit(cg.z)});
+            const float luma2 = AcesY(cv);
+            cv = {luma2 + (cv.x - luma2) * 0.93f, luma2 + (cv.y - luma2) * 0.93f, luma2 + (cv.z - luma2) * 0.93f};
+            const Float3 rec709 = Mul(XYZ_TO_REC709, Mul(D60_TO_D65, Mul(AP1_TO_XYZ, cv)));
+            return {Saturate(rec709.x), Saturate(rec709.y), Saturate(rec709.z)};
         }
     }
 
@@ -213,11 +263,13 @@ namespace SDEngine::Tests
         const Float3 lms = LinearToLms(c);
         c = LmsToLinear({lms.x * p.lms_balance[0], lms.y * p.lms_balance[1], lms.z * p.lms_balance[2]});
 
-        Float3 log = Map(c, LinearToLogC);
-        log = {(log.x - LOGC_MID_GRAY) * p.contrast + LOGC_MID_GRAY,
-               (log.y - LOGC_MID_GRAY) * p.contrast + LOGC_MID_GRAY,
-               (log.z - LOGC_MID_GRAY) * p.contrast + LOGC_MID_GRAY};
-        c = Map(log, LogCToLinear);
+        // ACES は ACEScc で、それ以外は LogC でコントラストをかける（URP の LutBuilderHdr）。ACES は ACEScg で続ける。
+        const bool aces = p.tonemapping_mode == 2;
+        constexpr float ACESCC_MID_GRAY = 0.4135884f;
+        const float mid = aces ? ACESCC_MID_GRAY : LOGC_MID_GRAY;
+        Float3 log = aces ? Map(Mul(SRGB_TO_AP0, c), LinearToAcescc) : Map(c, LinearToLogC);
+        log = {(log.x - mid) * p.contrast + mid, (log.y - mid) * p.contrast + mid, (log.z - mid) * p.contrast + mid};
+        c = aces ? Mul(AP0_TO_AP1, Map(log, AcesccToLinear)) : Map(log, LogCToLinear);
 
         c = {std::max(c.x * p.color_filter[0], 0.0f), std::max(c.y * p.color_filter[1], 0.0f),
              std::max(c.z * p.color_filter[2], 0.0f)};
