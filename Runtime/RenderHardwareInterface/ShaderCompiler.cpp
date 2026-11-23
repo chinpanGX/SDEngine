@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 #include <wrl/implements.h>
+#include "Core/Log.h"
 #include "Core/StringConversion.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -148,8 +149,15 @@ namespace SDEngine::RenderHardwareInterface
             hr = result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr);
             if (FAILED(hr))
                 return std::unexpected(ShaderError{"コンパイルエラーを取得できません", hr});
-            return std::unexpected(
-                ShaderError{std::string(errors->GetStringPointer(), errors->GetStringLength()), status});
+            std::string message(errors->GetStringPointer(), errors->GetStringLength());
+            // Console に出すため、カテゴリ Shader とシェーダのファイルを asset に入れて書く（FR-EDT-12）。
+            LogEntry log_entry;
+            log_entry.level = LogLevel::Error;
+            log_entry.category = "Shader";
+            log_entry.message = message;
+            log_entry.asset = source_path.empty() ? std::string() : SDEngine::ToUtf8(source_path.native());
+            WriteLog(std::move(log_entry));
+            return std::unexpected(ShaderError{std::move(message), status});
         }
         Microsoft::WRL::ComPtr<IDxcBlob> object;
         hr = result->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&object), nullptr);

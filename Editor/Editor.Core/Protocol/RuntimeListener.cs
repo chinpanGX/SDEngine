@@ -155,6 +155,11 @@ public sealed class RuntimeListener : IDisposable
                 }
                 return;
             }
+            catch (InvalidOperationException)
+            {
+                // 受け付けを始める前に Dispose された（Stop 済みで、待ち受けていない）。
+                return;
+            }
 
             client.NoDelay = true;
             Connection? connection = null;

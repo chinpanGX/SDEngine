@@ -18,6 +18,7 @@ public sealed class EditorApp : IDisposable
     private readonly Process _process;
     private readonly UIA3Automation _automation;
     private readonly Application _application;
+    private TempFolder? _ownedSettings;
 
     private EditorApp(Process process, UIA3Automation automation, Application application, Window mainWindow)
     {
@@ -29,10 +30,132 @@ public sealed class EditorApp : IDisposable
 
     public Window MainWindow { get; }
 
-    /// <summary>Editor.exe を起動し、メインウィンドウが出るまで待つ。</summary>
+    /// <summary>Editor.exe のプロセス ID（フロートの窓など、メインウィンドウの外の窓を探すため）。</summary>
+    public int ProcessId => _process.Id;
+
+    /// <summary>
+    /// 自動化 ID が <paramref name="automationId"/> の要素を、メインウィンドウと、同じプロセスの最上位の窓（フロートの窓、ポップアップ）から、
+    /// 今あるものだけ探す。待たない。無ければ null。
+    /// </summary>
+    public AutomationElement? FindElementAnywhere(string automationId)
+    {
+        var found = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+        if (found is not null)
+        {
+            return found;
+        }
+        foreach (var window in _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id)))
+        {
+            found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Editor.exe を起動し、メインウィンドウが出るまで待つ。ランタイムは起動しない（<c>--no-spawn</c>。GPU の窓を出さないため）。
+    /// </summary>
     public static EditorApp Launch(string settingsDir)
     {
-        var process = StartProcess(["--settings-dir", settingsDir]);
+        return LaunchWithArguments(["--settings-dir", settingsDir, "--no-spawn"]);
+    }
+
+    /// <summary>
+    /// シーンのファイルを読み、そのエンティティを選んだ状態で Editor.exe を起動する（<c>--test-scene</c>、<c>--select</c>。D-EDT-16、D-EDT-19）。
+    /// 設定のフォルダは使い捨てのものを作り、閉じるときに消す。ランタイムは起動しない。
+    /// </summary>
+    /// <param name="testScene">シーンのファイル。相対パスはリポジトリの直下から。</param>
+    /// <param name="select">選ぶエンティティの名前（複数は <c>,</c> で区切る）。null なら何も選ばない。</param>
+    public static EditorApp Launch(string testScene, string? select = null)
+    {
+        var settings = TempFolder.Create();
+        try
+        {
+            var scenePath = Path.IsPathRooted(testScene) ? testScene : Path.Combine(BuildOutput.RepositoryRoot, testScene);
+            string[] arguments = ["--settings-dir", settings.Path, "--no-spawn", "--test-scene", scenePath];
+            var app = LaunchWithArguments(select is null ? arguments : [.. arguments, "--select", select]);
+            app._ownedSettings = settings;
+            return app;
+        }
+        catch
+        {
+            TryDelete(settings);
+            throw;
+        }
+    }
+
+    /// <summary>Inspector パネルの要素を読む窓口（FR-INS-05）。コンポーネントが出るまで待つ。</summary>
+    public InspectorElements Inspector()
+    {
+        return InspectorElements.Open(MainWindow);
+    }
+
+    /// <summary>
+    /// Editor.exe を、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（D-TST-10。FR-RG-06 の送信を実際の出力で確かめる）。
+    /// </summary>
+    public static EditorApp LaunchWithGpuRuntime(string settingsDir)
+    {
+        return LaunchWithArguments(["--settings-dir", settingsDir, "--runtime-arg", "--debug-layer"]);
+    }
+
+    /// <summary>
+    /// <see cref="LaunchWithGpuRuntime"/> に、ドッキングの操作の入口（<c>--test-dock-hook</c>）を付ける。マウスを使わずに、フロートなどを起こすため。
+    /// </summary>
+    public static EditorApp LaunchWithGpuRuntimeAndDockHook(string settingsDir)
+    {
+        return LaunchWithArguments(["--settings-dir", settingsDir, "--runtime-arg", "--debug-layer", "--test-dock-hook"]);
+    }
+
+    /// <summary>ドッキングの入口へ「操作 パネルの ID」（<c>float Scene</c>、<c>dock Scene</c>）を書く。<c>--test-dock-hook</c> で起動したときだけ使える。</summary>
+    public void DockCommand(string command)
+    {
+        var box = FindElementAnywhere("TestDockHook")?.AsTextBox() ?? throw new InvalidOperationException("ドッキングの入口が無い（--test-dock-hook で起動していない）");
+        box.Text = command;
+        Thread.Sleep(200);
+    }
+
+    /// <summary>
+    /// シーンのファイルを読んで、そのエンティティを選び、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（FR-SV-01。
+    /// Inspector で入力し、Scene View の子ウィンドウをクリックする UI 自動化のため）。設定のフォルダは使い捨てで、閉じるときに消す。
+    /// </summary>
+    public static EditorApp LaunchWithGpuRuntimeAndScene(string testScene, string select)
+    {
+        var settings = TempFolder.Create();
+        try
+        {
+            var scenePath = Path.IsPathRooted(testScene) ? testScene : Path.Combine(BuildOutput.RepositoryRoot, testScene);
+            var app = LaunchWithArguments(
+                ["--settings-dir", settings.Path, "--test-scene", scenePath, "--select", select, "--runtime-arg", "--debug-layer"]);
+            app._ownedSettings = settings;
+            return app;
+        }
+        catch
+        {
+            TryDelete(settings);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Editor.exe を、実際の Runtime.exe を <c>--null-render</c> で起動する形で起動する（FR-EDT-13）。
+    /// ランタイムは、<c>RuntimeReady</c> を送る前に <paramref name="initDelayMs"/> ミリ秒待つ。Connecting の表示を、読む側が取りこぼさないため。
+    /// </summary>
+    public static EditorApp LaunchWithNullRenderRuntime(string settingsDir, int initDelayMs = 1500)
+    {
+        return LaunchWithArguments(
+        [
+            "--settings-dir", settingsDir,
+            "--runtime-arg", "--null-render",
+            "--runtime-arg", "--init-delay-ms", "--runtime-arg", initDelayMs.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ]);
+    }
+
+    private static EditorApp LaunchWithArguments(string[] arguments)
+    {
+        var process = StartProcess(arguments);
         UIA3Automation? automation = null;
         try
         {
@@ -52,18 +175,138 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
+    /// 自動化 ID が <paramref name="automationId"/> の要素の文字を、短い間隔で読み、変わるたびに記録する。
+    /// <paramref name="until"/> になったら、記録を返す。<paramref name="timeout"/> までに ならなければ、それまでの記録を付けて例外を投げる。
+    /// UIA の文字の変更イベントは、登録のあとの変化しか届かず、先に Connected になっていた場合を見分けられないので、読み取りで観察する。
+    /// </summary>
+    public List<string> ObserveText(string automationId, string until, TimeSpan timeout)
+    {
+        var observed = new List<string>();
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var text = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId))?.Name;
+            if (text is not null && (observed.Count == 0 || observed[^1] != text))
+            {
+                observed.Add(text);
+            }
+            if (text == until)
+            {
+                return observed;
+            }
+            Thread.Sleep(10);
+        }
+        throw new TimeoutException($"{timeout.TotalSeconds} 秒以内に '{until}' にならなかった。読んだ文字: [{string.Join(", ", observed)}]");
+    }
+
+    /// <summary>
+    /// 自動化 ID が <paramref name="automationId"/> の要素を、メインウィンドウと、同じプロセスのポップアップの窓（WPF の Popup は別の窓）から探す。
+    /// <paramref name="timeout"/> までに見つからなければ null。
+    /// </summary>
+    public AutomationElement? WaitForElementAnywhere(string automationId, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var found = MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+            if (found is null)
+            {
+                foreach (var window in _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id)))
+                {
+                    found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                    if (found is not null)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (found is not null)
+            {
+                return found;
+            }
+            Thread.Sleep(50);
+        }
+        return null;
+    }
+
+    /// <summary>
     /// 通常の手順で閉じる（ウィンドウの Close。終了時にレイアウトが保存される）。終了するまで待つ。
+    /// 未保存の変更があって、終了時の確認（FR-EDT-09）が出たときは、Don't Save で答える（保存を確かめるテストは、自分で答える）。
     /// </summary>
     public void CloseNormally()
     {
-        MainWindow.Close();
-        if (!_process.WaitForExit(CloseTimeout))
+        CloseWindowWhenEnabled();
+        var deadline = DateTime.UtcNow + CloseTimeout;
+        while (!_process.WaitForExit(200))
         {
-            throw new TimeoutException($"Editor.exe が {CloseTimeout.TotalSeconds} 秒以内に終わらない");
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException($"Editor.exe が {CloseTimeout.TotalSeconds} 秒以内に終わらない");
+            }
+            if (FindInAnyWindow("Unsaved.DontSave") is { } discard && discard.Patterns.Invoke.IsSupported)
+            {
+                discard.Patterns.Invoke.Pattern.Invoke();
+            }
         }
         if (_process.ExitCode != 0)
         {
             throw new InvalidOperationException($"Editor.exe の終了コードが {_process.ExitCode}");
+        }
+    }
+
+    // メインウィンドウと、同じプロセスのほかの窓（確認の画面など）から、自動化 ID の要素を探す。待たない。
+    private AutomationElement? FindInAnyWindow(string automationId)
+    {
+        try
+        {
+            foreach (var window in _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id)))
+            {
+                if (window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is { } found)
+                {
+                    return found;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // 閉じている途中で、窓が消えた。次の周で探す。
+        }
+        return null;
+    }
+
+    /// <summary>メインウィンドウに閉じる操作を送る（終了時の確認が出るときは、出るだけで、終わるのを待たない。FR-EDT-09）。</summary>
+    public void RequestClose()
+    {
+        CloseWindowWhenEnabled();
+    }
+
+    /// <summary>プロセスが <paramref name="timeout"/> 以内に終わったか。</summary>
+    public bool WaitForExit(TimeSpan timeout)
+    {
+        return _process.WaitForExit(timeout);
+    }
+
+    /// <summary>
+    /// メインウィンドウを閉じる。<c>GetMainWindow</c> はプロセスの先頭の窓を返すので、フローティングのパネルの窓が先に出ていると、
+    /// それを返してしまい、無効な窓への Close が ElementNotEnabledException（COM 0x80040200）で失敗する揺れになる。
+    /// そのため、閉じる直前に自動化 ID が MainWindow の窓を探し直し、その窓が有効になるのを上限つきで待って閉じる。
+    /// </summary>
+    private void CloseWindowWhenEnabled()
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (true)
+        {
+            try
+            {
+                var window = _application.GetAllTopLevelWindows(_automation)
+                    .FirstOrDefault(w => w.AutomationId == "MainWindow") ?? MainWindow;
+                window.Close();
+                return;
+            }
+            catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(100);
+            }
         }
     }
 
@@ -89,6 +332,25 @@ public sealed class EditorApp : IDisposable
         KillIfRunning(_process);
         _automation.Dispose();
         _process.Dispose();
+        if (_ownedSettings is not null)
+        {
+            TryDelete(_ownedSettings);
+        }
+    }
+
+    // 使い捨ての設定のフォルダ。消せなくても、テストは落とさない（一時フォルダに残るだけ）。
+    private static void TryDelete(TempFolder folder)
+    {
+        try
+        {
+            folder.Dispose();
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     private static void KillIfRunning(Process process)
@@ -125,16 +387,5 @@ public sealed class EditorApp : IDisposable
     }
 
     // テストの dll は Build/uitests/<構成>/ にある。Editor.exe は同じ構成の Build/bin/<構成>/ に出る。
-    private static string EditorExePath()
-    {
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)).Name;
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "SDEngine.slnx")))
-            {
-                return Path.Combine(directory.FullName, "Build", "bin", configuration, "Editor.exe");
-            }
-        }
-        throw new InvalidOperationException("リポジトリの直下（SDEngine.slnx）が見つからない");
-    }
+    private static string EditorExePath() => BuildOutput.BinFile("Editor.exe");
 }

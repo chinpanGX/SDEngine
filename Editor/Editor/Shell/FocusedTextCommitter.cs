@@ -1,0 +1,77 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using SDEngine.Editor.Core.Undo;
+
+namespace SDEngine.Editor.Shell;
+
+/// <summary>
+/// フォーカスのある <see cref="TextBox"/> の入力中の文字を、結び付け（Binding）の <c>UpdateSource()</c> で確定する（FR-EDT-08）。
+/// WPF の <c>TextBox</c> の自分の取り消しは切ってある（<c>IsUndoEnabled="False"</c>）ので、Undo の前にこれで確定し、
+/// 確定が 1 つのコマンドとして積まれてから、エディタの Undo を呼ぶ。
+/// Scene View の子ウィンドウ（別プロセスの窓。FR-SV-01）をクリックしたあとは、窓がフォーカスを失い、キーボードフォーカスは無くなるが、
+/// 論理フォーカス（<see cref="FocusManager"/>）は <c>TextBox</c> に残り、<c>LostFocus</c> も起きない。そのため、論理フォーカスも調べる。
+/// </summary>
+public sealed class FocusedTextCommitter : IPendingInputCommitter
+{
+    public void Commit()
+    {
+        foreach (var textBox in FocusedTextBoxes())
+        {
+            BindingOperations.GetBindingExpression(textBox, TextBox.TextProperty)?.UpdateSource();
+        }
+    }
+
+    /// <summary>キーボードフォーカス、または、どれかの窓の論理フォーカスにある <see cref="TextBox"/>。</summary>
+    internal static IReadOnlyList<TextBox> FocusedTextBoxes()
+    {
+        var found = new List<TextBox>();
+        if (Keyboard.FocusedElement is TextBox keyboardFocused)
+        {
+            found.Add(keyboardFocused);
+        }
+        if (Application.Current is { } application)
+        {
+            foreach (Window window in application.Windows)
+            {
+                if (LogicalFocus(window) is TextBox logicalFocused && !found.Contains(logicalFocused))
+                {
+                    found.Add(logicalFocused);
+                }
+            }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// すべての窓の論理フォーカスを外す（<c>Keyboard.ClearFocus()</c> は、キーボードフォーカスが無いと、論理フォーカスを外さない）。
+    /// </summary>
+    internal static void ClearLogicalFocus()
+    {
+        if (Application.Current is not { } application)
+        {
+            return;
+        }
+        foreach (Window window in application.Windows)
+        {
+            FocusManager.SetFocusedElement(window, null);
+        }
+    }
+
+    /// <summary>窓の論理フォーカスにある要素。入れ子のフォーカスのまとまり（FocusScope）は、中までたどる。</summary>
+    private static IInputElement? LogicalFocus(DependencyObject root)
+    {
+        var current = FocusManager.GetFocusedElement(root);
+        while (current is DependencyObject scope && FocusManager.GetIsFocusScope(scope))
+        {
+            var next = FocusManager.GetFocusedElement(scope);
+            if (next is null || ReferenceEquals(next, current))
+            {
+                break;
+            }
+            current = next;
+        }
+        return current;
+    }
+}

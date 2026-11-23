@@ -1,0 +1,167 @@
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "Asset/AssetRegistry.h"
+#include "Asset/ImageFile.h"
+#include "Asset/TextureReloader.h"
+#include "Common/TemporaryDirectory.h"
+
+namespace
+{
+    using SDEngine::Asset::AssetGuid;
+    using SDEngine::Asset::AssetRegistry;
+    using SDEngine::Asset::ReloadedTexture;
+    using SDEngine::Asset::TextureReloader;
+
+    constexpr std::string_view GUID_A = "0123456789abcdef0123456789abcdef";
+    constexpr std::string_view GUID_B = "11111111222222223333333344444444";
+    constexpr std::string_view TEXTURE_A = "Assets/Textures/A.png";
+
+    std::filesystem::path Full(const std::filesystem::path& root, std::string_view relative)
+    {
+        return root / std::filesystem::path(std::u8string(relative.begin(), relative.end()));
+    }
+
+    void WriteSolidPng(const std::filesystem::path& root, std::string_view relative, uint8_t red)
+    {
+        const std::vector<uint8_t> pixels = {red, 0, 0, 255, red, 0, 0, 255, red, 0, 0, 255, red, 0, 0, 255};
+        std::filesystem::create_directories(Full(root, relative).parent_path());
+        REQUIRE(SDEngine::Asset::SaveImagePng(Full(root, relative), pixels, 2, 2).has_value());
+    }
+
+    void WriteMeta(const std::filesystem::path& root, std::string_view asset, std::string_view guid)
+    {
+        SDEngine::Tests::WriteTextFile(Full(root, std::string(asset) + ".meta"),
+                                       "fileFormatVersion: 2\nguid: " + std::string(guid) +
+                                           "\nTextureImporter:\n  sRGBTexture: 1\n");
+    }
+
+    // 5 秒まで Update を繰り返し、何か読み直したら、その一覧を返す。
+    std::vector<ReloadedTexture> WaitForReload(TextureReloader& reloader)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            auto reloaded = reloader.Update();
+            if (!reloaded.empty())
+            {
+                return {std::make_move_iterator(reloaded.begin()), std::make_move_iterator(reloaded.end())};
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        return {};
+    }
+
+    // 変更が届き終えるまで待ってから、Update を 1 回呼ぶ（読み直さないことを確かめるため）。
+    size_t CountReloadedAfterQuiet(TextureReloader& reloader)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        size_t count = 0;
+        for (int32_t attempt = 0; attempt < 5; ++attempt)
+        {
+            count += reloader.Update().size();
+        }
+        return count;
+    }
+
+    struct Project
+    {
+        Project()
+        {
+            WriteSolidPng(this->directory.GetPath(), TEXTURE_A, 10);
+            WriteMeta(this->directory.GetPath(), TEXTURE_A, GUID_A);
+            this->registry.Scan(this->directory.GetPath());
+            auto created = TextureReloader::Create(this->directory.GetPath(), this->registry);
+            REQUIRE(created.has_value());
+            this->reloader = std::move(*created);
+        }
+
+        SDEngine::Tests::TemporaryDirectory directory;
+        AssetRegistry registry;
+        std::unique_ptr<TextureReloader> reloader;
+    };
+}
+
+TEST_CASE("TextureReloader reads a rewritten texture again and returns its GUID and pixels")
+{
+    Project project;
+    WriteSolidPng(project.directory.GetPath(), TEXTURE_A, 200);
+
+    const auto reloaded = WaitForReload(*project.reloader);
+
+    REQUIRE(reloaded.size() == 1);
+    CHECK(reloaded[0].guid == *AssetGuid::Parse(GUID_A));
+    CHECK(reloaded[0].path == TEXTURE_A);
+    REQUIRE(reloaded[0].image.mips.size() == 1);
+    CHECK(reloaded[0].image.mips[0].pixels[0] == 200);
+}
+
+TEST_CASE("TextureReloader skips a write that leaves the content the same")
+{
+    Project project;
+    WriteSolidPng(project.directory.GetPath(), TEXTURE_A, 50);
+    REQUIRE(WaitForReload(*project.reloader).size() == 1);
+
+    // 同じ内容をもう一度書く（最終更新時刻だけが変わる）。
+    WriteSolidPng(project.directory.GetPath(), TEXTURE_A, 50);
+
+    CHECK(CountReloadedAfterQuiet(*project.reloader) == 0);
+    CHECK(project.reloader->GetSkippedCount() >= 1);
+    WriteSolidPng(project.directory.GetPath(), TEXTURE_A, 51);
+    CHECK(WaitForReload(*project.reloader).size() == 1);
+}
+
+TEST_CASE("TextureReloader does not report a file that is not a texture or has no meta")
+{
+    Project project;
+    SDEngine::Tests::WriteTextFile(Full(project.directory.GetPath(), "Assets/Notes.txt"), "memo");
+    WriteSolidPng(project.directory.GetPath(), "Assets/Textures/NoMeta.png", 1);
+
+    CHECK(CountReloadedAfterQuiet(*project.reloader) == 0);
+}
+
+TEST_CASE("TextureReloader reflects an added meta in the table and reads the texture that was waiting for it")
+{
+    Project project;
+    WriteSolidPng(project.directory.GetPath(), "Assets/Textures/B.png", 77);
+    CHECK(CountReloadedAfterQuiet(*project.reloader) == 0);
+
+    WriteMeta(project.directory.GetPath(), "Assets/Textures/B.png", GUID_B);
+    const auto reloaded = WaitForReload(*project.reloader);
+
+    CHECK(project.registry.FindPath(GUID_B) == "Assets/Textures/B.png");
+    REQUIRE(reloaded.size() == 1);
+    CHECK(reloaded[0].guid == *AssetGuid::Parse(GUID_B));
+}
+
+TEST_CASE("TextureReloader drops a removed meta from the table")
+{
+    Project project;
+    REQUIRE(project.registry.FindPath(GUID_A).has_value());
+
+    std::filesystem::remove(Full(project.directory.GetPath(), std::string(TEXTURE_A) + ".meta"));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    static_cast<void>(project.reloader->Update());
+
+    CHECK_FALSE(project.registry.FindPath(GUID_A).has_value());
+}
+
+TEST_CASE("TextureReloader follows a texture moved together with its meta")
+{
+    Project project;
+    const auto& root = project.directory.GetPath();
+    std::filesystem::create_directories(Full(root, "Assets/Moved"));
+    std::filesystem::rename(Full(root, TEXTURE_A), Full(root, "Assets/Moved/A.png"));
+    std::filesystem::rename(Full(root, std::string(TEXTURE_A) + ".meta"), Full(root, "Assets/Moved/A.png.meta"));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    static_cast<void>(project.reloader->Update());
+
+    CHECK(project.registry.FindPath(GUID_A) == "Assets/Moved/A.png");
+}

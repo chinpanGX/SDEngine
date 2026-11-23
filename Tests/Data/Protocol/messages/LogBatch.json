@@ -1,0 +1,26 @@
+{
+  "kind": "evt",
+  "type": "LogBatch",
+  "body": {
+    "entries": [
+      {
+        "level": "Warning",
+        "time": 1763900000000,
+        "category": "Shader",
+        "message": "コンパイルに失敗した",
+        "file": "Shaders/Lit.hlsl",
+        "line": 12,
+        "asset": "000000000000000000000000000000a1"
+      },
+      {
+        "level": "Info",
+        "time": 1763900000123,
+        "category": "Core",
+        "message": "起動した",
+        "file": "",
+        "line": 0,
+        "asset": ""
+      }
+    ]
+  }
+}

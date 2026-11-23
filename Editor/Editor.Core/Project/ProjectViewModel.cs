@@ -1,0 +1,343 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Logging;
+using SDEngine.Editor.Core.Registration;
+
+namespace SDEngine.Editor.Core.Project;
+
+/// <summary>
+/// Project パネルの ViewModel（FR-PRJ-01）。<c>Assets/</c>（D-AST-05）のフォルダツリー、選んだフォルダの中身、パンくず。
+/// エディタだけで動き、ランタイムの接続には依存しない（ランタイム停止中も一覧は動く。26_Project 3.5 節）。
+/// 一覧は、フォルダを開いたとき（移ったとき）に読む。外部の変更の自動の反映は、ファイル監視（FR-PRJ-03）が <see cref="Refresh"/> を呼ぶ。
+/// パネルの ViewModel として登録され（FR-EDT-11）、引数の無いコンストラクタでは空の Project になる。
+/// 窓が <see cref="IAssetFileSystem"/> につないだものを、PanelCatalog の ViewModelProvider で渡す。UI スレッドだけで使う。
+/// </summary>
+[EditorPanel(PanelIds.Project, "Project")]
+public sealed partial class ProjectViewModel : ObservableObject
+{
+    /// <summary>リポジトリの直下にある、アセットのフォルダ（D-AST-05）。</summary>
+    public const string DefaultRoot = "Assets";
+
+    private readonly IAssetFileSystem _fileSystem;
+    private readonly AssetDatabase? _database;
+    private readonly LogStore? _logs;
+    private readonly Dictionary<string, FolderNodeViewModel> _nodes = new(StringComparer.Ordinal);
+    private string _searchText = string.Empty;
+    private IReadOnlyList<string>? _allFiles;
+
+    [ObservableProperty]
+    private FolderNodeViewModel? _selectedFolder;
+
+    public ProjectViewModel()
+        : this(new EmptyAssetFileSystem())
+    {
+    }
+
+    /// <param name="fileSystem">フォルダとファイルの列挙の窓口。</param>
+    /// <param name="root">ツリーの根（リポジトリの直下からの相対パス）。</param>
+    /// <param name="database">リネームと移動の窓口（<c>.meta</c> も一緒に動かす。FR-PRJ-05）。無いときは、リネームと移動は何もしない。</param>
+    /// <param name="logs">行き先に同じ名前があるときなどの警告の出し先（Console。D-EDT-18）。</param>
+    public ProjectViewModel(IAssetFileSystem fileSystem, string root = DefaultRoot, AssetDatabase? database = null, LogStore? logs = null)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        _fileSystem = fileSystem;
+        _database = database;
+        _logs = logs;
+        Root = root;
+        NavigateCommand = new RelayCommand<string>(Navigate);
+        Refresh();
+    }
+
+    /// <summary>ツリーの根のパス（<c>Assets</c>）。</summary>
+    public string Root { get; }
+
+    /// <summary>フォルダツリー。根のフォルダ 1 つだけを持つ（根が無ければ空）。</summary>
+    public ObservableCollection<FolderNodeViewModel> Folders { get; } = [];
+
+    /// <summary>選んだフォルダの中身。子フォルダを先頭に並べ、そのあとにアセットを並べる。</summary>
+    public ObservableCollection<AssetItemViewModel> Items { get; } = [];
+
+    /// <summary>根から選んだフォルダまでの道すじ。</summary>
+    public ObservableCollection<FolderNodeViewModel> Breadcrumbs { get; } = [];
+
+    /// <summary>引数はフォルダの相対パス（パンくず、ツリー、一覧のダブルクリックが使う）。無いフォルダは何もしない。</summary>
+    public IRelayCommand<string> NavigateCommand { get; }
+
+    /// <summary>ツリーと一覧を、ディスクから読み直す。選んでいたフォルダが残っていれば、そのまま選ぶ。</summary>
+    public void Refresh()
+    {
+        Rebuild(SelectedFolder?.RelativePath);
+    }
+
+    private void Rebuild(string? keep)
+    {
+        var expanded = _nodes.Values.Where(node => node.IsExpanded).Select(node => node.RelativePath).ToHashSet(StringComparer.Ordinal);
+        _nodes.Clear();
+        Folders.Clear();
+        _allFiles = null;
+        if (_fileSystem.FolderExists(Root))
+        {
+            var rootNode = BuildNode(Root, expanded);
+            rootNode.IsExpanded = true;
+            Folders.Add(rootNode);
+        }
+        SelectFolder(keep is not null && _nodes.ContainsKey(keep) ? keep : Root);
+        if (IsSearching)
+        {
+            ApplySearch();   // 外部の変更や動かしたあとも、検索の結果を今のディスクに合わせる
+        }
+    }
+
+    private FolderNodeViewModel BuildNode(string path, HashSet<string> expanded)
+    {
+        var node = new FolderNodeViewModel(path[(path.LastIndexOf('/') + 1)..], path) { IsExpanded = expanded.Contains(path), IsRoot = path == Root };
+        _nodes[path] = node;
+        foreach (var child in _fileSystem.GetSubfolders(path))
+        {
+            node.Children.Add(BuildNode(child, expanded));
+        }
+        return node;
+    }
+
+    private void Navigate(string? path)
+    {
+        if (path is not null && _nodes.ContainsKey(path))
+        {
+            SearchText = string.Empty;   // フォルダへ移ったら、検索は終わる
+            SelectFolder(path);
+        }
+    }
+
+    private void SelectFolder(string path)
+    {
+        if (!_nodes.TryGetValue(path, out var node))
+        {
+            SelectedFolder = null;
+            Items.Clear();
+            Breadcrumbs.Clear();
+            return;
+        }
+
+        if (SelectedFolder is { } previous && previous != node)
+        {
+            previous.IsSelected = false;
+        }
+        SelectedFolder = node;
+        node.IsSelected = true;   // ツリーの強調を、今いるフォルダに合わせる
+
+        Breadcrumbs.Clear();
+        var crumbs = new List<FolderNodeViewModel>();
+        var current = path;
+        while (_nodes.TryGetValue(current, out var crumb))
+        {
+            crumbs.Add(crumb);
+            var slash = current.LastIndexOf('/');
+            if (slash < 0)
+            {
+                break;
+            }
+            current = current[..slash];
+        }
+        crumbs.Reverse();
+        foreach (var crumb in crumbs)
+        {
+            crumb.IsExpanded = true;   // 選んだフォルダの上は、ツリーで開く
+            Breadcrumbs.Add(crumb);
+        }
+
+        Items.Clear();
+        foreach (var folder in node.Children)
+        {
+            Items.Add(new AssetItemViewModel(folder.RelativePath, isFolder: true, OpenItem));
+        }
+        foreach (var file in _fileSystem.GetFiles(path))
+        {
+            Items.Add(new AssetItemViewModel(file, isFolder: false, OpenItem));
+        }
+    }
+
+    /// <summary>
+    /// 検索の文字（FR-PRJ-07）。名前の語と <c>t:</c> の種類（<see cref="AssetSearchQuery"/>）。空でないときは <see cref="Items"/> を、
+    /// フォルダをまたいだ検索結果にする。空に戻すと、選んでいるフォルダの中身に戻る。
+    /// </summary>
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (_searchText == text)
+            {
+                return;
+            }
+            _searchText = text;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsSearching));
+            if (IsSearching)
+            {
+                ApplySearch();
+            }
+            else if (SelectedFolder is { } folder)
+            {
+                SelectFolder(folder.RelativePath);
+            }
+        }
+    }
+
+    /// <summary>検索の結果を出している最中か（空白だけの文字は、検索にしない）。</summary>
+    public bool IsSearching => !AssetSearchQuery.Parse(_searchText).IsEmpty;
+
+    // 1 文字ごとに Assets/ を全部列挙し直さないよう、ファイルの一覧は覚えておく（Rebuild で捨てる）。.meta の表は t:Mesh のときだけ読む。
+    private void ApplySearch()
+    {
+        var query = AssetSearchQuery.Parse(_searchText);
+        _allFiles ??= AssetSearch.ListFiles(_fileSystem, Root);
+        Items.Clear();
+        foreach (var item in AssetSearch.Find(query, _allFiles, _database, OpenItem))
+        {
+            Items.Add(item);
+        }
+    }
+
+    /// <summary>名前をその場で編集している行。無いとき null。</summary>
+    public AssetItemViewModel? RenamingItem { get; private set; }
+
+    /// <summary>F2、右クリック > Rename。一覧の名前を、その場で編集する状態にする（FR-PRJ-05、D-EDT-18）。根のフォルダは変えない。</summary>
+    public void BeginRename(AssetItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (_database is null || item.RelativePath == Root || item.SubAssetFileId is not null)
+        {
+            return;
+        }
+        CancelRename();
+        item.EditName = item.Name;
+        item.IsRenaming = true;
+        RenamingItem = item;
+    }
+
+    /// <summary>
+    /// Enter。編集した名前で、ファイルと <c>.meta</c> を一緒にリネームする。名前が変わらない、同じ名前がある、使えない名前のときは、
+    /// 何も動かさない（変わらないとき以外は Console に警告を出す）。編集の状態は、どの場合でも終わる。Undo の対象にしない（D-EDT-18）。
+    /// </summary>
+    public void CommitRename()
+    {
+        if (RenamingItem is not { } item || _database is null)
+        {
+            return;
+        }
+        var newName = item.EditName;
+        EndRename(item);
+        if (newName.Trim() == item.Name)
+        {
+            return;
+        }
+        var result = _database.Rename(item.RelativePath, newName);
+        if (!result.Succeeded)
+        {
+            Warn(result.Message!);
+        }
+        else if (result.NewPath != item.RelativePath)
+        {
+            Reselect([(item.RelativePath, result.NewPath!)]);
+        }
+    }
+
+    /// <summary>Esc。編集をやめて、元の名前のままにする。</summary>
+    public void CancelRename()
+    {
+        if (RenamingItem is { } item)
+        {
+            EndRename(item);
+        }
+    }
+
+    private void EndRename(AssetItemViewModel item)
+    {
+        item.IsRenaming = false;
+        RenamingItem = null;
+    }
+
+    /// <summary>
+    /// アセットを、フォルダツリーか一覧のフォルダへドラッグして動かす。ファイルと <c>.meta</c> を一緒に動かし、行き先に同じ名前が
+    /// あるものは動かさずに Console に警告を出す（ほかのものは動かす）。Undo の対象にしない（D-EDT-18）。
+    /// </summary>
+    /// <param name="items">動かす行。</param>
+    /// <param name="folder">行き先のフォルダ（リポジトリの直下からの相対パス）。</param>
+    public void MoveTo(IEnumerable<AssetItemViewModel> items, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (_database is null)
+        {
+            return;
+        }
+        var moved = new List<(string From, string To)>();
+        foreach (var item in items.Where(row => row.SubAssetFileId is null).ToList())   // サブアセットは親と一緒に動くので、単独では動かさない
+        {
+            var result = _database.Move(item.RelativePath, folder);
+            if (!result.Succeeded)
+            {
+                Warn(result.Message!);
+            }
+            else if (result.NewPath != item.RelativePath)
+            {
+                moved.Add((item.RelativePath, result.NewPath!));
+            }
+        }
+        if (moved.Count > 0)
+        {
+            Reselect(moved);
+        }
+    }
+
+    /// <summary>一覧の空いた所に落としたとき。選んでいるフォルダへ動かす。検索中は、一覧に別々のフォルダの行が並ぶので、何もしない。</summary>
+    /// <param name="items">動かす行。</param>
+    public void MoveToCurrentFolder(IEnumerable<AssetItemViewModel> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (!IsSearching && SelectedFolder is { } current)
+        {
+            MoveTo(items, current.RelativePath);
+        }
+    }
+
+    // 選んでいたフォルダが動いたときは、動いた先を選び直す（ツリーを作り直すと、古いパスは無くなるため）。
+    private void Reselect(IReadOnlyList<(string From, string To)> moved)
+    {
+        var selected = SelectedFolder?.RelativePath;
+        foreach (var (from, to) in moved)
+        {
+            if (selected is not null && (selected == from || selected.StartsWith(from + "/", StringComparison.Ordinal)))
+            {
+                selected = to + selected[from.Length..];
+            }
+        }
+        Rebuild(selected);
+    }
+
+    private void Warn(string message)
+    {
+        _logs?.AddEditorEntry(LogLevel.Warning, message);
+    }
+
+    // フォルダは、ダブルクリックで移る（Unity と同じ）。アセットを開く動作は、それぞれの要件（Inspector、シーンの読み込みなど）が足す。
+    private void OpenItem(AssetItemViewModel item)
+    {
+        if (item.IsFolder)
+        {
+            Navigate(item.RelativePath);
+        }
+    }
+
+    private sealed class EmptyAssetFileSystem : IAssetFileSystem
+    {
+        public bool FolderExists(string folder) => false;
+
+        public IReadOnlyList<string> GetSubfolders(string folder) => [];
+
+        public IReadOnlyList<string> GetFiles(string folder) => [];
+    }
+}

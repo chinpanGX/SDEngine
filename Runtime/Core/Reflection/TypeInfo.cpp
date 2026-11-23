@@ -59,6 +59,47 @@ namespace SDEngine
         return condition;
     }
 
+    std::optional<std::reference_wrapper<const FieldInfo>> StructInfo::FindField(std::string_view field_name) const
+    {
+        const auto found = std::ranges::find(this->fields, field_name, &FieldInfo::name);
+        if (found == this->fields.end())
+        {
+            return std::nullopt;
+        }
+        return std::cref(*found);
+    }
+
+    nlohmann::json StructInfo::ToJson(const void* value) const
+    {
+        nlohmann::json object = nlohmann::json::object();
+        for (const FieldInfo& field : this->fields)
+        {
+            object[field.name] = field.read(value);
+        }
+        return object;
+    }
+
+    Result<void, FieldError> StructInfo::FromJson(void* value, const nlohmann::json& json) const
+    {
+        if (!json.is_object())
+        {
+            return std::unexpected(FieldError::BadValue);
+        }
+        for (const FieldInfo& field : this->fields)
+        {
+            const auto found = json.find(field.name);
+            if (found == json.end())
+            {
+                continue;
+            }
+            if (const auto result = field.write(value, *found); !result)
+            {
+                return result;
+            }
+        }
+        return {};
+    }
+
     std::optional<std::reference_wrapper<const FieldInfo>> ComponentTypeInfo::FindField(std::string_view name) const
     {
         const auto found = std::ranges::find(this->fields, name, &FieldInfo::name);

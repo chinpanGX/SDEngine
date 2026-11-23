@@ -2,7 +2,9 @@ using System.IO;
 using AvalonDock;
 using AvalonDock.Serializer.Xml;
 using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Settings;
+using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.Layout;
 
@@ -15,13 +17,16 @@ public sealed class LayoutPersistence
 {
     private readonly EditorSettingsPaths _paths;
     private readonly Action<string> _warn;
+    private readonly PanelCatalog _panels;
 
     /// <param name="paths">設定のフォルダ。</param>
     /// <param name="warn">警告の出力先（Console に出せるようになるまでは、デバッガの出力）。</param>
-    public LayoutPersistence(EditorSettingsPaths paths, Action<string> warn)
+    /// <param name="panels">登録されたパネル。省略すると、Editor と Editor.Core のアセンブリを調べる。</param>
+    public LayoutPersistence(EditorSettingsPaths paths, Action<string> warn, PanelCatalog? panels = null)
     {
         _paths = paths;
         _warn = warn;
+        _panels = panels ?? PanelCatalog.Scan([typeof(LayoutPersistence).Assembly, typeof(EditorRegistry).Assembly]);
     }
 
     /// <summary>既定レイアウトのファイル。ビルドで exe の隣の <c>Layout/</c> にコピーされる。</summary>
@@ -86,27 +91,28 @@ public sealed class LayoutPersistence
     }
 
     // 読めたら null、読めなければ理由を返す。
-    private static string? TryDeserialize(DockingManager manager, string file)
+    private string? TryDeserialize(DockingManager manager, string file)
     {
-        var missing = new HashSet<string>(PanelIds.All, StringComparer.Ordinal);
+        // 既定レイアウトのパネル（PanelIds.All）が欠けたら誤り。それ以外の登録済みパネル（フロートで開いたもの）は、無くてよい
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         var problems = new List<string>();
         var serializer = new XmlLayoutSerializer(manager);
         serializer.LayoutSerializationCallback += (_, e) =>
         {
             var id = e.Model.ContentId;
-            if (id is null || !PanelIds.All.Contains(id))
+            if (id is null || !_panels.Contains(id))
             {
                 problems.Add($"知らないパネルがある: {id ?? "(ContentId なし)"}");
                 e.Cancel = true;
             }
-            else if (!missing.Remove(id))
+            else if (!seen.Add(id))
             {
                 problems.Add($"パネルが重複している: {id}");
                 e.Cancel = true;
             }
             else
             {
-                e.Content = new PlaceholderPanel(id);
+                e.Content = _panels.CreateView(id);
             }
         };
 
@@ -120,6 +126,7 @@ public sealed class LayoutPersistence
             return exception.Message;
         }
 
+        var missing = PanelIds.All.Where(id => !seen.Contains(id)).ToList();
         if (missing.Count != 0)
         {
             problems.Add($"パネルが欠落している: {string.Join(", ", missing)}");

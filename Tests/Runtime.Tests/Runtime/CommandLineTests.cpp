@@ -1,0 +1,122 @@
+#include <string_view>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "Runtime/CommandLine.h"
+
+namespace
+{
+    SDEngine::Result<SDEngine::CommandLineOptions, std::string> Parse(std::vector<std::string_view> arguments)
+    {
+        return SDEngine::ParseCommandLine(arguments);
+    }
+}
+
+// FR-EDT-13: エディタがランタイムを起動する引数（N-21-08）と、開発用の入口（X-03）。
+TEST_CASE("the arguments the editor passes at startup are read")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:5123", "--session", "00ff", "--editor-pid", "4242",
+                                "--connect-retry", "5", "--null-render", "--init-delay-ms", "1500"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->editor_endpoint.has_value());
+    CHECK(options->editor_endpoint->port == 5123);
+    CHECK(options->session == "00ff");
+    REQUIRE(options->editor_pid.has_value());
+    CHECK(*options->editor_pid == 4242);
+    CHECK(options->connect_retry_seconds == 5);
+    CHECK(options->null_render);
+    CHECK(options->init_delay_ms == 1500);
+    CHECK_FALSE(options->no_exit_on_disconnect);
+}
+
+TEST_CASE("the developer entry (X-03) keeps the runtime waiting")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:7000", "--connect-retry", "60", "--no-exit-on-disconnect"});
+    REQUIRE(options.has_value());
+    CHECK(options->no_exit_on_disconnect);
+    CHECK(options->connect_retry_seconds == 60);
+    // トークンを渡さないときは、開発用の固定値。
+    CHECK(options->session == "dev");
+    CHECK_FALSE(options->null_render);
+}
+
+// FR-SV-01: ブレークポイントで止めてもエディタが固まらない単独の窓（3.4 節の (4)）。
+TEST_CASE("--no-embed draws in a standalone window even when an editor is connected")
+{
+    const auto options = Parse({"--editor", "127.0.0.1:7000", "--no-embed"});
+    REQUIRE(options.has_value());
+    CHECK(options->no_embed);
+    CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
+}
+
+TEST_CASE("bad values of the startup arguments are refused")
+{
+    CHECK_FALSE(Parse({"--editor-pid", "abc"}).has_value());
+    CHECK_FALSE(Parse({"--connect-retry", "-1"}).has_value());
+    CHECK_FALSE(Parse({"--session"}).has_value());
+    CHECK_FALSE(Parse({"--session", ""}).has_value());
+    // GPU に描かないのは、エディタにつなぐときだけ。
+    CHECK_FALSE(Parse({"--null-render"}).has_value());
+}
+
+// FR-PRJ-05: 起動時に GUID の表を作るプロジェクトの根。
+TEST_CASE("--project-dir gives the project root for the GUID table")
+{
+    const auto options = Parse({"--project-dir", "C:/Work/Game"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->project_dir.has_value());
+    CHECK(options->project_dir->generic_string() == "C:/Work/Game");
+    CHECK_FALSE(Parse({}).value().project_dir.has_value());
+    CHECK_FALSE(Parse({"--project-dir"}).has_value());
+}
+
+// FR-EDT-14: 故障の注入（テスト用）
+TEST_CASE("--fault corrupt takes <guid>:<field>, and other forms are refused")
+{
+    const auto options = Parse({"--fault", "corrupt=000000000000000000000000000000a1:localPosition"});
+    REQUIRE(options.has_value());
+    CHECK(options->fault_corrupt == "000000000000000000000000000000a1:localPosition");
+    CHECK_FALSE(Parse({"--fault", "corrupt=nope"}).has_value());
+    CHECK_FALSE(Parse({"--fault", "drop-seq=3"}).has_value());
+    CHECK_FALSE(Parse({"--fault"}).has_value());
+}
+
+// FR-DBG-03: パスごとの GPU 時間を書き出す引数（40_検証 の FR-TST-01 の注。NFR-07 も同じ引数で測る）。
+TEST_CASE("--pass-timings and --resolution are read")
+{
+    const auto options = Parse({"--scene", "test_sponza", "--resolution", "1920x1080", "--frames", "180",
+                                "--pass-timings", "Build/pass_timings.json"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->resolution.has_value());
+    CHECK(options->resolution->width == 1920);
+    CHECK(options->resolution->height == 1080);
+    REQUIRE(options->pass_timings_path.has_value());
+    CHECK(options->pass_timings_path->generic_string() == "Build/pass_timings.json");
+    CHECK(options->frame_count == 180);
+}
+
+TEST_CASE("--resolution rejects a value that is not <width>x<height>")
+{
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "1920"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "0x1080"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "1920x"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "axb"}).has_value());
+}
+
+// FR-EDT-09: エディタが保存したシーンを単体で描く（--scene の ECS のテストシーンが、このファイルを読む）。
+TEST_CASE("--scene-file is read with --scene, and needs it")
+{
+    const auto options = Parse({"--scene", "test_primitives", "--scene-file", "C:/temp/saved.scene"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->scene_file.has_value());
+    CHECK(options->scene_file->generic_string() == "C:/temp/saved.scene");
+    CHECK_FALSE(Parse({"--scene-file", "C:/temp/saved.scene"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_primitives", "--scene-file"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_primitives"})->scene_file.has_value());
+}
+
+TEST_CASE("--pass-timings needs --scene")
+{
+    CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());
+}

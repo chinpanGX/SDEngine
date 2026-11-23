@@ -40,17 +40,26 @@
     <ClCompile Include="RenderGraphBuilder.cpp" />
     <ClCompile Include="RenderGraphCompiler.cpp" />
     <ClCompile Include="RenderGraphContext.cpp" />
+    <ClCompile Include="MemoryPanel.cpp" />
+    <ClCompile Include="RenderGraphPanel.cpp" />
+    <ClCompile Include="RenderGraphSnapshotJson.cpp" />
     <ClCompile Include="GpuTimer.cpp" />
+    <ClCompile Include="PassTimingAverager.cpp" />
     <ClCompile Include="TransientAllocator.cpp" />
     <ClCompile Include="TransientResourcePool.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="RenderGraph.h" />
+    <ClInclude Include="MemoryPanel.h" />
     <ClInclude Include="GpuTimer.h" />
+    <ClInclude Include="PassTimingAverager.h" />
     <ClInclude Include="PassFunction.h" />
     <ClInclude Include="RenderGraphBuilder.h" />
     <ClInclude Include="RenderGraphCompiler.h" />
     <ClInclude Include="RenderGraphContext.h" />
     <ClInclude Include="RenderGraphResources.h" />
+    <ClInclude Include="RenderGraphSnapshot.h" />
+    <ClInclude Include="RenderGraphSnapshotJson.h" />
+    <ClInclude Include="QueueType.h" />
     <ClInclude Include="TransientResourcePool.h" />
     <ClInclude Include="TransientAllocator.h" />
   </ItemGroup>

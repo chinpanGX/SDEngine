@@ -1,0 +1,67 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ad="clr-namespace:AvalonDock.Themes.VS2013.Themes;assembly=AvalonDock.Themes.VS2013">
+    <!-- AvalonDock の Vs2013DarkTheme の色を、DarkTheme.xaml のキーで上書きする（Q-EDT-09、FR-EDT-06）。
+         DockingManager.Theme を設定したあと、その DockingManager の Resources に足す（ThemeResources.ApplyTo）。
+         値は、DarkTheme.xaml を読み込んだ上の StaticResource だけで決める。 -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="DarkTheme.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=TabBackground}" Color="{StaticResource TabStripBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=Background}" Color="{StaticResource TabStripBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=FloatingToolWindowBackground}" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=FloatingDocumentWindowBackground}" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=NavigatorWindowBackground}" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=NavigatorWindowForeground}" Color="{StaticResource SubTextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=NavigatorWindowSelectedBackground}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=NavigatorWindowSelectedText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=PanelBorderBrush}" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=FloatingToolWindowBorder}" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=FloatingDocumentWindowBorder}" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabUnselectedBackground}" Color="{StaticResource TabStripBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabUnselectedHoveredBackground}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabSelectedActiveBackground}" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabSelectedInactiveBackground}" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabUnselectedText}" Color="{StaticResource SubTextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabUnselectedHoveredText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabSelectedActiveText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowTabSelectedInactiveText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionActiveBackground}" Color="{StaticResource ComponentHeaderBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionInactiveBackground}" Color="{StaticResource ComponentHeaderBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionActiveText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionInactiveText}" Color="{StaticResource SubTextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionActiveGrip}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionInactiveGrip}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonActiveGlyph}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonInactiveGlyph}" Color="{StaticResource SubTextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonActiveHoveredBackground}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonActiveHoveredBorder}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonInactiveHoveredBackground}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonInactiveHoveredBorder}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonActivePressedBackground}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonActivePressedBorder}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonInactivePressedBackground}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ToolWindowCaptionButtonInactivePressedBorder}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabUnselectedBackground}" Color="{StaticResource TabStripBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabUnselectedHoveredBackground}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabSelectedActiveBackground}" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabSelectedInactiveBackground}" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabUnselectedText}" Color="{StaticResource SubTextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabUnselectedHoveredText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabSelectedActiveText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellTabSelectedInactiveText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellOverflowButtonHoveredBackground}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellOverflowButtonHoveredBorder}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellOverflowButtonPressedBackground}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DocumentWellOverflowButtonPressedBorder}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=AutoHideTabDefaultBackground}" Color="{StaticResource TabStripBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=AutoHideTabDefaultBorder}" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=AutoHideTabDefaultText}" Color="{StaticResource SubTextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=AutoHideTabHoveredBackground}" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=AutoHideTabHoveredBorder}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=AutoHideTabHoveredText}" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=ControlAccentBrushKey}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=DockingButtonForegroundBrushKey}" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="{ComponentResourceKey TypeInTargetAssembly=ad:ResourceKeys, ResourceId=PreviewBoxBorderBrushKey}" Color="{StaticResource SelectionBackground}" />
+</ResourceDictionary>

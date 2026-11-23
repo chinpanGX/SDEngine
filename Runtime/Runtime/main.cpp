@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -8,24 +9,47 @@
 #include <memory>
 #include <vector>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 
 #include <windows.h>
 
+#include <nlohmann/json.hpp>
+
+#include "Asset/AssetRegistry.h"
+#include "Asset/TextureReloader.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
+#include "Core/DebugPanel.h"
+#include "Core/FrameStats.h"
 #include "Core/Log.h"
 #include "Core/ProcessMemory.h"
 #include "Core/TaskScheduler.h"
 #include "Core/Reflection/SchemaWriter.h"
 #include "Core/TerminateHandler.h"
 #include "Core/Window.h"
+#include "EditorLink/ChildWindowSurface.h"
+#include "EditorLink/DebugPanelService.h"
+#include "RenderPipeline/Debug/DisplayStatsPanel.h"
+#include "RenderPipeline/Debug/VolumeDebugPanel.h"
+#include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
+#include "EditorLink/RenderGraphSnapshotSender.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "EditorLink/FaultInjector.h"
+#include "EditorLink/FrameCaptureService.h"
+#include "EditorLink/StatsSender.h"
+#include "EditorLink/ViewHost.h"
+#include "RenderPipeline/Volume/VolumeProfileDigest.h"
+#include "EditorLink/Sync/SyncReceiver.h"
 #include "RenderGraph/GpuTimer.h"
+#include "RenderGraph/MemoryPanel.h"
+#include "RenderGraph/PassTimingAverager.h"
+#include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -35,18 +59,29 @@
 #include "RenderHardwareInterface/PipelineCache.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
+#include "Scene/PlayController.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/Scene.h"
+#include "Scene/SceneHolder.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemRunner.h"
+#include "Scene/SystemSchedule.h"
 #include "RenderPipeline/SimpleMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
+#include "Runtime/ModelLibrary.h"
+#include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
 
 namespace
@@ -54,14 +89,62 @@ namespace
     constexpr uint32_t WINDOW_WIDTH = 1280;
     constexpr uint32_t WINDOW_HEIGHT = 720;
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
+    // ECS のシーンを描くときの背景。ヘッドレスのテストシーン（TestScenes.cpp の DEFAULT_CLEAR_COLOR）と同じにする
+    // （接続して描いた絵と、単体で描いた絵を比べる。FR-EDT-09）。
+    constexpr std::array<float, 4> SCENE_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
     constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                 0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
     // D3D12_RESOURCE_STATE_PRESENT。Runtime.exe では d3d12.h を読まないため（cpp-runtime.md）。
     constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
 
+    // 今のフレームの描画の構成（クリア → シーン。バックバッファへ描く）を、Render Graph に宣言して Compile する。
+    // 描画の実行はまだ Render Graph を通していない（RenderPipeline の要件で置き換える）ので、execute は空。
+    // Render Graph Viewer（FR-DBG-04）へグラフの情報を送る元にする（FR-RG-06）。
+    void DeclareFrameStructure(SDEngine::RenderGraph::RenderGraph& graph,
+                               const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+    {
+        namespace Rg = SDEngine::RenderGraph;
+        graph.Reset();
+        const Rg::TextureHandle output = graph.ImportTexture(
+            "BackBuffer",
+            {.width = back_buffer.GetWidth(), .height = back_buffer.GetHeight(), .format = back_buffer.GetFormat()});
+        graph.AddPass(
+            "Clear", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
+            [](Rg::RenderGraphContext&) {});
+        graph.AddPass(
+            "Scene", [output](Rg::RenderGraphBuilder& builder) { builder.Write(output); },
+            [](Rg::RenderGraphContext&) {});
+        graph.Compile();
+    }
+
     std::string DescribeHresult(HRESULT hr)
     {
         return std::format("0x{:08X}", static_cast<uint32_t>(hr));
+    }
+
+    // スワップチェーンの大きさが変わったら、深度も同じ大きさで作り直す。まだ作っていなければ何もしない。
+    // GPU が使い終えてから放す。
+    SDEngine::Result<void> EnsureDepthSize(SDEngine::RenderHardwareInterface::Device& device,
+                                           SDEngine::RenderHardwareInterface::FrameResources& frames,
+                                           std::unique_ptr<SDEngine::RenderHardwareInterface::Texture>& depth,
+                                           const SDEngine::RenderHardwareInterface::Texture& back_buffer)
+    {
+        if (!depth || (depth->GetWidth() == back_buffer.GetWidth() && depth->GetHeight() == back_buffer.GetHeight()))
+        {
+            return {};
+        }
+        if (const auto idle = frames.WaitIdle(); !idle)
+        {
+            return std::unexpected(idle.error());
+        }
+        auto created = SDEngine::RenderHardwareInterface::Texture::CreateDepthStencil(device, back_buffer.GetWidth(),
+                                                                                      back_buffer.GetHeight());
+        if (!created)
+        {
+            return std::unexpected(created.error());
+        }
+        depth = std::move(*created);
+        return {};
     }
 
     // 終わるときに、確保中の GPU メモリとプライベートバイト数をログに残す（FR-RHI-03）。
@@ -116,7 +199,7 @@ namespace
             return 1;
         }
         if (!WriteBinaryFile(directory / "protocol.json", SDEngine::EditorLink::WriteProtocolJson()) ||
-            !WriteBinaryFile(directory / "schema.json", SDEngine::WriteSchemaJson()))
+            !WriteBinaryFile(directory / "schema.json", SDEngine::EditorLink::WriteEditorSchemaJson()))
         {
             return 1;
         }
@@ -144,6 +227,26 @@ namespace
         SDEngine::RenderPipeline::SimpleLighting lighting;
     };
 
+    // ECS のシーンを窓に描くための一式（FR-ECS-04）。RenderExtractSystem が作る RenderScene を、SimpleMeshRenderer
+    // が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
+    struct SceneView
+    {
+        SceneView(SDEngine::RenderHardwareInterface::Device& device,
+                  SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
+                  SDEngine::RenderHardwareInterface::FrameResources& frames,
+                  const SDEngine::Asset::AssetRegistry& registry, std::filesystem::path project_root)
+            : textures(device, heap, frames), uploader(device, heap, frames, textures),
+              library(registry, std::move(project_root))
+        {
+        }
+
+        SDEngine::RenderPipeline::TextureUploader textures;
+        SDEngine::RenderPipeline::ModelUploader uploader;
+        SDEngine::ModelLibrary library;
+        std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
+        std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
+    };
+
     // モデルの箱がちょうど入る位置から、中心を見るカメラ（Z の手前から、少し上を見下ろす）。
     SDEngine::RenderPipeline::Camera MakeCameraFor(const SDEngine::Bounds& bounds)
     {
@@ -162,6 +265,54 @@ namespace
         camera.near_plane = radius * 0.01f;
         camera.far_plane = radius * 10;
         return camera;
+    }
+
+    // --pass-timings の JSON を書く（FR-DBG-03）。パスごとの平均、合計、フレームの差、比、アダプタ名、判定。
+    // 判定の種類を返す。書けないときは nullopt。
+    std::optional<SDEngine::RenderGraph::JudgeKind> WritePassTimings(const std::filesystem::path& path,
+                                                                     const SDEngine::PassTimingCapture& capture,
+                                                                     const std::string& adapter_name,
+                                                                     const SDEngine::TestSceneRequest& request,
+                                                                     uint32_t debug_layer_messages)
+    {
+        namespace Rg = SDEngine::RenderGraph;
+        if (capture.result.passes.empty())
+        {
+            SDEngine::LogError("このテストシーンは Render Graph のパスで描いていないので、パスの時間を測れない");
+            return std::nullopt;
+        }
+        const Rg::JudgeResult judged = Rg::JudgePassTimings(capture.result, adapter_name);
+        double total = 0.0;
+        nlohmann::json passes = nlohmann::json::array();
+        for (const Rg::PassTimingAverage& pass : capture.result.passes)
+        {
+            passes.push_back(
+                {{"name", pass.name}, {"average_ms", pass.average_milliseconds}, {"culled", pass.is_culled}});
+            total += pass.is_culled ? 0.0 : pass.average_milliseconds;
+        }
+        const double frame = capture.result.frame_milliseconds;
+        const char* const result_name = judged.kind == Rg::JudgeKind::Pass   ? "pass"
+                                        : judged.kind == Rg::JudgeKind::Skip ? "skip"
+                                                                             : "fail";
+        const nlohmann::json json = {{"result", result_name},
+                                     {"reason", judged.reason},
+                                     {"adapter", adapter_name},
+                                     {"width", capture.width},
+                                     {"height", capture.height},
+                                     {"frames", request.frame_count},
+                                     {"discarded_frames", capture.discard_frames},
+                                     {"sample_count", capture.sample_count},
+                                     {"passes", passes},
+                                     {"total_ms", total},
+                                     {"frame_ms", frame},
+                                     {"ratio", frame > 0.0 ? total / frame : 0.0},
+                                     {"debug_layer_messages", debug_layer_messages}};
+        if (!WriteBinaryFile(path, json.dump(2) + "\n"))
+        {
+            return std::nullopt;
+        }
+        SDEngine::LogInfo(std::format("パスの時間（{}）: {}", result_name, judged.reason));
+        return judged.kind;
     }
 
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
@@ -190,7 +341,26 @@ namespace
             SDEngine::SetTestDataDirectory(*options.data_dir);
         }
         const uint32_t frame_count = std::max(options.frame_count, 1u);
-        const auto image = (*scene)(**device, frame_count);
+        SDEngine::PassTimingCapture pass_timings;
+        SDEngine::TestSceneRequest request{.frame_count = frame_count};
+        request.scene_file = options.scene_file;
+        if (options.resolution)
+        {
+            request.width = options.resolution->width;
+            request.height = options.resolution->height;
+        }
+        if (options.pass_timings_path)
+        {
+            // 最初の 120 フレームを捨て、続く 60 フレームを平均する（FR-DBG-03）。
+            if (frame_count <= pass_timings.discard_frames)
+            {
+                SDEngine::LogError(
+                    std::format("--pass-timings には --frames を {} より大きくする", pass_timings.discard_frames));
+                return SDEngine::ExitCode::BAD_ARGUMENTS;
+            }
+            request.pass_timings = &pass_timings;
+        }
+        const auto image = (*scene)(**device, request);
         if (!image)
         {
             // 描くのに要るデータ（Sponza など）が無いときは、FAIL でなく理由付きの SKIP にする（D-ENG-57）。
@@ -211,6 +381,20 @@ namespace
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
 
+        if (options.pass_timings_path)
+        {
+            const auto judged = WritePassTimings(*options.pass_timings_path, pass_timings,
+                                                 std::string((*device)->GetAdapterName()), request, errors + warnings);
+            if (!judged)
+            {
+                return SDEngine::ExitCode::FAIL;
+            }
+            if (*judged == SDEngine::RenderGraph::JudgeKind::Fail || errors + warnings != 0)
+            {
+                return SDEngine::ExitCode::FAIL;
+            }
+            return SDEngine::ExitCode::PASS;
+        }
         if (options.compare_path)
         {
             return SDEngine::CompareWithCandidate(*image, *options.compare_path, (*device)->GetAdapterName(),
@@ -231,6 +415,161 @@ namespace
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
     }
 
+    // CaptureFrame の依頼の絵（コピーを記録したフレームは、GPU が終えるまで待ってから読む）を、PNG に書いて答える。
+    void WriteCapturedFrame(SDEngine::RenderHardwareInterface::FrameResources& frames,
+                            const SDEngine::RenderHardwareInterface::ReadbackBuffer& readback,
+                            SDEngine::EditorLink::FrameCaptureService& service)
+    {
+        const std::filesystem::path path = std::filesystem::path(std::u8string(
+            reinterpret_cast<const char8_t*>(service.GetPending().path.data()), service.GetPending().path.size()));
+        if (const auto idle = frames.WaitIdle(); !idle)
+        {
+            service.Fail(std::format("GPU の完了を待てない: {}", DescribeHresult(idle.error())));
+            return;
+        }
+        const auto pixels = readback.Read();
+        if (!pixels)
+        {
+            service.Fail(std::format("描いた画像を読み戻せない: {}", DescribeHresult(pixels.error())));
+            return;
+        }
+        std::error_code error;
+        std::filesystem::create_directories(path.parent_path(), error);
+        const auto saved = SDEngine::Asset::SaveImagePng(path, *pixels, readback.GetWidth(), readback.GetHeight());
+        if (!saved)
+        {
+            service.Fail(std::format("PNG を書けない: {}", DescribeHresult(saved.error())));
+            return;
+        }
+        SDEngine::LogInfo(std::format("[EditorLink] CaptureFrame: {} に {}x{} を書いた", path.string(),
+                                      readback.GetWidth(), readback.GetHeight()));
+        service.Complete(readback.GetWidth(), readback.GetHeight());
+    }
+
+    // エディタへ初期化の段階を知らせる。送れなくても、初期化は続ける（切断は、ループの中で扱う）。
+    void ReportProgress(SDEngine::EditorLink::EditorSession* editor, std::string_view stage, int32_t percent)
+    {
+        if (editor != nullptr)
+        {
+            static_cast<void>(editor->SendInitProgress({.stage = std::string(stage), .percent = percent}));
+        }
+    }
+
+    // メッセージを受けるたびに呼ぶ。終了の判定（Shutdown）は EditorLifetime が行う。
+    void NoteEditorMessage(const SDEngine::EditorLink::Envelope& envelope,
+                           SDEngine::EditorLink::EditorLifetime& editor_lifetime)
+    {
+        editor_lifetime.NoteMessage(envelope);
+        SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
+    }
+
+    // D3D12 もウィンドウも作らず、エディタとのやり取りだけを続ける（--null-render。統合テスト用）。
+    // Shutdown、エディタの終了、切断（--no-exit-on-disconnect が無いとき）、--frames の数で終わる。
+    int32_t RunNullRender(const SDEngine::CommandLineOptions& options, SDEngine::EditorLink::EditorSession& editor,
+                          SDEngine::EditorLink::EditorLifetime& editor_lifetime,
+                          SDEngine::Scene::SystemRunner& system_runner, SDEngine::Scene::SceneHolder& scene_holder,
+                          SDEngine::EditorLink::SyncReceiver& sync_receiver,
+                          std::optional<SDEngine::EditorLink::FaultInjector>& fault_injector,
+                          SDEngine::Scene::PlayController& play_controller)
+    {
+        ReportProgress(&editor, "Null", 100);
+        if (options.init_delay_ms > 0)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(options.init_delay_ms));
+        }
+        if (!editor.SendRuntimeReady({.adapter = "", .dxr_tier = "", .debug_layer = false, .agility_sdk = ""}))
+        {
+            SDEngine::LogError("RuntimeReady を送れない");
+            return 1;
+        }
+        SDEngine::LogInfo("--null-render: GPU を使わずに待つ");
+
+        using Clock = std::chrono::steady_clock;
+        SDEngine::EditorLink::StatsSender stats_sender(
+            [&editor](std::string_view json) { static_cast<void>(editor.SendJson(json)); });
+        // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
+        SDEngine::DebugPanels debug_panels;
+        SDEngine::EditorLink::DebugPanelService debug_service(
+            debug_panels,
+            [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
+        SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
+        uint32_t frame = 0;
+        while (options.frame_count == 0 || frame < options.frame_count)
+        {
+            editor.ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
+                                   [&](const SDEngine::EditorLink::Envelope& envelope) {
+                                       NoteEditorMessage(envelope, editor_lifetime);
+                                       debug_service.HandleMessage(envelope);
+                                   });
+            if (fault_injector)
+            {
+                fault_injector->Apply(scene_holder.Get());
+            }
+            if (const auto exit_request = editor.GetExitRequest())
+            {
+                return *exit_request;
+            }
+            if (const auto reason = editor_lifetime.CheckExit(editor))
+            {
+                SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
+                break;
+            }
+            // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
+            editor.PumpLogs(Clock::now());
+            debug_service.Update(Clock::now());
+            scheduler.BeginFrame();
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
+            stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
+            ++frame;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return 0;
+    }
+
+    void LogExecutionOrder(const SDEngine::Scene::SystemRunner& runner)
+    {
+        constexpr std::array<std::string_view, SDEngine::FRAME_TIMING_COUNT> STAGE_NAMES = {
+            "Initialization", "Simulation", "Presentation"};
+        const auto order = runner.GetExecutionOrder();
+        for (const auto& [stage, names] : std::views::enumerate(order))
+        {
+            std::string joined;
+            for (const std::string& name : names)
+            {
+                joined += joined.empty() ? name : " -> " + name;
+            }
+            SDEngine::LogInfo(std::format("システムの順番 {}: {}", STAGE_NAMES[static_cast<uint32_t>(stage)],
+                                          joined.empty() ? "(なし)" : joined));
+        }
+    }
+
+    // プロジェクトの根: --project-dir、無ければ exe の場所から上へたどって SDEngine.slnx
+    // のあるフォルダ。見つからなければ空。
+    std::optional<std::filesystem::path> FindProjectDirectory(const SDEngine::CommandLineOptions& options)
+    {
+        if (options.project_dir)
+        {
+            return options.project_dir;
+        }
+        std::wstring buffer(MAX_PATH, L'\0');
+        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        buffer.resize(length);
+        std::error_code error;
+        for (std::filesystem::path directory = std::filesystem::path(buffer).parent_path(); !directory.empty();
+             directory = directory.parent_path())
+        {
+            if (std::filesystem::exists(directory / "SDEngine.slnx", error))
+            {
+                return directory;
+            }
+            if (directory == directory.root_path())
+            {
+                break;
+            }
+        }
+        return std::nullopt;
+    }
+
     int32_t Run(const SDEngine::CommandLineOptions& options)
     {
         if (!options.emit_protocol_directory.empty())
@@ -242,29 +581,85 @@ namespace
             return RunHeadless(options);
         }
 
+        // システムの順番は起動時に決める。循環や指定先の誤りは、ここで止める（D-ENV-09、20_ECS §3.2）。
+        const auto schedule = SDEngine::Scene::BuildSchedule(SDEngine::Scene::SystemRegistry::Get().GetSystems());
+        if (!schedule)
+        {
+            SDEngine::LogError(std::format("システムの順番を決められない: {}", schedule.error().message));
+            return 1;
+        }
+        SDEngine::Scene::SystemRunner system_runner(*schedule);
+        LogExecutionOrder(system_runner);
+        // GUID からパスを引く表（FR-PRJ-05）。起動時に Assets/ の .meta をすべて読んで作る。Scan の警告（.meta が無い、
+        // GUID が重なる）はログに出る。Volume の Profile と Profile の Texture は、この表で引く（Profile
+        // の読み込みの配線は FR-VOL-02 とシーンの同期が足す。VolumeInputBuilder の MakeGuidProfileResolver で引ける）。
+        SDEngine::Asset::AssetRegistry asset_registry;
+        const auto project_directory = FindProjectDirectory(options);
+        if (project_directory)
+        {
+            asset_registry.Scan(*project_directory);
+            SDEngine::LogInfo(
+                std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
+        }
+        // 全体送り直し（FR-EDT-14）が Scene を持ち替えるので、Scene は SceneHolder が持つ。毎フレーム Get()
+        // で引き直し、 Scene& をフレームをまたいで持たない。
+        SDEngine::Scene::SceneHolder scene_holder(std::make_unique<SDEngine::Scene::Scene>());
+        SDEngine::EditorLink::SyncReceiver sync_receiver(scene_holder);
+        std::optional<SDEngine::EditorLink::FaultInjector> fault_injector;
+        if (options.fault_corrupt)
+        {
+            fault_injector = SDEngine::EditorLink::FaultInjector::ParseCorrupt(*options.fault_corrupt);
+        }
+        // エディタにつながない実行（単体の Runtime.exe）は、常に再生中として回す。
+        SDEngine::Scene::PlayController play_controller;
+        play_controller.SetState(SDEngine::Scene::PlayState::Playing);
+
         // エディタにつなぐのは D3D12 の初期化より前（初期化が長くても、エディタは接続だけは確かめられるように）。
-        // 接続の失敗の再試行と Hello 以降の手順は FR-EDT-13。
+        // つなげなければ、--connect-retry の秒数のあいだ再試行する。つないだら、すぐ Hello を送る（FR-EDT-13）。
         std::unique_ptr<SDEngine::EditorLink::EditorSession> editor;
+        SDEngine::EditorLink::EditorLifetime editor_lifetime(options.editor_pid, !options.no_exit_on_disconnect);
         if (options.editor_endpoint)
         {
-            auto connected = SDEngine::EditorLink::EditorSession::Connect(*options.editor_endpoint);
+            auto connected = SDEngine::EditorLink::EditorSession::ConnectWithRetry(
+                *options.editor_endpoint, std::chrono::seconds(options.connect_retry_seconds));
             if (!connected)
             {
                 SDEngine::LogError(std::format("エディタにつなげない: {}", DescribeHresult(connected.error())));
                 return 1;
             }
             editor = std::move(*connected);
+            editor->SetExitOnReject(!options.no_exit_on_disconnect);
+            // エディタにつないだときの再生の状態の主はエディタ（notes C §3）。つなぐまでは止めておき、SetPlayState
+            // で変える。
+            play_controller.SetState(SDEngine::Scene::PlayState::Stopped);
+            editor->SetPlayController(&play_controller);
+            editor->SetGameClock(&system_runner.GetGameClock());
             SDEngine::LogInfo(
                 std::format("エディタにつないだ: {}:{}", options.editor_endpoint->host, options.editor_endpoint->port));
+            if (!editor->SendHello(SDEngine::EditorLink::BuildHello(options.session, GetCurrentProcessId())))
+            {
+                SDEngine::LogError("Hello を送れない");
+                return 1;
+            }
+            if (options.null_render)
+            {
+                return RunNullRender(options, *editor, editor_lifetime, system_runner, scene_holder, sync_receiver,
+                                     fault_injector, play_controller);
+            }
+            ReportProgress(editor.get(), "Window", 10);
         }
 
-        auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT);
+        // エディタに埋め込むときの最上位の窓は、見せない。描くのは、ViewAttach で作る子ウィンドウ（FR-SV-01）。
+        // 子ウィンドウができるまでの描き先と、メッセージを処理するスレッドの持ち主として、窓そのものは持つ。
+        const bool embedded = editor != nullptr && !options.no_embed;
+        auto window = SDEngine::Window::Create("SDEngine", WINDOW_WIDTH, WINDOW_HEIGHT, !embedded);
         if (!window)
         {
             SDEngine::LogError(std::format("ウィンドウを作れない: {}", DescribeHresult(window.error())));
             return 1;
         }
 
+        ReportProgress(editor.get(), "Device", 30);
         // Debug の構成では常に、Release では --debug-layer のときだけ有効にする（D-ENG-51）。
         const bool enable_debug_layer = SDEngine::IS_DEBUG || options.debug_layer;
         auto device = SDEngine::RenderHardwareInterface::Device::Create(
@@ -292,6 +687,20 @@ namespace
             SDEngine::LogError(std::format("スワップチェーンを作れない: {}", DescribeHresult(swap_chain.error())));
             return 1;
         }
+        // device と swap_chain より後ろに置く（Detach が GPU の完了を待つため）。view_host は surface より先に壊す。
+        std::optional<SDEngine::EditorLink::ChildWindowSurface> view_surface;
+        std::optional<SDEngine::EditorLink::ViewHost> view_host;
+        if (embedded)
+        {
+            view_surface.emplace(**device, **swap_chain);
+            view_host.emplace(*view_surface, [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
+        // 子ウィンドウにつながっていれば、そのスワップチェーン。そうでなければ最上位の窓のもの。
+        const auto active_swap_chain = [&]() -> SDEngine::RenderHardwareInterface::SwapChain& {
+            return view_surface ? view_surface->GetActiveSwapChain() : **swap_chain;
+        };
         auto frames = SDEngine::RenderHardwareInterface::FrameResources::Create(**device);
         if (!frames)
         {
@@ -311,6 +720,7 @@ namespace
             SDEngine::LogError(std::format("シェーダの場所を取得できない: {}", DescribeHresult(directory.error())));
             return 1;
         }
+        ReportProgress(editor.get(), "Shaders", 60);
         const auto path = *directory / "Triangle.hlsl";
         SDEngine::RenderHardwareInterface::ShaderCompiler compiler;
         const auto vertex = compiler.Compile(path, "VSMain", SDEngine::RenderHardwareInterface::ShaderStage::Vertex);
@@ -345,12 +755,135 @@ namespace
             SDEngine::LogError(std::format("描画用の PSO を作れない: {}", DescribeHresult(pipeline.error())));
             return 1;
         }
-        auto hot_reload = SDEngine::RenderPipeline::ShaderHotReload::Create(pipeline_cache, *directory);
+        // 差し替えが終わったことをログに書く。エディタにつながっていれば Console
+        // に届くので、接続中も再コンパイルが動くことを、 統合テストがログで確かめる（FR-PRJ-03）。シェーダは GUID
+        // を持たないので、AssetReloaded では知らせない。
+        auto hot_reload = SDEngine::RenderPipeline::ShaderHotReload::Create(
+            pipeline_cache, *directory, {.on_replaced = [](SDEngine::RenderHardwareInterface::PipelineHandle) {
+                SDEngine::LogInfo("[ShaderHotReload] シェーダを再コンパイルして PSO を差し替えた");
+            }});
         if (!hot_reload)
         {
             SDEngine::LogError(std::format("シェーダの監視を始められない: {}", DescribeHresult(hot_reload.error())));
             return 1;
         }
+
+        // Assets/ のテクスチャの監視と、GUID で引く GPU のテクスチャの表（FR-PRJ-03）。.meta の追加、削除、移動も
+        // この監視で GUID の表に反映する。frames、heap、device より先に壊れるよう、これらのあとに宣言する。
+        SDEngine::RenderPipeline::TextureUploader asset_textures(**device, **heap, **frames);
+        SDEngine::RenderPipeline::GuidTextureTable guid_textures(asset_textures);
+        std::unique_ptr<SDEngine::Asset::TextureReloader> texture_reloader;
+        if (project_directory)
+        {
+            auto reloader = SDEngine::Asset::TextureReloader::Create(*project_directory, asset_registry);
+            if (reloader)
+            {
+                texture_reloader = std::move(*reloader);
+            }
+            else
+            {
+                SDEngine::LogWarning(std::format("テクスチャの監視を始められない（ホットリロードしない）: {}",
+                                                 DescribeHresult(reloader.error())));
+            }
+        }
+
+        // 初期化が終わった。エディタはこれを受けて、Connected にする（FR-EDT-13。全体送りができたら FR-EDT-14
+        // が移す）。
+        if (editor)
+        {
+            const std::string agility_sdk =
+                std::format("{}.{}.{}.{}", sdk->major, sdk->minor, sdk->build, sdk->revision);
+            if (!editor->SendRuntimeReady({.adapter = std::string((*device)->GetAdapterName()),
+                                           .dxr_tier = "",
+                                           .debug_layer = enable_debug_layer,
+                                           .agility_sdk = agility_sdk}))
+            {
+                SDEngine::LogError("RuntimeReady を送れない");
+            }
+        }
+
+        // Stats は 10 Hz まで送る（FR-EDT-03）。接続が閉じていて送れないときは、何もしない（切断の扱いは FR-EDT-13
+        // 以降）。
+        std::optional<SDEngine::EditorLink::StatsSender> stats_sender;
+        if (editor)
+        {
+            stats_sender.emplace([&editor](std::string_view json) { static_cast<void>(editor->SendJson(json)); });
+        }
+        // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
+        SDEngine::DebugPanels debug_panels;
+        // 「Memory」パネル（FR-DBG-05）の値の元。トランジェントのプールは、この組み立てにまだ無いので渡さない。
+        SDEngine::RenderGraph::SetMemoryPanelSources(device->get(), nullptr);
+        // 「Volume」パネル（FR-DBG-06）の値の元。ECS から取り出した RenderScene の Camera の候補と Volume を読む。
+        // Default Profile は Render Pipeline Asset（FR-INS-09）がまだ無いので null。Camera の候補が変わったら、
+        // パネルの定義を作り直す。解除は、この宣言の寿命の終わり。
+        SDEngine::RenderPipeline::SetVolumeDebugPanelSource(
+            {.scene = &SDEngine::GetRenderExtractContext().scene,
+             .default_profile = nullptr,
+             .entity_name = [&scene_holder](const SDEngine::Guid& guid) -> std::string {
+                 const auto entity = scene_holder.Get().FindEntity(guid);
+                 return entity && entity->Has<SDEngine::Scene::EntityInfo>()
+                            ? entity->Read<SDEngine::Scene::EntityInfo>().name
+                            : std::string();
+             },
+             .on_definition_changed = [&debug_panels] { debug_panels.MarkChanged(); }});
+        struct VolumeDebugPanelReset
+        {
+            ~VolumeDebugPanelReset()
+            {
+                SDEngine::RenderPipeline::SetVolumeDebugPanelSource({});
+            }
+        } volume_debug_panel_reset;
+        std::optional<SDEngine::EditorLink::DebugPanelService> debug_service;
+        if (editor)
+        {
+            debug_service.emplace(debug_panels, [&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
+        // 次のフレームの絵を PNG に書く問い合わせ（CaptureFrame。FR-EDT-09）。読み戻しのバッファは、最初の依頼で作る。
+        std::optional<SDEngine::EditorLink::FrameCaptureService> frame_capture;
+        if (editor)
+        {
+            frame_capture.emplace([&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
+        std::unique_ptr<SDEngine::RenderHardwareInterface::ReadbackBuffer> capture_readback;
+        // Render Graph Viewer（FR-DBG-04）へのグラフの情報の送信（FR-RG-06）。構成が変わったときだけ送る。
+        SDEngine::RenderGraph::RenderGraph frame_graph;
+        std::optional<SDEngine::EditorLink::RenderGraphSnapshotSender> render_graph_sender;
+        if (editor)
+        {
+            render_graph_sender.emplace([&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
+        // 「Render Graph」パネルの Pass timings の値の元（FR-DBG-03）。窓の描画はまだ Render Graph
+        // のパスで実行していないので、 パスの集まりは空のまま（表は空）。解除は、この宣言の寿命の終わり。
+        SDEngine::RenderGraph::PassTimingAverager pass_timing_averager(60);
+        SDEngine::RenderGraph::SetPassTimingPanelSource(&pass_timing_averager);
+        struct PassTimingPanelReset
+        {
+            ~PassTimingPanelReset()
+            {
+                SDEngine::RenderGraph::SetPassTimingPanelSource(nullptr);
+            }
+        } pass_timing_panel_reset;
+        using Clock = std::chrono::steady_clock;
+        // Display Stats（FR-DBG-02）と Stats イベントの元。GPU 時間は、GPU タイマの結果が読めた（数フレーム遅れる）
+        // ときに入れ替え、読めるまでは未計測（負の値）を Stats に渡す。
+        SDEngine::FrameStats frame_stats;
+        uint64_t last_gpu_timings_frame = 0;
+        float latest_gpu_milliseconds = 0.0f;
+        bool has_gpu_milliseconds = false;
+        SDEngine::RenderPipeline::SetDisplayStatsPanelSource(&frame_stats);
+        struct DisplayStatsPanelReset
+        {
+            ~DisplayStatsPanelReset()
+            {
+                SDEngine::RenderPipeline::SetDisplayStatsPanelSource(nullptr);
+            }
+        } display_stats_panel_reset;
 
         std::optional<GltfView> gltf_view;
         if (options.gltf_path)
@@ -392,32 +925,95 @@ namespace
                                           gltf_view->model.CountTriangles()));
         }
 
+        // ECS のシーンの描画（FR-ECS-04）。--gltf のときは、そちらを描く。プロジェクトのフォルダが無いとき（メッシュの
+        // 参照を引けない）は作らない。RenderExtractSystem
+        // は毎フレーム動くので、メッシュとカメラが取り出されたフレームだけ描く。
+        std::optional<SceneView> scene_view;
+        struct ExtractContextReset
+        {
+            ~ExtractContextReset()
+            {
+                SDEngine::RenderExtractContext& context = SDEngine::GetRenderExtractContext();
+                context.models = nullptr;
+                context.volume_profiles = nullptr;
+                context.scene = {};
+            }
+        } extract_reset;
+        // Volume の Profile は、エディタが全体送りで運んだもの（SyncDoc）を、GUID で引く（FR-EDT-14）。
+        SDEngine::GetRenderExtractContext().volume_profiles =
+            [&sync_receiver](std::string_view reference) -> const SDEngine::RenderPipeline::VolumeProfile* {
+            return static_cast<const SDEngine::RenderPipeline::VolumeProfile*>(
+                sync_receiver.FindDocument(SDEngine::RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
+        };
+        if (!gltf_view && project_directory)
+        {
+            // 描画の道具（シェーダ、深度）は、描くものが取り出された最初のフレームで作る（何も描かない起動を重くしない）。
+            scene_view.emplace(**device, **heap, **frames, asset_registry, *project_directory);
+            SDEngine::GetRenderExtractContext().models = &scene_view->library;
+            // 環境光の設定が ECS に入るまでの仮の値（簡易ライティング。FR-RND-01 まで）。
+            SDEngine::GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
+        }
+
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
         std::optional<int32_t> exit_request;
         while ((*window)->PumpMessages() && (options.frame_count == 0 || frame < options.frame_count))
         {
+            const Clock::time_point frame_start = Clock::now();
             if (editor)
             {
-                // 受けたメッセージの処理は、メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
-                editor->ProcessReceived([](const SDEngine::EditorLink::Envelope& envelope) {
-                    SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
-                });
+                // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
+                // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
+                // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
+                editor->ProcessCommands(sync_receiver, static_cast<int32_t>(frame),
+                                        [&](const SDEngine::EditorLink::Envelope& envelope) {
+                                            NoteEditorMessage(envelope, editor_lifetime);
+                                            debug_service->HandleMessage(envelope);
+                                            render_graph_sender->HandleMessage(envelope);
+                                            frame_capture->HandleMessage(envelope);
+                                            if (view_host)
+                                            {
+                                                view_host->HandleMessage(envelope);
+                                            }
+                                        });
+                if (fault_injector)
+                {
+                    fault_injector->Apply(scene_holder.Get());
+                }
                 exit_request = editor->GetExitRequest();
                 if (exit_request)
                 {
                     break;
                 }
+                if (const auto reason = editor_lifetime.CheckExit(*editor))
+                {
+                    SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
+                    break;
+                }
+                // 大きさの変更は、フレームの先頭で最新の 1 つだけ使う（Q-VP-03）。描き先を決める前に行う。
+                if (view_host)
+                {
+                    view_host->BeginFrame();
+                }
+                // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
+                editor->PumpLogs(frame_start);
+                debug_service->Update(frame_start);
+                DeclareFrameStructure(frame_graph, active_swap_chain().GetCurrentBackBuffer());
+                render_graph_sender->Update(frame_graph);
             }
-            // システムはまだ無いので、段階の続きを再開するだけ。シェーダの差し替えも、ここで行われる（D-ENG-55）。
+            // 段階の続きの再開と、システムの実行は SystemRunner
+            // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。
             scheduler.BeginFrame();
             (*hot_reload)->Update();
-            scheduler.RunTiming(SDEngine::FrameTiming::Initialization);
-            scheduler.RunTiming(SDEngine::FrameTiming::Simulation);
-            scheduler.RunTiming(SDEngine::FrameTiming::Presentation);
+            // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
 
-            SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
+            SDEngine::RenderHardwareInterface::SwapChain& output = active_swap_chain();
+            SDEngine::RenderHardwareInterface::Texture& back_buffer = output.GetCurrentBackBuffer();
+            // GPU の差し替えを記録したフレームのコマンドを出し終えてから、エディタに知らせる（AssetReloaded）。
+            std::vector<std::string> reloaded_guids;
+            bool capture_in_flight = false;
             auto recorded = (*frames)->BeginFrame();
             if (recorded)
             {
@@ -428,9 +1024,33 @@ namespace
                         std::format("GPU のタイムスタンプを読めない: {}", DescribeHresult(timed.error())));
                     return 1;
                 }
-                commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
+                asset_textures.Collect();
+                if (texture_reloader)
+                {
+                    for (const SDEngine::Asset::ReloadedTexture& texture : texture_reloader->Update())
+                    {
+                        const auto replaced = guid_textures.Replace(texture.guid, texture.image);
+                        if (!replaced)
+                        {
+                            SDEngine::LogError(std::format("{} を GPU に載せられない: {}", texture.path,
+                                                           DescribeHresult(replaced.error())));
+                            continue;
+                        }
+                        SDEngine::LogInfo(std::format("テクスチャを読み直した: {}", texture.path));
+                        reloaded_guids.push_back(texture.guid.ToString());
+                    }
+                }
+                // ECS のシーンを描くフレームか（メッシュとカメラが取り出されている）。
+                const bool draws_scene = !gltf_view && scene_view &&
+                                         !SDEngine::GetRenderExtractContext().scene.meshes.empty() &&
+                                         SDEngine::GetRenderExtractContext().scene.camera;
+                commands.ClearRenderTarget(back_buffer, draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
                 if (gltf_view)
                 {
+                    if (!EnsureDepthSize(**device, **frames, gltf_view->depth, back_buffer))
+                    {
+                        return 1;
+                    }
                     gltf_view->textures.Collect();
                     gltf_view->models.Collect();
                     if (!gltf_view->gpu_model)
@@ -447,6 +1067,44 @@ namespace
                     gltf_view->renderer->Render(*gltf_view->gpu_model, gltf_view->camera, gltf_view->lighting,
                                                 back_buffer, *gltf_view->depth);
                 }
+                else if (scene_view && !SDEngine::GetRenderExtractContext().scene.meshes.empty() &&
+                         SDEngine::GetRenderExtractContext().scene.camera)
+                {
+                    if (!scene_view->renderer)
+                    {
+                        SDEngine::RenderHardwareInterface::CreateDefaultSamplers(**device, **heap);
+                        auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(**device, **heap, **frames,
+                                                                                             back_buffer.GetFormat());
+                        if (!renderer)
+                        {
+                            SDEngine::LogError(
+                                std::format("簡易描画を作れない: {}", DescribeHresult(renderer.error())));
+                            return 1;
+                        }
+                        auto depth = SDEngine::RenderHardwareInterface::Texture::CreateDepthStencil(
+                            **device, back_buffer.GetWidth(), back_buffer.GetHeight());
+                        if (!depth)
+                        {
+                            SDEngine::LogError(std::format("深度を作れない: {}", DescribeHresult(depth.error())));
+                            return 1;
+                        }
+                        scene_view->renderer = std::move(*renderer);
+                        scene_view->depth = std::move(*depth);
+                    }
+                    if (!EnsureDepthSize(**device, **frames, scene_view->depth, back_buffer))
+                    {
+                        return 1;
+                    }
+                    scene_view->textures.Collect();
+                    scene_view->uploader.Collect();
+                    // 載せられなかったモデルは ModelLibrary がログに書き、そのモデルの項目は描かない。
+                    if (!scene_view->library.UploadPending(scene_view->uploader))
+                    {
+                        SDEngine::LogWarning("GPU に載せられなかったモデルがある（そのモデルは描かない）");
+                    }
+                    scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
+                                                 scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
+                }
                 else
                 {
                     commands.SetDescriptorHeaps(**heap);
@@ -455,20 +1113,93 @@ namespace
                     commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
                     commands.Draw(3);
                 }
+                // CaptureFrame
+                // の依頼があれば、描き終えた絵を読み戻しのバッファに写す（エディタ用の表示は、まだ描かない）。
+                if (frame_capture && frame_capture->HasPending())
+                {
+                    if (!capture_readback || capture_readback->GetWidth() != back_buffer.GetWidth() ||
+                        capture_readback->GetHeight() != back_buffer.GetHeight())
+                    {
+                        capture_readback.reset();
+                        auto created = SDEngine::RenderHardwareInterface::ReadbackBuffer::Create(**device, back_buffer);
+                        if (created)
+                        {
+                            capture_readback = std::move(*created);
+                        }
+                    }
+                    if (capture_readback)
+                    {
+                        commands.CopyTextureToReadback(back_buffer, *capture_readback);
+                        capture_in_flight = true;
+                    }
+                    else
+                    {
+                        frame_capture->Fail("読み戻しのバッファを作れない");
+                    }
+                }
                 commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
                 (*gpu_timer)->EndFrame(commands);
                 recorded = (*frames)->EndFrame();
             }
             if (recorded)
             {
-                recorded = (*swap_chain)->Present();
+                recorded = output.Present();
+                if (!recorded && view_host && view_surface->IsAttached())
+                {
+                    // 埋め込みの描き先が使えなくなっても、ランタイムは止めない。エディタが ViewAttach を送り直す。
+                    SDEngine::LogError(
+                        std::format("子ウィンドウに Present できない: {}", DescribeHresult(recorded.error())));
+                    view_host->ReportLost("PresentFailed");
+                    recorded = {};
+                }
+                if (recorded && editor)
+                {
+                    for (std::string& guid : reloaded_guids)
+                    {
+                        static_cast<void>(editor->SendAssetReloaded({.guid = std::move(guid), .kind = "Texture"}));
+                    }
+                }
             }
             if (!recorded)
             {
                 SDEngine::LogError(std::format("フレーム {} を描けない: {}", frame, DescribeHresult(recorded.error())));
                 return 1;
             }
+            if (capture_in_flight)
+            {
+                WriteCapturedFrame(**frames, *capture_readback, *frame_capture);
+            }
+            // 「Render Graph」パネルの Pass timings（FR-DBG-03）。GpuTimer
+            // が読めた最新のフレームだけ足す（同じ読み戻しは数えない）。
+            pass_timing_averager.AddFrame((*gpu_timer)->GetTimingsFrame(), (*gpu_timer)->GetPassTimings(),
+                                          (*gpu_timer)->GetFrameMilliseconds());
+            // CPU 時間は、メインループ 1 回の初めから Present を呼び終えるまで（Present の待ちを含む。FR-DBG-02）。
+            const std::chrono::duration<float, std::milli> cpu_time = Clock::now() - frame_start;
+            if (const uint64_t timings_frame = (*gpu_timer)->GetTimingsFrame();
+                timings_frame != 0 && timings_frame > last_gpu_timings_frame)
+            {
+                last_gpu_timings_frame = timings_frame;
+                latest_gpu_milliseconds = static_cast<float>((*gpu_timer)->GetFrameMilliseconds());
+                has_gpu_milliseconds = true;
+            }
+            frame_stats.AddFrame({.cpu_milliseconds = cpu_time.count(), .gpu_milliseconds = latest_gpu_milliseconds});
+            if (stats_sender)
+            {
+                stats_sender->Update(
+                    Clock::now(),
+                    SDEngine::EditorLink::StatsSample{
+                        .fps = frame_stats.GetFps(),
+                        .cpu_ms = frame_stats.GetCpuMilliseconds(),
+                        .gpu_ms = has_gpu_milliseconds ? frame_stats.GetGpuMilliseconds() : -1.0f,
+                        .debug_layer_enabled = enable_debug_layer,
+                        .debug_layer_error_count = static_cast<int32_t>((*device)->GetDebugErrorCount())});
+            }
             ++frame;
+            if (embedded && !view_surface->IsAttached())
+            {
+                // 描き先が無い（最上位の窓は隠れている）あいだは、空回りしない。
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
         }
 
         // スワップチェーンが使っているバッファを GPU が終えてから壊す。
@@ -476,6 +1207,14 @@ namespace
         {
             SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
+        }
+        guid_textures.Clear();
+        asset_textures.Collect();
+        if (scene_view)
+        {
+            scene_view->library.ReleaseAll(scene_view->uploader);
+            scene_view->uploader.Collect();
+            scene_view->textures.Collect();
         }
         const uint32_t errors = (*device)->GetDebugErrorCount();
         const uint32_t warnings = (*device)->GetDebugWarningCount();

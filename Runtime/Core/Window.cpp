@@ -51,7 +51,8 @@ namespace SDEngine
         }
     }
 
-    Result<std::unique_ptr<Window>> Window::Create(std::string_view title, uint32_t width, uint32_t height)
+    Result<std::unique_ptr<Window>> Window::Create(std::string_view title, uint32_t width, uint32_t height,
+                                                   bool visible)
     {
         Check(width > 0 && height > 0, "ウィンドウの大きさが 0");
         if (const auto registered = RegisterWindowClass(&Window::WindowProcedure); !registered)
@@ -74,7 +75,39 @@ namespace SDEngine
             return std::unexpected(HRESULT_FROM_WIN32(GetLastError()));
         }
         window->handle = handle;
-        ShowWindow(handle, SW_SHOW);
+        // エディタに埋め込むときの最上位の窓は、見せない（出たあとで隠すと、一瞬ちらつくため）。
+        if (visible)
+        {
+            ShowWindow(handle, SW_SHOW);
+        }
+        return window;
+    }
+
+    Result<std::unique_ptr<Window>> Window::CreateChild(uint64_t parent_handle, uint32_t width, uint32_t height)
+    {
+        Check(width > 0 && height > 0, "ウィンドウの大きさが 0");
+        if (const auto registered = RegisterWindowClass(&Window::WindowProcedure); !registered)
+        {
+            return std::unexpected(registered.error());
+        }
+        HWND parent = reinterpret_cast<HWND>(static_cast<uintptr_t>(parent_handle));
+        if (!IsWindow(parent))
+        {
+            return std::unexpected(HRESULT_FROM_WIN32(ERROR_INVALID_WINDOW_HANDLE));
+        }
+
+        std::unique_ptr<Window> window(new Window(width, height));
+        window->is_child = true;
+        // WS_CLIPSIBLINGS と WS_CLIPCHILDREN は、親や兄弟（エディタ側の窓）の上に描かないため。
+        constexpr DWORD STYLE = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
+        HWND handle =
+            CreateWindowExW(0, WINDOW_CLASS_NAME, L"", STYLE, 0, 0, static_cast<int>(width), static_cast<int>(height),
+                            parent, nullptr, GetModuleHandleW(nullptr), window.get());
+        if (handle == nullptr)
+        {
+            return std::unexpected(HRESULT_FROM_WIN32(GetLastError()));
+        }
+        window->handle = handle;
         return window;
     }
 
@@ -89,9 +122,35 @@ namespace SDEngine
         return !this->closed;
     }
 
+    bool Window::WaitAndPump(uint32_t timeout_ms)
+    {
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, timeout_ms, QS_ALLINPUT);
+        const bool open = this->PumpMessages();
+        // 親が先に消えると、子ウィンドウもシステムが壊す。
+        return open && IsWindow(this->handle);
+    }
+
+    void Window::SetChildClientSize(HWND__* handle, uint32_t width, uint32_t height)
+    {
+        // ASYNCWINDOWPOS
+        // は、ウィンドウを持つスレッドの返事を待たない（待つと、そのスレッドが止まっているとき道連れになる）。
+        SetWindowPos(handle, nullptr, 0, 0, static_cast<int>(width), static_cast<int>(height),
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE | SWP_ASYNCWINDOWPOS);
+    }
+
+    void Window::SetChildEvents(ChildWindowEvents events)
+    {
+        this->child_events = std::move(events);
+    }
+
     HWND__* Window::GetHandle() const noexcept
     {
         return this->handle;
+    }
+
+    uint64_t Window::GetHandleValue() const noexcept
+    {
+        return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this->handle));
     }
 
     uint32_t Window::GetWidth() const noexcept
@@ -119,6 +178,55 @@ namespace SDEngine
             // 描画のループが終わってから、スワップチェーンより後にウィンドウを壊すため。
             window->closed = true;
             return 0;
+        }
+        if (window != nullptr && window->is_child)
+        {
+            switch (message)
+            {
+            case WM_ERASEBKGND:
+                // 描くのはスワップチェーン。背景を消すと、リサイズでちらつく。
+                return 1;
+            case WM_LBUTTONDOWN:
+            case WM_MBUTTONDOWN:
+            case WM_RBUTTONDOWN:
+                // 別プロセスの子ウィンドウは、クリックだけではキーボードフォーカスを受けない。
+                SetFocus(handle);
+                if (window->child_events.on_focus)
+                {
+                    window->child_events.on_focus(true);
+                }
+                break;
+            case WM_COPYDATA:
+                if (window->child_events.on_test_input)
+                {
+                    const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+                    if (data != nullptr && data->dwData == TEST_INPUT_COPYDATA_ID && data->lpData != nullptr)
+                    {
+                        window->child_events.on_test_input(
+                            std::string_view(static_cast<const char*>(data->lpData), data->cbData));
+                        return TRUE;
+                    }
+                }
+                break;
+            case WM_SETFOCUS:
+            case WM_KILLFOCUS:
+                if (window->child_events.on_focus)
+                {
+                    window->child_events.on_focus(message == WM_SETFOCUS);
+                }
+                break;
+            case WM_KEYDOWN:
+                // Ctrl+Z だけの最小の転送（D-PH-17）。入力の分類は FR-EDT-07 が足す。
+                if (wparam == static_cast<uintptr_t>('Z') && GetKeyState(VK_CONTROL) < 0 &&
+                    GetKeyState(VK_SHIFT) >= 0 && GetKeyState(VK_MENU) >= 0 && window->child_events.on_shortcut)
+                {
+                    window->child_events.on_shortcut("Ctrl+Z");
+                    return 0;
+                }
+                break;
+            default:
+                break;
+            }
         }
         return DefWindowProcW(handle, message, wparam, lparam);
     }

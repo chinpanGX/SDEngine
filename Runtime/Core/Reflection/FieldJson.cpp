@@ -97,6 +97,16 @@ namespace SDEngine
         return value;
     }
 
+    nlohmann::json FieldToJson(int64_t value)
+    {
+        return value;
+    }
+
+    nlohmann::json FieldToJson(const nlohmann::json& value)
+    {
+        return value;
+    }
+
     nlohmann::json FieldToJson(float value)
     {
         return FloatToJson(value);
@@ -132,9 +142,27 @@ namespace SDEngine
         return FloatsToJson(values);
     }
 
+    nlohmann::json FieldToJson(const Curve& value)
+    {
+        nlohmann::json keys = nlohmann::json::array();
+        for (const CurveKey& key : value.keys)
+        {
+            keys.push_back({{"time", FloatToJson(key.time)},
+                            {"value", FloatToJson(key.value)},
+                            {"inSlope", FloatToJson(key.in_slope)},
+                            {"outSlope", FloatToJson(key.out_slope)}});
+        }
+        return {{"keys", std::move(keys)}, {"preInfinity", value.pre_infinity}, {"postInfinity", value.post_infinity}};
+    }
+
     nlohmann::json FieldToJson(const std::string& value)
     {
         return value;
+    }
+
+    nlohmann::json FieldToJson(const LayerMask& value)
+    {
+        return static_cast<uint64_t>(value.bits);
     }
 
     nlohmann::json FieldToJson(const EntityRef& value)
@@ -221,6 +249,57 @@ namespace SDEngine
         return BAD_VALUE;
     }
 
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, LayerMask& out)
+    {
+        if (json.is_number_unsigned())
+        {
+            const uint64_t value = json.get<uint64_t>();
+            if (value > std::numeric_limits<uint32_t>::max())
+            {
+                return BAD_VALUE;
+            }
+            out.bits = static_cast<uint32_t>(value);
+            return {};
+        }
+        if (json.is_number_integer())
+        {
+            const int64_t value = json.get<int64_t>();
+            if (value < 0 || value > static_cast<int64_t>(std::numeric_limits<uint32_t>::max()))
+            {
+                return BAD_VALUE;
+            }
+            out.bits = static_cast<uint32_t>(value);
+            return {};
+        }
+        return BAD_VALUE;
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, int64_t& out)
+    {
+        if (json.is_number_unsigned())
+        {
+            const uint64_t value = json.get<uint64_t>();
+            if (value > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+            {
+                return BAD_VALUE;
+            }
+            out = static_cast<int64_t>(value);
+            return {};
+        }
+        if (json.is_number_integer())
+        {
+            out = json.get<int64_t>();
+            return {};
+        }
+        return BAD_VALUE;
+    }
+
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, nlohmann::json& out)
+    {
+        out = json;
+        return {};
+    }
+
     Result<void, FieldError> FieldFromJson(const nlohmann::json& json, float& out)
     {
         const auto value = FloatFromJson(json);
@@ -287,6 +366,52 @@ namespace SDEngine
         return {};
     }
 
+    Result<void, FieldError> FieldFromJson(const nlohmann::json& json, Curve& out)
+    {
+        if (!json.is_object() || !json.contains("keys") || !json["keys"].is_array() || !json.contains("preInfinity") ||
+            !json.contains("postInfinity"))
+        {
+            return BAD_VALUE;
+        }
+        Curve curve;
+        for (const nlohmann::json& element : json["keys"])
+        {
+            if (!element.is_object())
+            {
+                return BAD_VALUE;
+            }
+            CurveKey key;
+            const std::array<std::pair<std::string_view, float*>, 4> members{{
+                {"time", &key.time},
+                {"value", &key.value},
+                {"inSlope", &key.in_slope},
+                {"outSlope", &key.out_slope},
+            }};
+            for (const auto& [name, target] : members)
+            {
+                if (!element.contains(name))
+                {
+                    return BAD_VALUE;
+                }
+                if (const auto result = FieldFromJson(element[name], *target); !result)
+                {
+                    return result;
+                }
+            }
+            curve.keys.push_back(key);
+        }
+        if (const auto result = FieldFromJson(json["preInfinity"], curve.pre_infinity); !result)
+        {
+            return result;
+        }
+        if (const auto result = FieldFromJson(json["postInfinity"], curve.post_infinity); !result)
+        {
+            return result;
+        }
+        out = std::move(curve);
+        return {};
+    }
+
     Result<void, FieldError> FieldFromJson(const nlohmann::json& json, std::string& out)
     {
         if (!json.is_string())
@@ -338,7 +463,8 @@ namespace SDEngine
         {
             return BAD_VALUE;
         }
-        if (file_id.is_number_unsigned() && file_id.get<uint64_t>() > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+        if (file_id.is_number_unsigned() &&
+            file_id.get<uint64_t>() > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
         {
             return BAD_VALUE;
         }

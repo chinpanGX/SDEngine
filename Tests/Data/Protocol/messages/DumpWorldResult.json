@@ -1,0 +1,37 @@
+{
+  "kind": "rsp",
+  "type": "DumpWorldResult",
+  "corr": 5,
+  "ok": true,
+  "body": {
+    "found": true,
+    "entityCount": 2,
+    "components": {
+      "EntityInfo": {
+        "name": "Child",
+        "isActive": true,
+        "tagString": "Untagged",
+        "layer": 0,
+        "staticEditorFlags": false
+      },
+      "Transform": {
+        "localPosition": [
+          0,
+          0,
+          0
+        ],
+        "localRotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "localScale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  }
+}

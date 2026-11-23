@@ -1,6 +1,7 @@
 using System.IO;
 using AvalonDock;
 using AvalonDock.Serializer.Xml;
+using AvalonDock.Themes;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
 using Xunit;
@@ -19,6 +20,17 @@ public class ExternalLibrariesTests
             new XmlLayoutSerializer(manager).Serialize(writer);
 
             Assert.Contains("LayoutRoot", writer.ToString());
+        });
+    }
+
+    [Fact]
+    public void AvalonDockThemesVs2013_provides_the_dark_theme()
+    {
+        StaTest.Run(() =>
+        {
+            var theme = new Vs2013DarkTheme();
+
+            Assert.NotEmpty(theme.ThemeResourceDictionary.Keys.Cast<object>());
         });
     }
 

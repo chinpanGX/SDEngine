@@ -1,0 +1,20 @@
+{
+  "kind": "rsp",
+  "type": "PickAtResult",
+  "corr": 77,
+  "ok": true,
+  "body": {
+    "hit": true,
+    "guid": "000000000000000000000000000000b2",
+    "position": [
+      1,
+      2,
+      3
+    ],
+    "normal": [
+      0,
+      1,
+      0
+    ]
+  }
+}

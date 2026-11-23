@@ -1,0 +1,206 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using SDEngine.Editor.Core.Project;
+using SDEngine.Editor.Registration;
+
+namespace SDEngine.Editor.Project;
+
+/// <summary>Project パネルの画面（FR-PRJ-01）。ViewModel は <see cref="ProjectViewModel"/>。</summary>
+[EditorPanelView(typeof(ProjectViewModel))]
+public partial class ProjectPanel : UserControl
+{
+    public ProjectPanel()
+    {
+        InitializeComponent();
+    }
+
+    // ツリーで選んだフォルダへ移る。TreeView の選択は結び付けで書けないので、ここで NavigateCommand を呼ぶ。
+    private void OnTreeSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is FolderNodeViewModel node && DataContext is ProjectViewModel project
+            && project.SelectedFolder?.RelativePath != node.RelativePath)
+        {
+            project.NavigateCommand.Execute(node.RelativePath);
+        }
+    }
+
+    private void OnItemDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: AssetItemViewModel item })
+        {
+            item.OpenCommand.Execute(null);
+        }
+    }
+
+    // ---- リネームと移動（FR-PRJ-05、D-EDT-18）。操作は ProjectViewModel に任せ、ここは入力をつなぐだけ ----
+
+    private const string DragFormat = "SDEngine.Editor.ProjectItems";
+
+    private Point _dragStart;
+    private bool _dragCandidate;
+
+    private void OnItemListKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F2 && e.OriginalSource is not TextBox)
+        {
+            BeginRenameOfSelection();
+            e.Handled = true;
+        }
+    }
+
+    private void OnRenameClick(object sender, RoutedEventArgs e)
+    {
+        BeginRenameOfSelection();
+    }
+
+    private void BeginRenameOfSelection()
+    {
+        if (DataContext is ProjectViewModel project && ItemList.SelectedItem is AssetItemViewModel item)
+        {
+            project.BeginRename(item);
+        }
+    }
+
+    // 編集の欄が出たら、フォーカスを移して、名前を全部選ぶ（そのまま打てば名前が替わる）。
+    private void OnRenameBoxVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is TextBox { IsVisible: true } box)
+        {
+            box.Dispatcher.BeginInvoke(() =>
+            {
+                box.Focus();
+                box.SelectAll();
+            }, System.Windows.Threading.DispatcherPriority.Input);
+        }
+    }
+
+    private void OnRenameBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (DataContext is not ProjectViewModel project)
+        {
+            return;
+        }
+        if (e.Key == Key.Enter)
+        {
+            project.CommitRename();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            project.CancelRename();
+            e.Handled = true;
+        }
+    }
+
+    // フォーカスが外れたら確定する。Esc でやめたあとは、すでに編集の状態が終わっているので、何もしない。
+    private void OnRenameBoxLostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (DataContext is ProjectViewModel project && sender is TextBox { DataContext: AssetItemViewModel { IsRenaming: true } })
+        {
+            project.CommitRename();
+        }
+    }
+
+    private void OnListMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragStart = e.GetPosition(null);
+        _dragCandidate = FindDataContext<AssetItemViewModel>(e.OriginalSource) is { IsRenaming: false };
+    }
+
+    private void OnListMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_dragCandidate || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+        var delta = e.GetPosition(null) - _dragStart;
+        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+        _dragCandidate = false;
+        var items = ItemList.SelectedItems.OfType<AssetItemViewModel>().ToArray();
+        if (items.Length > 0)
+        {
+            DragDrop.DoDragDrop(ItemList, new DataObject(DragFormat, items), DragDropEffects.Move);
+        }
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnTreeDrop(object sender, DragEventArgs e)
+    {
+        if (FindDataContext<FolderNodeViewModel>(e.OriginalSource) is { } folder)
+        {
+            DropItems(e, folder.RelativePath);
+        }
+    }
+
+    // フォルダの上に落としたら、そのフォルダへ。何もない所は、今開いているフォルダへ（元の場所なら何も起きない。検索中は何もしない）。
+    private void OnListDrop(object sender, DragEventArgs e)
+    {
+        if (FindDataContext<AssetItemViewModel>(e.OriginalSource) is { IsFolder: true } item)
+        {
+            DropItems(e, item.RelativePath);
+        }
+        else if (DataContext is ProjectViewModel project && e.Data.GetData(DragFormat) is AssetItemViewModel[] items)
+        {
+            project.MoveToCurrentFolder(items);   // 検索中は何もしない
+            e.Handled = true;
+        }
+    }
+
+    private void DropItems(DragEventArgs e, string folder)
+    {
+        if (DataContext is ProjectViewModel project && e.Data.GetData(DragFormat) is AssetItemViewModel[] items)
+        {
+            project.MoveTo(items, folder);
+        }
+        e.Handled = true;
+    }
+
+    private static T? FindDataContext<T>(object? source)
+        where T : class
+    {
+        var current = source as DependencyObject;
+        while (current is not null)
+        {
+            if (current is FrameworkElement { DataContext: T context })
+            {
+                return context;
+            }
+            // Run のような Visual でない要素は、論理ツリーで親へ上る。
+            current = current is System.Windows.Media.Visual
+                ? System.Windows.Media.VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+}
+
+/// <summary><see cref="AssetItemViewModel.IconKey"/> を、AssetIcons.xaml の字形に引く。未知の鍵は汎用のアイコン。</summary>
+public sealed class AssetIconConverter : IValueConverter
+{
+    public static AssetIconConverter Instance { get; } = new();
+
+    private static readonly Lazy<ResourceDictionary> Icons = new(
+        () => new ResourceDictionary { Source = new Uri("/Editor;component/Resources/AssetIcons.xaml", UriKind.Relative) });
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var icons = Icons.Value;
+        return icons["AssetIcon." + value] ?? icons["AssetIcon." + AssetItemViewModel.GenericIconKey] ?? "";
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        throw new NotSupportedException();
+    }
+}

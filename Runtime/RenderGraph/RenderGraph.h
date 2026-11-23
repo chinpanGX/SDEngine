@@ -14,6 +14,7 @@
 #include "RenderGraph/RenderGraphBuilder.h"
 #include "RenderGraph/RenderGraphContext.h"
 #include "RenderGraph/RenderGraphResources.h"
+#include "RenderGraph/RenderGraphSnapshot.h"
 #include "RenderHardwareInterface/ResourceState.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -164,6 +165,14 @@ namespace SDEngine::RenderGraph
         // BeginFrame のあと EndFrame の前に渡す。
         [[nodiscard]] Result<void> Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
                                            RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer);
+
+        // Compile
+        // のあとのグラフの情報（カリングされたパスも含む。FR-RG-06）。構成が変わったときだけ呼ぶ前提で、確保する。
+        [[nodiscard]] RenderGraphSnapshot CaptureSnapshot() const;
+
+        // パスとリソースの宣言（名前、読み書き、使い方、カリングの設定）から求める値。同じ構成なら同じ値で、
+        // ヒープを確保しない（毎フレーム呼ぶ。D-ENG-37）。Compile の前でも呼べる。
+        [[nodiscard]] uint64_t GetStructureHash() const noexcept;
 
         // 次のフレームのために空にする。枠と容量は残す。
         void Reset();

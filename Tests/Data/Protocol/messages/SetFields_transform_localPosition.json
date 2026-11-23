@@ -1,0 +1,17 @@
+{
+  "kind": "cmd",
+  "type": "SetFields",
+  "epoch": 1,
+  "seq": 3,
+  "body": {
+    "guid": "000000000000000000000000000000b2",
+    "component": "Transform",
+    "fields": {
+      "localPosition": [
+        1,
+        2,
+        3
+      ]
+    }
+  }
+}

@@ -1,0 +1,42 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- Unity 風のダークテーマ（D-EDT-08）。色の値を書くのは、このファイルだけ（FR-EDT-06）。
+         色は <キー> に Color、<キー>Brush に SolidColorBrush を持つ。ほかの XAML は、ブラシのキーを DynamicResource で使う。 -->
+
+    <!-- メニュー・ツールバー / タブ列 -->
+    <Color x:Key="MenuBackground">#2B2B2B</Color>
+    <Color x:Key="TabStripBackground">#262626</Color>
+    <!-- パネル / コンポーネントのヘッダ / 入力欄 -->
+    <Color x:Key="PanelBackground">#383838</Color>
+    <Color x:Key="ComponentHeaderBackground">#3E3E3E</Color>
+    <Color x:Key="InputBackground">#2A2A2A</Color>
+    <!-- 枠線と区切り -->
+    <Color x:Key="BorderColor">#1A1A1A</Color>
+    <!-- 文字 / 補助・無効の文字（パネル上でコントラスト 4.5:1 以上） -->
+    <Color x:Key="TextColor">#D2D2D2</Color>
+    <Color x:Key="SubTextColor">#A8A8A8</Color>
+    <!-- 選択 / ホバー -->
+    <Color x:Key="SelectionBackground">#2C5D87</Color>
+    <Color x:Key="HoverBackground">#4A4A4A</Color>
+
+    <SolidColorBrush x:Key="MenuBackgroundBrush" Color="{StaticResource MenuBackground}" />
+    <SolidColorBrush x:Key="TabStripBackgroundBrush" Color="{StaticResource TabStripBackground}" />
+    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="ComponentHeaderBackgroundBrush" Color="{StaticResource ComponentHeaderBackground}" />
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackground}" />
+    <SolidColorBrush x:Key="BorderColorBrush" Color="{StaticResource BorderColor}" />
+    <SolidColorBrush x:Key="TextColorBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="SubTextColorBrush" Color="{StaticResource SubTextColor}" />
+    <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="{StaticResource SelectionBackground}" />
+    <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackground}" />
+
+    <!-- 文字の大きさ（本文 12〜13px）、余白の目安、角丸 -->
+    <sys:Double x:Key="BodyFontSize">12</sys:Double>
+    <Thickness x:Key="InputPadding">4,3</Thickness>
+    <Thickness x:Key="ElementSpacing">6,4</Thickness>
+    <CornerRadius x:Key="ControlCornerRadius">2</CornerRadius>
+
+    <!-- Inter を主にし、Inter に無い字（日本語）を Noto Sans JP で出す（Q-EDT-09）。同梱先は Editor/Fonts/ -->
+    <FontFamily x:Key="UiFontFamily">/Fonts/#Inter, /Fonts/#Noto Sans JP</FontFamily>
+</ResourceDictionary>

@@ -2,10 +2,22 @@
 #include "EditorLink/EditorSession.h"
 
 #include <charconv>
+#include <cmath>
+#include <thread>
 
+#include "Core/Guid.h"
 #include "Core/Log.h"
 #include "Core/Reflection/SchemaWriter.h"
+#include "Core/Reflection/TypeRegistry.h"
+#include "Core/TaskScheduler.h"
+#include "Core/TerminateHandler.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
+#include "EditorLink/Sync/SyncReceiver.h"
+#include "Scene/ComponentRegistry.h"
+#include "Scene/Entity.h"
+#include "Scene/GameClock.h"
+#include "Scene/PlayController.h"
+#include "Scene/Scene.h"
 
 namespace SDEngine::EditorLink
 {
@@ -33,11 +45,64 @@ namespace SDEngine::EditorLink
         }
     }
 
+    bool ApplySetTimeScale(Scene::GameClock& clock, const SetTimeScale& message)
+    {
+        if (!std::isfinite(message.time_scale))
+        {
+            return false;
+        }
+        clock.SetTimeScale(message.time_scale);
+        return true;
+    }
+
+    bool ApplySetPlayState(Scene::PlayController& controller, const SetPlayState& message)
+    {
+        if (message.state == "stopped")
+        {
+            controller.SetState(Scene::PlayState::Stopped);
+        }
+        else if (message.state == "playing")
+        {
+            controller.SetState(Scene::PlayState::Playing);
+        }
+        else if (message.state == "paused")
+        {
+            // すでに Paused のときに、出していないコマ送りを消さない。
+            if (controller.GetState() != Scene::PlayState::Paused)
+            {
+                controller.SetState(Scene::PlayState::Paused);
+            }
+            if (message.step_frame)
+            {
+                controller.RequestStep();
+            }
+        }
+        else
+        {
+            return false;
+        }
+        return true;
+    }
+
+    std::string_view ToMessageString(Scene::PlayState state)
+    {
+        switch (state)
+        {
+        case Scene::PlayState::Stopped:
+            return "stopped";
+        case Scene::PlayState::Playing:
+            return "playing";
+        case Scene::PlayState::Paused:
+            return "paused";
+        }
+        return "stopped";
+    }
+
     Hello BuildHello(std::string_view session, int32_t pid)
     {
         Hello hello;
         hello.protocol_hash = ReadHashField(WriteProtocolJson(), "protocolHash");
-        hello.schema_hash = ReadHashField(WriteSchemaJson(), "schemaHash");
+        hello.schema_hash = ReadHashField(WriteEditorSchemaJson(), "schemaHash");
         hello.build = IS_DEBUG ? "Runtime (Debug)" : "Runtime (Release)";
         hello.pid = pid;
         hello.session = std::string(session);
@@ -63,6 +128,64 @@ namespace SDEngine::EditorLink
 
     EditorSession::EditorSession(std::unique_ptr<TcpConnection> connection) : connection(std::move(connection))
     {
+        // どのスレッドから書いたログも、LogForwarder にためる。取り出して送るのはメインスレッドだけ（PumpLogs）。
+        this->log_sink_handle = AddLogSink([this](const LogEntry& entry) { this->log_forwarder.Push(entry); });
+    }
+
+    EditorSession::~EditorSession()
+    {
+        RemoveLogSink(this->log_sink_handle);
+    }
+
+    uint32_t EditorSession::PumpLogs(std::chrono::steady_clock::time_point now)
+    {
+        LogForwardBatch batch = this->log_forwarder.TakeBatch(now);
+        if (batch.entries.empty() && batch.dropped_count == 0)
+        {
+            return 0;
+        }
+        LogBatch message;
+        message.entries.reserve(batch.entries.size() + 1);
+        if (batch.dropped_count > 0)
+        {
+            // 捨てた分は、残った一番古い 1 件の前に入れる（時刻も同じにして、並びを崩さない）。
+            LogEntryMessage dropped;
+            dropped.level = "Warning";
+            dropped.time = batch.entries.empty() ? std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                       std::chrono::system_clock::now().time_since_epoch())
+                                                       .count()
+                                                 : batch.entries.front().time;
+            dropped.category = "Log";
+            dropped.message = std::format("{} 件省略", batch.dropped_count);
+            message.entries.push_back(std::move(dropped));
+        }
+        for (LogEntry& entry : batch.entries)
+        {
+            LogEntryMessage item;
+            switch (entry.level)
+            {
+            case LogLevel::Info:
+                item.level = "Info";
+                break;
+            case LogLevel::Warning:
+                item.level = "Warning";
+                break;
+            case LogLevel::Error:
+                item.level = "Error";
+                break;
+            }
+            item.time = entry.time;
+            item.category = std::move(entry.category);
+            item.message = std::move(entry.message);
+            item.file = std::move(entry.file);
+            item.line = entry.line;
+            item.asset = std::move(entry.asset);
+            message.entries.push_back(std::move(item));
+        }
+        const auto count = static_cast<uint32_t>(message.entries.size());
+        // 送れなかった分（切断など）は、ここでログに書くと次の束に入って増え続けるので、何もしない。
+        static_cast<void>(this->SendLogBatch(message));
+        return count;
     }
 
     Result<std::unique_ptr<EditorSession>> EditorSession::Connect(const Endpoint& endpoint, TcpConnectionLimits limits)
@@ -75,9 +198,46 @@ namespace SDEngine::EditorLink
         return std::unique_ptr<EditorSession>(new EditorSession(std::move(*connection)));
     }
 
+    Result<std::unique_ptr<EditorSession>> EditorSession::ConnectWithRetry(const Endpoint& endpoint,
+                                                                           std::chrono::milliseconds retry_for,
+                                                                           std::chrono::milliseconds interval,
+                                                                           TcpConnectionLimits limits)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + retry_for;
+        while (true)
+        {
+            auto session = Connect(endpoint, limits);
+            if (session || std::chrono::steady_clock::now() + interval > deadline)
+            {
+                return session;
+            }
+            std::this_thread::sleep_for(interval);
+        }
+    }
+
     Result<void, SendError> EditorSession::Send(const Envelope& envelope)
     {
         return this->connection->Send(envelope.ToJson());
+    }
+
+    Result<void, SendError> EditorSession::SendHello(const Hello& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendInitProgress(const InitProgress& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendRuntimeReady(const RuntimeReady& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    void EditorSession::SetExitOnReject(bool value)
+    {
+        this->exit_on_reject = value;
     }
 
     uint32_t EditorSession::ProcessReceived(const std::function<void(const Envelope&)>& handler)
@@ -97,6 +257,11 @@ namespace SDEngine::EditorLink
                 }
                 break;
             }
+            if (envelope->type == HelloAck::TYPE_NAME)
+            {
+                // つながった。これまでにためたログを、次の PumpLogs から送る（FR-EDT-12）。
+                this->log_forwarder.MarkConnected();
+            }
             if (envelope->type == HelloReject::TYPE_NAME)
             {
                 this->HandleHelloReject(*envelope);
@@ -107,6 +272,233 @@ namespace SDEngine::EditorLink
             ++handled;
         }
         return handled;
+    }
+
+    CommandSummary EditorSession::ProcessCommands(Scene::Scene& scene,
+                                                  const std::function<void(const Envelope&)>& other)
+    {
+        CommandSummary summary;
+        summary.received = this->ProcessReceived([&](const Envelope& envelope) {
+            try
+            {
+                if (envelope.kind == MessageKind::Command && SceneCommandApplier::IsDocumentCommand(envelope.type))
+                {
+                    if (const auto result = this->applier.Apply(scene, envelope); result)
+                    {
+                        ++summary.applied;
+                    }
+                    else
+                    {
+                        summary.rejected.push_back(result.error());
+                    }
+                }
+                else if (this->play_controller && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetPlayState::TYPE_NAME)
+                {
+                    this->HandleSetPlayState(envelope);
+                }
+                else if (this->game_clock && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetTimeScale::TYPE_NAME)
+                {
+                    this->HandleSetTimeScale(envelope);
+                }
+                else if (envelope.kind == MessageKind::Query && envelope.type == DumpWorld::TYPE_NAME)
+                {
+                    this->AnswerDumpWorld(scene, envelope);
+                }
+                else if (other)
+                {
+                    other(envelope);
+                }
+            }
+            catch (const std::bad_alloc&)
+            {
+                throw;
+            }
+            catch (...)
+            {
+                // 1 つの命令の失敗で、残りの処理を止めない。
+                LogError(std::format("[EditorLink] {} の処理で例外が出た: {}", envelope.type,
+                                     DescribeException(std::current_exception())));
+                summary.rejected.push_back(Scene::SceneError::Internal);
+            }
+        });
+        return summary;
+    }
+
+    CommandSummary EditorSession::ProcessCommands(SyncReceiver& receiver, int32_t frame_index,
+                                                  const std::function<void(const Envelope&)>& other)
+    {
+        CommandSummary summary;
+        std::vector<Envelope> dump_worlds;
+        summary.received = this->ProcessReceived([&](const Envelope& envelope) {
+            try
+            {
+                if (receiver.Receive(envelope))
+                {
+                    return;
+                }
+                if (this->play_controller && envelope.kind == MessageKind::Command &&
+                    envelope.type == SetPlayState::TYPE_NAME)
+                {
+                    this->HandleSetPlayState(envelope);
+                }
+                else if (this->game_clock && envelope.kind == MessageKind::Command &&
+                         envelope.type == SetTimeScale::TYPE_NAME)
+                {
+                    this->HandleSetTimeScale(envelope);
+                }
+                else if (envelope.kind == MessageKind::Query && envelope.type == DumpWorld::TYPE_NAME)
+                {
+                    dump_worlds.push_back(envelope);
+                }
+                else if (other)
+                {
+                    other(envelope);
+                }
+            }
+            catch (const std::bad_alloc&)
+            {
+                throw;
+            }
+            catch (...)
+            {
+                LogError(std::format("[EditorLink] {} の処理で例外が出た: {}", envelope.type,
+                                     DescribeException(std::current_exception())));
+            }
+        });
+
+        receiver.ApplyFrame(frame_index);
+        for (const Envelope& reply : receiver.TakeOutgoing())
+        {
+            static_cast<void>(this->Send(reply));
+        }
+        for (const Envelope& query : dump_worlds)
+        {
+            this->AnswerDumpWorld(receiver.GetScene(), query);
+        }
+        return summary;
+    }
+
+    void EditorSession::SetPlayController(Scene::PlayController* controller)
+    {
+        this->play_controller = controller;
+    }
+
+    void EditorSession::SetGameClock(Scene::GameClock* clock)
+    {
+        this->game_clock = clock;
+    }
+
+    void EditorSession::HandleSetTimeScale(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<SetTimeScale>(envelope);
+        if (!message || !ApplySetTimeScale(*this->game_clock, *message))
+        {
+            LogWarning("[EditorLink] SetTimeScale を読めない。無視する");
+        }
+    }
+
+    void EditorSession::HandleSetPlayState(const Envelope& envelope)
+    {
+        const auto message = ReadMessage<SetPlayState>(envelope);
+        if (!message || !ApplySetPlayState(*this->play_controller, *message))
+        {
+            LogWarning("[EditorLink] SetPlayState を読めない。無視する");
+            return;
+        }
+        PlayStateChanged changed;
+        changed.state = std::string(ToMessageString(this->play_controller->GetState()));
+        changed.frame_index = static_cast<int32_t>(TaskScheduler::GetCurrent().GetFrameCount());
+        if (const auto sent = this->Send(MakeEnvelope(changed)); !sent)
+        {
+            LogWarning("[EditorLink] PlayStateChanged を送れない");
+        }
+    }
+
+    void EditorSession::AnswerDumpWorld(Scene::Scene& scene, const Envelope& envelope)
+    {
+        DumpWorldResult result;
+        const auto query = ReadMessage<DumpWorld>(envelope);
+        if (query && query->guid.empty())
+        {
+            result.found = true;
+            result.entity_count = static_cast<int32_t>(scene.GetEntityCount());
+        }
+        else if (query)
+        {
+            const auto guid = Guid::Parse(query->guid);
+            const auto entity = guid ? scene.FindEntity(*guid) : std::nullopt;
+            if (entity)
+            {
+                result.found = true;
+                result.entity_count = static_cast<int32_t>(scene.GetEntityCount());
+                // 保存と通信の対象外のコンポーネント（EntityGuid、Parent、Children）は書かない。
+                for (const Scene::ComponentOps& ops : Scene::ComponentRegistry::Get().GetAll())
+                {
+                    const auto info = TypeRegistry::Get().FindComponent(ops.GetTypeName());
+                    if (info && !info->get().runtime_only && ops.Has(*entity))
+                    {
+                        result.components[std::string(ops.GetTypeName())] = ops.ToJson(*entity);
+                    }
+                }
+            }
+        }
+        Envelope response = MakeEnvelope(result);
+        response.corr = envelope.corr;
+        response.ok = true;
+        if (const auto sent = this->Send(response); !sent)
+        {
+            LogWarning("[EditorLink] DumpWorld の応答を送れない");
+        }
+    }
+
+    Result<void, SendError> EditorSession::SendLogBatch(const LogBatch& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendAssetReloaded(const AssetReloaded& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendStats(const Stats& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoBegin(const GizmoBegin& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoUpdate(const GizmoUpdate& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoEnd(const GizmoEnd& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendGizmoCancel(const GizmoCancel& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
+    Result<void, SendError> EditorSession::SendPickResult(std::optional<int64_t> corr, const PickAtResult& message)
+    {
+        Envelope response = MakeEnvelope(message);
+        response.corr = corr;
+        response.ok = true;
+        return this->Send(response);
+    }
+
+    Result<void, SendError> EditorSession::SendJson(std::string_view json)
+    {
+        return this->connection->Send(json);
     }
 
     void EditorSession::HandleHelloReject(const Envelope& envelope)
@@ -121,9 +513,13 @@ namespace SDEngine::EditorLink
         {
             LogError("[EditorLink] エディタに接続を断られた（HelloReject の本文を読めない）");
         }
-        // 断られたあとは、つなぎ直さない。後片付けをして終わるよう、main に頼む。
+        // 断られたあとは、つなぎ直さない。後片付けをして終わるよう、main に頼む（--no-exit-on-disconnect
+        // のときは頼まない）。
         this->connection->Abort();
-        this->exit_request = HELLO_REJECT_EXIT_CODE;
+        if (this->exit_on_reject)
+        {
+            this->exit_request = HELLO_REJECT_EXIT_CODE;
+        }
     }
 
     std::optional<int32_t> EditorSession::GetExitRequest() const

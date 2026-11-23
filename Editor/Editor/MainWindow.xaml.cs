@@ -1,26 +1,252 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Threading;
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Connection;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Inspector;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Console;
+using SDEngine.Editor.Core.Debugger;
+using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Logging;
+using SDEngine.Editor.Core.Playback;
+using SDEngine.Editor.Core.Project;
+using SDEngine.Editor.Core.SceneView;
+using SDEngine.Editor.Core.Shortcuts;
+using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Settings;
+using SDEngine.Editor.Core.Shell;
+using SDEngine.Editor.Core.Sync;
+using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
+using SDEngine.Editor.Scene;
+using SDEngine.Editor.Platform;
+using SDEngine.Editor.Project;
+using SDEngine.Editor.Registration;
+using SDEngine.Editor.SceneView;
+using SDEngine.Editor.Shell;
+using SDEngine.Editor.Themes;
 
 namespace SDEngine.Editor;
 
 public partial class MainWindow : Window
 {
     private readonly LayoutPersistence _layout;
+    private readonly RuntimeConnectionManager _connection;
+    private readonly RuntimeEventRouter _events;
+    private readonly LogStore _logs;
+    private readonly InspectorViewModel _inspector;
+    private readonly HierarchyViewModel _hierarchy;
+    private readonly CreateMenuViewModel _createMenu;
+    private readonly SyncSession _sync;
+    private readonly EditCommandBuilder _edits;
+    private readonly IDisposable? _assetSource;
+    private readonly AssetWatcher? _assetWatcher;
+    private readonly DocumentReloader? _documentReloader;
+    private readonly SceneFileCommands _sceneFiles;
+    private readonly WindowTitleViewModel _title;
 
-    public MainWindow(EditorSettingsPaths paths)
+    /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
+    public UndoStack UndoStack { get; } = new();
+
+    /// <summary>未保存のアセット（Volume Profile など）の一覧（13_Volume §3.2）。File メニューの Save が、未保存のものをすべて書く。</summary>
+    public DirtyAssetTracker DirtyAssets { get; } = new();
+
+    /// <summary>開いているシーンの編集用のデータ（D-EDT-03）。シーンの読み込みと編集の要件が、これを使う。</summary>
+    public SceneDocument Scene { get; } = new();
+
+    /// <summary>選択。Hierarchy、Scene View、Inspector で共有する（FR-EDT-10）。</summary>
+    public SelectionService Selection { get; } = new();
+
+    /// <param name="panels">登録したパネル（FR-EDT-11）。</param>
+    /// <param name="connection">ランタイムの起動と接続の管理（FR-EDT-13）。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
+    /// <param name="logs">ログの置き場（FR-EDT-12）。ランタイムのログと、エディタ自身の警告が入る。</param>
+    /// <param name="testScene">UI テスト用の起動の引数（<c>--test-scene</c>、<c>--select</c>。D-EDT-19）。指定が無ければ何も読まない。</param>
+    /// <exception cref="InvalidOperationException">テスト用のシーンに、<c>--select</c> の名前のエンティティが無いとき。</exception>
+    /// <exception cref="IOException">テスト用のシーンのファイルが読めないとき。</exception>
+    /// <exception cref="SceneYamlException">テスト用のシーンのファイルが、シーンのファイルの形でないとき。</exception>
+    public MainWindow(
+        EditorSettingsPaths paths, RuntimeConnectionManager connection, PanelCatalog panels, LogStore logs, TestSceneOptions? testScene = null)
     {
-        InitializeComponent();
+        _connection = connection;
+        _logs = logs;
+        var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
+        // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。
+        _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema);
+        // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
+        var playback = new PlaybackViewModel(connection.Channel);
+        var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter());
+        var shellCommands = new WindowShellCommands(this, panels, () => DockManager, undoCommands);
+        var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels, _createMenu.Items);
+        DataContext = viewModel;
 
-        _layout = new LayoutPersistence(paths, WriteWarning);
+        // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
+        new ConnectionStatusViewModel(connection).ConnectTo(viewModel.StatusBar);
+
+        // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ピッキング、ギズモの受け手は、それぞれの要件が足す。
+        _events = new RuntimeEventRouter(connection.Channel);
+        new StatsHandler(viewModel.StatusBar).Attach(_events);
+        playback.Attach(_events);
+        // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
+        var sceneView = new SceneViewViewModel(Selection, connection.Channel);
+        sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
+        new ShortcutDispatcher(undoCommands, WriteWarning).Attach(_events);
+        // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
+        new LogBatchHandler(logs).Attach(_events);
+        logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));
+        if (logs.Latest is { } latest)
+        {
+            viewModel.StatusBar.SetLatestLog(latest.Level.ToString(), FirstLine(latest.Message));
+        }
+
+        // Console（FR-CON-01）: LogStore につなぐ。パネルを閉じても、ログは持ち続ける。
+        var console = new ConsoleViewModel();
+        console.Attach(logs);
+        // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
+        // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。型情報は、メニュー（GameObject の作成の項目）より前に読む。
+        // Volume の Inspector（FR-INS-06）は、Profile の置き場（開いている Profile。保存の操作で書く未保存の一覧につなぐ）が要る。
+        // GUID の表（AssetDatabase。FR-PRJ-05）は先に作って走査し、Profile の置き場と Project で同じものを使う。リポジトリが見つからないときは、表の無いまま（パスのまま引く）。
+        var repositoryRoot = FindRepositoryRoot();
+        var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
+        var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
+        // アセット参照の欄（FR-INS-07）は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（リポジトリが見つからない）は、名前を引かない。
+        var assetCatalog = repositoryRoot is not null && database is not null
+            ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
+            : null;
+        _inspector = new InspectorViewModel(Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog);
+        // ランタイムとの同期（FR-EDT-14）: 編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
+        // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
+        // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。
+        var syncContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
+        _sync = new SyncSession(connection.Channel, Scene, schema, new VolumeProfileSyncSource(profiles), context: syncContext);
+        _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
+        _edits = new EditCommandBuilder(Scene, _sync);
+        connection.AttachSync(_sync);
+        // 再生の停止のあとの全体送りと、再生状態ごとの digest の判定（FR-TIME-02）。
+        playback.AttachSync(_sync);
+        // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
+        // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
+        testScene?.Apply(Scene, Selection, schema, database);
+        // シーンの保存と読み込み（FR-EDT-09）: File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
+        // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
+        var serializer = new SceneSerializer(schema);
+        var dialogs = new WpfSceneDialogs(this, repositoryRoot);
+        var saveService = new SaveService(Scene, serializer, DirtyAssets, dialogs, database);
+        var guard = new UnsavedChangesGuard(Scene, DirtyAssets, dialogs, saveService);
+        _sceneFiles = new SceneFileCommands(Scene, serializer, saveService, guard, dialogs, UndoStack, Selection, database);
+        shellCommands.AttachSceneFiles(_sceneFiles);
+        saveService.Failed += ReportSceneError;
+        _sceneFiles.Failed += ReportSceneError;
+        _sceneFiles.SceneReplaced += (_, _) => _sync.RequestFullResync(SyncReason.SceneOpen);
+        _title = new WindowTitleViewModel(Scene, DirtyAssets);
+        // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
+        _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
+        // Edit メニューの Duplicate、Delete、Rename（FR-HIE-04）は、Hierarchy のコマンドにつなぐ。
+        shellCommands.AttachHierarchy(_hierarchy.Commands!);
+        // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
+        // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
+        // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
+        var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
+        // ファイル監視とホットリロード（FR-PRJ-03）: Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
+        // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
+        new AssetReloadedHandler().Attach(_events);
+        if (repositoryRoot is not null && database is not null && Directory.Exists(Path.Combine(repositoryRoot, database.AssetsFolder)))
+        {
+            var source = new FileSystemChangeSource(Path.Combine(repositoryRoot, database.AssetsFolder), syncContext);
+            _assetSource = source;
+            _assetWatcher = new AssetWatcher(database, source);
+            profiles.FileWritten += _assetWatcher.Ledger.Record;
+            saveService.FileWritten += _assetWatcher.Ledger.Record;
+            _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
+            _documentReloader = new DocumentReloader(
+                profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
+        }
+        // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
+        var debugger = new RenderingDebuggerViewModel(connection.Channel);
+        debugger.Attach(_events);
+        panels.ViewModelProvider = type =>
+            type == typeof(ConsoleViewModel) ? console
+            : type == typeof(RenderingDebuggerViewModel) ? debugger
+            : type == typeof(SceneViewViewModel) ? sceneView
+            : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
+            : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy, _createMenu)
+            : type == typeof(ProjectViewModel) ? project
+            : null;
+
+        InitializeComponent();
+        ThemeResources.ApplyTo(DockManager);
+
+        _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
+        if (TestDockHook.IsRequested() && Content is System.Windows.Controls.DockPanel root)
+        {
+            var hook = TestDockHook.Create(DockManager);
+            System.Windows.Controls.DockPanel.SetDock(hook, System.Windows.Controls.Dock.Top);
+            root.Children.Insert(0, hook);
+        }
+
+        // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ。FR-EDT-09。ほかのショートカットは FR-EDT-07）。
+        SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
+        BindFileMenuGestures(viewModel.Menu);
+    }
+
+    // File メニューの項目の InputGestureText（Ctrl+S など）を、実際のキーにする。
+    private void BindFileMenuGestures(MainMenuViewModel menu)
+    {
+        var file = menu.Items.First(item => item.Header == "File");
+        foreach (var item in file.Children.Where(item => item.Command is not null && item.InputGestureText.Length > 0))
+        {
+            InputBindings.Add(new KeyBinding(item.Command, (KeyGesture)new KeyGestureConverter().ConvertFromInvariantString(item.InputGestureText)!));
+        }
+    }
+
+    // 保存と読み込みの失敗は、Console（LogStore）と画面の両方に出す。
+    private void ReportSceneError(string message)
+    {
+        _logs.AddEditorEntry(LogLevel.Error, message);
+        MessageBox.Show(this, message, "Scene", MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+
+    private static AssetDatabase CreateDatabase(string repositoryRoot, LogStore logs)
+    {
+        var database = new AssetDatabase(repositoryRoot, logs);
+        database.Refresh();
+        return database;
+    }
+
+    private static ProjectViewModel CreateProject(string repositoryRoot, AssetDatabase database, LogStore logs)
+    {
+        return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs);
+    }
+
+    /// <summary>実行ファイルから上へ向かって、SDEngine.slnx のあるフォルダ（リポジトリの直下）を探す。無ければ null。</summary>
+    private static string? FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "SDEngine.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+        return null;
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        // 終了時の保存確認（FR-EDT-09）。未保存のシーンとアセットがあれば、Save、Don't Save、Cancel を聞く。
+        if (!e.Cancel && !_sceneFiles.ConfirmExit())
+        {
+            e.Cancel = true;
+        }
         if (!e.Cancel)
         {
             // 終了時の配置を、次の起動時に復元する（FR-EDT-04）
@@ -28,9 +254,31 @@ public partial class MainWindow : Window
         }
     }
 
-    // Console に出すのは「ログとシェーダエラーの Console 表示」（FR-EDT-12）から。それまではデバッガの出力に書く。
-    private static void WriteWarning(string message)
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        _inspector.Dispose();
+        _hierarchy.Dispose();
+        _documentReloader?.Dispose();
+        _assetWatcher?.Dispose();
+        _assetSource?.Dispose();
+        _events.Dispose();
+        _edits.Dispose();
+        _sync.Dispose();
+        _connection.Dispose();
+    }
+
+    // レイアウトの警告（FR-EDT-04）は、LogStore に入れる（Console が出す。FR-CON-01）。デバッガの出力にも書く。
+    private void WriteWarning(string message)
     {
         Trace.TraceWarning(message);
+        _logs.AddEditorEntry(LogLevel.Warning, message);
+    }
+
+    // ステータスバーは 1 行なので、複数行のメッセージ（シェーダのエラーなど）は最初の行だけ出す。
+    private static string FirstLine(string message)
+    {
+        var end = message.IndexOfAny(['\r', '\n']);
+        return end < 0 ? message : message[..end];
     }
 }

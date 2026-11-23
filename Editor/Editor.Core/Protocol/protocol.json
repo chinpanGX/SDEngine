@@ -1,6 +1,53 @@
 {
-  "protocolHash": "2b54417f9022fa00",
+  "protocolHash": "ab2d5178d24afda5",
   "enums": [
+    {
+      "name": "GizmoPivot",
+      "values": [
+        {
+          "name": "Pivot",
+          "value": 0
+        },
+        {
+          "name": "Center",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoSpace",
+      "values": [
+        {
+          "name": "Global",
+          "value": 0
+        },
+        {
+          "name": "Local",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "GizmoTool",
+      "values": [
+        {
+          "name": "Hand",
+          "value": 0
+        },
+        {
+          "name": "Move",
+          "value": 1
+        },
+        {
+          "name": "Rotate",
+          "value": 2
+        },
+        {
+          "name": "Scale",
+          "value": 3
+        }
+      ]
+    },
     {
       "name": "HelloRejectCode",
       "values": [
@@ -17,13 +64,772 @@
           "value": 2
         }
       ]
+    },
+    {
+      "name": "PickMode",
+      "values": [
+        {
+          "name": "Entity",
+          "value": 0
+        },
+        {
+          "name": "Depth",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "RejectCode",
+      "values": [
+        {
+          "name": "UnknownEntity",
+          "value": 0
+        },
+        {
+          "name": "UnknownComponent",
+          "value": 1
+        },
+        {
+          "name": "UnknownField",
+          "value": 2
+        },
+        {
+          "name": "BadValue",
+          "value": 3
+        },
+        {
+          "name": "DuplicateGuid",
+          "value": 4
+        },
+        {
+          "name": "HierarchyCycle",
+          "value": 5
+        },
+        {
+          "name": "UnknownType",
+          "value": 6
+        },
+        {
+          "name": "EpochStale",
+          "value": 7
+        },
+        {
+          "name": "Internal",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "name": "ResyncReason",
+      "values": [
+        {
+          "name": "SeqGap",
+          "value": 0
+        },
+        {
+          "name": "Rejected",
+          "value": 1
+        },
+        {
+          "name": "EpochStale",
+          "value": 2
+        },
+        {
+          "name": "InternalError",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "SyncFailCode",
+      "values": [
+        {
+          "name": "CountMismatch",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "BadEntity",
+          "value": 2
+        },
+        {
+          "name": "BadDoc",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "SyncReason",
+      "values": [
+        {
+          "name": "Connect",
+          "value": 0
+        },
+        {
+          "name": "DigestMismatch",
+          "value": 1
+        },
+        {
+          "name": "Rejected",
+          "value": 2
+        },
+        {
+          "name": "SeqGap",
+          "value": 3
+        },
+        {
+          "name": "AckStall",
+          "value": 4
+        },
+        {
+          "name": "PlayStop",
+          "value": 5
+        },
+        {
+          "name": "SceneOpen",
+          "value": 6
+        },
+        {
+          "name": "SchemaReload",
+          "value": 7
+        },
+        {
+          "name": "Manual",
+          "value": 8
+        },
+        {
+          "name": "DocumentReload",
+          "value": 9
+        }
+      ]
     }
   ],
   "messages": [
     {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "applied"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "code": "Internal",
+              "seq": 0
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "RejectedCommand"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "rejected"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "frameIndex"
+        }
+      ],
+      "kind": "evt",
+      "type": "Ack"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "component"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "data"
+        }
+      ],
+      "kind": "cmd",
+      "type": "AddComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        }
+      ],
+      "kind": "evt",
+      "type": "AssetReloaded"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "body": {},
+              "type": ""
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "BatchItem"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "commands"
+        }
+      ],
+      "kind": "cmd",
+      "type": "Batch"
+    },
+    {
       "fields": [],
       "kind": "evt",
       "type": "Bye"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "editorOverlay"
+        }
+      ],
+      "kind": "qry",
+      "type": "CaptureFrame"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "written"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        }
+      ],
+      "kind": "rsp",
+      "type": "CaptureFrameResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "parent"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "index"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "components"
+        }
+      ],
+      "kind": "cmd",
+      "type": "CreateEntity"
+    },
+    {
+      "fields": [],
+      "kind": "qry",
+      "type": "DebugGetPanels"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "definitions"
+        }
+      ],
+      "kind": "rsp",
+      "type": "DebugGetPanelsResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "panel"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "widget"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugInvoke"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "evt",
+      "type": "DebugPanelsChanged"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "panel"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "widget"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": null,
+          "ftype": "json",
+          "meta": {},
+          "name": "value"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugSetWidget"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": "",
+            "ftype": "string",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "panels"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "hz"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugSubscribe"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "values"
+        }
+      ],
+      "kind": "evt",
+      "type": "DebugValues"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DestroyEntity"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "seq"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "digest"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DigestCheck"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "seq"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "match"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "digest"
+        }
+      ],
+      "kind": "evt",
+      "type": "DigestResult"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "x"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "y"
+        }
+      ],
+      "kind": "evt",
+      "type": "DropOnView"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        }
+      ],
+      "kind": "qry",
+      "type": "DumpWorld"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "found"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "components"
+        }
+      ],
+      "kind": "rsp",
+      "type": "DumpWorldResult"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        },
+        {
+          "default": "Move",
+          "enum": "GizmoTool",
+          "ftype": "enum",
+          "meta": {},
+          "name": "tool"
+        },
+        {
+          "default": "Global",
+          "enum": "GizmoSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "space"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "guid": "",
+              "localPosition": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "localRotation": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              "localScale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoEntityState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entities"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoBegin"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoCancel"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "guid": "",
+              "localPosition": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "localRotation": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              "localScale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoEntityState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entities"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoEnd"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "session"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "guid": "",
+              "localPosition": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "localRotation": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ],
+              "localScale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "GizmoEntityState"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entities"
+        }
+      ],
+      "kind": "evt",
+      "type": "GizmoUpdate"
     },
     {
       "fields": [
@@ -145,11 +951,887 @@
           "default": "",
           "ftype": "string",
           "meta": {},
+          "name": "stage"
+        },
+        {
+          "default": -1,
+          "ftype": "int",
+          "meta": {},
+          "name": "percent"
+        }
+      ],
+      "kind": "evt",
+      "type": "InitProgress"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": {
+              "asset": "",
+              "category": "",
+              "file": "",
+              "level": "",
+              "line": 0,
+              "message": "",
+              "time": 0
+            },
+            "ftype": "struct",
+            "meta": {},
+            "name": "",
+            "struct": "LogEntryMessage"
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "entries"
+        }
+      ],
+      "kind": "evt",
+      "type": "LogBatch"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "SeqGap",
+          "enum": "ResyncReason",
+          "ftype": "enum",
+          "meta": {},
+          "name": "reason"
+        }
+      ],
+      "kind": "evt",
+      "type": "NeedResync"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "x"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "y"
+        },
+        {
+          "default": "Entity",
+          "enum": "PickMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        }
+      ],
+      "kind": "qry",
+      "type": "PickAt"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "hit"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "position"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "normal"
+        }
+      ],
+      "kind": "rsp",
+      "type": "PickAtResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "stopped",
+          "ftype": "string",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "frameIndex"
+        }
+      ],
+      "kind": "evt",
+      "type": "PlayStateChanged"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "qry",
+      "type": "QueryView"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "attached"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        }
+      ],
+      "kind": "rsp",
+      "type": "QueryViewResult"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "component"
+        }
+      ],
+      "kind": "cmd",
+      "type": "RemoveComponent"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "passes"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "resources"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "accesses"
+        }
+      ],
+      "kind": "evt",
+      "type": "RenderGraphSnapshot"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "parent"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "index"
+        }
+      ],
+      "kind": "cmd",
+      "type": "Reparent"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "adapter"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "dxrTier"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "debugLayer"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "agilitySdk"
+        }
+      ],
+      "kind": "evt",
+      "type": "RuntimeReady"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "component"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "fields"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetFields"
+    },
+    {
+      "fields": [
+        {
+          "default": "stopped",
+          "ftype": "string",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "stepFrame"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetPlayState"
+    },
+    {
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "live"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetRenderGraphLive"
+    },
+    {
+      "fields": [
+        {
+          "default": [],
+          "element": {
+            "default": "",
+            "ftype": "string",
+            "meta": {},
+            "name": ""
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "ids"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "primary"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetSelection"
+    },
+    {
+      "fields": [
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "timeScale"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetTimeScale"
+    },
+    {
+      "fields": [
+        {
+          "default": "Move",
+          "enum": "GizmoTool",
+          "ftype": "enum",
+          "meta": {},
+          "name": "tool"
+        },
+        {
+          "default": "Pivot",
+          "enum": "GizmoPivot",
+          "ftype": "enum",
+          "meta": {},
+          "name": "pivot"
+        },
+        {
+          "default": "Global",
+          "enum": "GizmoSpace",
+          "ftype": "enum",
+          "meta": {},
+          "name": "space"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SetTool"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "chord"
+        }
+      ],
+      "kind": "evt",
+      "type": "Shortcut"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
           "name": "reason"
         }
       ],
       "kind": "cmd",
       "type": "Shutdown"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "revision"
+        }
+      ],
+      "kind": "evt",
+      "type": "StaleRevision"
+    },
+    {
+      "fields": [
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "fps"
+        },
+        {
+          "default": 0.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "cpuMs"
+        },
+        {
+          "default": -1.0,
+          "ftype": "float",
+          "meta": {},
+          "name": "gpuMs"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "debugLayerEnabled"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "debugLayerErrorCount"
+        }
+      ],
+      "kind": "evt",
+      "type": "Stats"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        }
+      ],
+      "kind": "evt",
+      "type": "SyncApplied"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "Connect",
+          "enum": "SyncReason",
+          "ftype": "enum",
+          "meta": {},
+          "name": "reason"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncBegin"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "index"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "yaml"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncChunk"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "yaml"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncDoc"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "entityCount"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "digest"
+        }
+      ],
+      "kind": "cmd",
+      "type": "SyncEnd"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "epoch"
+        },
+        {
+          "default": "BadEntity",
+          "enum": "SyncFailCode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "code"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "detail"
+        }
+      ],
+      "kind": "evt",
+      "type": "SyncFailed"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "parentHwnd"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        },
+        {
+          "default": 96,
+          "ftype": "int",
+          "meta": {},
+          "name": "dpi"
+        }
+      ],
+      "kind": "cmd",
+      "type": "ViewAttach"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        }
+      ],
+      "kind": "cmd",
+      "type": "ViewDetach"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "focused"
+        }
+      ],
+      "kind": "evt",
+      "type": "ViewFocus"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "reason"
+        }
+      ],
+      "kind": "evt",
+      "type": "ViewLost"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        }
+      ],
+      "kind": "evt",
+      "type": "ViewReady"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        },
+        {
+          "default": 96,
+          "ftype": "int",
+          "meta": {},
+          "name": "dpi"
+        }
+      ],
+      "kind": "cmd",
+      "type": "ViewResize"
+    }
+  ],
+  "structs": [
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "type"
+        },
+        {
+          "default": {},
+          "ftype": "json",
+          "meta": {},
+          "name": "body"
+        }
+      ],
+      "name": "BatchItem"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "guid"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localPosition"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "ftype": "quat",
+          "meta": {},
+          "name": "localRotation"
+        },
+        {
+          "default": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "localScale"
+        }
+      ],
+      "name": "GizmoEntityState"
+    },
+    {
+      "fields": [
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "level"
+        },
+        {
+          "default": 0,
+          "ftype": "int64",
+          "meta": {},
+          "name": "time"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "category"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "message"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "file"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "line"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "asset"
+        }
+      ],
+      "name": "LogEntryMessage"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "seq"
+        },
+        {
+          "default": "Internal",
+          "enum": "RejectCode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "code"
+        }
+      ],
+      "name": "RejectedCommand"
     }
   ]
 }

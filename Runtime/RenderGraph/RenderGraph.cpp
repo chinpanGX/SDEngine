@@ -109,6 +109,134 @@ namespace SDEngine::RenderGraph
         return this->compiled;
     }
 
+    RenderGraphSnapshot RenderGraph::CaptureSnapshot() const
+    {
+        Check(this->is_compiled, "Compile の前に CaptureSnapshot を呼んだ");
+        RenderGraphSnapshot snapshot;
+        snapshot.passes.reserve(this->pass_count);
+        snapshot.resources.reserve(this->resource_count);
+
+        // パス。order は、実行するパスの中での位置（pass_order は登録の順で、カリングされたパスを除いたもの）。
+        int32_t next_order = 0;
+        for (uint32_t pass_index = 0; pass_index < this->pass_count; ++pass_index)
+        {
+            const bool culled = this->compiled.IsCulled(pass_index);
+            snapshot.passes.push_back({.name = this->passes[pass_index].name,
+                                       .order = culled ? -1 : next_order,
+                                       .queue = QueueType::Graphics,
+                                       .culled = culled});
+            if (!culled)
+            {
+                ++next_order;
+            }
+        }
+
+        // リソース。生存区間は ComputeLifetimes の結果（実行の一覧の位置）を、パスの名前に直す。
+        for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
+        {
+            ResourceInfo info{.name = this->resources[resource_index].name};
+            const TransientLifetime& lifetime = this->compiled.scratch_resource_lifetimes[resource_index];
+            if (lifetime.IsUsed())
+            {
+                info.first_pass = this->passes[this->compiled.pass_order[lifetime.first]].name;
+                info.last_pass = this->passes[this->compiled.pass_order[lifetime.last]].name;
+            }
+            snapshot.resources.push_back(std::move(info));
+        }
+
+        // アクセス。同じパスの同じリソースは 1 件にまとめる。読みだけ R、書きだけ W、両方と UnorderedAccess の書きは
+        // RW。
+        struct PassAccess
+        {
+            uint32_t resource = 0;
+            AccessKind kind = AccessKind::Read;
+        };
+        std::vector<PassAccess> in_pass;
+        for (uint32_t pass_index = 0; pass_index < this->pass_count; ++pass_index)
+        {
+            const RenderPass& pass = this->passes[pass_index];
+            in_pass.clear();
+            const auto add = [&in_pass](TextureHandle handle, AccessKind kind) {
+                for (PassAccess& existing : in_pass)
+                {
+                    if (existing.resource == handle.index)
+                    {
+                        existing.kind = existing.kind == kind ? kind : AccessKind::ReadWrite;
+                        return;
+                    }
+                }
+                in_pass.push_back({.resource = handle.index, .kind = kind});
+            };
+            for (const ResourceUse& use : pass.reads)
+            {
+                add(use.handle, AccessKind::Read);
+            }
+            for (const ResourceUse& use : pass.writes)
+            {
+                add(use.handle, use.access == Access::UnorderedAccess ? AccessKind::ReadWrite : AccessKind::Write);
+            }
+            for (const PassAccess& access : in_pass)
+            {
+                snapshot.accesses.push_back(
+                    {.pass = pass.name, .resource = this->resources[access.resource].name, .kind = access.kind});
+            }
+        }
+        return snapshot;
+    }
+
+    uint64_t RenderGraph::GetStructureHash() const noexcept
+    {
+        // FNV-1a。確保しない。区切りの値を混ぜ、名前の切れ目が違う並びを同じ値にしにくくする。
+        constexpr uint64_t OFFSET = 14695981039346656037ull;
+        constexpr uint64_t PRIME = 1099511628211ull;
+        uint64_t hash = OFFSET;
+        const auto mix = [&hash](uint64_t value) {
+            for (uint32_t shift = 0; shift < 64; shift += 8)
+            {
+                hash = (hash ^ ((value >> shift) & 0xFFu)) * PRIME;
+            }
+        };
+        const auto mix_text = [&hash, &mix](const std::string& text) {
+            for (const char character : text)
+            {
+                hash = (hash ^ static_cast<uint8_t>(character)) * PRIME;
+            }
+            mix(text.size());
+        };
+        mix(this->pass_count);
+        mix(this->resource_count);
+        for (uint32_t resource_index = 0; resource_index < this->resource_count; ++resource_index)
+        {
+            const ResourceRecord& record = this->resources[resource_index];
+            mix_text(record.name);
+            mix(record.is_imported ? 1 : 0);
+        }
+        for (uint32_t pass_index = 0; pass_index < this->pass_count; ++pass_index)
+        {
+            const RenderPass& pass = this->passes[pass_index];
+            mix_text(pass.name);
+            mix((pass.allow_culling ? 1u : 0u) | (pass.is_root ? 2u : 0u));
+            mix(pass.creates.size());
+            for (const TextureHandle handle : pass.creates)
+            {
+                mix(handle.index);
+            }
+            mix(pass.reads.size());
+            for (const ResourceUse& use : pass.reads)
+            {
+                mix(use.handle.index);
+                mix(static_cast<uint64_t>(use.access));
+            }
+            mix(pass.writes.size());
+            for (const ResourceUse& use : pass.writes)
+            {
+                mix(use.handle.index);
+                mix(static_cast<uint64_t>(use.access));
+            }
+        }
+        return hash;
+    }
+
     Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
                                       RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer)
     {

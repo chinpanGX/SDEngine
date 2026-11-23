@@ -1,0 +1,328 @@
+#include "Runtime/ModelLibrary.h"
+
+#include <cstring>
+#include <format>
+#include <fstream>
+#include <sstream>
+
+#include "Asset/BuiltinAssets.h"
+#include "Asset/FbxImporter.h"
+#include "Asset/GltfImporter.h"
+#include "Asset/MetaFile.h"
+#include "Core/Log.h"
+
+namespace SDEngine
+{
+    namespace
+    {
+        constexpr std::string_view LOG_CATEGORY = "Render";
+
+        std::filesystem::path FromUtf8(const std::string& text)
+        {
+            return std::filesystem::path(std::u8string(text.begin(), text.end()));
+        }
+
+        std::string ToLowerExtension(const std::string& path)
+        {
+            std::string extension = FromUtf8(path).extension().string();
+            for (char& character : extension)
+            {
+                character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+            }
+            return extension;
+        }
+
+        std::optional<std::string> ReadText(const std::filesystem::path& path)
+        {
+            std::ifstream stream(path, std::ios::binary);
+            if (!stream)
+            {
+                return std::nullopt;
+            }
+            std::ostringstream buffer;
+            buffer << stream.rdbuf();
+            return buffer.str();
+        }
+    }
+
+    size_t ModelLibrary::KeyHash::operator()(const Key& key) const noexcept
+    {
+        const size_t guid_hash = GuidHash{}(key.guid);
+        const size_t file_hash = std::hash<int64_t>{}(key.file_id);
+        return guid_hash ^ (file_hash + 0x9E3779B97F4A7C15ull + (guid_hash << 6) + (guid_hash >> 2));
+    }
+
+    ModelLibrary::ModelLibrary(const Asset::AssetRegistry& registry_, std::filesystem::path project_root_)
+        : registry(registry_), project_root(std::move(project_root_))
+    {
+    }
+
+    uint32_t ModelLibrary::GetModelCount() const noexcept
+    {
+        return static_cast<uint32_t>(this->models.size());
+    }
+
+    const Asset::ModelData& ModelLibrary::GetModel(uint32_t model) const
+    {
+        return this->models.at(model).data;
+    }
+
+    std::span<const RenderPipeline::GpuModel> ModelLibrary::GetGpuModels() const noexcept
+    {
+        return this->gpu_models;
+    }
+
+    bool ModelLibrary::IsUploaded(uint32_t model) const
+    {
+        return this->models.at(model).uploaded;
+    }
+
+    std::optional<uint32_t> ModelLibrary::LoadModel(const std::string& path)
+    {
+        if (const auto known = this->model_by_path.find(path); known != this->model_by_path.end())
+        {
+            return known->second;
+        }
+        // 読めなかったことも覚える（警告は最初の 1 回だけ）。
+        this->model_by_path.emplace(path, std::nullopt);
+
+        const std::filesystem::path full_path = this->project_root / FromUtf8(path);
+        const std::string full_utf8 = [&] {
+            const std::u8string utf8 = full_path.generic_u8string();
+            return std::string(utf8.begin(), utf8.end());
+        }();
+
+        const std::string extension = ToLowerExtension(path);
+        Result<Asset::ModelData> imported = std::unexpected(E_FAIL);
+        if (extension == ".gltf" || extension == ".glb")
+        {
+            imported = Asset::ImportGltf(full_utf8);
+        }
+        else if (extension == ".fbx")
+        {
+            imported = Asset::ImportFbx(full_utf8);
+        }
+        else
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} はメッシュを持つモデルとして読めない形式（描かない）", path));
+            return std::nullopt;
+        }
+        if (!imported)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} を読めない: 0x{:08X}（描かない）", path,
+                                                 static_cast<uint32_t>(imported.error())));
+            return std::nullopt;
+        }
+
+        Model model;
+        model.path = path;
+        model.data = std::move(*imported);
+
+        const std::string meta_path = path + ".meta";
+        const auto meta_text = ReadText(this->project_root / FromUtf8(meta_path));
+        if (!meta_text)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} を読めない（描かない）", meta_path));
+            return std::nullopt;
+        }
+        const auto meta = Asset::ReadMetaFile(*meta_text);
+        if (!meta)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} を読めない: {}（描かない）", meta_path, meta.error().message));
+            return std::nullopt;
+        }
+        for (const Asset::MetaSubAsset& sub_asset : meta->sub_assets)
+        {
+            if (sub_asset.type == "Mesh")
+            {
+                model.mesh_file_ids.push_back(sub_asset.file_id);
+            }
+            else if (sub_asset.type == "Material")
+            {
+                model.material_file_ids.push_back(sub_asset.file_id);
+            }
+        }
+
+        const uint32_t index = static_cast<uint32_t>(this->models.size());
+        this->models.push_back(std::move(model));
+        this->gpu_models.emplace_back();
+        this->model_by_path[path] = index;
+        return index;
+    }
+
+    uint32_t ModelLibrary::LoadBuiltinModel()
+    {
+        if (this->builtin_model)
+        {
+            return *this->builtin_model;
+        }
+        Model model;
+        model.path = "(builtin)";
+        model.data = Asset::BuiltinAssets::CreateModelData();
+        // CreateModelData は、表の順に、種類ごとに並べる。
+        for (const Asset::BuiltinAssetInfo& asset : Asset::BuiltinAssets::GetAssets())
+        {
+            (asset.kind == Asset::BuiltinAssetKind::Mesh ? model.mesh_file_ids : model.material_file_ids)
+                .push_back(asset.file_id);
+        }
+        const uint32_t index = static_cast<uint32_t>(this->models.size());
+        this->models.push_back(std::move(model));
+        this->gpu_models.emplace_back();
+        this->builtin_model = index;
+        return index;
+    }
+
+    ModelLibrary::Resolved ModelLibrary::ResolveUncached(const AssetRef& reference)
+    {
+        const std::string guid_text = reference.guid.ToString();
+        std::optional<uint32_t> model_index;
+        if (Asset::AssetGuid(reference.guid) == Asset::BuiltinAssets::GetGuid())
+        {
+            // 内蔵アセットにはファイルも .meta も無いので、GUID の表を引かない（FR-PLC-03）。
+            model_index = this->LoadBuiltinModel();
+        }
+        else
+        {
+            const auto path = this->registry.FindPath(guid_text);
+            if (!path)
+            {
+                LogWarning(LOG_CATEGORY, std::format("GUID {} のアセットが GUID の表に無い（fileID {}。描かない）",
+                                                     guid_text, reference.file_id));
+                return {};
+            }
+            model_index = this->LoadModel(std::string(*path));
+        }
+        if (!model_index)
+        {
+            return {};
+        }
+        const Model& model = this->models[*model_index];
+        for (size_t index = 0; index < model.mesh_file_ids.size(); ++index)
+        {
+            if (model.mesh_file_ids[index] == reference.file_id)
+            {
+                if (index >= model.data.meshes.size())
+                {
+                    break;
+                }
+                return {.found = true,
+                        .type = SubAssetType::Mesh,
+                        .model = *model_index,
+                        .index = static_cast<uint32_t>(index)};
+            }
+        }
+        for (size_t index = 0; index < model.material_file_ids.size(); ++index)
+        {
+            if (model.material_file_ids[index] == reference.file_id)
+            {
+                if (index >= model.data.materials.size())
+                {
+                    break;
+                }
+                return {.found = true,
+                        .type = SubAssetType::Material,
+                        .model = *model_index,
+                        .index = static_cast<uint32_t>(index)};
+            }
+        }
+        LogWarning(LOG_CATEGORY, std::format("{} に fileID {} のメッシュ、マテリアルが無い（描かない）", model.path,
+                                             reference.file_id));
+        return {};
+    }
+
+    ModelLibrary::Resolved& ModelLibrary::Resolve(const AssetRef& reference)
+    {
+        const Key key{.guid = reference.guid, .file_id = reference.file_id};
+        if (const auto cached = this->resolved.find(key); cached != this->resolved.end())
+        {
+            return cached->second;
+        }
+        const Resolved result = this->ResolveUncached(reference);
+        return this->resolved.emplace(key, result).first->second;
+    }
+
+    std::optional<ResolvedMesh> ModelLibrary::FindMesh(const AssetRef& reference)
+    {
+        if (reference == AssetRef{})
+        {
+            return std::nullopt;
+        }
+        Resolved& result = this->Resolve(reference);
+        if (result.found && result.type != SubAssetType::Mesh && !result.type_warned)
+        {
+            result.type_warned = true;
+            LogWarning(LOG_CATEGORY,
+                       std::format("fileID {} はメッシュでなくマテリアル（描かない）", reference.file_id));
+        }
+        if (!result.found || result.type != SubAssetType::Mesh)
+        {
+            return std::nullopt;
+        }
+        return ResolvedMesh{.model = result.model, .mesh = result.index};
+    }
+
+    std::optional<ResolvedMaterial> ModelLibrary::FindMaterial(const AssetRef& reference)
+    {
+        if (reference == AssetRef{})
+        {
+            return std::nullopt;
+        }
+        Resolved& result = this->Resolve(reference);
+        if (result.found && result.type != SubAssetType::Material && !result.type_warned)
+        {
+            result.type_warned = true;
+            LogWarning(LOG_CATEGORY,
+                       std::format("fileID {} はマテリアルでなくメッシュ（無参照として扱う）", reference.file_id));
+        }
+        if (!result.found || result.type != SubAssetType::Material)
+        {
+            return std::nullopt;
+        }
+        return ResolvedMaterial{.model = result.model, .material = result.index};
+    }
+
+    Result<void> ModelLibrary::UploadPending(RenderPipeline::ModelUploader& uploader)
+    {
+        std::optional<HRESULT> first_failure;
+        for (size_t index = 0; index < this->models.size(); ++index)
+        {
+            Model& model = this->models[index];
+            if (model.uploaded || model.upload_failed)
+            {
+                continue;
+            }
+            auto uploaded = uploader.Upload(model.data);
+            if (!uploaded)
+            {
+                model.upload_failed = true;
+                LogError(LOG_CATEGORY, std::format("{} を GPU に載せられない: 0x{:08X}", model.path,
+                                                   static_cast<uint32_t>(uploaded.error())));
+                if (!first_failure)
+                {
+                    first_failure = uploaded.error();
+                }
+                continue;
+            }
+            this->gpu_models[index] = std::move(*uploaded);
+            model.uploaded = true;
+        }
+        if (first_failure)
+        {
+            return std::unexpected(*first_failure);
+        }
+        return {};
+    }
+
+    void ModelLibrary::ReleaseAll(RenderPipeline::ModelUploader& uploader)
+    {
+        for (size_t index = 0; index < this->models.size(); ++index)
+        {
+            if (this->models[index].uploaded)
+            {
+                uploader.Release(std::move(this->gpu_models[index]));
+                this->gpu_models[index] = {};
+                this->models[index].uploaded = false;
+            }
+        }
+    }
+}

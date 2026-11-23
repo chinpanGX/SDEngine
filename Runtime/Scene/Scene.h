@@ -1,8 +1,11 @@
 #pragma once
 
+#include <concepts>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <unordered_map>
+#include <vector>
 
 #include <entt/entt.hpp>
 
@@ -18,7 +21,7 @@ namespace SDEngine::Scene
     class Scene
     {
       public:
-        Scene() = default;
+        Scene();
         Scene(const Scene&) = delete;
         Scene& operator=(const Scene&) = delete;
         Scene(Scene&&) = delete;
@@ -29,18 +32,57 @@ namespace SDEngine::Scene
         // 削除したあとに同じ GUID で作るのは許す（Undo で同じ ID を復元する。U-04）。
         [[nodiscard]] Result<Entity, SceneError> CreateEntity(const Guid& guid);
 
-        // 無効な Entity や、別の Scene の Entity を渡すのはバグとして止める。
+        // 子孫も消す。無効な Entity や、別の Scene の Entity を渡すのはバグとして止める。
         void DestroyEntity(Entity entity);
+
+        // child を parent の子にして、兄弟の index 番目に入れる（index が兄弟の数以上なら末尾）。すでに子なら並べ替え。
+        // 親子が輪になる（parent が child 自身か子孫）ときは HierarchyCycle で断り、何も変えない。
+        // 無効な Entity や、別の Scene の Entity を渡すのはバグとして止める。
+        [[nodiscard]] Result<void, SceneError> SetParent(Entity child, Entity parent, uint32_t index);
+
+        // child を根にして、根の並びの index 番目に入れる（index が根の数以上なら末尾）。
+        void MoveToRoot(Entity child, uint32_t index);
+
+        // 根のエンティティの並び順（Hierarchy の一番上。Q-ECS-05）。次にシーンを変えるまで使える。
+        [[nodiscard]] std::span<const Guid> GetRootGuids() const noexcept;
 
         [[nodiscard]] std::optional<Entity> FindEntity(const Guid& guid);
 
         [[nodiscard]] uint32_t GetEntityCount() const noexcept;
 
+        // この Scene を区別する番号（プロセスの中で重ならない）。digest のキャッシュが、別の Scene
+        // の値を使わないために読む。
+        [[nodiscard]] uint64_t GetId() const noexcept;
+
+        // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
+        // 位置に入るので、消したあとの順番は追加順と変わることがある。
+        // function の中で T の追加と削除、エンティティの作成と削除はしない。ヒープを確保しない。
+        template <typename T, typename Function>
+            requires Component<T> && std::invocable<Function&, Entity>
+        void ForEach(Function&& function)
+        {
+            // EnTT の begin() は新しい方から回るので、古い方から回すために rbegin() を使う。
+            // storage<T>() 自体の rbegin() は、エンティティではなく T の値を回る。
+            const entt::sparse_set& storage = this->registry.storage<T>();
+            for (auto it = storage.rbegin(); it != storage.rend(); ++it)
+            {
+                function(Entity(*this, *it));
+            }
+        }
+
       private:
         friend class Entity;
+
+        // 親（または根の並び）から外す。Parent と、空になった Children を消す。
+        void Detach(Entity entity);
+
+        // Entity の世代番号に使う通し番号（EntityRevision）。1 から。
+        uint64_t next_revision = 1;
+        uint64_t id = 0;
 
         entt::registry registry;
         // GUID から entity を引く表（U-04）。entity から GUID は EntityGuid で引く。
         std::unordered_map<Guid, entt::entity, GuidHash> entities;
+        std::vector<Guid> root_order;
     };
 }

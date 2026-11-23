@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "path": "Editor/Editor/Fonts/MaterialSymbolsOutlined.ttf",
+      "source": "https://github.com/google/material-design-icons (variablefont/MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].ttf)",
+      "license": "Apache-2.0",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "implementer (FR-EDT-05)"
+    },
+    {
+      "path": "Editor/Editor/Fonts/MaterialSymbols-LICENSE.txt",
+      "source": "https://github.com/google/material-design-icons/blob/master/LICENSE",
+      "license": "Apache-2.0",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "implementer (FR-EDT-05)"
+    },
+    {
+      "path": "Editor/Editor/Fonts/Inter-Variable.ttf",
+      "source": "https://github.com/google/fonts/tree/main/ofl/inter (Inter[opsz,wght].ttf)",
+      "license": "OFL-1.1",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "implementer (FR-EDT-06)"
+    },
+    {
+      "path": "Editor/Editor/Fonts/Inter-OFL.txt",
+      "source": "https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt",
+      "license": "OFL-1.1",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "implementer (FR-EDT-06)"
+    },
+    {
+      "path": "Editor/Editor/Fonts/NotoSansJP-Variable.ttf",
+      "source": "https://github.com/google/fonts/tree/main/ofl/notosansjp (NotoSansJP[wght].ttf)",
+      "license": "OFL-1.1",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "implementer (FR-EDT-06)"
+    },
+    {
+      "path": "Editor/Editor/Fonts/NotoSansJP-OFL.txt",
+      "source": "https://github.com/google/fonts/blob/main/ofl/notosansjp/OFL.txt",
+      "license": "OFL-1.1",
+      "checkedOn": "2026-11-23",
+      "checkedBy": "implementer (FR-EDT-06)"
+    }
+  ]
+}

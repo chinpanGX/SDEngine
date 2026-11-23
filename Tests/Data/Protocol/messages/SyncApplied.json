@@ -1,0 +1,7 @@
+{
+  "kind": "evt",
+  "type": "SyncApplied",
+  "body": {
+    "epoch": 2
+  }
+}

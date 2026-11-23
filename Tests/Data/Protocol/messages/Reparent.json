@@ -1,0 +1,11 @@
+{
+  "kind": "cmd",
+  "type": "Reparent",
+  "epoch": 1,
+  "seq": 5,
+  "body": {
+    "guid": "000000000000000000000000000000b2",
+    "parent": "",
+    "index": 0
+  }
+}

@@ -137,6 +137,10 @@ public sealed class FieldSchema
         EnumName = json["enum"]?.GetValue<string>();
         DefaultValue = json["default"]?.DeepClone();
         Meta = new FieldMetaSchema(json["meta"] as JsonObject);
+        if (json["element"] is JsonObject element)
+        {
+            Element = new FieldSchema(element);
+        }
         if (json["ref"] is JsonObject reference)
         {
             var kind = SchemaJson.RequiredString(reference, "kind") switch
@@ -145,7 +149,7 @@ public sealed class FieldSchema
                 "entity" => ReferenceKind.Entity,
                 var unknown => throw new InvalidDataException($"知らない参照の種類: {unknown}"),
             };
-            var required = reference["requiredComponents"] is JsonArray components
+            var required = (reference["requires"] ?? reference["requiredComponents"]) is JsonArray components
                 ? components.Select(component => component!.GetValue<string>()).ToList()
                 : [];
             Reference = new ReferenceSchema(kind, SchemaJson.OptionalString(reference, "assetType"), required);
@@ -166,6 +170,10 @@ public sealed class FieldSchema
     public string FieldType { get; }
 
     public string? EnumName { get; }
+
+    /// <summary>ftype が list のときの、要素 1 つ分のフィールド（名前は空）。list でなければ（型情報に無ければ）null。</summary>
+    public FieldSchema? Element { get; }
+
     public ReferenceSchema? Reference { get; }
 
     /// <summary>C++ のフィールドの初期値から作った既定値。使う側は DeepClone してから持つ。</summary>
@@ -224,19 +232,30 @@ public sealed record EnumSchema(string Name, IReadOnlyList<EnumValueSchema> Valu
 public sealed class SchemaDocument
 {
     private readonly Dictionary<string, ComponentSchema> _componentsByName;
+    private readonly Dictionary<string, ComponentSchema> _volumeOverridesByName;
     private readonly Dictionary<string, EnumSchema> _enumsByName;
 
-    private SchemaDocument(string schemaHash, IReadOnlyList<ComponentSchema> components, IReadOnlyList<EnumSchema> enums)
+    private SchemaDocument(
+        string schemaHash,
+        IReadOnlyList<ComponentSchema> components,
+        IReadOnlyList<ComponentSchema> volumeOverrides,
+        IReadOnlyList<EnumSchema> enums)
     {
         SchemaHash = schemaHash;
         Components = components;
+        VolumeOverrides = volumeOverrides;
         Enums = enums;
         _componentsByName = components.ToDictionary(component => component.TypeName);
+        _volumeOverridesByName = volumeOverrides.ToDictionary(info => info.TypeName);
         _enumsByName = enums.ToDictionary(info => info.Name);
     }
 
     public string SchemaHash { get; }
     public IReadOnlyList<ComponentSchema> Components { get; }
+
+    /// <summary>Volume のオーバーライドの型情報（D-VOL-14）。Components には含めない（Add Component に混ぜないため）。</summary>
+    public IReadOnlyList<ComponentSchema> VolumeOverrides { get; }
+
     public IReadOnlyList<EnumSchema> Enums { get; }
 
     /// <exception cref="System.Text.Json.JsonException">JSON として読めないとき。</exception>
@@ -249,15 +268,24 @@ public sealed class SchemaDocument
         var components = SchemaJson.RequiredArray(root, "components")
             .Select(component => new ComponentSchema(component?.AsObject() ?? throw new InvalidDataException("components に null がある")))
             .ToList();
+        // volumeOverrides の節が無い schema.json（古いもの、テストの見本）は、オーバーライドが無いものとして読む。
+        var volumeOverrides = (root["volumeOverrides"] as JsonArray ?? [])
+            .Select(info => new ComponentSchema(info?.AsObject() ?? throw new InvalidDataException("volumeOverrides に null がある")))
+            .ToList();
         var enums = SchemaJson.RequiredArray(root, "enums")
             .Select(ParseEnum)
             .ToList();
-        return new SchemaDocument(SchemaJson.RequiredString(root, "schemaHash"), components, enums);
+        return new SchemaDocument(SchemaJson.RequiredString(root, "schemaHash"), components, volumeOverrides, enums);
     }
 
     public ComponentSchema? FindComponent(string typeName)
     {
         return _componentsByName.GetValueOrDefault(typeName);
+    }
+
+    public ComponentSchema? FindVolumeOverride(string typeName)
+    {
+        return _volumeOverridesByName.GetValueOrDefault(typeName);
     }
 
     public EnumSchema? FindEnum(string name)
@@ -317,12 +345,13 @@ internal static class SchemaJson
         {
             return left is null && right is null;
         }
+        // 数は、持っている型（double、float、int、long）によらず、数として比べる。
+        if (Data.SchemaValueCheck.TryGetNumber(left, out var leftNumber))
+        {
+            return Data.SchemaValueCheck.TryGetNumber(right, out var rightNumber) && leftNumber == rightNumber;
+        }
         if (left is JsonValue leftValue && right is JsonValue rightValue)
         {
-            if (leftValue.TryGetValue<double>(out var leftNumber))
-            {
-                return rightValue.TryGetValue<double>(out var rightNumber) && leftNumber == rightNumber;
-            }
             if (leftValue.TryGetValue<string>(out var leftText))
             {
                 return rightValue.TryGetValue<string>(out var rightText) && leftText == rightText;

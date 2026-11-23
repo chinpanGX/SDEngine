@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "Core/Guid.h"
 
@@ -51,6 +52,13 @@ namespace SDEngine
         [[nodiscard]] bool operator==(const Color&) const = default;
     };
 
+    // Layer の集合（ビット i が Layer i）。既定は全 Layer。ファイルと JSON では、符号なしの整数 1 つで書く。
+    struct LayerMask
+    {
+        uint32_t bits = 0xFFFFFFFFu;
+        [[nodiscard]] bool operator==(const LayerMask&) const = default;
+    };
+
     // 別のエンティティへの参照。すべて 0 の GUID は無参照。
     struct EntityRef
     {
@@ -65,5 +73,25 @@ namespace SDEngine
         Guid guid;
         int64_t file_id = 0;
         [[nodiscard]] bool operator==(const AssetRef&) const = default;
+    };
+
+    // Curve のキー 1 つ（Unity の Keyframe。weighted は持たない。D-ENG-62 (8)）。
+    struct CurveKey
+    {
+        float time = 0.0f;
+        float value = 0.0f;
+        float in_slope = 0.0f;
+        float out_slope = 0.0f;
+        [[nodiscard]] bool operator==(const CurveKey&) const = default;
+    };
+
+    // Unity の AnimationCurve と同じ形のカーブ（Volume の Curve パラメータ。D-VOL-02）。
+    // pre_infinity と post_infinity は、Unity の m_PreInfinity と m_PostInfinity と同じ整数（2 が Clamp）。
+    struct Curve
+    {
+        std::vector<CurveKey> keys;
+        int32_t pre_infinity = 2;
+        int32_t post_infinity = 2;
+        [[nodiscard]] bool operator==(const Curve&) const = default;
     };
 }
