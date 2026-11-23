@@ -62,7 +62,7 @@
 namespace SDEngine::App
 {
     // 通常の起動（エディタにつなぐか、単体の窓）の全体。--emit-protocol と --scene はここへ入る前に分ける。
-    int32_t RunRuntime(const CommandLineOptions& options);
+    int32_t RunApp(const CommandLineOptions& options);
 
     // Runtime.exe の通常の起動で作るものの持ち主。メンバーの宣言の順が、作る順で、壊す順の逆になる
     // （device と frames より後に作るものは、先に壊れる）。メンバー関数は、起動の節ごとに分けてある。

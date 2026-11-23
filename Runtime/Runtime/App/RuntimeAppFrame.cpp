@@ -23,10 +23,14 @@ namespace SDEngine::App
                 break;
             }
             ApplyPipelineAssetChange();
+            // 段階の続きの再開と、システムの実行は SystemRunner
+            // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。
             TaskScheduler::GetCurrent().BeginFrame();
             hot_reload->Update();
+            // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
             system_runner->Run(scene_holder.Get(), play_controller.BeginFrame());
             previous_frame = frame_start;
+            // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
             if (camera_service && !gltf_mode)
             {
                 GetRenderExtractContext().scene.camera =
@@ -40,6 +44,7 @@ namespace SDEngine::App
             ++frame;
             if (embedded && !view_surface->IsAttached())
             {
+                // 描き先が無い（最上位の窓は隠れている）あいだは、空回りしない。
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
         }
@@ -49,6 +54,9 @@ namespace SDEngine::App
     bool RuntimeApp::ProcessEditor(Clock::time_point frame_start)
     {
         editor->SetHeartbeatFrameIndex(frame);
+        // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
+        // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
+        // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
         editor->ProcessCommands(sync_receiver, frame,
                                 [this](const EditorLink::Envelope& envelope) { DispatchEditorMessage(envelope); });
         if (fault_injector)
@@ -65,12 +73,15 @@ namespace SDEngine::App
             LogInfo(EditorLink::DescribeExitReason(*reason));
             return true;
         }
+        // 大きさの変更は、フレームの先頭で最新の 1 つだけ使う（Q-VP-03）。描き先を決める前に行う。
         if (view_host)
         {
             view_host->BeginFrame();
         }
+        // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
         editor->PumpLogs(frame_start);
         debug_service->Update(frame_start);
+        // 入力とカメラの操作を進める（ViewCamera は 10 Hz まで）。メッセージを処理したあと、描くより前。
         camera_service->Update(std::chrono::duration<float>(frame_start - previous_frame).count(), frame_start);
         DeclareFrameStructure(frame_graph, ActiveSwapChain().GetCurrentBackBuffer(), picking.has_value());
         render_graph_sender->Update(frame_graph);
@@ -110,6 +121,8 @@ namespace SDEngine::App
 
     void RuntimeApp::ApplyPipelineAssetChange()
     {
+        // Render Pipeline Asset が編集で変わっていたら（DocPatch / DocSet。FR-INS-09）、動きにつながっている
+        // Shadows と Default Volume Profile を入れ直す。
         if (render_pipeline_asset.GetRevision() != applied_pipeline_revision)
         {
             applied_pipeline_revision = render_pipeline_asset.GetRevision();
@@ -130,8 +143,10 @@ namespace SDEngine::App
     {
         RenderHardwareInterface::SwapChain& output = ActiveSwapChain();
         RenderHardwareInterface::Texture& back_buffer = output.GetCurrentBackBuffer();
+        // GPU の差し替えを記録したフレームのコマンドを出し終えてから、エディタに知らせる（AssetReloaded）。
         reloaded_guids.clear();
         capture_in_flight = false;
+        // 依頼があれば、このフレームのコマンドを記録する前に PIX のキャプチャを始める（FR-DBG-08）。
         pix_capture.OnFrameBegin();
         auto recorded = frames->BeginFrame();
         if (recorded)
@@ -147,6 +162,7 @@ namespace SDEngine::App
             recorded = output.Present();
             if (!recorded && view_host && view_surface->IsAttached())
             {
+                // 埋め込みの描き先が使えなくなっても、ランタイムは止めない。エディタが ViewAttach を送り直す。
                 LogError(std::format("子ウィンドウに Present できない: {}", DescribeHresult(recorded.error())));
                 view_host->ReportLost("PresentFailed");
                 recorded = {};
@@ -182,8 +198,11 @@ namespace SDEngine::App
 
     void RuntimeApp::UpdateStats(Clock::time_point frame_start)
     {
+        // 「Render Graph」パネルの Pass timings（FR-DBG-03）。GpuTimer が読めた最新のフレームだけ足す
+        // （同じ読み戻しは数えない）。
         pass_timing_averager.AddFrame(gpu_timer->GetTimingsFrame(), gpu_timer->GetPassTimings(),
                                       gpu_timer->GetFrameMilliseconds());
+        // CPU 時間は、メインループ 1 回の初めから Present を呼び終えるまで（Present の待ちを含む。FR-DBG-02）。
         const std::chrono::duration<float, std::milli> cpu_time = Clock::now() - frame_start;
         const uint64_t timings_frame = gpu_timer->GetTimingsFrame();
         if (timings_frame != 0 && timings_frame > last_gpu_timings_frame)

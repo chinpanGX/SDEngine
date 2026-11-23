@@ -9,6 +9,8 @@
 #include "Core/Log.h"
 #include "Core/TaskScheduler.h"
 #include "Core/TerminateHandler.h"
+#include "Runtime/App/HeadlessRun.h"
+#include "Runtime/App/ProtocolEmitter.h"
 #include "Runtime/App/RuntimeApp.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
@@ -44,7 +46,19 @@ int main(int argc, char** argv)
     int32_t exit_code = SDEngine::ExitCode::FAIL;
     if (const auto options = SDEngine::ParseCommandLine(arguments))
     {
-        exit_code = SDEngine::App::RunRuntime(*options);
+        // 実行の種類を振り分ける: プロトコルの書き出し、ヘッドレス、通常の起動。
+        if (!options->emit_protocol_directory.empty())
+        {
+            exit_code = SDEngine::App::EmitProtocol(options->emit_protocol_directory);
+        }
+        else if (options->scene)
+        {
+            exit_code = SDEngine::App::RunHeadless(*options);
+        }
+        else
+        {
+            exit_code = SDEngine::App::RunApp(*options);
+        }
     }
     else
     {

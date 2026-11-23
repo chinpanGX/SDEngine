@@ -8,8 +8,6 @@
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/EditorConnection.h"
-#include "Runtime/App/HeadlessRun.h"
-#include "Runtime/App/ProtocolEmitter.h"
 #include "Runtime/ExitCodes.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemSchedule.h"
@@ -22,17 +20,8 @@ namespace SDEngine::App
         constexpr uint32_t WINDOW_HEIGHT = 720;
     } // namespace
 
-    int32_t RunRuntime(const CommandLineOptions& options)
+    int32_t RunApp(const CommandLineOptions& options)
     {
-        if (!options.emit_protocol_directory.empty())
-        {
-            return EmitProtocol(options.emit_protocol_directory);
-        }
-        if (options.scene)
-        {
-            return RunHeadless(options);
-        }
-
         RuntimeApp app(options);
         if (const auto code = app.InitProject())
         {
