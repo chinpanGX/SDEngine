@@ -189,3 +189,7 @@ Tests/Data/Sponza/**
 
 # ===== 利用者が用意したフォントの元の zip（約 61 MB。D-ENG-73）=====
 docs/1次情報/Noto_Sans_JP.zip
+
+# ツールの索引（個人の環境）
+.codegraph/
+.serena/
