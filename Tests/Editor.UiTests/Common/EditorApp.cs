@@ -323,24 +323,63 @@ public sealed class EditorApp : IDisposable
     /// <summary>
     /// メインウィンドウを閉じる。<c>GetMainWindow</c> はプロセスの先頭の窓を返すので、フローティングのパネルの窓が先に出ていると、
     /// それを返してしまい、無効な窓への Close が ElementNotEnabledException（COM 0x80040200）で失敗する揺れになる。
-    /// そのため、閉じる直前に自動化 ID が MainWindow の窓を探し直し、その窓が有効になるのを上限つきで待って閉じる。
+    /// そのため、閉じる直前に自動化 ID が MainWindow の窓を、上限つきで探し直し、見つかった窓だけに Close を送る。
+    /// 上限までに見つからなければ、起動時の窓へはフォールバックせず、理由を示して失敗させる（フローティングの窓を閉じて終了を待ちぼうけにしないため）。
     /// </summary>
     private void CloseWindowWhenEnabled()
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        CloseWhenFound(
+            () => _application.GetAllTopLevelWindows(_automation).FirstOrDefault(w => IsMainWindow(() => w.AutomationId)),
+            window => window.Close(),
+            TimeSpan.FromSeconds(10),
+            TimeSpan.FromMilliseconds(100));
+    }
+
+    /// <summary>
+    /// 窓の自動化 ID が MainWindow か。フローティングなどの窓は AutomationId を読むと PropertyNotSupportedException を投げることがあるので、
+    /// 読めない窓は「MainWindow ではない」として扱う。
+    /// </summary>
+    internal static bool IsMainWindow(Func<string?> readAutomationId)
+    {
+        try
+        {
+            return readAutomationId() == "MainWindow";
+        }
+        catch (FlaUI.Core.Exceptions.PropertyNotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="find"/> が窓を返すまで、<paramref name="timeout"/> の間、<paramref name="interval"/> おきに探し、返った窓に <paramref name="close"/> を送る。
+    /// 窓が見つからない間と、<see cref="FlaUI.Core.Exceptions.ElementNotEnabledException"/>（窓がまだ有効でない）の間は、期限まで繰り返す。
+    /// 期限までに見つからなければ <see cref="TimeoutException"/> を投げる。
+    /// </summary>
+    internal static void CloseWhenFound<TWindow>(Func<TWindow?> find, Action<TWindow> close, TimeSpan timeout, TimeSpan interval)
+        where TWindow : class
+    {
+        var deadline = DateTime.UtcNow + timeout;
         while (true)
         {
             try
             {
-                var window = _application.GetAllTopLevelWindows(_automation)
-                    .FirstOrDefault(w => w.AutomationId == "MainWindow") ?? MainWindow;
-                window.Close();
-                return;
+                var window = find();
+                if (window is not null)
+                {
+                    close(window);
+                    return;
+                }
             }
             catch (FlaUI.Core.Exceptions.ElementNotEnabledException) when (DateTime.UtcNow < deadline)
             {
-                Thread.Sleep(100);
+                // まだ有効でない。繰り返す。
             }
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException($"自動化 ID が MainWindow の窓が {timeout.TotalSeconds} 秒以内に見つからない（窓が閉じられない）");
+            }
+            Thread.Sleep(interval);
         }
     }
 
