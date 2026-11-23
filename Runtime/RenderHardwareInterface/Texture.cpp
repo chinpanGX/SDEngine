@@ -177,6 +177,7 @@ namespace SDEngine::RenderHardwareInterface
         texture->is_shadow_map = true;
         texture->format = Format::D32Float;
         texture->state = static_cast<uint32_t>(INITIAL_STATE);
+        texture->layout = texture->state == 0 ? ToEnhancedBarrierFromD3D12State(0).layout : LAYOUT_LEGACY;
 
         const D3D12_DESCRIPTOR_HEAP_DESC heap_desc = {.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV,
                                                       .NumDescriptors = array_size};

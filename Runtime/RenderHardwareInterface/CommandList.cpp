@@ -194,9 +194,15 @@ namespace SDEngine::RenderHardwareInterface
         }
 
         // メモリの持ち主の切り替え。after の中身は未定義（Layout を UNDEFINED から始め、DISCARD を付ける）。
-        void AliasingEnhanced(ID3D12GraphicsCommandList7& list, Texture& after, uint32_t& emitted)
+        void AliasingEnhanced(ID3D12GraphicsCommandList& legacy_list, ID3D12GraphicsCommandList7& list, Texture& after,
+                              uint32_t& emitted)
         {
-            const EnhancedBarrierDesc target = ToEnhancedBarrierFromD3D12State(after.GetState());
+            // 従来の状態（RENDER_TARGET など）のまま Enhanced のバリアを出すと、Debug Layer が相互運用の違反とする。
+            // 先に COMMON へ戻し、バリアのあとで元の状態に合う Layout にする。
+            const uint32_t state = after.GetState();
+            const EnhancedBarrierDesc target = ToEnhancedBarrierFromD3D12State(state);
+            LeaveLegacyState(legacy_list, after, emitted);
+            after.SetState(state);
             Check(target.is_valid, "Enhanced Barriers の表に無いリソースの状態");
             D3D12_TEXTURE_BARRIER barrier = {};
             barrier.SyncBefore = D3D12_BARRIER_SYNC_ALL;
@@ -363,7 +369,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         if (this->barrier_mode == BarrierMode::Enhanced)
         {
-            AliasingEnhanced(*this->list7.Get(), after, this->emitted_barriers);
+            AliasingEnhanced(*this->list.Get(), *this->list7.Get(), after, this->emitted_barriers);
             return;
         }
         D3D12_RESOURCE_BARRIER barrier = {};
@@ -378,7 +384,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         if (this->barrier_mode == BarrierMode::Enhanced)
         {
-            AliasingEnhanced(*this->list7.Get(), after, this->emitted_barriers);
+            AliasingEnhanced(*this->list.Get(), *this->list7.Get(), after, this->emitted_barriers);
             return;
         }
         // pResourceBefore が nullptr は、重なるすべてのリソースを指す（D3D12 の決まり）。
