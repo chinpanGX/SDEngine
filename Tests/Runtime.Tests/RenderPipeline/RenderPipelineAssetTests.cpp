@@ -1,7 +1,12 @@
+#include <filesystem>
+#include <fstream>
+
 #include <doctest/doctest.h>
 
 #include <nlohmann/json.hpp>
 
+#include "Asset/AssetRegistry.h"
+#include "Common/TestFiles.h"
 #include "Core/Guid.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/Volume/Overrides/DummyOverrideA.h"
@@ -79,29 +84,48 @@ TEST_CASE("RenderPipelineAsset ApplyPatch rejects an unknown path or a wrong typ
 
 TEST_CASE("the Default Volume Profile of the asset reaches the VolumeManager")
 {
-    const Guid profile_guid = *Guid::Parse("b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1");
+    constexpr std::string_view PROFILE_GUID = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1";
+    const Guid profile_guid = *Guid::Parse(PROFILE_GUID);
     RenderPipeline::RenderPipelineAsset asset;
     REQUIRE(asset.ApplyPatch("m_DefaultVolumeProfile",
                              nlohmann::json{{"fileID", 11400000}, {"guid", "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}}));
     CHECK(asset.GetDesc().default_volume_profile.guid == profile_guid);
     CHECK(asset.GetDesc().default_volume_profile.file_id == 11400000);
 
-    // 参照から読んだ Profile（ここでは同じ内容を組む）を VolumeManager に渡すと、Volume が無いスタックに Default
-    // の値が入る。
-    RenderPipeline::VolumeProfile profile;
-    auto& component = profile.Add<RenderPipeline::DummyOverrideA>();
-    component.amount.value = 0.7f;
-    component.amount.override_state = true;
+    // Profile と .meta（GUID は PROFILE_GUID）を置いた registry から、参照を引いて読む。
+    const std::filesystem::path root = Tests::MakeTemporaryDirectory();
+    std::filesystem::create_directories(root / "Assets" / "Settings");
+    std::ofstream(root / "Assets" / "Settings" / "Default.volumeprofile", std::ios::binary)
+        << "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!114 &11400000\nMonoBehaviour:\n  serializedVersion: 1\n"
+           "  m_TypeName: \"VolumeProfile\"\n  components:\n  - {fileID: 1}\n--- !u!114 &1\nMonoBehaviour:\n"
+           "  serializedVersion: 1\n  m_TypeName: \"DummyOverrideA\"\n  m_Active: 1\n  m_Amount:\n"
+           "    m_OverrideState: 1\n    m_Value: 0.7\n";
+    std::ofstream(root / "Assets" / "Settings" / "Default.volumeprofile.meta", std::ios::binary)
+        << "fileFormatVersion: 2\nguid: " << PROFILE_GUID << "\n";
+    Asset::AssetRegistry registry;
+    registry.Scan(root);
+
+    auto profile = RenderPipeline::LoadDefaultVolumeProfile(asset, registry, root);
+    REQUIRE(profile.has_value());
+
+    // 読んだ Profile を VolumeManager に渡すと、Volume が無いスタックに Default の値が入る。
     RenderPipeline::VolumeManager manager;
-    manager.SetDefaultProfile(&profile);
+    manager.SetDefaultProfile(&*profile);
     RenderPipeline::VolumeStack stack;
     manager.Update(stack, {}, Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
     CHECK(stack.Get<RenderPipeline::DummyOverrideA>().amount.value == doctest::Approx(0.7f).epsilon(1e-5));
 
-    // 参照を外すと（null）、Default 無しに戻る。
+    // 表に無い GUID は nullopt。
+    REQUIRE(asset.ApplyPatch("m_DefaultVolumeProfile",
+                             nlohmann::json{{"fileID", 11400000}, {"guid", "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"}}));
+    CHECK_FALSE(RenderPipeline::LoadDefaultVolumeProfile(asset, registry, root).has_value());
+
+    // 参照を外すと（null）、nullopt で Default 無しに戻る。
     REQUIRE(asset.ApplyPatch("m_DefaultVolumeProfile", nullptr));
     CHECK(asset.GetDesc().default_volume_profile.guid == Guid{});
+    CHECK_FALSE(RenderPipeline::LoadDefaultVolumeProfile(asset, registry, root).has_value());
     manager.SetDefaultProfile(nullptr);
     manager.Update(stack, {}, Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
     CHECK(stack.Get<RenderPipeline::DummyOverrideA>().amount.value != doctest::Approx(0.7f).epsilon(1e-5));
+    std::filesystem::remove_all(root);
 }

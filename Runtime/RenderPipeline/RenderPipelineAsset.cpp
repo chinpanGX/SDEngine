@@ -3,6 +3,12 @@
 
 #include <algorithm>
 
+#include <nlohmann/json.hpp>
+
+#include "Asset/AssetRegistry.h"
+#include "Core/Log.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
+
 namespace SDEngine::RenderPipeline
 {
     RenderPipelineAsset::RenderPipelineAsset(Asset::RenderPipelineAssetDesc desc) : desc(std::move(desc))
@@ -146,5 +152,28 @@ namespace SDEngine::RenderPipeline
             std::clamp(this->desc.shadow_cascade_count, 1, static_cast<int32_t>(MAX_SHADOW_CASCADES)));
         settings.resolution = static_cast<uint32_t>(std::max(this->desc.shadow_resolution, 1));
         return settings;
+    }
+
+    std::optional<VolumeProfile> LoadDefaultVolumeProfile(const RenderPipelineAsset& asset,
+                                                          const Asset::AssetRegistry& registry,
+                                                          const std::filesystem::path& project_directory)
+    {
+        const auto& reference = asset.GetDesc().default_volume_profile;
+        if (reference.guid == Guid{})
+        {
+            return std::nullopt;
+        }
+        const auto profile_path = registry.FindPath(Asset::AssetGuid(reference.guid));
+        if (!profile_path)
+        {
+            return std::nullopt;
+        }
+        auto profile = LoadVolumeProfile(project_directory / *profile_path, &registry);
+        if (!profile)
+        {
+            LogWarning("Default Volume Profile を読めない（無しで動く）");
+            return std::nullopt;
+        }
+        return std::move(*profile);
     }
 }

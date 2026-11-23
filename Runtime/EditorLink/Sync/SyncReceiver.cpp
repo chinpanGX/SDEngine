@@ -487,6 +487,7 @@ namespace SDEngine::EditorLink
         // 新しいワールドの参照は、SyncDoc で先に増やしてある。古い世代の参照は、ここで手放す。
         this->live_documents = std::move(this->staged_documents);
         this->staged_documents.clear();
+        this->set_kinds.clear();
         this->epoch = this->staged_epoch;
         this->last_seq = 0;
         this->epoch_dead = false;

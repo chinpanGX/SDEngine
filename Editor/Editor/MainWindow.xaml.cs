@@ -139,7 +139,7 @@ public partial class MainWindow : Window
         var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
         var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
         // Render Pipeline Asset（FR-INS-09）: --select-asset のファイル、無ければ Assets/Settings/ の先頭の .renderpipeline を、未保存の一覧に載せて読む。
-        // ファイルが無いときは何も出さない（既定のファイルは、プロジェクトに入れてある）。--select-asset のときだけ Inspector に出す。
+        // 無ければ既定のファイルを作る。複数あれば Console に警告を出す。--select-asset のときだけ Inspector に出す。
         _pipelineDocument = LoadPipelineDocument(testScene, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), message => logs.AddEditorEntry(LogLevel.Warning, message));
         if (_pipelineDocument is not null)
         {
@@ -391,6 +391,7 @@ public partial class MainWindow : Window
         _hierarchy.Dispose();
         _selectionSync.Dispose();
         _selectionPruner.Dispose();
+        _pipelineSender?.Dispose();
         _documentReloader?.Dispose();
         _assetWatcher?.Dispose();
         _assetSource?.Dispose();

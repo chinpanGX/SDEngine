@@ -978,25 +978,10 @@ namespace
         // 無参照、表に無い、読めないときは、Default Profile 無しにする。
         const auto reload_default_volume_profile = [&]() {
             default_volume_profile.reset();
-            const auto& reference = render_pipeline_asset.GetDesc().default_volume_profile;
-            if (!project_directory || reference.guid == SDEngine::Guid{})
+            if (project_directory)
             {
-                return;
-            }
-            const auto profile_path = asset_registry.FindPath(SDEngine::Asset::AssetGuid(reference.guid));
-            if (!profile_path)
-            {
-                return;
-            }
-            auto profile =
-                SDEngine::RenderPipeline::LoadVolumeProfile(*project_directory / *profile_path, &asset_registry);
-            if (profile)
-            {
-                default_volume_profile.emplace(std::move(*profile));
-            }
-            else
-            {
-                SDEngine::LogWarning("Default Volume Profile を読めない（無しで動く）");
+                default_volume_profile = SDEngine::RenderPipeline::LoadDefaultVolumeProfile(
+                    render_pipeline_asset, asset_registry, *project_directory);
             }
         };
         reload_default_volume_profile();

@@ -1,12 +1,20 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
+#include <optional>
 #include <string_view>
 
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include "Asset/RenderPipelineAssetDesc.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
+
+namespace SDEngine::Asset
+{
+    class AssetRegistry;
+}
 
 namespace SDEngine::RenderPipeline
 {
@@ -37,4 +45,11 @@ namespace SDEngine::RenderPipeline
         Asset::RenderPipelineAssetDesc desc;
         uint64_t revision = 0;
     };
+
+    // asset の Default Volume Profile の参照（GUID）から、Profile を読んで返す（起動時と、DocPatch / DocSet で変わった
+    // とき）。無参照、registry に無い GUID、読めないときは nullopt（Default Profile
+    // 無しで動く）。読めないときは警告を出す。
+    [[nodiscard]] std::optional<VolumeProfile> LoadDefaultVolumeProfile(const RenderPipelineAsset& asset,
+                                                                        const Asset::AssetRegistry& registry,
+                                                                        const std::filesystem::path& project_directory);
 }
