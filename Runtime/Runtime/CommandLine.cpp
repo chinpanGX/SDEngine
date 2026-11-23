@@ -67,7 +67,7 @@ namespace SDEngine
                      argument == "--editor" || argument == "--session" || argument == "--editor-pid" ||
                      argument == "--connect-retry" || argument == "--init-delay-ms" || argument == "--data-dir" ||
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
-                     argument == "--pass-timings" || argument == "--resolution")
+                     argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -86,6 +86,10 @@ namespace SDEngine
                 else if (argument == "--scene")
                 {
                     options.scene = std::string(*value);
+                }
+                else if (argument == "--scene-file")
+                {
+                    options.scene_file = std::filesystem::path(*value);
                 }
                 else if (argument == "--shader-dir")
                 {
@@ -190,6 +194,10 @@ namespace SDEngine
         if ((options.pass_timings_path || options.resolution) && !options.scene)
         {
             return std::unexpected("--pass-timings と --resolution は --scene と一緒に使う");
+        }
+        if (options.scene_file && !options.scene)
+        {
+            return std::unexpected("--scene-file は --scene と一緒に使う");
         }
         if (options.capture_path && options.compare_path)
         {

@@ -56,7 +56,7 @@ public partial class App : Application
         {
             MainWindow = new MainWindow(paths, connection, panels, logs, testScene);
         }
-        catch (Exception exception) when (exception is System.IO.IOException or SceneYamlException or InvalidOperationException)
+        catch (Exception exception) when (exception is System.IO.IOException or SceneYamlException or SDEngine.Editor.Core.Scene.SceneMigrationException or InvalidOperationException)
         {
             // --test-scene、--select の指定が正しくない（UI テストの誤り）。ランタイムは、まだ起動していない。
             Trace.TraceError($"テスト用のシーンを読めない: {exception.Message}");

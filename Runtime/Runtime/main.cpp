@@ -40,6 +40,7 @@
 #include "EditorLink/RenderGraphSnapshotSender.h"
 #include "EditorLink/Protocol/ProtocolWriter.h"
 #include "EditorLink/FaultInjector.h"
+#include "EditorLink/FrameCaptureService.h"
 #include "EditorLink/StatsSender.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
 #include "EditorLink/Sync/SyncReceiver.h"
@@ -56,6 +57,7 @@
 #include "RenderHardwareInterface/PipelineCache.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/SwapChain.h"
@@ -85,6 +87,9 @@ namespace
     constexpr uint32_t WINDOW_WIDTH = 1280;
     constexpr uint32_t WINDOW_HEIGHT = 720;
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
+    // ECS のシーンを描くときの背景。ヘッドレスのテストシーン（TestScenes.cpp の DEFAULT_CLEAR_COLOR）と同じにする
+    // （接続して描いた絵と、単体で描いた絵を比べる。FR-EDT-09）。
+    constexpr std::array<float, 4> SCENE_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
     constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                 0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
     // D3D12_RESOURCE_STATE_PRESENT。Runtime.exe では d3d12.h を読まないため（cpp-runtime.md）。
@@ -311,6 +316,7 @@ namespace
         const uint32_t frame_count = std::max(options.frame_count, 1u);
         SDEngine::PassTimingCapture pass_timings;
         SDEngine::TestSceneRequest request{.frame_count = frame_count};
+        request.scene_file = options.scene_file;
         if (options.resolution)
         {
             request.width = options.resolution->width;
@@ -380,6 +386,37 @@ namespace
             SDEngine::LogInfo(std::format("キャプチャを書いた: {}", options.capture_path->string()));
         }
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
+    }
+
+    // CaptureFrame の依頼の絵（コピーを記録したフレームは、GPU が終えるまで待ってから読む）を、PNG に書いて答える。
+    void WriteCapturedFrame(SDEngine::RenderHardwareInterface::FrameResources& frames,
+                            const SDEngine::RenderHardwareInterface::ReadbackBuffer& readback,
+                            SDEngine::EditorLink::FrameCaptureService& service)
+    {
+        const std::filesystem::path path = std::filesystem::path(std::u8string(
+            reinterpret_cast<const char8_t*>(service.GetPending().path.data()), service.GetPending().path.size()));
+        if (const auto idle = frames.WaitIdle(); !idle)
+        {
+            service.Fail(std::format("GPU の完了を待てない: {}", DescribeHresult(idle.error())));
+            return;
+        }
+        const auto pixels = readback.Read();
+        if (!pixels)
+        {
+            service.Fail(std::format("描いた画像を読み戻せない: {}", DescribeHresult(pixels.error())));
+            return;
+        }
+        std::error_code error;
+        std::filesystem::create_directories(path.parent_path(), error);
+        const auto saved = SDEngine::Asset::SaveImagePng(path, *pixels, readback.GetWidth(), readback.GetHeight());
+        if (!saved)
+        {
+            service.Fail(std::format("PNG を書けない: {}", DescribeHresult(saved.error())));
+            return;
+        }
+        SDEngine::LogInfo(std::format("[EditorLink] CaptureFrame: {} に {}x{} を書いた", path.string(),
+                                      readback.GetWidth(), readback.GetHeight()));
+        service.Complete(readback.GetWidth(), readback.GetHeight());
     }
 
     // エディタへ初期化の段階を知らせる。送れなくても、初期化は続ける（切断は、ループの中で扱う）。
@@ -759,6 +796,15 @@ namespace
                 static_cast<void>(editor->Send(envelope));
             });
         }
+        // 次のフレームの絵を PNG に書く問い合わせ（CaptureFrame。FR-EDT-09）。読み戻しのバッファは、最初の依頼で作る。
+        std::optional<SDEngine::EditorLink::FrameCaptureService> frame_capture;
+        if (editor)
+        {
+            frame_capture.emplace([&editor](const SDEngine::EditorLink::Envelope& envelope) {
+                static_cast<void>(editor->Send(envelope));
+            });
+        }
+        std::unique_ptr<SDEngine::RenderHardwareInterface::ReadbackBuffer> capture_readback;
         // Render Graph Viewer（FR-DBG-04）へのグラフの情報の送信（FR-RG-06）。構成が変わったときだけ送る。
         SDEngine::RenderGraph::RenderGraph frame_graph;
         std::optional<SDEngine::EditorLink::RenderGraphSnapshotSender> render_graph_sender;
@@ -881,6 +927,7 @@ namespace
                                             NoteEditorMessage(envelope, editor_lifetime);
                                             debug_service->HandleMessage(envelope);
                                             render_graph_sender->HandleMessage(envelope);
+                                            frame_capture->HandleMessage(envelope);
                                         });
                 if (fault_injector)
                 {
@@ -912,6 +959,7 @@ namespace
             SDEngine::RenderHardwareInterface::Texture& back_buffer = (*swap_chain)->GetCurrentBackBuffer();
             // GPU の差し替えを記録したフレームのコマンドを出し終えてから、エディタに知らせる（AssetReloaded）。
             std::vector<std::string> reloaded_guids;
+            bool capture_in_flight = false;
             auto recorded = (*frames)->BeginFrame();
             if (recorded)
             {
@@ -938,7 +986,11 @@ namespace
                         reloaded_guids.push_back(texture.guid.ToString());
                     }
                 }
-                commands.ClearRenderTarget(back_buffer, CLEAR_COLOR);
+                // ECS のシーンを描くフレームか（メッシュとカメラが取り出されている）。
+                const bool draws_scene = !gltf_view && scene_view &&
+                                         !SDEngine::GetRenderExtractContext().scene.meshes.empty() &&
+                                         SDEngine::GetRenderExtractContext().scene.camera;
+                commands.ClearRenderTarget(back_buffer, draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
                 if (gltf_view)
                 {
                     gltf_view->textures.Collect();
@@ -999,6 +1051,30 @@ namespace
                     commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
                     commands.Draw(3);
                 }
+                // CaptureFrame
+                // の依頼があれば、描き終えた絵を読み戻しのバッファに写す（エディタ用の表示は、まだ描かない）。
+                if (frame_capture && frame_capture->HasPending())
+                {
+                    if (!capture_readback || capture_readback->GetWidth() != back_buffer.GetWidth() ||
+                        capture_readback->GetHeight() != back_buffer.GetHeight())
+                    {
+                        capture_readback.reset();
+                        auto created = SDEngine::RenderHardwareInterface::ReadbackBuffer::Create(**device, back_buffer);
+                        if (created)
+                        {
+                            capture_readback = std::move(*created);
+                        }
+                    }
+                    if (capture_readback)
+                    {
+                        commands.CopyTextureToReadback(back_buffer, *capture_readback);
+                        capture_in_flight = true;
+                    }
+                    else
+                    {
+                        frame_capture->Fail("読み戻しのバッファを作れない");
+                    }
+                }
                 commands.Transition(back_buffer, RESOURCE_STATE_PRESENT);
                 (*gpu_timer)->EndFrame(commands);
                 recorded = (*frames)->EndFrame();
@@ -1018,6 +1094,10 @@ namespace
             {
                 SDEngine::LogError(std::format("フレーム {} を描けない: {}", frame, DescribeHresult(recorded.error())));
                 return 1;
+            }
+            if (capture_in_flight)
+            {
+                WriteCapturedFrame(**frames, *capture_readback, *frame_capture);
             }
             // 「Render Graph」パネルの Pass timings（FR-DBG-03）。GpuTimer
             // が読めた最新のフレームだけ足す（同じ読み戻しは数えない）。

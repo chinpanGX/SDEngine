@@ -10,7 +10,10 @@ public sealed class FakeShellCommands : IShellCommands
 {
     public FakeShellCommands()
     {
+        NewScene = Make("NewScene");
+        OpenScene = Make("OpenScene");
         Save = Make("Save");
+        SaveAs = Make("SaveAs");
         Exit = Make("Exit");
         Undo = Make("Undo");
         Redo = Make("Redo");
@@ -33,9 +36,15 @@ public sealed class FakeShellCommands : IShellCommands
 
     /// <summary>メニューの順に、つながるはずのコマンド。</summary>
     public IReadOnlyList<string> ExpectedCalls { get; } =
-        ["Save", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename", "OpenPanel:PanelA", "OpenPanel:PanelB", "OpenRenderingDebugger", "About"];
+        ["NewScene", "OpenScene", "Save", "SaveAs", "Exit", "Undo", "Redo", "Duplicate", "Delete", "Rename", "OpenPanel:PanelA", "OpenPanel:PanelB", "OpenRenderingDebugger", "About"];
+
+    public ICommand NewScene { get; }
+
+    public ICommand OpenScene { get; }
 
     public ICommand Save { get; }
+
+    public ICommand SaveAs { get; }
 
     public ICommand Exit { get; }
 

@@ -1,5 +1,5 @@
 {
-  "protocolHash": "19fa5e55fc8bee58",
+  "protocolHash": "ab0c0181c1a257ee",
   "enums": [
     {
       "name": "GizmoPivot",
@@ -316,6 +316,60 @@
       "fields": [],
       "kind": "evt",
       "type": "Bye"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "path"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "editorOverlay"
+        }
+      ],
+      "kind": "qry",
+      "type": "CaptureFrame"
+    },
+    {
+      "fields": [
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "written"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "error"
+        }
+      ],
+      "kind": "rsp",
+      "type": "CaptureFrameResult"
     },
     {
       "fields": [

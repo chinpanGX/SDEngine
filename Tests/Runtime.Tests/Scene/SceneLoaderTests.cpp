@@ -121,6 +121,41 @@ TEST_CASE("a scene document with an old serializedVersion is an error in the run
     CHECK(loaded.error().message.find("serializedVersion") != std::string::npos);
 }
 
+// FR-EDT-09 受け入れ条件 6: ランタイムは古い版を移行せず、どの種類のドキュメント（GameObject、Transform、114
+// のコンポーネント）でも エラーにする。移行はエディタだけが行う（X-05）。
+TEST_CASE(
+    "an old serializedVersion is an error for every kind of document, and the editor's migration sample is rejected")
+{
+    SUBCASE("GameObject")
+    {
+        std::string text = ReadScene("ecs06_three_levels.scene");
+        Replace(text, "GameObject:\n  serializedVersion: 1", "GameObject:\n  serializedVersion: 0");
+        Scene scene;
+        const auto loaded = LoadSceneYaml(scene, text);
+        REQUIRE_FALSE(loaded.has_value());
+        CHECK(loaded.error().message.find("serializedVersion") != std::string::npos);
+    }
+    SUBCASE("a MonoBehaviour component")
+    {
+        std::string text = ReadScene("ecs06_three_levels.scene");
+        Replace(text, "MonoBehaviour:\n  serializedVersion: 1", "MonoBehaviour:\n  serializedVersion: 0");
+        Scene scene;
+        const auto loaded = LoadSceneYaml(scene, text);
+        REQUIRE_FALSE(loaded.has_value());
+        CHECK(loaded.error().message.find("serializedVersion") != std::string::npos);
+    }
+    SUBCASE("the sample the editor's SceneMigratorTests migrates")
+    {
+        const std::string text = SDEngine::Tests::ReadAllBytes(SDEngine::Tests::FindRepositoryRoot() /
+                                                               "Tests/Data/Scene/Migration/lamp_v0.scene");
+        REQUIRE_FALSE(text.empty());
+        Scene scene;
+        const auto loaded = LoadSceneYaml(scene, text);
+        REQUIRE_FALSE(loaded.has_value());
+        CHECK(loaded.error().message.find("serializedVersion") != std::string::npos);
+    }
+}
+
 TEST_CASE("file ids are the low 64 bits of the GUID and the hash of the GUID bytes and the type name")
 {
     CHECK(EntityFileId(Root()) == 0x0123456789abcdefLL);

@@ -167,18 +167,59 @@ public sealed class EditorApp : IDisposable
 
     /// <summary>
     /// 通常の手順で閉じる（ウィンドウの Close。終了時にレイアウトが保存される）。終了するまで待つ。
+    /// 未保存の変更があって、終了時の確認（FR-EDT-09）が出たときは、Don't Save で答える（保存を確かめるテストは、自分で答える）。
     /// </summary>
     public void CloseNormally()
     {
         CloseWindowWhenEnabled();
-        if (!_process.WaitForExit(CloseTimeout))
+        var deadline = DateTime.UtcNow + CloseTimeout;
+        while (!_process.WaitForExit(200))
         {
-            throw new TimeoutException($"Editor.exe が {CloseTimeout.TotalSeconds} 秒以内に終わらない");
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException($"Editor.exe が {CloseTimeout.TotalSeconds} 秒以内に終わらない");
+            }
+            if (FindInAnyWindow("Unsaved.DontSave") is { } discard && discard.Patterns.Invoke.IsSupported)
+            {
+                discard.Patterns.Invoke.Pattern.Invoke();
+            }
         }
         if (_process.ExitCode != 0)
         {
             throw new InvalidOperationException($"Editor.exe の終了コードが {_process.ExitCode}");
         }
+    }
+
+    // メインウィンドウと、同じプロセスのほかの窓（確認の画面など）から、自動化 ID の要素を探す。待たない。
+    private AutomationElement? FindInAnyWindow(string automationId)
+    {
+        try
+        {
+            foreach (var window in _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id)))
+            {
+                if (window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is { } found)
+                {
+                    return found;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // 閉じている途中で、窓が消えた。次の周で探す。
+        }
+        return null;
+    }
+
+    /// <summary>メインウィンドウに閉じる操作を送る（終了時の確認が出るときは、出るだけで、終わるのを待たない。FR-EDT-09）。</summary>
+    public void RequestClose()
+    {
+        CloseWindowWhenEnabled();
+    }
+
+    /// <summary>プロセスが <paramref name="timeout"/> 以内に終わったか。</summary>
+    public bool WaitForExit(TimeSpan timeout)
+    {
+        return _process.WaitForExit(timeout);
     }
 
     /// <summary>

@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
@@ -16,11 +18,13 @@ using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Settings;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Layout;
+using SDEngine.Editor.Scene;
 using SDEngine.Editor.Platform;
 using SDEngine.Editor.Project;
 using SDEngine.Editor.Registration;
@@ -43,6 +47,8 @@ public partial class MainWindow : Window
     private readonly IDisposable? _assetSource;
     private readonly AssetWatcher? _assetWatcher;
     private readonly DocumentReloader? _documentReloader;
+    private readonly SceneFileCommands _sceneFiles;
+    private readonly WindowTitleViewModel _title;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
@@ -73,7 +79,7 @@ public partial class MainWindow : Window
         _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema);
         // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
         var playback = new PlaybackViewModel(connection.Channel);
-        var shellCommands = new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()), DirtyAssets);
+        var shellCommands = new WindowShellCommands(this, panels, () => DockManager, new UndoCommands(UndoStack, new FocusedTextCommitter()));
         var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels, _createMenu.Items);
         DataContext = viewModel;
 
@@ -116,6 +122,18 @@ public partial class MainWindow : Window
         // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
         // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
         testScene?.Apply(Scene, Selection, schema, database);
+        // シーンの保存と読み込み（FR-EDT-09）: File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
+        // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
+        var serializer = new SceneSerializer(schema);
+        var dialogs = new WpfSceneDialogs(this, repositoryRoot);
+        var saveService = new SaveService(Scene, serializer, DirtyAssets, dialogs, database);
+        var guard = new UnsavedChangesGuard(Scene, DirtyAssets, dialogs, saveService);
+        _sceneFiles = new SceneFileCommands(Scene, serializer, saveService, guard, dialogs, UndoStack, Selection, database);
+        shellCommands.AttachSceneFiles(_sceneFiles);
+        saveService.Failed += ReportSceneError;
+        _sceneFiles.Failed += ReportSceneError;
+        _sceneFiles.SceneReplaced += (_, _) => _sync.RequestFullResync(SyncReason.SceneOpen);
+        _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
         // Edit メニューの Duplicate、Delete、Rename（FR-HIE-04）は、Hierarchy のコマンドにつなぐ。
@@ -133,6 +151,7 @@ public partial class MainWindow : Window
             _assetSource = source;
             _assetWatcher = new AssetWatcher(database, source);
             profiles.FileWritten += _assetWatcher.Ledger.Record;
+            saveService.FileWritten += _assetWatcher.Ledger.Record;
             _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
             _documentReloader = new DocumentReloader(
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
@@ -153,6 +172,27 @@ public partial class MainWindow : Window
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
+
+        // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ。FR-EDT-09。ほかのショートカットは FR-EDT-07）。
+        SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
+        BindFileMenuGestures(viewModel.Menu);
+    }
+
+    // File メニューの項目の InputGestureText（Ctrl+S など）を、実際のキーにする。
+    private void BindFileMenuGestures(MainMenuViewModel menu)
+    {
+        var file = menu.Items.First(item => item.Header == "File");
+        foreach (var item in file.Children.Where(item => item.Command is not null && item.InputGestureText.Length > 0))
+        {
+            InputBindings.Add(new KeyBinding(item.Command, (KeyGesture)new KeyGestureConverter().ConvertFromInvariantString(item.InputGestureText)!));
+        }
+    }
+
+    // 保存と読み込みの失敗は、Console（LogStore）と画面の両方に出す。
+    private void ReportSceneError(string message)
+    {
+        _logs.AddEditorEntry(LogLevel.Error, message);
+        MessageBox.Show(this, message, "Scene", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 
     private static AssetDatabase CreateDatabase(string repositoryRoot, LogStore logs)
@@ -183,6 +223,11 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        // 終了時の保存確認（FR-EDT-09）。未保存のシーンとアセットがあれば、Save、Don't Save、Cancel を聞く。
+        if (!e.Cancel && !_sceneFiles.ConfirmExit())
+        {
+            e.Cancel = true;
+        }
         if (!e.Cancel)
         {
             // 終了時の配置を、次の起動時に復元する（FR-EDT-04）

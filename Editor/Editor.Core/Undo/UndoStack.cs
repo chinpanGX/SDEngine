@@ -84,6 +84,20 @@ public sealed class UndoStack
         return _transaction;
     }
 
+    /// <summary>
+    /// 履歴をすべて捨てる（シーンを開く、New Scene。別のシーンの編集は戻せないため）。トランザクションが開いている間は何もしない。
+    /// </summary>
+    public void Clear()
+    {
+        if (_transaction is not null || (_undo.Count == 0 && _redo.Count == 0))
+        {
+            return;
+        }
+        _undo.Clear();
+        _redo.Clear();
+        RaiseChanged();
+    }
+
     /// <summary>すでに実行したコマンドを積む（トランザクションの Commit が使う）。</summary>
     internal void Push(IUndoableCommand command)
     {

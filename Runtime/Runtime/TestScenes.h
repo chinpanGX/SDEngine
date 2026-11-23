@@ -52,6 +52,8 @@ namespace SDEngine
         // 0 は、テストシーンごとの既定の大きさ（--resolution）。
         uint32_t width = 0;
         uint32_t height = 0;
+        // ECS のテストシーンが読むシーンのファイル。無ければ Tests/Scenes/<名前>.scene（--scene-file）。
+        std::optional<std::filesystem::path> scene_file;
         // 無いときは測らない。
         PassTimingCapture* pass_timings = nullptr;
     };

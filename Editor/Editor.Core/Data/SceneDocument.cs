@@ -41,6 +41,12 @@ public sealed class SceneDocument
         }
     }
 
+    /// <summary>保存先を変える（名前を付けて保存、開いた直後）。null は名前の無いシーン。<see cref="IsDirty"/> は変えない（<see cref="MarkSaved"/> で消す）。</summary>
+    public void SetFilePath(string? path)
+    {
+        FilePath = path;
+    }
+
     /// <summary>ファイル名から拡張子を除いたもの。ファイルが無ければ Untitled。</summary>
     public string DisplayName => string.IsNullOrEmpty(FilePath) ? UntitledName : Path.GetFileNameWithoutExtension(FilePath);
 

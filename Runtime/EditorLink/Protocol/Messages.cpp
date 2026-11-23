@@ -73,6 +73,11 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))
 
+    SDENGINE_MESSAGE(CaptureFrame, MessageKind::Query, SDENGINE_FIELD(view_id), SDENGINE_FIELD(path),
+                     SDENGINE_FIELD(editor_overlay))
+    SDENGINE_MESSAGE(CaptureFrameResult, MessageKind::Response, SDENGINE_FIELD(written), SDENGINE_FIELD(width),
+                     SDENGINE_FIELD(height), SDENGINE_FIELD(error))
+
     SDENGINE_MESSAGE(DebugGetPanels, MessageKind::Query)
     SDENGINE_MESSAGE(DebugGetPanelsResult, MessageKind::Response, SDENGINE_FIELD(revision), SDENGINE_FIELD(definitions))
     SDENGINE_MESSAGE(DebugPanelsChanged, MessageKind::Event, SDENGINE_FIELD(revision))

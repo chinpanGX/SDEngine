@@ -26,7 +26,10 @@ public sealed class MainMenuViewModel
         [
             new MenuItemViewModel("File", children:
             [
+                new MenuItemViewModel("New Scene", commands.NewScene, "Ctrl+N"),
+                new MenuItemViewModel("Open Scene", commands.OpenScene, "Ctrl+O"),
                 new MenuItemViewModel("Save", commands.Save, "Ctrl+S"),
+                new MenuItemViewModel("Save As", commands.SaveAs, "Ctrl+Shift+S"),
                 new MenuItemViewModel("Exit", commands.Exit),
             ]),
             new MenuItemViewModel("Edit", children:

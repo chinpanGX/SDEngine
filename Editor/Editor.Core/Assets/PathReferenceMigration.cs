@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Core.Assets;
 /// <summary>
 /// パスで保存した参照を、読み込むときに GUID に直す（D-VOL-11、FR-PRJ-05 の決めたこと 3、4）。対象は、Volume の Profile の参照と、
 /// Profile の Texture のパラメータ。Mesh Filter のメッシュと Mesh Renderer のマテリアルは、初めから GUID で持つので対象にしない（FR-ECS-04）。
-/// シーンの保存と読み込み（FR-EDT-09）ができたら、参照を持つ型の <c>serializedVersion</c> の移行の 1 段に移す（D-ENG-59 (E)）。
+/// シーンのファイルを読むときは、移行（<see cref="Scene.SceneMigrator.MigrateReferences"/>。FR-EDT-09、D-ENG-59 (E)）の 1 段として呼ぶ。
 /// <c>.meta</c> が無い（表に無い）パスと、すでに GUID の値は、そのまま残す。読み込みの置き換えなので、変更の通知も未保存の印も付けない。
 /// </summary>
 public static class PathReferenceMigration

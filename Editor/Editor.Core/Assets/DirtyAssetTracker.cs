@@ -5,9 +5,9 @@ namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
 /// 未保存のアセット（Volume Profile など）の一覧（13_Volume §3.2、25_Inspector 3.4 節）。
-/// 保存のコマンド（<see cref="SaveAllCommand"/>）で、未保存のものをすべて書く。コマンドは File メニューの Save につなぐ
-/// （<c>IShellCommands.Save</c>）。Ctrl+S のキーは Unity 互換のショートカット（FR-EDT-07）でつなぐ。
-/// シーンの保存と、終了時の保存確認に未保存のアセットを含めること（FR-EDT-09）は、この一覧を使う。
+/// 保存のコマンド（<see cref="SaveAllCommand"/>）は、未保存のものだけをすべて書く（シーンは書かない）。File メニューの Save は、
+/// シーンと一緒に <see cref="SaveAll"/> を呼ぶ <c>SaveService</c>（FR-EDT-09）につなぐ。終了時の保存確認も、この一覧を使う
+/// （<c>UnsavedChangesGuard</c>）。Ctrl+S のキーは File メニューの項目のキーとして、MainWindow がつなぐ（Unity 互換のショートカットは FR-EDT-07）。
 /// </summary>
 public sealed class DirtyAssetTracker
 {

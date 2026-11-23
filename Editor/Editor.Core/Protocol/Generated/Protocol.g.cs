@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "19fa5e55fc8bee58";
+    public const string ProtocolHash = "ab0c0181c1a257ee";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<GizmoPivot>))]
@@ -217,6 +217,39 @@ public sealed record Bye
 {
     public const string MessageType = "Bye";
     public const string MessageKind = "evt";
+}
+
+public sealed record CaptureFrame
+{
+    public const string MessageType = "CaptureFrame";
+    public const string MessageKind = "qry";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 0;
+
+    [JsonPropertyName("path")]
+    public string Path { get; init; } = "";
+
+    [JsonPropertyName("editorOverlay")]
+    public bool EditorOverlay { get; init; } = false;
+}
+
+public sealed record CaptureFrameResult
+{
+    public const string MessageType = "CaptureFrameResult";
+    public const string MessageKind = "rsp";
+
+    [JsonPropertyName("written")]
+    public bool Written { get; init; } = false;
+
+    [JsonPropertyName("width")]
+    public int Width { get; init; } = 0;
+
+    [JsonPropertyName("height")]
+    public int Height { get; init; } = 0;
+
+    [JsonPropertyName("error")]
+    public string Error { get; init; } = "";
 }
 
 public sealed record CreateEntity

@@ -37,6 +37,16 @@ public sealed class MainMenuViewModelTests
         Assert.Equal("Ctrl+S", save.InputGestureText);
     }
 
+    // FR-EDT-09: File メニューは Unity と同じく New Scene、Open Scene、Save、Save As、Exit の順で、キーはそれぞれ Ctrl+N、Ctrl+O、Ctrl+S、Ctrl+Shift+S
+    [Fact]
+    public void FileMenuHasTheSceneItemsInUnityOrder_WithTheirKeys()
+    {
+        var file = MainMenuViewModel.Create(new FakeShellCommands(), FakeShellCommands.SamplePanels).Items.Single(item => item.Header == "File");
+
+        Assert.Equal(["New Scene", "Open Scene", "Save", "Save As", "Exit"], file.Children.Select(item => item.Header));
+        Assert.Equal(["Ctrl+N", "Ctrl+O", "Ctrl+S", "Ctrl+Shift+S", ""], file.Children.Select(item => item.InputGestureText));
+    }
+
     [Fact]
     public void UnavailableShellCommandsCannotExecute()
     {

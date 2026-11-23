@@ -95,6 +95,18 @@ TEST_CASE("--resolution rejects a value that is not <width>x<height>")
     CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "axb"}).has_value());
 }
 
+// FR-EDT-09: エディタが保存したシーンを単体で描く（--scene の ECS のテストシーンが、このファイルを読む）。
+TEST_CASE("--scene-file is read with --scene, and needs it")
+{
+    const auto options = Parse({"--scene", "test_primitives", "--scene-file", "C:/temp/saved.scene"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->scene_file.has_value());
+    CHECK(options->scene_file->generic_string() == "C:/temp/saved.scene");
+    CHECK_FALSE(Parse({"--scene-file", "C:/temp/saved.scene"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_primitives", "--scene-file"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_primitives"})->scene_file.has_value());
+}
+
 TEST_CASE("--pass-timings needs --scene")
 {
     CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());

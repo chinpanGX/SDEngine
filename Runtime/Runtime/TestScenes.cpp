@@ -547,8 +547,9 @@ namespace SDEngine
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
 
             const std::filesystem::path data_directory = FindTestDataDirectory();
-            const std::filesystem::path scene_path =
-                data_directory.parent_path() / "Scenes" / std::filesystem::path(options.scene_file);
+            const std::filesystem::path scene_path = request.scene_file ? *request.scene_file
+                                                                        : data_directory.parent_path() / "Scenes" /
+                                                                              std::filesystem::path(options.scene_file);
             std::ifstream scene_stream(scene_path, std::ios::binary);
             if (!scene_stream)
             {

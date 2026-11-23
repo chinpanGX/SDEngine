@@ -1,0 +1,12 @@
+{
+  "kind": "rsp",
+  "type": "CaptureFrameResult",
+  "corr": 88,
+  "ok": true,
+  "body": {
+    "written": true,
+    "width": 1280,
+    "height": 720,
+    "error": ""
+  }
+}

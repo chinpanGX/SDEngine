@@ -9,8 +9,17 @@ namespace SDEngine.Editor.Core.Shell;
 /// </summary>
 public interface IShellCommands
 {
-    /// <summary>FR-EDT-09。</summary>
+    /// <summary>FR-EDT-09。名前の無い空のシーンにする（未保存の変更があれば、先に確認する）。</summary>
+    ICommand NewScene { get; }
+
+    /// <summary>FR-EDT-09。シーンのファイルを聞いて開く（未保存の変更があれば、先に確認する）。</summary>
+    ICommand OpenScene { get; }
+
+    /// <summary>FR-EDT-09。シーンと未保存のアセットをすべて書く。名前の無いシーンは、保存先を聞く。</summary>
     ICommand Save { get; }
+
+    /// <summary>FR-EDT-09。保存先を聞いて、シーンと未保存のアセットをすべて書く。</summary>
+    ICommand SaveAs { get; }
 
     ICommand Exit { get; }
 
@@ -41,7 +50,13 @@ public interface IShellCommands
 /// <summary>全部が使えない（<c>CanExecute</c> が偽の）コマンド。</summary>
 public class UnavailableShellCommands : IShellCommands
 {
+    public virtual ICommand NewScene { get; } = Unavailable();
+
+    public virtual ICommand OpenScene { get; } = Unavailable();
+
     public virtual ICommand Save { get; } = Unavailable();
+
+    public virtual ICommand SaveAs { get; } = Unavailable();
 
     public virtual ICommand Exit { get; } = Unavailable();
 

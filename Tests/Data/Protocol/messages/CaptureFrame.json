@@ -1,0 +1,10 @@
+{
+  "kind": "qry",
+  "type": "CaptureFrame",
+  "corr": 88,
+  "body": {
+    "viewId": 0,
+    "path": "C:/Work/SDEngine/Build/capture/frame.png",
+    "editorOverlay": false
+  }
+}

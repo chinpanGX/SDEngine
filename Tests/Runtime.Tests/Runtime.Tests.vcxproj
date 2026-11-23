@@ -148,6 +148,7 @@
     <ClCompile Include="EditorLink\HelloTests.cpp" />
     <ClCompile Include="EditorLink\MessageRoundTripTests.cpp" />
     <ClCompile Include="EditorLink\PlayStateMessageTests.cpp" />
+    <ClCompile Include="EditorLink\FrameCaptureServiceTests.cpp" />
     <ClCompile Include="EditorLink\ProtocolWriterTests.cpp" />
     <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />

@@ -27,6 +27,9 @@ namespace SDEngine
         bool gpu_validation = false;
         // 窓を作らず、このテストシーンを描画先のテクスチャに描く（D-TST-08）。
         std::optional<std::string> scene;
+        // --scene の ECS のテストシーンが読むシーンのファイル（YAML）。無ければ Tests/Scenes/<名前>.scene。
+        // エディタが保存したシーンを、単体で描くために使う（FR-EDT-09）。
+        std::optional<std::filesystem::path> scene_file;
         std::optional<std::filesystem::path> capture_path;
         std::optional<std::filesystem::path> compare_path;
         // シェーダを読み、見張るフォルダ（D-ENG-57）。無ければ、元のフォルダ Runtime/Shaders/、それも無ければ exe

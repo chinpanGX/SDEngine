@@ -3,8 +3,8 @@ using System.Windows.Input;
 using AvalonDock;
 using AvalonDock.Layout;
 using CommunityToolkit.Mvvm.Input;
-using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Registration;
@@ -13,7 +13,7 @@ namespace SDEngine.Editor;
 
 /// <summary>
 /// メニューの行き先のうち、画面だけで済むもの（Exit、About、Window のパネル）と、Undo / Redo（FR-EDT-08）、
-/// 未保存のアセットの保存（Save。FR-VOL-02。シーンの保存は FR-EDT-09 で足す）、Hierarchy の Duplicate、Delete、Rename（FR-HIE-04。AttachHierarchy でつなぐ）。ほかは、作る要件で差し替えるまで使えない。
+/// シーンの保存と読み込み（New Scene、Open Scene、Save、Save As。FR-EDT-09。AttachSceneFiles でつなぐ）、Hierarchy の Duplicate、Delete、Rename（FR-HIE-04。AttachHierarchy でつなぐ）。ほかは、作る要件で差し替えるまで使えない。
 /// </summary>
 public sealed class WindowShellCommands : UnavailableShellCommands
 {
@@ -22,9 +22,13 @@ public sealed class WindowShellCommands : UnavailableShellCommands
     private readonly ForwardingCommand _duplicate;
     private readonly ForwardingCommand _delete;
     private readonly ForwardingCommand _rename;
+    private readonly ForwardingCommand _newScene = new();
+    private readonly ForwardingCommand _openScene = new();
+    private readonly ForwardingCommand _save = new();
+    private readonly ForwardingCommand _saveAs = new();
 
     /// <param name="dock">ドッキングの管理。窓の画面ができてから返す（コマンドは、それより前に作られる）。</param>
-    public WindowShellCommands(Window owner, PanelCatalog panels, Func<DockingManager> dock, UndoCommands undo, DirtyAssetTracker dirtyAssets)
+    public WindowShellCommands(Window owner, PanelCatalog panels, Func<DockingManager> dock, UndoCommands undo)
     {
         _duplicate = new ForwardingCommand();
         _delete = new ForwardingCommand();
@@ -35,10 +39,15 @@ public sealed class WindowShellCommands : UnavailableShellCommands
         About = new RelayCommand(() => MessageBox.Show(owner, "SDEngine Editor", "About", MessageBoxButton.OK));
         Undo = undo.UndoCommand;
         Redo = undo.RedoCommand;
-        Save = dirtyAssets.SaveAllCommand;
     }
 
-    public override ICommand Save { get; }
+    public override ICommand NewScene => _newScene;
+
+    public override ICommand OpenScene => _openScene;
+
+    public override ICommand Save => _save;
+
+    public override ICommand SaveAs => _saveAs;
 
     public override ICommand Exit { get; }
 
@@ -53,6 +62,15 @@ public sealed class WindowShellCommands : UnavailableShellCommands
     public override ICommand Delete => _delete;
 
     public override ICommand Rename => _rename;
+
+    /// <summary>File メニューの New Scene、Open Scene、Save、Save As を、シーンの保存と読み込み（FR-EDT-09）につなぐ。保存と読み込みは GUID の表などが要るので、窓の部品より後に作り、あとから呼ぶ。</summary>
+    public void AttachSceneFiles(SceneFileCommands commands)
+    {
+        _newScene.SetTarget(commands.NewSceneCommand);
+        _openScene.SetTarget(commands.OpenSceneCommand);
+        _save.SetTarget(commands.SaveCommand);
+        _saveAs.SetTarget(commands.SaveAsCommand);
+    }
 
     /// <summary>Edit メニューの Duplicate、Delete、Rename を、Hierarchy のコマンド（FR-HIE-04）につなぐ。Hierarchy は窓の部品より後に作るので、あとから呼ぶ。</summary>
     public void AttachHierarchy(HierarchyCommands commands)
