@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
@@ -73,4 +74,43 @@ TEST_CASE("sun light rotation points +Z along -s, including when -s is almost pa
     const SDEngine::Quaternion q = SDEngine::Scene::ComputeSunLightRotation({0.0f, 1.0f, 0.0f});
     CHECK(std::isfinite(q.w));
     CHECK(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w == doctest::Approx(1.0f).epsilon(1e-4));
+}
+
+// 受け入れ条件 3（FR-TOD-02）: エディタ（C#）が停止中に書く向きと同じ式。同じ表が
+// Tests/Editor.Tests/Inspector/SunLightRotationTests.cs にもある。
+TEST_CASE("sun light rotation matches the table shared with the editor's C# port")
+{
+    struct Row
+    {
+        float time;
+        float tilt;
+        std::array<float, 4> q;
+    };
+    const std::array<Row, 10> rows{{
+        {0.0f, 35.0f, {0.0000000f, 0.8870108f, 0.4617486f, -0.0000000f}},
+        {0.125f, 35.0f, {0.1523740f, 0.8243616f, 0.2630577f, -0.4775047f}},
+        {0.25f, 0.0f, {0.0000000f, 0.7071068f, 0.0000000f, -0.7071068f}},
+        {0.3f, 12.25f, {0.1116882f, -0.6743460f, 0.1042534f, 0.7224365f}},
+        {0.5f, 35.0f, {0.4617486f, -0.0000000f, 0.0000000f, 0.8870108f}},
+        {0.5f, 0.0f, {0.7071068f, -0.0000000f, -0.0000000f, 0.7071068f}},
+        {0.6f, 35.0f, {0.3188757f, 0.4078011f, -0.1545294f, 0.8415089f}},
+        {0.75f, 35.0f, {0.0000000f, 0.7071068f, -0.0000000f, 0.7071068f}},
+        {0.8125f, 12.25f, {-0.1286534f, 0.7239107f, 0.1404562f, 0.6630789f}},
+        {0.95f, -20.0f, {-0.4876102f, 0.3155884f, 0.1946909f, 0.7904022f}},
+    }};
+    for (const Row& row : rows)
+    {
+        const auto q =
+            SDEngine::Scene::ComputeSunLightRotation(SDEngine::Scene::ComputeSunDirection(row.time, row.tilt));
+        const std::array<float, 4> actual{q.x, q.y, q.z, q.w};
+        // q と -q は同じ回転。
+        double same = 0.0;
+        double negated = 0.0;
+        for (int i = 0; i < 4; ++i)
+        {
+            same = std::max(same, static_cast<double>(std::abs(actual[i] - row.q[i])));
+            negated = std::max(negated, static_cast<double>(std::abs(actual[i] + row.q[i])));
+        }
+        CHECK(std::min(same, negated) <= SUN_TOLERANCE);
+    }
 }

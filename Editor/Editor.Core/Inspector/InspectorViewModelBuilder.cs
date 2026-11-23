@@ -51,8 +51,7 @@ public sealed class FieldViewModel : ObservableObject
 
     public bool IsOverridden => HasOverride && Stored()?["override"]?.GetValue<bool>() == true;
 
-    /// <summary>今の値。Volume のフィールドは、{"override", "value"} の value を返す。</summary>
-    /// <summary>再生中にランタイムが返した値があれば、その値（表示だけ。データは変えない。FR-TOD-02）。</summary>
+    /// <summary>今の値。Volume のフィールドは、{"override", "value"} の value を返す。再生中にランタイムが返した値があれば、その値（表示だけ。データは変えない。FR-TOD-02）。</summary>
     public JsonNode? Value => !HasOverride && _owner.PlayValueOf(Name) is { } played ? played : HasOverride ? Stored()?["value"] : Raw();
 
     public bool IsVisible
@@ -345,7 +344,16 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
             field.SetValue(value);
             return;
         }
-        _context.Undo.Execute(SetFieldsCommand.Create(_context.Scene, _context.Entity, TypeName, (field.ValuePath, value)));
+        _context.Undo.Execute(CreateContextCommand(_context, field, value));
+    }
+
+    // 履歴の項目は、time と orbitTilt のときだけ Sun Source の回転も含む（FR-TOD-02）。
+    private IUndoableCommand CreateContextCommand(ComponentEditContext context, FieldViewModel field, JsonNode? value)
+    {
+        var set = SetFieldsCommand.Create(context.Scene, context.Entity, TypeName, (field.ValuePath, value));
+        return TypeName == TimeOfDaySunEdit.TypeName
+            ? TimeOfDaySunEdit.Wrap(context.Scene, context.Entity, field.ValuePath, value, set)
+            : set;
     }
 
     /// <summary>行の編集を受け付けるか。履歴につないでいないときは常に可。つないでいるときは、データに値があるときだけ。</summary>
@@ -359,7 +367,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     {
         return _sink is not null
             ? new FieldDragSession(field, _sink.Undo, value => _sink.CreateSetValue(field, value), storedInData: true)
-            : new FieldDragSession(field, _context, TypeName);
+            : _context is null
+                ? new FieldDragSession(field, _context, TypeName)
+                : new FieldDragSession(field, _context.Undo, value => CreateContextCommand(_context, field, value), field.IsStored);
     }
 
     /// <summary>

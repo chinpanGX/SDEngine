@@ -101,10 +101,15 @@ namespace SDEngine::Scene
         }
         this->warned_multiple = count > 1;
 
-        if (context.is_playing)
+        if (!context.is_playing)
         {
-            TimeOfDay& data = clock->Get<TimeOfDay>();
-            data.time = AdvanceTimeOfDay(data.time, context.time.delta_seconds, data.day_length);
+            // 停止中のワールドのドキュメント由来の値（ライトの回転）の書き手はエディタの命令だけ（21 §3.4）。
+            // ここで書くと digest が合わず、全体の送り直しがくり返される。エディタが時刻の変更と一緒に回転を送る。
+            return;
+        }
+        {
+            TimeOfDay& advancing = clock->Get<TimeOfDay>();
+            advancing.time = AdvanceTimeOfDay(advancing.time, context.time.delta_seconds, advancing.day_length);
         }
         const TimeOfDay data = clock->Read<TimeOfDay>();
 

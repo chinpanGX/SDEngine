@@ -214,8 +214,7 @@ namespace SDEngine::App
                 sender->Reset();
                 return;
             }
-            std::vector<Guid> stack;
-            if (const auto clock = Scene::FindFirstTimeOfDay(scene, stack))
+            if (const auto clock = Scene::FindFirstTimeOfDay(scene, context.debug.play_values_stack))
             {
                 sender->Update(FrameClock::now(), clock->GetGuid(), clock->Read<Scene::TimeOfDay>().time);
             }

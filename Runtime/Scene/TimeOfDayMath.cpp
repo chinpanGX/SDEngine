@@ -9,12 +9,6 @@
 
 namespace SDEngine::Scene
 {
-    namespace
-    {
-        // 上の基準を +Z に切り替える、-s と +Y の内積の絶対値の境目。
-        constexpr float UP_SWITCH_DOT = 0.9999f;
-    }
-
     Float3 ComputeSunDirection(float time, float orbit_tilt_degrees) noexcept
     {
         const float phi = 2.0f * std::numbers::pi_v<float> * (time - 0.25f);
@@ -34,11 +28,7 @@ namespace SDEngine::Scene
 
     Quaternion ComputeSunLightRotation(const Float3& sun_direction) noexcept
     {
-        const Float3 forward{-sun_direction.x, -sun_direction.y, -sun_direction.z};
-        const float length = std::sqrt(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
-        const float up_dot = length > 0.0f ? forward.y / length : 0.0f;
-        const Float3 up = std::abs(up_dot) > UP_SWITCH_DOT ? Float3{0.0f, 0.0f, 1.0f} : Float3{0.0f, 1.0f, 0.0f};
-        const Float4 q = MakeLookRotation(forward, up);
+        const Float4 q = MakeSunLightRotation(sun_direction);
         return {q.x, q.y, q.z, q.w};
     }
 }
