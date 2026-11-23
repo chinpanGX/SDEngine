@@ -58,6 +58,8 @@
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
+    <ClCompile Include="ModelLibrary.cpp" />
+    <ClCompile Include="RenderExtractSystem.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -75,6 +77,8 @@
     <ClInclude Include="ImageComparison.h" />
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
+    <ClInclude Include="ModelLibrary.h" />
+    <ClInclude Include="RenderExtractSystem.h" />
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

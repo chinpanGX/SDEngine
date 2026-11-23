@@ -39,10 +39,16 @@
     <ClCompile Include="Asset.cpp" />
     <ClCompile Include="ComponentYaml.cpp" />
     <ClCompile Include="SceneFile.cpp" />
+    <ClCompile Include="AssetGuid.cpp" />
+    <ClCompile Include="AssetRegistry.cpp" />
+    <ClCompile Include="MetaFile.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Asset.h" />
     <ClInclude Include="ComponentYaml.h" />
     <ClInclude Include="SceneFile.h" />
+    <ClInclude Include="AssetGuid.h" />
+    <ClInclude Include="AssetRegistry.h" />
+    <ClInclude Include="MetaFile.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- rapidyaml（.meta の YAML を読む。D-ENG-14）とその土台の c4core。Asset が .meta を読むので、ここでビルドする。

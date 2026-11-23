@@ -28,6 +28,10 @@ namespace SDEngine
         std::optional<std::filesystem::path> shader_dir;
         // Tests/Data/ の場所（テストシーンが Sponza などを読む）。無ければ exe の場所から上へたどって探す。
         std::optional<std::filesystem::path> data_dir;
+        // プロジェクトの根（Assets/ のあるフォルダ）。起動時に、Assets/ の .meta を読んで GUID
+        // の表を作る（FR-PRJ-05）。 無ければ、exe の場所から上へたどって SDEngine.slnx
+        // のあるフォルダ。それも無ければ、表は作らない。
+        std::optional<std::filesystem::path> project_dir;
         // 窓に描くとき、三角形の代わりに、この glTF を簡易ライティングで描く（FR-RHI-06）。
         std::optional<std::filesystem::path> gltf_path;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。

@@ -12,15 +12,45 @@ public sealed class VolumeProfileStore
 {
     private readonly Dictionary<string, VolumeProfileDocument> _documents = new(StringComparer.OrdinalIgnoreCase);
     private readonly DirtyAssetTracker? _tracker;
+    private readonly AssetDatabase? _database;
 
     /// <param name="schema">Profile を型情報（<c>volumeOverrides</c>）で検証して読むための型情報。</param>
-    /// <param name="projectRoot">相対パスの基準（プロジェクトの根）。</param>
+    /// <param name="projectRoot">相対パスの基準（プロジェクトの根）。<paramref name="database"/> があるときは、表の根を使い、この引数は使わない（GUID から引いたパスと、ファイルの場所の基準を同じにするため）。</param>
     /// <param name="tracker">未保存の一覧。無いときは、登録しない。</param>
-    public VolumeProfileStore(SchemaDocument schema, string projectRoot, DirtyAssetTracker? tracker = null)
+    /// <param name="database">GUID の表。あれば、Volume の <c>profile</c> が GUID の文字列でも引ける（FR-PRJ-05。D-VOL-11）。</param>
+    public VolumeProfileStore(SchemaDocument schema, string projectRoot, DirtyAssetTracker? tracker = null, AssetDatabase? database = null)
     {
         Schema = schema;
-        ProjectRoot = projectRoot;
+        ProjectRoot = database?.Root ?? projectRoot;
         _tracker = tracker;
+        _database = database;
+    }
+
+    // Volume の profile は、GUID の文字列か、パスで保存した古い値。GUID は表でパスにする（表に無い GUID は引けない）。
+    private string? ResolveValue(string? value)
+    {
+        if (value is null || _database is null)
+        {
+            return value;
+        }
+        return _database.ResolvePath(value);
+    }
+
+    /// <summary>Volume の <c>profile</c> の値（GUID の文字列か、パス）を、パスにする。GUID が表に無いときと、値が空のときは null。</summary>
+    public string? ResolvePath(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : ResolveValue(value);
+    }
+
+    /// <summary>
+    /// Volume の <c>profile</c> に書く値。表に GUID があれば GUID の文字列（D-VOL-11）、無ければパス。
+    /// 作ったばかりの Profile はファイルがまだ無く（<c>.meta</c> も無く）、GUID が無い。そのパスは、保存して表を作り直したあとの読み込みで
+    /// GUID に直す（<see cref="PathReferenceMigration"/>）。
+    /// </summary>
+    public string ReferenceFor(string path)
+    {
+        var normalized = Normalize(path);
+        return _database is not null && _database.TryGetGuid(normalized, out var guid) ? guid.ToString() : normalized;
     }
 
     /// <summary>
@@ -62,7 +92,7 @@ public sealed class VolumeProfileStore
     /// <summary>そのパスの Profile を、すでに開いているか、ファイルがある。</summary>
     public bool Exists(string path)
     {
-        return _documents.ContainsKey(Normalize(path)) || File.Exists(FullPath(path));
+        return ResolveValue(path) is { } resolved && (_documents.ContainsKey(Normalize(resolved)) || File.Exists(FullPath(resolved)));
     }
 
     /// <summary>
@@ -76,7 +106,12 @@ public sealed class VolumeProfileStore
         {
             return null;
         }
-        var key = Normalize(path);
+        if (ResolveValue(path) is not { } resolved)
+        {
+            error = $"GUID に対応するファイルが無い: {path}";
+            return null;
+        }
+        var key = Normalize(resolved);
         if (_documents.TryGetValue(key, out var open))
         {
             return open;
@@ -90,6 +125,11 @@ public sealed class VolumeProfileStore
         try
         {
             var loaded = VolumeProfileSerializer.Load(full, Schema);
+            // パスで保存した Texture の参照は、読んだときに GUID に直す（FR-PRJ-05。D-VOL-11）。読み込みの置き換えなので、未保存の印は付けない。
+            if (_database is not null)
+            {
+                PathReferenceMigration.MigrateProfileReferences(loaded, _database);
+            }
             Add(key, loaded);
             return loaded;
         }

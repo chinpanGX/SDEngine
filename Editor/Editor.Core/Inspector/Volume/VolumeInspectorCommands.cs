@@ -78,7 +78,7 @@ public static class VolumeInspectorCommands
             _store.Add(_path, _document);
             _assign = SetFieldsCommand.Create(
                 _context.Scene, _context.Entity, VolumeEditorViewModel.TypeName,
-                (VolumeEditorViewModel.ProfileField, JsonValue.Create(_path)));
+                (VolumeEditorViewModel.ProfileField, JsonValue.Create(_store.ReferenceFor(_path))));
             try
             {
                 _assign.Do();

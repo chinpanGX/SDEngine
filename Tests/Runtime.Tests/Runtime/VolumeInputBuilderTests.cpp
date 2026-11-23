@@ -1,4 +1,7 @@
+#include <array>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <ostream>
 #include <ranges>
 #include <string>
@@ -7,6 +10,8 @@
 
 #include <doctest/doctest.h>
 
+#include "Asset/AssetRegistry.h"
+#include "Common/TestFiles.h"
 #include "Common/TestGuid.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
@@ -240,4 +245,57 @@ TEST_CASE("BuildVolumeInputs keeps the order of the others when a volume is remo
     CHECK(OrderOf(inputs, scene, 2) == order_2);
     CHECK(OrderOf(inputs, scene, 3) == order_3);
     CHECK(order_2 < order_3);
+}
+
+// FR-PRJ-05（D-VOL-11）: Volume の profile は GUID の参照で、AssetRegistry でパスにして Profile を引く
+TEST_CASE("BuildVolumeInputs resolves the profile of a Volume by GUID through the AssetRegistry")
+{
+    const std::filesystem::path root = SDEngine::Tests::MakeTemporaryDirectory();
+    constexpr std::string_view GUID_SKY = "0123456789abcdef0123456789abcdef";
+    {
+        std::filesystem::create_directories(root / "Assets/Profiles");
+        std::ofstream(root / "Assets/Profiles/Sky.volumeprofile") << "x";
+        std::ofstream(root / "Assets/Profiles/Sky.volumeprofile.meta")
+            << "fileFormatVersion: 2\nguid: " << GUID_SKY << "\nNativeFormatImporter:\n  mainObjectFileID: 11400000\n";
+    }
+    SDEngine::Asset::AssetRegistry registry;
+    registry.Scan(root);
+    ProfileTable table;
+    auto& profile = table.Add("Assets/Profiles/Sky.volumeprofile");
+    const auto resolver =
+        SDEngine::MakeGuidProfileResolver(registry, [&table](std::string_view path) { return table.Find(path); });
+
+    SDEngine::Scene::Scene scene;
+    const std::array<std::string, 4> references = {std::string(GUID_SKY), "ffffffffffffffffffffffffffffffff",
+                                                   "Assets/Profiles/Sky.volumeprofile", ""};
+    for (uint32_t index = 0; index < references.size(); ++index)
+    {
+        auto entity = *scene.CreateEntity(TestGuid(index + 1));
+        SDEngine::Scene::Volume volume;
+        volume.profile = references[index];
+        entity.Add(volume);
+    }
+    SDEngine::VolumeInputBuilder builder;
+    std::vector<SDEngine::RenderPipeline::VolumeInput> inputs;
+    builder.Build(scene, resolver, inputs);
+
+    REQUIRE(inputs.size() == 4);
+    // 入力は、ForEach の並びと同じ順。
+    const auto profile_of = [&](uint32_t id) {
+        const SDEngine::RenderPipeline::VolumeProfile* result = nullptr;
+        uint32_t position = 0;
+        scene.ForEach<SDEngine::Scene::Volume>([&](SDEngine::Scene::Entity entity) {
+            if (entity.GetGuid() == TestGuid(id))
+            {
+                result = inputs[position].profile;
+            }
+            ++position;
+        });
+        return result;
+    };
+    CHECK(profile_of(1) == &profile); // GUID は引ける
+    CHECK(profile_of(2) == nullptr);  // 表に無い GUID は見つからない
+    CHECK(profile_of(3) == nullptr);  // パスで保存した古い値は、移行されていなければ見つからない
+    CHECK(profile_of(4) == nullptr);  // 割り当て無し
+    std::filesystem::remove_all(root);
 }

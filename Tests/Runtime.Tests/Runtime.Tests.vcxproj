@@ -118,6 +118,8 @@
     <ClCompile Include="EditorLink\LogForwarderTests.cpp" />
     <ClCompile Include="Asset\ComponentYamlTests.cpp" />
     <ClCompile Include="Asset\SceneFileTests.cpp" />
+    <ClCompile Include="Asset\MetaFileTests.cpp" />
+    <ClCompile Include="Asset\AssetRegistryTests.cpp" />
     <ClCompile Include="Scene\SceneLoaderTests.cpp" />
     <ClCompile Include="Core\FieldJsonTests.cpp" />
     <ClCompile Include="Core\FieldJsonCollectionTests.cpp" />
@@ -173,6 +175,15 @@
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
+    <ClCompile Include="Runtime\RenderExtractTests.cpp" />
+    <ClCompile Include="Runtime\TestSponzaSceneTests.cpp" />
+    <!-- Runtime.exe のモデルの表と、描画データの取り出し（FR-ECS-04）。CommandLine.cpp と同じく、同じソースをコンパイルする -->
+    <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <!-- Runtime.exe の Volume の入力の組み立て。CommandLine.cpp と同じく、同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\VolumeInputBuilder.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>

@@ -1,7 +1,9 @@
 #include "Runtime/VolumeInputBuilder.h"
 
 #include <algorithm>
+#include <utility>
 
+#include "Asset/AssetRegistry.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/LocalToWorld.h"
 #include "Scene/Scene.h"
@@ -9,6 +11,14 @@
 
 namespace SDEngine
 {
+    VolumeProfileResolver MakeGuidProfileResolver(const Asset::AssetRegistry& registry, VolumeProfileByPath by_path)
+    {
+        return [&registry, by_path = std::move(by_path)](std::string_view reference) {
+            const auto path = registry.FindPath(reference);
+            return path ? by_path(*path) : nullptr;
+        };
+    }
+
     void VolumeInputBuilder::Build(Scene::Scene& scene, const VolumeProfileResolver& resolve_profile,
                                    std::vector<RenderPipeline::VolumeInput>& out)
     {

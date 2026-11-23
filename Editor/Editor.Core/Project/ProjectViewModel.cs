@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Registration;
 
 namespace SDEngine.Editor.Core.Project;
@@ -20,6 +22,8 @@ public sealed partial class ProjectViewModel : ObservableObject
     public const string DefaultRoot = "Assets";
 
     private readonly IAssetFileSystem _fileSystem;
+    private readonly AssetDatabase? _database;
+    private readonly LogStore? _logs;
     private readonly Dictionary<string, FolderNodeViewModel> _nodes = new(StringComparer.Ordinal);
 
     [ObservableProperty]
@@ -32,10 +36,14 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     /// <param name="fileSystem">フォルダとファイルの列挙の窓口。</param>
     /// <param name="root">ツリーの根（リポジトリの直下からの相対パス）。</param>
-    public ProjectViewModel(IAssetFileSystem fileSystem, string root = DefaultRoot)
+    /// <param name="database">リネームと移動の窓口（<c>.meta</c> も一緒に動かす。FR-PRJ-05）。無いときは、リネームと移動は何もしない。</param>
+    /// <param name="logs">行き先に同じ名前があるときなどの警告の出し先（Console。D-EDT-18）。</param>
+    public ProjectViewModel(IAssetFileSystem fileSystem, string root = DefaultRoot, AssetDatabase? database = null, LogStore? logs = null)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         _fileSystem = fileSystem;
+        _database = database;
+        _logs = logs;
         Root = root;
         NavigateCommand = new RelayCommand<string>(Navigate);
         Refresh();
@@ -59,7 +67,11 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// <summary>ツリーと一覧を、ディスクから読み直す。選んでいたフォルダが残っていれば、そのまま選ぶ。</summary>
     public void Refresh()
     {
-        var keep = SelectedFolder?.RelativePath;
+        Rebuild(SelectedFolder?.RelativePath);
+    }
+
+    private void Rebuild(string? keep)
+    {
         var expanded = _nodes.Values.Where(node => node.IsExpanded).Select(node => node.RelativePath).ToHashSet(StringComparer.Ordinal);
         _nodes.Clear();
         Folders.Clear();
@@ -137,6 +149,116 @@ public sealed partial class ProjectViewModel : ObservableObject
         {
             Items.Add(new AssetItemViewModel(file, isFolder: false, OpenItem));
         }
+    }
+
+    /// <summary>名前をその場で編集している行。無いとき null。</summary>
+    public AssetItemViewModel? RenamingItem { get; private set; }
+
+    /// <summary>F2、右クリック > Rename。一覧の名前を、その場で編集する状態にする（FR-PRJ-05、D-EDT-18）。根のフォルダは変えない。</summary>
+    public void BeginRename(AssetItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (_database is null || item.RelativePath == Root)
+        {
+            return;
+        }
+        CancelRename();
+        item.EditName = item.Name;
+        item.IsRenaming = true;
+        RenamingItem = item;
+    }
+
+    /// <summary>
+    /// Enter。編集した名前で、ファイルと <c>.meta</c> を一緒にリネームする。名前が変わらない、同じ名前がある、使えない名前のときは、
+    /// 何も動かさない（変わらないとき以外は Console に警告を出す）。編集の状態は、どの場合でも終わる。Undo の対象にしない（D-EDT-18）。
+    /// </summary>
+    public void CommitRename()
+    {
+        if (RenamingItem is not { } item || _database is null)
+        {
+            return;
+        }
+        var newName = item.EditName;
+        EndRename(item);
+        if (newName.Trim() == item.Name)
+        {
+            return;
+        }
+        var result = _database.Rename(item.RelativePath, newName);
+        if (!result.Succeeded)
+        {
+            Warn(result.Message!);
+        }
+        else if (result.NewPath != item.RelativePath)
+        {
+            Reselect([(item.RelativePath, result.NewPath!)]);
+        }
+    }
+
+    /// <summary>Esc。編集をやめて、元の名前のままにする。</summary>
+    public void CancelRename()
+    {
+        if (RenamingItem is { } item)
+        {
+            EndRename(item);
+        }
+    }
+
+    private void EndRename(AssetItemViewModel item)
+    {
+        item.IsRenaming = false;
+        RenamingItem = null;
+    }
+
+    /// <summary>
+    /// アセットを、フォルダツリーか一覧のフォルダへドラッグして動かす。ファイルと <c>.meta</c> を一緒に動かし、行き先に同じ名前が
+    /// あるものは動かさずに Console に警告を出す（ほかのものは動かす）。Undo の対象にしない（D-EDT-18）。
+    /// </summary>
+    /// <param name="items">動かす行。</param>
+    /// <param name="folder">行き先のフォルダ（リポジトリの直下からの相対パス）。</param>
+    public void MoveTo(IEnumerable<AssetItemViewModel> items, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        if (_database is null)
+        {
+            return;
+        }
+        var moved = new List<(string From, string To)>();
+        foreach (var item in items.ToList())
+        {
+            var result = _database.Move(item.RelativePath, folder);
+            if (!result.Succeeded)
+            {
+                Warn(result.Message!);
+            }
+            else if (result.NewPath != item.RelativePath)
+            {
+                moved.Add((item.RelativePath, result.NewPath!));
+            }
+        }
+        if (moved.Count > 0)
+        {
+            Reselect(moved);
+        }
+    }
+
+    // 選んでいたフォルダが動いたときは、動いた先を選び直す（ツリーを作り直すと、古いパスは無くなるため）。
+    private void Reselect(IReadOnlyList<(string From, string To)> moved)
+    {
+        var selected = SelectedFolder?.RelativePath;
+        foreach (var (from, to) in moved)
+        {
+            if (selected is not null && (selected == from || selected.StartsWith(from + "/", StringComparison.Ordinal)))
+            {
+                selected = to + selected[from.Length..];
+            }
+        }
+        Rebuild(selected);
+    }
+
+    private void Warn(string message)
+    {
+        _logs?.AddEditorEntry(LogLevel.Warning, message);
     }
 
     // フォルダは、ダブルクリックで移る（Unity と同じ）。アセットを開く動作は、それぞれの要件（Inspector、シーンの読み込みなど）が足す。

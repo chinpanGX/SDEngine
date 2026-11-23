@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "Core/Math.h"
@@ -10,6 +11,7 @@
 #include "RenderHardwareInterface/Format.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/RenderScene.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -51,8 +53,16 @@ namespace SDEngine::RenderPipeline
         SimpleMeshRenderer(const SimpleMeshRenderer&) = delete;
         SimpleMeshRenderer& operator=(const SimpleMeshRenderer&) = delete;
 
-        // 今のフレーム（BeginFrame と EndFrame のあいだ）のコマンドリストに記録する。深度をクリアして model を描く。
+        // 今のフレーム（BeginFrame と EndFrame のあいだ）のコマンドリストに記録する。深度をクリアして、scene を描く
+        // （FR-ECS-04。パスは RenderScene だけを読み、ECS を見ない）。scene の model は models の番号。
+        // 描くのは、RenderScene::camera のカメラと、最初の有効な Directional の光（色 x 強さ。単位なしの係数として
+        // 使う仮のもの）、RenderScene::ambient。カメラが無いときは、深度のクリアだけをして何も描かない。
         // target のクリアは呼び出し側。target と depth の大きさは同じにする。
+        void Render(const RenderScene& scene, std::span<const GpuModel> models,
+                    RenderHardwareInterface::Texture& target, RenderHardwareInterface::Texture& depth);
+
+        // model 1 つを、camera と lighting で描く（ECS を通さない簡易の入口。--gltf の窓とテスト用）。
+        // model の draws から RenderScene を組み立てて、上の Render に渡す。
         void Render(const GpuModel& model, const Camera& camera, const SimpleLighting& lighting,
                     RenderHardwareInterface::Texture& target, RenderHardwareInterface::Texture& depth);
 
@@ -67,5 +77,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> double_sided_pipeline;
         // アップロードのリング全体の SRV の番号（リングの持ち物。ここでは返さない）。
         RenderHardwareInterface::DescriptorIndex ring_srv_index = 0;
+        // 1 モデルの入口が組み立てる RenderScene（使い回す）。
+        RenderScene single_model_scene;
     };
 }

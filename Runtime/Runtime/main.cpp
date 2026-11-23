@@ -17,6 +17,7 @@
 
 #include <windows.h>
 
+#include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
@@ -62,6 +63,8 @@
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
+#include "Runtime/ModelLibrary.h"
+#include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
 
 namespace
@@ -177,6 +180,26 @@ namespace
         std::optional<SDEngine::RenderPipeline::GpuModel> gpu_model;
         SDEngine::RenderPipeline::Camera camera;
         SDEngine::RenderPipeline::SimpleLighting lighting;
+    };
+
+    // ECS のシーンを窓に描くための一式（FR-ECS-04）。RenderExtractSystem が作る RenderScene を、SimpleMeshRenderer
+    // が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
+    struct SceneView
+    {
+        SceneView(SDEngine::RenderHardwareInterface::Device& device,
+                  SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
+                  SDEngine::RenderHardwareInterface::FrameResources& frames,
+                  const SDEngine::Asset::AssetRegistry& registry, std::filesystem::path project_root)
+            : textures(device, heap, frames), uploader(device, heap, frames, textures),
+              library(registry, std::move(project_root))
+        {
+        }
+
+        SDEngine::RenderPipeline::TextureUploader textures;
+        SDEngine::RenderPipeline::ModelUploader uploader;
+        SDEngine::ModelLibrary library;
+        std::unique_ptr<SDEngine::RenderPipeline::SimpleMeshRenderer> renderer;
+        std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
     };
 
     // モデルの箱がちょうど入る位置から、中心を見るカメラ（Z の手前から、少し上を見下ろす）。
@@ -356,6 +379,33 @@ namespace
         }
     }
 
+    // プロジェクトの根: --project-dir、無ければ exe の場所から上へたどって SDEngine.slnx
+    // のあるフォルダ。見つからなければ空。
+    std::optional<std::filesystem::path> FindProjectDirectory(const SDEngine::CommandLineOptions& options)
+    {
+        if (options.project_dir)
+        {
+            return options.project_dir;
+        }
+        std::wstring buffer(MAX_PATH, L'\0');
+        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        buffer.resize(length);
+        std::error_code error;
+        for (std::filesystem::path directory = std::filesystem::path(buffer).parent_path(); !directory.empty();
+             directory = directory.parent_path())
+        {
+            if (std::filesystem::exists(directory / "SDEngine.slnx", error))
+            {
+                return directory;
+            }
+            if (directory == directory.root_path())
+            {
+                break;
+            }
+        }
+        return std::nullopt;
+    }
+
     int32_t Run(const SDEngine::CommandLineOptions& options)
     {
         if (!options.emit_protocol_directory.empty())
@@ -376,6 +426,17 @@ namespace
         }
         SDEngine::Scene::SystemRunner system_runner(*schedule);
         LogExecutionOrder(system_runner);
+        // GUID からパスを引く表（FR-PRJ-05）。起動時に Assets/ の .meta をすべて読んで作る。Scan の警告（.meta が無い、
+        // GUID が重なる）はログに出る。Volume の Profile と Profile の Texture は、この表で引く（Profile
+        // の読み込みの配線は FR-VOL-02 とシーンの同期が足す。VolumeInputBuilder の MakeGuidProfileResolver で引ける）。
+        SDEngine::Asset::AssetRegistry asset_registry;
+        const auto project_directory = FindProjectDirectory(options);
+        if (project_directory)
+        {
+            asset_registry.Scan(*project_directory);
+            SDEngine::LogInfo(
+                std::format("GUID の表: {} 件（{}）", asset_registry.GetCount(), project_directory->generic_string()));
+        }
         // エディタとの同期（FR-EDT-14 以降）が Scene を持ち替えるまでは、起動時に作った空の Scene を回す。
         SDEngine::Scene::Scene scene;
         // エディタにつながない実行（単体の Runtime.exe）は、常に再生中として回す。
@@ -598,6 +659,28 @@ namespace
                                           gltf_view->model.CountTriangles()));
         }
 
+        // ECS のシーンの描画（FR-ECS-04）。--gltf のときは、そちらを描く。プロジェクトのフォルダが無いとき（メッシュの
+        // 参照を引けない）は作らない。RenderExtractSystem
+        // は毎フレーム動くので、メッシュとカメラが取り出されたフレームだけ描く。
+        std::optional<SceneView> scene_view;
+        struct ExtractContextReset
+        {
+            ~ExtractContextReset()
+            {
+                SDEngine::RenderExtractContext& context = SDEngine::GetRenderExtractContext();
+                context.models = nullptr;
+                context.scene = {};
+            }
+        } extract_reset;
+        if (!gltf_view && project_directory)
+        {
+            // 描画の道具（シェーダ、深度）は、描くものが取り出された最初のフレームで作る（何も描かない起動を重くしない）。
+            scene_view.emplace(**device, **heap, **frames, asset_registry, *project_directory);
+            SDEngine::GetRenderExtractContext().models = &scene_view->library;
+            // 環境光の設定が ECS に入るまでの仮の値（簡易ライティング。FR-RND-01 まで）。
+            SDEngine::GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
+        }
+
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
@@ -674,6 +757,40 @@ namespace
                     gltf_view->renderer->Render(*gltf_view->gpu_model, gltf_view->camera, gltf_view->lighting,
                                                 back_buffer, *gltf_view->depth);
                 }
+                else if (scene_view && !SDEngine::GetRenderExtractContext().scene.meshes.empty() &&
+                         SDEngine::GetRenderExtractContext().scene.camera)
+                {
+                    if (!scene_view->renderer)
+                    {
+                        SDEngine::RenderHardwareInterface::CreateDefaultSamplers(**device, **heap);
+                        auto renderer = SDEngine::RenderPipeline::SimpleMeshRenderer::Create(**device, **heap, **frames,
+                                                                                             back_buffer.GetFormat());
+                        if (!renderer)
+                        {
+                            SDEngine::LogError(
+                                std::format("簡易描画を作れない: {}", DescribeHresult(renderer.error())));
+                            return 1;
+                        }
+                        auto depth = SDEngine::RenderHardwareInterface::Texture::CreateDepthStencil(
+                            **device, back_buffer.GetWidth(), back_buffer.GetHeight());
+                        if (!depth)
+                        {
+                            SDEngine::LogError(std::format("深度を作れない: {}", DescribeHresult(depth.error())));
+                            return 1;
+                        }
+                        scene_view->renderer = std::move(*renderer);
+                        scene_view->depth = std::move(*depth);
+                    }
+                    scene_view->textures.Collect();
+                    scene_view->uploader.Collect();
+                    // 載せられなかったモデルは ModelLibrary がログに書き、そのモデルの項目は描かない。
+                    if (!scene_view->library.UploadPending(scene_view->uploader))
+                    {
+                        SDEngine::LogWarning("GPU に載せられなかったモデルがある（そのモデルは描かない）");
+                    }
+                    scene_view->renderer->Render(SDEngine::GetRenderExtractContext().scene,
+                                                 scene_view->library.GetGpuModels(), back_buffer, *scene_view->depth);
+                }
                 else
                 {
                     commands.SetDescriptorHeaps(**heap);
@@ -716,6 +833,12 @@ namespace
         {
             SDEngine::LogError(std::format("終わりの GPU の待ちに失敗した: {}", DescribeHresult(waited.error())));
             return 1;
+        }
+        if (scene_view)
+        {
+            scene_view->library.ReleaseAll(scene_view->uploader);
+            scene_view->uploader.Collect();
+            scene_view->textures.Collect();
         }
         const uint32_t errors = (*device)->GetDebugErrorCount();
         const uint32_t warnings = (*device)->GetDebugWarningCount();

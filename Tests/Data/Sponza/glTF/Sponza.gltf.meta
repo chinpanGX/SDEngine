@@ -1,0 +1,82 @@
+fileFormatVersion: 2
+guid: 3f05067ca90e4187ab4cb3ec90f69599
+ModelImporter:
+  subAssets:
+  - type: Mesh
+    name: mesh_0
+    fileID: 4300000
+  - type: Material
+    name: material_0
+    fileID: 2100000
+  - type: Material
+    name: material_1
+    fileID: 2100002
+  - type: Material
+    name: material_2
+    fileID: 2100004
+  - type: Material
+    name: material_3
+    fileID: 2100006
+  - type: Material
+    name: material_4
+    fileID: 2100008
+  - type: Material
+    name: material_5
+    fileID: 2100010
+  - type: Material
+    name: material_6
+    fileID: 2100012
+  - type: Material
+    name: material_7
+    fileID: 2100014
+  - type: Material
+    name: material_8
+    fileID: 2100016
+  - type: Material
+    name: material_9
+    fileID: 2100018
+  - type: Material
+    name: material_10
+    fileID: 2100020
+  - type: Material
+    name: material_11
+    fileID: 2100022
+  - type: Material
+    name: material_12
+    fileID: 2100024
+  - type: Material
+    name: material_13
+    fileID: 2100026
+  - type: Material
+    name: material_14
+    fileID: 2100028
+  - type: Material
+    name: material_15
+    fileID: 2100030
+  - type: Material
+    name: material_16
+    fileID: 2100032
+  - type: Material
+    name: material_17
+    fileID: 2100034
+  - type: Material
+    name: material_18
+    fileID: 2100036
+  - type: Material
+    name: material_19
+    fileID: 2100038
+  - type: Material
+    name: material_20
+    fileID: 2100040
+  - type: Material
+    name: material_21
+    fileID: 2100042
+  - type: Material
+    name: material_22
+    fileID: 2100044
+  - type: Material
+    name: material_23
+    fileID: 2100046
+  - type: Material
+    name: material_24
+    fileID: 2100048

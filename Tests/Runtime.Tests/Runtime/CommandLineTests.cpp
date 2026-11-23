@@ -50,3 +50,14 @@ TEST_CASE("bad values of the startup arguments are refused")
     // GPU に描かないのは、エディタにつなぐときだけ。
     CHECK_FALSE(Parse({"--null-render"}).has_value());
 }
+
+// FR-PRJ-05: 起動時に GUID の表を作るプロジェクトの根。
+TEST_CASE("--project-dir gives the project root for the GUID table")
+{
+    const auto options = Parse({"--project-dir", "C:/Work/Game"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->project_dir.has_value());
+    CHECK(options->project_dir->generic_string() == "C:/Work/Game");
+    CHECK_FALSE(Parse({}).value().project_dir.has_value());
+    CHECK_FALSE(Parse({"--project-dir"}).has_value());
+}

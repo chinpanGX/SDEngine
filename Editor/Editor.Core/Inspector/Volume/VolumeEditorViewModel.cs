@@ -121,7 +121,8 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
         {
             return;
         }
-        var path = ProfileFileNamer.ClonePath(Profile.Path, _store.Exists);
+        // Profile.Path は GUID の文字列のことがあるので、パスに直してから複製の名前を決める。
+        var path = ProfileFileNamer.ClonePath(_store.ResolvePath(Profile.Path) ?? Profile.Path, _store.Exists);
         _context.Undo.Execute(VolumeInspectorCommands.AssignNewProfile(_context, _store, path, source));
     }
 
