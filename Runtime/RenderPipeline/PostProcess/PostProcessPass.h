@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -7,6 +8,7 @@
 #include "Core/Result.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderPipeline/PostProcess/ColorGradingLut.h"
+#include "RenderPipeline/PostProcess/PostProcessEffects.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -50,9 +52,35 @@ namespace SDEngine::RenderPipeline
         bool encode_srgb = false; // 出力が sRGB の形式でないとき、Final が符号化する
         bool dither = false;      // カメラの Dithering
 
+        // FR-PP-02。frame、dirt_index、grain_index は呼び出し側が AddPostProcessPasses の前に入れる
+        // （Dirt と Film Grain のテクスチャの SRV の番号。0 なら引けていないので掛けない）。
+        uint32_t frame = 0;
+        uint32_t dirt_index = 0;
+        uint32_t grain_index = 0;
+        // 同梱の Film Grain のノイズ（FilmGrainLookup の 0〜9）の SRV の番号。引いたら grain_loaded
+        // を立てる（毎フレーム パスを作らないため）。
+        std::array<uint32_t, 10> grain_lookup_srv{};
+        std::array<bool, 10> grain_lookup_loaded{};
+        UberConstants uber_constants;
+        FinalConstants final_constants;
+        BloomPlan bloom_plan;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> bloom_prefilter;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> bloom_downsample;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> bloom_upsample;
+        static constexpr uint32_t MAX_BLOOM_LEVELS = 10;
+        std::array<RenderGraph::TextureHandle, MAX_BLOOM_LEVELS> bloom_down{}; // 縮小の各段（0 が最初）
+        std::array<RenderGraph::TextureHandle, MAX_BLOOM_LEVELS> bloom_up{};   // 引き伸ばしの各段
+        RenderGraph::TextureHandle bloom_result;                               // Uber が読む Bloom
+
       private:
         PostProcessViewState();
     };
+
+    // フルスクリーンの三角形の PSO（頂点は VSMain、ピクセルは pixel_entry）。PostProcess の下のシェーダーから作る。
+    [[nodiscard]] Result<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>> MakeFullscreenPipeline(
+        RenderHardwareInterface::Device& device, const RenderHardwareInterface::RootSignature& root,
+        RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& directory, const char* file,
+        RenderHardwareInterface::Format format, const char* pixel_entry = "PSMain");
 
     // LUT の焼き、Uber、Final の 3 つのパスを足す。scene_color は HDR の Scene Color、output は Rgba8Unorm か
     // Rgba8UnormSrgb。

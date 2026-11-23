@@ -120,6 +120,32 @@ namespace SDEngine::RenderPipeline
         return slot.GetSrvIndex();
     }
 
+    uint32_t MaterialCache::LoadResourceTexture(const std::filesystem::path& path)
+    {
+        const std::string key = path.generic_string();
+        if (const auto known = this->resource_textures.find(key); known != this->resource_textures.end())
+        {
+            return known->second.IsValid() ? known->second.GetSrvIndex() : 0;
+        }
+        GpuTexture& slot = this->resource_textures[key]; // 読めなかったことも覚える
+        const auto image = Asset::ImportTexture(key, Asset::ColorSpace::Linear);
+        if (!image)
+        {
+            LogWarning(LOG_CATEGORY,
+                       std::format("{} を読めない: 0x{:08X}（掛けない）", key, static_cast<uint32_t>(image.error())));
+            return 0;
+        }
+        auto uploaded = this->uploader.Upload(*image, UploadMethod::Temporary);
+        if (!uploaded)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} を GPU に載せられない: 0x{:08X}（掛けない）", key,
+                                                 static_cast<uint32_t>(uploaded.error())));
+            return 0;
+        }
+        slot = std::move(*uploaded);
+        return slot.GetSrvIndex();
+    }
+
     std::optional<Asset::LitMaterialDesc> MaterialCache::ResolveDesc(const Asset::AssetGuid& guid)
     {
         if (const auto edited = this->edits.find(guid); edited != this->edits.end())

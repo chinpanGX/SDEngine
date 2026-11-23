@@ -47,6 +47,13 @@
     <ClCompile Include="PostProcess\Overrides\ColorAdjustments.cpp" />
     <ClCompile Include="PostProcess\Overrides\Tonemapping.cpp" />
     <ClCompile Include="PostProcess\Overrides\WhiteBalance.cpp" />
+    <ClCompile Include="PostProcess\PostProcessEffects.cpp" />
+    <ClCompile Include="PostProcess\BloomPass.cpp" />
+    <ClCompile Include="PostProcess\Overrides\Bloom.cpp" />
+    <ClCompile Include="PostProcess\Overrides\Vignette.cpp" />
+    <ClCompile Include="PostProcess\Overrides\ChromaticAberration.cpp" />
+    <ClCompile Include="PostProcess\Overrides\LensDistortion.cpp" />
+    <ClCompile Include="PostProcess\Overrides\FilmGrain.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
     <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
     <ClCompile Include="Debug\LightingDebugPanel.cpp" />
@@ -68,6 +75,13 @@
     <ClInclude Include="PostProcess\Overrides\ColorAdjustments.h" />
     <ClInclude Include="PostProcess\Overrides\Tonemapping.h" />
     <ClInclude Include="PostProcess\Overrides\WhiteBalance.h" />
+    <ClInclude Include="PostProcess\PostProcessEffects.h" />
+    <ClInclude Include="PostProcess\BloomPass.h" />
+    <ClInclude Include="PostProcess\Overrides\Bloom.h" />
+    <ClInclude Include="PostProcess\Overrides\Vignette.h" />
+    <ClInclude Include="PostProcess\Overrides\ChromaticAberration.h" />
+    <ClInclude Include="PostProcess\Overrides\LensDistortion.h" />
+    <ClInclude Include="PostProcess\Overrides\FilmGrain.h" />
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
     <ClInclude Include="Debug\MaterialLightingDebugPanels.h" />
     <ClInclude Include="Debug\DebugViewSettings.h" />

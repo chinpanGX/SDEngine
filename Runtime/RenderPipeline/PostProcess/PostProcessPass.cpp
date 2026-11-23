@@ -3,7 +3,7 @@
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 
 #include <array>
-#include <bit>
+#include <cstring>
 
 #include "Core/Log.h"
 #include "RenderHardwareInterface/CommandList.h"
@@ -12,6 +12,7 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/PostProcess/BloomPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::RenderPipeline
@@ -36,47 +37,25 @@ namespace SDEngine::RenderPipeline
         void AddPaniniProjectionStub(RenderGraph::RenderGraph&, const VolumeStack&)
         {
         } // FR-PP-05
-        void AddBloomStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        } // FR-PP-04
         void AddScreenSpaceLensFlareStub(RenderGraph::RenderGraph&, const VolumeStack&)
         {
         } // FR-PP-04
+    }
 
-        // Uber の中の効果（D-PP-01 の順。LUT の適用の前後）と、Final の Film Grain。実装は FR-PP-02。
-        void UberLensDistortionStub()
+    Result<std::unique_ptr<Rhi::GraphicsPipelineState>> MakeFullscreenPipeline(
+        Rhi::Device& device, const Rhi::RootSignature& root, Rhi::ShaderCompiler& compiler,
+        const std::filesystem::path& directory, const char* file, Rhi::Format format, const char* pixel_entry)
+    {
+        const auto path = directory / "PostProcess" / file;
+        auto vertex = compiler.Compile(path, "VSMain", Rhi::ShaderStage::Vertex);
+        auto pixel = compiler.Compile(path, pixel_entry, Rhi::ShaderStage::Pixel);
+        if (!vertex || !pixel)
         {
+            return std::unexpected(E_FAIL); // 詳細はコンパイラのログ
         }
-        void UberChromaticAberrationStub()
-        {
-        }
-        void UberBloomCompositeStub()
-        {
-        }
-        void UberVignetteStub()
-        {
-        }
-        void FinalFilmGrainStub()
-        {
-        }
-
-        Result<std::unique_ptr<Rhi::GraphicsPipelineState>> MakePipeline(Rhi::Device& device,
-                                                                         const Rhi::RootSignature& root,
-                                                                         Rhi::ShaderCompiler& compiler,
-                                                                         const std::filesystem::path& directory,
-                                                                         const char* file, Rhi::Format format)
-        {
-            const auto path = directory / "PostProcess" / file;
-            auto vertex = compiler.Compile(path, "VSMain", Rhi::ShaderStage::Vertex);
-            auto pixel = compiler.Compile(path, "PSMain", Rhi::ShaderStage::Pixel);
-            if (!vertex || !pixel)
-            {
-                return std::unexpected(E_FAIL); // 詳細はコンパイラのログ
-            }
-            Rhi::GraphicsPipelineOptions options;
-            options.double_sided = true; // フルスクリーンの三角形は、裏表を見ない
-            return Rhi::GraphicsPipelineState::Create(device, root, *vertex, *pixel, format, options);
-        }
+        Rhi::GraphicsPipelineOptions options;
+        options.double_sided = true; // フルスクリーンの三角形は、裏表を見ない
+        return Rhi::GraphicsPipelineState::Create(device, root, *vertex, *pixel, format, options);
     }
 
     PostProcessViewState::PostProcessViewState() = default;
@@ -95,18 +74,22 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(lut.error());
         }
         state->lut = std::move(*lut);
-        auto uber = MakePipeline(device, root, compiler, shader_directory, "Uber.hlsl", UBER_FORMAT);
+        auto uber = MakeFullscreenPipeline(device, root, compiler, shader_directory, "Uber.hlsl", UBER_FORMAT);
         if (!uber)
         {
             return std::unexpected(uber.error());
         }
         state->uber = std::move(*uber);
-        auto final_pass = MakePipeline(device, root, compiler, shader_directory, "Final.hlsl", output_format);
+        auto final_pass = MakeFullscreenPipeline(device, root, compiler, shader_directory, "Final.hlsl", output_format);
         if (!final_pass)
         {
             return std::unexpected(final_pass.error());
         }
         state->final_pass = std::move(*final_pass);
+        if (auto bloom = CreateBloomPipelines(device, root, compiler, shader_directory, *state); !bloom)
+        {
+            return std::unexpected(bloom.error());
+        }
         return state;
     }
 
@@ -121,12 +104,22 @@ namespace SDEngine::RenderPipeline
         state.dither = dither;
         state.stack_hash = stack.ComputeHash();
         PostProcessViewState* s = &state;
+        s->uber_constants = {};
+        s->bloom_plan = MakeBloomPlan(stack, width, height);
+        FillUberEffects(stack, s->bloom_plan, s->uber_constants);
+        s->final_constants = {};
+        FillFinalEffects(stack, state.frame, s->final_constants);
+        if (state.grain_index == 0)
+        {
+            s->final_constants.grain_intensity = 0.0f; // Film Grain のテクスチャが無ければ掛けない
+        }
+        s->final_constants.grain_index = state.grain_index;
 
         AddExposureStub(graph, stack);
         AddDepthOfFieldStub(graph, stack);
         AddMotionBlurStub(graph, stack);
         AddPaniniProjectionStub(graph, stack);
-        AddBloomStub(graph, stack);
+        AddBloomPasses(graph, stack, state, scene_color);
         AddScreenSpaceLensFlareStub(graph, stack);
 
         // グラフのリソースを読み書きしない（LUT はグラフの外）ので、消されないようにする。
@@ -140,22 +133,34 @@ namespace SDEngine::RenderPipeline
             "Uber",
             [scene_color, s](RenderGraph::RenderGraphBuilder& builder) {
                 builder.Read(scene_color);
+                if (s->bloom_plan.levels > 0)
+                {
+                    builder.Read(s->bloom_result);
+                }
                 s->uber_output =
                     builder.Create("Uber Output", {.width = s->width, .height = s->height, .format = UBER_FORMAT});
                 builder.Write(s->uber_output);
             },
             [scene_color, s](RenderGraph::RenderGraphContext& context) {
-                UberLensDistortionStub();
-                UberChromaticAberrationStub();
-                UberBloomCompositeStub();
-                UberVignetteStub(); // LUT の適用（トーンマップ込み）の前（D-PP-01）
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(*s->heap);
                 commands.SetPipeline(*s->root, *s->uber, context.GetTexture(s->uber_output));
                 commands.SetViewportAndScissor(s->width, s->height);
-                const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
-                    context.GetSrvIndex(scene_color), s->lut->GetTexture().GetSrvIndex(),
-                    std::bit_cast<uint32_t>(s->exposure * s->parameters.post_exposure_scale)};
+                UberConstants constants = s->uber_constants;
+                constants.scene_color_index = context.GetSrvIndex(scene_color);
+                constants.lut_index = s->lut->GetTexture().GetSrvIndex();
+                constants.exposure = s->exposure * s->parameters.post_exposure_scale;
+                if (s->bloom_plan.levels > 0)
+                {
+                    constants.bloom_index = context.GetSrvIndex(s->bloom_result);
+                }
+                constants.dirt_index = s->dirt_index;
+                if (s->dirt_index == 0)
+                {
+                    constants.flags &= ~UBER_FLAG_BLOOM_DIRT; // Dirt のテクスチャが引けなければ掛けない
+                }
+                std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
+                std::memcpy(values.data(), &constants, sizeof(constants));
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });
@@ -167,13 +172,16 @@ namespace SDEngine::RenderPipeline
                 builder.Write(output);
             },
             [output, s](RenderGraph::RenderGraphContext& context) {
-                FinalFilmGrainStub(); // ディザの前
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(*s->heap);
                 commands.SetPipeline(*s->root, *s->final_pass, context.GetTexture(output));
                 commands.SetViewportAndScissor(s->width, s->height);
-                const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
-                    context.GetSrvIndex(s->uber_output), s->encode_srgb ? 1u : 0u, s->dither ? 1u : 0u};
+                FinalConstants constants = s->final_constants;
+                constants.input_index = context.GetSrvIndex(s->uber_output);
+                constants.encode_srgb = s->encode_srgb ? 1u : 0u;
+                constants.dither = s->dither ? 1u : 0u;
+                std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
+                std::memcpy(values.data(), &constants, sizeof(constants));
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

@@ -105,6 +105,9 @@
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
+    <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
+    <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
     <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
     <ClCompile Include="RenderPipeline\ShadowAtlasTests.cpp" />
@@ -272,6 +275,7 @@
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
+    <ClInclude Include="RenderPipeline\LensDistortionReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

@@ -1117,27 +1117,61 @@ namespace SDEngine
                                           "test_pp_white_balance.volumeprofile");
         }
 
+        Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_vignette.scene", "test_pp_vignette.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpChromaticAberration(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_chromatic_aberration.scene",
+                                          "test_pp_chromatic_aberration.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpLensDistortion(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_lens_distortion.scene",
+                                          "test_pp_lens_distortion.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpFilmGrain(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_film_grain.scene",
+                                          "test_pp_film_grain.volumeprofile");
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 15> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
-                                                            {"test_textured_quad", &RenderTexturedQuad},
-                                                            {"test_sponza", &RenderSponza},
-                                                            {"test_primitives", &RenderPrimitives},
-                                                            {"test_furnace", &RenderFurnace},
-                                                            {"test_debug_view", &RenderDebugView},
-                                                            {"test_overlay", &RenderOverlayScene},
-                                                            {"test_volume_gizmo", &RenderVolumeGizmoScene},
-                                                            {"test_placement", &RenderPlacementScene},
-                                                            {"test_render_graph", &RenderRenderGraph},
-                                                            {"test_clustered_lights", &RenderClusteredLights},
-                                                            {"test_shadows", &RenderShadows},
-                                                            {"test_pp_tonemapping", &RenderPpTonemapping},
-                                                            {"test_pp_color_adjustments", &RenderPpColorAdjustments},
-                                                            {"test_pp_white_balance", &RenderPpWhiteBalance}}};
+        constexpr std::array<TestScene, 20> TEST_SCENES = {
+            {{"test_triangle", &RenderTriangle},
+             {"test_textured_quad", &RenderTexturedQuad},
+             {"test_sponza", &RenderSponza},
+             {"test_primitives", &RenderPrimitives},
+             {"test_furnace", &RenderFurnace},
+             {"test_debug_view", &RenderDebugView},
+             {"test_overlay", &RenderOverlayScene},
+             {"test_volume_gizmo", &RenderVolumeGizmoScene},
+             {"test_placement", &RenderPlacementScene},
+             {"test_render_graph", &RenderRenderGraph},
+             {"test_clustered_lights", &RenderClusteredLights},
+             {"test_shadows", &RenderShadows},
+             {"test_pp_tonemapping", &RenderPpTonemapping},
+             {"test_pp_color_adjustments", &RenderPpColorAdjustments},
+             {"test_pp_white_balance", &RenderPpWhiteBalance},
+             {"test_pp_bloom", &RenderPpBloom},
+             {"test_pp_vignette", &RenderPpVignette},
+             {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
+             {"test_pp_lens_distortion", &RenderPpLensDistortion},
+             {"test_pp_film_grain", &RenderPpFilmGrain}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

@@ -187,6 +187,20 @@
       "license": "自作",
       "checkedOn": "2026-11-23",
       "checkedBy": "実装者"
+    },
+    {
+      "path": "Runtime/Resources/PostProcess/FilmGrain/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-24",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/Material/bloom_dirt.png",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-24",
+      "checkedBy": "実装者"
     }
   ]
 }

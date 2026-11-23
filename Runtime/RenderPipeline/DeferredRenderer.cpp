@@ -10,6 +10,7 @@
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "Core/PhysicalCamera.h"
+#include "Core/ResourceDirectory.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
@@ -28,6 +29,8 @@
 #include "RenderPipeline/Passes/GBufferPass.h"
 #include "RenderPipeline/Passes/DebugViewPass.h"
 #include "RenderPipeline/Passes/ShadowMapPass.h"
+#include "RenderPipeline/PostProcess/Overrides/Bloom.h"
+#include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -41,6 +44,54 @@ namespace SDEngine::RenderPipeline
 {
     namespace
     {
+        // FilmGrainLookup の 0〜9 に対応する、同梱のノイズのファイル名（Runtime/Resources/PostProcess/FilmGrain/）。
+        constexpr std::array<const char*, 10> GRAIN_FILE_NAMES = {
+            "Thin1.png",   "Thin2.png",   "Medium1.png", "Medium2.png", "Medium3.png",
+            "Medium4.png", "Medium5.png", "Medium6.png", "Large01.png", "Large02.png"};
+
+        // Bloom の Dirt と Film Grain のテクスチャの SRV の番号を、state に入れる（FR-PP-02）。0 なら掛けない。
+        void PrepareLensTextures(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state,
+                                 uint32_t frame)
+        {
+            state.frame = frame;
+            state.dirt_index = 0;
+            state.grain_index = 0;
+            if (stack.IsActive<Bloom>())
+            {
+                const Bloom& bloom = stack.Get<Bloom>();
+                if (bloom.dirt_intensity.value > 0.0f && !(bloom.dirt_texture.value == AssetRef{}))
+                {
+                    state.dirt_index = materials.LoadTexture(bloom.dirt_texture.value, true);
+                }
+            }
+            if (!stack.IsActive<FilmGrain>())
+            {
+                return;
+            }
+            const FilmGrain& grain = stack.Get<FilmGrain>();
+            if (grain.type.value == FilmGrainLookup::Custom)
+            {
+                state.grain_index = materials.LoadTexture(grain.texture.value, false);
+                return;
+            }
+            const auto index = static_cast<size_t>(grain.type.value);
+            if (index >= state.grain_lookup_srv.size())
+            {
+                return;
+            }
+            if (!state.grain_lookup_loaded[index])
+            {
+                state.grain_lookup_loaded[index] = true;
+                const auto directory = GetResourceDirectory();
+                if (!directory.empty())
+                {
+                    state.grain_lookup_srv[index] = materials.LoadResourceTexture(
+                        directory / "PostProcess" / "FilmGrain" / GRAIN_FILE_NAMES[index]);
+                }
+            }
+            state.grain_index = state.grain_lookup_srv[index];
+        }
+
         namespace Rhi = RenderHardwareInterface;
 
         template <typename T> Result<T> Report(Result<T> result, std::string_view what)
@@ -669,6 +720,8 @@ namespace SDEngine::RenderPipeline
             {
                 AddTransparentPass(graph, depth, d);
             }
+            PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials, *post_state,
+                                this->render_counter);
             AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *post_state, d.width,
                                  d.height, d.exposure, d.dither, d.scene_color, output);
         }
