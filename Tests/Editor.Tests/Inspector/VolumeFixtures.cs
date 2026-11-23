@@ -86,9 +86,23 @@ internal static class VolumeFixtures
 
         public EntityData Entity { get; }
 
-        public ComponentEditContext Context { get; }
+        public ComponentEditContext Context { get; private set; }
 
-        public VolumeEditorViewModel Editor { get; }
+        public VolumeEditorViewModel Editor { get; private set; }
+
+        /// <summary>
+        /// プロジェクトのアセットの窓口（<see cref="AssetReferenceCatalog"/>）を、文脈に足して Inspector を作り直す。呼ぶ前に、アセットのファイルを置いておく。
+        /// </summary>
+        public AssetDatabase AttachCatalog()
+        {
+            var database = new AssetDatabase(Root);
+            database.Refresh();
+            var catalog = new AssetReferenceCatalog(database, new SDEngine.Editor.Core.Project.PhysicalAssetFileSystem(Root));
+            Editor.Dispose();
+            Context = Context with { Assets = catalog };
+            Editor = new VolumeEditorViewModel(VolumeData, Context);
+            return database;
+        }
 
         /// <summary>シーンの中の Volume コンポーネントそのもの。</summary>
         public ComponentData VolumeData => Scene.Find(Entity.Id)!.FindComponent("Volume")!;

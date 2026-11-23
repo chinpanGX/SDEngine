@@ -281,11 +281,12 @@ public class VolumeEditorViewModelTests
         var mask = all.Parameter("mask");
         var response = all.Parameter("response");
 
-        // 見本のファイルの Texture は前の形（パスの文字列）。.meta が無い（GUID に直せない）ので、そのまま出す。
+        // 見本のファイルの Texture は前の形（パスの文字列）。.meta が無い（GUID に直せない）ので、値は残し、欄には「見つからない」を出す（元のパスはツールチップ）。
         var field = Assert.IsType<AssetReferenceFieldViewModel>(mask.ValueRow);
         Assert.Equal("Texture", field.AssetType);
         Assert.False(field.IsNone);
-        Assert.Equal("Assets/Textures/Mask.png", field.DisplayText);
+        Assert.Equal("Missing (Texture)", field.DisplayText);
+        Assert.Equal("Assets/Textures/Mask.png", field.ToolTipText);
         Assert.Equal("2 keys", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
 
         var guid = AssetGuid.NewId();
@@ -310,8 +311,46 @@ public class VolumeEditorViewModelTests
         rig.Undo.Undo();
         rig.Undo.Undo();
 
-        Assert.Equal("Assets/Textures/Mask.png", field.DisplayText);
+        Assert.Equal("Missing (Texture)", field.DisplayText);
         Assert.Equal("2 keys", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
+    }
+
+    [Fact]
+    public void Texture_picker_in_a_volume_lists_project_textures_and_assigns_one_with_its_name_and_undo()
+    {
+        using var rig = new VolumeFixtures.Rig(VolumeFixtures.ProfilePath);
+        rig.WriteFile("Assets/Textures/Mask.png", "x");
+        var database = rig.AttachCatalog();
+        database.TryGetGuid("Assets/Textures/Mask.png", out var guid);
+        var mask = rig.Editor.Overrides.Component("TestVolumeAll").Parameter("mask");
+        var field = Assert.IsType<AssetReferenceFieldViewModel>(mask.ValueRow);
+
+        var picker = field.CreatePicker();
+        var item = Assert.Single(picker.Items, candidate => candidate.Name == "Mask");
+        picker.Choose(item);
+
+        var stored = Assert.IsType<JsonObject>(rig.Profile.Find("TestVolumeAll")!.Parameters["mask"].Value);
+        Assert.Equal(guid.ToString(), stored["guid"]!.GetValue<string>());
+        Assert.Equal("Mask", field.DisplayText);
+        Assert.Equal(1, rig.Undo.UndoCount);
+        rig.Undo.Undo();
+        Assert.Equal("Missing (Texture)", field.DisplayText);
+    }
+
+    [Fact]
+    public void A_texture_sub_asset_keeps_its_64_bit_file_id_in_the_profile_and_through_save_and_reload()
+    {
+        using var rig = new VolumeFixtures.Rig(VolumeFixtures.ProfilePath);
+        var field = Assert.IsType<AssetReferenceFieldViewModel>(rig.Editor.Overrides.Component("TestVolumeAll").Parameter("mask").ValueRow);
+        var guid = AssetGuid.NewId();
+        const long FileId = 9007199254740993;   // 2^53 + 1（double では表せない）
+
+        Assert.True(field.Drop(new SDEngine.Editor.Core.Project.AssetDragData(guid, FileId, "Texture2D")));
+
+        var stored = Assert.IsType<JsonObject>(rig.Profile.Find("TestVolumeAll")!.Parameters["mask"].Value);
+        Assert.Equal(FileId, stored["fileID"]!.GetValue<long>());
+        var again = VolumeProfileSerializer.Read(VolumeProfileSerializer.Write(rig.Profile), rig.Schema);
+        Assert.Equal(FileId, again.Find("TestVolumeAll")!.Parameters["mask"].Value!["fileID"]!.GetValue<long>());
     }
 
     [Fact]

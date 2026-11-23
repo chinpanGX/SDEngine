@@ -12,6 +12,8 @@ namespace SDEngine.Editor.Core.Assets;
 public static class PathReferenceMigration
 {
     /// <summary>Texture の本体を指す fileID。ほかのアセット参照（FR-INS-07 の欄）と同じ形で、サブアセットでない普通のアセットの fileID。</summary>
+    private const long LegacyTextureMainFileId = 2800000;
+
     public const long TextureMainFileId = Project.AssetDragData.MainAssetFileId;
 
     /// <summary>
@@ -50,7 +52,11 @@ public static class PathReferenceMigration
             var schema = document.Schema.FindVolumeOverride(component.TypeName);
             foreach (var (name, parameter) in component.Parameters)
             {
-                if (schema?.FindField(name) is { FieldType: "ref" }
+                if (schema?.FindField(name) is { FieldType: "ref" } && NormalizeLegacyMainFileId(parameter.Value, database))
+                {
+                    count++;
+                }
+                else if (schema?.FindField(name) is { FieldType: "ref" }
                     && parameter.Value is JsonValue value && value.TryGetValue<string>(out var path)
                     && !string.IsNullOrWhiteSpace(path) && database.TryGetGuid(path, out var guid))
                 {
@@ -60,5 +66,21 @@ public static class PathReferenceMigration
             }
         }
         return count;
+    }
+
+    // 前の移行処理は、Texture の本体の fileID を 2800000（Unity の Texture2D の本体）で書いた。今の本体は 0。
+    // GUID が今あるアセットを指し、そのアセットに fileID 2800000 のサブアセットが無い（単体の Texture）ときだけ 0 に直す。
+    private static bool NormalizeLegacyMainFileId(JsonNode? value, AssetDatabase database)
+    {
+        if (value is not JsonObject reference || reference["fileID"] is not JsonValue id || !id.TryGetValue<long>(out var fileId)
+            || fileId != LegacyTextureMainFileId
+            || reference["guid"] is not JsonValue guidNode || !guidNode.TryGetValue<string>(out var guidText)
+            || !AssetGuid.TryParse(guidText, out var guid) || !database.TryGetPath(guid, out var path)
+            || database.GetSubAssets(path).Any(sub => sub.FileId == fileId))
+        {
+            return false;
+        }
+        reference["fileID"] = TextureMainFileId;
+        return true;
     }
 }
