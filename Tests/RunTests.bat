@@ -102,6 +102,11 @@ dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c 
 call :record "L0 C# build: Editor.Windows.Tests"
 if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
 
+rem ---- L1 asset files (43_assets 3.1, 3.4): independent of the builds ----
+>> "%LOG%" echo ===== L1 asset files and licenses =====
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\CheckAssets.ps1" >> "%LOG%" 2>&1
+call :record "L1 asset files and licenses (43_assets 3.1, 3.4)"
+
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
