@@ -15,6 +15,7 @@ using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
+using SDEngine.Editor.Core.Placement;
 using SDEngine.Editor.Core.Playback;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.SceneView;
@@ -78,8 +79,10 @@ public partial class MainWindow : Window
         _connection = connection;
         _logs = logs;
         var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
-        // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。
-        _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema);
+        // Scene View（FR-SV-01）。作成メニューの位置（FR-PLC-01）が、そのカメラの記録を使うので、先に作る。
+        var sceneView = new SceneViewViewModel(Selection, connection.Channel);
+        // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。作ったものは Scene View の注視点に置く（FR-PLC-01）。
+        _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema, new PlacementService(sceneView.CameraState));
         // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
         var playback = new PlaybackViewModel(connection.Channel);
         var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter());
@@ -95,7 +98,6 @@ public partial class MainWindow : Window
         new StatsHandler(viewModel.StatusBar).Attach(_events);
         playback.Attach(_events);
         // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
-        var sceneView = new SceneViewViewModel(Selection, connection.Channel);
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
         new ShortcutDispatcher(undoCommands, WriteWarning, Selection, connection.Channel).Attach(_events);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
