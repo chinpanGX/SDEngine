@@ -21,7 +21,7 @@
 | RenderPipeline | `RenderPipeline/Volume/VolumeComponent.h`（変える） | `VolumeComponent::IsActive() const` | 効果が 0 でないかを返す仮想関数。既定は true（FR-VOL-01 で作った入口を、パスを足すかどうかの判定に使う形にする）。各オーバーライドは、URP の同じ VolumeComponent の `IsActive()` と同じ条件で上書きする（D-CNV-06。拡張の Exposure は HDRP に合わせる） |
 | RenderPipeline | `RenderPipeline/Volume/VolumeStack.h`（足す） | `VolumeStack::GetComponent<T>() const`、`VolumeStack::IsActive<T>() const` | ブレンド後の値の `T` を返す（URP の `VolumeStack.GetComponent<T>()` と同じ名前）。`IsActive<T>()` は `GetComponent<T>().IsActive()`。型から入れ物を引くのは、登録の番号の配列の添字で行い、ヒープを確保しない（D-ENG-37） |
 | RenderPipeline | `RenderPipeline/Volume/VolumePasses.h` | `SDEngine::RenderPipeline::AddVolumePass<T>(RenderGraph&, const VolumeStack&, std::string_view name, Setup&&, Execute&&)` | `stack.IsActive<T>()` が false なら `AddPass` を呼ばずに false を返す。true なら `RenderGraph::AddPass`（FR-RG-01）に渡して true を返す。条件は `AddPass` と同じ `requires`（D-ENG-29）。効果のパスは、このあと（FR-PP-01〜07、FR-RND-07）すべてこの関数で足す |
-| RenderPipeline | `RenderPipeline/Volume/Overrides/DummyOverrideA.h/.cpp`（変える） | `DummyOverrideA::IsActive()` | テストのための条件（「確認したいこと」の 1）。URP に対応する型が無いので、この型だけの条件 |
+| RenderPipeline | `RenderPipeline/Volume/Overrides/DummyOverrideA.h/.cpp`（変える） | `DummyOverrideA::IsActive()` | テストのための条件（決めたこと 3）。URP に対応する型が無いので、この型だけの条件 |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/VolumePassSkipTests.cpp` | — | 受け入れ条件 1。テストの中で `AddVolumePass<DummyOverrideA>` でテスト専用のパス（`"DummyOverridePass"`）を足し、`Compile()` のあとの `CaptureSnapshot()`（FR-RG-06。カリングされたパスも載る）にそのパスがあるかを比べる |
 
 - テスト専用のパスはテストのコードの中で足す。製品のレンダラ（`DeferredRenderer`）には足さない。
@@ -32,7 +32,7 @@
 ### 手順
 
 1. `VolumeStack::GetComponent<T>()` と `IsActive<T>()` を足す。テストを先に書く（下の 1）。
-2. `DummyOverrideA::IsActive()` を上書きする（「確認したいこと」の 1 の答えの条件）。
+2. `DummyOverrideA::IsActive()` を上書きする（決めたこと 3 の条件）。
 3. `VolumePasses.h` の `AddVolumePass<T>` を作る。テストを先に書く（下の 2、3）。
 4. `Tests\RunTests.bat Debug` と `Release` を回す。毎フレームのヒープ確保（NFR-11）の行が今までどおり通ることを確かめる。
 
@@ -92,11 +92,11 @@ TEST_CASE("a pass of an active override is registered in the render graph")
 - FR-VOL-01 で作った `VolumeStack` が、型から入れ物を引く方法（登録の番号か、型の名前の表か）。名前の表なら、毎フレームの引きで文字列を作らないこと（D-ENG-37）。
 - `CaptureSnapshot()`（FR-RG-06）の `PassInfo` の名前の型（`std::string` か `std::string_view`）。テストの比べ方をそれに合わせる。
 
-### 確認したいこと
-
-1. `DummyOverrideA::IsActive()` の条件。決めたことの 2 は「URP の同じ VolumeComponent の `IsActive()` と同じ条件」だが、ダミーには URP の対応する型が無い。案: FR-INS-06 で作った Float のパラメータが 0 より大きいときだけ true（URP の Bloom の `intensity > 0` と同じ形）。Bool のパラメータは条件に使わない。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
-- テスト用ダミーオーバーライド（FR-VOL-03）と、それに対応するテスト専用のパスで確かめる。各効果の分は、その効果の要件でテストを足す。
-- 各オーバーライドの `IsActive()` は、URP の各 VolumeComponent の `IsActive()` と同じ条件にする（D-CNV-06。拡張の Exposure は HDRP に合わせる）。
+1. テスト用ダミーオーバーライド（FR-VOL-03）と、それに対応するテスト専用のパスで確かめる。各効果の分は、その効果の要件でテストを足す。
+2. 各オーバーライドの `IsActive()` は、URP の各 VolumeComponent の `IsActive()` と同じ条件にする（D-CNV-06。拡張の Exposure は HDRP に合わせる）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: `DummyOverrideA::IsActive()` は、テスト用ダミーオーバーライド（FR-VOL-03）の Float のパラメータが 0 より大きいときだけ true にする（URP の Bloom の `intensity > 0` と同じ形）。Bool のパラメータは条件に使わない。理由: 実際の効果と同じ形の条件で確かめられ、条件を変えるときもこの関数だけで済む。

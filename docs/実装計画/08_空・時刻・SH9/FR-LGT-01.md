@@ -23,7 +23,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[30_LightingとGameVi
 | Editor.Core | `Editor.Core/Lighting/EnvironmentSettingsViewModel.cs` | `EnvironmentSettingsViewModel` | Sky（選択肢は Physically Based Sky の 1 つだけ）、Sun Source（Directional Light の参照の欄。FR-INS-03 の参照の欄を使い回し、Light の Type が Directional のエンティティだけを受ける）、Environment Intensity、Reflection Intensity（スライダーと数値。範囲は Unity と同じ。D-RND-10）。変更は Undo のコマンドで行い（D-EDT-10）、ランタイムに送る |
 | Editor.Core | `Editor.Core/Undo/SetEnvironmentSettingsCommand.cs` | `SetEnvironmentSettingsCommand` | `EnvironmentSettings` の前後の値を持つ Undo のコマンド（`IUndoableCommand`）。スライダーを動かしている間の変更は 1 つにまとめる（03 の `UndoTransaction` と同じ扱い） |
 | Editor | `Editor/Lighting/LightingWindow.xaml(.cs)` | `LightingWindow` | S-13 の Environment の節。属性で自己登録するパネル（D-EDT-09）。Window メニューから開く（置き場所は「実装で確かめること」）。AutomationId は `Lighting.Environment.Sky`、`.SunSource`、`.EnvironmentIntensity`、`.ReflectionIntensity` |
-| Editor.Core | 通信（D-ENG-52 の (4)。`Protocol/protocol.json` に足す） | Environment の変更のメッセージ | 受け取ったランタイムが、シーンの RenderSettings の値を書き換える。シーン全体の送り直し（21 §3.4）にも RenderSettings を入れる（形は「確認したいこと」の 1） |
+| Editor.Core | 通信（D-ENG-52 の (4)。`Protocol/protocol.json` に足す） | Environment の変更（`DocPatch`。決めたこと 1） | 受け取ったランタイムが、シーンの RenderSettings の値を書き換える。シーン全体の送り直し（21 §3.4）では、シーンの YAML に入っている RenderSettings（`--- !u!104 &2`）をそのまま読む。新しいメッセージは足さない（決めたこと 1） |
 | RenderPipeline | `RenderPipeline/Lighting/EnvironmentLightingSettings.h` | `SDEngine::RenderPipeline::EnvironmentLightingSettings` | Environment Intensity（SH9 の拡散の倍率）、Reflection Intensity（鏡面の IBL と Reflection Probe の倍率）（D-RND-10）。FR-RND-05 の `EnvironmentLighting` がこれを持ち、Deferred Lighting と MToon の GI Equalization に掛ける |
 | Scene | `Scene/RenderSettings.h/.cpp` | `SDEngine::Scene::RenderSettings` | ランタイムのシーンが持つ RenderSettings（`sun`、`ambient_intensity`、`reflection_intensity`）。シーンの YAML の読み込み（`LoadSceneYaml`）と書き出し（`WriteSceneYaml`）で、C# と同じバイト列にする（D-ENG-62 (5)） |
 | EditorLink | `Runtime/EditorLink/SceneCommandApplier.cpp`（変更） | — | Environment の変更のメッセージを受け、`Scene::RenderSettings` を書き換える |
@@ -143,7 +143,7 @@ TEST_CASE("ResolveSunLight uses the sun source when it is a directional light")
 
 - Unity の RenderSettings の項目名と、Environment Intensity（Unity の Intensity Multiplier）と Reflection Intensity の範囲を、Unity のファイルとドキュメントで確かめる（D-ENG-62 (2)、D-RND-10）。
 - Window メニューのどこに置くか（Unity は Window > Rendering > Lighting）を、メニュー（FR-EDT-05）の並びに合わせる。
-- Sun Source の欄に Directional Light 以外の Light を落としたときの扱いを、参照の欄（FR-INS-03）の `requires` の仕組みでできるか確かめる。できなければ「確認したいこと」に足して報告する。
+- Sun Source の欄に Directional Light 以外の Light を落としたときの扱いを、参照の欄（FR-INS-03）の `requires` の仕組みでできるか確かめる。できなければ、後から変えやすい形で決めて（D-PH-31）、決めた内容と理由をコミットの本文に「自己解決: ...」の行で書く。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
@@ -156,7 +156,7 @@ TEST_CASE("ResolveSunLight uses the sun source when it is a directional light")
 - 空と環境光は Lighting の Sun Source のライトを使い、Time Of Day は自分の Sun Source を回す。2 つが別のライトを指すときの警告は FR-TOD-03 で作る（D-TOD-04）。
 - Sun Source が空のときは、シーンで最も明るい Directional Light を使う（D-TOD-04）。
 
-### 確認したいこと
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-1. RenderSettings の値をエディタからランタイムへ送るメッセージの形。[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §3.4 のシーンのデータの同期は、エンティティとコンポーネントの編集が前提で、GameObject を持たない RenderSettings の置き場所が決まっていない（案: シーン全体の送り直しに RenderSettings を入れ、編集は RenderSettings 専用のメッセージ 1 つで 3 つの値を送る）。
-2. Sun Source が指すライトが消されたときの扱い（案: Unity と同じく参照は無参照に戻り、空のときの規則で最も明るい Directional Light を使う。Undo で消したライトを戻すと参照も戻る）。
+1. 自己解決（D-PH-31）: RenderSettings の値は、シーンのドキュメントへの `DocPatch{guid, path, value}`（FR-INS-08 の決めたこと 3 と同じ命令）で送る。`guid` はシーンの GUID、`path` は RenderSettings の中の経路（例: `RenderSettings.m_AmbientIntensity`、`RenderSettings.m_Sun`）。1 回の編集で 3 つの値を変えるとき（Undo など）は `DocPatch` を続けて送る。全体送り直し（`SyncDoc` のシーンの YAML）には RenderSettings がそのまま入る（決めたこと（D-ENG-62）の `--- !u!104 &2`）。ランタイムは `path` の先頭が `RenderSettings` のものを、RenderSettings を持つ 1 つのリソースへ写す関数 1 つで受ける。理由: 新しいメッセージを足さずに済み、RenderSettings の項目を足すときも経路が増えるだけで済む。
+2. 自己解決（D-PH-31）: Sun Source が指すライトが消されたときは、参照の値（エンティティの GUID）を消さずに残し、解決できないあいだは空として扱って、空のときの規則（最も明るい Directional Light。FR-RND-05 の決めたこと 5）で選ぶ。Inspector の欄は Unity と同じく「Missing」と出す（参照の欄（FR-INS-03）の解決できない参照の出し方）。Undo で消したライトが同じ GUID で戻ると、参照もそのまま解決する。理由: 消したときに参照を書き換える処理と、その Undo が要らず、ほかの参照の欄とも同じ扱いになる。

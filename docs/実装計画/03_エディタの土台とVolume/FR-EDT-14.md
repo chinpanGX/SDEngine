@@ -143,6 +143,13 @@ public async Task FullResync_DoesNotLoadTheSameAssetAgain()
 | 6. ハッシュ関数の一致 | C++ と C# の `Hash64Tests`、`SceneDigestTests` | `Build/test-log.txt` |
 | （規約）警告 0 | `RunTests.bat` の L0 | `Build/test-results.txt` |
 
+### 先に要るもの
+
+- FR-ECS-06: `SceneDocument` とシーン YAML の読み書き。
+- FR-EDT-03: 命令の適用、メッセージとイベントの送受信。
+- FR-PRJ-05: GUID、`.meta` とアセットの表。
+- FR-EDT-01: エディタとランタイムの接続。
+
 ### 実装で確かめること
 
 - 数百エンティティでの digest の計算時間（上の手順 8）。測った値を記録する。

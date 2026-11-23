@@ -51,6 +51,12 @@
 - 「Volume の Inspector」（FR-INS-06）は、Volume のコア（FR-VOL-01）に依存する。
 - 「Color Curves 用カーブエディタ」（FR-INS-10）は、カラーグレーディング（FR-PP-04）の Color Curves で使う。
 
+Camera の Dithering は bool で既定は off。ポストプロセスの画像テストでは on にする（FR-PP-01）。Color Curves の編集範囲は time、value ともに 0〜1 の正方形とし、キーは範囲内で動かす（FR-INS-10）。（D-DOC-101）
+
+Light の Range は既定 10 m、Spot Angle は 30°、Inner Spot Angle は 21.80208°。Depth Bias と Normal Bias はいずれも既定 1、範囲 0〜10。物理カメラの既定値は f/16、1/200 秒、ISO 200（FR-RND-02〜04）。（D-DOC-102）
+
+任意機能 FR-RND-09 の Directional の影フィルタ（既定 PCF 5×5、選択肢 PCSS）と拡散の式（既定 Lambert、選択肢 Burley）は Render Pipeline Asset で選ぶ。FR-RND-10 の Camera の表示順は None、FXAA、TAA とし、保存する FXAA の値は 2 とする。（D-DOC-103）
+
 ## 3. 決定事項
 
 ### 3.1 03_decisions.md の決定
@@ -259,7 +265,7 @@ Add Component のポップアップ（Rendering を開いたところ）:
 - Light の Intensity は物理単位（Directional は lux、Point / Spot は lm / cd。D-CNV-04）。Type によって単位と項目（Range、Spot Angle など）が変わる。単位は、Type ごとの単位の表をエディタに持って切り替える（D-EDT-17）。
 - Add Component は検索とカテゴリ付き。追加済みのものは (added) と灰色。Skinned Mesh Renderer は「セルルック、スキニング、アニメーション」を作るときに、Reflection Probe は「大気散乱の空と環境光」（FR-RND-05）を作るときに、一覧に足す。Clip Key Input（項目なし）と Orbit Camera（項目は Target）は、「キーでのクリップの切り替え」（FR-PLAY-02）と「再生中のカメラ」（FR-PLAY-03）を作るときに一覧に足す（[31_再生中の入力とカメラ.md](31_再生中の入力とカメラ.md)。未確定事項 P-31-03 の推奨。2026-11-21、利用者の決定）。
 - Light の Shadow Type は No Shadows / Soft Shadows（Unity と同じ名前）。Depth Bias と Normal Bias は Shadow Type の下に並べ、「影（CSM・シャドウアトラス）」（FR-RND-04）を作るときに足す（3.6 節）。
-- Camera の項目は、Unity の名前で Projection、Field Of View、Clipping Planes（Near、Far）、Volume Mask の順。表示名は FR-INS-02 の Nicify の規則で作る。Anti-aliasing（None / TAA。既定は TAA）は「TAA とジッタ」（FR-RND-06）を作るときに、絞り・シャッター速度・ISO は「固定露出と暫定トーンマップ」（FR-RND-02）を作るときに足す（絞り・シャッター速度・ISO は、「Exposure（自動・物理カメラ）」（FR-PP-03）で Exposure の Physical Camera モードに移す）。Mesh Renderer の項目は Materials（Material のアセット参照の並び。Unity の配列の見せ方で出す。表示は「GUID と .meta」（FR-PRJ-05）のあとの「アセット参照フィールドの割り当て」（FR-INS-07）。D-EDT-27）。ほかの項目は、それぞれの機能を作るときに足す（3.6 節）。
+- Camera の項目は、Unity の名前で Projection、Field Of View、Clipping Planes（Near、Far）、Volume Mask の順。表示名は FR-INS-02 の Nicify の規則で作る。Anti-aliasing（None / TAA。既定は TAA）は「TAA とジッタ」（FR-RND-06）を作るときに、絞り・シャッター速度・ISO は「固定露出と暫定トーンマップ」（FR-RND-02）を作るときに足す（絞り・シャッター速度・ISO は、「Exposure（自動・物理カメラ）」（FR-PP-03）で Camera に保持し、Exposure の Physical Camera モードが描画対象のカメラから読む（D-DOC-119））。Mesh Renderer の項目は Materials（Material のアセット参照の並び。Unity の配列の見せ方で出す。表示は「GUID と .meta」（FR-PRJ-05）のあとの「アセット参照フィールドの割り当て」（FR-INS-07）。D-EDT-27）。ほかの項目は、それぞれの機能を作るときに足す（3.6 節）。
 - Camera は Volume Mask（LayerMask。既定は全 Layer。選び方は 3.4 節の「LayerMask の選び方」）を持つ。Volume は、カメラの Volume Mask に、Volume のエンティティの Layer が含まれるときだけ効く（[13_Volume.md](../描画/13_Volume.md) §3.2。未確定事項 X-13-01 の推奨。2026-11-21、利用者の決定）。
 
 ### S-09 Inspector: Material（Lit）

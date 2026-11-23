@@ -32,7 +32,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[12_描画](../../仕
 | RenderPipeline（変更） | `RenderPipeline/Passes/DeferredLightingPass.h/.cpp`（FR-RND-01） | — | IBL のスタブを、プリフィルタ済みキューブ ＋ DFG LUT（鏡面）、SH9（拡散）、Reflection Probe の Box Projection に替える。マルチスキャッタリング補償を DFG LUT で入れる（`Brdf.hlsli` の入口） |
 | RenderPipeline（変更） | `RenderPipeline/Toon/ToonAmbient.h/.cpp`（FR-TOON-02） | `ToonAmbient` | SH9 の L0 の形で返していた定数の環境光（D-TOON-09）を、`EnvironmentCube` の SH9 に差し替える（[12_描画](../../仕様書/描画/12_描画.md) §3.2）。GI Equalization の式は変えない |
 | RenderPipeline（変更） | `RenderPipeline/RenderScene.h/.cpp`（FR-ECS-04） | `RenderScene` | 太陽（ライトの向き、色、照度）と `ReflectionProbeData` の一覧を足す |
-| Scene | `Scene/Components/ReflectionProbe.h/.cpp` | `SDEngine::Scene::ReflectionProbe` | Reflection Probe コンポーネント。データだけ（D-ECS-05）。`box_size`（既定 10, 10, 10）、`box_offset`（既定 0, 0, 0）、`box_projection`（既定 false）。型情報の名前は Unity のシリアライズ名から `m_` を除いたもの（`boxSize`、`boxOffset`、`boxProjection`。D-ENG-61 (7)）。`SDENGINE_COMPONENT` で登録し、クラス ID は Unity の Reflection Probe と同じ 215（D-ENG-59 (A)）。Add Component の一覧に出る（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) の Add Component の注） |
+| Scene | `Scene/ReflectionProbe.h/.cpp` | `SDEngine::Scene::ReflectionProbe` | Reflection Probe コンポーネント。データだけ（D-ECS-05）。`box_size`（既定 10, 10, 10）、`box_offset`（既定 0, 0, 0）、`box_projection`（既定 false）。型情報の名前は Unity のシリアライズ名から `m_` を除いたもの（`boxSize`、`boxOffset`、`boxProjection`。D-ENG-61 (7)）。`SDENGINE_COMPONENT` で登録し、クラス ID は Unity の Reflection Probe と同じ 215（D-ENG-59 (A)）。Add Component の一覧に出る（[25_Inspector](../../仕様書/エディタ/25_Inspector.md) の Add Component の注） |
 | Scene | `Scene/Lighting/SunLight.h/.cpp` | `SDEngine::Scene::ResolveSunLight(const Scene&)` | 太陽にするライトのエンティティを返す（無ければ空）。この要件では、シーンで最も明るい Directional Light（Lighting の Sun Source が空のときの規則。D-TOD-04）。Sun Source の参照は「Lighting ウィンドウの Environment」（FR-LGT-01）で足す |
 | Runtime.exe（変更） | `Runtime/Runtime/RenderExtractSystem.cpp`（FR-ECS-04） | `RenderExtractSystem` | `ResolveSunLight` で決めた太陽と、Reflection Probe（Transform のワールド行列で箱をワールドにする）を `RenderScene` に詰める。コンテナは使い回す（NFR-11） |
 | シェーダ | `Runtime/Shaders/Sky/AtmosphereCommon.hlsli` | `RayleighPhase`、`CornetteShanksMiePhase`、`SampleMedium`、`RayIntersectSphere` ほか | 大気の媒質と位相関数の式。CPU 参照実装と同じ式（同じ定数）にする |
@@ -51,7 +51,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[12_描画](../../仕
 
 ### 手順
 
-0. 前の要件の形を確かめる: `DeferredLightingPass` の IBL のスタブの入口（`LightingStubs.hlsli` の `SampleIblStub`）、`ToonAmbient` の SH9 の L0 の形、`RenderScene` の並び、`VolumeComponent` の自己登録のマクロ、Light コンポーネントのファイルの置き場所（`Scene/Light.h` か `Scene/Components/Light.h`）。新しいコンポーネントは、今あるコンポーネントと同じフォルダに置く。
+0. 前の要件の形を確かめる: `DeferredLightingPass` の IBL のスタブの入口（`LightingStubs.hlsli` の `SampleIblStub`）、`ToonAmbient` の SH9 の L0 の形、`RenderScene` の並び、`VolumeComponent` の自己登録のマクロ、新しいコンポーネントは、今あるコンポーネントと同じ `Scene/` の直下に置く（FR-TOON-05 の決めたこと 3）。
 1. CPU 参照実装（`AtmosphereReference`）と `AtmosphereParameters` を作る。CPU だけの単体テストで、透過率が距離 0 で 1、地平線の下で 0 になることを確かめる。
 2. SH9 を作る。テストを先に書く（下の 1）。`Sh9.hlsli` と CPU 参照実装の基底の定数は、同じ値を書いたヘッダを両方が読む形にする（07 の `MToonShading.h` と同じく、`Runtime/Shaders/` を C++ の include のパスに足す）。
 3. Box Projection を作る。テストを先に書く（下の 2）。
@@ -174,10 +174,10 @@ TEST_CASE("ResolveSunLight picks the brightest directional light when no sun sou
 3. Reflection Probe はベイクせず、置いたとき、動かしたとき、環境キューブを作り直したときに実行時にキャプチャする。項目は Unity と同じ名前で Box Size、Box Offset、Box Projection だけ。
 4. 3 つの LUT の解像度は Hillaire 2020 の論文の値から始め、測った誤差を記録する。
 
-### 確認したいこと
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-1. 「最も明るい Directional Light」の比べ方。Light の Intensity（lux）だけで比べるか、Color の輝度を掛けた値で比べるか。同じ明るさのときにどれを選ぶか（案: Intensity × Color の輝度で比べ、同じなら Hierarchy の順で先のもの）。
-2. 環境キューブ、Reflection Probe のキャプチャ、鏡面プリフィルタの解像度と mip の数、DFG LUT の解像度と形式（案: キューブは 1 面 128（Unity の Reflection Probe の既定）、プリフィルタは mip ごとに粗さを等間隔に割り当てる、DFG LUT は 128×128 の `R16G16_FLOAT`）。
-3. Reflection Probe が重なるとき、どのプローブの外にもいるときの選び方（Unity は 2 つをブレンドする）。案: 画素を含む箱のうち最も小さい 1 つを使い、どれにも入らなければ空の環境キューブを使う。
-4. `test_sky` のカメラの露出（絞り、シャッター速度、ISO）と、Directional Light の照度。太陽高度ごとに露出を変えるか、3 枚とも同じにするか（案: 3 枚とも同じ値。Sunny 16 に近い f/16、1/125 秒、ISO 100、照度は 100000 lux）。
-5. 空に太陽の円盤を描くか（HDRP の Physically Based Sky は Directional Light の角直径で描く）。描くなら、角直径を Light に足すか、固定値にするか。
+5. 自己解決（D-PH-31）: 「最も明るい Directional Light」は、Intensity（lux）× Color の輝度（Rec.709 の係数 0.2126、0.7152、0.0722）で比べ、同じ値なら Hierarchy の順で先のものを選ぶ。有効でない（コンポーネントかエンティティが無効の）ライトは除く。比べ方は `FindBrightestDirectionalLight()` の 1 か所に置き、Lighting（FR-LGT-01）と Time Of Day（FR-TOD-03）の両方がこれを呼ぶ。理由: 色付きのライトも見た目の明るさで選べ、比べ方を変えるときも 1 か所で済む。
+6. 自己解決（D-PH-31）: 暫定値を `EnvironmentSettings` の 1 か所に置く。環境キューブと Reflection Probe のキャプチャは 1 面 128 × 128（Unity の Reflection Probe の既定）、`R16G16B16A16_FLOAT`。鏡面プリフィルタは同じキューブの mip 8 段（128 から 1）で、mip i の知覚の粗さを i / 7 に割り当てる。DFG LUT は 128 × 128 の `R16G16_FLOAT`。キャプチャと プリフィルタのパスの GPU 時間（FR-DBG-03 の `--pass-timings`）を記録し、最後の人の確認で値を決める。理由: 値を変えるときに構造体の既定値だけを変えればよく、シェーダは mip の数を定数で受ける。
+7. 自己解決（D-PH-31）: 画素を含む Reflection Probe の箱のうち、体積が最も小さい 1 つを使い、どの箱にも入らなければ環境キューブ（空）を使う。体積が同じなら Hierarchy の順で先のもの。選ぶ処理は `SelectReflectionProbe()` の 1 か所に置き、結果は「使うプローブの番号と重み」の形（今は重み 1 の 1 つ）で返す。理由: Unity の 2 つのブレンドを足すときも、返す数を 2 つにして重みを付けるだけで済む。
+8. 自己解決（D-PH-31）: `test_sky` の 3 枚は同じ露出と照度にする。カメラは Camera の既定値（f/16、1/200 秒、ISO 200。FR-RND-02 の決めたこと）のまま、Directional Light の照度は 100000 lux（新しいシーンの太陽と同じ。FR-PRJ-04 の決めたこと）。理由: シーンで値を変えずに済み、太陽高度による空の明るさの違いがそのまま画像に出る。
+9. 自己解決（D-PH-31）: 空に太陽の円盤を描く。角直径は固定値 0.53°（地球から見た太陽の平均）を `SkySettings::sun_angular_diameter_deg` の 1 か所に置き、Light には欄を足さない。円盤の放射輝度は、照度を円盤の立体角で割り、Transmittance LUT の透過率を掛ける（周辺減光は付けない）。理由: HDRP の Light の Angular Diameter を足すときは、`RenderLight` に値を足してこの設定の代わりに渡すだけで済む。

@@ -125,7 +125,7 @@ public void Viewer_shows_as_many_rows_and_the_same_pass_names_as_the_runtime_gra
 ### 実装で確かめること
 
 - 行列の表示（WPF の DataGrid か、自前の Grid か）で、パスが数十、リソースが数十になっても固まらないか。
-- Paused にしたときにランタイムが送る最新のグラフの情報と、表に止めた内容のどちらを出すか。仕様書は「Paused にしたときに取る」（Q-DBG-02）なので、Paused にした直後に届いた 1 回分だけ当てて止める形で作る。
+- Paused にしたときランタイムは 1 回送る。ビューアは Paused 中に届いた情報を保持し、Live に戻したときに最新のものを表に当てる（0f8dca0）。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
