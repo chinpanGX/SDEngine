@@ -43,6 +43,19 @@ namespace SDEngine::RenderHardwareInterface
             }
         }
 
+        // Enhanced Barriers（FR-RG-07）に対応するか。結果を起動ログに 1 行書く。
+        bool QueryEnhancedBarriersSupport(ID3D12Device& device)
+        {
+            D3D12_FEATURE_DATA_D3D12_OPTIONS12 options = {};
+            if (FAILED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS12, &options, sizeof(options))))
+            {
+                LogWarning("Enhanced Barriers の対応を問い合わせられない（従来のバリアを使う）");
+                return false;
+            }
+            LogInfo(std::format("Enhanced Barriers: {}", options.EnhancedBarriersSupported ? "対応" : "非対応"));
+            return options.EnhancedBarriersSupported != FALSE;
+        }
+
         std::string_view SeverityName(D3D12_MESSAGE_SEVERITY severity)
         {
             switch (severity)
@@ -217,6 +230,7 @@ namespace SDEngine::RenderHardwareInterface
         }
 
         LogBindlessSupport(*device->device.Get());
+        device->supports_enhanced_barriers = QueryEnhancedBarriersSupport(*device->device.Get());
 
         DXGI_ADAPTER_DESC1 adapter_desc = {};
         device->adapter->GetDesc1(&adapter_desc);
@@ -287,6 +301,11 @@ namespace SDEngine::RenderHardwareInterface
     MemoryAllocator& Device::GetMemoryAllocator() noexcept
     {
         return *this->memory_allocator;
+    }
+
+    bool Device::SupportsEnhancedBarriers() const noexcept
+    {
+        return this->supports_enhanced_barriers;
     }
 
     std::string_view Device::GetAdapterName() const noexcept

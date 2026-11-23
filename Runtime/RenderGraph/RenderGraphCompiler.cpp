@@ -229,4 +229,25 @@ namespace SDEngine::RenderGraph::Detail
         compiled.final_barrier_range = {.first = final_first,
                                         .count = static_cast<uint32_t>(compiled.barriers.size()) - final_first};
     }
+
+    uint32_t CountEmittedBarriers(const CompiledGraph& compiled, RenderHardwareInterface::BarrierMode mode) noexcept
+    {
+        uint32_t count = 0;
+        for (const PlannedBarrier& barrier : compiled.barriers)
+        {
+            if (RenderHardwareInterface::ToD3D12State(barrier.before) ==
+                RenderHardwareInterface::ToD3D12State(barrier.after))
+            {
+                continue;
+            }
+            if (mode == RenderHardwareInterface::BarrierMode::Enhanced &&
+                RenderHardwareInterface::ToEnhancedBarrier(barrier.before) ==
+                    RenderHardwareInterface::ToEnhancedBarrier(barrier.after))
+            {
+                continue;
+            }
+            ++count;
+        }
+        return count;
+    }
 }

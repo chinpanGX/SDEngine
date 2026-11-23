@@ -26,6 +26,11 @@ namespace SDEngine::RenderGraph
             accesses.push_back(
                 {{"pass", access.pass}, {"resource", access.resource}, {"kind", std::string(ToString(access.kind))}});
         }
-        return {{"passes", std::move(passes)}, {"resources", std::move(resources)}, {"accesses", std::move(accesses)}};
+        const bool is_enhanced = snapshot.barrier_mode == RenderHardwareInterface::BarrierMode::Enhanced;
+        return {{"passes", std::move(passes)},
+                {"resources", std::move(resources)},
+                {"accesses", std::move(accesses)},
+                {"barrierMode", is_enhanced ? "enhanced" : "legacy"},
+                {"barrierCount", snapshot.barrier_count}};
     }
 }
