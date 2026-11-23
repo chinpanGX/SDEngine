@@ -6,12 +6,13 @@ using SDEngine.Editor.Core.Shortcuts;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.Fakes;
+using SDEngine.Editor.Tests.Shortcuts;
 using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
 // FR-SV-03 の受け入れ条件 3 のエディタ側（D-EDT-17 の (3)）: ランタイムが返した Shortcut{F} を受けて、選択があれば FocusSelection を送る。
-// 11 個のキーの分類（ShortcutFilter）と FocusSelectionCommand への載せ替えは FR-EDT-07。
+// FR-EDT-07 で、F の送信を FocusSelectionCommand と ShortcutMap に載せ替えた（11 個のキーの判定は ShortcutDispatcherTests）。
 public sealed class ShortcutFocusSelectionTests
 {
     private sealed class NoCommit : IPendingInputCommitter
@@ -27,7 +28,7 @@ public sealed class ShortcutFocusSelectionTests
         var selection = new SelectionService();
         var warnings = new List<string>();
         var router = new RuntimeEventRouter(channel);
-        new ShortcutDispatcher(new UndoCommands(new UndoStack(), new NoCommit()), warnings.Add, selection, channel).Attach(router);
+        new ShortcutDispatcher(new ShortcutFixture(new FocusSelectionCommand(selection, channel)).Map, warnings.Add).Attach(router);
         return (channel, selection, warnings);
     }
 

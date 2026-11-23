@@ -56,6 +56,7 @@ public partial class MainWindow : Window
     private readonly DocumentReloader? _documentReloader;
     private readonly SceneFileCommands _sceneFiles;
     private readonly WindowTitleViewModel _title;
+    private readonly ShortcutMap _shortcuts;
 
     /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
@@ -109,7 +110,6 @@ public partial class MainWindow : Window
         playback.Attach(_events);
         // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
-        new ShortcutDispatcher(undoCommands, WriteWarning, Selection, connection.Channel).Attach(_events);
         // クリック選択（FR-SV-04）: ランタイムの Picked を選択に反映する。つながっていない（ランタイムが止まっている）あいだは何もしない（U-12）。
         new ScenePickHandler(Selection, () => connection.State == ConnectionState.Connected).Attach(_events);
         // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
@@ -202,6 +202,10 @@ public partial class MainWindow : Window
         }
         // Edit メニューの Duplicate、Delete、Rename（FR-HIE-04）は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
+        // Unity 互換のショートカット 11 個（FR-EDT-07）: ランタイムの子ウィンドウが受けた Shortcut と、WPF のキー入力（Hierarchy などにフォーカスがあるとき）が、同じ表を通る。
+        // 行き先（Undo、Save、Duplicate など）は、メニューと同じコマンド。表は、行き先がそろったここで作る。
+        _shortcuts = ShortcutMap.Create(viewModel.Tools, shellCommands, new FocusSelectionCommand(Selection, connection.Channel));
+        new ShortcutDispatcher(_shortcuts, WriteWarning).Attach(_events);
         // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
@@ -257,14 +261,34 @@ public partial class MainWindow : Window
 
         // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ。FR-EDT-09。ほかのショートカットは FR-EDT-07）。
         SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
+        BindShortcuts(_shortcuts);
         BindFileMenuGestures(viewModel.Menu);
+    }
+
+    // 表の 11 個を、窓の InputBindings にする。Q / W / E / R、F、F2、Delete は、文字の入力と区別が付かないので、入力欄にフォーカスがあるあいだは受けない。
+    private void BindShortcuts(ShortcutMap map)
+    {
+        foreach (var (chord, command) in map.Commands)
+        {
+            if (!Enum.TryParse<Key>(chord.Key, ignoreCase: true, out var key))
+            {
+                WriteWarning($"キーに直せないショートカットを飛ばした: {chord}");
+                continue;
+            }
+            var modifiers = (chord.Ctrl ? ModifierKeys.Control : ModifierKeys.None)
+                | (chord.Shift ? ModifierKeys.Shift : ModifierKeys.None)
+                | (chord.Alt ? ModifierKeys.Alt : ModifierKeys.None);
+            // 修飾キーの無いキーは、KeyGesture の規則（Ctrl か Alt が要る）に合わないので、Key と Modifiers で作る。
+            InputBindings.Add(new KeyBinding { Command = chord.HasCommandModifier ? command : new TextInputGuardCommand(command), Key = key, Modifiers = modifiers });
+        }
     }
 
     // File メニューの項目の InputGestureText（Ctrl+S など）を、実際のキーにする。
     private void BindFileMenuGestures(MainMenuViewModel menu)
     {
         var file = menu.Items.First(item => item.Header == "File");
-        foreach (var item in file.Children.Where(item => item.Command is not null && item.InputGestureText.Length > 0))
+        foreach (var item in file.Children.Where(item => item.Command is not null && item.InputGestureText.Length > 0
+            && !(KeyChord.TryParse(item.InputGestureText, out var chord) && _shortcuts.TryGet(chord, out _))))
         {
             InputBindings.Add(new KeyBinding(item.Command, (KeyGesture)new KeyGestureConverter().ConvertFromInvariantString(item.InputGestureText)!));
         }

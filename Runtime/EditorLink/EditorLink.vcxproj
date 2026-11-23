@@ -56,6 +56,7 @@
     <ClCompile Include="Picking.cpp" />
     <ClCompile Include="SceneCameraController.cpp" />
     <ClCompile Include="SelectionBounds.cpp" />
+    <ClCompile Include="ShortcutFilter.cpp" />
     <ClCompile Include="ViewCameraService.cpp" />
     <ClCompile Include="ViewOptions.cpp" />
     <ClCompile Include="ViewDropTarget.cpp" />
@@ -85,6 +86,7 @@
     <ClInclude Include="Picking.h" />
     <ClInclude Include="SceneCameraController.h" />
     <ClInclude Include="SelectionBounds.h" />
+    <ClInclude Include="ShortcutFilter.h" />
     <ClInclude Include="ViewCameraService.h" />
     <ClInclude Include="ViewOptions.h" />
     <ClInclude Include="ViewDropTarget.h" />

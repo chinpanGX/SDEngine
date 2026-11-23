@@ -162,6 +162,7 @@
     <ClCompile Include="EditorLink\ViewDropTargetTests.cpp" />
     <ClCompile Include="EditorLink\ViewHostTests.cpp" />
     <ClCompile Include="EditorLink\InputInjectorTests.cpp" />
+    <ClCompile Include="EditorLink\ShortcutFilterTests.cpp" />
     <ClCompile Include="EditorLink\SceneCameraControllerTests.cpp" />
     <ClCompile Include="EditorLink\SelectionBoundsTests.cpp" />
     <ClCompile Include="EditorLink\ViewCameraServiceTests.cpp" />

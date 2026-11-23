@@ -8,8 +8,6 @@ namespace SDEngine::EditorLink
 {
     namespace
     {
-        constexpr int32_t KEY_F = 'F';
-
         Vector3 ToVector3(const Float3& value)
         {
             return {value.x, value.y, value.z};
@@ -130,11 +128,12 @@ namespace SDEngine::EditorLink
             {
                 this->input_observer(event);
             }
-            // 右ドラッグ中でない F は、カメラに渡さず、ショートカットとしてエディタに返す（D-EDT-17 の (3)）。
-            if (event.type == InputEventType::KeyDown && event.key == KEY_F && !event.ctrl && !event.shift &&
-                !event.alt && !this->camera.IsFlying())
+            // ショートカットは、カメラに渡さず、Shortcut
+            // としてエディタに返す（S-05、D-EDT-17。右ドラッグ中のカメラのキーは返さない）。
+            if (this->shortcut_filter.Classify(event) == KeyRole::Shortcut)
             {
-                this->Emit(MakeEnvelope(Shortcut{.view_id = SCENE_VIEW_ID, .chord = "F"}));
+                this->Emit(MakeEnvelope(
+                    Shortcut{.view_id = SCENE_VIEW_ID, .chord = std::string(ShortcutFilter::ChordOf(event))}));
                 continue;
             }
             this->camera.HandleInput(event);

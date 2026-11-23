@@ -312,16 +312,8 @@ namespace SDEngine
                 }
                 break;
             case WM_KEYDOWN:
-                // Ctrl+Z だけの最小の転送（D-PH-17）。入力の分類は FR-EDT-07 が足す。
-                if (wparam == static_cast<uintptr_t>('Z') && window->child_events.on_shortcut)
-                {
-                    const ModifierKeys keys = ReadModifiers(window->child_events);
-                    if (keys.ctrl && !keys.shift && !keys.alt)
-                    {
-                        window->child_events.on_shortcut("Ctrl+Z");
-                        return 0;
-                    }
-                }
+                // ショートカットかどうかは、ここでは見ない。入力として積み、EditorLink の ShortcutFilter
+                // が分ける（FR-EDT-07）。
                 if ((lparam & (1 << 30)) == 0)
                 {
                     PushInput(window->child_events,

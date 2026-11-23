@@ -4,6 +4,7 @@ using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Shortcuts;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
+using SDEngine.Editor.Tests.Shortcuts;
 using SDEngine.Editor.Tests.Fakes;
 using Xunit;
 
@@ -37,7 +38,7 @@ public sealed class FocusOrderTests
         var stack = new UndoStack();
         stack.Execute(new LoggingCommand(log));
         log.Clear();
-        new ShortcutDispatcher(new UndoCommands(stack, new NoCommit()), warn ?? (_ => { })).Attach(router);
+        new ShortcutDispatcher(new ShortcutFixture(undo: new UndoCommands(stack, new NoCommit()).UndoCommand).Map, warn ?? (_ => { })).Attach(router);
         return (channel, stack);
     }
 
