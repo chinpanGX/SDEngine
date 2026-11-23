@@ -70,13 +70,52 @@ $assetFolders = @(
     'Assets/Motions/Walk'
 )
 $readmePath = Join-Path $RepoRoot 'README.md'
-$readmeLinks = @()
+$readmeLinks = @()   # normalized link targets (array of path segments)
 if (Test-Path -LiteralPath $readmePath -PathType Leaf) {
-    $readmeLinks = @(Get-Content -LiteralPath $readmePath -Encoding UTF8 |
-        Select-String -Pattern '\]\(([^)]+)\)' -AllMatches |
-        ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value })
+    # Only data rows of the table in the section "credits and licenses" (heading is matched by escapes to keep this file ASCII).
+    $headingText = [regex]::Unescape('\u8CC7\u6750\u306E\u30AF\u30EC\u30B8\u30C3\u30C8\u3068\u30E9\u30A4\u30BB\u30F3\u30B9')
+    $inSection = $false
+    $headerSeen = $false
+    $dataRows = New-Object System.Collections.Generic.List[string]
+    foreach ($line in (Get-Content -LiteralPath $readmePath -Encoding UTF8)) {
+        if ($line -match '^#{1,6}\s+(.*?)\s*$') {
+            $inSection = ($Matches[1] -eq $headingText)
+            $headerSeen = $false
+            continue
+        }
+        if (-not $inSection -or $line -notmatch '^\s*\|') { continue }
+        if (-not $headerSeen) { $headerSeen = $true; continue }      # header row
+        if ($line -match '^\s*\|[\s:|-]+\|?\s*$') { continue }       # separator row
+        $dataRows.Add($line)
+    }
+    foreach ($row in $dataRows) {
+        foreach ($m in [regex]::Matches($row, '\]\(([^)\s]+)')) {
+            $target = $m.Groups[1].Value
+            if ($target -match '^[A-Za-z][A-Za-z0-9+.-]*:' -or $target.StartsWith('/') -or $target.StartsWith('#')) { continue }
+            $target = [System.Uri]::UnescapeDataString(($target -split '#')[0]).Replace('\', '/')
+            $stack = New-Object System.Collections.Generic.List[string]
+            $escaped = $false
+            foreach ($seg in $target.Split('/')) {
+                if ($seg -eq '' -or $seg -eq '.') { continue }
+                if ($seg -eq '..') {
+                    if ($stack.Count -eq 0) { $escaped = $true; break }
+                    $stack.RemoveAt($stack.Count - 1)
+                } else { $stack.Add($seg) }
+            }
+            if (-not $escaped) { $readmeLinks += , ($stack.ToArray()) }
+        }
+    }
 } else {
     $problems.Add('missing file: README.md')
+}
+# True when a normalized link is the folder itself or inside it (compared per path segment).
+function Test-LinkInFolder([string[]]$linkSegments, [string]$folderPath) {
+    $folderSegments = $folderPath.Split('/')
+    if ($linkSegments.Count -lt $folderSegments.Count) { return $false }
+    for ($i = 0; $i -lt $folderSegments.Count; $i++) {
+        if ($linkSegments[$i] -ne $folderSegments[$i]) { return $false }
+    }
+    return $true
 }
 foreach ($folder in $assetFolders) {
     $path = Join-Path $RepoRoot $folder
@@ -85,7 +124,7 @@ foreach ($folder in $assetFolders) {
         $licenses = @(Get-ChildItem -LiteralPath $path -File | Where-Object { $_.Name -like 'LICENSE*' })  # -like is case-insensitive
     }
     if ($licenses.Count -eq 0) { $problems.Add("(2) no LICENSE* file: $folder") }
-    if (-not ($readmeLinks | Where-Object { $_ -eq $folder -or $_.StartsWith("$folder/") })) {
+    if (-not ($readmeLinks | Where-Object { Test-LinkInFolder $_ $folder })) {
         $problems.Add("(3) no row linking to the folder in README.md: $folder")
     }
     $isNonCommercial = $licenses | Where-Object {
