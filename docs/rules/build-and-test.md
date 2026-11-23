@@ -1,6 +1,6 @@
 # ビルドとテスト
 
-- まとめて実行: `Tests\RunTests.bat [Debug|Release]`。L0（ビルド）と L1（単体テスト）を実行する。L2（画像テスト）は、ヘッドレスの画像テストができるまで SKIP と表示される。
+- まとめて実行: `Tests\RunTests.bat [Debug|Release]`。L0（ビルド）と L1（単体テスト）を実行する。L2（画像テスト）は、ヘッドレスの画像テストができるまで SKIP と表示される。2 つ目の引数 `Tests\RunTests.bat Debug "<フィルタ>"` で、L2 UI automation を `dotnet test --filter` で絞れる（例: `FullyQualifiedName~Layout`）。`none` なら UI 自動化を動かさず SKIP と表示する（D-PH-33）。
 - 結果は `Build/test-results.txt`、全ログは `Build/test-log.txt`。C++ のビルドの時間も結果の行に出る（D-ENG-36。`Build/` を消していなければ差分ビルドの時間）。
 - C++ のビルドのログに自分のコードの警告（`warning C`、`warning LNK`）が 1 つでもあれば、L0 を FAIL にする（D-ENG-44）。差分ビルドでは、そのときコンパイルしたファイルだけを見る。
 - 完了を宣言する前に、`RunTests.bat` の結果を出す。実行していないものは「未検証」と書く。

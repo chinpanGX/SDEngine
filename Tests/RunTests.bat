@@ -17,6 +17,8 @@ setlocal EnableDelayedExpansion
 
 set "CONFIG=%~1"
 if "%CONFIG%"=="" set "CONFIG=Debug"
+rem 2nd argument: filter for the L2 UI automation (dotnet test --filter). "none" skips it (D-PH-33). Empty = run all.
+set "UI_FILTER=%~2"
 
 pushd "%~dp0.." || exit /b 2
 set "ROOT=%CD%"
@@ -169,17 +171,22 @@ set "FAILED=1"
 :windowstestsdone
 
 rem ---- L2 UI automation (FlaUI starts the real Editor.exe, D-TST-09). Tests without an interactive desktop are SKIPped by the tests themselves ----
+if /i "!UI_FILTER!"=="none" goto :skipuifilter
 if not "!UI_BUILD_OK!"=="1" goto :skipui
 >> "%LOG%" echo ===== L2 UI automation =====
 if exist "%BUILD%\TestResults\editor-uitests.trx" del "%BUILD%\TestResults\editor-uitests.trx"
 rem Measured values (for the final human check, FR-EDT-13): the tests append to measurements.txt, copied to the log below.
 if exist "%BUILD%\TestResults\measurements.txt" del "%BUILD%\TestResults\measurements.txt"
-dotnet test "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% --no-build -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-uitests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
+set "UI_FILTER_ARG="
+set "UI_LABEL=L2 UI automation (FlaUI)"
+if not "!UI_FILTER!"=="" set UI_FILTER_ARG=--filter "!UI_FILTER!"
+if not "!UI_FILTER!"=="" set "UI_LABEL=L2 UI automation (FlaUI, filter: !UI_FILTER!)"
+dotnet test "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% --no-build !UI_FILTER_ARG! -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-uitests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
 set "UI_TEST_RC=!ERRORLEVEL!"
 if exist "%BUILD%\TestResults\measurements.txt" type "%BUILD%\TestResults\measurements.txt" >> "%LOG%"
 set "UI_SUMMARY=%BUILD%\TestResults\editor-uitests-summary.txt"
 if exist "!UI_SUMMARY!" del "!UI_SUMMARY!"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.TrxSummary.ps1" -TrxPath "%BUILD%\TestResults\editor-uitests.trx" -TestExitCode !UI_TEST_RC! -Label "L2 UI automation (FlaUI)" -AllowAllSkipped > "!UI_SUMMARY!" 2>> "%LOG%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\RunTests.TrxSummary.ps1" -TrxPath "%BUILD%\TestResults\editor-uitests.trx" -TestExitCode !UI_TEST_RC! -Label "!UI_LABEL!" -AllowAllSkipped > "!UI_SUMMARY!" 2>> "%LOG%"
 if not "!ERRORLEVEL!"=="0" set "FAILED=1"
 findstr /b /l /c:"[PASS] L2 UI automation" /c:"[FAIL] L2 UI automation" /c:"[SKIP] L2 UI automation" "!UI_SUMMARY!" > nul 2>&1
 if "!ERRORLEVEL!"=="0" goto :uisummaryok
@@ -191,6 +198,10 @@ goto :uidone
 findstr /b /l /c:"[SKIP] L2 UI automation" "!UI_SUMMARY!" > nul 2>&1
 if "!ERRORLEVEL!"=="0" set "UI_ALL_SKIPPED=1"
 type "!UI_SUMMARY!" >> "%OUT%"
+goto :uidone
+:skipuifilter
+>> "%OUT%" echo [SKIP] L2 UI automation - filter none (run all at the end of the group, D-PH-33)
+set "UI_ALL_SKIPPED=1"
 goto :uidone
 :skipui
 >> "%OUT%" echo [SKIP] L2 UI automation - Editor.UiTests build failed

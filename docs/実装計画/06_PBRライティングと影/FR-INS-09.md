@@ -19,10 +19,10 @@ UI 自動化（FlaUI）: S-10 の要素が、この仕様書の S-10 の図（02
 | Asset | `Asset/RenderPipelineAssetDesc.h` | `SDEngine::Asset::RenderPipelineAssetDesc` | S-10 の項目の CPU のデータ: Rendering Path（Deferred だけの enum）、Depth Priming、HDR、Render Scale、Max Distance、Cascade Count、Resolution、Grading Mode、LUT Size、Default Volume Profile（`{guid, fileID}`）、Toon: Receive SSAO、Toon: Receive SSR（既定 false）、Renderer Features の一覧。既定値は S-10 の図の値 |
 | Asset | `Asset/RenderPipelineAssetLoader.h/.cpp` | `SDEngine::Asset::LoadRenderPipelineAsset(std::string_view yaml)`、`LoadRenderPipelineAssetFile(path)` | `.renderpipeline`（主のオブジェクトは `--- !u!114 &11400000`、最上位の鍵は `MonoBehaviour:`、型名を `m_TypeName` に持ち、項目は S-10 の並び。値は bool が 0 / 1、enum が整数。D-ENG-59、D-ENG-60、D-ENG-61、D-ENG-62）を rapidyaml で読み、`Result<RenderPipelineAssetDesc>` を返す。Default Volume Profile は `{fileID: 11400000, guid: <GUID>, type: 2}` で指す（D-ENG-61 (4)）。Asset は Core だけを参照する |
 | RenderPipeline | `RenderPipeline/RenderPipelineAsset.h/.cpp` | `SDEngine::RenderPipeline::RenderPipelineAsset` | `RenderPipelineAssetDesc` を受け取り（D-ENG-60）、ランタイムで持つ。動きにつなぐのは Shadows（`GetShadowSettings()` が FR-RND-04 の `ShadowSettings` を返す）と Default Volume Profile（Volume のコア（FR-VOL-01）の `VolumeManager` に渡す）だけ。ほかの項目は値を持つだけ |
-| Runtime.exe | `Runtime/Runtime/main.cpp`（足す） | — | 起動時に `Assets/Settings/` の `.renderpipeline` を 1 つ読む。無ければ既定値（`RenderPipelineAssetDesc{}`）を使い、ログに書く（ランタイムはファイルを書かない。決めたこと 1 の「無ければ既定値で作る」は、ランタイムでは既定値を使うと読む）。2 つ以上あるときは「確認したいこと」の 2 |
+| Runtime.exe | `Runtime/Runtime/main.cpp`（足す） | — | 起動時に `Assets/Settings/` の `.renderpipeline` を 1 つ読む。無ければ既定値（`RenderPipelineAssetDesc{}`）を使い、ログに書く（ランタイムはファイルを書かない。決めたこと 1 の「無ければ既定値で作る」は、ランタイムでは既定値を使うと読む）。2 つ以上あるときは、ファイル名の順で最初の 1 つを使って警告をログに書く（決めたこと 5） |
 | Editor.Core | `Assets/RenderPipelineAssetDocument.cs`、`Assets/RenderPipelineAssetSerializer.cs` | `RenderPipelineAssetDocument`、`RenderPipelineAssetSerializer` | メモリ上の Render Pipeline Asset と、`.renderpipeline` の YAML の読み書き（VYaml。D-ENG-59）。知らない項目は保持して書き戻す。編集で未保存マークを付け、`DirtyAssetTracker`（FR-VOL-02）に載る。保存は保存の操作のとき（§3.4 と同じ） |
 | Editor.Core | `Assets/RenderPipelineAssetLocator.cs` | `RenderPipelineAssetLocator` | エディタも `Assets/Settings/` の 1 つ（`.renderpipeline`）を使う。無ければ既定値で書く（Unity と同じ YAML。`.meta` は `NativeFormatImporter`、`mainObjectFileID: 11400000`。D-ENG-59） |
-| Editor.Core | `Inspector/RenderPipeline/RenderPipelineAssetInspectorViewModel.cs` | `SDEngine.Editor.Core.Inspector.RenderPipeline.RenderPipelineAssetInspectorViewModel` | S-10 の項目を、Rendering、Quality、Shadows、Post-processing、Volumes、Toon、Renderer Features の折りたたみの見出しの順に並べる。Default Volume Profile はアセット参照のフィールド（FR-INS-07。`assetType` は VolumeProfile）。値の変更はコマンドにして Undo に積む（FR-EDT-08）。ランタイムへの送り方は「確認したいこと」の 1 |
+| Editor.Core | `Inspector/RenderPipeline/RenderPipelineAssetInspectorViewModel.cs` | `SDEngine.Editor.Core.Inspector.RenderPipeline.RenderPipelineAssetInspectorViewModel` | S-10 の項目を、Rendering、Quality、Shadows、Post-processing、Volumes、Toon、Renderer Features の折りたたみの見出しの順に並べる。Default Volume Profile はアセット参照のフィールド（FR-INS-07。`assetType` は VolumeProfile）。値の変更はコマンドにして Undo に積む（FR-EDT-08）。ランタイムへの送り方は Material と同じ `DocPatch` と `DocSet`（決めたこと 4） |
 | Editor | `Inspector/RenderPipeline/RenderPipelineAssetInspectorView.xaml` | — | S-10 の並びの画面。AutomationId は `Inspector.RenderPipelineAsset.<項目名>` |
 | EditorLink | `Runtime/EditorLink/` のメッセージの適用（足す） | — | 変更を受けて `RenderPipelineAsset` を更新する（D-ENG-52） |
 | テストデータ | `Tests/Data/RenderPipeline/known.renderpipeline`、`.meta` | — | 既知の値（既定と違う値）のファイル。C++ と C# で共有する（D-TST-09） |
@@ -43,7 +43,7 @@ UI 自動化（FlaUI）: S-10 の要素が、この仕様書の S-10 の図（02
 2. `RenderPipelineAsset` を作り、`ShadowSettings`（FR-RND-04）と `VolumeManager` の Default Profile（FR-VOL-01）につなぐ。Runtime.exe の起動で読む。テストを先に書く（下の 2）。
 3. C# の `RenderPipelineAssetDocument`、`RenderPipelineAssetSerializer`、`RenderPipelineAssetLocator` を作る。往復のテストを先に書く（下の 3）。
 4. `RenderPipelineAssetInspectorViewModel` と画面を作る。テストを先に書く（下の 4）。
-5. ランタイムへの送り方（確認したいことの 1 で決めたもの）と EditorLink の適用を足す。
+5. ランタイムへの送り方（決めたこと 4）と EditorLink の適用を足す。
 6. UI テストを書く（下の 5）。
 
 ### テストコード
@@ -124,14 +124,14 @@ public void S10_elements_present_now_exist_in_order_with_their_names()
 - UI テストで `Assets/Settings/` の Render Pipeline Asset を選ぶ手段（FR-INS-08 の「実装で確かめること」と同じ。Project で選ぶか、起動の引数か）。
 - Default Volume Profile が空（None）のときの `VolumeManager` の動き（FR-VOL-01 の Default Profile の扱いのまま動くか）。
 
-### 確認したいこと
-
-1. 接続中に Render Pipeline Asset の編集をランタイムへ送る方法。21_通信と同期 のドキュメント（シーン、VolumeProfile、Material）に Render Pipeline Asset が無く、全体送りの `SyncDoc` に入るか、別のメッセージで送るかが決まっていない（FR-INS-08 の確認したいことの 1 と同じ種類）。
-2. `Assets/Settings/` に `.renderpipeline` が 2 つ以上あるときの扱い（エラーで止めるか、どれか 1 つを使って警告するか）。決めたこと 1 は「1 つだけ置く」だけで、2 つ以上のときが決まっていない。
-3. Render Pipeline Asset の既定のファイル名（S-10 の図の名前は `DefaultPipeline`）と、Default Volume Profile の既定の参照先（13_Volume §3.2 の Default Profile のファイルを指すか、空にするか）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 使う Render Pipeline Asset は、`Assets/Settings/` に 1 つだけ置き（D-ENG-52）、エディタとランタイムはそれを使う。無ければ既定値で作る。
 2. S-10 のすべての項目を持って保存し、画面に出す。動きにつなぐのは Shadows と Default Volume Profile だけにし、残りはそれぞれの機能を作るときにつなぐ。Rendering Path の選択肢は Deferred だけ。
 3. UI 自動化は、この要件で今ある要素だけを照らし合わせ、足す要件のときにテストの期待に足す。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+4. 自己解決（D-PH-31）: Render Pipeline Asset も Material と同じドキュメントとして扱う。全体送りでは `SyncDoc` に入れ、編集は `DocPatch`、丸ごとの置き換えは `DocSet` で送る（FR-INS-08 の決めたこと 3。`kind` は RenderPipelineAsset）。シーンから参照されないので、digest（21_通信と同期 §3.4）の対象には足さない。理由: 本体が YAML のアセット（`type: 2`。D-ENG-61 (4)）の 1 つなので、同じ仕組みに乗せれば送り方を新しく作らずに済む。
+5. 自己解決（D-PH-31）: `Assets/Settings/` に `.renderpipeline` が 2 つ以上あるときは止めずに、ファイル名の序数順（大文字と小文字を区別しない順。C++ と C# で同じ比べ方）で最初の 1 つを使い、警告をログに書く（エディタは Console にも出す）。選ぶ規則は、Runtime.exe と `RenderPipelineAssetLocator` のそれぞれ 1 つの関数に置く。理由: 起動を止めずに済み、あとで使うものを選ぶ欄を足すときも、選ぶ関数を替えるだけで済む。
+6. 自己解決（D-PH-31）: 既定のファイル名は S-10 の図の名前の `Assets/Settings/DefaultPipeline.renderpipeline`。Default Volume Profile は、同じフォルダの `DefaultVolumeProfile.volumeprofile`（S-10 の図の名前）を指し、無ければエディタが Render Pipeline Asset と一緒に作る。中身は 13_Volume §3.2 のとおり Exposure と Tonemapping（PBR Neutral）だけにするが、その 2 つのオーバーライド（FR-PP-03、FR-PP-01）ができるまでは空の Profile にし、できた要件で既定の中身に足す。理由: 図と同じ名前で先に作っておけば、中身を足すときに指し先を変えずに済む。

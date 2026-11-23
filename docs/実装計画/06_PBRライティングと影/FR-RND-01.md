@@ -40,7 +40,7 @@
 | テスト | `Tests/Runtime.Tests/RenderPipeline/FurnaceTests.cpp` | — | 受け入れ条件 1。`test_furnace` と同じ配置の `RenderScene` を C++ で組み、Scene Color を読み戻して球ごとの輝度差を測る（doctest の GPU のテスト。D-TST-11） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/MotionVectorTests.cpp` | — | 既知の速さで動かした物体を 2 フレーム描き、Motion Vectors を読み戻して比べる |
 | テストデータ | `Tests/Data/Material/known_lit.mat`、`.meta` | — | 既知の値の `.mat`（D-ENG-60）と `.meta`（`NativeFormatImporter`。D-ENG-59）。C++ と C# で共有する（D-TST-09）。FR-INS-08 の `MaterialSerializer` の往復のテストも読む |
-| テストシーン | `Tests/Scenes/test_furnace.scene`、球の `.mat` 6 つ | — | Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1 の組み合わせの 6 つの球（内蔵の Sphere。FR-PLC-03）を並べる（[40_検証](../../仕様書/品質/40_検証.md) §3.8）。カメラは固定。ライトは置かない（環境は IBL のスタブ） |
+| テストシーン | `Tests/Scenes/test_furnace.scene`、球の `.mat` 6 つ（`Tests/Data/Material/Furnace/`。決めたこと 7） | — | Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1 の組み合わせの 6 つの球（内蔵の Sphere。FR-PLC-03）を並べる（[40_検証](../../仕様書/品質/40_検証.md) §3.8）。カメラは固定。ライトは置かない（環境は IBL のスタブ） |
 
 - シェーダは `Runtime/Shaders/` に置き、ビルドで `Build/bin/<構成>/Shaders/` にコピーする（D-ENG-52）。
 - モーションベクトルは Unity と同じく、今のフレームの位置 − 前のフレームの位置を UV の単位で書く（TAA とジッタ（FR-RND-06）で使う）。
@@ -120,7 +120,7 @@ TEST_CASE("motion vectors are the UV difference between this and the previous fr
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| ホワイトファーネステスト（輝度差 ≤ 2%） | `FurnaceTests`（doctest の GPU のテスト。D-TST-11）で、球ごとに球の画素と背景の画素の平均輝度の差を測って記録する。どれかが ≤ 2% に入らないときの扱いは「確認したいこと」の 1 | `Build/test-log.txt` の球ごとの輝度差の 6 行と、doctest の結果 |
+| ホワイトファーネステスト（輝度差 ≤ 2%） | `FurnaceTests`（doctest の GPU のテスト。D-TST-11）で、球ごとに球の画素と背景の画素の平均輝度の差を測って記録する。どれかが ≤ 2% に入らないときは、`RunTests.bat` の別の行のまま FAIL にし、状態を「実装済み・未検証」にする（決めたこと 5） | `Build/test-log.txt` の球ごとの輝度差の 6 行と、doctest の結果 |
 | 画像テスト | ヘッドレス実行（FR-TST-01）で `test_furnace` を描き、候補（`Tests/Images/test_furnace.png`）と比べる（`Runtime.exe --compare`。D-TST-04 の画像テスト行。承認前は候補との差。U-03-4）。GPU-Based Validation を有効にする（`--gpu-validation`） | `Build/test-results.txt`、`Tests/Images/manifest.json` の候補の行 |
 | （補助）Material の読み込み | `MaterialLoaderTests`（L1） | `Build/test-results.txt` の該当行 |
 | （補助）モーションベクトル | `MotionVectorTests`（doctest の GPU のテスト。D-TST-11） | `Build/test-results.txt` の該当行 |
@@ -141,15 +141,15 @@ TEST_CASE("motion vectors are the UV difference between this and the previous fr
 - Material Flags の URP のビットの割り当て（URP の `UnityGBuffer.hlsl` で確かめ、取得した日付とファイルの版をコメントに書く）。
 - IBL のスタブの段階の輝度差の値（マルチスキャッタリング補償が無いので、粗い金属の球が暗くなると見込む）。
 
-### 確認したいこと
-
-1. ホワイトファーネステストが ≤ 2% に入らないとき、`FurnaceTests` をどう扱うか。仕様書は「値を記録して『実装済み・未検証』に留める」だが、そのテストを `RunTests.bat` の中でどう表すか（FAIL のままにするとこのまとまりの残りが進めない。テストの削除・skip、許容値の書き換えはできない。[development-rules](../../development-rules.md) §2.2）が決まっていない。
-2. 画像テストの `test_furnace` の出力の形。この要件の時点では Scene Color は HDR（`R16G16B16A16_FLOAT`）で、露出とトーンマップ（FR-RND-02）がまだ無い。候補の PNG（RGBA8）にするときの HDR から 8bit への変え方（例: 0〜1 に切って sRGB にする仮のコピー。FR-RND-02 のあとは D-TST-12 の (2) で候補を作り直す）が決まっていない。
-3. テストシーンが指す `.mat`（`test_furnace` の 6 つの球）を置く場所と、ランタイムの `AssetRegistry`（FR-PRJ-05）が `Assets/` の外（`Tests/Data/` や `Tests/Scenes/`）の `.meta` を読むか。FR-PRJ-05 の作業の計画は `.meta` を「起動時にすべて読む」としか書いておらず、テストのときの走査の範囲が決まっていない。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. Depth は `D32_FLOAT_S8X24_UINT` にし、ステンシルでトゥーンの画素を飛ばす（D-RND-10 で仕様書は直してある）。
 2. GBuffer0 の A の Material Flags は、URP の Deferred の Material Flags と同じビットの割り当てにする。
 3. `test_furnace` は、Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1 の組み合わせの 6 つの球を並べ、球ごとに輝度差を記録する。
 4. モーションベクトルは、今のフレームの位置 − 前のフレームの位置を UV の単位で書く（Unity と同じ）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+5. 自己解決（D-PH-31）: `FurnaceTests` は、CHECK と許容値（`white_furnace` の 0.02）を変えずに残す。`RunTests.bat` では、このテストだけを別の行（`L1 furnace`）に分けて実行して出し、≤ 2% に入らなければその行は FAIL のまま、FR-RND-01 の状態を「実装済み・未検証」にして球ごとの値を補足に書く。ほかの要件の検証は、その行を除いた行で判断して先へ進み（テストの削除・skip、許容値の書き換えはしない。[development-rules](../../development-rules.md) §2.2）、「大気散乱の空と環境光」（FR-RND-05）のあとで同じテストで判定し直す（仕様書の「実装で確定すること」の IBL スタブ段階のホワイトファーネスの行）。理由: 失敗を隠さずに見せ続けられ、FR-RND-05 で直ったときにそのまま PASS に変わる。
+6. 自己解決（D-PH-31）: 固定露出と暫定トーンマップ（FR-RND-02）ができるまでは、Scene Color（HDR）を 0〜1 に切って `R8G8B8A8_UNORM_SRGB` の出力へ写す仮のパス（`AddTemporaryOutputCopyPass`）で描き、候補の PNG を作る。FR-RND-02 でこのパスを Tonemap のパスに置き換え、`test_furnace` の未承認の候補を作り直す（D-TST-12 の (2)。FR-RND-02 の動作検証の表に書いてある）。理由: 置き換えるのがパス 1 つで済み、候補の作り直しは決まった手順に乗る。
+7. 自己解決（D-PH-31）: 6 つの球の `.mat` は、`.meta` と一緒に共有のテスト用データの置き場所（D-TST-09）の `Tests/Data/Material/Furnace/` に置く。`AssetRegistry`（FR-PRJ-05）は走査するフォルダの並びを受け取る形にし、既定は `Assets/` だけ。Runtime.exe に起動の引数 `--asset-root <フォルダ>`（何回でも付けられる）を足し、テストの実行は `--asset-root Tests/Data` を付ける。引数の名前は、作るときに 40_検証 の起動の引数の注に足す（FR-SV-08 の `--draw-mode` と同じ扱い）。理由: 走査の範囲を引数で足すだけで、ほかのテストのデータも同じ仕組みで読める。

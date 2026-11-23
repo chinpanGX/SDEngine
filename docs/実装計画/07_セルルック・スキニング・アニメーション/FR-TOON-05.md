@@ -130,11 +130,11 @@ public void Dropping_a_skinned_model_creates_bones_and_a_skinned_mesh_renderer_i
 - `test_skinning_pose` の具体の角度（両腕、片膝、首）は、肘と膝の重みが混ざる所が画面に入る値を選び、シーンのファイルに残る値をそのまま記録とする。
 - ボーンの `LocalToWorld` が変わったかの判定を、行列の比較で行うか、Transform の変更の印で行うか。毎フレームの確保をせず、全ボーンの比較が重すぎないこと（ボーンの数は同梱のモデルで数える）。
 
-### 確認したいこと
-
-1. コンポーネントのファイルの置き場所が、まとまりで食い違っている。「基本コンポーネントの Inspector 表示」（FR-INS-05）と「親子関係と Transform システム」（FR-ECS-02）は `Scene/Light.h`、`Scene/MeshRenderer.h`、`Scene/Transform.h` のように `Scene/` の直下に置き、「固定露出と暫定トーンマップ」（FR-RND-02）と「クラスタードライトと透明パス」（FR-RND-03）の骨組みは `Scene/Components/Camera.h`、`Scene/Components/Light.h` と書いている。この作業の計画は、詳細の 03 に合わせて `Scene/` の直下にした（`Scene/SkinnedMeshRenderer.h`、`Scene/VrmNodeReference.h`、`Scene/SkinBinding.h`）。06 を `Scene/` の直下に合わせるか、全部を `Scene/Components/` に移すかを決めてほしい。おすすめは、詳細の 03 に合わせて `Scene/` の直下。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. `test_skinning_pose` は、同梱のモデルで、両腕を下ろし、片膝を曲げ、首を少し回したポーズ。肘と膝のように重みが混ざる所が画面に入るようにする。
 2. VRM をシーンに置いたときの保存の形は、ポーズの編集と保存（[FR-TOON-06](FR-TOON-06.md)）の決めたこと 1 と同じ: VRM のアセットの GUID と glTF のノードの番号をボーンのエンティティに持たせ、ボーンのエンティティはふつうのエンティティとして Transform ごと全部書く。エンティティを作るのも、シーンに保存するのもエディタで、ランタイムはメッシュと skin を結び直すだけ（D-TOON-10）。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: コンポーネントのファイルは `Scene/` の直下に置く（`Scene/SkinnedMeshRenderer.h`、`Scene/VrmNodeReference.h`、`Scene/SkinBinding.h`）。詳細の 03 と、今のコード（`Runtime/Scene/` は直下だけ）と、06 の作業の計画（`Scene/Light.h`、`Scene/Camera.h`）がこの形にそろっている。08 の作業の計画に残る `Scene/Components/` は、08 の確認したいことを片付けるときに直下へ直す。理由: 既にあるコードとそろい、フォルダを分けたくなったときもインクルードの経路を一括で置き換えるだけで済む。

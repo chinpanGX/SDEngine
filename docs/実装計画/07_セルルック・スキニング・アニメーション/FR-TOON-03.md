@@ -26,7 +26,7 @@
 | シェーダ | `Runtime/Shaders/MToonDepth.hlsl` | `VSMain`、`PSMain` | Depth Prepass に入れるトゥーンの物体の深度とステンシル。MASK は alphaCutoff で破棄する |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ToonAlphaStateTests.cpp` | — | 下のテストコード 1 |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ToonStencilTests.cpp` | — | 下のテストコード 2（doctest の GPU のテスト。D-TST-11） |
-| テストシーン | `Tests/Scenes/test_toon.scene`（足す。分け方は FR-TOON-02 の確認したいことの 1） | — | 平面と球に、alphaMode だけを変えた MToon のマテリアル（OPAQUE、MASK、BLEND の transparentWithZWrite の有無）を付けた専用の配置（決めたことの 3）。マテリアルは VRM のものではなく、テスト用に作る（下の確認したいことの 1） |
+| テストシーン | `Tests/Scenes/test_toon_alpha.scene`（分け方は FR-TOON-02 の決めたこと 4） | — | 平面と球に、alphaMode だけを変えた MToon のマテリアル（OPAQUE、MASK、BLEND の transparentWithZWrite の有無）を付けた専用の配置（決めたことの 3）。マテリアルは同梱のモデルのものではなく、テスト用の最小の VRM に持つ（決めたこと 4） |
 
 - ライティングは `ClusteredLighting.hlsli`（FR-RND-03）と `Shadows.hlsli`（FR-RND-04）を共有する。トゥーンは影を受ける（Q-TOON-04）。
 - BLEND をパス 13 で描くのは、パス 9 で描くと、あとの Sky（パス 11）が半透明の物体の後ろの背景を上書きするため。
@@ -110,12 +110,12 @@ TEST_CASE("toon pixels are marked in the stencil and skipped by deferred lightin
 - Depth Prepass でステンシルを書くとき、PSO のステンシルの設定が D3D12 の Debug Layer の警告を出さないこと。
 - Sky（パス 11）がまだ無いので、半透明の後ろはクリア色になる。Sky ができたとき（FR-RND-05）にこの候補が変わるのは D-TST-12 の (2)（仮のものを本物に替える）に当たるかを、そのときに見る。
 
-### 確認したいこと
-
-1. 専用の配置の MToon のマテリアルを、どのファイルに持つかが決まっていない。MToon のマテリアルは VRM の中にしか無く（FR-TOON-01）、Material のファイル（`.mat`。D-ENG-60）は内蔵の Lit だけを読む。案: (a) テスト用の最小の VRM（平面と球と、alphaMode だけを変えたマテリアル）を `Tests/Data/Toon/` に置く（VRM の読み込みの道筋をそのまま使う）、(b) `.mat` の `m_Shader` に MToon の固定の GUID を足し、MToon の項目を `m_SavedProperties` に書けるようにする（決定記録の D-ENG-60 に足すことになる）。おすすめは (a)（新しい決定が要らない）。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 深度は `D32_FLOAT_S8X24_UINT` にし、ステンシルでトゥーンの画素を見分ける（D-RND-10 で仕様書は直してある）。
 2. OPAQUE と MASK はパス 9（Toon Forward）で描き、BLEND は Transparent（パス 13）で、ほかの透明物と一緒に奥から手前へ並べて MToon のシェーダで描く。renderQueueOffsetNumber は透明物の中の順に使う。BLEND の物体は Depth Prepass に入れない（transparentWithZWrite が true のときも同じ）。
 3. 画像テストは、平面と球に alphaMode だけを変えた MToon のマテリアルを付けた専用の配置を `test_toon` の中に用意して描く。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+4. 自己解決（D-PH-31）: 専用の配置のマテリアルは、テスト用の最小の VRM（`Tests/Data/Toon/toon_alpha.vrm` と `.meta`。平面と球のメッシュと、alphaMode と transparentWithZWrite だけを変えた MToon のマテリアル 4 つ: OPAQUE、MASK、BLEND、BLEND + transparentWithZWrite）に持ち、VRM の読み込み（FR-TOON-01）の道筋をそのまま使う。VRM は、glTF の JSON を組み立てて GLB に書く生成のスクリプト（`Tools/Make-ToonTestVrm.ps1`）で作り、生成物の `.vrm` と `.meta`（固定の GUID）を Git に入れる。`.mat` で MToon を書けるようにする案は、決定記録に足す決定が要るので採らない。理由: 新しい決定もファイルの形も増やさず、alphaMode の組み合わせを足すときはスクリプトの表に 1 行足すだけで済む。

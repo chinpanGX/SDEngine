@@ -18,11 +18,11 @@
 |---|---|---|---|
 | Editor.Core | `Inspector/Material/MToonMaterialProperties.cs` | `SDEngine.Editor.Core.Inspector.Material.MToonMaterialProperties` | S-11 の表の行（表示名、`VRMC_materials_mtoon` 1.0 の項目名、型、既定値、折りたたみ）の一覧。UV Animation の行を除く。ViewModel とテストの期待値が同じ表を使わないよう、テストは期待値を別に持つ |
 | Editor.Core | `Inspector/Material/MToonMaterialInspectorViewModel.cs` | `MToonMaterialInspectorViewModel` | S-11 の全項目を、Rendering / Lighting / Global Illumination / Emission / Rim / Outline の折りたたみに並べる。UV Animation の折りたたみは見出しだけで中身を出さない（Q-TOON-03）。既定値は表の値（`.meta` の上書きが無ければ、VRM に書かれた値。書かれていなければ表の既定値）。値の変更は `SetMaterialPropertyCommand`（FR-INS-08）で Undo に積み、ランタイムへ送る |
-| Editor.Core | `Assets/VrmMaterialOverrides.cs` | `VrmMaterialOverrides` | 編集した MToon の値を、VRM の `.meta` にマテリアルごとの上書きの値として持つ（決めたことの 1）。保存の操作のときに書く（`SaveService`。FR-EDT-09。[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §3.4 の「Profile をファイルに書く時期」と同じ扱い）。`.vrm` は書き換えない。`.meta` の中の形は確認したいことの 1 |
+| Editor.Core | `Assets/VrmMaterialOverrides.cs` | `VrmMaterialOverrides` | 編集した MToon の値を、VRM の `.meta` にマテリアルごとの上書きの値として持つ（決めたことの 1）。保存の操作のときに書く（`SaveService`。FR-EDT-09。[25_Inspector](../../仕様書/エディタ/25_Inspector.md) §3.4 の「Profile をファイルに書く時期」と同じ扱い）。`.vrm` は書き換えない。`.meta` の中の形は決めたこと 3 |
 | Editor.Core | Inspector の切り替え（FR-INS-08 で足したものに足す） | — | Project で VRM のマテリアルのサブアセットを選んだときと、Mesh Renderer / Skinned Mesh Renderer の Materials の欄から開いたときに、`MToonMaterialInspectorViewModel` を出す |
 | Asset | `Asset/Vrm/VrmImporter.cpp`（足す） | — | 読み込むとき、`.meta` のマテリアルごとの上書きの値を `MToonMaterialDesc` に当てる |
 | Editor | `Editor/Inspector/Material/MToonMaterialInspectorView.xaml` | — | S-11 の並びの画面。AutomationId は `Inspector.MToon.<行の名前>`（FR-INS-08 の `Inspector.Material.<行の名前>` と同じ付け方）。UV Animation の折りたたみは「(later)」で、中身を出さない |
-| EditorLink | `Runtime/EditorLink/` のメッセージの適用（足す） | — | MToon の値の変更を受け、`MToonMaterialGpu`（FR-TOON-02）を更新する（D-ENG-52）。受け方は、FR-INS-08 の確認したいことの 1 で決めた Material の送り方と同じにする |
+| EditorLink | `Runtime/EditorLink/` のメッセージの適用（足す） | — | MToon の値の変更を受け、`MToonMaterialGpu`（FR-TOON-02）を更新する（D-ENG-52）。受け方は、Material の送り方（FR-INS-08 の決めたこと 3。`DocPatch` と `DocSet`）と同じにする。`DocPatch` の `guid` は VRM のアセット、`path` は `vrmMaterialOverrides` の中の経路（決めたこと 3） |
 | テスト | `Tests/Editor.Tests/Inspector/MToonMaterialInspectorViewModelTests.cs` | — | 下のテストコード 1 |
 | テスト | `Tests/Editor.Tests/Assets/VrmMaterialOverridesTests.cs` | — | 下のテストコード 2 |
 | テスト | `Tests/Runtime.Tests/Asset/VrmMaterialOverrideTests.cpp` | — | `.meta` の上書きの値が `MToonMaterialDesc` に当たる（C# の書いた `.meta` の見本を `Tests/Data/Toon/` に置いて読む。D-TST-09） |
@@ -98,7 +98,7 @@ public void Overrides_are_written_to_the_meta_and_read_back_and_the_vrm_is_uncha
 [UiFact]
 public void S11_rows_exist_in_order_with_their_names()
 {
-    using var app = EditorApp.Launch(testScene: "Tests/Scenes/test_toon.scene");
+    using var app = EditorApp.Launch(testScene: "Tests/Scenes/test_toon_upper_body.scene");
     app.Project.Select("Assets/Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm", subAsset: 0);
     Assert.Equal(S11Expected.Labels, app.Inspector.RowLabels());  // UV Animation の行は含めない
     Assert.True(app.Inspector.HasGroupHeader("UV Animation"));    // 見出しだけ
@@ -127,12 +127,12 @@ public void S11_rows_exist_in_order_with_their_names()
 - Project で VRM のマテリアルのサブアセットを選べるか（「Project のフォルダツリーとアセット一覧」FR-PRJ-01 がサブアセットを並べているか）。並べていなければ、Mesh Renderer の Materials の欄から開く道筋だけで UI 自動化のテストを書き、報告する。
 - S-11 の図の「Lit Color」の色の欄（`baseColorFactor`）と、テクスチャの欄が 1 行に並ぶ形が、FR-INS-08 の Base Map の行の作りをそのまま使えるか。
 
-### 確認したいこと
-
-1. VRM の `.meta` に持つ、マテリアルごとの上書きの値の形が決まっていない（決めたことの 1 は「`.meta` にマテリアルごとの上書きの値として保存する」まで）。Unity の ModelImporter には、値を直接上書きする欄が無い（マテリアルを外部の `.mat` に取り出して差し替える `externalObjects` がある）。案: (a) ModelImporter の下に `vrmMaterialOverrides` の並びを置き、マテリアルの番号（glTF の `materials` の順）と、変えた項目だけを `VRMC_materials_mtoon` の項目名と D-ENG-61 (1) の値の書き方で書く、(b) Unity と同じく `externalObjects` でマテリアルを外部のファイルに取り出し、そのファイルに全項目を書く（MToon を書ける Material のファイルが要る。FR-TOON-03 の確認したいことの 1 の (b) と同じ決定が要る）。おすすめは (a)（`.vrm` も Material のファイルも増やさない）。決めたら決定記録に D- を足し、[26_Project](../../仕様書/エディタ/26_Project.md) の `.meta` の節に書く。
-2. S-11 の Shader の行（`[MToon v]`）の選択肢。FR-INS-08 の確認したいことの 2（Lit の Shader の行）と同じ問い。VRM のマテリアルのシェーダを Lit に切り替えられるようにするか、MToon だけを出して変えられないようにするか。おすすめは、MToon だけを出して変えられないようにする（`VRMC_materials_mtoon` の仕様の外に出ない）。FR-INS-08 と一緒に決める。
-
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）
 
 1. 編集した MToon の値は、`.vrm` を書き換えず、VRM の `.meta` にマテリアルごとの上書きの値として保存する（保存の操作のときに書く。25_Inspector §3.4 と同じ扱い）。
 2. UV Animation の行は、ViewModel と画面の照らし合わせから外し、折りたたみの見出しだけがあることを確かめる。
+
+### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
+
+3. 自己解決（D-PH-31）: VRM の `.meta` の ModelImporter の下に `vrmMaterialOverrides` の並びを置く。項目は `materialIndex`（glTF の `materials` の順の番号）と `values`（変えた項目だけ。キーは `VRMC_materials_mtoon` の項目名、値は D-ENG-61 (1) の書き方）。読むのは `VrmImporter`（FR-TOON-01）で、`MToonMaterialDesc` に当てる関数 `ApplyVrmMaterialOverrides()` を 1 つ置く。Unity の `externalObjects` でマテリアルを外部のファイルに取り出す案は、MToon を書ける Material のファイルが要るので採らない。形は、この要件を作るときに [26_Project](../../仕様書/エディタ/26_Project.md) の `.meta` の節に足す（仕様書を先に直す）。理由: `.vrm` も Material のファイルも増やさず、項目を足すときもキーを 1 つ増やすだけで済む。
+4. 自己解決（D-PH-31）: Shader の行は、FR-INS-08 の決めたこと 4 と同じくドロップダウンで、選択肢は `MaterialInspectorRegistry` から作る。この要件で MToon を登録する。VRM の中のマテリアル（`.vrm` に入っているもの）は、選択肢を MToon の 1 つにして行を変えられなくする（`VRMC_materials_mtoon` の仕様の外に出ない）。`.mat` のマテリアルは、Lit と MToon を選べる（FR-INS-08 の決めたこと 4 の流れ）。理由: 対応表と「VRM の中のマテリアルは固定」の判定の 1 か所だけで、あとから VRM のマテリアルの切り替えを許す形にも変えられる。
