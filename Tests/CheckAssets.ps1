@@ -34,9 +34,44 @@ foreach ($folder in @('Assets/Environment/KayKit/Forest', 'Assets/Environment/Ka
     }
 }
 
+# 43_assets 3.4: license, README row and NOTICE checks (FR-AST-02).
+# Asset folders = the "place" column of 3.1. Add the idle motion folder after it is placed (D-AST-09).
+$assetFolders = @(
+    'Assets/Characters/VRM1_Constraint_Twist_Sample',
+    'Assets/Environment/KayKit/Forest',
+    'Assets/Environment/KayKit/CityBuilderBits',
+    'Assets/Motions/Walk'
+)
+$readmePath = Join-Path $RepoRoot 'README.md'
+$readmeLinks = @()
+if (Test-Path -LiteralPath $readmePath -PathType Leaf) {
+    $readmeLinks = @(Get-Content -LiteralPath $readmePath -Encoding UTF8 |
+        Select-String -Pattern '\]\(([^)]+)\)' -AllMatches |
+        ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value })
+} else {
+    $problems.Add('missing file: README.md')
+}
+foreach ($folder in $assetFolders) {
+    $path = Join-Path $RepoRoot $folder
+    $licenses = @()
+    if (Test-Path -LiteralPath $path -PathType Container) {
+        $licenses = @(Get-ChildItem -LiteralPath $path -File | Where-Object { $_.Name -like 'LICENSE*' })  # -like is case-insensitive
+    }
+    if ($licenses.Count -eq 0) { $problems.Add("(2) no LICENSE* file: $folder") }
+    if (-not ($readmeLinks | Where-Object { $_ -eq $folder -or $_.StartsWith("$folder/") })) {
+        $problems.Add("(3) no row linking to the folder in README.md: $folder")
+    }
+    $isNonCommercial = $licenses | Where-Object {
+        Select-String -LiteralPath $_.FullName -Pattern 'Attribution-NonCommercial|CC BY-NC' -Quiet
+    }
+    if ($isNonCommercial -and -not (Test-Path -LiteralPath (Join-Path $path 'NOTICE.md') -PathType Leaf)) {
+        $problems.Add("(4) CC BY-NC folder without NOTICE.md: $folder")
+    }
+}
+
 # The idle motion is not placed yet (D-AST-09). Add it here after it is placed and written in 3.1.
 
 $problems | ForEach-Object { Write-Output "[CheckAssets] $_" }
 if ($problems.Count -gt 0) { exit 1 }
-Write-Output '[CheckAssets] all files of 43_assets 3.1 exist'
+Write-Output '[CheckAssets] all files, licenses, README rows and NOTICE files of 43_assets 3.1, 3.4 are ok'
 exit 0
