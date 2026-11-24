@@ -9,6 +9,36 @@
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
+    "test_animation_pose_motion_vectors": {
+      "approved": false,
+      "driver_version": "32.0.16.1742",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_animation_pose",
+      "args": [
+        "--animation-time",
+        "0.5",
+        "--frames",
+        "2",
+        "--fixed-delta",
+        "0.0166667",
+        "--capture-texture",
+        "MotionVectors"
+      ]
+    },
+    "test_animation_pose_next": {
+      "approved": false,
+      "driver_version": "32.0.16.1742",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_animation_pose",
+      "args": [
+        "--animation-time",
+        "0.5",
+        "--frames",
+        "2",
+        "--fixed-delta",
+        "0.0166667"
+      ]
+    },
     "test_clustered_lights": {
       "approved": false,
       "driver_version": "32.0.16.1742",

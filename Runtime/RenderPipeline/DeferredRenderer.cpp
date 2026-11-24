@@ -552,6 +552,7 @@ namespace SDEngine::RenderPipeline
                 Rhi::DescriptorIndex vertex_srv = primitive.vertices->GetSrvIndex();
                 static_cast<void>(this->skinning->FindDeformed(item_index, primitive_index - 1, vertex_srv));
                 const DeferredDrawItem draw = {.vertex_index = vertex_srv,
+                                               .previous_vertex_index = vertex_srv,
                                                .index_index = primitive.indices->GetSrvIndex(),
                                                .index_count = primitive.index_count,
                                                .object_offset = base_offset + static_cast<uint32_t>(object_offset),
@@ -606,7 +607,12 @@ namespace SDEngine::RenderPipeline
             object_count += MTOON_OBJECT_SLOTS;
             Rhi::DescriptorIndex toon_vertex_srv = primitive.vertices->GetSrvIndex();
             static_cast<void>(this->skinning->FindDeformed(entry.mesh_item, primitive_index, toon_vertex_srv));
+            // 前フレームの変形後の頂点。スキン無しは今と同じ（モーションベクトルの式を変えない）。
+            Rhi::DescriptorIndex toon_previous_vertex_srv = toon_vertex_srv;
+            static_cast<void>(
+                this->skinning->FindPreviousDeformed(entry.mesh_item, primitive_index, toon_previous_vertex_srv));
             const DeferredDrawItem toon_draw = {.vertex_index = toon_vertex_srv,
+                                                .previous_vertex_index = toon_previous_vertex_srv,
                                                 .index_index = primitive.indices->GetSrvIndex(),
                                                 .index_count = primitive.index_count,
                                                 .object_offset = base_offset + static_cast<uint32_t>(toon_offset),

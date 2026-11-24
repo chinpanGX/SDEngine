@@ -84,7 +84,8 @@ namespace SDEngine::RenderPipeline
                         d.cluster_constants_offset,
                         d.punctual_lights_offset,
                         d.shadow_offset,
-                        item.toon ? d.toon_debug_view : 0u};
+                        item.toon ? d.toon_debug_view : 0u,
+                        item.draw.previous_vertex_index};
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(item.draw.index_count);
                 }

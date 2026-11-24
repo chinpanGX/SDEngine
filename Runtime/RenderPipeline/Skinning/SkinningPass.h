@@ -13,6 +13,7 @@
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/ResourceState.h"
+#include "RenderPipeline/Skinning/SkinnedVertexHistory.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -56,9 +57,16 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] bool FindDeformed(uint32_t item_index, uint32_t primitive_index,
                                         RenderHardwareInterface::DescriptorIndex& srv) const;
 
+        // 前フレームの変形後の頂点の SRV（モーションベクトル用。FR-ANIM-03）。変形しなかったフレームは FindDeformed
+        // と同じ。
+        [[nodiscard]] bool FindPreviousDeformed(uint32_t item_index, uint32_t primitive_index,
+                                                RenderHardwareInterface::DescriptorIndex& srv) const;
+
         // 変形後の頂点のバッファ（テストの読み戻し用）。無いときは null。
         [[nodiscard]] RenderHardwareInterface::Buffer* GetDeformedBuffer(uint32_t item_index,
                                                                          uint32_t primitive_index) const;
+        [[nodiscard]] RenderHardwareInterface::Buffer* GetPreviousDeformedBuffer(uint32_t item_index,
+                                                                                 uint32_t primitive_index) const;
 
         // 今のフレームの Prepare が変形するプリミティブの数。0 ならパスを登録しない。
         [[nodiscard]] uint32_t GetDispatchCount() const noexcept;
@@ -69,9 +77,8 @@ namespace SDEngine::RenderPipeline
       private:
         struct Deformed
         {
-            std::unique_ptr<RenderHardwareInterface::Buffer> buffer;
-            RenderHardwareInterface::ResourceState state = RenderHardwareInterface::ResourceState::Common;
-            uint32_t vertex_count = 0;
+            // 変形後の頂点バッファ 2 本（今、前。FR-ANIM-03）。まだ作っていなければ null。
+            std::unique_ptr<SkinnedVertexHistory> history;
         };
         struct Instance
         {
@@ -103,6 +110,7 @@ namespace SDEngine::RenderPipeline
 
         SkinningPass() = default;
         void Retire(Deformed& deformed);
+        [[nodiscard]] const SkinnedVertexHistory* FindHistory(uint32_t item_index, uint32_t primitive_index) const;
 
         RenderHardwareInterface::Device* device = nullptr;
         RenderHardwareInterface::DescriptorHeap* heap = nullptr;

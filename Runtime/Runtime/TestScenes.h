@@ -92,6 +92,11 @@ namespace SDEngine
         std::optional<double> animation_time;
         // true なら、Play 状態でシステムを回す（--play）。
         bool play = false;
+        // 値があれば、1 フレームの経過時間をこの秒に固定する（--fixed-delta。FR-ANIM-03）。
+        std::optional<double> fixed_delta;
+        // true なら、書き出す画像を Motion Vectors にする（--capture-texture MotionVectors。FR-ANIM-03）。
+        // R = 0.5 + 32 * x、G = 0.5 + 32 * y、B = 0（0〜1 に丸める。x と y は UV の単位）。
+        bool capture_motion_vectors = false;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。

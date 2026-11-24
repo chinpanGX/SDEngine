@@ -29,6 +29,8 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
     const float3 position = asfloat(vertices.Load3(vertex_offset));
     const float3 normal = asfloat(vertices.Load3(vertex_offset + 12));
     const float2 uv = asfloat(vertices.Load2(vertex_offset + 24));
+    ByteAddressBuffer previous_vertices = ResourceDescriptorHeap[previous_vertex_buffer_index];
+    const float3 previous_bind = asfloat(previous_vertices.Load3(vertex_offset));
 
     const float4 world0 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD));
     const float4 world1 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD + 16));
@@ -46,7 +48,7 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
 
     const float3 world_normal = normalize(TransformAffine(normal, 0.0, world0, world1, world2));
     float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
-    float3 previous_position = TransformAffine(position, 1.0, previous0, previous1, previous2);
+    float3 previous_position = TransformAffine(previous_bind, 1.0, previous0, previous1, previous2);
     float4 clip_position;
     float4 previous_clip_position;
     if (outline.x == MTOON_OUTLINE_SCREEN)

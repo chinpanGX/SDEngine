@@ -20,6 +20,9 @@
 #include "Scene/LocalToWorld.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
+#include "Scene/SkinBinding.h"
+#include "Scene/SkinnedMeshRenderer.h"
+#include "Scene/SkinningPoseSystem.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
@@ -180,6 +183,37 @@ TEST_CASE("AnimatorSystem: 停止中（Animator を無効にしたとき）は�
         CHECK(after.local_position == before[i].local_position);
     }
     CHECK(f.root.Read<AnimatorPlaybackState>().position == doctest::Approx(0.0));
+}
+
+TEST_CASE("AnimatorSystem: pose_version advances every frame while playing and not while stopped")
+{
+    AnimatorFixture f;
+    Entity mesh = *f.scene.CreateEntity(TestGuid(5000));
+    mesh.Add(LocalToWorld{});
+    SkinnedMeshRenderer renderer;
+    renderer.bones = {{f.Bone("hips").GetGuid()}};
+    mesh.Add(renderer);
+    SkinBinding binding;
+    binding.inverse_bind_matrices.assign(1, LocalToWorld{}.matrix);
+    mesh.Add(binding);
+
+    uint32_t last = mesh.Read<SkinBinding>().pose_version;
+    for (int frame = 0; frame < 3; ++frame)
+    {
+        f.Step(0.25f);
+        UpdateTransforms(f.scene);
+        CHECK(UpdateSkinPose(f.scene, mesh));
+        CHECK(mesh.Read<SkinBinding>().pose_version == last + 1);
+        last = mesh.Read<SkinBinding>().pose_version;
+    }
+    f.root.Get<Animator>().enabled = false;
+    for (int frame = 0; frame < 2; ++frame)
+    {
+        f.Step(0.25f);
+        UpdateTransforms(f.scene);
+        CHECK_FALSE(UpdateSkinPose(f.scene, mesh));
+        CHECK(mesh.Read<SkinBinding>().pose_version == last);
+    }
 }
 
 TEST_CASE("AnimatorSystem: a clip that cannot be bound is not retried every frame")

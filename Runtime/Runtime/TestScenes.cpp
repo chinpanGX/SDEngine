@@ -1,7 +1,9 @@
 #include "Runtime/TestScenes.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -585,6 +587,55 @@ namespace SDEngine
             bool draw_volume_gizmos = true;
         };
 
+        // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
+        constexpr float kMotionVectorCaptureScale = 32.0f;
+
+        float HalfToFloat(uint16_t half) noexcept
+        {
+            const int exponent = (half >> 10) & 0x1F;
+            const float mantissa = static_cast<float>(half & 0x3FF);
+            float value = 0.0f;
+            if (exponent == 0)
+            {
+                value = std::ldexp(mantissa, -24);
+            }
+            else if (exponent == 31)
+            {
+                value = mantissa == 0.0f ? INFINITY : NAN;
+            }
+            else
+            {
+                value = std::ldexp(mantissa + 1024.0f, exponent - 25);
+            }
+            return (half & 0x8000) != 0 ? -value : value;
+        }
+
+        uint8_t ToUnorm8(float value) noexcept
+        {
+            // NaN は 0 に落とす。
+            if (!(value > 0.0f))
+            {
+                return 0;
+            }
+            return static_cast<uint8_t>(std::lround(std::min(value, 1.0f) * 255.0f));
+        }
+
+        // Rg16Float のモーションベクトルを Rgba8（R = 0.5 + 倍率 * x、G = 0.5 + 倍率 * y、B = 0、A = 1）にする。
+        std::vector<uint8_t> EncodeMotionVectors(const std::vector<uint8_t>& source, uint32_t width, uint32_t height)
+        {
+            const size_t count = static_cast<size_t>(width) * height;
+            std::vector<uint8_t> pixels(count * 4, 0);
+            for (size_t index = 0; index < count && (index + 1) * 4 <= source.size(); ++index)
+            {
+                uint16_t half[2] = {};
+                std::memcpy(half, source.data() + index * sizeof(half), sizeof(half));
+                pixels[index * 4 + 0] = ToUnorm8(0.5f + kMotionVectorCaptureScale * HalfToFloat(half[0]));
+                pixels[index * 4 + 1] = ToUnorm8(0.5f + kMotionVectorCaptureScale * HalfToFloat(half[1]));
+                pixels[index * 4 + 3] = 255;
+            }
+            return pixels;
+        }
+
         // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す（FR-DBG-03）。出力先は ImportTexture で
         // 宣言し、ヘッドレスの描画先を SetImportedTexture で結ぶ。後のまとまりの描画のパスは、この組み立てに足す。
         // request.pass_timings があれば、毎フレームの GPU の完了を待って読み、捨てたあとの窓の平均を返す。
@@ -827,11 +878,34 @@ namespace SDEngine
                 Scene::ApplyAnimatorPoses(scene, *request.animation_time);
             }
             const bool is_playing = request.play || !request.animation_time;
+            // --animation-time と --frames 2 以上: 1 フレーム目は姿勢のまま止め、2 フレーム目から Play で進める
+            // （FR-ANIM-03。「その秒」と「1 フレーム後」を並べて撮る）。
+            const bool play_after_pose = request.animation_time && frame_count >= 2;
+            std::unique_ptr<Rhi::ReadbackBuffer> motion_readback;
+            if (request.capture_motion_vectors)
+            {
+                auto created = Report(Rhi::ReadbackBuffer::Create(device, WIDTH, HEIGHT, Rhi::Format::Rg16Float),
+                                      "モーションベクトルの読み戻しのバッファを作れない");
+                if (!created)
+                {
+                    return std::unexpected(created.error());
+                }
+                motion_readback = std::move(*created);
+            }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
-                system_runner.Run(scene, is_playing);
+                const bool playing = is_playing || (play_after_pose && frame >= 1);
+                if (request.fixed_delta)
+                {
+                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing},
+                                      static_cast<float>(*request.fixed_delta));
+                }
+                else
+                {
+                    system_runner.Run(scene, playing);
+                }
                 if (extract.scene.meshes.empty() || !extract.scene.camera)
                 {
                     LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
@@ -889,6 +963,21 @@ namespace SDEngine
                             "ImGui", [output](RenderGraph::RenderGraphBuilder& builder) { builder.Write(output); },
                             [output, overlay_pointer, scene_pointer](RenderGraph::RenderGraphContext& context) {
                                 overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output), {});
+                            });
+                    }
+                    if (motion_readback)
+                    {
+                        const RenderGraph::TextureHandle motion = deferred_pointer->GetGBufferTargets().motion_vectors;
+                        const Rhi::ReadbackBuffer* motion_target = motion_readback.get();
+                        graph.AddPass(
+                            "Readback Motion Vectors",
+                            [motion](RenderGraph::RenderGraphBuilder& builder) {
+                                builder.Read(motion, RenderGraph::Access::CopySource);
+                                builder.AllowPassCulling(false);
+                            },
+                            [motion, motion_target](RenderGraph::RenderGraphContext& context) {
+                                context.GetCommandList().CopyTextureRegionToReadback(context.GetTexture(motion), 0, 0,
+                                                                                     *motion_target);
                             });
                     }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
@@ -966,6 +1055,15 @@ namespace SDEngine
             if (!pixels)
             {
                 return std::unexpected(pixels.error());
+            }
+            if (motion_readback)
+            {
+                auto motion_bytes = Report(motion_readback->Read(), "モーションベクトルを読み戻せない");
+                if (!motion_bytes)
+                {
+                    return std::unexpected(motion_bytes.error());
+                }
+                *pixels = EncodeMotionVectors(*motion_bytes, WIDTH, HEIGHT);
             }
             library.ReleaseAll(uploader);
             uploader.Collect();

@@ -28,6 +28,8 @@ namespace SDEngine::RenderPipeline
     struct DeferredDrawItem
     {
         RenderHardwareInterface::DescriptorIndex vertex_index = 0;
+        // 前フレームの変形後の頂点（FR-ANIM-03。スキン無しや変形しないフレームは vertex_index と同じ）。
+        RenderHardwareInterface::DescriptorIndex previous_vertex_index = 0;
         RenderHardwareInterface::DescriptorIndex index_index = 0;
         uint32_t index_count = 0;
         uint32_t object_offset = 0;

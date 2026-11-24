@@ -50,8 +50,10 @@ namespace SDEngine::RenderPipeline
                             commands.SetStencilReference(stencil);
                             current = wanted;
                         }
-                        const std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
+                        std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {
                             item.vertex_index, item.index_index, d.ring_index, d.frame_offset, item.object_offset};
+                        // MToon の頂点シェーダが前の頂点バッファも引くので、番号を入れておく（深度には使わない）。
+                        values[10] = item.previous_vertex_index;
                         commands.SetRootConstants(std::span<const uint32_t>(values));
                         commands.Draw(item.index_count);
                     }

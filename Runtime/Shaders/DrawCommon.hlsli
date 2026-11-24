@@ -21,6 +21,7 @@ cbuffer DrawConstants : register(b0)
     uint punctual_lights_offset;
     uint shadow_ring_offset;
     uint toon_debug_view;  // MTOON_DEBUG_*（FR-DBG-09。Toon 以外のシェーダは見ない）
+    uint previous_vertex_buffer_index;  // 前フレームの変形後の頂点（FR-ANIM-03。MToon の頂点シェーダだけが見る）
 };
 
 static const uint FRAME_VIEW_PROJ = 0;

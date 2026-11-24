@@ -96,53 +96,79 @@ namespace SDEngine::RenderPipeline
         return static_cast<uint32_t>(this->dispatches.size());
     }
 
-    bool SkinningPass::FindDeformed(uint32_t item_index, uint32_t primitive_index, Rhi::DescriptorIndex& srv) const
-    {
-        if (item_index >= this->instances.size() || primitive_index >= this->instances[item_index].primitives.size())
-        {
-            return false;
-        }
-        const Deformed& deformed = this->instances[item_index].primitives[primitive_index];
-        if (deformed.buffer == nullptr)
-        {
-            return false;
-        }
-        srv = deformed.buffer->GetSrvIndex();
-        return true;
-    }
-
-    Rhi::Buffer* SkinningPass::GetDeformedBuffer(uint32_t item_index, uint32_t primitive_index) const
+    const SkinnedVertexHistory* SkinningPass::FindHistory(uint32_t item_index, uint32_t primitive_index) const
     {
         if (item_index >= this->instances.size() || primitive_index >= this->instances[item_index].primitives.size())
         {
             return nullptr;
         }
-        return this->instances[item_index].primitives[primitive_index].buffer.get();
+        return this->instances[item_index].primitives[primitive_index].history.get();
+    }
+
+    bool SkinningPass::FindDeformed(uint32_t item_index, uint32_t primitive_index, Rhi::DescriptorIndex& srv) const
+    {
+        const SkinnedVertexHistory* history = this->FindHistory(item_index, primitive_index);
+        if (history == nullptr)
+        {
+            return false;
+        }
+        srv = history->GetCurrent().GetSrvIndex();
+        return true;
+    }
+
+    bool SkinningPass::FindPreviousDeformed(uint32_t item_index, uint32_t primitive_index,
+                                            Rhi::DescriptorIndex& srv) const
+    {
+        const SkinnedVertexHistory* history = this->FindHistory(item_index, primitive_index);
+        if (history == nullptr)
+        {
+            return false;
+        }
+        srv = history->GetPrevious().GetSrvIndex();
+        return true;
+    }
+
+    Rhi::Buffer* SkinningPass::GetDeformedBuffer(uint32_t item_index, uint32_t primitive_index) const
+    {
+        const SkinnedVertexHistory* history = this->FindHistory(item_index, primitive_index);
+        return history == nullptr ? nullptr : &history->GetCurrent();
+    }
+
+    Rhi::Buffer* SkinningPass::GetPreviousDeformedBuffer(uint32_t item_index, uint32_t primitive_index) const
+    {
+        const SkinnedVertexHistory* history = this->FindHistory(item_index, primitive_index);
+        return history == nullptr ? nullptr : &history->GetPrevious();
     }
 
     void SkinningPass::Retire(Deformed& deformed)
     {
-        if (deformed.buffer == nullptr)
+        if (deformed.history == nullptr)
         {
             return;
         }
-        Retired entry;
-        entry.srv = deformed.buffer->GetSrvIndex();
-        entry.uav = deformed.buffer->GetUavIndex();
-        entry.fence_value = this->frames->GetFrameFenceValue();
-        entry.buffer = std::move(deformed.buffer);
-        this->retired.push_back(std::move(entry));
+        for (uint32_t slot = 0; slot < 2; ++slot)
+        {
+            Rhi::Buffer& buffer = deformed.history->GetBuffer(slot);
+            Retired entry;
+            entry.srv = buffer.GetSrvIndex();
+            entry.uav = buffer.GetUavIndex();
+            entry.fence_value = this->frames->GetFrameFenceValue();
+            entry.buffer = deformed.history->TakeBuffer(slot);
+            this->retired.push_back(std::move(entry));
+        }
         deformed = {};
     }
 
     void SkinningPass::Prepare(const RenderScene& scene, std::span<const GpuModel> models)
     {
-        if (this->dispatch_frame != this->frames->GetFrameFenceValue())
+        const bool first_call_of_frame = this->dispatch_frame != this->frames->GetFrameFenceValue();
+        if (first_call_of_frame)
         {
             this->dispatches.clear();
             this->dispatch_frame = this->frames->GetFrameFenceValue();
             // 項目が減って余ったインスタンスの変形後のバッファは、完了待ちの解放に回す。
-            // フレームの最初の Prepare だけで縮める（dispatches は添字で持つので、同じフレームの後の View では縮めない）。
+            // フレームの最初の Prepare だけで縮める（dispatches は添字で持つので、同じフレームの後の View
+            // では縮めない）。
             for (size_t index = scene.meshes.size(); index < this->instances.size(); ++index)
             {
                 for (Deformed& old : this->instances[index].primitives)
@@ -202,6 +228,18 @@ namespace SDEngine::RenderPipeline
                                        std::memcmp(instance.last_bones.data(), bones.data(), bones.size_bytes()) != 0;
             if (!bones_changed)
             {
+                // 変形しないフレームは、前の位置を今と同じにする（モーションベクトルが 0 になる）。
+                // 同じフレームの 2 つめの View では、最初の View の変形を消さない。
+                if (first_call_of_frame)
+                {
+                    for (Deformed& deformed : instance.primitives)
+                    {
+                        if (deformed.history != nullptr)
+                        {
+                            deformed.history->HoldCurrent();
+                        }
+                    }
+                }
                 continue;
             }
             instance.last_bones.assign(bones.begin(), bones.end());
@@ -236,20 +274,12 @@ namespace SDEngine::RenderPipeline
                     continue;
                 }
                 Deformed& deformed = instance.primitives[primitive];
-                if (deformed.buffer == nullptr || deformed.vertex_count != source.vertex_count)
+                if (deformed.history == nullptr || deformed.history->GetVertexCount() != source.vertex_count)
                 {
                     this->Retire(deformed);
-                    auto created = Rhi::Buffer::Create(
-                        *this->device, {.size_bytes = uint64_t{source.vertex_count} * sizeof(Asset::Vertex),
-                                        .heap = Rhi::BufferHeap::Default,
-                                        .allow_unordered_access = true});
-                    Check(created.has_value(), "スキニングの出力のバッファを作れない");
-                    deformed.buffer = std::move(*created);
-                    Check(deformed.buffer->CreateSrv(*this->heap).has_value(), "スキニングの出力の SRV を作れない");
-                    Check(deformed.buffer->CreateUav(*this->heap).has_value(), "スキニングの出力の UAV を作れない");
-                    deformed.vertex_count = source.vertex_count;
-                    deformed.state = Rhi::ResourceState::Common;
+                    deformed.history = SkinnedVertexHistory::Create(*this->device, *this->heap, source.vertex_count);
                 }
+                deformed.history->BeginDeform();
                 Dispatch dispatch;
                 dispatch.item_index = item_index;
                 dispatch.primitive_index = static_cast<uint32_t>(primitive);
@@ -279,21 +309,24 @@ namespace SDEngine::RenderPipeline
                 commands.SetComputePipeline(*self->root, *self->pipeline);
                 for (const Dispatch& dispatch : self->dispatches)
                 {
-                    Deformed& target = self->instances[dispatch.item_index].primitives[dispatch.primitive_index];
-                    commands.TransitionBuffer(*target.buffer, target.state, Rhi::ResourceState::UnorderedAccess);
+                    SkinnedVertexHistory& target =
+                        *self->instances[dispatch.item_index].primitives[dispatch.primitive_index].history;
+                    Rhi::Buffer& buffer = target.GetCurrent();
+                    Rhi::ResourceState& state = target.GetCurrentState();
+                    commands.TransitionBuffer(buffer, state, Rhi::ResourceState::UnorderedAccess);
                     std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values = {};
                     values[0] = dispatch.bind_srv;
                     values[1] = dispatch.skin_srv;
-                    values[2] = target.buffer->GetUavIndex();
-                    values[3] = target.vertex_count;
+                    values[2] = buffer.GetUavIndex();
+                    values[3] = target.GetVertexCount();
                     values[4] = self->ring_index;
                     values[5] = dispatch.bones_offset;
                     values[6] = dispatch.bone_count;
                     commands.SetComputeRootConstants(values);
-                    commands.Dispatch((target.vertex_count + 63) / 64, 1, 1);
-                    commands.TransitionBuffer(*target.buffer, Rhi::ResourceState::UnorderedAccess,
+                    commands.Dispatch((target.GetVertexCount() + 63) / 64, 1, 1);
+                    commands.TransitionBuffer(buffer, Rhi::ResourceState::UnorderedAccess,
                                               Rhi::ResourceState::AllShaderResource);
-                    target.state = Rhi::ResourceState::AllShaderResource;
+                    state = Rhi::ResourceState::AllShaderResource;
                 }
             });
     }
