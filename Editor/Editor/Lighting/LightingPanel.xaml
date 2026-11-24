@@ -12,6 +12,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <TextBlock Text="Sky" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="{Binding Sky}"
+                       AutomationProperties.Name="Sky"
                        AutomationProperties.AutomationId="Lighting.Environment.Sky" />
         </Grid>
         <Grid Margin="0,2">
@@ -19,18 +20,29 @@
             <TextBlock Text="Sun Source" VerticalAlignment="Center" />
             <ComboBox x:Name="SunCombo" Grid.Column="1" DisplayMemberPath="Name" SelectionChanged="OnSunChanged"
                       Text="{Binding SunSourceText, Mode=OneWay}" IsEditable="False"
+                      AutomationProperties.Name="Sun Source"
                       AutomationProperties.AutomationId="Lighting.Environment.SunSource" />
         </Grid>
         <Grid Margin="0,2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /><ColumnDefinition Width="64" /></Grid.ColumnDefinitions>
             <TextBlock Text="Environment Intensity" VerticalAlignment="Center" />
-            <TextBox x:Name="AmbientBox" Grid.Column="1" LostFocus="OnAmbientCommit" KeyDown="OnAmbientKey"
+            <Slider x:Name="AmbientSlider" Grid.Column="1" Minimum="0"
+                    ValueChanged="OnAmbientSlider" Thumb.DragStarted="OnDragStarted" Thumb.DragCompleted="OnAmbientDragCompleted"
+                    AutomationProperties.Name="Environment Intensity Slider"
+                    AutomationProperties.AutomationId="Lighting.Environment.EnvironmentIntensity.Slider" />
+            <TextBox x:Name="AmbientBox" Grid.Column="2" LostFocus="OnAmbientCommit" KeyDown="OnAmbientKey"
+                     AutomationProperties.Name="Environment Intensity"
                      AutomationProperties.AutomationId="Lighting.Environment.EnvironmentIntensity" />
         </Grid>
         <Grid Margin="0,2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /><ColumnDefinition Width="64" /></Grid.ColumnDefinitions>
             <TextBlock Text="Reflection Intensity" VerticalAlignment="Center" />
-            <TextBox x:Name="ReflectionBox" Grid.Column="1" LostFocus="OnReflectionCommit" KeyDown="OnReflectionKey"
+            <Slider x:Name="ReflectionSlider" Grid.Column="1" Minimum="0"
+                    ValueChanged="OnReflectionSlider" Thumb.DragStarted="OnDragStarted" Thumb.DragCompleted="OnReflectionDragCompleted"
+                    AutomationProperties.Name="Reflection Intensity Slider"
+                    AutomationProperties.AutomationId="Lighting.Environment.ReflectionIntensity.Slider" />
+            <TextBox x:Name="ReflectionBox" Grid.Column="2" LostFocus="OnReflectionCommit" KeyDown="OnReflectionKey"
+                     AutomationProperties.Name="Reflection Intensity"
                      AutomationProperties.AutomationId="Lighting.Environment.ReflectionIntensity" />
         </Grid>
     </StackPanel>

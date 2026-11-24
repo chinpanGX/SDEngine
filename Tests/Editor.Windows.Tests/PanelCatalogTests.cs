@@ -18,7 +18,8 @@ public class PanelCatalogTests
     public void TheSevenPanelsAreRegisteredWithAView()
     {
         var catalog = Scan();
-        Assert.Equal(PanelIds.All.Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
+        // Lighting（FR-LGT-01）は既定レイアウトに入れず Window メニューから開くので、PanelIds.All の外で登録される。
+        Assert.Equal(PanelIds.All.Append(PanelIds.Lighting).Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
             // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）、Scene（FR-SV-01）は中身を作った。ほかは、中身を作るまで入れ物。
@@ -74,6 +75,17 @@ public class PanelCatalogTests
             var hierarchy = new SDEngine.Editor.Core.Hierarchy.HierarchyViewModel(document, new SDEngine.Editor.Core.Selection.SelectionService());
             view.DataContext = new SDEngine.Editor.Core.Hierarchy.HierarchyPanelViewModel(hierarchy);
             Assert.Single(hierarchy.VisibleRows);   // シーンの行だけ
+        });
+    }
+
+    // FR-LGT-01: Lighting の画面は、XAML を読み込んで作れる（スライダーの範囲の設定を含む）。
+    [Fact]
+    public void CreateViewBuildsTheLightingPanel()
+    {
+        StaTest.Run(() =>
+        {
+            var view = Scan().CreateView(PanelIds.Lighting);
+            Assert.NotNull(view);
         });
     }
 }

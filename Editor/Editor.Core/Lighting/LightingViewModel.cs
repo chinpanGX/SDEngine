@@ -7,13 +7,13 @@ using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Lighting;
 
-/// <summary>Sun Source の候補 1 件（Light を持つ GameObject）。</summary>
+/// <summary>Sun Source の候補 1 件（Directional の Light を持つ GameObject）。</summary>
 public sealed record SunOption(long FileId, string Name);
 
 /// <summary>
 /// Lighting ウィンドウの Environment タブの ViewModel（FR-LGT-01）。シーンの <see cref="EnvironmentSettings"/> を編集し、Undo に積む。
 /// ランタイムへの送信は <c>EnvironmentEditSender</c> が SceneDocument の変更から行うので、ここは通信を知らない。
-/// Sky は Physically Based Sky だけ。Sun Source の参照先が無いときは値を保ったまま「Missing」と出す（D-DOC-107）。
+/// Sky は Physically Based Sky だけ。Sun Source の候補は Directional の Light だけ（FR-INS-03 の参照の欄が使えないので選択欄）。Sun Source の参照先が無いときは値を保ったまま「Missing」と出す（D-DOC-107）。
 /// </summary>
 [EditorPanel(PanelIds.Lighting, "Lighting")]
 public sealed partial class LightingViewModel : ObservableObject
@@ -82,7 +82,7 @@ public sealed partial class LightingViewModel : ObservableObject
         SunOptions.Clear();
         foreach (var entity in _scene.Entities())
         {
-            if (entity.FindComponent("Light") is not null)
+            if (entity.FindComponent("Light")?.Get("type")?.ToString() is "1" or "Directional")
             {
                 var name = entity.FindComponent(EntityInfoView.TypeName) is { } info ? new EntityInfoView(info).Name : "";
                 SunOptions.Add(new SunOption(entity.Id.LowBits(), name));

@@ -1,6 +1,7 @@
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Lighting;
 using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.Fakes;
@@ -58,14 +59,35 @@ public sealed class EnvironmentSettingsTests : IDisposable
     {
         var scene = LoadSample(out var holder);
         var model = new LightingViewModel(scene, new UndoStack());
+        var serializer = new SceneSerializer(holder.Schema);
+        Directory.CreateDirectory(_dir);
+        var first = Path.Combine(_dir, "first.scene");
+        var second = Path.Combine(_dir, "second.scene");
 
+        var other = model.SunOptions.First(o => o.FileId != model.SunSourceFileId).FileId;
+        model.SetSunSource(other);
         model.SetEnvironmentIntensity(99f);
         model.SetReflectionIntensity(0.25f);
-
         Assert.Equal(8f, scene.Environment.AmbientIntensity);
-        Assert.Equal(0.25f, scene.Environment.ReflectionIntensity);
-        var yaml = SceneYaml.Write(scene, holder.Schema);
-        Assert.Equal(scene.Environment, SceneYaml.ReadEnvironment(yaml));
+        serializer.Save(scene, first);
+
+        var loaded = new SceneDocument();
+        serializer.Load(first, loaded);
+        Assert.Equal(new EnvironmentSettings(other, 8f, 0.25f), loaded.Environment);
+        serializer.Save(loaded, second);
+        Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
+    }
+
+    [Fact]
+    public void Sun_source_candidates_are_directional_lights_only()
+    {
+        var scene = LoadSample(out _);
+        var light = scene.Entities().First(e => e.FindComponent("Light") is not null).FindComponent("Light")!;
+        light.Set("type", System.Text.Json.Nodes.JsonValue.Create("Point"));
+
+        var model = new LightingViewModel(scene, new UndoStack());
+
+        Assert.Single(model.SunOptions);
     }
 
     [Fact]
