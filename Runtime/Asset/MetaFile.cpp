@@ -97,6 +97,17 @@ namespace SDEngine::Asset
                     }
                     value[0] = *number;
                 }
+                else if (entry.is_map() && (entry.has_child("guid") || entry.has_child("fileID")))
+                {
+                    // テクスチャの参照 {fileID: 0, guid, type: 3}。
+                    const auto guid = GetScalar(entry, "guid");
+                    if (!guid || guid->empty())
+                    {
+                        return std::unexpected("vrmMaterialOverrides の " + key + " の guid が読めない");
+                    }
+                    result.texture_guids[key] = std::string(*guid);
+                    continue;
+                }
                 else if (entry.is_map())
                 {
                     constexpr std::array<std::string_view, 4> COMPONENTS = {"r", "g", "b", "a"};

@@ -75,8 +75,20 @@
 
     <DataTemplate DataType="{x:Type vm:MToonTextRowViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
-            <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       AutomationProperties.Name="{Binding Text}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" BorderBrush="{DynamicResource BorderColorBrush}" BorderThickness="1" Padding="6,2" Margin="0,0,4,0"
+                        Background="{DynamicResource PanelBackgroundBrush}" AllowDrop="True" DragOver="OnTextureDragOver" Drop="OnTextureDrop">
+                    <TextBlock Text="{Binding DisplayText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.Name="{Binding DisplayText}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+                </Border>
+                <Button Grid.Column="1" Content="..." Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnTexturePickClick"
+                        ToolTip="Select" AutomationProperties.Name="Select"
+                        AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
+            </Grid>
         </local:InspectorRow>
     </DataTemplate>
 

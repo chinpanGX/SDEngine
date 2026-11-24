@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -106,6 +107,13 @@ namespace SDEngine::Asset
     // .meta の vrmMaterialOverrides の 1 件を、MToonMaterialDesc に当てる（FR-TOON-07）。値の無い項目は変えない。
     // キーは VRMC_materials_mtoon の項目名。知らないキーは無視する。
     void ApplyVrmMaterialOverrides(MToonMaterialDesc& desc, const MetaVrmMaterialOverride& override_values);
+
+    // .meta のテクスチャの項目名（baseColorTexture、shadeMultiplyTexture など）が指す MToonTextureRef。
+    // 知らない名前は nullptr（FR-TOON-07、D-EDT-37）。
+    [[nodiscard]] MToonTextureRef* FindMToonTextureSlot(MToonMaterialDesc& desc, std::string_view key) noexcept;
+
+    // テクスチャの参照 {fileID: 0, guid, type: 3}（JSON）から GUID を取る。参照の形でなければ std::nullopt。
+    [[nodiscard]] std::optional<std::string> ReadVrmTextureGuid(const nlohmann::json& value);
 
     // DocPatch（path は vrmMaterialOverrides/<index>/<key>、値は数値か {r,g,b,a}）の 1 件を materials に当てる。
     // 経路か値の形が違うときは false で、何も変えない（FR-TOON-07）。

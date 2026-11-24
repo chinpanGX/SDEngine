@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector.Material;
@@ -29,6 +31,34 @@ public sealed class SetVrmMaterialValueCommand(VrmMaterialOverrides document, in
         else
         {
             document.Unset(materialIndex, key);
+        }
+    }
+}
+
+/// <summary>MToon のテクスチャを GUID の参照で上書きする（Undo 1 つ）。<c>null</c> は上書きを外す。</summary>
+public sealed class SetVrmMaterialTextureCommand(VrmMaterialOverrides document, int materialIndex, string key, string name, string? guid) : IUndoableCommand
+{
+    private string? _before;
+
+    public string Name { get; } = name;
+
+    public void Do()
+    {
+        _before = document.GetTextureGuid(materialIndex, key);
+        Apply(guid);
+    }
+
+    public void Undo() => Apply(_before);
+
+    private void Apply(string? target)
+    {
+        if (target is null)
+        {
+            document.UnsetTexture(materialIndex, key);
+        }
+        else
+        {
+            document.SetTexture(materialIndex, key, target);
         }
     }
 }
@@ -200,18 +230,41 @@ public sealed class MToonColorRowViewModel : MToonRowViewModel
     private static int ToByte(float channel) => (int)Math.Round(Math.Clamp(channel, 0f, 1f) * 255f);
 }
 
-/// <summary>テクスチャの行（読み取り専用の文字。割り当ては後の要件）。</summary>
+/// <summary>テクスチャの行。アセット参照の欄（FR-INS-07）。選んだテクスチャの GUID で上書きし、None で外す（D-EDT-37）。</summary>
 public sealed class MToonTextRowViewModel : MToonRowViewModel
 {
     internal MToonTextRowViewModel(MToonMaterialInspectorViewModel owner, MToonRowSpec spec) : base(owner, spec)
     {
     }
 
-    public string Text => Owner.Document.TextureText(Owner.MaterialIndex, Spec.Key);
+    public string AssetType => LitMaterialProperties.TextureAssetType;
+
+    /// <summary>上書き中のテクスチャの GUID。無ければ null。</summary>
+    public string? Guid => Owner.Document.GetTextureGuid(Owner.MaterialIndex, Spec.Key);
+
+    /// <summary>欄の文字。アセットの名前、無ければ「None (Texture2D)」、名前を引けなければ「Missing (Texture2D)」。</summary>
+    public string DisplayText => Guid is { } guid
+        ? Owner.Assets?.FindName(new JsonObject { ["guid"] = guid, ["fileID"] = 0 }) ?? $"Missing ({AssetType})"
+        : $"None ({AssetType})";
+
+    /// <summary>割り当てる（None は null）。Undo 1 回。</summary>
+    public void Assign(AssetDragData? data)
+    {
+        var guid = data?.Guid.ToString();
+        if (guid != Guid)
+        {
+            Owner.ApplyTexture(Spec.Key, guid is null ? $"Clear {Label}" : $"Set {Label}", guid);
+        }
+    }
+
+    public bool CanAccept(AssetDragData? data) => data is not null && data.Accepts(AssetType);
+
+    /// <summary>選択リスト。割り当ては <see cref="Assign"/>。</summary>
+    public AssetPickerViewModel CreatePicker() => AssetPickerViewModel.ForAssets(AssetType, Owner.Assets, Assign);
 }
 
 /// <summary>
-/// VRM の MToon マテリアルの Inspector（FR-TOON-07）。Shader の欄、Rendering、Lighting、Global Illumination、Emission、Rim、Outline の順。テクスチャは各行の（o）に読み取り専用で出す。UV Animation は見出しだけ。
+/// VRM の MToon マテリアルの Inspector（FR-TOON-07）。Shader の欄、Rendering、Lighting、Global Illumination、Emission、Rim、Outline の順。テクスチャは各行の（o）に出し、GUID の参照で上書きできる（D-EDT-37）。UV Animation は見出しだけ。
 /// 値の変更は <see cref="SetVrmMaterialValueCommand"/> で Undo に 1 つ積み、<see cref="VrmMaterialOverrides"/> に入れる（保存は <c>.meta</c> だけ）。
 /// </summary>
 public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposable
@@ -219,8 +272,9 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
     private readonly UndoStack _undo;
     private UndoTransaction? _drag;
 
-    public MToonMaterialInspectorViewModel(VrmMaterialOverrides document, int materialIndex, UndoStack undo)
+    public MToonMaterialInspectorViewModel(VrmMaterialOverrides document, int materialIndex, UndoStack undo, AssetReferenceCatalog? assets = null)
     {
+        Assets = assets;
         Document = document;
         MaterialIndex = materialIndex;
         _undo = undo;
@@ -232,6 +286,8 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
     public VrmMaterialOverrides Document { get; }
 
     public int MaterialIndex { get; }
+
+    internal AssetReferenceCatalog? Assets { get; }
 
     public string Header => $"{Document.MaterialName(MaterialIndex)} (Material, MToon)";
 
@@ -270,6 +326,9 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
             _undo.Execute(command);
         }
     }
+
+    internal void ApplyTexture(string key, string name, string? guid)
+        => _undo.Execute(new SetVrmMaterialTextureCommand(Document, MaterialIndex, key, name, guid));
 
     internal void BeginDrag(string name)
     {

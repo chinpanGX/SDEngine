@@ -11,6 +11,12 @@ public sealed class VrmMaterialValueChangedEventArgs(int materialIndex, string k
     public string Key { get; } = key;
 
     public float[] Value { get; } = value;
+
+    /// <summary>テクスチャの項目が変わったときの印（<see cref="Value"/> は空）。</summary>
+    public bool IsTexture { get; init; }
+
+    /// <summary>テクスチャの上書きの GUID。上書きを外したときは null。</summary>
+    public string? TextureGuid { get; init; }
 }
 
 /// <summary>
@@ -36,6 +42,7 @@ public sealed class VrmMaterialOverrides : ISavableAsset
     private readonly Dictionary<int, Dictionary<string, float[]>> _overrides = [];
     private readonly Dictionary<int, Dictionary<string, float[]>> _glbValues = [];
     private readonly Dictionary<int, Dictionary<string, string>> _textures = [];
+    private readonly Dictionary<int, Dictionary<string, string>> _textureOverrides = [];
     private readonly List<string> _names = [];
     private MetaFile? _meta;
     private bool _dirty;
@@ -53,6 +60,7 @@ public sealed class VrmMaterialOverrides : ISavableAsset
                 foreach (var item in _meta.VrmMaterialOverrides)
                 {
                     _overrides[item.MaterialIndex] = new Dictionary<string, float[]>(item.Values);
+                    _textureOverrides[item.MaterialIndex] = new Dictionary<string, string>(item.Textures ?? new Dictionary<string, string>());
                 }
             }
             catch (MetaFileException)
@@ -100,9 +108,17 @@ public sealed class VrmMaterialOverrides : ISavableAsset
 
     public bool IsOverridden(int materialIndex, string key) => _overrides.TryGetValue(materialIndex, out var set) && set.ContainsKey(key);
 
-    /// <summary>読み取り専用のテクスチャ行の文字（glb のテクスチャの番号。無ければ None）。</summary>
+    /// <summary>テクスチャの上書きの GUID。上書きが無ければ null。</summary>
+    public string? GetTextureGuid(int materialIndex, string key)
+        => _textureOverrides.TryGetValue(materialIndex, out var set) && set.TryGetValue(key, out var guid) ? guid : null;
+
+    /// <summary>テクスチャ行の文字（上書きがあればその GUID、無ければ glb のテクスチャの番号、それも無ければ None）。</summary>
     public string TextureText(int materialIndex, string key)
     {
+        if (GetTextureGuid(materialIndex, key) is { } overrideGuid)
+        {
+            return overrideGuid;
+        }
         return _textures.TryGetValue(materialIndex, out var set) && set.TryGetValue(key, out var text) ? text : "None";
     }
 
@@ -127,14 +143,35 @@ public sealed class VrmMaterialOverrides : ISavableAsset
         }
     }
 
-    private void MarkChanged(int materialIndex, string key, float[] value)
+    /// <summary>テクスチャを GUID の参照で上書きする（D-EDT-37）。</summary>
+    public void SetTexture(int materialIndex, string key, string guid)
+    {
+        if (!_textureOverrides.TryGetValue(materialIndex, out var set))
+        {
+            set = [];
+            _textureOverrides[materialIndex] = set;
+        }
+        set[key] = guid;
+        MarkChanged(materialIndex, key, [], isTexture: true, textureGuid: guid);
+    }
+
+    /// <summary>テクスチャの上書きを外す。</summary>
+    public void UnsetTexture(int materialIndex, string key)
+    {
+        if (_textureOverrides.TryGetValue(materialIndex, out var set) && set.Remove(key))
+        {
+            MarkChanged(materialIndex, key, [], isTexture: true, textureGuid: null);
+        }
+    }
+
+    private void MarkChanged(int materialIndex, string key, float[] value, bool isTexture = false, string? textureGuid = null)
     {
         if (!_dirty)
         {
             _dirty = true;
             DirtyChanged?.Invoke(this, EventArgs.Empty);
         }
-        ValueChanged?.Invoke(this, new VrmMaterialValueChangedEventArgs(materialIndex, key, value));
+        ValueChanged?.Invoke(this, new VrmMaterialValueChangedEventArgs(materialIndex, key, value) { IsTexture = isTexture, TextureGuid = textureGuid });
     }
 
     /// <summary><c>.meta</c> だけを書く。<c>.meta</c> が無い、または読めないときは、失われる編集を黙って捨てず、
@@ -145,7 +182,10 @@ public sealed class VrmMaterialOverrides : ISavableAsset
         {
             throw new IOException($"{Path.GetFileName(_metaPath)} が無いか読めないので、マテリアルの上書きを保存できない。");
         }
-        var items = _overrides.OrderBy(pair => pair.Key).Select(pair => new MetaVrmMaterialOverride(pair.Key, pair.Value));
+        var items = _overrides.Keys.Union(_textureOverrides.Keys).Order().Select(index => new MetaVrmMaterialOverride(
+            index,
+            _overrides.TryGetValue(index, out var values) ? values : [],
+            _textureOverrides.TryGetValue(index, out var textures) ? textures : []));
         var next = _meta.WithVrmMaterialOverrides(items);
         File.WriteAllText(_metaPath, next.Write(), new UTF8Encoding(false));
         _meta = next;

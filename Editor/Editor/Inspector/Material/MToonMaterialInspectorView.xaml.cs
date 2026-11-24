@@ -51,4 +51,28 @@ public partial class MToonMaterialInspectorView : ResourceDictionary
             box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         }
     }
+
+    private void OnTextureDragOver(object sender, DragEventArgs e)
+    {
+        var accepts = ((FrameworkElement)sender).DataContext is MToonTextRowViewModel row && row.CanAccept(AssetDragDrop.ReadAsset(e.Data));
+        e.Effects = accepts ? DragDropEffects.Link : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnTextureDrop(object sender, DragEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is MToonTextRowViewModel row && AssetDragDrop.ReadAsset(e.Data) is { } data && row.CanAccept(data))
+        {
+            row.Assign(data);
+        }
+        e.Handled = true;
+    }
+
+    private void OnTexturePickClick(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is MToonTextRowViewModel row)
+        {
+            AssetPickerWindow.Open(row.CreatePicker());
+        }
+    }
 }
