@@ -391,8 +391,8 @@ namespace SDEngine::RenderPipeline
         return PackAtmosphereParameters(atmosphere);
     }
 
-    void DeferredRenderer::CaptureReflectionProbes(Rhi::CommandList& commands, const RenderScene& scene,
-                                                   std::span<const GpuModel> models, MaterialCache& materials)
+    Result<void> DeferredRenderer::CaptureReflectionProbes(Rhi::CommandList& commands, const RenderScene& scene,
+                                                           std::span<const GpuModel> models, MaterialCache& materials)
     {
         DeferredPassData& d = this->data;
         const std::array<float, 32> atmosphere = ComputeAtmosphereParams(scene);
@@ -401,20 +401,27 @@ namespace SDEngine::RenderPipeline
         // 撮り直しが要らないときは、何も作らず何も積まない。
         if (!d.reflection_probes->BeginCapture(commands, probes, atmosphere))
         {
-            return;
+            return {};
         }
         constexpr uint32_t SIZE = EnvironmentSizes::CUBE;
         if (!this->capture)
         {
             auto state = std::make_unique<CaptureState>();
-            // 1 回の撮影で、プローブごとに BeginFrame を呼ぶ（1 フレームで測れるパスは上限があるため）。
+            // 1 回の撮影を 1 フレームとして測る。区画の数は FrameResources と同じ（GpuTimer.h）。
             auto pool = RenderGraph::TransientResourcePool::Create(*this->capture_device, this->heap);
-            auto timer = RenderGraph::GpuTimer::Create(*this->capture_device, MAX_REFLECTION_PROBES * 2);
+            auto timer = RenderGraph::GpuTimer::Create(*this->capture_device, this->frame_count);
             const std::array<float, 4> clear = {0.0f, 0.0f, 0.0f, 1.0f};
             auto depth = Rhi::Texture::CreateDepthStencil(*this->capture_device, SIZE, SIZE);
             auto output =
                 Rhi::Texture::CreateRenderTarget(*this->capture_device, SIZE, SIZE, this->output_format, clear);
-            Check(pool && timer && depth && output, "Reflection Probe のキャプチャのリソースを作れない");
+            if (!pool || !timer || !depth || !output)
+            {
+                LogError("Reflection Probe のキャプチャのリソースを作れない");
+                return std::unexpected(!pool    ? pool.error()
+                                       : !timer ? timer.error()
+                                       : !depth ? depth.error()
+                                                : output.error());
+            }
             state->pool = std::move(*pool);
             state->timer = std::move(*timer);
             state->depth = std::move(*depth);
@@ -437,10 +444,15 @@ namespace SDEngine::RenderPipeline
         ReflectionProbeCapture* const capture_target = d.reflection_probes.get();
         const Rhi::RootSignature* const root = d.root.get();
         Rhi::DescriptorHeap* const heap_pointer = &this->heap;
+        if (const auto begun = state.timer->BeginFrame(commands); !begun)
+        {
+            LogError("Reflection Probe の GPU タイマーを始められない");
+            this->render_counter = saved_counter;
+            return std::unexpected(begun.error());
+        }
         for (uint32_t probe = 0; probe < probes.size(); ++probe)
         {
             const Float3 eye = probes[probe].capture_position;
-            Check(state.timer->BeginFrame(commands).has_value(), "GPU タイマーを始められない");
             for (uint32_t face = 0; face < 6; ++face)
             {
                 state.graph.Reset();
@@ -475,14 +487,46 @@ namespace SDEngine::RenderPipeline
                 state.graph.Compile();
                 state.markers.ClearRecords();
                 const auto executed = state.graph.Execute(*state.pool, commands, state.markers, *state.timer);
-                Check(executed.has_value(), "Reflection Probe の面を描けない");
+                if (!executed)
+                {
+                    LogError("Reflection Probe の面を描けない");
+                    this->render_counter = saved_counter;
+                    return std::unexpected(executed.error());
+                }
             }
-            state.timer->EndFrame(commands);
             commands.SetDescriptorHeaps(this->heap);
+            state.timer->BeginPass(commands, "Probe Prefilter");
             capture_target->Prefilter(commands, *root, probe);
+            state.timer->EndPass(commands);
         }
+        state.timer->EndFrame(commands);
         this->render_counter = saved_counter;
+        return {};
     }
+
+    std::vector<RenderGraph::PassTiming> DeferredRenderer::CollectCaptureTimings()
+    {
+        std::vector<RenderGraph::PassTiming> sums;
+        if (!this->capture || !this->capture->timer->CollectLatest())
+        {
+            return sums;
+        }
+        // 面ごとに同じ名前のパスが並ぶので、名前ごとに足す。
+        for (const RenderGraph::PassTiming& timing : this->capture->timer->GetPassTimings())
+        {
+            const auto found = std::ranges::find(sums, timing.name, &RenderGraph::PassTiming::name);
+            if (found == sums.end())
+            {
+                sums.push_back(timing);
+            }
+            else
+            {
+                found->milliseconds += timing.milliseconds;
+            }
+        }
+        return sums;
+    }
+
     DeferredRenderer::~DeferredRenderer() = default;
 
     void DeferredRenderer::PrepareDraws(const RenderScene& scene, const RenderView& view,

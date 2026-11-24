@@ -44,6 +44,8 @@ namespace SDEngine
         uint32_t window_frames = 60;
         // 結果。passes は、カリングされたパスを含む。
         RenderGraph::PassTimingResult result;
+        // Reflection Probe の撮影のパスの GPU 時間（名前ごとの合計。撮ったときだけ。平均の対象ではない）。
+        std::vector<RenderGraph::PassTiming> capture_passes;
         uint32_t sample_count = 0;
         // 描いた大きさ。
         uint32_t width = 0;

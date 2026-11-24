@@ -3,8 +3,10 @@
 #include <array>
 #include <memory>
 #include <span>
+#include <vector>
 
 #include "Core/Result.h"
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/Format.h"
 #include "RenderPipeline/LightingStats.h"
@@ -67,14 +69,19 @@ namespace SDEngine::RenderPipeline
         // 各プローブの位置から 6 面のカメラで場面（不透明と空）を描き、キューブに写してプリフィルタする。要らないときは
         // 何もしない。面ごとに自分のグラフを作って commands に積む。メインの graph.Reset と Render の前、
         // FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
-        void CaptureReflectionProbes(RenderHardwareInterface::CommandList& commands, const RenderScene& scene,
-                                     std::span<const GpuModel> models, MaterialCache& materials);
+        // 失敗（リソースを作れない、面を描けない）は Result で返す。
+        [[nodiscard]] Result<void> CaptureReflectionProbes(RenderHardwareInterface::CommandList& commands,
+                                                           const RenderScene& scene, std::span<const GpuModel> models,
+                                                           MaterialCache& materials);
+        // 直近の撮影のパスの GPU 時間（FR-DBG-03）。名前ごとの合計。撮影の GPU の完了を待ったあとに呼ぶ。
+        // 撮っていないときは空。
+        [[nodiscard]] std::vector<RenderGraph::PassTiming> CollectCaptureTimings();
 
-        // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
-        // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         // Reflection Probe の 6 面のキューブ（テストの読み戻し用）。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetReflectionProbeCube() noexcept;
 
+        // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
+        // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
 
         // 直近の Render が写した、上限を超えて捨てたライトの数（FR-RND-03）を読み戻して返す。GPU
@@ -92,10 +99,10 @@ namespace SDEngine::RenderPipeline
         // scene のメッシュを、描く項目にして data.draws に入れ、物体の定数とフレームの定数をリングへ書く。
         void PrepareDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
                           MaterialCache& materials);
-        // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
-        // は書き込み済みのライトの並び。
         // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
         [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
+        // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
+        // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
                             std::span<PunctualLightGpu> punctual_lights);
 

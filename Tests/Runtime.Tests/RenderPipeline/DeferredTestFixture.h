@@ -207,8 +207,11 @@ namespace SDEngine::Tests
             // 作ったままの描画先は、使う前にクリアで中身を決める（D3D12 の約束。Debug Layer のエラーになる）。
             commands.ClearRenderTarget(*this->output, {0.0f, 0.0f, 0.0f, 1.0f});
             const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
-            this->renderer->CaptureReflectionProbes(
-                commands, scene, std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials);
+            REQUIRE(this->renderer
+                        ->CaptureReflectionProbes(commands, scene,
+                                                  std::span<const RenderPipeline::GpuModel>(model_pointer, 1),
+                                                  *this->materials)
+                        .has_value());
             this->graph.Reset();
             const RenderGraph::TextureHandle output_handle =
                 this->graph.ImportTexture("Output", {.width = this->width,

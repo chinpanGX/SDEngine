@@ -823,8 +823,14 @@ namespace SDEngine
                     }
                     Rhi::CommandList& commands = (*frames)->GetCommandList();
                     // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る（FR-RND-05）。
-                    deferred_pointer->CaptureReflectionProbes(commands, *scene_pointer, library.GetGpuModels(),
-                                                              *material_pointer);
+                    if (const auto captured = deferred_pointer->CaptureReflectionProbes(
+                            commands, *scene_pointer, library.GetGpuModels(), *material_pointer);
+                        !captured)
+                    {
+                        LogError(std::format("Reflection Probe を撮れない: 0x{:08X}",
+                                             static_cast<uint32_t>(captured.error())));
+                        return std::unexpected(captured.error());
+                    }
                     graph.Reset();
                     // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
                     const RenderGraph::TextureHandle output =
@@ -927,6 +933,8 @@ namespace SDEngine
                 const auto averages = averager->GetAverages();
                 capture->result.passes.assign(averages.begin(), averages.end());
                 capture->result.frame_milliseconds = averager->GetFrameMilliseconds();
+                // Reflection Probe の撮影は、最初のフレームだけ。パスの合計と比べないので、別に持つ。
+                capture->capture_passes = deferred_pointer->CollectCaptureTimings();
                 capture->sample_count = averager->GetSampleCount();
                 capture->width = WIDTH;
                 capture->height = HEIGHT;

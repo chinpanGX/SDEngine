@@ -89,8 +89,13 @@ namespace SDEngine::App
             const auto& render_scene = GetRenderExtractContext().scene;
             RenderGraph::RenderGraph& scene_graph = render.scene_view->graph;
             // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る（FR-RND-05）。
-            render.scene_view->deferred->CaptureReflectionProbes(
-                commands, render_scene, render.scene_view->library.GetGpuModels(), *render.scene_view->materials);
+            if (const auto captured = render.scene_view->deferred->CaptureReflectionProbes(
+                    commands, render_scene, render.scene_view->library.GetGpuModels(), *render.scene_view->materials);
+                !captured)
+            {
+                LogError(std::format("Reflection Probe を撮れない: {}", DescribeHresult(captured.error())));
+                return 1;
+            }
             scene_graph.Reset();
             const auto output_handle = scene_graph.ImportTexture(
                 "Back Buffer", {.width = back_buffer.GetWidth(),
