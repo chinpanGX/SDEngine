@@ -13,6 +13,7 @@
 - **docs を変えたら、コミットの前に、次の 2 つを実行する。**
   1. `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`
   2. `pwsh -NoProfile -File docs/tools/Test-Docs.ps1`（リンク切れ、`index.md` が最新か、仕様書の要件 ID の重複、仕様書と未確定事項の対応を調べる。エラーがあれば直す）
+- **上の 2 つは pre-commit フックが代行する**（`.githooks/pre-commit`。clone してから 1 回だけ `git config core.hooksPath .githooks` を設定する。worktree は設定を共有するので 1 回でよい）。コミットに docs を含むと、2 つのほかに `Test-PlanOrder.ps1` も実行し、エラーがあればコミットを止める。GitHub 側でも `.github/workflows/docs.yml` が push・PR・毎日 1 回に同じ検査を実行する。
 - **`Test-Docs.ps1` が検査すること**（エラーは直す。警告は内容を見て、直すか判断する）:
   - エラー: リンク切れ（`1次情報/草案/` の中は見ない）、`1次情報/草案/` の変更、`1次情報/` の行の削除（追記だけのため）、D- の ID の重複（草案 03 と決定記録）、`\` のリンク、生成物（`index.md`、`要件一覧.md`）が古い、要件 ID の重複、BOM、未完成の印（TODO、TBD、FIXME）、優先度の食い違い（`仕様書/任意/` 以外は「必須」、`任意/` は「任意」）。
   - 警告: 仕様書の冒頭の表の欠け、実装計画に無い要件、実装計画のファイル名の形と README の一覧からの漏れ、機能名が無い要件・重複、未確定事項と仕様書の対応、存在しない ID の引用（FR-、D-、Q-、R-、S-、未確定の項目）、CRLF、400 行超、ファイル番号の重複。
