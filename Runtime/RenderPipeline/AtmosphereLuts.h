@@ -21,8 +21,8 @@ namespace SDEngine::RenderPipeline
         static constexpr uint32_t TRANSMITTANCE_W = 256;
         static constexpr uint32_t TRANSMITTANCE_H = 64;
         static constexpr uint32_t MULTI_SCATTERING = 32;
-        static constexpr uint32_t SKY_VIEW_W = 192;
-        static constexpr uint32_t SKY_VIEW_H = 108;
+        static constexpr uint32_t SKY_VIEW_W = 384;
+        static constexpr uint32_t SKY_VIEW_H = 216;
     };
 
     // Transmittance、Multi-scattering、Sky-View の 3 つの LUT（float4 のバッファ。UAV のまま読み書きする）。

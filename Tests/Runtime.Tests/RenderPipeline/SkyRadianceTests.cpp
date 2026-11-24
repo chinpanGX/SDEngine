@@ -175,8 +175,8 @@ TEST_CASE("sky radiance on the GPU matches the CPU atmosphere reference within t
 TEST_CASE("sky radiance CPU reference converges when the steps double") // 参照の信頼の確認
 {
     const auto parameters = MakeParameters(60.0);
-    const AtmosphereReference coarse(parameters, {.view = 256, .transmittance = 64});
-    const AtmosphereReference fine(parameters, {.view = 512, .transmittance = 128});
+    const AtmosphereReference coarse(parameters, {.view = 256, .transmittance = 256});
+    const AtmosphereReference fine(parameters, {.view = 512, .transmittance = 512});
     double max_error = 0.0;
     for (const SkyDirection& d : DIRECTIONS)
     {

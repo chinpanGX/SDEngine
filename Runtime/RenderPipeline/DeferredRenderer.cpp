@@ -10,6 +10,7 @@
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "Core/PhysicalCamera.h"
+#include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
@@ -19,6 +20,8 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
+#include "RenderPipeline/AtmosphereLuts.h"
+#include "RenderPipeline/AtmosphereParameters.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/LitMaterial.h"
@@ -28,6 +31,7 @@
 #include "RenderPipeline/Passes/GBufferPass.h"
 #include "RenderPipeline/Passes/DebugViewPass.h"
 #include "RenderPipeline/Passes/ShadowMapPass.h"
+#include "RenderPipeline/Passes/SkyPass.h"
 #include "RenderPipeline/Passes/TonemapPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/Passes/WireframePass.h"
@@ -259,6 +263,36 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(tonemap_pso.error());
         }
         data.tonemap = std::move(*tonemap_pso);
+        const auto sky = CompilePair(compiler, *directory, "Sky.hlsl");
+        if (!sky)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        auto sky_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, sky->vertex, sky->pixel,
+                                                                 SCENE_COLOR_FORMAT, fullscreen_options),
+                              "Sky の PSO を作れない");
+        if (!sky_pso)
+        {
+            return std::unexpected(sky_pso.error());
+        }
+        data.sky = std::move(*sky_pso);
+        auto luts = Report(AtmosphereLuts::Create(device, heap, *data.root, compiler, *directory),
+                           "大気の LUT を作れない");
+        if (!luts)
+        {
+            return std::unexpected(luts.error());
+        }
+        data.atmosphere_luts = std::move(*luts);
+        auto atmosphere_buffer = Report(
+            Rhi::Buffer::Create(device, {.size_bytes = sizeof(data.atmosphere_params),
+                                         .heap = Rhi::BufferHeap::Upload,
+                                         .stride = 16}),
+            "大気のパラメータのバッファを作れない");
+        if (!atmosphere_buffer || !Report((*atmosphere_buffer)->CreateSrv(heap), "大気のパラメータの SRV を作れない"))
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.atmosphere_buffer = std::move(*atmosphere_buffer);
 
         auto culler = Report(ClusteredLightCuller::Create(device, heap, *data.root, frames.GetFrameCount()),
                              "Clustered Light Culling の準備ができない");
@@ -370,6 +404,17 @@ namespace SDEngine::RenderPipeline
         }
         std::memcpy(base, &frame, sizeof(frame));
         d.frame_offset = base_offset;
+        // 空の大気のパラメータ。Volume の解決はまだ renderer に無いので、PhysicallyBasedSky の既定値を使う。太陽が
+        // 無いときは、光の色 0（空は暗い）。
+        {
+            const PhysicallyBasedSky sky;
+            const Float3 sun_direction = scene.sun ? scene.sun->to_light : Float3{0, 1, 0};
+            const Float3 sun_color = scene.sun ? Float3{scene.sun->color.x * scene.sun->intensity,
+                                                        scene.sun->color.y * scene.sun->intensity,
+                                                        scene.sun->color.z * scene.sun->intensity}
+                                               : Float3{0, 0, 0};
+            d.atmosphere_params = PackAtmosphereParameters(MakeAtmosphereParameters(sky, sun_direction, sun_color));
+        }
 
         const uint32_t white = materials.GetWhiteTextureIndex();
         uint32_t object_count = 0;
@@ -656,6 +701,7 @@ namespace SDEngine::RenderPipeline
             AddShadowMapPass(graph, d);
             AddClusteredLightCullingPass(graph, d);
             AddDeferredLightingPass(graph, d);
+            AddSkyPass(graph, d);
             if (!d.transparent_draws.empty())
             {
                 AddTransparentPass(graph, depth, d);

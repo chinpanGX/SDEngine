@@ -87,6 +87,7 @@
     <ClCompile Include="Passes\DepthPrepass.cpp" />
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
+    <ClCompile Include="Passes\SkyPass.cpp" />
     <ClCompile Include="Passes\TonemapPass.cpp" />
     <ClCompile Include="Passes\DebugViewPass.cpp" />
     <ClCompile Include="Passes\WireframePass.cpp" />
@@ -109,6 +110,7 @@
     <ClInclude Include="Passes\DepthPrepass.h" />
     <ClInclude Include="Passes\GBufferPass.h" />
     <ClInclude Include="Passes\DeferredLightingPass.h" />
+    <ClInclude Include="Passes\SkyPass.h" />
     <ClInclude Include="Passes\TonemapPass.h" />
     <ClInclude Include="Passes\DebugViewPass.h" />
     <ClInclude Include="Passes\WireframePass.h" />

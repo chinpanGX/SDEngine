@@ -12,7 +12,7 @@ namespace SDEngine::Tests
     struct AtmosphereReferenceSteps
     {
         int view = 256;         // 視線の積分の刻み
-        int transmittance = 64; // 太陽までの透過率の積分の刻み
+        int transmittance = 256; // 太陽までの透過率の積分の刻み
     };
 
     struct ReferenceVec3
@@ -31,7 +31,7 @@ namespace SDEngine::Tests
 
       private:
         static constexpr int PSI_HEIGHTS = 25;
-        static constexpr int PSI_ANGLES = 25;
+        static constexpr int PSI_ANGLES = 65;
 
         RenderPipeline::AtmosphereParameters parameters;
         AtmosphereReferenceSteps steps;

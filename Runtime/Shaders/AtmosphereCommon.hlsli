@@ -12,11 +12,11 @@ static const float ATM_PI = 3.14159265358979323846f;
 static const uint TRANSMITTANCE_W = 256;
 static const uint TRANSMITTANCE_H = 64;
 static const uint MULTI_SCATTERING_SIZE = 32;
-static const uint SKY_VIEW_W = 192;
-static const uint SKY_VIEW_H = 108;
+static const uint SKY_VIEW_W = 384;
+static const uint SKY_VIEW_H = 216;
 static const uint MS_DIRECTION_SIDE = 8; // 8 x 8 = 64 方向（Hillaire）
 static const uint MS_STEP_COUNT = 64;
-static const uint TRANSMITTANCE_STEP_COUNT = 40;
+static const uint TRANSMITTANCE_STEP_COUNT = 256;
 static const uint SKY_VIEW_STEP_COUNT = 128;
 
 struct Atmosphere
@@ -136,9 +136,20 @@ float4 BilinearFetch(RWStructuredBuffer<float4> lut, float2 uv, uint2 size)
 }
 
 // r（km）から mu の向きに大気の上端までの透過率。
+// 透過率は指数で減るので、光学的厚み（-log）の空間で補間する（低い太陽での青の過小を避ける）。
 float3 TransmittanceLookup(RWStructuredBuffer<float4> lut, Atmosphere a, float r, float mu)
 {
-    return BilinearFetch(lut, TransmittanceParamsToUv(a, r, mu), uint2(TRANSMITTANCE_W, TRANSMITTANCE_H)).rgb;
+    const uint2 size = uint2(TRANSMITTANCE_W, TRANSMITTANCE_H);
+    const float2 uv = TransmittanceParamsToUv(a, r, mu);
+    const float2 p = clamp(uv * size - 0.5f, 0.0f, size - 1.0f);
+    const uint2 i0 = (uint2)floor(p);
+    const uint2 i1 = min(i0 + 1, size - 1);
+    const float2 f = p - i0;
+    const float3 la = -log(max(lut[i0.y * size.x + i0.x].rgb, 1e-30f));
+    const float3 lb = -log(max(lut[i0.y * size.x + i1.x].rgb, 1e-30f));
+    const float3 lc = -log(max(lut[i1.y * size.x + i0.x].rgb, 1e-30f));
+    const float3 ld = -log(max(lut[i1.y * size.x + i1.x].rgb, 1e-30f));
+    return exp(-lerp(lerp(la, lb, f.x), lerp(lc, ld, f.x), f.y));
 }
 
 // 点 p から太陽までの透過率。惑星に隠れていれば 0。

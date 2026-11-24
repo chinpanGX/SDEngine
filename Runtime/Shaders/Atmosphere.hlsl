@@ -2,7 +2,7 @@
 // 出典: Hillaire 2020（https://sebh.github.io/publications/egsr2020.pdf）。
 //
 // ルート定数: 0 パラメータ（StructuredBuffer<float4> 8 個）の SRV  1 Transmittance（RWStructuredBuffer<float4>、256x64）の UAV
-//             2 Multi-scattering（32x32）の UAV  3 Sky-View（192x108）の UAV
+//             2 Multi-scattering（32x32）の UAV  3 Sky-View（384x216）の UAV
 // LUT は太陽の水平の向きを +x にした座標で作る（太陽は xy 平面の中。方位差だけを SkyViewLookup が使う）。
 #include "AtmosphereCommon.hlsli"
 
