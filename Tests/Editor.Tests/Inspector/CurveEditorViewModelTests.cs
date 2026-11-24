@@ -65,8 +65,16 @@ public class CurveEditorViewModelTests
     {
         var (rig, row) = Open();
         using var _ = rig;
-        row.AddKey(0.3, 0.7);
-        row.AddKey(0.6, 0.1);
+        var a = row.AddKey(0.3, 0.7);
+        var b = row.AddKey(0.6, 0.1);
+        row.BeginDrag(a);
+        row.DragTo(0.35, 1.0 / 3.0);
+        row.EndDrag();
+        row.SetTangent(b, 1.0 / 3.0, 2.0 / 3.0);
+        row.BeginTangentDrag();
+        row.DragTangentTo(new CurveViewTransform(100, 100, (0, 1), (0, 1)), 80, 20);
+        row.EndDrag();
+        row.RemoveKey(a);
 
         var bytes = VolumeProfileSerializer.Write(rig.Profile);
         var reloaded = VolumeProfileSerializer.Read(bytes, rig.Schema);
@@ -80,7 +88,32 @@ public class CurveEditorViewModelTests
     [Fact]
     public void Hue_curves_are_forced_to_loop_and_others_are_not()
     {
-        Assert.True(ColorCurvesEditorViewModel.IsLoop("hueVsHue"));
+        var schema = VolumeFixtures.CreateSchema(overrides => overrides.Add(System.Text.Json.Nodes.JsonNode.Parse(
+            """
+            { "category": "Post-processing", "classId": 114, "formerNames": [], "serializedVersion": 1, "type": "ColorCurves", "fields": [
+              { "default": { "override": false, "value": { "keys": [], "preInfinity": 2, "postInfinity": 2 } }, "ftype": "curve", "meta": {}, "name": "master" },
+              { "default": { "override": false, "value": { "keys": [], "preInfinity": 2, "postInfinity": 2 } }, "ftype": "curve", "meta": {}, "name": "hueVsHue" } ] }
+            """)));
+        using var rig = new VolumeFixtures.Rig(VolumeFixtures.ProfilePath, schema: schema);
+        rig.Undo.Execute(VolumeProfileCommands.AddComponent(rig.Profile, "ColorCurves"));
+        var component = rig.Editor.Overrides.Component("ColorCurves");
+        var hue = component.Parameter("hueVsHue");
+        var master = component.Parameter("master");
+        hue.IsOverridden = true;
+        master.IsOverridden = true;
+        var hueRow = (CurveEditorViewModel)hue.ValueRow;
+        var masterRow = (CurveEditorViewModel)master.ValueRow;
+
+        hueRow.AddKey(0.1, 0.2);
+        hueRow.AddKey(0.9, 0.8);
+        masterRow.AddKey(0.1, 0.2);
+        masterRow.AddKey(0.9, 0.8);
+
+        var written = rig.Profile.Find("ColorCurves")!.Parameters;
+        Assert.Equal(4L, (long)written["hueVsHue"].Value!["preInfinity"]!);
+        Assert.Equal(4L, (long)written["hueVsHue"].Value!["postInfinity"]!);
+        Assert.Equal(2L, (long)written["master"].Value!["preInfinity"]!);
+        Assert.NotEqual(masterRow.Curve.Evaluate(0.02), hueRow.Curve.Evaluate(0.02), 3);
         Assert.True(ColorCurvesEditorViewModel.IsLoop("hueVsSat"));
         Assert.False(ColorCurvesEditorViewModel.IsLoop("master"));
     }

@@ -13,9 +13,13 @@ namespace SDEngine.Editor.Core.Inspector.Volume;
 public sealed class CurveEditorViewModel : FieldRowViewModel
 {
     private const double Epsilon = 1e-6;
+    // ドラッグでとなりのキーに近づける下限（float に丸めても time が重ならない大きさ）。
+    private const double MinGap = 1e-4;
     private readonly CurveWrapMode? _forcedWrap;
     private FieldDragSession? _drag;
     private int _dragIndex = -1;
+    private bool _tangentDrag;
+    private int _selectedIndex = -1;
 
     /// <param name="forcedWrap">前後の繰り返しを固定するとき（Hue vs Hue と Hue vs Sat は Loop）。書くたびにこの値にする。</param>
     internal CurveEditorViewModel(FieldViewModel field, CurveWrapMode? forcedWrap = null) : base(field)
@@ -31,6 +35,20 @@ public sealed class CurveEditorViewModel : FieldRowViewModel
         {
             var curve = AnimationCurveData.FromJson(Field.Value);
             return _forcedWrap is { } wrap ? curve with { PreWrapMode = wrap, PostWrapMode = wrap } : curve;
+        }
+    }
+
+    /// <summary>選んでいるキーの番号（無ければ -1）。接線の取っ手と Delete キーの対象。</summary>
+    public int SelectedIndex
+    {
+        get => _selectedIndex;
+        set
+        {
+            if (_selectedIndex != value)
+            {
+                _selectedIndex = value;
+                OnPropertyChanged();
+            }
         }
     }
 
@@ -56,7 +74,9 @@ public sealed class CurveEditorViewModel : FieldRowViewModel
         var slope = curve.Keys.Count < 2 ? 0 : (curve.Evaluate(time + 1e-3) - curve.Evaluate(time - 1e-3)) / 2e-3;
         var keys = curve.Keys.Append(new CurveKey(time, Clamp01(value), slope, slope)).OrderBy(key => key.Time).ToList();
         Write(curve with { Keys = keys });
-        return keys.FindIndex(key => Math.Abs(key.Time - time) < Epsilon);
+        var added = keys.FindIndex(key => Math.Abs(key.Time - time) < Epsilon);
+        SelectedIndex = added;
+        return added;
     }
 
     /// <summary>キーを消す（Undo 1 回）。</summary>
@@ -67,6 +87,7 @@ public sealed class CurveEditorViewModel : FieldRowViewModel
         {
             return;
         }
+        SelectedIndex = -1;
         Write(curve with { Keys = [.. curve.Keys.Where((_, i) => i != index)] });
     }
 
@@ -92,20 +113,65 @@ public sealed class CurveEditorViewModel : FieldRowViewModel
         }
         _drag = BeginDragSession();
         _dragIndex = index;
+        _tangentDrag = false;
+        SelectedIndex = index;
+    }
+
+    /// <summary>選んでいるキーの接線の取っ手のドラッグを始める（<see cref="EndDrag"/> までで Undo 1 回）。選んだキーが無ければ何もしない。</summary>
+    public void BeginTangentDrag()
+    {
+        if (_drag is not null || _selectedIndex < 0 || _selectedIndex >= Curve.Keys.Count)
+        {
+            return;
+        }
+        _drag = BeginDragSession();
+        _dragIndex = _selectedIndex;
+        _tangentDrag = true;
+    }
+
+    /// <summary>ドラッグ中の取っ手を画素 (x, y) に動かす。入りと出の傾きは同じにする。</summary>
+    public void DragTangentTo(CurveViewTransform transform, double pixelX, double pixelY)
+    {
+        if (_drag is null || !_tangentDrag)
+        {
+            return;
+        }
+        var curve = Curve;
+        var key = curve.Keys[_dragIndex];
+        var slope = transform.SlopeTo(transform.ToPixelX(key.Time), transform.ToPixelY(key.Value), pixelX, pixelY);
+        var keys = curve.Keys.ToList();
+        keys[_dragIndex] = key with { InSlope = slope, OutSlope = slope };
+        _drag.Update(Normalize(curve with { Keys = keys }).ToJson());
+    }
+
+    /// <summary>画素 (x, y) が、選んでいるキーの接線の取っ手（入りか出）に当たるか。</summary>
+    public bool HitTestHandle(CurveViewTransform transform, double pixelX, double pixelY)
+    {
+        var keys = Curve.Keys;
+        if (_selectedIndex < 0 || _selectedIndex >= keys.Count)
+        {
+            return false;
+        }
+        var key = keys[_selectedIndex];
+        var (dx, dy) = transform.HandleOffset(key.OutSlope);
+        var x = transform.ToPixelX(key.Time);
+        var y = transform.ToPixelY(key.Value);
+        return transform.HitsPoint(pixelX, pixelY, x + dx, y + dy) || transform.HitsPoint(pixelX, pixelY, x - dx, y - dy);
     }
 
     /// <summary>ドラッグ中のキーを動かす。時間は、となりのキーを越えない 0〜1、値は 0〜1。</summary>
     public void DragTo(double time, double value)
     {
-        if (_drag is null)
+        if (_drag is null || _tangentDrag)
         {
             return;
         }
         var curve = Curve;
-        var low = _dragIndex > 0 ? curve.Keys[_dragIndex - 1].Time : 0;
-        var high = _dragIndex < curve.Keys.Count - 1 ? curve.Keys[_dragIndex + 1].Time : 1;
+        var low = _dragIndex > 0 ? curve.Keys[_dragIndex - 1].Time + MinGap : 0;
+        var high = _dragIndex < curve.Keys.Count - 1 ? curve.Keys[_dragIndex + 1].Time - MinGap : 1;
         var keys = curve.Keys.ToList();
-        keys[_dragIndex] = keys[_dragIndex] with { Time = Math.Clamp(time, low, high), Value = Clamp01(value) };
+        // Math.Clamp は low > high で例外になるので、上限を先に当てる。
+        keys[_dragIndex] = keys[_dragIndex] with { Time = Math.Max(low, Math.Min(high, time)), Value = Clamp01(value) };
         _drag.Update(Normalize(curve with { Keys = keys }).ToJson());
     }
 
@@ -113,6 +179,7 @@ public sealed class CurveEditorViewModel : FieldRowViewModel
     {
         _drag?.Commit();
         _drag = null;
+        _tangentDrag = false;
     }
 
     /// <summary>ドラッグを取りやめて、始めの値に戻す。</summary>
@@ -120,6 +187,7 @@ public sealed class CurveEditorViewModel : FieldRowViewModel
     {
         _drag?.Cancel();
         _drag = null;
+        _tangentDrag = false;
     }
 
     /// <summary>画素 (x, y) に当たるキーの番号。無ければ -1。</summary>
@@ -161,6 +229,10 @@ public sealed class CurveEditorViewModel : FieldRowViewModel
         {
             OnPropertyChanged(nameof(Curve));
             OnPropertyChanged(nameof(Text));
+            if (_selectedIndex >= Curve.Keys.Count)
+            {
+                SelectedIndex = -1;
+            }
         }
     }
 }

@@ -8,7 +8,7 @@ namespace SDEngine.Editor.Inspector.Volume;
 
 /// <summary>
 /// Curve の編集部品（FR-INS-10）。0〜1 の正方形にカーブとキーを描き、マウスの入力を <see cref="CurveEditorViewModel"/> に渡すだけ
-/// （判断は ViewModel。左クリック: キーをつかむ、空きなら追加。右クリック: キーを削除）。
+/// （判断は ViewModel。左クリック: キーを選んでドラッグ、選んだキーの取っ手で接線。空きをダブルクリック: キーを追加。Delete: 選んだキーを削除）。
 /// </summary>
 public sealed class CurveEditorControl : FrameworkElement
 {
@@ -19,7 +19,7 @@ public sealed class CurveEditorControl : FrameworkElement
     {
         Height = 120;
         MinWidth = 120;
-        Focusable = false;
+        Focusable = true;
         System.Windows.Automation.AutomationProperties.SetAutomationId(this, "Inspector.CurveEditor");
         DataContextChanged += (_, e) =>
         {
@@ -73,9 +73,23 @@ public sealed class CurveEditorControl : FrameworkElement
         }
         figure.Freeze();
         context.DrawGeometry(null, pen, figure);
-        foreach (var key in curve.Keys)
+        var selected = _model.SelectedIndex;
+        for (var i = 0; i < curve.Keys.Count; i++)
         {
-            context.DrawEllipse(text, null, new Point(view.ToPixelX(key.Time), view.ToPixelY(key.Value)), 3.5, 3.5);
+            var key = curve.Keys[i];
+            var center = new Point(view.ToPixelX(key.Time), view.ToPixelY(key.Value));
+            if (i == selected)
+            {
+                var (dx, dy) = view.HandleOffset(key.OutSlope);
+                var handlePen = new Pen(text, 1);
+                foreach (var sign in new[] { 1, -1 })
+                {
+                    var end = new Point(center.X + (sign * dx), center.Y + (sign * dy));
+                    context.DrawLine(handlePen, center, end);
+                    context.DrawRectangle(text, null, new Rect(end.X - 2.5, end.Y - 2.5, 5, 5));
+                }
+            }
+            context.DrawEllipse(text, null, center, i == selected ? 5 : 3.5, i == selected ? 5 : 3.5);
         }
     }
 
@@ -85,18 +99,27 @@ public sealed class CurveEditorControl : FrameworkElement
         {
             return;
         }
+        Focus();
         var point = e.GetPosition(this);
         var view = View;
-        var index = _model.HitTest(view, point.X, point.Y);
-        if (index < 0)
+        if (_model.HitTestHandle(view, point.X, point.Y))
         {
-            index = _model.AddKey(view.ToTime(point.X), view.ToValue(point.Y));
+            _model.BeginTangentDrag();
         }
-        if (index >= 0)
+        else
         {
-            _model.BeginDrag(index);
-            CaptureMouse();
+            var index = _model.HitTest(view, point.X, point.Y);
+            if (index < 0 && e.ClickCount == 2)
+            {
+                index = _model.AddKey(view.ToTime(point.X), view.ToValue(point.Y));
+            }
+            _model.SelectedIndex = index;
+            if (index >= 0)
+            {
+                _model.BeginDrag(index);
+            }
         }
+        CaptureMouse();
         e.Handled = true;
     }
 
@@ -106,6 +129,7 @@ public sealed class CurveEditorControl : FrameworkElement
         {
             var point = e.GetPosition(this);
             _model.DragTo(View.ToTime(point.X), View.ToValue(point.Y));
+            _model.DragTangentTo(View, point.X, point.Y);
         }
     }
 
@@ -118,18 +142,18 @@ public sealed class CurveEditorControl : FrameworkElement
         }
     }
 
-    protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
+    // Alt+Tab などでキャプチャを失ったときは、ドラッグを取りやめる（EndDrag のあとなら何もしない）。
+    protected override void OnLostMouseCapture(MouseEventArgs e)
     {
-        if (_model is null)
+        _model?.CancelDrag();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Delete && _model is not null && _model.SelectedIndex >= 0)
         {
-            return;
+            _model.RemoveKey(_model.SelectedIndex);
+            e.Handled = true;
         }
-        var point = e.GetPosition(this);
-        var index = _model.HitTest(View, point.X, point.Y);
-        if (index >= 0)
-        {
-            _model.RemoveKey(index);
-        }
-        e.Handled = true;
     }
 }

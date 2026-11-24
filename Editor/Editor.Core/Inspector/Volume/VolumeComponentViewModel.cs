@@ -48,11 +48,6 @@ public sealed class VolumeComponentViewModel : ObservableObject, IDisposable
         _inspector = new ComponentInspectorViewModel(schema, _mirror, null, document, allowCustomEditor: false, sink: new ProfileSink(profile, schema.TypeName, undo), assets: assets);
         Rows = BuildRows();
         Parameters = [.. Rows.OfType<VolumeParameterViewModel>()];
-        if (TypeName == ColorCurvesEditorViewModel.TypeName)
-        {
-            ColorCurves = new ColorCurvesEditorViewModel(Parameters.Select(parameter => parameter.ValueRow).OfType<CurveEditorViewModel>());
-        }
-
         _helpUrl = UnityManualLink.GetUrl(schema.TypeName);
         AllCommand = new RelayCommand(() => SetAll(true));
         NoneCommand = new RelayCommand(() => SetAll(false));
@@ -96,9 +91,6 @@ public sealed class VolumeComponentViewModel : ObservableObject, IDisposable
 
     /// <summary>パラメータの行だけ（型情報の順。<c>hideInInspector</c> を除く）。</summary>
     public IReadOnlyList<VolumeParameterViewModel> Parameters { get; }
-
-    /// <summary>Color Curves 専用の編集画面。Color Curves 以外は null。</summary>
-    public ColorCurvesEditorViewModel? ColorCurves { get; }
 
     /// <summary>ALL。このオーバーライドの全パラメータの override のチェックを入れる（Undo 1 回）。</summary>
     public ICommand AllCommand { get; }
