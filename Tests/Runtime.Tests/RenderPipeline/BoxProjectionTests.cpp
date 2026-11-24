@@ -9,6 +9,7 @@
 #include "Common/Tolerances.h"
 #include "Core/Log.h"
 #include "Core/Math.h"
+#include "RenderPipeline/ReflectionProbeData.h"
 
 namespace
 {
@@ -94,8 +95,6 @@ TEST_CASE("Box Projection on the GPU matches the analytic ray-box intersection w
     CHECK(max_error <= SDEngine::Tests::GetTolerance("box_projection"));
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
-
-#include "RenderPipeline/ReflectionProbeData.h"
 
 TEST_CASE(
     "SelectReflectionProbe picks the smallest containing box, earlier on ties, none outside") // FR-RND-05 決めたこと 7

@@ -12,6 +12,7 @@
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
+#include "../Shaders/EnvironmentSettings.hlsli"
 
 namespace SDEngine::RenderPipeline
 {
@@ -25,12 +26,12 @@ namespace SDEngine::RenderPipeline
         static constexpr uint32_t SKY_VIEW_H = 216;
     };
 
-    // 環境光の LUT の大きさ（Environment.hlsl、EnvironmentIbl.hlsli の定数と同じにする。FR-RND-05）。
+    // 環境光の LUT の大きさ。値は Shaders/EnvironmentSettings.hlsli の 1 か所（シェーダと共有。FR-RND-05）。
     struct EnvironmentSizes
     {
-        static constexpr uint32_t CUBE = 64;
-        static constexpr uint32_t PREFILTER_MIPS = 8;
-        static constexpr uint32_t DFG = 64;
+        static constexpr uint32_t CUBE = ENV_CUBE_SIZE;
+        static constexpr uint32_t PREFILTER_MIPS = ENV_PREFILTER_MIPS;
+        static constexpr uint32_t DFG = DFG_SIZE;
         static constexpr uint32_t CUBE_TEXELS = 6 * CUBE * CUBE;
         // 全 mip の画素数（mip ごとに 6 面 × s × s、s = max(CUBE >> mip, 1)）。
         static constexpr uint32_t PrefilterTexels() noexcept
@@ -106,6 +107,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> sh9_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> prefilter_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> dfg_pipeline;
+        bool dfg_built = false;
         RenderHardwareInterface::ResourceState state = RenderHardwareInterface::ResourceState::Common;
     };
 }

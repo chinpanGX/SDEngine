@@ -6,13 +6,9 @@
 #define ENVIRONMENT_IBL_HLSLI
 
 #include "BoxProjection.hlsli"
+#include "EnvironmentSettings.hlsli"
 #include "Sh9.hlsli"
 
-static const uint ENV_CUBE_SIZE = 64;
-static const uint ENV_PREFILTER_MIPS = 8;
-static const uint DFG_SIZE = 64;
-// 全 mip の画素数（EnvironmentSizes::PrefilterTexels と同じ。プローブごとにこの数だけ進む）。
-static const uint ENV_PREFILTER_TEXELS = 6 * (64 * 64 + 32 * 32 + 16 * 16 + 8 * 8 + 4 * 4 + 2 * 2 + 1 + 1);
 
 // 向きから、キューブの画素の番号を求める（CubeTexelDirection の逆）。
 uint CubeTexelIndex(float3 d, uint size)
@@ -83,7 +79,8 @@ float3 SampleIblSpecular(uint prefilter_index, float3 reflection, float perceptu
     return lerp(a, b, mip_f - mip0);
 }
 
-// Reflection Probe 込みの鏡面。probe_index は ReflectionProbeCapture のデータ（float4: [0] = 数と、プローブの
+// Reflection Probe 込みの鏡面。プローブの選び方は C++ の SelectReflectionProbe と同じ規則（箱に含まれるうち体積が最小、同体積なら先の番号）で、
+// 片方を変えたらもう片方も変える。probe_index は ReflectionProbeCapture のデータ（float4: [0] = 数と、プローブの
 // プリフィルタの UAV の番号（uint）、プローブ i は [1+3i] = 箱の中心と Box Projection の有無（w）、[2+3i] = 箱の大きさ、
 // [3+3i] = キャプチャの位置）。position を含む箱のうち体積が最も小さいプローブ（SelectReflectionProbe と同じ）を選び、
 // Box Projection が有効なら向きを直して、そのプローブのプリフィルタを引く。どの箱にも入らなければ環境のプリフィルタ。
@@ -120,7 +117,7 @@ float3 SampleIblSpecularProbes(uint probe_index, uint prefilter_index, float3 po
         direction = BoxProjectDirection(position, reflection, center.xyz, probes[2 + 3 * best].xyz,
                                         probes[3 + 3 * best].xyz);
     }
-    return SampleIblSpecular(asuint(probes[0].y), direction, perceptual_roughness, best * ENV_PREFILTER_TEXELS);
+    return SampleIblSpecular(asuint(probes[0].y), direction, perceptual_roughness, best * PrefilterMipOffset(ENV_PREFILTER_MIPS));
 }
 
 // DFG の LUT（x = n_dot_v、y = perceptual roughness。(A, B) を双一次で引く）。

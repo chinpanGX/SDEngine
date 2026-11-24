@@ -141,8 +141,7 @@ namespace SDEngine::RenderPipeline
         commands.Dispatch((AtmosphereLutSizes::SKY_VIEW_W + 7) / 8, (AtmosphereLutSizes::SKY_VIEW_H + 7) / 8, 1);
         commands.UavBarrier(*this->sky_view);
 
-        // 環境光。キューブ → SH9 とプリフィルタ（キューブを読む）。DFG
-        // は大気に依らないが、作り直しは安いので一緒に積む。
+        // 環境光。キューブ → SH9 とプリフィルタ（キューブを読む）。DFG は下で最初の 1 回だけ積む。
         std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> env = {};
         env[0] = params_srv;
         env[1] = this->env_cube->GetUavIndex();
@@ -165,9 +164,14 @@ namespace SDEngine::RenderPipeline
         commands.Dispatch((EnvironmentSizes::PrefilterTexels() + 63) / 64, 1, 1);
         commands.UavBarrier(*this->prefilter);
 
-        commands.SetComputePipeline(root, *this->dfg_pipeline);
-        commands.SetComputeRootConstants(env);
-        commands.Dispatch(EnvironmentSizes::DFG / 8, EnvironmentSizes::DFG / 8, 1);
-        commands.UavBarrier(*this->dfg);
+        // DFG は大気に依らないので最初の 1 回だけ（解像度は定数で、実行中に変わらない）。
+        if (!this->dfg_built)
+        {
+            commands.SetComputePipeline(root, *this->dfg_pipeline);
+            commands.SetComputeRootConstants(env);
+            commands.Dispatch(EnvironmentSizes::DFG / 8, EnvironmentSizes::DFG / 8, 1);
+            commands.UavBarrier(*this->dfg);
+            this->dfg_built = true;
+        }
     }
 }

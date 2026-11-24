@@ -66,5 +66,6 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> prefilter_pipeline;
         std::vector<Float3> captured_positions;
         bool transitioned = false;
+        bool warned_overflow = false;
     };
 }

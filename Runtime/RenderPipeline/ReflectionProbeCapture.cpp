@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <format>
 
 #include "Core/Log.h"
 #include "RenderPipeline/AtmosphereLuts.h"
@@ -94,6 +95,12 @@ namespace SDEngine::RenderPipeline
     void ReflectionProbeCapture::Update(std::span<const ReflectionProbeData> probes)
     {
         const uint32_t count = static_cast<uint32_t>(std::min<size_t>(probes.size(), MAX_REFLECTION_PROBES));
+        if (probes.size() > MAX_REFLECTION_PROBES && !this->warned_overflow)
+        {
+            LogWarning(
+                std::format("Reflection Probe が {} 個を超えています。超えた分は使いません。", MAX_REFLECTION_PROBES));
+            this->warned_overflow = true;
+        }
         std::array<float, PROBE_FLOATS> data = {};
         const uint32_t header[2] = {count, this->prefilter->GetUavIndex()};
         std::memcpy(data.data(), header, sizeof(header));
