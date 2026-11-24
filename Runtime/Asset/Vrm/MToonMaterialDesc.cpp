@@ -2,6 +2,9 @@
 
 #include "Asset/Vrm/MToonMaterialDesc.h"
 
+#include <array>
+#include <charconv>
+
 #include "Core/Log.h"
 
 namespace SDEngine::Asset
@@ -313,5 +316,124 @@ namespace SDEngine::Asset
             return std::unexpected(std::format("マテリアル {}: {}", desc.name, reader.error));
         }
         return desc;
+    }
+
+    void ApplyVrmMaterialOverrides(MToonMaterialDesc& desc, const MetaVrmMaterialOverride& override_values)
+    {
+        const auto& values = override_values.values;
+        const auto number = [&values](std::string_view key, float& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = found->second[0];
+            }
+        };
+        const auto integer = [&](std::string_view key, auto& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = static_cast<std::remove_reference_t<decltype(target)>>(found->second[0]);
+            }
+        };
+        // 列挙型は範囲の外の値を無視する（既定のまま）。
+        const auto enumeration = [&](std::string_view key, auto& target, int32_t count) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                const float raw = found->second[0];
+                if (raw >= 0.0f && raw < static_cast<float>(count))
+                {
+                    target = static_cast<std::remove_reference_t<decltype(target)>>(static_cast<int32_t>(raw));
+                }
+            }
+        };
+        const auto flag = [&values](std::string_view key, bool& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = found->second[0] != 0.0f;
+            }
+        };
+        const auto color3 = [&values](std::string_view key, Float3& target) {
+            if (const auto found = values.find(key); found != values.end())
+            {
+                target = {found->second[0], found->second[1], found->second[2]};
+            }
+        };
+
+        enumeration("alphaMode", desc.alpha_mode, 3);
+        number("alphaCutoff", desc.alpha_cutoff);
+        flag("doubleSided", desc.double_sided);
+        flag("transparentWithZWrite", desc.transparent_with_z_write);
+        integer("renderQueueOffsetNumber", desc.render_queue_offset_number);
+        if (const auto found = values.find("baseColorFactor"); found != values.end())
+        {
+            desc.base_color_factor = {found->second[0], found->second[1], found->second[2], found->second[3]};
+        }
+        color3("shadeColorFactor", desc.shade_color_factor);
+        number("shadingShiftFactor", desc.shading_shift_factor);
+        number("shadingToonyFactor", desc.shading_toony_factor);
+        number("giEqualizationFactor", desc.gi_equalization_factor);
+        color3("emissiveFactor", desc.emissive_factor);
+        color3("matcapFactor", desc.matcap_factor);
+        color3("parametricRimColorFactor", desc.parametric_rim_color_factor);
+        number("parametricRimFresnelPowerFactor", desc.parametric_rim_fresnel_power_factor);
+        number("parametricRimLiftFactor", desc.parametric_rim_lift_factor);
+        number("rimLightingMixFactor", desc.rim_lighting_mix_factor);
+        enumeration("outlineWidthMode", desc.outline_width_mode, 3);
+        number("outlineWidthFactor", desc.outline_width_factor);
+        color3("outlineColorFactor", desc.outline_color_factor);
+        number("outlineLightingMixFactor", desc.outline_lighting_mix_factor);
+    }
+
+    bool ApplyVrmMaterialPatch(std::vector<MToonMaterialDesc>& materials, std::string_view path,
+                               const nlohmann::json& value)
+    {
+        // 経路は vrmMaterialOverrides/<index>/<key>。
+        constexpr std::string_view PREFIX = "vrmMaterialOverrides/";
+        if (!path.starts_with(PREFIX))
+        {
+            return false;
+        }
+        path.remove_prefix(PREFIX.size());
+        const size_t slash = path.find('/');
+        if (slash == std::string_view::npos || slash == 0)
+        {
+            return false;
+        }
+        size_t index = 0;
+        const auto [end, error] = std::from_chars(path.data(), path.data() + slash, index);
+        if (error != std::errc{} || end != path.data() + slash || index >= materials.size())
+        {
+            return false;
+        }
+        MetaVrmMaterialOverride override_values{.material_index = static_cast<int32_t>(index)};
+        std::array<float, 4> numbers{0.0f, 0.0f, 0.0f, 1.0f};
+        if (value.is_number())
+        {
+            numbers[0] = value.get<float>();
+        }
+        else if (value.is_object())
+        {
+            for (size_t channel = 0; channel < 4; ++channel)
+            {
+                const auto found = value.find(std::string(1, "rgba"[channel]));
+                if (found != value.end())
+                {
+                    if (!found->is_number())
+                    {
+                        return false;
+                    }
+                    numbers[channel] = found->get<float>();
+                }
+                else if (channel < 3)
+                {
+                    return false;
+                }
+            }
+        }
+        else
+        {
+            return false;
+        }
+        override_values.values.emplace(std::string(path.substr(slash + 1)), numbers);
+        ApplyVrmMaterialOverrides(materials[index], override_values);
+        return true;
     }
 }

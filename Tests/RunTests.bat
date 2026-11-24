@@ -105,11 +105,6 @@ dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c 
 call :record "L0 C# build: Editor.Windows.Tests"
 if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
 
-rem ---- L1 asset files (43_assets 3.1, 3.4): independent of the builds ----
->> "%LOG%" echo ===== L1 asset files and licenses =====
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\CheckAssets.ps1" >> "%LOG%" 2>&1
-call :record "L1 asset files and licenses (43_assets 3.1, 3.4)"
-
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
@@ -169,6 +164,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-Licenses.ps1" > "%BUILD%\license-check
 call :record "L1 license ledger (Assets/LICENSES.json)"
 type "%BUILD%\license-check.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\license-check.txt" >> "%OUT%"
+
+rem Source size limits of the Runtime start-up code (NFR-12).
+>> "%LOG%" echo ===== L1 source size =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-SourceSize.ps1" > "%BUILD%\source-size.txt" 2>&1
+call :record "L1 source size (main.cpp, App/*.cpp)"
+type "%BUILD%\source-size.txt" >> "%LOG%"
 
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).

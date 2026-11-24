@@ -36,8 +36,10 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "Runtime/AnimationLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Scene/AnimatorSystem.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SystemRegistry.h"
@@ -572,6 +574,8 @@ namespace SDEngine
             // リポジトリ直下からの相対の走査先（同梱の資材。例: Assets/Characters/...）。空でなければ、表の根を
             // リポジトリ直下にし、asset_folder と --asset-root は Tests/Data の下として足す。
             std::string_view repo_asset_folder;
+            // repo_asset_folder に足す、もう 1 つのリポジトリ直下からの走査先（モーションなど）。空なら足さない。
+            std::string_view extra_repo_asset_folder;
             // true なら、--editor-overlay が無くても、エディタ用の表示（FR-SV-02）を描く。
             bool always_editor_overlay = false;
             // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
@@ -617,6 +621,10 @@ namespace SDEngine
                 if (!options.repo_asset_folder.empty())
                 {
                     asset_folders.emplace_back(options.repo_asset_folder);
+                }
+                if (!options.extra_repo_asset_folder.empty())
+                {
+                    asset_folders.emplace_back(options.extra_repo_asset_folder);
                 }
                 if (!options.asset_folder.empty())
                 {
@@ -694,6 +702,9 @@ namespace SDEngine
             // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
             ModelLibrary library(registry, project_root);
             extract.models = &library;
+            // Animator が引くレストの姿勢とクリップ（FR-ANIM-02）。
+            AnimationLibrary animation_library(registry, project_root);
+            Scene::SetAnimationProvider(&animation_library);
             // 呼び出し元に残さないよう、どの終わり方でも外す。
             struct ExtractContextReset
             {
@@ -701,6 +712,7 @@ namespace SDEngine
                 ~ExtractContextReset()
                 {
                     this->context.models = nullptr;
+                    Scene::SetAnimationProvider(nullptr);
                     this->context.selection.clear();
                     this->context.scene = {};
                 }
@@ -809,11 +821,17 @@ namespace SDEngine
                     return std::unexpected(prepared.error());
                 }
             }
+            // --animation-time: 全 Animator をこの秒の姿勢にして、時間を進めない（--play が無ければ Stopped で回す）。
+            if (request.animation_time)
+            {
+                Scene::ApplyAnimatorPoses(scene, *request.animation_time);
+            }
+            const bool is_playing = request.play || !request.animation_time;
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
-                system_runner.Run(scene, true);
+                system_runner.Run(scene, is_playing);
                 if (extract.scene.meshes.empty() || !extract.scene.camera)
                 {
                     LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
@@ -1135,13 +1153,31 @@ namespace SDEngine
                                    .asset_folder = "Toon"});
         }
 
+        // スキニング（FR-TOON-05）。ポーズを付けた同梱 VRM。
+        Result<TestSceneImage> RenderSkinningPose(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_skinning_pose.scene");
+        }
+
+        // アニメーション（FR-ANIM-02）。同梱の VRM に、同梱の歩きの .vrma を --animation-time の秒で当てる。
+        Result<TestSceneImage> RenderAnimationPose(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_animation_pose.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .extra_repo_asset_folder = "Assets/Motions/Walk"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 21> TEST_SCENES = {
+        constexpr std::array<TestScene, 23> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1162,7 +1198,9 @@ namespace SDEngine
              {"test_toon_outline_world_near", &RenderToonOutlineWorldNear},
              {"test_toon_outline_world_far", &RenderToonOutlineWorldFar},
              {"test_toon_outline_screen_near", &RenderToonOutlineScreenNear},
-             {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar}}};
+             {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar},
+             {"test_skinning_pose", &RenderSkinningPose},
+             {"test_animation_pose", &RenderAnimationPose}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

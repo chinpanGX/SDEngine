@@ -1,5 +1,5 @@
 {
-  "protocolHash": "842975137fbaf4a1",
+  "protocolHash": "6b855eea422b7f3c",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -1480,6 +1480,12 @@
           "ftype": "json",
           "meta": {},
           "name": "materials"
+        },
+        {
+          "default": [],
+          "ftype": "json",
+          "meta": {},
+          "name": "skins"
         }
       ],
       "kind": "rsp",

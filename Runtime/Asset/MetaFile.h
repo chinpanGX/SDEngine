@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,6 +21,15 @@ namespace SDEngine::Asset
         int64_t file_id = 0;
     };
 
+    // VRM の MToon の上書き 1 件（ModelImporter の vrmMaterialOverrides。FR-TOON-07）。
+    // values は、変えた VRMC_materials_mtoon の項目名と値。数値は [0]、色は {r, g, b, a}（a が無ければ 1）を [0]〜[3]
+    // に入れる（D-ENG-61 (1)）。
+    struct MetaVrmMaterialOverride
+    {
+        int32_t material_index = 0;
+        std::map<std::string, std::array<float, 4>, std::less<>> values;
+    };
+
     // `.meta`（YAML）の中身。書くのはエディタだけで、ランタイムは読むだけ（D-ENG-13）。
     // インポータの設定のうち、ランタイムが使うものだけを取り出す（ほかは読み飛ばす）。
     struct MetaFileData
@@ -30,6 +41,7 @@ namespace SDEngine::Asset
         // NativeFormatImporter の mainObjectFileID。
         std::optional<int64_t> main_object_file_id;
         std::vector<MetaSubAsset> sub_assets;
+        std::vector<MetaVrmMaterialOverride> vrm_material_overrides;
     };
 
     struct MetaFileError

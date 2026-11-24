@@ -13,6 +13,10 @@
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
 #include "Scene/Scene.h"
+#include "Scene/SkinBinding.h"
+#include "Scene/SkinnedMeshRenderer.h"
+#include "Scene/SkinningPoseSystem.h"
+#include "Scene/Vrm/VrmSkinBinder.h"
 #include "Scene/SystemRegistry.h"
 
 namespace SDEngine
@@ -182,18 +186,30 @@ namespace SDEngine
         if (extract.models != nullptr)
         {
             ModelLibrary& models = *extract.models;
-            scene.ForEach<Scene::MeshRenderer>([&](Scene::Entity entity) {
-                const Scene::MeshRenderer& renderer = entity.Read<Scene::MeshRenderer>();
-                if (!renderer.enabled || !entity.Has<Scene::MeshFilter>() || !IsActive(entity))
-                {
-                    return;
-                }
-                const auto mesh = models.FindMesh(entity.Read<Scene::MeshFilter>().mesh);
+            const auto add_mesh = [&](Scene::Entity entity, const AssetRef& mesh_ref,
+                                      const std::vector<AssetRef>& materials, bool skinned) {
+                const auto mesh = models.FindMesh(mesh_ref);
                 if (!mesh)
                 {
                     return;
                 }
                 RenderPipeline::RenderMeshItem item;
+                if (skinned)
+                {
+                    // skin を結び直し（初回だけ）、ボーン行列を作り直す（変わったときだけ）。
+                    if (!Scene::BindVrmSkin(entity, models.GetModel(mesh->model), mesh->mesh))
+                    {
+                        return;
+                    }
+                    Scene::UpdateSkinPose(scene, entity);
+                    const Scene::SkinBinding& binding = entity.Read<Scene::SkinBinding>();
+                    item.bone_first = static_cast<uint32_t>(out.bone_matrices.size());
+                    item.bone_count = static_cast<uint32_t>(binding.bone_matrices.size());
+                    for (const DirectX::XMFLOAT4X4& matrix : binding.bone_matrices)
+                    {
+                        out.bone_matrices.push_back(ToMatrix(matrix));
+                    }
+                }
                 item.world = ToMatrix(GetWorld(entity));
                 const Guid entity_guid = entity.GetGuid();
                 const auto previous =
@@ -205,7 +221,7 @@ namespace SDEngine
                 item.model = mesh->model;
                 item.mesh = mesh->mesh;
                 item.material_first = static_cast<uint32_t>(out.materials.size());
-                for (const AssetRef& reference : renderer.materials)
+                for (const AssetRef& reference : materials)
                 {
                     if (models.IsLitMaterialFile(reference))
                     {
@@ -221,10 +237,26 @@ namespace SDEngine
                                                                     !models.GetMToonMaterials(material->model).empty()}
                             : RenderPipeline::RenderMaterialRef{});
                 }
-                item.material_count = static_cast<uint32_t>(renderer.materials.size());
+                item.material_count = static_cast<uint32_t>(materials.size());
                 item.selected = std::ranges::find(extract.selection, entity.GetGuid()) != extract.selection.end();
                 item.entity_index = entity.GetPickId();
                 out.meshes.push_back(item);
+            };
+            scene.ForEach<Scene::MeshRenderer>([&](Scene::Entity entity) {
+                const Scene::MeshRenderer& renderer = entity.Read<Scene::MeshRenderer>();
+                if (!renderer.enabled || !entity.Has<Scene::MeshFilter>() || !IsActive(entity))
+                {
+                    return;
+                }
+                add_mesh(entity, entity.Read<Scene::MeshFilter>().mesh, renderer.materials, false);
+            });
+            scene.ForEach<Scene::SkinnedMeshRenderer>([&](Scene::Entity entity) {
+                const Scene::SkinnedMeshRenderer& renderer = entity.Read<Scene::SkinnedMeshRenderer>();
+                if (!renderer.enabled || !IsActive(entity))
+                {
+                    return;
+                }
+                add_mesh(entity, renderer.mesh, renderer.materials, true);
             });
         }
 
@@ -243,5 +275,6 @@ namespace SDEngine
     }
 
     // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always（D-ECS-09）。
-    SDENGINE_SYSTEM(RenderExtractSystem, FrameTiming::Presentation, .run_mode = Scene::SystemRunMode::Always)
+    SDENGINE_SYSTEM(RenderExtractSystem, FrameTiming::Presentation, .after = {"SkinningPoseSystem"},
+                    .run_mode = Scene::SystemRunMode::Always)
 }

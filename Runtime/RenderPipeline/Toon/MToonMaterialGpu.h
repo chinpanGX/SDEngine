@@ -64,6 +64,9 @@ namespace SDEngine::RenderPipeline
         MToonTextureGpu outline_width_texture;
     };
 
+    // desc の値（テクスチャの番号以外）を gpu に書く。Inspector の編集をすぐ描画へ映すときにも使う（FR-TOON-07）。
+    void ApplyMToonScalars(MToonMaterialGpu& gpu, const Asset::MToonMaterialDesc& desc);
+
     // texture_to_bindless は、ModelData::textures の添字から bindless の番号への対応。範囲の外とテクスチャ無しは
     // white_texture。
     [[nodiscard]] MToonMaterialGpu MakeMToonMaterial(const Asset::MToonMaterialDesc& desc,

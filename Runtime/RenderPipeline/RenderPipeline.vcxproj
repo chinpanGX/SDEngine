@@ -89,6 +89,7 @@
     <ClCompile Include="ClusterGrid.cpp" />
     <ClCompile Include="PunctualLights.cpp" />
     <ClCompile Include="Passes\ClusteredLightCullingPass.cpp" />
+    <ClCompile Include="Skinning\SkinningPass.cpp" />
     <ClCompile Include="Passes\TransparentPass.cpp" />
     <ClCompile Include="Toon\MToonReference.cpp" />
     <ClCompile Include="Toon\MToonMaterialGpu.cpp" />
@@ -121,6 +122,7 @@
     <ClInclude Include="PunctualLights.h" />
     <ClInclude Include="LightingStats.h" />
     <ClInclude Include="Passes\ClusteredLightCullingPass.h" />
+    <ClInclude Include="Skinning\SkinningPass.h" />
     <ClInclude Include="Passes\TransparentPass.h" />
     <ClInclude Include="Toon\MToonReference.h" />
     <ClInclude Include="Toon\MToonMaterialGpu.h" />

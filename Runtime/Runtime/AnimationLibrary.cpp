@@ -1,0 +1,90 @@
+#include "Runtime/AnimationLibrary.h"
+
+#include <format>
+
+#include "Asset/Vrm/VrmImporter.h"
+#include "Asset/Vrm/VrmaImporter.h"
+#include "Core/Log.h"
+
+namespace SDEngine
+{
+    namespace
+    {
+        constexpr std::string_view LOG_CATEGORY = "Animation";
+    }
+
+    AnimationLibrary::AnimationLibrary(const Asset::AssetRegistry& registry_, std::filesystem::path project_root_)
+        : registry(registry_), project_root(std::move(project_root_))
+    {
+    }
+
+    std::string AnimationLibrary::FullPath(const AssetRef& reference) const
+    {
+        const auto path = this->registry.FindPath(reference.guid.ToString());
+        if (!path)
+        {
+            return {};
+        }
+        const std::u8string utf8 =
+            (this->project_root / std::filesystem::path(std::u8string(path->begin(), path->end()))).generic_u8string();
+        return std::string(utf8.begin(), utf8.end());
+    }
+
+    const Scene::HumanoidRestPose* AnimationLibrary::FindRestPose(const AssetRef& vrm)
+    {
+        if (vrm == AssetRef{})
+        {
+            return nullptr;
+        }
+        const std::string key = vrm.guid.ToString();
+        if (const auto known = this->rest_pose_by_guid.find(key); known != this->rest_pose_by_guid.end())
+        {
+            return known->second;
+        }
+        const Scene::HumanoidRestPose* result = nullptr;
+        const std::string path = this->FullPath(vrm);
+        if (path.empty())
+        {
+            LogWarning(LOG_CATEGORY, std::format("GUID の表に無い .vrm（アニメーションを当てない）: {}", key));
+        }
+        else if (const auto model = Asset::ImportVrm(path); !model)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} を読めない（アニメーションを当てない）", path));
+        }
+        else
+        {
+            result = &this->rest_poses.emplace_back(Scene::MakeHumanoidRestPose(*model));
+        }
+        this->rest_pose_by_guid.emplace(key, result);
+        return result;
+    }
+
+    const Asset::AnimationClip* AnimationLibrary::FindClip(const AssetRef& clip)
+    {
+        if (clip == AssetRef{})
+        {
+            return nullptr;
+        }
+        const std::string key = clip.guid.ToString();
+        if (const auto known = this->clip_by_guid.find(key); known != this->clip_by_guid.end())
+        {
+            return known->second;
+        }
+        const Asset::AnimationClip* result = nullptr;
+        const std::string path = this->FullPath(clip);
+        if (path.empty())
+        {
+            LogWarning(LOG_CATEGORY, std::format("GUID の表に無い .vrma（再生しない）: {}", key));
+        }
+        else if (auto loaded = Asset::ImportVrma(path); !loaded)
+        {
+            LogWarning(LOG_CATEGORY, std::format("{} を読めない（再生しない）", path));
+        }
+        else
+        {
+            result = &this->clips.emplace_back(std::move(*loaded));
+        }
+        this->clip_by_guid.emplace(key, result);
+        return result;
+    }
+}

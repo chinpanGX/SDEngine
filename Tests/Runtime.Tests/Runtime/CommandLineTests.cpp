@@ -89,6 +89,22 @@ TEST_CASE("--fault corrupt takes <guid>:<field>, and other forms are refused")
     CHECK_FALSE(Parse({"--fault"}).has_value());
 }
 
+// FR-ANIM-02: --animation-time と --play。
+TEST_CASE("--animation-time and --play are read")
+{
+    const auto options = Parse({"--scene", "test_animation_pose", "--animation-time", "0.5", "--play"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->animation_time.has_value());
+    CHECK(*options->animation_time == doctest::Approx(0.5));
+    CHECK(options->play);
+    const auto none = Parse({"--scene", "test_animation_pose"});
+    REQUIRE(none.has_value());
+    CHECK_FALSE(none->animation_time.has_value());
+    CHECK_FALSE(none->play);
+    CHECK_FALSE(Parse({"--animation-time", "abc"}).has_value());
+    CHECK_FALSE(Parse({"--animation-time"}).has_value());
+}
+
 // FR-DBG-03: パスごとの GPU 時間を書き出す引数（40_検証 の FR-TST-01 の注。NFR-07 も同じ引数で測る）。
 TEST_CASE("--pass-timings and --resolution are read")
 {

@@ -71,6 +71,8 @@ namespace SDEngine::Asset
             }
         }
 
+        constexpr float kGltfIdentity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
         const cgltf_accessor* FindAttribute(const cgltf_primitive& primitive, cgltf_attribute_type type)
         {
             for (cgltf_size i = 0; i < primitive.attributes_count; ++i)
@@ -119,6 +121,46 @@ namespace SDEngine::Asset
                 else
                 {
                     vertex.normal = {0, 1, 0};
+                }
+            }
+        }
+
+        // JOINTS_0 / WEIGHTS_0 を skin_vertices に読む。重みの和が 1 でない頂点は、和で割って 1 にする（和が 0 なら
+        // 先頭のボーンに 1）。どちらかが無い、または頂点の数が合わないときは、スキニングしない（空のまま）。
+        void ReadSkinVertices(const cgltf_primitive& source, size_t vertex_count, MeshPrimitive& primitive)
+        {
+            const cgltf_accessor* joints = FindAttribute(source, cgltf_attribute_type_joints);
+            const cgltf_accessor* weights = FindAttribute(source, cgltf_attribute_type_weights);
+            if (joints == nullptr || weights == nullptr || joints->count != vertex_count ||
+                weights->count != vertex_count)
+            {
+                return;
+            }
+            std::vector<cgltf_uint> joint_values(vertex_count * 4);
+            std::vector<float> weight_values(vertex_count * 4);
+            cgltf_accessor_unpack_indices(joints, joint_values.data(), sizeof(cgltf_uint), joint_values.size());
+            cgltf_accessor_unpack_floats(weights, weight_values.data(), weight_values.size());
+            primitive.skin_vertices.resize(vertex_count);
+            for (size_t i = 0; i < vertex_count; ++i)
+            {
+                SkinVertex& vertex = primitive.skin_vertices[i];
+                float sum = 0;
+                for (size_t k = 0; k < 4; ++k)
+                {
+                    vertex.joints[k] = static_cast<uint16_t>(joint_values[i * 4 + k]);
+                    vertex.weights[k] = weight_values[i * 4 + k];
+                    sum += vertex.weights[k];
+                }
+                if (sum > 0)
+                {
+                    for (float& weight : vertex.weights)
+                    {
+                        weight /= sum;
+                    }
+                }
+                else
+                {
+                    vertex.weights[0] = 1;
                 }
             }
         }
@@ -181,6 +223,7 @@ namespace SDEngine::Asset
             {
                 std::swap(primitive.indices[i + 1], primitive.indices[i + 2]);
             }
+            ReadSkinVertices(source, vertex_count, primitive);
             if (normal_values.empty())
             {
                 GenerateNormals(primitive);
@@ -254,6 +297,7 @@ namespace SDEngine::Asset
             node.name = NameOf(source.name);
             node.parent = source.parent != nullptr ? static_cast<int32_t>(source.parent - data.nodes) : -1;
             node.mesh = source.mesh != nullptr ? static_cast<int32_t>(source.mesh - data.meshes) : -1;
+            node.skin = source.skin != nullptr ? static_cast<int32_t>(source.skin - data.skins) : -1;
             if (source.has_matrix)
             {
                 node.local = FromGltfMatrix(source.matrix);
@@ -358,6 +402,28 @@ namespace SDEngine::Asset
         for (cgltf_size i = 0; i < data.nodes_count; ++i)
         {
             model.nodes.push_back(ReadNode(data.nodes[i], data));
+        }
+        model.skins.resize(data.skins_count);
+        for (cgltf_size i = 0; i < data.skins_count; ++i)
+        {
+            const cgltf_skin& skin = data.skins[i];
+            SkinData& result = model.skins[i];
+            for (cgltf_size j = 0; j < skin.joints_count; ++j)
+            {
+                result.joints.push_back(static_cast<int32_t>(skin.joints[j] - data.nodes));
+            }
+            // inverseBindMatrices が無いときは単位行列（glTF の既定）。Z の反転は FromGltfMatrix が S * M * S
+            // でかける。
+            result.inverse_bind_matrices.assign(skin.joints_count, FromGltfMatrix(kGltfIdentity));
+            if (skin.inverse_bind_matrices != nullptr && skin.inverse_bind_matrices->count == skin.joints_count)
+            {
+                for (cgltf_size j = 0; j < skin.joints_count; ++j)
+                {
+                    float values[16];
+                    cgltf_accessor_read_float(skin.inverse_bind_matrices, j, values, 16);
+                    result.inverse_bind_matrices[j] = FromGltfMatrix(values);
+                }
+            }
         }
         return model;
     }

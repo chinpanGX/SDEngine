@@ -5,8 +5,11 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
+
+#include <nlohmann/json_fwd.hpp>
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/ModelData.h"
@@ -63,6 +66,12 @@ namespace SDEngine
         [[nodiscard]] const Asset::ModelData& GetModel(uint32_t model) const;
         // .vrm の MToon マテリアル（ModelData::materials と同じ並び。.vrm 以外は空）。
         [[nodiscard]] std::span<const Asset::MToonMaterialDesc> GetMToonMaterials(uint32_t model) const;
+
+        // DocPatch（path は vrmMaterialOverrides/<index>/<key>）を、.vrm の MToon マテリアルへ当てる。載せたモデルは
+        // GPU 側の値も書き換える。モデルが無い、経路か値の形が違うときは false（FR-TOON-07）。
+        // 配線: main.cpp の DocPatch の受け口で、GUID から .vrm のパスを引き、この関数へ渡す（未配線）。
+        [[nodiscard]] bool ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,
+                                                 const nlohmann::json& value);
 
         // まだ GPU に載せていないモデルを載せる。失敗したモデルは、それ以降も載せない（そのモデルを指す描画項目は
         // 描かない）。1 つでも失敗したら、最初の失敗の HRESULT を返す（ほかのモデルは載せ続ける）。

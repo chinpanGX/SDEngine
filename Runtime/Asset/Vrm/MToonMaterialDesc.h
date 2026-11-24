@@ -3,9 +3,12 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include <nlohmann/json_fwd.hpp>
 
+#include "Asset/MetaFile.h"
 #include "Core/Math.h"
 #include "Core/Result.h"
 
@@ -99,4 +102,13 @@ namespace SDEngine::Asset
     // マテリアルの名前と欄の名前をログに書く。
     [[nodiscard]] Result<MToonMaterialDesc, std::string> ReadMToonMaterial(const nlohmann::json& material,
                                                                            std::span<const int32_t> texture_images);
+
+    // .meta の vrmMaterialOverrides の 1 件を、MToonMaterialDesc に当てる（FR-TOON-07）。値の無い項目は変えない。
+    // キーは VRMC_materials_mtoon の項目名。知らないキーは無視する。
+    void ApplyVrmMaterialOverrides(MToonMaterialDesc& desc, const MetaVrmMaterialOverride& override_values);
+
+    // DocPatch（path は vrmMaterialOverrides/<index>/<key>、値は数値か {r,g,b,a}）の 1 件を materials に当てる。
+    // 経路か値の形が違うときは false で、何も変えない（FR-TOON-07）。
+    [[nodiscard]] bool ApplyVrmMaterialPatch(std::vector<MToonMaterialDesc>& materials, std::string_view path,
+                                             const nlohmann::json& value);
 }

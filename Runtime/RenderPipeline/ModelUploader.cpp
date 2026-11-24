@@ -286,6 +286,19 @@ namespace SDEngine::RenderPipeline
                     return fail(indices.error());
                 }
                 gpu_primitive.indices = std::move(*indices);
+                gpu_primitive.vertex_count = static_cast<uint32_t>(primitive.vertices.size());
+                if (primitive.skin_vertices.size() == primitive.vertices.size())
+                {
+                    auto skin = this->CreateBuffer(primitive.skin_vertices.data(),
+                                                   primitive.skin_vertices.size() * sizeof(Asset::SkinVertex));
+                    if (!skin)
+                    {
+                        this->ReleaseBuffer(std::move(gpu_primitive.vertices));
+                        this->ReleaseBuffer(std::move(gpu_primitive.indices));
+                        return fail(skin.error());
+                    }
+                    gpu_primitive.skin = std::move(*skin);
+                }
                 model.meshes[mesh].primitives.push_back(std::move(gpu_primitive));
             }
         }
@@ -324,6 +337,7 @@ namespace SDEngine::RenderPipeline
             {
                 this->ReleaseBuffer(std::move(primitive.vertices));
                 this->ReleaseBuffer(std::move(primitive.indices));
+                this->ReleaseBuffer(std::move(primitive.skin));
             }
         }
         for (GpuTexture& texture : owned.textures)

@@ -120,6 +120,10 @@ namespace SDEngine
         std::vector<Guid> overlay_selection;
         // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
         std::optional<std::string> fault_corrupt;
+        // --scene のとき、描画の前に、全 Animator のクリップをこの秒の姿勢に 1 回当てる（FR-ANIM-02。テスト用）。
+        std::optional<double> animation_time;
+        // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。
+        bool play = false;
     };
 
     // 設定の名前（起動の引数の名前から "--" を除いたもの。今は "barrier-mode"）と値から、options
