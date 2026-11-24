@@ -48,6 +48,8 @@ namespace SDEngine::RenderHardwareInterface
         StencilMode stencil = StencilMode::None;
         // true なら裏面も描く（カリングなし）。既定は裏面を捨てる（表は時計回り）。
         bool double_sided = false;
+        // true なら表面を捨てて裏面だけ描く（アウトライン用）。double_sided と同時には使わない。
+        bool cull_front = false;
         // false なら深度に書かない（深度テストだけする。グリッドなどのオーバーレイ用）。depth_format
         // があるときだけ意味がある。
         bool depth_write = true;

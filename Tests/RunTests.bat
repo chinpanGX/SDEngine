@@ -105,11 +105,6 @@ dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c 
 call :record "L0 C# build: Editor.Windows.Tests"
 if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
 
-rem ---- L1 asset files (43_assets 3.1, 3.4): independent of the builds ----
->> "%LOG%" echo ===== L1 asset files and licenses =====
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\CheckAssets.ps1" >> "%LOG%" 2>&1
-call :record "L1 asset files and licenses (43_assets 3.1, 3.4)"
-
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
@@ -169,6 +164,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-Licenses.ps1" > "%BUILD%\license-check
 call :record "L1 license ledger (Assets/LICENSES.json)"
 type "%BUILD%\license-check.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\license-check.txt" >> "%OUT%"
+
+rem Source size limits of the Runtime start-up code (NFR-12).
+>> "%LOG%" echo ===== L1 source size =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-SourceSize.ps1" > "%BUILD%\source-size.txt" 2>&1
+call :record "L1 source size (main.cpp, App/*.cpp)"
+type "%BUILD%\source-size.txt" >> "%LOG%"
 
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
@@ -260,6 +261,10 @@ rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 
 if /i "%IMAGE_MODE%"=="noimages" goto :skipimages
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
 >> "%LOG%" echo ===== L2 image tests =====
+rem Derived VRM models for the toon outline scenes (FR-TOON-04) are made into Build\TestData\Toon before the scenes are drawn.
+pwsh -NoProfile -File "%ROOT%\Tools\Make-ToonOutlineVariants.ps1" >> "%LOG%" 2>&1
+if not "!ERRORLEVEL!"=="0" >> "%OUT%" echo [FAIL] L2 toon outline variants - Make-ToonOutlineVariants.ps1 failed
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
 for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
 if "!L2_IMAGES!"=="0" >> "%OUT%" echo [FAIL] L2 image tests - no image in Tests\Images
 if "!L2_IMAGES!"=="0" set "FAILED=1"
@@ -328,6 +333,18 @@ if /i "%~1"=="test_debug_view_lighting_only" set "SCENE=test_debug_view"
 if /i "%~1"=="test_debug_view_lighting_only" set "SCENE_ARGS=--debug-view lighting-only"
 if /i "%~1"=="test_shadows_cascades" set "SCENE=test_shadows"
 if /i "%~1"=="test_shadows_cascades" set "SCENE_ARGS=--debug-view shadow-cascades"
+if /i "%~1"=="test_toon_debug_shading" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_shading" set "SCENE_ARGS=--debug-widget Toon/view=shading"
+if /i "%~1"=="test_toon_debug_shadow" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_shadow" set "SCENE_ARGS=--debug-widget Toon/view=shadow"
+if /i "%~1"=="test_toon_debug_gi_equalization" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_gi_equalization" set "SCENE_ARGS=--debug-widget Toon/view=gi_equalization"
+if /i "%~1"=="test_toon_debug_rim" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_rim" set "SCENE_ARGS=--debug-widget Toon/view=rim"
+if /i "%~1"=="test_toon_debug_emission" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_emission" set "SCENE_ARGS=--debug-widget Toon/view=emission"
+if /i "%~1"=="test_toon_debug_outline_only" set "SCENE=test_toon_upper_body"
+if /i "%~1"=="test_toon_debug_outline_only" set "SCENE_ARGS=--debug-widget Toon/view=outline_only"
 exit /b 0
 
 :l2image

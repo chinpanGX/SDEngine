@@ -14,6 +14,7 @@ namespace SDEngine
         Material = 21,
         MeshRenderer = 23,
         MeshFilter = 33,
+        SkinnedMeshRenderer = 137,
         RenderSettings = 104,
         Light = 108,
         Script = 114,

@@ -35,6 +35,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private string? _multiSelectionMessage;
     private object? _assetView;
     private readonly Func<string, RenderPipelineAssetDocument?>? _pipelineOpener;
+    private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private EntityHeaderViewModel? _header;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
 
@@ -45,8 +46,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
-        AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null)
+        AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
+        Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null)
     {
+        _mtoonOpener = mtoonOpener;
         _pipelineOpener = pipelineOpener;
         _browser = browser;
         _profiles = profiles;
@@ -221,6 +224,20 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
         RebuildMaterial();
         RebuildPipelineAsset();
+        RebuildMToon();
+    }
+
+    // VRM のマテリアルのサブアセットを選んだとき、MToon の Inspector を出す（FR-TOON-07）。
+    private void RebuildMToon()
+    {
+        if (_assetSelection is { Path: { } path, MaterialIndex: { } index } && _mtoonOpener?.Invoke(path, index) is { } view)
+        {
+            ShowAsset(view);
+        }
+        else if (_assetView is MToonMaterialInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
     }
 
     private void RebuildPipelineAsset()

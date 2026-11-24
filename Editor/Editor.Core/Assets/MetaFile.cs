@@ -7,6 +7,9 @@ namespace SDEngine.Editor.Core.Assets;
 /// <summary>サブアセット（メッシュ、マテリアル、テクスチャなど）の 1 行。<c>.meta</c> のインポータの <c>subAssets</c> の表に持つ（02_規約 §3.3）。</summary>
 public sealed record MetaSubAsset(string Type, string Name, long FileId);
 
+/// <summary>VRM のマテリアル 1 つの上書き（FR-TOON-07）。値は数値なら 1 要素、色なら r、g、b、a の 4 要素。</summary>
+public sealed record MetaVrmMaterialOverride(int MaterialIndex, IReadOnlyDictionary<string, float[]> Values);
+
 /// <summary><c>.meta</c> が読めない。</summary>
 public sealed class MetaFileException : Exception
 {
@@ -147,6 +150,86 @@ public sealed class MetaFile
     public MetaFile WithGuid(AssetGuid guid)
     {
         return new MetaFile(FileFormatVersion, guid, ImporterName, _importerBody);
+    }
+
+    private const string VrmOverridesKey = "vrmMaterialOverrides";
+    private static readonly string[] ColorComponents = ["r", "g", "b", "a"];
+
+    /// <summary>VRM のマテリアルの上書き（<c>vrmMaterialOverrides</c>）。形が違う要素は飛ばす。</summary>
+    public IReadOnlyList<MetaVrmMaterialOverride> VrmMaterialOverrides
+    {
+        get
+        {
+            var result = new List<MetaVrmMaterialOverride>();
+            if (_importerBody.Get(VrmOverridesKey) is not { Kind: YamlNodeKind.Seq } seq)
+            {
+                return result;
+            }
+            foreach (var item in seq.Items)
+            {
+                if (item.Kind != YamlNodeKind.Map || item.GetText("materialIndex") is not { } indexText
+                    || !int.TryParse(indexText, CultureInfo.InvariantCulture, out var index) || item.Get("values") is not { Kind: YamlNodeKind.Map } values)
+                {
+                    continue;
+                }
+                var map = new Dictionary<string, float[]>();
+                foreach (var (key, node) in values.Entries)
+                {
+                    if (node.Kind == YamlNodeKind.Map)
+                    {
+                        var color = new float[4];
+                        for (var i = 0; i < 4; i++)
+                        {
+                            color[i] = node.GetText(ColorComponents[i]) is { } text && float.TryParse(text, CultureInfo.InvariantCulture, out var v) ? v : (i == 3 ? 1f : 0f);
+                        }
+                        map[key] = color;
+                    }
+                    else if (float.TryParse(node.Text, CultureInfo.InvariantCulture, out var number))
+                    {
+                        map[key] = [number];
+                    }
+                }
+                result.Add(new MetaVrmMaterialOverride(index, map));
+            }
+            return result;
+        }
+    }
+
+    /// <summary>VRM のマテリアルの上書きを替えた同じ中身（Inspector が保存で書く。<c>.vrm</c> 自体は書き換えない）。</summary>
+    public MetaFile WithVrmMaterialOverrides(IEnumerable<MetaVrmMaterialOverride> overrides)
+    {
+        var body = YamlNode.Map(flow: false);
+        body.Entries.AddRange(_importerBody.Entries.Where(entry => entry.Key != VrmOverridesKey));
+        var seq = YamlNode.Seq(flow: false);
+        foreach (var item in overrides.Where(o => o.Values.Count > 0))
+        {
+            var node = YamlNode.Map(flow: false);
+            node.Entries.Add(Entry("materialIndex", Number(item.MaterialIndex)));
+            var values = YamlNode.Map(flow: false);
+            foreach (var (key, value) in item.Values.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                if (value.Length == 4)
+                {
+                    var color = YamlNode.Map(flow: true);
+                    for (var i = 0; i < 4; i++)
+                    {
+                        color.Entries.Add(Entry(ColorComponents[i], YamlNode.Scalar(value[i].ToString("R", CultureInfo.InvariantCulture))));
+                    }
+                    values.Entries.Add(Entry(key, color));
+                }
+                else
+                {
+                    values.Entries.Add(Entry(key, YamlNode.Scalar(value[0].ToString("R", CultureInfo.InvariantCulture))));
+                }
+            }
+            node.Entries.Add(Entry("values", values));
+            seq.Items.Add(node);
+        }
+        if (seq.Items.Count > 0)
+        {
+            body.Entries.Add(Entry(VrmOverridesKey, seq));
+        }
+        return new MetaFile(FileFormatVersion, Guid, ImporterName, body);
     }
 
     /// <summary>サブアセットの表を替えた同じ中身（インポータ（FR-PRJ-06）が書く）。</summary>

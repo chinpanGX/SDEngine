@@ -16,6 +16,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <material:LitMaterialInspectorView />
+                <material:MToonMaterialInspectorView />
                 <local:FieldTemplates />
                 <volume:VolumeEditorView />
                 <local:AssetInspectors />

@@ -9,6 +9,7 @@
 #include "Asset/FbxImporter.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/MetaFile.h"
+#include "Asset/Vrm/VrmImporter.h"
 #include "Core/Log.h"
 
 namespace SDEngine
@@ -67,6 +68,11 @@ namespace SDEngine
         return this->models.at(model).data;
     }
 
+    std::span<const Asset::MToonMaterialDesc> ModelLibrary::GetMToonMaterials(uint32_t model) const
+    {
+        return this->models.at(model).mtoon_materials;
+    }
+
     std::span<const RenderPipeline::GpuModel> ModelLibrary::GetGpuModels() const noexcept
     {
         return this->gpu_models;
@@ -94,9 +100,24 @@ namespace SDEngine
 
         const std::string extension = ToLowerExtension(path);
         Result<Asset::ModelData> imported = std::unexpected(E_FAIL);
+        std::vector<Asset::MToonMaterialDesc> mtoon_materials;
         if (extension == ".gltf" || extension == ".glb")
         {
             imported = Asset::ImportGltf(full_utf8);
+        }
+        else if (extension == ".vrm")
+        {
+            // VRM 1.0（MToon）。ModelData は glTF と同じに扱い、MToon の値は別に持つ（FR-TOON-02）。
+            auto vrm = Asset::ImportVrm(full_utf8);
+            if (vrm)
+            {
+                imported = std::move(vrm->model);
+                mtoon_materials = std::move(vrm->materials);
+            }
+            else
+            {
+                imported = std::unexpected(vrm.error().code);
+            }
         }
         else if (extension == ".fbx")
         {
@@ -117,6 +138,7 @@ namespace SDEngine
         Model model;
         model.path = path;
         model.data = std::move(*imported);
+        model.mtoon_materials = std::move(mtoon_materials);
 
         const std::string meta_path = path + ".meta";
         const auto meta_text = ReadText(this->project_root / FromUtf8(meta_path));
@@ -141,6 +163,20 @@ namespace SDEngine
             {
                 model.material_file_ids.push_back(sub_asset.file_id);
             }
+        }
+
+        // .vrm の MToon の上書き（vrmMaterialOverrides）を、読んだ値へ当てる。.vrm 本体は変えない（FR-TOON-07）。
+        for (const Asset::MetaVrmMaterialOverride& override_values : meta->vrm_material_overrides)
+        {
+            const auto material = static_cast<size_t>(override_values.material_index);
+            if (override_values.material_index < 0 || material >= model.mtoon_materials.size())
+            {
+                LogWarning(LOG_CATEGORY,
+                           std::format("{} の vrmMaterialOverrides の materialIndex {} は範囲の外（無視する）",
+                                       meta_path, override_values.material_index));
+                continue;
+            }
+            Asset::ApplyVrmMaterialOverrides(model.mtoon_materials[material], override_values);
         }
 
         const uint32_t index = static_cast<uint32_t>(this->models.size());
@@ -302,6 +338,31 @@ namespace SDEngine
         return ResolvedMaterial{.model = result.model, .material = result.index};
     }
 
+    bool ModelLibrary::ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,
+                                             const nlohmann::json& value)
+    {
+        const auto known = this->model_by_path.find(path);
+        if (known == this->model_by_path.end() || !known->second)
+        {
+            return false;
+        }
+        Model& model = this->models[*known->second];
+        if (!Asset::ApplyVrmMaterialPatch(model.mtoon_materials, doc_path, value))
+        {
+            return false;
+        }
+        // 載せたモデルは、GPU 側の値だけを書き直す（テクスチャは変えない）。
+        if (model.uploaded)
+        {
+            auto& gpu_materials = this->gpu_models[*known->second].mtoon_materials;
+            for (size_t i = 0; i < gpu_materials.size() && i < model.mtoon_materials.size(); ++i)
+            {
+                RenderPipeline::ApplyMToonScalars(gpu_materials[i], model.mtoon_materials[i]);
+            }
+        }
+        return true;
+    }
+
     Result<void> ModelLibrary::UploadPending(RenderPipeline::ModelUploader& uploader)
     {
         std::optional<HRESULT> first_failure;
@@ -312,7 +373,7 @@ namespace SDEngine
             {
                 continue;
             }
-            auto uploaded = uploader.Upload(model.data);
+            auto uploaded = uploader.Upload(model.data, model.mtoon_materials);
             if (!uploaded)
             {
                 model.upload_failed = true;

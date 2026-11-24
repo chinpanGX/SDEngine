@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "842975137fbaf4a1";
+    public const string ProtocolHash = "6b855eea422b7f3c";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -917,6 +917,9 @@ public sealed record QueryNodeTreeResult
 
     [JsonPropertyName("materials")]
     public JsonNode? Materials { get; init; }
+
+    [JsonPropertyName("skins")]
+    public JsonNode? Skins { get; init; }
 }
 
 public sealed record QueryView

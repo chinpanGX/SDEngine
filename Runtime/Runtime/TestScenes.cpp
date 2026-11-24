@@ -40,8 +40,10 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
+#include "Runtime/AnimationLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Scene/AnimatorSystem.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SystemRegistry.h"
@@ -573,6 +575,11 @@ namespace SDEngine
             Float3 ambient;
             // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
             std::string_view asset_folder;
+            // リポジトリ直下からの相対の走査先（同梱の資材。例: Assets/Characters/...）。空でなければ、表の根を
+            // リポジトリ直下にし、asset_folder と --asset-root は Tests/Data の下として足す。
+            std::string_view repo_asset_folder;
+            // repo_asset_folder に足す、もう 1 つのリポジトリ直下からの走査先（モーションなど）。空なら足さない。
+            std::string_view extra_repo_asset_folder;
             // true なら、--editor-overlay が無くても、エディタ用の表示（FR-SV-02）を描く。
             bool always_editor_overlay = false;
             // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
@@ -609,15 +616,26 @@ namespace SDEngine
             const std::string scene_text((std::istreambuf_iterator<char>(scene_stream)),
                                          std::istreambuf_iterator<char>());
 
-            // GUID の表（Sponza の .meta）と、シーンの ECS。
+            // GUID の表（Sponza の .meta）と、シーンの ECS。表のパスは project_root からの相対。
+            const std::filesystem::path project_root =
+                options.repo_asset_folder.empty() ? data_directory : data_directory.parent_path().parent_path();
+            const std::string data_prefix = options.repo_asset_folder.empty() ? std::string() : "Tests/Data/";
             Asset::AssetRegistry registry;
             {
                 // 走査のフォルダ: シーンごとの既定と、--asset-root（Tests/Data の下のものだけ。表のパスは Tests/Data
                 // からの相対）。
                 std::vector<std::string> asset_folders;
+                if (!options.repo_asset_folder.empty())
+                {
+                    asset_folders.emplace_back(options.repo_asset_folder);
+                }
+                if (!options.extra_repo_asset_folder.empty())
+                {
+                    asset_folders.emplace_back(options.extra_repo_asset_folder);
+                }
                 if (!options.asset_folder.empty())
                 {
-                    asset_folders.emplace_back(options.asset_folder);
+                    asset_folders.push_back(data_prefix + std::string(options.asset_folder));
                 }
                 for (const std::filesystem::path& root : request.asset_roots)
                 {
@@ -629,11 +647,11 @@ namespace SDEngine
                             std::format("--asset-root がテストデータの外（無視する）: {}", root.generic_string()));
                         continue;
                     }
-                    asset_folders.push_back(relative.generic_string());
+                    asset_folders.push_back(data_prefix + relative.generic_string());
                 }
                 if (!asset_folders.empty())
                 {
-                    registry.Scan(data_directory, asset_folders);
+                    registry.Scan(project_root, asset_folders);
                 }
             }
             Scene::Scene scene;
@@ -706,8 +724,11 @@ namespace SDEngine
             RenderPipeline::TextureUploader textures(device, **heap, **frames);
             RenderPipeline::ModelUploader uploader(device, **heap, **frames, textures);
             // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
-            ModelLibrary library(registry, data_directory);
+            ModelLibrary library(registry, project_root);
             extract.models = &library;
+            // Animator が引くレストの姿勢とクリップ（FR-ANIM-02）。
+            AnimationLibrary animation_library(registry, project_root);
+            Scene::SetAnimationProvider(&animation_library);
             // 呼び出し元に残さないよう、どの終わり方でも外す。
             struct ExtractContextReset
             {
@@ -715,6 +736,7 @@ namespace SDEngine
                 ~ExtractContextReset()
                 {
                     this->context.models = nullptr;
+                    Scene::SetAnimationProvider(nullptr);
                     this->context.selection.clear();
                     this->context.scene = {};
                 }
@@ -727,7 +749,7 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
-            auto material_cache = Report(RenderPipeline::MaterialCache::Create(textures, registry, data_directory),
+            auto material_cache = Report(RenderPipeline::MaterialCache::Create(textures, registry, project_root),
                                          "マテリアルの表を作れない");
             if (!material_cache)
             {
@@ -824,11 +846,17 @@ namespace SDEngine
                     return std::unexpected(prepared.error());
                 }
             }
+            // --animation-time: 全 Animator をこの秒の姿勢にして、時間を進めない（--play が無ければ Stopped で回す）。
+            if (request.animation_time)
+            {
+                Scene::ApplyAnimatorPoses(scene, *request.animation_time);
+            }
+            const bool is_playing = request.play || !request.animation_time;
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
-                system_runner.Run(scene, true);
+                system_runner.Run(scene, is_playing);
                 if (extract.scene.meshes.empty() || !extract.scene.camera)
                 {
                     LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
@@ -1181,13 +1209,101 @@ namespace SDEngine
                                           "test_pp_color_lookup.volumeprofile");
         }
 
+        // MToon（FR-TOON-02）。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
+        // 走査先で引く（Tests/Data に VRM を二重に持たない）。
+        Result<TestSceneImage> RenderToon(
+            Rhi::Device& device, const TestSceneRequest& request, std::string_view scene_file,
+            std::string_view repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample")
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = scene_file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = repo_asset_folder});
+        }
+
+        Result<TestSceneImage> RenderToonUpperBody(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_upper_body.scene");
+        }
+
+        Result<TestSceneImage> RenderToonFullBody(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_full_body.scene");
+        }
+
+        // Toon のアウトライン（FR-TOON-04）。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
+        // に作る派生のモデルを使う。
+        constexpr std::string_view TOON_OUTLINE_FOLDER = "Build/TestData/Toon";
+
+        Result<TestSceneImage> RenderToonOutlineNoneNear(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_none_near.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineNoneFar(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_none_far.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineWorldNear(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_world_near.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineWorldFar(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_world_far.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineScreenNear(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_screen_near.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        Result<TestSceneImage> RenderToonOutlineScreenFar(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_toon_outline_screen_far.scene", TOON_OUTLINE_FOLDER);
+        }
+
+        // Toon の透明（FR-TOON-03）。Tests/Data/Toon/toon_alpha.vrm（Tools/Make-ToonTestVrm.ps1 で作る）の
+        // OPAQUE、MASK、BLEND、 BLEND + ZWrite の四角形を並べる。
+        Result<TestSceneImage> RenderToonAlpha(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_toon_alpha.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Toon"});
+        }
+
+        // スキニング（FR-TOON-05）。ポーズを付けた同梱 VRM。
+        Result<TestSceneImage> RenderSkinningPose(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderToon(device, request, "test_skinning_pose.scene");
+        }
+
+        // アニメーション（FR-ANIM-02）。同梱の VRM に、同梱の歩きの .vrma を --animation-time の秒で当てる。
+        Result<TestSceneImage> RenderAnimationPose(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_animation_pose.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .extra_repo_asset_folder = "Assets/Motions/Walk"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 26> TEST_SCENES = {
+        constexpr std::array<TestScene, 37> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1213,7 +1329,18 @@ namespace SDEngine
              {"test_pp_shadows_midtones_highlights", &RenderPpShadowsMidtonesHighlights},
              {"test_pp_split_toning", &RenderPpSplitToning},
              {"test_pp_color_curves", &RenderPpColorCurves},
-             {"test_pp_color_lookup", &RenderPpColorLookup}}};
+             {"test_pp_color_lookup", &RenderPpColorLookup},
+             {"test_toon_alpha", &RenderToonAlpha},
+             {"test_toon_upper_body", &RenderToonUpperBody},
+             {"test_toon_full_body", &RenderToonFullBody},
+             {"test_toon_outline_none_near", &RenderToonOutlineNoneNear},
+             {"test_toon_outline_none_far", &RenderToonOutlineNoneFar},
+             {"test_toon_outline_world_near", &RenderToonOutlineWorldNear},
+             {"test_toon_outline_world_far", &RenderToonOutlineWorldFar},
+             {"test_toon_outline_screen_near", &RenderToonOutlineScreenNear},
+             {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar},
+             {"test_skinning_pose", &RenderSkinningPose},
+             {"test_animation_pose", &RenderAnimationPose}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

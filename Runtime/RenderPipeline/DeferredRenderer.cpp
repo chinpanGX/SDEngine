@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/DeferredRenderer.h"
 
 #include <array>
@@ -8,6 +9,7 @@
 #include <cstring>
 
 #include "Core/Assert.h"
+#include "Core/AutoRegistry.h"
 #include "Core/Log.h"
 #include "Core/PhysicalCamera.h"
 #include "Core/ResourceDirectory.h"
@@ -22,6 +24,12 @@
 #include "RenderHardwareInterface/UploadRingBuffer.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
+#include "RenderPipeline/Toon/MToonObjectConstants.h"
+#include "Shaders/MToonOutline.h"
+#include "RenderPipeline/Toon/ToonAlpha.h"
+#include "RenderPipeline/Toon/ToonAmbient.h"
+#include "RenderPipeline/Toon/ToonDebugView.h"
+#include "RenderPipeline/Toon/ToonLightInput.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
@@ -37,6 +45,8 @@
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
+#include "RenderPipeline/Toon/MToonObjectConstants.h"
+#include "RenderPipeline/RenderFeature.h"
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
@@ -223,13 +233,17 @@ namespace SDEngine::RenderPipeline
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
         const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
+        const auto toon = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS");
+        const auto toon_prepass = CompilePair(compiler, *directory, "MToonDepth.hlsl", "MToonVS", "PSDepth");
+        const auto toon_transparent = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS", "PSMainTransparent");
+        const auto toon_outline = CompilePair(compiler, *directory, "MToonOutline.hlsl", "OutlineVS", "OutlinePS");
         const auto shadow_caster = CompilePair(compiler, *directory, "ShadowCaster.hlsl");
         const auto debug_view = CompilePair(compiler, *directory, "DebugView.hlsl");
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
-        if (!prepass || !gbuffer || !lighting || !transparent || !shadow_caster || !debug_view || !debug_present ||
-            !background_fill || !wireframe)
+        if (!prepass || !gbuffer || !lighting || !transparent || !toon || !toon_prepass || !toon_transparent ||
+            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe)
         {
             return std::unexpected(E_FAIL);
         }
@@ -245,6 +259,8 @@ namespace SDEngine::RenderPipeline
             Rhi::GraphicsPipelineOptions prepass_options;
             prepass_options.depth_format = DEPTH_FORMAT;
             prepass_options.double_sided = double_sided != 0;
+            // Lit は参照値 0 を書く（MToon の印 1 の前に Lit が来たら、印を消す）。
+            prepass_options.stencil = Rhi::StencilMode::WriteReference;
             auto prepass_pso =
                 Report(Rhi::GraphicsPipelineState::Create(device, *data.root, prepass->vertex, prepass->pixel,
                                                           std::span<const Rhi::Format>(), prepass_options),
@@ -287,6 +303,75 @@ namespace SDEngine::RenderPipeline
                 return std::unexpected(transparent_pso.error());
             }
             data.transparent[double_sided] = std::move(*transparent_pso);
+
+            // MToon の Depth Prepass（OPAQUE と MASK）。深度を書き、ステンシルに 1 を書く。
+            Rhi::GraphicsPipelineOptions toon_prepass_options;
+            toon_prepass_options.depth_format = DEPTH_FORMAT;
+            toon_prepass_options.double_sided = double_sided != 0;
+            toon_prepass_options.stencil = Rhi::StencilMode::WriteReference;
+            auto toon_prepass_pso =
+                Report(Rhi::GraphicsPipelineState::Create(device, *data.root, toon_prepass->vertex, toon_prepass->pixel,
+                                                          std::span<const Rhi::Format>(), toon_prepass_options),
+                       "MToon の Depth Prepass の PSO を作れない");
+            if (!toon_prepass_pso)
+            {
+                return std::unexpected(toon_prepass_pso.error());
+            }
+            data.toon_prepass[double_sided] = std::move(*toon_prepass_pso);
+
+            // MToon の Toon Forward（パス 9）: 深度は EQUAL で書かない。Scene Color と Motion Vectors に書く。
+            Rhi::GraphicsPipelineOptions toon_options;
+            toon_options.depth_format = DEPTH_FORMAT;
+            toon_options.depth_compare = Rhi::DepthCompare::Equal;
+            toon_options.depth_write = false;
+            toon_options.double_sided = double_sided != 0;
+            const std::array<Rhi::Format, 2> toon_formats = {SCENE_COLOR_FORMAT, MOTION_VECTORS_FORMAT};
+            auto toon_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, toon->vertex, toon->pixel,
+                                                                      toon_formats, toon_options),
+                                   "MToon の PSO を作れない");
+            if (!toon_pso)
+            {
+                return std::unexpected(toon_pso.error());
+            }
+            data.toon[double_sided] = std::move(*toon_pso);
+
+            if (double_sided == 0)
+            {
+                // MToon のアウトライン（パス 10）: 表面を捨て、裏面を深度 Greater で書く。
+                Rhi::GraphicsPipelineOptions outline_options;
+                outline_options.depth_format = DEPTH_FORMAT;
+                outline_options.depth_compare = Rhi::DepthCompare::Greater;
+                outline_options.depth_write = true;
+                outline_options.cull_front = true;
+                auto outline_pso =
+                    Report(Rhi::GraphicsPipelineState::Create(device, *data.root, toon_outline->vertex,
+                                                              toon_outline->pixel, toon_formats, outline_options),
+                           "MToon のアウトラインの PSO を作れない");
+                if (!outline_pso)
+                {
+                    return std::unexpected(outline_pso.error());
+                }
+                data.toon_outline = std::move(*outline_pso);
+            }
+
+            // MToon の BLEND（パス 13）。Premultiplied Alpha。transparentWithZWrite で深度を書く PSO を選ぶ。
+            for (int z_write = 0; z_write < 2; ++z_write)
+            {
+                Rhi::GraphicsPipelineOptions toon_blend_options;
+                toon_blend_options.depth_format = DEPTH_FORMAT;
+                toon_blend_options.depth_write = z_write != 0;
+                toon_blend_options.double_sided = double_sided != 0;
+                toon_blend_options.premultiplied_alpha = true;
+                auto toon_blend_pso = Report(
+                    Rhi::GraphicsPipelineState::Create(device, *data.root, toon_transparent->vertex,
+                                                       toon_transparent->pixel, SCENE_COLOR_FORMAT, toon_blend_options),
+                    "MToon の Transparent の PSO を作れない");
+                if (!toon_blend_pso)
+                {
+                    return std::unexpected(toon_blend_pso.error());
+                }
+                data.toon_transparent[double_sided][z_write] = std::move(*toon_blend_pso);
+            }
         }
 
         // 影の深度（D32_FLOAT）。Depth Bias は PSO のラスタライザの深度バイアスで掛ける（Normal Bias は
@@ -364,6 +449,12 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(culler.error());
         }
         data.cluster_culler = std::move(*culler);
+        auto skinning = Report(SkinningPass::Create(device, heap, frames, *data.root), "スキニングの準備ができない");
+        if (!skinning)
+        {
+            return std::unexpected(skinning.error());
+        }
+        renderer->skinning = std::move(*skinning);
         renderer->frame_count = frames.GetFrameCount();
         // デバッグ表示と Wireframe（FR-SV-08）。
         auto debug_view_pso =
@@ -421,6 +512,8 @@ namespace SDEngine::RenderPipeline
         DeferredPassData& d = this->data;
         d.draws.clear();
         d.transparent_draws.clear();
+        d.toon_draws.clear();
+        d.toon_outline_draws.clear();
         d.punctual_light_count = 0;
         d.shadow_cascade_count = 0;
         d.shadow_atlas.tiles.clear();
@@ -430,14 +523,19 @@ namespace SDEngine::RenderPipeline
             return;
         }
 
+        this->toon_list.Build(scene);
         uint32_t primitive_total = 0;
         for (const RenderMeshItem& item : scene.meshes)
         {
             if (item.model < models.size() && item.mesh < models[item.model].meshes.size())
             {
-                primitive_total += static_cast<uint32_t>(models[item.model].meshes[item.mesh].primitives.size());
+                const auto count = static_cast<uint32_t>(models[item.model].meshes[item.mesh].primitives.size());
+                primitive_total += count;
             }
         }
+        // MToon の物体の定数は、ObjectConstants MTOON_OBJECT_SLOTS 個分（MToonObjectConstants）。Lit の分は 1 個で
+        // 数えてあるので、MToon の項目は残りを足す。
+        primitive_total += static_cast<uint32_t>(this->toon_list.Entries().size()) * (MTOON_OBJECT_SLOTS - 1);
         const uint64_t size = sizeof(FrameConstants) + static_cast<uint64_t>(primitive_total) * sizeof(ObjectConstants);
         const auto allocation = this->frames.GetUploadRing().Allocate(size);
         Check(allocation.has_value(), "フレームの定数をリングから取れない");
@@ -454,11 +552,14 @@ namespace SDEngine::RenderPipeline
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
         frame.screen = {static_cast<float>(view.width), static_cast<float>(view.height),
                         1.0f / static_cast<float>(view.width), 1.0f / static_cast<float>(view.height)};
-        // 最初の Directional の光だけを使う。光が無いときは、光なし。
+        // 最初の Directional の光だけを使う。光が無いときは、光なし（色 0）。MToon にも同じ光を渡す。
+        MToonLight toon_light = {};
+        toon_light.direction = {0.0f, 1.0f, 0.0f};
         for (const RenderLight& light : scene.lights)
         {
             if (light.type == RenderLightType::Directional)
             {
+                toon_light = ToonLightInput::Make(light, light.to_light, d.exposure, 1.0f);
                 frame.to_light = light.to_light;
                 frame.light_radiance = {light.color.x * light.intensity, light.color.y * light.intensity,
                                         light.color.z * light.intensity};
@@ -470,8 +571,9 @@ namespace SDEngine::RenderPipeline
 
         const uint32_t white = materials.GetWhiteTextureIndex();
         uint32_t object_count = 0;
-        for (const RenderMeshItem& item : scene.meshes)
+        for (uint32_t item_index = 0; item_index < scene.meshes.size(); ++item_index)
         {
+            const RenderMeshItem& item = scene.meshes[item_index];
             // まだ GPU に載せていないモデル（meshes が空）の項目は描かない。
             if (item.model >= models.size() || item.mesh >= models[item.model].meshes.size())
             {
@@ -485,6 +587,13 @@ namespace SDEngine::RenderPipeline
                                                          ? &scene.materials[item.material_first + primitive_index]
                                                          : nullptr;
                 ++primitive_index;
+
+                // VRM（MToon）のマテリアルは、Lit の描画項目に入れず、Toon の Forward+ で描く（下の ToonDrawList の
+                // loop）。
+                if (reference != nullptr && reference->mtoon)
+                {
+                    continue;
+                }
 
                 LitMaterialGpu converted;
                 const LitMaterialGpu* material = nullptr;
@@ -535,7 +644,10 @@ namespace SDEngine::RenderPipeline
                 std::memcpy(base + object_offset, &object, sizeof(object));
                 ++object_count;
 
-                const DeferredDrawItem draw = {.vertex_index = primitive.vertices->GetSrvIndex(),
+                // スキンのあるメッシュは、変形後の頂点のバッファを読む（FR-TOON-05）。
+                Rhi::DescriptorIndex vertex_srv = primitive.vertices->GetSrvIndex();
+                static_cast<void>(this->skinning->FindDeformed(item_index, primitive_index - 1, vertex_srv));
+                const DeferredDrawItem draw = {.vertex_index = vertex_srv,
                                                .index_index = primitive.indices->GetSrvIndex(),
                                                .index_count = primitive.index_count,
                                                .object_offset = base_offset + static_cast<uint32_t>(object_offset),
@@ -553,6 +665,75 @@ namespace SDEngine::RenderPipeline
                 else
                 {
                     d.draws.push_back(draw);
+                }
+            }
+        }
+        // MToon の描画項目。ToonDrawList の項目ごとに、物体の定数（光と環境光 SH9 を含む）を書く。MToon のマテリアルの
+        // 番号が表の外のものは描かない。
+        const MToonSh9 ambient = ToonAmbient::Constant();
+        for (const ToonDrawList::Entry& entry : this->toon_list.Entries())
+        {
+            const RenderMeshItem& item = scene.meshes[entry.mesh_item];
+            if (item.model >= models.size() || item.mesh >= models[item.model].meshes.size())
+            {
+                continue;
+            }
+            const GpuModel& model = models[item.model];
+            const uint32_t primitive_index = entry.material_slot - item.material_first;
+            if (primitive_index >= model.meshes[item.mesh].primitives.size())
+            {
+                continue;
+            }
+            const GpuPrimitive& primitive = model.meshes[item.mesh].primitives[primitive_index];
+            const RenderMaterialRef& reference = scene.materials[entry.material_slot];
+            const GpuModel& toon_model =
+                reference.model != NO_MODEL && reference.model < models.size() ? models[reference.model] : model;
+            const uint32_t toon_index = reference.model != NO_MODEL ? reference.material : primitive.material;
+            if (toon_index >= toon_model.mtoon_materials.size())
+            {
+                continue;
+            }
+            const MToonMaterialGpu& toon_material = toon_model.mtoon_materials[toon_index];
+            const MToonObjectConstants toon_object = MakeMToonObjectConstants(
+                toon_material, item.world, item.previous_world, d.exposure, toon_light, ambient);
+            const uint64_t toon_offset = sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
+            Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
+            std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
+            object_count += MTOON_OBJECT_SLOTS;
+            Rhi::DescriptorIndex toon_vertex_srv = primitive.vertices->GetSrvIndex();
+            static_cast<void>(this->skinning->FindDeformed(entry.mesh_item, primitive_index, toon_vertex_srv));
+            const DeferredDrawItem toon_draw = {.vertex_index = toon_vertex_srv,
+                                                .index_index = primitive.indices->GetSrvIndex(),
+                                                .index_count = primitive.index_count,
+                                                .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
+                                                .double_sided = toon_material.double_sided};
+            const Asset::AlphaMode alpha_mode = toon_material.blend        ? Asset::AlphaMode::Blend
+                                                : toon_material.alpha_mask ? Asset::AlphaMode::Mask
+                                                                           : Asset::AlphaMode::Opaque;
+            const ToonAlphaState alpha_state =
+                ResolveToonAlphaState({.alpha_mode = alpha_mode,
+                                       .alpha_cutoff = toon_material.alpha_cutoff,
+                                       .transparent_with_z_write = toon_material.transparent_with_z_write,
+                                       .render_queue_offset_number = toon_material.render_queue_offset});
+            if (alpha_state.pass == ToonPass::Transparent)
+            {
+                // BLEND は Depth Prepass に入れず、Transparent のパスで、renderQueueOffsetNumber、距離の順に描く。
+                const float dx = item.world.m[3][0] - view.camera->position.x;
+                const float dy = item.world.m[3][1] - view.camera->position.y;
+                const float dz = item.world.m[3][2] - view.camera->position.z;
+                d.transparent_draws.push_back({.draw = toon_draw,
+                                               .sort_distance = std::sqrt(dx * dx + dy * dy + dz * dz),
+                                               .order = static_cast<uint32_t>(d.transparent_draws.size()),
+                                               .queue_offset = alpha_state.queue_offset,
+                                               .toon = true,
+                                               .depth_write = alpha_state.depth_write});
+            }
+            else
+            {
+                d.toon_draws.push_back(toon_draw);
+                if (ShouldDrawOutline(toon_material.outline_width_mode, alpha_mode))
+                {
+                    d.toon_outline_draws.push_back(toon_draw);
                 }
             }
         }
@@ -713,6 +894,7 @@ namespace SDEngine::RenderPipeline
                          : ComputeExposureFromEv100(
                                ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
         d.dither = scene.camera && scene.camera->dithering;
+        this->skinning->Prepare(scene, models);
         this->PrepareDraws(scene, view, models, materials);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
         d.cluster_slot = this->render_counter % this->frame_count;
@@ -727,6 +909,7 @@ namespace SDEngine::RenderPipeline
                                           .final_state = Rhi::ResourceState::DepthWrite});
         graph.SetImportedTexture(depth, *view.depth);
 
+        this->skinning->AddPass(graph);
         AddDepthPrepass(graph, depth, d);
         if (!view.camera)
         {
@@ -739,6 +922,7 @@ namespace SDEngine::RenderPipeline
             return;
         }
         AddGBufferPass(graph, depth, d);
+        d.toon_debug_view = static_cast<uint32_t>(GetToonDebugSettings().view);
         d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
                            : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
                                                                                    : 0u;
@@ -754,6 +938,13 @@ namespace SDEngine::RenderPipeline
             AddShadowMapPass(graph, d);
             AddClusteredLightCullingPass(graph, d);
             AddDeferredLightingPass(graph, d);
+            if (!view.skip_render_features)
+            {
+                for (const RenderFeatureEntry& feature : AutoRegistry<RenderFeatureEntry>::GetEntries())
+                {
+                    feature.add_passes(graph, depth, d);
+                }
+            }
             if (!d.transparent_draws.empty())
             {
                 AddTransparentPass(graph, depth, d);
