@@ -16,7 +16,8 @@ namespace SDEngine::RenderPipeline
                                  p.rayleigh_scattering.z * air.b};
         const Color aer = sky.aerosol_tint.value;
         const float d = sky.aerosol_density.value;
-        p.mie_scattering = {p.mie_scattering.x * aer.r * d, p.mie_scattering.y * aer.g * d, p.mie_scattering.z * aer.b * d};
+        p.mie_scattering = {p.mie_scattering.x * aer.r * d, p.mie_scattering.y * aer.g * d,
+                            p.mie_scattering.z * aer.b * d};
         p.mie_absorption = {p.mie_absorption.x * d, p.mie_absorption.y * d, p.mie_absorption.z * d};
         p.mie_phase_g = sky.aerosol_anisotropy.value;
         const float oz = sky.ozone_density_dimmer.value;
@@ -31,13 +32,21 @@ namespace SDEngine::RenderPipeline
 
     std::array<float, 32> PackAtmosphereParameters(const AtmosphereParameters& p) noexcept
     {
-        return {p.bottom_radius,           p.top_radius,           p.rayleigh_scale_height, p.mie_scale_height,
-                p.rayleigh_scattering.x,   p.rayleigh_scattering.y, p.rayleigh_scattering.z, p.mie_phase_g,
-                p.mie_scattering.x,        p.mie_scattering.y,     p.mie_scattering.z,     p.ozone_center,
-                p.mie_absorption.x,        p.mie_absorption.y,     p.mie_absorption.z,     p.ozone_half_width,
-                p.ozone_absorption.x,      p.ozone_absorption.y,   p.ozone_absorption.z,   p.camera_height,
-                p.ground_albedo.x,         p.ground_albedo.y,      p.ground_albedo.z,      0.0f,
-                p.sun_direction.x,         p.sun_direction.y,      p.sun_direction.z,      0.0f,
-                p.sun_color.x,             p.sun_color.y,          p.sun_color.z,          0.0f};
+        return {p.bottom_radius,         p.top_radius,
+                p.rayleigh_scale_height, p.mie_scale_height,
+                p.rayleigh_scattering.x, p.rayleigh_scattering.y,
+                p.rayleigh_scattering.z, p.mie_phase_g,
+                p.mie_scattering.x,      p.mie_scattering.y,
+                p.mie_scattering.z,      p.ozone_center,
+                p.mie_absorption.x,      p.mie_absorption.y,
+                p.mie_absorption.z,      p.ozone_half_width,
+                p.ozone_absorption.x,    p.ozone_absorption.y,
+                p.ozone_absorption.z,    p.camera_height,
+                p.ground_albedo.x,       p.ground_albedo.y,
+                p.ground_albedo.z,       p.uniform_environment ? 1.0f : 0.0f,
+                p.sun_direction.x,       p.sun_direction.y,
+                p.sun_direction.z,       0.0f,
+                p.sun_color.x,           p.sun_color.y,
+                p.sun_color.z,           0.0f};
     }
 }

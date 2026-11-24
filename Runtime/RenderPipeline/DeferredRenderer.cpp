@@ -276,17 +276,23 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(sky_pso.error());
         }
         data.sky = std::move(*sky_pso);
-        auto luts = Report(AtmosphereLuts::Create(device, heap, *data.root, compiler, *directory),
-                           "大気の LUT を作れない");
+        auto luts =
+            Report(AtmosphereLuts::Create(device, heap, *data.root, compiler, *directory), "大気の LUT を作れない");
         if (!luts)
         {
             return std::unexpected(luts.error());
         }
         data.atmosphere_luts = std::move(*luts);
+        auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
+                             "Reflection Probe のキャプチャを作れない");
+        if (!probes)
+        {
+            return std::unexpected(probes.error());
+        }
+        data.reflection_probes = std::move(*probes);
         auto atmosphere_buffer = Report(
-            Rhi::Buffer::Create(device, {.size_bytes = sizeof(data.atmosphere_params),
-                                         .heap = Rhi::BufferHeap::Upload,
-                                         .stride = 16}),
+            Rhi::Buffer::Create(
+                device, {.size_bytes = sizeof(data.atmosphere_params), .heap = Rhi::BufferHeap::Upload, .stride = 16}),
             "大気のパラメータのバッファを作れない");
         if (!atmosphere_buffer || !Report((*atmosphere_buffer)->CreateSrv(heap), "大気のパラメータの SRV を作れない"))
         {
@@ -409,12 +415,24 @@ namespace SDEngine::RenderPipeline
         {
             const PhysicallyBasedSky sky;
             const Float3 sun_direction = scene.sun ? scene.sun->to_light : Float3{0, 1, 0};
-            const Float3 sun_color = scene.sun ? Float3{scene.sun->color.x * scene.sun->intensity,
-                                                        scene.sun->color.y * scene.sun->intensity,
-                                                        scene.sun->color.z * scene.sun->intensity}
-                                               : Float3{0, 0, 0};
-            d.atmosphere_params = PackAtmosphereParameters(MakeAtmosphereParameters(sky, sun_direction, sun_color));
+            const Float3 sun_color =
+                scene.sun ? Float3{scene.sun->color.x * scene.sun->intensity, scene.sun->color.y * scene.sun->intensity,
+                                   scene.sun->color.z * scene.sun->intensity}
+                          : Float3{0, 0, 0};
+            AtmosphereParameters atmosphere = MakeAtmosphereParameters(sky, sun_direction, sun_color);
+            if (scene.uniform_environment)
+            {
+                atmosphere.sun_color = *scene.uniform_environment;
+                atmosphere.uniform_environment = true;
+            }
+            d.atmosphere_params = PackAtmosphereParameters(atmosphere);
         }
+
+        d.reflection_probe_data.assign(
+            scene.reflection_probes.begin(),
+            scene.reflection_probes.begin() +
+                static_cast<std::ptrdiff_t>(std::min<size_t>(scene.reflection_probes.size(), MAX_REFLECTION_PROBES)));
+        d.reflection_probes->Update(d.reflection_probe_data);
 
         const uint32_t white = materials.GetWhiteTextureIndex();
         uint32_t object_count = 0;
@@ -700,6 +718,7 @@ namespace SDEngine::RenderPipeline
         {
             AddShadowMapPass(graph, d);
             AddClusteredLightCullingPass(graph, d);
+            AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
             AddSkyPass(graph, d);
             if (!d.transparent_draws.empty())

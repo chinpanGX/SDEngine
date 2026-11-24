@@ -25,8 +25,29 @@ namespace SDEngine::RenderPipeline
         static constexpr uint32_t SKY_VIEW_H = 216;
     };
 
-    // Transmittance、Multi-scattering、Sky-View の 3 つの LUT（float4 のバッファ。UAV のまま読み書きする）。
-    // パラメータ（StructuredBuffer<float4> 8 個。PackAtmosphereParameters）が変わったときだけ Record する。
+    // 環境光の LUT の大きさ（Environment.hlsl、EnvironmentIbl.hlsli の定数と同じにする。FR-RND-05）。
+    struct EnvironmentSizes
+    {
+        static constexpr uint32_t CUBE = 64;
+        static constexpr uint32_t PREFILTER_MIPS = 8;
+        static constexpr uint32_t DFG = 64;
+        static constexpr uint32_t CUBE_TEXELS = 6 * CUBE * CUBE;
+        // 全 mip の画素数（mip ごとに 6 面 × s × s、s = max(CUBE >> mip, 1)）。
+        static constexpr uint32_t PrefilterTexels() noexcept
+        {
+            uint32_t total = 0;
+            for (uint32_t i = 0; i < PREFILTER_MIPS; ++i)
+            {
+                const uint32_t s = (CUBE >> i) > 1 ? (CUBE >> i) : 1;
+                total += 6 * s * s;
+            }
+            return total;
+        }
+    };
+
+    // Transmittance、Multi-scattering、Sky-View の 3 つの LUT と、そこから作る環境光（キューブ、SH9、GGX
+    // プリフィルタ、DFG）（float4 のバッファ。UAV のまま読み書きする）。 パラメータ（StructuredBuffer<float4> 8
+    // 個。PackAtmosphereParameters）が変わったときだけ Record する。
     class AtmosphereLuts
     {
       public:
@@ -38,7 +59,8 @@ namespace SDEngine::RenderPipeline
         AtmosphereLuts(const AtmosphereLuts&) = delete;
         AtmosphereLuts& operator=(const AtmosphereLuts&) = delete;
 
-        // 3 つの Dispatch を積む。SetDescriptorHeaps は呼び出し側が済ませておく。params_srv は 8 個の float4 の SRV の番号。
+        // 3 つの大気 LUT に続けて、環境キューブ、SH9、プリフィルタ、DFG の Dispatch を積む。SetDescriptorHeaps
+        // は呼び出し側が済ませておく。params_srv は 8 個の float4 の SRV の番号。
         void Record(RenderHardwareInterface::CommandList& commands, const RenderHardwareInterface::RootSignature& root,
                     uint32_t params_srv);
 
@@ -54,6 +76,18 @@ namespace SDEngine::RenderPipeline
         {
             return *this->multi_scattering;
         }
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetSh9() noexcept
+        {
+            return *this->sh9;
+        }
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetPrefilter() noexcept
+        {
+            return *this->prefilter;
+        }
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetDfg() noexcept
+        {
+            return *this->dfg;
+        }
 
       private:
         AtmosphereLuts();
@@ -61,9 +95,17 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::Buffer> transmittance;
         std::unique_ptr<RenderHardwareInterface::Buffer> multi_scattering;
         std::unique_ptr<RenderHardwareInterface::Buffer> sky_view;
+        std::unique_ptr<RenderHardwareInterface::Buffer> env_cube;
+        std::unique_ptr<RenderHardwareInterface::Buffer> sh9;
+        std::unique_ptr<RenderHardwareInterface::Buffer> prefilter;
+        std::unique_ptr<RenderHardwareInterface::Buffer> dfg;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> transmittance_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> multi_scattering_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> sky_view_pipeline;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> cube_pipeline;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> sh9_pipeline;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> prefilter_pipeline;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> dfg_pipeline;
         RenderHardwareInterface::ResourceState state = RenderHardwareInterface::ResourceState::Common;
     };
 }

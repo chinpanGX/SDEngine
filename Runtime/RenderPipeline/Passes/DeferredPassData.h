@@ -8,6 +8,7 @@
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderPipeline/GBuffer.h"
+#include "RenderPipeline/ReflectionProbeCapture.h"
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
@@ -102,6 +103,9 @@ namespace SDEngine::RenderPipeline
         // atmosphere_params は Render ごとに書き、前に Record したものと違うときだけ LUT を作り直す。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> sky;
         std::unique_ptr<AtmosphereLuts> atmosphere_luts;
+        // Reflection Probe（FR-RND-05）。reflection_probe_data は Render ごとに scene から写す（先頭 4 つまで）。
+        std::unique_ptr<ReflectionProbeCapture> reflection_probes;
+        std::vector<ReflectionProbeData> reflection_probe_data;
         std::unique_ptr<RenderHardwareInterface::Buffer> atmosphere_buffer;
         std::array<float, 32> atmosphere_params = {};
         std::array<float, 32> atmosphere_uploaded = {};

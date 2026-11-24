@@ -23,7 +23,8 @@ namespace
     };
     static_assert(sizeof(BoxProjectionCase) == 60);
 
-    // CPU 参照: レイが箱から出る点を、軸ごとに解いて求める（箱の中の位置から出るレイ）。テストの期待値で、ランタイムには入れない。
+    // CPU 参照:
+    // レイが箱から出る点を、軸ごとに解いて求める（箱の中の位置から出るレイ）。テストの期待値で、ランタイムには入れない。
     SDEngine::Float3 BoxProjectionReference(const BoxProjectionCase& c)
     {
         const double p[3] = {c.position.x, c.position.y, c.position.z};
@@ -52,8 +53,8 @@ namespace
         const Float3 center = {1.0f, 2.0f, -3.0f};
         const Float3 size = {10.0f, 6.0f, 8.0f};
         const Float3 positions[] = {{1, 2, -3}, {-2, 1, -1}, {4, 4, -6}, {0.5f, 2.5f, -3.5f}};
-        const Float3 directions[] = {{1, 0, 0},       {0, 1, 0},          {0, 0, -1},  {1, 1, 1},
-                                     {-1, 0.5f, 2},   {0.3f, -0.9f, 0.1f}, {-1, -1, -1}, {0, 0.7f, -0.7f}};
+        const Float3 directions[] = {{1, 0, 0},     {0, 1, 0},           {0, 0, -1},   {1, 1, 1},
+                                     {-1, 0.5f, 2}, {0.3f, -0.9f, 0.1f}, {-1, -1, -1}, {0, 0.7f, -0.7f}};
         const Float3 probes[] = {{1, 2, -3}, {0, 0, 0}};
         for (const Float3& position : positions)
         {
@@ -61,10 +62,13 @@ namespace
             {
                 for (const Float3& probe : probes)
                 {
-                    const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y +
-                                                   direction.z * direction.z);
-                    cases.push_back({position, {direction.x / length, direction.y / length, direction.z / length},
-                                     center, size, probe});
+                    const float length =
+                        std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+                    cases.push_back({position,
+                                     {direction.x / length, direction.y / length, direction.z / length},
+                                     center,
+                                     size,
+                                     probe});
                 }
             }
         }
@@ -89,4 +93,24 @@ TEST_CASE("Box Projection on the GPU matches the analytic ray-box intersection w
     SDEngine::LogInfo(std::format("box projection max absolute error: {:e}", max_error));
     CHECK(max_error <= SDEngine::Tests::GetTolerance("box_projection"));
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
+}
+
+#include "RenderPipeline/ReflectionProbeData.h"
+
+TEST_CASE(
+    "SelectReflectionProbe picks the smallest containing box, earlier on ties, none outside") // FR-RND-05 決めたこと 7
+{
+    using SDEngine::RenderPipeline::ReflectionProbeData;
+    const std::vector<ReflectionProbeData> probes = {{.box_center = {0, 0, 0}, .box_size = {10, 10, 10}},
+                                                     {.box_center = {0, 0, 0}, .box_size = {4, 4, 4}},
+                                                     {.box_center = {0, 0, 0}, .box_size = {4, 4, 4}},
+                                                     {.box_center = {20, 0, 0}, .box_size = {2, 2, 2}}};
+    const auto inner = SDEngine::RenderPipeline::SelectReflectionProbe(probes, {1, 1, 1});
+    REQUIRE(inner.has_value());
+    CHECK(inner->index == 1);
+    CHECK(inner->weight == 1.0f);
+    const auto outer = SDEngine::RenderPipeline::SelectReflectionProbe(probes, {4, 0, 0});
+    REQUIRE(outer.has_value());
+    CHECK(outer->index == 0);
+    CHECK_FALSE(SDEngine::RenderPipeline::SelectReflectionProbe(probes, {0, 50, 0}).has_value());
 }

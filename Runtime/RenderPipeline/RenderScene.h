@@ -124,6 +124,8 @@ namespace SDEngine::RenderPipeline
         std::optional<RenderSun> sun;
         // Reflection Probe（Hierarchy の順。FR-RND-05）。
         std::vector<ReflectionProbeData> reflection_probes;
+        // 一様な環境（テスト用。ホワイトファーネス）。値があれば、空と環境光は全方向でこの放射輝度になり、太陽円盤は描かない。
+        std::optional<Float3> uniform_environment;
         // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格 FR-RND-01 まで）が使う仮のもの。
         Float3 ambient = {0.1f, 0.1f, 0.1f};
 

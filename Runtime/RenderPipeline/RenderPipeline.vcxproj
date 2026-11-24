@@ -44,6 +44,7 @@
     <ClCompile Include="Volume\Overrides\PhysicallyBasedSky.cpp" />
     <ClCompile Include="AtmosphereParameters.cpp" />
     <ClCompile Include="AtmosphereLuts.cpp" />
+    <ClCompile Include="ReflectionProbeCapture.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
     <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
@@ -63,6 +64,7 @@
     <ClInclude Include="Volume\Overrides\PhysicallyBasedSky.h" />
     <ClInclude Include="AtmosphereParameters.h" />
     <ClInclude Include="AtmosphereLuts.h" />
+    <ClInclude Include="ReflectionProbeCapture.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
     <ClInclude Include="Debug\MaterialLightingDebugPanels.h" />

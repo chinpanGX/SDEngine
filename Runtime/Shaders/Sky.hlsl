@@ -54,7 +54,7 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     RWStructuredBuffer<float4> transmittance = ResourceDescriptorHeap[transmittance_index];
     const Atmosphere a = LoadAtmosphere(p);
     float3 radiance = SkyViewLookup(sky_view, a, dir);
-    if (dot(dir, a.sun_direction) > SUN_DISC_COS)
+    if (!a.uniform_environment && dot(dir, a.sun_direction) > SUN_DISC_COS)
     {
         const float3 camera = float3(0, a.bottom + a.camera_height, 0);
         radiance += a.sun_color * SunTransmittance(transmittance, a, camera) / SUN_DISC_SOLID_ANGLE;

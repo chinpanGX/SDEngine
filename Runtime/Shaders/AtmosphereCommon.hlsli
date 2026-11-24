@@ -36,6 +36,7 @@ struct Atmosphere
     float3 ground_albedo;
     float3 sun_direction;
     float3 sun_color;
+    bool uniform_environment; // テスト用。true なら空は全方向で sun_color
 };
 
 Atmosphere LoadAtmosphere(StructuredBuffer<float4> p)
@@ -55,6 +56,7 @@ Atmosphere LoadAtmosphere(StructuredBuffer<float4> p)
     a.ozone_absorption = v4.xyz;
     a.camera_height = v4.w;
     a.ground_albedo = v5.xyz;
+    a.uniform_environment = v5.w > 0.5f;
     a.sun_direction = v6.xyz;
     a.sun_color = v7.xyz;
     return a;
@@ -216,6 +218,10 @@ void SkyViewUvToParams(Atmosphere a, float2 uv, float r, out bool hit_ground, ou
 // 向き（up は +y）の空の放射輝度。LUT は太陽の水平の向きを +x にした座標で作るので、方位差だけを使う。
 float3 SkyViewLookup(RWStructuredBuffer<float4> lut, Atmosphere a, float3 dir)
 {
+    if (a.uniform_environment)
+    {
+        return a.sun_color;
+    }
     const float r = a.bottom + a.camera_height;
     const float2 sun_h = a.sun_direction.xz;
     const float sun_h_len = length(sun_h);

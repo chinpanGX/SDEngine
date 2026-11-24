@@ -20,6 +20,10 @@ cbuffer DrawConstants : register(b0)
     uint cluster_constants_offset;
     uint punctual_lights_offset;
     uint shadow_ring_offset;
+    uint sh_index;
+    uint prefilter_index;
+    uint dfg_index;
+    uint probe_index;
 };
 
 static const uint FRAME_VIEW_PROJ = 0;

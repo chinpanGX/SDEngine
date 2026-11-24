@@ -1,12 +1,13 @@
 // パス 13: Transparent（FR-RND-03、D-RND-01、D-RND-04）。Surface Type が Transparent の Lit マテリアルを、Forward+（クラスタの
 // ライトリスト）で Scene Color（HDR）に描く。出力は Premultiplied Alpha（色にアルファを掛けて書く。ブレンドは ONE、
-// INV_SRC_ALPHA）。深度は読むだけ。環境光は IBL のスタブ（LightingStubs.hlsli）、Directional は Deferred Lighting と同じ式。
+// INV_SRC_ALPHA）。深度は読むだけ。環境光は EnvironmentIbl.hlsli、Directional は Deferred Lighting と同じ式。
 //
 // ルート定数は DrawCommon.hlsli のとおり（5〜7 がクラスタのライトリスト）。頂点シェーダは、ワールド座標も渡すので
 // DrawCommon.hlsli の VSMain ではなく TransparentVS を使う。
 #include "Brdf.hlsli"
 #include "ClusteredLighting.hlsli"
 #include "DrawCommon.hlsli"
+#include "EnvironmentIbl.hlsli"
 #include "LightingStubs.hlsli"
 #include "Shadows.hlsli"
 
@@ -88,11 +89,11 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
     const float3 diffuse_color = albedo * (1.0 - saturate(metallic));
 
     // 環境光は Deferred Lighting と同じ式（IBL のスタブ）。
-    const float2 dfg = EnvironmentBrdfApprox(perceptual_roughness, n_dot_v);
+    const float2 dfg = SampleDfg(dfg_index, perceptual_roughness, n_dot_v);
     const float3 specular_reflectance = (f0 * dfg.x + dfg.y) * MultiScatterCompensation(f0, dfg);
     const float3 reflection = reflect(-view, normal);
-    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuseStub(normal) * occlusion;
-    color += specular_reflectance * SampleIblSpecularStub(reflection, perceptual_roughness) *
+    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuse(sh_index, normal) * occlusion;
+    color += specular_reflectance * SampleIblSpecularProbes(probe_index, prefilter_index, input.world_position, reflection, perceptual_roughness) *
              SpecularOcclusion(n_dot_v, occlusion, roughness);
 
     const float n_dot_l = saturate(dot(normal, to_light));

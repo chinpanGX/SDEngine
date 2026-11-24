@@ -11,6 +11,7 @@
 //             12 デバッグ表示（0 なし、1 ライティングのみ=Albedo を白にする、2 CSM の分割=分割の色を掛ける。FR-DBG-07）
 #include "Brdf.hlsli"
 #include "ClusteredLighting.hlsli"
+#include "EnvironmentIbl.hlsli"
 #include "GBufferEncoding.hlsli"
 #include "LightingStubs.hlsli"
 #include "Shadows.hlsli"
@@ -30,6 +31,10 @@ cbuffer LightingConstants : register(b0)
     uint punctual_lights_offset;
     uint shadow_ring_offset;
     uint lighting_debug;
+    uint sh_index;
+    uint prefilter_index;
+    uint dfg_index;
+    uint probe_index;
 };
 
 static const uint LIGHTING_DEBUG_ONLY = 1;
@@ -59,7 +64,7 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     const float depth = depth_texture.Load(pixel);
     if (depth <= 0.0)
     {
-        return float4(SampleIblSpecularStub(float3(0, 1, 0), 0.0), 1.0);
+        return float4(SampleIblSpecular(prefilter_index, float3(0, 1, 0), 0.0), 1.0);
     }
     Texture2D<uint2> stencil_texture = ResourceDescriptorHeap[stencil_index];
     if (stencil_texture.Load(pixel).y != 0)
@@ -106,13 +111,13 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     const float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
     const float3 diffuse_color = albedo * (1.0 - metallic);
 
-    // 環境光（IBL のスタブ）。反射率は (f0 * A + B) にマルチスキャッタリングの補償を掛けたもの。拡散は、鏡面に回った分
+    // 環境光（EnvironmentIbl.hlsli。大気から作った SH9、GGX プリフィルタ、DFG）。反射率は (f0 * A + B) にマルチスキャッタリングの補償を掛けたもの。拡散は、鏡面に回った分
     // を引いて、エネルギーを保つ。
-    const float2 dfg = EnvironmentBrdfApprox(perceptual_roughness, n_dot_v);
+    const float2 dfg = SampleDfg(dfg_index, perceptual_roughness, n_dot_v);
     const float3 specular_reflectance = (f0 * dfg.x + dfg.y) * MultiScatterCompensation(f0, dfg);
     const float3 reflection = reflect(-view, normal);
-    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuseStub(normal) * occlusion;
-    color += specular_reflectance * SampleIblSpecularStub(reflection, perceptual_roughness) *
+    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuse(sh_index, normal) * occlusion;
+    color += specular_reflectance * SampleIblSpecularProbes(probe_index, prefilter_index, world_position, reflection, perceptual_roughness) *
              SpecularOcclusion(n_dot_v, occlusion, roughness);
 
     // Directional ライトの直接光。強さは、URP と同じく π を掛けた放射照度として扱う（拡散は albedo、鏡面は π * BRDF）。

@@ -56,7 +56,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<AtmosphereLuts> luts(new AtmosphereLuts());
         auto transmittance =
             CreateLut(device, heap, AtmosphereLutSizes::TRANSMITTANCE_W, AtmosphereLutSizes::TRANSMITTANCE_H);
-        auto multi = CreateLut(device, heap, AtmosphereLutSizes::MULTI_SCATTERING, AtmosphereLutSizes::MULTI_SCATTERING);
+        auto multi =
+            CreateLut(device, heap, AtmosphereLutSizes::MULTI_SCATTERING, AtmosphereLutSizes::MULTI_SCATTERING);
         auto sky = CreateLut(device, heap, AtmosphereLutSizes::SKY_VIEW_W, AtmosphereLutSizes::SKY_VIEW_H);
         if (!transmittance || !multi || !sky)
         {
@@ -65,6 +66,18 @@ namespace SDEngine::RenderPipeline
         luts->transmittance = std::move(*transmittance);
         luts->multi_scattering = std::move(*multi);
         luts->sky_view = std::move(*sky);
+        auto cube = CreateLut(device, heap, EnvironmentSizes::CUBE_TEXELS, 1);
+        auto sh9 = CreateLut(device, heap, 9, 1);
+        auto prefilter = CreateLut(device, heap, EnvironmentSizes::PrefilterTexels(), 1);
+        auto dfg = CreateLut(device, heap, EnvironmentSizes::DFG, EnvironmentSizes::DFG);
+        if (!cube || !sh9 || !prefilter || !dfg)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        luts->env_cube = std::move(*cube);
+        luts->sh9 = std::move(*sh9);
+        luts->prefilter = std::move(*prefilter);
+        luts->dfg = std::move(*dfg);
 
         const auto file = shader_directory / "Atmosphere.hlsl";
         auto p0 = CreatePipeline(device, root, compiler, file, "TransmittanceMain");
@@ -77,6 +90,20 @@ namespace SDEngine::RenderPipeline
         luts->transmittance_pipeline = std::move(*p0);
         luts->multi_scattering_pipeline = std::move(*p1);
         luts->sky_view_pipeline = std::move(*p2);
+
+        const auto env_file = shader_directory / "Environment.hlsl";
+        auto e0 = CreatePipeline(device, root, compiler, env_file, "CubeMain");
+        auto e1 = CreatePipeline(device, root, compiler, env_file, "Sh9Main");
+        auto e2 = CreatePipeline(device, root, compiler, env_file, "PrefilterMain");
+        auto e3 = CreatePipeline(device, root, compiler, env_file, "DfgMain");
+        if (!e0 || !e1 || !e2 || !e3)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        luts->cube_pipeline = std::move(*e0);
+        luts->sh9_pipeline = std::move(*e1);
+        luts->prefilter_pipeline = std::move(*e2);
+        luts->dfg_pipeline = std::move(*e3);
         return luts;
     }
 
@@ -87,6 +114,10 @@ namespace SDEngine::RenderPipeline
             commands.TransitionBuffer(*this->transmittance, this->state, Rhi::ResourceState::UnorderedAccess);
             commands.TransitionBuffer(*this->multi_scattering, this->state, Rhi::ResourceState::UnorderedAccess);
             commands.TransitionBuffer(*this->sky_view, this->state, Rhi::ResourceState::UnorderedAccess);
+            for (Rhi::Buffer* b : {this->env_cube.get(), this->sh9.get(), this->prefilter.get(), this->dfg.get()})
+            {
+                commands.TransitionBuffer(*b, this->state, Rhi::ResourceState::UnorderedAccess);
+            }
             this->state = Rhi::ResourceState::UnorderedAccess;
         }
         std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants = {};
@@ -109,5 +140,34 @@ namespace SDEngine::RenderPipeline
         commands.SetComputeRootConstants(constants);
         commands.Dispatch((AtmosphereLutSizes::SKY_VIEW_W + 7) / 8, (AtmosphereLutSizes::SKY_VIEW_H + 7) / 8, 1);
         commands.UavBarrier(*this->sky_view);
+
+        // 環境光。キューブ → SH9 とプリフィルタ（キューブを読む）。DFG
+        // は大気に依らないが、作り直しは安いので一緒に積む。
+        std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> env = {};
+        env[0] = params_srv;
+        env[1] = this->env_cube->GetUavIndex();
+        env[2] = this->sky_view->GetUavIndex();
+        env[3] = this->sh9->GetUavIndex();
+        env[4] = this->prefilter->GetUavIndex();
+        env[5] = this->dfg->GetUavIndex();
+        commands.SetComputePipeline(root, *this->cube_pipeline);
+        commands.SetComputeRootConstants(env);
+        commands.Dispatch((EnvironmentSizes::CUBE_TEXELS + 63) / 64, 1, 1);
+        commands.UavBarrier(*this->env_cube);
+
+        commands.SetComputePipeline(root, *this->sh9_pipeline);
+        commands.SetComputeRootConstants(env);
+        commands.Dispatch(1, 1, 1);
+        commands.UavBarrier(*this->sh9);
+
+        commands.SetComputePipeline(root, *this->prefilter_pipeline);
+        commands.SetComputeRootConstants(env);
+        commands.Dispatch((EnvironmentSizes::PrefilterTexels() + 63) / 64, 1, 1);
+        commands.UavBarrier(*this->prefilter);
+
+        commands.SetComputePipeline(root, *this->dfg_pipeline);
+        commands.SetComputeRootConstants(env);
+        commands.Dispatch(EnvironmentSizes::DFG / 8, EnvironmentSizes::DFG / 8, 1);
+        commands.UavBarrier(*this->dfg);
     }
 }

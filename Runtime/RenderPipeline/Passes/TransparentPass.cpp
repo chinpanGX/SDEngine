@@ -12,6 +12,7 @@
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 
 namespace SDEngine::RenderPipeline
@@ -69,7 +70,11 @@ namespace SDEngine::RenderPipeline
                         d.cluster_culler->GetSrvIndex(),
                         d.cluster_constants_offset,
                         d.punctual_lights_offset,
-                        d.shadow_offset};
+                        d.shadow_offset,
+                        d.atmosphere_luts->GetSh9().GetUavIndex(),
+                        d.atmosphere_luts->GetPrefilter().GetUavIndex(),
+                        d.atmosphere_luts->GetDfg().GetUavIndex(),
+                        d.reflection_probes->GetProbeSrvIndex()};
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(item.draw.index_count);
                 }

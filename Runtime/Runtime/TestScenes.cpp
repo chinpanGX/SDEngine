@@ -567,6 +567,8 @@ namespace SDEngine
             uint32_t width = 0;
             uint32_t height = 0;
             Float3 ambient;
+            // 値があれば一様な環境（RenderScene::uniform_environment。ホワイトファーネス用）。
+            std::optional<Float3> uniform_environment;
             // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
             std::string_view asset_folder;
             // true なら、--editor-overlay が無くても、エディタ用の表示（FR-SV-02）を描く。
@@ -647,6 +649,7 @@ namespace SDEngine
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.volume_profiles = nullptr;
             extract.scene.ambient = options.ambient;
+            extract.scene.uniform_environment = options.uniform_environment;
             // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
             const bool overlay_enabled = request.editor_overlay || options.always_editor_overlay;
             extract.selection.clear();
@@ -1019,7 +1022,7 @@ namespace SDEngine
         }
 
         // ホワイトファーネステスト（FR-RND-01。40_検証 §3.8）。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
-        // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は IBL のスタブ。白、L = 1）。
+        // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は一様な白、L = 1）。
         Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -1027,6 +1030,7 @@ namespace SDEngine
                                    .width = 512,
                                    .height = 256,
                                    .ambient = {1.0f, 1.0f, 1.0f},
+                                   .uniform_environment = Float3{1.0f, 1.0f, 1.0f},
                                    .asset_folder = "Material"});
         }
 
@@ -1055,13 +1059,37 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // 空（FR-RND-05。40_検証 §3.8）。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
+        // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
+        Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material"});
+        }
+        Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_60.scene");
+        }
+        Result<TestSceneImage> RenderSky15(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_15.scene");
+        }
+        Result<TestSceneImage> RenderSky2(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_2.scene");
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 12> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 15> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
@@ -1072,7 +1100,10 @@ namespace SDEngine
                                                             {"test_placement", &RenderPlacementScene},
                                                             {"test_render_graph", &RenderRenderGraph},
                                                             {"test_clustered_lights", &RenderClusteredLights},
-                                                            {"test_shadows", &RenderShadows}}};
+                                                            {"test_shadows", &RenderShadows},
+                                                            {"test_sky_60", &RenderSky60},
+                                                            {"test_sky_15", &RenderSky15},
+                                                            {"test_sky_2", &RenderSky2}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

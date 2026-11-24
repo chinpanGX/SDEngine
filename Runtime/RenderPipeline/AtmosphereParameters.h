@@ -25,6 +25,8 @@ namespace SDEngine::RenderPipeline
         Float3 ground_albedo{0.3f, 0.3f, 0.3f};
         Float3 sun_direction{0.0f, 1.0f, 0.0f}; // 太陽へ向かう単位ベクトル（up は +y）
         Float3 sun_color{1.0f, 1.0f, 1.0f};     // 色 × 照度（lux）。LUT の放射輝度の単位
+        // テスト用。true のとき、空は全方向で sun_color の放射輝度になる（ホワイトファーネス）。
+        bool uniform_environment = false;
     };
 
     // Volume の PhysicallyBasedSky と太陽から作る。
