@@ -40,7 +40,7 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] virtual uint64_t HashValue() const = 0;
     };
 
-    // 補間の規則（D-VOL-04、D-VOL-12、D-VOL-13）。float、Color、Vector2 は成分ごとの lerp、
+    // 補間の規則（D-VOL-04、D-VOL-12、D-VOL-13）。float、Color、Vector2、Vector4 は成分ごとの lerp、
     // それ以外（bool、enum、texture、curve）は t > 0 のとき to に置き換える。
     template <typename T> [[nodiscard]] T InterpolateValue(const T& from, const T& to, float t)
     {
@@ -57,6 +57,10 @@ namespace SDEngine::RenderPipeline
         else if constexpr (std::same_as<T, Vector2>)
         {
             return Vector2{lerp(from.x, to.x), lerp(from.y, to.y)};
+        }
+        else if constexpr (std::same_as<T, Vector4>)
+        {
+            return Vector4{lerp(from.x, to.x), lerp(from.y, to.y), lerp(from.z, to.z), lerp(from.w, to.w)};
         }
         else
         {
@@ -242,6 +246,15 @@ namespace SDEngine::RenderPipeline
       public:
         Vector2Parameter() = default;
         explicit Vector2Parameter(Vector2 initial) : VolumeParameter<Vector2>(initial)
+        {
+        }
+    };
+
+    class Vector4Parameter : public VolumeParameter<Vector4>
+    {
+      public:
+        Vector4Parameter() = default;
+        explicit Vector4Parameter(Vector4 initial) : VolumeParameter<Vector4>(initial)
         {
         }
     };

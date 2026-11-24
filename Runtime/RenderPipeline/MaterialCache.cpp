@@ -117,7 +117,14 @@ namespace SDEngine::RenderPipeline
             return this->GetWhiteTextureIndex();
         }
         slot = std::move(*uploaded);
+        this->texture_infos[guid] = {srgb, image->width, image->height, static_cast<uint32_t>(image->mips.size())};
         return slot.GetSrvIndex();
+    }
+
+    std::optional<LookupTextureInfo> MaterialCache::GetTextureInfo(const AssetRef& reference) const
+    {
+        const auto found = this->texture_infos.find(Asset::AssetGuid(reference.guid));
+        return found == this->texture_infos.end() ? std::nullopt : std::optional(found->second);
     }
 
     uint32_t MaterialCache::LoadResourceTexture(const std::filesystem::path& path)

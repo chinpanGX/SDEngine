@@ -6,6 +6,9 @@
 #include <cstddef>
 #include <span>
 
+#include <cstring>
+
+#include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -51,6 +54,21 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(srv.error());
         }
         std::unique_ptr<ColorGradingLut> lut(new ColorGradingLut());
+        for (auto& buffer : lut->effect_buffers)
+        {
+            auto created = RenderHardwareInterface::Buffer::Create(
+                device, {.size_bytes = COLOR_GRADING_EFFECT_WORDS * sizeof(uint32_t),
+                         .heap = RenderHardwareInterface::BufferHeap::Upload});
+            if (!created)
+            {
+                return std::unexpected(created.error());
+            }
+            if (auto srv = (*created)->CreateSrv(heap); !srv)
+            {
+                return std::unexpected(srv.error());
+            }
+            buffer = std::move(*created);
+        }
         lut->texture = std::move(*texture);
         lut->pipeline = std::move(*pipeline);
         return lut;
@@ -81,6 +99,13 @@ namespace SDEngine::RenderPipeline
         constants[9] = std::bit_cast<uint32_t>(parameters.hue_shift);
         constants[10] = std::bit_cast<uint32_t>(parameters.saturation);
         constants[11] = SIZE;
+
+        RenderHardwareInterface::Buffer& effects = *this->effect_buffers[this->effect_buffer_cursor];
+        this->effect_buffer_cursor = (this->effect_buffer_cursor + 1) % EFFECT_BUFFER_COUNT;
+        std::array<uint32_t, COLOR_GRADING_EFFECT_WORDS> words;
+        PackColorGradingEffects(parameters, words.data());
+        std::memcpy(effects.Map().data(), words.data(), sizeof(words));
+        constants[12] = effects.GetSrvIndex();
 
         commands.TransitionToUnorderedAccess(*this->texture);
         commands.SetDescriptorHeaps(heap);

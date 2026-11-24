@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <array>
 #include <memory>
 
 #include "Core/Result.h"
@@ -15,6 +16,7 @@ namespace SDEngine::RenderHardwareInterface
     class ComputePipelineState;
     class RootSignature;
     class ShaderCompiler;
+    class Buffer;
     class Texture;
 }
 
@@ -50,9 +52,14 @@ namespace SDEngine::RenderPipeline
       private:
         ColorGradingLut();
 
+        // 効果の値（ColorGradingParameters.cpp の PackColorGradingEffects）を GPU に渡す Upload バッファ。
+        // 焼きは毎フレームではないが、前の焼きがまだ読んでいる可能性があるので、輪にして使う。
+        static constexpr uint32_t EFFECT_BUFFER_COUNT = 3;
+        std::array<std::unique_ptr<RenderHardwareInterface::Buffer>, EFFECT_BUFFER_COUNT> effect_buffers;
         std::unique_ptr<RenderHardwareInterface::Texture> texture;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> pipeline;
         uint64_t last_hash = 0;
         uint32_t bake_count = 0;
+        uint32_t effect_buffer_cursor = 0;
     };
 }

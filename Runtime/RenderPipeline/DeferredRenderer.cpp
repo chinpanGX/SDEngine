@@ -30,7 +30,9 @@
 #include "RenderPipeline/Passes/DebugViewPass.h"
 #include "RenderPipeline/Passes/ShadowMapPass.h"
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
+#include "RenderPipeline/PostProcess/Overrides/ColorLookup.h"
 #include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
+#include "RenderPipeline/PostProcess/LookupTextures.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -56,6 +58,34 @@ namespace SDEngine::RenderPipeline
             return index == materials.GetWhiteTextureIndex() ? 0 : index;
         }
 
+        // Color Lookup のテクスチャを引く（FR-PP-04）。条件に合わない LUT は警告を 1 回だけ出して掛けない。
+        void PrepareColorLookup(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state)
+        {
+            state.lookup_index = 0;
+            if (!stack.IsActive<ColorLookup>())
+            {
+                state.lookup_warned = false;
+                return;
+            }
+            const ColorLookup& lookup = stack.Get<ColorLookup>();
+            const uint32_t index = LoadOptionalTexture(materials, lookup.texture.value, false);
+            const auto info = materials.GetTextureInfo(lookup.texture.value);
+            if (index == 0 || !info || !IsValidLookupTexture(*info))
+            {
+                if (!state.lookup_warned)
+                {
+                    state.lookup_warned = true;
+                    LogWarning("PostProcess", "Color Lookup のテクスチャが使えない（線形、mip なし、幅 = 高さの 2 乗の "
+                                              "PNG が要る）。掛けない");
+                }
+                return;
+            }
+            state.lookup_warned = false;
+            state.lookup_index = index;
+            state.lookup_size = info->height;
+            state.lookup_contribution = lookup.contribution.value;
+        }
+
         // Bloom の Dirt と Film Grain のテクスチャの SRV の番号を、state に入れる（FR-PP-02）。0 なら掛けない。
         void PrepareLensTextures(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state,
                                  uint32_t frame)
@@ -63,6 +93,7 @@ namespace SDEngine::RenderPipeline
             state.frame = frame;
             state.dirt_index = 0;
             state.grain_index = 0;
+            PrepareColorLookup(stack, materials, state);
             if (stack.IsActive<Bloom>())
             {
                 const Bloom& bloom = stack.Get<Bloom>();

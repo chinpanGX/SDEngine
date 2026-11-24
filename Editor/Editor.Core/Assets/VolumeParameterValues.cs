@@ -31,6 +31,8 @@ internal static class VolumeParameterValues
                 return value is JsonValue flag && flag.TryGetValue<bool>(out var on) ? JsonValue.Create(on) : Fail("bool でない");
             case "vec2":
                 return RoundedArray(value, 2) ?? Fail("数 2 つの配列でない");
+            case "vec4":
+                return RoundedArray(value, 4) ?? Fail("数 4 つの配列でない");
             case "color":
                 return RoundedArray(value, 4) ?? Fail("数 4 つの配列でない");
             case "enum":

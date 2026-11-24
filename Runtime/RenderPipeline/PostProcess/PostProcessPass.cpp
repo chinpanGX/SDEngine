@@ -2,6 +2,7 @@
 
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 
+#include <bit>
 #include <array>
 #include <cstring>
 
@@ -86,6 +87,13 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(final_pass.error());
         }
         state->final_pass = std::move(*final_pass);
+        auto color_lookup =
+            MakeFullscreenPipeline(device, root, compiler, shader_directory, "ColorLookup.hlsl", UBER_FORMAT);
+        if (!color_lookup)
+        {
+            return std::unexpected(color_lookup.error());
+        }
+        state->color_lookup = std::move(*color_lookup);
         if (auto bloom = CreateBloomPipelines(device, root, compiler, shader_directory, *state); !bloom)
         {
             return std::unexpected(bloom.error());
@@ -121,6 +129,8 @@ namespace SDEngine::RenderPipeline
         AddPaniniProjectionStub(graph, stack);
         AddBloomPasses(graph, stack, state, scene_color);
         AddScreenSpaceLensFlareStub(graph, stack);
+        const bool lookup_active =
+            state.lookup_index != 0 && state.lookup_size >= 2 && state.lookup_contribution > 0.0f;
 
         // グラフのリソースを読み書きしない（LUT はグラフの外）ので、消されないようにする。
         graph.AddPass(
@@ -140,6 +150,7 @@ namespace SDEngine::RenderPipeline
                 s->uber_output =
                     builder.Create("Uber Output", {.width = s->width, .height = s->height, .format = UBER_FORMAT});
                 builder.Write(s->uber_output);
+                s->final_input = s->uber_output;
             },
             [scene_color, s](RenderGraph::RenderGraphContext& context) {
                 Rhi::CommandList& commands = context.GetCommandList();
@@ -161,10 +172,38 @@ namespace SDEngine::RenderPipeline
                 commands.Draw(3);
             });
 
+        // Color Lookup（FR-PP-04）。Uber のあと、sRGB のガンマ空間で引く。
+        if (lookup_active)
+        {
+            graph.AddPass(
+                "Color Lookup",
+                [s](RenderGraph::RenderGraphBuilder& builder) {
+                    builder.Read(s->uber_output);
+                    s->lookup_output = builder.Create("Color Lookup Output",
+                                                      {.width = s->width, .height = s->height, .format = UBER_FORMAT});
+                    builder.Write(s->lookup_output);
+                    s->final_input = s->lookup_output;
+                },
+                [s](RenderGraph::RenderGraphContext& context) {
+                    Rhi::CommandList& commands = context.GetCommandList();
+                    commands.SetDescriptorHeaps(*s->heap);
+                    commands.SetPipeline(*s->root, *s->color_lookup, context.GetTexture(s->lookup_output));
+                    commands.SetViewportAndScissor(s->width, s->height);
+                    const uint32_t contribution = std::bit_cast<uint32_t>(s->lookup_contribution);
+                    std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
+                    values[0] = context.GetSrvIndex(s->uber_output);
+                    values[1] = s->lookup_index;
+                    values[2] = s->lookup_size;
+                    values[3] = contribution;
+                    commands.SetRootConstants(std::span<const uint32_t>(values));
+                    commands.Draw(3);
+                });
+        }
+
         graph.AddPass(
             "Final",
             [output, s](RenderGraph::RenderGraphBuilder& builder) {
-                builder.Read(s->uber_output);
+                builder.Read(s->final_input);
                 builder.Write(output);
             },
             [output, s](RenderGraph::RenderGraphContext& context) {
@@ -173,7 +212,7 @@ namespace SDEngine::RenderPipeline
                 commands.SetPipeline(*s->root, *s->final_pass, context.GetTexture(output));
                 commands.SetViewportAndScissor(s->width, s->height);
                 FinalConstants constants = s->final_constants;
-                constants.input_index = context.GetSrvIndex(s->uber_output);
+                constants.input_index = context.GetSrvIndex(s->final_input);
                 constants.encode_srgb = s->encode_srgb ? 1u : 0u;
                 constants.dither = s->dither ? 1u : 0u;
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};

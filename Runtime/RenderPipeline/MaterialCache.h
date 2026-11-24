@@ -15,6 +15,7 @@
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "RenderPipeline/LitMaterial.h"
+#include "RenderPipeline/PostProcess/LookupTextures.h"
 #include "RenderPipeline/TextureUploader.h"
 
 namespace SDEngine::RenderPipeline
@@ -59,6 +60,8 @@ namespace SDEngine::RenderPipeline
         // 欄のテクスチャを引く。空の参照は白。読めなかったときも白（警告は 1 回）。Bloom の Dirt など、Material の外
         // から使うときも、これで SRV の番号を得る（FR-PP-02）。
         [[nodiscard]] uint32_t LoadTexture(const AssetRef& reference, bool srgb);
+        // LoadTexture で読んだテクスチャの情報（Color Lookup の検査に使う）。読めていなければ空。
+        [[nodiscard]] std::optional<LookupTextureInfo> GetTextureInfo(const AssetRef& reference) const;
         // exe に同梱したファイル（Film Grain のノイズなど）を、パスで引く。読めなければ 0（掛けない印。警告は 1 回）。
         [[nodiscard]] uint32_t LoadResourceTexture(const std::filesystem::path& path);
 
@@ -77,6 +80,7 @@ namespace SDEngine::RenderPipeline
         GpuTexture white;
         std::unordered_map<Asset::AssetGuid, std::optional<LitMaterialGpu>, Asset::AssetGuidHash> materials;
         std::unordered_map<Asset::AssetGuid, GpuTexture, Asset::AssetGuidHash> textures;
+        std::unordered_map<Asset::AssetGuid, LookupTextureInfo, Asset::AssetGuidHash> texture_infos;
         std::unordered_map<std::string, GpuTexture> resource_textures;
         // エディタから受けた、保存していない編集の内容（DocSet、DocPatch）。ファイルより先に使う。
         std::unordered_map<Asset::AssetGuid, Asset::LitMaterialDesc, Asset::AssetGuidHash> edits;

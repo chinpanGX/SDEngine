@@ -1145,13 +1145,49 @@ namespace SDEngine
                                           "test_pp_film_grain.volumeprofile");
         }
 
+        Result<TestSceneImage> RenderPpChannelMixer(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_channel_mixer.scene",
+                                          "test_pp_channel_mixer.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpLiftGammaGain(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_lift_gamma_gain.scene",
+                                          "test_pp_lift_gamma_gain.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpShadowsMidtonesHighlights(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_shadows_midtones_highlights.scene",
+                                          "test_pp_shadows_midtones_highlights.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpSplitToning(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_split_toning.scene",
+                                          "test_pp_split_toning.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorCurves(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_curves.scene",
+                                          "test_pp_color_curves.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorLookup(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_lookup.scene",
+                                          "test_pp_color_lookup.volumeprofile");
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 20> TEST_SCENES = {
+        constexpr std::array<TestScene, 26> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1171,7 +1207,13 @@ namespace SDEngine
              {"test_pp_vignette", &RenderPpVignette},
              {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
              {"test_pp_lens_distortion", &RenderPpLensDistortion},
-             {"test_pp_film_grain", &RenderPpFilmGrain}}};
+             {"test_pp_film_grain", &RenderPpFilmGrain},
+             {"test_pp_channel_mixer", &RenderPpChannelMixer},
+             {"test_pp_lift_gamma_gain", &RenderPpLiftGammaGain},
+             {"test_pp_shadows_midtones_highlights", &RenderPpShadowsMidtonesHighlights},
+             {"test_pp_split_toning", &RenderPpSplitToning},
+             {"test_pp_color_curves", &RenderPpColorCurves},
+             {"test_pp_color_lookup", &RenderPpColorLookup}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

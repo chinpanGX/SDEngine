@@ -257,6 +257,136 @@ namespace SDEngine::Tests
         }
     }
 
+    namespace
+    {
+        using SDEngine::RenderPipeline::ColorGradingParameters;
+        namespace Fx = SDEngine::RenderPipeline::ColorGradingEffect;
+
+        float Luma(Float3 c)
+        {
+            return 0.2126729f * c.x + 0.7151522f * c.y + 0.0721750f * c.z;
+        }
+
+        float SmoothStepRange(float a, float b, float x)
+        {
+            const float t = Saturate((x - a) / (b - a));
+            return t * t * (3.0f - 2.0f * t);
+        }
+
+        // 焼いたカーブを線形補間で引く（シェーダの FxSampleCurve と同じ）。
+        float SampleCurve(const ColorGradingParameters& p, uint32_t row, float x)
+        {
+            const float position = Saturate(x) * 127.0f;
+            const uint32_t i0 = static_cast<uint32_t>(std::floor(position));
+            const uint32_t i1 = std::min(i0 + 1, 127u);
+            const float f = position - static_cast<float>(i0);
+            return p.curves[row][i0] + (p.curves[row][i1] - p.curves[row][i0]) * f;
+        }
+
+        float SoftLightChannel(float base, float blend)
+        {
+            if (blend >= 0.5f)
+            {
+                return std::sqrt(base) * (2.0f * blend - 1.0f) + 2.0f * base * (1.0f - blend);
+            }
+            return 2.0f * base * blend + base * base * (1.0f - 2.0f * blend);
+        }
+
+        Float3 SplitToning(const ColorGradingParameters& p, Float3 c)
+        {
+            float g[3] = {std::pow(std::max(c.x, 0.0f), 1.0f / 2.2f), std::pow(std::max(c.y, 0.0f), 1.0f / 2.2f),
+                          std::pow(std::max(c.z, 0.0f), 1.0f / 2.2f)};
+            const float t = Saturate(Luma({Saturate(g[0]), Saturate(g[1]), Saturate(g[2])}) + p.split_balance);
+            for (int i = 0; i < 3; ++i)
+            {
+                g[i] = SoftLightChannel(g[i], 0.5f + (p.split_shadows[i] - 0.5f) * (1.0f - t));
+                g[i] = SoftLightChannel(g[i], 0.5f + (p.split_highlights[i] - 0.5f) * t);
+            }
+            return {std::pow(std::max(g[0], 0.0f), 2.2f), std::pow(std::max(g[1], 0.0f), 2.2f),
+                    std::pow(std::max(g[2], 0.0f), 2.2f)};
+        }
+
+        float SignedPow(float x, float e)
+        {
+            return (x < 0.0f ? -1.0f : (x > 0.0f ? 1.0f : 0.0f)) * std::pow(std::abs(x), e);
+        }
+
+        Float3 ApplyTone(const ColorGradingParameters& p, Float3 c)
+        {
+            if ((p.effect_flags & Fx::SPLIT_TONING) != 0)
+            {
+                c = SplitToning(p, c);
+            }
+            if ((p.effect_flags & Fx::CHANNEL_MIXER) != 0)
+            {
+                const float* m = p.channel_mixer;
+                c = {m[0] * c.x + m[1] * c.y + m[2] * c.z, m[3] * c.x + m[4] * c.y + m[5] * c.z,
+                     m[6] * c.x + m[7] * c.y + m[8] * c.z};
+            }
+            if ((p.effect_flags & Fx::SHADOWS_MIDTONES_HIGHLIGHTS) != 0)
+            {
+                const float luma = Luma(c);
+                const float shadows =
+                    1.0f - SmoothStepRange(p.smh_limits[0], std::max(p.smh_limits[1], p.smh_limits[0] + 1e-5f), luma);
+                const float highlights =
+                    SmoothStepRange(p.smh_limits[2], std::max(p.smh_limits[3], p.smh_limits[2] + 1e-5f), luma);
+                const float midtones = 1.0f - shadows - highlights;
+                float v[3] = {c.x, c.y, c.z};
+                for (int i = 0; i < 3; ++i)
+                {
+                    v[i] *=
+                        p.smh_shadows[i] * shadows + p.smh_midtones[i] * midtones + p.smh_highlights[i] * highlights;
+                }
+                c = {v[0], v[1], v[2]};
+            }
+            if ((p.effect_flags & Fx::LIFT_GAMMA_GAIN) != 0)
+            {
+                float v[3] = {c.x, c.y, c.z};
+                for (int i = 0; i < 3; ++i)
+                {
+                    v[i] = SignedPow(v[i] * p.gain[i] + p.lift[i], p.inv_gamma[i]);
+                }
+                c = {v[0], v[1], v[2]};
+            }
+            return c;
+        }
+
+        Float3 ApplyHsvCurves(const ColorGradingParameters& p, Float3 c)
+        {
+            if ((p.effect_flags & Fx::HSV_CURVES) == 0)
+            {
+                return c;
+            }
+            const float luma = Luma(c);
+            Float3 hsv = RgbToHsv(c);
+            hsv.x += SampleCurve(p, 4, hsv.x) - 0.5f;
+            hsv.x -= std::floor(hsv.x);
+            hsv.y *= SampleCurve(p, 5, hsv.x) * 2.0f;
+            hsv.y *= SampleCurve(p, 6, hsv.y) * 2.0f;
+            hsv.y *= SampleCurve(p, 7, luma) * 2.0f;
+            hsv.y = Saturate(hsv.y);
+            return HsvToRgb(hsv);
+        }
+
+        Float3 ApplyYrgbCurves(const ColorGradingParameters& p, Float3 c)
+        {
+            if ((p.effect_flags & Fx::YRGB_CURVES) == 0)
+            {
+                return c;
+            }
+            float v[3] = {c.x, c.y, c.z};
+            for (int i = 0; i < 3; ++i)
+            {
+                v[i] += SampleCurve(p, 0, v[i]) - Saturate(v[i]);
+            }
+            for (int i = 0; i < 3; ++i)
+            {
+                v[i] += SampleCurve(p, 1 + i, v[i]) - Saturate(v[i]);
+            }
+            return {v[0], v[1], v[2]};
+        }
+    }
+
     Float3 ColorGradingReference(const SDEngine::RenderPipeline::ColorGradingParameters& p, Float3 log_color)
     {
         Float3 c = Map(log_color, LogCToLinear);
@@ -273,6 +403,7 @@ namespace SDEngine::Tests
 
         c = {std::max(c.x * p.color_filter[0], 0.0f), std::max(c.y * p.color_filter[1], 0.0f),
              std::max(c.z * p.color_filter[2], 0.0f)};
+        c = ApplyTone(p, c);
 
         if (p.hue_shift != 0.0f)
         {
@@ -281,9 +412,11 @@ namespace SDEngine::Tests
             hsv.x -= std::floor(hsv.x);
             c = HsvToRgb(hsv);
         }
+        c = ApplyHsvCurves(p, c);
         const float luma = 0.2126729f * c.x + 0.7151522f * c.y + 0.0721750f * c.z;
         c = {std::max(luma + (c.x - luma) * p.saturation, 0.0f), std::max(luma + (c.y - luma) * p.saturation, 0.0f),
              std::max(luma + (c.z - luma) * p.saturation, 0.0f)};
+        c = ApplyYrgbCurves(p, c);
 
         switch (p.tonemapping_mode)
         {

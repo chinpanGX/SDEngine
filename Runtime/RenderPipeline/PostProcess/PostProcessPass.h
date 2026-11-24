@@ -40,6 +40,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<ColorGradingLut> lut;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> uber;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_pass;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> color_lookup; // FR-PP-04
 
         // Render ごとに書き換える。
         ColorGradingParameters parameters;
@@ -57,6 +58,13 @@ namespace SDEngine::RenderPipeline
         uint32_t frame = 0;
         uint32_t dirt_index = 0;
         uint32_t grain_index = 0;
+        // FR-PP-04 Color Lookup。呼び出し側が入れる（lookup_index は LUT の SRV の番号。0 なら掛けない）。
+        uint32_t lookup_index = 0;
+        uint32_t lookup_size = 0; // LUT の 1 辺（幅 = lookup_size の 2 乗）
+        float lookup_contribution = 0.0f;
+        bool lookup_warned = false;
+        RenderGraph::TextureHandle lookup_output;
+        RenderGraph::TextureHandle final_input; // Final が読む（Color Lookup があればその出力、無ければ Uber の出力）
         // 同梱の Film Grain のノイズ（FilmGrainLookup の 0〜9）の SRV の番号。引いたら grain_loaded
         // を立てる（毎フレーム パスを作らないため）。
         std::array<uint32_t, 10> grain_lookup_srv{};

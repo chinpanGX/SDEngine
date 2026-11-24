@@ -1,5 +1,5 @@
 {
-  "schemaHash": "6537cf2eaf17838b",
+  "schemaHash": "f17ed72dfac9b425",
   "builtinAssets": {
     "assets": [
       {
@@ -498,6 +498,19 @@
   ],
   "enums": [
     {
+      "name": "BloomDownscaleMode",
+      "values": [
+        {
+          "name": "Half",
+          "value": 0
+        },
+        {
+          "name": "Quarter",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "CameraProjection",
       "values": [
         {
@@ -578,6 +591,55 @@
         {
           "name": "Screen",
           "value": 2
+        }
+      ]
+    },
+    {
+      "name": "FilmGrainLookup",
+      "values": [
+        {
+          "name": "Thin1",
+          "value": 0
+        },
+        {
+          "name": "Thin2",
+          "value": 1
+        },
+        {
+          "name": "Medium1",
+          "value": 2
+        },
+        {
+          "name": "Medium2",
+          "value": 3
+        },
+        {
+          "name": "Medium3",
+          "value": 4
+        },
+        {
+          "name": "Medium4",
+          "value": 5
+        },
+        {
+          "name": "Medium5",
+          "value": 6
+        },
+        {
+          "name": "Medium6",
+          "value": 7
+        },
+        {
+          "name": "Large01",
+          "value": 8
+        },
+        {
+          "name": "Large02",
+          "value": 9
+        },
+        {
+          "name": "Custom",
+          "value": 10
         }
       ]
     },
@@ -931,6 +993,291 @@
         {
           "default": {
             "override": false,
+            "value": 0.899999976
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "threshold"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.699999988
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "scatter"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "tint"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 65472.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "clamp"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "highQualityFiltering"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Half"
+          },
+          "enum": "BloomDownscaleMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "downscale"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 6.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              10.0
+            ]
+          },
+          "name": "maxIterations"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": null
+          },
+          "ftype": "ref",
+          "meta": {},
+          "name": "dirtTexture",
+          "ref": {
+            "assetType": "Texture",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "dirtIntensity"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Bloom"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 100.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "redOutRedIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "redOutGreenIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "redOutBlueIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "greenOutRedIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 100.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "greenOutGreenIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "greenOutBlueIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "blueOutRedIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "blueOutGreenIn"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 100.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -200.0,
+              200.0
+            ]
+          },
+          "name": "blueOutBlueIn"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ChannelMixer"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "intensity"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ChromaticAberration"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
             "value": 0.0
           },
           "ftype": "float",
@@ -999,6 +1346,155 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "ColorAdjustments"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "master"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "red"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "green"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "blue"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "hueVsHue"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "hueVsSat"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "satVsSat"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": {
+              "keys": [],
+              "postInfinity": 2,
+              "preInfinity": 2
+            }
+          },
+          "ftype": "curve",
+          "meta": {},
+          "name": "lumVsSat"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ColorCurves"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": null
+          },
+          "ftype": "ref",
+          "meta": {},
+          "name": "texture",
+          "ref": {
+            "assetType": "Texture",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "contribution"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ColorLookup"
     },
     {
       "category": "Post-processing",
@@ -1120,11 +1616,359 @@
           "ftype": "vec2",
           "meta": {},
           "name": "center"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              0.0,
+              0.5,
+              0.25
+            ]
+          },
+          "ftype": "vec4",
+          "meta": {},
+          "name": "tint"
         }
       ],
       "formerNames": [],
       "serializedVersion": 1,
       "type": "DummyOverrideB"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "Thin1"
+          },
+          "enum": "FilmGrainLookup",
+          "ftype": "enum",
+          "meta": {},
+          "name": "type"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.800000012
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "response"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": null
+          },
+          "ftype": "ref",
+          "meta": {},
+          "name": "texture",
+          "ref": {
+            "assetType": "Texture",
+            "kind": "asset"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "FilmGrain"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -1.0,
+              1.0
+            ]
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "xMultiplier"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "yMultiplier"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.5,
+              0.5
+            ]
+          },
+          "ftype": "vec2",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.00999999978,
+              5.0
+            ]
+          },
+          "name": "scale"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "LensDistortion"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ]
+          },
+          "ftype": "vec4",
+          "meta": {},
+          "name": "lift"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ]
+          },
+          "ftype": "vec4",
+          "meta": {},
+          "name": "gamma"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ]
+          },
+          "ftype": "vec4",
+          "meta": {},
+          "name": "gain"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "LiftGammaGain"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ]
+          },
+          "ftype": "vec4",
+          "meta": {},
+          "name": "shadows"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ]
+          },
+          "ftype": "vec4",
+          "meta": {},
+          "name": "midtones"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              0.0
+            ]
+          },
+          "ftype": "vec4",
+          "meta": {},
+          "name": "highlights"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "shadowsStart"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.300000012
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "shadowsEnd"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.550000012
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "highlightsStart"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "highlightsEnd"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ShadowsMidtonesHighlights"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.5,
+              0.5,
+              0.5,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "shadows"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.5,
+              0.5,
+              0.5,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "highlights"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -100.0,
+              100.0
+            ]
+          },
+          "name": "balance"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "SplitToning"
     },
     {
       "category": "Post-processing",
@@ -1171,6 +2015,78 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Tonemapping"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "color"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.5,
+              0.5
+            ]
+          },
+          "ftype": "vec2",
+          "meta": {},
+          "name": "center"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.200000003
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.00999999978,
+              1.0
+            ]
+          },
+          "name": "smoothness"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "rounded"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Vignette"
     },
     {
       "category": "Post-processing",

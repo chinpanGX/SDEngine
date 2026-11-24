@@ -107,6 +107,8 @@
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
+    <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
     <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
     <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
@@ -116,8 +118,10 @@
     <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
+    <ClCompile Include="RenderPipeline\AnimationCurveTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorGradingLutReference.cpp" />
     <ClCompile Include="RenderPipeline\ColorGradingLutTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColorGradingEffectsTests.cpp" />
     <ClCompile Include="RenderPipeline\TonemappingModeTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
@@ -275,6 +279,7 @@
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
+    <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />
     <ClInclude Include="RenderPipeline\LensDistortionReference.h" />
   </ItemGroup>
   <ItemGroup>
