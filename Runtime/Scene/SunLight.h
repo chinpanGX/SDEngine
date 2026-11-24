@@ -14,7 +14,7 @@ namespace SDEngine::Scene
     // Lighting（FR-LGT-01）と Time Of Day（FR-TOD-03）の両方がこれを呼ぶ。
     [[nodiscard]] std::optional<Entity> FindBrightestDirectionalLight(Scene& scene);
 
-    // 太陽にするライトのエンティティ。今は Sun Source の参照が無いので、最も明るい Directional Light（D-TOD-04）。
-    // Sun Source の参照は Lighting ウィンドウの Environment（FR-LGT-01）で足す。
+    // 太陽にするライトのエンティティ。RenderSettings の Sun Source（FR-LGT-01）が有効な Directional Light
+    // を指すならそれ。 空、参照先が無い、Directional でない、無効なら、最も明るい Directional Light（D-TOD-04）。
     [[nodiscard]] std::optional<Entity> ResolveSunLight(Scene& scene);
 }

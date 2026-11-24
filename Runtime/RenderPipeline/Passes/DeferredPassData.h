@@ -129,6 +129,10 @@ namespace SDEngine::RenderPipeline
         float exposure = 1.0f;
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。
         uint32_t lighting_debug = 0;
+        // Deferred Lighting のシェーダへ渡す環境の強さ（RenderScene の
+        // environment_intensity、reflection_intensity。FR-LGT-01）。
+        float environment_intensity = 1.0f;
+        float reflection_intensity = 1.0f;
 
         // GBuffer のパスの setup が作り、Deferred Lighting のパスが読む。
         GBufferTargets targets;

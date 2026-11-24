@@ -23,11 +23,11 @@ public class DefaultLayoutTests
         var actual = LayoutXmlReader.Read(File.ReadAllText(TestPaths.DefaultLayoutXml));
 
         Assert.Equal(new[] { PanelIds.Scene, PanelIds.Game }, actual.TabsIn(DockRegion.Center));
-        Assert.Equal(new[] { PanelIds.Project, PanelIds.Console, PanelIds.RenderingDebugger }, actual.TabsIn(DockRegion.Bottom));
+        Assert.Equal(new[] { PanelIds.Project, PanelIds.Console, PanelIds.RenderingDebugger, PanelIds.Lighting }, actual.TabsIn(DockRegion.Bottom));
     }
 
     [Fact]
-    public void DefaultLayoutHasExactlyTheSevenPanels()
+    public void DefaultLayoutHasExactlyTheEightPanels()
     {
         var actual = LayoutXmlReader.Read(File.ReadAllText(TestPaths.DefaultLayoutXml));
 

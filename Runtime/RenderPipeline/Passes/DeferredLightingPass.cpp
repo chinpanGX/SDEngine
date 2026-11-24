@@ -3,6 +3,7 @@
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
 
 #include <array>
+#include <bit>
 
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -62,7 +63,9 @@ namespace SDEngine::RenderPipeline
                     d.atmosphere_luts->GetSh9().GetUavIndex(),
                     d.atmosphere_luts->GetPrefilter().GetUavIndex(),
                     d.atmosphere_luts->GetDfg().GetUavIndex(),
-                    d.reflection_probes->GetProbeSrvIndex()};
+                    d.reflection_probes->GetProbeSrvIndex(),
+                    std::bit_cast<uint32_t>(d.environment_intensity),
+                    std::bit_cast<uint32_t>(d.reflection_intensity)};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

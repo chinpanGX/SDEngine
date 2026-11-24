@@ -53,6 +53,7 @@ internal static class TestLayouts
                 <LayoutAnchorable Title="Project" ContentId="Project" CanClose="False" />
                 <LayoutAnchorable Title="Console" ContentId="Console" CanClose="False" />
                 <LayoutAnchorable Title="Rendering Debugger" ContentId="RenderingDebugger" CanClose="False" />
+                <LayoutAnchorable Title="Lighting" ContentId="Lighting" CanClose="False" />
               </LayoutAnchorablePane>
             </LayoutPanel>
           </RootPanel>

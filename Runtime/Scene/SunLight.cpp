@@ -4,6 +4,7 @@
 #include "Scene/EntityInfo.h"
 #include "Scene/Light.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneLoader.h"
 
 namespace SDEngine::Scene
 {
@@ -43,6 +44,30 @@ namespace SDEngine::Scene
 
     std::optional<Entity> ResolveSunLight(Scene& scene)
     {
+        // Sun Source は GameObject の fileID で持つ。参照先が無い（消えた）、Directional
+        // でない、無効なら、最も明るいものにする。
+        const int64_t sun_file_id = scene.GetRenderSettings().sun_file_id;
+        if (sun_file_id != 0)
+        {
+            std::optional<Entity> source;
+            scene.ForEach<Light>([&](Entity entity) {
+                const Light& light = entity.Read<Light>();
+                if (source || EntityFileId(entity.GetGuid()) != sun_file_id || !light.enabled ||
+                    light.type != LightType::Directional)
+                {
+                    return;
+                }
+                if (entity.Has<EntityInfo>() && !entity.Read<EntityInfo>().is_active)
+                {
+                    return;
+                }
+                source = entity;
+            });
+            if (source)
+            {
+                return source;
+            }
+        }
         return FindBrightestDirectionalLight(scene);
     }
 }

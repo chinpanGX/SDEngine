@@ -30,6 +30,7 @@ public static partial class SceneYaml
     private const int GameObjectClassId = 1;
     private const int TransformClassId = 4;
     private const int RenderSettingsClassId = 104;
+    private const long RenderSettingsFileId = 2;
     private const int ScriptClassId = 114;
     private const string EntityInfoType = "EntityInfo";
     private const string TransformType = "Transform";
@@ -51,6 +52,17 @@ public static partial class SceneYaml
             ?? throw new SceneYamlException("型情報に EntityInfo が無い");
         var transformSchema = schema.FindComponent(TransformType)
             ?? throw new SceneYamlException("型情報に Transform が無い");
+
+        // RenderSettings は GameObject より前に置く。既定値のままなら書かない（C++ の WriteSceneYaml と同じ）。
+        if (scene.Environment != EnvironmentSettings.Default)
+        {
+            var environment = scene.Environment;
+            builder.Append(CultureInfo.InvariantCulture, $"--- !u!{RenderSettingsClassId} &{RenderSettingsFileId}\n");
+            builder.Append("RenderSettings:\n  serializedVersion: 1\n");
+            builder.Append(CultureInfo.InvariantCulture, $"  m_Sun: {{fileID: {environment.SunFileId}}}\n");
+            builder.Append("  m_AmbientIntensity: ").Append(FloatText.Shortest(environment.AmbientIntensity)).Append('\n');
+            builder.Append("  m_ReflectionIntensity: ").Append(FloatText.Shortest(environment.ReflectionIntensity)).Append('\n');
+        }
 
         foreach (var entity in scene.Entities())
         {
@@ -367,6 +379,24 @@ public static partial class SceneYaml
         }
 
         return Assemble(entities, order, transformOwner, schema);
+    }
+
+    /// <summary>RenderSettings（クラス ID 104）を読む。無ければ既定値。</summary>
+    /// <exception cref="SceneYamlException">ファイルの形が違う。</exception>
+    public static EnvironmentSettings ReadEnvironment(string yaml)
+    {
+        var document = SplitDocuments(yaml).FirstOrDefault(document => document.ClassId == RenderSettingsClassId);
+        if (document is null)
+        {
+            return EnvironmentSettings.Default;
+        }
+        float Intensity(string key, float fallback)
+        {
+            return document.Body.GetText(key) is { } text
+                && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+        }
+        var sun = document.Body.Get("m_Sun") is null ? 0 : ReadFileId(document, "m_Sun");
+        return new EnvironmentSettings(sun, Intensity("m_AmbientIntensity", 1f), Intensity("m_ReflectionIntensity", 1f)).Clamped();
     }
 
     private sealed class ReadEntity

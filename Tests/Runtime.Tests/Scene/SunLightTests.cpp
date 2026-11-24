@@ -4,7 +4,9 @@
 #include "Scene/EntityInfo.h"
 #include "Scene/Light.h"
 #include "Scene/ReflectionProbe.h"
+#include "Scene/RenderSettings.h"
 #include "Scene/Scene.h"
+#include "Scene/SceneLoader.h"
 #include "Scene/SunLight.h"
 
 using SDEngine::Tests::TestGuid;
@@ -74,4 +76,57 @@ TEST_CASE("ReflectionProbe has the Unity defaults")
     CHECK(probe.box_size.z == 10.0f);
     CHECK(probe.box_offset.x == 0.0f);
     CHECK_FALSE(probe.box_projection);
+}
+
+// 受け入れ条件（FR-LGT-01 の Sun Source）
+TEST_CASE("ResolveSunLight uses the sun source even when another light is brighter")
+{
+    Scene scene;
+    const Entity dim = AddLight(scene, 1, LightType::Directional, 1.0f);
+    AddLight(scene, 2, LightType::Directional, 3.0f);
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(dim.GetGuid())});
+    const auto sun = ResolveSunLight(scene);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == dim.GetGuid());
+}
+
+TEST_CASE("ResolveSunLight falls back to the brightest light when the sun source is dangling or unusable")
+{
+    Scene scene;
+    AddLight(scene, 1, LightType::Directional, 1.0f);
+    const Entity bright = AddLight(scene, 2, LightType::Directional, 3.0f);
+    const Entity point = AddLight(scene, 3, LightType::Point, 100.0f);
+
+    // 参照先が無い（消えた）。
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(TestGuid(99))});
+    auto sun = ResolveSunLight(scene);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == bright.GetGuid());
+
+    // 参照先が Directional でない。
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(point.GetGuid())});
+    sun = ResolveSunLight(scene);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == bright.GetGuid());
+
+    // 参照先が無効なライト。
+    auto off = scene.CreateEntity(TestGuid(4));
+    off->Add(Light{.enabled = false, .intensity = 10.0f});
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(off->GetGuid())});
+    sun = ResolveSunLight(scene);
+    REQUIRE(sun.has_value());
+    CHECK(sun->GetGuid() == bright.GetGuid());
+}
+
+TEST_CASE("ResolveSunLight resolves a deleted sun source again when the entity comes back")
+{
+    Scene scene;
+    const Entity first = AddLight(scene, 1, LightType::Directional, 1.0f);
+    const SDEngine::Guid first_guid = first.GetGuid();
+    const Entity bright = AddLight(scene, 2, LightType::Directional, 3.0f);
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(first_guid)});
+    scene.DestroyEntity(first);
+    CHECK(ResolveSunLight(scene)->GetGuid() == bright.GetGuid());
+    AddLight(scene, 1, LightType::Directional, 1.0f);
+    CHECK(ResolveSunLight(scene)->GetGuid() == first_guid);
 }

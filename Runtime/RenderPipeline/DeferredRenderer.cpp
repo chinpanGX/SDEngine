@@ -582,6 +582,8 @@ namespace SDEngine::RenderPipeline
         std::memcpy(base, &frame, sizeof(frame));
         d.frame_offset = base_offset;
         d.atmosphere_params = ComputeAtmosphereParams(scene);
+        d.environment_intensity = scene.environment_intensity;
+        d.reflection_intensity = scene.reflection_intensity;
 
         d.reflection_probe_data.assign(
             scene.reflection_probes.begin(),

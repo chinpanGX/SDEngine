@@ -1,0 +1,37 @@
+<UserControl x:Class="SDEngine.Editor.Lighting.LightingPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SDEngine.Editor.Core.Lighting;assembly=Editor.Core"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:LightingViewModel}"
+             AutomationProperties.AutomationId="Panel_Lighting">
+    <!-- Lighting ウィンドウの Environment タブ（FR-LGT-01）。上から Sky、Sun Source、Environment の強さ、Reflection の強さ。色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <StackPanel Margin="8">
+        <Grid Margin="0,2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <TextBlock Text="Sky" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding Sky}"
+                       AutomationProperties.AutomationId="Lighting.Environment.Sky" />
+        </Grid>
+        <Grid Margin="0,2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <TextBlock Text="Sun Source" VerticalAlignment="Center" />
+            <ComboBox x:Name="SunCombo" Grid.Column="1" DisplayMemberPath="Name" SelectionChanged="OnSunChanged"
+                      Text="{Binding SunSourceText, Mode=OneWay}" IsEditable="False"
+                      AutomationProperties.AutomationId="Lighting.Environment.SunSource" />
+        </Grid>
+        <Grid Margin="0,2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <TextBlock Text="Environment Intensity" VerticalAlignment="Center" />
+            <TextBox x:Name="AmbientBox" Grid.Column="1" LostFocus="OnAmbientCommit" KeyDown="OnAmbientKey"
+                     AutomationProperties.AutomationId="Lighting.Environment.EnvironmentIntensity" />
+        </Grid>
+        <Grid Margin="0,2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <TextBlock Text="Reflection Intensity" VerticalAlignment="Center" />
+            <TextBox x:Name="ReflectionBox" Grid.Column="1" LostFocus="OnReflectionCommit" KeyDown="OnReflectionKey"
+                     AutomationProperties.AutomationId="Lighting.Environment.ReflectionIntensity" />
+        </Grid>
+    </StackPanel>
+</UserControl>

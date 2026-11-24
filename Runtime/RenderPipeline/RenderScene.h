@@ -128,6 +128,10 @@ namespace SDEngine::RenderPipeline
         std::optional<Float3> uniform_environment;
         // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格 FR-RND-01 まで）が使う仮のもの。
         Float3 ambient = {0.1f, 0.1f, 0.1f};
+        // Lighting ウィンドウの Environment（RenderSettings。FR-LGT-01）。拡散 IBL（SH9）に掛ける強さ（0〜8）と、鏡面
+        // IBL と Reflection Probe に掛ける強さ（0〜1）。
+        float environment_intensity = 1.0f;
+        float reflection_intensity = 1.0f;
 
         // 中身を空にする。確保した容量は残す。ambient は変えない。
         void Clear() noexcept;

@@ -35,6 +35,8 @@ cbuffer LightingConstants : register(b0)
     uint prefilter_index;
     uint dfg_index;
     uint probe_index;
+    float environment_intensity;
+    float reflection_intensity;
 };
 
 static const uint LIGHTING_DEBUG_ONLY = 1;
@@ -116,8 +118,8 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     const float2 dfg = SampleDfg(dfg_index, perceptual_roughness, n_dot_v);
     const float3 specular_reflectance = (f0 * dfg.x + dfg.y) * MultiScatterCompensation(f0, dfg);
     const float3 reflection = reflect(-view, normal);
-    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuse(sh_index, normal) * occlusion;
-    color += specular_reflectance * SampleIblSpecularProbes(probe_index, prefilter_index, world_position, reflection, perceptual_roughness) *
+    float3 color = diffuse_color * (1.0 - specular_reflectance) * SampleIblDiffuse(sh_index, normal) * environment_intensity * occlusion;
+    color += specular_reflectance * SampleIblSpecularProbes(probe_index, prefilter_index, world_position, reflection, perceptual_roughness) * reflection_intensity *
              SpecularOcclusion(n_dot_v, occlusion, roughness);
 
     // Directional ライトの直接光。強さは、URP と同じく π を掛けた放射照度として扱う（拡散は albedo、鏡面は π * BRDF）。

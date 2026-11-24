@@ -30,6 +30,7 @@ public class PanelCatalogTests
                 PanelIds.Project => typeof(SDEngine.Editor.Project.ProjectPanel),
                 PanelIds.RenderingDebugger => typeof(SDEngine.Editor.Debugger.RenderingDebuggerPanel),
                 PanelIds.Scene => typeof(SDEngine.Editor.SceneView.SceneViewPanel),
+                PanelIds.Lighting => typeof(SDEngine.Editor.Lighting.LightingPanel),
                 _ => typeof(PlaceholderPanel),
             };
             Assert.True(expected.IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);

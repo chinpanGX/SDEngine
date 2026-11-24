@@ -25,5 +25,6 @@ internal static class S01Layout
         new PanelPlacement(PanelIds.Project, DockRegion.Bottom, Left + Center, Bottom),
         new PanelPlacement(PanelIds.Console, DockRegion.Bottom, Left + Center, Bottom),
         new PanelPlacement(PanelIds.RenderingDebugger, DockRegion.Bottom, Left + Center, Bottom),
+        new PanelPlacement(PanelIds.Lighting, DockRegion.Bottom, Left + Center, Bottom),
     ]);
 }

@@ -90,8 +90,9 @@ public sealed class SceneSerializer
             throw new FileNotFoundException($"シーンのファイルが無い: {full}", full);
         }
         // 読めなければ、scene は変えない。
-        var entities = Deserialize(File.ReadAllText(full, s_utf8), out var migrated);
-        scene.ReplaceAll(entities);
+        var current = _migrator.Migrate(File.ReadAllText(full, s_utf8), _schema, out var migrated);
+        var entities = SceneYaml.Read(current, _schema);
+        scene.ReplaceAll(entities, SceneYaml.ReadEnvironment(current));
         var references = SceneMigrator.MigrateReferences(scene, database);
         scene.SetFilePath(full);
         migrated |= references > 0;

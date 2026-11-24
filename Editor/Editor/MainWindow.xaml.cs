@@ -14,6 +14,7 @@ using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Debugger;
+using SDEngine.Editor.Core.Lighting;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Placement;
@@ -49,6 +50,7 @@ public partial class MainWindow : Window
     private readonly InspectorViewModel _inspector;
     private readonly RenderPipelineAssetDocument? _pipelineDocument;
     private readonly RenderPipelineAssetEditSender? _pipelineSender;
+    private readonly EnvironmentEditSender _environmentSender;
     private readonly HierarchyViewModel _hierarchy;
     private readonly SelectionPruner _selectionPruner;
     private readonly SelectionSync _selectionSync;
@@ -191,6 +193,8 @@ public partial class MainWindow : Window
         _edits = new EditCommandBuilder(Scene, _sync);
         // Material の編集は DocPatch / DocSet でランタイムへ送る（FR-INS-08）。
         _materialSync = new MaterialSyncBridge(materials, _sync);
+        // シーンの環境（FR-LGT-01）の編集と Undo は DocPatch で送る。
+        _environmentSender = new EnvironmentEditSender(Scene, _sync);
         // Render Pipeline Asset の編集と Undo は、DocPatch（参照は DocSet）でランタイムへ送る（FR-INS-09、D-EDT-36）。
         if (_pipelineDocument is not null)
         {
@@ -277,6 +281,7 @@ public partial class MainWindow : Window
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger
+            : type == typeof(LightingViewModel) ? new LightingViewModel(Scene, UndoStack)
             : type == typeof(SceneViewViewModel) ? sceneView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
             : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy, _createMenu)
@@ -427,6 +432,7 @@ public partial class MainWindow : Window
         _selectionSync.Dispose();
         _selectionPruner.Dispose();
         _pipelineSender?.Dispose();
+        _environmentSender.Dispose();
         _documentReloader?.Dispose();
         _assetWatcher?.Dispose();
         _assetSource?.Dispose();
