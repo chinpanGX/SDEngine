@@ -35,10 +35,6 @@ namespace SDEngine::RenderPipeline
                     d.atmosphere_valid = true;
                     d.atmosphere_luts->Record(commands, *d.root, d.atmosphere_buffer->GetSrvIndex());
                 }
-                // Reflection Probe は、環境を作り直したときと、プローブの位置が変わったときだけ撮り直す。
-                d.reflection_probes->Record(commands, *d.root, d.reflection_probe_data, rebuilt,
-                                            d.atmosphere_buffer->GetSrvIndex(),
-                                            d.atmosphere_luts->GetSkyView().GetUavIndex());
             });
     }
 

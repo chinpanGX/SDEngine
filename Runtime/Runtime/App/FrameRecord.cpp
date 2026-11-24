@@ -88,6 +88,9 @@ namespace SDEngine::App
             // D-RND-01 のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）を、Render Graph で実行する。
             const auto& render_scene = GetRenderExtractContext().scene;
             RenderGraph::RenderGraph& scene_graph = render.scene_view->graph;
+            // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る（FR-RND-05）。
+            render.scene_view->deferred->CaptureReflectionProbes(
+                commands, render_scene, render.scene_view->library.GetGpuModels(), *render.scene_view->materials);
             scene_graph.Reset();
             const auto output_handle = scene_graph.ImportTexture(
                 "Back Buffer", {.width = back_buffer.GetWidth(),

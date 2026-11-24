@@ -169,6 +169,25 @@ namespace SDEngine::Tests
         static constexpr uint32_t CUBE_MESH = 0;
         static constexpr uint32_t SPHERE_MESH = 1;
 
+        // Reflection Probe のキューブの先頭から texels 画素（float4）を読み戻す。
+        std::vector<float> ReadProbeCube(uint32_t texels)
+        {
+            namespace Rhi = RenderHardwareInterface;
+            auto readback = Rhi::ReadbackBuffer::CreateForBuffer(*this->device, size_t{texels} * 16);
+            REQUIRE(readback.has_value());
+            auto list = Rhi::CommandList::Create(*this->device);
+            REQUIRE(list.has_value());
+            REQUIRE((*list)->Begin().has_value());
+            (*list)->CopyBufferToReadback(this->renderer->GetReflectionProbeCube(), **readback);
+            REQUIRE((*list)->End().has_value());
+            REQUIRE(this->device->ExecuteAndWait(**list).has_value());
+            const auto bytes = (*readback)->Read();
+            REQUIRE(bytes.has_value());
+            std::vector<float> values(bytes->size() / sizeof(float));
+            std::memcpy(values.data(), bytes->data(), values.size() * sizeof(float));
+            return values;
+        }
+
         // scene を 1 フレーム描いて、Scene Color と Motion Vectors を読み戻す。
         DeferredFrame Render(const RenderPipeline::RenderScene& scene,
                              RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded,
@@ -187,6 +206,9 @@ namespace SDEngine::Tests
             Rhi::CommandList& commands = this->frames->GetCommandList();
             // 作ったままの描画先は、使う前にクリアで中身を決める（D3D12 の約束。Debug Layer のエラーになる）。
             commands.ClearRenderTarget(*this->output, {0.0f, 0.0f, 0.0f, 1.0f});
+            const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
+            this->renderer->CaptureReflectionProbes(
+                commands, scene, std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials);
             this->graph.Reset();
             const RenderGraph::TextureHandle output_handle =
                 this->graph.ImportTexture("Output", {.width = this->width,
@@ -195,7 +217,6 @@ namespace SDEngine::Tests
                                                      .initial_state = Rhi::ResourceState::RenderTarget,
                                                      .final_state = Rhi::ResourceState::RenderTarget});
             this->graph.SetImportedTexture(output_handle, *this->output);
-            const RenderPipeline::GpuModel* model_pointer = &*this->builtin_model;
             const uint64_t allocations_before = GetThreadAllocationCount();
             RenderPipeline::RenderView view =
                 RenderPipeline::MakeRenderView(scene, this->width, this->height, this->depth.get());

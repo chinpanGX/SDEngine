@@ -2,7 +2,7 @@
 // 起動時と大気のパラメータが変わったときだけ走る。キューブは 6 面 × size × size の float4 を並べたバッファ（太陽円盤は入れない。
 // 太陽の直接光は Directional ライトが受け持つ）。
 //
-// ルート定数: 0 大気パラメータの SRV  1 キューブの UAV  2 Sky-View の UAV  3 SH9 の UAV  4 プリフィルタの UAV  5 DFG の UAV  6 キューブの先頭の画素  7 プリフィルタの先頭の画素（6、7 は環境では 0）
+// ルート定数: 0 大気パラメータの SRV  1 キューブの UAV  2 Sky-View の UAV  3 SH9 の UAV  4 プリフィルタの UAV  5 DFG の UAV  6 キューブの先頭の画素  7 プリフィルタの先頭の画素（6、7 は環境では 0）  8 面のコピー元の Scene Color の SRV  9 コピー先の面の番号（ProbeFaceCopyMain だけ）
 #include "AtmosphereCommon.hlsli"
 #include "Brdf.hlsli"
 #include "EnvironmentIbl.hlsli"
@@ -17,6 +17,8 @@ cbuffer EnvironmentConstants : register(b0)
     uint dfg_index;
     uint cube_base;      // キューブの先頭の画素（Reflection Probe のキャプチャ用。環境は 0）
     uint prefilter_base; // プリフィルタの先頭の画素（同上）
+    uint face_source_index; // ProbeFaceCopyMain のコピー元（Scene Color）
+    uint face_index;        // ProbeFaceCopyMain のコピー先の面
 };
 
 [numthreads(64, 1, 1)]
@@ -37,6 +39,21 @@ void CubeMain(uint3 id : SV_DispatchThreadID)
     cube[cube_base + id.x] = float4(SkyViewLookup(sky_view, a, CubeTexelDirection(face, x, y, ENV_CUBE_SIZE)), 0);
 }
 
+// Reflection Probe のキャプチャ: 6 面のカメラで描いた Scene Color（ENV_CUBE_SIZE 四方。露出前の HDR）の 1 面を、キューブの
+// face_index 面へ写す。画素 (x, y) は、CubeTexelDirection の面の向きと同じ並びで描いてある。
+[numthreads(64, 1, 1)]
+void ProbeFaceCopyMain(uint3 id : SV_DispatchThreadID)
+{
+    const uint texels = ENV_CUBE_SIZE * ENV_CUBE_SIZE;
+    if (id.x >= texels)
+    {
+        return;
+    }
+    Texture2D<float4> source = ResourceDescriptorHeap[face_source_index];
+    RWStructuredBuffer<float4> cube = ResourceDescriptorHeap[cube_index];
+    cube[cube_base + face_index * texels + id.x] =
+        float4(source.Load(int3(id.x % ENV_CUBE_SIZE, id.x / ENV_CUBE_SIZE, 0)).rgb, 0);
+}
 // スレッド i（i < 9）が係数 i を、全画素の立体角で重み付けした和で求める（ProjectSh9.hlsl と同じ式）。
 [numthreads(16, 1, 1)]
 void Sh9Main(uint3 id : SV_DispatchThreadID)

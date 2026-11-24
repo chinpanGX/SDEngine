@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <span>
 
@@ -16,6 +17,8 @@
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class Buffer;
+    class CommandList;
     class DescriptorHeap;
     class Device;
     class FrameResources;
@@ -60,8 +63,18 @@ namespace SDEngine::RenderPipeline
         void Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
                     std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output);
 
+        // Reflection Probe（FR-RND-05）を撮り直す。置いた、動かした、数が変わった、大気のパラメータが変わったときだけ、
+        // 各プローブの位置から 6 面のカメラで場面（不透明と空）を描き、キューブに写してプリフィルタする。要らないときは
+        // 何もしない。面ごとに自分のグラフを作って commands に積む。メインの graph.Reset と Render の前、
+        // FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
+        void CaptureReflectionProbes(RenderHardwareInterface::CommandList& commands, const RenderScene& scene,
+                                     std::span<const GpuModel> models, MaterialCache& materials);
+
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
+        // Reflection Probe の 6 面のキューブ（テストの読み戻し用）。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetReflectionProbeCube() noexcept;
+
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
 
         // 直近の Render が写した、上限を超えて捨てたライトの数（FR-RND-03）を読み戻して返す。GPU
@@ -81,8 +94,16 @@ namespace SDEngine::RenderPipeline
                           MaterialCache& materials);
         // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
         // は書き込み済みのライトの並び。
+        // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
+        [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
                             std::span<PunctualLightGpu> punctual_lights);
+
+        // CaptureReflectionProbes が使うリソース（作るのは最初の撮影）。
+        struct CaptureState;
+        std::unique_ptr<CaptureState> capture;
+        RenderHardwareInterface::Device* capture_device = nullptr;
+        RenderHardwareInterface::Format output_format = RenderHardwareInterface::Format::Rgba8Unorm;
 
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;

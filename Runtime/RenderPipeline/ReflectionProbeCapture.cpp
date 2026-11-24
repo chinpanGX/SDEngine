@@ -81,13 +81,13 @@ namespace SDEngine::RenderPipeline
         capture->cube = std::move(*cube);
         capture->prefilter = std::move(*prefilter);
         const auto file = shader_directory / "Environment.hlsl";
-        auto p0 = CreatePipeline(device, root, compiler, file, "CubeMain");
+        auto p0 = CreatePipeline(device, root, compiler, file, "ProbeFaceCopyMain");
         auto p1 = CreatePipeline(device, root, compiler, file, "PrefilterMain");
         if (!p0 || !p1)
         {
             return std::unexpected(E_FAIL);
         }
-        capture->cube_pipeline = std::move(*p0);
+        capture->face_pipeline = std::move(*p0);
         capture->prefilter_pipeline = std::move(*p1);
         return capture;
     }
@@ -116,12 +116,12 @@ namespace SDEngine::RenderPipeline
         std::memcpy(this->probe_buffer->Map().data(), data.data(), sizeof(data));
     }
 
-    void ReflectionProbeCapture::Record(Rhi::CommandList& commands, const Rhi::RootSignature& root,
-                                        std::span<const ReflectionProbeData> probes, bool environment_rebuilt,
-                                        uint32_t params_srv, uint32_t sky_view_uav)
+    bool ReflectionProbeCapture::BeginCapture(Rhi::CommandList& commands, std::span<const ReflectionProbeData> probes,
+                                              const std::array<float, 32>& atmosphere_params)
     {
         const uint32_t count = static_cast<uint32_t>(std::min<size_t>(probes.size(), MAX_REFLECTION_PROBES));
-        bool changed = environment_rebuilt || this->captured_positions.size() != count;
+        bool changed = !this->captured_valid || this->captured_atmosphere != atmosphere_params ||
+                       this->captured_positions.size() != count;
         for (uint32_t i = 0; !changed && i < count; ++i)
         {
             const Float3& a = this->captured_positions[i];
@@ -130,8 +130,10 @@ namespace SDEngine::RenderPipeline
         }
         if (!changed)
         {
-            return;
+            return false;
         }
+        this->captured_valid = true;
+        this->captured_atmosphere = atmosphere_params;
         this->captured_positions.clear();
         for (uint32_t i = 0; i < count; ++i)
         {
@@ -144,25 +146,35 @@ namespace SDEngine::RenderPipeline
                                       Rhi::ResourceState::UnorderedAccess);
             this->transitioned = true;
         }
-        // Environment.hlsl のルート定数: 0 大気 1 キューブ 2 Sky-View 4 プリフィルタ 6 キューブの先頭 7
-        // プリフィルタの先頭。
-        for (uint32_t i = 0; i < count; ++i)
-        {
-            std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> env = {};
-            env[0] = params_srv;
-            env[1] = this->cube->GetUavIndex();
-            env[2] = sky_view_uav;
-            env[4] = this->prefilter->GetUavIndex();
-            env[6] = i * EnvironmentSizes::CUBE_TEXELS;
-            env[7] = i * EnvironmentSizes::PrefilterTexels();
-            commands.SetComputePipeline(root, *this->cube_pipeline);
-            commands.SetComputeRootConstants(env);
-            commands.Dispatch((EnvironmentSizes::CUBE_TEXELS + 63) / 64, 1, 1);
-            commands.UavBarrier(*this->cube);
-            commands.SetComputePipeline(root, *this->prefilter_pipeline);
-            commands.SetComputeRootConstants(env);
-            commands.Dispatch((EnvironmentSizes::PrefilterTexels() + 63) / 64, 1, 1);
-            commands.UavBarrier(*this->prefilter);
-        }
+        return count > 0;
+    }
+
+    void ReflectionProbeCapture::CopyFace(Rhi::CommandList& commands, const Rhi::RootSignature& root, uint32_t probe,
+                                          uint32_t face, uint32_t scene_color_srv)
+    {
+        // Environment.hlsl のルート定数: 1 キューブ 6 キューブの先頭 8 コピー元の Scene Color 9 面の番号。
+        std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> env = {};
+        env[1] = this->cube->GetUavIndex();
+        env[6] = probe * EnvironmentSizes::CUBE_TEXELS;
+        env[8] = scene_color_srv;
+        env[9] = face;
+        commands.SetComputePipeline(root, *this->face_pipeline);
+        commands.SetComputeRootConstants(env);
+        commands.Dispatch((EnvironmentSizes::CUBE * EnvironmentSizes::CUBE + 63) / 64, 1, 1);
+        commands.UavBarrier(*this->cube);
+    }
+
+    void ReflectionProbeCapture::Prefilter(Rhi::CommandList& commands, const Rhi::RootSignature& root, uint32_t probe)
+    {
+        // Environment.hlsl のルート定数: 1 キューブ 4 プリフィルタ 6 キューブの先頭 7 プリフィルタの先頭。
+        std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> env = {};
+        env[1] = this->cube->GetUavIndex();
+        env[4] = this->prefilter->GetUavIndex();
+        env[6] = probe * EnvironmentSizes::CUBE_TEXELS;
+        env[7] = probe * EnvironmentSizes::PrefilterTexels();
+        commands.SetComputePipeline(root, *this->prefilter_pipeline);
+        commands.SetComputeRootConstants(env);
+        commands.Dispatch((EnvironmentSizes::PrefilterTexels() + 63) / 64, 1, 1);
+        commands.UavBarrier(*this->prefilter);
     }
 }

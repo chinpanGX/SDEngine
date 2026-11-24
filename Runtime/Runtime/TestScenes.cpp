@@ -822,6 +822,9 @@ namespace SDEngine
                         return std::unexpected(uploaded.error());
                     }
                     Rhi::CommandList& commands = (*frames)->GetCommandList();
+                    // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る（FR-RND-05）。
+                    deferred_pointer->CaptureReflectionProbes(commands, *scene_pointer, library.GetGpuModels(),
+                                                              *material_pointer);
                     graph.Reset();
                     // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
                     const RenderGraph::TextureHandle output =

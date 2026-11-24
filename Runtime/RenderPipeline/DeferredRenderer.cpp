@@ -10,7 +10,11 @@
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "Core/PhysicalCamera.h"
+#include "RenderGraph/GpuTimer.h"
+#include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/Buffer.h"
+#include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
@@ -75,13 +79,21 @@ namespace SDEngine::RenderPipeline
         }
     }
 
+    struct DeferredRenderer::CaptureState
+    {
+        RenderGraph::RenderGraph graph;
+        std::unique_ptr<RenderGraph::TransientResourcePool> pool;
+        std::unique_ptr<RenderGraph::GpuTimer> timer;
+        Rhi::GpuMarkers markers;
+        std::unique_ptr<Rhi::Texture> depth;
+        std::unique_ptr<Rhi::Texture> output;
+    };
+
     DeferredRenderer::DeferredRenderer(Rhi::DescriptorHeap& heap_, Rhi::FrameResources& frames_)
         : heap(heap_), frames(frames_)
     {
         this->data.heap = &heap_;
     }
-
-    DeferredRenderer::~DeferredRenderer() = default;
 
     Result<void> DeferredRenderer::SetShadowSettings(Rhi::Device& device, const ShadowSettings& shadow_settings)
     {
@@ -122,6 +134,8 @@ namespace SDEngine::RenderPipeline
         Check(output_format == Rhi::Format::Rgba8Unorm || output_format == Rhi::Format::Rgba8UnormSrgb,
               "仮の出力のパスは Rgba8Unorm か Rgba8UnormSrgb だけ");
         std::unique_ptr<DeferredRenderer> renderer(new DeferredRenderer(heap, frames));
+        renderer->capture_device = &device;
+        renderer->output_format = output_format;
         DeferredPassData& data = renderer->data;
         data.encode_srgb = output_format == Rhi::Format::Rgba8Unorm;
         data.shadow_settings = shadow_settings;
@@ -358,6 +372,119 @@ namespace SDEngine::RenderPipeline
         return renderer;
     }
 
+    std::array<float, 32> DeferredRenderer::ComputeAtmosphereParams(const RenderScene& scene)
+    {
+        // Volume の解決はまだ renderer に無いので、PhysicallyBasedSky の既定値を使う。太陽が無いときは、光の色
+        // 0（空は暗い）。
+        const PhysicallyBasedSky sky;
+        const Float3 sun_direction = scene.sun ? scene.sun->to_light : Float3{0, 1, 0};
+        const Float3 sun_color =
+            scene.sun ? Float3{scene.sun->color.x * scene.sun->intensity, scene.sun->color.y * scene.sun->intensity,
+                               scene.sun->color.z * scene.sun->intensity}
+                      : Float3{0, 0, 0};
+        AtmosphereParameters atmosphere = MakeAtmosphereParameters(sky, sun_direction, sun_color);
+        if (scene.uniform_environment)
+        {
+            atmosphere.sun_color = *scene.uniform_environment;
+            atmosphere.uniform_environment = true;
+        }
+        return PackAtmosphereParameters(atmosphere);
+    }
+
+    void DeferredRenderer::CaptureReflectionProbes(Rhi::CommandList& commands, const RenderScene& scene,
+                                                   std::span<const GpuModel> models, MaterialCache& materials)
+    {
+        DeferredPassData& d = this->data;
+        const std::array<float, 32> atmosphere = ComputeAtmosphereParams(scene);
+        const std::span<const ReflectionProbeData> probes(
+            scene.reflection_probes.data(), std::min<size_t>(scene.reflection_probes.size(), MAX_REFLECTION_PROBES));
+        // 撮り直しが要らないときは、何も作らず何も積まない。
+        if (!d.reflection_probes->BeginCapture(commands, probes, atmosphere))
+        {
+            return;
+        }
+        constexpr uint32_t SIZE = EnvironmentSizes::CUBE;
+        if (!this->capture)
+        {
+            auto state = std::make_unique<CaptureState>();
+            // 1 回の撮影で、プローブごとに BeginFrame を呼ぶ（1 フレームで測れるパスは上限があるため）。
+            auto pool = RenderGraph::TransientResourcePool::Create(*this->capture_device, this->heap);
+            auto timer = RenderGraph::GpuTimer::Create(*this->capture_device, MAX_REFLECTION_PROBES * 2);
+            const std::array<float, 4> clear = {0.0f, 0.0f, 0.0f, 1.0f};
+            auto depth = Rhi::Texture::CreateDepthStencil(*this->capture_device, SIZE, SIZE);
+            auto output =
+                Rhi::Texture::CreateRenderTarget(*this->capture_device, SIZE, SIZE, this->output_format, clear);
+            Check(pool && timer && depth && output, "Reflection Probe のキャプチャのリソースを作れない");
+            state->pool = std::move(*pool);
+            state->timer = std::move(*timer);
+            state->depth = std::move(*depth);
+            state->output = std::move(*output);
+            // 作ったままの描画先は、使う前にクリアで中身を決める。
+            commands.ClearRenderTarget(*state->output, {0.0f, 0.0f, 0.0f, 1.0f});
+            this->capture = std::move(state);
+        }
+        CaptureState& state = *this->capture;
+        // 面ごとの向きと上。Sh9.hlsli の CubeTexelDirection と同じ（面 0 から 5: +X -X +Y -Y +Z -Z）。
+        struct Face
+        {
+            Float3 forward;
+            Float3 up;
+        };
+        static constexpr Face FACES[6] = {{{1, 0, 0}, {0, 1, 0}},  {{-1, 0, 0}, {0, 1, 0}}, {{0, 1, 0}, {0, 0, -1}},
+                                          {{0, -1, 0}, {0, 0, 1}}, {{0, 0, 1}, {0, 1, 0}},  {{0, 0, -1}, {0, 1, 0}}};
+        // 撮影の Render は、捨てた数の読み戻しの枠（render_counter）を回すので、メインの Render のために戻す。
+        const uint32_t saved_counter = this->render_counter;
+        ReflectionProbeCapture* const capture_target = d.reflection_probes.get();
+        const Rhi::RootSignature* const root = d.root.get();
+        Rhi::DescriptorHeap* const heap_pointer = &this->heap;
+        for (uint32_t probe = 0; probe < probes.size(); ++probe)
+        {
+            const Float3 eye = probes[probe].capture_position;
+            Check(state.timer->BeginFrame(commands).has_value(), "GPU タイマーを始められない");
+            for (uint32_t face = 0; face < 6; ++face)
+            {
+                state.graph.Reset();
+                const RenderGraph::TextureHandle output =
+                    state.graph.ImportTexture("Probe Output", {.width = SIZE,
+                                                               .height = SIZE,
+                                                               .format = this->output_format,
+                                                               .initial_state = Rhi::ResourceState::RenderTarget,
+                                                               .final_state = Rhi::ResourceState::RenderTarget});
+                state.graph.SetImportedTexture(output, *state.output);
+                RenderView view;
+                const Float3 target = {eye.x + FACES[face].forward.x, eye.y + FACES[face].forward.y,
+                                       eye.z + FACES[face].forward.z};
+                view.camera = Camera::LookAt(eye, target, FACES[face].up);
+                view.camera->fov_y = 1.5707963f;
+                view.width = SIZE;
+                view.height = SIZE;
+                view.depth = state.depth.get();
+                this->Render(state.graph, scene, view, models, materials, output);
+                const RenderGraph::TextureHandle scene_color = this->GetSceneColor();
+                state.graph.AddPass(
+                    "Probe Face Copy",
+                    [scene_color](RenderGraph::RenderGraphBuilder& builder) {
+                        builder.Read(scene_color, RenderGraph::Access::ComputeShaderRead);
+                        builder.AllowPassCulling(false);
+                    },
+                    [=](RenderGraph::RenderGraphContext& context) {
+                        context.GetCommandList().SetDescriptorHeaps(*heap_pointer);
+                        capture_target->CopyFace(context.GetCommandList(), *root, probe, face,
+                                                 context.GetSrvIndex(scene_color));
+                    });
+                state.graph.Compile();
+                state.markers.ClearRecords();
+                const auto executed = state.graph.Execute(*state.pool, commands, state.markers, *state.timer);
+                Check(executed.has_value(), "Reflection Probe の面を描けない");
+            }
+            state.timer->EndFrame(commands);
+            commands.SetDescriptorHeaps(this->heap);
+            capture_target->Prefilter(commands, *root, probe);
+        }
+        this->render_counter = saved_counter;
+    }
+    DeferredRenderer::~DeferredRenderer() = default;
+
     void DeferredRenderer::PrepareDraws(const RenderScene& scene, const RenderView& view,
                                         std::span<const GpuModel> models, MaterialCache& materials)
     {
@@ -410,23 +537,7 @@ namespace SDEngine::RenderPipeline
         }
         std::memcpy(base, &frame, sizeof(frame));
         d.frame_offset = base_offset;
-        // 空の大気のパラメータ。Volume の解決はまだ renderer に無いので、PhysicallyBasedSky の既定値を使う。太陽が
-        // 無いときは、光の色 0（空は暗い）。
-        {
-            const PhysicallyBasedSky sky;
-            const Float3 sun_direction = scene.sun ? scene.sun->to_light : Float3{0, 1, 0};
-            const Float3 sun_color =
-                scene.sun ? Float3{scene.sun->color.x * scene.sun->intensity, scene.sun->color.y * scene.sun->intensity,
-                                   scene.sun->color.z * scene.sun->intensity}
-                          : Float3{0, 0, 0};
-            AtmosphereParameters atmosphere = MakeAtmosphereParameters(sky, sun_direction, sun_color);
-            if (scene.uniform_environment)
-            {
-                atmosphere.sun_color = *scene.uniform_environment;
-                atmosphere.uniform_environment = true;
-            }
-            d.atmosphere_params = PackAtmosphereParameters(atmosphere);
-        }
+        d.atmosphere_params = ComputeAtmosphereParams(scene);
 
         d.reflection_probe_data.assign(
             scene.reflection_probes.begin(),
@@ -741,6 +852,11 @@ namespace SDEngine::RenderPipeline
         }
         this->data.cluster_culler->CollectSlot((this->render_counter - 1) % this->frame_count);
         return this->data.cluster_culler->GetStats();
+    }
+
+    RenderHardwareInterface::Buffer& DeferredRenderer::GetReflectionProbeCube() noexcept
+    {
+        return this->data.reflection_probes->GetCube();
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept

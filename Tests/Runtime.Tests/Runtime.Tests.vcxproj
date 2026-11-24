@@ -119,6 +119,7 @@
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
+    <ClCompile Include="RenderPipeline\ReflectionProbeCaptureTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />

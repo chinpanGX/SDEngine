@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -23,8 +24,8 @@ namespace SDEngine::RenderPipeline
 
     // Reflection Probe のキャプチャ（FR-RND-05）。置いたとき、動かしたとき、環境を作り直したときに、プローブごとに
     // 6 面のキューブを作って鏡面プリフィルタを掛ける。ベイクはしない。
-    // shortcut: キャプチャは大気の Sky-View だけを引く（位置に依らない）。シーンのジオメトリは、6 面のカメラで
-    // パスを回せるようになったときに描き足す。
+    // 6 面は、DeferredRenderer::CaptureReflectionProbes が、プローブの位置から 6 面のカメラで場面（不透明と空）を描き、
+    // CopyFace でキューブに写す。そのあと Prefilter が鏡面のプリフィルタを掛ける。
     //
     // プローブの GPU データ（float4 の並び。EnvironmentIbl.hlsli の SampleIblSpecularProbes が読む）:
     // [0] = uint の数、プローブのプリフィルタの UAV の番号。プローブ i は [1+3i] = 箱の中心と Box Projection
@@ -45,11 +46,25 @@ namespace SDEngine::RenderPipeline
         // 個を使う。
         void Update(std::span<const ReflectionProbeData> probes);
 
-        // 位置が変わったプローブがあるか、environment_rebuilt のときだけ、キャプチャを積む。Environment のパスの中で、
-        // AtmosphereLuts::Record のあとに呼ぶ。
-        void Record(RenderHardwareInterface::CommandList& commands, const RenderHardwareInterface::RootSignature& root,
-                    std::span<const ReflectionProbeData> probes, bool environment_rebuilt, uint32_t params_srv,
-                    uint32_t sky_view_uav);
+        // 撮り直しが要るか（置いた、動かした、数が変わった、大気のパラメータが変わった）。要るなら、今の状態を覚えて、
+        // true を返す（最初の 1 回は、キューブとプリフィルタを書ける状態にするバリアも積む）。
+        [[nodiscard]] bool BeginCapture(RenderHardwareInterface::CommandList& commands,
+                                        std::span<const ReflectionProbeData> probes,
+                                        const std::array<float, 32>& atmosphere_params);
+
+        // 6 面のカメラで描いた Scene Color（ENV_CUBE_SIZE 四方）の SRV を、プローブ probe のキューブの face 面へ写す。
+        void CopyFace(RenderHardwareInterface::CommandList& commands,
+                      const RenderHardwareInterface::RootSignature& root, uint32_t probe, uint32_t face,
+                      uint32_t scene_color_srv);
+
+        // プローブ probe の 6 面がそろったあとに、鏡面のプリフィルタを作る。
+        void Prefilter(RenderHardwareInterface::CommandList& commands,
+                       const RenderHardwareInterface::RootSignature& root, uint32_t probe);
+        // 6 面を写したキューブ（float4 の画素。プローブ i は i * CUBE_TEXELS 画素目から）。テストの読み戻し用。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetCube() noexcept
+        {
+            return *this->cube;
+        }
 
         [[nodiscard]] uint32_t GetProbeSrvIndex() const noexcept
         {
@@ -62,9 +77,11 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::Buffer> probe_buffer;
         std::unique_ptr<RenderHardwareInterface::Buffer> cube;
         std::unique_ptr<RenderHardwareInterface::Buffer> prefilter;
-        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> cube_pipeline;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> face_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> prefilter_pipeline;
         std::vector<Float3> captured_positions;
+        std::array<float, 32> captured_atmosphere = {};
+        bool captured_valid = false;
         bool transitioned = false;
         bool warned_overflow = false;
     };
