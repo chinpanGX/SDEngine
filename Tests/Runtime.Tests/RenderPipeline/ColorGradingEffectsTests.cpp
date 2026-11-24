@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstring>
 #include <algorithm>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -9,7 +10,15 @@
 #include "Common/GpuTestContext.h"
 #include "RenderPipeline/PostProcess/ColorGradingLut.h"
 #include "RenderPipeline/PostProcess/ColorGradingParameters.h"
+#include "Core/Log.h"
+#include "RenderPipeline/PostProcess/Overrides/ColorCurves.h"
+#include "RenderPipeline/PostProcess/Overrides/LiftGammaGain.h"
+#include "RenderPipeline/PostProcess/Overrides/ShadowsMidtonesHighlights.h"
 #include "RenderPipeline/Volume/AnimationCurve.h"
+#include "RenderPipeline/Volume/VolumeInput.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 #include "RenderPipeline/ColorGradingTestUtilities.h"
 
@@ -128,4 +137,110 @@ TEST_CASE("baked curve rows match AnimationCurve::Evaluate")
     float packed = 0.0f;
     std::memcpy(&packed, &words[COLOR_GRADING_EFFECT_HEADER_WORDS + 64], sizeof(packed));
     CHECK(packed == doctest::Approx(p.curves[0][64]));
+}
+
+namespace
+{
+    // Global の Volume を priority の順に並べて、ブレンド済みの Volume スタックを作る。
+    void BuildStack(VolumeStack& stack, const VolumeProfile* a, float weight_a, const VolumeProfile* b, float weight_b)
+    {
+        VolumeInput inputs[2];
+        inputs[0].profile = a;
+        inputs[0].weight = weight_a;
+        inputs[0].priority = 0.0f;
+        inputs[0].registration_order = 0;
+        inputs[1].profile = b;
+        inputs[1].weight = weight_b;
+        inputs[1].priority = 1.0f;
+        inputs[1].registration_order = 1;
+        VolumeManager manager;
+        manager.Update(stack, std::span<const VolumeInput>(inputs, b != nullptr ? 2 : 1), Vector3{0.0f, 0.0f, 0.0f},
+                       LayerMask{});
+    }
+}
+
+// URP の ColorUtils.PrepareLiftGammaGain と PrepareShadowsMidtonesHighlights の値（手で計算した値）。
+TEST_CASE("LGG and SMH parameters follow the URP preparation")
+{
+    VolumeProfile profile;
+    auto& lgg = profile.Add<LiftGammaGain>();
+    lgg.lift.value = {1.0f, 0.0f, 0.0f, 0.0f};
+    lgg.lift.override_state = true;
+    lgg.gamma.value = {1.0f, 1.0f, 1.0f, -0.5f};
+    lgg.gamma.override_state = true;
+    lgg.gain.value = {1.0f, 1.0f, 1.0f, 0.1f};
+    lgg.gain.override_state = true;
+    auto& smh = profile.Add<ShadowsMidtonesHighlights>();
+    smh.shadows.value = {1.0f, 1.0f, 1.0f, 0.25f};
+    smh.shadows.override_state = true;
+    smh.midtones.value = {1.0f, 1.0f, 1.0f, -0.5f};
+    smh.midtones.override_state = true;
+    VolumeStack stack;
+    BuildStack(stack, &profile, 1.0f, nullptr, 0.0f);
+    bool warned = false;
+    const ColorGradingParameters p = MakeColorGradingParameters(stack, warned);
+
+    const float lum = 0.15f * 0.2126729f;
+    CHECK(p.lift[0] == doctest::Approx(0.15f - lum));
+    CHECK(p.lift[1] == doctest::Approx(-lum));
+    CHECK(p.inv_gamma[0] == doctest::Approx(2.0f));
+    CHECK(p.gain[2] == doctest::Approx(1.1f));
+    CHECK(p.smh_shadows[0] == doctest::Approx(2.0f));
+    CHECK(p.smh_midtones[1] == doctest::Approx(0.5f));
+    CHECK(p.smh_highlights[2] == doctest::Approx(1.0f));
+}
+
+// D-VOL-12: Curve は t > 0 で置き換わる。URP のように焼いたカーブを lerp したときとの LUT の差を測って記録する。
+TEST_CASE("curve replace blend versus baked-curve lerp is measured")
+{
+    VolumeProfile low;
+    auto& low_curves = low.Add<ColorCurves>();
+    low_curves.master.value = Curve{{{0.0f, 0.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}}, 2, 2};
+    low_curves.master.override_state = true;
+    VolumeProfile high;
+    auto& high_curves = high.Add<ColorCurves>();
+    high_curves.master.value =
+        Curve{{{0.0f, 0.2f, 0.0f, 0.0f}, {0.5f, 0.7f, 1.0f, 1.0f}, {1.0f, 0.9f, 0.0f, 0.0f}}, 2, 2};
+    high_curves.master.override_state = true;
+
+    bool warned = false;
+    VolumeStack stack_low;
+    BuildStack(stack_low, &low, 1.0f, nullptr, 0.0f);
+    VolumeStack stack_high;
+    BuildStack(stack_high, &high, 1.0f, nullptr, 0.0f);
+    VolumeStack stack_blend;
+    BuildStack(stack_blend, &low, 1.0f, &high, 0.5f);
+    const ColorGradingParameters p_low = MakeColorGradingParameters(stack_low, warned);
+    const ColorGradingParameters p_high = MakeColorGradingParameters(stack_high, warned);
+    const ColorGradingParameters replaced = MakeColorGradingParameters(stack_blend, warned);
+    ColorGradingParameters lerped = replaced;
+    for (uint32_t i = 0; i < COLOR_GRADING_CURVE_WIDTH; ++i)
+    {
+        lerped.curves[0][i] = p_low.curves[0][i] + (p_high.curves[0][i] - p_low.curves[0][i]) * 0.5f;
+    }
+    // 置き換え（t > 0 で high）になっている。
+    for (uint32_t i = 0; i < COLOR_GRADING_CURVE_WIDTH; ++i)
+    {
+        CHECK(replaced.curves[0][i] == doctest::Approx(p_high.curves[0][i]));
+    }
+
+    constexpr uint32_t SIZE = 17;
+    float worst = 0.0f;
+    for (uint32_t z = 0; z < SIZE; ++z)
+    {
+        for (uint32_t y = 0; y < SIZE; ++y)
+        {
+            for (uint32_t x = 0; x < SIZE; ++x)
+            {
+                const Float3 c{static_cast<float>(x) / (SIZE - 1), static_cast<float>(y) / (SIZE - 1),
+                               static_cast<float>(z) / (SIZE - 1)};
+                const Float3 a = SDEngine::Tests::ColorGradingReference(replaced, c);
+                const Float3 b = SDEngine::Tests::ColorGradingReference(lerped, c);
+                worst = std::max({worst, std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)});
+            }
+        }
+    }
+    SDEngine::LogInfo("Tests", "Curve ブレンド差（t=0.5、置き換えと焼いたカーブの lerp の LUT の最大差）: " +
+                                   std::to_string(worst) + "（" + std::to_string(worst * 255.0f) + "/255）");
+    CHECK(worst > 0.0f);
 }

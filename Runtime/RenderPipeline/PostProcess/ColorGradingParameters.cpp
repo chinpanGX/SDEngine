@@ -31,13 +31,49 @@ namespace SDEngine::RenderPipeline
             }
         }
 
-        // Vector4（rgb と w）から、各成分の「平均からのずれ」を求める。LGG の準備に使う。
-        void DeviationFromMean(const Vector4& v, float out[3])
+        // 出典（Lift、Gamma、Gain、Shadows、Midtones、Highlights の準備は URP と同じ式）:
+        // https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.core/Runtime/Utilities/ColorUtils.cs
+        // （ColorUtils.PrepareLiftGammaGain、ColorUtils.PrepareShadowsMidtonesHighlights）。
+        // 式を使う側は
+        // https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader
+        // （ColorGrade）と ColorGrading.hlsli。
+
+        // Mathf.GammaToLinearSpace（sRGB の逆 EOTF）。
+        float GammaToLinear(float v)
         {
-            const float mean = (v.x + v.y + v.z) / 3.0f;
-            out[0] = v.x - mean;
-            out[1] = v.y - mean;
-            out[2] = v.z - mean;
+            if (v <= 0.04045f)
+            {
+                return v / 12.92f;
+            }
+            return std::pow((v + 0.055f) / 1.055f, 2.4f);
+        }
+
+        float Luma(const float c[3])
+        {
+            return c[0] * 0.2126729f + c[1] * 0.7151522f + c[2] * 0.072175f;
+        }
+
+        // URP の PrepareLiftGammaGain の 1 つ分。scale は lift が 0.15、gamma と gain が 0.8。
+        // 戻りは rgb（lift と gain は足す値と掛ける値、gamma は逆数にする前の値）。
+        void PrepareTrackball(const Vector4& in, float scale, float out[3])
+        {
+            out[0] = GammaToLinear(in.x) * scale;
+            out[1] = GammaToLinear(in.y) * scale;
+            out[2] = GammaToLinear(in.z) * scale;
+            const float lum = Luma(out);
+            for (int i = 0; i < 3; ++i)
+            {
+                out[i] -= lum;
+            }
+        }
+
+        // URP の PrepareShadowsMidtonesHighlights の 1 つ分。w が負なら 1 倍、0 以上なら 4 倍で足す。
+        void PrepareSmh(const Vector4& in, float out[3])
+        {
+            const float weight = in.w * (in.w < 0.0f ? 1.0f : 4.0f);
+            out[0] = std::max(GammaToLinear(in.x) + weight, 0.0f);
+            out[1] = std::max(GammaToLinear(in.y) + weight, 0.0f);
+            out[2] = std::max(GammaToLinear(in.z) + weight, 0.0f);
         }
     }
 
@@ -138,22 +174,22 @@ namespace SDEngine::RenderPipeline
         const LiftGammaGain& lgg = stack.Get<LiftGammaGain>();
         if (lgg.IsActive())
         {
-            // 平均からのずれを係数にして、w で全体を動かす（Unity の Lift、Gamma、Gain の準備に近い形）。
-            float d[3];
-            DeviationFromMean(lgg.lift.value, d);
+            // URP の PrepareLiftGammaGain と同じ式（出典は上のコメント）。
+            float t[3];
+            PrepareTrackball(lgg.lift.value, 0.15f, t);
             for (int i = 0; i < 3; ++i)
             {
-                result.lift[i] = d[i] * 0.1f + lgg.lift.value.w * 0.5f;
+                result.lift[i] = t[i] + lgg.lift.value.w;
             }
-            DeviationFromMean(lgg.gamma.value, d);
+            PrepareTrackball(lgg.gamma.value, 0.8f, t);
             for (int i = 0; i < 3; ++i)
             {
-                result.inv_gamma[i] = 1.0f / std::max(1.0f + d[i] * 0.5f + lgg.gamma.value.w, 0.05f);
+                result.inv_gamma[i] = 1.0f / std::max(t[i] + lgg.gamma.value.w + 1.0f, 1e-3f);
             }
-            DeviationFromMean(lgg.gain.value, d);
+            PrepareTrackball(lgg.gain.value, 0.8f, t);
             for (int i = 0; i < 3; ++i)
             {
-                result.gain[i] = 1.0f + d[i] * 0.5f + lgg.gain.value.w;
+                result.gain[i] = t[i] + lgg.gain.value.w + 1.0f;
             }
             result.effect_flags |= ColorGradingEffect::LIFT_GAMMA_GAIN;
         }
@@ -161,14 +197,9 @@ namespace SDEngine::RenderPipeline
         const ShadowsMidtonesHighlights& smh = stack.Get<ShadowsMidtonesHighlights>();
         if (smh.IsActive())
         {
-            const Vector4 tints[3] = {smh.shadows.value, smh.midtones.value, smh.highlights.value};
-            float* const outs[3] = {result.smh_shadows, result.smh_midtones, result.smh_highlights};
-            for (int k = 0; k < 3; ++k)
-            {
-                outs[k][0] = tints[k].x + tints[k].w;
-                outs[k][1] = tints[k].y + tints[k].w;
-                outs[k][2] = tints[k].z + tints[k].w;
-            }
+            PrepareSmh(smh.shadows.value, result.smh_shadows);
+            PrepareSmh(smh.midtones.value, result.smh_midtones);
+            PrepareSmh(smh.highlights.value, result.smh_highlights);
             result.smh_limits[0] = smh.shadows_start.value;
             result.smh_limits[1] = smh.shadows_end.value;
             result.smh_limits[2] = smh.highlights_start.value;

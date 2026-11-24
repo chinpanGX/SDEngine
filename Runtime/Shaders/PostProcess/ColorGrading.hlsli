@@ -1,4 +1,8 @@
 // Color Grading の効果（FR-PP-04）。ColorGradingLut.hlsl の GradeColor が使う。
+// 式の出典（URP）: https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader
+// の ColorGrade（Split Toning、Channel Mixer、Shadows Midtones Highlights、Lift Gamma Gain、YRGB と HSV のカーブ）。
+// SoftLight は https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl 。
+// Lift、Gamma、Gain と SMH の準備は ColorGradingParameters.cpp（URP の ColorUtils.cs と同じ）。
 // 効果の値は ByteAddressBuffer の語で渡す（ColorGradingParameters.cpp の PackColorGradingEffects と同じ並び）:
 //   語 0 フラグ  1-3 Split の shadows  4-6 Split の highlights  7 balance  8-16 Channel Mixer（行が出力）
 //   17-19 lift  20-22 inv gamma  23-25 gain  26-28 / 29-31 / 32-34 SMH の shadows / midtones / highlights
