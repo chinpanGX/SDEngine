@@ -139,7 +139,7 @@ public class VolumeEditorViewModelTests
         Assert.IsType<EnumFieldViewModel>(all.Parameter("quality").ValueRow);
         Assert.IsType<VectorFieldViewModel>(all.Parameter("center").ValueRow);
         Assert.IsType<AssetReferenceFieldViewModel>(all.Parameter("mask").ValueRow);
-        Assert.IsType<VolumeReadOnlyFieldViewModel>(all.Parameter("response").ValueRow);
+        Assert.IsType<CurveEditorViewModel>(all.Parameter("response").ValueRow);
         Assert.Equal("Ultra", ((EnumFieldViewModel)all.Parameter("quality").ValueRow).Value);
         Assert.Equal(2.5f, ((FloatFieldViewModel)all.Parameter("floatValue").ValueRow).Value);
     }
@@ -287,7 +287,7 @@ public class VolumeEditorViewModelTests
         Assert.False(field.IsNone);
         Assert.Equal("Missing (Texture)", field.DisplayText);
         Assert.Equal("Assets/Textures/Mask.png", field.ToolTipText);
-        Assert.Equal("2 keys", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
+        Assert.Equal("2 keys", ((CurveEditorViewModel)response.ValueRow).Text);
 
         var guid = AssetGuid.NewId();
         var dropped = new SDEngine.Editor.Core.Project.AssetDragData(guid, SDEngine.Editor.Core.Project.AssetDragData.MainAssetFileId, "Texture2D");
@@ -299,7 +299,7 @@ public class VolumeEditorViewModelTests
         var stored = Assert.IsType<JsonObject>(rig.Profile.Find("TestVolumeAll")!.Parameters["mask"].Value);
         Assert.Equal(guid.ToString(), stored["guid"]!.GetValue<string>());
         Assert.Equal(0, stored["fileID"]!.GetValue<long>());
-        Assert.Equal("1 key", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
+        Assert.Equal("1 key", ((CurveEditorViewModel)response.ValueRow).Text);
         Assert.Equal(2, rig.Undo.UndoCount);   // ドロップは Undo 1 回
 
         mask.SetValue(null);
@@ -312,7 +312,7 @@ public class VolumeEditorViewModelTests
         rig.Undo.Undo();
 
         Assert.Equal("Missing (Texture)", field.DisplayText);
-        Assert.Equal("2 keys", ((VolumeReadOnlyFieldViewModel)response.ValueRow).Text);
+        Assert.Equal("2 keys", ((CurveEditorViewModel)response.ValueRow).Text);
     }
 
     [Fact]
@@ -379,7 +379,7 @@ public class VolumeEditorViewModelTests
         Assert.Throws<ArgumentException>(() => all.Parameter("response").SetValue(JsonValue.Create(3)));
 
         Assert.Equal(0, rig.Undo.UndoCount);
-        Assert.Equal("2 keys", ((VolumeReadOnlyFieldViewModel)all.Parameter("response").ValueRow).Text);
+        Assert.Equal("2 keys", ((CurveEditorViewModel)all.Parameter("response").ValueRow).Text);
     }
 
     [Fact]
@@ -667,7 +667,7 @@ public class VolumeEditorViewModelTests
         var again = reopened.Editor.Overrides.Component("TestVolumeAll");
         Assert.Equal(1.25f, ((FloatFieldViewModel)again.Parameter("floatValue").ValueRow).Value);
         Assert.Equal("Ultra", ((EnumFieldViewModel)again.Parameter("quality").ValueRow).Value);
-        Assert.Equal("3 keys", ((VolumeReadOnlyFieldViewModel)again.Parameter("response").ValueRow).Text);
+        Assert.Equal("3 keys", ((CurveEditorViewModel)again.Parameter("response").ValueRow).Text);
         Assert.False(reopened.Editor.Overrides.Component("TestVolumeSecond").IsActive);
     }
 

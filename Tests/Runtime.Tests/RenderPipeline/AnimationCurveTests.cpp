@@ -1,8 +1,12 @@
 #include <cmath>
+#include <fstream>
 #include <limits>
 
 #include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
 
+#include "Common/TestData.h"
+#include "Common/Tolerances.h"
 #include "RenderPipeline/Volume/AnimationCurve.h"
 
 using namespace SDEngine;
@@ -72,4 +76,32 @@ TEST_CASE("wrap mode and the file integer map both ways, and the Curve of Core i
     CHECK(WrapModeFromInfinity(2) == CurveWrapMode::Clamp);
     const AnimationCurve from_file(Curve{{{0.0f, 0.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}}, 2, 2});
     CHECK(from_file.Evaluate(0.5f) == doctest::Approx(0.5f));
+}
+
+// C# の AnimationCurveData と同じ見本を読む（D-TST-09）。
+TEST_CASE("AnimationCurve matches the shared curve_samples.json")
+{
+    std::ifstream stream(SDEngine::Tests::TestDataPath("Volume/curve_samples.json"), std::ios::binary);
+    REQUIRE(stream);
+    const auto root = nlohmann::json::parse(stream);
+    const double tolerance = SDEngine::Tests::GetTolerance(root.at("tolerance").get<std::string>());
+    for (const auto& entry : root.at("curves"))
+    {
+        Curve curve;
+        for (const auto& key : entry.at("keys"))
+        {
+            curve.keys.push_back({key.at("time").get<float>(), key.at("value").get<float>(),
+                                  key.at("inSlope").get<float>(), key.at("outSlope").get<float>()});
+        }
+        curve.pre_infinity = entry.at("preInfinity").get<int32_t>();
+        curve.post_infinity = entry.at("postInfinity").get<int32_t>();
+        const AnimationCurve animation(curve);
+        for (const auto& sample : entry.at("samples"))
+        {
+            CAPTURE(entry.at("name").get<std::string>());
+            CAPTURE(sample.at("time").get<double>());
+            CHECK(animation.Evaluate(sample.at("time").get<float>()) ==
+                  doctest::Approx(sample.at("value").get<double>()).epsilon(tolerance));
+        }
+    }
 }

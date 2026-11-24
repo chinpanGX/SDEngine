@@ -106,5 +106,11 @@
     "unit": "ratio",
     "description": "--compare-variants で 2 つの設定の GPU フレーム時間（--pass-timings の frame_ms）を比べたときの、2 つ目を 1 つ目で割った比の上限。暫定（根拠は無い。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 が読む",
     "source": "40_検証 §3.5、§3.9、FR-RG-07、実装で確定すること"
+  },
+  "curve.evaluate_error": {
+    "value": 1e-5,
+    "unit": "絶対誤差",
+    "description": "カーブの評価（AnimationCurve::Evaluate は float、C# の AnimationCurveData.Evaluate は double）の、見本の値との差",
+    "source": "D-TST-04、D-TST-09、FR-INS-10"
   }
 }
