@@ -10,6 +10,25 @@
 #include "Sh9.hlsli"
 
 
+// R16G16B16A16_FLOAT（half4 を uint2 に詰める）と R16G16_FLOAT（half2 を uint に詰める）の読み書き。
+// キューブ、プリフィルタ、DFG はこの形式で持つ（計画 決めたこと 6）。
+uint2 PackHalf4(float4 v)
+{
+    return uint2(f32tof16(v.x) | (f32tof16(v.y) << 16), f32tof16(v.z) | (f32tof16(v.w) << 16));
+}
+float4 UnpackHalf4(uint2 v)
+{
+    return float4(f16tof32(v.x), f16tof32(v.x >> 16), f16tof32(v.y), f16tof32(v.y >> 16));
+}
+uint PackHalf2(float2 v)
+{
+    return f32tof16(v.x) | (f32tof16(v.y) << 16);
+}
+float2 UnpackHalf2(uint v)
+{
+    return float2(f16tof32(v), f16tof32(v >> 16));
+}
+
 // 向きから、キューブの画素の番号を求める（CubeTexelDirection の逆）。
 uint CubeTexelIndex(float3 d, uint size)
 {
@@ -68,14 +87,14 @@ float3 SampleIblDiffuse(uint sh_index, float3 normal)
 
 float3 SampleIblSpecular(uint prefilter_index, float3 reflection, float perceptual_roughness, uint base = 0)
 {
-    RWStructuredBuffer<float4> prefilter = ResourceDescriptorHeap[prefilter_index];
+    RWStructuredBuffer<uint2> prefilter = ResourceDescriptorHeap[prefilter_index];
     const float mip_f = saturate(perceptual_roughness) * (ENV_PREFILTER_MIPS - 1);
     const uint mip0 = (uint)floor(mip_f);
     const uint mip1 = min(mip0 + 1, ENV_PREFILTER_MIPS - 1);
     const uint s0 = max(ENV_CUBE_SIZE >> mip0, 1u);
     const uint s1 = max(ENV_CUBE_SIZE >> mip1, 1u);
-    const float3 a = prefilter[base + PrefilterMipOffset(mip0) + CubeTexelIndex(reflection, s0)].rgb;
-    const float3 b = prefilter[base + PrefilterMipOffset(mip1) + CubeTexelIndex(reflection, s1)].rgb;
+    const float3 a = UnpackHalf4(prefilter[base + PrefilterMipOffset(mip0) + CubeTexelIndex(reflection, s0)]).rgb;
+    const float3 b = UnpackHalf4(prefilter[base + PrefilterMipOffset(mip1) + CubeTexelIndex(reflection, s1)]).rgb;
     return lerp(a, b, mip_f - mip0);
 }
 
@@ -123,13 +142,13 @@ float3 SampleIblSpecularProbes(uint probe_index, uint prefilter_index, float3 po
 // DFG の LUT（x = n_dot_v、y = perceptual roughness。(A, B) を双一次で引く）。
 float2 SampleDfg(uint dfg_index, float perceptual_roughness, float n_dot_v)
 {
-    RWStructuredBuffer<float4> dfg = ResourceDescriptorHeap[dfg_index];
+    RWStructuredBuffer<uint> dfg = ResourceDescriptorHeap[dfg_index];
     const float2 p = float2(saturate(n_dot_v), saturate(perceptual_roughness)) * DFG_SIZE - 0.5f;
     const float2 f = frac(p);
     const int2 i0 = clamp((int2)floor(p), 0, (int)DFG_SIZE - 1);
     const int2 i1 = clamp(i0 + 1, 0, (int)DFG_SIZE - 1);
-    const float2 a = lerp(dfg[i0.y * DFG_SIZE + i0.x].xy, dfg[i0.y * DFG_SIZE + i1.x].xy, f.x);
-    const float2 b = lerp(dfg[i1.y * DFG_SIZE + i0.x].xy, dfg[i1.y * DFG_SIZE + i1.x].xy, f.x);
+    const float2 a = lerp(UnpackHalf2(dfg[i0.y * DFG_SIZE + i0.x]), UnpackHalf2(dfg[i0.y * DFG_SIZE + i1.x]), f.x);
+    const float2 b = lerp(UnpackHalf2(dfg[i1.y * DFG_SIZE + i0.x]), UnpackHalf2(dfg[i1.y * DFG_SIZE + i1.x]), f.x);
     return lerp(a, b, f.y);
 }
 

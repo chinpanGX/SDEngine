@@ -36,9 +36,9 @@ namespace SDEngine::RenderPipeline
         Result<std::unique_ptr<Rhi::Buffer>> CreateUavBuffer(Rhi::Device& device, Rhi::DescriptorHeap& heap,
                                                              uint64_t texels)
         {
-            auto buffer = Rhi::Buffer::Create(device, {.size_bytes = texels * 16,
+            auto buffer = Rhi::Buffer::Create(device, {.size_bytes = texels * HALF4_STRIDE,
                                                        .heap = Rhi::BufferHeap::Default,
-                                                       .stride = 16,
+                                                       .stride = HALF4_STRIDE,
                                                        .allow_unordered_access = true});
             if (!buffer)
             {

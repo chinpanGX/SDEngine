@@ -27,11 +27,11 @@ namespace SDEngine::RenderPipeline
         }
 
         Result<std::unique_ptr<Rhi::Buffer>> CreateLut(Rhi::Device& device, Rhi::DescriptorHeap& heap, uint32_t width,
-                                                       uint32_t height)
+                                                       uint32_t height, uint32_t stride = 16)
         {
-            auto buffer = Rhi::Buffer::Create(device, {.size_bytes = uint64_t{width} * height * 16,
+            auto buffer = Rhi::Buffer::Create(device, {.size_bytes = uint64_t{width} * height * stride,
                                                        .heap = Rhi::BufferHeap::Default,
-                                                       .stride = 16,
+                                                       .stride = stride,
                                                        .allow_unordered_access = true});
             if (!buffer)
             {
@@ -66,10 +66,10 @@ namespace SDEngine::RenderPipeline
         luts->transmittance = std::move(*transmittance);
         luts->multi_scattering = std::move(*multi);
         luts->sky_view = std::move(*sky);
-        auto cube = CreateLut(device, heap, EnvironmentSizes::CUBE_TEXELS, 1);
+        auto cube = CreateLut(device, heap, EnvironmentSizes::CUBE_TEXELS, 1, HALF4_STRIDE);
         auto sh9 = CreateLut(device, heap, 9, 1);
-        auto prefilter = CreateLut(device, heap, EnvironmentSizes::PrefilterTexels(), 1);
-        auto dfg = CreateLut(device, heap, EnvironmentSizes::DFG, EnvironmentSizes::DFG);
+        auto prefilter = CreateLut(device, heap, EnvironmentSizes::PrefilterTexels(), 1, HALF4_STRIDE);
+        auto dfg = CreateLut(device, heap, EnvironmentSizes::DFG, EnvironmentSizes::DFG, HALF2_STRIDE);
         if (!cube || !sh9 || !prefilter || !dfg)
         {
             return std::unexpected(E_FAIL);

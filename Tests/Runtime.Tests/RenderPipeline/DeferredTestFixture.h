@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include <DirectXPackedVector.h>
 #include <doctest/doctest.h>
 
 #include "Asset/AssetRegistry.h"
@@ -169,11 +170,11 @@ namespace SDEngine::Tests
         static constexpr uint32_t CUBE_MESH = 0;
         static constexpr uint32_t SPHERE_MESH = 1;
 
-        // Reflection Probe のキューブの先頭から texels 画素（float4）を読み戻す。
+        // Reflection Probe のキューブの先頭から texels 画素（R16G16B16A16_FLOAT）を読み、float4 の並びに直して返す。
         std::vector<float> ReadProbeCube(uint32_t texels)
         {
             namespace Rhi = RenderHardwareInterface;
-            auto readback = Rhi::ReadbackBuffer::CreateForBuffer(*this->device, size_t{texels} * 16);
+            auto readback = Rhi::ReadbackBuffer::CreateForBuffer(*this->device, size_t{texels} * 8);
             REQUIRE(readback.has_value());
             auto list = Rhi::CommandList::Create(*this->device);
             REQUIRE(list.has_value());
@@ -183,8 +184,10 @@ namespace SDEngine::Tests
             REQUIRE(this->device->ExecuteAndWait(**list).has_value());
             const auto bytes = (*readback)->Read();
             REQUIRE(bytes.has_value());
-            std::vector<float> values(bytes->size() / sizeof(float));
-            std::memcpy(values.data(), bytes->data(), values.size() * sizeof(float));
+            std::vector<float> values(bytes->size() / sizeof(uint16_t));
+            const auto* halves = reinterpret_cast<const DirectX::PackedVector::HALF*>(bytes->data());
+            DirectX::PackedVector::XMConvertHalfToFloatStream(values.data(), sizeof(float), halves, sizeof(uint16_t),
+                                                              values.size());
             return values;
         }
 

@@ -26,6 +26,11 @@ namespace SDEngine::RenderPipeline
         static constexpr uint32_t SKY_VIEW_H = 216;
     };
 
+    // 環境光の LUT の 1 画素のバイト数。キューブとプリフィルタは R16G16B16A16_FLOAT、DFG は R16G16_FLOAT（計画
+    // 決めたこと 6）。 並びは Shaders/EnvironmentIbl.hlsli の PackHalf4 / PackHalf2（バッファに half を詰めて持つ）。
+    inline constexpr uint32_t HALF4_STRIDE = 8;
+    inline constexpr uint32_t HALF2_STRIDE = 4;
+
     // 環境光の LUT の大きさ。値は Shaders/EnvironmentSettings.hlsli の 1 か所（シェーダと共有。FR-RND-05）。
     struct EnvironmentSizes
     {
@@ -47,8 +52,9 @@ namespace SDEngine::RenderPipeline
     };
 
     // Transmittance、Multi-scattering、Sky-View の 3 つの LUT と、そこから作る環境光（キューブ、SH9、GGX
-    // プリフィルタ、DFG）（float4 のバッファ。UAV のまま読み書きする）。 パラメータ（StructuredBuffer<float4> 8
-    // 個。PackAtmosphereParameters）が変わったときだけ Record する。
+    // プリフィルタ、DFG）（キューブ、プリフィルタ、DFG は half 詰めのバッファ。ほかは float4。UAV
+    // のまま読み書きする）。 パラメータ（StructuredBuffer<float4> 8 個。PackAtmosphereParameters）が変わったときだけ
+    // Record する。
     class AtmosphereLuts
     {
       public:

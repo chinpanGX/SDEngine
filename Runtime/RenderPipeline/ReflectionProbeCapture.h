@@ -60,7 +60,8 @@ namespace SDEngine::RenderPipeline
         // プローブ probe の 6 面がそろったあとに、鏡面のプリフィルタを作る。
         void Prefilter(RenderHardwareInterface::CommandList& commands,
                        const RenderHardwareInterface::RootSignature& root, uint32_t probe);
-        // 6 面を写したキューブ（float4 の画素。プローブ i は i * CUBE_TEXELS 画素目から）。テストの読み戻し用。
+        // 6 面を写したキューブ（R16G16B16A16_FLOAT の画素（half4 を 8 バイトに詰める）。プローブ i は i * CUBE_TEXELS
+        // 画素目から）。テストの読み戻し用。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetCube() noexcept
         {
             return *this->cube;

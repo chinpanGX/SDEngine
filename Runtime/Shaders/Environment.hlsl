@@ -1,5 +1,5 @@
 // 環境光の LUT を作る compute（FR-RND-05）。大気の Sky-View から環境キューブを作り、SH9 とプリフィルタと DFG に落とす。
-// 起動時と大気のパラメータが変わったときだけ走る。キューブは 6 面 × size × size の float4 を並べたバッファ（太陽円盤は入れない。
+// 起動時と大気のパラメータが変わったときだけ走る。キューブは 6 面 × size × size の R16G16B16A16_FLOAT（half4 を uint2 に詰めた値）を並べたバッファ（太陽円盤は入れない。
 // 太陽の直接光は Directional ライトが受け持つ）。
 //
 // ルート定数: 0 大気パラメータの SRV  1 キューブの UAV  2 Sky-View の UAV  3 SH9 の UAV  4 プリフィルタの UAV  5 DFG の UAV  6 キューブの先頭の画素  7 プリフィルタの先頭の画素（6、7 は環境では 0）  8 面のコピー元の Scene Color の SRV  9 コピー先の面の番号（ProbeFaceCopyMain だけ）
@@ -31,12 +31,12 @@ void CubeMain(uint3 id : SV_DispatchThreadID)
     }
     StructuredBuffer<float4> p = ResourceDescriptorHeap[params_index];
     RWStructuredBuffer<float4> sky_view = ResourceDescriptorHeap[sky_view_index];
-    RWStructuredBuffer<float4> cube = ResourceDescriptorHeap[cube_index];
+    RWStructuredBuffer<uint2> cube = ResourceDescriptorHeap[cube_index];
     const uint face = id.x / (ENV_CUBE_SIZE * ENV_CUBE_SIZE);
     const uint x = (id.x % (ENV_CUBE_SIZE * ENV_CUBE_SIZE)) % ENV_CUBE_SIZE;
     const uint y = (id.x % (ENV_CUBE_SIZE * ENV_CUBE_SIZE)) / ENV_CUBE_SIZE;
     const Atmosphere a = LoadAtmosphere(p);
-    cube[cube_base + id.x] = float4(SkyViewLookup(sky_view, a, CubeTexelDirection(face, x, y, ENV_CUBE_SIZE)), 0);
+    cube[cube_base + id.x] = PackHalf4(float4(SkyViewLookup(sky_view, a, CubeTexelDirection(face, x, y, ENV_CUBE_SIZE)), 0));
 }
 
 // Reflection Probe のキャプチャ: 6 面のカメラで描いた Scene Color（ENV_CUBE_SIZE 四方。露出前の HDR）の 1 面を、キューブの
@@ -50,9 +50,9 @@ void ProbeFaceCopyMain(uint3 id : SV_DispatchThreadID)
         return;
     }
     Texture2D<float4> source = ResourceDescriptorHeap[face_source_index];
-    RWStructuredBuffer<float4> cube = ResourceDescriptorHeap[cube_index];
+    RWStructuredBuffer<uint2> cube = ResourceDescriptorHeap[cube_index];
     cube[cube_base + face_index * texels + id.x] =
-        float4(source.Load(int3(id.x % ENV_CUBE_SIZE, id.x / ENV_CUBE_SIZE, 0)).rgb, 0);
+        PackHalf4(float4(source.Load(int3(id.x % ENV_CUBE_SIZE, id.x / ENV_CUBE_SIZE, 0)).rgb, 0));
 }
 // スレッド i（i < 9）が係数 i を、全画素の立体角で重み付けした和で求める（ProjectSh9.hlsl と同じ式）。
 [numthreads(16, 1, 1)]
@@ -62,7 +62,7 @@ void Sh9Main(uint3 id : SV_DispatchThreadID)
     {
         return;
     }
-    RWStructuredBuffer<float4> cube = ResourceDescriptorHeap[cube_index];
+    RWStructuredBuffer<uint2> cube = ResourceDescriptorHeap[cube_index];
     RWStructuredBuffer<float4> sh = ResourceDescriptorHeap[sh_index];
     float3 sum = 0;
     for (uint t = 0; t < 6 * ENV_CUBE_SIZE * ENV_CUBE_SIZE; ++t)
@@ -72,7 +72,7 @@ void Sh9Main(uint3 id : SV_DispatchThreadID)
         const uint y = (t % (ENV_CUBE_SIZE * ENV_CUBE_SIZE)) / ENV_CUBE_SIZE;
         float basis[9];
         Sh9Basis(CubeTexelDirection(face, x, y, ENV_CUBE_SIZE), basis);
-        sum += cube[t].rgb * (basis[id.x] * CubeTexelSolidAngle(x, y, ENV_CUBE_SIZE));
+        sum += UnpackHalf4(cube[t]).rgb * (basis[id.x] * CubeTexelSolidAngle(x, y, ENV_CUBE_SIZE));
     }
     sh[id.x] = float4(sum, 0);
 }
@@ -115,8 +115,8 @@ void PrefilterMain(uint3 id : SV_DispatchThreadID)
     {
         return;
     }
-    RWStructuredBuffer<float4> cube = ResourceDescriptorHeap[cube_index];
-    RWStructuredBuffer<float4> prefilter = ResourceDescriptorHeap[prefilter_index];
+    RWStructuredBuffer<uint2> cube = ResourceDescriptorHeap[cube_index];
+    RWStructuredBuffer<uint2> prefilter = ResourceDescriptorHeap[prefilter_index];
     uint mip = 0;
     while (mip + 1 < ENV_PREFILTER_MIPS && id.x >= PrefilterMipOffset(mip + 1))
     {
@@ -145,11 +145,11 @@ void PrefilterMain(uint3 id : SV_DispatchThreadID)
         const float n_dot_l = dot(n, l);
         if (n_dot_l > 0.0f)
         {
-            sum += cube[cube_base + CubeTexelIndex(l, ENV_CUBE_SIZE)].rgb * n_dot_l;
+            sum += UnpackHalf4(cube[cube_base + CubeTexelIndex(l, ENV_CUBE_SIZE)]).rgb * n_dot_l;
             weight += n_dot_l;
         }
     }
-    prefilter[prefilter_base + id.x] = float4(sum / max(weight, 1e-4f), 0);
+    prefilter[prefilter_base + id.x] = PackHalf4(float4(sum / max(weight, 1e-4f), 0));
 }
 
 // DFG の LUT。x = n_dot_v、y = perceptual roughness。(A, B) は f0 * A + B の鏡面の反射率の積分（Smith 高さ相関）。
@@ -160,7 +160,7 @@ void DfgMain(uint3 id : SV_DispatchThreadID)
     {
         return;
     }
-    RWStructuredBuffer<float4> dfg = ResourceDescriptorHeap[dfg_index];
+    RWStructuredBuffer<uint> dfg = ResourceDescriptorHeap[dfg_index];
     const float n_dot_v = max((id.x + 0.5f) / DFG_SIZE, 1e-3f);
     const float perceptual = (id.y + 0.5f) / DFG_SIZE;
     const float roughness = max(perceptual * perceptual, MIN_ROUGHNESS);
@@ -185,5 +185,5 @@ void DfgMain(uint3 id : SV_DispatchThreadID)
             b += fc * g_vis;
         }
     }
-    dfg[id.y * DFG_SIZE + id.x] = float4(a / count, b / count, 0, 0);
+    dfg[id.y * DFG_SIZE + id.x] = PackHalf2(float2(a / count, b / count));
 }
