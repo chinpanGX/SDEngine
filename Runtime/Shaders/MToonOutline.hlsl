@@ -31,6 +31,7 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
     const float2 uv = asfloat(vertices.Load2(vertex_offset + 24));
     ByteAddressBuffer previous_vertices = ResourceDescriptorHeap[previous_vertex_buffer_index];
     const float3 previous_bind = asfloat(previous_vertices.Load3(vertex_offset));
+    const float3 previous_normal_bind = asfloat(previous_vertices.Load3(vertex_offset + 12));
 
     const float4 world0 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD));
     const float4 world1 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD + 16));
@@ -49,6 +50,9 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
     const float3 world_normal = normalize(TransformAffine(normal, 0.0, world0, world1, world2));
     float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
     float3 previous_position = TransformAffine(previous_bind, 1.0, previous0, previous1, previous2);
+    // 前の位置は、前フレームの法線で膨らます（FR-ANIM-03）。
+    const float3 previous_world_normal =
+        normalize(TransformAffine(previous_normal_bind, 0.0, previous0, previous1, previous2));
     float4 clip_position;
     float4 previous_clip_position;
     if (outline.x == MTOON_OUTLINE_SCREEN)
@@ -57,18 +61,21 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
         const float4 screen = asfloat(ring.Load4(frame_ring_offset + FRAME_SCREEN));
         const float aspect = screen.x / screen.y;
         const float2 projected = mul(float4(world_normal, 0.0), view_projection).xy;
+        const float2 previous_projected = mul(float4(previous_world_normal, 0.0), previous_view_projection).xy;
         const float3 offset =
             MToonOutlineOffsetScreen(float3(projected.x * aspect, projected.y, 0.0), outline.y, width_g, aspect);
+        const float3 previous_offset = MToonOutlineOffsetScreen(
+            float3(previous_projected.x * aspect, previous_projected.y, 0.0), outline.y, width_g, aspect);
         clip_position = mul(float4(world_position, 1.0), view_projection);
         previous_clip_position = mul(float4(previous_position, 1.0), previous_view_projection);
         clip_position.xy += offset.xy * clip_position.w;
-        previous_clip_position.xy += offset.xy * previous_clip_position.w;
+        previous_clip_position.xy += previous_offset.xy * previous_clip_position.w;
     }
     else
     {
         const float3 offset = MToonOutlineOffsetWorld(world_normal, outline.y, width_g);
         world_position += offset;
-        previous_position += offset;
+        previous_position += MToonOutlineOffsetWorld(previous_world_normal, outline.y, width_g);
         clip_position = mul(float4(world_position, 1.0), view_projection);
         previous_clip_position = mul(float4(previous_position, 1.0), previous_view_projection);
     }
