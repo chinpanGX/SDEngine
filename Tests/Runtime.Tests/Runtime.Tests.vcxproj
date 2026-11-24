@@ -80,6 +80,9 @@
     <ClCompile Include="Asset\VrmSkinImportTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
+    <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
+    <ClCompile Include="Scene\ClipSamplerTests.cpp" />
+    <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
     <ClCompile Include="Asset\VrmaImporterTests.cpp" />
     <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />

@@ -334,6 +334,7 @@ if /i "%~1"=="test_debug_view_lighting_only" set "SCENE=test_debug_view"
 if /i "%~1"=="test_debug_view_lighting_only" set "SCENE_ARGS=--debug-view lighting-only"
 if /i "%~1"=="test_shadows_cascades" set "SCENE=test_shadows"
 if /i "%~1"=="test_shadows_cascades" set "SCENE_ARGS=--debug-view shadow-cascades"
+if /i "%~1"=="test_animation_pose" set "SCENE_ARGS=--animation-time 0.5"
 exit /b 0
 
 :l2image

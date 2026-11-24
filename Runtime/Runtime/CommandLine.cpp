@@ -118,6 +118,10 @@ namespace SDEngine
                     }
                 }
             }
+            else if (argument == "--play")
+            {
+                options.play = true;
+            }
             else if (argument == "--no-exit-on-disconnect")
             {
                 options.no_exit_on_disconnect = true;
@@ -129,7 +133,8 @@ namespace SDEngine
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
-                     argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants")
+                     argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
+                     argument == "--animation-time")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -144,6 +149,16 @@ namespace SDEngine
                     {
                         return std::unexpected(std::format("--frames の値が数でない: {}", *value));
                     }
+                }
+                else if (argument == "--animation-time")
+                {
+                    double seconds = 0.0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
+                    if (error != std::errc() || end != value->data() + value->size())
+                    {
+                        return std::unexpected(std::format("--animation-time の値が数でない: {}", *value));
+                    }
+                    options.animation_time = seconds;
                 }
                 else if (argument == "--scene")
                 {

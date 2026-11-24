@@ -118,5 +118,17 @@
     "unit": "m",
     "description": "スキニングの GPU の変形後の頂点の位置と、CPU の基準実装（double）との差（各成分の最大）",
     "source": "FR-TOON-05、Q-TOON-07"
+  },
+  "animation_pose_rotation": {
+    "value": 1e-5,
+    "unit": "成分",
+    "description": "アニメーションの姿勢（クォータニオンの成分。q と -q は同一視）と、CPU の基準実装（double）との差の最大",
+    "source": "FR-ANIM-02"
+  },
+  "animation_pose_translation": {
+    "value": 1e-5,
+    "unit": "m",
+    "description": "アニメーションの移動と、CPU の基準実装（double）との差の最大",
+    "source": "FR-ANIM-02"
   }
 }

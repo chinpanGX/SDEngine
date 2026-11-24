@@ -84,6 +84,7 @@
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
+#include "Scene/Animation/AnimationProvider.h"
 #include "Scene/PlayController.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
@@ -99,6 +100,7 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "Runtime/AnimationLibrary.h"
 #include "Runtime/CommandLine.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
@@ -261,14 +263,15 @@ namespace
                   SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
                   SDEngine::RenderHardwareInterface::FrameResources& frames,
                   const SDEngine::Asset::AssetRegistry& registry, std::filesystem::path project_root)
-            : textures(device, heap, frames), uploader(device, heap, frames, textures),
-              library(registry, std::move(project_root))
+            : textures(device, heap, frames), uploader(device, heap, frames, textures), library(registry, project_root),
+              animation(registry, std::move(project_root))
         {
         }
 
         SDEngine::RenderPipeline::TextureUploader textures;
         SDEngine::RenderPipeline::ModelUploader uploader;
         SDEngine::ModelLibrary library;
+        SDEngine::AnimationLibrary animation;
         // Deferred 描画（FR-RND-01）。シーンの描画はこれ。材質の表は textures より先に壊す（宣言の逆順）。
         std::unique_ptr<SDEngine::RenderPipeline::MaterialCache> materials;
         std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
@@ -541,6 +544,8 @@ namespace
         request.debug_view_mode = options.debug_view_mode;
         request.selection = options.overlay_selection;
         request.asset_roots = options.asset_roots;
+        request.animation_time = options.animation_time;
+        request.play = options.play;
         if (options.resolution)
         {
             request.width = options.resolution->width;
@@ -1463,7 +1468,8 @@ namespace
             return true;
         };
         sync_receiver.SetDocumentEditHandlers(
-            [&queue_material_edit, &render_pipeline_asset, &asset_registry](const SDEngine::EditorLink::DocPatch& patch) {
+            [&queue_material_edit, &render_pipeline_asset,
+             &asset_registry](const SDEngine::EditorLink::DocPatch& patch) {
                 const auto guid = SDEngine::Asset::AssetGuid::Parse(patch.guid);
                 if (!guid)
                 {
@@ -1483,8 +1489,7 @@ namespace
                     auto desc = SDEngine::Asset::LoadRenderPipelineAsset(set.body);
                     if (!desc)
                     {
-                        SDEngine::LogWarning(
-                            std::format("Render Pipeline Asset を読めない: {}", desc.error().message));
+                        SDEngine::LogWarning(std::format("Render Pipeline Asset を読めない: {}", desc.error().message));
                         return false;
                     }
                     render_pipeline_asset.SetDesc(std::move(*desc));
@@ -1531,6 +1536,9 @@ namespace
             // 描画の道具（シェーダ、深度）は、描くものが取り出された最初のフレームで作る（何も描かない起動を重くしない）。
             scene_view.emplace(**device, **heap, **frames, asset_registry, *project_directory);
             SDEngine::GetRenderExtractContext().models = &scene_view->library;
+            // shortcut: 外すのは終了時の破棄まかせ（その後システムは回らない）。provider
+            // を差し替える仕組みが要るとき直す。
+            SDEngine::Scene::SetAnimationProvider(&scene_view->animation);
             gizmo_models = &scene_view->library;
             // 環境光の設定が ECS に入るまでの仮の値（簡易ライティング。FR-RND-01 まで）。
             SDEngine::GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};

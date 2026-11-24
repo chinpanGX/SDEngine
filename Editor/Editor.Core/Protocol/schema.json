@@ -1,5 +1,5 @@
 {
-  "schemaHash": "00987315c31ca936",
+  "schemaHash": "c968c98c13feb6e1",
   "builtinAssets": {
     "assets": [
       {
@@ -31,6 +31,59 @@
     "guid": "5d3e0000000000000000000000000001"
   },
   "components": [
+    {
+      "category": "Animation",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "assetType": "AnimationClip",
+              "kind": "asset"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "clips"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "currentClip"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "speed"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "loop"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Animator"
+    },
     {
       "category": "Rendering",
       "classId": 20,
