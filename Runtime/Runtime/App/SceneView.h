@@ -1,0 +1,82 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+#include "Asset/AssetRegistry.h"
+#include "EditorLink/Picking.h"
+#include "RenderGraph/RenderGraph.h"
+#include "RenderGraph/TransientResourcePool.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
+#include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/GpuMarkers.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/EditorMeshRenderer.h"
+#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
+#include "RenderPipeline/EditorPasses/IdBufferPass.h"
+#include "RenderPipeline/EditorPasses/PickReadback.h"
+#include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/TextureUploader.h"
+#include "Runtime/ModelLibrary.h"
+
+namespace SDEngine::App
+{
+    // ECS のシーンを窓に描くための一式（FR-ECS-04）。RenderExtractSystem が作る RenderScene を、DeferredRenderer
+    // （FR-RND-01）が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
+    struct SceneView
+    {
+        SceneView(SDEngine::RenderHardwareInterface::Device& device,
+                  SDEngine::RenderHardwareInterface::DescriptorHeap& heap,
+                  SDEngine::RenderHardwareInterface::FrameResources& frames,
+                  const SDEngine::Asset::AssetRegistry& registry, std::filesystem::path project_root)
+            : textures(device, heap, frames), uploader(device, heap, frames, textures),
+              library(registry, std::move(project_root))
+        {
+        }
+
+        SDEngine::RenderPipeline::TextureUploader textures;
+        SDEngine::RenderPipeline::ModelUploader uploader;
+        SDEngine::ModelLibrary library;
+        // Deferred 描画（FR-RND-01）。シーンの描画はこれ。材質の表は textures より先に壊す（宣言の逆順）。
+        std::unique_ptr<SDEngine::RenderPipeline::MaterialCache> materials;
+        std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
+        std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
+        SDEngine::RenderGraph::RenderGraph graph;
+        SDEngine::RenderHardwareInterface::GpuMarkers graph_markers;
+        // 選択マスク（アウトライン）と ID バッファ（クリック選択）は、まだ EditorMeshRenderer が描く。
+        std::unique_ptr<SDEngine::RenderPipeline::EditorMeshRenderer> renderer;
+        std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
+        // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
+        // を立てて 二度と作らない。textures、uploader より先に壊す。
+        std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> overlay;
+        bool overlay_failed = false;
+        // クリック選択（FR-SV-04）の ID バッファと読み戻し。最初の頼みで作る。作れなかったら、pick_failed を立てて
+        // 二度と作らない。textures、uploader より先に壊す（宣言の逆順）。
+        std::unique_ptr<SDEngine::RenderPipeline::IdBufferPass> id_pass;
+        std::unique_ptr<SDEngine::RenderPipeline::PickReadback> pick_readback;
+        bool pick_failed = false;
+        // 深度の読み戻し（PickAt の depth。FR-PLC-02）を頼んだときのカメラ。結果が戻るまで（1
+        // フレーム遅れてよい）持つ。
+        struct DepthPickEntry
+        {
+            uint64_t id = 0;
+            SDEngine::EditorLink::DepthPickContext context;
+        };
+        std::vector<DepthPickEntry> depth_picks;
+    };
+
+    // クリック選択（FR-SV-04）の GPU の仕事。PollPicking は、GPU が終えた読み戻しを Picking に返す（毎フレーム）。
+    // RenderPicking は、頼みがあれば ID バッファを描いて 1 画素ずつ読み戻す（シーンを描いたあと、Editor Overlay
+    // より前）。
+    void PollPicking(EditorLink::Picking& picking, SceneView& view);
+    void CancelPendingPicks(EditorLink::Picking& picking);
+    void RenderPicking(EditorLink::Picking& picking, SceneView& view, RenderHardwareInterface::Device& device,
+                       RenderHardwareInterface::DescriptorHeap& heap, RenderHardwareInterface::FrameResources& frames,
+                       const RenderPipeline::RenderScene& scene, uint64_t scene_id,
+                       const RenderHardwareInterface::Texture& back_buffer, float pivot_distance, bool draw_icons);
+} // namespace SDEngine::App

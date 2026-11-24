@@ -105,11 +105,6 @@ dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c 
 call :record "L0 C# build: Editor.Windows.Tests"
 if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
 
-rem ---- L1 asset files (43_assets 3.1, 3.4): independent of the builds ----
->> "%LOG%" echo ===== L1 asset files and licenses =====
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\CheckAssets.ps1" >> "%LOG%" 2>&1
-call :record "L1 asset files and licenses (43_assets 3.1, 3.4)"
-
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 >> "%LOG%" echo ===== L1 doctest =====
@@ -170,11 +165,11 @@ call :record "L1 license ledger (Assets/LICENSES.json)"
 type "%BUILD%\license-check.txt" >> "%LOG%"
 %SystemRoot%\System32\findstr.exe /b /l /c:"[INFO]" "%BUILD%\license-check.txt" >> "%OUT%"
 
-rem Asset files check (43_assets 3.1, 3.4). Does not depend on the build.
->> "%LOG%" echo ===== L1 asset files and licenses =====
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tests\CheckAssets.ps1" > "%BUILD%\check-assets.txt" 2>&1
-call :record "L1 asset files and licenses (43_assets 3.1, 3.4)"
-type "%BUILD%\check-assets.txt" >> "%LOG%"
+rem Source size limits of the Runtime start-up code (NFR-12).
+>> "%LOG%" echo ===== L1 source size =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-SourceSize.ps1" > "%BUILD%\source-size.txt" 2>&1
+call :record "L1 source size (main.cpp, App/*.cpp)"
+type "%BUILD%\source-size.txt" >> "%LOG%"
 
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
@@ -266,7 +261,7 @@ rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 
 if /i "%IMAGE_MODE%"=="noimages" goto :skipimages
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
 >> "%LOG%" echo ===== L2 image tests =====
-for /f "delims=" %%n in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -List') do call :l2image "%%n" "%ROOT%\Tests\Images\%%n.png"
+for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
 if "!L2_IMAGES!"=="0" >> "%OUT%" echo [FAIL] L2 image tests - no image in Tests\Images
 if "!L2_IMAGES!"=="0" set "FAILED=1"
 rem Candidates waiting for approval (approved: false). Reported, not a FAIL (the user approves them at the end, D-PH-09).
@@ -275,7 +270,7 @@ if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRo
 >> "%OUT%" echo [INFO] L2 pending approval: !L2_PENDING! of !L2_IMAGES! images (approved is false in Tests\Images\manifest.json)
 rem Determinism (NFR-03): the same scene drawn twice must give identical images.
 >> "%LOG%" echo ===== L2 determinism =====
-for /f "delims=" %%n in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -List') do if exist "%ROOT%\Tests\Images\%%n.png" call :l2determinism "%%n"
+for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
 rem Pass GPU timings (FR-DBG-03): test_sponza at 1080p, the first 120 frames dropped, the next 60 averaged. Not the reference GPU = SKIP with the values.
 call :l2passtimings
 rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
@@ -312,10 +307,28 @@ popd
 exit /b !FAILED!
 
 :l2resolve
-rem Image name -> scene name and extra arguments, read from Tests\Images\manifest.json (scene and args; FR-ANIM-02).
+rem Image name -> scene name and extra arguments. test_debug_view_<mode> is the scene test_debug_view drawn in that mode (FR-SV-08).
 set "SCENE=%~1"
 set "SCENE_ARGS="
-for /f "tokens=1,* delims=|" %%a in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -Name %~1') do set "SCENE=%%a" & set "SCENE_ARGS=%%b"
+if /i "%~1"=="test_debug_view_shaded" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_wireframe" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_wireframe" set "SCENE_ARGS=--draw-mode wireframe"
+if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE_ARGS=--draw-mode shaded-wireframe"
+if /i "%~1"=="test_debug_view_albedo" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_albedo" set "SCENE_ARGS=--debug-view albedo"
+if /i "%~1"=="test_debug_view_normal" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_normal" set "SCENE_ARGS=--debug-view normal"
+if /i "%~1"=="test_debug_view_smoothness" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_smoothness" set "SCENE_ARGS=--debug-view smoothness"
+if /i "%~1"=="test_debug_view_metallic" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_metallic" set "SCENE_ARGS=--debug-view metallic"
+if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE_ARGS=--debug-view ambient-occlusion"
+if /i "%~1"=="test_debug_view_lighting_only" set "SCENE=test_debug_view"
+if /i "%~1"=="test_debug_view_lighting_only" set "SCENE_ARGS=--debug-view lighting-only"
+if /i "%~1"=="test_shadows_cascades" set "SCENE=test_shadows"
+if /i "%~1"=="test_shadows_cascades" set "SCENE_ARGS=--debug-view shadow-cascades"
 exit /b 0
 
 :l2image

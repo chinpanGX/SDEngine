@@ -1,0 +1,241 @@
+#include "Runtime/App/SceneSource.h"
+
+#include <format>
+
+#include "Asset/GltfImporter.h"
+#include "Asset/MaterialLoader.h"
+#include "Asset/RenderPipelineAssetLoader.h"
+#include "Core/Log.h"
+#include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
+#include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/Volume/VolumeProfileDigest.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "Runtime/App/AppCommon.h"
+#include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/SceneViewTools.h"
+#include "Runtime/RenderExtractSystem.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/SystemSchedule.h"
+
+namespace SDEngine::App
+{
+    MaterialLightingPanelReset::~MaterialLightingPanelReset()
+    {
+        RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
+        RenderPipeline::SetLightingDebugPanelSource(nullptr, 0, {});
+    }
+
+    DocumentEditHandlerReset::~DocumentEditHandlerReset()
+    {
+        receiver.SetDocumentEditHandlers({}, {});
+    }
+
+    ExtractContextReset::~ExtractContextReset()
+    {
+        RenderExtractContext& context = GetRenderExtractContext();
+        context.models = nullptr;
+        context.volume_profiles = nullptr;
+        context.scene = {};
+    }
+
+    void ReloadDefaultVolumeProfile(SceneSource& scene)
+    {
+        scene.default_volume_profile.reset();
+        if (scene.project_directory)
+        {
+            scene.default_volume_profile = RenderPipeline::LoadDefaultVolumeProfile(
+                scene.render_pipeline_asset, scene.asset_registry, *scene.project_directory);
+        }
+    }
+
+    Result<std::unique_ptr<SceneSource>, int32_t> SceneSource::Create(const CommandLineOptions& options)
+    {
+        auto created = std::make_unique<SceneSource>();
+        SceneSource& scene = *created;
+        // システムの順番は起動時に決める。循環や指定先の誤りは、ここで止める（D-ENV-09、20_ECS §3.2）。
+        const auto schedule = Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems());
+        if (!schedule)
+        {
+            LogError(std::format("システムの順番を決められない: {}", schedule.error().message));
+            return std::unexpected(1);
+        }
+        scene.system_runner.emplace(*schedule);
+        LogExecutionOrder(*scene.system_runner);
+
+        // GUID からパスを引く表（FR-PRJ-05）。
+        scene.project_directory = FindProjectDirectory(options);
+        if (scene.project_directory)
+        {
+            std::vector<std::string> asset_folders = {"Assets"};
+            for (const std::filesystem::path& asset_root : options.asset_roots)
+            {
+                const std::filesystem::path relative =
+                    asset_root.is_absolute() ? asset_root.lexically_relative(*scene.project_directory) : asset_root;
+                if (relative.empty() || *relative.begin() == "..")
+                {
+                    LogWarning(
+                        std::format("--asset-root がプロジェクトの外（無視する）: {}", asset_root.generic_string()));
+                    continue;
+                }
+                asset_folders.push_back(relative.generic_string());
+            }
+            scene.asset_registry.Scan(*scene.project_directory, asset_folders);
+            LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
+                                scene.project_directory->generic_string()));
+
+            // Render Pipeline Asset（FR-INS-09）。
+            const auto asset_file =
+                Asset::SelectRenderPipelineAssetFile(*scene.project_directory / "Assets" / "Settings");
+            if (!asset_file)
+            {
+                LogInfo("Render Pipeline Asset が無い。既定値で動く");
+            }
+            else if (auto loaded = Asset::LoadRenderPipelineAssetFile(*asset_file); !loaded)
+            {
+                LogWarning(std::format("Render Pipeline Asset を読めない（既定値で動く）: {} {}",
+                                       asset_file->generic_string(), loaded.error().message));
+            }
+            else
+            {
+                scene.render_pipeline_asset.SetDesc(std::move(*loaded));
+                LogInfo(std::format("Render Pipeline Asset: {}", asset_file->generic_string()));
+            }
+        }
+        ReloadDefaultVolumeProfile(scene);
+        scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
+
+        if (options.fault_corrupt)
+        {
+            scene.fault_injector = EditorLink::FaultInjector::ParseCorrupt(*options.fault_corrupt);
+        }
+        scene.play_controller.SetState(Scene::PlayState::Playing);
+        return created;
+    }
+
+    bool SceneRender::ApplyMaterialEdit(const PendingMaterialEdit& edit)
+    {
+        if (edit.is_set)
+        {
+            return scene_view->materials->SetDocument(edit.guid, edit.yaml);
+        }
+        return scene_view->materials->PatchDocument(edit.guid, edit.path, edit.value);
+    }
+
+    bool SceneRender::QueueMaterialEdit(PendingMaterialEdit edit)
+    {
+        if (scene_view && scene_view->materials)
+        {
+            return ApplyMaterialEdit(edit);
+        }
+        // まだ MaterialCache が無いので、中身だけ確かめて、溜める。
+        if (edit.is_set)
+        {
+            if (!Asset::LoadMaterial(edit.yaml))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            Asset::LitMaterialDesc scratch;
+            if (!Asset::ApplyMaterialPatch(scratch, edit.path, edit.value))
+            {
+                return false;
+            }
+        }
+        pending_material_edits.push_back(std::move(edit));
+        return true;
+    }
+
+    namespace
+    {
+        void InstallDocumentEditHandlers(SceneSource& scene, SceneRender& render)
+        {
+            scene.sync_receiver.SetDocumentEditHandlers(
+                [&scene, &render](const EditorLink::DocPatch& patch) {
+                    const auto guid = Asset::AssetGuid::Parse(patch.guid);
+                    if (!guid)
+                    {
+                        return false;
+                    }
+                    const auto file = scene.asset_registry.FindPath(*guid);
+                    if (file && file->ends_with(".renderpipeline"))
+                    {
+                        return scene.render_pipeline_asset.ApplyPatch(patch.path, patch.value);
+                    }
+                    return render.QueueMaterialEdit(PendingMaterialEdit{*guid, patch.path, patch.value, {}, false});
+                },
+                [&scene, &render](const EditorLink::DocSet& set) {
+                    if (set.kind == "RenderPipelineAsset")
+                    {
+                        auto desc = Asset::LoadRenderPipelineAsset(set.body);
+                        if (!desc)
+                        {
+                            LogWarning(std::format("Render Pipeline Asset を読めない: {}", desc.error().message));
+                            return false;
+                        }
+                        scene.render_pipeline_asset.SetDesc(std::move(*desc));
+                        return true;
+                    }
+                    if (set.kind != "Material")
+                    {
+                        return false;
+                    }
+                    const auto guid = Asset::AssetGuid::Parse(set.guid);
+                    if (!guid)
+                    {
+                        return false;
+                    }
+                    return render.QueueMaterialEdit(PendingMaterialEdit{*guid, {}, {}, set.body, true});
+                });
+        }
+    } // namespace
+
+    Result<std::unique_ptr<SceneRender>, int32_t> SceneRender::Create(const CommandLineOptions& options,
+                                                                      SceneSource& scene, SceneViewTools& view_tools,
+                                                                      GraphicsContext& graphics)
+    {
+        auto created = std::make_unique<SceneRender>(scene.sync_receiver);
+        SceneRender& render = *created;
+        if (options.gltf_path)
+        {
+            const std::u8string utf8_path = options.gltf_path->generic_u8string();
+            const auto model = Asset::ImportGltf(std::string(utf8_path.begin(), utf8_path.end()));
+            if (!model)
+            {
+                LogError(std::format("glTF を読めない: {}", DescribeHresult(model.error())));
+                return std::unexpected(1);
+            }
+            render.gltf_mode = true;
+            LogInfo(std::format("glTF を読んだ: メッシュ {}、マテリアル {}、三角形 {}", model->CountMeshes(),
+                                model->CountMaterials(), model->CountTriangles()));
+        }
+
+        if (view_tools.camera_service)
+        {
+            auto* panel_settings = &view_tools.camera_service->GetDebugViewSettings();
+            RenderPipeline::SetMaterialDebugPanelSource(panel_settings, EditorLink::SCENE_VIEW_ID);
+            RenderPipeline::SetLightingDebugPanelSource(panel_settings, EditorLink::SCENE_VIEW_ID, [&render] {
+                return render.scene_view && render.scene_view->deferred
+                           ? render.scene_view->deferred->CollectLightingStats()
+                           : RenderPipeline::LightingStats{};
+            });
+        }
+        InstallDocumentEditHandlers(scene, render);
+        GetRenderExtractContext().volume_profiles =
+            [&scene](std::string_view reference) -> const RenderPipeline::VolumeProfile* {
+            return static_cast<const RenderPipeline::VolumeProfile*>(
+                scene.sync_receiver.FindDocument(RenderPipeline::VOLUME_PROFILE_KIND, reference).get());
+        };
+
+        if (!render.gltf_mode && scene.project_directory)
+        {
+            render.scene_view.emplace(*graphics.device, *graphics.heap, *graphics.frames, scene.asset_registry,
+                                      *scene.project_directory);
+            GetRenderExtractContext().models = &render.scene_view->library;
+            view_tools.gizmo_models = &render.scene_view->library;
+            GetRenderExtractContext().scene.ambient = {0.25f, 0.27f, 0.32f};
+        }
+        return created;
+    }
+} // namespace SDEngine::App
