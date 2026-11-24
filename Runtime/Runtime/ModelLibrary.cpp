@@ -1,5 +1,6 @@
 #include "Runtime/ModelLibrary.h"
 
+#include <charconv>
 #include <cstring>
 #include <format>
 #include <fstream>
@@ -177,6 +178,10 @@ namespace SDEngine
                 continue;
             }
             Asset::ApplyVrmMaterialOverrides(model.mtoon_materials[material], override_values);
+            for (const auto& [key, guid] : override_values.texture_guids)
+            {
+                (void)this->ApplyTextureOverride(model, material, key, guid);
+            }
         }
 
         const uint32_t index = static_cast<uint32_t>(this->models.size());
@@ -338,6 +343,42 @@ namespace SDEngine
         return ResolvedMaterial{.model = result.model, .material = result.index};
     }
 
+    bool ModelLibrary::ApplyTextureOverride(Model& model, size_t material, std::string_view key,
+                                            const std::string& guid)
+    {
+        Asset::MToonTextureRef* slot = Asset::FindMToonTextureSlot(model.mtoon_materials[material], key);
+        if (slot == nullptr)
+        {
+            return false;
+        }
+        int32_t index = -1;
+        if (const auto known = model.override_textures.find(guid); known != model.override_textures.end())
+        {
+            index = known->second;
+        }
+        else
+        {
+            const auto path = this->registry.FindPath(guid);
+            const auto bytes = path ? ReadText(this->project_root / FromUtf8(std::string(*path))) : std::nullopt;
+            if (!bytes)
+            {
+                LogWarning(LOG_CATEGORY, std::format("{} の {} のテクスチャ（GUID {}）を読めない（上書きしない）",
+                                                     model.path, key, guid));
+                return false;
+            }
+            Asset::TextureRef texture;
+            texture.name = std::string(*path);
+            texture.kind = Asset::TextureRef::Kind::Embedded;
+            texture.data.assign(reinterpret_cast<const std::byte*>(bytes->data()),
+                                reinterpret_cast<const std::byte*>(bytes->data()) + bytes->size());
+            index = static_cast<int32_t>(model.data.textures.size());
+            model.data.textures.push_back(std::move(texture));
+            model.override_textures.emplace(guid, index);
+        }
+        slot->texture = index;
+        return true;
+    }
+
     bool ModelLibrary::ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,
                                              const nlohmann::json& value)
     {
@@ -347,6 +388,23 @@ namespace SDEngine
             return false;
         }
         Model& model = this->models[*known->second];
+        if (const auto guid = Asset::ReadVrmTextureGuid(value))
+        {
+            // vrmMaterialOverrides/<index>/<key> のテクスチャの参照。
+            constexpr std::string_view PREFIX = "vrmMaterialOverrides/";
+            const size_t slash = doc_path.find('/', PREFIX.size());
+            size_t material = 0;
+            if (!doc_path.starts_with(PREFIX) || slash == std::string_view::npos ||
+                std::from_chars(doc_path.data() + PREFIX.size(), doc_path.data() + slash, material).ptr !=
+                    doc_path.data() + slash ||
+                material >= model.mtoon_materials.size() ||
+                !this->ApplyTextureOverride(model, material, doc_path.substr(slash + 1), *guid))
+            {
+                return false;
+            }
+            model.reupload = model.uploaded;
+            return true;
+        }
         if (!Asset::ApplyVrmMaterialPatch(model.mtoon_materials, doc_path, value))
         {
             return false;
@@ -369,6 +427,13 @@ namespace SDEngine
         for (size_t index = 0; index < this->models.size(); ++index)
         {
             Model& model = this->models[index];
+            if (model.reupload && model.uploaded)
+            {
+                uploader.Release(std::move(this->gpu_models[index]));
+                this->gpu_models[index] = {};
+                model.uploaded = false;
+            }
+            model.reupload = false;
             if (model.uploaded || model.upload_failed)
             {
                 continue;

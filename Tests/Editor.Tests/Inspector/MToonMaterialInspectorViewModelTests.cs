@@ -110,6 +110,36 @@ public sealed class MToonMaterialInspectorViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Texture_row_edit_sends_a_guid_reference_and_empty_text_clears_it()
+    {
+        const string guid = "fedcba9876543210fedcba9876543210";
+        var doc = new VrmMaterialOverrides(VrmMaterialOverridesTests.CreateVrm(_dir));
+        var undo = new UndoStack();
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var bridge = new VrmMaterialSyncBridge(doc, channel);
+        var view = new MToonMaterialInspectorViewModel(doc, 0, undo);
+        var row = view.Sections.SelectMany(s => s.Rows).OfType<MToonTextRowViewModel>().First(r => r.Spec.Key == "normalTexture");
+
+        row.Text = "not a guid";
+        Assert.Empty(channel.SentEnvelopes);
+
+        row.Text = guid;
+
+        var patch = Assert.Single(channel.SentEnvelopes).ReadBody<DocPatch>();
+        Assert.Equal("vrmMaterialOverrides/0/normalTexture", patch.Path);
+        Assert.Equal(guid, patch.Value!["guid"]!.GetValue<string>());
+        Assert.Equal(0, patch.Value["fileID"]!.GetValue<int>());
+        Assert.Equal(3, patch.Value["type"]!.GetValue<int>());
+        Assert.Equal(guid, row.Text);
+
+        row.Text = "";
+
+        Assert.Equal("None", row.Text);
+        undo.Undo();
+        Assert.Equal(guid, row.Text);
+    }
+
+    [Fact]
     public void Render_queue_offset_is_an_integer_row()
     {
         var doc = new VrmMaterialOverrides(VrmMaterialOverridesTests.CreateVrm(_dir));

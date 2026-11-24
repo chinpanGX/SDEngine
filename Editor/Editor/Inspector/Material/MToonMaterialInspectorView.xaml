@@ -75,8 +75,8 @@
 
     <DataTemplate DataType="{x:Type vm:MToonTextRowViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
-            <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                       AutomationProperties.Name="{Binding Text}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+            <TextBox Style="{DynamicResource ThemedTextBox}" Text="{Binding Text, UpdateSourceTrigger=LostFocus}" PreviewKeyDown="OnNumberKeyDown"
+                     AutomationProperties.AutomationId="{Binding AutomationId}" />
         </local:InspectorRow>
     </DataTemplate>
 

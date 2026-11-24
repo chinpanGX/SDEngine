@@ -382,6 +382,48 @@ namespace SDEngine::Asset
         number("outlineLightingMixFactor", desc.outline_lighting_mix_factor);
     }
 
+    MToonTextureRef* FindMToonTextureSlot(MToonMaterialDesc& desc, std::string_view key) noexcept
+    {
+        struct Slot
+        {
+            std::string_view key;
+            MToonTextureRef MToonMaterialDesc::* member;
+        };
+        static constexpr Slot SLOTS[] = {
+            {"baseColorTexture", &MToonMaterialDesc::base_color_texture},
+            {"shadeMultiplyTexture", &MToonMaterialDesc::shade_multiply_texture},
+            {"shadingShiftTexture", &MToonMaterialDesc::shading_shift_texture},
+            {"normalTexture", &MToonMaterialDesc::normal_texture},
+            {"emissiveTexture", &MToonMaterialDesc::emissive_texture},
+            {"matcapTexture", &MToonMaterialDesc::matcap_texture},
+            {"rimMultiplyTexture", &MToonMaterialDesc::rim_multiply_texture},
+            {"outlineWidthMultiplyTexture", &MToonMaterialDesc::outline_width_multiply_texture},
+            {"uvAnimationMaskTexture", &MToonMaterialDesc::uv_animation_mask_texture},
+        };
+        for (const Slot& slot : SLOTS)
+        {
+            if (slot.key == key)
+            {
+                return &(desc.*slot.member);
+            }
+        }
+        return nullptr;
+    }
+
+    std::optional<std::string> ReadVrmTextureGuid(const nlohmann::json& value)
+    {
+        if (!value.is_object())
+        {
+            return std::nullopt;
+        }
+        const auto found = value.find("guid");
+        if (found == value.end() || !found->is_string() || found->get_ref<const std::string&>().empty())
+        {
+            return std::nullopt;
+        }
+        return found->get<std::string>();
+    }
+
     bool ApplyVrmMaterialPatch(std::vector<MToonMaterialDesc>& materials, std::string_view path,
                                const nlohmann::json& value)
     {

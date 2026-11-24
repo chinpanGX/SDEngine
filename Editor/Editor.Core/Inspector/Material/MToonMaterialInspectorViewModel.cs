@@ -33,6 +33,34 @@ public sealed class SetVrmMaterialValueCommand(VrmMaterialOverrides document, in
     }
 }
 
+/// <summary>MToon のテクスチャを GUID の参照で上書きする（Undo 1 つ）。<c>null</c> は上書きを外す。</summary>
+public sealed class SetVrmMaterialTextureCommand(VrmMaterialOverrides document, int materialIndex, string key, string name, string? guid) : IUndoableCommand
+{
+    private string? _before;
+
+    public string Name { get; } = name;
+
+    public void Do()
+    {
+        _before = document.GetTextureGuid(materialIndex, key);
+        Apply(guid);
+    }
+
+    public void Undo() => Apply(_before);
+
+    private void Apply(string? target)
+    {
+        if (target is null)
+        {
+            document.UnsetTexture(materialIndex, key);
+        }
+        else
+        {
+            document.SetTexture(materialIndex, key, target);
+        }
+    }
+}
+
 /// <summary>MToon の行の共通部分。<c>Inspector.MToon.&lt;Id&gt;</c>。</summary>
 public abstract class MToonRowViewModel : MaterialRowViewModel
 {
@@ -200,18 +228,36 @@ public sealed class MToonColorRowViewModel : MToonRowViewModel
     private static int ToByte(float channel) => (int)Math.Round(Math.Clamp(channel, 0f, 1f) * 255f);
 }
 
-/// <summary>テクスチャの行（読み取り専用の文字。割り当ては後の要件）。</summary>
+/// <summary>テクスチャの行。GUID（32 桁の 16 進）を入れて上書きし、空にして外す（D-EDT-37）。</summary>
 public sealed class MToonTextRowViewModel : MToonRowViewModel
 {
     internal MToonTextRowViewModel(MToonMaterialInspectorViewModel owner, MToonRowSpec spec) : base(owner, spec)
     {
     }
 
-    public string Text => Owner.Document.TextureText(Owner.MaterialIndex, Spec.Key);
+    public string Text
+    {
+        get => Owner.Document.TextureText(Owner.MaterialIndex, Spec.Key);
+        set
+        {
+            var text = value?.Trim() ?? string.Empty;
+            if (text.Length == 0)
+            {
+                if (Owner.Document.GetTextureGuid(Owner.MaterialIndex, Spec.Key) is not null)
+                {
+                    Owner.ApplyTexture(Spec.Key, $"Clear {Label}", null);
+                }
+            }
+            else if (AssetGuid.TryParse(text, out var guid) && guid.ToString() != Text)
+            {
+                Owner.ApplyTexture(Spec.Key, $"Set {Label}", guid.ToString());
+            }
+        }
+    }
 }
 
 /// <summary>
-/// VRM の MToon マテリアルの Inspector（FR-TOON-07）。Shader の欄、Rendering、Lighting、Global Illumination、Emission、Rim、Outline の順。テクスチャは各行の（o）に読み取り専用で出す。UV Animation は見出しだけ。
+/// VRM の MToon マテリアルの Inspector（FR-TOON-07）。Shader の欄、Rendering、Lighting、Global Illumination、Emission、Rim、Outline の順。テクスチャは各行の（o）に出し、GUID の参照で上書きできる（D-EDT-37）。UV Animation は見出しだけ。
 /// 値の変更は <see cref="SetVrmMaterialValueCommand"/> で Undo に 1 つ積み、<see cref="VrmMaterialOverrides"/> に入れる（保存は <c>.meta</c> だけ）。
 /// </summary>
 public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposable
@@ -270,6 +316,9 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
             _undo.Execute(command);
         }
     }
+
+    internal void ApplyTexture(string key, string name, string? guid)
+        => _undo.Execute(new SetVrmMaterialTextureCommand(Document, MaterialIndex, key, name, guid));
 
     internal void BeginDrag(string name)
     {

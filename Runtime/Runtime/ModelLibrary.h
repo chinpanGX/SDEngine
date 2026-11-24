@@ -69,7 +69,9 @@ namespace SDEngine
 
         // DocPatch（path は vrmMaterialOverrides/<index>/<key>）を、.vrm の MToon マテリアルへ当てる。載せたモデルは
         // GPU 側の値も書き換える。モデルが無い、経路か値の形が違うときは false（FR-TOON-07）。
-        // 配線: main.cpp の DocPatch の受け口で、GUID から .vrm のパスを引き、この関数へ渡す（未配線）。
+        // 値が参照 {fileID: 0, guid, type: 3} のときは、テクスチャの上書き（D-EDT-37）。GUID からファイルを引いて
+        // モデルのテクスチャに足し、載せたモデルは次の UploadPending で載せ直す。
+        // 配線: App/SceneSource.cpp の DocPatch の受け口で、GUID から .vrm のパスを引き、この関数へ渡す。
         [[nodiscard]] bool ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,
                                                  const nlohmann::json& value);
 
@@ -96,8 +98,12 @@ namespace SDEngine
             std::vector<int64_t> material_file_ids;
             // .vrm の MToon マテリアル（materials と同じ並び）。.vrm 以外は空。
             std::vector<Asset::MToonMaterialDesc> mtoon_materials;
+            // テクスチャの上書きで足した画像の、GUID から ModelData::textures の番号。
+            std::unordered_map<std::string, int32_t> override_textures;
             bool uploaded = false;
             bool upload_failed = false;
+            // テクスチャの上書きで中身が変わった。載せていれば、次の UploadPending で載せ直す。
+            bool reupload = false;
         };
 
         enum class SubAssetType : uint8_t
@@ -135,6 +141,10 @@ namespace SDEngine
         [[nodiscard]] std::optional<uint32_t> LoadModel(const std::string& path);
         // 内蔵アセット（BuiltinAssets）を 1 つのモデルとして持つ。最初に引いたときに作る。
         [[nodiscard]] uint32_t LoadBuiltinModel();
+        // マテリアルのテクスチャの項目（key）を、guid のテクスチャのファイルに差し替える。引けないときは警告を書いて
+        // false。
+        [[nodiscard]] bool ApplyTextureOverride(Model& model, size_t material, std::string_view key,
+                                                const std::string& guid);
 
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;
