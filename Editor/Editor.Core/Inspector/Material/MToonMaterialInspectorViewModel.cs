@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector.Material;
@@ -228,32 +230,37 @@ public sealed class MToonColorRowViewModel : MToonRowViewModel
     private static int ToByte(float channel) => (int)Math.Round(Math.Clamp(channel, 0f, 1f) * 255f);
 }
 
-/// <summary>テクスチャの行。GUID（32 桁の 16 進）を入れて上書きし、空にして外す（D-EDT-37）。</summary>
+/// <summary>テクスチャの行。アセット参照の欄（FR-INS-07）。選んだテクスチャの GUID で上書きし、None で外す（D-EDT-37）。</summary>
 public sealed class MToonTextRowViewModel : MToonRowViewModel
 {
     internal MToonTextRowViewModel(MToonMaterialInspectorViewModel owner, MToonRowSpec spec) : base(owner, spec)
     {
     }
 
-    public string Text
+    public string AssetType => LitMaterialProperties.TextureAssetType;
+
+    /// <summary>上書き中のテクスチャの GUID。無ければ null。</summary>
+    public string? Guid => Owner.Document.GetTextureGuid(Owner.MaterialIndex, Spec.Key);
+
+    /// <summary>欄の文字。アセットの名前、無ければ「None (Texture2D)」、名前を引けなければ「Missing (Texture2D)」。</summary>
+    public string DisplayText => Guid is { } guid
+        ? Owner.Assets?.FindName(new JsonObject { ["guid"] = guid, ["fileID"] = 0 }) ?? $"Missing ({AssetType})"
+        : $"None ({AssetType})";
+
+    /// <summary>割り当てる（None は null）。Undo 1 回。</summary>
+    public void Assign(AssetDragData? data)
     {
-        get => Owner.Document.TextureText(Owner.MaterialIndex, Spec.Key);
-        set
+        var guid = data?.Guid.ToString();
+        if (guid != Guid)
         {
-            var text = value?.Trim() ?? string.Empty;
-            if (text.Length == 0)
-            {
-                if (Owner.Document.GetTextureGuid(Owner.MaterialIndex, Spec.Key) is not null)
-                {
-                    Owner.ApplyTexture(Spec.Key, $"Clear {Label}", null);
-                }
-            }
-            else if (AssetGuid.TryParse(text, out var guid) && guid.ToString() != Text)
-            {
-                Owner.ApplyTexture(Spec.Key, $"Set {Label}", guid.ToString());
-            }
+            Owner.ApplyTexture(Spec.Key, guid is null ? $"Clear {Label}" : $"Set {Label}", guid);
         }
     }
+
+    public bool CanAccept(AssetDragData? data) => data is not null && data.Accepts(AssetType);
+
+    /// <summary>選択リスト。割り当ては <see cref="Assign"/>。</summary>
+    public AssetPickerViewModel CreatePicker() => AssetPickerViewModel.ForAssets(AssetType, Owner.Assets, Assign);
 }
 
 /// <summary>
@@ -265,8 +272,9 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
     private readonly UndoStack _undo;
     private UndoTransaction? _drag;
 
-    public MToonMaterialInspectorViewModel(VrmMaterialOverrides document, int materialIndex, UndoStack undo)
+    public MToonMaterialInspectorViewModel(VrmMaterialOverrides document, int materialIndex, UndoStack undo, AssetReferenceCatalog? assets = null)
     {
+        Assets = assets;
         Document = document;
         MaterialIndex = materialIndex;
         _undo = undo;
@@ -278,6 +286,8 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
     public VrmMaterialOverrides Document { get; }
 
     public int MaterialIndex { get; }
+
+    internal AssetReferenceCatalog? Assets { get; }
 
     public string Header => $"{Document.MaterialName(MaterialIndex)} (Material, MToon)";
 

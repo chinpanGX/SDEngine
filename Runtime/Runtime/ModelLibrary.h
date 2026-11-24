@@ -98,6 +98,8 @@ namespace SDEngine
             std::vector<int64_t> material_file_ids;
             // .vrm の MToon マテリアル（materials と同じ並び）。.vrm 以外は空。
             std::vector<Asset::MToonMaterialDesc> mtoon_materials;
+            // 読み込み直後の mtoon_materials の写し（上書きを外すときの、元のテクスチャの番号）。
+            std::vector<Asset::MToonMaterialDesc> original_mtoon_materials;
             // テクスチャの上書きで足した画像の、GUID から ModelData::textures の番号。
             std::unordered_map<std::string, int32_t> override_textures;
             bool uploaded = false;
@@ -141,8 +143,8 @@ namespace SDEngine
         [[nodiscard]] std::optional<uint32_t> LoadModel(const std::string& path);
         // 内蔵アセット（BuiltinAssets）を 1 つのモデルとして持つ。最初に引いたときに作る。
         [[nodiscard]] uint32_t LoadBuiltinModel();
-        // マテリアルのテクスチャの項目（key）を、guid のテクスチャのファイルに差し替える。引けないときは警告を書いて
-        // false。
+        // マテリアルのテクスチャの項目（key）を、guid のテクスチャのファイルに差し替える。guid
+        // が空なら、上書きを外して元の テクスチャへ戻す。引けない、画像（.png、.dds）でないときは警告を書いて false。
         [[nodiscard]] bool ApplyTextureOverride(Model& model, size_t material, std::string_view key,
                                                 const std::string& guid);
 

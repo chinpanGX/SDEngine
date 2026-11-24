@@ -5,6 +5,7 @@
 #include <format>
 #include <fstream>
 #include <sstream>
+#include <nlohmann/json.hpp>
 
 #include "Asset/BuiltinAssets.h"
 #include "Asset/FbxImporter.h"
@@ -139,6 +140,7 @@ namespace SDEngine
         Model model;
         model.path = path;
         model.data = std::move(*imported);
+        model.original_mtoon_materials = mtoon_materials;
         model.mtoon_materials = std::move(mtoon_materials);
 
         const std::string meta_path = path + ".meta";
@@ -352,13 +354,25 @@ namespace SDEngine
             return false;
         }
         int32_t index = -1;
-        if (const auto known = model.override_textures.find(guid); known != model.override_textures.end())
+        if (guid.empty())
+        {
+            // 上書きを外す: .vrm を読んだときの番号へ戻す。
+            index = Asset::FindMToonTextureSlot(model.original_mtoon_materials[material], key)->texture;
+        }
+        else if (const auto known = model.override_textures.find(guid); known != model.override_textures.end())
         {
             index = known->second;
         }
         else
         {
             const auto path = this->registry.FindPath(guid);
+            const std::string extension = path ? ToLowerExtension(std::string(*path)) : std::string();
+            if (path && extension != ".png" && extension != ".dds")
+            {
+                LogWarning(LOG_CATEGORY, std::format("{} の {} のアセット（GUID {}）はテクスチャでない（上書きしない）",
+                                                     model.path, key, guid));
+                return false;
+            }
             const auto bytes = path ? ReadText(this->project_root / FromUtf8(std::string(*path))) : std::nullopt;
             if (!bytes)
             {
@@ -388,7 +402,10 @@ namespace SDEngine
             return false;
         }
         Model& model = this->models[*known->second];
-        if (const auto guid = Asset::ReadVrmTextureGuid(value))
+        // テクスチャの参照は guid を持つ object。null は上書きを外す印（元のテクスチャへ戻す）。
+        const auto texture_guid =
+            value.is_null() ? std::optional<std::string>(std::string()) : Asset::ReadVrmTextureGuid(value);
+        if (texture_guid)
         {
             // vrmMaterialOverrides/<index>/<key> のテクスチャの参照。
             constexpr std::string_view PREFIX = "vrmMaterialOverrides/";
@@ -398,7 +415,7 @@ namespace SDEngine
                 std::from_chars(doc_path.data() + PREFIX.size(), doc_path.data() + slash, material).ptr !=
                     doc_path.data() + slash ||
                 material >= model.mtoon_materials.size() ||
-                !this->ApplyTextureOverride(model, material, doc_path.substr(slash + 1), *guid))
+                !this->ApplyTextureOverride(model, material, doc_path.substr(slash + 1), *texture_guid))
             {
                 return false;
             }

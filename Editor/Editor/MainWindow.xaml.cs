@@ -157,7 +157,7 @@ public partial class MainWindow : Window
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
             path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
-            (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel));
+            (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog));
         // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
         RuntimeRequiredGuard? runtimeGuard = null;
@@ -381,7 +381,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, VrmMaterialOverrides> _vrmDocuments = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>VRM のマテリアルの Inspector を作る（FR-TOON-07）。VRM ごとに上書きの文書と送り手を 1 つだけ持つ。</summary>
-    private MToonMaterialInspectorViewModel? OpenVrmMaterial(string? repositoryRoot, string path, int index, IRuntimeChannel channel)
+    private MToonMaterialInspectorViewModel? OpenVrmMaterial(string? repositoryRoot, string path, int index, IRuntimeChannel channel, AssetReferenceCatalog? assets)
     {
         var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
         if (!_vrmDocuments.TryGetValue(full, out var document))
@@ -390,7 +390,7 @@ public partial class MainWindow : Window
             _vrmDocuments[full] = document;
             _ = new VrmMaterialSyncBridge(document, channel);
         }
-        return new MToonMaterialInspectorViewModel(document, index, UndoStack);
+        return new MToonMaterialInspectorViewModel(document, index, UndoStack, assets);
     }
 
     /// <summary>2 つのパスが同じファイルか。相対パスは、リポジトリの直下から。</summary>

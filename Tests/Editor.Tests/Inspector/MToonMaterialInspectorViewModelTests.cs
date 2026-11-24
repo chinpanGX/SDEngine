@@ -1,5 +1,6 @@
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Inspector.Material;
+using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Sync;
 using SDEngine.Editor.Core.Undo;
@@ -57,7 +58,7 @@ public sealed class MToonMaterialInspectorViewModelTests : IDisposable
         MToonToggleRowViewModel r => r.IsChecked.ToString(),
         MToonChoiceRowViewModel r => r.Choices[r.SelectedIndex],
         MToonColorRowViewModel r => r.ColorText,
-        MToonTextRowViewModel r => r.Text,
+        MToonTextRowViewModel r => r.Guid ?? "None",
         _ => throw new InvalidOperationException(row.GetType().Name),
     };
 
@@ -110,7 +111,7 @@ public sealed class MToonMaterialInspectorViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Texture_row_edit_sends_a_guid_reference_and_empty_text_clears_it()
+    public void Texture_row_assign_sends_a_guid_reference_and_none_clears_it_with_a_null_patch()
     {
         const string guid = "fedcba9876543210fedcba9876543210";
         var doc = new VrmMaterialOverrides(VrmMaterialOverridesTests.CreateVrm(_dir));
@@ -119,24 +120,44 @@ public sealed class MToonMaterialInspectorViewModelTests : IDisposable
         using var bridge = new VrmMaterialSyncBridge(doc, channel);
         var view = new MToonMaterialInspectorViewModel(doc, 0, undo);
         var row = view.Sections.SelectMany(s => s.Rows).OfType<MToonTextRowViewModel>().First(r => r.Spec.Key == "normalTexture");
+        var data = new AssetDragData(AssetGuid.Parse(guid), AssetDragData.MainAssetFileId, row.AssetType);
 
-        row.Text = "not a guid";
-        Assert.Empty(channel.SentEnvelopes);
-
-        row.Text = guid;
+        Assert.True(row.CanAccept(data));
+        Assert.False(row.CanAccept(data with { AssetType = "Mesh" }));
+        row.Assign(data);
 
         var patch = Assert.Single(channel.SentEnvelopes).ReadBody<DocPatch>();
         Assert.Equal("vrmMaterialOverrides/0/normalTexture", patch.Path);
         Assert.Equal(guid, patch.Value!["guid"]!.GetValue<string>());
         Assert.Equal(0, patch.Value["fileID"]!.GetValue<int>());
         Assert.Equal(3, patch.Value["type"]!.GetValue<int>());
-        Assert.Equal(guid, row.Text);
+        Assert.Equal(guid, row.Guid);
 
-        row.Text = "";
+        row.Assign(null);
 
-        Assert.Equal("None", row.Text);
+        Assert.Equal(2, channel.SentEnvelopes.Count);
+        Assert.Null(channel.SentEnvelopes[1].ReadBody<DocPatch>().Value);
+        Assert.Null(row.Guid);
         undo.Undo();
-        Assert.Equal(guid, row.Text);
+        Assert.Equal(guid, row.Guid);
+    }
+
+    [Fact]
+    public void Undo_of_the_first_texture_set_sends_a_null_patch_to_restore_the_original()
+    {
+        const string guid = "fedcba9876543210fedcba9876543210";
+        var doc = new VrmMaterialOverrides(VrmMaterialOverridesTests.CreateVrm(_dir));
+        var undo = new UndoStack();
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var bridge = new VrmMaterialSyncBridge(doc, channel);
+        undo.Execute(new SetVrmMaterialTextureCommand(doc, 0, "normalTexture", "Set Normal Map", guid));
+
+        undo.Undo();
+
+        Assert.Equal(2, channel.SentEnvelopes.Count);
+        var patch = channel.SentEnvelopes[1].ReadBody<DocPatch>();
+        Assert.Equal("vrmMaterialOverrides/0/normalTexture", patch.Path);
+        Assert.Null(patch.Value);
     }
 
     [Fact]

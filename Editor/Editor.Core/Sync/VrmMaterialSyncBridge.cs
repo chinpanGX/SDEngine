@@ -31,12 +31,9 @@ public sealed class VrmMaterialSyncBridge : IDisposable
         {
             return;
         }
-        if (e.IsTexture && e.TextureGuid is null)
-        {
-            return; // shortcut: Runtime は元のテクスチャへ戻せない。外した結果は、保存して再読み込みで反映する。
-        }
-        JsonNode value = e.IsTexture
-            ? new JsonObject { ["fileID"] = 0, ["guid"] = e.TextureGuid, ["type"] = 3 }
+        // テクスチャの上書きを外すときは値 null を送る（Runtime が .vrm の元のテクスチャへ戻す）。
+        JsonNode? value = e.IsTexture
+            ? e.TextureGuid is null ? null : new JsonObject { ["fileID"] = 0, ["guid"] = e.TextureGuid, ["type"] = 3 }
             : e.Value.Length == 4
             ? new JsonObject { ["r"] = e.Value[0], ["g"] = e.Value[1], ["b"] = e.Value[2], ["a"] = e.Value[3] }
             : JsonValue.Create(e.Value[0]);

@@ -340,12 +340,12 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>アセット参照の欄から開く。アセットの選択を替える（エンティティの選択は外れ、Project で選んだときと同じ Inspector が出る）。</summary>
     private void OpenVrmMaterial(string path, int index)
     {
         _assetSelection?.SelectMaterial(path, index);
     }
 
+    /// <summary>アセット参照の欄から開く。アセットの選択を替える（エンティティの選択は外れ、Project で選んだときと同じ Inspector が出る）。</summary>
     private void OpenAsset(string path)
     {
         _assetSelection?.Select(path);
