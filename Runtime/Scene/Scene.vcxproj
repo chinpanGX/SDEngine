@@ -50,6 +50,8 @@
     <ClCompile Include="WorldSwap.cpp" />
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="Light.cpp" />
+    <ClCompile Include="ReflectionProbe.cpp" />
+    <ClCompile Include="SunLight.cpp" />
     <ClCompile Include="MeshFilter.cpp" />
     <ClCompile Include="MeshRenderer.cpp" />
     <ClCompile Include="SkinnedMeshRenderer.cpp" />
@@ -68,6 +70,9 @@
     <ClCompile Include="SystemRunner.cpp" />
     <ClCompile Include="SystemSchedule.cpp" />
     <ClCompile Include="TransformSystem.cpp" />
+    <ClCompile Include="TimeOfDay.cpp" />
+    <ClCompile Include="TimeOfDayMath.cpp" />
+    <ClCompile Include="TimeOfDaySystem.cpp" />
     <ClCompile Include="Volume.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Component.h" />
@@ -87,6 +92,8 @@
     <ClInclude Include="WorldSwap.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="Light.h" />
+    <ClInclude Include="ReflectionProbe.h" />
+    <ClInclude Include="SunLight.h" />
     <ClInclude Include="MeshFilter.h" />
     <ClInclude Include="MeshRenderer.h" />
     <ClInclude Include="SkinnedMeshRenderer.h" />
@@ -111,6 +118,9 @@
     <ClInclude Include="SystemRunner.h" />
     <ClInclude Include="SystemSchedule.h" />
     <ClInclude Include="TransformSystem.h" />
+    <ClInclude Include="TimeOfDay.h" />
+    <ClInclude Include="TimeOfDayMath.h" />
+    <ClInclude Include="TimeOfDaySystem.h" />
     <ClInclude Include="Volume.h" />
   </ItemGroup>
   <ItemGroup>

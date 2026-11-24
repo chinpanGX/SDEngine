@@ -13,6 +13,8 @@ namespace SDEngine::Scene
     {
         Scene& scene;
         FrameTime time;
+        // 再生中か（Always のシステムが、停止中は状態を進めないために見る。D-ECS-09）。
+        bool is_playing = false;
     };
 
     class ISystem

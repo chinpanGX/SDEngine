@@ -84,9 +84,9 @@ namespace SDEngine::RenderPipeline
                                desc.camera_position.z + forward.z * center_distance};
 
         // ライトの向き（光が進む向き）のビュー。原点はワールドの原点に置く。
-        const Float3 light_forward = Normalize({-desc.to_light.x, -desc.to_light.y, -desc.to_light.z});
-        const Float3 up = std::abs(light_forward.y) > 0.99f ? Float3{0.0f, 0.0f, 1.0f} : Float3{0.0f, 1.0f, 0.0f};
-        const Matrix4x4 light_rotation = MakeLookAtLH({0.0f, 0.0f, 0.0f}, light_forward, up);
+        // Time Of Day
+        // がライトに書く回転（MakeSunLightRotation）と同じ向きで、ビューはその逆回転（回転だけの行列の逆は転置）。
+        const Matrix4x4 light_rotation = Transpose(MakeRotation(MakeSunLightRotation(desc.to_light)));
         const Float3 center_in_light = TransformPoint(center, light_rotation);
 
         CascadeProjection result;

@@ -113,6 +113,24 @@
     "description": "Smoothness、Metallic、Ambient Occlusion のデバッグ表示と、マテリアルの値（GBuffer の 8bit に丸めた値）との差",
     "source": "FR-DBG-07、40_検証 §3.7"
   },
+  "sh9_coefficient": {
+    "value": 1e-4,
+    "unit": "absolute",
+    "description": "キューブから GPU で射影した SH9 の各係数と、CPU 参照実装（立体角で重み付けした和）の絶対誤差",
+    "source": "FR-RND-05"
+  },
+  "box_projection": {
+    "value": 1e-5,
+    "unit": "absolute",
+    "description": "Box Projection の GPU の交点（プローブからの向き）と、レイと箱の交点を CPU で解いた値の各成分の絶対誤差（解析解なので絞れる）",
+    "source": "FR-RND-05"
+  },
+  "sky_radiance_relative": {
+    "value": 0.02,
+    "unit": "ratio",
+    "description": "Sky-View LUT から引いた空の輝度と、LUT を使わず同じ式を double で積分した CPU 参照の相対誤差（暫定。測った値と LUT の解像度を記録し、最後の人の確認で決める）",
+    "source": "FR-RND-05、実装で確定すること"
+  },
   "variant_frame_time_ratio": {
     "value": 1.05,
     "unit": "ratio",

@@ -155,6 +155,12 @@ namespace SDEngine::App
                 {{"name", pass.name}, {"average_ms", pass.average_milliseconds}, {"culled", pass.is_culled}});
             total += pass.is_culled ? 0.0 : pass.average_milliseconds;
         }
+        // Reflection Probe の撮影（面のパスと Prefilter）。判定の合計には入れない。
+        nlohmann::json capture_passes = nlohmann::json::array();
+        for (const Rg::PassTiming& pass : capture.capture_passes)
+        {
+            capture_passes.push_back({{"name", pass.name}, {"total_ms", pass.milliseconds}});
+        }
         const double frame = capture.result.frame_milliseconds;
         const char* const result_name = judged.kind == Rg::JudgeKind::Pass   ? "pass"
                                         : judged.kind == Rg::JudgeKind::Skip ? "skip"
@@ -168,6 +174,7 @@ namespace SDEngine::App
                                      {"discarded_frames", capture.discard_frames},
                                      {"sample_count", capture.sample_count},
                                      {"passes", passes},
+                                     {"capture_passes", capture_passes},
                                      {"total_ms", total},
                                      {"frame_ms", frame},
                                      {"ratio", frame > 0.0 ? total / frame : 0.0},

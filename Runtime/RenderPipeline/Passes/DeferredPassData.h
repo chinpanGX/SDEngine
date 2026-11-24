@@ -8,12 +8,14 @@
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderPipeline/GBuffer.h"
+#include "RenderPipeline/ReflectionProbeCapture.h"
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class Buffer;
     class DescriptorHeap;
     class GraphicsPipelineState;
     class RootSignature;
@@ -22,6 +24,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class AtmosphereLuts;
     class ClusteredLightCuller;
 
     // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
@@ -106,6 +109,18 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_fill;
         // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> wireframe;
+
+        // 空（FR-RND-05）。大気の 3 つの LUT と、パラメータ（PackAtmosphereParameters の 32 float）の Upload バッファ。
+        // atmosphere_params は Render ごとに書き、前に Record したものと違うときだけ LUT を作り直す。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> sky;
+        std::unique_ptr<AtmosphereLuts> atmosphere_luts;
+        // Reflection Probe（FR-RND-05）。reflection_probe_data は Render ごとに scene から写す（先頭 4 つまで）。
+        std::unique_ptr<ReflectionProbeCapture> reflection_probes;
+        std::vector<ReflectionProbeData> reflection_probe_data;
+        std::unique_ptr<RenderHardwareInterface::Buffer> atmosphere_buffer;
+        std::array<float, 32> atmosphere_params = {};
+        std::array<float, 32> atmosphere_uploaded = {};
+        bool atmosphere_valid = false;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。

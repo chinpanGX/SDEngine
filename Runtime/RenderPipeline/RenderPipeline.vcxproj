@@ -41,6 +41,10 @@
     <ClCompile Include="ShaderHotReload.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideA.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
+    <ClCompile Include="Volume\Overrides\PhysicallyBasedSky.cpp" />
+    <ClCompile Include="AtmosphereParameters.cpp" />
+    <ClCompile Include="AtmosphereLuts.cpp" />
+    <ClCompile Include="ReflectionProbeCapture.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="PostProcess\ColorGradingLut.cpp" />
     <ClCompile Include="Volume\AnimationCurve.cpp" />
@@ -78,6 +82,10 @@
     <ClInclude Include="ShaderHotReload.h" />
     <ClInclude Include="Volume\Overrides\DummyOverrideA.h" />
     <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
+    <ClInclude Include="Volume\Overrides\PhysicallyBasedSky.h" />
+    <ClInclude Include="AtmosphereParameters.h" />
+    <ClInclude Include="AtmosphereLuts.h" />
+    <ClInclude Include="ReflectionProbeCapture.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
     <ClInclude Include="PostProcess\ColorGradingLut.h" />
     <ClInclude Include="PostProcess\ColorGradingParameters.h" />
@@ -124,6 +132,7 @@
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
     <ClCompile Include="PostProcess/PostProcessPass.cpp" />
+    <ClCompile Include="Passes\SkyPass.cpp" />
     <ClCompile Include="Passes\DebugViewPass.cpp" />
     <ClCompile Include="Passes\WireframePass.cpp" />
     <ClCompile Include="Exposure.cpp" />
@@ -156,6 +165,7 @@
     <ClInclude Include="Passes\GBufferPass.h" />
     <ClInclude Include="Passes\DeferredLightingPass.h" />
     <ClInclude Include="PostProcess/PostProcessPass.h" />
+    <ClInclude Include="Passes\SkyPass.h" />
     <ClInclude Include="Passes\DebugViewPass.h" />
     <ClInclude Include="Passes\WireframePass.h" />
     <ClInclude Include="Exposure.h" />
@@ -184,6 +194,7 @@
     <ClInclude Include="Shadows\ShadowSettings.h" />
     <ClCompile Include="RenderScene.cpp" />
     <ClInclude Include="RenderScene.h" />
+    <ClInclude Include="ReflectionProbeData.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="ModelUploader.h" />
     <ClInclude Include="EditorMeshRenderer.h" />

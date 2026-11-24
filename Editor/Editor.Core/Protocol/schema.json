@@ -1,5 +1,5 @@
 {
-  "schemaHash": "a3a12a061e277b36",
+  "schemaHash": "79ec20955f60a012",
   "builtinAssets": {
     "assets": [
       {
@@ -377,6 +377,41 @@
     },
     {
       "category": "Rendering",
+      "classId": 215,
+      "fields": [
+        {
+          "default": [
+            10.0,
+            10.0,
+            10.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "boxSize"
+        },
+        {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ftype": "vec3",
+          "meta": {},
+          "name": "boxOffset"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "boxProjection"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ReflectionProbe"
+    },
+    {
+      "category": "Rendering",
       "classId": 137,
       "fields": [
         {
@@ -439,6 +474,59 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "SkinnedMeshRenderer"
+    },
+    {
+      "category": "Rendering",
+      "classId": 114,
+      "fields": [
+        {
+          "default": 0.5,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "time"
+        },
+        {
+          "default": 120.0,
+          "ftype": "float",
+          "meta": {
+            "min": 1.0,
+            "unit": "sec"
+          },
+          "name": "dayLength"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "sunSource",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Light"
+            ]
+          }
+        },
+        {
+          "default": 35.0,
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              89.0
+            ],
+            "unit": "deg"
+          },
+          "name": "orbitTilt"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "TimeOfDay"
     },
     {
       "category": "Transform",
@@ -1965,6 +2053,148 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "LiftGammaGain"
+    },
+    {
+      "category": "Sky",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 6360.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 1.0
+          },
+          "name": "planetaryRadius"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 60.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 1.0
+          },
+          "name": "atmosphereThickness"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 8.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.100000001
+          },
+          "name": "airMaximumAltitude"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "airTint"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.20000005
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.100000001
+          },
+          "name": "aerosolMaximumAltitude"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "aerosolDensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "aerosolTint"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.800000012
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -0.99000001,
+              0.99000001
+            ]
+          },
+          "name": "aerosolAnisotropy"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "ozoneDensityDimmer"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              0.300000012,
+              0.300000012,
+              0.300000012,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "groundTint"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.100000001
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "cameraHeight"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "PhysicallyBasedSky"
     },
     {
       "category": "Post-processing",

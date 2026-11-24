@@ -120,6 +120,10 @@
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
     <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
     <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
+    <ClCompile Include="RenderPipeline\BoxProjectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
+    <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
+    <ClCompile Include="RenderPipeline\AtmosphereReference.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
     <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />
     <ClCompile Include="RenderPipeline\ShadowAtlasTests.cpp" />
@@ -141,6 +145,7 @@
     <ClCompile Include="RenderPipeline\ToonStencilTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
+    <ClCompile Include="RenderPipeline\ReflectionProbeCaptureTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
@@ -204,6 +209,7 @@
     <ClCompile Include="EditorLink\RenderGraphSnapshotSenderTests.cpp" />
     <ClCompile Include="EditorLink\RuntimeEventTests.cpp" />
     <ClCompile Include="EditorLink\SceneCommandApplierTests.cpp" />
+    <ClCompile Include="EditorLink\PlayValuesSenderTests.cpp" />
     <ClCompile Include="EditorLink\StatsSenderTests.cpp" />
     <ClCompile Include="EditorLink\TcpConnectionTests.cpp" />
     <ClCompile Include="EditorLink\ViewDropTargetTests.cpp" />
@@ -224,6 +230,7 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
+    <ClCompile Include="Scene\SunLightTests.cpp" />
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
@@ -255,6 +262,9 @@
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
+    <ClCompile Include="Scene\TimeOfDayTests.cpp" />
+    <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
+    <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />

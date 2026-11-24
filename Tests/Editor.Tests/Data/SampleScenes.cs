@@ -124,6 +124,40 @@ internal static class SampleScenes
         return scene;
     }
 
+    public static readonly EntityId SunId = EntityId.Parse("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b201");
+    public static readonly EntityId ClockId = EntityId.Parse("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b202");
+
+    /// <summary>
+    /// FR-TOD-01 の見本のシーン。Tests/Scenes/time_of_day_basic.scene と同じ内容: Directional Light（Transform、Light）と、
+    /// すべての欄を変えた Time Of Day を付けたエンティティ（Sun Source は Light）。
+    /// </summary>
+    public static SceneDocument TimeOfDayBasic(SchemaDocument schema)
+    {
+        var timeOfDay = ComponentData.CreateDefault(schema, "TimeOfDay");
+        timeOfDay.Set("time", JsonValue.Create(0.8125));
+        timeOfDay.Set("dayLength", JsonValue.Create(37.5));
+        timeOfDay.Set("sunSource", new JsonObject { ["entity"] = SunId.ToString() });
+        timeOfDay.Set("orbitTilt", JsonValue.Create(12.25));
+        return TimeOfDayWith(schema, timeOfDay);
+    }
+
+    /// <summary><see cref="TimeOfDayBasic"/> の、Time Of Day を指定したものに替えたシーン。</summary>
+    public static SceneDocument TimeOfDayWith(SchemaDocument schema, ComponentData timeOfDay)
+    {
+        var scene = new SceneDocument();
+        scene.CreateEntity(SunId, null, 0, [
+            Info(schema, "Directional Light"),
+            Transform(schema, [0, 3, 0], Euler(50, -30, 0), [1, 1, 1]),
+            ComponentData.CreateDefault(schema, "Light"),
+        ]);
+        scene.CreateEntity(ClockId, null, 1, [
+            Info(schema, "Time Of Day"),
+            Transform(schema, [0, 0, 0], [0, 0, 0, 1], [1, 1, 1]),
+            timeOfDay,
+        ]);
+        return scene;
+    }
+
     public static readonly EntityId PointLightId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a111");
     public static readonly EntityId SpotLightId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a112");
 

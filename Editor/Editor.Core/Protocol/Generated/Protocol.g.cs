@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "6b855eea422b7f3c";
+    public const string ProtocolHash = "fd43437d34149405";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -223,6 +223,22 @@ public sealed record LogEntryMessage
 
     [JsonPropertyName("asset")]
     public string Asset { get; init; } = "";
+}
+
+public sealed record PlayValueEntry
+{
+
+    [JsonPropertyName("entity")]
+    public string Entity { get; init; } = "";
+
+    [JsonPropertyName("component")]
+    public string Component { get; init; } = "";
+
+    [JsonPropertyName("field")]
+    public string Field { get; init; } = "";
+
+    [JsonPropertyName("value")]
+    public JsonNode? Value { get; init; }
 }
 
 public sealed record RejectedCommand
@@ -854,6 +870,15 @@ public sealed record PlayStateChanged
 
     [JsonPropertyName("frameIndex")]
     public int FrameIndex { get; init; } = 0;
+}
+
+public sealed record PlayValues
+{
+    public const string MessageType = "PlayValues";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("values")]
+    public IReadOnlyList<PlayValueEntry> Values { get; init; } = [];
 }
 
 public sealed record QueryGizmo
