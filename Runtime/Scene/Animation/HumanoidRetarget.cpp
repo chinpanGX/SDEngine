@@ -71,6 +71,9 @@ namespace SDEngine::Scene
 
     float ComputeHipsScale(const HumanoidRestPose& rest, const Asset::AnimationClip& clip)
     {
+        // モデル側はワールドの y（親をたどった値）、.vrma 側はローカルの rest_translation.y。.vrma の hips
+        // は根のノード（親の移動と回転が 0 と単位） なのでローカルとワールドが同じになる（同梱の .vrma
+        // でのレストの回転が単位であることと、比が約 0.9662 になることを HumanoidRetargetTests で確かめる）。
         const auto it = std::find_if(clip.tracks.begin(), clip.tracks.end(),
                                      [](const Asset::BoneTrack& track) { return track.bone == "hips"; });
         if (it == clip.tracks.end() || !(it->rest_translation.y > 0.0f))

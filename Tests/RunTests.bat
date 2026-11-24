@@ -266,7 +266,7 @@ rem exit 0 = PASS, 1 = FAIL, 3 = abort (FAIL), 4 = GOLDEN-STALE (not a FAIL), 5 
 if /i "%IMAGE_MODE%"=="noimages" goto :skipimages
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipl2
 >> "%LOG%" echo ===== L2 image tests =====
-for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2image "%%~nf" "%%f"
+for /f "delims=" %%n in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -List') do call :l2image "%%n" "%ROOT%\Tests\Images\%%n.png"
 if "!L2_IMAGES!"=="0" >> "%OUT%" echo [FAIL] L2 image tests - no image in Tests\Images
 if "!L2_IMAGES!"=="0" set "FAILED=1"
 rem Candidates waiting for approval (approved: false). Reported, not a FAIL (the user approves them at the end, D-PH-09).
@@ -275,7 +275,7 @@ if exist "%ROOT%\Tests\Images\manifest.json" for /f "delims=" %%l in ('%SystemRo
 >> "%OUT%" echo [INFO] L2 pending approval: !L2_PENDING! of !L2_IMAGES! images (approved is false in Tests\Images\manifest.json)
 rem Determinism (NFR-03): the same scene drawn twice must give identical images.
 >> "%LOG%" echo ===== L2 determinism =====
-for %%f in ("%ROOT%\Tests\Images\*.png") do call :l2determinism "%%~nf"
+for /f "delims=" %%n in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -List') do if exist "%ROOT%\Tests\Images\%%n.png" call :l2determinism "%%n"
 rem Pass GPU timings (FR-DBG-03): test_sponza at 1080p, the first 120 frames dropped, the next 60 averaged. Not the reference GPU = SKIP with the values.
 call :l2passtimings
 rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
@@ -312,29 +312,10 @@ popd
 exit /b !FAILED!
 
 :l2resolve
-rem Image name -> scene name and extra arguments. test_debug_view_<mode> is the scene test_debug_view drawn in that mode (FR-SV-08).
+rem Image name -> scene name and extra arguments, read from Tests\Images\manifest.json (scene and args; FR-ANIM-02).
 set "SCENE=%~1"
 set "SCENE_ARGS="
-if /i "%~1"=="test_debug_view_shaded" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_wireframe" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_wireframe" set "SCENE_ARGS=--draw-mode wireframe"
-if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_shaded_wireframe" set "SCENE_ARGS=--draw-mode shaded-wireframe"
-if /i "%~1"=="test_debug_view_albedo" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_albedo" set "SCENE_ARGS=--debug-view albedo"
-if /i "%~1"=="test_debug_view_normal" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_normal" set "SCENE_ARGS=--debug-view normal"
-if /i "%~1"=="test_debug_view_smoothness" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_smoothness" set "SCENE_ARGS=--debug-view smoothness"
-if /i "%~1"=="test_debug_view_metallic" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_metallic" set "SCENE_ARGS=--debug-view metallic"
-if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_ambient_occlusion" set "SCENE_ARGS=--debug-view ambient-occlusion"
-if /i "%~1"=="test_debug_view_lighting_only" set "SCENE=test_debug_view"
-if /i "%~1"=="test_debug_view_lighting_only" set "SCENE_ARGS=--debug-view lighting-only"
-if /i "%~1"=="test_shadows_cascades" set "SCENE=test_shadows"
-if /i "%~1"=="test_shadows_cascades" set "SCENE_ARGS=--debug-view shadow-cascades"
-if /i "%~1"=="test_animation_pose" set "SCENE_ARGS=--animation-time 0.5"
+for /f "tokens=1,* delims=|" %%a in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -Name %~1') do set "SCENE=%%a" & set "SCENE_ARGS=%%b"
 exit /b 0
 
 :l2image

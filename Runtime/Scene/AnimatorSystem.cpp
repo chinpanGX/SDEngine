@@ -128,7 +128,14 @@ namespace SDEngine::Scene
             }
             if (!state.bound || !(state.bound_clip == *clip_ref))
             {
+                if (state.bind_failed && state.failed_clip == *clip_ref && state.failed_provider == provider)
+                {
+                    return;
+                }
                 Bind(scene, entity, *clip_ref, state);
+                state.bind_failed = !state.bound;
+                state.failed_clip = *clip_ref;
+                state.failed_provider = provider;
                 if (!state.bound)
                 {
                     return;

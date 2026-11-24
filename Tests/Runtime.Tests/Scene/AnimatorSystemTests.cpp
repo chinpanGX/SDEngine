@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <deque>
 #include <vector>
 
@@ -23,6 +24,7 @@
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
 #include "Scene/VrmNodeReference.h"
+#include "RenderPipeline/Skinning/SkinningPass.h"
 
 using SDEngine::Tests::TestGuid;
 
@@ -160,33 +162,111 @@ TEST_CASE("AnimatorSystem: the hips move after a step and the playback position 
     CHECK(!(after.local_rotation == before.local_rotation));
 }
 
-TEST_CASE("AnimatorSystem: a disabled Animator leaves the bones alone")
+TEST_CASE("AnimatorSystem: 停止中（Animator を無効にしたとき）はボーンが動かず保存した姿勢が残る")
 {
     AnimatorFixture f;
-    const Entity hips = f.Bone("hips");
-    const auto before = hips.Read<Transform>();
+    std::vector<Transform> before;
+    for (const Guid& guid : f.nodes)
+    {
+        before.push_back(f.scene.FindEntity(guid)->Read<Transform>());
+    }
     f.root.Get<Animator>().enabled = false;
     f.Step(0.5f);
-    CHECK(hips.Read<Transform>().local_rotation == before.local_rotation);
+    f.Step(0.5f);
+    for (size_t i = 0; i < f.nodes.size(); ++i)
+    {
+        const Transform after = f.scene.FindEntity(f.nodes[i])->Read<Transform>();
+        CHECK(after.local_rotation == before[i].local_rotation);
+        CHECK(after.local_position == before[i].local_position);
+    }
+    CHECK(f.root.Read<AnimatorPlaybackState>().position == doctest::Approx(0.0));
 }
 
-TEST_CASE("AnimatorSystem: ApplyAnimatorPoses puts the bones at the given time and logs the lowest foot point")
+TEST_CASE("AnimatorSystem: a clip that cannot be bound is not retried every frame")
+{
+    AnimatorFixture f;
+    f.root.Get<Animator>().clips = {AssetRef{TestGuid(777), 0}};
+    f.Step(0.016f);
+    const auto& state = f.root.Read<AnimatorPlaybackState>();
+    CHECK_FALSE(state.bound);
+    CHECK(state.bind_failed);
+    f.Step(0.016f);
+    const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+    for (int i = 0; i < 10; ++i)
+    {
+        f.Step(0.016f);
+    }
+    CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
+}
+
+TEST_CASE("AnimatorSystem: ApplyAnimatorPoses puts the bones at the given time and logs the lowest skinned vertex")
 {
     AnimatorFixture f;
     ApplyAnimatorPoses(f.scene, 0.5);
     CHECK(f.root.Read<AnimatorPlaybackState>().position == doctest::Approx(0.5));
     UpdateTransforms(f.scene);
-    // 足のボーンの原点のワールドの高さ（判定しない。FR-ANIM-02 の記録）。
-    float lowest = 1e9f;
+
+    // 計画の測り方: SkinVerticesOnCpu で変形した頂点のワールドの最小 y（判定しない。FR-ANIM-02 の記録）。
+    const auto& model = f.provider.model.model;
+    float lowest_vertex = 1e9f;
+    size_t vertices = 0;
+    for (size_t node_index = 0; node_index < model.nodes.size(); ++node_index)
+    {
+        const SDEngine::Asset::NodeData& node = model.nodes[node_index];
+        if (node.mesh < 0 || node.skin < 0)
+        {
+            continue;
+        }
+        const SDEngine::Asset::SkinData& skin = model.skins[static_cast<size_t>(node.skin)];
+        const auto world_of = [&](int32_t index) {
+            const Entity entity = *f.scene.FindEntity(f.nodes[static_cast<size_t>(index)]);
+            const DirectX::XMFLOAT4X4& m = entity.Read<LocalToWorld>().matrix;
+            SDEngine::Matrix4x4 result;
+            std::memcpy(result.m, &m, sizeof(result.m));
+            return result;
+        };
+        const SDEngine::Matrix4x4 mesh_world = world_of(static_cast<int32_t>(node_index));
+        DirectX::XMFLOAT4X4 mesh_world_dx;
+        std::memcpy(&mesh_world_dx, mesh_world.m, sizeof(mesh_world.m));
+        DirectX::XMFLOAT4X4 mesh_inverse_dx;
+        DirectX::XMStoreFloat4x4(&mesh_inverse_dx,
+                                 DirectX::XMMatrixInverse(nullptr, DirectX::XMLoadFloat4x4(&mesh_world_dx)));
+        SDEngine::Matrix4x4 mesh_inverse;
+        std::memcpy(mesh_inverse.m, &mesh_inverse_dx, sizeof(mesh_inverse.m));
+
+        // ボーンの行列 = 逆バインド行列 × ボーンのワールド行列 × メッシュのワールド行列の逆（GPU に渡す行列と同じ）。
+        std::vector<SDEngine::Matrix4x4> bones;
+        for (size_t j = 0; j < skin.joints.size(); ++j)
+        {
+            bones.push_back(SDEngine::Multiply(
+                SDEngine::Multiply(skin.inverse_bind_matrices[j], world_of(skin.joints[j])), mesh_inverse));
+        }
+        for (const SDEngine::Asset::MeshPrimitive& primitive : model.meshes[static_cast<size_t>(node.mesh)].primitives)
+        {
+            const auto skinned =
+                SDEngine::RenderPipeline::SkinVerticesOnCpu(primitive.vertices, primitive.skin_vertices, bones);
+            for (const SDEngine::Float3& point : skinned)
+            {
+                lowest_vertex = std::min(lowest_vertex, SDEngine::TransformPoint(point, mesh_world).y);
+            }
+            vertices += skinned.size();
+        }
+    }
+    REQUIRE(vertices > 0);
+    MESSAGE("lowest skinned vertex height at t=0.5: " << lowest_vertex);
+    CHECK(lowest_vertex < 1e9f);
+
+    // 補助の出力: 足のボーンの原点のワールドの高さ（頂点ではなくボーンの原点。参考値）。
+    float lowest_bone_origin = 1e9f;
     for (const char* name : {"leftFoot", "rightFoot", "leftToes", "rightToes"})
     {
         if (f.provider.rest.Find(name) != nullptr)
         {
-            lowest = std::min(lowest, f.Bone(name).Read<LocalToWorld>().matrix._42);
+            lowest_bone_origin = std::min(lowest_bone_origin, f.Bone(name).Read<LocalToWorld>().matrix._42);
         }
     }
-    MESSAGE("lowest foot bone height at t=0.5: " << lowest);
-    CHECK(lowest < 1e9f);
+    MESSAGE("auxiliary: lowest foot bone origin height at t=0.5: " << lowest_bone_origin);
+    CHECK(lowest_bone_origin < 1e9f);
 }
 
 TEST_CASE("AnimatorSystem: no heap allocation per frame after the first frame")

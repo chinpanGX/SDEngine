@@ -195,3 +195,49 @@ TEST_CASE("ClipSampler: sampling does not allocate on the heap")
         SampleClip(clip, WrapClipTime(i * 0.016, 1.0f, true), out);
     CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
 }
+
+TEST_CASE("ClipSampler: the bundled walk loops without a seam at the clip length")
+{
+    const auto clip = SDEngine::Asset::ImportVrma(SDEngine::Tests::AssetsPath("Motions/Walk/walk_normal_002.vrma"));
+    REQUIRE(clip.has_value());
+    const float length = clip->GetLength();
+    REQUIRE(length > 0.0f);
+    constexpr double EPS = 1e-4;
+
+    // 巻き戻さずに終わりの鍵をそのまま読んだ姿勢（t = len）と、始まり（t = 0）が一致する。
+    // 巻き戻した位置（len + ε → ε）は、ε の姿勢と一致する。
+    struct Case
+    {
+        double end_time;
+        double start_time;
+    };
+    for (const Case& c : {Case{static_cast<double>(length), 0.0},
+                          Case{WrapClipTime(static_cast<double>(length) + EPS, length, true), EPS}})
+    {
+        std::vector<SampledTrackPose> end_pose(clip->tracks.size());
+        std::vector<SampledTrackPose> start_pose(clip->tracks.size());
+        SampleClip(*clip, c.end_time, end_pose);
+        SampleClip(*clip, c.start_time, start_pose);
+        double worst_rotation = 0;
+        double worst_translation = 0;
+        for (size_t i = 0; i < clip->tracks.size(); ++i)
+        {
+            const SDEngine::Float4& a = end_pose[i].rotation;
+            const SDEngine::Float4& b = start_pose[i].rotation;
+            const double same =
+                std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z), std::abs(a.w - b.w)});
+            const double flipped =
+                std::max({std::abs(a.x + b.x), std::abs(a.y + b.y), std::abs(a.z + b.z), std::abs(a.w + b.w)});
+            worst_rotation = std::max(worst_rotation, std::min(same, flipped));
+            worst_translation =
+                std::max({worst_translation,
+                          static_cast<double>(std::abs(end_pose[i].translation.x - start_pose[i].translation.x)),
+                          static_cast<double>(std::abs(end_pose[i].translation.y - start_pose[i].translation.y)),
+                          static_cast<double>(std::abs(end_pose[i].translation.z - start_pose[i].translation.z))});
+        }
+        INFO("end_time=" << c.end_time << " start_time=" << c.start_time);
+        MESSAGE("walk loop seam: rotation " << worst_rotation << " translation " << worst_translation);
+        CHECK(worst_rotation <= ROTATION_TOLERANCE);
+        CHECK(worst_translation <= TRANSLATION_TOLERANCE);
+    }
+}

@@ -144,3 +144,23 @@ TEST_CASE("HumanoidRetarget: a model with rotated rest bones gets a non-identity
     CHECK(RotationError(RetargetRotation(*spine, n), expected) <= ROTATION_TOLERANCE);
     CHECK(RotationError(RetargetRotation(*spine, n), {n.x, n.y, n.z, n.w}) > 0.1);
 }
+
+TEST_CASE("HumanoidRetarget: the bundled walk has identity rest rotations and the hips scale is about 0.9081 / 0.9399")
+{
+    const auto model = SDEngine::Asset::ImportVrm(
+        SDEngine::Tests::AssetsPath("Characters/VRM1_Constraint_Twist_Sample/VRM1_Constraint_Twist_Sample.vrm"));
+    const auto clip = SDEngine::Asset::ImportVrma(SDEngine::Tests::AssetsPath("Motions/Walk/walk_normal_002.vrma"));
+    REQUIRE(model.has_value());
+    REQUIRE(clip.has_value());
+
+    // RetargetRotation は .vrma のレストの回転を単位と仮定する。
+    for (const auto& track : clip->tracks)
+    {
+        INFO("ボーン: ", track.bone);
+        CHECK(RotationError(track.rest_rotation, {0, 0, 0, 1}) <= ROTATION_TOLERANCE);
+    }
+
+    // 計画に書いた実測（モデル 0.9081 / .vrma 0.9399）との突き合わせ。
+    const HumanoidRestPose rest = MakeHumanoidRestPose(*model);
+    CHECK(ComputeHipsScale(rest, *clip) == doctest::Approx(0.9081 / 0.9399).epsilon(1e-3));
+}

@@ -32,6 +32,11 @@ namespace SDEngine::Scene
         bool bound = false;
         AssetRef bound_clip;
 
+        // 結び付けに失敗した入力。同じクリップと提供実装のあいだは、毎フレームやり直さない（確保を繰り返さない）。
+        bool bind_failed = false;
+        AssetRef failed_clip;
+        const void* failed_provider = nullptr;
+
         const HumanoidRestPose* rest_pose = nullptr;
         const Asset::AnimationClip* clip = nullptr;
         float hips_scale = 1.0f;

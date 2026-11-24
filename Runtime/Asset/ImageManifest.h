@@ -17,6 +17,10 @@ namespace SDEngine::Asset
         bool approved = false;
         std::string gpu_name;
         std::string driver_version;
+        // L2 が共通の引数のあとに付ける引数（省略できる）。
+        std::vector<std::string> args;
+        // 描くシーンの名前。省略（空）のときは画像の名前と同じ。
+        std::string scene;
     };
 
     class ImageManifest
