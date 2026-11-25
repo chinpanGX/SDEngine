@@ -60,6 +60,8 @@ namespace SDEngine::RenderPipeline
         const FrameStats* stats = nullptr;
         // ImGui のフレームに足すもの（ギズモ）。null なら足さない。
         IImGuiClient* imgui_client = nullptr;
+        // true なら画面の中央に「メインカメラが無い」表示を出す（Game View。FR-GV-01）。
+        bool draw_no_camera = false;
     };
 
     // ビューポート内の表示（D-RND-01 の 16「Editor Overlay」と

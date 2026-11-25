@@ -233,6 +233,8 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
+    <ClCompile Include="Scene\MainCameraTests.cpp" />
+    <ClCompile Include="RenderPipeline\GameViewLayoutTests.cpp" />
     <ClCompile Include="Scene\SunLightTests.cpp" />
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />

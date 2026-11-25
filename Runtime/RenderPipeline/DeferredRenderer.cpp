@@ -50,6 +50,7 @@
 #include "RenderPipeline/PostProcess/LookupTextures.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
+#include "RenderPipeline/ViewRenderState.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "RenderPipeline/Passes/SkyPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
@@ -761,7 +762,7 @@ namespace SDEngine::RenderPipeline
         frame.inverse_view_projection = Invert(frame.view_projection);
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
-        frame.exposure_buffer_index = this->post_state->exposure_state->GetSrvIndex();
+        frame.exposure_buffer_index = this->active_post->exposure_state->GetSrvIndex();
         frame.screen = {static_cast<float>(view.width), static_cast<float>(view.height),
                         1.0f / static_cast<float>(view.width), 1.0f / static_cast<float>(view.height)};
         // 最初の Directional の光だけを使う。光が無いときは、光なし（色 0）。MToon にも同じ光を渡す。
@@ -1088,8 +1089,10 @@ namespace SDEngine::RenderPipeline
 
     void DeferredRenderer::Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
                                   std::span<const GpuModel> models, MaterialCache& materials,
-                                  RenderGraph::TextureHandle output, const VolumeStack* volume_stack)
+                                  RenderGraph::TextureHandle output, const VolumeStack* volume_stack,
+                                  ViewRenderState* view_state)
     {
+        this->active_post = view_state != nullptr ? view_state->post_state.get() : this->post_state.get();
         Check(view.depth != nullptr, "RenderView の深度が空");
         Check(view.depth->GetWidth() == view.width && view.depth->GetHeight() == view.height,
               "RenderView の大きさと深度の大きさが違う");
@@ -1153,7 +1156,7 @@ namespace SDEngine::RenderPipeline
         else
         {
             AddShadowMapPass(graph, d);
-            AddExposurePreparePass(graph, *post_state->exposure_state, this->heap);
+            AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap);
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
@@ -1169,16 +1172,35 @@ namespace SDEngine::RenderPipeline
             {
                 AddTransparentPass(graph, depth, d);
             }
-            PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials, *post_state,
-                                this->render_counter);
-            post_state->delta_seconds = scene.delta_seconds;
-            AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *post_state, d.width,
-                                 d.height, d.camera_ev100, d.dither, d.scene_color, output);
+            PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials,
+                                *this->active_post, this->render_counter);
+            this->active_post->delta_seconds = scene.delta_seconds;
+            AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *this->active_post,
+                                 d.width, d.height, d.camera_ev100, d.dither, d.scene_color, output);
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
         {
             AddWireframePass(graph, output, false, d);
         }
+    }
+
+    Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState()
+    {
+        const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
+        if (!directory)
+        {
+            return std::unexpected(directory.error());
+        }
+        Rhi::ShaderCompiler compiler;
+        auto post = Report(PostProcessViewState::Create(*this->capture_device, this->heap, *this->data.root, compiler,
+                                                        *directory, this->output_format),
+                           "PostProcess の準備ができない");
+        if (!post)
+        {
+            return std::unexpected(post.error());
+        }
+        (*post)->encode_srgb = this->data.encode_srgb;
+        return std::make_unique<ViewRenderState>(std::move(*post));
     }
 
     LightingStats DeferredRenderer::CollectLightingStats()

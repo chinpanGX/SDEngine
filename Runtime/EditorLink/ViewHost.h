@@ -54,7 +54,8 @@ namespace SDEngine::EditorLink
         using SendFunction = std::function<void(const Envelope&)>;
 
         // surface は呼ぶ側が持ち続け、ViewHost より後に壊す。
-        explicit ViewHost(IViewSurface& surface, SendFunction send = {});
+        // view_id は、このホストが受け持つビュー（Scene は 0、Game は 1）。ほかの view_id のメッセージは処理しない。
+        explicit ViewHost(IViewSurface& surface, SendFunction send = {}, int32_t view_id = SCENE_VIEW_ID);
         // 描画先のスレッドを止めてから壊れる（そのスレッドが、この ViewHost を呼ぶため）。
         ~ViewHost();
         ViewHost(const ViewHost&) = delete;
@@ -108,6 +109,7 @@ namespace SDEngine::EditorLink
 
         IViewSurface& surface;
         SendFunction send;
+        int32_t view_id = SCENE_VIEW_ID;
         std::optional<ViewResize> pending_resize;
         std::mutex events_mutex;
         std::vector<PendingEvent> pending_events;

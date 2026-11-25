@@ -380,9 +380,26 @@ TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the M
     CHECK(cameras[0].volume_mask == 6u);
     CHECK(cameras[0].position.x == doctest::Approx(2.0f));
     CHECK(cameras[1].entity == TestGuid(1));
-    // 描くカメラは、これまでどおり最初の有効なもの。
+    // 描くカメラは、Tag が MainCamera のもの（FR-GV-01）。
+    REQUIRE(fixture.Output().camera.has_value());
+    CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(2.0f));
+    CHECK(fixture.Output().camera->is_main);
+    CHECK(fixture.Output().main_camera_name == "Main");
+}
+
+TEST_CASE("RenderExtractSystem draws the first valid camera when no MainCamera exists")
+{
+    ExtractFixture fixture;
+    auto first = *fixture.scene.CreateEntity(TestGuid(1));
+    first.Add(SDEngine::Scene::Transform{.local_position = {1.0f, 0.0f, 0.0f}});
+    first.Add(SDEngine::Scene::Camera{});
+
+    fixture.Run();
+
     REQUIRE(fixture.Output().camera.has_value());
     CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(1.0f));
+    CHECK_FALSE(fixture.Output().camera->is_main);
+    CHECK(fixture.Output().main_camera_name.empty());
 }
 
 TEST_CASE("RenderExtractSystem passes the Volume inputs to the RenderScene")

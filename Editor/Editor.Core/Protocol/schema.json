@@ -1,5 +1,5 @@
 {
-  "schemaHash": "79ec20955f60a012",
+  "schemaHash": "772faf90e8b08c13",
   "builtinAssets": {
     "assets": [
       {
@@ -820,6 +820,66 @@
         },
         {
           "name": "Screen",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ExposureAdaptationMode",
+      "values": [
+        {
+          "name": "Fixed",
+          "value": 0
+        },
+        {
+          "name": "Progressive",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "ExposureLuminanceSource",
+      "values": [
+        {
+          "name": "LightingBuffer",
+          "value": 0
+        },
+        {
+          "name": "ColorBuffer",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "ExposureMeteringMode",
+      "values": [
+        {
+          "name": "Average",
+          "value": 0
+        },
+        {
+          "name": "Spot",
+          "value": 1
+        },
+        {
+          "name": "CenterWeighted",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ExposureMode",
+      "values": [
+        {
+          "name": "Fixed",
+          "value": 0
+        },
+        {
+          "name": "Automatic",
+          "value": 1
+        },
+        {
+          "name": "PhysicalCamera",
           "value": 2
         }
       ]
@@ -1865,6 +1925,164 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "DummyOverrideB"
+    },
+    {
+      "category": "Exposure",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "PhysicalCamera"
+          },
+          "enum": "ExposureMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "CenterWeighted"
+          },
+          "enum": "ExposureMeteringMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "meteringMode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "ColorBuffer"
+          },
+          "enum": "ExposureLuminanceSource",
+          "ftype": "enum",
+          "meta": {},
+          "name": "luminanceSource"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 10.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "fixedExposure"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "compensation"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": -1.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "limitMin"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 14.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "limitMax"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Progressive"
+          },
+          "enum": "ExposureAdaptationMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "adaptationMode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 3.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "adaptationSpeedDarkToLight"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "adaptationSpeedLightToDark"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 40.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              100.0
+            ]
+          },
+          "name": "histogramPercentageLow"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 90.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              100.0
+            ]
+          },
+          "name": "histogramPercentageHigh"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "useCurveRemapping"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "useMask"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "useProceduralMask"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Exposure"
     },
     {
       "category": "Post-processing",

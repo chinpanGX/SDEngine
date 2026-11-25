@@ -129,6 +129,8 @@
     <ClInclude Include="Volume\VolumeStack.h" />
     <ClCompile Include="EditorMeshRenderer.cpp" />
     <ClCompile Include="DeferredRenderer.cpp" />
+    <ClCompile Include="ViewRenderState.cpp" />
+    <ClCompile Include="GameViewLayout.cpp" />
     <ClCompile Include="GBuffer.cpp" />
     <ClCompile Include="LitMaterial.cpp" />
     <ClCompile Include="MaterialCache.cpp" />
@@ -164,6 +166,8 @@
     <ClInclude Include="LitMaterial.h" />
     <ClInclude Include="MaterialCache.h" />
     <ClInclude Include="RenderView.h" />
+    <ClInclude Include="ViewRenderState.h" />
+    <ClInclude Include="GameViewLayout.h" />
     <ClInclude Include="Passes\DeferredPassData.h" />
     <ClInclude Include="Passes\DepthPrepass.h" />
     <ClInclude Include="Passes\GBufferPass.h" />
@@ -215,6 +219,7 @@
     <ClCompile Include="EditorPasses\IdBufferPass.cpp" />
     <ClCompile Include="EditorPasses\PickReadback.cpp" />
     <ClCompile Include="ImGui\ImGuiRenderer.cpp" />
+    <ClCompile Include="ImGui\NoCameraOverlay.cpp" />
     <ClCompile Include="ImGui\StatsOverlay.cpp" />
     <ClInclude Include="EditorOverlay\EditorOverlay.h" />
     <ClInclude Include="EditorOverlay\EditorOverlayColors.h" />
@@ -225,6 +230,7 @@
     <ClInclude Include="EditorPasses\IdBufferPass.h" />
     <ClInclude Include="EditorPasses\PickReadback.h" />
     <ClInclude Include="ImGui\ImGuiRenderer.h" />
+    <ClInclude Include="ImGui\NoCameraOverlay.h" />
     <ClInclude Include="ImGui\StatsOverlay.h" />
     <!-- Dear ImGui と ImGuizmo（ビューポート内の UI とギズモ。D-ENG-08、D-ENG-52）。使う .cpp だけをビルドし、警告は出さない設定にする。
          ギズモの操作（GizmoController）は EditorLink が持つ -->

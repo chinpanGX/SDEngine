@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -99,6 +100,8 @@ namespace SDEngine::RenderPipeline
         float iso = DEFAULT_CAMERA_ISO;
         // Final パスのディザ（FR-PP-01）。Scene::Camera から写す。
         bool dithering = false;
+        // Tag が MainCamera のカメラ（FR-GV-01）。Game View はこれだけを描く。
+        bool is_main = false;
     };
 
     // Rendering Debugger の Volume パネル（FR-DBG-06）の Camera の候補 1 つ分。ECS のカメラのほか、Scene View
@@ -132,6 +135,8 @@ namespace SDEngine::RenderPipeline
         std::vector<VolumeInput> volumes;
         // Volume パネルの Camera の候補（有効でアクティブな ECS のカメラ。Tag が MainCamera のものを先頭にする）。
         std::vector<RenderCameraEntry> cameras;
+        // Game View の Camera 欄に出すメインカメラの名前（無ければ空。FR-GV-01）。容量は使い回す。
+        std::string main_camera_name;
         // 太陽（最も明るい Directional Light。無ければ空。FR-RND-05）。lights にも同じ光が入っている。
         std::optional<RenderSun> sun;
         // Reflection Probe（Hierarchy の順。FR-RND-05）。
