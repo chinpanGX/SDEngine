@@ -30,6 +30,51 @@ namespace SDEngine::RenderPipeline
         return p;
     }
 
+    Float3 ComputeSunTransmittance(const AtmosphereParameters& p) noexcept
+    {
+        const float r = p.bottom_radius + p.camera_height;
+        const float mu = p.sun_direction.y;
+        // 球との最初の正の交点（原点 (0, r, 0)、向き sun_direction）。
+        const auto hit = [&](float radius) {
+            const float b = r * mu;
+            const float disc = b * b - (r * r - radius * radius);
+            if (disc < 0.0f)
+            {
+                return -1.0f;
+            }
+            const float s = std::sqrt(disc);
+            return -b - s > 0.0f ? -b - s : (-b + s > 0.0f ? -b + s : -1.0f);
+        };
+        if (hit(p.bottom_radius) > 0.0f)
+        {
+            return {0, 0, 0};
+        }
+        const float length = std::max(hit(p.top_radius), 0.0f);
+        constexpr int STEP_COUNT = 64;
+        const float dt = length / STEP_COUNT;
+        Float3 depth{0, 0, 0};
+        for (int i = 0; i < STEP_COUNT; ++i)
+        {
+            const float t = (static_cast<float>(i) + 0.5f) * dt;
+            const float py = r + mu * t;
+            const float px = std::sqrt(std::max(0.0f, 1.0f - mu * mu)) * t;
+            const float h = std::max(std::sqrt(px * px + py * py) - p.bottom_radius, 0.0f);
+            const float dr = std::exp(-h / p.rayleigh_scale_height);
+            const float dm = std::exp(-h / p.mie_scale_height);
+            const float doz = std::max(0.0f, 1.0f - std::abs(h - p.ozone_center) / p.ozone_half_width);
+            depth.x += (p.rayleigh_scattering.x * dr + (p.mie_scattering.x + p.mie_absorption.x) * dm +
+                        p.ozone_absorption.x * doz) *
+                       dt;
+            depth.y += (p.rayleigh_scattering.y * dr + (p.mie_scattering.y + p.mie_absorption.y) * dm +
+                        p.ozone_absorption.y * doz) *
+                       dt;
+            depth.z += (p.rayleigh_scattering.z * dr + (p.mie_scattering.z + p.mie_absorption.z) * dm +
+                        p.ozone_absorption.z * doz) *
+                       dt;
+        }
+        return {std::exp(-depth.x), std::exp(-depth.y), std::exp(-depth.z)};
+    }
+
     std::array<float, 32> PackAtmosphereParameters(const AtmosphereParameters& p) noexcept
     {
         return {p.bottom_radius,         p.top_radius,

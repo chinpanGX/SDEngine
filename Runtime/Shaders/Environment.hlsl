@@ -71,7 +71,7 @@ void Sh9Main(uint3 id : SV_DispatchThreadID)
         const uint x = (t % (ENV_CUBE_SIZE * ENV_CUBE_SIZE)) % ENV_CUBE_SIZE;
         const uint y = (t % (ENV_CUBE_SIZE * ENV_CUBE_SIZE)) / ENV_CUBE_SIZE;
         float basis[9];
-        Sh9Basis(CubeTexelDirection(face_index, x, y, ENV_CUBE_SIZE), basis);
+        Sh9Basis(CubeTexelDirection(face, x, y, ENV_CUBE_SIZE), basis);
         sum += UnpackHalf4(cube[t]).rgb * (basis[id.x] * CubeTexelSolidAngle(x, y, ENV_CUBE_SIZE));
     }
     sh[id.x] = float4(sum, 0);

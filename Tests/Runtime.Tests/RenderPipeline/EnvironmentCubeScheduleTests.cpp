@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include "RenderPipeline/AtmosphereParameters.h"
+#include "RenderPipeline/AtmosphereParameters.h"
 #include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/SunState.h"
 
@@ -73,4 +75,36 @@ TEST_CASE("sun state accumulates slow drift against the last accepted sun")
         moved = state.Update(Float3{0.00005f * static_cast<float>(i), 1.0f, 0}, Float3{1, 1, 1}, false);
     }
     CHECK(moved);
+}
+
+// 受け入れ条件（FR-TOD-03 の太陽の透過率。決めたこと 5）
+TEST_CASE("sun transmittance is below one at noon, redder at sunset and zero below the horizon")
+{
+    const PhysicallyBasedSky sky;
+    const Float3 noon = ComputeSunTransmittance(MakeAtmosphereParameters(sky, {0, 1, 0}, {1, 1, 1}));
+    CHECK(noon.x > 0.5f);
+    CHECK(noon.x < 1.0f);
+    const Float3 sunset = ComputeSunTransmittance(MakeAtmosphereParameters(sky, {1, 0.02f, 0}, {1, 1, 1}));
+    CHECK(sunset.x > sunset.z);
+    CHECK(sunset.x < noon.x);
+    const Float3 below = ComputeSunTransmittance(MakeAtmosphereParameters(sky, {0, -1, 0}, {1, 1, 1}));
+    CHECK(below.x == 0.0f);
+    CHECK(below.y == 0.0f);
+    CHECK(below.z == 0.0f);
+}
+
+// 受け入れ条件（FR-TOD-03 の太陽の透過率。決めたこと 5）
+TEST_CASE("sun transmittance is below one at noon, redder at sunset and zero below the horizon")
+{
+    const PhysicallyBasedSky sky;
+    const Float3 noon = ComputeSunTransmittance(MakeAtmosphereParameters(sky, {0, 1, 0}, {1, 1, 1}));
+    CHECK(noon.x > 0.5f);
+    CHECK(noon.x < 1.0f);
+    const Float3 sunset = ComputeSunTransmittance(MakeAtmosphereParameters(sky, {1, 0.02f, 0}, {1, 1, 1}));
+    CHECK(sunset.x > sunset.z);
+    CHECK(sunset.x < noon.x);
+    const Float3 below = ComputeSunTransmittance(MakeAtmosphereParameters(sky, {0, -1, 0}, {1, 1, 1}));
+    CHECK(below.x == 0.0f);
+    CHECK(below.y == 0.0f);
+    CHECK(below.z == 0.0f);
 }

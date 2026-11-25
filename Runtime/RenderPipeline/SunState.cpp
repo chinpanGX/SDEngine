@@ -27,12 +27,12 @@ namespace SDEngine::RenderPipeline
             const Float3 cross{r.y * direction.z - r.z * direction.y, r.z * direction.x - r.x * direction.z,
                                r.x * direction.y - r.y * direction.x};
             const float dot = r.x * direction.x + r.y * direction.y + r.z * direction.z;
-            const float min_sine = std::sin(kMovedAngleDeg * 3.14159265358979f / 180.0f);
+            const float min_sine = std::sin(MOVED_ANGLE_DEG * 3.14159265358979f / 180.0f);
             const bool turned = dot < 0.0f || Length(cross) >= min_sine;
             const Float3 delta{radiance.x - this->reference_radiance.x, radiance.y - this->reference_radiance.y,
                                radiance.z - this->reference_radiance.z};
             const float scale = std::max({Length(radiance), Length(this->reference_radiance), 1e-6f});
-            moved = turned || Length(delta) / scale >= kMovedRelativeIntensity;
+            moved = turned || Length(delta) / scale >= MOVED_RELATIVE_INTENSITY;
         }
         if (moved)
         {

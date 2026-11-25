@@ -101,8 +101,9 @@ namespace SDEngine::RenderPipeline
                           MaterialCache& materials);
         // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
         [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
-        // 太陽が地平線の下にあるか（直接光と影を出さない。一様な環境のときは false。FR-TOD-03）。
-        [[nodiscard]] static bool SunBelowHorizon(const RenderScene& scene);
+        // Directional Light の色に掛ける、カメラ位置の大気の透過率（FR-TOD-03、決めたこと
+        // 5）。太陽が無いときと一様な環境の ときは 1。地平線の下では 0（光も影も出さない）。
+        [[nodiscard]] static Float3 SunTransmittance(const RenderScene& scene);
         // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
         // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,

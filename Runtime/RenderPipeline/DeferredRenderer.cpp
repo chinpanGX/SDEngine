@@ -372,9 +372,13 @@ namespace SDEngine::RenderPipeline
         return renderer;
     }
 
-    bool DeferredRenderer::SunBelowHorizon(const RenderScene& scene)
+    Float3 DeferredRenderer::SunTransmittance(const RenderScene& scene)
     {
-        return scene.sun && !scene.uniform_environment && scene.sun->to_light.y < -0.001f;
+        if (!scene.sun || scene.uniform_environment)
+        {
+            return {1, 1, 1};
+        }
+        return ComputeSunTransmittance(MakeAtmosphereParameters(PhysicallyBasedSky{}, scene.sun->to_light, {1, 1, 1}));
     }
 
     std::array<float, 32> DeferredRenderer::ComputeAtmosphereParams(const RenderScene& scene)
@@ -579,12 +583,10 @@ namespace SDEngine::RenderPipeline
             if (light.type == RenderLightType::Directional)
             {
                 frame.to_light = light.to_light;
-                frame.light_radiance = {light.color.x * light.intensity, light.color.y * light.intensity,
-                                        light.color.z * light.intensity};
-                if (SunBelowHorizon(scene))
-                {
-                    frame.light_radiance = {0, 0, 0}; // 地平線の下の太陽は、直接光を出さない（FR-TOD-03）
-                }
+                const Float3 transmittance = SunTransmittance(scene); // 地平線の下では 0（FR-TOD-03）
+                frame.light_radiance = {light.color.x * light.intensity * transmittance.x,
+                                        light.color.y * light.intensity * transmittance.y,
+                                        light.color.z * light.intensity * transmittance.z};
                 break;
             }
         }
@@ -750,7 +752,9 @@ namespace SDEngine::RenderPipeline
             {
                 continue;
             }
-            if (light.cast_shadows && !SunBelowHorizon(scene)) // 地平線の下の太陽は影を描かない（FR-TOD-03）
+            const Float3 transmittance = SunTransmittance(scene);
+            // 透過率が 0 のライト（地平線の下の太陽）は影を描かない（FR-TOD-03）
+            if (light.cast_shadows && (transmittance.x > 0.0f || transmittance.y > 0.0f || transmittance.z > 0.0f))
             {
                 const CascadedShadowSetup setup =
                     ComputeCascadedShadowSetup(*view.camera, aspect, light.to_light, d.shadow_settings);

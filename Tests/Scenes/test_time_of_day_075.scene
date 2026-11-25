@@ -97,7 +97,7 @@ Light:
   m_Type: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Intensity: 20000
-  m_ShadowType: 0
+  m_ShadowType: 1
 --- !u!1 &4
 GameObject:
   serializedVersion: 1
@@ -132,3 +132,33 @@ MeshRenderer:
   m_Enabled: 1
   m_Materials:
   - {fileID: 2100000, guid: 6a0000000000000000000000000000e2, type: 2}
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000005
+  m_Name: "Time Of Day"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 51}
+  - component: {fileID: 52}
+--- !u!4 &51
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &52
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_TypeName: "TimeOfDay"
+  m_Time: 0.75
+  m_DayLength: 120
+  m_SunSource: {fileID: 3}
+  m_OrbitTilt: 35
