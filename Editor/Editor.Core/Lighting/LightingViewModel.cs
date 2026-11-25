@@ -16,7 +16,7 @@ public sealed record SunOption(long FileId, string Name);
 /// Sky は Physically Based Sky だけ。Sun Source の候補は Directional の Light だけ（FR-INS-03 の参照の欄が使えないので選択欄）。Sun Source の参照先が無いときは値を保ったまま「Missing」と出す（D-DOC-107）。
 /// </summary>
 [EditorPanel(PanelIds.Lighting, "Lighting")]
-public sealed partial class LightingViewModel : ObservableObject
+public sealed partial class LightingViewModel : ObservableObject, IDisposable
 {
     public const string MissingText = "Missing";
     public const string NoneText = "None";
@@ -33,9 +33,14 @@ public sealed partial class LightingViewModel : ObservableObject
     {
         _scene = scene;
         _undo = undo;
-        scene.Changed += (_, _) => Refresh();
+        scene.Changed += OnSceneChanged;
         Refresh();
     }
+
+    private void OnSceneChanged(object? sender, SceneChangedEventArgs e) => Refresh();
+
+    /// <summary>シーンの変更の購読を外す（窓を閉じるとき）。</summary>
+    public void Dispose() => _scene.Changed -= OnSceneChanged;
 
     public string Sky => "Physically Based Sky";
 

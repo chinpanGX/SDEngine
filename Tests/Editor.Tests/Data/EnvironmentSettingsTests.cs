@@ -144,4 +144,17 @@ public sealed class EnvironmentSettingsTests : IDisposable
         Assert.Equal(LightingViewModel.MissingText, model.SunSourceText);
         Assert.Equal(sun, scene.Environment.SunFileId);
     }
+
+    [Fact]
+    public void Dispose_stops_following_scene_changes()
+    {
+        var scene = LoadSample(out _);
+        var model = new LightingViewModel(scene, new UndoStack());
+        var target = scene.Entities().First(e => e.Id.LowBits() == scene.Environment.SunFileId).Id;
+        model.Dispose();
+
+        scene.DestroyEntity(target);
+
+        Assert.Equal("Sun A", model.SunSourceText);
+    }
 }

@@ -48,6 +48,7 @@ public partial class MainWindow : Window
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
+    private readonly LightingViewModel _lighting;
     private readonly RenderPipelineAssetDocument? _pipelineDocument;
     private readonly RenderPipelineAssetEditSender? _pipelineSender;
     private readonly EnvironmentEditSender _environmentSender;
@@ -278,10 +279,12 @@ public partial class MainWindow : Window
         // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
         debugger.Attach(_events);
+        // Lighting（FR-LGT-01）: パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
+        _lighting = new LightingViewModel(Scene, UndoStack);
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger
-            : type == typeof(LightingViewModel) ? new LightingViewModel(Scene, UndoStack)
+            : type == typeof(LightingViewModel) ? _lighting
             : type == typeof(SceneViewViewModel) ? sceneView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
             : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy, _createMenu)
@@ -428,6 +431,7 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _inspector.Dispose();
+        _lighting.Dispose();
         _hierarchy.Dispose();
         _selectionSync.Dispose();
         _selectionPruner.Dispose();
