@@ -1,4 +1,52 @@
 fileFormatVersion: 2
 guid: 9b4f2c5049334d91b4e4f0cc717064b8
 ModelImporter:
-  subAssets: []
+  subAssets:
+  - type: Mesh
+    name: Body
+    fileID: 4300000
+  - type: Mesh
+    name: Face
+    fileID: 4300002
+  - type: Mesh
+    name: Hair
+    fileID: 4300004
+  - type: Material
+    name: Body_00_SKIN
+    fileID: 2100000
+  - type: Material
+    name: Bottoms_01_CLOTH
+    fileID: 2100002
+  - type: Material
+    name: Shoes_01_CLOTH
+    fileID: 2100004
+  - type: Material
+    name: Tops_01_CLOTH
+    fileID: 2100006
+  - type: Material
+    name: HairBack_00_HAIR
+    fileID: 2100008
+  - type: Material
+    name: FaceMouth_00_FACE
+    fileID: 2100010
+  - type: Material
+    name: EyeIris_00_EYE
+    fileID: 2100012
+  - type: Material
+    name: Face_00_SKIN
+    fileID: 2100014
+  - type: Material
+    name: EyeWhite_00_EYE
+    fileID: 2100016
+  - type: Material
+    name: FaceEyeline_00_FACE
+    fileID: 2100018
+  - type: Material
+    name: FaceBrow_00_FACE
+    fileID: 2100020
+  - type: Material
+    name: EyeHighlight_00_EYE
+    fileID: 2100022
+  - type: Material
+    name: Hair_00_HAIR
+    fileID: 2100024

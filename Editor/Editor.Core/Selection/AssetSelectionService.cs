@@ -10,26 +10,35 @@ public sealed class AssetSelectionService
     /// <summary>プロジェクトの根からの相対パス（<c>/</c> 区切り）。何も選んでいなければ null。</summary>
     public string? Path { get; private set; }
 
+    /// <summary>VRM のマテリアルのサブアセットを選んだときの、そのマテリアルの番号（FR-TOON-07）。それ以外は null。</summary>
+    public int? MaterialIndex { get; private set; }
+
     /// <summary>中身が変わったとき。同じパスの <see cref="Select"/> では出さない。</summary>
     public event EventHandler? Changed;
 
     public void Select(string path)
     {
-        Set(path.Replace('\\', '/'));
+        Set(path.Replace('\\', '/'), null);
+    }
+
+    public void SelectMaterial(string path, int materialIndex)
+    {
+        Set(path.Replace('\\', '/'), materialIndex);
     }
 
     public void Clear()
     {
-        Set(null);
+        Set(null, null);
     }
 
-    private void Set(string? path)
+    private void Set(string? path, int? materialIndex)
     {
-        if (path == Path)
+        if (path == Path && materialIndex == MaterialIndex)
         {
             return;
         }
         Path = path;
+        MaterialIndex = materialIndex;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

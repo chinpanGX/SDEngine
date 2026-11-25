@@ -124,7 +124,8 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
     }
 
     /// <summary>参照先の Material を Inspector で開けるか。</summary>
-    public bool CanOpen => Field.Owner.OpenAsset is not null && MaterialPath is not null;
+    public bool CanOpen => (Field.Owner.OpenAsset is not null && MaterialPath is not null)
+        || (Field.Owner.OpenVrmMaterial is not null && Field.Owner.Assets?.FindVrmMaterial(Reference) is not null);
 
     /// <summary>
     /// 参照先の Material を Inspector で開く（Project で選んだときと同じ Material の Inspector が出る。S-09。FR-INS-08）。
@@ -135,6 +136,10 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
         if (Field.Owner.OpenAsset is { } open && MaterialPath is { } path)
         {
             open(path);
+        }
+        else if (Field.Owner.OpenVrmMaterial is { } openVrm && Field.Owner.Assets?.FindVrmMaterial(Reference) is var (vrmPath, index))
+        {
+            openVrm(vrmPath, index);
         }
     }
 

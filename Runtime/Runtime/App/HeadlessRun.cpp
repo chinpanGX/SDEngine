@@ -220,6 +220,10 @@ namespace SDEngine::App
         request.debug_view_mode = options.debug_view_mode;
         request.selection = options.overlay_selection;
         request.asset_roots = options.asset_roots;
+        request.animation_time = options.animation_time;
+        request.play = options.play;
+        request.fixed_delta = options.fixed_delta;
+        request.capture_motion_vectors = options.capture_texture == "MotionVectors";
         if (options.resolution)
         {
             request.width = options.resolution->width;

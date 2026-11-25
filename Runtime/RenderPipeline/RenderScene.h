@@ -27,6 +27,9 @@ namespace SDEngine::RenderPipeline
         uint32_t model = NO_MODEL;
         uint32_t material = 0;
         AssetRef asset;
+        // VRM の MToon マテリアル（FR-TOON-02）。model と material は MToonMaterialDesc
+        // の表（VrmModel::materials）の番号でもある。 ToonDrawList がこの印で MToon の描画項目を集める。
+        bool mtoon = false;
     };
 
     // メッシュを描く項目 1 つ分。model と mesh は、RenderScene を読む側が持つモデルの表の番号と、そのモデルの中の
@@ -46,6 +49,11 @@ namespace SDEngine::RenderPipeline
         // ID バッファ（FR-SV-04）に書くエンティティの番号。0 は無し（ID バッファに描かない）。番号から GUID への
         // 対応は、Scene が持つ（RenderPipeline は Scene を参照しない）。
         uint32_t entity_index = 0;
+        // スキニング（FR-TOON-05）。bone_count が 0 でなければ、RenderScene::bone_matrices の bone_first から
+        // bone_count 個が、JOINTS の番号で引く行列（逆バインド行列 × ボーンのワールド行列 ×
+        // メッシュのワールド行列の逆）。
+        uint32_t bone_first = 0;
+        uint32_t bone_count = 0;
     };
 
     enum class RenderLightType : int32_t
@@ -113,6 +121,8 @@ namespace SDEngine::RenderPipeline
     {
         std::vector<RenderMeshItem> meshes;
         std::vector<RenderMaterialRef> materials;
+        // スキニングの行列（RenderMeshItem::bone_first から bone_count 個）。
+        std::vector<Matrix4x4> bone_matrices;
         std::vector<RenderLight> lights;
         // 描画に使う Camera。無いときは何も描かない。
         std::optional<RenderCamera> camera;

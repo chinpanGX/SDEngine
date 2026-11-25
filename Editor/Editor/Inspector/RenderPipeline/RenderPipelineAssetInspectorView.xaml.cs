@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using SDEngine.Editor.Core.Inspector.RenderPipeline;
@@ -50,6 +51,7 @@ public partial class RenderPipelineAssetInspectorView : ResourceDictionary
         foreach (var name in row.AddableFeatures)
         {
             var item = new MenuItem { Header = name };
+            AutomationProperties.SetAutomationId(item, $"{row.AutomationId}.Option.{name}");
             item.Click += (_, _) => row.Add(name);
             menu.Items.Add(item);
         }

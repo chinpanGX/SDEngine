@@ -62,6 +62,8 @@ namespace SDEngine
         // Enum だけ。
         std::string enum_name;
         std::vector<std::string> enum_values;
+        // 項目ごとの ID（--debug-widget と SetWidget の値）。表示名だけの Enum では空。enum_values と同じ並び。
+        std::vector<std::string> enum_ids;
         DebugWidgetMeta meta;
         // Table だけ。
         std::vector<DebugTableColumn> columns;
@@ -83,6 +85,9 @@ namespace SDEngine
 
         void AddEnum(std::string_view widget_id, std::string_view enum_name, std::span<const std::string_view> values,
                      DebugWidgetMeta meta = {});
+        // 項目ごとに ID と表示名の組を持つ Enum。ids と labels は同じ長さ。
+        void AddEnum(std::string_view widget_id, std::string_view enum_name, std::span<const std::string_view> ids,
+                     std::span<const std::string_view> labels, DebugWidgetMeta meta = {});
         void AddBool(std::string_view widget_id, DebugWidgetMeta meta = {});
         void AddInt(std::string_view widget_id, DebugWidgetMeta meta = {});
         void AddFloat(std::string_view widget_id, DebugWidgetMeta meta = {});
@@ -197,8 +202,8 @@ namespace SDEngine
     };
 
     // 1 つのパネルの定義を JSON にする。形: {"name", "widgets": [{"name", "ftype", "meta", "visibleIf", "widget",
-    // "enum", "enumValues", "columns", "length"}]}（型情報のフィールドと同じ name、ftype、meta、visibleIf に、
-    // Debugger 専用の widget、columns、length を足す。notes C §8.4）。
+    // "enum", "enumValues", "enumIds", "columns", "length"}]}（型情報のフィールドと同じ name、ftype、meta、visibleIf
+    // に、 Debugger 専用の widget、columns、length を足す。notes C §8.4）。
     [[nodiscard]] nlohmann::json WriteDebugPanelDefinition(const DebugPanelDefinition& definition);
 
     // 自己登録の一覧にある名前のパネルの定義。無ければ null。

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "Asset/ModelData.h"
@@ -10,6 +11,7 @@
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Toon/MToonMaterialGpu.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -26,6 +28,10 @@ namespace SDEngine::RenderPipeline
     {
         std::unique_ptr<RenderHardwareInterface::Buffer> vertices;
         std::unique_ptr<RenderHardwareInterface::Buffer> indices;
+        // スキニング用の JOINTS / WEIGHTS（Asset::SkinVertex の並び、24
+        // バイト。頂点と同じ順）。スキンの無いプリミティブは null。
+        std::unique_ptr<RenderHardwareInterface::Buffer> skin;
+        uint32_t vertex_count = 0;
         uint32_t index_count = 0;
         // GpuModel::materials の番号。マテリアルの無いプリミティブは、最後の既定のマテリアル。
         uint32_t material = 0;
@@ -60,6 +66,8 @@ namespace SDEngine::RenderPipeline
         // 0 番は 1 x 1 の白。
         std::vector<GpuTexture> textures;
         std::vector<GpuDraw> draws;
+        // MToon のマテリアル（.vrm のとき。ModelData::materials と同じ並び）。
+        std::vector<MToonMaterialGpu> mtoon_materials;
         Bounds bounds;
     };
 
@@ -81,7 +89,10 @@ namespace SDEngine::RenderPipeline
         ModelUploader& operator=(const ModelUploader&) = delete;
 
         // テクスチャのパスが読めないときは、そのときの HRESULT で失敗する（途中まで載せたものは解放の列に入れる）。
-        [[nodiscard]] Result<GpuModel> Upload(const Asset::ModelData& model);
+        // mtoon が空でなければ、MToon のマテリアル（ModelData::materials と同じ並び。FR-TOON-02）のテクスチャも載せ、
+        // GpuModel::mtoon_materials を作る。
+        [[nodiscard]] Result<GpuModel> Upload(const Asset::ModelData& model,
+                                              std::span<const Asset::MToonMaterialDesc> mtoon = {});
 
         // model を、今のフレームの GPU の完了まで待つ列に入れる。解放は Collect。
         void Release(GpuModel&& model);

@@ -64,6 +64,18 @@ namespace SDEngine
         }
     }
 
+    void DebugPanelBuilder::AddEnum(std::string_view widget_id, std::string_view enum_name,
+                                    std::span<const std::string_view> ids, std::span<const std::string_view> labels,
+                                    DebugWidgetMeta meta)
+    {
+        this->AddEnum(widget_id, enum_name, labels, std::move(meta));
+        DebugWidgetDefinition& widget = this->definition.widgets.back();
+        for (const std::string_view id : ids)
+        {
+            widget.enum_ids.emplace_back(id);
+        }
+    }
+
     void DebugPanelBuilder::AddBool(std::string_view widget_id, DebugWidgetMeta meta)
     {
         this->Add(widget_id, DebugWidgetKind::Bool, std::move(meta)).ftype = "bool";

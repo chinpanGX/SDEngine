@@ -10,9 +10,11 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/Passes/DeferredPassData.h"
+#include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/Toon/ToonDrawList.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -87,6 +89,8 @@ namespace SDEngine::RenderPipeline
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;
         DeferredPassData data;
+        std::unique_ptr<SkinningPass> skinning;
+        ToonDrawList toon_list;
         // 捨てた数の読み戻しの枠を回す（FR-RND-03）。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;

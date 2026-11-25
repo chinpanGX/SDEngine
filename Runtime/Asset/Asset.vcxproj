@@ -146,6 +146,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="GltfImporter.cpp" />
+    <ClCompile Include="Vrm\VrmImporter.cpp" />
+    <ClCompile Include="Vrm\MToonMaterialDesc.cpp" />
+    <ClCompile Include="Vrm\AnimationClip.cpp" />
+    <ClCompile Include="Vrm\VrmaImporter.cpp" />
     <ClCompile Include="FbxImporter.cpp" />
     <ClCompile Include="ImageFile.cpp" />
     <ClCompile Include="ImageManifest.cpp" />
@@ -158,6 +162,13 @@
     <ClCompile Include="TextureImporter.cpp" />
     <ClCompile Include="TextureReloader.cpp" />
     <ClInclude Include="GltfImporter.h" />
+    <ClInclude Include="GltfInternal.h" />
+    <ClInclude Include="Vrm\VrmImporter.h" />
+    <ClInclude Include="Vrm\VrmModel.h" />
+    <ClInclude Include="Vrm\MToonMaterialDesc.h" />
+    <ClInclude Include="Vrm\HumanoidBone.h" />
+    <ClInclude Include="Vrm\AnimationClip.h" />
+    <ClInclude Include="Vrm\VrmaImporter.h" />
     <ClInclude Include="FbxImporter.h" />
     <ClInclude Include="ImageFile.h" />
     <ClInclude Include="ImageManifest.h" />
