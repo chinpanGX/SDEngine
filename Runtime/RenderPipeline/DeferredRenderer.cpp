@@ -1171,6 +1171,7 @@ namespace SDEngine::RenderPipeline
             }
             PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials, *post_state,
                                 this->render_counter);
+            post_state->delta_seconds = scene.delta_seconds;
             AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *post_state, d.width,
                                  d.height, d.camera_ev100, d.dither, d.scene_color, output);
         }

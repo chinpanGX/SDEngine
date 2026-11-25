@@ -56,9 +56,10 @@ namespace SDEngine::RenderPipeline
         float post_exposure_scale = 1.0f;
     };
 
-    // Volume の Exposure（無効なら既定の Physical Camera）から設定を作る。
+    // Volume の Exposure（無効なら既定の Physical Camera）から設定を作る。未実装の項目（Mask、Procedural、Luminance
+    // Source の ColorBuffer 以外、Curve Remapping）が使われたら、呼び出し側が持つフラグで警告を 1 回だけ出す。
     [[nodiscard]] ExposureSettings MakeExposureSettings(const VolumeStack& stack, float camera_ev100,
-                                                        float delta_seconds, float post_exposure_scale);
+                                                        float delta_seconds, float post_exposure_scale, bool& unimplemented_warned);
 
     // 露出のバッファと、ヒストグラムと適応の 2 つのコンピュート。ビューごとに 1 つ持ち、フレームをまたぐ。
     class ExposureState

@@ -8,6 +8,7 @@
 #include "ColorSpace.hlsli"
 #include "LensDistortion.hlsli"
 #include "Sampling.hlsli"
+#include "../Exposure.hlsli"
 
 static const int LUT_SIZE = 32;
 static const uint UBER_FLAG_LENS_DISTORTION = 1u << 0;
@@ -59,7 +60,7 @@ float3 ApplyExposure(float3 color)
         return color;
     }
     ByteAddressBuffer buffer = ResourceDescriptorHeap[exposure_index];
-    return color * asfloat(buffer.Load(16));
+    return color * asfloat(buffer.Load(EXPOSURE_OFFSET_UBER_SCALE));
 }
 
 // 8 タップの手動の三線形。テクセルの中心は整数の位置（LogC の 0 と 1 が最初と最後のテクセル）。

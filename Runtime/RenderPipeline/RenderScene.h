@@ -140,6 +140,9 @@ namespace SDEngine::RenderPipeline
         std::optional<Float3> uniform_environment;
         // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格 FR-RND-01 まで）が使う仮のもの。
         Float3 ambient = {0.1f, 0.1f, 0.1f};
+        // 前のフレームからの経過時間（秒。露出の適応に使う）。RenderExtractSystem が毎フレーム入れる。入れない呼び出し
+        // （テスト）は 1/60 秒（Scene の STEP_DELTA_SECONDS と同じ値。RenderPipeline は Scene を参照しない）。
+        float delta_seconds = 1.0f / 60.0f;
 
         // 中身を空にする。確保した容量は残す。ambient は変えない。
         void Clear() noexcept;

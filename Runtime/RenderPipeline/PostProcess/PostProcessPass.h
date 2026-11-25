@@ -49,7 +49,9 @@ namespace SDEngine::RenderPipeline
         uint32_t width = 0;
         uint32_t height = 0;
         bool agx_warned = false;                       // AgX 未実装の警告を出したか（ビューごとに 1 回）
+        bool exposure_warned = false;                  // Exposure の未実装の項目の警告を出したか（ビューごとに 1 回）
         uint64_t stack_hash = 0;                       // VolumeStack のハッシュ（LUT の焼き直しの判定。D-PP-02）
+        float delta_seconds = 1.0f / 60.0f;            // 前のフレームからの経過時間（秒）。呼び出し側が入れる（露出の適応）
         float camera_ev100 = 0.0f;                     // カメラの EV100（Physical Camera の露出と、Fixed の基準）
         std::unique_ptr<ExposureState> exposure_state; // 露出のバッファと計算（FR-PP-03）
         bool encode_srgb = false;                      // 出力が sRGB の形式でないとき、Final が符号化する

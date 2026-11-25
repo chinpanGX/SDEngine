@@ -112,6 +112,7 @@ namespace SDEngine
         RenderExtractContext& extract = GetRenderExtractContext();
         RenderPipeline::RenderScene& out = extract.scene;
         out.Clear();
+        out.delta_seconds = context.time.delta_seconds;
 
         // カメラ: 最初の有効でアクティブなものを描く。Volume パネルの Camera
         // の候補には、有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。

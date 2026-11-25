@@ -48,9 +48,17 @@ namespace SDEngine::RenderPipeline
     }
 
     ExposureSettings MakeExposureSettings(const VolumeStack& stack, float camera_ev100, float delta_seconds,
-                                          float post_exposure_scale)
+                                          float post_exposure_scale, bool& unimplemented_warned)
     {
         const Exposure& exposure = stack.Get<Exposure>();
+        if (exposure.IsActive() && !unimplemented_warned &&
+            (exposure.use_mask.value || exposure.use_procedural_mask.value || exposure.use_curve_remapping.value ||
+             exposure.luminance_source.value != ExposureLuminanceSource::ColorBuffer))
+        {
+            unimplemented_warned = true;
+            LogWarning("Exposure の Mask、Procedural、Luminance Source（Color Buffer 以外）、Curve Remapping は未実装。"
+                       "無視する");
+        }
         ExposureSettings settings;
         settings.mode = exposure.IsActive() ? static_cast<int32_t>(exposure.mode.value)
                                             : static_cast<int32_t>(ExposureMode::PhysicalCamera);

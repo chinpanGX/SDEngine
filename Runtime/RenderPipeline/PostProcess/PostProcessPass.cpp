@@ -23,9 +23,6 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         constexpr Rhi::Format UBER_FORMAT = Rhi::Format::Rgba16Float;
-        // 露出の適応の 1 フレームの時間。RenderPipeline は Scene に依存しないので固定の 1/60 秒（STEP_DELTA_SECONDS
-        // と同じ）。
-        constexpr float EXPOSURE_DELTA_SECONDS = 1.0f / 60.0f;
 
         // まだ作っていない効果のスタブ（D-PP-01 の順。関数の並びが順序を表す）。Volume のオーバーライド
         // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>（FR-VOL-04）でパスを足す。
@@ -131,7 +128,8 @@ namespace SDEngine::RenderPipeline
 
         AddExposurePasses(
             graph, *state.exposure_state, *state.heap, *state.root,
-            MakeExposureSettings(stack, camera_ev100, EXPOSURE_DELTA_SECONDS, state.parameters.post_exposure_scale),
+            MakeExposureSettings(stack, camera_ev100, state.delta_seconds, state.parameters.post_exposure_scale,
+                                 state.exposure_warned),
             width, height, scene_color);
         AddDepthOfFieldStub(graph, stack);
         AddMotionBlurStub(graph, stack);

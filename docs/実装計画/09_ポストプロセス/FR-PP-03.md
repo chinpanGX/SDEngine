@@ -140,3 +140,4 @@ TEST_CASE("automatic histogram exposure converges to the CPU target within the s
 ### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
 
 11. MToon の `ToonExposureCompensate()`（FR-TOON-02 の決めたこと 5）は、この要件のあと、Lit と同じプリエクスポージャの係数 `GetPreExposure()`（前のフレームで求めた露出）を使う。MToon は光の色と強さに `GetPreExposure()` を掛けて色を求め、Scene Color にそのまま書く。Tonemap（Uber）が露出を掛けなくなるので、`ToonExposureCompensate()` は割らずにそのまま返す形にする（関数は残す）。Emission と MatCap は露出を掛けずに書く（FR-TOON-02 の前と同じ見え方）。`test_toon_*` の候補は、Default Profile の Physical Camera（決めたこと 8）で前と同じ露出になるので変わらないことを確かめ、変わるときは D-TST-12 で扱う。FR-TOON-02 の決めたこと 6 に同じ内容を書いた。理由: 露出の出どころを Lit と 1 つにそろえ、露出が 2 回掛かることも 0 回になることもない。
+12. 実装での名前（補足）: 露出のスタブは `MakeExposureSettings`（`ExposureState.h`）と `AddExposurePasses`、`AddExposurePreparePass` になった。経過時間は `RenderScene::delta_seconds` から `PostProcessViewState::delta_seconds` に渡す。
