@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 
 #include "Core/Result.h"
 #include "RenderHardwareInterface/Buffer.h"
@@ -66,10 +67,17 @@ namespace SDEngine::RenderPipeline
         AtmosphereLuts(const AtmosphereLuts&) = delete;
         AtmosphereLuts& operator=(const AtmosphereLuts&) = delete;
 
-        // 3 つの大気 LUT に続けて、環境キューブ、SH9、プリフィルタ、DFG の Dispatch を積む。SetDescriptorHeaps
-        // は呼び出し側が済ませておく。params_srv は 8 個の float4 の SRV の番号。
-        void Record(RenderHardwareInterface::CommandList& commands, const RenderHardwareInterface::RootSignature& root,
-                    uint32_t params_srv);
+        // 3 つの大気 LUT（Transmittance、Multi-Scattering、Sky-View）を作る Dispatch を積む。SetDescriptorHeaps
+        // は呼び出し側が 済ませておく。params_srv は 8 個の float4 の SRV の番号。
+        void RecordLuts(RenderHardwareInterface::CommandList& commands,
+                        const RenderHardwareInterface::RootSignature& root, uint32_t params_srv);
+
+        // 環境キューブの faces の面を Sky-View から作り、swap のときは続けて SH9
+        // とプリフィルタを作り直す（FR-TOD-03）。 DFG は最初の 1 回だけ。RecordLuts のあとに呼ぶ。faces が空で swap
+        // でなければ何もしない。
+        void RecordCube(RenderHardwareInterface::CommandList& commands,
+                        const RenderHardwareInterface::RootSignature& root, uint32_t params_srv,
+                        std::span<const uint32_t> faces, bool swap);
 
         [[nodiscard]] RenderHardwareInterface::Buffer& GetSkyView() noexcept
         {
@@ -113,6 +121,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> sh9_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> prefilter_pipeline;
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> dfg_pipeline;
+        void TransitionToUav(RenderHardwareInterface::CommandList& commands);
+
         bool dfg_built = false;
         RenderHardwareInterface::ResourceState state = RenderHardwareInterface::ResourceState::Common;
     };

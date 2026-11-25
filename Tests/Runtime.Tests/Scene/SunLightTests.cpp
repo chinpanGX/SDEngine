@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "Common/TestGuid.h"
+#include "Core/Log.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Light.h"
 #include "Scene/ReflectionProbe.h"
@@ -8,6 +9,7 @@
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SunLight.h"
+#include "Scene/TimeOfDay.h"
 
 using SDEngine::Tests::TestGuid;
 using namespace SDEngine::Scene;
@@ -21,6 +23,39 @@ namespace
         entity->Add(Light{.type = type, .color = color, .intensity = intensity});
         return *entity;
     }
+
+    Entity AddTimeOfDay(Scene& scene, uint32_t id, const Entity& sun_source)
+    {
+        auto entity = scene.CreateEntity(TestGuid(id));
+        REQUIRE(entity.has_value());
+        entity->Add(TimeOfDay{.sun_source = SDEngine::EntityRef{sun_source.GetGuid()}});
+        return *entity;
+    }
+
+    // TimeOfDay の警告の件数を数える（ログの受け口を差し替える）。
+    class WarningCounter
+    {
+      public:
+        WarningCounter()
+        {
+            this->handle = SDEngine::AddLogSink([this](const SDEngine::LogEntry& entry) {
+                if (entry.level == SDEngine::LogLevel::Warning && entry.category == "TimeOfDay")
+                {
+                    ++this->count;
+                }
+            });
+        }
+        ~WarningCounter()
+        {
+            SDEngine::RemoveLogSink(this->handle);
+        }
+        WarningCounter(const WarningCounter&) = delete;
+        WarningCounter& operator=(const WarningCounter&) = delete;
+        int count = 0;
+
+      private:
+        SDEngine::LogSinkHandle handle{};
+    };
 }
 
 // 受け入れ条件（FR-RND-05 の太陽の決め方）
@@ -129,4 +164,41 @@ TEST_CASE("ResolveSunLight resolves a deleted sun source again when the entity c
     CHECK(ResolveSunLight(scene)->GetGuid() == bright.GetGuid());
     AddLight(scene, 1, LightType::Directional, 1.0f);
     CHECK(ResolveSunLight(scene)->GetGuid() == first_guid);
+}
+
+// 受け入れ条件（FR-TOD-03 の Sun Source の食い違い。D-TOD-04）
+TEST_CASE("a mismatch between the lighting sun source and the time of day sun source is warned once")
+{
+    Scene scene;
+    const Entity lighting_sun = AddLight(scene, 1, LightType::Directional, 1.0f);
+    const Entity rotated_sun = AddLight(scene, 2, LightType::Directional, 1.0f);
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(lighting_sun.GetGuid())});
+    AddTimeOfDay(scene, 3, rotated_sun);
+    WarningCounter log;
+    SunSourceMismatchState state;
+    for (int frame = 0; frame < 3; ++frame)
+    {
+        CheckSunSourceMismatch(scene, state);
+    }
+    CHECK(log.count == 1);
+    // 直したら出ない。もう一度ずらすと、また 1 回出る。
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(rotated_sun.GetGuid())});
+    CheckSunSourceMismatch(scene, state);
+    CHECK(log.count == 1);
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(lighting_sun.GetGuid())});
+    CheckSunSourceMismatch(scene, state);
+    CHECK(log.count == 2);
+}
+
+TEST_CASE("no warning when both sun sources are the same light or there is no time of day")
+{
+    Scene scene;
+    const Entity sun = AddLight(scene, 1, LightType::Directional, 1.0f);
+    scene.SetRenderSettings(RenderSettings{.sun_file_id = EntityFileId(sun.GetGuid())});
+    WarningCounter log;
+    SunSourceMismatchState state;
+    CheckSunSourceMismatch(scene, state); // Time Of Day が無い
+    AddTimeOfDay(scene, 3, sun);
+    CheckSunSourceMismatch(scene, state); // 同じライト
+    CHECK(log.count == 0);
 }

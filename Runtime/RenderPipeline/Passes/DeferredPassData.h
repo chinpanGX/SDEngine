@@ -7,11 +7,13 @@
 
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
+#include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/ReflectionProbeCapture.h"
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
+#include "RenderPipeline/SunState.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -110,6 +112,11 @@ namespace SDEngine::RenderPipeline
         std::array<float, 32> atmosphere_params = {};
         std::array<float, 32> atmosphere_uploaded = {};
         bool atmosphere_valid = false;
+        // 環境キューブを面ごとに更新する（FR-TOD-03）。sun_moved は Render ごとに SunState から書く。
+        SunState sun_state;
+        EnvironmentCubeSchedule cube_schedule;
+        bool sun_moved = false;
+        bool cube_built = false;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。

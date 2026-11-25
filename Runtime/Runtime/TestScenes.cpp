@@ -1094,13 +1094,33 @@ namespace SDEngine
             return RenderSky(device, request, "test_sky_2.scene");
         }
 
+        // 時刻で太陽の向きが変わる空・影・環境光（FR-TOD-03）。停止中は Time Of Day が回転を書かないので、
+        // シーンのライトの回転に、その時刻の向き（ComputeSunLightRotation(ComputeSunDirection(時刻,
+        // 35))）を焼き込んである。
+        Result<TestSceneImage> RenderTimeOfDay000(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_000.scene");
+        }
+        Result<TestSceneImage> RenderTimeOfDay025(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_025.scene");
+        }
+        Result<TestSceneImage> RenderTimeOfDay050(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_050.scene");
+        }
+        Result<TestSceneImage> RenderTimeOfDay075(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_075.scene");
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 15> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
+        constexpr std::array<TestScene, 19> TEST_SCENES = {{{"test_triangle", &RenderTriangle},
                                                             {"test_textured_quad", &RenderTexturedQuad},
                                                             {"test_sponza", &RenderSponza},
                                                             {"test_primitives", &RenderPrimitives},
@@ -1114,7 +1134,11 @@ namespace SDEngine
                                                             {"test_shadows", &RenderShadows},
                                                             {"test_sky_60", &RenderSky60},
                                                             {"test_sky_15", &RenderSky15},
-                                                            {"test_sky_2", &RenderSky2}}};
+                                                            {"test_sky_2", &RenderSky2},
+                                                            {"test_time_of_day_000", &RenderTimeOfDay000},
+                                                            {"test_time_of_day_025", &RenderTimeOfDay025},
+                                                            {"test_time_of_day_050", &RenderTimeOfDay050},
+                                                            {"test_time_of_day_075", &RenderTimeOfDay075}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

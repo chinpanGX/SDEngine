@@ -372,6 +372,11 @@ namespace SDEngine::RenderPipeline
         return renderer;
     }
 
+    bool DeferredRenderer::SunBelowHorizon(const RenderScene& scene)
+    {
+        return scene.sun && !scene.uniform_environment && scene.sun->to_light.y < -0.001f;
+    }
+
     std::array<float, 32> DeferredRenderer::ComputeAtmosphereParams(const RenderScene& scene)
     {
         // Volume の解決はまだ renderer に無いので、PhysicallyBasedSky の既定値を使う。太陽が無いときは、光の色
@@ -576,12 +581,26 @@ namespace SDEngine::RenderPipeline
                 frame.to_light = light.to_light;
                 frame.light_radiance = {light.color.x * light.intensity, light.color.y * light.intensity,
                                         light.color.z * light.intensity};
+                if (SunBelowHorizon(scene))
+                {
+                    frame.light_radiance = {0, 0, 0}; // 地平線の下の太陽は、直接光を出さない（FR-TOD-03）
+                }
                 break;
             }
         }
         std::memcpy(base, &frame, sizeof(frame));
         d.frame_offset = base_offset;
         d.atmosphere_params = ComputeAtmosphereParams(scene);
+        {
+            // 太陽が動いたか（空のキューブの更新の契機。FR-TOD-03）。一様な環境のときは、その放射輝度。
+            const Float3 radiance = scene.uniform_environment ? *scene.uniform_environment
+                                    : scene.sun               ? Float3{scene.sun->color.x * scene.sun->intensity,
+                                                                       scene.sun->color.y * scene.sun->intensity,
+                                                                       scene.sun->color.z * scene.sun->intensity}
+                                                              : Float3{0, 0, 0};
+            d.sun_moved = d.sun_state.Update(scene.sun ? scene.sun->to_light : Float3{0, 1, 0}, radiance,
+                                             scene.uniform_environment.has_value());
+        }
         d.environment_intensity = scene.environment_intensity;
         d.reflection_intensity = scene.reflection_intensity;
 
@@ -731,7 +750,7 @@ namespace SDEngine::RenderPipeline
             {
                 continue;
             }
-            if (light.cast_shadows)
+            if (light.cast_shadows && !SunBelowHorizon(scene)) // 地平線の下の太陽は影を描かない（FR-TOD-03）
             {
                 const CascadedShadowSetup setup =
                     ComputeCascadedShadowSetup(*view.camera, aspect, light.to_light, d.shadow_settings);

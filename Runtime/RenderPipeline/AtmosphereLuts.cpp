@@ -107,7 +107,7 @@ namespace SDEngine::RenderPipeline
         return luts;
     }
 
-    void AtmosphereLuts::Record(Rhi::CommandList& commands, const Rhi::RootSignature& root, uint32_t params_srv)
+    void AtmosphereLuts::TransitionToUav(Rhi::CommandList& commands)
     {
         if (this->state != Rhi::ResourceState::UnorderedAccess)
         {
@@ -120,6 +120,11 @@ namespace SDEngine::RenderPipeline
             }
             this->state = Rhi::ResourceState::UnorderedAccess;
         }
+    }
+
+    void AtmosphereLuts::RecordLuts(Rhi::CommandList& commands, const Rhi::RootSignature& root, uint32_t params_srv)
+    {
+        this->TransitionToUav(commands);
         std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants = {};
         constants[0] = params_srv;
         constants[1] = this->transmittance->GetUavIndex();
@@ -140,8 +145,14 @@ namespace SDEngine::RenderPipeline
         commands.SetComputeRootConstants(constants);
         commands.Dispatch((AtmosphereLutSizes::SKY_VIEW_W + 7) / 8, (AtmosphereLutSizes::SKY_VIEW_H + 7) / 8, 1);
         commands.UavBarrier(*this->sky_view);
+    }
 
-        // 環境光。キューブ → SH9 とプリフィルタ（キューブを読む）。DFG は下で最初の 1 回だけ積む。
+    void AtmosphereLuts::RecordCube(Rhi::CommandList& commands, const Rhi::RootSignature& root, uint32_t params_srv,
+                                    std::span<const uint32_t> faces, bool swap)
+    {
+        this->TransitionToUav(commands);
+        // 環境光。キューブ → SH9 とプリフィルタ（6 面そろったときだけ。キューブを読む）。DFG は下で最初の 1
+        // 回だけ積む。
         std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> env = {};
         env[0] = params_srv;
         env[1] = this->env_cube->GetUavIndex();
@@ -149,20 +160,31 @@ namespace SDEngine::RenderPipeline
         env[3] = this->sh9->GetUavIndex();
         env[4] = this->prefilter->GetUavIndex();
         env[5] = this->dfg->GetUavIndex();
-        commands.SetComputePipeline(root, *this->cube_pipeline);
-        commands.SetComputeRootConstants(env);
-        commands.Dispatch((EnvironmentSizes::CUBE_TEXELS + 63) / 64, 1, 1);
-        commands.UavBarrier(*this->env_cube);
+        if (!faces.empty())
+        {
+            commands.SetComputePipeline(root, *this->cube_pipeline);
+            for (const uint32_t face : faces)
+            {
+                env[9] = face;
+                commands.SetComputeRootConstants(env);
+                commands.Dispatch((EnvironmentSizes::CUBE_TEXELS / 6 + 63) / 64, 1, 1);
+            }
+            commands.UavBarrier(*this->env_cube);
+        }
+        env[9] = 0;
 
-        commands.SetComputePipeline(root, *this->sh9_pipeline);
-        commands.SetComputeRootConstants(env);
-        commands.Dispatch(1, 1, 1);
-        commands.UavBarrier(*this->sh9);
+        if (swap)
+        {
+            commands.SetComputePipeline(root, *this->sh9_pipeline);
+            commands.SetComputeRootConstants(env);
+            commands.Dispatch(1, 1, 1);
+            commands.UavBarrier(*this->sh9);
 
-        commands.SetComputePipeline(root, *this->prefilter_pipeline);
-        commands.SetComputeRootConstants(env);
-        commands.Dispatch((EnvironmentSizes::PrefilterTexels() + 63) / 64, 1, 1);
-        commands.UavBarrier(*this->prefilter);
+            commands.SetComputePipeline(root, *this->prefilter_pipeline);
+            commands.SetComputeRootConstants(env);
+            commands.Dispatch((EnvironmentSizes::PrefilterTexels() + 63) / 64, 1, 1);
+            commands.UavBarrier(*this->prefilter);
+        }
 
         // DFG は大気に依らないので最初の 1 回だけ（解像度は定数で、実行中に変わらない）。
         if (!this->dfg_built)
