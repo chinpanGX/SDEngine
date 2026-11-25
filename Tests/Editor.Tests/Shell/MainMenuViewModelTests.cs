@@ -62,8 +62,12 @@ public sealed class MainMenuViewModelTests
     {
         var registry = EditorRegistry.Scan([typeof(PanelIds).Assembly]);
         var window = MainMenuViewModel.Create(new FakeShellCommands(), registry.Panels).Items.Single(item => item.Header == "Window");
-        Assert.Equal(registry.Panels.Select(panel => panel.Title), window.Children.Select(item => item.Header));
-        Assert.Equal(PanelIds.All.Count, window.Children.Count);
+        // Lighting は Window > Rendering の下（利用者の決定 2026-11-25）。ほかのパネルは Window の直下に並ぶ。
+        var rendering = window.Children.Single(item => item.Header == "Rendering");
+        Assert.Equal(["Lighting"], rendering.Children.Select(item => item.Header));
+        var titles = window.Children.Where(item => item != rendering).Concat(rendering.Children).Select(item => item.Header);
+        Assert.Equal(registry.Panels.Select(panel => panel.Title).Order(), titles.Order());
+        Assert.Equal(PanelIds.All.Count + 1, titles.Count());
     }
 }
 

@@ -22,6 +22,7 @@ public sealed class LightingWindowEnvironmentTests
     {
         using var app = EditorApp.Launch(testScene: "Tests/Scenes/lighting_environment.scene");
         app.WaitForElementAnywhere("Menu.Window", s_wait)!.AsMenuItem().Expand();
+        app.WaitForElementAnywhere("Menu.Rendering", s_wait)!.AsMenuItem().Expand();
         app.WaitForElementAnywhere("Menu.Lighting", s_wait)!.AsMenuItem().Invoke();
 
         var found = Items.Select(item =>

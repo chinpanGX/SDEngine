@@ -11,9 +11,12 @@
         <Grid Margin="0,2">
             <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <TextBlock Text="Sky" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="{Binding Sky}"
-                       AutomationProperties.Name="Sky"
-                       AutomationProperties.AutomationId="Lighting.Environment.Sky" />
+            <!-- Sky は Physically Based Sky だけなので、選べない ComboBox で出す（TextBlock は UI Automation の制御ビューに出ない）。 -->
+            <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                      AutomationProperties.Name="Sky"
+                      AutomationProperties.AutomationId="Lighting.Environment.Sky">
+                <ComboBoxItem Content="{Binding Sky}" />
+            </ComboBox>
         </Grid>
         <Grid Margin="0,2">
             <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
