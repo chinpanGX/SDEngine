@@ -55,17 +55,20 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
         normalize(TransformAffine(previous_normal_bind, 0.0, previous0, previous1, previous2));
     float4 clip_position;
     float4 previous_clip_position;
-    if (outline.x == MTOON_OUTLINE_SCREEN)
+    // Outline Only（FR-DBG-09）: 実寸（Factor 0.0008 m は遠景で 1 画素未満）だと線が途切れて見えるので、画面で 1.5 画素の幅に固定する。
+    const bool debug_outline_only = toon_debug_view == MTOON_DEBUG_OUTLINE_ONLY;
+    if (outline.x == MTOON_OUTLINE_SCREEN || debug_outline_only)
     {
         // 画面での向きは、法線を投影した NDC の向き。縦横比を掛けて、ピクセルでの向きにする。
         const float4 screen = asfloat(ring.Load4(frame_ring_offset + FRAME_SCREEN));
         const float aspect = screen.x / screen.y;
         const float2 projected = mul(float4(world_normal, 0.0), view_projection).xy;
         const float2 previous_projected = mul(float4(previous_world_normal, 0.0), previous_view_projection).xy;
+        const float width_factor = debug_outline_only ? 1.5 / screen.y : outline.y;
         const float3 offset =
-            MToonOutlineOffsetScreen(float3(projected.x * aspect, projected.y, 0.0), outline.y, width_g, aspect);
+            MToonOutlineOffsetScreen(float3(projected.x * aspect, projected.y, 0.0), width_factor, width_g, aspect);
         const float3 previous_offset = MToonOutlineOffsetScreen(
-            float3(previous_projected.x * aspect, previous_projected.y, 0.0), outline.y, width_g, aspect);
+            float3(previous_projected.x * aspect, previous_projected.y, 0.0), width_factor, width_g, aspect);
         clip_position = mul(float4(world_position, 1.0), view_projection);
         previous_clip_position = mul(float4(previous_position, 1.0), previous_view_projection);
         clip_position.xy += offset.xy * clip_position.w;
