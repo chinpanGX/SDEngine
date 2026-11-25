@@ -116,6 +116,7 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
                                       cluster_index, input.world_position,
                                       normal, view, diffuse_color, f0, roughness, n_dot_v);
     color += emission;
+    color *= GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)); // プリエクスポージャ（FR-PP-03）
     // Premultiplied Alpha。
     return float4(color * alpha, alpha);
 }

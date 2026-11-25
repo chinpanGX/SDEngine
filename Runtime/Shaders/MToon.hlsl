@@ -114,7 +114,8 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
     const float4 rim = asfloat(ring.Load4(object_ring_offset + TOON_RIM));
     const float4 params = asfloat(ring.Load4(object_ring_offset + TOON_PARAMS));
     const uint4 flags = ring.Load4(object_ring_offset + TOON_FLAGS);
-    const float exposure = params.w;
+    // 光に掛ける露出。CPU の params.w（1）に、前のフレームの露出（プリエクスポージャ。FR-PP-03）を掛ける。
+    const float exposure = params.w * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE));
 
     SamplerState texture_sampler = SamplerDescriptorHeap[sampler_index];
     const float4 base_sample = SampleToonTexture(ring, texture_sampler, 0, input.uv);
@@ -183,7 +184,7 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
     MToonLight main_light;
     {
         main_light.direction = to_light;
-        main_light.color = light_color;
+        main_light.color = light_color * exposure;
         main_light.shadow_attenuation = SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);
         direct += MToonDirectLight(surface, main_light);
     }
@@ -235,9 +236,9 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
         // 式の途中の値（FR-DBG-09）。Tonemap の露出の掛け算と PBR Neutral を打ち消して、値をそのまま出す
         // （Toon は Tonemap より前の Scene Color に描くため、逆関数で戻す）。
         const float3 term = MToonDebugTerm((int)toon_debug_view, surface, main_light, direct, sh9);
-        return ToonExposureCompensate(PbrNeutralInverse(term), exposure);
+        return ToonExposureCompensate(PbrNeutralInverse(term));
     }
-    return ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9), exposure);
+    return ToonExposureCompensate(MToonShadeCombine(surface, direct, sh9));
 }
 
 // Toon Forward（OPAQUE と MASK。深度 EQUAL）。Scene Color とモーションベクトルへ書く。

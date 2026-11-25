@@ -26,6 +26,7 @@
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
@@ -33,12 +34,14 @@
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/DeferredRenderer.h"
 #include "RenderPipeline/Debug/DrawMode.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::Tests
 {
@@ -219,6 +222,73 @@ namespace SDEngine::Tests
             return values;
         }
 
+        // 露出のバッファ（FR-PP-03）の全体を、4 バイトの語の並びで読み戻す。[0] 現在、[2] EV（float のビット）、[8..]
+        // ビン。
+        std::vector<uint32_t> ReadExposureWords()
+        {
+            namespace Rhi = RenderHardwareInterface;
+            RenderPipeline::ExposureState* exposure = this->renderer->GetExposureState();
+            REQUIRE(exposure != nullptr);
+            auto readback = Rhi::ReadbackBuffer::CreateForBuffer(*this->device, RenderPipeline::EXPOSURE_BUFFER_SIZE);
+            REQUIRE(readback.has_value());
+            auto list = Rhi::CommandList::Create(*this->device);
+            REQUIRE(list.has_value());
+            REQUIRE((*list)->Begin().has_value());
+            exposure->RecordCopyToReadback(**list, **readback);
+            REQUIRE((*list)->End().has_value());
+            REQUIRE(this->device->ExecuteAndWait(**list).has_value());
+            const auto bytes = (*readback)->Read();
+            REQUIRE(bytes.has_value());
+            std::vector<uint32_t> words(bytes->size() / sizeof(uint32_t));
+            std::memcpy(words.data(), bytes->data(), words.size() * sizeof(uint32_t));
+            return words;
+        }
+
+        // 画素 rgba8（RGBA8。width * height * 4 バイト）を Scene Color として、露出のヒストグラムを 1 回だけ回し、
+        // 128 ビンの度数を読み戻す。ExposureState は新しく作る（Adapt は回さないので、ビンは 0 に戻らない）。
+        std::vector<uint32_t> RunExposureHistogram(uint32_t texture_width, uint32_t texture_height,
+                                                   const std::vector<uint8_t>& rgba8, int32_t metering_mode)
+        {
+            namespace Rhi = RenderHardwareInterface;
+            REQUIRE(rgba8.size() == size_t{texture_width} * texture_height * 4);
+            auto root = Rhi::RootSignature::Create(*this->device);
+            REQUIRE(root.has_value());
+            auto state = RenderPipeline::ExposureState::Create(*this->device, *this->heap, **root);
+            REQUIRE(state.has_value());
+            auto readback = Rhi::ReadbackBuffer::CreateForBuffer(*this->device, RenderPipeline::EXPOSURE_BUFFER_SIZE);
+            REQUIRE(readback.has_value());
+
+            REQUIRE(this->frames->BeginFrame().has_value());
+            this->textures->Collect();
+            Asset::TextureImage image;
+            image.format = Asset::TextureFormat::Rgba8Unorm;
+            image.width = texture_width;
+            image.height = texture_height;
+            image.mips.push_back({texture_width, texture_height, rgba8});
+            auto uploaded = this->textures->Upload(image);
+            REQUIRE(uploaded.has_value());
+            Rhi::CommandList& commands = this->frames->GetCommandList();
+            commands.SetDescriptorHeaps(*this->heap);
+            RenderPipeline::ExposureSettings settings;
+            settings.metering_mode = metering_mode;
+            (*state)->RecordHistogram(commands, **root, uploaded->GetSrvIndex(), texture_width, texture_height,
+                                      settings);
+            (*state)->RecordCopyToReadback(commands, **readback);
+            REQUIRE(this->frames->EndFrame().has_value());
+            REQUIRE(this->frames->WaitIdle().has_value());
+            this->textures->Release(std::move(*uploaded));
+
+            const auto bytes = (*readback)->Read();
+            REQUIRE(bytes.has_value());
+            std::vector<uint32_t> words(bytes->size() / sizeof(uint32_t));
+            std::memcpy(words.data(), bytes->data(), words.size() * sizeof(uint32_t));
+            const size_t first = RenderPipeline::EXPOSURE_OFFSET_BINS / sizeof(uint32_t);
+            return std::vector<uint32_t>(words.begin() + first, words.begin() + first + 128);
+        }
+
+        // Render が使う Volume スタック。nullptr なら既定（Volume 無し）。
+        const RenderPipeline::VolumeStack* volume_stack = nullptr;
+
         // scene を 1 フレーム描いて、Scene Color と Motion Vectors を読み戻す。
         DeferredFrame Render(const RenderPipeline::RenderScene& scene,
                              RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded,
@@ -273,7 +343,7 @@ namespace SDEngine::Tests
             view.skip_render_features = this->skip_render_features;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
-                                   output_handle);
+                                   output_handle, this->volume_stack);
             const RenderGraph::TextureHandle scene_color = this->renderer->GetSceneColor();
             const RenderGraph::TextureHandle motion = this->renderer->GetGBufferTargets().motion_vectors;
             const RenderGraph::TextureHandle debug_view_handle = this->renderer->GetDebugView();

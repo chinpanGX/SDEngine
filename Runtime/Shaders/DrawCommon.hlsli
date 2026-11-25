@@ -27,6 +27,8 @@ cbuffer DrawConstants : register(b0)
     uint toon_debug_view;  // MTOON_DEBUG_*（FR-DBG-09。Toon 以外のシェーダは見ない）
 };
 
+#include "Exposure.hlsli"
+
 static const uint FRAME_VIEW_PROJ = 0;
 static const uint FRAME_PREVIOUS_VIEW_PROJ = 64;
 static const uint FRAME_INVERSE_VIEW_PROJ = 128;
@@ -34,6 +36,7 @@ static const uint FRAME_CAMERA = 192;           // float3 カメラの位置 + u
 static const uint FRAME_LIGHT_DIRECTION = 208;  // float3 光へ向かう向き
 static const uint FRAME_LIGHT_RADIANCE = 224;   // float3 色 x 強さ
 static const uint FRAME_SCREEN = 240;           // float4 幅、高さ、1 / 幅、1 / 高さ
+static const uint FRAME_EXPOSURE = 236;         // uint 露出のバッファの SRV の番号（FR-PP-03。0 なら掛けない）
 
 static const uint OBJECT_WORLD = 0;            // float4 x 3（列 0、1、2）
 static const uint OBJECT_PREVIOUS_WORLD = 48;  // float4 x 3

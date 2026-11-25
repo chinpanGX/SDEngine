@@ -23,12 +23,12 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         constexpr Rhi::Format UBER_FORMAT = Rhi::Format::Rgba16Float;
+        // 露出の適応の 1 フレームの時間。RenderPipeline は Scene に依存しないので固定の 1/60 秒（STEP_DELTA_SECONDS
+        // と同じ）。
+        constexpr float EXPOSURE_DELTA_SECONDS = 1.0f / 60.0f;
 
         // まだ作っていない効果のスタブ（D-PP-01 の順。関数の並びが順序を表す）。Volume のオーバーライド
         // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>（FR-VOL-04）でパスを足す。
-        void AddExposureStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        } // FR-PP-03
         void AddDepthOfFieldStub(RenderGraph::RenderGraph&, const VolumeStack&)
         {
         } // FR-PP-05
@@ -75,6 +75,12 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(lut.error());
         }
         state->lut = std::move(*lut);
+        auto exposure_state = ExposureState::Create(device, heap, root);
+        if (!exposure_state)
+        {
+            return std::unexpected(exposure_state.error());
+        }
+        state->exposure_state = std::move(*exposure_state);
         auto uber = MakeFullscreenPipeline(device, root, compiler, shader_directory, "Uber.hlsl", UBER_FORMAT);
         if (!uber)
         {
@@ -102,13 +108,13 @@ namespace SDEngine::RenderPipeline
     }
 
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
-                              uint32_t width, uint32_t height, float exposure, bool dither,
+                              uint32_t width, uint32_t height, float camera_ev100, bool dither,
                               RenderGraph::TextureHandle scene_color, RenderGraph::TextureHandle output)
     {
         state.parameters = MakeColorGradingParameters(stack, state.agx_warned);
         state.width = width;
         state.height = height;
-        state.exposure = exposure;
+        state.camera_ev100 = camera_ev100;
         state.dither = dither;
         state.stack_hash = stack.ComputeHash();
         PostProcessViewState* s = &state;
@@ -123,7 +129,10 @@ namespace SDEngine::RenderPipeline
         }
         s->final_constants.grain_index = state.grain_index;
 
-        AddExposureStub(graph, stack);
+        AddExposurePasses(
+            graph, *state.exposure_state, *state.heap, *state.root,
+            MakeExposureSettings(stack, camera_ev100, EXPOSURE_DELTA_SECONDS, state.parameters.post_exposure_scale),
+            width, height, scene_color);
         AddDepthOfFieldStub(graph, stack);
         AddMotionBlurStub(graph, stack);
         AddPaniniProjectionStub(graph, stack);
@@ -160,7 +169,7 @@ namespace SDEngine::RenderPipeline
                 UberConstants constants = s->uber_constants;
                 constants.scene_color_index = context.GetSrvIndex(scene_color);
                 constants.lut_index = s->lut->GetTexture().GetSrvIndex();
-                constants.exposure = s->exposure * s->parameters.post_exposure_scale;
+                constants.exposure_index = s->exposure_state->GetSrvIndex();
                 if (s->bloom_plan.levels > 0)
                 {
                     constants.bloom_index = context.GetSrvIndex(s->bloom_result);

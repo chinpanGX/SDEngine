@@ -32,6 +32,7 @@ namespace SDEngine::RenderPipeline
 {
     class VolumeStack;
     struct PostProcessViewState;
+    class ExposureState;
 }
 
 namespace SDEngine::RenderPipeline
@@ -100,6 +101,8 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
         // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
+        // 露出のバッファと計算（FR-PP-03）。Render を呼ぶまでは null。テストが露出の値を読み戻すのに使う。
+        [[nodiscard]] ExposureState* GetExposureState() const noexcept;
 
       private:
         DeferredRenderer(RenderHardwareInterface::DescriptorHeap& heap,

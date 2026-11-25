@@ -160,5 +160,29 @@
     "unit": "m",
     "description": "アニメーションの移動と、CPU の基準実装（double）との差の最大",
     "source": "FR-ANIM-02"
+  },
+  "auto_exposure_convergence": {
+    "value": 0.1,
+    "unit": "EV",
+    "description": "輝度が一様なシーンで、自動露出を 60 フレーム回したあとの EV と、CPU の期待値との差の最大",
+    "source": "FR-PP-03"
+  },
+  "auto_exposure_frames": {
+    "value": 60,
+    "unit": "frames",
+    "description": "auto_exposure_convergence を測るときに回すフレーム数",
+    "source": "FR-PP-03"
+  },
+  "exposure_histogram": {
+    "value": 0,
+    "unit": "count",
+    "description": "自動露出のヒストグラム（128 ビン）の各ビンの度数と、CPU の ComputeHistogramBin で数えた度数との差の最大（完全一致）",
+    "source": "FR-PP-03"
+  },
+  "pre_exposure_ratio": {
+    "value": 1e-3,
+    "unit": "relative",
+    "description": "Compensation を +1 にしたときの Scene Color が 2 倍になる比の、相対誤差の最大",
+    "source": "FR-PP-03"
   }
 }

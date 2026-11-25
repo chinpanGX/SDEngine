@@ -761,6 +761,7 @@ namespace SDEngine::RenderPipeline
         frame.inverse_view_projection = Invert(frame.view_projection);
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
+        frame.exposure_buffer_index = this->post_state->exposure_state->GetSrvIndex();
         frame.screen = {static_cast<float>(view.width), static_cast<float>(view.height),
                         1.0f / static_cast<float>(view.width), 1.0f / static_cast<float>(view.height)};
         // 最初の Directional の光だけを使う。光が無いときは、光なし（色 0）。MToon にも同じ光を渡す。
@@ -770,7 +771,7 @@ namespace SDEngine::RenderPipeline
         {
             if (light.type == RenderLightType::Directional)
             {
-                toon_light = ToonLightInput::Make(light, light.to_light, d.exposure, 1.0f);
+                toon_light = ToonLightInput::Make(light, light.to_light, 1.0f, 1.0f);
                 frame.to_light = light.to_light;
                 frame.light_radiance = {light.color.x * light.intensity, light.color.y * light.intensity,
                                         light.color.z * light.intensity};
@@ -912,8 +913,8 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const MToonMaterialGpu& toon_material = toon_model.mtoon_materials[toon_index];
-            const MToonObjectConstants toon_object = MakeMToonObjectConstants(
-                toon_material, item.world, item.previous_world, d.exposure, toon_light, ambient);
+            const MToonObjectConstants toon_object =
+                MakeMToonObjectConstants(toon_material, item.world, item.previous_world, 1.0f, toon_light, ambient);
             const uint64_t toon_offset = sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
             Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
             std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
@@ -1106,11 +1107,9 @@ namespace SDEngine::RenderPipeline
         d.width = view.width;
         d.height = view.height;
         // カメラが無い（Scene View など）ときは、既定の物理カメラの値で露出を決める。
-        d.exposure = scene.camera
-                         ? ComputeExposureFromEv100(
-                               ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso))
-                         : ComputeExposureFromEv100(
-                               ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
+        d.camera_ev100 = scene.camera
+                             ? ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso)
+                             : ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO);
         d.dither = scene.camera && scene.camera->dithering;
         this->skinning->Prepare(scene, models);
         this->PrepareDraws(scene, view, models, materials);
@@ -1154,6 +1153,7 @@ namespace SDEngine::RenderPipeline
         else
         {
             AddShadowMapPass(graph, d);
+            AddExposurePreparePass(graph, *post_state->exposure_state, this->heap);
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
@@ -1172,7 +1172,7 @@ namespace SDEngine::RenderPipeline
             PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials, *post_state,
                                 this->render_counter);
             AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *post_state, d.width,
-                                 d.height, d.exposure, d.dither, d.scene_color, output);
+                                 d.height, d.camera_ev100, d.dither, d.scene_color, output);
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
         {
@@ -1203,6 +1203,11 @@ namespace SDEngine::RenderPipeline
     const GBufferTargets& DeferredRenderer::GetGBufferTargets() const noexcept
     {
         return this->data.targets;
+    }
+
+    ExposureState* DeferredRenderer::GetExposureState() const noexcept
+    {
+        return this->post_state != nullptr ? this->post_state->exposure_state.get() : nullptr;
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetDebugView() const noexcept

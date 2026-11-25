@@ -50,6 +50,8 @@
     <ClCompile Include="Volume\AnimationCurve.cpp" />
     <ClCompile Include="PostProcess\ColorGradingParameters.cpp" />
     <ClCompile Include="PostProcess\Overrides\ColorAdjustments.cpp" />
+    <ClCompile Include="PostProcess\Overrides\ExposureOverride.cpp" />
+    <ClCompile Include="PostProcess\ExposureState.cpp" />
     <ClCompile Include="PostProcess\Overrides\Tonemapping.cpp" />
     <ClCompile Include="PostProcess\Overrides\WhiteBalance.cpp" />
     <ClCompile Include="PostProcess\Overrides\ChannelMixer.cpp" />
@@ -90,6 +92,8 @@
     <ClInclude Include="PostProcess\ColorGradingLut.h" />
     <ClInclude Include="PostProcess\ColorGradingParameters.h" />
     <ClInclude Include="PostProcess\Overrides\ColorAdjustments.h" />
+    <ClInclude Include="PostProcess\Overrides\ExposureOverride.h" />
+    <ClInclude Include="PostProcess\ExposureState.h" />
     <ClInclude Include="PostProcess\Overrides\Tonemapping.h" />
     <ClInclude Include="PostProcess\Overrides\WhiteBalance.h" />
     <ClInclude Include="PostProcess\Overrides\ChannelMixer.h" />

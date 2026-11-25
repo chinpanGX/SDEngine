@@ -115,6 +115,9 @@
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\ExposureHistogramTests.cpp" />
+    <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />

@@ -21,7 +21,7 @@ cbuffer UberConstants : register(b0)
 {
     uint scene_color_index;
     uint lut_index;
-    float exposure;
+    uint exposure_index;
     uint flags;
     uint bloom_index;
     uint dirt_index;
@@ -51,10 +51,15 @@ float4 VSMain(uint id : SV_VertexID) : SV_Position
     return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
-// FR-PP-03 の Exposure ができたら外す。Scene Color に固定の露出係数（カメラの物理値）を掛ける。
-float3 ApplyTemporaryExposure(float3 color)
+// 照明が掛けた露出と、今フレームの露出の差、Post Exposure を掛ける（FR-PP-03。Exposure.hlsli の EXPOSURE_OFFSET_UBER_SCALE）。
+float3 ApplyExposure(float3 color)
 {
-    return color * exposure;
+    if (exposure_index == 0)
+    {
+        return color;
+    }
+    ByteAddressBuffer buffer = ResourceDescriptorHeap[exposure_index];
+    return color * asfloat(buffer.Load(16));
 }
 
 // 8 タップの手動の三線形。テクセルの中心は整数の位置（LogC の 0 と 1 が最初と最後のテクセル）。
@@ -133,6 +138,6 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
         hdr = lerp(float3(vignette_color_r, vignette_color_g, vignette_color_b), hdr, factor);
     }
 
-    hdr = ApplyTemporaryExposure(hdr);
+    hdr = ApplyExposure(hdr);
     return float4(SampleLut(lut, LinearToLogC(max(hdr, 0.0f))), 1.0f);
 }

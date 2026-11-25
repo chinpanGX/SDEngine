@@ -20,7 +20,7 @@ namespace SDEngine::RenderPipeline
     {
         uint32_t scene_color_index = 0;
         uint32_t lut_index = 0;
-        float exposure = 1.0f;
+        uint32_t exposure_index = 0; // 露出のバッファの SRV（[16] が Uber の掛ける値。0 なら掛けない）
         uint32_t flags = 0;
         uint32_t bloom_index = 0;
         uint32_t dirt_index = 0;
