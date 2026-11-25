@@ -100,6 +100,11 @@ ToonForwardOutput OutlinePS(ToonInterpolants input)
     ToonForwardOutput output;
     output.color =
         float4(ToonExposureCompensate(outline_color * lerp(float3(1, 1, 1), light_color, lighting_mix), exposure), 1.0);
+    if (toon_debug_view == MTOON_DEBUG_OUTLINE_ONLY)
+    {
+        // Outline Only（FR-DBG-09）: 線の色が背景と同じ暗さでも見えるよう、白で出す（Tonemap を打ち消して値をそのまま出す）。
+        output.color = float4(ToonExposureCompensate(PbrNeutralInverse(float3(0.9, 0.9, 0.9)), exposure), 1.0);
+    }
     const float2 current_ndc = input.clip_position.xy / input.clip_position.w;
     const float2 previous_ndc = input.previous_clip_position.xy / input.previous_clip_position.w;
     output.motion = float2(current_ndc.x - previous_ndc.x, previous_ndc.y - current_ndc.y) * 0.5;

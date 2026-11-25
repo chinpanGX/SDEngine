@@ -154,9 +154,14 @@ TEST_CASE("each debug term equals the matching intermediate value of the referen
         const double factor = Reference::ShadingFactor(c.surface, c.light);
         const double shadow = c.light.shadow_attenuation;
         const Double3 ref_lighting{ref_direct.x + ref_gi.x, ref_direct.y + ref_gi.y, ref_direct.z + ref_gi.z};
+        // GI Equalization の表示は、Lit の色を掛けない係数の平均（灰色）
+        MToonSurface white = c.surface;
+        white.lit_color = float3{1.0f, 1.0f, 1.0f};
+        const Double3 ref_white_gi = Reference::GlobalIllumination(white, c.sh9);
+        const double gi_gray = (ref_white_gi.x + ref_white_gi.y + ref_white_gi.z) / 3.0;
         const Double3 expected[5] = {{factor, factor, factor},
                                      {shadow, shadow, shadow},
-                                     ref_gi,
+                                     {gi_gray, gi_gray, gi_gray},
                                      Reference::Rim(c.surface, ref_lighting),
                                      Reference::Emission(c.surface)};
         const int modes[5] = {MTOON_DEBUG_SHADING, MTOON_DEBUG_SHADOW, MTOON_DEBUG_GI_EQUALIZATION, MTOON_DEBUG_RIM,
