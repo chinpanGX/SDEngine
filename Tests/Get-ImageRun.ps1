@@ -1,0 +1,11 @@
+# RunTests.bat 用。Tests\Images\manifest.json から、L2 の画像の一覧と、画像ごとのシーンと引数を出す（FR-ANIM-02 の決めたこと 3）。
+#   -List        : 画像の名前を 1 行ずつ出す
+#   -Name <名前> : "<シーン>|<空白で区切った引数>" を 1 行で出す（引数が無いときは、| のあとに空白 1 つ）
+param([string]$Manifest, [switch]$List, [string]$Name)
+$ErrorActionPreference = 'Stop'
+$images = (Get-Content -Raw -Encoding utf8 $Manifest | ConvertFrom-Json).images
+if ($List) { $images.PSObject.Properties.Name; exit 0 }
+$entry = $images.$Name
+if ($null -eq $entry) { [Console]::Error.WriteLine("manifest に項目が無い: $Name"); exit 1 }
+$scene = if ($entry.scene) { $entry.scene } else { $Name }
+Write-Output ("$scene| " + (@($entry.args) -join " "))

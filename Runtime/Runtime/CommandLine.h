@@ -71,6 +71,14 @@ namespace SDEngine
         // none / albedo / normal）。無ければ Shaded と None。
         RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
         RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
+        // --debug-widget <パネル>/<ウィジェット>=<値>（FR-DBG-09。何回でも。--scene と一緒）。解釈のときに適用する。
+        struct DebugWidgetArgument
+        {
+            std::string panel;
+            std::string widget;
+            std::string value;
+        };
+        std::vector<DebugWidgetArgument> debug_widgets;
         // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
         std::optional<std::filesystem::path> pass_timings_path;
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>。FR-RG-07）。既定は enhanced。GPU が Enhanced Barriers
@@ -112,6 +120,14 @@ namespace SDEngine
         std::vector<Guid> overlay_selection;
         // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入。FR-EDT-14）。値は `<guid>:<field>` の部分。
         std::optional<std::string> fault_corrupt;
+        // --scene のとき、描画の前に、全 Animator のクリップをこの秒の姿勢に 1 回当てる（FR-ANIM-02。テスト用）。
+        std::optional<double> animation_time;
+        // 1 フレームの経過時間を固定する（秒。FR-ANIM-03。テスト用）。--scene のときだけ効く。
+        std::optional<double> fixed_delta;
+        // 書き出す画像を、出力の代わりにこのリソースにする（FR-ANIM-03。今は "MotionVectors" だけ）。
+        std::optional<std::string> capture_texture;
+        // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。
+        bool play = false;
     };
 
     // 設定の名前（起動の引数の名前から "--" を除いたもの。今は "barrier-mode"）と値から、options

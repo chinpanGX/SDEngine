@@ -35,6 +35,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private string? _multiSelectionMessage;
     private object? _assetView;
     private readonly Func<string, RenderPipelineAssetDocument?>? _pipelineOpener;
+    private readonly Func<string, int, MToonMaterialInspectorViewModel?>? _mtoonOpener;
     private readonly PlayValueStore? _playValues;
     private EntityHeaderViewModel? _header;
     private IReadOnlyList<ComponentInspectorViewModel> _components = NoComponents;
@@ -47,8 +48,9 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
         AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
-        PlayValueStore? playValues = null)
+        Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null, PlayValueStore? playValues = null)
     {
+        _mtoonOpener = mtoonOpener;
         _pipelineOpener = pipelineOpener;
         _playValues = playValues;
         _browser = browser;
@@ -224,6 +226,20 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
         RebuildMaterial();
         RebuildPipelineAsset();
+        RebuildMToon();
+    }
+
+    // VRM のマテリアルのサブアセットを選んだとき、MToon の Inspector を出す（FR-TOON-07）。
+    private void RebuildMToon()
+    {
+        if (_assetSelection is { Path: { } path, MaterialIndex: { } index } && _mtoonOpener?.Invoke(path, index) is { } view)
+        {
+            ShowAsset(view);
+        }
+        else if (_assetView is MToonMaterialInspectorViewModel)
+        {
+            ShowAsset(null);
+        }
     }
 
     private void RebuildPipelineAsset()
@@ -326,6 +342,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OpenVrmMaterial(string path, int index)
+    {
+        _assetSelection?.SelectMaterial(path, index);
+    }
+
     /// <summary>アセット参照の欄から開く。アセットの選択を替える（エンティティの選択は外れ、Project で選んだときと同じ Inspector が出る）。</summary>
     private void OpenAsset(string path)
     {
@@ -334,7 +355,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
-        var context = new ComponentEditContext(_scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, _playValues);
+        var context = new ComponentEditContext(
+            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues);
         return
         [
             .. entity.Components

@@ -50,6 +50,10 @@ namespace SDEngine
             {
                 json["enum"] = widget.enum_name;
                 json["enumValues"] = widget.enum_values;
+                if (!widget.enum_ids.empty())
+                {
+                    json["enumIds"] = widget.enum_ids;
+                }
             }
             if (const nlohmann::json meta = WriteMeta(widget.meta); !meta.empty())
             {

@@ -1,0 +1,48 @@
+#!/bin/sh
+# docs を含むコミットの前に、生成物を更新して検査する。
+# docs/rules/wiki.md の「コミットの前に 2 つ実行する」の代行。
+# 初回だけリポジトリで `git config core.hooksPath .githooks` を設定する（worktree は共有の設定なので 1 回でよい）。
+# エラーがあればコミットを止める。
+
+root=$(git rev-parse --show-toplevel) || exit 0
+
+# worktree からのコミットでは git が GIT_DIR だけを渡す。GIT_WORK_TREE が無いと、
+# スクリプトの `git -C docs` が docs を作業ツリーの根とみなし、草案の全ファイルを「削除」と誤検出する
+export GIT_WORK_TREE="$root"
+
+# docs を staged に含めていなければ検査しない（コードのみのコミットを止めない）
+if [ -z "$(git diff --cached --name-only -- 'docs')" ]; then
+    exit 0
+fi
+
+if ! command -v pwsh >/dev/null 2>&1; then
+    echo "[pre-commit] pwsh が見つからないため docs を検査できません（開発環境に pwsh が必要です）" >&2
+    exit 1
+fi
+
+echo "[pre-commit] docs の変更を検出: 生成物を更新します"
+pwsh -NoProfile -File "$root/docs/tools/Update-DocsIndex.ps1" || {
+    echo "[pre-commit] Update-DocsIndex.ps1 が失敗しました（上記）。コミットを中止します" >&2
+    exit 1
+}
+
+# 生成物に変更があればステージする
+if [ -n "$(git status --porcelain -- docs/index.md 'docs/要件一覧.md')" ]; then
+    git add -- docs/index.md 'docs/要件一覧.md'
+    echo "[pre-commit] 更新した生成物（index.md / 要件一覧.md）をステージしました"
+fi
+
+echo "[pre-commit] Test-Docs.ps1 を実行します"
+pwsh -NoProfile -File "$root/docs/tools/Test-Docs.ps1" || {
+    echo "[pre-commit] Test-Docs.ps1 でエラーが見つかりました（上記）。修正してからコミットしてください" >&2
+    exit 1
+}
+
+echo "[pre-commit] Test-PlanOrder.ps1 を実行します"
+pwsh -NoProfile -File "$root/docs/tools/Test-PlanOrder.ps1" || {
+    echo "[pre-commit] Test-PlanOrder.ps1 で問題が見つかりました（上記）。修正してからコミットしてください" >&2
+    exit 1
+}
+
+echo "[pre-commit] docs の検査をパスしました"
+exit 0

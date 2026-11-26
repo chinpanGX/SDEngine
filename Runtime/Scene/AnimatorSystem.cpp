@@ -1,0 +1,229 @@
+#include "pch.h"
+#include "Scene/AnimatorSystem.h"
+
+#include <optional>
+#include <vector>
+
+#include "Scene/Animation/AnimationProvider.h"
+#include "Scene/Animation/ClipSampler.h"
+#include "Scene/Animator.h"
+#include "Scene/AnimatorPlaybackState.h"
+#include "Scene/ComponentRegistration.h"
+#include "Scene/Hierarchy.h"
+#include "Scene/Scene.h"
+#include "Scene/SystemRegistry.h"
+#include "Scene/Transform.h"
+#include "Scene/VrmNodeReference.h"
+
+namespace SDEngine::Scene
+{
+    // 保存と digest の対象外。
+    SDENGINE_RUNTIME_ONLY_COMPONENT(AnimatorPlaybackState, ClassId::Script)
+
+    SDENGINE_SYSTEM(AnimatorSystem, FrameTiming::Simulation, .before = {"TransformSystem"})
+
+    namespace
+    {
+        IAnimationProvider* provider = nullptr;
+
+        struct BoneRef
+        {
+            Guid entity;
+            VrmNodeReference reference;
+        };
+
+        // root の子孫（root は含まない）で VrmNodeReference を持つものを集める。
+        void CollectBones(Scene& scene, Entity root, std::vector<BoneRef>& out)
+        {
+            if (!root.Has<Children>())
+            {
+                return;
+            }
+            for (const Guid& child : root.Read<Children>().children)
+            {
+                const std::optional<Entity> entity = scene.FindEntity(child);
+                if (!entity)
+                {
+                    continue;
+                }
+                if (entity->Has<VrmNodeReference>())
+                {
+                    out.push_back({child, entity->Read<VrmNodeReference>()});
+                }
+                CollectBones(scene, *entity, out);
+            }
+        }
+
+        const AssetRef* CurrentClipRef(const Animator& animator)
+        {
+            const int32_t index = animator.current_clip;
+            if (index < 0 || static_cast<size_t>(index) >= animator.clips.size())
+            {
+                return nullptr;
+            }
+            return &animator.clips[static_cast<size_t>(index)];
+        }
+
+        void Bind(Scene& scene, Entity entity, const AssetRef& clip_ref, AnimatorPlaybackState& state)
+        {
+            state.bound = false;
+            state.targets.clear();
+            state.clip = nullptr;
+            state.rest_pose = nullptr;
+            if (provider == nullptr)
+            {
+                return;
+            }
+            state.clip = provider->FindClip(clip_ref);
+            std::vector<BoneRef> bones;
+            CollectBones(scene, entity, bones);
+            if (state.clip == nullptr || bones.empty())
+            {
+                return;
+            }
+            const AssetRef vrm = bones.front().reference.vrm;
+            state.rest_pose = provider->FindRestPose(vrm);
+            if (state.rest_pose == nullptr)
+            {
+                return;
+            }
+            const HumanoidRestPose& rest = *state.rest_pose;
+            for (const BoneRef& bone : bones)
+            {
+                if (!(bone.reference.vrm == vrm) || bone.reference.node_index < 0)
+                {
+                    continue;
+                }
+                for (size_t r = 0; r < rest.bones.size(); ++r)
+                {
+                    if (rest.bones[r].node != static_cast<uint32_t>(bone.reference.node_index))
+                    {
+                        continue;
+                    }
+                    for (size_t t = 0; t < state.clip->tracks.size(); ++t)
+                    {
+                        if (state.clip->tracks[t].bone == rest.bones[r].bone)
+                        {
+                            state.targets.push_back({bone.entity, static_cast<uint32_t>(r), static_cast<uint32_t>(t),
+                                                     rest.bones[r].bone == "hips"});
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+            state.poses.assign(state.clip->tracks.size(), SampledTrackPose{});
+            state.hips_scale = ComputeHipsScale(rest, *state.clip);
+            state.bound_clip = clip_ref;
+            state.bound = true;
+        }
+
+        // 再生位置の姿勢をボーンに書く。
+        void Apply(Scene& scene, Entity entity, const Animator& animator, AnimatorPlaybackState& state)
+        {
+            const AssetRef* clip_ref = CurrentClipRef(animator);
+            if (clip_ref == nullptr)
+            {
+                return;
+            }
+            if (!state.bound || !(state.bound_clip == *clip_ref))
+            {
+                if (state.bind_failed && state.failed_clip == *clip_ref && state.failed_provider == provider)
+                {
+                    return;
+                }
+                Bind(scene, entity, *clip_ref, state);
+                state.bind_failed = !state.bound;
+                state.failed_clip = *clip_ref;
+                state.failed_provider = provider;
+                if (!state.bound)
+                {
+                    return;
+                }
+            }
+            const double time = WrapClipTime(state.position, state.clip->GetLength(), animator.loop);
+            SampleClip(*state.clip, time, state.poses);
+            for (const AnimatorPlaybackState::Target& target : state.targets)
+            {
+                const std::optional<Entity> bone = scene.FindEntity(target.entity);
+                if (!bone || !bone->Has<Transform>())
+                {
+                    continue;
+                }
+                const SampledTrackPose& pose = state.poses[target.track];
+                Transform& transform = bone->Get<Transform>();
+                if (pose.has_rotation)
+                {
+                    const Float4 q = RetargetRotation(state.rest_pose->bones[target.rest], pose.rotation);
+                    transform.local_rotation = {q.x, q.y, q.z, q.w};
+                }
+                if (target.is_hips && pose.has_translation)
+                {
+                    const Float3 p = RetargetHipsTranslation(pose.translation, state.hips_scale);
+                    transform.local_position = {p.x, p.y, p.z};
+                }
+            }
+        }
+
+        // 状態を持たない Animator に足す（ForEach の中では足せないので、先に集める）。
+        void EnsureStates(Scene& scene)
+        {
+            thread_local std::vector<Guid> missing;
+            missing.clear();
+            scene.ForEach<Animator>([&](Entity entity) {
+                if (!entity.Has<AnimatorPlaybackState>())
+                {
+                    missing.push_back(entity.GetGuid());
+                }
+            });
+            for (const Guid& guid : missing)
+            {
+                if (const std::optional<Entity> entity = scene.FindEntity(guid))
+                {
+                    entity->Add(AnimatorPlaybackState{});
+                }
+            }
+        }
+    }
+
+    void SetAnimationProvider(IAnimationProvider* value) noexcept
+    {
+        provider = value;
+    }
+
+    IAnimationProvider* GetAnimationProvider() noexcept
+    {
+        return provider;
+    }
+
+    void AnimatorSystem::Update(SystemContext& context)
+    {
+        EnsureStates(context.scene);
+        const double delta = static_cast<double>(context.time.delta_seconds);
+        context.scene.ForEach<Animator>([&](Entity entity) {
+            const Animator& animator = entity.Read<Animator>();
+            if (!animator.enabled)
+            {
+                return;
+            }
+            AnimatorPlaybackState& state = entity.Get<AnimatorPlaybackState>();
+            state.position += delta * static_cast<double>(animator.speed);
+            Apply(context.scene, entity, animator, state);
+        });
+    }
+
+    void ApplyAnimatorPoses(Scene& scene, double time_seconds)
+    {
+        EnsureStates(scene);
+        scene.ForEach<Animator>([&](Entity entity) {
+            const Animator& animator = entity.Read<Animator>();
+            if (!animator.enabled)
+            {
+                return;
+            }
+            AnimatorPlaybackState& state = entity.Get<AnimatorPlaybackState>();
+            state.position = time_seconds;
+            Apply(scene, entity, animator, state);
+        });
+    }
+}

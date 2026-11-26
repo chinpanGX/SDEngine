@@ -14,6 +14,7 @@ namespace SDEngine::Asset
         constexpr std::string_view GUID_KEY = "guid";
         constexpr std::string_view MAIN_OBJECT_FILE_ID_KEY = "mainObjectFileID";
         constexpr std::string_view SUB_ASSETS_KEY = "subAssets";
+        constexpr std::string_view VRM_MATERIAL_OVERRIDES_KEY = "vrmMaterialOverrides";
 
         // 小文字にして比べる。C# 側の表（OrdinalIgnoreCase）と合わせる。
         constexpr std::array<std::string_view, 11> META_EXTENSIONS = {
@@ -42,6 +43,17 @@ namespace SDEngine::Asset
             return value;
         }
 
+        std::optional<float> ParseFloat(std::string_view text)
+        {
+            float value{};
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+            if (text.empty() || error != std::errc{} || end != text.data() + text.size())
+            {
+                return std::nullopt;
+            }
+            return value;
+        }
+
         std::unexpected<MetaFileError> Fail(std::string message)
         {
             return std::unexpected(MetaFileError{.message = std::move(message)});
@@ -59,6 +71,66 @@ namespace SDEngine::Asset
                 return std::nullopt;
             }
             return ToView(child.val());
+        }
+
+        // vrmMaterialOverrides の要素 1 つ。materialIndex と values の形が違えば、その理由を返す。
+        std::expected<MetaVrmMaterialOverride, std::string> ParseVrmOverride(c4::yml::ConstNodeRef item)
+        {
+            const auto index_text = GetScalar(item, "materialIndex");
+            const auto index = index_text ? ParseInteger<int32_t>(*index_text) : std::nullopt;
+            if (!index || !item.has_child("values") || !item["values"].is_map())
+            {
+                return std::unexpected(
+                    std::string("vrmMaterialOverrides の要素に materialIndex と values が揃っていない"));
+            }
+            MetaVrmMaterialOverride result{.material_index = *index};
+            for (const c4::yml::ConstNodeRef entry : item["values"].children())
+            {
+                const std::string key(ToView(entry.key()));
+                std::array<float, 4> value = {0, 0, 0, 1};
+                if (entry.has_val())
+                {
+                    const auto number = ParseFloat(ToView(entry.val()));
+                    if (!number)
+                    {
+                        return std::unexpected("vrmMaterialOverrides の " + key + " が数値でない");
+                    }
+                    value[0] = *number;
+                }
+                else if (entry.is_map() && (entry.has_child("guid") || entry.has_child("fileID")))
+                {
+                    // テクスチャの参照 {fileID: 0, guid, type: 3}。
+                    const auto guid = GetScalar(entry, "guid");
+                    if (!guid || guid->empty())
+                    {
+                        return std::unexpected("vrmMaterialOverrides の " + key + " の guid が読めない");
+                    }
+                    result.texture_guids[key] = std::string(*guid);
+                    continue;
+                }
+                else if (entry.is_map())
+                {
+                    constexpr std::array<std::string_view, 4> COMPONENTS = {"r", "g", "b", "a"};
+                    for (size_t i = 0; i < COMPONENTS.size(); ++i)
+                    {
+                        if (const auto text = GetScalar(entry, COMPONENTS[i]))
+                        {
+                            const auto number = ParseFloat(*text);
+                            if (!number)
+                            {
+                                return std::unexpected("vrmMaterialOverrides の " + key + " が数値でない");
+                            }
+                            value[i] = *number;
+                        }
+                    }
+                }
+                else
+                {
+                    return std::unexpected("vrmMaterialOverrides の " + key + " の形が違う");
+                }
+                result.values[key] = value;
+            }
+            return result;
         }
 
         Result<MetaFileData, MetaFileError> Parse(std::string_view text)
@@ -112,6 +184,21 @@ namespace SDEngine::Asset
                         }
                         data.sub_assets.push_back(
                             MetaSubAsset{.type = std::string(*type), .name = std::string(*name), .file_id = *file_id});
+                    }
+                }
+                if (child.has_child(ToSubstr(VRM_MATERIAL_OVERRIDES_KEY)) &&
+                    child[ToSubstr(VRM_MATERIAL_OVERRIDES_KEY)].is_seq())
+                {
+                    for (const ryml::ConstNodeRef item : child[ToSubstr(VRM_MATERIAL_OVERRIDES_KEY)].children())
+                    {
+                        if (auto parsed = ParseVrmOverride(item); parsed)
+                        {
+                            data.vrm_material_overrides.push_back(std::move(*parsed));
+                        }
+                        else
+                        {
+                            return Fail(std::move(parsed.error()));
+                        }
                     }
                 }
                 break;

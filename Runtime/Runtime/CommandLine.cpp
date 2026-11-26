@@ -5,6 +5,9 @@
 #include <charconv>
 #include <format>
 
+#include <nlohmann/json.hpp>
+
+#include "Core/DebugPanel.h"
 #include "EditorLink/FaultInjector.h"
 
 namespace SDEngine
@@ -118,9 +121,27 @@ namespace SDEngine
                     }
                 }
             }
+            else if (argument == "--play")
+            {
+                options.play = true;
+            }
             else if (argument == "--no-exit-on-disconnect")
             {
                 options.no_exit_on_disconnect = true;
+            }
+            else if (argument == "--debug-widget")
+            {
+                // <パネル>/<ウィジェット>=<値>（FR-DBG-09。何回でも）。適用は、検査のあとの最後。
+                const auto value = TakeValue(arguments, index);
+                const auto slash = value ? value->find('/') : std::string_view::npos;
+                const auto equals = value ? value->find('=') : std::string_view::npos;
+                if (!value || slash == std::string_view::npos || equals == std::string_view::npos || equals < slash)
+                {
+                    return std::unexpected("--debug-widget は <パネル>/<ウィジェット>=<値> の形で書く");
+                }
+                options.debug_widgets.push_back({std::string(value->substr(0, slash)),
+                                                 std::string(value->substr(slash + 1, equals - slash - 1)),
+                                                 std::string(value->substr(equals + 1))});
             }
             else if (argument == "--frames" || argument == "--scene" || argument == "--capture" ||
                      argument == "--compare" || argument == "--shader-dir" || argument == "--emit-protocol" ||
@@ -129,7 +150,8 @@ namespace SDEngine
                      argument == "--gltf" || argument == "--project-dir" || argument == "--fault" ||
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
-                     argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants")
+                     argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
+                     argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -144,6 +166,34 @@ namespace SDEngine
                     {
                         return std::unexpected(std::format("--frames の値が数でない: {}", *value));
                     }
+                }
+                else if (argument == "--animation-time")
+                {
+                    double seconds = 0.0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
+                    if (error != std::errc() || end != value->data() + value->size())
+                    {
+                        return std::unexpected(std::format("--animation-time の値が数でない: {}", *value));
+                    }
+                    options.animation_time = seconds;
+                }
+                else if (argument == "--fixed-delta")
+                {
+                    double seconds = 0.0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
+                    if (error != std::errc() || end != value->data() + value->size())
+                    {
+                        return std::unexpected(std::format("--fixed-delta の値が数でない: {}", *value));
+                    }
+                    options.fixed_delta = seconds;
+                }
+                else if (argument == "--capture-texture")
+                {
+                    if (*value != "MotionVectors")
+                    {
+                        return std::unexpected(std::format("--capture-texture の名前を知らない: {}", *value));
+                    }
+                    options.capture_texture = std::string(*value);
                 }
                 else if (argument == "--scene")
                 {
@@ -385,6 +435,35 @@ namespace SDEngine
         if (options.gltf_path && options.scene)
         {
             return std::unexpected("--gltf と --scene は一緒に使えない");
+        }
+        if (!options.debug_widgets.empty())
+        {
+            if (!options.scene)
+            {
+                return std::unexpected("--debug-widget は --scene と一緒に使う");
+            }
+            // main.cpp を変えずに済ませるため、ここで適用する（エディタの DebugSetWidget と同じ SetWidget）。パネルの
+            // 状態はプロセスの中で 1 つ（ToonDebugSettings のようなグローバル）に書くものだけ。
+            // shortcut: パースが副作用を持つ。引数の値を持つパネルが増えたら main.cpp から適用する形に直す。
+            DebugPanels panels;
+            for (const CommandLineOptions::DebugWidgetArgument& widget : options.debug_widgets)
+            {
+                IDebugPanel* panel = panels.Find(widget.panel);
+                if (panel == nullptr)
+                {
+                    return std::unexpected(std::format("--debug-widget のパネルが無い: {}", widget.panel));
+                }
+                nlohmann::json json = nlohmann::json::parse(widget.value, nullptr, false);
+                if (json.is_discarded())
+                {
+                    json = widget.value;
+                }
+                if (!panel->SetWidget(widget.widget, json))
+                {
+                    return std::unexpected(std::format("--debug-widget の値を受け付けない: {}/{}={}", widget.panel,
+                                                       widget.widget, widget.value));
+                }
+            }
         }
         return options;
     }

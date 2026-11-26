@@ -75,6 +75,17 @@
     <ClCompile Include="Core\DebugPanelRegistryTests.cpp" />
     <ClCompile Include="Core\DummyDebugPanel.cpp" />
     <ClCompile Include="Asset\GltfImporterTests.cpp" />
+    <ClCompile Include="Asset\VrmImporterTests.cpp" />
+    <ClCompile Include="Asset\VrmMaterialOverrideTests.cpp" />
+    <ClCompile Include="Asset\VrmSkinImportTests.cpp" />
+    <ClCompile Include="RenderPipeline\SkinnedVertexHistoryTests.cpp" />
+    <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
+    <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
+    <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
+    <ClCompile Include="Scene\ClipSamplerTests.cpp" />
+    <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
+    <ClCompile Include="Asset\VrmaImporterTests.cpp" />
+    <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
     <ClCompile Include="Asset\BuiltinAssetsTests.cpp" />
     <ClCompile Include="Asset\BuiltinPrimitivesTests.cpp" />
@@ -118,6 +129,12 @@
     <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
+    <ClCompile Include="RenderPipeline\MToonShadingTests.cpp" />
+    <ClCompile Include="RenderPipeline\OutlineWidthTests.cpp" />
+    <ClCompile Include="RenderPipeline\OutlineDepthMotionTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonAlphaStateTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonDebugPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonStencilTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
     <ClCompile Include="RenderPipeline\ReflectionProbeCaptureTests.cpp" />
@@ -261,6 +278,7 @@
     <ClCompile Include="RenderHardwareInterface\TimestampQueryTests.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />
@@ -296,6 +314,7 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>

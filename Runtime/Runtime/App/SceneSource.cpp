@@ -197,6 +197,18 @@ namespace SDEngine::App
                         target.SetRenderSettings(settings);
                         return true;
                     }
+                    // .vrm の MToon マテリアルの上書き（FR-TOON-07）。ModelLibrary の値と GPU 側を書き換える。
+                    if (file && file->ends_with(".vrm"))
+                    {
+                        // shortcut: シーンの道具を作る前の編集は捨てる（保存した .meta
+                        // は読み込み時に当たる）。溜めるなら upgrade。
+                        if (!render.scene_view)
+                        {
+                            return true;
+                        }
+                        return render.scene_view->library.ApplyVrmMaterialPatch(std::string(*file), patch.path,
+                                                                                patch.value);
+                    }
                     if (file && file->ends_with(".renderpipeline"))
                     {
                         return scene.render_pipeline_asset.ApplyPatch(patch.path, patch.value);

@@ -19,6 +19,16 @@ namespace SDEngine::Asset
         Float2 uv;
     };
 
+    // スキニングの頂点 1 つ分（JOINTS_0 / WEIGHTS_0）。Vertex（32 バイト固定）とは別の配列に持つ（Q-TOON-10:
+    // 影響ボーンは 4 つ）。
+    struct SkinVertex
+    {
+        // skin の joints の添字。
+        uint16_t joints[4] = {0, 0, 0, 0};
+        // 和が 1 になるように正規化した重み。
+        float weights[4] = {0, 0, 0, 0};
+    };
+
     // 1 つのマテリアルで描く三角形の組（glTF の primitive）。座標は左手系（D-CNV-01）。
     struct MeshPrimitive
     {
@@ -26,6 +36,8 @@ namespace SDEngine::Asset
         // 三角形のリスト。左手系で表から見て時計回り（D3D の既定の表）。
         std::vector<uint32_t> indices;
         uint32_t material = NO_MATERIAL;
+        // vertices と同じ並び。JOINTS_0 / WEIGHTS_0 が無いときは空。
+        std::vector<SkinVertex> skin_vertices;
     };
 
     // glTF の mesh。複数のノードから指されることがある。
@@ -85,6 +97,17 @@ namespace SDEngine::Asset
         Float3 scale = {1, 1, 1};
         // 指す mesh の番号。無ければ -1。
         int32_t mesh = -1;
+        // 指す skin の番号。無ければ -1。
+        int32_t skin = -1;
+    };
+
+    // glTF の skin。座標は左手系（D-CNV-01）。
+    struct SkinData
+    {
+        // ボーンになるノードの番号（ModelData::nodes の添字）。MeshPrimitive の joints はこの並びの添字。
+        std::vector<int32_t> joints;
+        // joints と同じ並びの逆バインド行列（左手系、行ベクトル。glTF の行列に S * M * S をかけたもの）。
+        std::vector<Matrix4x4> inverse_bind_matrices;
     };
 
     enum class SubAssetKind : uint32_t
@@ -117,6 +140,8 @@ namespace SDEngine::Asset
         Float3 translation = {0, 0, 0};
         Float4 rotation = {0, 0, 0, 1};
         Float3 scale = {1, 1, 1};
+        // 指す skin の添字（ModelData::skins）。無ければ -1。
+        int32_t skin = -1;
     };
 
     // glTF などから読んだモデルの CPU のデータ（中間データ）。GPU への転送は RenderPipeline が行う（D-ENG-53）。
@@ -125,6 +150,7 @@ namespace SDEngine::Asset
         std::vector<MeshData> meshes;
         std::vector<MaterialData> materials;
         std::vector<NodeData> nodes;
+        std::vector<SkinData> skins;
         // MaterialData::base_color_texture が指すテクスチャ（glTF では images、FBX では texture の並び）。
         std::vector<TextureRef> textures;
 

@@ -59,6 +59,7 @@
     <ClCompile Include="VariantComparison.cpp" />
     <ClCompile Include="TestScenes.cpp" />
     <ClCompile Include="VolumeInputBuilder.cpp" />
+    <ClCompile Include="AnimationLibrary.cpp" />
     <ClCompile Include="ModelLibrary.cpp" />
     <ClCompile Include="LatencyMeasurement.cpp" />
     <ClCompile Include="RenderExtractSystem.cpp" />
@@ -105,6 +106,7 @@
     <ClInclude Include="VariantComparison.h" />
     <ClInclude Include="TestScenes.h" />
     <ClInclude Include="VolumeInputBuilder.h" />
+    <ClInclude Include="AnimationLibrary.h" />
     <ClInclude Include="ModelLibrary.h" />
     <ClInclude Include="LatencyMeasurement.h" />
     <ClInclude Include="RenderExtractSystem.h" />
@@ -115,6 +117,7 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>

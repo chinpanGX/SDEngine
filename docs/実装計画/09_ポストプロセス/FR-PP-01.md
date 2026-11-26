@@ -33,7 +33,7 @@
 | RenderPipeline | `RenderPipeline/DeferredRenderer.cpp`（変える） | — | `AddTonemapPass`（FR-RND-02）の呼び出しを `AddPostProcessPasses` に替える。`TonemapPass.h/.cpp` と `Tonemap.hlsl` は消す（D-PP-06 の「置き換える」） |
 | RenderPipeline | `RenderPipeline/RenderPipelineAsset.cpp`（変える）、Default Profile のファイル | — | Default Profile に Tonemapping（Mode = PBR Neutral）を入れる（[13_Volume](../../仕様書/描画/13_Volume.md) §3.2）。Exposure は FR-PP-03 で足す。ファイルの置き場所は決めたこと 7 |
 | シェーダ | `Runtime/Shaders/PostProcess/ColorGradingLut.hlsl` | `CSMain` | LUT の 1 テクセルの LogC の座標をリニアに戻し、White Balance → Color Adjustments → Tonemapping の順（§3.1 で確かめた URP の順。手順 1）で変えて書く |
-| シェーダ | `Runtime/Shaders/PostProcess/Uber.hlsl`、`Final.hlsl` | `VSMain`、`PSMain` | フルスクリーンの三角形（FR-RND-02 の `Tonemap.hlsl` と同じ形） |
+| シェーダ | `Runtime/Shaders/PostProcess/Uber.hlsl`、`Runtime/Shaders/PostProcess/Final.hlsl` | `VSMain`、`PSMain` | フルスクリーンの三角形（FR-RND-02 の `Tonemap.hlsl` と同じ形） |
 | シェーダ | `Runtime/Shaders/PostProcess/Tonemapping.hlsli` | `NeutralTonemap`、`AcesTonemap` | URP と同じ式。PBR Neutral は既存の `Runtime/Shaders/PbrNeutral.hlsli`（FR-RND-02）を include する |
 | シェーダ | `Runtime/Shaders/PostProcess/ColorSpace.hlsli` | `LinearToLogC`、`LogCToLinear`、`LinearToSrgb` ほか | LogC（URP と同じ定数）と色空間の変換 |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/ColorGradingLutReference.h/.cpp` | `SDEngine::Tests::BuildColorGradingLutReference(const ColorGradingParameters&, uint32_t size)` | LUT ビルダーの CPU 参照実装（テストの期待値）。Neutral と ACES は URP のシェーダの式に合わせる。コードは写さず、式の出典（URP のファイルと版、ACES の元の公開実装）をコメントに書く。PBR Neutral は FR-RND-02 の `PbrNeutralReference` を使う |

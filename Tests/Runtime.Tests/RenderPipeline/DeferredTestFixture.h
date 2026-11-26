@@ -90,12 +90,19 @@ namespace SDEngine::Tests
         FloatImage debug_view;
         // 出力（Rgba8Unorm。0〜1 に直した値）。
         FloatImage output;
+        // ProbeStencil で頼んだ画素のステンシルの値（頼んだ順）。
+        std::vector<uint8_t> stencil;
+        // ProbeDepth で頼んだ画素の深度（頼んだ順）。
+        std::vector<float> depth;
     };
 
     // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
     class DeferredFixture
     {
       public:
+        // true なら、Toon Forward などの Render Feature を足さずに描く（Deferred Lighting 直後の Scene Color を見る）。
+        bool skip_render_features = false;
+
         DeferredFixture(uint32_t width_in, uint32_t height_in) : width(width_in), height(height_in)
         {
             namespace Rhi = RenderHardwareInterface;
@@ -191,6 +198,27 @@ namespace SDEngine::Tests
             return values;
         }
 
+        // 内蔵のモデルに MToon のマテリアルを足し、RenderMaterialRef::material に使う番号を返す（FR-TOON-03
+        // のテスト用）。 内蔵のモデルは MToon のマテリアルを持たないので、番号は 0 から。次の Render で GPU
+        // のモデルへ入る。
+        uint32_t AddToonMaterial(const RenderPipeline::MToonMaterialGpu& material)
+        {
+            this->pending_toon_materials.push_back(material);
+            return static_cast<uint32_t>(this->pending_toon_materials.size() - 1);
+        }
+
+        // 次の Render の終わりに、(x, y) の深度を DeferredFrame::depth へ読み戻す（頼んだ順）。
+        void ProbeDepth(uint32_t x, uint32_t y)
+        {
+            this->depth_probes.push_back({x, y});
+        }
+
+        // 次の Render の終わりに、(x, y) のステンシルの値を DeferredFrame::stencil へ読み戻す（頼んだ順）。
+        void ProbeStencil(uint32_t x, uint32_t y)
+        {
+            this->stencil_probes.push_back({x, y});
+        }
+
         // scene を 1 フレーム描いて、Scene Color と Motion Vectors を読み戻す。
         DeferredFrame Render(const RenderPipeline::RenderScene& scene,
                              RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded,
@@ -206,6 +234,20 @@ namespace SDEngine::Tests
                 REQUIRE(uploaded.has_value());
                 this->builtin_model = std::move(*uploaded);
             }
+            for (const RenderPipeline::MToonMaterialGpu& toon : this->pending_toon_materials)
+            {
+                RenderPipeline::MToonMaterialGpu& added = this->builtin_model->mtoon_materials.emplace_back(toon);
+                // テクスチャの欄は、すべて白の内蔵テクスチャを指す。
+                const uint32_t white_index = this->materials->GetWhiteTextureIndex();
+                for (RenderPipeline::MToonTextureGpu* texture :
+                     {&added.base_texture, &added.shade_multiply_texture, &added.shading_shift_texture,
+                      &added.emissive_texture, &added.matcap_texture, &added.rim_multiply_texture,
+                      &added.normal_texture, &added.outline_width_texture})
+                {
+                    texture->index = white_index;
+                }
+            }
+            this->pending_toon_materials.clear();
             Rhi::CommandList& commands = this->frames->GetCommandList();
             // 作ったままの描画先は、使う前にクリアで中身を決める（D3D12 の約束。Debug Layer のエラーになる）。
             commands.ClearRenderTarget(*this->output, {0.0f, 0.0f, 0.0f, 1.0f});
@@ -228,6 +270,7 @@ namespace SDEngine::Tests
                 RenderPipeline::MakeRenderView(scene, this->width, this->height, this->depth.get());
             view.draw_mode = draw_mode;
             view.debug_view_mode = debug_view_mode;
+            view.skip_render_features = this->skip_render_features;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
                                    output_handle);
@@ -259,6 +302,22 @@ namespace SDEngine::Tests
             this->markers.ClearRecords();
             REQUIRE(this->graph.Execute(*this->pool, commands, this->markers, *this->timer).has_value());
             this->timer->EndFrame(commands);
+            std::vector<std::unique_ptr<Rhi::ReadbackBuffer>> stencil_readbacks;
+            for (const auto& [probe_x, probe_y] : this->stencil_probes)
+            {
+                auto created = Rhi::ReadbackBuffer::Create(*this->device, 1, 1, Rhi::Format::Rgba8Unorm);
+                REQUIRE(created.has_value());
+                commands.CopyStencilPixelToReadback(*this->depth, probe_x, probe_y, **created);
+                stencil_readbacks.push_back(std::move(*created));
+            }
+            std::vector<std::unique_ptr<Rhi::ReadbackBuffer>> depth_readbacks;
+            for (const auto& [probe_x, probe_y] : this->depth_probes)
+            {
+                auto created = Rhi::ReadbackBuffer::Create(*this->device, 1, 1, Rhi::Format::R32Uint);
+                REQUIRE(created.has_value());
+                commands.CopyDepthPixelToReadback(*this->depth, probe_x, probe_y, **created);
+                depth_readbacks.push_back(std::move(*created));
+            }
             REQUIRE(this->frames->EndFrame().has_value());
             REQUIRE(this->frames->WaitIdle().has_value());
 
@@ -276,6 +335,22 @@ namespace SDEngine::Tests
                 frame.debug_view = this->ReadHalfImage(*this->debug_readback, 4);
             }
             frame.output = this->ReadByteImage(*this->output_readback);
+            for (const auto& readback : stencil_readbacks)
+            {
+                auto bytes = readback->Read();
+                REQUIRE(bytes.has_value());
+                frame.stencil.push_back((*bytes)[0]);
+            }
+            for (const auto& readback : depth_readbacks)
+            {
+                auto bytes = readback->Read();
+                REQUIRE(bytes.has_value());
+                float value = 0.0f;
+                std::memcpy(&value, bytes->data(), sizeof(float));
+                frame.depth.push_back(value);
+            }
+            this->depth_probes.clear();
+            this->stencil_probes.clear();
             this->last_pass_names.clear();
             for (uint32_t index = 0; index < this->graph.GetPassCount(); ++index)
             {
@@ -396,6 +471,9 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> output_readback;
         std::vector<std::string> last_pass_names;
         std::optional<RenderPipeline::GpuModel> builtin_model;
+        std::vector<RenderPipeline::MToonMaterialGpu> pending_toon_materials;
+        std::vector<std::pair<uint32_t, uint32_t>> stencil_probes;
+        std::vector<std::pair<uint32_t, uint32_t>> depth_probes;
         RenderGraph::RenderGraph graph;
     };
 }

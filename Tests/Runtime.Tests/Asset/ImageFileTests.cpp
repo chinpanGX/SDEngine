@@ -55,6 +55,27 @@ TEST_CASE("the manifest keeps approved, GPU name and driver version for each ima
     CHECK_FALSE(loaded->Find("other_scene").has_value());
 }
 
+TEST_CASE("the manifest keeps the optional args and scene, and they stay empty when omitted")
+{
+    const auto path = MakeTemporaryDirectory() / "manifest.json";
+    SDEngine::Asset::ImageManifest manifest;
+    manifest.Set("with_args",
+                 {.gpu_name = "g", .driver_version = "1", .args = {"--animation-time", "0.5"}, .scene = "other"});
+    manifest.Set("plain", {.gpu_name = "g", .driver_version = "1"});
+    REQUIRE(manifest.Save(path).has_value());
+
+    const auto loaded = SDEngine::Asset::ImageManifest::Load(path);
+    REQUIRE(loaded.has_value());
+    const auto with_args = loaded->Find("with_args");
+    REQUIRE(with_args.has_value());
+    CHECK(with_args->args == std::vector<std::string>{"--animation-time", "0.5"});
+    CHECK(with_args->scene == "other");
+    const auto plain = loaded->Find("plain");
+    REQUIRE(plain.has_value());
+    CHECK(plain->args.empty());
+    CHECK(plain->scene.empty());
+}
+
 TEST_CASE("a manifest that does not exist loads as empty")
 {
     const auto loaded = SDEngine::Asset::ImageManifest::Load(MakeTemporaryDirectory() / "manifest.json");

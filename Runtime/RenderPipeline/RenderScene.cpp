@@ -8,6 +8,7 @@ namespace SDEngine::RenderPipeline
     {
         this->meshes.clear();
         this->materials.clear();
+        this->bone_matrices.clear();
         this->lights.clear();
         this->camera.reset();
         this->volumes.clear();

@@ -112,7 +112,7 @@ namespace SDEngine::Asset
         {
             const NodeData& node = model.nodes[i];
             result.push_back({static_cast<uint32_t>(i), node.name, node.parent, node.mesh, node.translation,
-                              node.rotation, node.scale});
+                              node.rotation, node.scale, node.skin});
         }
         return result;
     }

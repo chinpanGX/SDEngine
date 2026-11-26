@@ -18,7 +18,7 @@ namespace SDEngine.Editor.Core.Placement;
 /// </summary>
 public sealed class ModelEntityBuilder
 {
-    private static readonly string[] s_modelExtensions = [".gltf", ".glb", ".fbx"];
+    private static readonly string[] s_modelExtensions = [".gltf", ".glb", ".fbx", ".vrm"];
 
     private readonly SceneDocument _document;
     private readonly SelectionService _selection;
@@ -45,7 +45,7 @@ public sealed class ModelEntityBuilder
         _warn = warn;
     }
 
-    /// <summary>パスがモデル（glTF、FBX）か。VRM は、読み込み（FR-TOON-01）のあとに足す。</summary>
+    /// <summary>パスがモデル（glTF、FBX、VRM）か。</summary>
     public static bool IsModelPath(string? path)
     {
         return path is not null && s_modelExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
@@ -67,6 +67,7 @@ public sealed class ModelEntityBuilder
         var subs = _subAssets(path);
         var meshes = (tree.Meshes as JsonArray ?? []).OfType<JsonObject>().ToList();
         var materials = (tree.Materials as JsonArray ?? []).OfType<JsonObject>().ToList();
+        var skins = (tree.Skins as JsonArray ?? []).OfType<JsonObject>().ToList();
 
         var ids = nodes.Select(_ => EntityId.NewId()).ToList();
         var children = nodes.Select(_ => new List<int>()).ToList();
@@ -113,7 +114,15 @@ public sealed class ModelEntityBuilder
                 : ViewCameraState.ReadVector3(node["translation"]) ?? Vector3.Zero;
             transform.LocalRotation = ViewCameraState.ReadQuaternion(node["rotation"]) ?? Quaternion.Identity;
             transform.LocalScale = ViewCameraState.ReadVector3(node["scale"]) ?? Vector3.One;
-            AddMesh(components, guid, node, meshes, materials, subs);
+            AddMesh(components, guid, node, meshes, materials, subs, skins, ids);
+            if (skins.Count > 0)
+            {
+                // skin を持つモデルは、全ノードに元のノードの番号を残す（読み込み直しで、ボーンを結び直す手がかり。FR-TOON-05）。
+                var reference = ComponentData.CreateDefault(_schema, "VrmNodeReference");
+                reference.Set("vrm", new AssetRef(guid, 0).ToJson());
+                reference.Set("nodeIndex", index);
+                components.Add(reference);
+            }
             commands.Add(new CreateEntityCommand(_document, ids[index], nodeParent, nodeName, components));
             foreach (var child in children[index])
             {
@@ -138,7 +147,8 @@ public sealed class ModelEntityBuilder
     }
 
     private void AddMesh(
-        List<ComponentData> components, string guid, JsonObject node, List<JsonObject> meshes, List<JsonObject> materials, IReadOnlyList<MetaSubAsset> subs)
+        List<ComponentData> components, string guid, JsonObject node, List<JsonObject> meshes, List<JsonObject> materials, IReadOnlyList<MetaSubAsset> subs,
+        List<JsonObject> skins, List<EntityId> ids)
     {
         var meshIndex = (int?)node["mesh"] ?? -1;
         if (meshIndex < 0 || meshIndex >= meshes.Count)
@@ -152,8 +162,7 @@ public sealed class ModelEntityBuilder
             _warn($"メッシュ {(string?)mesh["name"]} が .meta のサブアセットに無い（そのノードは描かない）");
             return;
         }
-        var filter = ComponentData.CreateDefault(_schema, "MeshFilter");
-        filter.Set("mesh", new AssetRef(guid, meshSub.FileId).ToJson());
+        var skinIndex = (int?)node["skin"] ?? -1;
         var refs = new JsonArray();
         foreach (var materialNode in mesh["materials"] as JsonArray ?? [])
         {
@@ -168,6 +177,26 @@ public sealed class ModelEntityBuilder
                 refs.Add(BuiltinAssets.DefaultMaterial.ToJson());
             }
         }
+        if (skinIndex >= 0 && skinIndex < skins.Count)
+        {
+            // skin を持つノードは、MeshFilter と MeshRenderer の代わりに SkinnedMeshRenderer（ボーンは、joints の並びのエンティティ）。
+            var bones = new JsonArray();
+            foreach (var joint in skins[skinIndex]["joints"] as JsonArray ?? [])
+            {
+                var jointIndex = (int?)joint ?? -1;
+                bones.Add(jointIndex >= 0 && jointIndex < ids.Count
+                    ? new JsonObject { ["entity"] = ids[jointIndex].ToString() }
+                    : null);
+            }
+            var skinned = ComponentData.CreateDefault(_schema, "SkinnedMeshRenderer");
+            skinned.Set("mesh", new AssetRef(guid, meshSub.FileId).ToJson());
+            skinned.Set("materials", refs);
+            skinned.Set("bones", bones);
+            components.Add(skinned);
+            return;
+        }
+        var filter = ComponentData.CreateDefault(_schema, "MeshFilter");
+        filter.Set("mesh", new AssetRef(guid, meshSub.FileId).ToJson());
         var renderer = ComponentData.CreateDefault(_schema, "MeshRenderer");
         renderer.Set("materials", refs);
         components.Add(filter);

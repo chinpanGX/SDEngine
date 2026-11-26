@@ -14,6 +14,7 @@
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
+#include "RenderPipeline/Toon/ToonDebugView.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -21,6 +22,11 @@ namespace SDEngine::RenderPipeline
     {
         // std::sort は確保しない。order を二番目の鍵にして、同じ距離の並びを決める。
         std::sort(items.begin(), items.end(), [](const TransparentDrawItem& a, const TransparentDrawItem& b) {
+            // 第 1 の鍵は renderQueueOffsetNumber（小さいほど先）。次に距離。
+            if (a.queue_offset != b.queue_offset)
+            {
+                return a.queue_offset < b.queue_offset;
+            }
             if (a.sort_distance != b.sort_distance)
             {
                 return a.sort_distance > b.sort_distance;
@@ -55,7 +61,15 @@ namespace SDEngine::RenderPipeline
                 const Rhi::GraphicsPipelineState* current = nullptr;
                 for (const TransparentDrawItem& item : d.transparent_draws)
                 {
-                    const Rhi::GraphicsPipelineState* wanted = d.transparent[item.draw.double_sided ? 1 : 0].get();
+                    // OutlineOnly（FR-DBG-09）は、トゥーンの本体（MToon の BLEND）を描かない。
+                    if (item.toon && d.toon_debug_view == static_cast<uint32_t>(ToonDebugViewMode::OutlineOnly))
+                    {
+                        continue;
+                    }
+                    const int double_sided = item.draw.double_sided ? 1 : 0;
+                    const Rhi::GraphicsPipelineState* wanted =
+                        item.toon ? d.toon_transparent[double_sided][item.depth_write ? 1 : 0].get()
+                                  : d.transparent[double_sided].get();
                     if (wanted != current)
                     {
                         commands.SetPipeline(*d.root, *wanted, scene_color, depth_texture);
@@ -71,6 +85,8 @@ namespace SDEngine::RenderPipeline
                         d.cluster_constants_offset,
                         d.punctual_lights_offset,
                         d.shadow_offset,
+                        item.toon ? d.toon_debug_view : 0u,
+                        item.draw.previous_vertex_index,
                         d.atmosphere_luts->GetSh9().GetUavIndex(),
                         d.atmosphere_luts->GetPrefilter().GetUavIndex(),
                         d.atmosphere_luts->GetDfg().GetUavIndex(),

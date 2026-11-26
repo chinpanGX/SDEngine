@@ -107,7 +107,8 @@ namespace SDEngine::RenderPipeline
         return buffer;
     }
 
-    Result<GpuModel> ModelUploader::Upload(const Asset::ModelData& source)
+    Result<GpuModel> ModelUploader::Upload(const Asset::ModelData& source,
+                                           std::span<const Asset::MToonMaterialDesc> mtoon)
     {
         GpuModel model;
         const auto fail = [this, &model](HRESULT error) -> Result<GpuModel> {
@@ -177,6 +178,85 @@ namespace SDEngine::RenderPipeline
         const uint32_t default_material = static_cast<uint32_t>(model.materials.size());
         model.materials.push_back(GpuMaterial{});
 
+        // MToon: マテリアルが使う埋め込みのテクスチャを載せ、ModelData::textures の番号から bindless の番号への表を作る
+        // （FR-TOON-02）。Shading Shift だけ線形で読み、ほかは sRGB。
+        if (!mtoon.empty())
+        {
+            const uint32_t white_index = model.textures[0].GetSrvIndex();
+            std::vector<uint32_t> table_srgb(source.textures.size(), white_index);
+            std::vector<uint32_t> table_linear(source.textures.size(), white_index);
+            std::vector<bool> loaded_srgb(source.textures.size(), false);
+            std::vector<bool> loaded_linear(source.textures.size(), false);
+            HRESULT load_error = S_OK;
+            const auto load = [&](const Asset::MToonTextureRef& reference, bool linear) {
+                if (load_error != S_OK || !reference.IsSet() ||
+                    static_cast<size_t>(reference.texture) >= source.textures.size())
+                {
+                    return;
+                }
+                const size_t index = static_cast<size_t>(reference.texture);
+                std::vector<bool>& loaded = linear ? loaded_linear : loaded_srgb;
+                const Asset::TextureRef& texture = source.textures[index];
+                if (loaded[index] || texture.kind != Asset::TextureRef::Kind::Embedded)
+                {
+                    return;
+                }
+                auto image = Asset::ImportTextureFromMemory(texture.data, linear ? Asset::ColorSpace::Linear
+                                                                                 : Asset::ColorSpace::Srgb);
+                if (!image)
+                {
+                    LogError(std::format("MToon のテクスチャを読めない（0x{:08X}）: #{}",
+                                         static_cast<uint32_t>(image.error()), index));
+                    load_error = image.error();
+                    return;
+                }
+                auto uploaded = this->texture_uploader.Upload(*image, UploadMethod::Temporary);
+                if (!uploaded)
+                {
+                    load_error = uploaded.error();
+                    return;
+                }
+                (linear ? table_linear : table_srgb)[index] = uploaded->GetSrvIndex();
+                loaded[index] = true;
+                model.textures.push_back(std::move(*uploaded));
+            };
+            for (const Asset::MToonMaterialDesc& desc : mtoon)
+            {
+                load(desc.base_color_texture, false);
+                load(desc.shade_multiply_texture, false);
+                load(desc.shading_shift_texture, true);
+                load(desc.emissive_texture, false);
+                load(desc.matcap_texture, false);
+                load(desc.rim_multiply_texture, false);
+                load(desc.normal_texture, true);
+            }
+            if (load_error != S_OK)
+            {
+                return fail(load_error);
+            }
+            for (const Asset::MToonMaterialDesc& desc : mtoon)
+            {
+                MToonMaterialGpu gpu = MakeMToonMaterial(desc, table_srgb, white_index);
+                if (desc.shading_shift_texture.IsSet() &&
+                    static_cast<size_t>(desc.shading_shift_texture.texture) < table_linear.size())
+                {
+                    gpu.shading_shift_texture.index =
+                        table_linear[static_cast<size_t>(desc.shading_shift_texture.texture)];
+                }
+                if (desc.normal_texture.IsSet() &&
+                    static_cast<size_t>(desc.normal_texture.texture) < table_linear.size())
+                {
+                    gpu.normal_texture.index = table_linear[static_cast<size_t>(desc.normal_texture.texture)];
+                }
+                // MatCap のテクスチャが無いときは、MatCap を足さない（係数だけの白を足さない）。
+                if (!desc.matcap_texture.IsSet())
+                {
+                    gpu.matcap = {0, 0, 0};
+                }
+                model.mtoon_materials.push_back(gpu);
+            }
+        }
+
         // メッシュ。
         model.meshes.resize(source.meshes.size());
         for (size_t mesh = 0; mesh < source.meshes.size(); ++mesh)
@@ -206,6 +286,19 @@ namespace SDEngine::RenderPipeline
                     return fail(indices.error());
                 }
                 gpu_primitive.indices = std::move(*indices);
+                gpu_primitive.vertex_count = static_cast<uint32_t>(primitive.vertices.size());
+                if (primitive.skin_vertices.size() == primitive.vertices.size())
+                {
+                    auto skin = this->CreateBuffer(primitive.skin_vertices.data(),
+                                                   primitive.skin_vertices.size() * sizeof(Asset::SkinVertex));
+                    if (!skin)
+                    {
+                        this->ReleaseBuffer(std::move(gpu_primitive.vertices));
+                        this->ReleaseBuffer(std::move(gpu_primitive.indices));
+                        return fail(skin.error());
+                    }
+                    gpu_primitive.skin = std::move(*skin);
+                }
                 model.meshes[mesh].primitives.push_back(std::move(gpu_primitive));
             }
         }
@@ -244,6 +337,7 @@ namespace SDEngine::RenderPipeline
             {
                 this->ReleaseBuffer(std::move(primitive.vertices));
                 this->ReleaseBuffer(std::move(primitive.indices));
+                this->ReleaseBuffer(std::move(primitive.skin));
             }
         }
         for (GpuTexture& texture : owned.textures)

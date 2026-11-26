@@ -10,7 +10,7 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 確定していない決定や、docs の食い違いに当たったら、実装せずに報告する。
 
-Codex は使わない。実装、直し、動作検証、コードレビューは、Claude Code が進める役になり、Claude のサブエージェントに任せる（D-PH-40。役割は development-rules.md §3、手順は `/run-plan`）。
+画像の承認は Claude の実装完了後に Codex に依頼する（D-PH-55）。実装、直し、動作検証、コードレビューは、Claude Code が進める役になり、Claude のサブエージェントに任せる（D-PH-40。役割は development-rules.md §3、手順は `/run-plan`）。
 
 ## ルール
 

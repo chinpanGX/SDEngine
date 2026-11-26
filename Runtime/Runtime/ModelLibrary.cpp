@@ -1,14 +1,17 @@
 #include "Runtime/ModelLibrary.h"
 
+#include <charconv>
 #include <cstring>
 #include <format>
 #include <fstream>
 #include <sstream>
+#include <nlohmann/json.hpp>
 
 #include "Asset/BuiltinAssets.h"
 #include "Asset/FbxImporter.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/MetaFile.h"
+#include "Asset/Vrm/VrmImporter.h"
 #include "Core/Log.h"
 
 namespace SDEngine
@@ -67,6 +70,11 @@ namespace SDEngine
         return this->models.at(model).data;
     }
 
+    std::span<const Asset::MToonMaterialDesc> ModelLibrary::GetMToonMaterials(uint32_t model) const
+    {
+        return this->models.at(model).mtoon_materials;
+    }
+
     std::span<const RenderPipeline::GpuModel> ModelLibrary::GetGpuModels() const noexcept
     {
         return this->gpu_models;
@@ -94,9 +102,24 @@ namespace SDEngine
 
         const std::string extension = ToLowerExtension(path);
         Result<Asset::ModelData> imported = std::unexpected(E_FAIL);
+        std::vector<Asset::MToonMaterialDesc> mtoon_materials;
         if (extension == ".gltf" || extension == ".glb")
         {
             imported = Asset::ImportGltf(full_utf8);
+        }
+        else if (extension == ".vrm")
+        {
+            // VRM 1.0（MToon）。ModelData は glTF と同じに扱い、MToon の値は別に持つ（FR-TOON-02）。
+            auto vrm = Asset::ImportVrm(full_utf8);
+            if (vrm)
+            {
+                imported = std::move(vrm->model);
+                mtoon_materials = std::move(vrm->materials);
+            }
+            else
+            {
+                imported = std::unexpected(vrm.error().code);
+            }
         }
         else if (extension == ".fbx")
         {
@@ -117,6 +140,8 @@ namespace SDEngine
         Model model;
         model.path = path;
         model.data = std::move(*imported);
+        model.original_mtoon_materials = mtoon_materials;
+        model.mtoon_materials = std::move(mtoon_materials);
 
         const std::string meta_path = path + ".meta";
         const auto meta_text = ReadText(this->project_root / FromUtf8(meta_path));
@@ -140,6 +165,24 @@ namespace SDEngine
             else if (sub_asset.type == "Material")
             {
                 model.material_file_ids.push_back(sub_asset.file_id);
+            }
+        }
+
+        // .vrm の MToon の上書き（vrmMaterialOverrides）を、読んだ値へ当てる。.vrm 本体は変えない（FR-TOON-07）。
+        for (const Asset::MetaVrmMaterialOverride& override_values : meta->vrm_material_overrides)
+        {
+            const auto material = static_cast<size_t>(override_values.material_index);
+            if (override_values.material_index < 0 || material >= model.mtoon_materials.size())
+            {
+                LogWarning(LOG_CATEGORY,
+                           std::format("{} の vrmMaterialOverrides の materialIndex {} は範囲の外（無視する）",
+                                       meta_path, override_values.material_index));
+                continue;
+            }
+            Asset::ApplyVrmMaterialOverrides(model.mtoon_materials[material], override_values);
+            for (const auto& [key, guid] : override_values.texture_guids)
+            {
+                (void)this->ApplyTextureOverride(model, material, key, guid);
             }
         }
 
@@ -302,17 +345,117 @@ namespace SDEngine
         return ResolvedMaterial{.model = result.model, .material = result.index};
     }
 
+    bool ModelLibrary::ApplyTextureOverride(Model& model, size_t material, std::string_view key,
+                                            const std::string& guid)
+    {
+        Asset::MToonTextureRef* slot = Asset::FindMToonTextureSlot(model.mtoon_materials[material], key);
+        if (slot == nullptr)
+        {
+            return false;
+        }
+        int32_t index = -1;
+        if (guid.empty())
+        {
+            // 上書きを外す: .vrm を読んだときの番号へ戻す。
+            index = Asset::FindMToonTextureSlot(model.original_mtoon_materials[material], key)->texture;
+        }
+        else if (const auto known = model.override_textures.find(guid); known != model.override_textures.end())
+        {
+            index = known->second;
+        }
+        else
+        {
+            const auto path = this->registry.FindPath(guid);
+            const std::string extension = path ? ToLowerExtension(std::string(*path)) : std::string();
+            if (path && extension != ".png" && extension != ".dds")
+            {
+                LogWarning(LOG_CATEGORY, std::format("{} の {} のアセット（GUID {}）はテクスチャでない（上書きしない）",
+                                                     model.path, key, guid));
+                return false;
+            }
+            const auto bytes = path ? ReadText(this->project_root / FromUtf8(std::string(*path))) : std::nullopt;
+            if (!bytes)
+            {
+                LogWarning(LOG_CATEGORY, std::format("{} の {} のテクスチャ（GUID {}）を読めない（上書きしない）",
+                                                     model.path, key, guid));
+                return false;
+            }
+            Asset::TextureRef texture;
+            texture.name = std::string(*path);
+            texture.kind = Asset::TextureRef::Kind::Embedded;
+            texture.data.assign(reinterpret_cast<const std::byte*>(bytes->data()),
+                                reinterpret_cast<const std::byte*>(bytes->data()) + bytes->size());
+            index = static_cast<int32_t>(model.data.textures.size());
+            model.data.textures.push_back(std::move(texture));
+            model.override_textures.emplace(guid, index);
+        }
+        slot->texture = index;
+        return true;
+    }
+
+    bool ModelLibrary::ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,
+                                             const nlohmann::json& value)
+    {
+        const auto known = this->model_by_path.find(path);
+        if (known == this->model_by_path.end() || !known->second)
+        {
+            return false;
+        }
+        Model& model = this->models[*known->second];
+        // テクスチャの参照は guid を持つ object。null は上書きを外す印（元のテクスチャへ戻す）。
+        const auto texture_guid =
+            value.is_null() ? std::optional<std::string>(std::string()) : Asset::ReadVrmTextureGuid(value);
+        if (texture_guid)
+        {
+            // vrmMaterialOverrides/<index>/<key> のテクスチャの参照。
+            constexpr std::string_view PREFIX = "vrmMaterialOverrides/";
+            const size_t slash = doc_path.find('/', PREFIX.size());
+            size_t material = 0;
+            if (!doc_path.starts_with(PREFIX) || slash == std::string_view::npos ||
+                std::from_chars(doc_path.data() + PREFIX.size(), doc_path.data() + slash, material).ptr !=
+                    doc_path.data() + slash ||
+                material >= model.mtoon_materials.size() ||
+                !this->ApplyTextureOverride(model, material, doc_path.substr(slash + 1), *texture_guid))
+            {
+                return false;
+            }
+            model.reupload = model.uploaded;
+            return true;
+        }
+        if (!Asset::ApplyVrmMaterialPatch(model.mtoon_materials, doc_path, value))
+        {
+            return false;
+        }
+        // 載せたモデルは、GPU 側の値だけを書き直す（テクスチャは変えない）。
+        if (model.uploaded)
+        {
+            auto& gpu_materials = this->gpu_models[*known->second].mtoon_materials;
+            for (size_t i = 0; i < gpu_materials.size() && i < model.mtoon_materials.size(); ++i)
+            {
+                RenderPipeline::ApplyMToonScalars(gpu_materials[i], model.mtoon_materials[i]);
+            }
+        }
+        return true;
+    }
+
     Result<void> ModelLibrary::UploadPending(RenderPipeline::ModelUploader& uploader)
     {
         std::optional<HRESULT> first_failure;
         for (size_t index = 0; index < this->models.size(); ++index)
         {
             Model& model = this->models[index];
+            if (model.reupload && model.uploaded)
+            {
+                uploader.Release(std::move(this->gpu_models[index]));
+                this->gpu_models[index] = {};
+                model.uploaded = false;
+            }
+            model.reupload = false;
             if (model.uploaded || model.upload_failed)
             {
                 continue;
             }
-            auto uploaded = uploader.Upload(model.data);
+            auto uploaded = uploader.Upload(model.data, model.mtoon_materials);
             if (!uploaded)
             {
                 model.upload_failed = true;

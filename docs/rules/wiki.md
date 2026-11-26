@@ -8,11 +8,13 @@
 - **実装計画の状態の欄は、まとまりのファイルを読まずに、スクリプトで書き換える:** `pwsh -NoProfile -File docs/tools/Set-PlanStatus.ps1 -Id <要件 ID> -Status <状態> [-Note <補足に足す文>] [-Root <worktree>]`（補足の終わりに 1 文を足す。要件が 1 行に決まらなければ何も書かない）。
 - **作業の計画の「確認したいこと」は、スクリプトで一覧にする:** `pwsh -NoProfile -File docs/tools/Get-PlanQuestions.ps1`（`-Group 02` でまとまりを絞る、`-Summary` で件数だけ）。
 - **今すぐ作れる要件（先に要るものがそろった「未着手」）は、スクリプトで出す:** `pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <ID>,...]`（D-PH-34）。「先に要るもの」の節が無い作業の計画は、本文で表の前にある ID を先に要るものとみなす。
+- **同じソースファイルを変える未着手の要件（作業の単位。D-PH-56）は、スクリプトで出す:** `pwsh -NoProfile -File docs/tools/Get-PlanFileOverlap.ps1 [-Group <番号>] [-Id <要件 ID>] [-AllStates] [-IncludeRegistration] [-Markdown <出力先>]`。作業の計画の「作るファイルとクラス」の表のファイルの列を、略記を展開してフルパスで突き合わせる。登録のファイル（`main.cpp` など）は既定で数えず、まとまりをまたぐものに印を付ける。実装計画の作るファイルを変えたら実行し、まとまりの「作業の単位」の節と合っているかを確かめる。
 - **作る順番の整合性は、スクリプトで調べる:** `pwsh -NoProfile -File docs/tools/Test-PlanOrder.ps1`。作業の計画の「先に要るもの」の要件が表で前にあるか（D-PH-14。互いに依存する組の D-PH-16 と、前で最小の形を作る D-PH-17 と断った行は除く）と、表と作業の計画のファイルが 1 対 1 かを調べる。実装計画の順番や「先に要るもの」を変えたら実行する。
 - **画像テストの基準画像を Obsidian で並べて見る:** `pwsh -NoProfile -File docs/tools/Update-ImageReview.ps1`。`main` とすべての worktree の `Tests/Images` を `docs/reviews/`（生成物。Git に入れない）に集め、`docs/reviews/画像の承認.md` に並べる。承認は `Tests/Images/manifest.json` の `approved`。
 - **docs を変えたら、コミットの前に、次の 2 つを実行する。**
   1. `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`
   2. `pwsh -NoProfile -File docs/tools/Test-Docs.ps1`（リンク切れ、`index.md` が最新か、仕様書の要件 ID の重複、仕様書と未確定事項の対応を調べる。エラーがあれば直す）
+- **上の 2 つは pre-commit フックが代行する**（`.githooks/pre-commit`。clone してから 1 回だけ `git config core.hooksPath .githooks` を設定する。worktree は設定を共有するので 1 回でよい）。コミットに docs を含むと、2 つのほかに `Test-PlanOrder.ps1` も実行し、エラーがあればコミットを止める。GitHub 側でも `.github/workflows/docs.yml` が push・PR・毎日 1 回に同じ検査を実行する。
 - **`Test-Docs.ps1` が検査すること**（エラーは直す。警告は内容を見て、直すか判断する）:
   - エラー: リンク切れ（`1次情報/草案/` の中は見ない）、`1次情報/草案/` の変更、`1次情報/` の行の削除（追記だけのため）、D- の ID の重複（草案 03 と決定記録）、`\` のリンク、生成物（`index.md`、`要件一覧.md`）が古い、要件 ID の重複、BOM、未完成の印（TODO、TBD、FIXME）、優先度の食い違い（`仕様書/任意/` 以外は「必須」、`任意/` は「任意」）。
   - 警告: 仕様書の冒頭の表の欠け、実装計画に無い要件、実装計画のファイル名の形と README の一覧からの漏れ、機能名が無い要件・重複、未確定事項と仕様書の対応、存在しない ID の引用（FR-、D-、Q-、R-、S-、未確定の項目）、CRLF、400 行超、ファイル番号の重複。
