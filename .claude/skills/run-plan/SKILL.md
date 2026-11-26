@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、画像の承認を Codex に依頼する。 実装と失敗の直しは Sonnet、動作検証は Sonnet、コードレビューは土台と大きい差分を Opus、ほかを Sonnet のサブエージェントに任せる（D-PH-40、D-PH-48）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
+description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、画像の承認を Codex に依頼する。 実装と失敗の直しは Fable、動作検証は Sonnet、コードレビューは土台と大きい差分を Opus、ほかを Sonnet のサブエージェントに任せる（D-PH-40、D-PH-48、D-PH-58）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
 argument-hint: "[開始するまとまりの番号（省略すると Get-PlanStatus の次の要件から）]"
 ---
 
