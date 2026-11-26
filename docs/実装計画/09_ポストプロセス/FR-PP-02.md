@@ -30,7 +30,7 @@
 | RenderPipeline | `RenderPipeline/PostProcess/FilmGrainTextures.h/.cpp` | `FilmGrainTextures` | 同梱したノイズテクスチャを Type ごとに読み込んで持つ（起動時に 1 回。読み込みは Asset。D-ENG-53 (2)） |
 | Tools | `Tools/MakeFilmGrainTextures.ps1`（または同じ役の C# のコンソール） | — | Film Grain の Type ごとのノイズテクスチャを作る。Unity の資材は使わない（NFR-08）。作ったテクスチャは Git に入れ、NFR-08 の台帳に載せる。置き場所は決めたこと 4 |
 | シェーダ | `Runtime/Shaders/PostProcess/Bloom.hlsl` | `PrefilterCS` などの入口（または `PSMain` の組） | しきい値、縮小、拡大。High Quality Filtering は URP と同じく拡大でバイキュービックを使う |
-| シェーダ | `Runtime/Shaders/PostProcess/Uber.hlsl`、`Final.hlsl`（変える） | — | 各効果の式（URP と同じ式。出典をコメントに書く） |
+| シェーダ | `Runtime/Shaders/PostProcess/Uber.hlsl`、`Runtime/Shaders/PostProcess/Final.hlsl`（変える） | — | 各効果の式（URP と同じ式。出典をコメントに書く） |
 | シェーダ | `Runtime/Shaders/PostProcess/LensDistortion.hlsli`、`LensDistortionReadback.hlsl` | `DistortUv`、`CSMain` | Uber とテストで同じ関数を使う。テスト用のシェーダは、UV の並びを `DistortUv` で変えてバッファに書く |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/LensDistortionReference.h/.cpp` | `SDEngine::Tests::DistortUvReference()` | URP の Lens Distortion の式を CPU に書いたもの（出典をコメントに書く） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/LensDistortionTests.cpp` | — | 既知の点が移った先を GPU と CPU で求め、画素の差を測る（記録だけ。D-PP-07） |

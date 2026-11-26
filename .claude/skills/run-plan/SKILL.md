@@ -18,10 +18,11 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 4. worktree の状態を確かめる: `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -List`（4 つの worktree のブランチ、未コミットの変更の数、main にマージ済みか）。未コミットの変更（busy）があれば、その要件の続きとして、要件の担当に同じ要件を渡す（要件の担当が続きから始める）。**worktree を新しく作らない、消さない**（D-PH-43）。無い worktree は、次の `Use-Worktree.ps1 -Slot` が作る。
 5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、要件の担当に、要件 ID `NFR-01`、補足「続き: 直す内容: D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる。動作検証の条件は『Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること』。コミットのメッセージは『ビルドの対象を Arm64 にした（D-ENV-14）』。NFR-01 の状態の欄は変えない（Set-PlanStatus.ps1 を呼ばない）」を渡す。
 
-## 0.5 並行して進める（D-PH-34、D-PH-35）
+## 0.5 並行して進める（D-PH-34、D-PH-35、D-PH-56）
 
 - 実装専用の worktree は `C:\Work\SDEngine-impl`、`SDEngine-impl2`、`SDEngine-impl3`、`SDEngine-impl4`（slot 1〜4）。各 worktree に同時に 1 要件まで割り当てる。worktree は使い回し、ほかの場所に新しく作らない（D-PH-43）。
 - `pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <他で実装中のID>]` で候補を出す。互いに依存せず、同じファイルやクラスを作らない要件を選び、担当にパスとブランチを渡す。ビルドとテストは割り当て先で実行する。
+- **作業の単位は分けない（D-PH-56）。** まとまりのファイルの「作業の単位」の節にある要件（同じソースファイルを変えるもの）は、1 つの worktree の 1 つのブランチに割り当て、表の順に 1 要件ずつ続けて作る。単位の一部だけを別の worktree に渡さない。同じファイルを変える要件は `pwsh -NoProfile -File docs/tools/Get-PlanFileOverlap.ps1 -Group <番号>` で確かめる（登録のファイルだけの重なりは単位にしない）。
 - 同じまとまりを分担する場合の枝名と取り込みは development-rules §5 に従う。**見回りは Monitor で行う（D-PH-46）。** 担当を起こしているあいだは、Monitor ツール（`timeout_ms: 1800000`）で `pwsh -NoProfile -File C:/Work/SDEngine/Tools/Watch-Worktrees.ps1` を動かし、出た行にだけ反応する。`COMMIT` は記録だけでよい（返事は担当の知らせで受ける）。`STALL` は、その worktree の担当が止まった疑いなので、`git -C <worktree> log -1` と status を見て、担当が生きていれば SendMessage で続きを頼み、終わっていれば同じ要件で起こし直す。`END`（30 分の期限）が来たら、Monitor を起こし直す。固定の時間ごとに `date`、`git status`、`ListAgents` を回して見回らない（そのたびに大きな文脈を読み直すため）。**担当の終わりの知らせ（task-notification の completed）が来たのに 1 行の返事が無いときは、見回りを待たずに、すぐ `git -C <worktree> log -1` と status を見て SendMessage で続きを頼む（D-PH-38）。** 担当を起こすプロンプトには「サブエージェントと長いコマンドは前面で待ち、返事の 1 行を出すまでターンを終えない」と書く。main へのマージは 1 つずつ行う。
 
 ## 1. まとまりの初めに

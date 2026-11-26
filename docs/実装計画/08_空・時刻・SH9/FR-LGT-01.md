@@ -40,7 +40,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[30_LightingとGameVi
 0. 前の要件の形を確かめる: シーンのファイルの読み書き（FR-EDT-09、FR-ECS-06）が RenderSettings のドキュメントを読み飛ばしているか、エラーにしているか。参照の欄（FR-INS-03）を、Inspector の外（Lighting ウィンドウ）で使えるか。
 1. `EnvironmentSettings` と、シーンのファイルの RenderSettings の読み書きを作る。テストを先に書く（下の 1）。Unity のシーンのファイルを 1 つ読み、RenderSettings の項目名（`m_Sun`、`m_AmbientIntensity`、`m_ReflectionIntensity`）を確かめる（D-ENG-62 (2)。読むファイルと、確かめられないときの扱いは決めたこと 3）。
 2. `EnvironmentSettingsViewModel`、`LightingWindowViewModel`、`SetEnvironmentSettingsCommand` を作る。テストを先に書く（下の 2）。
-3. `LightingWindow` を作り、Window メニューから開けるようにする。UI 自動化のテストを書く（下の 3）。
+3. `LightingWindow` を既存のドッキング可能なパネルとして登録し、`Window > Rendering > Lighting` から開けるようにする。既定レイアウトにない初回はフロート表示する（FR-EDT-11）。閉じたパネルは再表示し、すでに開いている場合は同じパネルを選択して前面に出す。タブのドッキング、切り離し、レイアウトの保存と復元は既存の共通機構を使う。UI 自動化のテストを書く（下の 3）。
 4. `Scene::RenderSettings`、通信のメッセージ、`SceneCommandApplier` の受け口を作る。C++ の YAML の往復のテスト（`RenderSettingsYamlTests`）を通す。
 5. `ResolveSunLight` を Sun Source を見る形に広げる。テストを先に書く（下の 4）。
 6. `RenderExtractSystem` と FR-RND-05 の `EnvironmentLighting` に 2 つの倍率をつなぐ。
@@ -124,6 +124,7 @@ TEST_CASE("ResolveSunLight uses the sun source when it is a directional light")
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
 | 1. S-13 の Environment の要素の存在、並び、名前 | `LightingWindowEnvironmentTests`: FlaUI で Editor.exe を `--test-scene Tests/Scenes/lighting_environment.scene`（D-EDT-16）で起動して Lighting ウィンドウを開き、4 つの要素の AutomationId、ラベル、上からの並びを S-13 と比べる（画素は見ない） | `Build/test-results.txt` の UI 自動化の行 |
+| （関連）Lighting パネルの開閉とレイアウト | `Window > Rendering > Lighting` から開き、初回はフロート表示されること、再度選んでも重複せず選択されること、閉じてから再表示できることを確かめる。ドッキングして保存・再起動し、位置が復元されることを確認する | UI 自動化とレイアウト復元のテスト結果 |
 | 2. 値を変えて保存し、読み込み直して一致 | `EnvironmentSettingsViewModelTests`: 3 つの値を変え、シーンの保存 → 読み込みで完全一致（D-TST-04 のシリアライズの往復）。Sky は選択肢が 1 つなので値を変えない | `Build/test-log.txt` の xUnit の結果 |
 | （関連）C++ と C# の YAML の一致 | `RenderSettingsYamlTests`（doctest） | `Build/test-log.txt` の doctest の結果 |
 | （関連）太陽にするライトの選び方 | `SunLightTests`（doctest） | `Build/test-log.txt` の doctest の結果 |
@@ -142,7 +143,6 @@ TEST_CASE("ResolveSunLight uses the sun source when it is a directional light")
 ### 実装で確かめること
 
 - Unity の RenderSettings の項目名と、Environment Intensity（Unity の Intensity Multiplier）と Reflection Intensity の範囲を、Unity のファイルとドキュメントで確かめる（D-ENG-62 (2)、D-RND-10。手順は決めたこと 3）。
-- Window メニューのどこに置くか（Unity は Window > Rendering > Lighting）を、メニュー（FR-EDT-05）の並びに合わせる。
 - Sun Source の欄に Directional Light 以外の Light を落としたときの扱いを、参照の欄（FR-INS-03）の `requires` の仕組みでできるか確かめる。できなければ、後から変えやすい形で決めて（D-PH-31）、決めた内容と理由をコミットの本文に「自己解決: ...」の行で書く。
 
 ### 決めたこと（2026-11-22。おすすめの案で決めた。D-PH-15）

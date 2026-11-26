@@ -8,6 +8,7 @@
 - **実装計画の状態の欄は、まとまりのファイルを読まずに、スクリプトで書き換える:** `pwsh -NoProfile -File docs/tools/Set-PlanStatus.ps1 -Id <要件 ID> -Status <状態> [-Note <補足に足す文>] [-Root <worktree>]`（補足の終わりに 1 文を足す。要件が 1 行に決まらなければ何も書かない）。
 - **作業の計画の「確認したいこと」は、スクリプトで一覧にする:** `pwsh -NoProfile -File docs/tools/Get-PlanQuestions.ps1`（`-Group 02` でまとまりを絞る、`-Summary` で件数だけ）。
 - **今すぐ作れる要件（先に要るものがそろった「未着手」）は、スクリプトで出す:** `pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <ID>,...]`（D-PH-34）。「先に要るもの」の節が無い作業の計画は、本文で表の前にある ID を先に要るものとみなす。
+- **同じソースファイルを変える未着手の要件（作業の単位。D-PH-56）は、スクリプトで出す:** `pwsh -NoProfile -File docs/tools/Get-PlanFileOverlap.ps1 [-Group <番号>] [-Id <要件 ID>] [-AllStates] [-IncludeRegistration] [-Markdown <出力先>]`。作業の計画の「作るファイルとクラス」の表のファイルの列を、略記を展開してフルパスで突き合わせる。登録のファイル（`main.cpp` など）は既定で数えず、まとまりをまたぐものに印を付ける。実装計画の作るファイルを変えたら実行し、まとまりの「作業の単位」の節と合っているかを確かめる。
 - **作る順番の整合性は、スクリプトで調べる:** `pwsh -NoProfile -File docs/tools/Test-PlanOrder.ps1`。作業の計画の「先に要るもの」の要件が表で前にあるか（D-PH-14。互いに依存する組の D-PH-16 と、前で最小の形を作る D-PH-17 と断った行は除く）と、表と作業の計画のファイルが 1 対 1 かを調べる。実装計画の順番や「先に要るもの」を変えたら実行する。
 - **画像テストの基準画像を Obsidian で並べて見る:** `pwsh -NoProfile -File docs/tools/Update-ImageReview.ps1`。`main` とすべての worktree の `Tests/Images` を `docs/reviews/`（生成物。Git に入れない）に集め、`docs/reviews/画像の承認.md` に並べる。承認は `Tests/Images/manifest.json` の `approved`。
 - **docs を変えたら、コミットの前に、次の 2 つを実行する。**
