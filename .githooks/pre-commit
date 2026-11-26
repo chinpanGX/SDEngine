@@ -6,6 +6,10 @@
 
 root=$(git rev-parse --show-toplevel) || exit 0
 
+# worktree からのコミットでは git が GIT_DIR だけを渡す。GIT_WORK_TREE が無いと、
+# スクリプトの `git -C docs` が docs を作業ツリーの根とみなし、草案の全ファイルを「削除」と誤検出する
+export GIT_WORK_TREE="$root"
+
 # docs を staged に含めていなければ検査しない（コードのみのコミットを止めない）
 if [ -z "$(git diff --cached --name-only -- 'docs')" ]; then
     exit 0
