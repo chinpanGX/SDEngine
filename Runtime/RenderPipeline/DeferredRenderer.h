@@ -81,6 +81,8 @@ namespace SDEngine::RenderPipeline
 
         // Reflection Probe の 6 面のキューブ（テストの読み戻し用）。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetReflectionProbeCube() noexcept;
+        // 空の環境光の SH9（float4 が 9 個。先頭が L0）。ヘッドレスの記録の読み戻し用（FR-TOD-03）。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetAmbientSh9() noexcept;
 
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。

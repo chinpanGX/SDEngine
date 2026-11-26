@@ -587,6 +587,9 @@ namespace SDEngine
             // false なら、Local Volume のギズモ（FR-SV-07）を描かない（test_overlay の画像は、Volume
             // のギズモを含めない）。
             bool draw_volume_gizmos = true;
+            // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
+            // FR-TOD-03、D-PH-23 の (2)）。
+            bool log_ambient_sh9 = false;
         };
 
         // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
@@ -827,6 +830,18 @@ namespace SDEngine
             {
                 return std::unexpected(readback.error());
             }
+            // SH9 の先頭の float4（L0 の係数）だけを受ける。
+            std::unique_ptr<Rhi::ReadbackBuffer> sh9_readback;
+            if (options.log_ambient_sh9)
+            {
+                auto created = Report(Rhi::ReadbackBuffer::CreateForBuffer(device, sizeof(float) * 4),
+                                      "SH9 の読み戻しのバッファを作れない");
+                if (!created)
+                {
+                    return std::unexpected(created.error());
+                }
+                sh9_readback = std::move(*created);
+            }
             auto pool = Report(RenderGraph::TransientResourcePool::Create(device, **heap), "プールを作れない");
             if (!pool)
             {
@@ -1021,6 +1036,10 @@ namespace SDEngine
                         // 読み戻しの複写はヘッドレスだけの作業なので、フレームの最後のタイムスタンプのあとに置く。
                         (*timer)->EndFrame(commands);
                         commands.CopyTextureToReadback(**target, **readback);
+                        if (sh9_readback)
+                        {
+                            commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
+                        }
                         recorded = (*frames)->EndFrame();
                     }
                 }
@@ -1064,6 +1083,18 @@ namespace SDEngine
             if (const RenderPipeline::LightingStats stats = deferred_pointer->CollectLightingStats(); stats.is_valid)
             {
                 LogInfo(std::format("クラスタードライト: 上限を超えて捨てた数 = {}", stats.dropped_light_count));
+            }
+            if (sh9_readback)
+            {
+                const auto bytes = Report(sh9_readback->Read(), "SH9 を読み戻せない");
+                if (!bytes)
+                {
+                    return std::unexpected(bytes.error());
+                }
+                std::array<float, 3> l0{};
+                std::memcpy(l0.data(), bytes->data(), sizeof(l0));
+                LogInfo(std::format("環境光の SH9 の L0 の係数（放射輝度。{}）= ({:.6g}, {:.6g}, {:.6g})",
+                                    options.scene_file, l0[0], l0[1], l0[2]));
             }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
@@ -1198,14 +1229,16 @@ namespace SDEngine
 
         // 空（FR-RND-05。40_検証 §3.8）。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
         // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
-        Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file)
+        Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file,
+                                         bool log_ambient_sh9 = false)
         {
             return RenderEcsScene(device, request,
                                   {.scene_file = file,
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.0f, 0.0f, 0.0f},
-                                   .asset_folder = "Material"});
+                                   .asset_folder = "Material",
+                                   .log_ambient_sh9 = log_ambient_sh9});
         }
         Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1225,7 +1258,8 @@ namespace SDEngine
         // 35))）を焼き込んである。
         Result<TestSceneImage> RenderTimeOfDay000(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderSky(device, request, "test_time_of_day_000.scene");
+            // 真夜中の環境光の値を Build/test-log.txt に残す（決めたこと 4。最後の人の確認で見る）。
+            return RenderSky(device, request, "test_time_of_day_000.scene", /*log_ambient_sh9=*/true);
         }
         Result<TestSceneImage> RenderTimeOfDay025(Rhi::Device& device, const TestSceneRequest& request)
         {
