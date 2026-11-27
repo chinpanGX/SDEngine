@@ -125,6 +125,12 @@
     "description": "RT の影と、Deferred の影（CSM。PCF を 0.5 で二値化）の、影か光かが食い違う画素の割合（幾何のある全画素に対する）",
     "source": "40_検証 §3.7、FR-GI-01"
   },
+  "rt_shadow_skinned_vs_cpu": {
+    "value": 0.01,
+    "unit": "ratio",
+    "description": "ポーズを変えたスキンメッシュの RT の影と、CPU でスキニングしたメッシュへの参照のレイキャストの、影か光かが食い違う画素の割合（幾何のある画素に対する。暫定）",
+    "source": "40_検証 §3.7、FR-GI-06"
+  },
   "skinning_position": {
     "value": 0.0001,
     "unit": "m",

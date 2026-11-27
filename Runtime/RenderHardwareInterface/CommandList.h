@@ -125,6 +125,9 @@ namespace SDEngine::RenderHardwareInterface
         void UavBarrier(Buffer& buffer);
         // BLAS の構築を記録し、結果が書き終わるのを UAV バリアで待つ（ID3D12GraphicsCommandList4 が要る）。
         void BuildBottomLevelAS(BottomLevelAS& blas);
+        // allow_update で作って構築した BLAS を、今の頂点バッファで refit する（FR-GI-06）。結果を読む前に
+        // UAV バリアを出す。
+        void UpdateBottomLevelAS(BottomLevelAS& blas);
         // TLAS を、slot の instance の表から構築する。BLAS の構築のあとに呼ぶ。結果を読む前に UAV バリアを出す。
         void BuildTopLevelAS(TopLevelAS& tlas, uint32_t slot);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);

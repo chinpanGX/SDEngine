@@ -14,7 +14,7 @@ DXR の基盤、パストレーサ、SCGI、Lighting ウィンドウ、GI のデ
 | SCGI のキャッシュ本体 | FR-GI-03 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | D-GI-08 の v1。[作業の計画](13_SurfaceCacheGI/FR-GI-03.md) | 未着手 |
 | SCGI の Resolve とライティング合成 | FR-GI-04 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | D-GI-08 の v2。[作業の計画](13_SurfaceCacheGI/FR-GI-04.md) | 未着手 |
 | SCGI オーバーライドの項目 | FR-GI-05 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-05.md) | 未着手 |
-| スキニングメッシュの BLAS 更新 | FR-GI-06 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-06.md) | 未着手 |
+| スキニングメッシュの BLAS 更新 | FR-GI-06 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-06.md) 条件 1〜3 は Debug の doctest で PASS（不一致 0/65536）。画像テストと NFR-11 の Release は未検証。BlasUpdatePass は RaytracingScene が本番に未配線のため DeferredRenderer に未登録。 | 実装済み・未検証 |
 | GI デバッグパネル | FR-DBG-11 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](13_SurfaceCacheGI/FR-DBG-11.md) | 未着手 |
 | Realtime GI の状態パネル | FR-LGT-02 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-02.md) | 未着手 |
 | Active Override の表示 | FR-LGT-03 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-03.md) | 未着手 |

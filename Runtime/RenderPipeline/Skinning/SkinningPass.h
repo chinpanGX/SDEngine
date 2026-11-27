@@ -71,6 +71,10 @@ namespace SDEngine::RenderPipeline
         // 今のフレームの Prepare が変形するプリミティブの数。0 ならパスを登録しない。
         [[nodiscard]] uint32_t GetDispatchCount() const noexcept;
 
+        // 今のフレームに、項目（scene.meshes の番号）のプリミティブを変形し直すか（最初の変形を含む）。
+        // スキニングした BLAS を refit するかの判定に使う（FR-GI-06）。
+        [[nodiscard]] bool IsDeformedThisFrame(uint32_t item_index) const noexcept;
+
         // 今のフレームの変形のパスを登録する（GetDispatchCount が 0 のときは何もしない）。
         void AddPass(RenderGraph::RenderGraph& graph);
 

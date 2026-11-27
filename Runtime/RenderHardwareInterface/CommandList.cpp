@@ -592,6 +592,13 @@ namespace SDEngine::RenderHardwareInterface
         this->UavBarrier(blas.GetResultBuffer());
     }
 
+    void CommandList::UpdateBottomLevelAS(BottomLevelAS& blas)
+    {
+        Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");
+        blas.RecordUpdate(*this->list4.Get());
+        this->UavBarrier(blas.GetResultBuffer());
+    }
+
     void CommandList::BuildTopLevelAS(TopLevelAS& tlas, uint32_t slot)
     {
         Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");

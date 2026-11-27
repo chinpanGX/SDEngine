@@ -33,10 +33,20 @@ namespace SDEngine::RenderHardwareInterface
 
     // 1 つのメッシュの BLAS。結果とスクラッチのバッファを持つ。作ったあと、CommandList::BuildBottomLevelAS で
     // 1 回構築する。構築を記録した GPU の完了までは、頂点とインデックスのバッファを残す。
+    // allow_update で作った BLAS は、頂点の位置が変わったあと、CommandList::UpdateBottomLevelAS で refit できる
+    // （FR-GI-06。ジオメトリの数、頂点の数、インデックスは変えない）。
     class BottomLevelAS
     {
       public:
+        // 1 つの BLAS に入れるジオメトリの数の上限（構築の入力をスタックに置くため）。
+        static constexpr uint32_t MAX_GEOMETRY_COUNT = 64;
+
         [[nodiscard]] static Result<std::unique_ptr<BottomLevelAS>> Create(Device& device, const BlasDesc& desc);
+        // 複数のジオメトリを持つ BLAS（HLSL の GeometryIndex() は geometries の順）。allow_update なら
+        // ALLOW_UPDATE | PREFER_FAST_BUILD、そうでなければ PREFER_FAST_TRACE で構築する。
+        [[nodiscard]] static Result<std::unique_ptr<BottomLevelAS>> Create(Device& device,
+                                                                           std::span<const BlasDesc> geometries,
+                                                                           bool allow_update);
 
         ~BottomLevelAS();
         BottomLevelAS(const BottomLevelAS&) = delete;
@@ -45,13 +55,18 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] uint64_t GetGpuAddress() const noexcept;
         [[nodiscard]] Buffer& GetResultBuffer() noexcept;
         [[nodiscard]] Buffer& GetScratchBuffer() noexcept;
+        // geometry 番目のジオメトリの頂点バッファを差し替える（refit の前。頂点の数と並びは同じ）。
+        void SetVertexBuffer(uint32_t geometry, Buffer& vertices);
         // コマンドリストへ構築を記録する（CommandList から呼ぶ）。
         void RecordBuild(ID3D12GraphicsCommandList4& list) const;
+        // コマンドリストへ refit（PERFORM_UPDATE。結果のバッファをその場で更新）を記録する（CommandList から呼ぶ）。
+        void RecordUpdate(ID3D12GraphicsCommandList4& list) const;
 
       private:
         BottomLevelAS() = default;
 
-        BlasDesc desc;
+        std::vector<BlasDesc> geometries;
+        bool allow_update = false;
         std::unique_ptr<Buffer> result;
         std::unique_ptr<Buffer> scratch;
     };

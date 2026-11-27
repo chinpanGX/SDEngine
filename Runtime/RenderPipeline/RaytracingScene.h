@@ -22,6 +22,7 @@ namespace SDEngine::RenderHardwareInterface
 namespace SDEngine::RenderPipeline
 {
     class MaterialCache;
+    class SkinningPass;
 
     // シーンの BLAS（メッシュのプリミティブごとに 1 回だけ構築）と TLAS（毎フレーム作り直す）、インスタンスの表
     // （RaytracingInstanceData の並び。TLAS の InstanceID が行番号）を持つ（FR-GI-01）。
@@ -58,8 +59,64 @@ namespace SDEngine::RenderPipeline
             return this->blases.size();
         }
 
+        // --- スキニングしたメッシュの BLAS（FR-GI-06）---
+        // スキンのあるメッシュ項目（RenderMeshItem::bone_count > 0）ごとに、変形後の頂点バッファ（SkinningPass）から
+        // BLAS を 1 つ持つ（プリミティブごとに 1 ジオメトリ。ALLOW_UPDATE | PREFER_FAST_BUILD）。
+        // 初めて見た項目は構築し、ポーズが変わったフレーム（SkinningPass が変形し直したフレーム）だけ refit を
+        // 1 回行う。構築も refit も、更新 1 回と数える。Skinning のパスの実行のあと、Update（TLAS の構築）の前に
+        // 呼ぶ（BlasUpdatePass が呼ぶ）。同じフレームに 2 回呼んでも、2 回目は何もしない。
+        // Update は、この BLAS がある項目を 1 つのインスタンスにし、インスタンスの表でジオメトリの数だけ続いた行を
+        // 使う（行番号は InstanceID() + GeometryIndex()。ほかのメッシュは 1 ジオメトリなので InstanceID() のまま）。
+        // 変形後の頂点バッファが無いプリミティブは、今までどおりバインド姿勢の BLAS にする。
+        [[nodiscard]] Result<void> UpdateSkinnedBlas(RenderHardwareInterface::CommandList& commands,
+                                                     const RenderScene& scene, std::span<const GpuModel> models,
+                                                     MaterialCache* materials, const SkinningPass& skinning);
+
+        // UpdateSkinnedBlas が構築か refit する項目の数。0 のフレームは、BlasUpdate のパスを登録しない。
+        // スキニングした BLAS を使うあいだは、毎フレーム呼ぶ（項目とメッシュの対応が変わったのを、ここで見つける）。
+        [[nodiscard]] uint32_t CountPendingSkinnedBlas(const RenderScene& scene, std::span<const GpuModel> models,
+                                                       MaterialCache* materials, const SkinningPass& skinning);
+
+        // 項目（scene.meshes の番号）のスキニングした BLAS を、構築か refit した回数。BLAS が無ければ 0。
+        [[nodiscard]] uint64_t GetBlasUpdateCount(uint32_t item_index) const noexcept;
+
       private:
         RaytracingScene() = default;
+
+        // スキニングした BLAS の 1 ジオメトリ（プリミティブ 1 つ）。
+        struct SkinnedGeometry
+        {
+            uint32_t primitive = 0;
+            // 今の変形後の頂点バッファ（SkinningPass が変形のたびに 2 本を入れ替える）と、その SRV。
+            RenderHardwareInterface::Buffer* vertices = nullptr;
+            RenderHardwareInterface::DescriptorIndex vertex_srv = 0;
+            RenderHardwareInterface::Buffer* indices = nullptr;
+            uint32_t index_count = 0;
+        };
+        // スキンのあるメッシュ項目の BLAS。model と mesh は、項目の番号が別のメッシュを指すようになったかの照合用。
+        struct SkinnedBlas
+        {
+            std::unique_ptr<RenderHardwareInterface::BottomLevelAS> blas;
+            uint32_t model = 0;
+            uint32_t mesh = 0;
+            std::vector<SkinnedGeometry> geometries;
+            // 構築と refit の回数。
+            uint64_t update_count = 0;
+            // 最後に構築か refit したときと、最後に TLAS へ入れたときの RaytracingScene::update_count。
+            uint64_t refreshed_at = 0;
+            uint64_t last_used = 0;
+        };
+        // commands が nullptr なら、構築か refit する項目を数えるだけ。
+        [[nodiscard]] Result<uint32_t> ProcessSkinnedBlas(RenderHardwareInterface::CommandList* commands,
+                                                          const RenderScene& scene, std::span<const GpuModel> models,
+                                                          MaterialCache* materials, const SkinningPass& skinning);
+
+        // scene.meshes の番号を鍵にする。keep_frames 回の更新のあいだ TLAS に入らなかったものは捨てる。
+        std::unordered_map<uint32_t, SkinnedBlas> skinned_blases;
+        // 作り直しで外した古い BLAS（外したときの update_count と組にする）。飛行中のフレームが使い終えるまで残す。
+        std::vector<std::pair<uint64_t, std::unique_ptr<RenderHardwareInterface::BottomLevelAS>>> retired_skinned;
+        // ProcessSkinnedBlas が使い回す（毎フレーム確保しない）。
+        std::vector<SkinnedGeometry> skinned_scratch;
 
         RenderHardwareInterface::Device* device = nullptr;
         std::unique_ptr<RenderHardwareInterface::TopLevelAS> tlas;

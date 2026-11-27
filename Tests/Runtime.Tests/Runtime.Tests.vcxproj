@@ -82,6 +82,7 @@
     <ClCompile Include="Asset\VrmMaterialOverrideTests.cpp" />
     <ClCompile Include="Asset\VrmSkinImportTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinnedVertexHistoryTests.cpp" />
+    <ClCompile Include="RenderPipeline\SkinnedBlasTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />

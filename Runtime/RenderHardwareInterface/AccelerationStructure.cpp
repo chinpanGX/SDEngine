@@ -3,6 +3,7 @@
 #include "RenderHardwareInterface/AccelerationStructure.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 
 #include "Core/Assert.h"
@@ -39,10 +40,12 @@ namespace SDEngine::RenderHardwareInterface
             {
                 return std::unexpected(result_buffer.error());
             }
-            auto scratch_buffer = Buffer::Create(
-                device, {.size_bytes = AlignUp(std::max<uint64_t>(info.ScratchDataSizeInBytes, 4), AS_ALIGNMENT),
-                         .heap = BufferHeap::Default,
-                         .allow_unordered_access = true});
+            // ALLOW_UPDATE の BLAS は、refit のスクラッチ（UpdateScratchDataSizeInBytes）も同じバッファでまかなう。
+            const uint64_t scratch_bytes =
+                std::max<uint64_t>({info.ScratchDataSizeInBytes, info.UpdateScratchDataSizeInBytes, 4});
+            auto scratch_buffer = Buffer::Create(device, {.size_bytes = AlignUp(scratch_bytes, AS_ALIGNMENT),
+                                                          .heap = BufferHeap::Default,
+                                                          .allow_unordered_access = true});
             if (!scratch_buffer)
             {
                 return std::unexpected(scratch_buffer.error());
@@ -86,25 +89,57 @@ namespace SDEngine::RenderHardwareInterface
             inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
             return inputs;
         }
+
+        using GeometryArray = std::array<D3D12_RAYTRACING_GEOMETRY_DESC, BottomLevelAS::MAX_GEOMETRY_COUNT>;
+
+        // BLAS の構築の入力。ジオメトリの配列は storage（スタック）に置く。構築と refit で、フラグ
+        // （PERFORM_UPDATE を除く）とジオメトリの並びを同じにする。
+        D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS MakeBlasInputs(std::span<const BlasDesc> geometries,
+                                                                            bool allow_update, GeometryArray& storage)
+        {
+            for (size_t index = 0; index < geometries.size(); ++index)
+            {
+                storage[index] = MakeGeometry(geometries[index]);
+            }
+            auto inputs = MakeInputs(D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
+                                     static_cast<uint32_t>(geometries.size()));
+            if (allow_update)
+            {
+                inputs.Flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE |
+                               D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_BUILD;
+            }
+            inputs.pGeometryDescs = storage.data();
+            return inputs;
+        }
     }
 
     BottomLevelAS::~BottomLevelAS() = default;
 
     Result<std::unique_ptr<BottomLevelAS>> BottomLevelAS::Create(Device& device, const BlasDesc& desc)
     {
-        Check(desc.vertices != nullptr && desc.indices != nullptr, "BLAS の頂点かインデックスのバッファが無い");
-        Check(desc.vertex_count > 0 && desc.index_count >= 3 && desc.index_count % 3 == 0,
-              "BLAS の頂点かインデックスの数が正しくない");
-        Check(desc.vertex_stride >= 12, "BLAS の頂点の大きさが float3 より小さい");
+        return Create(device, std::span<const BlasDesc>(&desc, 1), false);
+    }
 
-        const auto geometry = MakeGeometry(desc);
-        auto inputs = MakeInputs(D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL, 1);
-        inputs.pGeometryDescs = &geometry;
+    Result<std::unique_ptr<BottomLevelAS>> BottomLevelAS::Create(Device& device, std::span<const BlasDesc> geometries,
+                                                                 bool allow_update)
+    {
+        Check(!geometries.empty() && geometries.size() <= MAX_GEOMETRY_COUNT, "BLAS のジオメトリの数が正しくない");
+        for (const BlasDesc& desc : geometries)
+        {
+            Check(desc.vertices != nullptr && desc.indices != nullptr, "BLAS の頂点かインデックスのバッファが無い");
+            Check(desc.vertex_count > 0 && desc.index_count >= 3 && desc.index_count % 3 == 0,
+                  "BLAS の頂点かインデックスの数が正しくない");
+            Check(desc.vertex_stride >= 12, "BLAS の頂点の大きさが float3 より小さい");
+        }
+
+        GeometryArray storage = {};
+        const auto inputs = MakeBlasInputs(geometries, allow_update, storage);
         D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = {};
         GetDevice5(device)->GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &info);
 
         std::unique_ptr<BottomLevelAS> blas(new BottomLevelAS());
-        blas->desc = desc;
+        blas->geometries.assign(geometries.begin(), geometries.end());
+        blas->allow_update = allow_update;
         if (auto created = CreateAsBuffers(device, info, blas->result, blas->scratch); !created)
         {
             return std::unexpected(created.error());
@@ -129,12 +164,31 @@ namespace SDEngine::RenderHardwareInterface
 
     void BottomLevelAS::RecordBuild(ID3D12GraphicsCommandList4& list) const
     {
-        const auto geometry = MakeGeometry(this->desc);
+        GeometryArray storage = {};
         D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC build = {};
         build.DestAccelerationStructureData = this->result->GetGpuAddress();
         build.ScratchAccelerationStructureData = this->scratch->GetGpuAddress();
-        build.Inputs = MakeInputs(D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL, 1);
-        build.Inputs.pGeometryDescs = &geometry;
+        build.Inputs = MakeBlasInputs(this->geometries, this->allow_update, storage);
+        list.BuildRaytracingAccelerationStructure(&build, 0, nullptr);
+    }
+
+    void BottomLevelAS::SetVertexBuffer(uint32_t geometry, Buffer& vertices)
+    {
+        Check(geometry < this->geometries.size(), "BLAS のジオメトリの番号が範囲外");
+        this->geometries[geometry].vertices = &vertices;
+    }
+
+    void BottomLevelAS::RecordUpdate(ID3D12GraphicsCommandList4& list) const
+    {
+        Check(this->allow_update, "allow_update で作っていない BLAS は refit できない");
+        GeometryArray storage = {};
+        D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC build = {};
+        // 結果のバッファを、その場で更新する（入力と出力が同じ）。
+        build.SourceAccelerationStructureData = this->result->GetGpuAddress();
+        build.DestAccelerationStructureData = this->result->GetGpuAddress();
+        build.ScratchAccelerationStructureData = this->scratch->GetGpuAddress();
+        build.Inputs = MakeBlasInputs(this->geometries, true, storage);
+        build.Inputs.Flags |= D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PERFORM_UPDATE;
         list.BuildRaytracingAccelerationStructure(&build, 0, nullptr);
     }
 
