@@ -8,6 +8,11 @@
 #include "Core/Result.h"
 #include "RenderPipeline/PostProcess/ColorGradingParameters.h"
 
+namespace SDEngine::RenderGraph
+{
+    class RenderGraph;
+}
+
 namespace SDEngine::RenderHardwareInterface
 {
     class CommandList;
@@ -47,6 +52,8 @@ namespace SDEngine::RenderPipeline
 
         // 焼いた回数（テスト用）。
         [[nodiscard]] uint32_t GetBakeCount() const noexcept;
+        // stack_hash で Bake を呼ぶと焼くか（まだ焼いていないか、前に焼いたときとハッシュが違う）。
+        [[nodiscard]] bool NeedsBake(uint64_t stack_hash) const noexcept;
         [[nodiscard]] RenderHardwareInterface::Texture& GetTexture() noexcept;
 
       private:
@@ -62,4 +69,12 @@ namespace SDEngine::RenderPipeline
         uint32_t bake_count = 0;
         uint32_t effect_buffer_cursor = 0;
     };
+
+    // LUT を焼くパスを足す（D-PP-02）。lut.NeedsBake(stack_hash) のフレームだけ足し、足したら true を返す。
+    // 足さないフレームは、前に焼いた LUT（グラフの外のテクスチャ）をそのまま読める。
+    // heap、root、parameters は、グラフの実行が終わるまで生きていること。
+    bool AddColorGradingLutPass(RenderGraph::RenderGraph& graph, ColorGradingLut& lut,
+                                const RenderHardwareInterface::DescriptorHeap& heap,
+                                const RenderHardwareInterface::RootSignature& root,
+                                const ColorGradingParameters& parameters, uint64_t stack_hash);
 }

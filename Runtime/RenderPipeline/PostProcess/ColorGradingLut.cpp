@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "RenderHardwareInterface/Buffer.h"
+#include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
@@ -124,5 +125,29 @@ namespace SDEngine::RenderPipeline
     RenderHardwareInterface::Texture& ColorGradingLut::GetTexture() noexcept
     {
         return *this->texture;
+    }
+
+    bool ColorGradingLut::NeedsBake(uint64_t stack_hash) const noexcept
+    {
+        return this->bake_count == 0 || stack_hash != this->last_hash;
+    }
+
+    bool AddColorGradingLutPass(RenderGraph::RenderGraph& graph, ColorGradingLut& lut,
+                                const RenderHardwareInterface::DescriptorHeap& heap,
+                                const RenderHardwareInterface::RootSignature& root,
+                                const ColorGradingParameters& parameters, uint64_t stack_hash)
+    {
+        if (!lut.NeedsBake(stack_hash))
+        {
+            return false; // 前に焼いた LUT をそのまま読む
+        }
+        // グラフのリソースを読み書きしない（LUT はグラフの外）ので、消されないようにする。
+        graph.AddPass(
+            "Color Grading LUT", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [target = &lut, heap_pointer = &heap, root_pointer = &root, source = &parameters,
+             stack_hash](RenderGraph::RenderGraphContext& context) {
+                target->Bake(context.GetCommandList(), *heap_pointer, *root_pointer, *source, stack_hash);
+            });
+        return true;
     }
 }

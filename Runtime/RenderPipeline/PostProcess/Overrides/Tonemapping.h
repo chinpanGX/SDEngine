@@ -18,6 +18,8 @@ namespace SDEngine::RenderPipeline
     };
 
     // URP の Tonemapping。AgX は FR-PP-07 まで None と同じ動作（警告を 1 回だけ出す）。
+    // 項目と既定値の出典（Unity 6.7 の URP のドキュメント）:
+    // https://docs.unity3d.com/6000.7/Documentation/Manual/urp/post-processing-tonemapping.html
     struct Tonemapping : VolumeComponent
     {
         EnumParameter<TonemappingMode> mode{TonemappingMode::None};

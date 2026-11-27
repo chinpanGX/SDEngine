@@ -7,6 +7,8 @@ namespace SDEngine::RenderPipeline
 {
     // URP の Color Adjustments。範囲も URP と同じ。ポストエクスポージャは EV、コントラストと彩度は -100 から
     // 100、色相は度。
+    // 項目、既定値、範囲の出典（Unity 6.7 の URP のドキュメント）:
+    // https://docs.unity3d.com/6000.7/Documentation/Manual/urp/post-processing-color-adjustments.html
     struct ColorAdjustments : VolumeComponent
     {
         FloatParameter post_exposure{0.0f};

@@ -146,6 +146,9 @@
     <ClCompile Include="Passes\GBufferPass.cpp" />
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
     <ClCompile Include="PostProcess/PostProcessPass.cpp" />
+    <ClCompile Include="PostProcess/PostProcessViewState.cpp" />
+    <ClCompile Include="PostProcess/UberPass.cpp" />
+    <ClCompile Include="PostProcess/FinalPass.cpp" />
     <ClCompile Include="Passes\SkyPass.cpp" />
     <ClCompile Include="Passes\AerialPerspectivePass.cpp" />
     <ClCompile Include="Passes\DebugViewPass.cpp" />
@@ -183,6 +186,9 @@
     <ClInclude Include="Passes\GBufferPass.h" />
     <ClInclude Include="Passes\DeferredLightingPass.h" />
     <ClInclude Include="PostProcess/PostProcessPass.h" />
+    <ClInclude Include="PostProcess/PostProcessViewState.h" />
+    <ClInclude Include="PostProcess/UberPass.h" />
+    <ClInclude Include="PostProcess/FinalPass.h" />
     <ClInclude Include="Passes\SkyPass.h" />
     <ClInclude Include="Passes\AerialPerspectivePass.h" />
     <ClInclude Include="Passes\DebugViewPass.h" />

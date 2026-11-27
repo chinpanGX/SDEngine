@@ -10,7 +10,6 @@
 #include "Sampling.hlsli"
 #include "../Exposure.hlsli"
 
-static const int LUT_SIZE = 32;
 static const uint UBER_FLAG_LENS_DISTORTION = 1u << 0;
 static const uint UBER_FLAG_CHROMATIC_ABERRATION = 1u << 1;
 static const uint UBER_FLAG_BLOOM = 1u << 2;
@@ -66,10 +65,14 @@ float3 ApplyExposure(float3 color)
 // 8 タップの手動の三線形。テクセルの中心は整数の位置（LogC の 0 と 1 が最初と最後のテクセル）。
 float3 SampleLut(Texture3D<float4> lut, float3 log_color)
 {
-    const float3 position = saturate(log_color) * (LUT_SIZE - 1);
+    // LUT の 1 辺は、テクスチャから取る（C++ の ColorGradingLut::SIZE と二重に持たない）。
+    uint lut_width, lut_height, lut_depth;
+    lut.GetDimensions(lut_width, lut_height, lut_depth);
+    const int last = int(lut_width) - 1;
+    const float3 position = saturate(log_color) * float(last);
     const int3 base = int3(floor(position));
     const float3 f = position - float3(base);
-    const int3 next = min(base + 1, LUT_SIZE - 1);
+    const int3 next = min(base + 1, last);
     const float3 c000 = lut.Load(int4(base.x, base.y, base.z, 0)).rgb;
     const float3 c100 = lut.Load(int4(next.x, base.y, base.z, 0)).rgb;
     const float3 c010 = lut.Load(int4(base.x, next.y, base.z, 0)).rgb;
