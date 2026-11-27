@@ -85,6 +85,10 @@ namespace SDEngine::RenderHardwareInterface
         case ResourceState::CopyDest:
             return MakeDesc(D3D12_BARRIER_SYNC_COPY, D3D12_BARRIER_ACCESS_COPY_DEST,
                             D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COPY_DEST);
+        case ResourceState::AllShaderResource:
+            // ピクセルとそれ以外のシェーダから読む（Render Graph のテクスチャをコンピュートで読むとき。FR-TOD-05）。
+            return MakeDesc(D3D12_BARRIER_SYNC_ALL_SHADING, D3D12_BARRIER_ACCESS_SHADER_RESOURCE,
+                            D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_SHADER_RESOURCE);
         }
         Check(false, "知らないリソースの状態");
         return {};

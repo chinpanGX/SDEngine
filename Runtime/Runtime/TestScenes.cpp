@@ -34,6 +34,8 @@
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/Exposure.h"
+#include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
@@ -600,6 +602,9 @@ namespace SDEngine
             // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
             // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
             std::string_view volume_profile;
+            // true なら Stopped で回す（Play のシステムを動かさず、Time Of Day
+            // の時刻を進めない。FR-TOD-05、Q-TOD-07）。
+            bool is_stopped = false;
         };
 
         // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
@@ -635,6 +640,57 @@ namespace SDEngine
             return static_cast<uint8_t>(std::lround(std::min(value, 1.0f) * 255.0f));
         }
 
+        // 露出のバッファと最後のフレームの Scene Color（Rgba16Float）から、自動露出の報告を作る（FR-TOD-05）。
+        // 度数は Shaders/PostProcess/ExposureHistogram.hlsl
+        // と同じ式で数える（掛けてあった露出係数で割って放射輝度に戻す）。 バイト数が足りないときは、is_valid
+        // が偽のまま返す。
+        ExposureReport MakeExposureReport(const std::vector<uint8_t>& state, const std::vector<uint8_t>& color,
+                                          uint32_t width, uint32_t height,
+                                          const RenderPipeline::ExposureSettings& settings)
+        {
+            ExposureReport report;
+            const size_t count = static_cast<size_t>(width) * height;
+            if (state.size() < RenderPipeline::EXPOSURE_BUFFER_SIZE || color.size() < count * 4 * sizeof(uint16_t))
+            {
+                return report;
+            }
+            float used = 1.0f;
+            std::memcpy(&used, state.data() + RenderPipeline::EXPOSURE_OFFSET_USED, sizeof(float));
+            std::memcpy(&report.ev, state.data() + RenderPipeline::EXPOSURE_OFFSET_EV, sizeof(float));
+            used = used > 0.0f ? used : 1.0f;
+            report.histogram.assign(RenderPipeline::EXPOSURE_HISTOGRAM_BIN_COUNT, 0);
+            for (uint32_t y = 0; y < height; ++y)
+            {
+                for (uint32_t x = 0; x < width; ++x)
+                {
+                    uint16_t half[4] = {};
+                    std::memcpy(half, color.data() + (static_cast<size_t>(y) * width + x) * sizeof(half), sizeof(half));
+                    const float luminance = (0.2126f * HalfToFloat(half[0]) + 0.7152f * HalfToFloat(half[1]) +
+                                             0.0722f * HalfToFloat(half[2])) /
+                                            used;
+                    const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(width);
+                    const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(height);
+                    const uint32_t weight =
+                        RenderPipeline::ComputeMeteringWeight(static_cast<int32_t>(settings.metering_mode), u, v);
+                    if (weight > 0)
+                    {
+                        report.histogram[RenderPipeline::ComputeHistogramBin(
+                            luminance, RenderPipeline::EXPOSURE_HISTOGRAM_EV_MIN,
+                            RenderPipeline::EXPOSURE_HISTOGRAM_EV_MAX)] += weight;
+                    }
+                }
+            }
+            report.histogram_ev_min = RenderPipeline::EXPOSURE_HISTOGRAM_EV_MIN;
+            report.histogram_ev_max = RenderPipeline::EXPOSURE_HISTOGRAM_EV_MAX;
+            report.mode = static_cast<int32_t>(settings.mode);
+            report.limit_min = settings.limit_min;
+            report.limit_max = settings.limit_max;
+            report.low_percent = settings.low_percent;
+            report.high_percent = settings.high_percent;
+            report.compensation = settings.compensation;
+            report.is_valid = true;
+            return report;
+        }
         // Rg16Float のモーションベクトルを Rgba8（R = 0.5 + 倍率 * x、G = 0.5 + 倍率 * y、B = 0、A = 1）にする。
         std::vector<uint8_t> EncodeMotionVectors(const std::vector<uint8_t>& source, uint32_t width, uint32_t height)
         {
@@ -939,7 +995,7 @@ namespace SDEngine
             {
                 Scene::ApplyAnimatorPoses(scene, *request.animation_time);
             }
-            const bool is_playing = request.play || !request.animation_time;
+            const bool is_playing = !options.is_stopped && (request.play || !request.animation_time);
             // --animation-time と --frames 2 以上: 1 フレーム目は姿勢のまま止め、2 フレーム目から Play で進める
             // （FR-ANIM-03。「その秒」と「1 フレーム後」を並べて撮る）。
             const bool play_after_pose = request.animation_time && frame_count >= 2;
@@ -953,6 +1009,26 @@ namespace SDEngine
                     return std::unexpected(created.error());
                 }
                 motion_readback = std::move(*created);
+            }
+            // --report-exposure: 最後のフレームの Scene Color と露出のバッファを読み戻す（FR-TOD-05）。
+            std::unique_ptr<Rhi::ReadbackBuffer> exposure_color_readback;
+            std::unique_ptr<Rhi::ReadbackBuffer> exposure_state_readback;
+            if (request.exposure_report)
+            {
+                auto color = Report(Rhi::ReadbackBuffer::Create(device, WIDTH, HEIGHT, Rhi::Format::Rgba16Float),
+                                    "Scene Color の読み戻しのバッファを作れない");
+                if (!color)
+                {
+                    return std::unexpected(color.error());
+                }
+                exposure_color_readback = std::move(*color);
+                auto state = Report(Rhi::ReadbackBuffer::CreateForBuffer(device, RenderPipeline::EXPOSURE_BUFFER_SIZE),
+                                    "露出のバッファの読み戻しのバッファを作れない");
+                if (!state)
+                {
+                    return std::unexpected(state.error());
+                }
+                exposure_state_readback = std::move(*state);
             }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
@@ -1055,6 +1131,21 @@ namespace SDEngine
                                                                                      *motion_target);
                             });
                     }
+                    if (exposure_color_readback)
+                    {
+                        const RenderGraph::TextureHandle scene_color = deferred_pointer->GetSceneColor();
+                        const Rhi::ReadbackBuffer* color_target = exposure_color_readback.get();
+                        graph.AddPass(
+                            "Readback Scene Color",
+                            [scene_color](RenderGraph::RenderGraphBuilder& builder) {
+                                builder.Read(scene_color, RenderGraph::Access::CopySource);
+                                builder.AllowPassCulling(false);
+                            },
+                            [scene_color, color_target](RenderGraph::RenderGraphContext& context) {
+                                context.GetCommandList().CopyTextureRegionToReadback(context.GetTexture(scene_color), 0,
+                                                                                     0, *color_target);
+                            });
+                    }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
                     if (averager && frame == 0)
                     {
@@ -1087,6 +1178,13 @@ namespace SDEngine
                         if (sh9_readback)
                         {
                             commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
+                        }
+                        if (exposure_state_readback && frame + 1 == frame_count)
+                        {
+                            if (RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
+                            {
+                                state->RecordCopyToReadback(commands, *exposure_state_readback);
+                            }
                         }
                         recorded = (*frames)->EndFrame();
                     }
@@ -1143,6 +1241,25 @@ namespace SDEngine
                 std::memcpy(l0.data(), bytes->data(), sizeof(l0));
                 LogInfo(std::format("環境光の SH9 の L0 の係数（放射輝度。{}）= ({:.6g}, {:.6g}, {:.6g})",
                                     options.scene_file, l0[0], l0[1], l0[2]));
+            }
+            if (request.exposure_report)
+            {
+                // 露出の状態が無い（ポストプロセスを通らない）シーンは、報告を無効のままにする。
+                if (const RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
+                {
+                    const auto state_bytes = Report(exposure_state_readback->Read(), "露出のバッファを読み戻せない");
+                    if (!state_bytes)
+                    {
+                        return std::unexpected(state_bytes.error());
+                    }
+                    const auto color_bytes = Report(exposure_color_readback->Read(), "Scene Color を読み戻せない");
+                    if (!color_bytes)
+                    {
+                        return std::unexpected(color_bytes.error());
+                    }
+                    *request.exposure_report =
+                        MakeExposureReport(*state_bytes, *color_bytes, WIDTH, HEIGHT, state->GetSettings());
+                }
             }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
@@ -1391,6 +1508,30 @@ namespace SDEngine
                                    .asset_folder = "Material",
                                    .log_ambient_sh9 = log_ambient_sh9});
         }
+        // 昼夜の明るさへの自動露出の追従（FR-TOD-05）。test_time_of_day_000 / _050 の写しに、Automatic の Exposure を
+        // Default Profile で入れる。Stopped で回して、時刻を進めない（Q-TOD-07）。
+        Result<TestSceneImage> RenderTimeOfDayExposure(Rhi::Device& device, const TestSceneRequest& request,
+                                                       std::string_view file)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = "test_time_of_day_exposure.volumeprofile",
+                                   .is_stopped = true});
+        }
+
+        Result<TestSceneImage> RenderTimeOfDayExposure000(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTimeOfDayExposure(device, request, "test_time_of_day_exposure_000.scene");
+        }
+
+        Result<TestSceneImage> RenderTimeOfDayExposure050(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTimeOfDayExposure(device, request, "test_time_of_day_exposure_050.scene");
+        }
         Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderSky(device, request, "test_sky_60.scene");
@@ -1533,7 +1674,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 46> TEST_SCENES = {
+        constexpr std::array<TestScene, 48> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1579,7 +1720,9 @@ namespace SDEngine
              {"test_time_of_day_025", &RenderTimeOfDay025},
              {"test_time_of_day_050", &RenderTimeOfDay050},
              {"test_time_of_day_075", &RenderTimeOfDay075},
-             {"test_aerial_perspective", &RenderAerialPerspective}}};
+             {"test_aerial_perspective", &RenderAerialPerspective},
+             {"test_time_of_day_exposure_000", &RenderTimeOfDayExposure000},
+             {"test_time_of_day_exposure_050", &RenderTimeOfDayExposure050}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

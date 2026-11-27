@@ -59,6 +59,25 @@ namespace SDEngine
         uint32_t count = 0;
         bool is_valid = false;
     };
+    // 最後のフレームの自動露出の報告（--report-exposure。FR-TOD-05）。露出の状態が無いシーンは書かない。
+    struct ExposureReport
+    {
+        // ExposureState から読み戻した EV（最後のフレームの適応のあと）。
+        float ev = 0.0f;
+        // 最後のフレームの Scene Color から CPU で数えたヒストグラムの度数（GPU と同じ式）。
+        std::vector<uint32_t> histogram;
+        // ヒストグラムの EV の範囲。
+        float histogram_ev_min = 0.0f;
+        float histogram_ev_max = 0.0f;
+        // 最後のフレームの Exposure の設定（mode は ExposureMode の値）。
+        int32_t mode = 0;
+        float limit_min = 0.0f;
+        float limit_max = 0.0f;
+        float low_percent = 0.0f;
+        float high_percent = 0.0f;
+        float compensation = 0.0f;
+        bool is_valid = false;
+    };
 
     struct TestSceneRequest
     {
@@ -99,6 +118,8 @@ namespace SDEngine
         // true なら、書き出す画像を Motion Vectors にする（--capture-texture MotionVectors。FR-ANIM-03）。
         // R = 0.5 + 32 * x、G = 0.5 + 32 * y、B = 0（0〜1 に丸める。x と y は UV の単位）。
         bool capture_motion_vectors = false;
+        // 最後のフレームの自動露出の報告の置き場（--report-exposure。FR-TOD-05）。無ければ読み戻さない。
+        ExposureReport* exposure_report = nullptr;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。

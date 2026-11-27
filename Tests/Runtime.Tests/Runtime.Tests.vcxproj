@@ -59,6 +59,7 @@
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\AllocationCounter.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
+    <ClCompile Include="Common\ExposureReport.cpp" />
     <ClCompile Include="Common\LoopbackServer.cpp" />
     <ClCompile Include="Common\ProtocolSamples.cpp" />
     <ClCompile Include="Common\TestFiles.cpp" />
@@ -119,6 +120,7 @@
     <ClCompile Include="RenderPipeline\ExposureHistogramTests.cpp" />
     <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\TimeOfDayExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
@@ -298,6 +300,7 @@
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Common\ExposureReport.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
