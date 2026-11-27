@@ -35,8 +35,10 @@ namespace SDEngine::RenderPipeline
                     d.atmosphere_valid = true;
                     d.atmosphere_luts->RecordLuts(commands, *d.root, d.atmosphere_buffer->GetSrvIndex());
                 }
-                // キューブは、太陽が動いている間だけ 1 フレームに 1 面ずつ作る。最初の 1 回は全面（FR-TOD-03）。
-                const auto step = d.cube_schedule.Advance(d.sun_moved, rebuilt && !d.cube_built);
+                // キューブは、太陽が動いている間だけ 1 フレームに 1 面ずつ作る。最初の 1 回と、太陽の有無か一様な環境の
+                // 有無が切り替わったフレーム（シーンが入った最初のフレーム）は全面（FR-TOD-03）。
+                const auto step =
+                    d.cube_schedule.Advance(d.sun_moved, (rebuilt && !d.cube_built) || d.sun_state.IsJump());
                 if (rebuilt)
                 {
                     d.cube_built = true;
