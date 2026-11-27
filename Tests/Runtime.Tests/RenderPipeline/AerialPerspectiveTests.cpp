@@ -27,6 +27,7 @@
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/RenderScene.h"
+#include "RenderPipeline/Toon/MToonMaterialGpu.h"
 #include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
@@ -376,5 +377,54 @@ TEST_SUITE("aerial_perspective")
         CHECK(ran("AerialPerspectiveLut"));
         CHECK(ran("AerialPerspective"));
         CHECK(fixture.GetDebugMessageCount() == 0);
+    }
+
+    TEST_CASE("aerial perspective runs after the toon forward pass and before the transparent pass")
+    {
+        // MToon の不透明は Render Feature（ToonForward）が Scene Color に描く。空気遠近をその前に掛けると
+        // 上書きされるので、Sky と ToonForward のあと、Transparent の前に掛ける（深度 0 の空は捨てる）。
+        const auto profile =
+            LoadVolumeProfile(Tests::FindRepositoryRoot() / "Tests/Scenes/test_aerial_perspective.volumeprofile");
+        REQUIRE(profile.has_value());
+
+        Tests::DeferredFixture fixture(64, 64);
+        const uint32_t opaque_toon = fixture.AddToonMaterial(MToonMaterialGpu{});
+        MToonMaterialGpu blend;
+        blend.blend = true;
+        const uint32_t blend_toon = fixture.AddToonMaterial(blend);
+
+        RenderScene scene;
+        scene.camera =
+            RenderCamera{.camera = Camera::LookAt({0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f})};
+        scene.materials.push_back(
+            {.model = Tests::DeferredFixture::BUILTIN_MODEL, .material = opaque_toon, .mtoon = true});
+        scene.materials.push_back(
+            {.model = Tests::DeferredFixture::BUILTIN_MODEL, .material = blend_toon, .mtoon = true});
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            RenderMeshItem item;
+            item.world = MakeScaling({2.0f - static_cast<float>(i), 2.0f, 2.0f});
+            item.previous_world = item.world;
+            item.model = Tests::DeferredFixture::BUILTIN_MODEL;
+            item.mesh = Tests::DeferredFixture::CUBE_MESH;
+            item.material_first = i;
+            item.material_count = 1;
+            scene.meshes.push_back(item);
+        }
+        scene.volumes.push_back(Global(*profile));
+        (void)fixture.Render(scene);
+        CHECK(fixture.GetDebugMessageCount() == 0);
+
+        const std::vector<std::string>& names = fixture.GetExecutedPassNames();
+        const auto index_of = [&names](std::string_view name) {
+            const auto found = std::ranges::find(names, name);
+            REQUIRE_MESSAGE(found != names.end(), name);
+            return found - names.begin();
+        };
+        const auto aerial = index_of("AerialPerspective");
+        CHECK(index_of("AerialPerspectiveLut") < aerial);
+        CHECK(index_of("Sky") < aerial);
+        CHECK(index_of("ToonForward") < aerial);
+        CHECK(aerial < index_of("Transparent"));
     }
 }

@@ -1124,11 +1124,6 @@ namespace SDEngine::RenderPipeline
                                         LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
             d.aerial_perspective_enabled =
                 !scene.uniform_environment && ShouldAddAerialPerspectivePasses(this->volume_stack);
-            if (d.aerial_perspective_enabled)
-            {
-                AddAerialPerspectiveLutPass(graph, d);
-                AddAerialPerspectivePass(graph, d);
-            }
             AddSkyPass(graph, d);
             if (!view.skip_render_features)
             {
@@ -1136,6 +1131,13 @@ namespace SDEngine::RenderPipeline
                 {
                     feature.add_passes(graph, depth, d);
                 }
+            }
+            // Render Feature（トゥーン）が Scene Color に描く不透明にも掛けるので、そのあと、Transparent の前に足す。
+            // 深度 0 の画素（空）はシェーダが捨てるので、Sky のあとでも空は変わらない。
+            if (d.aerial_perspective_enabled)
+            {
+                AddAerialPerspectiveLutPass(graph, d);
+                AddAerialPerspectivePass(graph, d);
             }
             if (!d.transparent_draws.empty())
             {
