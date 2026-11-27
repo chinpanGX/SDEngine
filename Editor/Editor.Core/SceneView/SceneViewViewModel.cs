@@ -19,7 +19,7 @@ namespace SDEngine.Editor.Core.SceneView;
 /// 知っていれば <c>SetViewCamera</c> で送り直す（D-EDT-21。知らなければ送らない）。
 /// </summary>
 [EditorPanel(PanelIds.Scene, "Scene")]
-public sealed class SceneViewViewModel : ObservableObject
+public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
 {
     /// <summary>Scene View のビュー ID（ランタイムの <c>SCENE_VIEW_ID</c>）。</summary>
     public const int SceneViewId = 0;

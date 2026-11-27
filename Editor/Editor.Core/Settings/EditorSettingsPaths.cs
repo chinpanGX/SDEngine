@@ -22,6 +22,9 @@ public sealed class EditorSettingsPaths
     /// <summary>ランタイムの起動の設定（<see cref="Connection.RuntimeLaunchSettings"/>）のファイル。</summary>
     public string RuntimeLaunchFile => Path.Combine(Directory, "RuntimeLaunch.json");
 
+    /// <summary>Game View のツールバーの選択（Aspect、Res、Stats。FR-GV-01）のファイル。</summary>
+    public string GameViewFile => Path.Combine(Directory, "GameView.json");
+
     /// <summary>Editor.exe の引数から作る。実行ファイル自身の名前は含めない。ほかの引数は無視する。</summary>
     /// <exception cref="ArgumentException">`--settings-dir` の次にフォルダが無い。</exception>
     public static EditorSettingsPaths FromArgs(IReadOnlyList<string> args)

@@ -22,7 +22,7 @@ public class PanelCatalogTests
         Assert.Equal(PanelIds.All.Append(PanelIds.Lighting).Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
-            // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）、Scene（FR-SV-01）は中身を作った。ほかは、中身を作るまで入れ物。
+            // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）、Scene（FR-SV-01）、Game（FR-GV-01）は中身を作った。ほかは、中身を作るまで入れ物。
             var expected = panel.Id switch
             {
                 PanelIds.Hierarchy => typeof(SDEngine.Editor.Hierarchy.HierarchyPanel),
@@ -32,6 +32,7 @@ public class PanelCatalogTests
                 PanelIds.RenderingDebugger => typeof(SDEngine.Editor.Debugger.RenderingDebuggerPanel),
                 PanelIds.Scene => typeof(SDEngine.Editor.SceneView.SceneViewPanel),
                 PanelIds.Lighting => typeof(SDEngine.Editor.Lighting.LightingPanel),
+                PanelIds.Game => typeof(SDEngine.Editor.GameView.GameViewPanel),
                 _ => typeof(PlaceholderPanel),
             };
             Assert.True(expected.IsAssignableFrom(catalog.GetViewType(panel.Id)), panel.Id);
@@ -44,8 +45,8 @@ public class PanelCatalogTests
         StaTest.Run(() =>
         {
             var view = Scan().CreateView(PanelIds.Game);
-            Assert.IsType<GamePanelViewModel>(view.DataContext);
-            Assert.IsType<GamePanelView>(view);
+            Assert.IsType<global::SDEngine.Editor.Core.GameView.GameViewViewModel>(view.DataContext);
+            Assert.IsType<global::SDEngine.Editor.GameView.GameViewPanel>(view);
         });
     }
 
