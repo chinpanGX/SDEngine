@@ -69,6 +69,7 @@
     <ClCompile Include="App\DebugTools.cpp" />
     <ClCompile Include="App\FrameLoop.cpp" />
     <ClCompile Include="App\FrameRecord.cpp" />
+    <ClCompile Include="App\GameViewRecord.cpp" />
     <ClCompile Include="App\GraphicsContext.cpp" />
     <ClCompile Include="App\SceneSource.cpp" />
     <ClCompile Include="App\FrameSetup.cpp" />

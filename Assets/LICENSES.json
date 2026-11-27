@@ -208,6 +208,20 @@
       "license": "自作",
       "checkedOn": "2026-11-24",
       "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/PostProcess/",
+      "source": "自作（Tools/MakeColorLookupTextures.ps1 で作る）",
+      "license": "自作",
+      "checkedOn": "2026-11-27",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/VolumeProfile/",
+      "source": "自作",
+      "license": "自作",
+      "checkedOn": "2026-11-27",
+      "checkedBy": "実装者"
     }
   ]
 }

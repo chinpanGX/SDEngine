@@ -43,9 +43,9 @@ public sealed class CurveEditorControl : FrameworkElement
     protected override void OnRender(DrawingContext context)
     {
         var area = new Rect(0, 0, ActualWidth, ActualHeight);
-        var back = TryFindResource("ComponentHeaderBackgroundBrush") as Brush ?? Brushes.DimGray;
-        var line = TryFindResource("BorderColorBrush") as Brush ?? Brushes.Gray;
-        var text = TryFindResource("SubTextColorBrush") as Brush ?? Brushes.LightGray;
+        var back = TryFindResource("ComponentHeaderBackgroundBrush") as Brush;
+        var line = TryFindResource("BorderColorBrush") as Brush;
+        var text = TryFindResource("SubTextColorBrush") as Brush;
         context.DrawRectangle(back, new Pen(line, 1), area);
         if (_model is null || ActualWidth <= 0 || ActualHeight <= 0)
         {
