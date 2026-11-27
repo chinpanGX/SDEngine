@@ -84,6 +84,7 @@
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />
     <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
+    <ClCompile Include="Scene\AnimatorClipSwitchTests.cpp" />
     <ClCompile Include="Asset\VrmaImporterTests.cpp" />
     <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />

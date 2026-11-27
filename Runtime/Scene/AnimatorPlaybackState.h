@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "Asset/Vrm/AnimationClip.h"
@@ -27,6 +28,11 @@ namespace SDEngine::Scene
 
         // 再生位置（秒。ループで巻き戻さない累計。サンプルするときに WrapClipTime をかける）。
         double position = 0.0;
+
+        // 前の更新で再生したクリップの番号。-1 はまだ再生していない（FR-ANIM-04）。
+        int32_t played_clip = -1;
+        // 警告を出した無効な Current Clip の値。同じ値のあいだは警告を繰り返さない。
+        std::optional<int32_t> warned_clip;
 
         // 結び付けた時点の入力。変わったら結び直す。
         bool bound = false;
