@@ -7,13 +7,17 @@
 
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
+#include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/GBuffer.h"
+#include "RenderPipeline/ReflectionProbeCapture.h"
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
+#include "RenderPipeline/SunState.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class Buffer;
     class DescriptorHeap;
     class GraphicsPipelineState;
     class RootSignature;
@@ -22,6 +26,8 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class AerialPerspectiveLut;
+    class AtmosphereLuts;
     class ClusteredLightCuller;
 
     // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
@@ -110,6 +116,28 @@ namespace SDEngine::RenderPipeline
         // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> wireframe;
 
+        // 空（FR-RND-05）。大気の 3 つの LUT と、パラメータ（PackAtmosphereParameters の 32 float）の Upload バッファ。
+        // atmosphere_params は Render ごとに書き、前に Record したものと違うときだけ LUT を作り直す。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> sky;
+        std::unique_ptr<AtmosphereLuts> atmosphere_luts;
+        // Reflection Probe（FR-RND-05）。reflection_probe_data は Render ごとに scene から写す（先頭 4 つまで）。
+        std::unique_ptr<ReflectionProbeCapture> reflection_probes;
+        std::vector<ReflectionProbeData> reflection_probe_data;
+        std::unique_ptr<RenderHardwareInterface::Buffer> atmosphere_buffer;
+        std::array<float, 32> atmosphere_params = {};
+        std::array<float, 32> atmosphere_uploaded = {};
+        bool atmosphere_valid = false;
+        // 環境キューブを面ごとに更新する（FR-TOD-03）。sun_moved は Render ごとに SunState から書く。
+        SunState sun_state;
+        EnvironmentCubeSchedule cube_schedule;
+        bool sun_moved = false;
+        bool cube_built = false;
+        // 空気遠近（FR-TOD-04）。aerial_perspective_enabled は Render ごとに Volume から書く。false のときは
+        // 2 つのパスを足さず、透明にも掛けない。
+        std::unique_ptr<AerialPerspectiveLut> aerial_perspective_lut;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> aerial_perspective;
+        bool aerial_perspective_enabled = false;
+
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
         std::vector<TransparentDrawItem> transparent_draws;
@@ -131,6 +159,10 @@ namespace SDEngine::RenderPipeline
         float exposure = 1.0f;
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。
         uint32_t lighting_debug = 0;
+        // Deferred Lighting のシェーダへ渡す環境の強さ（RenderScene の
+        // environment_intensity、reflection_intensity。FR-LGT-01）。
+        float environment_intensity = 1.0f;
+        float reflection_intensity = 1.0f;
         // Toon のシェーダへ渡すデバッグ表示（ToonDebugViewMode の値。0 なし。FR-DBG-09）。
         uint32_t toon_debug_view = 0;
 

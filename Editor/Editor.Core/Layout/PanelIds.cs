@@ -13,6 +13,9 @@ public static class PanelIds
     public const string Console = "Console";
     public const string RenderingDebugger = "RenderingDebugger";
 
+    /// <summary>Lighting は既定レイアウトに入れず、Window メニューから開く（FR-LGT-01）。</summary>
+    public const string Lighting = "Lighting";
+
     /// <summary>7 つのパネルすべて。</summary>
     public static IReadOnlyList<string> All { get; } =
     [

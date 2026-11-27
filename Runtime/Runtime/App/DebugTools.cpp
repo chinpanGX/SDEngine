@@ -54,6 +54,7 @@ namespace SDEngine::App
             debug.pix_service.emplace(graphics.pix_capture, GetCapturesDirectory(options), MakeSendFn(connection));
             debug.pix_service->SendStatus();
             connection.editor->StartHeartbeat();
+            debug.play_values_sender.emplace(MakeSendFn(connection));
             debug.stats_sender.emplace(
                 [&connection](std::string_view json) { static_cast<void>(connection.editor->SendJson(json)); });
         }

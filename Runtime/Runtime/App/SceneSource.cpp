@@ -1,5 +1,6 @@
 #include "Runtime/App/SceneSource.h"
 
+#include <algorithm>
 #include <format>
 
 #include "Asset/GltfImporter.h"
@@ -14,6 +15,8 @@
 #include "Runtime/App/GraphicsContext.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Scene/RenderSettings.h"
+#include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemSchedule.h"
 
@@ -159,6 +162,41 @@ namespace SDEngine::App
                         return false;
                     }
                     const auto file = scene.asset_registry.FindPath(*guid);
+                    if (file && file->ends_with(".scene"))
+                    {
+                        // RenderSettings（FR-LGT-01）。m_Sun は fileID の整数（{fileID: N} の形も受ける）、強さは数。
+                        Scene::Scene& target = scene.scene_holder.Get();
+                        Scene::RenderSettings settings = target.GetRenderSettings();
+                        nlohmann::json value = patch.value;
+                        if (value.is_object() && value.contains("fileID"))
+                        {
+                            value = value["fileID"];
+                        }
+                        if (!value.is_number())
+                        {
+                            return false;
+                        }
+                        if (patch.path == "RenderSettings.m_Sun")
+                        {
+                            settings.sun_file_id = value.get<int64_t>();
+                        }
+                        else if (patch.path == "RenderSettings.m_AmbientIntensity")
+                        {
+                            settings.ambient_intensity =
+                                std::clamp(value.get<float>(), 0.0f, Scene::MAX_AMBIENT_INTENSITY);
+                        }
+                        else if (patch.path == "RenderSettings.m_ReflectionIntensity")
+                        {
+                            settings.reflection_intensity =
+                                std::clamp(value.get<float>(), 0.0f, Scene::MAX_REFLECTION_INTENSITY);
+                        }
+                        else
+                        {
+                            return false;
+                        }
+                        target.SetRenderSettings(settings);
+                        return true;
+                    }
                     // .vrm の MToon マテリアルの上書き（FR-TOON-07）。ModelLibrary の値と GPU 側を書き換える。
                     if (file && file->ends_with(".vrm"))
                     {

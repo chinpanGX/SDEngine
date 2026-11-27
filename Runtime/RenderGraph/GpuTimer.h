@@ -32,7 +32,7 @@ namespace SDEngine::RenderGraph
     {
       public:
         // 1 フレームで測れるパスの数の上限。足りなければ Check で止める。
-        static constexpr uint32_t MAX_PASS_COUNT = 256;
+        static constexpr uint32_t MAX_PASS_COUNT = 1024;
 
         [[nodiscard]] static Result<std::unique_ptr<GpuTimer>> Create(RenderHardwareInterface::Device& device,
                                                                       uint32_t frame_count);

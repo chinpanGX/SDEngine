@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!104 &2
+RenderSettings:
+  serializedVersion: 1
+  m_Sun: {fileID: -6799976246779207407}
+  m_AmbientIntensity: 1
+  m_ReflectionIntensity: 1
+--- !u!1 &-6799976246779207407
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a111
+  m_Name: "Sun A"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1983026166288357003}
+  - component: {fileID: 5612297603662877376}
+--- !u!4 &1983026166288357003
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6799976246779207407}
+  m_LocalPosition: {x: 0, y: 2, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &5612297603662877376
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6799976246779207407}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 1
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &-6799976246779207406
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a112
+  m_Name: "Sun B"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6902380224430096092}
+  - component: {fileID: 3153182103467985967}
+--- !u!4 &-6902380224430096092
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6799976246779207406}
+  m_LocalPosition: {x: 2, y: 2, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &3153182103467985967
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: -6799976246779207406}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 3
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
