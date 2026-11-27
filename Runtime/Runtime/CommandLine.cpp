@@ -151,7 +151,8 @@ namespace SDEngine
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
-                     argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture")
+                     argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
+                     argument == "--report-exposure")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -269,6 +270,10 @@ namespace SDEngine
                 else if (argument == "--pass-timings")
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--report-exposure")
+                {
+                    options.report_exposure_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--draw-mode")
                 {
@@ -393,6 +398,10 @@ namespace SDEngine
         if ((options.pass_timings_path || options.resolution) && !options.scene)
         {
             return std::unexpected("--pass-timings と --resolution は --scene と一緒に使う");
+        }
+        if (options.report_exposure_path && !options.scene)
+        {
+            return std::unexpected("--report-exposure は --scene と一緒に使う");
         }
         if ((options.draw_mode != RenderPipeline::DrawMode::Shaded ||
              options.debug_view_mode != RenderPipeline::DebugViewMode::None) &&

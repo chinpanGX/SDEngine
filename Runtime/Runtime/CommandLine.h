@@ -81,6 +81,9 @@ namespace SDEngine
         std::vector<DebugWidgetArgument> debug_widgets;
         // --scene のとき、最後の 60 フレームのパスごとの GPU 時間の平均と判定を、この JSON に書く（FR-DBG-03）。
         std::optional<std::filesystem::path> pass_timings_path;
+        // --scene のとき、最後のフレームの自動露出の EV、Scene Color から CPU で数えたヒストグラムの度数、
+        // Exposure の設定を、この JSON に書く（FR-TOD-05）。
+        std::optional<std::filesystem::path> report_exposure_path;
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>。FR-RG-07）。既定は enhanced。GPU が Enhanced Barriers
         // に対応しないときは、起動のときにログを書いて legacy にする。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
