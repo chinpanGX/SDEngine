@@ -695,6 +695,9 @@ namespace SDEngine::RenderPipeline
                 view.width = SIZE;
                 view.height = SIZE;
                 view.depth = state.depth.get();
+                // 撮る値は露出を掛けない輝度（使う側の Deferred Lighting がプリエクスポージャを掛ける。FR-PP-03）。
+                // 面ごとの Post がメインのビューの露出のバッファを書くと、次の面とメインのフレームの係数が狂う。
+                view.skip_exposure_and_post = true;
                 this->Render(state.graph, scene, view, models, materials, output);
                 const RenderGraph::TextureHandle scene_color = this->GetSceneColor();
                 state.graph.AddPass(
@@ -797,7 +800,9 @@ namespace SDEngine::RenderPipeline
         frame.inverse_view_projection = Invert(frame.view_projection);
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
-        frame.exposure_buffer_index = this->active_post->exposure_state->GetSrvIndex();
+        // 0 なら、シェーダはプリエクスポージャを掛けない（Exposure.hlsli の GetPreExposure）。
+        frame.exposure_buffer_index =
+            view.skip_exposure_and_post ? 0u : this->active_post->exposure_state->GetSrvIndex();
         frame.screen = {static_cast<float>(view.width), static_cast<float>(view.height),
                         1.0f / static_cast<float>(view.width), 1.0f / static_cast<float>(view.height)};
         // 最初の Directional の光だけを使う。光が無いときは、光なし（色 0）。MToon にも同じ光を渡す。
@@ -1213,7 +1218,10 @@ namespace SDEngine::RenderPipeline
         else
         {
             AddShadowMapPass(graph, d);
-            AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap);
+            if (!view.skip_exposure_and_post)
+            {
+                AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap);
+            }
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
@@ -1243,11 +1251,15 @@ namespace SDEngine::RenderPipeline
             {
                 AddTransparentPass(graph, depth, d);
             }
-            PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials,
-                                *this->active_post, this->render_counter);
-            this->active_post->delta_seconds = scene.delta_seconds;
-            AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume, *this->active_post,
-                                 d.width, d.height, d.camera_ev100, d.dither, d.scene_color, output);
+            if (!view.skip_exposure_and_post)
+            {
+                PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials,
+                                    *this->active_post, this->render_counter);
+                this->active_post->delta_seconds = scene.delta_seconds;
+                AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
+                                     *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
+                                     output);
+            }
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
         {

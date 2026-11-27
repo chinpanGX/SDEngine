@@ -21,13 +21,28 @@ namespace SDEngine::RenderPipeline
 {
     namespace
     {
-        // カーブの行。キーが無いときの値は、master と rgb が恒等（y = x）、hue、sat、lum が 0.5（無変化）。
-        void BakeCurveRow(float (&row)[COLOR_GRADING_CURVE_WIDTH], const Curve& curve, bool identity_when_empty)
+        // キーが無いカーブの行。master と rgb が恒等（y = x）、hue、sat、lum が 0.5（無変化）。
+        // 毎フレームの既定値の用意で Curve（std::vector）を作らない（ヒープ確保 0。NFR-11、D-ENG-37）。
+        void BakeEmptyCurveRow(float (&row)[COLOR_GRADING_CURVE_WIDTH], bool identity) noexcept
         {
             for (uint32_t i = 0; i < COLOR_GRADING_CURVE_WIDTH; ++i)
             {
+                row[i] = identity ? static_cast<float>(i) / static_cast<float>(COLOR_GRADING_CURVE_WIDTH - 1) : 0.5f;
+            }
+        }
+
+        // カーブの行。キーが無いときの値は、BakeEmptyCurveRow と同じ。
+        void BakeCurveRow(float (&row)[COLOR_GRADING_CURVE_WIDTH], const Curve& curve, bool identity_when_empty)
+        {
+            if (curve.keys.empty())
+            {
+                BakeEmptyCurveRow(row, identity_when_empty);
+                return;
+            }
+            for (uint32_t i = 0; i < COLOR_GRADING_CURVE_WIDTH; ++i)
+            {
                 const float x = static_cast<float>(i) / static_cast<float>(COLOR_GRADING_CURVE_WIDTH - 1);
-                row[i] = curve.keys.empty() ? (identity_when_empty ? x : 0.5f) : AnimationCurve::Evaluate(curve, x);
+                row[i] = AnimationCurve::Evaluate(curve, x);
             }
         }
 
@@ -81,7 +96,7 @@ namespace SDEngine::RenderPipeline
     {
         for (uint32_t row = 0; row < COLOR_GRADING_CURVE_ROWS; ++row)
         {
-            BakeCurveRow(curves[row], Curve{}, row < 4);
+            BakeEmptyCurveRow(curves[row], row < 4);
         }
     }
 

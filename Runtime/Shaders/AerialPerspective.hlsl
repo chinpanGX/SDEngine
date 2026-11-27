@@ -5,6 +5,7 @@
 //
 // ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2 深度の SRV の番号  3 空気遠近の LUT の UAV の番号
 #include "AerialPerspectiveCommon.hlsli"
+#include "Exposure.hlsli"
 
 cbuffer AerialPerspectiveConstants : register(b0)
 {
@@ -16,6 +17,7 @@ cbuffer AerialPerspectiveConstants : register(b0)
 
 static const uint FRAME_INVERSE_VIEW_PROJ = 128;
 static const uint FRAME_CAMERA = 192;
+static const uint FRAME_EXPOSURE = 236;
 
 float4 VSMain(uint id : SV_VertexID) : SV_Position
 {
@@ -45,5 +47,6 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     const float4 world_h = mul(float4(uv * float2(2, -2) + float2(-1, 1), depth, 1.0), inverse_view_projection);
     const float distance_m = distance(world_h.xyz / world_h.w, camera_position);
     const float4 aerial = SampleAerialPerspective(lut_index, uv, distance_m * 0.001);
-    return float4(aerial.rgb, 1.0 - aerial.a);
+    // Scene Color はプリエクスポージャ済みなので、足す散乱光にも同じ係数を掛ける（FR-PP-03、D-PP-04）。
+    return float4(aerial.rgb * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 1.0 - aerial.a);
 }
