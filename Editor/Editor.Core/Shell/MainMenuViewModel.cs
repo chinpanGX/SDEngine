@@ -43,7 +43,13 @@ public sealed class MainMenuViewModel
             new MenuItemViewModel("Assets"),
             new MenuItemViewModel("GameObject", children: gameObjectItems),
             new MenuItemViewModel("Component"),
-            new MenuItemViewModel("Window", children: [.. panels.Select(panel => CreatePanelItem(commands, panel))]),
+            new MenuItemViewModel("Window", children:
+            [
+                .. panels.Where(panel => panel.Id != PanelIds.Lighting).Select(panel => CreatePanelItem(commands, panel)),
+                // Lighting は Window > Rendering の下に置く。
+                new MenuItemViewModel("Rendering", children:
+                    [.. panels.Where(panel => panel.Id == PanelIds.Lighting).Select(panel => CreatePanelItem(commands, panel))]),
+            ]),
             new MenuItemViewModel("Help", children:
             [
                 new MenuItemViewModel("About", commands.About),

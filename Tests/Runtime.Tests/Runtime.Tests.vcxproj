@@ -78,6 +78,7 @@
     <ClCompile Include="Asset\VrmImporterTests.cpp" />
     <ClCompile Include="Asset\VrmMaterialOverrideTests.cpp" />
     <ClCompile Include="Asset\VrmSkinImportTests.cpp" />
+    <ClCompile Include="RenderPipeline\SkinnedVertexHistoryTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
@@ -126,6 +127,8 @@
     <ClCompile Include="RenderPipeline\BoxProjectionTests.cpp" />
     <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
     <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
+    <ClCompile Include="RenderPipeline\AerialPerspectiveTests.cpp" />
+    <ClCompile Include="RenderPipeline\EnvironmentCubeScheduleTests.cpp" />
     <ClCompile Include="RenderPipeline\AtmosphereReference.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
     <ClCompile Include="RenderPipeline\CascadeSplitTests.cpp" />

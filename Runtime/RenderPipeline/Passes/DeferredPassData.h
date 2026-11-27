@@ -7,11 +7,13 @@
 
 #include "RenderGraph/RenderGraphResources.h"
 #include "RenderHardwareInterface/DescriptorIndexAllocator.h"
+#include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/ReflectionProbeCapture.h"
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
+#include "RenderPipeline/SunState.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -24,6 +26,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class AerialPerspectiveLut;
     class AtmosphereLuts;
     class ClusteredLightCuller;
 
@@ -31,6 +34,8 @@ namespace SDEngine::RenderPipeline
     struct DeferredDrawItem
     {
         RenderHardwareInterface::DescriptorIndex vertex_index = 0;
+        // 前フレームの変形後の頂点（FR-ANIM-03。スキン無しや変形しないフレームは vertex_index と同じ）。
+        RenderHardwareInterface::DescriptorIndex previous_vertex_index = 0;
         RenderHardwareInterface::DescriptorIndex index_index = 0;
         uint32_t index_count = 0;
         uint32_t object_offset = 0;
@@ -121,6 +126,16 @@ namespace SDEngine::RenderPipeline
         std::array<float, 32> atmosphere_params = {};
         std::array<float, 32> atmosphere_uploaded = {};
         bool atmosphere_valid = false;
+        // 環境キューブを面ごとに更新する（FR-TOD-03）。sun_moved は Render ごとに SunState から書く。
+        SunState sun_state;
+        EnvironmentCubeSchedule cube_schedule;
+        bool sun_moved = false;
+        bool cube_built = false;
+        // 空気遠近（FR-TOD-04）。aerial_perspective_enabled は Render ごとに Volume から書く。false のときは
+        // 2 つのパスを足さず、透明にも掛けない。
+        std::unique_ptr<AerialPerspectiveLut> aerial_perspective_lut;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> aerial_perspective;
+        bool aerial_perspective_enabled = false;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。
@@ -144,6 +159,10 @@ namespace SDEngine::RenderPipeline
         float camera_ev100 = 0.0f;
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。
         uint32_t lighting_debug = 0;
+        // Deferred Lighting のシェーダへ渡す環境の強さ（RenderScene の
+        // environment_intensity、reflection_intensity。FR-LGT-01）。
+        float environment_intensity = 1.0f;
+        float reflection_intensity = 1.0f;
         // Toon のシェーダへ渡すデバッグ表示（ToonDebugViewMode の値。0 なし。FR-DBG-09）。
         uint32_t toon_debug_view = 0;
 

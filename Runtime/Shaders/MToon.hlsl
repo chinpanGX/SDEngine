@@ -71,7 +71,10 @@ ToonInterpolants MToonVS(uint id : SV_VertexID)
     // ビットまで一致させる（深度比較は EQUAL。MToonDepth.hlsl もこの頂点シェーダを使う）。
     precise float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
     precise float4 clip_position = mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_VIEW_PROJ));
-    const float3 previous_position = TransformAffine(position, 1.0, previous0, previous1, previous2);
+    // 前の位置は、前フレームの変形後の頂点 × 前のワールド行列（スキン無しでは今と同じバッファ）。
+    ByteAddressBuffer previous_vertices = ResourceDescriptorHeap[previous_vertex_buffer_index];
+    const float3 previous_bind = asfloat(previous_vertices.Load3(vertex_offset));
+    const float3 previous_position = TransformAffine(previous_bind, 1.0, previous0, previous1, previous2);
     ToonInterpolants output;
     output.position = clip_position;
     output.clip_position = clip_position;

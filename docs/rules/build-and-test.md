@@ -16,7 +16,7 @@
 | 実装と直しのあいだ | 関係するプロジェクトのビルドと、関係するテストだけ（下の絞り方） |
 | 要件ごとの動作検証 | 全体の `RunTests.bat`（`Run-Tests.ps1`）は回さない（D-PH-50）。関係するプロジェクトのビルド（`sd.ps1 build -Project`）と、その要件の受け入れ条件にあるテストだけ（doctest の `-tc`/`-ts`、xUnit と UI 自動化の `--filter`）を Debug で実行する。画像テストは回さない。Release は回さない |
 | 直したあとの検証のやり直し | 失敗した分だけ（D-PH-51）。FAIL だったテストと、直しが触ったファイルに関係するテストを絞って回す。直しが触っていない PASS は前の結果を引き継ぐ。まとまりの終わりの全体のテストで落ちて直したときも、全体は回し直さず、落ちた項目と直しが触ったプロジェクトだけを、落ちた構成で回す |
-| まとまりの終わり（`main` にマージする前） | `RunTests.bat Debug "" noimages`（`Run-Tests.ps1 -NoImages`）で、UI 自動化は絞り込みなしで全部。画像テストは回さず、見た目は人がまとめて確かめる（D-PH-54）。Release は `RunTests.bat Release none noimages`（`Run-Tests.ps1 -Configuration Release -Filter none -NoImages`）で、ビルドと単体テストだけ（D-PH-51） |
+| まとまりの終わり（`main` にマージする前） | `RunTests.bat Debug "" noimages`（`Run-Tests.ps1 -NoImages`）で、UI 自動化は絞り込みなしで全部。画像テストは回さず、候補画像は実装完了後に Codex が判定する（D-PH-54、D-PH-55）。Release は `RunTests.bat Release none noimages`（`Run-Tests.ps1 -Configuration Release -Filter none -NoImages`）で、ビルドと単体テストだけ（D-PH-51） |
 
 絞り方:
 

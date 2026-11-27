@@ -195,7 +195,10 @@ namespace SDEngine
                                   .entity_index = entity.GetPickId()});
         });
 
-        // 太陽: 最も明るい Directional Light（ResolveSunLight。FR-RND-05）。向きは lights の Directional と同じ。
+        out.environment_intensity = scene.GetRenderSettings().ambient_intensity;
+        out.reflection_intensity = scene.GetRenderSettings().reflection_intensity;
+        // 太陽: RenderSettings の Sun Source を優先し、空か参照先が無ければ最も明るい Directional
+        // Light（ResolveSunLight。FR-RND-05、FR-LGT-01）。向きは lights の Directional と同じ。
         if (const std::optional<Scene::Entity> sun = Scene::ResolveSunLight(scene))
         {
             const Scene::Light& light = sun->Read<Scene::Light>();

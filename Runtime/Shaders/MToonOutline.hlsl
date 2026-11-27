@@ -29,6 +29,9 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
     const float3 position = asfloat(vertices.Load3(vertex_offset));
     const float3 normal = asfloat(vertices.Load3(vertex_offset + 12));
     const float2 uv = asfloat(vertices.Load2(vertex_offset + 24));
+    ByteAddressBuffer previous_vertices = ResourceDescriptorHeap[previous_vertex_buffer_index];
+    const float3 previous_bind = asfloat(previous_vertices.Load3(vertex_offset));
+    const float3 previous_normal_bind = asfloat(previous_vertices.Load3(vertex_offset + 12));
 
     const float4 world0 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD));
     const float4 world1 = asfloat(ring.Load4(object_ring_offset + OBJECT_WORLD + 16));
@@ -46,27 +49,36 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
 
     const float3 world_normal = normalize(TransformAffine(normal, 0.0, world0, world1, world2));
     float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
-    float3 previous_position = TransformAffine(position, 1.0, previous0, previous1, previous2);
+    float3 previous_position = TransformAffine(previous_bind, 1.0, previous0, previous1, previous2);
+    // 前の位置は、前フレームの法線で膨らます（FR-ANIM-03）。
+    const float3 previous_world_normal =
+        normalize(TransformAffine(previous_normal_bind, 0.0, previous0, previous1, previous2));
     float4 clip_position;
     float4 previous_clip_position;
-    if (outline.x == MTOON_OUTLINE_SCREEN)
+    // Outline Only（FR-DBG-09）: 実寸（Factor 0.0008 m は遠景で 1 画素未満）だと線が途切れて見えるので、画面で 1.5 画素の幅に固定する。
+    const bool debug_outline_only = toon_debug_view == MTOON_DEBUG_OUTLINE_ONLY;
+    if (outline.x == MTOON_OUTLINE_SCREEN || debug_outline_only)
     {
         // 画面での向きは、法線を投影した NDC の向き。縦横比を掛けて、ピクセルでの向きにする。
         const float4 screen = asfloat(ring.Load4(frame_ring_offset + FRAME_SCREEN));
         const float aspect = screen.x / screen.y;
         const float2 projected = mul(float4(world_normal, 0.0), view_projection).xy;
+        const float2 previous_projected = mul(float4(previous_world_normal, 0.0), previous_view_projection).xy;
+        const float width_factor = debug_outline_only ? 1.5 / screen.y : outline.y;
         const float3 offset =
-            MToonOutlineOffsetScreen(float3(projected.x * aspect, projected.y, 0.0), outline.y, width_g, aspect);
+            MToonOutlineOffsetScreen(float3(projected.x * aspect, projected.y, 0.0), width_factor, width_g, aspect);
+        const float3 previous_offset = MToonOutlineOffsetScreen(
+            float3(previous_projected.x * aspect, previous_projected.y, 0.0), width_factor, width_g, aspect);
         clip_position = mul(float4(world_position, 1.0), view_projection);
         previous_clip_position = mul(float4(previous_position, 1.0), previous_view_projection);
         clip_position.xy += offset.xy * clip_position.w;
-        previous_clip_position.xy += offset.xy * previous_clip_position.w;
+        previous_clip_position.xy += previous_offset.xy * previous_clip_position.w;
     }
     else
     {
         const float3 offset = MToonOutlineOffsetWorld(world_normal, outline.y, width_g);
         world_position += offset;
-        previous_position += offset;
+        previous_position += MToonOutlineOffsetWorld(previous_world_normal, outline.y, width_g);
         clip_position = mul(float4(world_position, 1.0), view_projection);
         previous_clip_position = mul(float4(previous_position, 1.0), previous_view_projection);
     }
@@ -92,6 +104,11 @@ ToonForwardOutput OutlinePS(ToonInterpolants input)
     ToonForwardOutput output;
     output.color =
         float4(ToonExposureCompensate(outline_color * lerp(float3(1, 1, 1), light_color, lighting_mix)), 1.0);
+    if (toon_debug_view == MTOON_DEBUG_OUTLINE_ONLY)
+    {
+        // Outline Only（FR-DBG-09）: 線の色が背景と同じ暗さでも見えるよう、白で出す（Tonemap を打ち消して値をそのまま出す）。
+        output.color = float4(ToonExposureCompensate(PbrNeutralInverse(float3(0.9, 0.9, 0.9))), 1.0);
+    }
     const float2 current_ndc = input.clip_position.xy / input.clip_position.w;
     const float2 previous_ndc = input.previous_clip_position.xy / input.previous_clip_position.w;
     output.motion = float2(current_ndc.x - previous_ndc.x, previous_ndc.y - current_ndc.y) * 0.5;

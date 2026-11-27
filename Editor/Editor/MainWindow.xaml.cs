@@ -15,6 +15,7 @@ using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Console;
 using SDEngine.Editor.Core.Debugger;
+using SDEngine.Editor.Core.Lighting;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Placement;
@@ -48,8 +49,10 @@ public partial class MainWindow : Window
     private readonly RuntimeEventRouter _events;
     private readonly LogStore _logs;
     private readonly InspectorViewModel _inspector;
+    private readonly LightingViewModel _lighting;
     private readonly RenderPipelineAssetDocument? _pipelineDocument;
     private readonly RenderPipelineAssetEditSender? _pipelineSender;
+    private readonly EnvironmentEditSender _environmentSender;
     private readonly HierarchyViewModel _hierarchy;
     private readonly SelectionPruner _selectionPruner;
     private readonly SelectionSync _selectionSync;
@@ -160,7 +163,7 @@ public partial class MainWindow : Window
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
             path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
-            (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel),
+            (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog),
             playValues);
         // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
@@ -193,6 +196,8 @@ public partial class MainWindow : Window
         _edits = new EditCommandBuilder(Scene, _sync);
         // Material の編集は DocPatch / DocSet でランタイムへ送る（FR-INS-08）。
         _materialSync = new MaterialSyncBridge(materials, _sync);
+        // シーンの環境（FR-LGT-01）の編集と Undo は DocPatch で送る。
+        _environmentSender = new EnvironmentEditSender(Scene, _sync);
         // Render Pipeline Asset の編集と Undo は、DocPatch（参照は DocSet）でランタイムへ送る（FR-INS-09、D-EDT-36）。
         if (_pipelineDocument is not null)
         {
@@ -276,9 +281,12 @@ public partial class MainWindow : Window
         // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
         debugger.Attach(_events);
+        // Lighting（FR-LGT-01）: パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
+        _lighting = new LightingViewModel(Scene, UndoStack);
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger
+            : type == typeof(LightingViewModel) ? _lighting
             : type == typeof(SceneViewViewModel) ? sceneView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
             : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy, _createMenu)
@@ -385,7 +393,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, VrmMaterialOverrides> _vrmDocuments = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>VRM のマテリアルの Inspector を作る（FR-TOON-07）。VRM ごとに上書きの文書と送り手を 1 つだけ持つ。</summary>
-    private MToonMaterialInspectorViewModel? OpenVrmMaterial(string? repositoryRoot, string path, int index, IRuntimeChannel channel)
+    private MToonMaterialInspectorViewModel? OpenVrmMaterial(string? repositoryRoot, string path, int index, IRuntimeChannel channel, AssetReferenceCatalog? assets)
     {
         var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
         if (!_vrmDocuments.TryGetValue(full, out var document))
@@ -394,7 +402,7 @@ public partial class MainWindow : Window
             _vrmDocuments[full] = document;
             _ = new VrmMaterialSyncBridge(document, channel);
         }
-        return new MToonMaterialInspectorViewModel(document, index, UndoStack);
+        return new MToonMaterialInspectorViewModel(document, index, UndoStack, assets);
     }
 
     /// <summary>2 つのパスが同じファイルか。相対パスは、リポジトリの直下から。</summary>
@@ -440,10 +448,12 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _inspector.Dispose();
+        _lighting.Dispose();
         _hierarchy.Dispose();
         _selectionSync.Dispose();
         _selectionPruner.Dispose();
         _pipelineSender?.Dispose();
+        _environmentSender.Dispose();
         _documentReloader?.Dispose();
         _assetWatcher?.Dispose();
         _assetSource?.Dispose();

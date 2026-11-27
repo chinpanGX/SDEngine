@@ -42,8 +42,12 @@
     <ClCompile Include="Volume\Overrides\DummyOverrideA.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
     <ClCompile Include="Volume\Overrides\PhysicallyBasedSky.cpp" />
+    <ClCompile Include="Volume\Overrides\AerialPerspective.cpp" />
     <ClCompile Include="AtmosphereParameters.cpp" />
     <ClCompile Include="AtmosphereLuts.cpp" />
+    <ClCompile Include="AerialPerspectiveLut.cpp" />
+    <ClCompile Include="EnvironmentCubeSchedule.cpp" />
+    <ClCompile Include="SunState.cpp" />
     <ClCompile Include="ReflectionProbeCapture.cpp" />
     <ClCompile Include="Debug\VolumeDebugPanel.cpp" />
     <ClCompile Include="PostProcess\ColorGradingLut.cpp" />
@@ -85,8 +89,12 @@
     <ClInclude Include="Volume\Overrides\DummyOverrideA.h" />
     <ClInclude Include="Volume\Overrides\DummyOverrideB.h" />
     <ClInclude Include="Volume\Overrides\PhysicallyBasedSky.h" />
+    <ClInclude Include="Volume\Overrides\AerialPerspective.h" />
     <ClInclude Include="AtmosphereParameters.h" />
     <ClInclude Include="AtmosphereLuts.h" />
+    <ClInclude Include="AerialPerspectiveLut.h" />
+    <ClInclude Include="EnvironmentCubeSchedule.h" />
+    <ClInclude Include="SunState.h" />
     <ClInclude Include="ReflectionProbeCapture.h" />
     <ClInclude Include="Debug\VolumeDebugPanel.h" />
     <ClInclude Include="PostProcess\ColorGradingLut.h" />
@@ -139,12 +147,14 @@
     <ClCompile Include="Passes\DeferredLightingPass.cpp" />
     <ClCompile Include="PostProcess/PostProcessPass.cpp" />
     <ClCompile Include="Passes\SkyPass.cpp" />
+    <ClCompile Include="Passes\AerialPerspectivePass.cpp" />
     <ClCompile Include="Passes\DebugViewPass.cpp" />
     <ClCompile Include="Passes\WireframePass.cpp" />
     <ClCompile Include="Exposure.cpp" />
     <ClCompile Include="ClusterGrid.cpp" />
     <ClCompile Include="PunctualLights.cpp" />
     <ClCompile Include="Passes\ClusteredLightCullingPass.cpp" />
+    <ClCompile Include="Skinning\SkinnedVertexHistory.cpp" />
     <ClCompile Include="Skinning\SkinningPass.cpp" />
     <ClCompile Include="Passes\TransparentPass.cpp" />
     <ClCompile Include="Toon\MToonReference.cpp" />
@@ -174,6 +184,7 @@
     <ClInclude Include="Passes\DeferredLightingPass.h" />
     <ClInclude Include="PostProcess/PostProcessPass.h" />
     <ClInclude Include="Passes\SkyPass.h" />
+    <ClInclude Include="Passes\AerialPerspectivePass.h" />
     <ClInclude Include="Passes\DebugViewPass.h" />
     <ClInclude Include="Passes\WireframePass.h" />
     <ClInclude Include="Exposure.h" />
@@ -181,6 +192,7 @@
     <ClInclude Include="PunctualLights.h" />
     <ClInclude Include="LightingStats.h" />
     <ClInclude Include="Passes\ClusteredLightCullingPass.h" />
+    <ClInclude Include="Skinning\SkinnedVertexHistory.h" />
     <ClInclude Include="Skinning\SkinningPass.h" />
     <ClInclude Include="Passes\TransparentPass.h" />
     <ClInclude Include="Toon\MToonReference.h" />

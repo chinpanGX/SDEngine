@@ -152,10 +152,11 @@ MTOON_FN float3 ToonExposureCompensate(float3 color)
 #define MTOON_DEBUG_GI_EQUALIZATION 3
 #define MTOON_DEBUG_RIM 4
 #define MTOON_DEBUG_EMISSION 5
+#define MTOON_DEBUG_OUTLINE_ONLY 6 // 項は無い。アウトラインのシェーダだけが見る
 
 // 式の途中の値を返す（露出とトーンマップを通さない色）。Shading は影の受けの係数、Shadow は影の減衰、
-// GiEqualization は GI の項（SH9 を GI Equalization で混ぜ、Lit を掛けた色）、Rim と Emission はその項の色。
-// direct は MToonDirectLight の合計（ライトが複数のときは呼ぶ側が足す）。mode が 0 のときは使わない。
+// GiEqualization は GI の係数（SH9 を GI Equalization で混ぜた明るさの灰色。Lit の色は掛けない）、Rim と Emission
+// はその項の色。 direct は MToonDirectLight の合計（ライトが複数のときは呼ぶ側が足す）。mode が 0 のときは使わない。
 MTOON_FN float3 MToonDebugTerm(int mode, MToonSurface s, MToonLight l, float3 direct, MToonSh9 sh9)
 {
     float3 result;
@@ -177,7 +178,16 @@ MTOON_FN float3 MToonDebugTerm(int mode, MToonSurface s, MToonLight l, float3 di
     }
     else if (mode == MTOON_DEBUG_GI_EQUALIZATION)
     {
-        result = MToonGlobalIllumination(s, sh9);
+        // 環境光の係数: Lit の色を掛けず、GI Equalization で混ぜた SH の明るさを灰色で出す。
+        MToonSurface white = s;
+        white.lit_color.x = 1.0f;
+        white.lit_color.y = 1.0f;
+        white.lit_color.z = 1.0f;
+        const float3 gi = MToonGlobalIllumination(white, sh9);
+        const float gray = (gi.x + gi.y + gi.z) * (1.0f / 3.0f);
+        result.x = gray;
+        result.y = gray;
+        result.z = gray;
     }
     else if (mode == MTOON_DEBUG_RIM)
     {

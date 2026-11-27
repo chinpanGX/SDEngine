@@ -58,12 +58,8 @@ namespace SDEngine::RenderPipeline
                         d.cluster_constants_offset,
                         d.punctual_lights_offset,
                         d.shadow_offset,
-                        // 環境の IBL は Toon で使わない（DrawConstants の sh_index から probe_index）
-                        0,
-                        0,
-                        0,
-                        0,
-                        d.toon_debug_view};
+                        d.toon_debug_view,
+                        item.previous_vertex_index};
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(item.index_count);
                 }

@@ -148,6 +148,10 @@ namespace SDEngine::RenderPipeline
         // 前のフレームからの経過時間（秒。露出の適応に使う）。RenderExtractSystem が毎フレーム入れる。入れない呼び出し
         // （テスト）は 1/60 秒（Scene の STEP_DELTA_SECONDS と同じ値。RenderPipeline は Scene を参照しない）。
         float delta_seconds = 1.0f / 60.0f;
+        // Lighting ウィンドウの Environment（RenderSettings。FR-LGT-01）。拡散 IBL（SH9）に掛ける強さ（0〜8）と、鏡面
+        // IBL と Reflection Probe に掛ける強さ（0〜1）。
+        float environment_intensity = 1.0f;
+        float reflection_intensity = 1.0f;
 
         // 中身を空にする。確保した容量は残す。ambient は変えない。
         void Clear() noexcept;

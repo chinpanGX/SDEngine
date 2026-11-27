@@ -315,6 +315,9 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>アセット参照の欄から、アセットを Inspector で開く窓口（FR-INS-08）。無いときは null。</summary>
     internal Action<string>? OpenAsset => _context?.OpenAsset;
 
+    /// <summary>VRM のマテリアルを MToon の Inspector で開く窓口（FR-TOON-07）。無いときは null。</summary>
+    internal Action<string, int>? OpenVrmMaterial => _context?.OpenVrmMaterial;
+
     /// <summary>エンティティ参照の欄が、参照先の名前と選択リストを引くシーン。履歴につないでいないときは null。</summary>
     internal SceneDocument? Scene => _context?.Scene;
 

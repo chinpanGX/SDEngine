@@ -151,7 +151,7 @@ namespace SDEngine
                      argument == "--pass-timings" || argument == "--resolution" || argument == "--scene-file" ||
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
-                     argument == "--animation-time")
+                     argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -176,6 +176,24 @@ namespace SDEngine
                         return std::unexpected(std::format("--animation-time の値が数でない: {}", *value));
                     }
                     options.animation_time = seconds;
+                }
+                else if (argument == "--fixed-delta")
+                {
+                    double seconds = 0.0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
+                    if (error != std::errc() || end != value->data() + value->size())
+                    {
+                        return std::unexpected(std::format("--fixed-delta の値が数でない: {}", *value));
+                    }
+                    options.fixed_delta = seconds;
+                }
+                else if (argument == "--capture-texture")
+                {
+                    if (*value != "MotionVectors")
+                    {
+                        return std::unexpected(std::format("--capture-texture の名前を知らない: {}", *value));
+                    }
+                    options.capture_texture = std::string(*value);
                 }
                 else if (argument == "--scene")
                 {

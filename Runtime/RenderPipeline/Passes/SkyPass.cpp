@@ -33,8 +33,16 @@ namespace SDEngine::RenderPipeline
                                 sizeof(d.atmosphere_params));
                     d.atmosphere_uploaded = d.atmosphere_params;
                     d.atmosphere_valid = true;
-                    d.atmosphere_luts->Record(commands, *d.root, d.atmosphere_buffer->GetSrvIndex());
+                    d.atmosphere_luts->RecordLuts(commands, *d.root, d.atmosphere_buffer->GetSrvIndex());
                 }
+                // キューブは、太陽が動いている間だけ 1 フレームに 1 面ずつ作る。最初の 1 回は全面（FR-TOD-03）。
+                const auto step = d.cube_schedule.Advance(d.sun_moved, rebuilt && !d.cube_built);
+                if (rebuilt)
+                {
+                    d.cube_built = true;
+                }
+                d.atmosphere_luts->RecordCube(commands, *d.root, d.atmosphere_buffer->GetSrvIndex(), step.faces,
+                                              step.swap);
             });
     }
 

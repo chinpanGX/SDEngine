@@ -86,6 +86,8 @@ namespace SDEngine::RenderPipeline
                     {
                         VolumeParameterBase& destination = target.GetParameter(index);
                         destination.Interp(destination, source, t);
+                        // スタックの側には「どれかの Profile が上書きした」ことを残す（FR-TOD-04 のパスの判定が読む）。
+                        destination.override_state = destination.override_state || t > 0.0f;
                     }
                 }
             }

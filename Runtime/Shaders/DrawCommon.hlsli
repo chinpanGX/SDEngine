@@ -5,6 +5,8 @@
 //             3 フレームの定数のバイトオフセット  4 物体の定数のバイトオフセット
 //             5〜7 は Transparent だけが使う: 5 クラスタの出力のバッファの SRV の番号  6 ClusterConstants のバイトオフセット
 //             7 PunctualLightGpu の並びのバイトオフセット  8 影の定数のバイトオフセット（ShadowConstants。Shadows.hlsli）
+//             9 Toon のデバッグ表示  10 前フレームの変形後の頂点バッファの番号
+//             11〜14 は Transparent だけが使う: 11 SH9  12 プリフィルタ済みキューブ  13 DFG の LUT  14 Reflection Probe
 // フレームの定数と物体の定数は、RenderPipeline/FrameConstants.h と同じ並び。
 #ifndef DRAW_COMMON_HLSLI
 #define DRAW_COMMON_HLSLI
@@ -20,11 +22,13 @@ cbuffer DrawConstants : register(b0)
     uint cluster_constants_offset;
     uint punctual_lights_offset;
     uint shadow_ring_offset;
+    uint toon_debug_view;  // MTOON_DEBUG_*（FR-DBG-09。Toon 以外のシェーダは見ない）
+    uint previous_vertex_buffer_index;  // 前フレームの変形後の頂点（FR-ANIM-03。MToon の頂点シェーダだけが見る）
     uint sh_index;
     uint prefilter_index;
     uint dfg_index;
     uint probe_index;
-    uint toon_debug_view;  // MTOON_DEBUG_*（FR-DBG-09。Toon 以外のシェーダは見ない）
+    uint aerial_perspective_index;  // 15 空気遠近の LUT の UAV の番号（Transparent だけが見る。無いときは AERIAL_PERSPECTIVE_NONE）
 };
 
 #include "Exposure.hlsli"

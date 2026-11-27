@@ -81,6 +81,27 @@ public sealed class VrmMaterialOverridesTests : IDisposable
     }
 
     [Fact]
+    public void Texture_override_round_trips_as_a_guid_reference_and_undo_unsets_it()
+    {
+        const string guid = "fedcba9876543210fedcba9876543210";
+        var path = CreateVrm(_dir);
+        var doc = new VrmMaterialOverrides(path);
+        var undo = new UndoStack();
+        undo.Execute(new SetVrmMaterialTextureCommand(doc, 0, "baseColorTexture", "Set Base", guid));
+        Assert.Equal(guid, doc.TextureText(0, "baseColorTexture"));
+
+        doc.Save();
+
+        Assert.Contains($"baseColorTexture: {{fileID: 0, guid: {guid}, type: 3}}", File.ReadAllText(path + ".meta"));
+        Assert.Equal(guid, new VrmMaterialOverrides(path).GetTextureGuid(0, "baseColorTexture"));
+
+        undo.Undo();
+
+        Assert.Null(doc.GetTextureGuid(0, "baseColorTexture"));
+        Assert.Equal("None", doc.TextureText(0, "baseColorTexture"));
+    }
+
+    [Fact]
     public void Save_without_a_meta_throws_and_keeps_the_edit_unsaved()
     {
         var path = CreateVrm(_dir);

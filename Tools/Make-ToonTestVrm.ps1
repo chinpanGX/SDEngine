@@ -38,6 +38,23 @@ $uvOffset = [int]$bin.Position
 for ($i = 0; $i -lt 4; ++$i) { foreach ($v in 0, 1, 1, 1, 1, 0, 0, 0) { $writer.Write([single]$v) } }
 $idxOffset = [int]$bin.Position
 for ($i = 0; $i -lt 4; ++$i) { foreach ($v in 0, 1, 2, 0, 2, 3) { $writer.Write([uint16]$v) } }
+# MASK 用のアルファ画像: 左に丸い穴（アルファ 0。背景が見える）、ほかは不透明（アルファ 255）。
+Add-Type -AssemblyName System.Drawing
+$bmp = New-Object System.Drawing.Bitmap(64, 64, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+for ($py = 0; $py -lt 64; ++$py) {
+    for ($px = 0; $px -lt 64; ++$px) {
+        $dx = ($px + 0.5) / 64 - 0.2; $dy = ($py + 0.5) / 64 - 0.5
+        $a = if (($dx * $dx + $dy * $dy) -lt 0.17 * 0.17) { 0 } else { 255 }
+        $bmp.SetPixel($px, $py, [System.Drawing.Color]::FromArgb($a, 255, 255, 255))
+    }
+}
+$png = New-Object System.IO.MemoryStream
+$bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+while ($bin.Length % 4 -ne 0) { $writer.Write([byte]0) }
+$pngOffset = [int]$bin.Position
+$pngBytes = $png.ToArray()
+$writer.Write($pngBytes)
 while ($bin.Length % 4 -ne 0) { $writer.Write([byte]0) }
 $writer.Flush()
 $binBytes = $bin.ToArray()
@@ -46,7 +63,8 @@ $bufferViews = @(
     @{ buffer = 0; byteOffset = $posOffset; byteLength = 192 },
     @{ buffer = 0; byteOffset = $norOffset; byteLength = 192 },
     @{ buffer = 0; byteOffset = $uvOffset; byteLength = 128 },
-    @{ buffer = 0; byteOffset = $idxOffset; byteLength = 48 }
+    @{ buffer = 0; byteOffset = $idxOffset; byteLength = 48 },
+    @{ buffer = 0; byteOffset = $pngOffset; byteLength = $pngBytes.Length }
 )
 $accessors = @()
 $primitives = @()
@@ -65,7 +83,10 @@ $gltfMaterials = @()
 foreach ($m in $materials) {
     $mtoon = @{ specVersion = '1.0'; transparentWithZWrite = $m.zwrite; shadeColorFactor = @(0.4, 0.4, 0.4) }
     $gltfMaterials += @{ name = $m.name; alphaMode = $m.alphaMode; alphaCutoff = 0.5; doubleSided = $true
-        pbrMetallicRoughness = @{ baseColorFactor = $m.color }
+        pbrMetallicRoughness = $(
+            $pbr = @{ baseColorFactor = $m.color }
+            if ($m.name -eq 'Mask') { $pbr.baseColorTexture = @{ index = 0 } }
+            $pbr)
         extensions = @{ VRMC_materials_mtoon = $mtoon } }
 }
 $gltf = @{
@@ -76,6 +97,8 @@ $gltf = @{
     meshes = @(@{ name = 'ToonAlpha'; primitives = $primitives })
     materials = $gltfMaterials
     accessors = $accessors
+    images = @(@{ bufferView = 4; mimeType = 'image/png' })
+    textures = @(@{ source = 0 })
     bufferViews = $bufferViews
     buffers = @(@{ byteLength = $binBytes.Length })
     extensionsUsed = @('VRMC_vrm', 'VRMC_materials_mtoon')

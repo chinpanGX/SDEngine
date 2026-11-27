@@ -47,9 +47,20 @@ foreach ($t in $trees) {
 }
 
 $lines = [System.Collections.Generic.List[string]]::new()
+$criteria = @{}
+foreach ($line in (Get-Content -LiteralPath (Join-Path $Root 'docs/実装計画/99_人の確認.md') -Encoding utf8)) {
+    if ($line -match '^\| (?<names>(?:`test_[a-z0-9_]+` )+)\| (?<criterion>.+) \|$') {
+        $criterion = $Matches.criterion
+        foreach ($name in ($Matches.names.Trim() -split ' ')) {
+            $criteria[$name.Trim('`')] = $criterion
+        }
+    }
+}
 $lines.Add('# 画像テストの基準画像')
 $lines.Add('')
 $lines.Add("生成物（docs/tools/Update-ImageReview.ps1、$(Get-Date -Format 'yyyy-MM-dd HH:mm')）。手で書き換えない。承認は、置き場所の Tests/Images/manifest.json の approved を true にする。")
+$lines.Add('')
+$lines.Add('候補ごとに「見る場所」を確認し、[画像の承認基準](../実装計画/99_人の確認.md#画像の承認基準) に従って承認・差し戻し・保留を選ぶ。')
 $lines.Add('')
 $lines.Add('| 画像 | 承認 | 置き場所 |')
 $lines.Add('|---|---|---|')
@@ -59,6 +70,12 @@ foreach ($name in $entries.Keys) {
 foreach ($name in $entries.Keys) {
     $lines.Add('')
     $lines.Add("## $name")
+    $lines.Add('')
+    if ($criteria.ContainsKey($name)) {
+        $lines.Add("見る場所: $($criteria[$name])")
+    } else {
+        $lines.Add('見る場所は [検証仕様 §3.8](../仕様書/品質/40_検証.md) と対応する要件の受け入れ条件で確認する。')
+    }
     $i = 0
     foreach ($e in $entries[$name]) {
         $i++

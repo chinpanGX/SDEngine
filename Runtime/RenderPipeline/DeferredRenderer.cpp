@@ -27,8 +27,11 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
+#include "RenderPipeline/AerialPerspectiveLut.h"
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/AtmosphereParameters.h"
+#include "RenderPipeline/Passes/AerialPerspectivePass.h"
+#include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
@@ -480,6 +483,29 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(luts.error());
         }
         data.atmosphere_luts = std::move(*luts);
+        // 空気遠近（FR-TOD-04）。LUT と、不透明へ重ねる PSO（Premultiplied Alpha）。
+        auto aerial_lut = Report(AerialPerspectiveLut::Create(device, heap, *data.root, compiler, *directory),
+                                 "空気遠近の LUT を作れない");
+        if (!aerial_lut)
+        {
+            return std::unexpected(aerial_lut.error());
+        }
+        data.aerial_perspective_lut = std::move(*aerial_lut);
+        const auto aerial = CompilePair(compiler, *directory, "AerialPerspective.hlsl");
+        if (!aerial)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        auto aerial_options = fullscreen_options;
+        aerial_options.premultiplied_alpha = true;
+        auto aerial_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, aerial->vertex, aerial->pixel,
+                                                                    SCENE_COLOR_FORMAT, aerial_options),
+                                 "空気遠近の PSO を作れない");
+        if (!aerial_pso)
+        {
+            return std::unexpected(aerial_pso.error());
+        }
+        data.aerial_perspective = std::move(*aerial_pso);
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
                              "Reflection Probe のキャプチャを作れない");
         if (!probes)
@@ -559,6 +585,15 @@ namespace SDEngine::RenderPipeline
         }
         data.ring_index = *ring_srv;
         return renderer;
+    }
+
+    Float3 DeferredRenderer::SunTransmittance(const RenderScene& scene)
+    {
+        if (!scene.sun || scene.uniform_environment)
+        {
+            return {1, 1, 1};
+        }
+        return ComputeSunTransmittance(MakeAtmosphereParameters(PhysicallyBasedSky{}, scene.sun->to_light, {1, 1, 1}));
     }
 
     std::array<float, 32> DeferredRenderer::ComputeAtmosphereParams(const RenderScene& scene)
@@ -774,14 +809,28 @@ namespace SDEngine::RenderPipeline
             {
                 toon_light = ToonLightInput::Make(light, light.to_light, 1.0f, 1.0f);
                 frame.to_light = light.to_light;
-                frame.light_radiance = {light.color.x * light.intensity, light.color.y * light.intensity,
-                                        light.color.z * light.intensity};
+                const Float3 transmittance = SunTransmittance(scene); // 地平線の下では 0（FR-TOD-03）
+                frame.light_radiance = {light.color.x * light.intensity * transmittance.x,
+                                        light.color.y * light.intensity * transmittance.y,
+                                        light.color.z * light.intensity * transmittance.z};
                 break;
             }
         }
         std::memcpy(base, &frame, sizeof(frame));
         d.frame_offset = base_offset;
         d.atmosphere_params = ComputeAtmosphereParams(scene);
+        {
+            // 太陽が動いたか（空のキューブの更新の契機。FR-TOD-03）。一様な環境のときは、その放射輝度。
+            const Float3 radiance = scene.uniform_environment ? *scene.uniform_environment
+                                    : scene.sun               ? Float3{scene.sun->color.x * scene.sun->intensity,
+                                                                       scene.sun->color.y * scene.sun->intensity,
+                                                                       scene.sun->color.z * scene.sun->intensity}
+                                                              : Float3{0, 0, 0};
+            d.sun_moved = d.sun_state.Update(scene.sun ? scene.sun->to_light : Float3{0, 1, 0}, radiance,
+                                             scene.uniform_environment.has_value());
+        }
+        d.environment_intensity = scene.environment_intensity;
+        d.reflection_intensity = scene.reflection_intensity;
 
         d.reflection_probe_data.assign(
             scene.reflection_probes.begin(),
@@ -868,6 +917,7 @@ namespace SDEngine::RenderPipeline
                 Rhi::DescriptorIndex vertex_srv = primitive.vertices->GetSrvIndex();
                 static_cast<void>(this->skinning->FindDeformed(item_index, primitive_index - 1, vertex_srv));
                 const DeferredDrawItem draw = {.vertex_index = vertex_srv,
+                                               .previous_vertex_index = vertex_srv,
                                                .index_index = primitive.indices->GetSrvIndex(),
                                                .index_count = primitive.index_count,
                                                .object_offset = base_offset + static_cast<uint32_t>(object_offset),
@@ -922,7 +972,12 @@ namespace SDEngine::RenderPipeline
             object_count += MTOON_OBJECT_SLOTS;
             Rhi::DescriptorIndex toon_vertex_srv = primitive.vertices->GetSrvIndex();
             static_cast<void>(this->skinning->FindDeformed(entry.mesh_item, primitive_index, toon_vertex_srv));
+            // 前フレームの変形後の頂点。スキン無しは今と同じ（モーションベクトルの式を変えない）。
+            Rhi::DescriptorIndex toon_previous_vertex_srv = toon_vertex_srv;
+            static_cast<void>(
+                this->skinning->FindPreviousDeformed(entry.mesh_item, primitive_index, toon_previous_vertex_srv));
             const DeferredDrawItem toon_draw = {.vertex_index = toon_vertex_srv,
+                                                .previous_vertex_index = toon_previous_vertex_srv,
                                                 .index_index = primitive.indices->GetSrvIndex(),
                                                 .index_count = primitive.index_count,
                                                 .object_offset = base_offset + static_cast<uint32_t>(toon_offset),
@@ -1009,7 +1064,9 @@ namespace SDEngine::RenderPipeline
             {
                 continue;
             }
-            if (light.cast_shadows)
+            const Float3 transmittance = SunTransmittance(scene);
+            // 透過率が 0 のライト（地平線の下の太陽）は影を描かない（FR-TOD-03）
+            if (light.cast_shadows && (transmittance.x > 0.0f || transmittance.y > 0.0f || transmittance.z > 0.0f))
             {
                 const CascadedShadowSetup setup =
                     ComputeCascadedShadowSetup(*view.camera, aspect, light.to_light, d.shadow_settings);
@@ -1160,6 +1217,13 @@ namespace SDEngine::RenderPipeline
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
+            // 空気遠近（FR-TOD-04）。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
+            // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
+            const auto& eye = view.camera->position;
+            this->scene_volume_manager.Update(this->scene_volume_stack, scene.volumes, Vector3{eye.x, eye.y, eye.z},
+                                              LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
+            d.aerial_perspective_enabled =
+                !scene.uniform_environment && ShouldAddAerialPerspectivePasses(this->scene_volume_stack);
             AddSkyPass(graph, d);
             if (!view.skip_render_features)
             {
@@ -1167,6 +1231,13 @@ namespace SDEngine::RenderPipeline
                 {
                     feature.add_passes(graph, depth, d);
                 }
+            }
+            // Render Feature（トゥーン）が Scene Color に描く不透明にも掛けるので、そのあと、Transparent の前に足す。
+            // 深度 0 の画素（空）はシェーダが捨てるので、Sky のあとでも空は変わらない。
+            if (d.aerial_perspective_enabled)
+            {
+                AddAerialPerspectiveLutPass(graph, d);
+                AddAerialPerspectivePass(graph, d);
             }
             if (!d.transparent_draws.empty())
             {
@@ -1216,6 +1287,11 @@ namespace SDEngine::RenderPipeline
     RenderHardwareInterface::Buffer& DeferredRenderer::GetReflectionProbeCube() noexcept
     {
         return this->data.reflection_probes->GetCube();
+    }
+
+    RenderHardwareInterface::Buffer& DeferredRenderer::GetAmbientSh9() noexcept
+    {
+        return this->data.atmosphere_luts->GetSh9();
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept

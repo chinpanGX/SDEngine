@@ -76,3 +76,38 @@ TEST_CASE("ApplyVrmMaterialPatch applies a number and a color, and rejects a bad
     CHECK_FALSE(ApplyVrmMaterialPatch(materials, "floats/_Cutoff", nlohmann::json(0.3)));
     CHECK_FALSE(ApplyVrmMaterialPatch(materials, "vrmMaterialOverrides/0/alphaCutoff", nlohmann::json("x")));
 }
+
+TEST_CASE("ReadMetaFile reads a vrmMaterialOverrides texture reference")
+{
+    const auto meta =
+        ReadMetaFile("fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\nModelImporter:\n"
+                     "  vrmMaterialOverrides:\n  - materialIndex: 2\n    values:\n      alphaCutoff: 0.5\n"
+                     "      baseColorTexture: {fileID: 0, guid: fedcba9876543210fedcba9876543210, type: 3}\n");
+    REQUIRE(meta.has_value());
+    REQUIRE(meta->vrm_material_overrides.size() == 1);
+    const auto& item = meta->vrm_material_overrides[0];
+    CHECK(item.texture_guids.at("baseColorTexture") == "fedcba9876543210fedcba9876543210");
+    CHECK(item.values.contains("alphaCutoff"));
+    CHECK_FALSE(item.values.contains("baseColorTexture"));
+}
+
+TEST_CASE("ReadMetaFile rejects a texture reference without guid")
+{
+    const auto meta = ReadMetaFile("fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\nModelImporter:\n"
+                                   "  vrmMaterialOverrides:\n  - materialIndex: 0\n    values:\n"
+                                   "      baseColorTexture: {fileID: 0, type: 3}\n");
+    CHECK_FALSE(meta.has_value());
+}
+
+TEST_CASE("FindMToonTextureSlot and ReadVrmTextureGuid")
+{
+    MToonMaterialDesc desc;
+    REQUIRE(FindMToonTextureSlot(desc, "shadeMultiplyTexture") == &desc.shade_multiply_texture);
+    REQUIRE(FindMToonTextureSlot(desc, "baseColorTexture") == &desc.base_color_texture);
+    CHECK(FindMToonTextureSlot(desc, "alphaCutoff") == nullptr);
+
+    const nlohmann::json reference{{"fileID", 0}, {"guid", "fedcba9876543210fedcba9876543210"}, {"type", 3}};
+    CHECK(ReadVrmTextureGuid(reference) == "fedcba9876543210fedcba9876543210");
+    CHECK_FALSE(ReadVrmTextureGuid(nlohmann::json(0.3)).has_value());
+    CHECK_FALSE(ReadVrmTextureGuid(nlohmann::json{{"r", 1}}).has_value());
+}

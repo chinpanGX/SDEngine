@@ -95,6 +95,7 @@
     <ClInclude Include="Light.h" />
     <ClInclude Include="ReflectionProbe.h" />
     <ClInclude Include="MainCamera.h" />
+    <ClInclude Include="RenderSettings.h" />
     <ClInclude Include="SunLight.h" />
     <ClInclude Include="MeshFilter.h" />
     <ClInclude Include="MeshRenderer.h" />

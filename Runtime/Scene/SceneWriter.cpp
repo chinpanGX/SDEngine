@@ -8,6 +8,7 @@
 #include "Scene/ComponentRegistry.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/RenderSettings.h"
 
 namespace SDEngine::Scene
 {
@@ -16,6 +17,7 @@ namespace SDEngine::Scene
         constexpr std::string_view ENTITY_INFO_TYPE = "EntityInfo";
         constexpr std::string_view TRANSFORM_TYPE = "Transform";
         constexpr int64_t STATIC_ALL_FLAGS = 4294967295;
+        constexpr int64_t RENDER_SETTINGS_FILE_ID = 2;
 
         // 持っていなければ型の既定値。
         nlohmann::json ReadOrDefault(const ComponentTypeInfo& info, const ComponentOps& ops, const Entity& entity)
@@ -53,6 +55,27 @@ namespace SDEngine::Scene
         entity_ids.to_file_id = [](const Guid& guid) { return std::optional<int64_t>(EntityFileId(guid)); };
 
         Asset::SceneFileData file;
+
+        // RenderSettings は GameObject より前に置く。既定値のままなら書かない（C# の SceneYaml と同じ）。
+        if (const RenderSettings& settings = scene.GetRenderSettings(); !(settings == RenderSettings{}))
+        {
+            const auto format_float = [](float value) {
+                std::array<char, 64> buffer{};
+                const auto [end, error] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+                Check(error == std::errc{}, "float を文字列にできない");
+                return std::string(buffer.data(), end);
+            };
+            Asset::SceneDocumentData document;
+            document.class_id = static_cast<int32_t>(ClassId::RenderSettings);
+            document.file_id = RENDER_SETTINGS_FILE_ID;
+            document.top_key = "RenderSettings";
+            document.serialized_version = 1;
+            document.fields_yaml = std::format(
+                "m_Sun: {{fileID: {}}}\nm_AmbientIntensity: {}\nm_ReflectionIntensity: {}\n", settings.sun_file_id,
+                format_float(settings.ambient_intensity), format_float(settings.reflection_intensity));
+            file.documents.push_back(std::move(document));
+        }
+
         std::vector<Guid> pending(scene.GetRootGuids().rbegin(), scene.GetRootGuids().rend());
         while (!pending.empty())
         {

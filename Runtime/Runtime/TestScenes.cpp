@@ -1,7 +1,9 @@
 #include "Runtime/TestScenes.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -591,8 +593,63 @@ namespace SDEngine
             bool draw_volume_gizmos = true;
             // 空でなければ、Tests/Data/VolumeProfile/ のこの .volumeprofile を Default Profile にして、ポストプロセスの
             // VolumeStack を作る（test_pp_*。FR-PP-01）。空なら Deferred 描画の内部の既定（PBR Neutral）を使う。
+            std::string_view default_volume_profile;
+            // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
+            // FR-TOD-03、D-PH-23 の (2)）。
+            bool log_ambient_sh9 = false;
+            // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
+            // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
             std::string_view volume_profile;
         };
+
+        // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
+        constexpr float kMotionVectorCaptureScale = 32.0f;
+
+        float HalfToFloat(uint16_t half) noexcept
+        {
+            const int exponent = (half >> 10) & 0x1F;
+            const float mantissa = static_cast<float>(half & 0x3FF);
+            float value = 0.0f;
+            if (exponent == 0)
+            {
+                value = std::ldexp(mantissa, -24);
+            }
+            else if (exponent == 31)
+            {
+                value = mantissa == 0.0f ? INFINITY : NAN;
+            }
+            else
+            {
+                value = std::ldexp(mantissa + 1024.0f, exponent - 25);
+            }
+            return (half & 0x8000) != 0 ? -value : value;
+        }
+
+        uint8_t ToUnorm8(float value) noexcept
+        {
+            // NaN は 0 に落とす。
+            if (!(value > 0.0f))
+            {
+                return 0;
+            }
+            return static_cast<uint8_t>(std::lround(std::min(value, 1.0f) * 255.0f));
+        }
+
+        // Rg16Float のモーションベクトルを Rgba8（R = 0.5 + 倍率 * x、G = 0.5 + 倍率 * y、B = 0、A = 1）にする。
+        std::vector<uint8_t> EncodeMotionVectors(const std::vector<uint8_t>& source, uint32_t width, uint32_t height)
+        {
+            const size_t count = static_cast<size_t>(width) * height;
+            std::vector<uint8_t> pixels(count * 4, 0);
+            for (size_t index = 0; index < count && (index + 1) * 4 <= source.size(); ++index)
+            {
+                uint16_t half[2] = {};
+                std::memcpy(half, source.data() + index * sizeof(half), sizeof(half));
+                pixels[index * 4 + 0] = ToUnorm8(0.5f + kMotionVectorCaptureScale * HalfToFloat(half[0]));
+                pixels[index * 4 + 1] = ToUnorm8(0.5f + kMotionVectorCaptureScale * HalfToFloat(half[1]));
+                pixels[index * 4 + 3] = 255;
+            }
+            return pixels;
+        }
 
         // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す（FR-DBG-03）。出力先は ImportTexture で
         // 宣言し、ヘッドレスの描画先を SetImportedTexture で結ぶ。後のまとまりの描画のパスは、この組み立てに足す。
@@ -671,16 +728,32 @@ namespace SDEngine
             }
             Scene::SystemRunner system_runner(*schedule);
             RenderExtractContext& extract = GetRenderExtractContext();
-            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.volume_profiles = nullptr;
+            if (!options.volume_profile.empty())
+            {
+                auto profile = RenderPipeline::LoadVolumeProfile(data_directory.parent_path().parent_path() /
+                                                                 std::filesystem::path(options.volume_profile));
+                if (!profile)
+                {
+                    LogError(std::format("Volume Profile を読めない（{} 行目）: {}", profile.error().line,
+                                         profile.error().message));
+                    return std::unexpected(E_FAIL);
+                }
+                // extract はこの関数より長く残るので、Profile は関数に持たせる。
+                extract.volume_profiles =
+                    [reference = std::string(options.volume_profile),
+                     loaded = std::make_shared<const RenderPipeline::VolumeProfile>(std::move(*profile))](
+                        std::string_view asked) { return asked == reference ? loaded.get() : nullptr; };
+            }
+            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.scene.ambient = options.ambient;
             std::optional<RenderPipeline::VolumeProfile> volume_profile;
             RenderPipeline::VolumeStack volume_stack;
             RenderPipeline::VolumeManager volume_manager;
-            if (!options.volume_profile.empty())
+            if (!options.default_volume_profile.empty())
             {
                 const std::filesystem::path profile_path =
-                    data_directory / "VolumeProfile" / std::filesystem::path(options.volume_profile);
+                    data_directory / "VolumeProfile" / std::filesystem::path(options.default_volume_profile);
                 auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &registry);
                 if (!loaded)
                 {
@@ -800,6 +873,18 @@ namespace SDEngine
             {
                 return std::unexpected(readback.error());
             }
+            // SH9 の先頭の float4（L0 の係数）だけを受ける。
+            std::unique_ptr<Rhi::ReadbackBuffer> sh9_readback;
+            if (options.log_ambient_sh9)
+            {
+                auto created = Report(Rhi::ReadbackBuffer::CreateForBuffer(device, sizeof(float) * 4),
+                                      "SH9 の読み戻しのバッファを作れない");
+                if (!created)
+                {
+                    return std::unexpected(created.error());
+                }
+                sh9_readback = std::move(*created);
+            }
             auto pool = Report(RenderGraph::TransientResourcePool::Create(device, **heap), "プールを作れない");
             if (!pool)
             {
@@ -855,11 +940,34 @@ namespace SDEngine
                 Scene::ApplyAnimatorPoses(scene, *request.animation_time);
             }
             const bool is_playing = request.play || !request.animation_time;
+            // --animation-time と --frames 2 以上: 1 フレーム目は姿勢のまま止め、2 フレーム目から Play で進める
+            // （FR-ANIM-03。「その秒」と「1 フレーム後」を並べて撮る）。
+            const bool play_after_pose = request.animation_time && frame_count >= 2;
+            std::unique_ptr<Rhi::ReadbackBuffer> motion_readback;
+            if (request.capture_motion_vectors)
+            {
+                auto created = Report(Rhi::ReadbackBuffer::Create(device, WIDTH, HEIGHT, Rhi::Format::Rg16Float),
+                                      "モーションベクトルの読み戻しのバッファを作れない");
+                if (!created)
+                {
+                    return std::unexpected(created.error());
+                }
+                motion_readback = std::move(*created);
+            }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
-                system_runner.Run(scene, is_playing);
+                const bool playing = is_playing || (play_after_pose && frame >= 1);
+                if (request.fixed_delta)
+                {
+                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing},
+                                      static_cast<float>(*request.fixed_delta));
+                }
+                else
+                {
+                    system_runner.Run(scene, playing);
+                }
                 if (extract.scene.meshes.empty() || !extract.scene.camera)
                 {
                     LogError("シーンから描くものを取り出せなかった（メッシュかカメラが無い）");
@@ -932,6 +1040,21 @@ namespace SDEngine
                                 overlay_pointer->RenderImGui(*scene_pointer, context.GetTexture(output), {});
                             });
                     }
+                    if (motion_readback)
+                    {
+                        const RenderGraph::TextureHandle motion = deferred_pointer->GetGBufferTargets().motion_vectors;
+                        const Rhi::ReadbackBuffer* motion_target = motion_readback.get();
+                        graph.AddPass(
+                            "Readback Motion Vectors",
+                            [motion](RenderGraph::RenderGraphBuilder& builder) {
+                                builder.Read(motion, RenderGraph::Access::CopySource);
+                                builder.AllowPassCulling(false);
+                            },
+                            [motion, motion_target](RenderGraph::RenderGraphContext& context) {
+                                context.GetCommandList().CopyTextureRegionToReadback(context.GetTexture(motion), 0, 0,
+                                                                                     *motion_target);
+                            });
+                    }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
                     if (averager && frame == 0)
                     {
@@ -961,6 +1084,10 @@ namespace SDEngine
                         // 読み戻しの複写はヘッドレスだけの作業なので、フレームの最後のタイムスタンプのあとに置く。
                         (*timer)->EndFrame(commands);
                         commands.CopyTextureToReadback(**target, **readback);
+                        if (sh9_readback)
+                        {
+                            commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
+                        }
                         recorded = (*frames)->EndFrame();
                     }
                 }
@@ -1005,10 +1132,31 @@ namespace SDEngine
             {
                 LogInfo(std::format("クラスタードライト: 上限を超えて捨てた数 = {}", stats.dropped_light_count));
             }
+            if (sh9_readback)
+            {
+                const auto bytes = Report(sh9_readback->Read(), "SH9 を読み戻せない");
+                if (!bytes)
+                {
+                    return std::unexpected(bytes.error());
+                }
+                std::array<float, 3> l0{};
+                std::memcpy(l0.data(), bytes->data(), sizeof(l0));
+                LogInfo(std::format("環境光の SH9 の L0 の係数（放射輝度。{}）= ({:.6g}, {:.6g}, {:.6g})",
+                                    options.scene_file, l0[0], l0[1], l0[2]));
+            }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
             {
                 return std::unexpected(pixels.error());
+            }
+            if (motion_readback)
+            {
+                auto motion_bytes = Report(motion_readback->Read(), "モーションベクトルを読み戻せない");
+                if (!motion_bytes)
+                {
+                    return std::unexpected(motion_bytes.error());
+                }
+                *pixels = EncodeMotionVectors(*motion_bytes, WIDTH, HEIGHT);
             }
             library.ReleaseAll(uploader);
             uploader.Collect();
@@ -1139,7 +1287,7 @@ namespace SDEngine
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
                                    .asset_folder = "Material",
-                                   .volume_profile = profile});
+                                   .default_volume_profile = profile});
         }
 
         Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
@@ -1230,6 +1378,67 @@ namespace SDEngine
                                           "test_pp_color_lookup.volumeprofile");
         }
 
+        // 空（FR-RND-05。40_検証 §3.8）。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
+        // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
+        Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file,
+                                         bool log_ambient_sh9 = false)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .log_ambient_sh9 = log_ambient_sh9});
+        }
+        Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_60.scene");
+        }
+        Result<TestSceneImage> RenderSky15(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_15.scene");
+        }
+        Result<TestSceneImage> RenderSky2(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_2.scene");
+        }
+
+        // 空気遠近（FR-TOD-04。40_検証 §3.8）。同じ見かけの大きさの箱を 10 m、100 m、1 km、5 km、10 km に置く。
+        // Global Volume の Profile が Aerial Perspective を有効にする。空と露出は test_sky と同じ（空は既定値、
+        // 露出はカメラの値）。
+        Result<TestSceneImage> RenderAerialPerspective(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_aerial_perspective.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .volume_profile = "Tests/Scenes/test_aerial_perspective.volumeprofile"});
+        }
+
+        // 時刻で太陽の向きが変わる空・影・環境光（FR-TOD-03）。停止中は Time Of Day が回転を書かないので、
+        // シーンのライトの回転に、その時刻の向き（ComputeSunLightRotation(ComputeSunDirection(時刻,
+        // 35))）を焼き込んである。
+        Result<TestSceneImage> RenderTimeOfDay000(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // 真夜中の環境光の値を Build/test-log.txt に残す（決めたこと 4。最後の人の確認で見る）。
+            return RenderSky(device, request, "test_time_of_day_000.scene", /*log_ambient_sh9=*/true);
+        }
+        Result<TestSceneImage> RenderTimeOfDay025(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_025.scene");
+        }
+        Result<TestSceneImage> RenderTimeOfDay050(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_050.scene");
+        }
+        Result<TestSceneImage> RenderTimeOfDay075(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_075.scene");
+        }
+
         // MToon（FR-TOON-02）。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
         // 走査先で引く（Tests/Data に VRM を二重に持たない）。
         Result<TestSceneImage> RenderToon(
@@ -1318,37 +1527,13 @@ namespace SDEngine
                                    .extra_repo_asset_folder = "Assets/Motions/Walk"});
         }
 
-        // 空（FR-RND-05。40_検証 §3.8）。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
-        // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
-        Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file)
-        {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = file,
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.0f, 0.0f, 0.0f},
-                                   .asset_folder = "Material"});
-        }
-        Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_sky_60.scene");
-        }
-        Result<TestSceneImage> RenderSky15(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_sky_15.scene");
-        }
-        Result<TestSceneImage> RenderSky2(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            return RenderSky(device, request, "test_sky_2.scene");
-        }
-
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 41> TEST_SCENES = {
+        constexpr std::array<TestScene, 46> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1389,7 +1574,12 @@ namespace SDEngine
              {"test_animation_pose", &RenderAnimationPose},
              {"test_sky_60", &RenderSky60},
              {"test_sky_15", &RenderSky15},
-             {"test_sky_2", &RenderSky2}}};
+             {"test_sky_2", &RenderSky2},
+             {"test_time_of_day_000", &RenderTimeOfDay000},
+             {"test_time_of_day_025", &RenderTimeOfDay025},
+             {"test_time_of_day_050", &RenderTimeOfDay050},
+             {"test_time_of_day_075", &RenderTimeOfDay075},
+             {"test_aerial_perspective", &RenderAerialPerspective}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

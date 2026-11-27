@@ -131,6 +131,12 @@
     "description": "Sky-View LUT から引いた空の輝度と、LUT を使わず同じ式を double で積分した CPU 参照の相対誤差（暫定。測った値と LUT の解像度を記録し、最後の人の確認で決める）",
     "source": "FR-RND-05、実装で確定すること"
   },
+  "aerial_perspective": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "空気遠近の 3D LUT から引いた値を灰色に掛けた色（露出の係数を掛けて 0〜1 に切り詰めた値）と、LUT を使わず同じ式を double で積分した CPU 参照の、成分ごとの差",
+    "source": "FR-TOD-04"
+  },
   "variant_frame_time_ratio": {
     "value": 1.05,
     "unit": "ratio",

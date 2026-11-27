@@ -28,6 +28,9 @@ namespace SDEngine::Asset
     {
         int32_t material_index = 0;
         std::map<std::string, std::array<float, 4>, std::less<>> values;
+        // テクスチャの上書き。キーは項目名（baseColorTexture など）、値はテクスチャの GUID（32 桁の小文字の 16 進数）。
+        // .meta では参照 {fileID: 0, guid, type: 3} で持つ（D-EDT-37、D-ENG-61 (4)）。
+        std::map<std::string, std::string, std::less<>> texture_guids;
     };
 
     // `.meta`（YAML）の中身。書くのはエディタだけで、ランタイムは読むだけ（D-ENG-13）。

@@ -8,7 +8,7 @@ namespace SDEngine.Editor.Core.Assets;
 public sealed record MetaSubAsset(string Type, string Name, long FileId);
 
 /// <summary>VRM のマテリアル 1 つの上書き（FR-TOON-07）。値は数値なら 1 要素、色なら r、g、b、a の 4 要素。</summary>
-public sealed record MetaVrmMaterialOverride(int MaterialIndex, IReadOnlyDictionary<string, float[]> Values);
+public sealed record MetaVrmMaterialOverride(int MaterialIndex, IReadOnlyDictionary<string, float[]> Values, IReadOnlyDictionary<string, string>? Textures = null);
 
 /// <summary><c>.meta</c> が読めない。</summary>
 public sealed class MetaFileException : Exception
@@ -173,9 +173,14 @@ public sealed class MetaFile
                     continue;
                 }
                 var map = new Dictionary<string, float[]>();
+                var textures = new Dictionary<string, string>();
                 foreach (var (key, node) in values.Entries)
                 {
-                    if (node.Kind == YamlNodeKind.Map)
+                    if (node.Kind == YamlNodeKind.Map && node.GetText("guid") is { Length: > 0 } textureGuid)
+                    {
+                        textures[key] = textureGuid;
+                    }
+                    else if (node.Kind == YamlNodeKind.Map)
                     {
                         var color = new float[4];
                         for (var i = 0; i < 4; i++)
@@ -189,7 +194,7 @@ public sealed class MetaFile
                         map[key] = [number];
                     }
                 }
-                result.Add(new MetaVrmMaterialOverride(index, map));
+                result.Add(new MetaVrmMaterialOverride(index, map, textures));
             }
             return result;
         }
@@ -201,7 +206,7 @@ public sealed class MetaFile
         var body = YamlNode.Map(flow: false);
         body.Entries.AddRange(_importerBody.Entries.Where(entry => entry.Key != VrmOverridesKey));
         var seq = YamlNode.Seq(flow: false);
-        foreach (var item in overrides.Where(o => o.Values.Count > 0))
+        foreach (var item in overrides.Where(o => o.Values.Count > 0 || o.Textures is { Count: > 0 }))
         {
             var node = YamlNode.Map(flow: false);
             node.Entries.Add(Entry("materialIndex", Number(item.MaterialIndex)));
@@ -221,6 +226,15 @@ public sealed class MetaFile
                 {
                     values.Entries.Add(Entry(key, YamlNode.Scalar(value[0].ToString("R", CultureInfo.InvariantCulture))));
                 }
+            }
+            foreach (var (key, guid) in (item.Textures ?? new Dictionary<string, string>()).OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                // テクスチャの上書きは参照 {fileID: 0, guid, type: 3}（D-EDT-37、D-ENG-61 (4)）。
+                var reference = YamlNode.Map(flow: true);
+                reference.Entries.Add(Entry("fileID", Number(0)));
+                reference.Entries.Add(Entry("guid", YamlNode.Scalar(guid)));
+                reference.Entries.Add(Entry("type", Number(3)));
+                values.Entries.Add(Entry(key, reference));
             }
             node.Entries.Add(Entry("values", values));
             seq.Items.Add(node);

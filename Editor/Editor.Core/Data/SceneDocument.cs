@@ -14,6 +14,7 @@ public sealed class SceneDocument
     private readonly Dictionary<EntityId, EntityData> _entities = [];
     private readonly List<EntityId> _roots = [];
 
+    private EnvironmentSettings _environment = EnvironmentSettings.Default;
     private string? _filePath;
     private int _groupDepth;
     private int _runtimeOriginDepth;
@@ -53,6 +54,22 @@ public sealed class SceneDocument
 
     /// <summary>変更の通知のたびに真になり、<see cref="MarkSaved"/> で偽になる。</summary>
     public bool IsDirty { get; private set; }
+
+    /// <summary>環境の設定（RenderSettings。FR-LGT-01）。</summary>
+    public EnvironmentSettings Environment => _environment;
+
+    /// <summary>環境の設定を変える。同じ値なら何もしない。範囲外の強さは範囲に収める。</summary>
+    public void SetEnvironment(EnvironmentSettings value)
+    {
+        value = value.Clamped();
+        if (value == _environment)
+        {
+            return;
+        }
+        var before = _environment;
+        _environment = value;
+        Raise(new EnvironmentChanged(before, value));
+    }
 
     public IReadOnlyList<EntityId> Roots => _roots;
 
@@ -239,7 +256,7 @@ public sealed class SceneDocument
     /// （SceneYaml.Read が返す順。親は EntityData.Parent で渡す）。
     /// </summary>
     /// <exception cref="ArgumentException">ID の重複、無い親、親子の輪。</exception>
-    public void ReplaceAll(IEnumerable<EntityData> entities)
+    public void ReplaceAll(IEnumerable<EntityData> entities, EnvironmentSettings? environment = null)
     {
         var list = entities.ToList();
         var byId = new Dictionary<EntityId, EntityData>();
@@ -277,6 +294,7 @@ public sealed class SceneDocument
             _entities[entity.Id] = entity;
             (entity.Parent is { } parent ? byId[parent].ChildList : _roots).Add(entity.Id);
         }
+        _environment = (environment ?? EnvironmentSettings.Default).Clamped();
         Raise(new DocumentReplaced());
     }
 

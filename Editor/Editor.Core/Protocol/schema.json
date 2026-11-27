@@ -1,5 +1,5 @@
 {
-  "schemaHash": "772faf90e8b08c13",
+  "schemaHash": "b3f7e759b3eb220b",
   "builtinAssets": {
     "assets": [
       {
@@ -1276,6 +1276,24 @@
   ],
   "structs": [],
   "volumeOverrides": [
+    {
+      "category": "Sky",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": true
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "AerialPerspective"
+    },
     {
       "category": "Post-processing",
       "classId": 114,

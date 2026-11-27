@@ -18,6 +18,8 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -94,6 +96,8 @@ namespace SDEngine::RenderPipeline
 
         // Reflection Probe の 6 面のキューブ（テストの読み戻し用）。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetReflectionProbeCube() noexcept;
+        // 空の環境光の SH9（float4 が 9 個。先頭が L0）。ヘッドレスの記録の読み戻し用（FR-TOD-03）。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetAmbientSh9() noexcept;
 
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
@@ -118,6 +122,9 @@ namespace SDEngine::RenderPipeline
                           MaterialCache& materials);
         // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
         [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
+        // Directional Light の色に掛ける、カメラ位置の大気の透過率（FR-TOD-03、決めたこと
+        // 5）。太陽が無いときと一様な環境の ときは 1。地平線の下では 0（光も影も出さない）。
+        [[nodiscard]] static Float3 SunTransmittance(const RenderScene& scene);
         // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
         // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
@@ -138,6 +145,10 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<VolumeStack> default_volume;
         std::unique_ptr<SkinningPass> skinning;
         ToonDrawList toon_list;
+        // シーンの Volume をカメラの位置でブレンドする（FR-TOD-04。空気遠近を掛けるかの判定に使う）。
+        // Render Pipeline Asset の Default Profile は、ここには届いていない。
+        VolumeManager scene_volume_manager;
+        VolumeStack scene_volume_stack;
         // 捨てた数の読み戻しの枠を回す（FR-RND-03）。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;

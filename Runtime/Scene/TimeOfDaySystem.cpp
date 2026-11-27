@@ -87,6 +87,7 @@ namespace SDEngine::Scene
     {
         Scene& scene = context.scene;
 
+        CheckSunSourceMismatch(scene, this->sun_mismatch); // 停止中も出す
         const std::optional<Entity> clock = FindFirstTimeOfDay(scene, this->stack);
         if (!clock.has_value())
         {

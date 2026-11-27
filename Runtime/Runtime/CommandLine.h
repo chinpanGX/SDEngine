@@ -122,6 +122,10 @@ namespace SDEngine
         std::optional<std::string> fault_corrupt;
         // --scene のとき、描画の前に、全 Animator のクリップをこの秒の姿勢に 1 回当てる（FR-ANIM-02。テスト用）。
         std::optional<double> animation_time;
+        // 1 フレームの経過時間を固定する（秒。FR-ANIM-03。テスト用）。--scene のときだけ効く。
+        std::optional<double> fixed_delta;
+        // 書き出す画像を、出力の代わりにこのリソースにする（FR-ANIM-03。今は "MotionVectors" だけ）。
+        std::optional<std::string> capture_texture;
         // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。
         bool play = false;
     };

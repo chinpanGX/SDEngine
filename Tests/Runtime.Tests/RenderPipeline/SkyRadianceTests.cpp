@@ -16,6 +16,7 @@
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderPipeline/AtmosphereLuts.h"
+#include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/AtmosphereParameters.h"
 #include "RenderPipeline/AtmosphereReference.h"
 
@@ -34,10 +35,22 @@ namespace
     };
 
     // 地平線の上下、地平線の近く、高いところ、太陽の近くと反対を含む 16 方向（仰角 0 度ちょうどは避ける）。
-    constexpr std::array<SkyDirection, 16> DIRECTIONS = {{{-30, 0},  {-10, 90}, {-10, 200}, {0.5, 0},  {0.5, 120},
-                                                           {1, 45},  {1, 180},  {2, 300},   {5, 0},    {5, 90},
-                                                           {15, 30}, {30, 160}, {45, 270},  {60, 0},   {75, 100},
-                                                           {89, 0}}};
+    constexpr std::array<SkyDirection, 16> DIRECTIONS = {{{-30, 0},
+                                                          {-10, 90},
+                                                          {-10, 200},
+                                                          {0.5, 0},
+                                                          {0.5, 120},
+                                                          {1, 45},
+                                                          {1, 180},
+                                                          {2, 300},
+                                                          {5, 0},
+                                                          {5, 90},
+                                                          {15, 30},
+                                                          {30, 160},
+                                                          {45, 270},
+                                                          {60, 0},
+                                                          {75, 100},
+                                                          {89, 0}}};
 
     ReferenceVec3 ToDirection(const SkyDirection& d)
     {
@@ -65,8 +78,8 @@ namespace
             gpu.GetShaderPath("Atmosphere.hlsl").parent_path());
         REQUIRE(luts.has_value());
 
-        const auto shader =
-            gpu.GetCompiler().Compile(gpu.GetShaderPath("AtmosphereReadback.hlsl"), "CSMain", Rhi::ShaderStage::Compute);
+        const auto shader = gpu.GetCompiler().Compile(gpu.GetShaderPath("AtmosphereReadback.hlsl"), "CSMain",
+                                                      Rhi::ShaderStage::Compute);
         if (!shader)
         {
             FAIL(shader.error().message);
@@ -95,10 +108,9 @@ namespace
         std::memcpy((*input_buffer)->Map().data(), directions.data(), bytes);
         REQUIRE((*input_buffer)->CreateSrv(gpu.GetHeap()).has_value());
 
-        const auto output_buffer = Rhi::Buffer::Create(device, {.size_bytes = bytes,
-                                                                .heap = Rhi::BufferHeap::Default,
-                                                                .stride = 16,
-                                                                .allow_unordered_access = true});
+        const auto output_buffer = Rhi::Buffer::Create(
+            device,
+            {.size_bytes = bytes, .heap = Rhi::BufferHeap::Default, .stride = 16, .allow_unordered_access = true});
         REQUIRE(output_buffer.has_value());
         REQUIRE((*output_buffer)->CreateUav(gpu.GetHeap()).has_value());
         const auto readback = Rhi::ReadbackBuffer::CreateForBuffer(device, bytes);
@@ -108,7 +120,10 @@ namespace
         REQUIRE(commands.has_value());
         REQUIRE((*commands)->Begin().has_value());
         (*commands)->SetDescriptorHeaps(gpu.GetHeap());
-        (*luts)->Record(**commands, gpu.GetRootSignature(), (*params_buffer)->GetSrvIndex());
+        (*luts)->RecordLuts(**commands, gpu.GetRootSignature(), (*params_buffer)->GetSrvIndex());
+        SDEngine::RenderPipeline::EnvironmentCubeSchedule schedule;
+        const auto step = schedule.Advance(false, true);
+        (*luts)->RecordCube(**commands, gpu.GetRootSignature(), (*params_buffer)->GetSrvIndex(), step.faces, step.swap);
 
         (*commands)->SetComputePipeline(gpu.GetRootSignature(), **pipeline);
         std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants = {};
@@ -140,7 +155,8 @@ namespace
     }
 }
 
-TEST_CASE("sky radiance on the GPU matches the CPU atmosphere reference within the tolerance") // FR-RND-05 受け入れ条件 4
+TEST_CASE(
+    "sky radiance on the GPU matches the CPU atmosphere reference within the tolerance") // FR-RND-05 受け入れ条件 4
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     const double tolerance = SDEngine::Tests::GetTolerance("sky_radiance_relative");
@@ -165,7 +181,8 @@ TEST_CASE("sky radiance on the GPU matches the CPU atmosphere reference within t
             }
         }
         SDEngine::LogInfo(std::format("sky radiance sun {} deg: max relative error {:.4f} at direction {} (LUT {}x{})",
-                                      sun_elevation, max_error, worst, SDEngine::RenderPipeline::AtmosphereLutSizes::SKY_VIEW_W,
+                                      sun_elevation, max_error, worst,
+                                      SDEngine::RenderPipeline::AtmosphereLutSizes::SKY_VIEW_W,
                                       SDEngine::RenderPipeline::AtmosphereLutSizes::SKY_VIEW_H));
         CHECK_MESSAGE(max_error <= tolerance, "sun elevation ", sun_elevation, " worst direction ", worst);
     }

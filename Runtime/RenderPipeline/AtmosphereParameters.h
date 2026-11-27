@@ -33,6 +33,10 @@ namespace SDEngine::RenderPipeline
     [[nodiscard]] AtmosphereParameters MakeAtmosphereParameters(const PhysicallyBasedSky& sky, Float3 sun_direction,
                                                                 Float3 sun_color) noexcept;
 
+    // カメラ（惑星の表面から camera_height の高さ）から太陽までの大気の透過率（FR-TOD-03）。惑星に隠れていれば 0。
+    // シェーダの SunTransmittance（Transmittance LUT）と同じ媒質を、CPU で直接積分する。
+    [[nodiscard]] Float3 ComputeSunTransmittance(const AtmosphereParameters& p) noexcept;
+
     // シェーダの StructuredBuffer<float4> 8 個の並び（AtmosphereCommon.hlsli の LoadAtmosphere と同じ）。
     [[nodiscard]] std::array<float, 32> PackAtmosphereParameters(const AtmosphereParameters& p) noexcept;
 }

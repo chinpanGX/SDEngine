@@ -105,6 +105,26 @@ TEST_CASE("--animation-time and --play are read")
     CHECK_FALSE(Parse({"--animation-time"}).has_value());
 }
 
+// FR-ANIM-03: --fixed-delta と --capture-texture。
+TEST_CASE("--fixed-delta and --capture-texture are read")
+{
+    const auto options =
+        Parse({"--scene", "test_animation_pose", "--fixed-delta", "0.0166667", "--capture-texture", "MotionVectors"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->fixed_delta.has_value());
+    CHECK(*options->fixed_delta == doctest::Approx(0.0166667));
+    REQUIRE(options->capture_texture.has_value());
+    CHECK(*options->capture_texture == "MotionVectors");
+    const auto none = Parse({"--scene", "test_animation_pose"});
+    REQUIRE(none.has_value());
+    CHECK_FALSE(none->fixed_delta.has_value());
+    CHECK_FALSE(none->capture_texture.has_value());
+    CHECK_FALSE(Parse({"--fixed-delta", "abc"}).has_value());
+    CHECK_FALSE(Parse({"--fixed-delta"}).has_value());
+    CHECK_FALSE(Parse({"--capture-texture", "NoSuchTexture"}).has_value());
+    CHECK_FALSE(Parse({"--capture-texture"}).has_value());
+}
+
 // FR-DBG-03: パスごとの GPU 時間を書き出す引数（40_検証 の FR-TST-01 の注。NFR-07 も同じ引数で測る）。
 TEST_CASE("--pass-timings and --resolution are read")
 {

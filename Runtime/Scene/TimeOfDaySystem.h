@@ -5,6 +5,7 @@
 
 #include "Core/Guid.h"
 #include "Scene/Entity.h"
+#include "Scene/SunLight.h"
 #include "Scene/System.h"
 
 namespace SDEngine::Scene
@@ -24,6 +25,7 @@ namespace SDEngine::Scene
 
       private:
         std::vector<Guid> stack;
+        SunSourceMismatchState sun_mismatch;
         bool warned_multiple = false;
         bool warned_not_directional = false;
     };
