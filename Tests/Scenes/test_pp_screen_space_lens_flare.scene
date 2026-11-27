@@ -164,3 +164,37 @@ MeshRenderer:
   m_Enabled: 1
   m_Materials:
   - {fileID: 2100000, guid: 6a0000000000000000000000000000d1, type: 2}
+--- !u!1 &6
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000006
+  m_Name: "Emissive Sphere"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 61}
+  - component: {fileID: 62}
+  - component: {fileID: 63}
+--- !u!4 &61
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_LocalPosition: {x: 1.5, y: 1.8, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.3, y: 0.3, z: 0.3}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &62
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_Mesh: {fileID: 10207, guid: 5d3e0000000000000000000000000001, type: 0}
+--- !u!23 &63
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a0000000000000000000000000000a1, type: 2}

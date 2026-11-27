@@ -121,7 +121,6 @@
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
-    <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareReference.cpp" />
     <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
     <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
@@ -318,7 +317,6 @@
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />
     <ClInclude Include="RenderPipeline\LensDistortionReference.h" />
-    <ClInclude Include="RenderPipeline\ScreenSpaceLensFlareReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
@@ -339,6 +337,7 @@
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />

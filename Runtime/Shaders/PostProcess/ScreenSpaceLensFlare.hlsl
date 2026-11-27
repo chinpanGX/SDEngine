@@ -10,7 +10,7 @@
 //   source_index: 読むテクスチャ（Bloom の段、ストリークの 1 つ前、PSWrite では Bloom の結果）
 //   second_index: PSComposition ではストリーク（0 なら足さない）、PSWrite ではフレア
 #include "Sampling.hlsli"
-#include "ScreenSpaceLensFlare.hlsli"
+#include "ScreenSpaceLensFlare.h"
 
 cbuffer LensFlareConstants : register(b0)
 {

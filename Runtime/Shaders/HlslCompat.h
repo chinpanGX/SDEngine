@@ -13,6 +13,13 @@ struct float3
     float z = 0;
 };
 
+// PostProcess/ScreenSpaceLensFlare.h が使う（成分ごとに計算するので、演算子は持たない）。
+struct float2
+{
+    float x = 0;
+    float y = 0;
+};
+
 inline float3 operator+(float3 a, float3 b)
 {
     return {a.x + b.x, a.y + b.y, a.z + b.z};
