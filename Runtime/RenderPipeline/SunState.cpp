@@ -14,12 +14,13 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    bool SunState::Update(const Float3& to_light, const Float3& radiance, bool uniform) noexcept
+    bool SunState::Update(const Float3& to_light, const Float3& radiance, bool uniform, bool has_sun) noexcept
     {
+        this->jump = !this->has_reference || uniform != this->reference_uniform || has_sun != this->reference_has_sun;
         const float length = Length(to_light);
         const Float3 direction =
             length > 0.0f ? Float3{to_light.x / length, to_light.y / length, to_light.z / length} : Float3{0, 1, 0};
-        bool moved = !this->has_reference || uniform != this->reference_uniform;
+        bool moved = this->jump;
         if (!moved)
         {
             // 小さい角度は cos では float の精度が足りないので、外積の長さ（sin）で比べる。
@@ -39,6 +40,7 @@ namespace SDEngine::RenderPipeline
             this->reference_direction = direction;
             this->reference_radiance = radiance;
             this->reference_uniform = uniform;
+            this->reference_has_sun = has_sun;
             this->has_reference = true;
         }
         return moved;

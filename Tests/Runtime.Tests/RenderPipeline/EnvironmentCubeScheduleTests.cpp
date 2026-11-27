@@ -64,6 +64,48 @@ TEST_CASE("sun state reports moved only beyond the angle and intensity threshold
     CHECK(state.Update(Float3{0.01f, 1.0f, 0}, Float3{1.1f, 1.1f, 1.1f}, true));
 }
 
+// エディタにつないだランタイム: 空のワールドを描いた次のフレームにシーンの太陽が入る（idle になる前）。
+// 面を分けると、古い環境光のまま 6 フレーム描くので、切り替わりは全面を 1 フレームで作る。
+TEST_CASE("environment cube is rebuilt in one frame when the sun appears right after the first frame")
+{
+    SunState state;
+    EnvironmentCubeSchedule schedule({.faces_per_frame = 1});
+    const Float3 up{0, 1, 0};
+    const Float3 sun{0.3f, 0.8f, 0.5f};
+    const Float3 white{1, 1, 1};
+
+    // 1 フレーム目: 太陽が無い。最初の 1 回は全面。
+    bool moved = state.Update(up, Float3{0, 0, 0}, false, false);
+    CHECK(state.IsJump());
+    CHECK(schedule.Advance(moved, state.IsJump()).swap);
+
+    // 2 フレーム目: 太陽が入った。止まっていなくても、全面を作って入れ替える。
+    moved = state.Update(sun, white, false, true);
+    CHECK(moved);
+    CHECK(state.IsJump());
+    const auto appeared = schedule.Advance(moved, state.IsJump());
+    CHECK(appeared.faces.size() == 6);
+    CHECK(appeared.swap);
+
+    // 続けて動くときは切り替わりではなく、1 面ずつに分ける。途中で太陽が消えたら、また全面。
+    moved = state.Update(Float3{0.4f, 0.8f, 0.5f}, white, false, true);
+    CHECK(moved);
+    CHECK_FALSE(state.IsJump());
+    const auto split = schedule.Advance(moved, state.IsJump());
+    CHECK(split.faces.size() == 1);
+    CHECK_FALSE(split.swap);
+    moved = state.Update(up, Float3{0, 0, 0}, false, false);
+    const auto removed = schedule.Advance(moved, state.IsJump());
+    CHECK(removed.faces.size() == 6);
+    CHECK(removed.swap);
+
+    // 動かないフレームは切り替わりではない。一様な環境の有無の変化は切り替わり。
+    CHECK_FALSE(state.Update(up, Float3{0, 0, 0}, false, false));
+    CHECK_FALSE(state.IsJump());
+    CHECK(state.Update(up, white, true, false));
+    CHECK(state.IsJump());
+}
+
 TEST_CASE("sun state accumulates slow drift against the last accepted sun")
 {
     SunState state;

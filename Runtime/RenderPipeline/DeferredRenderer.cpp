@@ -827,7 +827,7 @@ namespace SDEngine::RenderPipeline
                                                                        scene.sun->color.z * scene.sun->intensity}
                                                               : Float3{0, 0, 0};
             d.sun_moved = d.sun_state.Update(scene.sun ? scene.sun->to_light : Float3{0, 1, 0}, radiance,
-                                             scene.uniform_environment.has_value());
+                                             scene.uniform_environment.has_value(), scene.sun.has_value());
         }
         d.environment_intensity = scene.environment_intensity;
         d.reflection_intensity = scene.reflection_intensity;
