@@ -37,14 +37,19 @@ namespace SDEngine::RenderPipeline
         uint32_t ah = panel_height;
         if (res.width != 0)
         {
+            // 固定の Res は、その解像度で描く（Aspect
+            // は使わない）。パネルに収まれば等倍、収まらなければ同じ比で縮めて出す。
             layout.render_width = res.width;
             layout.render_height = res.height;
-            // 固定の Res は、Res 自身の比で表示する。Aspect が Free でなければ、描く大きさの高さを Aspect に合わせる。
-            if (asp.num != 0)
+            if (res.width <= panel_width && res.height <= panel_height)
             {
-                layout.render_height = static_cast<uint32_t>(static_cast<uint64_t>(res.width) * asp.den / asp.num);
+                aw = res.width;
+                ah = res.height;
             }
-            FitRatio(layout.render_width, layout.render_height, panel_width, panel_height, aw, ah);
+            else
+            {
+                FitRatio(res.width, res.height, panel_width, panel_height, aw, ah);
+            }
         }
         else
         {

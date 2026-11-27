@@ -54,6 +54,12 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<ExposureState> exposure_state; // 露出のバッファと計算（FR-PP-03）
         bool encode_srgb = false;                      // 出力が sRGB の形式でないとき、Final が符号化する
         bool dither = false;                           // カメラの Dithering
+        // Final が出力に書く範囲（FR-GV-01。Game View が Res とパネルの大きさから決める）。呼び出し側が毎フレーム
+        // 入れる。output_width が 0（既定）なら、出力の左上から width x height に等倍で書く。
+        uint32_t output_x = 0;
+        uint32_t output_y = 0;
+        uint32_t output_width = 0;
+        uint32_t output_height = 0;
 
         // FR-PP-02。frame、dirt_index、grain_index は呼び出し側が AddPostProcessPasses の前に入れる
         // （Dirt と Film Grain のテクスチャの SRV の番号。0 なら引けていないので掛けない）。

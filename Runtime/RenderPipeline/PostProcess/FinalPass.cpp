@@ -29,8 +29,20 @@ namespace SDEngine::RenderPipeline
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(*s->heap);
                 commands.SetPipeline(*s->root, *s->final_pass, context.GetTexture(output));
-                commands.SetViewportAndScissor(s->width, s->height);
                 FinalConstants constants = s->final_constants;
+                if (s->output_width != 0 && s->output_height != 0)
+                {
+                    // 描いた大きさ（width x height）を、出力の中の指定の範囲に伸縮して書く（FR-GV-01）。
+                    commands.SetViewportAndScissorRect(s->output_x, s->output_y, s->output_width, s->output_height);
+                    constants.output_offset[0] = static_cast<float>(s->output_x);
+                    constants.output_offset[1] = static_cast<float>(s->output_y);
+                    constants.input_scale[0] = static_cast<float>(s->width) / static_cast<float>(s->output_width);
+                    constants.input_scale[1] = static_cast<float>(s->height) / static_cast<float>(s->output_height);
+                }
+                else
+                {
+                    commands.SetViewportAndScissor(s->width, s->height);
+                }
                 constants.input_index = context.GetSrvIndex(s->final_input);
                 constants.encode_srgb = s->encode_srgb ? 1u : 0u;
                 constants.dither = s->dither ? 1u : 0u;

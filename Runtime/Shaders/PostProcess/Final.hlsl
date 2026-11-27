@@ -4,7 +4,11 @@
 //
 // ルート定数（FinalConstants と同じ並び）: 0 入力の SRV  1 sRGB の符号化をするか（0 か 1）  2 ディザをするか（0 か 1）
 //   3 Film Grain のテクスチャの SRV  4 強さ（0 なら掛けない）  5 応答  6-7 テクスチャの UV の起点（フレームごと）
+//   8-9 出力に書く範囲の左上（画素）  10-11 出力の 1 画素あたりの入力の画素の数（1 なら等倍）
+//
+// FR-GV-01: Game View は、Res の大きさで描いた絵を、パネルの中の範囲に伸縮して書く。
 #include "Dither.hlsli"
+#include "Sampling.hlsli"
 
 cbuffer FinalConstants : register(b0)
 {
@@ -16,6 +20,10 @@ cbuffer FinalConstants : register(b0)
     float grain_response;
     float grain_offset_x;
     float grain_offset_y;
+    float output_offset_x;
+    float output_offset_y;
+    float input_scale_x;
+    float input_scale_y;
 };
 
 float4 VSMain(uint id : SV_VertexID) : SV_Position
@@ -37,7 +45,22 @@ float3 SrgbToLinear(float3 value)
 float4 PSMain(float4 position : SV_Position) : SV_Target
 {
     Texture2D<float4> input = ResourceDescriptorHeap[input_index];
-    float3 color = saturate(input.Load(int3(int2(position.xy), 0)).rgb);
+    const float2 scale = float2(input_scale_x, input_scale_y);
+    const float2 source = (position.xy - float2(output_offset_x, output_offset_y)) * scale;
+    float3 color;
+    if (scale.x == 1.0f && scale.y == 1.0f)
+    {
+        color = input.Load(int3(int2(source), 0)).rgb;
+    }
+    else
+    {
+        // shortcut: 双線形の 4 点だけなので、2 倍を超えて縮めるとエイリアスが出る,
+        // Game View の縮小の画質が問題になったら、縮小の段を足す。
+        uint input_width, input_height;
+        input.GetDimensions(input_width, input_height);
+        color = SampleBilinear(input, source / float2(input_width, input_height)).rgb;
+    }
+    color = saturate(color);
     if (grain_intensity > 0.0f)
     {
         // テクスチャは 1 テクセル 1 画素で、はみ出した分は巻き戻す。起点をフレームごとにずらす。

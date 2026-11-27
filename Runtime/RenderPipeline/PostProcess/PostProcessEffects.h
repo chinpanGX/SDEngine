@@ -49,8 +49,12 @@ namespace SDEngine::RenderPipeline
         float grain_intensity = 0.0f;
         float grain_response = 0.8f;
         float grain_offset[2] = {0.0f, 0.0f}; // フレームごとにずらす、ノイズテクスチャの UV の起点
+        // 出力の画素から入力の画素を出す: (出力の画素 - output_offset) * input_scale（FR-GV-01）。
+        // 既定（0 と 1）は、同じ画素を読む。
+        float output_offset[2] = {0.0f, 0.0f};
+        float input_scale[2] = {1.0f, 1.0f};
     };
-    static_assert(sizeof(FinalConstants) == 8 * sizeof(uint32_t));
+    static_assert(sizeof(FinalConstants) == 12 * sizeof(uint32_t));
 
     // Bloom の段の数と寸法（URP の Bloom と同じ求め方）。levels が 0 なら Bloom は効かない。
     struct BloomPlan

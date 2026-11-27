@@ -89,7 +89,7 @@ public sealed class GameViewViewModelTests
     }
 
     [Fact]
-    public void Aspect_makes_the_frame_the_largest_rectangle_of_that_ratio_in_the_panel()
+    public void Aspect_is_sent_to_the_runtime_and_the_host_stays_the_whole_panel()
     {
         var channel = new FakeRuntimeChannel(connected: true);
         var viewModel = CreateAttached(channel);
@@ -97,14 +97,20 @@ public sealed class GameViewViewModelTests
 
         viewModel.SelectedAspect = "16:9";
 
+        // 枠と余白はランタイムが決める（ComputeGameViewLayout）。入れ物はパネル全体のままで、大きさは送り直さない。
         Assert.Equal("16:9", channel.LastSent<SetViewOptions>().Aspect);
         Assert.Equal(800, viewModel.HostWidth);
-        Assert.Equal(450, viewModel.HostHeight);
+        Assert.Equal(600, viewModel.HostHeight);
+        Assert.False(viewModel.FlushPendingResize());
+        Assert.Empty(channel.Sent<ViewResize>());
+
+        viewModel.OnPanelSizeChanged(1000, 600);
+
         Assert.True(viewModel.FlushPendingResize());
         var resize = Assert.Single(channel.Sent<ViewResize>());
         Assert.Equal(1, resize.ViewId);
-        Assert.Equal(800, resize.Width);
-        Assert.Equal(450, resize.Height);
+        Assert.Equal(1000, resize.Width);
+        Assert.Equal(600, resize.Height);
         // 同じ大きさは送り直さない。
         Assert.False(viewModel.FlushPendingResize());
     }
@@ -122,28 +128,13 @@ public sealed class GameViewViewModelTests
         var options = channel.LastSent<SetViewOptions>();
         Assert.Equal(1280, options.Resolution.Width);
         Assert.Equal(720, options.Resolution.Height);
-        // 800x600 のパネルには収まらないので、同じ比で縮める。
+        // 入れ物はパネル全体のまま。縮めて出す範囲はランタイムが決める（規則のテストは GameViewLayoutTests.cpp）。
         Assert.Equal(800, viewModel.HostWidth);
-        Assert.Equal(450, viewModel.HostHeight);
-    }
-
-    [Theory]
-    [InlineData(800, 600, "Free Aspect", "Panel", 800, 600)]
-    [InlineData(800, 600, "16:9", "Panel", 800, 450)]
-    [InlineData(800, 600, "16:10", "Panel", 800, 500)]
-    [InlineData(1000, 600, "4:3", "Panel", 800, 600)]
-    [InlineData(2560, 1440, "Free Aspect", "1920x1080", 1920, 1080)]   // 収まるときは等倍
-    [InlineData(2560, 1440, "4:3", "1280x720", 1280, 720)]             // Res を固定したら Aspect は使わない
-    [InlineData(960, 1000, "Free Aspect", "1920x1080", 960, 540)]
-    [InlineData(0, 600, "16:9", "Panel", 0, 0)]
-    public void Frame_follows_the_aspect_and_the_resolution(
-        int panelWidth, int panelHeight, string aspect, string resolution, int width, int height)
-    {
-        Assert.Equal((width, height), GameViewViewModel.ComputeFrame(panelWidth, panelHeight, aspect, resolution));
+        Assert.Equal(600, viewModel.HostHeight);
     }
 
     [Fact]
-    public void Frame_is_computed_in_physical_pixels_and_the_host_size_is_in_dip()
+    public void Frame_is_the_panel_in_physical_pixels_and_the_host_size_is_in_dip()
     {
         var channel = new FakeRuntimeChannel(connected: true);
         var viewModel = new GameViewViewModel(channel) { SelectedResolution = "1280x720" };
@@ -152,11 +143,11 @@ public sealed class GameViewViewModelTests
         channel.RaiseMessage(Envelope.Create(EnvelopeKind.Event, RuntimeReady.MessageType, new RuntimeReady()));
 
         var attach = Assert.Single(channel.Sent<ViewAttach>());
-        Assert.Equal(1280, attach.Width);
-        Assert.Equal(720, attach.Height);
+        Assert.Equal(1600, attach.Width);
+        Assert.Equal(1200, attach.Height);
         Assert.Equal(192, attach.Dpi);
-        Assert.Equal(640, viewModel.HostWidth);
-        Assert.Equal(360, viewModel.HostHeight);
+        Assert.Equal(800, viewModel.HostWidth);
+        Assert.Equal(600, viewModel.HostHeight);
     }
 
     [Fact]

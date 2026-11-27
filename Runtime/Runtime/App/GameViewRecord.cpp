@@ -5,12 +5,18 @@
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/GameViewLayout.h"
 #include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/PostProcess/PostProcessViewState.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/ViewRenderState.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/FrameSetup.h"
+#include "Runtime/App/SceneSource.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/RenderExtractSystem.h"
 
@@ -18,14 +24,15 @@ namespace SDEngine::App
 {
     namespace
     {
-        // Scene View の背景（FrameRecord.cpp の SCENE_CLEAR_COLOR）と同じにする。
+        // Scene View の背景（FrameRecord.cpp の SCENE_CLEAR_COLOR）と同じにする。余白もこの色。
         constexpr std::array<float, 4> GAME_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
         // D3D12_RESOURCE_STATE_PRESENT。Runtime.exe では d3d12.h を読まないため（cpp-runtime.md）。
         constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
     } // namespace
 
-    // Game View（FR-GV-01）。メインカメラだけで描く。子ウィンドウの大きさは、エディタが Aspect と Res から決める
-    // （固定の Res は、子ウィンドウをその大きさの枠にして中央に置く）ので、ここでは描き先いっぱいに描く。
+    // Game View（FR-GV-01）。メインカメラだけで描く。子ウィンドウはパネル全体で、描く大きさと、その中で絵を出す
+    // 範囲は、Aspect と Res から ComputeGameViewLayout が決める（固定の Res は、その解像度で描き、Final が
+    // 範囲に伸縮して書く。余白は黒）。
     std::optional<int32_t> DrawGameView(FrameContext& context, RenderHardwareInterface::CommandList& commands)
     {
         GraphicsContext& graphics = context.graphics;
@@ -35,8 +42,20 @@ namespace SDEngine::App
         RenderHardwareInterface::Texture& target = view_tools.game_surface->GetActiveSwapChain().GetCurrentBackBuffer();
         commands.ClearRenderTarget(target, GAME_CLEAR_COLOR);
         auto& render_scene = GetRenderExtractContext().scene;
+        bool show_stats = false;
+        RenderPipeline::GameViewAspect aspect = RenderPipeline::GameViewAspect::Free;
+        RenderPipeline::GameViewResolution resolution = RenderPipeline::GameViewResolution::Panel;
+        if (view_tools.camera_service)
+        {
+            const auto& game_options = view_tools.camera_service->GetGameViewOptions();
+            show_stats = game_options.show_stats;
+            aspect = game_options.aspect;
+            resolution = game_options.resolution;
+        }
+        const RenderPipeline::GameViewLayout layout =
+            RenderPipeline::ComputeGameViewLayout(target.GetWidth(), target.GetHeight(), aspect, resolution);
         const bool has_camera = view_tools.game_camera && view_tools.game_camera->is_main;
-        if (has_camera)
+        if (has_camera && layout.render_width != 0 && layout.render_height != 0)
         {
             if (!view.game_view_state)
             {
@@ -48,9 +67,28 @@ namespace SDEngine::App
                 }
                 view.game_view_state = std::move(*created);
             }
-            if (!EnsureDepthSize(*graphics.device, *graphics.frames, view.game_depth, target))
+            RenderPipeline::ViewRenderState& state = *view.game_view_state;
+            // 深度は、描く大きさ（子ウィンドウの大きさとは限らない）で持つ。無いか、大きさが変わったら作る。
+            if (!view.game_depth || view.game_depth->GetWidth() != layout.render_width ||
+                view.game_depth->GetHeight() != layout.render_height)
             {
-                return 1;
+                // 作り直すときは、GPU が使い終えてから放す。
+                if (view.game_depth)
+                {
+                    if (const auto idle = graphics.frames->WaitIdle(); !idle)
+                    {
+                        LogError(std::format("Game View の深度を放せない: {}", DescribeHresult(idle.error())));
+                        return 1;
+                    }
+                }
+                auto depth = RenderHardwareInterface::Texture::CreateDepthStencil(*graphics.device, layout.render_width,
+                                                                                  layout.render_height);
+                if (!depth)
+                {
+                    LogError(std::format("Game View の深度を作れない: {}", DescribeHresult(depth.error())));
+                    return 1;
+                }
+                view.game_depth = std::move(*depth);
             }
             // Scene View のカメラに差し替わっているので、描く間だけメインカメラに戻す。
             const auto saved_camera = render_scene.camera;
@@ -64,9 +102,23 @@ namespace SDEngine::App
                                      .final_state = RenderHardwareInterface::ResourceState::RenderTarget});
             view.game_graph.SetImportedTexture(output_handle, target);
             const RenderPipeline::RenderView render_view = RenderPipeline::MakeRenderView(
-                render_scene, target.GetWidth(), target.GetHeight(), view.game_depth.get());
+                render_scene, layout.render_width, layout.render_height, view.game_depth.get());
+            // シーンの Volume を、メインカメラの位置と Volume Mask でブレンドする（Scene View のカメラは使わない）。
+            state.volume_manager.SetDefaultProfile(
+                context.scene.default_volume_profile ? &*context.scene.default_volume_profile : nullptr);
+            const auto& eye = render_view.camera->position;
+            state.volume_manager.Update(state.volume_stack, render_scene.volumes, Vector3{eye.x, eye.y, eye.z},
+                                        LayerMask{view_tools.game_camera->volume_mask});
+            if (state.post_state)
+            {
+                // Final が、描いた絵を子ウィンドウの中のこの範囲に書く。
+                state.post_state->output_x = layout.viewport_x;
+                state.post_state->output_y = layout.viewport_y;
+                state.post_state->output_width = layout.viewport_width;
+                state.post_state->output_height = layout.viewport_height;
+            }
             view.deferred->Render(view.game_graph, render_scene, render_view, view.library.GetGpuModels(),
-                                  *view.materials, output_handle, nullptr, view.game_view_state.get());
+                                  *view.materials, output_handle, &state.volume_stack, &state);
             view.game_graph.Compile();
             view.game_graph_markers.ClearRecords();
             const auto executed =
@@ -80,8 +132,6 @@ namespace SDEngine::App
         }
         if (view.overlay)
         {
-            const bool show_stats =
-                view_tools.camera_service && view_tools.camera_service->GetGameViewOptions().show_stats;
             const RenderPipeline::EditorOverlayOptions options{.draw_grid = false,
                                                                .draw_icons = false,
                                                                .draw_selection_outline = false,

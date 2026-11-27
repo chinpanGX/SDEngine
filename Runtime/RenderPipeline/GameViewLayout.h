@@ -63,7 +63,8 @@ namespace SDEngine::RenderPipeline
 
     // パネルの大きさ、Aspect、Res から、描く大きさと、パネルの中での置き場所を決める。
     // Res が Panel なら、Aspect に合わせてパネルに収まる最大の矩形を描く。固定の Res なら、その大きさで描き、
-    // 表示は同じ Aspect の矩形にパネルへ収める。Free Aspect かつ Panel は、パネル全体。
+    // パネルに収まれば等倍、収まらなければ同じ比で縮めて出す（Aspect は使わない）。Free Aspect かつ Panel
+    // は、パネル全体。
     [[nodiscard]] GameViewLayout ComputeGameViewLayout(uint32_t panel_width, uint32_t panel_height,
                                                        GameViewAspect aspect, GameViewResolution resolution);
 }

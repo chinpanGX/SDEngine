@@ -32,7 +32,13 @@ namespace SDEngine::App
             }
             if (view_tools.game_host)
             {
+                // 子ウィンドウが新しく付いたら、GameViewState を送り直す（パネルを後から開いた、付け直したとき）。
+                const bool was_attached = view_tools.game_surface && view_tools.game_surface->IsAttached();
                 view_tools.game_host->HandleMessage(envelope);
+                if (!was_attached && view_tools.game_surface && view_tools.game_surface->IsAttached())
+                {
+                    view_tools.game_state_sent = false;
+                }
             }
             if (view_tools.camera_service)
             {
@@ -252,12 +258,15 @@ namespace SDEngine::App
         if (context.connection.editor && tools.game_host)
         {
             const std::string& name = GetRenderExtractContext().scene.main_camera_name;
-            const std::string shown = tools.game_camera && tools.game_camera->is_main ? name : std::string();
+            // 毎フレームは比べるだけで、文字列を作らない（NFR-11）。名前を写すのは、変わったときだけ。
+            const std::string_view shown =
+                tools.game_camera && tools.game_camera->is_main ? std::string_view(name) : std::string_view();
             if (!tools.game_state_sent || shown != tools.sent_main_camera_name)
             {
                 tools.sent_main_camera_name = shown;
                 tools.game_state_sent = true;
-                static_cast<void>(context.connection.editor->SendGameViewState({.main_camera_name = shown}));
+                static_cast<void>(
+                    context.connection.editor->SendGameViewState({.main_camera_name = tools.sent_main_camera_name}));
             }
         }
         if (context.view_tools.camera_service && !context.render.gltf_mode)

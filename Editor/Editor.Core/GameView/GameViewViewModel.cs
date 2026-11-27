@@ -165,27 +165,6 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
     /// <summary>入れ物の <c>AutomationProperties.ItemStatus</c> に結ぶ。<c>attach=1;detach=0</c> の形（Scene View と同じ）。</summary>
     public string StatusText => $"attach={_attachCount};detach={_detachCount}";
 
-    /// <summary>
-    /// 枠の大きさ（物理ピクセル）。Res が Panel なら、Aspect の比でパネルに収まる最大（Free Aspect はパネル全体）。
-    /// Res を固定したら、その解像度。パネルに収まらなければ、同じ比で収まる最大に縮める（収まるときは等倍。Aspect は使わない）。
-    /// </summary>
-    public static (int Width, int Height) ComputeFrame(int panelWidth, int panelHeight, string aspect, string resolution)
-    {
-        if (panelWidth <= 0 || panelHeight <= 0)
-        {
-            return (0, 0);
-        }
-        var fixedSize = Array.Find(Resolutions, item => item.Name == resolution);
-        if (fixedSize.Width > 0)
-        {
-            return fixedSize.Width <= panelWidth && fixedSize.Height <= panelHeight
-                ? (fixedSize.Width, fixedSize.Height)
-                : FitRatio(fixedSize.Width, fixedSize.Height, panelWidth, panelHeight);
-        }
-        var ratio = Array.Find(Aspects, item => item.Name == aspect);
-        return ratio.Num > 0 ? FitRatio(ratio.Num, ratio.Den, panelWidth, panelHeight) : (panelWidth, panelHeight);
-    }
-
     /// <summary>パネルの中の、Game View を置く領域の大きさ（DIP）が変わった。枠を決め直す。</summary>
     public void OnPanelSizeChanged(double widthDip, double heightDip)
     {
@@ -251,14 +230,6 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
         return true;
     }
 
-    // (num, den) と同じ比で、(maxWidth, maxHeight) に収まる最大の大きさ。ランタイムの FitRatio（GameViewLayout.cpp）と同じ丸め（切り捨て）。
-    private static (int Width, int Height) FitRatio(int num, int den, int maxWidth, int maxHeight)
-    {
-        return (long)maxWidth * den <= (long)maxHeight * num
-            ? (maxWidth, (int)((long)maxWidth * den / num))
-            : ((int)((long)maxHeight * num / den), maxHeight);
-    }
-
     private void OnSelectionChanged()
     {
         UpdateFrame();
@@ -266,13 +237,13 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
         SendOptions();
     }
 
+    // 入れ物はパネル全体（物理ピクセル）。その中で描く大きさ、絵を出す範囲、余白は、Aspect と Res から
+    // ランタイムの ComputeGameViewLayout だけが決める（SetViewOptions で送る）。
     private void UpdateFrame()
     {
-        _frame = ComputeFrame(
-            SceneViewViewModel.ToPhysicalPixels(_panelWidthDip, _dpi),
-            SceneViewViewModel.ToPhysicalPixels(_panelHeightDip, _dpi),
-            _selectedAspect,
-            _selectedResolution);
+        _frame = (
+            Math.Max(0, SceneViewViewModel.ToPhysicalPixels(_panelWidthDip, _dpi)),
+            Math.Max(0, SceneViewViewModel.ToPhysicalPixels(_panelHeightDip, _dpi)));
         HostWidth = _frame.Width * DefaultDpi / _dpi;
         HostHeight = _frame.Height * DefaultDpi / _dpi;
         if (_attached && _frame.Width > 0 && _frame.Height > 0)
