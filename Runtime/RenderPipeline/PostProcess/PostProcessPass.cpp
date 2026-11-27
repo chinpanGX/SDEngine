@@ -12,6 +12,7 @@
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
 #include "RenderPipeline/PostProcess/FinalPass.h"
+#include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
@@ -32,9 +33,6 @@ namespace SDEngine::RenderPipeline
         void AddPaniniProjectionStub(RenderGraph::RenderGraph&, const VolumeStack&)
         {
         } // FR-PP-05
-        void AddScreenSpaceLensFlareStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        } // FR-PP-06
     }
 
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
@@ -50,6 +48,7 @@ namespace SDEngine::RenderPipeline
         PostProcessViewState* s = &state;
         s->uber_constants = {};
         s->bloom_plan = MakeBloomPlan(stack, width, height);
+        s->lens_flare_plan = MakeLensFlarePlan(stack, s->bloom_plan, width, height);
         FillUberEffects(stack, s->bloom_plan, s->uber_constants);
         s->final_constants = {};
         FillFinalEffects(stack, state.frame, s->final_constants);
@@ -67,7 +66,7 @@ namespace SDEngine::RenderPipeline
         AddMotionBlurStub(graph, stack);
         AddPaniniProjectionStub(graph, stack);
         AddBloomPasses(graph, stack, state, scene_color);
-        AddScreenSpaceLensFlareStub(graph, stack);
+        AddScreenSpaceLensFlarePass(graph, stack, state);
         const bool lookup_active =
             state.lookup_index != 0 && state.lookup_size >= 2 && state.lookup_contribution > 0.0f;
 

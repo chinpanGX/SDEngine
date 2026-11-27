@@ -9,6 +9,7 @@
 #include "RenderPipeline/PostProcess/Overrides/ChromaticAberration.h"
 #include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
 #include "RenderPipeline/PostProcess/Overrides/LensDistortion.h"
+#include "RenderPipeline/PostProcess/Overrides/ScreenSpaceLensFlare.h"
 #include "RenderPipeline/PostProcess/Overrides/Vignette.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
@@ -17,7 +18,9 @@ namespace SDEngine::RenderPipeline
     BloomPlan MakeBloomPlan(const VolumeStack& stack, uint32_t width, uint32_t height)
     {
         BloomPlan plan;
-        if (!stack.IsActive<Bloom>())
+        // Bloom が効いていなくても、Screen Space Lens Flare が効くなら、その元として段を作る
+        // （URP 17.7.0 の Runtime/PostProcess.cs の bloomRequiredByFlares）。
+        if (!stack.IsActive<Bloom>() && !stack.IsActive<ScreenSpaceLensFlare>())
         {
             return plan;
         }
@@ -61,7 +64,10 @@ namespace SDEngine::RenderPipeline
         {
             const Bloom& bloom = stack.Get<Bloom>();
             constants.flags |= UBER_FLAG_BLOOM;
-            const float intensity = bloom.intensity.value;
+            // Bloom が Lens Flare のためだけに動くときは、Lens Flare の Intensity を強さにする
+            // （URP 17.7.0 の bloomIntensityOverride。Tint は Bloom のものを使う）。
+            const float intensity =
+                stack.IsActive<Bloom>() ? bloom.intensity.value : stack.Get<ScreenSpaceLensFlare>().intensity.value;
             constants.bloom_tint[0] = bloom.tint.value.r * intensity;
             constants.bloom_tint[1] = bloom.tint.value.g * intensity;
             constants.bloom_tint[2] = bloom.tint.value.b * intensity;
@@ -115,5 +121,66 @@ namespace SDEngine::RenderPipeline
         const float f = static_cast<float>(frame);
         constants.grain_offset[0] = std::fmod(f * 0.61803399f, 1.0f);
         constants.grain_offset[1] = std::fmod(f * 0.75487767f, 1.0f);
+    }
+
+    LensFlarePlan MakeLensFlarePlan(const VolumeStack& stack, const BloomPlan& bloom, uint32_t width, uint32_t height)
+    {
+        LensFlarePlan plan;
+        if (!stack.IsActive<ScreenSpaceLensFlare>() || bloom.levels == 0)
+        {
+            return plan;
+        }
+        const ScreenSpaceLensFlare& flare = stack.Get<ScreenSpaceLensFlare>();
+        plan.active = true;
+        // 描く大きさは、画面を Resolution（Half 2、Quarter 4、Eighth 8）で割ったもの。
+        const uint32_t shift = static_cast<uint32_t>(flare.resolution.value) + 1;
+        plan.width = std::max(width >> shift, 1u);
+        plan.height = std::max(height >> shift, 1u);
+        // 読む Bloom の段は、段の数と、Bloom の Max Iterations の半分で止める（URP と同じ）。
+        const int max_iterations = static_cast<int>(std::lround(stack.Get<Bloom>().max_iterations.value));
+        const int mip_max = std::clamp(static_cast<int>(bloom.levels) - 1, 0, std::max(max_iterations / 2, 0));
+        plan.bloom_mip =
+            static_cast<uint32_t>(std::clamp(static_cast<int>(std::lround(flare.bloom_mip.value)), 0, mip_max));
+
+        // 以下の換算は、URP の LensFlareCommonSRP.cs と同じ（出典は Overrides/ScreenSpaceLensFlare.h）。
+        LensFlareConstants& constants = plan.constants;
+        const float flare_width = static_cast<float>(plan.width);
+        const float flare_height = static_cast<float>(plan.height);
+        constexpr float MIN_WARPED_SCALE = 1e-4f; // 0 で割らない
+        constants.tint[0] = flare.tint_color.value.r;
+        constants.tint[1] = flare.tint_color.value.g;
+        constants.tint[2] = flare.tint_color.value.b;
+        constants.first_intensity = flare.first_flare_intensity.value;
+        constants.secondary_intensity = flare.secondary_flare_intensity.value;
+        constants.warped_intensity = flare.warped_flare_intensity.value;
+        constants.warped_scale[0] =
+            flare_width / flare_height / std::max(flare.warped_flare_scale.value.x, MIN_WARPED_SCALE);
+        constants.warped_scale[1] = 1.0f / std::max(flare.warped_flare_scale.value.y, MIN_WARPED_SCALE);
+        constants.samples = static_cast<uint32_t>(std::clamp(std::lround(flare.samples.value), 1L, 3L));
+        constants.sample_dimmer = flare.sample_dimmer.value;
+        constants.vignette = std::pow(flare.vignette_effect.value, 0.25f);
+        constants.starting_position = flare.starting_position.value;
+        constants.scale = flare.scale.value;
+        constants.streaks_intensity = flare.streaks_intensity.value;
+        constants.chromatic_aberration = flare.chromatic_aberration_intensity.value / 20.0f;
+        constants.streaks_threshold = flare.streaks_threshold.value;
+        constants.streaks_length = flare.streaks_length.value * 10.0f * flare_width * 0.0005f;
+        // ストリークの向き（度）を 90 で割り、整数部の偶奇で象限を分ける。
+        const float orientation = flare.streaks_orientation.value / 90.0f;
+        const float whole = std::floor(orientation);
+        const float fraction = orientation - whole;
+        const bool even = std::fmod(whole, 2.0f) == 0.0f;
+        constants.anamorphism[0] = even ? -(1.0f - fraction) : -fraction;
+        constants.anamorphism[1] = even ? fraction : -(1.0f - fraction);
+        constants.ratio = static_cast<float>(1u << shift);
+        constants.intensity = flare.intensity.value;
+        if (constants.streaks_intensity > 0.0f)
+        {
+            // URP と同じ: 長い辺の log2 回（最低 1 回）、同じ大きさのまま伸ばす。
+            const float longest = static_cast<float>(std::max(plan.width, plan.height));
+            const uint32_t iterations = static_cast<uint32_t>(std::max(1.0f, std::floor(std::log2(longest))));
+            plan.streak_iterations = std::min(iterations, LENS_FLARE_MAX_STREAK_DOWNSAMPLES);
+        }
+        return plan;
     }
 }

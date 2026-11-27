@@ -74,4 +74,50 @@ namespace SDEngine::RenderPipeline
 
     // VolumeStack の値から、Film Grain の強さ、応答、フレームごとのずれを埋める（テクスチャの番号は呼び出し側）。
     void FillFinalEffects(const VolumeStack& stack, uint32_t frame, FinalConstants& constants);
+
+    // Screen Space Lens Flare のルート定数。ScreenSpaceLensFlare.hlsl の cbuffer と同じ並び。
+    // source_index、second_index、mip_level は、パスごとに描く直前に入れる。ほかは MakeLensFlarePlan が入れる。
+    struct LensFlareConstants
+    {
+        uint32_t source_index = 0;
+        uint32_t second_index = 0;
+        float tint[3] = {1.0f, 1.0f, 1.0f};
+        float first_intensity = 0.0f;
+        float secondary_intensity = 0.0f;
+        float warped_intensity = 0.0f;
+        float warped_scale[2] = {1.0f, 1.0f}; // シェーダへ渡す形（x は縦横比 / 値、y は 1 / 値）
+        uint32_t samples = 1;
+        float sample_dimmer = 0.5f;
+        float vignette = 1.0f;
+        float starting_position = 1.25f;
+        float scale = 1.5f;
+        float streaks_intensity = 0.0f;
+        float chromatic_aberration = 0.0f;
+        float streaks_threshold = 0.0f;
+        float streaks_length = 0.0f;
+        float anamorphism[2] = {0.0f, 0.0f}; // ストリークの向き
+        float mip_level = 0.0f;              // ストリークのくり返しの番号
+        float ratio = 1.0f;                  // 画面に対する、描く大きさの割る数
+        float intensity = 0.0f;
+    };
+    static_assert(sizeof(LensFlareConstants) == 24 * sizeof(uint32_t));
+
+    // ストリークを伸ばすパスの数の上限と、ならすパスの数（URP は、長い辺の log2 回と 2 回）。
+    inline constexpr uint32_t LENS_FLARE_MAX_STREAK_DOWNSAMPLES = 16;
+    inline constexpr uint32_t LENS_FLARE_STREAK_UPSAMPLES = 2;
+
+    // Screen Space Lens Flare の描く大きさ、読む Bloom の段、ストリークのくり返しの数。active が false なら効かない。
+    struct LensFlarePlan
+    {
+        bool active = false;
+        uint32_t width = 0; // 画面を Resolution（2、4、8）で割った大きさ
+        uint32_t height = 0;
+        uint32_t bloom_mip = 0;         // 読む Bloom の段（0 が最初の縮小の大きさ）
+        uint32_t streak_iterations = 0; // 0 ならストリークを作らない
+        LensFlareConstants constants;
+    };
+
+    // VolumeStack の値から Lens Flare の計画を作る（URP 17.7.0 と同じ換算）。bloom の段が無ければ効かない。
+    [[nodiscard]] LensFlarePlan MakeLensFlarePlan(const VolumeStack& stack, const BloomPlan& bloom, uint32_t width,
+                                                  uint32_t height);
 }

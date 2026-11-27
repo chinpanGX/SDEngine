@@ -121,6 +121,8 @@
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
+    <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareReference.cpp" />
+    <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
     <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
     <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
@@ -316,6 +318,7 @@
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />
     <ClInclude Include="RenderPipeline\LensDistortionReference.h" />
+    <ClInclude Include="RenderPipeline\ScreenSpaceLensFlareReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

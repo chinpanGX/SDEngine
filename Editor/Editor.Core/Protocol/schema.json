@@ -1,5 +1,5 @@
 {
-  "schemaHash": "b3f7e759b3eb220b",
+  "schemaHash": "f7bdaf1d7d535642",
   "builtinAssets": {
     "assets": [
       {
@@ -1140,6 +1140,23 @@
         {
           "name": "InternalError",
           "value": 3
+        }
+      ]
+    },
+    {
+      "name": "ScreenSpaceLensFlareResolution",
+      "values": [
+        {
+          "name": "Half",
+          "value": 0
+        },
+        {
+          "name": "Quarter",
+          "value": 1
+        },
+        {
+          "name": "Eighth",
+          "value": 2
         }
       ]
     },
@@ -2431,6 +2448,241 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "PhysicallyBasedSky"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "color",
+          "meta": {},
+          "name": "tintColor"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              5.0
+            ]
+          },
+          "name": "bloomMip"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "firstFlareIntensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "secondaryFlareIntensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "warpedFlareIntensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": [
+              1.0,
+              1.0
+            ]
+          },
+          "ftype": "vec2",
+          "meta": {},
+          "name": "warpedFlareScale"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              3.0
+            ]
+          },
+          "name": "samples"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.5
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.100000001,
+              1.0
+            ]
+          },
+          "name": "sampleDimmer"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "vignetteEffect"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.25
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              3.0
+            ]
+          },
+          "name": "startingPosition"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.5
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              4.0
+            ]
+          },
+          "name": "scale"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "streaksIntensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.5
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "streaksLength"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {},
+          "name": "streaksOrientation"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.25
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "streaksThreshold"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Quarter"
+          },
+          "enum": "ScreenSpaceLensFlareResolution",
+          "ftype": "enum",
+          "meta": {},
+          "name": "resolution"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.5
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "chromaticAberrationIntensity"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ScreenSpaceLensFlare"
     },
     {
       "category": "Post-processing",

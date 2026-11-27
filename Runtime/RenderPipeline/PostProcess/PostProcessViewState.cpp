@@ -8,6 +8,7 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
+#include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
 
 namespace SDEngine::RenderPipeline
@@ -71,6 +72,10 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(color_lookup.error());
         }
         state->color_lookup = std::move(*color_lookup);
+        if (auto flare = CreateScreenSpaceLensFlarePipelines(device, root, compiler, shader_directory, *state); !flare)
+        {
+            return std::unexpected(flare.error());
+        }
         if (auto bloom = CreateBloomPipelines(device, root, compiler, shader_directory, *state); !bloom)
         {
             return std::unexpected(bloom.error());

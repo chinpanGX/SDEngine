@@ -5,12 +5,15 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <string_view>
+#include <utility>
 
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
+#include "RenderPipeline/PostProcess/Overrides/ScreenSpaceLensFlare.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
 #include "RenderPipeline/Volume/VolumePasses.h"
 
@@ -21,6 +24,23 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         constexpr Rhi::Format BLOOM_FORMAT = Rhi::Format::Rgba16Float;
+
+        // Bloom のパスを足す。Bloom が効いていなくても、Screen Space Lens Flare が効くなら、その元として動かす
+        // （URP 17.7.0 の Runtime/PostProcess.cs の bloomRequiredByFlares）。どちらも効いていなければ、足さない。
+        template <typename Setup, typename Execute>
+        void AddBloomVolumePass(RenderGraph::RenderGraph& graph, const VolumeStack& stack, std::string_view name,
+                                Setup&& setup, Execute&& execute)
+        {
+            if (stack.IsActive<Bloom>())
+            {
+                AddVolumePass<Bloom>(graph, stack, name, std::forward<Setup>(setup), std::forward<Execute>(execute));
+            }
+            else
+            {
+                AddVolumePass<ScreenSpaceLensFlare>(graph, stack, name, std::forward<Setup>(setup),
+                                                    std::forward<Execute>(execute));
+            }
+        }
 
         // 段 level の大きさ（base が段 0。1 段ごとに半分、最小 1）。
         uint32_t LevelSize(uint32_t base, uint32_t level)
@@ -81,7 +101,7 @@ namespace SDEngine::RenderPipeline
         PostProcessViewState* s = &state;
         const uint32_t levels = std::min(s->bloom_plan.levels, PostProcessViewState::MAX_BLOOM_LEVELS);
         s->bloom_plan.levels = levels;
-        if (levels == 0 || !stack.IsActive<Bloom>())
+        if (levels == 0 || (!stack.IsActive<Bloom>() && !stack.IsActive<ScreenSpaceLensFlare>()))
         {
             s->bloom_plan.levels = 0;
             return;
@@ -89,7 +109,7 @@ namespace SDEngine::RenderPipeline
         // 縮小。段 0 は Prefilter（シーンの色から）、以降は 1 つ前の段から。
         for (uint32_t i = 0; i < levels; ++i)
         {
-            AddVolumePass<Bloom>(
+            AddBloomVolumePass(
                 graph, stack, i == 0 ? "Bloom Prefilter" : "Bloom Downsample",
                 [i, scene_color, s](RenderGraph::RenderGraphBuilder& builder) {
                     builder.Read(i == 0 ? scene_color : s->bloom_down[i - 1]);
@@ -109,7 +129,7 @@ namespace SDEngine::RenderPipeline
         for (uint32_t i = levels - 1; i-- > 0;)
         {
             const RenderGraph::TextureHandle lower = s->bloom_result; // 作った時点の値を取っておく
-            AddVolumePass<Bloom>(
+            AddBloomVolumePass(
                 graph, stack, "Bloom Upsample",
                 [i, lower, s](RenderGraph::RenderGraphBuilder& builder) {
                     builder.Read(lower);

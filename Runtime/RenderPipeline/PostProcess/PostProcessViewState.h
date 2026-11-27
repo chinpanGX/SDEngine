@@ -82,6 +82,19 @@ namespace SDEngine::RenderPipeline
         std::array<RenderGraph::TextureHandle, MAX_BLOOM_LEVELS> bloom_up{};   // 引き伸ばしの各段
         RenderGraph::TextureHandle bloom_result;                               // Uber が読む Bloom
 
+        LensFlarePlan lens_flare_plan;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_streak_prefilter;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_streak_downsample;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_streak_upsample;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_composition;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_write;
+        static constexpr uint32_t MAX_LENS_FLARE_STREAK_PASSES =
+            1 + LENS_FLARE_MAX_STREAK_DOWNSAMPLES + LENS_FLARE_STREAK_UPSAMPLES;
+        // ストリークの各パスの出力（0 が Prefilter、続いて伸ばすパス、ならすパス）
+        std::array<RenderGraph::TextureHandle, MAX_LENS_FLARE_STREAK_PASSES> lens_flare_streak{};
+        RenderGraph::TextureHandle lens_flare_result; // フレア（Bloom に足す前）
+        RenderGraph::TextureHandle lens_flare_output; // Bloom の結果にフレアを足したもの（bloom_result になる）
+
       private:
         PostProcessViewState();
     };
