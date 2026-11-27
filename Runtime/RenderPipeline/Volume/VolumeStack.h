@@ -27,6 +27,14 @@ namespace SDEngine::RenderPipeline
             return static_cast<const T&>(this->GetComponent(VolumeComponentRegistry::Get().FindRequired(typeid(T))));
         }
 
+        // ブレンド後の T の効果が 0 でないか（FR-VOL-04）。false なら、その効果のパスを足さない。
+        template <typename T>
+            requires std::derived_from<T, VolumeComponent>
+        [[nodiscard]] bool IsActive() const
+        {
+            return this->Get<T>().IsActive();
+        }
+
         // スタックにない型はバグとして止める。ブレンド（VolumeManager）が書くために、書き込み用の参照も返す。
         [[nodiscard]] VolumeComponent& GetComponent(const VolumeComponentInfo& info);
         [[nodiscard]] const VolumeComponent& GetComponent(const VolumeComponentInfo& info) const;

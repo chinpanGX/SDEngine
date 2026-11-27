@@ -18,5 +18,12 @@ namespace SDEngine::RenderPipeline
         ClampedFloatParameter amount{0.5f, 0.0f, 1.0f};
         MinFloatParameter floor_value{0.25f, 0.0f};
         ColorParameter tint{Color{1.0f, 1.0f, 1.0f, 1.0f}, true, true};
+
+        // パスを足すかどうかのテスト用の条件（FR-VOL-04）。URP の Bloom の intensity > 0 と同じ形で、パラメータは
+        // strength だけを見る（flag は使わない）。
+        [[nodiscard]] bool IsActive() const override
+        {
+            return this->active && this->strength.value > 0.0f;
+        }
     };
 }
