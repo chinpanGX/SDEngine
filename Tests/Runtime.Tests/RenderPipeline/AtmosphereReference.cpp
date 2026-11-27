@@ -14,11 +14,26 @@ namespace SDEngine::Tests
 
         using V3 = std::array<double, 3>;
 
-        V3 operator+(const V3& a, const V3& b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
-        V3 operator*(const V3& a, double s) { return {a[0] * s, a[1] * s, a[2] * s}; }
-        V3 operator*(const V3& a, const V3& b) { return {a[0] * b[0], a[1] * b[1], a[2] * b[2]}; }
-        double Dot(const V3& a, const V3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-        double Length(const V3& a) { return std::sqrt(Dot(a, a)); }
+        V3 operator+(const V3& a, const V3& b)
+        {
+            return {a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+        }
+        V3 operator*(const V3& a, double s)
+        {
+            return {a[0] * s, a[1] * s, a[2] * s};
+        }
+        V3 operator*(const V3& a, const V3& b)
+        {
+            return {a[0] * b[0], a[1] * b[1], a[2] * b[2]};
+        }
+        double Dot(const V3& a, const V3& b)
+        {
+            return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        }
+        double Length(const V3& a)
+        {
+            return std::sqrt(Dot(a, a));
+        }
 
         V3 ToV3(const Float3& v)
         {
@@ -33,10 +48,11 @@ namespace SDEngine::Tests
 
         Atm MakeAtm(const RenderPipeline::AtmosphereParameters& p)
         {
-            return {p.bottom_radius, p.top_radius, p.rayleigh_scale_height, p.mie_scale_height, p.mie_phase_g,
-                    p.ozone_center, p.ozone_half_width, p.camera_height, ToV3(p.rayleigh_scattering),
-                    ToV3(p.mie_scattering), ToV3(p.mie_absorption), ToV3(p.ozone_absorption), ToV3(p.ground_albedo),
-                    ToV3(p.sun_color)};
+            return {p.bottom_radius,        p.top_radius,           p.rayleigh_scale_height,
+                    p.mie_scale_height,     p.mie_phase_g,          p.ozone_center,
+                    p.ozone_half_width,     p.camera_height,        ToV3(p.rayleigh_scattering),
+                    ToV3(p.mie_scattering), ToV3(p.mie_absorption), ToV3(p.ozone_absorption),
+                    ToV3(p.ground_albedo),  ToV3(p.sun_color)};
         }
 
         struct Medium
@@ -101,7 +117,8 @@ namespace SDEngine::Tests
             return {std::exp(-depth[0]), std::exp(-depth[1]), std::exp(-depth[2])};
         }
 
-        // 高さ r（惑星の中心から）、太陽の天頂角の cos が mu_s の Ψms（Hillaire 2020 式 9）。シェーダの MultiScatteringMain と同じ式。
+        // 高さ r（惑星の中心から）、太陽の天頂角の cos が mu_s の Ψms（Hillaire 2020 式 9）。シェーダの
+        // MultiScatteringMain と同じ式。
         V3 ComputePsi(const Atm& a, double r, double mu_s)
         {
             const V3 sun{std::sqrt(std::max(0.0, 1.0 - mu_s * mu_s)), mu_s, 0.0};
@@ -166,7 +183,8 @@ namespace SDEngine::Tests
         for (int i = 0; i < PSI_HEIGHTS; ++i)
         {
             const double t = static_cast<double>(i) / (PSI_HEIGHTS - 1);
-            const double r = a.bottom + 1e-3 + (a.top - a.bottom - 1e-3) * t * t; // 地面の真上は、球との交点が決まらないので 1 m 浮かす
+            const double r = a.bottom + 1e-3 +
+                             (a.top - a.bottom - 1e-3) * t * t; // 地面の真上は、球との交点が決まらないので 1 m 浮かす
             for (int j = 0; j < PSI_ANGLES; ++j)
             {
                 const double mu_s = -1.0 + 2.0 * j / (PSI_ANGLES - 1);
@@ -205,21 +223,7 @@ namespace SDEngine::Tests
             const Medium m = SampleMedium(a, pr - a.bottom);
             const double mu_s = Dot(p, sun) / pr;
 
-            // Ψms の表を線形補間で引く。
-            const double ft = std::sqrt(std::clamp((pr - a.bottom) / (a.top - a.bottom), 0.0, 1.0)) * (PSI_HEIGHTS - 1);
-            const double fa = (std::clamp(mu_s, -1.0, 1.0) * 0.5 + 0.5) * (PSI_ANGLES - 1);
-            const int i0 = std::min(static_cast<int>(ft), PSI_HEIGHTS - 2);
-            const int j0 = std::min(static_cast<int>(fa), PSI_ANGLES - 2);
-            const double fi = ft - i0;
-            const double fj = fa - j0;
-            V3 psi{};
-            for (int c = 0; c < 3; ++c)
-            {
-                const double lo = this->psi_table[i0][j0][c] * (1 - fj) + this->psi_table[i0][j0 + 1][c] * fj;
-                const double hi = this->psi_table[i0 + 1][j0][c] * (1 - fj) + this->psi_table[i0 + 1][j0 + 1][c] * fj;
-                psi[c] = lo * (1 - fi) + hi * fi;
-            }
-
+            const V3 psi = this->LookupPsi((pr - a.bottom) / (a.top - a.bottom), mu_s);
             const V3 sun_t = SunTransmittance(a, sun, p, this->steps.transmittance);
             for (int c = 0; c < 3; ++c)
             {
@@ -235,9 +239,64 @@ namespace SDEngine::Tests
             const V3 pg = origin + dir * len;
             const V3 n = pg * (1.0 / Length(pg));
             const V3 sun_t = SunTransmittance(a, sun, pg, this->steps.transmittance);
-            radiance = radiance + throughput * a.sun_color * a.ground_albedo * sun_t *
-                                      (std::max(0.0, Dot(n, sun)) / PI);
+            radiance =
+                radiance + throughput * a.sun_color * a.ground_albedo * sun_t * (std::max(0.0, Dot(n, sun)) / PI);
         }
         return radiance;
+    }
+
+    std::array<double, 3> AtmosphereReference::LookupPsi(double altitude_ratio, double mu_s) const
+    {
+        const double ft = std::sqrt(std::clamp(altitude_ratio, 0.0, 1.0)) * (PSI_HEIGHTS - 1);
+        const double fa = (std::clamp(mu_s, -1.0, 1.0) * 0.5 + 0.5) * (PSI_ANGLES - 1);
+        const int i0 = std::min(static_cast<int>(ft), PSI_HEIGHTS - 2);
+        const int j0 = std::min(static_cast<int>(fa), PSI_ANGLES - 2);
+        const double fi = ft - i0;
+        const double fj = fa - j0;
+        V3 psi{};
+        for (int c = 0; c < 3; ++c)
+        {
+            const double lo = this->psi_table[i0][j0][c] * (1 - fj) + this->psi_table[i0][j0 + 1][c] * fj;
+            const double hi = this->psi_table[i0 + 1][j0][c] * (1 - fj) + this->psi_table[i0 + 1][j0 + 1][c] * fj;
+            psi[c] = lo * (1 - fi) + hi * fi;
+        }
+        return psi;
+    }
+
+    std::array<double, 4> AtmosphereReference::IntegrateAerialPerspective(const ReferenceVec3& d,
+                                                                          double distance_km) const
+    {
+        constexpr double MIN_ALTITUDE_KM = 0.01; // AerialPerspectiveLut.hlsl と同じ
+        const Atm a = MakeAtm(this->parameters);
+        const V3 dir{d.x, d.y, d.z};
+        const double sun_y = this->parameters.sun_direction.y;
+        const V3 sun{std::sqrt(std::max(0.0, 1.0 - sun_y * sun_y)), sun_y, 0.0};
+        const V3 origin{0, a.bottom + a.camera_height, 0};
+        const double cos_sun = Dot(dir, sun);
+        const double phase_r = RayleighPhase(cos_sun);
+        const double phase_m = MiePhase(a.mie_g, cos_sun);
+
+        V3 scattering{0, 0, 0};
+        V3 throughput{1, 1, 1};
+        const double dt = std::max(distance_km, 0.0) / this->steps.view;
+        for (int i = 0; i < this->steps.view; ++i)
+        {
+            const V3 raw = origin + dir * ((i + 0.5) * dt);
+            const double raw_r = Length(raw);
+            const double r = std::max(raw_r, a.bottom + MIN_ALTITUDE_KM);
+            const V3 p = raw * (r / raw_r);
+            const Medium m = SampleMedium(a, r - a.bottom);
+            const V3 psi = this->LookupPsi((r - a.bottom) / (a.top - a.bottom), Dot(p, sun) / r);
+            const V3 sun_t = SunTransmittance(a, sun, p, this->steps.transmittance);
+            for (int c = 0; c < 3; ++c)
+            {
+                const double source = a.sun_color[c] * (sun_t[c] * (m.rayleigh[c] * phase_r + m.mie[c] * phase_m) +
+                                                        psi[c] * (m.rayleigh[c] + m.mie[c]));
+                const double step_t = std::exp(-m.extinction[c] * dt);
+                scattering[c] += throughput[c] * (source - source * step_t) / std::max(m.extinction[c], 1e-12);
+                throughput[c] *= step_t;
+            }
+        }
+        return {scattering[0], scattering[1], scattering[2], (throughput[0] + throughput[1] + throughput[2]) / 3.0};
     }
 }

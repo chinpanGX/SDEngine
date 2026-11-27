@@ -26,6 +26,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class AerialPerspectiveLut;
     class AtmosphereLuts;
     class ClusteredLightCuller;
 
@@ -131,6 +132,11 @@ namespace SDEngine::RenderPipeline
         EnvironmentCubeSchedule cube_schedule;
         bool sun_moved = false;
         bool cube_built = false;
+        // 空気遠近（FR-TOD-04）。aerial_perspective_enabled は Render ごとに Volume から書く。false のときは
+        // 2 つのパスを足さず、透明にも掛けない。
+        std::unique_ptr<AerialPerspectiveLut> aerial_perspective_lut;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> aerial_perspective;
+        bool aerial_perspective_enabled = false;
 
         std::vector<DeferredDrawItem> draws;
         // 透明の描画項目。奥から手前に並べてある（Render ごとに作り直し、容量は使い回す）。

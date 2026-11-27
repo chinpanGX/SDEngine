@@ -1,5 +1,10 @@
 {
   "images": {
+    "test_aerial_perspective": {
+      "approved": false,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
     "test_animation_pose": {
       "args": [
         "--animation-time",

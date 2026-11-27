@@ -26,8 +26,11 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
+#include "RenderPipeline/AerialPerspectiveLut.h"
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/AtmosphereParameters.h"
+#include "RenderPipeline/Passes/AerialPerspectivePass.h"
+#include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
@@ -383,6 +386,29 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(luts.error());
         }
         data.atmosphere_luts = std::move(*luts);
+        // 空気遠近（FR-TOD-04）。LUT と、不透明へ重ねる PSO（Premultiplied Alpha）。
+        auto aerial_lut = Report(AerialPerspectiveLut::Create(device, heap, *data.root, compiler, *directory),
+                                 "空気遠近の LUT を作れない");
+        if (!aerial_lut)
+        {
+            return std::unexpected(aerial_lut.error());
+        }
+        data.aerial_perspective_lut = std::move(*aerial_lut);
+        const auto aerial = CompilePair(compiler, *directory, "AerialPerspective.hlsl");
+        if (!aerial)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        auto aerial_options = fullscreen_options;
+        aerial_options.premultiplied_alpha = true;
+        auto aerial_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, aerial->vertex, aerial->pixel,
+                                                                    SCENE_COLOR_FORMAT, aerial_options),
+                                 "空気遠近の PSO を作れない");
+        if (!aerial_pso)
+        {
+            return std::unexpected(aerial_pso.error());
+        }
+        data.aerial_perspective = std::move(*aerial_pso);
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
                              "Reflection Probe のキャプチャを作れない");
         if (!probes)
@@ -1091,6 +1117,18 @@ namespace SDEngine::RenderPipeline
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
+            // 空気遠近（FR-TOD-04）。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
+            // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
+            const auto& eye = view.camera->position;
+            this->volume_manager.Update(this->volume_stack, scene.volumes, Vector3{eye.x, eye.y, eye.z},
+                                        LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
+            d.aerial_perspective_enabled =
+                !scene.uniform_environment && ShouldAddAerialPerspectivePasses(this->volume_stack);
+            if (d.aerial_perspective_enabled)
+            {
+                AddAerialPerspectiveLutPass(graph, d);
+                AddAerialPerspectivePass(graph, d);
+            }
             AddSkyPass(graph, d);
             if (!view.skip_render_features)
             {

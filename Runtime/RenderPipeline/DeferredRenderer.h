@@ -18,6 +18,8 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -124,6 +126,10 @@ namespace SDEngine::RenderPipeline
         DeferredPassData data;
         std::unique_ptr<SkinningPass> skinning;
         ToonDrawList toon_list;
+        // シーンの Volume をカメラの位置でブレンドする（FR-TOD-04。空気遠近を掛けるかの判定に使う）。
+        // Render Pipeline Asset の Default Profile は、ここには届いていない。
+        VolumeManager volume_manager;
+        VolumeStack volume_stack;
         // 捨てた数の読み戻しの枠を回す（FR-RND-03）。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;

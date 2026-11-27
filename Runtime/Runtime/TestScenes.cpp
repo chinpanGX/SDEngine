@@ -38,6 +38,7 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
@@ -590,6 +591,9 @@ namespace SDEngine
             // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
             // FR-TOD-03、D-PH-23 の (2)）。
             bool log_ambient_sh9 = false;
+            // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
+            // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
+            std::string_view volume_profile;
         };
 
         // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
@@ -718,8 +722,24 @@ namespace SDEngine
             }
             Scene::SystemRunner system_runner(*schedule);
             RenderExtractContext& extract = GetRenderExtractContext();
-            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.volume_profiles = nullptr;
+            if (!options.volume_profile.empty())
+            {
+                auto profile = RenderPipeline::LoadVolumeProfile(data_directory.parent_path().parent_path() /
+                                                                 std::filesystem::path(options.volume_profile));
+                if (!profile)
+                {
+                    LogError(std::format("Volume Profile を読めない（{} 行目）: {}", profile.error().line,
+                                         profile.error().message));
+                    return std::unexpected(E_FAIL);
+                }
+                // extract はこの関数より長く残るので、Profile は関数に持たせる。
+                extract.volume_profiles =
+                    [reference = std::string(options.volume_profile),
+                     loaded = std::make_shared<const RenderPipeline::VolumeProfile>(std::move(*profile))](
+                        std::string_view asked) { return asked == reference ? loaded.get() : nullptr; };
+            }
+            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.scene.ambient = options.ambient;
             extract.scene.uniform_environment = options.uniform_environment;
             // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
@@ -1253,6 +1273,20 @@ namespace SDEngine
             return RenderSky(device, request, "test_sky_2.scene");
         }
 
+        // 空気遠近（FR-TOD-04。40_検証 §3.8）。同じ見かけの大きさの箱を 10 m、100 m、1 km、5 km、10 km に置く。
+        // Global Volume の Profile が Aerial Perspective を有効にする。空と露出は test_sky と同じ（空は既定値、
+        // 露出はカメラの値）。
+        Result<TestSceneImage> RenderAerialPerspective(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_aerial_perspective.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .volume_profile = "Tests/Scenes/test_aerial_perspective.volumeprofile"});
+        }
+
         // 時刻で太陽の向きが変わる空・影・環境光（FR-TOD-03）。停止中は Time Of Day が回転を書かないので、
         // シーンのライトの回転に、その時刻の向き（ComputeSunLightRotation(ComputeSunDirection(時刻,
         // 35))）を焼き込んである。
@@ -1368,7 +1402,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 30> TEST_SCENES = {
+        constexpr std::array<TestScene, 31> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1398,7 +1432,8 @@ namespace SDEngine
              {"test_time_of_day_000", &RenderTimeOfDay000},
              {"test_time_of_day_025", &RenderTimeOfDay025},
              {"test_time_of_day_050", &RenderTimeOfDay050},
-             {"test_time_of_day_075", &RenderTimeOfDay075}}};
+             {"test_time_of_day_075", &RenderTimeOfDay075},
+             {"test_aerial_perspective", &RenderAerialPerspective}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

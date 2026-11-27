@@ -4,6 +4,7 @@
 //
 // ルート定数は DrawCommon.hlsli のとおり（5〜7 がクラスタのライトリスト）。頂点シェーダは、ワールド座標も渡すので
 // DrawCommon.hlsli の VSMain ではなく TransparentVS を使う。
+#include "AerialPerspectiveCommon.hlsli"
 #include "Brdf.hlsli"
 #include "ClusteredLighting.hlsli"
 #include "DrawCommon.hlsli"
@@ -116,6 +117,13 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
                                       cluster_index, input.world_position,
                                       normal, view, diffuse_color, f0, roughness, n_dot_v);
     color += emission;
+    // 空気遠近（FR-TOD-04）。不透明と同じ LUT を引く。アルファは下でまとめて掛ける（散乱光にも掛かる）。
+    if (aerial_perspective_index != AERIAL_PERSPECTIVE_NONE)
+    {
+        const float2 screen_uv = input.position.xy * asfloat(ring.Load2(frame_ring_offset + FRAME_SCREEN + 8));
+        color = ApplyAerialPerspective(color, aerial_perspective_index, screen_uv,
+                                       distance(camera_position, input.world_position));
+    }
     // Premultiplied Alpha。
     return float4(color * alpha, alpha);
 }
