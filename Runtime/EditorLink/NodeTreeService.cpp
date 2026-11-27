@@ -5,6 +5,7 @@
 
 #include "Asset/FbxImporter.h"
 #include "Asset/GltfImporter.h"
+#include "Asset/Vrm/VrmImporter.h"
 #include "Core/Log.h"
 
 namespace SDEngine::EditorLink
@@ -52,9 +53,19 @@ namespace SDEngine::EditorLink
                  {"name", entry.name},
                  {"parent", entry.parent},
                  {"mesh", entry.mesh},
+                 {"skin", entry.skin},
                  {"translation", {entry.translation.x, entry.translation.y, entry.translation.z}},
                  {"rotation", {entry.rotation.x, entry.rotation.y, entry.rotation.z, entry.rotation.w}},
                  {"scale", {entry.scale.x, entry.scale.y, entry.scale.z}}});
+        }
+        for (const Asset::SkinData& skin : model.skins)
+        {
+            nlohmann::json joints = nlohmann::json::array();
+            for (const int32_t joint : skin.joints)
+            {
+                joints.push_back(joint);
+            }
+            result.skins.push_back({{"joints", std::move(joints)}});
         }
         for (size_t index = 0; index < model.meshes.size(); ++index)
         {
@@ -89,6 +100,11 @@ namespace SDEngine::EditorLink
         if (extension == ".gltf" || extension == ".glb")
         {
             imported = Asset::ImportGltf(full_utf8);
+        }
+        else if (extension == ".vrm")
+        {
+            auto vrm = Asset::ImportVrm(full_utf8);
+            imported = vrm ? Result<Asset::ModelData>(std::move(vrm->model)) : std::unexpected(vrm.error().code);
         }
         else if (extension == ".fbx")
         {

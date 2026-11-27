@@ -1,5 +1,5 @@
 {
-  "schemaHash": "3027352e372034e0",
+  "schemaHash": "c968c98c13feb6e1",
   "builtinAssets": {
     "assets": [
       {
@@ -31,6 +31,59 @@
     "guid": "5d3e0000000000000000000000000001"
   },
   "components": [
+    {
+      "category": "Animation",
+      "classId": 114,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "assetType": "AnimationClip",
+              "kind": "asset"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "clips"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "currentClip"
+        },
+        {
+          "default": 1.0,
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "speed"
+        },
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "loop"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "Animator"
+    },
     {
       "category": "Rendering",
       "classId": 20,
@@ -317,6 +370,71 @@
       "type": "MeshRenderer"
     },
     {
+      "category": "Rendering",
+      "classId": 137,
+      "fields": [
+        {
+          "default": true,
+          "ftype": "bool",
+          "meta": {},
+          "name": "enabled"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "mesh",
+          "ref": {
+            "assetType": "Mesh",
+            "kind": "asset"
+          }
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "assetType": "Material",
+              "kind": "asset"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "materials"
+        },
+        {
+          "default": [],
+          "element": {
+            "default": null,
+            "ftype": "ref",
+            "meta": {},
+            "name": "",
+            "ref": {
+              "kind": "entity"
+            }
+          },
+          "ftype": "list",
+          "meta": {},
+          "name": "bones"
+        },
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "rootBone",
+          "ref": {
+            "kind": "entity"
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "SkinnedMeshRenderer"
+    },
+    {
       "category": "Transform",
       "classId": 4,
       "fields": [
@@ -488,6 +606,30 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Volume"
+    },
+    {
+      "category": "Rendering",
+      "classId": 114,
+      "fields": [
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "vrm",
+          "ref": {
+            "kind": "asset"
+          }
+        },
+        {
+          "default": -1,
+          "ftype": "int",
+          "meta": {},
+          "name": "nodeIndex"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "VrmNodeReference"
     }
   ],
   "enums": [

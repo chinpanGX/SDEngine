@@ -27,7 +27,7 @@
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheTracePass.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheTracePass` | 一覧のパッチから、法線の半球に余弦に比例して Sample Count 本のレイを `RayQuery` で飛ばす（D-GI-01）。当たった面の直接光（太陽は `TraceShadowRay`、FR-GI-01）と、当たった先のパッチの放射照度 × アルベド / π を足して無限バウンスにする。外れたレイは SH9 の空（D-RND-06）。推定は E ≈ π × ΣL / N、蓄積は α = max(1 / (n + 1), 1 − TemporalSmoothing) の EMA（D-GI-04）。Distance Fallback は決めたこと 7 |
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheEvictPass.h/.cpp` | `SDEngine::RenderPipeline::SurfaceCacheEvictPass` | 決まったフレーム数見えなかったパッチを消す（墓石を置く。決めたこと 6） |
 | シェーダ | `Runtime/Shaders/SurfaceCache/SurfaceCacheCommon.hlsli` | `FindPatch()`、`FindOrAllocatePatch()` | ハッシュ表の探索（線形探索。決めたこと 3）。Trace と Resolve（FR-GI-04）が使う |
-| シェーダ | `Runtime/Shaders/SurfaceCache/Allocate.hlsl`、`Schedule.hlsl`、`Trace.hlsl`、`Evict.hlsl` | `CSMain` | 上の 4 つのパスのコンピュート（置き場所は D-ENG-52） |
+| シェーダ | `Runtime/Shaders/SurfaceCache/Allocate.hlsl`、`Runtime/Shaders/SurfaceCache/Schedule.hlsl`、`Runtime/Shaders/SurfaceCache/Trace.hlsl`、`Runtime/Shaders/SurfaceCache/Evict.hlsl` | `CSMain` | 上の 4 つのパスのコンピュート（置き場所は D-ENG-52） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheKeyTests.cpp` | — | 受け入れ条件 1。共通ヘッダを C++ で include して、キーの往復、近いセルや別の法線や別の段で衝突しないこと、ハッシュの分布、32bit キー 2 本の形が 64bit と同じ値を表すことを確かめる |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheReadbackTests.cpp` | — | 受け入れ条件 2。`test_cornell_box`（FR-GI-02 で作った）を 64 フレーム回し、パッチのバッファを読み戻して、赤い壁の近くの床パッチの R/G を求める（値を測る L2 なので doctest の GPU のテスト。D-TST-11） |
 

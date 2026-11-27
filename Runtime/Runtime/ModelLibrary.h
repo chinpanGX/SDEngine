@@ -5,11 +5,15 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
+#include <nlohmann/json_fwd.hpp>
+
 #include "Asset/AssetRegistry.h"
 #include "Asset/ModelData.h"
+#include "Asset/Vrm/MToonMaterialDesc.h"
 #include "Core/Reflection/ValueTypes.h"
 #include "Core/Result.h"
 #include "RenderPipeline/ModelUploader.h"
@@ -60,6 +64,16 @@ namespace SDEngine
 
         [[nodiscard]] uint32_t GetModelCount() const noexcept;
         [[nodiscard]] const Asset::ModelData& GetModel(uint32_t model) const;
+        // .vrm の MToon マテリアル（ModelData::materials と同じ並び。.vrm 以外は空）。
+        [[nodiscard]] std::span<const Asset::MToonMaterialDesc> GetMToonMaterials(uint32_t model) const;
+
+        // DocPatch（path は vrmMaterialOverrides/<index>/<key>）を、.vrm の MToon マテリアルへ当てる。載せたモデルは
+        // GPU 側の値も書き換える。モデルが無い、経路か値の形が違うときは false（FR-TOON-07）。
+        // 値が参照 {fileID: 0, guid, type: 3} のときは、テクスチャの上書き（D-EDT-37）。GUID からファイルを引いて
+        // モデルのテクスチャに足し、載せたモデルは次の UploadPending で載せ直す。
+        // 配線: App/SceneSource.cpp の DocPatch の受け口で、GUID から .vrm のパスを引き、この関数へ渡す。
+        [[nodiscard]] bool ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,
+                                                 const nlohmann::json& value);
 
         // まだ GPU に載せていないモデルを載せる。失敗したモデルは、それ以降も載せない（そのモデルを指す描画項目は
         // 描かない）。1 つでも失敗したら、最初の失敗の HRESULT を返す（ほかのモデルは載せ続ける）。
@@ -82,8 +96,16 @@ namespace SDEngine
             // .meta の subAssets の、type が Mesh と Material の行の fileID。書いてある順。
             std::vector<int64_t> mesh_file_ids;
             std::vector<int64_t> material_file_ids;
+            // .vrm の MToon マテリアル（materials と同じ並び）。.vrm 以外は空。
+            std::vector<Asset::MToonMaterialDesc> mtoon_materials;
+            // 読み込み直後の mtoon_materials の写し（上書きを外すときの、元のテクスチャの番号）。
+            std::vector<Asset::MToonMaterialDesc> original_mtoon_materials;
+            // テクスチャの上書きで足した画像の、GUID から ModelData::textures の番号。
+            std::unordered_map<std::string, int32_t> override_textures;
             bool uploaded = false;
             bool upload_failed = false;
+            // テクスチャの上書きで中身が変わった。載せていれば、次の UploadPending で載せ直す。
+            bool reupload = false;
         };
 
         enum class SubAssetType : uint8_t
@@ -121,6 +143,10 @@ namespace SDEngine
         [[nodiscard]] std::optional<uint32_t> LoadModel(const std::string& path);
         // 内蔵アセット（BuiltinAssets）を 1 つのモデルとして持つ。最初に引いたときに作る。
         [[nodiscard]] uint32_t LoadBuiltinModel();
+        // マテリアルのテクスチャの項目（key）を、guid のテクスチャのファイルに差し替える。guid
+        // が空なら、上書きを外して元の テクスチャへ戻す。引けない、画像（.png、.dds）でないときは警告を書いて false。
+        [[nodiscard]] bool ApplyTextureOverride(Model& model, size_t material, std::string_view key,
+                                                const std::string& guid);
 
         const Asset::AssetRegistry& registry;
         std::filesystem::path project_root;

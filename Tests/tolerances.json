@@ -77,6 +77,18 @@
     "description": "EV100 から求めた露出係数の、CPU の式と GPU から読み戻した値の相対誤差（float の同じ式なので絞れる）",
     "source": "40_検証 §3.7、FR-RND-02"
   },
+  "mtoon_cpu": {
+    "value": 1e-5,
+    "unit": "absolute",
+    "description": "MToon のシェーディングの共通ヘッダ（float の C++）と、double の CPU 参照実装との最大の絶対誤差",
+    "source": "FR-TOON-02、Q-TOON-06"
+  },
+  "mtoon_gpu": {
+    "value": 1e-4,
+    "unit": "scaled",
+    "description": "MToon のシェーディングの GPU の結果と CPU 参照実装の、成分ごとの |gpu - cpu| / max(1, |cpu|) の最大。暫定値（測った最大誤差を記録し、最後の人の確認で決める）",
+    "source": "FR-TOON-02、実装で確定すること"
+  },
   "debug_view_albedo": {
     "value": 1,
     "unit": "1/255",
@@ -112,5 +124,23 @@
     "unit": "ratio",
     "description": "RT の影と、Deferred の影（CSM。PCF を 0.5 で二値化）の、影か光かが食い違う画素の割合（幾何のある全画素に対する）",
     "source": "40_検証 §3.7、FR-GI-01"
+  },
+  "skinning_position": {
+    "value": 0.0001,
+    "unit": "m",
+    "description": "スキニングの GPU の変形後の頂点の位置と、CPU の基準実装（double）との差（各成分の最大）",
+    "source": "FR-TOON-05、Q-TOON-07"
+  },
+  "animation_pose_rotation": {
+    "value": 1e-5,
+    "unit": "成分",
+    "description": "アニメーションの姿勢（クォータニオンの成分。q と -q は同一視）と、CPU の基準実装（double）との差の最大",
+    "source": "FR-ANIM-02"
+  },
+  "animation_pose_translation": {
+    "value": 1e-5,
+    "unit": "m",
+    "description": "アニメーションの移動と、CPU の基準実装（double）との差の最大",
+    "source": "FR-ANIM-02"
   }
 }

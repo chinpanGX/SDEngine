@@ -62,7 +62,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[12_描画](../../仕
 8. `ResolveSunLight` を作る。テストを先に書く（下の 4）。`RenderExtractSystem` で太陽と Reflection Probe を `RenderScene` に詰める。
 9. `test_sky` の 3 つのシーンを作り、`Runtime.exe --scene test_sky_60 --frames N --capture` で候補画像を作って `Tests/Images/manifest.json` に `approved: false` で足す。40_検証 §3.8 の `test_sky` の行と中身が合っていることを確かめる。
 10. D-TST-12 の (2): 前のテストシーンの未承認の候補画像を作り直し、変更履歴（40_検証 §3.9）に要件 ID、シーン名、理由を書く（下の動作検証の表）。
-11. 「Deferred 描画の骨格」（FR-RND-01）の `test_furnace` のホワイトファーネスを、DFG LUT とマルチスキャッタリング補償がそろった状態で判定し直し、FR-RND-01 の状態の欄に結果を書く（[実装で確定すること](../../仕様書/実装で確定すること.md) の「IBL スタブ段階のホワイトファーネス」）。
+11. 「Deferred 描画の骨格」（FR-RND-01）の `test_furnace` のホワイトファーネスを、DFG LUT とマルチスキャッタリング補償がそろった状態で判定し直し、FR-RND-01 の状態の欄に結果を書く（[実装で確定すること](../../仕様書/実装で確定すること.md) の「IBL スタブ段階のホワイトファーネス」）。 `test_furnace` と `test_sponza` の候補画像も作り直し、変更理由を記録して「99 人の確認」に渡す（D-TST-21、D-PH-54）。
 
 ### テストコード（`Tests/Runtime.Tests/RenderPipeline/`、`Tests/Runtime.Tests/Scene/`）
 

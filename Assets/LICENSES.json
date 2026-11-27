@@ -182,6 +182,13 @@
       "checkedBy": "実装者"
     },
     {
+      "path": "Tests/Data/Toon/",
+      "source": "自作（Tools/Make-ToonTestVrm.ps1 で作る）",
+      "license": "自作",
+      "checkedOn": "2026-11-25",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Tests/Data/Volume/",
       "source": "自作",
       "license": "自作",

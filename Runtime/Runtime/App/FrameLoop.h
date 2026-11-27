@@ -1,0 +1,66 @@
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "Core/Result.h"
+#include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/SwapChain.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "Runtime/App/DebugTools.h"
+#include "Runtime/App/EditorConnection.h"
+#include "Runtime/App/GraphicsContext.h"
+#include "Runtime/App/SceneSource.h"
+#include "Runtime/App/SceneViewTools.h"
+#include "Runtime/CommandLine.h"
+
+namespace SDEngine::App
+{
+    using FrameClock = std::chrono::steady_clock;
+
+    // メインループが 1 フレームのあいだ使うもの。部品は参照で持つ（持ち主は RunApp）。
+    // std::optional<int32_t> を返す関数は、値があれば、その終了コードで終える。
+    struct FrameContext
+    {
+        const CommandLineOptions& options;
+        SceneSource& scene;
+        EditorConnection& connection;
+        GraphicsContext& graphics;
+        SceneViewTools& view_tools;
+        DebugTools& debug;
+        SceneRender& render;
+
+        uint32_t frame = 0;
+        FrameClock::time_point previous_frame = FrameClock::now();
+        // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
+        std::optional<int32_t> exit_request;
+        // 1 フレームのあいだだけ持つもの。
+        std::vector<std::string> reloaded_guids;
+        bool capture_in_flight = false;
+
+        RenderHardwareInterface::SwapChain& ActiveSwapChain()
+        {
+            return view_tools.ActiveSwapChain(*graphics.swap_chain);
+        }
+    };
+
+    // メインループ。値があれば、その終了コードで終える。
+    std::optional<int32_t> RunFrameLoop(FrameContext& context);
+
+    // フレームの先頭: エディタのメッセージの処理、Render Pipeline Asset の変更の反映。true なら、ループを終える。
+    bool ReceiveEditorCommands(FrameContext& context, FrameClock::time_point frame_start);
+
+    // システムの実行と、Scene View のカメラの取り出し。
+    void UpdateScene(FrameContext& context);
+
+    // コマンドの記録（クリア、Scene View、キャプチャ、遅れの測定）。FrameRecord.cpp。
+    std::optional<int32_t> RecordFrame(FrameContext& context, RenderHardwareInterface::CommandList& commands,
+                                       RenderHardwareInterface::Texture& back_buffer);
+
+    // 記録のあとの仕上げ（Present、AssetReloaded、PIX、読み戻し、統計）。値があれば、その終了コードで終える。
+    std::optional<int32_t> FinishFrame(FrameContext& context, RenderHardwareInterface::SwapChain& output,
+                                       Result<void> recorded, FrameClock::time_point frame_start);
+} // namespace SDEngine::App

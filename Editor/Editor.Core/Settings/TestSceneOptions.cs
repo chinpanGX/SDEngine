@@ -128,7 +128,16 @@ public sealed class TestSceneOptions
     {
         if (SelectAsset is not null)
         {
-            assetSelection.Select(SelectAsset);
+            // "パス#番号" は VRM のマテリアルのサブアセット（FR-TOON-07）。
+            var hash = SelectAsset.LastIndexOf('#');
+            if (hash > 0 && int.TryParse(SelectAsset.AsSpan(hash + 1), out var index))
+            {
+                assetSelection.SelectMaterial(SelectAsset[..hash], index);
+            }
+            else
+            {
+                assetSelection.Select(SelectAsset);
+            }
         }
     }
 }

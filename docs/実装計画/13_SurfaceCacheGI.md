@@ -18,3 +18,14 @@ DXR の基盤、パストレーサ、SCGI、Lighting ウィンドウ、GI のデ
 | GI デバッグパネル | FR-DBG-11 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](13_SurfaceCacheGI/FR-DBG-11.md) | 未着手 |
 | Realtime GI の状態パネル | FR-LGT-02 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-02.md) | 未着手 |
 | Active Override の表示 | FR-LGT-03 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-03.md) | 未着手 |
+
+## 作業の単位（D-PH-56）
+
+同じソースファイルを変える未着手の要件は、1 つの worktree の 1 つのブランチで、表の順に続けて作る。作業の単位は並列の worktree に分けない。要件ごとの流れ（実装、動作検証、レビュー）と状態の欄は、今までどおり要件ごとに進める。
+
+- 単位 13-A（ブランチ `impl/13`）: FR-GI-01 → FR-GI-06。`AccelerationStructure`、`RaytracingScene`、`ReferenceRaycaster` を両方が変える。
+- 単位 13-B: FR-GI-02 → FR-GI-03 → FR-GI-04 → FR-GI-05 → FR-DBG-11 → FR-LGT-02 → FR-LGT-03（表の順）。
+  - `SurfaceCacheFeature` を FR-GI-03、FR-GI-04、FR-GI-05、FR-LGT-02 が、`SurfaceCacheGlobalIllumination`、`SchedulePass`、`TracePass` を FR-GI-03、FR-GI-05 が、`DeferredLightingPass` を FR-GI-04、FR-GI-05 が、`SurfaceCacheDebugPanel` を FR-DBG-11、FR-LGT-02 が、`LightingWindow` を FR-LGT-02、FR-LGT-03 が変える。
+  - FR-GI-02 は、ほかと同じファイルを変えないが、FR-GI-03 の先に要るものなので、同じ単位に入れる。
+- 13-B は FR-GI-01 が先に要る。並列にしないときは、表の順に `impl/13` で全部を作る。並列にするなら、FR-GI-01 のあとに、FR-GI-06 を `impl/13b` で作ってよい（13-A の残りは 13-B と同じファイルを変えない）。
+- ほかのまとまりと共有するファイル（作業の単位を広げない）: `RaytracingScene` は 15 の FR-GI-07 も、`RaytracingSupport` は 15 の FR-GI-07-SER も、`CommandList` は 09 の FR-PP-01 と 15 の FR-RG-08、FR-GI-07-SER も、`ImageCompare` は 15 の FR-RND-08 も、`DeferredLightingPass` は 10 の FR-RND-07 と 15 の FR-RND-09 も、`LightingWindow` は 08 の FR-LGT-01 も、`RenderExtractSystem.cpp` は 08 と 09 の要件も変える。15 の要件は 13 の GI を先に要るので、13 に入れない。まとまりの番号の順に作る。

@@ -19,7 +19,7 @@
 | RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheAllocatePass.cpp`、`SurfaceCacheSchedulePass.cpp`、`SurfaceCacheTracePass.cpp`、`SurfaceCacheEvictPass.cpp`（FR-GI-03 で作ったもの。変える） | — | 4 つのパスを `SetQueue(QueueType::Compute)` で登録する（FR-RG-08 の決めたことの 2）。各パスが読む・書くバッファとテクスチャ（キャッシュのハッシュ表、パッチの並び、BLAS / TLAS、GBuffer の深度と法線）を、すべて宣言で書く（暗黙の順番に頼らない。決めたこと 2） |
 | RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.h/.cpp`（変える） | `SurfaceCacheGIFeature` | 4 つのパスの登録の順と、Resolve 以降（グラフィックス）との依存を宣言でつなぐ。キャッシュの本体（フレームをまたいで持つバッファ）は、Render Graph に取り込んだリソースとして渡し、フレームの終わりの状態（`final_state`）を `UnorderedAccess` にそろえる（次のフレームの Allocate がコンピュートのキューで読む。決めたこと 3） |
 | RenderPipeline | `RenderPipeline/RaytracingScene.h/.cpp`（「DXR 基盤とレイクエリ影」FR-GI-01 で作ったもの。確かめる） | — | TLAS の作り直しと BLAS の更新（「スキニングメッシュの BLAS 更新」FR-GI-06）は、グラフィックスのキューに残し、Trace の前に依存として宣言する（Trace がコンピュートのキューで TLAS を読む） |
-| シェーダ | `Runtime/Shaders/SurfaceCache/Allocate.hlsl`、`Schedule.hlsl`、`Trace.hlsl`、`Evict.hlsl`（FR-GI-03 で作ったもの） | `CSMain` | 中身は変えない。コンピュートのキューでも同じルートシグネチャで動くことを確かめる（ピクセルシェーダの可視性を使わない） |
+| シェーダ | `Runtime/Shaders/SurfaceCache/Allocate.hlsl`、`Runtime/Shaders/SurfaceCache/Schedule.hlsl`、`Runtime/Shaders/SurfaceCache/Trace.hlsl`、`Runtime/Shaders/SurfaceCache/Evict.hlsl`（FR-GI-03 で作ったもの） | `CSMain` | 中身は変えない。コンピュートのキューでも同じルートシグネチャで動くことを確かめる（ピクセルシェーダの可視性を使わない） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheQueueTests.cpp` | — | SCGI の Feature が組むパスの並びを、デバイス無しのグラフで確かめる（4 つが `Compute`、Resolve 以降が `Graphics`、キューをまたぐ依存に待ち合わせが入る） |
 | テスト | `Tests/RunTests.bat` の `L2 async-variants`、`L2 async-queues`、`L2 async-frame-time`（FR-RG-08 で作ったもの） | — | 同じ行で判定する。`Test-RenderGraphQueues.ps1` に渡すパスの名前に、SCGI の 4 つを入れておく（FR-RG-08 で入れてあれば変えない） |
 

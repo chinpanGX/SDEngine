@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、Claude だけで完結する: 実装と失敗の直しは Sonnet、動作検証は Sonnet、コードレビューは土台と大きい差分を Opus、ほかを Sonnet のサブエージェントに任せる（D-PH-40、D-PH-48）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
+description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、画像の承認を Codex に依頼する。 実装と失敗の直しは Fable、動作検証は Sonnet、コードレビューは土台と大きい差分を Opus、ほかを Sonnet のサブエージェントに任せる（D-PH-40、D-PH-48、D-PH-58）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
 argument-hint: "[開始するまとまりの番号（省略すると Get-PlanStatus の次の要件から）]"
 ---
 
@@ -18,10 +18,11 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 4. worktree の状態を確かめる: `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -List`（4 つの worktree のブランチ、未コミットの変更の数、main にマージ済みか）。未コミットの変更（busy）があれば、その要件の続きとして、要件の担当に同じ要件を渡す（要件の担当が続きから始める）。**worktree を新しく作らない、消さない**（D-PH-43）。無い worktree は、次の `Use-Worktree.ps1 -Slot` が作る。
 5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、要件の担当に、要件 ID `NFR-01`、補足「続き: 直す内容: D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる。動作検証の条件は『Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること』。コミットのメッセージは『ビルドの対象を Arm64 にした（D-ENV-14）』。NFR-01 の状態の欄は変えない（Set-PlanStatus.ps1 を呼ばない）」を渡す。
 
-## 0.5 並行して進める（D-PH-34、D-PH-35）
+## 0.5 並行して進める（D-PH-34、D-PH-35、D-PH-56）
 
 - 実装専用の worktree は `C:\Work\SDEngine-impl`、`SDEngine-impl2`、`SDEngine-impl3`、`SDEngine-impl4`（slot 1〜4）。各 worktree に同時に 1 要件まで割り当てる。worktree は使い回し、ほかの場所に新しく作らない（D-PH-43）。
 - `pwsh -NoProfile -File docs/tools/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <他で実装中のID>]` で候補を出す。互いに依存せず、同じファイルやクラスを作らない要件を選び、担当にパスとブランチを渡す。ビルドとテストは割り当て先で実行する。
+- **作業の単位は分けない（D-PH-56）。** まとまりのファイルの「作業の単位」の節にある要件（同じソースファイルを変えるもの）は、1 つの worktree の 1 つのブランチに割り当て、表の順に 1 要件ずつ続けて作る。単位の一部だけを別の worktree に渡さない。同じファイルを変える要件は `pwsh -NoProfile -File docs/tools/Get-PlanFileOverlap.ps1 -Group <番号>` で確かめる（登録のファイルだけの重なりは単位にしない）。
 - 同じまとまりを分担する場合の枝名と取り込みは development-rules §5 に従う。**見回りは Monitor で行う（D-PH-46）。** 担当を起こしているあいだは、Monitor ツール（`timeout_ms: 1800000`）で `pwsh -NoProfile -File C:/Work/SDEngine/Tools/Watch-Worktrees.ps1` を動かし、出た行にだけ反応する。`COMMIT` は記録だけでよい（返事は担当の知らせで受ける）。`STALL` は、その worktree の担当が止まった疑いなので、`git -C <worktree> log -1` と status を見て、担当が生きていれば SendMessage で続きを頼み、終わっていれば同じ要件で起こし直す。`END`（30 分の期限）が来たら、Monitor を起こし直す。固定の時間ごとに `date`、`git status`、`ListAgents` を回して見回らない（そのたびに大きな文脈を読み直すため）。**担当の終わりの知らせ（task-notification の completed）が来たのに 1 行の返事が無いときは、見回りを待たずに、すぐ `git -C <worktree> log -1` と status を見て SendMessage で続きを頼む（D-PH-38）。** 担当を起こすプロンプトには「サブエージェントと長いコマンドは前面で待ち、返事の 1 行を出すまでターンを終えない」と書く。main へのマージは 1 つずつ行う。
 
 ## 1. まとまりの初めに
@@ -54,16 +55,17 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 ## 3. まとまりの終わりに
 
 0. **残ったレビュー（D-PH-34）:** `git -C <worktree> log main..HEAD --format=%B` の、`レビュー待ち: <ID>` の行の ID から、`レビュー済み: <ID>` の行がある ID を除いたものが残り。残りの要件をまとめて、補足「続き: まとめてレビュー: <ID>,<ID>,...」で要件の担当を 1 つ起こし、返事を §2 の 2 と同じに判定する。残りが無くなってから 1 へ。
-1. `pwsh -NoProfile -File Tools/Run-Tests.ps1 -WorkTree <worktree>`（Debug。絞り込み無しで、UI 自動化と画像テストも全部）と、`-Configuration Release -Filter none -NoImages`（Release はビルドと単体テストだけ。D-PH-51）を実行し（`RUNNING` なら同じコマンドをくり返す。D-PH-42）、結果を確かめる（保留と未検証の要件の分を除いて PASS であること。D-PH-33）。落ちたら、関係する要件の担当を「続き: 直す内容」で起こして直す。直したあとは全体を回し直さず、落ちた項目と、直しが触ったプロジェクトのビルドとテストだけを、落ちた構成で絞って回す（D-PH-51）。
+1. `pwsh -NoProfile -File Tools/Run-Tests.ps1 -WorkTree <worktree> -NoImages`（Debug。絞り込み無しで、UI 自動化は全部。画像テストは回さない。D-PH-54）と、`-Configuration Release -Filter none -NoImages`（Release はビルドと単体テストだけ。D-PH-51）を実行し（`RUNNING` なら同じコマンドをくり返す。D-PH-42）、結果を確かめる（保留と未検証の要件の分を除いて PASS であること。D-PH-33）。落ちたら、関係する要件の担当を「続き: 直す内容」で起こして直す。直したあとは全体を回し直さず、落ちた項目と、直しが触ったプロジェクトのビルドとテストだけを、落ちた構成で絞って回す（D-PH-51）。
 2. `main`（`C:\Work\SDEngine`）で `git merge --no-ff impl/<番号>`。
    - docs だけの衝突は、両方の内容を残して直す（決定記録は両方の行を残す）。コードの衝突は、両方の変更の意図がはっきりしているもの（ビルドのファイル（`.vcxproj`、`.csproj`、`.slnx`）に両方が足したファイルの行、別々の関数や項目を足しただけの所）は、両方を残して解く。解いたら、そのブランチで Debug の `RunTests.bat` を通してからコミットする（D-ENV-16）。同じ所を両方が違う形に書き換えていて、どちらを取るか決められない衝突は、マージを中止して報告して終わる。マージする前に、相手の worktree で要件の担当が動いていないことを確かめる（作業中の worktree に `main` をマージしない）。
    - `main` に、ほかのセッションの未コミットの変更があってマージできないときは、触らずに 10 分おいてやり直す。3 回だめなら報告して終わる。
-3. `main` で `Update-DocsIndex.ps1` と `Test-Docs.ps1`。直したら、そのファイルだけをコミットする。
-4. `git branch -d impl/<番号>`（worktree は消さない。次のまとまりで `Use-Worktree.ps1` が別のブランチに切り替える。D-PH-43）。次のまとまりへ（§1）。
+3. マージ後、進める役は [Codex への画像承認依頼](../../../docs/実装計画/99_人の確認.md#codex-への画像承認依頼) を実行する。対象がある場合は Codex CLI で判定を受け、記録と差し戻し対応を行う（D-PH-55）。
+4. `main` で `Update-DocsIndex.ps1` と `Test-Docs.ps1` を実行し、この判定で更新したマニフェスト、変更履歴、索引などをまとめてコミットする。
+5. `git branch -d impl/<番号>`（worktree は消さない。次のまとまりで `Use-Worktree.ps1` が別のブランチに切り替える。D-PH-43）。次のまとまりへ（§1）。
 
 ## 4. 最後に
 
-すべてのまとまりが終わったら（15 まで）、`99_人の確認.md` は**行わずに**、次を報告して終わる:
+すべてのまとまりが終わったら（15 まで）、同じ承認手順で `main` の未承認画像全体を確認し、未依頼または再判定可能な候補を Codex に渡す。画像ごとの結果、残る利用者の L3、次の項目を報告する。
 
 - まとまりごとの状態の数（`Get-PlanStatus.ps1`）
 - 保留にした要件と理由、`stash` に退避したもの

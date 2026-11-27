@@ -1,0 +1,81 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+
+#include "Runtime/CommandLine.h"
+#include "Core/Result.h"
+#include "Core/DebugPanel.h"
+#include "Core/FrameStats.h"
+#include "EditorLink/DebugPanelService.h"
+#include "EditorLink/FrameCaptureService.h"
+#include "EditorLink/PixCaptureService.h"
+#include "EditorLink/RenderGraphSnapshotSender.h"
+#include "EditorLink/StatsSender.h"
+#include "EditorLink/Sync/SyncReceiver.h"
+#include "RenderGraph/PassTimingAverager.h"
+#include "RenderGraph/RenderGraph.h"
+#include "RenderHardwareInterface/Readback.h"
+#include "Runtime/LatencyMeasurement.h"
+
+namespace SDEngine::App
+{
+    struct EditorConnection;
+    struct GraphicsContext;
+    struct SceneSource;
+
+    // グローバルな表示元の解除は、宣言の寿命の終わりに行う（メンバーの位置で、壊す順が決まる）。
+    struct VolumeDebugPanelReset
+    {
+        ~VolumeDebugPanelReset();
+    };
+    struct LatencyObserverReset
+    {
+        EditorLink::SyncReceiver& receiver;
+
+        ~LatencyObserverReset();
+    };
+    struct PassTimingPanelReset
+    {
+        ~PassTimingPanelReset();
+    };
+    struct DisplayStatsPanelReset
+    {
+        ~DisplayStatsPanelReset();
+    };
+
+    // デバッグと計測の道具（PIX、Stats、Rendering Debugger のパネル、CaptureFrame、--measure-latency、
+    // Render Graph Viewer への送信、Display Stats）。GraphicsContext より後ろに置く（capture_readback は
+    // frames より先に壊す）。
+    struct DebugTools
+    {
+        explicit DebugTools(EditorLink::SyncReceiver& receiver) : latency_observer_reset{receiver}
+        {
+        }
+
+        // エディタへ送るサービスと、パネルの表示元を入れる。RuntimeReady を送り、ハートビートを始める。
+        static Result<std::unique_ptr<DebugTools>, int32_t> Create(const CommandLineOptions& options,
+                                                                   SceneSource& scene, EditorConnection& connection,
+                                                                   GraphicsContext& graphics);
+
+        std::optional<EditorLink::PixCaptureService> pix_service;
+        std::optional<EditorLink::StatsSender> stats_sender;
+        DebugPanels debug_panels;
+        VolumeDebugPanelReset volume_debug_panel_reset;
+        std::optional<EditorLink::DebugPanelService> debug_service;
+        std::optional<EditorLink::FrameCaptureService> frame_capture;
+        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> capture_readback;
+        std::optional<LatencyMeasurement> latency;
+        LatencyObserverReset latency_observer_reset;
+        RenderGraph::RenderGraph frame_graph;
+        std::optional<EditorLink::RenderGraphSnapshotSender> render_graph_sender;
+        RenderGraph::PassTimingAverager pass_timing_averager{60};
+        PassTimingPanelReset pass_timing_panel_reset;
+        FrameStats frame_stats;
+        uint64_t last_gpu_timings_frame = 0;
+        float latest_gpu_milliseconds = 0.0f;
+        bool has_gpu_milliseconds = false;
+        DisplayStatsPanelReset display_stats_panel_reset;
+    };
+} // namespace SDEngine::App

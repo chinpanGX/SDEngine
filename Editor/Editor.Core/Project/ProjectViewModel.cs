@@ -370,6 +370,17 @@ public sealed partial class ProjectViewModel : ObservableObject
         {
             AssetSelection?.Select(item.RelativePath);
         }
+        else if (item.SubAssetFileId is { } sub && item.AssetType == AssetTypeResolver.Material
+            && sub.ParentPath.EndsWith(".vrm", StringComparison.OrdinalIgnoreCase) && _database is not null)
+        {
+            // VRM のマテリアルのサブアセット（FR-TOON-07）。番号は、.meta のサブアセットの中の Material の並び順（glTF の materials の順）。
+            var index = _database.GetSubAssets(sub.ParentPath).Where(entry => entry.Type == AssetTypeResolver.Material).ToList()
+                .FindIndex(entry => entry.FileId == sub.FileId);
+            if (index >= 0)
+            {
+                AssetSelection?.SelectMaterial(sub.ParentPath, index);
+            }
+        }
     }
 
     private sealed class EmptyAssetFileSystem : IAssetFileSystem

@@ -119,6 +119,21 @@ public sealed class AssetReferenceCatalog
         return path;
     }
 
+    /// <summary>
+    /// 参照が VRM のマテリアル（サブアセット）を指すときの、VRM のパスとマテリアルの番号（.meta のサブアセットの Material の並び順。FR-TOON-07）。
+    /// それ以外は null。
+    /// </summary>
+    public (string Path, int Index)? FindVrmMaterial(JsonNode? reference)
+    {
+        if (FindPath(reference) is not { } path || !path.EndsWith(".vrm", StringComparison.OrdinalIgnoreCase)
+            || reference is not JsonObject json || json["fileID"] is not JsonValue idNode || !idNode.TryGetValue<long>(out var fileId))
+        {
+            return null;
+        }
+        var index = _database.GetSubAssets(path).Where(sub => sub.Type == AssetTypeResolver.Material).ToList().FindIndex(sub => sub.FileId == fileId);
+        return index >= 0 ? (path, index) : null;
+    }
+
     private static bool MatchesName(IReadOnlyList<string> terms, string name)
     {
         return terms.All(term => name.Contains(term, StringComparison.OrdinalIgnoreCase));

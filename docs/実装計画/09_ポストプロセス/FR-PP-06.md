@@ -2,11 +2,11 @@
 
 | 項目 | 内容 |
 |---|---|
-| まとまり | [10 TAAと画面空間エフェクト](../10_TAAと画面空間エフェクト.md) |
+| まとまり | [09 ポストプロセス](../09_ポストプロセス.md) |
 | 仕様書 | [14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §2、§3.1 の D-PP-01 の順、§3.2 の表と注、D-PP-05、D-PP-07）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表（画素位置の計算）と §3.8 の `test_pp_<effect>`、決定記録（D-ENG-52、D-TST-09、D-TST-11、D-TST-12）、[coding-style](../../rules/coding-style.md) から作った。名前は 09 の作業の計画（`PostProcessPass`、`Overrides/`、`BloomPass` の `AddBloomPasses`、`UberPass`、`test_pp_<effect>` の共通のシーン）と、FR-PP-05 の `PaniniProjection.h`（CPU と HLSL の共通ヘッダ）に合わせた。
+仕様書の要件と受け入れ条件（[14_ポストプロセス](../../仕様書/描画/14_ポストプロセス.md) §2、§3.1 の D-PP-01 の順、§3.2 の表と注、D-PP-05、D-PP-07）、[40_検証](../../仕様書/品質/40_検証.md) の許容値の表（画素位置の計算）と §3.8 の `test_pp_<effect>`、決定記録（D-ENG-52、D-TST-09、D-TST-11、D-TST-12）、[coding-style](../../rules/coding-style.md) から作った。名前は 09 の作業の計画（`PostProcessPass`、`Overrides/`、`BloomPass` の `AddBloomPasses`、`UberPass`、`test_pp_<effect>` の共通のシーン）に合わせた。CPU と HLSL の共通ヘッダは、この要件で初めて置く（あとの FR-PP-05 の `PaniniProjection.h` も同じ置き方にする）。2026-11-25 に、まとまり 10 から 09 の FR-PP-02 のあとへ移した（D-PH-56。`UberPass` と `Uber.hlsl` を変える要件を 1 つのブランチで続けて作るため）。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | RenderPipeline | `RenderPipeline/PostProcess/Overrides/ScreenSpaceLensFlare.h/.cpp` | `SDEngine::RenderPipeline::ScreenSpaceLensFlare` | Intensity、Tint、Bloom Mip、First / Secondary / Warped Flare の倍率、Streaks（Multiplier、Length、Orientation、Threshold）ほか。全項目、既定値、範囲は URP 6.7 のドキュメントから一覧を作り、出典の URL を付ける（§3.2 の注）。`IsActive()` は Intensity > 0（URP と同じ条件にする） |
 | RenderPipeline | `RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h/.cpp` | `AddScreenSpaceLensFlarePass` | Bloom の縮小の段（Bloom Mip で選ぶ段。FR-PP-02 の `AddBloomPasses` が作るもの）から明るい所を取り出し、画面の中心について反転・拡大したフレアの像と、Streaks（横に伸ばすぼかし）を作る。D-PP-01 の順で Bloom のあと、Uber の前。Bloom が無効（Intensity 0）のときは URP と同じ扱いにする（URP のソースで、Bloom が無効のときに縮小の段を作るかを確かめて合わせる。決めたこと） |
-| RenderPipeline | `Runtime/Shaders/PostProcess/ScreenSpaceLensFlare.h` | `LensFlareGhostPosition(Float2 light_uv, float scale)` | フレアの像の位置の式。CPU と HLSL で同じ形の共通ヘッダ（FR-PP-05 の `PaniniProjection.h` と同じ置き方）。テストの期待に使う |
+| RenderPipeline | `Runtime/Shaders/PostProcess/ScreenSpaceLensFlare.h` | `LensFlareGhostPosition(Float2 light_uv, float scale)` | フレアの像の位置の式。CPU と HLSL で同じ形の共通ヘッダ（`Runtime/Shaders/PostProcess/` に置く。あとの FR-PP-05 の `PaniniProjection.h` も同じ置き方）。テストの期待に使う |
 | RenderPipeline（足す） | `RenderPipeline/PostProcess/UberPass.h/.cpp`、`Runtime/Shaders/PostProcess/Uber.hlsl` | — | フレアの出力を合成する。合成の位置は URP の Uber に合わせる（Bloom の合成と同じ所で足す。「実装で確かめること」） |
 | RenderPipeline（足す） | `RenderPipeline/PostProcess/PostProcessPass.cpp` | — | Screen Space Lens Flare のスタブ（FR-PP-01）を、上のパスの呼び出しに替える。`VolumeStack::IsActive<ScreenSpaceLensFlare>()` が false なら足さない（FR-VOL-04） |
 | シェーダ | `Runtime/Shaders/PostProcess/ScreenSpaceLensFlare.hlsl` | `CSMain` | フレアと Streaks の式 |

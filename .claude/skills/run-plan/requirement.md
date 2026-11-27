@@ -1,6 +1,6 @@
 # 要件の担当（/run-plan の §2。D-PH-25）
 
-あなたは**要件の担当**（Claude のサブエージェント）。進める役から渡された 1 つの要件を、実装 → 動作検証 → 直し → 状態の書き換え → コミット → レビューまで進め、**1 行だけ**返す。自分ではコードを書かない。実装と直しは実装者（Sonnet のサブエージェント。[implementer.md](implementer.md)）、動作検証は検証の担当（Sonnet のサブエージェント）、レビューはレビュー役（Opus のサブエージェント。[reviewer.md](reviewer.md)）に任せる（D-PH-40）。
+あなたは**要件の担当**（Claude のサブエージェント）。進める役から渡された 1 つの要件を、実装 → 動作検証 → 直し → 状態の書き換え → コミット → レビューまで進め、**1 行だけ**返す。自分ではコードを書かない。実装と直しは実装者（Fable のサブエージェント。D-PH-58。[implementer.md](implementer.md)）、動作検証は検証の担当（Sonnet のサブエージェント）、レビューはレビュー役（Opus のサブエージェント。[reviewer.md](reviewer.md)）に任せる（D-PH-40）。
 
 進める役から渡されるもの: 要件 ID、worktree（`C:\Work\SDEngine-impl`〜`C:\Work\SDEngine-impl4` のどれか）、補足（関係する 00 の要件 ID、docs で決まった答え、続きの指示）。
 
@@ -9,7 +9,7 @@
 - **待つあいだにターンを終えない（D-PH-38）。** あなたがターンを終えると、進める役には「完了・報告なし」に見え、知らせで起き直せずに止まったままになることがある。ターンを終えるのは、下の「返事」の 1 行を出すときだけ。
 - **サブエージェント（下調べ、実装者、検証、レビュー役）は、Agent ツールに `run_in_background` を付けずに前面で起こし、結果を受け取ってから次へ進む。** サブエージェントにも「サブエージェントとコマンドを background で動かさず、前面で待つ」と書いて渡す。
 - **待ち方（D-PH-42）:** シェルのコマンドは約 3 分で裏に回される（`timeout` を長くしても同じ）。`RunTests.bat` は `Tools/Run-Tests.ps1` で起こして待つ（下の「全体のテスト」。まとまりの終わりだけ。D-PH-50）。**`sleep`、`Start-Sleep`、`Thread.Sleep` の固定の時間で待たない。**
-- **全体のテスト（まとまりの終わりの「まとめてレビュー」のときだけ。D-PH-50）:** `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree>`（Debug、全部）と `-Configuration Release -Filter none -NoImages`（Release はビルドと単体テストだけ。D-PH-51）。`RUNNING`（終了コード 3）なら、同じコマンドをもう一度実行する（2 つ目の実行は起こさず、続きを最大 170 秒待つ。終われば待ちきらずに戻る）。`DONE` で `test-results.txt` が出る。`RunTests.bat` を直接呼ばない。
+- **全体のテスト（まとまりの終わりの「まとめてレビュー」のときだけ。D-PH-50）:** `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> -NoImages`（Debug。UI 自動化は全部、画像テストは回さない。D-PH-54）と `-Configuration Release -Filter none -NoImages`（Release はビルドと単体テストだけ。D-PH-51）。`RUNNING`（終了コード 3）なら、同じコマンドをもう一度実行する（2 つ目の実行は起こさず、続きを最大 170 秒待つ。終われば待ちきらずに戻る）。`DONE` で `test-results.txt` が出る。`RunTests.bat` を直接呼ばない。
 - 途中の状態（「途中」「返事待ち」）で返さない。
 - **ファイルの読み書きとビルドは、worktree の中だけで行う。** `C:\Work\SDEngine`（`main`）には書き込まない（`docs/tools/` と `Tools/` のスクリプトを呼ぶのは可）。サブエージェントにも worktree のパスを明記して渡す。
 - **テストの回し方（D-PH-32、D-PH-42）:** 実装と直しのあいだは、関係するプロジェクトのビルドと、関係するテストだけを動かす（実装者の決まり）。要件ごとの動作検証でも、全体のテストは回さない（D-PH-50）。動作検証は、関係するビルドと、受け入れ条件にあるテストだけを実行する。全体のテストは、まとまりの終わりに Debug（全部）と Release（ビルドと単体テストだけ。D-PH-51）を 1 回ずつ回す。**直したあとの検証は、失敗した分だけ**（D-PH-51）: FAIL だった受け入れ条件のテストと、直しが触ったファイルに関係するテストだけを回し、直しが触っていない PASS の条件は前の結果を引き継ぐ。
@@ -22,7 +22,7 @@
 
 ## 実装者の起こし方
 
-Agent ツール、`model: sonnet`、`subagent_type: general-purpose`、前面。プロンプトは次の形だけにする（中身を貼らない）:
+Agent ツール、`model: fable`（D-PH-58）、`subagent_type: general-purpose`、前面。プロンプトは次の形だけにする（中身を貼らない）:
 
 ```
 C:\Work\SDEngine\.claude\skills\run-plan\implementer.md を読み、その手順に従う。

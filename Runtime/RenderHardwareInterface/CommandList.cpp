@@ -698,6 +698,32 @@ namespace SDEngine::RenderHardwareInterface
         this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, &box);
     }
 
+    void CommandList::CopyStencilPixelToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback)
+    {
+        Check(depth.GetFormat() == Format::D32FloatS8X24Uint, "ステンシルの読み戻しは D32FloatS8X24Uint だけ");
+        Check(x < depth.GetWidth() && y < depth.GetHeight(), "読み戻しの画素が深度テクスチャの外");
+        Check(readback.GetWidth() == 1 && readback.GetHeight() == 1, "ステンシルの読み戻しのバッファは 1 x 1");
+        this->Transition(depth, D3D12_RESOURCE_STATE_COPY_SOURCE);
+
+        D3D12_TEXTURE_COPY_LOCATION destination = {};
+        destination.pResource = readback.GetResource();
+        destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+        destination.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8_UINT;
+        destination.PlacedFootprint.Footprint.Width = 1;
+        destination.PlacedFootprint.Footprint.Height = 1;
+        destination.PlacedFootprint.Footprint.Depth = 1;
+        destination.PlacedFootprint.Footprint.RowPitch = readback.GetRowPitch();
+
+        // ステンシルの面は面 1（ミップ 1 枚、配列 1 枚なので、サブリソースの番号も 1）。
+        D3D12_TEXTURE_COPY_LOCATION source = {};
+        source.pResource = depth.GetResource();
+        source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+        source.SubresourceIndex = 1;
+
+        const D3D12_BOX box = {x, y, 0, x + 1, y + 1, 1};
+        this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, &box);
+    }
+
     void CommandList::CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,
                                           const SubresourceFootprint& footprint)
     {

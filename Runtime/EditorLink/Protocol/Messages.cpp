@@ -87,7 +87,7 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(position), SDENGINE_FIELD(normal))
     SDENGINE_MESSAGE(QueryNodeTree, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(QueryNodeTreeResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(error),
-                     SDENGINE_FIELD(nodes), SDENGINE_FIELD(meshes), SDENGINE_FIELD(materials))
+                     SDENGINE_FIELD(nodes), SDENGINE_FIELD(meshes), SDENGINE_FIELD(materials), SDENGINE_FIELD(skins))
     SDENGINE_MESSAGE(DumpWorld, MessageKind::Query, SDENGINE_FIELD(guid))
     SDENGINE_MESSAGE(DumpWorldResult, MessageKind::Response, SDENGINE_FIELD(found), SDENGINE_FIELD(entity_count),
                      SDENGINE_FIELD(components))

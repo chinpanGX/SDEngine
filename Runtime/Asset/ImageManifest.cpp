@@ -39,7 +39,9 @@ namespace SDEngine::Asset
             {
                 manifest.entries[name] = {.approved = value.at("approved").get<bool>(),
                                           .gpu_name = value.at("gpu_name").get<std::string>(),
-                                          .driver_version = value.at("driver_version").get<std::string>()};
+                                          .driver_version = value.at("driver_version").get<std::string>(),
+                                          .args = value.value("args", std::vector<std::string>{}),
+                                          .scene = value.value("scene", std::string{})};
             }
         }
         catch (const std::bad_alloc&)
@@ -64,6 +66,14 @@ namespace SDEngine::Asset
                 images[name] = {{"approved", entry.approved},
                                 {"gpu_name", entry.gpu_name},
                                 {"driver_version", entry.driver_version}};
+                if (!entry.args.empty())
+                {
+                    images[name]["args"] = entry.args;
+                }
+                if (!entry.scene.empty())
+                {
+                    images[name]["scene"] = entry.scene;
+                }
             }
             const nlohmann::json json = {{"images", images}};
             std::ofstream stream(path, std::ios::binary | std::ios::trunc);
