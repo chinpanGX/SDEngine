@@ -190,5 +190,17 @@
     "unit": "relative",
     "description": "Compensation を +1 にしたときの Scene Color が 2 倍になる比の、相対誤差の最大",
     "source": "FR-PP-03"
+  },
+  "taa_reprojection_pixels": {
+    "value": 0.5,
+    "unit": "px",
+    "description": "既知のカメラの移動のあと、TAA が引く履歴の位置と、ジッタを除いた前のフレームの行列で求めた位置との距離の最大",
+    "source": "FR-RND-06"
+  },
+  "taa_temporal_stability": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "静止カメラで 60 フレーム描いた最終出力（8 ビット）の、画素ごとの標準偏差の平均（暫定値。L1 taa-stability）",
+    "source": "FR-RND-06"
   }
 }

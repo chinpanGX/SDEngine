@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -115,6 +116,9 @@ namespace SDEngine
         bool play = false;
         // 値があれば、1 フレームの経過時間をこの秒に固定する（--fixed-delta。FR-ANIM-03）。
         std::optional<double> fixed_delta;
+        // 値があれば、2 フレーム目から毎フレームの始めに、描くカメラの位置にこの量（m。x, y, z）を足す
+        // （--camera-motion。FR-RND-06）。ECS のシーンのテストシーンだけ。
+        std::optional<std::array<float, 3>> camera_motion;
         // true なら、書き出す画像を Motion Vectors にする（--capture-texture MotionVectors。FR-ANIM-03）。
         // R = 0.5 + 32 * x、G = 0.5 + 32 * y、B = 0（0〜1 に丸める。x と y は UV の単位）。
         bool capture_motion_vectors = false;

@@ -230,6 +230,7 @@ namespace SDEngine::App
         request.animation_time = options.animation_time;
         request.play = options.play;
         request.fixed_delta = options.fixed_delta;
+        request.camera_motion = options.camera_motion;
         request.capture_motion_vectors = options.capture_texture == "MotionVectors";
         if (options.resolution)
         {

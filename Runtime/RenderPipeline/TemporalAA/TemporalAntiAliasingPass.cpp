@@ -118,6 +118,9 @@ namespace SDEngine::RenderPipeline
                 // TemporalAA.hlsl の cbuffer（スカラーだけ）。
                 Rhi::CommandList& commands = context.GetCommandList();
                 commands.SetDescriptorHeaps(*s->heap);
+                // 作ったばかりの RT は、最初に Clear か Discard をしないと Draw できない（Debug Layer の ID 1422）。
+                // 全画面を上書きするので、毎フレーム消しても結果は変わらない。
+                commands.ClearRenderTarget(context.GetTexture(s->taa_output), {0.0f, 0.0f, 0.0f, 0.0f});
                 commands.SetPipeline(*s->root, *s->temporal_aa, context.GetTexture(s->taa_output));
                 commands.SetViewportAndScissor(s->width, s->height);
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};

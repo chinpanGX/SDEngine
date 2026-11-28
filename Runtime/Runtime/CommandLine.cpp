@@ -43,6 +43,29 @@ namespace SDEngine
             }
             return resolution;
         }
+
+        // `,` 区切りのちょうど 3 つの数（--camera-motion）。
+        std::optional<std::array<float, 3>> ParseVector3(std::string_view text)
+        {
+            std::array<float, 3> values{};
+            for (size_t component = 0; component < values.size(); ++component)
+            {
+                const auto separator = text.find(',');
+                const bool is_last = component + 1 == values.size();
+                if (is_last != (separator == std::string_view::npos))
+                {
+                    return std::nullopt;
+                }
+                const std::string_view part = text.substr(0, separator);
+                const auto [end, error] = std::from_chars(part.data(), part.data() + part.size(), values[component]);
+                if (error != std::errc() || end != part.data() + part.size())
+                {
+                    return std::nullopt;
+                }
+                text = is_last ? std::string_view() : text.substr(separator + 1);
+            }
+            return values;
+        }
     }
 
     Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
@@ -152,7 +175,7 @@ namespace SDEngine
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
-                     argument == "--report-exposure")
+                     argument == "--report-exposure" || argument == "--camera-motion")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -187,6 +210,15 @@ namespace SDEngine
                         return std::unexpected(std::format("--fixed-delta の値が数でない: {}", *value));
                     }
                     options.fixed_delta = seconds;
+                }
+                else if (argument == "--camera-motion")
+                {
+                    const auto motion = ParseVector3(*value);
+                    if (!motion)
+                    {
+                        return std::unexpected(std::format("--camera-motion は <x>,<y>,<z> の数で書く: {}", *value));
+                    }
+                    options.camera_motion = *motion;
                 }
                 else if (argument == "--capture-texture")
                 {
