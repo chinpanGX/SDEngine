@@ -40,6 +40,7 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
@@ -341,6 +342,7 @@ namespace SDEngine::Tests
             view.draw_mode = draw_mode;
             view.debug_view_mode = debug_view_mode;
             view.skip_render_features = this->skip_render_features;
+            view.temporal_history = &this->temporal_history;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
                                    output_handle, this->volume_stack);
@@ -532,6 +534,8 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderPipeline::DeferredRenderer> renderer;
         std::unique_ptr<RenderHardwareInterface::Texture> output;
         std::unique_ptr<RenderHardwareInterface::Texture> depth;
+        // TAA の履歴。RenderScene のカメラが TAA のときだけ使われる。
+        RenderPipeline::TemporalHistory temporal_history;
         std::unique_ptr<RenderGraph::TransientResourcePool> pool;
         std::unique_ptr<RenderGraph::GpuTimer> timer;
         RenderHardwareInterface::GpuMarkers markers;

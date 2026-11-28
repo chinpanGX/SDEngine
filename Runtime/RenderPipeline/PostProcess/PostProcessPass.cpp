@@ -68,6 +68,12 @@ namespace SDEngine::RenderPipeline
                           MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
                                                state.parameters.post_exposure_scale, state.exposure_warned),
                           width, height, scene_color);
+        // TAA。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
+        if (state.taa_inputs.history != nullptr)
+        {
+            state.taa_inputs.scene_color = scene_color;
+            scene_color = AddTemporalAntiAliasingPass(graph, state, state.taa_inputs);
+        }
         AddDepthOfFieldStub(graph, stack);
         AddMotionBlurStub(graph, stack);
         AddPaniniProjectionStub(graph, stack);

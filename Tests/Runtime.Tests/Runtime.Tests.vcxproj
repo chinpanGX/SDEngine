@@ -121,6 +121,8 @@
     <ClCompile Include="RenderPipeline\BackgroundFillTests.cpp" />
     <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\JitterSequenceTests.cpp" />
+    <ClCompile Include="RenderPipeline\TaaReprojectionTests.cpp" />
     <ClCompile Include="RenderPipeline\TimeOfDayExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
