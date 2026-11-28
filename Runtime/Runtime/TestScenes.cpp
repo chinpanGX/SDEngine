@@ -1295,17 +1295,17 @@ namespace SDEngine
             // 真夜中の環境光の値を Build/test-log.txt に残す（決めたこと 4。最後の人の確認で見る）。
             return RenderSky(device, request, "test_time_of_day_000.scene", /*log_ambient_sh9=*/true);
         }
-        Result<TestSceneImage> RenderTimeOfDay025(Rhi::Device& device, const TestSceneRequest& request)
+        Result<TestSceneImage> RenderTimeOfDay027(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderSky(device, request, "test_time_of_day_025.scene");
+            return RenderSky(device, request, "test_time_of_day_027.scene");
         }
         Result<TestSceneImage> RenderTimeOfDay050(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderSky(device, request, "test_time_of_day_050.scene");
         }
-        Result<TestSceneImage> RenderTimeOfDay075(Rhi::Device& device, const TestSceneRequest& request)
+        Result<TestSceneImage> RenderTimeOfDay073(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderSky(device, request, "test_time_of_day_075.scene");
+            return RenderSky(device, request, "test_time_of_day_073.scene");
         }
 
         // MToon（FR-TOON-02）。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
@@ -1430,9 +1430,9 @@ namespace SDEngine
              {"test_sky_15", &RenderSky15},
              {"test_sky_2", &RenderSky2},
              {"test_time_of_day_000", &RenderTimeOfDay000},
-             {"test_time_of_day_025", &RenderTimeOfDay025},
+             {"test_time_of_day_027", &RenderTimeOfDay027},
              {"test_time_of_day_050", &RenderTimeOfDay050},
-             {"test_time_of_day_075", &RenderTimeOfDay075},
+             {"test_time_of_day_073", &RenderTimeOfDay073},
              {"test_aerial_perspective", &RenderAerialPerspective}}};
     }
 
