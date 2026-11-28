@@ -596,12 +596,19 @@ namespace SDEngine
             // 空でなければ、Tests/Data/VolumeProfile/ のこの .volumeprofile を Default Profile にして、ポストプロセスの
             // VolumeStack を作る（test_pp_*。FR-PP-01）。空なら Deferred 描画の内部の既定（PBR Neutral）を使う。
             std::string_view default_volume_profile;
+            // true なら、default_volume_profile をリポジトリ直下からの相対で読む（Assets/Settings/ の Default
+            // Profile）。
+            bool default_volume_profile_from_repo = false;
             // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
             // FR-TOD-03、D-PH-23 の (2)）。
             bool log_ambient_sh9 = false;
             // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
             // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
             std::string_view volume_profile;
+            // true なら、シーンの Volume をカメラの位置と Volume Mask でブレンドして、ポストプロセスの VolumeStack
+            // を作る（test_pp_* の Global Volume。40_検証 §3.8）。false なら、シーンの Volume
+            // はポストプロセスに使わない。
+            bool post_process_from_scene_volumes = false;
             // true なら Stopped で回す（Play のシステムを動かさず、Time Of Day
             // の時刻を進めない。FR-TOD-05、Q-TOD-07）。
             bool is_stopped = false;
@@ -809,7 +816,9 @@ namespace SDEngine
             if (!options.default_volume_profile.empty())
             {
                 const std::filesystem::path profile_path =
-                    data_directory / "VolumeProfile" / std::filesystem::path(options.default_volume_profile);
+                    (options.default_volume_profile_from_repo ? data_directory.parent_path().parent_path()
+                                                              : data_directory / "VolumeProfile") /
+                    std::filesystem::path(options.default_volume_profile);
                 auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &registry);
                 if (!loaded)
                 {
@@ -965,7 +974,8 @@ namespace SDEngine
             Rhi::Texture* depth_pointer = depth->get();
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
-            const RenderPipeline::VolumeStack* volume_pointer = volume_profile ? &volume_stack : nullptr;
+            const RenderPipeline::VolumeStack* volume_pointer =
+                volume_profile || options.post_process_from_scene_volumes ? &volume_stack : nullptr;
 
             RenderGraph::RenderGraph graph;
             graph.SetBarrierMode(barrier_mode);
@@ -1088,7 +1098,13 @@ namespace SDEngine
                         RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
-                    if (volume_profile)
+                    if (options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
+                    {
+                        const auto& eye = render_view.camera->position;
+                        volume_manager.Update(volume_stack, scene_pointer->volumes, Vector3{eye.x, eye.y, eye.z},
+                                              LayerMask{scene_pointer->camera->volume_mask});
+                    }
+                    else if (volume_pointer)
                     {
                         volume_manager.Update(volume_stack, {}, Vector3{}, LayerMask{});
                     }
@@ -1407,28 +1423,48 @@ namespace SDEngine
                                    .default_volume_profile = profile});
         }
 
-        Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
+        // 40_検証 §3.8 の共通のシーン（色の帯と明るさの段階の面、球、床、Directional Light、固定露出）。効果の
+        // Profile は、シーンの Global Volume の m_Profile（volume_profile と同じ文字列）から決まる。その下に、
+        // ランタイムと同じ Default Profile（PBR Neutral と Physical Camera 露出）を敷く（13_Volume §3.2、D-VOL-06）。
+        Result<TestSceneImage> RenderPostProcessChartScene(Rhi::Device& device, const TestSceneRequest& request,
+                                                           std::string_view scene_file, std::string_view volume_profile)
         {
-            // Game View はメインカメラ（Tag=MainCamera）の絵を、ポストプロセス込みで描く（FR-GV-01）。
-            return RenderPostProcessScene(device, request, "test_game_view.scene", "test_pp_tonemapping.volumeprofile");
+            return RenderEcsScene(device, request,
+                                  {.scene_file = scene_file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                                   .default_volume_profile_from_repo = true,
+                                   .volume_profile = volume_profile,
+                                   .post_process_from_scene_volumes = true});
         }
 
         Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderPostProcessScene(device, request, "test_pp_tonemapping.scene",
-                                          "test_pp_tonemapping.volumeprofile");
+            return RenderPostProcessChartScene(device, request, "test_pp_tonemapping.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // Game View はメインカメラ（Tag=MainCamera）の絵を、ポストプロセス込みで描く（FR-GV-01）。シーンは
+            // test_pp_tonemapping のチャートに Tag の無いカメラを足したもの（40_検証 §3.8）。
+            return RenderPostProcessChartScene(device, request, "test_game_view.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
         }
 
         Result<TestSceneImage> RenderPpColorAdjustments(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderPostProcessScene(device, request, "test_pp_color_adjustments.scene",
-                                          "test_pp_color_adjustments.volumeprofile");
+            return RenderPostProcessChartScene(device, request, "test_pp_color_adjustments.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_color_adjustments.volumeprofile");
         }
 
         Result<TestSceneImage> RenderPpWhiteBalance(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderPostProcessScene(device, request, "test_pp_white_balance.scene",
-                                          "test_pp_white_balance.volumeprofile");
+            return RenderPostProcessChartScene(device, request, "test_pp_white_balance.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_white_balance.volumeprofile");
         }
 
         Result<TestSceneImage> RenderPpScreenSpaceLensFlare(Rhi::Device& device, const TestSceneRequest& request)
