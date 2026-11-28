@@ -12,11 +12,13 @@
 #include "Scene/LocalToWorld.h"
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
+#include "Scene/ReflectionProbe.h"
 #include "Scene/Scene.h"
 #include "Scene/SkinBinding.h"
 #include "Scene/SkinnedMeshRenderer.h"
 #include "Scene/SkinningPoseSystem.h"
 #include "Scene/Vrm/VrmSkinBinder.h"
+#include "Scene/SunLight.h"
 #include "Scene/SystemRegistry.h"
 
 namespace SDEngine
@@ -179,6 +181,42 @@ namespace SDEngine
                                   .spot_angle = light.spot_angle,
                                   .inner_spot_angle = light.inner_spot_angle,
                                   .entity_index = entity.GetPickId()});
+        });
+
+        out.environment_intensity = scene.GetRenderSettings().ambient_intensity;
+        out.reflection_intensity = scene.GetRenderSettings().reflection_intensity;
+        // 太陽: RenderSettings の Sun Source を優先し、空か参照先が無ければ最も明るい Directional
+        // Light（ResolveSunLight。FR-RND-05、FR-LGT-01）。向きは lights の Directional と同じ。
+        if (const std::optional<Scene::Entity> sun = Scene::ResolveSunLight(scene))
+        {
+            const Scene::Light& light = sun->Read<Scene::Light>();
+            const DirectX::XMFLOAT4X4 world = GetWorld(*sun);
+            const Float3 forward = Normalized(world.m[2][0], world.m[2][1], world.m[2][2]);
+            out.sun = RenderPipeline::RenderSun{.to_light = {-forward.x, -forward.y, -forward.z},
+                                                .color = {light.color.r, light.color.g, light.color.b},
+                                                .intensity = light.intensity};
+        }
+
+        // Reflection Probe: アクティブなもの。箱は軸に沿った箱にし、ワールドの拡大縮小の絶対値を大きさに掛ける。
+        scene.ForEach<Scene::ReflectionProbe>([&](Scene::Entity entity) {
+            if (!IsActive(entity))
+            {
+                return;
+            }
+            const Scene::ReflectionProbe& probe = entity.Read<Scene::ReflectionProbe>();
+            const DirectX::XMFLOAT4X4 world = GetWorld(entity);
+            const auto axis_length = [&](int32_t row) {
+                return std::sqrt(world.m[row][0] * world.m[row][0] + world.m[row][1] * world.m[row][1] +
+                                 world.m[row][2] * world.m[row][2]);
+            };
+            const Float3 position = {world.m[3][0], world.m[3][1], world.m[3][2]};
+            out.reflection_probes.push_back(
+                {.box_center = {position.x + probe.box_offset.x, position.y + probe.box_offset.y,
+                                position.z + probe.box_offset.z},
+                 .box_size = {probe.box_size.x * axis_length(0), probe.box_size.y * axis_length(1),
+                              probe.box_size.z * axis_length(2)},
+                 .box_projection = probe.box_projection,
+                 .capture_position = position});
         });
 
         // メッシュ: MeshFilter と有効な MeshRenderer を持つアクティブなエンティティ。

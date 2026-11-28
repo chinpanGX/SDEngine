@@ -9,6 +9,7 @@
 #include "Core/TerminateHandler.h"
 #include "Scene/ComponentRegistry.h"
 #include "Scene/Entity.h"
+#include "Scene/RenderSettings.h"
 #include "Scene/Transform.h"
 
 namespace SDEngine::Scene
@@ -17,6 +18,52 @@ namespace SDEngine::Scene
     {
         constexpr std::string_view ENTITY_INFO_TYPE = "EntityInfo";
         constexpr std::string_view TRANSFORM_TYPE = "Transform";
+
+        // RenderSettings のドキュメントの項目（`m_Sun: {fileID: N}` など。1 行 1 項目）を読む。
+        // 項目が無ければ既定値のまま。値が読めなければ空。
+        std::optional<RenderSettings> ParseRenderSettings(std::string_view fields)
+        {
+            RenderSettings settings;
+            while (!fields.empty())
+            {
+                const auto end = fields.find('\n');
+                const std::string_view line = fields.substr(0, end);
+                fields = end == std::string_view::npos ? std::string_view() : fields.substr(end + 1);
+                const auto colon = line.find(": ");
+                if (colon == std::string_view::npos)
+                {
+                    continue;
+                }
+                const std::string_view key = line.substr(0, colon);
+                std::string_view value = line.substr(colon + 2);
+                if (key == "m_Sun")
+                {
+                    constexpr std::string_view PREFIX = "{fileID: ";
+                    if (!value.starts_with(PREFIX) || !value.ends_with('}'))
+                    {
+                        return std::nullopt;
+                    }
+                    value = value.substr(PREFIX.size(), value.size() - PREFIX.size() - 1);
+                    const auto [pointer, error] =
+                        std::from_chars(value.data(), value.data() + value.size(), settings.sun_file_id);
+                    if (error != std::errc{} || pointer != value.data() + value.size())
+                    {
+                        return std::nullopt;
+                    }
+                }
+                else if (key == "m_AmbientIntensity" || key == "m_ReflectionIntensity")
+                {
+                    float& target =
+                        key == "m_AmbientIntensity" ? settings.ambient_intensity : settings.reflection_intensity;
+                    const auto [pointer, error] = std::from_chars(value.data(), value.data() + value.size(), target);
+                    if (error != std::errc{} || pointer != value.data() + value.size() || !std::isfinite(target))
+                    {
+                        return std::nullopt;
+                    }
+                }
+            }
+            return settings;
+        }
 
         std::unexpected<SceneLoadError> Fail(uint32_t line, const Guid* entity, std::string message)
         {
@@ -136,6 +183,20 @@ namespace SDEngine::Scene
             const auto found = guids.find(file_id);
             return found == guids.end() ? std::nullopt : std::optional<Guid>(found->second);
         };
+
+        for (const Asset::SceneDocumentData& document : file.documents)
+        {
+            if (document.class_id != static_cast<int32_t>(ClassId::RenderSettings))
+            {
+                continue;
+            }
+            const auto settings = ParseRenderSettings(document.fields_yaml);
+            if (!settings)
+            {
+                return Fail(document.line, nullptr, "RenderSettings の値を読めない");
+            }
+            scene.SetRenderSettings(*settings);
+        }
 
         std::unordered_map<int64_t, const Asset::SceneDocumentData*> transforms;
         std::unordered_map<int64_t, Guid> transform_owners;

@@ -37,6 +37,8 @@ namespace SDEngine::RenderGraph
     {
         // シェーダから読む。Read の既定。
         ShaderRead,
+        // Compute シェーダからも読む（ピクセルシェーダだけの ShaderRead では、Compute の読みがバリアの層に合わない）。
+        ComputeShaderRead,
         // 描画先に書く。Write の既定。
         RenderTarget,
         DepthRead,
@@ -54,6 +56,8 @@ namespace SDEngine::RenderGraph
         {
         case Access::ShaderRead:
             return State::PixelShaderResource;
+        case Access::ComputeShaderRead:
+            return State::AllShaderResource;
         case Access::RenderTarget:
             return State::RenderTarget;
         case Access::DepthRead:

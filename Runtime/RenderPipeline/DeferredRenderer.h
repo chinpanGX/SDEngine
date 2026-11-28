@@ -1,9 +1,12 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <span>
+#include <vector>
 
 #include "Core/Result.h"
+#include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/Format.h"
 #include "RenderPipeline/LightingStats.h"
@@ -15,9 +18,13 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
+    class Buffer;
+    class CommandList;
     class DescriptorHeap;
     class Device;
     class FrameResources;
@@ -62,6 +69,23 @@ namespace SDEngine::RenderPipeline
         void Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
                     std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output);
 
+        // Reflection Probe（FR-RND-05）を撮り直す。置いた、動かした、数が変わった、大気のパラメータが変わったときだけ、
+        // 各プローブの位置から 6 面のカメラで場面（不透明と空）を描き、キューブに写してプリフィルタする。要らないときは
+        // 何もしない。面ごとに自分のグラフを作って commands に積む。メインの graph.Reset と Render の前、
+        // FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
+        // 失敗（リソースを作れない、面を描けない）は Result で返す。
+        [[nodiscard]] Result<void> CaptureReflectionProbes(RenderHardwareInterface::CommandList& commands,
+                                                           const RenderScene& scene, std::span<const GpuModel> models,
+                                                           MaterialCache& materials);
+        // 直近の撮影のパスの GPU 時間（FR-DBG-03）。名前ごとの合計。撮影の GPU の完了を待ったあとに呼ぶ。
+        // 撮っていないときは空。
+        [[nodiscard]] std::vector<RenderGraph::PassTiming> CollectCaptureTimings();
+
+        // Reflection Probe の 6 面のキューブ（テストの読み戻し用）。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetReflectionProbeCube() noexcept;
+        // 空の環境光の SH9（float4 が 9 個。先頭が L0）。ヘッドレスの記録の読み戻し用（FR-TOD-03）。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetAmbientSh9() noexcept;
+
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
@@ -81,16 +105,31 @@ namespace SDEngine::RenderPipeline
         // scene のメッシュを、描く項目にして data.draws に入れ、物体の定数とフレームの定数をリングへ書く。
         void PrepareDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
                           MaterialCache& materials);
+        // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
+        [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
+        // Directional Light の色に掛ける、カメラ位置の大気の透過率（FR-TOD-03、決めたこと
+        // 5）。太陽が無いときと一様な環境の ときは 1。地平線の下では 0（光も影も出さない）。
+        [[nodiscard]] static Float3 SunTransmittance(const RenderScene& scene);
         // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
         // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
                             std::span<PunctualLightGpu> punctual_lights);
+
+        // CaptureReflectionProbes が使うリソース（作るのは最初の撮影）。
+        struct CaptureState;
+        std::unique_ptr<CaptureState> capture;
+        RenderHardwareInterface::Device* capture_device = nullptr;
+        RenderHardwareInterface::Format output_format = RenderHardwareInterface::Format::Rgba8Unorm;
 
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;
         DeferredPassData data;
         std::unique_ptr<SkinningPass> skinning;
         ToonDrawList toon_list;
+        // シーンの Volume をカメラの位置でブレンドする（FR-TOD-04。空気遠近を掛けるかの判定に使う）。
+        // Render Pipeline Asset の Default Profile は、ここには届いていない。
+        VolumeManager volume_manager;
+        VolumeStack volume_stack;
         // 捨てた数の読み戻しの枠を回す（FR-RND-03）。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;

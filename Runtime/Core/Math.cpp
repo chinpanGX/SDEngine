@@ -2,6 +2,7 @@
 
 #include "Core/Math.h"
 
+#include <cmath>
 #include <cstring>
 
 #include <DirectXMath.h>
@@ -113,6 +114,17 @@ namespace SDEngine
         XMFLOAT4 stored;
         XMStoreFloat4(&stored, quaternion);
         return {stored.x, stored.y, stored.z, stored.w};
+    }
+
+    Float4 MakeSunLightRotation(const Float3& to_sun) noexcept
+    {
+        // 上の基準を +Z に切り替える、-to_sun と +Y の内積の絶対値の境目。
+        constexpr float UP_SWITCH_DOT = 0.9999f;
+        const Float3 forward{-to_sun.x, -to_sun.y, -to_sun.z};
+        const float length = std::sqrt(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
+        const float up_dot = length > 0.0f ? forward.y / length : 0.0f;
+        const Float3 up = std::abs(up_dot) > UP_SWITCH_DOT ? Float3{0.0f, 0.0f, 1.0f} : Float3{0.0f, 1.0f, 0.0f};
+        return MakeLookRotation(forward, up);
     }
 
     Matrix4x4 MakeLookAtLH(const Float3& eye, const Float3& target, const Float3& up) noexcept

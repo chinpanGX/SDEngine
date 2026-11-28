@@ -70,6 +70,11 @@ namespace SDEngine
     // forward の向きを向く回転のクォータニオン。up は上の目安（forward と平行でないこと）。
     [[nodiscard]] Float4 MakeLookRotation(const Float3& forward, const Float3& up) noexcept;
 
+    // 太陽（Directional Light）の +Z（光の進む向き）を -to_sun に向ける回転。上の基準は +Y で、-to_sun が +Y
+    // とほぼ平行な ときだけ +Z にする（この切り替えの閾値は、影のライトのビューと Time Of Day
+    // の回転で共通。D-TOD-02）。
+    [[nodiscard]] Float4 MakeSunLightRotation(const Float3& to_sun) noexcept;
+
     // 左手系の視点の行列（カメラは +Z を向く）。
     [[nodiscard]] Matrix4x4 MakeLookAtLH(const Float3& eye, const Float3& target, const Float3& up) noexcept;
     // 左手系の Reverse-Z の透視投影（near が深度 1、far が深度 0。D-CNV-02）。fov_y はラジアン。

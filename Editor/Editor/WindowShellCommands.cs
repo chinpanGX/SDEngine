@@ -4,6 +4,7 @@ using AvalonDock;
 using AvalonDock.Layout;
 using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Shell;
 using SDEngine.Editor.Core.Undo;
@@ -85,7 +86,7 @@ public sealed class WindowShellCommands : UnavailableShellCommands
         return new RelayCommand(() => ShowPanel(panelId));
     }
 
-    // 開いていれば前に出し、レイアウトに無い（既定レイアウトに無く、まだ開いていない）ときはフロートで出す（FR-EDT-11）。
+    // 開いていれば前に出し、閉じていれば再表示し、レイアウトに無い（既定レイアウトに無く、まだ開いていない）ときは Inspector のペインへタブで足す。
     private void ShowPanel(string panelId)
     {
         var manager = _dock();
@@ -108,8 +109,17 @@ public sealed class WindowShellCommands : UnavailableShellCommands
             Title = registration.Title,
             Content = _panels.CreateView(panelId),
         };
-        created.AddToLayout(manager, AnchorableShowStrategy.Most);
-        created.Float();
+        // 既定レイアウトに無いパネルは、ほかのパネルと同じく、右側の Inspector と同じペインにタブで足す（移動、切り離し、保存は共通）。
+        var host = manager.Layout.Descendents().OfType<LayoutAnchorablePane>()
+            .FirstOrDefault(pane => pane.Children.Any(child => child.ContentId == PanelIds.Inspector));
+        if (host is null)
+        {
+            created.AddToLayout(manager, AnchorableShowStrategy.Right);
+        }
+        else
+        {
+            host.Children.Add(created);
+        }
         created.IsActive = true;
     }
 }

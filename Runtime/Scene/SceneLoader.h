@@ -31,7 +31,8 @@ namespace SDEngine::Scene
     // Asset が読んだシーンのファイルから、エンティティとコンポーネントを scene に作る（D-ENG-61 (8)）。
     // すべてのエンティティを作ってから、Transform の m_Father と m_Children で親子と並び順をつなぐ。
     // 各ドキュメントの serializedVersion が、その型の現行の版でなければエラー（移行はエディタだけ。X-05）。
-    // RenderSettings（クラス ID 104）と、このランタイムに登録の無い型のドキュメントは読まずに捨てる。
+    // RenderSettings（クラス ID 104）は Scene の GetRenderSettings に読む（FR-LGT-01）。
+    // このランタイムに登録の無い型のドキュメントは読まずに捨てる。
     // 失敗したとき、scene は途中まで作ったままなので、捨てる。
     [[nodiscard]] Result<void, SceneLoadError> BuildWorld(Scene& scene, const Asset::SceneFileData& file);
 

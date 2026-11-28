@@ -1,0 +1,15 @@
+#pragma once
+
+#include "RenderGraph/RenderGraph.h"
+#include "RenderPipeline/Passes/DeferredPassData.h"
+
+namespace SDEngine::RenderPipeline
+{
+    // 大気 LUT と環境光（キューブ、SH9、プリフィルタ、DFG）を、パラメータが変わったときだけ作り直す。
+    // AddDeferredLightingPass と AddTransparentPass より前に呼ぶ。
+    void AddEnvironmentPass(RenderGraph::RenderGraph& graph, DeferredPassData& data);
+
+    // 空のパス（FR-RND-05）。AddDeferredLightingPass のあと、AddTransparentPass の前に呼ぶ。大気のパラメータ
+    // 深度 0 の画素へ Sky-View の放射輝度と太陽円盤を Scene Color へ書く。LUT の作り直しは AddEnvironmentPass の仕事。
+    void AddSkyPass(RenderGraph::RenderGraph& graph, DeferredPassData& data);
+}

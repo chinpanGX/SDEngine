@@ -279,6 +279,23 @@ namespace SDEngine::EditorLink
         int32_t debug_layer_error_count = 0;
     };
 
+    // ランタイムのシステムが再生中に変えた値 1 つ（FR-TOD-02。エディタは Inspector の表示だけに使う）。
+    struct PlayValueEntry
+    {
+        std::string entity;
+        std::string component;
+        std::string field;
+        nlohmann::json value;
+    };
+
+    // 再生中に変わった値を 0.1 秒ごとにまとめて送る（D-PH-31）。
+    struct PlayValues
+    {
+        static constexpr std::string_view TYPE_NAME = "PlayValues";
+
+        std::vector<PlayValueEntry> values;
+    };
+
     // ギズモのドラッグ中のエンティティの、その時点のローカル Transform（絶対値。差分にしない）。
     struct GizmoEntityState
     {

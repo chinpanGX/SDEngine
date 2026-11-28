@@ -12,6 +12,8 @@
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/AerialPerspectiveLut.h"
+#include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 #include "RenderPipeline/Toon/ToonDebugView.h"
 
@@ -85,7 +87,13 @@ namespace SDEngine::RenderPipeline
                         d.punctual_lights_offset,
                         d.shadow_offset,
                         item.toon ? d.toon_debug_view : 0u,
-                        item.draw.previous_vertex_index};
+                        item.draw.previous_vertex_index,
+                        d.atmosphere_luts->GetSh9().GetUavIndex(),
+                        d.atmosphere_luts->GetPrefilter().GetUavIndex(),
+                        d.atmosphere_luts->GetDfg().GetUavIndex(),
+                        d.reflection_probes->GetProbeSrvIndex(),
+                        d.aerial_perspective_enabled ? d.aerial_perspective_lut->GetLut().GetUavIndex()
+                                                     : AerialPerspectiveSettings::NO_LUT};
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(item.draw.index_count);
                 }
