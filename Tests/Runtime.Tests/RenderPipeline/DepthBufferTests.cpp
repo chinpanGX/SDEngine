@@ -12,7 +12,7 @@
 
 #include "DeferredTestFixture.h"
 
-// 深度バッファの形式と Reverse-Z（D-RND-10、D-CNV-02）。以前は SimpleMeshRenderer の Lambert のテストにあった。
+// 深度バッファの形式と Reverse-Z。以前は SimpleMeshRenderer の Lambert のテストにあった。
 // 今は、Deferred 描画（GBuffer）のアルベドのデバッグ表示で確かめる。
 
 namespace
@@ -49,7 +49,7 @@ namespace
     }
 }
 
-TEST_CASE("the depth buffer uses D32_FLOAT_S8X24_UINT with Reverse-Z") // D-RND-10、D-CNV-02
+TEST_CASE("the depth buffer uses D32_FLOAT_S8X24_UINT with Reverse-Z")
 {
     DeferredFixture fixture(TARGET_SIZE, TARGET_SIZE);
     CHECK(fixture.GetDepthFormat() == Rhi::Format::D32FloatS8X24Uint);

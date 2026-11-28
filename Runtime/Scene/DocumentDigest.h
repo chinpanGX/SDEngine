@@ -11,8 +11,8 @@
 
 namespace SDEngine::Scene
 {
-    // 参照しているドキュメント（VolumeProfile、Material）の digest を返す口を、ドキュメントの種類ごとに登録する
-    // （21_通信と同期 3.4 節の digest、N-21-03）。ドキュメントを持つのは Scene の外（Runtime.exe の側）なので、
+    // 参照しているドキュメント（VolumeProfile、Material）の digest を返す口を、ドキュメントの種類ごとに登録する。
+    // ドキュメントを持つのは Scene の外（Runtime.exe の側）なので、
     // 口を登録してもらう。登録の無い種類の参照は、GUID だけを digest に入れる。
     class DocumentDigestRegistry
     {

@@ -5,8 +5,8 @@ using SDEngine.Editor.Core.Inspector.Rows;
 namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
-/// アセット参照の並び（<c>ftype</c> が <c>list</c>、<c>element</c> が <c>{"kind":"asset"}</c> の <c>ref</c>。Mesh Renderer の Materials など。
-/// FR-INS-07、D-EDT-27）。Unity の配列の見せ方: 折りたたみの見出し（ラベルは「Materials」）、要素の数（<see cref="Count"/>。
+/// アセット参照の並び（<c>ftype</c> が <c>list</c>、<c>element</c> が <c>{"kind":"asset"}</c> の <c>ref</c>。Mesh Renderer の Materials など）。
+/// Unity の配列の見せ方: 折りたたみの見出し（ラベルは「Materials」）、要素の数（<see cref="Count"/>。
 /// 数を入れると末尾で増減する）、要素ごとの <see cref="AssetReferenceFieldViewModel"/>（ラベルは「Element 0」「Element 1」…）、
 /// 「+」（<see cref="AddCommand"/>。末尾に None を足す）と「−」（<see cref="RemoveCommand"/>。末尾を消す。0 個のときは無効）。
 /// 並べ替えは作らない。要素数の変更と要素の割り当ては、それぞれ Undo 1 回（<c>SetFieldsCommand</c> で並び全体を置き換える）。

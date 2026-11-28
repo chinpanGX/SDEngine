@@ -6,7 +6,7 @@ using SDEngine.Editor.Tests.Fakes;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-/// <summary>Rendering Debugger の ViewModel を、偽の窓口とイベントの受け手につないで作る（FR-DBG-01）。</summary>
+/// <summary>Rendering Debugger の ViewModel を、偽の窓口とイベントの受け手につないで作る。</summary>
 internal sealed class DebuggerFixture
 {
     private DebuggerFixture(FakeRuntimeChannel channel, RuntimeEventRouter router, RenderingDebuggerViewModel debugger)

@@ -36,14 +36,18 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Core.cpp" />
     <ClCompile Include="Assert.cpp" />
     <ClCompile Include="Async.cpp" />
     <ClCompile Include="FatalError.cpp" />
     <ClCompile Include="FrameStats.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
+    <ClCompile Include="ResourceDirectory.cpp">
+      <!-- 開発中に読む元の Resources のフォルダ（SDENGINE_SHADER_SOURCE_DIR と同形。D-ENG-57）。無ければ exe の隣の Resources/ -->
+      <PreprocessorDefinitions>SDENGINE_RESOURCE_SOURCE_DIR="$(SDRoot.Replace('\','/'))Runtime/Resources";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="Input.cpp" />
+    <ClCompile Include="InputCollector.cpp" />
     <ClCompile Include="Math.cpp" />
     <ClCompile Include="ProcessMemory.cpp" />
     <ClCompile Include="StringConversion.cpp" />
@@ -65,7 +69,6 @@
     <ClCompile Include="Reflection\TypeInfo.cpp" />
     <ClCompile Include="Reflection\TypeRegistry.cpp" />
     <ClInclude Include="pch.h" />
-    <ClInclude Include="Core.h" />
     <ClInclude Include="Assert.h" />
     <ClInclude Include="Async.h" />
     <ClInclude Include="DebugPanel.h" />
@@ -76,9 +79,11 @@
     <ClInclude Include="Guid.h" />
     <ClInclude Include="Hash64.h" />
     <ClInclude Include="ImageCompare.h" />
+    <ClInclude Include="ResourceDirectory.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="MacroConcat.h" />
     <ClInclude Include="Input.h" />
+    <ClInclude Include="InputCollector.h" />
     <ClInclude Include="Math.h" />
     <ClInclude Include="ProcessMemory.h" />
     <ClInclude Include="Result.h" />

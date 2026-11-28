@@ -15,7 +15,7 @@
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
 
-// FR-SV-03: F が使う、選択物の箱（ギズモの Center、FR-SV-05 も使う）。
+// F が使う、選択物の箱（ギズモの Center、ギズモの操作のテストも使う）。
 namespace
 {
     using SDEngine::AssetRef;
@@ -25,7 +25,7 @@ namespace
 
     constexpr float TOLERANCE = 1e-4f;
 
-    // メッシュの参照が何であっても、半辺 0.5 の立方体のローカルの箱を返す（FR-PLC-03 の Cube と同じ大きさ）。
+    // メッシュの参照が何であっても、半辺 0.5 の立方体のローカルの箱を返す（組み込みの Cube と同じ大きさ）。
     SDEngine::EditorLink::MeshBoundsFunction CubeBounds()
     {
         return [](const AssetRef&) -> std::optional<Bounds> {

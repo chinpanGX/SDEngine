@@ -62,7 +62,7 @@ namespace SDEngine::RenderPipeline
                 const Rhi::GraphicsPipelineState* current = nullptr;
                 for (const TransparentDrawItem& item : d.transparent_draws)
                 {
-                    // OutlineOnly（FR-DBG-09）は、トゥーンの本体（MToon の BLEND）を描かない。
+                    // OutlineOnlyは、トゥーンの本体（MToon の BLEND）を描かない。
                     if (item.toon && d.toon_debug_view == static_cast<uint32_t>(ToonDebugViewMode::OutlineOnly))
                     {
                         continue;

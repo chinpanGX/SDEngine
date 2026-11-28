@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Registration;
 namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
-/// <c>ftype</c> から、型ごとの部品を選ぶ。選び方は <see cref="PropertyDrawerAttribute"/>（FR-EDT-11）の登録で、
+/// <c>ftype</c> から、型ごとの部品を選ぶ。選び方は <see cref="PropertyDrawerAttribute"/> の登録で、
 /// このアセンブリの部品を調べて作る。部品を持たない <c>ftype</c> は、型によらない <see cref="FieldRowViewModel"/> にする。
 /// </summary>
 internal static class FieldRowFactory

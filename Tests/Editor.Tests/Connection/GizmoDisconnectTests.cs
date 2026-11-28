@@ -10,7 +10,7 @@ using static SDEngine.Editor.Tests.Undo.TestScenes;
 
 namespace SDEngine.Editor.Tests.Connection;
 
-// FR-EDT-15 受け入れ条件 4: ギズモのドラッグ中に接続が切れたら、開始の値に戻り、Undo の項目が増えない。
+//ギズモのドラッグ中に接続が切れたら、開始の値に戻り、Undo の項目が増えない。
 public sealed class GizmoDisconnectTests
 {
     private readonly TestTimeProvider _time = new();

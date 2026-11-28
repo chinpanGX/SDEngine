@@ -42,18 +42,18 @@ namespace SDEngine::EditorLink
     [[nodiscard]] std::optional<Endpoint> ParseEndpoint(std::string_view text);
 
     // 接続の最初に送る Hello を作る。protocolHash と schemaHash は、自分の登録内容から求める
-    // （--emit-protocol が書く protocol.json と schema.json の値と同じ。FR-EDT-02）。
+    // （--emit-protocol が書く protocol.json と schema.json の値と同じ）。
     // build は表示だけで、エディタは比べない。
     [[nodiscard]] Hello BuildHello(std::string_view session, int32_t pid);
 
-    // HelloReject を受けたときの終了コード（Runtime.exe の 1 は FAIL。D-ENG-57）。
+    // HelloReject を受けたときの終了コード（Runtime.exe の 1 は FAIL）。
     inline constexpr int32_t HELLO_REJECT_EXIT_CODE = 1;
 
-    // SetPlayState を PlayController に反映する（FR-TIME-01）。state が読めない文字列のときは何もせず false。
+    // SetPlayState を PlayController に反映する。state が読めない文字列のときは何もせず false。
     // step_frame は、state が "paused" のときだけ受ける。
     [[nodiscard]] bool ApplySetPlayState(Scene::PlayController& controller, const SetPlayState& message);
 
-    // SetTimeScale を GameClock に反映する（FR-TIME-03）。範囲は丸めず、受け取った値をそのまま使う
+    // SetTimeScale を GameClock に反映する。範囲は丸めず、受け取った値をそのまま使う
     // （丸めはエディタが行う）。有限でない値（NaN、無限大）は、システムの時間を壊すので何もせず false。
     [[nodiscard]] bool ApplySetTimeScale(Scene::GameClock& clock, const SetTimeScale& message);
 
@@ -67,17 +67,17 @@ namespace SDEngine::EditorLink
         uint32_t received = 0;
         // Scene に反映できたドキュメントの命令の数。
         uint32_t applied = 0;
-        // 反映できなかった命令のコード（届いた順）。ack（FR-EDT-14）が rejected にする。
+        // 反映できなかった命令のコード（届いた順）。ack が rejected にする。
         std::vector<Scene::SceneError> rejected;
     };
 
     // エディタとの接続と受信キューを持ち、フレームの先頭で受けたメッセージを処理する入口。
-    // 起動の順序は、Connect → SendHello → SendInitProgress（段階ごと）→ SendRuntimeReady（FR-EDT-13）。
+    // 起動の順序は、Connect → SendHello → SendInitProgress（段階ごと）→ SendRuntimeReady。
     // そのあとの AssetTableSet、ViewAttach、全体送りは、エディタから届く（それぞれを足す要件）。
     class EditorSession
     {
       public:
-        // 作ったときから、書いたログ（AddLogSink）をためる。HelloAck を受けるまでは送らない（FR-EDT-12）。
+        // 作ったときから、書いたログ（AddLogSink）をためる。HelloAck を受けるまでは送らない。
         ~EditorSession();
         EditorSession(const EditorSession&) = delete;
         EditorSession& operator=(const EditorSession&) = delete;
@@ -99,15 +99,15 @@ namespace SDEngine::EditorLink
         [[nodiscard]] Result<void, SendError> SendRuntimeReady(const RuntimeReady& message);
 
         // 再生の状態の持ち主を渡す。渡した後は、ProcessCommands が SetPlayState を PlayController に反映し、
-        // PlayStateChanged を返す（FR-TIME-01）。渡さないあいだは、SetPlayState も other に回る。呼ぶ側が持ち続ける。
+        // PlayStateChanged を返す。渡さないあいだは、SetPlayState も other に回る。呼ぶ側が持ち続ける。
         void SetPlayController(Scene::PlayController* controller);
 
         // Time Scale の持ち主を渡す。渡した後は、ProcessCommands が SetTimeScale を GameClock に反映する
-        // （FR-TIME-03。ProcessCommands はフレームの先頭で呼ぶので、そのフレームから効く）。渡さないあいだは、
+        // （ProcessCommands はフレームの先頭で呼ぶので、そのフレームから効く）。渡さないあいだは、
         // SetTimeScale も other に回る。呼ぶ側が持ち続ける。
         void SetGameClock(Scene::GameClock* clock);
 
-        // false にすると、HelloReject を受けても終了を求めない（接続だけ閉じて待つ。--no-exit-on-disconnect。X-03）。
+        // false にすると、HelloReject を受けても終了を求めない（接続だけ閉じて待つ。--no-exit-on-disconnect）。
         // 初めは true。
         void SetExitOnReject(bool value);
 
@@ -116,14 +116,14 @@ namespace SDEngine::EditorLink
         // handler に渡した数を返す。
         uint32_t ProcessReceived(const std::function<void(const Envelope&)>& handler);
 
-        // メインスレッドのフレームの先頭で呼ぶ（Q-EDT-03）。受信キューのメッセージを届いた順に処理する。
+        // メインスレッドのフレームの先頭で呼ぶ。受信キューのメッセージを届いた順に処理する。
         // ドキュメントの命令は SceneCommandApplier で scene に反映し、DumpWorld の問い合わせには答える。
         // それ以外のメッセージ（制御のコマンド、ほかの問い合わせ）は other に渡す。
-        // scene は、呼ぶ側がその時の Scene を渡す（FR-EDT-14 が Scene を持ち替えるため、持ち続けない）。
-        // 命令を処理する所は例外を捕まえる境目（D-ENG-24、D-ENG-41）。
+        // scene は、呼ぶ側がその時の Scene を渡す（全体送り直しが Scene を持ち替えるため、持ち続けない）。
+        // 命令を処理する所は例外を捕まえる境目。
         CommandSummary ProcessCommands(Scene::Scene& scene, const std::function<void(const Envelope&)>& other = {});
 
-        // ProcessCommands の、同期の受け手（SyncReceiver。FR-EDT-14）を使う版。ドキュメントの命令、全体送り直し、
+        // ProcessCommands の、同期の受け手（SyncReceiver）を使う版。ドキュメントの命令、全体送り直し、
         // digest の確認は receiver に渡して、最後にまとめて反映する（ApplyFrame）。返事（Ack、SyncApplied、
         // DigestResult など）はここで送る。DumpWorld の問い合わせは、反映のあとのワールドで答える。
         // 反映で Scene が入れ替わることがあるので、呼んだあとは、持ってきた Scene& を使わず、receiver.GetScene()
@@ -134,8 +134,9 @@ namespace SDEngine::EditorLink
         // ランタイムからエディタへのイベントと応答を送る窓口。
         [[nodiscard]] Result<void, SendError> SendLogBatch(const LogBatch& message);
         [[nodiscard]] Result<void, SendError> SendStats(const Stats& message);
-        // 読み直したアセットの GPU のリソースを差し替え終えたときに送る（FR-PRJ-03）。
+        // 読み直したアセットの GPU のリソースを差し替え終えたときに送る。
         [[nodiscard]] Result<void, SendError> SendAssetReloaded(const AssetReloaded& message);
+        [[nodiscard]] Result<void, SendError> SendGameViewState(const GameViewState& message);
         [[nodiscard]] Result<void, SendError> SendGizmoBegin(const GizmoBegin& message);
         [[nodiscard]] Result<void, SendError> SendGizmoUpdate(const GizmoUpdate& message);
         [[nodiscard]] Result<void, SendError> SendGizmoEnd(const GizmoEnd& message);
@@ -143,10 +144,10 @@ namespace SDEngine::EditorLink
         // corr は、問い合わせの Envelope の corr。
         [[nodiscard]] Result<void, SendError> SendPickResult(std::optional<int64_t> corr, const PickAtResult& message);
 
-        // メインスレッドのフレームの先頭で、ProcessCommands（受信の処理）のあとに呼ぶ（FR-EDT-12）。
+        // メインスレッドのフレームの先頭で、ProcessCommands（受信の処理）のあとに呼ぶ。
         // ためたログを LogForwarder から取り出し、空でなければ LogBatch で送る。10 Hz まで、1 回に 256 件まで。
         // あふれて捨てた分は「N 件省略」の 1 件にして先頭に入れる。HelloAck を受けるまでは送らない。
-        // 送る数（省略の 1 件を含む）を返す。送信はキューに積むだけで、実際に送るのは FR-EDT-01
+        // 送る数（省略の 1 件を含む）を返す。送信はキューに積むだけで、実際に送るのは専用
         // のネットワークスレッド。
         uint32_t PumpLogs(std::chrono::steady_clock::time_point now);
 
@@ -155,7 +156,7 @@ namespace SDEngine::EditorLink
 
         [[nodiscard]] bool IsConnected() const;
 
-        // 心拍を始める（FR-EDT-15。21_通信と同期 3.4 節「ハングと孤児」）。専用のスレッドが、interval おきに Heartbeat
+        // 心拍を始める。専用のスレッドが、interval おきに Heartbeat
         // を送る。 メインスレッドが止まっていても送るので、エディタは「心拍が途絶えた（応答なし）」と「心拍は来るが
         // frameIndex が 進まない（メインループの停止）」を見分けられる。RuntimeReady を送ったあとで呼ぶ。2
         // 回目以降は何もしない。
@@ -168,7 +169,7 @@ namespace SDEngine::EditorLink
         // は予告なし、負の値は長さ不明（エディタの既定で待つ）。
         void SetHeartbeatBusy(int32_t busy_milliseconds);
 
-        // HelloReject を受けたら、終了コードが入る。main が見て、後片付けをしてその終了コードで終わる（FR-EDT-16）。
+        // HelloReject を受けたら、終了コードが入る。main が見て、後片付けをしてその終了コードで終わる。
         // 何も無ければ nullopt。
         [[nodiscard]] std::optional<int32_t> GetExitRequest() const;
 

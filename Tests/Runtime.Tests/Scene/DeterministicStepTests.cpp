@@ -91,7 +91,6 @@ namespace
     }
 }
 
-// 受け入れ条件 1（FR-TIME-03）
 TEST_CASE("running N frames with a fixed delta gives the same result every time")
 {
     constexpr uint32_t FRAME_COUNT = 600;

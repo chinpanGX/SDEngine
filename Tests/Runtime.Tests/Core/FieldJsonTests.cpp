@@ -19,8 +19,7 @@ using SDEngine::Tests::TestGuid;
 namespace
 {
     // 書いた JSON を読み戻して、元の値と同じになることを確かめる。
-    template <typename T>
-    void CheckRoundTrip(const T& value)
+    template <typename T> void CheckRoundTrip(const T& value)
     {
         const nlohmann::json written = FieldToJson(value);
         T read{};
@@ -29,7 +28,7 @@ namespace
     }
 }
 
-// 値の書き方（notes C §2.3、02_規約）
+// 値の書き方
 TEST_CASE("scalars round-trip through JSON")
 {
     CheckRoundTrip(true);
@@ -84,7 +83,7 @@ TEST_CASE("asset references are guid and fileID, and empty entity references are
     CheckRoundTrip(entity);
 }
 
-// 受け入れ条件 1: float は有効桁 9 桁で書く（N-21-01）
+// float は有効桁 9 桁で書く
 TEST_CASE("a float is written with at most 9 significant digits and comes back bit for bit")
 {
     const float values[] = {0.1f,
@@ -133,7 +132,7 @@ TEST_CASE("an integer JSON number is accepted for a float field")
     CHECK(value == 3.0f);
 }
 
-// 受け入れ条件 1: 値の型が違えば BadValue
+// 値の型が違えば BadValue
 TEST_CASE("a value of the wrong type is rejected as BadValue, and the output is not changed")
 {
     float intensity = 1.5f;

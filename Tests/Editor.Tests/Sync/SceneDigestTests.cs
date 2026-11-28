@@ -27,7 +27,7 @@ internal sealed class FakeDocumentSource : ISyncDocumentSource
 
 /// <summary>
 /// 共有のテスト用データ（Tests/Data/Sync/）を作る見本と、命令の台本を SceneDocument に当てる補助。
-/// C++ のテスト（SceneDigestTests、FullVersusIncrementalTests）が同じファイルを読んで、同じ値になることを確かめる（X-17、T-04、T-05）。
+/// C++ のテスト（SceneDigestTests、FullVersusIncrementalTests）が同じファイルを読んで、同じ値になることを確かめる。
 /// </summary>
 internal static class SyncSamples
 {
@@ -118,7 +118,6 @@ internal static class SyncSamples
     }
 }
 
-// 受け入れ条件 6（FR-EDT-14）と T-04、T-05。
 public class SceneDigestTests
 {
     private static string Hex(ulong value) => Hash64.Format(value);
@@ -153,7 +152,7 @@ public class SceneDigestTests
         Assert.Equal(3u, SceneDigest.Compute(scene, schema).EntityCount);
     }
 
-    // 変わったエンティティだけ計算し直す控え（N-21-03）。結果は、控え無しの値と同じ。
+    // 変わったエンティティだけ計算し直す控え。結果は、控え無しの値と同じ。
     [Fact]
     public void DigestCache_RecomputesOnlyChangedEntitiesAndMatchesTheUncachedValue()
     {

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Sync;
 
-// 受け入れ条件 1: C# の受信（FR-EDT-03）。見本は C++ の RuntimeEventTests と同じファイル（Tests/Data/Protocol/messages/。D-TST-09）。
+// C# の受信。見本は C++ の RuntimeEventTests と同じファイル（Tests/Data/Protocol/messages/）。
 public sealed class RuntimeEventRouterTests : IDisposable
 {
     private readonly FakeRuntimeChannel _channel = new(connected: true);

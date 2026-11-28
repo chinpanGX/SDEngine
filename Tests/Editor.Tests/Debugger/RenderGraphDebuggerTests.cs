@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-// FR-DBG-04 / FR-RG-06: 「Render Graph」パネルの定義（C++ の RenderGraphPanelTests と共有の render_graph_panel.json）から Render Graph Viewer が作られ、
+// Render Graph Viewer と Render Graph 情報のデバッガ連携: 「Render Graph」パネルの定義（C++ の RenderGraphPanelTests と共有の render_graph_panel.json）から Render Graph Viewer が作られ、
 // ランタイムの RenderGraphSnapshot イベントが届き、Live / Paused の切り替えが SetRenderGraphLive で返る。
 public sealed class RenderGraphDebuggerTests
 {

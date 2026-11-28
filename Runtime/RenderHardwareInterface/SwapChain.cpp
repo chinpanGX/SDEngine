@@ -10,6 +10,30 @@
 
 namespace SDEngine::RenderHardwareInterface
 {
+    namespace
+    {
+        struct OutputMode
+        {
+            Format format;
+            DXGI_COLOR_SPACE_TYPE color_space;
+        };
+
+        OutputMode GetOutputMode(OutputColorSpace space) noexcept
+        {
+            switch (space)
+            {
+            case OutputColorSpace::Sdr:
+                return {SwapChain::FORMAT, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709};
+            case OutputColorSpace::Hdr10:
+                return {Format::Rgb10A2Unorm, DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020};
+            case OutputColorSpace::ScRgb:
+                return {Format::Rgba16Float, DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709};
+            }
+            Check(false, "知らない出力の色空間");
+            return {SwapChain::FORMAT, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709};
+        }
+    }
+
     SwapChain::~SwapChain() = default;
 
     Result<std::unique_ptr<SwapChain>> SwapChain::Create(Device& device, HWND__* window, uint32_t width,
@@ -67,7 +91,7 @@ namespace SDEngine::RenderHardwareInterface
                 return std::unexpected(hr);
             }
             auto texture =
-                Texture::WrapRenderTarget(*this->device, std::move(buffer), FORMAT, D3D12_RESOURCE_STATE_PRESENT);
+                Texture::WrapRenderTarget(*this->device, std::move(buffer), this->format, D3D12_RESOURCE_STATE_PRESENT);
             if (!texture)
             {
                 return std::unexpected(texture.error());
@@ -98,6 +122,79 @@ namespace SDEngine::RenderHardwareInterface
         this->height = new_height;
         return this->CreateBackBuffers();
     }
+
+    bool SwapChain::IsHdrDisplay() const
+    {
+        Microsoft::WRL::ComPtr<IDXGIOutput> output;
+        if (FAILED(this->swap_chain->GetContainingOutput(&output)))
+        {
+            return false;
+        }
+        Microsoft::WRL::ComPtr<IDXGIOutput6> output6;
+        if (FAILED(output.As(&output6)))
+        {
+            return false;
+        }
+        DXGI_OUTPUT_DESC1 desc = {};
+        if (FAILED(output6->GetDesc1(&desc)))
+        {
+            return false;
+        }
+        return desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    }
+
+    Result<void> SwapChain::SetOutputColorSpace(OutputColorSpace space)
+    {
+        if (space == this->color_space)
+        {
+            return {};
+        }
+        // Resize と同じく、バックバッファを GPU が使い終えてから放す。
+        if (const auto idle = this->device->WaitForIdle(); !idle)
+        {
+            return std::unexpected(idle.error());
+        }
+        for (auto& buffer : this->back_buffers)
+        {
+            buffer.reset();
+        }
+        const OutputMode next = GetOutputMode(space);
+        // 色空間に対応しているかは、バックバッファの形式で変わるので、先に形式を変えてから確かめる。
+        HRESULT hr =
+            this->swap_chain->ResizeBuffers(0, this->width, this->height, Detail::ToDxgiFormat(next.format), 0);
+        if (SUCCEEDED(hr))
+        {
+            UINT support = 0;
+            hr = this->swap_chain->CheckColorSpaceSupport(next.color_space, &support);
+            if (SUCCEEDED(hr) && (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) == 0)
+            {
+                hr = DXGI_ERROR_UNSUPPORTED;
+            }
+        }
+        if (SUCCEEDED(hr))
+        {
+            hr = this->swap_chain->SetColorSpace1(next.color_space);
+        }
+        if (FAILED(hr))
+        {
+            // 色空間は変わっていない。バックバッファを元の形式に戻す。
+            const HRESULT restored =
+                this->swap_chain->ResizeBuffers(0, this->width, this->height, Detail::ToDxgiFormat(this->format), 0);
+            if (FAILED(restored))
+            {
+                return std::unexpected(restored);
+            }
+            if (const auto created = this->CreateBackBuffers(); !created)
+            {
+                return std::unexpected(created.error());
+            }
+            return std::unexpected(hr);
+        }
+        this->format = next.format;
+        this->color_space = space;
+        return this->CreateBackBuffers();
+    }
+
     Texture& SwapChain::GetCurrentBackBuffer() noexcept
     {
         return *this->back_buffers[this->swap_chain->GetCurrentBackBufferIndex()];

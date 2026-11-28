@@ -5,8 +5,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-// FR-DBG-01 の受け入れ条件 1、2 の C# 側。定義は、C++ のテスト（DebugPanelRegistryTests）と共有のデータ
-// （Tests/Data/Debugger/debug_panel_dummy.json。D-TST-09）。
+// Rendering Debugger の登録の仕組みの C# 側。定義は、C++ のテスト（DebugPanelRegistryTests）と共有のデータ
+// （Tests/Data/Debugger/debug_panel_dummy.json）。
 public sealed class RenderingDebuggerViewModelTests
 {
     [Fact]
@@ -165,7 +165,7 @@ public sealed class RenderingDebuggerViewModelTests
         var fixture = DebuggerFixture.CreateWithDefinitions(definitions);
         Assert.Equal(["A", "B"], fixture.Debugger.Panels.Select(panel => panel.Name));
         var panel = fixture.Debugger.Panels[0];
-        // renderGraphMatrix は Render Graph Viewer（FR-DBG-04）になる。
+        // renderGraphMatrix は Render Graph Viewerになる。
         Assert.Collection(
             panel.Widgets,
             widget => Assert.Equal(["Off", "On"], Assert.IsType<EnumFieldViewModel>(widget).Choices),

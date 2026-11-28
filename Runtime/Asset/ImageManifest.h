@@ -11,7 +11,7 @@
 
 namespace SDEngine::Asset
 {
-    // 画像 1 枚の承認の状態と、作ったときの環境（40_検証 §3.4）。
+    // 画像 1 枚の承認の状態と、作ったときの環境。
     struct ImageManifestEntry
     {
         bool approved = false;

@@ -9,7 +9,7 @@
 
 using SDEngine::Tests::TestGuid;
 
-// クリック選択（FR-SV-04）の、ID バッファの番号とエンティティの対応（U-04）。
+// クリック選択の、ID バッファの番号とエンティティの対応。
 TEST_CASE("a pick id is not zero, differs for each entity, and finds the entity again")
 {
     SDEngine::Scene::Scene scene;

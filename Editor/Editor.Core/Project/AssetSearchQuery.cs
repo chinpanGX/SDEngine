@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Project;
 
 /// <summary>
-/// Project の検索文字を分けたもの（FR-PRJ-07）。空白で区切り、<c>t:</c> で始まる語は種類（<see cref="Types"/>）、
+/// Project の検索文字を分けたもの。空白で区切り、<c>t:</c> で始まる語は種類（<see cref="Types"/>）、
 /// ほかは名前の語（<see cref="NameTerms"/>）にする。
 /// </summary>
 public sealed class AssetSearchQuery

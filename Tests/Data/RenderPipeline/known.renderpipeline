@@ -8,6 +8,7 @@ MonoBehaviour:
   m_RenderingPath: 0
   m_DepthPriming: 0
   m_Hdr: 0
+  m_HdrOutput: 0
   m_RenderScale: 0.75
   m_ShadowMaxDistance: 80
   m_ShadowCascadeCount: 2

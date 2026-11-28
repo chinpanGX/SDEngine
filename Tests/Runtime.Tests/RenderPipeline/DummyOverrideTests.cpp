@@ -11,12 +11,12 @@
 #include "RenderPipeline/Volume/VolumeComponent.h"
 #include "RenderPipeline/Volume/VolumeParameter.h"
 
-// FR-VOL-03: テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。
+// テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。
 namespace
 {
     using SDEngine::RenderPipeline::VolumeComponentRegistry;
 
-    // パラメータの種類の名前（D-VOL-02 の 9 型）を、パラメータの実体から求める。
+    // パラメータの種類の名前（10 型）を、パラメータの実体から求める。
     std::string KindOf(const SDEngine::RenderPipeline::VolumeParameterBase& parameter, const nlohmann::json& field)
     {
         using namespace SDEngine::RenderPipeline;
@@ -51,6 +51,10 @@ namespace
         if (dynamic_cast<const Vector2Parameter*>(&parameter) != nullptr)
         {
             return "Vector2";
+        }
+        if (dynamic_cast<const Vector4Parameter*>(&parameter) != nullptr)
+        {
+            return "Vector4";
         }
         // EnumParameter<E> は E ごとの型なので、型情報の ftype で見分ける。
         return field["ftype"] == "enum" ? "Enum" : "Unknown";
@@ -109,14 +113,14 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("the two dummy overrides together have all nine parameter types of D-VOL-02")
+TEST_CASE("the two dummy overrides together have all ten Volume parameter types")
 {
     const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());
     std::set<std::string> kinds = KindsOf("DummyOverrideA", schema);
     const std::set<std::string> kinds_b = KindsOf("DummyOverrideB", schema);
     kinds.insert(kinds_b.begin(), kinds_b.end());
-    const std::set<std::string> expected{"Float", "ClampedFloat", "MinFloat", "Color",  "Bool",
-                                         "Enum",  "Texture",      "Curve",    "Vector2"};
+    const std::set<std::string> expected{"Float", "ClampedFloat", "MinFloat", "Color",   "Bool",
+                                         "Enum",  "Texture",      "Curve",    "Vector2", "Vector4"};
     CHECK(kinds == expected);
 }
 
@@ -131,6 +135,8 @@ TEST_CASE("DummyOverrideB is created with its defaults, and the enum is listed i
     CHECK(dummy->mask.value == SDEngine::AssetRef{});
     CHECK(dummy->center.value.x == 0.5f);
     CHECK(dummy->center.value.y == 0.5f);
+    CHECK(dummy->tint.value.x == 1.0f);
+    CHECK(dummy->tint.value.w == 0.25f);
     CHECK_FALSE(dummy->mode.override_state);
     CHECK(dummy->active);
 

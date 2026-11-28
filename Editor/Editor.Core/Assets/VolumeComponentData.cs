@@ -4,9 +4,9 @@ namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
 /// Profile の中のオーバーライド 1 つ。型の名前と、パラメータ（フィールド名から override と値への表）の汎用の入れ物で持ち、
-/// 型情報で検証する（D-ECS-08 と同じ考え方）。
+/// 型情報で検証する。
 /// 型情報に無い型は中身を読まずにそのまま持ち（<see cref="IsKnown"/> が偽）、型情報にある型の知らないパラメータも持ち、
-/// 保存のときに書き戻す（21_通信と同期 3.4 節）。
+/// 保存のときに書き戻す。
 /// </summary>
 public sealed class VolumeComponentData
 {

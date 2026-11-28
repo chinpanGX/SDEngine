@@ -7,7 +7,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // 入力 1 件の行き先（FR-EDT-07）。
+    // 入力 1 件の行き先。
     enum class KeyRole : uint8_t
     {
         // ショートカット。Shortcut として、エディタに返す（カメラには渡さない）。
@@ -19,11 +19,11 @@ namespace SDEngine::EditorLink
     };
 
     // 入力（Win32 の入力と InjectInput は同じ InputQueue
-    // に入る）を、「ショートカット」「カメラのキー」「どちらでもない」に分ける （23_SceneView の
-    // S-05、D-EDT-17）。右ドラッグ中かどうかを、MouseDown、MouseUp、Reset から覚える。 右ドラッグ中でない Q / W / E /
+    // に入る）を、「ショートカット」「カメラのキー」「どちらでもない」に分ける。
+    // 右ドラッグ中かどうかを、MouseDown、MouseUp、Reset から覚える。 右ドラッグ中でない Q / W / E /
     // R、F、F2、Delete と、Ctrl+D、Ctrl+Z、Ctrl+Y、Ctrl+S がショートカット。 右ドラッグ中は、W / A / S / D / Q / E
     // がカメラのキー（Q / E は上下の移動）で、Ctrl の付いた 4 つのほかはショートカットにしない。
-    // 入力は、定常状態でヒープを確保しない（D-ENG-37）。メインスレッドだけが使う。
+    // 入力は、定常状態でヒープを確保しない。メインスレッドだけが使う。
     class ShortcutFilter
     {
       public:

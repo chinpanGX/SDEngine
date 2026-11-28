@@ -4,11 +4,11 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// ランタイムからのイベント（<c>evt</c>）と応答（<c>rsp</c>）を、種類（<c>type</c>）ごとの受け手に渡す（FR-EDT-03）。
-/// 受け手は、ログ（FR-EDT-12）、統計（<see cref="StatsHandler"/>）、ピッキング（FR-SV-04）、ギズモ（FR-SV-05）などが
+/// ランタイムからのイベント（<c>evt</c>）と応答（<c>rsp</c>）を、種類（<c>type</c>）ごとの受け手に渡す。
+/// 受け手は、ログ、統計（<see cref="StatsHandler"/>）、ピッキング、ギズモなどが
 /// <see cref="Register{T}(Action{T})"/> で足す。
 /// <see cref="IRuntimeChannel.MessageReceived"/> がすでに UI スレッドで呼ぶので、このクラスはスレッドを切り替えない
-/// （受け手は UI スレッドで呼ばれる）。受け手が無い種類は、数えて無視する（未知の <c>evt</c> と同じ。N-21-01）。
+/// （受け手は UI スレッドで呼ばれる）。受け手が無い種類は、数えて無視する（未知の <c>evt</c> と同じ）。
 /// </summary>
 public sealed class RuntimeEventRouter : IDisposable
 {
@@ -71,7 +71,7 @@ public sealed class RuntimeEventRouter : IDisposable
 
     private void OnMessageReceived(Envelope envelope)
     {
-        // ランタイムからエディタへ届くのは、イベントと応答だけ（R → E の問い合わせは作らない。notes C §3.1）。
+        // ランタイムからエディタへ届くのは、イベントと応答だけ（R → E の問い合わせは作らない）。
         if (envelope.Kind is EnvelopeKind.Event or EnvelopeKind.Response && _receivers.TryGetValue(envelope.Type, out var receiver))
         {
             receiver(envelope);

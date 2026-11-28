@@ -27,7 +27,7 @@ namespace
     }
 }
 
-// 受け入れ条件（補助）: Curve と Vector2 の補間。float と Color は lerp（D-VOL-04）
+// 補助: Curve と Vector2 の補間。float と Color は lerp
 TEST_CASE("float, Color and Vector2 parameters interpolate by lerp")
 {
     FloatParameter number{2.0f};
@@ -45,6 +45,14 @@ TEST_CASE("float, Color and Vector2 parameters interpolate by lerp")
     vector.Interp(vector, Vector2Parameter{Vector2{4.0f, 20.0f}}, 0.25f);
     CHECK(doctest::Approx(vector.value.x).epsilon(TOLERANCE) == 1.0);
     CHECK(doctest::Approx(vector.value.y).epsilon(TOLERANCE) == 12.5);
+
+    Vector4Parameter vector4{Vector4{0.0f, 1.0f, 2.0f, 3.0f}};
+    vector4.Interp(vector4, Vector4Parameter{Vector4{4.0f, 1.0f, 4.0f, 7.0f}}, 0.5f);
+    CHECK(doctest::Approx(vector4.value.x).epsilon(TOLERANCE) == 2.0);
+    CHECK(doctest::Approx(vector4.value.y).epsilon(TOLERANCE) == 1.0);
+    CHECK(doctest::Approx(vector4.value.z).epsilon(TOLERANCE) == 3.0);
+    CHECK(doctest::Approx(vector4.value.w).epsilon(TOLERANCE) == 5.0);
+    CHECK(Vector4Parameter{Vector4{1, 2, 3, 4}}.HashValue() != Vector4Parameter{Vector4{1, 2, 3, 5}}.HashValue());
 }
 
 TEST_CASE("ClampedFloat and MinFloat interpolate like float")
@@ -100,7 +108,7 @@ TEST_CASE("Assign copies the value and override, but not the range")
     CHECK(destination.max_value == 10.0f);
 }
 
-// 型情報: パラメータの型から ftype とメタ情報が決まり、既定値は {"override", "value"}（D-VOL-14）
+// 型情報: パラメータの型から ftype とメタ情報が決まり、既定値は {"override", "value"}
 TEST_CASE("the parameter type decides ftype and meta of the field, and the default is {override, value}")
 {
     const auto registered = TypeRegistry::Get().FindVolumeOverride("TestVolumeAll");

@@ -58,7 +58,7 @@ namespace SDEngine::RenderPipeline
         Temporary,
     };
 
-    // CPU の画素（Asset::TextureImage）を GPU のテクスチャに載せ、GPU が使い終えたものを解放する（D-ENG-53）。
+    // CPU の画素（Asset::TextureImage）を GPU のテクスチャに載せ、GPU が使い終えたものを解放する。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。Upload は FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
     // device、heap、frames より先に壊す。
     class TextureUploader
@@ -71,7 +71,7 @@ namespace SDEngine::RenderPipeline
         TextureUploader& operator=(const TextureUploader&) = delete;
 
         // 画素を送り、シェーダから読む状態へ遷移させ、SRV を作る。GPU への送りは今のフレームのコマンドに記録する。
-        // 置き場の大きさがアップロードのリングの半分までならリング（D-ENG-68）、超えるならその場で作る一時的なバッファ。
+        // 置き場の大きさがアップロードのリングの半分までならリング、超えるならその場で作る一時的なバッファ。
         // 画像の形式やミップの段の数と大きさが、作るテクスチャと合わないときは E_INVALIDARG。
         [[nodiscard]] Result<GpuTexture> Upload(const Asset::TextureImage& image,
                                                 UploadMethod method = UploadMethod::Auto);

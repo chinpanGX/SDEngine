@@ -51,6 +51,7 @@
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="Light.cpp" />
     <ClCompile Include="ReflectionProbe.cpp" />
+    <ClCompile Include="MainCamera.cpp" />
     <ClCompile Include="SunLight.cpp" />
     <ClCompile Include="MeshFilter.cpp" />
     <ClCompile Include="MeshRenderer.cpp" />
@@ -66,6 +67,12 @@
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
     <ClCompile Include="PlayController.cpp" />
+    <ClCompile Include="ClipKeyInput.cpp" />
+    <ClCompile Include="OrbitCamera.cpp" />
+    <ClCompile Include="OrbitCameraMath.cpp" />
+    <ClCompile Include="OrbitCameraSystem.cpp" />
+    <ClCompile Include="ClipKeyInputSystem.cpp" />
+    <ClCompile Include="PlayInputSystem.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
     <ClCompile Include="SystemRunner.cpp" />
     <ClCompile Include="SystemSchedule.cpp" />
@@ -93,6 +100,7 @@
     <ClInclude Include="Camera.h" />
     <ClInclude Include="Light.h" />
     <ClInclude Include="ReflectionProbe.h" />
+    <ClInclude Include="MainCamera.h" />
     <ClInclude Include="RenderSettings.h" />
     <ClInclude Include="SunLight.h" />
     <ClInclude Include="MeshFilter.h" />
@@ -113,6 +121,14 @@
     <ClInclude Include="FrameTime.h" />
     <ClInclude Include="GameClock.h" />
     <ClInclude Include="PlayController.h" />
+    <ClInclude Include="ClipKeyInput.h" />
+    <ClInclude Include="OrbitCamera.h" />
+    <ClInclude Include="OrbitCameraMath.h" />
+    <ClInclude Include="OrbitCameraState.h" />
+    <ClInclude Include="OrbitCameraSystem.h" />
+    <ClInclude Include="ClipKeyInputSystem.h" />
+    <ClInclude Include="PlayInput.h" />
+    <ClInclude Include="PlayInputSystem.h" />
     <ClInclude Include="PlayState.h" />
     <ClInclude Include="System.h" />
     <ClInclude Include="SystemRegistry.h" />

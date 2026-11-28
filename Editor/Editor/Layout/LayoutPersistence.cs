@@ -9,7 +9,7 @@ using SDEngine.Editor.Registration;
 namespace SDEngine.Editor.Layout;
 
 /// <summary>
-/// ドッキングの配置を保存し、復元する（FR-EDT-04）。
+/// ドッキングの配置を保存し、復元する。
 /// 起動時は、保存したレイアウト（<see cref="EditorSettingsPaths.LayoutFile"/>）があればそれを、無い、または読めないときは
 /// 既定レイアウト（<c>DefaultLayout.xml</c>）を読む。読めないときは、警告を <c>warn</c> に渡す。
 /// </summary>

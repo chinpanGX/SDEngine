@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Schema;
 
 namespace SDEngine.Editor.Tests.SceneFiles;
 
-/// <summary>シーンの保存と読み込み（FR-EDT-09）のテストの道具。</summary>
+/// <summary>シーンの保存と読み込みのテストの道具。</summary>
 internal static class SceneFileFixtures
 {
     public static readonly EntityId ExtraId = EntityId.Parse("c0c0c0c0c0c0c0c0c0c0c0c0c0c0c001");

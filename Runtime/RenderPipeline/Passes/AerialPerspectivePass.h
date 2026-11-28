@@ -5,7 +5,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 空気遠近（FR-TOD-04）の 2 つのパス。Volume の Aerial Perspective が有効のときだけ、AddDeferredLightingPass の
+    // 空気遠近の 2 つのパス。Volume の Aerial Perspective が有効のときだけ、AddDeferredLightingPass の
     // あと、AddSkyPass の前に、この順で呼ぶ（ShouldAddAerialPerspectivePasses）。
 
     // カメラ空間の 3D LUT を作り直す（毎フレーム）。AddEnvironmentPass（大気の LUT）より後に呼ぶ。

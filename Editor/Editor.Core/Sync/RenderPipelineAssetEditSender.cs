@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// Render Pipeline Asset の編集（変更、Undo、Redo。<see cref="RenderPipelineAssetDocument.Changed"/>）を、ランタイムへ送る（FR-INS-09、D-DOC-120）。
+/// Render Pipeline Asset の編集（変更、Undo、Redo。<see cref="RenderPipelineAssetDocument.Changed"/>）を、ランタイムへ送る。
 /// 変わった項目ごとに DocPatch（path は YAML のキー名、value は新しい値の JSON）を送る。参照（Default Volume Profile）が変わったときは、
 /// 文書ごとの置き換え（DocSet。body はファイルと同じ YAML）を送る。.meta が無く GUID が決まらないときは送らない（接続時の全体送りも GUID が要る）。
 /// </summary>
@@ -56,6 +56,7 @@ public sealed class RenderPipelineAssetEditSender : IDisposable
         if (a.RenderingPath != b.RenderingPath) yield return ("m_RenderingPath", JsonValue.Create(b.RenderingPath));
         if (a.DepthPriming != b.DepthPriming) yield return ("m_DepthPriming", JsonValue.Create(b.DepthPriming));
         if (a.Hdr != b.Hdr) yield return ("m_Hdr", JsonValue.Create(b.Hdr));
+        if (a.HdrOutput != b.HdrOutput) yield return ("m_HdrOutput", JsonValue.Create(b.HdrOutput));
         if (a.RenderScale != b.RenderScale) yield return ("m_RenderScale", JsonValue.Create(b.RenderScale));
         if (a.ShadowMaxDistance != b.ShadowMaxDistance) yield return ("m_ShadowMaxDistance", JsonValue.Create(b.ShadowMaxDistance));
         if (a.ShadowCascadeCount != b.ShadowCascadeCount) yield return ("m_ShadowCascadeCount", JsonValue.Create(b.ShadowCascadeCount));

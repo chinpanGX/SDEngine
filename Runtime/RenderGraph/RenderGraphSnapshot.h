@@ -59,14 +59,14 @@ namespace SDEngine::RenderGraph
         AccessKind kind = AccessKind::Read;
     };
 
-    // Compile のあとのグラフの情報（11_RenderGraph FR-RG-06）。パスは登録の順、リソースはリソースの番号の順、
+    // Compile のあとのグラフの情報。パスは登録の順、リソースはリソースの番号の順、
     // アクセスはパスの順（同じパスの中は、宣言に出てきた順）。
     struct RenderGraphSnapshot
     {
         std::vector<PassInfo> passes;
         std::vector<ResourceInfo> resources;
         std::vector<AccessInfo> accesses;
-        // バリアの方式と、実際に出す遷移の本数（FR-RG-07。CompiledGraph と同じ値）。
+        // バリアの方式と、実際に出す遷移の本数（CompiledGraph と同じ値）。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
         uint32_t barrier_count = 0;
     };

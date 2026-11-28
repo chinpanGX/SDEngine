@@ -9,9 +9,9 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// Transform の手書きの Inspector（D-ECS-08。窓口は <see cref="TransformView"/>）。Position、Rotation、Scale を、
-/// 軸ラベル付きの 3 つの数値欄で出す（S-03）。Rotation はクォータニオンをオイラー角（度、Z → X → Y の順に回す）で出し、
-/// 入力をクォータニオンに戻す（02_規約。保存はクォータニオン）。数値の確定ごとに <see cref="SetFieldsCommand"/> で Undo 1 回。
+/// Transform の手書きの Inspector（窓口は <see cref="TransformView"/>）。Position、Rotation、Scale を、
+/// 軸ラベル付きの 3 つの数値欄で出す。Rotation はクォータニオンをオイラー角（度、Z → X → Y の順に回す）で出し、
+/// 入力をクォータニオンに戻す（保存はクォータニオン）。数値の確定ごとに <see cref="SetFieldsCommand"/> で Undo 1 回。
 /// </summary>
 /// <remarks>
 /// クォータニオンから戻したオイラー角は、入力と違う組（X が 90 を超える入力など）になることがある。

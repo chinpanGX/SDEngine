@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Logging;
 
 namespace SDEngine.Editor.Core.Console;
 
-/// <summary>Console の一覧の 1 行（FR-CON-01）。</summary>
+/// <summary>Console の一覧の 1 行。</summary>
 public sealed class ConsoleEntryViewModel : ObservableObject
 {
     private int _count = 1;
@@ -23,7 +23,7 @@ public sealed class ConsoleEntryViewModel : ObservableObject
 
     public LogLevel Level { get; }
 
-    /// <summary>時刻。S-06 の <c>12:01:03</c> の形（ローカル時刻）。</summary>
+    /// <summary>時刻。<c>12:01:03</c> の形（ローカル時刻）。</summary>
     public string TimeText { get; }
 
     /// <summary>一覧に出す 1 行目。</summary>

@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
 /// Volume のパラメータの値（型情報の ftype ごとの JSON の形）を、検証して正規の形にする。
-/// float はランタイムと同じ 32 bit の値に丸める（読み戻した値と、メモリ上の値を完全に一致させるため。D-TST-04）。
+/// float はランタイムと同じ 32 bit の値に丸める（読み戻した値と、メモリ上の値を完全に一致させるため）。
 /// </summary>
 internal static class VolumeParameterValues
 {
@@ -31,6 +31,8 @@ internal static class VolumeParameterValues
                 return value is JsonValue flag && flag.TryGetValue<bool>(out var on) ? JsonValue.Create(on) : Fail("bool でない");
             case "vec2":
                 return RoundedArray(value, 2) ?? Fail("数 2 つの配列でない");
+            case "vec4":
+                return RoundedArray(value, 4) ?? Fail("数 4 つの配列でない");
             case "color":
                 return RoundedArray(value, 4) ?? Fail("数 4 つの配列でない");
             case "enum":
@@ -47,7 +49,7 @@ internal static class VolumeParameterValues
         }
     }
 
-    /// <summary>参照は null（無参照）か、パスの文字列（GUID が使えるまで。D-VOL-11）か、<c>{guid, fileID}</c>。形が違えば偽。</summary>
+    /// <summary>参照は null（無参照）か、パスの文字列（GUID が使えるまで）か、<c>{guid, fileID}</c>。形が違えば偽。</summary>
     private static bool TryNormalizeReference(JsonNode? value, out JsonNode? normalized)
     {
         normalized = null;
@@ -71,7 +73,7 @@ internal static class VolumeParameterValues
         }
     }
 
-    // fileID は符号付き 64 bit 整数（D-CNV-09）。double を通すと 2^53 を超える値が丸められるので、long のまま読む。
+    // fileID は符号付き 64 bit 整数。double を通すと 2^53 を超える値が丸められるので、long のまま読む。
     private static bool TryGetFileId(JsonNode? node, out long fileId)
     {
         fileId = 0;

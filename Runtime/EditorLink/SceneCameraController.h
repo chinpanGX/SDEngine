@@ -7,8 +7,8 @@
 
 namespace SDEngine::EditorLink
 {
-    // Scene View のカメラ操作の式と定数（FR-SV-03）。Unity
-    // の操作感に近い暫定値で、最後の人の確認（docs/実装計画/99）で決める （D-PH-23）。テストの期待値は、同じ定数から
+    // Scene View のカメラ操作の式と定数。Unity
+    // の操作感に近い暫定値で、最後に人が確認して決める。テストの期待値は、同じ定数から
     // CPU の式で出す。
     struct SceneCameraSettings
     {
@@ -33,10 +33,10 @@ namespace SDEngine::EditorLink
         float focus_min_distance = 0.5f;
     };
 
-    // 注視点、向き（ヨーとピッチ）、距離、速度でカメラを表す。左手系、Y が上、メートル（D-CNV-01）。ヨー 0 で +Z
+    // 注視点、向き（ヨーとピッチ）、距離、速度でカメラを表す。左手系、Y が上、メートル。ヨー 0 で +Z
     // を向き、
     // ヨーが増えると右（+X）へ向く。ピッチが増えると上を向く。位置は、注視点から前方の逆へ距離だけ離れたところ。
-    // 操作（HandleInput と Update）は、定常状態でヒープを確保しない（D-ENG-37）。メインスレッドだけが使う。
+    // 操作（HandleInput と Update）は、定常状態でヒープを確保しない。メインスレッドだけが使う。
     class SceneCameraController
     {
       public:
@@ -45,7 +45,7 @@ namespace SDEngine::EditorLink
         // 注視点、ヨーとピッチ（度）、距離を置く。速度は変えない。
         void SetPose(const Float3& pivot, float yaw_degrees, float pitch_degrees, float distance);
 
-        // 位置、向き（クォータニオン）、距離、速度から置く（SetViewCamera。D-EDT-21）。
+        // 位置、向き（クォータニオン）、距離、速度から置く（SetViewCamera）。
         void SetCamera(const Float3& position, const Float4& rotation, float distance, float speed);
 
         void HandleInput(const InputEvent& event);

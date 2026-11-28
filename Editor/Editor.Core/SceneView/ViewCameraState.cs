@@ -25,9 +25,9 @@ public sealed record ViewCameraSnapshot(Vector3 Pivot, Quaternion Rotation, floa
 }
 
 /// <summary>
-/// <c>ViewCamera</c> イベントで届いたカメラ（注視点、向き、距離、速度）を、ビューごとに記録する（FR-SV-03）。接続が切れても値を持つ。
-/// カメラを持つのはランタイムで、これは「最後に知った値」だけ。停止中のメニューからの作成（FR-PLC-01）の注視点と、
-/// ランタイムを起動し直したあとの <c>SetViewCamera</c> の送り直し（D-EDT-21）が使う。カメラの記録は、この 1 つだけ。
+/// <c>ViewCamera</c> イベントで届いたカメラ（注視点、向き、距離、速度）を、ビューごとに記録する。接続が切れても値を持つ。
+/// カメラを持つのはランタイムで、これは「最後に知った値」だけ。停止中のメニューからの作成の注視点と、
+/// ランタイムを起動し直したあとの <c>SetViewCamera</c> の送り直しが使う。カメラの記録は、この 1 つだけ。
 /// </summary>
 public sealed class ViewCameraState
 {

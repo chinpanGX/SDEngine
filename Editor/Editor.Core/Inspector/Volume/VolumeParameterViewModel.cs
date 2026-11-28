@@ -6,8 +6,8 @@ using SDEngine.Editor.Core.Inspector.Rows;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Volume のオーバーライドのパラメータ 1 行（S-02。「override チェック ｜ ラベル ｜ 値」）。
-/// 値の部品（<see cref="ValueRow"/>）は、FR-INS-03 の型ごとの部品（Float、Bool、Enum、Color、Vector など）をそのまま使い、
+/// Volume のオーバーライドのパラメータ 1 行（「override チェック ｜ ラベル ｜ 値」）。
+/// 値の部品（<see cref="ValueRow"/>）は、型情報からの自動表示の型ごとの部品（Float、Bool、Enum、Color、Vector など）をそのまま使い、
 /// override のチェックと値の読み書きは、実装済みの <see cref="FieldViewModel"/>（<c>HasOverride</c>、<c>IsOverridden</c>）を通す。
 /// チェックが外れた行は、ラベルを灰色にして値を編集できなくする（<see cref="IsEnabled"/> が偽）。
 /// 編集はすべて Undo のコマンドとして、メモリ上の Profile に入る。
@@ -30,7 +30,7 @@ public sealed class VolumeParameterViewModel : InspectorRowViewModel
     /// <summary>型情報のフィールド名（<c>highQualityFiltering</c> など）。</summary>
     public string Name => Field.Name;
 
-    /// <summary>値の欄の ViewModel（型ごとの部品。Texture はアセット参照の欄 <see cref="AssetReferenceFieldViewModel"/>、Curve は読み取り専用の <see cref="VolumeReadOnlyFieldViewModel"/>）。</summary>
+    /// <summary>値の欄の ViewModel（型ごとの部品。Texture はアセット参照の欄 <see cref="AssetReferenceFieldViewModel"/>、Curve はカーブの編集部品 <see cref="CurveEditorViewModel"/>）。</summary>
     public FieldRowViewModel ValueRow { get; }
 
     public override string Label => ValueRow.Label;
@@ -54,7 +54,6 @@ public sealed class VolumeParameterViewModel : InspectorRowViewModel
 
     /// <summary>
     /// 値を確定する（Undo 1 回）。override のチェックが外れた行は、何もしない（画面と同じ）。
-    /// Curve は、画面から編集しない（FR-INS-10）ので、テストなどからはここで値を入れる。
     /// 値の形は型情報の ftype のもの（Curve は <c>{keys, preInfinity, postInfinity}</c>、Texture は <c>{guid, fileID}</c> か null。前の形のパスの文字列も受ける）。
     /// </summary>
     /// <exception cref="ArgumentException">値の形が型情報と合わないとき。</exception>

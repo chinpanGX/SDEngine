@@ -155,8 +155,7 @@ namespace
     }
 }
 
-TEST_CASE(
-    "sky radiance on the GPU matches the CPU atmosphere reference within the tolerance") // FR-RND-05 受け入れ条件 4
+TEST_CASE("sky radiance on the GPU matches the CPU atmosphere reference within the tolerance")
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     const double tolerance = SDEngine::Tests::GetTolerance("sky_radiance_relative");

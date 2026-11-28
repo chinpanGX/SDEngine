@@ -4,10 +4,10 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Shortcuts;
 
-// FR-EDT-07 の受け入れ条件 3（L2。UI 自動化）: Scene View の子ウィンドウにフォーカスを置いてキーを送り、ツールと Undo の状態が変わる。
+// Unity 互換のショートカット（L2。UI 自動化）: Scene View の子ウィンドウにフォーカスを置いてキーを送り、ツールと Undo の状態が変わる。
 // 利用者の入力を奪わないため、クリックは子ウィンドウへ WM_LBUTTONDOWN/UP、キーは WM_KEYDOWN を直接送る（実際のマウスとキーボードは使わない）。
 // Ctrl の判定は、ランタイムのテスト用の入口（SDENGINE_TEST_INPUT_HOOK の「modifiers ctrl」）で、GetKeyState の代わりに差し替える。
-// 子ウィンドウから入力が届く道は、子ウィンドウ → InputQueue → ShortcutFilter → Shortcut → ShortcutMap（FR-EDT-07）。
+// 子ウィンドウから入力が届く道は、子ウィンドウ → InputQueue → ShortcutFilter → Shortcut → ShortcutMap。
 public sealed class ShortcutUiTests
 {
     private const string Scene = "Tests/Scenes/inspector_basic.scene";

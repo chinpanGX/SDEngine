@@ -55,7 +55,7 @@ namespace SDEngine::App
     {
         auto created = std::make_unique<SceneSource>();
         SceneSource& scene = *created;
-        // システムの順番は起動時に決める。循環や指定先の誤りは、ここで止める（D-ENV-09、20_ECS §3.2）。
+        // システムの順番は起動時に決める。循環や指定先の誤りは、ここで止める。
         const auto schedule = Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems());
         if (!schedule)
         {
@@ -65,7 +65,7 @@ namespace SDEngine::App
         scene.system_runner.emplace(*schedule);
         LogExecutionOrder(*scene.system_runner);
 
-        // GUID からパスを引く表（FR-PRJ-05）。
+        // GUID からパスを引く表。
         scene.project_directory = FindProjectDirectory(options);
         if (scene.project_directory)
         {
@@ -86,7 +86,7 @@ namespace SDEngine::App
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
 
-            // Render Pipeline Asset（FR-INS-09）。
+            // Render Pipeline Asset。
             const auto asset_file =
                 Asset::SelectRenderPipelineAssetFile(*scene.project_directory / "Assets" / "Settings");
             if (!asset_file)
@@ -164,7 +164,7 @@ namespace SDEngine::App
                     const auto file = scene.asset_registry.FindPath(*guid);
                     if (file && file->ends_with(".scene"))
                     {
-                        // RenderSettings（FR-LGT-01）。m_Sun は fileID の整数（{fileID: N} の形も受ける）、強さは数。
+                        // RenderSettings。m_Sun は fileID の整数（{fileID: N} の形も受ける）、強さは数。
                         Scene::Scene& target = scene.scene_holder.Get();
                         Scene::RenderSettings settings = target.GetRenderSettings();
                         nlohmann::json value = patch.value;
@@ -197,7 +197,7 @@ namespace SDEngine::App
                         target.SetRenderSettings(settings);
                         return true;
                     }
-                    // .vrm の MToon マテリアルの上書き（FR-TOON-07）。ModelLibrary の値と GPU 側を書き換える。
+                    // .vrm の MToon マテリアルの上書き。ModelLibrary の値と GPU 側を書き換える。
                     if (file && file->ends_with(".vrm"))
                     {
                         // shortcut: シーンの道具を作る前の編集は捨てる（保存した .meta

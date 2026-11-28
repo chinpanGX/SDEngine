@@ -34,16 +34,6 @@ namespace SDEngine::EditorLink
                 return -1;
             }
         }
-
-        Float3 Add(const Float3& a, const Float3& b)
-        {
-            return {a.x + b.x, a.y + b.y, a.z + b.z};
-        }
-
-        Float3 Scale(const Float3& a, float scale)
-        {
-            return {a.x * scale, a.y * scale, a.z * scale};
-        }
     }
 
     SceneCameraController::SceneCameraController(const SceneCameraSettings& settings)

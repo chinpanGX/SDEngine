@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SDEngine.Editor.Core.Inspector;
 
-/// <summary>Add Component の一覧の 1 項目（FR-INS-04）。追加済みは灰色で選べない（S-03 の「(added)」）。</summary>
+/// <summary>Add Component の一覧の 1 項目。追加済みは灰色で選べない（「(added)」）。</summary>
 public sealed class AddComponentItemViewModel : ObservableObject
 {
     private bool _isAdded;

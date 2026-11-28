@@ -66,7 +66,7 @@ TEST_CASE("the builtin model has the 3 primitive meshes and the default material
     CHECK(material_count == 1);
 }
 
-TEST_CASE("the builtin Lit shader is in the table but is not a part of the builtin model (D-ENG-60)")
+TEST_CASE("the builtin Lit shader is in the table but is not a part of the builtin model")
 {
     CHECK(BuiltinAssets::IsLitShader(BuiltinAssets::GetGuid(), 4800000));
     CHECK_FALSE(BuiltinAssets::IsLitShader(BuiltinAssets::GetGuid(), 10303));

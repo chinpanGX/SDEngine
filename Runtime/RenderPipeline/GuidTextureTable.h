@@ -10,7 +10,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // GUID で引く GPU のテクスチャの表。ファイル監視で読み直したテクスチャは、ここで差し替える（FR-PRJ-03、D-ENG-53）。
+    // GUID で引く GPU のテクスチャの表。ファイル監視で読み直したテクスチャは、ここで差し替える。
     // 差し替えのとき、古いテクスチャは TextureUploader::Release に渡す（GPU
     // が使い終えるフェンスを待ってから解放する）。 新しいテクスチャは別の SRV
     // の番号を持つので、番号をフレームをまたいで持たず、描くたびに Find で引くこと。 uploader

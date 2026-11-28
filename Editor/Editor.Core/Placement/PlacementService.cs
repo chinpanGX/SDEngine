@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Placement;
 
 /// <summary>
-/// 作成メニューで作るものの位置を決める（FR-PLC-01）。位置は、Scene View の注視点（<see cref="ViewCameraState"/> が最後に受け取った
+/// 作成メニューで作るものの位置を決める。位置は、Scene View の注視点（<see cref="ViewCameraState"/> が最後に受け取った
 /// <c>ViewCamera</c> の値）。ランタイムが止まっていても、記録は残っているので、最後に受け取った注視点になる。一度も受け取っていなければ原点。
 /// 親の下に作るときは、ワールドの位置が注視点になるように、親のワールド行列の逆行列でローカルの位置にする。
 /// </summary>

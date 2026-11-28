@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <functional>
+#include <span>
 #include <vector>
 
 #include "Core/Input.h"
@@ -11,6 +12,7 @@
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/SceneCameraController.h"
 #include "EditorLink/ViewOptions.h"
+#include "RenderPipeline/GameViewLayout.h"
 #include "EditorLink/ShortcutFilter.h"
 
 namespace SDEngine::EditorLink
@@ -22,10 +24,18 @@ namespace SDEngine::EditorLink
         bool test_mode = false;
     };
 
-    // Scene View のカメラの持ち主（FR-SV-03）。入力（子ウィンドウの Win32 の入力と InjectInput は同じ InputQueue
+    // Scene View のカメラの持ち主。入力（子ウィンドウの Win32 の入力と InjectInput は同じ InputQueue
     // に入る）を SceneCameraController に渡し、SetViewOptions、SetViewCamera、FocusSelection、QueryViewCamera
     // を受け、ViewCamera と、ShortcutFilter が分けたショートカットの Shortcut を送る。ウィンドウも GPU
     // も使わないので、--null-render でも同じように動く。メインスレッドで使う。
+    // Game View の設定（SetViewOptions の view_id が GAME_VIEW_ID のもの）。
+    struct GameViewOptions
+    {
+        bool show_stats = false;
+        RenderPipeline::GameViewAspect aspect = RenderPipeline::GameViewAspect::Free;
+        RenderPipeline::GameViewResolution resolution = RenderPipeline::GameViewResolution::Panel;
+    };
+
     class ViewCameraService
     {
       public:
@@ -34,7 +44,7 @@ namespace SDEngine::EditorLink
         using SelectionBoundsFunction = std::function<Bounds()>;
         using Clock = std::chrono::steady_clock;
         // 取り出した入力 1 件ごとに、カメラに渡す前に呼ぶ（クリック選択 Picking
-        // が、同じ入力からクリックを見つける。FR-SV-04）。
+        // が、同じ入力からクリックを見つける）。
         using InputObserver = std::function<void(const InputEvent&)>;
 
         ViewCameraService(ViewCameraServiceOptions options, SendFunction send,
@@ -57,6 +67,15 @@ namespace SDEngine::EditorLink
         {
             return this->queue;
         }
+
+        // Game View の入力。子ウィンドウの入力と、view_id が GAME_VIEW_ID の InjectInput が入る。
+        // Scene View の入力（GetInputQueue）とは混ぜない。
+        [[nodiscard]] InputQueue& GetGameInputQueue() noexcept
+        {
+            return this->game_queue;
+        }
+        // たまった Game View の入力を取り出す。返す範囲は、次に呼ぶまで有効。メインスレッドで、フレームに 1 回呼ぶ。
+        [[nodiscard]] std::span<const InputEvent> DrainGameInput();
         [[nodiscard]] SceneCameraController& GetCamera() noexcept
         {
             return this->camera;
@@ -66,13 +85,18 @@ namespace SDEngine::EditorLink
             return this->camera;
         }
 
-        // SetViewOptions の Gizmos の値（FR-SV-06）。毎フレーム、グリッドとアイコンの描画に渡す。
+        // SetViewOptions の Gizmos の値。毎フレーム、グリッドとアイコンの描画に渡す。
         [[nodiscard]] const ViewOptions& GetViewOptions() const noexcept
         {
             return this->view_options;
         }
 
-        // 描画モードとデバッグ表示（FR-SV-08。ビューごと）。描画の前に、RenderView に載せる。
+        [[nodiscard]] const GameViewOptions& GetGameViewOptions() const noexcept
+        {
+            return this->game_view_options;
+        }
+
+        // 描画モードとデバッグ表示（ビューごと）。描画の前に、RenderView に載せる。
         [[nodiscard]] const RenderPipeline::DebugViewSettings& GetDebugViewSettings() const noexcept
         {
             return this->debug_view_settings;
@@ -99,14 +123,18 @@ namespace SDEngine::EditorLink
         InputObserver input_observer;
         InputQueue queue;
         InputInjector injector;
+        InputQueue game_queue;
+        InputInjector game_injector;
         ShortcutFilter shortcut_filter;
         SceneCameraController camera;
         ViewOptions view_options;
+        GameViewOptions game_view_options;
         RenderPipeline::DebugViewSettings debug_view_settings;
         std::vector<InputEvent> drained;
+        std::vector<InputEvent> game_drained;
         uint64_t sent_revision = 0;
         // 描画モードとデバッグ表示（debug_view_settings）で、エディタへ送った版。Rendering
-        // Debugger（FR-DBG-07）の変更を伝える。
+        // Debugger の変更を伝える。
         uint64_t sent_render_mode_revision = 0;
         bool has_sent = false;
         Clock::time_point last_sent;

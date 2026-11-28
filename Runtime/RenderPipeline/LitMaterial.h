@@ -8,8 +8,8 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // Lit マテリアル（D-RND-03）を描くときの値。定数と、テクスチャの bindless
-    // の番号（FR-RHI-04）。テクスチャが無い欄は、 白の内蔵テクスチャを指す（Normal はまだ使わない:
+    // Lit マテリアルを描くときの値。定数と、テクスチャの bindless
+    // の番号。テクスチャが無い欄は、 白の内蔵テクスチャを指す（Normal はまだ使わない:
     // 頂点に接線が無いので、法線マップは次の要件で入れる）。
     // 物体ごとの定数（ObjectConstants）に、描くたびにコピーするので、GPU のバッファは持たない。
     struct LitMaterialGpu
@@ -31,8 +31,8 @@ namespace SDEngine::RenderPipeline
     };
 
     // glTF などのモデルのマテリアル（ベースカラーだけ）を Lit にする。Metallic 0、Smoothness は URP の Lit の既定
-    // （0.5）。アルファは 0.5 より小さい画素を捨てる（簡易描画 FR-RHI-06
-    // と同じ。半透明の合成は透明のまとまりで入れる）。
+    // （0.5）。アルファは 0.5 より小さい画素を捨てる（簡易描画と同じ。
+    // 半透明の合成は透明のまとまりで入れる）。
     [[nodiscard]] LitMaterialGpu MakeLitMaterial(const GpuMaterial& material, const GpuModel& model,
                                                  uint32_t white_texture);
 }

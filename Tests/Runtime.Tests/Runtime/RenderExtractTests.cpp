@@ -165,7 +165,7 @@ namespace
     };
 }
 
-// ECS から RenderGraph への描画データ受け渡し（FR-ECS-04）
+// ECS から RenderGraph への描画データ受け渡し
 TEST_CASE("RenderExtractSystem is registered for the Presentation stage and always runs")
 {
     const auto found = SDEngine::Scene::SystemRegistry::Get().Find("RenderExtractSystem");
@@ -223,7 +223,7 @@ TEST_CASE("RenderExtractSystem does not draw what cannot be drawn")
     CHECK(fixture.Output().meshes.size() == 1);
 }
 
-// ビューポート内オーバーレイ表示（FR-SV-02）: 選択アウトラインの対象。
+// ビューポート内オーバーレイ表示:選択アウトラインの対象。
 TEST_CASE("RenderExtractSystem marks only the mesh items of the selected entities")
 {
     ExtractFixture fixture;
@@ -251,7 +251,7 @@ TEST_CASE("RenderExtractSystem marks only the mesh items of the selected entitie
     }
 }
 
-// クリック選択（FR-SV-04）: ID バッファに書く番号。メッシュ、光、カメラ、Volume が、エンティティの番号を持つ。
+// クリック選択:ID バッファに書く番号。メッシュ、光、カメラ、Volume が、エンティティの番号を持つ。
 TEST_CASE("RenderExtractSystem gives every mesh, light, camera and Volume the pick id of its entity")
 {
     ExtractFixture fixture;
@@ -357,7 +357,71 @@ TEST_CASE("RenderExtractSystem takes the first enabled Camera and the lights fro
     CHECK(light.color.y == doctest::Approx(0.5f));
 }
 
-// FR-DBG-06: Volume パネルの Camera の候補。有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+// カメラの Background Type と Background Color を RenderCamera に写す。既定は Skybox と、sRGB の
+// (64, 128, 191)（リニアで持つ）。
+TEST_CASE("RenderExtractSystem copies the camera background to the RenderCamera")
+{
+    const auto to_srgb8 = [](float linear) {
+        return std::lround((1.055f * std::pow(linear, 1.0f / 2.4f) - 0.055f) * 255.0f);
+    };
+    {
+        ExtractFixture fixture;
+        auto entity = *fixture.scene.CreateEntity(TestGuid(1));
+        entity.Add(SDEngine::Scene::Transform{});
+        entity.Add(SDEngine::Scene::Camera{});
+        fixture.Run();
+        const auto& out = fixture.Output();
+        REQUIRE(out.camera.has_value());
+        CHECK_FALSE(out.camera->solid_background);
+        CHECK(to_srgb8(out.camera->background_color.x) == 64);
+        CHECK(to_srgb8(out.camera->background_color.y) == 128);
+        CHECK(to_srgb8(out.camera->background_color.z) == 191);
+    }
+    {
+        ExtractFixture fixture;
+        auto entity = *fixture.scene.CreateEntity(TestGuid(1));
+        entity.Add(SDEngine::Scene::Transform{});
+        entity.Add(SDEngine::Scene::Camera{.background_type = SDEngine::Scene::CameraBackgroundType::SolidColor,
+                                           .background_color = {0.25f, 0.5f, 0.75f, 1.0f}});
+        fixture.Run();
+        const auto& out = fixture.Output();
+        REQUIRE(out.camera.has_value());
+        CHECK(out.camera->solid_background);
+        CHECK(out.camera->background_color.x == 0.25f);
+        CHECK(out.camera->background_color.y == 0.5f);
+        CHECK(out.camera->background_color.z == 0.75f);
+    }
+}
+
+// 背景を塗る色。Skybox は、空（太陽か一様な環境）が無いときだけ塗る。Solid Color は、空があっても塗る。
+// カメラが無ければ塗らない。
+TEST_CASE("ResolveBackgroundColor fills when there is no sky or the camera is Solid Color")
+{
+    namespace RenderPipeline = SDEngine::RenderPipeline;
+    RenderPipeline::RenderScene scene;
+    CHECK_FALSE(RenderPipeline::ResolveBackgroundColor(scene).has_value());
+
+    scene.camera =
+        RenderPipeline::RenderCamera{.camera = RenderPipeline::Camera::LookAt({0, 0, -3}, {0, 0, 0}, {0, 1, 0}),
+                                     .background_color = {0.25f, 0.5f, 0.75f}};
+    const auto no_sky = RenderPipeline::ResolveBackgroundColor(scene);
+    REQUIRE(no_sky.has_value());
+    CHECK(no_sky->x == 0.25f);
+    CHECK(no_sky->y == 0.5f);
+    CHECK(no_sky->z == 0.75f);
+
+    scene.sun = RenderPipeline::RenderSun{};
+    CHECK_FALSE(RenderPipeline::ResolveBackgroundColor(scene).has_value());
+    scene.camera->solid_background = true;
+    CHECK(RenderPipeline::ResolveBackgroundColor(scene).has_value());
+
+    scene.camera->solid_background = false;
+    scene.sun.reset();
+    scene.uniform_environment = SDEngine::Float3{1, 1, 1};
+    CHECK_FALSE(RenderPipeline::ResolveBackgroundColor(scene).has_value());
+}
+
+// Volume パネルの Camera の候補。有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
 TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the MainCamera first")
 {
     ExtractFixture fixture;
@@ -380,9 +444,26 @@ TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the M
     CHECK(cameras[0].volume_mask == 6u);
     CHECK(cameras[0].position.x == doctest::Approx(2.0f));
     CHECK(cameras[1].entity == TestGuid(1));
-    // 描くカメラは、これまでどおり最初の有効なもの。
+    // 描くカメラは、Tag が MainCamera のもの。
+    REQUIRE(fixture.Output().camera.has_value());
+    CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(2.0f));
+    CHECK(fixture.Output().camera->is_main);
+    CHECK(fixture.Output().main_camera_name == "Main");
+}
+
+TEST_CASE("RenderExtractSystem draws the first valid camera when no MainCamera exists")
+{
+    ExtractFixture fixture;
+    auto first = *fixture.scene.CreateEntity(TestGuid(1));
+    first.Add(SDEngine::Scene::Transform{.local_position = {1.0f, 0.0f, 0.0f}});
+    first.Add(SDEngine::Scene::Camera{});
+
+    fixture.Run();
+
     REQUIRE(fixture.Output().camera.has_value());
     CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(1.0f));
+    CHECK_FALSE(fixture.Output().camera->is_main);
+    CHECK(fixture.Output().main_camera_name.empty());
 }
 
 TEST_CASE("RenderExtractSystem passes the Volume inputs to the RenderScene")
@@ -413,7 +494,7 @@ TEST_CASE("RenderExtractSystem without models draws no mesh but still extracts t
     CHECK(fixture.Output().camera.has_value());
 }
 
-TEST_CASE("RenderExtractSystem does not allocate in the steady state") // NFR-11
+TEST_CASE("RenderExtractSystem does not allocate in the steady state")
 {
     ExtractFixture fixture;
     fixture.AddMesh(1, MeshRef(), {MaterialRef()});
@@ -445,7 +526,7 @@ TEST_CASE("RenderExtractSystem does not allocate in the steady state") // NFR-11
     CHECK(fixture.Output().meshes.size() == 2);
 }
 
-TEST_CASE("test_skinning_pose: pose and extract do not allocate in the steady state") // NFR-11
+TEST_CASE("test_skinning_pose: pose and extract do not allocate in the steady state")
 {
     // 同梱の VRM を引くので、プロジェクトの根はリポジトリの直下。
     const std::filesystem::path root = SDEngine::Tests::FindRepositoryRoot();
@@ -545,7 +626,7 @@ TEST_CASE("ModelLibrary does not draw a model whose .meta is missing")
     CHECK(models.GetModelCount() == 0);
 }
 
-// 内蔵アセット（FR-PLC-03）は、ファイルも .meta も GUID の表も使わずに、固定の GUID と fileID で引ける。
+// 内蔵アセットは、ファイルも .meta も GUID の表も使わずに、固定の GUID と fileID で引ける。
 TEST_CASE("ModelLibrary resolves the builtin meshes and the default material without a GUID table")
 {
     SDEngine::Asset::AssetRegistry registry;

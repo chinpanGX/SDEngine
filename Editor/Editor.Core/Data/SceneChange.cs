@@ -2,7 +2,7 @@ namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
 /// SceneDocument の 1 回の変更の API が起こした変化の 1 件。
-/// 受け手は、ランタイムへの送信（FR-EDT-03）、Hierarchy、選択の整理、Inspector。
+/// 受け手は、ランタイムへの送信、Hierarchy、選択の整理、Inspector。
 /// </summary>
 public abstract record SceneChange;
 

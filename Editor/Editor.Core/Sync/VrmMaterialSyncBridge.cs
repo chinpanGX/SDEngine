@@ -5,8 +5,8 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// VRM のマテリアルの上書きを Runtime に送る（FR-TOON-07）。値が 1 つ変わるたびに DocPatch を 1 つ送る。
-/// guid は <c>.vrm</c> の GUID、path は <c>vrmMaterialOverrides/&lt;materialIndex&gt;/&lt;key&gt;</c>。数値は数、色は <c>{r,g,b,a}</c>（D-ENG-61 (1)）。
+/// VRM のマテリアルの上書きを Runtime に送る。値が 1 つ変わるたびに DocPatch を 1 つ送る。
+/// guid は <c>.vrm</c> の GUID、path は <c>vrmMaterialOverrides/&lt;materialIndex&gt;/&lt;key&gt;</c>。数値は数、色は <c>{r,g,b,a}</c>。
 /// </summary>
 public sealed class VrmMaterialSyncBridge : IDisposable
 {

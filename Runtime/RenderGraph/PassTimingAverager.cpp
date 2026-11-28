@@ -12,8 +12,9 @@ namespace SDEngine::RenderGraph
 {
     namespace
     {
-        // U-03-2。
+        // パスごとの時間の合計が、フレーム全体の時間から外れてよい割合。
         constexpr double TOTAL_TOLERANCE = 0.10;
+        // 性能を判定する基準機。アダプタ名にこの文字列を含むかで見る。
         constexpr std::string_view REFERENCE_ADAPTER_NAME = "RTX Spark N1X";
 
         double Average(std::span<const double> values, uint32_t count)

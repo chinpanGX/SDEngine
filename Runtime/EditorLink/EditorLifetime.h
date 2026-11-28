@@ -8,7 +8,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // --editor-pid のプロセスが終わったかを見る（孤児の対策。21_通信と同期 3.4 節）。
+    // --editor-pid のプロセスが終わったかを見る（孤児の対策）。
     // 開けなかった（すでに無い）ときは、終わったものとして扱う。権限が無くて開けないときは、見張らない。
     // pid が無いときは、終わらない。
     class EditorProcessWatcher

@@ -2,7 +2,7 @@ namespace SDEngine.Editor.Core.Connection;
 
 /// <summary>
 /// 接続のときの全体送り（きっかけ <c>Connect</c>）。<see cref="RuntimeConnectionManager"/> は、これがあれば、
-/// <c>RuntimeReady</c> のあとに全体送りを始め、<c>SyncApplied</c> を受けたときに Connected にする（FR-EDT-13 の「決めたこと」の 1、FR-EDT-14）。
+/// <c>RuntimeReady</c> のあとに全体送りを始め、<c>SyncApplied</c> を受けたときに Connected にする。
 /// </summary>
 public interface IConnectSync
 {

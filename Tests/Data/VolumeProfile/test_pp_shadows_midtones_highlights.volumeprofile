@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "VolumeProfile"
+  components:
+  - {fileID: 1000001}
+--- !u!114 &1000001
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "ShadowsMidtonesHighlights"
+  m_Active: 1
+  m_Shadows:
+    m_OverrideState: 1
+    m_Value: {x: 1.3, y: 1, z: 1, w: 0}
+  m_Midtones:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 0.8, z: 1, w: 0}
+  m_Highlights:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 1, z: 1.2, w: 0}

@@ -5,10 +5,10 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 内蔵アセットの GUID の C# への生成（FR-PLC-03）。リポジトリの生成物は Editor/Editor.Core/Protocol/（D-EDT-20）。
+// 内蔵アセットの GUID の C# への生成。リポジトリの生成物は Editor/Editor.Core/Protocol/。
 public class BuiltinAssetsGeneratorTests
 {
-    private const string UpdateHint = "Tools/sd.ps1 protocol を実行して、書き直したファイルをコミットする（D-EDT-20）";
+    private const string UpdateHint = "Tools/sd.ps1 protocol を実行して、書き直したファイルをコミットする";
 
     private const string Sample = """
         {"builtinAssets": {"guid": "00112233445566778899aabbccddeeff", "assets": [

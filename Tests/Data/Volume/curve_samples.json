@@ -1,0 +1,315 @@
+{
+  "description": "AnimationCurve::Evaluate の見本。C++ の AnimationCurveTests と C# の AnimationCurveDataTests が同じファイルを読む（D-TST-09）。変えるときは両方を直す。値は double の式で作った",
+  "tolerance": "curve.evaluate_error",
+  "curves": [
+    {
+      "name": "empty",
+      "keys": [],
+      "preInfinity": 2,
+      "postInfinity": 2,
+      "samples": [
+        {
+          "time": 0,
+          "value": 0
+        },
+        {
+          "time": 0.5,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "name": "single",
+      "keys": [
+        {
+          "time": 0.5,
+          "value": 0.75,
+          "inSlope": 0,
+          "outSlope": 0
+        }
+      ],
+      "preInfinity": 2,
+      "postInfinity": 2,
+      "samples": [
+        {
+          "time": -1,
+          "value": 0.75
+        },
+        {
+          "time": 0.5,
+          "value": 0.75
+        },
+        {
+          "time": 3,
+          "value": 0.75
+        }
+      ]
+    },
+    {
+      "name": "linear",
+      "keys": [
+        {
+          "time": 0,
+          "value": 0,
+          "inSlope": 1,
+          "outSlope": 1
+        },
+        {
+          "time": 1,
+          "value": 1,
+          "inSlope": 1,
+          "outSlope": 1
+        }
+      ],
+      "preInfinity": 2,
+      "postInfinity": 2,
+      "samples": [
+        {
+          "time": -0.75,
+          "value": 0
+        },
+        {
+          "time": -0.25,
+          "value": 0
+        },
+        {
+          "time": 0,
+          "value": 0.0
+        },
+        {
+          "time": 0.125,
+          "value": 0.125
+        },
+        {
+          "time": 0.25,
+          "value": 0.25
+        },
+        {
+          "time": 0.5,
+          "value": 0.5
+        },
+        {
+          "time": 0.75,
+          "value": 0.75
+        },
+        {
+          "time": 1,
+          "value": 1.0
+        },
+        {
+          "time": 1.25,
+          "value": 1
+        },
+        {
+          "time": 1.75,
+          "value": 1
+        },
+        {
+          "time": 2.25,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "hermite_loop",
+      "keys": [
+        {
+          "time": 0,
+          "value": 0,
+          "inSlope": 0,
+          "outSlope": 2
+        },
+        {
+          "time": 1,
+          "value": 1,
+          "inSlope": 0,
+          "outSlope": 0
+        }
+      ],
+      "preInfinity": 4,
+      "postInfinity": 4,
+      "samples": [
+        {
+          "time": -0.75,
+          "value": 0.4375
+        },
+        {
+          "time": -0.25,
+          "value": 0.9375
+        },
+        {
+          "time": 0,
+          "value": 0.0
+        },
+        {
+          "time": 0.125,
+          "value": 0.234375
+        },
+        {
+          "time": 0.25,
+          "value": 0.4375
+        },
+        {
+          "time": 0.5,
+          "value": 0.75
+        },
+        {
+          "time": 0.75,
+          "value": 0.9375
+        },
+        {
+          "time": 1,
+          "value": 1.0
+        },
+        {
+          "time": 1.25,
+          "value": 0.4375
+        },
+        {
+          "time": 1.75,
+          "value": 0.9375
+        },
+        {
+          "time": 2.25,
+          "value": 0.4375
+        }
+      ]
+    },
+    {
+      "name": "hermite_pingpong",
+      "keys": [
+        {
+          "time": 0,
+          "value": 0,
+          "inSlope": 1,
+          "outSlope": 1
+        },
+        {
+          "time": 1,
+          "value": 1,
+          "inSlope": 1,
+          "outSlope": 1
+        }
+      ],
+      "preInfinity": 8,
+      "postInfinity": 8,
+      "samples": [
+        {
+          "time": -0.75,
+          "value": 0.75
+        },
+        {
+          "time": -0.25,
+          "value": 0.25
+        },
+        {
+          "time": 0,
+          "value": 0.0
+        },
+        {
+          "time": 0.125,
+          "value": 0.125
+        },
+        {
+          "time": 0.25,
+          "value": 0.25
+        },
+        {
+          "time": 0.5,
+          "value": 0.5
+        },
+        {
+          "time": 0.75,
+          "value": 0.75
+        },
+        {
+          "time": 1,
+          "value": 1.0
+        },
+        {
+          "time": 1.25,
+          "value": 0.75
+        },
+        {
+          "time": 1.75,
+          "value": 0.25
+        },
+        {
+          "time": 2.25,
+          "value": 0.25
+        }
+      ]
+    },
+    {
+      "name": "three_keys_clamp",
+      "keys": [
+        {
+          "time": 0,
+          "value": 0,
+          "inSlope": 0,
+          "outSlope": 2
+        },
+        {
+          "time": 0.5,
+          "value": 0.25,
+          "inSlope": 1,
+          "outSlope": 1
+        },
+        {
+          "time": 1,
+          "value": 1,
+          "inSlope": 2,
+          "outSlope": 0
+        }
+      ],
+      "preInfinity": 2,
+      "postInfinity": 2,
+      "samples": [
+        {
+          "time": -0.75,
+          "value": 0
+        },
+        {
+          "time": -0.25,
+          "value": 0
+        },
+        {
+          "time": 0,
+          "value": 0.0
+        },
+        {
+          "time": 0.125,
+          "value": 0.15625
+        },
+        {
+          "time": 0.25,
+          "value": 0.1875
+        },
+        {
+          "time": 0.5,
+          "value": 0.25
+        },
+        {
+          "time": 0.75,
+          "value": 0.5625
+        },
+        {
+          "time": 1,
+          "value": 1.0
+        },
+        {
+          "time": 1.25,
+          "value": 1
+        },
+        {
+          "time": 1.75,
+          "value": 1
+        },
+        {
+          "time": 2.25,
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

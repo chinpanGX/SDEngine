@@ -13,7 +13,7 @@ namespace SDEngine::Scene
 
 namespace SDEngine::EditorLink
 {
-    // 故障の注入（`--fault corrupt=<guid>:<field>`。テストのための引数。21_通信と同期 3.4 節の digest の確認用）。
+    // 故障の注入（`--fault corrupt=<guid>:<field>`。テストのための引数。digest の確認用）。
     // 指定したエンティティのフィールドの値を、1 度だけ変える。ずれを見つけたエディタが全体送り直しをしたあとに、
     // もう一度壊すと復旧を確かめられないので、1 度で終わる。
     class FaultInjector

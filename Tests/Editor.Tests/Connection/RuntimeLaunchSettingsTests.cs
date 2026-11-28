@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Connection;
 
-// FR-DBG-08（D-PH-31 の決めたこと 4）: ランタイムを --pix 付きで起動するかの設定。
+// PIX キャプチャボタン: ランタイムを --pix 付きで起動するかの設定。
 public class RuntimeLaunchSettingsTests
 {
     [Fact]

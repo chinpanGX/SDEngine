@@ -85,7 +85,7 @@ TEST_CASE("messages are looked up by name, and listed in name order")
     }
 }
 
-// 型情報を広げた分（FR-EDT-03。D-ENG-70）
+// 型情報を広げた分
 TEST_CASE("protocol.json lists the structs that messages use, and the list element and json fields")
 {
     const auto protocol = nlohmann::json::parse(SDEngine::EditorLink::WriteProtocolJson());

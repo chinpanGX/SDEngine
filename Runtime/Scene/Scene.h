@@ -17,7 +17,7 @@
 
 namespace SDEngine::Scene
 {
-    // エンティティとコンポーネントのワールド。EnTT の registry を中に持つ薄いラッパ（D-ENG-06）。
+    // エンティティとコンポーネントのワールド。EnTT の registry を中に持つ薄いラッパ。
     // Entity が指すので、コピーも移動もしない。
     class Scene
     {
@@ -30,7 +30,7 @@ namespace SDEngine::Scene
         ~Scene() = default;
 
         // 生きているエンティティと同じ GUID は DuplicateGuid で断る。
-        // 削除したあとに同じ GUID で作るのは許す（Undo で同じ ID を復元する。U-04）。
+        // 削除したあとに同じ GUID で作るのは許す（Undo で同じ ID を復元する）。
         [[nodiscard]] Result<Entity, SceneError> CreateEntity(const Guid& guid);
 
         // 子孫も消す。無効な Entity や、別の Scene の Entity を渡すのはバグとして止める。
@@ -44,13 +44,13 @@ namespace SDEngine::Scene
         // child を根にして、根の並びの index 番目に入れる（index が根の数以上なら末尾）。
         void MoveToRoot(Entity child, uint32_t index);
 
-        // 根のエンティティの並び順（Hierarchy の一番上。Q-ECS-05）。次にシーンを変えるまで使える。
+        // 根のエンティティの並び順（Hierarchy の一番上）。次にシーンを変えるまで使える。
         [[nodiscard]] std::span<const Guid> GetRootGuids() const noexcept;
 
         [[nodiscard]] std::optional<Entity> FindEntity(const Guid& guid);
 
         // Entity::GetPickId の番号から、生きているエンティティを引く。0、削除済み、世代が違う（同じ場所に作り直した）
-        // 番号は nullopt（ID バッファの古い画素が、別のエンティティを指さないため。U-04）。
+        // 番号は nullopt（ID バッファの古い画素が、別のエンティティを指さないため）。
         [[nodiscard]] std::optional<Entity> FindEntityByPickId(uint32_t pick_id);
 
         [[nodiscard]] uint32_t GetEntityCount() const noexcept;
@@ -59,7 +59,7 @@ namespace SDEngine::Scene
         // の値を使わないために読む。
         [[nodiscard]] uint64_t GetId() const noexcept;
 
-        // シーンの描画の設定（RenderSettings。FR-LGT-01）。
+        // シーンの描画の設定（RenderSettings）。
         [[nodiscard]] const RenderSettings& GetRenderSettings() const noexcept
         {
             return this->render_settings;
@@ -97,7 +97,7 @@ namespace SDEngine::Scene
         RenderSettings render_settings;
 
         entt::registry registry;
-        // GUID から entity を引く表（U-04）。entity から GUID は EntityGuid で引く。
+        // GUID から entity を引く表。entity から GUID は EntityGuid で引く。
         std::unordered_map<Guid, entt::entity, GuidHash> entities;
         std::vector<Guid> root_order;
     };

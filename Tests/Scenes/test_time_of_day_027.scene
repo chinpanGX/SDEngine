@@ -1,0 +1,164 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000001
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 11}
+  - component: {fileID: 12}
+--- !u!4 &11
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 2, z: -6}
+  m_LocalRotation: {x: -0.1305262, y: 0, z: 0, w: 0.9914449}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &12
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_Projection: 0
+  m_FieldOfView: 90
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000002
+  m_Name: "Ground"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 21}
+  - component: {fileID: 22}
+  - component: {fileID: 23}
+--- !u!4 &21
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 100, y: 1, z: 100}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &22
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 0}
+--- !u!23 &23
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a0000000000000000000000000000e2, type: 2}
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000003
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 31}
+  - component: {fileID: 32}
+--- !u!4 &31
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0.0376368, y: -0.6801760, z: 0.0350083, w: 0.7312445}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &32
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Type: 1
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 20000
+  m_ShadowType: 1
+--- !u!1 &4
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000004
+  m_Name: "Box"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 41}
+  - component: {fileID: 42}
+  - component: {fileID: 43}
+--- !u!4 &41
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_LocalPosition: {x: 0, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 2, y: 2, z: 2}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &42
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 0}
+--- !u!23 &43
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a0000000000000000000000000000e2, type: 2}
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: c2000000000000000000000000000005
+  m_Name: "Time Of Day"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 51}
+  - component: {fileID: 52}
+--- !u!4 &51
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &52
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_TypeName: "TimeOfDay"
+  m_Time: 0.27
+  m_DayLength: 120
+  m_SunSource: {fileID: 3}
+  m_OrbitTilt: 35

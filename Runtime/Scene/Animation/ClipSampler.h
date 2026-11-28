@@ -22,6 +22,6 @@ namespace SDEngine::Scene
 
     // 時刻 time のトラックごとの姿勢を out に書く（out.size() は clip.tracks.size() 以上）。
     // 移動は線形、回転は最短経路の球面線形補間。最初のキーより前は最初の値、最後のキーより後は最後の値。
-    // 確保をしない（D-ENG-37）。
+    // 確保をしない。
     void SampleClip(const Asset::AnimationClip& clip, double time, std::span<SampledTrackPose> out);
 }

@@ -6,8 +6,8 @@
 #include "RenderHardwareInterface/MemoryAllocator.h"
 #include "RenderHardwareInterface/MemoryStats.h"
 
-// FR-DBG-05: GPU メモリの使用量と予算が、D3D12MA の統計と一致する。
-// テストだけが D3D12MA を直接見る（FR-RHI-03）。パネルが使う GetGpuMemoryStats を通らない値と比べる。
+// GPU メモリの使用量と予算が、D3D12MA の統計と一致する。
+// テストだけが D3D12MA を直接見る。パネルが使う GetGpuMemoryStats を通らない値と比べる。
 TEST_CASE("GetGpuMemoryStats returns the same usage and budget as D3D12MA")
 {
     namespace Rhi = SDEngine::RenderHardwareInterface;

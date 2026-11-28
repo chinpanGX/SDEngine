@@ -17,7 +17,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 大気散乱の LUT の大きさ（Hillaire 2020 の既定。AtmosphereCommon.hlsli の定数と同じにする。FR-RND-05）。
+    // 大気散乱の LUT の大きさ（Hillaire 2020 の既定。AtmosphereCommon.hlsli の定数と同じにする）。
     struct AtmosphereLutSizes
     {
         static constexpr uint32_t TRANSMITTANCE_W = 256;
@@ -32,7 +32,7 @@ namespace SDEngine::RenderPipeline
     inline constexpr uint32_t HALF4_STRIDE = 8;
     inline constexpr uint32_t HALF2_STRIDE = 4;
 
-    // 環境光の LUT の大きさ。値は Shaders/EnvironmentSettings.hlsli の 1 か所（シェーダと共有。FR-RND-05）。
+    // 環境光の LUT の大きさ。値は Shaders/EnvironmentSettings.hlsli の 1 か所（シェーダと共有）。
     struct EnvironmentSizes
     {
         static constexpr uint32_t CUBE = ENV_CUBE_SIZE;
@@ -73,7 +73,7 @@ namespace SDEngine::RenderPipeline
                         const RenderHardwareInterface::RootSignature& root, uint32_t params_srv);
 
         // 環境キューブの faces の面を Sky-View から作り、swap のときは続けて SH9
-        // とプリフィルタを作り直す（FR-TOD-03）。 DFG は最初の 1 回だけ。RecordLuts のあとに呼ぶ。faces が空で swap
+        // とプリフィルタを作り直す。 DFG は最初の 1 回だけ。RecordLuts のあとに呼ぶ。faces が空で swap
         // でなければ何もしない。
         void RecordCube(RenderHardwareInterface::CommandList& commands,
                         const RenderHardwareInterface::RootSignature& root, uint32_t params_srv,

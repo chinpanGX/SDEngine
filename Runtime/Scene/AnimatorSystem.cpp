@@ -1,14 +1,21 @@
 #include "pch.h"
 #include "Scene/AnimatorSystem.h"
 
+#include <array>
+#include <cstddef>
+#include <format>
 #include <optional>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+#include "Core/Log.h"
 #include "Scene/Animation/AnimationProvider.h"
 #include "Scene/Animation/ClipSampler.h"
 #include "Scene/Animator.h"
 #include "Scene/AnimatorPlaybackState.h"
 #include "Scene/ComponentRegistration.h"
+#include "Scene/EntityInfo.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Scene.h"
 #include "Scene/SystemRegistry.h"
@@ -165,6 +172,44 @@ namespace SDEngine::Scene
             }
         }
 
+        // 切り替え（情報）か、無効な番号（警告）を、カテゴリ Animation に 1 行出す。
+        // 文は固定のバッファに作る。長い名前は名前の側を切り、番号を残す。
+        void LogClip(Entity entity, const Animator& animator, bool invalid)
+        {
+            constexpr size_t MAX_NAME = 160;
+            std::string_view name;
+            if (entity.Has<EntityInfo>())
+            {
+                name = entity.Read<EntityInfo>().name;
+            }
+            if (name.size() > MAX_NAME)
+            {
+                size_t length = MAX_NAME;
+                // UTF-8 の 1 文字の途中で切らない。
+                while (length > 0 && (static_cast<unsigned char>(name[length]) & 0xC0) == 0x80)
+                {
+                    --length;
+                }
+                name = name.substr(0, length);
+            }
+            std::array<char, 256> buffer;
+            const auto size = static_cast<std::ptrdiff_t>(buffer.size());
+            if (invalid)
+            {
+                const char* end =
+                    std::format_to_n(buffer.data(), size, "Animator: {} clip {} is not playable (clips: {})", name,
+                                     animator.current_clip, animator.clips.size())
+                        .out;
+                LogWarning("Animation", std::string_view(buffer.data(), static_cast<size_t>(end - buffer.data())));
+            }
+            else
+            {
+                const char* end =
+                    std::format_to_n(buffer.data(), size, "Animator: {} clip -> {}", name, animator.current_clip).out;
+                LogInfo("Animation", std::string_view(buffer.data(), static_cast<size_t>(end - buffer.data())));
+            }
+        }
+
         // 状態を持たない Animator に足す（ForEach の中では足せないので、先に集める）。
         void EnsureStates(Scene& scene)
         {
@@ -196,6 +241,23 @@ namespace SDEngine::Scene
         return provider;
     }
 
+    ClipSwitchResult ResolveClipSwitch(const Animator& animator, AnimatorPlaybackState& state)
+    {
+        const AssetRef* clip_ref = CurrentClipRef(animator);
+        if (clip_ref == nullptr || *clip_ref == AssetRef{})
+        {
+            return ClipSwitchResult::Invalid;
+        }
+        const int32_t previous = std::exchange(state.played_clip, animator.current_clip);
+        // 初めの再生は切り替えではない（位置を戻さない）。
+        if (previous < 0 || previous == animator.current_clip)
+        {
+            return ClipSwitchResult::Unchanged;
+        }
+        state.position = 0.0;
+        return ClipSwitchResult::Switched;
+    }
+
     void AnimatorSystem::Update(SystemContext& context)
     {
         EnsureStates(context.scene);
@@ -207,7 +269,27 @@ namespace SDEngine::Scene
                 return;
             }
             AnimatorPlaybackState& state = entity.Get<AnimatorPlaybackState>();
-            state.position += delta * static_cast<double>(animator.speed);
+            const ClipSwitchResult result = ResolveClipSwitch(animator, state);
+            if (result == ClipSwitchResult::Invalid)
+            {
+                // 姿勢も再生位置も変えない。番号は丸めない。同じ値のあいだ、警告は 1 回だけ。
+                if (state.warned_clip != animator.current_clip)
+                {
+                    state.warned_clip = animator.current_clip;
+                    LogClip(entity, animator, true);
+                }
+                return;
+            }
+            state.warned_clip.reset();
+            if (result == ClipSwitchResult::Switched)
+            {
+                // 替えた更新は t = 0 の姿勢を出す（delta を足さない）。
+                LogClip(entity, animator, false);
+            }
+            else
+            {
+                state.position += delta * static_cast<double>(animator.speed);
+            }
             Apply(context.scene, entity, animator, state);
         });
     }

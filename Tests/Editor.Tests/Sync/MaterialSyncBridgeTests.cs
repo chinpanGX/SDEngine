@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-08: Material の編集を DocPatch / DocSet で Runtime へ送る（21_通信と同期）。GUID は横の .meta から読む。
+// Material の編集を DocPatch / DocSet で Runtime へ送る。GUID は横の .meta から読む。
 public class MaterialSyncBridgeTests
 {
     private const string FloorLit = "Tests/Data/Inspector/Floor_Lit.mat";

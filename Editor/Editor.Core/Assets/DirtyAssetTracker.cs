@@ -4,10 +4,10 @@ using CommunityToolkit.Mvvm.Input;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// 未保存のアセット（Volume Profile など）の一覧（13_Volume §3.2、25_Inspector 3.4 節）。
+/// 未保存のアセット（Volume Profile など）の一覧。
 /// 保存のコマンド（<see cref="SaveAllCommand"/>）は、未保存のものだけをすべて書く（シーンは書かない）。File メニューの Save は、
-/// シーンと一緒に <see cref="SaveAll"/> を呼ぶ <c>SaveService</c>（FR-EDT-09）につなぐ。終了時の保存確認も、この一覧を使う
-/// （<c>UnsavedChangesGuard</c>）。Ctrl+S のキーは File メニューの項目のキーとして、MainWindow がつなぐ（Unity 互換のショートカットは FR-EDT-07）。
+/// シーンと一緒に <see cref="SaveAll"/> を呼ぶ <c>SaveService</c> につなぐ。終了時の保存確認も、この一覧を使う
+/// （<c>UnsavedChangesGuard</c>）。Ctrl+S のキーは File メニューの項目のキーとして、MainWindow がつなぐ。
 /// </summary>
 public sealed class DirtyAssetTracker
 {
@@ -28,7 +28,7 @@ public sealed class DirtyAssetTracker
     public ICommand SaveAllCommand => _saveAll;
 
     /// <summary>
-    /// <see cref="SaveAllCommand"/> で保存できないものがあったとき。画面とログが受ける（FR-EDT-09）。受け手が無いときは、
+    /// <see cref="SaveAllCommand"/> で保存できないものがあったとき。画面とログが受ける。受け手が無いときは、
     /// 失敗を握りつぶさないよう、コマンドが例外をそのまま出す。
     /// </summary>
     public event EventHandler<AggregateException>? SaveFailed;

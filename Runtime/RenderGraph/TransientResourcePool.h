@@ -30,7 +30,7 @@ namespace SDEngine::RenderGraph
     };
 
     // グラフの中で作るリソース（トランジェント）の GPU の側。デバイスを持つのはここだけ。
-    // 1 つのヒープを確保し、寿命の重ならないリソースを同じ範囲に置く Placed Resource で作る（D-RG-03）。
+    // 1 つのヒープを確保し、寿命の重ならないリソースを同じ範囲に置く Placed Resource で作る。
     // heap と device より先に壊す。壊すときは、GPU が使い終えていること。
     class TransientResourcePool
     {
@@ -42,7 +42,8 @@ namespace SDEngine::RenderGraph
         TransientResourcePool(const TransientResourcePool&) = delete;
         TransientResourcePool& operator=(const TransientResourcePool&) = delete;
 
-        // descs と lifetimes（同じ並び）、エイリアスの設定が前のフレームと同じなら作り直さない（D-ENG-37）。違えば、
+        // descs と
+        // lifetimes（同じ並び）、エイリアスの設定が前のフレームと同じなら作り直さない（毎フレームのヒープ確保を避ける）。違えば、
         // 使っていたヒープとリソースを捨てる列へ移し、作り直す。
         [[nodiscard]] Result<void> Prepare(std::span<const TextureDesc> descs,
                                            std::span<const TransientLifetime> lifetimes);
@@ -64,7 +65,7 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] std::span<const uint32_t> GetAliasedPredecessors(uint32_t index) const;
 
         // トランジェントの大きさの合計 − ヒープの大きさ（エイリアスで減らせた量）。作り直したときに 1 回計算する。
-        // GPU メモリ表示（FR-DBG-05）が使う。
+        // GPU メモリ表示が使う。
         [[nodiscard]] uint64_t GetAliasingSavingsBytes() const noexcept;
 
         // 今使っているリソースを最後に使うコマンドの、信号の値。捨てるときの解放の待ちに使う。

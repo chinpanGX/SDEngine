@@ -7,11 +7,11 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Shell;
 
-// 受け入れ条件 1（FR-EDT-05）
+// メインメニューの ViewModel
 public sealed class MainMenuViewModelTests
 {
     [Fact]
-    public void TopLevelMenusAreTheSevenOfS01()
+    public void TopLevelMenusAreTheSevenUnityMenus()
     {
         var menu = MainMenuViewModel.Create(new FakeShellCommands(), FakeShellCommands.SamplePanels);
         Assert.Equal(["File", "Edit", "Assets", "GameObject", "Component", "Window", "Help"],
@@ -37,7 +37,7 @@ public sealed class MainMenuViewModelTests
         Assert.Equal("Ctrl+S", save.InputGestureText);
     }
 
-    // FR-EDT-09: File メニューは Unity と同じく New Scene、Open Scene、Save、Save As、Exit の順で、キーはそれぞれ Ctrl+N、Ctrl+O、Ctrl+S、Ctrl+Shift+S
+    // File メニューは Unity と同じく New Scene、Open Scene、Save、Save As、Exit の順で、キーはそれぞれ Ctrl+N、Ctrl+O、Ctrl+S、Ctrl+Shift+S
     [Fact]
     public void FileMenuHasTheSceneItemsInUnityOrder_WithTheirKeys()
     {
@@ -56,7 +56,7 @@ public sealed class MainMenuViewModelTests
         }
     }
 
-    // FR-EDT-11: Window メニューに、登録したパネルがタイトルで並ぶ
+    // Window メニューに、登録したパネルがタイトルで並ぶ
     [Fact]
     public void WindowMenuListsTheRegisteredPanels()
     {
@@ -71,7 +71,7 @@ public sealed class MainMenuViewModelTests
     }
 }
 
-// FR-EDT-08: Edit メニューの Undo / Redo が UndoCommands につながる
+// Edit メニューの Undo / Redo が UndoCommands につながる
 public sealed class EditMenuUndoTests
 {
     private sealed class UndoShellCommands(UndoCommands undo) : UnavailableShellCommands
@@ -100,7 +100,7 @@ public sealed class EditMenuUndoTests
     }
 }
 
-// FR-EDT-05、FR-HIE-04: Edit メニューの Duplicate / Delete / Rename が Hierarchy のコマンドにつながる
+// Edit メニューの Duplicate / Delete / Rename が Hierarchy のコマンドにつながる
 public sealed class EditMenuHierarchyTests
 {
     private sealed class HierarchyShellCommands : UnavailableShellCommands

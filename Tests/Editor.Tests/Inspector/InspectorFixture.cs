@@ -73,7 +73,7 @@ internal static class InspectorFixture
 
     /// <summary>
     /// リポジトリの schema.json（Light、Camera、Mesh Filter、Mesh Renderer を持つ）の型で、Transform だけを持つ
-    /// 新しいエンティティを作って選び、Inspector の ViewModel を返す（FR-INS-05）。
+    /// 新しいエンティティを作って選び、Inspector の ViewModel を返す。
     /// </summary>
     public static (SceneDocument Scene, EntityData Entity, UndoStack Undo, InspectorViewModel Inspector) SelectNew(string name)
     {

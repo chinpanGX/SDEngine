@@ -12,7 +12,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // エンベロープの kind（21_通信と同期 3.4 節のメッセージの形式）。
+    // エンベロープの kind。
     enum class MessageKind
     {
         Command,
@@ -29,7 +29,7 @@ namespace SDEngine::EditorLink
         std::vector<FieldInfo> fields;
     };
 
-    // メッセージの一覧の正（N-21-01）。登録は静的初期化のあいだ（単一スレッド）だけに行い、実行中は読むだけにする。
+    // メッセージの一覧の正。登録は静的初期化のあいだ（単一スレッド）だけに行い、実行中は読むだけにする。
     class MessageRegistry
     {
       public:
@@ -60,9 +60,9 @@ namespace SDEngine::EditorLink
     [[nodiscard]] std::string_view ToString(MessageKind kind);
 }
 
-// メッセージを登録する（U-14）。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
+// メッセージを登録する。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
 // kind は ::SDEngine::EditorLink::MessageKind の値。フィールドは SDENGINE_FIELD で並べる。
-// EditorLink.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:EditorLink.lib で残す（D-PH-15）。
+// EditorLink.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:EditorLink.lib で残す。
 #define SDENGINE_MESSAGE(Type, kind, ...)                                                                              \
     namespace                                                                                                          \
     {                                                                                                                  \

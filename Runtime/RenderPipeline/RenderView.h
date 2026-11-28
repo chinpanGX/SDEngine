@@ -27,12 +27,16 @@ namespace SDEngine::RenderPipeline
         // 深度とステンシル（Texture::CreateDepthStencil）。呼び出し側が持ち、描画のあとも Editor Overlay が使う。
         // DeferredRenderer が、最初に使うときに、シェーダから読む SRV（CreateDepthSrv）を作る。
         RenderHardwareInterface::Texture* depth = nullptr;
-        // 描画モードとデバッグ表示（FR-SV-08。DebugViewSettings の、このビューの値）。
+        // 描画モードとデバッグ表示（DebugViewSettings の、このビューの値）。
         DrawMode draw_mode = DrawMode::Shaded;
         DebugViewMode debug_view_mode = DebugViewMode::None;
         // true なら、登録された Render Feature（Toon Forward など）を足さない。Deferred Lighting 直後の Scene Color を
         // 確かめるテスト用。
         bool skip_render_features = false;
+        // true なら、Scene Color にプリエクスポージャを掛けず（係数 1）、露出と Post Process のパスを足さない。
+        // Reflection Probe の撮影用。撮った値は露出を掛けない輝度で持ち、使う側のライティングが掛ける。
+        // メインのビューの露出の状態（適応の履歴）も書き換えない。出力のテクスチャには何も書かない。
+        bool skip_exposure_and_post = false;
     };
 
     // RenderScene のカメラから、ビューを作る。

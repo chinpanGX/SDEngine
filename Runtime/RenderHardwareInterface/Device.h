@@ -25,7 +25,7 @@ namespace SDEngine::RenderHardwareInterface
 
     struct DeviceDesc
     {
-        // Debug Layer を有効にする。メッセージは抑制せず、エラーと警告を数えてログに書く（NFR-02）。
+        // Debug Layer を有効にする。メッセージは抑制せず、エラーと警告を数えてログに書く。
         bool enable_debug_layer = false;
         bool enable_gpu_based_validation = false;
     };
@@ -46,7 +46,7 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] Fence& GetFence() noexcept;
         [[nodiscard]] MemoryAllocator& GetMemoryAllocator() noexcept;
 
-        // 画像のマニフェストに書く GPU の名前とドライバの版（40_検証 §3.4）。GPU かドライバが違うと golden が古い。
+        // 画像のマニフェストに書く GPU の名前とドライバの版。GPU かドライバが違うと golden が古い。
         // ドライバの版は取れなければ "unknown"。
         [[nodiscard]] std::string_view GetAdapterName() const noexcept;
         [[nodiscard]] std::string_view GetDriverVersion() const noexcept;
@@ -56,7 +56,7 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] uint32_t GetDebugWarningCount() const noexcept;
         [[nodiscard]] uint32_t GetDebugMessageCount() const noexcept;
 
-        // Enhanced Barriers を使えるか（D3D12_OPTIONS12 の EnhancedBarriersSupported。FR-RG-07）。
+        // Enhanced Barriers を使えるか（D3D12_OPTIONS12 の EnhancedBarriersSupported）。
         [[nodiscard]] bool SupportsEnhancedBarriers() const noexcept;
         // 起動時に問い合わせた DXR の Tier。
         [[nodiscard]] RaytracingTier GetRaytracingTier() const noexcept;

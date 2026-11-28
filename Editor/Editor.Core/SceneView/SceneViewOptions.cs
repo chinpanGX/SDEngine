@@ -3,10 +3,10 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// 1 つのビューの表示の設定の持ち主（FR-SV-03）。<c>SetViewOptions</c> を送るのは、このクラスだけ。
+/// 1 つのビューの表示の設定の持ち主。<c>SetViewOptions</c> を送るのは、このクラスだけ。
 /// どの値が変わっても、つないだときも、今の値をすべて載せた <c>SetViewOptions</c> を送る（最新が勝つ制御のコマンド。部分送りにしない）。
 /// つながっていないあいだは送らない。値はエディタを閉じると忘れる。
-/// <c>viewId</c>、<c>cameraSpeed</c>、スナップの刻み <c>snap</c>（FR-PLC-04）、Gizmos の表示（FR-SV-06。Grid、Icons、Volume。既定はすべてオン）、描画モードとデバッグ表示（FR-SV-08。Shaded と None）を持つ。
+/// <c>viewId</c>、<c>cameraSpeed</c>、スナップの刻み <c>snap</c>、Gizmos の表示（Grid、Icons、Volume。既定はすべてオン）、描画モードとデバッグ表示（Shaded と None）を持つ。
 /// </summary>
 public sealed class SceneViewOptions
 {
@@ -54,7 +54,7 @@ public sealed class SceneViewOptions
     }
 
     /// <summary>
-    /// グリッドスナップの刻み（移動はメートル、回転は度、拡大は倍率）。既定は Q-PLC-02 の値で、次の起動には引き継がない。
+    /// グリッドスナップの刻み（移動はメートル、回転は度、拡大は倍率）。既定は 0.25 m、15°、0.1 倍で、次の起動には引き継がない。
     /// 変えたら、今の値をすべて送る。
     /// </summary>
     public ViewSnap Snap
@@ -87,14 +87,14 @@ public sealed class SceneViewOptions
         set => SetGizmo(ref _showIcons, value);
     }
 
-    /// <summary>Gizmos メニューの Volume（D-EDT-22）。変えたら、今の値をすべて送る。</summary>
+    /// <summary>Gizmos メニューの Volume。変えたら、今の値をすべて送る。</summary>
     public bool ShowVolume
     {
         get => _showVolume;
         set => SetGizmo(ref _showVolume, value);
     }
 
-    /// <summary>描画モード（Shaded、Wireframe、Shaded Wireframe。FR-SV-08）。変えたら、今の値をすべて送る。</summary>
+    /// <summary>描画モード（Shaded、Wireframe、Shaded Wireframe）。変えたら、今の値をすべて送る。</summary>
     public DrawMode DrawMode
     {
         get => _drawMode;
@@ -110,7 +110,7 @@ public sealed class SceneViewOptions
         }
     }
 
-    /// <summary>デバッグ表示（None が Lit。FR-SV-08）。変えたら、今の値をすべて送る。</summary>
+    /// <summary>デバッグ表示（None が Lit）。変えたら、今の値をすべて送る。</summary>
     public DebugViewMode DebugViewMode
     {
         get => _debugViewMode;
@@ -145,7 +145,7 @@ public sealed class SceneViewOptions
     }
 
     /// <summary>
-    /// ランタイムから届いた描画モードとデバッグ表示（<c>RenderModeChanged</c>。Rendering Debugger から変えたとき。Q-DBG-04）を取り込む。
+    /// ランタイムから届いた描画モードとデバッグ表示（<c>RenderModeChanged</c>。Rendering Debugger から変えたとき）を取り込む。
     /// ランタイムはすでにその値なので、送り返さない。
     /// </summary>
     public void SetRenderModeFromRuntime(RenderMode renderMode)

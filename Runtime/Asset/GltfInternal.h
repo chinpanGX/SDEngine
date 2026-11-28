@@ -11,7 +11,7 @@
 #include "Asset/ModelData.h"
 #include "Core/Result.h"
 
-// ImportGltf と ImportVrm が、glTF の部分を同じ道筋で読むための、Asset の中だけの関数（D-TOON-01）。
+// ImportGltf と ImportVrm が、glTF の部分を同じ道筋で読むための、Asset の中だけの関数。
 // cgltf の実装は GltfImporter.cpp が持つ。
 namespace SDEngine::Asset
 {
@@ -66,7 +66,7 @@ namespace SDEngine::Asset
     // バイト列（GLB）を読み、検証する。外部のファイルを指すバッファは読めない。
     [[nodiscard]] Result<ParsedGltf> ParseGltfMemory(std::span<const std::byte> bytes);
 
-    // 読んだ glTF から ModelData を作る（Z の反転と巻き順の反転を含む。D-CNV-01）。
+    // 読んだ glTF から ModelData を作る（Z の反転と巻き順の反転を含む）。
     // directory は、外部の画像のパスをたどる起点（モデルのあるフォルダ）。
     [[nodiscard]] ModelData BuildModelData(const cgltf_data& data, const std::filesystem::path& directory);
 }

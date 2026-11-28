@@ -83,7 +83,7 @@ namespace SDEngine::Asset
             return value ? static_cast<int32_t>(*value) : fallback;
         }
 
-        // bool は 0 / 1（D-ENG-61）。
+        // bool は 0 / 1。
         bool ReadBool(c4::yml::ConstNodeRef map, std::string_view key, bool fallback)
         {
             const auto text = GetScalar(map, key);
@@ -117,6 +117,8 @@ namespace SDEngine::Asset
                 ReadInt(object, "m_RenderingPath", static_cast<int32_t>(desc.rendering_path)));
             desc.depth_priming = ReadBool(object, "m_DepthPriming", desc.depth_priming);
             desc.hdr = ReadBool(object, "m_Hdr", desc.hdr);
+            desc.hdr_output =
+                static_cast<HdrOutput>(ReadInt(object, "m_HdrOutput", static_cast<int32_t>(desc.hdr_output)));
             desc.render_scale = ReadFloat(object, "m_RenderScale", desc.render_scale);
             desc.shadow_max_distance = ReadFloat(object, "m_ShadowMaxDistance", desc.shadow_max_distance);
             desc.shadow_cascade_count = ReadInt(object, "m_ShadowCascadeCount", desc.shadow_cascade_count);
@@ -188,7 +190,7 @@ namespace SDEngine::Asset
         {
             return std::unexpected(body.error());
         }
-        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
+        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
         try
         {
             const c4::yml::Tree tree = c4::yml::parse_in_arena(ToSubstr(*body));

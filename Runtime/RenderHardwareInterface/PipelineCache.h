@@ -46,8 +46,8 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] bool operator==(const PipelineHandle&) const noexcept = default;
     };
 
-    // メモリ上の表だけを持つ。ディスクへの保存は作らない（D-PH-15）。
-    // GetOrCreate、Replace、FindAffected、Get はメインスレッドだけで呼ぶ（D-ENG-53。D3D12 のデバイスに触るため）。
+    // メモリ上の表だけを持つ。ディスクへの保存は作らない。
+    // GetOrCreate、Replace、FindAffected、Get はメインスレッドだけで呼ぶ（D3D12 のデバイスに触るため）。
     class PipelineCache
     {
       public:
@@ -63,7 +63,7 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] std::optional<PipelineHandle> Find(const GraphicsPipelineDesc& desc) const;
 
         // 差し替えのあとは、次に呼んだときから新しい PSO を返す。返した参照は、次の Replace まで有効。
-        // 毎フレーム通る。ヒープを確保しない（D-ENG-37）。
+        // 毎フレーム通る。ヒープを確保しない。
         [[nodiscard]] const GraphicsPipelineState& Get(PipelineHandle handle) const;
 
         [[nodiscard]] const GraphicsPipelineDesc& GetDesc(PipelineHandle handle) const;

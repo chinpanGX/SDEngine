@@ -8,9 +8,9 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-VOL-03: テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。型情報は、ランタイムが書いたリポジトリの
+// テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。型情報は、ランタイムが書いたリポジトリの
 // schema.json（Editor/Editor.Core/Protocol/schema.json）をそのまま使う。
-// 受け入れ条件 1（編集と保存。往復は完全一致）、2（Add Override の候補にダミー 2 種）、3（追加 → 編集 → 保存 → 読み込みの往復）。
+// 編集と保存（往復は完全一致）、Add Override の候補にダミー 2 種、追加 → 編集 → 保存 → 読み込みの往復。
 public sealed class DummyOverrideTests : IDisposable
 {
     private const string A = "DummyOverrideA";
@@ -40,6 +40,7 @@ public sealed class DummyOverrideTests : IDisposable
         undo.Execute(VolumeProfileCommands.Set(document, B, "mask", true, JsonValue.Create("Assets/Textures/Mask.png")));
         undo.Execute(VolumeProfileCommands.Set(document, B, "response", true, VolumeSamples.Curve((0, 0, 0, 1), (0.5, 0.25, 1.5, -2), (1, 1, 0, 0))));
         undo.Execute(VolumeProfileCommands.Set(document, B, "center", true, new JsonArray(0.1, -0.3)));
+        undo.Execute(VolumeProfileCommands.Set(document, B, "tint", true, new JsonArray(0.2, 0.4, 0.6, 0.8)));
         undo.Execute(VolumeProfileCommands.SetActive(document, B, false));
         return document;
     }
@@ -59,14 +60,14 @@ public sealed class DummyOverrideTests : IDisposable
     [Fact]
     public void The_dummy_overrides_are_not_offered_as_components()
     {
-        // Add Component の候補（components）には出さない（D-VOL-14）。
+        // Add Component の候補（components）には出さない。
         Assert.DoesNotContain(_schema.Components, component => component.TypeName is A or B);
         Assert.NotNull(_schema.FindVolumeOverride(A));
         Assert.NotNull(_schema.FindVolumeOverride(B));
     }
 
     [Fact]
-    public void Together_the_two_dummy_overrides_have_all_nine_parameter_types()
+    public void Together_the_two_dummy_overrides_have_all_ten_parameter_types()
     {
         var fields = new[] { A, B }.SelectMany(type => _schema.FindVolumeOverride(type)!.Fields);
         var kinds = fields.Select(field => field.FieldType switch
@@ -80,10 +81,11 @@ public sealed class DummyOverrideTests : IDisposable
             "ref" => "Texture",
             "curve" => "Curve",
             "vec2" => "Vector2",
+            "vec4" => "Vector4",
             var other => other,
         }).Order().ToArray();
 
-        Assert.Equal(["Bool", "ClampedFloat", "Color", "Curve", "Enum", "Float", "MinFloat", "Texture", "Vector2"], kinds);
+        Assert.Equal(["Bool", "ClampedFloat", "Color", "Curve", "Enum", "Float", "MinFloat", "Texture", "Vector2", "Vector4"], kinds);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Undo;
 
 /// <summary>
-/// Undo / Redo の履歴（FR-EDT-08）。履歴の上限は置かない（メモリが問題になったら測って決める）。
+/// Undo / Redo の履歴。履歴の上限は置かない（メモリが問題になったら測って決める）。
 /// 新しいコマンドを積んだら、Redo の並びは捨てる。
 /// トランザクション（ドラッグなど）が開いている間の <see cref="Undo"/> と <see cref="Redo"/> は何もしない。
 /// </summary>

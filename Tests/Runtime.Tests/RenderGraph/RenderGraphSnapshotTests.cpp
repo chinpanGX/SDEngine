@@ -23,7 +23,7 @@ namespace
     constexpr Rg::TextureDesc SMALL = {.width = 8, .height = 8, .format = Format::Rgba8Unorm};
     constexpr Rg::ImportedTextureDesc OUTPUT_DESC = {.width = 8, .height = 8, .format = Format::Rgba8Unorm};
 
-    // GBuffer → Lighting → Output と、出力を使わない Unused（FR-RG-03 のカリングのテストと同じ形）。
+    // GBuffer → Lighting → Output と、出力を使わない Unused（カリングのテストと同じ形）。
     // GBuffer は GBufferAlbedo を作って書き、Lighting は GBufferAlbedo を読んで LightingResult を作って書く。
     // Output は LightingResult を UnorderedAccess で読み書き（R と W の両方なので RW）し、取り込んだ Output
     // に書く（根）。
@@ -104,10 +104,10 @@ namespace
     }
 }
 
-// 受け入れ条件 1（FR-RG-06）
+// スナップショットの内容
 TEST_CASE("the snapshot lists passes, resources, accesses, lifetimes, culling and queues")
 {
-    Rg::RenderGraph graph; // デバイスを使わない（FR-RG-01）
+    Rg::RenderGraph graph; // デバイスを使わない
     BuildThreePassGraphWithUnusedPass(graph);
     graph.Compile();
 
@@ -168,11 +168,11 @@ TEST_CASE("the snapshot JSON has the graph keys and the barrier keys, and the gr
     }
     std::ranges::sort(keys);
     CHECK(keys == std::vector<std::string>{"accesses", "barrierCount", "barrierMode", "passes", "resources"});
-    // 方式と本数（FR-RG-07）は BarrierCountTests が確かめる。共有のデータ（C# のデバッガが読む）には入れない。
+    // 方式と本数は BarrierCountTests が確かめる。共有のデータ（C# のデバッガが読む）には入れない。
     json.erase("barrierMode");
     json.erase("barrierCount");
 
-    // C# の ViewModel テストと同じファイル（D-TST-09）。
+    // C# の ViewModel テストと同じファイル。
     const auto path = SDEngine::Tests::FindRepositoryRoot() / "Tests/Data/Debugger/render_graph_snapshot.json";
     CHECK(json == nlohmann::json::parse(SDEngine::Tests::ReadAllBytes(path)));
 }

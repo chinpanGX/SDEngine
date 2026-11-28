@@ -11,7 +11,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Placement;
 
 /// <summary>
-/// モデルのノード構成（<c>QueryNodeTree</c> の答え）から、エンティティの階層まるごとを 1 回の Undo で作る（FR-PLC-02、FR-PRJ-02）。
+/// モデルのノード構成（<c>QueryNodeTree</c> の答え）から、エンティティの階層まるごとを 1 回の Undo で作る。
 /// Scene View へのドロップ（<see cref="ModelDropPlacer"/>）と Hierarchy へのドロップ（<c>HierarchyDropHandler</c>）が使う。
 /// ルートが複数あるモデルは、モデル名の空のエンティティの下に並べる。作ったら、ルートを選ぶ。
 /// サブアセットの fileID は、モデルの <c>.meta</c> の表から、種類と名前で引く（無ければ、同じ種類の中の同じ番号）。UI スレッドで使う。
@@ -117,7 +117,7 @@ public sealed class ModelEntityBuilder
             AddMesh(components, guid, node, meshes, materials, subs, skins, ids);
             if (skins.Count > 0)
             {
-                // skin を持つモデルは、全ノードに元のノードの番号を残す（読み込み直しで、ボーンを結び直す手がかり。FR-TOON-05）。
+                // skin を持つモデルは、全ノードに元のノードの番号を残す（読み込み直しで、ボーンを結び直す手がかり）。
                 var reference = ComponentData.CreateDefault(_schema, "VrmNodeReference");
                 reference.Set("vrm", new AssetRef(guid, 0).ToJson());
                 reference.Set("nodeIndex", index);

@@ -29,7 +29,7 @@ namespace
     }
 }
 
-// 受け入れ条件 6（FR-EDT-14）: C# の DigestBytes と同じ並び（Editor.Tests の SceneDigestTests）
+// C# の DigestBytes と同じ並び（Editor.Tests の SceneDigestTests）
 TEST_CASE("NaN is written as a quiet NaN and negative zero keeps its bits")
 {
     SDEngine::DigestBytes bytes;

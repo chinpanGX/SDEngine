@@ -4,7 +4,7 @@ using System.Windows.Controls.Primitives;
 
 namespace SDEngine.Editor.Inspector;
 
-/// <summary>コンポーネント 1 つ分の折りたたみヘッダと 2 列の行（FR-INS-02）。DataContext は ComponentInspectorViewModel。</summary>
+/// <summary>コンポーネント 1 つ分の折りたたみヘッダと 2 列の行。DataContext は ComponentInspectorViewModel。</summary>
 public partial class ComponentHeader : UserControl
 {
     public ComponentHeader()

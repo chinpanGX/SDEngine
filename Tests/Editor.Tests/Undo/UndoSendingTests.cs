@@ -7,7 +7,7 @@ using static SDEngine.Editor.Tests.Undo.TestScenes;
 
 namespace SDEngine.Editor.Tests.Undo;
 
-// FR-EDT-08: Do も Undo も Redo も、SceneDocument.Changed → EditCommandBuilder の同じ道筋でランタイムへ送る
+// Do も Undo も Redo も、SceneDocument.Changed → EditCommandBuilder の同じ道筋でランタイムへ送る
 public sealed class UndoSendingTests
 {
     private static double[] SentPosition(FakeRuntimeChannel channel)

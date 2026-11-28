@@ -25,7 +25,7 @@ namespace SDEngine::RenderPipeline
 {
     class EditorMeshRenderer;
 
-    // 選択アウトライン（FR-SV-02。Editor Overlay
+    // 選択アウトライン（Editor Overlay
     // の一部）。選んだエンティティ（RenderMeshItem::selected）のメッシュだけを 描いたマスクから、輪郭の外側 1 画素（8
     // 近傍。斜めも含む）を、EditorOverlayColors の SELECTION_OUTLINE_COLOR で塗る。
     // マスクは深度を見ない（ほかの物に隠れた部分も塗る）ので、輪郭は隠れていても見える。

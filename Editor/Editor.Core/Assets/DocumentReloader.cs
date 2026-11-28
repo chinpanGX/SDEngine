@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Assets;
 
-/// <summary>未保存の編集があるときの、外部の変更の取り込み方の選択（26_Project、21_通信と同期「ホットリロードの分担」）。</summary>
+/// <summary>未保存の編集があるときの、外部の変更の取り込み方の選択。</summary>
 public enum ReloadChoice
 {
     /// <summary>ファイルの内容を読み込む（自分の編集は、Undo で戻せる）。</summary>
@@ -25,7 +25,7 @@ public interface IReloadConflictPrompt
 }
 
 /// <summary>
-/// Profile などのドキュメントの外部の変更を読み直し、編集として取り込んでランタイムへ送る（FR-PRJ-03）。
+/// Profile などのドキュメントの外部の変更を読み直し、編集として取り込んでランタイムへ送る。
 /// <see cref="AssetWatcher.FileChanged"/> の <c>.volumeprofile</c> が、すでに開いている Profile（<see cref="VolumeProfileStore"/>）のときだけ動く
 /// （開いていない Profile は、開くときに読むので、反映することが無い）。
 /// ファイルの内容が、開いている中身と同じ（自分の保存、書式だけの違い）なら何もしない。未保存の編集があれば、競合の確認を出す。

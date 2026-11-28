@@ -2,7 +2,7 @@
 
 #include "RenderPipeline/Shadows/ShadowSettings.h"
 
-TEST_CASE("shadow settings default to the S-10 values")
+TEST_CASE("shadow settings default to the agreed initial values")
 {
     const SDEngine::RenderPipeline::ShadowSettings settings;
     CHECK(settings.max_distance == 150.0f);

@@ -13,7 +13,7 @@
 
 #include "DeferredTestFixture.h"
 
-// 描画モードとデバッグ表示の設定（FR-SV-08）と、DeferredRenderer がモードに合わせて登録するパス。
+// 描画モードとデバッグ表示の設定と、DeferredRenderer がモードに合わせて登録するパス。
 
 namespace
 {
@@ -21,6 +21,9 @@ namespace
     using RenderPipeline::DebugViewMode;
     using RenderPipeline::DebugViewSettings;
     using RenderPipeline::DrawMode;
+
+    // トーンマップは、Uber パスの Color Grading LUT の適用に入っている。
+    constexpr const char* TONEMAP_PASS = "Uber";
 
     bool Contains(const std::vector<std::string>& names, const char* name)
     {
@@ -81,28 +84,28 @@ TEST_CASE("a debug view replaces Deferred Lighting and Tonemap, and wireframe sk
     const RenderPipeline::RenderScene scene = MakeScene();
 
     (void)fixture.Render(scene);
-    CHECK(Contains(fixture.GetExecutedPassNames(), "Tonemap"));
+    CHECK(Contains(fixture.GetExecutedPassNames(), TONEMAP_PASS));
     CHECK(Contains(fixture.GetExecutedPassNames(), "Deferred Lighting"));
     CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), "Debug View"));
 
     (void)fixture.Render(scene, DrawMode::Shaded, DebugViewMode::Albedo);
     CHECK(Contains(fixture.GetExecutedPassNames(), "Debug View"));
     CHECK(Contains(fixture.GetExecutedPassNames(), "GBuffer"));
-    CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), "Tonemap"));
+    CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), TONEMAP_PASS));
     CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), "Deferred Lighting"));
 
     (void)fixture.Render(scene, DrawMode::Wireframe, DebugViewMode::None);
     CHECK(Contains(fixture.GetExecutedPassNames(), "Wireframe"));
     CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), "GBuffer"));
-    CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), "Tonemap"));
+    CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), TONEMAP_PASS));
 
     (void)fixture.Render(scene, DrawMode::ShadedWireframe, DebugViewMode::None);
-    CHECK(Contains(fixture.GetExecutedPassNames(), "Tonemap"));
+    CHECK(Contains(fixture.GetExecutedPassNames(), TONEMAP_PASS));
     CHECK(Contains(fixture.GetExecutedPassNames(), "Wireframe"));
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
-// FR-DBG-07: Material と Lighting のパネルは Scene View と同じ DebugViewSettings を読み書きする（Q-DBG-04）。
+// Material と Lighting のパネルは Scene View と同じ DebugViewSettings を読み書きする。
 TEST_CASE("the Material and Lighting panels share the Scene View debug view setting")
 {
     constexpr int32_t VIEW = 7;
@@ -170,7 +173,7 @@ TEST_CASE("Lighting Only and Shadow Cascades go through Deferred Lighting and To
     {
         (void)fixture.Render(scene, DrawMode::Shaded, mode);
         CHECK(Contains(fixture.GetExecutedPassNames(), "Deferred Lighting"));
-        CHECK(Contains(fixture.GetExecutedPassNames(), "Tonemap"));
+        CHECK(Contains(fixture.GetExecutedPassNames(), TONEMAP_PASS));
         CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), "Debug View"));
     }
     for (const DebugViewMode mode :
@@ -178,7 +181,7 @@ TEST_CASE("Lighting Only and Shadow Cascades go through Deferred Lighting and To
     {
         (void)fixture.Render(scene, DrawMode::Shaded, mode);
         CHECK(Contains(fixture.GetExecutedPassNames(), "Debug View"));
-        CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), "Tonemap"));
+        CHECK_FALSE(Contains(fixture.GetExecutedPassNames(), TONEMAP_PASS));
     }
     CHECK(fixture.GetDebugMessageCount() == 0);
 }

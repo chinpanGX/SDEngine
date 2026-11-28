@@ -1,4 +1,4 @@
-// Agility SDK を使うことを、D3D12 のローダに知らせる書き出し（D-ENG-02）。
+// Agility SDK を使うことを、D3D12 のローダに知らせる書き出し。
 // ローダは exe の書き出しだけを見るので、RenderHardwareInterface（静的ライブラリ）ではなく exe に置く。
 // 版は Agility SDK のヘッダの D3D12_SDK_VERSION（620）と同じ値。d3d12.h を RenderHardwareInterface
 // の外で読まないため、数字で書く。

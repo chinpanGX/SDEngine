@@ -42,7 +42,7 @@ namespace
     };
 }
 
-// 受け入れ条件 2（FR-DBG-01）
+// 新しいファイル 1 つで足したパネルが、登録簿に現れる。
 TEST_CASE("a debug panel added in one new file appears in the registry")
 {
     const auto entries = SDEngine::AutoRegistry<SDEngine::DebugPanelEntry>::GetEntries();

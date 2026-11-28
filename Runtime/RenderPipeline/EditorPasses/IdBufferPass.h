@@ -23,11 +23,11 @@ namespace SDEngine::RenderPipeline
 {
     class EditorMeshRenderer;
 
-    // クリック選択の ID バッファ（FR-SV-04。D-RND-10 の (3)）。R32_UINT（0 は無し、1 からエンティティの番号）と
+    // クリック選択の ID バッファ。R32_UINT（0 は無し、1 からエンティティの番号）と
     // 深度に、RenderScene のメッシュ（RenderMeshItem::entity_index）と、アイコンの四角（ライト、カメラ、Volume。
     // IconRenderer と同じ位置と大きさ。IconRenderer::ICON_SIZE 画素）の番号を書く。深度で手前のものが残る。
     // エディタで表示しているときだけ、Editor Overlay（Editor パスの 16）より前に使う。大きさは描く先に合わせる。
-    // 描くものの並びは持たず、毎フレームの確保は無い（定常状態でヒープを確保しない。D-ENG-37）。
+    // 描くものの並びは持たず、毎フレームの確保は無い（定常状態でヒープを確保しない）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames より先に壊す。
     class IdBufferPass
     {
@@ -43,7 +43,7 @@ namespace SDEngine::RenderPipeline
         // ID バッファを width x height にそろえて 0 でクリアし、scene を描く（カメラが無いときは、クリアだけ）。
         // 今のフレーム（BeginFrame と EndFrame のあいだ）のコマンドリストに記録する。作れなければ false。
         // mesh_renderer は、メッシュの描画に使う（EditorMeshRenderer::RenderIds）。
-        // draw_icons が false なら、アイコンの四角は描かない（Gizmos メニューの Icons がオフ。FR-SV-06）。
+        // draw_icons が false なら、アイコンの四角は描かない（Gizmos メニューの Icons がオフ）。
         [[nodiscard]] bool Render(const RenderScene& scene, std::span<const GpuModel> models,
                                   EditorMeshRenderer& mesh_renderer, uint32_t width, uint32_t height,
                                   bool draw_icons = true);
@@ -55,7 +55,7 @@ namespace SDEngine::RenderPipeline
         }
 
         // 直近の Render が使った深度（D32FloatS8X24Uint。Reverse-Z）。まだ作っていないときは null。面の位置の問い合わせ
-        // （PickAt の depth。FR-PLC-02）が読む。
+        // （PickAt の depth）が読む。
         [[nodiscard]] RenderHardwareInterface::Texture* GetDepthTexture() const noexcept
         {
             return this->depth_texture.get();

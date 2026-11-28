@@ -11,7 +11,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // CaptureFrame の問い合わせ（FR-EDT-09。D-EDT-16）を受けて、次のフレームの絵を PNG に書く段取りをする。
+    // CaptureFrame の問い合わせを受けて、次のフレームの絵を PNG に書く段取りをする。
     // 絵の取り出し（GPU の読み戻しと PNG の書き出し）は、メインループが行い、結果をここに返す（Complete、Fail）。
     // ここは GPU も画像も知らないので、接続が無くてもテストできる。メインスレッドだけで使う。
     class FrameCaptureService

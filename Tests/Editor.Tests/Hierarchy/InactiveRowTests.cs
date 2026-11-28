@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>FR-HIE-05: 無効のエンティティの行を灰色にする（行の <c>IsActive</c>）。</summary>
+/// <summary>無効のエンティティの行を灰色にする（行の <c>IsActive</c>）。</summary>
 public sealed class InactiveRowTests
 {
     [Fact]

@@ -10,7 +10,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Shortcuts;
 
-// FR-EDT-07 の受け入れ条件 1: ランタイムから届いた Shortcut メッセージが、エディタのコマンド（ツールの切替、Undo、保存など）を呼ぶ。
+// ランタイムから届いた Shortcut メッセージが、エディタのコマンド（ツールの切替、Undo、保存など）を呼ぶ。
 public sealed class ShortcutDispatcherTests
 {
     [Theory]

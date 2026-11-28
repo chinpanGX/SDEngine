@@ -7,7 +7,7 @@
 #include "Core/Input.h"
 #include "EditorLink/ShortcutFilter.h"
 
-// FR-EDT-07: 入力を「ショートカット」「カメラのキー」「どちらでもない」に分ける（受け入れ条件 2 の判断の部分）。
+// 入力を「ショートカット」「カメラのキー」「どちらでもない」に分ける。
 namespace
 {
     using SDEngine::InputEvent;

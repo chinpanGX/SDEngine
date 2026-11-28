@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Connection;
 
-// FR-EDT-13: ランタイムの起動の引数（N-21-08）、開発用の入口（X-03）、ジョブオブジェクト、ステータスバーへのつなぎ。
+// ランタイム接続の管理: ランタイムの起動の引数、開発用の入口、ジョブオブジェクト、ステータスバーへのつなぎ。
 public sealed class RuntimeStartupTests
 {
     [Fact]

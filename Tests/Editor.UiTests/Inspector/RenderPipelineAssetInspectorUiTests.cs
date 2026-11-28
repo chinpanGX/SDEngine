@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// 受け入れ条件（FR-INS-09）: Render Pipeline Asset の Inspector に、S-10 の節と項目が、決まった名前と順番で出る（画素は判定しない）。
+// Render Pipeline Asset の Inspector に、決まった節と項目が、決まった名前と順番で出る（画素は判定しない）。
 // 本物の Editor.exe を、Tests/Data/RenderPipeline/known.renderpipeline の使い捨てのコピーで --select-asset 起動する。
 public class RenderPipelineAssetInspectorUiTests
 {
@@ -24,7 +24,7 @@ public class RenderPipelineAssetInspectorUiTests
         var order = new[]
         {
             "Section.Rendering", "Rendering Path", "Depth Priming",
-            "Section.Quality", "HDR", "Render Scale",
+            "Section.Quality", "HDR", "HDR Output", "Render Scale",
             "Section.Shadows", "Max Distance", "Cascade Count", "Resolution",
             "Section.Post-processing", "Grading Mode", "LUT Size",
             "Section.Volumes", "Default Volume Profile",
@@ -47,7 +47,7 @@ public class RenderPipelineAssetInspectorUiTests
         app.CloseNormally();
     }
 
-    // FR-TOON-03: Renderer Features の追加の一覧に「Toon (MToon)」が出る（Add を UI Automation の Invoke で押す）。
+    // トゥーンの描画経路: Renderer Features の追加の一覧に「Toon (MToon)」が出る（Add を UI Automation の Invoke で押す）。
     [DesktopFact]
     public void The_renderer_features_list_offers_toon()
     {

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-09: 編集と Undo のたびに、DocPatch（参照の変更は DocSet）がランタイムへ送られる
+// Render Pipeline Asset の Inspector: 編集と Undo のたびに、DocPatch（参照の変更は DocSet）がランタイムへ送られる
 public sealed class RenderPipelineAssetEditSenderTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sd-rpa-send-" + Guid.NewGuid().ToString("N"));
@@ -18,6 +18,20 @@ public sealed class RenderPipelineAssetEditSenderTests : IDisposable
         {
             Directory.Delete(_root, recursive: true);
         }
+    }
+
+    [Fact]
+    public void Hdr_output_change_sends_m_HdrOutput_as_an_integer()
+    {
+        var document = RenderPipelineAssetLocator.LoadOrCreate(_root);
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var sender = new RenderPipelineAssetEditSender(document, channel);
+
+        new UndoStack().Execute(RenderPipelineAssetCommands.Set(document, "HdrOutput", v => v with { HdrOutput = 1 }));
+
+        var body = Assert.Single(channel.SentEnvelopes).Body;
+        Assert.Equal("m_HdrOutput", (string?)body["path"]);
+        Assert.Equal(1, (int)body["value"]!);
     }
 
     [Fact]

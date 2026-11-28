@@ -5,9 +5,9 @@ using SDEngine.Editor.Core.Assets;
 namespace SDEngine.Editor.Core.Project;
 
 /// <summary>
-/// ドラッグで運ぶアセットの中身（FR-INS-07）。アセットの GUID、サブアセットの <c>fileID</c>、種類を持つ。
-/// ドラッグ元（Project の一覧。FR-PRJ-02）が作り、ドロップ先（アセット参照の欄）が <see cref="Accepts"/> で種類を調べて受ける。
-/// 参照の値は <c>{"guid", "fileID"}</c>（D-CNV-09）。サブアセットでない普通のアセットの <c>fileID</c> は <see cref="MainAssetFileId"/>。
+/// ドラッグで運ぶアセットの中身。アセットの GUID、サブアセットの <c>fileID</c>、種類を持つ。
+/// ドラッグ元（Project の一覧）が作り、ドロップ先（アセット参照の欄）が <see cref="Accepts"/> で種類を調べて受ける。
+/// 参照の値は <c>{"guid", "fileID"}</c>。サブアセットでない普通のアセットの <c>fileID</c> は <see cref="MainAssetFileId"/>。
 /// </summary>
 /// <param name="Guid">アセット（サブアセットは親のアセット）の GUID。</param>
 /// <param name="FileId">サブアセットの <c>fileID</c>。普通のアセットは <see cref="MainAssetFileId"/>。</param>
@@ -18,7 +18,7 @@ public sealed record AssetDragData(AssetGuid Guid, long FileId, string AssetType
     public const string DataFormat = "SDEngine.AssetDragData";
 
     /// <summary>
-    /// ランタイムの Scene View の子ウィンドウ（OLE の <c>IDropTarget</c>）が読む、GUID だけの形式名（<c>ViewDropTarget</c>。FR-PLC-02）。
+    /// ランタイムの Scene View の子ウィンドウ（OLE の <c>IDropTarget</c>）が読む、GUID だけの形式名（<c>ViewDropTarget</c>）。
     /// 値は GUID の文字列（UTF-16）。
     /// </summary>
     public const string GuidFormat = "SDEngine.AssetGuid";

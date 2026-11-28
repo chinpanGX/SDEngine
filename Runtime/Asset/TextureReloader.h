@@ -22,7 +22,7 @@ namespace SDEngine::Asset
 {
     class AssetRegistry;
 
-    // 読み直したテクスチャ。GPU への転送は RenderPipeline が行う（D-ENG-53）。
+    // 読み直したテクスチャ。GPU への転送は RenderPipeline が行う。
     struct ReloadedTexture
     {
         AssetGuid guid;
@@ -31,7 +31,7 @@ namespace SDEngine::Asset
         TextureImage image;
     };
 
-    // Assets/ のテクスチャ（.png、.dds）の変更を FileWatcher で受け、CPU の画素を読み直して返す（FR-PRJ-03）。
+    // Assets/ のテクスチャ（.png、.dds）の変更を FileWatcher で受け、CPU の画素を読み直して返す。
     // 内容の指紋が前回と同じなら飛ばす（タイムスタンプだけの変更で GPU のリソースを作り直さないため）。
     // .meta の追加、削除、移動も同じ監視で受け、AssetRegistry に反映する。
     // メインスレッドだけで使う。registry は、このオブジェクトより長く生きている必要がある。
@@ -47,7 +47,7 @@ namespace SDEngine::Asset
         TextureReloader& operator=(const TextureReloader&) = delete;
 
         // 毎フレーム呼ぶ。前に呼んだあとに変わったテクスチャを読み直して返す。返した span は、次に呼ぶまで有効。
-        // 変更が無いフレームでは、ヒープを確保しない（D-ENG-37）。
+        // 変更が無いフレームでは、ヒープを確保しない。
         // 書きかけで読めなかったファイルは、読めるまで（上限あり）あとのフレームで読み直す。
         [[nodiscard]] std::span<ReloadedTexture> Update();
 

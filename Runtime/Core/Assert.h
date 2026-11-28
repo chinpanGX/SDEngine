@@ -5,7 +5,7 @@
 
 namespace SDEngine
 {
-    // Debug かどうか。重いチェックを if constexpr (SDEngine::IS_DEBUG) で囲み、Release では評価もしない（D-ENG-22）。
+    // Debug かどうか。重いチェックを if constexpr (SDEngine::IS_DEBUG) で囲み、Release では評価もしない。
 #ifdef _DEBUG
     inline constexpr bool IS_DEBUG = true;
 #else

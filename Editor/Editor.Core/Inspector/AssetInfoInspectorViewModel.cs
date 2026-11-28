@@ -8,7 +8,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// Project で選んだアセット（Material 以外）の Inspector の共通の部分（FR-PRJ-04）。名前とパスを出す。
+/// Project で選んだアセット（Material 以外）の Inspector の共通の部分。名前とパスを出す。
 /// </summary>
 public abstract class AssetInfoInspectorViewModel(string path) : ObservableObject, IDisposable
 {
@@ -26,14 +26,14 @@ public abstract class AssetInfoInspectorViewModel(string path) : ObservableObjec
     }
 }
 
-/// <summary>Scene のアセットの Inspector。名前とパスだけで、編集するプロパティを持たない（D-EDT-18 (5)）。</summary>
+/// <summary>Scene のアセットの Inspector。名前とパスだけで、編集するプロパティを持たない。</summary>
 public sealed class SceneAssetInspectorViewModel(string path) : AssetInfoInspectorViewModel(path)
 {
     public override string KindName => "Scene";
 }
 
 /// <summary>
-/// Volume Profile のアセットの Inspector。オーバーライドの一覧と Add Override（Volume の Inspector と同じ部品。FR-INS-06）を、
+/// Volume Profile のアセットの Inspector。オーバーライドの一覧と Add Override（Volume の Inspector と同じ部品）を、
 /// Profile 単体で出す。編集はメモリ上の Profile に入り（Undo 可能）、<see cref="Save"/> でファイルに書く。
 /// </summary>
 public sealed class VolumeProfileAssetInspectorViewModel : AssetInfoInspectorViewModel

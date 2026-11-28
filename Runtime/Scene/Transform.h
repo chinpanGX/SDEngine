@@ -4,7 +4,7 @@
 
 namespace SDEngine::Scene
 {
-    // 親から見た位置、回転、拡大（D-CNV-06 で名前は Unity と同じ）。ワールド行列は LocalToWorld に UpdateTransforms
+    // 親から見た位置、回転、拡大（名前は Unity と同じ）。ワールド行列は LocalToWorld に UpdateTransforms
     // が書く。
     struct Transform
     {

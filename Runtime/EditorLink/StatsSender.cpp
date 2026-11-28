@@ -7,7 +7,7 @@ namespace SDEngine::EditorLink
 {
     namespace
     {
-        // float を、有効桁 9 桁で書く（N-21-01）。JSON に nan と inf は書けないので 0 にする。
+        // float を、有効桁 9 桁で書く。JSON に nan と inf は書けないので 0 にする。
         float Finite(float value)
         {
             return std::isfinite(value) ? value : 0.0f;

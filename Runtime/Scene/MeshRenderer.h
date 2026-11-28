@@ -6,7 +6,7 @@
 
 namespace SDEngine::Scene
 {
-    // メッシュを描く印と、Material の参照の並び（FR-ECS-04 が読む）。メッシュは MeshFilter が持つ。
+    // メッシュを描く印と、Material の参照の並び。メッシュは MeshFilter が持つ。
     struct MeshRenderer
     {
         bool enabled = true;

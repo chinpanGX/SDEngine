@@ -13,12 +13,12 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Volume の Inspector の、オーバーライド 1 つ分の折りたたみ（FR-INS-06、S-02）。左に active のチェック、右に (?) と (:)（Reset と Remove。D-VOL-09）、
-/// その下に ALL / NONE と、パラメータの行（<see cref="Rows"/>）。(?) は、ヘルプの URL の表（D-EDT-17。<see cref="UnityManualLink"/>）に無い型では無効にする。
+/// Volume の Inspector の、オーバーライド 1 つ分の折りたたみ。左に active のチェック、右に (?) と (:)（Reset と Remove）、
+/// その下に ALL / NONE と、パラメータの行（<see cref="Rows"/>）。(?) は、ヘルプの URL の表（<see cref="UnityManualLink"/>）に無い型では無効にする。
 /// 編集はすべて、Undo のコマンドとして、メモリ上の Profile（<see cref="VolumeProfileDocument"/>）に入る（ファイルへは保存の操作）。
 /// </summary>
 /// <remarks>
-/// 行の部品（FR-INS-03）は <see cref="FieldViewModel"/>（<c>ComponentData</c> の上に作る）を使うので、Profile のコンポーネントの値を
+/// 行の部品（型情報からの自動表示の部品）は <see cref="FieldViewModel"/>（<c>ComponentData</c> の上に作る）を使うので、Profile のコンポーネントの値を
 /// <c>{"override", "value"}</c> の形で写した <c>ComponentData</c>（写し）の上に <see cref="ComponentInspectorViewModel"/> を作る。
 /// 写しは Profile を正とし、Profile が変わるたび（編集、Undo、Redo）に作り直す。行の確定とスライダーのドラッグは、
 /// <see cref="IFieldEditSink"/> を通して Profile のコマンドになる。
@@ -48,7 +48,6 @@ public sealed class VolumeComponentViewModel : ObservableObject, IDisposable
         _inspector = new ComponentInspectorViewModel(schema, _mirror, null, document, allowCustomEditor: false, sink: new ProfileSink(profile, schema.TypeName, undo), assets: assets);
         Rows = BuildRows();
         Parameters = [.. Rows.OfType<VolumeParameterViewModel>()];
-
         _helpUrl = UnityManualLink.GetUrl(schema.TypeName);
         AllCommand = new RelayCommand(() => SetAll(true));
         NoneCommand = new RelayCommand(() => SetAll(false));
@@ -145,13 +144,15 @@ public sealed class VolumeComponentViewModel : ObservableObject, IDisposable
             {
                 rows.Add(new HeaderRowViewModel(field));
             }
-            // Texture（アセット参照）は、ほかのアセット参照と同じ欄（ドロップ、選択リスト、Undo 1 回。FR-INS-07、D-VOL-11）。
-            // Curve は、画面から編集しない（FR-INS-10）。
+            // Texture（アセット参照）は、ほかのアセット参照と同じ欄（ドロップ、選択リスト、Undo 1 回）。
+            // Curve は、カーブの編集部品。Color Curves の Hue vs Hue と Hue vs Sat は、端がつながる（Loop）。
             FieldRowViewModel value = field.Schema is { FieldType: "ref", Reference.Kind: ReferenceKind.Asset }
                 ? new AssetReferenceFieldViewModel(field)
-                : field.Schema.FieldType is "ref" or "curve"
-                    ? new VolumeReadOnlyFieldViewModel(field)
-                    : FieldRowFactory.Create(field);
+                : field.Schema.FieldType == "curve"
+                    ? new CurveEditorViewModel(field, TypeName == ColorCurvesEditorViewModel.TypeName && ColorCurvesEditorViewModel.IsLoop(field.Name) ? CurveWrapMode.Loop : null)
+                    : field.Schema.FieldType == "ref"
+                        ? new VolumeReadOnlyFieldViewModel(field)
+                        : FieldRowFactory.Create(field);
             rows.Add(new VolumeParameterViewModel(this, field, value));
         }
         return rows;

@@ -28,14 +28,14 @@ namespace SDEngine::RenderPipeline
     struct GpuModel;
     struct RenderScene;
 
-    // スキニングの CPU の基準実装（double で計算する。受け入れ条件の GPU との比較用。FR-TOON-05）。
+    // スキニングの CPU の基準実装（double で計算する。GPU との比較用）。
     // 位置 = Σ ウェイト × (バインド姿勢の位置 × ボーンの行列)。bones は、GPU に渡す行列（逆バインド行列 ×
     // ボーンのワールド行列 × メッシュのワールド行列の逆）。範囲の外の JOINTS は無視する（GPU と同じ）。
     [[nodiscard]] std::vector<Float3> SkinVerticesOnCpu(std::span<const Asset::Vertex> vertices,
                                                         std::span<const Asset::SkinVertex> skin,
                                                         std::span<const Matrix4x4> bones);
 
-    // スキニングのコンピュートのパス（FR-TOON-05）。スキンのあるメッシュ項目（RenderMeshItem::bone_count > 0）ごとに、
+    // スキニングのコンピュートのパス。スキンのあるメッシュ項目（RenderMeshItem::bone_count > 0）ごとに、
     // 変形後の頂点のバッファ（Asset::Vertex の並び）を持ち、骨の行列が前のフレームから変わったときだけ変形し直す。
     // 変わらないフレームは、パスを登録しない。描画（Depth Prepass、GBuffer、影、Toon）は、変形後の SRV
     // を頂点として読む。 変形後のバッファは、項目の番号とプリミティブの番号で引く。
@@ -57,7 +57,7 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] bool FindDeformed(uint32_t item_index, uint32_t primitive_index,
                                         RenderHardwareInterface::DescriptorIndex& srv) const;
 
-        // 前フレームの変形後の頂点の SRV（モーションベクトル用。FR-ANIM-03）。変形しなかったフレームは FindDeformed
+        // 前フレームの変形後の頂点の SRV（モーションベクトル用）。変形しなかったフレームは FindDeformed
         // と同じ。
         [[nodiscard]] bool FindPreviousDeformed(uint32_t item_index, uint32_t primitive_index,
                                                 RenderHardwareInterface::DescriptorIndex& srv) const;
@@ -81,7 +81,7 @@ namespace SDEngine::RenderPipeline
       private:
         struct Deformed
         {
-            // 変形後の頂点バッファ 2 本（今、前。FR-ANIM-03）。まだ作っていなければ null。
+            // 変形後の頂点バッファ 2 本（今、前）。まだ作っていなければ null。
             std::unique_ptr<SkinnedVertexHistory> history;
         };
         struct Instance

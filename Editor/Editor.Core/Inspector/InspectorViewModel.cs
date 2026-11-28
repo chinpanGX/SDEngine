@@ -42,13 +42,14 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 
     /// <param name="schema">コンポーネントの一覧を <see cref="InspectorViewModelBuilder"/> で作るための型情報。</param>
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
-    /// <param name="profiles">開いている Volume Profile の置き場（FR-INS-06）。null のときは、Volume は型情報からの自動表示になる。</param>
-    /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口（FR-INS-07）。null のときは、名前を引けず、選択リストは None だけになる。</param>
+    /// <param name="profiles">開いている Volume Profile の置き場。null のときは、Volume は型情報からの自動表示になる。</param>
+    /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口。null のときは、名前を引けず、選択リストは None だけになる。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
         AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
-        Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null, PlayValueStore? playValues = null)
+        Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
+        PlayValueStore? playValues = null)
     {
         _mtoonOpener = mtoonOpener;
         _pipelineOpener = pipelineOpener;
@@ -74,7 +75,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 選んでいる Material（<c>.mat</c>）の Inspector（FR-INS-08。S-09）。Project で選んだとき、<c>--select-asset</c> で選んだときに出る。
+    /// 選んでいる Material（<c>.mat</c>）の Inspector。Project で選んだとき、<c>--select-asset</c> で選んだときに出る。
     /// 選んでいなければ null。エンティティを選ぶと、アセットの選択は外れる。
     /// </summary>
     public MaterialInspectorViewModelBase? Material
@@ -84,7 +85,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 選んでいる Scene か Volume Profile のアセットの Inspector（FR-PRJ-04）。選んでいなければ null。
+    /// 選んでいる Scene か Volume Profile のアセットの Inspector。選んでいなければ null。
     /// </summary>
     public AssetInfoInspectorViewModel? AssetInfo
     {
@@ -127,7 +128,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _header, value);
     }
 
-    /// <summary>EntityInfo 以外のコンポーネント（型情報にあるもの）。FR-INS-02 の画面が使う。</summary>
+    /// <summary>EntityInfo 以外のコンポーネント（型情報にあるもの）。コンポーネントの欄の画面が使う。</summary>
     public IReadOnlyList<ComponentInspectorViewModel> Components
     {
         get => _components;
@@ -141,16 +142,16 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>選んでいるエンティティの Volume の手書きの Inspector（FR-INS-06）。無ければ（Volume を持たない、Profile の置き場が無い）null。</summary>
+    /// <summary>選んでいるエンティティの Volume の手書きの Inspector。無ければ（Volume を持たない、Profile の置き場が無い）null。</summary>
     public VolumeEditorViewModel? Volume =>
         _components.Select(component => component.CustomEditor).OfType<VolumeEditorViewModel>().FirstOrDefault();
 
-    /// <summary>選んでいるエンティティの Transform の手書きの Inspector（FR-INS-05）。無ければ null。</summary>
+    /// <summary>選んでいるエンティティの Transform の手書きの Inspector。無ければ null。</summary>
     public TransformEditorViewModel? Transform =>
         _components.Select(component => component.CustomEditor).OfType<TransformEditorViewModel>().FirstOrDefault();
 
     /// <summary>
-    /// Add Component のボタンを出すか（1 つ選んでいるときだけ。FR-INS-04）。
+    /// Add Component のボタンを出すか（1 つ選んでいるときだけ）。
     /// 2 つ以上選んでいるときは、編集欄が出ないので、Add Component も出さない。
     /// </summary>
     public bool CanAddComponent => _targetId is not null;
@@ -196,7 +197,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// シーンのオブジェクトを選んでいないときに、アセットの Inspector（Render Pipeline Asset など。FR-INS-09）を出す。
+    /// シーンのオブジェクトを選んでいないときに、アセットの Inspector（Render Pipeline Asset など）を出す。
     /// null で消す。オブジェクトを選ぶと消える。入れ替えたとき、前のものが IDisposable なら Dispose する。
     /// </summary>
     public void ShowAsset(object? view)
@@ -229,7 +230,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         RebuildMToon();
     }
 
-    // VRM のマテリアルのサブアセットを選んだとき、MToon の Inspector を出す（FR-TOON-07）。
+    // VRM のマテリアルのサブアセットを選んだとき、MToon の Inspector を出す。
     private void RebuildMToon()
     {
         if (_assetSelection is { Path: { } path, MaterialIndex: { } index } && _mtoonOpener?.Invoke(path, index) is { } view)

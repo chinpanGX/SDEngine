@@ -1,6 +1,7 @@
 # Check source size limits of the Runtime start-up code (NFR-12).
 #   - Runtime/Runtime/main.cpp must be 150 lines or fewer
 #   - Every Runtime/Runtime/App/*.cpp must be 400 lines or fewer
+#   - Every Runtime/EditorLink/Gizmo*.cpp must be 400 lines or fewer (NFR-14)
 # Run: pwsh -NoProfile -File Tests/Check-SourceSize.ps1 [-Root <repository root>]
 # Exit code: 0 = passed, 1 = a file is too long
 param(
@@ -24,6 +25,12 @@ if (Test-Path -LiteralPath $appDir) {
         $n = Get-LineCount $f.FullName
         if ($n -gt 400) { $errors.Add("App/$($f.Name) has $n lines (limit 400)") }
     }
+}
+
+$editorLink = Join-Path $Root 'Runtime/EditorLink'
+foreach ($f in Get-ChildItem -LiteralPath $editorLink -Filter 'Gizmo*.cpp') {
+    $n = Get-LineCount $f.FullName
+    if ($n -gt 400) { $errors.Add("EditorLink/$($f.Name) has $n lines (limit 400)") }
 }
 
 if ($errors.Count -gt 0) {

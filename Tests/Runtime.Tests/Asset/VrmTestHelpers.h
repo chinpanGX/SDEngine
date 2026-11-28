@@ -22,7 +22,7 @@ namespace SDEngine::Tests
     // mtoon_json）と、 image と texture を 1 つずつ（texture 0）持つ最小の VRM。
     [[nodiscard]] std::vector<std::byte> BuildMinimalVrm(std::string_view mtoon_json);
 
-    // S-11 の表の全項目を、material_index 番のマテリアルの JSON（仕様の既定値つき）と 1 つずつ比べる。
+    // VRM の仕様の表の全項目を、material_index 番のマテリアルの JSON（仕様の既定値つき）と 1 つずつ比べる。
     void CheckMToonEqualsJson(const SDEngine::Asset::MToonMaterialDesc& desc, const nlohmann::json& root,
                               uint32_t material_index);
 }

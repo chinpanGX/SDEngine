@@ -8,7 +8,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// ギズモのドラッグ 1 回分（FR-SV-05。D-EDT-10、Q-EDT-14）。ドラッグ中はランタイムが先にエンティティを動かして見せ、
+/// ギズモのドラッグ 1 回分。ドラッグ中はランタイムが先にエンティティを動かして見せ、
 /// エディタは <c>GizmoBegin</c> で <see cref="UndoTransaction"/> を開き、今開いているセッションの <c>GizmoUpdate</c> だけをデータに反映する
 /// （ランタイムはすでに同じ値なので、ランタイムへは送り返さない。<see cref="SceneDocument.BeginRuntimeOriginChange"/>）。
 /// <c>GizmoEnd</c> で最後の値を入れて Undo を 1 項目積み、確定の値を <c>SetFields</c>（複数なら <c>Batch</c>）でランタイムへ送る（エコーバック）。
@@ -60,7 +60,7 @@ public sealed class GizmoSession : IDisposable
         router.Register<GizmoCancel>(OnCancel);
     }
 
-    /// <summary>接続の管理の <see cref="RuntimeConnectionManager.Disconnected"/>（プロセス終了などで Stopped になったとき）も、切断として受ける（FR-EDT-15）。</summary>
+    /// <summary>接続の管理の <see cref="RuntimeConnectionManager.Disconnected"/>（プロセス終了などで Stopped になったとき）も、切断として受ける。</summary>
     public void AttachConnection(RuntimeConnectionManager manager)
     {
         _manager = manager;
@@ -124,7 +124,7 @@ public sealed class GizmoSession : IDisposable
             {
                 _targets.Add(id);
                 // ランタイムの開始の値がエディタの今の値と違うなら（未確定の入力が、このドラッグの開始のあとに確定したなど）、
-                // エディタの値が正なので、このセッションは反映しない（エディタの確定値が正。21 §3.4）。
+                // エディタの値が正なので、このセッションは反映しない（エディタの確定値が正）。
                 var current = new TransformView(component);
                 if (ViewCameraState.ReadVector3(state.LocalPosition) is { } p
                     && ViewCameraState.ReadQuaternion(state.LocalRotation) is { } r

@@ -3,8 +3,8 @@
 
 #include "Core/DebugPanel.h"
 
-// 受け入れ条件 2（FR-DBG-01）。テスト専用のダミーのパネル。パネルを足すのに、このファイル 1 つだけで足りる
-// （.vcxproj の 1 行は数えない。D-EDT-17）。ほかのファイルは、このダミーの型を知らない（名前 "Dummy" で引く）。
+// テスト専用のダミーのパネル。パネルを足すのに、このファイル 1 つだけで足りる
+// （.vcxproj の 1 行は数えない）。ほかのファイルは、このダミーの型を知らない（名前 "Dummy" で引く）。
 namespace
 {
     class DummyDebugPanel final : public SDEngine::IDebugPanel

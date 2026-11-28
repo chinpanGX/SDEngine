@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-PLC-04: グリッドスナップの刻み（Q-PLC-02）。刻みは SceneViewOptions を通して、今の値をすべて載せた SetViewOptions で送る。
+// グリッドスナップの刻み。刻みは SceneViewOptions を通して、今の値をすべて載せた SetViewOptions で送る。
 public sealed class SnapSettingsTests
 {
     [Fact]

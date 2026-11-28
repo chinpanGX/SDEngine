@@ -9,8 +9,8 @@ namespace SDEngine::RenderPipeline
 {
     class DebugViewSettings;
 
-    // 「Material」パネルと「Lighting」パネル（FR-DBG-07）が読み書きする元。どちらも Scene View と同じ
-    // DebugViewSettings の view_id を読み書きする（Q-DBG-04）。渡したものは、解除（nullptr を渡す）まで生かしておく。
+    // 「Material」パネルと「Lighting」パネルが読み書きする元。どちらも Scene View と同じ
+    // DebugViewSettings の view_id を読み書きする。渡したものは、解除（nullptr を渡す）まで生かしておく。
     // メインスレッドだけで呼ぶ。
     void SetMaterialDebugPanelSource(DebugViewSettings* settings, int32_t view_id);
 

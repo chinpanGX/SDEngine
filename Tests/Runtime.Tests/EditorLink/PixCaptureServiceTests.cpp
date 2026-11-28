@@ -8,7 +8,7 @@
 #include "EditorLink/Protocol/Messages.h"
 #include "RenderHardwareInterface/PixCapture.h"
 
-// FR-DBG-08 の CapturePix、PixStatus、PixCaptured（D-PH-31 の決めたこと 3）の受け口。PIX の DLL が無くても動く。
+// CapturePix、PixStatus、PixCaptured の受け口。PIX の DLL が無くても動く。
 namespace
 {
     using SDEngine::EditorLink::CapturePix;

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneFiles;
 
-// FR-TOON-06 受け入れ条件: 保存 → 読み込みでポーズが一致する（D-TST-04: 完全一致）
+// 保存 → 読み込みでポーズが一致する（完全一致）
 public sealed class PoseSerializationTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "sdengine-pose-" + Guid.NewGuid().ToString("N"));

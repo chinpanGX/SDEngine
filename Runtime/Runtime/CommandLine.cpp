@@ -131,7 +131,7 @@ namespace SDEngine
             }
             else if (argument == "--debug-widget")
             {
-                // <パネル>/<ウィジェット>=<値>（FR-DBG-09。何回でも）。適用は、検査のあとの最後。
+                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。
                 const auto value = TakeValue(arguments, index);
                 const auto slash = value ? value->find('/') : std::string_view::npos;
                 const auto equals = value ? value->find('=') : std::string_view::npos;
@@ -152,7 +152,8 @@ namespace SDEngine
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
-                     argument == "--path-tracer" || argument == "--spp" || argument == "--seed")
+                     argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
+                     argument == "--report-exposure")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -291,6 +292,10 @@ namespace SDEngine
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
                 }
+                else if (argument == "--report-exposure")
+                {
+                    options.report_exposure_path = std::filesystem::path(*value);
+                }
                 else if (argument == "--draw-mode")
                 {
                     if (*value == "shaded")
@@ -414,6 +419,10 @@ namespace SDEngine
         if ((options.pass_timings_path || options.resolution) && !options.scene)
         {
             return std::unexpected("--pass-timings と --resolution は --scene と一緒に使う");
+        }
+        if (options.report_exposure_path && !options.scene)
+        {
+            return std::unexpected("--report-exposure は --scene と一緒に使う");
         }
         if ((options.draw_mode != RenderPipeline::DrawMode::Shaded ||
              options.debug_view_mode != RenderPipeline::DebugViewMode::None) &&

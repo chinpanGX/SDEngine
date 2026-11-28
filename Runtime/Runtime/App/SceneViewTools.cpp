@@ -145,7 +145,7 @@ namespace SDEngine::App
         service.Complete(readback.GetWidth(), readback.GetHeight());
     }
 
-    // F（FocusSelection）の対象の箱。選択（SetSelection）したエンティティの箱（FR-SV-03）。モデルが無いとき（ランタイムが
+    // F（FocusSelection）の対象の箱。選択（SetSelection）したエンティティの箱。モデルが無いとき（ランタイムが
     // プロジェクトのフォルダを知らない）は、メッシュのエンティティも 1 m の立方体で扱う。
     std::optional<SDEngine::Bounds> FindMeshLocalBounds(SDEngine::ModelLibrary* models,
                                                         const SDEngine::AssetRef& reference)
@@ -177,7 +177,7 @@ namespace SDEngine::App
                                                             SDEngine::GetRenderExtractContext().selection, mesh_bounds);
     }
 
-    // Scene View のカメラ（FR-SV-03）から、描画の Camera を作る。
+    // Scene View のカメラから、描画の Camera を作る。
     SDEngine::RenderPipeline::Camera MakeSceneViewCamera(const SDEngine::EditorLink::SceneCameraController& controller)
     {
         SDEngine::RenderPipeline::Camera camera;
@@ -226,8 +226,11 @@ namespace SDEngine::App
             view_tools.view_surface.emplace(*graphics.device, *graphics.swap_chain);
             view_tools.view_host.emplace(*view_tools.view_surface, MakeSendFn(connection));
             view_tools.view_host->SetInputQueue(&view_tools.camera_service->GetInputQueue());
+            view_tools.game_surface.emplace(*graphics.device, *graphics.swap_chain);
+            view_tools.game_host.emplace(*view_tools.game_surface, MakeSendFn(connection), EditorLink::GAME_VIEW_ID);
+            view_tools.game_host->SetInputQueue(&view_tools.camera_service->GetGameInputQueue());
         }
-        // ギズモが先に入力を見る（FR-SV-05）。
+        // ギズモが先に入力を見る。
         view_tools.camera_service->SetInputObserver([&view_tools, &graphics](const auto& event) {
             const auto& back_buffer = view_tools.ActiveSwapChain(*graphics.swap_chain).GetCurrentBackBuffer();
             const RenderPipeline::Camera camera = MakeSceneViewCamera(view_tools.camera_service->GetCamera());

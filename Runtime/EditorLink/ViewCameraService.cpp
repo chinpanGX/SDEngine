@@ -8,23 +8,45 @@ namespace SDEngine::EditorLink
 {
     namespace
     {
-        Vector3 ToVector3(const Float3& value)
-        {
-            return {value.x, value.y, value.z};
-        }
-
         Quaternion ToQuaternion(const Float4& value)
         {
             return {value.x, value.y, value.z, value.w};
+        }
+
+        GameViewOptions ParseGameViewOptions(const SetViewOptions& message)
+        {
+            using namespace RenderPipeline;
+            GameViewOptions options;
+            options.show_stats = message.show_stats;
+            for (size_t i = 0; i < GAME_VIEW_ASPECTS.size(); ++i)
+            {
+                const GameViewAspectInfo& info = GAME_VIEW_ASPECTS[i];
+                if (info.num != 0 && message.aspect == std::format("{}:{}", info.num, info.den))
+                {
+                    options.aspect = static_cast<GameViewAspect>(i);
+                }
+            }
+            for (size_t i = 1; i < GAME_VIEW_RESOLUTIONS.size(); ++i)
+            {
+                const GameViewResolutionInfo& info = GAME_VIEW_RESOLUTIONS[i];
+                if (message.resolution.width == static_cast<int32_t>(info.width) &&
+                    message.resolution.height == static_cast<int32_t>(info.height))
+                {
+                    options.resolution = static_cast<GameViewResolution>(i);
+                }
+            }
+            return options;
         }
     }
 
     ViewCameraService::ViewCameraService(ViewCameraServiceOptions options, SendFunction send,
                                          SelectionBoundsFunction selection_bounds)
         : options(options), send(std::move(send)), selection_bounds(std::move(selection_bounds)),
-          injector({.test_mode = options.test_mode}, this->queue)
+          injector({.test_mode = options.test_mode}, this->queue),
+          game_injector({.test_mode = options.test_mode}, this->game_queue)
     {
         this->drained.reserve(256);
+        this->game_drained.reserve(256);
     }
 
     void ViewCameraService::Emit(const Envelope& envelope) const
@@ -45,7 +67,13 @@ namespace SDEngine::EditorLink
                 LogWarning("[EditorLink] InjectInput の本文を読めない");
                 return true;
             }
-            if (message->view_id == SCENE_VIEW_ID && this->injector.Apply(*message))
+            if (message->view_id == GAME_VIEW_ID)
+            {
+                // Game View の入力は、再生中の入力に行く。Scene View
+                // のカメラとショートカットには渡さない。テストモードでなければ、InputInjector が断る。
+                this->game_injector.Apply(*message);
+            }
+            else if (message->view_id == SCENE_VIEW_ID && this->injector.Apply(*message))
             {
                 // 続けて届く QueryViewCamera が、この入力を反映した値を返すように、すぐ処理する。
                 this->DrainInput();
@@ -65,6 +93,10 @@ namespace SDEngine::EditorLink
                 // 本文の値で、そのビューの設定を丸ごと置き換える。
                 this->camera.SetSpeed(message->camera_speed);
                 this->view_options.Apply(*message, this->debug_view_settings);
+            }
+            else if (message->view_id == GAME_VIEW_ID)
+            {
+                this->game_view_options = ParseGameViewOptions(*message);
             }
             return true;
         }
@@ -119,17 +151,29 @@ namespace SDEngine::EditorLink
         return result;
     }
 
+    std::span<const InputEvent> ViewCameraService::DrainGameInput()
+    {
+        this->game_queue.DrainInto(this->game_drained);
+        return this->game_drained;
+    }
+
     void ViewCameraService::DrainInput()
     {
         this->queue.DrainInto(this->drained);
         for (const InputEvent& event : this->drained)
         {
+            // フォーカスの入力は、Game View の入力が使う。Scene View
+            // は、フォーカスを失ったことを Reset で受けるので、ここでは捨てる。
+            if (event.type == InputEventType::FocusGained || event.type == InputEventType::FocusLost)
+            {
+                continue;
+            }
             if (this->input_observer)
             {
                 this->input_observer(event);
             }
             // ショートカットは、カメラに渡さず、Shortcut
-            // としてエディタに返す（S-05、D-EDT-17。右ドラッグ中のカメラのキーは返さない）。
+            // としてエディタに返す（右ドラッグ中のカメラのキーは返さない）。
             if (this->shortcut_filter.Classify(event) == KeyRole::Shortcut)
             {
                 this->Emit(MakeEnvelope(

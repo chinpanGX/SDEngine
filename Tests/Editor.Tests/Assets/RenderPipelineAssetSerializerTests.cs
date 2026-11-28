@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-09: Render Pipeline Asset の読み書きの往復が完全に一致し、知らない項目を保ち、既定のファイルを書く
+// Render Pipeline Asset の Inspector: Render Pipeline Asset の読み書きの往復が完全に一致し、知らない項目を保ち、既定のファイルを書く
 public sealed class RenderPipelineAssetSerializerTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sd-rpa-" + Guid.NewGuid().ToString("N"));
@@ -55,6 +55,19 @@ public sealed class RenderPipelineAssetSerializerTests : IDisposable
         var document = RenderPipelineAssetSerializer.Read(text, "known.renderpipeline");
 
         Assert.Contains("m_Future: 7", RenderPipelineAssetSerializer.Write(document), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Hdr_output_defaults_to_off_and_is_written_and_read_as_an_integer()
+    {
+        var document = RenderPipelineAssetSerializer.Read(Known(), "known.renderpipeline");
+        Assert.Equal(0, document.Values.HdrOutput);
+
+        new UndoStack().Execute(RenderPipelineAssetCommands.Set(document, "Set HDR Output", v => v with { HdrOutput = 1 }));
+        var text = RenderPipelineAssetSerializer.Write(document);
+
+        Assert.Contains("m_HdrOutput: 1", text, StringComparison.Ordinal);
+        Assert.Equal(1, RenderPipelineAssetSerializer.Read(text, "known.renderpipeline").Values.HdrOutput);
     }
 
     [Fact]

@@ -22,7 +22,7 @@ namespace SDEngine::RenderPipeline
         graph.AddPass(
             "ToonOutline",
             [depth, pass_data](RenderGraph::RenderGraphBuilder& builder) {
-                // Scene Color と Motion Vectors は Toon Forward のものに重ねて書く。深度は Greater で書く（D-RND-10）。
+                // Scene Color と Motion Vectors は Toon Forward のものに重ねて書く。深度は Greater で書く。
                 builder.Write(pass_data->scene_color);
                 builder.Write(pass_data->targets.motion_vectors);
                 builder.Write(depth, RenderGraph::Access::DepthWrite);

@@ -18,7 +18,7 @@ namespace SDEngine::EditorLink
     // メッシュ（全プリミティブの全頂点）のローカルの箱。頂点が無ければ空の箱。
     [[nodiscard]] Bounds ComputeMeshLocalBounds(const Asset::MeshData& mesh);
 
-    // 選択物の箱（FR-SV-03 の F と、ギズモの
+    // 選択物の箱（F キーの注視と、ギズモの
     // Center）。メッシュ（MeshFilter）を持つエンティティは、メッシュのローカルの箱を ワールドの
     // Transform（LocalToWorld）で変換した箱。メッシュを持たない、またはメッシュを引けないエンティティは、位置を中心にした
     // 1 m の立方体。複数選択は、全員の箱を合わせた箱。Scene に無い GUID は飛ばし、1 つも無ければ空の箱。

@@ -4,7 +4,7 @@
 
 namespace SDEngine::Scene
 {
-    // システムに渡す、そのフレームの時間（FR-TIME-03）。
+    // システムに渡す、そのフレームの時間。
     struct FrameTime
     {
         // 前のフレームからの経過時間（秒）。Time Scale を掛けたあと。

@@ -16,7 +16,7 @@ namespace SDEngine::EditorLink
         QueueFull,
     };
 
-    // 暫定値（案）。測った値を記録し、最後の人の確認で決める（21_通信と同期 3.4 節）。
+    // 暫定値（案）。測った値を記録し、最後の人の確認で決める。
     struct TcpConnectionLimits
     {
         uint64_t receive_queue_bytes = 32ull * 1024 * 1024;
@@ -24,8 +24,8 @@ namespace SDEngine::EditorLink
         uint64_t send_queue_bytes = 64ull * 1024 * 1024;
     };
 
-    // ランタイムがエディタにつなぐ側（Q-EDT-13）。送受信は専用のネットワークスレッドが行い、
-    // メインスレッドは Send と TryReceive で届けるだけにする（Q-EDT-03）。TCP_NODELAY を有効にする。
+    // ランタイムがエディタにつなぐ側。送受信は専用のネットワークスレッドが行い、
+    // メインスレッドは Send と TryReceive で届けるだけにする。TCP_NODELAY を有効にする。
     class TcpConnection
     {
       public:

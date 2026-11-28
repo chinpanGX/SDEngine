@@ -69,6 +69,11 @@
     <ClCompile Include="FaultInjector.cpp" />
     <ClCompile Include="LatencyProbe.cpp" />
     <ClCompile Include="GizmoController.cpp" />
+    <ClCompile Include="GizmoDrag.cpp" />
+    <ClCompile Include="GizmoHitTest.cpp" />
+    <ClCompile Include="GizmoInput.cpp" />
+    <ClCompile Include="GizmoMath.cpp" />
+    <ClCompile Include="GizmoTargets.cpp" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="ChildWindowSurface.h" />
     <ClInclude Include="DebugPanelService.h" />
@@ -101,6 +106,11 @@
     <ClInclude Include="FaultInjector.h" />
     <ClInclude Include="LatencyProbe.h" />
     <ClInclude Include="GizmoController.h" />
+    <ClInclude Include="GizmoDrag.h" />
+    <ClInclude Include="GizmoHitTest.h" />
+    <ClInclude Include="GizmoInput.h" />
+    <ClInclude Include="GizmoMath.h" />
+    <ClInclude Include="GizmoTargets.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />

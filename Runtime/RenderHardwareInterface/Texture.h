@@ -53,7 +53,7 @@ namespace SDEngine::RenderHardwareInterface
     };
 
     // リソースの今の状態を持つのは、CommandList が自動で遷移させるため。
-    // RTV は 1 枚ごとに小さなヒープを持つ。デスクリプタの共有はフレーム・イン・フライト（FR-RHI-03）で作る。
+    // RTV は 1 枚ごとに小さなヒープを持つ。デスクリプタの共有はフレーム・イン・フライトで作る。
     class Texture
     {
       public:
@@ -76,20 +76,26 @@ namespace SDEngine::RenderHardwareInterface
             Device& device, const MemoryAllocation& heap, uint64_t offset, uint32_t width, uint32_t height,
             Format format, std::span<const float, 4> clear_color);
 
-        // 深度とステンシルのテクスチャ（D32_FLOAT_S8X24_UINT。D-RND-10）と DSV。Reverse-Z（D-CNV-02）なので、
+        // 深度とステンシルのテクスチャ（D32_FLOAT_S8X24_UINT）と DSV。Reverse-Zなので、
         // クリアは深度 0、ステンシル 0。比較は GREATER（PSO 側）。シェーダからは読めない（SRV は作れない）。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateDepthStencil(Device& device, uint32_t width,
                                                                                  uint32_t height);
 
-        // 影の深度のテクスチャ（D32_FLOAT の 2D 配列。FR-RND-04）。array_size 枚のスライスごとに DSV を持ち、SRV は
+        // 影の深度のテクスチャ（D32_FLOAT の 2D 配列）。array_size 枚のスライスごとに DSV を持ち、SRV は
         // CreateSrv が配列全体（array_size が 1 のときは普通の 2D）を R32_FLOAT で作る。Reverse-Z なので、クリアは深度
         // 0、比較は GREATER。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateShadowMap(Device& device, uint32_t width,
                                                                               uint32_t height, uint32_t array_size);
 
         // シェーダから読むテクスチャの GPU のリソースを、コピー先の状態で作るだけ（中身は送らない）。
-        // 送るのは RenderPipeline の TextureUploader（D-ENG-53）。
+        // 送るのは RenderPipeline の TextureUploader。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> Create(Device& device, const TextureDesc& desc);
+
+        // 3D テクスチャ（Color Grading LUT 用）。ミップは 1 段。allow_unordered_access のときだけ CreateUav
+        // を呼べる。
+        [[nodiscard]] static Result<std::unique_ptr<Texture>> Create3D(Device& device, uint32_t width, uint32_t height,
+                                                                       uint32_t depth, Format format,
+                                                                       bool allow_unordered_access);
 
         ~Texture();
         Texture(const Texture&) = delete;
@@ -97,6 +103,8 @@ namespace SDEngine::RenderHardwareInterface
 
         [[nodiscard]] uint32_t GetWidth() const noexcept;
         [[nodiscard]] uint32_t GetHeight() const noexcept;
+        // 3D テクスチャの奥行き。2D は 1。
+        [[nodiscard]] uint32_t GetDepth() const noexcept;
         [[nodiscard]] Format GetFormat() const noexcept;
         [[nodiscard]] uint32_t GetMipLevels() const noexcept;
         [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
@@ -110,7 +118,7 @@ namespace SDEngine::RenderHardwareInterface
         // 今の状態（D3D12_RESOURCE_STATES）。公開ヘッダに d3d12.h を出さないため整数で持つ。
         [[nodiscard]] uint32_t GetState() const noexcept;
         void SetState(uint32_t new_state) noexcept;
-        // Enhanced Barriers のときの今の Layout（D3D12_BARRIER_LAYOUT の値。FR-RG-07）。状態と並べて持つ。
+        // Enhanced Barriers のときの今の Layout（D3D12_BARRIER_LAYOUT の値）。状態と並べて持つ。
         [[nodiscard]] uint32_t GetLayout() const noexcept;
         void SetLayout(uint32_t new_layout) noexcept;
 
@@ -119,10 +127,15 @@ namespace SDEngine::RenderHardwareInterface
         // CreateSrv を呼んだあとだけ呼べる。深度のテクスチャでは、CreateDepthSrv の深度の番号。
         [[nodiscard]] DescriptorIndex GetSrvIndex() const noexcept;
         // CreateDepthStencil で作ったものだけ。深度の面（R32_FLOAT）と、ステンシルの面（R8_UINT。G チャンネル）の
-        // SRV を 1 組作る。Deferred Lighting が、世界座標の復元と、トゥーンの画素の判定（Q-TOON-12）に使う。
+        // SRV を 1 組作る。Deferred Lighting が、世界座標の復元と、トゥーンの画素の判定に使う。
         // 番号を heap へ返すのは、GPU の完了を知っている持ち主（CreateSrv と同じ）。
         [[nodiscard]] Result<void> CreateDepthSrv(DescriptorHeap& heap);
         [[nodiscard]] bool HasSrv() const noexcept;
+        // Create3D で allow_unordered_access にしたものだけ。UAV の番号を heap から 1 つ割り当てる（Buffer::CreateUav
+        // と同じ）。
+        [[nodiscard]] Result<void> CreateUav(DescriptorHeap& heap);
+        // CreateUav を呼んだあとだけ呼べる。
+        [[nodiscard]] DescriptorIndex GetUavIndex() const noexcept;
         // CreateDepthSrv を呼んだあとだけ呼べる。
         [[nodiscard]] DescriptorIndex GetStencilSrvIndex() const noexcept;
 
@@ -143,6 +156,7 @@ namespace SDEngine::RenderHardwareInterface
         uint32_t height = 0;
         uint32_t mip_levels = 1;
         uint32_t array_size = 1;
+        uint32_t depth = 1;
         uint32_t dsv_increment = 0;
         // CreateShadowMap で作ったか（SRV の形式が R32_FLOAT になる）。
         bool is_shadow_map = false;
@@ -152,5 +166,8 @@ namespace SDEngine::RenderHardwareInterface
         DescriptorIndex srv_index = 0;
         DescriptorIndex stencil_srv_index = 0;
         bool has_srv = false;
+        DescriptorIndex uav_index = 0;
+        bool has_uav = false;
+        bool allow_unordered_access = false;
     };
 }

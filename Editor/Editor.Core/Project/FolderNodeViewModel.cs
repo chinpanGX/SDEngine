@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace SDEngine.Editor.Core.Project;
 
-/// <summary>フォルダツリーの 1 つのフォルダ（FR-PRJ-01）。</summary>
+/// <summary>フォルダツリーの 1 つのフォルダ。</summary>
 public sealed partial class FolderNodeViewModel : ObservableObject
 {
     public FolderNodeViewModel(string name, string relativePath)

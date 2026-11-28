@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Inspector.Fields;
 namespace SDEngine.Editor.Core.Inspector.Rows;
 
 /// <summary>
-/// Transform の 1 行（Position、Rotation、Scale）。軸ラベル付きの 3 つの数値欄（X、Y、Z。S-03）を持つ。
+/// Transform の 1 行（Position、Rotation、Scale）。軸ラベル付きの 3 つの数値欄（X、Y、Z）を持つ。
 /// 値の読み書きは <see cref="TransformEditorViewModel"/> が行う。
 /// </summary>
 public sealed class TransformVectorRowViewModel : InspectorRowViewModel

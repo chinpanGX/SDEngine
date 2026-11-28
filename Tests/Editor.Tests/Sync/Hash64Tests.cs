@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>C++ の Hash64Tests.cpp と同じ共有のテスト用データ（Tests/Data/Protocol/hash64_vectors.json）を読む（D-TST-09）。</summary>
+/// <summary>C++ の Hash64Tests.cpp と同じ共有のテスト用データ（Tests/Data/Protocol/hash64_vectors.json）を読む。</summary>
 public class Hash64Tests
 {
     private static JsonObject ReadVectors()

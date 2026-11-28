@@ -18,7 +18,7 @@ namespace SDEngine::EditorLink
         BomPresent,
     };
 
-    // 本文のバイト数の上限。暫定値（案）で、超えたら接続を閉じる（N-21-01）。
+    // 本文のバイト数の上限。暫定値（案）で、超えたら接続を閉じる。
     inline constexpr uint32_t MAX_FRAME_BODY_BYTES = 16 * 1024 * 1024;
     inline constexpr uint32_t FRAME_HEADER_BYTES = 4;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// RenderHardwareInterface のプリコンパイルヘッダ。重くて変わらないヘッダだけを集める（D-ENG-35）。
+// RenderHardwareInterface のプリコンパイルヘッダ。重くて変わらないヘッダだけを集める。
 // このライブラリが使い始めた外部ライブラリのヘッダは、ここに足す。
 #include "Core/StandardHeaders.h"
 
@@ -10,7 +10,7 @@
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 
-// PIX のマーカー（D-ENG-35）。USE_PIX を先に定義し、Release でもマーカーを出す（PIX が無ければ何も起きない）。
+// PIX のマーカー。USE_PIX を先に定義し、Release でもマーカーを出す（PIX が無ければ何も起きない）。
 #ifndef USE_PIX
 #define USE_PIX
 #endif

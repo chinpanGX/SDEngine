@@ -17,7 +17,7 @@
 
 #include "DeferredTestFixture.h"
 
-// ホワイトファーネステスト（FR-RND-01。受け入れ条件 1。40_検証 §3.8 の test_furnace と同じ配置）。
+// ホワイトファーネステスト（test_furnace と同じ配置）。
 // 一様な環境（RenderScene::uniform_environment）は白、L = 1
 // の一様な放射輝度で、ライトは置かない。球の画素と背景の画素の平均輝度の差を、球ごとに測って記録する。
 

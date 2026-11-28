@@ -13,9 +13,9 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-03 の受け入れ条件 1〜3（L2-i。D-TST-09、D-TST-10）。実際の Runtime.exe を --null-render --test-mode で起動する。GPU もデスクトップも要らない。
+// Scene View のカメラ操作（L2-i）。実際の Runtime.exe を --null-render --test-mode で起動する。GPU もデスクトップも要らない。
 // 入力は InjectInput（Win32 の入力と同じ InputQueue に入る）、カメラは QueryViewCamera で読み、期待値はテストの中の CPU の式で出す（1e-4 以内）。
-// カメラ操作の定数（SceneCameraSettings の暫定値。最後の人の確認で決める。D-PH-23）は、ランタイムの既定値と同じ値をここにも書く。
+// カメラ操作の定数（SceneCameraSettings の暫定値。最後の人の確認で決める）は、ランタイムの既定値と同じ値をここにも書く。
 public sealed class SceneCameraIntegrationTests
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(20);

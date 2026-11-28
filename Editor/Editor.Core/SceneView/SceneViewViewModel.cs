@@ -10,16 +10,16 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// Scene View のパネル（FR-SV-01）。入れ物（WPF の <c>HwndHost</c>）の HWND と大きさ、DPI を受け、ランタイムの
+/// Scene View のパネル。入れ物（WPF の <c>HwndHost</c>）の HWND と大きさ、DPI を受け、ランタイムの
 /// <c>RuntimeReady</c> がそろったら <c>ViewAttach</c> を送り、大きさの変化は最新だけを <c>ViewResize</c> で送る。
-/// 大きさは、パネルの大きさ（DIP）と DPI から物理ピクセルを出して送る（四捨五入。Q-VP-02）。
+/// 大きさは、パネルの大きさ（DIP）と DPI から物理ピクセルを出して送る（四捨五入）。
 /// ランタイムをつなぎ直したら、<c>ViewAttach</c> を送り直す。入れ物を作り直したとき（HWND が変わった）も同じ。
 /// 送った <c>ViewAttach</c> と <c>ViewDetach</c> の数は <see cref="StatusText"/> に出し、UI 自動化が読む（作業の計画の決めたこと 4）。
-/// カメラ（FR-SV-03）: <c>ViewCamera</c> で届いた最後のカメラを <see cref="CameraState"/> に記録し、<c>ViewAttach</c> のあと、
-/// 知っていれば <c>SetViewCamera</c> で送り直す（D-EDT-21。知らなければ送らない）。
+/// カメラ: <c>ViewCamera</c> で届いた最後のカメラを <see cref="CameraState"/> に記録し、<c>ViewAttach</c> のあと、
+/// 知っていれば <c>SetViewCamera</c> で送り直す（知らなければ送らない）。
 /// </summary>
 [EditorPanel(PanelIds.Scene, "Scene")]
-public sealed class SceneViewViewModel : ObservableObject
+public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
 {
     /// <summary>Scene View のビュー ID（ランタイムの <c>SCENE_VIEW_ID</c>）。</summary>
     public const int SceneViewId = 0;
@@ -69,14 +69,14 @@ public sealed class SceneViewViewModel : ObservableObject
         channel.Disconnected += OnDisconnected;
     }
 
-    /// <summary>ランタイムが報告した最後のカメラ（FR-SV-03）。記録はこの 1 つだけ。</summary>
+    /// <summary>ランタイムが報告した最後のカメラ。記録はこの 1 つだけ。</summary>
     public ViewCameraState CameraState { get; }
 
     /// <summary>このビューの表示の設定。<c>SetViewOptions</c> を送るのはこれだけ。</summary>
     public SceneViewOptions Options { get; }
 
     /// <summary>
-    /// ランタイムが止まっている、またはハングしているときの表示（S-15。FR-EDT-15）。Scene View のパネルの中に置く。
+    /// ランタイムが止まっている、またはハングしているときの表示。Scene View のパネルの中に置く。
     /// 出ている間は、パネルが入れ物（<c>HwndHost</c>）を隠す（<c>HwndHost</c> の上には WPF を重ねて描けないため）。
     /// </summary>
     public RuntimeStoppedViewModel? RuntimeStopped
@@ -88,7 +88,7 @@ public sealed class SceneViewViewModel : ObservableObject
     /// <summary>ツールバー（カメラ設定の速度の数値欄）。</summary>
     public SceneViewToolbarViewModel Toolbar { get; }
 
-    /// <summary>選択。Scene View のアウトラインとクリック選択（FR-SV-02、FR-SV-04）が使う。</summary>
+    /// <summary>選択。Scene View のアウトラインとクリック選択が使う。</summary>
     public SelectionService Selection { get; }
 
     /// <summary><c>ViewAttach</c> を送っていて、まだ切り離されていない。</summary>
@@ -99,7 +99,7 @@ public sealed class SceneViewViewModel : ObservableObject
     public int DetachCount => _detachCount;
 
     /// <summary>
-    /// 入れ物の <c>AutomationProperties.ItemStatus</c> に結ぶ。<c>attach=1;detach=0</c> の形（D-PH-15）。
+    /// 入れ物の <c>AutomationProperties.ItemStatus</c> に結ぶ。<c>attach=1;detach=0</c> の形。
     /// ランタイムからカメラ（<c>ViewCamera</c>）が届いたあとは、ヨーとピッチ（度）も足す（<c>attach=1;detach=0;yaw=12.5;pitch=-3.0</c>。
     /// UI 自動化が、カメラの向きの符号を読む）。
     /// </summary>
@@ -116,7 +116,7 @@ public sealed class SceneViewViewModel : ObservableObject
         CameraState.Attach(router);
         router.Register<RenderModeChanged>(message =>
         {
-            // Rendering Debugger（FR-DBG-07）で変わった描画モードとデバッグ表示。ツールバーの選択を直し、送り返さない。
+            // Rendering Debugger で変わった描画モードとデバッグ表示。ツールバーの選択を直し、送り返さない。
             if (message.ViewId == Options.ViewId)
             {
                 Options.SetRenderModeFromRuntime(message.RenderMode);
@@ -126,7 +126,7 @@ public sealed class SceneViewViewModel : ObservableObject
         {
             if (message.ViewId == SceneViewId && message.Focused)
             {
-                // この直後に届く Shortcut を、入力の確定のあとで処理するため。届いた順に処理する（受信は UI スレッドの 1 本の並び。Q-EDT-03）。
+                // この直後に届く Shortcut を、入力の確定のあとで処理するため。届いた順に処理する（受信は UI スレッドの 1 本の並び）。
                 focus.ReleaseFocus();
             }
         });
@@ -219,7 +219,7 @@ public sealed class SceneViewViewModel : ObservableObject
 
     /// <summary>
     /// 残してある最新の大きさを、<c>ViewResize</c> で送る。途中の大きさは送らない（ドラッグ中の連続の変更で、ランタイムが
-    /// ResizeBuffers を繰り返さないため。Q-VP-03）。呼ぶ側が、描画の前などの短い間隔で呼ぶ。
+    /// ResizeBuffers を繰り返さないため）。呼ぶ側が、描画の前などの短い間隔で呼ぶ。
     /// </summary>
     /// <returns>送ったら true。</returns>
     public bool FlushPendingResize()
@@ -291,7 +291,7 @@ public sealed class SceneViewViewModel : ObservableObject
     }
 
     /// <summary>
-    /// <c>ViewAttach</c> のあと、最後に知ったカメラを <c>SetViewCamera</c> で送り直す（D-EDT-21）。ランタイムを起動し直しても、カメラが
+    /// <c>ViewAttach</c> のあと、最後に知ったカメラを <c>SetViewCamera</c> で送り直す。ランタイムを起動し直しても、カメラが
     /// 既定に戻らないため。知らなければ送らない。
     /// </summary>
     private void SendLastKnownCamera()

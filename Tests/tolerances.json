@@ -71,6 +71,12 @@
     "description": "PBR Neutral のシェーダの出力と、Khronos のサンプルの式を CPU に写した参照との最大誤差（8 ビットに丸める前の float の差を 1/255 の単位で測る）",
     "source": "D-TST-04、D-PP-08、40_検証 §3.7、FR-RND-02"
   },
+  "color_grading_lut": {
+    "value": 2,
+    "unit": "1/255",
+    "description": "GPU で焼いた Color Grading LUT（32 立方、LogC 空間）と、CPU 参照との最大誤差（8 ビットに丸める前の float の差を 1/255 の単位で測る）",
+    "source": "D-PP-02、FR-PP-01"
+  },
   "exposure_ev100_gpu_cpu": {
     "value": 1e-5,
     "unit": "ratio",
@@ -155,6 +161,12 @@
     "description": "ポーズを変えたスキンメッシュの RT の影と、CPU でスキニングしたメッシュへの参照のレイキャストの、影か光かが食い違う画素の割合（幾何のある画素に対する。暫定）",
     "source": "40_検証 §3.7、FR-GI-06"
   },
+  "curve.evaluate_error": {
+    "value": 1e-5,
+    "unit": "絶対誤差",
+    "description": "カーブの評価（AnimationCurve::Evaluate は float、C# の AnimationCurveData.Evaluate は double）の、見本の値との差",
+    "source": "D-TST-04、D-TST-09、FR-INS-10"
+  },
   "skinning_position": {
     "value": 0.0001,
     "unit": "m",
@@ -175,5 +187,29 @@
   },
   "path_tracer_uniform_sky_irradiance": { "value": 0.01, "unit": "ratio", "description": "一様な空の下の大きい平面の放射照度と、解析解（π × 放射輝度）の相対差の上限（暫定）", "source": "FR-GI-02" },
   "path_tracer_seed_difference": { "value": 0.01, "unit": "ratio", "description": "seed だけが違う 4096 spp の 2 枚の相対平均差の上限（暫定）", "source": "FR-GI-02" },
-  "scgi_color_bleeding_red_over_green": { "value": 1.2, "unit": "ratio", "description": "コーネルボックスの赤い壁のそばの床のパッチの放射照度の R/G の下限", "source": "D-TST-04、FR-GI-03" }
+  "scgi_color_bleeding_red_over_green": { "value": 1.2, "unit": "ratio", "description": "コーネルボックスの赤い壁のそばの床のパッチの放射照度の R/G の下限", "source": "D-TST-04、FR-GI-03" },
+  "auto_exposure_convergence": {
+    "value": 0.1,
+    "unit": "EV",
+    "description": "輝度が一様なシーンで、自動露出を 60 フレーム回したあとの EV と、CPU の期待値との差の最大",
+    "source": "FR-PP-03"
+  },
+  "auto_exposure_frames": {
+    "value": 60,
+    "unit": "frames",
+    "description": "auto_exposure_convergence を測るときに回すフレーム数",
+    "source": "FR-PP-03"
+  },
+  "exposure_histogram": {
+    "value": 0,
+    "unit": "count",
+    "description": "自動露出のヒストグラム（128 ビン）の各ビンの度数と、CPU の ComputeHistogramBin で数えた度数との差の最大（完全一致）",
+    "source": "FR-PP-03"
+  },
+  "pre_exposure_ratio": {
+    "value": 1e-3,
+    "unit": "relative",
+    "description": "Compensation を +1 にしたときの Scene Color が 2 倍になる比の、相対誤差の最大",
+    "source": "FR-PP-03"
+  }
 }

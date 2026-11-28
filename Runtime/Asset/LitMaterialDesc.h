@@ -7,15 +7,15 @@
 
 namespace SDEngine::Asset
 {
-    // URP の Lit の _Surface と同じ値（D-ENG-60）。
+    // URP の Lit の _Surface と同じ値。
     enum class SurfaceType : int32_t
     {
         Opaque = 0,
         Transparent = 1,
     };
 
-    // Lit マテリアルの CPU のデータ（D-RND-03、D-ENG-60）。既定値は URP の Lit の既定。
-    // 粗さは Smoothness で持つ（D-CNV-05）。テクスチャは {guid, fileID} で、無参照（guid が 0）の欄は使わない。
+    // Lit マテリアルの CPU のデータ。既定値は URP の Lit の既定。
+    // 粗さは Smoothness で持つ。テクスチャは {guid, fileID} で、無参照（guid が 0）の欄は使わない。
     struct LitMaterialDesc
     {
         Float4 base_color = {1.0f, 1.0f, 1.0f, 1.0f};

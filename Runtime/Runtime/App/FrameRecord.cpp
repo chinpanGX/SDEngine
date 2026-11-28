@@ -22,7 +22,7 @@ namespace SDEngine::App
     {
         constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
         // ECS のシーンを描くときの背景。ヘッドレスのテストシーン（TestScenes.cpp の DEFAULT_CLEAR_COLOR）と同じにする
-        // （接続して描いた絵と、単体で描いた絵を比べる。FR-EDT-09）。
+        // （接続して描いた絵と、単体で描いた絵を比べる）。
         constexpr std::array<float, 4> SCENE_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
         constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                     0,      0,     1, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
@@ -85,10 +85,10 @@ namespace SDEngine::App
                                                  RenderHardwareInterface::Texture& back_buffer)
         {
             SceneRender& render = context.render;
-            // D-RND-01 のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）を、Render Graph で実行する。
+            // 描画のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）を、Render Graph で実行する。
             const auto& render_scene = GetRenderExtractContext().scene;
             RenderGraph::RenderGraph& scene_graph = render.scene_view->graph;
-            // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る（FR-RND-05）。
+            // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る。
             if (const auto captured = render.scene_view->deferred->CaptureReflectionProbes(
                     commands, render_scene, render.scene_view->library.GetGpuModels(), *render.scene_view->materials);
                 !captured)
@@ -106,7 +106,7 @@ namespace SDEngine::App
             scene_graph.SetImportedTexture(output_handle, back_buffer);
             RenderPipeline::RenderView render_view = RenderPipeline::MakeRenderView(
                 render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), render.scene_view->depth.get());
-            // 描画モードとデバッグ表示（FR-SV-08）。エディタにつないでいないときは、Shaded と None。
+            // 描画モードとデバッグ表示。エディタにつないでいないときは、Shaded と None。
             if (context.view_tools.camera_service)
             {
                 const auto& settings = context.view_tools.camera_service->GetDebugViewSettings();
@@ -155,7 +155,7 @@ namespace SDEngine::App
                 return;
             }
             const auto& render_scene = GetRenderExtractContext().scene;
-            // Gizmos メニューの Grid、Icons、Volume（FR-SV-06、FR-SV-07）。オフなら描かない。
+            // Gizmos メニューの Grid、Icons、Volume。オフなら描かない。
             const RenderPipeline::EditorOverlayOptions overlay_options{
                 .draw_grid = view_options.show_grid,
                 .draw_icons = view_options.show_icons,
@@ -197,11 +197,11 @@ namespace SDEngine::App
             {
                 return code;
             }
-            // Gizmos メニューの値（FR-SV-06）。エディタにつないでいないときは、すべてオン。
+            // Gizmos メニューの値。エディタにつないでいないときは、すべてオン。
             const EditorLink::ViewOptions view_options =
                 view_tools.camera_service ? view_tools.camera_service->GetViewOptions() : EditorLink::ViewOptions{};
             const auto& extract = GetRenderExtractContext().scene;
-            // クリック選択の ID バッファ（FR-SV-04）。Editor Overlay より前。頼みがあるフレームだけ描く。
+            // クリック選択の ID バッファ。Editor Overlay より前。頼みがあるフレームだけ描く。
             if (view_tools.picking)
             {
                 RenderPicking(*view_tools.picking, *render.scene_view, *graphics.device, *graphics.heap,
@@ -209,9 +209,10 @@ namespace SDEngine::App
                               view_tools.camera_service ? view_tools.camera_service->GetCamera().GetDistance() : 10.0f,
                               view_options.show_icons);
             }
-            // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す（FR-SV-02）。
-            // CaptureFrame の editorOverlay が false のフレームは、足さずに書く（D-EDT-16。FR-EDT-15
-            // の再起動の前後の画像は、フレームごとに変わる Stats を含めずに比べる）。
+            // エディタのビューには、グリッド、選択アウトライン、アイコン、Stats を足す。
+            // CaptureFrame の editorOverlay が false
+            // のフレームは、足さずに書く（エディタの再起動の前後の画像は、フレームごとに変わる Stats
+            // を含めずに比べる）。
             const bool capture_without_overlay = debug.frame_capture && debug.frame_capture->HasPending() &&
                                                  !debug.frame_capture->GetPending().editor_overlay;
             if (context.connection.editor != nullptr && !render.scene_view->overlay_failed && !capture_without_overlay)
@@ -290,7 +291,7 @@ namespace SDEngine::App
         const bool draws_scene = !render.gltf_mode && render.scene_view && !extract.meshes.empty() && extract.camera;
         commands.ClearRenderTarget(back_buffer, draws_scene ? SCENE_CLEAR_COLOR : CLEAR_COLOR);
         // エディタのビューは、メッシュが 0 件でも描く（グリッド、アイコン、クリック選択の ID バッファのため。
-        // ライトだけのシーンでも、アイコンを選べ、背景のクリックで選択を解除できる。FR-SV-04）。
+        // ライトだけのシーンでも、アイコンを選べ、背景のクリックで選択を解除できる）。
         if (!render.gltf_mode && render.scene_view && extract.camera &&
             (!extract.meshes.empty() || context.connection.editor != nullptr))
         {
@@ -299,13 +300,23 @@ namespace SDEngine::App
                 return code;
             }
         }
-        else
+        // shortcut: 三角形の PSO は SDR の形式だけなので、HDR の出力ではクリアだけにする,
+        // HDR の単独ウィンドウで三角形を出すときに、その形式の PSO を作る。
+        else if (back_buffer.GetFormat() == RenderHardwareInterface::SwapChain::FORMAT)
         {
             commands.SetDescriptorHeaps(*graphics.heap);
             commands.SetPipeline(*graphics.root, graphics.pipeline_cache->Get(graphics.pipeline), back_buffer);
             commands.SetRootConstants(VERTICES);
             commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
             commands.Draw(3);
+        }
+        if (view_tools.game_host && view_tools.game_surface->IsAttached() && render.scene_view &&
+            render.scene_view->deferred)
+        {
+            if (const auto code = DrawGameView(context, commands))
+            {
+                return code;
+            }
         }
         RecordCapture(context, commands, back_buffer);
         // 遅れの測定: 描き終えた絵の中央の画素を読み戻しに写す（GPU の完了は待たない）。

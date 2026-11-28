@@ -18,8 +18,8 @@ namespace
     }
 }
 
-// FR-DBG-02: 一覧に現れ、定義に FPS、CPU、GPU の要素と 2 つのグラフがある。C# の ViewModel
-// のテストと同じデータを使う（D-TST-09）。
+// 一覧に現れ、定義に FPS、CPU、GPU の要素と 2 つのグラフがある。C# の ViewModel
+// のテストと同じデータを使う。
 TEST_CASE("the Display Stats panel definition matches the shared test data")
 {
     CHECK(SDEngine::WriteDebugPanelDefinition("Display Stats") ==

@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "RenderPipeline/ViewRenderState.h"
 #include "Asset/AssetRegistry.h"
 #include "EditorLink/Picking.h"
 #include "RenderGraph/RenderGraph.h"
@@ -26,8 +27,8 @@
 
 namespace SDEngine::App
 {
-    // ECS のシーンを窓に描くための一式（FR-ECS-04）。RenderExtractSystem が作る RenderScene を、DeferredRenderer
-    // （FR-RND-01）が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
+    // ECS のシーンを窓に描くための一式。RenderExtractSystem が作る RenderScene を、DeferredRenderer
+    // が描く。 device、heap、frames より先に壊す（Run の中で、それらより後に宣言する）。
     struct SceneView
     {
         SceneView(SDEngine::RenderHardwareInterface::Device& device,
@@ -42,7 +43,7 @@ namespace SDEngine::App
         SDEngine::RenderPipeline::TextureUploader textures;
         SDEngine::RenderPipeline::ModelUploader uploader;
         SDEngine::ModelLibrary library;
-        // Deferred 描画（FR-RND-01）。シーンの描画はこれ。材質の表は textures より先に壊す（宣言の逆順）。
+        // Deferred 描画。シーンの描画はこれ。材質の表は textures より先に壊す（宣言の逆順）。
         std::unique_ptr<SDEngine::RenderPipeline::MaterialCache> materials;
         std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
@@ -51,16 +52,23 @@ namespace SDEngine::App
         // 選択マスク（アウトライン）と ID バッファ（クリック選択）は、まだ EditorMeshRenderer が描く。
         std::unique_ptr<SDEngine::RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
-        // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
+        // Game View の描画の状態。Game View の子ウィンドウができて、最初に描くときに作る。
+        std::unique_ptr<SDEngine::RenderPipeline::ViewRenderState> game_view_state;
+        // game_view_state を作ったときのバックバッファの形式。HDR Output で変わったら作り直す。
+        SDEngine::RenderHardwareInterface::Format game_view_format{};
+        std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> game_depth;
+        SDEngine::RenderGraph::RenderGraph game_graph;
+        SDEngine::RenderHardwareInterface::GpuMarkers game_graph_markers;
+        // エディタのビューに足す表示。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
         // を立てて 二度と作らない。textures、uploader より先に壊す。
         std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> overlay;
         bool overlay_failed = false;
-        // クリック選択（FR-SV-04）の ID バッファと読み戻し。最初の頼みで作る。作れなかったら、pick_failed を立てて
+        // クリック選択の ID バッファと読み戻し。最初の頼みで作る。作れなかったら、pick_failed を立てて
         // 二度と作らない。textures、uploader より先に壊す（宣言の逆順）。
         std::unique_ptr<SDEngine::RenderPipeline::IdBufferPass> id_pass;
         std::unique_ptr<SDEngine::RenderPipeline::PickReadback> pick_readback;
         bool pick_failed = false;
-        // 深度の読み戻し（PickAt の depth。FR-PLC-02）を頼んだときのカメラ。結果が戻るまで（1
+        // 深度の読み戻し（PickAt の depth）を頼んだときのカメラ。結果が戻るまで（1
         // フレーム遅れてよい）持つ。
         struct DepthPickEntry
         {
@@ -70,7 +78,7 @@ namespace SDEngine::App
         std::vector<DepthPickEntry> depth_picks;
     };
 
-    // クリック選択（FR-SV-04）の GPU の仕事。PollPicking は、GPU が終えた読み戻しを Picking に返す（毎フレーム）。
+    // クリック選択の GPU の仕事。PollPicking は、GPU が終えた読み戻しを Picking に返す（毎フレーム）。
     // RenderPicking は、頼みがあれば ID バッファを描いて 1 画素ずつ読み戻す（シーンを描いたあと、Editor Overlay
     // より前）。
     void PollPicking(EditorLink::Picking& picking, SceneView& view);

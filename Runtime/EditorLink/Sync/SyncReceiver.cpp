@@ -247,7 +247,7 @@ namespace SDEngine::EditorLink
         {
             // 古い epoch の命令は、全体送り直しの前に出されて遅れて着いたもの。適用はせず、今の epoch も止めない
             // （epoch_dead を立てず、後続の今の epoch の命令は適用され続ける）。rejected に EpochStale で入れて返す
-            // （21_通信と同期 ack の rejected、N-21-02）。
+            // （ack の rejected で返す）。
             LogWarning(CATEGORY,
                        std::format("古い epoch（{}）の命令を断った。今の epoch は {}", command_epoch, this->epoch));
             this->rejected.push_back(
@@ -358,12 +358,13 @@ namespace SDEngine::EditorLink
         if (kind == this->kinds.end())
         {
             // Material や Render Pipeline Asset のように、シーンの digest に入らず、描画側が持つアセットは、
-            // つなぎ直しの全体送りで、保存していない編集を DocSet と同じ経路で反映する
-            // （FR-INS-08、FR-INS-09、D-EDT-36）。読めなくても、全体送りは止めない。
+            // つなぎ直しの全体送りで、保存していない編集を DocSet と同じ経路で反映する。
+            // 読めなくても、全体送りは止めない。
             if (!this->set_handler ||
                 !this->set_handler(DocSet{.guid = message->guid, .kind = message->kind, .body = message->yaml}))
             {
-                LogWarning(CATEGORY, std::format("{} を反映できない（{}）。ファイルの内容を使う", message->kind, message->guid));
+                LogWarning(CATEGORY,
+                           std::format("{} を反映できない（{}）。ファイルの内容を使う", message->kind, message->guid));
             }
             return;
         }

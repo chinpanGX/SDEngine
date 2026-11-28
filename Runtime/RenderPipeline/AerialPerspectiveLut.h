@@ -17,7 +17,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 空気遠近の 3D LUT の大きさと範囲（Hillaire 2020 の既定。FR-TOD-04）。
+    // 空気遠近の 3D LUT の大きさと範囲（Hillaire 2020 の既定）。
     // Shaders/AerialPerspectiveCommon.hlsli の定数と同じにする。
     struct AerialPerspectiveSettings
     {

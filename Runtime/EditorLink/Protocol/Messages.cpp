@@ -42,6 +42,7 @@ namespace SDEngine::EditorLink
     SDENGINE_STRUCT(GizmoEntityState, SDENGINE_FIELD(guid), SDENGINE_FIELD(local_position),
                     SDENGINE_FIELD(local_rotation), SDENGINE_FIELD(local_scale))
     SDENGINE_STRUCT(ViewSnap, SDENGINE_FIELD(move), SDENGINE_FIELD(rotate), SDENGINE_FIELD(scale))
+    SDENGINE_STRUCT(ViewResolution, SDENGINE_FIELD(width), SDENGINE_FIELD(height))
     SDENGINE_STRUCT(RenderMode, SDENGINE_FIELD(draw_mode), SDENGINE_FIELD(debug_view_mode))
 
     SDENGINE_MESSAGE(Hello, MessageKind::Event, SDENGINE_FIELD(protocol_hash), SDENGINE_FIELD(schema_hash),
@@ -119,7 +120,7 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(SetRenderGraphLive, MessageKind::Command, SDENGINE_FIELD(live))
 
     SDENGINE_MESSAGE(ViewAttach, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(parent_hwnd),
-                     SDENGINE_FIELD(width), SDENGINE_FIELD(height), SDENGINE_FIELD(dpi))
+                     SDENGINE_FIELD(width), SDENGINE_FIELD(height), SDENGINE_FIELD(dpi), SDENGINE_FIELD(kind))
     SDENGINE_MESSAGE(ViewResize, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(width),
                      SDENGINE_FIELD(height), SDENGINE_FIELD(dpi))
     SDENGINE_MESSAGE(ViewDetach, MessageKind::Command, SDENGINE_FIELD(view_id))
@@ -137,7 +138,9 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(width), SDENGINE_FIELD(height))
     SDENGINE_MESSAGE(InjectInput, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(events))
     SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed),
-                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos), SDENGINE_FIELD(render_mode))
+                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos), SDENGINE_FIELD(render_mode),
+                     SDENGINE_FIELD(show_stats), SDENGINE_FIELD(aspect), SDENGINE_FIELD(resolution))
+    SDENGINE_MESSAGE(GameViewState, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(main_camera_name))
     SDENGINE_MESSAGE(RenderModeChanged, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(render_mode))
     SDENGINE_MESSAGE(FocusSelection, MessageKind::Command, SDENGINE_FIELD(view_id))
     SDENGINE_MESSAGE(SetViewCamera, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(position),

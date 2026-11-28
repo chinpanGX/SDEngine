@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-PRJ-05: GUID と .meta。移動やリネームのあとも GUID が変わらない（CPU テスト）。
+// GUID と .meta。移動やリネームのあとも GUID が変わらない（CPU テスト）。
 public sealed class AssetDatabaseTests : IDisposable
 {
     private readonly AssetProject _project = new();
@@ -67,7 +67,7 @@ public sealed class AssetDatabaseTests : IDisposable
         Assert.Equal("Assets/Textures/Brick.png", path);
     }
 
-    [Fact]   // 受け入れ条件 1、2 (1): リネーム
+    [Fact]   // リネーム
     public void Renaming_in_the_editor_keeps_the_guid_and_moves_the_meta_too()
     {
         _project.Write("Assets/Textures/Brick.png");
@@ -86,7 +86,7 @@ public sealed class AssetDatabaseTests : IDisposable
         Assert.Equal(guid.ToString(), MetaFile.Read(_project.Read("Assets/Textures/Wall.png.meta")).Guid.ToString());
     }
 
-    [Fact]   // 受け入れ条件 1、2 (1): 移動
+    [Fact]   // 移動
     public void Moving_in_the_editor_keeps_the_guid_and_moves_the_meta_too()
     {
         _project.Write("Assets/Textures/Brick.png");
@@ -121,7 +121,7 @@ public sealed class AssetDatabaseTests : IDisposable
         Assert.True(_project.Exists("Assets/Archive/Atrium/Sponza.gltf.meta"));
     }
 
-    [Fact]   // 受け入れ条件 2 (2): 外部で .meta と一緒に移動
+    [Fact]   // 外部で .meta と一緒に移動
     public void An_external_move_together_with_the_meta_keeps_the_guid()
     {
         _project.Write("Assets/Textures/Brick.png");
@@ -137,7 +137,7 @@ public sealed class AssetDatabaseTests : IDisposable
         Assert.Empty(_project.Warnings);
     }
 
-    [Fact]   // 受け入れ条件 3: .meta を置き去りにした移動は、削除と新規
+    [Fact]   // .meta を置き去りにした移動は、削除と新規
     public void An_external_move_that_leaves_the_meta_behind_is_a_delete_and_a_new_asset()
     {
         _project.Write("Assets/Textures/Brick.png");

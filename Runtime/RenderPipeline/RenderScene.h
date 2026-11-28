@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -21,14 +22,14 @@ namespace SDEngine::RenderPipeline
     // 描画項目のマテリアル 1 つ分の指定。model と material は、RenderScene を読む側が持つモデルの表の番号と、
     // そのモデルのマテリアルの番号。model が NO_MODEL のときは、プリミティブが持つマテリアルを使う。
     //
-    // asset は、.mat（Lit マテリアル。D-ENG-60）を {guid, fileID} で指すとき。guid が 0 でなければ、model と material
+    // asset は、.mat（Lit マテリアル）を {guid, fileID} で指すとき。guid が 0 でなければ、model と material
     // より先にこちらを使う（MaterialCache が引く）。
     struct RenderMaterialRef
     {
         uint32_t model = NO_MODEL;
         uint32_t material = 0;
         AssetRef asset;
-        // VRM の MToon マテリアル（FR-TOON-02）。model と material は MToonMaterialDesc
+        // VRM の MToon マテリアル。model と material は MToonMaterialDesc
         // の表（VrmModel::materials）の番号でもある。 ToonDrawList がこの印で MToon の描画項目を集める。
         bool mtoon = false;
     };
@@ -45,12 +46,12 @@ namespace SDEngine::RenderPipeline
         uint32_t mesh = 0;
         uint32_t material_first = 0;
         uint32_t material_count = 0;
-        // エディタで選んでいるエンティティのメッシュか（選択アウトラインの対象。FR-SV-02）。
+        // エディタで選んでいるエンティティのメッシュか（選択アウトラインの対象）。
         bool selected = false;
-        // ID バッファ（FR-SV-04）に書くエンティティの番号。0 は無し（ID バッファに描かない）。番号から GUID への
+        // ID バッファに書くエンティティの番号。0 は無し（ID バッファに描かない）。番号から GUID への
         // 対応は、Scene が持つ（RenderPipeline は Scene を参照しない）。
         uint32_t entity_index = 0;
-        // スキニング（FR-TOON-05）。bone_count が 0 でなければ、RenderScene::bone_matrices の bone_first から
+        // スキニング。bone_count が 0 でなければ、RenderScene::bone_matrices の bone_first から
         // bone_count 個が、JOINTS の番号で引く行列（逆バインド行列 × ボーンのワールド行列 ×
         // メッシュのワールド行列の逆）。
         uint32_t bone_first = 0;
@@ -65,7 +66,7 @@ namespace SDEngine::RenderPipeline
     };
 
     // 光 1 つ分。to_light は、面から光源へ向かう単位ベクトル（Directional のとき。Point と Spot は position
-    // から求める）。 color は線形 RGB、intensity は物理単位（D-CNV-04。Directional は lux、Point と Spot は lm）。
+    // から求める）。 color は線形 RGB、intensity は物理単位（Directional は lux、Point と Spot は lm）。
     struct RenderLight
     {
         RenderLightType type = RenderLightType::Directional;
@@ -75,14 +76,14 @@ namespace SDEngine::RenderPipeline
         float intensity = 1.0f;
         bool cast_shadows = false;
         // 影の深度バイアスと法線バイアス（Light の Depth Bias と Normal
-        // Bias。シャドウマップのテクセルの大きさの倍数。FR-RND-04）。
+        // Bias。シャドウマップのテクセルの大きさの倍数）。
         float depth_bias = 1.0f;
         float normal_bias = 1.0f;
-        // Point と Spot の届く距離（m）と、Spot の外側と内側の角度（度。全角）。Directional は使わない（FR-RND-03）。
+        // Point と Spot の届く距離（m）と、Spot の外側と内側の角度（度。全角）。Directional は使わない。
         float range = 10.0f;
         float spot_angle = 30.0f;
         float inner_spot_angle = 21.80208f;
-        // ID バッファのアイコンに書くエンティティの番号（0 は無し。FR-SV-04）。
+        // ID バッファのアイコンに書くエンティティの番号（0 は無し）。
         uint32_t entity_index = 0;
     };
 
@@ -91,33 +92,42 @@ namespace SDEngine::RenderPipeline
         Camera camera;
         // 前のフレームの同じカメラ（モーションベクトル用）。無いときは camera と同じものとして扱う。
         std::optional<Camera> previous_camera;
-        // この Camera に効く Volume の Layer（13_Volume §3.2）。
+        // この Camera に効く Volume の Layer。
         uint32_t volume_mask = 0xFFFFFFFFu;
-        // 物理カメラの値（FR-RND-02。露出を決める）。Scene::Camera から RenderExtractSystem が写す。
+        // 物理カメラの値（露出を決める）。Scene::Camera から RenderExtractSystem が写す。
         float aperture = DEFAULT_CAMERA_APERTURE;
         float shutter_speed = DEFAULT_CAMERA_SHUTTER_SPEED;
         float iso = DEFAULT_CAMERA_ISO;
+        // Final パスのディザ。Scene::Camera から写す。
+        bool dithering = false;
+        // Tag が MainCamera のカメラ。Game View はこれだけを描く。
+        bool is_main = false;
+        // 背景。solid_background が true なら、空があっても background_color（リニア RGB）で塗る。
+        // false（Skybox）なら、空が無いときだけ塗る。Scene::Camera から RenderExtractSystem が写す。
+        bool solid_background = false;
+        Float3 background_color = {DEFAULT_CAMERA_BACKGROUND_R, DEFAULT_CAMERA_BACKGROUND_G,
+                                   DEFAULT_CAMERA_BACKGROUND_B};
     };
 
-    // Rendering Debugger の Volume パネル（FR-DBG-06）の Camera の候補 1 つ分。ECS のカメラのほか、Scene View
-    // のカメラ（EditorLink のビューのカメラ。D-ENG-52）も、名前、位置、Volume Mask を決めて足せる。
+    // Rendering Debugger の Volume パネルの Camera の候補 1 つ分。ECS のカメラのほか、Scene View
+    // のカメラ（EditorLink のビューのカメラ）も、名前、位置、Volume Mask を決めて足せる。
     struct RenderCameraEntry
     {
         // ECS のカメラのエンティティ（名前は、パネルが GUID で引く）。
         Guid entity;
         // ECS に無いカメラ（Scene View）の名前。文字列リテラルなど、ずっと生きているものを指す。空なら entity で引く。
-        // 文字列を持たないのは、毎フレームの確保を避けるため（NFR-11）。
+        // 文字列を持たないのは、毎フレームの確保を避けるため。
         std::string_view fixed_name;
         Float3 position = {0, 0, 0};
         // Scene View のカメラは全 Layer（0xFFFFFFFF）にする。
         uint32_t volume_mask = 0xFFFFFFFFu;
-        // ID バッファのアイコンに書くエンティティの番号（0 は無し。FR-SV-04）。
+        // ID バッファのアイコンに書くエンティティの番号（0 は無し）。
         uint32_t entity_index = 0;
     };
 
-    // 描画用のデータのスナップショット（D-ECS-03）。RenderGraph のパスはこれだけを読み、ECS を直接見ない。
-    // ECS から作るのは Runtime.exe の RenderExtractSystem（RenderPipeline は Scene を参照しない。D-ENG-52）。
-    // コンテナは使い回し、Clear は容量を残す（定常状態でヒープを確保しない。NFR-11）。
+    // 描画用のデータのスナップショット。RenderGraph のパスはこれだけを読み、ECS を直接見ない。
+    // ECS から作るのは Runtime.exe の RenderExtractSystem（RenderPipeline は Scene を参照しない）。
+    // コンテナは使い回し、Clear は容量を残す（定常状態でヒープを確保しない）。
     struct RenderScene
     {
         std::vector<RenderMeshItem> meshes;
@@ -130,15 +140,20 @@ namespace SDEngine::RenderPipeline
         std::vector<VolumeInput> volumes;
         // Volume パネルの Camera の候補（有効でアクティブな ECS のカメラ。Tag が MainCamera のものを先頭にする）。
         std::vector<RenderCameraEntry> cameras;
-        // 太陽（最も明るい Directional Light。無ければ空。FR-RND-05）。lights にも同じ光が入っている。
+        // Game View の Camera 欄に出すメインカメラの名前（無ければ空）。容量は使い回す。
+        std::string main_camera_name;
+        // 太陽（最も明るい Directional Light。無ければ空）。lights にも同じ光が入っている。
         std::optional<RenderSun> sun;
-        // Reflection Probe（Hierarchy の順。FR-RND-05）。
+        // Reflection Probe（Hierarchy の順）。
         std::vector<ReflectionProbeData> reflection_probes;
         // 一様な環境（テスト用。ホワイトファーネス）。値があれば、空と環境光は全方向でこの放射輝度になり、太陽円盤は描かない。
         std::optional<Float3> uniform_environment;
-        // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格 FR-RND-01 まで）が使う仮のもの。
+        // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格まで）が使う仮のもの。
         Float3 ambient = {0.1f, 0.1f, 0.1f};
-        // Lighting ウィンドウの Environment（RenderSettings。FR-LGT-01）。拡散 IBL（SH9）に掛ける強さ（0〜8）と、鏡面
+        // 前のフレームからの経過時間（秒。露出の適応に使う）。RenderExtractSystem が毎フレーム入れる。入れない呼び出し
+        // （テスト）は 1/60 秒（Scene の STEP_DELTA_SECONDS と同じ値。RenderPipeline は Scene を参照しない）。
+        float delta_seconds = 1.0f / 60.0f;
+        // Lighting ウィンドウの Environment（RenderSettings）。拡散 IBL（SH9）に掛ける強さ（0〜8）と、鏡面
         // IBL と Reflection Probe に掛ける強さ（0〜1）。
         float environment_intensity = 1.0f;
         float reflection_intensity = 1.0f;
@@ -146,4 +161,7 @@ namespace SDEngine::RenderPipeline
         // 中身を空にする。確保した容量は残す。ambient は変えない。
         void Clear() noexcept;
     };
+
+    // 背景を塗る色（リニア RGB）。値が無ければ、空を描いたままにする。カメラが無いときは塗らない。
+    [[nodiscard]] std::optional<Float3> ResolveBackgroundColor(const RenderScene& scene) noexcept;
 }

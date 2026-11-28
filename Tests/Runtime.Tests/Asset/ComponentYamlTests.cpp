@@ -15,10 +15,10 @@
 #include "Scene/TestComponents.h"
 
 using SDEngine::FieldError;
-using SDEngine::Tests::TestGuid;
 using SDEngine::Asset::ReadComponentYaml;
 using SDEngine::Asset::WriteComponentYaml;
 using SDEngine::Asset::YamlEntityIds;
+using SDEngine::Tests::TestGuid;
 
 namespace
 {
@@ -50,7 +50,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1: シーンのファイルの形（Unity と同じ YAML。D-ENG-59）への往復（FR-ECS-05）
+// シーンのファイルの形（Unity と同じ YAML）への往復
 TEST_CASE("a component round-trips through YAML with m_ names and Unity's value forms")
 {
     SDEngine::Scene::Scene scene;
@@ -61,7 +61,7 @@ TEST_CASE("a component round-trips through YAML with m_ names and Unity's value 
     const auto& ops = Ops("TestLamp");
     const auto yaml = WriteComponentYaml(Info("TestLamp"), ops.ToJson(*entity));
     REQUIRE(yaml.has_value());
-    // enum は整数、float は最短の 10 進表記（D-ENG-61 (1)、D-ENG-62 (5)）
+    // enum は整数、float は最短の 10 進表記
     CHECK(*yaml == "m_Mode: 0\nm_Intensity: 0.1\nm_Count: 7\nm_SpotAngle: 30\n");
 
     ops.Remove(*entity);
@@ -100,7 +100,7 @@ TEST_CASE("bool, vectors, color, string and references use Unity's YAML forms an
     CHECK(yaml->contains("m_Rotation: {x: 0, y: 0.5, z: 0, w: 0.75}\n"));
     CHECK(yaml->contains("m_Tint: {r: 0.2, g: 0.4, b: 0.6, a: 0.8}\n"));
     CHECK(yaml->contains("m_Target: {fileID: 4242}\n"));
-    // type は、本体が YAML のアセット（Material）が 2、インポートしたアセット（Texture）が 3（D-ENG-61 (4)）
+    // type は、本体が YAML のアセット（Material）が 2、インポートしたアセット（Texture）が 3
     CHECK(yaml->contains("m_Texture: {fileID: -1234, guid: " + TestGuid(2).ToString() + ", type: 3}\n"));
     CHECK(yaml->contains("m_Material: {fileID: 2100000, guid: " + TestGuid(3).ToString() + ", type: 2}\n"));
 
@@ -178,7 +178,7 @@ TEST_CASE("reading YAML writes only the fields that are given and rejects broken
     CHECK(ReadComponentYaml(Info("TestPose"), "m_Enabled: 2\n").error() == FieldError::BadValue);
     CHECK(ReadComponentYaml(Info("TestPose"), "m_Position: {x: 1, y: 2}\n").error() == FieldError::BadValue);
 
-    // YAML の文法の誤りは、例外ではなく BadValue で返る（D-ENG-14）
+    // YAML の文法の誤りは、例外ではなく BadValue で返る
     const auto broken = ReadComponentYaml(Info("TestLamp"), "m_Count: [1, 2\nm_Mode: {\n");
     REQUIRE_FALSE(broken.has_value());
     CHECK(broken.error() == FieldError::BadValue);

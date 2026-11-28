@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// UI テスト（FR-INS-05 の Point / Spot の行）が --test-scene で読むシーンのファイル。
+// UI テスト（Point / Spot の行）が --test-scene で読むシーンのファイル。
 public class InspectorLightsSceneTests
 {
     private const string Path = "Tests/Scenes/inspector_lights.scene";

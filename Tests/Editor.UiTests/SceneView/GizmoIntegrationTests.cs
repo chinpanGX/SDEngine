@@ -11,7 +11,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-05 の受け入れ条件 1（L2。GPU と Debug Layer を有効にした本物の Runtime.exe。D-TST-10）。
+// 移動・回転・拡大ギズモ（L2。GPU と Debug Layer を有効にした本物の Runtime.exe）。
 // Cube 2 つ（(0, 0, 0)、(2, 0, 0)）を選び、Move ツールを Local / Global、Pivot / Center の 4 通りで使う。QueryGizmo で X 軸の画面位置を
 // 問い合わせ、InjectInput（実際のマウスは使わない）でそこから右へドラッグする。届いた GizmoBegin / GizmoUpdate / GizmoEnd を
 // Editor.Core の GizmoSession に通し、Transform が CPU の式（カメラの光線と、軸を含みカメラに向く平面）と 1e-5 以内で動くこと、

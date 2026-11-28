@@ -18,7 +18,7 @@ namespace SDEngine::RenderHardwareInterface
 {
     namespace
     {
-        // bindless（D-ENG-03）は Resource Binding Tier 3 と SM 6.6 を求める。使えないときも、起動は続けてログに残す。
+        // bindlessは Resource Binding Tier 3 と SM 6.6 を求める。使えないときも、起動は続けてログに残す。
         void LogBindlessSupport(ID3D12Device& device)
         {
             D3D12_FEATURE_DATA_D3D12_OPTIONS options = {};
@@ -44,7 +44,7 @@ namespace SDEngine::RenderHardwareInterface
             }
         }
 
-        // Enhanced Barriers（FR-RG-07）に対応するか。結果を起動ログに 1 行書く。
+        // Enhanced Barriersに対応するか。結果を起動ログに 1 行書く。
         bool QueryEnhancedBarriersSupport(ID3D12Device& device)
         {
             D3D12_FEATURE_DATA_D3D12_OPTIONS12 options = {};
@@ -93,7 +93,7 @@ namespace SDEngine::RenderHardwareInterface
             return "UNKNOWN";
         }
 
-        // Debug Layer のコールバック。C のコールバックは例外を捕まえる境目（D-ENG-24）。
+        // Debug Layer のコールバック。C のコールバックは例外を捕まえる境目。
         void __stdcall OnDebugMessage(D3D12_MESSAGE_CATEGORY, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id,
                                       LPCSTR description, void* context)
         {
@@ -170,7 +170,7 @@ namespace SDEngine::RenderHardwareInterface
                 }
                 DXGI_ADAPTER_DESC1 desc = {};
                 adapter->GetDesc1(&desc);
-                // ソフトウェアのアダプタ（WARP など）は使わない（NFR-01 は DXR Tier 1.1 の GPU）。
+                // ソフトウェアのアダプタ（WARP など）は使わない（基準は DXR Tier 1.1 の GPU）。
                 if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0)
                 {
                     continue;
@@ -241,7 +241,7 @@ namespace SDEngine::RenderHardwareInterface
         }
         device->adapter = std::move(*adapter);
 
-        // DXR（Tier 1.1。NFR-01）を使うので、機能レベル 12_1 を求める。
+        // DXR（Tier 1.1）を使うので、機能レベル 12_1 を求める。
         hr = D3D12CreateDevice(device->adapter.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&device->device));
         if (FAILED(hr))
         {
@@ -264,7 +264,7 @@ namespace SDEngine::RenderHardwareInterface
             hr = device->device.As(&device->info_queue);
             if (FAILED(hr))
             {
-                // 数えられないと Debug Layer のエラー 0（NFR-02）を確かめられないので、続けない。
+                // 数えられないと Debug Layer のエラー 0を確かめられないので、続けない。
                 LogError("ID3D12InfoQueue1 が取れない（Debug Layer のメッセージを数えられない）");
                 return std::unexpected(hr);
             }

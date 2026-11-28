@@ -8,7 +8,7 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// 再生中にランタイムのシステムが変えた値（<c>PlayValues</c>。FR-TOD-02、D-EDT-30）。Inspector が表示だけに使い、
+/// 再生中にランタイムのシステムが変えた値（<c>PlayValues</c>）。Inspector が表示だけに使い、
 /// エディタのデータと Undo の履歴は書き換えない。停止すると全部捨てて、表示はエディタのデータの値に戻る。
 /// </summary>
 public sealed class PlayValueStore

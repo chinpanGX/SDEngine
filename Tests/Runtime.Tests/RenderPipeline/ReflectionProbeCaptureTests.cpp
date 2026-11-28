@@ -16,7 +16,7 @@
 
 #include "DeferredTestFixture.h"
 
-// Reflection Probe の 6 面キャプチャ（FR-RND-05 決めたこと）。真っ黒な環境の中、プローブの周りの 6
+// Reflection Probe の 6 面キャプチャ。真っ黒な環境の中、プローブの周りの 6
 // 面の方向へ、少しずらして
 // 球を置いて撮り、キューブの各面で、球の向きの画素だけが明るく、左右または上下を反転した向きの画素が暗いことを確かめる
 // （面の向きと上下左右の確認）。
@@ -60,11 +60,6 @@ namespace
         return {d.x / length, d.y / length, d.z / length};
     }
 
-    float Dot(const Float3& a, const Float3& b)
-    {
-        return a.x * b.x + a.y * b.y + a.z * b.z;
-    }
-
     Float3 Normalize(const Float3& v)
     {
         const float length = std::sqrt(Dot(v, v));
@@ -95,7 +90,7 @@ namespace
     }
 }
 
-TEST_CASE("Reflection Probe captures six faces with the cube face orientation") // FR-RND-05 Reflection Probe の撮影
+TEST_CASE("Reflection Probe captures six faces with the cube face orientation")
 {
     DeferredFixture fixture(64, 64);
     RenderPipeline::RenderScene scene;

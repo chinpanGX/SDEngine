@@ -10,7 +10,7 @@
 
 namespace SDEngine::RenderGraph
 {
-    // FR-RG-05 の PassTiming（1 フレームのパスの時間）と名前がぶつかるので、平均の結果は別の名前にする。
+    // PassTiming（1 フレームのパスの時間）と名前がぶつかるので、平均の結果は別の名前にする。
     struct PassTimingAverage
     {
         std::string name;
@@ -19,9 +19,9 @@ namespace SDEngine::RenderGraph
         bool is_culled = false;
     };
 
-    // パスごとに、直近 window フレームの GPU 時間の平均を出す（FR-DBG-03）。GpuTimer が読み戻した 1 フレームの値を
+    // パスごとに、直近 window フレームの GPU 時間の平均を出す。GpuTimer が読み戻した 1 フレームの値を
     // 受け取る。パスの集まりが変わったときだけ SetPasses で入れ物を作り直し、同じグラフを回している間は
-    // 確保しない（D-ENG-37）。
+    // 確保しない。
     class PassTimingAverager
     {
       public:
@@ -88,15 +88,15 @@ namespace SDEngine::RenderGraph
         double frame_milliseconds = 0.0;
     };
 
-    // 受け入れ条件（FR-DBG-03）: (a) カリングされないすべてのパスが、0 より大きい有限の時間を持つ。
-    // (b) パスの合計とフレームの差が ±10% 以内（U-03-2）。アダプタ名に RTX Spark N1X が含まれないときは、
+    // 受け入れの基準: (a) カリングされないすべてのパスが、0 より大きい有限の時間を持つ。
+    // (b) パスの合計とフレームの差が ±10% 以内。アダプタ名に RTX Spark N1X が含まれないときは、
     // (a)(b) の結果によらず Skip（PASS に数えない）。
     [[nodiscard]] JudgeResult JudgePassTimings(const PassTimingResult& result, std::string_view adapter_name);
 
     // 基準機の名前か。
     [[nodiscard]] bool IsReferenceAdapter(std::string_view adapter_name) noexcept;
 
-    // 「Render Graph」パネル（FR-DBG-04）の Pass timings（FR-DBG-03）が値を読む元を渡す。nullptr は表を出さない。
+    // 「Render Graph」パネルの Pass timings が値を読む元を渡す。nullptr は表を出さない。
     // 渡したものは、解除するまで生かしておく。メインスレッドだけで呼ぶ。
     void SetPassTimingPanelSource(const PassTimingAverager* averager);
 

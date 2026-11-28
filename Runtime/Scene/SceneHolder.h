@@ -7,8 +7,8 @@
 
 namespace SDEngine::Scene
 {
-    // 今の Scene を持つ。Scene はコピーも移動もしない（FR-ECS-01）ので、全体送りと停止の入れ替えは unique_ptr の
-    // 持ち替えで行う（FR-EDT-14）。ほかのコードは Get() の Scene& をフレームをまたいで持たない。
+    // 今の Scene を持つ。Scene はコピーも移動もしないので、全体送りと停止の入れ替えは unique_ptr の
+    // 持ち替えで行う。ほかのコードは Get() の Scene& をフレームをまたいで持たない。
     class SceneHolder
     {
       public:

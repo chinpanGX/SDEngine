@@ -12,6 +12,7 @@
 #include "Brdf.hlsli"
 #include "ClusteredLighting.hlsli"
 #include "EnvironmentIbl.hlsli"
+#include "Exposure.hlsli"
 #include "GBufferEncoding.hlsli"
 #include "LightingStubs.hlsli"
 #include "Shadows.hlsli"
@@ -51,6 +52,7 @@ static const uint FRAME_CAMERA = 192;
 static const uint FRAME_LIGHT_DIRECTION = 208;
 static const uint FRAME_LIGHT_RADIANCE = 224;
 static const uint FRAME_SCREEN = 240;
+static const uint FRAME_EXPOSURE = 236;
 
 float4 VSMain(uint id : SV_VertexID, out float2 uv : TEXCOORD0) : SV_Position
 {
@@ -154,5 +156,5 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         const uint cascade = SelectCascade(ring, shadow_ring_offset, world_position);
         color *= cascade == NO_SHADOW_INDEX ? float3(1, 1, 1) : CASCADE_TINTS[cascade];
     }
-    return float4(color, 1.0);
+    return float4(color * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 1.0);
 }

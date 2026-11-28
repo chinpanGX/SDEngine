@@ -7,9 +7,9 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
-/// アセット参照の欄（<c>ftype</c> が <c>ref</c>、<c>{"kind":"asset","assetType":…}</c>。FR-INS-07）。アセット名か None を出す。
+/// アセット参照の欄（<c>ftype</c> が <c>ref</c>、<c>{"kind":"asset","assetType":…}</c>）。アセット名か None を出す。
 /// <see cref="AssetType"/> に合うアセットのドロップ（<see cref="Drop"/>）と、選択リスト（<see cref="CreatePicker"/>）のどちらでも割り当てられる。
-/// 値は <c>{"guid", "fileID"}</c>（D-CNV-09）で、None は null。割り当ては Undo 1 回（<c>SetFieldsCommand</c>）。
+/// 値は <c>{"guid", "fileID"}</c> で、None は null。割り当ては Undo 1 回（<c>SetFieldsCommand</c>）。
 /// 並び（<see cref="AssetReferenceListFieldViewModel"/>）の要素の欄にも、同じクラスを使う（ラベルは「Element N」）。
 /// </summary>
 public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
@@ -65,7 +65,7 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
             {
                 return $"None ({AssetType})";
             }
-            // 前の形（パスの文字列。Volume の Profile の Texture。D-VOL-11）は、GUID に直せなかったもの（Runtime は無参照として読む）。
+            // 前の形（パスの文字列。Volume の Profile の Texture）は、GUID に直せなかったもの（Runtime は無参照として読む）。
             // 保存のために値は残し、欄には「見つからない」を出す。元のパスは ToolTipText に出す。
             if (reference is JsonValue legacy && legacy.TryGetValue<string>(out _))
             {
@@ -128,7 +128,7 @@ public sealed class AssetReferenceFieldViewModel : FieldRowViewModel
         || (Field.Owner.OpenVrmMaterial is not null && Field.Owner.Assets?.FindVrmMaterial(Reference) is not null);
 
     /// <summary>
-    /// 参照先の Material を Inspector で開く（Project で選んだときと同じ Material の Inspector が出る。S-09。FR-INS-08）。
+    /// 参照先の Material を Inspector で開く（Project で選んだときと同じ Material の Inspector が出る）。
     /// 開けないとき（<see cref="CanOpen"/> が false）は何もしない。
     /// </summary>
     public void Open()

@@ -9,10 +9,10 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Hierarchy;
 
 /// <summary>
-/// Hierarchy の作成メニュー（FR-HIE-03）の項目とコマンド。右クリックのメニューと GameObject メニューが同じ <see cref="Items"/> を使う。
+/// Hierarchy の作成メニューの項目とコマンド。右クリックのメニューと GameObject メニューが同じ <see cref="Items"/> を使う。
 /// 各項目のコマンドの引数は、親にするエンティティ（<see cref="EntityId"/>）。null（引数なし）は最上位に作る。
 /// Hierarchy でエンティティを右クリックして作るときは、画面がそのエンティティを渡す。作ったエンティティは選ぶ（Unity と同じ）。
-/// 1 回の作成が 1 回の Undo（<see cref="CreateEntityCommand"/>）。位置は <see cref="PlacementService"/>（FR-PLC-01）が決める: Scene View の注視点（停止中は最後に受け取った値、無ければ原点）。
+/// 1 回の作成が 1 回の Undo（<see cref="CreateEntityCommand"/>）。位置は <see cref="PlacementService"/> が決める: Scene View の注視点（停止中は最後に受け取った値、無ければ原点）。
 /// 位置決めを渡さないときは原点。
 /// </summary>
 public sealed class CreateMenuViewModel

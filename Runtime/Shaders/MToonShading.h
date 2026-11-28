@@ -1,4 +1,4 @@
-// MToon（VRMC_materials_mtoon 1.0）のシェーディング式（FR-TOON-02、D-TOON-04、Q-TOON-06）。
+// MToon（VRMC_materials_mtoon 1.0）のシェーディング式。
 // C++ と HLSL の両方がそのまま読む。テクスチャは引かず、引いた値を MToonSurface に入れて受け取る。
 // 法線（Normal Map を当てたあと）、視線、光の向きは、呼ぶ側が正規化して渡す。
 #ifndef SDENGINE_MTOON_SHADING_H
@@ -138,14 +138,14 @@ MTOON_FN float3 MToonShade(MToonSurface s, MToonLight l, MToonSh9 sh9)
     return MToonShadeCombine(s, MToonDirectLight(s, l), sh9);
 }
 
-// Scene Color に書く直前の露出の補正（決めたこと 5。ライトに掛けた露出を、Tonemap が掛ける前に割る）。
-// FR-PP-03 のあとは割らずに返す形にする（決めたこと 6）。
-MTOON_FN float3 ToonExposureCompensate(float3 color, float exposure)
+// Scene Color に書く直前の露出の補正（ライトに掛けた露出を、Tonemap が掛ける前に割る）。
+// 今は、割らずにそのまま返す（光にプリエクスポージャを掛けるので、割り戻さない）。
+MTOON_FN float3 ToonExposureCompensate(float3 color)
 {
-    return color / exposure;
+    return color;
 }
 
-// FR-DBG-09: トゥーンのデバッグ表示の種類（ToonDebugViewMode と同じ値）。0 は表示しない。
+// トゥーンのデバッグ表示の種類（ToonDebugViewMode と同じ値）。0 は表示しない。
 #define MTOON_DEBUG_OFF 0
 #define MTOON_DEBUG_SHADING 1
 #define MTOON_DEBUG_SHADOW 2

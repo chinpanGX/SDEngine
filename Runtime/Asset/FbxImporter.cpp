@@ -196,7 +196,7 @@ namespace SDEngine::Asset
         Result<ModelData> ImportFbxScene(std::string_view path)
         {
             ufbx_load_opts options = {};
-            // 左手系・Y-up・メートルにそろえる（D-CNV-01）。軸の向きの反転は、ジオメトリを鏡映し、巻き順も反転する。
+            // 左手系・Y-up・メートルにそろえる。軸の向きの反転は、ジオメトリを鏡映し、巻き順も反転する。
             options.target_axes = ufbx_axes_left_handed_y_up;
             options.target_unit_meters = 1;
             options.space_conversion = UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY;

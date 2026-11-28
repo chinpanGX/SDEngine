@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Scene;
 
 /// <summary>
-/// 保存の操作（FR-EDT-09）。シーンと、未保存のアセット（Profile、Material）をすべて書く（<see cref="DirtyAssetTracker"/>）。
+/// 保存の操作。シーンと、未保存のアセット（Profile、Material）をすべて書く（<see cref="DirtyAssetTracker"/>）。
 /// 名前の無いシーン（New Scene の直後）の Save は、保存先を聞く。失敗は <see cref="Failed"/> で知らせ、戻り値を偽にする
 /// （1 つが失敗しても、残りは書く）。
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class SaveService
     private readonly ISceneFileDialogs _dialogs;
     private readonly AssetDatabase? _database;
 
-    /// <param name="database">GUID の表。あれば、シーンの保存のあとに表を作り直し、新しいシーンのファイルに <c>.meta</c>（<c>DefaultImporter</c>）を作る（FR-PRJ-05）。</param>
+    /// <param name="database">GUID の表。あれば、シーンの保存のあとに表を作り直し、新しいシーンのファイルに <c>.meta</c>（<c>DefaultImporter</c>）を作る。</param>
     public SaveService(
         SceneDocument scene, SceneSerializer serializer, DirtyAssetTracker assets, ISceneFileDialogs dialogs, AssetDatabase? database = null)
     {
@@ -32,7 +32,7 @@ public sealed class SaveService
     /// <summary>保存できなかったとき、人が読む理由。画面とログが受ける。</summary>
     public event Action<string>? Failed;
 
-    /// <summary>シーンのファイルを書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視する控えに使う（FR-PRJ-03）。</summary>
+    /// <summary>シーンのファイルを書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視する控えに使う。</summary>
     public event Action<string>? FileWritten;
 
     /// <summary>

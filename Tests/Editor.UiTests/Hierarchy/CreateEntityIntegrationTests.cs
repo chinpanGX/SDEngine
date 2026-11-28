@@ -11,8 +11,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Hierarchy;
 
-// FR-HIE-03（L2-i。D-TST-09）。作成、Undo、Redo が、実際の Runtime.exe --null-render のワールドに反映されることを、
-// ランタイムが返す DigestResult の entityCount（と digest の一致）で確かめる。描いた結果は確かめないので、GPU もデスクトップも要らない（D-TST-10）。
+// Hierarchy の作成メニュー（L2-i）。作成、Undo、Redo が、実際の Runtime.exe --null-render のワールドに反映されることを、
+// ランタイムが返す DigestResult の entityCount（と digest の一致）で確かめる。描いた結果は確かめないので、GPU もデスクトップも要らない。
 public sealed class CreateEntityIntegrationTests
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);

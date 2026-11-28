@@ -9,7 +9,7 @@ namespace SDEngine
 
 namespace SDEngine::RenderPipeline
 {
-    // ビューポートの Stats に出す値（FR-SV-02）。Display Stats（FR-DBG-02）のパネルと同じ取得元（FrameStats）から読む。
+    // ビューポートの Stats に出す値。Display Statsのパネルと同じ取得元（FrameStats）から読む。
     struct StatsValues
     {
         float fps = 0.0f;
@@ -17,7 +17,7 @@ namespace SDEngine::RenderPipeline
         float gpu_milliseconds = 0.0f;
     };
 
-    // Stats（FPS、CPU / GPU 時間）の窓（FR-SV-02）。ビューポートの左上に、枠なしの小さな窓として出す。
+    // Stats（FPS、CPU / GPU 時間）の窓。ビューポートの左上に、枠なしの小さな窓として出す。
     // ImGui のフレームの中（ImGuiRenderer::BeginFrame と Render のあいだ）で呼ぶ。
     class StatsOverlay
     {

@@ -8,7 +8,7 @@ using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Core.Inspector.RenderPipeline;
 
-/// <summary>Render Pipeline Asset の Inspector の 1 行（S-10）。変更は 1 回が Undo 1 回。</summary>
+/// <summary>Render Pipeline Asset の Inspector の 1 行。変更は 1 回が Undo 1 回。</summary>
 public abstract class RenderPipelineAssetRow : ObservableObject
 {
     protected RenderPipelineAssetRow(string label, RenderPipelineAssetInspectorViewModel owner)
@@ -244,15 +244,15 @@ public sealed class RenderPipelineAssetFeaturesRow : RenderPipelineAssetRow
     }
 }
 
-/// <summary>見出しと、その下の行（S-10 の節）。</summary>
+/// <summary>見出しと、その下の行。</summary>
 public sealed record RenderPipelineAssetSection(string Name, IReadOnlyList<RenderPipelineAssetRow> Rows)
 {
     public string AutomationId => $"Inspector.RenderPipelineAsset.Section.{Name}";
 }
 
 /// <summary>
-/// Render Pipeline Asset の Inspector（FR-INS-09。S-10）。節の並びは Rendering、Quality、Shadows、Post-processing、Volumes、Toon、Renderer Features。
-/// 値の変更は <see cref="RenderPipelineAssetCommands"/> で Undo 1 回。HDR Output と Upscaler Priority は、それぞれ FR-PP-07 とアップスケーラの要件で、
+/// Render Pipeline Asset の Inspector。節の並びは Rendering、Quality、Shadows、Post-processing、Volumes、Toon、Renderer Features。
+/// 値の変更は <see cref="RenderPipelineAssetCommands"/> で Undo 1 回。HDR Output と Upscaler Priority は、HDR 出力とアップスケーラの機能を作るときに、
 /// 該当する節に行を足す（項目は節の一覧に足すだけで増やせる）。
 /// </summary>
 public sealed class RenderPipelineAssetInspectorViewModel : ObservableObject, IDisposable
@@ -274,6 +274,8 @@ public sealed class RenderPipelineAssetInspectorViewModel : ObservableObject, ID
             new("Quality",
             [
                 new RenderPipelineAssetBoolRow("HDR", this, v => v.Hdr, (v, b) => v with { Hdr = b }),
+                new RenderPipelineAssetChoiceRow("HDR Output", this, RenderPipelineAssetOptions.HdrOutputs,
+                    v => v.HdrOutput, (v, i) => v with { HdrOutput = i }),
                 new RenderPipelineAssetFloatRow("Render Scale", this, 0.1f, 2.0f, v => v.RenderScale, (v, f) => v with { RenderScale = f }),
             ]),
             new("Shadows",

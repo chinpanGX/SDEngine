@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-TOD-01 の受け入れ条件 1: Time Of Day の Inspector（型情報から組み立てる。専用の画面は無い）。
+// Time Of Day の Inspector（型情報から組み立てる。専用の画面は無い）。
 public class TimeOfDayInspectorTests
 {
     [Fact]
@@ -33,7 +33,7 @@ public class TimeOfDayInspectorTests
     [Fact]
     public void Time_can_be_changed_with_one_undo_step_and_one_change_notification()
     {
-        // エディタは再生中かどうかでデータの編集を止めない（D-TOD-03）。ランタイムへの送信は、シーンの変更の通知 1 回から作られる。
+        // エディタは再生中かどうかでデータの編集を止めない。ランタイムへの送信は、シーンの変更の通知 1 回から作られる。
         var (scene, entity, undo, component) = InspectorFixture.ComponentOfNew("TimeOfDay");
         var notifications = 0;
         scene.Changed += (_, _) => notifications++;

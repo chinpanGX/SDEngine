@@ -34,6 +34,8 @@
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/Exposure.h"
+#include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/PathTracer/PathTracer.h"
 #include "RenderPipeline/PathTracer/PathTracerEnvironment.h"
@@ -41,7 +43,10 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
@@ -58,7 +63,7 @@ namespace SDEngine
     {
         namespace Rhi = RenderHardwareInterface;
 
-        // Tests/Runtime.Tests の TriangleTests（FR-RHI-02）と同じ大きさ、頂点、色、クリア色。
+        // Tests/Runtime.Tests の TriangleTests と同じ大きさ、頂点、色、クリア色。
         constexpr uint32_t TRIANGLE_SIZE = 256;
         constexpr std::array<float, 4> TRIANGLE_CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
         // RenderGraph::TextureDesc の既定のクリア色。
@@ -67,7 +72,7 @@ namespace SDEngine
         constexpr std::array<float, 24> TRIANGLE_VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                              0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
 
-        // フレームの前後で PIX のキャプチャを始めて終える（FR-DBG-08）。途中で戻っても、終える。
+        // フレームの前後で PIX のキャプチャを始めて終える。途中で戻っても、終える。
         class PixFrameScope
         {
           public:
@@ -217,7 +222,7 @@ namespace SDEngine
             return image;
         }
 
-        // FR-RHI-04。コードで作った既知の模様のテクスチャを TextureUploader で載せ、
+        // コードで作った既知の模様のテクスチャを TextureUploader で載せ、
         // bindless で引いて、線形のサンプラで描く。
         Result<TestSceneImage> RenderTexturedQuad(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -326,8 +331,8 @@ namespace SDEngine
             return TestSceneImage{.width = SIZE, .height = SIZE, .pixels = std::move(*pixels)};
         }
 
-        // FR-RG-01。3 パス（描く → 反転 → 出力へ写す）を Render Graph で組んで描く。出力先は ImportTexture で宣言し、
-        // ヘッドレスの描画先を SetImportedTexture で結ぶ（D-TST-09）。
+        // 3 パス（描く → 反転 → 出力へ写す）を Render Graph で組んで描く。出力先は ImportTexture で宣言し、
+        // ヘッドレスの描画先を SetImportedTexture で結ぶ。
         Result<TestSceneImage> RenderRenderGraph(Rhi::Device& device, const TestSceneRequest& request)
         {
             const uint32_t frame_count = request.frame_count;
@@ -562,11 +567,11 @@ namespace SDEngine
             return std::filesystem::path("Tests") / "Data";
         }
 
-        // Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く（FR-RHI-06）。
+        // Sponza（Tools/GetSponza.ps1 が取得する。Git に入れない）を、簡易ライティングで描く。
         // シーンは Tests/Scenes/test_sponza.scene（YAML）を読んで ECS に作り、システムの実行（Transform、描画データの
-        // 取り出し）で RenderScene にして、EditorMeshRenderer に渡す（FR-ECS-04）。メッシュとマテリアルは、シーンの
+        // 取り出し）で RenderScene にして、EditorMeshRenderer に渡す。メッシュとマテリアルは、シーンの
         // GUID と fileID を GUID の表（Tests/Data/Sponza の .meta）で引く。
-        // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格 FR-RND-01 までの仮のもの）。
+        // 光は Directional 1 灯の Lambert + 定数の環境光（Deferred 描画の骨格ができるまでの仮のもの）。
         // 線形の値を、そのまま R8G8B8A8_UNORM に書く（sRGB への変換はポストプロセスで作る）ので、画は暗めに出る。
         // ECS のテストシーン（Tests/Scenes/<名前>.scene）を描くときの違い。
         struct EcsSceneOptions
@@ -584,19 +589,31 @@ namespace SDEngine
             std::string_view repo_asset_folder;
             // repo_asset_folder に足す、もう 1 つのリポジトリ直下からの走査先（モーションなど）。空なら足さない。
             std::string_view extra_repo_asset_folder;
-            // true なら、--editor-overlay が無くても、エディタ用の表示（FR-SV-02）を描く。
+            // true なら、--editor-overlay が無くても、エディタ用の表示を描く。
             bool always_editor_overlay = false;
             // 選択アウトラインを描くエンティティの GUID（--editor-overlay の値が無いときの既定）。
             std::string_view default_selection;
-            // false なら、Local Volume のギズモ（FR-SV-07）を描かない（test_overlay の画像は、Volume
+            // false なら、Local Volume のギズモを描かない（test_overlay の画像は、Volume
             // のギズモを含めない）。
             bool draw_volume_gizmos = true;
-            // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
-            // FR-TOD-03、D-PH-23 の (2)）。
+            // 空でなければ、Tests/Data/VolumeProfile/ のこの .volumeprofile を Default Profile にして、ポストプロセスの
+            // VolumeStack を作る（test_pp_*）。空なら Deferred 描画の内部の既定（PBR Neutral）を使う。
+            std::string_view default_volume_profile;
+            // true なら、default_volume_profile をリポジトリ直下からの相対で読む（Assets/Settings/ の Default
+            // Profile）。
+            bool default_volume_profile_from_repo = false;
+            // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録）。
             bool log_ambient_sh9 = false;
             // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
             // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
             std::string_view volume_profile;
+            // true なら、シーンの Volume をカメラの位置と Volume Mask でブレンドして、ポストプロセスの VolumeStack
+            // を作る（test_pp_* の Global Volume）。false なら、シーンの Volume
+            // はポストプロセスに使わない。
+            bool post_process_from_scene_volumes = false;
+            // true なら Stopped で回す（Play のシステムを動かさず、Time Of Day
+            // の時刻を進めない）。
+            bool is_stopped = false;
         };
 
         // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
@@ -632,6 +649,57 @@ namespace SDEngine
             return static_cast<uint8_t>(std::lround(std::min(value, 1.0f) * 255.0f));
         }
 
+        // 露出のバッファと最後のフレームの Scene Color（Rgba16Float）から、自動露出の報告を作る。
+        // 度数は Shaders/PostProcess/ExposureHistogram.hlsl
+        // と同じ式で数える（掛けてあった露出係数で割って放射輝度に戻す）。 バイト数が足りないときは、is_valid
+        // が偽のまま返す。
+        ExposureReport MakeExposureReport(const std::vector<uint8_t>& state, const std::vector<uint8_t>& color,
+                                          uint32_t width, uint32_t height,
+                                          const RenderPipeline::ExposureSettings& settings)
+        {
+            ExposureReport report;
+            const size_t count = static_cast<size_t>(width) * height;
+            if (state.size() < RenderPipeline::EXPOSURE_BUFFER_SIZE || color.size() < count * 4 * sizeof(uint16_t))
+            {
+                return report;
+            }
+            float used = 1.0f;
+            std::memcpy(&used, state.data() + RenderPipeline::EXPOSURE_OFFSET_USED, sizeof(float));
+            std::memcpy(&report.ev, state.data() + RenderPipeline::EXPOSURE_OFFSET_EV, sizeof(float));
+            used = used > 0.0f ? used : 1.0f;
+            report.histogram.assign(RenderPipeline::EXPOSURE_HISTOGRAM_BIN_COUNT, 0);
+            for (uint32_t y = 0; y < height; ++y)
+            {
+                for (uint32_t x = 0; x < width; ++x)
+                {
+                    uint16_t half[4] = {};
+                    std::memcpy(half, color.data() + (static_cast<size_t>(y) * width + x) * sizeof(half), sizeof(half));
+                    const float luminance = (0.2126f * HalfToFloat(half[0]) + 0.7152f * HalfToFloat(half[1]) +
+                                             0.0722f * HalfToFloat(half[2])) /
+                                            used;
+                    const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(width);
+                    const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(height);
+                    const uint32_t weight =
+                        RenderPipeline::ComputeMeteringWeight(static_cast<int32_t>(settings.metering_mode), u, v);
+                    if (weight > 0)
+                    {
+                        report.histogram[RenderPipeline::ComputeHistogramBin(
+                            luminance, RenderPipeline::EXPOSURE_HISTOGRAM_EV_MIN,
+                            RenderPipeline::EXPOSURE_HISTOGRAM_EV_MAX)] += weight;
+                    }
+                }
+            }
+            report.histogram_ev_min = RenderPipeline::EXPOSURE_HISTOGRAM_EV_MIN;
+            report.histogram_ev_max = RenderPipeline::EXPOSURE_HISTOGRAM_EV_MAX;
+            report.mode = static_cast<int32_t>(settings.mode);
+            report.limit_min = settings.limit_min;
+            report.limit_max = settings.limit_max;
+            report.low_percent = settings.low_percent;
+            report.high_percent = settings.high_percent;
+            report.compensation = settings.compensation;
+            report.is_valid = true;
+            return report;
+        }
         // Rg16Float のモーションベクトルを Rgba8（R = 0.5 + 倍率 * x、G = 0.5 + 倍率 * y、B = 0、A = 1）にする。
         std::vector<uint8_t> EncodeMotionVectors(const std::vector<uint8_t>& source, uint32_t width, uint32_t height)
         {
@@ -648,10 +716,10 @@ namespace SDEngine
             return pixels;
         }
 
-        // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す（FR-DBG-03）。出力先は ImportTexture で
+        // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す。出力先は ImportTexture で
         // 宣言し、ヘッドレスの描画先を SetImportedTexture で結ぶ。後のまとまりの描画のパスは、この組み立てに足す。
         // request.pass_timings があれば、毎フレームの GPU の完了を待って読み、捨てたあとの窓の平均を返す。
-        // リファレンス・パストレーサ（FR-GI-02）で、目標の spp まで蓄積して float の RGBA（RGB が平均、A が
+        // リファレンス・パストレーサで、目標の spp まで蓄積して float の RGBA（RGB が平均、A が
         // spp）を返す。
         Result<std::vector<float>> RenderPathTraced(Rhi::Device& device, Rhi::DescriptorHeap& heap,
                                                     Rhi::FrameResources& frames,
@@ -852,8 +920,27 @@ namespace SDEngine
             }
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.scene.ambient = options.ambient;
+            std::optional<RenderPipeline::VolumeProfile> volume_profile;
+            RenderPipeline::VolumeStack volume_stack;
+            RenderPipeline::VolumeManager volume_manager;
+            if (!options.default_volume_profile.empty())
+            {
+                const std::filesystem::path profile_path =
+                    (options.default_volume_profile_from_repo ? data_directory.parent_path().parent_path()
+                                                              : data_directory / "VolumeProfile") /
+                    std::filesystem::path(options.default_volume_profile);
+                auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &registry);
+                if (!loaded)
+                {
+                    LogError(std::format("Volume Profile を読めない（{} 行目）: {}", loaded.error().line,
+                                         loaded.error().message));
+                    return std::unexpected(E_FAIL);
+                }
+                volume_profile.emplace(std::move(*loaded));
+                volume_manager.SetDefaultProfile(&*volume_profile);
+            }
             extract.scene.uniform_environment = options.uniform_environment;
-            // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
+            // エディタ用の表示。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
             const bool overlay_enabled = request.editor_overlay || options.always_editor_overlay;
             extract.selection.clear();
             if (overlay_enabled)
@@ -890,7 +977,7 @@ namespace SDEngine
             // GPU に載せたモデルは uploader などより先に壊す（宣言をあとにする）。
             ModelLibrary library(registry, project_root);
             extract.models = &library;
-            // Animator が引くレストの姿勢とクリップ（FR-ANIM-02）。
+            // Animator が引くレストの姿勢とクリップ。
             AnimationLibrary animation_library(registry, project_root);
             Scene::SetAnimationProvider(&animation_library);
             // 呼び出し元に残さないよう、どの終わり方でも外す。
@@ -905,7 +992,7 @@ namespace SDEngine
                     this->context.scene = {};
                 }
             } extract_reset{extract};
-            // Deferred 描画（FR-RND-01）。出力は、仮の出力のパスが sRGB にして Rgba8Unorm へ書く。
+            // Deferred 描画。出力は、仮の出力のパスが sRGB にして Rgba8Unorm へ書く。
             auto deferred =
                 Report(RenderPipeline::DeferredRenderer::Create(device, **heap, **frames, Rhi::Format::Rgba8Unorm),
                        "Deferred 描画を作れない");
@@ -997,13 +1084,15 @@ namespace SDEngine
             Rhi::Texture* depth_pointer = depth->get();
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
+            const RenderPipeline::VolumeStack* volume_pointer =
+                volume_profile || options.post_process_from_scene_volumes ? &volume_stack : nullptr;
 
             RenderGraph::RenderGraph graph;
             graph.SetBarrierMode(barrier_mode);
             if (barrier_mode == Rhi::BarrierMode::Enhanced)
             {
                 // 従来の API で作った出力先の、Enhanced への移し替え（1 回だけ）は、計測するフレームの外で、
-                // 別の記録として出して待つ。フレームの中で出したバリアは全部数える（FR-RG-07 の (c)）。
+                // 別の記録として出して待つ。フレームの中で出したバリアは全部数える。
                 auto prepared = (*frames)->BeginFrame();
                 if (prepared)
                 {
@@ -1026,9 +1115,9 @@ namespace SDEngine
             {
                 Scene::ApplyAnimatorPoses(scene, *request.animation_time);
             }
-            const bool is_playing = request.play || !request.animation_time;
+            const bool is_playing = !options.is_stopped && (request.play || !request.animation_time);
             // --animation-time と --frames 2 以上: 1 フレーム目は姿勢のまま止め、2 フレーム目から Play で進める
-            // （FR-ANIM-03。「その秒」と「1 フレーム後」を並べて撮る）。
+            // （「その秒」と「1 フレーム後」を並べて撮る）。
             const bool play_after_pose = request.animation_time && frame_count >= 2;
             std::unique_ptr<Rhi::ReadbackBuffer> motion_readback;
             if (request.capture_motion_vectors)
@@ -1040,6 +1129,26 @@ namespace SDEngine
                     return std::unexpected(created.error());
                 }
                 motion_readback = std::move(*created);
+            }
+            // --report-exposure: 最後のフレームの Scene Color と露出のバッファを読み戻す。
+            std::unique_ptr<Rhi::ReadbackBuffer> exposure_color_readback;
+            std::unique_ptr<Rhi::ReadbackBuffer> exposure_state_readback;
+            if (request.exposure_report)
+            {
+                auto color = Report(Rhi::ReadbackBuffer::Create(device, WIDTH, HEIGHT, Rhi::Format::Rgba16Float),
+                                    "Scene Color の読み戻しのバッファを作れない");
+                if (!color)
+                {
+                    return std::unexpected(color.error());
+                }
+                exposure_color_readback = std::move(*color);
+                auto state = Report(Rhi::ReadbackBuffer::CreateForBuffer(device, RenderPipeline::EXPOSURE_BUFFER_SIZE),
+                                    "露出のバッファの読み戻しのバッファを作れない");
+                if (!state)
+                {
+                    return std::unexpected(state.error());
+                }
+                exposure_state_readback = std::move(*state);
             }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
@@ -1070,7 +1179,7 @@ namespace SDEngine
                         return std::unexpected(uploaded.error());
                     }
                     Rhi::CommandList& commands = (*frames)->GetCommandList();
-                    // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る（FR-RND-05）。
+                    // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る。
                     if (const auto captured = deferred_pointer->CaptureReflectionProbes(
                             commands, *scene_pointer, library.GetGpuModels(), *material_pointer);
                         !captured)
@@ -1094,16 +1203,26 @@ namespace SDEngine
                         [output](RenderGraph::RenderGraphContext& context) {
                             context.GetCommandList().ClearRenderTarget(context.GetTexture(output), DEFAULT_CLEAR_COLOR);
                         });
-                    // D-RND-01 のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
+                    // 描画のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
                     RenderPipeline::RenderView render_view =
                         RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
+                    if (options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
+                    {
+                        const auto& eye = render_view.camera->position;
+                        volume_manager.Update(volume_stack, scene_pointer->volumes, Vector3{eye.x, eye.y, eye.z},
+                                              LayerMask{scene_pointer->camera->volume_mask});
+                    }
+                    else if (volume_pointer)
+                    {
+                        volume_manager.Update(volume_stack, {}, Vector3{}, LayerMask{});
+                    }
                     deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
-                                             *material_pointer, output);
+                                             *material_pointer, output, volume_pointer);
                     if (overlay)
                     {
-                        // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
+                        // 描画の最後の Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）のパス。
                         RenderPipeline::EditorOverlay* overlay_pointer = overlay.get();
                         const bool draw_volumes = options.draw_volume_gizmos;
                         graph.AddPass(
@@ -1138,6 +1257,21 @@ namespace SDEngine
                                                                                      *motion_target);
                             });
                     }
+                    if (exposure_color_readback)
+                    {
+                        const RenderGraph::TextureHandle scene_color = deferred_pointer->GetSceneColor();
+                        const Rhi::ReadbackBuffer* color_target = exposure_color_readback.get();
+                        graph.AddPass(
+                            "Readback Scene Color",
+                            [scene_color](RenderGraph::RenderGraphBuilder& builder) {
+                                builder.Read(scene_color, RenderGraph::Access::CopySource);
+                                builder.AllowPassCulling(false);
+                            },
+                            [scene_color, color_target](RenderGraph::RenderGraphContext& context) {
+                                context.GetCommandList().CopyTextureRegionToReadback(context.GetTexture(scene_color), 0,
+                                                                                     0, *color_target);
+                            });
+                    }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
                     if (averager && frame == 0)
                     {
@@ -1170,6 +1304,13 @@ namespace SDEngine
                         if (sh9_readback)
                         {
                             commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
+                        }
+                        if (exposure_state_readback && frame + 1 == frame_count)
+                        {
+                            if (RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
+                            {
+                                state->RecordCopyToReadback(commands, *exposure_state_readback);
+                            }
                         }
                         recorded = (*frames)->EndFrame();
                     }
@@ -1227,6 +1368,25 @@ namespace SDEngine
                 LogInfo(std::format("環境光の SH9 の L0 の係数（放射輝度。{}）= ({:.6g}, {:.6g}, {:.6g})",
                                     options.scene_file, l0[0], l0[1], l0[2]));
             }
+            if (request.exposure_report)
+            {
+                // 露出の状態が無い（ポストプロセスを通らない）シーンは、報告を無効のままにする。
+                if (const RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
+                {
+                    const auto state_bytes = Report(exposure_state_readback->Read(), "露出のバッファを読み戻せない");
+                    if (!state_bytes)
+                    {
+                        return std::unexpected(state_bytes.error());
+                    }
+                    const auto color_bytes = Report(exposure_color_readback->Read(), "Scene Color を読み戻せない");
+                    if (!color_bytes)
+                    {
+                        return std::unexpected(color_bytes.error());
+                    }
+                    *request.exposure_report =
+                        MakeExposureReport(*state_bytes, *color_bytes, WIDTH, HEIGHT, state->GetSettings());
+                }
+            }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
             {
@@ -1244,7 +1404,7 @@ namespace SDEngine
             std::vector<float> linear_rgb;
             if (request.path_tracer)
             {
-                // 上のループが取り出した最後のフレームのシーンを、パストレーサで目標の spp まで描く（FR-GI-02）。
+                // 上のループが取り出した最後のフレームのシーンを、パストレーサで目標の spp まで描く。
                 auto traced = Report(RenderPathTraced(device, **heap, **frames, extract.scene, library.GetGpuModels(),
                                                       **material_cache, request, WIDTH, HEIGHT),
                                      "パストレーサで描けない");
@@ -1292,10 +1452,10 @@ namespace SDEngine
                                    .asset_folder = "Sponza"});
         }
 
-        // 内蔵のプリミティブ（Cube、Sphere、Plane。FR-PLC-03）を並べたシーン。固定の GUID を BuiltinAssets
+        // 内蔵のプリミティブ（Cube、Sphere、Plane）を並べたシーン。固定の GUID を BuiltinAssets
         // の表で解決して描く ので、データのフォルダは要らない。既定のマテリアルは白の基底色（Lit の既定のマテリアルへは
-        // FR-RND-01 で替える）。
-        // エディタ用の表示（FR-SV-02）の画像テスト。ライト、カメラ、Volume、選んだ物（Cube）を 1
+        // Deferred 描画で替える）。
+        // エディタ用の表示の画像テスト。ライト、カメラ、Volume、選んだ物（Cube）を 1
         // つずつ置き、カメラは固定。 Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）を常に描く。
         Result<TestSceneImage> RenderOverlayScene(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1320,7 +1480,7 @@ namespace SDEngine
                                    .default_selection = "a8000000000000000000000000000004"});
         }
 
-        // 配置（FR-PLC-02）の統合テスト用シーン。床（Plane）と箱（Cube）、固定のカメラ。
+        // 配置の統合テスト用シーン。床（Plane）と箱（Cube）、固定のカメラ。
         Result<TestSceneImage> RenderPlacementScene(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(
@@ -1335,7 +1495,7 @@ namespace SDEngine
                 {.scene_file = "test_primitives.scene", .width = 640, .height = 360, .ambient = {0.25f, 0.27f, 0.32f}});
         }
 
-        // 描画モードとデバッグ表示の画像テスト（FR-SV-08）。既知の基底色の平面、箱、球を固定のカメラで描く。
+        // 描画モードとデバッグ表示の画像テスト。既知の基底色の平面、箱、球を固定のカメラで描く。
         // モードは --draw-mode、--debug-view で選ぶ（画像の名前は test_debug_view_<モード名>）。
         Result<TestSceneImage> RenderDebugView(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1347,7 +1507,7 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
-        // ホワイトファーネステスト（FR-RND-01。40_検証 §3.8）。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
+        // ホワイトファーネステスト。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
         // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は一様な白、L = 1）。
         Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1360,9 +1520,9 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
-        // Cornell Box（FR-GI-02 の決めたこと 8）。内寸 5.5 m の箱、左の壁が赤、右の壁が緑、白い箱が 2 つ、
+        // Cornell Box。内寸 5.5 m の箱、左の壁が赤、右の壁が緑、白い箱が 2 つ、
         // 天井の下に真下を向いた Spot が 1 つ（Tests/Data/Material/CornellBox/ の .mat）。パストレーサの正解
-        // （--path-tracer）と、SCGI の比較（FR-GI-03、04）が使う。
+        // （--path-tracer）と、SCGI の比較が使う。
         Result<TestSceneImage> RenderCornellBox(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -1373,7 +1533,7 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
-        // 1024 灯のクラスタードライトと透明物（FR-RND-03。40_検証 §3.8）。Point と Spot を合わせて 1024 灯と、
+        // 1024 灯のクラスタードライトと透明物。Point と Spot を合わせて 1024 灯と、
         // Premultiplied Alpha の透明の板 4 枚（Tests/Data/Material/ClusteredLights の .mat）。シーンは
         // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
         Result<TestSceneImage> RenderClusteredLights(Rhi::Device& device, const TestSceneRequest& request)
@@ -1386,7 +1546,7 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
-        // 影（FR-RND-04。40_検証 §3.8）。Directional のカスケードの影と、Spot と Point のアトラスの影。シーンは
+        // 影。Directional のカスケードの影と、Spot と Point のアトラスの影。シーンは
         // Tests/Scenes/test_shadows.scene（マテリアルは Tests/Data/Material/Furnace の白、Metallic 0）。
         Result<TestSceneImage> RenderShadows(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1398,7 +1558,7 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
-        // RT の影（FR-GI-01。40_検証 §3.8）。地面、箱、球と、斜めの Directional Light。真上のカメラ。RT の影のマスクは
+        // RT の影。地面、箱、球と、斜めの Directional Light。真上のカメラ。RT の影のマスクは
         // Deferred の影（CSM）を置き換えないので、画像は CSM の影のまま（比べる値は RayTracedShadowTests が測る）。
         Result<TestSceneImage> RenderRtShadow(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1410,7 +1570,137 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
-        // 空（FR-RND-05。40_検証 §3.8）。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
+        // ポストプロセスの画像テスト（
+        // test_pp_<effect>）。全効果で同じ中身のシーン（既知の基底色の 床、箱、球と Directional Light）で、Default
+        // Profile だけを替える。
+        Result<TestSceneImage> RenderPostProcessScene(Rhi::Device& device, const TestSceneRequest& request,
+                                                      std::string_view scene_file, std::string_view profile)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = scene_file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = profile});
+        }
+
+        // ポストプロセスの画像テストの共通のシーン（色の帯と明るさの段階の面、球、床、Directional
+        // Light、固定露出）。効果の Profile は、シーンの Global Volume の m_Profile（volume_profile
+        // と同じ文字列）から決まる。その下に、 ランタイムと同じ Default Profile（PBR Neutral と Physical Camera
+        // 露出）を敷く。
+        Result<TestSceneImage> RenderPostProcessChartScene(Rhi::Device& device, const TestSceneRequest& request,
+                                                           std::string_view scene_file, std::string_view volume_profile)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = scene_file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                                   .default_volume_profile_from_repo = true,
+                                   .volume_profile = volume_profile,
+                                   .post_process_from_scene_volumes = true});
+        }
+
+        Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessChartScene(device, request, "test_pp_tonemapping.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // Game View はメインカメラ（Tag=MainCamera）の絵を、ポストプロセス込みで描く。シーンは
+            // test_pp_tonemapping のチャートに Tag の無いカメラを足したもの。
+            return RenderPostProcessChartScene(device, request, "test_game_view.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorAdjustments(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessChartScene(device, request, "test_pp_color_adjustments.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_color_adjustments.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpWhiteBalance(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessChartScene(device, request, "test_pp_white_balance.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_white_balance.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpScreenSpaceLensFlare(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_screen_space_lens_flare.scene",
+                                          "test_pp_screen_space_lens_flare.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_vignette.scene", "test_pp_vignette.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpChromaticAberration(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_chromatic_aberration.scene",
+                                          "test_pp_chromatic_aberration.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpLensDistortion(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_lens_distortion.scene",
+                                          "test_pp_lens_distortion.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpFilmGrain(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_film_grain.scene",
+                                          "test_pp_film_grain.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpChannelMixer(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_channel_mixer.scene",
+                                          "test_pp_channel_mixer.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpLiftGammaGain(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_lift_gamma_gain.scene",
+                                          "test_pp_lift_gamma_gain.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpShadowsMidtonesHighlights(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_shadows_midtones_highlights.scene",
+                                          "test_pp_shadows_midtones_highlights.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpSplitToning(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_split_toning.scene",
+                                          "test_pp_split_toning.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorCurves(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_curves.scene",
+                                          "test_pp_color_curves.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorLookup(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_lookup.scene",
+                                          "test_pp_color_lookup.volumeprofile");
+        }
+
+        // 空。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
         // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
         Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file,
                                          bool log_ambient_sh9 = false)
@@ -1422,6 +1712,30 @@ namespace SDEngine
                                    .ambient = {0.0f, 0.0f, 0.0f},
                                    .asset_folder = "Material",
                                    .log_ambient_sh9 = log_ambient_sh9});
+        }
+        // 昼夜の明るさへの自動露出の追従。test_time_of_day_000 / _050 の写しに、Automatic の Exposure を
+        // Default Profile で入れる。Stopped で回して、時刻を進めない。
+        Result<TestSceneImage> RenderTimeOfDayExposure(Rhi::Device& device, const TestSceneRequest& request,
+                                                       std::string_view file)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = "test_time_of_day_exposure.volumeprofile",
+                                   .is_stopped = true});
+        }
+
+        Result<TestSceneImage> RenderTimeOfDayExposure000(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTimeOfDayExposure(device, request, "test_time_of_day_exposure_000.scene");
+        }
+
+        Result<TestSceneImage> RenderTimeOfDayExposure050(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTimeOfDayExposure(device, request, "test_time_of_day_exposure_050.scene");
         }
         Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1436,7 +1750,7 @@ namespace SDEngine
             return RenderSky(device, request, "test_sky_2.scene");
         }
 
-        // 空気遠近（FR-TOD-04。40_検証 §3.8）。同じ見かけの大きさの箱を 10 m、100 m、1 km、5 km、10 km に置く。
+        // 空気遠近。同じ見かけの大きさの箱を 10 m、100 m、1 km、5 km、10 km に置く。
         // Global Volume の Profile が Aerial Perspective を有効にする。空と露出は test_sky と同じ（空は既定値、
         // 露出はカメラの値）。
         Result<TestSceneImage> RenderAerialPerspective(Rhi::Device& device, const TestSceneRequest& request)
@@ -1450,7 +1764,7 @@ namespace SDEngine
                                    .volume_profile = "Tests/Scenes/test_aerial_perspective.volumeprofile"});
         }
 
-        // 時刻で太陽の向きが変わる空・影・環境光（FR-TOD-03）。停止中は Time Of Day が回転を書かないので、
+        // 時刻で太陽の向きが変わる空・影・環境光。停止中は Time Of Day が回転を書かないので、
         // シーンのライトの回転に、その時刻の向き（ComputeSunLightRotation(ComputeSunDirection(時刻,
         // 35))）を焼き込んである。
         Result<TestSceneImage> RenderTimeOfDay000(Rhi::Device& device, const TestSceneRequest& request)
@@ -1458,20 +1772,20 @@ namespace SDEngine
             // 真夜中の環境光の値を Build/test-log.txt に残す（決めたこと 4。最後の人の確認で見る）。
             return RenderSky(device, request, "test_time_of_day_000.scene", /*log_ambient_sh9=*/true);
         }
-        Result<TestSceneImage> RenderTimeOfDay025(Rhi::Device& device, const TestSceneRequest& request)
+        Result<TestSceneImage> RenderTimeOfDay027(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderSky(device, request, "test_time_of_day_025.scene");
+            return RenderSky(device, request, "test_time_of_day_027.scene");
         }
         Result<TestSceneImage> RenderTimeOfDay050(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderSky(device, request, "test_time_of_day_050.scene");
         }
-        Result<TestSceneImage> RenderTimeOfDay075(Rhi::Device& device, const TestSceneRequest& request)
+        Result<TestSceneImage> RenderTimeOfDay073(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderSky(device, request, "test_time_of_day_075.scene");
+            return RenderSky(device, request, "test_time_of_day_073.scene");
         }
 
-        // MToon（FR-TOON-02）。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
+        // MToon。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
         // 走査先で引く（Tests/Data に VRM を二重に持たない）。
         Result<TestSceneImage> RenderToon(
             Rhi::Device& device, const TestSceneRequest& request, std::string_view scene_file,
@@ -1495,7 +1809,7 @@ namespace SDEngine
             return RenderToon(device, request, "test_toon_full_body.scene");
         }
 
-        // Toon のアウトライン（FR-TOON-04）。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
+        // Toon のアウトライン。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
         // に作る派生のモデルを使う。
         constexpr std::string_view TOON_OUTLINE_FOLDER = "Build/TestData/Toon";
 
@@ -1529,7 +1843,7 @@ namespace SDEngine
             return RenderToon(device, request, "test_toon_outline_screen_far.scene", TOON_OUTLINE_FOLDER);
         }
 
-        // Toon の透明（FR-TOON-03）。Tests/Data/Toon/toon_alpha.vrm（Tools/Make-ToonTestVrm.ps1 で作る）の
+        // Toon の透明。Tests/Data/Toon/toon_alpha.vrm（Tools/Make-ToonTestVrm.ps1 で作る）の
         // OPAQUE、MASK、BLEND、 BLEND + ZWrite の四角形を並べる。
         Result<TestSceneImage> RenderToonAlpha(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1541,13 +1855,13 @@ namespace SDEngine
                                    .asset_folder = "Toon"});
         }
 
-        // スキニング（FR-TOON-05）。ポーズを付けた同梱 VRM。
+        // スキニング。ポーズを付けた同梱 VRM。
         Result<TestSceneImage> RenderSkinningPose(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderToon(device, request, "test_skinning_pose.scene");
         }
 
-        // アニメーション（FR-ANIM-02）。同梱の VRM に、同梱の歩きの .vrma を --animation-time の秒で当てる。
+        // アニメーション。同梱の VRM に、同梱の歩きの .vrma を --animation-time の秒で当てる。
         Result<TestSceneImage> RenderAnimationPose(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -1565,7 +1879,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 33> TEST_SCENES = {
+        constexpr std::array<TestScene, 51> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1579,6 +1893,22 @@ namespace SDEngine
              {"test_render_graph", &RenderRenderGraph},
              {"test_clustered_lights", &RenderClusteredLights},
              {"test_shadows", &RenderShadows},
+             {"test_pp_tonemapping", &RenderPpTonemapping},
+             {"test_game_view", &RenderGameView},
+             {"test_pp_color_adjustments", &RenderPpColorAdjustments},
+             {"test_pp_white_balance", &RenderPpWhiteBalance},
+             {"test_pp_bloom", &RenderPpBloom},
+             {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
+             {"test_pp_vignette", &RenderPpVignette},
+             {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
+             {"test_pp_lens_distortion", &RenderPpLensDistortion},
+             {"test_pp_film_grain", &RenderPpFilmGrain},
+             {"test_pp_channel_mixer", &RenderPpChannelMixer},
+             {"test_pp_lift_gamma_gain", &RenderPpLiftGammaGain},
+             {"test_pp_shadows_midtones_highlights", &RenderPpShadowsMidtonesHighlights},
+             {"test_pp_split_toning", &RenderPpSplitToning},
+             {"test_pp_color_curves", &RenderPpColorCurves},
+             {"test_pp_color_lookup", &RenderPpColorLookup},
              {"test_toon_alpha", &RenderToonAlpha},
              {"test_toon_upper_body", &RenderToonUpperBody},
              {"test_toon_full_body", &RenderToonFullBody},
@@ -1595,10 +1925,12 @@ namespace SDEngine
              {"test_sky_15", &RenderSky15},
              {"test_sky_2", &RenderSky2},
              {"test_time_of_day_000", &RenderTimeOfDay000},
-             {"test_time_of_day_025", &RenderTimeOfDay025},
+             {"test_time_of_day_027", &RenderTimeOfDay027},
              {"test_time_of_day_050", &RenderTimeOfDay050},
-             {"test_time_of_day_075", &RenderTimeOfDay075},
-             {"test_aerial_perspective", &RenderAerialPerspective}}};
+             {"test_time_of_day_073", &RenderTimeOfDay073},
+             {"test_aerial_perspective", &RenderAerialPerspective},
+             {"test_time_of_day_exposure_000", &RenderTimeOfDayExposure000},
+             {"test_time_of_day_exposure_050", &RenderTimeOfDayExposure050}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

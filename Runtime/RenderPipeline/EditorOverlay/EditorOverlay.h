@@ -32,7 +32,7 @@ namespace SDEngine::RenderPipeline
     class TextureUploader;
     class VolumeGizmoRenderer;
 
-    // ビューポート内の ImGui のフレームに、外（EditorLink のギズモ。FR-SV-05）が足す窓口。RenderPipeline は EditorLink
+    // ビューポート内の ImGui のフレームに、外（EditorLink のギズモ）が足す窓口。RenderPipeline は EditorLink
     // を 参照しないので、この窓口を通す。メインスレッド（コマンドを記録するスレッド）から呼ばれる。
     class IImGuiClient
     {
@@ -47,23 +47,25 @@ namespace SDEngine::RenderPipeline
         virtual void Draw(const RenderScene& scene, uint32_t width, uint32_t height) = 0;
     };
 
-    // エディタのビューポートに足す表示の指定（FR-SV-02）。
+    // エディタのビューポートに足す表示の指定。
     struct EditorOverlayOptions
     {
-        // グリッドとアイコンの表示の切り替えは、Gizmos メニュー（FR-SV-06）が足す。いまは常に描く。
+        // グリッドとアイコンの表示の切り替えは、Gizmos メニューが足す。いまは常に描く。
         bool draw_grid = true;
         bool draw_icons = true;
         bool draw_selection_outline = true;
-        // Local Volume のギズモ（FR-SV-07）。Gizmos メニューの Volume の項目（FR-SV-06。ViewOptions::show_volume）。
+        // Local Volume のギズモ。Gizmos メニューの Volume の項目（ViewOptions::show_volume）。
         bool draw_volumes = true;
         // Stats（FPS、CPU / GPU 時間）の元。null なら Stats は描かない（画像テストは、毎回変わる値を描かない）。
         const FrameStats* stats = nullptr;
         // ImGui のフレームに足すもの（ギズモ）。null なら足さない。
         IImGuiClient* imgui_client = nullptr;
+        // true なら画面の中央に「メインカメラが無い」表示を出す（Game View）。
+        bool draw_no_camera = false;
     };
 
-    // ビューポート内の表示（D-RND-01 の 16「Editor Overlay」と
-    // 17「ImGui（ビューポート内）」）。エディタで表示しているときだけ、 シーンを描いたあとに足す。
+    // ビューポート内の表示（Editor Overlay と
+    // ImGui）。エディタで表示しているときだけ、 シーンを描いたあとに足す。
     //   RenderOverlay: グリッド → Volume のギズモ → 選択アウトライン（描く先へ直接）。
     //   RenderImGui:   アイコン → Stats（Dear ImGui。ビューポートの Back Buffer へ）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames、textures より先に壊す。

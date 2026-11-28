@@ -89,10 +89,10 @@ public sealed class MigrationDocument
 public sealed record SceneMigrationStep(string TypeName, int FromVersion, Action<MigrationDocument> Apply);
 
 /// <summary>
-/// シーンのファイルの古い版を、1 段ずつ現行の版に移す（D-ENG-59 (E)）。移行は型ごと（ドキュメントの <c>serializedVersion</c> ごと）に、
-/// エディタだけで行う。ランタイムは現行の版だけを読む（古い版ならエラーで終わる。X-05）。
+/// シーンのファイルの古い版を、1 段ずつ現行の版に移す。移行は型ごと（ドキュメントの <c>serializedVersion</c> ごと）に、
+/// エディタだけで行う。ランタイムは現行の版だけを読む（古い版ならエラーで終わる）。
 /// 型の <c>serializedVersion</c> を上げるときは、その型の「1 つ前の版 → 次の版」の段をここに登録し、1 つ前の版の見本ファイルを
-/// <c>Tests/</c> に置く（受け入れ条件 3）。最初の版には、実際の型の段は無い。段の仕組みはテストが、テスト用の古い版（0 → 1）で確かめる。
+/// <c>Tests/</c> に置く。最初の版には、実際の型の段は無い。段の仕組みはテストが、テスト用の古い版（0 → 1）で確かめる。
 /// </summary>
 public sealed class SceneMigrator
 {
@@ -168,7 +168,7 @@ public sealed class SceneMigrator
     }
 
     /// <summary>
-    /// 読み込んだシーンの、パスで保存した参照（Volume の <c>profile</c>）を GUID に直す（D-VOL-11、FR-PRJ-05。D-ENG-59 (E)）。
+    /// 読み込んだシーンの、パスで保存した参照（Volume の <c>profile</c>）を GUID に直す。
     /// 読み込みの置き換えなので、変更の通知も未保存の印も付けない。戻り値は、替えた数。<paramref name="database"/> が無ければ何もしない。
     /// </summary>
     public static int MigrateReferences(SceneDocument scene, AssetDatabase? database)

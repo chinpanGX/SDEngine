@@ -49,7 +49,7 @@ namespace SDEngine::App
             {
                 return *context.exit_request;
             }
-            // Debug Layer のエラーと警告を 0 にする決まり（NFR-02）を、RunTests.bat が終了コードで確かめる。
+            // Debug Layer のエラーと警告を 0 にする決まりを、RunTests.bat が終了コードで確かめる。
             return errors + warnings == 0 ? 0 : 1;
         }
     } // namespace

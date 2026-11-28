@@ -3,10 +3,10 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 生成の結果（FR-EDT-02）。見本と期待値は Tests/Data/Protocol/、リポジトリの生成物は Editor/Editor.Core/Protocol/（D-EDT-20）。
+// 生成の結果。見本と期待値は Tests/Data/Protocol/、リポジトリの生成物は Editor/Editor.Core/Protocol/。
 public class ProtocolGenTests
 {
-    private const string UpdateHint = "Tools/sd.ps1 protocol を実行して、書き直したファイルをコミットする（D-EDT-20）";
+    private const string UpdateHint = "Tools/sd.ps1 protocol を実行して、書き直したファイルをコミットする";
 
     [Fact]
     public void SampleProtocol_GeneratesExpectedRecords()
@@ -42,7 +42,7 @@ public class ProtocolGenTests
         Assert.Contains("\"00000000000000ff\"", generated);
     }
 
-    // 型情報を広げた分（FR-EDT-03。D-ENG-70）
+    // 型情報を広げた分
     [Fact]
     public void Int64ListStructAndJsonFields_AreGeneratedAsLongListRecordAndJsonNode()
     {

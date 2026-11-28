@@ -3,12 +3,12 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace SDEngine.Editor.Core.Project;
 
-/// <summary>サブアセットの参照（D-CNV-09 の <c>{"guid", "fileID"}</c> の片方ずつ）。guid は親のアセットのパスから引く。</summary>
+/// <summary>サブアセットの参照（参照の値 <c>{"guid", "fileID"}</c> の片方ずつ）。guid は親のアセットのパスから引く。</summary>
 /// <param name="ParentPath">親のアセットのパス。</param>
 /// <param name="FileId">親の <c>.meta</c> のサブアセットの表の <c>fileID</c>。</param>
 public sealed record SubAssetReference(string ParentPath, long FileId);
 
-/// <summary>アセット一覧の 1 行（FR-PRJ-01）。フォルダも 1 行になる。</summary>
+/// <summary>アセット一覧の 1 行。フォルダも 1 行になる。</summary>
 public sealed partial class AssetItemViewModel : ObservableObject
 {
     /// <summary>フォルダのアイコンの鍵。</summary>
@@ -54,7 +54,7 @@ public sealed partial class AssetItemViewModel : ObservableObject
     /// <summary>種類ごとのアイコンの鍵。Editor の <c>AssetIcons.xaml</c> が、字形に引く。必ず値がある。</summary>
     public string IconKey { get; }
 
-    /// <summary>サブアセットの行のとき、親のアセットのパスと <c>fileID</c>。ふつうのアセットとフォルダは null（FR-PRJ-07）。</summary>
+    /// <summary>サブアセットの行のとき、親のアセットのパスと <c>fileID</c>。ふつうのアセットとフォルダは null。</summary>
     public SubAssetReference? SubAssetFileId { get; }
 
     public bool IsFolder { get; }
@@ -62,7 +62,7 @@ public sealed partial class AssetItemViewModel : ObservableObject
     /// <summary>ダブルクリック。</summary>
     public IRelayCommand OpenCommand { get; }
 
-    /// <summary>名前をその場で編集している最中か（F2、右クリック > Rename。FR-PRJ-05、D-EDT-18）。</summary>
+    /// <summary>名前をその場で編集している最中か（F2、右クリック > Rename）。</summary>
     [ObservableProperty]
     private bool _isRenaming;
 

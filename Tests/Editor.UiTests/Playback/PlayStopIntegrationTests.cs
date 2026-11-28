@@ -9,8 +9,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Playback;
 
-// FR-TIME-02（L2-i。D-TST-09）。Editor.Core の PlaybackViewModel と SyncSession を、実際の Runtime.exe --null-render につなぐ。
-// 描いた結果は確かめないので、GPU もデスクトップも要らない（D-TST-10）。
+// 再生と停止（L2-i）。Editor.Core の PlaybackViewModel と SyncSession を、実際の Runtime.exe --null-render につなぐ。
+// 描いた結果は確かめないので、GPU もデスクトップも要らない。
 public sealed class PlayStopIntegrationTests
 {
     private const string CubeGuid = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a103";

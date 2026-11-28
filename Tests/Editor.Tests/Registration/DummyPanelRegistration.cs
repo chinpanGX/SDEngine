@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Registration;
 
-// 受け入れ条件 2（FR-EDT-11）。パネルを足すのに、このファイル 1 つだけで足りる（ほかのファイルは、このダミーを知らない）。
+// パネルを足すのに、このファイル 1 つだけで足りる（ほかのファイルは、このダミーを知らない）。
 [EditorPanel("DummyPanel", "Dummy")]
 public sealed class DummyPanelViewModel;
 

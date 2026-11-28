@@ -44,7 +44,7 @@ public sealed class UndoCommandsTests
     [Fact]
     public void CommittingPendingInputCanPushANewCommandBeforeUndo()
     {
-        // 入力中の文字の確定が 1 つのコマンドになるとき、Undo はその確定を戻す（確定してから Undo。FR-SV-01 と同じ順）。
+        // 入力中の文字の確定が 1 つのコマンドになるとき、Undo はその確定を戻す（確定してから Undo。Scene View の入力と同じ順）。
         var log = new List<string>();
         var stack = new UndoStack();
         var commands = new UndoCommands(stack, new FakeCommitter(() => stack.Execute(new RecordingCommand(log, "text"))));

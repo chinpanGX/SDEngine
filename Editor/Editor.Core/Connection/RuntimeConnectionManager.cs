@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Protocol;
 
 namespace SDEngine.Editor.Core.Connection;
 
-/// <summary>ランタイムとの接続の状態（S-15）。</summary>
+/// <summary>ランタイムとの接続の状態。</summary>
 public enum ConnectionState
 {
     Stopped,
@@ -15,12 +15,11 @@ public enum ConnectionState
 }
 
 /// <summary>
-/// <see cref="RuntimeConnectionManager"/> の設定。時間は暫定値（案）で、測った値を記録し、最後の人の確認で決める
-/// （[実装で確定すること](docs/仕様書/実装で確定すること.md)）。
+/// <see cref="RuntimeConnectionManager"/> の設定。時間は暫定値（案）で、測った値を記録し、最後の人の確認で決める。
 /// </summary>
 public sealed record RuntimeConnectionOptions
 {
-    /// <summary>true ならエディタがランタイムを起動する。false は開発用の入口（<c>--no-spawn</c>。X-03）で、ランタイムが自分でつなぎに来るのを待つ。</summary>
+    /// <summary>true ならエディタがランタイムを起動する。false は開発用の入口（<c>--no-spawn</c>）で、ランタイムが自分でつなぎに来るのを待つ。</summary>
     public bool Spawn { get; init; } = true;
 
     /// <summary>乱数のトークン。null なら、<see cref="RuntimeConnectionManager.NewSessionToken"/> で作る。</summary>
@@ -43,17 +42,17 @@ public sealed record RuntimeConnectionOptions
 
     /// <summary>
     /// 閉じるときに、<c>Shutdown</c> を送ってランタイムが終わるのを待つ長さ。過ぎたら強制終了する。
-    /// 3 秒は暫定値（案。N-21-09-2。仕様書 21_通信と同期 3.4 節）。
+    /// 3 秒は暫定値（案）。
     /// </summary>
     public TimeSpan ShutdownWait { get; init; } = TimeSpan.FromSeconds(3);
 }
 
 /// <summary>
-/// ランタイムの起動と接続の管理（FR-EDT-13）。<see cref="IRuntimeEndpoint"/> で 127.0.0.1 の port 0 に待ち受け、
+/// ランタイムの起動と接続の管理。<see cref="IRuntimeEndpoint"/> で 127.0.0.1 の port 0 に待ち受け、
 /// OS が割り当てたポートと乱数のトークン、自分の PID を引数にランタイムを起動し、<c>Hello</c> → <c>HelloAck</c>（待ち受けの側）→
-/// <c>InitProgress</c> → <c>RuntimeReady</c> の順を見て、状態（Connecting / Connected / Stopped）を持つ（N-21-08）。
+/// <c>InitProgress</c> → <c>RuntimeReady</c> の順を見て、状態（Connecting / Connected / Stopped）を持つ。
 /// 全体送り（<see cref="IConnectSync"/>。<see cref="AttachSync"/> で渡す）があれば、<c>RuntimeReady</c> のあとに接続のときの全体送りを始め、
-/// その <c>SyncApplied</c> を受けたときに Connected にする（FR-EDT-14）。無いときは、<c>RuntimeReady</c> で Connected にする。
+/// その <c>SyncApplied</c> を受けたときに Connected にする。無いときは、<c>RuntimeReady</c> で Connected にする。
 /// 状態の変更は、待ち受けのイベントと同じ <see cref="SynchronizationContext"/>（UI スレッド）で起こす。時計は <see cref="TimeProvider"/> で替えられる。
 /// </summary>
 public sealed class RuntimeConnectionManager : IDisposable
@@ -136,7 +135,7 @@ public sealed class RuntimeConnectionManager : IDisposable
         }
     }
 
-    /// <summary>止まった理由（利用者に見せる説明。S-15）。止まっていないときは null。</summary>
+    /// <summary>止まった理由（利用者に見せる説明）。止まっていないときは null。</summary>
     public string? StopReason
     {
         get
@@ -148,7 +147,7 @@ public sealed class RuntimeConnectionManager : IDisposable
         }
     }
 
-    /// <summary>止まったときのランタイムの終了コード（S-15 に出す）。まだ分からない、止まっていない、エディタが強制終了した、のときは null か、そのときの値。</summary>
+    /// <summary>止まったときのランタイムの終了コード（停止の表示に出す）。まだ分からない、止まっていない、エディタが強制終了した、のときは null か、そのときの値。</summary>
     public int? ExitCode
     {
         get
@@ -173,8 +172,8 @@ public sealed class RuntimeConnectionManager : IDisposable
     }
 
     /// <summary>
-    /// 再起動のボタン（S-15）。止まっている間だけ使える。押すと、ランタイムを起動し直し、接続したら全体送りをやり直す
-    /// （きっかけ <c>Connect</c>）。自動では押さない（X-15）。
+    /// 再起動のボタン。止まっている間だけ使える。押すと、ランタイムを起動し直し、接続したら全体送りをやり直す
+    /// （きっかけ <c>Connect</c>）。自動では押さない。
     /// </summary>
     public ICommand RestartCommand => _restart;
 
@@ -355,7 +354,7 @@ public sealed class RuntimeConnectionManager : IDisposable
     }
 
     /// <summary>
-    /// 応答しないランタイムを、利用者が選んで強制終了し、起動し直す（[強制終了して再起動]。X-16）。自動では呼ばない。
+    /// 応答しないランタイムを、利用者が選んで強制終了し、起動し直す（[強制終了して再起動]）。自動では呼ばない。
     /// </summary>
     public void ForceRestart()
     {
@@ -582,7 +581,7 @@ public sealed class RuntimeConnectionManager : IDisposable
 
     private void OnHandshakeRejected(HelloRejectCode code, string message)
     {
-        // ランタイムは断られると自分で終わる。理由は、利用者に見せる説明のまま持つ（S-15）。
+        // ランタイムは断られると自分で終わる。理由は、利用者に見せる説明のまま持つ。
         Stop(message, killProcess: false);
     }
 

@@ -6,7 +6,7 @@
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/Toon/ToonAlpha.h"
 
-// FR-TOON-03 受け入れ条件: アルファモードで、パス、Depth Prepass、ブレンド、深度書き込みが決まる。
+// アルファモードで、パス、Depth Prepass、ブレンド、深度書き込みが決まる。
 namespace
 {
     using SDEngine::Asset::AlphaMode;

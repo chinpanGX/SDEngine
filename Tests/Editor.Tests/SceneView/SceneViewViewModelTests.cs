@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-01: Scene View の ViewModel。パネルの大きさ（DIP）と DPI から物理ピクセルを出し、ViewAttach と ViewResize を送る。
+// Scene View の ViewModel。パネルの大きさ（DIP）と DPI から物理ピクセルを出し、ViewAttach と ViewResize を送る。
 public sealed class SceneViewViewModelTests
 {
     [Theory]
@@ -245,7 +245,7 @@ public sealed class SceneViewViewModelTests
         Assert.Equal(2 + SceneViewViewModel.MaxReattachAttempts + 1, channel.Sent<ViewAttach>().Count);
     }
 
-    // FR-SV-03（D-EDT-21）: ViewAttach のあと、最後に知ったカメラを SetViewCamera で送り直す。
+    // ViewAttach のあと、最後に知ったカメラを SetViewCamera で送り直す。
     [Fact]
     public void AfterViewAttach_TheLastKnownCameraIsSentWithSetViewCamera()
     {

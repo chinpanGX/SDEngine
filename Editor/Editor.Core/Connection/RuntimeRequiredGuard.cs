@@ -5,7 +5,7 @@ namespace SDEngine.Editor.Core.Connection;
 
 /// <summary>
 /// ランタイムの協力が要る操作（モデルの配置、深度からのピッキングなど）のコマンドを、ランタイムが止まっている間は使えなくし、
-/// 「ランタイムを起動してください」を出す（U-12）。データの編集、保存、Undo は、このガードを通さないので、止まっていても使える。
+/// 「ランタイムを起動してください」を出す。データの編集、保存、Undo は、このガードを通さないので、止まっていても使える。
 /// </summary>
 public sealed class RuntimeRequiredGuard : IDisposable
 {

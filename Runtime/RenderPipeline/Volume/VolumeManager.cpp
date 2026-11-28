@@ -5,6 +5,7 @@
 #include <ranges>
 
 #include "Core/Assert.h"
+#include "Core/Math.h"
 #include "RenderPipeline/Volume/VolumeBlendTrace.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -13,28 +14,6 @@ namespace SDEngine::RenderPipeline
 {
     namespace
     {
-        struct Float3
-        {
-            float x = 0.0f;
-            float y = 0.0f;
-            float z = 0.0f;
-        };
-
-        Float3 Subtract(const Float3& a, const Float3& b)
-        {
-            return {a.x - b.x, a.y - b.y, a.z - b.z};
-        }
-
-        float Dot(const Float3& a, const Float3& b)
-        {
-            return a.x * b.x + a.y * b.y + a.z * b.z;
-        }
-
-        float Length(const Float3& a)
-        {
-            return std::sqrt(Dot(a, a));
-        }
-
         // 行ベクトルの並びなので、ローカルの軸 index が行 index に出る。
         Float3 Axis(const DirectX::XMFLOAT4X4& matrix, uint32_t index)
         {
@@ -86,7 +65,7 @@ namespace SDEngine::RenderPipeline
                     {
                         VolumeParameterBase& destination = target.GetParameter(index);
                         destination.Interp(destination, source, t);
-                        // スタックの側には「どれかの Profile が上書きした」ことを残す（FR-TOD-04 のパスの判定が読む）。
+                        // スタックの側には「どれかの Profile が上書きした」ことを残す（空気遠近のパスの判定が読む）。
                         destination.override_state = destination.override_state || t > 0.0f;
                     }
                 }

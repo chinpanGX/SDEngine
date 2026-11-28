@@ -85,7 +85,7 @@ namespace SDEngine::Asset
             }
             BoneTrack& track = clip.tracks.emplace_back();
             track.bone = bone;
-            // 右手系から左手系へ（D-CNV-01）。ノードの読み込み（ReadNode）と同じ変換。
+            // 右手系から左手系へ。ノードの読み込み（ReadNode）と同じ変換。
             if (node.has_rotation)
             {
                 track.rest_rotation = {-node.rotation[0], -node.rotation[1], node.rotation[2], node.rotation[3]};
@@ -135,8 +135,8 @@ namespace SDEngine::Asset
                 const cgltf_animation_sampler& sampler = *channel.sampler;
                 if (sampler.interpolation != cgltf_interpolation_type_linear)
                 {
-                    return BadFormat(std::format("{} のチャンネルの補間 {} は読まない（LINEAR だけ。Q-ANIM-02）",
-                                                 bone->second, InterpolationName(sampler.interpolation)));
+                    return BadFormat(std::format("{} のチャンネルの補間 {} は読まない（LINEAR だけ）", bone->second,
+                                                 InterpolationName(sampler.interpolation)));
                 }
                 if (sampler.input == nullptr || sampler.output == nullptr ||
                     sampler.input->count != sampler.output->count)
@@ -176,7 +176,7 @@ namespace SDEngine::Asset
             return clip;
         }
 
-        // nlohmann/json の例外は、ここで失敗に変える（D-ENG-24）。
+        // nlohmann/json の例外は、ここで失敗に変える。
         Result<AnimationClip, VrmaImportError> ReadVrmaCatching(const cgltf_data& data)
         {
             try

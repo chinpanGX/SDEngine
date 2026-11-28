@@ -46,7 +46,7 @@ namespace SDEngine
     // enum の名前の並び（"Off, On" の形）を分ける。
     [[nodiscard]] std::vector<std::string> SplitEnumNames(std::string_view names);
 
-    // 値は、宣言の順に 0 から振って C++ で明示した値をそのまま使う（D-ENG-62 (1)）。
+    // 値は、宣言の順に 0 から振って C++ で明示した値をそのまま使う。
     template <typename E>
         requires std::is_enum_v<E>
     [[nodiscard]] EnumInfo MakeEnumInfo(std::string_view type_name, std::string_view names, std::span<const E> values)
@@ -192,7 +192,7 @@ namespace SDEngine
 
 // コンポーネントのフィールドを 1 つ書く。SDENGINE_COMPONENT の引数の中だけで使う。
 // 第 1 引数は C++ のメンバ名（snake_case）。第 2 引数以降は FieldOptions の指示付き初期化。
-// 型情報の名前は ToCamelCase で作り、名前は 1 か所にだけ書く（D-ECS-05）。
+// 型情報の名前は ToCamelCase で作り、名前は 1 か所にだけ書く。
 // SdSelf と SdAllowJson は、SDENGINE_COMPONENT、SDENGINE_MESSAGE、SDENGINE_STRUCT が、フィールドの並びの手前に作る。
 #define SDENGINE_FIELD(member, ...)                                                                                    \
     ::SDEngine::MakeField<SdSelf, SdAllowJson>(#member, &SdSelf::member, ::SDEngine::FieldOptions{__VA_ARGS__})

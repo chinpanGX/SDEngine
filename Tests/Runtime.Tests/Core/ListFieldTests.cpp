@@ -36,7 +36,7 @@ namespace
     }
 }
 
-// 並びのフィールドの最小の形（FR-INS-05。D-PH-17）
+// 並びのフィールドの最小の形
 TEST_CASE("MeshRenderer materials is a list of Material references in the schema")
 {
     const auto info = SDEngine::TypeRegistry::Get().FindComponent("MeshRenderer");

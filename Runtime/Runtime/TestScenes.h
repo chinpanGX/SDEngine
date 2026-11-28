@@ -27,19 +27,19 @@ namespace SDEngine
         uint32_t height = 0;
         // 上の行から詰めた RGBA8。
         std::vector<uint8_t> pixels;
-        // 上の行から詰めた線形の RGB（float 3 つ）。パストレーサの画像だけが入れる（PFM に書く。FR-GI-02）。
+        // 上の行から詰めた線形の RGB（float 3 つ）。パストレーサの画像だけが入れる（PFM に書く）。
         std::vector<float> linear_rgb;
     };
 
     // テストシーンが、描くのに要るデータ（Sponza など）が無いときに返すエラー。Runtime.exe は理由付きの SKIP
-    // の終了コード 5 で終える（D-ENG-57）。
+    // の終了コード 5 で終える。
     constexpr HRESULT TEST_SCENE_DATA_MISSING = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x5D01);
 
     // Tests/Data/ の場所を差し替える（--data-dir）。差し替えなければ、exe の場所から上へたどって SDEngine.slnx を探し、
     // その直下の Tests/Data/ を使う。
     void SetTestDataDirectory(std::filesystem::path directory);
 
-    // パスごとの GPU 時間を測る指定と、その結果（FR-DBG-03）。Render Graph のパスで描くテストシーンだけが測る。
+    // パスごとの GPU 時間を測る指定と、その結果。Render Graph のパスで描くテストシーンだけが測る。
     struct PassTimingCapture
     {
         // 最初に捨てるフレームの数と、そのあと平均するフレームの数。
@@ -55,11 +55,30 @@ namespace SDEngine
         uint32_t height = 0;
     };
 
-    // 描いたときのバリアの方式と本数（FR-RG-07）。Render Graph のパスで描かないテストシーンは書かない。
+    // 描いたときのバリアの方式と本数。Render Graph のパスで描かないテストシーンは書かない。
     struct BarrierReport
     {
         RenderHardwareInterface::BarrierMode mode = RenderHardwareInterface::BarrierMode::Legacy;
         uint32_t count = 0;
+        bool is_valid = false;
+    };
+    // 最後のフレームの自動露出の報告（--report-exposure）。露出の状態が無いシーンは書かない。
+    struct ExposureReport
+    {
+        // ExposureState から読み戻した EV（最後のフレームの適応のあと）。
+        float ev = 0.0f;
+        // 最後のフレームの Scene Color から CPU で数えたヒストグラムの度数（GPU と同じ式）。
+        std::vector<uint32_t> histogram;
+        // ヒストグラムの EV の範囲。
+        float histogram_ev_min = 0.0f;
+        float histogram_ev_max = 0.0f;
+        // 最後のフレームの Exposure の設定（mode は ExposureMode の値）。
+        int32_t mode = 0;
+        float limit_min = 0.0f;
+        float limit_max = 0.0f;
+        float low_percent = 0.0f;
+        float high_percent = 0.0f;
+        float compensation = 0.0f;
         bool is_valid = false;
     };
 
@@ -74,46 +93,48 @@ namespace SDEngine
         // 無いときは測らない。
         PassTimingCapture* pass_timings = nullptr;
         // 無いときはキャプチャしない。pix_capture_frame のフレームの前後で OnFrameBegin と OnFrameEnd
-        // を呼ぶ（FR-DBG-08）。
+        // を呼ぶ。
         RenderHardwareInterface::PixCapture* pix_capture = nullptr;
         // キャプチャするフレーム（0 から数える）。
         uint32_t pix_capture_frame = 0;
-        // リソースバリアの方式（FR-RG-07）。Render Graph のパスで描くテストシーンだけが当てる。使えない GPU では Legacy
+        // リソースバリアの方式。Render Graph のパスで描くテストシーンだけが当てる。使えない GPU では Legacy
         // にする。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
         // 描いたあとの、Render Graph の方式と最後のフレームで出したバリアの本数の置き場（無ければ書かない）。
         BarrierReport* barrier_report = nullptr;
-        // true なら、エディタ用の表示（Editor Overlay と ImGui。FR-SV-02）も描く。ECS のシーンのテストシーンだけ。
+        // true なら、エディタ用の表示（Editor Overlay と ImGui）も描く。ECS のシーンのテストシーンだけ。
         bool editor_overlay = false;
-        // 描画モードとデバッグ表示（FR-SV-08。--draw-mode、--debug-view）。ECS のシーンのテストシーンだけ。
+        // 描画モードとデバッグ表示（--draw-mode、--debug-view）。ECS のシーンのテストシーンだけ。
         RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
         RenderPipeline::DebugViewMode debug_view_mode = RenderPipeline::DebugViewMode::None;
         // 選択アウトラインを描くエンティティの GUID。editor_overlay のときだけ使う。空なら、テストシーンごとの既定。
         std::vector<Guid> selection;
         // GUID の表に足す走査のフォルダ（--asset-root）。Tests/Data の下のものだけが効く（それ以外は警告して無視）。
         std::vector<std::filesystem::path> asset_roots;
-        // 描画の前に、全 Animator をこの秒の姿勢にする（--animation-time。FR-ANIM-02）。値があれば、play が無い限り
+        // 描画の前に、全 Animator をこの秒の姿勢にする（--animation-time）。値があれば、play が無い限り
         // 時間を進めない。
         std::optional<double> animation_time;
         // true なら、Play 状態でシステムを回す（--play）。
         bool play = false;
-        // 値があれば、1 フレームの経過時間をこの秒に固定する（--fixed-delta。FR-ANIM-03）。
+        // 値があれば、1 フレームの経過時間をこの秒に固定する（--fixed-delta）。
         std::optional<double> fixed_delta;
-        // true なら、書き出す画像を Motion Vectors にする（--capture-texture MotionVectors。FR-ANIM-03）。
+        // true なら、書き出す画像を Motion Vectors にする（--capture-texture MotionVectors）。
         // R = 0.5 + 32 * x、G = 0.5 + 32 * y、B = 0（0〜1 に丸める。x と y は UV の単位）。
         bool capture_motion_vectors = false;
-        // 値があれば、画像をパストレーサで作る（--path-tracer。"all" か "indirect-diffuse"。FR-GI-02）。
+        // 値があれば、画像をパストレーサで作る（--path-tracer。"all" か "indirect-diffuse"）。
         // frame_count を見ず、path_tracer_spp まで回す。
         std::optional<std::string> path_tracer;
         uint32_t path_tracer_spp = 4096;
         uint32_t path_tracer_seed = 1;
+        // 最後のフレームの自動露出の報告の置き場（--report-exposure）。無ければ読み戻さない。
+        ExposureReport* exposure_report = nullptr;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
     using RenderTestSceneFunction = Result<TestSceneImage> (*)(RenderHardwareInterface::Device& device,
                                                                const TestSceneRequest& request);
 
-    // C++ で組み立てたテストシーンの表（D-TST-09）。シーンのファイル（FR-ECS-06、FR-EDT-09）ができたら、
+    // C++ で組み立てたテストシーンの表。シーンのファイルができたら、
     // Tests/Scenes/<名前>.scene を読む形に置き換える。
     [[nodiscard]] std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name);
 

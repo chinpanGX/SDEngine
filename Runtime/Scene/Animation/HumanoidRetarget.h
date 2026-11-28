@@ -34,7 +34,7 @@ namespace SDEngine::Scene
 
     [[nodiscard]] HumanoidRestPose MakeHumanoidRestPose(const Asset::VrmModel& model);
 
-    // Hips の移動の倍率 = モデルの腰の高さ / .vrma のレストの腰の高さ（Q-ANIM-06）。
+    // Hips の移動の倍率 = モデルの腰の高さ / .vrma のレストの腰の高さ。
     // .vrma に hips のトラックが無い、またはレストの高さが 0 以下なら 1。
     [[nodiscard]] float ComputeHipsScale(const HumanoidRestPose& rest, const Asset::AnimationClip& clip);
 

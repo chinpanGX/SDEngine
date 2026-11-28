@@ -4,7 +4,7 @@ using FlaUI.Core.Definitions;
 namespace SDEngine.Editor.UiTests;
 
 /// <summary>
-/// Rendering Debugger の値のウィジェット（ReadOnlyValue）を、UI 自動化の ID（<c>DebugValue_&lt;ウィジェット名&gt;</c>）で読む窓口（FR-DBG-02）。
+/// Rendering Debugger の値のウィジェット（ReadOnlyValue）を、UI 自動化の ID（<c>DebugValue_&lt;ウィジェット名&gt;</c>）で読む窓口。
 /// </summary>
 public sealed class DebuggerValueElements
 {
@@ -46,7 +46,7 @@ public sealed class DebuggerValueElements
     }
 }
 
-/// <summary>Rendering Debugger のパネルを選ぶ操作と、ツールバーの再生（FR-DBG-02）。</summary>
+/// <summary>Rendering Debugger のパネルを選ぶ操作と、ツールバーの再生。</summary>
 public static class DisplayStatsAppExtensions
 {
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(60);

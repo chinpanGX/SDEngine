@@ -23,8 +23,9 @@ namespace SDEngine::RenderHardwareInterface
         std::string name;
     };
 
-    // PIX のマーカーのラッパ。呼び出しを、PIX の有無にかかわらず CPU にも記録する（テストと FR-RG-06 が使う）。
-    // 記録の枠は使い回し、毎フレームの始めに ClearRecords() で空にする（定常状態で確保しない。D-ENG-37）。
+    // PIX のマーカーのラッパ。呼び出しを、PIX の有無にかかわらず CPU にも記録する（テストと Render Graph
+    // 情報のデバッガ連携が使う）。 記録の枠は使い回し、毎フレームの始めに ClearRecords()
+    // で空にする（定常状態で確保しない）。
     class GpuMarkers
     {
       public:

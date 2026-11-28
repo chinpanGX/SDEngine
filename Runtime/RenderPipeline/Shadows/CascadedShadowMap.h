@@ -22,7 +22,7 @@ namespace SDEngine::RenderPipeline
     // 分割の境目（カメラからの奥行き）。[0] が near、[cascade_count] が max_distance。使わない後ろは max_distance。
     using CascadeSplits = std::array<float, MAX_SHADOW_CASCADES + 1>;
 
-    // 対数と均等の分割を lambda で混ぜた境目を求める（D-RND-05）。
+    // 対数と均等の分割を lambda で混ぜた境目を求める。
     [[nodiscard]] CascadeSplits ComputeCascadeSplits(const CascadeSplitDesc& desc);
 
     // 1 つの分割の正射影を決める値。
@@ -60,8 +60,8 @@ namespace SDEngine::RenderPipeline
         float radius = 0.0f;
     };
 
-    // 分割の視錐台を囲む球で正射影の大きさを決め、射影の原点をテクセルの単位にスナップする（カメラが動いても影が揺れない。
-    // D-RND-05）。GPU を使わない。
+    // 分割の視錐台を囲む球で正射影の大きさを決め、射影の原点をテクセルの単位にスナップする（カメラが動いても影が揺れない）。
+    // GPU を使わない。
     [[nodiscard]] CascadeProjection ComputeCascadeProjection(const CascadeProjectionDesc& desc);
 
     // Directional の CSM 全体。

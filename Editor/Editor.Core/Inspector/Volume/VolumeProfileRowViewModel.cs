@@ -6,9 +6,9 @@ using SDEngine.Editor.Core.Project;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Volume の Inspector の Profile の行（S-02。「Profile ｜ 名前 ｜ [New] [Clone]」）。Volume の <c>profile</c> のパスと、そのファイルを読んだ
+/// Volume の Inspector の Profile の行（「Profile ｜ 名前 ｜ [New] [Clone]」）。Volume の <c>profile</c> のパスと、そのファイルを読んだ
 /// Profile の名前（未保存のときは名前のあとに *）を出す。既にある Profile は、ドロップ（<see cref="Drop"/>）と選択リスト
-/// （<see cref="CreatePicker"/>）で欄に割り当てる（FR-INS-07。<c>profile</c> は GUID の文字列で保存する。D-VOL-11）。
+/// （<see cref="CreatePicker"/>）で欄に割り当てる（<c>profile</c> は GUID の文字列で保存する）。
 /// </summary>
 public sealed class VolumeProfileRowViewModel : InspectorRowViewModel, IDisposable
 {

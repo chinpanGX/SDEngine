@@ -5,7 +5,7 @@
 
 namespace SDEngine::Scene
 {
-    // 時刻（0.0 が 0 時、1.0 が 24 時）と Orbit Tilt（度）から、地面から太陽へ向かう単位ベクトルを返す（D-TOD-02）。
+    // 時刻（0.0 が 0 時、1.0 が 24 時）と Orbit Tilt（度）から、地面から太陽へ向かう単位ベクトルを返す。
     // 左手系、Y-up で、+X が東、+Z が北。時刻 0.25 で東の地平、0.5 で南中。
     [[nodiscard]] Float3 ComputeSunDirection(float time, float orbit_tilt_degrees) noexcept;
 

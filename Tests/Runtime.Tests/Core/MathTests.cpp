@@ -18,7 +18,7 @@ namespace
     }
 }
 
-TEST_CASE("the Reverse-Z projection maps near to depth 1 and far to depth 0") // D-CNV-02
+TEST_CASE("the Reverse-Z projection maps near to depth 1 and far to depth 0")
 {
     const Matrix4x4 projection = MakePerspectiveReverseZ(std::numbers::pi_v<float> / 3, 16.0f / 9.0f, 0.1f, 1000.0f);
     CHECK(ProjectedDepth(projection, 0.1f) == doctest::Approx(1.0).epsilon(1e-5));
@@ -27,7 +27,7 @@ TEST_CASE("the Reverse-Z projection maps near to depth 1 and far to depth 0") //
     CHECK(ProjectedDepth(projection, 1.0f) > ProjectedDepth(projection, 10.0f));
 }
 
-TEST_CASE("matrices use row vectors: the first matrix is applied first") // 02_規約の掛け順
+TEST_CASE("matrices use row vectors: the first matrix is applied first")
 {
     const Matrix4x4 scale_then_move = Multiply(MakeScaling({2, 2, 2}), MakeTranslation({1, 0, 0}));
     const Float3 point = TransformPoint({1, 1, 1}, scale_then_move);
@@ -54,7 +54,7 @@ TEST_CASE("a look rotation turns +Z to the forward direction")
     CHECK(forward.z == doctest::Approx(0).epsilon(1e-5));
 }
 
-TEST_CASE("glTF matrices are converted to left-handed row-vector form") // D-CNV-01
+TEST_CASE("glTF matrices are converted to left-handed row-vector form")
 {
     // glTF（列ベクトル、列優先）で (1, 2, 3) へ移動する行列。
     const float translation[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1};
@@ -82,4 +82,25 @@ TEST_CASE("bounds are expanded by the eight transformed corners")
     CHECK(rotated.min.z == doctest::Approx(-1).epsilon(1e-5));
     CHECK(rotated.max.z == doctest::Approx(3).epsilon(1e-5));
     CHECK(TransformBounds(Bounds{}, rotate_quarter).IsEmpty());
+}
+
+TEST_CASE("Float3 Add, Subtract, Scale, Dot and Length follow the component formulas")
+{
+    const SDEngine::Float3 a{1.0f, 2.0f, 3.0f};
+    const SDEngine::Float3 b{4.0f, -5.0f, 6.0f};
+    CHECK(SDEngine::Add(a, b) == SDEngine::Float3{5.0f, -3.0f, 9.0f});
+    CHECK(SDEngine::Subtract(a, b) == SDEngine::Float3{-3.0f, 7.0f, -3.0f});
+    CHECK(SDEngine::Scale(a, 2.0f) == SDEngine::Float3{2.0f, 4.0f, 6.0f});
+    CHECK(SDEngine::Dot(a, b) == 12.0f);
+    CHECK(SDEngine::Length(SDEngine::Float3{3.0f, 4.0f, 0.0f}) == 5.0f);
+}
+
+TEST_CASE("Float3 Normalize divides by the length, and returns the fallback at or below epsilon")
+{
+    const SDEngine::Float3 fallback{0.0f, 1.0f, 0.0f};
+    CHECK(SDEngine::Normalize(SDEngine::Float3{0.0f, 0.0f, 2.0f}, fallback) == SDEngine::Float3{0.0f, 0.0f, 1.0f});
+    CHECK(SDEngine::Normalize(SDEngine::Float3{0.0f, 0.0f, 0.0f}, fallback) == fallback);
+    CHECK(SDEngine::Normalize(SDEngine::Float3{0.5f, 0.0f, 0.0f}, fallback, 0.5f) == fallback);
+    CHECK(SDEngine::Normalize(SDEngine::Float3{1.0f, 0.0f, 0.0f}, fallback, 0.5f) ==
+          SDEngine::Float3{1.0f, 0.0f, 0.0f});
 }

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-07 受け入れ条件 1（並び。D-EDT-27）。Unity の配列の見せ方: 要素の数、要素ごとの欄、「+」と「−」。並べ替えは作らない。
+// アセット参照フィールドの並び。Unity の配列の見せ方: 要素の数、要素ごとの欄、「+」と「−」。並べ替えは作らない。
 public sealed class AssetReferenceListFieldViewModelTests : IDisposable
 {
     // Mesh Renderer の materials と同じ形（schema.json の型情報）
@@ -181,7 +181,7 @@ public sealed class AssetReferenceListFieldViewModelTests : IDisposable
         return $$"""{"category":"Rendering","classId":114,"formerNames":[],"serializedVersion":1,"type":"{{type}}","fields":[{{fieldJson}}]}""";
     }
 
-    // リポジトリの schema.json の MeshRenderer.materials そのもの（FR-INS-05 の型情報）
+    // リポジトリの schema.json の MeshRenderer.materials そのもの（型情報）
     private static string RealMaterialsField()
     {
         var root = JsonNode.Parse(RepoFile.Read("Editor/Editor.Core/Protocol/schema.json"))!;

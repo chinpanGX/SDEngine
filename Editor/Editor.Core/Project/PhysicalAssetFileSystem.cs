@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Project;
 
 /// <summary>
-/// ディスク上の <see cref="IAssetFileSystem"/>（FR-PRJ-01）。<c>root</c>（リポジトリの直下）からの相対パスを「/」区切りで受け渡す。
+/// ディスク上の <see cref="IAssetFileSystem"/>。<c>root</c>（リポジトリの直下）からの相対パスを「/」区切りで受け渡す。
 /// 読めないフォルダ（権限、途中で消えた）は、無いものとして空を返す。
 /// </summary>
 public sealed class PhysicalAssetFileSystem : IAssetFileSystem

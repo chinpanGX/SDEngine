@@ -8,7 +8,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Scene;
 
 /// <summary>
-/// File メニューの New Scene、Open Scene、Save、Save As（FR-EDT-09）。Unity と同じく、未保存の変更があれば、
+/// File メニューの New Scene、Open Scene、Save、Save As。Unity と同じく、未保存の変更があれば、
 /// 別のシーンに替える前に確認する（<see cref="UnsavedChangesGuard"/>）。
 /// </summary>
 public sealed class SceneFileCommands

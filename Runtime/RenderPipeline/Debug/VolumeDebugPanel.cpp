@@ -23,12 +23,12 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
-// 「Volume」パネル（FR-DBG-06。S-08）。Rendering Debugger の登録の仕組み（FR-DBG-01）に、このファイル 1 つで足す。
+// 「Volume」パネル。Rendering Debugger の登録の仕組みに、このファイル 1 つで足す。
 // 選んだ Camera に影響している Volume（Volume Mask を通り t > 0 のもの）を適用順に出す表と、選んだ Component の
 // パラメータごとの Default、各 Volume の値と override、Result の表を書く。値は、VolumeManager のブレンドを
 // VolumeBlendTrace を付けてもう一度行って得る（値を書くのは、パネルが購読されているときだけ）。
 // パラメータの表の 1 行は 1 つの値（parameter、source、value、override）。Default、各 Volume、Result の順に並ぶ。
-// 表の列の数は定義で固定なので、S-08 のように Volume を列にはできない。
+// 表の列の数は定義で固定なので、Volume ごとに列を作ることはできない。
 namespace SDEngine::RenderPipeline
 {
     namespace
@@ -117,11 +117,6 @@ namespace SDEngine::RenderPipeline
         {
             std::string name = EntityName(volume.entity);
             return name.empty() ? "Volume" : name;
-        }
-
-        Vector3 ToVector3(const Float3& value)
-        {
-            return Vector3{value.x, value.y, value.z};
         }
 
         class VolumeDebugPanel final : public IDebugPanel

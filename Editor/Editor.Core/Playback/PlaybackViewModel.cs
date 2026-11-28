@@ -8,12 +8,12 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Playback;
 
 /// <summary>
-/// 再生、一時停止、コマ送りのコマンド（FR-TIME-01）。押したら <c>SetPlayState</c>（制御のコマンド。seq 無し）を送る。
+/// 再生、一時停止、コマ送りのコマンド。押したら <c>SetPlayState</c>（制御のコマンド。seq 無し）を送る。
 /// 表示の状態（<see cref="State"/>）は、送った値ではなく、ランタイムが返す <c>PlayStateChanged</c> で更新する
-/// （ランタイムが確認した状態だけを見せる）。接続が切れたら <c>stopped</c> に戻す（notes C §3）。
-/// 停止（FR-TIME-02）は、<c>SetPlayState(stopped)</c> を送り、続けて <see cref="SyncSession"/> に全体送り（きっかけ <c>PlayStop</c>）を頼む。
-/// 再生中に再生のコマンドを押したときも、停止になる（S-01 に停止のボタンは無い）。確認した状態は <see cref="SyncSession.PlayState"/> にも写す。
-/// Time Scale（FR-TIME-03）は 0〜4 に丸め、変わったら <c>SetTimeScale</c> を送る。シーンにもエディタの設定にも保存せず、
+/// （ランタイムが確認した状態だけを見せる）。接続が切れたら <c>stopped</c> に戻す。
+/// 停止は、<c>SetPlayState(stopped)</c> を送り、続けて <see cref="SyncSession"/> に全体送り（きっかけ <c>PlayStop</c>）を頼む。
+/// 再生中に再生のコマンドを押したときも、停止になる（停止のボタンは無い）。確認した状態は <see cref="SyncSession.PlayState"/> にも写す。
+/// Time Scale は 0〜4 に丸め、変わったら <c>SetTimeScale</c> を送る。シーンにもエディタの設定にも保存せず、
 /// エディタを開いている間だけの値にする。ランタイムは既定 1 で始まるので、つなぎ直したときに 1 でなければ送り直す。
 /// </summary>
 public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
@@ -22,7 +22,7 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     public const string Playing = "playing";
     public const string Paused = "paused";
 
-    /// <summary>Time Scale の範囲（N-17-06）。丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。</summary>
+    /// <summary>Time Scale の範囲。丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。</summary>
     public const double MinTimeScale = 0.0;
 
     public const double MaxTimeScale = 4.0;
@@ -72,7 +72,7 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
 
     public ICommand PauseCommand => _pause;
 
-    /// <summary>停止: <c>SetPlayState(stopped)</c> を送り、全体送り（<c>PlayStop</c>）を頼む。エディタのデータは再生の影響を受けないので、そのまま送る（Q-PLAY-02）。</summary>
+    /// <summary>停止: <c>SetPlayState(stopped)</c> を送り、全体送り（<c>PlayStop</c>）を頼む。エディタのデータは再生の影響を受けないので、そのまま送る（再生中の編集は残す）。</summary>
     public ICommand StopCommand => _stop;
 
     /// <summary>Paused のときだけ使える。</summary>

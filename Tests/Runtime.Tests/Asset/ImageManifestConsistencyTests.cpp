@@ -8,7 +8,7 @@
 #include "Asset/ImageManifest.h"
 #include "Common/TestFiles.h"
 
-// マニフェストが一覧の正（FR-TST-04）。マニフェストに無い画像があると、L2 が画像を取りこぼす。
+// マニフェストが一覧の正。マニフェストに無い画像があると、L2 が画像を取りこぼす。
 // 項目に画像が無いのは、承認待ちの候補をまだ作っていないときだけ（approved が false。L2 の最初の実行で作る）。
 TEST_CASE("every image in Tests/Images has a manifest entry and every entry has an image or is pending")
 {

@@ -3,7 +3,7 @@
 #include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewOptions.h"
 
-// FR-SV-06: SetViewOptions の Gizmos（グリッド、アイコン、Volume）の値。
+// SetViewOptions の Gizmos（グリッド、アイコン、Volume）の値。
 namespace
 {
     using SDEngine::EditorLink::Envelope;
@@ -57,7 +57,43 @@ TEST_CASE("ViewCameraService applies the Gizmos of SetViewOptions and keeps the 
     CHECK(service.GetCamera().GetSpeed() == doctest::Approx(7.0f));
 }
 
-// FR-SV-08: SetViewOptions の renderMode（描画モードとデバッグ表示）。
+// viewId が Game View の SetViewOptions は、Stats、Aspect、Res を Game View の設定に入れる。Scene View
+// の設定は変えない。
+TEST_CASE("ViewCameraService keeps the Game View options of SetViewOptions apart from the Scene View")
+{
+    using SDEngine::RenderPipeline::GameViewAspect;
+    using SDEngine::RenderPipeline::GameViewResolution;
+    ViewCameraService service({.test_mode = true}, {}, {});
+    CHECK_FALSE(service.GetGameViewOptions().show_stats);
+    CHECK(service.GetGameViewOptions().aspect == GameViewAspect::Free);
+    CHECK(service.GetGameViewOptions().resolution == GameViewResolution::Panel);
+
+    SetViewOptions scene_message = Make(true, true, true);
+    scene_message.camera_speed = 7.0f;
+    REQUIRE(service.HandleMessage(MakeEnvelope(scene_message)));
+
+    SetViewOptions game_message = Make(false, false, false);
+    game_message.view_id = SDEngine::EditorLink::GAME_VIEW_ID;
+    game_message.show_stats = true;
+    game_message.aspect = "16:10";
+    game_message.resolution = {.width = 1280, .height = 720};
+    REQUIRE(service.HandleMessage(MakeEnvelope(game_message)));
+
+    CHECK(service.GetGameViewOptions().show_stats);
+    CHECK(service.GetGameViewOptions().aspect == GameViewAspect::R16x10);
+    CHECK(service.GetGameViewOptions().resolution == GameViewResolution::R1280x720);
+    CHECK(service.GetViewOptions().show_grid);
+    CHECK(service.GetCamera().GetSpeed() == doctest::Approx(7.0f));
+
+    // 選択肢に無い値は、既定（Free Aspect、Panel）に戻す。
+    game_message.aspect = "21:9";
+    game_message.resolution = {.width = 123, .height = 456};
+    REQUIRE(service.HandleMessage(MakeEnvelope(game_message)));
+    CHECK(service.GetGameViewOptions().aspect == GameViewAspect::Free);
+    CHECK(service.GetGameViewOptions().resolution == GameViewResolution::Panel);
+}
+
+// SetViewOptions の renderMode（描画モードとデバッグ表示）。
 TEST_CASE("SetViewOptions puts the render mode into the settings of that view")
 {
     using SDEngine::RenderPipeline::DebugViewMode;

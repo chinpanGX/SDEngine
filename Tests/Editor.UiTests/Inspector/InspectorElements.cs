@@ -4,7 +4,7 @@ using FlaUI.Core.AutomationElements;
 namespace SDEngine.Editor.UiTests;
 
 /// <summary>
-/// Inspector パネルの要素を、UI 自動化の ID で読む窓口（FR-INS-05）。ID の決まりは <c>Inspector.&lt;コンポーネントの型名&gt;.&lt;フィールド名&gt;</c>:
+/// Inspector パネルの要素を、UI 自動化の ID で読む窓口。ID の決まりは <c>Inspector.&lt;コンポーネントの型名&gt;.&lt;フィールド名&gt;</c>:
 /// ヘッダは <c>….Header</c>、行のラベルは <c>….&lt;フィールド名&gt;.Label</c>（見出しの行は <c>.Heading</c>）、
 /// Transform の軸の欄は <c>Inspector.Transform.localPosition.X</c>（軸のラベルは <c>….X.Label</c>）。
 /// 要素は、画面に出ている順（UI 自動化の木の順）で返す。画素は見ない。

@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Debugger;
 
 /// <summary>
-/// Rendering Debugger パネルの上の行（S-07）の ViewModel。今は Capture (PIX) のボタンだけを置く（FR-DBG-08）。
+/// Rendering Debugger パネルの上の行の ViewModel。今は Capture (PIX) のボタンだけを置く。
 /// ボタンを押すと「キャプチャを要求」の状態（<see cref="IsCaptureRequested"/>）にして、ランタイムへ <c>CapturePix</c> を送る。
 /// ランタイムが PIX を使えるか（<c>PixStatus</c>）を返すまで、つながっていないとき、要求のあとの返事（<c>PixCaptured</c>）が来るまでは、
 /// ボタンを無効にする。

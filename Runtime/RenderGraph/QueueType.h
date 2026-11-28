@@ -5,8 +5,8 @@
 
 namespace SDEngine::RenderGraph
 {
-    // パスを実行するキュー（FR-RG-06 のデバッガ連携で表示する）。今は Graphics だけで、すべてのパスが使う。
-    // Compute は Async Compute（FR-RG-08）で足す。
+    // パスを実行するキュー（デバッガに表示する）。今は Graphics だけで、すべてのパスが使う。
+    // Compute は Async Compute で足す。
     enum class QueueType : uint8_t
     {
         Graphics,

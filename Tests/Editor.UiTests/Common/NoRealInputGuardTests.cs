@@ -4,7 +4,7 @@ using Xunit;
 namespace SDEngine.Editor.UiTests;
 
 /// <summary>
-/// UI テストが本物の入力（マウス、キーボード、フォーカス）を使わないことの見張り（D-PH-31）。
+/// UI テストが本物の入力（マウス、キーボード、フォーカス）を使わないことの見張り。
 /// 利用者の入力を奪うため、イベント（UI Automation のパターン）か PostMessage/SendMessage で書く。
 /// どうしても本物の入力が要る行だけ、同じ行に `// 本物の入力: <理由>` の注を付ける。
 /// </summary>

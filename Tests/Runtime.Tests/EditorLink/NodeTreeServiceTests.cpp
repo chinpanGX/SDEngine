@@ -9,7 +9,7 @@
 #include "Common/TestFiles.h"
 #include "EditorLink/NodeTreeService.h"
 
-// FR-PLC-02: QueryNodeTree。GUID の表でモデルを引き、ノード構成（ノード、メッシュ、マテリアル）を答える。
+// QueryNodeTree。GUID の表でモデルを引き、ノード構成（ノード、メッシュ、マテリアル）を答える。
 namespace
 {
     using SDEngine::Asset::AssetRegistry;
