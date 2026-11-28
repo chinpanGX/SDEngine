@@ -24,7 +24,7 @@
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 
-// FR-SV-04 クリック選択（ID バッファ）の GPU の部分。メッシュとアイコンの番号、深度での前後、読み戻し。
+// クリック選択（ID バッファ）の GPU の部分。メッシュとアイコンの番号、深度での前後、読み戻し。
 namespace
 {
     namespace Rhi = SDEngine::RenderHardwareInterface;

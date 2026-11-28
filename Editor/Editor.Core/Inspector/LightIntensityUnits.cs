@@ -1,6 +1,6 @@
 namespace SDEngine.Editor.Core.Inspector;
 
-/// <summary>Light の Intensity の単位の表（Type ごと。D-EDT-17 の (6)）。</summary>
+/// <summary>Light の Intensity の単位の表（Type ごと）。</summary>
 public static class LightIntensityUnits
 {
     /// <summary>表を使うコンポーネントの型名。</summary>

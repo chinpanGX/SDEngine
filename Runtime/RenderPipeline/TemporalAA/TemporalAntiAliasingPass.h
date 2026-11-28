@@ -23,7 +23,7 @@ namespace SDEngine::RenderPipeline
     // 現在のフレームを混ぜる割合の既定（URP 17.7.0 の TemporalAA.cs の m_FrameInfluence）。
     inline constexpr float TAA_FRAME_INFLUENCE = 0.1f;
 
-    // TAA のパスの入力（FR-RND-06）。history が nullptr なら TAA を掛けない。
+    // TAA のパスの入力。history が nullptr なら TAA を掛けない。
     struct TemporalAntiAliasingInputs
     {
         RenderGraph::TextureHandle scene_color;    // プリエクスポージャ済みの HDR（ジッタあり）

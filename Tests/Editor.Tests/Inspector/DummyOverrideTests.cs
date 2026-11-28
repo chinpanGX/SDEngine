@@ -8,9 +8,9 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-VOL-03: テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。型情報は、ランタイムが書いたリポジトリの
+// テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。型情報は、ランタイムが書いたリポジトリの
 // schema.json（Editor/Editor.Core/Protocol/schema.json）をそのまま使う。
-// 受け入れ条件 1（編集と保存。往復は完全一致）、2（Add Override の候補にダミー 2 種）、3（追加 → 編集 → 保存 → 読み込みの往復）。
+// 編集と保存（往復は完全一致）、Add Override の候補にダミー 2 種、追加 → 編集 → 保存 → 読み込みの往復。
 public sealed class DummyOverrideTests : IDisposable
 {
     private const string A = "DummyOverrideA";
@@ -60,7 +60,7 @@ public sealed class DummyOverrideTests : IDisposable
     [Fact]
     public void The_dummy_overrides_are_not_offered_as_components()
     {
-        // Add Component の候補（components）には出さない（D-VOL-14）。
+        // Add Component の候補（components）には出さない。
         Assert.DoesNotContain(_schema.Components, component => component.TypeName is A or B);
         Assert.NotNull(_schema.FindVolumeOverride(A));
         Assert.NotNull(_schema.FindVolumeOverride(B));

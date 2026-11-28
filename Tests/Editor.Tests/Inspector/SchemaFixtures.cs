@@ -45,7 +45,7 @@ internal static class SchemaFixtures
     {
         var root = JsonNode.Parse(RepoFile.Read("Editor/Editor.Core/Protocol/schema.json"))!.AsObject();
         var components = root["components"]!.AsArray();
-        // schema.json に本物の Light と Camera（FR-INS-05）が入ったので、このテスト用の小さな型に置き換える。
+        // schema.json に本物の Light と Camera が入ったので、このテスト用の小さな型に置き換える。
         foreach (var real in components.Where(component => component!["type"]!.GetValue<string>() is "Light" or "Camera").ToList())
         {
             components.Remove(real);

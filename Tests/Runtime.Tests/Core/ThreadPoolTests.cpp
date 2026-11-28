@@ -15,7 +15,7 @@
 #include "Core/TaskVoid.h"
 #include "Core/ThreadPool.h"
 
-TEST_CASE("worker count is the core count minus 3, at least 1")  // 受け入れ条件 2
+TEST_CASE("worker count is the core count minus 3, at least 1")
 {
     CHECK(SDEngine::Detail::CalculateWorkerCount(16) == 13);
     CHECK(SDEngine::Detail::CalculateWorkerCount(5) == 2);
@@ -23,7 +23,7 @@ TEST_CASE("worker count is the core count minus 3, at least 1")  // 受け入れ
     CHECK(SDEngine::Detail::CalculateWorkerCount(2) == 1);
     CHECK(SDEngine::Detail::CalculateWorkerCount(0) == 1);
 
-    // コア数は論理プロセッサの数（D-ENG-55）
+    // コア数は論理プロセッサの数
     const uint32_t logical = std::max(1u, std::thread::hardware_concurrency());
     CHECK(SDEngine::Detail::GetCoreCount() == logical);
     SDEngine::TaskScheduler scheduler;
@@ -70,7 +70,7 @@ namespace
 
     SDEngine::TaskVoid AddWorkerResult(std::shared_ptr<std::atomic<int32_t>> sum)
     {
-        // 続きの登録と、ワーカーでの終わりが競合する（FR-TASK-01）。
+        // 続きの登録と、ワーカーでの終わりが競合する。
         const int32_t value = co_await SDEngine::Async::RunOnThreadPool([] { return 21; });
         sum->fetch_add(value);
     }
@@ -121,9 +121,9 @@ namespace
     }
 }
 
-TEST_CASE("SwitchToThreadPool moves to a worker and SwitchToMainThread comes back")  // 受け入れ条件 1
+TEST_CASE("SwitchToThreadPool moves to a worker and SwitchToMainThread comes back")
 {
-    SDEngine::TaskScheduler scheduler;  // 作ったスレッドがメインスレッド（D-ENG-55）
+    SDEngine::TaskScheduler scheduler; // 作ったスレッドがメインスレッド
     auto ids = std::make_shared<ThreadIds>();
     SwitchBackAndForth(ids).Forget();
     SDEngine::Tests::PumpMainThreadUntil(scheduler, [&] { return ids->done.load(); });
@@ -143,18 +143,19 @@ TEST_CASE("RunOnThreadPool runs the function on a worker and returns its value")
     CHECK(ids->worker != std::this_thread::get_id());
 }
 
-TEST_CASE("SwitchToMainThread on the main thread continues immediately")  // D-ENG-55
+TEST_CASE("SwitchToMainThread on the main thread continues immediately")
 {
     SDEngine::TaskScheduler scheduler;
     auto continued = std::make_shared<bool>(false);
     [](std::shared_ptr<bool> out) -> SDEngine::TaskVoid {
         co_await SDEngine::Async::SwitchToMainThread();
         *out = true;
-    }(continued).Forget();
-    CHECK(*continued);  // 列を回さなくても続いている
+    }(continued)
+                                         .Forget();
+    CHECK(*continued); // 列を回さなくても続いている
 }
 
-TEST_CASE("destroying TaskScheduler stops the workers and drops queued continuations")  // D-ENG-55
+TEST_CASE("destroying TaskScheduler stops the workers and drops queued continuations")
 {
     const int64_t frames_before = LiveFrames();
     auto reached = std::make_shared<std::atomic<bool>>(false);
@@ -172,15 +173,14 @@ TEST_CASE("destroying TaskScheduler stops the workers and drops queued continuat
     }
 
     CHECK_FALSE(*resumed);
-    CHECK(LiveFrames() == frames_before);  // 破棄した続きのフレームが漏れていない
-    CHECK(reached.use_count() == 1);       // フレームが持っていた引数も消えている
+    CHECK(LiveFrames() == frames_before); // 破棄した続きのフレームが漏れていない
+    CHECK(reached.use_count() == 1);      // フレームが持っていた引数も消えている
 }
 
 namespace
 {
     // 列を回さずにスケジューラを破棄して、待つ側のフレームも漏れず、二重に破棄されないことを確かめる。
-    template <typename Starter>
-    void CheckAwaitingFramesAreDestroyed(Starter start)
+    template <typename Starter> void CheckAwaitingFramesAreDestroyed(Starter start)
     {
         const int64_t frames_before = LiveFrames();
         auto reached = std::make_shared<std::atomic<bool>>(false);
@@ -199,21 +199,20 @@ namespace
         }
 
         CHECK_FALSE(*resumed);
-        CHECK(LiveFrames() == frames_before);  // 待つ側のフレームも、漏れずに破棄されている
-        CHECK(reached.use_count() == 1);       // 待つ側のフレームが持っていた引数も消えている
-        CHECK(suspended.use_count() == 1);     // 待たれる側のフレームの引数も消えている
+        CHECK(LiveFrames() == frames_before); // 待つ側のフレームも、漏れずに破棄されている
+        CHECK(reached.use_count() == 1);      // 待つ側のフレームが持っていた引数も消えている
+        CHECK(suspended.use_count() == 1);    // 待たれる側のフレームの引数も消えている
         CHECK(resumed.use_count() == 1);
     }
 }
 
-TEST_CASE("destroying TaskScheduler also destroys the coroutine awaiting a queued Task")  // D-ENG-64
+TEST_CASE("destroying TaskScheduler also destroys the coroutine awaiting a queued Task")
 {
-    CheckAwaitingFramesAreDestroyed([](auto reached, auto suspended, auto resumed) {
-        AwaitTaskInMainQueue(reached, suspended, resumed).Forget();
-    });
+    CheckAwaitingFramesAreDestroyed(
+        [](auto reached, auto suspended, auto resumed) { AwaitTaskInMainQueue(reached, suspended, resumed).Forget(); });
 }
 
-TEST_CASE("destroying TaskScheduler destroys a chain of awaiting Tasks")  // D-ENG-64
+TEST_CASE("destroying TaskScheduler destroys a chain of awaiting Tasks")
 {
     CheckAwaitingFramesAreDestroyed([](auto reached, auto suspended, auto resumed) {
         AwaitNestedTaskInMainQueue(reached, suspended, resumed).Forget();
@@ -254,7 +253,7 @@ namespace
     }
 }
 
-TEST_CASE("destroying TaskScheduler leaves a running Task to its owner, which destroys it")  // D-ENG-65
+TEST_CASE("destroying TaskScheduler leaves a running Task to its owner, which destroys it")
 {
     const int64_t frames_before = LiveFrames();
     auto suspended = std::make_shared<std::atomic<bool>>(false);
@@ -266,13 +265,13 @@ TEST_CASE("destroying TaskScheduler leaves a running Task to its owner, which de
             WaitUntilSuspended(suspended);
             // 列を回さずに破棄する。持ち主（task）は生きている
         }
-        CHECK(LiveFrames() == frames_before + 1);  // 持ち主が生きているので、フレームは破棄されない
+        CHECK(LiveFrames() == frames_before + 1); // 持ち主が生きているので、フレームは破棄されない
     }
-    CHECK(LiveFrames() == frames_before);  // 持ち主の破棄で片付く（漏れも二重の破棄も無い）
+    CHECK(LiveFrames() == frames_before); // 持ち主の破棄で片付く（漏れも二重の破棄も無い）
     CHECK(suspended.use_count() == 1);
 }
 
-TEST_CASE("co_await on a running Task left by TaskScheduler throws OperationCanceledException")  // D-ENG-65
+TEST_CASE("co_await on a running Task left by TaskScheduler throws OperationCanceledException")
 {
     const int64_t frames_before = LiveFrames();
     auto suspended = std::make_shared<std::atomic<bool>>(false);
@@ -294,12 +293,13 @@ TEST_CASE("co_await on a running Task left by TaskScheduler throws OperationCanc
 
 TEST_CASE("the current scheduler is the one that was created")
 {
-    // 2 つ目を作ると Check で止まる（プログラムのバグ）ので、ここでは今のスケジューラが作ったものであることだけ確かめる。
+    // 2 つ目を作ると Check
+    // で止まる（プログラムのバグ）ので、ここでは今のスケジューラが作ったものであることだけ確かめる。
     SDEngine::TaskScheduler scheduler;
     CHECK(&SDEngine::TaskScheduler::GetCurrent() == &scheduler);
 }
 
-TEST_CASE("1000 switches are resumed exactly once each")  // 取りこぼしと二重の再開が無い
+TEST_CASE("1000 switches are resumed exactly once each") // 取りこぼしと二重の再開が無い
 {
     const int64_t frames_before = LiveFrames();
     {
@@ -318,7 +318,7 @@ TEST_CASE("1000 switches are resumed exactly once each")  // 取りこぼしと�
     CHECK(LiveFrames() == frames_before);
 }
 
-TEST_CASE("a Task that finishes on a worker is awaited exactly once")  // FR-TASK-01 の競合
+TEST_CASE("a Task that finishes on a worker is awaited exactly once")
 {
     const int64_t frames_before = LiveFrames();
     {

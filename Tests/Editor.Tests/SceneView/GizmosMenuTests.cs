@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-06: Gizmos メニュー（Grid、Icons、Volume）の切り替え。送るのは SceneViewOptions だけで、いつも今の値をすべて載せる。
+// Gizmos メニュー（Grid、Icons、Volume）の切り替え。送るのは SceneViewOptions だけで、いつも今の値をすべて載せる。
 public sealed class GizmosMenuTests
 {
     private static (FakeRuntimeChannel Channel, SceneViewViewModel View) Build(bool connected = true)
@@ -101,7 +101,7 @@ public sealed class GizmosMenuTests
 
         view.Toolbar.ToggleGridCommand.Execute(null);
 
-        // 表示の切り替えはドキュメントの編集ではない（D-EDT-10）。送るのは SetViewOptions だけ。
+        // 表示の切り替えはドキュメントの編集ではない。送るのは SetViewOptions だけ。
         Assert.Single(channel.Sent<SetViewOptions>());
         Assert.Single(channel.SentEnvelopes);
     }

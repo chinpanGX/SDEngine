@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Schema;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>型情報の 1 フィールドから、型ごとの行の ViewModel を作るテスト用の部品（FR-INS-03）。</summary>
+/// <summary>型情報の 1 フィールドから、型ごとの行の ViewModel を作るテスト用の部品。</summary>
 internal static class FieldFixture
 {
     /// <summary>フィールド 1 つ（schema.json の形の JSON）だけを持つ型情報から、その行を作る。</summary>

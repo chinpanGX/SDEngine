@@ -7,11 +7,11 @@ namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
 /// <see cref="SceneDocument.Changed"/>（変更の通知）を受けて、ランタイムへ送る命令の <see cref="Envelope"/> を作り、
-/// <see cref="IRuntimeChannel"/> で送る（FR-EDT-03）。
+/// <see cref="IRuntimeChannel"/> で送る。
 /// 1 回の通知の <see cref="FieldsChanged"/> は 1 つの <c>SetFields</c> にまとめる。1 回の通知に変化が 2 つ以上あるときは、
 /// 1 つの <c>Batch</c> にする（Undo 1 回の単位）。
-/// つながっていないあいだは送らない（つないだときの全体送りで追いつく。FR-EDT-14）。
-/// 通し番号（<c>epoch</c>、<c>seq</c>）は FR-EDT-14 の <c>SyncSession</c> が付ける。
+/// つながっていないあいだは送らない（つないだときの全体送りで追いつく）。
+/// 通し番号（<c>epoch</c>、<c>seq</c>）は <c>SyncSession</c> が付ける。
 /// </summary>
 public sealed class EditCommandBuilder : IDisposable
 {
@@ -150,7 +150,7 @@ public sealed class EditCommandBuilder : IDisposable
                     Fields = fields,
                 }));
             default:
-                // DocumentReplaced は、全体送り（FR-EDT-14）で運ぶ。
+                // DocumentReplaced は、全体送りで運ぶ。
                 return null;
         }
     }

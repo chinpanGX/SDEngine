@@ -15,7 +15,7 @@ namespace
     constexpr const char* KNOWN_PROFILE_GUID = "6a0000000000000000000000000000f2";
 }
 
-TEST_CASE("render pipeline asset defaults match S-10")
+TEST_CASE("render pipeline asset defaults match the specified defaults")
 {
     const SDEngine::Asset::RenderPipelineAssetDesc desc;
     CHECK(desc.shadow_max_distance == 150.0f);

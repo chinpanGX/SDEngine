@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// 受け入れ条件（FR-TOON-07）: VRM の Material（MToon）の Inspector に、仕様書 S-11 の節と行が、名前どおりに存在する（画素は判定しない）。
+// MToon マテリアルの Inspector: VRM の Material（MToon）の Inspector に、決まった節と行が、名前どおりに存在する（画素は判定しない）。
 // 本物の Editor.exe を --test-scene と --select-asset "パス#番号"（VRM の Material のサブアセット）で起動する。
 public class MToonMaterialInspectorUiTests
 {
@@ -16,7 +16,7 @@ public class MToonMaterialInspectorUiTests
         var inspector = app.Inspector();
         var labels = inspector.RowLabels("MToon").ToList();
 
-        // 仕様書 S-11 の図の見出しと行を、上から順に並べた全部（実装の表とは別に写した。UV Animation は見出しだけ）。
+        // 画面の図の見出しと行を、上から順に並べた全部（実装の表とは別に写した。UV Animation は見出しだけ）。
         string[] expected =
         [
             "Rendering", "Alpha Mode", "Cutoff", "Double Sided", "Transparent ZWrite", "Render Queue Offset",

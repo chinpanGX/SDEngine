@@ -8,9 +8,9 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Hierarchy;
 
 /// <summary>
-/// Hierarchy パネルの ViewModel（FR-HIE-01）。<see cref="SceneDocument"/> の木を、見えている行だけの平らな並び
+/// Hierarchy パネルの ViewModel。<see cref="SceneDocument"/> の木を、見えている行だけの平らな並び
 /// （<see cref="VisibleRows"/>）にして出す。先頭はシーンの行。WPF の <c>TreeView</c> でなく平らな一覧にするのは、
-/// 仮想化を確実に効かせるため（数百行。Q-PLC-06）。
+/// 仮想化を確実に効かせるため（数百行）。
 /// <see cref="SceneDocument.Changed"/> を受けて、変わった所だけを直す（行のオブジェクトは使い回し、一覧の増減と移動だけを通知する）。
 /// 選択は <see cref="SelectionService"/> が持ち、ここは <see cref="Click"/> などで書き換えて、<see cref="SelectionService.Changed"/> で行の見た目を直す。
 /// UI スレッドだけで使う。使い終わったら <see cref="Dispose"/>。
@@ -28,7 +28,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     private HierarchySearchQuery _query = new("");
     private EntityId? _anchor;
 
-    /// <param name="undo">ドラッグ＆ドロップ（FR-HIE-02）の Undo 先。渡さないときは、ドロップできない（<see cref="Drop"/> が null）。</param>
+    /// <param name="undo">ドラッグ＆ドロップの Undo 先。渡さないときは、ドロップできない（<see cref="Drop"/> が null）。</param>
     public HierarchyViewModel(SceneDocument document, SelectionService selection, UndoStack? undo = null)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -47,17 +47,17 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         _selection.Changed += OnSelectionChanged;
     }
 
-    /// <summary>行のドラッグ＆ドロップ（FR-HIE-02）。Undo の履歴を渡さなかったときは null。</summary>
+    /// <summary>行のドラッグ＆ドロップ。Undo の履歴を渡さなかったときは null。</summary>
     public HierarchyDrop? Drop { get; }
 
     /// <summary>
-    /// Project から落とされたモデルを作る（FR-PRJ-02）。ランタイムとアセットの GUID の表に要るので、作ったあとに、組み立てる側（MainWindow）が渡す。
+    /// Project から落とされたモデルを作る。ランタイムとアセットの GUID の表に要るので、作ったあとに、組み立てる側（MainWindow）が渡す。
     /// 渡していないあいだ（ランタイムの無い環境、テスト）は、Project からのドロップを受けない。
     /// </summary>
     public HierarchyDropHandler? ModelDrop { get; set; }
 
     /// <summary>
-    /// 名前の変更、複製、削除のコマンド（FR-HIE-04）。Edit メニュー、右クリックのメニュー、ショートカット（FR-EDT-07）が同じものを呼ぶ。
+    /// 名前の変更、複製、削除のコマンド。Edit メニュー、右クリックのメニュー、ショートカットが同じものを呼ぶ。
     /// Undo の履歴を渡さなかったときは null。
     /// </summary>
     public HierarchyCommands? Commands { get; }
@@ -84,7 +84,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     public ReadOnlyObservableCollection<HierarchyRowViewModel> VisibleRows { get; }
 
     /// <summary>
-    /// 検索の文字（FR-HIE-06。D-SCOPE-12）。空白で区切った語（名前の一部、<c>t:Light</c> のような種類）をすべて満たすエンティティだけを、
+    /// 検索の文字。空白で区切った語（名前の一部、<c>t:Light</c> のような種類）をすべて満たすエンティティだけを、
     /// 字下げなしの平らな一覧で出す（祖先の行は出さない。Unity と同じ）。一覧の中でも選択と、リネームなどの操作はできる。
     /// 空（空白だけを含む）に戻すとツリーに戻り、選択したエンティティの祖先をすべて開く。
     /// </summary>
@@ -111,7 +111,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     /// <summary>主の選択の行。選んでいない、または検索で見えていない行でも、エンティティがあれば返す。</summary>
     public HierarchyRowViewModel? PrimaryRow => CurrentRow();
 
-    /// <summary>いま選んでいるエンティティ（選んだ順）。ドラッグ＆ドロップ（FR-HIE-02）が、動かすものを決めるのに読む。</summary>
+    /// <summary>いま選んでいるエンティティ（選んだ順）。ドラッグ＆ドロップが、動かすものを決めるのに読む。</summary>
     public IReadOnlyList<EntityId> SelectedIds => _selection.Selected;
 
     /// <summary>行を探す。無ければ null（シーンの行は探せない）。</summary>
@@ -346,7 +346,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         RefreshSceneRow();
     }
 
-    // 検索を消してツリーに戻るとき、選択したエンティティが見えるよう、祖先をすべて開く（D-SCOPE-12）。
+    // 検索を消してツリーに戻るとき、選択したエンティティが見えるよう、祖先をすべて開く。
     private void ExpandAncestorsOfSelection()
     {
         foreach (var id in _selection.Selected)
@@ -467,7 +467,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         }
     }
 
-    // 自分と祖先がすべて有効か（FR-HIE-05）。
+    // 自分と祖先がすべて有効か。
     private bool IsActiveWithAncestors(EntityData entity)
     {
         for (EntityData? current = entity; current is not null; current = current.Parent is { } parent ? _document.Find(parent) : null)

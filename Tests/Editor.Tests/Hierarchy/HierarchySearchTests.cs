@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>Hierarchy の検索（FR-HIE-06）。名前の一部、種類（<c>t:</c>）、空白で区切った語、検索を消したときの展開。</summary>
+/// <summary>Hierarchy の検索。名前の一部、種類（<c>t:</c>）、空白で区切った語、検索を消したときの展開。</summary>
 public sealed class HierarchySearchTests(ITestOutputHelper output)
 {
     private static (SceneDocument, IReadOnlyDictionary<string, EntityId>) Scene() =>
@@ -39,7 +39,7 @@ public sealed class HierarchySearchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ClearingTheSearchExpandsAllAncestorsOfTheSelection()  // 4（受け入れ条件 2）
+    public void ClearingTheSearchExpandsAllAncestorsOfTheSelection()  // 4
     {
         var (document, ids) = TestScenes.Tree("Root(A(B(C)),D)");
         var selection = new SelectionService();
@@ -76,7 +76,7 @@ public sealed class HierarchySearchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void SearchingTheLargeHierarchyTakesAtMost100Ms()  // 6（広げた検索でも FR-HIE-01 の 100 ms を保つ）
+    public void SearchingTheLargeHierarchyTakesAtMost100Ms()  // 6（広げた検索でも Hierarchy のツリー表示の 100 ms を保つ）
     {
         var document = TestScenes.Load(TestPaths.LargeHierarchy);
         var hierarchy = new HierarchyViewModel(document, new SelectionService());

@@ -23,7 +23,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    // PP パイプライン（FR-PP-01）のビューごとの状態。LUT と Uber、Final の PSO を持ち、フレームをまたぐ。
+    // PP パイプラインのビューごとの状態。LUT と Uber、Final の PSO を持ち、フレームをまたぐ。
     // 毎フレーム書き換える値（パラメータ、大きさ、露出）もここに置き、パスの execute からはこのポインタ 1 つで読む（64
     // バイトの制限）。
     struct PostProcessViewState
@@ -40,7 +40,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<ColorGradingLut> lut;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> uber;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_pass;
-        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> color_lookup; // FR-PP-04
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> color_lookup; // Color Lookup
 
         // Render ごとに書き換える。
         ColorGradingParameters parameters;
@@ -48,30 +48,30 @@ namespace SDEngine::RenderPipeline
         uint32_t width = 0;
         uint32_t height = 0;
         bool exposure_warned = false;       // Exposure の未実装の項目の警告を出したか（ビューごとに 1 回）
-        uint64_t stack_hash = 0;            // VolumeStack のハッシュ（LUT の焼き直しの判定。D-PP-02）
+        uint64_t stack_hash = 0;            // VolumeStack のハッシュ（LUT の焼き直しの判定）
         float delta_seconds = 1.0f / 60.0f; // 前のフレームからの経過時間（秒）。呼び出し側が入れる（露出の適応）
         float camera_ev100 = 0.0f;          // カメラの EV100（Physical Camera の露出と、Fixed の基準）
-        std::unique_ptr<ExposureState> exposure_state;         // 露出のバッファと計算（FR-PP-03）
+        std::unique_ptr<ExposureState> exposure_state;         // 露出のバッファと計算
         OutputEncoding output_encoding = OutputEncoding::None; // Final の符号化。出力の形式に合わせる
         bool dither = false;                                   // カメラの Dithering
-        // カメラの背景の色（D-EDT-39）。呼び出し側が毎フレーム入れる。fill_background が true なら、Final が、
+        // カメラの背景の色。呼び出し側が毎フレーム入れる。fill_background が true なら、Final が、
         // background_depth が 0 の画素（何も描かれていない）を background_color（リニア RGB の表示色）で塗る。
         bool fill_background = false;
         float background_color[3] = {0.0f, 0.0f, 0.0f};
         RenderGraph::TextureHandle background_depth;
-        // Final が出力に書く範囲（FR-GV-01。Game View が Res とパネルの大きさから決める）。呼び出し側が毎フレーム
+        // Final が出力に書く範囲（Game View が Res とパネルの大きさから決める）。呼び出し側が毎フレーム
         // 入れる。output_width が 0（既定）なら、出力の左上から width x height に等倍で書く。
         uint32_t output_x = 0;
         uint32_t output_y = 0;
         uint32_t output_width = 0;
         uint32_t output_height = 0;
 
-        // FR-PP-02。frame、dirt_index、grain_index は呼び出し側が AddPostProcessPasses の前に入れる
+        // Bloom とレンズ系の効果の入力。frame、dirt_index、grain_index は呼び出し側が AddPostProcessPasses の前に入れる
         // （Dirt と Film Grain のテクスチャの SRV の番号。0 なら引けていないので掛けない）。
         uint32_t frame = 0;
         uint32_t dirt_index = 0;
         uint32_t grain_index = 0;
-        // FR-PP-04 Color Lookup。呼び出し側が入れる（lookup_index は LUT の SRV の番号。0 なら掛けない）。
+        // Color Lookup。呼び出し側が入れる（lookup_index は LUT の SRV の番号。0 なら掛けない）。
         uint32_t lookup_index = 0;
         uint32_t lookup_size = 0; // LUT の 1 辺（幅 = lookup_size の 2 乗）
         float lookup_contribution = 0.0f;
@@ -106,7 +106,7 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle lens_flare_result; // フレア（Bloom に足す前）
         RenderGraph::TextureHandle lens_flare_output; // Bloom の結果にフレアを足したもの（bloom_result になる）
 
-        // FR-RND-06 TAA。taa_inputs は呼び出し側が AddPostProcessPasses の前に毎フレーム入れる（history が
+        // TAA。taa_inputs は呼び出し側が AddPostProcessPasses の前に毎フレーム入れる（history が
         // nullptr なら掛けない）。ほかは AddTemporalAntiAliasingPass が入れる。
         RenderHardwareInterface::Device* device = nullptr; // 履歴のテクスチャを作るのに使う
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> temporal_aa;
@@ -125,7 +125,7 @@ namespace SDEngine::RenderPipeline
         RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& directory, const char* file,
         RenderHardwareInterface::Format format, const char* pixel_entry = "PSMain");
 
-    // 出力の形式に合う Final の符号化（FR-PP-07）。Rgba8Unorm は sRGB、Rgb10A2Unorm は HDR10、Rgba16Float は
+    // 出力の形式に合う Final の符号化。Rgba8Unorm は sRGB、Rgb10A2Unorm は HDR10、Rgba16Float は
     // scRGB、ほか（Rgba8UnormSrgb）は線形のまま。
     [[nodiscard]] OutputEncoding GetOutputEncoding(RenderHardwareInterface::Format output_format) noexcept;
 }

@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
-/// エディタで開いているシーン 1 つ分の、編集用の正のデータ（D-EDT-03）。エディタで 1 つだけのクラスで、
-/// シーンの保存と読み込み（FR-EDT-09）が、同じクラスに保存先と保存の操作を足す。
+/// エディタで開いているシーン 1 つ分の、編集用の正のデータ。エディタで 1 つだけのクラスで、
+/// シーンの保存と読み込みが、同じクラスに保存先と保存の操作を足す。
 /// 変更はこのクラスの API だけで行い、1 回の呼び出しのあとに <see cref="Changed"/> を 1 回出す。
 /// </summary>
 public sealed class SceneDocument
@@ -55,7 +55,7 @@ public sealed class SceneDocument
     /// <summary>変更の通知のたびに真になり、<see cref="MarkSaved"/> で偽になる。</summary>
     public bool IsDirty { get; private set; }
 
-    /// <summary>環境の設定（RenderSettings。FR-LGT-01）。</summary>
+    /// <summary>環境の設定（RenderSettings）。</summary>
     public EnvironmentSettings Environment => _environment;
 
     /// <summary>環境の設定を変える。同じ値なら何もしない。範囲外の強さは範囲に収める。</summary>
@@ -117,7 +117,7 @@ public sealed class SceneDocument
         return _entities.ContainsKey(id);
     }
 
-    /// <summary>根から深さ優先（親が先、兄弟は並びの順）。シーンのファイルのエンティティの順と同じ（D-ENG-62）。</summary>
+    /// <summary>根から深さ優先（親が先、兄弟は並びの順）。シーンのファイルのエンティティの順と同じ。</summary>
     public IEnumerable<EntityData> Entities()
     {
         var stack = new Stack<EntityId>(Enumerable.Reverse(_roots));

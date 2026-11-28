@@ -10,13 +10,13 @@
 
 namespace
 {
-    // 違ったときに、直し方を失敗のメッセージに出す（D-EDT-20）。
+    // 違ったときに、直し方を失敗のメッセージに出す。
     constexpr const char* UPDATE_HINT =
         "リポジトリの protocol.json / schema.json が、Runtime.exe --emit-protocol の今の出力と違う。"
-        "Tools/sd.ps1 protocol を実行して、書き直したファイルをコミットする（D-EDT-20）";
+        "Tools/sd.ps1 protocol を実行して、書き直したファイルをコミットする";
 }
 
-// 受け入れ条件 4（FR-EDT-02）
+// 型情報の書き出し
 TEST_CASE("the committed protocol.json and schema.json equal the current --emit-protocol output")
 {
     const std::filesystem::path runtime_exe = SDEngine::Tests::RuntimeExePath();

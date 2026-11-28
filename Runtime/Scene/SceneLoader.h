@@ -21,21 +21,21 @@ namespace SDEngine::Scene
         std::string message;
     };
 
-    // GameObject の fileID。エンティティの GUID の下位 64 bit（表記の後ろ 16 桁）を符号付きにしたもの（D-ENG-59 (B)）。
+    // GameObject の fileID。エンティティの GUID の下位 64 bit（表記の後ろ 16 桁）を符号付きにしたもの。
     [[nodiscard]] int64_t EntityFileId(const Guid& guid) noexcept;
 
     // コンポーネントの fileID。エンティティの GUID の 16 バイトに型名の UTF-8 をつないだものの Hash64 を、
-    // 符号付きにしたもの（D-ENG-59 (B)、D-ENG-61 (5)）。保存のたびに変わらない。
+    // 符号付きにしたもの。保存のたびに変わらない。
     [[nodiscard]] int64_t ComponentFileId(const Guid& guid, std::string_view type_name);
 
-    // Asset が読んだシーンのファイルから、エンティティとコンポーネントを scene に作る（D-ENG-61 (8)）。
+    // Asset が読んだシーンのファイルから、エンティティとコンポーネントを scene に作る。
     // すべてのエンティティを作ってから、Transform の m_Father と m_Children で親子と並び順をつなぐ。
-    // 各ドキュメントの serializedVersion が、その型の現行の版でなければエラー（移行はエディタだけ。X-05）。
-    // RenderSettings（クラス ID 104）は Scene の GetRenderSettings に読む（FR-LGT-01）。
+    // 各ドキュメントの serializedVersion が、その型の現行の版でなければエラー（移行はエディタだけ）。
+    // RenderSettings（クラス ID 104）は Scene の GetRenderSettings に読む。
     // このランタイムに登録の無い型のドキュメントは読まずに捨てる。
     // 失敗したとき、scene は途中まで作ったままなので、捨てる。
     [[nodiscard]] Result<void, SceneLoadError> BuildWorld(Scene& scene, const Asset::SceneFileData& file);
 
-    // ParseSceneYaml と BuildWorld をつなぐ入口。YAML の例外はここまでに Result に変わっている（D-ENG-14、D-ENG-24）。
+    // ParseSceneYaml と BuildWorld をつなぐ入口。YAML の例外はここまでに Result に変わっている。
     [[nodiscard]] Result<void, SceneLoadError> LoadSceneYaml(Scene& scene, std::string_view text);
 }

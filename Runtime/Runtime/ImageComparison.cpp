@@ -45,7 +45,8 @@ namespace SDEngine
 
     Result<ImageTolerance, std::string> LoadImageTolerance(const std::filesystem::path& path)
     {
-        // JSON の例外は、ファイルを読む関数の中で捕まえて Result に変える（D-ENG-14 と同じ扱い）。
+        // JSON の例外は、ファイルを読む関数の中で捕まえて Result に変える（rapidyaml の例外を .meta
+        // を読む関数の中で捕まえるのと同じ扱い）。
         try
         {
             std::ifstream stream(path, std::ios::binary);
@@ -99,7 +100,7 @@ namespace SDEngine
 
         if (!std::filesystem::exists(candidate))
         {
-            // 候補が無いときは、今の描画を候補にして承認待ちにする。承認はあとでまとめて利用者が行う（D-PH-09）。
+            // 候補が無いときは、今の描画を候補にして承認待ちにする。承認はあとでまとめて利用者が行う。
             std::error_code error;
             std::filesystem::create_directories(directory, error);
             const auto saved = Asset::SaveImagePng(candidate, image.pixels, image.width, image.height);
@@ -169,7 +170,7 @@ namespace SDEngine
         }
         else if (is_stale)
         {
-            // GPU かドライバが違うと、誤差は合否にしない（40_検証 §3.4）。
+            // GPU かドライバが違うと、誤差は合否にしない。
             result = "GOLDEN-STALE";
             exit_code = ExitCode::GOLDEN_STALE;
         }

@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Selection;
 namespace SDEngine.Editor.Core.Shortcuts;
 
 /// <summary>
-/// F。今の選択があれば、ランタイムに <c>FocusSelection</c> を送って、選択物の AABB の中心へ注視点を動かさせる（D-EDT-17 の (3)）。
+/// F。今の選択があれば、ランタイムに <c>FocusSelection</c> を送って、選択物の AABB の中心へ注視点を動かさせる。
 /// 選択が無ければ何も送らない。Scene View と Hierarchy のどちらにフォーカスがあるときも、同じコマンドを使う。
 /// </summary>
 public sealed class FocusSelectionCommand : ICommand

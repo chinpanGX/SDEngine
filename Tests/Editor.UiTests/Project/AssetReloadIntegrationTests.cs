@@ -12,10 +12,10 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Project;
 
-// FR-PRJ-03 の受け入れ条件 1〜4（L2-i）。書き換えた時刻（ファイルの最終更新時刻）から、反映完了のイベントまでを 10 回測る。
+// ファイル監視とホットリロード（L2-i）。書き換えた時刻（ファイルの最終更新時刻）から、反映完了のイベントまでを 10 回測る。
 // Profile はエディタが読み直してランタイムへ全体を送り直した完了（SyncApplied の DocumentReload）、テクスチャはランタイムが GPU のリソースを
-// 差し替えたときの AssetReloaded、シェーダは FR-RHI-05 の再コンパイルの完了のログ。最大値が 1.0 秒以下で判定し、10 回の値をすべて記録する（測り方は FR-RHI-05 と同じ）。
-// テクスチャとシェーダは GPU で描く Runtime.exe を起動する（D-TST-10）。Profile は --null-render のまま。
+// 差し替えたときの AssetReloaded、シェーダは再コンパイルの完了のログ。最大値が 1.0 秒以下で判定し、10 回の値をすべて記録する（測り方はシェーダのホットリロードと同じ）。
+// テクスチャとシェーダは GPU で描く Runtime.exe を起動する。Profile は --null-render のまま。
 public sealed class AssetReloadIntegrationTests
 {
     private const int Iterations = 10;
@@ -78,7 +78,7 @@ public sealed class AssetReloadIntegrationTests
         public ReloadChoice Ask(string name, string path) => throw new InvalidOperationException("未保存の編集は無いので、確認は出ないはず");
     }
 
-    // 受け入れ条件 1、2: Profile をそれぞれ 10 回書き換え、最終更新時刻から、ランタイムが適用した完了（全体送りの SyncApplied）までを測る。
+    // Profile をそれぞれ 10 回書き換え、最終更新時刻から、ランタイムが適用した完了（全体送りの SyncApplied）までを測る。
     [Fact]
     public async Task ProfileRewrittenExternally_IsReflectedInTheRuntimeWithinOneSecond()
     {
@@ -153,7 +153,7 @@ public sealed class AssetReloadIntegrationTests
         RecordAndJudge("Profile の反映", values);
     }
 
-    // 受け入れ条件 1、2: テクスチャをそれぞれ 10 回書き換え、最終更新時刻から、ランタイムが GPU のリソースを差し替えた AssetReloaded までを測る。
+    // テクスチャをそれぞれ 10 回書き換え、最終更新時刻から、ランタイムが GPU のリソースを差し替えた AssetReloaded までを測る。
     [GpuDesktopFact]
     public async Task TextureRewrittenExternally_IsReloadedByTheRuntimeWithinOneSecond()
     {
@@ -208,7 +208,7 @@ public sealed class AssetReloadIntegrationTests
         RecordAndJudge("テクスチャの反映", values);
     }
 
-    // 受け入れ条件 4: エディタに接続した Runtime.exe で HLSL を書き換えると、FR-RHI-05 の再コンパイルが動く（完了はログで届く）。
+    // エディタに接続した Runtime.exe で HLSL を書き換えると、シェーダの再コンパイルが動く（完了はログで届く）。
     // エディタはシェーダの変更をランタイムへ送らない（見張るのは Assets/ だけで、ここでは見張る対象のシェーダのフォルダは別の場所）。
     [GpuDesktopFact]
     public async Task ShaderRewrittenWhileConnected_IsRecompiledByTheRuntime()

@@ -17,7 +17,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 型を消した Volume のパラメータ。ブレンド（D-VOL-03）が、型を知らずに値を補間するために使う。
+    // 型を消した Volume のパラメータ。ブレンドが、型を知らずに値を補間するために使う。
     class VolumeParameterBase
     {
       public:
@@ -36,11 +36,11 @@ namespace SDEngine::RenderPipeline
         virtual void Assign(const VolumeParameterBase& other) = 0;
 
         // 値のハッシュ（override は含まない）。LUT
-        // の焼き直しの判定（D-PP-02）が毎フレーム使うので、ヒープを確保しない。
+        // の焼き直しの判定が毎フレーム使うので、ヒープを確保しない。
         [[nodiscard]] virtual uint64_t HashValue() const = 0;
     };
 
-    // 補間の規則（D-VOL-04、D-VOL-12、D-VOL-13）。float、Color、Vector2、Vector4 は成分ごとの lerp、
+    // 補間の規則。float、Color、Vector2、Vector4 は成分ごとの lerp、
     // それ以外（bool、enum、texture、curve）は t > 0 のとき to に置き換える。
     template <typename T> [[nodiscard]] T InterpolateValue(const T& from, const T& to, float t)
     {
@@ -68,7 +68,7 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    // 値と override を持つパラメータ（D-VOL-02）。型ごとの設定（範囲など）は、派生クラスが持つ。
+    // 値と override を持つパラメータ。型ごとの設定（範囲など）は、派生クラスが持つ。
     template <typename T> class VolumeParameter : public VolumeParameterBase
     {
       public:
@@ -215,7 +215,7 @@ namespace SDEngine::RenderPipeline
         }
     };
 
-    // アセット（Texture）への参照。値は GUID とサブアセットの fileID（AssetRef。D-VOL-11。Texture の本体は fileID 0）。
+    // アセット（Texture）への参照。値は GUID とサブアセットの fileID（AssetRef。Texture の本体は fileID 0）。
     // 型情報では、アセットの種類が Texture の参照（ref）にする。GUID からパスは Asset::AssetRegistry::FindPath で引く。
     class TextureParameter : public VolumeParameter<AssetRef>
     {

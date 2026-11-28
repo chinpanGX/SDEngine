@@ -7,8 +7,8 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// Time Of Day の time と orbitTilt を変えるとき、Sun Source の Directional Light の回転も同じ Undo の項目で書く（FR-TOD-02）。
-/// 停止中に、ドキュメントから決まるワールドの値を書くのはエディタのコマンドだけなので（21_通信と同期 3.4 節）、ランタイムと同じ式
+/// Time Of Day の time と orbitTilt を変えるとき、Sun Source の Directional Light の回転も同じ Undo の項目で書く。
+/// 停止中に、ドキュメントから決まるワールドの値を書くのはエディタのコマンドだけなので、ランタイムと同じ式
 /// （<see cref="SunLightRotation"/>）でここで計算する。再生中はランタイムが進めて書く。
 /// </summary>
 internal static class TimeOfDaySunEdit

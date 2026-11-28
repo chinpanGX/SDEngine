@@ -8,7 +8,7 @@
 
 namespace SDEngine
 {
-    // splitmix64 の終端。digest と型情報のハッシュに使う（21_通信と同期 3.4 節の digest、N-21-03、X-17）。
+    // splitmix64 の終端。digest と型情報のハッシュに使う。
     [[nodiscard]] uint64_t Mix64(uint64_t value) noexcept;
 
     // FNV-1a 64 を 1 バイトずつ回し、最後に Mix64 を掛ける。C# 側も同じ定義で書き、

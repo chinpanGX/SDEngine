@@ -15,8 +15,8 @@
 
 using SDEngine::Tests::TestGuid;
 
-// 受け入れ条件（Volume コンポーネントの既定値。D-VOL-05、D-VOL-12）
-TEST_CASE("Volume has the defaults of D-VOL-12 and a Global mode")
+// Volume コンポーネントの既定値
+TEST_CASE("Volume has the documented defaults and a Global mode")
 {
     const SDEngine::Scene::Volume volume;
     CHECK(volume.enabled);
@@ -30,7 +30,7 @@ TEST_CASE("Volume has the defaults of D-VOL-12 and a Global mode")
     CHECK(volume.profile.empty());
 }
 
-TEST_CASE("Volume is a registered component with the fields of D-VOL-05, and Local-only fields are conditional")
+TEST_CASE("Volume is a registered component with its fields, and Local-only fields are conditional")
 {
     const auto info = SDEngine::TypeRegistry::Get().FindComponent("Volume");
     REQUIRE(info.has_value());

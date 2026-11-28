@@ -23,7 +23,7 @@ namespace D3D12MA
 
 namespace SDEngine::RenderHardwareInterface
 {
-    // 確保中のメモリ。受け入れ条件（FR-RHI-03）は、この 2 つがフレームをまたいで変わらないこと。
+    // 確保中のメモリ。この 2 つは、フレームをまたいで変わらないことを確かめる。
     struct MemoryStatistics
     {
         uint64_t allocation_bytes = 0;
@@ -38,7 +38,7 @@ namespace SDEngine::RenderHardwareInterface
     };
 
     // ヒープのメモリに置けるテクスチャの種類。Resource Heap Tier 1 では種類ごとにヒープを分けるので、確保のときに
-    // 決める。Tier 2 でも分けたままにして、基準機の Tier に依存しない形にする（FR-RG-04）。
+    // 決める。Tier 2 でも分けたままにして、基準機の Tier に依存しない形にする。
     enum class HeapContent
     {
         RenderTargetAndDepthTextures,

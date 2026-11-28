@@ -33,7 +33,7 @@ namespace
 {
     namespace Scn = SDEngine::Scene;
 
-    // Sponza のシーンの光の向きと色、カメラの位置と向きは、FR-RHI-06 で基準の画像を作ったときのシーンの定義
+    // Sponza のシーンの光の向きと色、カメラの位置と向きは、基準の画像を作ったときのシーンの定義
     // （TestScenes.cpp の RenderSponza が持っていた値）と同じにする。
     constexpr SDEngine::Float3 CAMERA_EYE = {-11.0f, 2.0f, 0.5f};
     constexpr SDEngine::Float3 CAMERA_TARGET = {10.0f, 2.8f, 0.0f};
@@ -60,7 +60,7 @@ namespace
         return SDEngine::Tests::FindRepositoryRoot() / "Tests" / "Scenes" / "test_sponza.scene";
     }
 
-    // Sponza.gltf のノード構成から、テスト用のシーンを組み立てる（D-TST-09）。ノードごとに GameObject と Transform、
+    // Sponza.gltf のノード構成から、テスト用のシーンを組み立てる。ノードごとに GameObject と Transform、
     // メッシュを指すノードには Mesh Filter と Mesh Renderer を作る。メッシュとマテリアルの参照は、エディタが作った
     // .meta（Tests/Data/Sponza/glTF/Sponza.gltf.meta）の GUID と fileID。カメラと Directional の光を足す。
     void BuildTestSponzaScene(Scn::Scene& scene)
@@ -138,7 +138,7 @@ namespace
         const SDEngine::Float4 light_rotation = SDEngine::MakeLookRotation(
             {-LIGHT_TO_LIGHT.x / length, -LIGHT_TO_LIGHT.y / length, -LIGHT_TO_LIGHT.z / length}, {0, 1, 0});
         light.Add(Scn::Transform{.local_rotation = ToQuaternion(light_rotation)});
-        // 強さは lux（物理単位。D-TST-19）。既定の物理カメラ（EV100 約 14.6）で、前の基準画像に近い明るさになる。
+        // 強さは lux（物理単位）。既定の物理カメラ（EV100 約 14.6）で、前の基準画像に近い明るさになる。
         light.Add(Scn::Light{.color = {1.0f, 0.95f, 0.85f, 1.0f}, .intensity = 30000.0f});
     }
 }
@@ -167,7 +167,7 @@ TEST_SUITE("RequiresSponza")
         CHECK(SDEngine::Tests::ReadAllBytes(path) == *written);
     }
 
-    TEST_CASE("test_sponza.scene is extracted into the same draws as the nodes of Sponza.gltf") // FR-ECS-04
+    TEST_CASE("test_sponza.scene is extracted into the same draws as the nodes of Sponza.gltf")
     {
         const std::filesystem::path data_root = std::filesystem::path(SDENGINE_TESTS_DIR) / "Data";
         SDEngine::Asset::AssetRegistry registry;

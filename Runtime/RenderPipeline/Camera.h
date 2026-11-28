@@ -5,7 +5,7 @@
 namespace SDEngine::RenderPipeline
 {
     // 位置、回転（クォータニオン）、縦の画角、near、far。視点と投影の行列を作る。
-    // 左手系で、カメラは回転していないとき +Z を向く。投影は Reverse-Z（D-CNV-02）。
+    // 左手系で、カメラは回転していないとき +Z を向く。投影は Reverse-Z。
     struct Camera
     {
         Float3 position = {0, 0, 0};

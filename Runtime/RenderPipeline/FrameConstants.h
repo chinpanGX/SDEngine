@@ -9,7 +9,7 @@
 namespace SDEngine::RenderPipeline
 {
     // Shaders/DrawCommon.hlsli と DeferredLighting.hlsl の「フレームの定数」の並び（336 バイト）。アップロードの
-    // リング（D-ENG-09）に、フレームごとに 1 つ書く。行列は行ベクトル、行優先（v * M。02_規約）。
+    // リングに、フレームごとに 1 つ書く。行列は行ベクトル、行優先（v * M）。
     struct FrameConstants
     {
         Matrix4x4 view_projection;
@@ -23,10 +23,10 @@ namespace SDEngine::RenderPipeline
         float padding0;
         // 色 x 強さ。光が無いときは 0。
         Float3 light_radiance;
-        uint32_t exposure_buffer_index; // 露出のバッファの SRV の番号（FR-PP-03。0 なら掛けない）
+        uint32_t exposure_buffer_index; // 露出のバッファの SRV の番号（0 なら掛けない）
         // 幅、高さ、1 / 幅、1 / 高さ。
         Float4 screen;
-        // ジッタを掛けたビュー射影（FR-RND-06）。ラスタライズの位置（SV_Position）だけに使う。モーションベクトルと
+        // ジッタを掛けたビュー射影。ラスタライズの位置（SV_Position）だけに使う。モーションベクトルと
         // 画面からの復元は、ジッタなしの view_projection と inverse_view_projection を使う。TAA でないときは
         // view_projection と同じ。
         Matrix4x4 jittered_view_projection;

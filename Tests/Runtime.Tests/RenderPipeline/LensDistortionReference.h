@@ -4,7 +4,7 @@
 
 #include "Core/Math.h"
 
-// FR-PP-02: Lens Distortion の UV の変換の CPU 側の基準（LensDistortion.hlsli の DistortUv と同じ式）。
+// Lens Distortion の UV の変換の CPU 側の基準（LensDistortion.hlsli の DistortUv と同じ式）。
 namespace SDEngine::Tests
 {
     // GPU の入力と同じ並び（8 個の float）。point が変換前の UV。

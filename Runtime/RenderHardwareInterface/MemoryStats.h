@@ -6,14 +6,14 @@ namespace SDEngine::RenderHardwareInterface
 {
     class Device;
 
-    // メモリの区分 1 つの使用量と予算（バイト。D-ENG-47）。
+    // メモリの区分 1 つの使用量と予算（バイト）。
     struct GpuMemorySegment
     {
         uint64_t usage_bytes = 0;
         uint64_t budget_bytes = 0;
     };
 
-    // D3D12MA の GetBudget の 2 組。local は VRAM、non_local はシステムメモリ（D-DBG-06）。
+    // D3D12MA の GetBudget の 2 組。local は VRAM、non_local はシステムメモリ。
     struct GpuMemoryStats
     {
         GpuMemorySegment local;

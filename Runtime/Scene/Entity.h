@@ -15,7 +15,7 @@ namespace SDEngine::Scene
     class Scene;
 
     // entity と、それが属する Scene を組にした値。Scene より長く持たない。
-    // EnTT の型はこのクラスの内側だけで使い、引数と戻り値に出さない（D-ENG-06。自作 ECS に差し替えられるように）。
+    // EnTT の型はこのクラスの内側だけで使い、引数と戻り値に出さない（自作 ECS に差し替えられるように）。
     class Entity
     {
       public:
@@ -24,9 +24,9 @@ namespace SDEngine::Scene
 
         [[nodiscard]] Guid GetGuid() const;
 
-        // ID バッファ（FR-SV-04）に書く番号。1 から始まり、0
+        // ID バッファに書く番号。1 から始まり、0
         // は無しの印。生きているあいだ変わらず、削除したエンティティの
-        // 番号は、同じ場所に作った別のエンティティに使い回さない（EnTT の世代を含む。U-04）。番号から引くのは
+        // 番号は、同じ場所に作った別のエンティティに使い回さない（EnTT の世代を含む）。番号から引くのは
         // Scene::FindEntityByPickId。
         [[nodiscard]] uint32_t GetPickId() const;
 

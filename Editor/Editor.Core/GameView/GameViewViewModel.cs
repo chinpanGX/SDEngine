@@ -8,12 +8,12 @@ using SDEngine.Editor.Core.SceneView;
 namespace SDEngine.Editor.Core.GameView;
 
 /// <summary>
-/// Game View のパネル（FR-GV-01）。Tag が MainCamera のカメラの出力を、ランタイムが入れ物（WPF の <c>HwndHost</c>）の中に描く。
+/// Game View のパネル。Tag が MainCamera のカメラの出力を、ランタイムが入れ物（WPF の <c>HwndHost</c>）の中に描く。
 /// ツールバー: Camera 欄（<c>GameViewState</c> の名前。表示だけで選べない。無いときは「なし」）、Aspect、Res（既定は Panel）、Stats。
 /// Aspect と Res の枠は、ここで決める。パネルの大きさ（DIP）と DPI から物理ピクセルの枠を出し、入れ物をその大きさにして
 /// パネルの中央に置く（余白は黒）。ランタイムは、入れ物いっぱいに描く。Res が Panel のときは、Aspect の比でパネルに収まる最大
 /// （Free Aspect はパネル全体）。Res を固定したときは、その解像度の枠にし、パネルに収まらなければ同じ比で縮める。Aspect は使わない。
-/// 選択は、設定のフォルダのファイルに残す（D-ENG-52 の (7)）。
+/// 選択は、設定のフォルダのファイルに残す。
 /// </summary>
 [EditorPanel(PanelIds.Game, "Game")]
 public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
@@ -215,7 +215,7 @@ public sealed class GameViewViewModel : ObservableObject, IRuntimeViewTarget
         TryAttach();
     }
 
-    /// <summary>残してある最新の枠の大きさを、<c>ViewResize</c> で送る。途中の大きさは送らない（Scene View と同じ。Q-VP-03）。</summary>
+    /// <summary>残してある最新の枠の大きさを、<c>ViewResize</c> で送る。途中の大きさは送らない（Scene View と同じ）。</summary>
     /// <returns>送ったら true。</returns>
     public bool FlushPendingResize()
     {

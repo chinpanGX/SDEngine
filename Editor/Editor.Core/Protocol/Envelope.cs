@@ -27,7 +27,7 @@ public sealed class EnvelopeException(EnvelopeError error) : ProtocolException($
     public EnvelopeError Error { get; } = error;
 }
 
-/// <summary>メッセージの本文の読み書きに使う設定。float は有効桁 9 桁で書く（N-21-01）。</summary>
+/// <summary>メッセージの本文の読み書きに使う設定。float は有効桁 9 桁で書く。</summary>
 public static class ProtocolJson
 {
     public static JsonSerializerOptions Options { get; } = new() { Converters = { new Float9JsonConverter() } };
@@ -52,7 +52,7 @@ public static class ProtocolJson
 }
 
 /// <summary>
-/// 1 フレームの JSON（21_通信と同期 3.4 節の「メッセージの形式」）。C++ の Envelope と同じ形。
+/// 1 フレームの JSON。C++ の Envelope と同じ形。
 /// epoch と seq はドキュメントの命令だけ、corr は問い合わせと応答だけ、ok と error は応答だけが持つ。
 /// </summary>
 public sealed record Envelope

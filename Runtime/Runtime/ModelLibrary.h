@@ -34,14 +34,14 @@ namespace SDEngine
         uint32_t material = 0;
     };
 
-    // `{guid, fileID}` のアセットの参照（D-CNV-09）から、読み込んだモデルの中のメッシュとマテリアルを引く。
-    // FR-EDT-14 の AssetCache ができるまでの、Runtime.exe の中の直接の読み込み（FR-ECS-04。できたら AssetCache
+    // `{guid, fileID}` のアセットの参照から、読み込んだモデルの中のメッシュとマテリアルを引く。
+    // AssetCache ができるまでの、Runtime.exe の中の直接の読み込み（できたら AssetCache
     // に替える）。
     //
     // GUID は AssetRegistry でパスにし、そのモデルのファイル（.gltf、.glb、.fbx）を読む。fileID は、そのモデルの .meta
     // の subAssets（type が Mesh と Material の行を、書いてある順に数える。ModelData の meshes、materials
     // の順と同じ）で 番号にする。引けた結果も引けなかった結果も、参照ごとに覚える。引けなかった参照の警告は、最初の 1
-    // 回だけログに書く （FR-ECS-04）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶため。NFR-11）。
+    // 回だけログに書く。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶため）。
     //
     // GPU への転送は UploadPending（描画のスレッドで、フレームの BeginFrame と EndFrame のあいだに呼ぶ）が行う。
     // GetGpuModels の番号は、引いた結果のモデルの番号と同じ。まだ転送していないモデルは、中身が空。
@@ -58,8 +58,8 @@ namespace SDEngine
         // glTF などのモデルの中のマテリアル。.mat（Lit マテリアル）を指す参照は std::nullopt（IsLitMaterialFile
         // で見分ける）。
         [[nodiscard]] std::optional<ResolvedMaterial> FindMaterial(const AssetRef& reference);
-        // GUID の表で .mat を指す参照か。描く側は MaterialCache で引く（FR-RND-01）。内蔵アセットは false。
-        // 引いた結果は覚える（毎フレーム呼ぶため、2 回目からヒープを確保しない。NFR-11）。
+        // GUID の表で .mat を指す参照か。描く側は MaterialCache で引く。内蔵アセットは false。
+        // 引いた結果は覚える（毎フレーム呼ぶため、2 回目からヒープを確保しない）。
         [[nodiscard]] bool IsLitMaterialFile(const AssetRef& reference);
 
         [[nodiscard]] uint32_t GetModelCount() const noexcept;
@@ -68,8 +68,8 @@ namespace SDEngine
         [[nodiscard]] std::span<const Asset::MToonMaterialDesc> GetMToonMaterials(uint32_t model) const;
 
         // DocPatch（path は vrmMaterialOverrides/<index>/<key>）を、.vrm の MToon マテリアルへ当てる。載せたモデルは
-        // GPU 側の値も書き換える。モデルが無い、経路か値の形が違うときは false（FR-TOON-07）。
-        // 値が参照 {fileID: 0, guid, type: 3} のときは、テクスチャの上書き（D-EDT-37）。GUID からファイルを引いて
+        // GPU 側の値も書き換える。モデルが無い、経路か値の形が違うときは false。
+        // 値が参照 {fileID: 0, guid, type: 3} のときは、テクスチャの上書き。GUID からファイルを引いて
         // モデルのテクスチャに足し、載せたモデルは次の UploadPending で載せ直す。
         // 配線: App/SceneSource.cpp の DocPatch の受け口で、GUID から .vrm のパスを引き、この関数へ渡す。
         [[nodiscard]] bool ApplyVrmMaterialPatch(const std::string& path, std::string_view doc_path,

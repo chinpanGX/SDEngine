@@ -4,7 +4,7 @@
 
 #include "EditorLink/GizmoController.h"
 
-// ギズモの画面上の当たり判定（GizmoController の部品。NFR-14）。状態を持たない。
+// ギズモの画面上の当たり判定（GizmoController の部品）。状態を持たない。
 // ギズモの行列（gizmo）と、軸の向き（local_axes。GizmoController::UsesLocalAxes）は、窓口が渡す。
 namespace SDEngine::EditorLink
 {

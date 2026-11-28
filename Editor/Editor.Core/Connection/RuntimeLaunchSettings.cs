@@ -17,8 +17,8 @@ public enum PixLaunchMode
 }
 
 /// <summary>
-/// ランタイムの起動の設定（FR-DBG-08。D-PH-31 の決めたこと 4）。設定のフォルダ（<see cref="Settings.EditorSettingsPaths"/>）の
-/// <c>RuntimeLaunch.json</c> に持つ。設定の画面は作らない（D-SCOPE-11）ので、ファイルを直接書く。
+/// ランタイムの起動の設定。設定のフォルダ（<see cref="Settings.EditorSettingsPaths"/>）の
+/// <c>RuntimeLaunch.json</c> に持つ。設定の画面は作らないので、ファイルを直接書く。
 /// </summary>
 public sealed record RuntimeLaunchSettings
 {

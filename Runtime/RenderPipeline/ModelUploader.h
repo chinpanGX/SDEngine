@@ -23,7 +23,7 @@ namespace SDEngine::RenderHardwareInterface
 namespace SDEngine::RenderPipeline
 {
     // GPU に載せた 1 つのプリミティブ。頂点（Asset::Vertex の並び、32 バイト）とインデックス（uint32）は、
-    // bindless のバイトアドレスバッファ（SRV の番号をシェーダへ渡す。D-ENG-03）。
+    // bindless のバイトアドレスバッファ（SRV の番号をシェーダへ渡す）。
     struct GpuPrimitive
     {
         std::unique_ptr<RenderHardwareInterface::Buffer> vertices;
@@ -71,9 +71,9 @@ namespace SDEngine::RenderPipeline
         Bounds bounds;
     };
 
-    // Asset::ModelData（CPU のデータ）を GPU に載せ、使い終えたものを解放する（D-ENG-53）。
+    // Asset::ModelData（CPU のデータ）を GPU に載せ、使い終えたものを解放する。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。Upload は FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
-    // 頂点とインデックスは DEFAULT ヒープのバッファ（Buffer::Create）に作り、アップロードのリング（D-ENG-68）か、
+    // 頂点とインデックスは DEFAULT ヒープのバッファ（Buffer::Create）に作り、アップロードのリングか、
     // その場で作る一時的なバッファから写す。リングは、このフレームでこの Upload が使った量が
     // リングの 1/4 を超えない間だけ使い、超えたら一時的なバッファにする（モデル 1 つを 1 フレームで送ってもリングを
     // 使い切らない）。一時的なバッファは、そのフレームの GPU の完了のあとに Collect が解放する。
@@ -89,7 +89,7 @@ namespace SDEngine::RenderPipeline
         ModelUploader& operator=(const ModelUploader&) = delete;
 
         // テクスチャのパスが読めないときは、そのときの HRESULT で失敗する（途中まで載せたものは解放の列に入れる）。
-        // mtoon が空でなければ、MToon のマテリアル（ModelData::materials と同じ並び。FR-TOON-02）のテクスチャも載せ、
+        // mtoon が空でなければ、MToon のマテリアル（ModelData::materials と同じ並び）のテクスチャも載せ、
         // GpuModel::mtoon_materials を作る。
         [[nodiscard]] Result<GpuModel> Upload(const Asset::ModelData& model,
                                               std::span<const Asset::MToonMaterialDesc> mtoon = {});

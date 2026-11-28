@@ -7,12 +7,12 @@ namespace SDEngine::EditorLink
 {
     struct InputInjectorOptions
     {
-        // --test-mode で起動したとき。false のときは、InjectInput を受け付けない（D-EDT-16）。
+        // --test-mode で起動したとき。false のときは、InjectInput を受け付けない。
         bool test_mode = false;
     };
 
     // InjectInput を、Win32 の入力と同じ InputQueue
-    // に入れる（FR-SV-03）。テストが、実際のマウスとキーボードを使わずに、 カメラ操作を起こすため。
+    // に入れる。テストが、実際のマウスとキーボードを使わずに、 カメラ操作を起こすため。
     class InputInjector
     {
       public:

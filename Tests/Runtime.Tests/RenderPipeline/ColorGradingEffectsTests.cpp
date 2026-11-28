@@ -22,7 +22,7 @@
 
 #include "RenderPipeline/ColorGradingTestUtilities.h"
 
-// Color Grading の 6 つの効果の LUT を GPU で焼いた値と、CPU の参照の比較（FR-PP-04 の受け入れ条件 1）。
+// Color Grading の 6 つの効果の LUT を GPU で焼いた値と、CPU の参照の比較。
 
 namespace
 {
@@ -189,7 +189,7 @@ TEST_CASE("LGG and SMH parameters follow the URP preparation")
     CHECK(p.smh_highlights[2] == doctest::Approx(1.0f));
 }
 
-// D-VOL-12: Curve は t > 0 で置き換わる。URP のように焼いたカーブを lerp したときとの LUT の差を測って記録する。
+// Curve は t > 0 で置き換わる。URP のように焼いたカーブを lerp したときとの LUT の差を測って記録する。
 TEST_CASE("curve replace blend versus baked-curve lerp is measured")
 {
     VolumeProfile low;

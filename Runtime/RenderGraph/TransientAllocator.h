@@ -6,7 +6,7 @@
 
 #include "RenderGraph/RenderGraphResources.h"
 
-// トランジェントのリソースを、1 つのヒープの中のどこに置くかを決める。GPU を使わない（D-RG-03）。
+// トランジェントのリソースを、1 つのヒープの中のどこに置くかを決める。GPU を使わない。
 namespace SDEngine::RenderGraph::Detail
 {
     struct TransientRequest

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-07 受け入れ条件 1（選択リスト）。Unity の Object Picker と同じ形: 検索欄、None、合う種類の一覧、ダブルクリックで割り当てて閉じる。
+// アセット参照フィールドの選択リスト。Unity の Object Picker と同じ形: 検索欄、None、合う種類の一覧、ダブルクリックで割り当てて閉じる。
 public sealed class AssetPickerViewModelTests : IDisposable
 {
     private const string Fields = """

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// PngDiff の定義が、C++ の CompareImages（Tests/Runtime.Tests/Core/ImageCompareTests.cpp）と同じ値になることの確かめ（FR-EDT-15）。
+// PngDiff の定義が、C++ の CompareImages（Tests/Runtime.Tests/Core/ImageCompareTests.cpp）と同じ値になることの確かめ。
 // デスクトップも GPU も要らない。
 public sealed class PngDiffTests : IDisposable
 {

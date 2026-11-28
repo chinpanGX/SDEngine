@@ -22,7 +22,7 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         // キーが無いカーブの行。master と rgb が恒等（y = x）、hue、sat、lum が 0.5（無変化）。
-        // 毎フレームの既定値の用意で Curve（std::vector）を作らない（ヒープ確保 0。NFR-11、D-ENG-37）。
+        // 毎フレームの既定値の用意で Curve（std::vector）を作らない（ヒープ確保 0）。
         void BakeEmptyCurveRow(float (&row)[COLOR_GRADING_CURVE_WIDTH], bool identity) noexcept
         {
             for (uint32_t i = 0; i < COLOR_GRADING_CURVE_WIDTH; ++i)
@@ -46,12 +46,9 @@ namespace SDEngine::RenderPipeline
             }
         }
 
-        // 出典（Lift、Gamma、Gain、Shadows、Midtones、Highlights の準備は URP と同じ式）:
-        // https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.core/Runtime/Utilities/ColorUtils.cs
-        // （ColorUtils.PrepareLiftGammaGain、ColorUtils.PrepareShadowsMidtonesHighlights）。
-        // 式を使う側は
-        // https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader
-        // （ColorGrade）と ColorGrading.hlsli。
+        // 出典: Lift、Gamma、Gain、Shadows、Midtones、Highlights の準備は URP と同じ式
+        // （Unity Graphics の ColorUtils.PrepareLiftGammaGain、ColorUtils.PrepareShadowsMidtonesHighlights）。
+        // 式を使う側は URP の LutBuilderHdr.shader（ColorGrade）と ColorGrading.hlsli。
 
         // Mathf.GammaToLinearSpace（sRGB の逆 EOTF）。
         float GammaToLinear(float v)

@@ -220,7 +220,7 @@ namespace SDEngine::EditorLink
         const float aspect = static_cast<float>(width) / static_cast<float>(height);
         const Matrix4x4 view = camera.GetViewMatrix();
         const Matrix4x4 projection = camera.GetProjectionMatrix(aspect);
-        // グリッドスナップ（FR-PLC-04）: Ctrl を押しているあいだだけ、今のツールの刻みを渡す（スナップは ImGuizmo
+        // グリッドスナップ: Ctrl を押しているあいだだけ、今のツールの刻みを渡す（スナップは ImGuizmo
         // の機能）。
         float snap_values[3] = {this->snap.move, this->snap.move, this->snap.move};
         if (this->tool == GizmoTool::Rotate)

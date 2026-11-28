@@ -4,21 +4,20 @@
 
 namespace SDEngine::Scene
 {
-    // コマ送りの 1 フレームでシステムに渡す経過時間（秒）。固定の 1/60 秒（60 fps の 1 フレーム。NFR-07）。
-    // 実際の経過時間は使わない（止めていた時間の長さで結果が変わるため）。Time Scale は GameClock が掛ける
-    // （FR-TIME-03）。
+    // コマ送りの 1 フレームでシステムに渡す経過時間（秒）。固定の 1/60 秒（60 fps の 1 フレーム）。
+    // 実際の経過時間は使わない（止めていた時間の長さで結果が変わるため）。Time Scale は GameClock が掛ける。
     inline constexpr float STEP_DELTA_SECONDS = 1.0f / 60.0f;
 
     // そのフレームの回し方。
     struct FrameAdvance
     {
-        // 「再生中だけ」のシステムを回すか（D-ECS-09）。「常に」のシステムは、これに関わらず回す。
+        // 「再生中だけ」のシステムを回すか。「常に」のシステムは、これに関わらず回す。
         bool run_play_only = false;
         // コマ送りの 1 フレームか（経過時間は STEP_DELTA_SECONDS にする）。
         bool is_step = false;
     };
 
-    // 再生の状態を持ち、フレームごとにシステムの回し方を決める。毎フレーム呼ばれるので、確保しない（D-ENG-37）。
+    // 再生の状態を持ち、フレームごとにシステムの回し方を決める。毎フレーム呼ばれるので、確保しない。
     class PlayController
     {
       public:

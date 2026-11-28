@@ -40,7 +40,7 @@ namespace
     }
 }
 
-// FR-RND-06 受け入れ条件 2: ジッタの列が Halton(2, 3) の先頭 8 点の繰り返しと完全一致する。
+// ジッタの列が Halton(2, 3) の先頭 8 点の繰り返しと完全一致する。
 TEST_CASE("the jitter sequence matches the first 8 Halton (2, 3) points repeated")
 {
     constexpr uint32_t SEQUENCE_LENGTH = 8;

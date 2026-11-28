@@ -43,7 +43,7 @@ namespace SDEngine::RenderHardwareInterface
         // GetBytesPerPixel() バイト以上。小さければ E_INVALIDARG）。
         [[nodiscard]] Result<void> ReadInto(std::span<uint8_t> destination) const;
 
-        // 1 画素だけを読む（毎フレーム読んでも確保しない。NFR-10）。画素の先頭の最大 4
+        // 1 画素だけを読む（毎フレーム読んでも確保しない）。画素の先頭の最大 4
         // バイトを、先頭のバイトを下位にして 詰めて返す。範囲の外は E_INVALIDARG。
         [[nodiscard]] Result<uint32_t> ReadPixel(uint32_t x, uint32_t y) const;
 

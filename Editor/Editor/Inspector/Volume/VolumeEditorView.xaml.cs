@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Inspector.Volume;
 namespace SDEngine.Editor.Inspector.Volume;
 
 /// <summary>
-/// Volume の Inspector の行の DataTemplate（FR-INS-06）の、イベントの処理。編集と Undo は ViewModel が行うので、ここは操作を渡すだけ。
+/// Volume の Inspector の行の DataTemplate の、イベントの処理。編集と Undo は ViewModel が行うので、ここは操作を渡すだけ。
 /// Add Override は、開くたびに新しい <see cref="AddOverrideViewModel"/> を作り（検索文字は空から始まる）、閉じたら捨てる。
 /// </summary>
 public partial class VolumeEditorView : ResourceDictionary
@@ -53,7 +53,7 @@ public partial class VolumeEditorView : ResourceDictionary
         popup.Child = null;
     }
 
-    // Profile の欄（FR-INS-07）。受けるかどうかと割り当ては ViewModel が行う。ここは WPF のドラッグの中身を読んで渡すだけ。
+    // Profile の欄。受けるかどうかと割り当ては ViewModel が行う。ここは WPF のドラッグの中身を読んで渡すだけ。
     private void OnProfileDragOver(object sender, DragEventArgs e)
     {
         var accepts = ((FrameworkElement)sender).DataContext is VolumeProfileRowViewModel row

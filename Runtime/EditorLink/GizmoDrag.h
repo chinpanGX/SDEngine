@@ -11,7 +11,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // ギズモのドラッグと送信（GizmoController の部品。NFR-14）。
+    // ギズモのドラッグと送信（GizmoController の部品）。
     // 対象（targets）、道具、送信の関数（空なら送らない）は、GizmoController が引数で渡す。
     struct GizmoDrag
     {

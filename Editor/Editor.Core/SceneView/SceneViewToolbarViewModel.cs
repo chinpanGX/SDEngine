@@ -6,10 +6,10 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// Scene View のツールバー（FR-SV-03、FR-SV-06）。カメラ設定の速度の数値欄（3.4 節「カメラ速度の変え方」）と、Snap の刻み（FR-PLC-04）、Gizmos メニューの Grid、Icons、Volume の切り替え。
+/// Scene View のツールバー。カメラ設定の速度の数値欄と、Snap の刻み、Gizmos メニューの Grid、Icons、Volume の切り替え。
 /// 数値欄を変えたら <see cref="SceneViewOptions.CameraSpeed"/> を変える（送るのは <see cref="SceneViewOptions"/>）。
 /// ランタイムが右ドラッグ中のホイールで速度を変えたら、<c>ViewCamera</c> の <c>speed</c> を受けて表示を直す。
-/// 切り替えも <see cref="SceneViewOptions"/> の値を変えるだけで、Undo には積まない（D-EDT-10）。描画モードとデバッグ表示のドロップダウン（FR-SV-08）も同じ。ランタイムから届いた値（<c>RenderModeChanged</c>）は <see cref="SceneViewOptions.SetRenderModeFromRuntime"/> が取り込み、送り返さない。
+/// 切り替えも <see cref="SceneViewOptions"/> の値を変えるだけで、Undo には積まない。描画モードとデバッグ表示のドロップダウンも同じ。ランタイムから届いた値（<c>RenderModeChanged</c>）は <see cref="SceneViewOptions.SetRenderModeFromRuntime"/> が取り込み、送り返さない。
 /// </summary>
 public sealed class SceneViewToolbarViewModel : ObservableObject
 {
@@ -61,7 +61,7 @@ public sealed class SceneViewToolbarViewModel : ObservableObject
         set => _options.ShowIcons = value;
     }
 
-    /// <summary>Gizmos メニューの Volume（D-EDT-22）。</summary>
+    /// <summary>Gizmos メニューの Volume。</summary>
     public bool ShowVolume
     {
         get => _options.ShowVolume;
@@ -77,7 +77,7 @@ public sealed class SceneViewToolbarViewModel : ObservableObject
     /// <summary>描画モードの選択肢（Shaded、Wireframe、Shaded Wireframe）。ドロップダウンに結ぶ。</summary>
     public IReadOnlyList<DrawMode> DrawModes { get; } = Enum.GetValues<DrawMode>();
 
-    /// <summary>デバッグ表示の選択肢（None が Lit）。ドロップダウンに結ぶ。残りの項目は FR-DBG-07 が足す。</summary>
+    /// <summary>デバッグ表示の選択肢（None が Lit）。ドロップダウンに結ぶ。残りの項目は Rendering Debugger の機能が足す。</summary>
     public IReadOnlyList<DebugViewMode> DebugViewModes { get; } = Enum.GetValues<DebugViewMode>();
 
     /// <summary>選んだ描画モード。選んだら <see cref="SceneViewOptions.DrawMode"/> を変える（送るのは <see cref="SceneViewOptions"/>）。</summary>

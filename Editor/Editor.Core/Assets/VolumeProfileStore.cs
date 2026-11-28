@@ -3,8 +3,8 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// 開いている Volume Profile の置き場（13_Volume §3.2、25_Inspector 3.4 節）。Volume は Profile をファイルのパス（プロジェクトの根からの
-/// 相対。<c>/</c> 区切り。D-VOL-11）で指すので、パスから <see cref="VolumeProfileDocument"/> を引く。
+/// 開いている Volume Profile の置き場。Volume は Profile をファイルのパス（プロジェクトの根からの
+/// 相対。<c>/</c> 区切り）で指すので、パスから <see cref="VolumeProfileDocument"/> を引く。
 /// 同じパスは同じ <see cref="VolumeProfileDocument"/> を返す（共有アセット。ある Volume の編集は、同じ Profile を指す別の Volume にも見える）。
 /// 引いた Profile は未保存のアセットの一覧（<see cref="DirtyAssetTracker"/>）に登録するので、保存の操作で書かれる。
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class VolumeProfileStore
     /// <param name="schema">Profile を型情報（<c>volumeOverrides</c>）で検証して読むための型情報。</param>
     /// <param name="projectRoot">相対パスの基準（プロジェクトの根）。<paramref name="database"/> があるときは、表の根を使い、この引数は使わない（GUID から引いたパスと、ファイルの場所の基準を同じにするため）。</param>
     /// <param name="tracker">未保存の一覧。無いときは、登録しない。</param>
-    /// <param name="database">GUID の表。あれば、Volume の <c>profile</c> が GUID の文字列でも引ける（FR-PRJ-05。D-VOL-11）。</param>
+    /// <param name="database">GUID の表。あれば、Volume の <c>profile</c> が GUID の文字列でも引ける。</param>
     public VolumeProfileStore(SchemaDocument schema, string projectRoot, DirtyAssetTracker? tracker = null, AssetDatabase? database = null)
     {
         Schema = schema;
@@ -43,7 +43,7 @@ public sealed class VolumeProfileStore
     }
 
     /// <summary>
-    /// Volume の <c>profile</c> に書く値。表に GUID があれば GUID の文字列（D-VOL-11）、無ければパス。
+    /// Volume の <c>profile</c> に書く値。表に GUID があれば GUID の文字列、無ければパス。
     /// 作ったばかりの Profile はファイルがまだ無く（<c>.meta</c> も無く）、GUID が無い。そのパスは、保存して表を作り直したあとの読み込みで
     /// GUID に直す（<see cref="PathReferenceMigration"/>）。
     /// </summary>
@@ -55,7 +55,7 @@ public sealed class VolumeProfileStore
 
     /// <summary>
     /// プロジェクトの根を探す。シーンのファイルから上へたどり、<c>Assets</c> フォルダを持つ最初のフォルダ。見つからない、
-    /// またはシーンのファイルが無いときは、現在のフォルダ。プロジェクトを開く操作（FR-PRJ）ができるまでの、仮の決め方。
+    /// またはシーンのファイルが無いときは、現在のフォルダ。プロジェクトを開く操作ができるまでの、仮の決め方。
     /// </summary>
     public static string FindProjectRoot(string? scenePath)
     {
@@ -74,7 +74,7 @@ public sealed class VolumeProfileStore
 
     public SchemaDocument Schema { get; }
 
-    /// <summary>開いた Profile がファイルに書かれたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う（FR-PRJ-03）。</summary>
+    /// <summary>開いた Profile がファイルに書かれたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う。</summary>
     public event Action<string>? FileWritten;
 
     /// <summary>すでに開いている Profile。開いていなければ null（ファイルは読まない）。</summary>
@@ -84,7 +84,7 @@ public sealed class VolumeProfileStore
     }
 
     /// <summary>
-    /// ファイルから Profile を読み直した、新しい入れ物（置き場には足さない。外部の変更の取り込み用。FR-PRJ-03）。
+    /// ファイルから Profile を読み直した、新しい入れ物（置き場には足さない。外部の変更の取り込み用）。
     /// パスで保存した参照は、<see cref="Find(string?, out string?)"/> と同じく GUID に直す。読めないときは null（<paramref name="error"/> に理由）。
     /// </summary>
     internal VolumeProfileDocument? ReadFromDisk(string path, out string? error)
@@ -158,7 +158,7 @@ public sealed class VolumeProfileStore
         try
         {
             var loaded = VolumeProfileSerializer.Load(full, Schema);
-            // パスで保存した Texture の参照は、読んだときに GUID に直す（FR-PRJ-05。D-VOL-11）。読み込みの置き換えなので、未保存の印は付けない。
+            // パスで保存した Texture の参照は、読んだときに GUID に直す。読み込みの置き換えなので、未保存の印は付けない。
             if (_database is not null)
             {
                 PathReferenceMigration.MigrateProfileReferences(loaded, _database);

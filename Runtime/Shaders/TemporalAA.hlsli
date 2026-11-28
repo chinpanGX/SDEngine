@@ -1,7 +1,7 @@
 #ifndef SDENGINE_TEMPORAL_AA_HLSLI
 #define SDENGINE_TEMPORAL_AA_HLSLI
 
-// TAA の部品（FR-RND-06）。引き方は URP 17.7.0 の Shaders/PostProcessing/TemporalAA.hlsl の High に合わせる
+// TAA の部品。引き方は URP 17.7.0 の Shaders/PostProcessing/TemporalAA.hlsl の High に合わせる
 // （最も手前の深度の MV、履歴は Catmull-Rom の双三次、YCoCg の近傍の箱へのクリップ）。
 
 #include "ColorSpaceYCoCg.hlsli"

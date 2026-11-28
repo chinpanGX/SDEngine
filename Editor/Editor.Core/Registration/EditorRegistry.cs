@@ -13,7 +13,7 @@ public sealed record PropertyDrawerRegistration(string FieldType, Type ViewModel
 
 /// <summary>
 /// 属性（<see cref="EditorPanelAttribute"/>、<see cref="CustomEditorAttribute"/>、<see cref="PropertyDrawerAttribute"/>）で
-/// 自己登録された型の一覧（D-EDT-09）。一覧そのものにはファイルを持たず、アセンブリの型を調べて作る。
+/// 自己登録された型の一覧。一覧そのものにはファイルを持たず、アセンブリの型を調べて作る。
 /// </summary>
 public sealed class EditorRegistry
 {

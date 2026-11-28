@@ -26,7 +26,7 @@ public enum ToolSpace
 /// <summary>
 /// 今のツール（Hand / Move / Rotate / Scale）、Pivot / Center、Global / Local。
 /// 変わったら <c>SetTool</c>（制御のコマンド。最新が勝つので seq は付けない）をランタイムへ送る。
-/// 止まっているあいだは送らず、つないだら今の値を送り直す。ショートカット（FR-EDT-07）とギズモ（FR-SV-05）も同じものを使う。
+/// 止まっているあいだは送らず、つないだら今の値を送り直す。ショートカットとギズモも同じものを使う。
 /// </summary>
 public sealed class ToolState : ObservableObject
 {

@@ -6,7 +6,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // ギズモの入力の受け取りと、入力の状態（GizmoController の部品。NFR-14）。
+    // ギズモの入力の受け取りと、入力の状態（GizmoController の部品）。
     // ほかの部品の状態（Ctrl、ドラッグ中か）は、GizmoController が引数で渡す。
     struct GizmoInput
     {

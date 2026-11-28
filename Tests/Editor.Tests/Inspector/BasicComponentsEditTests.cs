@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 受け入れ条件 1（FR-INS-05）: Transform / Light / Camera を編集して Undo できる。
+//Transform / Light / Camera を編集して Undo できる。
 public class BasicComponentsEditTests
 {
     [Theory]
@@ -178,7 +178,7 @@ public class BasicComponentsEditTests
         Assert.Equal("Perspective", cameraScene.Find(cameraEntity.Id)!.FindComponent("Camera")!.Get("projection")!.GetValue<string>());
     }
 
-    // D-EDT-39: Camera の Background Type（既定は Skybox）と Background Color（既定は sRGB の (64, 128, 191) をリニアにした値）。
+    // Camera の Background Type（既定は Skybox）と Background Color（既定は sRGB の (64, 128, 191) をリニアにした値）。
     [Fact]
     public void Editing_the_camera_background_type_and_color_can_be_undone()
     {
@@ -252,11 +252,11 @@ public class BasicComponentsEditTests
         var (_, _, _, light) = InspectorFixture.ComponentOfNew("Light");
         var (_, _, _, camera) = InspectorFixture.ComponentOfNew("Camera");
 
-        // Range は Point と Spot、Spot Angle と Inner Spot Angle は Spot のときだけ出る（visibleIf。FR-RND-03）。Unity の Light と同じ並び
+        // Range は Point と Spot、Spot Angle と Inner Spot Angle は Spot のときだけ出る（visibleIf）。Unity の Light と同じ並び
         Assert.Equal(
             ["Type", "Range", "Spot Angle", "Inner Spot Angle", "Color", "Intensity", "Shadow Type", "Depth Bias", "Normal Bias"],
             light.Rows.Select(row => row.Label));
-        // Dithering は FR-PP-01 で足した Camera の項目（bool。既定は off。D-DOC-101、25_Inspector.md）
+        // Dithering は ポストプロセスで足した Camera の項目（bool。既定は off）
         Assert.Equal(
             [
                 "Background Type", "Background Color", "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane",
@@ -275,7 +275,7 @@ public class BasicComponentsEditTests
 
         Assert.Equal("Mesh Filter", filter.DisplayName);
         Assert.Equal("Mesh Renderer", renderer.DisplayName);
-        // アセット参照の欄と並び（FR-INS-07。D-EDT-27）。Mesh Filter の Mesh は欄 1 つ、Mesh Renderer の Materials は並び
+        // アセット参照の欄と並び。Mesh Filter の Mesh は欄 1 つ、Mesh Renderer の Materials は並び
         Assert.Equal("Mesh", Assert.IsType<SDEngine.Editor.Core.Inspector.Fields.AssetReferenceFieldViewModel>(Assert.Single(filter.Rows)).Label);
         var materials = Assert.IsType<SDEngine.Editor.Core.Inspector.Fields.AssetReferenceListFieldViewModel>(Assert.Single(renderer.Rows));
         Assert.Equal("Materials", materials.Label);

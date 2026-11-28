@@ -6,8 +6,8 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Hierarchy;
 
 /// <summary>
-/// 今の選択（<see cref="SelectionService"/>）に対して動く、Hierarchy の <see cref="ICommand"/> の土台（FR-HIE-04）。
-/// 選択が変わったら <see cref="CanExecuteChanged"/> を出す。Edit メニュー、右クリックのメニュー、ショートカット（FR-EDT-07）が同じものを呼ぶ。
+/// 今の選択（<see cref="SelectionService"/>）に対して動く、Hierarchy の <see cref="ICommand"/> の土台。
+/// 選択が変わったら <see cref="CanExecuteChanged"/> を出す。Edit メニュー、右クリックのメニュー、ショートカットが同じものを呼ぶ。
 /// </summary>
 public abstract class SelectionCommand : ICommand
 {

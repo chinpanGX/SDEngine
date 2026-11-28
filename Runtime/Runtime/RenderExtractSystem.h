@@ -25,35 +25,34 @@ namespace SDEngine
         // になる。
         VolumeProfileResolver volume_profiles;
         // 入力。エディタで選んでいるエンティティの GUID（SetSelection と
-        // --editor-overlay。FR-SV-02）。これらのメッシュに RenderMeshItem::selected
+        // --editor-overlay）。これらのメッシュに RenderMeshItem::selected
         // を付ける（選択アウトラインの対象）。
         std::vector<Guid> selection;
     };
 
     [[nodiscard]] RenderExtractContext& GetRenderExtractContext();
 
-    // ECS から RenderScene を作る（FR-ECS-04）。Presentation の段階で、停止中の編集も画面に出すので「常に」動く
-    // （D-ECS-06、D-ECS-09）。
+    // ECS から RenderScene を作る。Presentation の段階で、停止中の編集も画面に出すので「常に」動く。
     //
     // 取り出すもの:
     //  - メッシュ: MeshFilter と MeshRenderer（有効）を持つ、アクティブなエンティティ。ワールド行列は LocalToWorld。
     //    メッシュとマテリアルの参照は ModelLibrary で引く。メッシュが引けないエンティティは描かない（警告は
     //    ModelLibrary が最初の 1 回だけ書く）。マテリアルが引けない（無参照を含む）プリミティブは、メッシュが持つ
     //    マテリアルを使う。
-    //  - カメラ: 有効でアクティブな最初の Camera（Perspective として扱う。Orthographic は FR-RND 以降）。
+    //  - カメラ: 有効でアクティブな最初の Camera（Perspective として扱う。Orthographic は未対応）。
     //  - 光: 有効でアクティブな Light。
     //  - Volume: VolumeInputBuilder の出力（Layer、有効、ワールド行列を含む）。
     //  - 選択: メッシュのエンティティが RenderExtractContext::selection にあれば、RenderMeshItem::selected を立てる。
-    //  - 選択: Volume のエンティティも、selection にあれば VolumeInput::selected を立てる（FR-SV-07）。
-    //  - ID バッファの番号: メッシュ、光、カメラ、Volume の entity_index に Entity::GetPickId を入れる（FR-SV-04）。
-    // コンテナは使い回し、定常状態ではヒープを確保しない（NFR-11。新しい参照が現れたフレームを除く）。
+    //  - 選択: Volume のエンティティも、selection にあれば VolumeInput::selected を立てる。
+    //  - ID バッファの番号: メッシュ、光、カメラ、Volume の entity_index に Entity::GetPickId を入れる。
+    // コンテナは使い回し、定常状態ではヒープを確保しない（新しい参照が現れたフレームを除く）。
     class RenderExtractSystem final : public Scene::ISystem
     {
       public:
         void Update(Scene::SystemContext& context) override;
 
       private:
-        // 前のフレームのワールド行列を、エンティティの GUID の順に並べたもの（モーションベクトル用。FR-RND-01）。
+        // 前のフレームのワールド行列を、エンティティの GUID の順に並べたもの（モーションベクトル用）。
         // 毎フレームの確保を避けるため、2 本の vector を入れ替えて使い回す。
         struct EntityWorld
         {
@@ -65,7 +64,8 @@ namespace SDEngine
         std::vector<EntityWorld> previous_worlds;
         std::vector<EntityWorld> current_worlds;
         std::optional<RenderPipeline::Camera> previous_camera;
-        // previous_camera を写したカメラのエンティティ。描くカメラが変わったら前のカメラを渡さない（TAA の履歴を捨てる）。
+        // previous_camera を写したカメラのエンティティ。描くカメラが変わったら前のカメラを渡さない（TAA
+        // の履歴を捨てる）。
         Guid previous_camera_entity{};
     };
 }

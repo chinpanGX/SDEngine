@@ -5,7 +5,7 @@ using AvalonDock.Themes;
 namespace SDEngine.Editor.Themes;
 
 /// <summary>
-/// Unity 風のダークテーマ（D-EDT-08）の読み込み。<c>App</c> と、テーマを確かめるテストが同じ関数を呼ぶ（FR-EDT-06）。
+/// Unity 風のダークテーマの読み込み。<c>App</c> と、テーマを確かめるテストが同じ関数を呼ぶ。
 /// </summary>
 public static class ThemeResources
 {
@@ -24,7 +24,7 @@ public static class ThemeResources
     }
 
     /// <summary>
-    /// ドッキングを VS2013 Dark のテーマにし、タブ列とパネルの色を DarkTheme.xaml の色で上書きする（Q-EDT-09）。
+    /// ドッキングを VS2013 Dark のテーマにし、タブ列とパネルの色を DarkTheme.xaml の色で上書きする。
     /// 上書きは、その DockingManager の Resources に足す。DockingManager.Theme のほうが近くの辞書なので、アプリ全体の辞書では負ける。
     /// </summary>
     public static void ApplyTo(DockingManager manager)

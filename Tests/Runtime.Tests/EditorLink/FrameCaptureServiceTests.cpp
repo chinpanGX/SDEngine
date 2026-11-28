@@ -6,7 +6,7 @@
 #include "EditorLink/FrameCaptureService.h"
 #include "EditorLink/Protocol/Messages.h"
 
-// FR-EDT-09 の CaptureFrame{viewId, path, editorOverlay}（D-EDT-16）の受け口。GPU に触れる部分（読み戻しと PNG）は、
+// CaptureFrame{viewId, path, editorOverlay} の受け口。GPU に触れる部分（読み戻しと PNG）は、
 // 統合テスト（接続して描いた絵の取り出し）が確かめる。
 namespace
 {

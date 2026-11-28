@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-// 公開ヘッダは json_fwd だけを読む（D-ENG-35）。json は値で持たず、間接的に持つ。
+// 公開ヘッダは json_fwd だけを読む。json は値で持たず、間接的に持つ。
 #include <nlohmann/json_fwd.hpp>
 
 #include "Core/Reflection/ClassId.h"
@@ -16,15 +16,15 @@
 
 namespace SDEngine
 {
-    // 21_通信と同期 3.4 節の ack の rejected のコードと同じ名前。
+    // ack の rejected のコードと同じ名前。
     enum class FieldError
     {
         UnknownField,
         BadValue,
     };
 
-    // 型情報の ftype の値（notes C §8.2）。LayerMask、Curve は、C++ の型を足すときに使う。
-    // Int64、List、Struct、Json は、メッセージの本文で最初に使う（FR-EDT-03。D-ENG-70）。Json はメッセージだけで、
+    // 型情報の ftype の値。LayerMask、Curve は、C++ の型を足すときに使う。
+    // Int64、List、Struct、Json は、メッセージの本文で最初に使う。Json はメッセージだけで、
     // コンポーネントのフィールドには使えない。
     enum class FieldType
     {
@@ -69,7 +69,7 @@ namespace SDEngine
     };
 
     // 条件付き表示（visibleIf、enabledIf）。1 つのフィールドと値の比較と、その and / or だけ。
-    // 評価はエディタだけで、ランタイムは見ない（21_通信と同期 3.4 節）。
+    // 評価はエディタだけで、ランタイムは見ない。
     struct FieldCondition
     {
         enum class Operator
@@ -166,8 +166,8 @@ namespace SDEngine
         [[nodiscard]] nlohmann::json ToJson(const void* value) const;
 
         // value に書いてあるフィールドだけを書き込む。書いていないフィールドは変えない。未知の名前は無視する
-        // （メッセージの受け手の決まり。21_通信と同期 3.4
-        // 節）。失敗したときは、それまでのフィールドは書き込み済みのまま。
+        // （メッセージの受け手の決まり）。
+        // 失敗したときは、それまでのフィールドは書き込み済みのまま。
         [[nodiscard]] Result<void, FieldError> FromJson(void* value, const nlohmann::json& json) const;
     };
 
@@ -175,12 +175,12 @@ namespace SDEngine
     {
         std::string type_name;
         std::string category;
-        // true のコンポーネントは、保存と digest の対象外（21_通信と同期 3.4 節）。
+        // true のコンポーネントは、保存と digest の対象外。
         bool runtime_only = false;
         std::vector<std::string> former_names;
-        // YAML のクラス ID（D-ENG-59 (A)）。
+        // YAML のクラス ID。
         int32_t class_id = static_cast<int32_t>(ClassId::Script);
-        // 現行の版（D-ENG-59 (E)。1 から始まる整数）。
+        // 現行の版（1 から始まる整数）。
         int32_t serialized_version = 1;
         std::vector<FieldInfo> fields;
         // T{} を ToJson した値。型情報の既定値が、C++ のフィールドの初期値と一致することを確かめるテストが使う。

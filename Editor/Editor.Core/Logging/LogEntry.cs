@@ -9,8 +9,8 @@ public enum LogLevel
 }
 
 /// <summary>
-/// ログの 1 件。<c>LogBatch</c> の 1 件（<c>LogEntryMessage</c>）と同じ項目を持つ（FR-EDT-12）。
-/// Console（FR-CON-01 の <c>ConsoleViewModel.Add</c>）が受ける型。
+/// ログの 1 件。<c>LogBatch</c> の 1 件（<c>LogEntryMessage</c>）と同じ項目を持つ。
+/// Console の <c>ConsoleViewModel.Add</c> が受ける型。
 /// </summary>
 /// <param name="Level">種類。</param>
 /// <param name="Time">書いた時刻。</param>

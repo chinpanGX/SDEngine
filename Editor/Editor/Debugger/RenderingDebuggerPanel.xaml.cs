@@ -5,7 +5,7 @@ using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.Debugger;
 
-/// <summary>Rendering Debugger パネルの画面（FR-DBG-01）。ViewModel は <see cref="RenderingDebuggerViewModel"/>。</summary>
+/// <summary>Rendering Debugger パネルの画面。ViewModel は <see cref="RenderingDebuggerViewModel"/>。</summary>
 [EditorPanelView(typeof(RenderingDebuggerViewModel))]
 public partial class RenderingDebuggerPanel : UserControl
 {

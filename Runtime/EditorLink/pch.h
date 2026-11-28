@@ -1,6 +1,6 @@
 #pragma once
 
-// EditorLink のプリコンパイルヘッダ。重くて変わらないヘッダだけを集める（D-ENG-35）。
+// EditorLink のプリコンパイルヘッダ。重くて変わらないヘッダだけを集める。
 // このライブラリが使い始めた外部ライブラリのヘッダは、ここに足す。
 #include "Core/StandardHeaders.h"
 

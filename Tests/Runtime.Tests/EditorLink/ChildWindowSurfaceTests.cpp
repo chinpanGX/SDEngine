@@ -15,8 +15,8 @@
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/SwapChain.h"
 
-// FR-SV-01 の受け入れ条件 1 と 2 の下ごしらえ: 本物の子ウィンドウとスワップチェーンを、ViewHost から動かす（GPU
-// を使う。D-TST-10）。 エディタの代わりの親ウィンドウは、別のスレッドで回す（エディタの UI
+// Scene View の子ウィンドウの下ごしらえ: 本物の子ウィンドウとスワップチェーンを、ViewHost から動かす（GPU
+// を使う）。 エディタの代わりの親ウィンドウは、別のスレッドで回す（エディタの UI
 // スレッドのように、メッセージを処理し続けるため。 別スレッドの親の子ウィンドウを作ると、親が処理するまで
 // CreateWindowEx が戻らない）。
 namespace

@@ -27,7 +27,7 @@ namespace
     }
 }
 
-// 受け入れ条件（補助）: Curve と Vector2 の補間。float と Color は lerp（D-VOL-04）
+// 補助: Curve と Vector2 の補間。float と Color は lerp
 TEST_CASE("float, Color and Vector2 parameters interpolate by lerp")
 {
     FloatParameter number{2.0f};
@@ -108,7 +108,7 @@ TEST_CASE("Assign copies the value and override, but not the range")
     CHECK(destination.max_value == 10.0f);
 }
 
-// 型情報: パラメータの型から ftype とメタ情報が決まり、既定値は {"override", "value"}（D-VOL-14）
+// 型情報: パラメータの型から ftype とメタ情報が決まり、既定値は {"override", "value"}
 TEST_CASE("the parameter type decides ftype and meta of the field, and the default is {override, value}")
 {
     const auto registered = TypeRegistry::Get().FindVolumeOverride("TestVolumeAll");

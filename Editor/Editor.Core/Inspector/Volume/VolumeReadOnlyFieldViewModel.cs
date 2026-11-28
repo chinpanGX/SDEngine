@@ -6,9 +6,9 @@ using SDEngine.Editor.Core.Inspector.Rows;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// 画面からは編集しない、Volume のパラメータの値の表示（FR-INS-06 の決めたこと 3）。アセット以外の参照が使う。
-/// 値は <see cref="VolumeParameterViewModel.SetValue"/> で変えられる。Curve は FR-INS-10 で <see cref="CurveEditorViewModel"/> に替わった。
-/// Texture は FR-INS-07 で <see cref="AssetReferenceFieldViewModel"/> に替わった（D-VOL-11）。
+/// 画面からは編集しない、Volume のパラメータの値の表示。アセット以外の参照が使う。
+/// 値は <see cref="VolumeParameterViewModel.SetValue"/> で変えられる。Curve は <see cref="CurveEditorViewModel"/> で扱う。
+/// Texture は <see cref="AssetReferenceFieldViewModel"/> で扱う。
 /// </summary>
 public sealed class VolumeReadOnlyFieldViewModel : FieldRowViewModel
 {
@@ -19,7 +19,7 @@ public sealed class VolumeReadOnlyFieldViewModel : FieldRowViewModel
 
     /// <summary>
     /// 見せる文字。Texture は、パスか「None (Texture)」（Unity の欄の表記）。Curve は、キーの数（「2 keys」）。
-    /// パスでなく GUID で指しているとき（FR-PRJ-05 のあと）は、GUID。
+    /// パスでなく GUID で指しているとき（GUID と .meta ができたあと）は、GUID。
     /// </summary>
     public string Text
     {

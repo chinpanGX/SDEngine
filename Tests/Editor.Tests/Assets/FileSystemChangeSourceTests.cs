@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Assets;
 
-// FR-PRJ-03: 実際の OS の監視。保存の仕方で届き方が違うので、直接書くものと、別名で書いて入れ替えるものを確かめる。
+// ファイル監視: 実際の OS の監視。保存の仕方で届き方が違うので、直接書くものと、別名で書いて入れ替えるものを確かめる。
 public sealed class FileSystemChangeSourceTests : IDisposable
 {
     private readonly AssetProject _project = new();

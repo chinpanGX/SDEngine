@@ -47,7 +47,7 @@ public class AddComponentTests
         Assert.True(vm.AllItems.Where(item => item != light).All(item => item.IsEnabled));
     }
 
-    [Fact]   // 4（受け入れ条件 1）
+    [Fact]   // 4
     public void Adding_a_component_can_be_undone_and_redone()
     {
         var (scene, entity, undo, vm) = AddComponentFixture.OpenWithScene(Schema);
@@ -124,5 +124,27 @@ public class AddComponentTests
         selection.Set([entity.Id, other.Id], entity.Id);
         Assert.False(inspector.CanAddComponent);
         Assert.Null(inspector.CreateAddComponent());
+    }
+
+    [Fact]   // C++ が出した型情報（schema.json）の Clip Key Input が、Animation に出て追加できる
+    public void Clip_Key_Input_is_listed_under_Animation_and_can_be_added()
+    {
+        var (scene, entity, _, vm) = AddComponentFixture.OpenWithScene(SampleScenes.LoadSchema());
+        var item = vm.Categories.Single(category => category.Name == "Animation").Items
+            .Single(candidate => candidate.TypeName == "ClipKeyInput");
+        Assert.Equal("Clip Key Input", item.DisplayName);
+        vm.AddCommand.Execute(item);
+        Assert.True(scene.HasComponent(entity, "ClipKeyInput"));
+    }
+
+    [Fact]   // C++ が出した型情報（schema.json）の Orbit Camera が、Camera に出て追加できる
+    public void Orbit_Camera_is_listed_under_Camera_and_can_be_added()
+    {
+        var (scene, entity, _, vm) = AddComponentFixture.OpenWithScene(SampleScenes.LoadSchema());
+        var item = vm.Categories.Single(category => category.Name == "Camera").Items
+            .Single(candidate => candidate.TypeName == "OrbitCamera");
+        Assert.Equal("Orbit Camera", item.DisplayName);
+        vm.AddCommand.Execute(item);
+        Assert.True(scene.HasComponent(entity, "OrbitCamera"));
     }
 }

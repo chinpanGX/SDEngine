@@ -49,7 +49,7 @@ TEST_CASE("EV100 and exposure follow the HDRP formula for known values")
     CHECK(ComputeEv100(16.0f, 0.005f, 200.0f) == doctest::Approx(14.644f).epsilon(0.001));
 }
 
-TEST_CASE("exposure from EV100 on the GPU matches the CPU within relative 1e-5") // FR-RND-02 受け入れ条件 2
+TEST_CASE("exposure from EV100 on the GPU matches the CPU within relative 1e-5")
 {
     using namespace SDEngine::RenderPipeline;
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
@@ -68,9 +68,9 @@ TEST_CASE("exposure from EV100 on the GPU matches the CPU within relative 1e-5")
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
-// ---- 自動露出の CPU 側の式（FR-PP-03） ----
+// ---- 自動露出の CPU 側の式 ----
 
-TEST_CASE("histogram bin follows the EV range and clamps outside values") // FR-PP-03
+TEST_CASE("histogram bin follows the EV range and clamps outside values")
 {
     using namespace SDEngine::RenderPipeline;
     // 範囲 -1〜15 EV（幅 16、1 ビン = 0.125 EV）。輝度 L の EV は log2(8 L)。
@@ -84,7 +84,7 @@ TEST_CASE("histogram bin follows the EV range and clamps outside values") // FR-
     CHECK(ComputeHistogramBin(std::exp2(14.9375f) / 8.0f, -1.0f, 15.0f) == 127);
 }
 
-TEST_CASE("target EV averages the bins inside the percentile window") // FR-PP-03
+TEST_CASE("target EV averages the bins inside the percentile window")
 {
     using namespace SDEngine::RenderPipeline;
     std::vector<uint32_t> bins(EXPOSURE_HISTOGRAM_BIN_COUNT, 0);
@@ -105,7 +105,7 @@ TEST_CASE("target EV averages the bins inside the percentile window") // FR-PP-0
           doctest::Approx(-1.0f + 64.5f / 8.0f));
 }
 
-TEST_CASE("adapt EV moves exponentially and picks the speed by direction") // FR-PP-03
+TEST_CASE("adapt EV moves exponentially and picks the speed by direction")
 {
     using namespace SDEngine::RenderPipeline;
     CHECK(AdaptEv(5.0f, 5.0f, 1.0f, 3.0f, 1.0f) == doctest::Approx(5.0f));
@@ -117,7 +117,7 @@ TEST_CASE("adapt EV moves exponentially and picks the speed by direction") // FR
     CHECK(AdaptEv(1.0f, 9.0f, 0.0f, 3.0f, 1.0f) == doctest::Approx(1.0f));
 }
 
-TEST_CASE("metering weight is integer and depends on the mode") // FR-PP-03
+TEST_CASE("metering weight is integer and depends on the mode")
 {
     using namespace SDEngine::RenderPipeline;
     CHECK(ComputeMeteringWeight(0, 0.0f, 0.0f) == 1);

@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-TOON-07: MToon の Inspector の行と、変更 1 回で Undo 1 つ
+// MToon の Inspector の行と、変更 1 回で Undo 1 つ
 public sealed class MToonMaterialInspectorViewModelTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("mtoonvm").FullName;
@@ -23,7 +23,7 @@ public sealed class MToonMaterialInspectorViewModelTests : IDisposable
         return (new MToonMaterialInspectorViewModel(doc, 0, undo), doc, undo);
     }
 
-    // S-11 の図と表を、実装の表（MToonMaterialProperties）とは別に写した期待。既定値の null は表で「—」（確かめるのは行があることだけ）。
+    // MToon の Inspector の図と表を、実装の表（MToonMaterialProperties）とは別に写した期待。既定値の null は表で「—」（確かめるのは行があることだけ）。
     // 表示は、スライダーとチェックは値、選択肢は選んでいる名前、色は #RRGGBB、テクスチャだけの行は文字。
     private static readonly (string Section, string Label, string? Default)[] S11 =
     [

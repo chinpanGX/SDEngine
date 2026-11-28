@@ -124,7 +124,7 @@ namespace SDEngine::Asset
         }
         ++this->total_load_count;
         const uint32_t count = ++this->load_counts[key];
-        // 統合テストが、全体送り直しで読み込みが増えないことを、この行の数で確かめる（FR-EDT-14）。
+        // 統合テストが、全体送り直しで読み込みが増えないことを、この行の数で確かめる。
         LogInfo(
             std::format("[AssetCache] 読み込み guid={} fileID={} 回数={}", key.guid.ToString(), key.file_id, count));
         return AssetHandle(*this, key);

@@ -5,10 +5,10 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-07（FR-INS-03 から引き継いだ、エンティティ参照の欄）。Hierarchy の行のドロップと選択リストで割り当てる。
+// アセット参照フィールドの割り当て（型情報からの自動表示から引き継いだ、エンティティ参照の欄）。Hierarchy の行のドロップと選択リストで割り当てる。
 public sealed class EntityReferenceFieldViewModelTests : IDisposable
 {
-    // requires は、型情報の見本（25_Inspector 3.4 節）の形
+    // requires は、型情報の見本の形
     private const string Fields = """
         [{"name":"target","ftype":"ref","ref":{"kind":"entity","requires":["FixtureComponent"]},"default":null,"meta":{}}]
         """;

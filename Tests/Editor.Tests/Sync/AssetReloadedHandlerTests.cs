@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Sync;
 
-// FR-PRJ-03、D-EDT-23: ランタイムの AssetReloaded を受け、受けた時刻を記録する。見本は C++ の RuntimeEventTests と同じファイル（D-TST-09）。
+// ランタイムの AssetReloaded を受け、受けた時刻を記録する。見本は C++ の RuntimeEventTests と同じファイル。
 public sealed class AssetReloadedHandlerTests : IDisposable
 {
     private readonly FakeRuntimeChannel _channel = new(connected: true);

@@ -24,8 +24,8 @@ namespace SDEngine::EditorLink
     // 確保しない。nan と無限大は 0 にする。buffer に入らないときは空の文字列を返す。
     [[nodiscard]] std::string_view FormatStatsJson(const StatsSample& sample, std::span<char> buffer);
 
-    // Stats を 10 Hz まで送る（21_通信と同期 3.4 節）。メインループから毎フレーム Update を呼ぶ。
-    // 時刻は引数で受け取り、テストで進められる。Update は確保しない（D-ENG-37。文字列は固定の大きさのバッファに書く）。
+    // Stats を 10 Hz まで送る。メインループから毎フレーム Update を呼ぶ。
+    // 時刻は引数で受け取り、テストで進められる。Update は確保しない（文字列は固定の大きさのバッファに書く）。
     class StatsSender
     {
       public:

@@ -14,7 +14,7 @@ namespace SDEngine::RenderHardwareInterface
     class RingAllocator
     {
       public:
-        // retired_frame_count は、同時に GPU が使うフレームの数。定常状態でヒープを確保しないよう、先に場所を取る（D-ENG-37）。
+        // retired_frame_count は、同時に GPU が使うフレームの数。定常状態でヒープを確保しないよう、先に場所を取る。
         explicit RingAllocator(uint64_t capacity_bytes, uint32_t retired_frame_count = 4) : capacity(capacity_bytes)
         {
             Check(capacity_bytes > 0, "リングの大きさが 0");

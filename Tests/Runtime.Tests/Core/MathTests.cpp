@@ -18,7 +18,7 @@ namespace
     }
 }
 
-TEST_CASE("the Reverse-Z projection maps near to depth 1 and far to depth 0") // D-CNV-02
+TEST_CASE("the Reverse-Z projection maps near to depth 1 and far to depth 0")
 {
     const Matrix4x4 projection = MakePerspectiveReverseZ(std::numbers::pi_v<float> / 3, 16.0f / 9.0f, 0.1f, 1000.0f);
     CHECK(ProjectedDepth(projection, 0.1f) == doctest::Approx(1.0).epsilon(1e-5));
@@ -27,7 +27,7 @@ TEST_CASE("the Reverse-Z projection maps near to depth 1 and far to depth 0") //
     CHECK(ProjectedDepth(projection, 1.0f) > ProjectedDepth(projection, 10.0f));
 }
 
-TEST_CASE("matrices use row vectors: the first matrix is applied first") // 02_規約の掛け順
+TEST_CASE("matrices use row vectors: the first matrix is applied first")
 {
     const Matrix4x4 scale_then_move = Multiply(MakeScaling({2, 2, 2}), MakeTranslation({1, 0, 0}));
     const Float3 point = TransformPoint({1, 1, 1}, scale_then_move);
@@ -54,7 +54,7 @@ TEST_CASE("a look rotation turns +Z to the forward direction")
     CHECK(forward.z == doctest::Approx(0).epsilon(1e-5));
 }
 
-TEST_CASE("glTF matrices are converted to left-handed row-vector form") // D-CNV-01
+TEST_CASE("glTF matrices are converted to left-handed row-vector form")
 {
     // glTF（列ベクトル、列優先）で (1, 2, 3) へ移動する行列。
     const float translation[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1};

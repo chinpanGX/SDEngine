@@ -1,4 +1,4 @@
-// テスト用（FR-RND-06）。(画素の中心の uv、その画素の Motion Vector) の並びから、TAA と同じ関数で履歴を引く uv を求めて書く。
+// テスト用。(画素の中心の uv、その画素の Motion Vector) の並びから、TAA と同じ関数で履歴を引く uv を求めて書く。
 //
 // ルート定数: 0 入力（StructuredBuffer<float4>。xy が uv、zw が Motion Vector）の SRV の番号
 //             1 出力（RWStructuredBuffer<float2>）の UAV の番号  2 組の数

@@ -54,8 +54,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="LibraryNames.cpp" />
-    <ClCompile Include="ExternalLibraries.cpp" />
+    <ClCompile Include="BuildConfiguration.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\AllocationCounter.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
@@ -85,6 +84,7 @@
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />
     <ClCompile Include="Scene\AnimatorSystemTests.cpp" />
+    <ClCompile Include="Scene\AnimatorClipSwitchTests.cpp" />
     <ClCompile Include="Asset\VrmaImporterTests.cpp" />
     <ClCompile Include="Asset\VrmTestHelpers.cpp" />
     <ClCompile Include="Asset\FbxImporterTests.cpp" />
@@ -173,6 +173,7 @@
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
+    <ClCompile Include="Core\InputCollectorTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
     <ClCompile Include="Core\FrameStatsTests.cpp" />
     <ClCompile Include="Core\MathTests.cpp" />
@@ -252,6 +253,10 @@
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
+    <ClCompile Include="Scene\PlayInputTests.cpp" />
+    <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
+    <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
+    <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
@@ -305,6 +310,7 @@
   <ItemGroup>
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\ExposureReport.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />

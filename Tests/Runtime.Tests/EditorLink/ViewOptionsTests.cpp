@@ -3,7 +3,7 @@
 #include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewOptions.h"
 
-// FR-SV-06: SetViewOptions の Gizmos（グリッド、アイコン、Volume）の値。
+// SetViewOptions の Gizmos（グリッド、アイコン、Volume）の値。
 namespace
 {
     using SDEngine::EditorLink::Envelope;
@@ -57,7 +57,7 @@ TEST_CASE("ViewCameraService applies the Gizmos of SetViewOptions and keeps the 
     CHECK(service.GetCamera().GetSpeed() == doctest::Approx(7.0f));
 }
 
-// FR-GV-01: viewId が Game View の SetViewOptions は、Stats、Aspect、Res を Game View の設定に入れる。Scene View
+// viewId が Game View の SetViewOptions は、Stats、Aspect、Res を Game View の設定に入れる。Scene View
 // の設定は変えない。
 TEST_CASE("ViewCameraService keeps the Game View options of SetViewOptions apart from the Scene View")
 {
@@ -93,7 +93,7 @@ TEST_CASE("ViewCameraService keeps the Game View options of SetViewOptions apart
     CHECK(service.GetGameViewOptions().resolution == GameViewResolution::Panel);
 }
 
-// FR-SV-08: SetViewOptions の renderMode（描画モードとデバッグ表示）。
+// SetViewOptions の renderMode（描画モードとデバッグ表示）。
 TEST_CASE("SetViewOptions puts the render mode into the settings of that view")
 {
     using SDEngine::RenderPipeline::DebugViewMode;

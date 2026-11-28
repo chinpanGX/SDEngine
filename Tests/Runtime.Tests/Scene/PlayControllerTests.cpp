@@ -5,7 +5,6 @@
 using SDEngine::Scene::PlayController;
 using SDEngine::Scene::PlayState;
 
-// 受け入れ条件 1（FR-TIME-01）
 TEST_CASE("a step while paused runs exactly one frame and returns to paused")
 {
     PlayController controller;

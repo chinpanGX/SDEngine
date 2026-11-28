@@ -1,6 +1,6 @@
 namespace SDEngine.Editor.Core.Layout;
 
-/// <summary>パネルの置き場。S-01 の 4 つと、AvalonDock の保存形式に現れるそのほかの状態。</summary>
+/// <summary>パネルの置き場。既定レイアウトの 4 つと、AvalonDock の保存形式に現れるそのほかの状態。</summary>
 public enum DockRegion
 {
     Left,

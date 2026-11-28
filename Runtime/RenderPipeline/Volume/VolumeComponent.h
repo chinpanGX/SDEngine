@@ -22,7 +22,7 @@ namespace SDEngine::RenderPipeline
     struct VolumeComponentInfo
     {
         std::string type_name;
-        // Add Override のカテゴリ（D-VOL-10）。
+        // Add Override のカテゴリ。
         std::string category;
         std::type_index type = typeid(void);
         std::function<std::unique_ptr<VolumeComponent>()> create;
@@ -30,7 +30,7 @@ namespace SDEngine::RenderPipeline
         std::vector<std::function<VolumeParameterBase*(VolumeComponent&)>> parameter_accessors;
     };
 
-    // オーバーライドの基底（Unity の VolumeComponent。D-VOL-01）。派生クラスがパラメータをメンバに持つ。
+    // オーバーライドの基底（Unity の VolumeComponent）。派生クラスがパラメータをメンバに持つ。
     // 型情報とパラメータの一覧は SDENGINE_VOLUME_COMPONENT が登録する。
     class VolumeComponent
     {
@@ -40,10 +40,10 @@ namespace SDEngine::RenderPipeline
         VolumeComponent& operator=(const VolumeComponent&) = default;
         virtual ~VolumeComponent() = default;
 
-        // Profile のファイルの m_Active。型情報のフィールドにはしない（D-VOL-14）。
+        // Profile のファイルの m_Active。型情報のフィールドにはしない。
         bool active = true;
 
-        // 効果があるか。効果が 0 の派生クラスは false を返す（D-VOL-08。FR-VOL-04 が使う）。
+        // 効果があるか。効果が 0 の派生クラスは false を返す。
         [[nodiscard]] virtual bool IsActive() const
         {
             return this->active;

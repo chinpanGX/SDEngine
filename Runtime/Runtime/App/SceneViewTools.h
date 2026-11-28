@@ -47,7 +47,7 @@ namespace SDEngine::App
         std::optional<EditorLink::ViewCameraService> camera_service;
         std::optional<EditorLink::ChildWindowSurface> view_surface;
         std::optional<EditorLink::ViewHost> view_host;
-        // Game View（FR-GV-01。view_id 1）の子ウィンドウ。入力は受けない（InputQueue を渡さない）。
+        // Game View（view_id 1）の子ウィンドウ。入力は、Game View 用の InputQueue に入る。
         std::optional<EditorLink::ChildWindowSurface> game_surface;
         std::optional<EditorLink::ViewHost> game_host;
         // この フレームで Game View を描いたか（描いたときだけ Present する）。

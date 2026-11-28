@@ -165,7 +165,7 @@ TEST_CASE("AssetRegistry gives an empty table when there is no Assets folder")
     std::filesystem::remove_all(root);
 }
 
-// シーンと Profile が書く GUID の文字列で引く（D-VOL-11）
+// シーンと Profile が書く GUID の文字列で引く
 TEST_CASE("AssetRegistry finds the path from the text of a GUID and treats anything else as not found")
 {
     const std::filesystem::path root = SDEngine::Tests::MakeTemporaryDirectory();

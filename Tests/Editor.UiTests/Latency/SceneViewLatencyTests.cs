@@ -11,8 +11,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Latency;
 
-// NFR-10（L2。プロセスをまたぐ統合テスト。D-TST-09）。値を変えてから Scene View に出るまでの遅れ。
-// GPU と Debug Layer を有効にした本物の Runtime.exe を --measure-latency 付きで起動する（--null-render では絵が出ない。D-TST-10）。
+// 値変更から Scene View 反映までの遅延（L2。プロセスをまたぐ統合テスト）。値を変えてから Scene View に出るまでの遅れ。
+// GPU と Debug Layer を有効にした本物の Runtime.exe を --measure-latency 付きで起動する（--null-render では絵が出ない）。
 // エディタの代わりに、テストが親のウィンドウを持ち（ViewAttach）、全体送りと SetFields を送る。本物のマウスとキーは使わない。
 // GPU が無い環境では、理由付きで SKIP になる。
 public sealed class SceneViewLatencyTests : IDisposable
@@ -43,7 +43,7 @@ public sealed class SceneViewLatencyTests : IDisposable
         }
     }
 
-    // 受け入れ条件 1〜3: SetFields を受けたフレーム N0 と、変更を出した絵を Present したフレーム N1（読み戻した画素の変化で決める）を
+    // SetFields を受けたフレーム N0 と、変更を出した絵を Present したフレーム N1（読み戻した画素の変化で決める）を
     // ランタイムが記録する。100 回測って、N1 - N0 の中央値が 2 以下。
     [GpuDesktopFact]
     public async Task Median_delay_from_set_fields_to_present_is_at_most_two_frames()
@@ -108,17 +108,17 @@ public sealed class SceneViewLatencyTests : IDisposable
         var dropped = measured.GetProperty("dropped").GetInt32();
         var delays = samples.Select(sample => sample.N1 - sample.N0).ToList();
 
-        // 100 個の値をすべて記録する（U-03-2）。
+        // 100 個の値をすべて記録する。
         TestLog.Write(string.Create(CultureInfo.InvariantCulture,
-            $"[MEASURE] NFR-10 delay frames (N1 - N0) x{delays.Count}: {string.Join(' ', delays)}"));
+            $"[MEASURE] delay frames (N1 - N0) x{delays.Count}: {string.Join(' ', delays)}"));
         var median = Median(delays);
         TestLog.Write(string.Create(CultureInfo.InvariantCulture,
-            $"[MEASURE] NFR-10 median {median}, min {delays.DefaultIfEmpty().Min()}, max {delays.DefaultIfEmpty().Max()}, dropped {dropped}"));
+            $"[MEASURE] median {median}, min {delays.DefaultIfEmpty().Min()}, max {delays.DefaultIfEmpty().Max()}, dropped {dropped}"));
 
         Assert.Equal(SampleCount, samples.Count);
         Assert.True(median <= MaxMedianFrames, $"遅れの中央値 {median} フレームが {MaxMedianFrames} を超えた（100 個の値: {string.Join(' ', delays)}）");
 
-        // 測るときも、Debug Layer のエラーと警告が 0（NFR-02）。
+        // 測るときも、Debug Layer のエラーと警告が 0。
         var final = await client.WaitForEventAsync<Stats>(Stats.MessageType, stats => stats.DebugLayerEnabled, TimeSpan.FromSeconds(10));
         Assert.True(final.DebugLayerEnabled);
         Assert.All(client.Events<Stats>(Stats.MessageType), stats => Assert.Equal(0, stats.DebugLayerErrorCount));

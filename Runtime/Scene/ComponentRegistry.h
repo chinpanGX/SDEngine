@@ -15,7 +15,7 @@
 
 namespace SDEngine::Scene
 {
-    // 型の名前でコンポーネントを触る操作（FR-EDT-03 のエディタからの命令が使う）。
+    // 型の名前でコンポーネントを触る操作（エディタからの命令が使う）。
     // 値の形は、型情報（Core/Reflection）の JSON。
     class ComponentOps
     {

@@ -16,7 +16,7 @@ public abstract class MaterialRowViewModel : ObservableObject
         Id = id;
     }
 
-    /// <summary>画面に出す名前（URP の Lit にそろえる。S-09）。</summary>
+    /// <summary>画面に出す名前（URP の Lit にそろえる）。</summary>
     public string Label { get; }
 
     /// <summary>UI 自動化の ID の行の名前（<c>Inspector.Material.&lt;Id&gt;</c>）。</summary>
@@ -121,7 +121,7 @@ public sealed class MaterialToggleRowViewModel : MaterialRowViewModel
     }
 }
 
-/// <summary>スライダーの行（Smoothness、Threshold）。ドラッグは 1 回の Undo にまとめる（D-EDT-10）。</summary>
+/// <summary>スライダーの行（Smoothness、Threshold）。ドラッグは 1 回の Undo にまとめる。</summary>
 public sealed class MaterialSliderRowViewModel : MaterialRowViewModel
 {
     private readonly LitMaterialInspectorViewModel _owner;
@@ -165,7 +165,7 @@ public sealed class MaterialSliderRowViewModel : MaterialRowViewModel
 
 /// <summary>
 /// テクスチャの欄と、それに添える値の行（Base Map ＋ 色、Metallic Map ＋ 数値、Normal Map ＋ Bump Scale、Occlusion Map ＋ 強さ、Emission ＋ HDR の色）。
-/// テクスチャは選択リストかドロップで割り当てる（FR-INS-07 と同じ部品）。
+/// テクスチャは選択リストかドロップで割り当てる（アセット参照の欄と同じ部品）。
 /// </summary>
 public sealed class MaterialTextureRowViewModel : MaterialRowViewModel
 {
@@ -325,7 +325,7 @@ public abstract class MaterialInspectorViewModelBase : ObservableObject, IDispos
 
     public MaterialDocument Document { get; }
 
-    /// <summary>「Floor_Lit (Material)」。未保存のときは名前のあとに *（S-09）。</summary>
+    /// <summary>「Floor_Lit (Material)」。未保存のときは名前のあとに *。</summary>
     public string Header => $"{Document.DisplayName} (Material)";
 
     public void Dispose()
@@ -340,7 +340,7 @@ public abstract class MaterialInspectorViewModelBase : ObservableObject, IDispos
 }
 
 /// <summary>
-/// URP の Lit の Material の Inspector（FR-INS-08。S-09）。Shader、Surface Options（Surface Type、Alpha Clipping、Threshold、Double Sided）、
+/// URP の Lit の Material の Inspector。Shader、Surface Options（Surface Type、Alpha Clipping、Threshold、Double Sided）、
 /// Surface Inputs（Base Map、Metallic Map、Smoothness、Normal Map、Occlusion Map、Emission）の順。Threshold は Alpha Clipping が有効のときだけ出す（URP と同じ）。
 /// 値の変更は <see cref="SetMaterialPropertyCommand"/> で、Undo に 1 つ積む。スライダーのドラッグは <see cref="BeginDrag"/> から <see cref="EndDrag"/> までを 1 つにまとめる。
 /// </summary>
@@ -387,7 +387,7 @@ public sealed class LitMaterialInspectorViewModel : MaterialInspectorViewModelBa
 
     public IReadOnlyList<MaterialSectionViewModel> Sections { get; }
 
-    /// <summary>いま出す行（Shader、続いて各まとまりの行。S-09 の並び）。Threshold は Alpha Clipping が有効のときだけ。</summary>
+    /// <summary>いま出す行（Shader、続いて各まとまりの行）。Threshold は Alpha Clipping が有効のときだけ。</summary>
     public IReadOnlyList<MaterialRowViewModel> VisibleRows =>
         [Shader, .. Sections.SelectMany(section => section.Rows).Where(row => row.IsVisible)];
 

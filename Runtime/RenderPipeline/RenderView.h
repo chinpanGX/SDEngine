@@ -22,7 +22,7 @@ namespace SDEngine::RenderPipeline
         // 描くカメラ。無いときは、深度のクリアだけをする。
         std::optional<Camera> camera;
         // 前のフレームのカメラ（モーションベクトル用）。無いときは camera と同じ。
-        // 無いフレーム（最初のフレーム、カメラの切り替え）は、TAA の履歴を捨てる（FR-RND-06）。
+        // 無いフレーム（最初のフレーム、カメラの切り替え）は、TAA の履歴を捨てる。
         std::optional<Camera> previous_camera;
         // 出力の大きさ。深度のテクスチャと同じ。
         uint32_t width = 0;
@@ -30,18 +30,17 @@ namespace SDEngine::RenderPipeline
         // 深度とステンシル（Texture::CreateDepthStencil）。呼び出し側が持ち、描画のあとも Editor Overlay が使う。
         // DeferredRenderer が、最初に使うときに、シェーダから読む SRV（CreateDepthSrv）を作る。
         RenderHardwareInterface::Texture* depth = nullptr;
-        // 描画モードとデバッグ表示（FR-SV-08。DebugViewSettings の、このビューの値）。
+        // 描画モードとデバッグ表示（DebugViewSettings の、このビューの値）。
         DrawMode draw_mode = DrawMode::Shaded;
         DebugViewMode debug_view_mode = DebugViewMode::None;
         // true なら、登録された Render Feature（Toon Forward など）を足さない。Deferred Lighting 直後の Scene Color を
         // 確かめるテスト用。
         bool skip_render_features = false;
         // true なら、Scene Color にプリエクスポージャを掛けず（係数 1）、露出と Post Process のパスを足さない。
-        // Reflection Probe の撮影用（FR-PP-03）。撮った値は露出を掛けない輝度で持ち、使う側のライティングが掛ける。
+        // Reflection Probe の撮影用。撮った値は露出を掛けない輝度で持ち、使う側のライティングが掛ける。
         // メインのビューの露出の状態（適応の履歴）も書き換えない。出力のテクスチャには何も書かない。
         bool skip_exposure_and_post = false;
-        // Anti-aliasing（FR-RND-06）。既定は None（C++ で組むテストの RenderView の絵を変えないため。D-TST-12 の
-        // (1)）。
+        // 既定は None（C++ で組むテストの RenderView の絵を変えないため）。
         AntiAliasingMode anti_aliasing = AntiAliasingMode::None;
         // このビューの TAA の履歴。持ち主は呼ぶ側（Scene View、Game View、ヘッドレスのビューがそれぞれ 1 つ持つ）。
         // 無いときは、anti_aliasing が TAA でも TAA を掛けない。

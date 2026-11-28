@@ -68,7 +68,7 @@ namespace SDEngine::EditorLink
             LogWarning("[EditorLink] ViewAttach の本文が正しくない");
             return;
         }
-        // 入れ物を作り直したエディタは、Detach を送らずに、新しい親で Attach を送り直す（FR-SV-01 の 3.4 節の (1)）。
+        // 入れ物を作り直したエディタは、Detach を送らずに、新しい親で Attach を送り直す。
         this->surface.Detach();
         this->pending_resize.reset();
         {
@@ -85,7 +85,8 @@ namespace SDEngine::EditorLink
             this->Emit(MakeEnvelope(ViewLost{.view_id = this->view_id, .reason = "AttachFailed"}));
             return;
         }
-        this->Emit(MakeEnvelope(ViewReady{.view_id = this->view_id, .width = static_cast<int32_t>(this->surface.GetWidth()),
+        this->Emit(MakeEnvelope(ViewReady{.view_id = this->view_id,
+                                          .width = static_cast<int32_t>(this->surface.GetWidth()),
                                           .height = static_cast<int32_t>(this->surface.GetHeight())}));
     }
 
@@ -169,6 +170,8 @@ namespace SDEngine::EditorLink
 
     void ViewHost::NotifyFocus(bool focused)
     {
+        // 入力のキューにも、キーと同じ順で積む（再生中の入力が、フォーカスの有無を見る）。
+        this->NotifyInput({.type = focused ? InputEventType::FocusGained : InputEventType::FocusLost});
         const std::lock_guard lock(this->events_mutex);
         this->pending_events.push_back({.type = PendingEvent::Type::Focus, .focused = focused});
     }
@@ -220,7 +223,8 @@ namespace SDEngine::EditorLink
                 this->Emit(MakeEnvelope(ViewFocus{.view_id = this->view_id, .focused = event.focused}));
                 break;
             case PendingEvent::Type::Drop:
-                this->Emit(MakeEnvelope(DropOnView{.view_id = this->view_id, .guid = std::move(event.text), .x = event.x, .y = event.y}));
+                this->Emit(MakeEnvelope(
+                    DropOnView{.view_id = this->view_id, .guid = std::move(event.text), .x = event.x, .y = event.y}));
                 break;
             }
         }

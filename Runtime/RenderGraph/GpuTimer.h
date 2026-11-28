@@ -24,7 +24,7 @@ namespace SDEngine::RenderGraph
         double milliseconds = 0.0;
     };
 
-    // パスごとと、フレームの最初と最後の GPU のタイムスタンプ（FR-RG-05）。フレームを持つ側が 1 つ持つ。
+    // パスごとと、フレームの最初と最後の GPU のタイムスタンプ。フレームを持つ側が 1 つ持つ。
     // 呼ぶ順番は、BeginFrame、（RenderGraph::Execute が BeginPass / EndPass を呼ぶ）、EndFrame。
     // 結果は frame_count フレーム遅れて読める。BeginFrame が、これから使う区画の前の結果を読む。
     // frame_count は FrameResources と同じにする（FrameResources::BeginFrame が GPU の完了を待ってから使い回すため）。

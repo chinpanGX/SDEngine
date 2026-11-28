@@ -74,7 +74,7 @@ TEST_CASE("motion vectors are zero for a static object")
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
-// 毎フレームのヒープ確保 0（NFR-11、D-ENG-37）。パスの登録とコンパイルは、2 フレーム目から確保しない。
+// 毎フレームのヒープ確保 0。パスの登録とコンパイルは、2 フレーム目から確保しない。
 TEST_CASE("the deferred passes register without heap allocation in steady state")
 {
     DeferredFixture fixture(WIDTH, HEIGHT);

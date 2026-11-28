@@ -1,7 +1,7 @@
 #pragma once
 
-// Deferred 描画（FR-RND-01）の GPU のテストが共有する準備。1 フレームを描いて、Scene Color（R16G16B16A16_FLOAT）と
-// Motion Vectors（R16G16_FLOAT）を読み戻す（D-TST-11）。Debug Layer と GPU-Based Validation を有効にし、描いたあとの
+// Deferred 描画の GPU のテストが共有する準備。1 フレームを描いて、Scene Color（R16G16B16A16_FLOAT）と
+// Motion Vectors（R16G16_FLOAT）を読み戻す。Debug Layer と GPU-Based Validation を有効にし、描いたあとの
 // メッセージの数（GetDebugMessageCount）を見られる。
 
 #include <array>
@@ -181,8 +181,8 @@ namespace SDEngine::Tests
         static constexpr uint32_t CUBE_MESH = 0;
         static constexpr uint32_t SPHERE_MESH = 1;
 
-        // 内蔵のモデルに MToon のマテリアルを足し、RenderMaterialRef::material に使う番号を返す（FR-TOON-03
-        // のテスト用）。 内蔵のモデルは MToon のマテリアルを持たないので、番号は 0 から。次の Render で GPU
+        // 内蔵のモデルに MToon のマテリアルを足し、RenderMaterialRef::material に使う番号を返す（Toon の
+        // テスト用）。 内蔵のモデルは MToon のマテリアルを持たないので、番号は 0 から。次の Render で GPU
         // のモデルへ入る。
         uint32_t AddToonMaterial(const RenderPipeline::MToonMaterialGpu& material)
         {
@@ -223,7 +223,7 @@ namespace SDEngine::Tests
             return values;
         }
 
-        // 露出のバッファ（FR-PP-03）の全体を、4 バイトの語の並びで読み戻す。[0] 現在、[2] EV（float のビット）、[8..]
+        // 露出のバッファの全体を、4 バイトの語の並びで読み戻す。[0] 現在、[2] EV（float のビット）、[8..]
         // ビン。
         std::vector<uint32_t> ReadExposureWords()
         {
@@ -451,7 +451,7 @@ namespace SDEngine::Tests
             return this->device->GetDebugMessageCount();
         }
 
-        // 直近の Render の、パスの登録とコンパイルでヒープを確保した回数（読み戻しのパスの登録を含む。NFR-11）。
+        // 直近の Render の、パスの登録とコンパイルでヒープを確保した回数（読み戻しのパスの登録を含む）。
         [[nodiscard]] uint64_t GetRegisterAllocationCount() const noexcept
         {
             return this->register_allocations;
@@ -534,7 +534,7 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderPipeline::DeferredRenderer> renderer;
         std::unique_ptr<RenderHardwareInterface::Texture> output;
         std::unique_ptr<RenderHardwareInterface::Texture> depth;
-        // TAA の履歴（FR-RND-06）。RenderScene のカメラが TAA のときだけ使われる。
+        // TAA の履歴。RenderScene のカメラが TAA のときだけ使われる。
         RenderPipeline::TemporalHistory temporal_history;
         std::unique_ptr<RenderGraph::TransientResourcePool> pool;
         std::unique_ptr<RenderGraph::GpuTimer> timer;

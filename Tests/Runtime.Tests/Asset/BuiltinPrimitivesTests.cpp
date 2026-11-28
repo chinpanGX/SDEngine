@@ -6,7 +6,7 @@
 
 #include "Asset/BuiltinPrimitives.h"
 
-// 受け入れ条件 1（FR-PLC-03）。頂点数、AABB、法線の向きを、テストの中で別に求めた期待値と比べる。
+// 頂点数、AABB、法線の向きを、テストの中で別に求めた期待値と比べる。
 namespace
 {
     using SDEngine::Float3;

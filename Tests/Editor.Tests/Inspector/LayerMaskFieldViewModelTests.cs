@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// Camera の Volume Mask（FR-INS-05。25_Inspector 3.4 節「LayerMask の選び方」）。
+// Camera の Volume Mask。
 public class LayerMaskFieldViewModelTests
 {
     private const uint AllLayers = 0xFFFFFFFFu;

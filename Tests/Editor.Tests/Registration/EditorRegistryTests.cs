@@ -3,7 +3,6 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Registration;
 
-// 受け入れ条件 1、2（FR-EDT-11）。
 // ここで使うダミー（public）は、このアセンブリを Scan すると一覧に出る。
 [EditorPanel("TestPanelA", "Test Panel A")]
 public sealed class TestPanelAViewModel;

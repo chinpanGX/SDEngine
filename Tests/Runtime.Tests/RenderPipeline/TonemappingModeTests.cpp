@@ -18,7 +18,7 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
-// Tonemapping のモードの値と、パラメータの作り方（FR-PP-01、D-PP-06）。
+// Tonemapping のモードの値と、パラメータの作り方。
 
 namespace
 {
@@ -79,7 +79,7 @@ TEST_CASE("AgX gives tonemapping mode 3 without a warning")
     manager.Update(agx_stack, std::span<const VolumeInput>(&input, 1), SDEngine::Vector3{0.0f, 0.0f, 0.0f},
                    SDEngine::LayerMask{});
     const VolumeStack none_stack;
-    // AgX は LUT に入る（FR-PP-07）。None とは違うパラメータになり、警告は出ない。2 フレーム分を呼ぶ。
+    // AgX は LUT に入る。None とは違うパラメータになり、警告は出ない。2 フレーム分を呼ぶ。
     const auto frame1 = MakeColorGradingParameters(agx_stack);
     const auto frame2 = MakeColorGradingParameters(agx_stack);
     SDEngine::RemoveLogSink(handle);
@@ -90,7 +90,7 @@ TEST_CASE("AgX gives tonemapping mode 3 without a warning")
     CHECK(warnings == 0);
 }
 
-// FR-VOL-04 の形: Tonemapping の IsActive()（Mode が None でないとき）が false なら、パスが入らない。
+// 無効な効果のパス省略の形: Tonemapping の IsActive()（Mode が None でないとき）が false なら、パスが入らない。
 TEST_CASE("a pass gated by Tonemapping is not added while IsActive is false")
 {
     using namespace SDEngine::RenderPipeline;
@@ -125,7 +125,7 @@ TEST_CASE("a pass gated by Tonemapping is not added while IsActive is false")
     CHECK(add_pass(neutral_stack));
 }
 
-// FR-PP-01 受け入れ条件 3、D-PP-02: LUT を焼くパスは、VolumeStack のハッシュが変わったフレームだけ入る。
+// LUT を焼くパスは、VolumeStack のハッシュが変わったフレームだけ入る。
 TEST_CASE("the LUT is rebuilt only when the volume stack hash changes")
 {
     using namespace SDEngine;

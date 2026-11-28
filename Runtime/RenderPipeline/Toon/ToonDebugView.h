@@ -6,7 +6,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // トゥーンのデバッグ表示の種類（FR-DBG-09）。値は Shaders/MToonShading.h の MTOON_DEBUG_* と同じ（OutlineOnly は
+    // トゥーンのデバッグ表示の種類。値は Shaders/MToonShading.h の MTOON_DEBUG_* と同じ（OutlineOnly は
     // シェーダに渡さず、本体を描かないだけ）。
     enum class ToonDebugViewMode : uint32_t
     {

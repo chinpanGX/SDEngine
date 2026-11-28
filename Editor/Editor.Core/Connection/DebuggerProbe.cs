@@ -10,8 +10,8 @@ public interface IDebuggerProbe
 }
 
 /// <summary>
-/// <c>CheckRemoteDebuggerPresent</c> で調べる（P/Invoke。D-EDT-17 の (2)）。
-/// ランタイムがブレークポイントで止まっているときに、「デバッガで停止中」と出すために使う（21_通信と同期 3.4 節）。
+/// <c>CheckRemoteDebuggerPresent</c> で調べる（P/Invoke）。
+/// ランタイムがブレークポイントで止まっているときに、「デバッガで停止中」と出すために使う。
 /// </summary>
 public sealed class DebuggerProbe : IDebuggerProbe
 {

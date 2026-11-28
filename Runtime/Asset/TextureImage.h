@@ -26,7 +26,7 @@ namespace SDEngine::Asset
         std::vector<uint8_t> pixels;
     };
 
-    // CPU の画素。GPU への転送は RenderPipeline が行う（D-ENG-53）。mips[0] が最も大きい段。
+    // CPU の画素。GPU への転送は RenderPipeline が行う。mips[0] が最も大きい段。
     struct TextureImage
     {
         TextureFormat format = TextureFormat::Rgba8Unorm;

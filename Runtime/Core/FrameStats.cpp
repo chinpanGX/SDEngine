@@ -9,7 +9,7 @@ namespace SDEngine
     FrameStats::FrameStats(uint32_t history_length) : history_length(history_length)
     {
         SDEngine::Check(history_length > 0, "FrameStats の履歴の長さは 1 以上");
-        // 作るときに確保し、AddFrame では確保しない（D-ENG-37）。
+        // 作るときに確保し、AddFrame では確保しない。
         this->cpu.values.assign(static_cast<size_t>(history_length) * 2, 0.0f);
         this->gpu.values.assign(static_cast<size_t>(history_length) * 2, 0.0f);
     }

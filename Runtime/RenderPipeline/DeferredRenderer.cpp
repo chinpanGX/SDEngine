@@ -82,7 +82,7 @@ namespace SDEngine::RenderPipeline
             return index == materials.GetWhiteTextureIndex() ? 0 : index;
         }
 
-        // Color Lookup のテクスチャを引く（FR-PP-04）。条件に合わない LUT は警告を 1 回だけ出して掛けない。
+        // Color Lookup のテクスチャを引く。条件に合わない LUT は警告を 1 回だけ出して掛けない。
         void PrepareColorLookup(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state)
         {
             state.lookup_index = 0;
@@ -110,7 +110,7 @@ namespace SDEngine::RenderPipeline
             state.lookup_contribution = lookup.contribution.value;
         }
 
-        // Bloom の Dirt と Film Grain のテクスチャの SRV の番号を、state に入れる（FR-PP-02）。0 なら掛けない。
+        // Bloom の Dirt と Film Grain のテクスチャの SRV の番号を、state に入れる。0 なら掛けない。
         void PrepareLensTextures(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state,
                                  uint32_t frame)
         {
@@ -315,7 +315,7 @@ namespace SDEngine::RenderPipeline
             }
             data.gbuffer[double_sided] = std::move(*gbuffer_pso);
 
-            // 透明: 深度は読むだけ（書かない）。Premultiplied Alpha（D-RND-04）。
+            // 透明: 深度は読むだけ（書かない）。Premultiplied Alpha。
             Rhi::GraphicsPipelineOptions transparent_options;
             transparent_options.depth_format = DEPTH_FORMAT;
             transparent_options.depth_write = false;
@@ -488,7 +488,7 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(luts.error());
         }
         data.atmosphere_luts = std::move(*luts);
-        // 空気遠近（FR-TOD-04）。LUT と、不透明へ重ねる PSO（Premultiplied Alpha）。
+        // 空気遠近。LUT と、不透明へ重ねる PSO（Premultiplied Alpha）。
         auto aerial_lut = Report(AerialPerspectiveLut::Create(device, heap, *data.root, compiler, *directory),
                                  "空気遠近の LUT を作れない");
         if (!aerial_lut)
@@ -542,7 +542,7 @@ namespace SDEngine::RenderPipeline
         }
         renderer->skinning = std::move(*skinning);
         renderer->frame_count = frames.GetFrameCount();
-        // デバッグ表示と Wireframe（FR-SV-08）。
+        // デバッグ表示と Wireframe。
         auto debug_view_pso =
             Report(Rhi::GraphicsPipelineState::Create(device, *data.root, debug_view->vertex, debug_view->pixel,
                                                       DEBUG_VIEW_FORMAT, fullscreen_options),
@@ -700,7 +700,7 @@ namespace SDEngine::RenderPipeline
                 view.width = SIZE;
                 view.height = SIZE;
                 view.depth = state.depth.get();
-                // 撮る値は露出を掛けない輝度（使う側の Deferred Lighting がプリエクスポージャを掛ける。FR-PP-03）。
+                // 撮る値は露出を掛けない輝度（使う側の Deferred Lighting がプリエクスポージャを掛ける）。
                 // 面ごとの Post がメインのビューの露出のバッファを書くと、次の面とメインのフレームの係数が狂う。
                 view.skip_exposure_and_post = true;
                 this->Render(state.graph, scene, view, models, materials, output);
@@ -803,7 +803,7 @@ namespace SDEngine::RenderPipeline
         frame.view_projection = view.camera->GetViewProjectionMatrix(aspect);
         frame.previous_view_projection = view.previous_camera.value_or(*view.camera).GetViewProjectionMatrix(aspect);
         frame.inverse_view_projection = Invert(frame.view_projection);
-        // TAA のときだけ、ラスタライズの位置にジッタを掛ける（FR-RND-06）。ほかは view_projection と同じ。
+        // TAA のときだけ、ラスタライズの位置にジッタを掛ける。ほかは view_projection と同じ。
         frame.jittered_view_projection = frame.view_projection;
         // PP を通らないビューには掛けない（ジッタだけが残るため）。履歴を作れなければ TAA なしで描く。
         this->active_post->taa_inputs = {};
@@ -845,7 +845,7 @@ namespace SDEngine::RenderPipeline
             {
                 toon_light = ToonLightInput::Make(light, light.to_light, 1.0f, 1.0f);
                 frame.to_light = light.to_light;
-                const Float3 transmittance = SunTransmittance(scene); // 地平線の下では 0（FR-TOD-03）
+                const Float3 transmittance = SunTransmittance(scene); // 地平線の下では 0
                 frame.light_radiance = {light.color.x * light.intensity * transmittance.x,
                                         light.color.y * light.intensity * transmittance.y,
                                         light.color.z * light.intensity * transmittance.z};
@@ -856,7 +856,7 @@ namespace SDEngine::RenderPipeline
         d.frame_offset = base_offset;
         d.atmosphere_params = ComputeAtmosphereParams(scene);
         {
-            // 太陽が動いたか（空のキューブの更新の契機。FR-TOD-03）。一様な環境のときは、その放射輝度。
+            // 太陽が動いたか（空のキューブの更新の契機）。一様な環境のときは、その放射輝度。
             const Float3 radiance = scene.uniform_environment ? *scene.uniform_environment
                                     : scene.sun               ? Float3{scene.sun->color.x * scene.sun->intensity,
                                                                        scene.sun->color.y * scene.sun->intensity,
@@ -949,7 +949,7 @@ namespace SDEngine::RenderPipeline
                 std::memcpy(base + object_offset, &object, sizeof(object));
                 ++object_count;
 
-                // スキンのあるメッシュは、変形後の頂点のバッファを読む（FR-TOON-05）。
+                // スキンのあるメッシュは、変形後の頂点のバッファを読む。
                 Rhi::DescriptorIndex vertex_srv = primitive.vertices->GetSrvIndex();
                 static_cast<void>(this->skinning->FindDeformed(item_index, primitive_index - 1, vertex_srv));
                 const DeferredDrawItem draw = {.vertex_index = vertex_srv,
@@ -960,7 +960,7 @@ namespace SDEngine::RenderPipeline
                                                .double_sided = material->double_sided};
                 if (material->transparent)
                 {
-                    // 物体の中心（ワールド行列の移動）のカメラからの距離（D-RND-04）。
+                    // 物体の中心（ワールド行列の移動）のカメラからの距離。
                     const float dx = item.world.m[3][0] - view.camera->position.x;
                     const float dy = item.world.m[3][1] - view.camera->position.y;
                     const float dz = item.world.m[3][2] - view.camera->position.z;
@@ -1050,7 +1050,7 @@ namespace SDEngine::RenderPipeline
         }
         SortTransparentBackToFront(d.transparent_draws);
 
-        // Point と Spot（クラスタードライト。FR-RND-03）。ClusterConstants のあとに、PunctualLightGpu の並びを書く。
+        // Point と Spot（クラスタードライト）。ClusterConstants のあとに、PunctualLightGpu の並びを書く。
         uint32_t punctual_total = 0;
         for (const RenderLight& light : scene.lights)
         {
@@ -1101,7 +1101,7 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const Float3 transmittance = SunTransmittance(scene);
-            // 透過率が 0 のライト（地平線の下の太陽）は影を描かない（FR-TOD-03）
+            // 透過率が 0 のライト（地平線の下の太陽）は影を描かない
             if (light.cast_shadows && (transmittance.x > 0.0f || transmittance.y > 0.0f || transmittance.z > 0.0f))
             {
                 const CascadedShadowSetup setup =
@@ -1207,7 +1207,7 @@ namespace SDEngine::RenderPipeline
                              ? ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso)
                              : ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO);
         d.dither = scene.camera && scene.camera->dithering;
-        // 背景の色（D-EDT-39）。値があれば、Final のパスが、何も描かれていない画素をこの色で塗る。
+        // 背景の色。値があれば、Final のパスが、何も描かれていない画素をこの色で塗る。
         const std::optional<Float3> background = ResolveBackgroundColor(scene);
         d.fill_background = background.has_value();
         d.background_color = background.value_or(Float3{0, 0, 0});
@@ -1260,7 +1260,7 @@ namespace SDEngine::RenderPipeline
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
-            // 空気遠近（FR-TOD-04）。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
+            // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
             const auto& eye = view.camera->position;
             this->scene_volume_manager.Update(this->scene_volume_stack, scene.volumes, Vector3{eye.x, eye.y, eye.z},
@@ -1291,7 +1291,7 @@ namespace SDEngine::RenderPipeline
                 PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials,
                                     *this->active_post, this->render_counter);
                 this->active_post->delta_seconds = scene.delta_seconds;
-                // 背景の色（D-EDT-39）は、露出とトーンマップ（Uber）のあとの Final が塗る。
+                // 背景の色は、露出とトーンマップ（Uber）のあとの Final が塗る。
                 this->active_post->fill_background = d.fill_background;
                 this->active_post->background_color[0] = d.background_color.x;
                 this->active_post->background_color[1] = d.background_color.y;

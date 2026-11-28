@@ -24,13 +24,13 @@ namespace
         float expected_ev = 0.0f;
         // Limit Min / Max で切る前の期待の EV（記録用）。
         float unclamped_ev = 0.0f;
-        // 期待の EV が Limit Min / Max に張り付いているか（D-PH-23 (3)。失敗にせず記録する）。
+        // 期待の EV が Limit Min / Max に張り付いているか（失敗にせず記録する）。
         bool is_at_limit_min = false;
         bool is_at_limit_max = false;
     };
 
     // テストシーンを Runtime.exe で frames フレーム描き、--report-exposure の JSON から EV と期待の EV を求める。
-    // 経過時間は --fixed-delta で固定する（FR-PP-03 の決めたこと 9。結果が毎回同じになる）。
+    // 経過時間は --fixed-delta で固定する（結果が毎回同じになる）。
     MeasuredExposure MeasureExposure(const std::string& scene, uint32_t frames)
     {
         using namespace SDEngine;
@@ -65,8 +65,9 @@ namespace
     }
 }
 
-// FR-TOD-05 受け入れ条件 1〜3: 時刻を昼（0.5）と夜（0.0）に固定して auto_exposure_frames フレーム描くと、
-// 読み戻した EV が CPU の期待の EV の許容に収まり、昼の EV が夜の EV より高い。許容値は FR-PP-03 と同じ項目から読む。
+// 時刻を昼（0.5）と夜（0.0）に固定して auto_exposure_frames フレーム描くと、
+// 読み戻した EV が CPU の期待の EV の許容に収まり、昼の EV が夜の EV
+// より高い。許容値は自動露出のテストと同じ項目から読む。
 TEST_CASE("automatic exposure follows the day and night brightness of the time of day")
 {
     using namespace SDEngine;

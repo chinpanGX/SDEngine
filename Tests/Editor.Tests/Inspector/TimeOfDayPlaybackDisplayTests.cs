@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-TOD-02: 再生中に Time Of Day が進めた Time を、Inspector は表示だけ上書きする（D-EDT-30）。
+// 時刻による太陽の向きの決定: 再生中に Time Of Day が進めた Time を、Inspector は表示だけ上書きする。
 public class TimeOfDayPlaybackDisplayTests
 {
     private static (SceneDocument Scene, EntityData Entity, UndoStack Undo, PlayValueStore Store, ComponentInspectorViewModel Component) Build()

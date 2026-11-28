@@ -31,7 +31,7 @@ namespace
     constexpr uint32_t HEIGHT = 256;
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
     constexpr std::array<float, 4> DEFAULT_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
-    // FR-RHI-02 の三角形（TriangleTests と同じ頂点）。各頂点は位置と RGBA の順。
+    // 三角形（TriangleTests と同じ頂点）。各頂点は位置と RGBA の順。
     constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                 0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
 
@@ -62,7 +62,7 @@ namespace
         commands.Draw(6);
     }
 
-    // 3 パス（FR-RG-01）と、中間のコピーを足した 4 パスを、渡されたプールで描いて読み戻す。
+    // 3 パスと、中間のコピーを足した 4 パスを、渡されたプールで描いて読み戻す。
     class Fixture
     {
       public:

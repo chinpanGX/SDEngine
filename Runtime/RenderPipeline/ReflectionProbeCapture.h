@@ -22,7 +22,7 @@ namespace SDEngine::RenderPipeline
     // 同時に使う Reflection Probe の最大数（Hierarchy の先頭から）。
     inline constexpr uint32_t MAX_REFLECTION_PROBES = 4;
 
-    // Reflection Probe のキャプチャ（FR-RND-05）。置いたとき、動かしたとき、環境を作り直したときに、プローブごとに
+    // Reflection Probe のキャプチャ。置いたとき、動かしたとき、環境を作り直したときに、プローブごとに
     // 6 面のキューブを作って鏡面プリフィルタを掛ける。ベイクはしない。
     // 6 面は、DeferredRenderer::CaptureReflectionProbes が、プローブの位置から 6 面のカメラで場面（不透明と空）を描き、
     // CopyFace でキューブに写す。そのあと Prefilter が鏡面のプリフィルタを掛ける。

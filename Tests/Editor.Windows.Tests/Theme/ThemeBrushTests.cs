@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Windows.Tests.Theme;
 
-/// <summary>受け入れ条件 3。主要な部品の背景が、テーマのキーのブラシに解決される。画素は見ない（D-EDT-17）。</summary>
+/// <summary>主要な部品の背景が、テーマのキーのブラシに解決される。画素は見ない。</summary>
 public sealed class ThemeBrushTests
 {
     [Fact]

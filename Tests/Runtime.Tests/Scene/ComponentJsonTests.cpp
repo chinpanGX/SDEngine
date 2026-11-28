@@ -14,7 +14,7 @@
 using SDEngine::FieldError;
 using SDEngine::Tests::TestGuid;
 
-// 受け入れ条件 1: JSON への往復（FR-ECS-05）
+// JSON への往復
 TEST_CASE("a component round-trips through JSON by its type name")
 {
     SDEngine::Scene::Scene scene;
@@ -97,7 +97,7 @@ TEST_CASE("SetFromJson changes only the given fields, and changes nothing when o
     CHECK(entity->Get<TestLamp>().count == 3);
 }
 
-// 登録がリンクで消えないこと（/WHOLEARCHIVE:Scene.lib。D-PH-15）と、EntityGuid が runtimeOnly であること（手順 5）
+// 登録がリンクで消えないこと（/WHOLEARCHIVE:Scene.lib）と、EntityGuid が runtimeOnly であること
 TEST_CASE("EntityGuid in the Scene library is registered as runtimeOnly")
 {
     const auto info = SDEngine::TypeRegistry::Get().FindComponent("EntityGuid");

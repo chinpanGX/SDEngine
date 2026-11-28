@@ -19,12 +19,12 @@ namespace SDEngine::EditorLink
         Click,
         // 問い合わせ PickAt（mode = entity）。結果は、応答 PickAtResult で返す。
         Query,
-        // 問い合わせ PickAt（mode = depth。FR-PLC-02）。深度バッファの 1 画素を読み戻し、面のワールドの位置にして、
+        // 問い合わせ PickAt（mode = depth）。深度バッファの 1 画素を読み戻し、面のワールドの位置にして、
         // 応答 PickAtResult で返す。
         Depth,
     };
 
-    // 深度から位置を戻すために、深度を描いたときのカメラと画面の大きさ（FR-PLC-02）。Reverse-Z（D-CNV-02）。
+    // 深度から位置を戻すために、深度を描いたときのカメラと画面の大きさ。Reverse-Z。
     struct DepthPickContext
     {
         Float3 eye = {0, 0, 0};
@@ -41,7 +41,7 @@ namespace SDEngine::EditorLink
     };
 
     // 深度から戻した面の位置。hit = false のときの position は、その画素を通る光線の上の、カメラから pivot_distance の
-    // 点（何も無い所に置くときの位置。FR-PLC-02）。normal は求めない（0）。
+    // 点（何も無い所に置くときの位置）。normal は求めない（0）。
     struct DepthPickResult
     {
         bool hit = false;
@@ -65,7 +65,7 @@ namespace SDEngine::EditorLink
         std::optional<int64_t> corr;
     };
 
-    // クリック選択（FR-SV-04）。子ウィンドウの左クリックと、問い合わせ PickAt を、ID バッファの読み戻しの頼みにし、
+    // クリック選択。子ウィンドウの左クリックと、問い合わせ PickAt を、ID バッファの読み戻しの頼みにし、
     // 結果（エンティティの番号）を GUID に直して、Picked か PickAtResult で送る。GPU は使わない（読み戻しは、描く側が
     // TakePending の頼みを受けて行い、結果を Complete で返す）。メインスレッドで使う。
     //
@@ -87,7 +87,7 @@ namespace SDEngine::EditorLink
 
         Picking(SendFunction send, ResolveFunction resolve);
 
-        // 入力 1 件（InputQueue から取り出したもの。FR-SV-03）。クリックを見つけたら、頼みをためる。
+        // 入力 1 件（InputQueue から取り出したもの）。クリックを見つけたら、頼みをためる。
         void HandleInput(const InputEvent& event);
 
         // PickAt なら処理して true（頼みをためる。ビューが Scene View

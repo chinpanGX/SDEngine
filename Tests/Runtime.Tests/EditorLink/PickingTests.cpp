@@ -12,7 +12,7 @@
 #include "EditorLink/ViewCameraService.h"
 #include "RenderPipeline/Camera.h"
 
-// FR-SV-04: クリック選択。左クリックと PickAt を ID バッファの読み戻しの頼みにし、番号を GUID に直して Picked と
+// クリック選択。左クリックと PickAt を ID バッファの読み戻しの頼みにし、番号を GUID に直して Picked と
 // PickAtResult で送る。GPU は使わない（番号は、テストが Complete に直接渡す）。
 namespace
 {
@@ -319,7 +319,7 @@ TEST_CASE("the clicks in InjectInput reach Picking through the camera service")
     CHECK(service.GetCamera().GetYawDegrees() == doctest::Approx(0.0f));
 }
 
-// FR-PLC-02: PickAt の depth。深度の 1 画素を読み戻して面のワールドの位置にして、PickAtResult で返す。
+// PickAt の depth。深度の 1 画素を読み戻して面のワールドの位置にして、PickAtResult で返す。
 namespace
 {
     using SDEngine::EditorLink::DepthPickContext;
@@ -338,7 +338,7 @@ namespace
                 .pivot_distance = pivot_distance};
     }
 
-    // world の点が写る画素（切り捨てた整数）と、そこに書かれる深度（描画と同じ行列。D-CNV-02）。
+    // world の点が写る画素（切り捨てた整数）と、そこに書かれる深度（描画と同じ行列）。
     struct Projected
     {
         int32_t x;
@@ -439,7 +439,7 @@ TEST_CASE("ResolveDepthPick returns the point on the ray at the pivot distance w
     {
         const auto result = Picking::ResolveDepthPick(x, y, 0.0f, context);
         CHECK_FALSE(result.hit);
-        // 注視点までの距離との差が 1e-5 以内（FR-PLC-02 の受け入れ条件）。
+        // 注視点までの距離との差が 1e-5 以内。
         CHECK(std::abs(Distance(result.position, camera.position) - PIVOT_DISTANCE) < 1e-5f);
     }
     // 画面の中心は、カメラの前方（回転した +Z）に出る。
@@ -458,7 +458,7 @@ TEST_CASE("ResolveDepthPick returns the point on the ray at the pivot distance w
 
 TEST_CASE("the Reverse-Z depth is turned back into the surface position, near and far (error recorded)")
 {
-    // 受け入れ条件 3: 深度から戻した誤差を、近い面と遠い面で測る。画素の中心を通る光線と面（カメラの正面に垂直な面）の
+    // 深度から戻した誤差を、近い面と遠い面で測る。画素の中心を通る光線と面（カメラの正面に垂直な面）の
     // 交点を正解にする（画素への量子化の誤差は含めない）。float の深度（Reverse-Z）の誤差を測る。
     Camera camera;
     camera.position = {0.0f, 0.0f, 0.0f};
@@ -488,7 +488,7 @@ TEST_CASE("the Reverse-Z depth is turned back into the surface position, near an
         REQUIRE(result.hit);
         const float error = Distance(result.position, expected);
         MESSAGE("Reverse-Z の誤差: 奥行き " << distance << " m で " << error << " m");
-        // 受け入れ条件 2 の暫定値（案）1e-3 m。厳しすぎるか緩すぎるかは、最後の人の確認で決める。
+        // 許容値の暫定値（案）1e-3 m。厳しすぎるか緩すぎるかは、最後の人の確認で決める。
         CHECK(error < 1e-3f);
     }
 }

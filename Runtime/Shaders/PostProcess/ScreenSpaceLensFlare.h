@@ -1,4 +1,4 @@
-// Screen Space Lens Flare の、読む位置の式（FR-PP-06）。CPU と HLSL が同じ式を使う共通ヘッダ（MToonOutline.h
+// Screen Space Lens Flare の、読む位置の式。CPU と HLSL が同じ式を使う共通ヘッダ（MToonOutline.h
 // と同じ形）。 パス（ScreenSpaceLensFlare.hlsl）と、テストの期待値（ScreenSpaceLensFlareTests.cpp）が読む。 C++ と HLSL
 // の両方で通るように、成分ごとに書く。
 #ifndef SDENGINE_SCREEN_SPACE_LENS_FLARE_H

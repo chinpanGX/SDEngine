@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-PRJ-05（D-VOL-11）: パスで保存した Volume の Profile と Profile の Texture のパラメータを、読み込むときに GUID に直す
+// GUID と .meta への移行: パスで保存した Volume の Profile と Profile の Texture のパラメータを、読み込むときに GUID に直す
 public sealed class PathReferenceMigrationTests : IDisposable
 {
     private readonly VolumeFixtures.Rig _rig = new(VolumeFixtures.ProfilePath);

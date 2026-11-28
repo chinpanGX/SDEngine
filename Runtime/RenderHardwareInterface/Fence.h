@@ -14,7 +14,7 @@ struct ID3D12Fence;
 namespace SDEngine::RenderHardwareInterface
 {
     // 信号の値は 1 から増える。1 つのキューに対して 1 つ作り、同じ時間軸を Device とフレームで共有する。
-    // 呼ぶのは、コマンドを記録するスレッド 1 本だけ（D-ENG-09）。
+    // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。
     class Fence
     {
       public:
@@ -41,7 +41,7 @@ namespace SDEngine::RenderHardwareInterface
 
         Microsoft::WRL::ComPtr<ID3D12Fence> fence;
         uint64_t last_signaled_value = 0;
-        // 待つためのイベントは Win32 にしかないので使う（D-ENG-27）。
+        // 待つためのイベントは Win32 にしかないので使う。
         void* event = nullptr;
     };
 }

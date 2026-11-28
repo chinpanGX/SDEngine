@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Shell;
 
 /// <summary>
-/// メインウィンドウのタイトル（FR-EDT-09）。「シーンの名前 - SDEngine Editor」で、未保存のシーン、または未保存のアセット
+/// メインウィンドウのタイトル。「シーンの名前 - SDEngine Editor」で、未保存のシーン、または未保存のアセット
 /// （Profile、Material）があるときは、名前のあとに <c>*</c> を付ける。
 /// </summary>
 public sealed partial class WindowTitleViewModel : ObservableObject

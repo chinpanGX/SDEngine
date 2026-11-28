@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 受け入れ条件 2（FR-EDT-02）。見本の schema.json は Tests/Data/Protocol/schema_inspector_sample.json。
+// 見本の schema.json は Tests/Data/Protocol/schema_inspector_sample.json。
 public class InspectorViewModelBuilderTests
 {
     private static SchemaDocument LoadSample()

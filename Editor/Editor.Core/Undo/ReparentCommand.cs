@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Undo;
 
 /// <summary>
-/// 1 つのエンティティの親と、兄弟の中の位置を変える（FR-HIE-02）。
+/// 1 つのエンティティの親と、兄弟の中の位置を変える。
 /// Unity と同じく、ワールドの位置・回転・拡大を保つよう、新しい親から見たローカルの Transform を計算し直して、
 /// Transform の <c>localPosition</c>、<c>localRotation</c>、<c>localScale</c> に入れる。回転と不均一な拡大が重なって保てないときは、
 /// 行列の分解（<see cref="Matrix4x4.Decompose"/>）で出る近い値にする。親が変わらないとき（兄弟の並べ替え）は、Transform に触らない。

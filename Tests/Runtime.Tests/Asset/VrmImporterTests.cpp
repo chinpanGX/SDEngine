@@ -78,7 +78,7 @@ TEST_CASE("every MToon field of the bundled model matches the values read direct
     CHECK(vrm->model.nodes.size() == json["nodes"].size());
 }
 
-TEST_CASE("fields missing from VRMC_materials_mtoon take the defaults of the S-11 table")
+TEST_CASE("fields missing from VRMC_materials_mtoon take the defaults of the VRM specification table")
 {
     const auto bytes = BuildMinimalVrm(R"({"specVersion":"1.0"})");
     const auto vrm = SDEngine::Asset::ImportVrmFromMemory(bytes);

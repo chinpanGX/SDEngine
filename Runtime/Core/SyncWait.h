@@ -51,7 +51,7 @@ namespace SDEngine
             requires TaskValue<T>
         TaskVoid RunSyncWait(Task<T> task, std::shared_ptr<SyncWaitState<T>> state)
         {
-            // D-ENG-66 でフレームが再開されずに破棄されても、待機するスレッドには完了を知らせる。
+            // フレームが再開されずに破棄されても、待機するスレッドには完了を知らせる。
             struct NotifyOnAbandon
             {
                 SyncWaitState<T>* pending;
@@ -93,12 +93,12 @@ namespace SDEngine
         }
     }
 
-    // コルーチンでない所から Task を待ち、結果を返すか例外を投げ直す（D-ENG-55）。テストと起動時だけで使う。
+    // コルーチンでない所から Task を待ち、結果を返すか例外を投げ直す。テストと起動時だけで使う。
     // メインループの中では使わない。TaskScheduler を作ってから呼ぶ。
     // メインスレッドで待つあいだは RunMainThreadQueue()（切り替えの列だけ）を回す。
     // 段階とフレームは進めないので、フレームや時間や条件を待つタスクは終わらない。
     // RunTiming() や RunMainThreadQueue() の中（再開された続きの中）から呼んだときは、Check で止める。
-    // スレッドプールのワーカーから呼んだときも、Check で止める（D-ENG-67）。
+    // スレッドプールのワーカーから呼んだときも、Check で止める。
     template <typename T>
         requires TaskValue<T>
     T SyncWait(Task<T> task)

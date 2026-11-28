@@ -11,6 +11,14 @@ namespace SDEngine
         [[nodiscard]] friend bool operator==(const Float2&, const Float2&) = default;
     };
 
+    // 整数の 2 成分（画素の数、移動量）。
+    struct Int2
+    {
+        int32_t x = 0;
+        int32_t y = 0;
+        [[nodiscard]] friend bool operator==(const Int2&, const Int2&) = default;
+    };
+
     struct Float3
     {
         float x = 0;
@@ -36,8 +44,8 @@ namespace SDEngine
         [[nodiscard]] friend bool operator==(const Float4&, const Float4&) = default;
     };
 
-    // 4 x 4 の行列。行ベクトル、行優先（m[行][列]）。v * World * View * Proj の順に掛ける（02_規約）。
-    // 座標系は左手系（D-CNV-01）。DirectXMath の XMMATRIX と同じ並び。
+    // 4 x 4 の行列。行ベクトル、行優先（m[行][列]）。v * World * View * Proj の順に掛ける。
+    // 座標系は左手系。DirectXMath の XMMATRIX と同じ並び。
     struct Matrix4x4
     {
         float m[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
@@ -59,7 +67,7 @@ namespace SDEngine
         [[nodiscard]] friend bool operator==(const Bounds&, const Bounds&) = default;
     };
 
-    // Float3 の演算は、ここにだけ置く（NFR-13。Tests/Check-LocalMath.ps1 が見張る）。
+    // Float3 の演算は、ここにだけ置く（Tests/Check-LocalMath.ps1 が見張る）。
     [[nodiscard]] Float3 Add(const Float3& a, const Float3& b) noexcept;
     [[nodiscard]] Float3 Subtract(const Float3& a, const Float3& b) noexcept;
     [[nodiscard]] Float3 Scale(const Float3& value, float factor) noexcept;
@@ -81,12 +89,12 @@ namespace SDEngine
 
     // 太陽（Directional Light）の +Z（光の進む向き）を -to_sun に向ける回転。上の基準は +Y で、-to_sun が +Y
     // とほぼ平行な ときだけ +Z にする（この切り替えの閾値は、影のライトのビューと Time Of Day
-    // の回転で共通。D-TOD-02）。
+    // の回転で共通）。
     [[nodiscard]] Float4 MakeSunLightRotation(const Float3& to_sun) noexcept;
 
     // 左手系の視点の行列（カメラは +Z を向く）。
     [[nodiscard]] Matrix4x4 MakeLookAtLH(const Float3& eye, const Float3& target, const Float3& up) noexcept;
-    // 左手系の Reverse-Z の透視投影（near が深度 1、far が深度 0。D-CNV-02）。fov_y はラジアン。
+    // 左手系の Reverse-Z の透視投影（near が深度 1、far が深度 0）。fov_y はラジアン。
     [[nodiscard]] Matrix4x4 MakePerspectiveReverseZ(float fov_y, float aspect, float near_plane,
                                                     float far_plane) noexcept;
 
@@ -96,7 +104,7 @@ namespace SDEngine
     [[nodiscard]] Bounds TransformBounds(const Bounds& bounds, const Matrix4x4& matrix) noexcept;
 
     // glTF（右手系、列ベクトル、列優先の 16 個の float）の行列を、このエンジンの左手系（Z を反転）、
-    // 行ベクトルの行列にする（D-CNV-01）。
+    // 行ベクトルの行列にする。
     [[nodiscard]] Matrix4x4 FromGltfMatrix(const float column_major[16]) noexcept;
     // glTF のノードの移動、回転（クォータニオン）、拡大縮小から、同じ形の行列を作る。
     [[nodiscard]] Matrix4x4 FromGltfTrs(const Float3& translation, const Float4& rotation,

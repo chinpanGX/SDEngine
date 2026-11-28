@@ -8,7 +8,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 影の定数（FR-RND-04）。アップロードのリングに、フレームごとに 1 つ書く（FrameConstants は 256 バイトで空きが無い
+    // 影の定数。アップロードのリングに、フレームごとに 1 つ書く（FrameConstants は 256 バイトで空きが無い
     // ため別にする）。Shaders/Shadows.hlsli の SHADOW_* と同じ並び。直後に ShadowTileGpu の並びが続く。
     struct ShadowConstants
     {
@@ -25,7 +25,8 @@ namespace SDEngine::RenderPipeline
         uint32_t cascade_srv = 0;
         uint32_t atlas_srv = 0;
         uint32_t comparison_sampler = 0;
-        // バイアスは影を描く側で掛けるので、受け手の定数には持たない。Shadows.hlsli の SHADOW_BIAS（320）の並びを保つ詰め物。
+        // バイアスは影を描く側で掛けるので、受け手の定数には持たない。Shadows.hlsli の
+        // SHADOW_BIAS（320）の並びを保つ詰め物。
         uint32_t padding0[2] = {};
         // 1 / SHADOW_ATLAS_SIZE。
         float atlas_inverse_size = 0.0f;

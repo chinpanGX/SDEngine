@@ -65,7 +65,7 @@ namespace SDEngine::App
         std::optional<EditorLink::PixCaptureService> pix_service;
         std::optional<EditorLink::StatsSender> stats_sender;
         std::optional<EditorLink::PlayValuesSender> play_values_sender;
-        // 毎フレームの Time Of Day の探索で使う作業用の配列。確保を使い回す（D-ENG-37）。
+        // 毎フレームの Time Of Day の探索で使う作業用の配列。確保を使い回す。
         std::vector<Guid> play_values_stack;
         DebugPanels debug_panels;
         VolumeDebugPanelReset volume_debug_panel_reset;

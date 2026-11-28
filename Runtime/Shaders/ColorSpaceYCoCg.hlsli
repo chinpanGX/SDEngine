@@ -1,7 +1,7 @@
 #ifndef SDENGINE_COLOR_SPACE_YCOCG_HLSLI
 #define SDENGINE_COLOR_SPACE_YCOCG_HLSLI
 
-// RGB と YCoCg の変換（FR-RND-06。TAA の近傍クリップが使う）。Y は明るさ、Co と Cg は色の差で、0 が無彩色。
+// RGB と YCoCg の変換（TAA の近傍クリップが使う）。Y は明るさ、Co と Cg は色の差で、0 が無彩色。
 
 float3 RgbToYCoCg(float3 rgb)
 {

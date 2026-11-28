@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
 /// コンポーネントの型の名前から、手書きの Inspector（<see cref="ICustomComponentEditor"/>）を選ぶ。
-/// 選び方は <see cref="CustomEditorAttribute"/>（FR-EDT-11）の登録で、このアセンブリの型を調べて作る。
+/// 選び方は <see cref="CustomEditorAttribute"/> の登録で、このアセンブリの型を調べて作る。
 /// 手書きの Inspector は、<c>public static bool IsAvailable(ComponentEditContext?)</c> を持てる。偽のときは、手書きの Inspector を使わず、
 /// 型情報からの自動表示にする（Volume の Inspector が、Profile の置き場の無い文脈で使えないとき）。
 /// </summary>

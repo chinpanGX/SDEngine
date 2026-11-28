@@ -24,7 +24,7 @@ namespace
     }
 }
 
-// 受け入れ条件（規約）: C++ の構造体の既定値と、型情報の既定値と、メタ情報（FR-TOD-01）
+// C++ の構造体の既定値と、型情報の既定値と、メタ情報
 TEST_CASE("TimeOfDay defaults match the registered type info")
 {
     const SDEngine::Scene::TimeOfDay defaults;
@@ -53,7 +53,7 @@ TEST_CASE("TimeOfDay defaults match the registered type info")
     CHECK(Field(type, "orbitTilt").meta.unit == "deg");
 }
 
-// D-TST-04: C# のエディタが書いた .scene を読んで、同じバイト列で書き戻せる
+// C# のエディタが書いた .scene を読んで、同じバイト列で書き戻せる
 TEST_CASE("the editor's time_of_day_basic scene is loaded and written back byte for byte")
 {
     const std::string text =

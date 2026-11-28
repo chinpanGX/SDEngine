@@ -33,7 +33,7 @@ namespace SDEngine
             std::fputc('\n', stream);
             std::fflush(stream);
 
-            // UTF-8 モード（D-ENG-21）なので、A 版にそのまま UTF-8 を渡せる。
+            // UTF-8 モードなので、A 版にそのまま UTF-8 を渡せる。
             std::string line;
             line.reserve(prefix.size() + category_text.size() + message.size() + 1);
             line.append(prefix);

@@ -84,7 +84,7 @@ ToonInterpolants OutlineVS(uint id : SV_VertexID)
     }
 
     ToonInterpolants output;
-    // ラスタライズの位置だけジッタを掛ける（FR-RND-06）。ジッタは x と y に w の定数倍を足すだけなので、ジッタなしの
+    // ラスタライズの位置だけジッタを掛ける。ジッタは x と y に w の定数倍を足すだけなので、ジッタなしの
     // 位置に、ジッタありとなしの射影の差（w に比例）を足す。画面で膨らます分は clip_position に入っている。
     const float4 unjittered_base = mul(float4(world_position, 1.0), view_projection);
     const float4 jittered_base =

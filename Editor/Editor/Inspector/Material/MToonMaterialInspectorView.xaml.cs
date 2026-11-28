@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Inspector.Material;
 
 namespace SDEngine.Editor.Inspector.Material;
 
-/// <summary>MToon の Inspector の行の DataTemplate（FR-TOON-07）の、イベントの処理。入力を ViewModel に渡すだけ。ドラッグは離したときに Undo 1 回。</summary>
+/// <summary>MToon の Inspector の行の DataTemplate の、イベントの処理。入力を ViewModel に渡すだけ。ドラッグは離したときに Undo 1 回。</summary>
 public partial class MToonMaterialInspectorView : ResourceDictionary
 {
     public MToonMaterialInspectorView()

@@ -23,7 +23,7 @@ namespace SDEngine::EditorLink
         BadBody,
     };
 
-    // 1 フレームの JSON（21_通信と同期 3.4 節の「メッセージの形式」）。
+    // 1 フレームの JSON。
     // epoch と seq はドキュメントの命令だけ、corr は問い合わせと応答だけ、ok と error は応答だけが持つ。
     // 整数は JSON の number に収まる範囲（seq は 2^53 未満に保つ）。
     struct Envelope

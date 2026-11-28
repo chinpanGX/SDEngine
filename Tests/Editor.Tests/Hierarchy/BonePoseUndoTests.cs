@@ -12,7 +12,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Hierarchy;
 
-// FR-TOON-06 受け入れ条件: ボーンの回転ギズモ 1 ドラッグ = 1 Undo。Undo で戻り、ランタイムへ戻しが出る。
+//ボーンの回転ギズモ 1 ドラッグ = 1 Undo。Undo で戻り、ランタイムへ戻しが出る。
 public sealed class BonePoseUndoTests
 {
     [Fact]

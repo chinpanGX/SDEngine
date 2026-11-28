@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Shell;
 /// UI テスト用の入口（<c>--test-dock-hook</c> を付けて起動したときだけ付く）。ドッキングの変更（フロート、再ドック、非表示、再表示）を、
 /// マウスを使わずに起こす。UI 自動化の <c>ValuePattern</c> で、自動化 ID <c>TestDockHook</c> の欄へ <c>"float Scene"</c> のような
 /// 「操作 パネルの ID」を書くと、その操作が AvalonDock の API（<c>Float</c>、<c>Dock</c>、<c>Hide</c>、<c>Show</c>）で実行される。
-/// FlaUI の本物のマウス入力は、利用者の入力を奪うので使わない（FR-SV-01 の U-13）。
+/// FlaUI の本物のマウス入力は、利用者の入力を奪うので使わない。
 /// </summary>
 internal static class TestDockHook
 {

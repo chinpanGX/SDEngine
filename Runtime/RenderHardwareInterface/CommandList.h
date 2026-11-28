@@ -46,7 +46,7 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] Result<void> Begin(ID3D12CommandAllocator& external_allocator);
         [[nodiscard]] Result<void> End();
 
-        // バリアの出し方（FR-RG-07）。既定は Legacy。Enhanced は Device::SupportsEnhancedBarriers が true
+        // バリアの出し方。既定は Legacy。Enhanced は Device::SupportsEnhancedBarriers が true
         // のときだけ選べる （Create で ID3D12GraphicsCommandList7
         // を取れなかったときも選べない）。記録の途中で切り替えない。
         void SetBarrierMode(BarrierMode mode);
@@ -91,7 +91,7 @@ namespace SDEngine::RenderHardwareInterface
         // 深度の書き込みだけ（描画先なし。Depth Prepass）。
         void SetPipelineDepthOnly(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& depth);
         void SetStencilReference(uint32_t reference);
-        // 深度を 0（Reverse-Z の最も遠い）、ステンシルを 0 にする（D-CNV-02）。
+        // 深度を 0（Reverse-Z の最も遠い）、ステンシルを 0 にする。
         void ClearDepthStencil(Texture& depth);
         // 影の深度（CreateShadowMap）の slice 枚目を深度 0（Reverse-Z の最も遠い）にする。
         void ClearShadowMap(Texture& shadow_map, uint32_t slice);
@@ -126,10 +126,10 @@ namespace SDEngine::RenderHardwareInterface
         // 高さ, 形式) で作ったもの。形式は texture と同じ）。領域は texture の中に収める。
         void CopyTextureRegionToReadback(Texture& texture, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
         // 深度テクスチャ（D32FloatS8X24Uint）の深度の面だけの (x, y) の 1 画素を、4 バイトの float として readback
-        // へ写す（FR-PLC-02。readback は 1 x 1、4 バイトの形式 R32Uint で作る）。深度は、コピー元の状態にする。
+        // へ写す（readback は 1 x 1、4 バイトの形式 R32Uint で作る）。深度は、コピー元の状態にする。
         void CopyDepthPixelToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
         // 深度テクスチャ（D32FloatS8X24Uint）のステンシルの面の (x, y) の 1 画素を、readback の先頭の 1 バイトへ写す
-        // （FR-TOON-03 のテスト用。readback は 1 x 1、4 バイトの形式で作る）。深度は、コピー元の状態にする。
+        // （テスト用。readback は 1 x 1、4 バイトの形式で作る）。深度は、コピー元の状態にする。
         void CopyStencilPixelToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
         // buffer の offset から、footprint の並びでテクスチャの 1 つのサブリソースへ写す。buffer はアップロード用で、
         // offset は 512 バイトの境目。テクスチャは自動でコピー先の状態にする。

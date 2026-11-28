@@ -9,7 +9,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 1 つのビューの TAA の履歴（FR-RND-06）。持ち主は呼ぶ側で、フレームをまたぐ。カメラを切り替えたとき、
+    // 1 つのビューの TAA の履歴。持ち主は呼ぶ側で、フレームをまたぐ。カメラを切り替えたとき、
     // Anti-aliasing を None から TAA にしたときは、呼ぶ側が valid を false にする（その最初のフレームは、
     // 現在の色をそのまま履歴に書く）。大きさが変わったときは EnsureTemporalHistory が false にする。
     struct TemporalHistory

@@ -25,7 +25,7 @@ namespace SDEngine::RenderPipeline
     [[nodiscard]] CurveWrapMode WrapModeFromInfinity(int32_t infinity);
     [[nodiscard]] int32_t InfinityFromWrapMode(CurveWrapMode mode);
 
-    // Unity の AnimationCurve と同じ評価をする Curve パラメータの値（D-VOL-02）。キーの間はエルミート補間。
+    // Unity の AnimationCurve と同じ評価をする Curve パラメータの値。キーの間はエルミート補間。
     // 持つのは Core の Curve（Volume のファイルと同じ形）。評価はヒープを確保しない。
     class AnimationCurve
     {

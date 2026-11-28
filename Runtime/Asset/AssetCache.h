@@ -10,7 +10,7 @@
 
 namespace SDEngine::Asset
 {
-    // アセットのキー。サブアセットは {guid, fileID}（D-CNV-09）。本体のアセットは file_id が 0。
+    // アセットのキー。サブアセットは {guid, fileID}。本体のアセットは file_id が 0。
     struct AssetKey
     {
         AssetGuid guid;
@@ -61,7 +61,7 @@ namespace SDEngine::Asset
         uint64_t byte_size = 0;
     };
 
-    // {guid, fileID} をキーにした参照カウントつきのキャッシュ（21_通信と同期 3.4 節、N-21-06）。
+    // {guid, fileID} をキーにした参照カウントつきのキャッシュ。
     // 全体送り直しで、新しいワールドの参照を先に増やしてから古いワールドを捨てれば、両方に参照されるアセットは
     // 数が 0 にならず、読み込まれたまま残る。メインスレッドだけで使う。
     // CPU 側のデータだけを持つ。GPU のリソースの解放（フェンスを待つ）は、GPU に転送する RenderPipeline の側が行う。

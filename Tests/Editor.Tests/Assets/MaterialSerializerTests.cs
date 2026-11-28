@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-08（補助）: .mat の往復の完全一致、知らないプロパティの書き戻し、C++ の MaterialLoaderTests と同じ値、未保存の印と保存
+// Material（Lit）の Inspector（補助）: .mat の往復の完全一致、知らないプロパティの書き戻し、C++ の MaterialLoaderTests と同じ値、未保存の印と保存
 public sealed class MaterialSerializerTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "sd-material-" + Guid.NewGuid().ToString("N"));

@@ -4,12 +4,12 @@
 
 namespace SDEngine::Scene
 {
-    // シーンに 1 つ持つ描画の設定（Unity の RenderSettings。クラス ID 104。FR-LGT-01）。
+    // シーンに 1 つ持つ描画の設定（Unity の RenderSettings。クラス ID 104）。
     // Sky の種類は Physically Based Sky だけなので持たない。
     struct RenderSettings
     {
         // Sun Source。ライトを持つ GameObject の fileID（EntityFileId）。0 は空。
-        // 参照先が消えても値を残す。同じ GUID のエンティティが戻れば、また解決できる（D-DOC-107）。
+        // 参照先が消えても値を残す。同じ GUID のエンティティが戻れば、また解決できる。
         int64_t sun_file_id = 0;
         // SH9 の拡散の倍率（Unity の Environment Lighting の Intensity Multiplier）。
         float ambient_intensity = 1.0f;

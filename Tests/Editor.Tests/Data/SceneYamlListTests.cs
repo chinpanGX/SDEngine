@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 並びのフィールドと LayerMask の YAML（FR-INS-05）。C++ の ComponentYaml と同じ形で書く（ListFieldTests.cpp）。
+// 並びのフィールドと LayerMask の YAML。C++ の ComponentYaml と同じ形で書く（ListFieldTests.cpp）。
 public class SceneYamlListTests
 {
     private const string Guid2 = "22222222222222222222222222222222";

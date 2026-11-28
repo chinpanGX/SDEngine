@@ -6,7 +6,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 空気遠近（Aerial Perspective）の Volume のオーバーライド（FR-TOD-04。D-TOD-06）。
+    // 空気遠近（Aerial Perspective）の Volume のオーバーライド。
     // 距離と枚数は AerialPerspectiveSettings（AerialPerspectiveLut.h）の固定の値で、ここには置かない。
     struct AerialPerspective : VolumeComponent
     {

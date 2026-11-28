@@ -11,9 +11,9 @@
 
 namespace SDEngine::EditorLink
 {
-    // Render Graph Viewer（FR-DBG-04）へ、グラフの情報（RenderGraphSnapshot イベント）を送る（FR-RG-06）。
+    // Render Graph Viewer へ、グラフの情報（RenderGraphSnapshot イベント）を送る。
     // 毎フレーム Update に Compile 済みのグラフを渡す。GetStructureHash を前のフレームと比べ、構成が変わったときだけ
-    // CaptureSnapshot して送る（Q-DBG-02）。SetRenderGraphLive で Paused にされたあいだは、構成が変わっても送らない。
+    // CaptureSnapshot して送る。SetRenderGraphLive で Paused にされたあいだは、構成が変わっても送らない。
     // Paused にしたときと Live に戻したときは、そのときの情報を 1 回送る。メインスレッドだけで使う。
     // 送る先は関数で受け取るので、接続が無くてもテストできる。
     class RenderGraphSnapshotSender

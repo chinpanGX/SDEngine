@@ -19,7 +19,7 @@ namespace
     }
 }
 
-// Result は std::expected の別名で、失敗の理由は既定で HRESULT（D-ENG-33）。型で決まるので、ビルドの時点で確かめる。
+// Result は std::expected の別名で、失敗の理由は既定で HRESULT。型で決まるので、ビルドの時点で確かめる。
 static_assert(std::is_same_v<SDEngine::Result<int32_t>, std::expected<int32_t, HRESULT>>);
 static_assert(std::is_same_v<SDEngine::Result<int32_t, float>, std::expected<int32_t, float>>);
 

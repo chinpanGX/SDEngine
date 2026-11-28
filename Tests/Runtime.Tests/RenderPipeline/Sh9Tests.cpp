@@ -27,12 +27,24 @@ namespace
         Vec3d d{};
         switch (face)
         {
-        case 0: d = {1, -v, -u}; break;
-        case 1: d = {-1, -v, u}; break;
-        case 2: d = {u, 1, v}; break;
-        case 3: d = {u, -1, -v}; break;
-        case 4: d = {u, -v, 1}; break;
-        default: d = {-u, -v, -1}; break;
+        case 0:
+            d = {1, -v, -u};
+            break;
+        case 1:
+            d = {-1, -v, u};
+            break;
+        case 2:
+            d = {u, 1, v};
+            break;
+        case 3:
+            d = {u, -1, -v};
+            break;
+        case 4:
+            d = {u, -v, 1};
+            break;
+        default:
+            d = {-u, -v, -1};
+            break;
         }
         const double length = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
         const double texel = 2.0 / CUBE_SIZE;
@@ -62,7 +74,7 @@ namespace
     }
 }
 
-TEST_CASE("SH9 projected on the GPU matches the CPU reference per coefficient") // FR-RND-05 受け入れ条件 2
+TEST_CASE("SH9 projected on the GPU matches the CPU reference per coefficient")
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     struct Float4
@@ -93,8 +105,7 @@ TEST_CASE("SH9 projected on the GPU matches the CPU reference per coefficient") 
         }
     }
     // 出力の個数は入力と同じ（ヘルパーの決まり）。先頭の 9 個だけが係数。
-    const std::vector<Float4> actual =
-        SDEngine::Tests::RunComputeAndReadBack<Float4>(gpu, "ProjectSh9.hlsl", cube);
+    const std::vector<Float4> actual = SDEngine::Tests::RunComputeAndReadBack<Float4>(gpu, "ProjectSh9.hlsl", cube);
     REQUIRE(actual.size() == cube.size());
     double max_error = 0.0;
     for (size_t i = 0; i < 9; ++i)

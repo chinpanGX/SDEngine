@@ -3,7 +3,7 @@
 #include <vector>
 
 // リストと構造体の JSON は、要素の型ごとに JSON を組み立てるので、json の全体が要る。
-// 公開ヘッダは json_fwd だけを読む決まり（D-ENG-35）なので、FieldJson.h から分けた。
+// 公開ヘッダは json_fwd だけを読む決まりなので、FieldJson.h から分けた。
 // 読むのは Reflect.h（登録を書く .cpp。どのライブラリも pch.h で json.hpp
 // を読んでいる）と、リストと構造体を直接扱うコードだけ。
 #include <nlohmann/json.hpp>

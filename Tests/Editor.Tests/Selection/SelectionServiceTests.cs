@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-01 が先に作る最小の SelectionService（FR-EDT-10 の SelectionServiceTests の 1 と 2）。
+// Inspector のヘッダが先に作る最小の SelectionService（SelectionServiceTests の 1 と 2）。
 public class SelectionServiceTests
 {
     private static readonly EntityId A = EntityId.Parse("000000000000000000000000000000a1");

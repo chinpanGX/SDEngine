@@ -13,7 +13,7 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
-// FR-PP-02: Bloom・レンズ系の効果は、値が 0 のとき効かない。効くときだけ旗と段が立つ。
+// Bloom・レンズ系の効果は、値が 0 のとき効かない。効くときだけ旗と段が立つ。
 namespace
 {
     using namespace SDEngine;
@@ -52,7 +52,7 @@ namespace
     }
 }
 
-TEST_CASE("LensEffectsActive: 強さが 0 のとき、5 つの効果は効かない (FR-PP-02)")
+TEST_CASE("LensEffectsActive: 強さが 0 のとき、5 つの効果は効かない")
 {
     const LensStackFixture fixture([](VolumeProfile& profile) {
         profile.Add<Bloom>();
@@ -77,7 +77,7 @@ TEST_CASE("LensEffectsActive: 強さが 0 のとき、5 つの効果は効かな
     CHECK(final_constants.grain_intensity == 0.0f);
 }
 
-TEST_CASE("LensEffectsActive: 強さがあるとき、旗と値が立つ (FR-PP-02)")
+TEST_CASE("LensEffectsActive: 強さがあるとき、旗と値が立つ")
 {
     const LensStackFixture fixture([](VolumeProfile& profile) {
         Set(profile.Add<Bloom>().intensity, 1.5f);
@@ -115,8 +115,7 @@ TEST_CASE("LensEffectsActive: 強さがあるとき、旗と値が立つ (FR-PP-
            other.grain_offset[1] != final_constants.grain_offset[1])); // フレームごとにずれる
 }
 
-TEST_CASE(
-    "LensEffectsActive: Lens Distortion の倍率が両方 0 なら効かず、Film Grain の Custom はテクスチャが要る (FR-PP-02)")
+TEST_CASE("LensEffectsActive: Lens Distortion の倍率が両方 0 なら効かず、Film Grain の Custom はテクスチャが要る")
 {
     const LensStackFixture fixture([](VolumeProfile& profile) {
         LensDistortion& lens = profile.Add<LensDistortion>();
@@ -131,7 +130,7 @@ TEST_CASE(
     CHECK_FALSE(fixture.Stack().IsActive<FilmGrain>());
 }
 
-TEST_CASE("LensEffectsActive: Dirt が引けない（SRV が 0）とき、Dirt の旗は立たない (FR-PP-02)")
+TEST_CASE("LensEffectsActive: Dirt が引けない（SRV が 0）とき、Dirt の旗は立たない")
 {
     UberConstants uber;
     uber.flags = UBER_FLAG_BLOOM | UBER_FLAG_BLOOM_DIRT;
@@ -145,7 +144,7 @@ TEST_CASE("LensEffectsActive: Dirt が引けない（SRV が 0）とき、Dirt �
     CHECK((uber.flags & UBER_FLAG_BLOOM_DIRT) != 0);
 }
 
-TEST_CASE("LensEffectsActive: Bloom の段の数は URP と同じ求め方で、Max Iterations が上限 (FR-PP-02)")
+TEST_CASE("LensEffectsActive: Bloom の段の数は URP と同じ求め方で、Max Iterations が上限")
 {
     const LensStackFixture fixture([](VolumeProfile& profile) { Set(profile.Add<Bloom>().intensity, 1.0f); });
     // Half: 1920x1080 → 960 の log2 から 1 を引いた 8 を、Max Iterations の 6 で止める。64x64 → 32 から 4。

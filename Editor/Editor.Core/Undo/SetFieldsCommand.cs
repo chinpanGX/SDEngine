@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Core.Undo;
 
 /// <summary>
 /// 1 つのエンティティの 1 つのコンポーネントの、複数のフィールドを、前の値から新しい値へ変える。
-/// Inspector（FR-INS-03）、ギズモ（FR-SV-05）、リネーム（FR-HIE-04）が使う。
+/// Inspector、ギズモ、リネームが使う。
 /// フィールドの指定は <c>SceneDocument.SetFields</c> と同じ（フィールド名か、入れ子の値の道。"localPosition.0"）。
 /// 値は複製で持つ（呼んだ側が後で値を変えても、Undo の値は変わらない）。前の値は、<see cref="Do"/> の直前の値を複製して控える。
 /// </summary>

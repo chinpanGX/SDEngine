@@ -7,7 +7,7 @@
 
 namespace SDEngine::Tests
 {
-    // Runtime.exe の --report-exposure が書いた JSON の中身（FR-TOD-05）。
+    // Runtime.exe の --report-exposure が書いた JSON の中身。
     struct ExposureReport
     {
         // ExposureState から読み戻した EV（最後のフレームの適応のあと）。

@@ -37,7 +37,7 @@ TransparentInterpolants TransparentVS(uint id : SV_VertexID)
 
     const float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
     TransparentInterpolants output;
-    // ラスタライズの位置はジッタあり（FR-RND-06。不透明の深度とそろえる）。
+    // ラスタライズの位置はジッタあり（不透明の深度とそろえる）。
     output.position = mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_JITTERED_VIEW_PROJ));
     output.world_position = world_position;
     output.world_normal = TransformAffine(normal, 0.0, world0, world1, world2);

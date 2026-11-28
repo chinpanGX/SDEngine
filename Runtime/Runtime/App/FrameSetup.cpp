@@ -107,6 +107,7 @@
 #include "Runtime/TestScenes.h"
 #include "Runtime/VariantComparison.h"
 #include "Runtime/App/AppCommon.h"
+#include "Runtime/App/FrameLoop.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/App/FrameSetup.h"
 
@@ -114,9 +115,9 @@ namespace SDEngine::App
 {
     // 今のフレームの描画の構成（クリア → シーン。バックバッファへ描く）を、Render Graph に宣言して Compile する。
     // 描画の実行はまだ Render Graph を通していない（RenderPipeline の要件で置き換える）ので、execute は空。
-    // Render Graph Viewer（FR-DBG-04）へグラフの情報を送る元にする（FR-RG-06）。
-    // with_picking のときは、クリック選択（FR-SV-04）の ID バッファの描画と読み戻しを、Editor Overlay の前に足す
-    // （ID テクスチャへの書き込み → 読み戻しの読み取り。FR-RG-01、D-RND-10）。
+    // Render Graph Viewer へグラフの情報を送る元にする。
+    // with_picking のときは、クリック選択の ID バッファの描画と読み戻しを、Editor Overlay の前に足す
+    // （ID テクスチャへの書き込み → 読み戻しの読み取り）。
     void DeclareFrameStructure(SDEngine::RenderGraph::RenderGraph& graph,
                                const SDEngine::RenderHardwareInterface::Texture& back_buffer, bool with_picking)
     {
@@ -179,5 +180,90 @@ namespace SDEngine::App
         }
         depth = std::move(*created);
         return {};
+    }
+
+    namespace
+    {
+        // HDR Output を、Game View の子ウィンドウか単独ウィンドウのスワップチェーンに入れる。
+        // Scene View は SDR のまま。HDR の表示でないか、切り替えに失敗したら、警告を 1 回出して SDR のままにする。
+        // 子ウィンドウは付け直すと SDR で作り直されるので、毎フレーム、今の色空間と比べる。
+        void ApplyHdrOutput(FrameContext& context)
+        {
+            using RenderHardwareInterface::OutputColorSpace;
+            SceneViewTools& view_tools = context.view_tools;
+            RenderHardwareInterface::SwapChain* target = nullptr;
+            if (view_tools.game_surface)
+            {
+                if (view_tools.game_surface->IsAttached())
+                {
+                    target = &view_tools.game_surface->GetActiveSwapChain();
+                }
+            }
+            // shortcut: 単独ウィンドウは、バックバッファへ書く PSO を作る前（シーンの描画を作る前）にだけ切り替える,
+            // 実行中に切り替えるときは、その PSO を全部作り直す。
+            else if (!view_tools.view_surface && !context.render.gltf_mode && context.render.scene_view &&
+                     !context.render.scene_view->deferred)
+            {
+                target = context.graphics.swap_chain.get();
+            }
+            if (target == nullptr)
+            {
+                return;
+            }
+            OutputColorSpace desired = OutputColorSpace::Sdr;
+            switch (context.scene.render_pipeline_asset.GetDesc().hdr_output)
+            {
+            case Asset::HdrOutput::Off:
+                break;
+            case Asset::HdrOutput::Hdr10:
+                desired = OutputColorSpace::Hdr10;
+                break;
+            case Asset::HdrOutput::ScRgb:
+                desired = OutputColorSpace::ScRgb;
+                break;
+            }
+            if (target->GetOutputColorSpace() == desired ||
+                (context.hdr_failed_target == target && context.hdr_failed_space == desired))
+            {
+                return;
+            }
+            if (desired != OutputColorSpace::Sdr && !target->IsHdrDisplay())
+            {
+                LogWarning("HDR Output: HDR の表示ではないので、SDR のまま出す");
+            }
+            else if (const auto switched = target->SetOutputColorSpace(desired); !switched)
+            {
+                LogWarning(std::format("HDR Output: 出力の色空間を切り替えられないので、今のまま出す: {}",
+                                       DescribeHresult(switched.error())));
+            }
+            else
+            {
+                return;
+            }
+            context.hdr_failed_target = target;
+            context.hdr_failed_space = desired;
+        }
+    } // namespace
+
+    void ApplyPipelineAssetChange(FrameContext& context)
+    {
+        SceneSource& scene = context.scene;
+        // Render Pipeline Asset が編集で変わっていたら（DocPatch / DocSet）、動きにつながっている
+        // Shadows と Default Volume Profile を入れ直す。
+        if (scene.render_pipeline_asset.GetRevision() != scene.applied_pipeline_revision)
+        {
+            scene.applied_pipeline_revision = scene.render_pipeline_asset.GetRevision();
+            ReloadDefaultVolumeProfile(scene);
+            if (context.render.scene_view && context.render.scene_view->deferred)
+            {
+                const auto applied = context.render.scene_view->deferred->SetShadowSettings(
+                    *context.graphics.device, scene.render_pipeline_asset.GetShadowSettings());
+                if (!applied)
+                {
+                    LogError(std::format("影の設定を反映できない: {}", DescribeHresult(applied.error())));
+                }
+            }
+        }
+        ApplyHdrOutput(context);
     }
 } // namespace SDEngine::App

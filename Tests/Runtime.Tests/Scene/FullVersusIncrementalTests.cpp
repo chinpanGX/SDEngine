@@ -15,7 +15,7 @@
 #include "Scene/SceneLoader.h"
 #include "Scene/SceneWriter.h"
 
-// 受け入れ条件 1（FR-EDT-14）。台本は C# が作って置いたもの（Tests/Data/Sync/edit_script_01.json）
+// 台本は C# が作って置いたもの（Tests/Data/Sync/edit_script_01.json）
 TEST_CASE("applying the edits one by one and sending the whole scene give the same world")
 {
     const nlohmann::json script = SDEngine::Tests::ReadSyncJson("edit_script_01.json");

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 受け入れ条件 1（FR-INS-02）。コンポーネントの折りたたみヘッダ（有効チェック、ヘルプ、Reset / Remove）と、2 列の行（25_Inspector 3.6 節、S-02、S-03）。
+// コンポーネントの折りたたみヘッダ（有効チェック、ヘルプ、Reset / Remove）と、2 列の行。
 public class ComponentHeaderTests
 {
     [Fact]
@@ -17,7 +17,7 @@ public class ComponentHeaderTests
         var component = InspectorFixture.ComponentOf(scene, entity, "Light", undo, new FakeBrowser());
 
         Assert.Equal("Light", component.DisplayName);
-        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type"], component.Rows.Select(row => row.Label));   // shadowType の Nicify（FR-INS-05）
+        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type"], component.Rows.Select(row => row.Label));   // shadowType の Nicify
         Assert.True(component.IsExpanded);
     }
 
@@ -28,7 +28,7 @@ public class ComponentHeaderTests
         var entity = scene.CreateEntityWith("Light");
         var component = InspectorFixture.ComponentOf(scene, entity, "Light", undo, new FakeBrowser());
 
-        var row = Assert.IsAssignableFrom<FieldRowViewModel>(component.Rows[2]);   // 型ごとの部品（FR-INS-03）は派生
+        var row = Assert.IsAssignableFrom<FieldRowViewModel>(component.Rows[2]);   // 型ごとの部品は派生
         Assert.Same(component.Field("intensity"), row.Field);
         Assert.Equal("intensity", row.Name);
         Assert.True(row.IsVisible);

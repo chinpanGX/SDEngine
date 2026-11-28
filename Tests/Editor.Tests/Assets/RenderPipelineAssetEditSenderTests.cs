@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-09: 編集と Undo のたびに、DocPatch（参照の変更は DocSet）がランタイムへ送られる
+// Render Pipeline Asset の Inspector: 編集と Undo のたびに、DocPatch（参照の変更は DocSet）がランタイムへ送られる
 public sealed class RenderPipelineAssetEditSenderTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sd-rpa-send-" + Guid.NewGuid().ToString("N"));

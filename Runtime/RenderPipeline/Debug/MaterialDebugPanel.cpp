@@ -9,7 +9,7 @@
 #include "Core/DebugPanel.h"
 #include "RenderPipeline/Debug/DebugViewSettings.h"
 
-// 「Material」パネル（FR-DBG-07）。Albedo、Normal、Smoothness、Metallic、Ambient Occlusion を、1 つの Enum で選ぶ。
+// 「Material」パネル。Albedo、Normal、Smoothness、Metallic、Ambient Occlusion を、1 つの Enum で選ぶ。
 // Scene View のデバッグ表示と同じ値を読み書きする。Lighting パネルの値（LightingOnly など）のときは None を表示する。
 namespace SDEngine::RenderPipeline
 {

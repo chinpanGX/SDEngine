@@ -39,7 +39,7 @@ static_assert(SDEngine::Scene::Component<TestHealth>);
 static_assert(SDEngine::Scene::Component<SDEngine::Scene::EntityGuid>);
 static_assert(!SDEngine::Scene::Component<TestNotComponent>);
 
-// 受け入れ条件 1: 追加と削除（FR-ECS-01）
+// 追加と削除
 TEST_CASE("a component is added, read and removed")
 {
     SDEngine::Scene::Scene scene;

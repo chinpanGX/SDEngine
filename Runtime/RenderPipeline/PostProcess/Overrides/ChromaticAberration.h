@@ -5,8 +5,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // URP の Chromatic Aberration。出典（Unity 6.7 の URP のドキュメント）:
-    // https://docs.unity3d.com/6000.7/Documentation/Manual/urp/post-processing-chromatic-aberration.html
+    // URP の Chromatic Aberration。出典は Unity 6.7 の URP のドキュメント。
     struct ChromaticAberration : VolumeComponent
     {
         ClampedFloatParameter intensity{0.0f, 0.0f, 1.0f};

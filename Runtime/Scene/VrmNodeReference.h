@@ -6,7 +6,7 @@
 
 namespace SDEngine::Scene
 {
-    // VRM から作ったエンティティが持つ、元の VRM のアセットと glTF のノードの番号（FR-TOON-05、D-TOON-10）。
+    // VRM から作ったエンティティが持つ、元の VRM のアセットと glTF のノードの番号。
     // ランタイムは、これでメッシュと skin を VRM のアセットに結び直す。
     struct VrmNodeReference
     {

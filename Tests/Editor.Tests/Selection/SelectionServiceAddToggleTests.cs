@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-EDT-10: SelectionService の Add / Toggle / Clear と主の決まり。
+// SelectionService の Add / Toggle / Clear と主の決まり。
 public class SelectionServiceAddToggleTests
 {
     private static readonly EntityId A = EntityId.Parse("000000000000000000000000000000a1");

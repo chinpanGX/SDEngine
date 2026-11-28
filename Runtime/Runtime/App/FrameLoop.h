@@ -35,9 +35,9 @@ namespace SDEngine::App
 
         uint32_t frame = 0;
         FrameClock::time_point previous_frame = FrameClock::now();
-        // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる（FR-EDT-16）。
+        // エディタに接続を断られたとき（HelloReject）に入る。後片付けをして、この終了コードで終わる。
         std::optional<int32_t> exit_request;
-        // HDR Output の切り替えに失敗したスワップチェーンと色空間。同じ警告をくり返さない（FR-PP-07）。
+        // HDR Output の切り替えに失敗したスワップチェーンと色空間。同じ警告をくり返さない。
         RenderHardwareInterface::SwapChain* hdr_failed_target = nullptr;
         RenderHardwareInterface::OutputColorSpace hdr_failed_space = RenderHardwareInterface::OutputColorSpace::Sdr;
         // 1 フレームのあいだだけ持つもの。
@@ -56,6 +56,9 @@ namespace SDEngine::App
     // フレームの先頭: エディタのメッセージの処理、Render Pipeline Asset の変更の反映。true なら、ループを終える。
     bool ReceiveEditorCommands(FrameContext& context, FrameClock::time_point frame_start);
 
+    // Render Pipeline Asset の変更（Shadows、Default Volume Profile）と HDR Output を反映する。FrameSetup.cpp。
+    void ApplyPipelineAssetChange(FrameContext& context);
+
     // システムの実行と、Scene View のカメラの取り出し。
     void UpdateScene(FrameContext& context);
 
@@ -63,7 +66,7 @@ namespace SDEngine::App
     std::optional<int32_t> RecordFrame(FrameContext& context, RenderHardwareInterface::CommandList& commands,
                                        RenderHardwareInterface::Texture& back_buffer);
 
-    // Game View の記録（FR-GV-01）。RecordFrame が呼ぶ。GameViewRecord.cpp。
+    // Game View の記録。RecordFrame が呼ぶ。GameViewRecord.cpp。
     std::optional<int32_t> DrawGameView(FrameContext& context, RenderHardwareInterface::CommandList& commands);
 
     // 記録のあとの仕上げ（Present、AssetReloaded、PIX、読み戻し、統計）。値があれば、その終了コードで終える。

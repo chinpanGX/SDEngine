@@ -9,7 +9,7 @@
 #include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 
-// FR-SV-01 の受け入れ条件 1: リサイズを繰り返しても Debug Layer のエラーが 0（GPU を使う。D-TST-10）。
+// リサイズを繰り返しても Debug Layer のエラーが 0 になる（GPU を使う）。
 namespace
 {
     struct Size

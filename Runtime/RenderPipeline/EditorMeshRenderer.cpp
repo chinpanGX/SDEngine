@@ -144,7 +144,7 @@ namespace SDEngine::RenderPipeline
         }
         renderer->mask_pipeline = std::move(*mask);
 
-        // ID バッファ用（FR-SV-04）。頂点は同じで、ピクセルシェーダだけ IdPSMain。R32_UINT と深度に描く。
+        // ID バッファ用。頂点は同じで、ピクセルシェーダだけ IdPSMain。R32_UINT と深度に描く。
         const auto id_pixel = compiler.Compile(*directory / "EditorMesh.hlsl", "IdPSMain", Rhi::ShaderStage::Pixel);
         if (!id_pixel)
         {

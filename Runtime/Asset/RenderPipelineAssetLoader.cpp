@@ -83,7 +83,7 @@ namespace SDEngine::Asset
             return value ? static_cast<int32_t>(*value) : fallback;
         }
 
-        // bool は 0 / 1（D-ENG-61）。
+        // bool は 0 / 1。
         bool ReadBool(c4::yml::ConstNodeRef map, std::string_view key, bool fallback)
         {
             const auto text = GetScalar(map, key);
@@ -190,7 +190,7 @@ namespace SDEngine::Asset
         {
             return std::unexpected(body.error());
         }
-        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
+        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
         try
         {
             const c4::yml::Tree tree = c4::yml::parse_in_arena(ToSubstr(*body));

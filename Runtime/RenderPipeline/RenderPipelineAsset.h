@@ -18,8 +18,8 @@ namespace SDEngine::Asset
 
 namespace SDEngine::RenderPipeline
 {
-    // Render Pipeline Asset の実行時の保持（FR-INS-09）。Desc の全項目を持ち、いま動きにつながっているのは Shadows と
-    // Default Volume Profile だけ。ほかは保持だけで、後の要件（FR-PP-07、FR-TOON-03、FR-GI-03）が読む。
+    // Render Pipeline Asset の実行時の保持。Desc の全項目を持ち、いま動きにつながっているのは Shadows と
+    // Default Volume Profile だけ。ほかは保持だけで、後の要件が読む。
     class RenderPipelineAsset
     {
       public:

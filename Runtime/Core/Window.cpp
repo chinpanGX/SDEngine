@@ -313,7 +313,7 @@ namespace SDEngine
                 break;
             case WM_KEYDOWN:
                 // ショートカットかどうかは、ここでは見ない。入力として積み、EditorLink の ShortcutFilter
-                // が分ける（FR-EDT-07）。
+                // が分ける。
                 if ((lparam & (1 << 30)) == 0)
                 {
                     PushInput(window->child_events,

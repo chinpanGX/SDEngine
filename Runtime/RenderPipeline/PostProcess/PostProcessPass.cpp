@@ -23,17 +23,17 @@ namespace SDEngine::RenderPipeline
 
     namespace
     {
-        // まだ作っていない効果のスタブ（D-PP-01 の順。関数の並びが順序を表す）。Volume のオーバーライド
-        // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>（FR-VOL-04）でパスを足す。
+        // まだ作っていない効果のスタブ（URP の順。関数の並びが順序を表す）。Volume のオーバーライド
+        // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>でパスを足す。
         void AddDepthOfFieldStub(RenderGraph::RenderGraph&, const VolumeStack&)
         {
-        } // FR-PP-05
+        }
         void AddMotionBlurStub(RenderGraph::RenderGraph&, const VolumeStack&)
         {
-        } // FR-PP-05
+        }
         void AddPaniniProjectionStub(RenderGraph::RenderGraph&, const VolumeStack&)
         {
-        } // FR-PP-05
+        }
     }
 
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
@@ -53,7 +53,7 @@ namespace SDEngine::RenderPipeline
         FillUberEffects(stack, s->bloom_plan, s->uber_constants);
         s->final_constants = {};
         FillFinalEffects(stack, state.frame, s->final_constants);
-        // HDR 出力の Paper White と範囲（FR-PP-07）。SDR の符号化のときは、Final が読まない。
+        // HDR 出力の Paper White と範囲。SDR の符号化のときは、Final が読まない。
         const Tonemapping& tonemapping = stack.Get<Tonemapping>();
         s->final_constants.paper_white = tonemapping.paper_white.value;
         s->final_constants.min_nits = tonemapping.min_nits.value;
@@ -68,7 +68,7 @@ namespace SDEngine::RenderPipeline
                           MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
                                                state.parameters.post_exposure_scale, state.exposure_warned),
                           width, height, scene_color);
-        // TAA（FR-RND-06）。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
+        // TAA。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
         if (state.taa_inputs.history != nullptr)
         {
             state.taa_inputs.scene_color = scene_color;
@@ -82,12 +82,12 @@ namespace SDEngine::RenderPipeline
         const bool lookup_active =
             state.lookup_index != 0 && state.lookup_size >= 2 && state.lookup_contribution > 0.0f;
 
-        // LUT は、VolumeStack のハッシュが変わったフレームだけ焼く（D-PP-02）。変わらないフレームはパスを足さず、
+        // LUT は、VolumeStack のハッシュが変わったフレームだけ焼く。変わらないフレームはパスを足さず、
         // Uber は前に焼いた LUT を読む。
         AddColorGradingLutPass(graph, *state.lut, *state.heap, *state.root, state.parameters, state.stack_hash);
         AddUberPass(graph, state, scene_color);
 
-        // Color Lookup（FR-PP-04）。Uber のあと、sRGB のガンマ空間で引く。
+        // Color Lookup。Uber のあと、sRGB のガンマ空間で引く。
         if (lookup_active)
         {
             graph.AddPass(

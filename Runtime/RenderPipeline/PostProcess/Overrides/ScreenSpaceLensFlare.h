@@ -23,8 +23,7 @@ namespace SDEngine::RenderPipeline
     // com.unity.render-pipelines.core:
     //   Runtime/PostProcessing/LensFlareCommonSRP.cs（値の換算）
     //   Runtime/PostProcessing/Shaders/LensFlareScreenSpaceCommon.hlsl（読む位置の式）
-    // 説明のページ（リダイレクト先。中身は取っていない）:
-    // https://docs.unity.com/en-us/engine/6000.7/manual/visual-effects/lens-flares/lens-flare/reference-screen-space
+    // 説明のページは Unity 6.7 のドキュメントの Screen Space Lens Flare の項（中身は取っていない）。
     //
     // Bloom が効いていないとき（同じ版の Runtime/PostProcess.cs、Runtime/Passes/PostProcess/BloomPostProcessPass.cs、
     // Runtime/Passes/PostProcess/UberPostProcessPass.cs）: Lens Flare が効くなら Bloom の縮小と引き伸ばしは動き、

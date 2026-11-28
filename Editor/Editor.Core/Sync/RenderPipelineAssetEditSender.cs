@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// Render Pipeline Asset の編集（変更、Undo、Redo。<see cref="RenderPipelineAssetDocument.Changed"/>）を、ランタイムへ送る（FR-INS-09、D-DOC-120）。
+/// Render Pipeline Asset の編集（変更、Undo、Redo。<see cref="RenderPipelineAssetDocument.Changed"/>）を、ランタイムへ送る。
 /// 変わった項目ごとに DocPatch（path は YAML のキー名、value は新しい値の JSON）を送る。参照（Default Volume Profile）が変わったときは、
 /// 文書ごとの置き換え（DocSet。body はファイルと同じ YAML）を送る。.meta が無く GUID が決まらないときは送らない（接続時の全体送りも GUID が要る）。
 /// </summary>

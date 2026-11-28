@@ -13,7 +13,7 @@
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Texture.h"
 
-// 受け入れ条件 3（FR-RHI-01）。ウィンドウもスワップチェーンも使わずに描いて読み戻す（D-TST-08）。
+// ウィンドウもスワップチェーンも使わずに描いて読み戻す。
 TEST_CASE("clearing an offscreen render target reads back the clear color within 1/255")
 {
     constexpr uint32_t WIDTH = 64;
@@ -54,7 +54,7 @@ TEST_CASE("clearing an offscreen render target reads back the clear color within
     CHECK((*device)->GetDebugMessageCount() == 0);
 }
 
-// NFR-10: 遅れの測定は、読み戻したバッファから 1 画素だけを読む（全体のコピーと詰め直しをしない）。
+// 遅れの測定は、読み戻したバッファから 1 画素だけを読む（全体のコピーと詰め直しをしない）。
 TEST_CASE("ReadbackBuffer::ReadPixel reads one pixel and refuses a pixel outside the texture")
 {
     constexpr uint32_t WIDTH = 40;

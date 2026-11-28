@@ -9,7 +9,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 効果が 0 のオーバーライドのパスは、RenderGraph に登録しない（D-VOL-08。FR-VOL-04）。足したら true、
+    // 効果が 0 のオーバーライドのパスは、RenderGraph に登録しない。足したら true、
     // 飛ばしたら false を返す。効果のパスは、すべてこの関数で足す。条件は RenderGraph::AddPass と同じ。
     template <typename T, typename Setup, typename Execute>
         requires std::derived_from<T, VolumeComponent> && std::invocable<Setup&, RenderGraph::RenderGraphBuilder&> &&
