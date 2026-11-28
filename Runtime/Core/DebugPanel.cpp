@@ -175,6 +175,16 @@ namespace SDEngine
         this->dirty = true;
     }
 
+    uint32_t DebugPanels::GetValueRevision() const
+    {
+        return this->value_revision;
+    }
+
+    void DebugPanels::MarkValuesChanged()
+    {
+        ++this->value_revision;
+    }
+
     uint32_t DebugPanels::GetPanelCount() const
     {
         return static_cast<uint32_t>(this->slots.size());
@@ -220,12 +230,22 @@ namespace SDEngine
                              const nlohmann::json& value)
     {
         IDebugPanel* panel = panels.Find(panel_name);
-        return panel != nullptr && panel->SetWidget(widget_id, value);
+        if (panel == nullptr || !panel->SetWidget(widget_id, value))
+        {
+            return false;
+        }
+        panels.MarkValuesChanged();
+        return true;
     }
 
     bool ApplyDebugInvoke(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id)
     {
         IDebugPanel* panel = panels.Find(panel_name);
-        return panel != nullptr && panel->Invoke(widget_id);
+        if (panel == nullptr || !panel->Invoke(widget_id))
+        {
+            return false;
+        }
+        panels.MarkValuesChanged();
+        return true;
     }
 }

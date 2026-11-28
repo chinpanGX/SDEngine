@@ -1,6 +1,5 @@
 #pragma once
 
-#include <chrono>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -15,14 +14,14 @@ namespace SDEngine::RenderPipeline
 {
     // ゲーム画面に重ねる Rendering Debugger（FR-DBG-12）。登録のパネルごとに ImGui のウィンドウを 1 つ描く。
     // 値の変更は ApplyDebugSetWidget / ApplyDebugInvoke を通し、エディタからの変更と同じ登録の値を変える。
-    // 値は REFRESH_INTERVAL ごとと変更の直後にだけ読み直し、そのほかのフレームはヒープを確保しない（NFR-11）。
+    // 値（WriteValues は JSON を作るので確保する）は、表示の切り替え、定義の変更、値の変更
+    // （DebugPanels::GetValueRevision）の直後にだけ読み直し、定常状態ではヒープを確保しない（NFR-11）。
+    // shortcut: パネルが自分で変える読み取り専用の値とグラフは、出し直す（Ctrl+Backspace 2 回）か値を変えるまで
+    // 古いまま, 確保しない値の書き方（DebugValueWriter の API の変更）が決まったら毎フレーム読む。
     // 呼ぶのはメインスレッドだけ。
     class DebugOverlay final : public IImGuiClient
     {
       public:
-        // 値を読み直す間隔（エディタへ値を送る間隔と同じ 5 Hz）。
-        static constexpr std::chrono::milliseconds REFRESH_INTERVAL{200};
-
         explicit DebugOverlay(DebugPanels& panels);
 
         [[nodiscard]] bool IsVisible() const;
@@ -37,8 +36,8 @@ namespace SDEngine::RenderPipeline
         void BeforeFrame(uint32_t width, uint32_t height) override;
         void Draw(const RenderScene& scene, uint32_t width, uint32_t height) override;
 
-        // Draw の中身。ImGui の NewFrame と Render のあいだで呼ぶ。テストは時刻を渡す。
-        void DrawWindows(std::chrono::steady_clock::time_point now);
+        // Draw の中身。ImGui の NewFrame と Render のあいだで呼ぶ。
+        void DrawWindows();
 
         // 要素 1 つの、最後に読んだ値。種類に合う欄だけを使う（.cpp の読み取りの関数が使うので public）。
         struct CachedValue
@@ -64,7 +63,8 @@ namespace SDEngine::RenderPipeline
         // layout.panels と同じ並び。
         std::vector<std::vector<CachedValue>> values;
         std::vector<InputEvent> pending_input;
-        std::chrono::steady_clock::time_point next_refresh{};
+        // 最後に読み直したときの panels.GetValueRevision()。
+        uint32_t read_value_revision = 0;
         bool refresh_requested = true;
         bool visible = false;
         bool focus_requested = false;

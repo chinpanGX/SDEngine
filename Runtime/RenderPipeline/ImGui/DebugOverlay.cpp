@@ -323,10 +323,10 @@ namespace SDEngine::RenderPipeline
         static_cast<void>(scene);
         static_cast<void>(width);
         static_cast<void>(height);
-        this->DrawWindows(std::chrono::steady_clock::now());
+        this->DrawWindows();
     }
 
-    void DebugOverlay::DrawWindows(std::chrono::steady_clock::time_point now)
+    void DebugOverlay::DrawWindows()
     {
         if (!this->visible)
         {
@@ -341,11 +341,12 @@ namespace SDEngine::RenderPipeline
             }
             this->refresh_requested = true;
         }
-        if (this->refresh_requested || now >= this->next_refresh)
+        if (const uint32_t value_revision = this->panels.GetValueRevision();
+            this->refresh_requested || value_revision != this->read_value_revision)
         {
             this->Refresh();
             this->refresh_requested = false;
-            this->next_refresh = now + REFRESH_INTERVAL;
+            this->read_value_revision = value_revision;
         }
         const size_t focus_panel = this->focus_requested ? FindFocusPanel(this->layout) : NO_PANEL;
         this->focus_requested = false;

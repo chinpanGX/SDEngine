@@ -46,7 +46,13 @@ public sealed class DebugOverlayParityTests
 
     private static JsonObject DumpDebugOverlay()
     {
-        var exe = Path.Combine(RepoFile.Root, "Build", "bin", "Debug", "Runtime.exe");
+        // テストと同じ構成の Runtime.exe を使う（Build/bin/<構成>/）。
+#if DEBUG
+        const string configuration = "Debug";
+#else
+        const string configuration = "Release";
+#endif
+        var exe = Path.Combine(RepoFile.Root, "Build", "bin", configuration, "Runtime.exe");
         Assert.True(File.Exists(exe), $"Runtime.exe が無い（先に C++ をビルドする）: {exe}");
         var output = Path.Combine(Path.GetTempPath(), $"sdengine-debug-overlay-{Guid.NewGuid():N}.json");
         try

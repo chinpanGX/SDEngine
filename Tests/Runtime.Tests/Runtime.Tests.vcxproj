@@ -83,6 +83,7 @@
     <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugOverlayLayoutTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugOverlayTests.cpp" />
+    <ClCompile Include="Scene\DebugOverlayAllocationTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />

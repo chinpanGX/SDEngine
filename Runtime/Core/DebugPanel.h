@@ -178,6 +178,11 @@ namespace SDEngine
         // 定義が変わった。revision を増やし、次の GetDefinitions で Describe を呼び直す。
         void MarkChanged();
 
+        // 値の版。ApplyDebugSetWidget / ApplyDebugInvoke が受け取るたびに増える。ゲーム画面のオーバーレイが、
+        // エディタとオーバーレイのどちらで変えた値も読み直す合図に使う（FR-DBG-12）。
+        [[nodiscard]] uint32_t GetValueRevision() const;
+        void MarkValuesChanged();
+
         [[nodiscard]] uint32_t GetPanelCount() const;
 
         // 無ければ nullptr。
@@ -197,6 +202,7 @@ namespace SDEngine
 
         std::vector<Slot> slots;
         std::atomic<int32_t> revision{1};
+        uint32_t value_revision = 0;
         bool dirty = true;
         std::vector<DebugPanelDefinition> definitions;
     };

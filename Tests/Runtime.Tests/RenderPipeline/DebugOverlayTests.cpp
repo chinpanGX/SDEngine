@@ -1,5 +1,4 @@
 #include <array>
-#include <chrono>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -109,11 +108,11 @@ namespace
         ImGuiScope& operator=(const ImGuiScope&) = delete;
     };
 
-    void RunFrame(DebugOverlay& overlay, std::chrono::steady_clock::time_point now)
+    void RunFrame(DebugOverlay& overlay)
     {
         overlay.BeforeFrame(1280, 720);
         ImGui::NewFrame();
-        overlay.DrawWindows(now);
+        overlay.DrawWindows();
         ImGui::Render();
     }
 
@@ -123,17 +122,17 @@ namespace
     }
 
     // キーを押して離す（それぞれ数フレーム回す）。
-    void PressKey(DebugOverlay& overlay, int32_t key, std::chrono::steady_clock::time_point now)
+    void PressKey(DebugOverlay& overlay, int32_t key)
     {
         std::vector<InputEvent> play;
         const std::array<InputEvent, 1> down = {Key(InputEventType::KeyDown, key)};
         overlay.FilterInput(down, play);
-        RunFrame(overlay, now);
-        RunFrame(overlay, now);
+        RunFrame(overlay);
+        RunFrame(overlay);
         const std::array<InputEvent, 1> up = {Key(InputEventType::KeyUp, key)};
         overlay.FilterInput(up, play);
-        RunFrame(overlay, now);
-        RunFrame(overlay, now);
+        RunFrame(overlay);
+        RunFrame(overlay);
     }
 }
 
@@ -145,19 +144,42 @@ TEST_CASE("overlay draws every widget kind without allocating between refreshes"
     DebugOverlay overlay(panels);
     overlay.SetVisible(true);
 
-    const auto now = std::chrono::steady_clock::now();
-    RunFrame(overlay, now);
-    RunFrame(overlay, now);
+    RunFrame(overlay);
+    RunFrame(overlay);
 
     const auto before = SDEngine::Tests::GetThreadAllocationCount();
     for (int i = 0; i < 3; ++i)
     {
-        RunFrame(overlay, now);
+        RunFrame(overlay);
     }
     CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
+}
 
-    // 間隔を過ぎたら読み直す（落ちずに描ける）。
-    RunFrame(overlay, now + DebugOverlay::REFRESH_INTERVAL);
+TEST_CASE("overlay re-reads values once after a change from the registry")
+{
+    ImGuiScope scope;
+    g_choice = "Off";
+    const std::vector<SDEngine::DebugPanelEntry> entries = {SDEngine::MakeDebugPanelEntry<ChoicePanel>()};
+    SDEngine::DebugPanels panels(entries);
+    DebugOverlay overlay(panels);
+    overlay.SetVisible(true);
+    RunFrame(overlay);
+    RunFrame(overlay);
+
+    // エディタからの変更と同じ経路で変えると値の版が増え、次のフレームだけ読み直す（確保する）。
+    const uint32_t revision = panels.GetValueRevision();
+    CHECK(SDEngine::ApplyDebugSetWidget(panels, "Choice", "mode", "On"));
+    CHECK(panels.GetValueRevision() == revision + 1);
+    CHECK_FALSE(SDEngine::ApplyDebugSetWidget(panels, "Choice", "missing", "On"));
+    CHECK(panels.GetValueRevision() == revision + 1);
+
+    const auto before_refresh = SDEngine::Tests::GetThreadAllocationCount();
+    RunFrame(overlay);
+    CHECK(SDEngine::Tests::GetThreadAllocationCount() > before_refresh);
+
+    const auto after_refresh = SDEngine::Tests::GetThreadAllocationCount();
+    RunFrame(overlay);
+    CHECK(SDEngine::Tests::GetThreadAllocationCount() == after_refresh);
 }
 
 TEST_CASE("overlay toggles with ctrl backspace and holds keys only while ImGui wants them")
@@ -177,9 +199,8 @@ TEST_CASE("overlay toggles with ctrl backspace and holds keys only while ImGui w
     CHECK(overlay.IsVisible());
     CHECK(play.empty());
 
-    const auto now = std::chrono::steady_clock::now();
-    RunFrame(overlay, now);
-    RunFrame(overlay, now);
+    RunFrame(overlay);
+    RunFrame(overlay);
     overlay.FilterInput(w_key, play);
     CHECK(play.empty());
 
@@ -198,13 +219,12 @@ TEST_CASE("overlay changes an enum through the keyboard and the registry")
     DebugOverlay overlay(panels);
     overlay.SetVisible(true);
 
-    const auto now = std::chrono::steady_clock::now();
-    RunFrame(overlay, now);
-    RunFrame(overlay, now);
-    PressKey(overlay, KEY_TAB, now);
-    PressKey(overlay, KEY_SPACE, now);
-    PressKey(overlay, KEY_DOWN, now);
-    PressKey(overlay, KEY_SPACE, now);
+    RunFrame(overlay);
+    RunFrame(overlay);
+    PressKey(overlay, KEY_TAB);
+    PressKey(overlay, KEY_SPACE);
+    PressKey(overlay, KEY_DOWN);
+    PressKey(overlay, KEY_SPACE);
 
     CHECK(g_choice == "On");
 }
