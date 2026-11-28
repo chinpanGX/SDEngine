@@ -284,6 +284,39 @@ TEST_CASE("components other than Transform are written in type name order, the s
     CHECK(written->find("m_TypeName: \"TestFragile\"") < written->find("m_TypeName: \"TestLamp\""));
 }
 
+// D-EDT-39: Camera の Background Type と Background Color を、シーンに保存して読み込める。
+TEST_CASE("the camera background type and color are loaded and written back")
+{
+    std::string text = ReadScene("inspector_basic.scene");
+    Replace(text, "m_BackgroundType: 0", "m_BackgroundType: 1");
+    Replace(text, "m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}",
+            "m_BackgroundColor: {r: 0.25, g: 0.5, b: 0.75, a: 1}");
+    Scene scene;
+    REQUIRE(LoadSceneYaml(scene, text).has_value());
+    const auto camera = scene.FindEntity(*Guid::Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a102"));
+    REQUIRE(camera.has_value());
+    CHECK(camera->Get<SDEngine::Scene::Camera>().background_type == SDEngine::Scene::CameraBackgroundType::SolidColor);
+    CHECK(camera->Get<SDEngine::Scene::Camera>().background_color == SDEngine::Color{0.25f, 0.5f, 0.75f, 1.0f});
+
+    const auto written = WriteSceneYaml(scene);
+    REQUIRE(written.has_value());
+    CHECK(*written == text);
+}
+
+// D-EDT-39: Background の 2 行が無い古いシーンは、既定値（Skybox と、sRGB の (64, 128, 191)）で読める。
+TEST_CASE("a camera without the background lines is loaded with the default background")
+{
+    std::string text = ReadScene("inspector_basic.scene");
+    Replace(text, "  m_BackgroundType: 0\n", "");
+    Replace(text, "  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}\n", "");
+    Scene scene;
+    REQUIRE(LoadSceneYaml(scene, text).has_value());
+    const auto camera = scene.FindEntity(*Guid::Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a102"));
+    REQUIRE(camera.has_value());
+    CHECK(camera->Get<SDEngine::Scene::Camera>().background_type == SDEngine::Scene::CameraBackgroundType::Skybox);
+    CHECK(camera->Get<SDEngine::Scene::Camera>().background_color == SDEngine::Scene::Camera{}.background_color);
+}
+
 // FR-INS-05: UI テストが読むシーン。C#
 // が書いたファイルを、ランタイムが読んで同じ形で書き戻せる（並びのフィールドを含む）
 TEST_CASE("the editor's inspector_basic scene is loaded and written back byte for byte")

@@ -1072,6 +1072,10 @@ namespace SDEngine::RenderPipeline
                                ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso))
                          : ComputeExposureFromEv100(
                                ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
+        // 背景の色（D-EDT-39）。値があれば、Tonemap のパスが、何も描かれていない画素をこの色で塗る。
+        const std::optional<Float3> background = ResolveBackgroundColor(scene);
+        d.fill_background = background.has_value();
+        d.background_color = background.value_or(Float3{0, 0, 0});
         this->skinning->Prepare(scene, models);
         this->PrepareDraws(scene, view, models, materials);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。

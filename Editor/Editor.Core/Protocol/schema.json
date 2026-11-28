@@ -1,5 +1,5 @@
 {
-  "schemaHash": "d330020756715ef3",
+  "schemaHash": "035d7511616d3946",
   "builtinAssets": {
     "assets": [
       {
@@ -93,6 +93,24 @@
           "ftype": "bool",
           "meta": {},
           "name": "enabled"
+        },
+        {
+          "default": "Skybox",
+          "enum": "CameraBackgroundType",
+          "ftype": "enum",
+          "meta": {},
+          "name": "backgroundType"
+        },
+        {
+          "default": [
+            0.0512694567,
+            0.215860501,
+            0.520995557,
+            1.0
+          ],
+          "ftype": "color",
+          "meta": {},
+          "name": "backgroundColor"
         },
         {
           "default": "Perspective",
@@ -721,6 +739,19 @@
     }
   ],
   "enums": [
+    {
+      "name": "CameraBackgroundType",
+      "values": [
+        {
+          "name": "Skybox",
+          "value": 0
+        },
+        {
+          "name": "SolidColor",
+          "value": 1
+        }
+      ]
+    },
     {
       "name": "CameraProjection",
       "values": [

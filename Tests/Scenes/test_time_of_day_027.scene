@@ -85,7 +85,7 @@ Transform:
   serializedVersion: 1
   m_GameObject: {fileID: 3}
   m_LocalPosition: {x: 0, y: 3, z: 0}
-  m_LocalRotation: {x: 0.0000000, y: -0.7071068, z: -0.0000000, w: 0.7071068}
+  m_LocalRotation: {x: 0.0376368, y: -0.6801760, z: 0.0350083, w: 0.7312445}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
@@ -158,7 +158,7 @@ MonoBehaviour:
   serializedVersion: 1
   m_GameObject: {fileID: 5}
   m_TypeName: "TimeOfDay"
-  m_Time: 0.25
+  m_Time: 0.27
   m_DayLength: 120
   m_SunSource: {fileID: 3}
   m_OrbitTilt: 35
