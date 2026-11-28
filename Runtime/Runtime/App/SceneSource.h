@@ -18,6 +18,7 @@
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/App/SceneView.h"
 #include "Scene/PlayController.h"
+#include "Scene/PlayInput.h"
 #include "Scene/SceneHolder.h"
 #include "Scene/SystemRunner.h"
 
@@ -42,6 +43,8 @@ namespace SDEngine::App
         EditorLink::SyncReceiver sync_receiver{scene_holder};
         std::optional<EditorLink::FaultInjector> fault_injector;
         Scene::PlayController play_controller;
+        // 再生中の入力（FR-PLAY-01）。フレームごとに、Game View の入力を集めてシステムに渡す。
+        Scene::PlayInput play_input;
     };
 
     // 既定の Volume Profile を、Render Pipeline Asset の今の中身から読み直す。

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "fe702cfea0f9a128",
+  "schemaHash": "0e2b7fa4122987fb",
   "builtinAssets": {
     "assets": [
       {
@@ -178,6 +178,14 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Camera"
+    },
+    {
+      "category": "Animation",
+      "classId": 114,
+      "fields": [],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ClipKeyInput"
     },
     {
       "category": "Core",
@@ -392,6 +400,27 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "MeshRenderer"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "target",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Transform"
+            ]
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "OrbitCamera"
     },
     {
       "category": "Rendering",

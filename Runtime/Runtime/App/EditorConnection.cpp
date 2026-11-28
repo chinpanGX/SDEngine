@@ -85,6 +85,7 @@
 #include "RenderPipeline/GuidTextureTable.h"
 #include "RenderPipeline/ShaderHotReload.h"
 #include "Scene/PlayController.h"
+#include "Scene/PlayInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneHolder.h"
@@ -188,6 +189,7 @@ namespace SDEngine::App
         SDEngine::TaskScheduler& scheduler = SDEngine::TaskScheduler::GetCurrent();
         uint32_t frame = 0;
         Clock::time_point previous_frame = Clock::now();
+        SDEngine::Scene::PlayInput play_input;
         while (options.frame_count == 0 || frame < options.frame_count)
         {
             editor.SetHeartbeatFrameIndex(static_cast<int32_t>(frame));
@@ -217,7 +219,10 @@ namespace SDEngine::App
             camera_service.Update(std::chrono::duration<float>(now - previous_frame).count(), now);
             previous_frame = now;
             scheduler.BeginFrame();
-            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame());
+            // Game View の入力（InjectInput）を、再生中の入力に渡す（FR-PLAY-01）。
+            play_input.collector.Collect(camera_service.DrainGameInput());
+            play_input.play_state = play_controller.GetState();
+            system_runner.Run(scene_holder.Get(), play_controller.BeginFrame(), &play_input);
             stats_sender.Update(Clock::now(), SDEngine::EditorLink::StatsSample{});
             ++frame;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));

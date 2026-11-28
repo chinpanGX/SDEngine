@@ -42,9 +42,11 @@ namespace SDEngine::EditorLink
     ViewCameraService::ViewCameraService(ViewCameraServiceOptions options, SendFunction send,
                                          SelectionBoundsFunction selection_bounds)
         : options(options), send(std::move(send)), selection_bounds(std::move(selection_bounds)),
-          injector({.test_mode = options.test_mode}, this->queue)
+          injector({.test_mode = options.test_mode}, this->queue),
+          game_injector({.test_mode = options.test_mode}, this->game_queue)
     {
         this->drained.reserve(256);
+        this->game_drained.reserve(256);
     }
 
     void ViewCameraService::Emit(const Envelope& envelope) const
@@ -65,7 +67,13 @@ namespace SDEngine::EditorLink
                 LogWarning("[EditorLink] InjectInput の本文を読めない");
                 return true;
             }
-            if (message->view_id == SCENE_VIEW_ID && this->injector.Apply(*message))
+            if (message->view_id == GAME_VIEW_ID)
+            {
+                // Game View の入力は、再生中の入力（FR-PLAY-01）に行く。Scene View
+                // のカメラとショートカットには渡さない。テストモードでなければ、InputInjector が断る。
+                this->game_injector.Apply(*message);
+            }
+            else if (message->view_id == SCENE_VIEW_ID && this->injector.Apply(*message))
             {
                 // 続けて届く QueryViewCamera が、この入力を反映した値を返すように、すぐ処理する。
                 this->DrainInput();
@@ -143,11 +151,23 @@ namespace SDEngine::EditorLink
         return result;
     }
 
+    std::span<const InputEvent> ViewCameraService::DrainGameInput()
+    {
+        this->game_queue.DrainInto(this->game_drained);
+        return this->game_drained;
+    }
+
     void ViewCameraService::DrainInput()
     {
         this->queue.DrainInto(this->drained);
         for (const InputEvent& event : this->drained)
         {
+            // フォーカスの入力は、Game View の入力が使う（FR-PLAY-01）。Scene View
+            // は、フォーカスを失ったことを Reset で受けるので、ここでは捨てる。
+            if (event.type == InputEventType::FocusGained || event.type == InputEventType::FocusLost)
+            {
+                continue;
+            }
             if (this->input_observer)
             {
                 this->input_observer(event);

@@ -18,6 +18,9 @@ namespace SDEngine
         Reset,
         // seconds だけカメラの時間を進める（テスト用。InjectInput だけが作る）。
         Advance,
+        // ウィンドウがキーボードのフォーカスを得た、失った（FR-PLAY-01。Game View の入力が使う）。
+        FocusGained,
+        FocusLost,
     };
 
     enum class MouseButton : uint8_t

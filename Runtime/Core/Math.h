@@ -11,6 +11,14 @@ namespace SDEngine
         [[nodiscard]] friend bool operator==(const Float2&, const Float2&) = default;
     };
 
+    // 整数の 2 成分（画素の数、移動量）。
+    struct Int2
+    {
+        int32_t x = 0;
+        int32_t y = 0;
+        [[nodiscard]] friend bool operator==(const Int2&, const Int2&) = default;
+    };
+
     struct Float3
     {
         float x = 0;
