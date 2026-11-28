@@ -4,7 +4,7 @@
              xmlns:sceneView="clr-namespace:SDEngine.Editor.SceneView"
              AutomationProperties.AutomationId="Panel_Game"
              Background="{DynamicResource PanelBackgroundBrush}">
-    <!-- Game View（FR-GV-01）。上はツールバー、下は黒の余白と、その中央に置くランタイムの入れ物。
+    <!-- Game View（FR-GV-01）。上はツールバー、下はパネル色の余白と、その中央に置くランタイムの入れ物。
          入れ物の大きさ（Aspect と Res の枠）は GameViewViewModel が決める。 -->
     <Grid>
         <Grid.RowDefinitions>
@@ -28,7 +28,7 @@
                           Style="{DynamicResource ThemedToggleButton}" Padding="4,0" VerticalAlignment="Center"
                           AutomationProperties.AutomationId="GameView.Toolbar.Stats" />
         </StackPanel>
-        <Border x:Name="Frame" Grid.Row="1" Background="Black" SizeChanged="OnFrameSizeChanged">
+        <Border x:Name="Frame" Grid.Row="1" Background="{DynamicResource PanelBackgroundBrush}" SizeChanged="OnFrameSizeChanged">
             <sceneView:RuntimeViewHost x:Name="Host"
                                        Width="{Binding HostWidth}" Height="{Binding HostHeight}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
