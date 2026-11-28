@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 受け入れ条件 1（FR-INS-01）。ヘッダの表示、複数選択、編集の Undo、Tag と Layer の一覧（25_Inspector 3.4 節）。
+// ヘッダの表示、複数選択、編集の Undo、Tag と Layer の一覧。
 public class InspectorHeaderTests
 {
     [Fact]

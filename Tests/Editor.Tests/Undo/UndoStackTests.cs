@@ -5,7 +5,7 @@ using static SDEngine.Editor.Tests.Undo.TestScenes;
 
 namespace SDEngine.Editor.Tests.Undo;
 
-// 受け入れ条件 1: コマンド単位の Undo / Redo の往復（FR-EDT-08）
+//コマンド単位の Undo / Redo の往復
 public sealed class UndoStackTests
 {
     [Fact]

@@ -18,7 +18,7 @@ public sealed class MenuItemViewModel
 
     public ICommand? Command { get; }
 
-    /// <summary>ショートカットの表示（<c>Ctrl+S</c> など）。実際のキーの割り当ては FR-EDT-07。</summary>
+    /// <summary>ショートカットの表示（<c>Ctrl+S</c> など）。実際のキーの割り当ては <c>ShortcutMap</c>。</summary>
     public string InputGestureText { get; }
 
     public IReadOnlyList<MenuItemViewModel> Children { get; }

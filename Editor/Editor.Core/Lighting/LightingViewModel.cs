@@ -11,9 +11,9 @@ namespace SDEngine.Editor.Core.Lighting;
 public sealed record SunOption(long FileId, string Name);
 
 /// <summary>
-/// Lighting ウィンドウの Environment タブの ViewModel（FR-LGT-01）。シーンの <see cref="EnvironmentSettings"/> を編集し、Undo に積む。
+/// Lighting ウィンドウの Environment タブの ViewModel。シーンの <see cref="EnvironmentSettings"/> を編集し、Undo に積む。
 /// ランタイムへの送信は <c>EnvironmentEditSender</c> が SceneDocument の変更から行うので、ここは通信を知らない。
-/// Sky は Physically Based Sky だけ。Sun Source の候補は Directional の Light だけ（FR-INS-03 の参照の欄が使えないので選択欄）。Sun Source の参照先が無いときは値を保ったまま「Missing」と出す（D-DOC-107）。
+/// Sky は Physically Based Sky だけ。Sun Source の候補は Directional の Light だけ（型情報からの自動表示の参照の欄が使えないので選択欄）。Sun Source の参照先が無いときは値を保ったまま「Missing」と出す。
 /// </summary>
 [EditorPanel(PanelIds.Lighting, "Lighting")]
 public sealed partial class LightingViewModel : ObservableObject, IDisposable

@@ -68,22 +68,22 @@ public partial class MainWindow : Window
     private readonly WindowTitleViewModel _title;
     private readonly ShortcutMap _shortcuts;
 
-    /// <summary>全編集操作の Undo / Redo の履歴（FR-EDT-08）。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
+    /// <summary>全編集操作の Undo / Redo の履歴。シーンの読み込みや編集の要件が、この履歴にコマンドを積む。</summary>
     public UndoStack UndoStack { get; } = new();
 
-    /// <summary>未保存のアセット（Volume Profile など）の一覧（13_Volume §3.2）。File メニューの Save が、未保存のものをすべて書く。</summary>
+    /// <summary>未保存のアセット（Volume Profile など）の一覧。File メニューの Save が、未保存のものをすべて書く。</summary>
     public DirtyAssetTracker DirtyAssets { get; } = new();
 
-    /// <summary>開いているシーンの編集用のデータ（D-EDT-03）。シーンの読み込みと編集の要件が、これを使う。</summary>
+    /// <summary>開いているシーンの編集用のデータ。シーンの読み込みと編集の要件が、これを使う。</summary>
     public SceneDocument Scene { get; } = new();
 
-    /// <summary>選択。Hierarchy、Scene View、Inspector で共有する（FR-EDT-10）。</summary>
+    /// <summary>選択。Hierarchy、Scene View、Inspector で共有する。</summary>
     public SelectionService Selection { get; } = new();
 
-    /// <param name="panels">登録したパネル（FR-EDT-11）。</param>
-    /// <param name="connection">ランタイムの起動と接続の管理（FR-EDT-13）。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
-    /// <param name="logs">ログの置き場（FR-EDT-12）。ランタイムのログと、エディタ自身の警告が入る。</param>
-    /// <param name="testScene">UI テスト用の起動の引数（<c>--test-scene</c>、<c>--select</c>。D-EDT-19）。指定が無ければ何も読まない。</param>
+    /// <param name="panels">登録したパネル。</param>
+    /// <param name="connection">ランタイムの起動と接続の管理。窓が閉じるときに閉じる。始めるのは呼ぶ側。</param>
+    /// <param name="logs">ログの置き場。ランタイムのログと、エディタ自身の警告が入る。</param>
+    /// <param name="testScene">UI テスト用の起動の引数（<c>--test-scene</c>、<c>--select</c>）。指定が無ければ何も読まない。</param>
     /// <exception cref="InvalidOperationException">テスト用のシーンに、<c>--select</c> の名前のエンティティが無いとき。</exception>
     /// <exception cref="IOException">テスト用のシーンのファイルが読めないとき。</exception>
     /// <exception cref="SceneYamlException">テスト用のシーンのファイルが、シーンのファイルの形でないとき。</exception>
@@ -93,43 +93,43 @@ public partial class MainWindow : Window
         _connection = connection;
         _logs = logs;
         var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
-        // Scene View（FR-SV-01）。作成メニューの位置（FR-PLC-01）が、そのカメラの記録を使うので、先に作る。
+        // Scene View。作成メニューの位置が、そのカメラの記録を使うので、先に作る。
         var sceneView = new SceneViewViewModel(Selection, connection.Channel);
         var gameView = new SDEngine.Editor.Core.GameView.GameViewViewModel(connection.Channel, paths.GameViewFile);
-        // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。作ったものは Scene View の注視点に置く（FR-PLC-01）。
+        // 作成メニュー: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。作ったものは Scene View の注視点に置く。
         _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema, new PlacementService(sceneView.CameraState));
-        // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
+        // 再生の口と Time Scale。
         var playback = new PlaybackViewModel(connection.Channel);
         var undoCommands = new UndoCommands(UndoStack, new FocusedTextCommitter());
         var shellCommands = new WindowShellCommands(this, panels, () => DockManager, undoCommands);
         var viewModel = new MainWindowViewModel(connection.Channel, shellCommands, playback, panels.Panels, _createMenu.Items);
         DataContext = viewModel;
 
-        // 接続状態をステータスバーの中央につなぐ（FR-EDT-13）。
+        // 接続状態をステータスバーの中央につなぐ。
         new ConnectionStatusViewModel(connection).ConnectTo(viewModel.StatusBar);
-        // ランタイムが止まったとき、ハングしたときの表示（S-15。FR-EDT-15）は、Scene View のパネルの中に出す。ハングの検知は、ランタイムの心拍を見る。
-        // どちらも、自動では何もしない（再起動、強制終了は利用者がボタンで選ぶ。X-15、X-16）。
+        // ランタイムが止まったとき、ハングしたときの表示は、Scene View のパネルの中に出す。ハングの検知は、ランタイムの心拍を見る。
+        // どちらも、自動では何もしない（再起動、強制終了は利用者がボタンで選ぶ）。
         var uiContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
         _hangDetector = new HangDetector(TimeProvider.System, () => connection.Process, new DebuggerProbe());
         _hangDetector.Attach(connection.Channel);
         _runtimeStopped = new RuntimeStoppedViewModel(connection, _hangDetector, uiContext);
         sceneView.RuntimeStopped = _runtimeStopped;
 
-        // ランタイムからのイベントを種類ごとの受け手に渡す（FR-EDT-03）。ピッキング、ギズモの受け手は、それぞれの要件が足す。
+        // ランタイムからのイベントを種類ごとの受け手に渡す。ピッキング、ギズモの受け手は、それぞれの要件が足す。
         _events = new RuntimeEventRouter(connection.Channel);
         new StatsHandler(viewModel.StatusBar).Attach(_events);
         playback.Attach(_events);
-        // 再生中にシステムが変えた値（FR-TOD-02）: Inspector の表示だけに使う。停止したら捨てる。
+        // 再生中にシステムが変えた値: Inspector の表示だけに使う。停止したら捨てる。
         var playValues = new PlayValueStore();
         playValues.Attach(_events, playback);
-        // Scene View（FR-SV-01）: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
+        // Scene View: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
-        // クリック選択（FR-SV-04）: ランタイムの Picked を選択に反映する。つながっていない（ランタイムが止まっている）あいだは何もしない（U-12）。
+        // クリック選択:ランタイムの Picked を選択に反映する。つながっていない（ランタイムが止まっている）あいだは何もしない。
         new ScenePickHandler(Selection, () => connection.State == ConnectionState.Connected).Attach(_events);
-        // 選択の共有（FR-EDT-10）: 消えたエンティティを選択から外し、選択の変更を SetSelection でランタイムへ送る（つながっていないあいだは送らず、つないだとき送り直す）。
+        // 選択の共有:消えたエンティティを選択から外し、選択の変更を SetSelection でランタイムへ送る（つながっていないあいだは送らず、つないだとき送り直す）。
         _selectionPruner = new SelectionPruner(Scene, Selection);
         _selectionSync = new SelectionSync(Selection, connection.Channel);
-        // ログ（FR-EDT-12）: ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
+        // ログ:ランタイムの LogBatch を LogStore に足し、一番新しい 1 件をステータスバーの左に出す。
         new LogBatchHandler(logs).Attach(_events);
         logs.EntryAdded += entry => viewModel.StatusBar.SetLatestLog(entry.Level.ToString(), FirstLine(entry.Message));
         if (logs.Latest is { } latest)
@@ -137,28 +137,28 @@ public partial class MainWindow : Window
             viewModel.StatusBar.SetLatestLog(latest.Level.ToString(), FirstLine(latest.Message));
         }
 
-        // Console（FR-CON-01）: LogStore につなぐ。パネルを閉じても、ログは持ち続ける。
+        // Console:LogStore につなぐ。パネルを閉じても、ログは持ち続ける。
         var console = new ConsoleViewModel();
         console.Attach(logs);
-        // Inspector（FR-INS-01）: シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む（Q-EDT-11）。
+        // Inspector:シーンと選択と Undo の履歴につなぐ。型情報は、ビルドで出力にコピーした schema.json から読む。
         // 読めないときは、起動を止める（出力に schema.json が無いのはビルドの誤り）。型情報は、メニュー（GameObject の作成の項目）より前に読む。
-        // Volume の Inspector（FR-INS-06）は、Profile の置き場（開いている Profile。保存の操作で書く未保存の一覧につなぐ）が要る。
-        // GUID の表（AssetDatabase。FR-PRJ-05）は先に作って走査し、Profile の置き場と Project で同じものを使う。リポジトリが見つからないときは、表の無いまま（パスのまま引く）。
+        // Volume の Inspector は、Profile の置き場（開いている Profile。保存の操作で書く未保存の一覧につなぐ）が要る。
+        // GUID の表（AssetDatabase）は先に作って走査し、Profile の置き場と Project で同じものを使う。リポジトリが見つからないときは、表の無いまま（パスのまま引く）。
         var repositoryRoot = FindRepositoryRoot();
         var database = repositoryRoot is null ? null : CreateDatabase(repositoryRoot, logs);
         var profiles = new VolumeProfileStore(schema, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets, database);
-        // Render Pipeline Asset（FR-INS-09）: --select-asset のファイル、無ければ Assets/Settings/ の先頭の .renderpipeline を、未保存の一覧に載せて読む。
+        // Render Pipeline Asset:--select-asset のファイル、無ければ Assets/Settings/ の先頭の .renderpipeline を、未保存の一覧に載せて読む。
         // 無ければ既定のファイルを作る。複数あれば Console に警告を出す。--select-asset のときだけ Inspector に出す。
         _pipelineDocument = LoadPipelineDocument(testScene, repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), message => logs.AddEditorEntry(LogLevel.Warning, message));
         if (_pipelineDocument is not null)
         {
             DirtyAssets.Register(_pipelineDocument);
         }
-        // アセット参照の欄（FR-INS-07）は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（リポジトリが見つからない）は、名前を引かない。
+        // アセット参照の欄は、GUID の表と Assets/ のファイルの一覧から、名前と選択リストを作る。表が無いとき（リポジトリが見つからない）は、名前を引かない。
         var assetCatalog = repositoryRoot is not null && database is not null
             ? new AssetReferenceCatalog(database, new PhysicalAssetFileSystem(repositoryRoot))
             : null;
-        // Material の Inspector（FR-INS-08）: 開いている Material の置き場（未保存の一覧につなぐ）と、アセットの選択（Project の .mat のダブルクリックと --select-asset が入れる）。
+        // Material の Inspector:開いている Material の置き場（未保存の一覧につなぐ）と、アセットの選択（Project の .mat のダブルクリックと --select-asset が入れる）。
         var materials = new MaterialStore(repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
         var assetSelection = new AssetSelectionService();
         _inspector = new InspectorViewModel(
@@ -166,8 +166,8 @@ public partial class MainWindow : Window
             path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
             (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog),
             playValues);
-        // モデルのドラッグ配置（FR-PLC-02）: ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
-        // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す（U-12）。
+        // モデルのドラッグ配置:ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
+        // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す。
         RuntimeRequiredGuard? runtimeGuard = null;
         RuntimeQueryService? modelQueries = null;
         Func<string, string?>? pathOfGuid = null;
@@ -188,35 +188,35 @@ public partial class MainWindow : Window
                 runtimeGuard.TryRequire,
                 WriteWarning).Attach(_events);
         }
-        // ランタイムとの同期（FR-EDT-14）: 編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
+        // ランタイムとの同期:編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
         // 編集の命令（EditCommandBuilder）も、この同期のチャネルへ送る。同期の警告（digest のずれなど）は LogStore に入れる。
         var syncContext = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
         _sync = new SyncSession(connection.Channel, Scene, schema, new CompositeSyncDocumentSource(new VolumeProfileSyncSource(profiles), new MaterialSyncSource(materials), new RenderPipelineAssetSyncSource(_pipelineDocument)), context: syncContext);
         _sync.WarningRaised += message => logs.AddEditorEntry(LogLevel.Warning, message);
         _edits = new EditCommandBuilder(Scene, _sync);
-        // Material の編集は DocPatch / DocSet でランタイムへ送る（FR-INS-08）。
+        // Material の編集は DocPatch / DocSet でランタイムへ送る。
         _materialSync = new MaterialSyncBridge(materials, _sync);
-        // シーンの環境（FR-LGT-01）の編集と Undo は DocPatch で送る。
+        // シーンの環境の編集と Undo は DocPatch で送る。
         _environmentSender = new EnvironmentEditSender(Scene, _sync);
-        // Render Pipeline Asset の編集と Undo は、DocPatch（参照は DocSet）でランタイムへ送る（FR-INS-09、D-EDT-36）。
+        // Render Pipeline Asset の編集と Undo は、DocPatch（参照は DocSet）でランタイムへ送る。
         if (_pipelineDocument is not null)
         {
             _pipelineSender = new RenderPipelineAssetEditSender(_pipelineDocument, _sync);
         }
-        // ギズモのドラッグ（FR-SV-05）: ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める（X-13）。
+        // ギズモのドラッグ:ランタイムが先に動かして見せた Transform を、1 回の Undo にする。ドラッグ中は digest の確認を止める。
         _gizmo = new GizmoSession(Scene, UndoStack, _sync, dragging => _sync.IsDragging = dragging);
         _gizmo.Attach(_events);
         _gizmo.AttachConnection(connection);
         connection.AttachSync(_sync);
-        // 再生の停止のあとの全体送りと、再生状態ごとの digest の判定（FR-TIME-02）。
+        // 再生の停止のあとの全体送りと、再生状態ごとの digest の判定。
         playback.AttachSync(_sync);
-        // UI テストのシーンと選択（D-EDT-16、D-EDT-19）。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
-        // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す（FR-PRJ-05。D-VOL-11）。
+        // UI テストのシーンと選択。Inspector がつながってから読む（選択の変更を受けて、中身を作る）。
+        // パスで保存したシーンの Volume の Profile の参照は、読んだあとに GUID に直す。
         testScene?.Apply(Scene, Selection, schema, database);
-        // --select-asset（FR-INS-08）。シーンの選択のあとに入れる（アセットの選択が、エンティティの選択を外す）。
+        // --select-asset。シーンの選択のあとに入れる（アセットの選択が、エンティティの選択を外す）。
         testScene?.ApplyAssetSelection(assetSelection);
-        // シーンの保存と読み込み（FR-EDT-09）: File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
+        // シーンの保存と読み込み:File メニューの New Scene、Open Scene、Save、Save As と、終了時の保存確認。
         // Save は、シーンと一緒に未保存のアセット（Profile）もすべて書く。別のシーンに替えたら、ランタイムへ全体を送り直す。
         var serializer = new SceneSerializer(schema);
         var dialogs = new WpfSceneDialogs(this, repositoryRoot);
@@ -228,9 +228,9 @@ public partial class MainWindow : Window
         _sceneFiles.Failed += ReportSceneError;
         _sceneFiles.SceneReplaced += (_, _) => _sync.RequestFullResync(SyncReason.SceneOpen);
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
-        // Hierarchy（FR-HIE-01、FR-HIE-02）: シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
+        // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
-        // Project から Hierarchy へのモデルのドロップ（FR-PRJ-02）: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする（U-12）。
+        // Project から Hierarchy へのモデルのドロップ: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする。
         if (database is not null && runtimeGuard is not null && modelQueries is not null && pathOfGuid is not null)
         {
             _hierarchy.ModelDrop = new HierarchyDropHandler(
@@ -242,25 +242,25 @@ public partial class MainWindow : Window
                 runtimeGuard.TryRequire,
                 WriteWarning);
         }
-        // Edit メニューの Duplicate、Delete、Rename（FR-HIE-04）は、Hierarchy のコマンドにつなぐ。
+        // Edit メニューの Duplicate、Delete、Rename は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
-        // Unity 互換のショートカット 11 個（FR-EDT-07）: ランタイムの子ウィンドウが受けた Shortcut と、WPF のキー入力（Hierarchy などにフォーカスがあるとき）が、同じ表を通る。
+        // Unity 互換のショートカット 11 個:ランタイムの子ウィンドウが受けた Shortcut と、WPF のキー入力（Hierarchy などにフォーカスがあるとき）が、同じ表を通る。
         // 行き先（Undo、Save、Duplicate など）は、メニューと同じコマンド。表は、行き先がそろったここで作る。
         _shortcuts = ShortcutMap.Create(viewModel.Tools, shellCommands, new FocusSelectionCommand(Selection, connection.Channel));
         new ShortcutDispatcher(_shortcuts, WriteWarning).Attach(_events);
-        // Project（FR-PRJ-01）: リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
+        // Project:リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
-        // GUID と .meta（FR-PRJ-05）: 起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
+        // GUID と .meta:起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
-        // Create（FR-PRJ-04）: エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
+        // Create:エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
         AssetFactory? assetFactory = null;
         if (database is not null)
         {
             assetFactory = new AssetFactory(database, schema);
             project.CreateAsset = new CreateAssetViewModel(assetFactory, project, assetSelection);
         }
-        // ファイル監視とホットリロード（FR-PRJ-03）: Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
+        // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
         new AssetReloadedHandler().Attach(_events);
         if (repositoryRoot is not null && database is not null && Directory.Exists(Path.Combine(repositoryRoot, database.AssetsFolder)))
@@ -279,10 +279,10 @@ public partial class MainWindow : Window
             _documentReloader = new DocumentReloader(
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
         }
-        // Rendering Debugger（FR-DBG-01）: ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
+        // Rendering Debugger:ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
         debugger.Attach(_events);
-        // Lighting（FR-LGT-01）: パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
+        // Lighting:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
         _lighting = new LightingViewModel(Scene, UndoStack);
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
@@ -306,7 +306,7 @@ public partial class MainWindow : Window
             System.Windows.Controls.DockPanel.SetDock(hook, System.Windows.Controls.Dock.Top);
             root.Children.Insert(0, hook);
         }
-        // Project の一覧からのドロップを、マウスを使わずに起こす入口（FR-PRJ-02。UI テスト用）。
+        // Project の一覧からのドロップを、マウスを使わずに起こす入口（UI テスト用）。
         if (TestDropHook.IsRequested() && database is not null && Content is System.Windows.Controls.DockPanel dropRoot)
         {
             var dropHook = TestDropHook.Create(
@@ -318,7 +318,7 @@ public partial class MainWindow : Window
             dropRoot.Children.Insert(0, dropHook);
         }
 
-        // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ。FR-EDT-09。ほかのショートカットは FR-EDT-07）。
+        // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ）。
         SetBinding(TitleProperty, new Binding(nameof(WindowTitleViewModel.Title)) { Source = _title });
         BindShortcuts(_shortcuts);
         BindFileMenuGestures(viewModel.Menu);
@@ -373,7 +373,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Render Pipeline Asset（FR-INS-09）を読む。<c>--select-asset</c> のファイルがあればそれ、無ければ <c>Assets/Settings/</c> の先頭のファイル。
+    /// Render Pipeline Asset を読む。<c>--select-asset</c> のファイルがあればそれ、無ければ <c>Assets/Settings/</c> の先頭のファイル。
     /// どちらも無い、または読めないときは null（読めないことはログに残す）。
     /// </summary>
     private static RenderPipelineAssetDocument? LoadPipelineDocument(TestSceneOptions? testScene, string projectRoot, Action<string> warn)
@@ -394,7 +394,7 @@ public partial class MainWindow : Window
 
     private readonly Dictionary<string, VrmMaterialOverrides> _vrmDocuments = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>VRM のマテリアルの Inspector を作る（FR-TOON-07）。VRM ごとに上書きの文書と送り手を 1 つだけ持つ。</summary>
+    /// <summary>VRM のマテリアルの Inspector を作る。VRM ごとに上書きの文書と送り手を 1 つだけ持つ。</summary>
     private MToonMaterialInspectorViewModel? OpenVrmMaterial(string? repositoryRoot, string path, int index, IRuntimeChannel channel, AssetReferenceCatalog? assets)
     {
         var full = Path.IsPathRooted(path) || repositoryRoot is null ? path : Path.Combine(repositoryRoot, path);
@@ -434,14 +434,14 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        // 終了時の保存確認（FR-EDT-09）。未保存のシーンとアセットがあれば、Save、Don't Save、Cancel を聞く。
+        // 終了時の保存確認。未保存のシーンとアセットがあれば、Save、Don't Save、Cancel を聞く。
         if (!e.Cancel && !_sceneFiles.ConfirmExit())
         {
             e.Cancel = true;
         }
         if (!e.Cancel)
         {
-            // 終了時の配置を、次の起動時に復元する（FR-EDT-04）
+            // 終了時の配置を、次の起動時に復元する
             _layout.Save(DockManager);
         }
     }
@@ -469,7 +469,7 @@ public partial class MainWindow : Window
         _connection.Dispose();
     }
 
-    // レイアウトの警告（FR-EDT-04）は、LogStore に入れる（Console が出す。FR-CON-01）。デバッガの出力にも書く。
+    // レイアウトの警告は、LogStore に入れる（Console が出す）。デバッガの出力にも書く。
     private void WriteWarning(string message)
     {
         Trace.TraceWarning(message);

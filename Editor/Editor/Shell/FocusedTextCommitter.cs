@@ -7,10 +7,10 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Shell;
 
 /// <summary>
-/// フォーカスのある <see cref="TextBox"/> の入力中の文字を、結び付け（Binding）の <c>UpdateSource()</c> で確定する（FR-EDT-08）。
+/// フォーカスのある <see cref="TextBox"/> の入力中の文字を、結び付け（Binding）の <c>UpdateSource()</c> で確定する。
 /// WPF の <c>TextBox</c> の自分の取り消しは切ってある（<c>IsUndoEnabled="False"</c>）ので、Undo の前にこれで確定し、
 /// 確定が 1 つのコマンドとして積まれてから、エディタの Undo を呼ぶ。
-/// Scene View の子ウィンドウ（別プロセスの窓。FR-SV-01）をクリックしたあとは、窓がフォーカスを失い、キーボードフォーカスは無くなるが、
+/// Scene View の子ウィンドウ（別プロセスの窓）をクリックしたあとは、窓がフォーカスを失い、キーボードフォーカスは無くなるが、
 /// 論理フォーカス（<see cref="FocusManager"/>）は <c>TextBox</c> に残り、<c>LostFocus</c> も起きない。そのため、論理フォーカスも調べる。
 /// </summary>
 public sealed class FocusedTextCommitter : IPendingInputCommitter

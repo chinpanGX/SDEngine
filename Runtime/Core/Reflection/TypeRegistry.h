@@ -10,7 +10,7 @@
 
 namespace SDEngine
 {
-    // 登録された型情報の表（D-ECS-05）。登録は静的初期化から呼ばれるので、Get() は関数の中の static で持つ。
+    // 登録された型情報の表。登録は静的初期化から呼ばれるので、Get() は関数の中の static で持つ。
     // 登録は静的初期化のあいだ（単一スレッド）だけに行い、実行中は読むだけにする。
     class TypeRegistry
     {
@@ -19,8 +19,8 @@ namespace SDEngine
 
         // 同じ名前を 2 回登録するのはバグとして止める。
         void RegisterComponent(ComponentTypeInfo info);
-        // Volume のオーバーライド（D-VOL-14）。コンポーネントの一覧とは分けて持つ（Add Component に混ぜないため）。
-        // category が D-VOL-10 の 4
+        // Volume のオーバーライド。コンポーネントの一覧とは分けて持つ（Add Component に混ぜないため）。
+        // category が Post-processing、Lighting、Sky、Exposure の 4
         // つのどれでもないとき、型名がコンポーネントかほかのオーバーライドと重なるときは止める。
         void RegisterVolumeOverride(ComponentTypeInfo info);
         void RegisterEnum(EnumInfo info);

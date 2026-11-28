@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Inspector.Fields;
 namespace SDEngine.Editor.Inspector;
 
 /// <summary>
-/// アセット参照の欄（FR-INS-07）。ドロップは、受けるかどうかも割り当ても ViewModel（<see cref="AssetReferenceFieldViewModel"/>）が行うので、
+/// アセット参照の欄。ドロップは、受けるかどうかも割り当ても ViewModel（<see cref="AssetReferenceFieldViewModel"/>）が行うので、
 /// ここは WPF のドラッグの中身を読んで渡すだけ。受けられないものの上では、禁止の印を出す。
 /// </summary>
 public partial class AssetReferenceField : UserControl

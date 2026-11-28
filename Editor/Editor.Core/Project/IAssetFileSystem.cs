@@ -1,8 +1,8 @@
 namespace SDEngine.Editor.Core.Project;
 
 /// <summary>
-/// アセットのフォルダとファイルを列挙する窓口（FR-PRJ-01）。パスは、リポジトリの直下からの「/」区切りの相対パス（例: <c>Assets/Profiles</c>）。
-/// <c>.meta</c> は結果から外す（一覧に出さない。<c>.meta</c> の扱いは FR-PRJ-05）。テストではメモリ上の偽物に替える。
+/// アセットのフォルダとファイルを列挙する窓口。パスは、リポジトリの直下からの「/」区切りの相対パス（例: <c>Assets/Profiles</c>）。
+/// <c>.meta</c> は結果から外す（一覧に出さない）。テストではメモリ上の偽物に替える。
 /// </summary>
 public interface IAssetFileSystem
 {

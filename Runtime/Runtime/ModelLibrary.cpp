@@ -109,7 +109,7 @@ namespace SDEngine
         }
         else if (extension == ".vrm")
         {
-            // VRM 1.0（MToon）。ModelData は glTF と同じに扱い、MToon の値は別に持つ（FR-TOON-02）。
+            // VRM 1.0（MToon）。ModelData は glTF と同じに扱い、MToon の値は別に持つ。
             auto vrm = Asset::ImportVrm(full_utf8);
             if (vrm)
             {
@@ -168,7 +168,7 @@ namespace SDEngine
             }
         }
 
-        // .vrm の MToon の上書き（vrmMaterialOverrides）を、読んだ値へ当てる。.vrm 本体は変えない（FR-TOON-07）。
+        // .vrm の MToon の上書き（vrmMaterialOverrides）を、読んだ値へ当てる。.vrm 本体は変えない。
         for (const Asset::MetaVrmMaterialOverride& override_values : meta->vrm_material_overrides)
         {
             const auto material = static_cast<size_t>(override_values.material_index);
@@ -225,7 +225,7 @@ namespace SDEngine
         std::optional<uint32_t> model_index;
         if (Asset::AssetGuid(reference.guid) == Asset::BuiltinAssets::GetGuid())
         {
-            // 内蔵アセットにはファイルも .meta も無いので、GUID の表を引かない（FR-PLC-03）。
+            // 内蔵アセットにはファイルも .meta も無いので、GUID の表を引かない。
             model_index = this->LoadBuiltinModel();
         }
         else

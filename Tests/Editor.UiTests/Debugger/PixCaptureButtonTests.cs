@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// FR-DBG-08（L2）。本物の Editor.exe が本物の Runtime.exe（GPU）を起動してつなぎ、Rendering Debugger の上の行に Capture (PIX) の
+// PIX キャプチャボタン（L2）。本物の Editor.exe が本物の Runtime.exe（GPU）を起動してつなぎ、Rendering Debugger の上の行に Capture (PIX) の
 // ボタンがあり、有効かどうかが「PIX が入っているか」（ランタイムの PixStatus）と一致することを確かめる。本物のクリックはしない
 // （キャプチャそのものは、RunTests.bat の PIX の行が Runtime.exe で確かめる）。GPU や対話のデスクトップが無いときは SKIP。
 public sealed class PixCaptureButtonTests

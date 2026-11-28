@@ -9,7 +9,7 @@
 #include "EditorLink/DebugPanelService.h"
 #include "EditorLink/Protocol/Messages.h"
 
-// FR-DBG-01 の DebugGetPanels、DebugSubscribe、DebugSetWidget、DebugInvoke の往復。ダミーのパネル
+// DebugGetPanels、DebugSubscribe、DebugSetWidget、DebugInvoke の往復。ダミーのパネル
 // （Tests/Runtime.Tests/Core/DummyDebugPanel.cpp）を使う。
 namespace
 {

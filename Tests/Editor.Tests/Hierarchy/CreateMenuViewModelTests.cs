@@ -10,7 +10,7 @@ using SDEngine.Editor.Tests.Fakes;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>FR-HIE-03: Hierarchy の作成メニュー（項目、名前、親、位置、Undo）。</summary>
+/// <summary>Hierarchy の作成メニュー（項目、名前、親、位置、Undo）。</summary>
 public sealed class CreateMenuViewModelTests
 {
     private static readonly Core.Schema.SchemaDocument Schema = SampleScenes.LoadSchema();

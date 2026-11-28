@@ -9,7 +9,7 @@
 #include "Common/TestFiles.h"
 
 // 一時フォルダは、プロセスの番号付きの共通の関数で作る。決まった名前だと、並列の doctest や
-// ほかの worktree のテストと同じフォルダを消し合う（D-PH-42）。
+// ほかの worktree のテストと同じフォルダを消し合う。
 using SDEngine::Tests::MakeTemporaryDirectory;
 
 TEST_CASE("a PNG written and read back has the same pixels")

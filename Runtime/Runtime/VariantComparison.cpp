@@ -74,7 +74,7 @@ namespace SDEngine
         const bool is_barrier_mode = variants.setting == "barrier-mode";
         if (is_barrier_mode && !device.SupportsEnhancedBarriers())
         {
-            // 2 つとも従来のバリアになり、比べる意味が無い（D-TST-09 の SKIP。合格に数えない）。
+            // 2 つとも従来のバリアになり、比べる意味が無いので SKIP にする（合格に数えない）。
             LogWarning("この GPU は Enhanced Barriers に対応しないので、--compare-variants barrier-mode は SKIP する");
             return ExitCode::MISSING_DATA;
         }
@@ -98,7 +98,7 @@ namespace SDEngine
             if (is_barrier_mode)
             {
                 // 1 フレーム目には、従来のレイアウトから COMMON へ出す 1 回きりのバリアが入る。
-                // バリアの本数は、それが済んだ 2 フレーム目以降の定常のフレームで数える（FR-RG-07）。
+                // バリアの本数は、それが済んだ 2 フレーム目以降の定常のフレームで数える。
                 variant_request.frame_count = std::max(request.frame_count, 2u);
             }
             variant_request.pass_timings = has_timings ? &run.timings : nullptr;

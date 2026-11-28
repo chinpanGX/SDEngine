@@ -1,4 +1,4 @@
-// C++ で共通ヘッダ（MToonShading.h）を読むための、HLSL の型と組み込み関数の最小の写し（FR-TOON-02、Q-TOON-06）。
+// C++ で共通ヘッダ（MToonShading.h）を読むための、HLSL の型と組み込み関数の最小の写し。
 // float の計算を HLSL と同じ順に書く。MToonShading.h が __HLSL_VERSION の無いときだけ読む。
 #ifndef SDENGINE_HLSL_COMPAT_H
 #define SDENGINE_HLSL_COMPAT_H

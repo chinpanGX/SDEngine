@@ -25,7 +25,7 @@ namespace SDEngine::RenderPipeline
                 builder.Read(s->final_input);
                 if (s->fill_background)
                 {
-                    // 背景の色を塗る画素（深度 0）を決めるために、深度を読む（D-EDT-39）。
+                    // 背景の色を塗る画素（深度 0）を決めるために、深度を読む。
                     builder.Read(s->background_depth);
                 }
                 builder.Write(output);
@@ -37,7 +37,7 @@ namespace SDEngine::RenderPipeline
                 FinalConstants constants = s->final_constants;
                 if (s->output_width != 0 && s->output_height != 0)
                 {
-                    // 描いた大きさ（width x height）を、出力の中の指定の範囲に伸縮して書く（FR-GV-01）。
+                    // 描いた大きさ（width x height）を、出力の中の指定の範囲に伸縮して書く。
                     commands.SetViewportAndScissorRect(s->output_x, s->output_y, s->output_width, s->output_height);
                     constants.output_offset[0] = static_cast<float>(s->output_x);
                     constants.output_offset[1] = static_cast<float>(s->output_y);

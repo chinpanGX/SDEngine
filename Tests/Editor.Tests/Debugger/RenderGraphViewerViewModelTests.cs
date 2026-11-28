@@ -3,8 +3,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-// FR-DBG-04 の受け入れ条件 1、2 と FR-RG-06 の受け入れ条件 2（ViewModel の行数とパス名が Render Graph の出力と一致する）。
-// 元のデータは、C++ の RenderGraphSnapshotTests が確かめる共有のファイル（Tests/Data/Debugger/render_graph_snapshot.json。D-TST-09）。
+// ViewModel の行数とパス名が Render Graph の出力と一致する。
+// 元のデータは、C++ の RenderGraphSnapshotTests が確かめる共有のファイル（Tests/Data/Debugger/render_graph_snapshot.json）。
 public sealed class RenderGraphViewerViewModelTests
 {
     private static RenderGraphViewerViewModel FromSharedSnapshot() =>

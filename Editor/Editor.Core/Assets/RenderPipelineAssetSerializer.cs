@@ -18,7 +18,7 @@ public sealed class RenderPipelineAssetException : Exception
 }
 
 /// <summary>
-/// `.renderpipeline` の YAML の読み書き（S-10、D-ENG-59 (C)、D-ENG-61）。Unity と同じ外枠で、1 ドキュメント
+/// `.renderpipeline` の YAML の読み書き。Unity と同じ外枠で、1 ドキュメント
 /// （<c>--- !u!114 &amp;11400000</c>、<c>MonoBehaviour:</c>、平らな <c>m_</c> の項目）。bool は 0/1、列挙は整数。
 /// ランタイム側の LoadRenderPipelineAsset（Asset）が同じファイルを読む。読み書きの往復で、ファイルは同じ文字列に戻る。
 /// 知らない項目は <see cref="RenderPipelineAssetDocument.Extras"/> に保ち、書き戻す。

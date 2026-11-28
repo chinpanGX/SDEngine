@@ -11,8 +11,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Project;
 
-// FR-PRJ-04: Project の Create。作った直後に (a) 選択され名前を編集でき .meta がある、(b) Inspector の ViewModel にプロパティが並ぶ、
-// (c) 1 つ変えて保存し読み直すと完全一致する。作成は Undo に積まない（NFR-05）。Scene は (a) と中身（Main Camera と Directional Light）を確かめる。
+// Project の Create。作った直後に (a) 選択され名前を編集でき .meta がある、(b) Inspector の ViewModel にプロパティが並ぶ、
+// (c) 1 つ変えて保存し読み直すと完全一致する。作成は Undo に積まない。Scene は (a) と中身（Main Camera と Directional Light）を確かめる。
 public sealed class CreateAssetViewModelTests : IDisposable
 {
     private readonly AssetProject _files = new();
@@ -210,7 +210,7 @@ public sealed class CreateAssetViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Create_is_not_on_the_undo_stack()   // NFR-05
+    public void Create_is_not_on_the_undo_stack()
     {
         var editor = Open(_sceneSchema);
         using var inspector = Inspect(editor, _sceneSchema);
@@ -225,7 +225,7 @@ public sealed class CreateAssetViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Files_written_by_Create_are_reported_so_the_watcher_ignores_them()   // FR-PRJ-03
+    public void Files_written_by_Create_are_reported_so_the_watcher_ignores_them()
     {
         var editor = Open(_volumeSchema);
         var ledger = new OwnWriteLedger();

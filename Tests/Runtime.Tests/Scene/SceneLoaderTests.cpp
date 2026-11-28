@@ -68,7 +68,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1 の後半: C# のエディタが書いたファイルを、ランタイムが読んで同じワールドになる
+// C# のエディタが書いたファイルを、ランタイムが読んで同じワールドになる
 TEST_CASE("the scene file written by the editor builds the same world in the runtime")
 {
     const std::string text = ReadScene("ecs06_three_levels.scene");
@@ -122,8 +122,8 @@ TEST_CASE("a scene document with an old serializedVersion is an error in the run
     CHECK(loaded.error().message.find("serializedVersion") != std::string::npos);
 }
 
-// FR-EDT-09 受け入れ条件 6: ランタイムは古い版を移行せず、どの種類のドキュメント（GameObject、Transform、114
-// のコンポーネント）でも エラーにする。移行はエディタだけが行う（X-05）。
+// ランタイムは古い版を移行せず、どの種類のドキュメント（GameObject、Transform、114
+// のコンポーネント）でも エラーにする。移行はエディタだけが行う。
 TEST_CASE(
     "an old serializedVersion is an error for every kind of document, and the editor's migration sample is rejected")
 {
@@ -223,7 +223,7 @@ TEST_CASE("documents the runtime does not know are skipped, and broken files are
 {
     const std::string text = ReadScene("ecs06_three_levels.scene");
 
-    // MeshRenderer は FR-INS-05 で型情報に入ったので、知らない型の見本には、まだ無い MeshCollider（クラス ID 64）を使う
+    // MeshRenderer は型情報に入ったので、知らない型の見本には、まだ無い MeshCollider（クラス ID 64）を使う
     SUBCASE("a MeshCollider document and RenderSettings are skipped")
     {
         const std::string extra = "--- !u!64 &99\nMeshCollider:\n  serializedVersion: 2\n  m_GameObject: {fileID: " +
@@ -284,7 +284,7 @@ TEST_CASE("components other than Transform are written in type name order, the s
     CHECK(written->find("m_TypeName: \"TestFragile\"") < written->find("m_TypeName: \"TestLamp\""));
 }
 
-// D-EDT-39: Camera の Background Type と Background Color を、シーンに保存して読み込める。
+// Camera の Background Type と Background Color を、シーンに保存して読み込める。
 TEST_CASE("the camera background type and color are loaded and written back")
 {
     std::string text = ReadScene("inspector_basic.scene");
@@ -303,7 +303,7 @@ TEST_CASE("the camera background type and color are loaded and written back")
     CHECK(*written == text);
 }
 
-// D-EDT-39: Background の 2 行が無い古いシーンは、既定値（Skybox と、sRGB の (64, 128, 191)）で読める。
+// Background の 2 行が無い古いシーンは、既定値（Skybox と、sRGB の (64, 128, 191)）で読める。
 TEST_CASE("a camera without the background lines is loaded with the default background")
 {
     std::string text = ReadScene("inspector_basic.scene");
@@ -317,7 +317,7 @@ TEST_CASE("a camera without the background lines is loaded with the default back
     CHECK(camera->Get<SDEngine::Scene::Camera>().background_color == SDEngine::Scene::Camera{}.background_color);
 }
 
-// FR-INS-05: UI テストが読むシーン。C#
+// UI テストが読むシーン。C#
 // が書いたファイルを、ランタイムが読んで同じ形で書き戻せる（並びのフィールドを含む）
 TEST_CASE("the editor's inspector_basic scene is loaded and written back byte for byte")
 {
@@ -344,7 +344,7 @@ TEST_CASE("the editor's inspector_basic scene is loaded and written back byte fo
     CHECK(*written == text);
 }
 
-// FR-INS-05: Mesh Renderer の Materials を持つシーンも、読んで同じバイト列で書ける（鍵と同じ位置に "- " を置く）
+// Mesh Renderer の Materials を持つシーンも、読んで同じバイト列で書ける（鍵と同じ位置に "- " を置く）
 TEST_CASE("a MeshRenderer with materials is written in the block sequence form the editor writes")
 {
     std::string text = ReadScene("inspector_basic.scene");
@@ -363,7 +363,7 @@ TEST_CASE("a MeshRenderer with materials is written in the block sequence form t
     CHECK(*written == text);
 }
 
-// D-ENG-24、D-ENG-41: ファイルを読む関数の境目で、例外を Result に変える
+// ファイルを読む関数の境目で、例外を Result に変える
 TEST_CASE("an exception while building the world becomes a SceneLoadError")
 {
     const std::string text = ReadScene("ecs06_three_levels.scene") +
@@ -385,7 +385,7 @@ TEST_CASE("an exception while building the world becomes a SceneLoadError")
     CHECK(LoadSceneYaml(again, text).has_value());
 }
 
-// FR-LGT-01: RenderSettings（クラス ID 104）を読み、同じ形で書く。C# のエディタが書いたファイルとバイトで一致する。
+// RenderSettings（クラス ID 104）を読み、同じ形で書く。C# のエディタが書いたファイルとバイトで一致する。
 TEST_CASE("RenderSettings round trips through the runtime byte for byte")
 {
     const std::string text = ReadScene("lighting_environment.scene");

@@ -8,9 +8,9 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// digest に入れる値の正規バイト列を作る（21_通信と同期 3.4 節の digest、notes C §4.4 の bytes(value)。N-21-03）。
+/// digest に入れる値の正規バイト列を作る。
 /// C++ の SDEngine::DigestBytes（Core/Reflection/DigestBytes.h）と同じ並びで書く。共有のテスト用データ
-/// （Tests/Data/Sync/）で、両側の結果が一致することを確かめる（X-17）。
+/// （Tests/Data/Sync/）で、両側の結果が一致することを確かめる。
 /// 整数と float はリトルエンディアン。
 /// </summary>
 public sealed class DigestBytes
@@ -90,7 +90,7 @@ public sealed class DigestBytes
         return Hash64.Compute(CollectionsMarshal.AsSpan(_bytes));
     }
 
-    /// <summary>ドキュメントの digest: hash64(kind の長さ付き文字列 + 中身の正規バイト列)（notes C §4.4 の digest(doc)）。</summary>
+    /// <summary>ドキュメントの digest: hash64(kind の長さ付き文字列 + 中身の正規バイト列)。</summary>
     public static ulong HashDocument(string kind, ReadOnlySpan<byte> content)
     {
         var bytes = new DigestBytes();

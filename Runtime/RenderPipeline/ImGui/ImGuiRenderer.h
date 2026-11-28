@@ -23,10 +23,10 @@ namespace SDEngine::RenderPipeline
 {
     class TextureUploader;
 
-    // ビューポート内の Dear ImGui を、このエンジンの RHI で描く（FR-SV-02。D-ENG-08）。ImGui のコンテキストを 1
+    // ビューポート内の Dear ImGui を、このエンジンの RHI で描く。ImGui のコンテキストを 1
     // つ持つ。
     // プラットフォームの入力は受けない（ビューポート内の表示は、いまは見るだけ）。表示の大きさは、描く先の画素の大きさ。
-    // 頂点とインデックスは、アップロードのリング（D-ENG-68）に書いて bindless で読む。フォントなどのテクスチャは、
+    // 頂点とインデックスは、アップロードのリングに書いて bindless で読む。フォントなどのテクスチャは、
     // ImGui の ImTextureData の要求（作る、更新する、捨てる）に従って、TextureUploader で GPU に載せる。
     //
     // 使い方: BeginFrame → ImGui の呼び出し（GetContext() が現在のコンテキスト）→ Render。

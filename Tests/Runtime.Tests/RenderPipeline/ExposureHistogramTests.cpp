@@ -8,7 +8,7 @@
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 
-// FR-PP-03 受け入れ条件 1: GPU のヒストグラムの度数が、CPU の計算と完全に一致する。
+// GPU のヒストグラムの度数が、CPU の計算と完全に一致する。
 // 入力は RGBA8（0〜1 の範囲。Scene Color を現在の係数 0 -> 1 で割るので、値はそのまま輝度になる）。
 TEST_CASE("the GPU exposure histogram matches the CPU histogram exactly for every metering mode")
 {

@@ -7,7 +7,7 @@ namespace SDEngine.Editor.Core.Connection;
 
 /// <summary>
 /// <c>Runtime.exe --editor 127.0.0.1:&lt;port&gt; --session &lt;token&gt; --editor-pid &lt;pid&gt;</c> を起動し、
-/// ジョブオブジェクト（<c>KILL_ON_JOB_CLOSE</c>）に入れる（N-21-08）。エディタが突然落ちても、ランタイムが残らない。
+/// ジョブオブジェクト（<c>KILL_ON_JOB_CLOSE</c>）に入れる。エディタが突然落ちても、ランタイムが残らない。
 /// </summary>
 public sealed class RuntimeProcessLauncher : IRuntimeProcessLauncher
 {
@@ -46,7 +46,7 @@ public sealed class RuntimeProcessLauncher : IRuntimeProcessLauncher
         {
             UseShellExecute = false,
             WorkingDirectory = Path.GetDirectoryName(_runtimeExePath)!,
-            // Runtime.exe はコンソールのアプリ。コンソールの窓が出ると、エディタに埋め込んだ Scene View（FR-SV-01）の上に重なる。
+            // Runtime.exe はコンソールのアプリ。コンソールの窓が出ると、エディタに埋め込んだ Scene View の上に重なる。
             // ログは LogBatch でエディタの Console に届く。単独の窓で動かす（--no-embed。ブレークポイントで止める開発用）ときだけ、コンソールを出す。
             CreateNoWindow = !request.ExtraArguments.Contains("--no-embed"),
         };
@@ -117,7 +117,7 @@ public sealed class RuntimeProcessLauncher : IRuntimeProcessLauncher
 
 /// <summary>
 /// 閉じる（またはこのプロセスが終わる）と、入れたプロセスをすべて終わらせるジョブオブジェクト（<c>JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE</c>）。
-/// OS の API は P/Invoke で呼ぶ（D-EDT-17 の (2)）。
+/// OS の API は P/Invoke で呼ぶ。
 /// </summary>
 public sealed class KillOnCloseJob : IDisposable
 {

@@ -132,7 +132,7 @@ namespace SDEngine::App
         return camera;
     }
 
-    // --pass-timings の JSON を書く（FR-DBG-03）。パスごとの平均、合計、フレームの差、比、アダプタ名、判定。
+    // --pass-timings の JSON を書く。パスごとの平均、合計、フレームの差、比、アダプタ名、判定。
     // 判定の種類を返す。書けないときは nullopt。
     std::optional<SDEngine::RenderGraph::JudgeKind> WritePassTimings(const std::filesystem::path& path,
                                                                      const SDEngine::PassTimingCapture& capture,
@@ -187,7 +187,7 @@ namespace SDEngine::App
         return judged.kind;
     }
 
-    // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く（D-TST-08）。無人でも止まらない。
+    // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く。無人でも止まらない。
     int32_t RunHeadless(const SDEngine::CommandLineOptions& options)
     {
         const auto scene = SDEngine::FindTestScene(*options.scene);
@@ -197,7 +197,7 @@ namespace SDEngine::App
             return SDEngine::ExitCode::BAD_ARGUMENTS;
         }
 
-        // PIX の DLL は、D3D12 のデバイスを作る前に読み込む（FR-DBG-08）。
+        // PIX の DLL は、D3D12 のデバイスを作る前に読み込む。
         SDEngine::RenderHardwareInterface::PixCapture pix_capture;
         if (options.pix)
         {
@@ -238,7 +238,7 @@ namespace SDEngine::App
         }
         if (options.pass_timings_path)
         {
-            // 最初の 120 フレームを捨て、続く 60 フレームを平均する（FR-DBG-03）。
+            // 最初の 120 フレームを捨て、続く 60 フレームを平均する。
             if (frame_count <= pass_timings.discard_frames)
             {
                 SDEngine::LogError(
@@ -256,7 +256,7 @@ namespace SDEngine::App
         {
             if (!pix_capture.IsAvailable())
             {
-                // PIX が無い環境は FAIL でなく理由付きの SKIP にする（U-03-3）。
+                // PIX が無い環境は FAIL でなく理由付きの SKIP にする。
                 SDEngine::LogWarning("PIX の WinPixGpuCapturer.dll を使えないので、PIX のキャプチャは SKIP する");
                 return SDEngine::ExitCode::MISSING_DATA;
             }
@@ -276,13 +276,13 @@ namespace SDEngine::App
         request.barrier_mode = options.barrier_mode;
         if (options.compare_variants)
         {
-            // 2 つの設定で順に描いて画像を比べる（FR-RG-07）。frame_ms は --pass-timings があるときだけ測る。
+            // 2 つの設定で順に描いて画像を比べる。frame_ms は --pass-timings があるときだけ測る。
             return SDEngine::RunVariantComparison(**device, options, *scene, request);
         }
         const auto image = (*scene)(**device, request);
         if (!image)
         {
-            // 描くのに要るデータ（Sponza など）が無いときは、FAIL でなく理由付きの SKIP にする（D-ENG-57）。
+            // 描くのに要るデータ（Sponza など）が無いときは、FAIL でなく理由付きの SKIP にする。
             if (image.error() == SDEngine::TEST_SCENE_DATA_MISSING)
             {
                 SDEngine::LogWarning("描くのに要るデータが無いので、このテストシーンは SKIP する");
@@ -314,7 +314,7 @@ namespace SDEngine::App
 
         if (options.report_exposure_path)
         {
-            // 最後のフレームの自動露出の報告を JSON に書く（FR-TOD-05）。
+            // 最後のフレームの自動露出の報告を JSON に書く。
             if (!exposure_report.is_valid)
             {
                 SDEngine::LogError("--report-exposure: このシーンから自動露出の状態を読み戻せない");

@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>時間を測るテストの補助（D-PH-15）。</summary>
+/// <summary>時間を測るテストの補助。</summary>
 internal static class Measure
 {
     private const int Repeats = 5;

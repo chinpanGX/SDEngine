@@ -120,7 +120,7 @@ namespace SDEngine::App
     {
         editor_lifetime.NoteMessage(envelope);
         SDEngine::LogInfo(std::format("エディタから受信: {}", envelope.type));
-        // 選択（SetSelection）は、選択アウトラインの対象として、描画データの取り出しに渡す（FR-SV-02）。
+        // 選択（SetSelection）は、選択アウトラインの対象として、描画データの取り出しに渡す。
         if (envelope.kind == SDEngine::EditorLink::MessageKind::Command &&
             envelope.type == SDEngine::EditorLink::SetSelection::TYPE_NAME)
         {
@@ -163,22 +163,22 @@ namespace SDEngine::App
             SDEngine::LogError("RuntimeReady を送れない");
             return 1;
         }
-        // GPU を使わないので、PIX のキャプチャは使えない（FR-DBG-08）。
+        // GPU を使わないので、PIX のキャプチャは使えない。
         static_cast<void>(
             editor.Send(SDEngine::EditorLink::MakeEnvelope(SDEngine::EditorLink::PixStatus{.available = false})));
-        // ハングの検知の心拍（FR-EDT-15）。メインループの frameIndex を載せる。
+        // ハングの検知の心拍。メインループの frameIndex を載せる。
         editor.StartHeartbeat();
         SDEngine::LogInfo("--null-render: GPU を使わずに待つ");
 
         using Clock = std::chrono::steady_clock;
         SDEngine::EditorLink::StatsSender stats_sender(
             [&editor](std::string_view json) { static_cast<void>(editor.SendJson(json)); });
-        // Rendering Debugger（FR-DBG-01）。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
+        // Rendering Debugger。自己登録されたパネルを持ち、エディタとのやり取りを受け持つ。
         SDEngine::DebugPanels debug_panels;
         SDEngine::EditorLink::DebugPanelService debug_service(
             debug_panels,
             [&editor](const SDEngine::EditorLink::Envelope& envelope) { static_cast<void>(editor.Send(envelope)); });
-        // Scene View のカメラ（FR-SV-03）。GPU もウィンドウも要らないので、ここでも同じように動く（統合テスト）。
+        // Scene View のカメラ。GPU もウィンドウも要らないので、ここでも同じように動く（統合テスト）。
         // F の対象の箱を求めるため、メッシュの境界は、GPU に載せない ModelLibrary から引く。
         std::optional<SDEngine::ModelLibrary> models;
         models.emplace(asset_registry, project_directory.value_or(std::filesystem::path()));
@@ -212,14 +212,14 @@ namespace SDEngine::App
                 SDEngine::LogInfo(SDEngine::EditorLink::DescribeExitReason(*reason));
                 break;
             }
-            // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
+            // ためたログを送る（受信の処理のあと。10 Hz まで）。
             editor.PumpLogs(Clock::now());
             debug_service.Update(Clock::now());
             const Clock::time_point now = Clock::now();
             camera_service.Update(std::chrono::duration<float>(now - previous_frame).count(), now);
             previous_frame = now;
             scheduler.BeginFrame();
-            // Game View の入力（InjectInput）を、再生中の入力に渡す（FR-PLAY-01）。
+            // Game View の入力（InjectInput）を、再生中の入力に渡す。
             play_input.collector.Collect(camera_service.DrainGameInput());
             play_input.play_state = play_controller.GetState();
             system_runner.Run(scene_holder.Get(), play_controller.BeginFrame(), &play_input);

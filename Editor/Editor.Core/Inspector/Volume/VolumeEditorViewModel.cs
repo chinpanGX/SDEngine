@@ -11,11 +11,11 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Volume コンポーネントの手書きの Inspector（FR-INS-06。D-ECS-08。属性で自己登録する。D-EDT-09）。
+/// Volume コンポーネントの手書きの Inspector（属性で自己登録する）。
 /// 行の並びは、型情報の順に、Mode、（Local のときの Shape、Blend Distance）、Weight、Priority、<see cref="Profile"/>（名前と [New] [Clone]）、
-/// （Local のときの Center、Size、Radius）、最後に <see cref="Overrides"/>（オーバーライドの一覧と [Add Override]。S-02）。
-/// Mode、Weight、Priority などの値の行は、型情報からの自動表示（FR-INS-03）の部品を使い、確定は Undo 1 回（<c>SetFieldsCommand</c>）。
-/// Profile の編集は、メモリ上の Profile に入れる（未保存の印が付き、保存の操作でファイルに書く。25_Inspector 3.4 節）。
+/// （Local のときの Center、Size、Radius）、最後に <see cref="Overrides"/>（オーバーライドの一覧と [Add Override]）。
+/// Mode、Weight、Priority などの値の行は、型情報からの自動表示の部品を使い、確定は Undo 1 回（<c>SetFieldsCommand</c>）。
+/// Profile の編集は、メモリ上の Profile に入れる（未保存の印が付き、保存の操作でファイルに書く）。
 /// </summary>
 /// <remarks>
 /// 使うには、<see cref="ComponentEditContext"/> に型情報（<c>Schema</c>）と Profile の置き場（<c>Profiles</c>）が要る。
@@ -119,7 +119,7 @@ public sealed class VolumeEditorViewModel : ICustomComponentEditor
         _context.Undo.Execute(VolumeInspectorCommands.AssignNewProfile(_context, _store, path, source: null));
     }
 
-    // 既にある Profile を割り当てる（ドロップ、選択リスト）。profile は GUID の文字列（D-VOL-11）、None は空の文字。同じ値なら Undo に積まない。
+    // 既にある Profile を割り当てる（ドロップ、選択リスト）。profile は GUID の文字列、None は空の文字。同じ値なら Undo に積まない。
     private void AssignProfile(AssetDragData? data)
     {
         var value = data is null ? string.Empty : data.Guid.ToString();

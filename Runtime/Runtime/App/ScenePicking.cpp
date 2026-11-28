@@ -112,7 +112,7 @@
 
 namespace SDEngine::App
 {
-    // クリック選択（FR-SV-04）の GPU の仕事。GPU が終えた読み戻しを受け取って Picking に返す（PollPicking。シーンを描く
+    // クリック選択の GPU の仕事。GPU が終えた読み戻しを受け取って Picking に返す（PollPicking。シーンを描く
     // かどうかによらず毎フレーム）。頼みがあれば、ID バッファを描いて 1 画素ずつ読み戻す（RenderPicking。シーンを描いた
     // あと、Editor Overlay より前）。ID バッファは、頼みがあるフレームだけ描く。
     void PollPicking(SDEngine::EditorLink::Picking& picking, SceneView& view)

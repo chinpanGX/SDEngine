@@ -5,7 +5,7 @@
 
 namespace SDEngine::Scene
 {
-    // Orbit Camera の暫定値（31 §2）。変えるときはここだけを変える。角度は度、長さは m。
+    // Orbit Camera の暫定値。変えるときはここだけを変える。角度は度、長さは m。
     struct OrbitSettings
     {
         // 中心 = Target のルートの位置 + (0, pivot_height, 0)。

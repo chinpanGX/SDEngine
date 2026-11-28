@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneFiles;
 
-// FR-EDT-09: 保存の操作、名前の無いシーンの保存、終了時の確認（Save、Don't Save、Cancel）、タイトルの *、File メニューの操作
+// 保存の操作、名前の無いシーンの保存、終了時の確認（Save、Don't Save、Cancel）、タイトルの *、File メニューの操作
 public sealed class SaveServiceTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "sdengine-save-" + System.Guid.NewGuid().ToString("N"));

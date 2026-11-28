@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Hierarchy;
 
 /// <summary>
-/// Hierarchy の 1 行（FR-HIE-01）。エンティティ 1 つにつき 1 つで、ツリーが変わっても同じ行のオブジェクトを使い続ける
+/// Hierarchy の 1 行。エンティティ 1 つにつき 1 つで、ツリーが変わっても同じ行のオブジェクトを使い続ける
 /// （画面の行の入れ物の使い回しと、選択の見た目を保つため）。先頭の「シーンの行」だけは <see cref="IsSceneRow"/> が真。
 /// <see cref="IsExpanded"/> 以外は <see cref="HierarchyViewModel"/> が決める（画面からは書かない）。
 /// </summary>
@@ -31,7 +31,7 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isEditing;
 
-    /// <summary>この行のエンティティと祖先がすべて有効か（FR-HIE-05）。偽なら画面は文字を灰色にする（Unity と同じく、祖先のどれかが無効なら、自分が有効でも偽）。
+    /// <summary>この行のエンティティと祖先がすべて有効か。偽なら画面は文字を灰色にする（Unity と同じく、祖先のどれかが無効なら、自分が有効でも偽）。
     /// 表示だけで、選択や編集はできる。</summary>
     [ObservableProperty]
     private bool _isActive = true;
@@ -64,7 +64,7 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
         IsEditing = true;
     }
 
-    /// <summary>入力を確定する。名前が変わっていれば 1 回の Undo にする（Q-EDT-12）。変わっていなければ何も積まない。空の名前もそのまま受ける。</summary>
+    /// <summary>入力を確定する。名前が変わっていれば 1 回の Undo にする。変わっていなければ何も積まない。空の名前もそのまま受ける。</summary>
     public void CommitRename()
     {
         if (!IsEditing)

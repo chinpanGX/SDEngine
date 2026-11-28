@@ -8,8 +8,8 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // RenderScene に入れる Reflection Probe の描画用データ（FR-RND-05）。RenderPipeline は Scene
-    // を参照しない（D-ENG-52）。 箱はワールドの軸に沿った箱（中心と全体の大きさ）。回転と拡大縮小は RenderExtractSystem
+    // RenderScene に入れる Reflection Probe の描画用データ。RenderPipeline は Scene
+    // を参照しない。 箱はワールドの軸に沿った箱（中心と全体の大きさ）。回転と拡大縮小は RenderExtractSystem
     // が捨てて、大きさに掛ける。
     struct ReflectionProbeData
     {
@@ -23,7 +23,7 @@ namespace SDEngine::RenderPipeline
         Float3 capture_position = {0, 0, 0};
     };
 
-    // 太陽（シーンで最も明るい Directional Light。FR-RND-05 の決めたこと 5）。
+    // 太陽（シーンで最も明るい Directional Light）。
     struct RenderSun
     {
         // 面から光源への向き（正規化済み）。

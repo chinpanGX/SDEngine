@@ -10,7 +10,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-04 の受け入れ条件 1（L2。GPU と Debug Layer を有効にした本物の Runtime.exe。D-TST-10）。
+// クリック選択（L2。GPU と Debug Layer を有効にした本物の Runtime.exe）。
 // Cube 2 つと Light 1 つを置き、カメラを固定して、それぞれが写る画素を InjectInput の左クリック（Ctrl あり / なし）で押し、
 // 届いた Picked の guid、ctrl、shift を確かめる。実際のマウスは使わない。PickAt でも同じ GUID が返ることを確かめる。
 public sealed class PickingIntegrationTests
@@ -38,7 +38,7 @@ public sealed class PickingIntegrationTests
     {
         var schema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(
             BuildOutput.RepositoryRoot, "Editor", "Editor.Core", "Protocol", "schema.json")));
-        // Tests/Scenes/picking_basic.scene（D-ENG-59）: Cube 2 つ（(0, 0, 0)、(2, 0, 0)）と Point Light（(-3, 2, 0)）。固定の GUID。
+        // Tests/Scenes/picking_basic.scene:Cube 2 つ（(0, 0, 0)、(2, 0, 0)）と Point Light（(-3, 2, 0)）。固定の GUID。
         var scene = new SceneDocument();
         scene.ReplaceAll(SceneYaml.Read(File.ReadAllText(Path.Combine(
             BuildOutput.RepositoryRoot, "Tests", "Scenes", "picking_basic.scene")), schema));
@@ -186,7 +186,7 @@ public sealed class PickingIntegrationTests
         }
     }
 
-    // PickAt の応答の期限は 1 秒（21_通信と同期 §3.4）。準備を待つあいだは、WaitForPickAsync が長い期限で呼ぶ。
+    // PickAt の応答の期限は 1 秒。準備を待つあいだは、WaitForPickAsync が長い期限で呼ぶ。
     private static async Task<PickAtResult> PickAtAsync(RuntimeQueryClient client, (float X, float Y) pixel, TimeSpan? timeout = null)
     {
         return await client.AskAsync<PickAt, PickAtResult>(PickAt.MessageType, new PickAt

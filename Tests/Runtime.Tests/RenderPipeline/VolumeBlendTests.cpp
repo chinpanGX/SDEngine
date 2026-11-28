@@ -15,8 +15,8 @@
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "RenderPipeline/VolumeTestComponents.h"
 
-// 期待値は D-VOL-03 の式を手で計算した値（test_volume_blend と同じ考え方の配置を CPU で組む）。許容値は
-// 1e-5（D-TST-04）。
+// 期待値は Volume のブレンドの式を手で計算した値（test_volume_blend と同じ考え方の配置を CPU で組む）。許容値は
+// 1e-5。
 namespace
 {
     using namespace SDEngine;

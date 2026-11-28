@@ -343,17 +343,16 @@ namespace
     }
 }
 
-TEST_CASE("TaskCompletionSource completes a Task from outside")  // 受け入れ条件 3
+TEST_CASE("TaskCompletionSource completes a Task from outside")
 {
     SDEngine::TaskCompletionSource<int32_t> source;
     auto received = std::make_shared<int32_t>(0);
-    [](SDEngine::Task<int32_t> task, std::shared_ptr<int32_t> out) -> SDEngine::TaskVoid {
-        *out = co_await std::move(task);
-    }(source.GetTask(), received).Forget();
+    [](SDEngine::Task<int32_t> task, std::shared_ptr<int32_t> out)
+        -> SDEngine::TaskVoid { *out = co_await std::move(task); }(source.GetTask(), received).Forget();
     CHECK(*received == 0);
     CHECK(source.TrySetResult(7));
     CHECK(*received == 7);
-    CHECK_FALSE(source.TrySetResult(8));  // 2 回目は false で、値は変わらない（D-ENG-55）
+    CHECK_FALSE(source.TrySetResult(8)); // 2 回目は false で、値は変わらない
     CHECK_FALSE(source.TrySetCanceled());
     CHECK(*received == 7);
 }
@@ -394,7 +393,8 @@ TEST_CASE("TaskCompletionSource delivers an exception and a cancellation")
         {
             out->result = 2;
         }
-    }(canceled.GetTask(), outcome).Forget();
+    }(canceled.GetTask(), outcome)
+                                                                         .Forget();
     CHECK(canceled.TrySetCanceled());
     CHECK(outcome->result.load() == 2);
     CHECK_FALSE(canceled.TrySetResult());
@@ -432,7 +432,7 @@ TEST_CASE("TaskCompletionSource stays pending when result construction throws")
     CHECK_NOTHROW(SDEngine::SyncWait(std::move(task)));
 }
 
-TEST_CASE("TaskCompletionSource resumes the awaiting side on the thread that completes it")  // D-ENG-28
+TEST_CASE("TaskCompletionSource resumes the awaiting side on the thread that completes it")
 {
     SDEngine::TaskScheduler scheduler;
     SDEngine::TaskCompletionSource<int32_t> source;
@@ -442,8 +442,8 @@ TEST_CASE("TaskCompletionSource resumes the awaiting side on the thread that com
     auto completion = SDEngine::Async::RunOnThreadPool([&source] { source.TrySetResult(4); });
     SDEngine::Tests::PumpMainThreadUntil(scheduler, [&] { return outcome->done; });
     CHECK(outcome->value == 4);
-    CHECK(outcome->resumed_on_worker);  // co_await のあとは元のスレッドに戻らない
-    CHECK(outcome->returned_to_main);   // SwitchToMainThread() で戻れる
+    CHECK(outcome->resumed_on_worker); // co_await のあとは元のスレッドに戻らない
+    CHECK(outcome->returned_to_main);  // SwitchToMainThread() で戻れる
     SDEngine::SyncWait(std::move(completion));
 }
 
@@ -468,7 +468,7 @@ TEST_CASE("child: TaskCompletionSource GetTask twice" * doctest::skip())
     auto second = source.GetTask();
 }
 
-TEST_CASE("WhenAll returns all results in the order of the tasks")  // 受け入れ条件 1
+TEST_CASE("WhenAll returns all results in the order of the tasks")
 {
     std::array<SDEngine::TaskCompletionSource<int32_t>, 3> sources;
     std::vector<SDEngine::Task<int32_t>> tasks;
@@ -478,14 +478,14 @@ TEST_CASE("WhenAll returns all results in the order of the tasks")  // 受け入
     }
     auto results = std::make_shared<std::vector<int32_t>>();
     ReceiveAll(std::move(tasks), results).Forget();
-    sources[2].TrySetResult(30);  // 終わる順番を、並びの順番と変える
+    sources[2].TrySetResult(30); // 終わる順番を、並びの順番と変える
     sources[0].TrySetResult(10);
     CHECK(results->empty());
     sources[1].TrySetResult(20);
     CHECK(*results == std::vector<int32_t>{10, 20, 30});
 }
 
-TEST_CASE("WhenAll of different types returns a tuple")  // D-ENG-55
+TEST_CASE("WhenAll of different types returns a tuple")
 {
     SDEngine::TaskCompletionSource<int32_t> number;
     SDEngine::TaskCompletionSource<std::string> text;
@@ -559,7 +559,7 @@ TEST_CASE("WhenAny delivers exceptions while constructing or storing the winning
     CHECK(reported_exceptions.empty());
 }
 
-TEST_CASE("WhenAll rethrows the first exception immediately")  // D-ENG-55
+TEST_CASE("WhenAll rethrows the first exception immediately")
 {
     const ScopedUnobservedExceptionHandler scoped;
     std::array<SDEngine::TaskCompletionSource<int32_t>, 3> sources;
@@ -572,18 +572,18 @@ TEST_CASE("WhenAll rethrows the first exception immediately")  // D-ENG-55
     ReceiveAllError(std::move(tasks), error).Forget();
 
     sources[0].TrySetException(std::make_exception_ptr(std::runtime_error("first")));
-    CHECK(*error == "first");  // 残りが終わる前に届く
+    CHECK(*error == "first"); // 残りが終わる前に届く
     CHECK(reported_exceptions.empty());
 
     sources[1].TrySetException(std::make_exception_ptr(std::runtime_error("second")));
-    sources[2].TrySetCanceled();  // キャンセルは報告しない
+    sources[2].TrySetCanceled(); // キャンセルは報告しない
     sources[2].TrySetResult(1);
     REQUIRE(reported_exceptions.size() == 1);
     CHECK(reported_exceptions[0].find("second") != std::string::npos);
     CHECK(*error == "first");
 }
 
-TEST_CASE("WhenAny returns the task that finished first")  // 受け入れ条件 2
+TEST_CASE("WhenAny returns the task that finished first")
 {
     const ScopedUnobservedExceptionHandler scoped;
     std::array<SDEngine::TaskCompletionSource<int32_t>, 3> sources;
@@ -602,12 +602,12 @@ TEST_CASE("WhenAny returns the task that finished first")  // 受け入れ条件
     CHECK(outcome->value == 20);
     CHECK(reported_exceptions.empty());
 
-    // 負けたタスクは走らせ続け、その例外は「誰も受け取らなかった例外」の処理に 1 回届く（D-ENG-55）
+    // 負けたタスクは走らせ続け、その例外は「誰も受け取らなかった例外」の処理に 1 回届く
     sources[0].TrySetException(std::make_exception_ptr(std::runtime_error("loser")));
     REQUIRE(reported_exceptions.size() == 1);
     CHECK(reported_exceptions[0].find("loser") != std::string::npos);
 
-    sources[2].TrySetCanceled();  // キャンセルは報告しない
+    sources[2].TrySetCanceled(); // キャンセルは報告しない
     CHECK(reported_exceptions.size() == 1);
     CHECK(outcome->index == 1);
 }
@@ -651,7 +651,7 @@ TEST_CASE("WhenAny destroys its waiter when every incomplete source is destroyed
     CHECK(SDEngine::Detail::live_task_frame_count.load() == frames_before);
 }
 
-TEST_CASE("WhenAny of Task<> returns only the index")  // D-ENG-55
+TEST_CASE("WhenAny of Task<> returns only the index")
 {
     std::array<SDEngine::TaskCompletionSource<>, 2> sources;
     std::vector<SDEngine::Task<>> tasks;
@@ -682,7 +682,7 @@ TEST_CASE("WhenAny rethrows the exception of the task that finished first")
     CHECK(*error == "winner failed");
 }
 
-TEST_CASE("destroying an incomplete TaskCompletionSource destroys its waiting coroutine") // D-ENG-66
+TEST_CASE("destroying an incomplete TaskCompletionSource destroys its waiting coroutine")
 {
     const int64_t frames_before = SDEngine::Detail::live_task_frame_count.load();
     auto resumes = std::make_shared<uint32_t>(0);
@@ -714,7 +714,7 @@ TEST_CASE("WhenAll destroys its waiter when an incomplete source is destroyed")
     CHECK(SDEngine::Detail::live_task_frame_count.load() == frames_before);
 }
 
-TEST_CASE("destroying TaskScheduler destroys waiters through WhenAll and WhenAny") // D-ENG-66
+TEST_CASE("destroying TaskScheduler destroys waiters through WhenAll and WhenAny")
 {
     const int64_t frames_before = SDEngine::Detail::live_task_frame_count.load();
     auto resumes = std::make_shared<uint32_t>(0);
@@ -787,7 +787,7 @@ TEST_CASE("child: WhenAny with an empty list" * doctest::skip())
     ReceiveAny({}, outcome).Forget();
 }
 
-TEST_CASE("stopping through stop_token delivers OperationCanceledException")  // 受け入れ条件 4
+TEST_CASE("stopping through stop_token delivers OperationCanceledException")
 {
     SDEngine::TaskScheduler scheduler;
     std::stop_source stop_source;
@@ -807,7 +807,7 @@ TEST_CASE("stopping through stop_token delivers OperationCanceledException")  //
     CHECK(outcome->in_simulation);
 }
 
-TEST_CASE("every waiting function notices a stop_token in the timing")  // D-ENG-55
+TEST_CASE("every waiting function notices a stop_token in the timing")
 {
     SDEngine::TaskScheduler scheduler;
     std::stop_source stop_source;
@@ -836,7 +836,7 @@ TEST_CASE("a waiting function without a stop request is not canceled")
     CHECK(next->result.load() == 1);
 }
 
-TEST_CASE("switching threads notices a stop_token when it resumes")  // D-ENG-55
+TEST_CASE("switching threads notices a stop_token when it resumes")
 {
     SDEngine::TaskScheduler scheduler;
     std::stop_source stop_source;
@@ -858,7 +858,7 @@ TEST_CASE("SyncWait returns the value of a Task that runs on a worker")
     CHECK(SDEngine::SyncWait(SDEngine::Async::RunOnThreadPool([] { return 5; })) == 5);
 }
 
-TEST_CASE("SyncWait on the main thread resumes SwitchToMainThread without advancing frames")  // D-ENG-55
+TEST_CASE("SyncWait on the main thread resumes SwitchToMainThread without advancing frames")
 {
     SDEngine::TaskScheduler scheduler;
     const uint64_t frame_count = scheduler.GetFrameCount();
@@ -884,7 +884,7 @@ TEST_CASE("SyncWait of Task<> returns when the Task finishes")
     SDEngine::SyncWait(SDEngine::Async::RunOnThreadPool([] {}));
 }
 
-TEST_CASE("SyncWait inside a timing stops with Check")  // D-ENG-55
+TEST_CASE("SyncWait inside a timing stops with Check")
 {
     const SDEngine::Tests::ChildProcessResult result =
         SDEngine::Tests::RunTestCaseInChildProcess("child: SyncWait inside a timing");
@@ -905,7 +905,7 @@ TEST_CASE("child: SyncWait inside a timing" * doctest::skip())
     SDEngine::Tests::RunFrame(scheduler);
 }
 
-TEST_CASE("SyncWait on a thread pool worker stops with Check") // D-ENG-67
+TEST_CASE("SyncWait on a thread pool worker stops with Check")
 {
     const auto result = SDEngine::Tests::RunTestCaseInChildProcess("child: SyncWait on a thread pool worker");
 

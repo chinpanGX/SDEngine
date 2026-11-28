@@ -23,7 +23,7 @@ public partial class App : Application
             paths = EditorSettingsPaths.FromArgs(e.Args);
             startup = RuntimeStartupOptions.FromArgs(e.Args);
             testScene = TestSceneOptions.FromArgs(e.Args);
-            // PIX のキャプチャは、ランタイムを --pix 付きで起動したときだけ使える（FR-DBG-08）。
+            // PIX のキャプチャは、ランタイムを --pix 付きで起動したときだけ使える。
             startup = startup with
             {
                 RuntimeArguments = RuntimeLaunchSettings.Load(paths.RuntimeLaunchFile)
@@ -38,7 +38,7 @@ public partial class App : Application
         }
 
         base.OnStartup(e);
-        // 属性で自己登録されたパネルを集める（FR-EDT-11）。ID の重なりなどはプログラムの誤りなので、ログに書いて起動を止める。
+        // 属性で自己登録されたパネルを集める。ID の重なりなどはプログラムの誤りなので、ログに書いて起動を止める。
         PanelCatalog panels;
         try
         {
@@ -51,12 +51,12 @@ public partial class App : Application
             return;
         }
 
-        // 色とスタイルは、ウィンドウを作る前にアプリの辞書へ入れる（FR-EDT-06）
+        // 色とスタイルは、ウィンドウを作る前にアプリの辞書へ入れる
         ThemeResources.Load(Resources);
-        // ランタイムとの接続の管理。待ち受けのイベントは、UI スレッドに戻して受ける（Q-EDT-03）。
+        // ランタイムとの接続の管理。待ち受けのイベントは、UI スレッドに戻して受ける。
         var context = SynchronizationContext.Current ?? new DispatcherSynchronizationContext(Dispatcher);
         var connection = RuntimeConnectionManager.Create(startup, context);
-        // ログの置き場（FR-EDT-12）。ランタイムの LogBatch とエディタ自身の警告が入り、ステータスバーと Console が読む。
+        // ログの置き場。ランタイムの LogBatch とエディタ自身の警告が入り、ステータスバーと Console が読む。
         var logs = new LogStore();
         try
         {

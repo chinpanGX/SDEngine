@@ -26,9 +26,9 @@ public sealed record TextureChange(string Property, MaterialTexture Value) : Mat
 }
 
 /// <summary>
-/// 1 つの Material の 1 つ以上のプロパティを、前の値から新しい値へ変える（FR-INS-08。Undo は FR-EDT-08）。
+/// 1 つの Material の 1 つ以上のプロパティを、前の値から新しい値へ変える。
 /// 前の値は、<see cref="Do"/> の直前の Material の内容を複製して控える（Undo はその内容に戻す）。
-/// スライダーのドラッグは <see cref="UndoTransaction"/> で 1 回にまとめる（D-EDT-10。同じプロパティの続けての変更は 1 つに取り込む）。
+/// スライダーのドラッグは <see cref="UndoTransaction"/> で 1 回にまとめる（同じプロパティの続けての変更は 1 つに取り込む）。
 /// </summary>
 public sealed class SetMaterialPropertyCommand : IMergeableCommand
 {

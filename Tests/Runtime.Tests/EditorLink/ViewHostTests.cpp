@@ -7,7 +7,7 @@
 #include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewHost.h"
 
-// FR-SV-01 の ViewHost（GPU もウィンドウも使わない）。描画先は偽物に替える。
+// ViewHost（GPU もウィンドウも使わない）。描画先は偽物に替える。
 namespace
 {
     using SDEngine::EditorLink::Envelope;
@@ -305,7 +305,7 @@ TEST_CASE("view messages round-trip through the envelope")
     CHECK(attach->dpi == 144);
 }
 
-// FR-PLAY-01: フォーカスの変化は、キーと同じ InputQueue にも、届いた順に積む。
+// フォーカスの変化は、キーと同じ InputQueue にも、届いた順に積む。
 TEST_CASE("focus changes are pushed to the input queue in order with the keys")
 {
     Fixture fixture;

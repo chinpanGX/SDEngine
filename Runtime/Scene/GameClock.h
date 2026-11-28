@@ -6,8 +6,8 @@
 
 namespace SDEngine::Scene
 {
-    // 渡された経過時間に Time Scale を掛けて、システムに渡す FrameTime を作る（FR-TIME-03）。
-    // 経過時間は外から渡すので、テストは固定の値で回せる。毎フレーム呼ぶので、確保しない（D-ENG-37）。
+    // 渡された経過時間に Time Scale を掛けて、システムに渡す FrameTime を作る。
+    // 経過時間は外から渡すので、テストは固定の値で回せる。毎フレーム呼ぶので、確保しない。
     class GameClock
     {
       public:

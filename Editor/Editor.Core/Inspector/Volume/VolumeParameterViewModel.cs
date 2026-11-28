@@ -6,8 +6,8 @@ using SDEngine.Editor.Core.Inspector.Rows;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Volume のオーバーライドのパラメータ 1 行（S-02。「override チェック ｜ ラベル ｜ 値」）。
-/// 値の部品（<see cref="ValueRow"/>）は、FR-INS-03 の型ごとの部品（Float、Bool、Enum、Color、Vector など）をそのまま使い、
+/// Volume のオーバーライドのパラメータ 1 行（「override チェック ｜ ラベル ｜ 値」）。
+/// 値の部品（<see cref="ValueRow"/>）は、型情報からの自動表示の型ごとの部品（Float、Bool、Enum、Color、Vector など）をそのまま使い、
 /// override のチェックと値の読み書きは、実装済みの <see cref="FieldViewModel"/>（<c>HasOverride</c>、<c>IsOverridden</c>）を通す。
 /// チェックが外れた行は、ラベルを灰色にして値を編集できなくする（<see cref="IsEnabled"/> が偽）。
 /// 編集はすべて Undo のコマンドとして、メモリ上の Profile に入る。

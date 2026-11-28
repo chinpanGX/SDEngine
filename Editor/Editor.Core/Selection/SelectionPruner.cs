@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Selection;
 
 /// <summary>
-/// <see cref="SceneDocument"/> からエンティティが消えたとき（削除、Undo による作成の取り消し、全体の読み直し）、選択からも外す（FR-EDT-10）。
+/// <see cref="SceneDocument"/> からエンティティが消えたとき（削除、Undo による作成の取り消し、全体の読み直し）、選択からも外す。
 /// 主の選択が外れたら、残りの最後のものを主にする。UI スレッドで使う。
 /// </summary>
 public sealed class SelectionPruner : IDisposable

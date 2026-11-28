@@ -4,7 +4,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 太陽が動いたかの判定（FR-TOD-03）。向きが MOVED_ANGLE_DEG 度以上変わったか、放射輝度（色 × 強さ）が相対
+    // 太陽が動いたかの判定。向きが MOVED_ANGLE_DEG 度以上変わったか、放射輝度（色 × 強さ）が相対
     // MOVED_RELATIVE_INTENSITY
     // 以上変わったか、一様な環境の有無が変わったとき。最後に「動いた」と答えた太陽と比べるので、ゆっくりの動きも積もって検出される。
     class SunState

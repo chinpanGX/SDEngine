@@ -81,7 +81,7 @@ TEST_CASE("ShaderCompiler names the file and the line in a compiler error")
     CHECK(binary.error().message.find("Broken.hlsl:2") != std::string::npos);
 }
 
-TEST_CASE("ShaderCompiler can compile on a worker thread") // D-ENG-53
+TEST_CASE("ShaderCompiler can compile on a worker thread")
 {
     SDEngine::TaskScheduler scheduler;
     const auto directory = SDEngine::RenderHardwareInterface::GetShaderDirectory();

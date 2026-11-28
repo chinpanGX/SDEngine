@@ -31,7 +31,7 @@ namespace SDEngine::EditorLink
     };
 
     // エディタからの同期のメッセージ（ドキュメントの命令、全体送り直し、digest の確認）を受けて、フレームの先頭で
-    // 順に反映する（21_通信と同期 3.4 節、N-21-02、N-21-06。D-ENG-52 の「メッセージの適用」）。
+    // 順に反映する。
     // 使い方: 受信のたびに Receive、フレームの先頭で ApplyFrame、返事は TakeOutgoing で取って送る。
     // Scene を持つのは SceneHolder で、ここは Scene& を持たない（入れ替えのあとの Scene を毎回 holder から引く）。
     class SyncReceiver
@@ -60,7 +60,7 @@ namespace SDEngine::EditorLink
         // ApplyFrame が作った返事（Ack、SyncApplied、SyncFailed、NeedResync、DigestResult）を作った順に返し、空にする。
         [[nodiscard]] std::vector<Envelope> TakeOutgoing();
 
-        // ドキュメントの命令を反映できたときに呼ぶ関数（NFR-10 の遅れの測定が、反映したフレームの番号を記録するため）。
+        // ドキュメントの命令を反映できたときに呼ぶ関数（遅れの測定が、反映したフレームの番号を記録するため）。
         // 引数は、命令の seq、ApplyFrame に渡された frame_index、命令の型名。反映できなかった命令では呼ばない。
         // 空にすると呼ばない。メインスレッドの ApplyFrame の中で呼ぶ。
         using CommandAppliedObserver = std::function<void(int32_t seq, int32_t frame_index, std::string_view type)>;

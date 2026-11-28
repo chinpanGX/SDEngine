@@ -7,8 +7,7 @@
 
 namespace
 {
-    // テストの exe の中だけに置く。既存のファイルを変えずに、自己登録で見つかることを確かめる（FR-ECS-03 の受け入れ条件
-    // 2）。
+    // テストの exe の中だけに置く。既存のファイルを変えずに、自己登録で見つかることを確かめる。
     struct TestDummySystem final : SDEngine::Scene::ISystem
     {
         void Update(SDEngine::Scene::SystemContext&) override

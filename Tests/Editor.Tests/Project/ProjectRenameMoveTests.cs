@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Project;
 
-// FR-PRJ-05（D-EDT-18）: Project の画面の操作。リネームは F2 か右クリック > Rename で名前をその場で編集し（Enter で確定、Esc でやめる）、
+// Project の画面の操作。リネームは F2 か右クリック > Rename で名前をその場で編集し（Enter で確定、Esc でやめる）、
 // 移動はフォルダへドラッグする。行き先に同じ名前があるときは何もせず、Console に警告を出す。Undo の対象にしない。
 public sealed class ProjectRenameMoveTests : IDisposable
 {

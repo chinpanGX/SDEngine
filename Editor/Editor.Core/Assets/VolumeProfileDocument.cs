@@ -6,8 +6,8 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// メモリ上の Volume Profile（13_Volume §3.2、25_Inspector 3.4 節）。編集はここに入れ、ファイルに書くのは <see cref="Save"/> のとき。
-/// 編集で未保存マーク（<see cref="DisplayName"/> の *）が付く。編集は <see cref="VolumeProfileCommands"/> の Undo のコマンドで行う（FR-EDT-08）ので、
+/// メモリ上の Volume Profile。編集はここに入れ、ファイルに書くのは <see cref="Save"/> のとき。
+/// 編集で未保存マーク（<see cref="DisplayName"/> の *）が付く。編集は <see cref="VolumeProfileCommands"/> の Undo のコマンドで行うので、
 /// 変更の操作は internal。
 /// コンポーネントは型の名前とパラメータの汎用の入れ物で持ち、型情報（<see cref="SchemaDocument.VolumeOverrides"/>）で検証する。
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class VolumeProfileDocument : ISavableAsset
 
     public event EventHandler? DirtyChanged;
 
-    /// <summary>ファイルに書いたあと（<see cref="Save"/>）。ファイル監視が、自分の書き込みを無視するために使う（FR-PRJ-03）。</summary>
+    /// <summary>ファイルに書いたあと（<see cref="Save"/>）。ファイル監視が、自分の書き込みを無視するために使う。</summary>
     public event EventHandler? Saved;
 
     /// <summary>内容が変わったとき（編集、Undo、Redo）。</summary>
@@ -111,7 +111,7 @@ public sealed class VolumeProfileDocument : ISavableAsset
     }
 
     /// <summary>
-    /// 中身（コンポーネントと知らない項目）を、別の Profile の複製に入れ替えて、前の中身を返す（外部の変更の取り込みと、その Undo。FR-PRJ-03）。
+    /// 中身（コンポーネントと知らない項目）を、別の Profile の複製に入れ替えて、前の中身を返す（外部の変更の取り込みと、その Undo）。
     /// 編集の 1 つとして数える（未保存の印が付く。ファイルと同じ内容を取り込んだときは、呼び出し側が <see cref="MarkSaved"/> する）。
     /// </summary>
     internal (List<VolumeComponentData> Components, List<KeyValuePair<string, YamlNode>> Extras) ReplaceContent(

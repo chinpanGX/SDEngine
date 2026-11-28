@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Scene;
 namespace SDEngine.Editor.Scene;
 
 /// <summary>
-/// シーンのファイルの選択と、未保存の確認の画面（FR-EDT-09）。シーンのファイルは、既定でプロジェクトの <c>Assets/Scenes/</c> から選ぶ（D-ENG-52）。
+/// シーンのファイルの選択と、未保存の確認の画面。シーンのファイルは、既定でプロジェクトの <c>Assets/Scenes/</c> から選ぶ。
 /// </summary>
 internal sealed class WpfSceneDialogs : ISceneFileDialogs, IUnsavedChangesPrompt
 {

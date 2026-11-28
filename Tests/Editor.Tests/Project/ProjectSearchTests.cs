@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Project;
 
-// FR-PRJ-07: Project の検索。名前の語は and、t: は or、両方は and（Unity と同じ）。t:Mesh は .meta のサブアセットの表から出す。
+// Project の検索。名前の語は and、t: は or、両方は and（Unity と同じ）。t:Mesh は .meta のサブアセットの表から出す。
 public sealed class ProjectSearchTests : IDisposable
 {
     private readonly List<AssetProject> _projects = [];
@@ -17,7 +17,7 @@ public sealed class ProjectSearchTests : IDisposable
         }
     }
 
-    // サブアセットの表は、本物の .meta（FR-PRJ-05 の形）に置く。AssetDatabase が読むのは実ファイルなので、一時フォルダを使う。
+    // サブアセットの表は、本物の .meta に置く。AssetDatabase が読むのは実ファイルなので、一時フォルダを使う。
     private ProjectViewModel Project(string search)
     {
         var files = new AssetProject();
@@ -79,7 +79,7 @@ public sealed class ProjectSearchTests : IDisposable
         Assert.Equal(["Hall"], Project("T:model").Items.Select(item => item.Name));
     }
 
-    [Fact]   // FR-TOON-01: .vrm は VRM の種類で並ぶ
+    [Fact]   // .vrm は VRM の種類で並ぶ
     public void Vrm_files_are_listed_as_the_VRM_type_and_found_by_t_VRM()
     {
         Assert.Equal(["Avatar"], Project("t:VRM").Items.Select(item => item.Name));
@@ -88,7 +88,7 @@ public sealed class ProjectSearchTests : IDisposable
         Assert.DoesNotContain("Avatar", Project("t:Model").Items.Select(item => item.Name));
     }
 
-    [Fact]   // FR-ANIM-01: .vrma は AnimationClip の種類で並び、.meta ができる
+    [Fact]   // .vrma は AnimationClip の種類で並び、.meta ができる
     public void Vrma_files_are_listed_as_the_AnimationClip_type_and_get_a_meta()
     {
         var animations = Project("t:AnimationClip").Items;

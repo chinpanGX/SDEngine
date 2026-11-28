@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Inspector.RenderPipeline;
 namespace SDEngine.Editor.Inspector.RenderPipeline;
 
 /// <summary>
-/// Render Pipeline Asset の Inspector の行の DataTemplate（FR-INS-09）の、イベントの処理。編集と Undo は ViewModel が行うので、ここは操作を渡すだけ。
+/// Render Pipeline Asset の Inspector の行の DataTemplate の、イベントの処理。編集と Undo は ViewModel が行うので、ここは操作を渡すだけ。
 /// </summary>
 public partial class RenderPipelineAssetInspectorView : ResourceDictionary
 {

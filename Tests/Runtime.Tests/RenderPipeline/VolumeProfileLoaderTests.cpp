@@ -18,7 +18,7 @@
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "RenderPipeline/VolumeTestComponents.h"
 
-// エディタ（C#）が書いた見本のファイル（Tests/Data/Volume/。D-TST-09）を、ランタイムが読んで同じ値になる。
+// エディタ（C#）が書いた見本のファイル（Tests/Data/Volume/）を、ランタイムが読んで同じ値になる。
 // 見本は C# の VolumeProfileSerializerTests が、読んで書き直して、バイト列まで同じになることを確かめている。
 namespace
 {
@@ -76,7 +76,7 @@ namespace
     }
 }
 
-// 補助: ランタイムが同じ値を読む（FR-VOL-02）
+// 補助: ランタイムが同じ値を読む
 // sample.volumeprofile の Texture は前の形（パスの文字列）で、Assets/Textures/Mask.png の .meta の GUID
 // に引き直して読む。
 TEST_CASE("the profile the editor wrote is read with the same components and values")
@@ -313,7 +313,7 @@ TEST_CASE("an error in a document carries the line of its separator")
     CHECK(profile.error().line == separator_line);
 }
 
-// 補助: エディタが読む型情報の見本が、ランタイムの型情報と同じ形（D-TST-09）
+// 補助: エディタが読む型情報の見本が、ランタイムの型情報と同じ形
 TEST_CASE("the sample schema of the editor tests has the shape the runtime writes")
 {
     const auto sample = nlohmann::json::parse(Tests::ReadAllBytes(DataPath("schema_volume_sample.json")));
@@ -356,7 +356,7 @@ TEST_CASE("the sample schema of the editor tests has the shape the runtime write
             CHECK(left["default"]["override"] == right["default"]["override"]);
         }
     }
-    // enum の整数は宣言の順（D-ENG-62 (1)）
+    // enum の整数は宣言の順
     for (const nlohmann::json& item : sample["enums"])
     {
         for (const nlohmann::json& runtime_item : runtime["enums"])

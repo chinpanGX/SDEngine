@@ -9,9 +9,9 @@ namespace SDEngine.Editor.Core.Hierarchy;
 public sealed record EntityTemplate(string Key, string Name, Func<SchemaDocument, IReadOnlyList<ComponentData>> Build);
 
 /// <summary>
-/// 項目ごとの名前とコンポーネントの組（FR-HIE-03）。名前は Unity と同じ。値は型情報の既定値で、項目の種類を決めるフィールドだけを変える。
+/// 項目ごとの名前とコンポーネントの組。名前は Unity と同じ。値は型情報の既定値で、項目の種類を決めるフィールドだけを変える。
 /// 3D Object は Transform、Mesh Filter（<c>mesh</c> に内蔵のメッシュ）、Mesh Renderer（<c>materials</c> に既定のマテリアル）の組で、
-/// 内蔵アセット（<see cref="BuiltinAssets"/>）の固定の参照を指す（FR-PLC-03。仮 ID D-ECS-10）。
+/// 内蔵アセット（<see cref="BuiltinAssets"/>）の固定の参照を指す。
 /// 項目を足すときは、<see cref="All"/> に 1 行足す（メニューの並びは <see cref="CreateMenuViewModel"/>）。
 /// </summary>
 public static class EntityTemplates

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-EDT-10: 選択の変更を SetSelection としてランタイムへ送る。
+// 選択の変更を SetSelection としてランタイムへ送る。
 public class SelectionSyncTests
 {
     private static readonly EntityId A = EntityId.Parse("000000000000000000000000000000a1");

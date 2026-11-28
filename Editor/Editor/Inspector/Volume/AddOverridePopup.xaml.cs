@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Inspector.Volume;
 namespace SDEngine.Editor.Inspector.Volume;
 
 /// <summary>
-/// Add Override のポップアップの中身（FR-INS-06）。DataContext は <see cref="AddOverrideViewModel"/>。
+/// Add Override のポップアップの中身。DataContext は <see cref="AddOverrideViewModel"/>。
 /// 項目を選んだら <see cref="Added"/> を起こす（開いている側がポップアップを閉じる）。
 /// </summary>
 public partial class AddOverridePopup : UserControl

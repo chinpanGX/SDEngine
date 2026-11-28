@@ -39,7 +39,7 @@ namespace
     }
 }
 
-// FR-RG-01 の 3 パスに、出力を使わないダミーパスを足し、ダミーの execute が呼ばれないことを実際の実行で確かめる。
+// 3 パスのグラフに、出力を使わないダミーパスを足し、ダミーの execute が呼ばれないことを実際の実行で確かめる。
 TEST_CASE("the execute callback of a culled pass is never called")
 {
     const auto device = Rhi::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});
@@ -124,7 +124,7 @@ TEST_CASE("the execute callback of a culled pass is never called")
                 builder.Write(imported_output);
             },
             [imported_output](Rg::RenderGraphContext& context) {
-                // 画像の中身は FR-RG-01 の画像テストで確かめる。ここは、取り込んだ出力へのクリアだけを行う。
+                // 画像の中身は 3 パスの画像テストで確かめる。ここは、取り込んだ出力へのクリアだけを行う。
                 context.GetCommandList().ClearRenderTarget(context.GetTexture(imported_output), CLEAR_COLOR);
             });
 

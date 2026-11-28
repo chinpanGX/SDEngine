@@ -10,7 +10,7 @@
 
 namespace SDEngine::Tests
 {
-    // Tests/Data/Sync/ のファイル（C# のテストと共有。D-TST-09）。読めなければテストを止める。
+    // Tests/Data/Sync/ のファイル（C# のテストと共有）。読めなければテストを止める。
     [[nodiscard]] inline std::string ReadSyncData(const char* name)
     {
         const std::string text = ReadAllBytes(FindRepositoryRoot() / "Tests/Data/Sync" / name);

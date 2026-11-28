@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneFiles;
 
-// FR-EDT-09 受け入れ条件 1: 保存 → 読み込みの往復で差分がない（機械判定）
+// 保存 → 読み込みの往復で差分がない（機械判定）
 public sealed class SceneSerializerTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "sdengine-scene-" + System.Guid.NewGuid().ToString("N"));
@@ -69,7 +69,7 @@ public sealed class SceneSerializerTests : IDisposable
         var serializer = new SceneSerializer(_schema);
         var yaml = serializer.Serialize(scene);
 
-        // アセットの参照は {fileID, guid, type}、メッシュなどは type: 3（D-ENG-59 (A)）。
+        // アセットの参照は {fileID, guid, type}、メッシュなどは type: 3。
         Assert.Contains("{fileID: 4300000, guid: 0123456789abcdef0123456789abcd01, type: 3}", yaml);
         var loaded = new SceneDocument();
         loaded.ReplaceAll(serializer.Deserialize(yaml, out _));

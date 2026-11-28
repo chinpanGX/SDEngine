@@ -1,9 +1,9 @@
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// Inspector と同期が使う Render Pipeline Asset を探す（FR-INS-09）。<c>Assets/Settings/</c> の <c>.renderpipeline</c> の、
+/// Inspector と同期が使う Render Pipeline Asset を探す。<c>Assets/Settings/</c> の <c>.renderpipeline</c> の、
 /// ファイル名の大文字小文字を無視した序数順の先頭（ランタイムの選び方と同じ）。無ければ既定の名前で、既定の値のファイル、
-/// その <c>.meta</c>、空の <c>DefaultVolumeProfile.volumeprofile</c>（と <c>.meta</c>）を書き、参照を入れる（D-DOC-121）。
+/// その <c>.meta</c>、空の <c>DefaultVolumeProfile.volumeprofile</c>（と <c>.meta</c>）を書き、参照を入れる。
 /// </summary>
 public static class RenderPipelineAssetLocator
 {

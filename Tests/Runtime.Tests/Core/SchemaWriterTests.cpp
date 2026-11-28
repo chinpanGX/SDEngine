@@ -41,7 +41,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1、3（FR-EDT-02）
+// schema.json の内容。
 TEST_CASE("schema.json lists the test component with its meta and condition")
 {
     const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());
@@ -131,7 +131,7 @@ TEST_CASE("the default value in the schema equals the C++ initializer for every 
             continue;
         }
         CAPTURE(component.type_name);
-        CHECK_FALSE(component.category.empty()); // runtimeOnly でないコンポーネントは category が必須（FR-INS-04）
+        CHECK_FALSE(component.category.empty()); // runtimeOnly でないコンポーネントは category が必須
         REQUIRE(component.default_to_json);
         const nlohmann::json constructed = component.default_to_json(); // T{} を JSON にしたもの
         const auto written = FindComponentByType(schema, component.type_name);

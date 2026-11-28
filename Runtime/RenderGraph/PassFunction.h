@@ -13,9 +13,9 @@ namespace SDEngine::RenderGraph
 
     namespace Detail
     {
-        // execute をしまう自前の関数の型（D-ENG-54）。標準の std::move_only_function は、キャプチャが大きいと
-        // ヒープを確保しうる。毎フレーム通る処理では確保しない（D-ENG-37）ので、キャプチャを固定の領域に置き、
-        // 上限を超えたら static_assert で止める（D-ENG-19 の、自前の型を作ってよい理由）。ムーブだけできる。
+        // execute をしまう自前の関数の型。標準の std::move_only_function は、キャプチャが大きいと
+        // ヒープを確保しうる。毎フレーム通る処理では確保しない方針なので、キャプチャを固定の領域に置き、
+        // 上限を超えたら static_assert で止める（標準の型で足りない理由がこれ）。ムーブだけできる。
         // Argument は、呼ぶときに渡す型（既定は execute に渡す RenderGraphContext）。
         template <uint32_t Capacity, typename Argument = RenderGraphContext> class PassFunction
         {

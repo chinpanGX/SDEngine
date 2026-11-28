@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Connection;
 
-// 受け入れ条件 1（FR-EDT-13）: 接続状態の ViewModel テスト（機械判定）。偽のランタイムと偽の時計で、状態の移り変わりとタイムアウトを確かめる。
+//接続状態の ViewModel テスト（機械判定）。偽のランタイムと偽の時計で、状態の移り変わりとタイムアウトを確かめる。
 public sealed class RuntimeConnectionManagerTests
 {
     private static readonly TimeSpan s_connectTimeout = TimeSpan.FromSeconds(10);

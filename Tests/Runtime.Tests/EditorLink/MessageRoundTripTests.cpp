@@ -37,7 +37,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1（FR-EDT-01）
+// 共有のサンプルの往復
 TEST_CASE("every sample message read from the shared test data is written back to the same JSON")
 {
     for (const auto& sample : SDEngine::Tests::LoadSharedProtocolSamples())

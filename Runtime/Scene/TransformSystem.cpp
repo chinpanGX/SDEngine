@@ -11,7 +11,7 @@
 
 namespace SDEngine::Scene
 {
-    // 保存と digest の対象外（Q-ECS-02）。
+    // 保存と digest の対象外。
     SDENGINE_RUNTIME_ONLY_COMPONENT(LocalToWorld, ClassId::Script)
 
     void TransformSystem::Update(SystemContext& context)
@@ -70,7 +70,7 @@ namespace SDEngine::Scene
         }
     }
 
-    // 停止中の編集も画面に出すので、Always（D-ECS-09）。
+    // 停止中の編集も画面に出すので、Always。
     SDENGINE_SYSTEM(TransformSystem, FrameTiming::Simulation, .run_mode = SystemRunMode::Always)
 
     void UpdateTransforms(Scene& scene)

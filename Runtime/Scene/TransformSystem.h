@@ -12,7 +12,7 @@ namespace SDEngine::Scene
     class Scene;
 
     // 親から順にワールド行列（LocalToWorld）を計算する。根から深さ優先で、Children の順に回る。
-    // 走査用のスタックはメンバに持って使い回し、定常状態ではヒープを確保しない（D-ENG-37）。
+    // 走査用のスタックはメンバに持って使い回し、定常状態ではヒープを確保しない。
     class TransformSystem final : public ISystem
     {
       public:

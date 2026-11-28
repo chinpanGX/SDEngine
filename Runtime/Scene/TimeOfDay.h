@@ -4,8 +4,8 @@
 
 namespace SDEngine::Scene
 {
-    // Time Of Day（FR-TOD-01。データだけ。D-ECS-05）。time は 0.0 が 0 時、1.0 が 24 時（D-TOD-01）。
-    // day_length は 1 日の長さ（秒）。sun_source は Time Of Day が回す Directional Light（D-TOD-04）。
+    // Time Of Day（データだけ）。time は 0.0 が 0 時、1.0 が 24 時。
+    // day_length は 1 日の長さ（秒）。sun_source は Time Of Day が回す Directional Light。
     // orbit_tilt は太陽の軌道の傾き（度）。
     struct TimeOfDay
     {

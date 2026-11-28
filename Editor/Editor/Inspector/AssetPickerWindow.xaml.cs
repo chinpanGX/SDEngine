@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Inspector;
 namespace SDEngine.Editor.Inspector;
 
 /// <summary>
-/// 選択リストの窓（FR-INS-07）。DataContext は <see cref="AssetPickerViewModel"/>。行のダブルクリックで ViewModel が割り当て、
+/// 選択リストの窓。DataContext は <see cref="AssetPickerViewModel"/>。行のダブルクリックで ViewModel が割り当て、
 /// 閉じる合図（<see cref="AssetPickerViewModel.CloseRequested"/>）で閉じる。Esc で、割り当てずに閉じる。
 /// </summary>
 public partial class AssetPickerWindow : Window

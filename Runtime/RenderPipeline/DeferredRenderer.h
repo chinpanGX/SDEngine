@@ -40,18 +40,18 @@ namespace SDEngine::RenderPipeline
 
 namespace SDEngine::RenderPipeline
 {
-    // Deferred 描画（URP の UniversalRenderer 相当。FR-RND-01）。RenderScene を、パス表（D-RND-01）の順に、今あるパス
+    // Deferred 描画（URP の UniversalRenderer 相当）。RenderScene を、パス表の順に、今あるパス
     // （1 Depth Prepass、2 GBuffer、8 Deferred Lighting、仮の出力）の Render Graph のパスにして登録する。まだ無いパスは
     // 登録しない。パスは RenderScene だけを読み、ECS を見ない。
     //
-    // 物体とマテリアルの定数は、アップロードのリング（D-ENG-09、D-ENG-68）に、Render のたびに書く。ヒープは、定常状態で
-    // 確保しない（NFR-11）。呼ぶのは、コマンドを記録するスレッド 1 本だけ。heap にサンプラ（CreateDefaultSamplers）を
+    // 物体とマテリアルの定数は、アップロードのリングに、Render のたびに書く。ヒープは、定常状態で
+    // 確保しない。呼ぶのは、コマンドを記録するスレッド 1 本だけ。heap にサンプラ（CreateDefaultSamplers）を
     // 作ってから使う。device、heap、frames より先に壊す。
     class DeferredRenderer
     {
       public:
         // output_format は、Render に渡す出力の形式（Rgba8Unorm か Rgba8UnormSrgb。HDR Output の単独ウィンドウは
-        // Rgb10A2Unorm か Rgba16Float。FR-PP-07）。
+        // Rgb10A2Unorm か Rgba16Float）。
         [[nodiscard]] static Result<std::unique_ptr<DeferredRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
             RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format output_format,
@@ -59,7 +59,7 @@ namespace SDEngine::RenderPipeline
 
         ~DeferredRenderer();
 
-        // 影の設定を入れ替える（Render Pipeline Asset の編集の同期。FR-INS-09）。CSM の解像度か分割の数が変わるときは、
+        // 影の設定を入れ替える（Render Pipeline Asset の編集の同期）。CSM の解像度か分割の数が変わるときは、
         // GPU の完了を待って、カスケードの影のテクスチャを作り直す。距離などの値は、次の Render から効く。
         // Render のあいだ（BeginFrame と EndFrame の間）には呼ばない。
         [[nodiscard]] Result<void> SetShadowSettings(RenderHardwareInterface::Device& device,
@@ -79,14 +79,14 @@ namespace SDEngine::RenderPipeline
                     std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output,
                     const VolumeStack* volume_stack = nullptr, ViewRenderState* view_state = nullptr);
 
-        // 追加のビュー（Game View。FR-GV-01）の状態を作る。Render の view_state に渡す。渡さない（nullptr）Render は、
+        // 追加のビュー（Game View）の状態を作る。Render の view_state に渡す。渡さない（nullptr）Render は、
         // Create が作った最初のビュー（Scene View、ヘッドレス）の状態を使う。ビューを作るときに 1 回だけ呼ぶ。
         // view_output_format は、そのビューの Render に渡す出力の形式（Final の PSO と符号化が、これで決まる。
-        // HDR Output の Game View は Rgb10A2Unorm か Rgba16Float。FR-PP-07）。形式が変わったら作り直す。
+        // HDR Output の Game View は Rgb10A2Unorm か Rgba16Float）。形式が変わったら作り直す。
         [[nodiscard]] Result<std::unique_ptr<ViewRenderState>> CreateViewRenderState(
             RenderHardwareInterface::Format view_output_format);
 
-        // Reflection Probe（FR-RND-05）を撮り直す。置いた、動かした、数が変わった、大気のパラメータが変わったときだけ、
+        // Reflection Probeを撮り直す。置いた、動かした、数が変わった、大気のパラメータが変わったときだけ、
         // 各プローブの位置から 6 面のカメラで場面（不透明と空）を描き、キューブに写してプリフィルタする。要らないときは
         // 何もしない。面ごとに自分のグラフを作って commands に積む。メインの graph.Reset と Render の前、
         // FrameResources::BeginFrame と EndFrame のあいだに呼ぶ。
@@ -94,27 +94,27 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] Result<void> CaptureReflectionProbes(RenderHardwareInterface::CommandList& commands,
                                                            const RenderScene& scene, std::span<const GpuModel> models,
                                                            MaterialCache& materials);
-        // 直近の撮影のパスの GPU 時間（FR-DBG-03）。名前ごとの合計。撮影の GPU の完了を待ったあとに呼ぶ。
+        // 直近の撮影のパスの GPU 時間。名前ごとの合計。撮影の GPU の完了を待ったあとに呼ぶ。
         // 撮っていないときは空。
         [[nodiscard]] std::vector<RenderGraph::PassTiming> CollectCaptureTimings();
 
         // Reflection Probe の 6 面のキューブ（テストの読み戻し用）。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetReflectionProbeCube() noexcept;
-        // 空の環境光の SH9（float4 が 9 個。先頭が L0）。ヘッドレスの記録の読み戻し用（FR-TOD-03）。
+        // 空の環境光の SH9（float4 が 9 個。先頭が L0）。ヘッドレスの記録の読み戻し用。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetAmbientSh9() noexcept;
 
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
 
-        // 直近の Render が写した、上限を超えて捨てたライトの数（FR-RND-03）を読み戻して返す。GPU
+        // 直近の Render が写した、上限を超えて捨てたライトの数を読み戻して返す。GPU
         // の完了を待ったあとに呼ぶ （待たずに呼ぶと、前のフレームの値になる）。Render
         // をまだ呼んでいないときは、is_valid が false。
         [[nodiscard]] LightingStats CollectLightingStats();
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
         // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
-        // 露出のバッファと計算（FR-PP-03）。Render を呼ぶまでは null。テストが露出の値を読み戻すのに使う。
+        // 露出のバッファと計算。Render を呼ぶまでは null。テストが露出の値を読み戻すのに使う。
         [[nodiscard]] ExposureState* GetExposureState() const noexcept;
 
       private:
@@ -126,10 +126,10 @@ namespace SDEngine::RenderPipeline
                           MaterialCache& materials);
         // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
         [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
-        // Directional Light の色に掛ける、カメラ位置の大気の透過率（FR-TOD-03、決めたこと
-        // 5）。太陽が無いときと一様な環境の ときは 1。地平線の下では 0（光も影も出さない）。
+        // Directional Light の色に掛ける、カメラ位置の大気の透過率。
+        // 太陽が無いときと一様な環境の ときは 1。地平線の下では 0（光も影も出さない）。
         [[nodiscard]] static Float3 SunTransmittance(const RenderScene& scene);
-        // 影（FR-RND-04）の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
+        // 影の定数とタイルをリングへ書き、アトラスを割り当てる。punctual_lights
         // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
                             std::span<PunctualLightGpu> punctual_lights);
@@ -149,11 +149,11 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<VolumeStack> default_volume;
         std::unique_ptr<SkinningPass> skinning;
         ToonDrawList toon_list;
-        // シーンの Volume をカメラの位置でブレンドする（FR-TOD-04。空気遠近を掛けるかの判定に使う）。
+        // シーンの Volume をカメラの位置でブレンドする（空気遠近を掛けるかの判定に使う）。
         // Render Pipeline Asset の Default Profile は、ここには届いていない。
         VolumeManager scene_volume_manager;
         VolumeStack scene_volume_stack;
-        // 捨てた数の読み戻しの枠を回す（FR-RND-03）。
+        // 捨てた数の読み戻しの枠を回す。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;
     };

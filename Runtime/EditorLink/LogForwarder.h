@@ -20,7 +20,7 @@ namespace SDEngine::EditorLink
     };
 
     // ログの受け手（AddLogSink）から受けたログをためて、10 Hz まで、1 回に 256 件までの束にして渡す
-    // （21_通信と同期 3.4 節）。Push はどのスレッドからも呼べる。TakeBatch はメインスレッドだけが呼ぶ。
+    // Push はどのスレッドからも呼べる。TakeBatch はメインスレッドだけが呼ぶ。
     // 時刻は引数で受け取り、テストで進められる。
     class LogForwarder
     {

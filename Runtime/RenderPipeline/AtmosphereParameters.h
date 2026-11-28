@@ -7,7 +7,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 大気散乱の物理パラメータ（FR-RND-05。D-RND-06）。距離は km。係数は Hillaire 2020 の地球の値（1/km）。
+    // 大気散乱の物理パラメータ。距離は km。係数は Hillaire 2020 の地球の値（1/km）。
     struct AtmosphereParameters
     {
         float bottom_radius = 6360.0f;
@@ -33,7 +33,7 @@ namespace SDEngine::RenderPipeline
     [[nodiscard]] AtmosphereParameters MakeAtmosphereParameters(const PhysicallyBasedSky& sky, Float3 sun_direction,
                                                                 Float3 sun_color) noexcept;
 
-    // カメラ（惑星の表面から camera_height の高さ）から太陽までの大気の透過率（FR-TOD-03）。惑星に隠れていれば 0。
+    // カメラ（惑星の表面から camera_height の高さ）から太陽までの大気の透過率。惑星に隠れていれば 0。
     // シェーダの SunTransmittance（Transmittance LUT）と同じ媒質を、CPU で直接積分する。
     [[nodiscard]] Float3 ComputeSunTransmittance(const AtmosphereParameters& p) noexcept;
 

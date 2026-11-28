@@ -17,8 +17,8 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::EditorLink
 {
-    // エディタの入れ物（別プロセスの親）の子ウィンドウと、そのスワップチェーン（FR-SV-01）。
-    // 子ウィンドウは専用のウィンドウスレッドで作って回し（D-ENG-38、D-ENG-51）、スワップチェーンはメインスレッドが持つ。
+    // エディタの入れ物（別プロセスの親）の子ウィンドウと、そのスワップチェーン。
+    // 子ウィンドウは専用のウィンドウスレッドで作って回し、スワップチェーンはメインスレッドが持つ。
     // 親のメッセージの処理が止まっても、メインスレッドが道連れにならないため。
     class ChildWindowSurface final : public IViewSurface
     {

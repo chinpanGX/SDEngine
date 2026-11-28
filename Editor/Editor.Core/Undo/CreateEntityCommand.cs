@@ -3,10 +3,10 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Undo;
 
 /// <summary>
-/// エンティティを 1 つ作る（FR-HIE-03）。GUID は呼ぶ側（エディタ）が発番して渡し、Undo のあとの Redo でも同じ GUID と、
-/// 最初に渡したコンポーネントの値で作り直す（U-04）。親の末尾の子（親が無ければ最上位の末尾）に入れる。
+/// エンティティを 1 つ作る。GUID は呼ぶ側（エディタ）が発番して渡し、Undo のあとの Redo でも同じ GUID と、
+/// 最初に渡したコンポーネントの値で作り直す。親の末尾の子（親が無ければ最上位の末尾）に入れる。
 /// 作ったあとの編集は、Undo の履歴の上で先に Undo されるので、Redo の値には影響しない。
-/// ランタイムへは、データの変更の通知から FR-EDT-03 の仕組みが送る。
+/// ランタイムへは、データの変更の通知から送信の仕組みが送る。
 /// </summary>
 public sealed class CreateEntityCommand : IUndoableCommand
 {

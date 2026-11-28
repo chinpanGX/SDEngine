@@ -6,7 +6,7 @@
 
 #include "Core/FrameStats.h"
 
-// FR-DBG-02 受け入れ条件 1。値の取得。
+// 値の取得。
 TEST_CASE("FrameStats reports FPS and frame times from known inputs")
 {
     SDEngine::FrameStats stats(/*history_length=*/8);

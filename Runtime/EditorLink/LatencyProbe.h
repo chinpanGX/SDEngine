@@ -21,9 +21,9 @@ namespace SDEngine::EditorLink
         int32_t delay_frames = 0;
     };
 
-    // 値の変更から Scene View の絵に出るまでの遅れ（フレーム数）を測る（NFR-10。`--measure-latency`）。
+    // 値の変更から Scene View の絵に出るまでの遅れ（フレーム数）を測る（`--measure-latency`）。
     // 変更を反映したフレーム N0 と、決まった画素が変更前の色から変わった最初のフレーム N1 を組にして覚える。
-    // 入れ物は作るときに確保し、あとは確保しない（D-ENG-37）。メインスレッドだけで使う。
+    // 入れ物は作るときに確保し、あとは確保しない。メインスレッドだけで使う。
     class LatencyProbe
     {
       public:

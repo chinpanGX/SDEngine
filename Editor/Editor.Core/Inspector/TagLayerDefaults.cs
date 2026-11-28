@@ -4,7 +4,7 @@ namespace SDEngine.Editor.Core.Inspector;
 public sealed record LayerOption(int Index, string Name);
 
 /// <summary>
-/// Tag と Layer の固定の一覧（D-SCOPE-13、Q-PLC-04。25_Inspector 3.4 節）。
+/// Tag と Layer の固定の一覧。
 /// LayerMask の選び方（Nothing、Everything、Layer ごとのチェック）でも同じ表を使う。
 /// </summary>
 public static class TagLayerDefaults

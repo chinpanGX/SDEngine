@@ -7,7 +7,7 @@ namespace SDEngine.Editor.Core.Inspector.Rows;
 /// <summary>
 /// 型によらない、フィールド 1 つの行。実装済みの <see cref="FieldViewModel"/>（sealed）を包み、
 /// 名前、表示と有効を <see cref="Field"/> から読む。ラベルは <see cref="DisplayNames.Nicify"/> で作る。
-/// 型ごとの部品（<see cref="FloatFieldViewModel"/> など。FR-INS-03）はこのクラスの派生で、値の読み書きは包んだ
+/// 型ごとの部品（<see cref="FloatFieldViewModel"/> など）はこのクラスの派生で、値の読み書きは包んだ
 /// <see cref="FieldViewModel"/> の <see cref="FieldViewModel.Value"/> と、確定（<see cref="CommitValue"/>）を通す。
 /// 型ごとの部品を持たない <c>ftype</c>（quat など）は、このクラスのまま、値の文字を出す。
 /// </summary>

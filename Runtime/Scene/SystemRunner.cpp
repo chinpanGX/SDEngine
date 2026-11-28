@@ -49,7 +49,7 @@ namespace SDEngine::Scene
         SystemContext context{scene, this->game_clock.Advance(delta_seconds), advance.run_play_only, play_input};
         for (uint32_t stage = 0; stage < FRAME_TIMING_COUNT; ++stage)
         {
-            // 待っているタスクの続きが、その段階のシステムより先に動く（FR-TASK-03）。
+            // 待っているタスクの続きが、その段階のシステムより先に動く。
             scheduler.RunTiming(static_cast<FrameTiming>(stage));
             for (Entry& entry : this->stages[stage])
             {

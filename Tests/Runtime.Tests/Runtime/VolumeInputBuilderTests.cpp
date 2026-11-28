@@ -59,7 +59,7 @@ namespace
     };
 }
 
-// Runtime.exe が、ECS の Volume を VolumeManager が読む入力にする（FR-VOL-01）
+// Runtime.exe が、ECS の Volume を VolumeManager が読む入力にする
 TEST_CASE("BuildVolumeInputs copies the Volume, the Layer, the active flag and the world matrix")
 {
     SDEngine::Scene::Scene scene;
@@ -188,7 +188,7 @@ namespace
     }
 }
 
-// 登録順は「有効になった順」（13_Volume §3.1、§3.2）
+// 登録順は「有効になった順」
 TEST_CASE("BuildVolumeInputs puts a volume that is turned on again last among the others")
 {
     SDEngine::Scene::Scene scene;
@@ -247,7 +247,7 @@ TEST_CASE("BuildVolumeInputs keeps the order of the others when a volume is remo
     CHECK(order_2 < order_3);
 }
 
-// FR-PRJ-05（D-VOL-11）: Volume の profile は GUID の参照で、AssetRegistry でパスにして Profile を引く
+// Volume の profile は GUID の参照で、AssetRegistry でパスにして Profile を引く
 TEST_CASE("BuildVolumeInputs resolves the profile of a Volume by GUID through the AssetRegistry")
 {
     const std::filesystem::path root = SDEngine::Tests::MakeTemporaryDirectory();

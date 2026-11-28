@@ -57,7 +57,7 @@ namespace
     }
 }
 
-// FR-PP-03 受け入れ条件 2: Compensation を 1 段上げると、プリエクスポージャ済みの Scene Color が 2 倍になる。
+// Compensation を 1 段上げると、プリエクスポージャ済みの Scene Color が 2 倍になる。
 TEST_CASE("pre-exposure doubles Scene Color when compensation rises by one stop")
 {
     const double base = MeanSceneColor(0.0f);

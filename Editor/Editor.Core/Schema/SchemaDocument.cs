@@ -20,7 +20,7 @@ public enum FieldConditionOperator
 /// <summary>参照フィールドの種類。Inspector のピッカーの絞り込みとドロップの受け入れに使う。</summary>
 public sealed record ReferenceSchema(ReferenceKind Kind, string AssetType, IReadOnlyList<string> RequiredComponents);
 
-/// <summary>型情報の meta（21_通信と同期 3.4 節）。書かれていない項目は null か空。</summary>
+/// <summary>型情報の meta。書かれていない項目は null か空。</summary>
 public sealed class FieldMetaSchema
 {
     internal FieldMetaSchema(JsonObject? meta)
@@ -54,7 +54,7 @@ public sealed class FieldMetaSchema
 
 /// <summary>
 /// 条件付き表示（visibleIf、enabledIf）。1 つのフィールドと値の比較と、その and / or だけ。
-/// 評価はエディタだけで行う（21_通信と同期 3.4 節）。
+/// 評価はエディタだけで行う。
 /// </summary>
 public sealed class FieldCondition
 {
@@ -206,10 +206,10 @@ public sealed class ComponentSchema
     public string TypeName { get; }
     public string Category { get; }
 
-    /// <summary>YAML のクラス ID。シーンのファイルを書くときに使う（D-ENG-59）。</summary>
+    /// <summary>YAML のクラス ID。シーンのファイルを書くときに使う。</summary>
     public int ClassId { get; }
 
-    /// <summary>現行の版。シーンのファイルの serializedVersion に書く（D-ENG-59）。</summary>
+    /// <summary>現行の版。シーンのファイルの serializedVersion に書く。</summary>
     public int SerializedVersion { get; }
 
     public IReadOnlyList<string> FormerNames { get; }
@@ -226,7 +226,7 @@ public sealed record EnumValueSchema(string Name, int Value);
 public sealed record EnumSchema(string Name, IReadOnlyList<EnumValueSchema> Values);
 
 /// <summary>
-/// schema.json（型情報）。エディタはランタイムが止まっていても、このファイルで編集を続ける（Q-EDT-11）。
+/// schema.json（型情報）。エディタはランタイムが止まっていても、このファイルで編集を続ける。
 /// schemaHash はファイルに書かれた値を読むだけで、C# では計算しない。
 /// </summary>
 public sealed class SchemaDocument
@@ -253,7 +253,7 @@ public sealed class SchemaDocument
     public string SchemaHash { get; }
     public IReadOnlyList<ComponentSchema> Components { get; }
 
-    /// <summary>Volume のオーバーライドの型情報（D-VOL-14）。Components には含めない（Add Component に混ぜないため）。</summary>
+    /// <summary>Volume のオーバーライドの型情報。Components には含めない（Add Component に混ぜないため）。</summary>
     public IReadOnlyList<ComponentSchema> VolumeOverrides { get; }
 
     public IReadOnlyList<EnumSchema> Enums { get; }

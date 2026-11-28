@@ -20,14 +20,14 @@ namespace SDEngine::RenderHardwareInterface
         UnorderedAccess,
         CopySource,
         CopyDest,
-        // ピクセルシェーダとそれ以外（コンピュートなど）のシェーダから読む。バッファの SRV 用（FR-RND-03）。
+        // ピクセルシェーダとそれ以外（コンピュートなど）のシェーダから読む。バッファの SRV 用。
         AllShaderResource,
     };
 
     // D3D12_RESOURCE_STATES の値（Texture::GetState と同じ型）に変える。
     [[nodiscard]] uint32_t ToD3D12State(ResourceState state) noexcept;
 
-    // Enhanced Barriers（FR-RG-07）の Sync、Access、Layout の組。公開ヘッダに d3d12.h を出さないため、
+    // Enhanced Barriersの Sync、Access、Layout の組。公開ヘッダに d3d12.h を出さないため、
     // D3D12_BARRIER_SYNC、D3D12_BARRIER_ACCESS、D3D12_BARRIER_LAYOUT の値を整数で持つ。
     struct EnhancedBarrierDesc
     {

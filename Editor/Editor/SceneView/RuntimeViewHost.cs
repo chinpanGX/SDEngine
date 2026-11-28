@@ -8,10 +8,10 @@ using SDEngine.Editor.Core.SceneView;
 namespace SDEngine.Editor.SceneView;
 
 /// <summary>
-/// ランタイムの子ウィンドウを入れる、入れ物のウィンドウ（FR-SV-01。Game View も使う。FR-GV-01）。<c>BuildWindowCore</c> で子ウィンドウを
-/// user32 の P/Invoke で作り（D-EDT-17 の (2)）、その HWND と大きさ、DPI を <see cref="IRuntimeViewTarget"/> に渡す。
+/// ランタイムの子ウィンドウを入れる、入れ物のウィンドウ（Scene View と Game View が使う）。<c>BuildWindowCore</c> で子ウィンドウを
+/// user32 の P/Invoke で作り、その HWND と大きさ、DPI を <see cref="IRuntimeViewTarget"/> に渡す。
 /// ランタイムは、この入れ物の子ウィンドウを別プロセスで作る（<c>ViewAttach{parentHwnd}</c>）。
-/// 大きさの変化は、描画の直前（Render の優先度）に 1 回だけ、最新の大きさで送る（Q-VP-03）。
+/// 大きさの変化は、描画の直前（Render の優先度）に 1 回だけ、最新の大きさで送る。
 /// </summary>
 public class RuntimeViewHost : HwndHost
 {

@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Settings;
 namespace SDEngine.Editor.UiTests;
 
 /// <summary>
-/// 本物の Editor.exe を `--settings-dir` 付きで起動し、閉じるまで待つ補助（D-EDT-16）。
+/// 本物の Editor.exe を `--settings-dir` 付きで起動し、閉じるまで待つ補助。
 /// 設定のフォルダを替えるので、テストが利用者の本物の設定を壊さない。
 /// </summary>
 public sealed class EditorApp : IDisposable
@@ -64,12 +64,12 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
-    /// シーンのファイルを読み、そのエンティティを選んだ状態で Editor.exe を起動する（<c>--test-scene</c>、<c>--select</c>。D-EDT-16、D-EDT-19）。
+    /// シーンのファイルを読み、そのエンティティを選んだ状態で Editor.exe を起動する（<c>--test-scene</c>、<c>--select</c>）。
     /// 設定のフォルダは使い捨てのものを作り、閉じるときに消す。ランタイムは起動しない。
     /// </summary>
     /// <param name="testScene">シーンのファイル。相対パスはリポジトリの直下から。</param>
     /// <param name="select">選ぶエンティティの名前（複数は <c>,</c> で区切る）。null なら何も選ばない。</param>
-    /// <param name="selectAsset">選んだ状態で起動するアセット（<c>--select-asset</c>。FR-INS-08）。相対パスはリポジトリの直下から。Inspector に Material が出る。</param>
+    /// <param name="selectAsset">選んだ状態で起動するアセット（<c>--select-asset</c>）。相対パスはリポジトリの直下から。Inspector に Material が出る。</param>
     public static EditorApp Launch(string testScene, string? select = null, string? selectAsset = null)
     {
         var settings = TempFolder.Create();
@@ -98,7 +98,7 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
-    /// Render Pipeline Asset のファイル（<c>--select-asset</c>）を Inspector に出した状態で Editor.exe を起動する（FR-INS-09）。
+    /// Render Pipeline Asset のファイル（<c>--select-asset</c>）を Inspector に出した状態で Editor.exe を起動する。
     /// 設定のフォルダは使い捨てのものを作り、閉じるときに消す。ランタイムは起動しない。
     /// </summary>
     public static EditorApp LaunchWithAsset(string assetPath)
@@ -117,14 +117,14 @@ public sealed class EditorApp : IDisposable
         }
     }
 
-    /// <summary>Inspector パネルの要素を読む窓口（FR-INS-05）。コンポーネントが出るまで待つ。</summary>
+    /// <summary>Inspector パネルの要素を読む窓口。コンポーネントが出るまで待つ。</summary>
     public InspectorElements Inspector()
     {
         return InspectorElements.Open(MainWindow);
     }
 
     /// <summary>
-    /// Editor.exe を、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（D-TST-10。FR-RG-06 の送信を実際の出力で確かめる）。
+    /// Editor.exe を、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（Render Graph 情報の送信を実際の出力で確かめる）。
     /// </summary>
     public static EditorApp LaunchWithGpuRuntime(string settingsDir)
     {
@@ -141,7 +141,7 @@ public sealed class EditorApp : IDisposable
 
     /// <summary>
     /// <see cref="LaunchWithGpuRuntimeAndScene"/> に、Project の一覧からのドロップの入口（<c>--test-drop-hook</c>）を付ける。マウスを使わずに、
-    /// Hierarchy と Inspector へのドロップを起こすため（FR-PRJ-02）。
+    /// Hierarchy と Inspector へのドロップを起こすため。
     /// </summary>
     public static EditorApp LaunchWithGpuRuntimeAndDropHook(string testScene, string? select = null)
     {
@@ -184,7 +184,7 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
-    /// シーンのファイルを読んで、そのエンティティを選び、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（FR-SV-01。
+    /// シーンのファイルを読んで、そのエンティティを選び、実際の Runtime.exe を GPU と Debug Layer を有効にして描く形で起動する（
     /// Inspector で入力し、Scene View の子ウィンドウをクリックする UI 自動化のため）。設定のフォルダは使い捨てで、閉じるときに消す。
     /// </summary>
     public static EditorApp LaunchWithGpuRuntimeAndScene(string testScene, string select)
@@ -206,7 +206,7 @@ public sealed class EditorApp : IDisposable
     }
 
     /// <summary>
-    /// Editor.exe を、実際の Runtime.exe を <c>--null-render</c> で起動する形で起動する（FR-EDT-13）。
+    /// Editor.exe を、実際の Runtime.exe を <c>--null-render</c> で起動する形で起動する。
     /// ランタイムは、<c>RuntimeReady</c> を送る前に <paramref name="initDelayMs"/> ミリ秒待つ。Connecting の表示を、読む側が取りこぼさないため。
     /// </summary>
     public static EditorApp LaunchWithNullRenderRuntime(string settingsDir, int initDelayMs = 1500)
@@ -297,7 +297,7 @@ public sealed class EditorApp : IDisposable
 
     /// <summary>
     /// 通常の手順で閉じる（ウィンドウの Close。終了時にレイアウトが保存される）。終了するまで待つ。
-    /// 未保存の変更があって、終了時の確認（FR-EDT-09）が出たときは、Don't Save で答える（保存を確かめるテストは、自分で答える）。
+    /// 未保存の変更があって、終了時の確認が出たときは、Don't Save で答える（保存を確かめるテストは、自分で答える）。
     /// </summary>
     public void CloseNormally()
     {
@@ -340,7 +340,7 @@ public sealed class EditorApp : IDisposable
         return null;
     }
 
-    /// <summary>メインウィンドウに閉じる操作を送る（終了時の確認が出るときは、出るだけで、終わるのを待たない。FR-EDT-09）。</summary>
+    /// <summary>メインウィンドウに閉じる操作を送る（終了時の確認が出るときは、出るだけで、終わるのを待たない）。</summary>
     public void RequestClose()
     {
         CloseWindowWhenEnabled();
@@ -486,7 +486,7 @@ public sealed class EditorApp : IDisposable
         {
             startInfo.ArgumentList.Add(arg);
         }
-        // 利用者のマウス・キーボード・フォーカスを奪わない（D-PH-31）。すべての起動の道で付ける。
+        // 利用者のマウス・キーボード・フォーカスを奪わない。すべての起動の道で付ける。
         startInfo.ArgumentList.Add(EditorLaunchOptions.NoActivateArgument);
         return Process.Start(startInfo) ?? throw new InvalidOperationException($"起動できない: {exe}");
     }

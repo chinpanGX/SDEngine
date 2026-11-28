@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Logging;
 
 /// <summary>
-/// <see cref="RuntimeEventRouter"/> の <c>LogBatch</c> の受け手（FR-EDT-12）。束の中のログを、届いた順に
+/// <see cref="RuntimeEventRouter"/> の <c>LogBatch</c> の受け手。束の中のログを、届いた順に
 /// <see cref="LogStore"/> に足す。シェーダのエラー（カテゴリ <c>Shader</c> と <c>asset</c>）も、そのまま入る。
 /// </summary>
 public sealed class LogBatchHandler

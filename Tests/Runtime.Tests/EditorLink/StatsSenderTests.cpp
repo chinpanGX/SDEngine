@@ -18,7 +18,7 @@ namespace
     using SDEngine::EditorLink::StatsSender;
 }
 
-// 21_通信と同期 3.4 節: Stats は 10 Hz まで。
+// Stats は 10 Hz まで。
 TEST_CASE("Stats is sent at most every 100 ms")
 {
     std::vector<std::string> sent;

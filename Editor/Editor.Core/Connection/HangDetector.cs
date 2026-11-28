@@ -2,7 +2,7 @@ using SDEngine.Editor.Core.Protocol;
 
 namespace SDEngine.Editor.Core.Connection;
 
-/// <summary>ランタイムのハングの状態（21_通信と同期 3.4 節「ハングと孤児」）。</summary>
+/// <summary>ランタイムのハングの状態。</summary>
 public enum HangState
 {
     Responsive,
@@ -31,7 +31,7 @@ public sealed record HangDetectorOptions
 /// ランタイムのハングの検知。ランタイムのネットワークスレッドが返す <c>Heartbeat</c> を見て、心拍が途絶えたら「応答なし」、
 /// 心拍は来るのに <c>frameIndex</c> が進まなければ「メインループの停止」にする。<c>busy</c>（待ってほしいミリ秒）の予告があれば、
 /// その時間まで待つ。デバッガがつながっていれば、どちらも「デバッガで停止中」にする。
-/// 自動では何もしない。[待つ] / [強制終了して再起動] は利用者が選ぶ（X-16）ので、このクラスはプロセスを終わらせない。
+/// 自動では何もしない。[待つ] / [強制終了して再起動] は利用者が選ぶので、このクラスはプロセスを終わらせない。
 /// </summary>
 public sealed class HangDetector : IDisposable
 {

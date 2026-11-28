@@ -19,7 +19,7 @@ namespace SDEngine::RenderGraph::Detail
                              CompiledGraph& compiled);
 
     // 根（RenderPass::is_root か、カリングを許さないパス）から、依存を逆にたどり、たどれなかったパスを
-    // compiled.pass_culled に印し、pass_order から外す（D-RG-03）。リソースは、実行するパスのどれかが作る・読む・書く
+    // compiled.pass_culled に印し、pass_order から外す。リソースは、実行するパスのどれかが作る・読む・書く
     // ものだけを scratch_resource_live に印す。BuildExecutionOrder のあと、PlanBarriers の前に呼ぶ。GPU を使わない。
     void CullPasses(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
                     CompiledGraph& compiled);
@@ -36,7 +36,7 @@ namespace SDEngine::RenderGraph::Detail
     void PlanBarriers(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
                       CompiledGraph& compiled);
 
-    // PlanBarriers の結果から、方式ごとに実際に出す遷移の本数を数える（FR-RG-07。確保しない）。リソースの状態が
+    // PlanBarriers の結果から、方式ごとに実際に出す遷移の本数を数える（確保しない）。リソースの状態が
     // 変わらない遷移（Common と Present など、D3D12 の状態が同じもの）は、どちらの方式でも出さない。Enhanced は
     // さらに、Sync / Access / Layout の組（ToEnhancedBarrier）が同じ遷移を出さない。
     [[nodiscard]] uint32_t CountEmittedBarriers(const CompiledGraph& compiled,

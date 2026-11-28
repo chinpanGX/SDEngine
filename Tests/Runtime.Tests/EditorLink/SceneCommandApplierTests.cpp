@@ -69,7 +69,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1: C++ の受信（FR-EDT-03）
+// C++ の受信
 TEST_CASE("each document command changes the world as described")
 {
     SDEngine::Scene::Scene scene;

@@ -99,14 +99,14 @@ namespace SDEngine::RenderHardwareInterface
         desc.Height = height;
         desc.DepthOrArraySize = 1;
         desc.MipLevels = 1;
-        // Deferred Lighting が深度とステンシルを SRV で読む（FR-RND-01）ので、リソースは typeless で作り、DSV と SRV で
+        // Deferred Lighting が深度とステンシルを SRV で読むので、リソースは typeless で作り、DSV と SRV で
         // 形式を指定する。
         desc.Format = DXGI_FORMAT_R32G8X24_TYPELESS;
         desc.SampleDesc.Count = 1;
         desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
         desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
 
-        // Reverse-Z: 遠いほうが 0（D-CNV-02）。
+        // Reverse-Z: 遠いほうが 0。
         D3D12_CLEAR_VALUE clear_value = {};
         clear_value.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
         clear_value.DepthStencil.Depth = 0.0f;

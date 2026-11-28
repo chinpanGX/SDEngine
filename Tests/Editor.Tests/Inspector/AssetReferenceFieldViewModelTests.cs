@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-07 受け入れ条件 1（ドラッグ＆ドロップ。ViewModel テスト）。本物のマウスは使わず、ドロップの受け口（CanAccept、Drop）を呼ぶ。
+// アセット参照フィールドの割り当て（ドラッグ＆ドロップ。ViewModel テスト）。本物のマウスは使わず、ドロップの受け口（CanAccept、Drop）を呼ぶ。
 public sealed class AssetReferenceFieldViewModelTests : IDisposable
 {
     private const string Fields = """

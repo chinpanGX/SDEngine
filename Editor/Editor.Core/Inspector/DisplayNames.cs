@@ -3,7 +3,7 @@ using System.Text;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// コンポーネントの型名とフィールド名から表示名を作る（D-EDT-17 の (5)、D-CNV-06）。
+/// コンポーネントの型名とフィールド名から表示名を作る。
 /// 規則は Unity の ObjectNames.NicifyVariableName と同じ: 先頭の <c>m_</c>、<c>_</c>、大文字の前の <c>k</c> を取り、
 /// 大文字の前に空白を入れ（略語の続きは 1 語にする。HDRColor は「HDR Color」）、先頭を大文字にする。
 /// 名前の途中の <c>_</c> は空白にする。型情報には表示名を足さない。

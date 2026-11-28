@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Assets;
 namespace SDEngine.Editor.Core.Project;
 
 /// <summary>
-/// アセットの検索（FR-PRJ-07）。エディタのデータだけで作る（ランタイムに問い合わせない。D-SCOPE-12）。
+/// アセットの検索。エディタのデータだけで作る（ランタイムに問い合わせない）。
 /// 名前の語はすべてを含む（and）、<c>t:</c> はどれかに当たる（or）、名前の語と <c>t:</c> は and。名前は大文字小文字を区別しない。
 /// </summary>
 public static class AssetSearch

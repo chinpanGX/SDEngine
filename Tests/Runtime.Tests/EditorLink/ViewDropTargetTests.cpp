@@ -13,7 +13,7 @@
 #include "Core/Window.h"
 #include "EditorLink/ViewDropTarget.h"
 
-// FR-SV-01 の ViewDropTarget。OLE の操作は使わず、GUID の文字列を入れた IDataObject を作り、Drop を直接呼ぶ。
+// ViewDropTarget。OLE の操作は使わず、GUID の文字列を入れた IDataObject を作り、Drop を直接呼ぶ。
 // 実際のドラッグは最後の人の確認（L3）で見る。
 namespace
 {

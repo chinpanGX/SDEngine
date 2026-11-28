@@ -20,12 +20,12 @@ namespace SDEngine::Scene
         Invalid,
     };
 
-    // Current Clip を、前の更新で再生した番号（state.played_clip）と比べる（FR-ANIM-04）。
-    // 替わっていたら再生位置を 0 に戻す（ブレンドしない。D-ANIM-04）。
+    // Current Clip を、前の更新で再生した番号（state.played_clip）と比べる。
+    // 替わっていたら再生位置を 0 に戻す（ブレンドしない）。
     // ブレンドを足すときは、この結果に混ぜる時間を足す。
     [[nodiscard]] ClipSwitchResult ResolveClipSwitch(const Animator& animator, AnimatorPlaybackState& state);
 
-    // Animator のクリップを、ボーン（子孫の VrmNodeReference を持つエンティティ）の Transform に書く（FR-ANIM-02）。
+    // Animator のクリップを、ボーン（子孫の VrmNodeReference を持つエンティティ）の Transform に書く。
     // Simulation の段階で、TransformSystem より前に動く。再生中だけ動き、停止中はボーンが最後の姿勢のまま残る。
     // 再生位置は delta × speed ずつ進む。VRM とクリップは IAnimationProvider で引く（無ければ何もしない）。
     // 結び付けは最初のフレームとクリップが変わったときだけ（そのときはヒープを確保する）。定常状態では確保しない。

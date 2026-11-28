@@ -2,7 +2,7 @@ namespace SDEngine.Editor.UiTests;
 
 /// <summary>
 /// ビルドの出力の場所。テストの dll は <c>Build/uitests/&lt;構成&gt;/</c> にあり、Editor.exe と Runtime.exe は同じ構成の
-/// <c>Build/bin/&lt;構成&gt;/</c> に出る（D-ENV、Q-EDT-08）。
+/// <c>Build/bin/&lt;構成&gt;/</c> に出る。
 /// </summary>
 internal static class BuildOutput
 {
@@ -43,7 +43,7 @@ internal static class RuntimeExe
 }
 
 /// <summary>
-/// 測った値の記録（最後の人の確認のため。[実装で確定すること](docs/仕様書/実装で確定すること.md)）。
+/// 測った値の記録（最後の人の確認のため）。
 /// 標準出力と、<c>Build/TestResults/measurements.txt</c> に書く（RunTests.bat が <c>Build/test-log.txt</c> に写す）。
 /// </summary>
 internal static class TestLog
@@ -55,7 +55,7 @@ internal static class TestLog
         Write(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"[MEASURE] {name}: {elapsed.TotalSeconds:F3} s"));
     }
 
-    /// <summary>測った値の 1 行を、そのまま記録する（時間以外の値。例: NFR-10 の遅れのフレーム数）。</summary>
+    /// <summary>測った値の 1 行を、そのまま記録する（時間以外の値。例: 値の変更から反映までの遅れのフレーム数）。</summary>
     public static void Write(string line)
     {
         Console.WriteLine(line);

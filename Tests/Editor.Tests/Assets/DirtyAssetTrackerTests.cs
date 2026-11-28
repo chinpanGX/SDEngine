@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-VOL-02: 保存のコマンドで、未保存の Profile をすべて書く。File メニューの Save につなぐ
+// Volume Profile の保存と読み込み: 保存のコマンドで、未保存の Profile をすべて書く。File メニューの Save につなぐ
 public sealed class DirtyAssetTrackerTests : IDisposable
 {
     private readonly SchemaDocument _schema = VolumeSamples.LoadSchema();

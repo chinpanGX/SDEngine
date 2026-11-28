@@ -23,8 +23,8 @@
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
 
-// FR-PLAY-03: Orbit Camera を付けたカメラが、再生中に、中心のまわりを回る。
-// 期待値は Common/OrbitReference.h が、実装と別に double で計算する。
+// Orbit Camera を付けたカメラが、再生中に、中心のまわりを回る。
+//  期待値は Common/OrbitReference.h が、実装と別に double で計算する。
 namespace
 {
     using SDEngine::Int2;
@@ -43,9 +43,9 @@ namespace
     using SDEngine::Tests::RotationError;
     using SDEngine::Tests::TestGuid;
 
-    // 受け入れ条件 1 の許容値（位置は m、回転はクォータニオンの成分）。
+    // 許容値（位置は m、回転はクォータニオンの成分）。
     constexpr double TOLERANCE = 1e-5;
-    // 中心の高さ（31 §2 の暫定値。Target の根の位置 + 上へ 1.0 m）。
+    // 中心の高さ（暫定値。Target の根の位置 + 上へ 1.0 m）。
     constexpr double PIVOT_HEIGHT = 1.0;
 
     // 自己登録された OrbitCameraSystem を、ランタイムと同じ SystemRunner で 1 フレームずつ回す（再生中）。
@@ -145,7 +145,7 @@ namespace
     const Double3 CAMERA{4.0, 2.5, -1.0};
 }
 
-// 受け入れ条件 1
+// カメラが期待の位置と向きに動く
 TEST_CASE("orbit camera system moves the camera to the expected transform")
 {
     OrbitFixture fixture;
@@ -176,7 +176,7 @@ TEST_CASE("orbit camera system moves the camera to the expected transform")
                 Expected({-1.0, 0.5, 6.0}, start.yaw_degrees + 10.0, start.pitch_degrees + 5.0, start.distance * 0.81));
 }
 
-// 受け入れ条件 2
+// Pitch と距離は範囲に収まる
 TEST_CASE("orbit camera system keeps pitch and distance in range")
 {
     OrbitFixture fixture;
@@ -193,7 +193,7 @@ TEST_CASE("orbit camera system keeps pitch and distance in range")
     CheckCamera(camera, Expected(CHARACTER, start.yaw_degrees, -10.0, 1.0));
 }
 
-// 受け入れ条件 3
+// Target が空のときの対象
 TEST_CASE("an empty Target uses the first entity with an Animator in Hierarchy order")
 {
     OrbitFixture fixture;
@@ -216,7 +216,7 @@ TEST_CASE("an empty Target uses the first entity with an Animator in Hierarchy o
     CheckCamera(camera, Expected({-5.0, 0.0, 0.0}, start.yaw_degrees, start.pitch_degrees, start.distance));
 }
 
-// 受け入れ条件 4
+// Orbit Camera を外す、付け替える
 TEST_CASE("removing Orbit Camera stops the motion and moving it drives the other camera")
 {
     OrbitFixture fixture;
@@ -244,7 +244,7 @@ TEST_CASE("removing Orbit Camera stops the motion and moving it drives the other
                                  second_start.distance));
 }
 
-// 受け入れ条件 5
+// 右ボタンが無ければ回らない
 TEST_CASE("mouse motion without the right button does not turn the camera")
 {
     OrbitFixture fixture;

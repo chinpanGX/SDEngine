@@ -4,7 +4,7 @@
 
 namespace SDEngine::Scene
 {
-    // ワールド行列。行ベクトルの並び（v * M）で、ローカルは S * R * T（02_規約 §3.1）。UpdateTransforms が書く。
+    // ワールド行列。行ベクトルの並び（v * M）で、ローカルは S * R * T。UpdateTransforms が書く。
     struct LocalToWorld
     {
         // 保存も digest もしない値なので、書き換えても Entity の世代番号を進めない（Component.h の DIGEST_TRACKED）。

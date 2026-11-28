@@ -7,8 +7,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 受け入れ条件 1（FR-INS-03）。型ごとの ViewModel、メタ情報、見出しの行、条件付き表示（25_Inspector 3.4 節、21_通信と同期 3.4 節）。
-// 受け入れ条件 2（C++ と型情報の既定値の一致）は、FR-EDT-02 の SchemaWriterTests（doctest）が全コンポーネントで確かめる。
+// 型ごとの ViewModel、メタ情報、見出しの行、条件付き表示。
+// C++ と型情報の既定値の一致は、SchemaWriterTests（doctest）が全コンポーネントで確かめる。
 public class FieldViewModelTests
 {
     [Fact]   // 1
@@ -183,7 +183,7 @@ public class FieldViewModelTests
         Assert.Throws<ArgumentOutOfRangeException>(() => vm.CommitComponent(2, 1.0f));
     }
 
-    // FR-INS-07 受け入れ条件 2（型情報からの自動表示。FR-INS-03 から移した）: アセット参照の型（ftype が ref）の型ごとの ViewModel
+    //アセット参照の型（ftype が ref）の型ごとの ViewModel
     [Fact]
     public void An_asset_reference_field_creates_the_asset_reference_view_model_with_its_asset_type()
     {

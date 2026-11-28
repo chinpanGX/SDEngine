@@ -9,7 +9,7 @@
 
 namespace
 {
-    // 許容値（40_検証 の許容値の表）。Tests/tolerances.json に「時刻と太陽の向き」の行が無いので、ここで 1 か所に持つ。
+    // 許容値。Tests/tolerances.json に「時刻と太陽の向き」の行が無いので、ここで 1 か所に持つ。
     constexpr double SUN_TOLERANCE = 1e-5;
 
     std::array<double, 3> ExpectedSunDirection(double time, double tilt_degrees)
@@ -27,7 +27,6 @@ namespace
     }
 }
 
-// 受け入れ条件 1、2（FR-TOD-02）
 TEST_CASE("sun direction at midnight, sunrise, noon and sunset matches the formula within 1e-5")
 {
     for (const float tilt : {35.0f, 0.0f})
@@ -76,7 +75,7 @@ TEST_CASE("sun light rotation points +Z along -s, including when -s is almost pa
     CHECK(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w == doctest::Approx(1.0f).epsilon(1e-4));
 }
 
-// 受け入れ条件 3（FR-TOD-02）: エディタ（C#）が停止中に書く向きと同じ式。同じ表が
+// エディタ（C#）が停止中に書く向きと同じ式。同じ表が
 // Tests/Editor.Tests/Inspector/SunLightRotationTests.cs にもある。
 TEST_CASE("sun light rotation matches the table shared with the editor's C# port")
 {

@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Tests;
 
 /// <summary>
 /// Volume Profile のテスト用の型情報と見本のファイル（Tests/Data/Volume/）。
-/// C++ の VolumeProfileLoaderTests が同じファイルを読むので、変えるときは両方を直す（D-TST-09）。
+/// C++ の VolumeProfileLoaderTests が同じファイルを読むので、変えるときは両方を直す。
 /// </summary>
 internal static class VolumeSamples
 {

@@ -18,7 +18,7 @@
 
 #include "DeferredTestFixture.h"
 
-// 描画モードとデバッグ表示（FR-SV-08）の GPU のテスト（D-TST-11）。Albedo、Normal は、sRGB
+// 描画モードとデバッグ表示の GPU のテスト。Albedo、Normal は、sRGB
 // に変える前の値（R16G16B16A16_FLOAT のデバッグの描画先）で、Wireframe は出力（Rgba8Unorm。線は黒、背景は
 // WIREFRAME_BACKGROUND）で判定する。
 

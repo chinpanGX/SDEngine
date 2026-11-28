@@ -5,8 +5,8 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// Profile のドキュメントの digest（21_通信と同期 3.4 節の digest、N-21-03）。C++ の ComputeVolumeProfileDigest
-/// （RenderPipeline/Volume/VolumeProfileDigest.h）と同じ手順で、共有のテスト用データで一致を確かめる（X-17）。
+/// Profile のドキュメントの digest。C++ の ComputeVolumeProfileDigest
+/// （RenderPipeline/Volume/VolumeProfileDigest.h）と同じ手順で、共有のテスト用データで一致を確かめる。
 /// 並び: 型情報にあるオーバーライドの数、そのあとオーバーライドごとに、型名 + 0x00、m_Active、型情報の順の各パラメータの
 /// （override の 1 バイト + 値のバイト列）。型情報に無い型は、ランタイムが読まずに捨てるので含めない。
 /// </summary>

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 補助（FR-INS-06）: New / Clone のパス（シーンが保存済み、未保存、Clone）と、プロジェクトの根の探し方。
+// 補助（Volume の Inspector）: New / Clone のパス（シーンが保存済み、未保存、Clone）と、プロジェクトの根の探し方。
 public class ProfileFileNamerTests
 {
     [Fact]

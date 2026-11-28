@@ -3,11 +3,11 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Layout;
 
-// 受け入れ条件 2（FR-EDT-04）。既定レイアウトが S-01 と同じ配置。
+// 既定レイアウトが Unity と同じ配置。
 public class DefaultLayoutTests
 {
     [Fact]
-    public void DefaultLayoutMatchesS01()
+    public void DefaultLayoutMatchesTheUnityLayout()
     {
         var xml = File.ReadAllText(TestPaths.DefaultLayoutXml);
         var actual = LayoutXmlReader.Read(xml);

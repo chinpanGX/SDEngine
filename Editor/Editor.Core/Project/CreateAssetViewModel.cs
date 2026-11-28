@@ -10,9 +10,9 @@ namespace SDEngine.Editor.Core.Project;
 public sealed record CreateAssetItem(AssetKind Kind, string Header);
 
 /// <summary>
-/// Project の右クリック > Create と <c>+ Create</c>（FR-PRJ-04）。作る先は、Project で今開いているフォルダ。
+/// Project の右クリック > Create と <c>+ Create</c>。作る先は、Project で今開いているフォルダ。
 /// 作ったら、そのアセットを選び（<see cref="AssetSelectionService"/>。Inspector に出る）、名前を編集できる状態にする（<c>BeginRename</c>）。
-/// Undo の対象にしない（NFR-05）。ランタイムの接続には依存しない。
+/// Undo の対象にしない。ランタイムの接続には依存しない。
 /// </summary>
 public sealed class CreateAssetViewModel
 {

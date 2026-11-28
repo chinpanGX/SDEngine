@@ -18,10 +18,10 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    // Local Volume のギズモ（FR-SV-07。Editor Overlay の一部）。有効な Local の Volume の形状（Box、Sphere）を実線、
+    // Local Volume のギズモ（Editor Overlay の一部）。有効な Local の Volume の形状（Box、Sphere）を実線、
     // ブレンド距離の範囲を破線で描く。選んだ Volume は不透明度を上げ、形状の面を薄く塗る。Box の範囲は、各面を
     // Blend Distance だけ外へ出した箱、Sphere の範囲は半径に Blend Distance を足した球で近似する。シーンの深度で
-    // テストし（深度には書かない）、頂点はシェーダが SV_VertexID から作る（ヒープを確保しない。NFR-11）。
+    // テストし（深度には書かない）、頂点はシェーダが SV_VertexID から作る（ヒープを確保しない）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames より先に壊す。
     class VolumeGizmoRenderer
     {

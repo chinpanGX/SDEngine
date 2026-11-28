@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Settings;
 
 /// <summary>
-/// Editor.exe の起動の引数のうち、テスト用の指定（D-PH-31）。
+/// Editor.exe の起動の引数のうち、テスト用の指定。
 /// `--no-activate` が付くと、メインウィンドウを前面に出さず、フォーカスも取らない（UI テストが利用者の入力を奪わないため）。
 /// </summary>
 public static class EditorLaunchOptions

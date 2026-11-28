@@ -7,7 +7,7 @@
 #include "Core/Reflection/TypeRegistry.h"
 #include "Scene/TestComponents.h"
 
-// 受け入れ条件 1: 型情報の列挙（FR-ECS-05）
+// 型情報の列挙
 TEST_CASE("registered components are enumerated with their fields, defaults and meta")
 {
     const auto info = SDEngine::TypeRegistry::Get().FindComponent("TestLamp");
@@ -72,7 +72,8 @@ TEST_CASE("a type that is not registered is not found, and components are listed
 TEST_CASE("a condition can be built from comparisons, and their and / or")
 {
     using SDEngine::FieldCondition;
-    const FieldCondition both = FieldCondition::And({FieldCondition::NotEquals("a", 1), FieldCondition::In("b", {"x", "y"})});
+    const FieldCondition both =
+        FieldCondition::And({FieldCondition::NotEquals("a", 1), FieldCondition::In("b", {"x", "y"})});
     CHECK(both.op == FieldCondition::Operator::And);
     REQUIRE(both.children.size() == 2);
     CHECK(both.children[0].op == FieldCondition::Operator::NotEqual);

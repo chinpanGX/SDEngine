@@ -19,8 +19,7 @@ namespace SDEngine::Asset
         Float2 uv;
     };
 
-    // スキニングの頂点 1 つ分（JOINTS_0 / WEIGHTS_0）。Vertex（32 バイト固定）とは別の配列に持つ（Q-TOON-10:
-    // 影響ボーンは 4 つ）。
+    // スキニングの頂点 1 つ分（JOINTS_0 / WEIGHTS_0）。Vertex（32 バイト固定）とは別の配列に持つ（影響ボーンは 4 つ）。
     struct SkinVertex
     {
         // skin の joints の添字。
@@ -29,7 +28,7 @@ namespace SDEngine::Asset
         float weights[4] = {0, 0, 0, 0};
     };
 
-    // 1 つのマテリアルで描く三角形の組（glTF の primitive）。座標は左手系（D-CNV-01）。
+    // 1 つのマテリアルで描く三角形の組（glTF の primitive）。座標は左手系。
     struct MeshPrimitive
     {
         std::vector<Vertex> vertices;
@@ -101,7 +100,7 @@ namespace SDEngine::Asset
         int32_t skin = -1;
     };
 
-    // glTF の skin。座標は左手系（D-CNV-01）。
+    // glTF の skin。座標は左手系。
     struct SkinData
     {
         // ボーンになるノードの番号（ModelData::nodes の添字）。MeshPrimitive の joints はこの並びの添字。
@@ -117,7 +116,7 @@ namespace SDEngine::Asset
         Texture,
     };
 
-    // モデルファイルの中のサブアセット 1 つ。fileID は「GUID と .meta」（FR-PRJ-05）で足す（D-CNV-09）。
+    // モデルファイルの中のサブアセット 1 つ。fileID は「GUID と .meta」で足す。
     struct SubAsset
     {
         SubAssetKind kind = SubAssetKind::Mesh;
@@ -127,7 +126,7 @@ namespace SDEngine::Asset
         [[nodiscard]] friend bool operator==(const SubAsset&, const SubAsset&) = default;
     };
 
-    // ノード構成の 1 行（Q-EDT-17 の問い合わせへの答え）。
+    // ノード構成の 1 行。
     struct NodeHierarchyEntry
     {
         // ModelData::nodes の添字。
@@ -144,7 +143,7 @@ namespace SDEngine::Asset
         int32_t skin = -1;
     };
 
-    // glTF などから読んだモデルの CPU のデータ（中間データ）。GPU への転送は RenderPipeline が行う（D-ENG-53）。
+    // glTF などから読んだモデルの CPU のデータ（中間データ）。GPU への転送は RenderPipeline が行う。
     struct ModelData
     {
         std::vector<MeshData> meshes;

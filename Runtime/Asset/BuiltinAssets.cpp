@@ -10,7 +10,7 @@ namespace SDEngine::Asset
 {
     namespace
     {
-        // 02_規約 §3.3 の形（ハイフンなし、小文字の 16 進数 32 桁）。ほかのアセットの GUID（エディタが発番する）と
+        // GUID の表記の形（ハイフンなし、小文字の 16 進数 32 桁）。ほかのアセットの GUID（エディタが発番する）と
         // ぶつからない値にする。
         constexpr std::string_view GUID_TEXT = "5d3e0000000000000000000000000001";
 
@@ -20,7 +20,7 @@ namespace SDEngine::Asset
             {.name = "Sphere", .kind = BuiltinAssetKind::Mesh, .file_id = 10207},
             {.name = "Plane", .kind = BuiltinAssetKind::Mesh, .file_id = 10209},
             {.name = "DefaultMaterial", .kind = BuiltinAssetKind::Material, .file_id = 10303},
-            // Unity の Shader の fileID（4800000）。Material の m_Shader が指す内蔵の Lit（D-ENG-60）。
+            // Unity の Shader の fileID（4800000）。Material の m_Shader が指す内蔵の Lit。
             {.name = "LitShader", .kind = BuiltinAssetKind::Shader, .file_id = 4800000},
         }};
 
@@ -101,7 +101,7 @@ namespace SDEngine::Asset
             }
             else
             {
-                // 白の基底色。Lit の既定のマテリアルへは FR-RND-01 で替える。
+                // 白の基底色。Lit の既定のマテリアルへは、Deferred 描画の骨格ができたときに替える。
                 model.materials.push_back(MaterialData{.name = std::string(asset.name)});
             }
         }

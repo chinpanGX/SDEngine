@@ -12,7 +12,7 @@ namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
 /// Inspector の 1 行。表示するか、使えるか、参照の種類、Volume の override までを持つ。
-/// WPF の部品と画面は FR-INS-03 で作る。
+/// WPF の部品と画面は別に作る。
 /// </summary>
 public sealed class FieldViewModel : ObservableObject
 {
@@ -26,7 +26,7 @@ public sealed class FieldViewModel : ObservableObject
         _owner = owner;
         _data = data;
         Schema = schema;
-        // Volume のフィールドは {"override", "value"}（D-VOL-07）。型情報の既定値の形で見分ける。
+        // Volume のフィールドは {"override", "value"}。型情報の既定値の形で見分ける。
         HasOverride = IsOverrideShape(schema.DefaultValue) || IsOverrideShape(data.Get(schema.Name));
     }
 
@@ -51,7 +51,7 @@ public sealed class FieldViewModel : ObservableObject
 
     public bool IsOverridden => HasOverride && Stored()?["override"]?.GetValue<bool>() == true;
 
-    /// <summary>今の値。Volume のフィールドは、{"override", "value"} の value を返す。再生中にランタイムが返した値があれば、その値（表示だけ。データは変えない。FR-TOD-02）。</summary>
+    /// <summary>今の値。Volume のフィールドは、{"override", "value"} の value を返す。再生中にランタイムが返した値があれば、その値（表示だけ。データは変えない）。</summary>
     public JsonNode? Value => !HasOverride && _owner.PlayValueOf(Name) is { } played ? played : HasOverride ? Stored()?["value"] : Raw();
 
     public bool IsVisible
@@ -141,7 +141,7 @@ public sealed class FieldViewModel : ObservableObject
 }
 
 /// <summary>
-/// 1 つのコンポーネントの折りたたみヘッダ（FR-INS-02）と、行の ViewModel。
+/// 1 つのコンポーネントの折りたたみヘッダと、行の ViewModel。
 /// 型情報の全フィールドの <see cref="FieldViewModel"/>（<see cref="Fields"/>。<c>enabled</c> を含む）と、
 /// 画面に出す行の並び（<see cref="Rows"/>。<c>enabled</c> を除く）を持つ。
 /// 有効チェック、Reset、Remove は、<see cref="ComponentEditContext"/> の Undo の履歴に積むコマンドとして行う。
@@ -149,7 +149,7 @@ public sealed class FieldViewModel : ObservableObject
 /// </summary>
 public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 {
-    /// <summary>有効チェックを表すフィールドの名前（bool。D-EDT-17 の (5)。Unity の Behaviour.enabled と同じ）。</summary>
+    /// <summary>有効チェックを表すフィールドの名前（bool。Unity の Behaviour.enabled と同じ）。</summary>
     public const string EnabledFieldName = "enabled";
 
     private readonly ComponentSchema _schema;
@@ -186,7 +186,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         }
         Fields = fields;
         HasEnabledToggle = _fieldsByName.TryGetValue(EnabledFieldName, out var enabled) && enabled.Schema.FieldType == "bool";
-        // 手書きの Inspector（Transform など）があれば、その行を使う。無ければ、型情報から自動で作る（FR-INS-03）。
+        // 手書きの Inspector（Transform など）があれば、その行を使う。無ければ、型情報から自動で作る。
         CustomEditor = allowCustomEditor ? CustomEditorFactory.TryCreate(schema.TypeName, data, context) : null;
         // 別の入れ物に書くとき（Volume のオーバーライド）は、行を持ち主（VolumeComponentViewModel）が作る。
         Rows = CustomEditor?.Rows ?? (sink is null ? BuildRows(fields) : []);
@@ -213,7 +213,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>ヘッダの名前。型名を <see cref="DisplayNames.Nicify"/> にしたもの（MeshRenderer は「Mesh Renderer」）。</summary>
     public string DisplayName { get; }
 
-    /// <summary>折りたたみの状態。選択を替えると作り直すので、開いた状態に戻る（仕様書に保つ決まりが無い）。</summary>
+    /// <summary>折りたたみの状態。選択を替えると作り直すので、開いた状態に戻る。</summary>
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -312,10 +312,10 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>アセット参照の欄が名前と選択リストを引く窓口。履歴につないでいない、またはプロジェクトが無いときは null。</summary>
     internal AssetReferenceCatalog? Assets => _context?.Assets ?? _assets;
 
-    /// <summary>アセット参照の欄から、アセットを Inspector で開く窓口（FR-INS-08）。無いときは null。</summary>
+    /// <summary>アセット参照の欄から、アセットを Inspector で開く窓口。無いときは null。</summary>
     internal Action<string>? OpenAsset => _context?.OpenAsset;
 
-    /// <summary>VRM のマテリアルを MToon の Inspector で開く窓口（FR-TOON-07）。無いときは null。</summary>
+    /// <summary>VRM のマテリアルを MToon の Inspector で開く窓口。無いときは null。</summary>
     internal Action<string, int>? OpenVrmMaterial => _context?.OpenVrmMaterial;
 
     /// <summary>エンティティ参照の欄が、参照先の名前と選択リストを引くシーン。履歴につないでいないときは null。</summary>
@@ -350,7 +350,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         _context.Undo.Execute(CreateContextCommand(_context, field, value));
     }
 
-    // 履歴の項目は、time と orbitTilt のときだけ Sun Source の回転も含む（FR-TOD-02）。
+    // 履歴の項目は、time と orbitTilt のときだけ Sun Source の回転も含む。
     private IUndoableCommand CreateContextCommand(ComponentEditContext context, FieldViewModel field, JsonNode? value)
     {
         var set = SetFieldsCommand.Create(context.Scene, context.Entity, TypeName, (field.ValuePath, value));
@@ -362,7 +362,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     /// <summary>行の編集を受け付けるか。履歴につないでいないときは常に可。つないでいるときは、データに値があるときだけ。</summary>
     internal bool CanEdit(FieldViewModel field)
     {
-        // Volume のオーバーライドは、override のチェックが外れた行を編集できない（S-02）。
+        // Volume のオーバーライドは、override のチェックが外れた行を編集できない。
         return _sink is not null ? !field.HasOverride || field.IsOverridden : _context is null || field.IsStored;
     }
 
@@ -398,7 +398,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
             {
                 continue;
             }
-            // 参照と並びの行は FR-INS-07。要素がアセット参照でない並びは、使う型が出るまで行を作らない。
+            // 参照と並びの行は、アセット参照の欄として作る。要素がアセット参照でない並びは、使う型が出るまで行を作らない。
             var row = CreateReferenceRow(field);
             if (row is null && (schema.Reference is not null || schema.FieldType is "ref" or "list"))
             {
@@ -445,7 +445,7 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// 単位が別のフィールドの値で変わる行（Light の Intensity は Type ごと。D-EDT-17 の (6)）に、単位を付け直す。
+    /// 単位が別のフィールドの値で変わる行（Light の Intensity は Type ごと）に、単位を付け直す。
     /// 型情報の <c>meta.unit</c> には Type ごとの値を持たせない。
     /// </summary>
     private void ApplyUnits()

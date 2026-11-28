@@ -221,7 +221,7 @@ namespace
         return SDEngine::FromGltfTrs(translation, rotation, scale);
     }
 
-    // 数え方は、実装計画の「数の定義」と「AABB の求め方」のとおり。
+    // 数え方は次のとおり。
     // - 三角形数: 三角形のプリミティブごとに、インデックス数（無ければ頂点数）÷ 3 を足す。メッシュごとに 1
     // 回だけ数える。
     // - AABB: メッシュを指すノードごとに、そのメッシュの全プリミティブの頂点（Z を反転したもの）の局所の箱を作り、
@@ -308,7 +308,7 @@ namespace
     }
 }
 
-TEST_CASE("glTF is converted to left-handed: Z is negated and the winding is reversed") // D-CNV-01
+TEST_CASE("glTF is converted to left-handed: Z is negated and the winding is reversed")
 {
     SDEngine::Tests::TemporaryDirectory directory;
     const auto path = directory.GetPath() / "triangle.gltf";
@@ -371,7 +371,7 @@ TEST_CASE("sub-assets and the node hierarchy of a small glTF are listed")
     CHECK(hierarchy[1].name == "child");
     CHECK(hierarchy[1].parent == 0);
     CHECK(hierarchy[1].mesh == 0);
-    // 移動の Z は反転する（左手系。D-CNV-01）。
+    // 移動の Z は反転する（左手系）。
     CHECK(hierarchy[0].translation == Float3{1, 2, -3});
     CHECK(hierarchy[1].translation == Float3{0, 0, -5});
     CHECK(hierarchy[1].scale == Float3{1, 1, 1});
@@ -435,17 +435,17 @@ TEST_CASE("a missing glTF file is an error")
 }
 
 // Sponza が要るテストは、テストスイート RequiresSponza に入れる。doctest には実行中に SKIP にする仕組みが無いので、
-// RunTests.bat が Sponza の有無を見て、このスイートだけを別に実行するか、理由付きの SKIP の行を書く（40_検証 §3.5）。
+// RunTests.bat が Sponza の有無を見て、このスイートだけを別に実行するか、理由付きの SKIP の行を書く。
 TEST_SUITE("RequiresSponza")
 {
-    TEST_CASE("Sponza counts match the values counted directly from the glTF JSON") // 受け入れ条件 2（L1）
+    TEST_CASE("Sponza counts match the values counted directly from the glTF JSON")
     {
         const std::string path = SDEngine::Tests::TestDataPath("Sponza/glTF/Sponza.gltf");
         const auto start = std::chrono::steady_clock::now();
         const auto scene = SDEngine::Asset::ImportGltf(path);
         const auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start);
         REQUIRE(scene.has_value());
-        // 読み込みの時間（X-26-B。FBX のための内部形式を入れるかの判断に使う）。「実装で確定すること」に記録する。
+        // 読み込みの時間。FBX のための内部形式を入れるかの判断に使う。
         MESSAGE("Sponza ImportGltf: ", elapsed.count(), " ms");
         // Sponza は、メッシュ 1 つをノード 1 つが指す。同じメッシュを複数のノードが指す場合は、三角形数はメッシュごとに
         // 1 回、AABB はノードごとの行列で広げる（CountFromGltfJson も同じ数え方）。

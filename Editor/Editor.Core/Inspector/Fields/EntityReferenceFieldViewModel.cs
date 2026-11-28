@@ -6,10 +6,10 @@ using SDEngine.Editor.Core.Inspector.Rows;
 namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
-/// エンティティ参照の欄（<c>ftype</c> が <c>ref</c>、<c>{"kind":"entity","requires":[…]}</c>。FR-INS-07。25_Inspector 3.4 節）。
+/// エンティティ参照の欄（<c>ftype</c> が <c>ref</c>、<c>{"kind":"entity","requires":[…]}</c>）。
 /// エンティティ名か None を出す。Hierarchy の行のドロップ（<see cref="Drop"/>）と、選択リスト（シーンのエンティティの一覧。<see cref="CreatePicker"/>）の
 /// どちらでも割り当てられる。受けるのは、<see cref="RequiredComponents"/> のコンポーネントをすべて持つエンティティだけ。
-/// 値は <c>{"entity": GUID}</c>（U-04）で、None は null。割り当ては Undo 1 回。参照先が消えたら None と出す（値は触らない）。
+/// 値は <c>{"entity": GUID}</c> で、None は null。割り当ては Undo 1 回。参照先が消えたら None と出す（値は触らない）。
 /// 画面につなぐ間だけシーンの変更を見るので、使い終わったら <see cref="Dispose"/> する（持ち主の <c>ComponentInspectorViewModel</c> が行う）。
 /// </summary>
 public sealed class EntityReferenceFieldViewModel : FieldRowViewModel, IDisposable

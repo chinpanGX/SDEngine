@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Protocol;
 
-// 受け入れ条件 1（FR-EDT-01）。見本は C++ のテストと共有する（Tests/Data/Protocol/、D-TST-09）。
+// 見本は C++ のテストと共有する（Tests/Data/Protocol/）。
 public class MessageRoundTripTests
 {
     public static TheoryData<string, string> SharedSamples()
@@ -104,7 +104,7 @@ public class MessageRoundTripTests
         Assert.ThrowsAny<JsonException>(() => envelope.ReadBody<Heartbeat>());
     }
 
-    // 「実装で確かめること」: float を "G9" で書いた文字列が、ビット列まで一致して読み戻せる。C++ のテストが同じ一覧を読む。
+    // float を "G9" で書いた文字列が、ビット列まで一致して読み戻せる。C++ のテストが同じ一覧を読む。
     [Fact]
     public void Floats_WrittenWithNineDigits_RoundTripBitForBit()
     {

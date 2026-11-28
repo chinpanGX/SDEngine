@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Sync;
 
-// FR-EDT-14 の SyncSession。偽のチャネルと偽の時計で、送り直しのきっかけと「同期できません」を確かめる（受け入れ条件 2、3、4 の ViewModel 側）。
+// SyncSession。偽のチャネルと偽の時計で、送り直しのきっかけと「同期できません」を確かめる。
 public sealed class SyncSessionTests : IDisposable
 {
     private readonly SchemaDocument _schema = SampleScenes.LoadSchema();
@@ -116,7 +116,7 @@ public sealed class SyncSessionTests : IDisposable
         Assert.Equal(0, _session.UnacknowledgedCount);
     }
 
-    // 受け入れ条件 3（ViewModel 側）
+    // ViewModel 側（古い epoch の拒否）
     [Fact]
     public void Rejected_EpochStale_SchedulesFullResyncWithReasonRejected()
     {
@@ -172,7 +172,7 @@ public sealed class SyncSessionTests : IDisposable
         Assert.Contains(_warnings, warning => warning.Contains("EpochStale"));
     }
 
-    // 受け入れ条件 4（ViewModel 側）
+    // ViewModel 側（digest 不一致）
     [Fact]
     public void DigestMismatch_WarnsAndResyncs_AndMatchResetsTheCount()
     {
@@ -287,7 +287,7 @@ public sealed class SyncSessionTests : IDisposable
         Assert.All(chunks.Skip(1), chunk => Assert.StartsWith("--- !u!", chunk));
     }
 
-    // FR-EDT-13 の「決めたこと」の 1: Connected にする時点を、接続のときの全体送りの SyncApplied に移す。
+    // Connected にする時点を、接続のときの全体送りの SyncApplied に移す。
     [Fact]
     public void Manager_BecomesConnected_OnlyWhenTheConnectSyncIsApplied()
     {

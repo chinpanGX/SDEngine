@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Windows.Tests.Theme;
 
-/// <summary>AvalonDock のテーマの上書きと、同梱したフォントが読めること（FR-EDT-06）。</summary>
+/// <summary>AvalonDock のテーマの上書きと、同梱したフォントが読めること。</summary>
 public sealed class ThemeDockingAndFontTests
 {
     [Fact]

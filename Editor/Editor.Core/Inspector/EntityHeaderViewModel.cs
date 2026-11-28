@@ -8,9 +8,9 @@ namespace SDEngine.Editor.Core.Inspector;
 /// <summary>
 /// Inspector のヘッダ（Active、名前、Static、Tag、Layer）。EntityInfo の窓口（<see cref="EntityInfoView"/>）で読み、
 /// 変更はすべて <see cref="SetFieldsCommand"/> を <see cref="UndoStack"/> で実行する。
-/// ランタイムへの送信は、シーンのデータの変更の通知から FR-EDT-03 の経路が行う。
-/// 名前は、入力中（<see cref="EditName"/>）は確定せず、<see cref="CommitName"/>（Enter かフォーカスが外れたとき）で Undo 1 回にする（Q-EDT-12）。
-/// Static は保存と表示だけ（Q-PLC-05）。
+/// ランタイムへの送信は、シーンのデータの変更の通知を受ける経路が行う。
+/// 名前は、入力中（<see cref="EditName"/>）は確定せず、<see cref="CommitName"/>（Enter かフォーカスが外れたとき）で Undo 1 回にする。
+/// Static は保存と表示だけ。
 /// </summary>
 public sealed class EntityHeaderViewModel : ObservableObject, IDisposable
 {

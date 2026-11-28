@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// <see cref="RuntimeEventRouter"/> の <c>AssetReloaded</c> の受け手（FR-PRJ-03、D-EDT-23）。ランタイムが、ソースのアセット（テクスチャなど）を
+/// <see cref="RuntimeEventRouter"/> の <c>AssetReloaded</c> の受け手。ランタイムが、ソースのアセット（テクスチャなど）を
 /// 読み直して GPU のリソースを差し替え終えたことを受け、受けた時刻を記録する。統合テストが、ファイルの最終更新時刻との差を読む。
 /// </summary>
 public sealed class AssetReloadedHandler

@@ -7,7 +7,7 @@
 using namespace SDEngine;
 using namespace SDEngine::RenderPipeline;
 
-// 受け入れ条件（FR-TOD-03 の面の更新。D-TOD-03）
+// 太陽の向きへの追従での、環境キューブの面の更新。
 TEST_CASE("environment cube face schedule updates one face per frame and swaps after six")
 {
     EnvironmentCubeSchedule schedule({.faces_per_frame = 1});
@@ -50,7 +50,7 @@ TEST_CASE("environment cube face schedule builds all faces at once when forced o
     CHECK(jump.swap);
 }
 
-// 受け入れ条件（FR-TOD-03 の動いた判定。決めたこと 6）
+// 太陽の向きへの追従での、動いた判定。
 TEST_CASE("sun state reports moved only beyond the angle and intensity thresholds")
 {
     SunState state;
@@ -118,7 +118,7 @@ TEST_CASE("sun state accumulates slow drift against the last accepted sun")
     CHECK(moved);
 }
 
-// 受け入れ条件（FR-TOD-03 の太陽の透過率。決めたこと 5）
+// 太陽の向きへの追従での、太陽の透過率。
 TEST_CASE("sun transmittance is below one at noon, redder at sunset and zero below the horizon")
 {
     const PhysicallyBasedSky sky;

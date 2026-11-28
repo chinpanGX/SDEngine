@@ -6,7 +6,7 @@
 
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
 
-// CSM（FR-RND-04、D-RND-05）の分割の範囲と、正射影のテクセルスナップの CPU のテスト。
+// CSM の分割の範囲と、正射影のテクセルスナップの CPU のテスト。
 
 TEST_CASE("cascade splits blend logarithmic and uniform splits half and half")
 {

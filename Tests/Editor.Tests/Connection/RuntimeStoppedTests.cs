@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Connection;
 
-// ランタイムが止まったときの継続と再起動（FR-EDT-15。S-15、U-12、X-15、X-16）。偽のランタイムと偽の時計で確かめる。
+// ランタイムが止まったときの継続と再起動。偽のランタイムと偽の時計で確かめる。
 public sealed class RuntimeStoppedTests
 {
     private readonly TestTimeProvider _time = new();
@@ -41,7 +41,7 @@ public sealed class RuntimeStoppedTests
         Assert.Equal("Exit code: -1073741819", stopped.ExitCodeText);
         Assert.Equal(-1073741819, manager.ExitCode);
         Assert.Equal(1, disconnected);
-        // 自動では起動し直さない（X-15）。
+        // 自動では起動し直さない。
         Assert.Single(_runtime.Launcher.Requests);
         Assert.True(stopped.RestartCommand.CanExecute(null));
     }
@@ -162,7 +162,7 @@ public sealed class RuntimeStoppedTests
         var notices = new List<string>();
         guard.NoticeRaised += notices.Add;
         var place = guard.CreateCommand(() => placed++);
-        // データの編集と保存と Undo は、ガードを通さない（U-12）。
+        // データの編集と保存と Undo は、ガードを通さない。
         var edit = new CommunityToolkit.Mvvm.Input.RelayCommand(() => edited++);
 
         Assert.False(place.CanExecute(null));

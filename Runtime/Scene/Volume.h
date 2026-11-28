@@ -19,8 +19,8 @@ namespace SDEngine::Scene
         Sphere = 1,
     };
 
-    // Volume（D-VOL-05。データだけ）。Local の形状は、ローカル空間の Box（center と size）か Sphere（center と
-    // radius）（D-VOL-12）。profile は、Profile の GUID（ハイフンなし、小文字の 16 進数 32 桁。FR-PRJ-05、D-VOL-11）。
+    // Volume（データだけ）。Local の形状は、ローカル空間の Box（center と size）か Sphere（center と
+    // radius）。profile は、Profile の GUID（ハイフンなし、小文字の 16 進数 32 桁）。
     // パスは AssetRegistry::FindPath で引く。空は割り当て無し。priority は Unity の Volume と同じく float。
     struct Volume
     {

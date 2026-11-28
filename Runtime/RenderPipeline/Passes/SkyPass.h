@@ -9,7 +9,7 @@ namespace SDEngine::RenderPipeline
     // AddDeferredLightingPass と AddTransparentPass より前に呼ぶ。
     void AddEnvironmentPass(RenderGraph::RenderGraph& graph, DeferredPassData& data);
 
-    // 空のパス（FR-RND-05）。AddDeferredLightingPass のあと、AddTransparentPass の前に呼ぶ。大気のパラメータ
+    // 空のパス。AddDeferredLightingPass のあと、AddTransparentPass の前に呼ぶ。大気のパラメータ
     // 深度 0 の画素へ Sky-View の放射輝度と太陽円盤を Scene Color へ書く。LUT の作り直しは AddEnvironmentPass の仕事。
     void AddSkyPass(RenderGraph::RenderGraph& graph, DeferredPassData& data);
 }

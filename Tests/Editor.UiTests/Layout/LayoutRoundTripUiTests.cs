@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Layout;
 
-// 受け入れ条件 1（FR-EDT-04）: 配置の保存と復元の往復。本物の Editor.exe を `--settings-dir` 付きで起動する（L2）。
+// ドッキングとレイアウトの復元: 配置の保存と復元の往復。本物の Editor.exe を `--settings-dir` 付きで起動する（L2）。
 public class LayoutRoundTripUiTests
 {
     private const double Tolerance = 0.05;

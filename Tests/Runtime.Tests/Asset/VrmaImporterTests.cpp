@@ -31,7 +31,7 @@ namespace
     constexpr uint32_t GLB_JSON_CHUNK = 0x4E4F534A;
     constexpr uint32_t GLB_BIN_CHUNK = 0x004E4942;
 
-    // 右手系から左手系へ（D-CNV-01）。回転は X と Y の成分を反転する。
+    // 右手系から左手系へ。回転は X と Y の成分を反転する。
     Float4 FlipZ(const Float4& rotation)
     {
         return {-rotation.x, -rotation.y, rotation.z, rotation.w};
@@ -223,7 +223,7 @@ TEST_CASE("per-bone keyframes of the bundled walk match the values read directly
         INFO(track.bone);
         const Channel& channel = expected.Find(track.bone, "rotation");
         CHECK(channel.interpolation == "LINEAR");
-        // 43_資材 §3: キー 31 個、0〜1.0 秒。チャンネルごとの数もファイルから数えた値と比べる。
+        // キー 31 個、0〜1.0 秒。チャンネルごとの数もファイルから数えた値と比べる。
         CHECK(track.rotation_keys.size() == 31);
         REQUIRE(track.rotation_keys.size() == channel.times.size());
         CHECK(track.rotation_keys.front().time == 0.0f);
@@ -319,7 +319,7 @@ TEST_CASE("the idle clip is read when it has been placed")
     const std::filesystem::path idle_directory(AssetsPath("Motions/Idle"));
     if (!std::filesystem::exists(idle_directory))
     {
-        MESSAGE("Assets/Motions/Idle is not placed yet (FR-AST-01)");
+        MESSAGE("Assets/Motions/Idle is not placed yet");
         return;
     }
     for (const auto& entry : std::filesystem::directory_iterator(idle_directory))

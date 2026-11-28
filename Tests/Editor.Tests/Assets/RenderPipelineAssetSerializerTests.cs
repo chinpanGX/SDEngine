@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-09: Render Pipeline Asset の読み書きの往復が完全に一致し、知らない項目を保ち、既定のファイルを書く
+// Render Pipeline Asset の Inspector: Render Pipeline Asset の読み書きの往復が完全に一致し、知らない項目を保ち、既定のファイルを書く
 public sealed class RenderPipelineAssetSerializerTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sd-rpa-" + Guid.NewGuid().ToString("N"));

@@ -6,7 +6,7 @@ using SDEngine.Editor.Registration;
 namespace SDEngine.Editor.GameView;
 
 /// <summary>
-/// Game View のパネル（FR-GV-01）。ツールバーと、ランタイムの子ウィンドウを入れる入れ物。
+/// Game View のパネル。ツールバーと、ランタイムの子ウィンドウを入れる入れ物。
 /// 入れ物を置く領域の大きさを <see cref="GameViewViewModel"/> に渡し、ViewModel が決めた枠の大きさで入れ物を中央に置く。
 /// </summary>
 [EditorPanelView(typeof(GameViewViewModel))]

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace SDEngine.Editor.Core.Mathematics;
 
 /// <summary>
-/// クォータニオンとオイラー角（度）の変換。順序は Unity と同じ（Z、X、Y の順に回す。02_規約）。
+/// クォータニオンとオイラー角（度）の変換。順序は Unity と同じ（Z、X、Y の順に回す）。
 /// 回転行列で書くと R = Ry · Rx · Rz、クォータニオンで書くと q = qY · qX · qZ。
 /// </summary>
 public static class EulerAngles

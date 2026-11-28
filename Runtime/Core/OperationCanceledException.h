@@ -4,8 +4,9 @@
 
 namespace SDEngine
 {
-    // キャンセルされた処理が投げる例外（FR-TASK-04 でも使う）。
-    // std::exception を継承し、what() は固定の文を返す。DescribeException() が型の名前と what() をログに書けるようにするため（D-ENG-55）。
+    // キャンセルされた処理が投げる例外。
+    // std::exception を継承し、what() は固定の文を返す。DescribeException() が型の名前と what()
+    // をログに書けるようにするため。
     class OperationCanceledException : public std::exception
     {
       public:

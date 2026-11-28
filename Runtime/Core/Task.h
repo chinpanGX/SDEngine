@@ -21,22 +21,18 @@ namespace SDEngine
 {
     namespace Detail
     {
-        template <typename T>
-        inline constexpr bool is_span_v = false;
+        template <typename T> inline constexpr bool is_span_v = false;
 
-        template <typename T, std::size_t Extent>
-        inline constexpr bool is_span_v<std::span<T, Extent>> = true;
+        template <typename T, std::size_t Extent> inline constexpr bool is_span_v<std::span<T, Extent>> = true;
     }
 
-    // Task の T にできる型。void か、ムーブできるオブジェクト型。string_view と span は除く（D-ENG-29、D-ENG-30）。
+    // Task の T にできる型。void か、ムーブできるオブジェクト型。string_view と span は除く。
     template <typename T>
-    concept TaskValue =
-        std::is_void_v<T> || (std::is_object_v<T> && std::move_constructible<T> &&
-                              !std::same_as<std::remove_cv_t<T>, std::string_view> &&
-                              !Detail::is_span_v<std::remove_cv_t<T>>);
+    concept TaskValue = std::is_void_v<T> || (std::is_object_v<T> && std::move_constructible<T> &&
+                                              !std::same_as<std::remove_cv_t<T>, std::string_view> &&
+                                              !Detail::is_span_v<std::remove_cv_t<T>>);
 
-    template <TaskValue T = void>
-    class Task;
+    template <TaskValue T = void> class Task;
 
     namespace Detail
     {
@@ -74,21 +70,19 @@ namespace SDEngine
         };
 
         // 結果の置き場所。T が void のときは、値を持たない。
-        template <TaskValue T>
-        struct TaskResult
+        template <TaskValue T> struct TaskResult
         {
             std::optional<std::conditional_t<std::is_void_v<T>, NoValue, T>> value;
             std::exception_ptr exception;
         };
 
-        // 結果の受け取り口。MSVC は return_value と return_void の両方があるとエラーにする（requires 節では分けられない）ので、
-        // T が void かどうかで基底を分ける。
-        template <TaskValue T>
-        class TaskPromiseResult : public TaskFrameCounter
+        // 結果の受け取り口。MSVC は return_value と return_void の両方があるとエラーにする（requires
+        // 節では分けられない）ので、 T が void かどうかで基底を分ける。
+        template <TaskValue T> class TaskPromiseResult : public TaskFrameCounter
         {
           public:
             template <typename U = T>
-                requires std::constructible_from<T, U &&>
+                requires std::constructible_from<T, U&&>
             void return_value(U&& value)
             {
                 this->result.value.emplace(std::forward<U>(value));
@@ -97,8 +91,7 @@ namespace SDEngine
             TaskResult<T> result;
         };
 
-        template <>
-        class TaskPromiseResult<void> : public TaskFrameCounter
+        template <> class TaskPromiseResult<void> : public TaskFrameCounter
         {
           public:
             void return_void() const noexcept
@@ -108,8 +101,7 @@ namespace SDEngine
             TaskResult<void> result;
         };
 
-        template <TaskValue T>
-        class TaskPromise : public TaskPromiseResult<T>
+        template <TaskValue T> class TaskPromise : public TaskPromiseResult<T>
         {
           public:
             Task<T> get_return_object() noexcept;
@@ -139,7 +131,7 @@ namespace SDEngine
                     }
                     if (previous == TaskState::Detached)
                     {
-                        // 結果は捨て、例外は誰も受け取らなかった例外の処理に渡す（D-ENG-55）。
+                        // 結果は捨て、例外は誰も受け取らなかった例外の処理に渡す。
                         ReportUnobservedException(promise.result.exception);
                         handle.destroy();
                     }
@@ -156,9 +148,10 @@ namespace SDEngine
                 return {};
             }
 
-            // std::bad_alloc は保存せずに投げ直す（D-ENG-41）。投げ直した例外は、コルーチンを呼んだ側（再開した側）へ出る。
-            // MSVC の動き: 最初に呼んだときに投げ直すと、コンパイラがフレームを壊す（呼んだ側の Task は、壊れる前に手放すだけ）。
-            // 再開したときに投げ直すと、フレームは壊されず漏れる。メモリ不足は、確保に失敗したその場で終える（D-ENG-49）ので、
+            // std::bad_alloc は保存せずに投げ直す。投げ直した例外は、コルーチンを呼んだ側（再開した側）へ出る。
+            // MSVC の動き: 最初に呼んだときに投げ直すと、コンパイラがフレームを壊す（呼んだ側の Task
+            // は、壊れる前に手放すだけ）。
+            // 再開したときに投げ直すと、フレームは壊されず漏れる。メモリ不足は、確保に失敗したその場で終えるので、
             // 再開したときの bad_alloc は、投げる処理を自分で書いたときだけで、漏れを受け入れる。
             void unhandled_exception()
             {
@@ -178,7 +171,7 @@ namespace SDEngine
 
             std::atomic<TaskState> state = TaskState::Running;
             std::coroutine_handle<> continuation;
-            // continuation を再開せずに破棄するときの関数（D-ENG-64）。待つ側が await_suspend で入れる。
+            // continuation を再開せずに破棄するときの関数。待つ側が await_suspend で入れる。
             void (*destroy_continuation)(std::coroutine_handle<>) noexcept = nullptr;
         };
 
@@ -190,14 +183,14 @@ namespace SDEngine
             promise.destroy_continuation;
         };
 
-        // 再開せずに、フレームを破棄する。Task が待たれていれば、待っている側のフレームも続きのつながりをたどって破棄する
-        // （続きは再開されないので、放っておくと待っている側のフレームが漏れる。D-ENG-64）。
+        // 再開せずに、フレームを破棄する。Task
+        // が待たれていれば、待っている側のフレームも続きのつながりをたどって破棄する
+        // （続きは再開されないので、放っておくと待っている側のフレームが漏れる）。
         // 実行中（Running）で持ち主の Task がまだ生きているときは、フレームを破棄しない。
-        // OperationCanceledException を入れて終わった状態（Done）にし、後始末は持ち主に任せる（D-ENG-65）。
+        // OperationCanceledException を入れて終わった状態（Done）にし、後始末は持ち主に任せる。
         // 持ち主が破棄されるか co_await したときに片付ける。
         // ワーカーが止まったあとの、持ち主が 1 人のときだけ呼ぶ。
-        template <typename Promise>
-        void DestroyFrameChain(std::coroutine_handle<> handle) noexcept
+        template <typename Promise> void DestroyFrameChain(std::coroutine_handle<> handle) noexcept
         {
             if constexpr (ChainedPromise<Promise>)
             {
@@ -261,14 +254,13 @@ namespace SDEngine
         };
     }
 
-    // コルーチンの戻り値の型。呼んだ時点で動き出し、co_await で結果を受け取る（D-ENG-28）。
+    // コルーチンの戻り値の型。呼んだ時点で動き出し、co_await で結果を受け取る。
     // ムーブだけできる。co_await は 1 回だけで、2 回目は Check で止める。
     // [[nodiscard]] なので、受け取らずに捨てると警告になる。co_await せずに破棄したときは、
     // 走らせ続けて結果を捨て、OperationCanceledException 以外の例外は
-    // 誰も受け取らなかった例外の処理に渡す（D-ENG-55）。
-    // コルーチンの引数と T には、string_view と span を使わない（D-ENG-30）。
-    template <TaskValue T>
-    class [[nodiscard]] Task
+    // 誰も受け取らなかった例外の処理に渡す。
+    // コルーチンの引数と T には、string_view と span を使わない。
+    template <TaskValue T> class [[nodiscard]] Task
     {
       public:
         using promise_type = Detail::TaskPromise<T>;
@@ -315,8 +307,7 @@ namespace SDEngine
 
             // 続きを登録する。登録するまでに終わっていたら、止まらずにそのまま続ける。
             // 終わる側と競合しても、続きは 1 回だけ再開される（状態を 1 回の比較交換で切り替える）。
-            template <typename Promise>
-            bool await_suspend(std::coroutine_handle<Promise> continuation) noexcept
+            template <typename Promise> bool await_suspend(std::coroutine_handle<Promise> continuation) noexcept
             {
                 promise_type& promise = this->handle.promise();
                 promise.continuation = continuation;
@@ -373,8 +364,8 @@ namespace SDEngine
             const std::coroutine_handle<promise_type> released = std::exchange(this->handle, nullptr);
             promise_type& promise = released.promise();
             Detail::TaskState expected = Detail::TaskState::Running;
-            if (promise.state.compare_exchange_strong(expected, Detail::TaskState::Detached,
-                                                      std::memory_order_acq_rel, std::memory_order_acquire))
+            if (promise.state.compare_exchange_strong(expected, Detail::TaskState::Detached, std::memory_order_acq_rel,
+                                                      std::memory_order_acquire))
             {
                 return;
             }
@@ -387,8 +378,7 @@ namespace SDEngine
 
     namespace Detail
     {
-        template <TaskValue T>
-        Task<T> TaskPromise<T>::get_return_object() noexcept
+        template <TaskValue T> Task<T> TaskPromise<T>::get_return_object() noexcept
         {
             return Task<T>(std::coroutine_handle<TaskPromise>::from_promise(*this));
         }

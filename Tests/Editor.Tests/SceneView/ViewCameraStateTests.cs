@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-03: ランタイムが報告した最後のカメラ（ViewCamera）の記録。
+// ランタイムが報告した最後のカメラ（ViewCamera）の記録。
 public sealed class ViewCameraStateTests
 {
     /// <summary>ヨー（度）だけの向き。+Y を軸にした回転で、前方は (sin ヨー, 0, cos ヨー)。</summary>

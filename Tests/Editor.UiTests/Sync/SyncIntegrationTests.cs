@@ -9,8 +9,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Sync;
 
-// FR-EDT-14 の受け入れ条件 3、4、5（L2）。Editor.Core の SyncSession を、実際の Runtime.exe --null-render につなぐ。
-// 描いた結果は確かめないので、GPU もデスクトップも要らない（D-TST-10）。
+// シーン全体送信と差分同期（L2）。Editor.Core の SyncSession を、実際の Runtime.exe --null-render につなぐ。
+// 描いた結果は確かめないので、GPU もデスクトップも要らない。
 public sealed class SyncIntegrationTests
 {
     private const string ProfileGuid = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1";
@@ -173,7 +173,7 @@ public sealed class SyncIntegrationTests
         Assert.Equal(SyncState.Synced, harness.Session.State);
     }
 
-    // 受け入れ条件 3
+    // 知らない GUID への命令は拒否され、全体送りでやり直す。
     [Fact]
     public async Task CommandForUnknownGuid_IsRejected_AndTriggersFullResync()
     {
@@ -191,7 +191,7 @@ public sealed class SyncIntegrationTests
         Assert.Equal(2, harness.Session.Epoch);
     }
 
-    // 受け入れ条件 4
+    // 壊れた値は digest で見つかり、全体送りで直る。
     [Fact]
     public async Task CorruptedValue_IsFoundByDigest_AndFixedByFullResync()
     {
@@ -204,7 +204,7 @@ public sealed class SyncIntegrationTests
         Assert.Equal(SyncState.Synced, harness.Session.State);
     }
 
-    // 受け入れ条件 5
+    // 全体送りで、同じ資材をもう一度読み込まない。
     [Fact]
     public async Task FullResync_DoesNotLoadTheSameAssetAgain()
     {

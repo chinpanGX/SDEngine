@@ -9,6 +9,6 @@ namespace SDEngine::EditorLink
     [[nodiscard]] std::string WriteProtocolJson();
 
     // schema.json の全体（型情報に、内蔵アセットの節 builtinAssets を足したもの）。--emit-protocol
-    // とエディタとの握手のハッシュは、 どちらもこれから求める（FR-PLC-03）。
+    // とエディタとの握手のハッシュは、 どちらもこれから求める。
     [[nodiscard]] std::string WriteEditorSchemaJson();
 }

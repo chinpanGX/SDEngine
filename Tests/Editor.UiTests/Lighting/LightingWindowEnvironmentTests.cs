@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// FR-LGT-01（L2）。Window メニューから開いた Lighting ウィンドウの Environment に、Sky、Sun Source、Environment の強さ、Reflection の強さが、
+// Lighting ウィンドウの Environment（L2）。Window メニューから開いた Lighting ウィンドウの Environment に、Sky、Sun Source、Environment の強さ、Reflection の強さが、
 // この名前で、この順に並ぶ。操作は UI Automation のパターンだけ（本物のマウスとキーボードは使わない）。
 public sealed class LightingWindowEnvironmentTests
 {

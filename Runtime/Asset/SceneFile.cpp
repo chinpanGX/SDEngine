@@ -250,7 +250,7 @@ namespace SDEngine::Asset
             {
                 return {};
             }
-            // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
+            // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
             try
             {
                 auto document = ParseDocument(pending->line, pending->header, pending->body);

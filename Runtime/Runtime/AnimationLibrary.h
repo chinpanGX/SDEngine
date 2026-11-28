@@ -10,7 +10,7 @@
 
 namespace SDEngine
 {
-    // IAnimationProvider の実体（FR-ANIM-02）。GUID の表（AssetRegistry）でパスにし、.vrm のレストの姿勢と .vrma の
+    // IAnimationProvider の実体。GUID の表（AssetRegistry）でパスにし、.vrm のレストの姿勢と .vrma の
     // クリップを読んで覚える。読めなかった参照も覚え、警告は最初の 1 回だけ。返したポインタは、このクラスが生きている
     // 間変わらない（deque で持つ）。メインスレッドだけで呼ぶ。
     class AnimationLibrary final : public Scene::IAnimationProvider

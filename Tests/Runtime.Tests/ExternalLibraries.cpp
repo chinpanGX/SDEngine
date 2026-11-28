@@ -28,7 +28,7 @@
 
 TEST_CASE("Agility SDK headers come before the Windows SDK ones")
 {
-    // Windows SDK 10.0.26100 の d3d12.h は 620 より古い。620 なら Agility SDK のヘッダを読んでいる（D-ENG-02）
+    // Windows SDK 10.0.26100 の d3d12.h は 620 より古い。620 なら Agility SDK のヘッダを読んでいる
     CHECK(D3D12_SDK_VERSION == 620);
 }
 
@@ -100,7 +100,7 @@ TEST_CASE("rapidyaml reads YAML and reports a broken file as an exception that c
     const ryml::Tree tree = ryml::parse_in_arena("guid: 0123456789abcdef\n");
     CHECK(tree["guid"].val() == "0123456789abcdef");
 
-    // rapidyaml のエラーのコールバックは戻れない。例外で受け、呼んだ場所で捕まえる（D-ENG-14）
+    // rapidyaml のエラーのコールバックは戻れない。例外で受け、呼んだ場所で捕まえる
     bool caught = false;
     try
     {

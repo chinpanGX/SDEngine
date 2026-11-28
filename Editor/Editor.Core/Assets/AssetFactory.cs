@@ -9,9 +9,9 @@ namespace SDEngine.Editor.Core.Assets;
 public readonly record struct CreatedAsset(string Path, AssetGuid Guid);
 
 /// <summary>
-/// Project の Create（FR-PRJ-04）。種類ごとの初期の中身と <c>.meta</c> を、エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。
-/// 中身は既存の書き手（SceneSerializer、VolumeProfileDocument、MaterialDocument）で書く。Undo の対象にしない（NFR-05）。
-/// 書いたファイルは <see cref="FileWritten"/> で知らせるので、ファイル監視が二重に取り込まない（FR-PRJ-03）。UI スレッドだけで使う。
+/// Project の Create。種類ごとの初期の中身と <c>.meta</c> を、エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。
+/// 中身は既存の書き手（SceneSerializer、VolumeProfileDocument、MaterialDocument）で書く。Undo の対象にしない。
+/// 書いたファイルは <see cref="FileWritten"/> で知らせるので、ファイル監視が二重に取り込まない。UI スレッドだけで使う。
 /// </summary>
 public sealed class AssetFactory(AssetDatabase database, SchemaDocument schema)
 {

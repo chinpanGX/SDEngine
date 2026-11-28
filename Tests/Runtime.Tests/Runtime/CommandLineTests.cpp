@@ -13,7 +13,7 @@ namespace
     }
 }
 
-// FR-EDT-13: エディタがランタイムを起動する引数（N-21-08）と、開発用の入口（X-03）。
+// エディタがランタイムを起動する引数と、開発用の入口。
 TEST_CASE("the arguments the editor passes at startup are read")
 {
     const auto options = Parse({"--editor", "127.0.0.1:5123", "--session", "00ff", "--editor-pid", "4242",
@@ -30,7 +30,7 @@ TEST_CASE("the arguments the editor passes at startup are read")
     CHECK_FALSE(options->no_exit_on_disconnect);
 }
 
-TEST_CASE("the developer entry (X-03) keeps the runtime waiting")
+TEST_CASE("the developer entry keeps the runtime waiting")
 {
     const auto options = Parse({"--editor", "127.0.0.1:7000", "--connect-retry", "60", "--no-exit-on-disconnect"});
     REQUIRE(options.has_value());
@@ -41,7 +41,7 @@ TEST_CASE("the developer entry (X-03) keeps the runtime waiting")
     CHECK_FALSE(options->null_render);
 }
 
-// FR-SV-01: ブレークポイントで止めてもエディタが固まらない単独の窓（3.4 節の (4)）。
+// ブレークポイントで止めてもエディタが固まらない単独の窓。
 TEST_CASE("--no-embed draws in a standalone window even when an editor is connected")
 {
     const auto options = Parse({"--editor", "127.0.0.1:7000", "--no-embed"});
@@ -50,7 +50,7 @@ TEST_CASE("--no-embed draws in a standalone window even when an editor is connec
     CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
 }
 
-// FR-SV-03: テストだけの命令 InjectInput を受け付ける入口（D-EDT-16）。
+// テストだけの命令 InjectInput を受け付ける入口。
 TEST_CASE("--test-mode turns on the test-only entry")
 {
     CHECK(Parse({"--editor", "127.0.0.1:7000", "--test-mode"})->test_mode);
@@ -67,7 +67,7 @@ TEST_CASE("bad values of the startup arguments are refused")
     CHECK_FALSE(Parse({"--null-render"}).has_value());
 }
 
-// FR-PRJ-05: 起動時に GUID の表を作るプロジェクトの根。
+// 起動時に GUID の表を作るプロジェクトの根。
 TEST_CASE("--project-dir gives the project root for the GUID table")
 {
     const auto options = Parse({"--project-dir", "C:/Work/Game"});
@@ -78,7 +78,7 @@ TEST_CASE("--project-dir gives the project root for the GUID table")
     CHECK_FALSE(Parse({"--project-dir"}).has_value());
 }
 
-// FR-EDT-14: 故障の注入（テスト用）
+// 故障の注入（テスト用）
 TEST_CASE("--fault corrupt takes <guid>:<field>, and other forms are refused")
 {
     const auto options = Parse({"--fault", "corrupt=000000000000000000000000000000a1:localPosition"});
@@ -89,7 +89,7 @@ TEST_CASE("--fault corrupt takes <guid>:<field>, and other forms are refused")
     CHECK_FALSE(Parse({"--fault"}).has_value());
 }
 
-// FR-ANIM-02: --animation-time と --play。
+// --animation-time と --play。
 TEST_CASE("--animation-time and --play are read")
 {
     const auto options = Parse({"--scene", "test_animation_pose", "--animation-time", "0.5", "--play"});
@@ -105,7 +105,7 @@ TEST_CASE("--animation-time and --play are read")
     CHECK_FALSE(Parse({"--animation-time"}).has_value());
 }
 
-// FR-ANIM-03: --fixed-delta と --capture-texture。
+// --fixed-delta と --capture-texture。
 TEST_CASE("--fixed-delta and --capture-texture are read")
 {
     const auto options =
@@ -125,7 +125,7 @@ TEST_CASE("--fixed-delta and --capture-texture are read")
     CHECK_FALSE(Parse({"--capture-texture"}).has_value());
 }
 
-// FR-DBG-03: パスごとの GPU 時間を書き出す引数（40_検証 の FR-TST-01 の注。NFR-07 も同じ引数で測る）。
+// パスごとの GPU 時間を書き出す引数。
 TEST_CASE("--pass-timings and --resolution are read")
 {
     const auto options = Parse({"--scene", "test_sponza", "--resolution", "1920x1080", "--frames", "180",
@@ -147,7 +147,7 @@ TEST_CASE("--resolution rejects a value that is not <width>x<height>")
     CHECK_FALSE(Parse({"--scene", "test_sponza", "--resolution", "axb"}).has_value());
 }
 
-// FR-EDT-09: エディタが保存したシーンを単体で描く（--scene の ECS のテストシーンが、このファイルを読む）。
+// エディタが保存したシーンを単体で描く（--scene の ECS のテストシーンが、このファイルを読む）。
 TEST_CASE("--scene-file is read with --scene, and needs it")
 {
     const auto options = Parse({"--scene", "test_primitives", "--scene-file", "C:/temp/saved.scene"});
@@ -164,7 +164,7 @@ TEST_CASE("--pass-timings needs --scene")
     CHECK_FALSE(Parse({"--pass-timings", "out.json"}).has_value());
 }
 
-// FR-DBG-08: --pix は PIX の DLL を読み込む。--pix-capture は、ヘッドレスで 2 フレーム目を撮る（テスト用）。
+// --pix は PIX の DLL を読み込む。--pix-capture は、ヘッドレスで 2 フレーム目を撮る（テスト用）。
 TEST_CASE("--pix is read, and --pix-capture needs --pix and --scene")
 {
     const auto plain = Parse({"--scene", "test_triangle"});
@@ -184,7 +184,7 @@ TEST_CASE("--pix is read, and --pix-capture needs --pix and --scene")
     CHECK_FALSE(Parse({"--pix", "--pix-capture"}).has_value());
 }
 
-// NFR-10: 値の変更から Scene View に出るまでの遅れの測定（D-EDT-16）。
+// 値の変更から Scene View に出るまでの遅れの測定。
 TEST_CASE("--measure-latency takes the output file and needs an editor and a GPU")
 {
     const auto options = Parse({"--editor", "127.0.0.1:7000", "--measure-latency", "latency.json"});
@@ -201,7 +201,7 @@ TEST_CASE("--measure-latency takes the output file and needs an editor and a GPU
     CHECK_FALSE(Parse({"--scene", "test_triangle", "--measure-latency", "latency.json"}).has_value());
 }
 
-// FR-SV-02: --editor-overlay は、エディタ用の表示を描く。値（`,` 区切りの GUID）は選択アウトラインを描くエンティティ。
+// --editor-overlay は、エディタ用の表示を描く。値（`,` 区切りの GUID）は選択アウトラインを描くエンティティ。
 TEST_CASE("--editor-overlay draws the editor overlay and takes an optional list of selected entities")
 {
     const auto plain = Parse({"--scene", "test_overlay", "--editor-overlay"});
@@ -230,7 +230,7 @@ TEST_CASE("--editor-overlay needs --scene and a list of GUIDs")
         Parse({"--scene", "test_overlay", "--editor-overlay", "a6000000000000000000000000000004,zz"}).has_value());
 }
 
-// FR-RG-07: バリアの方式を選ぶ引数と、2 つの設定を比べる引数。
+// バリアの方式を選ぶ引数と、2 つの設定を比べる引数。
 TEST_CASE("--barrier-mode defaults to enhanced and reads legacy and enhanced")
 {
     using SDEngine::RenderHardwareInterface::BarrierMode;

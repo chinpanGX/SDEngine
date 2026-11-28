@@ -13,9 +13,9 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Connection;
 
-// FR-EDT-15 の受け入れ条件 3 の後半（L2-i）。GPU と Debug Layer を有効にした本物の Runtime.exe で、終了前と再起動後の画像を
-// CaptureFrame{editorOverlay: false}（D-EDT-16）で書いて、PngDiff が D-TST-04 の画像テストの許容値で比べる。
-// カメラは、エディタが再起動後の ViewAttach のあとに SetViewCamera で終了前のカメラに戻す（D-EDT-21。SceneViewViewModel の送り直しを使う）。
+// ランタイム停止後の再起動（L2-i）。GPU と Debug Layer を有効にした本物の Runtime.exe で、終了前と再起動後の画像を
+// CaptureFrame{editorOverlay: false} で書いて、PngDiff が画像テストの許容値で比べる。
+// カメラは、エディタが再起動後の ViewAttach のあとに SetViewCamera で終了前のカメラに戻す（SceneViewViewModel の送り直しを使う）。
 // GPU が無い環境では、理由付きで SKIP になる。
 public sealed class RuntimeRestartImageTests : IDisposable
 {
@@ -98,7 +98,7 @@ public sealed class RuntimeRestartImageTests : IDisposable
         await manager.WaitForStateAsync(ConnectionState.Connected, s_wait);
         await WaitForViewReadyAsync(client, 2);
 
-        // 送り直しが済んで、終了前のカメラに戻ったのを、QueryViewCamera で待つ（D-EDT-21）。
+        // 送り直しが済んで、終了前のカメラに戻ったのを、QueryViewCamera で待つ。
         var after = await WaitForCameraAsync(client, camera =>
             Math.Abs(camera.Distance - distance) < 1e-3f && Vector3.Distance(camera.Pivot, before.Pivot) < 1e-3f);
         Assert.True(Vector3.Distance(after.Pivot, before.Pivot) < 1e-3f, $"注視点が戻っていない: {before.Pivot} と {after.Pivot}");
@@ -115,7 +115,7 @@ public sealed class RuntimeRestartImageTests : IDisposable
         File.Copy(afterPng, Path.Combine(evidence, "after.png"), overwrite: true);
         var line = result.Describe(tolerance);
         File.WriteAllText(Path.Combine(evidence, "diff.txt"), line + "\n");
-        TestLog.Write("[MEASURE] FR-EDT-15 再起動の前後の画像の誤差: " + line);
+        TestLog.Write("[MEASURE] 再起動の前後の画像の誤差: " + line);
         Assert.True(PngDiff.IsWithin(result, tolerance), $"再起動の前後の画像が許容値の外: {line}");
     }
 

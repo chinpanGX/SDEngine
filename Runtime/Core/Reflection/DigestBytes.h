@@ -14,9 +14,9 @@
 
 namespace SDEngine
 {
-    // digest に入れる値の正規バイト列を作る（21_通信と同期 3.4 節の digest、notes C §4.4 の bytes(value)。N-21-03）。
+    // digest に入れる値の正規バイト列を作る。
     // 整数と float はリトルエンディアン。C# の DigestBytes
-    // と同じ並びで書く（共有のテスト用データで一致を確かめる。X-17）。
+    // と同じ並びで書く（共有のテスト用データで一致を確かめる）。
     // 毎フレームではなく、確認のときにだけ使うので、中の vector は使い回しのために Clear で空にして持つ。
     class DigestBytes
     {
@@ -53,6 +53,6 @@ namespace SDEngine
         std::vector<std::byte> bytes;
     };
 
-    // ドキュメントの digest: hash64(kind の長さ付き文字列 + 中身の正規バイト列)（notes C §4.4 の digest(doc)）。
+    // ドキュメントの digest: hash64(kind の長さ付き文字列 + 中身の正規バイト列)。
     [[nodiscard]] uint64_t HashDocument(std::string_view kind, std::span<const std::byte> content);
 }

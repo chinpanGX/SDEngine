@@ -2,8 +2,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// FR-DBG-04 の受け入れ条件 3 と FR-RG-06 の受け入れ条件 3（L2）。本物の Editor.exe が、本物の Runtime.exe（GPU と Debug Layer を有効にして描く。
-// D-TST-10）を起動してつなぎ、Rendering Debugger の「Render Graph」パネルに出た行数とパス名が、ランタイムが送ったグラフの情報のパス名の
+// Render Graph Viewer と Render Graph 情報のデバッガ連携（L2）。本物の Editor.exe が、本物の Runtime.exe（GPU と Debug Layer を有効にして描く。
+// ）を起動してつなぎ、Rendering Debugger の「Render Graph」パネルに出た行数とパス名が、ランタイムが送ったグラフの情報のパス名の
 // 並び（ランタイムのログの 1 行）と一致することを確かめる。部品の有無、名前、並びだけを見て、画素は比べない。
 // GPU や対話のデスクトップが無いときは、理由付きの SKIP になる。
 public sealed class RenderGraphViewerTests

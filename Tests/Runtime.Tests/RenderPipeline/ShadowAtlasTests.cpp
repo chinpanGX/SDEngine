@@ -6,7 +6,7 @@
 
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
 
-// シャドウアトラス（FR-RND-04）の割り当ての CPU のテスト。
+// シャドウアトラスの割り当ての CPU のテスト。
 
 namespace
 {

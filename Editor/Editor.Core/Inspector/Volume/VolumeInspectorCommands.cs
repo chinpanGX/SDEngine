@@ -7,8 +7,8 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Volume の Inspector（FR-INS-06）の Undo のコマンド。パラメータの変更、override の切替、Add Override、Remove は
-/// <see cref="VolumeProfileCommands"/>（FR-VOL-02）。ここには、Inspector が複数をまとめて 1 回の Undo にするもの
+/// Volume の Inspector の Undo のコマンド。パラメータの変更、override の切替、Add Override、Remove は
+/// <see cref="VolumeProfileCommands"/>（Volume Profile の保存と読み込み）。ここには、Inspector が複数をまとめて 1 回の Undo にするもの
 /// （Reset、ALL / NONE）と、Profile の割り当て（New / Clone）を置く。どれも、メモリ上の Profile だけを変える（ファイルへは保存の操作）。
 /// </summary>
 public static class VolumeInspectorCommands

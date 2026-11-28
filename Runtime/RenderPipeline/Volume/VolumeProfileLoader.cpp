@@ -110,10 +110,10 @@ namespace SDEngine::RenderPipeline
             return array;
         }
 
-        // 参照の値を、{"guid", "fileID"} か null（無参照）の JSON にする。形は 3 つ（D-VOL-11）:
+        // 参照の値を、{"guid", "fileID"} か null（無参照）の JSON にする。形は 3 つ:
         // GUID の参照 `{fileID, guid, type}`（今の形。type は読まない）、`{fileID: 0}`（無参照）、
         // パスの文字列（前の形）。パスは registry があれば GUID に引き直し（fileID は 0）、引けない（registry が無い、
-        // 表に無い）ときと空の文字列は無参照にする（D-PH-15。「見つからない」）。
+        // 表に無い）ときと空の文字列は無参照にする（「見つからない」）。
         ReadResult ReadTexture(c4::yml::ConstNodeRef node, const Asset::AssetRegistry* registry)
         {
             if (node.has_val())
@@ -148,7 +148,7 @@ namespace SDEngine::RenderPipeline
             return nlohmann::json{{"guid", std::string(ToView(guid->val()))}, {"fileID", *number}};
         }
 
-        // Unity の AnimationCurve の形（D-ENG-62 (8)）: m_Curve（キーごとに
+        // Unity の AnimationCurve の形: m_Curve（キーごとに
         // time、value、inSlope、outSlope）、m_PreInfinity、m_PostInfinity。
         ReadResult ReadCurve(c4::yml::ConstNodeRef node)
         {
@@ -230,7 +230,7 @@ namespace SDEngine::RenderPipeline
             case FieldType::Color:
                 return ReadFloats(node, KEYS_COLOR);
             case FieldType::Enum: {
-                // enum は整数（宣言の順に 0 から振った値）で書いてある（D-ENG-61 (1)、D-ENG-62 (1)）。
+                // enum は整数（宣言の順に 0 から振った値）で書いてある。
                 const auto info = TypeRegistry::Get().FindEnum(field.enum_name);
                 const auto value = node.has_val() ? ParseNumber<int32_t>(node.val()) : std::nullopt;
                 if (!info || !value)
@@ -444,7 +444,7 @@ namespace SDEngine::RenderPipeline
     Result<VolumeProfile, VolumeProfileError> ParseVolumeProfile(std::string_view yaml,
                                                                  const Asset::AssetRegistry* registry)
     {
-        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
+        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
         try
         {
             return Build(yaml, registry);

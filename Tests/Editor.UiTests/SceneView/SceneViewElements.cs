@@ -3,7 +3,7 @@ using FlaUI.Core.AutomationElements;
 namespace SDEngine.Editor.UiTests.SceneView;
 
 /// <summary>
-/// Scene View パネルの要素を読む窓口（FR-SV-01）。入れ物（<c>SceneViewHost</c>）の <c>ItemStatus</c> から、送った
+/// Scene View パネルの要素を読む窓口。入れ物（<c>SceneViewHost</c>）の <c>ItemStatus</c> から、送った
 /// <c>ViewAttach</c> と <c>ViewDetach</c> の数（<c>attach=1;detach=0</c>）を読み、入れ物の HWND から、ランタイムの子ウィンドウを探す。
 /// </summary>
 internal sealed class SceneViewElements
@@ -41,7 +41,7 @@ internal sealed class SceneViewElements
     }
 
     /// <summary>
-    /// ItemStatus のヨーとピッチ（度。<c>attach=1;detach=0;yaw=12.5;pitch=-3.0</c>。FR-SV-03）。ランタイムからカメラが届く前は null。
+    /// ItemStatus のヨーとピッチ（度。<c>attach=1;detach=0;yaw=12.5;pitch=-3.0</c>）。ランタイムからカメラが届く前は null。
     /// </summary>
     public (float Yaw, float Pitch)? CameraAngles()
     {

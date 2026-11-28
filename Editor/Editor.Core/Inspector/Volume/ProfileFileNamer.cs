@@ -3,8 +3,8 @@ using System.Text;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Profile の [New] と [Clone] が作るファイルのパス（25_Inspector 3.6 節、決めたこと 1）。パスはプロジェクトの根からの相対で、
-/// <c>/</c> 区切り。Volume は Profile をパスで指す（D-VOL-11）。
+/// Profile の [New] と [Clone] が作るファイルのパス。パスはプロジェクトの根からの相対で、
+/// <c>/</c> 区切り。Volume は Profile をパスで指す。
 /// </summary>
 public static class ProfileFileNamer
 {
@@ -15,7 +15,7 @@ public static class ProfileFileNamer
     private const string NewSuffix = " Profile";
 
     /// <summary>
-    /// New のパス。シーンのファイルの隣のシーン名のフォルダ（<c>Assets/Scenes/&lt;シーン名&gt;/</c>。D-ENG-52）に
+    /// New のパス。シーンのファイルの隣のシーン名のフォルダ（<c>Assets/Scenes/&lt;シーン名&gt;/</c>）に
     /// 「&lt;エンティティ名&gt; Profile.volumeprofile」。シーンがまだ保存されていない（<paramref name="scenePath"/> が空）ときは
     /// <c>Assets/</c> の直下。同じ名前のファイルがあるとき（<paramref name="exists"/>）は、名前のあとに「 1」「 2」…を付ける。
     /// </summary>

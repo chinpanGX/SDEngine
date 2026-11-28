@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Assets;
 
-// FR-PRJ-03 の補助の受け入れ条件: 未保存の編集があるとき、2 つの選択肢（ファイルの内容を読み込む、自分の編集を残す）のそれぞれで結果が正しい。
+//未保存の編集があるとき、2 つの選択肢（ファイルの内容を読み込む、自分の編集を残す）のそれぞれで結果が正しい。
 public sealed class DocumentReloaderTests : IDisposable
 {
     private const string ProfilePath = "Assets/Profiles/Sky.volumeprofile";

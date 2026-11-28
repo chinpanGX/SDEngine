@@ -18,7 +18,7 @@ namespace SDEngine
         Reset,
         // seconds だけカメラの時間を進める（テスト用。InjectInput だけが作る）。
         Advance,
-        // ウィンドウがキーボードのフォーカスを得た、失った（FR-PLAY-01。Game View の入力が使う）。
+        // ウィンドウがキーボードのフォーカスを得た、失った（Game View の入力が使う）。
         FocusGained,
         FocusLost,
     };
@@ -47,7 +47,7 @@ namespace SDEngine
     };
 
     // ウィンドウのスレッドで積み、メインスレッドがフレームの先頭で取り出す。並びは 2 本を入れ替えて使い回し、
-    // 定常状態でヒープを確保しない（D-ENG-37）。
+    // 定常状態でヒープを確保しない。
     class InputQueue
     {
       public:

@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Selection;
 
 /// <summary>
-/// 選択の変更を <c>SetSelection</c> としてランタイムへ送る（制御のコマンド。最新が勝つ。FR-EDT-10、21 3.4 節）。
+/// 選択の変更を <c>SetSelection</c> としてランタイムへ送る（制御のコマンド。最新が勝つ）。
 /// つながっていないあいだは送らず、つないだとき（つなぎ直しも）は今の選択を送り直す。選択は digest に含めない。UI スレッドで使う。
 /// </summary>
 public sealed class SelectionSync : IDisposable

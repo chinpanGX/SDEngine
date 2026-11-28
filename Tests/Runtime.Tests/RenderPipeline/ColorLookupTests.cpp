@@ -7,7 +7,7 @@
 
 #include "Common/GpuTestContext.h"
 
-// Color Lookup（FR-PP-04）の GPU の値と CPU の参照の比較。ストリップは手続きで作り、シェーダ側
+// Color Lookup の GPU の値と CPU の参照の比較。ストリップは手続きで作り、シェーダ側
 // （Runtime/Shaders/ColorLookupReadback.hlsl の ColorLookupFetch）と同じ式にそろえる。
 
 namespace

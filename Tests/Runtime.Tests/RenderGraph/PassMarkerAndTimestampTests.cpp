@@ -71,7 +71,7 @@ namespace
         return names;
     }
 
-    // FR-RG-03 のダミーパス（カリングされる）を含む 4 パスのグラフを 1 フレーム描く。
+    // ダミーパス（カリングされる）を含む 4 パスのグラフを 1 フレーム描く。
     class Fixture
     {
       public:

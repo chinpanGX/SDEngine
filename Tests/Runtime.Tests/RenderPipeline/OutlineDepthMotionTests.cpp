@@ -12,7 +12,7 @@
 
 #include "DeferredTestFixture.h"
 
-// Toon のアウトライン（FR-TOON-04）の GPU の確認。アウトラインの画素で Depth が書かれ、Scene Color が変わり、
+// Toon のアウトラインの GPU の確認。アウトラインの画素で Depth が書かれ、Scene Color が変わり、
 // Motion Vectors が書かれ、Debug Layer が静かなこと。アウトラインの HLSL は、ここで初めて実行時にコンパイルされる。
 
 namespace
@@ -81,7 +81,7 @@ namespace
             if (outlined.depth[x] != none.depth[x])
             {
                 ++changed;
-                // アウトラインの画素は Scene Color が変わり、Motion Vectors が球の動きと同じ向きと量で書かれる（D-RND-10）。
+                // アウトラインの画素は Scene Color が変わり、Motion Vectors が球の動きと同じ向きと量で書かれる。
                 CHECK(outlined.frame.scene_color.At(x, ROW, 0) != none.frame.scene_color.At(x, ROW, 0));
                 // Approx の許容は scale(1.0) を含み、body_u（約 0.02）では緩すぎるため、本体の動きとの比で直接比べる。
                 const float u = outlined.frame.motion_vectors.At(x, ROW, 0);
@@ -94,12 +94,12 @@ namespace
     }
 }
 
-TEST_CASE("world coordinates outline writes depth and color on the silhouette") // FR-TOON-04
+TEST_CASE("world coordinates outline writes depth and color on the silhouette")
 {
     CheckOutlineWritesDepth(Asset::OutlineWidthMode::WorldCoordinates);
 }
 
-TEST_CASE("screen coordinates outline writes depth and color on the silhouette") // FR-TOON-04
+TEST_CASE("screen coordinates outline writes depth and color on the silhouette")
 {
     CheckOutlineWritesDepth(Asset::OutlineWidthMode::ScreenCoordinates);
 }

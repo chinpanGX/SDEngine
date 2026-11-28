@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-07（補助）: Volume の Profile の欄に、既にある Profile を割り当てる。ドロップと選択リスト。profile は GUID の文字列で保存する（D-VOL-11）。
+// アセット参照フィールドの割り当て（補助）: Volume の Profile の欄に、既にある Profile を割り当てる。ドロップと選択リスト。profile は GUID の文字列で保存する。
 public sealed class VolumeProfileAssignTests
 {
     [Fact]

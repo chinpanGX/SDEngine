@@ -9,10 +9,10 @@
 
 namespace SDEngine::Asset
 {
-    // VRM 1.0 を読んだ CPU のデータ。GPU への転送は RenderPipeline が行う（D-ENG-53）。
+    // VRM 1.0 を読んだ CPU のデータ。GPU への転送は RenderPipeline が行う。
     struct VrmModel
     {
-        // glTF の部分（メッシュ、ノードの木、テクスチャ）。座標は ImportGltf と同じく左手系（D-CNV-01）。
+        // glTF の部分（メッシュ、ノードの木、テクスチャ）。座標は ImportGltf と同じく左手系。
         ModelData model;
         // model.materials と同じ並び（glTF の materials と同じ順）。
         std::vector<MToonMaterialDesc> materials;

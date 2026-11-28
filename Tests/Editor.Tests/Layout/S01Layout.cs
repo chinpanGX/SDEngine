@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Layout;
 namespace SDEngine.Editor.Tests.Layout;
 
 /// <summary>
-/// S-01（22_エディタ共通 4 章）の図の文字数から作った期待値。
+/// 既定レイアウトの図の文字数から作った期待値。
 /// 横は左 19 文字、中央 45 文字、右 20 文字を 84 で割って 0.23 / 0.54 / 0.24。
 /// 縦は Hierarchy と Scene の段が 11 行、下段が 3 行で 0.79 / 0.21。
 /// </summary>

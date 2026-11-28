@@ -20,9 +20,9 @@ public sealed class VrmMaterialValueChangedEventArgs(int materialIndex, string k
 }
 
 /// <summary>
-/// VRM のマテリアルの上書き（FR-TOON-07）。値は <c>.vrm</c> の glb の JSON（VRMC_materials_mtoon）の既定値の上に、横の <c>.meta</c> の
+/// VRM のマテリアルの上書き。値は <c>.vrm</c> の glb の JSON（VRMC_materials_mtoon）の既定値の上に、横の <c>.meta</c> の
 /// <c>vrmMaterialOverrides</c> を重ねて読む。編集はメモリに入れ、保存で <c>.meta</c> だけを書く（<c>.vrm</c> は書き換えない）。
-/// キーは VRMC_materials_mtoon / glTF の項目名。数値は 1 要素、色は r、g、b、a の 4 要素、bool は 0 か 1、列挙は整数（D-ENG-61、D-EDT-29）。
+/// キーは VRMC_materials_mtoon / glTF の項目名。数値は 1 要素、色は r、g、b、a の 4 要素、bool は 0 か 1、列挙は整数。
 /// </summary>
 public sealed class VrmMaterialOverrides : ISavableAsset
 {
@@ -87,7 +87,7 @@ public sealed class VrmMaterialOverrides : ISavableAsset
 
     public string MaterialName(int index) => index >= 0 && index < _names.Count ? _names[index] : $"Material {index}";
 
-    /// <summary>上書き、無ければ glb の値、それも無ければ S-11 の既定値。</summary>
+    /// <summary>上書き、無ければ glb の値、それも無ければ MToon の既定値。</summary>
     public float[] Get(int materialIndex, string key)
     {
         if (_overrides.TryGetValue(materialIndex, out var set) && set.TryGetValue(key, out var value))
@@ -143,7 +143,7 @@ public sealed class VrmMaterialOverrides : ISavableAsset
         }
     }
 
-    /// <summary>テクスチャを GUID の参照で上書きする（D-EDT-37）。</summary>
+    /// <summary>テクスチャを GUID の参照で上書きする。</summary>
     public void SetTexture(int materialIndex, string key, string guid)
     {
         if (!_textureOverrides.TryGetValue(materialIndex, out var set))

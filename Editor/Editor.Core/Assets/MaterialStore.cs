@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// 開いている Material の置き場（FR-INS-08）。パス（プロジェクトの根からの相対。<c>/</c> 区切り）から <see cref="MaterialDocument"/> を引く。
+/// 開いている Material の置き場。パス（プロジェクトの根からの相対。<c>/</c> 区切り）から <see cref="MaterialDocument"/> を引く。
 /// 同じパスは同じ <see cref="MaterialDocument"/> を返す（共有アセット）。引いた Material は未保存の一覧（<see cref="DirtyAssetTracker"/>）に
 /// 登録するので、保存の操作で書かれる。<c>Assets/</c> の外（<c>Tests/Data/</c>）のファイルも開ける。
 /// </summary>
@@ -11,7 +11,7 @@ public sealed class MaterialStore(string projectRoot, DirtyAssetTracker? tracker
 
     public string ProjectRoot { get; } = projectRoot;
 
-    /// <summary>Material がファイルに書かれたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う（FR-PRJ-03）。</summary>
+    /// <summary>Material がファイルに書かれたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う。</summary>
     public event Action<string>? FileWritten;
 
     /// <summary>開いている Material すべて（全体送りで、未保存の編集を運ぶ用）。</summary>

@@ -3,9 +3,9 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Connection;
 
-// FR-EDT-15 の受け入れ条件 1（L2。UI 自動化）。本物の Editor.exe が実際の Runtime.exe（--null-render）を起動してつなぎ、
-// そのランタイムを強制終了する。ステータスバーが Stopped になり、Scene View のパネルに S-15 の表示と再起動ボタンが出る。
-// 押すのは UI Automation の Invoke（本物のマウスは使わない。D-PH-31）。
+// ランタイム停止時の継続（L2。UI 自動化）。本物の Editor.exe が実際の Runtime.exe（--null-render）を起動してつなぎ、
+// そのランタイムを強制終了する。ステータスバーが Stopped になり、Scene View のパネルに 停止の表示と再起動ボタンが出る。
+// 押すのは UI Automation の Invoke（本物のマウスは使わない）。
 public sealed class RuntimeStoppedUiTests
 {
     private const string ConnectionStatusId = "Status.Connection";
@@ -31,7 +31,7 @@ public sealed class RuntimeStoppedUiTests
         // エディタのプロセスは生きている（ウィンドウが応答する）。
         Assert.True(app.MainWindow.IsAvailable);
 
-        // 再起動のボタン（UIA の Invoke）で、Connected に戻る。自動では戻らない（X-15）ので、押すまでは Stopped のまま。
+        // 再起動のボタン（UIA の Invoke）で、Connected に戻る。自動では戻らないので、押すまでは Stopped のまま。
         Thread.Sleep(1500);
         Assert.Equal("Runtime: Stopped", app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId(ConnectionStatusId))?.Name);
         button.AsButton().Invoke();

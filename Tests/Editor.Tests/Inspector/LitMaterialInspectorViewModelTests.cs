@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-08（補助）: 行の並び（S-09）、Alpha Clipping で Threshold、値の変更が Undo に 1 つ積まれて未保存になる
+// Material（Lit）の Inspector（補助）: 行の並び、Alpha Clipping で Threshold、値の変更が Undo に 1 つ積まれて未保存になる
 public class LitMaterialInspectorViewModelTests
 {
     private static LitMaterialInspectorViewModel Create(out MaterialDocument material, out UndoStack undo)

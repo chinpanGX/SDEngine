@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Assets;
 
-// FR-PRJ-03 の補助の受け入れ条件: 外部で追加・削除・変更したファイルが一覧と .meta に反映され、自分で書いたファイルは無視される。
+//外部で追加・削除・変更したファイルが一覧と .meta に反映され、自分で書いたファイルは無視される。
 public sealed class AssetWatcherTests : IDisposable
 {
     private readonly AssetProject _project = new();

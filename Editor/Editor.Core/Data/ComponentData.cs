@@ -5,7 +5,7 @@ namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
 /// ファイルに書いてあって型情報が知らないものの控え。
-/// 未知のコンポーネント（全項目）と、型情報から無くなったフィールドを、書き戻すために持つ（21_通信と同期 3.4 節）。
+/// 未知のコンポーネント（全項目）と、型情報から無くなったフィールドを、書き戻すために持つ。
 /// </summary>
 internal sealed class FileExtras
 {
@@ -18,7 +18,7 @@ internal sealed class FileExtras
 }
 
 /// <summary>
-/// コンポーネントの汎用の入れ物（D-ECS-08）: 型の名前と、項目名から値への表。
+/// コンポーネントの汎用の入れ物: 型の名前と、項目名から値への表。
 /// 値は型情報の既定値と同じ形の JsonNode で、コンポーネントごとの C# のクラスは作らない。
 /// </summary>
 public sealed class ComponentData
@@ -35,7 +35,7 @@ public sealed class ComponentData
 
     /// <summary>
     /// 変更の世代番号。作ったときと、<see cref="Set"/>、<see cref="Touch"/> のたびに、プロセスの中で重ならない新しい番号になる。
-    /// digest のキャッシュ（<see cref="Sync.SceneDigestCache"/>）が、変わったエンティティだけ計算し直すために読む（N-21-03）。
+    /// digest のキャッシュ（<see cref="Sync.SceneDigestCache"/>）が、変わったエンティティだけ計算し直すために読む。
     /// </summary>
     public long Revision { get; private set; }
 

@@ -7,15 +7,14 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// <see cref="SyncSession"/> の設定。時間と回数は暫定値（案）で、測った値を記録し、最後の人の確認で決める
-/// （[実装で確定すること](docs/仕様書/実装で確定すること.md)）。
+/// <see cref="SyncSession"/> の設定。時間と回数は暫定値（案）で、測った値を記録し、最後の人の確認で決める。
 /// </summary>
 public sealed record SyncSessionOptions
 {
-    /// <summary>digest を確かめる間隔（暫定値（案）5 秒。N-21-03）。</summary>
+    /// <summary>digest を確かめる間隔（暫定値（案）5 秒）。</summary>
     public TimeSpan DigestInterval { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>いちばん古い未確認の seq を、ack の遅れとみなす長さ（暫定値（案）5 秒。N-21-02）。</summary>
+    /// <summary>いちばん古い未確認の seq を、ack の遅れとみなす長さ（暫定値（案）5 秒）。</summary>
     public TimeSpan AckStallTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>自動の全体送り直しを止める、連続の失敗の数と、送り直しの数（暫定値（案）3 回）。</summary>
@@ -48,7 +47,7 @@ public enum SyncState
 }
 
 /// <summary>
-/// 変更に seq を付けて送り、<c>Ack</c> を待ち、digest で同期のずれを見つけて、全体送り直しをする（FR-EDT-14。21_通信と同期 3.4 節）。
+/// 変更に seq を付けて送り、<c>Ack</c> を待ち、digest で同期のずれを見つけて、全体送り直しをする。
 /// <see cref="IRuntimeChannel"/> として <see cref="EditCommandBuilder"/> に渡すと、ドキュメントの命令に <c>epoch</c> と <c>seq</c> を付けて送る。
 /// ほかのメッセージは、そのまま通す。ランタイムからのメッセージは、<see cref="IRuntimeChannel.MessageReceived"/> でそのまま渡す。
 /// 状態の変更は、チャネルのイベントと同じスレッド（UI スレッド）で起こす。時計は <see cref="TimeProvider"/> で替えられる。
@@ -176,7 +175,7 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
 
     /// <summary>
     /// ランタイムが確認した再生の状態（<c>stopped</c> / <c>playing</c> / <c>paused</c>）。digest の確認は、Stopped のときだけ行う
-    /// （<see cref="WriterPolicy.IsDigestCheckAllowed"/>。X-13）。<see cref="PlaybackViewModel"/> が <c>PlayStateChanged</c> を受けて更新する。
+    /// （<see cref="WriterPolicy.IsDigestCheckAllowed"/>）。<see cref="PlaybackViewModel"/> が <c>PlayStateChanged</c> を受けて更新する。
     /// </summary>
     public string PlayState { get; set; } = Playback.PlaybackViewModel.Stopped;
 
@@ -187,7 +186,7 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
         set => PlayState = value ? Playback.PlaybackViewModel.Playing : Playback.PlaybackViewModel.Stopped;
     }
 
-    /// <summary>ギズモのドラッグ中は digest を送らない（X-13）。</summary>
+    /// <summary>ギズモのドラッグ中は digest を送らない。</summary>
     public bool IsDragging { get; set; }
 
     /// <summary>
@@ -435,7 +434,7 @@ public sealed class SyncSession : IRuntimeChannel, IConnectSync, IDisposable
             }
             reason = _pendingReason;
             SetState(SyncState.Synced);
-            // 送信待ちの編集を、新しい世代の seq 1 から流す。そのあとに digest を確かめる（全体送り直しの直後。N-21-03）。
+            // 送信待ちの編集を、新しい世代の seq 1 から流す。そのあとに digest を確かめる（全体送り直しの直後）。
             var held = _held.ToArray();
             _held.Clear();
             foreach (var envelope in held)

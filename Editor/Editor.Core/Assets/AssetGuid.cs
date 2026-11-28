@@ -1,8 +1,8 @@
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// アセットの GUID（128bit。FR-PRJ-05）。表記はハイフンなし小文字 16 進 32 桁（02_規約 §3.3）。
-/// エンティティの GUID（<see cref="Data.EntityId"/>）とは形式が同じで、別々の表で管理する（D-CNV-07）ので、型も分ける。
+/// アセットの GUID（128bit）。表記はハイフンなし小文字 16 進 32 桁。
+/// エンティティの GUID（<see cref="Data.EntityId"/>）とは形式が同じで、別々の表で管理するので、型も分ける。
 /// </summary>
 public readonly record struct AssetGuid(Guid Value)
 {

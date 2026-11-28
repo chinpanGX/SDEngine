@@ -61,7 +61,7 @@ namespace SDEngine::RenderPipeline
             bool should_retry = false;
         };
 
-        // ワーカーで呼ぶ。D3D12 のデバイスと PipelineCache には触らない（D-ENG-53）。
+        // ワーカーで呼ぶ。D3D12 のデバイスと PipelineCache には触らない。
         CompileOutcome CompileBoth(const ShaderHotReloadOptions::CompileFunction& compile,
                                    const GraphicsPipelineDesc& desc)
         {
@@ -93,13 +93,13 @@ namespace SDEngine::RenderPipeline
             }
             catch (...)
             {
-                // ワーカーの一番外側は、例外を捕まえる境目（D-ENG-24）。握りつぶさずにログの文にする。
+                // ワーカーの一番外側は、例外を捕まえる境目。握りつぶさずにログの文にする。
                 outcome.message = DescribeException(std::current_exception());
             }
             return outcome;
         }
 
-        // 1 つの PSO を作り直す。始めるのはメインスレッド。引数は持ち主になる型で受ける（D-ENG-30）。
+        // 1 つの PSO を作り直す。始めるのはメインスレッド。引数は持ち主になる型で受ける。
         TaskVoid Reload(std::shared_ptr<State> state, PipelineHandle handle)
         {
             for (;;)

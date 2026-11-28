@@ -3,8 +3,8 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Selection;
 
 /// <summary>
-/// 選ばれている <see cref="EntityId"/> の並びと、主の選択（FR-INS-01 の最小の形）。
-/// Hierarchy、Scene View、Inspector が共有する（FR-EDT-10）。消えたエンティティの整理は <see cref="SelectionPruner"/>、ランタイムへの送信は <see cref="SelectionSync"/>。
+/// 選ばれている <see cref="EntityId"/> の並びと、主の選択（最小の形）。
+/// Hierarchy、Scene View、Inspector が共有する。消えたエンティティの整理は <see cref="SelectionPruner"/>、ランタイムへの送信は <see cref="SelectionSync"/>。
 /// </summary>
 public sealed class SelectionService
 {

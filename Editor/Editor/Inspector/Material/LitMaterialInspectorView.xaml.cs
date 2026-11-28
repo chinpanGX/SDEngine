@@ -7,8 +7,8 @@ using SDEngine.Editor.Core.Inspector.Material;
 namespace SDEngine.Editor.Inspector.Material;
 
 /// <summary>
-/// Material（Lit）の Inspector の行の DataTemplate（FR-INS-08）の、イベントの処理。値の丸めと Undo は ViewModel が行うので、ここは入力を渡すだけ。
-/// スライダーのドラッグは、離したときに Undo 1 回（D-EDT-10）。
+/// Material（Lit）の Inspector の行の DataTemplate の、イベントの処理。値の丸めと Undo は ViewModel が行うので、ここは入力を渡すだけ。
+/// スライダーのドラッグは、離したときに Undo 1 回。
 /// </summary>
 public partial class LitMaterialInspectorView : ResourceDictionary
 {

@@ -4,8 +4,7 @@ using Xunit;
 namespace SDEngine.Editor.UiTests;
 
 /// <summary>
-/// 対話のデスクトップが要るテスト。デスクトップが無いとき（サービスやリモートの無人実行）は、理由付きの SKIP にする
-/// （40_検証 3.2「UI 自動化と統合テスト」）。
+/// 対話のデスクトップが要るテスト。デスクトップが無いとき（サービスやリモートの無人実行）は、理由付きの SKIP にする。
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class DesktopFactAttribute : FactAttribute
@@ -21,7 +20,7 @@ public sealed class DesktopFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// 対話のデスクトップと、GPU で描ける本物の Runtime.exe が要るテスト（D-TST-10）。どちらかが無いときは、理由付きの SKIP にする。
+/// 対話のデスクトップと、GPU で描ける本物の Runtime.exe が要るテスト。どちらかが無いときは、理由付きの SKIP にする。
 /// GPU の有無は、Runtime.exe を <c>--frames 1 --debug-layer</c> で起動して、終了コード 0（描けて、Debug Layer のエラーが 0）かで見る。
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]

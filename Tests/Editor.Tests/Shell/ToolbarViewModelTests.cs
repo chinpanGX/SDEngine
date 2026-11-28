@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Shell;
 
-// 受け入れ条件 1（FR-EDT-05）
+// ツールバーの ViewModel
 public sealed class ToolbarViewModelTests
 {
     [Theory]

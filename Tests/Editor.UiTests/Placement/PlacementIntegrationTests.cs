@@ -16,7 +16,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Placement;
 
-// FR-PLC-02 の受け入れ条件 1、2、3、4（L2。GPU と Debug Layer を有効にした本物の Runtime.exe。D-TST-10）。
+// モデルのドラッグ配置（L2。GPU と Debug Layer を有効にした本物の Runtime.exe）。
 // test_placement（y = 0 の床、箱）に、固定のカメラで、指定した画素へのドロップ相当のメッセージ（ランタイムのテスト用の入口。
 // 実際のドラッグとマウスは使わない）を送り、置かれたルートの位置を、CPU で計算した交点と比べる。
 public sealed class PlacementIntegrationTests
@@ -142,16 +142,16 @@ public sealed class PlacementIntegrationTests
             // シーンが届いて描かれるまで、深度の PickAt で待つ。
             await WaitForDepthHitAsync(client, floor);
 
-            // 受け入れ条件 3: 深度から戻した位置の誤差（近い面と遠い面）。箱の上のほうが近い。
+            // 深度から戻した位置の誤差（近い面と遠い面）。箱の上のほうが近い。
             foreach (var (name, pixel, expected) in new[] { ("近い面（箱の上）", boxTop, expectedBoxTop), ("遠い面（床）", floor, expectedFloor) })
             {
                 var pick = await client.AskAsync<PickAt, PickAtResult>(PickAt.MessageType, new PickAt { ViewId = 0, X = pixel.X, Y = pixel.Y, Mode = PickMode.Depth });
                 Assert.True(pick.Hit);
                 var error = Vector3.Distance(ViewCameraState.ReadVector3(pick.Position)!.Value, expected);
-                TestLog.Write(string.Create(CultureInfo.InvariantCulture, $"[MEASURE] FR-PLC-02 Reverse-Z の誤差 {name}: カメラから {Vector3.Distance(s_eye, expected):F2} m で {error:E2} m"));
+                TestLog.Write(string.Create(CultureInfo.InvariantCulture, $"[MEASURE] Reverse-Z の誤差 {name}: カメラから {Vector3.Distance(s_eye, expected):F2} m で {error:E2} m"));
             }
 
-            // 受け入れ条件 1、2: ドロップ相当のメッセージ（OLE のドロップを受けたのと同じ経路）で置き、ルートの位置を調べる。
+            // ドロップ相当のメッセージ（OLE のドロップを受けたのと同じ経路）で置き、ルートの位置を調べる。
             var onFloor = await DropAsync(scene, child, floor, baseline, warnings);
             Assert.True(Vector3.Distance(Position(scene, onFloor), expectedFloor) <= 1e-3f, $"床: {Position(scene, onFloor)} と {expectedFloor}");
             var onBox = await DropAsync(scene, child, boxTop, baseline + 1, warnings);

@@ -4,7 +4,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // Color Lookup のテクスチャの情報（FR-PP-04）。
+    // Color Lookup のテクスチャの情報。
     struct LookupTextureInfo
     {
         bool srgb = false;

@@ -4,7 +4,7 @@
 
 namespace SDEngine::Scene
 {
-    // 再生中の 1、2 キーで、同じエンティティの Animator の Current Clip を切り替える印（FR-PLAY-02）。
+    // 再生中の 1、2 キーで、同じエンティティの Animator の Current Clip を切り替える印。
     // 項目は持たない。書き込みは ClipKeyInputSystem が行う。
     struct ClipKeyInput
     {

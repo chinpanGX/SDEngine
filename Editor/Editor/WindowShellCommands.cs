@@ -13,8 +13,8 @@ using SDEngine.Editor.Registration;
 namespace SDEngine.Editor;
 
 /// <summary>
-/// メニューの行き先のうち、画面だけで済むもの（Exit、About、Window のパネル）と、Undo / Redo（FR-EDT-08）、
-/// シーンの保存と読み込み（New Scene、Open Scene、Save、Save As。FR-EDT-09。AttachSceneFiles でつなぐ）、Hierarchy の Duplicate、Delete、Rename（FR-HIE-04。AttachHierarchy でつなぐ）。ほかは、作る要件で差し替えるまで使えない。
+/// メニューの行き先のうち、画面だけで済むもの（Exit、About、Window のパネル）と、Undo / Redo、
+/// シーンの保存と読み込み（New Scene、Open Scene、Save、Save As。AttachSceneFiles でつなぐ）、Hierarchy の Duplicate、Delete、Rename（AttachHierarchy でつなぐ）。ほかは、作る要件で差し替えるまで使えない。
 /// </summary>
 public sealed class WindowShellCommands : UnavailableShellCommands
 {
@@ -64,7 +64,7 @@ public sealed class WindowShellCommands : UnavailableShellCommands
 
     public override ICommand Rename => _rename;
 
-    /// <summary>File メニューの New Scene、Open Scene、Save、Save As を、シーンの保存と読み込み（FR-EDT-09）につなぐ。保存と読み込みは GUID の表などが要るので、窓の部品より後に作り、あとから呼ぶ。</summary>
+    /// <summary>File メニューの New Scene、Open Scene、Save、Save As を、シーンの保存と読み込みにつなぐ。保存と読み込みは GUID の表などが要るので、窓の部品より後に作り、あとから呼ぶ。</summary>
     public void AttachSceneFiles(SceneFileCommands commands)
     {
         _newScene.SetTarget(commands.NewSceneCommand);
@@ -73,7 +73,7 @@ public sealed class WindowShellCommands : UnavailableShellCommands
         _saveAs.SetTarget(commands.SaveAsCommand);
     }
 
-    /// <summary>Edit メニューの Duplicate、Delete、Rename を、Hierarchy のコマンド（FR-HIE-04）につなぐ。Hierarchy は窓の部品より後に作るので、あとから呼ぶ。</summary>
+    /// <summary>Edit メニューの Duplicate、Delete、Rename を、Hierarchy のコマンドにつなぐ。Hierarchy は窓の部品より後に作るので、あとから呼ぶ。</summary>
     public void AttachHierarchy(HierarchyCommands commands)
     {
         _duplicate.SetTarget(commands.Duplicate);

@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// FR-DBG-02 の受け入れ条件 2（L2）。本物の Editor.exe が、本物の Runtime.exe（GPU と Debug Layer を有効にして描く。D-TST-10）を起動してつなぎ、
+// Display Stats（L2）。本物の Editor.exe が、本物の Runtime.exe（GPU と Debug Layer を有効にして描く）を起動してつなぎ、
 // Rendering Debugger の「Display Stats」に FPS、CPU、GPU の要素があり、再生中に 1 秒のあいだ FPS の文字が 2 回以上変わることを確かめる。
 // GPU や対話のデスクトップが無いときは、理由付きの SKIP になる。
 public sealed class DisplayStatsTests
