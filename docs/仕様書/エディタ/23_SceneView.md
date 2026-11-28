@@ -4,9 +4,9 @@
 |---|---|
 | 対象 | エディタの Scene View: ランタイムの絵の表示、ビューポート内の表示（Stats、グリッド、アイコン、選択アウトライン）、カメラ操作、クリック選択、ギズモ、描画モード |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた。実装中に測る数字は暫定値（案）で進める。[実装で確定すること](../実装で確定すること.md)） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: 受け入れ条件が使うメッセージ（`QueryView`、`QueryViewCamera`、`SetViewOptions.cameraSpeed`、`Picked`、`QueryGizmo`、`InjectInput`）と、F キーの流れを書いた。D-EDT-16、D-EDT-17）（2026-11-22: グリッドの面と間隔、アイコンの画像の出どころ、Local Volume のギズモの表示の条件と形を書いた。D-PH-15）（2026-11-22: 選択アウトラインと Local Volume のギズモの色を決めた。D-EDT-18）（2026-11-22: Gizmos メニューに Volume の項目を足し、Local Volume のギズモの「Gizmos が有効なら」をその項目と読むことにした。D-EDT-22）（2026-11-23: ビューポート内のアイコンの作り方（エディタのアイコンのフォントを ImGui の atlas に読み込む）を書いた。D-PH-37） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: 受け入れ条件が使うメッセージ（`QueryView`、`QueryViewCamera`、`SetViewOptions.cameraSpeed`、`Picked`、`QueryGizmo`、`InjectInput`）と、F キーの流れを書いた。D-EDT-16、D-EDT-17）（2026-11-22: グリッドの面と間隔、アイコンの画像の出どころ、Local Volume のギズモの表示の条件と形を書いた。D-PH-15）（2026-11-22: 選択アウトラインと Local Volume のギズモの色を決めた。D-EDT-18）（2026-11-22: Gizmos メニューに Volume の項目を足し、Local Volume のギズモの「Gizmos が有効なら」をその項目と読むことにした。D-EDT-22）（2026-11-23: ビューポート内のアイコンの作り方（エディタのアイコンのフォントを ImGui の atlas に読み込む）を書いた。D-PH-37）（2026-11-28: Scene View の背景を決めた。D-EDT-39） |
 | 作成日 | 2026-11-20 |
-| 出典 | 草案/01_requirements.md（FR-SV-01〜08）、草案/02_wireframes.md（S-01、S-05、S-15）、草案/03_decisions.md（D-EDT-06、D-ENG-08、D-EDT-12、D-SCOPE-11、D-SCOPE-13）、草案/04_open_issues.md（Q-VP-01〜07、Q-EDT-14、Q-PLC-01、02、R-05、R-15）、草案/06_confirmed_requirements.md（§3.2、§3.3）、草案/未確認事項.md（U-02、U-03、U-13）、[決定記録.md](../../1次情報/決定記録.md)（D-EDT-16、D-EDT-17、D-PH-15）、作業の計画の決めたこと（[FR-SV-02](../../実装計画/03_エディタの土台とVolume/FR-SV-02.md)、[FR-SV-07](../../実装計画/03_エディタの土台とVolume/FR-SV-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節。[決定記録.md](../../1次情報/決定記録.md)（D-EDT-22、D-PH-37） |
+| 出典 | 草案/01_requirements.md（FR-SV-01〜08）、草案/02_wireframes.md（S-01、S-05、S-15）、草案/03_decisions.md（D-EDT-06、D-ENG-08、D-EDT-12、D-SCOPE-11、D-SCOPE-13）、草案/04_open_issues.md（Q-VP-01〜07、Q-EDT-14、Q-PLC-01、02、R-05、R-15）、草案/06_confirmed_requirements.md（§3.2、§3.3）、草案/未確認事項.md（U-02、U-03、U-13）、[決定記録.md](../../1次情報/決定記録.md)（D-EDT-16、D-EDT-17、D-PH-15）、作業の計画の決めたこと（[FR-SV-02](../../実装計画/03_エディタの土台とVolume/FR-SV-02.md)、[FR-SV-07](../../実装計画/03_エディタの土台とVolume/FR-SV-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節。[決定記録.md](../../1次情報/決定記録.md)（D-EDT-22、D-PH-37、D-EDT-39） |
 
 ## 1. 目的と範囲
 
@@ -112,6 +112,12 @@
 | ID | 決定 | 出典 |
 |---|---|---|
 | D-PH-37（該当部分） | 「迷うが進められる」項目を、おすすめの案で決めた。この仕様書に関わるもの: ビューポート内のライト・カメラ・Volume のアイコン（FR-SV-02）は、画像のファイルを作らず、エディタのツールバーと同じフォント `Editor/Editor/Fonts/MaterialSymbolsOutlined.ttf` を Runtime.exe が実行時に ImGui のフォントの atlas に読み込み、その字形（Light は lightbulb、Camera は videocam、Volume は tune）を画面上で一定の大きさ（20 画素）で描く。フォントはビルドで Runtime.exe の出力に写し、台帳は FR-EDT-05 で載せた `Editor/Editor/Fonts/` の項目を使う | 決定記録（D-PH-37。2026-11-23）、作業の計画の決めたこと（[FR-SV-02](../../実装計画/03_エディタの土台とVolume/FR-SV-02.md)）。利用者の指示（2026-11-23）:「24件もまとめて直して。迷うが進められるならおすすめでいいかな」 |
+
+### 3.8 2026-11-28 の決定（決定記録）
+
+| ID | 決定 | 出典 |
+|---|---|---|
+| D-EDT-39（該当部分） | Scene View の背景は、シーンに空（Physically Based Sky）があれば空を描き、無ければ Background Color の既定の色（sRGB で R=64、G=128、B=191）で塗る。この色は露出とトーンマップの影響を受けない表示色として塗る。本文は [25_Inspector.md](25_Inspector.md) の 3.8 節 | 決定記録 D-EDT-39（2026-11-28、利用者の決定） |
 
 ## 4. 画面
 
