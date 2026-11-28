@@ -16,4 +16,4 @@ Material:
     - _Surface: 0
     m_Colors:
     - _BaseColor: {r: 0, g: 0, b: 0, a: 1}
-    - _EmissionColor: {r: 22118.4, g: 22118.4, b: 22118.4, a: 1}
+    - _EmissionColor: {r: 7680, g: 7680, b: 7680, a: 1}
