@@ -22,6 +22,7 @@
 #include "RenderPipeline/EditorPasses/PickReadback.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/ModelLibrary.h"
 
@@ -57,6 +58,10 @@ namespace SDEngine::App
         // game_view_state を作ったときのバックバッファの形式。HDR Output で変わったら作り直す（FR-PP-07）。
         SDEngine::RenderHardwareInterface::Format game_view_format{};
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> game_depth;
+        // TAA の履歴（FR-RND-06）。main_history はヘッドレスとエディタのメインのビュー、game_history は Game View。
+        // Scene View のカメラは Anti-aliasing が None なので、main_history に触れない。
+        SDEngine::RenderPipeline::TemporalHistory main_history;
+        SDEngine::RenderPipeline::TemporalHistory game_history;
         SDEngine::RenderGraph::RenderGraph game_graph;
         SDEngine::RenderHardwareInterface::GpuMarkers game_graph_markers;
         // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed

@@ -813,11 +813,21 @@ namespace SDEngine::RenderPipeline
                                          view.width, view.height),
                    "TAA の履歴を作れない"))
         {
+            // 前のカメラが無い（最初のフレームかカメラの切り替え）と、履歴の位置が求まらないので捨てる。
+            if (!view.previous_camera)
+            {
+                view.temporal_history->valid = false;
+            }
             this->active_post->taa_inputs.history = view.temporal_history;
             frame.jitter = GetHaltonJitter(view.temporal_history->frame_index);
             frame.jittered_view_projection =
                 Multiply(view.camera->GetViewMatrix(),
                          ApplyJitter(view.camera->GetProjectionMatrix(aspect), frame.jitter, view.width, view.height));
+        }
+        else if (view.temporal_history != nullptr)
+        {
+            // TAA なしで描いたフレームの間に、履歴は古くなる。None から TAA に戻したフレームで使わない。
+            view.temporal_history->valid = false;
         }
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;

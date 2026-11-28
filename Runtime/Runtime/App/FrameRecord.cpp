@@ -106,6 +106,7 @@ namespace SDEngine::App
             scene_graph.SetImportedTexture(output_handle, back_buffer);
             RenderPipeline::RenderView render_view = RenderPipeline::MakeRenderView(
                 render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), render.scene_view->depth.get());
+            render_view.temporal_history = &render.scene_view->main_history;
             // 描画モードとデバッグ表示（FR-SV-08）。エディタにつないでいないときは、Shaded と None。
             if (context.view_tools.camera_service)
             {

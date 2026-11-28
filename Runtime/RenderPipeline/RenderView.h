@@ -22,6 +22,7 @@ namespace SDEngine::RenderPipeline
         // 描くカメラ。無いときは、深度のクリアだけをする。
         std::optional<Camera> camera;
         // 前のフレームのカメラ（モーションベクトル用）。無いときは camera と同じ。
+        // 無いフレーム（最初のフレーム、カメラの切り替え）は、TAA の履歴を捨てる（FR-RND-06）。
         std::optional<Camera> previous_camera;
         // 出力の大きさ。深度のテクスチャと同じ。
         uint32_t width = 0;
