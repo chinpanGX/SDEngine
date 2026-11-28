@@ -8,13 +8,12 @@
 
 TEST_CASE("Agility SDK headers come before the Windows SDK ones")
 {
-    // Windows SDK 10.0.26100 の d3d12.h は 620 より古い。620 なら Agility SDK のヘッダを読んでいる（D-ENG-02）
+    // Windows SDK 10.0.26100 の d3d12.h は 620 より古い。620 なら Agility SDK のヘッダを読んでいる
     CHECK(D3D12_SDK_VERSION == 620);
 }
 
 TEST_CASE("Dear ImGui is the docking branch")
 {
-    // D-ENG-08
 #ifdef IMGUI_HAS_DOCK
     CHECK(true);
 #else
