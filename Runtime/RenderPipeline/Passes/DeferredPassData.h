@@ -29,6 +29,7 @@ namespace SDEngine::RenderPipeline
     class AerialPerspectiveLut;
     class AtmosphereLuts;
     class ClusteredLightCuller;
+    class SurfaceCache;
 
     // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
     struct DeferredDrawItem
@@ -171,5 +172,7 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle scene_color;
         // デバッグ表示のパスが作る、線形の値の描画先（DebugViewMode が None のときは無効）。
         RenderGraph::TextureHandle debug_view;
+        // SCGI のキャッシュ（FR-GI-03）。無ければ SurfaceCacheGI の機能は何も足さない。
+        SurfaceCache* surface_cache = nullptr;
     };
 }

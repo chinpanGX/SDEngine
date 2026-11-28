@@ -119,6 +119,7 @@
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
     <RaytracingShader Include="$(SDRoot)Runtime\Shaders\Raytracing\*.*" />
     <PathTracerShader Include="$(SDRoot)Runtime\Shaders\PathTracer\*.*" />
+    <SurfaceCacheShader Include="$(SDRoot)Runtime\Shaders\SurfaceCache\*.*" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
@@ -127,6 +128,7 @@
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PathTracerShader)" DestinationFolder="$(OutDir)Shaders\PathTracer" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SurfaceCacheShader)" DestinationFolder="$(OutDir)Shaders\SurfaceCache" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

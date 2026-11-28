@@ -174,5 +174,6 @@
     "source": "FR-ANIM-02"
   },
   "path_tracer_uniform_sky_irradiance": { "value": 0.01, "unit": "ratio", "description": "一様な空の下の大きい平面の放射照度と、解析解（π × 放射輝度）の相対差の上限（暫定）", "source": "FR-GI-02" },
-  "path_tracer_seed_difference": { "value": 0.01, "unit": "ratio", "description": "seed だけが違う 4096 spp の 2 枚の相対平均差の上限（暫定）", "source": "FR-GI-02" }
+  "path_tracer_seed_difference": { "value": 0.01, "unit": "ratio", "description": "seed だけが違う 4096 spp の 2 枚の相対平均差の上限（暫定）", "source": "FR-GI-02" },
+  "scgi_color_bleeding_red_over_green": { "value": 1.2, "unit": "ratio", "description": "コーネルボックスの赤い壁のそばの床のパッチの放射照度の R/G の下限", "source": "D-TST-04、FR-GI-03" }
 }

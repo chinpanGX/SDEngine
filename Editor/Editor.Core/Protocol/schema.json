@@ -1,5 +1,5 @@
 {
-  "schemaHash": "d330020756715ef3",
+  "schemaHash": "b7c3ce5b0408de53",
   "builtinAssets": {
     "assets": [
       {
@@ -1029,6 +1029,19 @@
       ]
     },
     {
+      "name": "SurfaceCacheState",
+      "values": [
+        {
+          "name": "Disabled",
+          "value": 0
+        },
+        {
+          "name": "Enabled",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "SyncFailCode",
       "values": [
         {
@@ -1408,6 +1421,73 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "PhysicallyBasedSky"
+    },
+    {
+      "category": "Lighting",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "Enabled"
+          },
+          "enum": "SurfaceCacheState",
+          "ftype": "enum",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 64.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 1.0
+          },
+          "name": "size"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 2.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              16.0
+            ]
+          },
+          "name": "sampleCount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.899999976
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "temporalSmoothing"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "distanceFallback"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "SurfaceCacheGlobalIllumination"
     }
   ]
 }

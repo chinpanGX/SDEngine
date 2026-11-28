@@ -34,69 +34,12 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/TextureUploader.h"
 
+#include "RenderPipeline/PathTracerTestScene.h"
+
 // リファレンスのパストレーサ（FR-GI-02）。
 namespace
 {
-    using namespace SDEngine;
-    using namespace SDEngine::RenderPipeline;
-    namespace Rhi = SDEngine::RenderHardwareInterface;
-
-    constexpr float PI = 3.14159265358979f;
-    // 組み込みモデルのメッシュの番号（Asset::BuiltinAssets の並び）。
-    constexpr uint32_t CUBE_MESH = 0;
-    constexpr uint32_t SPHERE_MESH = 1;
-    constexpr uint32_t PLANE_MESH = 2;
-    constexpr int64_t MATERIAL_FILE_ID = 2100000;
-
-    struct FrameGuard
-    {
-        Rhi::FrameResources* frames = nullptr;
-        ~FrameGuard()
-        {
-            if (frames != nullptr)
-            {
-                (void)frames->WaitIdle();
-            }
-        }
-    };
-
-    // テストが共有する GPU の部品。組み込みモデルは作るときに送る。
-    struct Harness
-    {
-        explicit Harness(Tests::GpuTestContext& context) : gpu(context)
-        {
-            Rhi::CreateDefaultSamplers(this->gpu.GetDevice(), this->gpu.GetHeap());
-            auto created = Rhi::FrameResources::Create(this->gpu.GetDevice());
-            REQUIRE(created.has_value());
-            this->frames = std::move(*created);
-            this->guard.frames = this->frames.get();
-            this->textures =
-                std::make_unique<TextureUploader>(this->gpu.GetDevice(), this->gpu.GetHeap(), *this->frames);
-            this->uploader = std::make_unique<ModelUploader>(this->gpu.GetDevice(), this->gpu.GetHeap(), *this->frames,
-                                                             *this->textures);
-            const std::filesystem::path data = std::filesystem::path(Tests::TestDataPath("Material")).parent_path();
-            this->registry.Scan(data, "Material");
-            auto cache = MaterialCache::Create(*this->textures, this->registry, data);
-            REQUIRE(cache.has_value());
-            this->materials = std::move(*cache);
-
-            REQUIRE(this->frames->BeginFrame().has_value());
-            auto uploaded = this->uploader->Upload(Asset::BuiltinAssets::CreateModelData());
-            REQUIRE(uploaded.has_value());
-            this->models.push_back(std::move(*uploaded));
-            REQUIRE(this->frames->EndFrame().has_value());
-            REQUIRE(this->frames->WaitIdle().has_value());
-        }
-
-        Tests::GpuTestContext& gpu;
-        std::unique_ptr<Rhi::FrameResources> frames;
-        FrameGuard guard;
-        std::unique_ptr<TextureUploader> textures;
-        std::unique_ptr<ModelUploader> uploader;
-        Asset::AssetRegistry registry;
-        std::unique_ptr<MaterialCache> materials;
-        std::vector<GpuModel> models;
-    };
+    using namespace PathTracerTestSupport;
 
     // 目標の spp まで蓄積して、RGBA（RGB が平均、A が spp）を返す。
     std::vector<float> RenderPathTraced(Harness& harness, const RenderScene& scene, const PathTracerSettings& settings,
@@ -149,67 +92,6 @@ namespace
     float Luminance(const float* rgba)
     {
         return 0.2126f * rgba[0] + 0.7152f * rgba[1] + 0.0722f * rgba[2];
-    }
-
-    Float4 AxisAngle(const Float3& axis, float degrees)
-    {
-        const float half = degrees * PI / 360.0f;
-        const float s = std::sin(half);
-        return {axis.x * s, axis.y * s, axis.z * s, std::cos(half)};
-    }
-
-    void AddMesh(RenderScene& scene, uint32_t mesh, const Matrix4x4& world, const std::string& guid)
-    {
-        RenderMeshItem item;
-        item.world = world;
-        item.previous_world = world;
-        item.model = 0;
-        item.mesh = mesh;
-        if (!guid.empty())
-        {
-            const auto parsed = Guid::Parse(guid);
-            REQUIRE(parsed.has_value());
-            item.material_first = static_cast<uint32_t>(scene.materials.size());
-            item.material_count = 1;
-            scene.materials.push_back({.asset = {.guid = *parsed, .file_id = MATERIAL_FILE_ID}});
-        }
-        scene.meshes.push_back(item);
-    }
-
-    Matrix4x4 MakeWorld(const Float3& scale, const Float4& rotation, const Float3& position)
-    {
-        return Multiply(Multiply(MakeScaling(scale), MakeRotation(rotation)), MakeTranslation(position));
-    }
-
-    // Cornell Box（Tests/Scenes/test_cornell_box.scene と同じ配置）。x は -2.75 から 2.75、y と z は 0 から 5.5。
-    // 左の壁が赤、右の壁が緑。天井の下に Spot ライトを 1 つ置く。
-    RenderScene MakeCornellBox()
-    {
-        const std::string white = "6a00000000000000000000000000c0b1";
-        const std::string red = "6a00000000000000000000000000c0b2";
-        const std::string green = "6a00000000000000000000000000c0b3";
-        const Float4 identity = {0, 0, 0, 1};
-        // Plane は 10 m 四方。
-        const Float3 wall = {0.55f, 0.55f, 0.55f};
-        RenderScene scene;
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, identity, {0, 0, 2.75f}), white);
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, identity, {0, 5.5f, 2.75f}), white);
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({1, 0, 0}, 90), {0, 2.75f, 5.5f}), white);
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({0, 0, 1}, 90), {-2.75f, 2.75f, 2.75f}), red);
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({0, 0, 1}, 90), {2.75f, 2.75f, 2.75f}), green);
-        AddMesh(scene, CUBE_MESH, MakeWorld({1.65f, 3.3f, 1.65f}, AxisAngle({0, 1, 0}, 17), {-0.9f, 1.65f, 3.5f}),
-                white);
-        AddMesh(scene, CUBE_MESH, MakeWorld({1.65f, 1.65f, 1.65f}, AxisAngle({0, 1, 0}, -17), {0.9f, 0.825f, 1.7f}),
-                white);
-        scene.lights.push_back({.type = RenderLightType::Spot,
-                                .position = {0, 5.4f, 2.75f},
-                                .to_light = {0, 1, 0},
-                                .color = {1, 1, 1},
-                                .intensity = 2000.0f,
-                                .range = 20.0f,
-                                .spot_angle = 120.0f});
-        scene.camera = RenderCamera{.camera = Camera::LookAt({0, 2.75f, -5.0f}, {0, 2.75f, 2.75f}, {0, 1, 0})};
-        return scene;
     }
 }
 

@@ -188,7 +188,7 @@ public sealed class RenderPipelineAssetReferenceRow : RenderPipelineAssetRow
 public sealed class RenderPipelineAssetFeaturesRow : RenderPipelineAssetRow
 {
     /// <summary>足せる Renderer Feature の名前（Renderer Feature が増えたら、ここに足す）。</summary>
-    public static readonly IReadOnlyList<string> AvailableFeatures = ["Toon (MToon)", "SurfaceCacheGiFeature"];
+    public static readonly IReadOnlyList<string> AvailableFeatures = ["Toon (MToon)", "Surface Cache GI"];
 
     internal RenderPipelineAssetFeaturesRow(string label, RenderPipelineAssetInspectorViewModel owner)
         : base(label, owner)

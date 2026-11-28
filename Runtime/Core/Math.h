@@ -19,6 +19,14 @@ namespace SDEngine
         [[nodiscard]] friend bool operator==(const Float3&, const Float3&) = default;
     };
 
+    struct Int3
+    {
+        int32_t x = 0;
+        int32_t y = 0;
+        int32_t z = 0;
+        [[nodiscard]] friend bool operator==(const Int3&, const Int3&) = default;
+    };
+
     struct Double3
     {
         double x = 0;

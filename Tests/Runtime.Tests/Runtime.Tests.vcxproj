@@ -68,6 +68,8 @@
 <ClCompile Include="RenderPipeline\RayTracedShadowTests.cpp" />
     <ClCompile Include="RenderPipeline\PathTracerRandomTests.cpp" />
     <ClCompile Include="RenderPipeline\PathTracerTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheKeyTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\GpuTestContext.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
@@ -287,6 +289,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Asset\VrmTestHelpers.h" />
+    <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />
@@ -324,6 +327,7 @@
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
     <RaytracingShader Include="$(SDRoot)Runtime\Shaders\Raytracing\*.*" />
     <PathTracerShader Include="$(SDRoot)Runtime\Shaders\PathTracer\*.*" />
+    <SurfaceCacheShader Include="$(SDRoot)Runtime\Shaders\SurfaceCache\*.*" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
@@ -332,6 +336,7 @@
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PathTracerShader)" DestinationFolder="$(OutDir)Shaders\PathTracer" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SurfaceCacheShader)" DestinationFolder="$(OutDir)Shaders\SurfaceCache" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>
