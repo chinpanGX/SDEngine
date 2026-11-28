@@ -14,8 +14,6 @@
     <PackageReference Include="Dirkster.AvalonDock" />
     <PackageReference Include="Dirkster.AvalonDock.Serializer.Xml" />
     <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" />
-    <PackageReference Include="FlaUI.Core" />
-    <PackageReference Include="FlaUI.UIA3" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Editor\Editor\Editor.csproj" />
