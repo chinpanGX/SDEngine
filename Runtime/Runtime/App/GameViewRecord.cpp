@@ -57,9 +57,20 @@ namespace SDEngine::App
         const bool has_camera = view_tools.game_camera && view_tools.game_camera->is_main;
         if (has_camera && layout.render_width != 0 && layout.render_height != 0)
         {
-            if (!view.game_view_state)
+            // 無いか、バックバッファの形式が変わったら（HDR Output。FR-PP-07）作る。Final の PSO が形式ごとのため。
+            if (!view.game_view_state || view.game_view_format != target.GetFormat())
             {
-                auto created = view.deferred->CreateViewRenderState();
+                // 作り直すときは、GPU が使い終えてから放す。
+                if (view.game_view_state)
+                {
+                    if (const auto idle = graphics.frames->WaitIdle(); !idle)
+                    {
+                        LogError(std::format("Game View の状態を放せない: {}", DescribeHresult(idle.error())));
+                        return 1;
+                    }
+                }
+                view.game_view_format = target.GetFormat();
+                auto created = view.deferred->CreateViewRenderState(target.GetFormat());
                 if (!created)
                 {
                     LogError(std::format("Game View の状態を作れない: {}", DescribeHresult(created.error())));
@@ -130,7 +141,9 @@ namespace SDEngine::App
                 return 1;
             }
         }
-        if (view.overlay)
+        // shortcut: オーバーレイの PSO は SDR の形式だけなので、HDR の出力では Stats と「カメラなし」を描かない,
+        // HDR の Game View にも出すときは、EditorOverlay に出力の形式ごとの PSO を持たせる。
+        if (view.overlay && target.GetFormat() == RenderHardwareInterface::SwapChain::FORMAT)
         {
             const RenderPipeline::EditorOverlayOptions options{.draw_grid = false,
                                                                .draw_icons = false,

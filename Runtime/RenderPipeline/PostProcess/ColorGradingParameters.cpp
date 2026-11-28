@@ -135,21 +135,12 @@ namespace SDEngine::RenderPipeline
         out_lms[2] = 1.08728f / s;
     }
 
-    ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack, bool& agx_warned)
+    ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack)
     {
         ColorGradingParameters result;
 
         const Tonemapping& tonemapping = stack.Get<Tonemapping>();
-        TonemappingMode mode = tonemapping.IsActive() ? tonemapping.mode.value : TonemappingMode::None;
-        if (mode == TonemappingMode::AgX)
-        {
-            if (!agx_warned) // 警告は呼び出し側が持つフラグで 1 回だけ（FR-PP-07 まで None と同じ）
-            {
-                agx_warned = true;
-                LogWarning("Tonemapping の AgX は未実装（FR-PP-07）。None として扱う");
-            }
-            mode = TonemappingMode::None;
-        }
+        const TonemappingMode mode = tonemapping.IsActive() ? tonemapping.mode.value : TonemappingMode::None;
         result.tonemapping_mode = static_cast<int32_t>(mode);
 
         const WhiteBalance& white_balance = stack.Get<WhiteBalance>();

@@ -58,6 +58,19 @@ public sealed class RenderPipelineAssetSerializerTests : IDisposable
     }
 
     [Fact]
+    public void Hdr_output_defaults_to_off_and_is_written_and_read_as_an_integer()
+    {
+        var document = RenderPipelineAssetSerializer.Read(Known(), "known.renderpipeline");
+        Assert.Equal(0, document.Values.HdrOutput);
+
+        new UndoStack().Execute(RenderPipelineAssetCommands.Set(document, "Set HDR Output", v => v with { HdrOutput = 1 }));
+        var text = RenderPipelineAssetSerializer.Write(document);
+
+        Assert.Contains("m_HdrOutput: 1", text, StringComparison.Ordinal);
+        Assert.Equal(1, RenderPipelineAssetSerializer.Read(text, "known.renderpipeline").Values.HdrOutput);
+    }
+
+    [Fact]
     public void Edited_values_survive_save_and_load_and_undo_clears_dirty()
     {
         var path = Path.Combine(_root, "Assets", "Settings", "A.renderpipeline");

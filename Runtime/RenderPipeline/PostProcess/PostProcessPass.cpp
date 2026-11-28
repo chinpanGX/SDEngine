@@ -15,6 +15,7 @@
 #include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
+#include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -39,7 +40,7 @@ namespace SDEngine::RenderPipeline
                               uint32_t width, uint32_t height, float camera_ev100, bool dither,
                               RenderGraph::TextureHandle scene_color, RenderGraph::TextureHandle output)
     {
-        state.parameters = MakeColorGradingParameters(stack, state.agx_warned);
+        state.parameters = MakeColorGradingParameters(stack);
         state.width = width;
         state.height = height;
         state.camera_ev100 = camera_ev100;
@@ -52,6 +53,11 @@ namespace SDEngine::RenderPipeline
         FillUberEffects(stack, s->bloom_plan, s->uber_constants);
         s->final_constants = {};
         FillFinalEffects(stack, state.frame, s->final_constants);
+        // HDR 出力の Paper White と範囲（FR-PP-07）。SDR の符号化のときは、Final が読まない。
+        const Tonemapping& tonemapping = stack.Get<Tonemapping>();
+        s->final_constants.paper_white = tonemapping.paper_white.value;
+        s->final_constants.min_nits = tonemapping.min_nits.value;
+        s->final_constants.max_nits = tonemapping.max_nits.value;
         if (state.grain_index == 0)
         {
             s->final_constants.grain_intensity = 0.0f; // Film Grain のテクスチャが無ければ掛けない

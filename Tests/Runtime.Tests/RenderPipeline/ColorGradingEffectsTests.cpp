@@ -177,8 +177,7 @@ TEST_CASE("LGG and SMH parameters follow the URP preparation")
     smh.midtones.override_state = true;
     VolumeStack stack;
     BuildStack(stack, &profile, 1.0f, nullptr, 0.0f);
-    bool warned = false;
-    const ColorGradingParameters p = MakeColorGradingParameters(stack, warned);
+    const ColorGradingParameters p = MakeColorGradingParameters(stack);
 
     const float lum = 0.15f * 0.2126729f;
     CHECK(p.lift[0] == doctest::Approx(0.15f - lum));
@@ -203,16 +202,15 @@ TEST_CASE("curve replace blend versus baked-curve lerp is measured")
         Curve{{{0.0f, 0.2f, 0.0f, 0.0f}, {0.5f, 0.7f, 1.0f, 1.0f}, {1.0f, 0.9f, 0.0f, 0.0f}}, 2, 2};
     high_curves.master.override_state = true;
 
-    bool warned = false;
     VolumeStack stack_low;
     BuildStack(stack_low, &low, 1.0f, nullptr, 0.0f);
     VolumeStack stack_high;
     BuildStack(stack_high, &high, 1.0f, nullptr, 0.0f);
     VolumeStack stack_blend;
     BuildStack(stack_blend, &low, 1.0f, &high, 0.5f);
-    const ColorGradingParameters p_low = MakeColorGradingParameters(stack_low, warned);
-    const ColorGradingParameters p_high = MakeColorGradingParameters(stack_high, warned);
-    const ColorGradingParameters replaced = MakeColorGradingParameters(stack_blend, warned);
+    const ColorGradingParameters p_low = MakeColorGradingParameters(stack_low);
+    const ColorGradingParameters p_high = MakeColorGradingParameters(stack_high);
+    const ColorGradingParameters replaced = MakeColorGradingParameters(stack_blend);
     ColorGradingParameters lerped = replaced;
     for (uint32_t i = 0; i < COLOR_GRADING_CURVE_WIDTH; ++i)
     {

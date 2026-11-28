@@ -39,11 +39,20 @@ namespace SDEngine::RenderPipeline
     };
     static_assert(sizeof(UberConstants) == 24 * sizeof(uint32_t));
 
+    // Final が出力に書くときの符号化（FR-PP-07）。値は Final.hlsl の OUTPUT_ENCODING_* と同じ。
+    enum class OutputEncoding : uint32_t
+    {
+        None = 0,  // 線形のまま書く（_SRGB の形式は、書き込みで GPU が符号化する）
+        Srgb = 1,  // sRGB の伝達関数を掛ける（Rgba8Unorm）
+        Pq = 2,    // HDR10: Rec. 2020 に直して PQ（ST 2084）を掛ける（Rgb10A2Unorm）
+        ScRgb = 3, // scRGB: 線形の Rec. 709 で、1.0 = 80 nit（Rgba16Float）
+    };
+
     // Final のルート定数。Final.hlsl の cbuffer と同じ並び。grain_intensity が 0 なら Film Grain は掛けない。
     struct FinalConstants
     {
         uint32_t input_index = 0;
-        uint32_t encode_srgb = 0;
+        uint32_t output_encoding = 0; // OutputEncoding
         uint32_t dither = 0;
         uint32_t grain_index = 0;
         float grain_intensity = 0.0f;
@@ -53,8 +62,13 @@ namespace SDEngine::RenderPipeline
         // 既定（0 と 1）は、同じ画素を読む。
         float output_offset[2] = {0.0f, 0.0f};
         float input_scale[2] = {1.0f, 1.0f};
+        // HDR 出力（Pq と ScRgb）のときだけ使う（FR-PP-07）。Final の入力の 1.0 を paper_white（nit）にして、
+        // min_nits から max_nits に切る。Tonemapping のオーバーライドの値。
+        float paper_white = 300.0f;
+        float min_nits = 0.005f;
+        float max_nits = 1000.0f;
     };
-    static_assert(sizeof(FinalConstants) == 12 * sizeof(uint32_t));
+    static_assert(sizeof(FinalConstants) == 15 * sizeof(uint32_t));
 
     // Bloom の段の数と寸法（URP の Bloom と同じ求め方）。levels が 0 なら Bloom は効かない。
     struct BloomPlan

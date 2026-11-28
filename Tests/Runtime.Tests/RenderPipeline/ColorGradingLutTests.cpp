@@ -94,7 +94,7 @@ TEST_CASE("color grading LUT matches the CPU reference for Neutral, ACES and AgX
         ColorGradingParameters defaults;
         defaults.tonemapping_mode = mode.mode;
         CheckColorGradingAgainstReference(BakeColorGradingLutAndReadBack(gpu, **lut, defaults, ++hash, true), defaults,
-                                          (std::string(mode.name) + " default").c_str(), mode.mode == 3);
+                                          (std::string(mode.name) + " default").c_str());
 
         ColorGradingParameters edge;
         edge.tonemapping_mode = mode.mode;
@@ -107,7 +107,7 @@ TEST_CASE("color grading LUT matches the CPU reference for Neutral, ACES and AgX
         edge.hue_shift = 0.5f;
         edge.saturation = 0.0f;
         CheckColorGradingAgainstReference(BakeColorGradingLutAndReadBack(gpu, **lut, edge, ++hash, true), edge,
-                                          (std::string(mode.name) + " edge").c_str(), mode.mode == 3);
+                                          (std::string(mode.name) + " edge").c_str());
     }
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }

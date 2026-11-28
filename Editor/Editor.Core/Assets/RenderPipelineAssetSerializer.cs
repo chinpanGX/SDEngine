@@ -33,7 +33,8 @@ public static class RenderPipelineAssetSerializer
 
     private static readonly string[] KnownKeys =
     [
-        "m_ObjectHideFlags", "m_Name", "m_TypeName", "m_RenderingPath", "m_DepthPriming", "m_Hdr", "m_RenderScale",
+        "m_ObjectHideFlags", "m_Name", "m_TypeName", "m_RenderingPath", "m_DepthPriming", "m_Hdr", "m_HdrOutput",
+        "m_RenderScale",
         "m_ShadowMaxDistance", "m_ShadowCascadeCount", "m_ShadowResolution", "m_GradingMode", "m_LutSize",
         "m_DefaultVolumeProfile", "m_ToonReceiveSsao", "m_ToonReceiveSsr", "m_RendererFeatures",
     ];
@@ -49,6 +50,7 @@ public static class RenderPipelineAssetSerializer
             new("m_RenderingPath", Scalar(Int(values.RenderingPath))),
             new("m_DepthPriming", Scalar(Bool(values.DepthPriming))),
             new("m_Hdr", Scalar(Bool(values.Hdr))),
+            new("m_HdrOutput", Scalar(Int(values.HdrOutput))),
             new("m_RenderScale", Scalar(Float(values.RenderScale))),
             new("m_ShadowMaxDistance", Scalar(Float(values.ShadowMaxDistance))),
             new("m_ShadowCascadeCount", Scalar(Int(values.ShadowCascadeCount))),
@@ -116,6 +118,7 @@ public static class RenderPipelineAssetSerializer
             RenderingPath = ReadInt(body, "m_RenderingPath", defaults.RenderingPath, line),
             DepthPriming = ReadBool(body, "m_DepthPriming", defaults.DepthPriming, line),
             Hdr = ReadBool(body, "m_Hdr", defaults.Hdr, line),
+            HdrOutput = ReadInt(body, "m_HdrOutput", defaults.HdrOutput, line),
             RenderScale = ReadFloat(body, "m_RenderScale", defaults.RenderScale, line),
             ShadowMaxDistance = ReadFloat(body, "m_ShadowMaxDistance", defaults.ShadowMaxDistance, line),
             ShadowCascadeCount = ReadInt(body, "m_ShadowCascadeCount", defaults.ShadowCascadeCount, line),

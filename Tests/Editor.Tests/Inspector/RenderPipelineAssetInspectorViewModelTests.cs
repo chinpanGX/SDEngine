@@ -26,7 +26,7 @@ public sealed class RenderPipelineAssetInspectorViewModelTests
             view.Sections.Select(section => section.Name));
         Assert.Equal(
             [
-                "Rendering Path", "Depth Priming", "HDR", "Render Scale", "Max Distance", "Cascade Count", "Resolution", "Grading Mode",
+                "Rendering Path", "Depth Priming", "HDR", "HDR Output", "Render Scale", "Max Distance", "Cascade Count", "Resolution", "Grading Mode",
                 "LUT Size", "Default Volume Profile", "Toon: Receive SSAO", "Toon: Receive SSR", "Renderer Features",
             ],
             view.Rows.Select(row => row.Label));
@@ -55,6 +55,24 @@ public sealed class RenderPipelineAssetInspectorViewModelTests
         undo.Undo();
         Assert.True(document.Values.Hdr);
         Assert.True(hdr.Value);
+    }
+
+    [Fact]
+    public void Hdr_output_row_chooses_off_hdr10_scrgb_as_one_undo()
+    {
+        var (view, document, undo) = Create();
+        var output = (RenderPipelineAssetChoiceRow)view.Rows.First(r => r.Label == "HDR Output");
+
+        Assert.Equal("Off", output.SelectedOption);
+        output.SelectedOption = "scRGB";
+        Assert.Equal(2, document.Values.HdrOutput);
+        output.SelectedOption = "HDR10";
+        Assert.Equal(1, document.Values.HdrOutput);
+
+        undo.Undo();
+        undo.Undo();
+        Assert.Equal(0, document.Values.HdrOutput);
+        Assert.Equal("Off", output.SelectedOption);
     }
 
     [Fact]

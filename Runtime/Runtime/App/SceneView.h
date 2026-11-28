@@ -54,6 +54,8 @@ namespace SDEngine::App
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
         // Game View（FR-GV-01）の描画の状態。Game View の子ウィンドウができて、最初に描くときに作る。
         std::unique_ptr<SDEngine::RenderPipeline::ViewRenderState> game_view_state;
+        // game_view_state を作ったときのバックバッファの形式。HDR Output で変わったら作り直す（FR-PP-07）。
+        SDEngine::RenderHardwareInterface::Format game_view_format{};
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> game_depth;
         SDEngine::RenderGraph::RenderGraph game_graph;
         SDEngine::RenderHardwareInterface::GpuMarkers game_graph_markers;

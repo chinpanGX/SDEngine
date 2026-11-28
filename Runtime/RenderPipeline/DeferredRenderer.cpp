@@ -236,8 +236,11 @@ namespace SDEngine::RenderPipeline
                                                                        Rhi::Format output_format,
                                                                        const ShadowSettings& shadow_settings)
     {
-        Check(output_format == Rhi::Format::Rgba8Unorm || output_format == Rhi::Format::Rgba8UnormSrgb,
-              "仮の出力のパスは Rgba8Unorm か Rgba8UnormSrgb だけ");
+        // shortcut: HDR の形式では、Final のほかに出力へ書くパス（デバッグ表示、ワイヤーフレーム）は符号化しない,
+        // HDR の出力でそれらを正しい明るさで出すときに、PQ と scRGB の符号化を足す。
+        Check(output_format == Rhi::Format::Rgba8Unorm || output_format == Rhi::Format::Rgba8UnormSrgb ||
+                  output_format == Rhi::Format::Rgb10A2Unorm || output_format == Rhi::Format::Rgba16Float,
+              "出力は Rgba8Unorm、Rgba8UnormSrgb、Rgb10A2Unorm、Rgba16Float だけ");
         std::unique_ptr<DeferredRenderer> renderer(new DeferredRenderer(heap, frames));
         renderer->capture_device = &device;
         renderer->output_format = output_format;
@@ -457,7 +460,7 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(post_state.error());
         }
         renderer->post_state = std::move(*post_state);
-        renderer->post_state->encode_srgb = data.encode_srgb;
+        renderer->post_state->output_encoding = GetOutputEncoding(output_format);
         // Volume が渡されないときの既定: 従来の見た目を保つ PBR Neutral。
         renderer->default_volume = std::make_unique<VolumeStack>();
         static_cast<Tonemapping&>(
@@ -1267,7 +1270,7 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState()
+    Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState(Rhi::Format view_output_format)
     {
         const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
         if (!directory)
@@ -1276,13 +1279,13 @@ namespace SDEngine::RenderPipeline
         }
         Rhi::ShaderCompiler compiler;
         auto post = Report(PostProcessViewState::Create(*this->capture_device, this->heap, *this->data.root, compiler,
-                                                        *directory, this->output_format),
+                                                        *directory, view_output_format),
                            "PostProcess の準備ができない");
         if (!post)
         {
             return std::unexpected(post.error());
         }
-        (*post)->encode_srgb = this->data.encode_srgb;
+        (*post)->output_encoding = GetOutputEncoding(view_output_format);
         return std::make_unique<ViewRenderState>(std::move(*post));
     }
 

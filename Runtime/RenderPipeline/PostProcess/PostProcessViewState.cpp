@@ -82,4 +82,19 @@ namespace SDEngine::RenderPipeline
         }
         return state;
     }
+
+    OutputEncoding GetOutputEncoding(RenderHardwareInterface::Format output_format) noexcept
+    {
+        switch (output_format)
+        {
+        case RenderHardwareInterface::Format::Rgba8Unorm:
+            return OutputEncoding::Srgb;
+        case RenderHardwareInterface::Format::Rgb10A2Unorm:
+            return OutputEncoding::Pq;
+        case RenderHardwareInterface::Format::Rgba16Float:
+            return OutputEncoding::ScRgb;
+        default:
+            return OutputEncoding::None;
+        }
+    }
 }

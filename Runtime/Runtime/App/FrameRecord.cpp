@@ -299,7 +299,9 @@ namespace SDEngine::App
                 return code;
             }
         }
-        else
+        // shortcut: 三角形の PSO は SDR の形式だけなので、HDR の出力ではクリアだけにする,
+        // HDR の単独ウィンドウで三角形を出すときに、その形式の PSO を作る。
+        else if (back_buffer.GetFormat() == RenderHardwareInterface::SwapChain::FORMAT)
         {
             commands.SetDescriptorHeaps(*graphics.heap);
             commands.SetPipeline(*graphics.root, graphics.pipeline_cache->Get(graphics.pipeline), back_buffer);

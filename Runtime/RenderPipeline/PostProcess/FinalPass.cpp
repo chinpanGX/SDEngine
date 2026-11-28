@@ -44,7 +44,7 @@ namespace SDEngine::RenderPipeline
                     commands.SetViewportAndScissor(s->width, s->height);
                 }
                 constants.input_index = context.GetSrvIndex(s->final_input);
-                constants.encode_srgb = s->encode_srgb ? 1u : 0u;
+                constants.output_encoding = static_cast<uint32_t>(s->output_encoding);
                 constants.dither = s->dither ? 1u : 0u;
                 std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
                 std::memcpy(values.data(), &constants, sizeof(constants));
