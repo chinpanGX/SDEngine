@@ -172,5 +172,7 @@
     "unit": "m",
     "description": "アニメーションの移動と、CPU の基準実装（double）との差の最大",
     "source": "FR-ANIM-02"
-  }
+  },
+  "path_tracer_uniform_sky_irradiance": { "value": 0.01, "unit": "ratio", "description": "一様な空の下の大きい平面の放射照度と、解析解（π × 放射輝度）の相対差の上限（暫定）", "source": "FR-GI-02" },
+  "path_tracer_seed_difference": { "value": 0.01, "unit": "ratio", "description": "seed だけが違う 4096 spp の 2 枚の相対平均差の上限（暫定）", "source": "FR-GI-02" }
 }

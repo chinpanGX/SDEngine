@@ -49,6 +49,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RaytracingScene> self(new RaytracingScene());
         self->device = &device;
         self->max_instances = max_instances;
+        self->row_sources.reserve(max_instances);
         self->keep_frames = slot_count + 1;
         auto tlas = Rhi::TopLevelAS::Create(device, max_instances, slot_count);
         if (!tlas)
@@ -91,6 +92,7 @@ namespace SDEngine::RenderPipeline
     {
         Check(slot < this->tables.size(), "RaytracingScene::Update の slot が範囲外");
         this->instances.clear();
+        this->row_sources.clear();
         ++this->update_count;
         bool overflow = false;
         const std::span<std::byte> table = this->tables[slot]->Map();
@@ -150,6 +152,7 @@ namespace SDEngine::RenderPipeline
                 {
                     const uint32_t material =
                         geometry.primitive < primitives.size() ? primitives[geometry.primitive].material : 0;
+                    this->row_sources.push_back({item_index, geometry.primitive});
                     write_row(row_count++, geometry.vertex_srv, geometry.indices->GetSrvIndex(), material, instance);
                 }
             }
@@ -209,6 +212,7 @@ namespace SDEngine::RenderPipeline
                 found->second.last_used = this->update_count;
                 instance.blas = found->second.blas.get();
                 this->instances.push_back(instance);
+                this->row_sources.push_back({item_index, material_slot});
                 write_row(row, primitive.vertices->GetSrvIndex(), primitive.indices->GetSrvIndex(), primitive.material,
                           instance);
             }

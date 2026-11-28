@@ -24,6 +24,15 @@ namespace SDEngine::RenderPipeline
     class MaterialCache;
     class SkinningPass;
 
+    // インスタンスの表の 1 行が、どの描画項目のどのプリミティブから来たか（行ごとのマテリアルを引くため。FR-GI-02）。
+    struct RaytracingRowSource
+    {
+        // RenderScene::meshes の番号。
+        uint32_t item = 0;
+        // そのメッシュのプリミティブの番号（マテリアルのスロット）。
+        uint32_t primitive = 0;
+    };
+
     // シーンの BLAS（メッシュのプリミティブごとに 1 回だけ構築）と TLAS（毎フレーム作り直す）、インスタンスの表
     // （RaytracingInstanceData の並び。TLAS の InstanceID が行番号）を持つ（FR-GI-01）。
     // 毎フレームのヒープ確保は 0（NFR-11）。BLAS を新しく作るフレームだけ確保する。
@@ -79,6 +88,12 @@ namespace SDEngine::RenderPipeline
 
         // 項目（scene.meshes の番号）のスキニングした BLAS を、構築か refit した回数。BLAS が無ければ 0。
         [[nodiscard]] uint64_t GetBlasUpdateCount(uint32_t item_index) const noexcept;
+
+        // 最後の Update が書いた行の出どころ（行番号の順）。次の Update まで有効。
+        [[nodiscard]] std::span<const RaytracingRowSource> GetRowSources() const noexcept
+        {
+            return this->row_sources;
+        }
 
       private:
         RaytracingScene() = default;
@@ -138,5 +153,7 @@ namespace SDEngine::RenderPipeline
         // 毎フレーム使い回す（確保しない）。
         std::vector<RenderHardwareInterface::TlasInstance> instances;
         uint32_t max_instances = 0;
+        // 毎フレーム使い回す（確保しない）。
+        std::vector<RaytracingRowSource> row_sources;
     };
 }

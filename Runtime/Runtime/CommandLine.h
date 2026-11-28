@@ -126,6 +126,11 @@ namespace SDEngine
         std::optional<double> fixed_delta;
         // 書き出す画像を、出力の代わりにこのリソースにする（FR-ANIM-03。今は "MotionVectors" だけ）。
         std::optional<std::string> capture_texture;
+        // `--path-tracer <all|indirect-diffuse>`（FR-GI-02。テスト用）。--scene の画像をパストレーサで作る。
+        std::optional<std::string> path_tracer;
+        // `--spp`: パストレーサの目標のサンプル数。`--seed`: 乱数の種。--path-tracer のときだけ効く。
+        uint32_t path_tracer_spp = 4096;
+        uint32_t path_tracer_seed = 1;
         // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。
         bool play = false;
     };

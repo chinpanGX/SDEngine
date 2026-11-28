@@ -110,6 +110,8 @@
     <ClCompile Include="Passes\BlasUpdatePass.cpp" />
     <ClCompile Include="Passes\RayTracedShadowPass.cpp" />
     <ClCompile Include="RaytracingScene.cpp" />
+    <ClCompile Include="PathTracer\PathTracer.cpp" />
+    <ClCompile Include="PathTracer\PathTracerPass.cpp" />
     <ClCompile Include="Skinning\SkinnedVertexHistory.cpp" />
     <ClCompile Include="Skinning\SkinningPass.cpp" />
     <ClCompile Include="Passes\TransparentPass.cpp" />
@@ -149,6 +151,9 @@
     <ClInclude Include="Passes\BlasUpdatePass.h" />
     <ClInclude Include="Passes\RayTracedShadowPass.h" />
     <ClInclude Include="RaytracingScene.h" />
+    <ClInclude Include="PathTracer\PathTracer.h" />
+    <ClInclude Include="PathTracer\PathTracerEnvironment.h" />
+    <ClInclude Include="PathTracer\PathTracerPass.h" />
     <ClInclude Include="Skinning\SkinnedVertexHistory.h" />
     <ClInclude Include="Skinning\SkinningPass.h" />
     <ClInclude Include="Passes\TransparentPass.h" />
