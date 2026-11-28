@@ -193,6 +193,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-SourceSize.ps1" > "%BUILD%\source-size
 call :record "L1 source size (main.cpp, App/*.cpp)"
 type "%BUILD%\source-size.txt" >> "%LOG%"
 
+rem Float3 operations are defined only in Runtime/Core/Math (NFR-13).
+>> "%LOG%" echo ===== L1 local math =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-LocalMath.ps1" > "%BUILD%\local-math.txt" 2>&1
+call :record "L1 local math (Float3 operations)"
+type "%BUILD%\local-math.txt" >> "%LOG%"
+
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime

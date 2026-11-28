@@ -8,11 +8,6 @@ namespace SDEngine::EditorLink
 {
     namespace
     {
-        Vector3 ToVector3(const Float3& value)
-        {
-            return {value.x, value.y, value.z};
-        }
-
         Quaternion ToQuaternion(const Float4& value)
         {
             return {value.x, value.y, value.z, value.w};

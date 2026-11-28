@@ -37,16 +37,6 @@ namespace SDEngine::Asset
             Float3 u;
             Float3 v;
         };
-
-        Float3 Scale(const Float3& value, float factor)
-        {
-            return {value.x * factor, value.y * factor, value.z * factor};
-        }
-
-        Float3 Add(const Float3& a, const Float3& b)
-        {
-            return {a.x + b.x, a.y + b.y, a.z + b.z};
-        }
     }
 
     MeshData CreateCubeMesh()

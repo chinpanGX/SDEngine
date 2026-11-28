@@ -10,6 +10,9 @@
 #include "Core/Input.h"
 #include "Core/Math.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "EditorLink/GizmoDrag.h"
+#include "EditorLink/GizmoInput.h"
+#include "EditorLink/GizmoTargets.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/SelectionBounds.h"
@@ -122,12 +125,12 @@ namespace SDEngine::EditorLink
 
         [[nodiscard]] bool IsDragging() const noexcept
         {
-            return this->dragging;
+            return this->drag.dragging;
         }
         // 今のドラッグ（なければ、最後のドラッグ）の番号。1 から。
         [[nodiscard]] int32_t GetSession() const noexcept
         {
-            return this->session;
+            return this->drag.session;
         }
 
         // IImGuiClient。BeforeFrame は ImGui のフレームの前、Draw はフレームの中。
@@ -138,40 +141,10 @@ namespace SDEngine::EditorLink
         void DrawGizmo(const RenderPipeline::Camera& camera, uint32_t width, uint32_t height);
 
       private:
-        // ドラッグの対象 1 つ。
-        struct Target
-        {
-            Guid guid;
-            // 今のワールド行列（ドラッグが始まるまでは、毎フレーム読み直す。始まったら開始の値）。
-            Matrix4x4 world;
-            // 親のワールド行列の逆（根は単位）。ドラッグの開始に決める。
-            Matrix4x4 parent_inverse;
-            // ドラッグの開始のローカル Transform。
-            Vector3 start_position;
-            Quaternion start_rotation;
-            Vector3 start_scale{1.0f, 1.0f, 1.0f};
-            // 今のローカル Transform（Scene に書く値）。
-            Vector3 position;
-            Quaternion rotation;
-            Vector3 scale{1.0f, 1.0f, 1.0f};
-            // 最後に送ったローカル Transform。
-            Vector3 last_position;
-            Quaternion last_rotation;
-            Vector3 last_scale{1.0f, 1.0f, 1.0f};
-        };
-
-        // 選択から、ドラッグの対象（ほかの選択の子孫でないもの）を集める。1 つも無ければ false。
-        [[nodiscard]] bool CollectTargets(Scene::Scene& scene);
-        // 対象（targets）から、ギズモの行列（Pivot か Center の位置と、Local のときの向き）を作る。
+        // 対象（target_set）から、ギズモの行列（Pivot か Center の位置と、Local のときの向き）を作る。
         [[nodiscard]] Matrix4x4 ComputeGizmoMatrix(Scene::Scene& scene);
         // 今のギズモの行列。出ていなければ false（Hand ツール、対象が無い）。
         [[nodiscard]] bool PrepareGizmo(Matrix4x4& gizmo);
-        void BeginDrag(Scene::Scene& scene, const Matrix4x4& gizmo_start);
-        void ApplyDrag(Scene::Scene& scene);
-        void CancelDrag(Scene::Scene& scene);
-        // 値が変わっていれば GizmoUpdate、end なら GizmoEnd を送る。
-        void SendState(bool end);
-        void WriteTransforms(Scene::Scene& scene);
         void RequestCancel();
         [[nodiscard]] bool UsesLocalAxes() const noexcept;
         void SendEnvelope(const Envelope& envelope) const;
@@ -191,30 +164,9 @@ namespace SDEngine::EditorLink
         // 選択が変わった、ツールが変わった。Center の箱を求め直す。
         bool selection_dirty = true;
 
-        std::vector<InputEvent> pending_input;
-        // ImGui に左ボタンの押下を渡したか（離すまで、位置と一緒に渡す）。
-        bool left_down_fed = false;
-        // 押した左ボタンが、ギズモの上だったか（Picking に渡さない）。
-        bool press_on_gizmo = false;
-        bool cancel_requested = false;
-        // 取りやめたあとに、ImGui のボタンを離した扱いにする（ImGuizmo の操作を終えるため）。
-        bool force_release = false;
-        // 取りやめたドラッグが、ImGuizmo の側で終わるまで、新しいドラッグを始めない。
-        bool ignore_using = false;
-        // 取りやめたドラッグの ImGuizmo
-        // の状態（使用中の印）を、次のフレームで消す（ツールを変えたときに、別の操作が残らない）。
-        bool reset_imguizmo = false;
-
-        std::vector<Target> targets;
-        // Center の箱の中心のキャッシュ（メッシュの頂点を毎フレーム調べないため）。
-        bool center_valid = false;
-        Float3 center_cache;
-        std::vector<Matrix4x4> center_cache_worlds;
-
-        bool dragging = false;
-        int32_t session = 0;
-        Matrix4x4 gizmo_start;
-        Matrix4x4 gizmo_start_inverse;
-        Matrix4x4 gizmo_current;
+        // 部品（NFR-14）。部品どうしは互いを参照しない。要る値は、このクラスが引数で渡す。
+        GizmoInput input;
+        GizmoTargets target_set;
+        GizmoDrag drag;
     };
 }

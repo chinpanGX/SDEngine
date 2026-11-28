@@ -53,10 +53,10 @@ namespace SDEngine
             return !entity.Has<Scene::EntityInfo>() || entity.Read<Scene::EntityInfo>().is_active;
         }
 
-        Float3 Normalized(float x, float y, float z)
+        // 行列の行（拡大縮小が掛かった軸）の向き。長さ 0 の行は +Z にする。
+        Float3 RowDirection(const DirectX::XMFLOAT4X4& world, int32_t row)
         {
-            const float length = std::sqrt(x * x + y * y + z * z);
-            return length > 0.0f ? Float3{x / length, y / length, z / length} : Float3{0.0f, 0.0f, 1.0f};
+            return Normalize(Float3{world.m[row][0], world.m[row][1], world.m[row][2]}, {0.0f, 0.0f, 1.0f});
         }
 
         // 位置と回転（拡大縮小は捨てる）を、描画の Camera にする。回転は、行の長さを 1 にしてクォータニオンにする。
@@ -65,7 +65,7 @@ namespace SDEngine
             DirectX::XMFLOAT4X4 rotation = world;
             for (int32_t row = 0; row < 3; ++row)
             {
-                const Float3 axis = Normalized(world.m[row][0], world.m[row][1], world.m[row][2]);
+                const Float3 axis = RowDirection(world, row);
                 rotation.m[row][0] = axis.x;
                 rotation.m[row][1] = axis.y;
                 rotation.m[row][2] = axis.z;
@@ -184,7 +184,7 @@ namespace SDEngine
                 return;
             }
             const DirectX::XMFLOAT4X4 world = GetWorld(entity);
-            const Float3 forward = Normalized(world.m[2][0], world.m[2][1], world.m[2][2]);
+            const Float3 forward = RowDirection(world, 2);
             out.lights.push_back({.type = ToRenderLightType(light.type),
                                   .position = {world.m[3][0], world.m[3][1], world.m[3][2]},
                                   .to_light = {-forward.x, -forward.y, -forward.z},
@@ -207,7 +207,7 @@ namespace SDEngine
         {
             const Scene::Light& light = sun->Read<Scene::Light>();
             const DirectX::XMFLOAT4X4 world = GetWorld(*sun);
-            const Float3 forward = Normalized(world.m[2][0], world.m[2][1], world.m[2][2]);
+            const Float3 forward = RowDirection(world, 2);
             out.sun = RenderPipeline::RenderSun{.to_light = {-forward.x, -forward.y, -forward.z},
                                                 .color = {light.color.r, light.color.g, light.color.b},
                                                 .intensity = light.intensity};

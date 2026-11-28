@@ -28,7 +28,8 @@
                           Style="{DynamicResource ThemedToggleButton}" Padding="4,0" VerticalAlignment="Center"
                           AutomationProperties.AutomationId="GameView.Toolbar.Stats" />
         </StackPanel>
-        <Border x:Name="Frame" Grid.Row="1" Background="{DynamicResource PanelBackgroundBrush}" SizeChanged="OnFrameSizeChanged">
+        <!-- 余白はテーマでいちばん暗い色（D-EDT-08 の表に真っ黒が無いため） -->
+        <Border x:Name="Frame" Grid.Row="1" Background="{DynamicResource BorderColorBrush}" SizeChanged="OnFrameSizeChanged">
             <sceneView:RuntimeViewHost x:Name="Host"
                                        Width="{Binding HostWidth}" Height="{Binding HostHeight}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"

@@ -22,24 +22,9 @@ namespace
         return std::fabs(actual - expected) <= TOLERANCE;
     }
 
-    Float3 Subtract(const Float3& a, const Float3& b)
-    {
-        return {a.x - b.x, a.y - b.y, a.z - b.z};
-    }
-
     Float3 Cross(const Float3& a, const Float3& b)
     {
         return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-    }
-
-    float Dot(const Float3& a, const Float3& b)
-    {
-        return a.x * b.x + a.y * b.y + a.z * b.z;
-    }
-
-    float Length(const Float3& value)
-    {
-        return std::sqrt(Dot(value, value));
     }
 
     const MeshPrimitive& GetOnlyPrimitive(const MeshData& mesh)

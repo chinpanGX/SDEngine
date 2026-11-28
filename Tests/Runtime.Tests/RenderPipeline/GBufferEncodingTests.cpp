@@ -12,11 +12,6 @@ namespace
     using SDEngine::Float3;
     using namespace SDEngine::RenderPipeline;
 
-    float Dot(const Float3& a, const Float3& b)
-    {
-        return a.x * b.x + a.y * b.y + a.z * b.z;
-    }
-
     // 球面にほぼ一様に並べた点（黄金角の螺旋）。
     std::vector<Float3> FibonacciSphere(uint32_t count)
     {

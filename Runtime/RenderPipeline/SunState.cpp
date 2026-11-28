@@ -6,14 +6,6 @@
 
 namespace SDEngine::RenderPipeline
 {
-    namespace
-    {
-        float Length(const Float3& v) noexcept
-        {
-            return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-        }
-    }
-
     bool SunState::Update(const Float3& to_light, const Float3& radiance, bool uniform, bool has_sun) noexcept
     {
         this->jump = !this->has_reference || uniform != this->reference_uniform || has_sun != this->reference_has_sun;
