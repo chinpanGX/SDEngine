@@ -1,5 +1,5 @@
 {
-  "schemaHash": "f7bdaf1d7d535642",
+  "schemaHash": "bd73b057b8604f68",
   "builtinAssets": {
     "assets": [
       {
@@ -160,6 +160,14 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "Camera"
+    },
+    {
+      "category": "Animation",
+      "classId": 114,
+      "fields": [],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ClipKeyInput"
     },
     {
       "category": "Core",

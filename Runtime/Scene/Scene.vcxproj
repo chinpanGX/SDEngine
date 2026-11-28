@@ -67,6 +67,8 @@
     <ClCompile Include="TransformMath.cpp" />
     <ClCompile Include="GameClock.cpp" />
     <ClCompile Include="PlayController.cpp" />
+    <ClCompile Include="ClipKeyInput.cpp" />
+    <ClCompile Include="ClipKeyInputSystem.cpp" />
     <ClCompile Include="PlayInputSystem.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
     <ClCompile Include="SystemRunner.cpp" />
@@ -116,6 +118,8 @@
     <ClInclude Include="FrameTime.h" />
     <ClInclude Include="GameClock.h" />
     <ClInclude Include="PlayController.h" />
+    <ClInclude Include="ClipKeyInput.h" />
+    <ClInclude Include="ClipKeyInputSystem.h" />
     <ClInclude Include="PlayInput.h" />
     <ClInclude Include="PlayInputSystem.h" />
     <ClInclude Include="PlayState.h" />
