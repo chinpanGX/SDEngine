@@ -21,6 +21,20 @@ public sealed class RenderPipelineAssetEditSenderTests : IDisposable
     }
 
     [Fact]
+    public void Hdr_output_change_sends_m_HdrOutput_as_an_integer()
+    {
+        var document = RenderPipelineAssetLocator.LoadOrCreate(_root);
+        var channel = new FakeRuntimeChannel(connected: true);
+        using var sender = new RenderPipelineAssetEditSender(document, channel);
+
+        new UndoStack().Execute(RenderPipelineAssetCommands.Set(document, "HdrOutput", v => v with { HdrOutput = 1 }));
+
+        var body = Assert.Single(channel.SentEnvelopes).Body;
+        Assert.Equal("m_HdrOutput", (string?)body["path"]);
+        Assert.Equal(1, (int)body["value"]!);
+    }
+
+    [Fact]
     public void Edit_and_undo_send_doc_patch_with_meta_guid()
     {
         var document = RenderPipelineAssetLocator.LoadOrCreate(_root);

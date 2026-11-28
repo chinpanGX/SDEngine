@@ -60,6 +60,66 @@ namespace SDEngine::App
             }
         }
 
+        // HDR Output（S-10、FR-PP-07）を、Game View の子ウィンドウか単独ウィンドウのスワップチェーンに入れる。
+        // Scene View は SDR のまま。HDR の表示でないか、切り替えに失敗したら、警告を 1 回出して SDR のままにする。
+        // 子ウィンドウは付け直すと SDR で作り直されるので、毎フレーム、今の色空間と比べる。
+        void ApplyHdrOutput(FrameContext& context)
+        {
+            using RenderHardwareInterface::OutputColorSpace;
+            SceneViewTools& view_tools = context.view_tools;
+            RenderHardwareInterface::SwapChain* target = nullptr;
+            if (view_tools.game_surface)
+            {
+                if (view_tools.game_surface->IsAttached())
+                {
+                    target = &view_tools.game_surface->GetActiveSwapChain();
+                }
+            }
+            // shortcut: 単独ウィンドウは、バックバッファへ書く PSO を作る前（シーンの描画を作る前）にだけ切り替える,
+            // 実行中に切り替えるときは、その PSO を全部作り直す。
+            else if (!view_tools.view_surface && !context.render.gltf_mode && context.render.scene_view &&
+                     !context.render.scene_view->deferred)
+            {
+                target = context.graphics.swap_chain.get();
+            }
+            if (target == nullptr)
+            {
+                return;
+            }
+            OutputColorSpace desired = OutputColorSpace::Sdr;
+            switch (context.scene.render_pipeline_asset.GetDesc().hdr_output)
+            {
+            case Asset::HdrOutput::Off:
+                break;
+            case Asset::HdrOutput::Hdr10:
+                desired = OutputColorSpace::Hdr10;
+                break;
+            case Asset::HdrOutput::ScRgb:
+                desired = OutputColorSpace::ScRgb;
+                break;
+            }
+            if (target->GetOutputColorSpace() == desired ||
+                (context.hdr_failed_target == target && context.hdr_failed_space == desired))
+            {
+                return;
+            }
+            if (desired != OutputColorSpace::Sdr && !target->IsHdrDisplay())
+            {
+                LogWarning("HDR Output: HDR の表示ではないので、SDR のまま出す");
+            }
+            else if (const auto switched = target->SetOutputColorSpace(desired); !switched)
+            {
+                LogWarning(std::format("HDR Output: 出力の色空間を切り替えられないので、今のまま出す: {}",
+                                       DescribeHresult(switched.error())));
+            }
+            else
+            {
+                return;
+            }
+            context.hdr_failed_target = target;
+            context.hdr_failed_space = desired;
+        }
+
         void ApplyPipelineAssetChange(FrameContext& context)
         {
             SceneSource& scene = context.scene;
@@ -79,6 +139,7 @@ namespace SDEngine::App
                     }
                 }
             }
+            ApplyHdrOutput(context);
         }
 
         std::optional<int32_t> RenderFrame(FrameContext& context, FrameClock::time_point frame_start)

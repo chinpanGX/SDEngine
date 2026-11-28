@@ -117,6 +117,8 @@ namespace SDEngine::Asset
                 ReadInt(object, "m_RenderingPath", static_cast<int32_t>(desc.rendering_path)));
             desc.depth_priming = ReadBool(object, "m_DepthPriming", desc.depth_priming);
             desc.hdr = ReadBool(object, "m_Hdr", desc.hdr);
+            desc.hdr_output =
+                static_cast<HdrOutput>(ReadInt(object, "m_HdrOutput", static_cast<int32_t>(desc.hdr_output)));
             desc.render_scale = ReadFloat(object, "m_RenderScale", desc.render_scale);
             desc.shadow_max_distance = ReadFloat(object, "m_ShadowMaxDistance", desc.shadow_max_distance);
             desc.shadow_cascade_count = ReadInt(object, "m_ShadowCascadeCount", desc.shadow_cascade_count);

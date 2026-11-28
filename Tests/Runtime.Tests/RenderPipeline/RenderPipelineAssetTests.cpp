@@ -69,6 +69,21 @@ TEST_CASE("RenderPipelineAsset ApplyPatch changes one key and raises the revisio
     CHECK(asset.GetRevision() == before + 4);
 }
 
+TEST_CASE("RenderPipelineAsset ApplyPatch sets m_HdrOutput and rejects a value outside Off, HDR10, scRGB")
+{
+    RenderPipeline::RenderPipelineAsset asset;
+    CHECK(static_cast<int32_t>(asset.GetDesc().hdr_output) == 0);
+    const uint64_t before = asset.GetRevision();
+    CHECK(asset.ApplyPatch("m_HdrOutput", 2));
+    CHECK(static_cast<int32_t>(asset.GetDesc().hdr_output) == 2);
+    CHECK(asset.GetRevision() == before + 1);
+    CHECK_FALSE(asset.ApplyPatch("m_HdrOutput", 3));
+    CHECK_FALSE(asset.ApplyPatch("m_HdrOutput", -1));
+    CHECK_FALSE(asset.ApplyPatch("m_HdrOutput", true));
+    CHECK(static_cast<int32_t>(asset.GetDesc().hdr_output) == 2);
+    CHECK(asset.GetRevision() == before + 1);
+}
+
 TEST_CASE("RenderPipelineAsset ApplyPatch rejects an unknown path or a wrong type without changing anything")
 {
     RenderPipeline::RenderPipelineAsset asset;

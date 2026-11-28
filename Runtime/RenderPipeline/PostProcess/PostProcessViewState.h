@@ -46,14 +46,18 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle uber_output;
         uint32_t width = 0;
         uint32_t height = 0;
-        bool agx_warned = false;            // AgX 未実装の警告を出したか（ビューごとに 1 回）
         bool exposure_warned = false;       // Exposure の未実装の項目の警告を出したか（ビューごとに 1 回）
         uint64_t stack_hash = 0;            // VolumeStack のハッシュ（LUT の焼き直しの判定。D-PP-02）
         float delta_seconds = 1.0f / 60.0f; // 前のフレームからの経過時間（秒）。呼び出し側が入れる（露出の適応）
         float camera_ev100 = 0.0f;          // カメラの EV100（Physical Camera の露出と、Fixed の基準）
-        std::unique_ptr<ExposureState> exposure_state; // 露出のバッファと計算（FR-PP-03）
-        bool encode_srgb = false;                      // 出力が sRGB の形式でないとき、Final が符号化する
-        bool dither = false;                           // カメラの Dithering
+        std::unique_ptr<ExposureState> exposure_state;         // 露出のバッファと計算（FR-PP-03）
+        OutputEncoding output_encoding = OutputEncoding::None; // Final の符号化。出力の形式に合わせる
+        bool dither = false;                                   // カメラの Dithering
+        // カメラの背景の色（D-EDT-39）。呼び出し側が毎フレーム入れる。fill_background が true なら、Final が、
+        // background_depth が 0 の画素（何も描かれていない）を background_color（リニア RGB の表示色）で塗る。
+        bool fill_background = false;
+        float background_color[3] = {0.0f, 0.0f, 0.0f};
+        RenderGraph::TextureHandle background_depth;
         // Final が出力に書く範囲（FR-GV-01。Game View が Res とパネルの大きさから決める）。呼び出し側が毎フレーム
         // 入れる。output_width が 0（既定）なら、出力の左上から width x height に等倍で書く。
         uint32_t output_x = 0;
@@ -110,4 +114,8 @@ namespace SDEngine::RenderPipeline
         RenderHardwareInterface::Device& device, const RenderHardwareInterface::RootSignature& root,
         RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& directory, const char* file,
         RenderHardwareInterface::Format format, const char* pixel_entry = "PSMain");
+
+    // 出力の形式に合う Final の符号化（FR-PP-07）。Rgba8Unorm は sRGB、Rgb10A2Unorm は HDR10、Rgba16Float は
+    // scRGB、ほか（Rgba8UnormSrgb）は線形のまま。
+    [[nodiscard]] OutputEncoding GetOutputEncoding(RenderHardwareInterface::Format output_format) noexcept;
 }

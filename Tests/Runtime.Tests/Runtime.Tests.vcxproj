@@ -119,6 +119,7 @@
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureHistogramTests.cpp" />
+    <ClCompile Include="RenderPipeline\BackgroundFillTests.cpp" />
     <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\TimeOfDayExposureTests.cpp" />
@@ -143,6 +144,8 @@
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
     <ClCompile Include="RenderPipeline\AnimationCurveTests.cpp" />
+    <ClCompile Include="RenderPipeline\AgxTests.cpp" />
+    <ClCompile Include="RenderPipeline\HdrOutputTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorGradingLutReference.cpp" />
     <ClCompile Include="RenderPipeline\ColorGradingLutTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorGradingEffectsTests.cpp" />

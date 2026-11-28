@@ -236,8 +236,11 @@ namespace SDEngine::RenderPipeline
                                                                        Rhi::Format output_format,
                                                                        const ShadowSettings& shadow_settings)
     {
-        Check(output_format == Rhi::Format::Rgba8Unorm || output_format == Rhi::Format::Rgba8UnormSrgb,
-              "仮の出力のパスは Rgba8Unorm か Rgba8UnormSrgb だけ");
+        // shortcut: HDR の形式では、Final のほかに出力へ書くパス（デバッグ表示、ワイヤーフレーム）は符号化しない,
+        // HDR の出力でそれらを正しい明るさで出すときに、PQ と scRGB の符号化を足す。
+        Check(output_format == Rhi::Format::Rgba8Unorm || output_format == Rhi::Format::Rgba8UnormSrgb ||
+                  output_format == Rhi::Format::Rgb10A2Unorm || output_format == Rhi::Format::Rgba16Float,
+              "出力は Rgba8Unorm、Rgba8UnormSrgb、Rgb10A2Unorm、Rgba16Float だけ");
         std::unique_ptr<DeferredRenderer> renderer(new DeferredRenderer(heap, frames));
         renderer->capture_device = &device;
         renderer->output_format = output_format;
@@ -457,7 +460,7 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(post_state.error());
         }
         renderer->post_state = std::move(*post_state);
-        renderer->post_state->encode_srgb = data.encode_srgb;
+        renderer->post_state->output_encoding = GetOutputEncoding(output_format);
         // Volume が渡されないときの既定: 従来の見た目を保つ PBR Neutral。
         renderer->default_volume = std::make_unique<VolumeStack>();
         static_cast<Tonemapping&>(
@@ -1176,6 +1179,10 @@ namespace SDEngine::RenderPipeline
                              ? ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso)
                              : ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO);
         d.dither = scene.camera && scene.camera->dithering;
+        // 背景の色（D-EDT-39）。値があれば、Final のパスが、何も描かれていない画素をこの色で塗る。
+        const std::optional<Float3> background = ResolveBackgroundColor(scene);
+        d.fill_background = background.has_value();
+        d.background_color = background.value_or(Float3{0, 0, 0});
         this->skinning->Prepare(scene, models);
         this->PrepareDraws(scene, view, models, materials);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
@@ -1256,6 +1263,12 @@ namespace SDEngine::RenderPipeline
                 PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials,
                                     *this->active_post, this->render_counter);
                 this->active_post->delta_seconds = scene.delta_seconds;
+                // 背景の色（D-EDT-39）は、露出とトーンマップ（Uber）のあとの Final が塗る。
+                this->active_post->fill_background = d.fill_background;
+                this->active_post->background_color[0] = d.background_color.x;
+                this->active_post->background_color[1] = d.background_color.y;
+                this->active_post->background_color[2] = d.background_color.z;
+                this->active_post->background_depth = d.targets.depth;
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
                                      *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
                                      output);
@@ -1267,7 +1280,7 @@ namespace SDEngine::RenderPipeline
         }
     }
 
-    Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState()
+    Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState(Rhi::Format view_output_format)
     {
         const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
         if (!directory)
@@ -1276,13 +1289,13 @@ namespace SDEngine::RenderPipeline
         }
         Rhi::ShaderCompiler compiler;
         auto post = Report(PostProcessViewState::Create(*this->capture_device, this->heap, *this->data.root, compiler,
-                                                        *directory, this->output_format),
+                                                        *directory, view_output_format),
                            "PostProcess の準備ができない");
         if (!post)
         {
             return std::unexpected(post.error());
         }
-        (*post)->encode_srgb = this->data.encode_srgb;
+        (*post)->output_encoding = GetOutputEncoding(view_output_format);
         return std::make_unique<ViewRenderState>(std::move(*post));
     }
 

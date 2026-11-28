@@ -1,5 +1,5 @@
 // Tonemapping のモード（FR-PP-01、D-PP-06）。値は C++ の TonemappingMode と同じ:
-// None 0、Neutral 1、ACES 2、AgX 3（FR-PP-07 まで None と同じ）、PBR Neutral 4。
+// None 0、Neutral 1、ACES 2、AgX 3、PBR Neutral 4。
 // ACES（2）だけ、入力が ACEScg（AP1、線形）。ほかは線形 Rec. 709。
 // 入力は 0 以上の線形 Rec. 709、出力も線形 Rec. 709 の [0, 1]（None は 0 以上のまま）。
 #ifndef SDENGINE_TONEMAPPING_HLSLI
@@ -149,6 +149,33 @@ float3 AcesTonemap(float3 acescg_in)
     return saturate(mul(XYZ_TO_REC709, mul(D60_TO_D65, mul(AP1_TO_XYZ, linear_cv))));
 }
 
+// AgX（FR-PP-07、D-PP-08）。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、2023 年 1 月）。
+// Troy Sobotka の AgX（base の見た目）の曲線を、6 次の多項式で近似した式。OCIO も ACES 2.0 も使わない。
+// 入力は 0 以上の線形 Rec. 709、出力は線形 Rec. 709 の [0, 1]。
+static const float3x3 AGX_INSET = float3x3(0.842479062253094f, 0.0784335999999992f, 0.0792237451477643f,
+                                           0.0423282422610123f, 0.878468636469772f, 0.0791661274605434f,
+                                           0.0423756549057051f, 0.0784336f, 0.879142973793104f);
+static const float3x3 AGX_OUTSET = float3x3(1.19687900512017f, -0.0980208811401368f, -0.0990297440797205f,
+                                            -0.0528968517574562f, 1.15190312990417f, -0.0989611768448433f,
+                                            -0.0529716355144438f, -0.0980434501171241f, 1.15107367264116f);
+static const float AGX_MIN_EV = -12.47393f;
+static const float AGX_MAX_EV = 4.026069f;
+
+float3 AgxTonemap(float3 color)
+{
+    // 原色を内側へ寄せてから、log2 の符号（0 〜 1）にする。
+    float3 x = mul(AGX_INSET, color);
+    x = clamp(log2(max(x, 1e-10f)), AGX_MIN_EV, AGX_MAX_EV);
+    x = (x - AGX_MIN_EV) / (AGX_MAX_EV - AGX_MIN_EV);
+    // シグモイドの近似。
+    const float3 x2 = x * x;
+    const float3 x4 = x2 * x2;
+    const float3 curve = 15.5f * x4 * x2 - 40.14f * x4 * x + 31.96f * x4 - 6.868f * x2 * x + 0.4298f * x2 +
+                         0.1191f * x - 0.00232f;
+    // 原色を外側へ戻し、ガンマ 2.2 の表示の値から線形へ。
+    return pow(saturate(mul(AGX_OUTSET, curve)), 2.2f);
+}
+
 float3 ApplyTonemap(int mode, float3 color)
 {
     if (mode == 1)
@@ -158,6 +185,10 @@ float3 ApplyTonemap(int mode, float3 color)
     if (mode == 2)
     {
         return AcesTonemap(color);
+    }
+    if (mode == 3)
+    {
+        return AgxTonemap(color);
     }
     if (mode == 4)
     {

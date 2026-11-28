@@ -14,6 +14,14 @@ namespace SDEngine::Asset
         Deferred = 0,
     };
 
+    // HDR Output（S-10、FR-PP-07）。Game View と単独ウィンドウの出力の色空間。Scene View は SDR のまま。
+    enum class HdrOutput : int32_t
+    {
+        Off = 0,
+        Hdr10 = 1,
+        ScRgb = 2,
+    };
+
     // Grading Mode（S-10。URP の ColorGradingMode と同じ値）。
     enum class GradingMode : int32_t
     {
@@ -30,6 +38,7 @@ namespace SDEngine::Asset
         bool depth_priming = true;
 
         bool hdr = true;
+        HdrOutput hdr_output = HdrOutput::Off;
         float render_scale = 1.0f;
 
         float shadow_max_distance = 150.0f;

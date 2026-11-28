@@ -17,14 +17,14 @@ namespace SDEngine::RenderPipeline
         PbrNeutral = 4,
     };
 
-    // URP の Tonemapping。AgX は FR-PP-07 まで None と同じ動作（警告を 1 回だけ出す）。
+    // URP の Tonemapping。AgX は、公開されている式（Tonemapping.hlsli の AgxTonemap。FR-PP-07、D-PP-08）。
     // 項目と既定値の出典（Unity 6.7 の URP のドキュメント）:
     // https://docs.unity3d.com/6000.7/Documentation/Manual/urp/post-processing-tonemapping.html
     struct Tonemapping : VolumeComponent
     {
         EnumParameter<TonemappingMode> mode{TonemappingMode::None};
 
-        // HDR 出力の項目。値だけを持ち、今は使わない（HDR 出力は未対応）。
+        // HDR 出力の項目（単位は nit。FR-PP-07）。出力が HDR10 か scRGB のときに、Final が使う。
         FloatParameter paper_white{300.0f};
         FloatParameter min_nits{0.005f};
         FloatParameter max_nits{1000.0f};

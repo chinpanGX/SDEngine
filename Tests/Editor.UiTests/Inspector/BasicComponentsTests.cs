@@ -68,9 +68,12 @@ public class BasicComponentsTests
 
         Assert.Equal(["Transform", "Camera"], inspector.ComponentHeaders());
         // 見出し（Clipping Planes）の行も並びに含める
-        Assert.Equal(["Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask",
-                      "Aperture", "Shutter Speed", "Iso"],
+        // Background Type と Background Color は Projection の前（D-EDT-39）
+        Assert.Equal(["Background Type", "Background Color", "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane",
+                      "Far Clip Plane", "Volume Mask", "Aperture", "Shutter Speed", "Iso"],
                      inspector.RowLabels("Camera"));
+        Assert.True(inspector.Exists("Inspector.Camera.backgroundType"));
+        Assert.True(inspector.Exists("Inspector.Camera.backgroundColor.R"));
         Assert.True(inspector.Exists("Inspector.Camera.projection"));
         Assert.True(inspector.Exists("Inspector.Camera.fieldOfView"));
         Assert.True(inspector.Exists("Inspector.Camera.nearClipPlane"));

@@ -108,7 +108,7 @@ namespace SDEngine::Tests
                     const Float3 expected = SDEngine::Tests::ColorGradingReference(
                         parameters, {static_cast<float>(x) / (size - 1), static_cast<float>(y) / (size - 1),
                                      static_cast<float>(z) / (size - 1)});
-                    // 上限の無い出力（AgX は FR-PP-07 まで None と同じ）は、half の精度が絶対誤差で足りなくなる 1
+                    // 上限の無い出力（None）は、half の精度が絶対誤差で足りなくなる 1
                     // を超える値を外す。
                     if (display_range_only && std::max(expected.x, std::max(expected.y, expected.z)) > 1.0f)
                     {

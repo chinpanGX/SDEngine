@@ -78,6 +78,12 @@ namespace SDEngine::RenderPipeline
         {
             ok = set_bool(next.hdr);
         }
+        else if (path == "m_HdrOutput")
+        {
+            int32_t number = 0;
+            ok = set_int(number) && number >= 0 && number <= static_cast<int32_t>(Asset::HdrOutput::ScRgb);
+            next.hdr_output = static_cast<Asset::HdrOutput>(number);
+        }
         else if (path == "m_RenderScale")
         {
             ok = set_float(next.render_scale);

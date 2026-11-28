@@ -50,7 +50,8 @@ namespace SDEngine::RenderPipeline
     class DeferredRenderer
     {
       public:
-        // output_format は、Render に渡す出力の形式（Rgba8Unorm か Rgba8UnormSrgb）。
+        // output_format は、Render に渡す出力の形式（Rgba8Unorm か Rgba8UnormSrgb。HDR Output の単独ウィンドウは
+        // Rgb10A2Unorm か Rgba16Float。FR-PP-07）。
         [[nodiscard]] static Result<std::unique_ptr<DeferredRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
             RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format output_format,
@@ -80,7 +81,10 @@ namespace SDEngine::RenderPipeline
 
         // 追加のビュー（Game View。FR-GV-01）の状態を作る。Render の view_state に渡す。渡さない（nullptr）Render は、
         // Create が作った最初のビュー（Scene View、ヘッドレス）の状態を使う。ビューを作るときに 1 回だけ呼ぶ。
-        [[nodiscard]] Result<std::unique_ptr<ViewRenderState>> CreateViewRenderState();
+        // view_output_format は、そのビューの Render に渡す出力の形式（Final の PSO と符号化が、これで決まる。
+        // HDR Output の Game View は Rgb10A2Unorm か Rgba16Float。FR-PP-07）。形式が変わったら作り直す。
+        [[nodiscard]] Result<std::unique_ptr<ViewRenderState>> CreateViewRenderState(
+            RenderHardwareInterface::Format view_output_format);
 
         // Reflection Probe（FR-RND-05）を撮り直す。置いた、動かした、数が変わった、大気のパラメータが変わったときだけ、
         // 各プローブの位置から 6 面のカメラで場面（不透明と空）を描き、キューブに写してプリフィルタする。要らないときは

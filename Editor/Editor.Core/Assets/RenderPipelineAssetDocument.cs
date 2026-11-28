@@ -19,6 +19,8 @@ public sealed record RenderPipelineAssetValues
 
     public bool Hdr { get; init; } = true;
 
+    public int HdrOutput { get; init; }
+
     public float RenderScale { get; init; } = 1.0f;
 
     public float ShadowMaxDistance { get; init; } = 150.0f;
@@ -52,6 +54,8 @@ public static class RenderPipelineAssetOptions
     public static readonly IReadOnlyList<string> RenderingPaths = ["Deferred"];
 
     public static readonly IReadOnlyList<string> GradingModes = ["Low Dynamic Range", "High Dynamic Range"];
+
+    public static readonly IReadOnlyList<string> HdrOutputs = ["Off", "HDR10", "scRGB"];
 
     public static readonly IReadOnlyList<int> ShadowResolutions = [512, 1024, 2048, 4096];
 }

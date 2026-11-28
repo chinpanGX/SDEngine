@@ -65,6 +65,6 @@ namespace SDEngine::RenderPipeline
     // Temperature と Tint（-100 から 100）から、LMS の係数を求める（Unity の ColorBalanceToLMSCoeffs と同じ式）。
     void ComputeWhiteBalanceCoefficients(float temperature, float tint, float out_lms[3]) noexcept;
 
-    // VolumeStack の Tonemapping、Color Adjustments、White Balance から作る。AgX は None と同じ（警告は 1 回だけ）。
-    [[nodiscard]] ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack, bool& agx_warned);
+    // VolumeStack の Tonemapping、Color Adjustments、White Balance から作る。
+    [[nodiscard]] ColorGradingParameters MakeColorGradingParameters(const VolumeStack& stack);
 }

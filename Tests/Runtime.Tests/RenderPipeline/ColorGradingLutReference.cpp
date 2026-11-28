@@ -387,6 +387,38 @@ namespace SDEngine::Tests
         }
     }
 
+    namespace
+    {
+        // AgX（FR-PP-07、D-PP-08）。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、
+        // 2023 年 1 月）。Tonemapping.hlsli の AgxTonemap と同じ式。
+        constexpr Mat3 AGX_INSET = {0.842479062253094f,  0.0784335999999992f, 0.0792237451477643f,
+                                    0.0423282422610123f, 0.878468636469772f,  0.0791661274605434f,
+                                    0.0423756549057051f, 0.0784336f,          0.879142973793104f};
+        constexpr Mat3 AGX_OUTSET = {1.19687900512017f,    -0.0980208811401368f, -0.0990297440797205f,
+                                     -0.0528968517574562f, 1.15190312990417f,    -0.0989611768448433f,
+                                     -0.0529716355144438f, -0.0980434501171241f, 1.15107367264116f};
+
+        float AgxCurve(float value)
+        {
+            constexpr float MIN_EV = -12.47393f;
+            constexpr float MAX_EV = 4.026069f;
+            const float x =
+                (std::clamp(std::log2(std::max(value, 1e-10f)), MIN_EV, MAX_EV) - MIN_EV) / (MAX_EV - MIN_EV);
+            const float x2 = x * x;
+            const float x4 = x2 * x2;
+            return 15.5f * x4 * x2 - 40.14f * x4 * x + 31.96f * x4 - 6.868f * x2 * x + 0.4298f * x2 + 0.1191f * x -
+                   0.00232f;
+        }
+
+        Float3 AgxReference(Float3 c)
+        {
+            const Float3 inset = Mul(AGX_INSET, c);
+            const Float3 display = Mul(AGX_OUTSET, {AgxCurve(inset.x), AgxCurve(inset.y), AgxCurve(inset.z)});
+            return {std::pow(Saturate(display.x), 2.2f), std::pow(Saturate(display.y), 2.2f),
+                    std::pow(Saturate(display.z), 2.2f)};
+        }
+    }
+
     Float3 ColorGradingReference(const SDEngine::RenderPipeline::ColorGradingParameters& p, Float3 log_color)
     {
         Float3 c = Map(log_color, LogCToLinear);
@@ -424,6 +456,8 @@ namespace SDEngine::Tests
             return NeutralTonemap(c);
         case 2:
             return AcesTonemap(c);
+        case 3:
+            return AgxReference(c);
         case 4:
             return PbrNeutralReference(c);
         default:
