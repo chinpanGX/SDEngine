@@ -1423,12 +1423,6 @@ namespace SDEngine
                                    .default_volume_profile = profile});
         }
 
-        Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
-        {
-            // Game View はメインカメラ（Tag=MainCamera）の絵を、ポストプロセス込みで描く（FR-GV-01）。
-            return RenderPostProcessScene(device, request, "test_game_view.scene", "test_pp_tonemapping.volumeprofile");
-        }
-
         // 40_検証 §3.8 の共通のシーン（色の帯と明るさの段階の面、球、床、Directional Light、固定露出）。効果の
         // Profile は、シーンの Global Volume の m_Profile（volume_profile と同じ文字列）から決まる。その下に、
         // ランタイムと同じ Default Profile（PBR Neutral と Physical Camera 露出）を敷く（13_Volume §3.2、D-VOL-06）。
@@ -1450,6 +1444,14 @@ namespace SDEngine
         Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessChartScene(device, request, "test_pp_tonemapping.scene",
+                                               "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // Game View はメインカメラ（Tag=MainCamera）の絵を、ポストプロセス込みで描く（FR-GV-01）。シーンは
+            // test_pp_tonemapping のチャートに Tag の無いカメラを足したもの（40_検証 §3.8）。
+            return RenderPostProcessChartScene(device, request, "test_game_view.scene",
                                                "Tests/Data/VolumeProfile/test_pp_tonemapping.volumeprofile");
         }
 
