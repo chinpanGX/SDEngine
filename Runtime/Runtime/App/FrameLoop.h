@@ -56,6 +56,9 @@ namespace SDEngine::App
     // フレームの先頭: エディタのメッセージの処理、Render Pipeline Asset の変更の反映。true なら、ループを終える。
     bool ReceiveEditorCommands(FrameContext& context, FrameClock::time_point frame_start);
 
+    // Render Pipeline Asset の変更（Shadows、Default Volume Profile）と HDR Output を反映する。FrameSetup.cpp。
+    void ApplyPipelineAssetChange(FrameContext& context);
+
     // システムの実行と、Scene View のカメラの取り出し。
     void UpdateScene(FrameContext& context);
 
