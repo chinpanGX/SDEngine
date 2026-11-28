@@ -596,6 +596,9 @@ namespace SDEngine
             // 空でなければ、Tests/Data/VolumeProfile/ のこの .volumeprofile を Default Profile にして、ポストプロセスの
             // VolumeStack を作る（test_pp_*。FR-PP-01）。空なら Deferred 描画の内部の既定（PBR Neutral）を使う。
             std::string_view default_volume_profile;
+            // true なら、default_volume_profile をリポジトリ直下からの相対で読む（Assets/Settings/ の Default
+            // Profile）。
+            bool default_volume_profile_from_repo = false;
             // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
             // FR-TOD-03、D-PH-23 の (2)）。
             bool log_ambient_sh9 = false;
@@ -813,7 +816,9 @@ namespace SDEngine
             if (!options.default_volume_profile.empty())
             {
                 const std::filesystem::path profile_path =
-                    data_directory / "VolumeProfile" / std::filesystem::path(options.default_volume_profile);
+                    (options.default_volume_profile_from_repo ? data_directory.parent_path().parent_path()
+                                                              : data_directory / "VolumeProfile") /
+                    std::filesystem::path(options.default_volume_profile);
                 auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &registry);
                 if (!loaded)
                 {
@@ -1424,8 +1429,9 @@ namespace SDEngine
             return RenderPostProcessScene(device, request, "test_game_view.scene", "test_pp_tonemapping.volumeprofile");
         }
 
-        // 40_検証 §3.8 の共通のシーン（色の帯と明るさの段階の面、球、床、Directional Light、固定露出）。Profile は
-        // Default Profile ではなく、シーンの Global Volume の m_Profile（volume_profile と同じ文字列）から決まる。
+        // 40_検証 §3.8 の共通のシーン（色の帯と明るさの段階の面、球、床、Directional Light、固定露出）。効果の
+        // Profile は、シーンの Global Volume の m_Profile（volume_profile と同じ文字列）から決まる。その下に、
+        // ランタイムと同じ Default Profile（PBR Neutral と Physical Camera 露出）を敷く（13_Volume §3.2、D-VOL-06）。
         Result<TestSceneImage> RenderPostProcessChartScene(Rhi::Device& device, const TestSceneRequest& request,
                                                            std::string_view scene_file, std::string_view volume_profile)
         {
@@ -1435,6 +1441,8 @@ namespace SDEngine
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
                                    .asset_folder = "Material",
+                                   .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                                   .default_volume_profile_from_repo = true,
                                    .volume_profile = volume_profile,
                                    .post_process_from_scene_volumes = true});
         }
