@@ -125,6 +125,7 @@ namespace SDEngine
             out.main_camera_name = main_camera->Read<Scene::EntityInfo>().name;
         }
         size_t main_camera_count = 0;
+        Guid chosen_entity{};
         scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
             const Scene::Camera& camera = entity.Read<Scene::Camera>();
             if (!camera.enabled || !IsActive(entity))
@@ -135,6 +136,7 @@ namespace SDEngine
             const bool is_chosen = main_camera ? entity.GetGuid() == main_camera->GetGuid() : !out.camera.has_value();
             if (is_chosen)
             {
+                chosen_entity = entity.GetGuid();
                 out.camera = RenderPipeline::RenderCamera{
                     .camera = render_camera,
                     .volume_mask = camera.volume_mask.bits,
@@ -142,6 +144,7 @@ namespace SDEngine
                     .shutter_speed = camera.shutter_speed,
                     .iso = camera.iso,
                     .dithering = camera.dithering,
+                    .anti_aliasing = static_cast<RenderPipeline::AntiAliasingMode>(camera.antialiasing),
                     .is_main = main_camera.has_value(),
                     .solid_background = camera.background_type == Scene::CameraBackgroundType::SolidColor,
                     .background_color = {camera.background_color.r, camera.background_color.g,
@@ -171,8 +174,12 @@ namespace SDEngine
 
         if (out.camera)
         {
-            out.camera->previous_camera = this->previous_camera;
+            if (chosen_entity == this->previous_camera_entity)
+            {
+                out.camera->previous_camera = this->previous_camera;
+            }
             this->previous_camera = out.camera->camera;
+            this->previous_camera_entity = chosen_entity;
         }
 
         // 光: 有効でアクティブなもの。Directional の向きは、ワールド行列の +Z（Unity

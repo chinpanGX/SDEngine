@@ -10,6 +10,7 @@
 #include "RenderPipeline/PostProcess/ColorGradingLut.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/PostProcess/PostProcessEffects.h"
+#include "RenderPipeline/TemporalAA/TemporalAntiAliasingPass.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -104,6 +105,15 @@ namespace SDEngine::RenderPipeline
         std::array<RenderGraph::TextureHandle, MAX_LENS_FLARE_STREAK_PASSES> lens_flare_streak{};
         RenderGraph::TextureHandle lens_flare_result; // フレア（Bloom に足す前）
         RenderGraph::TextureHandle lens_flare_output; // Bloom の結果にフレアを足したもの（bloom_result になる）
+
+        // TAA。taa_inputs は呼び出し側が AddPostProcessPasses の前に毎フレーム入れる（history が
+        // nullptr なら掛けない）。ほかは AddTemporalAntiAliasingPass が入れる。
+        RenderHardwareInterface::Device* device = nullptr; // 履歴のテクスチャを作るのに使う
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> temporal_aa;
+        TemporalAntiAliasingInputs taa_inputs;
+        RenderGraph::TextureHandle taa_history; // 履歴の読む側（履歴が無効なフレームは無効のハンドル）
+        RenderGraph::TextureHandle taa_output;  // 履歴の書く側。以降の PP が Scene Color として読む
+        bool taa_history_valid = false;
 
       private:
         PostProcessViewState();
