@@ -38,6 +38,7 @@
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
@@ -571,6 +572,8 @@ namespace SDEngine
             uint32_t width = 0;
             uint32_t height = 0;
             Float3 ambient;
+            // 値があれば一様な環境（RenderScene::uniform_environment。ホワイトファーネス用）。
+            std::optional<Float3> uniform_environment;
             // GUID の表を作るフォルダ（Tests/Data の下）。内蔵アセットだけを使うシーンは、空のまま。
             std::string_view asset_folder;
             // リポジトリ直下からの相対の走査先（同梱の資材。例: Assets/Characters/...）。空でなければ、表の根を
@@ -585,6 +588,12 @@ namespace SDEngine
             // false なら、Local Volume のギズモ（FR-SV-07）を描かない（test_overlay の画像は、Volume
             // のギズモを含めない）。
             bool draw_volume_gizmos = true;
+            // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
+            // FR-TOD-03、D-PH-23 の (2)）。
+            bool log_ambient_sh9 = false;
+            // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
+            // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
+            std::string_view volume_profile;
         };
 
         // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
@@ -713,9 +722,26 @@ namespace SDEngine
             }
             Scene::SystemRunner system_runner(*schedule);
             RenderExtractContext& extract = GetRenderExtractContext();
-            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.volume_profiles = nullptr;
+            if (!options.volume_profile.empty())
+            {
+                auto profile = RenderPipeline::LoadVolumeProfile(data_directory.parent_path().parent_path() /
+                                                                 std::filesystem::path(options.volume_profile));
+                if (!profile)
+                {
+                    LogError(std::format("Volume Profile を読めない（{} 行目）: {}", profile.error().line,
+                                         profile.error().message));
+                    return std::unexpected(E_FAIL);
+                }
+                // extract はこの関数より長く残るので、Profile は関数に持たせる。
+                extract.volume_profiles =
+                    [reference = std::string(options.volume_profile),
+                     loaded = std::make_shared<const RenderPipeline::VolumeProfile>(std::move(*profile))](
+                        std::string_view asked) { return asked == reference ? loaded.get() : nullptr; };
+            }
+            // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.scene.ambient = options.ambient;
+            extract.scene.uniform_environment = options.uniform_environment;
             // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
             const bool overlay_enabled = request.editor_overlay || options.always_editor_overlay;
             extract.selection.clear();
@@ -824,6 +850,18 @@ namespace SDEngine
             {
                 return std::unexpected(readback.error());
             }
+            // SH9 の先頭の float4（L0 の係数）だけを受ける。
+            std::unique_ptr<Rhi::ReadbackBuffer> sh9_readback;
+            if (options.log_ambient_sh9)
+            {
+                auto created = Report(Rhi::ReadbackBuffer::CreateForBuffer(device, sizeof(float) * 4),
+                                      "SH9 の読み戻しのバッファを作れない");
+                if (!created)
+                {
+                    return std::unexpected(created.error());
+                }
+                sh9_readback = std::move(*created);
+            }
             auto pool = Report(RenderGraph::TransientResourcePool::Create(device, **heap), "プールを作れない");
             if (!pool)
             {
@@ -921,6 +959,15 @@ namespace SDEngine
                         return std::unexpected(uploaded.error());
                     }
                     Rhi::CommandList& commands = (*frames)->GetCommandList();
+                    // Reflection Probe は、変わったときだけ、メインの描画の前に 6 面を撮る（FR-RND-05）。
+                    if (const auto captured = deferred_pointer->CaptureReflectionProbes(
+                            commands, *scene_pointer, library.GetGpuModels(), *material_pointer);
+                        !captured)
+                    {
+                        LogError(std::format("Reflection Probe を撮れない: 0x{:08X}",
+                                             static_cast<uint32_t>(captured.error())));
+                        return std::unexpected(captured.error());
+                    }
                     graph.Reset();
                     // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
                     const RenderGraph::TextureHandle output =
@@ -1009,6 +1056,10 @@ namespace SDEngine
                         // 読み戻しの複写はヘッドレスだけの作業なので、フレームの最後のタイムスタンプのあとに置く。
                         (*timer)->EndFrame(commands);
                         commands.CopyTextureToReadback(**target, **readback);
+                        if (sh9_readback)
+                        {
+                            commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
+                        }
                         recorded = (*frames)->EndFrame();
                     }
                 }
@@ -1038,6 +1089,8 @@ namespace SDEngine
                 const auto averages = averager->GetAverages();
                 capture->result.passes.assign(averages.begin(), averages.end());
                 capture->result.frame_milliseconds = averager->GetFrameMilliseconds();
+                // Reflection Probe の撮影は、最初のフレームだけ。パスの合計と比べないので、別に持つ。
+                capture->capture_passes = deferred_pointer->CollectCaptureTimings();
                 capture->sample_count = averager->GetSampleCount();
                 capture->width = WIDTH;
                 capture->height = HEIGHT;
@@ -1050,6 +1103,18 @@ namespace SDEngine
             if (const RenderPipeline::LightingStats stats = deferred_pointer->CollectLightingStats(); stats.is_valid)
             {
                 LogInfo(std::format("クラスタードライト: 上限を超えて捨てた数 = {}", stats.dropped_light_count));
+            }
+            if (sh9_readback)
+            {
+                const auto bytes = Report(sh9_readback->Read(), "SH9 を読み戻せない");
+                if (!bytes)
+                {
+                    return std::unexpected(bytes.error());
+                }
+                std::array<float, 3> l0{};
+                std::memcpy(l0.data(), bytes->data(), sizeof(l0));
+                LogInfo(std::format("環境光の SH9 の L0 の係数（放射輝度。{}）= ({:.6g}, {:.6g}, {:.6g})",
+                                    options.scene_file, l0[0], l0[1], l0[2]));
             }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
@@ -1145,7 +1210,7 @@ namespace SDEngine
         }
 
         // ホワイトファーネステスト（FR-RND-01。40_検証 §3.8）。Base Color 白、Metallic 0 と 1、Smoothness 0 / 0.5 / 1
-        // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は IBL のスタブ。白、L = 1）。
+        // の 6 つの球（Tests/Data/Material/Furnace/ の .mat）。ライトは置かない（環境は一様な白、L = 1）。
         Result<TestSceneImage> RenderFurnace(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderEcsScene(device, request,
@@ -1153,6 +1218,7 @@ namespace SDEngine
                                    .width = 512,
                                    .height = 256,
                                    .ambient = {1.0f, 1.0f, 1.0f},
+                                   .uniform_environment = Float3{1.0f, 1.0f, 1.0f},
                                    .asset_folder = "Material"});
         }
 
@@ -1191,6 +1257,67 @@ namespace SDEngine
                                    .height = 512,
                                    .ambient = {0.25f, 0.27f, 0.32f},
                                    .asset_folder = "Material"});
+        }
+
+        // 空（FR-RND-05。40_検証 §3.8）。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
+        // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
+        Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file,
+                                         bool log_ambient_sh9 = false)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .log_ambient_sh9 = log_ambient_sh9});
+        }
+        Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_60.scene");
+        }
+        Result<TestSceneImage> RenderSky15(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_15.scene");
+        }
+        Result<TestSceneImage> RenderSky2(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_sky_2.scene");
+        }
+
+        // 空気遠近（FR-TOD-04。40_検証 §3.8）。同じ見かけの大きさの箱を 10 m、100 m、1 km、5 km、10 km に置く。
+        // Global Volume の Profile が Aerial Perspective を有効にする。空と露出は test_sky と同じ（空は既定値、
+        // 露出はカメラの値）。
+        Result<TestSceneImage> RenderAerialPerspective(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_aerial_perspective.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .volume_profile = "Tests/Scenes/test_aerial_perspective.volumeprofile"});
+        }
+
+        // 時刻で太陽の向きが変わる空・影・環境光（FR-TOD-03）。停止中は Time Of Day が回転を書かないので、
+        // シーンのライトの回転に、その時刻の向き（ComputeSunLightRotation(ComputeSunDirection(時刻,
+        // 35))）を焼き込んである。
+        Result<TestSceneImage> RenderTimeOfDay000(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // 真夜中の環境光の値を Build/test-log.txt に残す（決めたこと 4。最後の人の確認で見る）。
+            return RenderSky(device, request, "test_time_of_day_000.scene", /*log_ambient_sh9=*/true);
+        }
+        Result<TestSceneImage> RenderTimeOfDay025(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_025.scene");
+        }
+        Result<TestSceneImage> RenderTimeOfDay050(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_050.scene");
+        }
+        Result<TestSceneImage> RenderTimeOfDay075(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderSky(device, request, "test_time_of_day_075.scene");
         }
 
         // MToon（FR-TOON-02）。同梱の VRM（Assets/Characters/VRM1_Constraint_Twist_Sample）を、リポジトリ直下からの
@@ -1287,7 +1414,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 24> TEST_SCENES = {
+        constexpr std::array<TestScene, 32> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1311,7 +1438,15 @@ namespace SDEngine
              {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar},
              {"test_skinning_pose", &RenderSkinningPose},
              {"test_animation_pose", &RenderAnimationPose},
-             {"test_rt_shadow", &RenderRtShadow}}};
+             {"test_rt_shadow", &RenderRtShadow},
+             {"test_sky_60", &RenderSky60},
+             {"test_sky_15", &RenderSky15},
+             {"test_sky_2", &RenderSky2},
+             {"test_time_of_day_000", &RenderTimeOfDay000},
+             {"test_time_of_day_025", &RenderTimeOfDay025},
+             {"test_time_of_day_050", &RenderTimeOfDay050},
+             {"test_time_of_day_075", &RenderTimeOfDay075},
+             {"test_aerial_perspective", &RenderAerialPerspective}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

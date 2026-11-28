@@ -47,10 +47,13 @@
     <ClCompile Include="Protocol\Envelope.cpp" />
     <ClCompile Include="Protocol\FrameCodec.cpp" />
     <ClCompile Include="Protocol\MessageRegistry.cpp" />
-    <ClCompile Include="Protocol\Messages.cpp" />
+    <ClCompile Include="Protocol\Messages.cpp">
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="Protocol\ProtocolWriter.cpp" />
     <ClCompile Include="RenderGraphSnapshotSender.cpp" />
     <ClCompile Include="SceneCommandApplier.cpp" />
+    <ClCompile Include="PlayValuesSender.cpp" />
     <ClCompile Include="StatsSender.cpp" />
     <ClCompile Include="InputInjector.cpp" />
     <ClCompile Include="NodeTreeService.cpp" />
@@ -82,6 +85,7 @@
     <ClInclude Include="Protocol\ProtocolWriter.h" />
     <ClInclude Include="RenderGraphSnapshotSender.h" />
     <ClInclude Include="SceneCommandApplier.h" />
+    <ClInclude Include="PlayValuesSender.h" />
     <ClInclude Include="StatsSender.h" />
     <ClInclude Include="InputInjector.h" />
     <ClInclude Include="NodeTreeService.h" />

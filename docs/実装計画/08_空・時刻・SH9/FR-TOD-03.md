@@ -11,7 +11,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーシ�
 ### 受け入れ条件（仕様書のまま）
 
 1. 時刻 4 パターンの画像テスト（`test_time_of_day`。時刻は固定。Q-TOD-07）。
-2. 時刻は 0.0 / 0.25 / 0.5 / 0.75（真夜中、日の出、南中、日の入り。FR-TOD-02 の CPU テストと同じ値）。
+2. 時刻は 0.0 / 0.27 / 0.5 / 0.73（真夜中、日の出の直後、南中、日の入りの直前。0.27 と 0.73 の太陽高度は約 5.9°。D-TOD-07）。
 3. 画像テストの許容値は D-TST-04。
 
 ### 作るファイルとクラス
@@ -26,7 +26,7 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[17_アニメーシ�
 | Scene | `Scene/Lighting/SunLight.h/.cpp`（変更） | `SDEngine::Scene::CheckSunSourceMismatch` | Lighting の Sun Source（`ResolveSunLight` の結果）と、使われている Time Of Day（Hierarchy の順で最初の 1 つ）の Sun Source が別のライトを指すときに、Console に警告を 1 回出す（D-TOD-04）。同じ状態が続くあいだは繰り返さない。`TimeOfDaySystem` から毎フレーム呼ぶ。ヒープを確保しない |
 | Tests | `Tests/Runtime.Tests/Scene/SunLightTests.cpp`（変更） | — | 2 つが別のライトを指すときに警告が 1 回だけ出る。同じライトのとき、Time Of Day が無いときは出ない（CPU） |
 | Tests | `Tests/Runtime.Tests/RenderPipeline/EnvironmentCubeScheduleTests.cpp` | — | 太陽が毎フレーム動くとき、1 フレームに更新する面が 1 つで、6 フレームで 6 面がそろって入れ替わること。止まっていれば作り直さないこと（CPU。面の選び方だけを見る） |
-| テストシーン | `Tests/Scenes/test_time_of_day_000.scene`、`_025`、`_050`、`_075`（D-TST-09、D-ENG-59） | — | 受け入れ条件 1、2。`test_sky` と同じ地面とカメラに、影が見える箱を 1 つ足し、Time Of Day の時刻だけを替える（0.0、0.25、0.5、0.75。Orbit Tilt は既定の 35）。Time Of Day の Sun Source と Lighting の Sun Source は同じ Directional Light を指す。4 パターンはシーンファイルを分けて与える（ヘッドレス実行の CLI を広げない）。時刻は固定し、再生しない（Q-TOD-07）。候補画像は `Tests/Images/test_time_of_day_000.png` などで、`manifest.json` に `approved: false` で載せる |
+| テストシーン | `Tests/Scenes/test_time_of_day_000.scene`、`_027`、`_050`、`_073`（D-TST-09、D-ENG-59。時刻を 0.27 / 0.73 にしたので、`_025`、`_075` から名前を替えた。D-TOD-07） | — | 受け入れ条件 1、2。`test_sky` と同じ地面とカメラに、影が見える箱を 1 つ足し、Time Of Day の時刻だけを替える（0.0、0.27、0.5、0.73。Orbit Tilt は既定の 35）。Time Of Day の Sun Source と Lighting の Sun Source は同じ Directional Light を指す。4 パターンはシーンファイルを分けて与える（ヘッドレス実行の CLI を広げない）。時刻は固定し、再生しない（Q-TOD-07）。候補画像は `Tests/Images/test_time_of_day_000.png` などで、`manifest.json` に `approved: false` で載せる |
 
 ### 手順
 

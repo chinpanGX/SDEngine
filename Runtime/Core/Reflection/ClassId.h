@@ -17,6 +17,7 @@ namespace SDEngine
         SkinnedMeshRenderer = 137,
         RenderSettings = 104,
         Light = 108,
+        ReflectionProbe = 215,
         Script = 114,
     };
 }

@@ -36,27 +36,17 @@ float3 SpecularGgx(float3 f0, float roughness, float n_dot_v, float n_dot_l, flo
            FresnelSchlick(f0, v_dot_h);
 }
 
-// 環境の BRDF の積分 (A, B)。鏡面の反射率は f0 * A + B。DFG の LUT は FR-RND-05 で入れる。それまでは、Karis の
-// 近似式（Physically Based Shading on Mobile）で代わりにする。
-float2 EnvironmentBrdfApprox(float perceptual_roughness, float n_dot_v)
-{
-    const float4 c0 = float4(-1.0, -0.0275, -0.572, 0.022);
-    const float4 c1 = float4(1.0, 0.0425, 1.04, -0.04);
-    const float4 r = perceptual_roughness * c0 + c1;
-    const float a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
-    return max(float2(-1.04, 1.04) * a004 + r.zw, float2(1e-3, 0.0));
-}
-
-// マルチスキャッタリング補償の入口。まだ補償しない（係数 1）。補償の式と DFG の LUT は FR-RND-05 で入れる。
+// マルチスキャッタリング補償（Fdez-Aguera 2019）。dfg は EnvironmentIbl.hlsli の SampleDfg の (A, B)。
+// 単一散乱で失う分（1 - (A + B)）を、f0 の比で足し戻す。f0 = 0 のときは 1。
 float3 MultiScatterCompensation(float3 f0, float2 dfg)
 {
-    return float3(1.0, 1.0, 1.0);
+    return 1.0 + f0 * (1.0 / max(dfg.x + dfg.y, 1e-4) - 1.0);
 }
 
-// Specular Occlusion の入口。まだ補正しない（係数 1）。
+// Specular Occlusion（Lagarde 2014 "Moving Frostbite to PBR"）。occlusion = 1 のときは 1。
 float SpecularOcclusion(float n_dot_v, float occlusion, float roughness)
 {
-    return 1.0;
+    return saturate(pow(n_dot_v + occlusion, exp2(-16.0 * roughness - 1.0)) - 1.0 + occlusion);
 }
 
 #endif

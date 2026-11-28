@@ -18,6 +18,7 @@
 #include "Scene/Light.h"
 #include "Scene/MeshFilter.h"
 #include "Scene/MeshRenderer.h"
+#include "Scene/RenderSettings.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SceneWriter.h"
@@ -349,4 +350,50 @@ TEST_CASE("an exception while building the world becomes a SceneLoadError")
     // スイッチを戻せば、同じファイルが読める
     Scene again;
     CHECK(LoadSceneYaml(again, text).has_value());
+}
+
+// FR-LGT-01: RenderSettings（クラス ID 104）を読み、同じ形で書く。C# のエディタが書いたファイルとバイトで一致する。
+TEST_CASE("RenderSettings round trips through the runtime byte for byte")
+{
+    const std::string text = ReadScene("lighting_environment.scene");
+    Scene scene;
+    const auto loaded = LoadSceneYaml(scene, text);
+    INFO((loaded.has_value() ? std::string() : loaded.error().message));
+    REQUIRE(loaded.has_value());
+
+    const auto& settings = scene.GetRenderSettings();
+    CHECK(settings.sun_file_id == -6799976246779207407);
+    CHECK(settings.ambient_intensity == 1.0f);
+    CHECK(settings.reflection_intensity == 1.0f);
+
+    const auto written = WriteSceneYaml(scene);
+    REQUIRE(written.has_value());
+    CHECK(*written == text);
+}
+
+TEST_CASE("RenderSettings keeps non-default values and an empty sun source")
+{
+    std::string text = ReadScene("lighting_environment.scene");
+    Replace(text, "m_Sun: {fileID: -6799976246779207407}", "m_Sun: {fileID: 0}");
+    Replace(text, "m_AmbientIntensity: 1", "m_AmbientIntensity: 2.5");
+    Replace(text, "m_ReflectionIntensity: 1", "m_ReflectionIntensity: 0.25");
+    Scene scene;
+    REQUIRE(LoadSceneYaml(scene, text).has_value());
+    CHECK(scene.GetRenderSettings().sun_file_id == 0);
+    CHECK(scene.GetRenderSettings().ambient_intensity == 2.5f);
+    CHECK(scene.GetRenderSettings().reflection_intensity == 0.25f);
+    const auto written = WriteSceneYaml(scene);
+    REQUIRE(written.has_value());
+    CHECK(*written == text);
+}
+
+TEST_CASE("a scene without a RenderSettings document gets the defaults and writes none")
+{
+    const std::string text = ReadScene("ecs06_three_levels.scene");
+    Scene scene;
+    REQUIRE(LoadSceneYaml(scene, text).has_value());
+    CHECK(scene.GetRenderSettings() == SDEngine::Scene::RenderSettings{});
+    const auto written = WriteSceneYaml(scene);
+    REQUIRE(written.has_value());
+    CHECK(*written == text);
 }
