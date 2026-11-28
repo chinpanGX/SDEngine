@@ -36,7 +36,6 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="RenderHardwareInterface.cpp" />
     <ClCompile Include="AgilitySdk.cpp" />
     <ClCompile Include="CommandList.cpp" />
     <ClCompile Include="Device.cpp" />
@@ -49,7 +48,6 @@
     <ClCompile Include="SwapChain.cpp" />
     <ClCompile Include="Texture.cpp" />
     <ClInclude Include="pch.h" />
-    <ClInclude Include="RenderHardwareInterface.h" />
     <ClInclude Include="AgilitySdk.h" />
     <ClInclude Include="CommandList.h" />
     <ClInclude Include="Device.h" />
