@@ -7,8 +7,8 @@ using SDEngine.Editor.Core.Inspector.Fields;
 namespace SDEngine.Editor.Inspector;
 
 /// <summary>
-/// 型ごとの部品の DataTemplate（FR-INS-03）の、イベントの処理。ViewModel が値の丸めと Undo を持つので、ここは入力を渡すだけ。
-/// スライダーのドラッグは、離したときに Undo 1 回（D-EDT-10）。
+/// 型ごとの部品の DataTemplate の、イベントの処理。ViewModel が値の丸めと Undo を持つので、ここは入力を渡すだけ。
+/// スライダーのドラッグは、離したときに Undo 1 回。
 /// </summary>
 public partial class FieldTemplates : ResourceDictionary
 {
@@ -123,7 +123,7 @@ public partial class FieldTemplates : ResourceDictionary
         }
     }
 
-    // エンティティ参照の欄（FR-INS-07）。受けるかどうかと割り当ては ViewModel が行う。ここは Hierarchy のドラッグの中身を読んで渡すだけ。
+    // エンティティ参照の欄。受けるかどうかと割り当ては ViewModel が行う。ここは Hierarchy のドラッグの中身を読んで渡すだけ。
     private void OnEntityDragOver(object sender, DragEventArgs e)
     {
         var accepts = ((FrameworkElement)sender).DataContext is EntityReferenceFieldViewModel viewModel

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Windows.Tests;
 
-// FR-EDT-11: 今あるパネル（FR-EDT-04 の 7 つ）が属性で登録され、ViewModel に対応する画面がある
+// 今あるパネル（既定レイアウトの 7 つ）が属性で登録され、ViewModel に対応する画面がある
 public class PanelCatalogTests
 {
     private static PanelCatalog Scan()
@@ -18,11 +18,11 @@ public class PanelCatalogTests
     public void TheSevenPanelsAreRegisteredWithAView()
     {
         var catalog = Scan();
-        // Lighting（FR-LGT-01）は既定レイアウトに入れず Window メニューから開くので、PanelIds.All の外で登録される。
+        // Lighting は既定レイアウトに入れず Window メニューから開くので、PanelIds.All の外で登録される。
         Assert.Equal(PanelIds.All.Append(PanelIds.Lighting).Order(StringComparer.Ordinal), catalog.Panels.Select(panel => panel.Id));
         foreach (var panel in catalog.Panels)
         {
-            // Hierarchy（FR-HIE-01）、Console（FR-CON-01）、Inspector（FR-INS-01）、Project（FR-PRJ-01）、Rendering Debugger（FR-DBG-01）、Scene（FR-SV-01）、Game（FR-GV-01）は中身を作った。ほかは、中身を作るまで入れ物。
+            // Hierarchy、Console、Inspector、Project、Rendering Debugger、Scene、Game は中身を作った。ほかは、中身を作るまで入れ物。
             var expected = panel.Id switch
             {
                 PanelIds.Hierarchy => typeof(SDEngine.Editor.Hierarchy.HierarchyPanel),
@@ -50,7 +50,7 @@ public class PanelCatalogTests
         });
     }
 
-    // FR-DBG-01: Rendering Debugger の画面は、XAML のリソース（Inspector と同じ部品の DataTemplate を含む）を読み込んで作れる。
+    // Rendering Debugger の画面は、XAML のリソース（Inspector と同じ部品の DataTemplate を含む）を読み込んで作れる。
     [Fact]
     public void CreateViewBuildsTheRenderingDebuggerPanel()
     {
@@ -62,7 +62,7 @@ public class PanelCatalogTests
         });
     }
 
-    // FR-HIE-01: Hierarchy の画面は、テーマを読んでいなくても作れ、ViewModel をつなげば行が出る。
+    // Hierarchy の画面は、テーマを読んでいなくても作れ、ViewModel をつなげば行が出る。
     [Fact]
     public void CreateViewBuildsTheHierarchyPanelAndShowsTheRows()
     {
@@ -79,7 +79,7 @@ public class PanelCatalogTests
         });
     }
 
-    // FR-LGT-01: Lighting の画面は、XAML を読み込んで作れる（スライダーの範囲の設定を含む）。
+    // Lighting の画面は、XAML を読み込んで作れる（スライダーの範囲の設定を含む）。
     [Fact]
     public void CreateViewBuildsTheLightingPanel()
     {

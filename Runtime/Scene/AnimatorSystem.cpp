@@ -173,7 +173,7 @@ namespace SDEngine::Scene
         }
 
         // 切り替え（情報）か、無効な番号（警告）を、カテゴリ Animation に 1 行出す。
-        // 文は固定のバッファに作る（D-ENG-37）。長い名前は名前の側を切り、番号を残す。
+        // 文は固定のバッファに作る。長い名前は名前の側を切り、番号を残す。
         void LogClip(Entity entity, const Animator& animator, bool invalid)
         {
             constexpr size_t MAX_NAME = 160;

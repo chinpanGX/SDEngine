@@ -29,7 +29,7 @@ internal static class TestLayouts
     }
 
     /// <summary>
-    /// 既定（S-01）から Inspector を左端へ移した配置。左に Inspector と Hierarchy、中央に Scene / Game、
+    /// 既定から Inspector を左端へ移した配置。左に Inspector と Hierarchy、中央に Scene / Game、
     /// その下に Project / Console / Rendering Debugger。右には何も置かない。
     /// </summary>
     public const string InspectorOnTheLeft = """

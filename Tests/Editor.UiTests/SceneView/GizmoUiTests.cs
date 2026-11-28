@@ -11,7 +11,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-05 の受け入れ条件 2（L2。UI 自動化）: QueryGizmo の X 軸の画面位置から、Scene View の子ウィンドウへマウスのメッセージ
+// 移動・回転・拡大ギズモ（L2。UI 自動化）: QueryGizmo の X 軸の画面位置から、Scene View の子ウィンドウへマウスのメッセージ
 // （WM_MOUSEMOVE、WM_LBUTTONDOWN、WM_LBUTTONUP）を直接送ってドラッグし（実際のカーソルとフォーカスは動かさない）、X が動き、Y と Z の変化が 1e-3 以下であることを確かめる。
 // QueryGizmo は、エディタの代わりのクライアント（RuntimeQueryClient）から、ランタイムへ問い合わせる。
 public sealed class GizmoUiTests

@@ -7,7 +7,7 @@ namespace SDEngine.Editor.UiTests;
 /// <summary>
 /// 2 枚の PNG の平均絶対誤差と最大誤差を、<c>Runtime/Core/ImageCompare.h</c> の <c>CompareImages</c> と同じ定義で求め
 /// （全画素の全チャンネル（A を含む）の差の平均と最大。255 で割った 0〜1 の値）、<c>Tests/tolerances.json</c> の
-/// 画像テストの行（<c>image_test.*</c>。D-TST-04）で判定する（FR-EDT-15）。
+/// 画像テストの行（<c>image_test.*</c>）で判定する。
 /// 読めるのは、8 ビット、インターレースなしの RGB（A は 255 とする）と RGBA の PNG（ランタイムの <c>CaptureFrame</c> が書く形）。
 /// </summary>
 internal static class PngDiff

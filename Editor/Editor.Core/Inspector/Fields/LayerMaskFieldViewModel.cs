@@ -9,7 +9,7 @@ namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
 /// LayerMask のフィールド（Camera の Volume Mask）。選び方は Unity と同じドロップダウン: Nothing、Everything と、
-/// Layer ごとのチェック（25_Inspector 3.4 節）。Layer の一覧は固定の既定値（<see cref="TagLayerDefaults.NamedLayers"/>）。
+/// Layer ごとのチェック。Layer の一覧は固定の既定値（<see cref="TagLayerDefaults.NamedLayers"/>）。
 /// 値は 32 ビットの集合（ビット i が Layer i）で、JSON では整数 1 つ。
 /// </summary>
 [PropertyDrawer("layerMask")]

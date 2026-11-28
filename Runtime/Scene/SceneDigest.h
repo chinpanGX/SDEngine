@@ -12,7 +12,7 @@
 
 namespace SDEngine::Scene
 {
-    // エディタとランタイムのワールドが同じかを確かめる値（21_通信と同期 3.4 節の digest、N-21-03）。
+    // エディタとランタイムのワールドが同じかを確かめる値。
     struct SceneDigest
     {
         uint32_t entity_count = 0;
@@ -21,7 +21,7 @@ namespace SDEngine::Scene
         [[nodiscard]] bool operator==(const SceneDigest&) const = default;
     };
 
-    // エンティティごとのハッシュの控え（N-21-03）。同じ Scene に対して使い回すと、世代番号（Entity::GetRevision）、
+    // エンティティごとのハッシュの控え。同じ Scene に対して使い回すと、世代番号（Entity::GetRevision）、
     // 親、兄弟の位置が変わったエンティティだけ計算し直し、合計から古い値を引いて新しい値を足す。
     // 別の Scene や、参照のフィールドの登録が違う DocumentDigestRegistry で呼ぶと、控えを捨てて作り直す。
     // 変更の検出は世代番号だけに頼る。検出の仕方を変えるときは、EntityEntry の比べる項目と HasChanged を直す。
@@ -68,7 +68,7 @@ namespace SDEngine::Scene
     // 対象は、保存されるエンティティの型情報のフィールド（EntityInfo と Transform は、持っていなければ既定値）、
     // 親子と兄弟の並び順、参照の GUID、参照している ドキュメントの digest。runtime_only
     // の型と、型情報に無い値は含めない。 値のバイト列は DigestBytes のとおり。C# の SceneDigest.Compute
-    // と同じ手順で、共有のテスト用データで一致を確かめる（X-17）。 docs が null のときは、ドキュメントを含めない。
+    // と同じ手順で、共有のテスト用データで一致を確かめる。 docs が null のときは、ドキュメントを含めない。
     // cache があれば、変わったエンティティだけ計算し直す（結果は cache が無いときと同じ）。
     [[nodiscard]] SceneDigest ComputeSceneDigest(Scene& scene, const DocumentDigestRegistry* docs = nullptr,
                                                  SceneDigestCache* cache = nullptr);

@@ -5,8 +5,8 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// コンポーネントを、型情報の既定値で足す。Undo で外す（FR-INS-04）。
-/// ランタイムへは、データの変更の通知から FR-EDT-03 の仕組みが AddComponent / RemoveComponent を送る。
+/// コンポーネントを、型情報の既定値で足す。Undo で外す。
+/// ランタイムへは、データの変更の通知を受ける仕組みが AddComponent / RemoveComponent を送る。
 /// </summary>
 public sealed class AddComponentCommand : IUndoableCommand
 {

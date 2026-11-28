@@ -14,8 +14,7 @@ namespace SDEngine::RenderPipeline
         Quarter = 1,
     };
 
-    // URP の Bloom。項目、既定値、範囲の出典（Unity 6.7 の URP のドキュメント）:
-    // https://docs.unity3d.com/6000.7/Documentation/Manual/urp/post-processing-bloom.html
+    // URP の Bloom。項目、既定値、範囲の出典は Unity 6.7 の URP のドキュメント。
     // Filter（Gaussian 以外）と Skip Iterations は持たない（Gaussian 相当だけを作る）。
     // 段の数の上限（Max Iterations）は、整数のパラメータの型がまだ無いので、実数で持って丸める。
     struct Bloom : VolumeComponent

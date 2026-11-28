@@ -5,9 +5,9 @@ using SDEngine.Editor.Core.Shell;
 namespace SDEngine.Editor.Core.Shortcuts;
 
 /// <summary>
-/// Unity 互換の 11 個のショートカット（Q / W / E / R、F、F2、Ctrl+D、Delete、Ctrl+Z、Ctrl+Y、Ctrl+S）から、行き先の <see cref="ICommand"/> への表（FR-EDT-07）。
+/// Unity 互換の 11 個のショートカット（Q / W / E / R、F、F2、Ctrl+D、Delete、Ctrl+Z、Ctrl+Y、Ctrl+S）から、行き先の <see cref="ICommand"/> への表。
 /// ランタイムから届いた <c>Shortcut</c>（<see cref="ShortcutDispatcher"/>）と、WPF のキー入力（<c>MainWindow</c> の InputBindings）の両方が、ここを通る。
-/// ショートカットの変更は作らない（D-SCOPE-10）ので、表は固定。
+/// ショートカットの変更は作らないので、表は固定。
 /// </summary>
 public sealed class ShortcutMap
 {
@@ -25,7 +25,7 @@ public sealed class ShortcutMap
     public IReadOnlyDictionary<KeyChord, ICommand> Commands => _commands;
 
     /// <param name="tools">Q / W / E / R が切り替えるツール。</param>
-    /// <param name="shell">Undo、Redo、Save（FR-EDT-08、FR-EDT-09）と Rename、Duplicate、Delete（FR-HIE-04）の行き先。Edit、File メニューと同じものを使う。</param>
+    /// <param name="shell">Undo、Redo、Save と Rename、Duplicate、Delete の行き先。Edit、File メニューと同じものを使う。</param>
     /// <param name="focusSelection">F の行き先（<see cref="FocusSelectionCommand"/>）。</param>
     public static ShortcutMap Create(ToolState tools, IShellCommands shell, ICommand focusSelection)
     {

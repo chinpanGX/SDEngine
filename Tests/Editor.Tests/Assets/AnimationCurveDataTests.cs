@@ -21,7 +21,7 @@ public class AnimationCurveDataTests
         Assert.True(JsonNode.DeepEquals(json, data.ToJson()));
     }
 
-    // C++ の AnimationCurveTests も同じファイルを読む（D-TST-09）。
+    // C++ の AnimationCurveTests も同じファイルを読む。
     [Fact]
     public void Evaluate_matches_the_shared_samples_of_the_cpp_side()
     {

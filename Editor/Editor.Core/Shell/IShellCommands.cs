@@ -9,39 +9,39 @@ namespace SDEngine.Editor.Core.Shell;
 /// </summary>
 public interface IShellCommands
 {
-    /// <summary>FR-EDT-09。名前の無い空のシーンにする（未保存の変更があれば、先に確認する）。</summary>
+    /// <summary>名前の無い空のシーンにする（未保存の変更があれば、先に確認する）。</summary>
     ICommand NewScene { get; }
 
-    /// <summary>FR-EDT-09。シーンのファイルを聞いて開く（未保存の変更があれば、先に確認する）。</summary>
+    /// <summary>シーンのファイルを聞いて開く（未保存の変更があれば、先に確認する）。</summary>
     ICommand OpenScene { get; }
 
-    /// <summary>FR-EDT-09。シーンと未保存のアセットをすべて書く。名前の無いシーンは、保存先を聞く。</summary>
+    /// <summary>シーンと未保存のアセットをすべて書く。名前の無いシーンは、保存先を聞く。</summary>
     ICommand Save { get; }
 
-    /// <summary>FR-EDT-09。保存先を聞いて、シーンと未保存のアセットをすべて書く。</summary>
+    /// <summary>保存先を聞いて、シーンと未保存のアセットをすべて書く。</summary>
     ICommand SaveAs { get; }
 
     ICommand Exit { get; }
 
-    /// <summary>FR-EDT-08。</summary>
+    /// <summary>直前の編集を取り消す。</summary>
     ICommand Undo { get; }
 
-    /// <summary>FR-EDT-08。</summary>
+    /// <summary>取り消した編集をやり直す。</summary>
     ICommand Redo { get; }
 
-    /// <summary>FR-HIE-04。</summary>
+    /// <summary>選択中のエンティティを複製する。</summary>
     ICommand Duplicate { get; }
 
-    /// <summary>FR-HIE-04。</summary>
+    /// <summary>選択中のエンティティを削除する。</summary>
     ICommand Delete { get; }
 
-    /// <summary>FR-HIE-04。</summary>
+    /// <summary>選択中のエンティティの名前を変える。</summary>
     ICommand Rename { get; }
 
-    /// <summary>Rendering Debugger を別ウィンドウで開く（Q-DBG-06。FR-DBG-01）。</summary>
+    /// <summary>Rendering Debugger を別ウィンドウで開く。</summary>
     ICommand OpenRenderingDebugger { get; }
 
-    /// <summary>Window メニューの登録したパネルの項目（FR-EDT-11）。開いていれば前に出し、閉じていればフロートで出す。</summary>
+    /// <summary>Window メニューの登録したパネルの項目。開いていれば前に出し、閉じていればフロートで出す。</summary>
     ICommand OpenPanel(string panelId);
 
     ICommand About { get; }

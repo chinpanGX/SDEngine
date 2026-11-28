@@ -77,7 +77,7 @@ namespace
     }
 }
 
-TEST_CASE("Box Projection on the GPU matches the analytic ray-box intersection within 1e-5") // FR-RND-05 受け入れ条件 3
+TEST_CASE("Box Projection on the GPU matches the analytic ray-box intersection within 1e-5")
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     const std::vector<BoxProjectionCase> cases = MakeBoxProjectionCases();
@@ -96,8 +96,7 @@ TEST_CASE("Box Projection on the GPU matches the analytic ray-box intersection w
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
-TEST_CASE(
-    "SelectReflectionProbe picks the smallest containing box, earlier on ties, none outside") // FR-RND-05 決めたこと 7
+TEST_CASE("SelectReflectionProbe picks the smallest containing box, earlier on ties, none outside")
 {
     using SDEngine::RenderPipeline::ReflectionProbeData;
     const std::vector<ReflectionProbeData> probes = {{.box_center = {0, 0, 0}, .box_size = {10, 10, 10}},

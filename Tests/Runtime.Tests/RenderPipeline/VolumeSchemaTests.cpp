@@ -66,7 +66,7 @@ namespace
     }
 }
 
-// 補助: 型情報の節（D-VOL-14）
+// 補助: 型情報の節
 TEST_CASE("an override is registered apart from the components")
 {
     const auto& registry = SDEngine::TypeRegistry::Get();
@@ -182,7 +182,7 @@ TEST_CASE("a component with the name of an override is stopped")
     CHECK_FALSE(SDEngine::TypeRegistry::Get().FindComponent("TestVolumeSecond").has_value());
 }
 
-// FR-INS-06: Inspector の Volume の確認に使う、本体側のダミーのオーバーライド（D-PH-17、D-PH-15）
+// Inspector の Volume の確認に使う、本体側のダミーのオーバーライド
 TEST_CASE("DummyOverrideA is an override of Post-processing with its parameters in order, and not a component")
 {
     const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());

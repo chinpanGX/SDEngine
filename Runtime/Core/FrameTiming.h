@@ -4,7 +4,7 @@
 
 namespace SDEngine
 {
-    // 1 フレームの 3 つの段階。この順に回す（D-ECS-06）。
+    // 1 フレームの 3 つの段階。この順に回す。
     enum class FrameTiming : uint8_t
     {
         Initialization,

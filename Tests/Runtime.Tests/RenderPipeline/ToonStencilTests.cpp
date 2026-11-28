@@ -11,7 +11,7 @@
 
 #include "DeferredTestFixture.h"
 
-// Toon の Stencil の印（FR-TOON-03）。Toon の画素は Depth Prepass で Stencil に 1 を書き、Deferred Lighting が
+// Toon の Stencil の印。Toon の画素は Depth Prepass で Stencil に 1 を書き、Deferred Lighting が
 // その画素を飛ばす。BLEND は Depth Prepass に入らないので、印は 0 のまま。Scene Color は Toon Forward が
 // 上書きするので、Stencil の面を直接読み戻して確かめる。
 
@@ -60,7 +60,7 @@ namespace
         const auto guid = Guid::Parse(LIT_MATERIAL_GUID);
         REQUIRE(guid.has_value());
         RenderPipeline::RenderScene scene;
-        // 白、L = 1 の一様な環境（空が物理的な大気になり、太陽が無いと環境光が 0 になるため。FR-RND-05）。
+        // 白、L = 1 の一様な環境（空が物理的な大気になり、太陽が無いと環境光が 0 になるため）。
         scene.uniform_environment = Float3{1, 1, 1};
         scene.camera =
             RenderPipeline::RenderCamera{.camera = RenderPipeline::Camera::LookAt({0, 0, -8}, {0, 0, 0}, {0, 1, 0})};
@@ -81,7 +81,7 @@ namespace
     }
 }
 
-TEST_CASE("toon pixels are marked in the stencil and skipped by deferred lighting") // FR-TOON-03
+TEST_CASE("toon pixels are marked in the stencil and skipped by deferred lighting")
 {
     const ProbeResult result = RenderAndProbe(false, false);
     const std::vector<uint8_t>& stencil = result.stencil;
@@ -90,7 +90,7 @@ TEST_CASE("toon pixels are marked in the stencil and skipped by deferred lightin
     CHECK(stencil[1] == 0);
 }
 
-TEST_CASE("BLEND toon pixels are not marked in the stencil") // FR-TOON-03
+TEST_CASE("BLEND toon pixels are not marked in the stencil")
 {
     const ProbeResult result = RenderAndProbe(true, false);
     const std::vector<uint8_t>& stencil = result.stencil;
@@ -99,7 +99,7 @@ TEST_CASE("BLEND toon pixels are not marked in the stencil") // FR-TOON-03
     CHECK(stencil[1] == 0);
 }
 
-TEST_CASE("deferred lighting leaves the toon pixel at the clear color and writes the lit pixel") // FR-TOON-03
+TEST_CASE("deferred lighting leaves the toon pixel at the clear color and writes the lit pixel")
 {
     // Toon Forward を足さずに描く。Scene Color は Deferred Lighting の結果のまま。クリア色は (0, 0, 0, 0)。
     const ProbeResult result = RenderAndProbe(false, true);

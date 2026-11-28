@@ -11,8 +11,8 @@ namespace SDEngine.Editor.Core.Inspector;
 public sealed record AssetCandidate(string Name, string Path, AssetDragData Data);
 
 /// <summary>
-/// アセット参照の欄が使う、プロジェクトのアセットの窓口（FR-INS-07）。参照の値（<c>{"guid", "fileID"}</c>）から名前を引き、
-/// 選択リストに並べる、欄の種類（<c>assetType</c>）に合うアセットを探す。探し方は Project の検索（<see cref="AssetSearch"/>。FR-PRJ-07）と同じ。
+/// アセット参照の欄が使う、プロジェクトのアセットの窓口。参照の値（<c>{"guid", "fileID"}</c>）から名前を引き、
+/// 選択リストに並べる、欄の種類（<c>assetType</c>）に合うアセットを探す。探し方は Project の検索（<see cref="AssetSearch"/>）と同じ。
 /// 内蔵のアセット（Cube など。<see cref="BuiltinAssets"/>）も引く。
 /// </summary>
 public sealed class AssetReferenceCatalog
@@ -120,7 +120,7 @@ public sealed class AssetReferenceCatalog
     }
 
     /// <summary>
-    /// 参照が VRM のマテリアル（サブアセット）を指すときの、VRM のパスとマテリアルの番号（.meta のサブアセットの Material の並び順。FR-TOON-07）。
+    /// 参照が VRM のマテリアル（サブアセット）を指すときの、VRM のパスとマテリアルの番号（.meta のサブアセットの Material の並び順）。
     /// それ以外は null。
     /// </summary>
     public (string Path, int Index)? FindVrmMaterial(JsonNode? reference)

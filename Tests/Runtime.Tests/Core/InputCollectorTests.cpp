@@ -2,7 +2,7 @@
 
 #include "Core/InputCollector.h"
 
-// FR-PLAY-01: Game View の入力を、フレームごとの値にまとめる。
+// Game View の入力を、フレームごとの値にまとめる。
 namespace
 {
     using SDEngine::InputEvent;

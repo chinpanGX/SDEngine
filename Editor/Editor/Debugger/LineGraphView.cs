@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace SDEngine.Editor.Debugger;
 
-/// <summary>折れ線グラフ（<c>lineGraph</c> ウィジェットの画面。FR-DBG-01）。点を左から右へ、最小と最大に合わせて 1 本の線で描く。</summary>
+/// <summary>折れ線グラフ（<c>lineGraph</c> ウィジェットの画面）。点を左から右へ、最小と最大に合わせて 1 本の線で描く。</summary>
 public sealed class LineGraphView : FrameworkElement
 {
     public static readonly DependencyProperty PointsProperty = DependencyProperty.Register(

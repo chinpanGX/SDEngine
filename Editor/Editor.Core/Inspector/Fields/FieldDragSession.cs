@@ -5,7 +5,7 @@ namespace SDEngine.Editor.Core.Inspector.Fields;
 
 /// <summary>
 /// スライダーのドラッグ 1 回分。途中の値（<see cref="Update"/>）はデータに反映するが、Undo には積まない。
-/// <see cref="Commit"/> で「開始の値 → 最後の値」の 1 項目を積む（D-EDT-10。FR-EDT-08 の <see cref="UndoTransaction"/>）。
+/// <see cref="Commit"/> で「開始の値 → 最後の値」の 1 項目を積む（<see cref="UndoTransaction"/>）。
 /// <see cref="Cancel"/> は開始の値に戻す。履歴につながっていない行（型情報だけで作った ViewModel）は、履歴を使わず値だけを書き換える。
 /// 書き込み先は、シーンのコンポーネント（<c>SetFieldsCommand</c>）か、<see cref="IFieldEditSink"/> が作るコマンド（Volume Profile）。
 /// </summary>

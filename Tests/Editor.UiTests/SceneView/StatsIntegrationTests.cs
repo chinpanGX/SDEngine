@@ -5,8 +5,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-02 の受け入れ条件 3（L2。GPU と Debug Layer を有効にした本物の Runtime.exe。D-TST-10）。
-// ビューポートの Stats の FPS、CPU 時間、GPU 時間は、Display Stats（FR-DBG-02）と同じ FrameStats から読む。
+// ビューポート内オーバーレイ表示（L2。GPU と Debug Layer を有効にした本物の Runtime.exe）。
+// ビューポートの Stats の FPS、CPU 時間、GPU 時間は、Display Stats と同じ FrameStats から読む。
 // エディタの代わりにテストが Display Stats を DebugSubscribe し、数フレームあとの DebugValues が有限で 0 より大きいことを確かめる。
 // GPU が無い環境では、理由付きで SKIP になる。
 public sealed class StatsIntegrationTests

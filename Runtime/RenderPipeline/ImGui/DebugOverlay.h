@@ -12,10 +12,10 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // ゲーム画面に重ねる Rendering Debugger（FR-DBG-12）。登録のパネルごとに ImGui のウィンドウを 1 つ描く。
+    // ゲーム画面に重ねる Rendering Debugger。登録のパネルごとに ImGui のウィンドウを 1 つ描く。
     // 値の変更は ApplyDebugSetWidget / ApplyDebugInvoke を通し、エディタからの変更と同じ登録の値を変える。
     // 値（WriteValues は JSON を作るので確保する）は、表示の切り替え、定義の変更、値の変更
-    // （DebugPanels::GetValueRevision）の直後にだけ読み直し、定常状態ではヒープを確保しない（NFR-11）。
+    // （DebugPanels::GetValueRevision）の直後にだけ読み直し、定常状態ではヒープを確保しない。
     // shortcut: パネルが自分で変える読み取り専用の値とグラフは、出し直す（Ctrl+Backspace 2 回）か値を変えるまで
     // 古いまま, 確保しない値の書き方（DebugValueWriter の API の変更）が決まったら毎フレーム読む。
     // 呼ぶのはメインスレッドだけ。

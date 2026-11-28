@@ -1,8 +1,8 @@
 namespace SDEngine.Editor.Core.Settings;
 
 /// <summary>
-/// エディタの設定の置き場所（D-ENG-52 (7)）。既定は `%LOCALAPPDATA%\SDEngine\Editor\`。
-/// Editor.exe の引数 `--settings-dir &lt;フォルダ&gt;` で替える（D-EDT-16。UI テストが本物の設定を壊さないため）。
+/// エディタの設定の置き場所。既定は `%LOCALAPPDATA%\SDEngine\Editor\`。
+/// Editor.exe の引数 `--settings-dir &lt;フォルダ&gt;` で替える（UI テストが本物の設定を壊さないため）。
 /// </summary>
 public sealed class EditorSettingsPaths
 {
@@ -22,7 +22,7 @@ public sealed class EditorSettingsPaths
     /// <summary>ランタイムの起動の設定（<see cref="Connection.RuntimeLaunchSettings"/>）のファイル。</summary>
     public string RuntimeLaunchFile => Path.Combine(Directory, "RuntimeLaunch.json");
 
-    /// <summary>Game View のツールバーの選択（Aspect、Res、Stats。FR-GV-01）のファイル。</summary>
+    /// <summary>Game View のツールバーの選択（Aspect、Res、Stats）のファイル。</summary>
     public string GameViewFile => Path.Combine(Directory, "GameView.json");
 
     /// <summary>Editor.exe の引数から作る。実行ファイル自身の名前は含めない。ほかの引数は無視する。</summary>

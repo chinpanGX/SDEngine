@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-01 の受け入れ条件 3 と 4 の (1)（L2。UI 自動化）。本物の Editor.exe が、実際の Runtime.exe を GPU と Debug Layer を有効にして
+// Scene View のパネルと子ウィンドウの表示（L2。UI 自動化）。本物の Editor.exe が、実際の Runtime.exe を GPU と Debug Layer を有効にして
 // 起動し、Scene パネルの入れ物にランタイムの子ウィンドウが入る。GPU もデスクトップも要る（無いときは理由付きで SKIP）。
 public sealed class SceneViewUiTests
 {

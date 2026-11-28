@@ -16,8 +16,8 @@ namespace SDEngine::RenderPipeline
         Screen,
     };
 
-    // テスト用のダミーのオーバーライド（FR-VOL-03）。DummyOverrideA が持たない Enum、Texture、Curve、Vector2、Vector4
-    // を持ち、 2 つ合わせて D-VOL-02 の 10 種類のパラメータをすべて持つ。描画には使わない。
+    // テスト用のダミーのオーバーライド。DummyOverrideA が持たない Enum、Texture、Curve、Vector2、Vector4
+    // を持ち、 2 つ合わせて Volume の 10 種類のパラメータをすべて持つ。描画には使わない。
     struct DummyOverrideB : VolumeComponent
     {
         EnumParameter<DummyBlendMode> mode{DummyBlendMode::Multiply};

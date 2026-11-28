@@ -19,8 +19,8 @@ namespace SDEngine::RenderPipeline
         Volume,
     };
 
-    // ライト、カメラ、Volume のアイコン（FR-SV-02。Editor Overlay の一部）。字形は、エディタと同じアイコンセット
-    // （Material Symbols Outlined。Q-EDT-10）のフォントから作り、ImGui のフォントの atlas のテクスチャとして GPU
+    // ライト、カメラ、Volume のアイコン（Editor Overlay の一部）。字形は、エディタと同じアイコンセット
+    // （Material Symbols Outlined）のフォントから作り、ImGui のフォントの atlas のテクスチャとして GPU
     // に載せる。 画面上で一定の大きさ（ICON_SIZE 画素）で、ワールドの位置の画面上の点に描く。ImGui のフレームの中
     // （ImGuiRenderer::BeginFrame と Render のあいだ）で Draw を呼ぶ。
     class IconRenderer

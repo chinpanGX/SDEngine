@@ -5,7 +5,7 @@
 
 namespace SDEngine
 {
-    // 文字列をキーにする unordered_map のための透過的ハッシュ（D-ENG-30）。
+    // 文字列をキーにする unordered_map のための透過的ハッシュ。
     // std::unordered_map<std::string, T, SDEngine::StringHash, std::equal_to<>> と書く。
     // find() に string_view を渡しても、std::string を作らずに検索できる。
     // 標準の std::hash<std::string> のままだと、検索のたびに確保が起きる。

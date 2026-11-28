@@ -27,7 +27,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    // Color Grading の 32^3 LUT（LogC 空間、R16G16B16A16_FLOAT。FR-PP-01、D-PP-02）。
+    // Color Grading の 32^3 LUT（LogC 空間、R16G16B16A16_FLOAT）。
     // パラメータのハッシュが変わったときだけ、コンピュートで焼き直す。
     class ColorGradingLut
     {
@@ -44,7 +44,7 @@ namespace SDEngine::RenderPipeline
         ColorGradingLut& operator=(const ColorGradingLut&) = delete;
 
         // 初回か、VolumeStack
-        // のハッシュ（VolumeStack::ComputeHash。D-PP-02）が前と違うときだけ、焼くコマンドを積む（true）。同じなら何もしない（false）。
+        // のハッシュ（VolumeStack::ComputeHash）が前と違うときだけ、焼くコマンドを積む（true）。同じなら何もしない（false）。
         // 焼いたあとは、LUT は SRV で読む状態になる。
         bool Bake(RenderHardwareInterface::CommandList& commands, const RenderHardwareInterface::DescriptorHeap& heap,
                   const RenderHardwareInterface::RootSignature& root, const ColorGradingParameters& parameters,
@@ -70,7 +70,7 @@ namespace SDEngine::RenderPipeline
         uint32_t effect_buffer_cursor = 0;
     };
 
-    // LUT を焼くパスを足す（D-PP-02）。lut.NeedsBake(stack_hash) のフレームだけ足し、足したら true を返す。
+    // LUT を焼くパスを足す。lut.NeedsBake(stack_hash) のフレームだけ足し、足したら true を返す。
     // 足さないフレームは、前に焼いた LUT（グラフの外のテクスチャ）をそのまま読める。
     // heap、root、parameters は、グラフの実行が終わるまで生きていること。
     bool AddColorGradingLutPass(RenderGraph::RenderGraph& graph, ColorGradingLut& lut,

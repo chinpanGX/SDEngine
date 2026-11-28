@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.GameView;
 
-/// <summary>Game View のパネル（FR-GV-01）。ツールバーの選択肢、ランタイムへ送るメッセージ、Aspect と Res の枠。</summary>
+/// <summary>Game View のパネル。ツールバーの選択肢、ランタイムへ送るメッセージ、Aspect と Res の枠。</summary>
 public sealed class GameViewViewModelTests
 {
     private const long HostHandle = 0x1234;

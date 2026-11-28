@@ -7,7 +7,7 @@ namespace SDEngine.Editor.Tests;
 
 /// <summary>
 /// テストごとの使い捨てのプロジェクトの根（一時フォルダ。終わったら消す）。<c>Assets/</c> にファイルを置き、
-/// <see cref="AssetDatabase"/> と警告の出し先（<see cref="LogStore"/>）を持つ（FR-PRJ-05）。
+/// <see cref="AssetDatabase"/> と警告の出し先（<see cref="LogStore"/>）を持つ。
 /// </summary>
 internal sealed class AssetProject : IDisposable
 {

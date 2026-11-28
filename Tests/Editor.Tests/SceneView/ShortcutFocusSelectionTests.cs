@@ -11,8 +11,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-03 の受け入れ条件 3 のエディタ側（D-EDT-17 の (3)）: ランタイムが返した Shortcut{F} を受けて、選択があれば FocusSelection を送る。
-// FR-EDT-07 で、F の送信を FocusSelectionCommand と ShortcutMap に載せ替えた（11 個のキーの判定は ShortcutDispatcherTests）。
+// エディタ側:ランタイムが返した Shortcut{F} を受けて、選択があれば FocusSelection を送る。
+// Unity 互換のショートカットで、F の送信を FocusSelectionCommand と ShortcutMap に載せ替えた（11 個のキーの判定は ShortcutDispatcherTests）。
 public sealed class ShortcutFocusSelectionTests
 {
     private sealed class NoCommit : IPendingInputCommitter

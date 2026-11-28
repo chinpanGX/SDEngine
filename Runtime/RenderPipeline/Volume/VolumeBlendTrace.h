@@ -13,14 +13,14 @@ namespace SDEngine::RenderPipeline
     {
         // VolumeManager::Update に渡した volumes の中の番号。
         uint32_t volume_index = 0;
-        // ブレンドの係数 t（Influence。D-VOL-03）。
+        // ブレンドの係数 t（Influence）。
         float influence = 0.0f;
     };
 
-    // VolumeManager のブレンドの途中の記録（FR-DBG-06）。Rendering Debugger の Volume パネルが購読されている
+    // VolumeManager のブレンドの途中の記録。Rendering Debugger の Volume パネルが購読されている
     // ときだけ、VolumeManager::SetTrace で渡して記録する。記録するのは、適用した Volume の並びと t、ブレンドの
     // 手順 1 のあとの値（既定値を Default Profile で上書きしたもの）。各 Volume の値は Profile を、最終値は
-    // VolumeStack を読む。作ったあとは、記録のたびにバッファを使い回す（NFR-11）。
+    // VolumeStack を読む。作ったあとは、記録のたびにバッファを使い回す。
     class VolumeBlendTrace
     {
       public:

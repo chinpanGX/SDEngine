@@ -4,7 +4,7 @@ namespace SDEngine.Editor.Core.Connection;
 
 /// <summary>
 /// ランタイムの待ち受けの窓口。<see cref="IRuntimeChannel"/> に、待ち受けの開始と割り当てられたポート、
-/// 接続の断り（FR-EDT-16）を足したもの。<see cref="RuntimeConnectionManager"/> はこの窓口だけを持ち、
+/// 接続の断りを足したもの。<see cref="RuntimeConnectionManager"/> はこの窓口だけを持ち、
 /// <see cref="RuntimeListener"/> を直接は持たない（テストでは偽物に替える）。
 /// </summary>
 public interface IRuntimeEndpoint : IRuntimeChannel, IDisposable

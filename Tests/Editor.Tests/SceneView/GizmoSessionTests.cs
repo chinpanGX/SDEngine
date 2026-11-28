@@ -11,7 +11,7 @@ using static SDEngine.Editor.Tests.Undo.TestScenes;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-05: ギズモのドラッグ 1 回を、エディタのデータと Undo にまとめる（GizmoBegin / GizmoUpdate / GizmoEnd / GizmoCancel）。
+// ギズモのドラッグ 1 回を、エディタのデータと Undo にまとめる（GizmoBegin / GizmoUpdate / GizmoEnd / GizmoCancel）。
 public sealed class GizmoSessionTests
 {
     private static GizmoEntityState State(EntityId id, Vector3 position, Quaternion? rotation = null, Vector3? scale = null)

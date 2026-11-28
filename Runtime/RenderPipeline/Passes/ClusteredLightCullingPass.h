@@ -100,7 +100,7 @@ namespace SDEngine::RenderPipeline
         LightingStats stats;
     };
 
-    // パス 7: Clustered Light Culling（D-RND-01、D-RND-05）。GBuffer のあと、Deferred Lighting の前に呼ぶ。
+    // パス 7: Clustered Light Culling。GBuffer のあと、Deferred Lighting の前に呼ぶ。
     // 出力は Render Graph
     // の外のバッファ（data.cluster_culler）なので、グラフから見ると出力の無いパス（カリングしない）。
     // 依存は Render Graph の資源ではなく登録順で保つ: GBuffer のパスの後、Deferred Lighting

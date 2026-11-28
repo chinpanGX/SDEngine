@@ -109,7 +109,7 @@ public class ConsoleViewModelTests
         Assert.Equal("Lit.hlsl:42:17: error: use of undeclared identifier 'albedo2'", console.SelectedEntry.FirstLine);
     }
 
-    [Fact]   // 時刻は S-06 の 12:01:03 の形
+    [Fact]   // 時刻は 12:01:03 の形
     public void Time_text_uses_hours_minutes_seconds()
     {
         var console = new ConsoleViewModel();

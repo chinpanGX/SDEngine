@@ -6,7 +6,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // クラスタードライトの格子（D-RND-05）。画面を 16 x 9 に等分し、奥行きを near と far のあいだで対数に 24 に分ける。
+    // クラスタードライトの格子。画面を 16 x 9 に等分し、奥行きを near と far のあいだで対数に 24 に分ける。
     // HLSL（Shaders/ClusterGrid.hlsli）と同じ式で、CPU の版はテストの参照に使う。
     constexpr uint32_t CLUSTER_COUNT_X = 16;
     constexpr uint32_t CLUSTER_COUNT_Y = 9;

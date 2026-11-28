@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Selection;
 namespace SDEngine.Editor.Core.Settings;
 
 /// <summary>
-/// UI テスト用の起動の引数（D-EDT-16、D-EDT-19）。<c>--test-scene &lt;シーンのファイル&gt;</c> は、シーンのファイル（YAML。FR-ECS-06）を
+/// UI テスト用の起動の引数。<c>--test-scene &lt;シーンのファイル&gt;</c> は、シーンのファイル（YAML）を
 /// 読んで起動する。<c>--select &lt;エンティティ名&gt;</c> は、読んだシーンのその名前のエンティティを選んだ状態で起動する
 /// （複数は <c>,</c> で区切る。最初の名前が主の選択）。選ぶ UI（Hierarchy、クリック選択）より前の要件の UI テストが使う。
 /// </summary>
@@ -31,7 +31,7 @@ public sealed class TestSceneOptions
     public IReadOnlyList<string> Select { get; }
 
     /// <summary>
-    /// <c>--select-asset</c>（FR-INS-08）: 選んだ状態で起動するアセットの、リポジトリからの相対パス（<c>/</c> 区切り）。無ければ null。
+    /// <c>--select-asset</c>: 選んだ状態で起動するアセットの、リポジトリからの相対パス（<c>/</c> 区切り）。無ければ null。
     /// Project で選んだときと同じく、アセットの選択の共有に載せる。<c>Assets/</c> の外（<c>Tests/Data/</c>）のファイルも受ける。
     /// </summary>
     public string? SelectAsset { get; }
@@ -90,7 +90,7 @@ public sealed class TestSceneOptions
     /// <exception cref="SceneYamlException">シーンのファイルが読めないとき。</exception>
     /// <exception cref="SceneMigrationException">古い版を移行できないとき。</exception>
     /// <exception cref="InvalidOperationException">選ぶ名前のエンティティがシーンに無いとき。</exception>
-    /// <param name="database">GUID の表。あれば、読んだシーンの Volume の <c>profile</c> のパスを GUID に直す（FR-PRJ-05。D-VOL-11）。</param>
+    /// <param name="database">GUID の表。あれば、読んだシーンの Volume の <c>profile</c> のパスを GUID に直す。</param>
     public void Apply(SceneDocument scene, SelectionService selection, SchemaDocument schema, AssetDatabase? database = null)
     {
         if (ScenePath is null)
@@ -101,7 +101,7 @@ public sealed class TestSceneOptions
         {
             throw new FileNotFoundException($"{TestSceneArgument} のシーンのファイルが無い: {ScenePath}", ScenePath);
         }
-        // 開くのと同じ読み方（古い版の移行と、パスの参照の GUID への置き換え。FR-EDT-09）。読んだシーンは、保存先がそのファイルの、保存済みの状態。
+        // 開くのと同じ読み方（古い版の移行と、パスの参照の GUID への置き換え）。読んだシーンは、保存先がそのファイルの、保存済みの状態。
         new SceneSerializer(schema).Load(ScenePath, scene, database);
 
         var named = scene.Entities()
@@ -128,7 +128,7 @@ public sealed class TestSceneOptions
     {
         if (SelectAsset is not null)
         {
-            // "パス#番号" は VRM のマテリアルのサブアセット（FR-TOON-07）。
+            // "パス#番号" は VRM のマテリアルのサブアセット。
             var hash = SelectAsset.LastIndexOf('#');
             if (hash > 0 && int.TryParse(SelectAsset.AsSpan(hash + 1), out var index))
             {

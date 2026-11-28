@@ -135,7 +135,7 @@ namespace SDEngine
             }
             else if (argument == "--debug-widget")
             {
-                // <パネル>/<ウィジェット>=<値>（FR-DBG-09。何回でも）。適用は、検査のあとの最後。
+                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。
                 const auto value = TakeValue(arguments, index);
                 const auto slash = value ? value->find('/') : std::string_view::npos;
                 const auto equals = value ? value->find('=') : std::string_view::npos;

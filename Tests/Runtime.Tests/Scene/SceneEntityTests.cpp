@@ -8,7 +8,7 @@
 
 using SDEngine::Tests::TestGuid;
 
-// 受け入れ条件 1: 作成と削除（FR-ECS-01）
+// 作成と削除
 TEST_CASE("an entity is created with its GUID and removed from the table when destroyed")
 {
     SDEngine::Scene::Scene scene;

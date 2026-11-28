@@ -3,9 +3,9 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// 受け入れ条件 3（FR-INS-06）: S-02 の要素（Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェック）が存在し、
+// Volume の Inspector: 決まった要素（Mode、Weight、Priority、Profile、ALL / NONE、行ごとの override チェック）が存在し、
 // チェックが外れた行は IsEnabled が false（画素は判定しない）。
-// 本物の Editor.exe を --test-scene Tests/Scenes/volume_inspector.scene --select "Global Volume" で起動する（D-EDT-16、D-EDT-19）。
+// 本物の Editor.exe を --test-scene Tests/Scenes/volume_inspector.scene --select "Global Volume" で起動する。
 // シーンの Volume は Tests/Scenes/volume_inspector.volumeprofile を指し、Profile は DummyOverrideA（C++ に登録したオーバーライド。
 // Float の strength は override が入り、Bool の flag は外れている）を 1 つ持つ。
 public class VolumeInspectorUiTests
@@ -75,7 +75,7 @@ public class VolumeInspectorUiTests
         app.CloseNormally();
     }
 
-    // 受け入れ条件 5（FR-VOL-03）: Add Override のメニューに、ダミーの 2 種（AutomationId と名前）が出る。画素は見ない。
+    // テスト用ダミーオーバーライド:Add Override のメニューに、ダミーの 2 種（AutomationId と名前）が出る。画素は見ない。
     [DesktopFact]
     public void The_add_override_menu_lists_both_dummy_overrides()
     {

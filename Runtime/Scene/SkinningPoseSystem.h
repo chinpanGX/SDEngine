@@ -9,7 +9,7 @@ namespace SDEngine::Scene
 
     // ボーンのワールド行列かメッシュのワールド行列が変わったときだけ、SkinBinding のボーン行列を作り直す
     // （逆バインド行列 × ボーンのワールド行列 × メッシュのワールド行列の逆）。Presentation で、RenderExtractSystem
-    // より前に動く（FR-TOON-05）。
+    // より前に動く。
     class SkinningPoseSystem final : public ISystem
     {
       public:

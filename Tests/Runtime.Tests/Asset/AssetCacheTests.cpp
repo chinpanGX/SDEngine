@@ -34,7 +34,7 @@ namespace
     };
 }
 
-// 受け入れ条件 5 の部品（FR-EDT-14）
+// 世界を作り直しても、読み込み済みの資材を残し、もう一度読み込まない。
 TEST_CASE("rebuilding the world keeps loaded assets and does not load them again")
 {
     Fixture fixture;

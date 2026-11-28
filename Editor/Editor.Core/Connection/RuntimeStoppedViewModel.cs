@@ -5,10 +5,10 @@ using CommunityToolkit.Mvvm.Input;
 namespace SDEngine.Editor.Core.Connection;
 
 /// <summary>
-/// Scene View のパネルに出す、ランタイムが止まっているときの表示（S-15。FR-EDT-15）。止まったら <c>Runtime stopped</c>、終了コード、
+/// Scene View のパネルに出す、ランタイムが止まっているときの表示。止まったら <c>Runtime stopped</c>、終了コード、
 /// <c>[ Restart Runtime ]</c> を出す。接続を断られた（<c>HandshakeRejected</c>）ときは、同じ場所に理由
 /// （<c>Runtime version mismatch. Rebuild Runtime.</c>）を出す。つながっているのにハングしたとき（<see cref="HangDetector"/>）は、
-/// [待つ] と [強制終了して再起動] を出す。どれも、自動では押さない（X-15、X-16）。
+/// [待つ] と [強制終了して再起動] を出す。どれも、自動では押さない。
 /// </summary>
 public sealed partial class RuntimeStoppedViewModel : ObservableObject, IDisposable
 {
@@ -52,7 +52,7 @@ public sealed partial class RuntimeStoppedViewModel : ObservableObject, IDisposa
         Refresh();
     }
 
-    /// <summary>S-15 の表示を出す（止まっている、またはハングしている）。</summary>
+    /// <summary>停止の表示を出す（止まっている、またはハングしている）。</summary>
     public bool IsVisible => IsStopped || IsHung;
 
     /// <summary>[ Restart Runtime ]。止まっている間だけ使える。</summary>

@@ -6,8 +6,8 @@ using SDEngine.Editor.Core.Project;
 namespace SDEngine.Editor.Project;
 
 /// <summary>
-/// Project の一覧からのドラッグが運ぶ <see cref="DataObject"/> を作る（FR-PRJ-02）。載せる形式は 3 つ:
-/// Project の中の移動（<see cref="MoveFormat"/>。フォルダへ落とす。FR-PRJ-05）、アセットの中身（<see cref="AssetDragData.DataFormat"/>。
+/// Project の一覧からのドラッグが運ぶ <see cref="DataObject"/> を作る。載せる形式は 3 つ:
+/// Project の中の移動（<see cref="MoveFormat"/>。フォルダへ落とす）、アセットの中身（<see cref="AssetDragData.DataFormat"/>。
 /// Hierarchy と Inspector のアセット欄が読む）、GUID だけ（<see cref="AssetDragData.GuidFormat"/>。ランタイムの Scene View の子ウィンドウが
 /// OLE で読む。UTF-16 の文字列を、そのままのバイト列で載せる）。
 /// </summary>

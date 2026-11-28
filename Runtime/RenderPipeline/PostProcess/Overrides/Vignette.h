@@ -5,8 +5,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // URP の Vignette。項目、既定値、範囲の出典（Unity 6.7 の URP のドキュメント）:
-    // https://docs.unity3d.com/6000.7/Documentation/Manual/urp/post-processing-vignette.html
+    // URP の Vignette。項目、既定値、範囲の出典は Unity 6.7 の URP のドキュメント。
     struct Vignette : VolumeComponent
     {
         ColorParameter color{Color{0.0f, 0.0f, 0.0f, 1.0f}, false, false};

@@ -7,7 +7,7 @@ namespace SDEngine.Editor.Core.Sync;
 /// <summary>エンティティ数と、エンティティのハッシュの合計（C++ の SDEngine::Scene::SceneDigest と同じ）。</summary>
 public readonly record struct SceneDigestValue(uint EntityCount, ulong Value)
 {
-    /// <summary>メッセージの <c>int64</c> に載せる値（uint64 のビット列。仮 ID D-ENG-70）。</summary>
+    /// <summary>メッセージの <c>int64</c> に載せる値（uint64 のビット列）。</summary>
     public long ValueAsInt64 => unchecked((long)Value);
 }
 
@@ -22,7 +22,7 @@ public interface IDocumentDigestSource
 }
 
 /// <summary>
-/// エンティティごとのハッシュの控え（N-21-03。C++ の SceneDigestCache と同じ考え方）。
+/// エンティティごとのハッシュの控え（C++ の SceneDigestCache と同じ考え方）。
 /// 同じ <see cref="SceneDocument"/> に対して使い回すと、コンポーネントの世代番号（<see cref="ComponentData.Revision"/>）、
 /// 親、兄弟の位置が変わったエンティティだけ計算し直し、合計から古い値を引いて新しい値を足す。
 /// 別のシーンや型情報、ドキュメントの有無が変わると、控えを捨てて作り直す。
@@ -152,8 +152,8 @@ public sealed class SceneDigestCache
 }
 
 /// <summary>
-/// エディタとランタイムのワールドが同じかを確かめる値（21_通信と同期 3.4 節の digest、N-21-03）。
-/// C++ の ComputeSceneDigest（Scene/SceneDigest.h）と同じ手順で、共有のテスト用データで一致を確かめる（X-17）。
+/// エディタとランタイムのワールドが同じかを確かめる値（digest）。
+/// C++ の ComputeSceneDigest（Scene/SceneDigest.h）と同じ手順で、共有のテスト用データで一致を確かめる。
 /// エンティティごとに hash64(自分の GUID、親の GUID（無ければ 16B のゼロ）、兄弟の位置 u32、型名の順（序数）の各コンポーネント
 /// （型名 + 0x00 + 型情報の順の各フィールドの bytes(値)））を求め、mix64 を掛けて 64 bit の wrapping 加算で合計する。
 /// EntityInfo と Transform は、持っていなければ既定値。型情報に無い型と、型情報に無い値は含めない。

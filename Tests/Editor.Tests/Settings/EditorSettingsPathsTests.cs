@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Settings;
 
-// D-ENG-52、D-EDT-16: 設定のフォルダの既定と、--settings-dir での置き換え。
+// 設定のフォルダの既定と、--settings-dir での置き換え。
 public class EditorSettingsPathsTests
 {
     [Fact]

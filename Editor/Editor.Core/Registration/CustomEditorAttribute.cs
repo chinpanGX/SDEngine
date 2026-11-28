@@ -1,8 +1,8 @@
 namespace SDEngine.Editor.Core.Registration;
 
 /// <summary>
-/// コンポーネントの表示を作る ViewModel に付ける（Inspector が使う。FR-INS-03）。
-/// コンポーネントの C# のクラスは作らないので、型は名前（<c>"Transform"</c> など）で指す（D-ECS-08）。
+/// コンポーネントの表示を作る ViewModel に付ける（Inspector が使う）。
+/// コンポーネントの C# のクラスは作らないので、型は名前（<c>"Transform"</c> など）で指す。
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class CustomEditorAttribute : Attribute

@@ -11,8 +11,8 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // ゲーム画面のオーバーレイ（FR-DBG-12）の要素 1 つ。登録のウィジェット 1 つに対応する。
-    // ImGui に渡す文字列は、作るときに作っておく（毎フレーム確保しない。NFR-11）。
+    // ゲーム画面のオーバーレイの要素 1 つ。登録のウィジェット 1 つに対応する。
+    // ImGui に渡す文字列は、作るときに作っておく（毎フレーム確保しない）。
     struct DebugOverlayElement
     {
         std::string panel;

@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Core.Shell;
 
 /// <summary>
 /// 再生、一時停止、コマ送りのコマンドと Time Scale の値（0〜4、既定 1）。
-/// FR-TIME-01〜03 の <c>PlaybackViewModel</c> がこの口を実装し、<c>MainWindowViewModel</c> で差し替える。
+/// 再生制御の <c>PlaybackViewModel</c> がこの口を実装し、<c>MainWindowViewModel</c> で差し替える。
 /// </summary>
 public interface IPlaybackControls : INotifyPropertyChanged
 {

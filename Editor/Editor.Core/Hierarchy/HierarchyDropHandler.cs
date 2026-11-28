@@ -7,11 +7,11 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Hierarchy;
 
 /// <summary>
-/// Project から Hierarchy へのドロップ（FR-PRJ-02）。モデル（glTF、FBX。VRM は読み込み（FR-TOON-01）のあと）だけを受け、
+/// Project から Hierarchy へのドロップ。モデル（glTF、FBX。VRM は読み込みのあと）だけを受け、
 /// <c>QueryNodeTree</c> でノード構成を問い合わせ、GUID を発番して、階層まるごとを 1 回の Undo で作る（<see cref="ModelEntityBuilder"/>）。
 /// 親は、落とした先のエンティティか、空いた所なら最上位。位置は Unity と同じく原点で、モデルのルートの値のまま。
-/// ランタイムが止まっている間は落とせず（<see cref="CanDrop"/> が偽）、落とされたときは「ランタイムを起動してください」を出す（U-12）。
-/// Hierarchy の中の並べ替え（<see cref="HierarchyDrop"/>、FR-HIE-02）とは別。UI スレッドで使う。
+/// ランタイムが止まっている間は落とせず（<see cref="CanDrop"/> が偽）、落とされたときは「ランタイムを起動してください」を出す。
+/// Hierarchy の中の並べ替え（<see cref="HierarchyDrop"/>）とは別。UI スレッドで使う。
 /// </summary>
 public sealed class HierarchyDropHandler
 {

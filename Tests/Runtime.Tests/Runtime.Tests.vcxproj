@@ -54,8 +54,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="LibraryNames.cpp" />
-    <ClCompile Include="ExternalLibraries.cpp" />
+    <ClCompile Include="BuildConfiguration.cpp" />
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\AllocationCounter.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />

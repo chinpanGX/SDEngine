@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-// 公開ヘッダは json_fwd だけを読む（D-ENG-35）。
+// 公開ヘッダは json_fwd だけを読む。
 #include <nlohmann/json_fwd.hpp>
 
 #include "Core/Guid.h"
@@ -15,8 +15,8 @@
 
 namespace SDEngine::Asset
 {
-    // エンティティ参照の GUID と、YAML の GameObject の fileID の対応（D-ENG-62 (4)）。
-    // 対応表はシーン全体で決まる（FR-ECS-06）ので、呼び出し側が渡す。無参照は対応表なしで `{fileID: 0}` になる。
+    // エンティティ参照の GUID と、YAML の GameObject の fileID の対応。
+    // 対応表はシーン全体で決まるので、呼び出し側が渡す。無参照は対応表なしで `{fileID: 0}` になる。
     struct YamlEntityIds
     {
         std::function<std::optional<int64_t>(const Guid&)> to_file_id;
@@ -27,8 +27,8 @@ namespace SDEngine::Asset
     [[nodiscard]] std::string QuoteYamlString(std::string_view value);
 
     // コンポーネントのフィールドの値（ComponentTypeInfo::ToJson の形の JSON のオブジェクト）を、
-    // YAML の項目（`m_<名前>: <値>` の行の並び）にする。値の書き方は D-ENG-61 (1)、項目の名前は ToYamlName()
-    // （D-ENG-59 (C)）。シーン全体のファイルの読み書きは SceneFile.h（FR-ECS-06）が、この上に足している。
+    // YAML の項目（`m_<名前>: <値>` の行の並び）にする。項目の名前は ToYamlName() が決める。
+    // シーン全体のファイルの読み書きは SceneFile.h が、この上に足している。
     [[nodiscard]] Result<std::string, FieldError> WriteComponentYaml(const ComponentTypeInfo& info,
                                                                      const nlohmann::json& fields,
                                                                      const YamlEntityIds& entity_ids = {});

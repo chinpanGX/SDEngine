@@ -32,7 +32,7 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] bool operator==(const TextureDesc&) const noexcept = default;
     };
 
-    // パスがリソースをどう使うか。バリアの計画（FR-RG-02）が、使い方から要る状態を決める。
+    // パスがリソースをどう使うか。バリアの計画が、使い方から要る状態を決める。
     enum class Access : uint32_t
     {
         // シェーダから読む。Read の既定。

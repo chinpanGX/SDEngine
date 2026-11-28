@@ -103,7 +103,7 @@ namespace SDEngine
                     this->closed = true;
                     next = std::exchange(this->continuation, {});
                 }
-                // フレームの破棄から別の待ち合わせに伝わるため、ロックの外でたどる（D-ENG-66）。
+                // フレームの破棄から別の待ち合わせに伝わるため、ロックの外でたどる。
                 if (next.handle)
                 {
                     next.Destroy();
@@ -183,7 +183,7 @@ namespace SDEngine
             std::shared_ptr<CompletionState<T>> state;
         };
 
-        // 状態を値で受ける（コルーチンの引数は持ち主になる型にする。D-ENG-30）。
+        // 状態を値で受ける（コルーチンの引数は持ち主になる型にする）。
         template <typename T>
             requires TaskValue<T>
         Task<T> WaitForCompletion(std::shared_ptr<CompletionState<T>> state)
@@ -199,10 +199,10 @@ namespace SDEngine
         }
     }
 
-    // 外から完了させる Task<T> を作る（D-ENG-55）。
-    // 完了させる関数はどのスレッドから呼んでもよく、待っている側は完了させたスレッドで再開する（D-ENG-28）。
+    // 外から完了させる Task<T> を作る。
+    // 完了させる関数はどのスレッドから呼んでもよく、待っている側は完了させたスレッドで再開する。
     // すでに完了していれば何もせずに false を返す。2 回目は正常に起こりうるので、アサートにしない。
-    // 完了させる前に破棄すると、待っている側も再開せずに破棄する（D-ENG-66）。
+    // 完了させる前に破棄すると、待っている側も再開せずに破棄する。
     template <typename T>
         requires TaskValue<T>
     class TaskCompletionSource

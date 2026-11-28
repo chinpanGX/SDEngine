@@ -81,7 +81,7 @@ TEST_CASE("a message that is not valid JSON closes the connection without throwi
     CHECK(server.IsPeerClosed());
 }
 
-// ハングの検知（FR-EDT-15。21_通信と同期 3.4 節）: ネットワーク側のスレッドが、メインループの frameIndex を載せた
+// ハングの検知: ネットワーク側のスレッドが、メインループの frameIndex を載せた
 // Heartbeat を一定間隔で送る。 メインスレッドがフレームを進めなくても（ProcessCommands
 // を呼ばなくても）、心拍は止まらない。
 TEST_CASE("EditorSession sends Heartbeat with the main loop frame index even when the main loop does not run")

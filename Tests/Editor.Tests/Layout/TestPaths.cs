@@ -7,7 +7,7 @@ internal static class TestPaths
     public static string DefaultLayoutXml { get; } = Path.Combine(AppContext.BaseDirectory, "Layout", "DefaultLayout.xml");
 
     /// <summary>
-    /// Hierarchy の大きな階層（Sponza の primitive と VRM の node。FR-HIE-01）。共有のテスト用データ（D-TST-09）で、
+    /// Hierarchy の大きな階層（Sponza の primitive と VRM の node）。共有のテスト用データで、
     /// リポジトリの Tests/Data/Hierarchy/ にある。
     /// </summary>
     public static string LargeHierarchy { get; } = Path.Combine(RepoFile.Root, "Tests", "Data", "Hierarchy", "LargeHierarchy.scene");

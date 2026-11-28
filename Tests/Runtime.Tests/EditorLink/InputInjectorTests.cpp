@@ -6,7 +6,7 @@
 #include "EditorLink/InputInjector.h"
 #include "EditorLink/Protocol/Messages.h"
 
-// FR-SV-03: InjectInput は --test-mode のときだけ受け付け、Win32 の入力と同じ InputQueue に入れる。
+// InjectInput は --test-mode のときだけ受け付け、Win32 の入力と同じ InputQueue に入れる。
 namespace
 {
     using SDEngine::EditorLink::InjectInput;

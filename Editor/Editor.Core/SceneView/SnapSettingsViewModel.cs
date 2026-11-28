@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// グリッドスナップの刻み（FR-PLC-04、Q-PLC-02）。ツールバーの Snap の小さな画面（移動、回転、拡大の 3 つの数値欄）に結ぶ。
+/// グリッドスナップの刻み。ツールバーの Snap の小さな画面（移動、回転、拡大の 3 つの数値欄）に結ぶ。
 /// 刻みを変えたら <see cref="SceneViewOptions.Snap"/> を変える（送るのは <see cref="SceneViewOptions"/>。今の値をすべて載せた
 /// <c>SetViewOptions</c>）。刻みはエディタの表示の状態で、シーンのデータではない。次の起動には引き継がない（毎回既定値から始める）。
 /// 0 以下と数値でない値は受けつけず、表示を今の値に戻させる（ImGuizmo は 0 以下の刻みではスナップしないため）。

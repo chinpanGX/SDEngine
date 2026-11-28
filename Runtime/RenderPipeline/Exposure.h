@@ -12,7 +12,7 @@ namespace SDEngine::RenderPipeline
     // 露出係数 = 1 / (1.2 * 2^EV100)。Scene Color（放射輝度）にこの値を掛けると、1.0 が白になる。
     [[nodiscard]] float ComputeExposureFromEv100(float ev100) noexcept;
 
-    // 自動露出のヒストグラムのビン数（FR-PP-03）。
+    // 自動露出のヒストグラムのビン数。
     inline constexpr uint32_t EXPOSURE_HISTOGRAM_BIN_COUNT = 128;
 
     // 輝度（放射輝度の Y）から EV100 を求める。EV100 = log2(L * 100 / 12.5)（反射光メーターの定数 K = 12.5）。

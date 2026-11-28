@@ -2,13 +2,13 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-01 の受け入れ条件 4 の (2) の実際のフォーカス（U-13。L2。UI 自動化）: Inspector の数値欄に入力 → Scene View の子ウィンドウをクリック →
-// Ctrl+Z で、入力が確定してから Undo される。子ウィンドウの Ctrl+Z は、InputQueue から ViewCameraService の ShortcutFilter を通って Shortcut として届く（FR-EDT-07）。ViewFocus が先に出る順は、ViewHostTests が確かめる。
+// Scene View の子ウィンドウのフォーカスと Undo の順（L2。UI 自動化）:Inspector の数値欄に入力 → Scene View の子ウィンドウをクリック →
+// Ctrl+Z で、入力が確定してから Undo される。子ウィンドウの Ctrl+Z は、InputQueue から ViewCameraService の ShortcutFilter を通って Shortcut として届く。ViewFocus が先に出る順は、ViewHostTests が確かめる。
 // 利用者の入力を奪わないため、クリックは子ウィンドウへ WM_LBUTTONDOWN/UP を直接送り（PostLeftClickAtCenter。実際のカーソルは動かさない）、Ctrl+Z は WM_KEYDOWN を直接送る。Ctrl の判定は、
 // ランタイムのテスト用の入口（SDENGINE_TEST_INPUT_HOOK の「modifiers ctrl」）で、GetKeyState の代わりに差し替える。
 public sealed class SceneViewFocusUiTests
 {
-    // 子ウィンドウの中心をクリックして選択を置き換えても Inspector が残るよう、メッシュを持つ Cube A（原点。既定のカメラの中心に写る。FR-SV-04）を選ぶ。
+    // 子ウィンドウの中心をクリックして選択を置き換えても Inspector が残るよう、メッシュを持つ Cube A（原点。既定のカメラの中心に写る）を選ぶ。
     private const string Scene = "Tests/Scenes/picking_basic.scene";
     private const string PositionX = "Inspector.Transform.localPosition.X";
 

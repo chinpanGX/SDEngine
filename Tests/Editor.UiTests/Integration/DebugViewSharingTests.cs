@@ -10,7 +10,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Integration;
 
-// FR-DBG-07（L2-i）: Material / Lighting パネルと Scene View のデバッグ表示が同じ値を共有する（Q-DBG-04）。
+// Material / Lighting のデバッグ表示（L2-i）:Material / Lighting パネルと Scene View のデバッグ表示が同じ値を共有する。
 // パネルで変える → RenderModeChanged で Scene View の値が変わる。Scene View で変える → パネルの値が変わる。
 public sealed class DebugViewSharingTests
 {

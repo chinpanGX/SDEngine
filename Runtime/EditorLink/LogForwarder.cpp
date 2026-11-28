@@ -5,7 +5,7 @@ namespace SDEngine::EditorLink
 {
     LogForwarder::LogForwarder()
     {
-        // 定常状態で確保しないため（D-ENG-37）、並びは先に確保する。
+        // 定常状態で確保しないため、並びは先に確保する。
         this->ring.resize(MAX_ENTRIES);
     }
 

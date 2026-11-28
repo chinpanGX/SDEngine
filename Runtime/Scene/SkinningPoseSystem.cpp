@@ -12,7 +12,7 @@
 
 namespace SDEngine::Scene
 {
-    // 保存と digest の対象外（Q-ECS-02）。
+    // 保存と digest の対象外。
     SDENGINE_RUNTIME_ONLY_COMPONENT(SkinBinding, ClassId::Script)
 
     namespace
@@ -42,7 +42,7 @@ namespace SDEngine::Scene
             return false;
         }
         const DirectX::XMFLOAT4X4 mesh_world = WorldOf(entity);
-        // 毎フレームの確保をしない（D-ENG-37）。大きさが変わるのは、結び直したときだけ。
+        // 毎フレームの確保をしない。大きさが変わるのは、結び直したときだけ。
         const bool first = binding.pose_version == 0;
         if (first)
         {
@@ -79,6 +79,6 @@ namespace SDEngine::Scene
         context.scene.ForEach<SkinBinding>([&](Entity entity) { UpdateSkinPose(context.scene, entity); });
     }
 
-    // 停止中のポーズの編集も画面に出すので、Always（D-ECS-09）。
+    // 停止中のポーズの編集も画面に出すので、Always。
     SDENGINE_SYSTEM(SkinningPoseSystem, FrameTiming::Presentation, .run_mode = SystemRunMode::Always)
 }

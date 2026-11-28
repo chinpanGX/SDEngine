@@ -36,10 +36,10 @@ namespace
                                                 0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
     constexpr uint32_t FRAME_COUNT = 1000;
     constexpr uint32_t MEASURED_FRAME = 100;
-    // 上限は 8 MB（D-ENG-71）。
+    // 上限は 8 MB。
     constexpr uint64_t PRIVATE_BYTES_GROWTH_LIMIT = 8 * 1024 * 1024;
 
-    // フレーム 100 と 1000 の、D3D12MA の統計とプライベートバイト数を比べる（FR-RHI-03 の受け入れ条件 2、3）。
+    // フレーム 100 と 1000 の、D3D12MA の統計とプライベートバイト数を比べる。
     void RunFrames(uint32_t frames_in_flight)
     {
         const auto device = Rhi::Device::Create({.enable_debug_layer = true});
@@ -58,7 +58,8 @@ namespace
         const auto pipeline =
             Rhi::GraphicsPipelineState::Create(**device, **root, *vertex, *pixel, Rhi::Format::Rgba8Unorm);
         REQUIRE(pipeline.has_value());
-        const auto target = Rhi::Texture::CreateRenderTarget(**device, SIZE, SIZE, Rhi::Format::Rgba8Unorm, CLEAR_COLOR);
+        const auto target =
+            Rhi::Texture::CreateRenderTarget(**device, SIZE, SIZE, Rhi::Format::Rgba8Unorm, CLEAR_COLOR);
         REQUIRE(target.has_value());
         const auto readback = Rhi::ReadbackBuffer::Create(**device, **target);
         REQUIRE(readback.has_value());
@@ -106,7 +107,7 @@ namespace
                 " bytes (at 100: ", private_bytes_at_100, ", at 1000: ", private_bytes_at_1000, ")");
         CHECK(growth <= PRIVATE_BYTES_GROWTH_LIMIT);
 
-        // 描いた画像が壊れていないことも確かめる（重心の色。FR-RHI-02 と同じ）。
+        // 描いた画像が壊れていないことも確かめる（重心の色。三角形のテストと同じ）。
         const auto pixels = (*readback)->Read();
         REQUIRE(pixels.has_value());
         constexpr std::array<int32_t, 4> CENTROID = {85, 85, 85, 255};
@@ -209,7 +210,8 @@ TEST_CASE("UploadRingBuffer hands out aligned GPU addresses inside one mapped bu
     CHECK((*ring)->GetSize() == 4096);
 }
 
-// フレーム数と、リングの大きさの違反は、プログラムのバグとして Check で止まる。プロセスが終わるので、子プロセスで確かめる。
+// フレーム数と、リングの大きさの違反は、プログラムのバグとして Check
+// で止まる。プロセスが終わるので、子プロセスで確かめる。
 TEST_CASE("child: FrameResources with 1 frame in flight" * doctest::skip())
 {
     if (!SDEngine::Tests::PrepareChildTestCase())
@@ -263,7 +265,8 @@ TEST_CASE("child: UploadRingBuffer when the current frame alone fills the ring" 
 
 TEST_CASE("FrameResources stops with Check when the frame count is outside 2 to 3")
 {
-    for (const char* name : {"child: FrameResources with 1 frame in flight", "child: FrameResources with 4 frames in flight"})
+    for (const char* name :
+         {"child: FrameResources with 1 frame in flight", "child: FrameResources with 4 frames in flight"})
     {
         const SDEngine::Tests::ChildProcessResult result = SDEngine::Tests::RunTestCaseInChildProcess(name);
         INFO(result.output);

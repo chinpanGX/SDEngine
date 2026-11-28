@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-// FR-DBG-12 (a): ゲーム画面のオーバーレイに出す要素が、エディタの Rendering Debugger と同じ登録の一覧から作られていること。
+// ゲーム画面のオーバーレイに出す要素が、エディタの Rendering Debugger と同じ登録の一覧から作られていること。
 public sealed class DebugOverlayParityTests
 {
     [Fact]

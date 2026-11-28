@@ -6,7 +6,7 @@
 #include "Core/AutoRegistry.h"
 #include "Core/AutoRegistryTestEntry.h"
 
-// 受け入れ条件 2（FR-EDT-11）。登録を足すのに、このファイル 1 つだけで足りる（.vcxproj の 1 行は数えない。D-EDT-17）。
+// 登録を足すのに、このファイル 1 つだけで足りる（.vcxproj の 1 行は数えない）。
 // ほかのファイルは、このダミーの名前を知らない。
 namespace
 {

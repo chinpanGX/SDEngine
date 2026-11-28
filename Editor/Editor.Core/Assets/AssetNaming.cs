@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// 新しいアセットの名前の決め方（FR-PRJ-04 の決めたこと 6）。同じフォルダに同じ名前があれば、Unity と同じく名前の後ろに
+/// 新しいアセットの名前の決め方。同じフォルダに同じ名前があれば、Unity と同じく名前の後ろに
 /// 「 1」「 2」…と、使われていない一番小さい番号を足す。複製などほかの作成も、この関数を使う。
 /// </summary>
 public static class AssetNaming

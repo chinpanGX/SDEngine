@@ -31,7 +31,7 @@ namespace
     };
 }
 
-// D-ENG-54。64 バイトを超えるキャプチャは static_assert で止まる。メッセージは
+// 64 バイトを超えるキャプチャは static_assert で止まる。メッセージは
 // 「PassFunction のキャプチャが上限を超えた。キャプチャを減らすか、Capacity を上げる」。
 // ビルドを壊すテストは置かない。
 TEST_CASE("PassFunction stores a lambda without allocating and calls it")

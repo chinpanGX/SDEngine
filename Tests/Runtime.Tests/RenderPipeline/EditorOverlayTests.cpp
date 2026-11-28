@@ -34,7 +34,7 @@
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 
-// FR-SV-02 ビューポート内オーバーレイ表示。グリッド、選択アウトライン、アイコン、Stats。
+// ビューポート内オーバーレイ表示。グリッド、選択アウトライン、アイコン、Stats。
 namespace
 {
     namespace Rhi = SDEngine::RenderHardwareInterface;
@@ -202,7 +202,7 @@ namespace
 
 TEST_CASE("the editor overlay colors are kept as sRGB 8 bit values and converted to the target format")
 {
-    // 選択アウトラインの色: sRGB (255, 102, 0)、不透明（D-EDT-18）。
+    // 選択アウトラインの色: sRGB (255, 102, 0)、不透明。
     CHECK(RenderPipeline::SELECTION_OUTLINE_COLOR.r == 255);
     CHECK(RenderPipeline::SELECTION_OUTLINE_COLOR.g == 102);
     CHECK(RenderPipeline::SELECTION_OUTLINE_COLOR.b == 0);
@@ -511,7 +511,7 @@ TEST_CASE("Stats text is drawn in the top left corner only when a FrameStats is 
     CHECK(fixture.device->GetDebugMessageCount() == 0);
 }
 
-// 受け入れ条件 3: Stats の文字は画像で見ず、値の取得を確かめる。ビューポートの Stats は、Display Stats（FR-DBG-02）の
+// Stats の文字は画像で見ず、値の取得を確かめる。ビューポートの Stats は、Display Stats の
 // パネルと同じ FrameStats から読む。
 TEST_CASE("the viewport Stats reads the same FrameStats values as the Display Stats panel, finite and above 0")
 {

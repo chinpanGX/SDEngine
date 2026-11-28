@@ -35,7 +35,7 @@ public sealed class RenderGraphPassRow
 }
 
 /// <summary>
-/// Render Graph Viewer の ViewModel（FR-DBG-04。S-07）。ランタイムが送ったグラフの情報（<see cref="RenderGraphSnapshotModel"/>）から、
+/// Render Graph Viewer の ViewModel。ランタイムが送ったグラフの情報（<see cref="RenderGraphSnapshotModel"/>）から、
 /// パスの行（<see cref="Passes"/>。パスごとに 1 行。詳細とパスの時間の表に使う）と、行列の行（<see cref="Resources"/>。行がリソース、列がパス）を作る。
 /// 絞り込み（<see cref="PassFilter"/>）と <see cref="ShowCulled"/> は、パスの行の集合を変え、行列の列も同じ集合に合わせる。
 /// Paused（<see cref="IsLive"/> が false）の間は、届いた情報を表に当てず、持っておく。Live に戻したときに、最新のものを当てる。
@@ -45,7 +45,7 @@ public sealed partial class RenderGraphViewerViewModel : ObservableObject
     private RenderGraphSnapshotModel? _snapshot;
     private RenderGraphSnapshotModel? _pending;
 
-    /// <summary>カリングされたパスを出すか。初めは ON（S-07 の図のとおり）。</summary>
+    /// <summary>カリングされたパスを出すか。初めは ON。</summary>
     [ObservableProperty]
     private bool _showCulled = true;
 

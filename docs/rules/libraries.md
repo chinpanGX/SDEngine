@@ -91,4 +91,4 @@ paths:
 ## 確認
 
 - `Tests\RunTests.bat` を Debug と Release で通す（[build-and-test.md](build-and-test.md)）。
-- include とリンクの確認用のテスト: `Tests/Runtime.Tests/ExternalLibraries.cpp`、`Tests/Editor.Tests/ExternalLibrariesTests.cs`。ライブラリを足したら、ここに 1 つ足す。
+- ライブラリごとに include とリンクだけを確かめるテストは置かない。ライブラリは、それを使う機能のテストで確かめる。ビルドの構成の確認（Agility SDK のヘッダの順番、docking 版の Dear ImGui）は `Tests/Runtime.Tests/BuildConfiguration.cpp` に置く。

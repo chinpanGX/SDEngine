@@ -52,7 +52,7 @@ namespace SDEngine::Asset
         [[nodiscard]] friend bool operator==(const MToonTextureRef&, const MToonTextureRef&) = default;
     };
 
-    // VRMC_materials_mtoon 1.0 の全項目と、glTF のマテリアルの共通の項目（S-11 の表）。
+    // VRMC_materials_mtoon 1.0 の全項目と、glTF のマテリアルの共通の項目。
     // 各メンバの初期値は、仕様の既定値（書かれていない項目は初期値のまま残る）。
     struct MToonMaterialDesc
     {
@@ -89,7 +89,7 @@ namespace SDEngine::Asset
         Float3 outline_color_factor = {0, 0, 0};
         float outline_lighting_mix_factor = 1.0f;
 
-        // UV Animation は読むだけで、描画では使わない（Q-TOON-03）。
+        // UV Animation は読むだけで、描画では使わない。
         MToonTextureRef uv_animation_mask_texture;
         float uv_animation_scroll_x_speed_factor = 0.0f;
         float uv_animation_scroll_y_speed_factor = 0.0f;
@@ -104,19 +104,19 @@ namespace SDEngine::Asset
     [[nodiscard]] Result<MToonMaterialDesc, std::string> ReadMToonMaterial(const nlohmann::json& material,
                                                                            std::span<const int32_t> texture_images);
 
-    // .meta の vrmMaterialOverrides の 1 件を、MToonMaterialDesc に当てる（FR-TOON-07）。値の無い項目は変えない。
+    // .meta の vrmMaterialOverrides の 1 件を、MToonMaterialDesc に当てる。値の無い項目は変えない。
     // キーは VRMC_materials_mtoon の項目名。知らないキーは無視する。
     void ApplyVrmMaterialOverrides(MToonMaterialDesc& desc, const MetaVrmMaterialOverride& override_values);
 
     // .meta のテクスチャの項目名（baseColorTexture、shadeMultiplyTexture など）が指す MToonTextureRef。
-    // 知らない名前は nullptr（FR-TOON-07、D-EDT-37）。
+    // 知らない名前は nullptr。
     [[nodiscard]] MToonTextureRef* FindMToonTextureSlot(MToonMaterialDesc& desc, std::string_view key) noexcept;
 
     // テクスチャの参照 {fileID: 0, guid, type: 3}（JSON）から GUID を取る。参照の形でなければ std::nullopt。
     [[nodiscard]] std::optional<std::string> ReadVrmTextureGuid(const nlohmann::json& value);
 
     // DocPatch（path は vrmMaterialOverrides/<index>/<key>、値は数値か {r,g,b,a}）の 1 件を materials に当てる。
-    // 経路か値の形が違うときは false で、何も変えない（FR-TOON-07）。
+    // 経路か値の形が違うときは false で、何も変えない。
     [[nodiscard]] bool ApplyVrmMaterialPatch(std::vector<MToonMaterialDesc>& materials, std::string_view path,
                                              const nlohmann::json& value);
 }

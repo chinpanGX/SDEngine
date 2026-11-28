@@ -255,7 +255,7 @@ namespace SDEngine::Asset
         {
             return std::unexpected(body.error());
         }
-        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
+        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
         try
         {
             return Parse(*body);

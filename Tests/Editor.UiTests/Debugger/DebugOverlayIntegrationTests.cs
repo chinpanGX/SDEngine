@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Debugger;
 
-// FR-DBG-12 の受け入れ条件 (b)（L2。GPU を使う本物の Runtime.exe）。ゲーム画面に重ねた Rendering Debugger で値を変えると、
+// GPU を使う本物の Runtime.exe で確かめる。ゲーム画面に重ねた Rendering Debugger で値を変えると、
 // エディタの DebugSetWidget で変えたときと同じ登録の値が変わる。
 // 実行ファイルに DummyDebugPanel は登録されていないので、Lighting パネルの view（Enum）を使う。表示したときのフォーカスは、
 // 名前の順で最初の、操作できる要素を持つパネル（Display Stats は読み取りだけなので Lighting）に置かれる。

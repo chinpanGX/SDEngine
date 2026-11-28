@@ -7,7 +7,7 @@
 
 namespace SDEngine::Scene
 {
-    // 結び直した skin（ランタイム専用。保存しない。FR-TOON-05、Q-ECS-02）。
+    // 結び直した skin（ランタイム専用。保存しない）。
     struct SkinBinding
     {
         // skin の joints と同じ並びの逆バインド行列（行ベクトル）。

@@ -9,7 +9,7 @@
 #include "Core/DebugPanel.h"
 #include "RenderPipeline/Toon/ToonDebugView.h"
 
-// FR-DBG-09 テスト 1、2。Toon パネルの登録と、ウィジェットから表示の種類への反映。
+// Toon パネルの登録と、ウィジェットから表示の種類への反映。
 namespace
 {
     using SDEngine::RenderPipeline::ToonDebugViewMode;

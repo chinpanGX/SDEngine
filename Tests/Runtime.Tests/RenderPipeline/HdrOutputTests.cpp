@@ -1,5 +1,5 @@
-// FR-PP-07 の受け入れ条件 2 〜 4: Final の HDR10（PQ）と scRGB の符号化、スワップチェーンの色空間の切り替え。
-// 許容値は docs/仕様書/品質/40_検証.md の表の値（PQ は 10 ビットで ±1 コード、scRGB は相対誤差 1e-3）。
+// Final の HDR10（PQ）と scRGB の符号化、スワップチェーンの色空間の切り替え。
+// 許容値は PQ が 10 ビットで ±1 コード、scRGB が相対誤差 1e-3。
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -34,8 +34,8 @@ namespace
     using SDEngine::Tests::GpuTestContext;
 
     constexpr uint32_t SIZE = 4;
-    constexpr int PQ_CODE_TOLERANCE = 1;          // 10 ビットの符号で ±1（40_検証）
-    constexpr double SCRGB_RELATIVE_ERROR = 1e-3; // 相対誤差（40_検証）
+    constexpr int PQ_CODE_TOLERANCE = 1;          // 10 ビットの符号で ±1
+    constexpr double SCRGB_RELATIVE_ERROR = 1e-3; // 相対誤差
 
     // Scene の線形の色（half で正確に表せる値）と、Tonemapping の HDR 出力の項目。
     struct HdrCase
@@ -209,7 +209,7 @@ TEST_CASE("scRGB output of the Final pass maps Paper White with 1.0 = 80 nit")
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
-// 受け入れ条件 4。HDR の表示が無い環境では「HDR-SKIP:」の行を出す。RunTests.bat は、この行があれば SKIP と書き、
+// HDR の表示が無い環境では「HDR-SKIP:」の行を出す。RunTests.bat は、この行があれば SKIP と書き、
 // PASS に数えない（PIX のキャプチャと同じ形）。SDR の表示でも、切り替えの成否に合った状態になることは確かめる。
 TEST_SUITE("RequiresHdrOutput")
 {

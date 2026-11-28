@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-03: ツールバーのカメラ速度の数値欄と、SetViewOptions（SceneViewOptions だけが、いつも今の値をすべて載せて送る）。
+// ツールバーのカメラ速度の数値欄と、SetViewOptions（SceneViewOptions だけが、いつも今の値をすべて載せて送る）。
 public sealed class SceneViewToolbarViewModelTests
 {
     private static (FakeRuntimeChannel Channel, SceneViewViewModel View) Build(bool connected = true)
@@ -136,7 +136,7 @@ public sealed class SceneViewToolbarViewModelTests
         Assert.Equal(10f, channel.LastSent<SetViewOptions>().CameraSpeed);
     }
 
-    // FR-SV-08: 描画モードとデバッグ表示。
+    // 描画モードとデバッグ表示。
 
     [Fact]
     public void SelectingADebugViewSendsOneMessageWithAllTheValues()

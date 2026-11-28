@@ -11,7 +11,7 @@
 #include "Core/DebugPanel.h"
 #include "RenderPipeline/ImGui/DebugOverlay.h"
 
-// FR-DBG-12 のオーバーレイを出したままの定常状態で、ヒープを確保しないこと（NFR-11）。
+// ゲーム画面のオーバーレイを出したままの定常状態で、ヒープを確保しないこと。
 // operator new と ImGui の確保（SetAllocatorFunctions）の両方を数える。
 namespace
 {

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneFiles;
 
-// FR-EDT-09 受け入れ条件 3、4: 移行（読み込み → 移行 → 保存の結果が、期待のファイルと完全一致する）。
+// 移行（読み込み → 移行 → 保存の結果が、期待のファイルと完全一致する）。
 // 最初の版には実際の型の段が無いので、仕組みは、テスト用の型 TestLamp の古い版（serializedVersion 0 → 1）で確かめる。
 public sealed class SceneMigratorTests
 {

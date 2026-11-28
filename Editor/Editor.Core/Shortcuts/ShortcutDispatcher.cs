@@ -4,8 +4,8 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Shortcuts;
 
 /// <summary>
-/// ランタイムの子ウィンドウが受けたショートカット（<c>Shortcut</c>）を、<see cref="ShortcutMap"/> で引いて実行する（FR-EDT-07）。
-/// FR-SV-01 の Ctrl+Z と FR-SV-03 の F の直接のつなぎは、この表に載せ替えた（D-PH-17）。
+/// ランタイムの子ウィンドウが受けたショートカット（<c>Shortcut</c>）を、<see cref="ShortcutMap"/> で引いて実行する。
+/// Ctrl+Z と F の直接のつなぎは、この表に載せ替えた。
 /// 知らない <c>chord</c> は、何もせずログに書く。
 /// </summary>
 public sealed class ShortcutDispatcher

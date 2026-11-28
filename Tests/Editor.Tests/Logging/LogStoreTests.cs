@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Logging;
 
-// 受け入れ条件 1: ログの転送（FR-EDT-12）
+// ログの転送
 public sealed class LogStoreTests
 {
     [Fact]

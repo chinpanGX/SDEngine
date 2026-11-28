@@ -11,7 +11,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Placement;
 
-// FR-PLC-05: 移動・回転・拡大の 3 つの手段（ギズモ、Inspector の数値入力、Ctrl+D の複製）が、
+// 移動・回転・拡大の 3 つの手段（ギズモ、Inspector の数値入力、Ctrl+D の複製）が、
 // それぞれ Undo 1 回で元に戻り、Redo でやり直せること。
 public sealed class TransformEditUndoTests
 {

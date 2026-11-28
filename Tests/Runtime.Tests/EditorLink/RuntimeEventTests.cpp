@@ -59,7 +59,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1: C++ の送信（FR-EDT-03）
+// C++ の送信
 TEST_CASE("runtime events are written to the shared sample JSON")
 {
     using namespace SDEngine::EditorLink;

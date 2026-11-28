@@ -145,7 +145,7 @@ namespace SDEngine::App
         }
         graphics.pipeline = *created_pipeline;
 
-        // このログで、統合テストがホットリロードを確かめる（FR-PRJ-03）。
+        // このログで、統合テストがホットリロードを確かめる。
         auto created_hot_reload = RenderPipeline::ShaderHotReload::Create(
             *graphics.pipeline_cache, *directory, {.on_replaced = [](RenderHardwareInterface::PipelineHandle) {
                 LogInfo("[ShaderHotReload] シェーダを再コンパイルして PSO を差し替えた");

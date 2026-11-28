@@ -14,7 +14,7 @@ public readonly record struct AssetOperationResult(bool Succeeded, string? NewPa
 }
 
 /// <summary>
-/// <c>Assets/</c> を走査して、GUID とパスの表を作る（FR-PRJ-05、26_Project 3.5 節）。<c>.meta</c> が無い対象のファイルには、
+/// <c>Assets/</c> を走査して、GUID とパスの表を作る。<c>.meta</c> が無い対象のファイルには、
 /// 新しい GUID で <c>.meta</c> を作る。<c>.meta</c> ごとコピーされて GUID が重なったら、あとから見つけた方に新しい GUID を振り直し、
 /// Console に警告を出す。<see cref="Move"/> と <see cref="Rename"/> は <c>.meta</c> も一緒に動かすので、GUID は変わらない。
 /// 外部で <c>.meta</c> を置き去りにして動かしたファイルは、走査し直すと、削除と新規として扱う（古い GUID は表から消え、
@@ -30,7 +30,7 @@ public sealed class AssetDatabase
 
     /// <param name="projectRoot">プロジェクトの根（<c>Assets/</c> の親）の絶対パス。</param>
     /// <param name="logs">警告の出し先。無いときは出さない。</param>
-    /// <param name="assetsFolder">走査するフォルダ（根からの相対パス。D-AST-05）。</param>
+    /// <param name="assetsFolder">走査するフォルダ（根からの相対パス）。</param>
     public AssetDatabase(string projectRoot, LogStore? logs = null, string assetsFolder = "Assets")
     {
         _root = Path.GetFullPath(projectRoot);
@@ -43,7 +43,7 @@ public sealed class AssetDatabase
 
     public string AssetsFolder { get; }
 
-    /// <summary>このクラスが <c>.meta</c> を書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う（FR-PRJ-03）。</summary>
+    /// <summary>このクラスが <c>.meta</c> を書いたとき（絶対パス）。ファイル監視が、自分の書き込みを無視するための控えに使う。</summary>
     public event Action<string>? FileWritten;
 
     /// <summary>表にある、アセットの数。</summary>
@@ -76,7 +76,7 @@ public sealed class AssetDatabase
     }
 
     /// <summary>
-    /// アセットの <c>.meta</c> にあるサブアセットの表（名前、種類、<c>fileID</c>。FR-PRJ-06 のインポータが書く）。
+    /// アセットの <c>.meta</c> にあるサブアセットの表（名前、種類、<c>fileID</c>。インポータが書く）。
     /// <c>.meta</c> が無い、読めない、表が無いときは空（警告は <see cref="Refresh"/> が出すので、ここでは出さない）。
     /// </summary>
     public IReadOnlyList<MetaSubAsset> GetSubAssets(string path)
@@ -145,7 +145,7 @@ public sealed class AssetDatabase
     }
 
     /// <summary>
-    /// 新しくできたアセットを表に載せる（<c>.meta</c> が無ければ作る。FR-PRJ-04 の Create が使う）。対象の拡張子でなければ何もしない。
+    /// 新しくできたアセットを表に載せる（<c>.meta</c> が無ければ作る。Project の Create が使う）。対象の拡張子でなければ何もしない。
     /// </summary>
     public void Track(string path)
     {

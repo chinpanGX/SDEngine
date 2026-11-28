@@ -29,7 +29,7 @@ namespace SDEngine::Scene
         // 再生位置（秒。ループで巻き戻さない累計。サンプルするときに WrapClipTime をかける）。
         double position = 0.0;
 
-        // 前の更新で再生したクリップの番号。-1 はまだ再生していない（FR-ANIM-04）。
+        // 前の更新で再生したクリップの番号。-1 はまだ再生していない。
         int32_t played_clip = -1;
         // 警告を出した無効な Current Clip の値。同じ値のあいだは警告を繰り返さない。
         std::optional<int32_t> warned_clip;
@@ -47,7 +47,7 @@ namespace SDEngine::Scene
         const Asset::AnimationClip* clip = nullptr;
         float hips_scale = 1.0f;
         std::vector<Target> targets;
-        // clip->tracks と同じ並び。毎フレーム使い回す（確保しない。D-ENG-37）。
+        // clip->tracks と同じ並び。毎フレーム使い回す（確保しない）。
         std::vector<SampledTrackPose> poses;
     };
 }

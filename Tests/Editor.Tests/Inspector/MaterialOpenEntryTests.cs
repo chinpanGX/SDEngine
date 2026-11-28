@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-08（S-09 の注）: Mesh Renderer の Materials 欄から Material の Inspector を開く入口。
+// Material（Lit）の Inspector: Mesh Renderer の Materials 欄から Material の Inspector を開く入口。
 public class MaterialOpenEntryTests
 {
     [Fact]

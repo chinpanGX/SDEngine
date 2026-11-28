@@ -10,7 +10,7 @@
 
 namespace SDEngine::Asset
 {
-    // シーンのファイルの 1 つのドキュメント（`--- !u!<クラス ID> &<fileID>`）。D-ENG-59、D-ENG-61 (8)。
+    // シーンのファイルの 1 つのドキュメント（`--- !u!<クラス ID> &<fileID>`）。
     // 型の意味は知らない。シーンのファイルの構造の鍵（m_GameObject、m_Children など）だけを取り出し、
     // ほかの項目は fields_yaml（インデントを除いた `m_<名前>: <値>` の行の並び）に残す。
     // fields_yaml は、ComponentYaml の ReadComponentYaml がそのまま読める形。
@@ -53,10 +53,10 @@ namespace SDEngine::Asset
     };
 
     // シーンの YAML を読んで、ドキュメントの並びにする。YAML の文法の誤りと、ドキュメントの形の誤りは SceneFileError。
-    // rapidyaml の例外は、この関数の中で捕まえて Result に変える（D-ENG-14）。
+    // rapidyaml の例外は、この関数の中で捕まえて Result に変える。
     [[nodiscard]] Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text);
 
     // ParseSceneYaml の逆。C# のエディタが書くのと同じ形（鍵の並び、インデント、引用符）で書く。
-    // ランタイムはシーンのファイルを書かない（D-EDT-03）ので、比べるためだけに使う。
+    // ランタイムはシーンのファイルを書かないので、比べるためだけに使う。
     [[nodiscard]] std::string EmitSceneYaml(const SceneFileData& data);
 }

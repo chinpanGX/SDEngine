@@ -4,10 +4,10 @@ using SDEngine.Editor.Core.Data;
 
 namespace SDEngine.Editor.Core.Assets;
 
-/// <summary>サブアセット（メッシュ、マテリアル、テクスチャなど）の 1 行。<c>.meta</c> のインポータの <c>subAssets</c> の表に持つ（02_規約 §3.3）。</summary>
+/// <summary>サブアセット（メッシュ、マテリアル、テクスチャなど）の 1 行。<c>.meta</c> のインポータの <c>subAssets</c> の表に持つ。</summary>
 public sealed record MetaSubAsset(string Type, string Name, long FileId);
 
-/// <summary>VRM のマテリアル 1 つの上書き（FR-TOON-07）。値は数値なら 1 要素、色なら r、g、b、a の 4 要素。</summary>
+/// <summary>VRM のマテリアル 1 つの上書き。値は数値なら 1 要素、色なら r、g、b、a の 4 要素。</summary>
 public sealed record MetaVrmMaterialOverride(int MaterialIndex, IReadOnlyDictionary<string, float[]> Values, IReadOnlyDictionary<string, string>? Textures = null);
 
 /// <summary><c>.meta</c> が読めない。</summary>
@@ -25,14 +25,14 @@ public sealed class MetaFileException : Exception
 }
 
 /// <summary>
-/// アセットのサイドカー <c>.meta</c>（YAML。FR-PRJ-05、D-ENG-10〜13、D-ENG-15）。<c>fileFormatVersion</c>、<c>guid</c>、
+/// アセットのサイドカー <c>.meta</c>（YAML）。<c>fileFormatVersion</c>、<c>guid</c>、
 /// インポータの欄（<c>TextureImporter</c>、<c>ModelImporter</c>、<c>DefaultImporter</c>、<c>NativeFormatImporter</c>）を持つ。
-/// 書くのはエディタだけで、書き方は 02_規約 §3.4 の「YAML の書き方」（ブロック形式の入れ子のマップ、スカラー、単純な列だけ）。
-/// インポータの欄の、ここが知らない設定は、そのまま持って書き戻す（利用者が <c>.meta</c> を直接書き換えるため。D-SCOPE-13）。
+/// 書くのはエディタだけで、書き方は YAML のブロック形式（入れ子のマップ、スカラー、単純な列だけ）。
+/// インポータの欄の、ここが知らない設定は、そのまま持って書き戻す（利用者が <c>.meta</c> を直接書き換えるため）。
 /// </summary>
 public sealed class MetaFile
 {
-    /// <summary>Unity の今の <c>.meta</c> と同じ版（D-PH-15）。</summary>
+    /// <summary>Unity の今の <c>.meta</c> と同じ版。</summary>
     public const int CurrentFileFormatVersion = 2;
 
     public const string MetaExtension = ".meta";
@@ -48,8 +48,8 @@ public sealed class MetaFile
     private const string SubAssetsKey = "subAssets";
 
     /// <summary>
-    /// 拡張子ごとの、インポータの名前と、新しく作るときの設定。対応は表に 1 行足すだけで増やせる（FR-PRJ-06 などが足す）。
-    /// FBX と <c>.vrma</c> も ModelImporter（D-ENG-53）。VRM は ModelImporter で、MToon の上書きの値はこの欄に足す（FR-TOON-07）。
+    /// 拡張子ごとの、インポータの名前と、新しく作るときの設定。対応は表に 1 行足すだけで増やせる。
+    /// FBX と <c>.vrma</c> も ModelImporter。VRM は ModelImporter で、MToon の上書きの値はこの欄に足す。
     /// </summary>
     private static readonly Dictionary<string, (string Importer, Func<List<KeyValuePair<string, YamlNode>>> Defaults)> ByExtension =
         new(StringComparer.OrdinalIgnoreCase)
@@ -126,7 +126,7 @@ public sealed class MetaFile
         return result;
     }
 
-    /// <summary>この拡張子のファイルが <c>.meta</c> を持つか（対象は FR-PRJ-05、D-ENG-53）。</summary>
+    /// <summary>この拡張子のファイルが <c>.meta</c> を持つか。</summary>
     public static bool IsSupported(string path)
     {
         return ByExtension.ContainsKey(Path.GetExtension(path));
@@ -229,7 +229,7 @@ public sealed class MetaFile
             }
             foreach (var (key, guid) in (item.Textures ?? new Dictionary<string, string>()).OrderBy(pair => pair.Key, StringComparer.Ordinal))
             {
-                // テクスチャの上書きは参照 {fileID: 0, guid, type: 3}（D-EDT-37、D-ENG-61 (4)）。
+                // テクスチャの上書きは参照 {fileID: 0, guid, type: 3}。
                 var reference = YamlNode.Map(flow: true);
                 reference.Entries.Add(Entry("fileID", Number(0)));
                 reference.Entries.Add(Entry("guid", YamlNode.Scalar(guid)));
@@ -246,7 +246,7 @@ public sealed class MetaFile
         return new MetaFile(FileFormatVersion, Guid, ImporterName, body);
     }
 
-    /// <summary>サブアセットの表を替えた同じ中身（インポータ（FR-PRJ-06）が書く）。</summary>
+    /// <summary>サブアセットの表を替えた同じ中身（インポータが書く）。</summary>
     public MetaFile WithSubAssets(IEnumerable<MetaSubAsset> subAssets)
     {
         var body = YamlNode.Map(flow: false);
@@ -296,7 +296,7 @@ public sealed class MetaFile
     }
 
     // YamlTree の読み込みは、値がスカラーだけのマップを 1 行（{...}）で書く形にする（シーンの参照やベクトル用）。
-    // .meta は Unity と同じブロック形式で書くので、空でないマップはブロックに直す（02_規約 §3.4）。
+    // .meta は Unity と同じブロック形式で書くので、空でないマップはブロックに直す。
     private static YamlNode ToBlockStyle(YamlNode node)
     {
         switch (node.Kind)

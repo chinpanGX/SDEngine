@@ -31,7 +31,7 @@ namespace SDEngine::App
         constexpr uint32_t RESOURCE_STATE_PRESENT = 0;
     } // namespace
 
-    // Game View（FR-GV-01）。メインカメラだけで描く。子ウィンドウはパネル全体で、描く大きさと、その中で絵を出す
+    // Game View。メインカメラだけで描く。子ウィンドウはパネル全体で、描く大きさと、その中で絵を出す
     // 範囲は、Aspect と Res から ComputeGameViewLayout が決める（固定の Res は、その解像度で描き、Final が
     // 範囲に伸縮して書く。余白は黒）。
     std::optional<int32_t> DrawGameView(FrameContext& context, RenderHardwareInterface::CommandList& commands)
@@ -58,7 +58,7 @@ namespace SDEngine::App
         const bool has_camera = view_tools.game_camera && view_tools.game_camera->is_main;
         if (has_camera && layout.render_width != 0 && layout.render_height != 0)
         {
-            // 無いか、バックバッファの形式が変わったら（HDR Output。FR-PP-07）作る。Final の PSO が形式ごとのため。
+            // 無いか、バックバッファの形式が変わったら（HDR Output）作る。Final の PSO が形式ごとのため。
             if (!view.game_view_state || view.game_view_format != target.GetFormat())
             {
                 // 作り直すときは、GPU が使い終えてから放す。
@@ -163,7 +163,7 @@ namespace SDEngine::App
         }
         if (debug_overlay.IsVisible() && sdr_target && view.game_overlay)
         {
-            // 出しているあいだだけ、別のコンテキストで Stats と一緒に描く（FR-DBG-12）。隠すと下の元の描き方に戻る。
+            // 出しているあいだだけ、別のコンテキストで Stats と一緒に描く。隠すと下の元の描き方に戻る。
             const RenderPipeline::EditorOverlayOptions options{.draw_grid = false,
                                                                .draw_icons = false,
                                                                .draw_selection_outline = false,

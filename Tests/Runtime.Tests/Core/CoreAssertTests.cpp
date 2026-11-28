@@ -101,9 +101,9 @@ TEST_CASE("the default assertion handler logs the message, location and stack tr
 
     INFO(result.output);
     // 子のテストケースが doctest の abort の扱いを既定に戻すので、エンジンの処理が std::abort() まで届けば 3 で終わる。
-    // ダイアログが出ると 30 秒で止められ、-2 になる（D-ENG-48）。
+    // ダイアログが出ると 30 秒で止められ、-2 になる。
     CHECK(result.exit_code == 3);
-    // 呼び出し履歴の行には、モジュール名（Runtime_Tests!）が付く。見出しだけでなく中身があることを確かめる（D-ENG-34）。
+    // 呼び出し履歴の行には、モジュール名（Runtime_Tests!）が付く。見出しだけでなく中身があることを確かめる。
     CHECK(result.output.find("Runtime_Tests!") != std::string::npos);
     CHECK(result.output.find("子プロセスでの確認の失敗") != std::string::npos);
     CHECK(result.output.find("CoreAssertTests.cpp") != std::string::npos);

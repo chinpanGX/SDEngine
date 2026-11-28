@@ -14,3 +14,4 @@ paths:
 - 警告はエラー（`TreatWarningsAsErrors`）。Nullable 有効。
 - 命名は `.editorconfig` に従う（private フィールドは `_camelCase`、インターフェースは `I` 始まり）。
 - 名前空間の最上位は `SDEngine`（D-CNV-08）。`SDEngine.Editor`、`SDEngine.Editor.Core`、`SDEngine.Editor.Tests` のように、その下にプロジェクト名を続ける。
+- コメントの決まりは C++ と同じ（[coding-style.md](coding-style.md) の「コメント」。D-ENG-76）。

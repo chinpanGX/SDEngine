@@ -3,8 +3,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-// FR-DBG-02 の受け入れ条件 3。「Display Stats」パネルは登録の仕組み（FR-DBG-01）の組み立てがそのまま作る。
-// C++ のテスト（DisplayStatsPanelTests）と同じ定義（Tests/Data/Debugger/debug_panel_display_stats.json。D-TST-09）を使う。
+// 「Display Stats」パネルは登録の仕組みの組み立てがそのまま作る。
+// C++ のテスト（DisplayStatsPanelTests）と同じ定義（Tests/Data/Debugger/debug_panel_display_stats.json）を使う。
 public sealed class DisplayStatsViewModelTests
 {
     [Fact]

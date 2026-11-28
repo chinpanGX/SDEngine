@@ -1,4 +1,4 @@
-// MToon のアウトライン（FR-TOON-04、D-TOON-03）の、膨らませる量と、描くかどうかの判定。
+// MToon のアウトラインの、膨らませる量と、描くかどうかの判定。
 // C++ と HLSL の両方がそのまま読む（MToonShading.h と同じ置き方）。
 #ifndef SDENGINE_MTOON_OUTLINE_H
 #define SDENGINE_MTOON_OUTLINE_H

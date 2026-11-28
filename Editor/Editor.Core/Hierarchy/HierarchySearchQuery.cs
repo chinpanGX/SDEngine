@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Hierarchy;
 
 /// <summary>
-/// Hierarchy の検索ボックスの文字（FR-HIE-06。D-SCOPE-12）。空白で語に分け、名前の語と種類の語（<c>t:</c> で始まる語）にする。
+/// Hierarchy の検索ボックスの文字。空白で語に分け、名前の語と種類の語（<c>t:</c> で始まる語）にする。
 /// <see cref="Matches"/> は、すべての語を満たすときに真（名前の語は名前に含む。種類の語は、その型の名前のコンポーネントを持つ。
 /// どちらも大文字と小文字を区別しない。種類は完全一致で、前方一致にはしない）。
 /// エディタのデータだけで判定する（ランタイムが止まっていても使える）。

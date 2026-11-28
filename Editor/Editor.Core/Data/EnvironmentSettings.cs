@@ -1,9 +1,9 @@
 namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
-/// シーンに 1 つ持つ環境の設定（RenderSettings。クラス ID 104。FR-LGT-01）。Sky は Physically Based Sky だけなので持たない。
+/// シーンに 1 つ持つ環境の設定（RenderSettings。クラス ID 104）。Sky は Physically Based Sky だけなので持たない。
 /// SunFileId は Sun Source にするライトを持つ GameObject の fileID（<see cref="EntityId.LowBits"/>）。0 は空。
-/// 参照先が消えても値を残す（同じ GUID のエンティティが戻れば、また解決できる。D-DOC-107）。
+/// 参照先が消えても値を残す（同じ GUID のエンティティが戻れば、また解決できる）。
 /// </summary>
 public readonly record struct EnvironmentSettings(long SunFileId, float AmbientIntensity, float ReflectionIntensity)
 {

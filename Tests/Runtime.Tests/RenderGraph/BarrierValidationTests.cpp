@@ -27,7 +27,7 @@ namespace
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
 }
 
-// 受け入れ条件 1（Debug Layer のバリアの警告が 0）。GPU-Based Validation も有効にして、Debug Layer のエラーと警告の
+// Debug Layer のバリアの警告が 0 であること。GPU-Based Validation も有効にして、Debug Layer のエラーと警告の
 // すべてを数える。グラフの中のコマンドは、バリアを RenderGraph の計画だけで出す（パスの execute は状態を遷移させない
 // コマンドだけを使う）。
 TEST_CASE("a graph with a render target, a shader read and an imported output runs with no barrier warnings")

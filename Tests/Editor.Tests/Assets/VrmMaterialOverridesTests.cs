@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-TOON-07: VRM のマテリアルの上書きを .meta に往復する。.vrm は書き換えない
+// MToon マテリアルの Inspector: VRM のマテリアルの上書きを .meta に往復する。.vrm は書き換えない
 public sealed class VrmMaterialOverridesTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("vrmov").FullName;

@@ -47,7 +47,7 @@ public sealed class FakeRuntime
         Endpoint.RaiseMessage(Envelope.Create(EnvelopeKind.Event, RuntimeReady.MessageType, new RuntimeReady()));
     }
 
-    /// <summary>全体送り（FR-EDT-14）の完了。まだ無いので、何もしない。</summary>
+    /// <summary>全体送りの完了。まだ無いので、何もしない。</summary>
     public void CompleteInitialSync()
     {
     }

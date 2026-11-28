@@ -17,7 +17,7 @@
 
 #include "RenderPipeline/ColorGradingTestUtilities.h"
 
-// Color Grading の 32^3 LUT を GPU で焼いた値と、CPU の参照の比較（FR-PP-01、D-PP-02）。
+// Color Grading の 32^3 LUT を GPU で焼いた値と、CPU の参照の比較。
 
 namespace
 {

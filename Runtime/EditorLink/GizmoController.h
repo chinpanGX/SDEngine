@@ -35,7 +35,7 @@ namespace SDEngine::EditorLink
         Float2 axes[3];
     };
 
-    // グリッドスナップの刻み（FR-PLC-04、Q-PLC-02）。move はメートル、rotate は度、scale は拡大の倍率。
+    // グリッドスナップの刻み。move はメートル、rotate は度、scale は拡大の倍率。
     struct SnapSettings
     {
         float move = 0.25f;
@@ -43,7 +43,7 @@ namespace SDEngine::EditorLink
         float scale = 0.1f;
     };
 
-    // Move / Rotate / Scale のギズモの操作（FR-SV-05。D-ENG-52、D-EDT-10、Q-EDT-14、Q-VP-06）。
+    // Move / Rotate / Scale のギズモの操作。
     // ImGuizmo（RenderPipeline がビルドする）を、ビューポートの ImGui のフレームの中で動かし、ドラッグを Transform
     // に反映する。
     //
@@ -57,15 +57,15 @@ namespace SDEngine::EditorLink
     // の絶対値）を 1 フレームに 1 回まで送る。離したら GizmoEnd。
     // Esc、フォーカスを失う（Reset）、ツールか選択の変更は、開始の値に戻して GizmoCancel を送る。エディタが 1 回の Undo
     // にする。
-    // グリッドスナップ（FR-PLC-04）: Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻みを渡す。
+    // グリッドスナップ: Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻みを渡す。
     // 刻みは SetViewOptions で受けた SnapSettings。Ctrl の状態は、HandleInput で受ける入力の ctrl（最後に受けた値）。
-    // 押していなければ渡さない。値を丸める処理は、ImGuizmo の外に持たない（D-EDT-12）。
+    // 押していなければ渡さない。値を丸める処理は、ImGuizmo の外に持たない。
     // 拡大は、始めの拡大に対する倍率が刻みの倍数になる（始めの拡大が 1 のときは、動いた量が刻みの倍数）。
-    // ドラッグ中のマウスのキャプチャは、描画先のウィンドウ（Core/Window）が、ボタンを押しているあいだ行う（Q-VP-06）。
+    // ドラッグ中のマウスのキャプチャは、描画先のウィンドウ（Core/Window）が、ボタンを押しているあいだ行う。
     //
     // 入力は HandleInput でためて、フレームの先頭の BeforeFrame で ImGui の io
     // へ渡す。毎フレームの処理（Draw）は、ドラッグが
-    // 始まっていない定常状態で、ヒープを確保しない（D-ENG-37。ドラッグ中のメッセージの組み立ては確保する）。
+    // 始まっていない定常状態で、ヒープを確保しない（ドラッグ中のメッセージの組み立ては確保する）。
     // メインスレッドだけが使う。
     class GizmoController final : public RenderPipeline::IImGuiClient
     {
@@ -164,7 +164,7 @@ namespace SDEngine::EditorLink
         // 選択が変わった、ツールが変わった。Center の箱を求め直す。
         bool selection_dirty = true;
 
-        // 部品（NFR-14）。部品どうしは互いを参照しない。要る値は、このクラスが引数で渡す。
+        // 部品。部品どうしは互いを参照しない。要る値は、このクラスが引数で渡す。
         GizmoInput input;
         GizmoTargets target_set;
         GizmoDrag drag;

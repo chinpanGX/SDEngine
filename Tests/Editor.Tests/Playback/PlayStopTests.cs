@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Playback;
 
-// FR-TIME-02: 停止の流れ（エディタ側）と、再生状態ごとの書き込み者の表（21 3.4 節）。
+// 停止の流れ（エディタ側）と、再生状態ごとの書き込み者の表。
 public sealed class PlayStopTests : IDisposable
 {
     private readonly SchemaDocument _schema = SampleScenes.LoadSchema();

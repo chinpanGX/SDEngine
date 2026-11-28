@@ -4,8 +4,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-// FR-DBG-06 の C# 側。「Volume」パネルは、登録の仕組み（FR-DBG-01）の組み立てがそのまま作るので、パネル専用の
-// ファイルは足さない。C++ のテスト（VolumeDebugPanelTests）が出す形と、S-08 の数値（0.36、0.816、0.772）の定義と値で、
+// Volume デバッグパネルの C# 側。「Volume」パネルは、登録の仕組みの組み立てがそのまま作るので、パネル専用の
+// ファイルは足さない。C++ のテスト（VolumeDebugPanelTests）が出す形と、数値（0.36、0.816、0.772）の定義と値で、
 // 表の ViewModel が同じ値を持ち、小数 3 桁に丸めて表示することを確かめる。
 public sealed class VolumeDebugPanelViewModelTests
 {

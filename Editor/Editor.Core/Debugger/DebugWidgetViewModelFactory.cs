@@ -7,12 +7,12 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Debugger;
 
 /// <summary>
-/// パネルの定義（<c>DebugGetPanels</c> の <c>definitions</c> の 1 要素）から、ウィジェットの ViewModel の並びを作る（FR-DBG-01）。
+/// パネルの定義（<c>DebugGetPanels</c> の <c>definitions</c> の 1 要素）から、ウィジェットの ViewModel の並びを作る。
 /// enum、bool、int、float は、定義から <see cref="ComponentSchema"/> と <see cref="ComponentData"/> を作り、
 /// <see cref="InspectorViewModelBuilder.Build(SchemaDocument, ComponentData)"/> の <c>Rows</c> から Inspector と同じ部品を取る
-/// （<c>FieldViewModel</c> は直接作らない。FR-INS-03）。ボタン、読み取り専用の値、表、折れ線グラフはここで作る。
-/// Render Graph 用の行列表示（<c>renderGraphMatrix</c>）は、<see cref="RenderGraphViewerViewModel"/>（FR-DBG-04）にする。
-/// 中身のグラフの情報は、<c>DebugValues</c> ではなく <c>RenderGraphSnapshot</c> イベント（FR-RG-06）で届く。
+/// （<c>FieldViewModel</c> は直接作らない）。ボタン、読み取り専用の値、表、折れ線グラフはここで作る。
+/// Render Graph 用の行列表示（<c>renderGraphMatrix</c>）は、<see cref="RenderGraphViewerViewModel"/> にする。
+/// 中身のグラフの情報は、<c>DebugValues</c> ではなく <c>RenderGraphSnapshot</c> イベントで届く。
 /// </summary>
 public static class DebugWidgetViewModelFactory
 {

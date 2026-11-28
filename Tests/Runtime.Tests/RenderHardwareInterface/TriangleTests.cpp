@@ -45,7 +45,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1〜4（FR-RHI-02）。許容値は Tests/tolerances.json から引く（FR-TST-05）。
+// 許容値は Tests/tolerances.json から引く。
 TEST_CASE("a triangle with known vertex colors matches the reference")
 {
     using SDEngine::RenderHardwareInterface::CommandList;
@@ -61,7 +61,7 @@ TEST_CASE("a triangle with known vertex colors matches the reference")
     using SDEngine::RenderHardwareInterface::Texture;
     constexpr uint32_t SIZE = 256;
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
-    // round(c × 255)。0.5 × 255 は丸めの境目で GPU は 127 を返すので、クリア色かは 40_検証 §3.7 のクリア色の許容値 ±1/255 で見る。
+    // round(c × 255)。0.5 × 255 は丸めの境目で GPU は 127 を返すので、クリア色かは許容値 ±1/255 で見る。
     constexpr std::array<int32_t, 4> CLEAR_BYTES = {64, 128, 191, 255};
     const double clear_tolerance = SDEngine::Tests::GetTolerance("clear_color.channel_error");
     const double centroid_tolerance = SDEngine::Tests::GetTolerance("triangle.centroid_color_error");

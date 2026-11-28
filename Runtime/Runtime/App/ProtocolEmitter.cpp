@@ -133,7 +133,7 @@ namespace SDEngine::App
     int32_t DumpDebugOverlay(const std::filesystem::path& path)
     {
         // 登録の一覧だけから作る（D3D12 もウィンドウも作らない）。エディタと同じ定義の JSON と、
-        // オーバーレイの要素の一覧を 1 つのファイルに並べ、数と名前の突き合わせ（FR-DBG-12）に使う。
+        // オーバーレイの要素の一覧を 1 つのファイルに並べ、数と名前の突き合わせに使う。
         DebugPanels panels;
         const RenderPipeline::DebugOverlayLayout layout =
             RenderPipeline::BuildDebugOverlayLayout(panels.GetDefinitions(), panels.GetRevision());

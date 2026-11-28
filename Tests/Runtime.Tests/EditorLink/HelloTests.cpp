@@ -84,7 +84,7 @@ TEST_CASE("without a HelloReject the session requests no exit")
     CHECK((*session)->IsConnected());
 }
 
-// FR-EDT-13: 起動の順序（Hello → InitProgress → RuntimeReady）をエディタ側が順に読める。
+// 起動の順序（Hello → InitProgress → RuntimeReady）をエディタ側が順に読める。
 TEST_CASE("the startup messages arrive at the editor in order: Hello, InitProgress, RuntimeReady")
 {
     SDEngine::Tests::LoopbackServer server;

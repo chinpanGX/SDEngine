@@ -49,7 +49,7 @@ namespace
     };
 }
 
-// FR-RG-06: 構成が変わったときだけ送る（Q-DBG-02）。
+// 構成が変わったときだけ送る。
 TEST_CASE("the first frame sends the snapshot, the same structure does not send again, a changed one does")
 {
     Harness harness;

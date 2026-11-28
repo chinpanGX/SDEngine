@@ -42,7 +42,7 @@ namespace SDEngine
         static constexpr FieldType TYPE = FieldType::Int;
     };
 
-    // 64 bit の整数（digest、fileID）。JSON では整数で書く（D-ENG-70）。
+    // 64 bit の整数（digest、fileID）。JSON では整数で書く。
     template <> struct FieldTraits<int64_t>
     {
         static constexpr FieldType TYPE = FieldType::Int64;
@@ -139,8 +139,8 @@ namespace SDEngine
     // 有効桁 9 桁で書いた float の最大値は、最大値より少し大きい double になるので、最大値そのものでは比べない。
     inline constexpr double FLOAT_OVERFLOW_LIMIT = static_cast<double>(std::numeric_limits<float>::max()) + 0x1p103;
 
-    // 値の書き方は、notes C §2.3 の表と 02_規約（GUID はハイフンなし小文字 32 桁、アセット参照は {"guid", "fileID"}）。
-    // float は有効桁 9 桁で書く（N-21-01）。
+    // 値の書き方は、GUID がハイフンなし小文字 32 桁、アセット参照が {"guid", "fileID"}。
+    // float は有効桁 9 桁で書く。
     [[nodiscard]] nlohmann::json FieldToJson(bool value);
     [[nodiscard]] nlohmann::json FieldToJson(int32_t value);
     [[nodiscard]] nlohmann::json FieldToJson(int64_t value);

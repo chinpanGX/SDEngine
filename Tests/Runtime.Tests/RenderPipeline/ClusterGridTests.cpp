@@ -11,7 +11,7 @@
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/RenderScene.h"
 
-// クラスタードライト（FR-RND-03）の CPU の式のテスト。クラスタの格子、減衰、ライトの詰め方、透明物の並べ方。
+// クラスタードライトの CPU の式のテスト。クラスタの格子、減衰、ライトの詰め方、透明物の並べ方。
 // HLSL の同じ式は、ClusteredLightCullingTests が GPU の結果と CPU の参照を比べて確かめる。
 
 TEST_CASE("cluster depth slices are logarithmic between near and far")
@@ -76,7 +76,7 @@ TEST_CASE("cluster bounds enclose the frustum corners of the slice and the scree
     CHECK(middle.max.z >= 5.0f);
 }
 
-TEST_CASE("distance attenuation reaches zero at the light range") // FR-RND-03
+TEST_CASE("distance attenuation reaches zero at the light range")
 {
     using namespace SDEngine::RenderPipeline;
     CHECK(DistanceAttenuation(5.0f, 5.0f) == 0.0f);

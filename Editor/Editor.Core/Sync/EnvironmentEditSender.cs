@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// シーンの環境（RenderSettings。FR-LGT-01）の編集と Undo を、DocPatch でランタイムへ送る。guid はシーンの .meta の guid、
+/// シーンの環境（RenderSettings）の編集と Undo を、DocPatch でランタイムへ送る。guid はシーンの .meta の guid、
 /// path は <c>RenderSettings.m_Sun</c>、<c>RenderSettings.m_AmbientIntensity</c>、<c>RenderSettings.m_ReflectionIntensity</c>。
 /// シーンが未保存で .meta が無いときは送らない（保存後の全体送りでそろう）。ランタイム由来の変更は送り返さない。
 /// </summary>

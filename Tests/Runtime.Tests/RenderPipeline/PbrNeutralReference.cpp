@@ -4,7 +4,7 @@
 
 namespace SDEngine::Tests
 {
-    // 写した元: https://github.com/KhronosGroup/ToneMapping の PBR_Neutral/pbrNeutral.glsl
+    // 写した元: Khronos の ToneMapping リポジトリの PBR_Neutral/pbrNeutral.glsl
     //   取得日 2026-11-23、そのファイルを最後に変えたコミット f5dc101149fc5c85c0f9852fe2ba438853e8a7d1（2024-03-15）。
     // シェーダ側（Runtime/Shaders/PbrNeutral.hlsli）も同じ元から写したが、こちらは別に書き起こした CPU の実装で、
     // 2 つを比べて写し間違いを見つける。

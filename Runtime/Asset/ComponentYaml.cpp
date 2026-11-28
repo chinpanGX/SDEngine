@@ -16,8 +16,7 @@ namespace SDEngine::Asset
     {
         constexpr std::unexpected<FieldError> BAD_VALUE{FieldError::BadValue};
 
-        // 型情報の ref の asset_type のうち、本体が YAML のアセットの種類。ほかは、インポートしたアセット（D-ENG-61
-        // (4)）。
+        // 型情報の ref の asset_type のうち、本体が YAML のアセットの種類。ほかは、インポートしたアセット。
         constexpr std::array<std::string_view, 3> YAML_ASSET_TYPES = {"Material", "VolumeProfile",
                                                                       "RenderPipelineAsset"};
         constexpr int32_t ASSET_TYPE_YAML = 2;
@@ -28,7 +27,7 @@ namespace SDEngine::Asset
         constexpr std::array<std::string_view, 4> KEYS_VEC4 = {"x", "y", "z", "w"};
         constexpr std::array<std::string_view, 4> KEYS_COLOR = {"r", "g", "b", "a"};
 
-        // 読み戻すと同じ値になる最短の 10 進表記（D-ENG-62 (5)）。
+        // 読み戻すと同じ値になる最短の 10 進表記。
         Result<std::string, FieldError> FloatToYaml(const nlohmann::json& json)
         {
             if (!json.is_number())
@@ -147,7 +146,7 @@ namespace SDEngine::Asset
                 }
                 return QuoteString(json.get_ref<const std::string&>());
             case FieldType::Enum: {
-                // enum は整数（列挙子の値）で書く（D-ENG-61 (1)）。
+                // enum は整数（列挙子の値）で書く。
                 const auto info = TypeRegistry::Get().FindEnum(field.enum_name);
                 if (!info || !json.is_string())
                 {
@@ -543,7 +542,7 @@ namespace SDEngine::Asset
     Result<nlohmann::json, FieldError> ReadComponentYaml(const ComponentTypeInfo& info, std::string_view yaml,
                                                          const YamlEntityIds& entity_ids)
     {
-        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
+        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
         try
         {
             return ReadTree(info, yaml, entity_ids);

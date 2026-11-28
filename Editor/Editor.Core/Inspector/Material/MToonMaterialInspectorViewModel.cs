@@ -230,7 +230,7 @@ public sealed class MToonColorRowViewModel : MToonRowViewModel
     private static int ToByte(float channel) => (int)Math.Round(Math.Clamp(channel, 0f, 1f) * 255f);
 }
 
-/// <summary>テクスチャの行。アセット参照の欄（FR-INS-07）。選んだテクスチャの GUID で上書きし、None で外す（D-EDT-37）。</summary>
+/// <summary>テクスチャの行。アセット参照の欄。選んだテクスチャの GUID で上書きし、None で外す。</summary>
 public sealed class MToonTextRowViewModel : MToonRowViewModel
 {
     internal MToonTextRowViewModel(MToonMaterialInspectorViewModel owner, MToonRowSpec spec) : base(owner, spec)
@@ -264,7 +264,7 @@ public sealed class MToonTextRowViewModel : MToonRowViewModel
 }
 
 /// <summary>
-/// VRM の MToon マテリアルの Inspector（FR-TOON-07）。Shader の欄、Rendering、Lighting、Global Illumination、Emission、Rim、Outline の順。テクスチャは各行の（o）に出し、GUID の参照で上書きできる（D-EDT-37）。UV Animation は見出しだけ。
+/// VRM の MToon マテリアルの Inspector。Shader の欄、Rendering、Lighting、Global Illumination、Emission、Rim、Outline の順。テクスチャは各行の（o）に出し、GUID の参照で上書きできる。UV Animation は見出しだけ。
 /// 値の変更は <see cref="SetVrmMaterialValueCommand"/> で Undo に 1 つ積み、<see cref="VrmMaterialOverrides"/> に入れる（保存は <c>.meta</c> だけ）。
 /// </summary>
 public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposable
@@ -293,10 +293,10 @@ public sealed class MToonMaterialInspectorViewModel : ObservableObject, IDisposa
 
     public IReadOnlyList<MaterialSectionViewModel> Sections { get; }
 
-    /// <summary>Shader の欄。MToon の固定で変えられない（S-11）。</summary>
+    /// <summary>Shader の欄。MToon の固定で変えられない。</summary>
     public MToonShaderRowViewModel Shader { get; } = new();
 
-    /// <summary>UV Animation は読むだけで描画では使わない（Q-TOON-03）。</summary>
+    /// <summary>UV Animation は読むだけで描画では使わない。</summary>
     public string UvAnimationNote => "UV Animation (later)";
 
     public void Dispose()

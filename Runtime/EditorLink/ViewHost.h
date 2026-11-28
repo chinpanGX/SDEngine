@@ -22,7 +22,7 @@ namespace SDEngine::EditorLink
         std::function<void(bool focused)> on_focus;
         // guid は 32 桁の小文字。x と y は、描画先の画素の座標。
         std::function<void(std::string_view guid, int32_t x, int32_t y)> on_drop;
-        // マウスとキーの入力（カメラ操作。FR-SV-03）。
+        // マウスとキーの入力（カメラ操作）。
         std::function<void(const InputEvent& event)> on_input;
     };
 
@@ -45,7 +45,7 @@ namespace SDEngine::EditorLink
         virtual void SetEvents(ViewSurfaceEvents events) = 0;
     };
 
-    // Scene View の埋め込みの受け口（FR-SV-01。21_通信と同期 3.4 節）。ViewAttach、ViewResize、ViewDetach、QueryView
+    // Scene View の埋め込みの受け口。ViewAttach、ViewResize、ViewDetach、QueryView
     // を受け、 ViewReady、ViewLost、ViewFocus、Shortcut、DropOnView を送る。メインスレッドで使う。ただし Notify... は、
     // ウィンドウのスレッドからも呼べる（ためておき、フレームの先頭で、起きた順に送る）。
     class ViewHost
@@ -64,7 +64,7 @@ namespace SDEngine::EditorLink
         // ViewAttach、ViewDetach、ViewResize、QueryView なら処理して true。ほかは何もせず false。
         bool HandleMessage(const Envelope& envelope);
 
-        // 最新の 1 つだけを残す（Q-VP-03）。つながっていないときの BeginFrame は、捨てる。
+        // 最新の 1 つだけを残す。つながっていないときの BeginFrame は、捨てる。
         void Enqueue(const ViewResize& resize);
 
         // フレームの先頭で呼ぶ。親が消えていれば ViewLost を送って切り離し、残っている大きさの変更を 1 回だけ使い、
@@ -79,7 +79,7 @@ namespace SDEngine::EditorLink
         void NotifyFocus(bool focused);
         void NotifyDrop(std::string guid, int32_t x, int32_t y);
 
-        // 子ウィンドウが受けたマウスとキーの入力を積む先（FR-SV-03）。ウィンドウのスレッドから積むので、キューは
+        // 子ウィンドウが受けたマウスとキーの入力を積む先。ウィンドウのスレッドから積むので、キューは
         // ViewHost より長く生きること。 null なら捨てる。
         void SetInputQueue(InputQueue* queue) noexcept;
         void NotifyInput(const InputEvent& event);

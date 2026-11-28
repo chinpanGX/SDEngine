@@ -23,7 +23,7 @@
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
 
-// FR-PLAY-02: Clip Key Input を付けたエンティティだけ、1、2 キーで Animator の Current Clip が変わる。
+// Clip Key Input を付けたエンティティだけ、1、2 キーで Animator の Current Clip が変わる。
 namespace
 {
     using SDEngine::InputEvent;
@@ -100,7 +100,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1
+// 数字キーとテンキーで Current Clip が決まる
 TEST_CASE("number keys and numpad keys set Current Clip on entities with Clip Key Input")
 {
     ClipKeyFixture fixture;
@@ -115,7 +115,7 @@ TEST_CASE("number keys and numpad keys set Current Clip on entities with Clip Ke
     }
 }
 
-// 受け入れ条件 2
+// Clip Key Input が無いエンティティは変わらない
 TEST_CASE("entities without Clip Key Input keep their Current Clip")
 {
     ClipKeyFixture fixture;
@@ -127,7 +127,7 @@ TEST_CASE("entities without Clip Key Input keep their Current Clip")
     CHECK(CurrentClip(other) == 0);
 }
 
-// 受け入れ条件 3
+// Clip Key Input を外す、付け替える
 TEST_CASE("removing Clip Key Input stops the switching and moving it switches the other entity")
 {
     ClipKeyFixture fixture;
@@ -140,7 +140,7 @@ TEST_CASE("removing Clip Key Input stops the switching and moving it switches th
     CHECK(CurrentClip(first) == 0);
     CHECK(CurrentClip(second) == 0);
 
-    // 付け替えると、付けた方だけが変わる（31 §1）。
+    // 付け替えると、付けた方だけが変わる。
     second.Add(ClipKeyInput{});
     fixture.Press('2');
     fixture.RunClipKeyInputSystem();

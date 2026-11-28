@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-EDT-10: シーンから消えたエンティティを選択から外す。
+// シーンから消えたエンティティを選択から外す。
 public class SelectionPrunerTests
 {
     [Fact]

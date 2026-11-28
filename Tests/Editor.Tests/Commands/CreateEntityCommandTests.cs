@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>FR-HIE-03: 作成の Undo / Redo（U-04: 同じ GUID）。</summary>
+/// <summary>Hierarchy の作成メニュー: 作成の Undo / Redo（同じ GUID）。</summary>
 public sealed class CreateEntityCommandTests
 {
     private static readonly Core.Schema.SchemaDocument Schema = SampleScenes.LoadSchema();

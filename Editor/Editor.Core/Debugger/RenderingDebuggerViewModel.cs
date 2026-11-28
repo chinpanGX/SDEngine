@@ -10,12 +10,12 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.Debugger;
 
 /// <summary>
-/// Rendering Debugger パネルの ViewModel（FR-DBG-01。S-07）。ランタイムが自己登録したパネル（タブ）を、接続したあとに
+/// Rendering Debugger パネルの ViewModel。ランタイムが自己登録したパネル（タブ）を、接続したあとに
 /// <c>DebugGetPanels</c> で取り、<see cref="Panels"/> にする。定義が変わったら（<c>DebugPanelsChanged</c>、
 /// <c>StaleRevision</c>）取り直す。見えているパネルを <c>DebugSubscribe</c> し、届いた <c>DebugValues</c> を当てる。
 /// ウィジェットの変更は、定義の版（<see cref="Revision"/>）を付けた <c>DebugSetWidget</c> と <c>DebugInvoke</c> で返す。
-/// ランタイムが止まっている間は <see cref="IsRuntimeAvailable"/> が false になり、最後の値を出したままパネルを無効にする（U-12）。
-/// パネルの ViewModel として登録され（FR-EDT-11）、既定の置き場所は下段のタブ（Q-DBG-06。既定レイアウト）。
+/// ランタイムが止まっている間は <see cref="IsRuntimeAvailable"/> が false になり、最後の値を出したままパネルを無効にする。
+/// パネルの ViewModel として登録され、既定の置き場所は下段のタブ（既定レイアウト）。
 /// </summary>
 [EditorPanel(PanelIds.RenderingDebugger, "Rendering Debugger")]
 public sealed partial class RenderingDebuggerViewModel : ObservableObject
@@ -52,7 +52,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         channel.Connected += () => IsRuntimeAvailable = true;
     }
 
-    /// <summary>パネルの上の行（S-07）。今は Capture (PIX) のボタンだけ（FR-DBG-08）。</summary>
+    /// <summary>パネルの上の行。今は Capture (PIX) のボタンだけ。</summary>
     public RenderingDebuggerToolbarViewModel Toolbar { get; }
 
     /// <summary>パネルの一覧（タブ。名前の順）。</summary>
@@ -75,7 +75,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// ゲーム画面（Game View）に Rendering Debugger を重ねるか（FR-DBG-12）。メニューから変えると <c>DebugSetOverlay</c>
+    /// ゲーム画面（Game View）に Rendering Debugger を重ねるか。メニューから変えると <c>DebugSetOverlay</c>
     /// を送る。ランタイムの Ctrl+Backspace で変わったときは、<c>DebugOverlayChanged</c> で合わせる（送り返さない）。
     /// </summary>
     public bool IsOverlayVisible
@@ -211,7 +211,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// <c>RenderGraphSnapshot</c>（FR-RG-06）を、Render Graph Viewer に当てる。ランタイムは構成が変わったときだけ送るので、最新のものを
+    /// <c>RenderGraphSnapshot</c> を、Render Graph Viewer に当てる。ランタイムは構成が変わったときだけ送るので、最新のものを
     /// 持っておき、あとから作った画面にも当てる。形が正しくない情報は捨てる。
     /// </summary>
     internal void OnRenderGraphSnapshotReceived(RenderGraphSnapshot message)

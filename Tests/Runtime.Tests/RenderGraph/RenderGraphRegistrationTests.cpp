@@ -95,7 +95,7 @@ TEST_CASE("an imported texture written by a pass is recorded as a root")
     CHECK_FALSE(graph.GetPass(2).is_root);
 
     const auto& compiled = graph.Compile();
-    // Plain は出力を持たない（取り込んだリソースを読むだけ）ので、根に届かずカリングされる（FR-RG-03）。
+    // Plain は出力を持たない（取り込んだリソースを読むだけ）ので、根に届かずカリングされる。
     CHECK(compiled.pass_order.size() == 2);
     CHECK(compiled.IsCulled(2));
     CHECK(compiled.transient_descs.empty());

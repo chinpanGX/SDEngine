@@ -12,7 +12,7 @@
 namespace SDEngine::EditorLink
 {
     // モデル（glTF、FBX）のノード構成の問い合わせ QueryNodeTree
-    // の受け口（Q-EDT-17。FR-PLC-02）。ランタイムだけが元ファイルを 読む（エディタは GUID と .meta
+    // の受け口。ランタイムだけが元ファイルを 読む（エディタは GUID と .meta
     // だけを扱う）ので、GUID を GUID の表（AssetRegistry）でパスにして、その場で読んで答える。
     // 読み込みはメインスレッドで行う（大きいモデルは、読み終えるまでフレームが止まる。期限は 30
     // 秒の案）。メインスレッドだけで使う。

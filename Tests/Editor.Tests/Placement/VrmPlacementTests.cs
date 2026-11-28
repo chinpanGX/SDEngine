@@ -12,7 +12,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Placement;
 
-/// <summary>FR-TOON-05: skin を持つモデル（VRM）の配置。SkinnedMeshRenderer、ボーンの参照、VrmNodeReference、1 回の Undo。</summary>
+/// <summary>skin を持つモデル（VRM）の配置。SkinnedMeshRenderer、ボーンの参照、VrmNodeReference、1 回の Undo。</summary>
 public sealed class VrmPlacementTests
 {
     private const string ModelGuid = "b4a11e10000000000000000000000002";

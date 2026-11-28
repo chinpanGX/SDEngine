@@ -9,16 +9,16 @@ using SDEngine.Editor.Core.Registration;
 namespace SDEngine.Editor.Core.Project;
 
 /// <summary>
-/// Project パネルの ViewModel（FR-PRJ-01）。<c>Assets/</c>（D-AST-05）のフォルダツリー、選んだフォルダの中身、パンくず。
-/// エディタだけで動き、ランタイムの接続には依存しない（ランタイム停止中も一覧は動く。26_Project 3.5 節）。
-/// 一覧は、フォルダを開いたとき（移ったとき）に読む。外部の変更の自動の反映は、ファイル監視（FR-PRJ-03）が <see cref="Refresh"/> を呼ぶ。
-/// パネルの ViewModel として登録され（FR-EDT-11）、引数の無いコンストラクタでは空の Project になる。
+/// Project パネルの ViewModel。<c>Assets/</c> のフォルダツリー、選んだフォルダの中身、パンくず。
+/// エディタだけで動き、ランタイムの接続には依存しない（ランタイム停止中も一覧は動く）。
+/// 一覧は、フォルダを開いたとき（移ったとき）に読む。外部の変更の自動の反映は、ファイル監視が <see cref="Refresh"/> を呼ぶ。
+/// パネルの ViewModel として登録され、引数の無いコンストラクタでは空の Project になる。
 /// 窓が <see cref="IAssetFileSystem"/> につないだものを、PanelCatalog の ViewModelProvider で渡す。UI スレッドだけで使う。
 /// </summary>
 [EditorPanel(PanelIds.Project, "Project")]
 public sealed partial class ProjectViewModel : ObservableObject
 {
-    /// <summary>リポジトリの直下にある、アセットのフォルダ（D-AST-05）。</summary>
+    /// <summary>リポジトリの直下にある、アセットのフォルダ。</summary>
     public const string DefaultRoot = "Assets";
 
     private readonly IAssetFileSystem _fileSystem;
@@ -38,8 +38,8 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     /// <param name="fileSystem">フォルダとファイルの列挙の窓口。</param>
     /// <param name="root">ツリーの根（リポジトリの直下からの相対パス）。</param>
-    /// <param name="database">リネームと移動の窓口（<c>.meta</c> も一緒に動かす。FR-PRJ-05）。無いときは、リネームと移動は何もしない。</param>
-    /// <param name="logs">行き先に同じ名前があるときなどの警告の出し先（Console。D-EDT-18）。</param>
+    /// <param name="database">リネームと移動の窓口（<c>.meta</c> も一緒に動かす）。無いときは、リネームと移動は何もしない。</param>
+    /// <param name="logs">行き先に同じ名前があるときなどの警告の出し先（Console）。</param>
     public ProjectViewModel(IAssetFileSystem fileSystem, string root = DefaultRoot, AssetDatabase? database = null, LogStore? logs = null)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
@@ -160,7 +160,7 @@ public sealed partial class ProjectViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 検索の文字（FR-PRJ-07）。名前の語と <c>t:</c> の種類（<see cref="AssetSearchQuery"/>）。空でないときは <see cref="Items"/> を、
+    /// 検索の文字。名前の語と <c>t:</c> の種類（<see cref="AssetSearchQuery"/>）。空でないときは <see cref="Items"/> を、
     /// フォルダをまたいだ検索結果にする。空に戻すと、選んでいるフォルダの中身に戻る。
     /// </summary>
     public string SearchText
@@ -203,7 +203,7 @@ public sealed partial class ProjectViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 一覧の 1 行から、ドラッグで運ぶ中身を作る（FR-PRJ-02）。フォルダ、種類の無い行、GUID の表に無い行（表が無いときも）は null。
+    /// 一覧の 1 行から、ドラッグで運ぶ中身を作る。フォルダ、種類の無い行、GUID の表に無い行（表が無いときも）は null。
     /// </summary>
     public AssetDragData? CreateDragData(AssetItemViewModel item)
     {
@@ -211,7 +211,7 @@ public sealed partial class ProjectViewModel : ObservableObject
         return _database is null ? null : AssetDragData.FromItem(item, _database);
     }
 
-    /// <summary>作成（FR-PRJ-04。右クリック > Create、<c>+ Create</c>）の窓口。窓が、<see cref="AssetFactory"/> につないで渡す。無いときは何もしない。</summary>
+    /// <summary>作成（右クリック > Create、<c>+ Create</c>）の窓口。窓が、<see cref="AssetFactory"/> につないで渡す。無いときは何もしない。</summary>
     public CreateAssetViewModel? CreateAsset { get; set; }
 
     /// <summary>そのパスのアセットの名前を、いま編集しているか。</summary>
@@ -235,7 +235,7 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// <summary>名前をその場で編集している行。無いとき null。</summary>
     public AssetItemViewModel? RenamingItem { get; private set; }
 
-    /// <summary>F2、右クリック > Rename。一覧の名前を、その場で編集する状態にする（FR-PRJ-05、D-EDT-18）。根のフォルダは変えない。</summary>
+    /// <summary>F2、右クリック > Rename。一覧の名前を、その場で編集する状態にする。根のフォルダは変えない。</summary>
     public void BeginRename(AssetItemViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -251,7 +251,7 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     /// <summary>
     /// Enter。編集した名前で、ファイルと <c>.meta</c> を一緒にリネームする。名前が変わらない、同じ名前がある、使えない名前のときは、
-    /// 何も動かさない（変わらないとき以外は Console に警告を出す）。編集の状態は、どの場合でも終わる。Undo の対象にしない（D-EDT-18）。
+    /// 何も動かさない（変わらないとき以外は Console に警告を出す）。編集の状態は、どの場合でも終わる。Undo の対象にしない。
     /// </summary>
     public void CommitRename()
     {
@@ -293,7 +293,7 @@ public sealed partial class ProjectViewModel : ObservableObject
 
     /// <summary>
     /// アセットを、フォルダツリーか一覧のフォルダへドラッグして動かす。ファイルと <c>.meta</c> を一緒に動かし、行き先に同じ名前が
-    /// あるものは動かさずに Console に警告を出す（ほかのものは動かす）。Undo の対象にしない（D-EDT-18）。
+    /// あるものは動かさずに Console に警告を出す（ほかのものは動かす）。Undo の対象にしない。
     /// </summary>
     /// <param name="items">動かす行。</param>
     /// <param name="folder">行き先のフォルダ（リポジトリの直下からの相対パス）。</param>
@@ -354,8 +354,8 @@ public sealed partial class ProjectViewModel : ObservableObject
     }
 
     /// <summary>
-    /// アセットを選ぶ共有（FR-INS-08）。つなぐと、<c>.mat</c> のダブルクリックで Inspector に Material を出す。
-    /// 一覧の 1 回のクリックでの選択状態は、FR-EDT-10 が足す（それまではダブルクリックで開く）。
+    /// アセットを選ぶ共有。つなぐと、<c>.mat</c> のダブルクリックで Inspector に Material を出す。
+    /// 一覧の 1 回のクリックでの選択状態は、あとの機能（Project の一覧の選択）が足す（それまではダブルクリックで開く）。
     /// </summary>
     public Selection.AssetSelectionService? AssetSelection { get; set; }
 
@@ -373,7 +373,7 @@ public sealed partial class ProjectViewModel : ObservableObject
         else if (item.SubAssetFileId is { } sub && item.AssetType == AssetTypeResolver.Material
             && sub.ParentPath.EndsWith(".vrm", StringComparison.OrdinalIgnoreCase) && _database is not null)
         {
-            // VRM のマテリアルのサブアセット（FR-TOON-07）。番号は、.meta のサブアセットの中の Material の並び順（glTF の materials の順）。
+            // VRM のマテリアルのサブアセット。番号は、.meta のサブアセットの中の Material の並び順（glTF の materials の順）。
             var index = _database.GetSubAssets(sub.ParentPath).Where(entry => entry.Type == AssetTypeResolver.Material).ToList()
                 .FindIndex(entry => entry.FileId == sub.FileId);
             if (index >= 0)

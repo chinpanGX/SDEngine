@@ -10,10 +10,10 @@
 
 namespace SDEngine
 {
-    // TypeRegistry から schema.json の文字列を作る（21_通信と同期 3.4 節の型情報）。
+    // TypeRegistry から schema.json の文字列を作る。
     // runtimeOnly の型は出さない。同じ登録なら毎回同じバイト列になる。
     [[nodiscard]] std::string WriteSchemaJson();
-    // builtinAssets の節（内蔵アセットの GUID と fileID。FR-PLC-03）を足した schema.json。Core は Asset
+    // builtinAssets の節（内蔵アセットの GUID と fileID）を足した schema.json。Core は Asset
     // を参照しないので、 節の中身は呼び出し側（EditorLink）が渡す。null のときは節を書かない。
     [[nodiscard]] std::string WriteSchemaJson(const nlohmann::json& builtin_assets);
 

@@ -13,7 +13,7 @@
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
 
-// FR-PLAY-01: 再生中で、Game View にフォーカスがあるときだけ、入力がシステムに届く。
+// 再生中で、Game View にフォーカスがあるときだけ、入力がシステムに届く。
 namespace
 {
     using SDEngine::InputEvent;
@@ -91,7 +91,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1
+// 停止中、一時停止中、フォーカス無しでは空
 TEST_CASE("play input is empty while stopped, paused, or without focus")
 {
     for (const auto [state, focus] : {std::pair{PlayState::Stopped, true}, std::pair{PlayState::Paused, true},
@@ -157,7 +157,7 @@ TEST_CASE("frame step lets the input of that frame through")
     fixture.RunPlayInputSystem();
     CheckEmpty(fixture.play_input);
 
-    // コマ送りの 1 フレームだけ、入力が入る（FR-TIME-01 の FrameAdvance）。
+    // コマ送りの 1 フレームだけ、入力が入る（FrameAdvance）。
     fixture.Inject({KeyDown('2'), Wheel(+1)});
     fixture.controller.RequestStep();
     fixture.RunPlayInputSystem();

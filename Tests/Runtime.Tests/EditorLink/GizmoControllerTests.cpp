@@ -22,7 +22,7 @@
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
 
-// FR-SV-05: 移動・回転・拡大ギズモの操作。描画なしの ImGui の文脈で ImGuizmo の Manipulate を動かし、マウスの位置と
+// 移動・回転・拡大ギズモの操作。描画なしの ImGui の文脈で ImGuizmo の Manipulate を動かし、マウスの位置と
 // ボタンを与える。期待値は、マウスの光線と軸（移動、拡大）、平面（回転）の CPU の式（倍精度）で出す。
 // カメラは (0, 0, -10) から +Z を見る（回転なし）。軸が視線と直角なら、ドラッグ中にギズモの大きさが変わらないので、
 // 式はそのまま成り立つ。
@@ -658,7 +658,7 @@ TEST_CASE("the rotate gizmo rotates around the local ring axis by the angle betw
     CHECK(std::abs(DirectX::XMVectorGetX(about_z)) <= 1e-5);
     CHECK(std::abs(DirectX::XMVectorGetY(about_z)) <= 1e-5);
     const double actual_angle = 2.0 * std::asin(static_cast<double>(DirectX::XMVectorGetZ(about_z)));
-    CHECK(std::abs(actual_angle - angle) <= 0.02); // 回転は 0.02 rad 以内（D-EDT-34）
+    CHECK(std::abs(actual_angle - angle) <= 0.02); // 回転は 0.02 rad 以内
     CHECK(transform.local_position == SDEngine::Vector3{0, 0, 0});
     CHECK(transform.local_scale == SDEngine::Vector3{1, 1, 1});
 }
@@ -841,7 +841,7 @@ TEST_CASE("idle gizmo frames (no drag) do not allocate")
     CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
 }
 
-// FR-PLC-04: グリッドスナップ。Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻みを渡す。
+// グリッドスナップ。Ctrl を押しながらのドラッグで、ImGuizmo の snap に今のツールの刻みを渡す。
 // 判定は、動いた量（GizmoEnd の値 − GizmoBegin の値）が刻みの倍数かで行う（ImGuizmo のスナップは、ドラッグを始めた
 // 位置からの動いた量をそろえる。値そのものは丸めない）。
 namespace

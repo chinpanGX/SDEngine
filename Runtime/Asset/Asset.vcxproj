@@ -36,7 +36,6 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Asset.cpp" />
     <ClCompile Include="ComponentYaml.cpp" />
     <ClCompile Include="SceneFile.cpp" />
     <ClCompile Include="AssetGuid.cpp" />
@@ -44,7 +43,6 @@
     <ClCompile Include="AssetCache.cpp" />
     <ClCompile Include="MetaFile.cpp" />
     <ClInclude Include="pch.h" />
-    <ClInclude Include="Asset.h" />
     <ClInclude Include="ComponentYaml.h" />
     <ClInclude Include="SceneFile.h" />
     <ClInclude Include="AssetGuid.h" />

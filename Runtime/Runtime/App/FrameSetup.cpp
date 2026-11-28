@@ -115,9 +115,9 @@ namespace SDEngine::App
 {
     // 今のフレームの描画の構成（クリア → シーン。バックバッファへ描く）を、Render Graph に宣言して Compile する。
     // 描画の実行はまだ Render Graph を通していない（RenderPipeline の要件で置き換える）ので、execute は空。
-    // Render Graph Viewer（FR-DBG-04）へグラフの情報を送る元にする（FR-RG-06）。
-    // with_picking のときは、クリック選択（FR-SV-04）の ID バッファの描画と読み戻しを、Editor Overlay の前に足す
-    // （ID テクスチャへの書き込み → 読み戻しの読み取り。FR-RG-01、D-RND-10）。
+    // Render Graph Viewer へグラフの情報を送る元にする。
+    // with_picking のときは、クリック選択の ID バッファの描画と読み戻しを、Editor Overlay の前に足す
+    // （ID テクスチャへの書き込み → 読み戻しの読み取り）。
     void DeclareFrameStructure(SDEngine::RenderGraph::RenderGraph& graph,
                                const SDEngine::RenderHardwareInterface::Texture& back_buffer, bool with_picking)
     {
@@ -184,7 +184,7 @@ namespace SDEngine::App
 
     namespace
     {
-        // HDR Output（S-10、FR-PP-07）を、Game View の子ウィンドウか単独ウィンドウのスワップチェーンに入れる。
+        // HDR Output を、Game View の子ウィンドウか単独ウィンドウのスワップチェーンに入れる。
         // Scene View は SDR のまま。HDR の表示でないか、切り替えに失敗したら、警告を 1 回出して SDR のままにする。
         // 子ウィンドウは付け直すと SDR で作り直されるので、毎フレーム、今の色空間と比べる。
         void ApplyHdrOutput(FrameContext& context)
@@ -248,7 +248,7 @@ namespace SDEngine::App
     void ApplyPipelineAssetChange(FrameContext& context)
     {
         SceneSource& scene = context.scene;
-        // Render Pipeline Asset が編集で変わっていたら（DocPatch / DocSet。FR-INS-09）、動きにつながっている
+        // Render Pipeline Asset が編集で変わっていたら（DocPatch / DocSet）、動きにつながっている
         // Shadows と Default Volume Profile を入れ直す。
         if (scene.render_pipeline_asset.GetRevision() != scene.applied_pipeline_revision)
         {

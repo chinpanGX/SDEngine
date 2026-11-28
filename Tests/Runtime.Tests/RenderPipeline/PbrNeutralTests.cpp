@@ -42,7 +42,7 @@ namespace
     }
 }
 
-TEST_CASE("PBR Neutral on the GPU matches the Khronos sample within 2/255") // FR-RND-02 受け入れ条件 1
+TEST_CASE("PBR Neutral on the GPU matches the Khronos sample within 2/255")
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     const std::vector<Float3> inputs = MakeHdrSweep();

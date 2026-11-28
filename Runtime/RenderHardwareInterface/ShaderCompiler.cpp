@@ -152,7 +152,7 @@ namespace SDEngine::RenderHardwareInterface
             if (FAILED(hr))
                 return std::unexpected(ShaderError{"コンパイルエラーを取得できません", hr});
             std::string message(errors->GetStringPointer(), errors->GetStringLength());
-            // Console に出すため、カテゴリ Shader とシェーダのファイルを asset に入れて書く（FR-EDT-12）。
+            // Console に出すため、カテゴリ Shader とシェーダのファイルを asset に入れて書く。
             LogEntry log_entry;
             log_entry.level = LogLevel::Error;
             log_entry.category = "Shader";

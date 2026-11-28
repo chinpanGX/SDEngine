@@ -91,10 +91,10 @@ namespace SDEngine::Scene
     };
 }
 
-// コンポーネントを登録する（D-ECS-05、D-ENV-09）。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
-// category は Add Component のメニューの分類、class_id は YAML のクラス ID（D-ENG-59 (A)。Unity に無い型は
+// コンポーネントを登録する。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
+// category は Add Component のメニューの分類、class_id は YAML のクラス ID（Unity に無い型は
 // ClassId::Script）。 フィールドは SDENGINE_FIELD で並べる。 Scene.lib の自己登録は、リンクで消えないよう
-// /WHOLEARCHIVE:Scene.lib で残す（D-PH-15）。
+// /WHOLEARCHIVE:Scene.lib で残す。
 #define SDENGINE_COMPONENT(Type, category, class_id, ...)                                                              \
     namespace                                                                                                          \
     {                                                                                                                  \
@@ -106,7 +106,7 @@ namespace SDEngine::Scene
         }());                                                                                                          \
     }
 
-// 保存と digest の対象外で、フィールドを持たないコンポーネントを登録する（EntityGuid など。21_通信と同期 3.4 節）。
+// 保存と digest の対象外で、フィールドを持たないコンポーネントを登録する（EntityGuid など）。
 #define SDENGINE_RUNTIME_ONLY_COMPONENT(Type, class_id)                                                                \
     namespace                                                                                                          \
     {                                                                                                                  \

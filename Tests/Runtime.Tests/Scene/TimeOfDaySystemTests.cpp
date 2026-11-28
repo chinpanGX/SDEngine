@@ -20,7 +20,7 @@ namespace
 {
     namespace Sc = SDEngine::Scene;
 
-    // 警告の件数を数える（ログの受け口を差し替える。FR-EDT-12）。
+    // 警告の件数を数える（ログの受け口を差し替える）。
     class WarningCounter
     {
       public:

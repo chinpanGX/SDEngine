@@ -14,16 +14,16 @@ namespace SDEngine
 {
     namespace Detail
     {
-        // ワーカーの数: コア数から 3（メイン、ネットワーク、ウィンドウ）を引いた数で、最低 1（D-ENG-55）。
+        // ワーカーの数: コア数から 3（メイン、ネットワーク、ウィンドウ）を引いた数で、最低 1。
         // 符号なしの引き算が桁あふれしないよう、引く前に比べる。
         [[nodiscard]] uint32_t CalculateWorkerCount(uint32_t core_count);
 
-        // コア数は論理プロセッサの数（D-ENG-55）。取れなければ 1。
+        // コア数は論理プロセッサの数。取れなければ 1。
         [[nodiscard]] uint32_t GetCoreCount();
     }
 
-    // 再開するコルーチンのハンドルの列を、全ワーカーで共有する 1 本で持つスレッドプール（D-ENG-27）。
-    // ワーカーでは RenderHardwareInterface と ECS に触らない（D-ENG-09）。
+    // 再開するコルーチンのハンドルの列を、全ワーカーで共有する 1 本で持つスレッドプール。
+    // ワーカーでは RenderHardwareInterface と ECS に触らない。
     class ThreadPool
     {
       public:
@@ -36,7 +36,8 @@ namespace SDEngine
         // 持ち主はこの列になる。破棄までに再開されなかったハンドルは destroy する。
         void Enqueue(Detail::QueuedContinuation continuation);
 
-        // ワーカーに停止を伝えて終わるまで待ち、列に残ったハンドルを再開せずに破棄する（待たれている Task なら、待っている側も。D-ENG-64）。2 回呼んでもよい。
+        // ワーカーに停止を伝えて終わるまで待ち、列に残ったハンドルを再開せずに破棄する（待たれている Task
+        // なら、待っている側も）。2 回呼んでもよい。
         void Stop();
 
         [[nodiscard]] uint32_t GetWorkerCount() const noexcept;

@@ -5,7 +5,7 @@
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
 
-// 「Display Stats」パネル（FR-DBG-02）。Rendering Debugger の登録の仕組み（FR-DBG-01）に、このファイル 1 つで足す。
+// 「Display Stats」パネル。Rendering Debugger の登録の仕組みに、このファイル 1 つで足す。
 // FPS、CPU 時間、GPU 時間（ReadOnlyValue）と、CPU / GPU 時間の履歴（LineGraph）を、FrameStats から書く。
 namespace SDEngine::RenderPipeline
 {

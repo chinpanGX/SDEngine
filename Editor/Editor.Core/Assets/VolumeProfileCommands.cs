@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// Volume Profile の編集の Undo のコマンド（FR-EDT-08）。Inspector（FR-INS-06）が <c>UndoStack.Execute</c> に渡す。
+/// Volume Profile の編集の Undo のコマンド。Inspector が <c>UndoStack.Execute</c> に渡す。
 /// どれも、<see cref="VolumeProfileDocument"/> のメモリ上の内容だけを変える（ファイルへは Save のとき）。
 /// </summary>
 public static class VolumeProfileCommands
@@ -48,7 +48,7 @@ public static class VolumeProfileCommands
     }
 
     /// <summary>
-    /// 外部で書き換えられたファイルの内容を、編集として取り込む（FR-PRJ-03）。Undo で、取り込む前の中身に戻る。
+    /// 外部で書き換えられたファイルの内容を、編集として取り込む。Undo で、取り込む前の中身に戻る。
     /// <paramref name="loaded"/> の中身は複製して使う。
     /// </summary>
     public static IUndoableCommand ReplaceContent(VolumeProfileDocument document, VolumeProfileDocument loaded)

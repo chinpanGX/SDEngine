@@ -8,9 +8,9 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Volume の Inspector の、オーバーライドの一覧と [Add Override]（S-02）。Profile（<see cref="VolumeProfileDocument"/>）の
+/// Volume の Inspector の、オーバーライドの一覧と [Add Override]。Profile（<see cref="VolumeProfileDocument"/>）の
 /// コンポーネントのうち、型情報（<c>volumeOverrides</c>）にある型を、追加の順に並べる。型情報に無い型（読めない効果）は出さない
-/// （Profile には残り、保存で書き戻す。21_通信と同期 3.4 節）。Profile が無いとき（<see cref="Profile"/> が null）は空で、Add Override も出さない。
+/// （Profile には残り、保存で書き戻す）。Profile が無いとき（<see cref="Profile"/> が null）は空で、Add Override も出さない。
 /// Add、Remove、Undo、Redo で Profile が変わると、一覧を追う（残るオーバーライドの ViewModel は、折りたたみの状態を保つために使い回す）。
 /// </summary>
 public sealed class VolumeOverridesRowViewModel : InspectorRowViewModel, IDisposable

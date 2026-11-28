@@ -18,13 +18,13 @@
 
 int main(int argc, char** argv)
 {
-    // 捕まえていない例外の内容をログに残す（D-ENG-24）。ほかの処理より先に登録する。
+    // 捕まえていない例外の内容をログに残す。ほかの処理より先に登録する。
     SDEngine::InstallTerminateHandler();
-    // メモリの確保に失敗したら、その場所でログを書いて終える（D-ENG-49）。
+    // メモリの確保に失敗したら、その場所でログを書いて終える。
     SDEngine::InstallOutOfMemoryHandler();
 
     // UTF-8 モードでも、コンソールの出力のコードページは変わらない。
-    // 日本語のログが化けないよう UTF-8 にし、終わるときに元へ戻す（D-ENG-43）。
+    // 日本語のログが化けないよう UTF-8 にし、終わるときに元へ戻す。
     // コンソールは起動した cmd や PowerShell と共有しているため。
     const UINT original_console_code_page = GetConsoleOutputCP();
     SetConsoleOutputCP(CP_UTF8);
@@ -33,10 +33,10 @@ int main(int argc, char** argv)
     const HRESULT com_result = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     // マニフェストが付いていないと、日本語のパスが OS の既定の文字コードで壊れる。
-    // 気づかずに進まないよう、ここで止める（D-ENG-21）。
+    // 気づかずに進まないよう、ここで止める。
     SDEngine::Check(GetACP() == CP_UTF8, "UTF-8 モードで動いていない（Cpp.Utf8.manifest が埋め込まれていない）");
 
-    // 非同期処理のスケジューラ。作ったスレッドがメインスレッドになる（D-ENG-55）。
+    // 非同期処理のスケジューラ。作ったスレッドがメインスレッドになる。
     SDEngine::TaskScheduler scheduler;
 
     std::vector<std::string_view> arguments;

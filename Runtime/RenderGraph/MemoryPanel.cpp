@@ -9,7 +9,7 @@
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/MemoryStats.h"
 
-// 「Memory」パネル（FR-DBG-05）。Rendering Debugger の登録の仕組み（FR-DBG-01）に、このファイル 1 つで足す。
+// 「Memory」パネル。Rendering Debugger の登録の仕組みに、このファイル 1 つで足す。
 // GPU メモリの使用量と予算（ローカル = VRAM、ローカルでない = システムメモリ）と、エイリアスで減った量を、
 // ReadOnlyValue で出す。値は MiB で小数 1 桁の文字にして送る。
 namespace SDEngine::RenderGraph

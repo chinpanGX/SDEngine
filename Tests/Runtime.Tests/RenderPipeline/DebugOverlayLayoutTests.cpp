@@ -8,7 +8,7 @@
 #include "Core/DebugPanel.h"
 #include "RenderPipeline/ImGui/DebugOverlayLayout.h"
 
-// FR-DBG-12 のオーバーレイの要素の一覧。登録の定義から作り、ImGui は呼ばない。
+// ゲーム画面のオーバーレイの要素の一覧。登録の定義から作り、ImGui は呼ばない。
 namespace
 {
     using SDEngine::DebugPanelBuilder;

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Connection;
 
-// FR-EDT-13 の受け入れ条件 2（L2。X-04、U-03-6）。実際の Runtime.exe を --null-render で起動する。GPU もデスクトップも要らない。
+// ランタイム接続の管理（L2）。実際の Runtime.exe を --null-render で起動する。GPU もデスクトップも要らない。
 public sealed class ConnectionIntegrationTests
 {
     // 暫定値（案）。測った値を記録し、最後の人の確認で決める（実装で確定すること）。
@@ -21,7 +21,7 @@ public sealed class ConnectionIntegrationTests
         manager.Start();
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
 
-        TestLog.Record("FR-EDT-13 Connected までの時間", stopwatch.Elapsed);
+        TestLog.Record("Connected までの時間", stopwatch.Elapsed);
         Assert.Equal([ConnectionState.Connecting, ConnectionState.Connected], states);
         Assert.Null(manager.StopReason);
     }

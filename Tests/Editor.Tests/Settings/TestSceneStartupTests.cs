@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// UI テスト用の起動の引数 --test-scene と --select（FR-INS-05。D-EDT-16、D-EDT-19）。
+// UI テスト用の起動の引数 --test-scene と --select。
 public class TestSceneStartupTests
 {
     private static readonly string ScenePath = Path.Combine(RepoFile.Root, "Tests", "Scenes", "inspector_basic.scene");

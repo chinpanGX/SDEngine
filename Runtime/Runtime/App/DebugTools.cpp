@@ -71,7 +71,7 @@ namespace SDEngine::App
                                                                    : std::string();
              },
              .on_definition_changed = [&debug] { debug.debug_panels.MarkChanged(); }});
-        // --debug-overlay なら、最初からゲーム画面に Rendering Debugger を重ねる（FR-DBG-12）。
+        // --debug-overlay なら、最初からゲーム画面に Rendering Debugger を重ねる。
         debug.debug_overlay.SetVisible(options.debug_overlay);
         if (connection.editor)
         {

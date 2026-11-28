@@ -14,7 +14,7 @@ namespace SDEngine
         Error,
     };
 
-    // ログの 1 件。エディタへ送る LogBatch の 1 件（21_通信と同期 3.4 節）と同じ項目を持つ。
+    // ログの 1 件。エディタへ送る LogBatch の 1 件と同じ項目を持つ。
     struct LogEntry
     {
         LogLevel level = LogLevel::Info;

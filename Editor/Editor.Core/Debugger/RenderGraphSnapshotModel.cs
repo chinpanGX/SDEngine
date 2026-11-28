@@ -21,7 +21,7 @@ public sealed record RenderGraphResourceInfo(string Name, string FirstPass, stri
 public sealed record RenderGraphAccessInfo(string Pass, string Resource, RenderGraphAccess Kind);
 
 /// <summary>
-/// ランタイムが送る Render Graph の情報（<c>RenderGraphSnapshot</c> の本文。<c>passes</c>、<c>resources</c>、<c>accesses</c> の 3 つの配列。FR-RG-06）。
+/// ランタイムが送る Render Graph の情報（<c>RenderGraphSnapshot</c> の本文。<c>passes</c>、<c>resources</c>、<c>accesses</c> の 3 つの配列）。
 /// </summary>
 public sealed class RenderGraphSnapshotModel
 {

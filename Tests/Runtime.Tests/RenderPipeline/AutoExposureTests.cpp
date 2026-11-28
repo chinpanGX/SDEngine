@@ -16,7 +16,7 @@
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 
-// FR-PP-03 受け入れ条件 3: 一様な輝度を auto_exposure_frames フレーム見ると、EV が CPU の期待の許容に収まる。
+// 一様な輝度を auto_exposure_frames フレーム見ると、EV が CPU の期待の許容に収まる。
 TEST_CASE("automatic exposure converges to the CPU target EV for a uniform luminance")
 {
     using namespace SDEngine;

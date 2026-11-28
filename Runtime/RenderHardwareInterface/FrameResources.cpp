@@ -48,7 +48,7 @@ namespace SDEngine::RenderHardwareInterface
     Result<std::unique_ptr<FrameResources>> FrameResources::Create(Device& device, uint32_t frame_count)
     {
         Check(frame_count >= MIN_FRAME_COUNT && frame_count <= MAX_FRAME_COUNT,
-              "フレーム・イン・フライトの数は 2 か 3（D-ENG-09）");
+              "フレーム・イン・フライトの数は 2 か 3");
 
         std::unique_ptr<FrameResources> frames(new FrameResources(device));
         auto commands = CommandList::Create(device);

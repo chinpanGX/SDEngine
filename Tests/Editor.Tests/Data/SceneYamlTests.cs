@@ -15,7 +15,7 @@ public class SceneYamlTests
         return SceneYaml.Write(SampleScenes.ThreeLevelHierarchy(_schema), _schema);
     }
 
-    // 受け入れ条件 1 の前半: C# のデータをファイルに保存する
+    //C# のデータをファイルに保存する
     [Fact]
     public void SampleScene_IsWrittenToTheCommittedSceneFile()
     {

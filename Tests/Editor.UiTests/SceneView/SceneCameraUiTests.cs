@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-03 の受け入れ条件 4（L2。UI 自動化）。本物の Editor.exe が、実際の Runtime.exe を GPU と Debug Layer を有効にして起動し、
+// Scene View のカメラ操作（L2。UI 自動化）。本物の Editor.exe が、実際の Runtime.exe を GPU と Debug Layer を有効にして起動し、
 // Scene パネルの子ウィンドウへマウスのメッセージ（WM_RBUTTONDOWN、WM_MOUSEMOVE、WM_RBUTTONUP）を直接送る。実際のカーソルとフォーカスは
 // 動かさない（利用者の入力を奪わないため。NoRealInputGuardTests）。カメラの向きは、入れ物の ItemStatus（ヨーとピッチ）で読み、符号だけを見る。
 // 別プロセスの子ウィンドウへ PostMessage で送れる（子ウィンドウは同じ UI スレッドの窓として、メッセージを受ける）かは、このテストが確かめる。
@@ -55,7 +55,7 @@ public sealed class SceneCameraUiTests
         // 符号だけを見る: 右へ動かすとヨーが増え（右を向く）、上へ動かすとピッチが増える（上を向く）。
         Assert.True(yaw > 0, $"右ドラッグで右へ動かしたのに、ヨーが増えていない: yaw={yaw}");
         Assert.True(pitch > 0, $"右ドラッグで上へ動かしたのに、ピッチが増えていない: pitch={pitch}");
-        Console.WriteLine($"[RECORD] FR-SV-03 UI 自動化: PostMessage で子ウィンドウへ右ドラッグを送れた（yaw={yaw:F1}、pitch={pitch:F1}）");
+        Console.WriteLine($"[RECORD] UI 自動化: PostMessage で子ウィンドウへ右ドラッグを送れた（yaw={yaw:F1}、pitch={pitch:F1}）");
         app.CloseNormally();
     }
 

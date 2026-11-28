@@ -78,7 +78,7 @@ TEST_CASE("LoadMaterial fails when the document is not the main Material object 
     CHECK_FALSE(SDEngine::Asset::LoadMaterialFile(TestDataPath("Material/missing.mat")).has_value());
 }
 
-// FR-INS-08: DocPatch の path と値を LitMaterialDesc に反映する
+// DocPatch の path と値を LitMaterialDesc に反映する
 TEST_CASE("ApplyMaterialPatch updates floats, colors and textures by the .mat path")
 {
     SDEngine::Asset::LitMaterialDesc desc;

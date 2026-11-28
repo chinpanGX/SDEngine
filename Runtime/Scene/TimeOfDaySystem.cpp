@@ -48,7 +48,7 @@ namespace SDEngine::Scene
 
     std::optional<Entity> FindFirstTimeOfDay(Scene& scene, std::vector<Guid>& stack)
     {
-        // Hierarchy の順（根から深さ優先。D-ENG-62 (7)）で、最初の Time Of Day を探す。
+        // Hierarchy の順（根から深さ優先）で、最初の Time Of Day を探す。
         std::optional<Entity> clock;
         stack.clear();
         stack.reserve(scene.GetEntityCount());
@@ -104,7 +104,7 @@ namespace SDEngine::Scene
 
         if (!context.is_playing)
         {
-            // 停止中のワールドのドキュメント由来の値（ライトの回転）の書き手はエディタの命令だけ（21 §3.4）。
+            // 停止中のワールドのドキュメント由来の値（ライトの回転）の書き手はエディタの命令だけ。
             // ここで書くと digest が合わず、全体の送り直しがくり返される。エディタが時刻の変更と一緒に回転を送る。
             return;
         }
@@ -140,7 +140,7 @@ namespace SDEngine::Scene
         light->Get<Transform>().local_rotation = Quaternion{stored.x, stored.y, stored.z, stored.w};
     }
 
-    // 停止中の編集も画面に出すので Always（D-ECS-09）。ワールド行列に今のフレームの向きを入れるため、TransformSystem
+    // 停止中の編集も画面に出すので Always。ワールド行列に今のフレームの向きを入れるため、TransformSystem
     // の前。
     SDENGINE_SYSTEM(TimeOfDaySystem, FrameTiming::Simulation, .before = {"TransformSystem"},
                     .run_mode = SystemRunMode::Always)

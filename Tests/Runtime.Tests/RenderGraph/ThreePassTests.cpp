@@ -29,7 +29,7 @@ namespace
     constexpr std::array<float, 4> CLEAR_COLOR = {0.25f, 0.5f, 0.75f, 1.0f};
     // TextureDesc の既定のクリア色。
     constexpr std::array<float, 4> DEFAULT_CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
-    // FR-RHI-02 の三角形（TriangleTests と同じ頂点）。各頂点は位置と RGBA の順。
+    // 三角形（TriangleTests と同じ頂点）。各頂点は位置と RGBA の順。
     constexpr std::array<float, 24> VERTICES = {-0.75f, 0.75f, 0, 1, 1, 0,      0, 1, 0.75f, 0.5f, 0, 1,
                                                 0,      1,     0, 1, 0, -0.75f, 0, 1, 0,     0,    1, 1};
 
@@ -62,7 +62,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1 の構成（FR-RG-01）を、読み戻した値でも確かめる。
+// 3 パスの構成を、読み戻した値でも確かめる。
 TEST_CASE("three passes: draw, invert, copy to output")
 {
     const auto device = Rhi::Device::Create({.enable_debug_layer = true, .enable_gpu_based_validation = true});

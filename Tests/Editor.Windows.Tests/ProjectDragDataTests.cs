@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Windows.Tests;
 
-// FR-PRJ-02: Project のドラッグが運ぶ DataObject。ランタイムの Scene View の子ウィンドウは、これを OLE（IDataObject）で読む（ViewDropTarget）。
+// Project のドラッグが運ぶ DataObject。ランタイムの Scene View の子ウィンドウは、これを OLE（IDataObject）で読む（ViewDropTarget）。
 // WPF の DataObject を、COM の IDataObject として読んで、GUID だけの形式が、UTF-16 の文字列のバイト列そのままで取れることを確かめる。
 public class ProjectDragDataTests
 {

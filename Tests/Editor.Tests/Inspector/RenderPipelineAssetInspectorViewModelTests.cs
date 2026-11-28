@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-09: Render Pipeline Asset の Inspector の項目の並びと名前、1 回の変更が Undo 1 回
+// Render Pipeline Asset の Inspector: Render Pipeline Asset の Inspector の項目の並びと名前、1 回の変更が Undo 1 回
 public sealed class RenderPipelineAssetInspectorViewModelTests
 {
     private static (RenderPipelineAssetInspectorViewModel View, RenderPipelineAssetDocument Document, UndoStack Undo) Create()

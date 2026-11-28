@@ -11,7 +11,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-06: Volume の Inspector の ViewModel。受け入れ条件 1（編集 → 保存 → 読み込みの往復で差分がない）と、
+// Volume の Inspector の ViewModel。編集 → 保存 → 読み込みの往復で差分がないことと、
 // Mode / Weight / Priority / Profile、オーバーライドの一覧、ALL / NONE、行ごとの override チェックの動き。
 public class VolumeEditorViewModelTests
 {
@@ -603,7 +603,7 @@ public class VolumeEditorViewModelTests
         Assert.Equal(["TestVolumeAll", "TestVolumeSecond"], rig.Editor.Overrides.Components.Select(component => component.TypeName));
     }
 
-    // 受け入れ条件 1: 編集 → 保存 → 読み込みの往復で差分がない
+    // 編集 → 保存 → 読み込みの往復で差分がない
     [Fact]
     public void Edit_save_and_reload_round_trips_the_scene_fields_and_the_profile_without_a_difference()
     {

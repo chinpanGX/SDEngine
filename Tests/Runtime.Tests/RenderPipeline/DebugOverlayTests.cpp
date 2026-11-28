@@ -11,7 +11,7 @@
 #include "Core/Input.h"
 #include "RenderPipeline/ImGui/DebugOverlay.h"
 
-// FR-DBG-12 のゲーム画面のオーバーレイ。ImGui のコンテキストだけを作り、GPU には描かない。
+// ゲーム画面のオーバーレイ。ImGui のコンテキストだけを作り、GPU には描かない。
 namespace
 {
     using SDEngine::DebugPanelBuilder;

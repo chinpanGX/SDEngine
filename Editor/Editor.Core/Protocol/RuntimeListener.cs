@@ -13,16 +13,16 @@ public enum SendResult
 }
 
 /// <summary>
-/// エディタが 127.0.0.1 で待ち受け、ランタイムからの接続を 1 本だけ受ける（Q-EDT-13）。
+/// エディタが 127.0.0.1 で待ち受け、ランタイムからの接続を 1 本だけ受ける。
 /// 送受信は通信専用のスレッドで行い、受けたメッセージとイベントは、作ったときの <see cref="SynchronizationContext"/>
-/// （UI スレッド）に戻して渡す（Q-EDT-03）。<c>Editor.Core</c> は WPF の <c>Dispatcher</c> を直接使わない。
-/// 2 本目の接続は、<c>HelloReject</c> を送らずに閉じる（D-EDT-16）。
+/// （UI スレッド）に戻して渡す。<c>Editor.Core</c> は WPF の <c>Dispatcher</c> を直接使わない。
+/// 2 本目の接続は、<c>HelloReject</c> を送らずに閉じる。
 /// <see cref="HandshakeValidator"/> を渡したときは、接続の最初の <c>Hello</c> を照合し、
-/// 合えば <c>HelloAck</c> を返し、合わなければ <c>HelloReject</c> を送って閉じる（FR-EDT-16）。
+/// 合えば <c>HelloAck</c> を返し、合わなければ <c>HelloReject</c> を送って閉じる。
 /// </summary>
 public sealed class RuntimeListener : IDisposable
 {
-    // 暫定値（案）。測った値を記録し、最後の人の確認で決める（21_通信と同期 3.4 節）。
+    // 暫定値（案）。測った値を記録し、最後の人の確認で決める。
     public const int MaxSendQueueMessages = 10000;
     public const long MaxSendQueueBytes = 64L * 1024 * 1024;
 
@@ -72,7 +72,7 @@ public sealed class RuntimeListener : IDisposable
 
     /// <summary>
     /// <c>Hello</c> が合わずに断ったとき（<c>HelloReject</c> を送って、接続を閉じる）。引数は code と、利用者に見せる説明。
-    /// 理由の表示は、このイベントを受けた側が行う（FR-EDT-13、FR-EDT-15）。
+    /// 理由の表示は、このイベントを受けた側が行う。
     /// </summary>
     public event Action<HelloRejectCode, string>? HandshakeRejected;
 

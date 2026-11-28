@@ -8,7 +8,7 @@
 
 namespace SDEngine::RenderHardwareInterface
 {
-    // ヒープの中の位置。シェーダは ResourceDescriptorHeap[index] と SamplerDescriptorHeap[index] で引く（D-ENG-03）。
+    // ヒープの中の位置。シェーダは ResourceDescriptorHeap[index] と SamplerDescriptorHeap[index] で引く。
     using DescriptorIndex = uint32_t;
 
     // 番号の割り当てと使い回しの計算だけを行う（GPU を使わない。RingAllocator と同じ分け方）。
@@ -19,7 +19,7 @@ namespace SDEngine::RenderHardwareInterface
         explicit DescriptorIndexAllocator(uint32_t capacity_count) : capacity(capacity_count)
         {
             Check(capacity_count > 0, "ディスクリプタの番号の数が 0");
-            // 定常状態でヒープを確保しないよう、先に場所を取る（D-ENG-37）。
+            // 定常状態でヒープを確保しないよう、先に場所を取る。
             this->free_indices.reserve(capacity_count);
             this->pending.reserve(capacity_count);
         }

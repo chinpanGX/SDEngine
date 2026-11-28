@@ -113,8 +113,8 @@ namespace SDEngine::Tests
                     Saturate(NeutralCurve(x.z * white_scale) * white_scale)};
         }
 
-        // 出典: Unity URP の AcesTonemap（フルでない経路）。Unity Graphics リポジトリの master（URP 6.7 相当。
-        // D-SCOPE-03）の Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl の AcesTonemap と
+        // 出典: Unity URP の AcesTonemap（フルでない経路）。Unity Graphics リポジトリの master（URP 6.7 相当）の
+        // Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl の AcesTonemap と
         // ACES.hlsl、 Universal の LutBuilderHdr.shader（ACEScc のコントラスト、ACEScg で続ける）。当てはめ曲線は
         // Stephen Hill （BakingLab/ACES.hlsl）。シェーダ Tonemapping.hlsli と同じ式を CPU で書き直した。入力は
         // ACEScg（AP1、線形）。
@@ -389,7 +389,7 @@ namespace SDEngine::Tests
 
     namespace
     {
-        // AgX（FR-PP-07、D-PP-08）。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、
+        // AgX。出典: Benjamin Wrensch「Minimal AgX Implementation」（iolite のブログ、
         // 2023 年 1 月）。Tonemapping.hlsli の AgxTonemap と同じ式。
         constexpr Mat3 AGX_INSET = {0.842479062253094f,  0.0784335999999992f, 0.0792237451477643f,
                                     0.0423282422610123f, 0.878468636469772f,  0.0791661274605434f,

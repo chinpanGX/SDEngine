@@ -11,7 +11,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Placement;
 
-// FR-TOON-06（L2。D-TST-10）。ボーンにポーズを付けて保存、読み込み直し、全体送りしたとき、
+// ポーズの編集と保存（L2）。ボーンにポーズを付けて保存、読み込み直し、全体送りしたとき、
 // 実際の Runtime.exe --null-render のワールドのボーンの Transform がエディタの値と一致する。
 public sealed class PoseSaveIntegrationTests
 {

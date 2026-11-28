@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-01 の受け入れ条件 4 の (1)（U-13。L2。UI 自動化）: フロート → 再ドック → タブ切替 → 非表示 → 再表示の前後で、ランタイムの子ウィンドウの
+// Scene View のフロートと再ドック（L2。UI 自動化）:フロート → 再ドック → タブ切替 → 非表示 → 再表示の前後で、ランタイムの子ウィンドウの
 // HWND が同じ、IsWindow が真、ViewDetach が 0 回（入れ物の ItemStatus が attach=1;detach=0）。
 // 自動化の手段: FlaUI の本物のマウス入力は、利用者の入力を奪うので使わない。Editor.exe を <c>--test-dock-hook</c> で起動し、UI 自動化の ValuePattern で
 // 入口（TestDockHook）へ「float Scene」「dock Scene」を書く。入口は、AvalonDock の LayoutContent.Float() / Dock() を呼ぶ。

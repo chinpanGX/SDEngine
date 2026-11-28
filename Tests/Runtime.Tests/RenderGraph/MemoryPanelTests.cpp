@@ -41,7 +41,7 @@ TEST_CASE("MiB text has one decimal place")
     CHECK(Rg::FormatMebibytes(4ull * 1024 * 1024 * 1024) == "4096.0 MiB");
 }
 
-// FR-DBG-05: パネルが書く値が、同じ時点の D3D12MA の統計と一致する。
+// パネルが書く値が、同じ時点の D3D12MA の統計と一致する。
 TEST_CASE("the Memory panel writes the D3D12MA statistics of the same moment")
 {
     auto device = Rhi::Device::Create({.enable_debug_layer = true});

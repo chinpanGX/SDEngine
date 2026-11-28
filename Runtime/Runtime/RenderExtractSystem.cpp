@@ -202,7 +202,7 @@ namespace SDEngine
         out.environment_intensity = scene.GetRenderSettings().ambient_intensity;
         out.reflection_intensity = scene.GetRenderSettings().reflection_intensity;
         // 太陽: RenderSettings の Sun Source を優先し、空か参照先が無ければ最も明るい Directional
-        // Light（ResolveSunLight。FR-RND-05、FR-LGT-01）。向きは lights の Directional と同じ。
+        // Light（ResolveSunLight）。向きは lights の Directional と同じ。
         if (const std::optional<Scene::Entity> sun = Scene::ResolveSunLight(scene))
         {
             const Scene::Light& light = sun->Read<Scene::Light>();
@@ -321,14 +321,14 @@ namespace SDEngine
         static const VolumeProfileResolver NO_PROFILES = [](std::string_view) { return nullptr; };
         const VolumeProfileResolver& resolve_profile = extract.volume_profiles ? extract.volume_profiles : NO_PROFILES;
         this->volume_inputs.Build(scene, resolve_profile, out.volumes);
-        // 選択: 選んでいる Volume のギズモを強調する（FR-SV-07）。
+        // 選択: 選んでいる Volume のギズモを強調する。
         for (RenderPipeline::VolumeInput& volume : out.volumes)
         {
             volume.selected = std::ranges::find(extract.selection, volume.entity) != extract.selection.end();
         }
     }
 
-    // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always（D-ECS-09）。
+    // Presentation は、Simulation（Transform の計算）のあと。停止中の編集も画面に出すので、Always。
     SDENGINE_SYSTEM(RenderExtractSystem, FrameTiming::Presentation, .after = {"SkinningPoseSystem"},
                     .run_mode = Scene::SystemRunMode::Always)
 }

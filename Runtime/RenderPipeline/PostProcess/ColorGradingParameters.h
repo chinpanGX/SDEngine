@@ -6,7 +6,7 @@ namespace SDEngine::RenderPipeline
 {
     class VolumeStack;
 
-    // Color Grading LUT を焼くパラメータ（FR-PP-01）。float と int32 だけでパディングが無いので、
+    // Color Grading LUT を焼くパラメータ。float と int32 だけでパディングが無いので、
     // バイト列のハッシュで「変わったか」を調べられる。GPU には 11 個の値と LUT の添字、サイズ（13
     // 個）をルート定数で渡す。
     struct ColorGradingParameters
@@ -19,7 +19,7 @@ namespace SDEngine::RenderPipeline
         float hue_shift = 0.0f;  // 度 / 360
         float saturation = 1.0f; // 1 + s / 100
 
-        // FR-PP-04 の効果。effect_flags の立っているものだけ GPU が計算する。値の既定は恒等。
+        // カラーグレーディングの効果。effect_flags の立っているものだけ GPU が計算する。値の既定は恒等。
         uint32_t effect_flags = 0;
         float split_shadows[3] = {0.5f, 0.5f, 0.5f}; // Split Toning（ガンマ空間の色。0.5 が無変化）
         float split_highlights[3] = {0.5f, 0.5f, 0.5f};

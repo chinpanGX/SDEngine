@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Assets;
 namespace SDEngine.Editor.Core.Inspector.Material;
 
 /// <summary>
-/// S-09 の行と、URP の Lit のプロパティ名の対応表、範囲、既定値（25_Inspector S-09。D-RND-03）。
+/// Inspector の行と、URP の Lit のプロパティ名の対応表、範囲、既定値。
 /// 既定値は C++ の <c>LitMaterialDesc</c>（Runtime/Asset/LitMaterialDesc.h）と同じ（Unity の Lit.shader で確かめられていない値は、そちらに合わせた）。
 /// </summary>
 public static class LitMaterialProperties

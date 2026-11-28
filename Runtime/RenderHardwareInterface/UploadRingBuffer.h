@@ -29,7 +29,7 @@ namespace SDEngine::RenderHardwareInterface
     };
 
     // 起動時に 1 回作り、ずっと Map したままにするアップロード用のバッファ。フレームで共有する 1 本で、
-    // フレームごとの範囲をフェンスで返す（D-ENG-68）。Device より先に壊す。
+    // フレームごとの範囲をフェンスで返す。Device より先に壊す。
     class UploadRingBuffer
     {
       public:
@@ -45,7 +45,7 @@ namespace SDEngine::RenderHardwareInterface
 
         // 前のフレームが使っている範囲のせいで空きが足りないときは、いちばん古いフレームのフェンスを待ち、その範囲を返して
         // から取り直す（Fence-Based Resource Management と同じ）。待ったあとも足りないとき、つまり今のフレームだけで
-        // 使う量がリングの大きさを超えたときは、プログラムのバグとして Check で止める（D-ENG-68）。
+        // 使う量がリングの大きさを超えたときは、プログラムのバグとして Check で止める。
         [[nodiscard]] Result<UploadAllocation> Allocate(uint64_t size, uint64_t alignment = 256);
 
         // 今のフレームの範囲を締める。fence_value は、そのフレームのあとに出した信号の値。
@@ -54,7 +54,7 @@ namespace SDEngine::RenderHardwareInterface
         void Reclaim(uint64_t completed_fence_value);
 
         // リング全体を指すバイトアドレスバッファの SRV を、1 回だけ作る（2 回目からは同じ番号を返す）。シェーダは
-        // ResourceDescriptorHeap[番号] を、Allocate が返した offset から読む（フレームごとの定数。D-ENG-09）。
+        // ResourceDescriptorHeap[番号] を、Allocate が返した offset から読む（フレームごとの定数）。
         // 番号はリングと同じ寿命で、返さない（リングは起動から終了まで 1 本）。heap
         // は、リングより長く生きるものを渡す。
         [[nodiscard]] Result<DescriptorIndex> GetOrCreateSrv(DescriptorHeap& heap);

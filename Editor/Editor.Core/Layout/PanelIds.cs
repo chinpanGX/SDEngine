@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Layout;
 
 /// <summary>
-/// 7 つのパネルの ContentId。XAML、既定レイアウトの XML、テストで同じ名前を使う（FR-EDT-04）。
+/// 7 つのパネルの ContentId。XAML、既定レイアウトの XML、テストで同じ名前を使う。
 /// </summary>
 public static class PanelIds
 {
@@ -13,7 +13,7 @@ public static class PanelIds
     public const string Console = "Console";
     public const string RenderingDebugger = "RenderingDebugger";
 
-    /// <summary>Lighting は既定レイアウトに入れず、Window メニューから開く（FR-LGT-01）。</summary>
+    /// <summary>Lighting は既定レイアウトに入れず、Window メニューから開く。</summary>
     public const string Lighting = "Lighting";
 
     /// <summary>7 つのパネルすべて。</summary>

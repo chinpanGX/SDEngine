@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-TOD-02: 停止中は、time と orbitTilt の変更と同じ Undo の項目で、Sun Source の回転も書く。式はランタイム（C++）と同じ。
+// 時刻による太陽の向きの決定: 停止中は、time と orbitTilt の変更と同じ Undo の項目で、Sun Source の回転も書く。式はランタイム（C++）と同じ。
 public class SunLightRotationTests
 {
     // Tests/Runtime.Tests/Scene/TimeOfDayMathTests.cpp と同じ表（time、orbitTilt、クォータニオン x y z w）。

@@ -3,7 +3,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// Render Pipeline Asset の編集の Undo のコマンド（FR-EDT-08、FR-INS-09）。1 回の変更が Undo 1 回。
+/// Render Pipeline Asset の編集の Undo のコマンド。1 回の変更が Undo 1 回。
 /// <see cref="RenderPipelineAssetDocument"/> のメモリ上の値だけを変える（ファイルへは Save のとき）。
 /// </summary>
 public static class RenderPipelineAssetCommands

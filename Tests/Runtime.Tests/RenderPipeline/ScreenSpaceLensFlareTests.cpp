@@ -38,7 +38,7 @@
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Shaders/PostProcess/ScreenSpaceLensFlare.h"
 
-// FR-PP-06: Screen Space Lens Flare。フレアの位置（記録だけ。D-PP-07）、Bloom が効いていないときの動き、
+// Screen Space Lens Flare。フレアの位置（記録だけ）、Bloom が効いていないときの動き、
 // Intensity が 0 のときにパスが足されないこと。絵そのものは画像テストで見る。
 namespace
 {
@@ -264,7 +264,7 @@ namespace
     }
 }
 
-TEST_CASE("lens flare ghosts appear where the CPU formula places them") // FR-PP-06 受け入れ条件
+TEST_CASE("lens flare ghosts appear where the CPU formula places them")
 {
     constexpr float STARTING_POSITION = 1.25f;
     constexpr float SCALE = 1.5f;
@@ -293,14 +293,14 @@ TEST_CASE("lens flare ghosts appear where the CPU formula places them") // FR-PP
         const float2 expected = LensFlareGhostPosition(light_uv, first ? flare_scale : -flare_scale);
         const float error = std::hypot((measured.x - expected.x) * static_cast<float>(WIDTH),
                                        (measured.y - expected.y) * static_cast<float>(HEIGHT));
-        // D-PP-07: 位置の誤差は記録だけで、合否には使わない。値が壊れていないことだけを見る。
+        // 位置の誤差は記録だけで、合否には使わない。値が壊れていないことだけを見る。
         CHECK(std::isfinite(error));
         SDEngine::LogInfo(std::format("lens flare ghost {}: {:.3f} px", index, error));
     }
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
-TEST_CASE("lens flare with bloom disabled behaves like URP") // FR-PP-06 受け入れ条件
+TEST_CASE("lens flare with bloom disabled behaves like URP")
 {
     // URP 17.7.0: Bloom の Intensity が 0 でも、Lens Flare が効くなら Bloom の縮小と引き伸ばしは動き、
     // Uber は Lens Flare の Intensity を Bloom の強さとして合成する（出典は Overrides/ScreenSpaceLensFlare.h）。
@@ -329,7 +329,7 @@ TEST_CASE("lens flare with bloom disabled behaves like URP") // FR-PP-06 受け�
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
-TEST_CASE("lens flare pass is skipped when intensity is 0") // FR-PP-06 受け入れ条件（FR-VOL-04 の形）
+TEST_CASE("lens flare pass is skipped when intensity is 0")
 {
     const LensFlareStackFixture fixture([](VolumeProfile& profile) {
         Set(profile.Add<Bloom>().intensity, 1.0f);

@@ -46,7 +46,7 @@ namespace SDEngine::RenderPipeline
         uint32_t tile_count = 0;
     };
 
-    // 割り当ての結果。配列は使い回す（毎フレームの確保をしない。NFR-11）。
+    // 割り当ての結果。配列は使い回す（毎フレームの確保をしない）。
     struct ShadowAtlas
     {
         std::vector<ShadowAtlasTile> tiles;

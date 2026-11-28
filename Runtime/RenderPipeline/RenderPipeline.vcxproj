@@ -37,7 +37,6 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="ModelUploader.cpp" />
-    <ClCompile Include="RenderPipeline.cpp" />
     <ClCompile Include="ShaderHotReload.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideA.cpp" />
     <ClCompile Include="Volume\Overrides\DummyOverrideB.cpp" />
@@ -286,7 +285,6 @@
       <ObjectFileName>$(IntDir)imgui\</ObjectFileName>
     </ClCompile>
     <ClInclude Include="pch.h" />
-    <ClInclude Include="RenderPipeline.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\RenderGraph\RenderGraph.vcxproj" />

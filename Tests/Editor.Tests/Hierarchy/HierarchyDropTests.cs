@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-HIE-02: Hierarchy のドラッグ＆ドロップ（コマンドの C# テスト。画面の操作は UI 自動化に載せない）。
+// Hierarchy のドラッグ＆ドロップ（コマンドの C# テスト。画面の操作は UI 自動化に載せない）。
 public sealed class HierarchyDropTests
 {
     // 1

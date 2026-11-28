@@ -15,7 +15,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Hierarchy;
 
-/// <summary>FR-PRJ-02: Project から Hierarchy へのモデルのドロップ（作成と Undo、受ける種類、親、ランタイム停止中）。</summary>
+/// <summary>Project から Hierarchy へのモデルのドロップ（作成と Undo、受ける種類、親、ランタイム停止中）。</summary>
 public sealed class HierarchyDropHandlerTests
 {
     private const string ModelGuid = "b4a11e10000000000000000000000001";

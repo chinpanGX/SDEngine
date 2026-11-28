@@ -6,7 +6,8 @@
 #include "RenderHardwareInterface/AgilitySdk.h"
 #include "RenderHardwareInterface/Device.h"
 
-// 受け入れ条件 2（FR-RHI-01）。exe の書き出し（AgilitySdkExports.cpp）が効かないと、OS の D3D12Core.dll が読まれる。
+// Agility SDK の D3D12Core.dll が読まれること。exe の書き出し（AgilitySdkExports.cpp）が効かないと、OS 標準の
+// D3D12Core.dll が読まれる。
 TEST_CASE("the Agility SDK 1.620 is loaded from the D3D12 folder next to the exe")
 {
     auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = false});

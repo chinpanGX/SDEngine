@@ -67,7 +67,7 @@ namespace SDEngine::Detail
         }
 
         // Debug の CRT は abort() でダイアログを出し、Release は Windows のエラー報告を呼ぶ。
-        // どちらも人がいない実行（RunTests.bat、ヘッドレス）を止めるので、出さずにすぐ終える（D-ENG-48）。
+        // どちらも人がいない実行（RunTests.bat、ヘッドレス）を止めるので、出さずにすぐ終える。
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
         std::abort();
     }

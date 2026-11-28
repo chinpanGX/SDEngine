@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Registration;
 
 /// <summary>
 /// 登録されたパネル（<see cref="EditorRegistry"/>）と、その画面（<see cref="EditorPanelViewAttribute"/>）の対応。
-/// パネルの ContentId から、ViewModel と画面を作る（FR-EDT-04、FR-EDT-11）。
+/// パネルの ContentId から、ViewModel と画面を作る。
 /// </summary>
 public sealed class PanelCatalog
 {

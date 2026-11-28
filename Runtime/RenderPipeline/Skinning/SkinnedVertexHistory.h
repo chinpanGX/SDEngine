@@ -16,9 +16,9 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    // スキンメッシュ 1 プリミティブの変形後の頂点バッファ 2 本（今、前。FR-ANIM-03、Q-ANIM-05）。
+    // スキンメッシュ 1 プリミティブの変形後の頂点バッファ 2 本（今、前）。
     // 変形したフレームで今と前を入れ替え、前に変形後の位置を残す。変形しなかったフレームと最初の変形では、
-    // 前を今と同じバッファにする（モーションベクトルが 0 になる）。2 本とも作るときに確保する（D-ENG-37）。
+    // 前を今と同じバッファにする（モーションベクトルが 0 になる）。2 本とも作るときに確保する。
     class SkinnedVertexHistory
     {
       public:

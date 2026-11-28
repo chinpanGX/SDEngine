@@ -27,9 +27,9 @@ namespace SDEngine::Asset
         int64_t file_id = 0;
     };
 
-    // 内蔵アセット（プリミティブのメッシュと既定のマテリアル。FR-PLC-03）の、固定の GUID と fileID の定義（C++ の 1
-    // か所）。 内蔵アセットにはファイルが無いので、GUID は .meta を使わずに、この表で直接解決する（D-PH-15）。 C#
-    // へは、schema.json の builtinAssets の節を通して生成する（D-EDT-20、仮 ID D-EDT-25）。
+    // 内蔵アセット（プリミティブのメッシュと既定のマテリアル）の、固定の GUID と fileID の定義（C++ の 1
+    // か所）。 内蔵アセットにはファイルが無いので、GUID は .meta を使わずに、この表で直接解決する。 C#
+    // へは、schema.json の builtinAssets の節を通して生成する。
     class BuiltinAssets
     {
       public:
@@ -41,12 +41,12 @@ namespace SDEngine::Asset
         // guid が内蔵アセットの GUID でないときと、fileID の無いときは std::nullopt。
         [[nodiscard]] static std::optional<BuiltinAssetInfo> Find(const AssetGuid& guid, int64_t file_id) noexcept;
 
-        // 内蔵の Lit シェーダの参照か（Material の m_Shader の確認。D-ENG-60）。Shader の種類は表にだけあり、
+        // 内蔵の Lit シェーダの参照か（Material の m_Shader の確認）。Shader の種類は表にだけあり、
         // CreateModelData には入らない（シェーダはモデルの中身ではない）。
         [[nodiscard]] static bool IsLitShader(const AssetGuid& guid, int64_t file_id) noexcept;
 
         // 内蔵のメッシュ 3 つ（表の順）と既定のマテリアル 1 つ（白の基底色）を 1 つのモデルにする。
-        // 描く側は、通常のモデルと同じ経路で GPU に載せる（D-ENG-53）。
+        // 描く側は、通常のモデルと同じ経路で GPU に載せる。
         [[nodiscard]] static ModelData CreateModelData();
 
         // schema.json の builtinAssets の節（guid と、assets の name、kind、fileID）。

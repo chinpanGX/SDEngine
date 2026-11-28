@@ -3,7 +3,7 @@ using System.Globalization;
 namespace SDEngine.Editor.Core.Connection;
 
 /// <summary>
-/// Editor.exe の引数のうち、ランタイムの起動に関わるもの（N-21-08、X-03）。
+/// Editor.exe の引数のうち、ランタイムの起動に関わるもの。
 /// <c>--port &lt;番号&gt;</c>（待ち受けのポートを固定する。開発用）、<c>--no-spawn</c>（ランタイムを起動せず、自分でつなぎに来るのを待つ。開発用）、
 /// <c>--runtime-exe &lt;パス&gt;</c>（Runtime.exe の場所。既定はエディタの隣）、
 /// <c>--runtime-arg &lt;引数&gt;</c>（ランタイムの起動の引数に、そのまま足す。何度でも書ける。統合テストの <c>--null-render</c> など）。
@@ -15,7 +15,7 @@ public sealed record RuntimeStartupOptions
     public const string RuntimeExeArgument = "--runtime-exe";
     public const string RuntimeArgArgument = "--runtime-arg";
 
-    /// <summary>開発用の入口（<c>--no-spawn</c>）のトークン。ランタイムも、<c>--session</c> が無いときは同じ値を使う（X-03）。</summary>
+    /// <summary>開発用の入口（<c>--no-spawn</c>）のトークン。ランタイムも、<c>--session</c> が無いときは同じ値を使う。</summary>
     public const string DevelopmentSession = "dev";
 
     /// <summary>待ち受けのポート。null なら OS が割り当てる。</summary>

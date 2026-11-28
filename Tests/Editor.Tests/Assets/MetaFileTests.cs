@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-PRJ-05: .meta の読み書き（YAML。fileFormatVersion 2、GUID はハイフンなし小文字 16 進 32 桁、インポータの欄、サブアセットの表）
+// GUID と .meta: .meta の読み書き（YAML。fileFormatVersion 2、GUID はハイフンなし小文字 16 進 32 桁、インポータの欄、サブアセットの表）
 public class MetaFileTests
 {
     private const string Guid1 = "0123456789abcdef0123456789abcdef";
@@ -11,7 +11,7 @@ public class MetaFileTests
     [Theory]
     [InlineData("0123456789abcdef0123456789abcdef", true)]
     [InlineData("0123456789ABCDEF0123456789ABCDEF", false)]   // 大文字は受けない
-    [InlineData("01234567-89ab-cdef-0123-456789abcdef", false)]   // ハイフン付きは受けない（D-CNV-09）
+    [InlineData("01234567-89ab-cdef-0123-456789abcdef", false)]   // ハイフン付きは受けない
     [InlineData("0123456789abcdef", false)]
     [InlineData("", false)]
     public void Guid_notation_is_32_lowercase_hex_digits(string text, bool valid)
@@ -50,9 +50,9 @@ public class MetaFileTests
     [InlineData("Assets/A.DDS", "TextureImporter", null)]
     [InlineData("Assets/A.gltf", "ModelImporter", null)]
     [InlineData("Assets/A.glb", "ModelImporter", null)]
-    [InlineData("Assets/A.fbx", "ModelImporter", null)]   // FBX は ModelImporter（D-ENG-53）
+    [InlineData("Assets/A.fbx", "ModelImporter", null)]   // FBX は ModelImporter
     [InlineData("Assets/A.vrm", "ModelImporter", null)]
-    [InlineData("Assets/A.vrma", "ModelImporter", null)]   // .vrma も .meta を持つ（D-ENG-53）
+    [InlineData("Assets/A.vrma", "ModelImporter", null)]   // .vrma も .meta を持つ
     public void The_importer_comes_from_the_extension(string path, string importer, long? mainObjectFileId)
     {
         var meta = MetaFile.CreateFor(path, AssetGuid.NewId())!;
@@ -85,7 +85,7 @@ public class MetaFileTests
         }
     }
 
-    // C++ のテスト（Asset/MetaFileTests.cpp）も同じ見本を読む（D-TST-09）。エディタが書く形と、バイト列まで同じ。
+    // C++ のテスト（Asset/MetaFileTests.cpp）も同じ見本を読む。エディタが書く形と、バイト列まで同じ。
     [Theory]
     [InlineData("Brick.png.meta", "TextureImporter")]
     [InlineData("Sponza.gltf.meta", "ModelImporter")]
@@ -111,7 +111,7 @@ public class MetaFileTests
 
         Assert.Equal(AssetGuid.Parse(Guid1), meta.Guid);
         Assert.Equal("TextureImporter", meta.ImporterName);
-        Assert.Equal(yaml, meta.Write());   // 利用者が .meta を書き換えた設定を、失わない（D-SCOPE-13）
+        Assert.Equal(yaml, meta.Write());   // 利用者が .meta を書き換えた設定を、失わない
     }
 
     [Fact]

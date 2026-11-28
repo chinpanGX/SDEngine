@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// UI テスト（FR-INS-05）が --test-scene で読むシーンのファイル。C++ の SceneLoaderTests も同じファイルを読む。
+// UI テストが --test-scene で読むシーンのファイル。C++ の SceneLoaderTests も同じファイルを読む。
 public class InspectorBasicSceneTests
 {
     private const string Path = "Tests/Scenes/inspector_basic.scene";

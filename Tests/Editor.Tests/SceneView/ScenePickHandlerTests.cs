@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-04: クリック選択の結果（Picked）を、選択に反映する。
+// クリック選択の結果（Picked）を、選択に反映する。
 public sealed class ScenePickHandlerTests
 {
     private static readonly EntityId IdA = EntityId.Parse("000000000000000000000000000000a1");

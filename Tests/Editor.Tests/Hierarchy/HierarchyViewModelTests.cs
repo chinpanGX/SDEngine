@@ -263,7 +263,7 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
         document.FilePath = @"C:\Scenes\Level1.scene";
         Assert.Equal("Level1*", sceneRow.Name);
 
-        document.MarkSaved();   // 保存（FR-EDT-09）
+        document.MarkSaved();   // 保存
         Assert.Equal("Level1", sceneRow.Name);
         Assert.Same(sceneRow, hierarchy.VisibleRows[0]);
     }
@@ -304,7 +304,7 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
         Assert.Equal([ids["A"], ids["B"]], selection.Selected);
     }
 
-    // 5. 受け入れ条件 1（時間。Measure は 1 回目を捨て、続く 5 回の最大値）
+    // 5. 時間（Measure は 1 回目を捨て、続く 5 回の最大値）
     [Fact]
     public void LargeHierarchyIsBuiltSelectedAndExpandedInTime()
     {
@@ -336,7 +336,7 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
         Assert.All(expandedCounts, count => Assert.Equal(fullRows, count));
 
         var matchedCounts = new List<int>();
-        var search = Measure.Milliseconds(() =>   // 最小の検索（D-PH-20）。毎回、空から始まり、空に戻る
+        var search = Measure.Milliseconds(() =>   // 最小の検索。毎回、空から始まり、空に戻る
         {
             hierarchy.SearchText = "Spine";
             matchedCounts.Add(hierarchy.VisibleRows.Count);
@@ -353,7 +353,7 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
         Assert.True(search <= 100, $"search {search} ms");
     }
 
-    // 8（最小の検索。D-PH-20）
+    // 8（最小の検索）
     [Fact]
     public void SearchShowsOnlyTheEntitiesWhoseNameContainsTheText()
     {

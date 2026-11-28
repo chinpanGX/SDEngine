@@ -17,7 +17,7 @@ namespace SDEngine::RenderHardwareInterface
     class Device;
     class Texture;
 
-    // スワップチェーンの出力の色空間（FR-PP-07）。バックバッファの形式も、これで決まる。
+    // スワップチェーンの出力の色空間。バックバッファの形式も、これで決まる。
     enum class OutputColorSpace : uint32_t
     {
         Sdr,   // sRGB（Rec. 709、ガンマ 2.2）。SwapChain::FORMAT
@@ -44,7 +44,7 @@ namespace SDEngine::RenderHardwareInterface
         // 垂直同期を待つ。
         [[nodiscard]] Result<void> Present();
 
-        // GPU の完了を待ち、バックバッファを放してから ResizeBuffers し、作り直す（FR-SV-01）。
+        // GPU の完了を待ち、バックバッファを放してから ResizeBuffers し、作り直す。
         // 呼ぶのは、描画のスレッド 1 本だけ。0 の大きさは受けない。
         [[nodiscard]] Result<void> Resize(uint32_t width, uint32_t height);
         [[nodiscard]] uint32_t GetWidth() const noexcept
@@ -69,7 +69,7 @@ namespace SDEngine::RenderHardwareInterface
         // shortcut: 起動のあとに Windows の HDR を切り替えても、DXGI のファクトリを作り直すまで変わらない,
         // 実行中の切り替えに追従するときに、IsCurrent を見てファクトリを作り直す。
         [[nodiscard]] bool IsHdrDisplay() const;
-        // 出力の色空間を切り替える（FR-PP-07）。GPU の完了を待ち、バックバッファを新しい形式で作り直してから、
+        // 出力の色空間を切り替える。GPU の完了を待ち、バックバッファを新しい形式で作り直してから、
         // CheckColorSpaceSupport で確かめて SetColorSpace1 を呼ぶ。対応していなければ、元の形式に戻してエラーを
         // 返す（色空間は変わらない）。バックバッファの形式が変わるので、呼んだ側は、その形式の PSO で描く。
         // 呼ぶのは、描画のスレッド 1 本だけ。

@@ -39,7 +39,7 @@ namespace SDEngine::Async
 
 namespace SDEngine::Detail
 {
-    // 止められていたら OperationCanceledException を投げる。待つ関数の await_resume が呼ぶ（D-ENG-55）。
+    // 止められていたら OperationCanceledException を投げる。待つ関数の await_resume が呼ぶ。
     inline void ThrowIfStopRequested(const std::stop_token& stop_token)
     {
         if (stop_token.stop_requested())
@@ -48,33 +48,28 @@ namespace SDEngine::Detail
         }
     }
 
-    template <typename T>
-    struct WhenAllReturn
+    template <typename T> struct WhenAllReturn
     {
         using Type = std::vector<T>;
     };
 
-    template <>
-    struct WhenAllReturn<void>
+    template <> struct WhenAllReturn<void>
     {
         using Type = void;
     };
 
-    // Task<> の並びは、添字だけを返す（D-ENG-55）。
-    template <typename T>
-    struct WhenAnyReturn
+    // Task<> の並びは、添字だけを返す。
+    template <typename T> struct WhenAnyReturn
     {
         using Type = Async::WhenAnyResult<T>;
     };
 
-    template <>
-    struct WhenAnyReturn<void>
+    template <> struct WhenAnyReturn<void>
     {
         using Type = uint32_t;
     };
 
-    template <typename T>
-    using WhenSlotValue = std::conditional_t<std::is_void_v<T>, NoValue, T>;
+    template <typename T> using WhenSlotValue = std::conditional_t<std::is_void_v<T>, NoValue, T>;
 
     // WhenAll と WhenAny が、並びの 1 つのタスクを待つコルーチン。結果か例外を state に渡す。
     // slot は、vector なら添字（uint32_t）、tuple なら添字の std::integral_constant。
@@ -88,7 +83,7 @@ namespace SDEngine::Detail
                  }
     TaskVoid WatchTask(Task<T> task, std::shared_ptr<State> state, Slot slot)
     {
-        // TaskVoid の破棄で続きの連鎖が途切れないよう、待ち合わせの完了元にも伝える（D-ENG-66）。
+        // TaskVoid の破棄で続きの連鎖が途切れないよう、待ち合わせの完了元にも伝える。
         struct AbandonOnDestroy
         {
             State* pending;
@@ -178,7 +173,7 @@ namespace SDEngine::Detail
             }
         }
 
-        // 最初の例外だけを届け、あとから出た例外は誰も受け取らなかった例外の処理に渡す（D-ENG-55）。
+        // 最初の例外だけを届け、あとから出た例外は誰も受け取らなかった例外の処理に渡す。
         void SetException(const std::exception_ptr& exception)
         {
             if (!this->source.TrySetException(exception))
@@ -213,8 +208,7 @@ namespace SDEngine::Detail
             CompletionSourceAccess::Abandon(this->source);
         }
 
-        template <uint32_t Index, typename Value>
-        void SetResult(std::integral_constant<uint32_t, Index>, Value&& value)
+        template <uint32_t Index, typename Value> void SetResult(std::integral_constant<uint32_t, Index>, Value&& value)
         {
             std::get<Index>(this->slots).emplace(std::move(value));
             if (this->remaining.fetch_sub(1, std::memory_order_acq_rel) != 1)
@@ -233,8 +227,7 @@ namespace SDEngine::Detail
         }
 
       private:
-        template <std::size_t... Indexes>
-        void Complete(std::index_sequence<Indexes...>)
+        template <std::size_t... Indexes> void Complete(std::index_sequence<Indexes...>)
         {
             this->source.TrySetResult(std::tuple<Ts...>(std::move(*std::get<Indexes>(this->slots))...));
         }
@@ -267,7 +260,7 @@ namespace SDEngine::Detail
 
         void Abandon() noexcept
         {
-            // 個別の完了元が消えても、まだ勝てる入力がある。終了時は D-ENG-66 に従って連鎖を破棄する。
+            // 個別の完了元が消えても、まだ勝てる入力がある。終了時は再開せずに連鎖をたどって破棄する。
             if (continuation_destruction_reason == ContinuationDestructionReason::SchedulerStopped ||
                 this->inputs_not_abandoned.fetch_sub(1, std::memory_order_relaxed) == 1)
             {
@@ -287,7 +280,7 @@ namespace SDEngine::Detail
             }
         }
 
-        // 負けたタスクの例外は、キャンセルを除いて、誰も受け取らなかった例外の処理に渡す（D-ENG-55）。
+        // 負けたタスクの例外は、キャンセルを除いて、誰も受け取らなかった例外の処理に渡す。
         void SetException(const std::exception_ptr& exception)
         {
             if (!this->source.TrySetException(exception))
@@ -312,7 +305,7 @@ namespace SDEngine::Async
         {
         }
 
-        // ワーカーで呼んでも常に列に積む（D-ENG-55）。
+        // ワーカーで呼んでも常に列に積む。
         bool await_ready() const noexcept
         {
             return false;
@@ -323,7 +316,7 @@ namespace SDEngine::Async
             TaskScheduler::GetCurrent().EnqueueToThreadPool(Detail::QueuedContinuation::Make(continuation));
         }
 
-        // ワーカーで再開したときに止められていれば投げる（D-ENG-55）。
+        // ワーカーで再開したときに止められていれば投げる。
         void await_resume() const
         {
             Detail::ThrowIfStopRequested(this->stop_token);
@@ -341,7 +334,7 @@ namespace SDEngine::Async
         {
         }
 
-        // すでにメインスレッドにいるときは、止まらずにすぐ続ける（D-ENG-55）。
+        // すでにメインスレッドにいるときは、止まらずにすぐ続ける。
         bool await_ready() const;
 
         template <typename Promise> void await_suspend(std::coroutine_handle<Promise> continuation) const
@@ -360,7 +353,7 @@ namespace SDEngine::Async
         std::stop_token stop_token;
     };
 
-    // ヒープを確保しない待ち受けの型（D-ENG-37、D-ENG-55）。待つ情報はこの型の中（コルーチンのフレームの中）に置く。
+    // ヒープを確保しない待ち受けの型。待つ情報はこの型の中（コルーチンのフレームの中）に置く。
     // 続きは、どのスレッドから待っても、メインスレッドの指定した段階で再開する。
     class TimingAwaiter : protected Detail::TimingWaiter
     {
@@ -376,7 +369,7 @@ namespace SDEngine::Async
             TaskScheduler::GetCurrent().EnqueueWaiter(*this, this->frame_delay);
         }
 
-        // 止められたことは、メインスレッドが段階を回すときに気づいて再開するので、ここで投げる（D-ENG-55）。
+        // 止められたことは、メインスレッドが段階を回すときに気づいて再開するので、ここで投げる。
         void await_resume() const
         {
             Detail::ThrowIfStopRequested(this->stop_token);
@@ -449,13 +442,13 @@ namespace SDEngine::Async
         bool expected;
     };
 
-    // ワーカーで呼んでも、メインスレッドの指定した段階で再開する（既定は Simulation。D-ENG-55）。
+    // ワーカーで呼んでも、メインスレッドの指定した段階で再開する（既定は Simulation）。
     [[nodiscard]] SwitchToThreadPoolAwaiter SwitchToThreadPool(std::stop_token stop_token = {}) noexcept;
     [[nodiscard]] SwitchToMainThreadAwaiter SwitchToMainThread(FrameTiming timing = FrameTiming::Simulation,
                                                                std::stop_token stop_token = {}) noexcept;
 
-    // 今のフレームでその段階をまだ回していなければ同じフレームで、回したあとなら次のフレームで再開する（D-ENG-55）。
-    // 名前は Yield にしない（Win32 のマクロとぶつかる。D-ENG-39）。
+    // 今のフレームでその段階をまだ回していなければ同じフレームで、回したあとなら次のフレームで再開する。
+    // 名前は Yield にしない（Win32 のマクロとぶつかる）。
     [[nodiscard]] FrameAwaiter WaitForTiming(FrameTiming timing, std::stop_token stop_token = {}) noexcept;
 
     // 必ず次のフレーム以降の、指定した段階で再開する。
@@ -488,9 +481,9 @@ namespace SDEngine::Async
         return ConditionAwaiter<Predicate>(std::move(predicate), false, timing, std::move(stop_token));
     }
 
-    // すべてのタスクが終わるのを待つ。受け取った Task の持ち主になる（D-ENG-30）。
+    // すべてのタスクが終わるのを待つ。受け取った Task の持ち主になる。
     // 同じ型の並びは並びの順の std::vector<T>（Task<> の並びは何も返さない）、型の違う並びは std::tuple<Ts...> を返す。
-    // 最初の例外ですぐ投げ直す。残りのタスクは走らせ続け、あとから出た例外は誰も受け取らなかった例外の処理に渡す（D-ENG-55）。
+    // 最初の例外ですぐ投げ直す。残りのタスクは走らせ続け、あとから出た例外は誰も受け取らなかった例外の処理に渡す。
     // 空の並びはプログラムのバグとして Check で止める。
     template <typename T>
         requires TaskValue<T>
@@ -526,7 +519,7 @@ namespace SDEngine::Async
 
     // 最初に終わったタスクの添字と値（WhenAnyResult）を返す。Task<> の並びは添字だけを返す。
     // 最初に終わったタスクが例外で終わったときは、その例外を投げる。
-    // 負けたタスクは止めずに走らせ続け、あとから出た例外は、キャンセルを除いて、誰も受け取らなかった例外の処理に渡す（D-ENG-55）。
+    // 負けたタスクは止めずに走らせ続け、あとから出た例外は、キャンセルを除いて、誰も受け取らなかった例外の処理に渡す。
     // 型の違うタスクを並べる形は作らない。空の並びは Check で止める。
     template <typename T>
         requires TaskValue<T>
@@ -543,7 +536,7 @@ namespace SDEngine::Async
         co_return co_await std::move(aggregate);
     }
 
-    // ワーカーへ移ってから function を呼び、戻り値を返す。function はコルーチンのフレームに値で持つ（D-ENG-30）。
+    // ワーカーへ移ってから function を呼び、戻り値を返す。function はコルーチンのフレームに値で持つ。
     template <typename Function>
         requires std::invocable<Function&> && TaskValue<std::invoke_result_t<Function&>>
     Task<std::invoke_result_t<Function&>> RunOnThreadPool(Function function)

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-INS-08: アセットを選ぶと Inspector に Material が出る（Project のダブルクリックと --select-asset の共有）。エンティティを選ぶと閉じる。
+// Material（Lit）の Inspector: アセットを選ぶと Inspector に Material が出る（Project のダブルクリックと --select-asset の共有）。エンティティを選ぶと閉じる。
 public class MaterialSelectionTests
 {
     private const string FloorLit = "Tests/Data/Inspector/Floor_Lit.mat";

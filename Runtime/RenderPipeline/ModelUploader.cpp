@@ -179,7 +179,7 @@ namespace SDEngine::RenderPipeline
         model.materials.push_back(GpuMaterial{});
 
         // MToon: マテリアルが使う埋め込みのテクスチャを載せ、ModelData::textures の番号から bindless の番号への表を作る
-        // （FR-TOON-02）。Shading Shift だけ線形で読み、ほかは sRGB。
+        // 。Shading Shift だけ線形で読み、ほかは sRGB。
         if (!mtoon.empty())
         {
             const uint32_t white_index = model.textures[0].GetSrvIndex();

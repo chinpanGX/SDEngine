@@ -4,8 +4,8 @@ using SDEngine.Editor.Core.Shell;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// <see cref="RuntimeEventRouter"/> の <c>Stats</c> の受け手。ステータスバー（FR-EDT-05）の CPU / GPU の時間と
-/// Debug Layer の表示を更新する（FR-EDT-03）。
+/// <see cref="RuntimeEventRouter"/> の <c>Stats</c> の受け手。ステータスバーの CPU / GPU の時間と
+/// Debug Layer の表示を更新する。
 /// </summary>
 public sealed class StatsHandler
 {

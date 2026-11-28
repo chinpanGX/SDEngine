@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Schema;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// Create（FR-PRJ-04）が作る、アセットの初期の中身。値は 1 か所（このクラスの定数）に置き、変えるときもここだけを直す。
+/// Create が作る、アセットの初期の中身。値は 1 か所（このクラスの定数）に置き、変えるときもここだけを直す。
 /// </summary>
 public static class NewAssetTemplates
 {
@@ -27,7 +27,7 @@ public static class NewAssetTemplates
     /// <summary>色（sRGB の 0 から 255）。Unity の新しいシーンと同じ。</summary>
     public static readonly (byte R, byte G, byte B) DirectionalLightColor = (255, 244, 214);
 
-    /// <summary>物理単位（lux。D-CNV-04）。晴れた日の太陽。</summary>
+    /// <summary>物理単位（lux）。晴れた日の太陽。</summary>
     public const double DirectionalLightIntensityLux = 100000;
 
     /// <summary>種類ごとの初期の名前と拡張子。</summary>
