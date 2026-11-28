@@ -91,12 +91,20 @@ namespace SDEngine::RenderHardwareInterface
         // 送るのは RenderPipeline の TextureUploader（D-ENG-53）。
         [[nodiscard]] static Result<std::unique_ptr<Texture>> Create(Device& device, const TextureDesc& desc);
 
+        // 3D テクスチャ（Color Grading LUT 用。D-PP-02）。ミップは 1 段。allow_unordered_access のときだけ CreateUav
+        // を呼べる。
+        [[nodiscard]] static Result<std::unique_ptr<Texture>> Create3D(Device& device, uint32_t width, uint32_t height,
+                                                                       uint32_t depth, Format format,
+                                                                       bool allow_unordered_access);
+
         ~Texture();
         Texture(const Texture&) = delete;
         Texture& operator=(const Texture&) = delete;
 
         [[nodiscard]] uint32_t GetWidth() const noexcept;
         [[nodiscard]] uint32_t GetHeight() const noexcept;
+        // 3D テクスチャの奥行き。2D は 1。
+        [[nodiscard]] uint32_t GetDepth() const noexcept;
         [[nodiscard]] Format GetFormat() const noexcept;
         [[nodiscard]] uint32_t GetMipLevels() const noexcept;
         [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
@@ -123,6 +131,11 @@ namespace SDEngine::RenderHardwareInterface
         // 番号を heap へ返すのは、GPU の完了を知っている持ち主（CreateSrv と同じ）。
         [[nodiscard]] Result<void> CreateDepthSrv(DescriptorHeap& heap);
         [[nodiscard]] bool HasSrv() const noexcept;
+        // Create3D で allow_unordered_access にしたものだけ。UAV の番号を heap から 1 つ割り当てる（Buffer::CreateUav
+        // と同じ）。
+        [[nodiscard]] Result<void> CreateUav(DescriptorHeap& heap);
+        // CreateUav を呼んだあとだけ呼べる。
+        [[nodiscard]] DescriptorIndex GetUavIndex() const noexcept;
         // CreateDepthSrv を呼んだあとだけ呼べる。
         [[nodiscard]] DescriptorIndex GetStencilSrvIndex() const noexcept;
 
@@ -143,6 +156,7 @@ namespace SDEngine::RenderHardwareInterface
         uint32_t height = 0;
         uint32_t mip_levels = 1;
         uint32_t array_size = 1;
+        uint32_t depth = 1;
         uint32_t dsv_increment = 0;
         // CreateShadowMap で作ったか（SRV の形式が R32_FLOAT になる）。
         bool is_shadow_map = false;
@@ -152,5 +166,8 @@ namespace SDEngine::RenderHardwareInterface
         DescriptorIndex srv_index = 0;
         DescriptorIndex stencil_srv_index = 0;
         bool has_srv = false;
+        DescriptorIndex uav_index = 0;
+        bool has_uav = false;
+        bool allow_unordered_access = false;
     };
 }

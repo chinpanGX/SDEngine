@@ -1,6 +1,8 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
+#include <span>
 #include <concepts>
 #include <cstdint>
 #include <string>
@@ -9,6 +11,7 @@
 #include <utility>
 
 #include "Core/Assert.h"
+#include "Core/Hash64.h"
 #include "Core/Reflection/TypeInfo.h"
 #include "Core/Reflection/ValueTypes.h"
 
@@ -31,9 +34,13 @@ namespace SDEngine::RenderPipeline
 
         // 値と override を other から写す。範囲などの、型ごとの設定は写さない。
         virtual void Assign(const VolumeParameterBase& other) = 0;
+
+        // 値のハッシュ（override は含まない）。LUT
+        // の焼き直しの判定（D-PP-02）が毎フレーム使うので、ヒープを確保しない。
+        [[nodiscard]] virtual uint64_t HashValue() const = 0;
     };
 
-    // 補間の規則（D-VOL-04、D-VOL-12、D-VOL-13）。float、Color、Vector2 は成分ごとの lerp、
+    // 補間の規則（D-VOL-04、D-VOL-12、D-VOL-13）。float、Color、Vector2、Vector4 は成分ごとの lerp、
     // それ以外（bool、enum、texture、curve）は t > 0 のとき to に置き換える。
     template <typename T> [[nodiscard]] T InterpolateValue(const T& from, const T& to, float t)
     {
@@ -50,6 +57,10 @@ namespace SDEngine::RenderPipeline
         else if constexpr (std::same_as<T, Vector2>)
         {
             return Vector2{lerp(from.x, to.x), lerp(from.y, to.y)};
+        }
+        else if constexpr (std::same_as<T, Vector4>)
+        {
+            return Vector4{lerp(from.x, to.x), lerp(from.y, to.y), lerp(from.z, to.z), lerp(from.w, to.w)};
         }
         else
         {
@@ -80,6 +91,28 @@ namespace SDEngine::RenderPipeline
             const VolumeParameter& source = Downcast(other);
             this->value = source.value;
             this->override_state = source.override_state;
+        }
+
+        [[nodiscard]] uint64_t HashValue() const override
+        {
+            if constexpr (std::same_as<T, AssetRef>)
+            {
+                return Mix64(Hash64(std::as_bytes(this->value.guid.GetBytes())) ^
+                             static_cast<uint64_t>(this->value.file_id));
+            }
+            else if constexpr (std::same_as<T, Curve>)
+            {
+                const uint64_t infinity =
+                    (static_cast<uint64_t>(static_cast<uint32_t>(this->value.pre_infinity)) << 32) |
+                    static_cast<uint32_t>(this->value.post_infinity);
+                return Mix64(Hash64(std::as_bytes(std::span(this->value.keys))) ^ infinity);
+            }
+            else
+            {
+                // float、Color、Vector2、bool、enum。パディングが無い型だけ
+                static_assert(std::is_trivially_copyable_v<T>);
+                return Hash64(std::as_bytes(std::span(&this->value, 1)));
+            }
         }
 
         // 型情報のメタ情報と、フィールドの型を、型ごとの設定で書き換える。既定では何もしない。
@@ -213,6 +246,15 @@ namespace SDEngine::RenderPipeline
       public:
         Vector2Parameter() = default;
         explicit Vector2Parameter(Vector2 initial) : VolumeParameter<Vector2>(initial)
+        {
+        }
+    };
+
+    class Vector4Parameter : public VolumeParameter<Vector4>
+    {
+      public:
+        Vector4Parameter() = default;
+        explicit Vector4Parameter(Vector4 initial) : VolumeParameter<Vector4>(initial)
         {
         }
     };

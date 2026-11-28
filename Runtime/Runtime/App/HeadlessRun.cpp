@@ -247,6 +247,11 @@ namespace SDEngine::App
             }
             request.pass_timings = &pass_timings;
         }
+        SDEngine::ExposureReport exposure_report;
+        if (options.report_exposure_path)
+        {
+            request.exposure_report = &exposure_report;
+        }
         if (options.pix_capture)
         {
             if (!pix_capture.IsAvailable())
@@ -307,6 +312,34 @@ namespace SDEngine::App
             SDEngine::LogInfo(std::format("PIX のキャプチャを書いた: {}", captured->path.string()));
         }
 
+        if (options.report_exposure_path)
+        {
+            // 最後のフレームの自動露出の報告を JSON に書く（FR-TOD-05）。
+            if (!exposure_report.is_valid)
+            {
+                SDEngine::LogError("--report-exposure: このシーンから自動露出の状態を読み戻せない");
+                return SDEngine::ExitCode::FAIL;
+            }
+            const nlohmann::json json = {{"ev", exposure_report.ev},
+                                         {"histogram", exposure_report.histogram},
+                                         {"ev_min", exposure_report.histogram_ev_min},
+                                         {"ev_max", exposure_report.histogram_ev_max},
+                                         {"settings",
+                                          {{"mode", exposure_report.mode},
+                                           {"limit_min", exposure_report.limit_min},
+                                           {"limit_max", exposure_report.limit_max},
+                                           {"low_percent", exposure_report.low_percent},
+                                           {"high_percent", exposure_report.high_percent},
+                                           {"compensation", exposure_report.compensation}}}};
+            std::ofstream file(*options.report_exposure_path, std::ios::binary | std::ios::trunc);
+            file << json.dump(2);
+            if (!file)
+            {
+                SDEngine::LogError(
+                    std::format("--report-exposure の JSON を書けない: {}", options.report_exposure_path->string()));
+                return SDEngine::ExitCode::FAIL;
+            }
+        }
         if (options.pass_timings_path)
         {
             const auto judged = WritePassTimings(*options.pass_timings_path, pass_timings,

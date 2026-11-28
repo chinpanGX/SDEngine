@@ -15,6 +15,7 @@
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/RenderScene.h"
 #include "Runtime/ModelLibrary.h"
 #include "Scene/SceneHolder.h"
 
@@ -46,6 +47,16 @@ namespace SDEngine::App
         std::optional<EditorLink::ViewCameraService> camera_service;
         std::optional<EditorLink::ChildWindowSurface> view_surface;
         std::optional<EditorLink::ViewHost> view_host;
+        // Game View（FR-GV-01。view_id 1）の子ウィンドウ。入力は受けない（InputQueue を渡さない）。
+        std::optional<EditorLink::ChildWindowSurface> game_surface;
+        std::optional<EditorLink::ViewHost> game_host;
+        // この フレームで Game View を描いたか（描いたときだけ Present する）。
+        bool game_drawn = false;
+        // UpdateScene がカメラを Scene View のものに替える前に退避した、ECS のカメラ（Game View が描く）。
+        std::optional<RenderPipeline::RenderCamera> game_camera;
+        // エディタに送り済みのメインカメラの名前。Game View の子ウィンドウが新しく繋がったときも送り直す。
+        std::string sent_main_camera_name;
+        bool game_state_sent = false;
     };
 
     void WriteCapturedFrame(RenderHardwareInterface::FrameResources& frames,

@@ -307,6 +307,14 @@ namespace SDEngine::App
             commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
             commands.Draw(3);
         }
+        if (view_tools.game_host && view_tools.game_surface->IsAttached() && render.scene_view &&
+            render.scene_view->deferred)
+        {
+            if (const auto code = DrawGameView(context, commands))
+            {
+                return code;
+            }
+        }
         RecordCapture(context, commands, back_buffer);
         // 遅れの測定: 描き終えた絵の中央の画素を読み戻しに写す（GPU の完了は待たない）。
         if (debug.latency)

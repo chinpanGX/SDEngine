@@ -60,6 +60,9 @@ namespace SDEngine::App
     std::optional<int32_t> RecordFrame(FrameContext& context, RenderHardwareInterface::CommandList& commands,
                                        RenderHardwareInterface::Texture& back_buffer);
 
+    // Game View の記録（FR-GV-01）。RecordFrame が呼ぶ。GameViewRecord.cpp。
+    std::optional<int32_t> DrawGameView(FrameContext& context, RenderHardwareInterface::CommandList& commands);
+
     // 記録のあとの仕上げ（Present、AssetReloaded、PIX、読み戻し、統計）。値があれば、その終了コードで終える。
     std::optional<int32_t> FinishFrame(FrameContext& context, RenderHardwareInterface::SwapChain& output,
                                        Result<void> recorded, FrameClock::time_point frame_start);

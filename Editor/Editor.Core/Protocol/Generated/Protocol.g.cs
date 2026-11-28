@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "fd43437d34149405";
+    public const string ProtocolHash = "1f42e0e0a4f70aa0";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -272,6 +272,16 @@ public sealed record ViewGizmos
 
     [JsonPropertyName("volume")]
     public bool Volume { get; init; } = true;
+}
+
+public sealed record ViewResolution
+{
+
+    [JsonPropertyName("width")]
+    public int Width { get; init; } = 0;
+
+    [JsonPropertyName("height")]
+    public int Height { get; init; } = 0;
 }
 
 public sealed record ViewSnap
@@ -615,6 +625,18 @@ public sealed record FocusSelection
 
     [JsonPropertyName("viewId")]
     public int ViewId { get; init; } = 0;
+}
+
+public sealed record GameViewState
+{
+    public const string MessageType = "GameViewState";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 1;
+
+    [JsonPropertyName("mainCameraName")]
+    public string MainCameraName { get; init; } = "";
 }
 
 public sealed record GizmoBegin
@@ -1197,6 +1219,15 @@ public sealed record SetViewOptions
 
     [JsonPropertyName("renderMode")]
     public RenderMode RenderMode { get; init; } = new();
+
+    [JsonPropertyName("showStats")]
+    public bool ShowStats { get; init; } = false;
+
+    [JsonPropertyName("aspect")]
+    public string Aspect { get; init; } = "free";
+
+    [JsonPropertyName("resolution")]
+    public ViewResolution Resolution { get; init; } = new();
 }
 
 public sealed record Shortcut
@@ -1356,6 +1387,9 @@ public sealed record ViewAttach
 
     [JsonPropertyName("dpi")]
     public int Dpi { get; init; } = 96;
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; init; } = "scene";
 }
 
 public sealed record ViewCamera

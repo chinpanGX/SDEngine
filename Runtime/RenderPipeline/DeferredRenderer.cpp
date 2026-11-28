@@ -12,6 +12,7 @@
 #include "Core/AutoRegistry.h"
 #include "Core/Log.h"
 #include "Core/PhysicalCamera.h"
+#include "Core/ResourceDirectory.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/Buffer.h"
@@ -46,8 +47,15 @@
 #include "RenderPipeline/Passes/GBufferPass.h"
 #include "RenderPipeline/Passes/DebugViewPass.h"
 #include "RenderPipeline/Passes/ShadowMapPass.h"
+#include "RenderPipeline/PostProcess/Overrides/Bloom.h"
+#include "RenderPipeline/PostProcess/Overrides/ColorLookup.h"
+#include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
+#include "RenderPipeline/PostProcess/LookupTextures.h"
+#include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
+#include "RenderPipeline/PostProcess/PostProcessPass.h"
+#include "RenderPipeline/ViewRenderState.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 #include "RenderPipeline/Passes/SkyPass.h"
-#include "RenderPipeline/Passes/TonemapPass.h"
 #include "RenderPipeline/Passes/TransparentPass.h"
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
 #include "RenderPipeline/RenderFeature.h"
@@ -60,6 +68,90 @@ namespace SDEngine::RenderPipeline
 {
     namespace
     {
+        // FilmGrainLookup の 0〜9 に対応する、同梱のノイズのファイル名（Runtime/Resources/PostProcess/FilmGrain/）。
+        constexpr std::array<const char*, 10> GRAIN_FILE_NAMES = {
+            "Thin1.png",   "Thin2.png",   "Medium1.png", "Medium2.png", "Medium3.png",
+            "Medium4.png", "Medium5.png", "Medium6.png", "Large01.png", "Large02.png"};
+
+        // 引けなかったとき LoadTexture は白を返す。白を掛けると一様に変わるので、0（掛けない）にする。
+        uint32_t LoadOptionalTexture(MaterialCache& materials, const AssetRef& reference, bool srgb)
+        {
+            const uint32_t index = materials.LoadTexture(reference, srgb);
+            return index == materials.GetWhiteTextureIndex() ? 0 : index;
+        }
+
+        // Color Lookup のテクスチャを引く（FR-PP-04）。条件に合わない LUT は警告を 1 回だけ出して掛けない。
+        void PrepareColorLookup(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state)
+        {
+            state.lookup_index = 0;
+            if (!stack.IsActive<ColorLookup>())
+            {
+                state.lookup_warned = false;
+                return;
+            }
+            const ColorLookup& lookup = stack.Get<ColorLookup>();
+            const uint32_t index = LoadOptionalTexture(materials, lookup.texture.value, false);
+            const auto info = materials.GetTextureInfo(lookup.texture.value);
+            if (index == 0 || !info || !IsValidLookupTexture(*info))
+            {
+                if (!state.lookup_warned)
+                {
+                    state.lookup_warned = true;
+                    LogWarning("PostProcess", "Color Lookup のテクスチャが使えない（線形、mip なし、幅 = 高さの 2 乗の "
+                                              "PNG が要る）。掛けない");
+                }
+                return;
+            }
+            state.lookup_warned = false;
+            state.lookup_index = index;
+            state.lookup_size = info->height;
+            state.lookup_contribution = lookup.contribution.value;
+        }
+
+        // Bloom の Dirt と Film Grain のテクスチャの SRV の番号を、state に入れる（FR-PP-02）。0 なら掛けない。
+        void PrepareLensTextures(const VolumeStack& stack, MaterialCache& materials, PostProcessViewState& state,
+                                 uint32_t frame)
+        {
+            state.frame = frame;
+            state.dirt_index = 0;
+            state.grain_index = 0;
+            PrepareColorLookup(stack, materials, state);
+            if (stack.IsActive<Bloom>())
+            {
+                const Bloom& bloom = stack.Get<Bloom>();
+                if (bloom.dirt_intensity.value > 0.0f && !(bloom.dirt_texture.value == AssetRef{}))
+                {
+                    state.dirt_index = LoadOptionalTexture(materials, bloom.dirt_texture.value, true);
+                }
+            }
+            if (!stack.IsActive<FilmGrain>())
+            {
+                return;
+            }
+            const FilmGrain& grain = stack.Get<FilmGrain>();
+            if (grain.type.value == FilmGrainLookup::Custom)
+            {
+                state.grain_index = LoadOptionalTexture(materials, grain.texture.value, false);
+                return;
+            }
+            const auto index = static_cast<size_t>(grain.type.value);
+            if (index >= state.grain_lookup_srv.size())
+            {
+                return;
+            }
+            if (!state.grain_lookup_loaded[index])
+            {
+                state.grain_lookup_loaded[index] = true;
+                const auto directory = GetResourceDirectory();
+                if (!directory.empty())
+                {
+                    state.grain_lookup_srv[index] = materials.LoadResourceTexture(
+                        directory / "PostProcess" / "FilmGrain" / GRAIN_FILE_NAMES[index]);
+                }
+            }
+            state.grain_index = state.grain_lookup_srv[index];
+        }
+
         namespace Rhi = RenderHardwareInterface;
 
         template <typename T> Result<T> Report(Result<T> result, std::string_view what)
@@ -162,7 +254,6 @@ namespace SDEngine::RenderPipeline
         const auto prepass = CompilePair(compiler, *directory, "DepthPrepass.hlsl");
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
         const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
-        const auto tonemap = CompilePair(compiler, *directory, "Tonemap.hlsl");
         const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
         const auto toon = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS");
         const auto toon_prepass = CompilePair(compiler, *directory, "MToonDepth.hlsl", "MToonVS", "PSDepth");
@@ -173,9 +264,8 @@ namespace SDEngine::RenderPipeline
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
-        if (!prepass || !gbuffer || !lighting || !tonemap || !transparent || !toon || !toon_prepass ||
-            !toon_transparent || !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill ||
-            !wireframe)
+        if (!prepass || !gbuffer || !lighting || !transparent || !toon || !toon_prepass || !toon_transparent ||
+            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe)
         {
             return std::unexpected(E_FAIL);
         }
@@ -358,14 +448,21 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(lighting_pso.error());
         }
         data.lighting = std::move(*lighting_pso);
-        auto tonemap_pso = Report(Rhi::GraphicsPipelineState::Create(device, *data.root, tonemap->vertex,
-                                                                     tonemap->pixel, output_format, fullscreen_options),
-                                  "Tonemap の PSO を作れない");
-        if (!tonemap_pso)
+
+        auto post_state =
+            Report(PostProcessViewState::Create(device, heap, *data.root, compiler, *directory, output_format),
+                   "PostProcess の準備ができない");
+        if (!post_state)
         {
-            return std::unexpected(tonemap_pso.error());
+            return std::unexpected(post_state.error());
         }
-        data.tonemap = std::move(*tonemap_pso);
+        renderer->post_state = std::move(*post_state);
+        renderer->post_state->encode_srgb = data.encode_srgb;
+        // Volume が渡されないときの既定: 従来の見た目を保つ PBR Neutral。
+        renderer->default_volume = std::make_unique<VolumeStack>();
+        static_cast<Tonemapping&>(
+            renderer->default_volume->GetComponent(VolumeComponentRegistry::Get().FindRequired(typeid(Tonemapping))))
+            .mode.value = TonemappingMode::PbrNeutral;
         const auto sky = CompilePair(compiler, *directory, "Sky.hlsl");
         if (!sky)
         {
@@ -598,6 +695,9 @@ namespace SDEngine::RenderPipeline
                 view.width = SIZE;
                 view.height = SIZE;
                 view.depth = state.depth.get();
+                // 撮る値は露出を掛けない輝度（使う側の Deferred Lighting がプリエクスポージャを掛ける。FR-PP-03）。
+                // 面ごとの Post がメインのビューの露出のバッファを書くと、次の面とメインのフレームの係数が狂う。
+                view.skip_exposure_and_post = true;
                 this->Render(state.graph, scene, view, models, materials, output);
                 const RenderGraph::TextureHandle scene_color = this->GetSceneColor();
                 state.graph.AddPass(
@@ -700,6 +800,9 @@ namespace SDEngine::RenderPipeline
         frame.inverse_view_projection = Invert(frame.view_projection);
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
+        // 0 なら、シェーダはプリエクスポージャを掛けない（Exposure.hlsli の GetPreExposure）。
+        frame.exposure_buffer_index =
+            view.skip_exposure_and_post ? 0u : this->active_post->exposure_state->GetSrvIndex();
         frame.screen = {static_cast<float>(view.width), static_cast<float>(view.height),
                         1.0f / static_cast<float>(view.width), 1.0f / static_cast<float>(view.height)};
         // 最初の Directional の光だけを使う。光が無いときは、光なし（色 0）。MToon にも同じ光を渡す。
@@ -709,7 +812,7 @@ namespace SDEngine::RenderPipeline
         {
             if (light.type == RenderLightType::Directional)
             {
-                toon_light = ToonLightInput::Make(light, light.to_light, d.exposure, 1.0f);
+                toon_light = ToonLightInput::Make(light, light.to_light, 1.0f, 1.0f);
                 frame.to_light = light.to_light;
                 const Float3 transmittance = SunTransmittance(scene); // 地平線の下では 0（FR-TOD-03）
                 frame.light_radiance = {light.color.x * light.intensity * transmittance.x,
@@ -866,8 +969,8 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const MToonMaterialGpu& toon_material = toon_model.mtoon_materials[toon_index];
-            const MToonObjectConstants toon_object = MakeMToonObjectConstants(
-                toon_material, item.world, item.previous_world, d.exposure, toon_light, ambient);
+            const MToonObjectConstants toon_object =
+                MakeMToonObjectConstants(toon_material, item.world, item.previous_world, 1.0f, toon_light, ambient);
             const uint64_t toon_offset = sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
             Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
             std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
@@ -1048,8 +1151,10 @@ namespace SDEngine::RenderPipeline
 
     void DeferredRenderer::Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
                                   std::span<const GpuModel> models, MaterialCache& materials,
-                                  RenderGraph::TextureHandle output)
+                                  RenderGraph::TextureHandle output, const VolumeStack* volume_stack,
+                                  ViewRenderState* view_state)
     {
+        this->active_post = view_state != nullptr ? view_state->post_state.get() : this->post_state.get();
         Check(view.depth != nullptr, "RenderView の深度が空");
         Check(view.depth->GetWidth() == view.width && view.depth->GetHeight() == view.height,
               "RenderView の大きさと深度の大きさが違う");
@@ -1067,11 +1172,10 @@ namespace SDEngine::RenderPipeline
         d.width = view.width;
         d.height = view.height;
         // カメラが無い（Scene View など）ときは、既定の物理カメラの値で露出を決める。
-        d.exposure = scene.camera
-                         ? ComputeExposureFromEv100(
-                               ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso))
-                         : ComputeExposureFromEv100(
-                               ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO));
+        d.camera_ev100 = scene.camera
+                             ? ComputeEv100(scene.camera->aperture, scene.camera->shutter_speed, scene.camera->iso)
+                             : ComputeEv100(DEFAULT_CAMERA_APERTURE, DEFAULT_CAMERA_SHUTTER_SPEED, DEFAULT_CAMERA_ISO);
+        d.dither = scene.camera && scene.camera->dithering;
         this->skinning->Prepare(scene, models);
         this->PrepareDraws(scene, view, models, materials);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
@@ -1114,16 +1218,20 @@ namespace SDEngine::RenderPipeline
         else
         {
             AddShadowMapPass(graph, d);
+            if (!view.skip_exposure_and_post)
+            {
+                AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap);
+            }
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             AddDeferredLightingPass(graph, d);
             // 空気遠近（FR-TOD-04）。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
             const auto& eye = view.camera->position;
-            this->volume_manager.Update(this->volume_stack, scene.volumes, Vector3{eye.x, eye.y, eye.z},
-                                        LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
+            this->scene_volume_manager.Update(this->scene_volume_stack, scene.volumes, Vector3{eye.x, eye.y, eye.z},
+                                              LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
             d.aerial_perspective_enabled =
-                !scene.uniform_environment && ShouldAddAerialPerspectivePasses(this->volume_stack);
+                !scene.uniform_environment && ShouldAddAerialPerspectivePasses(this->scene_volume_stack);
             AddSkyPass(graph, d);
             if (!view.skip_render_features)
             {
@@ -1143,12 +1251,39 @@ namespace SDEngine::RenderPipeline
             {
                 AddTransparentPass(graph, depth, d);
             }
-            AddTonemapPass(graph, output, d);
+            if (!view.skip_exposure_and_post)
+            {
+                PrepareLensTextures(volume_stack != nullptr ? *volume_stack : *default_volume, materials,
+                                    *this->active_post, this->render_counter);
+                this->active_post->delta_seconds = scene.delta_seconds;
+                AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
+                                     *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
+                                     output);
+            }
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
         {
             AddWireframePass(graph, output, false, d);
         }
+    }
+
+    Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState()
+    {
+        const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
+        if (!directory)
+        {
+            return std::unexpected(directory.error());
+        }
+        Rhi::ShaderCompiler compiler;
+        auto post = Report(PostProcessViewState::Create(*this->capture_device, this->heap, *this->data.root, compiler,
+                                                        *directory, this->output_format),
+                           "PostProcess の準備ができない");
+        if (!post)
+        {
+            return std::unexpected(post.error());
+        }
+        (*post)->encode_srgb = this->data.encode_srgb;
+        return std::make_unique<ViewRenderState>(std::move(*post));
     }
 
     LightingStats DeferredRenderer::CollectLightingStats()
@@ -1179,6 +1314,11 @@ namespace SDEngine::RenderPipeline
     const GBufferTargets& DeferredRenderer::GetGBufferTargets() const noexcept
     {
         return this->data.targets;
+    }
+
+    ExposureState* DeferredRenderer::GetExposureState() const noexcept
+    {
+        return this->post_state != nullptr ? this->post_state->exposure_state.get() : nullptr;
     }
 
     RenderGraph::TextureHandle DeferredRenderer::GetDebugView() const noexcept

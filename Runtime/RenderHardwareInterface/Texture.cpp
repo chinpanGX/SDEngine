@@ -234,6 +234,77 @@ namespace SDEngine::RenderHardwareInterface
         return texture;
     }
 
+    Result<std::unique_ptr<Texture>> Texture::Create3D(Device& device, uint32_t width, uint32_t height, uint32_t depth,
+                                                       Format format, bool allow_unordered_access)
+    {
+        Check(width > 0 && height > 0 && depth > 0, "3D テクスチャの大きさが 0");
+
+        D3D12_RESOURCE_DESC resource_desc = {};
+        resource_desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
+        resource_desc.Width = width;
+        resource_desc.Height = height;
+        resource_desc.DepthOrArraySize = static_cast<UINT16>(depth);
+        resource_desc.MipLevels = 1;
+        resource_desc.Format = Detail::ToDxgiFormat(format);
+        resource_desc.SampleDesc.Count = 1;
+        resource_desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+        if (allow_unordered_access)
+        {
+            resource_desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        }
+
+        constexpr D3D12_RESOURCE_STATES INITIAL_STATE = D3D12_RESOURCE_STATE_COPY_DEST;
+        auto created = device.GetMemoryAllocator().CreateResource(resource_desc, D3D12_HEAP_TYPE_DEFAULT,
+                                                                  static_cast<uint32_t>(INITIAL_STATE), nullptr);
+        if (!created)
+        {
+            return std::unexpected(created.error());
+        }
+        std::unique_ptr<Texture> texture(new Texture());
+        texture->resource = created->GetResource();
+        texture->allocation = std::move(*created);
+        texture->width = width;
+        texture->height = height;
+        texture->depth = depth;
+        texture->format = format;
+        texture->allow_unordered_access = allow_unordered_access;
+        texture->state = static_cast<uint32_t>(INITIAL_STATE);
+        texture->layout = texture->state == 0 ? ToEnhancedBarrierFromD3D12State(0).layout : LAYOUT_LEGACY;
+        return texture;
+    }
+
+    uint32_t Texture::GetDepth() const noexcept
+    {
+        return this->depth;
+    }
+
+    Result<void> Texture::CreateUav(DescriptorHeap& heap)
+    {
+        Check(this->allow_unordered_access, "allow_unordered_access でないテクスチャに UAV を作った");
+        Check(!this->has_uav, "UAV を 2 回作った");
+        const auto index = heap.AllocateResourceIndex();
+        if (!index)
+        {
+            return std::unexpected(index.error());
+        }
+        D3D12_UNORDERED_ACCESS_VIEW_DESC uav = {};
+        uav.Format = Detail::ToDxgiFormat(this->format);
+        uav.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+        uav.Texture3D.WSize = this->depth;
+        Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
+        Check(SUCCEEDED(this->resource->GetDevice(IID_PPV_ARGS(&d3d12_device))), "GetDevice に失敗した");
+        d3d12_device->CreateUnorderedAccessView(this->resource.Get(), nullptr, &uav, heap.GetResourceCpuHandle(*index));
+        this->uav_index = *index;
+        this->has_uav = true;
+        return {};
+    }
+
+    DescriptorIndex Texture::GetUavIndex() const noexcept
+    {
+        Check(this->has_uav, "UAV を作る前に番号を求めた");
+        return this->uav_index;
+    }
+
     Result<std::unique_ptr<Texture>> Texture::WrapRenderTarget(Device& device,
                                                                Microsoft::WRL::ComPtr<ID3D12Resource> resource,
                                                                Format format, uint32_t state)
@@ -354,6 +425,11 @@ namespace SDEngine::RenderHardwareInterface
         srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
         srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         srv.Texture2D.MipLevels = this->mip_levels;
+        if (this->depth > 1)
+        {
+            srv.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
+            srv.Texture3D.MipLevels = 1;
+        }
         if (this->is_shadow_map)
         {
             srv.Format = DXGI_FORMAT_R32_FLOAT;

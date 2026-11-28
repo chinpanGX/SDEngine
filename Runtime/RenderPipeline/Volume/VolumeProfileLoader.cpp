@@ -29,6 +29,7 @@ namespace SDEngine::RenderPipeline
         constexpr int32_t DEFAULT_INFINITY = 2;
 
         constexpr std::array<std::string_view, 2> KEYS_VEC2 = {"x", "y"};
+        constexpr std::array<std::string_view, 4> KEYS_VEC4 = {"x", "y", "z", "w"};
         constexpr std::array<std::string_view, 4> KEYS_COLOR = {"r", "g", "b", "a"};
         constexpr std::array<std::string_view, 4> KEYS_CURVE_KEY = {"time", "value", "inSlope", "outSlope"};
 
@@ -224,6 +225,8 @@ namespace SDEngine::RenderPipeline
             }
             case FieldType::Vec2:
                 return ReadFloats(node, KEYS_VEC2);
+            case FieldType::Vec4:
+                return ReadFloats(node, KEYS_VEC4);
             case FieldType::Color:
                 return ReadFloats(node, KEYS_COLOR);
             case FieldType::Enum: {

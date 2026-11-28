@@ -238,10 +238,11 @@ public class BasicComponentsEditTests
         Assert.Equal(
             ["Type", "Range", "Spot Angle", "Inner Spot Angle", "Color", "Intensity", "Shadow Type", "Depth Bias", "Normal Bias"],
             light.Rows.Select(row => row.Label));
+        // Dithering は FR-PP-01 で足した Camera の項目（bool。既定は off。D-DOC-101、25_Inspector.md）
         Assert.Equal(
             [
                 "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask",
-                "Aperture", "Shutter Speed", "Iso",
+                "Aperture", "Shutter Speed", "Iso", "Dithering",
             ],
             camera.Rows.Select(row => row.Label));
         Assert.True(light.HasEnabledToggle);

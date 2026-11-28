@@ -1,5 +1,5 @@
 {
-  "protocolHash": "fd43437d34149405",
+  "protocolHash": "1f42e0e0a4f70aa0",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -848,6 +848,24 @@
       ],
       "kind": "cmd",
       "type": "FocusSelection"
+    },
+    {
+      "fields": [
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": "",
+          "ftype": "string",
+          "meta": {},
+          "name": "mainCameraName"
+        }
+      ],
+      "kind": "evt",
+      "type": "GameViewState"
     },
     {
       "fields": [
@@ -1961,6 +1979,28 @@
           "meta": {},
           "name": "renderMode",
           "struct": "RenderMode"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "showStats"
+        },
+        {
+          "default": "free",
+          "ftype": "string",
+          "meta": {},
+          "name": "aspect"
+        },
+        {
+          "default": {
+            "height": 0,
+            "width": 0
+          },
+          "ftype": "struct",
+          "meta": {},
+          "name": "resolution",
+          "struct": "ViewResolution"
         }
       ],
       "kind": "cmd",
@@ -2215,6 +2255,12 @@
           "ftype": "int",
           "meta": {},
           "name": "dpi"
+        },
+        {
+          "default": "scene",
+          "ftype": "string",
+          "meta": {},
+          "name": "kind"
         }
       ],
       "kind": "cmd",
@@ -2630,6 +2676,23 @@
         }
       ],
       "name": "ViewGizmos"
+    },
+    {
+      "fields": [
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "width"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "height"
+        }
+      ],
+      "name": "ViewResolution"
     },
     {
       "fields": [

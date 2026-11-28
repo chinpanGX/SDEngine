@@ -34,11 +34,16 @@
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/DeferredRenderer.h"
+#include "RenderPipeline/Exposure.h"
+#include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
@@ -588,12 +593,18 @@ namespace SDEngine
             // false なら、Local Volume のギズモ（FR-SV-07）を描かない（test_overlay の画像は、Volume
             // のギズモを含めない）。
             bool draw_volume_gizmos = true;
+            // 空でなければ、Tests/Data/VolumeProfile/ のこの .volumeprofile を Default Profile にして、ポストプロセスの
+            // VolumeStack を作る（test_pp_*。FR-PP-01）。空なら Deferred 描画の内部の既定（PBR Neutral）を使う。
+            std::string_view default_volume_profile;
             // true なら、最後のフレームの空の環境光の SH9 の L0 の係数を読み戻してログに出す（夜の環境光の記録。
             // FR-TOD-03、D-PH-23 の (2)）。
             bool log_ambient_sh9 = false;
             // シーンの Volume が指す Volume Profile（リポジトリ直下からの相対。Volume の m_Profile と同じ文字列）。
             // 空なら、Volume は Profile 無しで描く（今までの画像を変えない）。
             std::string_view volume_profile;
+            // true なら Stopped で回す（Play のシステムを動かさず、Time Of Day
+            // の時刻を進めない。FR-TOD-05、Q-TOD-07）。
+            bool is_stopped = false;
         };
 
         // --capture-texture MotionVectors の書き出し。値は UV の単位で小さいので、この倍率で 0.5 を中心に広げる。
@@ -629,6 +640,57 @@ namespace SDEngine
             return static_cast<uint8_t>(std::lround(std::min(value, 1.0f) * 255.0f));
         }
 
+        // 露出のバッファと最後のフレームの Scene Color（Rgba16Float）から、自動露出の報告を作る（FR-TOD-05）。
+        // 度数は Shaders/PostProcess/ExposureHistogram.hlsl
+        // と同じ式で数える（掛けてあった露出係数で割って放射輝度に戻す）。 バイト数が足りないときは、is_valid
+        // が偽のまま返す。
+        ExposureReport MakeExposureReport(const std::vector<uint8_t>& state, const std::vector<uint8_t>& color,
+                                          uint32_t width, uint32_t height,
+                                          const RenderPipeline::ExposureSettings& settings)
+        {
+            ExposureReport report;
+            const size_t count = static_cast<size_t>(width) * height;
+            if (state.size() < RenderPipeline::EXPOSURE_BUFFER_SIZE || color.size() < count * 4 * sizeof(uint16_t))
+            {
+                return report;
+            }
+            float used = 1.0f;
+            std::memcpy(&used, state.data() + RenderPipeline::EXPOSURE_OFFSET_USED, sizeof(float));
+            std::memcpy(&report.ev, state.data() + RenderPipeline::EXPOSURE_OFFSET_EV, sizeof(float));
+            used = used > 0.0f ? used : 1.0f;
+            report.histogram.assign(RenderPipeline::EXPOSURE_HISTOGRAM_BIN_COUNT, 0);
+            for (uint32_t y = 0; y < height; ++y)
+            {
+                for (uint32_t x = 0; x < width; ++x)
+                {
+                    uint16_t half[4] = {};
+                    std::memcpy(half, color.data() + (static_cast<size_t>(y) * width + x) * sizeof(half), sizeof(half));
+                    const float luminance = (0.2126f * HalfToFloat(half[0]) + 0.7152f * HalfToFloat(half[1]) +
+                                             0.0722f * HalfToFloat(half[2])) /
+                                            used;
+                    const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(width);
+                    const float v = (static_cast<float>(y) + 0.5f) / static_cast<float>(height);
+                    const uint32_t weight =
+                        RenderPipeline::ComputeMeteringWeight(static_cast<int32_t>(settings.metering_mode), u, v);
+                    if (weight > 0)
+                    {
+                        report.histogram[RenderPipeline::ComputeHistogramBin(
+                            luminance, RenderPipeline::EXPOSURE_HISTOGRAM_EV_MIN,
+                            RenderPipeline::EXPOSURE_HISTOGRAM_EV_MAX)] += weight;
+                    }
+                }
+            }
+            report.histogram_ev_min = RenderPipeline::EXPOSURE_HISTOGRAM_EV_MIN;
+            report.histogram_ev_max = RenderPipeline::EXPOSURE_HISTOGRAM_EV_MAX;
+            report.mode = static_cast<int32_t>(settings.mode);
+            report.limit_min = settings.limit_min;
+            report.limit_max = settings.limit_max;
+            report.low_percent = settings.low_percent;
+            report.high_percent = settings.high_percent;
+            report.compensation = settings.compensation;
+            report.is_valid = true;
+            return report;
+        }
         // Rg16Float のモーションベクトルを Rgba8（R = 0.5 + 倍率 * x、G = 0.5 + 倍率 * y、B = 0、A = 1）にする。
         std::vector<uint8_t> EncodeMotionVectors(const std::vector<uint8_t>& source, uint32_t width, uint32_t height)
         {
@@ -741,6 +803,23 @@ namespace SDEngine
             }
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.scene.ambient = options.ambient;
+            std::optional<RenderPipeline::VolumeProfile> volume_profile;
+            RenderPipeline::VolumeStack volume_stack;
+            RenderPipeline::VolumeManager volume_manager;
+            if (!options.default_volume_profile.empty())
+            {
+                const std::filesystem::path profile_path =
+                    data_directory / "VolumeProfile" / std::filesystem::path(options.default_volume_profile);
+                auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &registry);
+                if (!loaded)
+                {
+                    LogError(std::format("Volume Profile を読めない（{} 行目）: {}", loaded.error().line,
+                                         loaded.error().message));
+                    return std::unexpected(E_FAIL);
+                }
+                volume_profile.emplace(std::move(*loaded));
+                volume_manager.SetDefaultProfile(&*volume_profile);
+            }
             extract.scene.uniform_environment = options.uniform_environment;
             // エディタ用の表示（FR-SV-02）。選択アウトラインを描くエンティティは、引数があればそれ、無ければ既定。
             const bool overlay_enabled = request.editor_overlay || options.always_editor_overlay;
@@ -886,6 +965,7 @@ namespace SDEngine
             Rhi::Texture* depth_pointer = depth->get();
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
+            const RenderPipeline::VolumeStack* volume_pointer = volume_profile ? &volume_stack : nullptr;
 
             RenderGraph::RenderGraph graph;
             graph.SetBarrierMode(barrier_mode);
@@ -915,7 +995,7 @@ namespace SDEngine
             {
                 Scene::ApplyAnimatorPoses(scene, *request.animation_time);
             }
-            const bool is_playing = request.play || !request.animation_time;
+            const bool is_playing = !options.is_stopped && (request.play || !request.animation_time);
             // --animation-time と --frames 2 以上: 1 フレーム目は姿勢のまま止め、2 フレーム目から Play で進める
             // （FR-ANIM-03。「その秒」と「1 フレーム後」を並べて撮る）。
             const bool play_after_pose = request.animation_time && frame_count >= 2;
@@ -929,6 +1009,26 @@ namespace SDEngine
                     return std::unexpected(created.error());
                 }
                 motion_readback = std::move(*created);
+            }
+            // --report-exposure: 最後のフレームの Scene Color と露出のバッファを読み戻す（FR-TOD-05）。
+            std::unique_ptr<Rhi::ReadbackBuffer> exposure_color_readback;
+            std::unique_ptr<Rhi::ReadbackBuffer> exposure_state_readback;
+            if (request.exposure_report)
+            {
+                auto color = Report(Rhi::ReadbackBuffer::Create(device, WIDTH, HEIGHT, Rhi::Format::Rgba16Float),
+                                    "Scene Color の読み戻しのバッファを作れない");
+                if (!color)
+                {
+                    return std::unexpected(color.error());
+                }
+                exposure_color_readback = std::move(*color);
+                auto state = Report(Rhi::ReadbackBuffer::CreateForBuffer(device, RenderPipeline::EXPOSURE_BUFFER_SIZE),
+                                    "露出のバッファの読み戻しのバッファを作れない");
+                if (!state)
+                {
+                    return std::unexpected(state.error());
+                }
+                exposure_state_readback = std::move(*state);
             }
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
@@ -988,8 +1088,12 @@ namespace SDEngine
                         RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
+                    if (volume_profile)
+                    {
+                        volume_manager.Update(volume_stack, {}, Vector3{}, LayerMask{});
+                    }
                     deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
-                                             *material_pointer, output);
+                                             *material_pointer, output, volume_pointer);
                     if (overlay)
                     {
                         // D-RND-01 の 16「Editor Overlay」（グリッド、選択アウトライン）と 17「ImGui」（アイコン）。
@@ -1027,6 +1131,21 @@ namespace SDEngine
                                                                                      *motion_target);
                             });
                     }
+                    if (exposure_color_readback)
+                    {
+                        const RenderGraph::TextureHandle scene_color = deferred_pointer->GetSceneColor();
+                        const Rhi::ReadbackBuffer* color_target = exposure_color_readback.get();
+                        graph.AddPass(
+                            "Readback Scene Color",
+                            [scene_color](RenderGraph::RenderGraphBuilder& builder) {
+                                builder.Read(scene_color, RenderGraph::Access::CopySource);
+                                builder.AllowPassCulling(false);
+                            },
+                            [scene_color, color_target](RenderGraph::RenderGraphContext& context) {
+                                context.GetCommandList().CopyTextureRegionToReadback(context.GetTexture(scene_color), 0,
+                                                                                     0, *color_target);
+                            });
+                    }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
                     if (averager && frame == 0)
                     {
@@ -1059,6 +1178,13 @@ namespace SDEngine
                         if (sh9_readback)
                         {
                             commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
+                        }
+                        if (exposure_state_readback && frame + 1 == frame_count)
+                        {
+                            if (RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
+                            {
+                                state->RecordCopyToReadback(commands, *exposure_state_readback);
+                            }
                         }
                         recorded = (*frames)->EndFrame();
                     }
@@ -1115,6 +1241,25 @@ namespace SDEngine
                 std::memcpy(l0.data(), bytes->data(), sizeof(l0));
                 LogInfo(std::format("環境光の SH9 の L0 の係数（放射輝度。{}）= ({:.6g}, {:.6g}, {:.6g})",
                                     options.scene_file, l0[0], l0[1], l0[2]));
+            }
+            if (request.exposure_report)
+            {
+                // 露出の状態が無い（ポストプロセスを通らない）シーンは、報告を無効のままにする。
+                if (const RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
+                {
+                    const auto state_bytes = Report(exposure_state_readback->Read(), "露出のバッファを読み戻せない");
+                    if (!state_bytes)
+                    {
+                        return std::unexpected(state_bytes.error());
+                    }
+                    const auto color_bytes = Report(exposure_color_readback->Read(), "Scene Color を読み戻せない");
+                    if (!color_bytes)
+                    {
+                        return std::unexpected(color_bytes.error());
+                    }
+                    *request.exposure_report =
+                        MakeExposureReport(*state_bytes, *color_bytes, WIDTH, HEIGHT, state->GetSettings());
+                }
             }
             auto pixels = Report((*readback)->Read(), "描いた画像を読み戻せない");
             if (!pixels)
@@ -1247,6 +1392,115 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // ポストプロセスの画像テスト（FR-PP-01。40_検証 §3.8 の
+        // test_pp_<effect>）。全効果で同じ中身のシーン（既知の基底色の 床、箱、球と Directional Light）で、Default
+        // Profile だけを替える。
+        Result<TestSceneImage> RenderPostProcessScene(Rhi::Device& device, const TestSceneRequest& request,
+                                                      std::string_view scene_file, std::string_view profile)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = scene_file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = profile});
+        }
+
+        Result<TestSceneImage> RenderGameView(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // Game View はメインカメラ（Tag=MainCamera）の絵を、ポストプロセス込みで描く（FR-GV-01）。
+            return RenderPostProcessScene(device, request, "test_game_view.scene", "test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_tonemapping.scene",
+                                          "test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorAdjustments(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_adjustments.scene",
+                                          "test_pp_color_adjustments.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpWhiteBalance(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_white_balance.scene",
+                                          "test_pp_white_balance.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpScreenSpaceLensFlare(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_screen_space_lens_flare.scene",
+                                          "test_pp_screen_space_lens_flare.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_vignette.scene", "test_pp_vignette.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpChromaticAberration(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_chromatic_aberration.scene",
+                                          "test_pp_chromatic_aberration.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpLensDistortion(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_lens_distortion.scene",
+                                          "test_pp_lens_distortion.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpFilmGrain(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_film_grain.scene",
+                                          "test_pp_film_grain.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpChannelMixer(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_channel_mixer.scene",
+                                          "test_pp_channel_mixer.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpLiftGammaGain(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_lift_gamma_gain.scene",
+                                          "test_pp_lift_gamma_gain.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpShadowsMidtonesHighlights(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_shadows_midtones_highlights.scene",
+                                          "test_pp_shadows_midtones_highlights.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpSplitToning(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_split_toning.scene",
+                                          "test_pp_split_toning.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorCurves(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_curves.scene",
+                                          "test_pp_color_curves.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpColorLookup(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_color_lookup.scene",
+                                          "test_pp_color_lookup.volumeprofile");
+        }
+
         // 空（FR-RND-05。40_検証 §3.8）。水平な地面、地平線と天頂が入るカメラ、Directional Light（100000 lux）。
         // 太陽高度 60°、15°、2° をシーンファイルで分ける。空は Volume の解決が renderer に無いため、既定値のまま。
         Result<TestSceneImage> RenderSky(Rhi::Device& device, const TestSceneRequest& request, std::string_view file,
@@ -1259,6 +1513,30 @@ namespace SDEngine
                                    .ambient = {0.0f, 0.0f, 0.0f},
                                    .asset_folder = "Material",
                                    .log_ambient_sh9 = log_ambient_sh9});
+        }
+        // 昼夜の明るさへの自動露出の追従（FR-TOD-05）。test_time_of_day_000 / _050 の写しに、Automatic の Exposure を
+        // Default Profile で入れる。Stopped で回して、時刻を進めない（Q-TOD-07）。
+        Result<TestSceneImage> RenderTimeOfDayExposure(Rhi::Device& device, const TestSceneRequest& request,
+                                                       std::string_view file)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = file,
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = "test_time_of_day_exposure.volumeprofile",
+                                   .is_stopped = true});
+        }
+
+        Result<TestSceneImage> RenderTimeOfDayExposure000(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTimeOfDayExposure(device, request, "test_time_of_day_exposure_000.scene");
+        }
+
+        Result<TestSceneImage> RenderTimeOfDayExposure050(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderTimeOfDayExposure(device, request, "test_time_of_day_exposure_050.scene");
         }
         Result<TestSceneImage> RenderSky60(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1402,7 +1680,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 31> TEST_SCENES = {
+        constexpr std::array<TestScene, 49> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1415,6 +1693,22 @@ namespace SDEngine
              {"test_render_graph", &RenderRenderGraph},
              {"test_clustered_lights", &RenderClusteredLights},
              {"test_shadows", &RenderShadows},
+             {"test_pp_tonemapping", &RenderPpTonemapping},
+             {"test_game_view", &RenderGameView},
+             {"test_pp_color_adjustments", &RenderPpColorAdjustments},
+             {"test_pp_white_balance", &RenderPpWhiteBalance},
+             {"test_pp_bloom", &RenderPpBloom},
+             {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
+             {"test_pp_vignette", &RenderPpVignette},
+             {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
+             {"test_pp_lens_distortion", &RenderPpLensDistortion},
+             {"test_pp_film_grain", &RenderPpFilmGrain},
+             {"test_pp_channel_mixer", &RenderPpChannelMixer},
+             {"test_pp_lift_gamma_gain", &RenderPpLiftGammaGain},
+             {"test_pp_shadows_midtones_highlights", &RenderPpShadowsMidtonesHighlights},
+             {"test_pp_split_toning", &RenderPpSplitToning},
+             {"test_pp_color_curves", &RenderPpColorCurves},
+             {"test_pp_color_lookup", &RenderPpColorLookup},
              {"test_toon_alpha", &RenderToonAlpha},
              {"test_toon_upper_body", &RenderToonUpperBody},
              {"test_toon_full_body", &RenderToonFullBody},
@@ -1433,7 +1727,9 @@ namespace SDEngine
              {"test_time_of_day_025", &RenderTimeOfDay025},
              {"test_time_of_day_050", &RenderTimeOfDay050},
              {"test_time_of_day_075", &RenderTimeOfDay075},
-             {"test_aerial_perspective", &RenderAerialPerspective}}};
+             {"test_aerial_perspective", &RenderAerialPerspective},
+             {"test_time_of_day_exposure_000", &RenderTimeOfDayExposure000},
+             {"test_time_of_day_exposure_050", &RenderTimeOfDayExposure050}}};
     }
 
     void SetTestDataDirectory(std::filesystem::path directory)

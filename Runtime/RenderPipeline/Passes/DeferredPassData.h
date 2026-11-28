@@ -74,7 +74,6 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> prepass[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gbuffer[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lighting;
-        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> tonemap;
         // 透明（Forward+、Premultiplied Alpha）。添字は double_sided。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> transparent[2];
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> toon[2];
@@ -155,8 +154,9 @@ namespace SDEngine::RenderPipeline
         uint32_t height = 0;
         // 出力が sRGB の形式でないとき、Tonemap のパスが sRGB の符号化をする。
         bool encode_srgb = false;
-        // Tonemap のパスが Scene Color に掛ける露出係数（Render ごとにカメラの絞り・シャッター速度・ISO から求める）。
-        float exposure = 1.0f;
+        bool dither = false; // 描くカメラの Dithering
+        // カメラの EV100（Render ごとに絞り・シャッター速度・ISO から求める）。露出（FR-PP-03）の入力。
+        float camera_ev100 = 0.0f;
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。
         uint32_t lighting_debug = 0;
         // Deferred Lighting のシェーダへ渡す環境の強さ（RenderScene の

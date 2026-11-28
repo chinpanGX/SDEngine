@@ -4,6 +4,7 @@
 #include <ranges>
 
 #include "Core/Assert.h"
+#include "Core/Hash64.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -15,6 +16,23 @@ namespace SDEngine::RenderPipeline
             this->components.push_back(registry.Create(*info));
             this->defaults.push_back(registry.Create(*info));
         }
+    }
+
+    uint64_t VolumeStack::ComputeHash() const
+    {
+        const auto combine = [](uint64_t hash, uint64_t value) { return Mix64(hash * 0x9E3779B97F4A7C15ULL + value); };
+        uint64_t hash = 0;
+        for (const auto& component : this->components)
+        {
+            hash = combine(hash, component->active ? 1 : 2);
+            for (uint32_t parameter = 0; parameter < component->GetParameterCount(); ++parameter)
+            {
+                const VolumeParameterBase& base = component->GetParameter(parameter);
+                hash = combine(hash, base.override_state ? 1 : 2);
+                hash = combine(hash, base.HashValue());
+            }
+        }
+        return hash;
     }
 
     void VolumeStack::Reset()

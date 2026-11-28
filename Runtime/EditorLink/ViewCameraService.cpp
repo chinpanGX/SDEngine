@@ -17,6 +17,31 @@ namespace SDEngine::EditorLink
         {
             return {value.x, value.y, value.z, value.w};
         }
+
+        GameViewOptions ParseGameViewOptions(const SetViewOptions& message)
+        {
+            using namespace RenderPipeline;
+            GameViewOptions options;
+            options.show_stats = message.show_stats;
+            for (size_t i = 0; i < GAME_VIEW_ASPECTS.size(); ++i)
+            {
+                const GameViewAspectInfo& info = GAME_VIEW_ASPECTS[i];
+                if (info.num != 0 && message.aspect == std::format("{}:{}", info.num, info.den))
+                {
+                    options.aspect = static_cast<GameViewAspect>(i);
+                }
+            }
+            for (size_t i = 1; i < GAME_VIEW_RESOLUTIONS.size(); ++i)
+            {
+                const GameViewResolutionInfo& info = GAME_VIEW_RESOLUTIONS[i];
+                if (message.resolution.width == static_cast<int32_t>(info.width) &&
+                    message.resolution.height == static_cast<int32_t>(info.height))
+                {
+                    options.resolution = static_cast<GameViewResolution>(i);
+                }
+            }
+            return options;
+        }
     }
 
     ViewCameraService::ViewCameraService(ViewCameraServiceOptions options, SendFunction send,
@@ -65,6 +90,10 @@ namespace SDEngine::EditorLink
                 // 本文の値で、そのビューの設定を丸ごと置き換える。
                 this->camera.SetSpeed(message->camera_speed);
                 this->view_options.Apply(*message, this->debug_view_settings);
+            }
+            else if (message->view_id == GAME_VIEW_ID)
+            {
+                this->game_view_options = ParseGameViewOptions(*message);
             }
             return true;
         }

@@ -508,6 +508,11 @@ namespace SDEngine::EditorLink
         return this->Send(MakeEnvelope(message));
     }
 
+    Result<void, SendError> EditorSession::SendGameViewState(const GameViewState& message)
+    {
+        return this->Send(MakeEnvelope(message));
+    }
+
     Result<void, SendError> EditorSession::SendStats(const Stats& message)
     {
         return this->Send(MakeEnvelope(message));

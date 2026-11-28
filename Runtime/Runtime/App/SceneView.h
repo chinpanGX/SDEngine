@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "RenderPipeline/ViewRenderState.h"
 #include "Asset/AssetRegistry.h"
 #include "EditorLink/Picking.h"
 #include "RenderGraph/RenderGraph.h"
@@ -51,6 +52,11 @@ namespace SDEngine::App
         // 選択マスク（アウトライン）と ID バッファ（クリック選択）は、まだ EditorMeshRenderer が描く。
         std::unique_ptr<SDEngine::RenderPipeline::EditorMeshRenderer> renderer;
         std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> depth;
+        // Game View（FR-GV-01）の描画の状態。Game View の子ウィンドウができて、最初に描くときに作る。
+        std::unique_ptr<SDEngine::RenderPipeline::ViewRenderState> game_view_state;
+        std::unique_ptr<SDEngine::RenderHardwareInterface::Texture> game_depth;
+        SDEngine::RenderGraph::RenderGraph game_graph;
+        SDEngine::RenderHardwareInterface::GpuMarkers game_graph_markers;
         // エディタのビューに足す表示（FR-SV-02）。エディタにつないでいるときだけ作る。作れなかったら、overlay_failed
         // を立てて 二度と作らない。textures、uploader より先に壊す。
         std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> overlay;

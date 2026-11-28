@@ -139,10 +139,10 @@ MTOON_FN float3 MToonShade(MToonSurface s, MToonLight l, MToonSh9 sh9)
 }
 
 // Scene Color に書く直前の露出の補正（決めたこと 5。ライトに掛けた露出を、Tonemap が掛ける前に割る）。
-// FR-PP-03 のあとは割らずに返す形にする（決めたこと 6）。
-MTOON_FN float3 ToonExposureCompensate(float3 color, float exposure)
+// FR-PP-03 で、割らずにそのまま返す形にした（決めたこと 11。光にプリエクスポージャを掛けるので、割り戻さない）。
+MTOON_FN float3 ToonExposureCompensate(float3 color)
 {
-    return color / exposure;
+    return color;
 }
 
 // FR-DBG-09: トゥーンのデバッグ表示の種類（ToonDebugViewMode と同じ値）。0 は表示しない。

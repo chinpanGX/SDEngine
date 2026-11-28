@@ -190,6 +190,8 @@ public static class VolumeProfileSerializer
                 return YamlNode.Scalar(value!.GetValue<bool>() ? "1" : "0");
             case "vec2":
                 return Floats(value, ["x", "y"]);
+            case "vec4":
+                return Floats(value, ["x", "y", "z", "w"]);
             case "color":
                 return Floats(value, ["r", "g", "b", "a"]);
             case "enum":
@@ -468,6 +470,8 @@ public static class VolumeProfileSerializer
                 };
             case "vec2":
                 return SceneYaml.ParseFloats(node, ["x", "y"]);
+            case "vec4":
+                return SceneYaml.ParseFloats(node, ["x", "y", "z", "w"]);
             case "color":
                 return SceneYaml.ParseFloats(node, ["r", "g", "b", "a"]);
             case "enum":

@@ -40,6 +40,7 @@ public sealed class DummyOverrideTests : IDisposable
         undo.Execute(VolumeProfileCommands.Set(document, B, "mask", true, JsonValue.Create("Assets/Textures/Mask.png")));
         undo.Execute(VolumeProfileCommands.Set(document, B, "response", true, VolumeSamples.Curve((0, 0, 0, 1), (0.5, 0.25, 1.5, -2), (1, 1, 0, 0))));
         undo.Execute(VolumeProfileCommands.Set(document, B, "center", true, new JsonArray(0.1, -0.3)));
+        undo.Execute(VolumeProfileCommands.Set(document, B, "tint", true, new JsonArray(0.2, 0.4, 0.6, 0.8)));
         undo.Execute(VolumeProfileCommands.SetActive(document, B, false));
         return document;
     }
@@ -66,7 +67,7 @@ public sealed class DummyOverrideTests : IDisposable
     }
 
     [Fact]
-    public void Together_the_two_dummy_overrides_have_all_nine_parameter_types()
+    public void Together_the_two_dummy_overrides_have_all_ten_parameter_types()
     {
         var fields = new[] { A, B }.SelectMany(type => _schema.FindVolumeOverride(type)!.Fields);
         var kinds = fields.Select(field => field.FieldType switch
@@ -80,10 +81,11 @@ public sealed class DummyOverrideTests : IDisposable
             "ref" => "Texture",
             "curve" => "Curve",
             "vec2" => "Vector2",
+            "vec4" => "Vector4",
             var other => other,
         }).Order().ToArray();
 
-        Assert.Equal(["Bool", "ClampedFloat", "Color", "Curve", "Enum", "Float", "MinFloat", "Texture", "Vector2"], kinds);
+        Assert.Equal(["Bool", "ClampedFloat", "Color", "Curve", "Enum", "Float", "MinFloat", "Texture", "Vector2", "Vector4"], kinds);
     }
 
     [Fact]

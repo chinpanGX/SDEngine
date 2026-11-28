@@ -95,6 +95,7 @@ public partial class MainWindow : Window
         var schema = SchemaDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "schema.json")));
         // Scene View（FR-SV-01）。作成メニューの位置（FR-PLC-01）が、そのカメラの記録を使うので、先に作る。
         var sceneView = new SceneViewViewModel(Selection, connection.Channel);
+        var gameView = new SDEngine.Editor.Core.GameView.GameViewViewModel(connection.Channel, paths.GameViewFile);
         // 作成メニュー（FR-HIE-03）: Hierarchy の右クリックと GameObject メニューが同じ項目を使う。作ったものは Scene View の注視点に置く（FR-PLC-01）。
         _createMenu = new CreateMenuViewModel(Scene, Selection, UndoStack, schema, new PlacementService(sceneView.CameraState));
         // 再生の口（FR-TIME-01）と Time Scale（FR-TIME-03）。
@@ -288,6 +289,7 @@ public partial class MainWindow : Window
             : type == typeof(RenderingDebuggerViewModel) ? debugger
             : type == typeof(LightingViewModel) ? _lighting
             : type == typeof(SceneViewViewModel) ? sceneView
+            : type == typeof(SDEngine.Editor.Core.GameView.GameViewViewModel) ? gameView
             : type == typeof(InspectorPanelViewModel) ? new InspectorPanelViewModel(_inspector)
             : type == typeof(HierarchyPanelViewModel) ? new HierarchyPanelViewModel(_hierarchy, _createMenu)
             : type == typeof(ProjectViewModel) ? project

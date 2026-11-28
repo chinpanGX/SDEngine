@@ -7,6 +7,7 @@
 
 #include "Core/FrameTiming.h"
 #include "Scene/Camera.h"
+#include "Scene/MainCamera.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Light.h"
 #include "Scene/LocalToWorld.h"
@@ -17,8 +18,8 @@
 #include "Scene/SkinBinding.h"
 #include "Scene/SkinnedMeshRenderer.h"
 #include "Scene/SkinningPoseSystem.h"
-#include "Scene/Vrm/VrmSkinBinder.h"
 #include "Scene/SunLight.h"
+#include "Scene/Vrm/VrmSkinBinder.h"
 #include "Scene/SystemRegistry.h"
 
 namespace SDEngine
@@ -112,9 +113,17 @@ namespace SDEngine
         RenderExtractContext& extract = GetRenderExtractContext();
         RenderPipeline::RenderScene& out = extract.scene;
         out.Clear();
+        out.delta_seconds = context.time.delta_seconds;
 
-        // カメラ: 最初の有効でアクティブなものを描く。Volume パネルの Camera
+        // カメラ: Tag が MainCamera の最初のカメラ（Hierarchy の順）を描く。無いときは、最初の有効でアクティブなカメラ
+        // （Tag を付けていないシーンの絵を変えないため。Game View は is_main
+        // が偽なら「メインカメラがありません」を出す）。 Volume パネルの Camera
         // の候補には、有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+        const std::optional<Scene::Entity> main_camera = Scene::FindMainCamera(scene);
+        if (main_camera && main_camera->Has<Scene::EntityInfo>())
+        {
+            out.main_camera_name = main_camera->Read<Scene::EntityInfo>().name;
+        }
         size_t main_camera_count = 0;
         scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
             const Scene::Camera& camera = entity.Read<Scene::Camera>();
@@ -123,13 +132,16 @@ namespace SDEngine
                 return;
             }
             const RenderPipeline::Camera render_camera = MakeCamera(GetWorld(entity), camera);
-            if (!out.camera)
+            const bool is_chosen = main_camera ? entity.GetGuid() == main_camera->GetGuid() : !out.camera.has_value();
+            if (is_chosen)
             {
                 out.camera = RenderPipeline::RenderCamera{.camera = render_camera,
                                                           .volume_mask = camera.volume_mask.bits,
                                                           .aperture = camera.aperture,
                                                           .shutter_speed = camera.shutter_speed,
-                                                          .iso = camera.iso};
+                                                          .iso = camera.iso,
+                                                          .dithering = camera.dithering,
+                                                          .is_main = main_camera.has_value()};
             }
             RenderPipeline::RenderCameraEntry entry{.entity = entity.GetGuid(),
                                                     .position = render_camera.position,

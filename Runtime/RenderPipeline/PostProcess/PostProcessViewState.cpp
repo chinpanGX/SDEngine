@@ -1,0 +1,85 @@
+#include "pch.h"
+
+#include "RenderPipeline/PostProcess/PostProcessViewState.h"
+
+#include "RenderHardwareInterface/DescriptorHeap.h"
+#include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/RootSignature.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/PostProcess/BloomPass.h"
+#include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
+#include "RenderPipeline/PostProcess/UberPass.h"
+
+namespace SDEngine::RenderPipeline
+{
+    namespace Rhi = RenderHardwareInterface;
+
+    Result<std::unique_ptr<Rhi::GraphicsPipelineState>> MakeFullscreenPipeline(
+        Rhi::Device& device, const Rhi::RootSignature& root, Rhi::ShaderCompiler& compiler,
+        const std::filesystem::path& directory, const char* file, Rhi::Format format, const char* pixel_entry)
+    {
+        const auto path = directory / "PostProcess" / file;
+        auto vertex = compiler.Compile(path, "VSMain", Rhi::ShaderStage::Vertex);
+        auto pixel = compiler.Compile(path, pixel_entry, Rhi::ShaderStage::Pixel);
+        if (!vertex || !pixel)
+        {
+            return std::unexpected(E_FAIL); // 詳細はコンパイラのログ
+        }
+        Rhi::GraphicsPipelineOptions options;
+        options.double_sided = true; // フルスクリーンの三角形は、裏表を見ない
+        return Rhi::GraphicsPipelineState::Create(device, root, *vertex, *pixel, format, options);
+    }
+
+    PostProcessViewState::PostProcessViewState() = default;
+    PostProcessViewState::~PostProcessViewState() = default;
+
+    Result<std::unique_ptr<PostProcessViewState>> PostProcessViewState::Create(
+        Rhi::Device& device, Rhi::DescriptorHeap& heap, const Rhi::RootSignature& root, Rhi::ShaderCompiler& compiler,
+        const std::filesystem::path& shader_directory, Rhi::Format output_format)
+    {
+        std::unique_ptr<PostProcessViewState> state(new PostProcessViewState());
+        state->heap = &heap;
+        state->root = &root;
+        auto lut = ColorGradingLut::Create(device, heap, root, compiler, shader_directory);
+        if (!lut)
+        {
+            return std::unexpected(lut.error());
+        }
+        state->lut = std::move(*lut);
+        auto exposure_state = ExposureState::Create(device, heap, root);
+        if (!exposure_state)
+        {
+            return std::unexpected(exposure_state.error());
+        }
+        state->exposure_state = std::move(*exposure_state);
+        auto uber = MakeFullscreenPipeline(device, root, compiler, shader_directory, "Uber.hlsl", UBER_OUTPUT_FORMAT);
+        if (!uber)
+        {
+            return std::unexpected(uber.error());
+        }
+        state->uber = std::move(*uber);
+        auto final_pass = MakeFullscreenPipeline(device, root, compiler, shader_directory, "Final.hlsl", output_format);
+        if (!final_pass)
+        {
+            return std::unexpected(final_pass.error());
+        }
+        state->final_pass = std::move(*final_pass);
+        auto color_lookup =
+            MakeFullscreenPipeline(device, root, compiler, shader_directory, "ColorLookup.hlsl", UBER_OUTPUT_FORMAT);
+        if (!color_lookup)
+        {
+            return std::unexpected(color_lookup.error());
+        }
+        state->color_lookup = std::move(*color_lookup);
+        if (auto flare = CreateScreenSpaceLensFlarePipelines(device, root, compiler, shader_directory, *state); !flare)
+        {
+            return std::unexpected(flare.error());
+        }
+        if (auto bloom = CreateBloomPipelines(device, root, compiler, shader_directory, *state); !bloom)
+        {
+            return std::unexpected(bloom.error());
+        }
+        return state;
+    }
+}

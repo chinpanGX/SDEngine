@@ -13,7 +13,7 @@ namespace SDEngine::RenderPipeline
 
     // 三角形の辺を黒で output に描く（PSO の塗りつぶしを線にする）。clear が true のときは、先に output を
     // WIREFRAME_BACKGROUND で塗る（Wireframe）。false のときは、output の今の絵に重ねる（Shaded Wireframe。
-    // AddTonemapPass のあとに呼ぶ）。
+    // AddPostProcessPasses のあとに呼ぶ）。
     void AddWireframePass(RenderGraph::RenderGraph& graph, RenderGraph::TextureHandle output, bool clear,
                           const DeferredPassData& data);
 }

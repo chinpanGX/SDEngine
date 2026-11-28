@@ -30,6 +30,16 @@ namespace SDEngine::App
             {
                 view_tools.view_host->HandleMessage(envelope);
             }
+            if (view_tools.game_host)
+            {
+                // 子ウィンドウが新しく付いたら、GameViewState を送り直す（パネルを後から開いた、付け直したとき）。
+                const bool was_attached = view_tools.game_surface && view_tools.game_surface->IsAttached();
+                view_tools.game_host->HandleMessage(envelope);
+                if (!was_attached && view_tools.game_surface && view_tools.game_surface->IsAttached())
+                {
+                    view_tools.game_state_sent = false;
+                }
+            }
             if (view_tools.camera_service)
             {
                 view_tools.camera_service->HandleMessage(envelope);
@@ -144,7 +154,8 @@ namespace SDEngine::App
                 return code;
             }
             ++context.frame;
-            if (context.connection.embedded && !context.view_tools.view_surface->IsAttached())
+            if (context.connection.embedded && !context.view_tools.view_surface->IsAttached() &&
+                !context.view_tools.game_surface->IsAttached())
             {
                 // 描き先が無い（最上位の窓は隠れている）あいだは、空回りしない。
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -184,6 +195,10 @@ namespace SDEngine::App
         if (view_tools.view_host)
         {
             view_tools.view_host->BeginFrame();
+        }
+        if (view_tools.game_host)
+        {
+            view_tools.game_host->BeginFrame();
         }
         // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
         connection.editor->PumpLogs(frame_start);
@@ -237,6 +252,23 @@ namespace SDEngine::App
         scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame());
         SendPlayValues(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
+        // Game View は、上書きする前に抽出したメインカメラで描く（FR-GV-01）。
+        SceneViewTools& tools = context.view_tools;
+        tools.game_camera = GetRenderExtractContext().scene.camera;
+        if (context.connection.editor && tools.game_host)
+        {
+            const std::string& name = GetRenderExtractContext().scene.main_camera_name;
+            // 毎フレームは比べるだけで、文字列を作らない（NFR-11）。名前を写すのは、変わったときだけ。
+            const std::string_view shown =
+                tools.game_camera && tools.game_camera->is_main ? std::string_view(name) : std::string_view();
+            if (!tools.game_state_sent || shown != tools.sent_main_camera_name)
+            {
+                tools.sent_main_camera_name = shown;
+                tools.game_state_sent = true;
+                static_cast<void>(
+                    context.connection.editor->SendGameViewState({.main_camera_name = tools.sent_main_camera_name}));
+            }
+        }
         if (context.view_tools.camera_service && !context.render.gltf_mode)
         {
             GetRenderExtractContext().scene.camera = RenderPipeline::RenderCamera{
@@ -259,6 +291,16 @@ namespace SDEngine::App
                 LogError(std::format("子ウィンドウに Present できない: {}", DescribeHresult(recorded.error())));
                 view_tools.view_host->ReportLost("PresentFailed");
                 recorded = {};
+            }
+            if (view_tools.game_drawn && view_tools.game_host)
+            {
+                view_tools.game_drawn = false;
+                const auto game_present = view_tools.game_surface->GetActiveSwapChain().Present();
+                if (!game_present && view_tools.game_surface->IsAttached())
+                {
+                    LogError(std::format("Game View に Present できない: {}", DescribeHresult(game_present.error())));
+                    view_tools.game_host->ReportLost("PresentFailed");
+                }
             }
             if (recorded && context.connection.editor)
             {

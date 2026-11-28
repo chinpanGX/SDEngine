@@ -69,6 +69,7 @@
     <ClCompile Include="App\DebugTools.cpp" />
     <ClCompile Include="App\FrameLoop.cpp" />
     <ClCompile Include="App\FrameRecord.cpp" />
+    <ClCompile Include="App\GameViewRecord.cpp" />
     <ClCompile Include="App\GraphicsContext.cpp" />
     <ClCompile Include="App\SceneSource.cpp" />
     <ClCompile Include="App\FrameSetup.cpp" />
@@ -117,12 +118,19 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
+    <!-- 同梱するデータ（Film Grain のノイズ。FR-PP-02）。exe の隣の Resources/ に、フォルダの形のまま置く -->
+    <BundledResource Include="$(SDRoot)Runtime\Resources\**\*.png" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(BundledResource)" DestinationFiles="@(BundledResource->'$(OutDir)Resources\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

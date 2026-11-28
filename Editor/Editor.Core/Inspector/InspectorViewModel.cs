@@ -48,7 +48,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
         AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
-        Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null, PlayValueStore? playValues = null)
+        Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
+        PlayValueStore? playValues = null)
     {
         _mtoonOpener = mtoonOpener;
         _pipelineOpener = pipelineOpener;

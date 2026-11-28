@@ -59,6 +59,7 @@
     <ClCompile Include="AgilitySdkExports.cpp" />
     <ClCompile Include="Common\AllocationCounter.cpp" />
     <ClCompile Include="Common\ChildProcess.cpp" />
+    <ClCompile Include="Common\ExposureReport.cpp" />
     <ClCompile Include="Common\LoopbackServer.cpp" />
     <ClCompile Include="Common\ProtocolSamples.cpp" />
     <ClCompile Include="Common\TestFiles.cpp" />
@@ -117,6 +118,16 @@
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\ExposureHistogramTests.cpp" />
+    <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\TimeOfDayExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
+    <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
+    <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
+    <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
+    <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
     <ClCompile Include="RenderPipeline\BoxProjectionTests.cpp" />
     <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
     <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
@@ -131,6 +142,11 @@
     <ClCompile Include="RenderPipeline\ClusteredLightCullingTests.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralReference.cpp" />
     <ClCompile Include="RenderPipeline\PbrNeutralTests.cpp" />
+    <ClCompile Include="RenderPipeline\AnimationCurveTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColorGradingLutReference.cpp" />
+    <ClCompile Include="RenderPipeline\ColorGradingLutTests.cpp" />
+    <ClCompile Include="RenderPipeline\ColorGradingEffectsTests.cpp" />
+    <ClCompile Include="RenderPipeline\TonemappingModeTests.cpp" />
     <ClCompile Include="RenderPipeline\MToonShadingTests.cpp" />
     <ClCompile Include="RenderPipeline\OutlineWidthTests.cpp" />
     <ClCompile Include="RenderPipeline\OutlineDepthMotionTests.cpp" />
@@ -224,6 +240,8 @@
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
+    <ClCompile Include="Scene\MainCameraTests.cpp" />
+    <ClCompile Include="RenderPipeline\GameViewLayoutTests.cpp" />
     <ClCompile Include="Scene\SunLightTests.cpp" />
     <ClCompile Include="Scene\HierarchyTests.cpp" />
     <ClCompile Include="Scene\TransformSystemTests.cpp" />
@@ -250,6 +268,7 @@
     <ClCompile Include="RenderPipeline\VolumeTestComponents.cpp" />
     <ClCompile Include="RenderPipeline\VolumeParameterTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeBlendTests.cpp" />
+    <ClCompile Include="RenderPipeline\VolumePassSkipTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeDebugPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\DisplayStatsPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
@@ -283,6 +302,7 @@
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
     <ClInclude Include="Common\ChildProcess.h" />
+    <ClInclude Include="Common\ExposureReport.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
@@ -298,6 +318,9 @@
     <ClInclude Include="Common\GpuTestContext.h" />
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
+    <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />
+    <ClInclude Include="RenderPipeline\ColorGradingTestUtilities.h" />
+    <ClInclude Include="RenderPipeline\LensDistortionReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Runtime\Core\Core.vcxproj" />
@@ -316,12 +339,16 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
+    <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>
