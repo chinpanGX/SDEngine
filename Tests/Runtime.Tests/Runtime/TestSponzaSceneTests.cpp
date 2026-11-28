@@ -125,7 +125,10 @@ namespace
             {0, 1, 0});
         camera.Add(Scn::Transform{.local_position = {CAMERA_EYE.x, CAMERA_EYE.y, CAMERA_EYE.z},
                                   .local_rotation = ToQuaternion(look)});
-        camera.Add(Scn::Camera{.field_of_view = 60.0f, .near_clip_plane = 0.1f, .far_clip_plane = 100.0f});
+        camera.Add(Scn::Camera{.field_of_view = 60.0f,
+                               .near_clip_plane = 0.1f,
+                               .far_clip_plane = 100.0f,
+                               .antialiasing = Scn::CameraAntialiasing::None});
 
         auto light = *scene.CreateEntity(EntityGuid(next + 1));
         light.Add(Scn::EntityInfo{.name = "Directional Light"});

@@ -80,6 +80,11 @@ namespace SDEngine::RenderPipeline
         {
             return std::unexpected(bloom.error());
         }
+        state->device = &device;
+        if (auto taa = CreateTemporalAntiAliasingPipeline(device, root, compiler, shader_directory, *state); !taa)
+        {
+            return std::unexpected(taa.error());
+        }
         return state;
     }
 

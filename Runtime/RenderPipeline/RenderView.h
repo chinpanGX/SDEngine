@@ -14,6 +14,8 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    struct TemporalHistory;
+
     // 1 つのビューの描画の入力（Scene View、Game View、ヘッドレスで同じ形）。
     struct RenderView
     {
@@ -37,6 +39,12 @@ namespace SDEngine::RenderPipeline
         // Reflection Probe の撮影用（FR-PP-03）。撮った値は露出を掛けない輝度で持ち、使う側のライティングが掛ける。
         // メインのビューの露出の状態（適応の履歴）も書き換えない。出力のテクスチャには何も書かない。
         bool skip_exposure_and_post = false;
+        // Anti-aliasing（FR-RND-06）。既定は None（C++ で組むテストの RenderView の絵を変えないため。D-TST-12 の
+        // (1)）。
+        AntiAliasingMode anti_aliasing = AntiAliasingMode::None;
+        // このビューの TAA の履歴。持ち主は呼ぶ側（Scene View、Game View、ヘッドレスのビューがそれぞれ 1 つ持つ）。
+        // 無いときは、anti_aliasing が TAA でも TAA を掛けない。
+        TemporalHistory* temporal_history = nullptr;
     };
 
     // RenderScene のカメラから、ビューを作る。
@@ -48,6 +56,7 @@ namespace SDEngine::RenderPipeline
         {
             view.camera = scene.camera->camera;
             view.previous_camera = scene.camera->previous_camera;
+            view.anti_aliasing = scene.camera->anti_aliasing;
         }
         view.width = width;
         view.height = height;

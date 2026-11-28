@@ -142,6 +142,7 @@ namespace SDEngine
                     .shutter_speed = camera.shutter_speed,
                     .iso = camera.iso,
                     .dithering = camera.dithering,
+                    .anti_aliasing = static_cast<RenderPipeline::AntiAliasingMode>(camera.antialiasing),
                     .is_main = main_camera.has_value(),
                     .solid_background = camera.background_type == Scene::CameraBackgroundType::SolidColor,
                     .background_color = {camera.background_color.r, camera.background_color.g,

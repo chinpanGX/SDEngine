@@ -63,6 +63,8 @@
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
+#include "RenderPipeline/TemporalAA/JitterSequence.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -801,6 +803,22 @@ namespace SDEngine::RenderPipeline
         frame.view_projection = view.camera->GetViewProjectionMatrix(aspect);
         frame.previous_view_projection = view.previous_camera.value_or(*view.camera).GetViewProjectionMatrix(aspect);
         frame.inverse_view_projection = Invert(frame.view_projection);
+        // TAA のときだけ、ラスタライズの位置にジッタを掛ける（FR-RND-06）。ほかは view_projection と同じ。
+        frame.jittered_view_projection = frame.view_projection;
+        // PP を通らないビューには掛けない（ジッタだけが残るため）。履歴を作れなければ TAA なしで描く。
+        this->active_post->taa_inputs = {};
+        if (view.anti_aliasing == AntiAliasingMode::TemporalAntiAliasing && view.temporal_history != nullptr &&
+            !view.skip_exposure_and_post &&
+            Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames, *view.temporal_history,
+                                         view.width, view.height),
+                   "TAA の履歴を作れない"))
+        {
+            this->active_post->taa_inputs.history = view.temporal_history;
+            frame.jitter = GetHaltonJitter(view.temporal_history->frame_index);
+            frame.jittered_view_projection =
+                Multiply(view.camera->GetViewMatrix(),
+                         ApplyJitter(view.camera->GetProjectionMatrix(aspect), frame.jitter, view.width, view.height));
+        }
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
         // 0 なら、シェーダはプリエクスポージャを掛けない（Exposure.hlsli の GetPreExposure）。
@@ -1269,6 +1287,8 @@ namespace SDEngine::RenderPipeline
                 this->active_post->background_color[1] = d.background_color.y;
                 this->active_post->background_color[2] = d.background_color.z;
                 this->active_post->background_depth = d.targets.depth;
+                this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
+                this->active_post->taa_inputs.depth = d.targets.depth;
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
                                      *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
                                      output);

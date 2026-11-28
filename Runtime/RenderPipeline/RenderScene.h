@@ -10,6 +10,7 @@
 #include "Core/Math.h"
 #include "Core/PhysicalCamera.h"
 #include "Core/Reflection/ValueTypes.h"
+#include "RenderPipeline/AntiAliasingMode.h"
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/ReflectionProbeData.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
@@ -100,6 +101,9 @@ namespace SDEngine::RenderPipeline
         float iso = DEFAULT_CAMERA_ISO;
         // Final パスのディザ（FR-PP-01）。Scene::Camera から写す。
         bool dithering = false;
+        // Anti-aliasing（FR-RND-06）。Scene::Camera から写す。C++ で組むテストの絵を変えないため、既定は None
+        // （D-TST-12 の (1)）。
+        AntiAliasingMode anti_aliasing = AntiAliasingMode::None;
         // Tag が MainCamera のカメラ（FR-GV-01）。Game View はこれだけを描く。
         bool is_main = false;
         // 背景（D-EDT-39）。solid_background が true なら、空があっても background_color（リニア RGB）で塗る。

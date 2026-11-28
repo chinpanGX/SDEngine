@@ -32,6 +32,7 @@ Camera:
   m_FarClipPlane: 100
   m_VolumeMask: 4294967295
   m_Dithering: 1
+  m_Antialiasing: 0
 --- !u!1 &2
 GameObject:
   serializedVersion: 1
@@ -196,3 +197,4 @@ Camera:
   m_FarClipPlane: 100
   m_VolumeMask: 4294967295
   m_Dithering: 1
+  m_Antialiasing: 0

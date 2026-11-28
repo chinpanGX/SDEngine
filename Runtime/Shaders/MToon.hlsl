@@ -76,7 +76,10 @@ ToonInterpolants MToonVS(uint id : SV_VertexID)
     const float3 previous_bind = asfloat(previous_vertices.Load3(vertex_offset));
     const float3 previous_position = TransformAffine(previous_bind, 1.0, previous0, previous1, previous2);
     ToonInterpolants output;
-    output.position = clip_position;
+    // ラスタライズの位置だけジッタを掛ける（DrawCommon.hlsli の VSMain と同じ式。FR-RND-06）。
+    precise float4 jittered_position =
+        mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_JITTERED_VIEW_PROJ));
+    output.position = jittered_position;
     output.clip_position = clip_position;
     output.previous_clip_position =
         mul(float4(previous_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_PREVIOUS_VIEW_PROJ));

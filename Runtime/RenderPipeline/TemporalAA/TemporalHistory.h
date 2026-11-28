@@ -1,0 +1,37 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "RenderHardwareInterface/Texture.h"
+
+namespace SDEngine::RenderPipeline
+{
+    // 1 つのビューの TAA の履歴（FR-RND-06）。持ち主は呼ぶ側で、フレームをまたぐ。カメラを切り替えたとき、
+    // Anti-aliasing を None から TAA にしたときは、呼ぶ側が valid を false にする（その最初のフレームは、
+    // 現在の色をそのまま履歴に書く）。大きさが変わったときは EnsureTemporalHistory が false にする。
+    struct TemporalHistory
+    {
+        // GPU の完了を待ってから解放する、作り直す前のテクスチャ。
+        struct Retired
+        {
+            std::unique_ptr<RenderHardwareInterface::Texture> texture;
+            uint64_t fence_value = 0;
+        };
+
+        // TAA の出力（R16G16B16A16_FLOAT）を 2 枚持ち、フレームごとに読む側と書く側を入れ替える。アルファには、
+        // 書いたフレームの照明が掛けた露出の係数を入れる（次のフレームで履歴の色を今の露出に合わせる）。
+        // 大きさが変わるフレームだけ作り直す（NFR-11）。
+        // shortcut: 持ち主を壊すとき SRV の番号を heap に返さない。ビューを実行中に作り直すようになったら返す。
+        std::array<std::unique_ptr<RenderHardwareInterface::Texture>, 2> color;
+        std::vector<Retired> retired;
+        uint32_t write_index = 0; // このフレームで書く側（color の添字）
+        uint32_t width = 0;
+        uint32_t height = 0;
+        // ジッタの列の番号（フレームごとに 1 進める。GetHaltonJitter に渡す）。
+        uint32_t frame_index = 0;
+        bool valid = false;
+    };
+}

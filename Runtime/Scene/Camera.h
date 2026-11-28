@@ -21,6 +21,14 @@ namespace SDEngine::Scene
         SolidColor = 1,
     };
 
+    // Anti-aliasing（FR-RND-06。URP の Camera の Anti-aliasing）。値は RenderPipeline::AntiAliasingMode と同じ
+    // （RenderExtractSystem がそのまま写す。D-ENG-62 (1)。振り直さない）。
+    enum class CameraAntialiasing : int32_t
+    {
+        None = 0,
+        TemporalAntiAliasing = 1,
+    };
+
     // カメラ（D-ECS-05。データだけ）。field_of_view は度（縦）。volume_mask は、Volume のエンティティの Layer が
     // 含まれるときだけ、その Volume が効く（13_Volume §3.2）。
     struct Camera
@@ -43,5 +51,7 @@ namespace SDEngine::Scene
         float iso = DEFAULT_CAMERA_ISO;
         // Final パスのディザ（FR-PP-01。URP の Dithering。既定は無効）。
         bool dithering = false;
+        // Anti-aliasing（FR-RND-06）。既定は TAA（25_Inspector の Camera の注）。
+        CameraAntialiasing antialiasing = CameraAntialiasing::TemporalAntiAliasing;
     };
 }

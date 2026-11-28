@@ -56,6 +56,8 @@
     <ClCompile Include="PostProcess\Overrides\ColorAdjustments.cpp" />
     <ClCompile Include="PostProcess\Overrides\ExposureOverride.cpp" />
     <ClCompile Include="PostProcess\ExposureState.cpp" />
+    <ClCompile Include="TemporalAA\JitterSequence.cpp" />
+    <ClCompile Include="TemporalAA\TemporalAntiAliasingPass.cpp" />
     <ClCompile Include="PostProcess\Overrides\Tonemapping.cpp" />
     <ClCompile Include="PostProcess\Overrides\WhiteBalance.cpp" />
     <ClCompile Include="PostProcess\Overrides\ChannelMixer.cpp" />
@@ -104,6 +106,10 @@
     <ClInclude Include="PostProcess\Overrides\ColorAdjustments.h" />
     <ClInclude Include="PostProcess\Overrides\ExposureOverride.h" />
     <ClInclude Include="PostProcess\ExposureState.h" />
+    <ClInclude Include="AntiAliasingMode.h" />
+    <ClInclude Include="TemporalAA\JitterSequence.h" />
+    <ClInclude Include="TemporalAA\TemporalHistory.h" />
+    <ClInclude Include="TemporalAA\TemporalAntiAliasingPass.h" />
     <ClInclude Include="PostProcess\Overrides\Tonemapping.h" />
     <ClInclude Include="PostProcess\Overrides\WhiteBalance.h" />
     <ClInclude Include="PostProcess\Overrides\ChannelMixer.h" />

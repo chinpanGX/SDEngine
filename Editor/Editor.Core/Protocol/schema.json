@@ -1,5 +1,5 @@
 {
-  "schemaHash": "fe702cfea0f9a128",
+  "schemaHash": "fd02e9c0b6943bff",
   "builtinAssets": {
     "assets": [
       {
@@ -173,6 +173,13 @@
           "ftype": "bool",
           "meta": {},
           "name": "dithering"
+        },
+        {
+          "default": "TemporalAntiAliasing",
+          "enum": "CameraAntialiasing",
+          "ftype": "enum",
+          "meta": {},
+          "name": "antialiasing"
         }
       ],
       "formerNames": [],
@@ -754,6 +761,19 @@
         },
         {
           "name": "Quarter",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "CameraAntialiasing",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "TemporalAntiAliasing",
           "value": 1
         }
       ]
