@@ -303,3 +303,56 @@ TEST_CASE("messages that are not for the camera are left alone")
 
     CHECK_FALSE(fixture.service.HandleMessage(MakeEnvelope(SDEngine::EditorLink::QueryView{})));
 }
+
+// FR-PLAY-01: Game View への InjectInput は、Scene View のカメラに混ぜず、Game View の入力として取り出せる。
+TEST_CASE("InjectInput for the Game View goes to the game input and leaves the scene camera")
+{
+    Fixture fixture;
+    const QueryViewCameraResult before = fixture.Query();
+
+    REQUIRE(fixture.service.HandleMessage(MakeEnvelope(InjectInput{
+        .view_id = SDEngine::EditorLink::GAME_VIEW_ID,
+        .events = {Mouse(InputEventKind::MouseDown, InputMouseButton::Right, 100, 100),
+                   Mouse(InputEventKind::MouseMove, InputMouseButton::Right, 140, 100),
+                   Key(InputEventKind::KeyDown, 'F')},
+    })));
+
+    // Scene View のカメラは動かず、ショートカット（F）もエディタに返さない。
+    CHECK(fixture.Query().yaw == before.yaw);
+    CHECK(fixture.Sent(Shortcut::TYPE_NAME).empty());
+
+    const auto game_input = fixture.service.DrainGameInput();
+    REQUIRE(game_input.size() == 3);
+    CHECK(game_input[0].type == SDEngine::InputEventType::MouseDown);
+    CHECK(game_input[2].type == SDEngine::InputEventType::KeyDown);
+    CHECK(game_input[2].key == 'F');
+    // 取り出したら空になる。
+    CHECK(fixture.service.DrainGameInput().empty());
+
+    // Scene View への入力は、Game View の入力に混ざらない。
+    fixture.Inject({Key(InputEventKind::KeyDown, 'W')});
+    CHECK(fixture.service.DrainGameInput().empty());
+}
+
+TEST_CASE("InjectInput for the Game View is refused without test mode")
+{
+    Fixture fixture(false);
+    REQUIRE(fixture.service.HandleMessage(MakeEnvelope(InjectInput{
+        .view_id = SDEngine::EditorLink::GAME_VIEW_ID,
+        .events = {Key(InputEventKind::KeyDown, '2')},
+    })));
+    CHECK(fixture.service.DrainGameInput().empty());
+}
+
+TEST_CASE("focus events in the Scene View queue do not reach the camera or the shortcuts")
+{
+    // ViewHost は、フォーカスの変化も InputQueue に積む（FR-PLAY-01）。Scene View は読み飛ばす。
+    Fixture fixture(false);
+    int observed = 0;
+    fixture.service.SetInputObserver([&observed](const SDEngine::InputEvent&) { ++observed; });
+    fixture.service.GetInputQueue().Push({.type = SDEngine::InputEventType::FocusGained});
+    fixture.service.GetInputQueue().Push({.type = SDEngine::InputEventType::FocusLost});
+    fixture.service.Update(0.0f, Clock::now());
+    CHECK(observed == 0);
+    CHECK(fixture.Sent(Shortcut::TYPE_NAME).empty());
+}

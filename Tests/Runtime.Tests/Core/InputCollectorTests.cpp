@@ -1,0 +1,129 @@
+#include <doctest/doctest.h>
+
+#include "Core/InputCollector.h"
+
+// FR-PLAY-01: Game View の入力を、フレームごとの値にまとめる。
+namespace
+{
+    using SDEngine::InputEvent;
+    using SDEngine::InputEventType;
+    using SDEngine::MouseButton;
+
+    // ウィンドウの MouseMove は、クライアント座標（絶対の位置）で届く。
+    InputEvent MouseMoveTo(float x, float y)
+    {
+        return {.type = InputEventType::MouseMove, .x = x, .y = y};
+    }
+
+    InputEvent Wheel(float steps)
+    {
+        return {.type = InputEventType::MouseWheel, .wheel = steps};
+    }
+
+    InputEvent Key(InputEventType type, int32_t key)
+    {
+        return {.type = type, .key = key};
+    }
+
+    InputEvent Button(InputEventType type, MouseButton button)
+    {
+        return {.type = type, .button = button};
+    }
+
+    InputEvent Of(InputEventType type)
+    {
+        return {.type = type};
+    }
+}
+
+TEST_CASE("input collector sums mouse motion and wheel steps over one frame")
+{
+    SDEngine::InputCollector collector;
+    // 最初の位置は基準になるだけで、移動量には入らない。
+    const InputEvent events[] = {
+        MouseMoveTo(100, 100),
+        MouseMoveTo(110, 100),
+        MouseMoveTo(115, 97),
+        Wheel(+1),
+        Wheel(+1),
+        Key(InputEventType::KeyDown, '2'),
+    };
+    collector.Collect(events);
+    const SDEngine::InputFrame frame = collector.TakeFrame();
+    CHECK(frame.mouse_delta == SDEngine::Int2{15, -3});
+    CHECK(frame.wheel_steps == 2.0f);
+    CHECK(frame.pressed.Test('2'));
+    CHECK(frame.down.Test('2'));
+
+    // 取り出したら、次のフレームの移動量、ホイール、「押した瞬間」は 0。押したままのキーは残る。
+    const SDEngine::InputFrame next = collector.TakeFrame();
+    CHECK(next.mouse_delta == SDEngine::Int2{0, 0});
+    CHECK(next.wheel_steps == 0.0f);
+    CHECK_FALSE(next.pressed.Test('2'));
+    CHECK(next.down.Test('2'));
+
+    // 次のフレームの移動は、前のフレームの最後の位置から数える。
+    const InputEvent more[] = {MouseMoveTo(120, 100), Key(InputEventType::KeyUp, '2')};
+    collector.Collect(more);
+    const SDEngine::InputFrame third = collector.TakeFrame();
+    CHECK(third.mouse_delta == SDEngine::Int2{5, 3});
+    CHECK_FALSE(third.down.Test('2'));
+}
+
+TEST_CASE("input collector tracks the right button and ignores keys out of range")
+{
+    SDEngine::InputCollector collector;
+    const InputEvent events[] = {
+        Button(InputEventType::MouseDown, MouseButton::Left),
+        Button(InputEventType::MouseDown, MouseButton::Right),
+        Key(InputEventType::KeyDown, -1),
+        Key(InputEventType::KeyDown, 256),
+    };
+    collector.Collect(events);
+    SDEngine::InputFrame frame = collector.TakeFrame();
+    CHECK(frame.right_button);
+    CHECK_FALSE(frame.down.Test(-1));
+    CHECK_FALSE(frame.down.Test(256));
+
+    const InputEvent release[] = {Button(InputEventType::MouseUp, MouseButton::Right)};
+    collector.Collect(release);
+    CHECK_FALSE(collector.TakeFrame().right_button);
+}
+
+TEST_CASE("focus follows the last focus event in the frame")
+{
+    SDEngine::InputCollector collector;
+    CHECK_FALSE(collector.TakeFrame().has_focus);
+
+    const InputEvent gained_then_lost[] = {Of(InputEventType::FocusGained), Of(InputEventType::FocusLost)};
+    collector.Collect(gained_then_lost);
+    CHECK_FALSE(collector.TakeFrame().has_focus);
+
+    const InputEvent lost_then_gained[] = {Of(InputEventType::FocusLost), Of(InputEventType::FocusGained)};
+    collector.Collect(lost_then_gained);
+    CHECK(collector.TakeFrame().has_focus);
+    // フォーカスは、次のイベントが来るまで残る。
+    CHECK(collector.TakeFrame().has_focus);
+}
+
+TEST_CASE("losing focus releases the held keys and the right button")
+{
+    SDEngine::InputCollector collector;
+    // 押したままフォーカスを失うと WM_KEYUP が来ないので、FocusLost で離したことにする。
+    const InputEvent events[] = {
+        Of(InputEventType::FocusGained),
+        Key(InputEventType::KeyDown, 'W'),
+        Button(InputEventType::MouseDown, MouseButton::Right),
+        MouseMoveTo(10, 10),
+        Of(InputEventType::FocusLost),
+    };
+    collector.Collect(events);
+    const SDEngine::InputFrame frame = collector.TakeFrame();
+    CHECK_FALSE(frame.down.Test('W'));
+    CHECK_FALSE(frame.right_button);
+
+    // 戻ってきたあとの最初の位置は、基準になるだけ（離れているあいだの移動で飛ばない）。
+    const InputEvent back[] = {Of(InputEventType::FocusGained), MouseMoveTo(500, 400), MouseMoveTo(501, 400)};
+    collector.Collect(back);
+    CHECK(collector.TakeFrame().mouse_delta == SDEngine::Int2{1, 0});
+}

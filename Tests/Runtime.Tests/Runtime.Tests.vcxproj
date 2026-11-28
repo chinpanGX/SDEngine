@@ -169,6 +169,7 @@
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
+    <ClCompile Include="Core\InputCollectorTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
     <ClCompile Include="Core\FrameStatsTests.cpp" />
     <ClCompile Include="Core\MathTests.cpp" />
@@ -248,6 +249,7 @@
     <ClCompile Include="Scene\SystemScheduleTests.cpp" />
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
+    <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />

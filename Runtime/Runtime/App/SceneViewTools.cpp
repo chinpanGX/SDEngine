@@ -228,6 +228,7 @@ namespace SDEngine::App
             view_tools.view_host->SetInputQueue(&view_tools.camera_service->GetInputQueue());
             view_tools.game_surface.emplace(*graphics.device, *graphics.swap_chain);
             view_tools.game_host.emplace(*view_tools.game_surface, MakeSendFn(connection), EditorLink::GAME_VIEW_ID);
+            view_tools.game_host->SetInputQueue(&view_tools.camera_service->GetGameInputQueue());
         }
         // ギズモが先に入力を見る（FR-SV-05）。
         view_tools.camera_service->SetInputObserver([&view_tools, &graphics](const auto& event) {

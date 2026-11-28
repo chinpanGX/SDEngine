@@ -304,3 +304,21 @@ TEST_CASE("view messages round-trip through the envelope")
     CHECK(attach->width == 1202);
     CHECK(attach->dpi == 144);
 }
+
+// FR-PLAY-01: フォーカスの変化は、キーと同じ InputQueue にも、届いた順に積む。
+TEST_CASE("focus changes are pushed to the input queue in order with the keys")
+{
+    Fixture fixture;
+    SDEngine::InputQueue queue;
+    fixture.host.SetInputQueue(&queue);
+
+    fixture.surface.events.on_focus(true);
+    fixture.surface.events.on_input({.type = SDEngine::InputEventType::KeyDown, .key = '2'});
+    fixture.surface.events.on_focus(false);
+
+    const std::vector<SDEngine::InputEvent> events = queue.Drain();
+    REQUIRE(events.size() == 3);
+    CHECK(events[0].type == SDEngine::InputEventType::FocusGained);
+    CHECK(events[1].type == SDEngine::InputEventType::KeyDown);
+    CHECK(events[2].type == SDEngine::InputEventType::FocusLost);
+}

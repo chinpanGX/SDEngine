@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <functional>
+#include <span>
 #include <vector>
 
 #include "Core/Input.h"
@@ -66,6 +67,15 @@ namespace SDEngine::EditorLink
         {
             return this->queue;
         }
+
+        // Game View の入力（FR-PLAY-01）。子ウィンドウの入力と、view_id が GAME_VIEW_ID の InjectInput が入る。
+        // Scene View の入力（GetInputQueue）とは混ぜない。
+        [[nodiscard]] InputQueue& GetGameInputQueue() noexcept
+        {
+            return this->game_queue;
+        }
+        // たまった Game View の入力を取り出す。返す範囲は、次に呼ぶまで有効。メインスレッドで、フレームに 1 回呼ぶ。
+        [[nodiscard]] std::span<const InputEvent> DrainGameInput();
         [[nodiscard]] SceneCameraController& GetCamera() noexcept
         {
             return this->camera;
@@ -113,12 +123,15 @@ namespace SDEngine::EditorLink
         InputObserver input_observer;
         InputQueue queue;
         InputInjector injector;
+        InputQueue game_queue;
+        InputInjector game_injector;
         ShortcutFilter shortcut_filter;
         SceneCameraController camera;
         ViewOptions view_options;
         GameViewOptions game_view_options;
         RenderPipeline::DebugViewSettings debug_view_settings;
         std::vector<InputEvent> drained;
+        std::vector<InputEvent> game_drained;
         uint64_t sent_revision = 0;
         // 描画モードとデバッグ表示（debug_view_settings）で、エディタへ送った版。Rendering
         // Debugger（FR-DBG-07）の変更を伝える。

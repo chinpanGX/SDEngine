@@ -14,6 +14,7 @@
 namespace SDEngine::Scene
 {
     class Scene;
+    struct PlayInput;
 
     // 毎フレーム、段階の順にシステムを実行する。並列にはしない（Q-ECS-04）。
     // システムの実体は作るときに作って持ち、Run では確保しない（D-ENG-37）。
@@ -28,9 +29,10 @@ namespace SDEngine::Scene
         // のシステムを飛ばす（D-ECS-09）。 advance.is_step のフレームは、経過時間を STEP_DELTA_SECONDS にする。
         // システムに渡す経過時間には、GameClock の Time Scale を掛ける（FR-TIME-03）。
         void Run(Scene& scene, bool is_playing);
-        void Run(Scene& scene, FrameAdvance advance);
+        // play_input は、SystemContext::play_input としてシステムに渡す（FR-PLAY-01。無ければ nullptr）。
+        void Run(Scene& scene, FrameAdvance advance, PlayInput* play_input = nullptr);
         // 前のフレームからの経過時間（コマ送りのフレームでは使わない）を外から渡す。テストは固定の値で回せる。
-        void Run(Scene& scene, FrameAdvance advance, float raw_delta_seconds);
+        void Run(Scene& scene, FrameAdvance advance, float raw_delta_seconds, PlayInput* play_input = nullptr);
 
         // Time Scale を持つ時計。EditorLink が SetTimeScale を受けて、フレームの先頭で値を変える。
         [[nodiscard]] GameClock& GetGameClock();

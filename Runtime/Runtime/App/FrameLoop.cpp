@@ -249,7 +249,13 @@ namespace SDEngine::App
         TaskScheduler::GetCurrent().BeginFrame();
         context.graphics.hot_reload->Update();
         // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
-        scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame());
+        // Game View の入力を、再生中の入力に渡す（FR-PLAY-01）。Scene View の入力とは別のキュー。
+        if (context.view_tools.camera_service)
+        {
+            scene.play_input.collector.Collect(context.view_tools.camera_service->DrainGameInput());
+        }
+        scene.play_input.play_state = scene.play_controller.GetState();
+        scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(), &scene.play_input);
         SendPlayValues(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
         // Game View は、上書きする前に抽出したメインカメラで描く（FR-GV-01）。
