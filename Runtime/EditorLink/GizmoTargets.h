@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "Core/Guid.h"
+#include "Core/Math.h"
+#include "Core/Reflection/ValueTypes.h"
+#include "EditorLink/Protocol/Messages.h"
+#include "EditorLink/SelectionBounds.h"
+
+namespace SDEngine::Scene
+{
+    class Entity;
+    class Scene;
+}
+
+namespace SDEngine::EditorLink
+{
+    // ドラッグの対象 1 つ。
+    struct GizmoTarget
+    {
+        Guid guid;
+        // 今のワールド行列（ドラッグが始まるまでは、毎フレーム読み直す。始まったら開始の値）。
+        Matrix4x4 world;
+        // 親のワールド行列の逆（根は単位）。ドラッグの開始に決める。
+        Matrix4x4 parent_inverse;
+        // ドラッグの開始のローカル Transform。
+        Vector3 start_position;
+        Quaternion start_rotation;
+        Vector3 start_scale{1.0f, 1.0f, 1.0f};
+        // 今のローカル Transform（Scene に書く値）。
+        Vector3 position;
+        Quaternion rotation;
+        Vector3 scale{1.0f, 1.0f, 1.0f};
+        // 最後に送ったローカル Transform。
+        Vector3 last_position;
+        Quaternion last_rotation;
+        Vector3 last_scale{1.0f, 1.0f, 1.0f};
+    };
+
+    // ドラッグの対象の収集と、ギズモの行列（GizmoController の部品。NFR-14）。
+    // 道具の状態（選択、主の選択、Pivot、軸の向き）は、GizmoController が引数で渡す。
+    struct GizmoTargets
+    {
+        // ワールド行列。LocalToWorld が無ければ、Transform を親へたどって求める（システムが回る前）。
+        [[nodiscard]] static Matrix4x4 GetWorld(Scene::Scene& scene, const Scene::Entity& entity, int32_t depth = 0);
+
+        // 選択から、ドラッグの対象（ほかの選択の子孫でないもの）を集める。1 つも無ければ false。
+        [[nodiscard]] bool CollectTargets(Scene::Scene& scene, std::span<const Guid> selection);
+        // 対象（targets）から、ギズモの行列（Pivot か Center の位置と、local_axes のときの向き）を作る。
+        // Center の箱を求め直したら、selection_dirty を false にする。
+        [[nodiscard]] Matrix4x4 ComputeGizmoMatrix(Scene::Scene& scene, std::span<const Guid> selection,
+                                                   const std::optional<Guid>& primary, GizmoPivot pivot,
+                                                   bool local_axes, bool& selection_dirty,
+                                                   const MeshBoundsFunction& mesh_bounds);
+
+        std::vector<GizmoTarget> targets;
+        // Center の箱の中心のキャッシュ（メッシュの頂点を毎フレーム調べないため）。
+        bool center_valid = false;
+        Float3 center_cache;
+        std::vector<Matrix4x4> center_cache_worlds;
+    };
+}
