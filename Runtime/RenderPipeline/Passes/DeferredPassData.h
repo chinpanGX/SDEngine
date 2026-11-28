@@ -155,6 +155,10 @@ namespace SDEngine::RenderPipeline
         uint32_t height = 0;
         // 出力が sRGB の形式でないとき、Tonemap のパスが sRGB の符号化をする。
         bool encode_srgb = false;
+        // 背景の色（D-EDT-39）。fill_background が true なら、Tonemap のパスが、何も描かれていない画素（深度 0）を
+        // background_color（リニア RGB。露出とトーンマップを通さない）で塗る。Render ごとに決める。
+        bool fill_background = false;
+        Float3 background_color = {0, 0, 0};
         // Tonemap のパスが Scene Color に掛ける露出係数（Render ごとにカメラの絞り・シャッター速度・ISO から求める）。
         float exposure = 1.0f;
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割。FR-DBG-07）。

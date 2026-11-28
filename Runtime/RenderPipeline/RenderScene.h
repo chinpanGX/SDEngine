@@ -97,6 +97,11 @@ namespace SDEngine::RenderPipeline
         float aperture = DEFAULT_CAMERA_APERTURE;
         float shutter_speed = DEFAULT_CAMERA_SHUTTER_SPEED;
         float iso = DEFAULT_CAMERA_ISO;
+        // 背景（D-EDT-39）。solid_background が true なら、空があっても background_color（リニア RGB）で塗る。
+        // false（Skybox）なら、空が無いときだけ塗る。Scene::Camera から RenderExtractSystem が写す。
+        bool solid_background = false;
+        Float3 background_color = {DEFAULT_CAMERA_BACKGROUND_R, DEFAULT_CAMERA_BACKGROUND_G,
+                                   DEFAULT_CAMERA_BACKGROUND_B};
     };
 
     // Rendering Debugger の Volume パネル（FR-DBG-06）の Camera の候補 1 つ分。ECS のカメラのほか、Scene View
@@ -146,4 +151,7 @@ namespace SDEngine::RenderPipeline
         // 中身を空にする。確保した容量は残す。ambient は変えない。
         void Clear() noexcept;
     };
+
+    // 背景を塗る色（リニア RGB。D-EDT-39）。値が無ければ、空を描いたままにする。カメラが無いときは塗らない。
+    [[nodiscard]] std::optional<Float3> ResolveBackgroundColor(const RenderScene& scene) noexcept;
 }

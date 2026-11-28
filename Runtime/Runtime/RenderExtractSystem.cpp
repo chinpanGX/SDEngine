@@ -125,11 +125,15 @@ namespace SDEngine
             const RenderPipeline::Camera render_camera = MakeCamera(GetWorld(entity), camera);
             if (!out.camera)
             {
-                out.camera = RenderPipeline::RenderCamera{.camera = render_camera,
-                                                          .volume_mask = camera.volume_mask.bits,
-                                                          .aperture = camera.aperture,
-                                                          .shutter_speed = camera.shutter_speed,
-                                                          .iso = camera.iso};
+                out.camera = RenderPipeline::RenderCamera{
+                    .camera = render_camera,
+                    .volume_mask = camera.volume_mask.bits,
+                    .aperture = camera.aperture,
+                    .shutter_speed = camera.shutter_speed,
+                    .iso = camera.iso,
+                    .solid_background = camera.background_type == Scene::CameraBackgroundType::SolidColor,
+                    .background_color = {camera.background_color.r, camera.background_color.g,
+                                         camera.background_color.b}};
             }
             RenderPipeline::RenderCameraEntry entry{.entity = entity.GetGuid(),
                                                     .position = render_camera.position,
