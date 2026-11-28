@@ -136,4 +136,15 @@ public class AddComponentTests
         vm.AddCommand.Execute(item);
         Assert.True(scene.HasComponent(entity, "ClipKeyInput"));
     }
+
+    [Fact]   // FR-PLAY-03: C++ が出した型情報（schema.json）の Orbit Camera が、Camera に出て追加できる
+    public void Orbit_Camera_is_listed_under_Camera_and_can_be_added()
+    {
+        var (scene, entity, _, vm) = AddComponentFixture.OpenWithScene(SampleScenes.LoadSchema());
+        var item = vm.Categories.Single(category => category.Name == "Camera").Items
+            .Single(candidate => candidate.TypeName == "OrbitCamera");
+        Assert.Equal("Orbit Camera", item.DisplayName);
+        vm.AddCommand.Execute(item);
+        Assert.True(scene.HasComponent(entity, "OrbitCamera"));
+    }
 }

@@ -251,6 +251,8 @@
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
+    <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
+    <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
     <ClCompile Include="Scene\PlayStopTests.cpp" />
     <ClCompile Include="Scene\StepFrameTests.cpp" />
     <ClCompile Include="Scene\GameClockTests.cpp" />
@@ -304,6 +306,7 @@
   <ItemGroup>
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\ExposureReport.h" />
     <ClInclude Include="Core\AutoRegistryTestEntry.h" />

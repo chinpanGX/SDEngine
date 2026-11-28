@@ -68,6 +68,9 @@
     <ClCompile Include="GameClock.cpp" />
     <ClCompile Include="PlayController.cpp" />
     <ClCompile Include="ClipKeyInput.cpp" />
+    <ClCompile Include="OrbitCamera.cpp" />
+    <ClCompile Include="OrbitCameraMath.cpp" />
+    <ClCompile Include="OrbitCameraSystem.cpp" />
     <ClCompile Include="ClipKeyInputSystem.cpp" />
     <ClCompile Include="PlayInputSystem.cpp" />
     <ClCompile Include="SystemRegistry.cpp" />
@@ -119,6 +122,10 @@
     <ClInclude Include="GameClock.h" />
     <ClInclude Include="PlayController.h" />
     <ClInclude Include="ClipKeyInput.h" />
+    <ClInclude Include="OrbitCamera.h" />
+    <ClInclude Include="OrbitCameraMath.h" />
+    <ClInclude Include="OrbitCameraState.h" />
+    <ClInclude Include="OrbitCameraSystem.h" />
     <ClInclude Include="ClipKeyInputSystem.h" />
     <ClInclude Include="PlayInput.h" />
     <ClInclude Include="PlayInputSystem.h" />

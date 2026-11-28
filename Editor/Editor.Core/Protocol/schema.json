@@ -1,5 +1,5 @@
 {
-  "schemaHash": "bd73b057b8604f68",
+  "schemaHash": "db293e455790ef67",
   "builtinAssets": {
     "assets": [
       {
@@ -382,6 +382,27 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "MeshRenderer"
+    },
+    {
+      "category": "Camera",
+      "classId": 114,
+      "fields": [
+        {
+          "default": null,
+          "ftype": "ref",
+          "meta": {},
+          "name": "target",
+          "ref": {
+            "kind": "entity",
+            "requires": [
+              "Transform"
+            ]
+          }
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "OrbitCamera"
     },
     {
       "category": "Rendering",
