@@ -20,7 +20,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine
 {
-    // 値の変更から Scene View の絵に出るまでの遅れの測定（NFR-10。`--measure-latency <出力>`）。
+    // 値の変更から Scene View の絵に出るまでの遅れの測定（`--measure-latency <出力>`）。
     // 毎フレーム、Present の前に、描き先の中央の画素を読み戻しのバッファにコピーする（測る間だけ。GPU
     // の完了は待たない）。 GPU が終えたコピーを順に読み、変更を反映したフレームの前の色から変わった最初のフレームを N1
     // にする（LatencyProbe）。 100 組がそろったら、N0、N1 を JSON に書く。メインスレッドだけで使う。

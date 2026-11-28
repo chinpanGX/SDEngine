@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-/// <summary>仕様書 25_Inspector の S-09（Inspector: Material（Lit））の要素の名前と並び。</summary>
+/// <summary>Inspector: Material（Lit）の要素の名前と並び。</summary>
 internal static class S09
 {
     /// <summary>ヘッダ（アセットの名前と「(Material)」）。</summary>
@@ -17,8 +17,8 @@ internal static class S09
     ];
 }
 
-// 受け入れ条件（FR-INS-08）: S-09 の要素が、仕様書の S-09 の並びと名前で存在する（画素は判定しない）。
-// 本物の Editor.exe を --test-scene Tests/Scenes/inspector_basic.scene --select-asset Tests/Data/Inspector/Floor_Lit.mat で起動する（D-PH-37）。
+// Material（Lit）の Inspector: 要素が、決まった並びと名前で存在する（画素は判定しない）。
+// 本物の Editor.exe を --test-scene Tests/Scenes/inspector_basic.scene --select-asset Tests/Data/Inspector/Floor_Lit.mat で起動する。
 public class LitMaterialInspectorUiTests
 {
     private const string Scene = "Tests/Scenes/inspector_basic.scene";
@@ -61,7 +61,7 @@ public class LitMaterialInspectorUiTests
     }
 }
 
-// 受け入れ条件（FR-INS-08）: Mesh Renderer の Materials 欄の Open ボタンを Invoke パターンで押すと、Material の Inspector が開く。
+// Material（Lit）の Inspector: Mesh Renderer の Materials 欄の Open ボタンを Invoke パターンで押すと、Material の Inspector が開く。
 // Open は GUID の表（Assets/ の走査）で .mat を引くので、Assets/ に .mat と .meta を一時的に置き、そこを指すシーンを一時フォルダに作る。
 public class MaterialOpenButtonUiTests
 {

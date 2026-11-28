@@ -14,9 +14,9 @@ public sealed record PickerItem(string Name, string Detail, object? Value)
 }
 
 /// <summary>
-/// 選択リスト（Unity の Object Picker と同じ形。FR-INS-07）。検索欄、None、欄に合うものの一覧を出し、行をダブルクリックで
+/// 選択リスト（Unity の Object Picker と同じ形）。検索欄、None、欄に合うものの一覧を出し、行をダブルクリックで
 /// 割り当てて閉じる。アセット参照の欄とエンティティ参照の欄が使う。アセットの探し方は Project の検索の仕組み
-/// （<see cref="AssetReferenceCatalog"/>。FR-PRJ-07）で、サブアセットは親のアセットと別の行で並ぶ。
+/// （<see cref="AssetReferenceCatalog"/>）で、サブアセットは親のアセットと別の行で並ぶ。
 /// 割り当ては <c>assign</c> が行う（欄の確定。Undo 1 回）。
 /// </summary>
 public sealed partial class AssetPickerViewModel : ObservableObject

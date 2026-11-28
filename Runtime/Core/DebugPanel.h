@@ -16,7 +16,7 @@
 
 namespace SDEngine
 {
-    // Rendering Debugger のウィジェットの種類（Q-DBG-01）。
+    // Rendering Debugger のウィジェットの種類。
     enum class DebugWidgetKind : uint8_t
     {
         Enum,
@@ -33,7 +33,7 @@ namespace SDEngine
     // 定義の JSON に書く widget の名前（enum、bool、int、float は型情報と同じ ftype で表すので、widget は書かない）。
     [[nodiscard]] std::string_view ToString(DebugWidgetKind kind);
 
-    // 型情報の meta と同じ語彙（21_通信と同期 3.4 節）。書かなかった項目は定義に出さない。
+    // 型情報の meta と同じ語彙。書かなかった項目は定義に出さない。
     struct DebugWidgetMeta
     {
         std::optional<float> min;
@@ -120,7 +120,7 @@ namespace SDEngine
         nlohmann::json values = nlohmann::json::object();
     };
 
-    // デバッグパネル 1 つ。パネルは SDENGINE_DEBUG_PANEL で 1 ファイルだけで足せる（D-EDT-09）。
+    // デバッグパネル 1 つ。パネルは SDENGINE_DEBUG_PANEL で 1 ファイルだけで足せる。
     // 呼ぶのはメインスレッドだけ。
     class IDebugPanel
     {
@@ -203,7 +203,7 @@ namespace SDEngine
 
     // 1 つのパネルの定義を JSON にする。形: {"name", "widgets": [{"name", "ftype", "meta", "visibleIf", "widget",
     // "enum", "enumValues", "enumIds", "columns", "length"}]}（型情報のフィールドと同じ name、ftype、meta、visibleIf
-    // に、 Debugger 専用の widget、columns、length を足す。notes C §8.4）。
+    // に、 Debugger 専用の widget、columns、length を足す）。
     [[nodiscard]] nlohmann::json WriteDebugPanelDefinition(const DebugPanelDefinition& definition);
 
     // 自己登録の一覧にある名前のパネルの定義。無ければ null。
@@ -213,7 +213,7 @@ namespace SDEngine
     [[nodiscard]] nlohmann::json WriteDebugPanelDefinitions(DebugPanels& panels);
 }
 
-// パネルの型を、静的な初期化で一覧に登録する（D-EDT-09）。.cpp のファイルの先頭の階層（無名の名前空間の中でもよい）に、
+// パネルの型を、静的な初期化で一覧に登録する。.cpp のファイルの先頭の階層（無名の名前空間の中でもよい）に、
 // 型ごとに 1 回書く。パネルの名前は、Describe の SetName で決める。
 //   SDENGINE_DEBUG_PANEL(DisplayStatsPanel);
 // 静的ライブラリの中のパネルは、リンクで消えないよう /WHOLEARCHIVE で残す（SDENGINE_AUTO_REGISTER と同じ）。

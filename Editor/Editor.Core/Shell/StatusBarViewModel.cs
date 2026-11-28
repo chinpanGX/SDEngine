@@ -4,8 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace SDEngine.Editor.Core.Shell;
 
 /// <summary>
-/// ステータスバー。左に最新のログ、中央に接続状態、右に CPU / GPU 時間と Debug Layer の状態（S-01）。
-/// 値は、それぞれの要件の側から、下の関数でつなぐ（FR-EDT-12 のログ、FR-EDT-13 の接続状態、FR-EDT-03 の <c>Stats</c>）。
+/// ステータスバー。左に最新のログ、中央に接続状態、右に CPU / GPU 時間と Debug Layer の状態。
+/// 値は、それぞれの機能の側から、下の関数でつなぐ（ログ、接続状態、<c>Stats</c>）。
 /// </summary>
 public sealed partial class StatusBarViewModel : ObservableObject
 {
@@ -41,7 +41,7 @@ public sealed partial class StatusBarViewModel : ObservableObject
     public void SetStats(double cpuMs, double gpuMs, bool debugLayerEnabled, int debugLayerErrorCount)
     {
         CpuText = string.Create(CultureInfo.InvariantCulture, $"CPU {cpuMs:F2} ms");
-        // 負の値は、まだ測っていない（Stats の gpuMs。FR-EDT-03）。
+        // 負の値は、まだ測っていない（Stats の gpuMs）。
         GpuText = gpuMs < 0 ? "GPU - ms" : string.Create(CultureInfo.InvariantCulture, $"GPU {gpuMs:F2} ms");
         if (!debugLayerEnabled)
         {

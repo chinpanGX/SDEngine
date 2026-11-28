@@ -18,8 +18,8 @@ namespace SDEngine
     // のパスは大文字小文字を区別しないため）。
     [[nodiscard]] std::string NormalizePathKey(std::string_view path);
 
-    // フォルダ（サブフォルダを含む）の変更を、別のスレッドで受け取る（FR-RHI-05）。
-    // 受け取るスレッドは StartThread で作る（D-ENG-38）。メインスレッドは TakeChangedPaths で一覧を受け取る。
+    // フォルダ（サブフォルダを含む）の変更を、別のスレッドで受け取る。
+    // 受け取るスレッドは StartThread で作る。メインスレッドは TakeChangedPaths で一覧を受け取る。
     class FileWatcher
     {
       public:
@@ -31,11 +31,11 @@ namespace SDEngine
 
         // 前に呼んだあとに、追加、書き込み、名前の変更があったファイルの絶対パス（UTF-8）。同じパスは 1 回だけ。
         // 返した span は、次に呼ぶまで有効。メンバの std::vector
-        // を入れ替えて使い回し、定常状態で確保しない（D-ENG-37）。
+        // を入れ替えて使い回し、定常状態で確保しない。
         [[nodiscard]] std::span<const std::string> TakeChangedPaths();
 
         // 前に呼んだあとに、削除、または名前の変更で無くなったファイルとフォルダの絶対パス（UTF-8）。同じパスは 1
-        // 回だけ。 返した span は、次に呼ぶまで有効（FR-PRJ-03。.meta の削除と移動を GUID の表に反映するため）。
+        // 回だけ。 返した span は、次に呼ぶまで有効（.meta の削除と移動を GUID の表に反映するため）。
         [[nodiscard]] std::span<const std::string> TakeRemovedPaths();
 
       private:

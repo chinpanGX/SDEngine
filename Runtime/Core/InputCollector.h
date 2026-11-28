@@ -43,7 +43,7 @@ namespace SDEngine
         std::bitset<KEY_COUNT> bits;
     };
 
-    // 1 フレームぶんの入力をまとめた値（FR-PLAY-01）。
+    // 1 フレームぶんの入力をまとめた値。
     struct InputFrame
     {
         // 押したままのキー。
@@ -60,8 +60,8 @@ namespace SDEngine
         bool has_focus = false;
     };
 
-    // InputQueue から取り出した入力を、フレームごとの値にまとめる（FR-PLAY-01）。
-    // 固定の大きさの状態だけを持ち、確保しない（D-ENG-37）。メインスレッドで使う。
+    // InputQueue から取り出した入力を、フレームごとの値にまとめる。
+    // 固定の大きさの状態だけを持ち、確保しない。メインスレッドで使う。
     class InputCollector
     {
       public:

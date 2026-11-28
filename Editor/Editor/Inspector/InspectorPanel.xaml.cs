@@ -7,7 +7,7 @@ using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.Inspector;
 
-/// <summary>Inspector パネルの画面（FR-INS-01）。ViewModel は <see cref="InspectorPanelViewModel"/>（中身は InspectorViewModel）。</summary>
+/// <summary>Inspector パネルの画面。ViewModel は <see cref="InspectorPanelViewModel"/>（中身は InspectorViewModel）。</summary>
 [EditorPanelView(typeof(InspectorPanelViewModel))]
 public partial class InspectorPanel : UserControl
 {
@@ -27,7 +27,7 @@ public partial class InspectorPanel : UserControl
         }
     }
 
-    // Add Component は、開くたびに新しい ViewModel を作る（検索文字が空から始まる。FR-INS-04）。閉じたら捨てる。
+    // Add Component は、開くたびに新しい ViewModel を作る（検索文字が空から始まる）。閉じたら捨てる。
     private void OnAddComponentClick(object sender, RoutedEventArgs e)
     {
         if ((DataContext as InspectorPanelViewModel)?.Inspector?.CreateAddComponent() is { } popup)

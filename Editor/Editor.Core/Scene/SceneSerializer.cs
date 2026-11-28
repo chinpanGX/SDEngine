@@ -10,9 +10,9 @@ namespace SDEngine.Editor.Core.Scene;
 public readonly record struct SceneLoadResult(int EntityCount, bool Migrated);
 
 /// <summary>
-/// シーンのファイル（YAML。Unity と同じ形）の読み書き（FR-EDT-09）。形と読み書きの本体は <see cref="SceneYaml"/>（FR-ECS-06）で、
+/// シーンのファイル（YAML。Unity と同じ形）の読み書き。形と読み書きの本体は <see cref="SceneYaml"/> で、
 /// ここは、読むときに古い版を移行し（<see cref="SceneMigrator"/>）、書くときにファイルを壊さないよう一時ファイルを経由する。
-/// すべてのフィールドを明示して書き、版は型ごとの <c>serializedVersion</c>（D-ENG-59 (E)）。
+/// すべてのフィールドを明示して書き、版は型ごとの <c>serializedVersion</c>。
 /// 文字コードは UTF-8（BOM なし）、改行は LF。
 /// </summary>
 public sealed class SceneSerializer
@@ -77,7 +77,7 @@ public sealed class SceneSerializer
     /// ファイルを読んで、<paramref name="scene"/> の中身を入れ替える。保存先をそのファイルにし、未保存の印を消す。
     /// ただし古い版を移行した、またはパスの参照を GUID に直したときは、保存するとファイルが変わるので、未保存のままにする。
     /// </summary>
-    /// <param name="database">GUID の表。あれば、パスで保存した Volume の <c>profile</c> を GUID に直す（FR-PRJ-05）。</param>
+    /// <param name="database">GUID の表。あれば、パスで保存した Volume の <c>profile</c> を GUID に直す。</param>
     /// <exception cref="FileNotFoundException">ファイルが無い。</exception>
     /// <exception cref="IOException">ファイルを読めない。</exception>
     /// <exception cref="SceneYamlException">ファイルの形が違う。</exception>

@@ -7,7 +7,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 露出のモード（FR-PP-03）。値は Shaders/PostProcess/ExposureAdapt.hlsl と合わせる。
+    // 露出のモード。値は Shaders/PostProcess/ExposureAdapt.hlsl と合わせる。
     enum class ExposureMode : int32_t
     {
         Fixed = 0,
@@ -36,8 +36,7 @@ namespace SDEngine::RenderPipeline
         Progressive = 1,
     };
 
-    // HDRP の Exposure。項目、既定値、範囲の出典（HDRP 17 のドキュメント）:
-    // https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Override-Exposure.html
+    // HDRP の Exposure。項目、既定値、範囲の出典は HDRP 17 のドキュメント。
     // Metering の Average、Spot、Center Weighted と Compensation、Limit、Adaptation、Histogram の百分率は動く。
     // Mask、Procedural、Luminance Source、Curve Remapping は値を持つだけで、使うと警告を 1 回だけ出す。
     // 既定のモードは Physical Camera（メインカメラの絞り、シャッター速度、ISO から決める）。

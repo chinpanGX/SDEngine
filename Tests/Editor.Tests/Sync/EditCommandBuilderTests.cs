@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Sync;
 
-// 受け入れ条件 1: C# の送信（FR-EDT-03）。見本は C++ の SceneCommandApplierTests と同じファイル（Tests/Data/Protocol/messages/。D-TST-09）。
+// C# の送信。見本は C++ の SceneCommandApplierTests と同じファイル（Tests/Data/Protocol/messages/）。
 public sealed class EditCommandBuilderTests : IDisposable
 {
     private static readonly EntityId Root = EntityId.Parse("000000000000000000000000000000a1");
@@ -47,7 +47,7 @@ public sealed class EditCommandBuilderTests : IDisposable
         return component;
     }
 
-    /// <summary>送ったメッセージの本文が、共有の見本の本文と同じか（epoch と seq は FR-EDT-14 の SyncSession が付ける）。</summary>
+    /// <summary>送ったメッセージの本文が、共有の見本の本文と同じか（epoch と seq は SyncSession が付ける）。</summary>
     private static void AssertMatchesSample(Envelope sent, string sampleName)
     {
         var sample = Envelope.Parse(RepoFile.ReadTestData(Path.Combine("messages", sampleName + ".json")));

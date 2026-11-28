@@ -95,7 +95,7 @@ namespace
     }
 }
 
-// 受け入れ条件 2（FR-EDT-14）
+// 1 フレームに Ack は 1 つ
 TEST_CASE("one Ack per frame carries the last applied seq and the rejected commands")
 {
     Fixture fixture;
@@ -151,7 +151,7 @@ TEST_CASE("a command of a future epoch is dropped with NeedResync(EpochStale)")
     CHECK(fixture.holder.Get().GetEntityCount() == 0);
 }
 
-// 仕様書 21_通信と同期 ack の rejected（N-21-02）: 古い epoch の命令は適用せず EpochStale で返す。今の epoch
+// ack の rejected: 古い epoch の命令は適用せず EpochStale で返す。今の epoch
 // は止めない。
 TEST_CASE("a command of an old epoch is rejected with EpochStale without stopping the current epoch")
 {
@@ -281,7 +281,7 @@ TEST_CASE("DigestCheck at a seq answers match, and a different value answers mis
     CHECK(results[1].digest == digest);
 }
 
-// 受け入れ条件 5 の部品: 同じ Profile を全体送り直しで送っても、読み込みは 1 回
+// 同じ Profile を全体送り直しで送っても、読み込みは 1 回
 TEST_CASE("sending the same referenced profile again does not load it again")
 {
     Fixture fixture;
@@ -314,7 +314,7 @@ TEST_CASE("the scene digest with the referenced profile is checked at SyncEnd")
     CHECK(failed[0].code == SyncFailCode::DigestMismatch);
 }
 
-// NFR-10: 反映した命令の seq と、反映したフレームの番号（N0）を測定の側に知らせる。
+// 反映した命令の seq と、反映したフレームの番号（N0）を測定の側に知らせる。
 TEST_CASE("the applied-command observer gets the seq and the frame of each applied command")
 {
     struct Seen
@@ -349,7 +349,7 @@ TEST_CASE("the applied-command observer gets the seq and the frame of each appli
     CHECK(seen[1].type == "SetFields");
 }
 
-// FR-INS-08: Material の編集（DocPatch / DocSet）
+// Material の編集（DocPatch / DocSet）
 TEST_CASE("DocPatch and DocSet reach the document edit handlers and are acked")
 {
     Fixture fixture;
@@ -395,7 +395,7 @@ TEST_CASE("DocPatch is rejected with BadValue when no handler is set or the hand
     CHECK(acks[0].rejected[1].code == RejectCode::BadValue);
 }
 
-// FR-INS-08: つなぎ直しの全体送りに入った Material の SyncDoc は、DocSet の反映先へ回り、Scene の取り込みを止めない。
+// つなぎ直しの全体送りに入った Material の SyncDoc は、DocSet の反映先へ回り、Scene の取り込みを止めない。
 TEST_CASE("a Material SyncDoc in a whole-scene send reaches the DocSet handler")
 {
     Fixture fixture;

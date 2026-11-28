@@ -14,7 +14,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // 接続のメッセージ（notes C §3.2）。型名は C# に生成される record の名前と同じ。
+    // 接続のメッセージ。型名は C# に生成される record の名前と同じ。
     // 整数は型情報が int32 だけなので、seq と frameIndex は int32 に収まる範囲で使う。
 
     struct Hello
@@ -34,7 +34,7 @@ namespace SDEngine::EditorLink
         static constexpr std::string_view TYPE_NAME = "HelloAck";
     };
 
-    // Busy は作らない。2 本目の接続は HelloReject を送らずに閉じる（D-EDT-16）。
+    // Busy は作らない。2 本目の接続は HelloReject を送らずに閉じる。
     enum class HelloRejectCode : int32_t
     {
         ProtocolMismatch,
@@ -50,7 +50,7 @@ namespace SDEngine::EditorLink
         std::string message;
     };
 
-    // 初期化の進捗（21_通信と同期 3.4 節の起動）。エディタは、これが来るたびに「進捗が止まった」の待ちを延ばす。
+    // 初期化の進捗（起動のとき）。エディタは、これが来るたびに「進捗が止まった」の待ちを延ばす。
     // stage は段階の名前（Device、Shaders、Assets など）。percent は 0〜100、分からないときは負の値。
     struct InitProgress
     {
@@ -98,8 +98,8 @@ namespace SDEngine::EditorLink
         std::string reason;
     };
 
-    // ギズモのツールの状態（21_通信と同期 3.4 節、notes C §3 の制御のコマンド。最新が勝つので seq は付けない）。
-    // ランタイムは受け取ると、ギズモの種類、基準点、座標系を切り替える（FR-SV-05）。
+    // ギズモのツールの状態（制御のコマンド。最新が勝つので seq は付けない）。
+    // ランタイムは受け取ると、ギズモの種類、基準点、座標系を切り替える。
     enum class GizmoTool : int32_t
     {
         Hand,
@@ -129,8 +129,8 @@ namespace SDEngine::EditorLink
         GizmoSpace space = GizmoSpace::Global;
     };
 
-    // ---- ドキュメントの命令（21_通信と同期 3.4 節。epoch と seq は Envelope が持つ。通し番号と ack は FR-EDT-14）----
-    // エンティティは、エディタが発番した GUID（ハイフンなし小文字 32 桁の文字列）で指す（U-04）。
+    // ---- ドキュメントの命令（epoch と seq は Envelope が持つ。通し番号と ack は全体送り直しと同期の確認が使う）----
+    // エンティティは、エディタが発番した GUID（ハイフンなし小文字 32 桁の文字列）で指す。
     // 「親が無い（根）」は、空の文字列で書く。
 
     struct CreateEntity
@@ -208,7 +208,7 @@ namespace SDEngine::EditorLink
 
     // ---- 制御のコマンド（seq 無し。最新が勝つ）----
 
-    // 選択（Scene View のアウトライン用。FR-SV-02）。ドキュメントの命令ではなく、digest の対象外。
+    // 選択（Scene View のアウトライン用）。ドキュメントの命令ではなく、digest の対象外。
     struct SetSelection
     {
         static constexpr std::string_view TYPE_NAME = "SetSelection";
@@ -217,7 +217,7 @@ namespace SDEngine::EditorLink
         std::string primary;
     };
 
-    // 再生の状態（21_通信と同期 3.4 節、notes C §3.4。最新が勝つので seq は付けない）。state は "stopped" / "playing" /
+    // 再生の状態（最新が勝つので seq は付けない）。state は "stopped" / "playing" /
     // "paused"。 step_frame は、state が "paused" のときだけ意味がある（真なら 1 フレームだけ進めて、Paused に戻る）。
     struct SetPlayState
     {
@@ -227,7 +227,7 @@ namespace SDEngine::EditorLink
         bool step_frame = false;
     };
 
-    // Time Scale（FR-TIME-03。制御のコマンドなので最新が勝ち、seq は付けない）。システムに渡す経過時間全体に掛ける。
+    // Time Scale（制御のコマンドなので最新が勝ち、seq は付けない）。システムに渡す経過時間全体に掛ける。
     // 0〜4 への丸めはエディタが行い、ランタイムは受け取った値をそのまま使う。
     struct SetTimeScale
     {
@@ -248,7 +248,7 @@ namespace SDEngine::EditorLink
     };
 
     // level は "Trace"、"Debug"、"Info"、"Warning"、"Error" など。time は UTC のミリ秒（Unix 時刻）。
-    // シェーダのコンパイルエラーは category = "Shader" にして、asset に GUID を入れる（FR-EDT-12）。
+    // シェーダのコンパイルエラーは category = "Shader" にして、asset に GUID を入れる。
     struct LogEntryMessage
     {
         std::string level;
@@ -279,7 +279,7 @@ namespace SDEngine::EditorLink
         int32_t debug_layer_error_count = 0;
     };
 
-    // ランタイムのシステムが再生中に変えた値 1 つ（FR-TOD-02。エディタは Inspector の表示だけに使う）。
+    // ランタイムのシステムが再生中に変えた値 1 つ（エディタは Inspector の表示だけに使う）。
     struct PlayValueEntry
     {
         std::string entity;
@@ -288,7 +288,7 @@ namespace SDEngine::EditorLink
         nlohmann::json value;
     };
 
-    // 再生中に変わった値を 0.1 秒ごとにまとめて送る（D-PH-31）。
+    // 再生中に変わった値を 0.1 秒ごとにまとめて送る。
     struct PlayValues
     {
         static constexpr std::string_view TYPE_NAME = "PlayValues";
@@ -369,7 +369,7 @@ namespace SDEngine::EditorLink
         Vector3 normal;
     };
 
-    // モデル（glTF）のノード構成を問い合わせる（Q-EDT-17。FR-PLC-02）。guid はモデルのアセットの
+    // モデル（glTF）のノード構成を問い合わせる。guid はモデルのアセットの
     // GUID。ランタイムが元ファイル を読んで答える。エンティティの GUID は、エディタが発番する（応答には無い）。
     struct QueryNodeTree
     {
@@ -381,9 +381,9 @@ namespace SDEngine::EditorLink
     // found が false のときは、error に理由（GUID の表に無い、読めない、など）を入れ、配列は空。
     // nodes: ノードの並び。1 つは { index, name, parent（根は -1）, mesh（無ければ -1）, skin（無ければ -1）,
     // translation（3）, rotation（クォータニオン x, y, z, w）, scale（3）
-    // }。座標は左手系（D-CNV-01）。親は子より前に並ぶとは限らない。 meshes: メッシュの並び。1 つは { index, name,
+    // }。座標は左手系。親は子より前に並ぶとは限らない。 meshes: メッシュの並び。1 つは { index, name,
     // materials（プリミティブごとのマテリアルの番号。無ければ -1） }。 materials: マテリアルの並び。1 つは { index,
-    // name }。 skins: skin の並び。1 つは { joints（ノードの番号の並び。JOINTS の番号の順） }（FR-TOON-05）。
+    // name }。 skins: skin の並び。1 つは { joints（ノードの番号の並び。JOINTS の番号の順） }。
     struct QueryNodeTreeResult
     {
         static constexpr std::string_view TYPE_NAME = "QueryNodeTreeResult";
@@ -417,7 +417,7 @@ namespace SDEngine::EditorLink
         nlohmann::json components = nlohmann::json::object();
     };
 
-    // 次のフレームを PNG に書く（FR-EDT-09。D-EDT-16）。ランタイムが描いた絵を取り出す、テスト用の問い合わせ。
+    // 次のフレームを PNG に書く。ランタイムが描いた絵を取り出す、テスト用の問い合わせ。
     // view_id は描くビュー（Scene View の接続まで、ランタイムの窓 1 つだけなので 0）。path は書く PNG の絶対パス。
     // editor_overlay が false なら、ギズモ、グリッド、Stats などエディタ用の表示を消して書く（ランタイムは、その
     // フレームだけ、エディタ用の表示を描かない）。応答は CaptureFrameResult。
@@ -441,10 +441,10 @@ namespace SDEngine::EditorLink
         std::string error;
     };
 
-    // ---- PIX のキャプチャ（FR-DBG-08。D-PH-31 の決めたこと 3）----
+    // ---- PIX のキャプチャ ----
 
     // 次のフレームを PIX でキャプチャする（Rendering Debugger の上の行の Capture (PIX)）。ファイルは、ランタイムが
-    // Build/Captures/ に日時の名前で書く（D-ENG-52）。結果は PixCaptured。
+    // Build/Captures/ に日時の名前で書く。結果は PixCaptured。
     struct CapturePix
     {
         static constexpr std::string_view TYPE_NAME = "CapturePix";
@@ -470,8 +470,8 @@ namespace SDEngine::EditorLink
         std::string error;
     };
 
-    // ---- Rendering Debugger（FR-DBG-01。21_通信と同期 3.4 節、29_RenderingDebugger 3.5 節）----
-    // パネルの定義と値は、実行時に形が決まるので JSON のまま運ぶ（仮 ID D-ENG-70）。
+    // ---- Rendering Debugger ----
+    // パネルの定義と値は、実行時に形が決まるので JSON のまま運ぶ。
 
     // 全パネルの定義を取る。応答は DebugGetPanelsResult。
     struct DebugGetPanels
@@ -543,8 +543,8 @@ namespace SDEngine::EditorLink
         int32_t revision = 0;
     };
 
-    // Render Graph のグラフの情報（FR-RG-06）。本文は RenderGraph の ToJson と同じ passes、resources、accesses の
-    // 3 つの配列。グラフの構成が変わったときと、SetRenderGraphLive で Paused にしたときに送る（Q-DBG-02）。
+    // Render Graph のグラフの情報。本文は RenderGraph の ToJson と同じ passes、resources、accesses の
+    // 3 つの配列。グラフの構成が変わったときと、SetRenderGraphLive で Paused にしたときに送る。
     struct RenderGraphSnapshot
     {
         static constexpr std::string_view TYPE_NAME = "RenderGraphSnapshot";
@@ -563,13 +563,13 @@ namespace SDEngine::EditorLink
         bool live = true;
     };
 
-    // ---- Scene View の埋め込み（FR-SV-01。21_通信と同期 3.4 節）----
+    // ---- Scene View の埋め込み ----
     // 大きさは、すべて物理ピクセル。view_id は、Scene View が 0（ほかのビューは、足す要件が決める）。
 
     inline constexpr int32_t SCENE_VIEW_ID = 0;
     inline constexpr int32_t GAME_VIEW_ID = 1;
 
-    // クリック選択の結果（FR-SV-04。D-EDT-16）。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
+    // クリック選択の結果。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
     // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が null。ctrl と shift
     // は、押した時点の 修飾キー。
     struct Picked
@@ -583,7 +583,7 @@ namespace SDEngine::EditorLink
         bool shift = false;
     };
 
-    // エディタの入れ物の子ウィンドウとして、ランタイムの描画先を作る。parent_hwnd は HWND の値（D-EDT-04 の注記）。
+    // エディタの入れ物の子ウィンドウとして、ランタイムの描画先を作る。parent_hwnd は HWND の値。
     // 0 は単独のウィンドウ（--no-embed）なので、エディタは送らない。
     struct ViewAttach
     {
@@ -594,11 +594,11 @@ namespace SDEngine::EditorLink
         int32_t width = 0;
         int32_t height = 0;
         int32_t dpi = 96;
-        // ビューの種類。"scene"（省略時）か "game"（FR-GV-01）。
+        // ビューの種類。"scene"（省略時）か "game"。
         std::string kind = "scene";
     };
 
-    // 最新の大きさだけを、フレームの先頭で使う（Q-VP-03）。
+    // 最新の大きさだけを、フレームの先頭で使う。
     struct ViewResize
     {
         static constexpr std::string_view TYPE_NAME = "ViewResize";
@@ -643,7 +643,7 @@ namespace SDEngine::EditorLink
         bool focused = false;
     };
 
-    // 子ウィンドウが受けたショートカット。chord は "Ctrl+Z" の形（FR-SV-01 は Ctrl+Z だけ。FR-EDT-07 が広げる）。
+    // 子ウィンドウが受けたショートカット。chord は "Ctrl+Z" の形（今は Ctrl+Z だけ。ショートカットが増えると広がる）。
     struct Shortcut
     {
         static constexpr std::string_view TYPE_NAME = "Shortcut";
@@ -670,7 +670,7 @@ namespace SDEngine::EditorLink
         int32_t view_id = SCENE_VIEW_ID;
     };
 
-    // スワップチェーンの物理ピクセルの大きさ（D-EDT-16）。つながっていないときは attached が false で、大きさは 0。
+    // スワップチェーンの物理ピクセルの大きさ。つながっていないときは attached が false で、大きさは 0。
     struct QueryViewResult
     {
         static constexpr std::string_view TYPE_NAME = "QueryViewResult";
@@ -681,7 +681,7 @@ namespace SDEngine::EditorLink
         int32_t height = 0;
     };
 
-    // ---- Scene View のカメラ（FR-SV-03。21_通信と同期 3.4 節）----
+    // ---- Scene View のカメラ ----
 
     // InjectInput の 1 件（Core/Input.h の InputEvent と同じ中身）。key は Windows の仮想キーコード。x と y
     // は子ウィンドウの画素。 wheel は 1 目盛りを 1 とする。advance は、seconds
@@ -719,7 +719,7 @@ namespace SDEngine::EditorLink
         bool alt = false;
     };
 
-    // テストだけの命令（--test-mode で起動したランタイムだけが受け付ける。D-EDT-16）。Win32
+    // テストだけの命令（--test-mode で起動したランタイムだけが受け付ける）。Win32
     // の入力と同じ道（InputQueue）に入れる。
     struct InjectInput
     {
@@ -729,7 +729,7 @@ namespace SDEngine::EditorLink
         std::vector<InputEventMessage> events;
     };
 
-    // グリッドスナップの刻み（Ctrl を押しながらのギズモのドラッグ。FR-PLC-04、Q-PLC-02）。
+    // グリッドスナップの刻み（Ctrl を押しながらのギズモのドラッグ）。
     // move はメートル、rotate は度、scale は拡大の倍率の刻み。
     struct ViewSnap
     {
@@ -738,7 +738,7 @@ namespace SDEngine::EditorLink
         float scale = 0.1f;
     };
 
-    // Gizmos メニューの表示の切り替え（FR-SV-06）。既定はすべてオン（Unity と同じ。Volume は D-EDT-22）。
+    // Gizmos メニューの表示の切り替え。既定はすべてオン（Unity と同じ。Volume の項目もある）。
     struct ViewGizmos
     {
         bool grid = true;
@@ -746,14 +746,14 @@ namespace SDEngine::EditorLink
         bool volume = true;
     };
 
-    // Game View の解像度（FR-GV-01）。幅と高さが 0 なら Panel（パネルの大きさ）。
+    // Game View の解像度。幅と高さが 0 なら Panel（パネルの大きさ）。
     struct ViewResolution
     {
         int32_t width = 0;
         int32_t height = 0;
     };
 
-    // 描画モードとデバッグ表示（FR-SV-08）。値は RenderPipeline の DrawMode と DebugViewMode（通信にそのまま載せる）。
+    // 描画モードとデバッグ表示。値は RenderPipeline の DrawMode と DebugViewMode（通信にそのまま載せる）。
     struct RenderMode
     {
         RenderPipeline::DrawMode draw_mode = RenderPipeline::DrawMode::Shaded;
@@ -771,13 +771,13 @@ namespace SDEngine::EditorLink
         ViewSnap snap;
         ViewGizmos gizmos;
         RenderMode render_mode;
-        // Game View の設定（FR-GV-01）。aspect は "free"、"16:9"、"16:10"、"4:3"。resolution の 0 は Panel。
+        // Game View の設定。aspect は "free"、"16:9"、"16:10"、"4:3"。resolution の 0 は Panel。
         bool show_stats = false;
         std::string aspect = "free";
         ViewResolution resolution;
     };
 
-    // メインカメラの名前（無ければ空）。変わったときだけ送る（FR-GV-01。Game View の Camera 欄）。
+    // メインカメラの名前（無ければ空）。変わったときだけ送る（Game View の Camera 欄）。
     struct GameViewState
     {
         static constexpr std::string_view TYPE_NAME = "GameViewState";
@@ -786,8 +786,8 @@ namespace SDEngine::EditorLink
         std::string main_camera_name;
     };
 
-    // ランタイムの描画モードとデバッグ表示が、SetViewOptions 以外（Rendering Debugger のパネル）で変わったときに送る
-    // （FR-SV-08）。エディタは受けた値で選択を直し、SetViewOptions を送り返さない。
+    // ランタイムの描画モードとデバッグ表示が、SetViewOptions 以外（Rendering Debugger のパネル）で変わったときに送る。
+    // エディタは受けた値で選択を直し、SetViewOptions を送り返さない。
     struct RenderModeChanged
     {
         static constexpr std::string_view TYPE_NAME = "RenderModeChanged";
@@ -796,7 +796,7 @@ namespace SDEngine::EditorLink
         RenderMode render_mode;
     };
 
-    // 選択物の AABB の中心を注視点にする（F キー。D-EDT-17 の (3)）。
+    // 選択物の AABB の中心を注視点にする（F キー）。
     struct FocusSelection
     {
         static constexpr std::string_view TYPE_NAME = "FocusSelection";
@@ -804,7 +804,7 @@ namespace SDEngine::EditorLink
         int32_t view_id = SCENE_VIEW_ID;
     };
 
-    // ランタイムの Scene View のカメラをこの値にする（D-EDT-21）。position はカメラの位置、rotation は向き、distance は
+    // ランタイムの Scene View のカメラをこの値にする。position はカメラの位置、rotation は向き、distance は
     // 位置から注視点までの距離（注視点は position + 前方 *
     // distance。再起動のあとも、Alt+左ドラッグの回転の中心を同じにするため）。
     struct SetViewCamera
@@ -837,7 +837,7 @@ namespace SDEngine::EditorLink
         int32_t view_id = SCENE_VIEW_ID;
     };
 
-    // 位置、向き、速度（D-EDT-16）。pivot と distance も返す。yaw と pitch は度。
+    // 位置、向き、速度。pivot と distance も返す。yaw と pitch は度。
     struct QueryViewCameraResult
     {
         static constexpr std::string_view TYPE_NAME = "QueryViewCameraResult";
@@ -852,7 +852,7 @@ namespace SDEngine::EditorLink
         float pitch = 0.0f;
     };
 
-    // ギズモの軸の画面上の位置の問い合わせ（D-EDT-16。FR-SV-05）。
+    // ギズモの軸の画面上の位置の問い合わせ。
     struct QueryGizmo
     {
         static constexpr std::string_view TYPE_NAME = "QueryGizmo";
@@ -875,11 +875,11 @@ namespace SDEngine::EditorLink
         Vector2 z_axis;
     };
 
-    // ---- 全体送り直しと同期の確認（FR-EDT-14。21_通信と同期 3.4 節、notes C §3.3、§3.6、§7）----
+    // ---- 全体送り直しと同期の確認 ----
     // epoch は、全体送り直しのたびに 1 つ増える。SyncBegin の epoch が新しい世代を始める。
     // この 4 つ（SyncBegin、SyncDoc、SyncChunk、SyncEnd）は Envelope の seq を持たない。
 
-    // 全体送り直しのきっかけ（notes C §7.1）。
+    // 全体送り直しのきっかけ。
     enum class SyncReason : int32_t
     {
         Connect,
@@ -916,7 +916,7 @@ namespace SDEngine::EditorLink
         std::string yaml;
     };
 
-    // ドキュメント（Material）の値 1 つの変更（21_通信と同期。epoch と seq を持つドキュメントの命令）。
+    // ドキュメント（Material）の値 1 つの変更（epoch と seq を持つドキュメントの命令）。
     // path は .mat の中の経路（"m_SavedProperties.m_Floats._Metallic"、"m_SavedProperties.m_Colors._BaseColor"、
     // "m_SavedProperties.m_TexEnvs._BaseMap"）。value は、Floats が数、Colors が [r, g, b, a]、TexEnvs が
     // {"guid": 32 桁の 16 進, "fileID": 数}。保存していない編集を、ファイルを書く前に描画へ見せる。
@@ -940,7 +940,7 @@ namespace SDEngine::EditorLink
         std::string body;
     };
 
-    // シーンのファイルと同じ YAML の文字列（D-ENG-59 (E)）を、ドキュメントの切れ目で分けた一片。index の順に
+    // シーンのファイルと同じ YAML の文字列を、ドキュメントの切れ目で分けた一片。index の順に
     // つなぐと、シーンの YAML の全体になる（親が子より先）。暫定値（案）256 KiB 程度で分ける。
     struct SyncChunk
     {
@@ -951,7 +951,7 @@ namespace SDEngine::EditorLink
         std::string yaml;
     };
 
-    // digest は、uint64 のビット列を int64 にしたもの（仮 ID D-ENG-70）。
+    // digest は、uint64 のビット列を int64 にしたもの。
     struct SyncEnd
     {
         static constexpr std::string_view TYPE_NAME = "SyncEnd";
@@ -985,7 +985,7 @@ namespace SDEngine::EditorLink
         std::string detail;
     };
 
-    // 反映できなかった命令のコード（21_通信と同期 3.4 節の ack の rejected）。Scene::SceneError と同じ名前。
+    // 反映できなかった命令のコード（ack の rejected）。Scene::SceneError と同じ名前。
     enum class RejectCode : int32_t
     {
         UnknownEntity,
@@ -1016,8 +1016,8 @@ namespace SDEngine::EditorLink
         int32_t frame_index = 0;
     };
 
-    // ランタイムが監視しているソースのアセット（テクスチャなど）を読み直し、GPU のリソースを差し替え終えたとき
-    // （FR-PRJ-03、D-EDT-23）。guid は 32 桁の小文字の 16 進数、kind は "Texture" などのアセットの種類。
+    // ランタイムが監視しているソースのアセット（テクスチャなど）を読み直し、GPU のリソースを差し替え終えたときに送る。
+    // guid は 32 桁の小文字の 16 進数、kind は "Texture" などのアセットの種類。
     struct AssetReloaded
     {
         static constexpr std::string_view TYPE_NAME = "AssetReloaded";

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Debugger;
 
-// FR-DBG-08: Capture (PIX) のボタンのコマンド。PIX が無くても動く（ランタイムの PixStatus / PixCaptured は偽の窓口から渡す）。
+// Capture (PIX) のボタンのコマンド。PIX が無くても動く（ランタイムの PixStatus / PixCaptured は偽の窓口から渡す）。
 public class PixCaptureCommandTests
 {
     private static (RenderingDebuggerToolbarViewModel Toolbar, FakeRuntimeChannel Channel) Create(bool pixAvailable, bool connected = true)

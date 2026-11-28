@@ -43,7 +43,7 @@ namespace
         co_return;
     }
 
-    // コルーチンの引数は持ち主になる型を値で受ける（D-ENG-30）ので、結果の置き場所は shared_ptr で渡す。
+    // コルーチンの引数は持ち主になる型を値で受けるので、結果の置き場所は shared_ptr で渡す。
     SDEngine::TaskVoid ReceiveSum(std::shared_ptr<int32_t> out)
     {
         *out = co_await AddNested(20, 22);
@@ -139,7 +139,7 @@ namespace
     {
         SDEngine::Task<int32_t> task = ReturnValue(5);
         *out += co_await task;
-        *out += co_await task;  // 2 回目はプログラムのバグ
+        *out += co_await task; // 2 回目はプログラムのバグ
     }
 
     SDEngine::TaskVoid ReceiveAfterSuspend(std::coroutine_handle<>* handle, std::shared_ptr<int32_t> out)
@@ -158,21 +158,21 @@ static_assert(!std::is_copy_constructible_v<SDEngine::Task<int32_t>>);
 static_assert(std::is_move_constructible_v<SDEngine::Task<int32_t>>);
 static_assert(std::is_base_of_v<std::exception, SDEngine::OperationCanceledException>);
 
-TEST_CASE("Task returns a value through nested co_await")  // 受け入れ条件 1、2
+TEST_CASE("Task returns a value through nested co_await")
 {
     auto sum = std::make_shared<int32_t>(0);
     ReceiveSum(sum).Forget();
-    CHECK(*sum == 42);  // スレッドを切り替えないので、呼んだ時点で最後まで進む
+    CHECK(*sum == 42); // スレッドを切り替えないので、呼んだ時点で最後まで進む
 }
 
-TEST_CASE("an exception thrown in a Task is rethrown at co_await")  // 受け入れ条件 3
+TEST_CASE("an exception thrown in a Task is rethrown at co_await")
 {
     auto message = std::make_shared<std::string>();
     ReceiveException(message).Forget();
     CHECK(*message == "boom");
 }
 
-TEST_CASE("Forget reports exceptions to the replaced handler, except cancellation")  // 受け入れ条件 4
+TEST_CASE("Forget reports exceptions to the replaced handler, except cancellation")
 {
     const ScopedUnobservedExceptionHandler scoped;
     ForgetRuntimeError().Forget();
@@ -182,38 +182,38 @@ TEST_CASE("Forget reports exceptions to the replaced handler, except cancellatio
     CHECK(reported_exceptions[0].find("forgotten") != std::string::npos);
 }
 
-TEST_CASE("unhandled_exception rethrows std::bad_alloc without storing it")  // D-ENG-41
+TEST_CASE("unhandled_exception rethrows std::bad_alloc without storing it")
 {
     const int64_t before = LiveFrames();
     CHECK_THROWS_AS([] { auto task = ThrowBadAlloc(); }(), std::bad_alloc);
-    CHECK(LiveFrames() == before);  // 投げ直しても、フレームが漏れない
+    CHECK(LiveFrames() == before); // 投げ直しても、フレームが漏れない
 }
 
-TEST_CASE("a Task destroyed without co_await keeps running and reports its exception")  // D-ENG-55
+TEST_CASE("a Task destroyed without co_await keeps running and reports its exception")
 {
     const ScopedUnobservedExceptionHandler scoped;
     const int64_t before = LiveFrames();
     std::coroutine_handle<> handle;
     auto resumed = std::make_shared<bool>(false);
     {
-        auto task = SuspendThenThrow(&handle, resumed);  // 止まったまま、co_await せずに破棄する
+        auto task = SuspendThenThrow(&handle, resumed); // 止まったまま、co_await せずに破棄する
     }
     CHECK(reported_exceptions.empty());
-    CHECK(LiveFrames() == before + 1);  // 手放されたタスクは、走り続けるのでフレームが残る
+    CHECK(LiveFrames() == before + 1); // 手放されたタスクは、走り続けるのでフレームが残る
     handle.resume();
     CHECK(*resumed);
     REQUIRE(reported_exceptions.size() == 1);
     CHECK(reported_exceptions[0].find("discarded") != std::string::npos);
-    CHECK(LiveFrames() == before);  // 終わると、フレームが自分を消す
+    CHECK(LiveFrames() == before); // 終わると、フレームが自分を消す
 
     {
-        auto finished = ThrowRuntimeError("finished");  // 終わったあとで破棄しても渡す
+        auto finished = ThrowRuntimeError("finished"); // 終わったあとで破棄しても渡す
     }
     CHECK(reported_exceptions.size() == 2);
     CHECK(LiveFrames() == before);
 }
 
-TEST_CASE("a Task destroyed after cancellation does not report it")  // D-ENG-55
+TEST_CASE("a Task destroyed after cancellation does not report it")
 {
     const ScopedUnobservedExceptionHandler scoped;
     {
@@ -237,7 +237,7 @@ TEST_CASE("a suspended Task resumes its awaiting coroutine once and frees its fr
     CHECK(LiveFrames() == before);
 }
 
-TEST_CASE("SetUnobservedExceptionHandler returns the previous handler and nullptr restores the default")  // D-ENG-55
+TEST_CASE("SetUnobservedExceptionHandler returns the previous handler and nullptr restores the default")
 {
     const auto previous = SDEngine::SetUnobservedExceptionHandler(&RecordUnobservedException);
     CHECK(SDEngine::SetUnobservedExceptionHandler(nullptr) == &RecordUnobservedException);

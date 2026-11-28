@@ -7,16 +7,16 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Add Override のポップアップの中身（FR-INS-06、S-02）。一覧は型情報の <see cref="SchemaDocument.VolumeOverrides"/>
-/// （<c>schema.json</c> の <c>volumeOverrides</c>）だけから作り、<c>components</c> は見ない（D-VOL-14）。
-/// カテゴリは Post-processing、Lighting、Sky、Exposure の順（D-VOL-10。ほかのカテゴリは名前の順で後ろ）。カテゴリの中は表示名の順。
+/// Add Override のポップアップの中身。一覧は型情報の <see cref="SchemaDocument.VolumeOverrides"/>
+/// （<c>schema.json</c> の <c>volumeOverrides</c>）だけから作り、<c>components</c> は見ない。
+/// カテゴリは Post-processing、Lighting、Sky、Exposure の順（ほかのカテゴリは名前の順で後ろ）。カテゴリの中は表示名の順。
 /// 検索文字が空のときはカテゴリの一覧（<see cref="Categories"/>）、開いたカテゴリの中が <see cref="VisibleItems"/>。検索文字があるときは、
 /// 表示名に含む項目を、カテゴリをまたいだ 1 つの一覧（<see cref="VisibleItems"/>）にする。追加済みのオーバーライドは無効（灰色）。
 /// ポップアップを開くたびに作り直す（検索文字は空から始まる）。
 /// </summary>
 public sealed class AddOverrideViewModel : ObservableObject, IDisposable
 {
-    // D-VOL-10 の並び。
+    // カテゴリの並び。
     private static readonly string[] CategoryOrder = ["Post-processing", "Lighting", "Sky", "Exposure"];
 
     private readonly VolumeProfileDocument _profile;
@@ -51,7 +51,7 @@ public sealed class AddOverrideViewModel : ObservableObject, IDisposable
     /// <summary>すべての項目（表示名の順）。</summary>
     public IReadOnlyList<AddComponentItemViewModel> AllItems { get; }
 
-    /// <summary>D-VOL-10 の順。カテゴリの中は表示名の順。</summary>
+    /// <summary>カテゴリの順。カテゴリの中は表示名の順。</summary>
     public IReadOnlyList<AddComponentCategoryViewModel> Categories { get; }
 
     public string SearchText

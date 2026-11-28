@@ -41,7 +41,7 @@ namespace SDEngine::EditorLink
         Vector3 last_scale{1.0f, 1.0f, 1.0f};
     };
 
-    // ドラッグの対象の収集と、ギズモの行列（GizmoController の部品。NFR-14）。
+    // ドラッグの対象の収集と、ギズモの行列（GizmoController の部品）。
     // 道具の状態（選択、主の選択、Pivot、軸の向き）は、GizmoController が引数で渡す。
     struct GizmoTargets
     {

@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
-/// エンティティ（ID、親、兄弟の順、コンポーネントの並び）。編集用の正のデータ（D-EDT-03）。
+/// エンティティ（ID、親、兄弟の順、コンポーネントの並び）。編集用の正のデータ。
 /// 親子とコンポーネントの変更は SceneDocument の API だけで行う（変更の通知を出すため）。
 /// </summary>
 public sealed class EntityData

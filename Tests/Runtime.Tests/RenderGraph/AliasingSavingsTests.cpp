@@ -9,7 +9,7 @@
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Texture.h"
 
-// FR-DBG-05: エイリアスで減った量 = トランジェントの大きさの合計 − エイリアスに使ったヒープの大きさの合計（D-DBG-06）。
+// エイリアスで減った量 = トランジェントの大きさの合計 − エイリアスに使ったヒープの大きさの合計。
 namespace
 {
     namespace Rhi = SDEngine::RenderHardwareInterface;

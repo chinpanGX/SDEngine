@@ -86,7 +86,7 @@ namespace
         PipelineHandle handle;
     };
 
-    // 受け入れ条件 2。ログのエラー行は、子プロセスの標準エラーで確かめる。
+    // ログのエラー行は、子プロセスの標準エラーで確かめる。
     void RunBrokenShaderScenario()
     {
         SDEngine::TaskScheduler scheduler;
@@ -134,7 +134,7 @@ TEST_CASE("child: broken shader hot reload logs the compiler error" * doctest::s
     RunBrokenShaderScenario();
 }
 
-TEST_CASE("a broken shader keeps the previous PSO and logs the compiler error") // 受け入れ条件 2
+TEST_CASE("a broken shader keeps the previous PSO and logs the compiler error")
 {
     RunBrokenShaderScenario();
 
@@ -146,7 +146,7 @@ TEST_CASE("a broken shader keeps the previous PSO and logs the compiler error") 
     CHECK(std::regex_search(result.output, std::regex(R"(\[ERROR\].*HotReload\.hlsl:[0-9]+)")));
 }
 
-TEST_CASE("the PSO is replaced on the main thread after compiling on a worker") // D-ENG-53
+TEST_CASE("the PSO is replaced on the main thread after compiling on a worker")
 {
     SDEngine::TaskScheduler scheduler;
     SDEngine::Tests::TemporaryDirectory directory;
@@ -231,7 +231,7 @@ TEST_CASE("a change during a compile triggers exactly one more compile")
     CHECK(IsColor(scene.probe.Draw(scene.cache->Get(scene.handle)), BLUE.red, BLUE.green, BLUE.blue));
 }
 
-TEST_CASE("hot reload reaches the first submitted frame within 1.0 s, 10 times") // 受け入れ条件 1
+TEST_CASE("hot reload reaches the first submitted frame within 1.0 s, 10 times")
 {
     SDEngine::TaskScheduler scheduler;
     SDEngine::Tests::TemporaryDirectory directory;

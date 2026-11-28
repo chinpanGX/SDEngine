@@ -151,7 +151,7 @@ namespace SDEngine::RenderPipeline
         {
             return;
         }
-        // 確保しない読み戻し（毎フレーム呼ぶ。NFR-11）。
+        // 確保しない読み戻し（毎フレーム呼ぶ）。
         std::array<uint8_t, DROPPED_READBACK_BYTES> bytes;
         if (!this->readbacks[slot]->ReadInto(bytes))
         {

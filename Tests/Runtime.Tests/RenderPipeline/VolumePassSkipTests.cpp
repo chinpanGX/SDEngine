@@ -13,7 +13,7 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
-// FR-VOL-04: 効果が 0 のオーバーライドのパスは、RenderGraph に登録しない。
+// 効果が 0 のオーバーライドのパスは、RenderGraph に登録しない。
 namespace
 {
     using namespace SDEngine;

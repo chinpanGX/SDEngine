@@ -8,7 +8,7 @@
 
 namespace SDEngine::Scene
 {
-    // コンポーネントは、データだけの構造体（D-ECS-01）。
+    // コンポーネントは、データだけの構造体。
     // 集成体で、既定の構築とコピーができることを条件にする（保存と編集の同期で、値として扱うため）。
     template <typename T>
     concept Component = std::is_aggregate_v<T> && std::default_initializable<T> && std::copyable<T>;
@@ -19,7 +19,7 @@ namespace SDEngine::Scene
         Guid guid;
     };
 
-    // エンティティの変更の世代番号（digest のキャッシュが、変わったエンティティだけ計算し直すために読む。N-21-03）。
+    // エンティティの変更の世代番号（digest のキャッシュが、変わったエンティティだけ計算し直すために読む）。
     // Entity の Add、Remove、Get が、Scene の通し番号を書く。保存と通信の対象外で、Scene が作る。
     struct EntityRevision
     {

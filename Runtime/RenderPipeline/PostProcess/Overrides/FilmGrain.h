@@ -7,7 +7,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // Film Grain の種類（URP の FilmGrainLookup）。値は宣言の順に 0 から明示する（D-ENG-62）。
+    // Film Grain の種類（URP の FilmGrainLookup）。値は宣言の順に 0 から明示する。
     // Custom 以外は、同梱したノイズテクスチャ（Runtime/Resources/PostProcess/FilmGrain/）に 1 対 1 で対応する。
     enum class FilmGrainLookup : int32_t
     {
@@ -24,8 +24,7 @@ namespace SDEngine::RenderPipeline
         Custom = 10,
     };
 
-    // URP の Film Grain。出典（Unity 6.7 の URP のドキュメント）:
-    // https://docs.unity3d.com/6000.7/Documentation/Manual/urp/post-processing-film-grain.html
+    // URP の Film Grain。出典は Unity 6.7 の URP のドキュメント。
     struct FilmGrain : VolumeComponent
     {
         EnumParameter<FilmGrainLookup> type{FilmGrainLookup::Thin1};

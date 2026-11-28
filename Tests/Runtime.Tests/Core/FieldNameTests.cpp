@@ -4,7 +4,7 @@
 
 #include "Core/Reflection/FieldName.h"
 
-// YAML の名前（D-ENG-59 (C)）と、型情報の名前（D-ENG-61 (7)）
+// YAML の名前と、型情報の名前
 TEST_CASE("the YAML name is m_ and the field name with its first letter in upper case")
 {
     CHECK(SDEngine::ToYamlName("spotAngle") == "m_SpotAngle");

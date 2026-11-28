@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace SDEngine.Editor.Tests.Theme;
 
-/// <summary>ソースの中の色の直書きを探す。形は FR-EDT-06 の作業の計画の「決めたこと」2。</summary>
+/// <summary>ソースの中の色の直書きを探す。# の 16 進、Color.From 系、Colors / Brushes、XAML の色の属性への直接の値を直書きとみなす。</summary>
 internal static partial class ColorLiteralFinder
 {
     // # の 16 進（3、4、6、8 桁）。HTML の実体参照（&#xE764;）は # の直後が x なので当たらない。

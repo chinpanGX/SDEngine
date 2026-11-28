@@ -9,14 +9,14 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // GBuffer の形式（D-RND-02。URP の Deferred と同じ配置）。
+    // GBuffer の形式（URP の Deferred と同じ配置）。
     inline constexpr RenderHardwareInterface::Format GBUFFER0_FORMAT = RenderHardwareInterface::Format::Rgba8UnormSrgb;
     inline constexpr RenderHardwareInterface::Format GBUFFER1_FORMAT = RenderHardwareInterface::Format::Rgba8Unorm;
     inline constexpr RenderHardwareInterface::Format GBUFFER2_FORMAT = RenderHardwareInterface::Format::Rgba8Unorm;
     inline constexpr RenderHardwareInterface::Format GBUFFER3_FORMAT = RenderHardwareInterface::Format::Rgba16Float;
     inline constexpr RenderHardwareInterface::Format MOTION_VECTORS_FORMAT = RenderHardwareInterface::Format::Rg16Float;
     inline constexpr RenderHardwareInterface::Format SCENE_COLOR_FORMAT = RenderHardwareInterface::Format::Rgba16Float;
-    // デバッグ表示の描画先（FR-SV-08。線形の値のまま書く）。
+    // デバッグ表示の描画先（線形の値のまま書く）。
     inline constexpr RenderHardwareInterface::Format DEBUG_VIEW_FORMAT = RenderHardwareInterface::Format::Rgba16Float;
     inline constexpr RenderHardwareInterface::Format DEPTH_FORMAT = RenderHardwareInterface::Format::D32FloatS8X24Uint;
 

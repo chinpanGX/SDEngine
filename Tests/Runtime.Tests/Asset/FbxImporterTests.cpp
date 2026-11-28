@@ -75,7 +75,7 @@ namespace
     constexpr const char* KAYKIT_MODELS[] = {"barrel", "building_home_A_blue"};
 }
 
-// 受け入れ条件 2（CPU テスト）。正解は glTF 版から機械で決まるので、golden の承認は要らない（26_Project 3.5 節）。
+// CPU テスト。正解は glTF 版から機械で決まるので、golden の承認は要らない。
 TEST_CASE("the FBX version of a KayKit model matches its glTF version")
 {
     for (const char* name : KAYKIT_MODELS)
@@ -89,7 +89,7 @@ TEST_CASE("the FBX version of a KayKit model matches its glTF version")
             SDEngine::Asset::ImportGltf(SDEngine::Tests::TestDataPath(std::string("KayKit/gltf/") + name + ".gltf"));
         REQUIRE(fbx.has_value());
         REQUIRE(gltf.has_value());
-        // 読み込みの時間（X-26-B。FBX のための内部形式を入れるかの判断に使う）。
+        // 読み込みの時間。FBX のための内部形式を入れるかの判断に使う。
         MESSAGE("ImportFbx ", std::string(name), ": ", elapsed.count(), " ms");
 
         CHECK(SDEngine::Asset::CountUniqueVertices(*fbx) == SDEngine::Asset::CountUniqueVertices(*gltf));
@@ -97,7 +97,7 @@ TEST_CASE("the FBX version of a KayKit model matches its glTF version")
         const Bounds fbx_bounds = fbx->ComputeBounds();
         const Bounds gltf_bounds = gltf->ComputeBounds();
         CHECK_FALSE(fbx_bounds.IsEmpty());
-        // 各成分の差の最大 ≤ 1e-5 m（40_検証 §3.7。値は tolerances.json から引き、直書きしない）。
+        // 各成分の差の最大 ≤ 1e-5 m（値は tolerances.json から引き、直書きしない）。
         CHECK(BoundsDiffer(fbx_bounds, gltf_bounds) <= SDEngine::Tests::GetTolerance("fbx_gltf.bounds_error"));
         CHECK(BaseColorTexturesMatch(*fbx, *gltf));
     }

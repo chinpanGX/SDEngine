@@ -26,9 +26,9 @@ namespace
     std::string Sha256Hex(const std::string& bytes)
     {
         std::array<uint8_t, 32> hash = {};
-        const NTSTATUS status = BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
-                                           reinterpret_cast<PUCHAR>(const_cast<char*>(bytes.data())),
-                                           static_cast<ULONG>(bytes.size()), hash.data(), static_cast<ULONG>(hash.size()));
+        const NTSTATUS status =
+            BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(const_cast<char*>(bytes.data())),
+                       static_cast<ULONG>(bytes.size()), hash.data(), static_cast<ULONG>(hash.size()));
         REQUIRE(status >= 0);
         std::string hex;
         for (const uint8_t value : hash)
@@ -77,7 +77,7 @@ namespace
     }
 }
 
-// 許容値を黙って変えられないようにする（FR-TST-05、D-TST-04）。変えたら、先に 40_検証 §3.7 と §3.9 を書き換える。
+// 許容値を黙って変えられないようにする。変えたら、先に許容値の定義を見直す。
 TEST_CASE("tolerances.json matches the hash in the last row of the change history")
 {
     const std::filesystem::path tests_directory(SDENGINE_TESTS_DIR);

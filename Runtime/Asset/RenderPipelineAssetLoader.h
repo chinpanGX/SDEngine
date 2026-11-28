@@ -15,10 +15,10 @@ namespace SDEngine::Asset
         std::string message;
     };
 
-    // Render Pipeline Asset のファイル（.renderpipeline。D-ENG-60）の YAML を読む。主のオブジェクトの区切りが
+    // Render Pipeline Asset のファイル（.renderpipeline）の YAML を読む。主のオブジェクトの区切りが
     // --- !u!114 &11400000 でないとき、最上位の鍵が MonoBehaviour でないとき、YAML として読めないときは
     // RenderPipelineAssetError。 無い項目は RenderPipelineAssetDesc の既定値。rapidyaml
-    // の例外は、この関数の中で捕まえて Result に変える（D-ENG-14）。
+    // の例外は、この関数の中で捕まえて Result に変える。
     [[nodiscard]] Result<RenderPipelineAssetDesc, RenderPipelineAssetError> LoadRenderPipelineAsset(
         std::string_view yaml);
 

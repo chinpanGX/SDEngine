@@ -22,7 +22,7 @@ public interface IHandshakeHashSource
 }
 
 /// <summary>
-/// <c>Hello</c> の版と型情報のハッシュを、エディタのものと比べる（FR-EDT-16。X-20）。
+/// <c>Hello</c> の版と型情報のハッシュを、エディタのものと比べる。
 /// 完全に一致したときだけ受ける。小さい版の差も許さず、交渉もしない。<c>build</c> は表示だけで、比べない。
 /// </summary>
 public sealed class HandshakeValidator
@@ -52,7 +52,7 @@ public sealed class HandshakeValidator
         {
             return HandshakeResult.Accepted;
         }
-        // ランタイムを作り直したあとかもしれないので、schema.json を読み直して、もう一度比べる（21 3.4 節「型情報」）。
+        // ランタイムを作り直したあとかもしれないので、schema.json を読み直して、もう一度比べる。
         _schemaHash = _source.ReadSchemaHash();
         return hello.SchemaHash == _schemaHash ? HandshakeResult.Accepted : HandshakeResult.SchemaMismatch;
     }
@@ -68,7 +68,7 @@ public sealed class HandshakeValidator
         };
     }
 
-    /// <summary>利用者に見せる説明（S-15）。</summary>
+    /// <summary>利用者に見せる説明。</summary>
     public static string Describe(HandshakeResult result)
     {
         return result switch

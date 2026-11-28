@@ -1,5 +1,5 @@
-// FR-PP-07 の受け入れ条件 1: AgX を入れた LUT（GPU）を、同じ式の CPU 参照実装と比べる。
-// 許容は各チャンネル 2/255（tolerances.json の color_grading_lut。D-PP-08）。
+// AgX を入れた LUT（GPU）を、同じ式の CPU 参照実装と比べる。
+// 許容は各チャンネル 2/255（tolerances.json の color_grading_lut）。
 #include <algorithm>
 #include <cmath>
 #include <cstddef>

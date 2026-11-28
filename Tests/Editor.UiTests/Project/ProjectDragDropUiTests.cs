@@ -3,10 +3,10 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// FR-PRJ-02 の受け入れ条件 3（L2）: Project の一覧からのドロップを、Hierarchy と Inspector のアセット欄へ落として確かめる。
+// Project のドラッグ＆ドロップ（L2）:Project の一覧からのドロップを、Hierarchy と Inspector のアセット欄へ落として確かめる。
 // 本物の Editor.exe を --test-drop-hook 付きで起動し（実際の Runtime.exe も GPU で起動する。モデルのノード構成を問い合わせるため）、UI 自動化の
 // ValuePattern で入口の欄に落とし先を書く。入口は、Project のドラッグが運ぶ DataObject を、落とし先のウィンドウの OLE の IDropTarget
-// （DragEnter、DragOver、Drop）へ渡す。本物のマウスは使わない（docs/rules/build-and-test.md の NoRealInputGuardTests）。ドラッグを始める操作そのもの
+// （DragEnter、DragOver、Drop）へ渡す。本物のマウスは使わない（NoRealInputGuardTests が見張る）。ドラッグを始める操作そのもの
 // （ProjectPanel の DoDragDrop）は、最後の人の確認（L3）で見る。
 public class ProjectDragDropUiTests
 {

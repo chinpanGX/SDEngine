@@ -14,7 +14,7 @@ public enum MToonRowKind
 /// <summary>MToon の Inspector の行 1 つの定義（画面の名前、UI 自動化の行名、VRMC_materials_mtoon のキー、範囲）。</summary>
 public sealed record MToonRowSpec(MToonRowKind Kind, string Label, string Id, string Key, float Minimum = 0f, float Maximum = 1f, IReadOnlyList<string>? Choices = null, string? TextureKey = null);
 
-/// <summary>MToon の節と行の表（S-11）。行を足すのはここに 1 行足すだけ。</summary>
+/// <summary>MToon の節と行の表。行を足すのはここに 1 行足すだけ。</summary>
 public static class MToonMaterialProperties
 {
     /// <summary>Shader の欄の名前。対応表（<see cref="MaterialInspectorRegistry"/>）にもこの名前で登録する。</summary>

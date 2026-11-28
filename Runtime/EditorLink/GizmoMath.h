@@ -6,7 +6,7 @@
 
 #include "Core/Math.h"
 
-// ギズモの部品（GizmoHitTest、GizmoTargets、GizmoDrag）が共有する行列の補助（NFR-14）。
+// ギズモの部品（GizmoHitTest、GizmoTargets、GizmoDrag）が共有する行列の補助。
 // DirectX の型を使うので Core/Math.h には置かない。EditorLink の Gizmo*.cpp だけが include する。
 namespace SDEngine::EditorLink
 {

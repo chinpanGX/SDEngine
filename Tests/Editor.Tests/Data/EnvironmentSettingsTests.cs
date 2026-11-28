@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-LGT-01: Lighting ウィンドウの Environment（RenderSettings）。編集、Undo、保存と読み直し、DocPatch の送信、Sun の参照切れ
+// Lighting ウィンドウの Environment（RenderSettings）。編集、Undo、保存と読み直し、DocPatch の送信、Sun の参照切れ
 public sealed class EnvironmentSettingsTests : IDisposable
 {
     private const string ScenePath = "Tests/Scenes/lighting_environment.scene";

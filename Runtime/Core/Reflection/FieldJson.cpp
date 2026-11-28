@@ -12,7 +12,7 @@ namespace SDEngine
         constexpr std::unexpected<FieldError> BAD_VALUE{FieldError::BadValue};
 
         // 有効桁 9 桁の文字列を経由して double にする。9 桁あれば float は一意に戻り、
-        // double の最短表記（nlohmann/json が書く文字列）が 9 桁を超えない（N-21-01）。
+        // double の最短表記（nlohmann/json が書く文字列）が 9 桁を超えない。
         nlohmann::json FloatToJson(float value)
         {
             if (!std::isfinite(value))

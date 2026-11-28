@@ -6,8 +6,8 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 大気散乱の空のオーバーライド（FR-RND-05。D-RND-06）。名前と意味は HDRP の PhysicallyBasedSky に合わせる（D-CNV-06）。
-    // 出典: https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Override-Physically-Based-Sky.html
+    // 大気散乱の空のオーバーライド。名前と意味は HDRP の PhysicallyBasedSky に合わせる。
+    // 出典は HDRP 17 のドキュメントの Physically Based Sky の項。
     // 距離は km。HDRP の既定値の正確な数値は確かめていないので、Hillaire 2020 の地球の値を既定にする。
     struct PhysicallyBasedSky : VolumeComponent
     {

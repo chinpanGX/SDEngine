@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector.Material;
 
 /// <summary>
-/// シェーダの固定 GUID から、Material の Inspector を作る関数を引く対応表（FR-INS-08 の決めたこと 4）。
+/// シェーダの固定 GUID から、Material の Inspector を作る関数を引く対応表。
 /// 登録は Lit と MToon。MToon は名前一覧と NameOf のための登録で、VRM 内の MToon の Inspector は MaterialDocument を使わず別の入口で作る。Shader の行の選択肢もここから作る。
 /// </summary>
 public static class MaterialInspectorRegistry

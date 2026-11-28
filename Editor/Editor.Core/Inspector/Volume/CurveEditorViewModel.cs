@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Inspector.Rows;
 namespace SDEngine.Editor.Core.Inspector.Volume;
 
 /// <summary>
-/// Curve パラメータの編集部品（FR-INS-10）。キーは 0〜1 の正方形の中で、追加、ドラッグ、削除、接線の変更ができる。
+/// Curve パラメータの編集部品。キーは 0〜1 の正方形の中で、追加、ドラッグ、削除、接線の変更ができる。
 /// 値は Profile の中の JsonNode のまま（<see cref="AnimationCurveData"/> は変換の層）。編集はすべて <see cref="FieldViewModel"/> を通り、
 /// 追加、削除、接線は Undo 1 回、ドラッグは離したときに 1 回（<see cref="FieldDragSession"/>）。
 /// </summary>

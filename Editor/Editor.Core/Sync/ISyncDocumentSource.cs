@@ -13,7 +13,7 @@ public interface ISyncDocumentSource : IDocumentDigestSource
     string? GetYaml(string kind, string guid);
 
     /// <summary>
-    /// シーンの参照には出ないが、全体送りで運ぶドキュメント（開いていて編集中の Material。FR-INS-08）。
+    /// シーンの参照には出ないが、全体送りで運ぶドキュメント（開いていて編集中の Material）。
     /// digest には入れない。既定は無し。
     /// </summary>
     IEnumerable<(string Kind, string Guid)> GetExtraDocuments() => [];
@@ -44,7 +44,7 @@ public sealed class CompositeSyncDocumentSource(params ISyncDocumentSource[] sou
 }
 
 /// <summary>
-/// 開いている Material のうち、未保存の編集があるものを全体送りで運ぶ <see cref="ISyncDocumentSource"/>（FR-INS-08）。
+/// 開いている Material のうち、未保存の編集があるものを全体送りで運ぶ <see cref="ISyncDocumentSource"/>。
 /// シーンの digest には入れない（<see cref="IDocumentDigestSource.HasKind"/> は偽）。
 /// </summary>
 public sealed class MaterialSyncSource(MaterialStore store) : ISyncDocumentSource
@@ -101,7 +101,7 @@ public sealed class VolumeProfileSyncSource(VolumeProfileStore store) : ISyncDoc
 }
 
 /// <summary>
-/// Render Pipeline Asset（FR-INS-09）を、種類 <c>RenderPipelineAsset</c> のドキュメントとして運ぶ <see cref="ISyncDocumentSource"/>。
+/// Render Pipeline Asset を、種類 <c>RenderPipelineAsset</c> のドキュメントとして運ぶ <see cref="ISyncDocumentSource"/>。
 /// シーンが参照するものではないので digest には入らない（<see cref="HasKind"/> は偽）。全体送りのときに、<see cref="ISyncDocumentSource.GetExtraDocuments"/> として 1 つ送る。
 /// </summary>
 public sealed class RenderPipelineAssetSyncSource(RenderPipelineAssetDocument? document) : ISyncDocumentSource

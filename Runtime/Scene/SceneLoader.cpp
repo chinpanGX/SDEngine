@@ -169,7 +169,7 @@ namespace SDEngine::Scene
             {
                 return Fail(document.line, &*guid, "GameObject: " + DescribeFieldError(fields.error()));
             }
-            // m_StaticEditorFlags は 0 以外を入として読む（D-ENG-62 (6)）。
+            // m_StaticEditorFlags は 0 以外を入として読む。
             (*fields)["staticEditorFlags"] = document.static_editor_flags.value_or(0) != 0;
             if (const auto added = entity_info_ops.AddFromJson(*created, *fields); !added)
             {
@@ -219,8 +219,7 @@ namespace SDEngine::Scene
             }
             if (document.serialized_version != info->serialized_version)
             {
-                return Fail(document.line, &owner->second,
-                            info->type_name + " の serializedVersion が現行の版と違う（X-05）");
+                return Fail(document.line, &owner->second, info->type_name + " の serializedVersion が現行の版と違う");
             }
 
             const Entity entity = *scene.FindEntity(owner->second);
@@ -290,7 +289,7 @@ namespace SDEngine::Scene
     Result<void, SceneLoadError> LoadSceneYaml(Scene& scene, std::string_view text)
     {
         // ファイルを読む関数の境目。想定外の例外（ryml、nlohmann、標準ライブラリ）は、ここで捕まえて Result
-        // に変える（D-ENG-24、D-ENG-41）。
+        // に変える。
         try
         {
             const auto file = Asset::ParseSceneYaml(text);

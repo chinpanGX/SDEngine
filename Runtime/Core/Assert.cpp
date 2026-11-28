@@ -14,7 +14,7 @@ namespace SDEngine
         [[noreturn]] void HandleByDefault(std::string_view message, const std::source_location& location)
         {
             Detail::EnterFatalError();
-            // メッセージは確保せずに先に書き、場所と呼び出し履歴は取れたら足す（D-ENG-48）。
+            // メッセージは確保せずに先に書き、場所と呼び出し履歴は取れたら足す。
             Detail::WriteErrorLog("[SDEngine] アサートの失敗: ");
             Detail::WriteErrorLog(message);
             Detail::WriteErrorLog("\n");

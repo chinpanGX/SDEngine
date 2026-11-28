@@ -15,7 +15,7 @@ namespace SDEngine
         {
             Detail::EnterFatalError();
             // メモリ不足（bad_alloc）で落ちるときは、内容を組み立てる処理もまた確保に失敗しうる。
-            // 先に確保しない固定の文を書き、内容と呼び出し履歴は取れたら足す（D-ENG-48）。
+            // 先に確保しない固定の文を書き、内容と呼び出し履歴は取れたら足す。
             Detail::WriteErrorLog("[SDEngine] 捕まえていない例外で終了\n");
             try
             {

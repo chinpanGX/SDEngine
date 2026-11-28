@@ -9,7 +9,7 @@ namespace SDEngine::Asset
     // 一覧は仕様側で増えうるので、列挙型にせず文字列で持つ。
     using HumanoidBoneName = std::string;
 
-    // Humanoid のボーン 1 つと、それを指す glTF のノード。アニメーションクリップの読み込み（FR-ANIM-01）と共有する。
+    // Humanoid のボーン 1 つと、それを指す glTF のノード。アニメーションクリップの読み込みと共有する。
     struct HumanoidBone
     {
         HumanoidBoneName name;

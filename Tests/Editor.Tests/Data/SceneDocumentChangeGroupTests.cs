@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-HIE-02: 複数の変更を 1 回の通知にまとめる（Batch の単位）。
+// 複数の変更を 1 回の通知にまとめる（Batch の単位）。
 public sealed class SceneDocumentChangeGroupTests
 {
     [Fact]

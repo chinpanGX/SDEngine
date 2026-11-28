@@ -7,7 +7,7 @@
 
 namespace SDEngine::Scene
 {
-    // VRM の Humanoid に .vrma のクリップを当てるコンポーネント（FR-ANIM-02）。
+    // VRM の Humanoid に .vrma のクリップを当てるコンポーネント。
     // このエンティティの子孫のうち VrmNodeReference を持つものが、動かすボーン。再生位置は持たない
     // （実行中の値は AnimatorPlaybackState）。
     struct Animator

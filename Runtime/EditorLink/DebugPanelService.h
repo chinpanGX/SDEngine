@@ -12,7 +12,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // エディタとつなぐ、Rendering Debugger のランタイム側の受け口（FR-DBG-01。29_RenderingDebugger 3.5 節）。
+    // エディタとつなぐ、Rendering Debugger のランタイム側の受け口。
     // DebugGetPanels に定義と revision を返し、定義が変わったら DebugPanelsChanged を送り、DebugSubscribe
     // されたパネルの 値だけを DebugValues で送る。DebugSetWidget と DebugInvoke の revision が違えば StaleRevision
     // を返す。 メインスレッドだけで使う。送る先は関数で受け取るので、接続が無くてもテストできる。

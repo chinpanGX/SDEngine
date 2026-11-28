@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Sync;
 
-// 受け入れ条件 1: C# の受信（FR-EDT-03）
+// C# の受信
 public sealed class StatsHandlerTests
 {
     [Fact]

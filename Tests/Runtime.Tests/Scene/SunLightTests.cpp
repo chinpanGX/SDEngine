@@ -58,7 +58,7 @@ namespace
     };
 }
 
-// 受け入れ条件（FR-RND-05 の太陽の決め方）
+// 太陽の決め方
 TEST_CASE("ResolveSunLight picks the brightest directional light when no sun source is set")
 {
     Scene scene;
@@ -113,7 +113,7 @@ TEST_CASE("ReflectionProbe has the Unity defaults")
     CHECK_FALSE(probe.box_projection);
 }
 
-// 受け入れ条件（FR-LGT-01 の Sun Source）
+// Sun Source
 TEST_CASE("ResolveSunLight uses the sun source even when another light is brighter")
 {
     Scene scene;
@@ -166,7 +166,7 @@ TEST_CASE("ResolveSunLight resolves a deleted sun source again when the entity c
     CHECK(ResolveSunLight(scene)->GetGuid() == first_guid);
 }
 
-// 受け入れ条件（FR-TOD-03 の Sun Source の食い違い。D-TOD-04）
+// Sun Source の食い違い
 TEST_CASE("a mismatch between the lighting sun source and the time of day sun source is warned once")
 {
     Scene scene;

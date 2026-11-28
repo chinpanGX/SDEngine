@@ -54,7 +54,7 @@ namespace SDEngine::Tests
     }
 }
 
-// 確保に失敗したときの呼び出し履歴に operator new の枠が残ることを、CoreThreadTests が確かめる（D-ENG-49）。
+// 確保に失敗したときの呼び出し履歴に operator new の枠が残ることを、CoreThreadTests が確かめる。
 // Release の最適化で、枠が消えないようにする。
 #pragma optimize("", off)
 

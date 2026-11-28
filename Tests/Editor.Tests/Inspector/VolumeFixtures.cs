@@ -9,7 +9,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Tests;
 
 /// <summary>
-/// Volume の Inspector（FR-INS-06）のテスト用の部品。型情報は、リポジトリの schema.json（Volume コンポーネントを持つ）の
+/// Volume の Inspector のテスト用の部品。型情報は、リポジトリの schema.json（Volume コンポーネントを持つ）の
 /// <c>volumeOverrides</c> を、C++ のテストの exe だけが登録する 2 つのオーバーライド（Tests/Data/Volume/schema_volume_sample.json。
 /// 9 種類のパラメータを持つ TestVolumeAll など）に置き換えたもの。
 /// </summary>

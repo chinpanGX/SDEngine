@@ -13,8 +13,8 @@ namespace SDEngine
         float gpu_milliseconds = 0.0f;
     };
 
-    // Display Stats（FR-DBG-02）の値。FPS と今のフレーム時間と、その履歴を出す。
-    // 履歴は作るときに長さを決めた輪のバッファで持ち、AddFrame はヒープを確保しない（D-ENG-37）。
+    // Display Stats の値。FPS と今のフレーム時間と、その履歴を出す。
+    // 履歴は作るときに長さを決めた輪のバッファで持ち、AddFrame はヒープを確保しない。
     class FrameStats
     {
       public:

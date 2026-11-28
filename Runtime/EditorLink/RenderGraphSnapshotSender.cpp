@@ -24,7 +24,7 @@ namespace SDEngine::EditorLink
             return true;
         }
         this->live = message->live;
-        // Paused にしたときに取り（Q-DBG-02）、Live に戻したときは止めていた間の変化を追いつかせる。
+        // Paused にしたときに取り、Live に戻したときは止めていた間の変化を追いつかせる。
         this->send_requested = true;
         return true;
     }

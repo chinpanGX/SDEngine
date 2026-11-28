@@ -5,8 +5,8 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// .mat の読み書き（VYaml。D-ENG-15、D-ENG-59、D-ENG-60）。Unity と同じ外枠（<c>%YAML 1.1</c>、<c>%TAG</c>、<c>--- !u!21 &amp;2100000</c>、<c>Material:</c>）。
-/// 値の書き方は D-ENG-61 (1)（色は <c>{r, g, b, a}</c>、bool は 0 / 1、enum は整数）。知らない項目は、そのまま書き戻す。
+/// .mat の読み書き（VYaml）。Unity と同じ外枠（<c>%YAML 1.1</c>、<c>%TAG</c>、<c>--- !u!21 &amp;2100000</c>、<c>Material:</c>）。
+/// 値の書き方は Unity と同じ（色は <c>{r, g, b, a}</c>、bool は 0 / 1、enum は整数）。知らない項目は、そのまま書き戻す。
 /// </summary>
 public static class MaterialSerializer
 {

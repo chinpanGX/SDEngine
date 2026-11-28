@@ -68,7 +68,7 @@ namespace SDEngine::App
             // GPU の差し替えを記録したフレームのコマンドを出し終えてから、エディタに知らせる（AssetReloaded）。
             context.reloaded_guids.clear();
             context.capture_in_flight = false;
-            // 依頼があれば、このフレームのコマンドを記録する前に PIX のキャプチャを始める（FR-DBG-08）。
+            // 依頼があれば、このフレームのコマンドを記録する前に PIX のキャプチャを始める。
             graphics.pix_capture.OnFrameBegin();
             auto recorded = graphics.frames->BeginFrame();
             if (recorded)
@@ -86,12 +86,12 @@ namespace SDEngine::App
         {
             DebugTools& debug = context.debug;
             GraphicsContext& graphics = context.graphics;
-            // 「Render Graph」パネルの Pass timings（FR-DBG-03）。GpuTimer が読めた最新のフレームだけ足す
+            // 「Render Graph」パネルの Pass timings。GpuTimer が読めた最新のフレームだけ足す
             // （同じ読み戻しは数えない）。
             debug.pass_timing_averager.AddFrame(graphics.gpu_timer->GetTimingsFrame(),
                                                 graphics.gpu_timer->GetPassTimings(),
                                                 graphics.gpu_timer->GetFrameMilliseconds());
-            // CPU 時間は、メインループ 1 回の初めから Present を呼び終えるまで（Present の待ちを含む。FR-DBG-02）。
+            // CPU 時間は、メインループ 1 回の初めから Present を呼び終えるまで（Present の待ちを含む）。
             const std::chrono::duration<float, std::milli> cpu_time = FrameClock::now() - frame_start;
             const uint64_t timings_frame = graphics.gpu_timer->GetTimingsFrame();
             if (timings_frame != 0 && timings_frame > debug.last_gpu_timings_frame)
@@ -150,9 +150,9 @@ namespace SDEngine::App
         SceneViewTools& view_tools = context.view_tools;
         DebugTools& debug = context.debug;
         connection.editor->SetHeartbeatFrameIndex(context.frame);
-        // フレームの先頭で、ドキュメントの命令を Scene に反映する（Q-EDT-03）。ほかのメッセージの処理は、
-        // メッセージを足す要件（FR-EDT-13 以降）が入れる。今は届いたことだけ残す。
-        // 反映できなかった命令の ack と全体送り直しは FR-EDT-14。
+        // フレームの先頭で、ドキュメントの命令を Scene に反映する。ほかのメッセージの処理は、
+        // メッセージを足すときに入れる。今は届いたことだけ残す。
+        // 反映できなかった命令の ack と全体送り直しは、まだ無い。
         connection.editor->ProcessCommands(
             scene.sync_receiver, context.frame,
             [&context](const EditorLink::Envelope& envelope) { DispatchEditorMessage(context, envelope); });
@@ -170,7 +170,7 @@ namespace SDEngine::App
             LogInfo(EditorLink::DescribeExitReason(*reason));
             return true;
         }
-        // 大きさの変更は、フレームの先頭で最新の 1 つだけ使う（Q-VP-03）。描き先を決める前に行う。
+        // 大きさの変更は、フレームの先頭で最新の 1 つだけ使う。描き先を決める前に行う。
         if (view_tools.view_host)
         {
             view_tools.view_host->BeginFrame();
@@ -179,7 +179,7 @@ namespace SDEngine::App
         {
             view_tools.game_host->BeginFrame();
         }
-        // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
+        // ためたログを送る（受信の処理のあと。10 Hz まで）。
         connection.editor->PumpLogs(frame_start);
         debug.debug_service->Update(frame_start);
         // 入力とカメラの操作を進める（ViewCamera は 10 Hz まで）。メッセージを処理したあと、描くより前。
@@ -194,7 +194,7 @@ namespace SDEngine::App
 
     namespace
     {
-        // 再生中の時刻をエディタへ返す（FR-TOD-02。Inspector の表示だけに使う）。停止と一時停止では送らない。
+        // 再生中の時刻をエディタへ返す（Inspector の表示だけに使う）。停止と一時停止では送らない。
         void SendPlayValues(FrameContext& context)
         {
             auto& sender = context.debug.play_values_sender;
@@ -224,11 +224,11 @@ namespace SDEngine::App
         }
         SceneSource& scene = context.scene;
         // 段階の続きの再開と、システムの実行は SystemRunner
-        // が段階の順に行う。シェーダの差し替えは、その前（D-ENG-55）。
+        // が段階の順に行う。シェーダの差し替えは、その前。
         TaskScheduler::GetCurrent().BeginFrame();
         context.graphics.hot_reload->Update();
         // コマ送りのフレームの経過時間（STEP_DELTA_SECONDS）は、SystemRunner が FrameAdvance::is_step で渡す。
-        // Game View の入力を、再生中の入力に渡す（FR-PLAY-01）。Scene View の入力とは別のキュー。
+        // Game View の入力を、再生中の入力に渡す。Scene View の入力とは別のキュー。
         if (context.view_tools.camera_service)
         {
             scene.play_input.collector.Collect(context.view_tools.camera_service->DrainGameInput());
@@ -236,14 +236,14 @@ namespace SDEngine::App
         scene.play_input.play_state = scene.play_controller.GetState();
         scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(), &scene.play_input);
         SendPlayValues(context);
-        // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
-        // Game View は、上書きする前に抽出したメインカメラで描く（FR-GV-01）。
+        // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く。
+        // Game View は、上書きする前に抽出したメインカメラで描く。
         SceneViewTools& tools = context.view_tools;
         tools.game_camera = GetRenderExtractContext().scene.camera;
         if (context.connection.editor && tools.game_host)
         {
             const std::string& name = GetRenderExtractContext().scene.main_camera_name;
-            // 毎フレームは比べるだけで、文字列を作らない（NFR-11）。名前を写すのは、変わったときだけ。
+            // 毎フレームは比べるだけで、文字列を作らない。名前を写すのは、変わったときだけ。
             const std::string_view shown =
                 tools.game_camera && tools.game_camera->is_main ? std::string_view(name) : std::string_view();
             if (!tools.game_state_sent || shown != tools.sent_main_camera_name)

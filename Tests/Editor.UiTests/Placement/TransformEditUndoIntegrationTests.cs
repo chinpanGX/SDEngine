@@ -15,8 +15,8 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Placement;
 
-// FR-PLC-05（L2-i。D-TST-09）。ギズモ、Inspector の数値入力、複製の 3 つの手段のあとに Undo と Redo をしたとき、
-// 実際の Runtime.exe --null-render のワールドも戻ることを、DumpWorld{guid} の答えで確かめる。描いた結果は確かめないので、GPU もデスクトップも要らない（D-TST-10）。
+// 移動・回転・拡大の操作手段（L2-i）。ギズモ、Inspector の数値入力、複製の 3 つの手段のあとに Undo と Redo をしたとき、
+// 実際の Runtime.exe --null-render のワールドも戻ることを、DumpWorld{guid} の答えで確かめる。描いた結果は確かめないので、GPU もデスクトップも要らない。
 public sealed class TransformEditUndoIntegrationTests
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);

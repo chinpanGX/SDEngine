@@ -6,8 +6,8 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 受け入れ条件 2（FR-INS-06）: Add Override の検索文字による絞り込み、カテゴリごとの分類、追加済みのオーバーライドの無効フラグ。
-// 補助: 一覧の出どころは型情報の volumeOverrides だけ（D-VOL-14。components の型は出ない）。
+//Add Override の検索文字による絞り込み、カテゴリごとの分類、追加済みのオーバーライドの無効フラグ。
+// 補助: 一覧の出どころは型情報の volumeOverrides だけ（components の型は出ない）。
 public class AddOverrideViewModelTests
 {
     private static (AddOverrideViewModel Popup, VolumeProfileDocument Profile, UndoStack Undo) Create(Core.Schema.SchemaDocument? schema = null)
@@ -190,7 +190,7 @@ public class AddOverrideViewModelTests
     [Fact]
     public void The_real_schema_offers_the_dummy_override_A_in_Post_processing()
     {
-        // schema.json（ランタイムが書いたもの）の volumeOverrides。ダミーのオーバーライドは Release でも出し続ける（D-PH-15）。
+        // schema.json（ランタイムが書いたもの）の volumeOverrides。ダミーのオーバーライドは Release でも出し続ける。
         var schema = SampleScenes.LoadSchema();
         var (popup, _, _) = Create(schema);
 

@@ -18,7 +18,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    // グリッド（FR-SV-02。Editor Overlay の一部）。Unity と同じく、y = 0 の XZ 平面に 1 m 間隔で線を引き（10 m ごとに
+    // グリッド（Editor Overlay の一部）。Unity と同じく、y = 0 の XZ 平面に 1 m 間隔で線を引き（10 m ごとに
     // 濃い線）、カメラから遠いほど薄くする。シーンの深度でテストするので、物の手前には描かない（深度には書かない）。
     // 呼ぶのは、コマンドを記録するスレッド 1 本だけ。device、heap、frames より先に壊す。
     class GridRenderer

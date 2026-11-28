@@ -17,7 +17,7 @@ public interface IRuntimeProcess : IDisposable
     void Kill();
 }
 
-/// <summary><c>Runtime.exe</c> に渡す起動の引数（N-21-08）。</summary>
+/// <summary><c>Runtime.exe</c> に渡す起動の引数。</summary>
 /// <param name="Port">エディタが待ち受けているポート。</param>
 /// <param name="Session">乱数のトークン。<c>Hello</c> で返してもらう。</param>
 /// <param name="EditorPid">エディタのプロセス ID。</param>

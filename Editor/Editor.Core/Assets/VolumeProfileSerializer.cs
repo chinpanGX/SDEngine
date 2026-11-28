@@ -33,7 +33,7 @@ public sealed class VolumeProfileException : Exception
 }
 
 /// <summary>
-/// `.volumeprofile` の YAML の読み書き（D-ENG-15、D-ENG-59、D-ENG-61、D-ENG-62）。形は 13_Volume §3.1、02_規約 §3.4、実装計画 FR-VOL-02。
+/// `.volumeprofile` の YAML の読み書き。
 /// Unity と同じ外枠（<c>%YAML 1.1</c>、<c>%TAG !u! tag:unity3d.com,2011:</c>、1 オブジェクト 1 ドキュメントの <c>--- !u!クラス ID &amp;fileID</c>）で、
 /// Profile のドキュメント（114、<c>&amp;11400000</c>、<c>components</c> にオーバーライドの <c>{fileID}</c> の並び）と、
 /// オーバーライド 1 つにつき 1 ドキュメント（fileID は型名の UTF-8 の hash64）。
@@ -88,7 +88,7 @@ public static class VolumeProfileSerializer
         return builder.ToString();
     }
 
-    /// <summary>オーバーライドの fileID。型名の UTF-8 の hash64 を、符号付きの 64 bit 整数にしたもの（D-ENG-59、D-ENG-61 (5)）。</summary>
+    /// <summary>オーバーライドの fileID。型名の UTF-8 の hash64 を、符号付きの 64 bit 整数にしたもの。</summary>
     public static long FileIdOf(string typeName)
     {
         return unchecked((long)Hash64.Compute(typeName));
@@ -195,7 +195,7 @@ public static class VolumeProfileSerializer
             case "color":
                 return Floats(value, ["r", "g", "b", "a"]);
             case "enum":
-                // enum は整数（宣言の順に 0 から振った値）で書く（D-ENG-61 (1)、D-ENG-62 (1)）。
+                // enum は整数（宣言の順に 0 から振った値）で書く。
                 var name = value!.GetValue<string>();
                 return YamlNode.Scalar(Number(schema.FindEnum(field.EnumName!)!.Values.First(entry => entry.Name == name).Value));
             case "ref":
@@ -207,7 +207,7 @@ public static class VolumeProfileSerializer
         }
     }
 
-    // GUID の参照は Unity と同じ {fileID, guid, type}（今の形。D-VOL-11）。パスの文字列は前の形で、読み込みのとき GUID に直す（PathReferenceMigration）が、直せなかったものはそのまま書く。
+    // GUID の参照は Unity と同じ {fileID, guid, type}（今の形）。パスの文字列は前の形で、読み込みのとき GUID に直す（PathReferenceMigration）が、直せなかったものはそのまま書く。
     private static YamlNode FormatReference(FieldSchema field, JsonNode? value)
     {
         if (value is JsonValue text && text.TryGetValue<string>(out var path))
@@ -229,7 +229,7 @@ public static class VolumeProfileSerializer
         return node;
     }
 
-    // Unity の AnimationCurve の形（D-ENG-62 (8)）。weighted は持たない。
+    // Unity の AnimationCurve の形。weighted は持たない。
     private static YamlNode FormatCurve(JsonObject curve)
     {
         var keys = YamlNode.Seq(false);
@@ -399,7 +399,7 @@ public static class VolumeProfileSerializer
                     var field = known.Fields.FirstOrDefault(candidate => SceneYaml.YamlName(candidate.Name) == entry.Key);
                     if (field is null)
                     {
-                        // 型情報から無くなった項目は、捨てずに持って書き戻す（21_通信と同期 3.4 節）。
+                        // 型情報から無くなった項目は、捨てずに持って書き戻す。
                         component.Extras.Add(entry);
                     }
                     else

@@ -6,7 +6,7 @@ using SDEngine.Editor.Core.Protocol;
 namespace SDEngine.Editor.Core.Sync;
 
 /// <summary>
-/// 開いた Material の編集を、ランタイムへ送る（FR-INS-08。21_通信と同期）。
+/// 開いた Material の編集を、ランタイムへ送る。
 /// 値が 1 つだけ変わったときは <c>DocPatch</c>（path は <c>m_SavedProperties.m_Floats._Metallic</c> の形）、
 /// 複数の値が変わったとき（Undo、Redo、まとめた変更）やシェーダが変わったときは、ファイルと同じ YAML を <c>DocSet</c> で送る。
 /// 横の <c>.meta</c> が無い Material（GUID が引けないもの）は送らない。

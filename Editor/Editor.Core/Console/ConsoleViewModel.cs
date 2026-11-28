@@ -8,8 +8,8 @@ using SDEngine.Editor.Core.Layout;
 namespace SDEngine.Editor.Core.Console;
 
 /// <summary>
-/// Console パネルの ViewModel（FR-CON-01）。ログの一覧、種類ごとの絞り込みと件数、Collapse、Clear、選んだログの詳細。
-/// ログの数に上限は置かない。UI スレッドだけで使う。パネルの ViewModel として登録され（FR-EDT-11）、
+/// Console パネルの ViewModel。ログの一覧、種類ごとの絞り込みと件数、Collapse、Clear、選んだログの詳細。
+/// ログの数に上限は置かない。UI スレッドだけで使う。パネルの ViewModel として登録され、
 /// <see cref="Attach"/> で <see cref="LogStore"/> につなぐ。
 /// </summary>
 [EditorPanel(PanelIds.Console, "Console")]

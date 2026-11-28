@@ -7,7 +7,7 @@
 #include "Core/DebugPanel.h"
 #include "RenderPipeline/Toon/ToonDebugView.h"
 
-// 「Toon」パネル（FR-DBG-09）。トゥーンの式の項を、1 つの Enum で選んで表示する。SetWidget は ID（--debug-widget）と
+// 「Toon」パネル。トゥーンの式の項を、1 つの Enum で選んで表示する。SetWidget は ID（--debug-widget）と
 // 表示名（エディタの選択肢）のどちらも受ける。
 namespace SDEngine::RenderPipeline
 {

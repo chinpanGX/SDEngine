@@ -198,7 +198,7 @@ namespace SDEngine::Asset
             primitive.vertices.resize(vertex_count);
             for (size_t i = 0; i < vertex_count; ++i)
             {
-                // 右手系から左手系へ（D-CNV-01）: Z を反転する。
+                // 右手系から左手系へ: Z を反転する。
                 Vertex& vertex = primitive.vertices[i];
                 vertex.position = {position_values[i * 3], position_values[i * 3 + 1], -position_values[i * 3 + 2]};
                 if (!normal_values.empty())
@@ -314,7 +314,7 @@ namespace SDEngine::Asset
                 const Float3 scale =
                     source.has_scale ? Float3{source.scale[0], source.scale[1], source.scale[2]} : Float3{1, 1, 1};
                 node.local = FromGltfTrs(translation, rotation, scale);
-                // 右手系から左手系へ（D-CNV-01）: 移動の Z を反転し、回転は X と Y の成分を反転する。
+                // 右手系から左手系へ: 移動の Z を反転し、回転は X と Y の成分を反転する。
                 node.translation = {translation.x, translation.y, -translation.z};
                 node.rotation = {-rotation.x, -rotation.y, rotation.z, rotation.w};
                 node.scale = scale;

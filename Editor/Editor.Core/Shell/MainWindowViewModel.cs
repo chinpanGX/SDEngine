@@ -6,8 +6,8 @@ namespace SDEngine.Editor.Core.Shell;
 /// <summary>メニュー、ツールバー、ステータスバーをまとめ、<c>MainWindow</c> の <c>DataContext</c> にする。</summary>
 public sealed class MainWindowViewModel
 {
-    /// <param name="panels">登録したパネル。Window メニューに並べる（FR-EDT-11）。</param>
-    /// <param name="gameObjectItems">GameObject メニューの項目（作成メニュー。FR-HIE-03）。</param>
+    /// <param name="panels">登録したパネル。Window メニューに並べる。</param>
+    /// <param name="gameObjectItems">GameObject メニューの項目（作成メニュー）。</param>
     public MainWindowViewModel(
         IRuntimeChannel channel, IShellCommands commands, IPlaybackControls playback, IReadOnlyList<PanelRegistration> panels,
         IReadOnlyList<MenuItemViewModel>? gameObjectItems = null)

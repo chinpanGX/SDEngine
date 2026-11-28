@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace SDEngine.Editor.Core.Assets;
 
-/// <summary>カーブのキー 1 つ（ファイルでは <c>time</c>、<c>value</c>、<c>inSlope</c>、<c>outSlope</c>。D-ENG-62 (8)）。</summary>
+/// <summary>カーブのキー 1 つ（ファイルでは <c>time</c>、<c>value</c>、<c>inSlope</c>、<c>outSlope</c>）。</summary>
 public readonly record struct CurveKey(double Time, double Value, double InSlope, double OutSlope);
 
 /// <summary>カーブの前後の繰り返し。ファイルの整数（<c>m_PreInfinity</c>、<c>m_PostInfinity</c>）は 2、4、8（C++ の <c>WrapModeFromInfinity</c> と同じ）。</summary>
@@ -16,7 +16,7 @@ public enum CurveWrapMode
 /// <summary>
 /// Curve パラメータの値（変えられない）。編集は新しい値を作る。Profile の中の形は JsonNode（<c>{keys, preInfinity, postInfinity}</c>）のままで、
 /// ここは編集と評価のための型付きの見え方（<see cref="FromJson"/>、<see cref="ToJson"/>）。weighted は持たない。
-/// <see cref="Evaluate"/> は C++ の <c>AnimationCurve::Evaluate</c>（FR-PP-04）と同じ式（double で計算する）。
+/// <see cref="Evaluate"/> は C++ の <c>AnimationCurve::Evaluate</c> と同じ式（double で計算する）。
 /// </summary>
 /// <remarks>record の等しさは <see cref="Keys"/> の参照で比べるので、値の比較は <see cref="ToJson"/> の結果で行う。</remarks>
 public sealed record AnimationCurveData(IReadOnlyList<CurveKey> Keys, CurveWrapMode PreWrapMode = CurveWrapMode.Clamp, CurveWrapMode PostWrapMode = CurveWrapMode.Clamp)

@@ -69,7 +69,7 @@ namespace SDEngine::EditorLink
             }
             if (message->view_id == GAME_VIEW_ID)
             {
-                // Game View の入力は、再生中の入力（FR-PLAY-01）に行く。Scene View
+                // Game View の入力は、再生中の入力に行く。Scene View
                 // のカメラとショートカットには渡さない。テストモードでなければ、InputInjector が断る。
                 this->game_injector.Apply(*message);
             }
@@ -162,7 +162,7 @@ namespace SDEngine::EditorLink
         this->queue.DrainInto(this->drained);
         for (const InputEvent& event : this->drained)
         {
-            // フォーカスの入力は、Game View の入力が使う（FR-PLAY-01）。Scene View
+            // フォーカスの入力は、Game View の入力が使う。Scene View
             // は、フォーカスを失ったことを Reset で受けるので、ここでは捨てる。
             if (event.type == InputEventType::FocusGained || event.type == InputEventType::FocusLost)
             {
@@ -173,7 +173,7 @@ namespace SDEngine::EditorLink
                 this->input_observer(event);
             }
             // ショートカットは、カメラに渡さず、Shortcut
-            // としてエディタに返す（S-05、D-EDT-17。右ドラッグ中のカメラのキーは返さない）。
+            // としてエディタに返す（右ドラッグ中のカメラのキーは返さない）。
             if (this->shortcut_filter.Classify(event) == KeyRole::Shortcut)
             {
                 this->Emit(MakeEnvelope(

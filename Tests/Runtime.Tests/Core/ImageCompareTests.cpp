@@ -5,7 +5,7 @@
 
 #include "Core/ImageCompare.h"
 
-// 誤差の計算（FR-TST-01）。GPU を使わない。
+// 誤差の計算。GPU を使わない。
 TEST_CASE("identical images have zero error")
 {
     const std::vector<uint8_t> image(16 * 16 * 4, 128);

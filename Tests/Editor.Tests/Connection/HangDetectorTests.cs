@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Connection;
 
-// ハングの検知（FR-EDT-15。21_通信と同期 3.4 節「ハングと孤児」）。偽の時計とデバッガの偽物で、時間のしきい値を確かめる。
+// ハングの検知。偽の時計とデバッガの偽物で、時間のしきい値を確かめる。
 public sealed class HangDetectorTests
 {
     private readonly TestTimeProvider _time = new();

@@ -1,7 +1,7 @@
 namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
-/// エディタが発番する 128bit の GUID（U-04）。表記はハイフンなし小文字 16 進 32 桁（02_規約 §3.3）。
+/// エディタが発番する 128bit の GUID。表記はハイフンなし小文字 16 進 32 桁。
 /// </summary>
 public readonly record struct EntityId(Guid Value)
 {
@@ -34,7 +34,7 @@ public readonly record struct EntityId(Guid Value)
         return Convert.FromHexString(this.ToString());
     }
 
-    /// <summary>下位 64 bit（表記の後ろ 16 桁）。GameObject の fileID（D-ENG-59 (B)）。</summary>
+    /// <summary>下位 64 bit（表記の後ろ 16 桁）。GameObject の fileID。</summary>
     public long LowBits()
     {
         return unchecked((long)Convert.ToUInt64(this.ToString()[16..], 16));

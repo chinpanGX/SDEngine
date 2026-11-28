@@ -75,7 +75,7 @@ namespace
     };
 }
 
-TEST_CASE("DelayFrame(3) resumes exactly three frames later") // 受け入れ条件 1
+TEST_CASE("DelayFrame(3) resumes exactly three frames later")
 {
     SDEngine::TaskScheduler scheduler;
     SDEngine::Tests::RunFrame(scheduler);
@@ -93,7 +93,7 @@ TEST_CASE("DelayFrame(3) resumes exactly three frames later") // 受け入れ条
     CHECK(resumed_frame == start + 3);
 }
 
-TEST_CASE("WaitForTiming resumes in the requested timing") // 受け入れ条件 2
+TEST_CASE("WaitForTiming resumes in the requested timing")
 {
     for (const SDEngine::FrameTiming target : ALL_TIMINGS)
     {
@@ -112,7 +112,7 @@ TEST_CASE("WaitForTiming resumes in the requested timing") // 受け入れ条件
     }
 }
 
-TEST_CASE("Delay does not resume before the requested time") // 受け入れ条件 3
+TEST_CASE("Delay does not resume before the requested time")
 {
     SDEngine::TaskScheduler scheduler;
     const std::chrono::milliseconds delay(50);
@@ -135,7 +135,7 @@ TEST_CASE("Delay does not resume before the requested time") // 受け入れ条�
     CHECK(resumed_at - start >= delay);
 }
 
-TEST_CASE("WaitUntil resumes in the frame where the condition became true") // 受け入れ条件 4
+TEST_CASE("WaitUntil resumes in the frame where the condition became true")
 {
     SDEngine::TaskScheduler scheduler;
     auto flag = std::make_shared<bool>(false);
@@ -153,7 +153,7 @@ TEST_CASE("WaitUntil resumes in the frame where the condition became true") // �
     CHECK(*resumed_frame == 5);
 }
 
-TEST_CASE("WaitWhile resumes in the frame where the condition became false") // 受け入れ条件 4
+TEST_CASE("WaitWhile resumes in the frame where the condition became false")
 {
     SDEngine::TaskScheduler scheduler;
     auto flag = std::make_shared<bool>(true);
@@ -170,7 +170,7 @@ TEST_CASE("WaitWhile resumes in the frame where the condition became false") // 
     CHECK(*resumed_frame == 5);
 }
 
-TEST_CASE("WaitForTiming resumes in the same frame if the timing has not run yet") // D-ENG-55
+TEST_CASE("WaitForTiming resumes in the same frame if the timing has not run yet")
 {
     SDEngine::TaskScheduler scheduler;
     {
@@ -231,7 +231,7 @@ TEST_CASE("a wait registered while running a timing resumes in the next run of t
     CHECK(*count == 2);
 }
 
-TEST_CASE("the default timing is Simulation, also for SwitchToMainThread from a worker") // D-ENG-55
+TEST_CASE("the default timing is Simulation, also for SwitchToMainThread from a worker")
 {
     SDEngine::TaskScheduler scheduler;
     {
@@ -253,7 +253,8 @@ TEST_CASE("the default timing is Simulation, also for SwitchToMainThread from a 
     {
         auto done = std::make_shared<bool>(false);
         SwitchFromWorker(done).Forget();
-        // 続きが列に積まれるまで、フレームを回し続ける。Initialization と Presentation では再開せず、Simulation で再開する
+        // 続きが列に積まれるまで、フレームを回し続ける。Initialization と Presentation では再開せず、Simulation
+        // で再開する
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
         bool done_in_simulation = false;
         while (!*done && std::chrono::steady_clock::now() < deadline)
@@ -271,7 +272,7 @@ TEST_CASE("the default timing is Simulation, also for SwitchToMainThread from a 
     }
 }
 
-TEST_CASE("destroying TaskScheduler destroys the coroutines waiting for a timing") // D-ENG-64
+TEST_CASE("destroying TaskScheduler destroys the coroutines waiting for a timing")
 {
     const int64_t frames_before = SDEngine::Detail::live_task_frame_count.load();
     auto done = std::make_shared<bool>(false);
@@ -285,5 +286,4 @@ TEST_CASE("destroying TaskScheduler destroys the coroutines waiting for a timing
     CHECK(done.use_count() == 1);
 }
 
-static_assert(
-    !std::is_same_v<decltype(SDEngine::Async::NextFrame()), SDEngine::Task<>>); // 確保しない待ち受けの型（D-ENG-55）
+static_assert(!std::is_same_v<decltype(SDEngine::Async::NextFrame()), SDEngine::Task<>>); // 確保しない待ち受けの型

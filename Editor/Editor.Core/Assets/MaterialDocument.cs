@@ -21,11 +21,11 @@ public readonly record struct MaterialTexture(string? Guid, long FileId)
 public sealed class MaterialException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// メモリ上の Material（26_Project §3.5、25_Inspector 3.4 節）。.mat の本文（<c>Material:</c> の下の辞書）を木のまま持ち、
+/// メモリ上の Material。.mat の本文（<c>Material:</c> の下の辞書）を木のまま持ち、
 /// URP の Lit のプロパティ（<c>m_SavedProperties</c> の <c>m_TexEnvs</c>、<c>m_Floats</c>、<c>m_Colors</c>）を名前で読み書きする。
-/// 知らないプロパティと、知らない項目（<c>m_ShaderKeywords</c> など）は、木にそのまま残るので、書き戻される（D-ENG-60）。
+/// 知らないプロパティと、知らない項目（<c>m_ShaderKeywords</c> など）は、木にそのまま残るので、書き戻される。
 /// 編集で未保存マーク（<see cref="DisplayName"/> の *）が付き、<see cref="DirtyAssetTracker"/> に載せると保存の操作で書かれる。
-/// 編集の Undo は <c>SetMaterialPropertyCommand</c>（FR-EDT-08）が、<see cref="Snapshot"/> と <see cref="Restore"/> で行う。
+/// 編集の Undo は <c>SetMaterialPropertyCommand</c> が、<see cref="Snapshot"/> と <see cref="Restore"/> で行う。
 /// </summary>
 public sealed class MaterialDocument : ISavableAsset
 {
@@ -67,7 +67,7 @@ public sealed class MaterialDocument : ISavableAsset
 
     public event EventHandler? DirtyChanged;
 
-    /// <summary>ファイルに書いたあと（ファイル監視が、自分の書き込みを無視するために使う。FR-PRJ-03）。</summary>
+    /// <summary>ファイルに書いたあと（ファイル監視が、自分の書き込みを無視するために使う）。</summary>
     public event EventHandler? Saved;
 
     /// <summary>内容が変わったとき（編集、Undo、Redo）。</summary>

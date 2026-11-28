@@ -12,8 +12,8 @@ namespace SDEngine::RenderHardwareInterface
 {
     class Device;
 
-    // シェーダから見える CBV/SRV/UAV のヒープとサンプラのヒープ（SM 6.6 の bindless。D-ENG-03）。
-    // FR-RHI-02 のルートシグネチャのフラグが、ヒープを結びつけることを求めるので最小の形を先に作った（D-PH-17）。
+    // シェーダから見える CBV/SRV/UAV のヒープとサンプラのヒープ（SM 6.6 の bindless）。
+    // ルートシグネチャのフラグが、ヒープを結びつけることを求める。
     // CBV/SRV/UAV の番号は割り当てて使い回す。サンプラの番号は、Samplers.h の決まった番号を使う。
     class DescriptorHeap
     {

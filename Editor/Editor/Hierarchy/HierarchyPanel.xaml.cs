@@ -14,13 +14,13 @@ using SDEngine.Editor.Registration;
 namespace SDEngine.Editor.Hierarchy;
 
 /// <summary>
-/// Hierarchy パネルの画面（FR-HIE-01）。ViewModel は <see cref="HierarchyViewModel"/>（DataContext は <see cref="HierarchyPanelViewModel"/>）。
+/// Hierarchy パネルの画面。ViewModel は <see cref="HierarchyViewModel"/>（DataContext は <see cref="HierarchyPanelViewModel"/>）。
 /// 選択は ViewModel だけが持つので、マウスとキーボードの操作は ListBox に任せず、ここで ViewModel の呼び出しにする。
 /// キー: 上下（Shift で範囲）、Home、End、右矢印で開く／最初の子へ、左矢印で閉じる／親へ、Alt+右矢印／Alt+左矢印で、選んだ行
 /// （選んでいなければシーンのすべて）の子孫をまとめて開く／閉じる、Ctrl+A で見えている行をすべて選ぶ。
-/// 行のドラッグ＆ドロップ（FR-HIE-02）: 選んだ行（選んでいない行から始めたときは、その行だけ）を <see cref="HierarchyDrop"/> で動かす。
+/// 行のドラッグ＆ドロップ:選んだ行（選んでいない行から始めたときは、その行だけ）を <see cref="HierarchyDrop"/> で動かす。
 /// 落とす位置は、行の中の高さで、上の 4 分の 1 が行の上、下の 4 分の 1 が行の下、あいだが行の中。落とせない所は禁止のカーソル。
-/// 名前の入力（FR-HIE-04）: ダブルクリックで行の中の入力欄に入り（F2 と右クリックの Rename は <see cref="HierarchyCommands"/>）、Enter かフォーカスが外れたら確定、Esc は取りやめ。
+/// 名前の入力: ダブルクリックで行の中の入力欄に入り（F2 と右クリックの Rename は <see cref="HierarchyCommands"/>）、Enter かフォーカスが外れたら確定、Esc は取りやめ。
 /// </summary>
 [EditorPanelView(typeof(HierarchyPanelViewModel))]
 public partial class HierarchyPanel : UserControl
@@ -55,7 +55,7 @@ public partial class HierarchyPanel : UserControl
         return style;
     }
 
-    // 右クリックした行（シーンの行と、行でない所は null）。右クリックのメニューの Create は、これを親にして作る（FR-HIE-03）。
+    // 右クリックした行（シーンの行と、行でない所は null）。右クリックのメニューの Create は、これを親にして作る。
     private EntityId? _contextParent;
 
     private HierarchyViewModel? Hierarchy => (DataContext as HierarchyPanelViewModel)?.Hierarchy;
@@ -94,7 +94,7 @@ public partial class HierarchyPanel : UserControl
         _pendingClickRow = null;
         if (e.ClickCount == 2 && !row.IsSceneRow && modifiers == ClickModifiers.None)
         {
-            // ダブルクリックは、その行だけを選んで、名前の入力に入る（FR-HIE-04）。
+            // ダブルクリックは、その行だけを選んで、名前の入力に入る。
             hierarchy.Click(row.Id, ClickModifiers.None);
             hierarchy.BeginRename(row.Id);
             e.Handled = true;
@@ -139,7 +139,7 @@ public partial class HierarchyPanel : UserControl
         }
     }
 
-    // ---- 作成メニュー（FR-HIE-03） ----
+    // ---- 作成メニュー ----
 
     private CreateMenuViewModel? CreateMenu => (DataContext as HierarchyPanelViewModel)?.CreateMenu;
 
@@ -191,7 +191,7 @@ public partial class HierarchyPanel : UserControl
         _pendingClickRow = null;
     }
 
-    // ---- ドラッグ＆ドロップ（FR-HIE-02） ----
+    // ---- ドラッグ＆ドロップ ----
 
     private void OnPreviewMouseMove(object sender, MouseEventArgs e)
     {
@@ -211,7 +211,7 @@ public partial class HierarchyPanel : UserControl
         _dragSources = row.IsSelected ? [.. hierarchy.SelectedIds] : [row.Id];
         try
         {
-            // エンティティ参照の欄（Inspector。FR-INS-07）へ落とせるように、GUID の並びも載せる。
+            // エンティティ参照の欄（Inspector）へ落とせるように、GUID の並びも載せる。
             var data = new DataObject(DragFormat, "entities");
             data.SetData(Inspector.AssetDragDrop.EntityFormat, Inspector.AssetDragDrop.WriteEntities(_dragSources));
             DragDrop.DoDragDrop(RowList, data, DragDropEffects.Move);
@@ -259,7 +259,7 @@ public partial class HierarchyPanel : UserControl
             _runtimeNoticeShown = false;
     }
 
-    // Project から落とすアセット（FR-PRJ-02）。モデルだけを受け、エンティティの行の上ならその子に、シーンの行と空いた所なら最上位に作る。
+    // Project から落とすアセット。モデルだけを受け、エンティティの行の上ならその子に、シーンの行と空いた所なら最上位に作る。
     // ほかの種類と、ランタイムが止まっているあいだは、落とせない表示にする（止まっているときは、ドラッグ 1 回につき 1 回、起動を促す文を出す）。
     private void OnAssetDragOver(DragEventArgs e)
     {
@@ -431,7 +431,7 @@ public partial class HierarchyPanel : UserControl
         ScrollPrimaryIntoView(hierarchy);
     }
 
-    // ---- 名前の入力（FR-HIE-04） ----
+    // ---- 名前の入力 ----
 
     // Enter で確定、Esc で取りやめる。終わったら、キーボードの焦点を行に戻す（上下の矢印キーが続けて使えるように）。
     private void OnRenameKeyDown(object sender, KeyEventArgs e)

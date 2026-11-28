@@ -165,7 +165,7 @@ namespace
     };
 }
 
-// ECS から RenderGraph への描画データ受け渡し（FR-ECS-04）
+// ECS から RenderGraph への描画データ受け渡し
 TEST_CASE("RenderExtractSystem is registered for the Presentation stage and always runs")
 {
     const auto found = SDEngine::Scene::SystemRegistry::Get().Find("RenderExtractSystem");
@@ -223,7 +223,7 @@ TEST_CASE("RenderExtractSystem does not draw what cannot be drawn")
     CHECK(fixture.Output().meshes.size() == 1);
 }
 
-// ビューポート内オーバーレイ表示（FR-SV-02）: 選択アウトラインの対象。
+// ビューポート内オーバーレイ表示:選択アウトラインの対象。
 TEST_CASE("RenderExtractSystem marks only the mesh items of the selected entities")
 {
     ExtractFixture fixture;
@@ -251,7 +251,7 @@ TEST_CASE("RenderExtractSystem marks only the mesh items of the selected entitie
     }
 }
 
-// クリック選択（FR-SV-04）: ID バッファに書く番号。メッシュ、光、カメラ、Volume が、エンティティの番号を持つ。
+// クリック選択:ID バッファに書く番号。メッシュ、光、カメラ、Volume が、エンティティの番号を持つ。
 TEST_CASE("RenderExtractSystem gives every mesh, light, camera and Volume the pick id of its entity")
 {
     ExtractFixture fixture;
@@ -357,7 +357,7 @@ TEST_CASE("RenderExtractSystem takes the first enabled Camera and the lights fro
     CHECK(light.color.y == doctest::Approx(0.5f));
 }
 
-// D-EDT-39: カメラの Background Type と Background Color を RenderCamera に写す。既定は Skybox と、sRGB の
+// カメラの Background Type と Background Color を RenderCamera に写す。既定は Skybox と、sRGB の
 // (64, 128, 191)（リニアで持つ）。
 TEST_CASE("RenderExtractSystem copies the camera background to the RenderCamera")
 {
@@ -393,7 +393,7 @@ TEST_CASE("RenderExtractSystem copies the camera background to the RenderCamera"
     }
 }
 
-// D-EDT-39: 背景を塗る色。Skybox は、空（太陽か一様な環境）が無いときだけ塗る。Solid Color は、空があっても塗る。
+// 背景を塗る色。Skybox は、空（太陽か一様な環境）が無いときだけ塗る。Solid Color は、空があっても塗る。
 // カメラが無ければ塗らない。
 TEST_CASE("ResolveBackgroundColor fills when there is no sky or the camera is Solid Color")
 {
@@ -421,7 +421,7 @@ TEST_CASE("ResolveBackgroundColor fills when there is no sky or the camera is So
     CHECK_FALSE(RenderPipeline::ResolveBackgroundColor(scene).has_value());
 }
 
-// FR-DBG-06: Volume パネルの Camera の候補。有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+// Volume パネルの Camera の候補。有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
 TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the MainCamera first")
 {
     ExtractFixture fixture;
@@ -444,7 +444,7 @@ TEST_CASE("RenderExtractSystem lists the cameras for the Volume panel with the M
     CHECK(cameras[0].volume_mask == 6u);
     CHECK(cameras[0].position.x == doctest::Approx(2.0f));
     CHECK(cameras[1].entity == TestGuid(1));
-    // 描くカメラは、Tag が MainCamera のもの（FR-GV-01）。
+    // 描くカメラは、Tag が MainCamera のもの。
     REQUIRE(fixture.Output().camera.has_value());
     CHECK(fixture.Output().camera->camera.position.x == doctest::Approx(2.0f));
     CHECK(fixture.Output().camera->is_main);
@@ -494,7 +494,7 @@ TEST_CASE("RenderExtractSystem without models draws no mesh but still extracts t
     CHECK(fixture.Output().camera.has_value());
 }
 
-TEST_CASE("RenderExtractSystem does not allocate in the steady state") // NFR-11
+TEST_CASE("RenderExtractSystem does not allocate in the steady state")
 {
     ExtractFixture fixture;
     fixture.AddMesh(1, MeshRef(), {MaterialRef()});
@@ -526,7 +526,7 @@ TEST_CASE("RenderExtractSystem does not allocate in the steady state") // NFR-11
     CHECK(fixture.Output().meshes.size() == 2);
 }
 
-TEST_CASE("test_skinning_pose: pose and extract do not allocate in the steady state") // NFR-11
+TEST_CASE("test_skinning_pose: pose and extract do not allocate in the steady state")
 {
     // 同梱の VRM を引くので、プロジェクトの根はリポジトリの直下。
     const std::filesystem::path root = SDEngine::Tests::FindRepositoryRoot();
@@ -626,7 +626,7 @@ TEST_CASE("ModelLibrary does not draw a model whose .meta is missing")
     CHECK(models.GetModelCount() == 0);
 }
 
-// 内蔵アセット（FR-PLC-03）は、ファイルも .meta も GUID の表も使わずに、固定の GUID と fileID で引ける。
+// 内蔵アセットは、ファイルも .meta も GUID の表も使わずに、固定の GUID と fileID で引ける。
 TEST_CASE("ModelLibrary resolves the builtin meshes and the default material without a GUID table")
 {
     SDEngine::Asset::AssetRegistry registry;

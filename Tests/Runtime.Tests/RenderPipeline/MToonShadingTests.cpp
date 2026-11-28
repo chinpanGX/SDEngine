@@ -14,7 +14,7 @@
 #include "RenderPipeline/Toon/MToonReference.h"
 #include "Shaders/MToonShading.h"
 
-// FR-TOON-02 受け入れ条件 (2)、(3)。共通ヘッダ（MToonShading.h）の float と、double の参照実装（MToonReference）と、GPU
+// 共通ヘッダ（MToonShading.h）の float と、double の参照実装（MToonReference）と、GPU
 // を比べる。
 namespace
 {
@@ -143,7 +143,7 @@ TEST_CASE("each MToon term matches the reference on its own") // (2) の補助�
     CHECK(emission_error <= tolerance);
 }
 
-TEST_CASE("each debug term equals the matching intermediate value of the reference") // FR-DBG-09 テスト 3
+TEST_CASE("each debug term equals the matching intermediate value of the reference")
 {
     double errors[5] = {};
     for (const MToonShadeInput& c : MakeCases())

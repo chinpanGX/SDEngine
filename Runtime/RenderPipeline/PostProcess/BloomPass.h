@@ -25,7 +25,7 @@ namespace SDEngine::RenderPipeline
                                                     PostProcessViewState& state);
 
     // Bloom が有効なら、Prefilter、Downsample の連鎖、Upsample の連鎖のパスを足し、state.bloom_result に
-    // 結果を入れる（D-PP-01 の順で、Uber の前）。無効なら何も足さない（state.bloom_plan.levels は 0）。
+    // 結果を入れる（URP の順で、Uber の前）。無効なら何も足さない（state.bloom_plan.levels は 0）。
     void AddBloomPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
                         RenderGraph::TextureHandle scene_color);
 }

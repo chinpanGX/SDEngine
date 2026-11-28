@@ -7,9 +7,9 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// ランタイムのクリック選択の結果（<c>Picked</c>。FR-SV-04、D-EDT-16）を、<see cref="SelectionService"/> に反映する。
+/// ランタイムのクリック選択の結果（<c>Picked</c>）を、<see cref="SelectionService"/> に反映する。
 /// 修飾キーなしは置き換え、Ctrl か Shift は追加（すでに選ばれているものは外す。Unity と同じ）。修飾キーなしで何も無い所なら、選択を空にする。
-/// ランタイムが止まっている（つながっていない）あいだは何もしない（U-12）。
+/// ランタイムが止まっている（つながっていない）あいだは何もしない。
 /// 追加と外すは <see cref="SelectionService.Toggle"/> で行う。UI スレッドで使う。
 /// </summary>
 public sealed class ScenePickHandler

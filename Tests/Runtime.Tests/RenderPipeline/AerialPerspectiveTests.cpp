@@ -37,7 +37,7 @@
 
 #include "DeferredTestFixture.h"
 
-// 空気遠近（FR-TOD-04）。3D LUT から引いた値と、LUT を使わない CPU 参照を比べる。パスを足す判定も確かめる。
+// 空気遠近。3D LUT から引いた値と、LUT を使わない CPU 参照を比べる。パスを足す判定も確かめる。
 namespace
 {
     namespace Rhi = SDEngine::RenderHardwareInterface;

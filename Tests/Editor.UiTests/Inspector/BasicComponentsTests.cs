@@ -2,13 +2,13 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// 受け入れ条件 2（FR-INS-05）: Transform、Light、Camera、Mesh Renderer の項目が、S-03 の並びと名前で存在する（画素は判定しない）。
-// 本物の Editor.exe を --test-scene Tests/Scenes/inspector_basic.scene --select <エンティティ名> で起動する（D-EDT-16、D-EDT-19）。
-// Mesh Renderer の Materials の行と Mesh Filter の Mesh の行は、「アセット参照フィールドの割り当て」（FR-INS-07）が足した（D-PH-20）。
+// 基本コンポーネントの Inspector 表示: Transform、Light、Camera、Mesh Renderer の項目が、決まった並びと名前で存在する（画素は判定しない）。
+// 本物の Editor.exe を --test-scene Tests/Scenes/inspector_basic.scene --select <エンティティ名> で起動する。
+// Mesh Renderer の Materials の行と Mesh Filter の Mesh の行は、「アセット参照フィールドの割り当て」が足した。
 public class BasicComponentsTests
 {
     private const string Scene = "Tests/Scenes/inspector_basic.scene";
-    // Point Light と Spot Light を持つシーン（Light の Type ごとの行の出し分け。FR-RND-03）
+    // Point Light と Spot Light を持つシーン（Light の Type ごとの行の出し分け）
     private const string LightsScene = "Tests/Scenes/inspector_lights.scene";
 
     [DesktopFact]
@@ -19,7 +19,7 @@ public class BasicComponentsTests
 
         Assert.Equal(["Transform", "Light"], inspector.ComponentHeaders());
         Assert.Equal(["Position", "Rotation", "Scale"], inspector.RowLabels("Transform"));
-        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type", "Depth Bias", "Normal Bias"], inspector.RowLabels("Light"));   // Shadow Type が Soft Shadows のときは Depth Bias と Normal Bias が足される（FR-RND-04）
+        Assert.Equal(["Type", "Color", "Intensity", "Shadow Type", "Depth Bias", "Normal Bias"], inspector.RowLabels("Light"));   // Shadow Type が Soft Shadows のときは Depth Bias と Normal Bias が足される
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Position"));
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Rotation"));
         Assert.Equal(["X", "Y", "Z"], inspector.AxisLabels("Transform", "Scale"));
@@ -33,7 +33,7 @@ public class BasicComponentsTests
         app.CloseNormally();
     }
 
-    // Light の Range、Spot Angle、Inner Spot Angle は、Type が Point / Spot のときだけ出る（FR-RND-03。`visibleIf`）。
+    // Light の Range、Spot Angle、Inner Spot Angle は、Type が Point / Spot のときだけ出る（`visibleIf`）。
     [DesktopFact]
     public void Inspector_shows_the_range_row_for_a_point_light()
     {
@@ -68,7 +68,7 @@ public class BasicComponentsTests
 
         Assert.Equal(["Transform", "Camera"], inspector.ComponentHeaders());
         // 見出し（Clipping Planes）の行も並びに含める
-        // Background Type と Background Color は Projection の前（D-EDT-39）
+        // Background Type と Background Color は Projection の前
         Assert.Equal(["Background Type", "Background Color", "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane",
                       "Far Clip Plane", "Volume Mask", "Aperture", "Shutter Speed", "Iso"],
                      inspector.RowLabels("Camera"));
@@ -97,7 +97,7 @@ public class BasicComponentsTests
         app.CloseNormally();
     }
 
-    // 受け入れ条件 3（FR-INS-07。D-PH-20、D-EDT-27）: Mesh Renderer の Materials の行（S-03 の並びと名前）。ラベル「Materials」、要素の数、
+    // アセット参照フィールドの割り当て: Mesh Renderer の Materials の行（決まった並びと名前）。ラベル「Materials」、要素の数、
     // 要素ごとの欄「Element 0」（inspector_basic.scene の Cube は、内蔵の既定の Material を 1 つ持つ）、「+」と「−」。画素は判定しない。
     // 操作は UI 自動化の呼び出し（Invoke、Value）だけで、本物のマウスとキーは使わない。
     [DesktopFact]

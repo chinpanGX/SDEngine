@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-ANIM-02 の Inspector（S-16）。Animator は型情報からの自動表示で出す（手書きの Inspector は要らない）。
+// Animator コンポーネントの Inspector。Animator は型情報からの自動表示で出す（手書きの Inspector は要らない）。
 // Clips は Unity の配列の見せ方（要素の数、要素ごとのアセット参照の欄、「+」「−」）、Speed は 0 以上、再生位置は出さない。
 public sealed class AnimatorInspectorViewModelTests
 {

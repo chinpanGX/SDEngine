@@ -15,7 +15,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Hierarchy;
 
-// FR-PRJ-02 の受け入れ条件 2（L2-i。D-TST-09）。Project から Hierarchy へのドロップに相当する呼び出し（実際のドラッグとマウスは使わない）で、
+// Project のドラッグ＆ドロップ（L2-i）。Project から Hierarchy へのドロップに相当する呼び出し（実際のドラッグとマウスは使わない）で、
 // 実際の Runtime.exe にノード構成（QueryNodeTree。--null-render のランタイムは答えないので、PlacementIntegrationTests と同じ GPU の起動）を問い合わせてエンティティが作られ、ランタイムのワールドのエンティティ数が
 // （DigestResult の entityCount と digest の一致で）増え、Undo で元に戻ることを確かめる。
 public sealed class HierarchyDropIntegrationTests

@@ -304,7 +304,7 @@ namespace SDEngine::EditorLink
             }
             if (envelope->type == HelloAck::TYPE_NAME)
             {
-                // つながった。これまでにためたログを、次の PumpLogs から送る（FR-EDT-12）。
+                // つながった。これまでにためたログを、次の PumpLogs から送る。
                 this->log_forwarder.MarkConnected();
             }
             if (envelope->type == HelloReject::TYPE_NAME)

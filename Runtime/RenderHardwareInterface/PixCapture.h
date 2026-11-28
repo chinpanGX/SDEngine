@@ -15,8 +15,8 @@ namespace SDEngine::RenderHardwareInterface
         std::string error;
     };
 
-    // PIX の GPU キャプチャ（FR-DBG-08）。キャプチャ用の DLL（WinPixGpuCapturer.dll）は、D3D12 のデバイスを作る
-    // 前に読み込む必要がある（--pix のときだけ。D-EDT-16）。PIX のマーカー（GpuMarkers）とは別で、マーカーは常に出す。
+    // PIX の GPU キャプチャ。キャプチャ用の DLL（WinPixGpuCapturer.dll）は、D3D12 のデバイスを作る
+    // 前に読み込む必要がある（--pix のときだけ）。PIX のマーカー（GpuMarkers）とは別で、マーカーは常に出す。
     // メインスレッドだけで使う。
     class PixCapture
     {
@@ -27,7 +27,7 @@ namespace SDEngine::RenderHardwareInterface
             std::optional<std::filesystem::path> pix_root = std::nullopt);
 
         // directory の下の <日時>.wpix。日時は local_time の yyyyMMdd-HHmmss で、同じ名前があれば -2、-3
-        // を足す（D-ENG-52）。
+        // を足す。
         [[nodiscard]] static std::filesystem::path MakeCaptureFileName(const std::filesystem::path& directory,
                                                                        const std::tm& local_time);
 

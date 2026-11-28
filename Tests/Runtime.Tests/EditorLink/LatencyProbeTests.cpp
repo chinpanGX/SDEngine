@@ -7,7 +7,7 @@
 
 using SDEngine::EditorLink::LatencyProbe;
 
-// NFR-10 受け入れ条件 2: N0（変更を反映したフレーム）と N1（変更が出た絵を Present したフレーム）の記録。
+// N0（変更を反映したフレーム）と N1（変更が出た絵を Present したフレーム）の記録。
 TEST_CASE("LatencyProbe pairs each change with the first presented frame that shows it")
 {
     LatencyProbe probe(/*capacity_count=*/100);

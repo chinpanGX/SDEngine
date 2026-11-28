@@ -219,7 +219,7 @@ TEST_CASE("skinning does not dispatch again while the bone matrices stay the sam
     uploader.Release(std::move(*model));
 }
 
-TEST_CASE("SkinningPass::Prepare does not allocate in the steady state") // NFR-11
+TEST_CASE("SkinningPass::Prepare does not allocate in the steady state")
 {
     SDEngine::Tests::GpuTestContext gpu({});
     Rhi::Device& device = gpu.GetDevice();

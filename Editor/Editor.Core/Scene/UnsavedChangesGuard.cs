@@ -4,7 +4,7 @@ using SDEngine.Editor.Core.Data;
 namespace SDEngine.Editor.Core.Scene;
 
 /// <summary>
-/// 終了時（と、New Scene、Open Scene の前）の保存確認（FR-EDT-09）。未保存のシーンと、未保存のアセット（Profile、Material）の
+/// 終了時（と、New Scene、Open Scene の前）の保存確認。未保存のシーンと、未保存のアセット（Profile、Material）の
 /// どちらかがあれば、Save、Don't Save、Cancel の 3 つを聞く。Save は <see cref="SaveService.Save"/>（全部書けなければ、続けない）。
 /// </summary>
 public sealed class UnsavedChangesGuard

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneFiles;
 
-// FR-EDT-09 受け入れ条件 5: リポジトリのテストシーン（Tests/Scenes/、Tests/Data/ の下のシーン）とデモのシーン（Assets/Scenes/）が現行の版である。
+// リポジトリのテストシーン（Tests/Scenes/、Tests/Data/ の下のシーン）とデモのシーン（Assets/Scenes/）が現行の版である。
 // 「古い版の見本」（移行のテストが読む Tests/Data/Scene/Migration/）は、古い版であるのが役目なので、対象にしない。
 public sealed partial class TestScenesVersionTests
 {

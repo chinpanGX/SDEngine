@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Undo;
 
 namespace SDEngine.Editor.Tests;
 
-/// <summary>FR-HIE-04: リネーム、複製、削除（Undo できる）。</summary>
+/// <summary>リネーム、複製、削除（Undo できる）。</summary>
 public sealed class RenameDuplicateDeleteTests
 {
     [Fact]

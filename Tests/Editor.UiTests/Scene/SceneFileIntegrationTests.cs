@@ -11,7 +11,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneFiles;
 
-// FR-EDT-09 受け入れ条件 2、6（L2-i）。GPU で描く本物の Runtime.exe を起動する（D-TST-10）。
+// シーンの保存と読み込み（L2-i）。GPU で描く本物の Runtime.exe を起動する。
 public sealed class SceneFileIntegrationTests : IDisposable
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(30);
@@ -72,8 +72,8 @@ public sealed class SceneFileIntegrationTests : IDisposable
         return (process.ExitCode, output.ToString());
     }
 
-    // 受け入れ条件 2: エディタが保存したシーンを、(a) 接続したランタイムに描かせて CaptureFrame{editorOverlay: false} で PNG に書き、
-    // (b) 同じシーンのファイルをヘッドレスのランタイムが単体で読んで同じ解像度で描いたものと --compare で比べる（D-TST-04 の許容値。
+    // エディタが保存したシーンを、(a) 接続したランタイムに描かせて CaptureFrame{editorOverlay: false} で PNG に書き、
+    // (b) 同じシーンのファイルをヘッドレスのランタイムが単体で読んで同じ解像度で描いたものと --compare で比べる（画像テストの許容値。
     // tolerances.json: 平均絶対誤差 1/255 以下、最大誤差 8/255 以下）。
     [GpuDesktopFact]
     public async Task EditorSavedScene_DrawnByTheConnectedRuntime_MatchesTheSceneReadByTheRuntimeAlone()
@@ -87,7 +87,7 @@ public sealed class SceneFileIntegrationTests : IDisposable
         var savedScene = Path.Combine(_folder, "saved.scene");
         serializer.Save(scene, savedScene);
 
-        // 画像比較 CLI の置き場の形（<dir>/Images/<名前>.png と <dir>/tolerances.json。D-TST-04）。
+        // 画像比較 CLI の置き場の形（<dir>/Images/<名前>.png と <dir>/tolerances.json）。
         var images = Path.Combine(_folder, "Images");
         Directory.CreateDirectory(images);
         File.Copy(Path.Combine(BuildOutput.RepositoryRoot, "Tests", "tolerances.json"), Path.Combine(_folder, "tolerances.json"));
@@ -109,7 +109,7 @@ public sealed class SceneFileIntegrationTests : IDisposable
         manager.Start();
         // Connected は、全体送り（SyncApplied）のあと。これ以降のフレームに、シーンが入っている。
         await manager.WaitForStateAsync(ConnectionState.Connected, s_wait);
-        // 接続して描くビューは、シーンの Camera ではなく Scene View のカメラで描く（FR-SV-03）。単体の描画（シーンの Camera）と同じ絵を比べるため、
+        // 接続して描くビューは、シーンの Camera ではなく Scene View のカメラで描く。単体の描画（シーンの Camera）と同じ絵を比べるため、
         // Scene View のカメラを、シーンの Main Camera（test_primitives.scene）の位置と向きに合わせる。
         var cameraSent = session.Send(Envelope.Create(EnvelopeKind.Command, SetViewCamera.MessageType, new SetViewCamera
         {
@@ -149,7 +149,7 @@ public sealed class SceneFileIntegrationTests : IDisposable
         Assert.Contains("result=PASS", output);
     }
 
-    // 受け入れ条件 6: ランタイムは古い版を移行せず、エラーで終わる（0 以外の終了コードと、理由のログ）。
+    // ランタイムは古い版を移行せず、エラーで終わる（0 以外の終了コードと、理由のログ）。
     [GpuDesktopFact]
     public void RuntimeReadingAnOldVersionScene_EndsWithAnError()
     {

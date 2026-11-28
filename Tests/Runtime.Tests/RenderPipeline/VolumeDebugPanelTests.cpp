@@ -16,11 +16,11 @@
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
-// FR-DBG-06: 「Volume」パネルの値が、VolumeManager の CPU テスト（VolumeBlendTests）と同じ期待値と一致する。
-// 配置は 29_RenderingDebugger の S-08: Global Volume（t = 1）のあとに、Hall_Box（Local の球。t = 0.36）を
+// 「Volume」パネルの値が、VolumeManager の CPU テスト（VolumeBlendTests）と同じ期待値と一致する。
+// 配置は Global Volume（t = 1）のあとに、Hall_Box（Local の球。t = 0.36）を
 // 適用する。球の半径 1、blendDistance 10、カメラは球の中心から 9（球の面から 8）なので、
 // t = 1 - 8^2 / 10^2 = 0.36。strength は 0.6 と 1.2 から 0.6 + (1.2 - 0.6) * 0.36 = 0.816、amount は Default
-// Profile の 0.7 と 0.9 から 0.7 + (0.9 - 0.7) * 0.36 = 0.772。許容値は 1e-5（D-TST-04）。
+// Profile の 0.7 と 0.9 から 0.7 + (0.9 - 0.7) * 0.36 = 0.772。許容値は 1e-5。
 namespace
 {
     using namespace SDEngine;

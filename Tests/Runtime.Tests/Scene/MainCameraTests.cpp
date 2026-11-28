@@ -21,7 +21,7 @@ namespace
     }
 }
 
-// 受け入れ条件（FR-GV-01 のメインカメラの選び方）
+// メインカメラの選び方
 TEST_CASE("FindMainCamera picks the first MainCamera in hierarchy order")
 {
     Scene scene;

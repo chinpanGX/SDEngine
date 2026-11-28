@@ -80,7 +80,7 @@ internal static class SampleScenes
     public static readonly EntityId CubeId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a103");
 
     /// <summary>
-    /// UI テスト（FR-INS-05）の見本のシーン。Tests/Scenes/inspector_basic.scene と同じ内容: Directional Light（Transform、Light）、
+    /// UI テストの見本のシーン。Tests/Scenes/inspector_basic.scene と同じ内容: Directional Light（Transform、Light）、
     /// Camera（Transform、Camera）、Cube（Transform、Mesh Filter、Mesh Renderer）の 3 つ。Mesh Filter の mesh と
     /// Mesh Renderer の materials は無参照（空）。
     /// </summary>
@@ -115,7 +115,7 @@ internal static class SampleScenes
 
     /// <summary>
     /// <see cref="InspectorBasic"/> の、Cube の Materials に内蔵の既定の Material を 1 つ足したもの。Tests/Scenes/inspector_basic.scene と同じ内容
-    /// （Inspector の Materials の行の UI テストの見本。FR-INS-07）。ダイジェストのテストは、Materials が空の <see cref="InspectorBasic"/> を使う。
+    /// （Inspector の Materials の行の UI テストの見本）。ダイジェストのテストは、Materials が空の <see cref="InspectorBasic"/> を使う。
     /// </summary>
     public static SceneDocument InspectorBasicWithMaterial(SchemaDocument schema)
     {
@@ -128,7 +128,7 @@ internal static class SampleScenes
     public static readonly EntityId ClockId = EntityId.Parse("b2b2b2b2b2b2b2b2b2b2b2b2b2b2b202");
 
     /// <summary>
-    /// FR-TOD-01 の見本のシーン。Tests/Scenes/time_of_day_basic.scene と同じ内容: Directional Light（Transform、Light）と、
+    /// Time Of Day の見本のシーン。Tests/Scenes/time_of_day_basic.scene と同じ内容: Directional Light（Transform、Light）と、
     /// すべての欄を変えた Time Of Day を付けたエンティティ（Sun Source は Light）。
     /// </summary>
     public static SceneDocument TimeOfDayBasic(SchemaDocument schema)
@@ -162,7 +162,7 @@ internal static class SampleScenes
     public static readonly EntityId SpotLightId = EntityId.Parse("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a112");
 
     /// <summary>
-    /// UI テスト（FR-INS-05 の Point / Spot の行）の見本のシーン。Tests/Scenes/inspector_lights.scene と同じ内容:
+    /// UI テスト（Point / Spot の行）の見本のシーン。Tests/Scenes/inspector_lights.scene と同じ内容:
     /// Point Light と Spot Light の 2 つ（Transform、Light）。Type 以外の Light の値は既定。
     /// </summary>
     public static SceneDocument InspectorLights(SchemaDocument schema)

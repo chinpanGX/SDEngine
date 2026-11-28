@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// UI テスト（FR-INS-06）が --test-scene で読むシーンと、そのシーンの Volume が指す Profile のファイル。
+// UI テストが --test-scene で読むシーンと、そのシーンの Volume が指す Profile のファイル。
 // Profile のパスはプロジェクトの根（Assets フォルダを持つ、リポジトリの直下）からの相対。
 public class VolumeInspectorSceneTests
 {

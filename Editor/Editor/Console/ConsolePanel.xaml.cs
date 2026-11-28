@@ -6,7 +6,7 @@ using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.Console;
 
-/// <summary>Console パネルの画面（FR-CON-01）。ViewModel は <see cref="ConsoleViewModel"/>。</summary>
+/// <summary>Console パネルの画面。ViewModel は <see cref="ConsoleViewModel"/>。</summary>
 [EditorPanelView(typeof(ConsoleViewModel))]
 public partial class ConsolePanel : UserControl
 {

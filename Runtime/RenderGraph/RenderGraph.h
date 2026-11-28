@@ -34,7 +34,7 @@ namespace SDEngine::RenderGraph
     inline constexpr uint32_t PASS_FUNCTION_CAPACITY = 64;
     using ExecuteFunction = Detail::PassFunction<PASS_FUNCTION_CAPACITY>;
 
-    // パスの枠。フレームをまたいで使い回し、名前と並びの容量を残す（D-ENG-37、D-ENG-54）。
+    // パスの枠。フレームをまたいで使い回し、名前と並びの容量を残す（毎フレームのヒープ確保を避ける）。
     struct RenderPass
     {
         std::string name;
@@ -42,7 +42,7 @@ namespace SDEngine::RenderGraph
         std::vector<ResourceUse> writes;
         std::vector<TextureHandle> creates;
         bool allow_culling = true;
-        // カリング（FR-RG-03）の根。取り込んだリソースに書くパスと、AllowPassCulling(false) のパス。
+        // カリングの根。取り込んだリソースに書くパスと、AllowPassCulling(false) のパス。
         bool is_root = false;
         ExecuteFunction execute;
     };
@@ -86,7 +86,7 @@ namespace SDEngine::RenderGraph
     {
         static constexpr uint32_t NO_TRANSIENT = 0xFFFFFFFFu;
 
-        // 実行するパスの番号。登録した順（並べ替えない）。カリングされたパスは入らない（FR-RG-03）。
+        // 実行するパスの番号。登録した順（並べ替えない）。カリングされたパスは入らない。
         std::vector<uint32_t> pass_order;
         // パスの番号ごとの、カリングされたかの印（1 ならカリング。登録したすべてのパスの分）。
         std::vector<uint8_t> pass_culled;
@@ -97,7 +97,7 @@ namespace SDEngine::RenderGraph
         std::vector<PlannedBarrier> barriers;
         std::vector<BarrierRange> pass_barrier_ranges;
         BarrierRange final_barrier_range;
-        // バリアの方式と、出すバリアの本数（FR-RG-07）。Compile は、計画から遷移の本数を見積もる（Enhanced は
+        // バリアの方式と、出すバリアの本数。Compile は、計画から遷移の本数を見積もる（Enhanced は
         // Sync / Access / Layout がすべて同じ遷移を数えない。エイリアスと従来の遷移は数えない）。Execute
         // のあとは、CommandList が実際に出した本数（エイリアスと、Enhanced で最初に出す従来の遷移を含む）に置き換わる。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
@@ -106,7 +106,7 @@ namespace SDEngine::RenderGraph
         std::vector<TextureDesc> transient_descs;
         // リソースの番号から transient_descs の添字を引く。取り込んだものは NO_TRANSIENT。
         std::vector<uint32_t> transient_index_of_resource;
-        // transient_descs と同じ並びの寿命（GetExecutionList の位置の範囲。FR-RG-04）。
+        // transient_descs と同じ並びの寿命（GetExecutionList の位置の範囲）。
         std::vector<TransientLifetime> transient_lifetimes;
 
         // Execute が回す、実行するパスの番号の一覧（pass_order と同じ）。
@@ -122,7 +122,7 @@ namespace SDEngine::RenderGraph
             return this->pass_culled[pass] != 0;
         }
 
-        // 計画を作る途中の作業場所（フレームごとに確保しないよう、容量を残す。D-ENG-37）。
+        // 計画を作る途中の作業場所（フレームごとに確保しないよう、容量を残す）。
         std::vector<uint32_t> scratch_last_writer;
         std::vector<uint8_t> scratch_resource_live;
         std::vector<RenderHardwareInterface::ResourceState> scratch_state;
@@ -131,7 +131,7 @@ namespace SDEngine::RenderGraph
         std::vector<TransientLifetime> scratch_resource_lifetimes;
     };
 
-    // 登録 → コンパイル → 実行（D-RG-01）。登録とコンパイルはデバイス無しで動く。
+    // 登録 → コンパイル → 実行。登録とコンパイルはデバイス無しで動く。
     class RenderGraph
     {
       public:
@@ -141,7 +141,8 @@ namespace SDEngine::RenderGraph
 
         // setup は登録のときにすぐ呼ぶ。execute はとっておいて、Execute のときに呼ぶ。
         // execute に渡したいものは、値でキャプチャするか、グラフより長く生きるものを参照する（setup のローカルは
-        // 使えない）。名前は使い回す枠の std::string に代入する（D-ENG-30 の例外。D-ENG-54）。
+        // 使えない）。名前は使い回す枠の std::string
+        // に代入する（受け取って中に持つものは値で受ける決まりの例外。毎フレームの確保を避けるため）。
         template <typename Setup, typename Execute>
             requires std::invocable<Setup&, RenderGraphBuilder&> && std::invocable<Execute&, RenderGraphContext&>
         void AddPass(std::string_view name, Setup&& setup, Execute&& execute)
@@ -157,7 +158,7 @@ namespace SDEngine::RenderGraph
         // 実物は、記述子と大きさと形式が同じものを、Execute より前に結ぶ。Execute のあいだ生きていること。
         void SetImportedTexture(TextureHandle handle, RenderHardwareInterface::Texture& texture);
 
-        // 実行の計画を作る。戻り値は、次の Reset か Compile まで有効。カリングも行う（FR-RG-03）。
+        // 実行の計画を作る。戻り値は、次の Reset か Compile まで有効。カリングも行う。
         const CompiledGraph& Compile();
 
         // Compile の結果（実行の一覧、パスごとのカリングの印）。Compile のあとに呼ぶ。
@@ -167,21 +168,21 @@ namespace SDEngine::RenderGraph
         // 結んでいない取り込みや、記述子と違う実物は、プログラムのバグとして Check で止める。
         // Compile のあとに呼ぶ。
         // 実行するパスごとに、マーカーとタイムスタンプを、パスの前のバリアより前から execute の後まで入れる
-        // （バリアの時間もパスに含める。FR-RG-05）。markers と timer はフレームを持つ側が持ち、timer は
+        // （バリアの時間もパスに含める）。markers と timer はフレームを持つ側が持ち、timer は
         // BeginFrame のあと EndFrame の前に渡す。
         [[nodiscard]] Result<void> Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
                                            RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer);
 
         // Compile
-        // のあとのグラフの情報（カリングされたパスも含む。FR-RG-06）。構成が変わったときだけ呼ぶ前提で、確保する。
+        // のあとのグラフの情報（カリングされたパスも含む）。構成が変わったときだけ呼ぶ前提で、確保する。
         [[nodiscard]] RenderGraphSnapshot CaptureSnapshot() const;
 
-        // バリアの方式（既定は Legacy。FR-RG-07）。Compile の前に呼ぶ。Compile が方式ごとの本数を数える。出し方の違いは
+        // バリアの方式（既定は Legacy）。Compile の前に呼ぶ。Compile が方式ごとの本数を数える。出し方の違いは
         // CommandList の中にあり、遷移の計画と Execute は方式を知らない。
         void SetBarrierMode(RenderHardwareInterface::BarrierMode mode) noexcept;
 
         // パスとリソースの宣言（名前、読み書き、使い方、カリングの設定）から求める値。同じ構成なら同じ値で、
-        // ヒープを確保しない（毎フレーム呼ぶ。D-ENG-37）。Compile の前でも呼べる。
+        // ヒープを確保しない（毎フレーム呼ぶ）。Compile の前でも呼べる。
         [[nodiscard]] uint64_t GetStructureHash() const noexcept;
 
         // 次のフレームのために空にする。枠と容量は残す。
@@ -201,7 +202,7 @@ namespace SDEngine::RenderGraph
         [[nodiscard]] bool IsValidHandle(TextureHandle handle) const noexcept;
         [[nodiscard]] bool IsImported(TextureHandle handle) const;
         void EmitBarriers(RenderHardwareInterface::CommandList& commands, const BarrierRange& range);
-        // position の位置で最初に使うトランジェントの、エイリアスのバリアと中身の決定（FR-RG-04）。
+        // position の位置で最初に使うトランジェントの、エイリアスのバリアと中身の決定。
         void EmitAliasing(RenderHardwareInterface::CommandList& commands, TransientResourcePool& pool,
                           uint32_t position);
 

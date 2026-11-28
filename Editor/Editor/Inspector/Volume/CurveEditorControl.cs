@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Inspector.Volume;
 namespace SDEngine.Editor.Inspector.Volume;
 
 /// <summary>
-/// Curve の編集部品（FR-INS-10）。0〜1 の正方形にカーブとキーを描き、マウスの入力を <see cref="CurveEditorViewModel"/> に渡すだけ
+/// Curve の編集部品。0〜1 の正方形にカーブとキーを描き、マウスの入力を <see cref="CurveEditorViewModel"/> に渡すだけ
 /// （判断は ViewModel。左クリック: キーを選んでドラッグ、選んだキーの取っ手で接線。空きをダブルクリック: キーを追加。Delete: 選んだキーを削除）。
 /// </summary>
 public sealed class CurveEditorControl : FrameworkElement

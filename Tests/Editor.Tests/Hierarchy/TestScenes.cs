@@ -34,7 +34,7 @@ internal static class TestScenes
         return (document, ids);
     }
 
-    /// <summary>シーンのファイル（FR-ECS-06）を読んだシーン。</summary>
+    /// <summary>シーンのファイルを読んだシーン。</summary>
     public static SceneDocument Load(string path)
     {
         var document = new SceneDocument();
@@ -62,7 +62,7 @@ internal static class TestScenes
         return new EntityInfoView(document.Find(id)!.FindComponent(EntityInfoView.TypeName)!);
     }
 
-    /// <summary>シーンのファイルの文字列（D-ENG-59）。GUID、親、並び、コンポーネントの比較に使う。</summary>
+    /// <summary>シーンのファイルの文字列。GUID、親、並び、コンポーネントの比較に使う。</summary>
     public static string Write(SceneDocument document)
     {
         return SceneYaml.Write(document, Schema.Value);

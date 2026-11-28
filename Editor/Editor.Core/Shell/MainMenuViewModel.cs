@@ -4,9 +4,9 @@ using SDEngine.Editor.Core.Registration;
 namespace SDEngine.Editor.Core.Shell;
 
 /// <summary>
-/// 最上位の 7 つ（File / Edit / Assets / GameObject / Component / Window / Help。S-01）と中の項目。
-/// Assets、Component は、FR-PRJ、FR-INS-04 で項目を足す。GameObject は、作成メニュー（FR-HIE-03）の項目を並べる。
-/// Window には、登録したパネル（FR-EDT-11）を並べる。
+/// 最上位の 7 つ（File / Edit / Assets / GameObject / Component / Window / Help）と中の項目。
+/// Assets、Component は、あとの機能が項目を足す。GameObject は、作成メニューの項目を並べる。
+/// Window には、登録したパネルを並べる。
 /// </summary>
 public sealed class MainMenuViewModel
 {
@@ -57,7 +57,7 @@ public sealed class MainMenuViewModel
         ]);
     }
 
-    // Rendering Debugger は、下段のタブのほかに別ウィンドウでも開ける（Q-DBG-06）ので、専用のコマンドにつなぐ。
+    // Rendering Debugger は、下段のタブのほかに別ウィンドウでも開けるので、専用のコマンドにつなぐ。
     private static MenuItemViewModel CreatePanelItem(IShellCommands commands, PanelRegistration panel)
     {
         var command = panel.Id == PanelIds.RenderingDebugger ? commands.OpenRenderingDebugger : commands.OpenPanel(panel.Id);

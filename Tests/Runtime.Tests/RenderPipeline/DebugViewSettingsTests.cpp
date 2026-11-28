@@ -13,7 +13,7 @@
 
 #include "DeferredTestFixture.h"
 
-// 描画モードとデバッグ表示の設定（FR-SV-08）と、DeferredRenderer がモードに合わせて登録するパス。
+// 描画モードとデバッグ表示の設定と、DeferredRenderer がモードに合わせて登録するパス。
 
 namespace
 {
@@ -22,7 +22,7 @@ namespace
     using RenderPipeline::DebugViewSettings;
     using RenderPipeline::DrawMode;
 
-    // トーンマップは、Uber パスの Color Grading LUT の適用に入っている（D-PP-01、FR-PP-01）。
+    // トーンマップは、Uber パスの Color Grading LUT の適用に入っている。
     constexpr const char* TONEMAP_PASS = "Uber";
 
     bool Contains(const std::vector<std::string>& names, const char* name)
@@ -105,7 +105,7 @@ TEST_CASE("a debug view replaces Deferred Lighting and Tonemap, and wireframe sk
     CHECK(fixture.GetDebugMessageCount() == 0);
 }
 
-// FR-DBG-07: Material と Lighting のパネルは Scene View と同じ DebugViewSettings を読み書きする（Q-DBG-04）。
+// Material と Lighting のパネルは Scene View と同じ DebugViewSettings を読み書きする。
 TEST_CASE("the Material and Lighting panels share the Scene View debug view setting")
 {
     constexpr int32_t VIEW = 7;

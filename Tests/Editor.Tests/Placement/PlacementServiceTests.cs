@@ -13,7 +13,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Placement;
 
-/// <summary>FR-PLC-01: 作成物の注視点への配置（接続中、停止中、一度も受け取っていない、親の下）。</summary>
+/// <summary>作成物の注視点への配置（接続中、停止中、一度も受け取っていない、親の下）。</summary>
 public sealed class PlacementServiceTests
 {
     private static readonly Core.Schema.SchemaDocument Schema = SampleScenes.LoadSchema();

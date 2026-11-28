@@ -8,7 +8,7 @@
 
 namespace SDEngine::Scene
 {
-    // 再生中の入力（FR-PLAY-01）。SystemContext::play_input でシステムに渡す。
+    // 再生中の入力。SystemContext::play_input でシステムに渡す。
     // PlayInputSystem が、フレームの初め（Initialization）に collector から写す。再生中で、Game View
     // にフォーカスがあるときだけ値が入り、ほかのときは空（キー、ボタン、移動量、ホイールが 0）。
     // 読むシステムは、登録に .after = {"PlayInputSystem"} を付ける。

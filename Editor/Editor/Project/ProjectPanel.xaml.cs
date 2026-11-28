@@ -9,7 +9,7 @@ using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.Project;
 
-/// <summary>Project パネルの画面（FR-PRJ-01）。ViewModel は <see cref="ProjectViewModel"/>。</summary>
+/// <summary>Project パネルの画面。ViewModel は <see cref="ProjectViewModel"/>。</summary>
 [EditorPanelView(typeof(ProjectViewModel))]
 public partial class ProjectPanel : UserControl
 {
@@ -36,7 +36,7 @@ public partial class ProjectPanel : UserControl
         }
     }
 
-    // ---- リネームと移動（FR-PRJ-05、D-EDT-18）。操作は ProjectViewModel に任せ、ここは入力をつなぐだけ ----
+    // ---- リネームと移動。操作は ProjectViewModel に任せ、ここは入力をつなぐだけ ----
 
     private const string DragFormat = ProjectDragData.MoveFormat;
 
@@ -148,7 +148,7 @@ public partial class ProjectPanel : UserControl
         var items = ItemList.SelectedItems.OfType<AssetItemViewModel>().ToArray();
         if (items.Length > 0)
         {
-            // Project の中の移動のほか、Hierarchy、Inspector、Scene View へ落とせるように、アセットの中身も載せる（FR-PRJ-02。押した行のもの）。
+            // Project の中の移動のほか、Hierarchy、Inspector、Scene View へ落とせるように、アセットの中身も載せる（押した行のもの）。
             var asset = DataContext is ProjectViewModel project && _dragItem is { } pressed ? project.CreateDragData(pressed) : null;
             DragDrop.DoDragDrop(ItemList, ProjectDragData.Create(items, asset), DragDropEffects.Move | DragDropEffects.Copy | DragDropEffects.Link);
         }

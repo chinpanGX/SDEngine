@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Shell;
 
-// FR-EDT-05 の補助: XAML の結び付けの確認（受け入れ条件には足さない）。本物の Editor.exe を起動する（L2）。
+// メニュー・ツールバー・ステータスバーの補助:XAML の結び付けの確認。本物の Editor.exe を起動する（L2）。
 public class MainWindowUiTests
 {
     private static readonly string[] s_menus = ["File", "Edit", "Assets", "GameObject", "Component", "Window", "Help"];

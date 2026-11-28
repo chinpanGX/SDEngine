@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Playback;
 
-// Time Scale の数値欄の値（FR-TIME-03。0〜4、既定 1、ランタイムへの送信）
+// Time Scale の数値欄の値（0〜4、既定 1、ランタイムへの送信）
 public sealed class TimeScaleTests
 {
     [Theory]

@@ -11,12 +11,12 @@
 #include "RenderPipeline/Volume/VolumeComponent.h"
 #include "RenderPipeline/Volume/VolumeParameter.h"
 
-// FR-VOL-03: テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。
+// テスト用のダミーのオーバーライド（DummyOverrideA、DummyOverrideB）。
 namespace
 {
     using SDEngine::RenderPipeline::VolumeComponentRegistry;
 
-    // パラメータの種類の名前（D-VOL-02 の 10 型）を、パラメータの実体から求める。
+    // パラメータの種類の名前（10 型）を、パラメータの実体から求める。
     std::string KindOf(const SDEngine::RenderPipeline::VolumeParameterBase& parameter, const nlohmann::json& field)
     {
         using namespace SDEngine::RenderPipeline;
@@ -113,7 +113,7 @@ TEST_CASE(
     }
 }
 
-TEST_CASE("the two dummy overrides together have all ten parameter types of D-VOL-02")
+TEST_CASE("the two dummy overrides together have all ten Volume parameter types")
 {
     const auto schema = nlohmann::json::parse(SDEngine::WriteSchemaJson());
     std::set<std::string> kinds = KindsOf("DummyOverrideA", schema);

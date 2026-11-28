@@ -6,7 +6,7 @@ using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.Lighting;
 
-/// <summary>Lighting ウィンドウの画面（FR-LGT-01）。ViewModel は <see cref="LightingViewModel"/>。</summary>
+/// <summary>Lighting ウィンドウの画面。ViewModel は <see cref="LightingViewModel"/>。</summary>
 [EditorPanelView(typeof(LightingViewModel))]
 public partial class LightingPanel : UserControl
 {

@@ -13,7 +13,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Placement;
 
-/// <summary>FR-PLC-02: モデルのドラッグ配置（エディタ主導の流れ、位置、階層、1 回の Undo、ランタイム停止中）。</summary>
+/// <summary>モデルのドラッグ配置（エディタ主導の流れ、位置、階層、1 回の Undo、ランタイム停止中）。</summary>
 public sealed class ModelDropPlacerTests
 {
     private const string ModelGuid = "b4a11e10000000000000000000000001";

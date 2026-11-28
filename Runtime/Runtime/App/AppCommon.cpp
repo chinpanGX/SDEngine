@@ -115,7 +115,7 @@ namespace SDEngine::App
         return std::format("0x{:08X}", static_cast<uint32_t>(hr));
     }
 
-    // 終わるときに、確保中の GPU メモリとプライベートバイト数をログに残す（FR-RHI-03）。
+    // 終わるときに、確保中の GPU メモリとプライベートバイト数をログに残す。
     void LogMemoryUsage(SDEngine::RenderHardwareInterface::Device& device)
     {
         const auto statistics = device.GetMemoryAllocator().GetStatistics();
@@ -124,7 +124,7 @@ namespace SDEngine::App
                                       SDEngine::GetPrivateBytes()));
     }
 
-    // 元のフォルダ Runtime/Shaders/ があればそれを、無ければ exe の隣の Shaders/ を読む（D-ENG-57）。
+    // 元のフォルダ Runtime/Shaders/ があればそれを、無ければ exe の隣の Shaders/ を読む。
     // 元のフォルダを読むので、ビルドし直さなくても書き換えたシェーダが反映される。
     SDEngine::Result<std::filesystem::path> ResolveShaderDirectory(const SDEngine::CommandLineOptions& options)
     {
@@ -210,7 +210,7 @@ namespace SDEngine::App
         return std::nullopt;
     }
 
-    // PIX のキャプチャ（.wpix）の書き先（D-ENG-52）。プロジェクトの根の Build/Captures/。根が無ければ exe の隣の
+    // PIX のキャプチャ（.wpix）の書き先。プロジェクトの根の Build/Captures/。根が無ければ exe の隣の
     // Captures/。
     std::filesystem::path GetCapturesDirectory(const SDEngine::CommandLineOptions& options)
     {

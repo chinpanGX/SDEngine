@@ -17,7 +17,7 @@
 
 namespace SDEngine::Scene
 {
-    // 停止中（編集中）に動くかどうか（D-ECS-09）。
+    // 停止中（編集中）に動くかどうか。
     enum class SystemRunMode : uint8_t
     {
         Always,
@@ -43,7 +43,7 @@ namespace SDEngine::Scene
     };
 
     // 自己登録されたシステムの表。中身は
-    // AutoRegistry<SystemDesc>（FR-EDT-11）。登録は静的初期化のあいだ（単一スレッド）だけに行う。
+    // AutoRegistry<SystemDesc>。登録は静的初期化のあいだ（単一スレッド）だけに行う。
     // 並びは名前の順（登録の順は翻訳単位の順で決まるので使わない）で、実行順ではない。順番は BuildSchedule が決める。
     class SystemRegistry
     {
@@ -80,9 +80,9 @@ namespace SDEngine::Scene
     };
 }
 
-// システムを自己登録する（D-ENV-09）。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
-// 末尾に .before、.after（システム名の並び）と .run_mode を指定子で書ける。既定の run_mode は PlayingOnly（D-ECS-09）。
-// Scene.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:Scene.lib で残す（D-PH-15）。
+// システムを自己登録する。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
+// 末尾に .before、.after（システム名の並び）と .run_mode を指定子で書ける。既定の run_mode は PlayingOnly。
+// Scene.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:Scene.lib で残す。
 #define SDENGINE_SYSTEM(Type, timing, ...)                                                                             \
     namespace                                                                                                          \
     {                                                                                                                  \

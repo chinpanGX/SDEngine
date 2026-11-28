@@ -7,9 +7,9 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // RenderScene の描画項目のうち、マテリアルが MToon のものを集める（FR-TOON-02）。項目は、メッシュの番号と、
+    // RenderScene の描画項目のうち、マテリアルが MToon のものを集める。項目は、メッシュの番号と、
     // その項目の MToon のマテリアルの番号（RenderScene::materials の番号）の組。
-    // 容量は使い回し、Build は容量を残す（定常状態でヒープを確保しない。D-ENG-37）。
+    // 容量は使い回し、Build は容量を残す（定常状態でヒープを確保しない）。
     class ToonDrawList
     {
       public:

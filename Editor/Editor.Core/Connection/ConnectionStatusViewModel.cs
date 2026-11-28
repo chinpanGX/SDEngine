@@ -4,8 +4,8 @@ using SDEngine.Editor.Core.Shell;
 namespace SDEngine.Editor.Core.Connection;
 
 /// <summary>
-/// ステータスバーの中央に出す接続状態（<c>Runtime: Connecting</c> など。S-15）。<see cref="RuntimeConnectionManager"/> の状態が変わるたびに更新し、
-/// <see cref="ConnectTo"/> で渡した <see cref="StatusBarViewModel"/> にも文字を渡す（FR-EDT-05 の <c>SetConnectionText</c>）。
+/// ステータスバーの中央に出す接続状態（<c>Runtime: Connecting</c> など）。<see cref="RuntimeConnectionManager"/> の状態が変わるたびに更新し、
+/// <see cref="ConnectTo"/> で渡した <see cref="StatusBarViewModel"/> にも文字を渡す（<c>SetConnectionText</c>）。
 /// </summary>
 public sealed partial class ConnectionStatusViewModel : ObservableObject
 {
@@ -18,7 +18,7 @@ public sealed partial class ConnectionStatusViewModel : ObservableObject
     [ObservableProperty]
     private string _text = TextOf(ConnectionState.Stopped);
 
-    /// <summary>止まった理由（S-15 の場所に出す）。止まっていないときは null。</summary>
+    /// <summary>止まった理由（停止の表示に出す）。止まっていないときは null。</summary>
     [ObservableProperty]
     private string? _stopReason;
 

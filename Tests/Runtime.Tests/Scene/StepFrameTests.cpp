@@ -51,7 +51,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1（FR-TIME-01。システムを通して）
+// システムを通して
 TEST_CASE("a play-only system runs once per step and not while paused")
 {
     SDEngine::TaskScheduler scheduler;

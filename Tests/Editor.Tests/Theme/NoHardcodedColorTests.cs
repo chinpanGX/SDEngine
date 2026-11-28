@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Theme;
 
-/// <summary>受け入れ条件 2。テーマのファイル以外に、色の直書きが無い。</summary>
+/// <summary>テーマのファイル以外に、色の直書きが無い。</summary>
 public sealed class NoHardcodedColorTests
 {
     [Fact]

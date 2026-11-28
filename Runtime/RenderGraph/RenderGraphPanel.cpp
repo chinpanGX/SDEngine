@@ -7,10 +7,10 @@
 #include "Core/DebugPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
 
-// 「Render Graph」パネル（FR-DBG-04、FR-DBG-03）。Rendering Debugger の登録の仕組み（FR-DBG-01）に、このファイル 1 つで
+// 「Render Graph」パネル。Rendering Debugger の登録の仕組みに、このファイル 1 つで
 // 足す。Render Graph Viewer のウィジェット（renderGraphMatrix）を 1 つ持つ。グラフの情報は、パネルの値ではなく
-// RenderGraphSnapshot イベント（FR-RG-06）で届くので、WriteValues はグラフには何も書かない。
-// パスごとの GPU 時間の表（S-07 の Pass timings）と合計は、PassTimingAverager の値を書く。
+// RenderGraphSnapshot イベントで届くので、WriteValues はグラフには何も書かない。
+// パスごとの GPU 時間の表（Pass timings）と合計は、PassTimingAverager の値を書く。
 namespace SDEngine::RenderGraph
 {
     namespace

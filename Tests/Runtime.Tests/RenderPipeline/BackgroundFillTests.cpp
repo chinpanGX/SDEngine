@@ -54,7 +54,7 @@ namespace
     }
 }
 
-// D-EDT-39: Solid Color の背景は、露出とトーンマップを通さずに、指定した色（リニア）を出力の符号化だけ掛けて塗る。
+// Solid Color の背景は、露出とトーンマップを通さずに、指定した色（リニア）を出力の符号化だけ掛けて塗る。
 TEST_CASE("Background: Solid Color の背景は露出とトーンマップを受けない")
 {
     const Float3 color = {0.2f, 0.4f, 0.6f};

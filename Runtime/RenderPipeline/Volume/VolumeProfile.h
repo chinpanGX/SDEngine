@@ -13,8 +13,8 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // コンポーネントの集まり。型ごとに 1 つ（Unity の VolumeProfile。D-VOL-01）。
-    // 追加の順を保つ（ファイルの components の並び。FR-VOL-02）。
+    // コンポーネントの集まり。型ごとに 1 つ（Unity の VolumeProfile）。
+    // 追加の順を保つ（ファイルの components の並び）。
     class VolumeProfile
     {
       public:

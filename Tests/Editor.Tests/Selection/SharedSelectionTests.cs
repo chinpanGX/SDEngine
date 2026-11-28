@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-EDT-10: Hierarchy、Scene View（クリック選択）、Inspector が同じ SelectionService を見る。
+// Hierarchy、Scene View（クリック選択）、Inspector が同じ SelectionService を見る。
 public class SharedSelectionTests
 {
     [Fact]

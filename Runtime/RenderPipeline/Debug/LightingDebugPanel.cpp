@@ -10,7 +10,7 @@
 #include "Core/DebugPanel.h"
 #include "RenderPipeline/Debug/DebugViewSettings.h"
 
-// 「Lighting」パネル（FR-DBG-07）。ライティングのみと CSM の分割を、1 つの Enum で選ぶ。
+// 「Lighting」パネル。ライティングのみと CSM の分割を、1 つの Enum で選ぶ。
 // Scene View のデバッグ表示と同じ値を読み書きする。Material パネルの値のときは None を表示する。
 // dropped_light_count（クラスタの上限を超えて捨てたライトの数）を読み取り専用で出す。
 namespace SDEngine::RenderPipeline

@@ -17,7 +17,7 @@
 namespace SDEngine::App
 {
     std::string DescribeHresult(HRESULT hr);
-    // 終わるときに、確保中の GPU メモリとプライベートバイト数をログに残す（FR-RHI-03）。
+    // 終わるときに、確保中の GPU メモリとプライベートバイト数をログに残す。
     void LogMemoryUsage(RenderHardwareInterface::Device& device);
     Result<std::filesystem::path> ResolveShaderDirectory(const CommandLineOptions& options);
     bool WriteBinaryFile(const std::filesystem::path& path, const std::string& content);

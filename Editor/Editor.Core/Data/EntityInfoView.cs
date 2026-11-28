@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
-/// EntityInfo（名前、有効、Tag、Layer、Static）の手書きの型付きの窓口（D-ECS-08、20_ECS §3.3）。
+/// EntityInfo（名前、有効、Tag、Layer、Static）の手書きの型付きの窓口。
 /// 項目の名前は型情報の名前（C++ の EntityInfo のメンバ名の camelCase）。
 /// </summary>
 public sealed class EntityInfoView
@@ -45,7 +45,7 @@ public sealed class EntityInfoView
         set => _data.Set("layer", JsonValue.Create(value));
     }
 
-    /// <summary>ファイルでは GameObject の m_StaticEditorFlags（入は全ビット、切は 0。D-ENG-62）。</summary>
+    /// <summary>ファイルでは GameObject の m_StaticEditorFlags（入は全ビット、切は 0）。</summary>
     public bool IsStatic
     {
         get => ReadBool("staticEditorFlags", false);

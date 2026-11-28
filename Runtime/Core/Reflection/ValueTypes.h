@@ -73,7 +73,7 @@ namespace SDEngine
     };
 
     // アセットへの参照。guid がすべて 0 で file_id が 0 のものは無参照。
-    // file_id は符号付きの 64 bit 整数（D-ENG-61 (5)）。
+    // file_id は符号付きの 64 bit 整数。
     struct AssetRef
     {
         Guid guid;
@@ -81,7 +81,7 @@ namespace SDEngine
         [[nodiscard]] bool operator==(const AssetRef&) const = default;
     };
 
-    // Curve のキー 1 つ（Unity の Keyframe。weighted は持たない。D-ENG-62 (8)）。
+    // Curve のキー 1 つ（Unity の Keyframe。weighted は持たない）。
     struct CurveKey
     {
         float time = 0.0f;
@@ -91,7 +91,7 @@ namespace SDEngine
         [[nodiscard]] bool operator==(const CurveKey&) const = default;
     };
 
-    // Unity の AnimationCurve と同じ形のカーブ（Volume の Curve パラメータ。D-VOL-02）。
+    // Unity の AnimationCurve と同じ形のカーブ（Volume の Curve パラメータ）。
     // pre_infinity と post_infinity は、Unity の m_PreInfinity と m_PostInfinity と同じ整数（2 が Clamp）。
     struct Curve
     {

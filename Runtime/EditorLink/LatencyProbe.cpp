@@ -10,7 +10,7 @@ namespace SDEngine::EditorLink
 {
     LatencyProbe::LatencyProbe(uint32_t capacity_count) : capacity(capacity_count)
     {
-        // 毎フレームの確保をしないよう、先に確保する（D-ENG-37）。
+        // 毎フレームの確保をしないよう、先に確保する。
         this->samples.reserve(capacity_count);
     }
 

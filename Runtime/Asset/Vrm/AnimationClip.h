@@ -7,14 +7,14 @@
 
 namespace SDEngine::Asset
 {
-    // 回転のキー。値はクォータニオン（x, y, z, w。左手系。D-CNV-01）。
+    // 回転のキー。値はクォータニオン（x, y, z, w。左手系）。
     struct RotationKey
     {
         float time = 0;
         Float4 value = {0, 0, 0, 1};
     };
 
-    // 移動のキー。値は左手系（D-CNV-01）。
+    // 移動のキー。値は左手系。
     struct TranslationKey
     {
         float time = 0;
@@ -25,15 +25,15 @@ namespace SDEngine::Asset
     struct BoneTrack
     {
         HumanoidBoneName bone;
-        // .vrma のノードのローカルの回転と移動（レストの姿勢。体格の変換（FR-ANIM-02）で使う）。
+        // .vrma のノードのローカルの回転と移動（レストの姿勢。体格の変換で使う）。
         Float4 rest_rotation = {0, 0, 0, 1};
         Float3 rest_translation;
-        // 時刻の昇順。補間は LINEAR だけ（Q-ANIM-02）。補間そのものは再生位置の姿勢を求めるとき（FR-ANIM-02）に行う。
+        // 時刻の昇順。補間は LINEAR だけ。補間そのものは再生位置の姿勢を求めるときに行う。
         std::vector<RotationKey> rotation_keys;
         std::vector<TranslationKey> translation_keys;
     };
 
-    // .vrma（VRM Animation）を読んだ CPU のデータ。GPU には渡さない（D-ENG-53）。
+    // .vrma（VRM Animation）を読んだ CPU のデータ。GPU には渡さない。
     struct AnimationClip
     {
         std::vector<BoneTrack> tracks;

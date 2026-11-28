@@ -6,7 +6,7 @@
 namespace SDEngine
 {
     // C++ のメンバ名（snake_case）を、型情報のフィールド名（camelCase）にする。
-    // 型情報の名前は Unity のシリアライズ名から m_ を除いたもの（D-ENG-61 (7)）なので、
+    // 型情報の名前は Unity のシリアライズ名から m_ を除いたものなので、
     // C++ のメンバ名は、この変換でその名前になるものを選ぶ。
     [[nodiscard]] constexpr std::string ToCamelCase(std::string_view snake_case)
     {
@@ -34,7 +34,7 @@ namespace SDEngine
         return result;
     }
 
-    // 型情報のフィールド名を、YAML の項目の名前にする（spotAngle -> m_SpotAngle。D-ENG-59 (C)）。
+    // 型情報のフィールド名を、YAML の項目の名前にする（spotAngle -> m_SpotAngle）。
     // 変換の表は手で持たない。
     [[nodiscard]] constexpr std::string ToYamlName(std::string_view field_name)
     {

@@ -20,7 +20,7 @@ namespace SDEngine
         void ReportThreadException(std::string_view name, const std::exception_ptr& exception);
     }
 
-    // スレッドはこの関数だけで作る（D-ENG-38）。std::jthread を返すので、破棄すると停止を伝えて終わるのを待つ。
+    // スレッドはこの関数だけで作る。std::jthread を返すので、破棄すると停止を伝えて終わるのを待つ。
     // function は std::stop_token を受け、停止を伝えられたら戻る。
     template <typename Function>
         requires std::invocable<Function&, std::stop_token>
@@ -35,12 +35,12 @@ namespace SDEngine
                 }
                 catch (const std::bad_alloc&)
                 {
-                    // メモリ不足は回復できないので捕まえない（D-ENG-19）。登録した終了処理がログを書いて終える。
+                    // メモリ不足は回復できないので捕まえない。登録した終了処理がログを書いて終える。
                     throw;
                 }
                 catch (...)
                 {
-                    // スレッドの一番外側は、例外を捕まえる境目（D-ENG-24）。握りつぶさずにログに書く。
+                    // スレッドの一番外側は、例外を捕まえる境目。握りつぶさずにログに書く。
                     Detail::ReportThreadException(name, std::current_exception());
                 }
             });

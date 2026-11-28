@@ -4,7 +4,7 @@ using FlaUI.Core.Definitions;
 namespace SDEngine.Editor.UiTests;
 
 /// <summary>
-/// Render Graph Viewer（FR-DBG-04）の要素を、UI 自動化の ID で読む窓口。列の見出し（パス）の ID は <c>RenderGraphPass_&lt;パス名&gt;</c>。
+/// Render Graph Viewer の要素を、UI 自動化の ID で読む窓口。列の見出し（パス）の ID は <c>RenderGraphPass_&lt;パス名&gt;</c>。
 /// 画面の順（UI 自動化の木の順）で返す。画素は見ない。
 /// </summary>
 public sealed class RenderGraphViewerElements

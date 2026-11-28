@@ -6,7 +6,7 @@
 
 #include "Core/Reflection/ValueTypes.h"
 
-// FR-PLAY-03 のテストの期待値。Orbit Camera の式（31 §2）を、実装（OrbitCameraMath.cpp）と別に double で計算する。
+// Orbit Camera のテストの期待値。Orbit Camera の式を、実装（OrbitCameraMath.cpp）と別に double で計算する。
 namespace SDEngine::Tests
 {
     struct Double3

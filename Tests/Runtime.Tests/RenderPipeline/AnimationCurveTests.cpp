@@ -78,7 +78,7 @@ TEST_CASE("wrap mode and the file integer map both ways, and the Curve of Core i
     CHECK(from_file.Evaluate(0.5f) == doctest::Approx(0.5f));
 }
 
-// C# の AnimationCurveData と同じ見本を読む（D-TST-09）。
+// C# の AnimationCurveData と同じ見本を読む。
 TEST_CASE("AnimationCurve matches the shared curve_samples.json")
 {
     std::ifstream stream(SDEngine::Tests::TestDataPath("Volume/curve_samples.json"), std::ios::binary);

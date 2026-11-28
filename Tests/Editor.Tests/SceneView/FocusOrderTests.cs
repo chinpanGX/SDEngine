@@ -10,7 +10,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.SceneView;
 
-// FR-SV-01 の受け入れ条件 4 の (2) の順序（U-13）: ViewFocus を受けたら入力を確定し、そのあとに届いた Shortcut を処理する。
+// ViewFocus を受けたら入力を確定し、そのあとに届いた Shortcut を処理する順序。
 public sealed class FocusOrderTests
 {
     private sealed class LoggingCommand(List<string> log) : IUndoableCommand

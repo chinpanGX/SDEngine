@@ -2,7 +2,7 @@ namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
 /// ランタイムのビューの入れ物（WPF の <c>HwndHost</c>。<c>RuntimeViewHost</c>）からの知らせの受け手。
-/// Scene View と Game View の ViewModel が実装する（FR-GV-01）。
+/// Scene View と Game View の ViewModel が実装する。
 /// </summary>
 public interface IRuntimeViewTarget
 {

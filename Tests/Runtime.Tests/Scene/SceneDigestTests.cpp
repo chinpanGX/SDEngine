@@ -41,7 +41,7 @@ namespace
     }
 }
 
-// 受け入れ条件 6（FR-EDT-14）: C# の SceneDigest と同じ値（Tests/Data/Sync/digest_expected.json は C# のテストが作る）
+// C# の SceneDigest と同じ値（Tests/Data/Sync/digest_expected.json は C# のテストが作る）
 TEST_CASE("the scene digest equals the value that the C# implementation recorded")
 {
     const nlohmann::json expected = SDEngine::Tests::ReadSyncJson("digest_expected.json");
@@ -94,7 +94,7 @@ TEST_CASE("the digest changes with a field value, and does not change when the s
     CHECK_FALSE(before == SDEngine::Scene::ComputeSceneDigest(*first));
 }
 
-// 変わったエンティティだけ計算し直す控え（N-21-03）。結果は、控え無しで計算した値と同じ。
+// 変わったエンティティだけ計算し直す控え。結果は、控え無しで計算した値と同じ。
 TEST_CASE("the digest cache recomputes only the changed entities and matches the uncached value")
 {
     const auto scene = LoadSample();
@@ -153,8 +153,8 @@ TEST_CASE("the digest cache follows reparenting and a different scene")
     CHECK(SDEngine::Scene::ComputeSceneDigest(*other, nullptr, &cache) == SDEngine::Scene::ComputeSceneDigest(*other));
 }
 
-// 実装で確かめること（FR-EDT-14）: 数百エンティティ（Q-PLC-06）で digest の計算時間を測って記録する。
-// 1 ms を超えたら、エンティティごとのハッシュをキャッシュする（N-21-03）。値は暫定。合否は大きく外れたときだけ見る。
+// 実装で確かめること: 数百エンティティで digest の計算時間を測って記録する。
+// 1 ms を超えたら、エンティティごとのハッシュをキャッシュする。値は暫定。合否は大きく外れたときだけ見る。
 // 控え無し（全部計算）、控え有りで何も変えない、控え有りで 1 つだけ変える、の 3 つを測る。
 TEST_CASE("the digest of five hundred entities is computed in a recorded time")
 {
@@ -190,11 +190,10 @@ TEST_CASE("the digest of five hundred entities is computed in a recorded time")
     static_cast<void>(SDEngine::Scene::ComputeSceneDigest(scene, nullptr, &cache));
     const double unchanged_ms = measure(&cache, false);
     const double one_changed_ms = measure(&cache, true);
-    MESSAGE("FR-EDT-14 digest 500 entities worst of 5: uncached "
-            << uncached_ms << " ms, cached unchanged " << unchanged_ms << " ms, cached one changed " << one_changed_ms
-            << " ms");
-    std::cout << "[measure] FR-EDT-14 digest 500 entities worst of 5: uncached " << uncached_ms
-              << " ms, cached unchanged " << unchanged_ms << " ms, cached one changed " << one_changed_ms << " ms\n";
+    MESSAGE("digest 500 entities worst of 5: uncached " << uncached_ms << " ms, cached unchanged " << unchanged_ms
+                                                        << " ms, cached one changed " << one_changed_ms << " ms");
+    std::cout << "[measure] digest 500 entities worst of 5: uncached " << uncached_ms << " ms, cached unchanged "
+              << unchanged_ms << " ms, cached one changed " << one_changed_ms << " ms\n";
     CHECK(uncached_ms < 100.0);
     CHECK(unchanged_ms < 100.0);
     CHECK(one_changed_ms < 100.0);

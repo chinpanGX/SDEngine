@@ -35,8 +35,8 @@ namespace SDEngine::RenderPipeline
         std::function<void(RenderHardwareInterface::PipelineHandle)> on_replaced;
     };
 
-    // FileWatcher と PipelineCache をつなぐ（FR-RHI-05）。シェーダの監視と再コンパイルは、ランタイムが自前で持つ。
-    // DXC のコンパイルはワーカー、PSO の作成と差し替えはメインスレッド（D-ENG-09、D-ENG-53）。
+    // FileWatcher と PipelineCache をつなぐ。シェーダの監視と再コンパイルは、ランタイムが自前で持つ。
+    // DXC のコンパイルはワーカー、PSO の作成と差し替えはメインスレッド。
     // 作るには TaskScheduler が要る。壊すときは、実行中のコンパイルの結果を捨てる。
     class ShaderHotReload
     {
@@ -51,7 +51,7 @@ namespace SDEngine::RenderPipeline
         ShaderHotReload& operator=(const ShaderHotReload&) = delete;
 
         // メインスレッドで、毎フレーム呼ぶ。変わったファイルを受け取り、影響する PSO の作り直しを始める。
-        // 変更が無いフレームでは、ヒープを確保しない（D-ENG-37）。
+        // 変更が無いフレームでは、ヒープを確保しない。
         void Update();
 
         // コンパイル中か、差し替えを待っている PSO の数。

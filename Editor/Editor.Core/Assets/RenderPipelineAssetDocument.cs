@@ -7,9 +7,9 @@ namespace SDEngine.Editor.Core.Assets;
 public sealed record RenderPipelineAssetReference(long FileId, string Guid);
 
 /// <summary>
-/// Render Pipeline Asset の値（S-10。D-ENG-59 (C) の <c>m_</c> の項目）。不変で、編集は <see cref="RenderPipelineAssetDocument"/> が、
+/// Render Pipeline Asset の値（<c>m_</c> の項目）。不変で、編集は <see cref="RenderPipelineAssetDocument"/> が、
 /// 値ごと入れ替える（Undo の 1 回が、この値の入れ替え 1 回）。既定は C++ の <c>RenderPipelineAssetDesc</c> と同じ。
-/// 列挙は整数（D-ENG-61）で、名前の対応は <see cref="RenderPipelineAssetOptions"/>。
+/// 列挙は整数で、名前の対応は <see cref="RenderPipelineAssetOptions"/>。
 /// </summary>
 public sealed record RenderPipelineAssetValues
 {
@@ -48,7 +48,7 @@ public sealed record RenderPipelineAssetValues
     }
 }
 
-/// <summary>選択肢の名前と整数の対応（宣言の順に 0 から。D-ENG-61）。</summary>
+/// <summary>選択肢の名前と整数の対応（宣言の順に 0 から）。</summary>
 public static class RenderPipelineAssetOptions
 {
     public static readonly IReadOnlyList<string> RenderingPaths = ["Deferred"];
@@ -61,7 +61,7 @@ public static class RenderPipelineAssetOptions
 }
 
 /// <summary>
-/// メモリ上の Render Pipeline Asset（S-10、FR-INS-09）。編集はここに入れ、ファイルに書くのは <see cref="Save"/> のとき（未保存の印が付く）。
+/// メモリ上の Render Pipeline Asset。編集はここに入れ、ファイルに書くのは <see cref="Save"/> のとき（未保存の印が付く）。
 /// 編集は <see cref="RenderPipelineAssetCommands"/> の Undo のコマンドで行う。知らない項目は <see cref="Extras"/> で保ち、書き戻す。
 /// </summary>
 public sealed class RenderPipelineAssetDocument : ISavableAsset

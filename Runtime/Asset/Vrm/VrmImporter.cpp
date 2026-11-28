@@ -25,7 +25,7 @@ namespace SDEngine::Asset
             return Fail(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT), std::move(reason));
         }
 
-        // 読み飛ばす拡張（spring bone、constraint、表情。D-TOON-07）の名前を、1 つずつログに書く。
+        // 読み飛ばす拡張（spring bone、constraint、表情）の名前を、1 つずつログに書く。
         void LogSkippedExtensions(const nlohmann::json& root, const nlohmann::json& vrm)
         {
             const auto used = root.find("extensionsUsed");
@@ -38,14 +38,14 @@ namespace SDEngine::Asset
                         const std::string text = name.get<std::string>();
                         if (text.starts_with("VRMC_") && text != VRM_EXTENSION && text != MTOON_EXTENSION)
                         {
-                            LogInfo(std::format("VRM の拡張 {} は読み飛ばす（D-TOON-07）", text));
+                            LogInfo(std::format("VRM の拡張 {} は読み飛ばす", text));
                         }
                     }
                 }
             }
             if (vrm.contains("expressions"))
             {
-                LogInfo("VRM の表情（VRMC_vrm.expressions）は読み飛ばす（D-TOON-07）");
+                LogInfo("VRM の表情（VRMC_vrm.expressions）は読み飛ばす");
             }
         }
 
@@ -105,7 +105,7 @@ namespace SDEngine::Asset
             {
                 if (extensions != root.end() && extensions->is_object() && extensions->contains("VRM"))
                 {
-                    return Fail(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED), "VRM 0.x は読まない（Q-TOON-02）");
+                    return Fail(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED), "VRM 0.x は読まない");
                 }
                 return BadFormat("VRMC_vrm の拡張が無い（VRM 1.0 ではない）");
             }
@@ -156,7 +156,7 @@ namespace SDEngine::Asset
             return result;
         }
 
-        // 例外は、ここで失敗に変える（D-ENG-24、D-ENG-41。bad_alloc は捕まえず、プロセスを終える）。
+        // 例外は、ここで失敗に変える（bad_alloc は捕まえず、プロセスを終える）。
         Result<VrmModel, VrmImportError> ReadVrmCatching(const cgltf_data& data, const std::filesystem::path& directory)
         {
             try

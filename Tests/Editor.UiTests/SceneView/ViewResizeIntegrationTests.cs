@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-01 の受け入れ条件 1、2（L2。GPU と Debug Layer を有効にした本物の Runtime.exe。D-TST-10）。
+// ランタイム画像の Scene View 表示（L2。GPU と Debug Layer を有効にした本物の Runtime.exe）。
 // GPU が無い環境では、理由付きで SKIP になる。エディタの代わりに、テストが親のウィンドウを持ち、ViewAttach、ViewResize、QueryView を送る。
 public sealed class ViewResizeIntegrationTests
 {

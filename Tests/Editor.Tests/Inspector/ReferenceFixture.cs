@@ -9,7 +9,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Tests;
 
 /// <summary>
-/// 参照の欄（FR-INS-07）のテスト用の部品。使い捨てのプロジェクト（モデルの中の Mesh、テクスチャ、Volume Profile）と、
+/// 参照の欄のテスト用の部品。使い捨てのプロジェクト（モデルの中の Mesh、テクスチャ、Volume Profile）と、
 /// フィールドを渡した 1 つのコンポーネント（FixtureComponent）を持つエンティティ（Owner）、それを持たないエンティティ（Bare）、
 /// Undo の履歴、アセットの窓口（<see cref="AssetReferenceCatalog"/>）を持つ。
 /// </summary>
@@ -96,7 +96,7 @@ internal sealed class ReferenceRig : IDisposable
         return AssetDragData.FromItem(item, Database) ?? throw new InvalidOperationException($"ドラッグの中身を作れない: {path}");
     }
 
-    /// <summary>GUID の表に無い Material のドラッグの中身（ファイルの無い Material。.mat の拡張子は FR-PRJ-04 が足す）。</summary>
+    /// <summary>GUID の表に無い Material のドラッグの中身（ファイルの無い Material。.mat の拡張子はアセットの新規作成が足す）。</summary>
     public static AssetDragData Material(long fileId = 0)
     {
         return new AssetDragData(AssetGuid.NewId(), fileId, "Material");

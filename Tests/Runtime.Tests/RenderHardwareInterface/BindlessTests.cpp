@@ -16,7 +16,7 @@ namespace
     namespace Rhi = SDEngine::RenderHardwareInterface;
 }
 
-// 受け入れ条件 1 の土台（FR-RHI-04）。点のサンプラで 1 画素ずつ写すので、結果は決定的。
+// Bindless の確認の土台。点のサンプラで 1 画素ずつ写すので、結果は決定的。
 TEST_CASE("a texture read through ResourceDescriptorHeap is copied exactly to the render target")
 {
     constexpr uint32_t SIZE = 64;

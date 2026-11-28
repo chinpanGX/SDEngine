@@ -12,7 +12,7 @@ namespace SDEngine::RenderGraph
 {
     class TransientResourcePool;
 
-    // 「Memory」パネル（FR-DBG-05）が値を読む元を渡す。フレームを持つ側（Runtime.exe の組み立て）が、デバイスと
+    // 「Memory」パネルが値を読む元を渡す。フレームを持つ側（Runtime.exe の組み立て）が、デバイスと
     // トランジェントのプールを作ったあとに呼ぶ。nullptr は、その値を出さない（両方 nullptr なら何も書かない）。
     // 渡したものは、解除するまで生かしておく。メインスレッドだけで呼ぶ。
     void SetMemoryPanelSources(RenderHardwareInterface::Device* device, const TransientResourcePool* pool);

@@ -5,7 +5,7 @@ using SDEngine.Editor.Core.Inspector;
 namespace SDEngine.Editor.Inspector;
 
 /// <summary>
-/// Add Component のポップアップの中身（FR-INS-04）。DataContext は <see cref="AddComponentViewModel"/>。
+/// Add Component のポップアップの中身。DataContext は <see cref="AddComponentViewModel"/>。
 /// 項目を選んだら <see cref="Added"/> を起こす（開いている側がポップアップを閉じる）。
 /// </summary>
 public partial class AddComponentPopup : UserControl

@@ -32,7 +32,7 @@ namespace
     }
 }
 
-TEST_CASE("VRM のスキン: バインドポーズで CPU のスキンが元の頂点と 1e-5 m 以内で一致する (FR-TOON-05)")
+TEST_CASE("VRM のスキン: バインドポーズで CPU のスキンが元の頂点と 1e-5 m 以内で一致する")
 {
     const auto vrm = SDEngine::Asset::ImportVrm(AssetsPath(SAMPLE_VRM));
     REQUIRE(vrm.has_value());

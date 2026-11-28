@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-VOL-02: 編集 → 保存 → 読み込みの往復で差分がない（完全一致。D-TST-04）
+// Volume Profile の保存と読み込み: 編集 → 保存 → 読み込みの往復で差分がない（完全一致）
 public sealed class VolumeProfileSerializerTests : IDisposable
 {
     private readonly SchemaDocument _schema = VolumeSamples.LoadSchema();

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Shell;
 
-// FR-EDT-05: あとから行き先を決める ICommand
+// あとから行き先を決める ICommand
 public sealed class ForwardingCommandTests
 {
     private sealed class FakeCommand : ICommand

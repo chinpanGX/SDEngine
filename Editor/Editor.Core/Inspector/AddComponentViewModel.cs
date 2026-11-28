@@ -7,7 +7,7 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// Add Component のポップアップの中身（FR-INS-04、S-03）。一覧は型情報の <see cref="SchemaDocument.Components"/> だけから作る（手で書かない）。
+/// Add Component のポップアップの中身。一覧は型情報の <see cref="SchemaDocument.Components"/> だけから作る（手で書かない）。
 /// 検索文字が空のときはカテゴリの一覧（<see cref="Categories"/>）、開いたカテゴリの中が <see cref="VisibleItems"/>。
 /// 検索文字があるときは、表示名に含む項目を、カテゴリをまたいだ 1 つの一覧（<see cref="VisibleItems"/>）にする。
 /// ポップアップを開くたびに作り直す（検索文字は空から始まる）。
@@ -83,10 +83,10 @@ public sealed class AddComponentViewModel : ObservableObject, IDisposable
     /// <summary>「&lt; Rendering」の戻るボタンを見せる（カテゴリを開いていて、検索していない）。</summary>
     public bool ShowsBack => !IsSearching && _openCategory is not null;
 
-    /// <summary>戻るボタンの文字（S-03 の「&lt; Rendering」）。</summary>
+    /// <summary>戻るボタンの文字（「&lt; Rendering」）。</summary>
     public string BackLabel => "< " + _openCategory;
 
-    /// <summary>開いているカテゴリの名前（S-03 の「&lt; Rendering」）。閉じているときは null。</summary>
+    /// <summary>開いているカテゴリの名前（「&lt; Rendering」）。閉じているときは null。</summary>
     public string? OpenCategory
     {
         get => _openCategory;
@@ -121,7 +121,7 @@ public sealed class AddComponentViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>開いているカテゴリを閉じて、カテゴリの一覧に戻る（S-03 の「&lt; Rendering」）。</summary>
+    /// <summary>開いているカテゴリを閉じて、カテゴリの一覧に戻る（「&lt; Rendering」）。</summary>
     public void CloseCategory()
     {
         OpenCategory = null;

@@ -7,7 +7,7 @@
 #include "Core/Math.h"
 #include "Scene/OrbitCameraMath.h"
 
-// FR-PLAY-03: Orbit Camera の式（31 §2 の暫定値）。期待値は Common/OrbitReference.h が double で別に計算する。
+// Orbit Camera の式（暫定値）。期待値は Common/OrbitReference.h が double で別に計算する。
 namespace
 {
     using SDEngine::Float3;
@@ -25,7 +25,7 @@ namespace
     using SDEngine::Tests::ReferenceStart;
     using SDEngine::Tests::RotationError;
 
-    // 受け入れ条件 1 の許容値（位置は m、回転はクォータニオンの成分）。
+    // 許容値（位置は m、回転はクォータニオンの成分）。
     constexpr double TOLERANCE = 1e-5;
     // 角度（度）を float で持つときの丸めの分。
     constexpr double ANGLE_TOLERANCE = 1e-4;
@@ -95,7 +95,7 @@ TEST_CASE("drag of one pixel turns by 0.25 degrees and wheel scales the distance
     CHECK(same.distance == start.distance);
 }
 
-// 受け入れ条件 2
+// Pitch と距離は範囲に収め、Yaw は収めない
 TEST_CASE("pitch and distance are clamped and yaw is not")
 {
     const OrbitAngles start{0.0f, 0.0f, 5.0f};
@@ -120,7 +120,7 @@ TEST_CASE("pitch and distance are clamped and yaw is not")
     CHECK(angles.distance == 1.0f);
 }
 
-// 受け入れ条件 2（初期値が範囲の外でも収める）
+// 初期値が範囲の外でも収める
 TEST_CASE("initial orbit is computed from the camera position and clamped into range")
 {
     const Float3 center{2.0f, 1.0f, 3.0f};

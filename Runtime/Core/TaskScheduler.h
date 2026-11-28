@@ -18,7 +18,7 @@ namespace SDEngine
     namespace Detail
     {
         // 段階で再開するのを待つ側の情報。コルーチンのフレームの中（待ち受けの型）に置き、段階の列にはこれへの参照だけをつなぐ。
-        // 待つたびにヒープを確保しないため（D-ENG-37）。列につないだら、フレームが消えるまで動かさない。
+        // 待つたびにヒープを確保しないため。列につないだら、フレームが消えるまで動かさない。
         struct TimingWaiter
         {
             QueuedContinuation continuation;
@@ -29,7 +29,7 @@ namespace SDEngine
             std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::min();
             // 無いときは常に真とみなす。メインスレッドで、段階を回すときに評価する。
             bool (*condition)(TimingWaiter& waiter) = nullptr;
-            // 止められたら、時間や条件を待たずに再開する。再開した側が OperationCanceledException を投げる（D-ENG-55）。
+            // 止められたら、時間や条件を待たずに再開する。再開した側が OperationCanceledException を投げる。
             std::stop_token stop_token;
         };
 
@@ -37,12 +37,12 @@ namespace SDEngine
         [[nodiscard]] std::chrono::steady_clock::time_point CalculateDeadline(std::chrono::nanoseconds duration);
     }
 
-    // スレッドプールと、メインスレッドで再開する続きの列（段階ごと）を持つ RAII のオブジェクト（D-ENG-55）。
+    // スレッドプールと、メインスレッドで再開する続きの列（段階ごと）を持つ RAII のオブジェクト。
     // 作ったスレッドがメインスレッドになり、作ると「今のスケジューラ」になる。Async の関数はそれを使う。
     // 同時に 2 つは作れない（Check で止める）。破棄でワーカーを止めて待ち、列に残った続きは再開せずに破棄する。
-    // その続きを co_await で待っているコルーチンのフレームも、つながりをたどって再開せずに破棄する（D-ENG-64）。
+    // その続きを co_await で待っているコルーチンのフレームも、つながりをたどって再開せずに破棄する。
     // ただし実行中の Task<T> で持ち主がまだ生きているときは破棄せず、
-    // OperationCanceledException を入れて終わった状態にし、後始末は持ち主に任せる（D-ENG-65）。
+    // OperationCanceledException を入れて終わった状態にし、後始末は持ち主に任せる。
     // 段階（FrameTiming）ごとに、スレッドの切り替えの列と、フレームや時間や条件を待つ列を持つ。
     class TaskScheduler
     {
@@ -64,7 +64,7 @@ namespace SDEngine
         void RunTiming(FrameTiming timing);
 
         // メインスレッドで呼ぶ。すべての段階の、スレッドの切り替えの列だけを回す。待ちの列とフレーム数は進めない。
-        // 毎フレーム回すので、2 本の列を入れ替えて使い回し、定常状態で確保しない（D-ENG-37）。
+        // 毎フレーム回すので、2 本の列を入れ替えて使い回し、定常状態で確保しない。
         void RunMainThreadQueue();
 
         [[nodiscard]] uint64_t GetFrameCount() const;
@@ -75,11 +75,11 @@ namespace SDEngine
 
         // どのスレッドからでも呼べる。frame_delay が 0 のときは、その段階をまだ回していなければ今のフレームで、
         // 回したあとなら次のフレームで再開する。1 以上のときは、呼んだフレームから数えて frame_delay 回目の
-        // BeginFrame() のあと（D-ENG-55）。waiter は再開されるか破棄されるまで、動かさず消さない。
+        // BeginFrame() のあと。waiter は再開されるか破棄されるまで、動かさず消さない。
         void EnqueueWaiter(Detail::TimingWaiter& waiter, uint32_t frame_delay);
 
         // メインスレッドが RunTiming() か RunMainThreadQueue() の中で、続きを再開しているあいだ真になる。
-        // この中から SyncWait を呼ぶと、列を入れ子で回して壊れるので、SyncWait が確かめる（D-ENG-55）。
+        // この中から SyncWait を呼ぶと、列を入れ子で回して壊れるので、SyncWait が確かめる。
         [[nodiscard]] bool IsRunningContinuations() const noexcept;
 
         [[nodiscard]] bool IsMainThread() const noexcept;

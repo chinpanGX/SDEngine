@@ -5,7 +5,7 @@ using SDEngine.Editor.Registration;
 
 namespace SDEngine.Editor.SceneView;
 
-/// <summary>Scene View パネルの画面（FR-SV-01）。ViewModel は <see cref="SceneViewViewModel"/>。</summary>
+/// <summary>Scene View パネルの画面。ViewModel は <see cref="SceneViewViewModel"/>。</summary>
 [EditorPanelView(typeof(SceneViewViewModel))]
 public partial class SceneViewPanel : UserControl
 {

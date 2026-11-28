@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// 並びのフィールド（ftype が list）の最小の形（FR-INS-05。D-PH-17、D-EDT-27）。
+// 並びのフィールド（ftype が list）の最小の形。
 public class ListFieldSchemaTests
 {
     private const string Guid2 = "22222222222222222222222222222222";

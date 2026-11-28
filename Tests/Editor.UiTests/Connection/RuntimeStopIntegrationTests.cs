@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Connection;
 
-// FR-EDT-15 の受け入れ条件 2、3 の前半（L2-i）。実際の Runtime.exe を --null-render で起動する。GPU もデスクトップも要らない。
+// ランタイム停止時の継続と再起動（L2-i）。実際の Runtime.exe を --null-render で起動する。GPU もデスクトップも要らない。
 // 待つ時間は暫定値（案）5 秒で進め、測った値を記録する（最後の人の確認で決める。実装で確定すること）。
 public sealed class RuntimeStopIntegrationTests : IDisposable
 {
@@ -62,8 +62,8 @@ public sealed class RuntimeStopIntegrationTests : IDisposable
         var killed = Stopwatch.StartNew();
         manager.Process!.Kill();
         await manager.WaitForStateAsync(ConnectionState.Stopped, s_stoppedWait);
-        TestLog.Record("FR-EDT-15 強制終了から Stopped までの時間", killed.Elapsed);
-        // 暫定値（案）の待ち（5 秒）が過ぎても、Stopped のまま・自動では再起動しない（X-15）。
+        TestLog.Record("強制終了から Stopped までの時間", killed.Elapsed);
+        // 暫定値（案）の待ち（5 秒）が過ぎても、Stopped のまま・自動では再起動しない。
         await Task.Delay(s_stoppedWait);
 
         Assert.Equal(ConnectionState.Stopped, manager.State);
@@ -81,14 +81,14 @@ public sealed class RuntimeStopIntegrationTests : IDisposable
         var restarted = Stopwatch.StartNew();
         manager.RestartCommand.Execute(null);
         await manager.WaitForStateAsync(ConnectionState.Connected, s_connectedWithin);
-        TestLog.Record("FR-EDT-15 再起動から Connected までの時間", restarted.Elapsed);
+        TestLog.Record("再起動から Connected までの時間", restarted.Elapsed);
         Assert.Equal(before, SceneDigest.Compute(scene, schema));
     }
 
     [Fact]
     public async Task KillingTheEditorProcess_EndsTheRuntime()
     {
-        // エディタ役のプロセス（長く動くだけ）を、--editor-pid に渡す。これを強制終了すると、ランタイムが自分で終わる（孤児の対策。N-21-09）。
+        // エディタ役のプロセス（長く動くだけ）を、--editor-pid に渡す。これを強制終了すると、ランタイムが自分で終わる（孤児の対策）。
         using var editorRole = Process.Start(new ProcessStartInfo("ping.exe", "-n 300 127.0.0.1")
         {
             UseShellExecute = false,
@@ -113,6 +113,6 @@ public sealed class RuntimeStopIntegrationTests : IDisposable
 
         // 暫定値（案）の孤児の終了までの待ちは 2 秒。余裕をみて 15 秒まで待ち、測った値を記録する。
         Assert.True(runtime.WaitForExit(TimeSpan.FromSeconds(15)), "エディタのプロセスが無くなったのに、Runtime.exe が終わらない");
-        TestLog.Record("FR-EDT-15 エディタ消失から孤児のランタイムの終了までの時間", killed.Elapsed);
+        TestLog.Record("エディタ消失から孤児のランタイムの終了までの時間", killed.Elapsed);
     }
 }

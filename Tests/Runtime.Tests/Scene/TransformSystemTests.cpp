@@ -40,7 +40,7 @@ namespace
                 a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]};
     }
 
-    // Unity と同じく、Z、X、Y の順に回す（02_規約 §3.1）。
+    // Unity と同じく、Z、X、Y の順に回す。
     std::array<double, 4> EulerDegreesZXY(double x, double y, double z)
     {
         return Multiply(Multiply(AxisAngle(0, 1, 0, y), AxisAngle(1, 0, 0, x)), AxisAngle(0, 0, 1, z));
@@ -137,7 +137,7 @@ namespace
     }
 }
 
-// 受け入れ条件 1
+// 3 階層のワールド行列
 TEST_CASE("world matrices of a three level hierarchy match the double precision reference within 1e-5")
 {
     SDEngine::Scene::Scene scene;

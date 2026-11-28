@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-VOL-02: 編集はメモリ上の Profile に入れ、未保存マーク（*）を付ける。編集は Undo のコマンドで行う（FR-EDT-08）
+// Volume Profile の保存と読み込み: 編集はメモリ上の Profile に入れ、未保存マーク（*）を付ける。編集は Undo のコマンドで行う
 public sealed class VolumeProfileDocumentTests : IDisposable
 {
     private readonly SchemaDocument _schema = VolumeSamples.LoadSchema();

@@ -12,8 +12,8 @@ namespace SDEngine
         std::atomic<TaskScheduler*> current_scheduler = nullptr;
 
         // 続きの持ち主は列だけなので、再開しないで捨てるときは destroy する。
-        // 待たれている Task なら、待っている側のフレームも破棄する（D-ENG-64）。
-        // 実行中で持ち主が生きている Task は、キャンセルで終えて持ち主に任せる（D-ENG-65）。
+        // 待たれている Task なら、待っている側のフレームも破棄する。
+        // 実行中で持ち主が生きている Task は、キャンセルで終えて持ち主に任せる。
         void DestroyAll(std::vector<Detail::QueuedContinuation>& continuations)
         {
             for (const Detail::QueuedContinuation& continuation : continuations)

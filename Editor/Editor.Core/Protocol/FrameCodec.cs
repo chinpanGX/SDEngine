@@ -19,7 +19,7 @@ public sealed class FrameException(FrameError error) : ProtocolException($"フ�
 }
 
 /// <summary>
-/// フレーム = uint32（リトルエンディアン）の本文のバイト数 N + UTF-8（BOM なし）の JSON（N-21-01）。
+/// フレーム = uint32（リトルエンディアン）の本文のバイト数 N + UTF-8（BOM なし）の JSON。
 /// C++ の FrameWriter / FrameReader と同じ形式。
 /// </summary>
 public static class FrameWriter

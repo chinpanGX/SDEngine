@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
-/// Transform の手書きの型付きの窓口（D-ECS-08、20_ECS §3.3）。中身は ComponentData を読み書きする。
+/// Transform の手書きの型付きの窓口。中身は ComponentData を読み書きする。
 /// 値の変更で通知を出すのは SceneDocument の API だけなので、編集は SceneDocument.SetFields を通す。
 /// </summary>
 public sealed class TransformView

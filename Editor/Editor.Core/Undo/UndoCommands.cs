@@ -11,8 +11,8 @@ public interface IPendingInputCommitter
 
 /// <summary>
 /// Undo と Redo の <see cref="ICommand"/>。実行の最初に入力中の文字を確定し（確定が 1 つのコマンドとして積まれる）、
-/// そのあとで <see cref="UndoStack.Undo"/> / <see cref="UndoStack.Redo"/> を呼ぶ（FR-SV-01 の「確定してから Undo」と同じ順）。
-/// Edit メニューと、FR-EDT-07 の Ctrl+Z / Ctrl+Y が同じものを使う。
+/// そのあとで <see cref="UndoStack.Undo"/> / <see cref="UndoStack.Redo"/> を呼ぶ（確定してから Undo、の順）。
+/// Edit メニューと、Ctrl+Z / Ctrl+Y が同じものを使う。
 /// </summary>
 public sealed class UndoCommands
 {

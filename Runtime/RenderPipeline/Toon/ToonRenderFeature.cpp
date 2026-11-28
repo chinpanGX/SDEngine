@@ -16,7 +16,7 @@ namespace SDEngine::RenderPipeline
     {
         if (!data.toon_draws.empty())
         {
-            // OutlineOnly は本体を描かず、アウトラインだけ（FR-DBG-09。Depth Prepass は Toon を含んだまま）。
+            // OutlineOnly は本体を描かず、アウトラインだけ（Depth Prepass は Toon を含んだまま）。
             if (GetToonDebugSettings().view != ToonDebugViewMode::OutlineOnly)
             {
                 AddToonForwardPass(graph, depth, data);
@@ -30,7 +30,7 @@ namespace SDEngine::RenderPipeline
 
     namespace
     {
-        // 自己登録。RenderPipeline.lib は /WHOLEARCHIVE で残す（D-PH-15）。
+        // 自己登録。RenderPipeline.lib は /WHOLEARCHIVE で残す。
         SDENGINE_AUTO_REGISTER(RenderFeatureEntry, ToonRenderFeature,
                                {.name = ToonRenderFeature::NAME, .add_passes = &ToonRenderFeature::AddPasses});
     }

@@ -6,7 +6,7 @@
 
 namespace SDEngine::Scene
 {
-    // スキンのあるメッシュを描く印（Unity の Skinned Mesh Renderer と同じ名前。FR-TOON-05）。
+    // スキンのあるメッシュを描く印（Unity の Skinned Mesh Renderer と同じ名前）。
     // bones は skin の joints と同じ並びのボーンのエンティティ。
     struct SkinnedMeshRenderer
     {

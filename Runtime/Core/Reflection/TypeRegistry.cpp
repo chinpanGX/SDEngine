@@ -40,7 +40,7 @@ namespace SDEngine
 
     void TypeRegistry::RegisterComponent(ComponentTypeInfo info)
     {
-        // runtimeOnly でないコンポーネントは Add Component の一覧に出るので、category を必須にする（FR-INS-04）。
+        // runtimeOnly でないコンポーネントは Add Component の一覧に出るので、category を必須にする。
         Check(info.runtime_only || !info.category.empty(), "runtimeOnly でないコンポーネントに category が無い");
         if (FindSorted(this->volume_overrides, info.type_name, &ComponentTypeInfo::type_name) != nullptr)
         {
@@ -54,11 +54,12 @@ namespace SDEngine
 
     void TypeRegistry::RegisterVolumeOverride(ComponentTypeInfo info)
     {
-        // Add Override のカテゴリは D-VOL-10 の 4 つだけ。
+        // Add Override のカテゴリは Post-processing、Lighting、Sky、Exposure の 4 つだけ。
         constexpr std::array<std::string_view, 4> CATEGORIES{"Post-processing", "Lighting", "Sky", "Exposure"};
         if (!std::ranges::contains(CATEGORIES, info.category))
         {
-            Check(false, "Volume のオーバーライドの category が D-VOL-10 の 4 つにない");
+            Check(false,
+                  "Volume のオーバーライドの category が Post-processing、Lighting、Sky、Exposure のどれでもない");
             return;
         }
         if (FindSorted(this->components, info.type_name, &ComponentTypeInfo::type_name) != nullptr)

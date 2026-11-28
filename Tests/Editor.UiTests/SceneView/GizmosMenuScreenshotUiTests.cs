@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
 
-// FR-SV-06 の動作検証の証拠（L2。UI 自動化）。本物の Editor.exe の Gizmos メニューを、UI Automation の
+// Gizmos メニューの表示切替の動作検証の証拠（L2。UI 自動化）。本物の Editor.exe の Gizmos メニューを、UI Automation の
 // ExpandCollapse と Toggle のパターンで操作し（本物のマウスとキーボードは使わない）、Grid と Icons を切り替えるたびに
 // Scene View のスクリーンショットを Build/TestResults/gizmos-menu/ に残す。
 // 切り替えで画面が変わること（Grid が消える、Icons が消える）は、画像のバイト列の違いで確かめる。

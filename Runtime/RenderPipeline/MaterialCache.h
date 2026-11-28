@@ -20,11 +20,11 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // `{guid, fileID}` で引く Lit マテリアル（.mat。D-ENG-60）の表。初めて引いたときに、AssetRegistry（FR-PRJ-05）で
+    // `{guid, fileID}` で引く Lit マテリアル（.mat）の表。初めて引いたときに、AssetRegistryで
     // パスを引き、Asset::LoadMaterialFile で読み、テクスチャを GPU に載せて作る。引けなかった参照は、警告を最初の 1
-    // 回だけ ログに書き、nullptr を返す（描かない）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶ。NFR-11）。
+    // 回だけ ログに書き、nullptr を返す（描かない）。覚えたあとの引きはヒープを確保しない（毎フレーム呼ぶ）。
     // Find は FrameResources::BeginFrame と EndFrame のあいだに呼ぶ（テクスチャを送るため）。呼ぶのは、コマンドを
-    // 記録するスレッド 1 本だけ。破棄は、使っていたフレームの GPU の完了のあと（TextureUploader::Release。D-ENG-53）。
+    // 記録するスレッド 1 本だけ。破棄は、使っていたフレームの GPU の完了のあと（TextureUploader::Release）。
     // registry と uploader より先に壊す。
     class MaterialCache
     {
@@ -48,7 +48,7 @@ namespace SDEngine::RenderPipeline
         // DocSet、DocPatch で受けた、保存していない編集も捨てる。
         void Clear();
 
-        // DocSet（21_通信と同期）: ファイルと同じ YAML で、その GUID の Material の内容を置き換え、GPU 側を作り直す
+        // DocSet: ファイルと同じ YAML で、その GUID の Material の内容を置き換え、GPU 側を作り直す
         // （次の Find で作る）。読めなかったときは false で、何も変えない。
         [[nodiscard]] bool SetDocument(const Asset::AssetGuid& guid, std::string_view yaml);
 
@@ -58,7 +58,7 @@ namespace SDEngine::RenderPipeline
                                          const nlohmann::json& value);
 
         // 欄のテクスチャを引く。空の参照は白。読めなかったときも白（警告は 1 回）。Bloom の Dirt など、Material の外
-        // から使うときも、これで SRV の番号を得る（FR-PP-02）。
+        // から使うときも、これで SRV の番号を得る。
         [[nodiscard]] uint32_t LoadTexture(const AssetRef& reference, bool srgb);
         // LoadTexture で読んだテクスチャの情報（Color Lookup の検査に使う）。読めていなければ空。
         [[nodiscard]] std::optional<LookupTextureInfo> GetTextureInfo(const AssetRef& reference) const;

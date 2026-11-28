@@ -6,7 +6,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // Game View の Aspect と Res の選択肢（FR-GV-01）。表示名は Editor 側が同じ並びで持つ。
+    // Game View の Aspect と Res の選択肢。表示名は Editor 側が同じ並びで持つ。
     enum class GameViewAspect : uint8_t
     {
         Free,

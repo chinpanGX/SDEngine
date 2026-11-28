@@ -4,9 +4,9 @@ using SDEngine.Editor.Core.Undo;
 namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
-/// コンポーネントを外し、Undo で、外したときと同じ値のまま、元の並びの位置に戻す（FR-INS-02）。
+/// コンポーネントを外し、Undo で、外したときと同じ値のまま、元の並びの位置に戻す。
 /// 外したコンポーネントの入れ物（<see cref="ComponentData"/>）をそのまま持ち、Undo で同じものを戻す。
-/// ランタイムへは、データの変更の通知から FR-EDT-03 の仕組みが送る。
+/// ランタイムへは、データの変更の通知を受ける仕組みが送る。
 /// </summary>
 public sealed class RemoveComponentCommand : IUndoableCommand
 {

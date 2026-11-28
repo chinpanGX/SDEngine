@@ -91,13 +91,13 @@ TEST_CASE("bad_alloc on a StartThread thread is not caught and the terminate han
 
     INFO(result.output);
     CHECK(result.exit_code == 3);
-    // 呼び出し履歴の行には、モジュール名（Runtime_Tests!）が付く。見出しだけでなく中身があることを確かめる（D-ENG-34）。
+    // 呼び出し履歴の行には、モジュール名（Runtime_Tests!）が付く。見出しだけでなく中身があることを確かめる。
     CHECK(result.output.find("Runtime_Tests!") != std::string::npos);
     CHECK(result.output.find("bad_alloc") != std::string::npos);
     CHECK(result.output.find("呼び出し履歴") != std::string::npos);
 }
 
-// メモリの確保に失敗したら、その場所でログを書いて終える（D-ENG-49）。
+// メモリの確保に失敗したら、その場所でログを書いて終える。
 // bad_alloc を投げて境目で投げ直すと、確保した場所が呼び出し履歴から消えるため。
 // 確保の処理はプロセス全体に効くので、StartThread のスレッドでも確かめる。
 namespace

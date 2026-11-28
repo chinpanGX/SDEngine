@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Shell;
 
-// 受け入れ条件 1（FR-EDT-05）
+// ステータスバーの ViewModel
 public sealed class StatusBarViewModelTests
 {
     [Fact]
@@ -42,7 +42,7 @@ public sealed class StatusBarViewModelTests
         Assert.Equal(expected, status.DebugLayerText);
     }
 
-    // FR-EDT-13 の受け入れ条件 1: 本物の接続状態（RuntimeConnectionManager）が、中央の文字につながる。
+    // 本物の接続状態（RuntimeConnectionManager）が、中央の文字につながる。
     [Fact]
     public void ConnectionTextFollowsTheRealConnectionState()
     {

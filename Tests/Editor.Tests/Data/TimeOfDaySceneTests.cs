@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-TOD-01 の受け入れ条件 2: 保存 → 読み込みの往復が完全一致（D-TST-04）。C++ の TimeOfDayTests も同じファイルを読む。
+//保存 → 読み込みの往復が完全一致。C++ の TimeOfDayTests も同じファイルを読む。
 public class TimeOfDaySceneTests
 {
     private const string Path = "Tests/Scenes/time_of_day_basic.scene";

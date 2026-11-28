@@ -14,7 +14,7 @@ struct IDataObject;
 
 namespace SDEngine::EditorLink
 {
-    // 子ウィンドウに登録する OLE のドロップ先（3.4 節の方式 A）。Project からドロップされたアセットの GUID と、
+    // 子ウィンドウに登録する OLE のドロップ先。Project からドロップされたアセットの GUID と、
     // 子ウィンドウの画素の座標を handler に渡す。登録も解除も、ウィンドウを作ったスレッド（OleInitialize 済み）で行う。
     class ViewDropTarget
     {

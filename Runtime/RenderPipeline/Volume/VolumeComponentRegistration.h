@@ -24,7 +24,7 @@
 // を読むので、公開ヘッダからは読まない）。
 namespace SDEngine::RenderPipeline
 {
-    // {"override": bool, "value": <値>} の形（21_通信と同期 3.4 節）。
+    // {"override": bool, "value": <値>} の形。
     template <typename Parameter>
         requires std::derived_from<Parameter, VolumeParameterBase>
     [[nodiscard]] nlohmann::json ParameterToJson(const Parameter& parameter)
@@ -78,7 +78,7 @@ namespace SDEngine::RenderPipeline
     };
 
     // ftype は値の型から決まり（ClampedFloat は range、MinFloat は min、Color は hdr と showAlpha、Texture は ref）、
-    // 既定値は {"override", "value"} の形（D-VOL-14）。SDENGINE_VOLUME_FIELD が使う。
+    // 既定値は {"override", "value"} の形。SDENGINE_VOLUME_FIELD が使う。
     template <typename Self, typename Parameter>
         requires std::derived_from<Self, VolumeComponent> && std::derived_from<Parameter, VolumeParameterBase>
     [[nodiscard]] VolumeFieldEntry MakeVolumeFieldEntry(std::string_view member_name, Parameter Self::* member,
@@ -125,7 +125,7 @@ namespace SDEngine::RenderPipeline
     }
 
     // 型 T を、RenderPipeline の VolumeComponentRegistry（型を作る道）と、Core の TypeRegistry の
-    // オーバーライドの一覧（型情報。コンポーネントの一覧とは別。D-VOL-14）の両方に登録する。
+    // オーバーライドの一覧（型情報。コンポーネントの一覧とは別）の両方に登録する。
     template <typename T>
         requires std::derived_from<T, VolumeComponent> && std::default_initializable<T>
     class VolumeComponentRegistration
@@ -166,8 +166,8 @@ namespace SDEngine::RenderPipeline
     ::SDEngine::RenderPipeline::MakeVolumeFieldEntry<SdSelf>(#member, &SdSelf::member,                                 \
                                                              ::SDEngine::FieldOptions{__VA_ARGS__})
 
-// VolumeComponent の派生クラスを登録する（D-EDT-09、D-VOL-14）。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
-// category は D-VOL-10 の 4 つ（Post-processing、Lighting、Sky、Exposure）のどれか。
+// VolumeComponent の派生クラスを登録する。.cpp のファイルの先頭の階層に、型ごとに 1 回だけ書く。
+// category は決まった 4 つ（Post-processing、Lighting、Sky、Exposure）のどれか。
 // RenderPipeline.lib の自己登録は、リンクで消えないよう /WHOLEARCHIVE:RenderPipeline.lib で残す。
 #define SDENGINE_VOLUME_COMPONENT(Type, category, ...)                                                                 \
     namespace                                                                                                          \

@@ -9,7 +9,7 @@
 namespace SDEngine::RenderPipeline
 {
     // GBuffer の詰め方の CPU 版。Shaders/GBufferEncoding.hlsli と同じ式を写してあり、往復の確かめと、読み戻した値の
-    // 解釈に使う（D-RND-02）。
+    // 解釈に使う。
 
     // Material Flags（GBuffer0 の A）のビット。URP の GBufferCommon.hlsl の kMaterialFlag* と同じ割り当て。
     // 取得: 2026-11-23、Unity-Technologies/Graphics の master の Packages/com.unity.render-pipelines.universal/

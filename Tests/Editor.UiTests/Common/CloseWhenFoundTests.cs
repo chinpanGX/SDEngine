@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests;
 
-// 終了時の窓の探し方（FR-EDT-04）。デスクトップは要らない。
+// 終了時の窓の探し方。デスクトップは要らない。
 public sealed class CloseWhenFoundTests
 {
     [Fact]

@@ -21,8 +21,8 @@ public sealed class SceneYamlException : Exception
 }
 
 /// <summary>
-/// シーンのファイルの読み書き（D-ENG-15、D-ENG-59、D-ENG-61、D-ENG-62）。Unity と同じ YAML で、
-/// オブジェクト 1 つを 1 ドキュメント（--- !u!クラス ID &amp;fileID）にする。形は 02_規約 §3.4、実装計画 FR-ECS-06。
+/// シーンのファイルの読み書き。Unity と同じ YAML で、
+/// オブジェクト 1 つを 1 ドキュメント（--- !u!クラス ID &amp;fileID）にする。
 /// ランタイム側の Asset の ParseSceneYaml / EmitSceneYaml と、バイト列まで同じ形で書く。
 /// </summary>
 public static partial class SceneYaml
@@ -36,7 +36,7 @@ public static partial class SceneYaml
     private const string TransformType = "Transform";
     private const string Header = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
 
-    /// <summary>本体が YAML のアセットの種類。ほかは、インポートしたアセット（D-ENG-61 (4)）。</summary>
+    /// <summary>本体が YAML のアセットの種類。ほかは、インポートしたアセット。</summary>
     internal static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset"];
 
     [GeneratedRegex(@"^--- !u!(\d+) &(-?\d+)$")]
@@ -213,14 +213,14 @@ public static partial class SceneYaml
         }
     }
 
-    /// <summary>コンポーネントの fileID。エンティティの GUID の 16 バイトに型名の UTF-8 をつないだものの hash64（D-ENG-59 (B)、D-ENG-61 (5)）。</summary>
+    /// <summary>コンポーネントの fileID。エンティティの GUID の 16 バイトに型名の UTF-8 をつないだものの hash64。</summary>
     public static long ComponentFileId(EntityId entity, string typeName)
     {
         byte[] bytes = [.. entity.ToBytes(), .. Encoding.UTF8.GetBytes(typeName)];
         return unchecked((long)Hash64.Compute(bytes));
     }
 
-    /// <summary>型情報のフィールド名を、YAML の項目の名前にする（spotAngle → m_SpotAngle。D-ENG-59 (C)）。</summary>
+    /// <summary>型情報のフィールド名を、YAML の項目の名前にする（spotAngle → m_SpotAngle）。</summary>
     public static string YamlName(string fieldName)
     {
         return "m_" + char.ToUpperInvariant(fieldName[0]) + fieldName[1..];
@@ -520,7 +520,7 @@ public static partial class SceneYaml
                 case "serializedVersion" or "m_EntityGuid" or "m_Component":
                     break;
                 case "m_StaticEditorFlags":
-                    // 0 以外を入として読む（D-ENG-62 (6)）。
+                    // 0 以外を入として読む。
                     new EntityInfoView(info).IsStatic = !(node.Kind == YamlNodeKind.Scalar && node.Text == "0");
                     break;
                 default:
@@ -628,7 +628,7 @@ public static partial class SceneYaml
         var field = component.Fields.FirstOrDefault(candidate => YamlName(candidate.Name) == key);
         if (field is null)
         {
-            // 型情報から無くなったフィールドは、捨てずに持って書き戻す（21_通信と同期 3.4 節）。
+            // 型情報から無くなったフィールドは、捨てずに持って書き戻す。
             extras.Items.Add(new(key, node));
             return;
         }
@@ -778,7 +778,7 @@ public static partial class SceneYaml
 }
 
 /// <summary>
-/// C++ の std::to_chars(float)（引数なし）と同じ、読み戻すと同じ値になる最短の 10 進表記（D-ENG-62 (5)）。
+/// C++ の std::to_chars(float)（引数なし）と同じ、読み戻すと同じ値になる最短の 10 進表記。
 /// 固定小数と指数の表記のうち短いほう（同じ長さなら固定小数）を選ぶ。
 /// </summary>
 public static class FloatText

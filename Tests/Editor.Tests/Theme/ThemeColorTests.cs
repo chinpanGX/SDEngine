@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.Theme;
 
-/// <summary>受け入れ条件 1。テーマの色が D-EDT-08 の表と一致する。XAML を XML として読む（WPF は使わない）。</summary>
+/// <summary>テーマの色が Unity 風ダークテーマの色の表と一致する。XAML を XML として読む（WPF は使わない）。</summary>
 public sealed class ThemeColorTests
 {
     public static TheoryData<string, string> D_EDT_08 => new()

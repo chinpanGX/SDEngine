@@ -209,7 +209,7 @@ namespace SDEngine::Asset
 
     Result<MetaFileData, MetaFileError> ReadMetaFile(std::string_view text)
     {
-        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える（D-ENG-14）。
+        // rapidyaml のエラーは例外で来る。この関数の中で捕まえて Result に変える。
         try
         {
             return Parse(text);

@@ -12,7 +12,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Integration;
 
-// FR-PRJ-04（L2-i）: ランタイム（Runtime.exe。--null-render）に接続した状態で、Material と Volume Profile を作り、編集 → 保存 → 読み直しを行う。
+// アセットの新規作成（L2-i）:ランタイム（Runtime.exe。--null-render）に接続した状態で、Material と Volume Profile を作り、編集 → 保存 → 読み直しを行う。
 // Editor.Tests の CreateAssetViewModelTests と同じ結果になり、そのあいだ接続が保たれる（ファイルはエディタが直接書くので、ランタイムの状態に依らない）。
 public sealed class CreateAssetIntegrationTests
 {

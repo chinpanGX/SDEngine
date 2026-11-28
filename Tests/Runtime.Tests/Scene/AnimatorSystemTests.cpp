@@ -240,7 +240,7 @@ TEST_CASE("AnimatorSystem: ApplyAnimatorPoses puts the bones at the given time a
     CHECK(f.root.Read<AnimatorPlaybackState>().position == doctest::Approx(0.5));
     UpdateTransforms(f.scene);
 
-    // 計画の測り方: SkinVerticesOnCpu で変形した頂点のワールドの最小 y（判定しない。FR-ANIM-02 の記録）。
+    // 計画の測り方: SkinVerticesOnCpu で変形した頂点のワールドの最小 y（判定しない。記録だけ）。
     const auto& model = f.provider.model.model;
     float lowest_vertex = 1e9f;
     size_t vertices = 0;

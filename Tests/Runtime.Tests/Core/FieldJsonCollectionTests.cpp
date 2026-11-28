@@ -40,7 +40,7 @@ namespace
                     SDENGINE_FIELD(weights), SDENGINE_FIELD(digest), SDENGINE_FIELD(extra))
 }
 
-// 型情報を広げた分（FR-EDT-03。D-ENG-70）
+// 型情報を広げた分
 TEST_CASE("int64 fields round trip through JSON, including the minimum and the maximum")
 {
     for (const int64_t value :

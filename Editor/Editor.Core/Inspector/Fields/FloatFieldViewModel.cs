@@ -8,7 +8,7 @@ namespace SDEngine.Editor.Core.Inspector.Fields;
 /// <summary>
 /// float のフィールド。<c>min</c>、<c>max</c> に丸める（丸めはエディタが行う）。<c>range</c> があればスライダー（<see cref="IsSlider"/>）で、
 /// 範囲は <c>range</c> を優先する。<c>step</c> はドラッグと矢印の刻み、<c>unit</c> は値の右に出す。
-/// スライダーのドラッグは、途中の値を反映し、離したときに Undo 1 回（<see cref="BeginDrag"/>、<see cref="Drag"/>、<see cref="EndDrag"/>。D-EDT-10）。
+/// スライダーのドラッグは、途中の値を反映し、離したときに Undo 1 回（<see cref="BeginDrag"/>、<see cref="Drag"/>、<see cref="EndDrag"/>）。
 /// </summary>
 [PropertyDrawer("float")]
 public sealed class FloatFieldViewModel : FieldRowViewModel

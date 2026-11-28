@@ -39,7 +39,7 @@ namespace SDEngine::RenderPipeline
     };
     static_assert(sizeof(UberConstants) == 24 * sizeof(uint32_t));
 
-    // Final が出力に書くときの符号化（FR-PP-07）。値は Final.hlsl の OUTPUT_ENCODING_* と同じ。
+    // Final が出力に書くときの符号化。値は Final.hlsl の OUTPUT_ENCODING_* と同じ。
     enum class OutputEncoding : uint32_t
     {
         None = 0,  // 線形のまま書く（_SRGB の形式は、書き込みで GPU が符号化する）
@@ -58,16 +58,16 @@ namespace SDEngine::RenderPipeline
         float grain_intensity = 0.0f;
         float grain_response = 0.8f;
         float grain_offset[2] = {0.0f, 0.0f}; // フレームごとにずらす、ノイズテクスチャの UV の起点
-        // 出力の画素から入力の画素を出す: (出力の画素 - output_offset) * input_scale（FR-GV-01）。
+        // 出力の画素から入力の画素を出す: (出力の画素 - output_offset) * input_scale。
         // 既定（0 と 1）は、同じ画素を読む。
         float output_offset[2] = {0.0f, 0.0f};
         float input_scale[2] = {1.0f, 1.0f};
-        // HDR 出力（Pq と ScRgb）のときだけ使う（FR-PP-07）。Final の入力の 1.0 を paper_white（nit）にして、
+        // HDR 出力（Pq と ScRgb）のときだけ使う。Final の入力の 1.0 を paper_white（nit）にして、
         // min_nits から max_nits に切る。Tonemapping のオーバーライドの値。
         float paper_white = 300.0f;
         float min_nits = 0.005f;
         float max_nits = 1000.0f;
-        // カメラの背景の色（D-EDT-39）。fill_background が 1 なら、深度が 0 の画素を background_color で塗る。
+        // カメラの背景の色。fill_background が 1 なら、深度が 0 の画素を background_color で塗る。
         uint32_t background_depth_index = 0;
         uint32_t fill_background = 0;
         float background_color[3] = {0.0f, 0.0f, 0.0f}; // リニア RGB の表示色

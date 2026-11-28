@@ -1,8 +1,8 @@
 namespace SDEngine.Editor.Core.Assets;
 
 /// <summary>
-/// <c>Assets/</c> の追加、変更、削除を監視し、GUID の表（<see cref="AssetDatabase"/>、<c>.meta</c> を含む）と Project の一覧に反映する
-/// （FR-PRJ-03、26_Project 3.5 節「監視の分担」）。エディタが監視するのは、ドキュメント（シーン、Profile、Material）と <c>.meta</c> と一覧。
+/// <c>Assets/</c> の追加、変更、削除を監視し、GUID の表（<see cref="AssetDatabase"/>、<c>.meta</c> を含む）と Project の一覧に反映する。
+/// エディタが監視するのは、ドキュメント（シーン、Profile、Material）と <c>.meta</c> と一覧。
 /// ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
 /// エディタが自分で書いたファイル（<see cref="OwnWriteLedger"/> に控えたもの、<c>.tmp</c> の一時ファイル）の変更は無視する。
 /// 外部の変更は、表を作り直してから、<see cref="FileChanged"/> で 1 件ずつ、<see cref="AssetsChanged"/> で 1 回、受け手に渡す。

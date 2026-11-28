@@ -8,7 +8,7 @@
 #include "Core/Math.h"
 #include "EditorLink/SceneCameraController.h"
 
-// FR-SV-03 のカメラ操作。期待値は、テストの中に別に書いた式（三角関数での直接の計算）で出し、controller
+// Scene View のカメラ操作。期待値は、テストの中に別に書いた式（三角関数での直接の計算）で出し、controller
 // の関数は呼ばない。
 namespace
 {

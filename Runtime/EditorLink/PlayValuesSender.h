@@ -9,7 +9,7 @@
 
 namespace SDEngine::EditorLink
 {
-    // 再生中に時刻（Time Of Day の time）が変わったとき、PlayValues を 10 Hz まで送る（FR-TOD-02、D-PH-31）。
+    // 再生中に時刻（Time Of Day の time）が変わったとき、PlayValues を 10 Hz まで送る。
     // メインループから、再生中のフレームごとに Update を呼ぶ。停止中は Reset を呼ぶ（次の再生の最初の値を送るため）。
     // 時刻は引数で受け取り、テストで進められる。メッセージを作る確保は、送るときだけ（再生中でエディタとつながっているとき）。
     class PlayValuesSender

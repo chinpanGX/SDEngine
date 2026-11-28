@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SDEngine.Editor.UiTests.Shortcuts;
 
-// FR-EDT-07 の受け入れ条件 2（L2-i。D-TST-09）。実際の Runtime.exe を --null-render --test-mode で起動し、InjectInput（Win32 の入力と同じ InputQueue に入る。D-EDT-16）で
+// Unity 互換のショートカット（L2-i）。実際の Runtime.exe を --null-render --test-mode で起動し、InjectInput（Win32 の入力と同じ InputQueue に入る）で
 // 入力を送る。ショートカットは同じ chord の Shortcut として順に返り、カメラのキー（右ドラッグ中の WASD）は返らない。
 public sealed class ShortcutIntegrationTests
 {

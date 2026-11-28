@@ -5,8 +5,8 @@ using SDEngine.Editor.Core.Project;
 namespace SDEngine.Editor.Inspector;
 
 /// <summary>
-/// 参照の欄へのドロップで、ドラッグの中身（WPF の <see cref="IDataObject"/>）を読む（FR-INS-07）。アセットは <see cref="AssetDragData"/>
-/// （Project の一覧から。FR-PRJ-02）、エンティティは Hierarchy の行（<see cref="EntityFormat"/>。GUID を「,」でつないだ文字）。
+/// 参照の欄へのドロップで、ドラッグの中身（WPF の <see cref="IDataObject"/>）を読む。アセットは <see cref="AssetDragData"/>
+/// （Project の一覧から）、エンティティは Hierarchy の行（<see cref="EntityFormat"/>。GUID を「,」でつないだ文字）。
 /// 受けるかどうかの判断は ViewModel が行う（ここは読むだけ）。
 /// </summary>
 internal static class AssetDragDrop

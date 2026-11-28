@@ -7,8 +7,8 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // 今の描画モードとデバッグ表示（FR-SV-08）。ビューごと（viewId ごと）に持つ。Scene View のツールバーと
-    // Rendering Debugger のどちらから変えても、同じ値を書き換える（Q-DBG-04）。値が変わったときだけ
+    // 今の描画モードとデバッグ表示。ビューごと（viewId ごと）に持つ。Scene View のツールバーと
+    // Rendering Debugger のどちらから変えても、同じ値を書き換える。値が変わったときだけ
     // GetRevision() を増やす。記録するスレッド 1 本から使う。
     class DebugViewSettings
     {
