@@ -83,3 +83,24 @@ TEST_CASE("bounds are expanded by the eight transformed corners")
     CHECK(rotated.max.z == doctest::Approx(3).epsilon(1e-5));
     CHECK(TransformBounds(Bounds{}, rotate_quarter).IsEmpty());
 }
+
+TEST_CASE("Float3 Add, Subtract, Scale, Dot and Length follow the component formulas")
+{
+    const SDEngine::Float3 a{1.0f, 2.0f, 3.0f};
+    const SDEngine::Float3 b{4.0f, -5.0f, 6.0f};
+    CHECK(SDEngine::Add(a, b) == SDEngine::Float3{5.0f, -3.0f, 9.0f});
+    CHECK(SDEngine::Subtract(a, b) == SDEngine::Float3{-3.0f, 7.0f, -3.0f});
+    CHECK(SDEngine::Scale(a, 2.0f) == SDEngine::Float3{2.0f, 4.0f, 6.0f});
+    CHECK(SDEngine::Dot(a, b) == 12.0f);
+    CHECK(SDEngine::Length(SDEngine::Float3{3.0f, 4.0f, 0.0f}) == 5.0f);
+}
+
+TEST_CASE("Float3 Normalize divides by the length, and returns the fallback at or below epsilon")
+{
+    const SDEngine::Float3 fallback{0.0f, 1.0f, 0.0f};
+    CHECK(SDEngine::Normalize(SDEngine::Float3{0.0f, 0.0f, 2.0f}, fallback) == SDEngine::Float3{0.0f, 0.0f, 1.0f});
+    CHECK(SDEngine::Normalize(SDEngine::Float3{0.0f, 0.0f, 0.0f}, fallback) == fallback);
+    CHECK(SDEngine::Normalize(SDEngine::Float3{0.5f, 0.0f, 0.0f}, fallback, 0.5f) == fallback);
+    CHECK(SDEngine::Normalize(SDEngine::Float3{1.0f, 0.0f, 0.0f}, fallback, 0.5f) ==
+          SDEngine::Float3{1.0f, 0.0f, 0.0f});
+}

@@ -59,6 +59,15 @@ namespace SDEngine
         [[nodiscard]] friend bool operator==(const Bounds&, const Bounds&) = default;
     };
 
+    // Float3 の演算は、ここにだけ置く（NFR-13。Tests/Check-LocalMath.ps1 が見張る）。
+    [[nodiscard]] Float3 Add(const Float3& a, const Float3& b) noexcept;
+    [[nodiscard]] Float3 Subtract(const Float3& a, const Float3& b) noexcept;
+    [[nodiscard]] Float3 Scale(const Float3& value, float factor) noexcept;
+    [[nodiscard]] float Dot(const Float3& a, const Float3& b) noexcept;
+    [[nodiscard]] float Length(const Float3& value) noexcept;
+    // 長さが epsilon 以下なら fallback を返す。それ以外は各成分を長さで割る。
+    [[nodiscard]] Float3 Normalize(const Float3& value, const Float3& fallback, float epsilon = 0.0f) noexcept;
+
     // a を先に、b を後に適用する（行ベクトル: v * a * b）。
     [[nodiscard]] Matrix4x4 Multiply(const Matrix4x4& a, const Matrix4x4& b) noexcept;
     [[nodiscard]] Matrix4x4 Transpose(const Matrix4x4& matrix) noexcept;

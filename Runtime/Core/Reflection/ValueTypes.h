@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "Core/Guid.h"
+#include "Core/Math.h"
 
 namespace SDEngine
 {
@@ -22,6 +23,11 @@ namespace SDEngine
         float z = 0.0f;
         [[nodiscard]] bool operator==(const Vector3&) const = default;
     };
+
+    [[nodiscard]] inline Vector3 ToVector3(const Float3& value) noexcept
+    {
+        return {value.x, value.y, value.z};
+    }
 
     struct Vector4
     {

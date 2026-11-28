@@ -71,31 +71,8 @@ namespace SDEngine::EditorLink
             return {matrix.m[row][0], matrix.m[row][1], matrix.m[row][2]};
         }
 
-        Float3 Add(const Float3& a, const Float3& b)
-        {
-            return {a.x + b.x, a.y + b.y, a.z + b.z};
-        }
-        Float3 Subtract(const Float3& a, const Float3& b)
-        {
-            return {a.x - b.x, a.y - b.y, a.z - b.z};
-        }
-        Float3 Scale(const Float3& a, float s)
-        {
-            return {a.x * s, a.y * s, a.z * s};
-        }
-        float Dot(const Float3& a, const Float3& b)
-        {
-            return a.x * b.x + a.y * b.y + a.z * b.z;
-        }
-        float Length(const Float3& a)
-        {
-            return std::sqrt(Dot(a, a));
-        }
-        Float3 Normalized(const Float3& a)
-        {
-            const float length = Length(a);
-            return length > 1e-12f ? Scale(a, 1.0f / length) : Float3{0, 0, 0};
-        }
+        // 長さがこれ以下のベクトルは、正規化せずに 0 にする。
+        constexpr float NORMALIZE_EPSILON = 1e-12f;
 
         // 回転の向きだけを取り出した行列（行を正規化する）。無効な行は、単位の軸にする。
         Matrix4x4 MakeGizmoMatrix(const Float3& position, const Matrix4x4* orientation)
@@ -105,7 +82,7 @@ namespace SDEngine::EditorLink
             {
                 for (int32_t row = 0; row < 3; ++row)
                 {
-                    Float3 axis = Normalized(Row(*orientation, row));
+                    Float3 axis = Normalize(Row(*orientation, row), {}, NORMALIZE_EPSILON);
                     if (Length(axis) < 0.5f)
                     {
                         axis = {row == 0 ? 1.0f : 0.0f, row == 1 ? 1.0f : 0.0f, row == 2 ? 1.0f : 0.0f};
@@ -842,7 +819,7 @@ namespace SDEngine::EditorLink
         for (int32_t axis = 0; axis < 3; ++axis)
         {
             // Global の移動と回転は、世界の軸。ほかは、ギズモの行列の軸（拡大縮小は、いつも Local）。
-            const Float3 direction = this->UsesLocalAxes() ? Normalized(Row(gizmo, axis))
+            const Float3 direction = this->UsesLocalAxes() ? Normalize(Row(gizmo, axis), {}, NORMALIZE_EPSILON)
                                                            : Float3{axis == 0 ? 1.0f : 0.0f, axis == 1 ? 1.0f : 0.0f,
                                                                     axis == 2 ? 1.0f : 0.0f};
             if (!ToScreen(view_projection, width, height, Add(position, Scale(direction, factor * AXIS_GRAB_FRACTION)),
@@ -877,7 +854,7 @@ namespace SDEngine::EditorLink
         for (int32_t axis = 0; axis < 3; ++axis)
         {
             axes[axis] = this->UsesLocalAxes()
-                             ? Normalized(Row(gizmo, axis))
+                             ? Normalize(Row(gizmo, axis), {}, NORMALIZE_EPSILON)
                              : Float3{axis == 0 ? 1.0f : 0.0f, axis == 1 ? 1.0f : 0.0f, axis == 2 ? 1.0f : 0.0f};
         }
 
@@ -916,7 +893,7 @@ namespace SDEngine::EditorLink
                 {
                     continue;
                 }
-                const Float3 offset = Normalized(Subtract(hit, position));
+                const Float3 offset = Normalize(Subtract(hit, position), {}, NORMALIZE_EPSILON);
                 Float2 ideal;
                 if (ToScreen(view_projection, width, height,
                              Add(position, Scale(offset, factor * ROTATION_RING_FACTOR)), ideal) &&

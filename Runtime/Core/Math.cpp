@@ -179,4 +179,39 @@ namespace SDEngine
         const Matrix4x4 scaled_and_rotated = Multiply(MakeScaling(scale), MakeRotation(rotation));
         return FlipZ(Multiply(scaled_and_rotated, MakeTranslation(translation)));
     }
+
+    Float3 Add(const Float3& a, const Float3& b) noexcept
+    {
+        return {a.x + b.x, a.y + b.y, a.z + b.z};
+    }
+
+    Float3 Subtract(const Float3& a, const Float3& b) noexcept
+    {
+        return {a.x - b.x, a.y - b.y, a.z - b.z};
+    }
+
+    Float3 Scale(const Float3& value, float factor) noexcept
+    {
+        return {value.x * factor, value.y * factor, value.z * factor};
+    }
+
+    float Dot(const Float3& a, const Float3& b) noexcept
+    {
+        return a.x * b.x + a.y * b.y + a.z * b.z;
+    }
+
+    float Length(const Float3& value) noexcept
+    {
+        return std::sqrt(Dot(value, value));
+    }
+
+    Float3 Normalize(const Float3& value, const Float3& fallback, float epsilon) noexcept
+    {
+        const float length = Length(value);
+        if (length <= epsilon)
+        {
+            return fallback;
+        }
+        return {value.x / length, value.y / length, value.z / length};
+    }
 }
