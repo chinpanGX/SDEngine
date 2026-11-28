@@ -67,8 +67,12 @@ namespace SDEngine::RenderPipeline
         float paper_white = 300.0f;
         float min_nits = 0.005f;
         float max_nits = 1000.0f;
+        // カメラの背景の色（D-EDT-39）。fill_background が 1 なら、深度が 0 の画素を background_color で塗る。
+        uint32_t background_depth_index = 0;
+        uint32_t fill_background = 0;
+        float background_color[3] = {0.0f, 0.0f, 0.0f}; // リニア RGB の表示色
     };
-    static_assert(sizeof(FinalConstants) == 15 * sizeof(uint32_t));
+    static_assert(sizeof(FinalConstants) == 20 * sizeof(uint32_t));
 
     // Bloom の段の数と寸法（URP の Bloom と同じ求め方）。levels が 0 なら Bloom は効かない。
     struct BloomPlan

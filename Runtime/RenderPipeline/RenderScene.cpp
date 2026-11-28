@@ -17,4 +17,21 @@ namespace SDEngine::RenderPipeline
         this->sun.reset();
         this->reflection_probes.clear();
     }
+
+    std::optional<Float3> ResolveBackgroundColor(const RenderScene& scene) noexcept
+    {
+        if (!scene.camera)
+        {
+            return std::nullopt;
+        }
+        // shortcut: 「空がある」を、太陽か一様な環境があることで決める（renderer は Volume の Physically Based Sky を
+        // まだ解かず、既定の空を描く。太陽が無い空は黒い）、Volume の解決が renderer
+        // に入ったら、オーバーライドの有無に替える。
+        const bool has_sky = scene.sun.has_value() || scene.uniform_environment.has_value();
+        if (scene.camera->solid_background || !has_sky)
+        {
+            return scene.camera->background_color;
+        }
+        return std::nullopt;
+    }
 }

@@ -178,6 +178,24 @@ public class BasicComponentsEditTests
         Assert.Equal("Perspective", cameraScene.Find(cameraEntity.Id)!.FindComponent("Camera")!.Get("projection")!.GetValue<string>());
     }
 
+    // D-EDT-39: Camera の Background Type（既定は Skybox）と Background Color（既定は sRGB の (64, 128, 191) をリニアにした値）。
+    [Fact]
+    public void Editing_the_camera_background_type_and_color_can_be_undone()
+    {
+        var (scene, entity, undo, camera) = InspectorFixture.ComponentOfNew("Camera");
+        string StoredType() => scene.Find(entity.Id)!.FindComponent("Camera")!.Get("backgroundType")!.GetValue<string>();
+        Assert.Equal("Skybox", StoredType());
+        camera.Field<EnumFieldViewModel>("backgroundType").Commit("SolidColor");
+        Assert.Equal("SolidColor", StoredType());
+        undo.Undo();
+        Assert.Equal("Skybox", StoredType());
+
+        var color = camera.Field<ColorFieldViewModel>("backgroundColor");
+        Assert.Equal([0.051269457f, 0.2158605f, 0.52099556f, 1.0f], color.Value);
+        color.Commit([0.25f, 0.5f, 0.75f, 1.0f]);
+        Assert.Equal([0.25f, 0.5f, 0.75f, 1.0f], color.Value);
+    }
+
     [Fact]
     public void Camera_field_of_view_is_kept_in_one_to_179()
     {
@@ -241,8 +259,8 @@ public class BasicComponentsEditTests
         // Dithering は FR-PP-01 で足した Camera の項目（bool。既定は off。D-DOC-101、25_Inspector.md）
         Assert.Equal(
             [
-                "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane", "Far Clip Plane", "Volume Mask",
-                "Aperture", "Shutter Speed", "Iso", "Dithering",
+                "Background Type", "Background Color", "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane",
+                "Far Clip Plane", "Volume Mask", "Aperture", "Shutter Speed", "Iso", "Dithering",
             ],
             camera.Rows.Select(row => row.Label));
         Assert.True(light.HasEnabledToggle);

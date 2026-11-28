@@ -1,6 +1,7 @@
 # docs 用スクリプトの共通部品。単体では実行しない（ほかのスクリプトが読み込む）。
 # 読み取りだけで、docs は変更しない。
 
+[system.globalization.cultureinfo]::currentculture = [system.globalization.cultureinfo]::invariantculture
 $script:Utf8 = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $script:Utf8
 

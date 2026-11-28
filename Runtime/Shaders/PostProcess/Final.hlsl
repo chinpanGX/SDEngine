@@ -6,6 +6,10 @@
 //   3 Film Grain のテクスチャの SRV  4 強さ（0 なら掛けない）  5 応答  6-7 テクスチャの UV の起点（フレームごと）
 //   8-9 出力に書く範囲の左上（画素）  10-11 出力の 1 画素あたりの入力の画素の数（1 なら等倍）
 //   12 Paper White（nit）  13 Min Nits  14 Max Nits（12-14 は HDR 出力のときだけ使う）
+//   15 深度の SRV  16 背景の色を塗るか（0 か 1）  17-19 背景の色（リニア RGB）
+//
+// D-EDT-39: カメラの背景の色を塗るときは、何も描かれていない画素（深度 0。Reverse-Z）を、その色で置き換える。
+// 露出とトーンマップ（Uber）のあとなので、どちらも通らない。Film Grain も掛けない。
 //
 // FR-PP-07: HDR 出力（HDR10 と scRGB）は、入力の 1.0 を Paper White の nit にし、Min / Max Nits で切ってから
 // 符号化する。SDR のように 0 〜 1 に切らない。
@@ -37,6 +41,11 @@ cbuffer FinalConstants : register(b0)
     float paper_white;
     float min_nits;
     float max_nits;
+    uint background_depth_index;
+    uint fill_background;
+    float background_color_r;
+    float background_color_g;
+    float background_color_b;
 };
 
 float4 VSMain(uint id : SV_VertexID) : SV_Position
@@ -89,6 +98,16 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
         const float luminance = saturate(dot(color, float3(0.2126f, 0.7152f, 0.0722f)));
         const float response = lerp(1.0f, 1.0f - sqrt(luminance), grain_response);
         color += color * grain * grain_intensity * response;
+    }
+    if (fill_background != 0)
+    {
+        // shortcut: 深度を書かない透明の物体、Bloom のにじみ、レンズの歪みは、背景の画素では上書きされて見えない、
+        // 問題になったら、背景を透明のパスの前に Scene Color へ書いて、露出とトーンマップの逆変換を掛ける形に直す。
+        Texture2D<float> depth_texture = ResourceDescriptorHeap[background_depth_index];
+        if (depth_texture.Load(int3(int2(source), 0)) <= 0.0f)
+        {
+            color = float3(background_color_r, background_color_g, background_color_b);
+        }
     }
     if (hdr_output)
     {
