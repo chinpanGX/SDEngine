@@ -299,13 +299,23 @@ namespace SDEngine::App
                 return code;
             }
         }
-        else
+        // shortcut: 三角形の PSO は SDR の形式だけなので、HDR の出力ではクリアだけにする,
+        // HDR の単独ウィンドウで三角形を出すときに、その形式の PSO を作る。
+        else if (back_buffer.GetFormat() == RenderHardwareInterface::SwapChain::FORMAT)
         {
             commands.SetDescriptorHeaps(*graphics.heap);
             commands.SetPipeline(*graphics.root, graphics.pipeline_cache->Get(graphics.pipeline), back_buffer);
             commands.SetRootConstants(VERTICES);
             commands.SetViewportAndScissor(back_buffer.GetWidth(), back_buffer.GetHeight());
             commands.Draw(3);
+        }
+        if (view_tools.game_host && view_tools.game_surface->IsAttached() && render.scene_view &&
+            render.scene_view->deferred)
+        {
+            if (const auto code = DrawGameView(context, commands))
+            {
+                return code;
+            }
         }
         RecordCapture(context, commands, back_buffer);
         // 遅れの測定: 描き終えた絵の中央の画素を読み戻しに写す（GPU の完了は待たない）。

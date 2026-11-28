@@ -32,6 +32,14 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    class VolumeStack;
+    struct ViewRenderState;
+    struct PostProcessViewState;
+    class ExposureState;
+}
+
+namespace SDEngine::RenderPipeline
+{
     // Deferred 描画（URP の UniversalRenderer 相当。FR-RND-01）。RenderScene を、パス表（D-RND-01）の順に、今あるパス
     // （1 Depth Prepass、2 GBuffer、8 Deferred Lighting、仮の出力）の Render Graph のパスにして登録する。まだ無いパスは
     // 登録しない。パスは RenderScene だけを読み、ECS を見ない。
@@ -42,7 +50,8 @@ namespace SDEngine::RenderPipeline
     class DeferredRenderer
     {
       public:
-        // output_format は、Render に渡す出力の形式（Rgba8Unorm か Rgba8UnormSrgb）。
+        // output_format は、Render に渡す出力の形式（Rgba8Unorm か Rgba8UnormSrgb。HDR Output の単独ウィンドウは
+        // Rgb10A2Unorm か Rgba16Float。FR-PP-07）。
         [[nodiscard]] static Result<std::unique_ptr<DeferredRenderer>> Create(
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
             RenderHardwareInterface::FrameResources& frames, RenderHardwareInterface::Format output_format,
@@ -67,7 +76,15 @@ namespace SDEngine::RenderPipeline
         // で引き、無けれ ばモデルのマテリアル（glTF のベースカラー）。引けないものと、半透明（Surface Type が
         // Transparent）は描かない。 カメラが無いときは、深度のクリアだけをする。
         void Render(RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
-                    std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output);
+                    std::span<const GpuModel> models, MaterialCache& materials, RenderGraph::TextureHandle output,
+                    const VolumeStack* volume_stack = nullptr, ViewRenderState* view_state = nullptr);
+
+        // 追加のビュー（Game View。FR-GV-01）の状態を作る。Render の view_state に渡す。渡さない（nullptr）Render は、
+        // Create が作った最初のビュー（Scene View、ヘッドレス）の状態を使う。ビューを作るときに 1 回だけ呼ぶ。
+        // view_output_format は、そのビューの Render に渡す出力の形式（Final の PSO と符号化が、これで決まる。
+        // HDR Output の Game View は Rgb10A2Unorm か Rgba16Float。FR-PP-07）。形式が変わったら作り直す。
+        [[nodiscard]] Result<std::unique_ptr<ViewRenderState>> CreateViewRenderState(
+            RenderHardwareInterface::Format view_output_format);
 
         // Reflection Probe（FR-RND-05）を撮り直す。置いた、動かした、数が変わった、大気のパラメータが変わったときだけ、
         // 各プローブの位置から 6 面のカメラで場面（不透明と空）を描き、キューブに写してプリフィルタする。要らないときは
@@ -97,6 +114,8 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
         // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
+        // 露出のバッファと計算（FR-PP-03）。Render を呼ぶまでは null。テストが露出の値を読み戻すのに使う。
+        [[nodiscard]] ExposureState* GetExposureState() const noexcept;
 
       private:
         DeferredRenderer(RenderHardwareInterface::DescriptorHeap& heap,
@@ -124,12 +143,16 @@ namespace SDEngine::RenderPipeline
         RenderHardwareInterface::DescriptorHeap& heap;
         RenderHardwareInterface::FrameResources& frames;
         DeferredPassData data;
+        std::unique_ptr<PostProcessViewState> post_state;
+        // 今の Render が使うビューの状態（post_state か、渡された view_state のもの）。
+        PostProcessViewState* active_post = nullptr;
+        std::unique_ptr<VolumeStack> default_volume;
         std::unique_ptr<SkinningPass> skinning;
         ToonDrawList toon_list;
         // シーンの Volume をカメラの位置でブレンドする（FR-TOD-04。空気遠近を掛けるかの判定に使う）。
         // Render Pipeline Asset の Default Profile は、ここには届いていない。
-        VolumeManager volume_manager;
-        VolumeStack volume_stack;
+        VolumeManager scene_volume_manager;
+        VolumeStack scene_volume_stack;
         // 捨てた数の読み戻しの枠を回す（FR-RND-03）。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;

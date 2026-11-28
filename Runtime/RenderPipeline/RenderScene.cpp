@@ -13,6 +13,7 @@ namespace SDEngine::RenderPipeline
         this->camera.reset();
         this->volumes.clear();
         this->cameras.clear();
+        this->main_camera_name.clear();
         this->sun.reset();
         this->reflection_probes.clear();
     }

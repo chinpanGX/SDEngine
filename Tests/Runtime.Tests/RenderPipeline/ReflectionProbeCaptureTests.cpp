@@ -60,11 +60,6 @@ namespace
         return {d.x / length, d.y / length, d.z / length};
     }
 
-    float Dot(const Float3& a, const Float3& b)
-    {
-        return a.x * b.x + a.y * b.y + a.z * b.z;
-    }
-
     Float3 Normalize(const Float3& v)
     {
         const float length = std::sqrt(Dot(v, v));

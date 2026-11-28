@@ -1,0 +1,121 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+
+#include "Core/Result.h"
+#include "RenderGraph/RenderGraph.h"
+#include "RenderPipeline/PostProcess/ColorGradingLut.h"
+#include "RenderPipeline/PostProcess/ExposureState.h"
+#include "RenderPipeline/PostProcess/PostProcessEffects.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class DescriptorHeap;
+    class Device;
+    class GraphicsPipelineState;
+    class RootSignature;
+    class ShaderCompiler;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    // PP パイプライン（FR-PP-01）のビューごとの状態。LUT と Uber、Final の PSO を持ち、フレームをまたぐ。
+    // 毎フレーム書き換える値（パラメータ、大きさ、露出）もここに置き、パスの execute からはこのポインタ 1 つで読む（64
+    // バイトの制限）。
+    struct PostProcessViewState
+    {
+        [[nodiscard]] static Result<std::unique_ptr<PostProcessViewState>> Create(
+            RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
+            const RenderHardwareInterface::RootSignature& root, RenderHardwareInterface::ShaderCompiler& compiler,
+            const std::filesystem::path& shader_directory, RenderHardwareInterface::Format output_format);
+
+        ~PostProcessViewState();
+
+        RenderHardwareInterface::DescriptorHeap* heap = nullptr;
+        const RenderHardwareInterface::RootSignature* root = nullptr;
+        std::unique_ptr<ColorGradingLut> lut;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> uber;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_pass;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> color_lookup; // FR-PP-04
+
+        // Render ごとに書き換える。
+        ColorGradingParameters parameters;
+        RenderGraph::TextureHandle uber_output;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        bool exposure_warned = false;       // Exposure の未実装の項目の警告を出したか（ビューごとに 1 回）
+        uint64_t stack_hash = 0;            // VolumeStack のハッシュ（LUT の焼き直しの判定。D-PP-02）
+        float delta_seconds = 1.0f / 60.0f; // 前のフレームからの経過時間（秒）。呼び出し側が入れる（露出の適応）
+        float camera_ev100 = 0.0f;          // カメラの EV100（Physical Camera の露出と、Fixed の基準）
+        std::unique_ptr<ExposureState> exposure_state;         // 露出のバッファと計算（FR-PP-03）
+        OutputEncoding output_encoding = OutputEncoding::None; // Final の符号化。出力の形式に合わせる
+        bool dither = false;                                   // カメラの Dithering
+        // カメラの背景の色（D-EDT-39）。呼び出し側が毎フレーム入れる。fill_background が true なら、Final が、
+        // background_depth が 0 の画素（何も描かれていない）を background_color（リニア RGB の表示色）で塗る。
+        bool fill_background = false;
+        float background_color[3] = {0.0f, 0.0f, 0.0f};
+        RenderGraph::TextureHandle background_depth;
+        // Final が出力に書く範囲（FR-GV-01。Game View が Res とパネルの大きさから決める）。呼び出し側が毎フレーム
+        // 入れる。output_width が 0（既定）なら、出力の左上から width x height に等倍で書く。
+        uint32_t output_x = 0;
+        uint32_t output_y = 0;
+        uint32_t output_width = 0;
+        uint32_t output_height = 0;
+
+        // FR-PP-02。frame、dirt_index、grain_index は呼び出し側が AddPostProcessPasses の前に入れる
+        // （Dirt と Film Grain のテクスチャの SRV の番号。0 なら引けていないので掛けない）。
+        uint32_t frame = 0;
+        uint32_t dirt_index = 0;
+        uint32_t grain_index = 0;
+        // FR-PP-04 Color Lookup。呼び出し側が入れる（lookup_index は LUT の SRV の番号。0 なら掛けない）。
+        uint32_t lookup_index = 0;
+        uint32_t lookup_size = 0; // LUT の 1 辺（幅 = lookup_size の 2 乗）
+        float lookup_contribution = 0.0f;
+        bool lookup_warned = false;
+        RenderGraph::TextureHandle lookup_output;
+        RenderGraph::TextureHandle final_input; // Final が読む（Color Lookup があればその出力、無ければ Uber の出力）
+        // 同梱の Film Grain のノイズ（FilmGrainLookup の 0〜9）の SRV の番号。引いたら grain_loaded
+        // を立てる（毎フレーム パスを作らないため）。
+        std::array<uint32_t, 10> grain_lookup_srv{};
+        std::array<bool, 10> grain_lookup_loaded{};
+        UberConstants uber_constants;
+        FinalConstants final_constants;
+        BloomPlan bloom_plan;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> bloom_prefilter;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> bloom_downsample;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> bloom_upsample;
+        static constexpr uint32_t MAX_BLOOM_LEVELS = 10;
+        std::array<RenderGraph::TextureHandle, MAX_BLOOM_LEVELS> bloom_down{}; // 縮小の各段（0 が最初）
+        std::array<RenderGraph::TextureHandle, MAX_BLOOM_LEVELS> bloom_up{};   // 引き伸ばしの各段
+        RenderGraph::TextureHandle bloom_result;                               // Uber が読む Bloom
+
+        LensFlarePlan lens_flare_plan;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_streak_prefilter;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_streak_downsample;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_streak_upsample;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_composition;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> lens_flare_write;
+        static constexpr uint32_t MAX_LENS_FLARE_STREAK_PASSES =
+            1 + LENS_FLARE_MAX_STREAK_DOWNSAMPLES + LENS_FLARE_STREAK_UPSAMPLES;
+        // ストリークの各パスの出力（0 が Prefilter、続いて伸ばすパス、ならすパス）
+        std::array<RenderGraph::TextureHandle, MAX_LENS_FLARE_STREAK_PASSES> lens_flare_streak{};
+        RenderGraph::TextureHandle lens_flare_result; // フレア（Bloom に足す前）
+        RenderGraph::TextureHandle lens_flare_output; // Bloom の結果にフレアを足したもの（bloom_result になる）
+
+      private:
+        PostProcessViewState();
+    };
+
+    // フルスクリーンの三角形の PSO（頂点は VSMain、ピクセルは pixel_entry）。PostProcess の下のシェーダーから作る。
+    [[nodiscard]] Result<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>> MakeFullscreenPipeline(
+        RenderHardwareInterface::Device& device, const RenderHardwareInterface::RootSignature& root,
+        RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& directory, const char* file,
+        RenderHardwareInterface::Format format, const char* pixel_entry = "PSMain");
+
+    // 出力の形式に合う Final の符号化（FR-PP-07）。Rgba8Unorm は sRGB、Rgb10A2Unorm は HDR10、Rgba16Float は
+    // scRGB、ほか（Rgba8UnormSrgb）は線形のまま。
+    [[nodiscard]] OutputEncoding GetOutputEncoding(RenderHardwareInterface::Format output_format) noexcept;
+}

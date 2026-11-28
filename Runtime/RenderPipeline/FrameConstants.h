@@ -23,7 +23,7 @@ namespace SDEngine::RenderPipeline
         float padding0;
         // 色 x 強さ。光が無いときは 0。
         Float3 light_radiance;
-        float padding1;
+        uint32_t exposure_buffer_index; // 露出のバッファの SRV の番号（FR-PP-03。0 なら掛けない）
         // 幅、高さ、1 / 幅、1 / 高さ。
         Float4 screen;
     };
@@ -32,6 +32,7 @@ namespace SDEngine::RenderPipeline
     static_assert(offsetof(FrameConstants, camera_position) == 192);
     static_assert(offsetof(FrameConstants, to_light) == 208);
     static_assert(offsetof(FrameConstants, light_radiance) == 224);
+    static_assert(offsetof(FrameConstants, exposure_buffer_index) == 236);
     static_assert(offsetof(FrameConstants, screen) == 240);
 
     // 物体 1 回の描画の定数（176 バイト）。DrawCommon.hlsli の OBJECT_* と同じ並び。ワールド行列は、アフィン変換の

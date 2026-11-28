@@ -71,6 +71,7 @@ Camera:
   m_Aperture: 16
   m_ShutterSpeed: 0.005
   m_Iso: 200
+  m_Dithering: 0
 --- !u!1 &-6799976246779207421
 GameObject:
   serializedVersion: 1

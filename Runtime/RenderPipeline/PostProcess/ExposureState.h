@@ -1,0 +1,128 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+
+#include "Core/Result.h"
+#include "RenderGraph/RenderGraph.h"
+#include "RenderHardwareInterface/DescriptorIndexAllocator.h"
+#include "RenderHardwareInterface/ResourceState.h"
+
+namespace SDEngine::RenderHardwareInterface
+{
+    class Buffer;
+    class CommandList;
+    class ComputePipelineState;
+    class DescriptorHeap;
+    class Device;
+    class ReadbackBuffer;
+    class RootSignature;
+    class ShaderCompiler;
+}
+
+namespace SDEngine::RenderPipeline
+{
+    class VolumeStack;
+
+    // 露出のバッファの並び（Shaders/Exposure.hlsli の EXPOSURE_OFFSET_* と同じ）。バイトアドレスのバッファ。
+    inline constexpr uint32_t EXPOSURE_OFFSET_CURRENT = 0; // 次のフレームの照明が掛ける係数（0 は未初期化）
+    inline constexpr uint32_t EXPOSURE_OFFSET_USED = 4;    // このフレームの照明が掛けた係数
+    inline constexpr uint32_t EXPOSURE_OFFSET_EV = 8;      // 現在の EV
+    inline constexpr uint32_t EXPOSURE_OFFSET_INITIALIZED = 12;
+    inline constexpr uint32_t EXPOSURE_OFFSET_UBER_SCALE = 16; // Uber が掛ける値（現在 / 使った * Post Exposure）
+    inline constexpr uint32_t EXPOSURE_OFFSET_BINS = 32;
+    inline constexpr uint32_t EXPOSURE_BUFFER_SIZE = EXPOSURE_OFFSET_BINS + 128 * sizeof(uint32_t);
+
+    // ヒストグラムの EV の範囲（128 ビンで等分する）。
+    inline constexpr float EXPOSURE_HISTOGRAM_EV_MIN = -10.0f;
+    inline constexpr float EXPOSURE_HISTOGRAM_EV_MAX = 20.0f;
+
+    // 1 フレームの露出の設定。Volume の Exposure とカメラから作る（MakeExposureSettings）。
+    struct ExposureSettings
+    {
+        int32_t mode = 2; // ExposureMode
+        int32_t metering_mode = 2;
+        float direct_ev = 0.0f; // Fixed なら Fixed Exposure、Physical Camera ならカメラの EV100
+        float compensation = 0.0f;
+        float limit_min = -1.0f;
+        float limit_max = 14.0f;
+        float low_percent = 40.0f;
+        float high_percent = 90.0f;
+        int32_t adaptation_mode = 1;
+        float speed_dark_to_light = 3.0f;
+        float speed_light_to_dark = 1.0f;
+        float delta_seconds = 1.0f / 60.0f;
+        float post_exposure_scale = 1.0f;
+    };
+
+    // Volume の Exposure（無効なら既定の Physical Camera）から設定を作る。未実装の項目（Mask、Procedural、Luminance
+    // Source の ColorBuffer 以外、Curve Remapping）が使われたら、呼び出し側が持つフラグで警告を 1 回だけ出す。
+    [[nodiscard]] ExposureSettings MakeExposureSettings(const VolumeStack& stack, float camera_ev100,
+                                                        float delta_seconds, float post_exposure_scale, bool& unimplemented_warned);
+
+    // 露出のバッファと、ヒストグラムと適応の 2 つのコンピュート。ビューごとに 1 つ持ち、フレームをまたぐ。
+    class ExposureState
+    {
+      public:
+        [[nodiscard]] static Result<std::unique_ptr<ExposureState>> Create(
+            RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& heap,
+            const RenderHardwareInterface::RootSignature& root);
+
+        ~ExposureState();
+
+        [[nodiscard]] RenderHardwareInterface::DescriptorIndex GetSrvIndex() const noexcept;
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetBuffer() noexcept;
+
+        // このフレームの設定（パスの実行は後なので、ラムダに載せず持たせる）。
+        void SetFrame(const ExposureSettings& new_settings, uint32_t new_width, uint32_t new_height);
+        [[nodiscard]] const ExposureSettings& GetSettings() const noexcept
+        {
+            return this->frame_settings;
+        }
+        [[nodiscard]] uint32_t GetWidth() const noexcept
+        {
+            return this->frame_width;
+        }
+        [[nodiscard]] uint32_t GetHeight() const noexcept
+        {
+            return this->frame_height;
+        }
+
+        // バッファを照明が SRV で読める状態にする（フレームの最初に 1 回）。
+        void RecordPrepare(RenderHardwareInterface::CommandList& commands);
+        // Scene Color の輝度を 128 ビンに数える（ヒストグラムの度数をバッファに足す）。
+        void RecordHistogram(RenderHardwareInterface::CommandList& commands,
+                             const RenderHardwareInterface::RootSignature& root,
+                             RenderHardwareInterface::DescriptorIndex scene_color_srv, uint32_t width, uint32_t height,
+                             const ExposureSettings& settings);
+        // 露出を決めて、バッファに書く。ヒストグラムは 0 に戻す。
+        void RecordAdapt(RenderHardwareInterface::CommandList& commands,
+                         const RenderHardwareInterface::RootSignature& root, const ExposureSettings& settings);
+        // バッファの全体を読み戻しに写す（テスト用）。
+        void RecordCopyToReadback(RenderHardwareInterface::CommandList& commands,
+                                  const RenderHardwareInterface::ReadbackBuffer& readback);
+
+      private:
+        ExposureState();
+        void Transition(RenderHardwareInterface::CommandList& commands, RenderHardwareInterface::ResourceState after);
+
+        std::unique_ptr<RenderHardwareInterface::Buffer> buffer;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> histogram_pipeline;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> adapt_pipeline;
+        ExposureSettings frame_settings;
+        uint32_t frame_width = 0;
+        uint32_t frame_height = 0;
+        RenderHardwareInterface::ResourceState state = RenderHardwareInterface::ResourceState::Common;
+    };
+
+    // フレームの最初に、露出のバッファを SRV の状態にするパス（照明より前）。
+    void AddExposurePreparePass(RenderGraph::RenderGraph& graph, ExposureState& exposure,
+                                RenderHardwareInterface::DescriptorHeap& heap);
+
+    // ヒストグラム（Automatic のときだけ）と適応のパスを足す。Uber の前。
+    void AddExposurePasses(RenderGraph::RenderGraph& graph, ExposureState& exposure,
+                           RenderHardwareInterface::DescriptorHeap& heap,
+                           const RenderHardwareInterface::RootSignature& root, const ExposureSettings& settings,
+                           uint32_t width, uint32_t height, RenderGraph::TextureHandle scene_color);
+}

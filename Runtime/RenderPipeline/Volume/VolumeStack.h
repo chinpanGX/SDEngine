@@ -1,6 +1,7 @@
 #pragma once
 
 #include <concepts>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <typeindex>
@@ -17,6 +18,9 @@ namespace SDEngine::RenderPipeline
       public:
         VolumeStack();
 
+        // 全コンポーネントの active、override、値から求めるハッシュ（D-PP-02）。ヒープを確保しない。
+        [[nodiscard]] uint64_t ComputeHash() const;
+
         // すべてのパラメータを、派生クラスの既定の値に戻す。ヒープを確保しない。
         void Reset();
 
@@ -25,6 +29,23 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] const T& Get() const
         {
             return static_cast<const T&>(this->GetComponent(VolumeComponentRegistry::Get().FindRequired(typeid(T))));
+        }
+
+        // Get<T>() と同じ（URP の VolumeStack.GetComponent<T>() の名前。FR-VOL-04）。型の引きは登録の配列を
+        // 順に比べるだけで、ヒープを確保しない（D-ENG-37）。
+        template <typename T>
+            requires std::derived_from<T, VolumeComponent>
+        [[nodiscard]] const T& GetComponent() const
+        {
+            return this->Get<T>();
+        }
+
+        // 効果のパスを足すかどうか（FR-VOL-04）。ブレンド後の値の IsActive()。
+        template <typename T>
+            requires std::derived_from<T, VolumeComponent>
+        [[nodiscard]] bool IsActive() const
+        {
+            return this->Get<T>().IsActive();
         }
 
         // スタックにない型はバグとして止める。ブレンド（VolumeManager）が書くために、書き込み用の参照も返す。

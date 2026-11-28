@@ -1,0 +1,114 @@
+#include "pch.h"
+
+#include "RenderPipeline/PostProcess/PostProcessPass.h"
+
+#include <array>
+#include <bit>
+
+#include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/DescriptorHeap.h"
+#include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/RootSignature.h"
+#include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/PostProcess/BloomPass.h"
+#include "RenderPipeline/PostProcess/FinalPass.h"
+#include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
+#include "RenderPipeline/PostProcess/UberPass.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
+#include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
+
+namespace SDEngine::RenderPipeline
+{
+    namespace Rhi = RenderHardwareInterface;
+
+    namespace
+    {
+        // まだ作っていない効果のスタブ（D-PP-01 の順。関数の並びが順序を表す）。Volume のオーバーライド
+        // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>（FR-VOL-04）でパスを足す。
+        void AddDepthOfFieldStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-05
+        void AddMotionBlurStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-05
+        void AddPaniniProjectionStub(RenderGraph::RenderGraph&, const VolumeStack&)
+        {
+        } // FR-PP-05
+    }
+
+    void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
+                              uint32_t width, uint32_t height, float camera_ev100, bool dither,
+                              RenderGraph::TextureHandle scene_color, RenderGraph::TextureHandle output)
+    {
+        state.parameters = MakeColorGradingParameters(stack);
+        state.width = width;
+        state.height = height;
+        state.camera_ev100 = camera_ev100;
+        state.dither = dither;
+        state.stack_hash = stack.ComputeHash();
+        PostProcessViewState* s = &state;
+        s->uber_constants = {};
+        s->bloom_plan = MakeBloomPlan(stack, width, height);
+        s->lens_flare_plan = MakeLensFlarePlan(stack, s->bloom_plan, width, height);
+        FillUberEffects(stack, s->bloom_plan, s->uber_constants);
+        s->final_constants = {};
+        FillFinalEffects(stack, state.frame, s->final_constants);
+        // HDR 出力の Paper White と範囲（FR-PP-07）。SDR の符号化のときは、Final が読まない。
+        const Tonemapping& tonemapping = stack.Get<Tonemapping>();
+        s->final_constants.paper_white = tonemapping.paper_white.value;
+        s->final_constants.min_nits = tonemapping.min_nits.value;
+        s->final_constants.max_nits = tonemapping.max_nits.value;
+        if (state.grain_index == 0)
+        {
+            s->final_constants.grain_intensity = 0.0f; // Film Grain のテクスチャが無ければ掛けない
+        }
+        s->final_constants.grain_index = state.grain_index;
+
+        AddExposurePasses(graph, *state.exposure_state, *state.heap, *state.root,
+                          MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
+                                               state.parameters.post_exposure_scale, state.exposure_warned),
+                          width, height, scene_color);
+        AddDepthOfFieldStub(graph, stack);
+        AddMotionBlurStub(graph, stack);
+        AddPaniniProjectionStub(graph, stack);
+        AddBloomPasses(graph, stack, state, scene_color);
+        AddScreenSpaceLensFlarePass(graph, stack, state);
+        const bool lookup_active =
+            state.lookup_index != 0 && state.lookup_size >= 2 && state.lookup_contribution > 0.0f;
+
+        // LUT は、VolumeStack のハッシュが変わったフレームだけ焼く（D-PP-02）。変わらないフレームはパスを足さず、
+        // Uber は前に焼いた LUT を読む。
+        AddColorGradingLutPass(graph, *state.lut, *state.heap, *state.root, state.parameters, state.stack_hash);
+        AddUberPass(graph, state, scene_color);
+
+        // Color Lookup（FR-PP-04）。Uber のあと、sRGB のガンマ空間で引く。
+        if (lookup_active)
+        {
+            graph.AddPass(
+                "Color Lookup",
+                [s](RenderGraph::RenderGraphBuilder& builder) {
+                    builder.Read(s->uber_output);
+                    s->lookup_output = builder.Create(
+                        "Color Lookup Output", {.width = s->width, .height = s->height, .format = UBER_OUTPUT_FORMAT});
+                    builder.Write(s->lookup_output);
+                    s->final_input = s->lookup_output;
+                },
+                [s](RenderGraph::RenderGraphContext& context) {
+                    Rhi::CommandList& commands = context.GetCommandList();
+                    commands.SetDescriptorHeaps(*s->heap);
+                    commands.SetPipeline(*s->root, *s->color_lookup, context.GetTexture(s->lookup_output));
+                    commands.SetViewportAndScissor(s->width, s->height);
+                    const uint32_t contribution = std::bit_cast<uint32_t>(s->lookup_contribution);
+                    std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> values{};
+                    values[0] = context.GetSrvIndex(s->uber_output);
+                    values[1] = s->lookup_index;
+                    values[2] = s->lookup_size;
+                    values[3] = contribution;
+                    commands.SetRootConstants(std::span<const uint32_t>(values));
+                    commands.Draw(3);
+                });
+        }
+
+        AddFinalPass(graph, state, output);
+    }
+}

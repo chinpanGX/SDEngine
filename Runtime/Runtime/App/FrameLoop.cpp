@@ -30,6 +30,16 @@ namespace SDEngine::App
             {
                 view_tools.view_host->HandleMessage(envelope);
             }
+            if (view_tools.game_host)
+            {
+                // 子ウィンドウが新しく付いたら、GameViewState を送り直す（パネルを後から開いた、付け直したとき）。
+                const bool was_attached = view_tools.game_surface && view_tools.game_surface->IsAttached();
+                view_tools.game_host->HandleMessage(envelope);
+                if (!was_attached && view_tools.game_surface && view_tools.game_surface->IsAttached())
+                {
+                    view_tools.game_state_sent = false;
+                }
+            }
             if (view_tools.camera_service)
             {
                 view_tools.camera_service->HandleMessage(envelope);
@@ -48,6 +58,66 @@ namespace SDEngine::App
                 view_tools.gizmo->HandleMessage(envelope, MakeSceneViewCamera(view_tools.camera_service->GetCamera()),
                                                 back.GetWidth(), back.GetHeight());
             }
+        }
+
+        // HDR Output（S-10、FR-PP-07）を、Game View の子ウィンドウか単独ウィンドウのスワップチェーンに入れる。
+        // Scene View は SDR のまま。HDR の表示でないか、切り替えに失敗したら、警告を 1 回出して SDR のままにする。
+        // 子ウィンドウは付け直すと SDR で作り直されるので、毎フレーム、今の色空間と比べる。
+        void ApplyHdrOutput(FrameContext& context)
+        {
+            using RenderHardwareInterface::OutputColorSpace;
+            SceneViewTools& view_tools = context.view_tools;
+            RenderHardwareInterface::SwapChain* target = nullptr;
+            if (view_tools.game_surface)
+            {
+                if (view_tools.game_surface->IsAttached())
+                {
+                    target = &view_tools.game_surface->GetActiveSwapChain();
+                }
+            }
+            // shortcut: 単独ウィンドウは、バックバッファへ書く PSO を作る前（シーンの描画を作る前）にだけ切り替える,
+            // 実行中に切り替えるときは、その PSO を全部作り直す。
+            else if (!view_tools.view_surface && !context.render.gltf_mode && context.render.scene_view &&
+                     !context.render.scene_view->deferred)
+            {
+                target = context.graphics.swap_chain.get();
+            }
+            if (target == nullptr)
+            {
+                return;
+            }
+            OutputColorSpace desired = OutputColorSpace::Sdr;
+            switch (context.scene.render_pipeline_asset.GetDesc().hdr_output)
+            {
+            case Asset::HdrOutput::Off:
+                break;
+            case Asset::HdrOutput::Hdr10:
+                desired = OutputColorSpace::Hdr10;
+                break;
+            case Asset::HdrOutput::ScRgb:
+                desired = OutputColorSpace::ScRgb;
+                break;
+            }
+            if (target->GetOutputColorSpace() == desired ||
+                (context.hdr_failed_target == target && context.hdr_failed_space == desired))
+            {
+                return;
+            }
+            if (desired != OutputColorSpace::Sdr && !target->IsHdrDisplay())
+            {
+                LogWarning("HDR Output: HDR の表示ではないので、SDR のまま出す");
+            }
+            else if (const auto switched = target->SetOutputColorSpace(desired); !switched)
+            {
+                LogWarning(std::format("HDR Output: 出力の色空間を切り替えられないので、今のまま出す: {}",
+                                       DescribeHresult(switched.error())));
+            }
+            else
+            {
+                return;
+            }
+            context.hdr_failed_target = target;
+            context.hdr_failed_space = desired;
         }
 
         void ApplyPipelineAssetChange(FrameContext& context)
@@ -69,6 +139,7 @@ namespace SDEngine::App
                     }
                 }
             }
+            ApplyHdrOutput(context);
         }
 
         std::optional<int32_t> RenderFrame(FrameContext& context, FrameClock::time_point frame_start)
@@ -144,7 +215,8 @@ namespace SDEngine::App
                 return code;
             }
             ++context.frame;
-            if (context.connection.embedded && !context.view_tools.view_surface->IsAttached())
+            if (context.connection.embedded && !context.view_tools.view_surface->IsAttached() &&
+                !context.view_tools.game_surface->IsAttached())
             {
                 // 描き先が無い（最上位の窓は隠れている）あいだは、空回りしない。
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -184,6 +256,10 @@ namespace SDEngine::App
         if (view_tools.view_host)
         {
             view_tools.view_host->BeginFrame();
+        }
+        if (view_tools.game_host)
+        {
+            view_tools.game_host->BeginFrame();
         }
         // ためたログを送る（受信の処理のあと。10 Hz まで。FR-EDT-12）。
         connection.editor->PumpLogs(frame_start);
@@ -237,6 +313,23 @@ namespace SDEngine::App
         scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame());
         SendPlayValues(context);
         // エディタのビューは、ECS のカメラではなく、Scene View のカメラで描く（FR-SV-03）。
+        // Game View は、上書きする前に抽出したメインカメラで描く（FR-GV-01）。
+        SceneViewTools& tools = context.view_tools;
+        tools.game_camera = GetRenderExtractContext().scene.camera;
+        if (context.connection.editor && tools.game_host)
+        {
+            const std::string& name = GetRenderExtractContext().scene.main_camera_name;
+            // 毎フレームは比べるだけで、文字列を作らない（NFR-11）。名前を写すのは、変わったときだけ。
+            const std::string_view shown =
+                tools.game_camera && tools.game_camera->is_main ? std::string_view(name) : std::string_view();
+            if (!tools.game_state_sent || shown != tools.sent_main_camera_name)
+            {
+                tools.sent_main_camera_name = shown;
+                tools.game_state_sent = true;
+                static_cast<void>(
+                    context.connection.editor->SendGameViewState({.main_camera_name = tools.sent_main_camera_name}));
+            }
+        }
         if (context.view_tools.camera_service && !context.render.gltf_mode)
         {
             GetRenderExtractContext().scene.camera = RenderPipeline::RenderCamera{
@@ -259,6 +352,16 @@ namespace SDEngine::App
                 LogError(std::format("子ウィンドウに Present できない: {}", DescribeHresult(recorded.error())));
                 view_tools.view_host->ReportLost("PresentFailed");
                 recorded = {};
+            }
+            if (view_tools.game_drawn && view_tools.game_host)
+            {
+                view_tools.game_drawn = false;
+                const auto game_present = view_tools.game_surface->GetActiveSwapChain().Present();
+                if (!game_present && view_tools.game_surface->IsAttached())
+                {
+                    LogError(std::format("Game View に Present できない: {}", DescribeHresult(game_present.error())));
+                    view_tools.game_host->ReportLost("PresentFailed");
+                }
             }
             if (recorded && context.connection.editor)
             {

@@ -11,6 +11,7 @@
 #include "RenderPipeline/EditorOverlay/SelectionOutlinePass.h"
 #include "RenderPipeline/EditorOverlay/VolumeGizmoRenderer.h"
 #include "RenderPipeline/ImGui/ImGuiRenderer.h"
+#include "RenderPipeline/ImGui/NoCameraOverlay.h"
 #include "RenderPipeline/ImGui/StatsOverlay.h"
 
 namespace SDEngine::RenderPipeline
@@ -98,6 +99,10 @@ namespace SDEngine::RenderPipeline
         if (options.stats != nullptr)
         {
             StatsOverlay::Draw(*options.stats);
+        }
+        if (options.draw_no_camera)
+        {
+            NoCameraOverlay::Draw(target.GetWidth(), target.GetHeight());
         }
         if (options.imgui_client != nullptr)
         {

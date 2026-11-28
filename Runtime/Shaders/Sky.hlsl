@@ -6,6 +6,7 @@
 // ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2 深度の SRV の番号  3 大気パラメータの SRV の番号
 //             4 Sky-View の UAV の番号  5 Transmittance の UAV の番号
 #include "AtmosphereCommon.hlsli"
+#include "Exposure.hlsli"
 
 cbuffer SkyConstants : register(b0)
 {
@@ -18,6 +19,7 @@ cbuffer SkyConstants : register(b0)
 };
 
 static const uint FRAME_INVERSE_VIEW_PROJ = 128;
+static const uint FRAME_EXPOSURE = 236;
 // 太陽円盤の半角（0.53 度の半分）の cos と、立体角。
 static const float SUN_DISC_COS = 0.99998929f;
 static const float SUN_DISC_SOLID_ANGLE = 6.7967e-5f;
@@ -59,5 +61,5 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
         const float3 camera = float3(0, a.bottom + a.camera_height, 0);
         radiance += a.sun_color * SunTransmittance(transmittance, a, camera) / SUN_DISC_SOLID_ANGLE;
     }
-    return float4(radiance, 1.0);
+    return float4(radiance * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 1.0);
 }

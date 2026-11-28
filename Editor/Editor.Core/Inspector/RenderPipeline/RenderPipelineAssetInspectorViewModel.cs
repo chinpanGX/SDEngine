@@ -274,6 +274,8 @@ public sealed class RenderPipelineAssetInspectorViewModel : ObservableObject, ID
             new("Quality",
             [
                 new RenderPipelineAssetBoolRow("HDR", this, v => v.Hdr, (v, b) => v with { Hdr = b }),
+                new RenderPipelineAssetChoiceRow("HDR Output", this, RenderPipelineAssetOptions.HdrOutputs,
+                    v => v.HdrOutput, (v, i) => v with { HdrOutput = i }),
                 new RenderPipelineAssetFloatRow("Render Scale", this, 0.1f, 2.0f, v => v.RenderScale, (v, f) => v with { RenderScale = f }),
             ]),
             new("Shadows",

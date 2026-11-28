@@ -64,6 +64,8 @@ namespace
         scene.uniform_environment = Float3{1, 1, 1};
         scene.camera =
             RenderPipeline::RenderCamera{.camera = RenderPipeline::Camera::LookAt({0, 0, -8}, {0, 0, 0}, {0, 1, 0})};
+        scene.uniform_environment =
+            Float3{1, 1, 1}; // 環境光が無いと Lit の画素が 0 になる（空が物理的な大気になったため）
         scene.materials.push_back({.asset = {.guid = *guid, .file_id = MATERIAL_FILE_ID}});
         scene.materials.push_back({.model = DeferredFixture::BUILTIN_MODEL, .material = toon_index, .mtoon = true});
         scene.meshes.push_back(MakeItem(40.0f, 60.0f, 0));

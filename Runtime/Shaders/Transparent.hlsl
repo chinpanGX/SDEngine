@@ -124,6 +124,7 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
         color = ApplyAerialPerspective(color, aerial_perspective_index, screen_uv,
                                        distance(camera_position, input.world_position));
     }
+    color *= GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)); // プリエクスポージャ（FR-PP-03）
     // Premultiplied Alpha。
     return float4(color * alpha, alpha);
 }

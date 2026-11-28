@@ -33,6 +33,10 @@ namespace SDEngine::RenderPipeline
         // true なら、登録された Render Feature（Toon Forward など）を足さない。Deferred Lighting 直後の Scene Color を
         // 確かめるテスト用。
         bool skip_render_features = false;
+        // true なら、Scene Color にプリエクスポージャを掛けず（係数 1）、露出と Post Process のパスを足さない。
+        // Reflection Probe の撮影用（FR-PP-03）。撮った値は露出を掛けない輝度で持ち、使う側のライティングが掛ける。
+        // メインのビューの露出の状態（適応の履歴）も書き換えない。出力のテクスチャには何も書かない。
+        bool skip_exposure_and_post = false;
     };
 
     // RenderScene のカメラから、ビューを作る。

@@ -2,6 +2,7 @@
                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:SDEngine.Editor.Inspector"
+                    xmlns:volume="clr-namespace:SDEngine.Editor.Inspector.Volume"
                     xmlns:vm="clr-namespace:SDEngine.Editor.Core.Inspector.Volume;assembly=Editor.Core"
                     xmlns:fields="clr-namespace:SDEngine.Editor.Core.Inspector.Fields;assembly=Editor.Core">
     <!-- Volume の手書きの Inspector（FR-INS-06。VolumeEditorViewModel）の行（S-02）。Mode、Weight、Priority などの値の行は FieldTemplates の部品を使い、
@@ -78,11 +79,18 @@
         </local:InspectorRow>
     </DataTemplate>
 
-    <!-- Texture と Curve の値（読み取り専用。画面からの編集は FR-INS-07、FR-INS-10） -->
+    <!-- Texture の値（読み取り専用。画面からの編集は FR-INS-07） -->
     <DataTemplate DataType="{x:Type vm:VolumeReadOnlyFieldViewModel}">
         <local:InspectorRow Style="{DynamicResource InspectorFieldRow}" Header="{Binding}">
             <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        AutomationProperties.Name="{Binding Text}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </local:InspectorRow>
+    </DataTemplate>
+
+    <!-- Curve の値（FR-INS-10）。ColorCurves の 8 本も同じ部品で出す（Hue 系は ViewModel が Loop にする） -->
+    <DataTemplate DataType="{x:Type vm:CurveEditorViewModel}">
+        <local:InspectorRow Style="{DynamicResource InspectorFieldRow}" Header="{Binding}">
+            <volume:CurveEditorControl AutomationProperties.Name="{Binding Text}" IsEnabled="{Binding IsEnabled}" />
         </local:InspectorRow>
     </DataTemplate>
 

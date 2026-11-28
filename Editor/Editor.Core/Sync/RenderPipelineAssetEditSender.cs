@@ -56,6 +56,7 @@ public sealed class RenderPipelineAssetEditSender : IDisposable
         if (a.RenderingPath != b.RenderingPath) yield return ("m_RenderingPath", JsonValue.Create(b.RenderingPath));
         if (a.DepthPriming != b.DepthPriming) yield return ("m_DepthPriming", JsonValue.Create(b.DepthPriming));
         if (a.Hdr != b.Hdr) yield return ("m_Hdr", JsonValue.Create(b.Hdr));
+        if (a.HdrOutput != b.HdrOutput) yield return ("m_HdrOutput", JsonValue.Create(b.HdrOutput));
         if (a.RenderScale != b.RenderScale) yield return ("m_RenderScale", JsonValue.Create(b.RenderScale));
         if (a.ShadowMaxDistance != b.ShadowMaxDistance) yield return ("m_ShadowMaxDistance", JsonValue.Create(b.ShadowMaxDistance));
         if (a.ShadowCascadeCount != b.ShadowCascadeCount) yield return ("m_ShadowCascadeCount", JsonValue.Create(b.ShadowCascadeCount));

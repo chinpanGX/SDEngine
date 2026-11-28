@@ -98,15 +98,16 @@ ToonForwardOutput OutlinePS(ToonInterpolants input)
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
     const float3 outline_color = asfloat(ring.Load3(object_ring_offset + TOON_OUTLINE_COLOR));
     const float lighting_mix = asfloat(ring.Load(object_ring_offset + TOON_OUTLINE + 8));
-    const float exposure = asfloat(ring.Load(object_ring_offset + TOON_PARAMS + 12));
-    const float3 light_color = asfloat(ring.Load3(object_ring_offset + TOON_LIGHT_COLOR));
+    const float exposure =
+        asfloat(ring.Load(object_ring_offset + TOON_PARAMS + 12)) * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE));
+    const float3 light_color = asfloat(ring.Load3(object_ring_offset + TOON_LIGHT_COLOR)) * exposure;
     ToonForwardOutput output;
     output.color =
-        float4(ToonExposureCompensate(outline_color * lerp(float3(1, 1, 1), light_color, lighting_mix), exposure), 1.0);
+        float4(ToonExposureCompensate(outline_color * lerp(float3(1, 1, 1), light_color, lighting_mix)), 1.0);
     if (toon_debug_view == MTOON_DEBUG_OUTLINE_ONLY)
     {
         // Outline Only（FR-DBG-09）: 線の色が背景と同じ暗さでも見えるよう、白で出す（Tonemap を打ち消して値をそのまま出す）。
-        output.color = float4(ToonExposureCompensate(PbrNeutralInverse(float3(0.9, 0.9, 0.9)), exposure), 1.0);
+        output.color = float4(ToonExposureCompensate(PbrNeutralInverse(float3(0.9, 0.9, 0.9))), 1.0);
     }
     const float2 current_ndc = input.clip_position.xy / input.clip_position.w;
     const float2 previous_ndc = input.previous_clip_position.xy / input.previous_clip_position.w;

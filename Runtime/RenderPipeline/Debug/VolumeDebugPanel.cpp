@@ -119,11 +119,6 @@ namespace SDEngine::RenderPipeline
             return name.empty() ? "Volume" : name;
         }
 
-        Vector3 ToVector3(const Float3& value)
-        {
-            return Vector3{value.x, value.y, value.z};
-        }
-
         class VolumeDebugPanel final : public IDebugPanel
         {
           public:

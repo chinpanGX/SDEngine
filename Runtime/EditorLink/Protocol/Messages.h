@@ -567,6 +567,7 @@ namespace SDEngine::EditorLink
     // 大きさは、すべて物理ピクセル。view_id は、Scene View が 0（ほかのビューは、足す要件が決める）。
 
     inline constexpr int32_t SCENE_VIEW_ID = 0;
+    inline constexpr int32_t GAME_VIEW_ID = 1;
 
     // クリック選択の結果（FR-SV-04。D-EDT-16）。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
     // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が null。ctrl と shift
@@ -593,6 +594,8 @@ namespace SDEngine::EditorLink
         int32_t width = 0;
         int32_t height = 0;
         int32_t dpi = 96;
+        // ビューの種類。"scene"（省略時）か "game"（FR-GV-01）。
+        std::string kind = "scene";
     };
 
     // 最新の大きさだけを、フレームの先頭で使う（Q-VP-03）。
@@ -743,6 +746,13 @@ namespace SDEngine::EditorLink
         bool volume = true;
     };
 
+    // Game View の解像度（FR-GV-01）。幅と高さが 0 なら Panel（パネルの大きさ）。
+    struct ViewResolution
+    {
+        int32_t width = 0;
+        int32_t height = 0;
+    };
+
     // 描画モードとデバッグ表示（FR-SV-08）。値は RenderPipeline の DrawMode と DebugViewMode（通信にそのまま載せる）。
     struct RenderMode
     {
@@ -761,6 +771,19 @@ namespace SDEngine::EditorLink
         ViewSnap snap;
         ViewGizmos gizmos;
         RenderMode render_mode;
+        // Game View の設定（FR-GV-01）。aspect は "free"、"16:9"、"16:10"、"4:3"。resolution の 0 は Panel。
+        bool show_stats = false;
+        std::string aspect = "free";
+        ViewResolution resolution;
+    };
+
+    // メインカメラの名前（無ければ空）。変わったときだけ送る（FR-GV-01。Game View の Camera 欄）。
+    struct GameViewState
+    {
+        static constexpr std::string_view TYPE_NAME = "GameViewState";
+
+        int32_t view_id = GAME_VIEW_ID;
+        std::string main_camera_name;
     };
 
     // ランタイムの描画モードとデバッグ表示が、SetViewOptions 以外（Rendering Debugger のパネル）で変わったときに送る

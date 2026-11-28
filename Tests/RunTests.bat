@@ -111,7 +111,7 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
 rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
-pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix --test-case-exclude="white furnace*" >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput --test-case-exclude="white furnace*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
 rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
@@ -158,6 +158,28 @@ goto :pixdone
 set "FAILED=1"
 :pixdone
 
+rem HDR output color space test (FR-PP-07 acceptance 4, test suite RequiresHdrOutput): needs an HDR display.
+rem doctest cannot SKIP at run time, so the test prints an HDR-SKIP line when no HDR display is attached: SKIP with a reason, never PASS.
+if not "!CPP_BUILD_OK!"=="1" goto :hdrdone
+>> "%LOG%" echo ===== L1 doctest: RequiresHdrOutput =====
+set "HDR_OUT=%BUILD%\hdr-test-output.txt"
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite=RequiresHdrOutput > "!HDR_OUT!" 2>&1
+set "HDR_RC=!ERRORLEVEL!"
+type "!HDR_OUT!" >> "%LOG%"
+if not "!HDR_RC!"=="0" goto :hdrfail
+%SystemRoot%\System32\findstr.exe /b /c:"HDR-SKIP:" "!HDR_OUT!" >nul
+if "!ERRORLEVEL!"=="0" goto :hdrskip
+>> "%OUT%" echo [PASS] L1 HDR output color space - switched to HDR10 and scRGB on an HDR display
+goto :hdrdone
+:hdrskip
+>> "%OUT%" echo [SKIP] L1 HDR output color space - no HDR display is attached
+set /a L1_SKIP+=1
+goto :hdrdone
+:hdrfail
+>> "%OUT%" echo [FAIL] L1 HDR output color space - see %LOG%
+set "FAILED=1"
+:hdrdone
+
 rem License ledger check (NFR-08, D-AST-12). Does not depend on the build. [INFO] lines go to the result file.
 >> "%LOG%" echo ===== L1 license ledger =====
 pwsh -NoProfile -File "%ROOT%\Tests\Check-Licenses.ps1" > "%BUILD%\license-check.txt" 2>&1
@@ -170,6 +192,12 @@ rem Source size limits of the Runtime start-up code (NFR-12).
 pwsh -NoProfile -File "%ROOT%\Tests\Check-SourceSize.ps1" > "%BUILD%\source-size.txt" 2>&1
 call :record "L1 source size (main.cpp, App/*.cpp)"
 type "%BUILD%\source-size.txt" >> "%LOG%"
+
+rem Float3 operations are defined only in Runtime/Core/Math (NFR-13).
+>> "%LOG%" echo ===== L1 local math =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-LocalMath.ps1" > "%BUILD%\local-math.txt" 2>&1
+call :record "L1 local math (Float3 operations)"
+type "%BUILD%\local-math.txt" >> "%LOG%"
 
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).

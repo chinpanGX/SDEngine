@@ -9,16 +9,6 @@ namespace SDEngine::RenderPipeline
 {
     namespace
     {
-        Float3 Normalize(const Float3& value)
-        {
-            const float length = std::sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
-            if (length < 1e-8f)
-            {
-                return {0.0f, 1.0f, 0.0f};
-            }
-            return {value.x / length, value.y / length, value.z / length};
-        }
-
         // 左手系の Reverse-Z の正射影（行ベクトル）。x、y は [-half, half] を [-1, 1] に、z は near が深度 1、far
         // が深度 0。
         Matrix4x4 MakeOrthographicReverseZ(float half_size, float near_z, float far_z)

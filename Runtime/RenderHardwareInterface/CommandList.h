@@ -76,6 +76,7 @@ namespace SDEngine::RenderHardwareInterface
         // シェーダ（ピクセルとそれ以外）から読む状態へ遷移させる。
         // d3d12.h を出さずに、RenderPipeline から使えるようにする。
         void TransitionToShaderResource(Texture& texture);
+        void TransitionToUnorderedAccess(Texture& texture);
         void ClearRenderTarget(Texture& texture, const std::array<float, 4>& color);
         // DIRECTLY_INDEXED のルートシグネチャは、結びつけたヒープを求めるので SetPipeline より先に呼ぶ。
         void SetDescriptorHeaps(const DescriptorHeap& heap);

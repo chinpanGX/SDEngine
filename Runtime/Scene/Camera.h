@@ -41,5 +41,7 @@ namespace SDEngine::Scene
         float aperture = DEFAULT_CAMERA_APERTURE;
         float shutter_speed = DEFAULT_CAMERA_SHUTTER_SPEED;
         float iso = DEFAULT_CAMERA_ISO;
+        // Final パスのディザ（FR-PP-01。URP の Dithering。既定は無効）。
+        bool dithering = false;
     };
 }

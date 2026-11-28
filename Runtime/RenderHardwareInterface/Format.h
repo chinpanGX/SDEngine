@@ -19,6 +19,8 @@ namespace SDEngine::RenderHardwareInterface
         D32FloatS8X24Uint,
         // 影の深度（FR-RND-04）。シェーダからは R32_FLOAT で読む。
         D32Float,
+        // HDR10 の出力（Rec. 2020 と PQ のバックバッファ。FR-PP-07）。
+        Rgb10A2Unorm,
     };
 
     [[nodiscard]] uint32_t GetBytesPerPixel(Format format) noexcept;

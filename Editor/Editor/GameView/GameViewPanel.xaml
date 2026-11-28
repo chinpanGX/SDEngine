@@ -1,0 +1,40 @@
+<UserControl x:Class="SDEngine.Editor.GameView.GameViewPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sceneView="clr-namespace:SDEngine.Editor.SceneView"
+             AutomationProperties.AutomationId="Panel_Game"
+             Background="{DynamicResource PanelBackgroundBrush}">
+    <!-- Game View（FR-GV-01）。上はツールバー、下は黒の余白と、その中央に置くランタイムの入れ物。
+         入れ物の大きさ（Aspect と Res の枠）は GameViewViewModel が決める。 -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="4,2">
+            <!-- Camera 欄は表示だけ（描くカメラは Tag が MainCamera のカメラ。選べない）。 -->
+            <TextBlock Text="Camera" VerticalAlignment="Center" Margin="0,0,4,0"
+                       Foreground="{DynamicResource SubTextColorBrush}" />
+            <TextBlock Text="{Binding CameraText}" VerticalAlignment="Center" Margin="0,0,12,0" MinWidth="80"
+                       Foreground="{DynamicResource SubTextColorBrush}"
+                       AutomationProperties.AutomationId="GameView.Toolbar.Camera" />
+            <ComboBox ItemsSource="{Binding AspectChoices}" SelectedItem="{Binding SelectedAspect}"
+                      IsEnabled="{Binding IsAspectEnabled}" VerticalAlignment="Center" Margin="0,0,4,0" MinWidth="96"
+                      AutomationProperties.AutomationId="GameView.Toolbar.Aspect" />
+            <ComboBox ItemsSource="{Binding ResolutionChoices}" SelectedItem="{Binding SelectedResolution}"
+                      VerticalAlignment="Center" Margin="0,0,4,0" MinWidth="96"
+                      AutomationProperties.AutomationId="GameView.Toolbar.Res" />
+            <ToggleButton Content="Stats" IsChecked="{Binding ShowStats}"
+                          Style="{DynamicResource ThemedToggleButton}" Padding="4,0" VerticalAlignment="Center"
+                          AutomationProperties.AutomationId="GameView.Toolbar.Stats" />
+        </StackPanel>
+        <!-- 余白はテーマでいちばん暗い色（D-EDT-08 の表に真っ黒が無いため） -->
+        <Border x:Name="Frame" Grid.Row="1" Background="{DynamicResource BorderColorBrush}" SizeChanged="OnFrameSizeChanged">
+            <sceneView:RuntimeViewHost x:Name="Host"
+                                       Width="{Binding HostWidth}" Height="{Binding HostHeight}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="GameView.Host"
+                                       AutomationProperties.ItemStatus="{Binding StatusText}" />
+        </Border>
+    </Grid>
+</UserControl>

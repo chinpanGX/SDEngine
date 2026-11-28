@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -97,6 +98,10 @@ namespace SDEngine::RenderPipeline
         float aperture = DEFAULT_CAMERA_APERTURE;
         float shutter_speed = DEFAULT_CAMERA_SHUTTER_SPEED;
         float iso = DEFAULT_CAMERA_ISO;
+        // Final パスのディザ（FR-PP-01）。Scene::Camera から写す。
+        bool dithering = false;
+        // Tag が MainCamera のカメラ（FR-GV-01）。Game View はこれだけを描く。
+        bool is_main = false;
         // 背景（D-EDT-39）。solid_background が true なら、空があっても background_color（リニア RGB）で塗る。
         // false（Skybox）なら、空が無いときだけ塗る。Scene::Camera から RenderExtractSystem が写す。
         bool solid_background = false;
@@ -135,6 +140,8 @@ namespace SDEngine::RenderPipeline
         std::vector<VolumeInput> volumes;
         // Volume パネルの Camera の候補（有効でアクティブな ECS のカメラ。Tag が MainCamera のものを先頭にする）。
         std::vector<RenderCameraEntry> cameras;
+        // Game View の Camera 欄に出すメインカメラの名前（無ければ空。FR-GV-01）。容量は使い回す。
+        std::string main_camera_name;
         // 太陽（最も明るい Directional Light。無ければ空。FR-RND-05）。lights にも同じ光が入っている。
         std::optional<RenderSun> sun;
         // Reflection Probe（Hierarchy の順。FR-RND-05）。
@@ -143,6 +150,9 @@ namespace SDEngine::RenderPipeline
         std::optional<Float3> uniform_environment;
         // 環境光（線形 RGB）。簡易ライティング（Deferred 描画の骨格 FR-RND-01 まで）が使う仮のもの。
         Float3 ambient = {0.1f, 0.1f, 0.1f};
+        // 前のフレームからの経過時間（秒。露出の適応に使う）。RenderExtractSystem が毎フレーム入れる。入れない呼び出し
+        // （テスト）は 1/60 秒（Scene の STEP_DELTA_SECONDS と同じ値。RenderPipeline は Scene を参照しない）。
+        float delta_seconds = 1.0f / 60.0f;
         // Lighting ウィンドウの Environment（RenderSettings。FR-LGT-01）。拡散 IBL（SH9）に掛ける強さ（0〜8）と、鏡面
         // IBL と Reflection Probe に掛ける強さ（0〜1）。
         float environment_intensity = 1.0f;

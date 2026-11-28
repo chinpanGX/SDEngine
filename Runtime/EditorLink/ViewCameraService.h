@@ -11,6 +11,7 @@
 #include "EditorLink/Protocol/Messages.h"
 #include "EditorLink/SceneCameraController.h"
 #include "EditorLink/ViewOptions.h"
+#include "RenderPipeline/GameViewLayout.h"
 #include "EditorLink/ShortcutFilter.h"
 
 namespace SDEngine::EditorLink
@@ -26,6 +27,14 @@ namespace SDEngine::EditorLink
     // に入る）を SceneCameraController に渡し、SetViewOptions、SetViewCamera、FocusSelection、QueryViewCamera
     // を受け、ViewCamera と、ShortcutFilter が分けたショートカットの Shortcut を送る。ウィンドウも GPU
     // も使わないので、--null-render でも同じように動く。メインスレッドで使う。
+    // Game View の設定（FR-GV-01。SetViewOptions の view_id が GAME_VIEW_ID のもの）。
+    struct GameViewOptions
+    {
+        bool show_stats = false;
+        RenderPipeline::GameViewAspect aspect = RenderPipeline::GameViewAspect::Free;
+        RenderPipeline::GameViewResolution resolution = RenderPipeline::GameViewResolution::Panel;
+    };
+
     class ViewCameraService
     {
       public:
@@ -72,6 +81,11 @@ namespace SDEngine::EditorLink
             return this->view_options;
         }
 
+        [[nodiscard]] const GameViewOptions& GetGameViewOptions() const noexcept
+        {
+            return this->game_view_options;
+        }
+
         // 描画モードとデバッグ表示（FR-SV-08。ビューごと）。描画の前に、RenderView に載せる。
         [[nodiscard]] const RenderPipeline::DebugViewSettings& GetDebugViewSettings() const noexcept
         {
@@ -102,6 +116,7 @@ namespace SDEngine::EditorLink
         ShortcutFilter shortcut_filter;
         SceneCameraController camera;
         ViewOptions view_options;
+        GameViewOptions game_view_options;
         RenderPipeline::DebugViewSettings debug_view_settings;
         std::vector<InputEvent> drained;
         uint64_t sent_revision = 0;

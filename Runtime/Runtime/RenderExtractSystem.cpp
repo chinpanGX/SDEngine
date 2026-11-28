@@ -7,6 +7,7 @@
 
 #include "Core/FrameTiming.h"
 #include "Scene/Camera.h"
+#include "Scene/MainCamera.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Light.h"
 #include "Scene/LocalToWorld.h"
@@ -17,8 +18,8 @@
 #include "Scene/SkinBinding.h"
 #include "Scene/SkinnedMeshRenderer.h"
 #include "Scene/SkinningPoseSystem.h"
-#include "Scene/Vrm/VrmSkinBinder.h"
 #include "Scene/SunLight.h"
+#include "Scene/Vrm/VrmSkinBinder.h"
 #include "Scene/SystemRegistry.h"
 
 namespace SDEngine
@@ -52,10 +53,10 @@ namespace SDEngine
             return !entity.Has<Scene::EntityInfo>() || entity.Read<Scene::EntityInfo>().is_active;
         }
 
-        Float3 Normalized(float x, float y, float z)
+        // 行列の行（拡大縮小が掛かった軸）の向き。長さ 0 の行は +Z にする。
+        Float3 RowDirection(const DirectX::XMFLOAT4X4& world, int32_t row)
         {
-            const float length = std::sqrt(x * x + y * y + z * z);
-            return length > 0.0f ? Float3{x / length, y / length, z / length} : Float3{0.0f, 0.0f, 1.0f};
+            return Normalize(Float3{world.m[row][0], world.m[row][1], world.m[row][2]}, {0.0f, 0.0f, 1.0f});
         }
 
         // 位置と回転（拡大縮小は捨てる）を、描画の Camera にする。回転は、行の長さを 1 にしてクォータニオンにする。
@@ -64,7 +65,7 @@ namespace SDEngine
             DirectX::XMFLOAT4X4 rotation = world;
             for (int32_t row = 0; row < 3; ++row)
             {
-                const Float3 axis = Normalized(world.m[row][0], world.m[row][1], world.m[row][2]);
+                const Float3 axis = RowDirection(world, row);
                 rotation.m[row][0] = axis.x;
                 rotation.m[row][1] = axis.y;
                 rotation.m[row][2] = axis.z;
@@ -112,9 +113,17 @@ namespace SDEngine
         RenderExtractContext& extract = GetRenderExtractContext();
         RenderPipeline::RenderScene& out = extract.scene;
         out.Clear();
+        out.delta_seconds = context.time.delta_seconds;
 
-        // カメラ: 最初の有効でアクティブなものを描く。Volume パネルの Camera
+        // カメラ: Tag が MainCamera の最初のカメラ（Hierarchy の順）を描く。無いときは、最初の有効でアクティブなカメラ
+        // （Tag を付けていないシーンの絵を変えないため。Game View は is_main
+        // が偽なら「メインカメラがありません」を出す）。 Volume パネルの Camera
         // の候補には、有効でアクティブなカメラをすべて、Tag が MainCamera のものを先頭に並べる。
+        const std::optional<Scene::Entity> main_camera = Scene::FindMainCamera(scene);
+        if (main_camera && main_camera->Has<Scene::EntityInfo>())
+        {
+            out.main_camera_name = main_camera->Read<Scene::EntityInfo>().name;
+        }
         size_t main_camera_count = 0;
         scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
             const Scene::Camera& camera = entity.Read<Scene::Camera>();
@@ -123,7 +132,8 @@ namespace SDEngine
                 return;
             }
             const RenderPipeline::Camera render_camera = MakeCamera(GetWorld(entity), camera);
-            if (!out.camera)
+            const bool is_chosen = main_camera ? entity.GetGuid() == main_camera->GetGuid() : !out.camera.has_value();
+            if (is_chosen)
             {
                 out.camera = RenderPipeline::RenderCamera{
                     .camera = render_camera,
@@ -131,6 +141,8 @@ namespace SDEngine
                     .aperture = camera.aperture,
                     .shutter_speed = camera.shutter_speed,
                     .iso = camera.iso,
+                    .dithering = camera.dithering,
+                    .is_main = main_camera.has_value(),
                     .solid_background = camera.background_type == Scene::CameraBackgroundType::SolidColor,
                     .background_color = {camera.background_color.r, camera.background_color.g,
                                          camera.background_color.b}};
@@ -172,7 +184,7 @@ namespace SDEngine
                 return;
             }
             const DirectX::XMFLOAT4X4 world = GetWorld(entity);
-            const Float3 forward = Normalized(world.m[2][0], world.m[2][1], world.m[2][2]);
+            const Float3 forward = RowDirection(world, 2);
             out.lights.push_back({.type = ToRenderLightType(light.type),
                                   .position = {world.m[3][0], world.m[3][1], world.m[3][2]},
                                   .to_light = {-forward.x, -forward.y, -forward.z},
@@ -195,7 +207,7 @@ namespace SDEngine
         {
             const Scene::Light& light = sun->Read<Scene::Light>();
             const DirectX::XMFLOAT4X4 world = GetWorld(*sun);
-            const Float3 forward = Normalized(world.m[2][0], world.m[2][1], world.m[2][2]);
+            const Float3 forward = RowDirection(world, 2);
             out.sun = RenderPipeline::RenderSun{.to_light = {-forward.x, -forward.y, -forward.z},
                                                 .color = {light.color.r, light.color.g, light.color.b},
                                                 .intensity = light.intensity};
