@@ -211,6 +211,12 @@ namespace SDEngine
 
     // 全パネルの定義の配列（名前の順。DebugGetPanels の応答の definitions）。
     [[nodiscard]] nlohmann::json WriteDebugPanelDefinitions(DebugPanels& panels);
+
+    // 値の変更とボタンを、名前のパネルへ渡す。エディタ（DebugPanelService）とゲーム画面のオーバーレイ
+    // （FR-DBG-12）が同じ経路で登録の値を変える。パネルが無い、受け取れないときは false。
+    bool ApplyDebugSetWidget(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id,
+                             const nlohmann::json& value);
+    bool ApplyDebugInvoke(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id);
 }
 
 // パネルの型を、静的な初期化で一覧に登録する（D-EDT-09）。.cpp のファイルの先頭の階層（無名の名前空間の中でもよい）に、

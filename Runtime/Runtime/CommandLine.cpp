@@ -99,6 +99,10 @@ namespace SDEngine
             {
                 options.test_mode = true;
             }
+            else if (argument == "--debug-overlay")
+            {
+                options.debug_overlay = true;
+            }
             else if (argument == "--editor-overlay")
             {
                 options.editor_overlay = true;
@@ -152,7 +156,7 @@ namespace SDEngine
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
-                     argument == "--report-exposure")
+                     argument == "--report-exposure" || argument == "--dump-debug-overlay")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -346,6 +350,10 @@ namespace SDEngine
                 else if (argument == "--emit-protocol")
                 {
                     options.emit_protocol_directory = std::string(*value);
+                }
+                else if (argument == "--dump-debug-overlay")
+                {
+                    options.dump_debug_overlay_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--session")
                 {

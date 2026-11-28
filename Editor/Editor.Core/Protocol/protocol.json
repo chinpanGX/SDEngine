@@ -1,5 +1,5 @@
 {
-  "protocolHash": "1f42e0e0a4f70aa0",
+  "protocolHash": "0de798b7e8279e0b",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -564,6 +564,24 @@
     {
       "fields": [
         {
+          "default": 1,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "visible"
+        }
+      ],
+      "kind": "evt",
+      "type": "DebugOverlayChanged"
+    },
+    {
+      "fields": [
+        {
           "default": 0,
           "ftype": "int",
           "meta": {},
@@ -572,6 +590,24 @@
       ],
       "kind": "evt",
       "type": "DebugPanelsChanged"
+    },
+    {
+      "fields": [
+        {
+          "default": 1,
+          "ftype": "int",
+          "meta": {},
+          "name": "viewId"
+        },
+        {
+          "default": false,
+          "ftype": "bool",
+          "meta": {},
+          "name": "visible"
+        }
+      ],
+      "kind": "cmd",
+      "type": "DebugSetOverlay"
     },
     {
       "fields": [

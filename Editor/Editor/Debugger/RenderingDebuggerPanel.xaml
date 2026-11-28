@@ -93,6 +93,13 @@
         <Button Content="Capture (PIX)" Command="{Binding CapturePixCommand}" Style="{DynamicResource ThemedButton}" Padding="8,2"
                 ToolTip="次のフレームを PIX でキャプチャする。ランタイムが --pix で起動していて、PIX が入っているときだけ使える"
                 AutomationProperties.AutomationId="RenderingDebugger.CapturePix" />
+        <!-- ゲーム画面に Rendering Debugger を重ねる（FR-DBG-12）。ランタイムの Ctrl+Backspace と同じ切り替え。 -->
+        <CheckBox Content="ゲーム画面に重ねる" Margin="8,0,0,0" VerticalAlignment="Center"
+                  Foreground="{DynamicResource TextColorBrush}"
+                  IsChecked="{Binding DataContext.IsOverlayVisible, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                  IsEnabled="{Binding DataContext.IsRuntimeAvailable, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                  ToolTip="Game View に Rendering Debugger を重ねて出す（Ctrl+Backspace でも切り替わる）"
+                  AutomationProperties.AutomationId="RenderingDebugger.Overlay" />
         <TextBlock Text="{Binding LastCapturePath}" Margin="8,0,0,0" VerticalAlignment="Center"
                    Foreground="{DynamicResource SubTextColorBrush}" AutomationProperties.AutomationId="RenderingDebugger_CapturePixPath" />
         <TextBlock Text="{Binding LastCaptureError}" Margin="8,0,0,0" VerticalAlignment="Center"

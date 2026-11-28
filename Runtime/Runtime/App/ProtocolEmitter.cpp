@@ -80,6 +80,7 @@
 #include "RenderPipeline/Camera.h"
 #include "RenderPipeline/EditorOverlay/EditorOverlay.h"
 #include "RenderPipeline/EditorPasses/IdBufferPass.h"
+#include "RenderPipeline/ImGui/DebugOverlayLayout.h"
 #include "RenderPipeline/EditorPasses/PickReadback.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/GuidTextureTable.h"
@@ -127,5 +128,22 @@ namespace SDEngine::App
             return 1;
         }
         return 0;
+    }
+
+    int32_t DumpDebugOverlay(const std::filesystem::path& path)
+    {
+        // 登録の一覧だけから作る（D3D12 もウィンドウも作らない）。エディタと同じ定義の JSON と、
+        // オーバーレイの要素の一覧を 1 つのファイルに並べ、数と名前の突き合わせ（FR-DBG-12）に使う。
+        DebugPanels panels;
+        const RenderPipeline::DebugOverlayLayout layout =
+            RenderPipeline::BuildDebugOverlayLayout(panels.GetDefinitions(), panels.GetRevision());
+        const nlohmann::json dump = {{"definitions", WriteDebugPanelDefinitions(panels)},
+                                     {"overlayElements", RenderPipeline::WriteDebugOverlayElements(layout)}};
+        if (path.has_parent_path())
+        {
+            std::error_code error;
+            std::filesystem::create_directories(path.parent_path(), error);
+        }
+        return WriteBinaryFile(path, dump.dump(2)) ? 0 : 1;
     }
 } // namespace SDEngine::App

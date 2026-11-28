@@ -215,4 +215,17 @@ namespace SDEngine
         }
         this->dirty = false;
     }
+
+    bool ApplyDebugSetWidget(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id,
+                             const nlohmann::json& value)
+    {
+        IDebugPanel* panel = panels.Find(panel_name);
+        return panel != nullptr && panel->SetWidget(widget_id, value);
+    }
+
+    bool ApplyDebugInvoke(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id)
+    {
+        IDebugPanel* panel = panels.Find(panel_name);
+        return panel != nullptr && panel->Invoke(widget_id);
+    }
 }

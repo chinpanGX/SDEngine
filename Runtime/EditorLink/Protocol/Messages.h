@@ -786,6 +786,25 @@ namespace SDEngine::EditorLink
         std::string main_camera_name;
     };
 
+    // ゲーム画面に重ねる Rendering Debugger（FR-DBG-12）を出すか隠す。Game View だけが受ける（ほかの view_id は
+    // 無視する）。状態は保存しない。
+    struct DebugSetOverlay
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugSetOverlay";
+
+        int32_t view_id = GAME_VIEW_ID;
+        bool visible = false;
+    };
+
+    // オーバーレイの表示が Ctrl+Backspace か DebugSetOverlay で変わった（FR-DBG-12。D-DBG-07）。
+    struct DebugOverlayChanged
+    {
+        static constexpr std::string_view TYPE_NAME = "DebugOverlayChanged";
+
+        int32_t view_id = GAME_VIEW_ID;
+        bool visible = false;
+    };
+
     // ランタイムの描画モードとデバッグ表示が、SetViewOptions 以外（Rendering Debugger のパネル）で変わったときに送る
     // （FR-SV-08）。エディタは受けた値で選択を直し、SetViewOptions を送り返さない。
     struct RenderModeChanged

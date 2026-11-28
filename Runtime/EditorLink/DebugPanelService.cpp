@@ -98,8 +98,7 @@ namespace SDEngine::EditorLink
             this->SendStale();
             return;
         }
-        IDebugPanel* panel = this->panels.Find(message->panel);
-        if (panel == nullptr || !panel->SetWidget(message->widget, message->value))
+        if (!ApplyDebugSetWidget(this->panels, message->panel, message->widget, message->value))
         {
             LogWarning(
                 std::format("[EditorLink] DebugSetWidget を受け取れない: {}/{}", message->panel, message->widget));
@@ -119,8 +118,7 @@ namespace SDEngine::EditorLink
             this->SendStale();
             return;
         }
-        IDebugPanel* panel = this->panels.Find(message->panel);
-        if (panel == nullptr || !panel->Invoke(message->widget))
+        if (!ApplyDebugInvoke(this->panels, message->panel, message->widget))
         {
             LogWarning(std::format("[EditorLink] DebugInvoke を受け取れない: {}/{}", message->panel, message->widget));
         }

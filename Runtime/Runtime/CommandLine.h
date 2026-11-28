@@ -92,6 +92,11 @@ namespace SDEngine
         std::optional<VariantComparisonRequest> compare_variants;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
+        // 値があるときは、デバッグパネルの定義とオーバーレイの要素の一覧をこのファイルに書いて終わる
+        // （FR-DBG-12。D3D12 もウィンドウも作らない）。
+        std::optional<std::filesystem::path> dump_debug_overlay_path;
+        // ゲーム画面のデバッグのオーバーレイを、起動したときから出す（FR-DBG-12）。
+        bool debug_overlay = false;
         // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ（Q-EDT-13）。
         std::optional<EditorLink::Endpoint> editor_endpoint;
         // GPU に描かない（D3D12 のデバイスもウィンドウも作らない。統合テスト用。D-TST-10）。--editor と一緒に使う。
