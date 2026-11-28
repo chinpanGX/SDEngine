@@ -170,6 +170,7 @@ TEST_CASE("history reprojection lands within half a pixel after a known camera o
     Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     const std::vector<Float2> history_uvs =
         Tests::RunComputeAndReadBack<Float2>(gpu, "TaaReprojectionReadback.hlsl", inputs);
+    CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
     REQUIRE(history_uvs.size() == markers.size());
 
     const double tolerance = Tests::GetTolerance("taa_reprojection_pixels");

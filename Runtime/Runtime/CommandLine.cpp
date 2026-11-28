@@ -48,10 +48,11 @@ namespace SDEngine
         std::optional<std::array<float, 3>> ParseVector3(std::string_view text)
         {
             std::array<float, 3> values{};
-            for (size_t component = 0; component < values.size(); ++component)
+            const uint32_t component_count = static_cast<uint32_t>(values.size());
+            for (uint32_t component = 0; component < component_count; ++component)
             {
                 const auto separator = text.find(',');
-                const bool is_last = component + 1 == values.size();
+                const bool is_last = component + 1 == component_count;
                 if (is_last != (separator == std::string_view::npos))
                 {
                     return std::nullopt;
