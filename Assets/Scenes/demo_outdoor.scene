@@ -1,73 +1,9 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &1
-GameObject:
-  serializedVersion: 1
-  m_EntityGuid: c1000000000000000000000000000100
-  m_Name: "Main Camera"
-  m_IsActive: 1
-  m_TagString: "Untagged"
-  m_Layer: 0
-  m_StaticEditorFlags: 0
-  m_Component:
-  - component: {fileID: 11}
-  - component: {fileID: 12}
---- !u!4 &11
-Transform:
-  serializedVersion: 1
-  m_GameObject: {fileID: 1}
-  m_LocalPosition: {x: 0, y: 1.0, z: -4}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_Children: []
-  m_Father: {fileID: 0}
---- !u!20 &12
-Camera:
-  serializedVersion: 1
-  m_GameObject: {fileID: 1}
-  m_Enabled: 1
-  m_Projection: 0
-  m_FieldOfView: 40
-  m_NearClipPlane: 0.1
-  m_FarClipPlane: 50
-  m_VolumeMask: 4294967295
-  m_Aperture: 2
-  m_ShutterSpeed: 0.0666667
-  m_Iso: 100
---- !u!1 &2
-GameObject:
-  serializedVersion: 1
-  m_EntityGuid: c1000000000000000000000000000102
-  m_Name: "Sun"
-  m_IsActive: 1
-  m_TagString: "Untagged"
-  m_Layer: 0
-  m_StaticEditorFlags: 0
-  m_Component:
-  - component: {fileID: 21}
-  - component: {fileID: 22}
---- !u!4 &21
-Transform:
-  serializedVersion: 1
-  m_GameObject: {fileID: 2}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalRotation: {x: 0.408218, y: 0.23457, z: 0.109381, w: -0.875426}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_Children: []
-  m_Father: {fileID: 0}
---- !u!108 &22
-Light:
-  serializedVersion: 1
-  m_GameObject: {fileID: 2}
-  m_Enabled: 1
-  m_Type: 1
-  m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
-  m_Intensity: 3
-  m_ShadowType: 0
 --- !u!1 &1000
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000000
+  m_EntityGuid: d1000000000000000000000000000000
   m_Name: "Body"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -193,7 +129,7 @@ SkinnedMeshRenderer:
 --- !u!1 &1001
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000001
+  m_EntityGuid: d1000000000000000000000000000001
   m_Name: "Face"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -375,7 +311,7 @@ SkinnedMeshRenderer:
 --- !u!1 &1002
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000002
+  m_EntityGuid: d1000000000000000000000000000002
   m_Name: "Hair"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -551,8 +487,8 @@ SkinnedMeshRenderer:
 --- !u!1 &1003
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000003
-  m_Name: "Root"
+  m_EntityGuid: d1000000000000000000000000000003
+  m_Name: "Character"
   m_IsActive: 1
   m_TagString: "Untagged"
   m_Layer: 0
@@ -585,6 +521,7 @@ MonoBehaviour:
   m_TypeName: "Animator"
   m_Enabled: 1
   m_Clips:
+  - {fileID: 0, guid: 68bb6de3db5149dc809d45131de36360, type: 3}
   - {fileID: 0, guid: 05bb7af621cc49039321ec4a90086952, type: 3}
   m_CurrentClip: 0
   m_Speed: 1
@@ -597,7 +534,7 @@ MonoBehaviour:
 --- !u!1 &1004
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000004
+  m_EntityGuid: d1000000000000000000000000000004
   m_Name: "J_Bip_C_Hips"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -625,7 +562,7 @@ MonoBehaviour:
 --- !u!1 &1005
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000005
+  m_EntityGuid: d1000000000000000000000000000005
   m_Name: "J_Aim_L_UpperLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -653,7 +590,7 @@ MonoBehaviour:
 --- !u!1 &1006
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000006
+  m_EntityGuid: d1000000000000000000000000000006
   m_Name: "J_Roll_L_UpperLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -681,7 +618,7 @@ MonoBehaviour:
 --- !u!1 &1007
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000007
+  m_EntityGuid: d1000000000000000000000000000007
   m_Name: "J_Sec_L_TopsUpperLegBack"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -709,7 +646,7 @@ MonoBehaviour:
 --- !u!1 &1008
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000008
+  m_EntityGuid: d1000000000000000000000000000008
   m_Name: "J_Sec_L_TopsUpperLegBack_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -737,7 +674,7 @@ MonoBehaviour:
 --- !u!1 &1009
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000009
+  m_EntityGuid: d1000000000000000000000000000009
   m_Name: "J_Sec_L_TopsUpperLegFront"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -765,7 +702,7 @@ MonoBehaviour:
 --- !u!1 &1010
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000000a
+  m_EntityGuid: d100000000000000000000000000000a
   m_Name: "J_Sec_L_TopsUpperLegFront_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -793,7 +730,7 @@ MonoBehaviour:
 --- !u!1 &1011
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000000b
+  m_EntityGuid: d100000000000000000000000000000b
   m_Name: "J_Sec_L_TopsUpperLegSide"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -821,7 +758,7 @@ MonoBehaviour:
 --- !u!1 &1012
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000000c
+  m_EntityGuid: d100000000000000000000000000000c
   m_Name: "J_Sec_L_TopsUpperLegSide_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -849,7 +786,7 @@ MonoBehaviour:
 --- !u!1 &1013
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000000d
+  m_EntityGuid: d100000000000000000000000000000d
   m_Name: "J_Aim_R_UpperLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -877,7 +814,7 @@ MonoBehaviour:
 --- !u!1 &1014
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000000e
+  m_EntityGuid: d100000000000000000000000000000e
   m_Name: "J_Roll_R_UpperLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -905,7 +842,7 @@ MonoBehaviour:
 --- !u!1 &1015
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000000f
+  m_EntityGuid: d100000000000000000000000000000f
   m_Name: "J_Sec_R_TopsUpperLegBack"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -933,7 +870,7 @@ MonoBehaviour:
 --- !u!1 &1016
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000010
+  m_EntityGuid: d1000000000000000000000000000010
   m_Name: "J_Sec_R_TopsUpperLegBack_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -961,7 +898,7 @@ MonoBehaviour:
 --- !u!1 &1017
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000011
+  m_EntityGuid: d1000000000000000000000000000011
   m_Name: "J_Sec_R_TopsUpperLegFront"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -989,7 +926,7 @@ MonoBehaviour:
 --- !u!1 &1018
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000012
+  m_EntityGuid: d1000000000000000000000000000012
   m_Name: "J_Sec_R_TopsUpperLegFront_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1017,7 +954,7 @@ MonoBehaviour:
 --- !u!1 &1019
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000013
+  m_EntityGuid: d1000000000000000000000000000013
   m_Name: "J_Sec_R_TopsUpperLegSide"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1045,7 +982,7 @@ MonoBehaviour:
 --- !u!1 &1020
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000014
+  m_EntityGuid: d1000000000000000000000000000014
   m_Name: "J_Sec_R_TopsUpperLegSide_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1073,7 +1010,7 @@ MonoBehaviour:
 --- !u!1 &1021
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000015
+  m_EntityGuid: d1000000000000000000000000000015
   m_Name: "J_Bip_C_Spine"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1101,7 +1038,7 @@ MonoBehaviour:
 --- !u!1 &1022
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000016
+  m_EntityGuid: d1000000000000000000000000000016
   m_Name: "J_Bip_C_Chest"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1129,7 +1066,7 @@ MonoBehaviour:
 --- !u!1 &1023
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000017
+  m_EntityGuid: d1000000000000000000000000000017
   m_Name: "J_Bip_C_UpperChest"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1157,7 +1094,7 @@ MonoBehaviour:
 --- !u!1 &1024
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000018
+  m_EntityGuid: d1000000000000000000000000000018
   m_Name: "J_Bip_C_Neck"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1185,7 +1122,7 @@ MonoBehaviour:
 --- !u!1 &1025
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000019
+  m_EntityGuid: d1000000000000000000000000000019
   m_Name: "J_Bip_C_Head"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1213,7 +1150,7 @@ MonoBehaviour:
 --- !u!1 &1026
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000001a
+  m_EntityGuid: d100000000000000000000000000001a
   m_Name: "J_Adj_L_FaceEye"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1241,7 +1178,7 @@ MonoBehaviour:
 --- !u!1 &1027
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000001b
+  m_EntityGuid: d100000000000000000000000000001b
   m_Name: "J_Adj_R_FaceEye"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1269,7 +1206,7 @@ MonoBehaviour:
 --- !u!1 &1028
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000001c
+  m_EntityGuid: d100000000000000000000000000001c
   m_Name: "J_Bip_C_Head_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1297,7 +1234,7 @@ MonoBehaviour:
 --- !u!1 &1029
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000001d
+  m_EntityGuid: d100000000000000000000000000001d
   m_Name: "J_Sec_Hair1_01"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1325,7 +1262,7 @@ MonoBehaviour:
 --- !u!1 &1030
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000001e
+  m_EntityGuid: d100000000000000000000000000001e
   m_Name: "J_Sec_Hair2_01"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1353,7 +1290,7 @@ MonoBehaviour:
 --- !u!1 &1031
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000001f
+  m_EntityGuid: d100000000000000000000000000001f
   m_Name: "J_Sec_Hair2_01_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1381,7 +1318,7 @@ MonoBehaviour:
 --- !u!1 &1032
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000020
+  m_EntityGuid: d1000000000000000000000000000020
   m_Name: "J_Sec_Hair1_02"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1409,7 +1346,7 @@ MonoBehaviour:
 --- !u!1 &1033
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000021
+  m_EntityGuid: d1000000000000000000000000000021
   m_Name: "J_Sec_Hair2_02"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1437,7 +1374,7 @@ MonoBehaviour:
 --- !u!1 &1034
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000022
+  m_EntityGuid: d1000000000000000000000000000022
   m_Name: "J_Sec_Hair2_02_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1465,7 +1402,7 @@ MonoBehaviour:
 --- !u!1 &1035
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000023
+  m_EntityGuid: d1000000000000000000000000000023
   m_Name: "J_Sec_Hair1_03"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1493,7 +1430,7 @@ MonoBehaviour:
 --- !u!1 &1036
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000024
+  m_EntityGuid: d1000000000000000000000000000024
   m_Name: "J_Sec_Hair2_03"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1521,7 +1458,7 @@ MonoBehaviour:
 --- !u!1 &1037
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000025
+  m_EntityGuid: d1000000000000000000000000000025
   m_Name: "J_Sec_Hair2_03_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1549,7 +1486,7 @@ MonoBehaviour:
 --- !u!1 &1038
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000026
+  m_EntityGuid: d1000000000000000000000000000026
   m_Name: "J_Sec_Hair1_04"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1577,7 +1514,7 @@ MonoBehaviour:
 --- !u!1 &1039
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000027
+  m_EntityGuid: d1000000000000000000000000000027
   m_Name: "J_Sec_Hair2_04"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1605,7 +1542,7 @@ MonoBehaviour:
 --- !u!1 &1040
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000028
+  m_EntityGuid: d1000000000000000000000000000028
   m_Name: "J_Sec_Hair2_04_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1633,7 +1570,7 @@ MonoBehaviour:
 --- !u!1 &1041
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000029
+  m_EntityGuid: d1000000000000000000000000000029
   m_Name: "J_Sec_Hair1_05"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1661,7 +1598,7 @@ MonoBehaviour:
 --- !u!1 &1042
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000002a
+  m_EntityGuid: d100000000000000000000000000002a
   m_Name: "J_Sec_Hair2_05"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1689,7 +1626,7 @@ MonoBehaviour:
 --- !u!1 &1043
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000002b
+  m_EntityGuid: d100000000000000000000000000002b
   m_Name: "J_Sec_Hair3_05"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1717,7 +1654,7 @@ MonoBehaviour:
 --- !u!1 &1044
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000002c
+  m_EntityGuid: d100000000000000000000000000002c
   m_Name: "J_Sec_Hair4_05"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1745,7 +1682,7 @@ MonoBehaviour:
 --- !u!1 &1045
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000002d
+  m_EntityGuid: d100000000000000000000000000002d
   m_Name: "J_Sec_Hair5_05"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1773,7 +1710,7 @@ MonoBehaviour:
 --- !u!1 &1046
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000002e
+  m_EntityGuid: d100000000000000000000000000002e
   m_Name: "J_Sec_Hair6_05"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1801,7 +1738,7 @@ MonoBehaviour:
 --- !u!1 &1047
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000002f
+  m_EntityGuid: d100000000000000000000000000002f
   m_Name: "J_Sec_Hair6_05_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1829,7 +1766,7 @@ MonoBehaviour:
 --- !u!1 &1048
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000030
+  m_EntityGuid: d1000000000000000000000000000030
   m_Name: "J_Sec_Hair1_06"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1857,7 +1794,7 @@ MonoBehaviour:
 --- !u!1 &1049
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000031
+  m_EntityGuid: d1000000000000000000000000000031
   m_Name: "J_Sec_Hair2_06"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1885,7 +1822,7 @@ MonoBehaviour:
 --- !u!1 &1050
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000032
+  m_EntityGuid: d1000000000000000000000000000032
   m_Name: "J_Sec_Hair3_06"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1913,7 +1850,7 @@ MonoBehaviour:
 --- !u!1 &1051
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000033
+  m_EntityGuid: d1000000000000000000000000000033
   m_Name: "J_Sec_Hair4_06"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1941,7 +1878,7 @@ MonoBehaviour:
 --- !u!1 &1052
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000034
+  m_EntityGuid: d1000000000000000000000000000034
   m_Name: "J_Sec_Hair5_06"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1969,7 +1906,7 @@ MonoBehaviour:
 --- !u!1 &1053
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000035
+  m_EntityGuid: d1000000000000000000000000000035
   m_Name: "J_Sec_Hair5_06_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -1997,7 +1934,7 @@ MonoBehaviour:
 --- !u!1 &1054
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000036
+  m_EntityGuid: d1000000000000000000000000000036
   m_Name: "J_Sec_Hair1_07"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2025,7 +1962,7 @@ MonoBehaviour:
 --- !u!1 &1055
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000037
+  m_EntityGuid: d1000000000000000000000000000037
   m_Name: "J_Sec_Hair2_07"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2053,7 +1990,7 @@ MonoBehaviour:
 --- !u!1 &1056
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000038
+  m_EntityGuid: d1000000000000000000000000000038
   m_Name: "J_Sec_Hair3_07"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2081,7 +2018,7 @@ MonoBehaviour:
 --- !u!1 &1057
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000039
+  m_EntityGuid: d1000000000000000000000000000039
   m_Name: "J_Sec_Hair4_07"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2109,7 +2046,7 @@ MonoBehaviour:
 --- !u!1 &1058
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000003a
+  m_EntityGuid: d100000000000000000000000000003a
   m_Name: "J_Sec_Hair5_07"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2137,7 +2074,7 @@ MonoBehaviour:
 --- !u!1 &1059
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000003b
+  m_EntityGuid: d100000000000000000000000000003b
   m_Name: "J_Sec_Hair5_07_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2165,7 +2102,7 @@ MonoBehaviour:
 --- !u!1 &1060
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000003c
+  m_EntityGuid: d100000000000000000000000000003c
   m_Name: "J_Sec_Hair1_08"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2193,7 +2130,7 @@ MonoBehaviour:
 --- !u!1 &1061
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000003d
+  m_EntityGuid: d100000000000000000000000000003d
   m_Name: "J_Sec_Hair2_08"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2221,7 +2158,7 @@ MonoBehaviour:
 --- !u!1 &1062
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000003e
+  m_EntityGuid: d100000000000000000000000000003e
   m_Name: "J_Sec_Hair3_08"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2249,7 +2186,7 @@ MonoBehaviour:
 --- !u!1 &1063
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000003f
+  m_EntityGuid: d100000000000000000000000000003f
   m_Name: "J_Sec_Hair4_08"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2277,7 +2214,7 @@ MonoBehaviour:
 --- !u!1 &1064
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000040
+  m_EntityGuid: d1000000000000000000000000000040
   m_Name: "J_Sec_Hair5_08"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2305,7 +2242,7 @@ MonoBehaviour:
 --- !u!1 &1065
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000041
+  m_EntityGuid: d1000000000000000000000000000041
   m_Name: "J_Sec_Hair5_08_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2333,7 +2270,7 @@ MonoBehaviour:
 --- !u!1 &1066
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000042
+  m_EntityGuid: d1000000000000000000000000000042
   m_Name: "J_Sec_Hair1_09"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2361,7 +2298,7 @@ MonoBehaviour:
 --- !u!1 &1067
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000043
+  m_EntityGuid: d1000000000000000000000000000043
   m_Name: "J_Sec_Hair2_09"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2389,7 +2326,7 @@ MonoBehaviour:
 --- !u!1 &1068
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000044
+  m_EntityGuid: d1000000000000000000000000000044
   m_Name: "J_Sec_Hair3_09"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2417,7 +2354,7 @@ MonoBehaviour:
 --- !u!1 &1069
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000045
+  m_EntityGuid: d1000000000000000000000000000045
   m_Name: "J_Sec_Hair4_09"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2445,7 +2382,7 @@ MonoBehaviour:
 --- !u!1 &1070
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000046
+  m_EntityGuid: d1000000000000000000000000000046
   m_Name: "J_Sec_Hair5_09"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2473,7 +2410,7 @@ MonoBehaviour:
 --- !u!1 &1071
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000047
+  m_EntityGuid: d1000000000000000000000000000047
   m_Name: "J_Sec_Hair5_09_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2501,7 +2438,7 @@ MonoBehaviour:
 --- !u!1 &1072
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000048
+  m_EntityGuid: d1000000000000000000000000000048
   m_Name: "J_Sec_Hair1_10"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2529,7 +2466,7 @@ MonoBehaviour:
 --- !u!1 &1073
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000049
+  m_EntityGuid: d1000000000000000000000000000049
   m_Name: "J_Sec_Hair2_10"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2557,7 +2494,7 @@ MonoBehaviour:
 --- !u!1 &1074
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000004a
+  m_EntityGuid: d100000000000000000000000000004a
   m_Name: "J_Sec_Hair3_10"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2585,7 +2522,7 @@ MonoBehaviour:
 --- !u!1 &1075
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000004b
+  m_EntityGuid: d100000000000000000000000000004b
   m_Name: "J_Sec_Hair4_10"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2613,7 +2550,7 @@ MonoBehaviour:
 --- !u!1 &1076
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000004c
+  m_EntityGuid: d100000000000000000000000000004c
   m_Name: "J_Sec_Hair5_10"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2641,7 +2578,7 @@ MonoBehaviour:
 --- !u!1 &1077
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000004d
+  m_EntityGuid: d100000000000000000000000000004d
   m_Name: "J_Sec_Hair5_10_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2669,7 +2606,7 @@ MonoBehaviour:
 --- !u!1 &1078
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000004e
+  m_EntityGuid: d100000000000000000000000000004e
   m_Name: "J_Sec_Hair1_11"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2697,7 +2634,7 @@ MonoBehaviour:
 --- !u!1 &1079
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000004f
+  m_EntityGuid: d100000000000000000000000000004f
   m_Name: "J_Sec_Hair2_11"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2725,7 +2662,7 @@ MonoBehaviour:
 --- !u!1 &1080
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000050
+  m_EntityGuid: d1000000000000000000000000000050
   m_Name: "J_Sec_Hair3_11"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2753,7 +2690,7 @@ MonoBehaviour:
 --- !u!1 &1081
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000051
+  m_EntityGuid: d1000000000000000000000000000051
   m_Name: "J_Sec_Hair4_11"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2781,7 +2718,7 @@ MonoBehaviour:
 --- !u!1 &1082
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000052
+  m_EntityGuid: d1000000000000000000000000000052
   m_Name: "J_Sec_Hair4_11_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2809,7 +2746,7 @@ MonoBehaviour:
 --- !u!1 &1083
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000053
+  m_EntityGuid: d1000000000000000000000000000053
   m_Name: "J_Sec_Hair1_12"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2837,7 +2774,7 @@ MonoBehaviour:
 --- !u!1 &1084
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000054
+  m_EntityGuid: d1000000000000000000000000000054
   m_Name: "J_Sec_Hair2_12"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2865,7 +2802,7 @@ MonoBehaviour:
 --- !u!1 &1085
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000055
+  m_EntityGuid: d1000000000000000000000000000055
   m_Name: "J_Sec_Hair3_12"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2893,7 +2830,7 @@ MonoBehaviour:
 --- !u!1 &1086
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000056
+  m_EntityGuid: d1000000000000000000000000000056
   m_Name: "J_Sec_Hair4_12"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2921,7 +2858,7 @@ MonoBehaviour:
 --- !u!1 &1087
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000057
+  m_EntityGuid: d1000000000000000000000000000057
   m_Name: "J_Sec_Hair4_12_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2949,7 +2886,7 @@ MonoBehaviour:
 --- !u!1 &1088
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000058
+  m_EntityGuid: d1000000000000000000000000000058
   m_Name: "J_Bip_L_Shoulder"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -2977,7 +2914,7 @@ MonoBehaviour:
 --- !u!1 &1089
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000059
+  m_EntityGuid: d1000000000000000000000000000059
   m_Name: "J_Aim_L_Shoulder"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3005,7 +2942,7 @@ MonoBehaviour:
 --- !u!1 &1090
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000005a
+  m_EntityGuid: d100000000000000000000000000005a
   m_Name: "J_Roll_L_UpperArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3033,7 +2970,7 @@ MonoBehaviour:
 --- !u!1 &1091
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000005b
+  m_EntityGuid: d100000000000000000000000000005b
   m_Name: "J_Aim_L_TopsUpperArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3061,7 +2998,7 @@ MonoBehaviour:
 --- !u!1 &1092
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000005c
+  m_EntityGuid: d100000000000000000000000000005c
   m_Name: "J_Sec_L_TopsUpperArmInside"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3089,7 +3026,7 @@ MonoBehaviour:
 --- !u!1 &1093
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000005d
+  m_EntityGuid: d100000000000000000000000000005d
   m_Name: "J_Sec_L_TopsUpperArmInside_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3117,7 +3054,7 @@ MonoBehaviour:
 --- !u!1 &1094
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000005e
+  m_EntityGuid: d100000000000000000000000000005e
   m_Name: "J_Sec_L_TopsUpperArmOutside"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3145,7 +3082,7 @@ MonoBehaviour:
 --- !u!1 &1095
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000005f
+  m_EntityGuid: d100000000000000000000000000005f
   m_Name: "J_Sec_L_TopsUpperArmOutside_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3173,7 +3110,7 @@ MonoBehaviour:
 --- !u!1 &1096
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000060
+  m_EntityGuid: d1000000000000000000000000000060
   m_Name: "J_Bip_L_UpperArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3201,7 +3138,7 @@ MonoBehaviour:
 --- !u!1 &1097
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000061
+  m_EntityGuid: d1000000000000000000000000000061
   m_Name: "J_Bip_L_LowerArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3229,7 +3166,7 @@ MonoBehaviour:
 --- !u!1 &1098
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000062
+  m_EntityGuid: d1000000000000000000000000000062
   m_Name: "J_Bip_L_Hand"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3257,7 +3194,7 @@ MonoBehaviour:
 --- !u!1 &1099
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000063
+  m_EntityGuid: d1000000000000000000000000000063
   m_Name: "J_Bip_L_Index1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3285,7 +3222,7 @@ MonoBehaviour:
 --- !u!1 &1100
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000064
+  m_EntityGuid: d1000000000000000000000000000064
   m_Name: "J_Bip_L_Index2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3313,7 +3250,7 @@ MonoBehaviour:
 --- !u!1 &1101
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000065
+  m_EntityGuid: d1000000000000000000000000000065
   m_Name: "J_Bip_L_Index3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3341,7 +3278,7 @@ MonoBehaviour:
 --- !u!1 &1102
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000066
+  m_EntityGuid: d1000000000000000000000000000066
   m_Name: "J_Bip_L_Index3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3369,7 +3306,7 @@ MonoBehaviour:
 --- !u!1 &1103
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000067
+  m_EntityGuid: d1000000000000000000000000000067
   m_Name: "J_Bip_L_Little1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3397,7 +3334,7 @@ MonoBehaviour:
 --- !u!1 &1104
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000068
+  m_EntityGuid: d1000000000000000000000000000068
   m_Name: "J_Bip_L_Little2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3425,7 +3362,7 @@ MonoBehaviour:
 --- !u!1 &1105
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000069
+  m_EntityGuid: d1000000000000000000000000000069
   m_Name: "J_Bip_L_Little3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3453,7 +3390,7 @@ MonoBehaviour:
 --- !u!1 &1106
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000006a
+  m_EntityGuid: d100000000000000000000000000006a
   m_Name: "J_Bip_L_Little3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3481,7 +3418,7 @@ MonoBehaviour:
 --- !u!1 &1107
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000006b
+  m_EntityGuid: d100000000000000000000000000006b
   m_Name: "J_Bip_L_Middle1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3509,7 +3446,7 @@ MonoBehaviour:
 --- !u!1 &1108
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000006c
+  m_EntityGuid: d100000000000000000000000000006c
   m_Name: "J_Bip_L_Middle2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3537,7 +3474,7 @@ MonoBehaviour:
 --- !u!1 &1109
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000006d
+  m_EntityGuid: d100000000000000000000000000006d
   m_Name: "J_Bip_L_Middle3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3565,7 +3502,7 @@ MonoBehaviour:
 --- !u!1 &1110
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000006e
+  m_EntityGuid: d100000000000000000000000000006e
   m_Name: "J_Bip_L_Middle3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3593,7 +3530,7 @@ MonoBehaviour:
 --- !u!1 &1111
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000006f
+  m_EntityGuid: d100000000000000000000000000006f
   m_Name: "J_Bip_L_Ring1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3621,7 +3558,7 @@ MonoBehaviour:
 --- !u!1 &1112
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000070
+  m_EntityGuid: d1000000000000000000000000000070
   m_Name: "J_Bip_L_Ring2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3649,7 +3586,7 @@ MonoBehaviour:
 --- !u!1 &1113
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000071
+  m_EntityGuid: d1000000000000000000000000000071
   m_Name: "J_Bip_L_Ring3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3677,7 +3614,7 @@ MonoBehaviour:
 --- !u!1 &1114
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000072
+  m_EntityGuid: d1000000000000000000000000000072
   m_Name: "J_Bip_L_Ring3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3705,7 +3642,7 @@ MonoBehaviour:
 --- !u!1 &1115
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000073
+  m_EntityGuid: d1000000000000000000000000000073
   m_Name: "J_Bip_L_Thumb1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3733,7 +3670,7 @@ MonoBehaviour:
 --- !u!1 &1116
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000074
+  m_EntityGuid: d1000000000000000000000000000074
   m_Name: "J_Bip_L_Thumb2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3761,7 +3698,7 @@ MonoBehaviour:
 --- !u!1 &1117
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000075
+  m_EntityGuid: d1000000000000000000000000000075
   m_Name: "J_Bip_L_Thumb3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3789,7 +3726,7 @@ MonoBehaviour:
 --- !u!1 &1118
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000076
+  m_EntityGuid: d1000000000000000000000000000076
   m_Name: "J_Bip_L_Thumb3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3817,7 +3754,7 @@ MonoBehaviour:
 --- !u!1 &1119
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000077
+  m_EntityGuid: d1000000000000000000000000000077
   m_Name: "J_Roll_L_Hand"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3845,7 +3782,7 @@ MonoBehaviour:
 --- !u!1 &1120
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000078
+  m_EntityGuid: d1000000000000000000000000000078
   m_Name: "J_Roll_L_LowerArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3873,7 +3810,7 @@ MonoBehaviour:
 --- !u!1 &1121
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000079
+  m_EntityGuid: d1000000000000000000000000000079
   m_Name: "J_Roll_L_Elbow"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3901,7 +3838,7 @@ MonoBehaviour:
 --- !u!1 &1122
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000007a
+  m_EntityGuid: d100000000000000000000000000007a
   m_Name: "J_Bip_R_Shoulder"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3929,7 +3866,7 @@ MonoBehaviour:
 --- !u!1 &1123
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000007b
+  m_EntityGuid: d100000000000000000000000000007b
   m_Name: "J_Aim_R_Shoulder"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3957,7 +3894,7 @@ MonoBehaviour:
 --- !u!1 &1124
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000007c
+  m_EntityGuid: d100000000000000000000000000007c
   m_Name: "J_Roll_R_UpperArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -3985,7 +3922,7 @@ MonoBehaviour:
 --- !u!1 &1125
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000007d
+  m_EntityGuid: d100000000000000000000000000007d
   m_Name: "J_Aim_R_TopsUpperArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4013,7 +3950,7 @@ MonoBehaviour:
 --- !u!1 &1126
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000007e
+  m_EntityGuid: d100000000000000000000000000007e
   m_Name: "J_Sec_R_TopsUpperArmInside"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4041,7 +3978,7 @@ MonoBehaviour:
 --- !u!1 &1127
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000007f
+  m_EntityGuid: d100000000000000000000000000007f
   m_Name: "J_Sec_R_TopsUpperArmInside_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4069,7 +4006,7 @@ MonoBehaviour:
 --- !u!1 &1128
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000080
+  m_EntityGuid: d1000000000000000000000000000080
   m_Name: "J_Sec_R_TopsUpperArmOutside"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4097,7 +4034,7 @@ MonoBehaviour:
 --- !u!1 &1129
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000081
+  m_EntityGuid: d1000000000000000000000000000081
   m_Name: "J_Sec_R_TopsUpperArmOutside_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4125,7 +4062,7 @@ MonoBehaviour:
 --- !u!1 &1130
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000082
+  m_EntityGuid: d1000000000000000000000000000082
   m_Name: "J_Bip_R_UpperArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4153,7 +4090,7 @@ MonoBehaviour:
 --- !u!1 &1131
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000083
+  m_EntityGuid: d1000000000000000000000000000083
   m_Name: "J_Bip_R_LowerArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4181,7 +4118,7 @@ MonoBehaviour:
 --- !u!1 &1132
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000084
+  m_EntityGuid: d1000000000000000000000000000084
   m_Name: "J_Bip_R_Hand"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4209,7 +4146,7 @@ MonoBehaviour:
 --- !u!1 &1133
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000085
+  m_EntityGuid: d1000000000000000000000000000085
   m_Name: "J_Bip_R_Index1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4237,7 +4174,7 @@ MonoBehaviour:
 --- !u!1 &1134
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000086
+  m_EntityGuid: d1000000000000000000000000000086
   m_Name: "J_Bip_R_Index2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4265,7 +4202,7 @@ MonoBehaviour:
 --- !u!1 &1135
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000087
+  m_EntityGuid: d1000000000000000000000000000087
   m_Name: "J_Bip_R_Index3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4293,7 +4230,7 @@ MonoBehaviour:
 --- !u!1 &1136
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000088
+  m_EntityGuid: d1000000000000000000000000000088
   m_Name: "J_Bip_R_Index3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4321,7 +4258,7 @@ MonoBehaviour:
 --- !u!1 &1137
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000089
+  m_EntityGuid: d1000000000000000000000000000089
   m_Name: "J_Bip_R_Little1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4349,7 +4286,7 @@ MonoBehaviour:
 --- !u!1 &1138
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000008a
+  m_EntityGuid: d100000000000000000000000000008a
   m_Name: "J_Bip_R_Little2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4377,7 +4314,7 @@ MonoBehaviour:
 --- !u!1 &1139
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000008b
+  m_EntityGuid: d100000000000000000000000000008b
   m_Name: "J_Bip_R_Little3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4405,7 +4342,7 @@ MonoBehaviour:
 --- !u!1 &1140
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000008c
+  m_EntityGuid: d100000000000000000000000000008c
   m_Name: "J_Bip_R_Little3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4433,7 +4370,7 @@ MonoBehaviour:
 --- !u!1 &1141
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000008d
+  m_EntityGuid: d100000000000000000000000000008d
   m_Name: "J_Bip_R_Middle1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4461,7 +4398,7 @@ MonoBehaviour:
 --- !u!1 &1142
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000008e
+  m_EntityGuid: d100000000000000000000000000008e
   m_Name: "J_Bip_R_Middle2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4489,7 +4426,7 @@ MonoBehaviour:
 --- !u!1 &1143
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000008f
+  m_EntityGuid: d100000000000000000000000000008f
   m_Name: "J_Bip_R_Middle3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4517,7 +4454,7 @@ MonoBehaviour:
 --- !u!1 &1144
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000090
+  m_EntityGuid: d1000000000000000000000000000090
   m_Name: "J_Bip_R_Middle3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4545,7 +4482,7 @@ MonoBehaviour:
 --- !u!1 &1145
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000091
+  m_EntityGuid: d1000000000000000000000000000091
   m_Name: "J_Bip_R_Ring1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4573,7 +4510,7 @@ MonoBehaviour:
 --- !u!1 &1146
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000092
+  m_EntityGuid: d1000000000000000000000000000092
   m_Name: "J_Bip_R_Ring2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4601,7 +4538,7 @@ MonoBehaviour:
 --- !u!1 &1147
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000093
+  m_EntityGuid: d1000000000000000000000000000093
   m_Name: "J_Bip_R_Ring3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4629,7 +4566,7 @@ MonoBehaviour:
 --- !u!1 &1148
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000094
+  m_EntityGuid: d1000000000000000000000000000094
   m_Name: "J_Bip_R_Ring3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4657,7 +4594,7 @@ MonoBehaviour:
 --- !u!1 &1149
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000095
+  m_EntityGuid: d1000000000000000000000000000095
   m_Name: "J_Bip_R_Thumb1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4685,7 +4622,7 @@ MonoBehaviour:
 --- !u!1 &1150
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000096
+  m_EntityGuid: d1000000000000000000000000000096
   m_Name: "J_Bip_R_Thumb2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4713,7 +4650,7 @@ MonoBehaviour:
 --- !u!1 &1151
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000097
+  m_EntityGuid: d1000000000000000000000000000097
   m_Name: "J_Bip_R_Thumb3"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4741,7 +4678,7 @@ MonoBehaviour:
 --- !u!1 &1152
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000098
+  m_EntityGuid: d1000000000000000000000000000098
   m_Name: "J_Bip_R_Thumb3_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4769,7 +4706,7 @@ MonoBehaviour:
 --- !u!1 &1153
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c2000000000000000000000000000099
+  m_EntityGuid: d1000000000000000000000000000099
   m_Name: "J_Roll_R_Hand"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4797,7 +4734,7 @@ MonoBehaviour:
 --- !u!1 &1154
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000009a
+  m_EntityGuid: d100000000000000000000000000009a
   m_Name: "J_Roll_R_LowerArm"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4825,7 +4762,7 @@ MonoBehaviour:
 --- !u!1 &1155
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000009b
+  m_EntityGuid: d100000000000000000000000000009b
   m_Name: "J_Roll_R_Elbow"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4853,7 +4790,7 @@ MonoBehaviour:
 --- !u!1 &1156
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000009c
+  m_EntityGuid: d100000000000000000000000000009c
   m_Name: "J_Sec_L_Bust1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4881,7 +4818,7 @@ MonoBehaviour:
 --- !u!1 &1157
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000009d
+  m_EntityGuid: d100000000000000000000000000009d
   m_Name: "J_Sec_L_Bust2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4909,7 +4846,7 @@ MonoBehaviour:
 --- !u!1 &1158
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000009e
+  m_EntityGuid: d100000000000000000000000000009e
   m_Name: "J_Sec_R_Bust1"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4937,7 +4874,7 @@ MonoBehaviour:
 --- !u!1 &1159
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c200000000000000000000000000009f
+  m_EntityGuid: d100000000000000000000000000009f
   m_Name: "J_Sec_R_Bust2"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4965,7 +4902,7 @@ MonoBehaviour:
 --- !u!1 &1160
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a0
+  m_EntityGuid: d10000000000000000000000000000a0
   m_Name: "J_Bip_L_UpperLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -4993,7 +4930,7 @@ MonoBehaviour:
 --- !u!1 &1161
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a1
+  m_EntityGuid: d10000000000000000000000000000a1
   m_Name: "J_Bip_L_LowerLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5021,7 +4958,7 @@ MonoBehaviour:
 --- !u!1 &1162
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a2
+  m_EntityGuid: d10000000000000000000000000000a2
   m_Name: "J_Bip_L_Foot"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5049,7 +4986,7 @@ MonoBehaviour:
 --- !u!1 &1163
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a3
+  m_EntityGuid: d10000000000000000000000000000a3
   m_Name: "J_Bip_L_ToeBase"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5077,7 +5014,7 @@ MonoBehaviour:
 --- !u!1 &1164
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a4
+  m_EntityGuid: d10000000000000000000000000000a4
   m_Name: "J_Bip_L_ToeBase_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5105,7 +5042,7 @@ MonoBehaviour:
 --- !u!1 &1165
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a5
+  m_EntityGuid: d10000000000000000000000000000a5
   m_Name: "J_Bip_R_UpperLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5133,7 +5070,7 @@ MonoBehaviour:
 --- !u!1 &1166
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a6
+  m_EntityGuid: d10000000000000000000000000000a6
   m_Name: "J_Bip_R_LowerLeg"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5161,7 +5098,7 @@ MonoBehaviour:
 --- !u!1 &1167
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a7
+  m_EntityGuid: d10000000000000000000000000000a7
   m_Name: "J_Bip_R_Foot"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5189,7 +5126,7 @@ MonoBehaviour:
 --- !u!1 &1168
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a8
+  m_EntityGuid: d10000000000000000000000000000a8
   m_Name: "J_Bip_R_ToeBase"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5217,7 +5154,7 @@ MonoBehaviour:
 --- !u!1 &1169
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000a9
+  m_EntityGuid: d10000000000000000000000000000a9
   m_Name: "J_Bip_R_ToeBase_end"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5245,7 +5182,7 @@ MonoBehaviour:
 --- !u!1 &1170
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c20000000000000000000000000000aa
+  m_EntityGuid: d10000000000000000000000000000aa
   m_Name: "secondary"
   m_IsActive: 1
   m_TagString: "Untagged"
@@ -5270,64 +5207,1806 @@ MonoBehaviour:
   m_TypeName: "VrmNodeReference"
   m_Vrm: {fileID: 0, guid: 9b4f2c5049334d91b4e4f0cc717064b8, type: 3}
   m_NodeIndex: 170
---- !u!1 &7
+--- !u!1 &1
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c1000000000000000000000000000106
-  m_Name: "Point Light"
+  m_EntityGuid: d2000000000000000000000000000001
+  m_Name: "Main Camera"
   m_IsActive: 1
   m_TagString: "Untagged"
   m_Layer: 0
   m_StaticEditorFlags: 0
   m_Component:
-  - component: {fileID: 71}
-  - component: {fileID: 72}
---- !u!4 &71
+  - component: {fileID: 11}
+  - component: {fileID: 12}
+  - component: {fileID: 13}
+--- !u!4 &11
 Transform:
   serializedVersion: 1
-  m_GameObject: {fileID: 7}
-  m_LocalPosition: {x: -0.8, y: 1.4, z: -0.8}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 1.6, z: -5}
+  m_LocalRotation: {x: -0.087156, y: 0, z: 0, w: 0.996195}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
---- !u!108 &72
-Light:
+--- !u!20 &12
+Camera:
   serializedVersion: 1
-  m_GameObject: {fileID: 7}
+  m_GameObject: {fileID: 1}
   m_Enabled: 1
-  m_Type: 2
-  m_Range: 6
-  m_Color: {r: 0.4, g: 0.6, b: 1, a: 1}
-  m_Intensity: 300
-  m_ShadowType: 0
---- !u!1 &6000
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 1000
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+--- !u!114 &13
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_TypeName: "OrbitCamera"
+  m_Target: {fileID: 1003}
+--- !u!1 &3
 GameObject:
   serializedVersion: 1
-  m_EntityGuid: c3000000000000000000000000006000
+  m_EntityGuid: d2000000000000000000000000000003
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 31}
+  - component: {fileID: 32}
+--- !u!4 &31
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0, y: 0.887011, z: 0.461749, w: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &32
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Type: 1
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 20000
+  m_ShadowType: 1
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d2000000000000000000000000000005
   m_Name: "Time Of Day"
   m_IsActive: 1
   m_TagString: "Untagged"
   m_Layer: 0
   m_StaticEditorFlags: 0
   m_Component:
-  - component: {fileID: 6001}
-  - component: {fileID: 6002}
---- !u!4 &6001
+  - component: {fileID: 51}
+  - component: {fileID: 52}
+--- !u!4 &51
 Transform:
   serializedVersion: 1
-  m_GameObject: {fileID: 6000}
+  m_GameObject: {fileID: 5}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
---- !u!114 &6002
+--- !u!114 &52
 MonoBehaviour:
   serializedVersion: 1
-  m_GameObject: {fileID: 6000}
+  m_GameObject: {fileID: 5}
   m_TypeName: "TimeOfDay"
   m_Time: 0
   m_DayLength: 120
-  m_SunSource: {fileID: 2}
+  m_SunSource: {fileID: 3}
   m_OrbitTilt: 35
+--- !u!1 &9
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d2000000000000000000000000000009
+  m_Name: "Global Volume"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 91}
+  - component: {fileID: 92}
+--- !u!4 &91
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &92
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_TypeName: "Volume"
+  m_Enabled: 1
+  m_Mode: 0
+  m_Shape: 0
+  m_BlendDistance: 0
+  m_Weight: 1
+  m_Priority: 0
+  m_Profile: "Assets/Scenes/demo_outdoor.volumeprofile"
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Radius: 0.5
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d2000000000000000000000000000002
+  m_Name: "Ground"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 21}
+  - component: {fileID: 22}
+  - component: {fileID: 23}
+--- !u!4 &21
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 100, y: 1, z: 100}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &22
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 0}
+--- !u!23 &23
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: de000000000000000000000000000003, type: 2}
+--- !u!1 &10000
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000000
+  m_Name: "Rock_1_D_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10001}
+  - component: {fileID: 10002}
+  - component: {fileID: 10003}
+--- !u!4 &10001
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10000}
+  m_LocalPosition: {x: -9.260082, y: 0, z: 5.436376}
+  m_LocalRotation: {x: 0, y: 0.825117, z: 0, w: 0.564962}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10002
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10000}
+  m_Mesh: {fileID: 4300000, guid: 924977d773ab44adafee24b2e34f5dbe, type: 3}
+--- !u!23 &10003
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10000}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 924977d773ab44adafee24b2e34f5dbe, type: 2}
+--- !u!1 &10004
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000001
+  m_Name: "Bush_1_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10005}
+  - component: {fileID: 10006}
+  - component: {fileID: 10007}
+--- !u!4 &10005
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10004}
+  m_LocalPosition: {x: 8.367656, y: 0, z: 3.332884}
+  m_LocalRotation: {x: 0, y: 0.46821, z: 0, w: -0.883617}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10006
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10004}
+  m_Mesh: {fileID: 4300000, guid: 7ca2254215554b309fe64cdb69a98208, type: 3}
+--- !u!23 &10007
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10004}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7ca2254215554b309fe64cdb69a98208, type: 2}
+--- !u!1 &10008
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000002
+  m_Name: "Bush_1_A_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10009}
+  - component: {fileID: 10010}
+  - component: {fileID: 10011}
+--- !u!4 &10009
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10008}
+  m_LocalPosition: {x: 10.124211, y: 0, z: 0.067173}
+  m_LocalRotation: {x: 0, y: 0.986033, z: 0, w: -0.166552}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10010
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10008}
+  m_Mesh: {fileID: 4300000, guid: 58093222071f4b148945ca70b33f4ce2, type: 3}
+--- !u!23 &10011
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10008}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 58093222071f4b148945ca70b33f4ce2, type: 2}
+--- !u!1 &10012
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000003
+  m_Name: "Bush_4_F_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10013}
+  - component: {fileID: 10014}
+  - component: {fileID: 10015}
+--- !u!4 &10013
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10012}
+  m_LocalPosition: {x: 2.861365, y: 0, z: 6.11271}
+  m_LocalRotation: {x: 0, y: 0.996501, z: 0, w: 0.08358}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10014
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10012}
+  m_Mesh: {fileID: 4300000, guid: ed5acc87cdb04147ace83ef7f5d6c447, type: 3}
+--- !u!23 &10015
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10012}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: ed5acc87cdb04147ace83ef7f5d6c447, type: 2}
+--- !u!1 &10016
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000004
+  m_Name: "Bush_4_F_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10017}
+  - component: {fileID: 10018}
+  - component: {fileID: 10019}
+--- !u!4 &10017
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10016}
+  m_LocalPosition: {x: -4.732257, y: 0, z: 5.073076}
+  m_LocalRotation: {x: 0, y: 0.936988, z: 0, w: 0.349362}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10018
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10016}
+  m_Mesh: {fileID: 4300000, guid: ed5acc87cdb04147ace83ef7f5d6c447, type: 3}
+--- !u!23 &10019
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10016}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: ed5acc87cdb04147ace83ef7f5d6c447, type: 2}
+--- !u!1 &10020
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000005
+  m_Name: "Tree_4_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10021}
+  - component: {fileID: 10022}
+  - component: {fileID: 10023}
+--- !u!4 &10021
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10020}
+  m_LocalPosition: {x: -5.41466, y: 0, z: 5.032246}
+  m_LocalRotation: {x: 0, y: 0.127598, z: 0, w: -0.991826}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10022
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10020}
+  m_Mesh: {fileID: 4300000, guid: 2b36aa580101437ca184306f36790bcb, type: 3}
+--- !u!23 &10023
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10020}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 2b36aa580101437ca184306f36790bcb, type: 2}
+--- !u!1 &10024
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000006
+  m_Name: "Bush_2_D_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10025}
+  - component: {fileID: 10026}
+  - component: {fileID: 10027}
+--- !u!4 &10025
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10024}
+  m_LocalPosition: {x: -1.653336, y: 0, z: 12.415663}
+  m_LocalRotation: {x: 0, y: 0.999343, z: 0, w: 0.036231}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10026
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10024}
+  m_Mesh: {fileID: 4300000, guid: 154c1ded1cae48ba81c792534e0c24a2, type: 3}
+--- !u!23 &10027
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10024}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 154c1ded1cae48ba81c792534e0c24a2, type: 2}
+--- !u!1 &10028
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000007
+  m_Name: "Rock_3_G_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10029}
+  - component: {fileID: 10030}
+  - component: {fileID: 10031}
+--- !u!4 &10029
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10028}
+  m_LocalPosition: {x: 2.680421, y: 0, z: 3.461249}
+  m_LocalRotation: {x: 0, y: 0.174025, z: 0, w: 0.984741}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10030
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10028}
+  m_Mesh: {fileID: 4300000, guid: b1029cd548af425eb33abb89e2e9562a, type: 3}
+--- !u!23 &10031
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10028}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: b1029cd548af425eb33abb89e2e9562a, type: 2}
+--- !u!1 &10032
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000008
+  m_Name: "Tree_2_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10033}
+  - component: {fileID: 10034}
+  - component: {fileID: 10035}
+--- !u!4 &10033
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10032}
+  m_LocalPosition: {x: -12.332402, y: 0, z: -2.421875}
+  m_LocalRotation: {x: 0, y: 0.283669, z: 0, w: -0.958922}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10034
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10032}
+  m_Mesh: {fileID: 4300000, guid: 758e8a43aaec42ac8fa7f9448bfcbf28, type: 3}
+--- !u!23 &10035
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10032}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 758e8a43aaec42ac8fa7f9448bfcbf28, type: 2}
+--- !u!1 &10036
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000009
+  m_Name: "Bush_4_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10037}
+  - component: {fileID: 10038}
+  - component: {fileID: 10039}
+--- !u!4 &10037
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10036}
+  m_LocalPosition: {x: 7.970121, y: 0, z: -0.433385}
+  m_LocalRotation: {x: 0, y: 0.929168, z: 0, w: 0.369658}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10038
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10036}
+  m_Mesh: {fileID: 4300000, guid: c4bbc4b4430947e389a0344213bd6940, type: 3}
+--- !u!23 &10039
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10036}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: c4bbc4b4430947e389a0344213bd6940, type: 2}
+--- !u!1 &10040
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000000a
+  m_Name: "Bush_2_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10041}
+  - component: {fileID: 10042}
+  - component: {fileID: 10043}
+--- !u!4 &10041
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10040}
+  m_LocalPosition: {x: -4.370037, y: 0, z: 4.19231}
+  m_LocalRotation: {x: 0, y: 0.826323, z: 0, w: -0.563196}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10042
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10040}
+  m_Mesh: {fileID: 4300000, guid: 0861e4af23644d98bc0da5d6be5232aa, type: 3}
+--- !u!23 &10043
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10040}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 0861e4af23644d98bc0da5d6be5232aa, type: 2}
+--- !u!1 &10044
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000000b
+  m_Name: "Bush_1_G_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10045}
+  - component: {fileID: 10046}
+  - component: {fileID: 10047}
+--- !u!4 &10045
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10044}
+  m_LocalPosition: {x: -11.447692, y: 0, z: -1.131814}
+  m_LocalRotation: {x: 0, y: 0.518766, z: 0, w: 0.854916}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10046
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10044}
+  m_Mesh: {fileID: 4300000, guid: f86080c3e19140bfa297287135bcf082, type: 3}
+--- !u!23 &10047
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10044}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: f86080c3e19140bfa297287135bcf082, type: 2}
+--- !u!1 &10048
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000000c
+  m_Name: "Tree_Bare_2_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10049}
+  - component: {fileID: 10050}
+  - component: {fileID: 10051}
+--- !u!4 &10049
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10048}
+  m_LocalPosition: {x: 9.528654, y: 0, z: -3.014138}
+  m_LocalRotation: {x: 0, y: 0.682752, z: 0, w: -0.73065}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10050
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10048}
+  m_Mesh: {fileID: 4300000, guid: f3f15530b2974fb3b4199cb766f23386, type: 3}
+--- !u!23 &10051
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10048}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: f3f15530b2974fb3b4199cb766f23386, type: 2}
+--- !u!1 &10052
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000000d
+  m_Name: "Rock_3_D_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10053}
+  - component: {fileID: 10054}
+  - component: {fileID: 10055}
+--- !u!4 &10053
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10052}
+  m_LocalPosition: {x: 5.786245, y: 0, z: 2.95905}
+  m_LocalRotation: {x: 0, y: 0.26183, z: 0, w: 0.965114}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10054
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10052}
+  m_Mesh: {fileID: 4300000, guid: 39dadefd413540e6abf16327e3454d7f, type: 3}
+--- !u!23 &10055
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10052}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 39dadefd413540e6abf16327e3454d7f, type: 2}
+--- !u!1 &10056
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000000e
+  m_Name: "Tree_Bare_2_A_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10057}
+  - component: {fileID: 10058}
+  - component: {fileID: 10059}
+--- !u!4 &10057
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10056}
+  m_LocalPosition: {x: 4.138638, y: 0, z: 4.697341}
+  m_LocalRotation: {x: 0, y: 0.988091, z: 0, w: -0.153873}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10058
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10056}
+  m_Mesh: {fileID: 4300000, guid: 1d0628455ed243daa4dc58cf8a1d4a7d, type: 3}
+--- !u!23 &10059
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10056}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 1d0628455ed243daa4dc58cf8a1d4a7d, type: 2}
+--- !u!1 &10060
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000000f
+  m_Name: "Tree_Bare_2_A_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10061}
+  - component: {fileID: 10062}
+  - component: {fileID: 10063}
+--- !u!4 &10061
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10060}
+  m_LocalPosition: {x: 4.611468, y: 0, z: -3.352055}
+  m_LocalRotation: {x: 0, y: 0.910447, z: 0, w: 0.413627}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10062
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10060}
+  m_Mesh: {fileID: 4300000, guid: 1d0628455ed243daa4dc58cf8a1d4a7d, type: 3}
+--- !u!23 &10063
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10060}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 1d0628455ed243daa4dc58cf8a1d4a7d, type: 2}
+--- !u!1 &10064
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000010
+  m_Name: "Rock_3_R_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10065}
+  - component: {fileID: 10066}
+  - component: {fileID: 10067}
+--- !u!4 &10065
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10064}
+  m_LocalPosition: {x: 0.059947, y: 0, z: 11.678149}
+  m_LocalRotation: {x: 0, y: 0.284275, z: 0, w: 0.958743}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10066
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10064}
+  m_Mesh: {fileID: 4300000, guid: 0fa1002c773b46df8e2ecaeccbb4b569, type: 3}
+--- !u!23 &10067
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10064}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 0fa1002c773b46df8e2ecaeccbb4b569, type: 2}
+--- !u!1 &10068
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000011
+  m_Name: "Tree_1_B_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10069}
+  - component: {fileID: 10070}
+  - component: {fileID: 10071}
+--- !u!4 &10069
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10068}
+  m_LocalPosition: {x: -4.912265, y: 0, z: 5.304949}
+  m_LocalRotation: {x: 0, y: 0.910099, z: 0, w: 0.414391}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10070
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10068}
+  m_Mesh: {fileID: 4300000, guid: c4b78ddf7a0a4879b98a0ec7d8b1f394, type: 3}
+--- !u!23 &10071
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10068}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: c4b78ddf7a0a4879b98a0ec7d8b1f394, type: 2}
+--- !u!1 &10072
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000012
+  m_Name: "Tree_Bare_2_A_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10073}
+  - component: {fileID: 10074}
+  - component: {fileID: 10075}
+--- !u!4 &10073
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10072}
+  m_LocalPosition: {x: 7.010708, y: 0, z: -1.832247}
+  m_LocalRotation: {x: 0, y: 0.947906, z: 0, w: -0.318549}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10074
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10072}
+  m_Mesh: {fileID: 4300000, guid: 1d0628455ed243daa4dc58cf8a1d4a7d, type: 3}
+--- !u!23 &10075
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10072}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 1d0628455ed243daa4dc58cf8a1d4a7d, type: 2}
+--- !u!1 &10076
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000013
+  m_Name: "Bush_3_B_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10077}
+  - component: {fileID: 10078}
+  - component: {fileID: 10079}
+--- !u!4 &10077
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10076}
+  m_LocalPosition: {x: 7.314058, y: 0, z: 11.776576}
+  m_LocalRotation: {x: 0, y: 0.132683, z: 0, w: -0.991158}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10078
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10076}
+  m_Mesh: {fileID: 4300000, guid: 7ccbd57653364fb0b97ca4d2ba6ff1e2, type: 3}
+--- !u!23 &10079
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10076}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7ccbd57653364fb0b97ca4d2ba6ff1e2, type: 2}
+--- !u!1 &10080
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000014
+  m_Name: "Rock_3_Q_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10081}
+  - component: {fileID: 10082}
+  - component: {fileID: 10083}
+--- !u!4 &10081
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10080}
+  m_LocalPosition: {x: 4.350614, y: 0, z: 8.399584}
+  m_LocalRotation: {x: 0, y: 0.608148, z: 0, w: -0.793823}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10082
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10080}
+  m_Mesh: {fileID: 4300000, guid: 65f896af549f4c3b8c9187eda181c6bc, type: 3}
+--- !u!23 &10083
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10080}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 65f896af549f4c3b8c9187eda181c6bc, type: 2}
+--- !u!1 &10084
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000015
+  m_Name: "Bush_2_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10085}
+  - component: {fileID: 10086}
+  - component: {fileID: 10087}
+--- !u!4 &10085
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10084}
+  m_LocalPosition: {x: -7.329536, y: 0, z: 4.039662}
+  m_LocalRotation: {x: 0, y: 0.374591, z: 0, w: 0.92719}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10086
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10084}
+  m_Mesh: {fileID: 4300000, guid: 0861e4af23644d98bc0da5d6be5232aa, type: 3}
+--- !u!23 &10087
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10084}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 0861e4af23644d98bc0da5d6be5232aa, type: 2}
+--- !u!1 &10088
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000016
+  m_Name: "Tree_3_B_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10089}
+  - component: {fileID: 10090}
+  - component: {fileID: 10091}
+--- !u!4 &10089
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10088}
+  m_LocalPosition: {x: 11.360369, y: 0, z: 8.705639}
+  m_LocalRotation: {x: 0, y: 0.996546, z: 0, w: -0.083037}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10090
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10088}
+  m_Mesh: {fileID: 4300000, guid: cf16c8bc0f2849bfab0a9d01e4223cc3, type: 3}
+--- !u!23 &10091
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10088}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: cf16c8bc0f2849bfab0a9d01e4223cc3, type: 2}
+--- !u!1 &10092
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000017
+  m_Name: "Rock_3_B_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10093}
+  - component: {fileID: 10094}
+  - component: {fileID: 10095}
+--- !u!4 &10093
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10092}
+  m_LocalPosition: {x: 8.378299, y: 0, z: 0.812601}
+  m_LocalRotation: {x: 0, y: 0.38145, z: 0, w: 0.92439}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10094
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10092}
+  m_Mesh: {fileID: 4300000, guid: b1f502ee758e4c23a88f31faed88132d, type: 3}
+--- !u!23 &10095
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10092}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: b1f502ee758e4c23a88f31faed88132d, type: 2}
+--- !u!1 &10096
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000018
+  m_Name: "Bush_4_B_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10097}
+  - component: {fileID: 10098}
+  - component: {fileID: 10099}
+--- !u!4 &10097
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10096}
+  m_LocalPosition: {x: 13.803728, y: 0, z: 0.696908}
+  m_LocalRotation: {x: 0, y: 0.981365, z: 0, w: -0.192151}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10098
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10096}
+  m_Mesh: {fileID: 4300000, guid: e6568e69559f4b4cb34b136d6083c7b5, type: 3}
+--- !u!23 &10099
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10096}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: e6568e69559f4b4cb34b136d6083c7b5, type: 2}
+--- !u!1 &10100
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000019
+  m_Name: "Rock_1_H_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10101}
+  - component: {fileID: 10102}
+  - component: {fileID: 10103}
+--- !u!4 &10101
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10100}
+  m_LocalPosition: {x: 3.286997, y: 0, z: 7.244915}
+  m_LocalRotation: {x: 0, y: 0.890052, z: 0, w: -0.455858}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10102
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10100}
+  m_Mesh: {fileID: 4300000, guid: c2576d4d497e45888042bb17fc3bcc5d, type: 3}
+--- !u!23 &10103
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10100}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: c2576d4d497e45888042bb17fc3bcc5d, type: 2}
+--- !u!1 &10104
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000001a
+  m_Name: "Rock_2_G_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10105}
+  - component: {fileID: 10106}
+  - component: {fileID: 10107}
+--- !u!4 &10105
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10104}
+  m_LocalPosition: {x: -12.574335, y: 0, z: 0.845597}
+  m_LocalRotation: {x: 0, y: 0.659162, z: 0, w: -0.752001}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10106
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10104}
+  m_Mesh: {fileID: 4300000, guid: fc6447a59d0c4f1b84aa7209d387070f, type: 3}
+--- !u!23 &10107
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10104}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: fc6447a59d0c4f1b84aa7209d387070f, type: 2}
+--- !u!1 &10108
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000001b
+  m_Name: "Rock_1_G_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10109}
+  - component: {fileID: 10110}
+  - component: {fileID: 10111}
+--- !u!4 &10109
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10108}
+  m_LocalPosition: {x: 7.943936, y: 0, z: 12.013122}
+  m_LocalRotation: {x: 0, y: 0.895268, z: 0, w: 0.445528}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10110
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10108}
+  m_Mesh: {fileID: 4300000, guid: 6e3e16d57a214bcb80bbeb4ea08144b4, type: 3}
+--- !u!23 &10111
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10108}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6e3e16d57a214bcb80bbeb4ea08144b4, type: 2}
+--- !u!1 &10112
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000001c
+  m_Name: "Rock_3_N_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10113}
+  - component: {fileID: 10114}
+  - component: {fileID: 10115}
+--- !u!4 &10113
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10112}
+  m_LocalPosition: {x: -11.460293, y: 0, z: 4.611886}
+  m_LocalRotation: {x: 0, y: 0.925623, z: 0, w: 0.378447}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10114
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10112}
+  m_Mesh: {fileID: 4300000, guid: 015f1e3a39a04660a16d6b2a9a404f46, type: 3}
+--- !u!23 &10115
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10112}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 015f1e3a39a04660a16d6b2a9a404f46, type: 2}
+--- !u!1 &10116
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000001d
+  m_Name: "Rock_1_J_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10117}
+  - component: {fileID: 10118}
+  - component: {fileID: 10119}
+--- !u!4 &10117
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10116}
+  m_LocalPosition: {x: -4.196445, y: 0, z: 5.556048}
+  m_LocalRotation: {x: 0, y: 0.997154, z: 0, w: -0.075396}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10118
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10116}
+  m_Mesh: {fileID: 4300000, guid: 061bed6cdc5e4f0aaeca87c841e49aa8, type: 3}
+--- !u!23 &10119
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10116}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 061bed6cdc5e4f0aaeca87c841e49aa8, type: 2}
+--- !u!1 &10120
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000001e
+  m_Name: "Bush_2_D_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10121}
+  - component: {fileID: 10122}
+  - component: {fileID: 10123}
+--- !u!4 &10121
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10120}
+  m_LocalPosition: {x: 2.142801, y: 0, z: 5.74069}
+  m_LocalRotation: {x: 0, y: 0.36643, z: 0, w: 0.930446}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10122
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10120}
+  m_Mesh: {fileID: 4300000, guid: 154c1ded1cae48ba81c792534e0c24a2, type: 3}
+--- !u!23 &10123
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10120}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 154c1ded1cae48ba81c792534e0c24a2, type: 2}
+--- !u!1 &10124
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000001f
+  m_Name: "Rock_1_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10125}
+  - component: {fileID: 10126}
+  - component: {fileID: 10127}
+--- !u!4 &10125
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10124}
+  m_LocalPosition: {x: 11.393836, y: 0, z: 3.672}
+  m_LocalRotation: {x: 0, y: 0.497913, z: 0, w: 0.867227}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10126
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10124}
+  m_Mesh: {fileID: 4300000, guid: 257171d7966d426dbc03f5e1bde2f5bf, type: 3}
+--- !u!23 &10127
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10124}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 257171d7966d426dbc03f5e1bde2f5bf, type: 2}
+--- !u!1 &10128
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000020
+  m_Name: "Rock_1_L_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10129}
+  - component: {fileID: 10130}
+  - component: {fileID: 10131}
+--- !u!4 &10129
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10128}
+  m_LocalPosition: {x: -8.716528, y: 0, z: 0.158805}
+  m_LocalRotation: {x: 0, y: 0.837613, z: 0, w: 0.546264}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10130
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10128}
+  m_Mesh: {fileID: 4300000, guid: 34c870eddb6948ab9ee7198f010401a7, type: 3}
+--- !u!23 &10131
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10128}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 34c870eddb6948ab9ee7198f010401a7, type: 2}
+--- !u!1 &10132
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000021
+  m_Name: "Rock_3_K_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10133}
+  - component: {fileID: 10134}
+  - component: {fileID: 10135}
+--- !u!4 &10133
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10132}
+  m_LocalPosition: {x: -6.738101, y: 0, z: 6.850688}
+  m_LocalRotation: {x: 0, y: 0.586223, z: 0, w: 0.81015}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10134
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10132}
+  m_Mesh: {fileID: 4300000, guid: f96159a276c84470a122d1f72ebd9b8e, type: 3}
+--- !u!23 &10135
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10132}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: f96159a276c84470a122d1f72ebd9b8e, type: 2}
+--- !u!1 &10136
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000022
+  m_Name: "Grass_1_B_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10137}
+  - component: {fileID: 10138}
+  - component: {fileID: 10139}
+--- !u!4 &10137
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10136}
+  m_LocalPosition: {x: 6.049035, y: 0, z: -0.351326}
+  m_LocalRotation: {x: 0, y: 0.266885, z: 0, w: -0.963728}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10138
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10136}
+  m_Mesh: {fileID: 4300000, guid: 59faa155ab7a4d62a4fbcc2c853004fa, type: 3}
+--- !u!23 &10139
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10136}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 59faa155ab7a4d62a4fbcc2c853004fa, type: 2}
+--- !u!1 &10140
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000023
+  m_Name: "Rock_1_L_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10141}
+  - component: {fileID: 10142}
+  - component: {fileID: 10143}
+--- !u!4 &10141
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10140}
+  m_LocalPosition: {x: 6.461732, y: 0, z: 9.545998}
+  m_LocalRotation: {x: 0, y: 0.759086, z: 0, w: 0.65099}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10142
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10140}
+  m_Mesh: {fileID: 4300000, guid: 34c870eddb6948ab9ee7198f010401a7, type: 3}
+--- !u!23 &10143
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10140}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 34c870eddb6948ab9ee7198f010401a7, type: 2}
+--- !u!1 &10144
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000024
+  m_Name: "Rock_3_M_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10145}
+  - component: {fileID: 10146}
+  - component: {fileID: 10147}
+--- !u!4 &10145
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10144}
+  m_LocalPosition: {x: 4.833497, y: 0, z: 11.493148}
+  m_LocalRotation: {x: 0, y: 0.942476, z: 0, w: 0.334273}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10146
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10144}
+  m_Mesh: {fileID: 4300000, guid: 7ec15751f93e4fd88a74dc135dc8e724, type: 3}
+--- !u!23 &10147
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10144}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7ec15751f93e4fd88a74dc135dc8e724, type: 2}
+--- !u!1 &10148
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000025
+  m_Name: "Bush_1_F_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10149}
+  - component: {fileID: 10150}
+  - component: {fileID: 10151}
+--- !u!4 &10149
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10148}
+  m_LocalPosition: {x: -8.796988, y: 0, z: -6.925377}
+  m_LocalRotation: {x: 0, y: 0.55802, z: 0, w: -0.829827}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10150
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10148}
+  m_Mesh: {fileID: 4300000, guid: b62a7aea48c34a50bcb42908cda74896, type: 3}
+--- !u!23 &10151
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10148}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: b62a7aea48c34a50bcb42908cda74896, type: 2}
+--- !u!1 &10152
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000026
+  m_Name: "Rock_2_A_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10153}
+  - component: {fileID: 10154}
+  - component: {fileID: 10155}
+--- !u!4 &10153
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10152}
+  m_LocalPosition: {x: -5.235511, y: 0, z: 7.36233}
+  m_LocalRotation: {x: 0, y: 0.391616, z: 0, w: -0.920129}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10154
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10152}
+  m_Mesh: {fileID: 4300000, guid: fe168e15c4b1420f963ee7bcded5e0a6, type: 3}
+--- !u!23 &10155
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10152}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: fe168e15c4b1420f963ee7bcded5e0a6, type: 2}
+--- !u!1 &10156
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000027
+  m_Name: "Rock_1_C_Color1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10157}
+  - component: {fileID: 10158}
+  - component: {fileID: 10159}
+--- !u!4 &10157
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10156}
+  m_LocalPosition: {x: -6.314532, y: 0, z: 2.279722}
+  m_LocalRotation: {x: 0, y: 0.488522, z: 0, w: -0.872552}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10158
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10156}
+  m_Mesh: {fileID: 4300000, guid: 257171d7966d426dbc03f5e1bde2f5bf, type: 3}
+--- !u!23 &10159
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10156}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 257171d7966d426dbc03f5e1bde2f5bf, type: 2}
+--- !u!1 &10160
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000028
+  m_Name: "building_A"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10161}
+  - component: {fileID: 10162}
+  - component: {fileID: 10163}
+--- !u!4 &10161
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10160}
+  m_LocalPosition: {x: -8.264416, y: 0, z: 39.549924}
+  m_LocalRotation: {x: 0, y: 0.780297, z: 0, w: 0.625409}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10162
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10160}
+  m_Mesh: {fileID: 4300000, guid: 0c08f98b3db94c50aed79cdc519b4a37, type: 3}
+--- !u!23 &10163
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10160}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 0c08f98b3db94c50aed79cdc519b4a37, type: 2}
+--- !u!1 &10164
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d3000000000000000000000000000029
+  m_Name: "building_B"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10165}
+  - component: {fileID: 10166}
+  - component: {fileID: 10167}
+--- !u!4 &10165
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10164}
+  m_LocalPosition: {x: -26.57485, y: 0, z: 13.653113}
+  m_LocalRotation: {x: 0, y: 0.918255, z: 0, w: -0.39599}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10166
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10164}
+  m_Mesh: {fileID: 4300000, guid: 82b326615f774459a7941e7bb3bce43d, type: 3}
+--- !u!23 &10167
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10164}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 82b326615f774459a7941e7bb3bce43d, type: 2}
+--- !u!1 &10168
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000002a
+  m_Name: "building_C"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10169}
+  - component: {fileID: 10170}
+  - component: {fileID: 10171}
+--- !u!4 &10169
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10168}
+  m_LocalPosition: {x: 20.149456, y: 0, z: 29.274217}
+  m_LocalRotation: {x: 0, y: 0.73338, z: 0, w: -0.679819}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10170
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10168}
+  m_Mesh: {fileID: 4300000, guid: 4f85935bd8ea4fc390b8a74be8ace951, type: 3}
+--- !u!23 &10171
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10168}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 4f85935bd8ea4fc390b8a74be8ace951, type: 2}
+--- !u!1 &10172
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000002b
+  m_Name: "building_D"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10173}
+  - component: {fileID: 10174}
+  - component: {fileID: 10175}
+--- !u!4 &10173
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10172}
+  m_LocalPosition: {x: 7.916385, y: 0, z: 27.239264}
+  m_LocalRotation: {x: 0, y: 0.924169, z: 0, w: -0.381985}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10174
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10172}
+  m_Mesh: {fileID: 4300000, guid: 7bdd596d62d94c619f6d3f792b52fb3b, type: 3}
+--- !u!23 &10175
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10172}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7bdd596d62d94c619f6d3f792b52fb3b, type: 2}
+--- !u!1 &10176
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000002c
+  m_Name: "building_E"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10177}
+  - component: {fileID: 10178}
+  - component: {fileID: 10179}
+--- !u!4 &10177
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10176}
+  m_LocalPosition: {x: -33.853851, y: 0, z: 1.414038}
+  m_LocalRotation: {x: 0, y: 0.102014, z: 0, w: 0.994783}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10178
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10176}
+  m_Mesh: {fileID: 4300000, guid: e436a2e922614ef9bafac3d88b246c5e, type: 3}
+--- !u!23 &10179
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10176}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: e436a2e922614ef9bafac3d88b246c5e, type: 2}
+--- !u!1 &10180
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000002d
+  m_Name: "building_F"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10181}
+  - component: {fileID: 10182}
+  - component: {fileID: 10183}
+--- !u!4 &10181
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10180}
+  m_LocalPosition: {x: -4.976068, y: 0, z: 47.025081}
+  m_LocalRotation: {x: 0, y: 0.251545, z: 0, w: -0.967846}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10182
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10180}
+  m_Mesh: {fileID: 4300000, guid: c71a9d8146f048a4a42fb19ebec98e59, type: 3}
+--- !u!23 &10183
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10180}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: c71a9d8146f048a4a42fb19ebec98e59, type: 2}
+--- !u!1 &10184
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000002e
+  m_Name: "building_G"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10185}
+  - component: {fileID: 10186}
+  - component: {fileID: 10187}
+--- !u!4 &10185
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10184}
+  m_LocalPosition: {x: -26.069987, y: 0, z: 37.275902}
+  m_LocalRotation: {x: 0, y: 0.008355, z: 0, w: -0.999965}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10186
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10184}
+  m_Mesh: {fileID: 4300000, guid: 74685e4f552c4d67a147531bdad15bac, type: 3}
+--- !u!23 &10187
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10184}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 74685e4f552c4d67a147531bdad15bac, type: 2}
+--- !u!1 &10188
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: d300000000000000000000000000002f
+  m_Name: "building_H"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 10189}
+  - component: {fileID: 10190}
+  - component: {fileID: 10191}
+--- !u!4 &10189
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10188}
+  m_LocalPosition: {x: -19.685938, y: 0, z: 19.646469}
+  m_LocalRotation: {x: 0, y: 0.99244, z: 0, w: 0.122728}
+  m_LocalScale: {x: 6, y: 6, z: 6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &10190
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10188}
+  m_Mesh: {fileID: 4300000, guid: d26499dec70048e9900e1ff91e3588e1, type: 3}
+--- !u!23 &10191
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10188}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: d26499dec70048e9900e1ff91e3588e1, type: 2}

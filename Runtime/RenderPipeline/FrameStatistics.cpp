@@ -3,7 +3,6 @@
 #include "RenderPipeline/FrameStatistics.h"
 
 #include <array>
-#include <bit>
 #include <cstring>
 
 #include "Core/Log.h"

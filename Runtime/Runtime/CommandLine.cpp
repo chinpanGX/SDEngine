@@ -193,7 +193,8 @@ namespace SDEngine
                 {
                     double seconds = 0.0;
                     const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
-                    if (error != std::errc() || end != value->data() + value->size() || !(seconds > 0.0))
+                    if (error != std::errc() || end != value->data() + value->size() || !(seconds > 0.0) ||
+                        !std::isfinite(seconds))
                     {
                         return std::unexpected(std::format("--day-length の値が正の数でない: {}", *value));
                     }
@@ -447,7 +448,18 @@ namespace SDEngine
             {
                 return std::unexpected("--day-length からフレーム数を決めるには、--fixed-delta が正の数であること");
             }
-            options.frame_count = static_cast<uint32_t>(std::round(*options.day_length / *options.fixed_delta)) + 1;
+            // uint32_t に収まらないフレーム数は、変換が未定義になるので引数の誤りにする。
+            const double frames = std::round(*options.day_length / *options.fixed_delta);
+            if (!std::isfinite(frames) || frames >= static_cast<double>(std::numeric_limits<uint32_t>::max()))
+            {
+                return std::unexpected("--day-length と --fixed-delta から決めたフレーム数が大きすぎる");
+            }
+            options.frame_count = static_cast<uint32_t>(frames) + 1;
+        }
+        // --scene に .scene のパスを渡したら、テストシーンでなく、そのファイルを開く（デモのシーン）。
+        if (options.scene && options.scene->ends_with(".scene") && !options.scene_file)
+        {
+            options.scene_file = std::filesystem::path(*options.scene);
         }
         if (options.scene_file && !options.scene)
         {

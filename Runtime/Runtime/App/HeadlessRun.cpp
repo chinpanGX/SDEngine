@@ -133,24 +133,25 @@ namespace SDEngine::App
         return camera;
     }
 
-    // 通し再生の、隣り合うフレームの平均輝度の差の許容値。tolerances.json に無いときは 0.1。
-    float ReadDemoFlickerTolerance()
+    // 通し再生の、隣り合うフレームの平均輝度の差の許容値を tolerances.json から読む。
+    // 読めないときは理由を返す（判定を黙って既定値で通さない）。
+    std::expected<float, std::string> ReadDemoFlickerTolerance()
     {
-        constexpr float FALLBACK = 0.1f;
-        std::ifstream stream(SDEngine::GetTestDataDirectory().parent_path() / "tolerances.json", std::ios::binary);
+        const std::filesystem::path path = SDEngine::GetTestDataDirectory().parent_path() / "tolerances.json";
+        std::ifstream stream(path, std::ios::binary);
         if (!stream)
         {
-            return FALLBACK;
+            return std::unexpected("tolerances.json を開けない: " + path.string());
         }
         const nlohmann::json json = nlohmann::json::parse(stream, nullptr, false);
         if (json.is_discarded())
         {
-            return FALLBACK;
+            return std::unexpected("tolerances.json を JSON として読めない: " + path.string());
         }
         const auto found = json.find("demo_flicker_max_luminance_delta");
         if (found == json.end() || !found->is_object() || !found->contains("value") || !found->at("value").is_number())
         {
-            return FALLBACK;
+            return std::unexpected(std::string("tolerances.json に demo_flicker_max_luminance_delta.value が無い"));
         }
         return found->at("value").get<float>();
     }
@@ -338,7 +339,13 @@ namespace SDEngine::App
                 SDEngine::LogError(written.error());
                 return SDEngine::ExitCode::FAIL;
             }
-            const SDEngine::DemoRunVerdict verdict = SDEngine::JudgeDemoRun(demo_run_stats, ReadDemoFlickerTolerance());
+            const auto tolerance = ReadDemoFlickerTolerance();
+            if (!tolerance)
+            {
+                SDEngine::LogError(std::format("通し再生: FAIL（{}）", tolerance.error()));
+                return SDEngine::ExitCode::FAIL;
+            }
+            const SDEngine::DemoRunVerdict verdict = SDEngine::JudgeDemoRun(demo_run_stats, *tolerance);
             SDEngine::LogInfo(std::format("通し再生: {}（隣のフレームの平均輝度の差の最大 {:.4f}）{}",
                                           verdict.passed ? "PASS" : "FAIL", verdict.max_luminance_delta,
                                           verdict.reason));

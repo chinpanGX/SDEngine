@@ -60,6 +60,7 @@
 #include "Scene/SystemSchedule.h"
 #include "Scene/TimeOfDay.h"
 #include "Scene/Transform.h"
+#include "Scene/TransformSystem.h"
 
 namespace SDEngine
 {
@@ -1133,6 +1134,9 @@ namespace SDEngine
                 // Humanoid のボーンは 55 個まで。余裕を持って確保する。
                 first_bone_rotations.reserve(128);
             }
+            // Transform System より前に動くシステム（Orbit
+            // Camera）が、最初のフレームでもワールドの行列を読めるようにする。
+            Scene::UpdateTransforms(scene);
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
@@ -1845,17 +1849,38 @@ namespace SDEngine
                                    .extra_repo_asset_folder = "Assets/Motions/Walk"});
         }
 
-        // デモ v1 の屋外のシーン（Assets/Scenes/demo_outdoor.scene。Tools/Make-DemoOutdoorScene.ps1 が作る）。
-        // --scene-file で別のシーンを渡せる。
-        Result<TestSceneImage> RenderDemoOutdoor(Rhi::Device& device, const TestSceneRequest& request)
+        // --scene に .scene のパスを渡したときに開く、テストシーンでないシーン（デモ。例:
+        // Assets/Scenes/demo_outdoor.scene）。相対パスはリポジトリ直下から引き、資材は Assets/ の下を全部走査する。
+        // shortcut: Volume Profile は、シーンと同じ名前の .volumeprofile（あれば）だけを引く。シーンが別の Profile を
+        // 指すようになったら、シーンの Volume の m_Profile から読む。
+        Result<TestSceneImage> RenderSceneFile(Rhi::Device& device, const TestSceneRequest& request)
         {
-            return RenderEcsScene(device, request,
-                                  {.scene_file = "../../Assets/Scenes/demo_outdoor.scene",
-                                   .width = 640,
-                                   .height = 360,
-                                   .ambient = {0.25f, 0.27f, 0.32f},
-                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
-                                   .extra_repo_asset_folder = "Assets/Motions/Walk"});
+            if (!request.scene_file)
+            {
+                LogError("シーンのファイルが渡されていない");
+                return std::unexpected(E_INVALIDARG);
+            }
+            const std::filesystem::path repo_root = FindTestDataDirectory().parent_path().parent_path();
+            const std::filesystem::path relative = request.scene_file->is_absolute()
+                                                       ? request.scene_file->lexically_relative(repo_root)
+                                                       : *request.scene_file;
+            TestSceneRequest file_request = request;
+            file_request.scene_file = repo_root / relative;
+            std::filesystem::path profile = relative;
+            profile.replace_extension(".volumeprofile");
+            const std::string profile_reference =
+                std::filesystem::exists(repo_root / profile) ? profile.generic_string() : std::string();
+            return RenderEcsScene(
+                device, file_request,
+                {.width = 640,
+                 .height = 360,
+                 .ambient = {0.0f, 0.0f, 0.0f},
+                 .repo_asset_folder = "Assets",
+                 // 窓の Runtime と同じく、DefaultPipeline の Default Profile をシーンの Volume の下に敷く。
+                 .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                 .default_volume_profile_from_repo = true,
+                 .volume_profile = profile_reference,
+                 .post_process_from_scene_volumes = true});
         }
 
         struct TestScene
@@ -1864,7 +1889,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 50> TEST_SCENES = {
+        constexpr std::array<TestScene, 49> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1904,7 +1929,6 @@ namespace SDEngine
              {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar},
              {"test_skinning_pose", &RenderSkinningPose},
              {"test_animation_pose", &RenderAnimationPose},
-             {"demo_outdoor", &RenderDemoOutdoor},
              {"test_sky_60", &RenderSky60},
              {"test_sky_15", &RenderSky15},
              {"test_sky_2", &RenderSky2},
@@ -1929,6 +1953,10 @@ namespace SDEngine
 
     std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name)
     {
+        if (name.ends_with(".scene"))
+        {
+            return &RenderSceneFile;
+        }
         for (const auto& scene : TEST_SCENES)
         {
             if (scene.name == name)

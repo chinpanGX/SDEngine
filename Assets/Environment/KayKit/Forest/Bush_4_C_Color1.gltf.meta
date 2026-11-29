@@ -1,4 +1,10 @@
 fileFormatVersion: 2
 guid: c4bbc4b4430947e389a0344213bd6940
 ModelImporter:
-  subAssets: []
+  subAssets:
+  - type: Mesh
+    name: "Bush_4_C_Color1"
+    fileID: 4300000
+  - type: Material
+    name: "forest"
+    fileID: 2100000

@@ -285,3 +285,22 @@ TEST_CASE("frame stats without play is an argument error")
     REQUIRE(options->frame_stats_path.has_value());
     CHECK(*options->frame_stats_path == std::filesystem::path("out.csv"));
 }
+
+TEST_CASE("day length rejects inf and frame counts beyond uint32")
+{
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "inf"}).has_value());
+    CHECK_FALSE(
+        Parse({"--scene", "demo_outdoor", "--play", "--day-length", "1e300", "--fixed-delta", "0.001"}).has_value());
+}
+
+TEST_CASE("scene given as a scene file path opens that file")
+{
+    const auto options = Parse({"--scene", "Assets/Scenes/demo_outdoor.scene", "--play"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->scene_file.has_value());
+    CHECK(*options->scene_file == std::filesystem::path("Assets/Scenes/demo_outdoor.scene"));
+    // テストシーンの名前は、ファイルにしない。
+    const auto named = Parse({"--scene", "test_triangle"});
+    REQUIRE(named.has_value());
+    CHECK_FALSE(named->scene_file.has_value());
+}

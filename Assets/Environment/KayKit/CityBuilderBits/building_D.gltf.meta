@@ -1,4 +1,10 @@
 fileFormatVersion: 2
 guid: 7bdd596d62d94c619f6d3f792b52fb3b
 ModelImporter:
-  subAssets: []
+  subAssets:
+  - type: Mesh
+    name: "Cube.935"
+    fileID: 4300000
+  - type: Material
+    name: "citybits_texture"
+    fileID: 2100000
