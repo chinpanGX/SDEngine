@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests;
 
-// FR-RND-10: Camera の Anti-aliasing は、C++ の型情報（schema.json）から None、FXAA、TAA の順の 3 択で出る。
+// Camera の Anti-aliasing は、C++ の型情報（schema.json）から None、FXAA、TAA の順の 3 択で出る。
 public sealed class CameraAntiAliasingViewModelTests
 {
     private static ComponentInspectorViewModel Build()
@@ -20,6 +20,17 @@ public sealed class CameraAntiAliasingViewModelTests
 
         var field = camera.Field<EnumFieldViewModel>("antialiasing");
         Assert.Equal(["None", "FastApproximateAntiAliasing", "TemporalAntiAliasing"], field.Choices);
+    }
+
+    [Fact]
+    public void Anti_aliasing_shows_the_URP_camera_labels()
+    {
+        using var camera = Build();
+
+        var field = camera.Field<EnumFieldViewModel>("antialiasing");
+        Assert.Equal(["None", "Fast Approximate Anti-aliasing (FXAA)", "Temporal Anti-aliasing (TAA)"],
+                     field.Options.Select(option => option.Label));
+        Assert.Equal(field.Choices, field.Options.Select(option => option.Name));
     }
 
     [Fact]

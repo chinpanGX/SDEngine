@@ -76,7 +76,7 @@ namespace SDEngine::RenderPipeline
         }
         state->final_fxaa_input = std::move(*final_fxaa_input);
         auto final_fxaa =
-            MakeFullscreenPipeline(device, root, compiler, shader_directory, "Final.hlsl", output_format, "PSMainFxaa");
+            MakeFullscreenPipeline(device, root, compiler, shader_directory, "FinalFxaa.hlsl", output_format);
         if (!final_fxaa)
         {
             return std::unexpected(final_fxaa.error());

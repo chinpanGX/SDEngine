@@ -1,8 +1,8 @@
 #ifndef SDENGINE_FXAA_HLSLI
 #define SDENGINE_FXAA_HLSLI
 
-// FXAA（FR-RND-10）。URP の ApplyFXAA と同じ式と定数:
-// https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/Common.hlsl
+// FXAA。URP の universal パッケージの Shaders/PostProcessing/Common.hlsl にある ApplyFXAA と同じ式と定数にして、
+// Unity と同じ見た目にする。
 #include "Sampling.hlsli"
 
 static const float FXAA_SPAN_MAX = 8.0;

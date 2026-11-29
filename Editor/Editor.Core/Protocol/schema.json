@@ -1,5 +1,5 @@
 {
-  "schemaHash": "d3234f33dcb8d81b",
+  "schemaHash": "928a843a0819a48d",
   "builtinAssets": {
     "assets": [
       {
@@ -178,7 +178,13 @@
           "default": "TemporalAntiAliasing",
           "enum": "CameraAntialiasing",
           "ftype": "enum",
-          "meta": {},
+          "meta": {
+            "enumLabels": [
+              "None",
+              "Fast Approximate Anti-aliasing (FXAA)",
+              "Temporal Anti-aliasing (TAA)"
+            ]
+          },
           "name": "antialiasing"
         }
       ],

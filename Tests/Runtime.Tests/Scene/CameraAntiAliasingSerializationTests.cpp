@@ -13,7 +13,7 @@
 #include "Scene/Entity.h"
 #include "Scene/Scene.h"
 
-// FR-RND-10: Camera の Anti-aliasing（m_Antialiasing）を YAML に書き、読み戻せることを確かめる。
+// Camera の Anti-aliasing（m_Antialiasing）を YAML に書き、読み戻せることを確かめる。
 
 using SDEngine::Asset::ReadComponentYaml;
 using SDEngine::Asset::WriteComponentYaml;

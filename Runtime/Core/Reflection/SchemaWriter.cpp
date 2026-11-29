@@ -136,6 +136,10 @@ namespace SDEngine
             {
                 json["step"] = FieldToJson(*meta.step);
             }
+            if (!meta.enum_labels.empty())
+            {
+                json["enumLabels"] = meta.enum_labels;
+            }
             return json;
         }
 

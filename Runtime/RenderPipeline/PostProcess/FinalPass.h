@@ -7,7 +7,7 @@ namespace SDEngine::RenderPipeline
     struct PostProcessViewState;
     struct RenderView;
 
-    // Final のあとに足す処理（FR-RND-10）。
+    // Final のあとに足す処理。
     struct FinalPassFeatures
     {
         // FXAA のパスを Final のあとに足すか。

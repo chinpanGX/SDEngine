@@ -38,6 +38,7 @@ public sealed class FieldMetaSchema
         ShowAlpha = SchemaJson.OptionalBool(meta, "showAlpha");
         Unit = SchemaJson.OptionalString(meta, "unit");
         Step = SchemaJson.OptionalFloat(meta, "step");
+        EnumLabels = meta?["enumLabels"] is JsonArray labels ? [.. labels.Select(label => label!.GetValue<string>())] : [];
     }
 
     public float? Min { get; }
@@ -50,6 +51,9 @@ public sealed class FieldMetaSchema
     public bool ShowAlpha { get; }
     public string Unit { get; }
     public float? Step { get; }
+
+    /// <summary>enum の表示名（型情報の enum の値と同じ順）。空なら enum の名前のまま出す。</summary>
+    public IReadOnlyList<string> EnumLabels { get; }
 }
 
 /// <summary>

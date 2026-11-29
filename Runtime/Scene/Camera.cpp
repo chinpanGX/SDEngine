@@ -9,6 +9,7 @@ namespace SDEngine::Scene
     SDENGINE_ENUM(CameraProjection, Perspective, Orthographic)
     SDENGINE_ENUM(CameraBackgroundType, Skybox, SolidColor)
     // 並びが Inspector の選択肢の順（None、FXAA、TAA）になる。保存の値は enum の明示の値（0、2、1）。
+    // 表示名は、下の antialiasing の enum_labels で URP の Camera の項目名に合わせる。
     SDENGINE_ENUM(CameraAntialiasing, None, FastApproximateAntiAliasing, TemporalAntiAliasing)
 
     // aperture、shutter_speed、iso
@@ -21,5 +22,7 @@ namespace SDEngine::Scene
                        SDENGINE_FIELD(field_of_view, .range = FieldRange{1.0f, 179.0f}),
                        SDENGINE_FIELD(near_clip_plane, .header = "Clipping Planes"), SDENGINE_FIELD(far_clip_plane),
                        SDENGINE_FIELD(volume_mask), SDENGINE_FIELD(aperture), SDENGINE_FIELD(shutter_speed),
-                       SDENGINE_FIELD(iso), SDENGINE_FIELD(dithering), SDENGINE_FIELD(antialiasing))
+                       SDENGINE_FIELD(iso), SDENGINE_FIELD(dithering),
+                       SDENGINE_FIELD(antialiasing, .enum_labels = {"None", "Fast Approximate Anti-aliasing (FXAA)",
+                                                                    "Temporal Anti-aliasing (TAA)"}))
 }

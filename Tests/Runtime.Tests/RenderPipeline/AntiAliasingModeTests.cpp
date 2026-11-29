@@ -15,7 +15,7 @@
 
 #include "DeferredTestFixture.h"
 
-// FR-RND-10: アンチエイリアスの種類（None、FXAA、TAA）。保存の値と、種類ごとに足すパスを確かめる。
+// アンチエイリアスの種類（None、FXAA、TAA）。保存の値と、種類ごとに足すパスを確かめる。
 
 namespace
 {
