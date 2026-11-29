@@ -135,6 +135,63 @@ namespace SDEngine::RenderPipeline
                 commands.Draw(3);
             }
         };
+
+        // Scene Color を履歴へ写す。
+        struct SsrHistoryCopyExecute
+        {
+            const SsrResources* resources = nullptr;
+            RenderGraph::TextureHandle scene_color;
+            RenderGraph::TextureHandle target;
+            uint32_t ring_index = 0;
+            uint32_t frame_offset = 0;
+
+            void operator()(RenderGraph::RenderGraphContext& context) const
+            {
+                auto& commands = context.GetCommandList();
+                Rhi::Texture& texture = context.GetTexture(this->target);
+                commands.SetDescriptorHeaps(*this->resources->heap);
+                // 作ったばかりの RT は Clear か Discard をしないと Draw できない（Debug Layer の ID
+                // 1422）。全画面を上書きする。
+                commands.ClearRenderTarget(texture, {0.0f, 0.0f, 0.0f, 0.0f});
+                commands.SetPipeline(*this->resources->root, *this->resources->history_copy, texture);
+                commands.SetViewportAndScissor(texture.GetWidth(), texture.GetHeight());
+                // SsrHistoryCopy.hlsl の冒頭の並び。
+                std::array<uint32_t, Rhi::RootSignature::CONSTANT_COUNT> constants{};
+                constants[0] = this->ring_index;
+                constants[1] = this->frame_offset;
+                constants[2] = context.GetSrvIndex(this->scene_color);
+                commands.SetRootConstants(std::span<const uint32_t>(constants));
+                commands.Draw(3);
+            }
+        };
+    }
+
+    Result<std::unique_ptr<Rhi::GraphicsPipelineState>> CreateSsrHistoryCopyPipeline(
+        Rhi::Device& device, const Rhi::RootSignature& root, Rhi::ShaderCompiler& compiler,
+        const std::filesystem::path& shader_directory)
+    {
+        return CreatePipeline(device, root, compiler, shader_directory / "ScreenSpace" / "SsrHistoryCopy.hlsl",
+                              Rhi::Format::Rgba16Float, false);
+    }
+
+    void AddSsrHistoryCopyPass(RenderGraph::RenderGraph& graph, const SsrResources& resources,
+                               RenderGraph::TextureHandle scene_color, Rhi::Texture& target, uint32_t ring_index,
+                               uint32_t frame_offset)
+    {
+        const RenderGraph::TextureHandle history =
+            graph.ImportTexture("SSR History Copy", {.width = target.GetWidth(),
+                                                     .height = target.GetHeight(),
+                                                     .format = target.GetFormat(),
+                                                     .initial_state = Rhi::ResourceState::RenderTarget,
+                                                     .final_state = Rhi::ResourceState::RenderTarget});
+        graph.SetImportedTexture(history, target);
+        graph.AddPass(
+            "SSR History Copy",
+            [scene_color, history](RenderGraph::RenderGraphBuilder& builder) {
+                builder.Read(scene_color);
+                builder.Write(history);
+            },
+            SsrHistoryCopyExecute{&resources, scene_color, history, ring_index, frame_offset});
     }
 
     Result<std::unique_ptr<Rhi::GraphicsPipelineState>> CreateSsrPipeline(Rhi::Device& device,
@@ -190,7 +247,11 @@ namespace SDEngine::RenderPipeline
                 builder.Read(inputs.depth);
                 builder.Read(history);
                 output = builder.Create(
-                    "SSR", {.width = inputs.width, .height = inputs.height, .format = Rhi::Format::Rgba16Float});
+                    "SSR",
+                    {.width = inputs.width,
+                     .height = inputs.height,
+                     .format = Rhi::Format::Rgba16Float,
+                     .clear_color = {0.0f, 0.0f, 0.0f, 0.0f}}); // execute の Clear と同じ値（Debug Layer の ID 820）
                 builder.Write(output);
                 trace.output = output;
             },

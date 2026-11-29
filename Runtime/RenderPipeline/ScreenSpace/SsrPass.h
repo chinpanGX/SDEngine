@@ -33,6 +33,8 @@ namespace SDEngine::RenderPipeline
         const RenderHardwareInterface::RootSignature* root = nullptr;
         const RenderHardwareInterface::GraphicsPipelineState* trace = nullptr;
         const RenderHardwareInterface::GraphicsPipelineState* composite = nullptr;
+        // AA が TAA でないフレームに、Scene Color を履歴へ写す（SsrHistoryCopy.hlsl）。
+        const RenderHardwareInterface::GraphicsPipelineState* history_copy = nullptr;
     };
 
     struct SsrInputs
@@ -69,6 +71,17 @@ namespace SDEngine::RenderPipeline
     [[nodiscard]] Result<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>> CreateSsrCompositePipeline(
         RenderHardwareInterface::Device& device, const RenderHardwareInterface::RootSignature& root,
         RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& shader_directory);
+    // ScreenSpace/SsrHistoryCopy.hlsl（R16G16B16A16_FLOAT に書く）の PSO を作る。
+    [[nodiscard]] Result<std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState>> CreateSsrHistoryCopyPipeline(
+        RenderHardwareInterface::Device& device, const RenderHardwareInterface::RootSignature& root,
+        RenderHardwareInterface::ShaderCompiler& compiler, const std::filesystem::path& shader_directory);
+
+    // AA が TAA でないフレームは TAA が履歴を書かないので、Scene Color を target（履歴の書き込み側）へ写すパス
+    // "SSR History Copy" を足す。アルファは TAA と同じく、書いたときの露出の係数。
+    // 書き込み側と読み込み側の入れ替えは、呼ぶ側が行う。resources はグラフを実行し終えるまで生かしておく。
+    void AddSsrHistoryCopyPass(RenderGraph::RenderGraph& graph, const SsrResources& resources,
+                               RenderGraph::TextureHandle scene_color, RenderHardwareInterface::Texture& target,
+                               uint32_t ring_index, uint32_t frame_offset);
 
     // 深度のピラミッドをたどって前のフレームの色を拾うパス "SSR"（出力 "SSR"。RGB が反射の色、A が確からしさ）と、
     // Scene Color に confidence x (SSR の色 - 鏡面の環境光) x DFG を足すパス "SSR Composite" を足す。

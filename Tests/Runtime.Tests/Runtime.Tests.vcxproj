@@ -164,6 +164,7 @@
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
     <ClCompile Include="RenderPipeline\ReflectionProbeCaptureTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonScreenSpaceTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthPyramidTests.cpp" />
     <ClCompile Include="RenderPipeline\ScreenSpacePassSkipTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />

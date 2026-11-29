@@ -527,7 +527,10 @@ namespace SDEngine::RenderPipeline
         auto ssr_pso = Report(CreateSsrPipeline(device, *data.root, compiler, *directory), "SSR の PSO を作れない");
         auto ssr_composite_pso =
             Report(CreateSsrCompositePipeline(device, *data.root, compiler, *directory), "SSR の合成の PSO を作れない");
-        if (!depth_pyramid_pso || !gtao_pso || !gtao_upsample_pso || !ssr_pso || !ssr_composite_pso)
+        auto ssr_history_copy_pso = Report(CreateSsrHistoryCopyPipeline(device, *data.root, compiler, *directory),
+                                           "SSR の履歴のコピーの PSO を作れない");
+        if (!depth_pyramid_pso || !gtao_pso || !gtao_upsample_pso || !ssr_pso || !ssr_composite_pso ||
+            !ssr_history_copy_pso)
         {
             return std::unexpected(E_FAIL);
         }
@@ -536,9 +539,11 @@ namespace SDEngine::RenderPipeline
         data.gtao_upsample = std::move(*gtao_upsample_pso);
         data.ssr = std::move(*ssr_pso);
         data.ssr_composite = std::move(*ssr_composite_pso);
+        data.ssr_history_copy = std::move(*ssr_history_copy_pso);
         data.depth_pyramid_resources = {data.heap, data.root.get(), data.depth_pyramid.get()};
         data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get()};
-        data.ssr_resources = {data.heap, data.root.get(), data.ssr.get(), data.ssr_composite.get()};
+        data.ssr_resources = {data.heap, data.root.get(), data.ssr.get(), data.ssr_composite.get(),
+                              data.ssr_history_copy.get()};
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
                              "Reflection Probe のキャプチャを作れない");
         if (!probes)
@@ -812,7 +817,8 @@ namespace SDEngine::RenderPipeline
     DeferredRenderer::~DeferredRenderer() = default;
 
     void DeferredRenderer::PrepareDraws(const RenderScene& scene, const RenderView& view,
-                                        std::span<const GpuModel> models, MaterialCache& materials)
+                                        std::span<const GpuModel> models, MaterialCache& materials,
+                                        bool keep_ssr_history)
     {
         DeferredPassData& d = this->data;
         d.draws.clear();
@@ -882,6 +888,17 @@ namespace SDEngine::RenderPipeline
             frame.jittered_view_projection =
                 Multiply(view.camera->GetViewMatrix(),
                          ApplyJitter(view.camera->GetProjectionMatrix(aspect), frame.jitter, view.width, view.height));
+        }
+        else if (view.temporal_history != nullptr && keep_ssr_history && !view.skip_exposure_and_post &&
+                 Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames,
+                                              *view.temporal_history, view.width, view.height),
+                        "SSR の履歴を作れない"))
+        {
+            // TAA でなくても、SSR が前のフレームの色を拾えるように、履歴を Render の SSR History Copy で書く。
+            if (!view.previous_camera)
+            {
+                view.temporal_history->valid = false;
+            }
         }
         else if (view.temporal_history != nullptr)
         {
@@ -1271,7 +1288,10 @@ namespace SDEngine::RenderPipeline
         d.fill_background = background.has_value();
         d.background_color = background.value_or(Float3{0, 0, 0});
         this->skinning->Prepare(scene, models);
-        this->PrepareDraws(scene, view, models, materials);
+        const VolumeStack& screen_space_stack = volume_stack != nullptr ? *volume_stack : *default_volume;
+        const bool keep_ssr_history = view.anti_aliasing != AntiAliasingMode::TemporalAntiAliasing &&
+                                      screen_space_stack.IsActive<ScreenSpaceReflection>();
+        this->PrepareDraws(scene, view, models, materials, keep_ssr_history);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
         d.cluster_slot = this->render_counter % this->frame_count;
         ++this->render_counter;
@@ -1305,29 +1325,13 @@ namespace SDEngine::RenderPipeline
         // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
         const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
                                    view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
-        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode) &&
-            !post_taa_view)
-        {
-            // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない（Material の表示）。
-            // ライティングのみと CSM の分割は、下の通常の経路で Deferred Lighting
-            // のシェーダが出す（UsesExposureAndTonemap）。
-            AddDebugViewPass(graph, output, view.debug_view_mode, d);
-        }
-        else
-        {
-            AddShadowMapPass(graph, d);
-            if (!view.skip_exposure_and_post)
-            {
-                AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap);
-            }
-            AddClusteredLightCullingPass(graph, d);
-            AddEnvironmentPass(graph, d);
-            // 画面空間の AO。SSAO か SSR が効いているときだけ深度のピラミッドを作り、AO は Deferred Lighting が読む。
-            d.ambient_occlusion = {};
-            d.screen_space_reflection = {};
-            d.ao_direct_lighting_strength = 0.0f;
-            const VolumeStack& screen_space_stack = volume_stack != nullptr ? *volume_stack : *default_volume;
-            DepthPyramid pyramid; // SSR も読むので、ブロックの外に置く（作らなければ段の数は 0）
+        d.ambient_occlusion = {};
+        d.screen_space_reflection = {};
+        d.ao_direct_lighting_strength = 0.0f;
+        DepthPyramid pyramid; // SSR も読むので、ブロックの外に置く（作らなければ段の数は 0）
+        // 画面空間の AO。SSAO か SSR が効いているときだけ深度のピラミッドを作り、AO は Deferred Lighting が読む。
+        // Material の Ambient Occlusion の表示も GTAO と掛けるので、デバッグ表示の経路からも呼ぶ。
+        const auto add_screen_space_occlusion = [&] {
             if (NeedsDepthPyramid(screen_space_stack))
             {
                 pyramid = AddDepthPyramidPasses(graph, d.depth_pyramid_resources, d.targets.depth, d.width, d.height);
@@ -1346,6 +1350,30 @@ namespace SDEngine::RenderPipeline
                     d.ao_direct_lighting_strength = ssao.direct_lighting_strength.value;
                 }
             }
+        };
+        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode) &&
+            !post_taa_view)
+        {
+            // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない（Material の表示）。
+            // ライティングのみと CSM の分割は、下の通常の経路で Deferred Lighting
+            // のシェーダが出す（UsesExposureAndTonemap）。
+            if (view.debug_view_mode == DebugViewMode::AmbientOcclusion &&
+                screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>())
+            {
+                add_screen_space_occlusion();
+            }
+            AddDebugViewPass(graph, output, view.debug_view_mode, d);
+        }
+        else
+        {
+            AddShadowMapPass(graph, d);
+            if (!view.skip_exposure_and_post)
+            {
+                AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap);
+            }
+            AddClusteredLightCullingPass(graph, d);
+            AddEnvironmentPass(graph, d);
+            add_screen_space_occlusion();
             AddDeferredLightingPass(graph, d);
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
@@ -1395,6 +1423,24 @@ namespace SDEngine::RenderPipeline
                                 .toon_receive = d.toon_receive_ssr};
                 d.screen_space_reflection =
                     AddSsrPasses(graph, d.ssr_resources, d.ssr_inputs, screen_space_stack.Get<ScreenSpaceReflection>());
+            }
+            // TAA でないフレームは TAA が履歴を書かないので、次のフレームの SSR のために Scene Color を写す。
+            if (keep_ssr_history && view.temporal_history != nullptr)
+            {
+                TemporalHistory& history = *view.temporal_history;
+                if (!view.skip_exposure_and_post && pyramid.level_count > 1 &&
+                    history.color[history.write_index] != nullptr)
+                {
+                    AddSsrHistoryCopyPass(graph, d.ssr_resources, d.scene_color, *history.color[history.write_index],
+                                          d.ring_index, d.frame_offset);
+                    history.write_index ^= 1u;
+                    ++history.frame_index;
+                    history.valid = true;
+                }
+                else
+                {
+                    history.valid = false;
+                }
             }
             if (!d.transparent_draws.empty())
             {

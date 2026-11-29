@@ -191,6 +191,7 @@ namespace SDEngine::RenderPipeline
         GtaoResources gtao_resources;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> ssr;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> ssr_composite;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> ssr_history_copy;
         SsrResources ssr_resources;
         // SSR の execute がポインタで読むので、Render ごとにここへ書く。
         SsrInputs ssr_inputs;

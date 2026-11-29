@@ -11,7 +11,7 @@ TAA、被写界深度とモーションブラー、GTAO と SSR、Unity / URP �
 |---|---|---|---|---|
 | TAA とジッタ | FR-RND-06 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](10_TAAと画面空間エフェクト/FR-RND-06.md) 引き継ぎが 3 回を超えた。TAA のパスとシェーダまで。履歴の持ち主の配線、受け入れ条件のテスト、--camera-motion、test_taa.scene が未着手。 引き継ぎが 3 回を超えた。履歴の持ち主までで、TaaReprojectionTests、tolerances.json、--camera-motion、test_taa.scene が残る 静止カメラの安定度は 1.9918/255 で暫定値 1/255 を超え、測り方は利用者の判断待ち。URP 17.7.0 との突き合わせは未検証。 | 実装済み・未検証 |
 | 露出ヒストグラムと TAA 確認表示 | FR-DBG-10 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | モーションベクトルと TAA の表示があるので、TAA（FR-RND-06）のあとに置く。[作業の計画](10_TAAと画面空間エフェクト/FR-DBG-10.md) 画像テスト 4 件は Codex の承認待ち。単体テストは PASS。 | 実装済み・未検証 |
-| GTAO と SSR | FR-RND-07 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](10_TAAと画面空間エフェクト/FR-RND-07.md) 引き継ぎが 3 回を超えた。GTAO・SSR・トゥーンの受け取りは組み込み済み。残りは Build/handoff/FR-RND-07.md（ToonScreenSpaceTests、SSR と GTAO の読み戻しテスト、AA None の履歴コピー、DebugView の AO、test_gtao_ssr.scene）。 | 実装済み・未検証 |
+| GTAO と SSR | FR-RND-07 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](10_TAAと画面空間エフェクト/FR-RND-07.md) 引き継ぎが 3 回を超えた。GTAO・SSR・トゥーンの受け取りは組み込み済み。残りは Build/handoff/FR-RND-07.md（ToonScreenSpaceTests、SSR と GTAO の読み戻しテスト、AA None の履歴コピー、DebugView の AO、test_gtao_ssr.scene）。 画像テストの場面 test_gtao_ssr.scene は未作成（TestScenes.cpp と manifest の登録が要る）。ToonScreenSpace など doctest は PASS。 | 実装済み・未検証 |
 | 被写界深度とモーションブラー | FR-PP-05 | [14_ポストプロセス](../仕様書/描画/14_ポストプロセス.md) | [作業の計画](10_TAAと画面空間エフェクト/FR-PP-05.md) 単体テスト（パスの省略、パニーニの位置）は PASS。画像テストは未検証で、Codex の承認待ち。test_pp_motion_blur_objects の白いすじは既存のスキンメッシュの崩れ（test_animation_pose でも出る） | 実装済み・未検証 |
 | Unity / URP と同じパラメータ名と実行順 | FR-PP-08 | [14_ポストプロセス](../仕様書/描画/14_ポストプロセス.md) | 18 種の効果がそろってから判定するので、最後の効果の FR-PP-05 のあとに置く（D-PH-14。FR-PP-06 と FR-PP-07 は 09 にある）。[作業の計画](10_TAAと画面空間エフェクト/FR-PP-08.md) | 未着手 |
 

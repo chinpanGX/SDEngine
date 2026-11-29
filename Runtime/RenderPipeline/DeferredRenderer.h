@@ -128,8 +128,9 @@ namespace SDEngine::RenderPipeline
                          RenderHardwareInterface::FrameResources& frames);
 
         // scene のメッシュを、描く項目にして data.draws に入れ、物体の定数とフレームの定数をリングへ書く。
+        // keep_ssr_history が true なら、TAA でなくても SSR のために履歴を作って残す。
         void PrepareDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
-                          MaterialCache& materials);
+                          MaterialCache& materials, bool keep_ssr_history);
         // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
         [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
         // Directional Light の色に掛ける、カメラ位置の大気の透過率。
