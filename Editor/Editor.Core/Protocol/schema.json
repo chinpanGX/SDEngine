@@ -1,5 +1,5 @@
 {
-  "schemaHash": "928a843a0819a48d",
+  "schemaHash": "d296543699b74081",
   "builtinAssets": {
     "assets": [
       {
@@ -2052,6 +2052,52 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "ColorLookup"
+    },
+    {
+      "category": "Lighting",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "enable"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "opacity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.150000006
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "length"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ContactShadows"
     },
     {
       "category": "Post-processing",

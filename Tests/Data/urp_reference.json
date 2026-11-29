@@ -283,6 +283,12 @@
       "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/ScreenSpaceLighting/ScreenSpaceReflection.cs"
     },
     {
+      "name": "Contact Shadows",
+      "registeredAs": "ContactShadows",
+      "note": "URP に無い拡張。HDRP の Contact Shadows に合わせる",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/Shadow/ContactShadows.cs"
+    },
+    {
       "name": "SCGI",
       "registeredAs": "",
       "note": "Surface Cache GI。まだ型が無い。SRP Core の Surface Cache に合わせる",
