@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <format>
 
 #include <nlohmann/json.hpp>
@@ -43,6 +44,30 @@ namespace SDEngine
             }
             return resolution;
         }
+
+        // `,` 区切りのちょうど 3 つの数（--camera-motion）。
+        std::optional<std::array<float, 3>> ParseVector3(std::string_view text)
+        {
+            std::array<float, 3> values{};
+            const uint32_t component_count = static_cast<uint32_t>(values.size());
+            for (uint32_t component = 0; component < component_count; ++component)
+            {
+                const auto separator = text.find(',');
+                const bool is_last = component + 1 == component_count;
+                if (is_last != (separator == std::string_view::npos))
+                {
+                    return std::nullopt;
+                }
+                const std::string_view part = text.substr(0, separator);
+                const auto [end, error] = std::from_chars(part.data(), part.data() + part.size(), values[component]);
+                if (error != std::errc() || end != part.data() + part.size())
+                {
+                    return std::nullopt;
+                }
+                text = is_last ? std::string_view() : text.substr(separator + 1);
+            }
+            return values;
+        }
     }
 
     Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
@@ -61,6 +86,18 @@ namespace SDEngine
                 return {};
             }
             return std::unexpected(std::format("barrier-mode の値が legacy か enhanced でない: {}", value));
+        }
+        if (setting == "render-scale")
+        {
+            float scale = 0.0f;
+            const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), scale);
+            // 0 より大きく 1 以下（NaN は比較が偽になるので弾かれる）。
+            if (error != std::errc() || end != value.data() + value.size() || !(scale > 0.0f && scale <= 1.0f))
+            {
+                return std::unexpected(std::format("render-scale の値が 0 より大きく 1 以下の数でない: {}", value));
+            }
+            options.render_scale = scale;
+            return {};
         }
         return std::unexpected(std::format("知らない設定: {}", setting));
     }
@@ -131,10 +168,12 @@ namespace SDEngine
             }
             else if (argument == "--debug-widget")
             {
-                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。
+                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。パネルの名前は / を
+                // 含むことがある（「Post / TAA」）ため、= の前の最後の / で分ける。
                 const auto value = TakeValue(arguments, index);
-                const auto slash = value ? value->find('/') : std::string_view::npos;
                 const auto equals = value ? value->find('=') : std::string_view::npos;
+                const auto slash =
+                    equals != std::string_view::npos ? value->rfind('/', equals) : std::string_view::npos;
                 if (!value || slash == std::string_view::npos || equals == std::string_view::npos || equals < slash)
                 {
                     return std::unexpected("--debug-widget は <パネル>/<ウィジェット>=<値> の形で書く");
@@ -153,7 +192,10 @@ namespace SDEngine
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
                      argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
-                     argument == "--report-exposure")
+                     argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
+                     argument == "--camera-motion" || argument == "--render-scale" ||
+                     argument == "--upscaler" || argument == "--variant-tolerance" ||
+                     argument == "--render-pipeline-asset")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -209,6 +251,30 @@ namespace SDEngine
                     }
                     options.fixed_delta = seconds;
                 }
+                else if (argument == "--day-length")
+                {
+                    double seconds = 0.0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
+                    if (error != std::errc() || end != value->data() + value->size() || !(seconds > 0.0) ||
+                        !std::isfinite(seconds))
+                    {
+                        return std::unexpected(std::format("--day-length の値が正の数でない: {}", *value));
+                    }
+                    options.day_length = seconds;
+                }
+                else if (argument == "--frame-stats")
+                {
+                    options.frame_stats_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--camera-motion")
+                {
+                    const auto motion = ParseVector3(*value);
+                    if (!motion)
+                    {
+                        return std::unexpected(std::format("--camera-motion は <x>,<y>,<z> の数で書く: {}", *value));
+                    }
+                    options.camera_motion = *motion;
+                }
                 else if (argument == "--capture-texture")
                 {
                     if (*value != "MotionVectors")
@@ -236,6 +302,10 @@ namespace SDEngine
                 else if (argument == "--asset-root")
                 {
                     options.asset_roots.emplace_back(*value);
+                }
+                else if (argument == "--render-pipeline-asset")
+                {
+                    options.render_pipeline_asset = std::filesystem::path(*value);
                 }
                 else if (argument == "--project-dir")
                 {
@@ -288,6 +358,38 @@ namespace SDEngine
                     }
                     options.compare_variants = std::move(request);
                 }
+                else if (argument == "--render-scale")
+                {
+                    if (const auto applied = ApplyVariantSetting(options, "render-scale", *value); !applied)
+                    {
+                        return std::unexpected(std::format("--render-scale: {}", applied.error()));
+                    }
+                }
+                else if (argument == "--upscaler")
+                {
+                    struct UpscalerName
+                    {
+                        std::string_view name;
+                        RenderPipeline::UpscalerKind kind;
+                    };
+                    static constexpr std::array<UpscalerName, 4> NAMES = {{
+                        {"taau", RenderPipeline::UpscalerKind::TemporalAntiAliasingUpscale},
+                        {"fsr", RenderPipeline::UpscalerKind::Fsr},
+                        {"dlss", RenderPipeline::UpscalerKind::Dlss},
+                        {"xess", RenderPipeline::UpscalerKind::Xess},
+                    }};
+                    const auto found = std::ranges::find(NAMES, *value, &UpscalerName::name);
+                    if (found == NAMES.end())
+                    {
+                        return std::unexpected(
+                            std::format("--upscaler の値が taau、fsr、dlss、xess のどれでもない: {}", *value));
+                    }
+                    options.upscaler = found->kind;
+                }
+                else if (argument == "--variant-tolerance")
+                {
+                    options.variant_tolerance = std::string(*value);
+                }
                 else if (argument == "--pass-timings")
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
@@ -323,7 +425,7 @@ namespace SDEngine
                         std::string_view name;
                         RenderPipeline::DebugViewMode mode;
                     };
-                    static constexpr std::array<DebugViewName, 8> NAMES = {{
+                    static constexpr std::array<DebugViewName, 10> NAMES = {{
                         {"none", RenderPipeline::DebugViewMode::None},
                         {"albedo", RenderPipeline::DebugViewMode::Albedo},
                         {"normal", RenderPipeline::DebugViewMode::Normal},
@@ -332,13 +434,15 @@ namespace SDEngine
                         {"ambient-occlusion", RenderPipeline::DebugViewMode::AmbientOcclusion},
                         {"lighting-only", RenderPipeline::DebugViewMode::LightingOnly},
                         {"shadow-cascades", RenderPipeline::DebugViewMode::ShadowCascades},
+                        {"motion-vectors", RenderPipeline::DebugViewMode::MotionVectors},
+                        {"taa-history-rejection", RenderPipeline::DebugViewMode::TaaHistoryRejection},
                     }};
                     const auto found = std::ranges::find(NAMES, *value, &DebugViewName::name);
                     if (found == NAMES.end())
                     {
                         return std::unexpected(std::format(
                             "--debug-view の値が none、albedo、normal、smoothness、metallic、ambient-occlusion、"
-                            "lighting-only、shadow-cascades のどれでもない: {}",
+                            "lighting-only、shadow-cascades、motion-vectors、taa-history-rejection のどれでもない: {}",
                             *value));
                     }
                     options.debug_view_mode = found->mode;
@@ -434,9 +538,50 @@ namespace SDEngine
         {
             return std::unexpected("--compare-variants は --scene と一緒に使う");
         }
+        if ((options.render_scale || options.upscaler) && !options.scene)
+        {
+            return std::unexpected("--render-scale と --upscaler は --scene と一緒に使う");
+        }
+        if (options.variant_tolerance && !options.compare_variants)
+        {
+            return std::unexpected("--variant-tolerance は --compare-variants と一緒に使う");
+        }
         if (options.compare_variants && (options.capture_path || options.compare_path))
         {
             return std::unexpected("--compare-variants は --capture と --compare とは一緒に使えない");
+        }
+        if (options.day_length && !options.scene)
+        {
+            return std::unexpected("--day-length は --scene と一緒に使う");
+        }
+        if (options.frame_stats_path && !(options.scene && options.play))
+        {
+            return std::unexpected("--frame-stats は --scene と --play と一緒に使う");
+        }
+        // 通し再生は、--frames が無ければ時刻 0 から 1 までを描く（最初と最後のフレームを含む）。
+        if (options.play && options.day_length && options.fixed_delta && options.frame_count == 0)
+        {
+            if (!(*options.fixed_delta > 0.0))
+            {
+                return std::unexpected("--day-length からフレーム数を決めるには、--fixed-delta が正の数であること");
+            }
+            // uint32_t に収まらないフレーム数は、変換が未定義になるので引数の誤りにする。
+            const double frames = std::round(*options.day_length / *options.fixed_delta);
+            if (!std::isfinite(frames) || frames >= static_cast<double>(std::numeric_limits<uint32_t>::max()))
+            {
+                return std::unexpected("--day-length と --fixed-delta から決めたフレーム数が大きすぎる");
+            }
+            options.frame_count = static_cast<uint32_t>(frames) + 1;
+        }
+        // --scene に .scene のパスを渡したら、テストシーンでなく、そのファイルを開く（デモのシーン）。
+        if (options.scene && options.scene->ends_with(".scene"))
+        {
+            // どちらのファイルを開くかを黙って選ばない。
+            if (options.scene_file)
+            {
+                return std::unexpected("--scene に .scene のパスを渡したときは、--scene-file を使わない");
+            }
+            options.scene_file = std::filesystem::path(*options.scene);
         }
         if (options.scene_file && !options.scene)
         {

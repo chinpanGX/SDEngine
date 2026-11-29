@@ -15,6 +15,7 @@
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/PunctualLights.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
@@ -64,6 +65,12 @@ namespace SDEngine::RenderPipeline
         // Render のあいだ（BeginFrame と EndFrame の間）には呼ばない。
         [[nodiscard]] Result<void> SetShadowSettings(RenderHardwareInterface::Device& device,
                                                      const ShadowSettings& shadow_settings);
+
+        // 直接光の拡散項を変える（FR-RND-09）。変わったときだけ、GPU の完了を待って Deferred Lighting と Transparent
+        // の PSO を作り直す（Burley は DIFFUSE_MODEL_BURLEY を定義してコンパイルする）。Render のあいだには呼ばない。
+        [[nodiscard]] Result<void> SetDiffuseModel(RenderHardwareInterface::Device& device, DiffuseModel diffuse_model);
+        // トゥーン（MToon）の画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定）。次の Render から効く。
+        void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept;
         DeferredRenderer(const DeferredRenderer&) = delete;
         DeferredRenderer& operator=(const DeferredRenderer&) = delete;
 
@@ -106,6 +113,9 @@ namespace SDEngine::RenderPipeline
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
+        // 直近の Render の、トーンマップのあとで出力のエンコードの前の線形の色（Final が読むもの）。有効な期間は
+        // GetSceneColor と同じ。後処理を飛ばしたときは無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetFinalInput() const noexcept;
 
         // 直近の Render が写した、上限を超えて捨てたライトの数を読み戻して返す。GPU
         // の完了を待ったあとに呼ぶ （待たずに呼ぶと、前のフレームの値になる）。Render
@@ -114,6 +124,10 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
         // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
+        // 画面空間の AO（R32_FLOAT。1 が遮蔽なし）と SSR（RGB が反射の色、A が確からしさ）。作らなかったフレームは
+        // 無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetAmbientOcclusion() const noexcept;
+        [[nodiscard]] RenderGraph::TextureHandle GetScreenSpaceReflection() const noexcept;
         // 露出のバッファと計算。Render を呼ぶまでは null。テストが露出の値を読み戻すのに使う。
         [[nodiscard]] ExposureState* GetExposureState() const noexcept;
 
@@ -122,8 +136,9 @@ namespace SDEngine::RenderPipeline
                          RenderHardwareInterface::FrameResources& frames);
 
         // scene のメッシュを、描く項目にして data.draws に入れ、物体の定数とフレームの定数をリングへ書く。
+        // keep_ssr_history が true なら、TAA でなくても SSR のために履歴を作って残す。
         void PrepareDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
-                          MaterialCache& materials);
+                          MaterialCache& materials, bool keep_ssr_history);
         // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
         [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
         // Directional Light の色に掛ける、カメラ位置の大気の透過率。
@@ -138,6 +153,8 @@ namespace SDEngine::RenderPipeline
         struct CaptureState;
         std::unique_ptr<CaptureState> capture;
         RenderHardwareInterface::Device* capture_device = nullptr;
+        // いまの PSO の拡散項（FR-RND-09）。
+        DiffuseModel diffuse_model = DiffuseModel::Lambert;
         RenderHardwareInterface::Format output_format = RenderHardwareInterface::Format::Rgba8Unorm;
 
         RenderHardwareInterface::DescriptorHeap& heap;

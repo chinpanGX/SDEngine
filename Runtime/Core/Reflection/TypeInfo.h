@@ -66,6 +66,8 @@ namespace SDEngine
         bool show_alpha = false;
         std::string unit;
         std::optional<float> step;
+        // enum の Inspector の表示名（SDENGINE_ENUM の並びと同じ順）。空なら enum の名前のまま出す。
+        std::vector<std::string> enum_labels;
     };
 
     // 条件付き表示（visibleIf、enabledIf）。1 つのフィールドと値の比較と、その and / or だけ。

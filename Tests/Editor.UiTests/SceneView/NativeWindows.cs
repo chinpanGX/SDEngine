@@ -38,43 +38,32 @@ internal static class NativeWindows
         return FindWindowEx(parent, IntPtr.Zero, className, null);
     }
 
-    /// <summary><paramref name="root"/> の子孫（孫以降も含む）から、クラス名が一致する窓を探す。無ければ 0。</summary>
-    public static IntPtr FindDescendant(IntPtr root, string className)
+    /// <summary>プロセスの最上位の窓の子孫のうち、クラス名が一致する窓をすべて返す（Scene View と Game View の子ウィンドウを分けるため）。</summary>
+    public static List<IntPtr> FindAllDescendantsInProcess(int processId, string className)
     {
-        var found = IntPtr.Zero;
-        EnumChildWindows(root, (handle, _) =>
+        var found = new List<IntPtr>();
+        EnumWindows((top, _) =>
         {
-            var name = new System.Text.StringBuilder(256);
-            if (GetClassName(handle, name, name.Capacity) > 0 && name.ToString() == className)
+            GetWindowThreadProcessId(top, out var owner);
+            if (owner == (uint)processId)
             {
-                found = handle;
-                return false;
+                EnumChildWindows(top, (handle, _) =>
+                {
+                    var name = new System.Text.StringBuilder(256);
+                    if (GetClassName(handle, name, name.Capacity) > 0 && name.ToString() == className)
+                    {
+                        found.Add(handle);
+                    }
+                    return true;
+                }, IntPtr.Zero);
             }
             return true;
         }, IntPtr.Zero);
         return found;
     }
 
-    /// <summary>プロセスの最上位の窓（フロートの窓を含む）の子孫から、クラス名が一致する窓を探す。無ければ 0。</summary>
-    public static IntPtr FindDescendantInProcess(int processId, string className)
-    {
-        var found = IntPtr.Zero;
-        EnumWindows((top, _) =>
-        {
-            GetWindowThreadProcessId(top, out var owner);
-            if (owner == (uint)processId)
-            {
-                var child = FindDescendant(top, className);
-                if (child != IntPtr.Zero)
-                {
-                    found = child;
-                    return false;
-                }
-            }
-            return true;
-        }, IntPtr.Zero);
-        return found;
-    }
+    /// <summary>窓が見えているか（親が隠れていれば false）。</summary>
+    public static bool IsVisible(IntPtr handle) => IsWindowVisible(handle);
 
     /// <summary>窓が属する最上位の窓（メインの窓か、フロートの窓）。</summary>
     public static IntPtr GetRootWindow(IntPtr handle) => GetAncestor(handle, 2);

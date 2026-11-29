@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -244,6 +245,89 @@ public sealed class RenderPipelineAssetFeaturesRow : RenderPipelineAssetRow
     }
 }
 
+/// <summary>Upscaler Priority の 1 項目（並びの位置と、上下の移動）。</summary>
+public sealed class RenderPipelineAssetUpscalerItem
+{
+    internal RenderPipelineAssetUpscalerItem(string name, string automationId, bool canMoveUp, bool canMoveDown, ICommand moveUpCommand, ICommand moveDownCommand)
+    {
+        Name = name;
+        AutomationId = automationId;
+        CanMoveUp = canMoveUp;
+        CanMoveDown = canMoveDown;
+        MoveUpCommand = moveUpCommand;
+        MoveDownCommand = moveDownCommand;
+    }
+
+    public string Name { get; }
+
+    public string AutomationId { get; }
+
+    public bool CanMoveUp { get; }
+
+    public bool CanMoveDown { get; }
+
+    public ICommand MoveUpCommand { get; }
+
+    public ICommand MoveDownCommand { get; }
+}
+
+/// <summary>Upscaler Priority（アップスケーラの優先順位）。上下のボタンで並べ替え、1 回の移動が Undo 1 回。</summary>
+public sealed class RenderPipelineAssetUpscalerPriorityRow : RenderPipelineAssetRow
+{
+    internal RenderPipelineAssetUpscalerPriorityRow(string label, RenderPipelineAssetInspectorViewModel owner)
+        : base(label, owner)
+    {
+        Rebuild();
+    }
+
+    public ObservableCollection<RenderPipelineAssetUpscalerItem> Items { get; } = [];
+
+    /// <summary>並びの index 番目を 1 つ前へ移す。先頭や範囲の外では何もしない。</summary>
+    public void MoveUp(int index)
+    {
+        Swap(index - 1, index);
+    }
+
+    /// <summary>並びの index 番目を 1 つ後ろへ移す。末尾や範囲の外では何もしない。</summary>
+    public void MoveDown(int index)
+    {
+        Swap(index, index + 1);
+    }
+
+    private void Swap(int first, int second)
+    {
+        if (first < 0 || second >= Owner.Document.Values.UpscalerPriority.Count)
+        {
+            return;
+        }
+        Owner.Change("Upscaler Priority", values =>
+        {
+            var order = values.UpscalerPriority.ToArray();
+            (order[first], order[second]) = (order[second], order[first]);
+            return values with { UpscalerPriority = order };
+        });
+    }
+
+    internal override void Refresh()
+    {
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        Items.Clear();
+        var priority = Owner.Document.Values.UpscalerPriority;
+        for (var i = 0; i < priority.Count; i++)
+        {
+            var index = i;
+            var kind = priority[i];
+            var name = kind >= 0 && kind < RenderPipelineAssetOptions.Upscalers.Count ? RenderPipelineAssetOptions.Upscalers[kind] : kind.ToString(CultureInfo.InvariantCulture);
+            Items.Add(new RenderPipelineAssetUpscalerItem(name, $"{AutomationId}.{name}", i > 0, i < priority.Count - 1,
+                new RelayCommand(() => MoveUp(index)), new RelayCommand(() => MoveDown(index))));
+        }
+    }
+}
+
 /// <summary>見出しと、その下の行。</summary>
 public sealed record RenderPipelineAssetSection(string Name, IReadOnlyList<RenderPipelineAssetRow> Rows)
 {
@@ -252,8 +336,7 @@ public sealed record RenderPipelineAssetSection(string Name, IReadOnlyList<Rende
 
 /// <summary>
 /// Render Pipeline Asset の Inspector。節の並びは Rendering、Quality、Shadows、Post-processing、Volumes、Toon、Renderer Features。
-/// 値の変更は <see cref="RenderPipelineAssetCommands"/> で Undo 1 回。HDR Output と Upscaler Priority は、HDR 出力とアップスケーラの機能を作るときに、
-/// 該当する節に行を足す（項目は節の一覧に足すだけで増やせる）。
+/// 値の変更は <see cref="RenderPipelineAssetCommands"/> で Undo 1 回。項目は節の一覧に足すだけで増やせる。
 /// </summary>
 public sealed class RenderPipelineAssetInspectorViewModel : ObservableObject, IDisposable
 {
@@ -277,6 +360,7 @@ public sealed class RenderPipelineAssetInspectorViewModel : ObservableObject, ID
                 new RenderPipelineAssetChoiceRow("HDR Output", this, RenderPipelineAssetOptions.HdrOutputs,
                     v => v.HdrOutput, (v, i) => v with { HdrOutput = i }),
                 new RenderPipelineAssetFloatRow("Render Scale", this, 0.1f, 2.0f, v => v.RenderScale, (v, f) => v with { RenderScale = f }),
+                new RenderPipelineAssetUpscalerPriorityRow("Upscaler Priority", this),
             ]),
             new("Shadows",
             [

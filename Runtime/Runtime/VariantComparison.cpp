@@ -94,6 +94,7 @@ namespace SDEngine
             }
             TestSceneRequest variant_request = request;
             variant_request.barrier_mode = applied.barrier_mode;
+            variant_request.render_scale = applied.render_scale;
             variant_request.barrier_report = &run.barrier;
             if (is_barrier_mode)
             {
@@ -135,8 +136,24 @@ namespace SDEngine
             return ExitCode::FAIL;
         }
         const ImageCompareResult difference = CompareImages(first.pixels, second.pixels, first.width, first.height);
-        const bool image_matches = difference.mean_absolute_error <= tolerance->mean_absolute_error &&
-                                   difference.max_error <= tolerance->max_error;
+        // 1 つ目の設定の画像を参照にする。
+        const double flip_mean = ComputeFlipMean(first.pixels, second.pixels, first.width, first.height);
+        bool image_matches = difference.mean_absolute_error <= tolerance->mean_absolute_error &&
+                             difference.max_error <= tolerance->max_error;
+        if (options.variant_tolerance)
+        {
+            // 名前の行があれば、画像テストの行の代わりに、FLIP の平均で判定する。
+            const auto flip_tolerance =
+                LoadFlipTolerance(GetTestDataDirectory().parent_path() / "tolerances.json", *options.variant_tolerance);
+            if (!flip_tolerance)
+            {
+                LogError(flip_tolerance.error());
+                return ExitCode::BAD_ARGUMENTS;
+            }
+            image_matches = flip_mean <= *flip_tolerance;
+            LogInfo(std::format("compare-variants: FLIP の平均 {:.6f} 許容値 {}<={:.6f}", flip_mean,
+                                *options.variant_tolerance, *flip_tolerance));
+        }
         const uint32_t errors = device.GetDebugErrorCount();
         const uint32_t warnings = device.GetDebugWarningCount();
         // (c) Enhanced の本数が従来以下（barrier-mode のときだけ。A、B のどちらが Enhanced でもよい）。
@@ -174,6 +191,7 @@ namespace SDEngine
                 {"image",
                  {{"mean_absolute_error", difference.mean_absolute_error},
                   {"max_error", difference.max_error},
+                  {"flip_mean", flip_mean},
                   {"within_tolerance", image_matches}}},
                 {"barrier_count_within_legacy", count_is_within},
                 {"variants", nlohmann::json::array({VariantToJson(runs[0]), VariantToJson(runs[1])})},

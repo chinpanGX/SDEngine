@@ -722,19 +722,23 @@ namespace SDEngine::RenderHardwareInterface
         this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, &box);
     }
 
-    void CommandList::CopyStencilPixelToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback)
+    void CommandList::CopyStencilToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback)
     {
         Check(depth.GetFormat() == Format::D32FloatS8X24Uint, "ステンシルの読み戻しは D32FloatS8X24Uint だけ");
-        Check(x < depth.GetWidth() && y < depth.GetHeight(), "読み戻しの画素が深度テクスチャの外");
-        Check(readback.GetWidth() == 1 && readback.GetHeight() == 1, "ステンシルの読み戻しのバッファは 1 x 1");
+        const uint32_t width = readback.GetWidth();
+        const uint32_t height = readback.GetHeight();
+        Check(x < depth.GetWidth() && y < depth.GetHeight() && width <= depth.GetWidth() - x &&
+                  height <= depth.GetHeight() - y,
+              "読み戻しの範囲が深度テクスチャの外");
         this->Transition(depth, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
+        // 1 画素 1 バイト（R8_UINT）で、読み戻しのバッファの行の間隔のまま書く。
         D3D12_TEXTURE_COPY_LOCATION destination = {};
         destination.pResource = readback.GetResource();
         destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         destination.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8_UINT;
-        destination.PlacedFootprint.Footprint.Width = 1;
-        destination.PlacedFootprint.Footprint.Height = 1;
+        destination.PlacedFootprint.Footprint.Width = width;
+        destination.PlacedFootprint.Footprint.Height = height;
         destination.PlacedFootprint.Footprint.Depth = 1;
         destination.PlacedFootprint.Footprint.RowPitch = readback.GetRowPitch();
 
@@ -744,7 +748,7 @@ namespace SDEngine::RenderHardwareInterface
         source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
         source.SubresourceIndex = 1;
 
-        const D3D12_BOX box = {x, y, 0, x + 1, y + 1, 1};
+        const D3D12_BOX box = {x, y, 0, x + width, y + height, 1};
         this->list->CopyTextureRegion(&destination, 0, 0, 0, &source, &box);
     }
 

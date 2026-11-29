@@ -12,6 +12,7 @@
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
+#include "Asset/RenderPipelineAssetLoader.h"
 #include "Asset/TextureImage.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
@@ -35,33 +36,102 @@
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/DeferredRenderer.h"
 #include "RenderPipeline/Exposure.h"
+#include "RenderPipeline/FrameStatistics.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/PathTracer/PathTracer.h"
 #include "RenderPipeline/PathTracer/PathTracerEnvironment.h"
 #include "RenderPipeline/RaytracingScene.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Upscale/UpscaleSettings.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/DemoRunStats.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Scene/Animator.h"
+#include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"
+#include "Scene/Camera.h"
+#include "Scene/ClipKeyInput.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/MainCamera.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
+#include "Scene/TimeOfDay.h"
+#include "Scene/Transform.h"
+#include "Scene/TransformSystem.h"
 
 namespace SDEngine
 {
     namespace
     {
         namespace Rhi = RenderHardwareInterface;
+
+        // --frame-stats でボーンの変化を測るエンティティ。ClipKeyInput を持つ Animator、無ければ最初の Animator。
+        std::optional<Scene::Entity> FindDemoCharacter(Scene::Scene& scene)
+        {
+            std::optional<Scene::Entity> found;
+            scene.ForEach<Scene::ClipKeyInput>([&found](Scene::Entity entity) {
+                if (!found && entity.Has<Scene::Animator>())
+                {
+                    found = entity;
+                }
+            });
+            if (!found)
+            {
+                scene.ForEach<Scene::Animator>([&found](Scene::Entity entity) {
+                    if (!found)
+                    {
+                        found = entity;
+                    }
+                });
+            }
+            return found;
+        }
+
+        // character の Animator が動かすボーンのローカル回転の、first と比べた最大の角度（度）。
+        // first が空なら今の回転を入れて 0 を返す（ボーンを結び付けた最初のフレームが基準になる）。
+        // first は先に確保しておき、容量を超えて足さない（フレームの途中で確保しない）。
+        float MeasureBoneChange(Scene::Scene& scene, Scene::Entity character, std::vector<Quaternion>& first)
+        {
+            if (!character.Has<Scene::AnimatorPlaybackState>())
+            {
+                return 0.0f;
+            }
+            const auto& targets = character.Read<Scene::AnimatorPlaybackState>().targets;
+            const bool capture = first.empty();
+            float max_degrees = 0.0f;
+            for (size_t index = 0; index < targets.size(); ++index)
+            {
+                const auto bone = scene.FindEntity(targets[index].entity);
+                const Quaternion rotation = bone && bone->Has<Scene::Transform>()
+                                                ? bone->Read<Scene::Transform>().local_rotation
+                                                : Quaternion{};
+                if (capture)
+                {
+                    if (first.size() < first.capacity())
+                    {
+                        first.push_back(rotation);
+                    }
+                }
+                else if (index < first.size())
+                {
+                    max_degrees = std::max(max_degrees, RotationChangeDegrees(first[index], rotation));
+                }
+            }
+            return max_degrees;
+        }
 
         // Tests/Runtime.Tests の TriangleTests と同じ大きさ、頂点、色、クリア色。
         constexpr uint32_t TRIANGLE_SIZE = 256;
@@ -700,6 +770,37 @@ namespace SDEngine
             report.is_valid = true;
             return report;
         }
+
+        // --camera-motion。描くカメラ（RenderExtractSystem と同じ選び方: Tag が MainCamera のカメラ、
+        // 無ければ最初の有効でアクティブなカメラ）の位置に motion を足す。
+        // shortcut: ローカルの位置に足すので、親の無いカメラでだけ世界の移動量と一致する。親付きのカメラを動かす
+        // テストシーンができたら、親の行列で戻して足す。
+        void MoveDrawnCamera(Scene::Scene& scene, const std::array<float, 3>& motion)
+        {
+            const auto is_drawable = [](Scene::Entity entity) {
+                return entity.Read<Scene::Camera>().enabled &&
+                       (!entity.Has<Scene::EntityInfo>() || entity.Read<Scene::EntityInfo>().is_active);
+            };
+            std::optional<Scene::Entity> target = Scene::FindMainCamera(scene);
+            if (!target)
+            {
+                scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
+                    if (!target && is_drawable(entity))
+                    {
+                        target = entity;
+                    }
+                });
+            }
+            if (!target || !target->Has<Scene::Transform>())
+            {
+                return;
+            }
+            Scene::Transform& transform = target->Get<Scene::Transform>();
+            transform.local_position.x += motion[0];
+            transform.local_position.y += motion[1];
+            transform.local_position.z += motion[2];
+        }
+
         // Rg16Float のモーションベクトルを Rgba8（R = 0.5 + 倍率 * x、G = 0.5 + 倍率 * y、B = 0、A = 1）にする。
         std::vector<uint8_t> EncodeMotionVectors(const std::vector<uint8_t>& source, uint32_t width, uint32_t height)
         {
@@ -833,6 +934,12 @@ namespace SDEngine
             const uint32_t frame_count = request.frame_count;
             const uint32_t WIDTH = request.width != 0 ? request.width : options.width;
             const uint32_t HEIGHT = request.height != 0 ? request.height : options.height;
+            // Render Scale が 1 未満なら、GBuffer から TAA の手前までを内部解像度で描き、TAAU で WIDTH x HEIGHT
+            // にする（FR-RND-08）。
+            const bool upscaling = request.render_scale && RenderPipeline::IsUpscaling(*request.render_scale);
+            const RenderPipeline::Uint2 internal_size =
+                upscaling ? RenderPipeline::ComputeInternalResolution({WIDTH, HEIGHT}, *request.render_scale)
+                          : RenderPipeline::Uint2{WIDTH, HEIGHT};
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
 
             const std::filesystem::path data_directory = FindTestDataDirectory();
@@ -1000,6 +1107,30 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
+            if (request.render_pipeline_asset)
+            {
+                // 影の設定と拡散項だけを当てる（FR-RND-09。PCSS と Burley の画像）。
+                const std::filesystem::path asset_path =
+                    request.render_pipeline_asset->is_absolute()
+                        ? *request.render_pipeline_asset
+                        : data_directory.parent_path().parent_path() / *request.render_pipeline_asset;
+                auto loaded = Asset::LoadRenderPipelineAssetFile(asset_path);
+                if (!loaded)
+                {
+                    LogError(std::format("Render Pipeline Asset を読めない: {} {}", asset_path.generic_string(),
+                                         loaded.error().message));
+                    return std::unexpected(E_INVALIDARG);
+                }
+                RenderPipeline::RenderPipelineAsset pipeline_asset;
+                pipeline_asset.SetDesc(std::move(*loaded));
+                if (!Report((*deferred)->SetShadowSettings(device, pipeline_asset.GetShadowSettings()),
+                            "影の設定を当てられない") ||
+                    !Report((*deferred)->SetDiffuseModel(device, pipeline_asset.GetDiffuseModel()),
+                            "拡散項を当てられない"))
+                {
+                    return std::unexpected(E_FAIL);
+                }
+            }
             auto material_cache = Report(RenderPipeline::MaterialCache::Create(textures, registry, project_root),
                                          "マテリアルの表を作れない");
             if (!material_cache)
@@ -1038,7 +1169,8 @@ namespace SDEngine
             {
                 return std::unexpected(target.error());
             }
-            auto depth = Report(Rhi::Texture::CreateDepthStencil(device, WIDTH, HEIGHT), "深度を作れない");
+            auto depth =
+                Report(Rhi::Texture::CreateDepthStencil(device, internal_size.x, internal_size.y), "深度を作れない");
             if (!depth)
             {
                 return std::unexpected(depth.error());
@@ -1082,6 +1214,8 @@ namespace SDEngine
             RenderPipeline::DeferredRenderer* deferred_pointer = deferred->get();
             RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();
+            // アップスケールの履歴（出力の大きさ）。最後の WaitIdle まで生きる。
+            RenderPipeline::TemporalHistory upscale_history;
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
             const RenderPipeline::VolumeStack* volume_pointer =
@@ -1150,15 +1284,78 @@ namespace SDEngine
                 }
                 exposure_state_readback = std::move(*state);
             }
+            // --day-length と --fixed-delta: 時刻をフレーム番号から数え直す。フレーム 0 は始めの時刻（経過時間 0）、
+            // フレーム k は始めから k 回進めた時刻。float を毎フレーム足すと誤差が溜まり、1 日の終わりで 0 に戻る。
+            const bool counts_time_of_day = request.day_length > 0.0f && request.fixed_delta.has_value();
+            std::vector<float> day_start_times;
+            if (request.day_length > 0.0f)
+            {
+                const float day_length = request.day_length;
+                scene.ForEach<Scene::TimeOfDay>([day_length, &day_start_times](Scene::Entity entity) {
+                    auto& time_of_day = entity.Get<Scene::TimeOfDay>();
+                    time_of_day.day_length = day_length;
+                    day_start_times.push_back(time_of_day.time);
+                });
+            }
+            // --frame-stats: フレームごとに Final の入力を数え、GPU の完了を待って読む。記録は先に確保する。
+            std::unique_ptr<RenderPipeline::FrameStatistics> frame_statistics;
+            std::unique_ptr<Rhi::RootSignature> statistics_root;
+            std::optional<Scene::Entity> demo_character;
+            std::vector<Quaternion> first_bone_rotations;
+            if (request.demo_run_stats != nullptr)
+            {
+                auto root = Report(Rhi::RootSignature::Create(device), "ルートシグネチャを作れない");
+                if (!root)
+                {
+                    return std::unexpected(root.error());
+                }
+                statistics_root = std::move(*root);
+                auto statistics = Report(RenderPipeline::FrameStatistics::Create(device, **heap, *statistics_root),
+                                         "フレームの統計を作れない");
+                if (!statistics)
+                {
+                    return std::unexpected(statistics.error());
+                }
+                frame_statistics = std::move(*statistics);
+                request.demo_run_stats->frames.clear();
+                request.demo_run_stats->frames.reserve(frame_count);
+                demo_character = FindDemoCharacter(scene);
+                // Humanoid のボーンは 55 個まで。余裕を持って確保する。
+                first_bone_rotations.reserve(128);
+            }
+            // Transform System より前に動くシステム（Orbit
+            // Camera）が、最初のフレームでもワールドの行列を読めるようにする。
+            Scene::UpdateTransforms(scene);
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
                 const bool playing = is_playing || (play_after_pose && frame >= 1);
+                // 最初のフレームは保存したシーンの位置で描き、2 フレーム目から動かす（前のフレームとの差が motion
+                // になる）。
+                if (request.camera_motion && frame >= 1)
+                {
+                    MoveDrawnCamera(scene, *request.camera_motion);
+                }
                 if (request.fixed_delta)
                 {
-                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing},
-                                      static_cast<float>(*request.fixed_delta));
+                    float delta = static_cast<float>(*request.fixed_delta);
+                    if (counts_time_of_day && frame == 0)
+                    {
+                        delta = 0.0f;
+                    }
+                    else if (counts_time_of_day)
+                    {
+                        // 1 つ前のフレームの時刻に戻してから、システムに 1 回分だけ進めさせる。
+                        size_t index = 0;
+                        scene.ForEach<Scene::TimeOfDay>([&](Scene::Entity entity) {
+                            auto& time_of_day = entity.Get<Scene::TimeOfDay>();
+                            const float previous = DemoRunFrameTime(day_start_times[index++], frame - 1,
+                                                                    *request.fixed_delta, request.day_length);
+                            time_of_day.time = previous >= 1.0f ? 0.0f : previous;
+                        });
+                    }
+                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing}, delta);
                 }
                 else
                 {
@@ -1205,9 +1402,16 @@ namespace SDEngine
                         });
                     // 描画のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
                     RenderPipeline::RenderView render_view =
-                        RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
+                        RenderPipeline::MakeRenderView(*scene_pointer, internal_size.x, internal_size.y, depth_pointer);
+                    if (upscaling)
+                    {
+                        render_view.output_width = WIDTH;
+                        render_view.output_height = HEIGHT;
+                        render_view.temporal_history = &upscale_history;
+                    }
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
+                    render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
                     if (options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
                     {
                         const auto& eye = render_view.camera->position;
@@ -1220,7 +1424,10 @@ namespace SDEngine
                     }
                     deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
                                              *material_pointer, output, volume_pointer);
-                    if (overlay)
+                    // shortcut: アップスケール中は深度が内部解像度で出力と大きさが合わないため、Editor Overlay
+                    // を描かない。
+                    // オーバーレイ付きのアップスケールの絵が要るようになったら、出力の大きさの深度を別に持つ。
+                    if (overlay && !upscaling)
                     {
                         // 描画の最後の Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）のパス。
                         RenderPipeline::EditorOverlay* overlay_pointer = overlay.get();
@@ -1271,6 +1478,17 @@ namespace SDEngine
                                 context.GetCommandList().CopyTextureRegionToReadback(context.GetTexture(scene_color), 0,
                                                                                      0, *color_target);
                             });
+                    }
+                    if (frame_statistics)
+                    {
+                        const RenderGraph::TextureHandle final_input = deferred_pointer->GetFinalInput();
+                        if (!final_input.IsValid())
+                        {
+                            LogError("後処理を通らないシーンなので、フレームの統計を数えられない");
+                            return std::unexpected(E_FAIL);
+                        }
+                        RenderPipeline::AddFrameStatisticsPass(graph, *frame_statistics, **heap, *statistics_root,
+                                                               final_input, WIDTH, HEIGHT);
                     }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
                     if (averager && frame == 0)
@@ -1327,6 +1545,45 @@ namespace SDEngine
                     {
                         averager->AddFrame((*timer)->GetTimingsFrame(), (*timer)->GetPassTimings(),
                                            (*timer)->GetFrameMilliseconds());
+                    }
+                }
+                if (recorded && frame_statistics)
+                {
+                    recorded = (*frames)->WaitIdle();
+                    if (recorded)
+                    {
+                        const auto counted = Report(frame_statistics->Read(), "フレームの統計を読み戻せない");
+                        if (!counted)
+                        {
+                            return std::unexpected(counted.error());
+                        }
+                        DemoFrameRecord record{.frame = frame,
+                                               .nan_count = counted->nan_count,
+                                               .inf_count = counted->inf_count,
+                                               .mean_luminance = counted->mean_luminance};
+                        if (counts_time_of_day && !day_start_times.empty())
+                        {
+                            // シーンの値は 1 日の終わりで 0 に戻るので、数え直した時刻を書く。
+                            record.time = DemoRunFrameTime(day_start_times.front(), frame, *request.fixed_delta,
+                                                           request.day_length);
+                        }
+                        else
+                        {
+                            bool found = false;
+                            scene.ForEach<Scene::TimeOfDay>([&record, &found](Scene::Entity entity) {
+                                if (!found)
+                                {
+                                    record.time = entity.Read<Scene::TimeOfDay>().time;
+                                    found = true;
+                                }
+                            });
+                        }
+                        if (demo_character)
+                        {
+                            record.bone_change_degrees =
+                                MeasureBoneChange(scene, *demo_character, first_bone_rotations);
+                        }
+                        request.demo_run_stats->frames.push_back(record);
                     }
                 }
                 if (!recorded)
@@ -1570,6 +1827,45 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // PCSS（FR-RND-09）。平面に高さ 5 m の柱を立て、Directional を斜め 45° から当て、真上から影を描く。
+        // PCSS は --render-pipeline-asset の Asset で選ぶ（既定は PCF 5×5）。
+        Result<TestSceneImage> RenderPcss(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_pcss.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
+        // Contact Shadows（FR-RND-09）。平面に箱を 3 つ置き、低く斜めのカメラで接地部を描く。Contact Shadows は
+        // シーンの Global Volume（test_contact_shadows.volumeprofile）で入にする。Profile は Contact Shadows
+        // だけを持つので、Profile を外すと、ほかを変えずに切の画が描ける（ContactShadowsMaskTests）。
+        Result<TestSceneImage> RenderContactShadows(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_contact_shadows.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .volume_profile = "Tests/Scenes/test_contact_shadows.volumeprofile",
+                                   .post_process_from_scene_volumes = true});
+        }
+
+        // Burley 拡散（FR-RND-09）。Smoothness 0、0.5、1 の白い球を並べ、Directional 1 灯で縁を描く。
+        // Burley は --render-pipeline-asset の Asset で選ぶ（既定は Lambert）。
+        Result<TestSceneImage> RenderBurley(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_burley.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
         // ポストプロセスの画像テスト（
         // test_pp_<effect>）。全効果で同じ中身のシーン（既知の基底色の 床、箱、球と Directional Light）で、Default
         // Profile だけを替える。
@@ -1604,6 +1900,13 @@ namespace SDEngine
                                    .post_process_from_scene_volumes = true});
         }
 
+        Result<TestSceneImage> RenderTaa(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // TAA の画像テスト（test_taa）。細い棒と高いコントラストの縁を、カメラの
+            // Anti-aliasing を TAA にして描く。露出は test_pp_tonemapping と同じ Default Profile で固定する。
+            return RenderPostProcessScene(device, request, "test_taa.scene", "test_pp_tonemapping.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessChartScene(device, request, "test_pp_tonemapping.scene",
@@ -1636,9 +1939,41 @@ namespace SDEngine
                                           "test_pp_screen_space_lens_flare.volumeprofile");
         }
 
+        Result<TestSceneImage> RenderPpDepthOfFieldGaussian(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_gaussian.scene",
+                                          "test_pp_depth_of_field_gaussian.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpDepthOfFieldBokeh(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_bokeh.scene",
+                                          "test_pp_depth_of_field_bokeh.volumeprofile");
+        }
+
+        // カメラだけのモーションブラー。--camera-motion でカメラを動かす。
+        Result<TestSceneImage> RenderPpMotionBlur(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_motion_blur.scene",
+                                          "test_pp_motion_blur.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpPaniniProjection(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_panini_projection.scene",
+                                          "test_pp_panini_projection.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
+        }
+
+        // 自動露出（Automatic）の Profile で描く。
+        // 露出のヒストグラムのデバッグ表示の画像テスト（test_pp_exposure_histogram）が使う。
+        Result<TestSceneImage> RenderPpExposure(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_exposure.scene", "test_pp_exposure.volumeprofile");
         }
 
         Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
@@ -1809,6 +2144,23 @@ namespace SDEngine
             return RenderToon(device, request, "test_toon_full_body.scene");
         }
 
+        // GTAO と SSR。滑らかな床（smoothness 0.9）に映るトゥーンのキャラクターと、壁と箱の物陰を描く。
+        // SSAO、SSR、固定の露出は場面の Global Volume（test_gtao_ssr.volumeprofile）から読む。
+        Result<TestSceneImage> RenderGtaoSsr(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_gtao_ssr.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                                   .default_volume_profile_from_repo = true,
+                                   .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
+                                   .post_process_from_scene_volumes = true});
+        }
+
         // Toon のアウトライン。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
         // に作る派生のモデルを使う。
         constexpr std::string_view TOON_OUTLINE_FOLDER = "Build/TestData/Toon";
@@ -1873,13 +2225,66 @@ namespace SDEngine
                                    .extra_repo_asset_folder = "Assets/Motions/Walk"});
         }
 
+        // --scene に .scene のパスを渡したときに開く、テストシーンでないシーン（デモ。例:
+        // Assets/Scenes/demo_outdoor.scene）。相対パスはリポジトリ直下から引き、資材は Assets/ の下を全部走査する。
+        // shortcut: Volume Profile は、シーンと同じ名前の .volumeprofile（あれば）だけを引く。シーンが別の Profile を
+        // 指すようになったら、シーンの Volume の m_Profile から読む。
+        Result<TestSceneImage> RenderSceneFile(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            if (!request.scene_file)
+            {
+                LogError("シーンのファイルが渡されていない");
+                return std::unexpected(E_INVALIDARG);
+            }
+            const std::filesystem::path repo_root = FindTestDataDirectory().parent_path().parent_path();
+            const std::filesystem::path relative = request.scene_file->is_absolute()
+                                                       ? request.scene_file->lexically_relative(repo_root)
+                                                       : *request.scene_file;
+            // 別のドライブなら lexically_relative は空を返す。リポジトリの外のシーンは、資材の GUID の表を引けない。
+            if (relative.empty() || *relative.begin() == "..")
+            {
+                LogError(std::format("シーンのファイルがリポジトリの外: {}", request.scene_file->generic_string()));
+                return std::unexpected(E_INVALIDARG);
+            }
+            TestSceneRequest file_request = request;
+            file_request.scene_file = repo_root / relative;
+            std::filesystem::path profile = relative;
+            profile.replace_extension(".volumeprofile");
+            const std::string profile_reference =
+                std::filesystem::exists(repo_root / profile) ? profile.generic_string() : std::string();
+            return RenderEcsScene(
+                device, file_request,
+                {.width = 640,
+                 .height = 360,
+                 .ambient = {0.0f, 0.0f, 0.0f},
+                 .repo_asset_folder = "Assets",
+                 // 窓の Runtime と同じく、DefaultPipeline の Default Profile をシーンの Volume の下に敷く。
+                 .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                 .default_volume_profile_from_repo = true,
+                 .volume_profile = profile_reference,
+                 .post_process_from_scene_volumes = true});
+        }
+
+        // 物体のモーションブラー。歩く VRM の動きのベクトルでぼかす（静止カメラ）。
+        Result<TestSceneImage> RenderPpMotionBlurObjects(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_pp_motion_blur_objects.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .extra_repo_asset_folder = "Assets/Motions/Walk",
+                                   .default_volume_profile = "test_pp_motion_blur_objects.volumeprofile"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 51> TEST_SCENES = {
+        constexpr std::array<TestScene, 62> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1893,12 +2298,22 @@ namespace SDEngine
              {"test_render_graph", &RenderRenderGraph},
              {"test_clustered_lights", &RenderClusteredLights},
              {"test_shadows", &RenderShadows},
+             {"test_pcss", &RenderPcss},
+             {"test_contact_shadows", &RenderContactShadows},
+             {"test_burley", &RenderBurley},
              {"test_pp_tonemapping", &RenderPpTonemapping},
              {"test_game_view", &RenderGameView},
+             {"test_taa", &RenderTaa},
              {"test_pp_color_adjustments", &RenderPpColorAdjustments},
              {"test_pp_white_balance", &RenderPpWhiteBalance},
              {"test_pp_bloom", &RenderPpBloom},
+             {"test_pp_exposure", &RenderPpExposure},
              {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
+             {"test_pp_depth_of_field_gaussian", &RenderPpDepthOfFieldGaussian},
+             {"test_pp_depth_of_field_bokeh", &RenderPpDepthOfFieldBokeh},
+             {"test_pp_motion_blur", &RenderPpMotionBlur},
+             {"test_pp_motion_blur_objects", &RenderPpMotionBlurObjects},
+             {"test_pp_panini_projection", &RenderPpPaniniProjection},
              {"test_pp_vignette", &RenderPpVignette},
              {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
              {"test_pp_lens_distortion", &RenderPpLensDistortion},
@@ -1912,6 +2327,7 @@ namespace SDEngine
              {"test_toon_alpha", &RenderToonAlpha},
              {"test_toon_upper_body", &RenderToonUpperBody},
              {"test_toon_full_body", &RenderToonFullBody},
+             {"test_gtao_ssr", &RenderGtaoSsr},
              {"test_toon_outline_none_near", &RenderToonOutlineNoneNear},
              {"test_toon_outline_none_far", &RenderToonOutlineNoneFar},
              {"test_toon_outline_world_near", &RenderToonOutlineWorldNear},
@@ -1945,6 +2361,10 @@ namespace SDEngine
 
     std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name)
     {
+        if (name.ends_with(".scene"))
+        {
+            return &RenderSceneFile;
+        }
         for (const auto& scene : TEST_SCENES)
         {
             if (scene.name == name)

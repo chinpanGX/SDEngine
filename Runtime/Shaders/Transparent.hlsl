@@ -37,7 +37,8 @@ TransparentInterpolants TransparentVS(uint id : SV_VertexID)
 
     const float3 world_position = TransformAffine(position, 1.0, world0, world1, world2);
     TransparentInterpolants output;
-    output.position = mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_VIEW_PROJ));
+    // ラスタライズの位置はジッタあり（不透明の深度とそろえる）。
+    output.position = mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_JITTERED_VIEW_PROJ));
     output.world_position = world_position;
     output.world_normal = TransformAffine(normal, 0.0, world0, world1, world2);
     output.uv = uv;
@@ -103,7 +104,7 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
         const float3 half_vector = normalize(view + to_light);
         const float n_dot_h = saturate(dot(normal, half_vector));
         const float v_dot_h = saturate(dot(view, half_vector));
-        const float3 brdf = DiffuseLambert(diffuse_color) +
+        const float3 brdf = DiffuseTerm(diffuse_color, n_dot_v, n_dot_l, v_dot_h, perceptual_roughness) +
                             SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
         color += brdf * PI * light_radiance * n_dot_l *
                  SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);

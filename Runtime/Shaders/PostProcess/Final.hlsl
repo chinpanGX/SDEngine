@@ -2,73 +2,23 @@
 //
 // FR-PP-02: ディザの前に Film Grain を掛ける（D-PP-01）。
 //
-// ルート定数（FinalConstants と同じ並び）: 0 入力の SRV  1 出力の符号化（OUTPUT_ENCODING_*）  2 ディザをするか（0 か 1）
-//   3 Film Grain のテクスチャの SRV  4 強さ（0 なら掛けない）  5 応答  6-7 テクスチャの UV の起点（フレームごと）
-//   8-9 出力に書く範囲の左上（画素）  10-11 出力の 1 画素あたりの入力の画素の数（1 なら等倍）
-//   12 Paper White（nit）  13 Min Nits  14 Max Nits（12-14 は HDR 出力のときだけ使う）
-//   15 深度の SRV  16 背景の色を塗るか（0 か 1）  17-19 背景の色（リニア RGB）
+// ルート定数と、出力の符号化は FinalCommon.hlsli（FXAA のパスと共有する）。
 //
 // D-EDT-39: カメラの背景の色を塗るときは、何も描かれていない画素（深度 0。Reverse-Z）を、その色で置き換える。
 // 露出とトーンマップ（Uber）のあとなので、どちらも通らない。Film Grain も掛けない。
 //
-// FR-PP-07: HDR 出力（HDR10 と scRGB）は、入力の 1.0 を Paper White の nit にし、Min / Max Nits で切ってから
-// 符号化する。SDR のように 0 〜 1 に切らない。
-//
 // FR-GV-01: Game View は、Res の大きさで描いた絵を、パネルの中の範囲に伸縮して書く。
-#include "Dither.hlsli"
-#include "OutputEncoding.hlsli"
+//
+// FXAA のときは、このパスが中間のテクスチャ（Rgba16Float）に書き、FinalFxaa.hlsl が FXAA を掛けて符号化する。
+// SDR はこのパスで符号化 0 とディザまで、HDR は符号化 4（nit にする前）までを済ませる。
+#include "FinalCommon.hlsli"
 #include "Sampling.hlsli"
-
-// C++ の OutputEncoding と同じ値。0 は線形のまま（_SRGB の形式は、書き込みで GPU が符号化する）。
-static const uint OUTPUT_ENCODING_SRGB = 1;
-static const uint OUTPUT_ENCODING_PQ = 2;
-static const uint OUTPUT_ENCODING_SCRGB = 3;
-
-cbuffer FinalConstants : register(b0)
-{
-    uint input_index;
-    uint output_encoding;
-    uint dither;
-    uint grain_index;
-    float grain_intensity;
-    float grain_response;
-    float grain_offset_x;
-    float grain_offset_y;
-    float output_offset_x;
-    float output_offset_y;
-    float input_scale_x;
-    float input_scale_y;
-    float paper_white;
-    float min_nits;
-    float max_nits;
-    uint background_depth_index;
-    uint fill_background;
-    float background_color_r;
-    float background_color_g;
-    float background_color_b;
-};
-
-float4 VSMain(uint id : SV_VertexID) : SV_Position
-{
-    const float2 uv = float2((id << 1) & 2, id & 2);
-    return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
-}
-
-float3 LinearToSrgb(float3 value)
-{
-    return select(value <= 0.0031308, value * 12.92, 1.055 * pow(value, 1.0 / 2.4) - 0.055);
-}
-
-float3 SrgbToLinear(float3 value)
-{
-    return select(value <= 0.04045, value / 12.92, pow((value + 0.055) / 1.055, 2.4));
-}
 
 float4 PSMain(float4 position : SV_Position) : SV_Target
 {
     Texture2D<float4> input = ResourceDescriptorHeap[input_index];
     const float2 scale = float2(input_scale_x, input_scale_y);
-    const float2 source = (position.xy - float2(output_offset_x, output_offset_y)) * scale;
+    const float2 source = GetSourcePosition(position.xy);
     float3 color;
     if (scale.x == 1.0f && scale.y == 1.0f)
     {
@@ -104,44 +54,24 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
         // shortcut: 深度を書かない透明の物体、Bloom のにじみ、レンズの歪みは、背景の画素では上書きされて見えない、
         // 問題になったら、背景を透明のパスの前に Scene Color へ書いて、露出とトーンマップの逆変換を掛ける形に直す。
         Texture2D<float> depth_texture = ResourceDescriptorHeap[background_depth_index];
-        if (depth_texture.Load(int3(int2(source), 0)) <= 0.0f)
+        // アップスケール中（FR-RND-08）は深度が内部解像度なので、画素の位置を深度の大きさに合わせる。等倍なら同じ位置。
+        uint depth_width, depth_height, color_width, color_height;
+        depth_texture.GetDimensions(depth_width, depth_height);
+        input.GetDimensions(color_width, color_height);
+        float2 depth_source = source;
+        if (depth_width != color_width || depth_height != color_height)
+        {
+            depth_source = source * float2(depth_width, depth_height) / float2(color_width, color_height);
+        }
+        if (depth_texture.Load(int3(int2(depth_source), 0)) <= 0.0f)
         {
             color = float3(background_color_r, background_color_g, background_color_b);
         }
     }
-    if (hdr_output)
+    if (output_encoding == OUTPUT_ENCODING_LINEAR_HDR)
     {
-        const float3 nits = clamp(color * paper_white, min_nits, max_nits);
-        if (output_encoding == OUTPUT_ENCODING_SCRGB)
-        {
-            // half に書くので、ディザは掛けない。
-            return float4(EncodeScRgb(nits), 1.0f);
-        }
-        color = EncodePq(Rec709ToRec2020(nits));
-        if (dither != 0)
-        {
-            // 10 ビットの 1 段の幅で、PQ の符号の値に足す。
-            color += (InterleavedGradientNoise(position.xy) - 0.5f) / 1023.0f;
-        }
-        return float4(saturate(color), 1.0f);
+        // FXAA の前の HDR。nit にする前の線形の値を中間のテクスチャに書く。
+        return float4(color, 1.0f);
     }
-    if (output_encoding == OUTPUT_ENCODING_SRGB)
-    {
-        color = LinearToSrgb(color);
-    }
-    if (dither != 0)
-    {
-        // ノイズは sRGB 空間で足す（URP の ApplyDithering）。出力が _SRGB の形式（符号化が 0）のときは、
-        // 書き込みで GPU が符号化するので、いったん sRGB にして足し、線形へ戻す。
-        const float noise = (InterleavedGradientNoise(position.xy) - 0.5f) / 255.0f;
-        if (output_encoding != OUTPUT_ENCODING_SRGB)
-        {
-            color = SrgbToLinear(saturate(LinearToSrgb(color) + noise));
-        }
-        else
-        {
-            color += noise;
-        }
-    }
-    return float4(saturate(color), 1.0f);
+    return EncodeFinalOutput(color, position.xy);
 }

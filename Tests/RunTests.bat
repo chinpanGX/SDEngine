@@ -111,13 +111,18 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
 rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
-pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput --test-case-exclude="white furnace*" >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput --test-case-exclude="white furnace*,static camera*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
 rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
 >> "%LOG%" echo ===== L1 doctest: white furnace =====
 "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="white furnace*" >> "%LOG%" 2>&1
 call :record "L1 furnace (white furnace test, FR-RND-01)"
+rem TAA temporal stability (FR-RND-06 decision 3): its own line for the same reason. The tolerance is provisional
+rem (taa_temporal_stability in Tests\tolerances.json); it is never changed to make it pass.
+>> "%LOG%" echo ===== L1 doctest: taa-stability =====
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="static camera*" >> "%LOG%" 2>&1
+call :record "L1 taa-stability (TAA static camera 60 frames, FR-RND-06)"
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
 set /a L1_SKIP+=1
@@ -205,6 +210,16 @@ if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
 >> "%LOG%" echo ===== L1 Runtime.exe startup =====
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --frames 3 --debug-layer >> "%LOG%" 2>&1
 call :record "L1 Runtime.exe draws 3 frames with no Debug Layer errors or warnings"
+rem Demo v1 run through one day (FR-DEMO-01): no NaN/Inf, 0 < mean luminance < 1, flicker within tolerance, bones move.
+>> "%LOG%" echo ===== L2 demo run =====
+call :stamp
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene Assets/Scenes/demo_outdoor.scene --play --day-length 60 --fixed-delta 0.0333333 --frame-stats "%BUILD%\demo_frame_stats.csv" --debug-layer >> "%LOG%" 2>&1
+set "DEMO_RC=!ERRORLEVEL!"
+rem Largest change of mean luminance between neighboring frames (acceptance c) from the CSV, and the time taken.
+set "DEMO_INFO="
+for /f "usebackq delims=" %%s in (`powershell -NoProfile -Command "$r = @(Import-Csv '%BUILD%\demo_frame_stats.csv' -ErrorAction SilentlyContinue); $m = 0.0; for ($i = 1; $i -lt $r.Count; $i++) { $m = [Math]::Max($m, [Math]::Abs([double]$r[$i].mean_luminance - [double]$r[$i-1].mean_luminance)) }; 'max luminance delta {0:F4}, {1:F1} s' -f $m, ((Get-Date) - [datetime]::Parse('%START%')).TotalSeconds"`) do set "DEMO_INFO=%%s"
+cmd /c exit !DEMO_RC!
+call :record "L2 demo run (demo_outdoor.scene, one day, !DEMO_INFO!, frame stats in %BUILD%\demo_frame_stats.csv)"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed
@@ -308,6 +323,8 @@ call :l2passtimings
 rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
 call :l2barriervariants
 call :l2barrierframetime
+rem Upscalers (FR-RND-08): test_taa at 1080p, native vs Render Scale 0.6666667 in one run. FLIP mean and GPU frame time ratio. SDK not found = SKIP.
+for %%m in (taau fsr dlss xess) do call :l2upscale %%m
 >> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
@@ -395,6 +412,31 @@ if not "!ERRORLEVEL!"=="0" set "FAILED=1"
 type "%BF_LINES%" >> "%OUT%"
 type "%BF_LINES%" >> "%LOG%"
 findstr /b /l /c:"[SKIP]" "%BF_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
+exit /b 0
+
+:l2upscale
+>> "%LOG%" echo ----- L2 upscale-flip-%~1 -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_taa --resolution 1920x1080 --compare-variants render-scale=1,0.6666667 --upscaler %~1 --variant-tolerance upscaler_flip_mean --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "UP_RC=%ERRORLEVEL%"
+if "%UP_RC%"=="0" >> "%OUT%" echo [PASS] L2 upscale-flip-%~1 - FLIP mean of native and upscaled images within upscaler_flip_mean, Debug Layer and GPU-Based Validation messages 0 (FR-RND-08)
+if "%UP_RC%"=="5" >> "%OUT%" echo [SKIP] L2 upscale-flip-%~1 - upscaler SDK or data not found (exit code 5, see the log)
+if "%UP_RC%"=="5" set /a L2_SKIP+=1
+if not "%UP_RC%"=="0" if not "%UP_RC%"=="5" >> "%OUT%" echo [FAIL] L2 upscale-flip-%~1 - Runtime.exe exit code %UP_RC% (FLIP mean or Debug Layer message, see the log)
+if not "%UP_RC%"=="0" if not "%UP_RC%"=="5" set "FAILED=1"
+rem The time run has no validation flags: GPU-Based Validation changes the GPU time. The flip run above checks the messages.
+set "UP_JSON=%BUILD%\perf\upscale_%~1.json"
+if not exist "%BUILD%\perf" mkdir "%BUILD%\perf"
+if exist "%UP_JSON%" del "%UP_JSON%"
+>> "%LOG%" echo ----- L2 upscale-time-%~1 -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_taa --resolution 1920x1080 --frames 720 --compare-variants render-scale=1,0.6666667 --upscaler %~1 --variant-tolerance upscaler_flip_mean --pass-timings "%UP_JSON%" >> "%LOG%" 2>&1
+set "UP_RC=%ERRORLEVEL%"
+set "UP_LINES=%BUILD%\perf\upscale_%~1_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-FrameTimeRatio.ps1" -JsonPath "%UP_JSON%" -Tolerance upscaler_frame_time_ratio -Label "L2 upscale-time-%~1" -RuntimeExitCode %UP_RC% > "%UP_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%UP_LINES%" >> "%OUT%"
+type "%UP_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%UP_LINES%" > nul 2>&1
 if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
 exit /b 0
 

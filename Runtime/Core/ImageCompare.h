@@ -38,4 +38,10 @@ namespace SDEngine
     [[nodiscard]] Result<void> WritePfm(const std::filesystem::path& path, std::span<const float> rgb, uint32_t width,
                                         uint32_t height);
     [[nodiscard]] Result<FloatRgbImage> ReadPfm(const std::filesystem::path& path);
+
+    // NVIDIA FLIP（LDR-FLIP）の誤差の平均（0〜1）。a が参照、b が比べる画像で、どちらも RGBA8 の
+    // sRGB（出力エンコードのあと）。A は使わない。 観察の条件は FLIP の既定（視距離 0.7 m、幅 0.7 m で 3840
+    // 画素のモニタ、約 67 ppd）。大きさが合わないのは呼び出し側のバグなので、Check で止める。
+    [[nodiscard]] double ComputeFlipMean(std::span<const uint8_t> a, std::span<const uint8_t> b, uint32_t width,
+                                         uint32_t height);
 }

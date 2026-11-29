@@ -9,6 +9,13 @@ namespace SDEngine::RenderPipeline
     // シャドウアトラスの 1 辺（Point と Spot の影）。
     constexpr uint32_t SHADOW_ATLAS_SIZE = 4096;
 
+    // Directional の影のフィルタ（FR-RND-09）。Asset::DirectionalShadowFilter と同じ値。
+    enum class DirectionalShadowFilter : uint32_t
+    {
+        Pcf5x5 = 0,
+        Pcss = 1,
+    };
+
     // 影の設定（Render Pipeline Asset の Shadows。Inspector の設計の値が既定）。Render Pipeline Asset の Inspector
     // ができたら、そこから値を受け取る。それまでは、この構造体の既定値を使う。
     struct ShadowSettings
@@ -24,5 +31,12 @@ namespace SDEngine::RenderPipeline
         uint32_t additional_light_tile_size = 512;
         // 分割の対数と均等の混ぜ方（0.5 で半分ずつ）。
         float split_lambda = 0.5f;
+        // Directional の影のフィルタ。
+        DirectionalShadowFilter directional_filter = DirectionalShadowFilter::Pcf5x5;
+        // PCSS の太陽の視直径（度）。半影の幅 = (受け手の深さ - 遮蔽物の平均の深さ) * tan(視直径)。
+        float pcss_angular_diameter_degrees = 0.53f;
+        // PCSS の遮蔽物探索とフィルタのサンプル数（シェーダの定数と同じ値）。
+        uint32_t pcss_blocker_samples = 16;
+        uint32_t pcss_filter_samples = 32;
     };
 }

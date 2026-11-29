@@ -8,8 +8,12 @@
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
+#include "RenderPipeline/PostProcess/DepthOfFieldPasses.h"
+#include "RenderPipeline/PostProcess/MotionBlurPass.h"
+#include "RenderPipeline/PostProcess/PaniniProjectionPass.h"
 #include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
+#include "RenderPipeline/Upscale/TaauUpscaler.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -65,6 +69,20 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(final_pass.error());
         }
         state->final_pass = std::move(*final_pass);
+        auto final_fxaa_input =
+            MakeFullscreenPipeline(device, root, compiler, shader_directory, "Final.hlsl", UBER_OUTPUT_FORMAT);
+        if (!final_fxaa_input)
+        {
+            return std::unexpected(final_fxaa_input.error());
+        }
+        state->final_fxaa_input = std::move(*final_fxaa_input);
+        auto final_fxaa =
+            MakeFullscreenPipeline(device, root, compiler, shader_directory, "FinalFxaa.hlsl", output_format);
+        if (!final_fxaa)
+        {
+            return std::unexpected(final_fxaa.error());
+        }
+        state->final_fxaa = std::move(*final_fxaa);
         auto color_lookup =
             MakeFullscreenPipeline(device, root, compiler, shader_directory, "ColorLookup.hlsl", UBER_OUTPUT_FORMAT);
         if (!color_lookup)
@@ -80,6 +98,29 @@ namespace SDEngine::RenderPipeline
         {
             return std::unexpected(bloom.error());
         }
+        state->device = &device;
+        if (auto created = CreateDepthOfFieldPipelines(device, root, compiler, shader_directory, *state); !created)
+        {
+            return std::unexpected(created.error());
+        }
+        if (auto created = CreateMotionBlurPipeline(device, root, compiler, shader_directory, *state); !created)
+        {
+            return std::unexpected(created.error());
+        }
+        if (auto created = CreatePaniniProjectionPipeline(device, root, compiler, shader_directory, *state); !created)
+        {
+            return std::unexpected(created.error());
+        }
+        if (auto taa = CreateTemporalAntiAliasingPipeline(device, root, compiler, shader_directory, *state); !taa)
+        {
+            return std::unexpected(taa.error());
+        }
+        auto taau = TaauUpscaler::Create(device, root, compiler, shader_directory);
+        if (!taau)
+        {
+            return std::unexpected(taau.error());
+        }
+        state->upscaler = std::move(*taau);
         return state;
     }
 

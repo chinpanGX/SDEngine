@@ -262,6 +262,15 @@ namespace SDEngine::App
                 {
                     LogError(std::format("影の設定を反映できない: {}", DescribeHresult(applied.error())));
                 }
+                const auto diffuse = context.render.scene_view->deferred->SetDiffuseModel(
+                    *context.graphics.device, scene.render_pipeline_asset.GetDiffuseModel());
+                if (!diffuse)
+                {
+                    LogError(std::format("拡散項の設定を反映できない: {}", DescribeHresult(diffuse.error())));
+                }
+                const auto& pipeline_desc = scene.render_pipeline_asset.GetDesc();
+                context.render.scene_view->deferred->SetToonScreenSpaceReceive(pipeline_desc.toon_receive_ssao,
+                                                                               pipeline_desc.toon_receive_ssr);
             }
         }
         ApplyHdrOutput(context);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -11,6 +12,7 @@
 #include "Core/Result.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderPipeline/Upscale/UpscalerKind.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -21,6 +23,8 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine
 {
+    struct DemoRunStats;
+
     struct TestSceneImage
     {
         uint32_t width = 0;
@@ -111,6 +115,9 @@ namespace SDEngine
         std::vector<Guid> selection;
         // GUID の表に足す走査のフォルダ（--asset-root）。Tests/Data の下のものだけが効く（それ以外は警告して無視）。
         std::vector<std::filesystem::path> asset_roots;
+        // 使う Render Pipeline Asset（--render-pipeline-asset）。相対ならリポジトリの根から。無ければ既定値。
+        // 影の設定と拡散項だけを当てる（FR-RND-09）。ECS のシーンのテストシーンだけ。
+        std::optional<std::filesystem::path> render_pipeline_asset;
         // 描画の前に、全 Animator をこの秒の姿勢にする（--animation-time）。値があれば、play が無い限り
         // 時間を進めない。
         std::optional<double> animation_time;
@@ -118,6 +125,9 @@ namespace SDEngine
         bool play = false;
         // 値があれば、1 フレームの経過時間をこの秒に固定する（--fixed-delta）。
         std::optional<double> fixed_delta;
+        // 値があれば、2 フレーム目から毎フレームの始めに、描くカメラの位置にこの量（m。x, y, z）を足す
+        // （--camera-motion）。ECS のシーンのテストシーンだけ。
+        std::optional<std::array<float, 3>> camera_motion;
         // true なら、書き出す画像を Motion Vectors にする（--capture-texture MotionVectors）。
         // R = 0.5 + 32 * x、G = 0.5 + 32 * y、B = 0（0〜1 に丸める。x と y は UV の単位）。
         bool capture_motion_vectors = false;
@@ -128,6 +138,14 @@ namespace SDEngine
         uint32_t path_tracer_seed = 1;
         // 最後のフレームの自動露出の報告の置き場（--report-exposure）。無ければ読み戻さない。
         ExposureReport* exposure_report = nullptr;
+        // 内部解像度の倍率（--render-scale、--compare-variants render-scale）。無ければ Render Pipeline Asset の値。
+        std::optional<float> render_scale;
+        // 固定するアップスケーラ（--upscaler）。無ければ優先順位の並びで選ぶ。
+        std::optional<RenderPipeline::UpscalerKind> upscaler;
+        // 0 より大きければ、全 Time Of Day の 1 日の長さ（秒）をこの値に置き換える（--day-length）。
+        float day_length = 0.0f;
+        // 通し再生のフレームごとの記録の置き場（--frame-stats）。無ければ数えない。ECS のシーンのテストシーンだけ。
+        DemoRunStats* demo_run_stats = nullptr;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
@@ -135,7 +153,8 @@ namespace SDEngine
                                                                const TestSceneRequest& request);
 
     // C++ で組み立てたテストシーンの表。シーンのファイルができたら、
-    // Tests/Scenes/<名前>.scene を読む形に置き換える。
+    // Tests/Scenes/<名前>.scene を読む形に置き換える。名前が .scene で終われば、
+    // TestSceneRequest::scene_file を開く関数を返す（デモのシーン）。
     [[nodiscard]] std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name);
 
     // Tests/Data/（--data-dir の差し替えを含む）。tolerances.json はこの 1 つ上にある。

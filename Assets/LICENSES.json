@@ -42,6 +42,13 @@
       "checkedBy": ""
     },
     {
+      "path": "Assets/Scenes/",
+      "source": "自作（Tools/Make-DemoOutdoorScene.ps1 で作る）",
+      "license": "自作",
+      "checkedOn": "2026-11-29",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Assets/Settings/",
       "source": "自作",
       "license": "自作",
@@ -221,6 +228,20 @@
       "source": "自作",
       "license": "自作",
       "checkedOn": "2026-11-27",
+      "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/urp_reference.json",
+      "source": "https://github.com/Unity-Technologies/Graphics/tree/6000.7/staging/Packages/com.unity.render-pipelines.universal (URP 17.7.0 の Volume オーバーライドのクラス名とフィールド名、PP の実行順だけを書き写した。コードは含まない)",
+      "license": "LicenseRef-Unity-Companion-License",
+      "checkedOn": "",
+      "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/Flip/expected.json",
+      "source": "https://github.com/NVlabs/flip commit 7967578 (v1.6) の src/tests/test.py の expected_ldr_mean の値だけを書き写した。画像は External/flip/images/ を読む",
+      "license": "BSD-3-Clause",
+      "checkedOn": "2026-11-29",
       "checkedBy": "実装者"
     }
   ]

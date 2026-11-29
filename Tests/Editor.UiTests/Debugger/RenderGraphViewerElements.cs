@@ -89,7 +89,7 @@ public static class RenderGraphViewerAppExtensions
         var deadline = DateTime.UtcNow + WaitTimeout;
         while (DateTime.UtcNow < deadline)
         {
-            var line = FindLogLine(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Console_List")));
+            var line = FindLogLine(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Console_List")), LogPrefix);
             if (line is not null)
             {
                 var start = line.IndexOf(LogPrefix, StringComparison.Ordinal) + LogPrefix.Length;
@@ -104,7 +104,7 @@ public static class RenderGraphViewerAppExtensions
     }
 
     // 一覧は仮想化されていて、画面に見えている行しか UIA に出ないので、上から下へスクロールしながら探す。見つけた最後の行を返す。
-    private static string? FindLogLine(AutomationElement? list)
+    internal static string? FindLogLine(AutomationElement? list, string text)
     {
         if (list is null)
         {
@@ -123,7 +123,7 @@ public static class RenderGraphViewerAppExtensions
             }
             found = list.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem))
                 .SelectMany(item => new[] { item.Name }.Concat(item.FindAllDescendants().Select(child => child.Name)))
-                .LastOrDefault(text => text is not null && text.Contains(LogPrefix, StringComparison.Ordinal))
+                .LastOrDefault(name => name is not null && name.Contains(text, StringComparison.Ordinal))
                 ?? found;
             if (position >= 100 || scroll is null || !scroll.VerticallyScrollable.ValueOrDefault)
             {

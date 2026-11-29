@@ -211,5 +211,35 @@
     "unit": "relative",
     "description": "Compensation を +1 にしたときの Scene Color が 2 倍になる比の、相対誤差の最大",
     "source": "FR-PP-03"
+  },
+  "demo_flicker_max_luminance_delta": {
+    "value": 0.1,
+    "unit": "luminance",
+    "description": "デモの通し再生で、隣り合うフレームの画面の平均輝度（Tonemap のあと、出力のエンコードの前の線形。Rec.709）の差の上限。暫定値",
+    "source": "40_検証 §3.7、FR-DEMO-01"
+  },
+  "taa_reprojection_pixels": {
+    "value": 0.5,
+    "unit": "px",
+    "description": "既知のカメラの移動のあと、TAA が引く履歴の位置と、ジッタを除いた前のフレームの行列で求めた位置との距離の最大",
+    "source": "FR-RND-06"
+  },
+  "taa_temporal_stability": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "静止カメラで 60 フレーム描いた最終出力（8 ビット）の、画素ごとの標準偏差の平均（暫定値。L1 taa-stability）",
+    "source": "FR-RND-06"
+  },
+  "upscaler_flip_mean": {
+    "value": 0.1,
+    "unit": "FLIP",
+    "description": "--compare-variants render-scale=1,0.6666667 で描いた、ネイティブ 1080p と 720p から 1080p へのアップスケール画像の FLIP の平均（LDR）の上限。暫定（案。測った値を記録し、最後の人の確認で決める）。--variant-tolerance で選ぶ",
+    "source": "40_検証 §2 の注、FR-RND-08、実装で確定すること"
+  },
+  "upscaler_frame_time_ratio": {
+    "value": 0.7,
+    "unit": "ratio",
+    "description": "--compare-variants render-scale=1,0.6666667 の GPU フレーム時間（--pass-timings の frame_ms）の、アップスケールをネイティブで割った比の上限。暫定（案。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 -Tolerance で選ぶ",
+    "source": "40_検証 §3.5、FR-RND-08、実装で確定すること"
   }
 }

@@ -112,8 +112,9 @@ namespace SDEngine::App
                                      .initial_state = RenderHardwareInterface::ResourceState::RenderTarget,
                                      .final_state = RenderHardwareInterface::ResourceState::RenderTarget});
             view.game_graph.SetImportedTexture(output_handle, target);
-            const RenderPipeline::RenderView render_view = RenderPipeline::MakeRenderView(
+            RenderPipeline::RenderView render_view = RenderPipeline::MakeRenderView(
                 render_scene, layout.render_width, layout.render_height, view.game_depth.get());
+            render_view.temporal_history = &view.game_history;
             // シーンの Volume を、メインカメラの位置と Volume Mask でブレンドする（Scene View のカメラは使わない）。
             state.volume_manager.SetDefaultProfile(
                 context.scene.default_volume_profile ? &*context.scene.default_volume_profile : nullptr);

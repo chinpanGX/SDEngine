@@ -9,6 +9,9 @@
 //             8 クラスタの出力のバッファの SRV の番号  9 ClusterConstants のバイトオフセット
 //             10 PunctualLightGpu の並びのバイトオフセット（どちらもリングの中）  11 影の定数のバイトオフセット
 //             12 デバッグ表示（0 なし、1 ライティングのみ=Albedo を白にする、2 CSM の分割=分割の色を掛ける。FR-DBG-07）
+//             13 SH9  14 プリフィルタ  15 DFG  16 プローブ  17 環境の強さ  18 反射の強さ
+//             19 画面空間の AO の SRV（0xFFFFFFFF なら無し）  20 直接光に AO を掛ける割合
+//             21 Contact Shadows のマスクの SRV（0xFFFFFFFF なら無し=1）  22 Contact Shadows の opacity
 #include "Brdf.hlsli"
 #include "ClusteredLighting.hlsli"
 #include "EnvironmentIbl.hlsli"
@@ -38,6 +41,12 @@ cbuffer LightingConstants : register(b0)
     uint probe_index;
     float environment_intensity;
     float reflection_intensity;
+    // 画面空間の AO（R32。0xFFFFFFFF なら無し=1）と、直接光に AO を掛ける割合。
+    uint ao_index;
+    float ao_direct_lighting_strength;
+    // Contact Shadows のマスク（R32。1 が遮蔽なし）と強さ（FR-RND-09）。
+    uint contact_shadows_index;
+    float contact_shadows_opacity;
 };
 
 static const uint LIGHTING_DEBUG_ONLY = 1;
@@ -104,7 +113,15 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     // ライティングのみ（URP の Lighting Debug Mode と同じ考え方）は、Albedo を白にして、同じライティングを通す。
     const float3 albedo = lighting_debug == LIGHTING_DEBUG_ONLY ? float3(1, 1, 1) : g0.rgb;
     const float metallic = g1.r;
-    const float occlusion = g1.a;
+    // 画面空間の AO は、マテリアルの AO に掛けて環境光へ、direct_lighting_strength の割合で直接光へ掛ける。
+    float screen_space_ao = 1.0;
+    if (ao_index != 0xFFFFFFFF)
+    {
+        Texture2D<float> ao_texture = ResourceDescriptorHeap[ao_index];
+        screen_space_ao = ao_texture.Load(pixel);
+    }
+    const float occlusion = g1.a * screen_space_ao;
+    const float direct_occlusion = lerp(1.0, screen_space_ao, ao_direct_lighting_strength);
     const float3 normal = DecodeNormalOct24(g2.rgb);
     const float smoothness = g2.a;
 
@@ -131,10 +148,15 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         const float3 half_vector = normalize(view + to_light);
         const float n_dot_h = saturate(dot(normal, half_vector));
         const float v_dot_h = saturate(dot(view, half_vector));
-        const float3 brdf = DiffuseLambert(diffuse_color) +
+        const float3 brdf = DiffuseTerm(diffuse_color, n_dot_v, n_dot_l, v_dot_h, perceptual_roughness) +
                             SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
-        color += brdf * PI * light_radiance * n_dot_l *
-                 SampleDirectionalShadow(ring, shadow_ring_offset, world_position);
+        float shadow = SampleDirectionalShadow(ring, shadow_ring_offset, world_position);
+        if (contact_shadows_index != 0xFFFFFFFF)
+        {
+            Texture2D<float> contact_shadows = ResourceDescriptorHeap[contact_shadows_index];
+            shadow = min(shadow, 1.0 - contact_shadows_opacity * (1.0 - contact_shadows.Load(pixel)));
+        }
+        color += brdf * PI * light_radiance * n_dot_l * shadow * direct_occlusion;
     }
     {
         const ClusterConstants cluster_constants = LoadClusterConstants(ring, cluster_constants_offset);
@@ -143,7 +165,8 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         const uint cluster_index = ComputeClusterIndex(cluster_constants, uint2(position.xy), view_depth);
         color += AccumulatePunctualLights(ring, punctual_lights_offset, shadow_ring_offset, clusters,
                                           cluster_index, world_position,
-                                          normal, view, diffuse_color, f0, roughness, n_dot_v);
+                                          normal, view, diffuse_color, f0, roughness, n_dot_v) *
+                 direct_occlusion;
     }
     color += GiStub(world_position, normal);
     // ライティングのみは、拡散と鏡面の直接光と環境光だけを見せる（自発光は入れない）。

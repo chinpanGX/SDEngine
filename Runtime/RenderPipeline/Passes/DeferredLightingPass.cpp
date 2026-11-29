@@ -29,6 +29,14 @@ namespace SDEngine::RenderPipeline
                     builder.Read(handle);
                 }
                 builder.Read(targets.depth);
+                if (pass_data->ambient_occlusion.IsValid())
+                {
+                    builder.Read(pass_data->ambient_occlusion);
+                }
+                if (pass_data->contact_shadows_mask.IsValid())
+                {
+                    builder.Read(pass_data->contact_shadows_mask);
+                }
                 pass_data->scene_color = builder.Create("Scene Color", {.width = pass_data->width,
                                                                         .height = pass_data->height,
                                                                         .format = SCENE_COLOR_FORMAT,
@@ -65,7 +73,11 @@ namespace SDEngine::RenderPipeline
                     d.atmosphere_luts->GetDfg().GetUavIndex(),
                     d.reflection_probes->GetProbeSrvIndex(),
                     std::bit_cast<uint32_t>(d.environment_intensity),
-                    std::bit_cast<uint32_t>(d.reflection_intensity)};
+                    std::bit_cast<uint32_t>(d.reflection_intensity),
+                    d.ambient_occlusion.IsValid() ? context.GetSrvIndex(d.ambient_occlusion) : 0xFFFFFFFFu,
+                    std::bit_cast<uint32_t>(d.ao_direct_lighting_strength),
+                    d.contact_shadows_mask.IsValid() ? context.GetSrvIndex(d.contact_shadows_mask) : 0xFFFFFFFFu,
+                    std::bit_cast<uint32_t>(d.contact_shadows_opacity)};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });
