@@ -20,6 +20,8 @@ $Utf8 = [System.Text.UTF8Encoding]::new($false)
 # codex の入出力は UTF-8。既定の CP932 で読むとログが文字化けする。
 [Console]::OutputEncoding = $Utf8
 $OutputEncoding = $Utf8
+# Codex の sandbox の中では MSBuild の FileTracker がアクセス拒否で落ちる（MSB4018）。環境変数で MSBuild のプロパティとして渡し、追跡を切る。
+$env:TrackFileAccess = 'false'
 $Common = @"
 必ず $WorkTree で作業し、C:\Work\SDEngine（main）には書き込まない（読むのと Tools、docs/tools のスクリプトを呼ぶのはよい）。
 git の commit、checkout、stash、push はしない。コミットは呼び出し元のスクリプトが行う。
