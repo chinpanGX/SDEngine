@@ -159,6 +159,17 @@ namespace SDEngine::RenderPipeline
                     settings.ray_visualization = value.get<bool>();
                     return true;
                 }
+                if (widget_id == "resetCache")
+                {
+                    // Lighting ウィンドウの Reset Cache は DebugSetWidget で押す（D-EDT-16）。true
+                    // のときだけ押したとみなす。
+                    if (!value.is_boolean())
+                    {
+                        return false;
+                    }
+                    settings.reset_requested = settings.reset_requested || value.get<bool>();
+                    return true;
+                }
                 if (widget_id == "selectedPixelX" || widget_id == "selectedPixelY")
                 {
                     if (!value.is_number_integer())

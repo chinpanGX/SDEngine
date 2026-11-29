@@ -93,6 +93,12 @@ namespace SDEngine::RenderPipeline
 
         // フレームの中で、RaytracingScene::Update のあとに呼ぶ。マテリアルとライトの表を詰め、フレームの番号を進める。
         void Prepare(const SurfaceCacheFrameInputs& inputs);
+        // キャッシュを捨てる（GI パネルの Reset Cache。FR-LGT-02）。次の Record の Allocate
+        // の前に、パッチの表とハッシュ、 ジオメトリ、カウンタを 0 にする（作った直後と同じ RESET の道を通す）。
+        void ResetCache() noexcept
+        {
+            this->cleared = false;
+        }
         // 4 つのパスを順に記録する。Prepare を呼んでいないフレームは何もしない。
         void Record(RenderHardwareInterface::CommandList& commands);
         // 同じ 4 つのパスを RenderGraph に足す。

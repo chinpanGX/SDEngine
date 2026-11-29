@@ -1761,6 +1761,14 @@ namespace SDEngine::RenderPipeline
                 {
                     return;
                 }
+                SurfaceCacheDebugSettings& debug = GetSurfaceCacheDebugSettings();
+                if (debug.reset_requested)
+                {
+                    // GI パネル（と Lighting ウィンドウ）の Reset Cache。このフレームの Allocate
+                    // の前にキャッシュを空にする。
+                    debug.reset_requested = false;
+                    this->scgi_cache->ResetCache();
+                }
                 this->scgi_cache->UseGpuSamples(this->scgi_sample_count);
                 this->scgi_cache->Prepare(frame);
             });

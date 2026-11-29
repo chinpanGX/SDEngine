@@ -283,7 +283,9 @@ public partial class MainWindow : Window
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
         debugger.Attach(_events);
         // Lighting:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
-        _lighting = new LightingViewModel(Scene, UndoStack);
+        // Realtime GI の節は、Rendering Debugger の GI パネルの値と購読を共にする（FR-LGT-02）。
+        var realtimeGi = new RealtimeGiViewModel(debugger, _pipelineDocument, () => shellCommands.OpenPanel(SDEngine.Editor.Core.Layout.PanelIds.RenderingDebugger).Execute(null));
+        _lighting = new LightingViewModel(Scene, UndoStack, realtimeGi);
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger

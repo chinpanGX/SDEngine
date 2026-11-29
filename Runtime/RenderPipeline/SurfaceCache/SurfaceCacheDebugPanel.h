@@ -29,7 +29,7 @@ namespace SDEngine::RenderPipeline
         bool ray_visualization = false;
         int32_t selected_pixel_x = 0;
         int32_t selected_pixel_y = 0;
-        // resetCache のボタンで立つ。キャッシュを捨てる働きは FR-LGT-02 で足す。
+        // resetCache のボタンで立つ。DeferredRenderer が次のフレームで読んで下ろし、SurfaceCache::ResetCache を呼ぶ。
         bool reset_requested = false;
         // 使用率（0〜1）の履歴。古い順に occupancy_count 個。
         std::array<float, OCCUPANCY_HISTORY_LENGTH> occupancy_history{};

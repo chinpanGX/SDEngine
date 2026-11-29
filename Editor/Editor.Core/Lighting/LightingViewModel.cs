@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Layout;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Undo;
@@ -29,18 +30,27 @@ public sealed partial class LightingViewModel : ObservableObject, IDisposable
     {
     }
 
-    public LightingViewModel(SceneDocument scene, UndoStack undo)
+    /// <param name="realtimeGi">Realtime GI の節（FR-LGT-02）。省くと、つながっていない Rendering Debugger につなぐ（何も送らない）。</param>
+    public LightingViewModel(SceneDocument scene, UndoStack undo, RealtimeGiViewModel? realtimeGi = null)
     {
         _scene = scene;
         _undo = undo;
+        RealtimeGi = realtimeGi ?? new RealtimeGiViewModel(new RenderingDebuggerViewModel(), null);
         scene.Changed += OnSceneChanged;
         Refresh();
     }
 
     private void OnSceneChanged(object? sender, SceneChangedEventArgs e) => Refresh();
 
-    /// <summary>シーンの変更の購読を外す（窓を閉じるとき）。</summary>
-    public void Dispose() => _scene.Changed -= OnSceneChanged;
+    /// <summary>Realtime GI の節（FR-LGT-02）。</summary>
+    public RealtimeGiViewModel RealtimeGi { get; }
+
+    /// <summary>シーンの変更と、Realtime GI の購読を外す（窓を閉じるとき）。</summary>
+    public void Dispose()
+    {
+        _scene.Changed -= OnSceneChanged;
+        RealtimeGi.Dispose();
+    }
 
     public string Sky => "Physically Based Sky";
 

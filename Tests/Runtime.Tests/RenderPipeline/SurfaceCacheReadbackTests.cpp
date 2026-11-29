@@ -36,11 +36,13 @@
 #include "Shaders/SurfaceCache/SurfaceCacheKey.h"
 #include "Shaders/SurfaceCache/SurfaceCacheTypes.h"
 #include "Core/AutoRegistry.h"
+#include "Core/DebugPanel.h"
 #include "RenderPipeline/RenderFeature.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheFeature.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
 #include "RenderPipeline/Volume/VolumeComponent.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCache.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheDebugPanel.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheStatistics.h"
 
 // SCGI のキャッシュ本体。パッチの表を読み戻して、赤い壁のそばの床の色かぶりを確かめる。
@@ -158,6 +160,81 @@ namespace PathTracerTestSupport
         CHECK((*statistics)->GetOccupancy() ==
               doctest::Approx(static_cast<double>(live) / (*cache)->GetPatchCapacity()));
         CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
+    }
+
+    // Lighting ウィンドウの Reset Cache（FR-LGT-02）。GI パネルの resetCache を DebugSetWidget で押すと、次のフレームで
+    // パッチの表が空になる。押したあとのフレームでは新しい点を渡さず、Allocate が作り直した分を数えないようにする。
+    TEST_CASE("SCGI reset cache from the GI panel empties the patches on the next frame")
+    {
+        Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
+        if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+        {
+            MESSAGE("DXR Tier 1.1 が無いので SKIP した");
+            return;
+        }
+        constexpr uint32_t GRID = 64;
+        constexpr uint32_t FRAME_COUNT = 4;
+        const Float3 eye = {0.0f, 2.75f, -5.0f};
+        Harness harness(gpu);
+        const RenderScene scene = MakeCornellBox();
+        const std::vector<SurfaceCacheSample> samples = MakeCornellSamples(scene, eye, GRID);
+        REQUIRE(!samples.empty());
+
+        auto raytracing = RaytracingScene::Create(gpu.GetDevice(), gpu.GetHeap(), 1, 64);
+        REQUIRE(raytracing.has_value());
+        auto cache = SurfaceCache::Create(gpu.GetDevice(), gpu.GetHeap(), gpu.GetRootSignature(), gpu.GetCompiler(),
+                                          gpu.GetShaderPath("SurfaceCache/Allocate.hlsl").parent_path(), GRID * GRID,
+                                          64, 16, 1u << 14);
+        REQUIRE(cache.has_value());
+        auto statistics = SurfaceCacheStatistics::Create(gpu.GetDevice(), 1);
+        REQUIRE(statistics.has_value());
+        const auto run_frame = [&](bool record_statistics) {
+            REQUIRE(harness.frames->BeginFrame().has_value());
+            Rhi::CommandList& commands = harness.frames->GetCommandList();
+            REQUIRE((*raytracing)->Update(commands, scene, harness.models, harness.materials.get(), 0).has_value());
+            SurfaceCacheFrameInputs inputs;
+            inputs.scene = &scene;
+            inputs.raytracing = raytracing->get();
+            inputs.models = harness.models;
+            inputs.materials = harness.materials.get();
+            inputs.camera_position = eye;
+            inputs.size = 64.0f;
+            inputs.ray_count = 8;
+            (*cache)->Prepare(inputs);
+            (*cache)->Record(commands);
+            if (record_statistics)
+            {
+                (*statistics)->Record(commands, **cache);
+            }
+            REQUIRE(harness.frames->EndFrame().has_value());
+            REQUIRE(harness.frames->WaitIdle().has_value());
+        };
+
+        (*cache)->SetSamples(samples);
+        for (uint32_t frame = 0; frame < FRAME_COUNT; ++frame)
+        {
+            run_frame(frame + 1 == FRAME_COUNT);
+        }
+        REQUIRE((*statistics)->Update().has_value());
+        REQUIRE((*statistics)->GetUsedPatches() > 0);
+
+        SurfaceCacheDebugSettings& settings = GetSurfaceCacheDebugSettings();
+        settings = {};
+        SDEngine::DebugPanels panels;
+        SDEngine::IDebugPanel* panel = panels.Find("GI");
+        REQUIRE(panel != nullptr);
+        CHECK(panel->SetWidget("resetCache", true));
+        REQUIRE(settings.reset_requested);
+        // DeferredRenderer の SurfaceCacheSceneUpdate と同じ受け取り方をする。
+        settings.reset_requested = false;
+        (*cache)->ResetCache();
+
+        (*cache)->SetSamples({});
+        run_frame(true);
+        REQUIRE((*statistics)->Update().has_value());
+        CHECK((*statistics)->GetUsedPatches() == 0);
+        CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
+        settings = {};
     }
 
     TEST_CASE("Cornell box floor patches near the red wall have R/G of at least 1.2")

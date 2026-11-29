@@ -24,6 +24,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     private bool _isVisible = true;
     private bool _rebuilding;
     private RenderGraphSnapshotModel? _latestRenderGraph;
+    private readonly Dictionary<string, int> _extraSubscriptions = [];
 
     [ObservableProperty]
     private DebugPanelViewModel? _selectedPanel;
@@ -67,6 +68,63 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
             if (SetProperty(ref _isVisible, value))
             {
                 Subscribe();
+            }
+        }
+    }
+
+    /// <summary>届いた <c>DebugValues</c> を、パネルに当て終えたとき（パネルの外で同じ値を出す画面が、読み直すため）。</summary>
+    public event EventHandler? ValuesApplied;
+
+    /// <summary>
+    /// パネルの外（Lighting ウィンドウなど）から、パネルの値を購読する。返した物を Dispose すると、やめる。
+    /// <c>DebugSubscribe</c> は全置き換えなので、ここで数えて、見えているタブとの和を送る（片方がやめても、もう片方には届き続ける）。
+    /// </summary>
+    public IDisposable AddSubscription(string panelName)
+    {
+        _extraSubscriptions[panelName] = _extraSubscriptions.GetValueOrDefault(panelName) + 1;
+        Subscribe();
+        return new Subscription(this, panelName);
+    }
+
+    /// <summary>名前でパネル（タブ）を探す。定義を取り直すと作り直されるので、持ち続けずに毎回探す。</summary>
+    public DebugPanelViewModel? FindPanel(string panelName) => Panels.FirstOrDefault(panel => panel.Name == panelName);
+
+    /// <summary>名前でタブを選ぶ。無ければ何もしない。</summary>
+    public void SelectPanel(string panelName)
+    {
+        if (FindPanel(panelName) is { } panel)
+        {
+            SelectedPanel = panel;
+        }
+    }
+
+    private void RemoveSubscription(string panelName)
+    {
+        if (!_extraSubscriptions.TryGetValue(panelName, out var count))
+        {
+            return;
+        }
+        if (count <= 1)
+        {
+            _extraSubscriptions.Remove(panelName);
+        }
+        else
+        {
+            _extraSubscriptions[panelName] = count - 1;
+        }
+        Subscribe();
+    }
+
+    private sealed class Subscription(RenderingDebuggerViewModel owner, string panelName) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                _disposed = true;
+                owner.RemoveSubscription(panelName);
             }
         }
     }
@@ -176,9 +234,10 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         {
             if (panelValues is JsonObject widgetValues)
             {
-                Panels.FirstOrDefault(panel => panel.Name == panelName)?.ApplyValues(widgetValues);
+                FindPanel(panelName)?.ApplyValues(widgetValues);
             }
         }
+        ValuesApplied?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -210,7 +269,12 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
 
     private void Subscribe()
     {
-        var panels = _isVisible && SelectedPanel is { } selected ? new[] { selected.Name } : [];
+        var panels = new List<string>();
+        if (_isVisible && SelectedPanel is { } selected)
+        {
+            panels.Add(selected.Name);
+        }
+        panels.AddRange(_extraSubscriptions.Keys.Where(name => !panels.Contains(name)));
         Send(Envelope.Create(EnvelopeKind.Command, DebugSubscribe.MessageType, new DebugSubscribe { Panels = panels }));
     }
 

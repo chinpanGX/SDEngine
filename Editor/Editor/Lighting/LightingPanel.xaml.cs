@@ -24,13 +24,40 @@ public partial class LightingPanel : UserControl
             if (e.OldValue is LightingViewModel old)
             {
                 old.PropertyChanged -= OnModelChanged;
+                old.RealtimeGi.IsActive = false;
             }
             if (e.NewValue is LightingViewModel model)
             {
                 model.PropertyChanged += OnModelChanged;
                 Show(model);
+                UpdateRealtimeGiActive();
             }
         };
+    }
+
+    private bool _loaded;
+
+    // Realtime GI の節は、開いていて、パネルが画面にあるあいだだけ GI パネルを購読する（D-DOC-122）。
+    private void OnLoaded(object sender, System.Windows.RoutedEventArgs e)
+    {
+        _loaded = true;
+        UpdateRealtimeGiActive();
+    }
+
+    private void OnUnloaded(object sender, System.Windows.RoutedEventArgs e)
+    {
+        _loaded = false;
+        UpdateRealtimeGiActive();
+    }
+
+    private void OnRealtimeGiExpandedChanged(object sender, System.Windows.RoutedEventArgs e) => UpdateRealtimeGiActive();
+
+    private void UpdateRealtimeGiActive()
+    {
+        if (DataContext is LightingViewModel model)
+        {
+            model.RealtimeGi.IsActive = _loaded && RealtimeGiExpander.IsExpanded;
+        }
     }
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
