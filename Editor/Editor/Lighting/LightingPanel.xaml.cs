@@ -25,6 +25,7 @@ public partial class LightingPanel : UserControl
             {
                 old.PropertyChanged -= OnModelChanged;
                 old.RealtimeGi.IsActive = false;
+                old.ActiveOverride.IsActive = false;
             }
             if (e.NewValue is LightingViewModel model)
             {
@@ -57,6 +58,8 @@ public partial class LightingPanel : UserControl
         if (DataContext is LightingViewModel model)
         {
             model.RealtimeGi.IsActive = _loaded && RealtimeGiExpander.IsExpanded;
+            // Active Override の節も、開いていて、パネルが画面にあるあいだだけ Volume パネルを購読する（FR-LGT-03）。
+            model.ActiveOverride.IsActive = _loaded && ActiveOverrideExpander.IsExpanded;
         }
     }
 

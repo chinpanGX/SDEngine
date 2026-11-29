@@ -285,7 +285,9 @@ public partial class MainWindow : Window
         // Lighting:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
         // Realtime GI の節は、Rendering Debugger の GI パネルの値と購読を共にする（FR-LGT-02）。
         var realtimeGi = new RealtimeGiViewModel(debugger, _pipelineDocument, () => shellCommands.OpenPanel(SDEngine.Editor.Core.Layout.PanelIds.RenderingDebugger).Execute(null));
-        _lighting = new LightingViewModel(Scene, UndoStack, realtimeGi);
+        // Active Override の節は、Volume パネルを自分の購読（別の選択）で引く（FR-LGT-03）。
+        var activeOverride = new ActiveOverrideViewModel(debugger, Selection);
+        _lighting = new LightingViewModel(Scene, UndoStack, realtimeGi, activeOverride);
         panels.ViewModelProvider = type =>
             type == typeof(ConsoleViewModel) ? console
             : type == typeof(RenderingDebuggerViewModel) ? debugger

@@ -112,3 +112,27 @@ TEST_CASE("MarkChanged increases the revision and describes the panels again")
     CHECK(panels.GetDefinitions().size() == 1);
     CHECK(describe_count == 2);
 }
+
+TEST_CASE("Find with a subscription id returns a separate instance of the panel")
+{
+    uint32_t describe_count = 0;
+    const std::array<SDEngine::DebugPanelEntry, 1> entries = {SDEngine::DebugPanelEntry{
+        .name = "Counting", .create = [&describe_count] { return std::make_unique<CountingPanel>(&describe_count); }}};
+    SDEngine::DebugPanels panels(entries);
+    SDEngine::IDebugPanel* base = panels.Find("Counting");
+    REQUIRE(base != nullptr);
+
+    // "<パネル名>@<購読の ID>" は、同じ型の別のインスタンス。同じ ID なら同じインスタンスを返す。
+    SDEngine::IDebugPanel* instance = panels.Find("Counting@Lighting");
+    REQUIRE(instance != nullptr);
+    CHECK(instance != base);
+    CHECK(panels.Find("Counting@Lighting") == instance);
+    CHECK(panels.Find("Counting@Other") != instance);
+
+    // 無い名前、空の ID、空の名前は見つからない。インスタンスは定義の一覧に入らない。
+    CHECK(panels.Find("NoSuch@Lighting") == nullptr);
+    CHECK(panels.Find("Counting@") == nullptr);
+    CHECK(panels.Find("@Lighting") == nullptr);
+    CHECK(panels.GetDefinitions().size() == 1);
+    CHECK(panels.GetPanelCount() == 1);
+}

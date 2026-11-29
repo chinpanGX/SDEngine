@@ -102,5 +102,42 @@
             </StackPanel>
           </StackPanel>
         </Expander>
+        <Expander x:Name="ActiveOverrideExpander" Header="Active Override" Margin="0,8,0,0" IsExpanded="True"
+                  Expanded="OnRealtimeGiExpandedChanged" Collapsed="OnRealtimeGiExpandedChanged"
+                  AutomationProperties.Name="Active Override"
+                  AutomationProperties.AutomationId="Lighting.ActiveOverride">
+          <StackPanel>
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="From" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                          AutomationProperties.Name="From"
+                          AutomationProperties.AutomationId="Lighting.ActiveOverride.From">
+                    <ComboBoxItem Content="{Binding ActiveOverride.From}" />
+                </ComboBox>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding ActiveOverride.Values}"
+                          AutomationProperties.Name="Values"
+                          AutomationProperties.AutomationId="Lighting.ActiveOverride.Values">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,2">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                                      AutomationProperties.Name="{Binding Label}">
+                                <ComboBoxItem Content="{Binding Text}" />
+                            </ComboBox>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Edit in Inspector" Command="{Binding ActiveOverride.EditInInspectorCommand}" Padding="8,2"
+                        AutomationProperties.Name="Edit in Inspector"
+                        AutomationProperties.AutomationId="Lighting.ActiveOverride.EditInInspector" />
+            </StackPanel>
+          </StackPanel>
+        </Expander>
     </StackPanel>
 </UserControl>
