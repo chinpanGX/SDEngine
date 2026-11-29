@@ -3,6 +3,7 @@ using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Inspector.Fields;
 using SDEngine.Editor.Core.Lighting;
 using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Tests.Debugger;
 using Xunit;
@@ -35,11 +36,11 @@ public sealed class ActiveOverrideViewModelTests
             ["intensity", "Default", 1.0, null], ["intensity", "Hall_Box", 2.0, true], ["intensity", "Result", 1.3600000143051147, null],
             ["quality", "Default", 0.5, null], ["quality", "Result", 0.5, null],
             ["size", "Default", 64.0, null], ["size", "Result", 64.0, null],
-            ["distance_fallback", "Default", 0.0, null], ["distance_fallback", "Result", 0.0, null],
-            ["sample_count", "Default", 4.0, null], ["sample_count", "Result", 4.0, null],
-            ["warm_up_sample_multiplier", "Default", 2.0, null], ["warm_up_sample_multiplier", "Result", 2.0, null],
-            ["temporal_smoothing", "Default", 0.8999999761581421, null], ["temporal_smoothing", "Result", 0.8999999761581421, null],
-            ["patch_budget", "Default", 1024.0, null], ["patch_budget", "Result", 1024.0, null]
+            ["distanceFallback", "Default", 0.0, null], ["distanceFallback", "Result", 0.0, null],
+            ["sampleCount", "Default", 4.0, null], ["sampleCount", "Result", 4.0, null],
+            ["warmUpSampleMultiplier", "Default", 2.0, null], ["warmUpSampleMultiplier", "Result", 2.0, null],
+            ["temporalSmoothing", "Default", 0.8999999761581421, null], ["temporalSmoothing", "Result", 0.8999999761581421, null],
+            ["patchBudget", "Default", 1024.0, null], ["patchBudget", "Result", 1024.0, null]
           ]
         """;
 
@@ -65,11 +66,11 @@ public sealed class ActiveOverrideViewModelTests
             ["intensity", "Default", 1.0, null],
             ["quality", "Default", 0.5, null],
             ["size", "Default", 64.0, null],
-            ["distance_fallback", "Default", 0.0, null],
-            ["sample_count", "Default", 4.0, null],
-            ["warm_up_sample_multiplier", "Default", 2.0, null],
-            ["temporal_smoothing", "Default", 0.8999999761581421, null],
-            ["patch_budget", "Default", 1024.0, null]
+            ["distanceFallback", "Default", 0.0, null],
+            ["sampleCount", "Default", 4.0, null],
+            ["warmUpSampleMultiplier", "Default", 2.0, null],
+            ["temporalSmoothing", "Default", 0.8999999761581421, null],
+            ["patchBudget", "Default", 1024.0, null]
           ]
         }}
         """;
@@ -78,7 +79,9 @@ public sealed class ActiveOverrideViewModelTests
     {
         var fixture = DebuggerFixture.CreateWithDefinitions(Definition);
         var selection = new SelectionService();
-        var activeOverride = new ActiveOverrideViewModel(fixture.Debugger, selection) { IsActive = true };
+        // ラベルは Inspector と同じに、ランタイムが書いたリポジトリの schema.json の displayName から引く（D-GI-05 の項目名）。
+        var schema = SchemaDocument.Parse(RepoFile.Read("Editor/Editor.Core/Protocol/schema.json"));
+        var activeOverride = new ActiveOverrideViewModel(fixture.Debugger, selection, schema) { IsActive = true };
         return (fixture, activeOverride, selection);
     }
 
@@ -99,12 +102,12 @@ public sealed class ActiveOverrideViewModelTests
         Assert.Equal("Global Volume, Hall_Box", activeOverride.From);
         Assert.Equal(9, activeOverride.Values.Count);
         Assert.Equal(
-            ["State", "Intensity", "Quality", "Size", "Distance fallback", "Sample count", "Warm up sample multiplier", "Temporal smoothing", "Patch budget"],
+            ["State", "Intensity", "Quality", "Size", "Distance Fallback", "Sample Count", "Warm-up Sample Multiplier", "Temporal Smoothing", "Patch Budget"],
             activeOverride.Values.Select(value => value.Label));
         Assert.Equal("Enabled", activeOverride.Value("state"));
         Assert.Equal("1.360", activeOverride.Value("intensity"));
-        Assert.Equal("0.900", activeOverride.Value("temporal_smoothing"));
-        Assert.Equal("1024.000", activeOverride.Value("patch_budget"));
+        Assert.Equal("0.900", activeOverride.Value("temporalSmoothing"));
+        Assert.Equal("1024.000", activeOverride.Value("patchBudget"));
         Assert.True(activeOverride.EditInInspectorCommand.CanExecute(null));
     }
 

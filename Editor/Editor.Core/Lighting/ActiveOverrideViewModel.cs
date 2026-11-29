@@ -6,6 +6,7 @@ using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Inspector.Fields;
+using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 
 namespace SDEngine.Editor.Core.Lighting;
@@ -29,13 +30,16 @@ public sealed partial class ActiveOverrideViewModel : ObservableObject, IDisposa
 
     private readonly RenderingDebuggerViewModel _debugger;
     private readonly SelectionService _selection;
+    private readonly ComponentSchema? _componentSchema;
     private IDisposable? _subscription;
     private EntityId? _lastVolume;
 
-    public ActiveOverrideViewModel(RenderingDebuggerViewModel debugger, SelectionService selection)
+    /// <param name="schema">型情報。値のラベルを Inspector と同じに displayName から引く。無ければパラメータ名から作る。</param>
+    public ActiveOverrideViewModel(RenderingDebuggerViewModel debugger, SelectionService selection, SchemaDocument? schema = null)
     {
         _debugger = debugger;
         _selection = selection;
+        _componentSchema = schema?.FindVolumeOverride(ComponentName);
         _debugger.ValuesApplied += OnValuesApplied;
     }
 
@@ -166,10 +170,16 @@ public sealed partial class ActiveOverrideViewModel : ObservableObject, IDisposa
             .Select(row =>
             {
                 var name = CellOf(row, parameter);
-                return new ActiveOverrideValue(name, DisplayNames.Nicify(name), FormatNumber(CellOf(row, value)));
+                return new ActiveOverrideValue(name, LabelOf(name), FormatNumber(CellOf(row, value)));
             })
             .ToList();
     }
+
+    // Inspector（FieldRowViewModel）と同じ決まり: 型情報の displayName、空ならフィールド名から作る。
+    private string LabelOf(string name) =>
+        _componentSchema?.Fields.FirstOrDefault(field => field.Name == name)?.Meta.DisplayName is { Length: > 0 } displayName
+            ? displayName
+            : DisplayNames.Nicify(name);
 
     // 表のセルは末尾の 0 を落とすので、数は小数 3 桁にそろえ直す。
     private static string FormatNumber(string text) =>
