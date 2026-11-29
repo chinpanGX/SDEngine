@@ -26,10 +26,11 @@ cbuffer SurfaceCacheResolveConstants : register(b0)
     uint output_height;
     uint input_width;
     uint input_height;
-    float3 camera_position;
-    float clipmap_size;
+    // float3 は 16 バイトの境界をまたげないので、camera_position は 16 バイトの境界から始める。
     uint step;
     float depth_relative_sigma;
+    float3 camera_position;
+    float clipmap_size;
     float normal_power;
     float temporal_alpha;
     uint history_valid;

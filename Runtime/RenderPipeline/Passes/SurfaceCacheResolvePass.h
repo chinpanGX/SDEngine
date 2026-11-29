@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -49,16 +50,18 @@ namespace SDEngine::RenderPipeline
         uint32_t output_height = 0;
         uint32_t input_width = 0;
         uint32_t input_height = 0;
-        float camera_position[3] = {};
-        float clipmap_size = 0.0f;
+        // HLSL の cbuffer の float3 は 16 バイトの境界をまたげないので、camera_position は 16 バイトの境界から始める。
         uint32_t step = 1;
         float depth_relative_sigma = 0.0f;
+        float camera_position[3] = {};
+        float clipmap_size = 0.0f;
         float normal_power = 0.0f;
         float temporal_alpha = 0.0f;
         uint32_t history_valid = 0;
         uint32_t reserved = 0;
     };
     static_assert(sizeof(SurfaceCacheResolveConstants) == 96);
+    static_assert(offsetof(SurfaceCacheResolveConstants, camera_position) % 16 == 0);
 
     // Resolve 系の compute パス 1 つ（8x8 のグループで、出力の画素ごとに 1 スレッド）。
     class SurfaceCacheResolvePass
