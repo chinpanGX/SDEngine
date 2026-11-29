@@ -74,6 +74,7 @@
     <ClCompile Include="App\GraphicsContext.cpp" />
     <ClCompile Include="App\SceneSource.cpp" />
     <ClCompile Include="App\FrameSetup.cpp" />
+    <ClCompile Include="App\HeadlessReports.cpp" />
     <ClCompile Include="App\HeadlessRun.cpp" />
     <ClCompile Include="App\ProtocolEmitter.cpp" />
     <ClCompile Include="App\ScenePicking.cpp" />
@@ -99,6 +100,7 @@
     <ClInclude Include="App\GraphicsContext.h" />
     <ClInclude Include="App\SceneSource.h" />
     <ClInclude Include="App\FrameSetup.h" />
+    <ClInclude Include="App\HeadlessReports.h" />
     <ClInclude Include="App\HeadlessRun.h" />
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />

@@ -42,6 +42,13 @@
       "checkedBy": ""
     },
     {
+      "path": "Assets/Scenes/",
+      "source": "自作（Tools/Make-DemoOutdoorScene.ps1 で作る）",
+      "license": "自作",
+      "checkedOn": "2026-11-29",
+      "checkedBy": "実装者"
+    },
+    {
       "path": "Assets/Settings/",
       "source": "自作",
       "license": "自作",
