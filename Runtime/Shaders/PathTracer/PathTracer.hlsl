@@ -480,6 +480,8 @@ float3 TracePath(RaytracingAccelerationStructure scene, SceneData data, SurfaceH
 
 // 各画素で引いた拡散レイの交点を、同じタイルのほかの画素にも接続する。
 // 交点を生成できる画素ごとの面積密度を使い、多重重点サンプリングの balance heuristic で重み付けする。
+// タイルは CSMain の 1 グループ（numthreads(8, 8, 1)）で、lane は SV_GroupIndex（0〜63）。
+// numthreads を変えるときは、この値も 8 × 8 に合わせて変える。
 static const uint TILE_PIXELS = 64;
 groupshared float3 receiver_origin[TILE_PIXELS];
 groupshared float3 receiver_normal[TILE_PIXELS];
@@ -627,6 +629,8 @@ float StratifiedSample(uint sample_number, uint multiplier, uint offset)
 [numthreads(8, 8, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex)
 {
+    // 画面の外のスレッドも早く return しない。TraceIndirect の GroupMemoryBarrierWithGroupSync を
+    // グループの全スレッドが通らないと結果が未定義になるため、外のスレッドは交点なしで同期にだけ加わる。
     const bool in_bounds = id.x < width && id.y < height;
     RaytracingAccelerationStructure scene = ResourceDescriptorHeap[tlas_index];
     StructuredBuffer<SceneData> scene_table = ResourceDescriptorHeap[scene_index];

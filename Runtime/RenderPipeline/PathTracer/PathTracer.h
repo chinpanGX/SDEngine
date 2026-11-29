@@ -55,8 +55,9 @@ namespace SDEngine::RenderPipeline
         uint32_t spp = 4096;
         uint32_t seed = 1;
         uint32_t max_bounces = kUnlimited;
-        // 1 フレームに足すサンプルの数。
-        uint32_t spp_per_frame = 16;
+        // 1 フレームに足すサンプルの数。16 だと Sponza 1920 x 1080 の間接拡散で 1 回のディスパッチが
+        // 約 1.5 秒になり、GPU のタイムアウト（TDR、2 秒）に近いため 4 にした。
+        uint32_t spp_per_frame = 4;
         std::optional<PathTracerProbe> probe;
     };
 
