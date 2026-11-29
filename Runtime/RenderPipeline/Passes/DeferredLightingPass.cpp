@@ -37,6 +37,10 @@ namespace SDEngine::RenderPipeline
                 {
                     builder.Read(pass_data->contact_shadows_mask);
                 }
+                if (pass_data->scgi_irradiance.IsValid())
+                {
+                    builder.Read(pass_data->scgi_irradiance);
+                }
                 pass_data->scene_color = builder.Create("Scene Color", {.width = pass_data->width,
                                                                         .height = pass_data->height,
                                                                         .format = SCENE_COLOR_FORMAT,
@@ -77,7 +81,8 @@ namespace SDEngine::RenderPipeline
                     d.ambient_occlusion.IsValid() ? context.GetSrvIndex(d.ambient_occlusion) : 0xFFFFFFFFu,
                     std::bit_cast<uint32_t>(d.ao_direct_lighting_strength),
                     d.contact_shadows_mask.IsValid() ? context.GetSrvIndex(d.contact_shadows_mask) : 0xFFFFFFFFu,
-                    std::bit_cast<uint32_t>(d.contact_shadows_opacity)};
+                    std::bit_cast<uint32_t>(d.contact_shadows_opacity),
+                    d.scgi_irradiance.IsValid() ? context.GetSrvIndex(d.scgi_irradiance) : 0xFFFFFFFFu};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

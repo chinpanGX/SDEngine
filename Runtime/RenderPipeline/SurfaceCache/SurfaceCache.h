@@ -93,6 +93,11 @@ namespace SDEngine::RenderPipeline
         {
             return this->frame_index;
         }
+        // 直近の Prepare で詰めた値（Resolve がパッチの表と SH9 の番号、カメラ、クリップマップの大きさを読む）。
+        [[nodiscard]] const SurfaceCachePassConstants& GetConstants() const noexcept
+        {
+            return this->constants;
+        }
 
       private:
         SurfaceCache();

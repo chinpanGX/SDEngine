@@ -224,8 +224,11 @@
     <ClCompile Include="Toon\ToonAlpha.cpp" />
     <ClCompile Include="Toon\ToonRenderFeature.cpp" />
     <ClCompile Include="Passes\SurfaceCachePass.cpp" />
+    <ClCompile Include="Passes\SurfaceCacheResolvePass.cpp" />
     <ClCompile Include="SurfaceCache\SurfaceCache.cpp" />
     <ClCompile Include="SurfaceCache\SurfaceCacheFeature.cpp" />
+    <ClCompile Include="SurfaceCache\SurfaceCacheQuality.cpp" />
+    <ClCompile Include="SurfaceCache\SurfaceCacheResolver.cpp" />
     <ClCompile Include="SurfaceCache\SurfaceCacheGlobalIllumination.cpp" />
     <ClCompile Include="Passes\ShadowMapPass.cpp" />
     <ClCompile Include="Shadows\CascadedShadowMap.cpp" />
@@ -277,9 +280,12 @@
     <ClInclude Include="Toon\ToonDebugView.h" />
     <ClInclude Include="Toon\ToonRenderFeature.h" />
     <ClInclude Include="Passes\SurfaceCachePass.h" />
+    <ClInclude Include="Passes\SurfaceCacheResolvePass.h" />
     <ClInclude Include="SurfaceCache\SurfaceCache.h" />
     <ClInclude Include="SurfaceCache\SurfaceCacheFeature.h" />
     <ClInclude Include="SurfaceCache\SurfaceCacheGlobalIllumination.h" />
+    <ClInclude Include="SurfaceCache\SurfaceCacheQuality.h" />
+    <ClInclude Include="SurfaceCache\SurfaceCacheResolver.h" />
     <ClInclude Include="RenderFeature.h" />
     <ClInclude Include="Toon\MToonObjectConstants.h" />
     <ClInclude Include="Passes\ShadowMapPass.h" />

@@ -170,7 +170,8 @@ namespace SDEngine::RenderPipeline
         // background_color（リニア RGB。露出とトーンマップを通さない）で塗る。Render ごとに決める。
         bool fill_background = false;
         Float3 background_color = {0, 0, 0};
-        // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割）。
+        // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割、3
+        // 間接拡散の項だけ）。
         uint32_t lighting_debug = 0;
         // Deferred Lighting のシェーダへ渡す環境の強さ（RenderScene の
         // environment_intensity、reflection_intensity）。
@@ -186,6 +187,9 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle debug_view;
         // SCGI のキャッシュ。無ければ SurfaceCacheGI の機能は何も足さない。
         SurfaceCache* surface_cache = nullptr;
+        // SCGI の放射照度（Upsample の出力。フル解像度）。無効なら Deferred Lighting は SH9 の拡散を使う。Render
+        // ごとに決める。
+        RenderGraph::TextureHandle scgi_irradiance;
 
         // 画面空間の効果（深度のピラミッドと GTAO）の PSO。execute がポインタで読むので、resources もここに置く。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> depth_pyramid;

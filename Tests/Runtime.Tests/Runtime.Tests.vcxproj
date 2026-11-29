@@ -69,6 +69,7 @@
     <ClCompile Include="RenderPipeline\PathTracerRandomTests.cpp" />
     <ClCompile Include="RenderPipeline\PathTracerTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheKeyTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheQualityTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\GpuTestContext.cpp" />

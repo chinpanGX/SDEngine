@@ -240,7 +240,8 @@ namespace SDEngine::RenderHardwareInterface
         Check(width > 0 && height > 0 && depth > 0, "3D テクスチャの大きさが 0");
 
         D3D12_RESOURCE_DESC resource_desc = {};
-        resource_desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
+        // 奥行き 1 は 2D（CreateSrv、CreateUav も奥行きで 2D と 3D を分ける）。
+        resource_desc.Dimension = depth > 1 ? D3D12_RESOURCE_DIMENSION_TEXTURE3D : D3D12_RESOURCE_DIMENSION_TEXTURE2D;
         resource_desc.Width = width;
         resource_desc.Height = height;
         resource_desc.DepthOrArraySize = static_cast<UINT16>(depth);
@@ -273,6 +274,12 @@ namespace SDEngine::RenderHardwareInterface
         return texture;
     }
 
+    Result<std::unique_ptr<Texture>> Texture::CreateStorage2D(Device& device, uint32_t width, uint32_t height,
+                                                              Format format)
+    {
+        return Create3D(device, width, height, 1, format, true);
+    }
+
     uint32_t Texture::GetDepth() const noexcept
     {
         return this->depth;
@@ -289,8 +296,15 @@ namespace SDEngine::RenderHardwareInterface
         }
         D3D12_UNORDERED_ACCESS_VIEW_DESC uav = {};
         uav.Format = Detail::ToDxgiFormat(this->format);
-        uav.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
-        uav.Texture3D.WSize = this->depth;
+        if (this->depth > 1)
+        {
+            uav.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+            uav.Texture3D.WSize = this->depth;
+        }
+        else
+        {
+            uav.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+        }
         Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
         Check(SUCCEEDED(this->resource->GetDevice(IID_PPV_ARGS(&d3d12_device))), "GetDevice に失敗した");
         d3d12_device->CreateUnorderedAccessView(this->resource.Get(), nullptr, &uav, heap.GetResourceCpuHandle(*index));
