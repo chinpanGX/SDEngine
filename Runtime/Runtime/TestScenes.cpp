@@ -1527,6 +1527,13 @@ namespace SDEngine
             return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
         }
 
+        // 自動露出（Automatic）の Profile で描く。
+        // 露出のヒストグラムのデバッグ表示の画像テスト（test_pp_exposure_histogram）が使う。
+        Result<TestSceneImage> RenderPpExposure(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_exposure.scene", "test_pp_exposure.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessScene(device, request, "test_pp_vignette.scene", "test_pp_vignette.volumeprofile");
@@ -1765,7 +1772,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 50> TEST_SCENES = {
+        constexpr std::array<TestScene, 51> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1784,6 +1791,7 @@ namespace SDEngine
              {"test_pp_color_adjustments", &RenderPpColorAdjustments},
              {"test_pp_white_balance", &RenderPpWhiteBalance},
              {"test_pp_bloom", &RenderPpBloom},
+             {"test_pp_exposure", &RenderPpExposure},
              {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
              {"test_pp_vignette", &RenderPpVignette},
              {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},

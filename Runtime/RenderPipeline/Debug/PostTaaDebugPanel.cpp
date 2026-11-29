@@ -12,6 +12,8 @@
 // 「Post / TAA」パネル。TAA の入力と履歴の棄却の表示を 1 つの Enum で選び、露出のヒストグラムとジッタの固定を
 // bool で切り替える。現在の EV100 を読み取り専用で出す。view は Scene View のデバッグ表示と同じ値を読み書きし、
 // ほかのパネルの値（Albedo など）のときは None を表示する。
+// 表示名は URP の Rendering Debugger（DebugFullScreenMode などの項目名）に合わせたつもりだが、
+// URP のソースで確かめていない（版と取得日の記録なし。確かめたらここに書く）。
 namespace SDEngine::RenderPipeline
 {
     namespace
