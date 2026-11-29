@@ -29,7 +29,7 @@ namespace SDEngine::RenderPipeline
         bool ray_visualization = false;
         int32_t selected_pixel_x = 0;
         int32_t selected_pixel_y = 0;
-        // resetCache のボタンで立つ。DeferredRenderer が次のフレームで読んで下ろし、SurfaceCache::ResetCache を呼ぶ。
+        // resetCache のボタンで立つ。DeferredRenderer が次のフレームで ConsumeSurfaceCacheReset を通して下ろす。
         bool reset_requested = false;
         // 使用率（0〜1）の履歴。古い順に occupancy_count 個。
         std::array<float, OCCUPANCY_HISTORY_LENGTH> occupancy_history{};
@@ -38,7 +38,13 @@ namespace SDEngine::RenderPipeline
         uint32_t patch_capacity = 0;
     };
 
+    class SurfaceCache;
+    class SurfaceCacheResolver;
+
     [[nodiscard]] SurfaceCacheDebugSettings& GetSurfaceCacheDebugSettings();
+    // Reset Cache の要求があれば下ろし、キャッシュと Resolve の時間累積の履歴を捨てる（FR-LGT-02）。
+    // resolver は無ければ nullptr。要求があったら true を返す。
+    bool ConsumeSurfaceCacheReset(SurfaceCache& cache, SurfaceCacheResolver* resolver) noexcept;
     // 読み戻したパッチの使用数を、使用率の履歴に足す。
     void PushSurfaceCacheDebugStatistics(uint32_t used_patches, uint32_t patch_capacity);
     // パスの時間（Allocate、Trace、Resolve）を読む先。nullptr なら 0 を表示する。

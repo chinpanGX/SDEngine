@@ -225,9 +225,9 @@ namespace PathTracerTestSupport
         REQUIRE(panel != nullptr);
         CHECK(panel->SetWidget("resetCache", true));
         REQUIRE(settings.reset_requested);
-        // DeferredRenderer の SurfaceCacheSceneUpdate と同じ受け取り方をする。
-        settings.reset_requested = false;
-        (*cache)->ResetCache();
+        // DeferredRenderer と同じ関数で受け取る（このテストには Resolve が無い）。
+        CHECK(ConsumeSurfaceCacheReset(**cache, nullptr));
+        CHECK_FALSE(settings.reset_requested);
 
         (*cache)->SetSamples({});
         run_frame(true);

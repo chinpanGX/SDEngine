@@ -11,6 +11,8 @@
 
 #include "Core/DebugPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCache.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheResolver.h"
 
 // 「GI」パネル（FR-DBG-11）。SCGI のパッチの値の表示、レイの可視化、パッチの表の使用率とパスの時間を出す。
 namespace SDEngine::RenderPipeline
@@ -24,6 +26,22 @@ namespace SDEngine::RenderPipeline
     {
         static SurfaceCacheDebugSettings settings;
         return settings;
+    }
+
+    bool ConsumeSurfaceCacheReset(SurfaceCache& cache, SurfaceCacheResolver* resolver) noexcept
+    {
+        SurfaceCacheDebugSettings& settings = GetSurfaceCacheDebugSettings();
+        if (!settings.reset_requested)
+        {
+            return false;
+        }
+        settings.reset_requested = false;
+        cache.ResetCache();
+        if (resolver != nullptr)
+        {
+            resolver->InvalidateHistory();
+        }
+        return true;
     }
 
     void PushSurfaceCacheDebugStatistics(uint32_t used_patches, uint32_t patch_capacity)

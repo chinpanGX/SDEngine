@@ -1749,6 +1749,9 @@ namespace SDEngine::RenderPipeline
                                                    .warmup_multiplier = settings.warmup_multiplier,
                                                    .patch_budget = settings.patch_budget};
         this->scgi_sample_count = sample_count;
+        // GI パネル（と Lighting ウィンドウ）の Reset Cache。Resolve の履歴の有無はグラフを組むときに
+        // 読むので、パスを足す前に受け取り、このフレームの Allocate と Resolve から捨てた状態にする。
+        ConsumeSurfaceCacheReset(*this->scgi_cache, this->scgi_resolver.get());
         graph.AddPass(
             "SurfaceCacheSceneUpdate",
             [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
@@ -1760,14 +1763,6 @@ namespace SDEngine::RenderPipeline
                             "SCGI のレイトレーシングのシーンを更新できない"))
                 {
                     return;
-                }
-                SurfaceCacheDebugSettings& debug = GetSurfaceCacheDebugSettings();
-                if (debug.reset_requested)
-                {
-                    // GI パネル（と Lighting ウィンドウ）の Reset Cache。このフレームの Allocate
-                    // の前にキャッシュを空にする。
-                    debug.reset_requested = false;
-                    this->scgi_cache->ResetCache();
                 }
                 this->scgi_cache->UseGpuSamples(this->scgi_sample_count);
                 this->scgi_cache->Prepare(frame);
