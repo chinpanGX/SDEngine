@@ -31,8 +31,6 @@ namespace
     using SDEngine::Tests::DeferredFixture;
 
     constexpr uint32_t TARGET_SIZE = 256;
-    // ステンシルを調べる画素の間隔。
-    constexpr uint32_t PROBE_STEP = 8;
     // 1 フレーム目は前のフレームの色が無いので SSR を足さない。2 フレーム目で比べる。
     constexpr uint32_t FRAMES = 2;
     // EV100 = 0 の露出（f/1、1 秒、ISO 100）。
@@ -125,24 +123,21 @@ namespace
         ToonPixels result;
         for (uint32_t index = 0; index < FRAMES; ++index)
         {
-            std::vector<std::pair<uint32_t, uint32_t>> probes;
             if (index + 1 == FRAMES)
             {
-                for (uint32_t y = PROBE_STEP / 2; y < TARGET_SIZE; y += PROBE_STEP)
-                {
-                    for (uint32_t x = PROBE_STEP / 2; x < TARGET_SIZE; x += PROBE_STEP)
-                    {
-                        fixture.ProbeStencil(x, y);
-                        probes.emplace_back(x, y);
-                    }
-                }
+                fixture.ReadBackStencilPlane();
             }
             result.frame = fixture.Render(scene);
-            for (size_t probe = 0; probe < probes.size() && probe < result.frame.stencil.size(); ++probe)
+        }
+        // ステンシルの面全体から、印のある画素をすべて拾う。
+        REQUIRE(result.frame.stencil_plane.size() == static_cast<size_t>(TARGET_SIZE) * TARGET_SIZE);
+        for (uint32_t y = 0; y < TARGET_SIZE; ++y)
+        {
+            for (uint32_t x = 0; x < TARGET_SIZE; ++x)
             {
-                if (result.frame.stencil[probe] != 0)
+                if (result.frame.stencil_plane[static_cast<size_t>(y) * TARGET_SIZE + x] != 0)
                 {
-                    result.pixels.push_back(probes[probe]);
+                    result.pixels.emplace_back(x, y);
                 }
             }
         }

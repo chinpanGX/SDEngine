@@ -33,5 +33,7 @@ namespace SDEngine::RenderPipeline
         // ジッタの列の番号（フレームごとに 1 進める。GetHaltonJitter に渡す）。
         uint32_t frame_index = 0;
         bool valid = false;
+        // 前のフレームの履歴を、TAA ではなく SSR History Copy（AA None）が書いたか。TAA は使わずに捨てる。
+        bool ssr_copy = false;
     };
 }

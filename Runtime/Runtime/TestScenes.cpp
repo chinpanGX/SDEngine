@@ -1727,6 +1727,23 @@ namespace SDEngine
             return RenderToon(device, request, "test_toon_full_body.scene");
         }
 
+        // GTAO と SSR。滑らかな床（smoothness 0.9）に映るトゥーンのキャラクターと、壁と箱の物陰を描く。
+        // SSAO、SSR、固定の露出は場面の Global Volume（test_gtao_ssr.volumeprofile）から読む。
+        Result<TestSceneImage> RenderGtaoSsr(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_gtao_ssr.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                                   .default_volume_profile_from_repo = true,
+                                   .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
+                                   .post_process_from_scene_volumes = true});
+        }
+
         // Toon のアウトライン。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
         // に作る派生のモデルを使う。
         constexpr std::string_view TOON_OUTLINE_FOLDER = "Build/TestData/Toon";
@@ -1810,7 +1827,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 56> TEST_SCENES = {
+        constexpr std::array<TestScene, 57> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1849,6 +1866,7 @@ namespace SDEngine
              {"test_toon_alpha", &RenderToonAlpha},
              {"test_toon_upper_body", &RenderToonUpperBody},
              {"test_toon_full_body", &RenderToonFullBody},
+             {"test_gtao_ssr", &RenderGtaoSsr},
              {"test_toon_outline_none_near", &RenderToonOutlineNoneNear},
              {"test_toon_outline_none_far", &RenderToonOutlineNoneFar},
              {"test_toon_outline_world_near", &RenderToonOutlineWorldNear},

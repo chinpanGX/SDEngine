@@ -96,6 +96,8 @@ namespace SDEngine::Tests
         FloatImage output;
         // ProbeStencil で頼んだ画素のステンシルの値（頼んだ順）。
         std::vector<uint8_t> stencil;
+        // ReadBackStencilPlane を頼んだとき、ステンシルの面全体（幅 x 高さ、行の順）。頼まなければ空。
+        std::vector<uint8_t> stencil_plane;
         // ProbeDepth で頼んだ画素の深度（頼んだ順）。
         std::vector<float> depth;
         // 画面空間の AO（1 チャンネル）と SSR（RGB が反射の色、A が確からしさ）。作らなかったフレームは空。
@@ -217,6 +219,12 @@ namespace SDEngine::Tests
         void ProbeStencil(uint32_t x, uint32_t y)
         {
             this->stencil_probes.push_back({x, y});
+        }
+
+        // 次の Render の終わりに、ステンシルの面全体を DeferredFrame::stencil_plane へ 1 回で読み戻す。
+        void ReadBackStencilPlane()
+        {
+            this->stencil_plane_requested = true;
         }
 
         // Reflection Probe のキューブの先頭から texels 画素（R16G16B16A16_FLOAT）を読み、float4 の並びに直して返す。
@@ -406,8 +414,17 @@ namespace SDEngine::Tests
             {
                 auto created = Rhi::ReadbackBuffer::Create(*this->device, 1, 1, Rhi::Format::Rgba8Unorm);
                 REQUIRE(created.has_value());
-                commands.CopyStencilPixelToReadback(*this->depth, probe_x, probe_y, **created);
+                commands.CopyStencilToReadback(*this->depth, probe_x, probe_y, **created);
                 stencil_readbacks.push_back(std::move(*created));
+            }
+            std::unique_ptr<Rhi::ReadbackBuffer> stencil_plane_readback;
+            if (this->stencil_plane_requested)
+            {
+                auto created =
+                    Rhi::ReadbackBuffer::Create(*this->device, this->width, this->height, Rhi::Format::Rgba8Unorm);
+                REQUIRE(created.has_value());
+                commands.CopyStencilToReadback(*this->depth, 0, 0, **created);
+                stencil_plane_readback = std::move(*created);
             }
             std::vector<std::unique_ptr<Rhi::ReadbackBuffer>> depth_readbacks;
             for (const auto& [probe_x, probe_y] : this->depth_probes)
@@ -455,6 +472,18 @@ namespace SDEngine::Tests
                 REQUIRE(bytes.has_value());
                 frame.stencil.push_back((*bytes)[0]);
             }
+            if (stencil_plane_readback)
+            {
+                // 各行は幅 x 4 バイトで、ステンシルは行の先頭から 1 画素 1 バイトで並ぶ。
+                auto bytes = stencil_plane_readback->Read();
+                REQUIRE(bytes.has_value());
+                frame.stencil_plane.resize(static_cast<size_t>(this->width) * this->height);
+                for (uint32_t y = 0; y < this->height; ++y)
+                {
+                    std::memcpy(frame.stencil_plane.data() + static_cast<size_t>(y) * this->width,
+                                bytes->data() + static_cast<size_t>(y) * this->width * 4, this->width);
+                }
+            }
             for (const auto& readback : depth_readbacks)
             {
                 auto bytes = readback->Read();
@@ -465,6 +494,7 @@ namespace SDEngine::Tests
             }
             this->depth_probes.clear();
             this->stencil_probes.clear();
+            this->stencil_plane_requested = false;
             this->last_pass_names.clear();
             for (uint32_t index = 0; index < this->graph.GetPassCount(); ++index)
             {
@@ -591,6 +621,7 @@ namespace SDEngine::Tests
         std::optional<RenderPipeline::GpuModel> builtin_model;
         std::vector<RenderPipeline::MToonMaterialGpu> pending_toon_materials;
         std::vector<std::pair<uint32_t, uint32_t>> stencil_probes;
+        bool stencil_plane_requested = false;
         std::vector<std::pair<uint32_t, uint32_t>> depth_probes;
         RenderGraph::RenderGraph graph;
     };

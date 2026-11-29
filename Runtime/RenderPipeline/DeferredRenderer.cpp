@@ -876,10 +876,12 @@ namespace SDEngine::RenderPipeline
                    "TAA の履歴を作れない"))
         {
             // 前のカメラが無い（最初のフレームかカメラの切り替え）と、履歴の位置が求まらないので捨てる。
-            if (!view.previous_camera)
+            // None から TAA に戻したフレームも、SSR History Copy が書いた履歴（透明の前の色）なので捨てる。
+            if (!view.previous_camera || view.temporal_history->ssr_copy)
             {
                 view.temporal_history->valid = false;
             }
+            view.temporal_history->ssr_copy = false;
             this->active_post->taa_inputs.history = view.temporal_history;
             // Freeze Jitter のときは 0 にする（TAA は掛け続ける。ジッタが原因のちらつきかを切り分ける）。
             frame.jitter = GetPostTaaDebugSettings().freeze_jitter
@@ -1362,6 +1364,11 @@ namespace SDEngine::RenderPipeline
             {
                 add_screen_space_occlusion();
             }
+            // デバッグ表示のフレームは SSR History Copy を足さないので、通常の表示に戻したフレームで古い色を使わない。
+            if (keep_ssr_history && view.temporal_history != nullptr)
+            {
+                view.temporal_history->valid = false;
+            }
             AddDebugViewPass(graph, output, view.debug_view_mode, d);
         }
         else
@@ -1436,6 +1443,7 @@ namespace SDEngine::RenderPipeline
                     history.write_index ^= 1u;
                     ++history.frame_index;
                     history.valid = true;
+                    history.ssr_copy = true;
                 }
                 else
                 {
