@@ -1,4 +1,10 @@
 fileFormatVersion: 2
 guid: cf16c8bc0f2849bfab0a9d01e4223cc3
 ModelImporter:
-  subAssets: []
+  subAssets:
+  - type: Mesh
+    name: "Tree_3_B_Color1"
+    fileID: 4300000
+  - type: Material
+    name: "forest"
+    fileID: 2100000

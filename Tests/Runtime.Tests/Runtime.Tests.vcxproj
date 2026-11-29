@@ -118,6 +118,7 @@
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureHistogramTests.cpp" />
+    <ClCompile Include="RenderPipeline\FrameStatisticsGpuTests.cpp" />
     <ClCompile Include="RenderPipeline\BackgroundFillTests.cpp" />
     <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
@@ -251,6 +252,10 @@
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
     <ClCompile Include="Scene\MainCameraTests.cpp" />
     <ClCompile Include="RenderPipeline\GameViewLayoutTests.cpp" />
@@ -261,6 +266,7 @@
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
+    <ClCompile Include="Demo\DemoSceneTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
@@ -300,6 +306,10 @@
     <ClCompile Include="Runtime\TestSponzaSceneTests.cpp" />
     <!-- Runtime.exe のモデルの表と、描画データの取り出し（FR-ECS-04）。CommandLine.cpp と同じく、同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <!-- デモのシーンで Animator がポーズを書くことを確かめるため、Runtime.exe のクリップの表も同じソースをコンパイルする -->
+    <ClCompile Include="..\..\Runtime\Runtime\AnimationLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">

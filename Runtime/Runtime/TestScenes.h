@@ -21,6 +21,8 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine
 {
+    struct DemoRunStats;
+
     struct TestSceneImage
     {
         uint32_t width = 0;
@@ -124,6 +126,10 @@ namespace SDEngine
         bool capture_motion_vectors = false;
         // 最後のフレームの自動露出の報告の置き場（--report-exposure）。無ければ読み戻さない。
         ExposureReport* exposure_report = nullptr;
+        // 0 より大きければ、全 Time Of Day の 1 日の長さ（秒）をこの値に置き換える（--day-length）。
+        float day_length = 0.0f;
+        // 通し再生のフレームごとの記録の置き場（--frame-stats）。無ければ数えない。ECS のシーンのテストシーンだけ。
+        DemoRunStats* demo_run_stats = nullptr;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
@@ -131,7 +137,8 @@ namespace SDEngine
                                                                const TestSceneRequest& request);
 
     // C++ で組み立てたテストシーンの表。シーンのファイルができたら、
-    // Tests/Scenes/<名前>.scene を読む形に置き換える。
+    // Tests/Scenes/<名前>.scene を読む形に置き換える。名前が .scene で終われば、
+    // TestSceneRequest::scene_file を開く関数を返す（デモのシーン）。
     [[nodiscard]] std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name);
 
     // Tests/Data/（--data-dir の差し替えを含む）。tolerances.json はこの 1 つ上にある。

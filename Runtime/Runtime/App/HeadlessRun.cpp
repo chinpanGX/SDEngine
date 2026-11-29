@@ -100,6 +100,7 @@
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
+#include "Runtime/DemoRunStats.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
 #include "Runtime/ModelLibrary.h"
@@ -109,6 +110,7 @@
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/App/HeadlessRun.h"
+#include "Runtime/App/HeadlessReports.h"
 
 namespace SDEngine::App
 {
@@ -130,61 +132,6 @@ namespace SDEngine::App
         camera.near_plane = radius * 0.01f;
         camera.far_plane = radius * 10;
         return camera;
-    }
-
-    // --pass-timings の JSON を書く。パスごとの平均、合計、フレームの差、比、アダプタ名、判定。
-    // 判定の種類を返す。書けないときは nullopt。
-    std::optional<SDEngine::RenderGraph::JudgeKind> WritePassTimings(const std::filesystem::path& path,
-                                                                     const SDEngine::PassTimingCapture& capture,
-                                                                     const std::string& adapter_name,
-                                                                     const SDEngine::TestSceneRequest& request,
-                                                                     uint32_t debug_layer_messages)
-    {
-        namespace Rg = SDEngine::RenderGraph;
-        if (capture.result.passes.empty())
-        {
-            SDEngine::LogError("このテストシーンは Render Graph のパスで描いていないので、パスの時間を測れない");
-            return std::nullopt;
-        }
-        const Rg::JudgeResult judged = Rg::JudgePassTimings(capture.result, adapter_name);
-        double total = 0.0;
-        nlohmann::json passes = nlohmann::json::array();
-        for (const Rg::PassTimingAverage& pass : capture.result.passes)
-        {
-            passes.push_back(
-                {{"name", pass.name}, {"average_ms", pass.average_milliseconds}, {"culled", pass.is_culled}});
-            total += pass.is_culled ? 0.0 : pass.average_milliseconds;
-        }
-        // Reflection Probe の撮影（面のパスと Prefilter）。判定の合計には入れない。
-        nlohmann::json capture_passes = nlohmann::json::array();
-        for (const Rg::PassTiming& pass : capture.capture_passes)
-        {
-            capture_passes.push_back({{"name", pass.name}, {"total_ms", pass.milliseconds}});
-        }
-        const double frame = capture.result.frame_milliseconds;
-        const char* const result_name = judged.kind == Rg::JudgeKind::Pass   ? "pass"
-                                        : judged.kind == Rg::JudgeKind::Skip ? "skip"
-                                                                             : "fail";
-        const nlohmann::json json = {{"result", result_name},
-                                     {"reason", judged.reason},
-                                     {"adapter", adapter_name},
-                                     {"width", capture.width},
-                                     {"height", capture.height},
-                                     {"frames", request.frame_count},
-                                     {"discarded_frames", capture.discard_frames},
-                                     {"sample_count", capture.sample_count},
-                                     {"passes", passes},
-                                     {"capture_passes", capture_passes},
-                                     {"total_ms", total},
-                                     {"frame_ms", frame},
-                                     {"ratio", frame > 0.0 ? total / frame : 0.0},
-                                     {"debug_layer_messages", debug_layer_messages}};
-        if (!WriteBinaryFile(path, json.dump(2) + "\n"))
-        {
-            return std::nullopt;
-        }
-        SDEngine::LogInfo(std::format("パスの時間（{}）: {}", result_name, judged.reason));
-        return judged.kind;
     }
 
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く。無人でも止まらない。
@@ -230,6 +177,15 @@ namespace SDEngine::App
         request.animation_time = options.animation_time;
         request.play = options.play;
         request.fixed_delta = options.fixed_delta;
+        SDEngine::DemoRunStats demo_run_stats;
+        if (options.day_length)
+        {
+            request.day_length = static_cast<float>(*options.day_length);
+        }
+        if (options.frame_stats_path)
+        {
+            request.demo_run_stats = &demo_run_stats;
+        }
         request.camera_motion = options.camera_motion;
         request.capture_motion_vectors = options.capture_texture == "MotionVectors";
         if (options.resolution)
@@ -300,6 +256,29 @@ namespace SDEngine::App
         const uint32_t warnings = (*device)->GetDebugWarningCount();
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+        if (options.frame_stats_path)
+        {
+            if (const auto written = SDEngine::WriteDemoRunCsv(demo_run_stats, *options.frame_stats_path); !written)
+            {
+                SDEngine::LogError(written.error());
+                return SDEngine::ExitCode::FAIL;
+            }
+            const auto tolerance = ReadDemoFlickerTolerance();
+            if (!tolerance)
+            {
+                SDEngine::LogError(std::format("通し再生: FAIL（{}）", tolerance.error()));
+                return SDEngine::ExitCode::FAIL;
+            }
+            const SDEngine::DemoRunVerdict verdict = SDEngine::JudgeDemoRun(demo_run_stats, *tolerance);
+            SDEngine::LogInfo(std::format("通し再生: {}（隣のフレームの平均輝度の差の最大 {:.4f}）{}",
+                                          verdict.passed ? "PASS" : "FAIL", verdict.max_luminance_delta,
+                                          verdict.reason));
+            if (!verdict.passed)
+            {
+                // CSV は書いたので、どのフレームで落ちたかはそこから読める。
+                return SDEngine::ExitCode::FAIL;
+            }
+        }
 
         if (options.pix_capture)
         {

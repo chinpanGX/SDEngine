@@ -210,6 +210,16 @@ if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
 >> "%LOG%" echo ===== L1 Runtime.exe startup =====
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --frames 3 --debug-layer >> "%LOG%" 2>&1
 call :record "L1 Runtime.exe draws 3 frames with no Debug Layer errors or warnings"
+rem Demo v1 run through one day (FR-DEMO-01): no NaN/Inf, 0 < mean luminance < 1, flicker within tolerance, bones move.
+>> "%LOG%" echo ===== L2 demo run =====
+call :stamp
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene Assets/Scenes/demo_outdoor.scene --play --day-length 60 --fixed-delta 0.0333333 --frame-stats "%BUILD%\demo_frame_stats.csv" --debug-layer >> "%LOG%" 2>&1
+set "DEMO_RC=!ERRORLEVEL!"
+rem Largest change of mean luminance between neighboring frames (acceptance c) from the CSV, and the time taken.
+set "DEMO_INFO="
+for /f "usebackq delims=" %%s in (`powershell -NoProfile -Command "$r = @(Import-Csv '%BUILD%\demo_frame_stats.csv' -ErrorAction SilentlyContinue); $m = 0.0; for ($i = 1; $i -lt $r.Count; $i++) { $m = [Math]::Max($m, [Math]::Abs([double]$r[$i].mean_luminance - [double]$r[$i-1].mean_luminance)) }; 'max luminance delta {0:F4}, {1:F1} s' -f $m, ((Get-Date) - [datetime]::Parse('%START%')).TotalSeconds"`) do set "DEMO_INFO=%%s"
+cmd /c exit !DEMO_RC!
+call :record "L2 demo run (demo_outdoor.scene, one day, !DEMO_INFO!, frame stats in %BUILD%\demo_frame_stats.csv)"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed

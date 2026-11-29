@@ -191,6 +191,12 @@
     "description": "Compensation を +1 にしたときの Scene Color が 2 倍になる比の、相対誤差の最大",
     "source": "FR-PP-03"
   },
+  "demo_flicker_max_luminance_delta": {
+    "value": 0.1,
+    "unit": "luminance",
+    "description": "デモの通し再生で、隣り合うフレームの画面の平均輝度（Tonemap のあと、出力のエンコードの前の線形。Rec.709）の差の上限。暫定値",
+    "source": "40_検証 §3.7、FR-DEMO-01"
+  },
   "taa_reprojection_pixels": {
     "value": 0.5,
     "unit": "px",

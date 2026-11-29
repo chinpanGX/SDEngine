@@ -259,6 +259,56 @@ TEST_CASE("--compare-variants reads the setting and two values and checks them")
     CHECK_FALSE(Parse({"--compare-variants", "barrier-mode=legacy,enhanced"}).has_value());
 }
 
+// デモの通し再生の引数。
+TEST_CASE("play with day length and fixed delta derives the frame count from time 0 to 1")
+{
+    const auto options =
+        Parse({"--scene", "demo_outdoor", "--play", "--day-length", "60", "--fixed-delta", "0.0333333"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->day_length.has_value());
+    CHECK(*options->day_length == doctest::Approx(60.0));
+    CHECK(options->frame_count == 1801);
+    // --frames があれば、そちらを使う。
+    const auto explicit_frames = Parse(
+        {"--scene", "demo_outdoor", "--play", "--day-length", "60", "--fixed-delta", "0.0333333", "--frames", "5"});
+    REQUIRE(explicit_frames.has_value());
+    CHECK(explicit_frames->frame_count == 5);
+    // 数でない値、0 以下の値は止める。
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "abc"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "0"}).has_value());
+}
+
+TEST_CASE("frame stats without play is an argument error")
+{
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--frame-stats", "out.csv"}).has_value());
+    const auto options = Parse({"--scene", "demo_outdoor", "--play", "--frame-stats", "out.csv"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->frame_stats_path.has_value());
+    CHECK(*options->frame_stats_path == std::filesystem::path("out.csv"));
+}
+
+TEST_CASE("day length rejects inf and frame counts beyond uint32")
+{
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "inf"}).has_value());
+    CHECK_FALSE(
+        Parse({"--scene", "demo_outdoor", "--play", "--day-length", "1e300", "--fixed-delta", "0.001"}).has_value());
+}
+
+TEST_CASE("scene given as a scene file path opens that file")
+{
+    const auto options = Parse({"--scene", "Assets/Scenes/demo_outdoor.scene", "--play"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->scene_file.has_value());
+    CHECK(*options->scene_file == std::filesystem::path("Assets/Scenes/demo_outdoor.scene"));
+    // テストシーンの名前は、ファイルにしない。
+    const auto named = Parse({"--scene", "test_triangle"});
+    REQUIRE(named.has_value());
+    CHECK_FALSE(named->scene_file.has_value());
+    // .scene のパスと --scene-file の両方は、どちらかを黙って選ばずに誤りにする。
+    CHECK_FALSE(
+        Parse({"--scene", "Assets/Scenes/demo_outdoor.scene", "--scene-file", "C:/temp/saved.scene"}).has_value());
+}
+
 // パネルの名前に / を含んでも（「Post / TAA」）、= の前の最後の / でウィジェットと分ける。
 TEST_CASE("--debug-widget splits the panel and the widget at the last slash before the equals sign")
 {

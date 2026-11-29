@@ -55,6 +55,7 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="CommandLine.cpp" />
+    <ClCompile Include="DemoRunStats.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="VariantComparison.cpp" />
     <ClCompile Include="TestScenes.cpp" />
@@ -73,6 +74,7 @@
     <ClCompile Include="App\GraphicsContext.cpp" />
     <ClCompile Include="App\SceneSource.cpp" />
     <ClCompile Include="App\FrameSetup.cpp" />
+    <ClCompile Include="App\HeadlessReports.cpp" />
     <ClCompile Include="App\HeadlessRun.cpp" />
     <ClCompile Include="App\ProtocolEmitter.cpp" />
     <ClCompile Include="App\ScenePicking.cpp" />
@@ -90,6 +92,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="DemoRunStats.h" />
     <ClInclude Include="App\AppCommon.h" />
     <ClInclude Include="App\EditorConnection.h" />
     <ClInclude Include="App\DebugTools.h" />
@@ -97,6 +100,7 @@
     <ClInclude Include="App\GraphicsContext.h" />
     <ClInclude Include="App\SceneSource.h" />
     <ClInclude Include="App\FrameSetup.h" />
+    <ClInclude Include="App\HeadlessReports.h" />
     <ClInclude Include="App\HeadlessRun.h" />
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />

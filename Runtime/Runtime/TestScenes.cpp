@@ -35,6 +35,7 @@
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/DeferredRenderer.h"
 #include "RenderPipeline/Exposure.h"
+#include "RenderPipeline/FrameStatistics.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
@@ -45,10 +46,14 @@
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 #include "Runtime/AnimationLibrary.h"
+#include "Runtime/DemoRunStats.h"
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
+#include "Scene/Animator.h"
+#include "Scene/AnimatorPlaybackState.h"
 #include "Scene/AnimatorSystem.h"
 #include "Scene/Camera.h"
+#include "Scene/ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/MainCamera.h"
 #include "Scene/Scene.h"
@@ -56,13 +61,70 @@
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
+#include "Scene/TimeOfDay.h"
 #include "Scene/Transform.h"
+#include "Scene/TransformSystem.h"
 
 namespace SDEngine
 {
     namespace
     {
         namespace Rhi = RenderHardwareInterface;
+
+        // --frame-stats でボーンの変化を測るエンティティ。ClipKeyInput を持つ Animator、無ければ最初の Animator。
+        std::optional<Scene::Entity> FindDemoCharacter(Scene::Scene& scene)
+        {
+            std::optional<Scene::Entity> found;
+            scene.ForEach<Scene::ClipKeyInput>([&found](Scene::Entity entity) {
+                if (!found && entity.Has<Scene::Animator>())
+                {
+                    found = entity;
+                }
+            });
+            if (!found)
+            {
+                scene.ForEach<Scene::Animator>([&found](Scene::Entity entity) {
+                    if (!found)
+                    {
+                        found = entity;
+                    }
+                });
+            }
+            return found;
+        }
+
+        // character の Animator が動かすボーンのローカル回転の、first と比べた最大の角度（度）。
+        // first が空なら今の回転を入れて 0 を返す（ボーンを結び付けた最初のフレームが基準になる）。
+        // first は先に確保しておき、容量を超えて足さない（フレームの途中で確保しない）。
+        float MeasureBoneChange(Scene::Scene& scene, Scene::Entity character, std::vector<Quaternion>& first)
+        {
+            if (!character.Has<Scene::AnimatorPlaybackState>())
+            {
+                return 0.0f;
+            }
+            const auto& targets = character.Read<Scene::AnimatorPlaybackState>().targets;
+            const bool capture = first.empty();
+            float max_degrees = 0.0f;
+            for (size_t index = 0; index < targets.size(); ++index)
+            {
+                const auto bone = scene.FindEntity(targets[index].entity);
+                const Quaternion rotation = bone && bone->Has<Scene::Transform>()
+                                                ? bone->Read<Scene::Transform>().local_rotation
+                                                : Quaternion{};
+                if (capture)
+                {
+                    if (first.size() < first.capacity())
+                    {
+                        first.push_back(rotation);
+                    }
+                }
+                else if (index < first.size())
+                {
+                    max_degrees = std::max(max_degrees, RotationChangeDegrees(first[index], rotation));
+                }
+            }
+            return max_degrees;
+        }
 
         // Tests/Runtime.Tests の TriangleTests と同じ大きさ、頂点、色、クリア色。
         constexpr uint32_t TRIANGLE_SIZE = 256;
@@ -1074,6 +1136,48 @@ namespace SDEngine
                 }
                 exposure_state_readback = std::move(*state);
             }
+            // --day-length と --fixed-delta: 時刻をフレーム番号から数え直す。フレーム 0 は始めの時刻（経過時間 0）、
+            // フレーム k は始めから k 回進めた時刻。float を毎フレーム足すと誤差が溜まり、1 日の終わりで 0 に戻る。
+            const bool counts_time_of_day = request.day_length > 0.0f && request.fixed_delta.has_value();
+            std::vector<float> day_start_times;
+            if (request.day_length > 0.0f)
+            {
+                const float day_length = request.day_length;
+                scene.ForEach<Scene::TimeOfDay>([day_length, &day_start_times](Scene::Entity entity) {
+                    auto& time_of_day = entity.Get<Scene::TimeOfDay>();
+                    time_of_day.day_length = day_length;
+                    day_start_times.push_back(time_of_day.time);
+                });
+            }
+            // --frame-stats: フレームごとに Final の入力を数え、GPU の完了を待って読む。記録は先に確保する。
+            std::unique_ptr<RenderPipeline::FrameStatistics> frame_statistics;
+            std::unique_ptr<Rhi::RootSignature> statistics_root;
+            std::optional<Scene::Entity> demo_character;
+            std::vector<Quaternion> first_bone_rotations;
+            if (request.demo_run_stats != nullptr)
+            {
+                auto root = Report(Rhi::RootSignature::Create(device), "ルートシグネチャを作れない");
+                if (!root)
+                {
+                    return std::unexpected(root.error());
+                }
+                statistics_root = std::move(*root);
+                auto statistics = Report(RenderPipeline::FrameStatistics::Create(device, **heap, *statistics_root),
+                                         "フレームの統計を作れない");
+                if (!statistics)
+                {
+                    return std::unexpected(statistics.error());
+                }
+                frame_statistics = std::move(*statistics);
+                request.demo_run_stats->frames.clear();
+                request.demo_run_stats->frames.reserve(frame_count);
+                demo_character = FindDemoCharacter(scene);
+                // Humanoid のボーンは 55 個まで。余裕を持って確保する。
+                first_bone_rotations.reserve(128);
+            }
+            // Transform System より前に動くシステム（Orbit
+            // Camera）が、最初のフレームでもワールドの行列を読めるようにする。
+            Scene::UpdateTransforms(scene);
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
@@ -1087,8 +1191,23 @@ namespace SDEngine
                 }
                 if (request.fixed_delta)
                 {
-                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing},
-                                      static_cast<float>(*request.fixed_delta));
+                    float delta = static_cast<float>(*request.fixed_delta);
+                    if (counts_time_of_day && frame == 0)
+                    {
+                        delta = 0.0f;
+                    }
+                    else if (counts_time_of_day)
+                    {
+                        // 1 つ前のフレームの時刻に戻してから、システムに 1 回分だけ進めさせる。
+                        size_t index = 0;
+                        scene.ForEach<Scene::TimeOfDay>([&](Scene::Entity entity) {
+                            auto& time_of_day = entity.Get<Scene::TimeOfDay>();
+                            const float previous = DemoRunFrameTime(day_start_times[index++], frame - 1,
+                                                                    *request.fixed_delta, request.day_length);
+                            time_of_day.time = previous >= 1.0f ? 0.0f : previous;
+                        });
+                    }
+                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing}, delta);
                 }
                 else
                 {
@@ -1203,6 +1322,17 @@ namespace SDEngine
                                                                                      0, *color_target);
                             });
                     }
+                    if (frame_statistics)
+                    {
+                        const RenderGraph::TextureHandle final_input = deferred_pointer->GetFinalInput();
+                        if (!final_input.IsValid())
+                        {
+                            LogError("後処理を通らないシーンなので、フレームの統計を数えられない");
+                            return std::unexpected(E_FAIL);
+                        }
+                        RenderPipeline::AddFrameStatisticsPass(graph, *frame_statistics, **heap, *statistics_root,
+                                                               final_input, WIDTH, HEIGHT);
+                    }
                     const RenderGraph::CompiledGraph& compiled = graph.Compile();
                     if (averager && frame == 0)
                     {
@@ -1258,6 +1388,45 @@ namespace SDEngine
                     {
                         averager->AddFrame((*timer)->GetTimingsFrame(), (*timer)->GetPassTimings(),
                                            (*timer)->GetFrameMilliseconds());
+                    }
+                }
+                if (recorded && frame_statistics)
+                {
+                    recorded = (*frames)->WaitIdle();
+                    if (recorded)
+                    {
+                        const auto counted = Report(frame_statistics->Read(), "フレームの統計を読み戻せない");
+                        if (!counted)
+                        {
+                            return std::unexpected(counted.error());
+                        }
+                        DemoFrameRecord record{.frame = frame,
+                                               .nan_count = counted->nan_count,
+                                               .inf_count = counted->inf_count,
+                                               .mean_luminance = counted->mean_luminance};
+                        if (counts_time_of_day && !day_start_times.empty())
+                        {
+                            // シーンの値は 1 日の終わりで 0 に戻るので、数え直した時刻を書く。
+                            record.time = DemoRunFrameTime(day_start_times.front(), frame, *request.fixed_delta,
+                                                           request.day_length);
+                        }
+                        else
+                        {
+                            bool found = false;
+                            scene.ForEach<Scene::TimeOfDay>([&record, &found](Scene::Entity entity) {
+                                if (!found)
+                                {
+                                    record.time = entity.Read<Scene::TimeOfDay>().time;
+                                    found = true;
+                                }
+                            });
+                        }
+                        if (demo_character)
+                        {
+                            record.bone_change_degrees =
+                                MeasureBoneChange(scene, *demo_character, first_bone_rotations);
+                        }
+                        request.demo_run_stats->frames.push_back(record);
                     }
                 }
                 if (!recorded)
@@ -1808,6 +1977,46 @@ namespace SDEngine
                                    .extra_repo_asset_folder = "Assets/Motions/Walk"});
         }
 
+        // --scene に .scene のパスを渡したときに開く、テストシーンでないシーン（デモ。例:
+        // Assets/Scenes/demo_outdoor.scene）。相対パスはリポジトリ直下から引き、資材は Assets/ の下を全部走査する。
+        // shortcut: Volume Profile は、シーンと同じ名前の .volumeprofile（あれば）だけを引く。シーンが別の Profile を
+        // 指すようになったら、シーンの Volume の m_Profile から読む。
+        Result<TestSceneImage> RenderSceneFile(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            if (!request.scene_file)
+            {
+                LogError("シーンのファイルが渡されていない");
+                return std::unexpected(E_INVALIDARG);
+            }
+            const std::filesystem::path repo_root = FindTestDataDirectory().parent_path().parent_path();
+            const std::filesystem::path relative = request.scene_file->is_absolute()
+                                                       ? request.scene_file->lexically_relative(repo_root)
+                                                       : *request.scene_file;
+            // 別のドライブなら lexically_relative は空を返す。リポジトリの外のシーンは、資材の GUID の表を引けない。
+            if (relative.empty() || *relative.begin() == "..")
+            {
+                LogError(std::format("シーンのファイルがリポジトリの外: {}", request.scene_file->generic_string()));
+                return std::unexpected(E_INVALIDARG);
+            }
+            TestSceneRequest file_request = request;
+            file_request.scene_file = repo_root / relative;
+            std::filesystem::path profile = relative;
+            profile.replace_extension(".volumeprofile");
+            const std::string profile_reference =
+                std::filesystem::exists(repo_root / profile) ? profile.generic_string() : std::string();
+            return RenderEcsScene(
+                device, file_request,
+                {.width = 640,
+                 .height = 360,
+                 .ambient = {0.0f, 0.0f, 0.0f},
+                 .repo_asset_folder = "Assets",
+                 // 窓の Runtime と同じく、DefaultPipeline の Default Profile をシーンの Volume の下に敷く。
+                 .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                 .default_volume_profile_from_repo = true,
+                 .volume_profile = profile_reference,
+                 .post_process_from_scene_volumes = true});
+        }
+
         // 物体のモーションブラー。歩く VRM の動きのベクトルでぼかす（静止カメラ）。
         Result<TestSceneImage> RenderPpMotionBlurObjects(Rhi::Device& device, const TestSceneRequest& request)
         {
@@ -1899,6 +2108,10 @@ namespace SDEngine
 
     std::optional<RenderTestSceneFunction> FindTestScene(std::string_view name)
     {
+        if (name.ends_with(".scene"))
+        {
+            return &RenderSceneFile;
+        }
         for (const auto& scene : TEST_SCENES)
         {
             if (scene.name == name)

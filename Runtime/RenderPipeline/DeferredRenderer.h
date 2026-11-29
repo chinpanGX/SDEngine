@@ -108,6 +108,9 @@ namespace SDEngine::RenderPipeline
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
+        // 直近の Render の、トーンマップのあとで出力のエンコードの前の線形の色（Final が読むもの）。有効な期間は
+        // GetSceneColor と同じ。後処理を飛ばしたときは無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetFinalInput() const noexcept;
 
         // 直近の Render が写した、上限を超えて捨てたライトの数を読み戻して返す。GPU
         // の完了を待ったあとに呼ぶ （待たずに呼ぶと、前のフレームの値になる）。Render
