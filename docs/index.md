@@ -211,7 +211,7 @@
 | [13 Surface Cache GI](実装計画/13_SurfaceCacheGI.md) | 31 |
 | [FR-DBG-11 GI デバッグパネル](実装計画/13_SurfaceCacheGI/FR-DBG-11.md) | 136 |
 | [FR-GI-01 DXR 基盤とレイクエリ影](実装計画/13_SurfaceCacheGI/FR-GI-01.md) | 141 |
-| [FR-GI-02 リファレンス・パストレーサ](実装計画/13_SurfaceCacheGI/FR-GI-02.md) | 139 |
+| [FR-GI-02 リファレンス・パストレーサ](実装計画/13_SurfaceCacheGI/FR-GI-02.md) | 140 |
 | [FR-GI-03 SCGI のキャッシュ本体](実装計画/13_SurfaceCacheGI/FR-GI-03.md) | 156 |
 | [FR-GI-04 SCGI の Resolve とライティング合成](実装計画/13_SurfaceCacheGI/FR-GI-04.md) | 152 |
 | [FR-GI-05 SCGI オーバーライドの項目](実装計画/13_SurfaceCacheGI/FR-GI-05.md) | 154 |
