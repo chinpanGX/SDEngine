@@ -11,6 +11,7 @@
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/ResourceState.h"
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/MaterialCache.h"
@@ -183,6 +184,26 @@ namespace SDEngine::RenderPipeline
         self->max_samples = std::max(sample_capacity, 1u);
         self->max_rows = std::max(row_capacity, 1u);
         self->max_lights = std::max(light_capacity, 1u);
+        {
+            auto gpu_samples =
+                Rhi::Buffer::Create(device, {.size_bytes = uint64_t{self->max_samples} * sizeof(SurfaceCacheSample),
+                                             .heap = Rhi::BufferHeap::Default,
+                                             .stride = sizeof(SurfaceCacheSample),
+                                             .allow_unordered_access = true});
+            if (!gpu_samples)
+            {
+                return std::unexpected(gpu_samples.error());
+            }
+            if (const Result<void> srv = (*gpu_samples)->CreateSrv(descriptor_heap); !srv)
+            {
+                return std::unexpected(srv.error());
+            }
+            if (const Result<void> uav = (*gpu_samples)->CreateUav(descriptor_heap); !uav)
+            {
+                return std::unexpected(uav.error());
+            }
+            self->gpu_samples = std::move(*gpu_samples);
+        }
 
         struct BufferSlot
         {
@@ -295,8 +316,9 @@ namespace SDEngine::RenderPipeline
         c.geometry_uav = static_cast<uint32_t>(this->geometry->GetUavIndex());
         c.counter_uav = static_cast<uint32_t>(this->counters->GetUavIndex());
         c.update_list_uav = static_cast<uint32_t>(this->update_list->GetUavIndex());
-        c.sample_buffer_srv = static_cast<uint32_t>(this->sample_table->GetSrvIndex());
-        c.sample_total = this->sample_total;
+        const Rhi::Buffer& samples = this->use_gpu_samples ? *this->gpu_samples : *this->sample_table;
+        c.sample_buffer_srv = static_cast<uint32_t>(samples.GetSrvIndex());
+        c.sample_total = this->use_gpu_samples ? this->gpu_sample_count : this->sample_total;
         c.tlas_index = static_cast<uint32_t>(inputs.raytracing->GetTlas().GetSrvIndex());
         c.instance_table_index = inputs.raytracing->GetInstanceTableSrvIndex(inputs.raytracing_slot);
         c.material_table_index = static_cast<uint32_t>(this->material_table->GetSrvIndex());
@@ -384,12 +406,35 @@ namespace SDEngine::RenderPipeline
         this->RecordEvict(commands);
     }
 
+    void SurfaceCache::UseGpuSamples(uint32_t count) noexcept
+    {
+        this->use_gpu_samples = true;
+        this->gpu_sample_count = std::min(count, this->max_samples);
+    }
+
+    uint32_t SurfaceCache::BeginGpuSampleWrite(Rhi::CommandList& commands)
+    {
+        if (this->gpu_sample_stage != 1)
+        {
+            const Rhi::ResourceState before =
+                this->gpu_sample_stage == 0 ? Rhi::ResourceState::Common : Rhi::ResourceState::AllShaderResource;
+            commands.TransitionBuffer(*this->gpu_samples, before, Rhi::ResourceState::UnorderedAccess);
+            this->gpu_sample_stage = 1;
+        }
+        return static_cast<uint32_t>(this->gpu_samples->GetUavIndex());
+    }
+
+    void SurfaceCache::EndGpuSampleWrite(Rhi::CommandList& commands)
+    {
+        commands.UavBarrier(*this->gpu_samples);
+        commands.TransitionBuffer(*this->gpu_samples, Rhi::ResourceState::UnorderedAccess,
+                                  Rhi::ResourceState::AllShaderResource);
+        this->gpu_sample_stage = 2;
+    }
+
+    // Prepare は実行時（前のパスの中）に呼ばれることがあるので、ここでは prepared を見ない。Record* が見る。
     void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph)
     {
-        if (!this->prepared)
-        {
-            return;
-        }
         const auto setup = [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); };
         graph.AddPass("SurfaceCacheAllocate", setup, [this](RenderGraph::RenderGraphContext& context) {
             this->RecordAllocate(context.GetCommandList());

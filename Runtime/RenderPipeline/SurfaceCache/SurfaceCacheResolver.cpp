@@ -7,6 +7,7 @@
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/RenderGraphBuilder.h"
 #include "RenderGraph/RenderGraphContext.h"
+#include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Texture.h"
@@ -21,16 +22,18 @@ namespace SDEngine::RenderPipeline
     {
         constexpr Rhi::Format RESOLVE_FORMAT = Rhi::Format::Rgba16Float;
 
-        // 持続テクスチャを、UAV のまま取り込む（パスの間の遷移は RenderGraph が入れる）。
+        // 持続テクスチャを、UAV のまま取り込む（パスの間の遷移は RenderGraph が入れる）。作った直後は CopyDest
+        // （Texture::CreateStorage2D の初期状態）なので、最初のフレームだけ CopyDest から取り込む。
         RenderGraph::TextureHandle ImportStorage(RenderGraph::RenderGraph& graph, const char* name,
                                                  Rhi::Texture& texture, uint32_t width, uint32_t height)
         {
-            const RenderGraph::TextureHandle handle =
-                graph.ImportTexture(name, {.width = width,
-                                           .height = height,
-                                           .format = RESOLVE_FORMAT,
-                                           .initial_state = Rhi::ResourceState::UnorderedAccess,
-                                           .final_state = Rhi::ResourceState::UnorderedAccess});
+            const bool fresh = texture.GetState() == Rhi::ToD3D12State(Rhi::ResourceState::CopyDest);
+            const RenderGraph::TextureHandle handle = graph.ImportTexture(
+                name, {.width = width,
+                       .height = height,
+                       .format = RESOLVE_FORMAT,
+                       .initial_state = fresh ? Rhi::ResourceState::CopyDest : Rhi::ResourceState::UnorderedAccess,
+                       .final_state = Rhi::ResourceState::UnorderedAccess});
             graph.SetImportedTexture(handle, texture);
             return handle;
         }
@@ -53,6 +56,17 @@ namespace SDEngine::RenderPipeline
             }
             return std::move(*texture);
         }
+
+        // SurfaceCache の定数のうち、Resolve の系統が読む欄を写す。
+        void CopyCacheConstants(const SurfaceCachePassConstants& from, SurfaceCacheResolveConstants& to) noexcept
+        {
+            to.patch_table_uav = from.patch_table_uav;
+            to.sky_sh_index = from.sky_sh_index;
+            to.camera_position[0] = from.camera_position[0];
+            to.camera_position[1] = from.camera_position[1];
+            to.camera_position[2] = from.camera_position[2];
+            to.clipmap_size = from.clipmap_size;
+        }
     }
 
     Result<std::unique_ptr<SurfaceCacheResolver>> SurfaceCacheResolver::Create(
@@ -63,10 +77,9 @@ namespace SDEngine::RenderPipeline
         resolver->device = &device;
         resolver->heap = &heap;
         const std::pair<std::unique_ptr<SurfaceCacheResolvePass>*, const char*> passes[] = {
-            {&resolver->resolve, "Resolve.hlsl"},
-            {&resolver->a_trous, "ATrous.hlsl"},
-            {&resolver->temporal, "Temporal.hlsl"},
-            {&resolver->upsample, "Upsample.hlsl"},
+            {&resolver->resolve, "Resolve.hlsl"},      {&resolver->a_trous, "ATrous.hlsl"},
+            {&resolver->temporal, "Temporal.hlsl"},    {&resolver->upsample, "Upsample.hlsl"},
+            {&resolver->gather, "GatherSamples.hlsl"},
         };
         for (const auto& [pass, file] : passes)
         {
@@ -81,6 +94,40 @@ namespace SDEngine::RenderPipeline
     }
 
     SurfaceCacheResolver::~SurfaceCacheResolver() = default;
+
+    void SurfaceCacheResolver::AddGatherPass(RenderGraph::RenderGraph& graph, SurfaceCache& cache,
+                                             const SurfaceCacheResolveInputs& inputs)
+    {
+        const uint32_t half_width = (inputs.width + 1) / 2;
+        const uint32_t half_height = (inputs.height + 1) / 2;
+        this->gather_constants = {};
+        this->gather_constants.frame_ring_index = inputs.ring_index;
+        this->gather_constants.frame_ring_offset = inputs.frame_offset;
+        this->gather_constants.output_width = half_width;
+        this->gather_constants.output_height = half_height;
+        this->gather_constants.input_width = half_width;
+        this->gather_constants.input_height = half_height;
+        const RenderGraph::TextureHandle depth = inputs.depth;
+        const RenderGraph::TextureHandle normal = inputs.normal;
+        SurfaceCache* cache_pointer = &cache;
+        graph.AddPass(
+            "SurfaceCacheGatherSamples",
+            [=](RenderGraph::RenderGraphBuilder& builder) {
+                builder.Read(depth, RenderGraph::Access::ComputeShaderRead);
+                builder.Read(normal, RenderGraph::Access::ComputeShaderRead);
+                builder.AllowPassCulling(false);
+            },
+            [this, cache_pointer, depth, normal](RenderGraph::RenderGraphContext& context) {
+                SurfaceCacheResolveConstants& constants = this->gather_constants;
+                CopyCacheConstants(cache_pointer->GetConstants(), constants);
+                constants.depth_srv = context.GetSrvIndex(depth);
+                constants.normal_srv = context.GetSrvIndex(normal);
+                Rhi::CommandList& commands = context.GetCommandList();
+                constants.output_uav = cache_pointer->BeginGpuSampleWrite(commands);
+                this->gather->Record(commands, *this->heap, constants);
+                cache_pointer->EndGpuSampleWrite(commands);
+            });
+    }
 
     void SurfaceCacheResolver::InvalidateHistory() noexcept
     {
@@ -139,14 +186,9 @@ namespace SDEngine::RenderPipeline
 
         const SurfaceCachePassConstants& cache_constants = cache.GetConstants();
         SurfaceCacheResolveConstants base;
-        base.patch_table_uav = cache_constants.patch_table_uav;
-        base.sky_sh_index = cache_constants.sky_sh_index;
+        CopyCacheConstants(cache_constants, base);
         base.frame_ring_index = inputs.ring_index;
         base.frame_ring_offset = inputs.frame_offset;
-        base.camera_position[0] = cache_constants.camera_position[0];
-        base.camera_position[1] = cache_constants.camera_position[1];
-        base.camera_position[2] = cache_constants.camera_position[2];
-        base.clipmap_size = cache_constants.clipmap_size;
         base.depth_relative_sigma = settings.depth_relative_sigma;
         base.normal_power = settings.normal_power;
         base.temporal_alpha = settings.temporal_alpha;
@@ -162,6 +204,7 @@ namespace SDEngine::RenderPipeline
             ImportStorage(graph, "SCGI Irradiance", *this->output, inputs.width, inputs.height);
 
         Rhi::DescriptorHeap* heap_pointer = this->heap;
+        const SurfaceCache* cache_pointer = &cache;
         // Resolve、À-Trous×N、Temporal、Upsample の数だけ先に確保し、要素のアドレスを変えない。
         this->pass_constants.assign(3 + settings.a_trous_iterations, SurfaceCacheResolveConstants{});
         uint32_t pass_index = 0;
@@ -199,7 +242,10 @@ namespace SDEngine::RenderPipeline
                     builder.Write(output, RenderGraph::Access::UnorderedAccess);
                     builder.AllowPassCulling(false);
                 },
-                [stored, pass, heap_pointer, depth, normal, motion](RenderGraph::RenderGraphContext& context) {
+                [stored, pass, heap_pointer, cache_pointer, depth, normal,
+                 motion](RenderGraph::RenderGraphContext& context) {
+                    // SurfaceCache::Prepare は実行時のパスで動くので、パッチ表とカメラはここで取り直す。
+                    CopyCacheConstants(cache_pointer->GetConstants(), *stored);
                     stored->depth_srv = context.GetSrvIndex(depth);
                     stored->normal_srv = context.GetSrvIndex(normal);
                     stored->motion_srv = motion.IsValid() ? context.GetSrvIndex(motion) : 0xFFFFFFFFu;
@@ -212,20 +258,20 @@ namespace SDEngine::RenderPipeline
         half_constants.output_height = half_height;
         half_constants.input_width = half_width;
         half_constants.input_height = half_height;
-        add_pass("SCGI Resolve", this->resolve.get(), half_constants, {}, nullptr, {}, nullptr, half_handles[0],
+        add_pass("SurfaceCacheResolve", this->resolve.get(), half_constants, {}, nullptr, {}, nullptr, half_handles[0],
                  *this->half[0]);
         uint32_t source = 0;
         for (uint32_t iteration = 0; iteration < settings.a_trous_iterations; ++iteration)
         {
             SurfaceCacheResolveConstants a_trous_constants = half_constants;
             a_trous_constants.step = 1u << iteration;
-            add_pass("SCGI A-Trous", this->a_trous.get(), a_trous_constants, half_handles[source],
+            add_pass("SurfaceCacheATrous", this->a_trous.get(), a_trous_constants, half_handles[source],
                      this->half[source].get(), {}, nullptr, half_handles[1 - source], *this->half[1 - source]);
             source = 1 - source;
         }
         SurfaceCacheResolveConstants temporal_constants = half_constants;
         temporal_constants.history_valid = this->history_valid ? 1u : 0u;
-        add_pass("SCGI Temporal", this->temporal.get(), temporal_constants, half_handles[source],
+        add_pass("SurfaceCacheTemporal", this->temporal.get(), temporal_constants, half_handles[source],
                  this->half[source].get(), history_previous, this->history[previous].get(), history_current,
                  *this->history[current]);
         SurfaceCacheResolveConstants upsample_constants = base;
@@ -233,7 +279,7 @@ namespace SDEngine::RenderPipeline
         upsample_constants.output_height = inputs.height;
         upsample_constants.input_width = half_width;
         upsample_constants.input_height = half_height;
-        add_pass("SCGI Upsample", this->upsample.get(), upsample_constants, history_current,
+        add_pass("SurfaceCacheUpsample", this->upsample.get(), upsample_constants, history_current,
                  this->history[current].get(), {}, nullptr, output_handle, *this->output);
 
         this->history_index = previous;

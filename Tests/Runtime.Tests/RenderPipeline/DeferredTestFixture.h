@@ -30,6 +30,7 @@
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Samplers.h"
@@ -186,6 +187,18 @@ namespace SDEngine::Tests
         void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr)
         {
             this->renderer->SetToonScreenSpaceReceive(receive_ssao, receive_ssr);
+        }
+
+        // Deferred Lighting が出す項（FR-GI-04。GI だけの画像は IndirectDiffuseOnly）。
+        void SetLightingMode(RenderPipeline::DeferredLightingMode mode)
+        {
+            this->renderer->SetLightingMode(mode);
+        }
+
+        // DXR Tier 1.1（インラインのレイクエリ）があるか（SCGI のテストの SKIP の判定）。
+        [[nodiscard]] bool SupportsRayQuery() const noexcept
+        {
+            return RenderHardwareInterface::SupportsRayQuery(*this->device);
         }
 
         ~DeferredFixture()

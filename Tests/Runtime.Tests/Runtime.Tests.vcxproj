@@ -68,6 +68,7 @@
 <ClCompile Include="RenderPipeline\RayTracedShadowTests.cpp" />
     <ClCompile Include="RenderPipeline\PathTracerRandomTests.cpp" />
     <ClCompile Include="RenderPipeline\PathTracerTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheAccuracyTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheKeyTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheQualityTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />

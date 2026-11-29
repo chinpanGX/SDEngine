@@ -74,6 +74,16 @@ namespace SDEngine::RenderPipeline
 
         // 画面のサンプルを入れ替える（作ったときの sample_capacity を超えた分は捨てる）。
         void SetSamples(std::span<const SurfaceCacheSample> samples);
+        // GPU が GBuffer から書くサンプルの表（gpu_samples）を使う。次の Prepare から、SetSamples の表の代わりに読む。
+        // count は表の先頭から読む数（容量で切る）。
+        void UseGpuSamples(uint32_t count) noexcept;
+        // gpu_samples を書ける状態にして UAV の番号を返す。書いたら EndGpuSampleWrite で読める状態に戻す。
+        [[nodiscard]] uint32_t BeginGpuSampleWrite(RenderHardwareInterface::CommandList& commands);
+        void EndGpuSampleWrite(RenderHardwareInterface::CommandList& commands);
+        [[nodiscard]] uint32_t GetSampleCapacity() const noexcept
+        {
+            return this->max_samples;
+        }
         // 空の SH9（放射照度）。レイが何にも当たらなかったときに使う。初めは 0。
         void SetSkyIrradiance(const std::array<Float3, 9>& coefficients);
 
@@ -113,6 +123,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::Buffer> counters;
         std::unique_ptr<RenderHardwareInterface::Buffer> update_list;
         std::unique_ptr<RenderHardwareInterface::Buffer> sample_table;
+        // GPU が書くサンプルの表（Default、UAV と SRV）。UseGpuSamples のときだけ Allocate が読む。
+        std::unique_ptr<RenderHardwareInterface::Buffer> gpu_samples;
         std::unique_ptr<RenderHardwareInterface::Buffer> material_table;
         std::unique_ptr<RenderHardwareInterface::Buffer> light_table;
         std::unique_ptr<RenderHardwareInterface::Buffer> sky_table;
@@ -127,6 +139,10 @@ namespace SDEngine::RenderPipeline
         uint32_t sample_total = 0;
         uint32_t frame_index = 0;
         bool prepared = false;
+        bool use_gpu_samples = false;
+        uint32_t gpu_sample_count = 0;
+        // gpu_samples の今の状態。0 は Common（作った直後）、1 は UnorderedAccess、2 は AllShaderResource。
+        uint32_t gpu_sample_stage = 0;
         bool cleared = false;
     };
 }

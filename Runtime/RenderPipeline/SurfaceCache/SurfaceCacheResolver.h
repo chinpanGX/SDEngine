@@ -61,6 +61,11 @@ namespace SDEngine::RenderPipeline
                                                                    const SurfaceCache& cache,
                                                                    const SurfaceCacheResolveInputs& inputs,
                                                                    const SurfaceCacheResolveSettings& settings);
+        // GBuffer の深度と法線から、半解像度の画素ごとのサンプルを cache の gpu_samples に書くパスを足す
+        // （FR-GI-03 決めたこと 5）。cache の Allocate より前に足す。
+        void AddGatherPass(RenderGraph::RenderGraph& graph, SurfaceCache& cache,
+                           const SurfaceCacheResolveInputs& inputs);
+
         // 次のフレームは履歴を混ぜない（シーンの読み直し、カメラの瞬間移動、テストの初期化）。
         void InvalidateHistory() noexcept;
         // 最後の AddPasses の出力（読み戻しのテスト用）。まだ無ければ nullptr。
@@ -76,6 +81,7 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<SurfaceCacheResolvePass> a_trous;
         std::unique_ptr<SurfaceCacheResolvePass> temporal;
         std::unique_ptr<SurfaceCacheResolvePass> upsample;
+        std::unique_ptr<SurfaceCacheResolvePass> gather;
         // 半解像度の ping-pong 2 枚、半解像度の履歴 2 枚、フル解像度の出力。
         std::array<std::unique_ptr<RenderHardwareInterface::Texture>, 2> half;
         std::array<std::unique_ptr<RenderHardwareInterface::Texture>, 2> history;
@@ -87,6 +93,7 @@ namespace SDEngine::RenderPipeline
         // パスごとの定数。96B あり PassFunction のキャプチャの上限（64B）を超えるので、ここに置いてポインタで渡す。
         // 次の AddPasses は、前のフレームのグラフの実行のあとに呼ばれる。
         std::vector<SurfaceCacheResolveConstants> pass_constants;
+        SurfaceCacheResolveConstants gather_constants;
         uint32_t width = 0;
         uint32_t height = 0;
         uint32_t history_index = 0;

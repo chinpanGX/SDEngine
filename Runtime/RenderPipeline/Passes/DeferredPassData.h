@@ -35,6 +35,14 @@ namespace SDEngine::RenderPipeline
     class ClusteredLightCuller;
     class SurfaceCache;
 
+    // Deferred Lighting が出す項（FR-GI-04）。IndirectDiffuseOnly は間接拡散の項だけを出す（受け入れ条件 4 と、
+    // GI デバッグパネル（FR-DBG-11）の GI Only）。DebugViewMode のライティングの表示があればそちらを優先する。
+    enum class DeferredLightingMode : uint8_t
+    {
+        Full,
+        IndirectDiffuseOnly,
+    };
+
     // 描く 1 回分（プリミティブ 1 つ）。物体の定数は、アップロードのリングの object_offset にある。
     struct DeferredDrawItem
     {

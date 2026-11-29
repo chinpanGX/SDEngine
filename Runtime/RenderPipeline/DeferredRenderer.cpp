@@ -26,6 +26,7 @@
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
@@ -37,6 +38,7 @@
 #include "RenderPipeline/Debug/PostTaaDebugPasses.h"
 #include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "RenderPipeline/Passes/AerialPerspectivePass.h"
+#include "RenderPipeline/RaytracingScene.h"
 #include "RenderPipeline/ScreenSpace/ContactShadows.h"
 #include "RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h"
 #include "RenderPipeline/ScreenSpace/ScreenSpaceReflection.h"
@@ -72,6 +74,9 @@
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheQuality.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheResolver.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/TemporalAA/JitterSequence.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
@@ -1375,6 +1380,7 @@ namespace SDEngine::RenderPipeline
         d.scene_color = {};
         d.debug_view = {};
         d.targets = {};
+        d.scgi_irradiance = {};
         d.width = view.width;
         d.height = view.height;
         // カメラが無い（Scene View など）ときは、既定の物理カメラの値で露出を決める。
@@ -1420,9 +1426,10 @@ namespace SDEngine::RenderPipeline
         }
         AddGBufferPass(graph, depth, d);
         d.toon_debug_view = static_cast<uint32_t>(GetToonDebugSettings().view);
-        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
-                           : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
-                                                                                   : 0u;
+        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly                ? 1u
+                           : view.debug_view_mode == DebugViewMode::ShadowCascades            ? 2u
+                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly ? 3u
+                                                                                              : 0u;
         // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
         const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
                                    view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
@@ -1495,6 +1502,8 @@ namespace SDEngine::RenderPipeline
                                                                contact);
                 d.contact_shadows_opacity = contact.opacity.value;
             }
+            d.scgi_irradiance =
+                this->AddSurfaceCacheGlobalIllumination(graph, scene, view, models, materials, screen_space_stack);
             AddDeferredLightingPass(graph, d);
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
@@ -1613,6 +1622,125 @@ namespace SDEngine::RenderPipeline
         }
     }
 
+    RenderGraph::TextureHandle DeferredRenderer::AddSurfaceCacheGlobalIllumination(
+        RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
+        std::span<const GpuModel> models, MaterialCache& materials, const VolumeStack& stack)
+    {
+        // スタックの override_state は、どれかの Profile がこのパラメータを上書きしたときだけ true（AerialPerspective
+        // と同じ）。
+        const auto& state = stack.Get<SurfaceCacheGlobalIllumination>().state;
+        if (this->scgi_unavailable || this->capture_device == nullptr || view.skip_render_features ||
+            !state.override_state || state.value != SurfaceCacheState::Enabled ||
+            !Rhi::SupportsRayQuery(*this->capture_device))
+        {
+            return {};
+        }
+        DeferredPassData& d = this->data;
+        // GatherSamples は半解像度の画素ごとに 1 つのサンプルを書く。
+        const uint32_t sample_count = ((d.width + 1) / 2) * ((d.height + 1) / 2);
+        if (this->scgi_cache != nullptr && this->scgi_cache->GetSampleCapacity() < sample_count)
+        {
+            // shortcut: 画面が大きくなったら GPU の完了を待ってキャッシュを作り直し、パッチを捨てる。
+            // ウィンドウの大きさを変えるたびに止まるのが目立ったら、容量に余裕を持たせて作る。
+            if (!Report(this->frames.WaitIdle(), "SCGI を作り直す前に GPU を待てない"))
+            {
+                return {};
+            }
+            this->scgi_cache.reset();
+        }
+        if (this->scgi_raytracing == nullptr || this->scgi_cache == nullptr || this->scgi_resolver == nullptr)
+        {
+            // 1 つでも作れなければ、SCGI を止める（間接拡散は環境光に戻る）。
+            this->scgi_unavailable = true;
+            const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
+            if (!directory)
+            {
+                return {};
+            }
+            const std::filesystem::path shader_directory = *directory / "SurfaceCache";
+            Rhi::Device& device = *this->capture_device;
+            Rhi::ShaderCompiler compiler;
+            constexpr uint32_t MAX_INSTANCES = 1024;
+            constexpr uint32_t ROW_CAPACITY = 1024;
+            constexpr uint32_t LIGHT_CAPACITY = 256;
+            if (this->scgi_raytracing == nullptr)
+            {
+                auto created = Report(RaytracingScene::Create(device, this->heap, this->frame_count, MAX_INSTANCES),
+                                      "SCGI のレイトレーシングのシーンを作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_raytracing = std::move(*created);
+            }
+            if (this->scgi_cache == nullptr)
+            {
+                auto created = Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory,
+                                                           sample_count, ROW_CAPACITY, LIGHT_CAPACITY),
+                                      "SCGI のキャッシュを作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_cache = std::move(*created);
+            }
+            if (this->scgi_resolver == nullptr)
+            {
+                auto created =
+                    Report(SurfaceCacheResolver::Create(device, this->heap, *d.root, compiler, shader_directory),
+                           "SCGI の Resolve を作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_resolver = std::move(*created);
+            }
+            this->scgi_unavailable = false;
+        }
+
+        // FR-GI-05 で Volume の Quality を読むまでは Medium の段を使う。
+        const SurfaceCacheQualityPreset preset = GetQualityPreset(SurfaceCacheQuality::Medium);
+        this->scgi_frame = SurfaceCacheFrameInputs{.scene = &scene,
+                                                   .raytracing = this->scgi_raytracing.get(),
+                                                   .raytracing_slot = d.cluster_slot,
+                                                   .models = models,
+                                                   .materials = &materials,
+                                                   .camera_position = view.camera ? view.camera->position : Float3{},
+                                                   .size = preset.size,
+                                                   .ray_count = preset.sample_count,
+                                                   .temporal_smoothing = 0.9f,
+                                                   .distance_fallback = preset.distance_fallback};
+        this->scgi_sample_count = sample_count;
+        graph.AddPass(
+            "SurfaceCacheSceneUpdate",
+            [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [this](RenderGraph::RenderGraphContext& context) {
+                const SurfaceCacheFrameInputs& frame = this->scgi_frame;
+                Rhi::CommandList& commands = context.GetCommandList();
+                if (!Report(frame.raytracing->Update(commands, *frame.scene, frame.models, frame.materials,
+                                                     frame.raytracing_slot),
+                            "SCGI のレイトレーシングのシーンを更新できない"))
+                {
+                    return;
+                }
+                this->scgi_cache->UseGpuSamples(this->scgi_sample_count);
+                this->scgi_cache->Prepare(frame);
+            });
+        const SurfaceCacheResolveInputs inputs{.depth = d.targets.depth,
+                                               .normal = d.targets.gbuffer[2],
+                                               .motion = d.targets.motion_vectors,
+                                               .ring_index = d.ring_index,
+                                               .frame_offset = d.frame_offset,
+                                               .width = d.width,
+                                               .height = d.height};
+        this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, inputs);
+        this->scgi_cache->AddPasses(graph);
+        const auto irradiance =
+            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, inputs, SurfaceCacheResolveSettings{}),
+                   "SCGI の Resolve のパスを足せない");
+        return irradiance ? *irradiance : RenderGraph::TextureHandle{};
+    }
+
     Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState(Rhi::Format view_output_format)
     {
         const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
@@ -1691,5 +1819,10 @@ namespace SDEngine::RenderPipeline
     {
         this->data.toon_receive_ssao = receive_ssao;
         this->data.toon_receive_ssr = receive_ssr;
+    }
+
+    void DeferredRenderer::SetLightingMode(DeferredLightingMode mode) noexcept
+    {
+        this->lighting_mode = mode;
     }
 }
