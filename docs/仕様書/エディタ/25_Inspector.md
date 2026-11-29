@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | エディタ（Editor.exe、WPF）の Inspector パネル（FR-INS-01〜10）。Volume の Inspector、Add Component、コンポーネントのヘッダ、型情報からの自動表示 |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: コンポーネントの有効チェック（`enabled`）、表示名の規則、ヘルプの URL の引き方、Light の Intensity の単位の表を足した。D-EDT-17）（2026-11-22: Light の Shadow Type、Depth Bias、Normal Bias、Camera の絞り・シャッター速度・ISO と Anti-aliasing、S-03 の Camera と Mesh Renderer の項目と並び、Profile の New / Clone のファイルの置き場所、マニュアルのページが無い型の (?) を無効にすること、S-10 の HDR Output を足し、FR-INS-08 の受け入れ条件の S-09 をこの仕様書の S-09 にした。D-PH-15）（2026-11-22: アセット参照の型と Mesh Renderer の Materials の行の受け入れ条件を FR-INS-07 に移した。Profile、Material、Render Pipeline Asset のファイルを Unity と同じ YAML にした。UI テストの起動の `--select` を書いた。D-PH-20、D-ENG-59、D-ENG-60、D-EDT-19）（2026-11-23: Add Component と Add Override の一覧の出どころ（`schema.json` の `components` と `volumeOverrides`）を分けた。D-VOL-14。型情報からの自動表示の型に、アセット参照の並び（Unity の配列の見せ方）を足し、FR-INS-07 で作って確かめることにした。D-EDT-27。FR-INS-02 の行に、表に無い型の (?) を無効にすることを書いた（3.6 節の (5) と同じ））（2026-11-28: Camera に Background Type と Background Color を足した。D-EDT-39） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: コンポーネントの有効チェック（`enabled`）、表示名の規則、ヘルプの URL の引き方、Light の Intensity の単位の表を足した。D-EDT-17）（2026-11-22: Light の Shadow Type、Depth Bias、Normal Bias、Camera の絞り・シャッター速度・ISO と Anti-aliasing、S-03 の Camera と Mesh Renderer の項目と並び、Profile の New / Clone のファイルの置き場所、マニュアルのページが無い型の (?) を無効にすること、S-10 の HDR Output を足し、FR-INS-08 の受け入れ条件の S-09 をこの仕様書の S-09 にした。D-PH-15）（2026-11-22: アセット参照の型と Mesh Renderer の Materials の行の受け入れ条件を FR-INS-07 に移した。Profile、Material、Render Pipeline Asset のファイルを Unity と同じ YAML にした。UI テストの起動の `--select` を書いた。D-PH-20、D-ENG-59、D-ENG-60、D-EDT-19）（2026-11-23: Add Component と Add Override の一覧の出どころ（`schema.json` の `components` と `volumeOverrides`）を分けた。D-VOL-14。型情報からの自動表示の型に、アセット参照の並び（Unity の配列の見せ方）を足し、FR-INS-07 で作って確かめることにした。D-EDT-27。FR-INS-02 の行に、表に無い型の (?) を無効にすることを書いた（3.6 節の (5) と同じ））（2026-11-28: Camera に Background Type と Background Color を足した。D-EDT-39）（2026-11-30: Renderer Feature ごとの有効の印を足した。D-EDT-41） |
 | 作成日 | 2026-11-20 |
 | 出典 | docs/1次情報/草案/01_requirements.md §12（FR-INS）、03_decisions.md（D-VOL-07、D-VOL-09、D-VOL-10、D-CNV-04、D-RND-03、D-SCOPE-11、D-SCOPE-13、D-EDT-03、D-EDT-10）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-11、Q-EDT-12、Q-PLC-04、Q-PLC-05）、未確認事項.md（U-02、U-03、U-11、U-12）、02_wireframes.md（S-02、S-03、S-09、S-10）、[決定記録.md](../../1次情報/決定記録.md)（D-EDT-17、D-PH-15、D-PH-20、D-ENG-59、D-ENG-60、D-EDT-19）、仮の ID の決定（D-VOL-14、D-EDT-27。3.7 節）、作業の計画の決めたこと（[FR-INS-05](../../実装計画/03_エディタの土台とVolume/FR-INS-05.md)、[FR-INS-06](../../実装計画/03_エディタの土台とVolume/FR-INS-06.md)、[FR-INS-08](../../実装計画/06_PBRライティングと影/FR-INS-08.md)、[FR-RND-02](../../実装計画/06_PBRライティングと影/FR-RND-02.md)、[FR-RND-04](../../実装計画/06_PBRライティングと影/FR-RND-04.md)、[FR-RND-06](../../実装計画/10_TAAと画面空間エフェクト/FR-RND-06.md)、[FR-PP-07](../../実装計画/09_ポストプロセス/FR-PP-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節。決定記録（D-EDT-39。3.8 節） |
 
@@ -138,6 +138,12 @@ Light の Range は既定 10 m、Spot Angle は 30°、Inner Spot Angle は 21.8
 | ID | 決定 | 出典 |
 |---|---|---|
 | D-EDT-39 | Camera に Background Type（Skybox / Solid Color。既定は Skybox）と Background Color（既定は sRGB で R=64、G=128、B=191）を足す。Skybox のときは、シーンに空（Physically Based Sky）があれば空を描き、無ければ Background Color で塗る。Solid Color のときは、空があっても Background Color で塗る。Background Color は露出とトーンマップの影響を受けない表示色として塗る | 決定記録 D-EDT-39（2026-11-28、利用者の決定） |
+
+### 3.9 2026-11-30 の決定（決定記録）
+
+| ID | 決定 | 出典 |
+|---|---|---|
+| D-EDT-41 | Render Pipeline Asset の Renderer Feature ごとに、有効の印（bool。既定は true）を持たせる。YAML の `m_RendererFeatures` の各要素に `enabled` を足し、Inspector の Renderer Features の一覧にチェックボックスを置く（S-10）。有効の印が false の Feature は、パイプラインに足さない。Lighting ウィンドウの Realtime GI の Disabled は、この印が false のとき（[30_LightingとGameView.md](30_LightingとGameView.md)） | 決定記録 D-EDT-41（2026-11-30） |
 
 ## 4. 画面
 
@@ -332,6 +338,7 @@ Add Component のポップアップ（Rendering を開いたところ）:
 ```
 
 - URP Asset に相当するアセット。Renderer Features の一覧に、トゥーンと SCGI の RenderFeature が並ぶ（D-RG-05）。それぞれ、「セルルック、スキニング、アニメーション」と「Surface Cache GI」を作るときに足す。
+- Renderer Features の各行のチェック（図の `[x]`）は、その Feature の有効の印（YAML の `m_RendererFeatures` の各要素の `enabled`。既定は true）。外した Feature はパイプラインに足さない（描かない）。Lighting ウィンドウの Realtime GI の Disabled は、この印が false のとき（D-EDT-41。2026-11-30 に足した）。
 - 値は例。Upscaler Priority（図の `(--)`）は、「アップスケーラの選択」（FR-RND-08）を作るときに足す（D-RND-08）。
 - Default Volume Profile は、Volume の Default Profile（Unity 6 の Default Volume Profile 相当。D-VOL-06）を指すアセット参照の欄（FR-INS-07）。中身は Exposure と Tonemapping（PBR Neutral）だけ（[13_Volume.md](../描画/13_Volume.md) §3.2。未確定事項 X-13-03 の推奨。2026-11-21、利用者の決定）。02 の S-10 には無い欄で、2026-11-21 に足した。
 - HDR Output（Off / HDR10 / scRGB）は、Game View と、エディタ無しで動かすときのウィンドウに掛ける。Scene View は SDR のまま。「AgX・HDR 出力」を作るときに足す（[14_ポストプロセス.md](../描画/14_ポストプロセス.md) の FR-PP-07。3.6 節）。02 の S-10 には無い欄で、2026-11-22 に足した。
