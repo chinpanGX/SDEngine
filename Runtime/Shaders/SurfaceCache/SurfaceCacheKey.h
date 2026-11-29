@@ -1,6 +1,6 @@
-// C++ と HLSL の両方からコンパイルできる、Surface Cache GI のパッチのキーとハッシュ（FR-GI-03 の決めたこと
-// 3、9。D-GI-06）。 キー（64bit）: bit 0-2 法線の 8 方向、bit 3-4 クリップマップの段、bit 5-23 / 24-42 / 43-61 セルの x
-// / y / z（符号付き 19bit）、 bit 62 は有効の印（いつも 1。空きの 0 と墓石の全ビット 1 から区別する）。
+// C++ と HLSL の両方からコンパイルできる、Surface Cache GI のパッチのキーとハッシュ。 キー（64bit）: bit 0-2 法線の 8
+// 方向、bit 3-4 クリップマップの段、bit 5-23 / 24-42 / 43-61 セルの x / y / z（符号付き 19bit）、 bit 62
+// は有効の印（いつも 1。空きの 0 と墓石の全ビット 1 から区別する）。
 #ifndef SD_SURFACE_CACHE_KEY_H
 #define SD_SURFACE_CACHE_KEY_H
 
@@ -30,8 +30,8 @@ namespace SDEngine::RenderPipeline
 
     // クリップマップの段の数（段 0 が一番細かい）。
     SCK_CONST SCK_UINT kClipmapLevelCount = 4;
-    // 法線が +Y（床の上向き）の方向の番号。
-    SCK_CONST SCK_UINT kOctantUp = 0;
+    // 法線が +Y（床の上向き）の方向の番号（SelectNormalOctant(0, 1, 0)）。
+    SCK_CONST SCK_UINT kOctantUp = 2;
     // ハッシュ表の容量（2 のべき乗）と、線形探索の上限。
     SCK_CONST SCK_UINT kPatchTableCapacity = 1u << 18;
     SCK_CONST SCK_UINT kMaxProbeCount = 32;
@@ -119,12 +119,15 @@ namespace SDEngine::RenderPipeline
         return HashPatchKey(JoinPatchKey(split));
     }
 
-    // 法線の符号で 8 方向に分ける（bit 0 = x が負、bit 1 = y が負、bit 2 = z が負。0 はプラス）。
-    // GBuffer の法線の復号の誤差で、軸に沿った面が複数の方向に割れないように、小さなしきい値を置く。
+    // 法線を、ワールドの軸から傾けた 3 本の軸 (2,2,-1)/3、(2,-1,2)/3、(-1,2,2)/3 との内積の符号で 8 方向に分ける
+    // （bit 0、1、2 = それぞれの内積が負）。ワールドの軸の符号のままだと、角のセルで壁と床のような直交する面が
+    // 同じキーにまとまり、照度が平均される。傾けると ±X、±Y、±Z は内積が ±1/3 か ±2/3 になり、6 つとも別の方向に入る。
     SCK_INLINE SCK_UINT SelectNormalOctant(float nx, float ny, float nz)
     {
-        const float threshold = -1.0e-3f;
-        return (nx < threshold ? 1u : 0u) | (ny < threshold ? 2u : 0u) | (nz < threshold ? 4u : 0u);
+        const float d0 = 2.0f * nx + 2.0f * ny - nz;
+        const float d1 = 2.0f * nx - ny + 2.0f * nz;
+        const float d2 = -nx + 2.0f * ny + 2.0f * nz;
+        return (d0 < 0.0f ? 1u : 0u) | (d1 < 0.0f ? 2u : 0u) | (d2 < 0.0f ? 4u : 0u);
     }
 
     // カメラからの軸ごとの距離の最大（Chebyshev 距離）から段を選ぶ。段 l の範囲は 1 辺 size / 2^(3 - l) の立方体。

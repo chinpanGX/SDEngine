@@ -106,12 +106,23 @@ TEST_CASE("two 32-bit halves encode the same key as the 64-bit form")
 
 TEST_CASE("patch key helpers pick the normal octant, the clipmap level and the cell")
 {
-    // 法線の符号で 8 方向。0 はプラスに入れる（床の +Y は kOctantUp）。
-    CHECK(SelectNormalOctant(0.0f, 1.0f, 0.0f) == kOctantUp);
-    CHECK(SelectNormalOctant(-1.0f, 0.0f, 0.0f) == 1u);
-    CHECK(SelectNormalOctant(0.0f, -1.0f, 0.0f) == 2u);
-    CHECK(SelectNormalOctant(0.0f, 0.0f, -1.0f) == 4u);
-    CHECK(SelectNormalOctant(-0.5f, -0.5f, -0.5f) == 7u);
+    // 軸にそろった 6 方向は、それぞれ別の方向に入る（直交する壁と床が同じパッチを共有しない）。
+    const uint32_t axis_octants[6] = {
+        SelectNormalOctant(1.0f, 0.0f, 0.0f), SelectNormalOctant(-1.0f, 0.0f, 0.0f),
+        SelectNormalOctant(0.0f, 1.0f, 0.0f), SelectNormalOctant(0.0f, -1.0f, 0.0f),
+        SelectNormalOctant(0.0f, 0.0f, 1.0f), SelectNormalOctant(0.0f, 0.0f, -1.0f),
+    };
+    for (int i = 0; i < 6; ++i)
+    {
+        CHECK(axis_octants[i] < 8u);
+        for (int j = i + 1; j < 6; ++j)
+        {
+            CHECK(axis_octants[i] != axis_octants[j]);
+        }
+    }
+    CHECK(axis_octants[2] == kOctantUp);
+    // 少し傾いた床（GBuffer の法線の復号の誤差）も、上向きのまま。
+    CHECK(SelectNormalOctant(0.01f, 0.9999f, -0.01f) == kOctantUp);
 
     // Size 64 m: 段の範囲は 8 / 16 / 32 / 64 m の立方体（カメラからの軸ごとの距離の最大が 4 / 8 / 16 / 32 m まで）。
     CHECK(SelectClipmapLevel(3.9f, 64.0f) == 0u);
