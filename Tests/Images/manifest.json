@@ -164,6 +164,16 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
+    "test_pp_exposure_histogram": {
+      "args": [
+        "--debug-widget",
+        "Post / TAA/exposureHistogram=true"
+      ],
+      "approved": false,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_pp_exposure"
+    },
     "test_pp_tonemapping": {
       "approved": true,
       "driver_version": "32.0.16.2114",
@@ -229,6 +239,48 @@
       "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "test_taa_freeze_jitter": {
+      "args": [
+        "--frames",
+        "8",
+        "--camera-motion",
+        "0.01,0,0",
+        "--debug-widget",
+        "Post / TAA/freezeJitter=true"
+      ],
+      "approved": false,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_taa"
+    },
+    "test_taa_history_rejection": {
+      "args": [
+        "--frames",
+        "8",
+        "--camera-motion",
+        "0.01,0,0",
+        "--debug-view",
+        "taa-history-rejection"
+      ],
+      "approved": false,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_taa"
+    },
+    "test_taa_motion_vectors": {
+      "args": [
+        "--frames",
+        "8",
+        "--camera-motion",
+        "0.01,0,0",
+        "--debug-view",
+        "motion-vectors"
+      ],
+      "approved": false,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_taa"
     },
     "test_textured_quad": {
       "approved": true,

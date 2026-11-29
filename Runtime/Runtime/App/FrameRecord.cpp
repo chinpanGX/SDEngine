@@ -107,6 +107,7 @@ namespace SDEngine::App
             RenderPipeline::RenderView render_view = RenderPipeline::MakeRenderView(
                 render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), render.scene_view->depth.get());
             render_view.temporal_history = &render.scene_view->main_history;
+            render_view.overlay_exposure_histogram = true; // Scene View だけ。Game View には重ねない
             // 描画モードとデバッグ表示。エディタにつないでいないときは、Shaded と None。
             if (context.view_tools.camera_service)
             {

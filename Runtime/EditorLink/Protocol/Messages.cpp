@@ -8,7 +8,7 @@ namespace SDEngine::RenderPipeline
     // 通信に載せる列挙型（EditorLink::RenderMode の値）。
     SDENGINE_ENUM(DrawMode, Shaded, Wireframe, ShadedWireframe)
     SDENGINE_ENUM(DebugViewMode, None, Albedo, Normal, Smoothness, Metallic, AmbientOcclusion, LightingOnly,
-                  ShadowCascades)
+                  ShadowCascades, MotionVectors, TaaHistoryRejection)
 }
 
 namespace SDEngine::EditorLink
@@ -138,8 +138,8 @@ namespace SDEngine::EditorLink
                      SDENGINE_FIELD(width), SDENGINE_FIELD(height))
     SDENGINE_MESSAGE(InjectInput, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(events))
     SDENGINE_MESSAGE(SetViewOptions, MessageKind::Command, SDENGINE_FIELD(view_id), SDENGINE_FIELD(camera_speed),
-                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos), SDENGINE_FIELD(render_mode), SDENGINE_FIELD(show_stats),
-                     SDENGINE_FIELD(aspect), SDENGINE_FIELD(resolution))
+                     SDENGINE_FIELD(snap), SDENGINE_FIELD(gizmos), SDENGINE_FIELD(render_mode),
+                     SDENGINE_FIELD(show_stats), SDENGINE_FIELD(aspect), SDENGINE_FIELD(resolution))
     SDENGINE_MESSAGE(GameViewState, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(main_camera_name))
     SDENGINE_MESSAGE(RenderModeChanged, MessageKind::Event, SDENGINE_FIELD(view_id), SDENGINE_FIELD(render_mode))
     SDENGINE_MESSAGE(FocusSelection, MessageKind::Command, SDENGINE_FIELD(view_id))

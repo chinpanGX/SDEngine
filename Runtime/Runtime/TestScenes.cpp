@@ -1138,6 +1138,7 @@ namespace SDEngine
                         RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
+                    render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
                     if (options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
                     {
                         const auto& eye = render_view.camera->position;

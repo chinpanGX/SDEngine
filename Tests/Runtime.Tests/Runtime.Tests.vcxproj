@@ -156,6 +156,7 @@
     <ClCompile Include="RenderPipeline\OutlineDepthMotionTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonAlphaStateTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonDebugPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\PostTaaDebugPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonStencilTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
@@ -163,6 +164,7 @@
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
+    <ClCompile Include="RenderPipeline\PostTaaDebugPassTests.cpp" />
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
@@ -353,12 +355,14 @@
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
+    <DebugShader Include="$(SDRoot)Runtime/Shaders/Debug/*.hlsl" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DebugShader)" DestinationFolder="$(OutDir)Shaders/Debug" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

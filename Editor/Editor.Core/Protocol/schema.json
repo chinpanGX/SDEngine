@@ -1,5 +1,5 @@
 {
-  "schemaHash": "ae83cd4c212b4e60",
+  "schemaHash": "28091db3cc4e161c",
   "builtinAssets": {
     "assets": [
       {
@@ -867,6 +867,14 @@
         {
           "name": "ShadowCascades",
           "value": 7
+        },
+        {
+          "name": "MotionVectors",
+          "value": 8
+        },
+        {
+          "name": "TaaHistoryRejection",
+          "value": 9
         }
       ]
     },

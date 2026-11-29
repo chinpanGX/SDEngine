@@ -36,6 +36,7 @@ cbuffer AdaptConstants : register(b0)
     const float previous_ev = asfloat(buffer.Load(EXPOSURE_OFFSET_EV));
 
     float ev = direct_ev - compensation;
+    float display_target = ev;
     if (mode == 1)
     {
         const float fallback_ev = initialized ? previous_ev : direct_ev;
@@ -65,17 +66,20 @@ cbuffer AdaptConstants : register(b0)
         }
         target = clamp(target, limit_min, limit_max) - compensation;
         ev = target;
+        display_target = target;
         if (initialized && adaptation_mode == 1)
         {
             const float speed = target > previous_ev ? speed_dark_to_light : speed_light_to_dark;
             ev = previous_ev + (target - previous_ev) * (1.0f - exp(-delta_seconds * speed));
         }
-        // 次のフレームのために、ヒストグラムを 0 に戻す。
+        // 次のフレームのために、ヒストグラムを 0 に戻す。0 に戻す前に、表示用の領域へ写す（ヒストグラムの表示が読む）。
         for (uint k = 0; k < EXPOSURE_HISTOGRAM_BIN_COUNT; ++k)
         {
+            buffer.Store(EXPOSURE_OFFSET_DISPLAY_BINS + k * 4, buffer.Load(EXPOSURE_OFFSET_BINS + k * 4));
             buffer.Store(EXPOSURE_OFFSET_BINS + k * 4, 0);
         }
     }
+    buffer.Store(EXPOSURE_OFFSET_TARGET_EV, asuint(display_target));
 
     const float current = ComputeExposureFromEv100(ev);
     buffer.Store(EXPOSURE_OFFSET_CURRENT, asuint(current));

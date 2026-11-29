@@ -78,6 +78,8 @@
     <ClCompile Include="Debug\DisplayStatsPanel.cpp" />
     <ClCompile Include="Debug\MaterialDebugPanel.cpp" />
     <ClCompile Include="Debug\ToonDebugPanel.cpp" />
+    <ClCompile Include="Debug\PostTaaDebugPanel.cpp" />
+    <ClCompile Include="Debug\PostTaaDebugPasses.cpp" />
     <ClCompile Include="Debug\LightingDebugPanel.cpp" />
     <ClCompile Include="Debug\DebugViewSettings.cpp" />
     <ClCompile Include="RenderPipelineAsset.cpp" />
@@ -130,6 +132,8 @@
     <ClInclude Include="Debug\DisplayStatsPanel.h" />
     <ClInclude Include="Debug\MaterialLightingDebugPanels.h" />
     <ClInclude Include="Debug\DebugViewSettings.h" />
+    <ClInclude Include="Debug\PostTaaDebugSettings.h" />
+    <ClInclude Include="Debug\PostTaaDebugPasses.h" />
     <ClInclude Include="Debug\DrawMode.h" />
     <ClInclude Include="RenderPipelineAsset.h" />
     <ClInclude Include="Volume\VolumeBlendTrace.h" />

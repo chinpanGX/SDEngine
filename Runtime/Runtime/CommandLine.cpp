@@ -155,10 +155,12 @@ namespace SDEngine
             }
             else if (argument == "--debug-widget")
             {
-                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。
+                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。パネルの名前は / を
+                // 含むことがある（「Post / TAA」）ため、= の前の最後の / で分ける。
                 const auto value = TakeValue(arguments, index);
-                const auto slash = value ? value->find('/') : std::string_view::npos;
                 const auto equals = value ? value->find('=') : std::string_view::npos;
+                const auto slash =
+                    equals != std::string_view::npos ? value->rfind('/', equals) : std::string_view::npos;
                 if (!value || slash == std::string_view::npos || equals == std::string_view::npos || equals < slash)
                 {
                     return std::unexpected("--debug-widget は <パネル>/<ウィジェット>=<値> の形で書く");
@@ -335,7 +337,7 @@ namespace SDEngine
                         std::string_view name;
                         RenderPipeline::DebugViewMode mode;
                     };
-                    static constexpr std::array<DebugViewName, 8> NAMES = {{
+                    static constexpr std::array<DebugViewName, 10> NAMES = {{
                         {"none", RenderPipeline::DebugViewMode::None},
                         {"albedo", RenderPipeline::DebugViewMode::Albedo},
                         {"normal", RenderPipeline::DebugViewMode::Normal},
@@ -344,13 +346,15 @@ namespace SDEngine
                         {"ambient-occlusion", RenderPipeline::DebugViewMode::AmbientOcclusion},
                         {"lighting-only", RenderPipeline::DebugViewMode::LightingOnly},
                         {"shadow-cascades", RenderPipeline::DebugViewMode::ShadowCascades},
+                        {"motion-vectors", RenderPipeline::DebugViewMode::MotionVectors},
+                        {"taa-history-rejection", RenderPipeline::DebugViewMode::TaaHistoryRejection},
                     }};
                     const auto found = std::ranges::find(NAMES, *value, &DebugViewName::name);
                     if (found == NAMES.end())
                     {
                         return std::unexpected(std::format(
                             "--debug-view の値が none、albedo、normal、smoothness、metallic、ambient-occlusion、"
-                            "lighting-only、shadow-cascades のどれでもない: {}",
+                            "lighting-only、shadow-cascades、motion-vectors、taa-history-rejection のどれでもない: {}",
                             *value));
                     }
                     options.debug_view_mode = found->mode;

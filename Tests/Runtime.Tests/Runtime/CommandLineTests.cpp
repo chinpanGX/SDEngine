@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "Runtime/CommandLine.h"
 
 namespace
@@ -256,4 +257,22 @@ TEST_CASE("--compare-variants reads the setting and two values and checks them")
     CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "unknown=a,b"}).has_value());
     CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "barrier-mode=legacy,fast"}).has_value());
     CHECK_FALSE(Parse({"--compare-variants", "barrier-mode=legacy,enhanced"}).has_value());
+}
+
+// パネルの名前に / を含んでも（「Post / TAA」）、= の前の最後の / でウィジェットと分ける。
+TEST_CASE("--debug-widget splits the panel and the widget at the last slash before the equals sign")
+{
+    const auto options = Parse({"--scene", "test_animation_pose", "--debug-widget", "Post / TAA/exposureHistogram=true",
+                                "--debug-widget", "Post / TAA/freezeJitter=true"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->debug_widgets.size() == 2);
+    CHECK(options->debug_widgets[0].panel == "Post / TAA");
+    CHECK(options->debug_widgets[0].widget == "exposureHistogram");
+    CHECK(options->debug_widgets[0].value == "true");
+    CHECK(options->debug_widgets[1].widget == "freezeJitter");
+    // 解釈のときにパネルへ適用される。
+    CHECK(SDEngine::RenderPipeline::GetPostTaaDebugSettings().show_exposure_histogram);
+    CHECK(SDEngine::RenderPipeline::GetPostTaaDebugSettings().freeze_jitter);
+    SDEngine::RenderPipeline::GetPostTaaDebugSettings() = {};
+    CHECK_FALSE(Parse({"--scene", "test_animation_pose", "--debug-widget", "noslash=1"}).has_value());
 }

@@ -1,0 +1,38 @@
+{
+  "name": "Post / TAA",
+  "widgets": [
+    {
+      "name": "view",
+      "ftype": "enum",
+      "enum": "PostTaaDebugView",
+      "enumValues": ["None", "Motion Vectors", "TAA History Rejection"],
+      "enumIds": ["none", "motion_vectors", "taa_history_rejection"],
+      "meta": {
+        "tooltip": "TAA の入力と履歴の棄却を表示する。Material、Lighting の表示と同時には選べない"
+      }
+    },
+    {
+      "name": "exposureHistogram",
+      "ftype": "bool",
+      "meta": {
+        "tooltip": "露出のヒストグラムを最終出力の下に重ねる（Scene View とヘッドレスだけ）"
+      }
+    },
+    {
+      "name": "freezeJitter",
+      "ftype": "bool",
+      "meta": {
+        "tooltip": "TAA のジッタを 0 に固定する。TAA は掛け続ける"
+      }
+    },
+    {
+      "name": "ev100",
+      "ftype": "float",
+      "widget": "readonly",
+      "meta": {
+        "unit": "EV100",
+        "tooltip": "現在の露出"
+      }
+    }
+  ]
+}

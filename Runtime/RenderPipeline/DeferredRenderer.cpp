@@ -30,6 +30,8 @@
 #include "RenderPipeline/AerialPerspectiveLut.h"
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/AtmosphereParameters.h"
+#include "RenderPipeline/Debug/PostTaaDebugPasses.h"
+#include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "RenderPipeline/Passes/AerialPerspectivePass.h"
 #include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
 #include "RenderPipeline/Exposure.h"
@@ -269,8 +271,12 @@ namespace SDEngine::RenderPipeline
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
+        const auto motion_vector_debug = CompilePair(compiler, *directory, "Debug/MotionVectors.hlsl");
+        const auto taa_rejection_debug = CompilePair(compiler, *directory, "Debug/TaaHistoryRejection.hlsl");
+        const auto exposure_histogram_debug = CompilePair(compiler, *directory, "Debug/ExposureHistogram.hlsl");
         if (!prepass || !gbuffer || !lighting || !transparent || !toon || !toon_prepass || !toon_transparent ||
-            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe)
+            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe ||
+            !motion_vector_debug || !taa_rejection_debug || !exposure_histogram_debug)
         {
             return std::unexpected(E_FAIL);
         }
@@ -561,6 +567,28 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(debug_present_pso.error());
         }
         data.debug_present = std::move(*debug_present_pso);
+        // Post / TAA の確認表示。ヒストグラムは出力に半透明で重ねる。
+        auto histogram_options = fullscreen_options;
+        histogram_options.alpha_blend = true;
+        auto motion_vector_debug_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, motion_vector_debug->vertex,
+                                                      motion_vector_debug->pixel, output_format, fullscreen_options),
+                   "Motion Vectors の表示の PSO を作れない");
+        auto taa_rejection_debug_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, taa_rejection_debug->vertex,
+                                                      taa_rejection_debug->pixel, output_format, fullscreen_options),
+                   "TAA の棄却の表示の PSO を作れない");
+        auto exposure_histogram_debug_pso = Report(
+            Rhi::GraphicsPipelineState::Create(device, *data.root, exposure_histogram_debug->vertex,
+                                               exposure_histogram_debug->pixel, output_format, histogram_options),
+            "露出のヒストグラムの PSO を作れない");
+        if (!motion_vector_debug_pso || !taa_rejection_debug_pso || !exposure_histogram_debug_pso)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.motion_vector_debug = std::move(*motion_vector_debug_pso);
+        data.taa_rejection_debug = std::move(*taa_rejection_debug_pso);
+        data.exposure_histogram_debug = std::move(*exposure_histogram_debug_pso);
         auto background_fill_pso =
             Report(Rhi::GraphicsPipelineState::Create(device, *data.root, background_fill->vertex,
                                                       background_fill->pixel, output_format, fullscreen_options),
@@ -819,7 +847,10 @@ namespace SDEngine::RenderPipeline
                 view.temporal_history->valid = false;
             }
             this->active_post->taa_inputs.history = view.temporal_history;
-            frame.jitter = GetHaltonJitter(view.temporal_history->frame_index);
+            // Freeze Jitter のときは 0 にする（TAA は掛け続ける。ジッタが原因のちらつきかを切り分ける）。
+            frame.jitter = GetPostTaaDebugSettings().freeze_jitter
+                               ? Float2{0.0f, 0.0f}
+                               : GetHaltonJitter(view.temporal_history->frame_index);
             frame.jittered_view_projection =
                 Multiply(view.camera->GetViewMatrix(),
                          ApplyJitter(view.camera->GetProjectionMatrix(aspect), frame.jitter, view.width, view.height));
@@ -1243,7 +1274,11 @@ namespace SDEngine::RenderPipeline
         d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
                            : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
                                                                                    : 0u;
-        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode))
+        // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
+        const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
+                                   view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
+        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode) &&
+            !post_taa_view)
         {
             // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない（Material の表示）。
             // ライティングのみと CSM の分割は、下の通常の経路で Deferred Lighting
@@ -1302,6 +1337,25 @@ namespace SDEngine::RenderPipeline
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
                                      *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
                                      output);
+                if (view.overlay_exposure_histogram)
+                {
+                    // パネルの EV100 は、デバッグを出すビュー（Scene View とヘッドレス）の露出を読み戻して出す。
+                    AddExposureEvReadbackPass(graph, *this->active_post->exposure_state,
+                                              GetPostTaaDebugSettings().exposure_ev100);
+                }
+                if (view.debug_view_mode == DebugViewMode::MotionVectors)
+                {
+                    AddMotionVectorDebugPass(graph, output, d, *this->active_post);
+                }
+                else if (view.debug_view_mode == DebugViewMode::TaaHistoryRejection)
+                {
+                    AddTaaHistoryRejectionDebugPass(graph, output, d, *this->active_post);
+                }
+                if (ShouldOverlayExposureHistogram(GetPostTaaDebugSettings().show_exposure_histogram,
+                                                   view.overlay_exposure_histogram))
+                {
+                    AddExposureHistogramDebugPass(graph, output, d, *this->active_post);
+                }
             }
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
