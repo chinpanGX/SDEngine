@@ -1521,6 +1521,31 @@ namespace SDEngine
                                           "test_pp_screen_space_lens_flare.volumeprofile");
         }
 
+        Result<TestSceneImage> RenderPpDepthOfFieldGaussian(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_gaussian.scene",
+                                          "test_pp_depth_of_field_gaussian.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpDepthOfFieldBokeh(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_bokeh.scene",
+                                          "test_pp_depth_of_field_bokeh.volumeprofile");
+        }
+
+        // カメラだけのモーションブラー。--camera-motion でカメラを動かす。
+        Result<TestSceneImage> RenderPpMotionBlur(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_motion_blur.scene",
+                                          "test_pp_motion_blur.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpPaniniProjection(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_panini_projection.scene",
+                                          "test_pp_panini_projection.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
@@ -1758,13 +1783,26 @@ namespace SDEngine
                                    .extra_repo_asset_folder = "Assets/Motions/Walk"});
         }
 
+        // 物体のモーションブラー。歩く VRM の動きのベクトルでぼかす（静止カメラ）。
+        Result<TestSceneImage> RenderPpMotionBlurObjects(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_pp_motion_blur_objects.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .extra_repo_asset_folder = "Assets/Motions/Walk",
+                                   .default_volume_profile = "test_pp_motion_blur_objects.volumeprofile"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 50> TEST_SCENES = {
+        constexpr std::array<TestScene, 55> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1784,6 +1822,11 @@ namespace SDEngine
              {"test_pp_white_balance", &RenderPpWhiteBalance},
              {"test_pp_bloom", &RenderPpBloom},
              {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
+             {"test_pp_depth_of_field_gaussian", &RenderPpDepthOfFieldGaussian},
+             {"test_pp_depth_of_field_bokeh", &RenderPpDepthOfFieldBokeh},
+             {"test_pp_motion_blur", &RenderPpMotionBlur},
+             {"test_pp_motion_blur_objects", &RenderPpMotionBlurObjects},
+             {"test_pp_panini_projection", &RenderPpPaniniProjection},
              {"test_pp_vignette", &RenderPpVignette},
              {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
              {"test_pp_lens_distortion", &RenderPpLensDistortion},

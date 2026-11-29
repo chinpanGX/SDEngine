@@ -7,6 +7,9 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/PostProcess/DepthOfFieldPass.h"
+#include "RenderPipeline/PostProcess/MotionBlurPass.h"
+#include "RenderPipeline/PostProcess/PaniniProjectionPass.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
 #include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
@@ -81,6 +84,18 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(bloom.error());
         }
         state->device = &device;
+        if (auto created = CreateDepthOfFieldPipelines(device, root, compiler, shader_directory, *state); !created)
+        {
+            return std::unexpected(created.error());
+        }
+        if (auto created = CreateMotionBlurPipeline(device, root, compiler, shader_directory, *state); !created)
+        {
+            return std::unexpected(created.error());
+        }
+        if (auto created = CreatePaniniProjectionPipeline(device, root, compiler, shader_directory, *state); !created)
+        {
+            return std::unexpected(created.error());
+        }
         if (auto taa = CreateTemporalAntiAliasingPipeline(device, root, compiler, shader_directory, *state); !taa)
         {
             return std::unexpected(taa.error());

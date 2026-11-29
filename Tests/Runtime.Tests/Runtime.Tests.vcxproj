@@ -127,6 +127,7 @@
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
     <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareTests.cpp" />
+    <ClCompile Include="RenderPipeline\CameraPostEffectsTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
     <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
     <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />

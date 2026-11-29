@@ -807,6 +807,12 @@ namespace SDEngine::RenderPipeline
         frame.jittered_view_projection = frame.view_projection;
         // PP を通らないビューには掛けない（ジッタだけが残るため）。履歴を作れなければ TAA なしで描く。
         this->active_post->taa_inputs = {};
+        // 被写界深度、モーションブラー、パニーニ投影が使うカメラの値。
+        this->active_post->camera_fov_y = view.camera->fov_y;
+        this->active_post->camera_near = view.camera->near_plane;
+        this->active_post->camera_far = view.camera->far_plane;
+        this->active_post->camera_reprojection =
+            Multiply(frame.inverse_view_projection, frame.previous_view_projection);
         if (view.anti_aliasing == AntiAliasingMode::TemporalAntiAliasing && view.temporal_history != nullptr &&
             !view.skip_exposure_and_post &&
             Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames, *view.temporal_history,
