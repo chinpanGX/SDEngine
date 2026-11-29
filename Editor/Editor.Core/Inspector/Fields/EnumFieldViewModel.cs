@@ -15,10 +15,15 @@ public sealed class EnumFieldViewModel : FieldRowViewModel
     {
         var info = field.Schema.EnumName is { } name ? field.Owner.Document?.FindEnum(name) : null;
         Choices = info is null ? [] : [.. info.Values.Select(value => value.Name)];
+        var labels = field.Schema.Meta.EnumLabels;
+        Options = [.. Choices.Select((choice, index) => new EnumChoice(choice, index < labels.Count ? labels[index] : choice))];
     }
 
     /// <summary>選べる値（型情報の enum の値の名前。型情報の順）。</summary>
     public IReadOnlyList<string> Choices { get; }
+
+    /// <summary>画面の選択肢（<see cref="Choices"/> と同じ順）。表示名が型情報に無ければ enum の名前を出す。</summary>
+    public IReadOnlyList<EnumChoice> Options { get; }
 
     public string Value
     {
@@ -42,4 +47,11 @@ public sealed class EnumFieldViewModel : FieldRowViewModel
         }
         CommitValue(JsonValue.Create(value));
     }
+}
+
+/// <summary>enum の選択肢 1 つ。Name は保存する値、Label は画面に出す名前。</summary>
+public sealed record EnumChoice(string Name, string Label)
+{
+    // UI Automation の項目名と、ComboBox の文字の検索に表示名を使わせる。
+    public override string ToString() => Label;
 }

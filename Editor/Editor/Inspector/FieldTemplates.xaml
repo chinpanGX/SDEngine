@@ -73,7 +73,8 @@
 
     <DataTemplate DataType="{x:Type fields:EnumFieldViewModel}">
         <local:InspectorRow Style="{StaticResource InspectorFieldRow}" Header="{Binding}">
-            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value, Mode=TwoWay}"
+            <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Name"
+                      SelectedValue="{Binding Value, Mode=TwoWay}"
                       AutomationProperties.AutomationId="{Binding AutomationId}" />
         </local:InspectorRow>
     </DataTemplate>

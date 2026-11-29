@@ -70,7 +70,7 @@ public class BasicComponentsTests
         // 見出し（Clipping Planes）の行も並びに含める
         // Background Type と Background Color は Projection の前
         Assert.Equal(["Background Type", "Background Color", "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane",
-                      "Far Clip Plane", "Volume Mask", "Aperture", "Shutter Speed", "Iso"],
+                      "Far Clip Plane", "Volume Mask", "Aperture", "Shutter Speed", "Iso", "Dithering", "Antialiasing"],
                      inspector.RowLabels("Camera"));
         Assert.True(inspector.Exists("Inspector.Camera.backgroundType"));
         Assert.True(inspector.Exists("Inspector.Camera.backgroundColor.R"));
