@@ -11,7 +11,10 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
+#include "RenderPipeline/PostProcess/DepthOfFieldPasses.h"
 #include "RenderPipeline/PostProcess/FinalPass.h"
+#include "RenderPipeline/PostProcess/MotionBlurPass.h"
+#include "RenderPipeline/PostProcess/PaniniProjectionPass.h"
 #include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -20,21 +23,6 @@
 namespace SDEngine::RenderPipeline
 {
     namespace Rhi = RenderHardwareInterface;
-
-    namespace
-    {
-        // まだ作っていない効果のスタブ（URP の順。関数の並びが順序を表す）。Volume のオーバーライド
-        // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>でパスを足す。
-        void AddDepthOfFieldStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        }
-        void AddMotionBlurStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        }
-        void AddPaniniProjectionStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        }
-    }
 
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
                               uint32_t width, uint32_t height, float camera_ev100, bool dither,
@@ -74,9 +62,9 @@ namespace SDEngine::RenderPipeline
             state.taa_inputs.scene_color = scene_color;
             scene_color = AddTemporalAntiAliasingPass(graph, state, state.taa_inputs);
         }
-        AddDepthOfFieldStub(graph, stack);
-        AddMotionBlurStub(graph, stack);
-        AddPaniniProjectionStub(graph, stack);
+        scene_color = AddDepthOfFieldPasses(graph, stack, state, scene_color);
+        scene_color = AddMotionBlurPass(graph, stack, state, scene_color);
+        scene_color = AddPaniniProjectionPass(graph, stack, state, scene_color);
         AddBloomPasses(graph, stack, state, scene_color);
         AddScreenSpaceLensFlarePass(graph, stack, state);
         const bool lookup_active =

@@ -113,6 +113,10 @@ namespace SDEngine::RenderPipeline
         // は出力へ書く。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_view_pso;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_present;
+        // Post / TAA の確認表示（ポストプロセスのあとに出力へ書く）。ヒストグラムは半透明で重ねる。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> motion_vector_debug;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> taa_rejection_debug;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> exposure_histogram_debug;
         // 出力を 1 色で塗る（Wireframe の背景）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_fill;
         // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。

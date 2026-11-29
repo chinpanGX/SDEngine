@@ -33,6 +33,9 @@ namespace SDEngine::RenderPipeline
         // 描画モードとデバッグ表示（DebugViewSettings の、このビューの値）。
         DrawMode draw_mode = DrawMode::Shaded;
         DebugViewMode debug_view_mode = DebugViewMode::None;
+        // true なら、Post / TAA パネルで有効にした露出のヒストグラムを重ねてよい（Scene View とヘッドレス。Game View は
+        // false）。
+        bool overlay_exposure_histogram = false;
         // true なら、登録された Render Feature（Toon Forward など）を足さない。Deferred Lighting 直後の Scene Color を
         // 確かめるテスト用。
         bool skip_render_features = false;

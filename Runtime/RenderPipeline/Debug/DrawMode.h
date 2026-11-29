@@ -24,6 +24,9 @@ namespace SDEngine::RenderPipeline
         AmbientOcclusion,
         LightingOnly,
         ShadowCascades,
+        // Post / TAA パネルの表示。Post Process のあとに、露出を通さずに出す。
+        MotionVectors,
+        TaaHistoryRejection,
     };
 
     // デバッグ表示のうち、Deferred Lighting の結果に固定露出とトーンマップを通して出すもの（ライティングのみ、CSM

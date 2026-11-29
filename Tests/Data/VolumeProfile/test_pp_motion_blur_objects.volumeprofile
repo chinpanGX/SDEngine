@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "VolumeProfile"
+  components:
+  - {fileID: 1000001}
+--- !u!114 &1000001
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "MotionBlur"
+  m_Active: 1
+  m_Mode:
+    m_OverrideState: 1
+    m_Value: 1
+  m_Quality:
+    m_OverrideState: 1
+    m_Value: 2
+  m_Intensity:
+    m_OverrideState: 1
+    m_Value: 1

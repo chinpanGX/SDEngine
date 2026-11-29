@@ -1138,6 +1138,7 @@ namespace SDEngine
                         RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
+                    render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
                     if (options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
                     {
                         const auto& eye = render_view.camera->position;
@@ -1521,9 +1522,41 @@ namespace SDEngine
                                           "test_pp_screen_space_lens_flare.volumeprofile");
         }
 
+        Result<TestSceneImage> RenderPpDepthOfFieldGaussian(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_gaussian.scene",
+                                          "test_pp_depth_of_field_gaussian.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpDepthOfFieldBokeh(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_bokeh.scene",
+                                          "test_pp_depth_of_field_bokeh.volumeprofile");
+        }
+
+        // カメラだけのモーションブラー。--camera-motion でカメラを動かす。
+        Result<TestSceneImage> RenderPpMotionBlur(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_motion_blur.scene",
+                                          "test_pp_motion_blur.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpPaniniProjection(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_panini_projection.scene",
+                                          "test_pp_panini_projection.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
+        }
+
+        // 自動露出（Automatic）の Profile で描く。
+        // 露出のヒストグラムのデバッグ表示の画像テスト（test_pp_exposure_histogram）が使う。
+        Result<TestSceneImage> RenderPpExposure(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_exposure.scene", "test_pp_exposure.volumeprofile");
         }
 
         Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
@@ -1758,13 +1791,26 @@ namespace SDEngine
                                    .extra_repo_asset_folder = "Assets/Motions/Walk"});
         }
 
+        // 物体のモーションブラー。歩く VRM の動きのベクトルでぼかす（静止カメラ）。
+        Result<TestSceneImage> RenderPpMotionBlurObjects(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_pp_motion_blur_objects.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .extra_repo_asset_folder = "Assets/Motions/Walk",
+                                   .default_volume_profile = "test_pp_motion_blur_objects.volumeprofile"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 50> TEST_SCENES = {
+        constexpr std::array<TestScene, 56> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1783,7 +1829,13 @@ namespace SDEngine
              {"test_pp_color_adjustments", &RenderPpColorAdjustments},
              {"test_pp_white_balance", &RenderPpWhiteBalance},
              {"test_pp_bloom", &RenderPpBloom},
+             {"test_pp_exposure", &RenderPpExposure},
              {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
+             {"test_pp_depth_of_field_gaussian", &RenderPpDepthOfFieldGaussian},
+             {"test_pp_depth_of_field_bokeh", &RenderPpDepthOfFieldBokeh},
+             {"test_pp_motion_blur", &RenderPpMotionBlur},
+             {"test_pp_motion_blur_objects", &RenderPpMotionBlurObjects},
+             {"test_pp_panini_projection", &RenderPpPaniniProjection},
              {"test_pp_vignette", &RenderPpVignette},
              {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
              {"test_pp_lens_distortion", &RenderPpLensDistortion},
