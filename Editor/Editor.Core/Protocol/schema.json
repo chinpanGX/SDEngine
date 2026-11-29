@@ -1,5 +1,5 @@
 {
-  "schemaHash": "28091db3cc4e161c",
+  "schemaHash": "50b3cd8557b1d39f",
   "builtinAssets": {
     "assets": [
       {
@@ -879,6 +879,23 @@
       ]
     },
     {
+      "name": "DepthOfFieldMode",
+      "values": [
+        {
+          "name": "Off",
+          "value": 0
+        },
+        {
+          "name": "Gaussian",
+          "value": 1
+        },
+        {
+          "name": "Bokeh",
+          "value": 2
+        }
+      ]
+    },
+    {
       "name": "DrawMode",
       "values": [
         {
@@ -1153,6 +1170,36 @@
         {
           "name": "Spot",
           "value": 0
+        }
+      ]
+    },
+    {
+      "name": "MotionBlurMode",
+      "values": [
+        {
+          "name": "CameraOnly",
+          "value": 0
+        },
+        {
+          "name": "CameraAndObjects",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "MotionBlurQuality",
+      "values": [
+        {
+          "name": "Low",
+          "value": 0
+        },
+        {
+          "name": "Medium",
+          "value": 1
+        },
+        {
+          "name": "High",
+          "value": 2
         }
       ]
     },
@@ -1916,6 +1963,151 @@
         {
           "default": {
             "override": false,
+            "value": "Off"
+          },
+          "enum": "DepthOfFieldMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 10.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "gaussianStart"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 30.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "gaussianEnd"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.5,
+              1.5
+            ]
+          },
+          "name": "gaussianMaxRadius"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "highQualitySampling"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 10.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.100000001
+          },
+          "name": "focusDistance"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 5.5999999
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              32.0
+            ]
+          },
+          "name": "aperture"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 50.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              300.0
+            ]
+          },
+          "name": "focalLength"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 5.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              3.0,
+              9.0
+            ]
+          },
+          "name": "bladeCount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "bladeCurvature"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -180.0,
+              180.0
+            ]
+          },
+          "name": "bladeRotation"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "DepthOfField"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
             "value": 1.0
           },
           "ftype": "float",
@@ -2394,6 +2586,100 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "LiftGammaGain"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "CameraOnly"
+          },
+          "enum": "MotionBlurMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Low"
+          },
+          "enum": "MotionBlurQuality",
+          "ftype": "enum",
+          "meta": {},
+          "name": "quality"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0500000007
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              0.200000003
+            ]
+          },
+          "name": "clamp"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "MotionBlur"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "distance"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "cropToFit"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "PaniniProjection"
     },
     {
       "category": "Sky",
