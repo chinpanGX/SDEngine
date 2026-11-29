@@ -33,7 +33,7 @@ namespace SDEngine::RenderPipeline
         ColorParameter tint{Color{1.0f, 1.0f, 1.0f, 1.0f}, false, false};
         MinFloatParameter clamp{65472.0f, 0.0f}; // HDR で使える最大値（half の上限に近い値）
         BoolParameter high_quality_filtering{false};
-        // shortcut: 名前を URP に合わせて持つだけで、描画はいつも Gaussian。Dual と Kawase を作るときに読む。
+        // URP と名前を合わせるために持つ。描画はこの値を読まず、いつも Gaussian で描く。
         EnumParameter<BloomFilterMode> filter{BloomFilterMode::Gaussian};
         EnumParameter<BloomDownscaleMode> downscale{BloomDownscaleMode::Half};
         ClampedFloatParameter max_iterations{6.0f, 1.0f, 10.0f};

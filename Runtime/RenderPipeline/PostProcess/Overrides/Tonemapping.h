@@ -38,8 +38,8 @@ namespace SDEngine::RenderPipeline
     {
         EnumParameter<TonemappingMode> mode{TonemappingMode::None};
 
-        // shortcut: 以下の 6 つ（HDR の範囲の縮め方、ACES の上限、AgX の調整、色相のずれ、Paper White と明るさの
-        // 上限の自動検出）は、URP と同じ名前で持つだけで、描画は読まない。HDR 出力と AgX を URP に寄せるときに使う。
+        // 以下の 6 つ（HDR の範囲の縮め方、ACES の上限、AgX の調整、色相のずれ、Paper White と明るさの
+        // 上限の自動検出）は、URP と名前を合わせるために持つ。描画は読まない。
         // 型情報の名前は ToCamelCase が大文字をそのまま残すので、neutralHDRRangeReductionMode になる。
         EnumParameter<NeutralRangeReductionMode> neutral_HDR_range_reduction_mode{NeutralRangeReductionMode::BT2390};
         EnumParameter<HDRACESPreset> aces_preset{HDRACESPreset::ACES1000Nits};
