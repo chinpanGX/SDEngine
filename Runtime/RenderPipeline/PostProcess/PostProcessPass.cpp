@@ -11,7 +11,7 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
-#include "RenderPipeline/PostProcess/DepthOfFieldPass.h"
+#include "RenderPipeline/PostProcess/DepthOfFieldPasses.h"
 #include "RenderPipeline/PostProcess/FinalPass.h"
 #include "RenderPipeline/PostProcess/MotionBlurPass.h"
 #include "RenderPipeline/PostProcess/PaniniProjectionPass.h"

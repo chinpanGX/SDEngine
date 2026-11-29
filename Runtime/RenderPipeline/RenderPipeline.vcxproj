@@ -69,7 +69,7 @@
     <ClCompile Include="PostProcess\PostProcessEffects.cpp" />
     <ClCompile Include="PostProcess\BloomPass.cpp" />
     <ClCompile Include="PostProcess\ScreenSpaceLensFlarePass.cpp" />
-    <ClCompile Include="PostProcess\DepthOfFieldPass.cpp" />
+    <ClCompile Include="PostProcess\DepthOfFieldPasses.cpp" />
     <ClCompile Include="PostProcess\MotionBlurPass.cpp" />
     <ClCompile Include="PostProcess\PaniniProjectionPass.cpp" />
     <ClCompile Include="PostProcess\Overrides\Bloom.cpp" />
@@ -127,7 +127,7 @@
     <ClInclude Include="PostProcess\PostProcessEffects.h" />
     <ClInclude Include="PostProcess\BloomPass.h" />
     <ClInclude Include="PostProcess\ScreenSpaceLensFlarePass.h" />
-    <ClInclude Include="PostProcess\DepthOfFieldPass.h" />
+    <ClInclude Include="PostProcess\DepthOfFieldPasses.h" />
     <ClInclude Include="PostProcess\MotionBlurPass.h" />
     <ClInclude Include="PostProcess\PaniniProjectionPass.h" />
     <ClInclude Include="PostProcess\Overrides\Bloom.h" />

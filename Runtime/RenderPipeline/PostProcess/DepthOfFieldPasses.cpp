@@ -1,6 +1,6 @@
 #include "pch.h"
 
-#include "RenderPipeline/PostProcess/DepthOfFieldPass.h"
+#include "RenderPipeline/PostProcess/DepthOfFieldPasses.h"
 
 #include <algorithm>
 #include <array>
