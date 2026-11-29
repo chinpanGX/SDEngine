@@ -10,7 +10,7 @@ Bash ツールの `run_in_background: true` で、worktree ごとに 1 つ動か
 pwsh -NoProfile -File C:/Work/SDEngine/Tools/Invoke-CodexRequirement.ps1 -WorkTree <worktree> -Id <要件 ID> -Note "<補足。無ければ省く>"
 ```
 
-- 作業ツリーがきれいなら実装から始める。変更があれば続きとみなし、補足に「直す内容」があれば直しから、無ければ動作検証から始める。
+- 補足に「直す内容」があれば直しから始める（作業ツリーがきれいでも。まとまりの終わりのテストの直しのため）。無ければ、作業ツリーがきれいなら実装から、変更があれば続きとみなして動作検証から始める。
 - 補足には、requirement.md と同じに、関係する 00 の要件 ID、docs で決まった答え、続きの指示を書く。
 - コミット（本文の `自己解決:`、`レビュー待ち:`、`レビュー済み:` の行）と、状態の欄の書き換え（`Set-PlanStatus.ps1`）は、スクリプトが行う。Codex の sandbox は worktree の外の `.git` に書けないため。
 - Codex の返事（JSON）とログは `<worktree>\Build\codex\` に残る。返事の形は `impl-schema.json`、`verify-schema.json`、`review-schema.json`。

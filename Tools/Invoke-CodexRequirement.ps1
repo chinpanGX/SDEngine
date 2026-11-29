@@ -4,7 +4,7 @@
 #
 # 手順は .claude/skills/run-plan/requirement.md と同じ。実装者、検証役、レビュー役は別々の codex exec で起こす。
 # コミットと状態の欄の書き換えは、このスクリプトが行う（Codex の sandbox は worktree の外の .git に書けないため）。
-# 作業ツリーに変更があれば続きとみなし、補足に「直す内容」があれば直しから、無ければ動作検証から始める。
+# 補足に「直す内容」があれば直しから始める。無ければ、作業ツリーがきれいなら実装から、変更があれば動作検証から始める。
 # Codex の返事とログは <worktree>\Build\codex\ に残る。
 # 出力の最後の 1 行: <ID> | 検証済み / 実装済み・未検証 / 判断が要る / 止めた | <コミット / なし> | <要約>
 param(
@@ -125,8 +125,9 @@ function Complete-Work([string]$Kind, [string]$Detail, [ref]$Summary, [ref]$Self
 $summary = $null
 $selfResolved = @()
 $dirty = [bool](git -C $WorkTree status --porcelain)
-if (-not $dirty) { $kind = 'impl'; $detail = $Note }
-elseif ($Note -match '直す内容') { $kind = 'fix'; $detail = $Note }
+# まとまりの終わりのテストの直しは、作業ツリーがきれいなまま始まるので、「直す内容」を先に見る。
+if ($Note -match '直す内容') { $kind = 'fix'; $detail = $Note }
+elseif (-not $dirty) { $kind = 'impl'; $detail = $Note }
 else { $kind = $null; $detail = $Note; $summary = "$Id を作った（続き）" }
 
 $v = Complete-Work $kind $detail ([ref]$summary) ([ref]$selfResolved)
