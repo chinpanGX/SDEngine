@@ -15,7 +15,11 @@
 // 符号化する。SDR のように 0 〜 1 に切らない。
 //
 // FR-GV-01: Game View は、Res の大きさで描いた絵を、パネルの中の範囲に伸縮して書く。
+//
+// FR-RND-10: FXAA のときは、PSMain が中間のテクスチャ（Rgba16Float）に書き、PSMainFxaa が FXAA を掛けて
+// 符号化する。SDR は PSMain で符号化 0 とディザまで、HDR は符号化 4（nit にする前）までを済ませる。
 #include "Dither.hlsli"
+#include "Fxaa.hlsli"
 #include "OutputEncoding.hlsli"
 #include "Sampling.hlsli"
 
@@ -23,6 +27,7 @@
 static const uint OUTPUT_ENCODING_SRGB = 1;
 static const uint OUTPUT_ENCODING_PQ = 2;
 static const uint OUTPUT_ENCODING_SCRGB = 3;
+static const uint OUTPUT_ENCODING_LINEAR_HDR = 4;
 
 cbuffer FinalConstants : register(b0)
 {
@@ -64,11 +69,68 @@ float3 SrgbToLinear(float3 value)
     return select(value <= 0.04045, value / 12.92, pow((value + 0.055) / 1.055, 2.4));
 }
 
+// 出力の形式に合わせて符号化する（HDR は nit にしてから切る。SDR は sRGB とディザ）。
+float4 EncodeFinalOutput(float3 color, float2 position)
+{
+    if (output_encoding >= OUTPUT_ENCODING_PQ)
+    {
+        const float3 nits = clamp(color * paper_white, min_nits, max_nits);
+        if (output_encoding == OUTPUT_ENCODING_SCRGB)
+        {
+            // half に書くので、ディザは掛けない。
+            return float4(EncodeScRgb(nits), 1.0f);
+        }
+        color = EncodePq(Rec709ToRec2020(nits));
+        if (dither != 0)
+        {
+            // 10 ビットの 1 段の幅で、PQ の符号の値に足す。
+            color += (InterleavedGradientNoise(position) - 0.5f) / 1023.0f;
+        }
+        return float4(saturate(color), 1.0f);
+    }
+    if (output_encoding == OUTPUT_ENCODING_SRGB)
+    {
+        color = LinearToSrgb(color);
+    }
+    if (dither != 0)
+    {
+        // ノイズは sRGB 空間で足す（URP の ApplyDithering）。出力が _SRGB の形式（符号化が 0）のときは、
+        // 書き込みで GPU が符号化するので、いったん sRGB にして足し、線形へ戻す。
+        const float noise = (InterleavedGradientNoise(position) - 0.5f) / 255.0f;
+        if (output_encoding != OUTPUT_ENCODING_SRGB)
+        {
+            color = SrgbToLinear(saturate(LinearToSrgb(color) + noise));
+        }
+        else
+        {
+            color += noise;
+        }
+    }
+    return float4(saturate(color), 1.0f);
+}
+
+// 出力の画素の位置から、入力の画素の位置へ（Game View の範囲と伸縮）。
+float2 GetSourcePosition(float2 position)
+{
+    return (position - float2(output_offset_x, output_offset_y)) * float2(input_scale_x, input_scale_y);
+}
+
+float4 PSMainFxaa(float4 position : SV_Position) : SV_Target
+{
+    Texture2D<float4> input = ResourceDescriptorHeap[input_index];
+    uint input_width, input_height;
+    input.GetDimensions(input_width, input_height);
+    const float2 size = float2(input_width, input_height);
+    float3 color = ApplyFxaa(input, GetSourcePosition(position.xy) / size, 1.0f / size);
+    color = output_encoding >= OUTPUT_ENCODING_PQ ? max(color, 0.0f) : saturate(color);
+    return EncodeFinalOutput(color, position.xy);
+}
+
 float4 PSMain(float4 position : SV_Position) : SV_Target
 {
     Texture2D<float4> input = ResourceDescriptorHeap[input_index];
     const float2 scale = float2(input_scale_x, input_scale_y);
-    const float2 source = (position.xy - float2(output_offset_x, output_offset_y)) * scale;
+    const float2 source = GetSourcePosition(position.xy);
     float3 color;
     if (scale.x == 1.0f && scale.y == 1.0f)
     {
@@ -109,39 +171,10 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
             color = float3(background_color_r, background_color_g, background_color_b);
         }
     }
-    if (hdr_output)
+    if (output_encoding == OUTPUT_ENCODING_LINEAR_HDR)
     {
-        const float3 nits = clamp(color * paper_white, min_nits, max_nits);
-        if (output_encoding == OUTPUT_ENCODING_SCRGB)
-        {
-            // half に書くので、ディザは掛けない。
-            return float4(EncodeScRgb(nits), 1.0f);
-        }
-        color = EncodePq(Rec709ToRec2020(nits));
-        if (dither != 0)
-        {
-            // 10 ビットの 1 段の幅で、PQ の符号の値に足す。
-            color += (InterleavedGradientNoise(position.xy) - 0.5f) / 1023.0f;
-        }
-        return float4(saturate(color), 1.0f);
+        // FXAA の前の HDR。nit にする前の線形の値を中間のテクスチャに書く。
+        return float4(color, 1.0f);
     }
-    if (output_encoding == OUTPUT_ENCODING_SRGB)
-    {
-        color = LinearToSrgb(color);
-    }
-    if (dither != 0)
-    {
-        // ノイズは sRGB 空間で足す（URP の ApplyDithering）。出力が _SRGB の形式（符号化が 0）のときは、
-        // 書き込みで GPU が符号化するので、いったん sRGB にして足し、線形へ戻す。
-        const float noise = (InterleavedGradientNoise(position.xy) - 0.5f) / 255.0f;
-        if (output_encoding != OUTPUT_ENCODING_SRGB)
-        {
-            color = SrgbToLinear(saturate(LinearToSrgb(color) + noise));
-        }
-        else
-        {
-            color += noise;
-        }
-    }
-    return float4(saturate(color), 1.0f);
+    return EncodeFinalOutput(color, position.xy);
 }

@@ -1,5 +1,5 @@
 {
-  "schemaHash": "e9d1b7e4f2686a97",
+  "schemaHash": "d3234f33dcb8d81b",
   "builtinAssets": {
     "assets": [
       {
@@ -830,6 +830,10 @@
         {
           "name": "None",
           "value": 0
+        },
+        {
+          "name": "FastApproximateAntiAliasing",
+          "value": 2
         },
         {
           "name": "TemporalAntiAliasing",

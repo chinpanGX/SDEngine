@@ -54,6 +54,7 @@
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
 #include "RenderPipeline/PostProcess/Overrides/ColorLookup.h"
 #include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
+#include "RenderPipeline/PostProcess/FinalPass.h"
 #include "RenderPipeline/PostProcess/LookupTextures.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
@@ -1467,6 +1468,7 @@ namespace SDEngine::RenderPipeline
                 this->active_post->background_depth = d.targets.depth;
                 this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
                 this->active_post->taa_inputs.depth = d.targets.depth;
+                this->active_post->fxaa = SelectFinalPassFeatures(view).fxaa;
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
                                      *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
                                      output);

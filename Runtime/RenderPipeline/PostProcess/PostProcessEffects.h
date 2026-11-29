@@ -46,6 +46,8 @@ namespace SDEngine::RenderPipeline
         Srgb = 1,  // sRGB の伝達関数を掛ける（Rgba8Unorm）
         Pq = 2,    // HDR10: Rec. 2020 に直して PQ（ST 2084）を掛ける（Rgb10A2Unorm）
         ScRgb = 3, // scRGB: 線形の Rec. 709 で、1.0 = 80 nit（Rgba16Float）
+        // FXAA の前の HDR（FR-RND-10）。nit にする前の線形の値を中間のテクスチャに書く。出力には使わない
+        LinearHdr = 4,
     };
 
     // Final のルート定数。Final.hlsl の cbuffer と同じ並び。grain_intensity が 0 なら Film Grain は掛けない。

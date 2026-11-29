@@ -123,6 +123,8 @@
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\JitterSequenceTests.cpp" />
     <ClCompile Include="RenderPipeline\TaaReprojectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\AntiAliasingModeTests.cpp" />
+    <ClCompile Include="Scene\CameraAntiAliasingSerializationTests.cpp" />
     <ClCompile Include="RenderPipeline\TimeOfDayExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />

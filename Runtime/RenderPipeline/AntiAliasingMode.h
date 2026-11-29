@@ -9,5 +9,7 @@ namespace SDEngine::RenderPipeline
     {
         None = 0,
         TemporalAntiAliasing = 1,
+        // FR-RND-10: FXAA（URP の Fast Approximate Anti-aliasing）。Final のあとに 1 回だけ掛ける。
+        FastApproximateAntiAliasing = 2,
     };
 }

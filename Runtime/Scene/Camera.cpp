@@ -8,7 +8,8 @@ namespace SDEngine::Scene
 {
     SDENGINE_ENUM(CameraProjection, Perspective, Orthographic)
     SDENGINE_ENUM(CameraBackgroundType, Skybox, SolidColor)
-    SDENGINE_ENUM(CameraAntialiasing, None, TemporalAntiAliasing)
+    // 並びが Inspector の選択肢の順（None、FXAA、TAA）になる。保存の値は enum の明示の値（0、2、1）。
+    SDENGINE_ENUM(CameraAntialiasing, None, FastApproximateAntiAliasing, TemporalAntiAliasing)
 
     // aperture、shutter_speed、iso
     // のファイル上の名前（m_Aperture、m_ShutterSpeed、m_Iso）と既定値（16、0.005、200）は、 Unity 6000.6.10f1 の URP
