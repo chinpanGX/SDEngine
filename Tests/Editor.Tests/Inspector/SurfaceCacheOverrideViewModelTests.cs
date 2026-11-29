@@ -30,7 +30,7 @@ public sealed class SurfaceCacheOverrideViewModelTests
 
         // 表示名は型情報の名前から作る（FR-INS-03 の決まり。displayName の meta は無い）。
         Assert.Equal(["State", "Intensity", "Quality", "Size", "Distance Fallback", "Sample Count",
-                      "Warm Up Sample Multiplier", "Temporal Smoothing", "Patch Budget"],
+                      "Warm-up Sample Multiplier", "Temporal Smoothing", "Patch Budget"],
                      component.Parameters.Select(parameter => parameter.Label));
 
         // override のチェックを入れても、Quality が Custom でなければ 3 つの欄は編集できない。

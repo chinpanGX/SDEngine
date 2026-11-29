@@ -97,12 +97,12 @@ namespace PathTracerTestSupport
 
         auto raytracing = RaytracingScene::Create(gpu.GetDevice(), gpu.GetHeap(), 1, 64);
         REQUIRE(raytracing.has_value());
-        auto cache =
-            SurfaceCache::Create(gpu.GetDevice(), gpu.GetHeap(), gpu.GetRootSignature(), gpu.GetCompiler(),
-                                 gpu.GetShaderPath("SurfaceCache/Allocate.hlsl").parent_path(), GRID * GRID, 64, 16);
+        auto cache = SurfaceCache::Create(gpu.GetDevice(), gpu.GetHeap(), gpu.GetRootSignature(), gpu.GetCompiler(),
+                                          gpu.GetShaderPath("SurfaceCache/Allocate.hlsl").parent_path(), GRID * GRID,
+                                          64, 16, 1u << 18);
         REQUIRE(cache.has_value());
         (*cache)->SetSamples(samples);
-        const uint64_t table_bytes = uint64_t{kPatchTableCapacity} * sizeof(PatchEntry);
+        const uint64_t table_bytes = uint64_t{(*cache)->GetPatchCapacity()} * sizeof(PatchEntry);
         auto readback = Rhi::ReadbackBuffer::CreateForBuffer(gpu.GetDevice(), table_bytes);
         REQUIRE(readback.has_value());
 
@@ -132,7 +132,7 @@ namespace PathTracerTestSupport
         const auto bytes = (*readback)->Read();
         REQUIRE(bytes.has_value());
         REQUIRE(bytes->size() >= table_bytes);
-        std::vector<PatchEntry> entries(kPatchTableCapacity);
+        std::vector<PatchEntry> entries((*cache)->GetPatchCapacity());
         std::memcpy(entries.data(), bytes->data(), table_bytes);
 
         // 上向きで床の高さにあり、赤い壁（x = -2.75）からセル 1 つ分（最小 0.5 m）までのパッチを集める。

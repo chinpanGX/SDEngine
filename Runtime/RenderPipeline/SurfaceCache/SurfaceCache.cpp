@@ -3,9 +3,11 @@
 #include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
+#include "Core/Assert.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/CommandList.h"
@@ -177,10 +179,13 @@ namespace SDEngine::RenderPipeline
     Result<std::unique_ptr<SurfaceCache>> SurfaceCache::Create(
         Rhi::Device& device, Rhi::DescriptorHeap& descriptor_heap, const Rhi::RootSignature& root,
         Rhi::ShaderCompiler& compiler, const std::filesystem::path& shader_directory, uint32_t sample_capacity,
-        uint32_t row_capacity, uint32_t light_capacity)
+        uint32_t row_capacity, uint32_t light_capacity, uint32_t patch_capacity)
     {
+        // シェーダはハッシュを容量 - 1 でマスクする。
+        Check(std::has_single_bit(patch_capacity), "SCGI のパッチの表の容量が 2 のべき乗でない");
         std::unique_ptr<SurfaceCache> self(new SurfaceCache());
         self->heap = &descriptor_heap;
+        self->patch_capacity = patch_capacity;
         self->max_samples = std::max(sample_capacity, 1u);
         self->max_rows = std::max(row_capacity, 1u);
         self->max_lights = std::max(light_capacity, 1u);
@@ -213,11 +218,11 @@ namespace SDEngine::RenderPipeline
             bool unordered_access;
         };
         const BufferSlot buffers[] = {
-            {&self->patches, kPatchTableCapacity, sizeof(PatchEntry), true},
-            {&self->geometry, kPatchTableCapacity, sizeof(PatchGeometry), true},
+            {&self->patches, patch_capacity, sizeof(PatchEntry), true},
+            {&self->geometry, patch_capacity, sizeof(PatchGeometry), true},
             {&self->counters, COUNTER_COUNT, sizeof(uint32_t), true},
-            // Patch Budget は Volume で変わるため、上限の kPatchTableCapacity で作る。
-            {&self->update_list, kPatchTableCapacity, sizeof(uint32_t), true},
+            // Patch Budget は Volume で変わるため、上限の容量で作る。
+            {&self->update_list, patch_capacity, sizeof(uint32_t), true},
             {&self->sample_table, self->max_samples, sizeof(SurfaceCacheSample), false},
             {&self->material_table, self->max_rows, sizeof(MaterialRow), false},
             {&self->light_table, self->max_lights, sizeof(LightRow), false},
@@ -337,7 +342,7 @@ namespace SDEngine::RenderPipeline
         c.clipmap_size = std::max(inputs.size, 1.0f);
         c.temporal_smoothing = std::clamp(inputs.temporal_smoothing, 0.0f, 1.0f);
         c.distance_fallback = inputs.distance_fallback ? 1u : 0u;
-        c.patch_budget = std::clamp(inputs.patch_budget, 1u, kPatchTableCapacity);
+        c.patch_budget = std::clamp(inputs.patch_budget, 1u, this->patch_capacity);
         c.seed = 0;
         this->prepared = true;
     }
@@ -353,7 +358,7 @@ namespace SDEngine::RenderPipeline
         {
             // 作ったばかりのバッファの中身は決まっていないので、最初のフレームに表とカウンタを 0 にする。
             c.mode = SURFACE_CACHE_MODE_RESET;
-            this->allocate->Record(commands, *this->heap, c, kPatchTableCapacity);
+            this->allocate->Record(commands, *this->heap, c, this->patch_capacity);
             commands.UavBarrier(*this->patches);
             commands.UavBarrier(*this->geometry);
             commands.UavBarrier(*this->counters);
@@ -376,7 +381,7 @@ namespace SDEngine::RenderPipeline
         this->schedule->Record(commands, *this->heap, c, 1);
         commands.UavBarrier(*this->counters);
         c.mode = SURFACE_CACHE_MODE_DEFAULT;
-        this->schedule->Record(commands, *this->heap, c, kPatchTableCapacity);
+        this->schedule->Record(commands, *this->heap, c, this->patch_capacity);
         commands.UavBarrier(*this->counters);
         commands.UavBarrier(*this->update_list);
     }
@@ -397,7 +402,7 @@ namespace SDEngine::RenderPipeline
         {
             return;
         }
-        this->evict->Record(commands, *this->heap, this->constants, kPatchTableCapacity);
+        this->evict->Record(commands, *this->heap, this->constants, this->patch_capacity);
         commands.UavBarrier(*this->patches);
         this->prepared = false;
     }

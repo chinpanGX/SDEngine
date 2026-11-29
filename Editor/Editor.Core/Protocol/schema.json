@@ -1,5 +1,5 @@
 {
-  "schemaHash": "f4e26bccc53b87f4",
+  "schemaHash": "85ce1af59a8bb840",
   "builtinAssets": {
     "assets": [
       {
@@ -3655,6 +3655,7 @@
           },
           "ftype": "float",
           "meta": {
+            "displayName": "Warm-up Sample Multiplier",
             "range": [
               1.0,
               8.0

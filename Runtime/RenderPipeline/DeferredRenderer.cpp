@@ -1638,10 +1638,13 @@ namespace SDEngine::RenderPipeline
         DeferredPassData& d = this->data;
         // GatherSamples は半解像度の画素ごとに 1 つのサンプルを書く。
         const uint32_t sample_count = ((d.width + 1) / 2) * ((d.height + 1) / 2);
-        if (this->scgi_cache != nullptr && this->scgi_cache->GetSampleCapacity() < sample_count)
+        const SurfaceCacheSettings settings = ResolveSurfaceCacheSettings(stack.Get<SurfaceCacheGlobalIllumination>());
+        if (this->scgi_cache != nullptr && (this->scgi_cache->GetSampleCapacity() < sample_count ||
+                                            this->scgi_cache->GetPatchCapacity() != settings.capacity))
         {
             // shortcut: 画面が大きくなったら GPU の完了を待ってキャッシュを作り直し、パッチを捨てる。
             // ウィンドウの大きさを変えるたびに止まるのが目立ったら、容量に余裕を持たせて作る。
+            // パッチの表の容量（Quality）が変わったときも作り直す（FR-GI-05 の決めたこと 7）。
             if (!Report(this->frames.WaitIdle(), "SCGI を作り直す前に GPU を待てない"))
             {
                 return {};
@@ -1675,9 +1678,10 @@ namespace SDEngine::RenderPipeline
             }
             if (this->scgi_cache == nullptr)
             {
-                auto created = Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory,
-                                                           sample_count, ROW_CAPACITY, LIGHT_CAPACITY),
-                                      "SCGI のキャッシュを作れない");
+                auto created =
+                    Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory, sample_count,
+                                                ROW_CAPACITY, LIGHT_CAPACITY, settings.capacity),
+                           "SCGI のキャッシュを作れない");
                 if (!created)
                 {
                     return {};
@@ -1698,7 +1702,6 @@ namespace SDEngine::RenderPipeline
             this->scgi_unavailable = false;
         }
 
-        const SurfaceCacheSettings settings = ResolveSurfaceCacheSettings(stack.Get<SurfaceCacheGlobalIllumination>());
         this->scgi_frame = SurfaceCacheFrameInputs{.scene = &scene,
                                                    .raytracing = this->scgi_raytracing.get(),
                                                    .raytracing_slot = d.cluster_slot,

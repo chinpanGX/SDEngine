@@ -94,9 +94,10 @@ uint MakePatchTag(uint64_t key)
 uint FindPatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t key)
 {
     const uint hash = HashPatchKey(key);
+    const uint mask = GetPatchCapacity(patches) - 1;
     for (uint probe = 0; probe < kMaxProbeCount; ++probe)
     {
-        const uint slot = (hash + probe) & (kPatchTableCapacity - 1);
+        const uint slot = (hash + probe) & mask;
         if (patches[slot].key == key)
         {
             return slot;
@@ -125,9 +126,10 @@ uint FindOrAllocatePatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t ke
     }
     const uint tag = MakePatchTag(key);
     const uint hash = HashPatchKey(key);
+    const uint mask = GetPatchCapacity(patches) - 1;
     for (uint probe = 0; probe < kMaxProbeCount; ++probe)
     {
-        const uint slot = (hash + probe) & (kPatchTableCapacity - 1);
+        const uint slot = (hash + probe) & mask;
         uint previous;
         InterlockedCompareExchange(patches[slot].reserved, 0u, tag, previous);
         if (previous == TOMBSTONE_PATCH_TAG)

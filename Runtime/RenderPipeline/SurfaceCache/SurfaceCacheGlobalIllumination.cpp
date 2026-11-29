@@ -11,13 +11,12 @@ namespace SDEngine::RenderPipeline
     SDENGINE_ENUM(SurfaceCacheQuality, Low, Medium, High, Custom)
 
     // 並びは仕様書（FR-GI-05）の順。Size、Distance Fallback、Sample Count は Quality が Custom のときだけ編集できる。
-    SDENGINE_VOLUME_COMPONENT(SurfaceCacheGlobalIllumination, "Lighting", SDENGINE_VOLUME_FIELD(state),
-                              SDENGINE_VOLUME_FIELD(intensity), SDENGINE_VOLUME_FIELD(quality),
-                              SDENGINE_VOLUME_FIELD(size, .enabled_if = FieldCondition::Equals("quality", "Custom")),
-                              SDENGINE_VOLUME_FIELD(distance_fallback,
-                                                    .enabled_if = FieldCondition::Equals("quality", "Custom")),
-                              SDENGINE_VOLUME_FIELD(sample_count,
-                                                    .enabled_if = FieldCondition::Equals("quality", "Custom")),
-                              SDENGINE_VOLUME_FIELD(warm_up_sample_multiplier),
-                              SDENGINE_VOLUME_FIELD(temporal_smoothing), SDENGINE_VOLUME_FIELD(patch_budget))
+    SDENGINE_VOLUME_COMPONENT(
+        SurfaceCacheGlobalIllumination, "Lighting", SDENGINE_VOLUME_FIELD(state), SDENGINE_VOLUME_FIELD(intensity),
+        SDENGINE_VOLUME_FIELD(quality),
+        SDENGINE_VOLUME_FIELD(size, .enabled_if = FieldCondition::Equals("quality", "Custom")),
+        SDENGINE_VOLUME_FIELD(distance_fallback, .enabled_if = FieldCondition::Equals("quality", "Custom")),
+        SDENGINE_VOLUME_FIELD(sample_count, .enabled_if = FieldCondition::Equals("quality", "Custom")),
+        SDENGINE_VOLUME_FIELD(warm_up_sample_multiplier, .display_name = "Warm-up Sample Multiplier"),
+        SDENGINE_VOLUME_FIELD(temporal_smoothing), SDENGINE_VOLUME_FIELD(patch_budget))
 }

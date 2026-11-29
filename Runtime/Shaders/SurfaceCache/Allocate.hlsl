@@ -8,7 +8,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     RWStructuredBuffer<PatchGeometry> geometry = ResourceDescriptorHeap[geometry_uav];
     if (mode == MODE_RESET)
     {
-        if (id.x < kPatchTableCapacity)
+        if (id.x < GetPatchCapacity(patches))
         {
             patches[id.x] = (PatchEntry)0;
             geometry[id.x] = (PatchGeometry)0;

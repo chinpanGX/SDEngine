@@ -15,11 +15,11 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         }
         return;
     }
-    if (id.x >= kPatchTableCapacity)
+    RWStructuredBuffer<PatchEntry> patches = ResourceDescriptorHeap[patch_table_uav];
+    if (id.x >= GetPatchCapacity(patches))
     {
         return;
     }
-    RWStructuredBuffer<PatchEntry> patches = ResourceDescriptorHeap[patch_table_uav];
     const PatchEntry entry = patches[id.x];
     if (!IsLivePatchKey(entry.key))
     {

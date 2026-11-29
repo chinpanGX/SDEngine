@@ -58,7 +58,7 @@ namespace SDEngine::RenderPipeline
         bool distance_fallback = false;
         // 蓄積の少ないパッチで ray_count に掛ける倍率。
         float warmup_multiplier = 4.0f;
-        // 1 フレームで Trace するパッチの数の上限（kPatchTableCapacity で抑える）。
+        // 1 フレームで Trace するパッチの数の上限（パッチの表の容量で抑える）。
         uint32_t patch_budget = 16384;
     };
 
@@ -71,7 +71,7 @@ namespace SDEngine::RenderPipeline
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& descriptor_heap,
             const RenderHardwareInterface::RootSignature& root, RenderHardwareInterface::ShaderCompiler& compiler,
             const std::filesystem::path& shader_directory, uint32_t sample_capacity, uint32_t row_capacity,
-            uint32_t light_capacity);
+            uint32_t light_capacity, uint32_t patch_capacity);
         ~SurfaceCache();
         SurfaceCache(const SurfaceCache&) = delete;
         SurfaceCache& operator=(const SurfaceCache&) = delete;
@@ -98,7 +98,12 @@ namespace SDEngine::RenderPipeline
         // 同じ 4 つのパスを RenderGraph に足す。
         void AddPasses(RenderGraph::RenderGraph& graph);
 
-        // パッチの表（PatchEntry が kPatchTableCapacity 個）。
+        // パッチの表の容量（2 のべき乗。Quality の段の容量。容量を変えるときは作り直す）。
+        [[nodiscard]] uint32_t GetPatchCapacity() const noexcept
+        {
+            return this->patch_capacity;
+        }
+        // パッチの表（PatchEntry が GetPatchCapacity() 個）。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetPatchBuffer() noexcept
         {
             return *this->patches;
@@ -140,6 +145,7 @@ namespace SDEngine::RenderPipeline
         uint32_t max_samples = 0;
         uint32_t max_rows = 0;
         uint32_t max_lights = 0;
+        uint32_t patch_capacity = 0;
         uint32_t sample_total = 0;
         uint32_t frame_index = 0;
         bool prepared = false;

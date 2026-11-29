@@ -15,7 +15,7 @@ namespace SDEngine::RenderPipeline
         // 一番細かいセルの 1 辺（size / 256）。
         float min_cell_size = 0.25f;
         uint32_t sample_count = 2;
-        // パッチの数の上限。今の SurfaceCache は固定の kPatchTableCapacity で作るため、まだ使わない。
+        // パッチの表の容量（2 のべき乗）。変わったらキャッシュを作り直す。
         uint32_t capacity = 1u << 18;
         bool distance_fallback = false;
         float intensity = 1.0f;

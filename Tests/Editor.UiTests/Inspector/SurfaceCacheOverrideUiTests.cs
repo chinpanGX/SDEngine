@@ -27,7 +27,7 @@ public class SurfaceCacheOverrideUiTests
 
         Assert.NotNull(app.WaitForElementAnywhere($"Inspector.{Type}.Header", timeout));
         Assert.Equal(
-            ["State", "Intensity", "Quality", "Size", "Distance Fallback", "Sample Count", "Warm Up Sample Multiplier",
+            ["State", "Intensity", "Quality", "Size", "Distance Fallback", "Sample Count", "Warm-up Sample Multiplier",
              "Temporal Smoothing", "Patch Budget"],
             inspector.RowLabels(Type));
         // 自動化 ID のフィールド名は、schema.json と同じ camelCase

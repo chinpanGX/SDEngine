@@ -102,9 +102,10 @@ float GeometryWeight(float3 center_position, float3 center_normal, float3 positi
 uint FindResolvePatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t key)
 {
     const uint hash = HashPatchKey(key);
+    const uint mask = GetPatchCapacity(patches) - 1;
     for (uint probe = 0; probe < kMaxProbeCount; ++probe)
     {
-        const uint slot = (hash + probe) & (kPatchTableCapacity - 1);
+        const uint slot = (hash + probe) & mask;
         if (patches[slot].key == key)
         {
             return slot;

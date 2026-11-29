@@ -140,6 +140,10 @@ namespace SDEngine
             {
                 json["enumLabels"] = meta.enum_labels;
             }
+            if (!meta.display_name.empty())
+            {
+                json["displayName"] = meta.display_name;
+            }
             return json;
         }
 

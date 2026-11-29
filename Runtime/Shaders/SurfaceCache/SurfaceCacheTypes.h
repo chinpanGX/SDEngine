@@ -36,6 +36,15 @@ namespace SDEngine::RenderPipeline
 #ifdef __cplusplus
     static_assert(sizeof(PatchEntry) == 40);
 }
+#else
+// パッチの表の容量（2 のべき乗）。Quality で変わるため、バッファの要素数から読む。
+uint GetPatchCapacity(RWStructuredBuffer<PatchEntry> patches)
+{
+    uint count;
+    uint stride;
+    patches.GetDimensions(count, stride);
+    return count;
+}
 #endif
 
 #undef SCT_UINT

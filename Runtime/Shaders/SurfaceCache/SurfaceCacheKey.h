@@ -31,11 +31,9 @@ namespace SDEngine::RenderPipeline
     SCK_CONST SCK_UINT kClipmapLevelCount = 4;
     // 法線が +Y（床の上向き）の方向の番号（SelectNormalOctant(0, 1, 0)）。
     SCK_CONST SCK_UINT kOctantUp = 2;
-    // ハッシュ表の容量（2 のべき乗）と、線形探索の上限。
-    SCK_CONST SCK_UINT kPatchTableCapacity = 1u << 18;
+    // ハッシュ表の線形探索の上限。表の容量は Quality で変わるため、定数にしない（HLSL は GetPatchCapacity で読む）。
     SCK_CONST SCK_UINT kMaxProbeCount = 32;
-    // 1 フレームに Trace するパッチの数の上限と、見えなくなってから消すまでのフレーム数。
-    SCK_CONST SCK_UINT kDefaultPatchBudget = 16384;
+    // 見えなくなってから消すまでのフレーム数。
     SCK_CONST SCK_UINT kEvictAfterFrames = 120;
     // 蓄積したサンプル数がこれ未満のパッチは、Warm Up のレイの数で Trace する。暫定（FR-GI-05 の決めたこと 4）。
     SCK_CONST SCK_UINT kWarmUpSampleThreshold = 16;

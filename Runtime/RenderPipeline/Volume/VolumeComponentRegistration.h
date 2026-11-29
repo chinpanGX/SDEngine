@@ -108,6 +108,7 @@ namespace SDEngine::RenderPipeline
         info.meta.unit = std::move(options.unit);
         info.meta.step = options.step;
         info.meta.enum_labels = std::move(options.enum_labels);
+        info.meta.display_name = std::move(options.display_name);
         info.visible_if = std::move(options.visible_if);
         info.enabled_if = std::move(options.enabled_if);
         info.default_value = [member]() { return ParameterToJson(Self{}.*member); };
