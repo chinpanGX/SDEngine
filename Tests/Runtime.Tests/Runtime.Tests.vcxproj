@@ -289,6 +289,7 @@
     <ClCompile Include="RenderPipeline\DisplayStatsPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
+    <ClCompile Include="RenderPipeline\UrpReferenceTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />

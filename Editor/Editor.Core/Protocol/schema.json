@@ -1,5 +1,5 @@
 {
-  "schemaHash": "164bf5642c639223",
+  "schemaHash": "e9d1b7e4f2686a97",
   "builtinAssets": {
     "assets": [
       {
@@ -808,6 +808,23 @@
       ]
     },
     {
+      "name": "BloomFilterMode",
+      "values": [
+        {
+          "name": "Gaussian",
+          "value": 0
+        },
+        {
+          "name": "Dual",
+          "value": 1
+        },
+        {
+          "name": "Kawase",
+          "value": 2
+        }
+      ]
+    },
+    {
       "name": "CameraAntialiasing",
       "values": [
         {
@@ -1099,6 +1116,23 @@
       ]
     },
     {
+      "name": "HDRACESPreset",
+      "values": [
+        {
+          "name": "ACES1000Nits",
+          "value": 3
+        },
+        {
+          "name": "ACES2000Nits",
+          "value": 4
+        },
+        {
+          "name": "ACES4000Nits",
+          "value": 5
+        }
+      ]
+    },
+    {
       "name": "HelloRejectCode",
       "values": [
         {
@@ -1212,6 +1246,19 @@
         },
         {
           "name": "High",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "NeutralRangeReductionMode",
+      "values": [
+        {
+          "name": "Reinhard",
+          "value": 1
+        },
+        {
+          "name": "BT2390",
           "value": 2
         }
       ]
@@ -1549,6 +1596,16 @@
           "ftype": "bool",
           "meta": {},
           "name": "highQualityFiltering"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Gaussian"
+          },
+          "enum": "BloomFilterMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "filter"
         },
         {
           "default": {
@@ -3434,11 +3491,91 @@
         {
           "default": {
             "override": false,
+            "value": "BT2390"
+          },
+          "enum": "NeutralRangeReductionMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "neutralHDRRangeReductionMode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "ACES1000Nits"
+          },
+          "enum": "HDRACESPreset",
+          "ftype": "enum",
+          "meta": {},
+          "name": "acesPreset"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.19299996
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.5,
+              3.0
+            ]
+          },
+          "name": "agxContrast"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.180000007
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.100000001,
+              0.300000012
+            ]
+          },
+          "name": "agxMidGrey"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "hueShiftAmount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "detectPaperWhite"
+        },
+        {
+          "default": {
+            "override": false,
             "value": 300.0
           },
           "ftype": "float",
           "meta": {},
           "name": "paperWhite"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": true
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "detectBrightnessLimits"
         },
         {
           "default": {

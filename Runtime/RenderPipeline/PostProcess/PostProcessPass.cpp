@@ -4,6 +4,7 @@
 
 #include <array>
 #include <bit>
+#include <string_view>
 
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -104,5 +105,48 @@ namespace SDEngine::RenderPipeline
         }
 
         AddFinalPass(graph, state, output);
+    }
+
+    namespace
+    {
+        // 効果を掛ける順。AddPostProcessPasses のパスの順、Uber.hlsl、ColorGradingLut.hlsl（LUT の中の順）、
+        // Final.hlsl の順を写したもの。どれかの順を変えたら、この表も同じに直す。
+        constexpr std::array<std::string_view, 30> EXECUTION_ORDER = {
+            "DepthOfField",
+            "MotionBlur",
+            "PaniniProjection",
+            "Bloom",
+            "ScreenSpaceLensFlare",
+            "LensDistortion",
+            "ChromaticAberration",
+            "Bloom",
+            "Vignette",
+            "ColorAdjustments.postExposure",
+            "WhiteBalance",
+            "ColorAdjustments.contrast",
+            "ColorAdjustments.colorFilter",
+            "SplitToning",
+            "ChannelMixer",
+            "ShadowsMidtonesHighlights",
+            "LiftGammaGain",
+            "ColorAdjustments.hueShift",
+            "ColorCurves.hueVsHue",
+            "ColorCurves.hueVsSat",
+            "ColorCurves.satVsSat",
+            "ColorCurves.lumVsSat",
+            "ColorAdjustments.saturation",
+            "ColorCurves.master",
+            "ColorCurves.red",
+            "ColorCurves.green",
+            "ColorCurves.blue",
+            "Tonemapping",
+            "ColorLookup",
+            "FilmGrain",
+        };
+    }
+
+    std::vector<std::string> PostProcessPass::GetExecutionOrder()
+    {
+        return {EXECUTION_ORDER.begin(), EXECUTION_ORDER.end()};
     }
 }
