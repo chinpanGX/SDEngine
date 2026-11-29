@@ -202,5 +202,17 @@
     "unit": "1/255",
     "description": "静止カメラで 60 フレーム描いた最終出力（8 ビット）の、画素ごとの標準偏差の平均（暫定値。L1 taa-stability）",
     "source": "FR-RND-06"
+  },
+  "upscaler_flip_mean": {
+    "value": 0.1,
+    "unit": "FLIP",
+    "description": "--compare-variants render-scale=1,0.6666667 で描いた、ネイティブ 1080p と 720p から 1080p へのアップスケール画像の FLIP の平均（LDR）の上限。暫定（案。測った値を記録し、最後の人の確認で決める）。--variant-tolerance で選ぶ",
+    "source": "40_検証 §2 の注、FR-RND-08、実装で確定すること"
+  },
+  "upscaler_frame_time_ratio": {
+    "value": 0.7,
+    "unit": "ratio",
+    "description": "--compare-variants render-scale=1,0.6666667 の GPU フレーム時間（--pass-timings の frame_ms）の、アップスケールをネイティブで割った比の上限。暫定（案。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 -Tolerance で選ぶ",
+    "source": "40_検証 §3.5、FR-RND-08、実装で確定すること"
   }
 }

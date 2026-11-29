@@ -39,7 +39,9 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Upscale/UpscaleSettings.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
@@ -757,6 +759,12 @@ namespace SDEngine
             const uint32_t frame_count = request.frame_count;
             const uint32_t WIDTH = request.width != 0 ? request.width : options.width;
             const uint32_t HEIGHT = request.height != 0 ? request.height : options.height;
+            // Render Scale が 1 未満なら、GBuffer から TAA の手前までを内部解像度で描き、TAAU で WIDTH x HEIGHT
+            // にする（FR-RND-08）。
+            const bool upscaling = request.render_scale && RenderPipeline::IsUpscaling(*request.render_scale);
+            const RenderPipeline::Uint2 internal_size =
+                upscaling ? RenderPipeline::ComputeInternalResolution({WIDTH, HEIGHT}, *request.render_scale)
+                          : RenderPipeline::Uint2{WIDTH, HEIGHT};
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
 
             const std::filesystem::path data_directory = FindTestDataDirectory();
@@ -962,7 +970,8 @@ namespace SDEngine
             {
                 return std::unexpected(target.error());
             }
-            auto depth = Report(Rhi::Texture::CreateDepthStencil(device, WIDTH, HEIGHT), "深度を作れない");
+            auto depth =
+                Report(Rhi::Texture::CreateDepthStencil(device, internal_size.x, internal_size.y), "深度を作れない");
             if (!depth)
             {
                 return std::unexpected(depth.error());
@@ -1006,6 +1015,8 @@ namespace SDEngine
             RenderPipeline::DeferredRenderer* deferred_pointer = deferred->get();
             RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();
+            // アップスケールの履歴（出力の大きさ）。最後の WaitIdle まで生きる。
+            RenderPipeline::TemporalHistory upscale_history;
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
             const RenderPipeline::VolumeStack* volume_pointer =
@@ -1135,7 +1146,13 @@ namespace SDEngine
                         });
                     // 描画のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
                     RenderPipeline::RenderView render_view =
-                        RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
+                        RenderPipeline::MakeRenderView(*scene_pointer, internal_size.x, internal_size.y, depth_pointer);
+                    if (upscaling)
+                    {
+                        render_view.output_width = WIDTH;
+                        render_view.output_height = HEIGHT;
+                        render_view.temporal_history = &upscale_history;
+                    }
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
                     render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
@@ -1151,7 +1168,10 @@ namespace SDEngine
                     }
                     deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
                                              *material_pointer, output, volume_pointer);
-                    if (overlay)
+                    // shortcut: アップスケール中は深度が内部解像度で出力と大きさが合わないため、Editor Overlay
+                    // を描かない。
+                    // オーバーレイ付きのアップスケールの絵が要るようになったら、出力の大きさの深度を別に持つ。
+                    if (overlay && !upscaling)
                     {
                         // 描画の最後の Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）のパス。
                         RenderPipeline::EditorOverlay* overlay_pointer = overlay.get();

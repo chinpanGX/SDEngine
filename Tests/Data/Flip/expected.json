@@ -1,5 +1,5 @@
 {
-  "mean": 0.159693,
+  "mean": 0.159691,
   "ppd": 67,
-  "source": "https://github.com/NVlabs/flip commit d3ab02a4425eb167d8a4021b382a2bafc6e6c838 (v1.7), src/tests/test.py expected_ldr_mean (images/reference.png, images/test.png)"
+  "source": "https://github.com/NVlabs/flip commit 79675788aa642fbb4732effe2b45b082ff4c4d52 (v1.6), src/tests/test.py expected_ldr_mean (images/reference.png, images/test.png)"
 }
