@@ -22,6 +22,12 @@ $Utf8 = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = $Utf8
 # Codex の sandbox の中では MSBuild の FileTracker がアクセス拒否で落ちる（MSB4018）。環境変数で MSBuild のプロパティとして渡し、追跡を切る。
 $env:TrackFileAccess = 'false'
+# 利用者の config.toml は読まない（Fast の段、プラグインと MCP のツールの定義で、枠を余計に使うため）。モデルの名前だけ借りる。
+$Model = (Select-String -Path (Join-Path $HOME '.codex\config.toml') -Pattern '^model\s*=\s*"(.+)"' -ErrorAction SilentlyContinue | Select-Object -First 1).Matches.Groups[1].Value
+# Windows では elevated の sandbox を指定しないと、workspace-write が read-only に落ちる。
+$Base = @('--ignore-user-config', '-c', 'windows.sandbox="elevated"') + $(if ($Model) { @('-m', $Model) } else { @() })
+# 実装者のセッション。直しは同じセッションを続きで使い、作業の計画とコードを読み直さない。
+$script:ImplSession = $null
 $Common = @"
 必ず $WorkTree で作業し、C:\Work\SDEngine（main）には書き込まない（読むのと Tools、docs/tools のスクリプトを呼ぶのはよい）。
 git の commit、checkout、stash、push はしない。コミットは呼び出し元のスクリプトが行う。
@@ -29,17 +35,26 @@ git の commit、checkout、stash、push はしない。コミットは呼び出
 テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で通さない。返事は日本語。
 "@
 
-function Invoke-Codex([string]$Step, [string]$Sandbox, [string]$Effort, [string]$Schema, [string]$Prompt) {
+function Invoke-Codex([string]$Step, [string]$Sandbox, [string]$Effort, [string]$Schema, [string]$Prompt, [string]$Resume) {
     $n = @(Get-ChildItem $LogDir -Filter "$Id-$Step-*.json" -ErrorAction SilentlyContinue).Count + 1
     $out = Join-Path $LogDir "$Id-$Step-$n.json"
     $log = Join-Path $LogDir "$Id-$Step-$n.log"
-    Write-Host "codex $Step $n 開始 $(Get-Date -Format HH:mm)"
-    $dirs = if ($Sandbox -eq 'workspace-write') { @('--add-dir', $env:TEMP) } else { @() }
-    ($Prompt + "`n" + $Common) | codex exec -C $WorkTree -s $Sandbox @dirs -c "model_reasoning_effort=$Effort" --output-schema (Join-Path $Skill $Schema) -o $out - *> $log
+    Write-Host "codex $Step $n 開始 $(Get-Date -Format HH:mm)$(if ($Resume) { "（続き $Resume）" })"
+    $opts = $Base + @('-c', "model_reasoning_effort=$Effort", '--output-schema', (Join-Path $Skill $Schema), '-o', $out)
+    if ($Resume) {
+        # resume は -C、-s、--add-dir を持たないので、作業場所と sandbox を設定で渡す。
+        $a = @('exec', 'resume') + $opts + @('-c', "sandbox_mode=`"$Sandbox`"", '-c', "sandbox_workspace_write.writable_roots=['$env:TEMP']", $Resume, '-')
+    } else {
+        $dirs = if ($Sandbox -eq 'workspace-write') { @('--add-dir', $env:TEMP) } else { @() }
+        $a = @('exec', '-C', $WorkTree, '-s', $Sandbox) + $dirs + $opts + @('-')
+    }
+    Push-Location $WorkTree
+    try { ($Prompt + "`n" + $Common) | codex @a *> $log } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "codex $Step が失敗した（$log）" }
     $json = Get-Content $out -Raw -Encoding utf8 | ConvertFrom-Json
+    $session = (Select-String -Path $log -Pattern 'session id: (\S+)' | Select-Object -First 1).Matches.Groups[1].Value
     Write-Host "codex $Step $n 終了 $(Get-Date -Format HH:mm) → $out"
-    return @{ Json = $json; Path = $out }
+    return @{ Json = $json; Path = $out; Session = $session }
 }
 
 function Get-TreeState { ((git -C $WorkTree status --porcelain) -join "`n") + (git -C $WorkTree diff | Out-String) }
@@ -51,7 +66,7 @@ function Invoke-Verify([string]$Previous) {
         $files = (git -C $WorkTree diff --name-only HEAD) -join ', '
         $extra = "前の結果: $Previous 。直しが触ったファイル: $files 。FAIL だった条件と、直しが触ったファイルに関係する条件のテストだけを実行し、ほかの PASS は「PASS（前の結果）」と書く（D-PH-51）。"
     }
-    $r = Invoke-Codex 'verify' 'workspace-write' 'medium' 'verify-schema.json' @"
+    $r = Invoke-Codex 'verify' 'workspace-write' 'low' 'verify-schema.json' @"
 あなたは動作検証の担当。要件 ID: $Id 、worktree: $WorkTree 。
 作業の計画 $WorkTree\docs\実装計画\<番号>_<名前>\$Id.md の「動作検証」の節と、計画が指す仕様書のその要件の受け入れ条件、docs\development-rules.md の §2.1〜§2.2 だけを読む（rg -n で節を探し、全体を読まない）。
 全体のテスト（Run-Tests.ps1、RunTests.bat）は回さない。docs\rules\build-and-test.md の「絞り方」で、関係するプロジェクトのビルド（pwsh -NoProfile -File $WorkTree\Tools\sd.ps1 build -Project <名前>）と、受け入れ条件にあるテストだけを Debug で実行する（doctest は -tc/-ts、xUnit と UI 自動化は --filter）。画像テストは回さない。L2 の画像が要る条件は「未検証」でよい。
@@ -62,7 +77,15 @@ function Invoke-Verify([string]$Previous) {
 }
 
 function Invoke-Implementer([string]$Kind, [string]$Detail) {
-    $r = Invoke-Codex $Kind 'workspace-write' 'high' 'impl-schema.json' @"
+    if ($script:ImplSession) {
+        # 同じ実装者の続き。手順と作業の計画は読んだあとなので、直す内容だけを渡す。
+        $r = Invoke-Codex $Kind 'workspace-write' 'medium' 'impl-schema.json' @"
+続き。種類: $Kind
+補足: $Detail
+前と同じ手順で直し、最後の返事は同じ JSON の形で返す。
+"@ $script:ImplSession
+    } else {
+        $r = Invoke-Codex $Kind 'workspace-write' 'medium' 'impl-schema.json' @"
 $Skill\implementer.md を読み、その手順に従う。あなたは実装者。
 種類: $Kind
 要件 ID: $Id
@@ -71,6 +94,8 @@ worktree: $WorkTree
 下調べ（Build\brief\$Id.md）が無ければ、作業の計画と触るコードを自分で調べる。
 最後の返事は、手順の「報告」の中身を渡した JSON の形で返す。summary はコミットの 1 行目にする文（何をしたか。日本語）。
 "@
+    }
+    if ($r.Session) { $script:ImplSession = $r.Session }
     return $r
 }
 
