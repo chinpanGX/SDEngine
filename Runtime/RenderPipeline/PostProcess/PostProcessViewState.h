@@ -93,6 +93,12 @@ namespace SDEngine::RenderPipeline
         bool lookup_warned = false;
         RenderGraph::TextureHandle lookup_output;
         RenderGraph::TextureHandle final_input; // Final が読む（Color Lookup があればその出力、無ければ Uber の出力）
+        // FXAA。fxaa は呼び出し側が AddPostProcessPasses の前に毎フレーム入れる。true なら、Final は
+        // final_fxaa_input で fxaa_input に書き、FXAA のパスが final_fxaa（FinalFxaa.hlsl）で出力に書く。
+        bool fxaa = false;
+        RenderGraph::TextureHandle fxaa_input;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_fxaa_input;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> final_fxaa;
         // 同梱の Film Grain のノイズ（FilmGrainLookup の 0〜9）の SRV の番号。引いたら grain_loaded
         // を立てる（毎フレーム パスを作らないため）。
         std::array<uint32_t, 10> grain_lookup_srv{};

@@ -1,4 +1,10 @@
 fileFormatVersion: 2
 guid: 59faa155ab7a4d62a4fbcc2c853004fa
 ModelImporter:
-  subAssets: []
+  subAssets:
+  - type: Mesh
+    name: "Grass_1_B_Color1"
+    fileID: 4300000
+  - type: Material
+    name: "forest"
+    fileID: 2100000

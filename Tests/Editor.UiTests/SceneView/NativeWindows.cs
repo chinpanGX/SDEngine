@@ -76,6 +76,33 @@ internal static class NativeWindows
         return found;
     }
 
+    /// <summary>プロセスの最上位の窓の子孫のうち、クラス名が一致する窓をすべて返す（Scene View と Game View の子ウィンドウを分けるため）。</summary>
+    public static List<IntPtr> FindAllDescendantsInProcess(int processId, string className)
+    {
+        var found = new List<IntPtr>();
+        EnumWindows((top, _) =>
+        {
+            GetWindowThreadProcessId(top, out var owner);
+            if (owner == (uint)processId)
+            {
+                EnumChildWindows(top, (handle, _) =>
+                {
+                    var name = new System.Text.StringBuilder(256);
+                    if (GetClassName(handle, name, name.Capacity) > 0 && name.ToString() == className)
+                    {
+                        found.Add(handle);
+                    }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    /// <summary>窓が見えているか（親が隠れていれば false）。</summary>
+    public static bool IsVisible(IntPtr handle) => IsWindowVisible(handle);
+
     /// <summary>窓が属する最上位の窓（メインの窓か、フロートの窓）。</summary>
     public static IntPtr GetRootWindow(IntPtr handle) => GetAncestor(handle, 2);
 

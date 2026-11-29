@@ -27,6 +27,7 @@ namespace SDEngine::Scene
     {
         None = 0,
         TemporalAntiAliasing = 1,
+        FastApproximateAntiAliasing = 2,
     };
 
     // カメラ（データだけ）。field_of_view は度（縦）。volume_mask は、Volume のエンティティの Layer が

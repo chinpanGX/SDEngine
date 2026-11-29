@@ -59,6 +59,7 @@
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
 #include "RenderPipeline/PostProcess/Overrides/ColorLookup.h"
 #include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
+#include "RenderPipeline/PostProcess/FinalPass.h"
 #include "RenderPipeline/PostProcess/LookupTextures.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
@@ -1358,6 +1359,8 @@ namespace SDEngine::RenderPipeline
                                   ViewRenderState* view_state)
     {
         this->active_post = view_state != nullptr ? view_state->post_state.get() : this->post_state.get();
+        // 後処理を飛ばしたフレームで、前のグラフのハンドルを返さないように消しておく。
+        this->active_post->final_input = {};
         Check(view.depth != nullptr, "RenderView の深度が空");
         Check(view.depth->GetWidth() == view.width && view.depth->GetHeight() == view.height,
               "RenderView の大きさと深度の大きさが違う");
@@ -1578,6 +1581,7 @@ namespace SDEngine::RenderPipeline
                 this->active_post->background_depth = d.targets.depth;
                 this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
                 this->active_post->taa_inputs.depth = d.targets.depth;
+                this->active_post->fxaa = SelectFinalPassFeatures(view).fxaa;
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
                                      *this->active_post, view.IsUpscaling() ? view.output_width : d.width,
                                      view.IsUpscaling() ? view.output_height : d.height, d.camera_ev100, d.dither,
@@ -1651,6 +1655,11 @@ namespace SDEngine::RenderPipeline
     RenderGraph::TextureHandle DeferredRenderer::GetSceneColor() const noexcept
     {
         return this->data.scene_color;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetFinalInput() const noexcept
+    {
+        return this->active_post != nullptr ? this->active_post->final_input : RenderGraph::TextureHandle{};
     }
 
     const GBufferTargets& DeferredRenderer::GetGBufferTargets() const noexcept

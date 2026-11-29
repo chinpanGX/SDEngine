@@ -147,6 +147,12 @@ namespace SDEngine
         std::optional<std::string> capture_texture;
         // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。
         bool play = false;
+        // --scene のとき、シーンの全 TimeOfDay の Day Length をこの秒にする（通し再生用）。--play と --fixed-delta
+        // があり --frames が無ければ、時刻 0 から 1 までのフレーム数 round(day_length / fixed_delta) + 1 を描く。
+        std::optional<double> day_length;
+        // --play のとき、毎フレームの NaN と Inf の数、平均輝度、ボーンの回転の変化をこの CSV
+        // に書き、全フレームを判定する。
+        std::optional<std::filesystem::path> frame_stats_path;
     };
 
     // 設定の名前（起動の引数の名前から "--" を除いたもの。今は "barrier-mode" と "render-scale"）と値から、options
