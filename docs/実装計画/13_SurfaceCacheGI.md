@@ -16,7 +16,7 @@ DXR の基盤、パストレーサ、SCGI、Lighting ウィンドウ、GI のデ
 | SCGI オーバーライドの項目 | FR-GI-05 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-05.md) 受け入れ条件のテストは Debug で PASS。毎フレームのヒープ確保 0 は Release で未検証。SurfaceCacheAccuracyTests の 2 件（0.2297 > 0.15、0.0612 > 0.02）は FR-GI-04 から落ちたままで、許容値は変えていない。 | 実装済み・未検証 |
 | スキニングメッシュの BLAS 更新 | FR-GI-06 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-06.md) 条件 1〜3 は Debug の doctest で PASS（不一致 0/65536）。画像テストと NFR-11 の Release は未検証。BlasUpdatePass は RaytracingScene が本番に未配線のため DeferredRenderer に未登録。 | 実装済み・未検証 |
 | GI デバッグパネル | FR-DBG-11 | [29_RenderingDebugger](../仕様書/エディタ/29_RenderingDebugger.md) | [作業の計画](13_SurfaceCacheGI/FR-DBG-11.md) 画像 5 枚は Codex の承認待ち。Scene View のクリックから選ぶ画素への配線は Picked に座標が無く未接続（OnClicked の口まで）。 保留: Scene View のクリック座標を GI/selectedPixel へ届ける経路が docs に無い（Picked に座標が無い。D-EDT-16 と 29 §249 の食い違い）。利用者の判断待ち | 実装済み・未検証 |
-| Realtime GI の状態パネル | FR-LGT-02 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-02.md) 受け入れ条件のテストは PASS。SCGI 精度テストは許容値超え（0.2347 > 0.15）のまま（D-TST-23）。NFR-11 の Release 確認と目視確認は未検証。 | 実装済み・未検証 |
+| Realtime GI の状態パネル | FR-LGT-02 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-02.md) 受け入れ条件のテストは PASS。SCGI 精度テストは許容値超え（0.2347 > 0.15）のまま（D-TST-23）。NFR-11 の Release 確認と目視確認は未検証。 保留: Realtime GI の Disabled 状態（D-DOC-122）の元になる、Renderer Feature ごとの有効の印が、Render Pipeline Asset のデータ（FR-INS-09）に無い。25_Inspector.md の図のチェックだけが根拠で、アセットの形を変えるかは利用者の判断待ち。 | 実装済み・未検証 |
 | Active Override の表示 | FR-LGT-03 | [30_LightingとGameView](../仕様書/エディタ/30_LightingとGameView.md) | [作業の計画](13_SurfaceCacheGI/FR-LGT-03.md) | 未着手 |
 
 ## 作業の単位（D-PH-56）
