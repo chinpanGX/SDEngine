@@ -118,6 +118,7 @@
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureHistogramTests.cpp" />
+    <ClCompile Include="RenderPipeline\FrameStatisticsGpuTests.cpp" />
     <ClCompile Include="RenderPipeline\BackgroundFillTests.cpp" />
     <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
@@ -240,6 +241,10 @@
     <ClCompile Include="Runtime\CommandLineTests.cpp" />
     <!-- Runtime.exe の引数の読み取り。.exe は参照できないので、1 つだけ同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />

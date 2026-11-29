@@ -257,3 +257,31 @@ TEST_CASE("--compare-variants reads the setting and two values and checks them")
     CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "barrier-mode=legacy,fast"}).has_value());
     CHECK_FALSE(Parse({"--compare-variants", "barrier-mode=legacy,enhanced"}).has_value());
 }
+
+// デモの通し再生の引数。
+TEST_CASE("play with day length and fixed delta derives the frame count from time 0 to 1")
+{
+    const auto options =
+        Parse({"--scene", "demo_outdoor", "--play", "--day-length", "60", "--fixed-delta", "0.0333333"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->day_length.has_value());
+    CHECK(*options->day_length == doctest::Approx(60.0));
+    CHECK(options->frame_count == 1801);
+    // --frames があれば、そちらを使う。
+    const auto explicit_frames = Parse(
+        {"--scene", "demo_outdoor", "--play", "--day-length", "60", "--fixed-delta", "0.0333333", "--frames", "5"});
+    REQUIRE(explicit_frames.has_value());
+    CHECK(explicit_frames->frame_count == 5);
+    // 数でない値、0 以下の値は止める。
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "abc"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "0"}).has_value());
+}
+
+TEST_CASE("frame stats without play is an argument error")
+{
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--frame-stats", "out.csv"}).has_value());
+    const auto options = Parse({"--scene", "demo_outdoor", "--play", "--frame-stats", "out.csv"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->frame_stats_path.has_value());
+    CHECK(*options->frame_stats_path == std::filesystem::path("out.csv"));
+}

@@ -205,6 +205,10 @@ if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
 >> "%LOG%" echo ===== L1 Runtime.exe startup =====
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --frames 3 --debug-layer >> "%LOG%" 2>&1
 call :record "L1 Runtime.exe draws 3 frames with no Debug Layer errors or warnings"
+rem Demo v1 run through one day (FR-DEMO-01): no NaN/Inf, 0 < mean luminance < 1, flicker within tolerance, bones move.
+>> "%LOG%" echo ===== L2 demo run =====
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene demo_outdoor --play --fixed-delta 0.0166667 --day-length 2 --frames 121 --frame-stats "%BUILD%\demo-run.csv" >> "%LOG%" 2>&1
+call :record "L2 demo run (demo_outdoor, one day, frame stats in %BUILD%\demo-run.csv)"
 goto :runtimedone
 :skipruntime
 >> "%OUT%" echo [SKIP] L1 Runtime.exe startup - Runtime.exe build failed

@@ -100,6 +100,7 @@
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
+#include "Runtime/DemoRunStats.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
 #include "Runtime/ModelLibrary.h"
@@ -130,6 +131,28 @@ namespace SDEngine::App
         camera.near_plane = radius * 0.01f;
         camera.far_plane = radius * 10;
         return camera;
+    }
+
+    // 通し再生の、隣り合うフレームの平均輝度の差の許容値。tolerances.json に無いときは 0.1。
+    float ReadDemoFlickerTolerance()
+    {
+        constexpr float FALLBACK = 0.1f;
+        std::ifstream stream(SDEngine::GetTestDataDirectory().parent_path() / "tolerances.json", std::ios::binary);
+        if (!stream)
+        {
+            return FALLBACK;
+        }
+        const nlohmann::json json = nlohmann::json::parse(stream, nullptr, false);
+        if (json.is_discarded())
+        {
+            return FALLBACK;
+        }
+        const auto found = json.find("demo_flicker_max_luminance_delta");
+        if (found == json.end() || !found->is_object() || !found->contains("value") || !found->at("value").is_number())
+        {
+            return FALLBACK;
+        }
+        return found->at("value").get<float>();
     }
 
     // --pass-timings の JSON を書く。パスごとの平均、合計、フレームの差、比、アダプタ名、判定。
@@ -230,6 +253,15 @@ namespace SDEngine::App
         request.animation_time = options.animation_time;
         request.play = options.play;
         request.fixed_delta = options.fixed_delta;
+        SDEngine::DemoRunStats demo_run_stats;
+        if (options.day_length)
+        {
+            request.day_length = static_cast<float>(*options.day_length);
+        }
+        if (options.frame_stats_path)
+        {
+            request.demo_run_stats = &demo_run_stats;
+        }
         request.capture_motion_vectors = options.capture_texture == "MotionVectors";
         if (options.resolution)
         {
@@ -299,6 +331,23 @@ namespace SDEngine::App
         const uint32_t warnings = (*device)->GetDebugWarningCount();
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+        if (options.frame_stats_path)
+        {
+            if (const auto written = SDEngine::WriteDemoRunCsv(demo_run_stats, *options.frame_stats_path); !written)
+            {
+                SDEngine::LogError(written.error());
+                return SDEngine::ExitCode::FAIL;
+            }
+            const SDEngine::DemoRunVerdict verdict = SDEngine::JudgeDemoRun(demo_run_stats, ReadDemoFlickerTolerance());
+            SDEngine::LogInfo(std::format("通し再生: {}（隣のフレームの平均輝度の差の最大 {:.4f}）{}",
+                                          verdict.passed ? "PASS" : "FAIL", verdict.max_luminance_delta,
+                                          verdict.reason));
+            if (!verdict.passed)
+            {
+                // CSV は書いたので、どのフレームで落ちたかはそこから読める。
+                return SDEngine::ExitCode::FAIL;
+            }
+        }
 
         if (options.pix_capture)
         {

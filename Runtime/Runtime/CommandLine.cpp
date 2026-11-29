@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <format>
 
 #include <nlohmann/json.hpp>
@@ -152,7 +153,7 @@ namespace SDEngine
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
-                     argument == "--report-exposure")
+                     argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -187,6 +188,20 @@ namespace SDEngine
                         return std::unexpected(std::format("--fixed-delta の値が数でない: {}", *value));
                     }
                     options.fixed_delta = seconds;
+                }
+                else if (argument == "--day-length")
+                {
+                    double seconds = 0.0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), seconds);
+                    if (error != std::errc() || end != value->data() + value->size() || !(seconds > 0.0))
+                    {
+                        return std::unexpected(std::format("--day-length の値が正の数でない: {}", *value));
+                    }
+                    options.day_length = seconds;
+                }
+                else if (argument == "--frame-stats")
+                {
+                    options.frame_stats_path = std::filesystem::path(*value);
                 }
                 else if (argument == "--capture-texture")
                 {
@@ -416,6 +431,23 @@ namespace SDEngine
         if (options.compare_variants && (options.capture_path || options.compare_path))
         {
             return std::unexpected("--compare-variants は --capture と --compare とは一緒に使えない");
+        }
+        if (options.day_length && !options.scene)
+        {
+            return std::unexpected("--day-length は --scene と一緒に使う");
+        }
+        if (options.frame_stats_path && !(options.scene && options.play))
+        {
+            return std::unexpected("--frame-stats は --scene と --play と一緒に使う");
+        }
+        // 通し再生は、--frames が無ければ時刻 0 から 1 までを描く（最初と最後のフレームを含む）。
+        if (options.play && options.day_length && options.fixed_delta && options.frame_count == 0)
+        {
+            if (!(*options.fixed_delta > 0.0))
+            {
+                return std::unexpected("--day-length からフレーム数を決めるには、--fixed-delta が正の数であること");
+            }
+            options.frame_count = static_cast<uint32_t>(std::round(*options.day_length / *options.fixed_delta)) + 1;
         }
         if (options.scene_file && !options.scene)
         {

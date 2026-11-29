@@ -157,6 +157,7 @@
     <ClCompile Include="Passes\DebugViewPass.cpp" />
     <ClCompile Include="Passes\WireframePass.cpp" />
     <ClCompile Include="Exposure.cpp" />
+    <ClCompile Include="FrameStatistics.cpp" />
     <ClCompile Include="ClusterGrid.cpp" />
     <ClCompile Include="PunctualLights.cpp" />
     <ClCompile Include="Passes\ClusteredLightCullingPass.cpp" />
@@ -197,6 +198,7 @@
     <ClInclude Include="Passes\DebugViewPass.h" />
     <ClInclude Include="Passes\WireframePass.h" />
     <ClInclude Include="Exposure.h" />
+    <ClInclude Include="FrameStatistics.h" />
     <ClInclude Include="ClusterGrid.h" />
     <ClInclude Include="PunctualLights.h" />
     <ClInclude Include="LightingStats.h" />

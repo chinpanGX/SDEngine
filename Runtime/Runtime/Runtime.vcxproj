@@ -55,6 +55,7 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="CommandLine.cpp" />
+    <ClCompile Include="DemoRunStats.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="VariantComparison.cpp" />
     <ClCompile Include="TestScenes.cpp" />
@@ -90,6 +91,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="DemoRunStats.h" />
     <ClInclude Include="App\AppCommon.h" />
     <ClInclude Include="App\EditorConnection.h" />
     <ClInclude Include="App\DebugTools.h" />
