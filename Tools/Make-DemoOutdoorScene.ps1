@@ -1,7 +1,7 @@
 # Assets/Scenes/demo_outdoor.scene と、そのシーンが使う材質、Volume Profile、.meta を作る（FR-DEMO-01）。
 # 原点に VRM のキャラクター（Animator に待機と歩き、ClipKeyInput）、地面、まわりに KayKit の森の小物（半径 4〜15 m）と
 # 建物（半径 25〜50 m、6 倍）、Directional Light と Time Of Day、Global Volume（空と自動露出）、OrbitCamera の付いたカメラ。
-# 南（-Z）の ±45° には何も置かない（カメラの初めの向きの前を空けるため）。配置は固定のシードで毎回同じになる。
+# 南（-Z）の ±45° には何も置かない（太陽の通り道の空を見せるため。43_資材 §3.2）。配置は固定のシードで毎回同じになる。
 # 使う .gltf の .meta の subAssets を、glTF の JSON から埋める（guid は変えない）。
 # 使い方: pwsh -NoProfile -File Tools/Make-DemoOutdoorScene.ps1
 $ErrorActionPreference = 'Stop'
@@ -10,6 +10,7 @@ $utf8 = New-Object System.Text.UTF8Encoding $false
 function Write-Lf($path, $text) { [System.IO.File]::WriteAllText($path, ($text -replace "`r`n", "`n"), $utf8) }
 $inv = [Globalization.CultureInfo]::InvariantCulture
 function F($v) { ([double]$v).ToString('0.######', $inv) }
+# GameObject の fileID は GUID の下位 64 bit になるので、区別する印（d1、d2、d3）を下位 64 bit にも入れる。
 function Guid-Of($prefix, $i) { $prefix + ('{0:x8}' -f $i) }
 function Meta-Guid($path) { [regex]::Match([System.IO.File]::ReadAllText($path), 'guid: (\w+)').Groups[1].Value }
 
@@ -67,7 +68,7 @@ for ($i = 0; $i -lt $n; $i++) {
     $comps = @($tr, $vr)
     if ($i -eq $animRoot) { $comps += 5000, 5001 }
     if ($null -ne $node.skin -and $null -ne $node.mesh) { $comps += $sk }
-    Add-GameObject $go (Guid-Of 'd10000000000000000000000' $i) $name $comps
+    Add-GameObject $go (Guid-Of 'd100000000000000d1000000' $i) $name $comps
     $children = if ($kids.Count) { '[' + (($kids | ForEach-Object { "{fileID: $(2000 + $_)}" }) -join ', ') + ']' } else { '[]' }
     $father = if ($parent[$i] -ge 0) { 2000 + $parent[$i] } else { 0 }
     # glTF（右手系）からの変換: z を反転し、回転の x と y を反転する。
@@ -89,21 +90,21 @@ for ($i = 0; $i -lt $n; $i++) {
 $charHeight = ($vrm.meshes | ForEach-Object { $_.primitives } | ForEach-Object { $vrm.accessors[$_.attributes.POSITION].max[1] } | Measure-Object -Maximum).Maximum
 
 # --- カメラ、光、時刻、Volume、地面
-Add-GameObject 1 'd2000000000000000000000000000001' 'Main Camera' @(11, 12, 13)
+Add-GameObject 1 'd200000000000000d200000000000001' 'Main Camera' @(11, 12, 13)
 Add-Transform 11 1 @(0, 1.6, -5) @(-0.0871557, 0, 0, 0.9961947) $one '[]' 0
 [void]$sb.Append("--- !u!20 &12`nCamera:`n  serializedVersion: 1`n  m_GameObject: {fileID: 1}`n  m_Enabled: 1`n  m_Projection: 0`n  m_FieldOfView: 60`n  m_NearClipPlane: 0.1`n  m_FarClipPlane: 1000`n  m_VolumeMask: 4294967295`n  m_Aperture: 16`n  m_ShutterSpeed: 0.005`n  m_Iso: 200`n")
 [void]$sb.Append("--- !u!114 &13`nMonoBehaviour:`n  serializedVersion: 1`n  m_GameObject: {fileID: 1}`n  m_TypeName: `"OrbitCamera`"`n  m_Target: {fileID: $charGo}`n")
-Add-GameObject 3 'd2000000000000000000000000000003' 'Directional Light' @(31, 32)
+Add-GameObject 3 'd200000000000000d200000000000003' 'Directional Light' @(31, 32)
 Add-Transform 31 3 @(0, 3, 0) @(0, 0.8870108, 0.4617486, 0) $one '[]' 0
 [void]$sb.Append("--- !u!108 &32`nLight:`n  serializedVersion: 1`n  m_GameObject: {fileID: 3}`n  m_Enabled: 1`n  m_Type: 1`n  m_Color: {r: 1, g: 1, b: 1, a: 1}`n  m_Intensity: 20000`n  m_ShadowType: 1`n")
-Add-GameObject 5 'd2000000000000000000000000000005' 'Time Of Day' @(51, 52)
+Add-GameObject 5 'd200000000000000d200000000000005' 'Time Of Day' @(51, 52)
 Add-Transform 51 5 $zero $identity $one '[]' 0
 [void]$sb.Append("--- !u!114 &52`nMonoBehaviour:`n  serializedVersion: 1`n  m_GameObject: {fileID: 5}`n  m_TypeName: `"TimeOfDay`"`n  m_Time: 0`n  m_DayLength: 120`n  m_SunSource: {fileID: 3}`n  m_OrbitTilt: 35`n")
-Add-GameObject 9 'd2000000000000000000000000000009' 'Global Volume' @(91, 92)
+Add-GameObject 9 'd200000000000000d200000000000009' 'Global Volume' @(91, 92)
 Add-Transform 91 9 $zero $identity $one '[]' 0
 [void]$sb.Append("--- !u!114 &92`nMonoBehaviour:`n  serializedVersion: 1`n  m_GameObject: {fileID: 9}`n  m_TypeName: `"Volume`"`n  m_Enabled: 1`n  m_Mode: 0`n  m_Shape: 0`n  m_BlendDistance: 0`n  m_Weight: 1`n  m_Priority: 0`n  m_Profile: `"Assets/Scenes/demo_outdoor.volumeprofile`"`n  m_Center: {x: 0, y: 0, z: 0}`n  m_Size: {x: 1, y: 1, z: 1}`n  m_Radius: 0.5`n")
 $groundGuid = 'de000000000000000000000000000003'
-Add-GameObject 2 'd2000000000000000000000000000002' 'Ground' @(21, 22, 23)
+Add-GameObject 2 'd200000000000000d200000000000002' 'Ground' @(21, 22, 23)
 Add-Transform 21 2 $zero $identity @(100, 1, 100) '[]' 0
 [void]$sb.Append("--- !u!33 &22`nMeshFilter:`n  serializedVersion: 1`n  m_GameObject: {fileID: 2}`n  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 0}`n")
 [void]$sb.Append("--- !u!23 &23`nMeshRenderer:`n  serializedVersion: 1`n  m_GameObject: {fileID: 2}`n  m_Enabled: 1`n  m_Materials:`n  - {fileID: 2100000, guid: $groundGuid, type: 2}`n")
@@ -136,7 +137,7 @@ function Add-Prop($file, $radiusMin, $radiusMax, $scale) {
     $yaw = $rng.NextDouble() * 2 * [Math]::PI
     $k = $script:placed; $script:placed++
     $go = 10000 + 4 * $k
-    Add-GameObject $go (Guid-Of 'd30000000000000000000000' $k) ($file.BaseName) @(($go + 1), ($go + 2), ($go + 3))
+    Add-GameObject $go (Guid-Of 'd300000000000000d3000000' $k) ($file.BaseName) @(($go + 1), ($go + 2), ($go + 3))
     Add-Transform ($go + 1) $go @(($radius * [Math]::Sin($angle)), 0, ($radius * [Math]::Cos($angle))) @(0, [Math]::Sin($yaw / 2), 0, [Math]::Cos($yaw / 2)) @($scale, $scale, $scale) '[]' 0
     # shortcut: glTF の最初のメッシュだけを置き、ノードの変換は使わない。複数メッシュの小物を使うときは、ノードごとに子を作る。
     [void]$sb.Append("--- !u!33 &$($go + 2)`nMeshFilter:`n  serializedVersion: 1`n  m_GameObject: {fileID: $go}`n  m_Mesh: {fileID: 4300000, guid: $($model.Guid), type: 3}`n")

@@ -457,8 +457,13 @@ namespace SDEngine
             options.frame_count = static_cast<uint32_t>(frames) + 1;
         }
         // --scene に .scene のパスを渡したら、テストシーンでなく、そのファイルを開く（デモのシーン）。
-        if (options.scene && options.scene->ends_with(".scene") && !options.scene_file)
+        if (options.scene && options.scene->ends_with(".scene"))
         {
+            // どちらのファイルを開くかを黙って選ばない。
+            if (options.scene_file)
+            {
+                return std::unexpected("--scene に .scene のパスを渡したときは、--scene-file を使わない");
+            }
             options.scene_file = std::filesystem::path(*options.scene);
         }
         if (options.scene_file && !options.scene)

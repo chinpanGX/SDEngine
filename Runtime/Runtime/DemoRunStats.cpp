@@ -5,8 +5,23 @@
 #include <format>
 #include <fstream>
 
+#include "Scene/TimeOfDay.h"
+
 namespace SDEngine
 {
+    float DemoRunFrameTime(float start, uint32_t frame, double fixed_delta, float day_length)
+    {
+        const double length = std::max(day_length, Scene::TimeOfDay::MIN_DAY_LENGTH);
+        const double time = static_cast<double>(start) + static_cast<double>(frame) * fixed_delta / length;
+        // 1 日を回し切ったフレーム（double でも 1 をわずかに越えることがある）は、0 に戻さず 1 にする。
+        constexpr double END_TOLERANCE = 1e-6;
+        if (time <= 1.0 + END_TOLERANCE)
+        {
+            return static_cast<float>(std::min(time, 1.0));
+        }
+        return static_cast<float>(time - std::floor(time));
+    }
+
     DemoRunVerdict JudgeDemoRun(const DemoRunStats& stats, float max_luminance_delta)
     {
         DemoRunVerdict verdict;

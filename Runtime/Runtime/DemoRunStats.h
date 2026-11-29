@@ -14,7 +14,7 @@ namespace SDEngine
     struct DemoFrameRecord
     {
         uint32_t frame = 0;
-        // そのフレームの時刻（TimeOfDay の time。0〜1）。
+        // そのフレームの時刻（TimeOfDay の time。0〜1。1 日を回し切ったフレームは 1）。
         float time = 0.0f;
         uint32_t nan_count = 0;
         uint32_t inf_count = 0;
@@ -45,6 +45,10 @@ namespace SDEngine
     // 全フレームを判定する。(a) NaN と Inf が無い、(b) 0 < 平均輝度 < 1、(c) 隣のフレームとの平均輝度の差が
     // max_luminance_delta 以下、(d) ボーンの回転の変化が下限を超えるフレームがある、のすべてで通る。
     [[nodiscard]] DemoRunVerdict JudgeDemoRun(const DemoRunStats& stats, float max_luminance_delta);
+
+    // 通し再生の frame 番目の時刻（0〜1）。start から fixed_delta 秒ずつ進めた値を double で数え、float の足し算の
+    // 誤差を溜めない。1 日をちょうど回し切った最後のフレームは、0 に戻さず 1 にする（太陽の向きは 0 と同じ）。
+    [[nodiscard]] float DemoRunFrameTime(float start, uint32_t frame, double fixed_delta, float day_length);
 
     // 2 つの回転の間の角度（度。0〜180）。q と -q は同じ回転とみなす。0.01 度ほどの小さな差も測れる。
     [[nodiscard]] float RotationChangeDegrees(const Quaternion& a, const Quaternion& b);

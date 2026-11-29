@@ -303,4 +303,7 @@ TEST_CASE("scene given as a scene file path opens that file")
     const auto named = Parse({"--scene", "test_triangle"});
     REQUIRE(named.has_value());
     CHECK_FALSE(named->scene_file.has_value());
+    // .scene のパスと --scene-file の両方は、どちらかを黙って選ばずに誤りにする。
+    CHECK_FALSE(
+        Parse({"--scene", "Assets/Scenes/demo_outdoor.scene", "--scene-file", "C:/temp/saved.scene"}).has_value());
 }

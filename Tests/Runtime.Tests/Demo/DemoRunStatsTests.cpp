@@ -107,4 +107,27 @@ TEST_SUITE("demo run stats")
             SDEngine::RotationChangeDegrees(identity, {std::sin(angle / 2.0f), 0.0f, 0.0f, std::cos(angle / 2.0f)});
         CHECK(measured == doctest::Approx(0.02f).epsilon(0.05));
     }
+
+    TEST_CASE("demo run frame time starts at the start time and ends at 1 without wrapping")
+    {
+        // デモの通し再生と同じ値: 60 秒で 1 日、1 フレーム 0.0333333 秒、1801 フレーム。
+        constexpr double FIXED_DELTA = 0.0333333;
+        constexpr float DAY_LENGTH = 60.0f;
+        CHECK(SDEngine::DemoRunFrameTime(0.0f, 0, FIXED_DELTA, DAY_LENGTH) == 0.0f);
+        CHECK(SDEngine::DemoRunFrameTime(0.0f, 900, FIXED_DELTA, DAY_LENGTH) == doctest::Approx(0.5f).epsilon(1e-4));
+        const float last = SDEngine::DemoRunFrameTime(0.0f, 1800, FIXED_DELTA, DAY_LENGTH);
+        CHECK(last > 0.9999f);
+        CHECK(last <= 1.0f);
+        // 時刻の並びは、最後まで増え続ける（途中で 0 に戻らない）。
+        float previous = -1.0f;
+        for (uint32_t frame = 0; frame <= 1800; ++frame)
+        {
+            const float time = SDEngine::DemoRunFrameTime(0.0f, frame, FIXED_DELTA, DAY_LENGTH);
+            CHECK(time > previous);
+            previous = time;
+        }
+        // 1 日を越えたぶんは、0〜1 に戻す。
+        CHECK(SDEngine::DemoRunFrameTime(0.5f, 1200, FIXED_DELTA, DAY_LENGTH) ==
+              doctest::Approx(0.16667f).epsilon(1e-3));
+    }
 }

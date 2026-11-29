@@ -1102,11 +1102,18 @@ namespace SDEngine
                 }
                 exposure_state_readback = std::move(*state);
             }
+            // --day-length と --fixed-delta: 時刻をフレーム番号から数え直す。フレーム 0 は始めの時刻（経過時間 0）、
+            // フレーム k は始めから k 回進めた時刻。float を毎フレーム足すと誤差が溜まり、1 日の終わりで 0 に戻る。
+            const bool counts_time_of_day = request.day_length > 0.0f && request.fixed_delta.has_value();
+            std::vector<float> day_start_times;
             if (request.day_length > 0.0f)
             {
                 const float day_length = request.day_length;
-                scene.ForEach<Scene::TimeOfDay>(
-                    [day_length](Scene::Entity entity) { entity.Get<Scene::TimeOfDay>().day_length = day_length; });
+                scene.ForEach<Scene::TimeOfDay>([day_length, &day_start_times](Scene::Entity entity) {
+                    auto& time_of_day = entity.Get<Scene::TimeOfDay>();
+                    time_of_day.day_length = day_length;
+                    day_start_times.push_back(time_of_day.time);
+                });
             }
             // --frame-stats: フレームごとに Final の入力を数え、GPU の完了を待って読む。記録は先に確保する。
             std::unique_ptr<RenderPipeline::FrameStatistics> frame_statistics;
@@ -1144,8 +1151,23 @@ namespace SDEngine
                 const bool playing = is_playing || (play_after_pose && frame >= 1);
                 if (request.fixed_delta)
                 {
-                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing},
-                                      static_cast<float>(*request.fixed_delta));
+                    float delta = static_cast<float>(*request.fixed_delta);
+                    if (counts_time_of_day && frame == 0)
+                    {
+                        delta = 0.0f;
+                    }
+                    else if (counts_time_of_day)
+                    {
+                        // 1 つ前のフレームの時刻に戻してから、システムに 1 回分だけ進めさせる。
+                        size_t index = 0;
+                        scene.ForEach<Scene::TimeOfDay>([&](Scene::Entity entity) {
+                            auto& time_of_day = entity.Get<Scene::TimeOfDay>();
+                            const float previous = DemoRunFrameTime(day_start_times[index++], frame - 1,
+                                                                    *request.fixed_delta, request.day_length);
+                            time_of_day.time = previous >= 1.0f ? 0.0f : previous;
+                        });
+                    }
+                    system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing}, delta);
                 }
                 else
                 {
@@ -1341,14 +1363,23 @@ namespace SDEngine
                                                .nan_count = counted->nan_count,
                                                .inf_count = counted->inf_count,
                                                .mean_luminance = counted->mean_luminance};
-                        bool found = false;
-                        scene.ForEach<Scene::TimeOfDay>([&record, &found](Scene::Entity entity) {
-                            if (!found)
-                            {
-                                record.time = entity.Read<Scene::TimeOfDay>().time;
-                                found = true;
-                            }
-                        });
+                        if (counts_time_of_day && !day_start_times.empty())
+                        {
+                            // シーンの値は 1 日の終わりで 0 に戻るので、数え直した時刻を書く。
+                            record.time = DemoRunFrameTime(day_start_times.front(), frame, *request.fixed_delta,
+                                                           request.day_length);
+                        }
+                        else
+                        {
+                            bool found = false;
+                            scene.ForEach<Scene::TimeOfDay>([&record, &found](Scene::Entity entity) {
+                                if (!found)
+                                {
+                                    record.time = entity.Read<Scene::TimeOfDay>().time;
+                                    found = true;
+                                }
+                            });
+                        }
                         if (demo_character)
                         {
                             record.bone_change_degrees =
@@ -1864,6 +1895,12 @@ namespace SDEngine
             const std::filesystem::path relative = request.scene_file->is_absolute()
                                                        ? request.scene_file->lexically_relative(repo_root)
                                                        : *request.scene_file;
+            // 別のドライブなら lexically_relative は空を返す。リポジトリの外のシーンは、資材の GUID の表を引けない。
+            if (relative.empty() || *relative.begin() == "..")
+            {
+                LogError(std::format("シーンのファイルがリポジトリの外: {}", request.scene_file->generic_string()));
+                return std::unexpected(E_INVALIDARG);
+            }
             TestSceneRequest file_request = request;
             file_request.scene_file = repo_root / relative;
             std::filesystem::path profile = relative;

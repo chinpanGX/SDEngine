@@ -1,15 +1,23 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <doctest/doctest.h>
 
 #include "Common/OrbitReference.h"
+#include "Asset/AssetRegistry.h"
 #include "Common/TestFiles.h"
+#include "Core/Log.h"
 #include "Core/TaskScheduler.h"
+#include "Runtime/AnimationLibrary.h"
+#include "Scene/Animation/AnimationProvider.h"
 #include "Scene/Animator.h"
+#include "Scene/AnimatorPlaybackState.h"
+#include "Scene/AnimatorSystem.h"
 #include "Scene/ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/OrbitCamera.h"
@@ -22,9 +30,11 @@
 #include "Scene/SystemSchedule.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
+#include "Scene/VrmNodeReference.h"
 
-// デモのシーン（demo_outdoor.scene）で、数字キーのクリップの切り替えと、Orbit Camera が動く（CPU の部分）。
-// Game View の表示と、Animator がポーズを混ぜる部分（クリップの実体が要る）は、このテストでは確かめない。
+// デモのシーン（demo_outdoor.scene）で、数字キーのクリップの切り替え、Animator がポーズを書くこと、Orbit Camera
+// が動く（CPU の部分）。 Animator は、Runtime.exe と同じ AnimationLibrary で、同梱の .vrm と .vrma を読む。Game View
+// の表示は、このテストでは確かめない。
 namespace
 {
     namespace Scn = SDEngine::Scene;
@@ -91,6 +101,52 @@ namespace
     {
         return {v.x, v.y, v.z};
     }
+
+    constexpr float FRAME = 1.0f / 60.0f;
+
+    // カテゴリ Animation のログの文を、情報と警告に分けて集める（AnimatorClipSwitchTests と同じ）。
+    struct AnimationLog
+    {
+        std::vector<std::string> info;
+        std::vector<std::string> warnings;
+        SDEngine::LogSinkHandle handle = SDEngine::AddLogSink([this](const SDEngine::LogEntry& entry) {
+            if (entry.category != "Animation")
+            {
+                return;
+            }
+            if (entry.level == SDEngine::LogLevel::Info)
+            {
+                this->info.push_back(entry.message);
+            }
+            else if (entry.level == SDEngine::LogLevel::Warning)
+            {
+                this->warnings.push_back(entry.message);
+            }
+        });
+
+        AnimationLog() = default;
+        AnimationLog(const AnimationLog&) = delete;
+        AnimationLog& operator=(const AnimationLog&) = delete;
+        ~AnimationLog()
+        {
+            SDEngine::RemoveLogSink(this->handle);
+        }
+    };
+
+    // どの終わり方でも、Animator の参照先を外す。
+    struct AnimationProviderReset
+    {
+        AnimationProviderReset(const AnimationProviderReset&) = delete;
+        AnimationProviderReset& operator=(const AnimationProviderReset&) = delete;
+        explicit AnimationProviderReset(Scn::IAnimationProvider* provider)
+        {
+            Scn::SetAnimationProvider(provider);
+        }
+        ~AnimationProviderReset()
+        {
+            Scn::SetAnimationProvider(nullptr);
+        }
+    };
 }
 
 // デモのシーンの Character は、1、2 キーで Current Clip が変わる
@@ -143,4 +199,66 @@ TEST_CASE("demo scene orbit camera circles around Character")
           TOLERANCE);
     CHECK(SDEngine::Tests::RotationError(camera->Read<Scn::Transform>().local_rotation, expected.rotation) <=
           TOLERANCE);
+}
+
+// デモのシーンの Character は、Animator がクリップでポーズを書き、Current Clip を 1 にすると、新しいクリップを時刻 0
+// から流す
+TEST_CASE("demo scene Animator poses Character and restarts clip 1 from time 0")
+{
+    const auto root = SDEngine::Tests::FindRepositoryRoot();
+    SDEngine::Asset::AssetRegistry registry;
+    registry.Scan(root, "Assets");
+    SDEngine::AnimationLibrary library(registry, root);
+    const AnimationProviderReset reset(&library);
+
+    Scn::Scene scene;
+    const auto bytes = SDEngine::Tests::ReadAllBytes(root / "Assets" / "Scenes" / "demo_outdoor.scene");
+    REQUIRE(Scn::LoadSceneYaml(scene, bytes).has_value());
+    Scn::UpdateTransforms(scene);
+
+    std::optional<Scn::Entity> character;
+    std::vector<std::pair<Scn::Entity, Scn::Transform>> nodes;
+    scene.ForEach<Scn::EntityInfo>([&](Scn::Entity entity) {
+        if (!character && entity.Read<Scn::EntityInfo>().name == "Character")
+        {
+            character = entity;
+        }
+    });
+    scene.ForEach<Scn::VrmNodeReference>(
+        [&](Scn::Entity entity) { nodes.emplace_back(entity, entity.Read<Scn::Transform>()); });
+    REQUIRE(character.has_value());
+    REQUIRE(character->Has<Scn::Animator>());
+    REQUIRE(nodes.size() > 10);
+
+    AnimationLog log;
+    Scn::AnimatorSystem system;
+    const auto update = [&](int frames) {
+        for (int i = 0; i < frames; ++i)
+        {
+            Scn::SystemContext context{scene, Scn::FrameTime{FRAME, 0}};
+            system.Update(context);
+        }
+    };
+
+    // クリップ 0 を流すと、骨のノードの回転がシーンの値（フレーム 0）から変わり、再生位置が進む。
+    update(10);
+    size_t changed = 0;
+    for (const auto& [entity, before] : nodes)
+    {
+        if (!(entity.Read<Scn::Transform>().local_rotation == before.local_rotation))
+        {
+            ++changed;
+        }
+    }
+    CHECK(changed > 10);
+    CHECK(character->Read<Scn::AnimatorPlaybackState>().position > 0.0);
+
+    // 切り替えた更新では位置を 0 に戻し、進めない。ログは決まった形の 1 行。
+    character->Get<Scn::Animator>().current_clip = 1;
+    update(1);
+    CHECK(character->Read<Scn::AnimatorPlaybackState>().position == 0.0);
+    REQUIRE(log.info.size() == 1);
+    CHECK(log.info[0] == "Animator: Character clip -> 1");
+    // クリップとレストの姿勢が読めないときの警告が出ていない。
+    CHECK(log.warnings.empty());
 }
