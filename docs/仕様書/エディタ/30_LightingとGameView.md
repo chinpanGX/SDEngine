@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | Lighting ウィンドウ（FR-LGT-01〜03）、Game View（FR-GV-01） |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: Lighting ウィンドウの作る順番の書き方を直した。Lighting と Time Of Day の Sun Source の関係を書いた。D-TOD-04。Environment Intensity と Reflection Intensity の意味を書いた。D-RND-10）（2026-11-22: Active Override の「どの Volume から来たか」の並べ方と、Edit in Inspector が選ぶ Volume を書いた。D-PH-15）（2026-11-22: Environment の値の置き場所を、シーンの RenderSettings（クラス ID 104）のドキュメントにした。D-ENG-61）（2026-11-22: RenderSettings の置き方と項目名を決めた。D-ENG-62） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映。2026-11-22: Lighting ウィンドウの作る順番の書き方を直した。Lighting と Time Of Day の Sun Source の関係を書いた。D-TOD-04。Environment Intensity と Reflection Intensity の意味を書いた。D-RND-10）（2026-11-22: Active Override の「どの Volume から来たか」の並べ方と、Edit in Inspector が選ぶ Volume を書いた。D-PH-15）（2026-11-22: Environment の値の置き場所を、シーンの RenderSettings（クラス ID 104）のドキュメントにした。D-ENG-61）（2026-11-22: RenderSettings の置き方と項目名を決めた。D-ENG-62）（2026-11-30: Realtime GI の Disabled の元を、Renderer Feature の有効の印にした。D-EDT-41） |
 | 作成日 | 2026-11-20 |
 | 出典 | 草案 01 §17（FR-LGT、FR-GV）、02 S-12、S-13、03（D-GI-09、D-GI-10、D-SCOPE-04 ほか）、04 と 06 §3.3（Q-VP-04、Q-VP-05、Q-DBG-05）、未確認事項 U-01、U-03、U-09、[決定記録](../../1次情報/決定記録.md)（D-TOD-04、D-RND-10、D-PH-15、D-ENG-61、D-ENG-62）、作業の計画の決めたこと（[FR-LGT-03](../../実装計画/13_SurfaceCacheGI/FR-LGT-03.md)）。優先順位は 03 > 06 > 01 > 02 > 00。2026-11-21 に、利用者が未確定事項の推奨（notes B の案を含む）を採用した（D-PH-10）。採用した中身は 3.4 節 |
 
@@ -51,7 +51,7 @@ FR-GV-01 の Res は Panel が既定。Panel では指定した Aspect で収ま
 
 Sun Source の参照先を削除しても GUID は保持し、解決できるまでは自動選択する。Directional Light を照度と色の Rec.709 輝度の積で比べ、同値なら Hierarchy で先のライトを選ぶ（FR-LGT-01、FR-RND-05）。（D-DOC-107）
 
-Realtime GI は Renderer Feature の状態を Enabled / Disabled / Not Added で表示し、節が開いてウィンドウが見える間だけ統計を購読する。Open Rendering Debugger は GI タブを開く。Active Override は SCGI の全 9 項目を表示し、数値は小数 3 桁。該当する Volume がなければ Default Profile の値と from: Default を表示し、Edit in Inspector を無効にする（FR-LGT-02、FR-LGT-03）。（D-DOC-122）
+Realtime GI は Renderer Feature の状態を Enabled / Disabled / Not Added で表示し（SCGI の Feature が Render Pipeline Asset の一覧に無ければ Not Added、あって有効の印が false なら Disabled、true なら Enabled。D-EDT-41）、節が開いてウィンドウが見える間だけ統計を購読する。Open Rendering Debugger は GI タブを開く。Active Override は SCGI の全 9 項目を表示し、数値は小数 3 桁。該当する Volume がなければ Default Profile の値と from: Default を表示し、Edit in Inspector を無効にする（FR-LGT-02、FR-LGT-03）。（D-DOC-122）
 
 ## 3. 決定事項
 
@@ -102,6 +102,12 @@ Realtime GI は Renderer Feature の状態を Enabled / Disabled / Not Added で
 |---|---|---|
 | Environment の置き場所（FR-LGT-01） | Environment の値は、シーンの RenderSettings（クラス ID 104）のドキュメントに持つ（Unity と同じ）。RenderSettings は `--- !u!104 &2` で GameObject より前に置き、項目名は Unity の RenderSettings に合わせる（`m_Sun`、`m_AmbientIntensity`、`m_ReflectionIntensity`）。Sky の種類は書かない | D-ENG-61 (6)、D-ENG-62 (2)、(3)（決定記録（11-22）。利用者の回答（2026-11-22）:「おすすめで」「全部おすすめでいいよ」） |
 | Active Override の並べ方と Edit in Inspector（FR-LGT-03） | 「どの Volume から来たか」は、影響の係数が 0 より大きく、SCGI のオーバーライドを持つ Volume を、適用する順に名前で並べる。Edit in Inspector は、最後に適用した Volume を選ぶ。値は、Volume デバッグパネル（FR-DBG-06）と同じ購読（`DebugSubscribe` / `DebugValues`）で、メインカメラと Surface Cache Global Illumination を選んで受ける（D-EDT-16 と同じ） | D-PH-15（決定記録（11-22））、作業の計画の決めたこと（FR-LGT-03）。利用者の指示（2026-11-22）:「これからはすべておすすめどおりで決めて、ループしてほしい」 |
+
+### 3.6 2026-11-30 の決定（決定記録）
+
+| ID | 決定 | 出典 |
+|---|---|---|
+| D-EDT-41（該当部分） | Realtime GI の状態（FR-LGT-02）は、SCGI の Renderer Feature が Render Pipeline Asset の一覧に無ければ Not Added、あって有効の印（`m_RendererFeatures` の要素の `enabled`）が false なら Disabled、true なら Enabled。有効の印は [25_Inspector.md](25_Inspector.md) の S-10 | 決定記録 D-EDT-41（2026-11-30） |
 
 ## 4. 画面
 
