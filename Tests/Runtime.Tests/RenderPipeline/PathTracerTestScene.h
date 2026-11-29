@@ -138,13 +138,14 @@ namespace PathTracerTestSupport
         const std::string red = "6a00000000000000000000000000c0b2";
         const std::string green = "6a00000000000000000000000000c0b3";
         const Float4 identity = {0, 0, 0, 1};
-        // Plane は 10 m 四方。
+        // Plane は 10 m 四方で、表は +y。ラスタライズは裏面を捨てるので、どの面も表を箱の内側へ向ける
+        // （.scene の回転と同じ。パストレーサは両面なので向きに依らない）。
         const Float3 wall = {0.55f, 0.55f, 0.55f};
         RenderScene scene;
         AddMesh(scene, PLANE_MESH, MakeWorld(wall, identity, {0, 0, 2.75f}), white);
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, identity, {0, 5.5f, 2.75f}), white);
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({1, 0, 0}, 90), {0, 2.75f, 5.5f}), white);
-        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({0, 0, 1}, 90), {-2.75f, 2.75f, 2.75f}), red);
+        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({0, 0, 1}, 180), {0, 5.5f, 2.75f}), white);
+        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({1, 0, 0}, -90), {0, 2.75f, 5.5f}), white);
+        AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({0, 0, 1}, -90), {-2.75f, 2.75f, 2.75f}), red);
         AddMesh(scene, PLANE_MESH, MakeWorld(wall, AxisAngle({0, 0, 1}, 90), {2.75f, 2.75f, 2.75f}), green);
         AddMesh(scene, CUBE_MESH, MakeWorld({1.65f, 3.3f, 1.65f}, AxisAngle({0, 1, 0}, 17), {-0.9f, 1.65f, 3.5f}),
                 white);
