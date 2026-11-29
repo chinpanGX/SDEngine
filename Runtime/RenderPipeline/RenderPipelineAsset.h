@@ -9,6 +9,7 @@
 
 #include "Asset/RenderPipelineAssetDesc.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
+#include "RenderPipeline/Upscale/UpscaleSettings.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 
 namespace SDEngine::Asset
@@ -40,6 +41,9 @@ namespace SDEngine::RenderPipeline
 
         // Shadows の値を ShadowSettings にして返す。範囲外の値（分割 0、解像度 0 など）は、動くように丸める。
         [[nodiscard]] ShadowSettings GetShadowSettings() const;
+
+        // Render Scale と Upscaler Priority を返す。並びの知らない値は飛ばす。
+        [[nodiscard]] UpscaleSettings GetUpscaleSettings() const;
 
       private:
         Asset::RenderPipelineAssetDesc desc;

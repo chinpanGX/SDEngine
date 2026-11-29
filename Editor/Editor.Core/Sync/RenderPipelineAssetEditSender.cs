@@ -74,5 +74,14 @@ public sealed class RenderPipelineAssetEditSender : IDisposable
             }
             yield return ("m_RendererFeatures", array);
         }
+        if (!a.UpscalerPriority.SequenceEqual(b.UpscalerPriority))
+        {
+            var array = new JsonArray();
+            foreach (var kind in b.UpscalerPriority)
+            {
+                array.Add(JsonValue.Create(kind));
+            }
+            yield return ("upscalerPriority", array);
+        }
     }
 }

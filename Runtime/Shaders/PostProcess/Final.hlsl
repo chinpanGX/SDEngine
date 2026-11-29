@@ -104,7 +104,16 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
         // shortcut: 深度を書かない透明の物体、Bloom のにじみ、レンズの歪みは、背景の画素では上書きされて見えない、
         // 問題になったら、背景を透明のパスの前に Scene Color へ書いて、露出とトーンマップの逆変換を掛ける形に直す。
         Texture2D<float> depth_texture = ResourceDescriptorHeap[background_depth_index];
-        if (depth_texture.Load(int3(int2(source), 0)) <= 0.0f)
+        // アップスケール中（FR-RND-08）は深度が内部解像度なので、画素の位置を深度の大きさに合わせる。等倍なら同じ位置。
+        uint depth_width, depth_height, color_width, color_height;
+        depth_texture.GetDimensions(depth_width, depth_height);
+        input.GetDimensions(color_width, color_height);
+        float2 depth_source = source;
+        if (depth_width != color_width || depth_height != color_height)
+        {
+            depth_source = source * float2(depth_width, depth_height) / float2(color_width, color_height);
+        }
+        if (depth_texture.Load(int3(int2(depth_source), 0)) <= 0.0f)
         {
             color = float3(background_color_r, background_color_g, background_color_b);
         }

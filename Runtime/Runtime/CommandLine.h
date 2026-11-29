@@ -13,6 +13,7 @@
 #include "Core/Result.h"
 #include "EditorLink/EditorSession.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderPipeline/Upscale/UpscalerKind.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine
@@ -91,6 +92,14 @@ namespace SDEngine
         // --scene のとき、同じシーンを 2 つの設定で描いて画像を比べる。--pass-timings があれば、設定ごとの
         // GPU フレーム時間も測る。
         std::optional<VariantComparisonRequest> compare_variants;
+        // --compare-variants の判定に使う tolerances.json の行の名前（--variant-tolerance）。無ければ画像テストの行
+        // （image_test.mean_absolute_error と max_error）。
+        std::optional<std::string> variant_tolerance;
+        // --render-scale <値>（0 より大きく 1 以下）。出力の大きさに掛けた内部解像度で描き、アップスケーラで出力の
+        // 大きさに戻す。無ければ Render Pipeline Asset の Render Scale。--scene のときだけ効く。
+        std::optional<float> render_scale;
+        // --upscaler <taau|fsr|dlss|xess>。優先順位を無視してこの方式に固定する。使えなければ終了コード 5（SKIP）。
+        std::optional<RenderPipeline::UpscalerKind> upscaler;
         // 空でないときは、protocol.json と schema.json をこのフォルダに書いて終わる（D3D12 もウィンドウも作らない）。
         std::string emit_protocol_directory;
         // 値があるときは、D3D12 の初期化の前に、この 127.0.0.1:<port> のエディタにつなぐ。
@@ -137,7 +146,7 @@ namespace SDEngine
         bool play = false;
     };
 
-    // 設定の名前（起動の引数の名前から "--" を除いたもの。今は "barrier-mode"）と値から、options
+    // 設定の名前（起動の引数の名前から "--" を除いたもの。今は "barrier-mode" と "render-scale"）と値から、options
     // に当てる。知らない設定や値は 理由（日本語）を返す。起動の引数と --compare-variants が同じ関数を使う。
     [[nodiscard]] Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
                                                                 std::string_view value);

@@ -1,4 +1,5 @@
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -275,4 +276,56 @@ TEST_CASE("--debug-widget splits the panel and the widget at the last slash befo
     CHECK(SDEngine::RenderPipeline::GetPostTaaDebugSettings().freeze_jitter);
     SDEngine::RenderPipeline::GetPostTaaDebugSettings() = {};
     CHECK_FALSE(Parse({"--scene", "test_animation_pose", "--debug-widget", "noslash=1"}).has_value());
+}
+
+TEST_CASE("--upscaler fixes the upscaler and accepts only taau, fsr, dlss and xess")
+{
+    using SDEngine::RenderPipeline::UpscalerKind;
+    const auto none = Parse({"--scene", "test_taa"});
+    REQUIRE(none.has_value());
+    CHECK_FALSE(none->upscaler.has_value());
+    const std::vector<std::pair<std::string_view, UpscalerKind>> names = {
+        {"taau", UpscalerKind::TemporalAntiAliasingUpscale},
+        {"fsr", UpscalerKind::Fsr},
+        {"dlss", UpscalerKind::Dlss},
+        {"xess", UpscalerKind::Xess}};
+    for (const auto& [name, kind] : names)
+    {
+        const auto options = Parse({"--scene", "test_taa", "--upscaler", name});
+        REQUIRE(options.has_value());
+        REQUIRE(options->upscaler.has_value());
+        CHECK(*options->upscaler == kind);
+    }
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--upscaler", "taa"}).has_value());
+    CHECK_FALSE(Parse({"--upscaler", "taau"}).has_value());
+}
+
+TEST_CASE("--render-scale reads a number and is a --compare-variants setting")
+{
+    const auto none = Parse({"--scene", "test_taa"});
+    REQUIRE(none.has_value());
+    CHECK_FALSE(none->render_scale.has_value());
+    const auto options = Parse({"--scene", "test_taa", "--resolution", "1920x1080", "--render-scale", "0.6666667"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->render_scale.has_value());
+    CHECK(*options->render_scale == doctest::Approx(0.6666667f));
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--render-scale", "half"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--render-scale", "0"}).has_value());
+    CHECK_FALSE(Parse({"--render-scale", "0.5"}).has_value());
+
+    const auto variants = Parse({"--scene", "test_taa", "--compare-variants", "render-scale=1,0.6666667"});
+    REQUIRE(variants.has_value());
+    REQUIRE(variants->compare_variants.has_value());
+    CHECK(variants->compare_variants->setting == "render-scale");
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--compare-variants", "render-scale=1,x"}).has_value());
+}
+
+TEST_CASE("--variant-tolerance names the tolerance row and needs --compare-variants")
+{
+    const auto options = Parse({"--scene", "test_taa", "--compare-variants", "render-scale=1,0.6666667",
+                                "--variant-tolerance", "upscaler_flip_mean"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->variant_tolerance.has_value());
+    CHECK(*options->variant_tolerance == "upscaler_flip_mean");
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--variant-tolerance", "upscaler_flip_mean"}).has_value());
 }

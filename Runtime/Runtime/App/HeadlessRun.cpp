@@ -37,6 +37,7 @@
 #include "RenderPipeline/Debug/DisplayStatsPanel.h"
 #include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
 #include "RenderPipeline/Debug/VolumeDebugPanel.h"
+#include "RenderPipeline/Upscale/UpscalerSelector.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
@@ -275,6 +276,16 @@ namespace SDEngine::App
             request.pix_capture_frame = 1;
         }
         request.barrier_mode = options.barrier_mode;
+        request.render_scale = options.render_scale;
+        request.upscaler = options.upscaler;
+        // shortcut: SDK を同梱しないので、環境は既定（SDK 無し）で判定する。SDK を足したら初期化の結果から作る。
+        if (options.upscaler && !SDEngine::RenderPipeline::IsUpscalerAvailable(
+                                    *options.upscaler, SDEngine::RenderPipeline::UpscalerEnvironment{}))
+        {
+            // 使えない方式は FAIL でなく理由付きの SKIP にする（合格に数えない）。
+            SDEngine::LogWarning("--upscaler の方式はこの環境で使えないので SKIP する");
+            return SDEngine::ExitCode::MISSING_DATA;
+        }
         if (options.compare_variants)
         {
             // 2 つの設定で順に描いて画像を比べる。frame_ms は --pass-timings があるときだけ測る。

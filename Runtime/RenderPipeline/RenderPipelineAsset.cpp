@@ -148,11 +148,40 @@ namespace SDEngine::RenderPipeline
                 ok = true;
             }
         }
+        else if (path == "upscalerPriority")
+        {
+            if (value.is_array() &&
+                std::ranges::all_of(value, [](const nlohmann::json& item) { return item.is_number_integer(); }))
+            {
+                next.upscaler_priority.clear();
+                for (const auto& item : value)
+                {
+                    next.upscaler_priority.push_back(item.get<int32_t>());
+                }
+                ok = true;
+            }
+        }
         if (ok)
         {
             this->SetDesc(std::move(next));
         }
         return ok;
+    }
+
+    UpscaleSettings RenderPipelineAsset::GetUpscaleSettings() const
+    {
+        UpscaleSettings settings;
+        settings.render_scale = this->desc.render_scale;
+        settings.priority.clear();
+        for (const int32_t value : this->desc.upscaler_priority)
+        {
+            // 知らない値（後の版で足した方式など）は飛ばす。
+            if (value >= 0 && value <= static_cast<int32_t>(UpscalerKind::Xess))
+            {
+                settings.priority.push_back(static_cast<UpscalerKind>(value));
+            }
+        }
+        return settings;
     }
 
     ShadowSettings RenderPipelineAsset::GetShadowSettings() const

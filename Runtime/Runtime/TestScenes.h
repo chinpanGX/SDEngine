@@ -11,6 +11,7 @@
 #include "Core/Result.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderPipeline/Upscale/UpscalerKind.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -124,6 +125,10 @@ namespace SDEngine
         bool capture_motion_vectors = false;
         // 最後のフレームの自動露出の報告の置き場（--report-exposure）。無ければ読み戻さない。
         ExposureReport* exposure_report = nullptr;
+        // 内部解像度の倍率（--render-scale、--compare-variants render-scale）。無ければ Render Pipeline Asset の値。
+        std::optional<float> render_scale;
+        // 固定するアップスケーラ（--upscaler）。無ければ優先順位の並びで選ぶ。
+        std::optional<RenderPipeline::UpscalerKind> upscaler;
     };
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。

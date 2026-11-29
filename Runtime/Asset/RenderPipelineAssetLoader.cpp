@@ -139,6 +139,19 @@ namespace SDEngine::Asset
                     }
                 }
             }
+            // Upscaler Priority（FR-RND-08）。整数でない要素は飛ばす。
+            if (object.has_child("upscalerPriority") && object["upscalerPriority"].is_seq())
+            {
+                desc.upscaler_priority.clear();
+                for (const c4::yml::ConstNodeRef item : object["upscalerPriority"].children())
+                {
+                    const auto value = item.has_val() ? ParseInteger(ToView(item.val())) : std::nullopt;
+                    if (value)
+                    {
+                        desc.upscaler_priority.push_back(static_cast<int32_t>(*value));
+                    }
+                }
+            }
             return desc;
         }
 

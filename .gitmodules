@@ -28,3 +28,6 @@
 [submodule "External/ufbx"]
 	path = External/ufbx
 	url = https://github.com/ufbx/ufbx.git
+[submodule "External/flip"]
+	path = External/flip
+	url = https://github.com/NVlabs/flip

@@ -56,6 +56,9 @@
     <ClCompile Include="PostProcess\Overrides\ExposureOverride.cpp" />
     <ClCompile Include="PostProcess\ExposureState.cpp" />
     <ClCompile Include="TemporalAA\JitterSequence.cpp" />
+    <ClCompile Include="Upscale\TaauUpscaler.cpp" />
+    <ClCompile Include="Upscale\UpscalerSelector.cpp" />
+    <ClCompile Include="Upscale\UpscaleSettings.cpp" />
     <ClCompile Include="TemporalAA\TemporalAntiAliasingPass.cpp" />
     <ClCompile Include="ScreenSpace\DepthPyramidPass.cpp" />
     <ClCompile Include="ScreenSpace\GtaoPass.cpp" />
@@ -120,6 +123,12 @@
     <ClInclude Include="PostProcess\ExposureState.h" />
     <ClInclude Include="AntiAliasingMode.h" />
     <ClInclude Include="TemporalAA\JitterSequence.h" />
+    <ClInclude Include="Upscale\IUpscaler.h" />
+    <ClInclude Include="Upscale\SdkUpscalers.h" />
+    <ClInclude Include="Upscale\TaauUpscaler.h" />
+    <ClInclude Include="Upscale\UpscalerKind.h" />
+    <ClInclude Include="Upscale\UpscalerSelector.h" />
+    <ClInclude Include="Upscale\UpscaleSettings.h" />
     <ClInclude Include="TemporalAA\TemporalHistory.h" />
     <ClInclude Include="TemporalAA\TemporalAntiAliasingPass.h" />
     <ClInclude Include="ScreenSpace\DepthPyramidPass.h" />

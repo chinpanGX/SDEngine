@@ -24,7 +24,7 @@ public class RenderPipelineAssetInspectorUiTests
         var order = new[]
         {
             "Section.Rendering", "Rendering Path", "Depth Priming",
-            "Section.Quality", "HDR", "HDR Output", "Render Scale",
+            "Section.Quality", "HDR", "HDR Output", "Render Scale", "Upscaler Priority",
             "Section.Shadows", "Max Distance", "Cascade Count", "Resolution",
             "Section.Post-processing", "Grading Mode", "LUT Size",
             "Section.Volumes", "Default Volume Profile",

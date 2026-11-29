@@ -869,10 +869,14 @@ namespace SDEngine::RenderPipeline
         this->active_post->camera_far = view.camera->far_plane;
         this->active_post->camera_reprojection =
             Multiply(frame.inverse_view_projection, frame.previous_view_projection);
-        if (view.anti_aliasing == AntiAliasingMode::TemporalAntiAliasing && view.temporal_history != nullptr &&
-            !view.skip_exposure_and_post &&
+        // アップスケールするときは、履歴を出力の大きさで作り、ジッタを常に掛ける（TAAU が TAA の代わりをする）。
+        this->active_post->upscale_input_width = view.IsUpscaling() ? view.width : 0;
+        this->active_post->upscale_input_height = view.IsUpscaling() ? view.height : 0;
+        if ((view.anti_aliasing == AntiAliasingMode::TemporalAntiAliasing || view.IsUpscaling()) &&
+            view.temporal_history != nullptr && !view.skip_exposure_and_post &&
             Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames, *view.temporal_history,
-                                         view.width, view.height),
+                                         view.IsUpscaling() ? view.output_width : view.width,
+                                         view.IsUpscaling() ? view.output_height : view.height),
                    "TAA の履歴を作れない"))
         {
             // 前のカメラが無い（最初のフレームかカメラの切り替え）と、履歴の位置が求まらないので捨てる。
@@ -1291,8 +1295,10 @@ namespace SDEngine::RenderPipeline
         d.background_color = background.value_or(Float3{0, 0, 0});
         this->skinning->Prepare(scene, models);
         const VolumeStack& screen_space_stack = volume_stack != nullptr ? *volume_stack : *default_volume;
+        // アップスケール中は履歴が出力の大きさなので、SSR は履歴を使わない（shortcut:
+        // 内部解像度の色を残すようにしたら使う）。
         const bool keep_ssr_history = view.anti_aliasing != AntiAliasingMode::TemporalAntiAliasing &&
-                                      screen_space_stack.IsActive<ScreenSpaceReflection>();
+                                      !view.IsUpscaling() && screen_space_stack.IsActive<ScreenSpaceReflection>();
         this->PrepareDraws(scene, view, models, materials, keep_ssr_history);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
         d.cluster_slot = this->render_counter % this->frame_count;
@@ -1407,8 +1413,8 @@ namespace SDEngine::RenderPipeline
             // 画面空間の反射。前のフレームの色（TAA の履歴）を拾うので、履歴が有効なときだけ足す（無ければ寄与は 0）。
             // 半透明は深度に書かないので、Transparent の前に合成する。
             if (screen_space_stack.IsActive<ScreenSpaceReflection>() && pyramid.level_count > 1 &&
-                view.temporal_history != nullptr && view.temporal_history->valid && d.atmosphere_luts != nullptr &&
-                d.reflection_probes != nullptr)
+                !view.IsUpscaling() && view.temporal_history != nullptr && view.temporal_history->valid &&
+                d.atmosphere_luts != nullptr && d.reflection_probes != nullptr)
             {
                 TemporalHistory& history = *view.temporal_history;
                 d.ssr_inputs = {.ring_index = d.ring_index,
@@ -1468,8 +1474,9 @@ namespace SDEngine::RenderPipeline
                 this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
                 this->active_post->taa_inputs.depth = d.targets.depth;
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
-                                     *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
-                                     output);
+                                     *this->active_post, view.IsUpscaling() ? view.output_width : d.width,
+                                     view.IsUpscaling() ? view.output_height : d.height, d.camera_ev100, d.dither,
+                                     d.scene_color, output);
                 if (view.overlay_exposure_histogram)
                 {
                     // パネルの EV100 は、デバッグを出すビュー（Scene View とヘッドレス）の露出を読み戻して出す。

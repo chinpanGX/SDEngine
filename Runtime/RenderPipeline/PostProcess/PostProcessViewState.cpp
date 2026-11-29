@@ -13,6 +13,7 @@
 #include "RenderPipeline/PostProcess/PaniniProjectionPass.h"
 #include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
+#include "RenderPipeline/Upscale/TaauUpscaler.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -100,6 +101,12 @@ namespace SDEngine::RenderPipeline
         {
             return std::unexpected(taa.error());
         }
+        auto taau = TaauUpscaler::Create(device, root, compiler, shader_directory);
+        if (!taau)
+        {
+            return std::unexpected(taau.error());
+        }
+        state->upscaler = std::move(*taau);
         return state;
     }
 

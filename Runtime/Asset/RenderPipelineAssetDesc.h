@@ -57,5 +57,9 @@ namespace SDEngine::Asset
         // Renderer Features の型名（YAML の m_RendererFeatures）。Toon と Surface Cache GI
         // は、それぞれの機能を作るときに足す。
         std::vector<std::string> renderer_features;
+
+        // Upscaler Priority（YAML の upscalerPriority。RenderPipeline::UpscalerKind の値の並び）。
+        // 既定は DLSS、FSR、XeSS、TAAU（FR-RND-08 決めたこと 4）。
+        std::vector<int32_t> upscaler_priority{2, 1, 3, 0};
     };
 }

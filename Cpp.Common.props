@@ -19,7 +19,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <!-- #include "Core/Log.h" のように、Runtime/ からの相対で書く。External は <> で include する -->
-      <AdditionalIncludeDirectories>$(SDRoot)Runtime;$(SDRoot)External\doctest;$(SDRoot)External\D3D12MemoryAllocator\include;$(SDRoot)External\entt\src;$(SDRoot)External\cgltf;$(SDRoot)External\meshoptimizer\src;$(SDRoot)External\ufbx;$(SDRoot)External\json\single_include;$(SDRoot)External\imgui;$(SDRoot)External\ImGuizmo\src;$(SDRoot)External\rapidyaml\src;$(SDRoot)External\rapidyaml\ext\c4core.src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SDRoot)Runtime;$(SDRoot)External\doctest;$(SDRoot)External\D3D12MemoryAllocator\include;$(SDRoot)External\entt\src;$(SDRoot)External\cgltf;$(SDRoot)External\meshoptimizer\src;$(SDRoot)External\ufbx;$(SDRoot)External\json\single_include;$(SDRoot)External\imgui;$(SDRoot)External\ImGuizmo\src;$(SDRoot)External\rapidyaml\src;$(SDRoot)External\rapidyaml\ext\c4core.src;$(SDRoot)External\flip\src\cpp;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <!-- RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS: rapidyaml のエラーを例外で受ける（D-ENG-14）。.meta を読む関数の中だけで捕まえる

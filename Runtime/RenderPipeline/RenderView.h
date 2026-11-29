@@ -48,6 +48,16 @@ namespace SDEngine::RenderPipeline
         // このビューの TAA の履歴。持ち主は呼ぶ側（Scene View、Game View、ヘッドレスのビューがそれぞれ 1 つ持つ）。
         // 無いときは、anti_aliasing が TAA でも TAA を掛けない。
         TemporalHistory* temporal_history = nullptr;
+        // 出力の大きさ（FR-RND-08）。0 なら width と height と同じ（アップスケールしない）。width と height
+        // より大きければ、GBuffer から TAA の手前までを width x height（内部解像度）で描き、TAA の代わりに
+        // アップスケーラ（TAAU）で出力の大きさにする。アップスケール中は temporal_history が要り、常にジッタを掛ける。
+        uint32_t output_width = 0;
+        uint32_t output_height = 0;
+
+        [[nodiscard]] bool IsUpscaling() const noexcept
+        {
+            return output_width != 0 && output_height != 0 && (output_width != width || output_height != height);
+        }
     };
 
     // RenderScene のカメラから、ビューを作る。
