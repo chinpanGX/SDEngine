@@ -85,6 +85,7 @@ struct SurfaceHit
     float3 normal;
     float2 uv;
     uint row;
+    uint primitive;
 };
 
 float3 ObjectToWorld(RaytracingInstanceData instance, float3 p)
@@ -116,6 +117,7 @@ SurfaceHit TraceClosest(RaytracingAccelerationStructure scene, float3 origin, fl
     hit.normal = 0.0f;
     hit.uv = 0.0f;
     hit.row = 0;
+    hit.primitive = 0;
 
     RayDesc ray;
     ray.Origin = origin;
@@ -135,6 +137,7 @@ SurfaceHit TraceClosest(RaytracingAccelerationStructure scene, float3 origin, fl
     StructuredBuffer<RaytracingInstanceData> table = ResourceDescriptorHeap[instance_table_index];
     const RaytracingInstanceData instance = LoadInstance(table, hit.row);
     const uint primitive = query.CommittedPrimitiveIndex();
+    hit.primitive = primitive;
     const float2 bary = query.CommittedTriangleBarycentrics();
     const float3 weights = float3(1.0f - bary.x - bary.y, bary.x, bary.y);
 
@@ -335,20 +338,56 @@ float2 PaddedSample(uint sample_number, uint dimension_seed)
     return float2(float(x >> 8), float(y >> 8)) * (1.0f / 16777216.0f);
 }
 
+float3 DiffuseAlbedo(MaterialRow material, float2 uv)
+{
+    Texture2D<float4> texture = ResourceDescriptorHeap[NonUniformResourceIndex(material.base_texture)];
+    SamplerState linear_sampler = SamplerDescriptorHeap[sampler_index];
+    return material.base_color.rgb * texture.SampleLevel(linear_sampler, uv, 0.0f).rgb;
+}
+
+float3 SampleSpecular(float3 view, float alpha, float3 f0, float3 diffuse_out, inout uint random, out float3 fresnel)
+{
+    // 鏡面: 見えている法線を引き、出る向きの遮蔽（G1）で棄却する。受かるまで引き直すので、
+    // 重みは F だけになり、粗い面でもエネルギーを失わない（多重散乱の分を足したのと同じ扱い）。
+    for (uint attempt = 0; attempt < 16; ++attempt)
+    {
+        const float3 half_vector = SampleVisibleNormal(view, alpha, NextRandomFloat(random), NextRandomFloat(random));
+        const float3 reflected = reflect(-view, half_vector);
+        if (reflected.z > 0.0f && NextRandomFloat(random) < SmithG1(reflected.z, alpha))
+        {
+            fresnel = FresnelSchlick(f0, dot(view, half_vector));
+            return reflected;
+        }
+    }
+    fresnel = FresnelSchlick(f0, dot(view, normalize(view + diffuse_out)));
+    return diffuse_out;
+}
+
+float3 WorldDirection(SurfaceHit hit, float3 tangent, float3 bitangent, float3 local)
+{
+    float3 direction = normalize(tangent * local.x + bitangent * local.y + hit.normal * local.z);
+    // シェーディング法線では表でも、面の裏へ出る向きは、面で折り返す。
+    const float side = dot(direction, hit.geometric_normal);
+    if (side <= 0.0f)
+    {
+        direction = normalize(direction - 2.0f * side * hit.geometric_normal + hit.geometric_normal * 1.0e-4f);
+    }
+    return direction;
+}
+
 // stratified は、1 つ目の面（xy）と 2 つ目の面（zw）で拡散の向きを引く数。
 // padded_seed は、画素と seed ごとの PaddedSample の種。
-float3 TracePath(RaytracingAccelerationStructure scene, SceneData data, float3 origin, float3 direction,
+float3 TracePath(RaytracingAccelerationStructure scene, SceneData data, SurfaceHit hit, float3 direction,
                  float3 throughput, bool has_probe, float4 stratified, uint sample_number, uint padded_seed,
-                 inout uint random)
+                 uint random, uint first_bounce)
 {
     StructuredBuffer<MaterialRow> materials = ResourceDescriptorHeap[material_table_index];
     SamplerState linear_sampler = SamplerDescriptorHeap[sampler_index];
     float3 radiance = 0.0f;
     // じかに見えた背景と Emission を足すか。IndirectDiffuse では、拡散のレイが 2 つ目の面で跳ねてから足す。
-    bool count_direct = mode != MODE_INDIRECT_DIFFUSE;
-    for (uint bounce = 0; bounce <= max_bounces; ++bounce)
+    bool count_direct = mode != MODE_INDIRECT_DIFFUSE || first_bounce >= 2;
+    for (uint bounce = first_bounce; bounce <= max_bounces; ++bounce)
     {
-        const SurfaceHit hit = TraceClosest(scene, origin, direction);
         if (!hit.valid)
         {
             if (count_direct)
@@ -359,9 +398,8 @@ float3 TracePath(RaytracingAccelerationStructure scene, SceneData data, float3 o
         }
 
         const MaterialRow material = materials[hit.row];
-        Texture2D<float4> base_texture = ResourceDescriptorHeap[NonUniformResourceIndex(material.base_texture)];
         Texture2D<float4> emission_texture = ResourceDescriptorHeap[NonUniformResourceIndex(material.emission_texture)];
-        const float3 albedo = material.base_color.rgb * base_texture.SampleLevel(linear_sampler, hit.uv, 0.0f).rgb;
+        const float3 albedo = DiffuseAlbedo(material, hit.uv);
         const float roughness = 1.0f - material.smoothness;
         const float alpha = max(roughness * roughness, 2.0e-3f);
         const float3 f0 = lerp(0.04f, albedo, material.metallic);
@@ -407,25 +445,9 @@ float3 TracePath(RaytracingAccelerationStructure scene, SceneData data, float3 o
         {
             float3 local_view = float3(dot(view, tangent), dot(view, bitangent), dot(view, hit.normal));
             local_view = normalize(float3(local_view.x, local_view.y, max(local_view.z, 1.0e-3f)));
-            // 鏡面: 見えている法線を引き、出る向きの遮蔽（G1）で棄却する。受かるまで引き直すので、
-            // 重みは F だけになり、粗い面でもエネルギーを失わない（多重散乱の分を足したのと同じ扱い）。
-            float3 half_vector = float3(0.0f, 0.0f, 1.0f);
-            float3 specular_out = float3(0.0f, 0.0f, 1.0f);
-            bool accepted = false;
-            for (uint attempt = 0; attempt < 16 && !accepted; ++attempt)
-            {
-                half_vector =
-                    SampleVisibleNormal(local_view, alpha, NextRandomFloat(random), NextRandomFloat(random));
-                specular_out = reflect(-local_view, half_vector);
-                accepted = specular_out.z > 0.0f && NextRandomFloat(random) < SmithG1(specular_out.z, alpha);
-            }
             const float3 diffuse_out = SampleCosine(diffuse_random.x, diffuse_random.y);
-            if (!accepted)
-            {
-                specular_out = diffuse_out;
-                half_vector = normalize(local_view + specular_out);
-            }
-            const float3 fresnel = FresnelSchlick(f0, dot(local_view, half_vector));
+            float3 fresnel;
+            const float3 specular_out = SampleSpecular(local_view, alpha, f0, diffuse_out, random, fresnel);
             const float specular_probability = MaxComponent(diffuse_color) > 0.0f ? saturate(MaxComponent(fresnel)) : 1.0f;
             if (choice_random.x < specular_probability)
             {
@@ -440,15 +462,7 @@ float3 TracePath(RaytracingAccelerationStructure scene, SceneData data, float3 o
             count_direct = true;
         }
 
-        direction = normalize(tangent * local_out.x + bitangent * local_out.y + hit.normal * local_out.z);
-        // シェーディング法線では表でも、面の裏へ出る向きは、面で折り返す。
-        const float side = dot(direction, hit.geometric_normal);
-        if (side <= 0.0f)
-        {
-            direction = normalize(direction - 2.0f * side * hit.geometric_normal + hit.geometric_normal * 1.0e-4f);
-        }
-        origin = hit.position + hit.geometric_normal * RAY_OFFSET;
-
+        direction = WorldDirection(hit, tangent, bitangent, local_out);
         // ロシアンルーレット（3 回目の跳ね返りから）。
         if (bounce >= 2)
         {
@@ -459,8 +473,148 @@ float3 TracePath(RaytracingAccelerationStructure scene, SceneData data, float3 o
             }
             throughput /= survive;
         }
+        hit = TraceClosest(scene, hit.position + hit.geometric_normal * RAY_OFFSET, direction);
     }
     return radiance;
+}
+
+// 各画素で引いた拡散レイの交点を、同じタイルのほかの画素にも接続する。
+// 交点を生成できる画素ごとの面積密度を使い、多重重点サンプリングの balance heuristic で重み付けする。
+static const uint TILE_PIXELS = 64;
+groupshared float3 receiver_origin[TILE_PIXELS];
+groupshared float3 receiver_normal[TILE_PIXELS];
+groupshared float3 receiver_geometric[TILE_PIXELS];
+groupshared float connection_weight[TILE_PIXELS][TILE_PIXELS];
+groupshared float3 shared_radiance[TILE_PIXELS];
+
+bool ReachesSurface(RaytracingAccelerationStructure scene, float3 origin, float3 direction, SurfaceHit endpoint)
+{
+    RayDesc ray;
+    ray.Origin = origin;
+    ray.Direction = direction;
+    ray.TMin = 0.0f;
+    ray.TMax = RAY_T_MAX;
+    RayQuery<RAY_FLAG_FORCE_OPAQUE> query;
+    query.TraceRayInline(scene, 0, 0xFF, ray);
+    query.Proceed();
+    return query.CommittedStatus() == COMMITTED_TRIANGLE_HIT && query.CommittedInstanceID() == endpoint.row &&
+           query.CommittedPrimitiveIndex() == endpoint.primitive;
+}
+
+// 2 面目でローブを分け、視線に依存しない拡散光を周りの画素と共有する。
+// 残り（直接光の視線差、Fresnel の差と鏡面反射）はこの経路だけに足す。
+void SecondaryRadiance(RaytracingAccelerationStructure scene, SceneData data, SurfaceHit hit, float3 view,
+                       float3 common_view, float4 stratified, uint sample_number, uint padded_seed, uint random,
+                       out float3 common, out float3 residual)
+{
+    StructuredBuffer<MaterialRow> materials = ResourceDescriptorHeap[material_table_index];
+    const MaterialRow material = materials[hit.row];
+    const float3 albedo = DiffuseAlbedo(material, hit.uv);
+    const float3 diffuse = albedo * (1.0f - material.metallic);
+    const float3 f0 = lerp(0.04f, albedo, material.metallic);
+    const float roughness = 1.0f - material.smoothness;
+    const float alpha = max(roughness * roughness, 2.0e-3f);
+    common = EstimateDirect(scene, hit, common_view, diffuse, f0, alpha);
+    residual = EstimateDirect(scene, hit, view, diffuse, f0, alpha) - common;
+    if (max_bounces == 1)
+    {
+        return;
+    }
+    float3 tangent, bitangent;
+    MakeBasis(hit.normal, tangent, bitangent);
+    const float3 local_view = normalize(float3(dot(view, tangent), dot(view, bitangent), max(dot(view, hit.normal), 1.0e-3f)));
+    const float3 local_diffuse = SampleCosine(stratified.z, stratified.w);
+    float3 fresnel;
+    const float3 local_specular = SampleSpecular(local_view, alpha, f0, local_diffuse, random, fresnel);
+    const float3 origin = hit.position + hit.geometric_normal * RAY_OFFSET;
+    if (MaxComponent(diffuse) > 0.0f)
+    {
+        const float3 wi = WorldDirection(hit, tangent, bitangent, local_diffuse);
+        const float3 incident = TracePath(scene, data, TraceClosest(scene, origin, wi), wi, diffuse, false,
+                                          stratified, sample_number, padded_seed, random, 2);
+        common += (1.0f - f0) * incident;
+        residual += (f0 - fresnel) * incident;
+    }
+    const float3 wi = WorldDirection(hit, tangent, bitangent, local_specular);
+    residual += fresnel * TracePath(scene, data, TraceClosest(scene, origin, wi), wi, 1.0f, false, stratified,
+                                    sample_number, padded_seed, random, 2);
+}
+
+float3 TraceIndirect(RaytracingAccelerationStructure scene, SceneData data, SurfaceHit primary, uint lane,
+                     float4 stratified, uint sample_number, uint padded_seed, uint random)
+{
+    float3 albedo = 0.0f;
+    SurfaceHit endpoint = (SurfaceHit)0;
+    float3 direction = 0.0f;
+    const float3 origin = primary.position + primary.geometric_normal * RAY_OFFSET;
+    if (primary.valid)
+    {
+        StructuredBuffer<MaterialRow> materials = ResourceDescriptorHeap[material_table_index];
+        const MaterialRow material = materials[primary.row];
+        albedo = DiffuseAlbedo(material, primary.uv) * (1.0f - material.metallic);
+        float3 tangent, bitangent;
+        MakeBasis(primary.normal, tangent, bitangent);
+        const float3 local = SampleCosine(stratified.x, stratified.y);
+        direction = normalize(tangent * local.x + bitangent * local.y + primary.normal * local.z);
+        if (dot(direction, primary.geometric_normal) < 0.0f)
+        {
+            direction = reflect(direction, primary.geometric_normal);
+        }
+        endpoint = TraceClosest(scene, origin, direction);
+    }
+    receiver_origin[lane] = origin;
+    receiver_normal[lane] = primary.normal;
+    receiver_geometric[lane] = primary.geometric_normal;
+    GroupMemoryBarrierWithGroupSync();
+
+    float density_sum = 0.0f;
+    float3 mean_view = 0.0f;
+    for (uint receiver = 0; receiver < TILE_PIXELS; ++receiver)
+    {
+        float density = 0.0f;
+        if (endpoint.valid)
+        {
+            const float3 delta = endpoint.position - receiver_origin[receiver];
+            const float distance2 = dot(delta, delta);
+            const float3 wi = delta * rsqrt(max(distance2, 1.0e-30f));
+            const float3 geometric = receiver_geometric[receiver];
+            const float3 normal = receiver_normal[receiver];
+            const float cosine = saturate(dot(normal, wi)) + saturate(dot(normal, reflect(wi, geometric)));
+            const float projected = -dot(endpoint.geometric_normal, wi);
+            if (distance2 > 0.0f && distance2 <= RAY_T_MAX * RAY_T_MAX && dot(wi, geometric) > 0.0f &&
+                cosine > 0.0f && projected > 0.0f)
+            {
+                if (receiver == lane || ReachesSurface(scene, receiver_origin[receiver], wi, endpoint))
+                {
+                    density = cosine * projected / distance2;
+                    mean_view -= density * wi;
+                }
+            }
+        }
+        connection_weight[lane][receiver] = density;
+        density_sum += density;
+    }
+
+    float3 residual = 0.0f;
+    float3 common = 0.0f;
+    if (endpoint.valid)
+    {
+        const float3 common_view = density_sum > 0.0f ? normalize(mean_view) : -direction;
+        SecondaryRadiance(scene, data, endpoint, -direction, common_view, stratified, sample_number, padded_seed,
+                          random, common, residual);
+        if (density_sum == 0.0f)
+        {
+            residual += common;
+        }
+    }
+    shared_radiance[lane] = density_sum > 0.0f ? common / density_sum : 0.0f;
+    GroupMemoryBarrierWithGroupSync();
+    for (uint donor = 0; donor < TILE_PIXELS; ++donor)
+    {
+        residual += connection_weight[donor][lane] * shared_radiance[donor];
+    }
+    GroupMemoryBarrierWithGroupSync();
+    return albedo * residual;
 }
 
 // 準乱数の列（Roberts の R4）の 1 つの次元。画素と seed ごとの offset でずらす（Cranley-Patterson の回転）ので、
@@ -471,12 +625,9 @@ float StratifiedSample(uint sample_number, uint multiplier, uint offset)
 }
 
 [numthreads(8, 8, 1)]
-void CSMain(uint3 id : SV_DispatchThreadID)
+void CSMain(uint3 id : SV_DispatchThreadID, uint lane : SV_GroupIndex)
 {
-    if (id.x >= width || id.y >= height)
-    {
-        return;
-    }
+    const bool in_bounds = id.x < width && id.y < height;
     RaytracingAccelerationStructure scene = ResourceDescriptorHeap[tlas_index];
     StructuredBuffer<SceneData> scene_table = ResourceDescriptorHeap[scene_index];
     RWStructuredBuffer<float4> output = ResourceDescriptorHeap[output_index];
@@ -522,10 +673,26 @@ void CSMain(uint3 id : SV_DispatchThreadID)
             origin = data.camera_position;
             direction = normalize(data.forward + data.right * x + data.up * y);
         }
-        sum += TracePath(scene, data, origin, direction, throughput, data.has_probe != 0, stratified, sample_number,
-                         padded_seed, random);
+        SurfaceHit primary = (SurfaceHit)0;
+        if (in_bounds)
+        {
+            primary = TraceClosest(scene, origin, direction);
+        }
+        if (mode == MODE_INDIRECT_DIFFUSE && data.has_probe == 0 && max_bounces > 0)
+        {
+            sum += TraceIndirect(scene, data, primary, lane, stratified, sample_number, padded_seed, random);
+        }
+        else if (in_bounds)
+        {
+            sum += TracePath(scene, data, primary, direction, throughput, data.has_probe != 0, stratified,
+                             sample_number, padded_seed, random, 0);
+        }
     }
 
+    if (!in_bounds)
+    {
+        return;
+    }
     const uint pixel = id.y * width + id.x;
     const float4 previous = reset != 0 ? float4(0.0f, 0.0f, 0.0f, 0.0f) : output[pixel];
     const float total = previous.a + float(sample_count);

@@ -10,7 +10,7 @@ DXR の基盤、パストレーサ、SCGI、Lighting ウィンドウ、GI のデ
 | 機能名 | ID | 仕様書 | 補足 | 状態 |
 |---|---|---|---|---|
 | DXR 基盤とレイクエリ影 | FR-GI-01 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-01.md) 受け入れ条件 1・2 の doctest が PASS（不一致 0.00002 / 0.00125）。DeferredRenderer への登録は、読む側が無いため FR-GI-02 以降に回した。 | 検証済み |
-| リファレンス・パストレーサ | FR-GI-02 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-02.md) seed の差 0.0333 が暫定許容値 0.01 を超える（分散が本物。許容値の判断待ち）。 | 実装済み・未検証 |
+| リファレンス・パストレーサ | FR-GI-02 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-02.md) seed の差 0.0333 が暫定許容値 0.01 を超える（分散が本物。許容値の判断待ち）。 path tracer のテスト 4 件 PASS（furnace、一様な空、seed 差 0.00608）。4096 spp の候補画像は未検証（Codex の承認待ち）。 | 実装済み・未検証 |
 | SCGI のキャッシュ本体 | FR-GI-03 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | D-GI-08 の v1。[作業の計画](13_SurfaceCacheGI/FR-GI-03.md) 受け入れ条件 1・2・Debug Layer 0・UI 一覧は PASS（R/G 約 1.51）。NFR-11（Release のヒープ確保 0）と画像テストは未検証。 保留: 受け入れ条件 2 の R/G が 1.16 で下限 1.2（D-TST-04）に届かない。法線の方向を符号 8 方向（D-GI-01）にすると、角のセルで床と赤い壁が同じキーにまとまる。主軸 6 方向なら約 3.0 になるが、D-GI-01 を変える決定が要る。直前のコミット ab787a1 は受け入れ条件 2 を通っていない。未コミットの変更は worktree に残してある 保留: 法線の 8 方向の決め方が未確定（符号で決め 0 をプラスに数えると、軸にそろった壁と床が同じ方向に入り、Cornell box の床の R/G が 1.14381 で 1.2 に届かない）。作りかけは worktree に未コミットで残す。 | 未着手 |
 | SCGI の Resolve とライティング合成 | FR-GI-04 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | D-GI-08 の v2。[作業の計画](13_SurfaceCacheGI/FR-GI-04.md) | 未着手 |
 | SCGI オーバーライドの項目 | FR-GI-05 | [15_SurfaceCacheGI](../仕様書/描画/15_SurfaceCacheGI.md) | [作業の計画](13_SurfaceCacheGI/FR-GI-05.md) | 未着手 |
