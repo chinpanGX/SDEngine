@@ -104,8 +104,10 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+        <!-- パネルは十個ほどしかないので仮想化しない。仮想化すると、見えていない行が UI オートメーションの木に出ず、選べない -->
         <ListBox Grid.Column="0" ItemsSource="{Binding Panels}" SelectedItem="{Binding SelectedPanel, Mode=TwoWay}"
                  DisplayMemberPath="Name" Background="{DynamicResource TabStripBackgroundBrush}" BorderThickness="0"
+                 VirtualizingPanel.IsVirtualizing="False"
                  AutomationProperties.AutomationId="RenderingDebugger_PanelList" />
         <GridSplitter Grid.Column="1" Width="3" HorizontalAlignment="Center" VerticalAlignment="Stretch"
                       Background="{DynamicResource BorderColorBrush}" />

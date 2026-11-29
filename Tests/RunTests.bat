@@ -111,13 +111,18 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
 rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
-pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput --test-case-exclude="white furnace*" >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput --test-case-exclude="white furnace*,static camera*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
 rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
 >> "%LOG%" echo ===== L1 doctest: white furnace =====
 "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="white furnace*" >> "%LOG%" 2>&1
 call :record "L1 furnace (white furnace test, FR-RND-01)"
+rem TAA temporal stability (FR-RND-06 decision 3): its own line for the same reason. The tolerance is provisional
+rem (taa_temporal_stability in Tests\tolerances.json); it is never changed to make it pass.
+>> "%LOG%" echo ===== L1 doctest: taa-stability =====
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="static camera*" >> "%LOG%" 2>&1
+call :record "L1 taa-stability (TAA static camera 60 frames, FR-RND-06)"
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
 set /a L1_SKIP+=1

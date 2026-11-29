@@ -222,6 +222,13 @@
       "license": "自作",
       "checkedOn": "2026-11-27",
       "checkedBy": "実装者"
+    },
+    {
+      "path": "Tests/Data/urp_reference.json",
+      "source": "https://github.com/Unity-Technologies/Graphics/tree/6000.7/staging/Packages/com.unity.render-pipelines.universal (URP 17.7.0 の Volume オーバーライドのクラス名とフィールド名、PP の実行順だけを書き写した。コードは含まない)",
+      "license": "LicenseRef-Unity-Companion-License",
+      "checkedOn": "",
+      "checkedBy": ""
     }
   ]
 }

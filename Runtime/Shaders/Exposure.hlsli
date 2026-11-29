@@ -24,7 +24,9 @@ static const uint EXPOSURE_OFFSET_USED = 4;       // float このフレームの
 static const uint EXPOSURE_OFFSET_EV = 8;         // float 適応した EV
 static const uint EXPOSURE_OFFSET_INITIALIZED = 12; // uint 初期化済みか
 static const uint EXPOSURE_OFFSET_UBER_SCALE = 16;  // float Uber が掛ける倍率 = 現在 / 使った * Post Exposure
+static const uint EXPOSURE_OFFSET_TARGET_EV = 20;   // float 適応の目標の EV（ヒストグラムの表示が読む）
 static const uint EXPOSURE_OFFSET_BINS = 32;        // uint x 128
+static const uint EXPOSURE_OFFSET_DISPLAY_BINS = 544; // uint x 128 0 に戻す前のビンの写し（ヒストグラムの表示が読む）
 
 float ComputeEvFromLuminance(float luminance)
 {

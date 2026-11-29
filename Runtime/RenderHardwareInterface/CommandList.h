@@ -128,9 +128,10 @@ namespace SDEngine::RenderHardwareInterface
         // 深度テクスチャ（D32FloatS8X24Uint）の深度の面だけの (x, y) の 1 画素を、4 バイトの float として readback
         // へ写す（readback は 1 x 1、4 バイトの形式 R32Uint で作る）。深度は、コピー元の状態にする。
         void CopyDepthPixelToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
-        // 深度テクスチャ（D32FloatS8X24Uint）のステンシルの面の (x, y) の 1 画素を、readback の先頭の 1 バイトへ写す
-        // （テスト用。readback は 1 x 1、4 バイトの形式で作る）。深度は、コピー元の状態にする。
-        void CopyStencilPixelToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
+        // 深度テクスチャ（D32FloatS8X24Uint）のステンシルの面の、(x, y) から readback の幅 x 高さの範囲を写す
+        // （テスト用。readback は 4 バイトの形式で作る）。各行の先頭から 1 画素 1
+        // バイトで並ぶ。深度は、コピー元の状態にする。
+        void CopyStencilToReadback(Texture& depth, uint32_t x, uint32_t y, const ReadbackBuffer& readback);
         // buffer の offset から、footprint の並びでテクスチャの 1 つのサブリソースへ写す。buffer はアップロード用で、
         // offset は 512 バイトの境目。テクスチャは自動でコピー先の状態にする。
         void CopyBufferToTexture(const Buffer& buffer, uint64_t offset, Texture& texture, uint32_t subresource,

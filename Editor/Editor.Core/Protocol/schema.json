@@ -1,5 +1,5 @@
 {
-  "schemaHash": "0e2b7fa4122987fb",
+  "schemaHash": "e9d1b7e4f2686a97",
   "builtinAssets": {
     "assets": [
       {
@@ -173,6 +173,13 @@
           "ftype": "bool",
           "meta": {},
           "name": "dithering"
+        },
+        {
+          "default": "TemporalAntiAliasing",
+          "enum": "CameraAntialiasing",
+          "ftype": "enum",
+          "meta": {},
+          "name": "antialiasing"
         }
       ],
       "formerNames": [],
@@ -775,6 +782,19 @@
   ],
   "enums": [
     {
+      "name": "AmbientOcclusionMode",
+      "values": [
+        {
+          "name": "Ssao",
+          "value": 0
+        },
+        {
+          "name": "Gtao",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "BloomDownscaleMode",
       "values": [
         {
@@ -783,6 +803,36 @@
         },
         {
           "name": "Quarter",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "BloomFilterMode",
+      "values": [
+        {
+          "name": "Gaussian",
+          "value": 0
+        },
+        {
+          "name": "Dual",
+          "value": 1
+        },
+        {
+          "name": "Kawase",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "CameraAntialiasing",
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "TemporalAntiAliasing",
           "value": 1
         }
       ]
@@ -847,6 +897,31 @@
         {
           "name": "ShadowCascades",
           "value": 7
+        },
+        {
+          "name": "MotionVectors",
+          "value": 8
+        },
+        {
+          "name": "TaaHistoryRejection",
+          "value": 9
+        }
+      ]
+    },
+    {
+      "name": "DepthOfFieldMode",
+      "values": [
+        {
+          "name": "Off",
+          "value": 0
+        },
+        {
+          "name": "Gaussian",
+          "value": 1
+        },
+        {
+          "name": "Bokeh",
+          "value": 2
         }
       ]
     },
@@ -1041,6 +1116,23 @@
       ]
     },
     {
+      "name": "HDRACESPreset",
+      "values": [
+        {
+          "name": "ACES1000Nits",
+          "value": 3
+        },
+        {
+          "name": "ACES2000Nits",
+          "value": 4
+        },
+        {
+          "name": "ACES4000Nits",
+          "value": 5
+        }
+      ]
+    },
+    {
       "name": "HelloRejectCode",
       "values": [
         {
@@ -1125,6 +1217,49 @@
         {
           "name": "Spot",
           "value": 0
+        }
+      ]
+    },
+    {
+      "name": "MotionBlurMode",
+      "values": [
+        {
+          "name": "CameraOnly",
+          "value": 0
+        },
+        {
+          "name": "CameraAndObjects",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "MotionBlurQuality",
+      "values": [
+        {
+          "name": "Low",
+          "value": 0
+        },
+        {
+          "name": "Medium",
+          "value": 1
+        },
+        {
+          "name": "High",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "NeutralRangeReductionMode",
+      "values": [
+        {
+          "name": "Reinhard",
+          "value": 1
+        },
+        {
+          "name": "BT2390",
+          "value": 2
         }
       ]
     },
@@ -1216,6 +1351,23 @@
         },
         {
           "name": "Eighth",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "ScreenSpaceReflectionMode",
+      "values": [
+        {
+          "name": "Disabled",
+          "value": 0
+        },
+        {
+          "name": "OpaquesOnly",
+          "value": 1
+        },
+        {
+          "name": "OpaquesAndTransparents",
           "value": 2
         }
       ]
@@ -1444,6 +1596,16 @@
           "ftype": "bool",
           "meta": {},
           "name": "highQualityFiltering"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Gaussian"
+          },
+          "enum": "BloomFilterMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "filter"
         },
         {
           "default": {
@@ -1880,6 +2042,151 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "ColorLookup"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "Off"
+          },
+          "enum": "DepthOfFieldMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 10.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "gaussianStart"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 30.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "gaussianEnd"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.5,
+              1.5
+            ]
+          },
+          "name": "gaussianMaxRadius"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "highQualitySampling"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 10.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.100000001
+          },
+          "name": "focusDistance"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 5.5999999
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              32.0
+            ]
+          },
+          "name": "aperture"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 50.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              300.0
+            ]
+          },
+          "name": "focalLength"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 5.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              3.0,
+              9.0
+            ]
+          },
+          "name": "bladeCount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "bladeCurvature"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              -180.0,
+              180.0
+            ]
+          },
+          "name": "bladeRotation"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "DepthOfField"
     },
     {
       "category": "Post-processing",
@@ -2368,6 +2675,100 @@
       "type": "LiftGammaGain"
     },
     {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "CameraOnly"
+          },
+          "enum": "MotionBlurMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Low"
+          },
+          "enum": "MotionBlurQuality",
+          "ftype": "enum",
+          "meta": {},
+          "name": "quality"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0500000007
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              0.200000003
+            ]
+          },
+          "name": "clamp"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "MotionBlur"
+    },
+    {
+      "category": "Post-processing",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "distance"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "cropToFit"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "PaniniProjection"
+    },
+    {
       "category": "Sky",
       "classId": 114,
       "fields": [
@@ -2508,6 +2909,75 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "PhysicallyBasedSky"
+    },
+    {
+      "category": "Lighting",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "Gtao"
+          },
+          "enum": "AmbientOcclusionMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.400000006
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.300000012
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.00999999978,
+              5.0
+            ]
+          },
+          "name": "radius"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.25
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "directLightingStrength"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 100.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "falloffDistance"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ScreenSpaceAmbientOcclusion"
     },
     {
       "category": "Post-processing",
@@ -2745,6 +3215,120 @@
       "type": "ScreenSpaceLensFlare"
     },
     {
+      "category": "Lighting",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "OpaquesOnly"
+          },
+          "enum": "ScreenSpaceReflectionMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "mode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "reflectionStrength"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 64.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 1.0
+          },
+          "name": "maxRaySteps"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.00999999978
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "objectThickness"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0500000007
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "minimumSmoothness"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.100000001
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "smoothnessFadeStart"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.200000003
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "screenEdgeFadeDistance"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "normalFade"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "ScreenSpaceReflection"
+    },
+    {
       "category": "Post-processing",
       "classId": 114,
       "fields": [
@@ -2907,11 +3491,91 @@
         {
           "default": {
             "override": false,
+            "value": "BT2390"
+          },
+          "enum": "NeutralRangeReductionMode",
+          "ftype": "enum",
+          "meta": {},
+          "name": "neutralHDRRangeReductionMode"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "ACES1000Nits"
+          },
+          "enum": "HDRACESPreset",
+          "ftype": "enum",
+          "meta": {},
+          "name": "acesPreset"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.19299996
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.5,
+              3.0
+            ]
+          },
+          "name": "agxContrast"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.180000007
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.100000001,
+              0.300000012
+            ]
+          },
+          "name": "agxMidGrey"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "hueShiftAmount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "detectPaperWhite"
+        },
+        {
+          "default": {
+            "override": false,
             "value": 300.0
           },
           "ftype": "float",
           "meta": {},
           "name": "paperWhite"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": true
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "detectBrightnessLimits"
         },
         {
           "default": {

@@ -35,6 +35,7 @@ Camera:
   m_Aperture: 16
   m_ShutterSpeed: 0.005
   m_Iso: 200
+  m_Antialiasing: 0
 --- !u!1 &2
 GameObject:
   serializedVersion: 1

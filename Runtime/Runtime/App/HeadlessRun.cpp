@@ -263,6 +263,7 @@ namespace SDEngine::App
         {
             request.demo_run_stats = &demo_run_stats;
         }
+        request.camera_motion = options.camera_motion;
         request.capture_motion_vectors = options.capture_texture == "MotionVectors";
         if (options.resolution)
         {

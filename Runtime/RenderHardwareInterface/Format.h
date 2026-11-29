@@ -21,6 +21,8 @@ namespace SDEngine::RenderHardwareInterface
         D32Float,
         // HDR10 の出力（Rec. 2020 と PQ のバックバッファ）。
         Rgb10A2Unorm,
+        // 32 ビットの浮動小数点 1 チャンネル（深度のピラミッド、画面空間の AO）。
+        R32Float,
     };
 
     [[nodiscard]] uint32_t GetBytesPerPixel(Format format) noexcept;

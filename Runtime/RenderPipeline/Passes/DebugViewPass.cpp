@@ -29,6 +29,10 @@ namespace SDEngine::RenderPipeline
                 builder.Read(targets.gbuffer[1]);
                 builder.Read(targets.gbuffer[2]);
                 builder.Read(targets.depth);
+                if (pass_data->ambient_occlusion.IsValid())
+                {
+                    builder.Read(pass_data->ambient_occlusion);
+                }
                 pass_data->debug_view = builder.Create("Debug View", {.width = pass_data->width,
                                                                       .height = pass_data->height,
                                                                       .format = DEBUG_VIEW_FORMAT,
@@ -55,7 +59,8 @@ namespace SDEngine::RenderPipeline
                     0,
                     0,
                     0,
-                    context.GetSrvIndex(d.targets.gbuffer[1])};
+                    context.GetSrvIndex(d.targets.gbuffer[1]),
+                    d.ambient_occlusion.IsValid() ? context.GetSrvIndex(d.ambient_occlusion) : 0xFFFFFFFFu};
                 commands.SetRootConstants(std::span<const uint32_t>(values));
                 commands.Draw(3);
             });

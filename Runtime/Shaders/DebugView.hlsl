@@ -9,6 +9,7 @@
 // ルート定数: 0 GBuffer0 の SRV  1 GBuffer2 の SRV  2 深度の SRV  3 項目（DebugViewMode と同じ値。1 Albedo、2 Normal、3 Smoothness、4 Metallic、5 Ambient Occlusion）
 //             4 デバッグの描画先の SRV（PSPresent）  5 sRGB の符号化をするか（0 か 1。PSPresent、PSFill）
 //             9 GBuffer1 の SRV（Metallic = R、Ambient Occlusion = A）
+//             10 GTAO の AO の SRV（無いときは 0xFFFFFFFF。Ambient Occlusion の表示で GBuffer1 の A と掛ける）
 //             6〜8 塗りつぶしの色 RGB（float のビット。PSFill。表示の値で、sRGB の出力のときは線形に直して書く）
 #include "GBufferEncoding.hlsli"
 
@@ -24,7 +25,10 @@ cbuffer DebugViewConstants : register(b0)
     uint fill_g;
     uint fill_b;
     uint gbuffer1_index;
+    uint ambient_occlusion_index;
 };
+
+static const uint NO_TEXTURE = 0xFFFFFFFF;
 
 static const uint MODE_ALBEDO = 1;
 static const uint MODE_NORMAL = 2;
@@ -70,7 +74,13 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     else if (mode == MODE_AMBIENT_OCCLUSION)
     {
         Texture2D<float4> gbuffer1 = ResourceDescriptorHeap[gbuffer1_index];
-        color = gbuffer1.Load(pixel).a;
+        float occlusion = gbuffer1.Load(pixel).a;
+        if (ambient_occlusion_index != NO_TEXTURE)
+        {
+            Texture2D<float> ambient_occlusion = ResourceDescriptorHeap[ambient_occlusion_index];
+            occlusion *= ambient_occlusion.Load(pixel);
+        }
+        color = occlusion;
     }
     return float4(color, 1.0);
 }

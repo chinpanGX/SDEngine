@@ -8,4 +8,6 @@ if ($List) { $images.PSObject.Properties.Name; exit 0 }
 $entry = $images.$Name
 if ($null -eq $entry) { [Console]::Error.WriteLine("manifest に項目が無い: $Name"); exit 1 }
 $scene = if ($entry.scene) { $entry.scene } else { $Name }
-Write-Output ("$scene| " + (@($entry.args) -join " "))
+# 空白を含む引数は、RunTests.bat が引用符なしで展開しても 1 つの引数で届くように、二重引用符で囲む
+$quoted = @($entry.args) | ForEach-Object { if ("$_" -match '\s') { "`"$_`"" } else { "$_" } }
+Write-Output ("$scene| " + (@($quoted) -join " "))

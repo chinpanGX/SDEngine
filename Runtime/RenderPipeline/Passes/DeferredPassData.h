@@ -10,6 +10,9 @@
 #include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/ReflectionProbeCapture.h"
+#include "RenderPipeline/ScreenSpace/DepthPyramidPass.h"
+#include "RenderPipeline/ScreenSpace/GtaoPass.h"
+#include "RenderPipeline/ScreenSpace/SsrPass.h"
 #include "RenderPipeline/Shadows/ShadowAtlas.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/Shadows/ShadowSettings.h"
@@ -110,6 +113,10 @@ namespace SDEngine::RenderPipeline
         // は出力へ書く。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_view_pso;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> debug_present;
+        // Post / TAA の確認表示（ポストプロセスのあとに出力へ書く）。ヒストグラムは半透明で重ねる。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> motion_vector_debug;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> taa_rejection_debug;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> exposure_histogram_debug;
         // 出力を 1 色で塗る（Wireframe の背景）。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> background_fill;
         // 三角形の辺を描く（出力へ。深度は使わず、裏面も描く）。
@@ -175,5 +182,27 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle scene_color;
         // デバッグ表示のパスが作る、線形の値の描画先（DebugViewMode が None のときは無効）。
         RenderGraph::TextureHandle debug_view;
+
+        // 画面空間の効果（深度のピラミッドと GTAO）の PSO。execute がポインタで読むので、resources もここに置く。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> depth_pyramid;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gtao;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gtao_upsample;
+        DepthPyramidResources depth_pyramid_resources;
+        GtaoResources gtao_resources;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> ssr;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> ssr_composite;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> ssr_history_copy;
+        SsrResources ssr_resources;
+        // SSR の execute がポインタで読むので、Render ごとにここへ書く。
+        SsrInputs ssr_inputs;
+        // GTAO のパスが作るフル解像度の AO（Screen Space Ambient Occlusion が無効なら無効）。Render ごとに決める。
+        RenderGraph::TextureHandle ambient_occlusion;
+        // 画面空間の反射（"SSR"）。作らなかったフレームは無効なハンドル。
+        RenderGraph::TextureHandle screen_space_reflection;
+        // 直接光に AO を掛ける割合（Screen Space Ambient Occlusion の direct_lighting_strength）。
+        float ao_direct_lighting_strength = 0.0f;
+        // トゥーンに画面空間の AO と反射を掛けるか（Render Pipeline Asset の設定）。
+        bool toon_receive_ssao = false;
+        bool toon_receive_ssr = false;
     };
 }
