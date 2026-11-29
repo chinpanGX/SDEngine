@@ -17,6 +17,9 @@ $Skill = 'C:\Work\SDEngine\.claude\skills\run-plan'
 $LogDir = Join-Path $WorkTree 'Build\codex'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $Utf8 = [System.Text.UTF8Encoding]::new($false)
+# codex の入出力は UTF-8。既定の CP932 で読むとログが文字化けする。
+[Console]::OutputEncoding = $Utf8
+$OutputEncoding = $Utf8
 $Common = @"
 必ず $WorkTree で作業し、C:\Work\SDEngine（main）には書き込まない（読むのと Tools、docs/tools のスクリプトを呼ぶのはよい）。
 git の commit、checkout、stash、push はしない。コミットは呼び出し元のスクリプトが行う。
