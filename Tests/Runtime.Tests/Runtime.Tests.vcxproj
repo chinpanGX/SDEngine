@@ -73,6 +73,7 @@
     <ClCompile Include="RenderPipeline\SurfaceCacheQualityTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheDebugPanelTests.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\GpuTestContext.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />

@@ -37,6 +37,8 @@ namespace SDEngine::RenderPipeline
     class VolumeStack;
     class RaytracingScene;
     class SurfaceCacheResolver;
+    class SurfaceCacheStatistics;
+    class SurfaceCacheDebugViewPass;
     struct ViewRenderState;
     struct PostProcessViewState;
     class ExposureState;
@@ -190,6 +192,9 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RaytracingScene> scgi_raytracing;
         std::unique_ptr<SurfaceCache> scgi_cache;
         std::unique_ptr<SurfaceCacheResolver> scgi_resolver;
+        // GI パネル（FR-DBG-11）の Hash Occupancy と、Cell Index などの表示。SCGI と同じときに作る。
+        std::unique_ptr<SurfaceCacheStatistics> scgi_statistics;
+        std::unique_ptr<SurfaceCacheDebugViewPass> scgi_debug_view;
         // SurfaceCacheSceneUpdate パスが実行時に読む入力（キャプチャの上限が 64B なので this から読む）。
         SurfaceCacheFrameInputs scgi_frame;
         uint32_t scgi_sample_count = 0;

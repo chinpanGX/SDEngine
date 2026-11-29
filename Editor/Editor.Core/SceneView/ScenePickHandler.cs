@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Sync;
@@ -16,13 +17,35 @@ public sealed class ScenePickHandler
 {
     private readonly SelectionService _selection;
     private readonly Func<bool> _connected;
+    private readonly RenderingDebuggerViewModel? _debugger;
 
     /// <param name="selection">選択。</param>
     /// <param name="connected">ランタイムにつながっているか。false のあいだは、<see cref="OnPicked"/> は何もしない。</param>
-    public ScenePickHandler(SelectionService selection, Func<bool> connected)
+    /// <param name="debugger">GI パネルの選んだ画素を書く先。null なら <see cref="OnClicked"/> は何もしない。</param>
+    public ScenePickHandler(SelectionService selection, Func<bool> connected, RenderingDebuggerViewModel? debugger = null)
     {
         _selection = selection;
         _connected = connected;
+        _debugger = debugger;
+    }
+
+    /// <summary>GI パネルの名前と、レイの可視化で選ぶ画素のウィジェット（ランタイムの SurfaceCacheDebugPanel と同じ）。</summary>
+    public const string GiPanelName = "GI";
+    public const string SelectedPixelXWidget = "selectedPixelX";
+    public const string SelectedPixelYWidget = "selectedPixelY";
+
+    /// <summary>
+    /// Scene View でクリックした画素（ビューの左上が原点）を、GI パネルの選んだ画素として 2 つの <c>DebugSetWidget</c> で書く（FR-DBG-11）。
+    /// つながっていなければ何もしない。
+    /// </summary>
+    public void OnClicked(int x, int y)
+    {
+        if (!_connected() || _debugger is null)
+        {
+            return;
+        }
+        _debugger.SetWidgetValue(GiPanelName, SelectedPixelXWidget, JsonValue.Create(x));
+        _debugger.SetWidgetValue(GiPanelName, SelectedPixelYWidget, JsonValue.Create(y));
     }
 
     /// <summary><see cref="Picked"/> の受け手として、<paramref name="router"/> に登録する。</summary>

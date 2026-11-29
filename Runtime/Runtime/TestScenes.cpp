@@ -1790,6 +1790,19 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // Cornell Box を SCGI 入で描く（GI パネルの画像。FR-DBG-11）。test_cornell_box の画を変えないため、SCGI は
+        // 別の名前のシーンで、Default Profile（test_cornell_box_gi.volumeprofile）から入にする。
+        Result<TestSceneImage> RenderCornellBoxGi(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_cornell_box.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = "test_cornell_box_gi.volumeprofile"});
+        }
+
         // 1024 灯のクラスタードライトと透明物。Point と Spot を合わせて 1024 灯と、
         // Premultiplied Alpha の透明の板 4 枚（Tests/Data/Material/ClusteredLights の .mat）。シーンは
         // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
@@ -2284,13 +2297,14 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 62> TEST_SCENES = {
+        constexpr std::array<TestScene, 63> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
              {"test_primitives", &RenderPrimitives},
              {"test_furnace", &RenderFurnace},
              {"test_cornell_box", &RenderCornellBox},
+             {"test_cornell_box_gi", &RenderCornellBoxGi},
              {"test_debug_view", &RenderDebugView},
              {"test_overlay", &RenderOverlayScene},
              {"test_volume_gizmo", &RenderVolumeGizmoScene},

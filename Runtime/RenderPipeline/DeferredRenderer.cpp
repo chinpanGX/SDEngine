@@ -77,6 +77,9 @@
 #include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheSettings.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheResolver.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheDebugPanel.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheStatistics.h"
+#include "RenderPipeline/Passes/SurfaceCacheDebugViewPass.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/TemporalAA/JitterSequence.h"
 #include "RenderPipeline/TemporalAA/TemporalHistory.h"
@@ -1426,10 +1429,12 @@ namespace SDEngine::RenderPipeline
         }
         AddGBufferPass(graph, depth, d);
         d.toon_debug_view = static_cast<uint32_t>(GetToonDebugSettings().view);
-        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly                ? 1u
-                           : view.debug_view_mode == DebugViewMode::ShadowCascades            ? 2u
-                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly ? 3u
-                                                                                              : 0u;
+        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
+                           : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
+                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly ||
+                                   GetSurfaceCacheDebugSettings().view == SurfaceCacheDebugView::GiOnly
+                               ? 3u
+                               : 0u;
         // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
         const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
                                    view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
@@ -1609,6 +1614,14 @@ namespace SDEngine::RenderPipeline
                 {
                     AddTaaHistoryRejectionDebugPass(graph, output, d, *this->active_post);
                 }
+                if (this->scgi_debug_view != nullptr && this->scgi_cache != nullptr && !this->scgi_unavailable)
+                {
+                    // GI パネルの Cell Index などは、露出とトーンマップを通さずに出力を上書きする（Off と GI Only
+                    // は積まない）。
+                    const SurfaceCacheDebugSettings& gi = GetSurfaceCacheDebugSettings();
+                    this->scgi_debug_view->AddPass(graph, output, d, *this->active_post, *this->scgi_cache, gi.view);
+                    this->scgi_debug_view->AddRayPass(graph, output, d, *this->active_post, *this->scgi_cache, gi);
+                }
                 if (ShouldOverlayExposureHistogram(GetPostTaaDebugSettings().show_exposure_histogram,
                                                    view.overlay_exposure_histogram))
                 {
@@ -1699,6 +1712,27 @@ namespace SDEngine::RenderPipeline
                 }
                 this->scgi_resolver = std::move(*created);
             }
+            if (this->scgi_statistics == nullptr)
+            {
+                auto created = Report(SurfaceCacheStatistics::Create(device, this->frame_count),
+                                      "SCGI の統計の読み戻しを作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_statistics = std::move(*created);
+            }
+            if (this->scgi_debug_view == nullptr)
+            {
+                auto created = Report(
+                    SurfaceCacheDebugViewPass::Create(device, *d.root, compiler, shader_directory, this->output_format),
+                    "SCGI のデバッグ表示を作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_debug_view = std::move(*created);
+            }
             this->scgi_unavailable = false;
         }
 
@@ -1739,6 +1773,17 @@ namespace SDEngine::RenderPipeline
                                                .height = d.height};
         this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, inputs);
         this->scgi_cache->AddPasses(graph);
+        graph.AddPass(
+            "SurfaceCacheStatistics", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [this](RenderGraph::RenderGraphContext& context) {
+                // 前に積んだ写しを読んでからパネルへ渡し、今のフレームのカウンタを次のスロットへ写す。
+                if (Report(this->scgi_statistics->Update(), "SCGI の統計を読み戻せない"))
+                {
+                    PushSurfaceCacheDebugStatistics(this->scgi_statistics->GetUsedPatches(),
+                                                    this->scgi_statistics->GetPatchCapacity());
+                }
+                this->scgi_statistics->Record(context.GetCommandList(), *this->scgi_cache);
+            });
         const auto irradiance =
             Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, inputs,
                                                   SurfaceCacheResolveSettings{.intensity = settings.intensity}),

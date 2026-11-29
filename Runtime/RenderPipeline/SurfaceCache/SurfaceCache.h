@@ -103,6 +103,11 @@ namespace SDEngine::RenderPipeline
         {
             return this->patch_capacity;
         }
+        // GI パネルの使用数（FR-DBG-11）の読み戻し用。
+        [[nodiscard]] RenderHardwareInterface::Buffer& GetCounterBuffer() noexcept
+        {
+            return *this->counters;
+        }
         // パッチの表（PatchEntry が GetPatchCapacity() 個）。
         [[nodiscard]] RenderHardwareInterface::Buffer& GetPatchBuffer() noexcept
         {

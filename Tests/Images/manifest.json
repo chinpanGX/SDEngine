@@ -63,6 +63,70 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
+    "test_cornell_box_gi_cell_index": {
+      "approved": false,
+      "args": [
+        "--debug-widget",
+        "GI/debugView=CellIndex",
+        "--frames",
+        "64"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_cornell_box_gi"
+    },
+    "test_cornell_box_gi_gi_only": {
+      "approved": false,
+      "args": [
+        "--debug-widget",
+        "GI/debugView=GiOnly",
+        "--frames",
+        "64"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_cornell_box_gi"
+    },
+    "test_cornell_box_gi_patch_age": {
+      "approved": false,
+      "args": [
+        "--debug-widget",
+        "GI/debugView=PatchAge",
+        "--frames",
+        "64"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_cornell_box_gi"
+    },
+    "test_cornell_box_gi_rays": {
+      "approved": false,
+      "args": [
+        "--debug-widget",
+        "GI/rayVisualization=true",
+        "--debug-widget",
+        "GI/selectedPixelX=200",
+        "--debug-widget",
+        "GI/selectedPixelY=200",
+        "--frames",
+        "64"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_cornell_box_gi"
+    },
+    "test_cornell_box_gi_sample_count": {
+      "approved": false,
+      "args": [
+        "--debug-widget",
+        "GI/debugView=SampleCount",
+        "--frames",
+        "64"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_cornell_box_gi"
+    },
     "test_cornell_box_path_traced": {
       "args": [
         "--path-tracer",

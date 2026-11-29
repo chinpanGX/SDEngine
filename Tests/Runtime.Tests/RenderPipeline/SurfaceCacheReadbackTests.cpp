@@ -41,11 +41,125 @@
 #include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
 #include "RenderPipeline/Volume/VolumeComponent.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCache.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheStatistics.h"
 
 // SCGI のキャッシュ本体。パッチの表を読み戻して、赤い壁のそばの床の色かぶりを確かめる。
 // シーンとハーネスをパストレーサのテストと共有するので、同じ名前空間に置く。
 namespace PathTracerTestSupport
 {
+    // 画面に映る面の点は、CPU のレイキャスタで作る（G-Buffer を通さずにキャッシュだけを試すため）。
+    static std::vector<SurfaceCacheSample> MakeCornellSamples(const RenderScene& scene, const Float3& eye,
+                                                              uint32_t grid)
+    {
+        Tests::ReferenceRaycaster raycaster;
+        const Asset::ModelData builtin = Asset::BuiltinAssets::CreateModelData();
+        for (uint32_t index = 0; index < scene.meshes.size(); ++index)
+        {
+            const Asset::MeshPrimitive& primitive = builtin.meshes[scene.meshes[index].mesh].primitives[0];
+            raycaster.AddMesh(primitive.vertices, primitive.indices, scene.meshes[index].world, index);
+        }
+        std::vector<SurfaceCacheSample> samples;
+        const float tangent = std::tan(1.0471976f * 0.5f);
+        const float size = static_cast<float>(grid);
+        for (uint32_t y = 0; y < grid; ++y)
+        {
+            for (uint32_t x = 0; x < grid; ++x)
+            {
+                const float u = ((static_cast<float>(x) + 0.5f) / size * 2.0f - 1.0f) * tangent;
+                const float v = (1.0f - (static_cast<float>(y) + 0.5f) / size * 2.0f) * tangent;
+                const auto hit = raycaster.Raycast(eye, {u, v, 1.0f}, 1.0e-3, 1.0e3);
+                if (!hit)
+                {
+                    continue;
+                }
+                const float distance = static_cast<float>(hit->t);
+                SurfaceCacheSample sample;
+                sample.position = {eye.x + u * distance, eye.y + v * distance, eye.z + distance};
+                sample.distance = distance * std::sqrt(u * u + v * v + 1.0f);
+                sample.normal = hit->normal;
+                sample.valid = 1;
+                samples.push_back(sample);
+            }
+        }
+        return samples;
+    }
+
+    // GI パネルの Hash Occupancy（FR-DBG-11）。カウンタから読み戻した使用数が、パッチの表の生きたパッチの数と合う。
+    TEST_CASE("SCGI hash occupancy statistics count the live patches of the table")
+    {
+        Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
+        if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+        {
+            MESSAGE("DXR Tier 1.1 が無いので SKIP した");
+            return;
+        }
+        constexpr uint32_t GRID = 64;
+        constexpr uint32_t FRAME_COUNT = 4;
+        const Float3 eye = {0.0f, 2.75f, -5.0f};
+        Harness harness(gpu);
+        const RenderScene scene = MakeCornellBox();
+        const std::vector<SurfaceCacheSample> samples = MakeCornellSamples(scene, eye, GRID);
+        REQUIRE(!samples.empty());
+
+        auto raytracing = RaytracingScene::Create(gpu.GetDevice(), gpu.GetHeap(), 1, 64);
+        REQUIRE(raytracing.has_value());
+        auto cache = SurfaceCache::Create(gpu.GetDevice(), gpu.GetHeap(), gpu.GetRootSignature(), gpu.GetCompiler(),
+                                          gpu.GetShaderPath("SurfaceCache/Allocate.hlsl").parent_path(), GRID * GRID,
+                                          64, 16, 1u << 14);
+        REQUIRE(cache.has_value());
+        (*cache)->SetSamples(samples);
+        auto statistics = SurfaceCacheStatistics::Create(gpu.GetDevice(), 1);
+        REQUIRE(statistics.has_value());
+        const uint64_t table_bytes = uint64_t{(*cache)->GetPatchCapacity()} * sizeof(PatchEntry);
+        auto readback = Rhi::ReadbackBuffer::CreateForBuffer(gpu.GetDevice(), table_bytes);
+        REQUIRE(readback.has_value());
+
+        for (uint32_t frame = 0; frame < FRAME_COUNT; ++frame)
+        {
+            REQUIRE(harness.frames->BeginFrame().has_value());
+            Rhi::CommandList& commands = harness.frames->GetCommandList();
+            REQUIRE((*raytracing)->Update(commands, scene, harness.models, harness.materials.get(), 0).has_value());
+            SurfaceCacheFrameInputs inputs;
+            inputs.scene = &scene;
+            inputs.raytracing = raytracing->get();
+            inputs.models = harness.models;
+            inputs.materials = harness.materials.get();
+            inputs.camera_position = eye;
+            inputs.size = 64.0f;
+            inputs.ray_count = 8;
+            (*cache)->Prepare(inputs);
+            (*cache)->Record(commands);
+            if (frame + 1 == FRAME_COUNT)
+            {
+                commands.CopyBufferToReadback((*cache)->GetPatchBuffer(), **readback);
+                (*statistics)->Record(commands, **cache);
+            }
+            REQUIRE(harness.frames->EndFrame().has_value());
+            REQUIRE(harness.frames->WaitIdle().has_value());
+        }
+        REQUIRE((*statistics)->Update().has_value());
+
+        const auto bytes = (*readback)->Read();
+        REQUIRE(bytes.has_value());
+        REQUIRE(bytes->size() >= table_bytes);
+        std::vector<PatchEntry> entries((*cache)->GetPatchCapacity());
+        std::memcpy(entries.data(), bytes->data(), table_bytes);
+        uint32_t live = 0;
+        for (const PatchEntry& entry : entries)
+        {
+            if (entry.key != kEmptyPatchKey && entry.key != GetTombstonePatchKey())
+            {
+                ++live;
+            }
+        }
+        REQUIRE(live > 0);
+        CHECK((*statistics)->GetUsedPatches() == live);
+        CHECK((*statistics)->GetPatchCapacity() == (*cache)->GetPatchCapacity());
+        CHECK((*statistics)->GetOccupancy() ==
+              doctest::Approx(static_cast<double>(live) / (*cache)->GetPatchCapacity()));
+        CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
+    }
+
     TEST_CASE("Cornell box floor patches near the red wall have R/G of at least 1.2")
     {
         Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
@@ -63,36 +177,7 @@ namespace PathTracerTestSupport
         Harness harness(gpu);
         const RenderScene scene = MakeCornellBox();
 
-        // 画面に映る面の点は、CPU のレイキャスタで作る（G-Buffer を通さずにキャッシュだけを試すため）。
-        Tests::ReferenceRaycaster raycaster;
-        const Asset::ModelData builtin = Asset::BuiltinAssets::CreateModelData();
-        for (uint32_t index = 0; index < scene.meshes.size(); ++index)
-        {
-            const Asset::MeshPrimitive& primitive = builtin.meshes[scene.meshes[index].mesh].primitives[0];
-            raycaster.AddMesh(primitive.vertices, primitive.indices, scene.meshes[index].world, index);
-        }
-        std::vector<SurfaceCacheSample> samples;
-        const float tangent = std::tan(1.0471976f * 0.5f);
-        for (uint32_t y = 0; y < GRID; ++y)
-        {
-            for (uint32_t x = 0; x < GRID; ++x)
-            {
-                const float u = ((static_cast<float>(x) + 0.5f) / GRID * 2.0f - 1.0f) * tangent;
-                const float v = (1.0f - (static_cast<float>(y) + 0.5f) / GRID * 2.0f) * tangent;
-                const auto hit = raycaster.Raycast(eye, {u, v, 1.0f}, 1.0e-3, 1.0e3);
-                if (!hit)
-                {
-                    continue;
-                }
-                const float distance = static_cast<float>(hit->t);
-                SurfaceCacheSample sample;
-                sample.position = {eye.x + u * distance, eye.y + v * distance, eye.z + distance};
-                sample.distance = distance * std::sqrt(u * u + v * v + 1.0f);
-                sample.normal = hit->normal;
-                sample.valid = 1;
-                samples.push_back(sample);
-            }
-        }
+        const std::vector<SurfaceCacheSample> samples = MakeCornellSamples(scene, eye, GRID);
         REQUIRE(!samples.empty());
 
         auto raytracing = RaytracingScene::Create(gpu.GetDevice(), gpu.GetHeap(), 1, 64);

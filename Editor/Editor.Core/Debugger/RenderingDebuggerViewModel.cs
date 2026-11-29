@@ -214,6 +214,12 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         Send(Envelope.Create(EnvelopeKind.Command, DebugSubscribe.MessageType, new DebugSubscribe { Panels = panels }));
     }
 
+    /// <summary>パネルの外（Scene View のクリックなど）から、ウィジェットの値を <c>DebugSetWidget</c> で書く。</summary>
+    public void SetWidgetValue(string panelName, string widgetId, JsonNode? value)
+    {
+        SendSetWidget(panelName, widgetId, value);
+    }
+
     private void SendSetWidget(string panelName, string widgetId, JsonNode? value)
     {
         var message = new DebugSetWidget { Panel = panelName, Widget = widgetId, Revision = Revision, Value = value };
