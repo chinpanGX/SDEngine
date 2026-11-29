@@ -42,8 +42,8 @@ namespace SDEngine::RenderPipeline
     };
     static_assert(sizeof(SurfaceCacheSample) == 32);
 
-    // 1 フレームの入力。size、ray_count、temporal_smoothing、distance_fallback は
-    // SurfaceCacheGlobalIllumination（Volume）の値を渡す。
+    // 1 フレームの入力。size から patch_budget までは、ResolveSurfaceCacheSettings()（SurfaceCacheSettings.h）で
+    // SurfaceCacheGlobalIllumination（Volume）から決めた値を渡す。
     struct SurfaceCacheFrameInputs
     {
         const RenderScene* scene = nullptr;
@@ -56,6 +56,10 @@ namespace SDEngine::RenderPipeline
         uint32_t ray_count = 2;
         float temporal_smoothing = 0.9f;
         bool distance_fallback = false;
+        // 蓄積の少ないパッチで ray_count に掛ける倍率。
+        float warmup_multiplier = 4.0f;
+        // 1 フレームで Trace するパッチの数の上限（kPatchTableCapacity で抑える）。
+        uint32_t patch_budget = 16384;
     };
 
     // SCGI のキャッシュ本体。ワールド空間のパッチの表を持ち、Allocate、Schedule、Trace、Evict の

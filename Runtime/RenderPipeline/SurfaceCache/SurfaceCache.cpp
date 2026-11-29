@@ -216,7 +216,8 @@ namespace SDEngine::RenderPipeline
             {&self->patches, kPatchTableCapacity, sizeof(PatchEntry), true},
             {&self->geometry, kPatchTableCapacity, sizeof(PatchGeometry), true},
             {&self->counters, COUNTER_COUNT, sizeof(uint32_t), true},
-            {&self->update_list, kDefaultPatchBudget, sizeof(uint32_t), true},
+            // Patch Budget は Volume で変わるため、上限の kPatchTableCapacity で作る。
+            {&self->update_list, kPatchTableCapacity, sizeof(uint32_t), true},
             {&self->sample_table, self->max_samples, sizeof(SurfaceCacheSample), false},
             {&self->material_table, self->max_rows, sizeof(MaterialRow), false},
             {&self->light_table, self->max_lights, sizeof(LightRow), false},
@@ -328,12 +329,15 @@ namespace SDEngine::RenderPipeline
         c.sky_sh_index = static_cast<uint32_t>(this->sky_table->GetSrvIndex());
         c.frame_index = this->frame_index;
         c.mode = SURFACE_CACHE_MODE_DEFAULT;
-        c.ray_count = std::max(inputs.ray_count, 1u);
+        const uint32_t rays = std::clamp(inputs.ray_count, 1u, kRayCountMask);
+        const float warm_up = std::round(static_cast<float>(rays) * std::max(inputs.warmup_multiplier, 1.0f));
+        const uint32_t warm_up_rays = std::min(static_cast<uint32_t>(warm_up), kMaxWarmUpRayCount);
+        c.ray_count = rays | (std::max(warm_up_rays, rays) << kRayCountShift);
         Store(c.camera_position, inputs.camera_position);
         c.clipmap_size = std::max(inputs.size, 1.0f);
         c.temporal_smoothing = std::clamp(inputs.temporal_smoothing, 0.0f, 1.0f);
         c.distance_fallback = inputs.distance_fallback ? 1u : 0u;
-        c.patch_budget = kDefaultPatchBudget;
+        c.patch_budget = std::clamp(inputs.patch_budget, 1u, kPatchTableCapacity);
         c.seed = 0;
         this->prepared = true;
     }

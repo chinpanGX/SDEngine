@@ -1,5 +1,5 @@
 {
-  "schemaHash": "15b89aab8503f48b",
+  "schemaHash": "f4e26bccc53b87f4",
   "builtinAssets": {
     "assets": [
       {
@@ -1392,6 +1392,27 @@
         {
           "name": "SoftShadows",
           "value": 1
+        }
+      ]
+    },
+    {
+      "name": "SurfaceCacheQuality",
+      "values": [
+        {
+          "name": "Low",
+          "value": 0
+        },
+        {
+          "name": "Medium",
+          "value": 1
+        },
+        {
+          "name": "High",
+          "value": 2
+        },
+        {
+          "name": "Custom",
+          "value": 3
         }
       ]
     },
@@ -3560,7 +3581,33 @@
         {
           "default": {
             "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Medium"
+          },
+          "enum": "SurfaceCacheQuality",
+          "ftype": "enum",
+          "meta": {},
+          "name": "quality"
+        },
+        {
+          "default": {
+            "override": false,
             "value": 64.0
+          },
+          "enabledIf": {
+            "field": "quality",
+            "op": "==",
+            "value": "Custom"
           },
           "ftype": "float",
           "meta": {
@@ -3571,7 +3618,26 @@
         {
           "default": {
             "override": false,
+            "value": false
+          },
+          "enabledIf": {
+            "field": "quality",
+            "op": "==",
+            "value": "Custom"
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "distanceFallback"
+        },
+        {
+          "default": {
+            "override": false,
             "value": 2.0
+          },
+          "enabledIf": {
+            "field": "quality",
+            "op": "==",
+            "value": "Custom"
           },
           "ftype": "float",
           "meta": {
@@ -3581,6 +3647,20 @@
             ]
           },
           "name": "sampleCount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 4.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              8.0
+            ]
+          },
+          "name": "warmUpSampleMultiplier"
         },
         {
           "default": {
@@ -3599,11 +3679,16 @@
         {
           "default": {
             "override": false,
-            "value": false
+            "value": 16384.0
           },
-          "ftype": "bool",
-          "meta": {},
-          "name": "distanceFallback"
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1024.0,
+              262144.0
+            ]
+          },
+          "name": "patchBudget"
         }
       ],
       "formerNames": [],

@@ -37,6 +37,7 @@ namespace SDEngine::RenderPipeline
         uint32_t sky_sh_index = 0;
         uint32_t frame_index = 0;
         uint32_t mode = 0;
+        // 下位 16 bit がふだんのレイの数、上位 16 bit が Warm Up のレイの数（SurfaceCacheKey.h の kRayCountShift）。
         uint32_t ray_count = 0;
         float camera_position[3] = {};
         float clipmap_size = 0.0f;

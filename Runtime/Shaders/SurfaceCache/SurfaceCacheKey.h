@@ -37,6 +37,13 @@ namespace SDEngine::RenderPipeline
     // 1 フレームに Trace するパッチの数の上限と、見えなくなってから消すまでのフレーム数。
     SCK_CONST SCK_UINT kDefaultPatchBudget = 16384;
     SCK_CONST SCK_UINT kEvictAfterFrames = 120;
+    // 蓄積したサンプル数がこれ未満のパッチは、Warm Up のレイの数で Trace する。暫定（FR-GI-05 の決めたこと 4）。
+    SCK_CONST SCK_UINT kWarmUpSampleThreshold = 16;
+    // ルート定数の ray_count は、下位 16 bit がふだんのレイの数、上位 16 bit が Warm Up のレイの数。
+    SCK_CONST SCK_UINT kRayCountShift = 16;
+    SCK_CONST SCK_UINT kRayCountMask = 0xFFFFu;
+    // Warm Up のレイの数の上限（Sample Count 16 × Warm Up Sample Multiplier 8）。
+    SCK_CONST SCK_UINT kMaxWarmUpRayCount = 128;
     // 空きのスロットのキー。墓石（消したスロット）は全ビット 1（GetTombstonePatchKey）。
     SCK_CONST SCK_UINT64 kEmptyPatchKey = 0;
 

@@ -228,6 +228,7 @@
     <ClCompile Include="SurfaceCache\SurfaceCache.cpp" />
     <ClCompile Include="SurfaceCache\SurfaceCacheFeature.cpp" />
     <ClCompile Include="SurfaceCache\SurfaceCacheQuality.cpp" />
+    <ClCompile Include="SurfaceCache\SurfaceCacheSettings.cpp" />
     <ClCompile Include="SurfaceCache\SurfaceCacheResolver.cpp" />
     <ClCompile Include="SurfaceCache\SurfaceCacheGlobalIllumination.cpp" />
     <ClCompile Include="Passes\ShadowMapPass.cpp" />
@@ -285,6 +286,7 @@
     <ClInclude Include="SurfaceCache\SurfaceCacheFeature.h" />
     <ClInclude Include="SurfaceCache\SurfaceCacheGlobalIllumination.h" />
     <ClInclude Include="SurfaceCache\SurfaceCacheQuality.h" />
+    <ClInclude Include="SurfaceCache\SurfaceCacheSettings.h" />
     <ClInclude Include="SurfaceCache\SurfaceCacheResolver.h" />
     <ClInclude Include="RenderFeature.h" />
     <ClInclude Include="Toon\MToonObjectConstants.h" />

@@ -49,5 +49,6 @@
         }
     }
     // 4 つとも別の面なら、いちばん近い面の値を使う（縁に黒い線を出さない）。
-    output[id.xy] = float4(weight_sum > 1e-6f ? sum / weight_sum : nearest.rgb, 1.0f);
+    // Volume の Intensity は出力にだけ掛ける（履歴と Temporal には掛けない）。
+    output[id.xy] = float4((weight_sum > 1e-6f ? sum / weight_sum : nearest.rgb) * intensity, 1.0f);
 }

@@ -87,7 +87,10 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     MakeBasis(patch_point.normal, tangent, bitangent);
     const float3 origin = patch_point.position + patch_point.normal * RAY_OFFSET;
     const float half_extent = clipmap_size * 0.5f;
-    const uint rays = max(ray_count, 1u);
+    // 蓄積の少ないパッチは Warm Up のレイの数（ray_count の上位 16 bit）で Trace する（FR-GI-05）。
+    const uint normal_rays = ray_count & kRayCountMask;
+    const uint warm_up_rays = ray_count >> kRayCountShift;
+    const uint rays = max(entry.sample_count < kWarmUpSampleThreshold ? warm_up_rays : normal_rays, 1u);
     float3 sum = 0.0f;
     for (uint ray_index = 0; ray_index < rays; ++ray_index)
     {

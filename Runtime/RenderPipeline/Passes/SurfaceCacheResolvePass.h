@@ -30,6 +30,8 @@ namespace SDEngine::RenderPipeline
         float normal_power = 32.0f;
         // Temporal で今のフレームを混ぜる割合（TAA_FRAME_INFLUENCE と同じ 0.1）。
         float temporal_alpha = 0.1f;
+        // Upsample で間接拡散に掛ける倍率（Volume の Intensity。FR-GI-05）。履歴には掛けない。
+        float intensity = 1.0f;
     };
 
     // Resolve 系の compute が共有するルート定数（24 個の uint）。
@@ -58,7 +60,8 @@ namespace SDEngine::RenderPipeline
         float normal_power = 0.0f;
         float temporal_alpha = 0.0f;
         uint32_t history_valid = 0;
-        uint32_t reserved = 0;
+        // Upsample で掛ける倍率（DeferredLighting のルート定数が満杯のため、ここで掛ける）。
+        float intensity = 1.0f;
     };
     static_assert(sizeof(SurfaceCacheResolveConstants) == 96);
     static_assert(offsetof(SurfaceCacheResolveConstants, camera_position) % 16 == 0);

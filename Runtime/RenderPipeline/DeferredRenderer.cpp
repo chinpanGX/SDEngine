@@ -75,7 +75,7 @@
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
-#include "RenderPipeline/SurfaceCache/SurfaceCacheQuality.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheSettings.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheResolver.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
 #include "RenderPipeline/TemporalAA/JitterSequence.h"
@@ -1698,18 +1698,19 @@ namespace SDEngine::RenderPipeline
             this->scgi_unavailable = false;
         }
 
-        // FR-GI-05 で Volume の Quality を読むまでは Medium の段を使う。
-        const SurfaceCacheQualityPreset preset = GetQualityPreset(SurfaceCacheQuality::Medium);
+        const SurfaceCacheSettings settings = ResolveSurfaceCacheSettings(stack.Get<SurfaceCacheGlobalIllumination>());
         this->scgi_frame = SurfaceCacheFrameInputs{.scene = &scene,
                                                    .raytracing = this->scgi_raytracing.get(),
                                                    .raytracing_slot = d.cluster_slot,
                                                    .models = models,
                                                    .materials = &materials,
                                                    .camera_position = view.camera ? view.camera->position : Float3{},
-                                                   .size = preset.size,
-                                                   .ray_count = preset.sample_count,
-                                                   .temporal_smoothing = 0.9f,
-                                                   .distance_fallback = preset.distance_fallback};
+                                                   .size = settings.size,
+                                                   .ray_count = settings.sample_count,
+                                                   .temporal_smoothing = settings.temporal_smoothing,
+                                                   .distance_fallback = settings.distance_fallback,
+                                                   .warmup_multiplier = settings.warmup_multiplier,
+                                                   .patch_budget = settings.patch_budget};
         this->scgi_sample_count = sample_count;
         graph.AddPass(
             "SurfaceCacheSceneUpdate",
@@ -1736,7 +1737,8 @@ namespace SDEngine::RenderPipeline
         this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, inputs);
         this->scgi_cache->AddPasses(graph);
         const auto irradiance =
-            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, inputs, SurfaceCacheResolveSettings{}),
+            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, inputs,
+                                                  SurfaceCacheResolveSettings{.intensity = settings.intensity}),
                    "SCGI の Resolve のパスを足せない");
         return irradiance ? *irradiance : RenderGraph::TextureHandle{};
     }

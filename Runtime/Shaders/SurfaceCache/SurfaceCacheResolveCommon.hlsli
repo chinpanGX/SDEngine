@@ -34,7 +34,8 @@ cbuffer SurfaceCacheResolveConstants : register(b0)
     float normal_power;
     float temporal_alpha;
     uint history_valid;
-    uint reserved;
+    // Upsample で掛ける倍率（Volume の Intensity。FR-GI-05）。
+    float intensity;
 };
 
 static const uint INVALID_INDEX = 0xffffffffu;

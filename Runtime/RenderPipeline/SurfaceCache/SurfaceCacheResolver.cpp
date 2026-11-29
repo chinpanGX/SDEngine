@@ -192,6 +192,7 @@ namespace SDEngine::RenderPipeline
         base.depth_relative_sigma = settings.depth_relative_sigma;
         base.normal_power = settings.normal_power;
         base.temporal_alpha = settings.temporal_alpha;
+        base.intensity = settings.intensity;
 
         const std::array<RenderGraph::TextureHandle, 2> half_handles = {
             ImportStorage(graph, "SCGI Half A", *this->half[0], half_width, half_height),
