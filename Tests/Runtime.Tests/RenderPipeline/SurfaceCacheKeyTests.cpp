@@ -8,7 +8,7 @@
 #include "Shaders/SurfaceCache/SurfaceCacheKey.h"
 #include "Shaders/SurfaceCache/SurfaceCacheTypes.h"
 
-// Surface Cache GI のキーとハッシュ（FR-GI-03 の受け入れ条件 1。共通ヘッダを C++ でコンパイルして確かめる。D-GI-06）。
+// Surface Cache GI のキーとハッシュ（シェーダと同じ共通ヘッダを C++ でコンパイルして確かめる）。
 namespace
 {
     using namespace SDEngine::RenderPipeline;
@@ -146,7 +146,7 @@ TEST_CASE("patch key helpers pick the normal octant, the clipmap level and the c
 #include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
 #include "RenderPipeline/Volume/VolumeComponent.h"
 
-// FR-GI-03 の決めたこと 8: Volume のオーバーライドの既定値と、Renderer Features の一覧の名前。
+// Volume のオーバーライドの既定値と、Renderer Features の一覧の名前。
 TEST_CASE("surface cache override has its defaults and the feature registers as Surface Cache GI")
 {
     using namespace SDEngine::RenderPipeline;

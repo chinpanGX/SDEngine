@@ -1,6 +1,6 @@
 #pragma once
 
-// C++ と HLSL の両方からコンパイルできる、Surface Cache GI のパッチ 1 つ（FR-GI-03 の決めたこと 4。D-GI-02）。
+// C++ と HLSL の両方からコンパイルできる、Surface Cache GI のパッチ 1 つ。
 // 項目を足すときは、この構造体とサイズの static_assert だけを直す（予備の 4 bytes を先に使う）。
 #ifdef __cplusplus
 #include <cstdint>
@@ -27,7 +27,7 @@ namespace SDEngine::RenderPipeline
         SCT_FLOAT3 irradiance;
         // 蓄積したサンプル数 n（Trace の回数）。
         SCT_UINT sample_count;
-        // 最後に見えたフレーム、最後に Trace したフレーム、確保したフレーム（Patch Age の表示に使う。FR-DBG-11）。
+        // 最後に見えたフレーム、最後に Trace したフレーム、確保したフレーム（Patch Age の表示に使う）。
         SCT_UINT last_seen_frame;
         SCT_UINT last_traced_frame;
         SCT_UINT allocated_frame;

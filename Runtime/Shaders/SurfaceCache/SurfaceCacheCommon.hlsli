@@ -1,6 +1,6 @@
-// SCGI のキャッシュの compute（Allocate、Schedule、Trace、Evict）が共有する定義（FR-GI-03）。
-#ifndef SDENGINE_SURFACE_CACHE_COMMON_HLSLI
-#define SDENGINE_SURFACE_CACHE_COMMON_HLSLI
+#pragma once
+
+// SCGI のキャッシュの compute（Allocate、Schedule、Trace、Evict）が共有する定義。
 #include "SurfaceCacheKey.h"
 #include "SurfaceCacheTypes.h"
 
@@ -90,6 +90,7 @@ uint MakePatchTag(uint64_t key)
     return clamp(tag, 1u, 0xfffffffeu);
 }
 
+// 墓石（reserved が TOMBSTONE_PATCH_TAG）では止まらず、先も探す。空き（reserved が 0）で止まる。
 uint FindPatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t key)
 {
     const uint hash = HashPatchKey(key);
@@ -109,11 +110,19 @@ uint FindPatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t key)
 }
 
 // 同じディスパッチの中で、同じキーのスレッドは同じスロットを得る。created は、スロットを取ったスレッドだけ true。
-// shortcut: スロットの取り合いは 32 bit の印で決める（別のキーが同じ印で同じ並びに当たると 1 つにまとまる）し、
-// 捨てた跡のスロットは使い回さない、表が埋まるシーンが出たら 64 bit の CAS と表の作り直しにする
+// 先に読むだけの探索でキーを探す（墓石の先にある生きたパッチを、手前の墓石に二重に作らないため）。無ければ同じ順で、
+// 空きと墓石のどちらも取れるスロットとみなして CAS で取る。Allocate の中ではスロットは空きか墓石から取られる向きに
+// しか変わらないので、同じキーのスレッドは同じ順で最初に取れたスロットに集まる。
+// shortcut: スロットの取り合いは 32 bit の印で決める（別のキーが同じ印で同じ並びに当たると 1 つにまとまる）、
+// 印の衝突が見えたら 64 bit の CAS にする
 uint FindOrAllocatePatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t key, out bool created)
 {
     created = false;
+    const uint found = FindPatchSlot(patches, key);
+    if (found != INVALID_PATCH_SLOT)
+    {
+        return found;
+    }
     const uint tag = MakePatchTag(key);
     const uint hash = HashPatchKey(key);
     for (uint probe = 0; probe < kMaxProbeCount; ++probe)
@@ -121,6 +130,15 @@ uint FindOrAllocatePatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t ke
         const uint slot = (hash + probe) & (kPatchTableCapacity - 1);
         uint previous;
         InterlockedCompareExchange(patches[slot].reserved, 0u, tag, previous);
+        if (previous == TOMBSTONE_PATCH_TAG)
+        {
+            InterlockedCompareExchange(patches[slot].reserved, TOMBSTONE_PATCH_TAG, tag, previous);
+            if (previous == TOMBSTONE_PATCH_TAG)
+            {
+                created = true;
+                return slot;
+            }
+        }
         if (previous == 0u)
         {
             created = true;
@@ -133,5 +151,3 @@ uint FindOrAllocatePatchSlot(RWStructuredBuffer<PatchEntry> patches, uint64_t ke
     }
     return INVALID_PATCH_SLOT;
 }
-
-#endif

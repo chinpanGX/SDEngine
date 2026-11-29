@@ -1,9 +1,8 @@
+#pragma once
+
 // C++ と HLSL の両方からコンパイルできる、Surface Cache GI のパッチのキーとハッシュ。 キー（64bit）: bit 0-2 法線の 8
 // 方向、bit 3-4 クリップマップの段、bit 5-23 / 24-42 / 43-61 セルの x / y / z（符号付き 19bit）、 bit 62
 // は有効の印（いつも 1。空きの 0 と墓石の全ビット 1 から区別する）。
-#ifndef SD_SURFACE_CACHE_KEY_H
-#define SD_SURFACE_CACHE_KEY_H
-
 #ifdef __cplusplus
 #include <cmath>
 #include <cstdint>
@@ -169,5 +168,3 @@ namespace SDEngine::RenderPipeline
 #undef SCK_INLINE
 #undef SCK_CONST
 #undef SCK_FLOOR
-
-#endif

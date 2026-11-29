@@ -70,7 +70,7 @@ public class RenderPipelineAssetInspectorUiTests
         app.CloseNormally();
     }
 
-    // FR-GI-03: Renderer Features の追加の一覧に「Surface Cache GI」が出る。
+    // Renderer Features の追加の一覧に「Surface Cache GI」が出る。
     [DesktopFact]
     public void The_renderer_features_list_offers_surface_cache_gi()
     {

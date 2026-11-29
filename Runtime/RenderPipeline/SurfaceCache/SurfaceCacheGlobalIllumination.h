@@ -14,7 +14,7 @@ namespace SDEngine::RenderPipeline
         Enabled,
     };
 
-    // Surface Cache GI の Volume のオーバーライド（FR-GI-03 の決めたこと 8。D-GI-05）。
+    // Surface Cache GI の Volume のオーバーライド。
     // Renderer Feature（SurfaceCacheGIFeature）は ON / OFF だけで、設定はここに持つ。
     struct SurfaceCacheGlobalIllumination : VolumeComponent
     {

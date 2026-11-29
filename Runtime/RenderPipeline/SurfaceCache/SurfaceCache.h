@@ -58,7 +58,7 @@ namespace SDEngine::RenderPipeline
         bool distance_fallback = false;
     };
 
-    // SCGI のキャッシュ本体（FR-GI-03）。ワールド空間のパッチの表を持ち、Allocate、Schedule、Trace、Evict の
+    // SCGI のキャッシュ本体。ワールド空間のパッチの表を持ち、Allocate、Schedule、Trace、Evict の
     // 4 つの compute で毎フレーム更新する。パッチの放射照度は間接光だけ（パッチ自身への直接光は入れない）。
     class SurfaceCache
     {

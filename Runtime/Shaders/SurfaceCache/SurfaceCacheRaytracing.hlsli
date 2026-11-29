@@ -1,4 +1,4 @@
-// PathTracer.hlsl のシーンの読み方（表の行、最も近い交差、遮蔽、余弦の分布、距離の減衰）の写し（FR-GI-03）。
+// PathTracer.hlsl のシーンの読み方（表の行、最も近い交差、遮蔽、余弦の分布、距離の減衰）の写し。
 // 先に RaytracingCommon.hlsli と、instance_table_index を持つ cbuffer を置いてから include する。
 // shortcut: PathTracer.hlsl と同じ関数を 2 か所に持つ、3 つ目の利用者が出たら共有の hlsli に出す
 #ifndef SDENGINE_SURFACE_CACHE_RAYTRACING_HLSLI

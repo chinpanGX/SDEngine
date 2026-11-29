@@ -1,4 +1,4 @@
-// SCGI の Allocate（FR-GI-03）。画面のサンプルの位置と法線からキーを作り、無ければパッチを表に足す。
+// SCGI の Allocate。画面のサンプルの位置と法線からキーを作り、無ければパッチを表に足す。
 #include "SurfaceCacheCommon.hlsli"
 
 [numthreads(64, 1, 1)]

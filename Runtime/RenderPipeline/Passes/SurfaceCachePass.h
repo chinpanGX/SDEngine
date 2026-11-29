@@ -18,7 +18,7 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
-    // SCGI のキャッシュの compute が共有するルート定数（FR-GI-03）。
+    // SCGI のキャッシュの compute が共有するルート定数。
     // 並びは Shaders/SurfaceCache/SurfaceCacheCommon.hlsli の SurfaceCacheConstants と同じ。
     struct SurfaceCachePassConstants
     {
@@ -50,7 +50,7 @@ namespace SDEngine::RenderPipeline
     inline constexpr uint32_t SURFACE_CACHE_MODE_DEFAULT = 0;
     inline constexpr uint32_t SURFACE_CACHE_MODE_RESET = 1;
 
-    // SCGI のキャッシュの compute パス 1 つ（Allocate、Schedule、Trace、Evict が同じ形。FR-GI-03）。
+    // SCGI のキャッシュの compute パス 1 つ（Allocate、Schedule、Trace、Evict が同じ形）。
     class SurfaceCachePass
     {
       public:

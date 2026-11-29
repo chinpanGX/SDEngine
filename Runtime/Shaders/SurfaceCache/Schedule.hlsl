@@ -1,4 +1,4 @@
-// SCGI の Schedule（FR-GI-03）。生きているパッチを数え、このフレームに更新するパッチを patch_budget 個まで選ぶ。
+// SCGI の Schedule。生きているパッチを数え、このフレームに更新するパッチを patch_budget 個まで選ぶ。
 #include "SurfaceCacheCommon.hlsli"
 
 [numthreads(64, 1, 1)]

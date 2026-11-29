@@ -1,4 +1,4 @@
-// SCGI の Trace（FR-GI-03）。選んだパッチから余弦の分布でレイを飛ばし、当たった面の直接光と
+// SCGI の Trace。選んだパッチから余弦の分布でレイを飛ばし、当たった面の直接光と
 // その面のパッチの放射照度（前のフレームまでの値。多重バウンスになる）を集めて、時間方向にならす。
 #include "../Raytracing/RaytracingCommon.hlsli"
 #include "../PathTracer/PathTracerRandom.h"

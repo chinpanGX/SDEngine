@@ -1,4 +1,4 @@
-// SCGI の Evict（FR-GI-03）。kEvictAfterFrames より長く画面に映っていないパッチを、表から外す。
+// SCGI の Evict。kEvictAfterFrames より長く画面に映っていないパッチを、表から外す。
 #include "SurfaceCacheCommon.hlsli"
 
 [numthreads(64, 1, 1)]

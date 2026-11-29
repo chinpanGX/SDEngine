@@ -42,8 +42,8 @@
 #include "RenderPipeline/Volume/VolumeComponent.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 
-// SCGI のキャッシュ本体（FR-GI-03）。パッチの表を読み戻して、赤い壁のそばの床の色かぶりを確かめる。
-// シーンとハーネスを FR-GI-02 のテストと共有するので、同じ名前空間に置く。
+// SCGI のキャッシュ本体。パッチの表を読み戻して、赤い壁のそばの床の色かぶりを確かめる。
+// シーンとハーネスをパストレーサのテストと共有するので、同じ名前空間に置く。
 namespace PathTracerTestSupport
 {
     TEST_CASE("Cornell box floor patches near the red wall have R/G of at least 1.2")
