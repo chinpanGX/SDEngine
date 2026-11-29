@@ -64,6 +64,8 @@ namespace SDEngine::RenderPipeline
         // Render のあいだ（BeginFrame と EndFrame の間）には呼ばない。
         [[nodiscard]] Result<void> SetShadowSettings(RenderHardwareInterface::Device& device,
                                                      const ShadowSettings& shadow_settings);
+        // トゥーン（MToon）の画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定）。次の Render から効く。
+        void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept;
         DeferredRenderer(const DeferredRenderer&) = delete;
         DeferredRenderer& operator=(const DeferredRenderer&) = delete;
 
@@ -114,6 +116,10 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
         // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
+        // 画面空間の AO（R32_FLOAT。1 が遮蔽なし）と SSR（RGB が反射の色、A が確からしさ）。作らなかったフレームは
+        // 無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetAmbientOcclusion() const noexcept;
+        [[nodiscard]] RenderGraph::TextureHandle GetScreenSpaceReflection() const noexcept;
         // 露出のバッファと計算。Render を呼ぶまでは null。テストが露出の値を読み戻すのに使う。
         [[nodiscard]] ExposureState* GetExposureState() const noexcept;
 

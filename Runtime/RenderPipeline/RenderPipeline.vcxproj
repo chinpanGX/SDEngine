@@ -57,6 +57,11 @@
     <ClCompile Include="PostProcess\ExposureState.cpp" />
     <ClCompile Include="TemporalAA\JitterSequence.cpp" />
     <ClCompile Include="TemporalAA\TemporalAntiAliasingPass.cpp" />
+    <ClCompile Include="ScreenSpace\DepthPyramidPass.cpp" />
+    <ClCompile Include="ScreenSpace\GtaoPass.cpp" />
+    <ClCompile Include="ScreenSpace\SsrPass.cpp" />
+    <ClCompile Include="ScreenSpace\ScreenSpaceAmbientOcclusion.cpp" />
+    <ClCompile Include="ScreenSpace\ScreenSpaceReflection.cpp" />
     <ClCompile Include="PostProcess\Overrides\Tonemapping.cpp" />
     <ClCompile Include="PostProcess\Overrides\WhiteBalance.cpp" />
     <ClCompile Include="PostProcess\Overrides\ChannelMixer.cpp" />
@@ -109,6 +114,11 @@
     <ClInclude Include="TemporalAA\JitterSequence.h" />
     <ClInclude Include="TemporalAA\TemporalHistory.h" />
     <ClInclude Include="TemporalAA\TemporalAntiAliasingPass.h" />
+    <ClInclude Include="ScreenSpace\DepthPyramidPass.h" />
+    <ClInclude Include="ScreenSpace\GtaoPass.h" />
+    <ClInclude Include="ScreenSpace\SsrPass.h" />
+    <ClInclude Include="ScreenSpace\ScreenSpaceAmbientOcclusion.h" />
+    <ClInclude Include="ScreenSpace\ScreenSpaceReflection.h" />
     <ClInclude Include="PostProcess\Overrides\Tonemapping.h" />
     <ClInclude Include="PostProcess\Overrides\WhiteBalance.h" />
     <ClInclude Include="PostProcess\Overrides\ChannelMixer.h" />

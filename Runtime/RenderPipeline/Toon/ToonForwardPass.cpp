@@ -29,6 +29,10 @@ namespace SDEngine::RenderPipeline
                 builder.Write(pass_data->scene_color);
                 builder.Write(pass_data->targets.motion_vectors);
                 builder.Write(depth, RenderGraph::Access::DepthWrite);
+                if (pass_data->toon_receive_ssao && pass_data->ambient_occlusion.IsValid())
+                {
+                    builder.Read(pass_data->ambient_occlusion);
+                }
             },
             [pass_data](RenderGraph::RenderGraphContext& context) {
                 const DeferredPassData& d = *pass_data;
@@ -43,6 +47,10 @@ namespace SDEngine::RenderPipeline
                 commands.SetDescriptorHeaps(*d.heap);
                 commands.SetViewportAndScissor(d.width, d.height);
                 const Rhi::GraphicsPipelineState* current = nullptr;
+                // アセットでトゥーンが SSAO を受け取るときだけ、AO を渡す（受け取らないときは読ませない）。
+                const uint32_t ambient_occlusion_index = d.toon_receive_ssao && d.ambient_occlusion.IsValid()
+                                                             ? context.GetSrvIndex(d.ambient_occlusion)
+                                                             : 0xFFFFFFFFu;
                 for (const DeferredDrawItem& item : d.toon_draws)
                 {
                     const Rhi::GraphicsPipelineState* wanted = d.toon[item.double_sided ? 1 : 0].get();
@@ -62,7 +70,13 @@ namespace SDEngine::RenderPipeline
                         d.punctual_lights_offset,
                         d.shadow_offset,
                         d.toon_debug_view,
-                        item.previous_vertex_index};
+                        item.previous_vertex_index,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        ambient_occlusion_index};
                     commands.SetRootConstants(std::span<const uint32_t>(values));
                     commands.Draw(item.index_count);
                 }

@@ -106,7 +106,9 @@ float4 SampleToonTexture(ByteAddressBuffer ring, SamplerState texture_sampler, u
 }
 
 // 色（露出で割る前の HDR を、露出で補正したもの）とアルファを返す。MASK は clip する。
-float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
+// ambient_occlusion_index は画面空間の AO の SRV の番号。TOON_AO_NONE なら AO を読まない。
+static const uint TOON_AO_NONE = 0xFFFFFFFF;
+float3 ShadeToon(ToonInterpolants input, bool is_front_face, uint ambient_occlusion_index, out float alpha)
 {
     ByteAddressBuffer ring = ResourceDescriptorHeap[frame_ring_index];
     const float3 camera_position = asfloat(ring.Load3(frame_ring_offset + FRAME_CAMERA));
@@ -236,6 +238,16 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, out float alpha)
     {
         sh9.c[k] = asfloat(ring.Load3(object_ring_offset + TOON_AMBIENT + k * 16));
     }
+    // 画面空間の AO は環境光にだけ掛ける（Lit の Deferred Lighting と同じ）。
+    if (ambient_occlusion_index != TOON_AO_NONE)
+    {
+        Texture2D<float> ambient_occlusion = ResourceDescriptorHeap[ambient_occlusion_index];
+        const float ao = ambient_occlusion.Load(int3(input.position.xy, 0));
+        [unroll] for (uint m = 0; m < 9; ++m)
+        {
+            sh9.c[m] *= ao;
+        }
+    }
 
     if (toon_debug_view != MTOON_DEBUG_OFF)
     {
@@ -252,7 +264,7 @@ ToonForwardOutput PSMain(ToonInterpolants input, bool is_front_face : SV_IsFront
 {
     float alpha;
     ToonForwardOutput output;
-    output.color = float4(ShadeToon(input, is_front_face, alpha), 1.0);
+    output.color = float4(ShadeToon(input, is_front_face, toon_ambient_occlusion_index, alpha), 1.0);
     const float2 current_ndc = input.clip_position.xy / input.clip_position.w;
     const float2 previous_ndc = input.previous_clip_position.xy / input.previous_clip_position.w;
     output.motion = float2(current_ndc.x - previous_ndc.x, previous_ndc.y - current_ndc.y) * 0.5;
@@ -263,6 +275,7 @@ ToonForwardOutput PSMain(ToonInterpolants input, bool is_front_face : SV_IsFront
 float4 PSMainTransparent(ToonInterpolants input, bool is_front_face : SV_IsFrontFace) : SV_Target
 {
     float alpha;
-    const float3 color = ShadeToon(input, is_front_face, alpha);
+    // 半透明は不透明の深度から作った AO と合わないので、AO を掛けない。
+    const float3 color = ShadeToon(input, is_front_face, TOON_AO_NONE, alpha);
     return float4(color * alpha, alpha);
 }

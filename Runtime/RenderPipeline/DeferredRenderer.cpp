@@ -31,6 +31,8 @@
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/AtmosphereParameters.h"
 #include "RenderPipeline/Passes/AerialPerspectivePass.h"
+#include "RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h"
+#include "RenderPipeline/ScreenSpace/ScreenSpaceReflection.h"
 #include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
@@ -511,6 +513,26 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(aerial_pso.error());
         }
         data.aerial_perspective = std::move(*aerial_pso);
+        auto depth_pyramid_pso = Report(CreateDepthPyramidPipeline(device, *data.root, compiler, *directory),
+                                        "深度のピラミッドの PSO を作れない");
+        auto gtao_pso = Report(CreateGtaoPipeline(device, *data.root, compiler, *directory), "GTAO の PSO を作れない");
+        auto gtao_upsample_pso = Report(CreateGtaoUpsamplePipeline(device, *data.root, compiler, *directory),
+                                        "GTAO の upsample の PSO を作れない");
+        auto ssr_pso = Report(CreateSsrPipeline(device, *data.root, compiler, *directory), "SSR の PSO を作れない");
+        auto ssr_composite_pso =
+            Report(CreateSsrCompositePipeline(device, *data.root, compiler, *directory), "SSR の合成の PSO を作れない");
+        if (!depth_pyramid_pso || !gtao_pso || !gtao_upsample_pso || !ssr_pso || !ssr_composite_pso)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.depth_pyramid = std::move(*depth_pyramid_pso);
+        data.gtao = std::move(*gtao_pso);
+        data.gtao_upsample = std::move(*gtao_upsample_pso);
+        data.ssr = std::move(*ssr_pso);
+        data.ssr_composite = std::move(*ssr_composite_pso);
+        data.depth_pyramid_resources = {data.heap, data.root.get(), data.depth_pyramid.get()};
+        data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get()};
+        data.ssr_resources = {data.heap, data.root.get(), data.ssr.get(), data.ssr_composite.get()};
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
                              "Reflection Probe のキャプチャを作れない");
         if (!probes)
@@ -1259,6 +1281,30 @@ namespace SDEngine::RenderPipeline
             }
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
+            // 画面空間の AO。SSAO か SSR が効いているときだけ深度のピラミッドを作り、AO は Deferred Lighting が読む。
+            d.ambient_occlusion = {};
+            d.screen_space_reflection = {};
+            d.ao_direct_lighting_strength = 0.0f;
+            const VolumeStack& screen_space_stack = volume_stack != nullptr ? *volume_stack : *default_volume;
+            DepthPyramid pyramid; // SSR も読むので、ブロックの外に置く（作らなければ段の数は 0）
+            if (NeedsDepthPyramid(screen_space_stack))
+            {
+                pyramid = AddDepthPyramidPasses(graph, d.depth_pyramid_resources, d.targets.depth, d.width, d.height);
+                if (screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>() && pyramid.level_count > 1)
+                {
+                    const auto& ssao = screen_space_stack.Get<ScreenSpaceAmbientOcclusion>();
+                    const GtaoInputs inputs{.ring_index = d.ring_index,
+                                            .frame_offset = d.frame_offset,
+                                            .depth = d.targets.depth,
+                                            .half_depth = pyramid.levels[1],
+                                            .gbuffer2 = d.targets.gbuffer[2],
+                                            .width = d.width,
+                                            .height = d.height,
+                                            .toon_receive = d.toon_receive_ssao};
+                    d.ambient_occlusion = AddGtaoPasses(graph, d.gtao_resources, inputs, ssao);
+                    d.ao_direct_lighting_strength = ssao.direct_lighting_strength.value;
+                }
+            }
             AddDeferredLightingPass(graph, d);
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
@@ -1281,6 +1327,33 @@ namespace SDEngine::RenderPipeline
             {
                 AddAerialPerspectiveLutPass(graph, d);
                 AddAerialPerspectivePass(graph, d);
+            }
+            // 画面空間の反射。前のフレームの色（TAA の履歴）を拾うので、履歴が有効なときだけ足す（無ければ寄与は 0）。
+            // 半透明は深度に書かないので、Transparent の前に合成する。
+            if (screen_space_stack.IsActive<ScreenSpaceReflection>() && pyramid.level_count > 1 &&
+                view.temporal_history != nullptr && view.temporal_history->valid && d.atmosphere_luts != nullptr &&
+                d.reflection_probes != nullptr)
+            {
+                TemporalHistory& history = *view.temporal_history;
+                d.ssr_inputs = {.ring_index = d.ring_index,
+                                .frame_offset = d.frame_offset,
+                                .depth = d.targets.depth,
+                                .pyramid = pyramid,
+                                .gbuffer0 = d.targets.gbuffer[0],
+                                .gbuffer1 = d.targets.gbuffer[1],
+                                .gbuffer2 = d.targets.gbuffer[2],
+                                .ambient_occlusion = d.ambient_occlusion,
+                                .scene_color = d.scene_color,
+                                .history = history.color[history.write_index ^ 1u].get(),
+                                .prefilter_index = d.atmosphere_luts->GetPrefilter().GetUavIndex(),
+                                .dfg_index = d.atmosphere_luts->GetDfg().GetUavIndex(),
+                                .probe_index = d.reflection_probes->GetProbeSrvIndex(),
+                                .reflection_intensity = d.reflection_intensity,
+                                .width = d.width,
+                                .height = d.height,
+                                .toon_receive = d.toon_receive_ssr};
+                d.screen_space_reflection =
+                    AddSsrPasses(graph, d.ssr_resources, d.ssr_inputs, screen_space_stack.Get<ScreenSpaceReflection>());
             }
             if (!d.transparent_draws.empty())
             {
@@ -1367,5 +1440,21 @@ namespace SDEngine::RenderPipeline
     RenderGraph::TextureHandle DeferredRenderer::GetDebugView() const noexcept
     {
         return this->data.debug_view;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetAmbientOcclusion() const noexcept
+    {
+        return this->data.ambient_occlusion;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetScreenSpaceReflection() const noexcept
+    {
+        return this->data.screen_space_reflection;
+    }
+
+    void DeferredRenderer::SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept
+    {
+        this->data.toon_receive_ssao = receive_ssao;
+        this->data.toon_receive_ssr = receive_ssr;
     }
 }

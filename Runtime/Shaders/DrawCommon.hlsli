@@ -29,6 +29,7 @@ cbuffer DrawConstants : register(b0)
     uint dfg_index;
     uint probe_index;
     uint aerial_perspective_index;  // 15 空気遠近の LUT の UAV の番号（Transparent だけが見る。無いときは AERIAL_PERSPECTIVE_NONE）
+    uint toon_ambient_occlusion_index;  // 16 画面空間の AO の SRV の番号（Toon Forward だけが見る。無いときは 0xFFFFFFFF）
 };
 
 #include "Exposure.hlsli"

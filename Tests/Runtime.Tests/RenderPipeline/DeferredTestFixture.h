@@ -98,6 +98,9 @@ namespace SDEngine::Tests
         std::vector<uint8_t> stencil;
         // ProbeDepth で頼んだ画素の深度（頼んだ順）。
         std::vector<float> depth;
+        // 画面空間の AO（1 チャンネル）と SSR（RGB が反射の色、A が確からしさ）。作らなかったフレームは空。
+        FloatImage ambient_occlusion;
+        FloatImage screen_space_reflection;
     };
 
     // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
@@ -167,6 +170,20 @@ namespace SDEngine::Tests
                 Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::Rgba8Unorm);
             REQUIRE(created_output_readback.has_value());
             this->output_readback = std::move(*created_output_readback);
+            auto created_ao_readback =
+                Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::R32Float);
+            REQUIRE(created_ao_readback.has_value());
+            this->ambient_occlusion_readback = std::move(*created_ao_readback);
+            auto created_reflection_readback =
+                Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::Rgba16Float);
+            REQUIRE(created_reflection_readback.has_value());
+            this->reflection_readback = std::move(*created_reflection_readback);
+        }
+
+        // トゥーンの画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定と同じ）。
+        void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr)
+        {
+            this->renderer->SetToonScreenSpaceReceive(receive_ssao, receive_ssr);
         }
 
         ~DeferredFixture()
@@ -349,6 +366,16 @@ namespace SDEngine::Tests
             const RenderGraph::TextureHandle scene_color = this->renderer->GetSceneColor();
             const RenderGraph::TextureHandle motion = this->renderer->GetGBufferTargets().motion_vectors;
             const RenderGraph::TextureHandle debug_view_handle = this->renderer->GetDebugView();
+            const RenderGraph::TextureHandle ao_handle = this->renderer->GetAmbientOcclusion();
+            const RenderGraph::TextureHandle reflection_handle = this->renderer->GetScreenSpaceReflection();
+            if (ao_handle.IsValid())
+            {
+                this->AddReadbackPass("Readback Ambient Occlusion", ao_handle, *this->ambient_occlusion_readback);
+            }
+            if (reflection_handle.IsValid())
+            {
+                this->AddReadbackPass("Readback SSR", reflection_handle, *this->reflection_readback);
+            }
             const bool plain =
                 draw_mode == RenderPipeline::DrawMode::Shaded && debug_view_mode == RenderPipeline::DebugViewMode::None;
             if (plain)
@@ -407,6 +434,21 @@ namespace SDEngine::Tests
                 frame.debug_view = this->ReadHalfImage(*this->debug_readback, 4);
             }
             frame.output = this->ReadByteImage(*this->output_readback);
+            if (ao_handle.IsValid())
+            {
+                auto bytes = this->ambient_occlusion_readback->Read();
+                REQUIRE(bytes.has_value());
+                frame.ambient_occlusion.width = this->width;
+                frame.ambient_occlusion.height = this->height;
+                frame.ambient_occlusion.channels = 1;
+                frame.ambient_occlusion.values.resize(static_cast<size_t>(this->width) * this->height);
+                REQUIRE(bytes->size() == frame.ambient_occlusion.values.size() * sizeof(float));
+                std::memcpy(frame.ambient_occlusion.values.data(), bytes->data(), bytes->size());
+            }
+            if (reflection_handle.IsValid())
+            {
+                frame.screen_space_reflection = this->ReadHalfImage(*this->reflection_readback, 4);
+            }
             for (const auto& readback : stencil_readbacks)
             {
                 auto bytes = readback->Read();
@@ -543,6 +585,8 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> motion_readback;
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> debug_readback;
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> output_readback;
+        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> ambient_occlusion_readback;
+        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> reflection_readback;
         std::vector<std::string> last_pass_names;
         std::optional<RenderPipeline::GpuModel> builtin_model;
         std::vector<RenderPipeline::MToonMaterialGpu> pending_toon_materials;
