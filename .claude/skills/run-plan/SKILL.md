@@ -37,6 +37,8 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 ## 2. 要件ごとに（表の上から、状態が「未着手」のもの。D-PH-25）
 
+**D-PH-61 のあいだは、** 下の 1 の要件の担当（Sonnet のサブエージェント）を起こさず、[codex.md](codex.md) に従って `Tools/Invoke-CodexRequirement.ps1` を Bash の `run_in_background: true` で動かす。返ってきた最後の 1 行の判定は、下の 2 と同じ。
+
 1. **要件の担当を起こす:** Agent ツールで、`model: sonnet`、`subagent_type: general-purpose`、**`run_in_background: true`** で 1 つ起こす。プロンプトは次の形だけにする（中身を貼らない）:
    ```
    C:\Work\SDEngine\.claude\skills\run-plan\requirement.md を読み、その手順に従う。
