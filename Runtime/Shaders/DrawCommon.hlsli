@@ -29,6 +29,7 @@ cbuffer DrawConstants : register(b0)
     uint dfg_index;
     uint probe_index;
     uint aerial_perspective_index;  // 15 空気遠近の LUT の UAV の番号（Transparent だけが見る。無いときは AERIAL_PERSPECTIVE_NONE）
+    uint toon_ambient_occlusion_index;  // 16 画面空間の AO の SRV の番号（Toon Forward だけが見る。無いときは 0xFFFFFFFF）
 };
 
 #include "Exposure.hlsli"
@@ -41,6 +42,9 @@ static const uint FRAME_LIGHT_DIRECTION = 208;  // float3 光へ向かう向き
 static const uint FRAME_LIGHT_RADIANCE = 224;   // float3 色 x 強さ
 static const uint FRAME_SCREEN = 240;           // float4 幅、高さ、1 / 幅、1 / 高さ
 static const uint FRAME_EXPOSURE = 236;         // uint 露出のバッファの SRV の番号（FR-PP-03。0 なら掛けない）
+// ジッタを掛けたビュー射影。SV_Position だけに使う。TAA でないときは FRAME_VIEW_PROJ と同じ値。
+static const uint FRAME_JITTERED_VIEW_PROJ = 256;
+static const uint FRAME_JITTER = 320;           // float2 ジッタ（画素。左上が原点、y は下向き）
 
 static const uint OBJECT_WORLD = 0;            // float4 x 3（列 0、1、2）
 static const uint OBJECT_PREVIOUS_WORLD = 48;  // float4 x 3
@@ -95,7 +99,10 @@ Interpolants VSMain(uint id : SV_VertexID)
     const float3 previous_position = TransformAffine(position, 1.0, previous0, previous1, previous2);
 
     Interpolants output;
-    output.position = clip;
+    // ラスタライズの位置だけジッタを掛ける。モーションベクトル用の clip はジッタなし。
+    precise float4 jittered_clip =
+        mul(float4(world_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_JITTERED_VIEW_PROJ));
+    output.position = jittered_clip;
     output.clip = clip;
     output.previous_clip =
         mul(float4(previous_position, 1.0), LoadMatrix(ring, frame_ring_offset + FRAME_PREVIOUS_VIEW_PROJ));

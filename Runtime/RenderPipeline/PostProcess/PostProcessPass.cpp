@@ -4,6 +4,7 @@
 
 #include <array>
 #include <bit>
+#include <string_view>
 
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -11,7 +12,10 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/PostProcess/BloomPass.h"
+#include "RenderPipeline/PostProcess/DepthOfFieldPasses.h"
 #include "RenderPipeline/PostProcess/FinalPass.h"
+#include "RenderPipeline/PostProcess/MotionBlurPass.h"
+#include "RenderPipeline/PostProcess/PaniniProjectionPass.h"
 #include "RenderPipeline/PostProcess/ScreenSpaceLensFlarePass.h"
 #include "RenderPipeline/PostProcess/UberPass.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -20,21 +24,6 @@
 namespace SDEngine::RenderPipeline
 {
     namespace Rhi = RenderHardwareInterface;
-
-    namespace
-    {
-        // まだ作っていない効果のスタブ（URP の順。関数の並びが順序を表す）。Volume のオーバーライド
-        // （Exposure、Depth Of Field など）ができたら、各関数の中で AddVolumePass<T>でパスを足す。
-        void AddDepthOfFieldStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        }
-        void AddMotionBlurStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        }
-        void AddPaniniProjectionStub(RenderGraph::RenderGraph&, const VolumeStack&)
-        {
-        }
-    }
 
     void AddPostProcessPasses(RenderGraph::RenderGraph& graph, const VolumeStack& stack, PostProcessViewState& state,
                               uint32_t width, uint32_t height, float camera_ev100, bool dither,
@@ -68,9 +57,15 @@ namespace SDEngine::RenderPipeline
                           MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
                                                state.parameters.post_exposure_scale, state.exposure_warned),
                           width, height, scene_color);
-        AddDepthOfFieldStub(graph, stack);
-        AddMotionBlurStub(graph, stack);
-        AddPaniniProjectionStub(graph, stack);
+        // TAA。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
+        if (state.taa_inputs.history != nullptr)
+        {
+            state.taa_inputs.scene_color = scene_color;
+            scene_color = AddTemporalAntiAliasingPass(graph, state, state.taa_inputs);
+        }
+        scene_color = AddDepthOfFieldPasses(graph, stack, state, scene_color);
+        scene_color = AddMotionBlurPass(graph, stack, state, scene_color);
+        scene_color = AddPaniniProjectionPass(graph, stack, state, scene_color);
         AddBloomPasses(graph, stack, state, scene_color);
         AddScreenSpaceLensFlarePass(graph, stack, state);
         const bool lookup_active =
@@ -110,5 +105,48 @@ namespace SDEngine::RenderPipeline
         }
 
         AddFinalPass(graph, state, output);
+    }
+
+    namespace
+    {
+        // 効果を掛ける順。AddPostProcessPasses のパスの順、Uber.hlsl、ColorGradingLut.hlsl（LUT の中の順）、
+        // Final.hlsl の順を写したもの。どれかの順を変えたら、この表も同じに直す。
+        constexpr std::array<std::string_view, 30> EXECUTION_ORDER = {
+            "DepthOfField",
+            "MotionBlur",
+            "PaniniProjection",
+            "Bloom",
+            "ScreenSpaceLensFlare",
+            "LensDistortion",
+            "ChromaticAberration",
+            "Bloom",
+            "Vignette",
+            "ColorAdjustments.postExposure",
+            "WhiteBalance",
+            "ColorAdjustments.contrast",
+            "ColorAdjustments.colorFilter",
+            "SplitToning",
+            "ChannelMixer",
+            "ShadowsMidtonesHighlights",
+            "LiftGammaGain",
+            "ColorAdjustments.hueShift",
+            "ColorCurves.hueVsHue",
+            "ColorCurves.hueVsSat",
+            "ColorCurves.satVsSat",
+            "ColorCurves.lumVsSat",
+            "ColorAdjustments.saturation",
+            "ColorCurves.master",
+            "ColorCurves.red",
+            "ColorCurves.green",
+            "ColorCurves.blue",
+            "Tonemapping",
+            "ColorLookup",
+            "FilmGrain",
+        };
+    }
+
+    std::vector<std::string> PostProcessPass::GetExecutionOrder()
+    {
+        return {EXECUTION_ORDER.begin(), EXECUTION_ORDER.end()};
     }
 }

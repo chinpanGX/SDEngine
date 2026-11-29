@@ -5,11 +5,13 @@
 #include <filesystem>
 #include <memory>
 
+#include "Core/Math.h"
 #include "Core/Result.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderPipeline/PostProcess/ColorGradingLut.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/PostProcess/PostProcessEffects.h"
+#include "RenderPipeline/TemporalAA/TemporalAntiAliasingPass.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -22,6 +24,19 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    // 被写界深度の 1 段（フルスクリーンの三角形 1 回）。AddDepthOfFieldPasses が入れる。
+    struct DepthOfFieldStage
+    {
+        RenderGraph::TextureHandle source;
+        RenderGraph::TextureHandle blur; // Composite だけが読む、ぼかした色
+        RenderGraph::TextureHandle output;
+        uint32_t source_width = 0;
+        uint32_t source_height = 0;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        RenderHardwareInterface::GraphicsPipelineState* pipeline = nullptr;
+    };
+
     // PP パイプラインのビューごとの状態。LUT と Uber、Final の PSO を持ち、フレームをまたぐ。
     // 毎フレーム書き換える値（パラメータ、大きさ、露出）もここに置き、パスの execute からはこのポインタ 1 つで読む（64
     // バイトの制限）。
@@ -104,6 +119,50 @@ namespace SDEngine::RenderPipeline
         std::array<RenderGraph::TextureHandle, MAX_LENS_FLARE_STREAK_PASSES> lens_flare_streak{};
         RenderGraph::TextureHandle lens_flare_result; // フレア（Bloom に足す前）
         RenderGraph::TextureHandle lens_flare_output; // Bloom の結果にフレアを足したもの（bloom_result になる）
+
+        // TAA。taa_inputs は呼び出し側が AddPostProcessPasses の前に毎フレーム入れる（history が
+        // nullptr なら掛けない）。ほかは AddTemporalAntiAliasingPass が入れる。
+        RenderHardwareInterface::Device* device = nullptr; // 履歴のテクスチャを作るのに使う
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> temporal_aa;
+        TemporalAntiAliasingInputs taa_inputs;
+        RenderGraph::TextureHandle taa_history; // 履歴の読む側（履歴が無効なフレームは無効のハンドル）
+        RenderGraph::TextureHandle taa_output;  // 履歴の書く側。以降の PP が Scene Color として読む
+        bool taa_history_valid = false;
+
+        // カメラ。呼び出し側が AddPostProcessPasses
+        // の前に毎フレーム入れる（被写界深度、モーションブラー、パニーニ投影）。
+        float camera_fov_y = 1.0471976f; // 縦の画角（ラジアン）
+        float camera_near = 0.1f;
+        float camera_far = 1000.0f;
+        // 今のクリップ位置から前のフレームのクリップ位置へ（今の逆 VP x 前の VP）。既定（0）ならカメラの速度は 0。
+        Matrix4x4 camera_reprojection{};
+
+        // 被写界深度。深度は background_depth を読む。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_gaussian_prefilter;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_gaussian_blur_horizontal;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_gaussian_blur_vertical;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_gaussian_composite;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_bokeh_prefilter;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_bokeh_blur;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_bokeh_postfilter;
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> dof_bokeh_composite;
+        std::array<DepthOfFieldStage, 4> dof_stages{};
+        RenderGraph::TextureHandle dof_depth;
+        std::array<uint32_t, 16> dof_constants{}; // 段に共通の cbuffer の値（先頭の 5 つは execute が入れる）
+
+        // モーションブラー。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> motion_blur;
+        RenderGraph::TextureHandle motion_blur_input;
+        RenderGraph::TextureHandle motion_blur_depth;
+        RenderGraph::TextureHandle motion_blur_motion; // 無効なら、カメラの動きだけ
+        RenderGraph::TextureHandle motion_blur_output;
+        std::array<uint32_t, 24> motion_blur_constants{};
+
+        // パニーニ投影。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> panini_projection;
+        RenderGraph::TextureHandle panini_input;
+        RenderGraph::TextureHandle panini_output;
+        std::array<uint32_t, 4> panini_constants{}; // 広がり x、広がり y、倍率、距離
 
       private:
         PostProcessViewState();

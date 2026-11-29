@@ -8,6 +8,7 @@
 #include "Asset/RenderPipelineAssetLoader.h"
 #include "Core/Log.h"
 #include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
+#include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "RenderPipeline/DeferredRenderer.h"
 #include "RenderPipeline/Volume/VolumeProfileDigest.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
@@ -25,6 +26,7 @@ namespace SDEngine::App
     MaterialLightingPanelReset::~MaterialLightingPanelReset()
     {
         RenderPipeline::SetMaterialDebugPanelSource(nullptr, 0);
+        RenderPipeline::SetPostTaaDebugPanelSource(nullptr, 0);
         RenderPipeline::SetLightingDebugPanelSource(nullptr, 0, {});
     }
 
@@ -265,6 +267,7 @@ namespace SDEngine::App
         {
             auto* panel_settings = &view_tools.camera_service->GetDebugViewSettings();
             RenderPipeline::SetMaterialDebugPanelSource(panel_settings, EditorLink::SCENE_VIEW_ID);
+            RenderPipeline::SetPostTaaDebugPanelSource(panel_settings, EditorLink::SCENE_VIEW_ID);
             RenderPipeline::SetLightingDebugPanelSource(panel_settings, EditorLink::SCENE_VIEW_ID, [&render] {
                 return render.scene_view && render.scene_view->deferred
                            ? render.scene_view->deferred->CollectLightingStats()

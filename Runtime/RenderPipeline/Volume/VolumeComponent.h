@@ -52,6 +52,9 @@ namespace SDEngine::RenderPipeline
         // VolumeComponentRegistry で作ったものだけが持つ。
         [[nodiscard]] const VolumeComponentInfo& GetInfo() const;
 
+        // どれかのパラメータの override_state が true か。スタックでは、どれかの Profile が上書きしたとき。
+        [[nodiscard]] bool HasAnyOverride() const;
+
         [[nodiscard]] uint32_t GetParameterCount() const;
         [[nodiscard]] VolumeParameterBase& GetParameter(uint32_t index);
         [[nodiscard]] const VolumeParameterBase& GetParameter(uint32_t index) const;

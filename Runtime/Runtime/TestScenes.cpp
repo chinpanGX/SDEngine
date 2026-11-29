@@ -48,11 +48,15 @@
 #include "Runtime/ModelLibrary.h"
 #include "Runtime/RenderExtractSystem.h"
 #include "Scene/AnimatorSystem.h"
+#include "Scene/Camera.h"
+#include "Scene/EntityInfo.h"
+#include "Scene/MainCamera.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneLoader.h"
 #include "Scene/SystemRegistry.h"
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
+#include "Scene/Transform.h"
 
 namespace SDEngine
 {
@@ -697,6 +701,37 @@ namespace SDEngine
             report.is_valid = true;
             return report;
         }
+
+        // --camera-motion。描くカメラ（RenderExtractSystem と同じ選び方: Tag が MainCamera のカメラ、
+        // 無ければ最初の有効でアクティブなカメラ）の位置に motion を足す。
+        // shortcut: ローカルの位置に足すので、親の無いカメラでだけ世界の移動量と一致する。親付きのカメラを動かす
+        // テストシーンができたら、親の行列で戻して足す。
+        void MoveDrawnCamera(Scene::Scene& scene, const std::array<float, 3>& motion)
+        {
+            const auto is_drawable = [](Scene::Entity entity) {
+                return entity.Read<Scene::Camera>().enabled &&
+                       (!entity.Has<Scene::EntityInfo>() || entity.Read<Scene::EntityInfo>().is_active);
+            };
+            std::optional<Scene::Entity> target = Scene::FindMainCamera(scene);
+            if (!target)
+            {
+                scene.ForEach<Scene::Camera>([&](Scene::Entity entity) {
+                    if (!target && is_drawable(entity))
+                    {
+                        target = entity;
+                    }
+                });
+            }
+            if (!target || !target->Has<Scene::Transform>())
+            {
+                return;
+            }
+            Scene::Transform& transform = target->Get<Scene::Transform>();
+            transform.local_position.x += motion[0];
+            transform.local_position.y += motion[1];
+            transform.local_position.z += motion[2];
+        }
+
         // Rg16Float のモーションベクトルを Rgba8（R = 0.5 + 倍率 * x、G = 0.5 + 倍率 * y、B = 0、A = 1）にする。
         std::vector<uint8_t> EncodeMotionVectors(const std::vector<uint8_t>& source, uint32_t width, uint32_t height)
         {
@@ -1044,6 +1079,12 @@ namespace SDEngine
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
                 const bool playing = is_playing || (play_after_pose && frame >= 1);
+                // 最初のフレームは保存したシーンの位置で描き、2 フレーム目から動かす（前のフレームとの差が motion
+                // になる）。
+                if (request.camera_motion && frame >= 1)
+                {
+                    MoveDrawnCamera(scene, *request.camera_motion);
+                }
                 if (request.fixed_delta)
                 {
                     system_runner.Run(scene, Scene::FrameAdvance{.run_play_only = playing},
@@ -1097,6 +1138,7 @@ namespace SDEngine
                         RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
+                    render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
                     if (options.post_process_from_scene_volumes && render_view.camera && scene_pointer->camera)
                     {
                         const auto& eye = render_view.camera->position;
@@ -1441,6 +1483,13 @@ namespace SDEngine
                                    .post_process_from_scene_volumes = true});
         }
 
+        Result<TestSceneImage> RenderTaa(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // TAA の画像テスト（test_taa）。細い棒と高いコントラストの縁を、カメラの
+            // Anti-aliasing を TAA にして描く。露出は test_pp_tonemapping と同じ Default Profile で固定する。
+            return RenderPostProcessScene(device, request, "test_taa.scene", "test_pp_tonemapping.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessChartScene(device, request, "test_pp_tonemapping.scene",
@@ -1473,9 +1522,41 @@ namespace SDEngine
                                           "test_pp_screen_space_lens_flare.volumeprofile");
         }
 
+        Result<TestSceneImage> RenderPpDepthOfFieldGaussian(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_gaussian.scene",
+                                          "test_pp_depth_of_field_gaussian.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpDepthOfFieldBokeh(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_depth_of_field_bokeh.scene",
+                                          "test_pp_depth_of_field_bokeh.volumeprofile");
+        }
+
+        // カメラだけのモーションブラー。--camera-motion でカメラを動かす。
+        Result<TestSceneImage> RenderPpMotionBlur(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_motion_blur.scene",
+                                          "test_pp_motion_blur.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderPpPaniniProjection(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_panini_projection.scene",
+                                          "test_pp_panini_projection.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpBloom(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessScene(device, request, "test_pp_bloom.scene", "test_pp_bloom.volumeprofile");
+        }
+
+        // 自動露出（Automatic）の Profile で描く。
+        // 露出のヒストグラムのデバッグ表示の画像テスト（test_pp_exposure_histogram）が使う。
+        Result<TestSceneImage> RenderPpExposure(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderPostProcessScene(device, request, "test_pp_exposure.scene", "test_pp_exposure.volumeprofile");
         }
 
         Result<TestSceneImage> RenderPpVignette(Rhi::Device& device, const TestSceneRequest& request)
@@ -1646,6 +1727,23 @@ namespace SDEngine
             return RenderToon(device, request, "test_toon_full_body.scene");
         }
 
+        // GTAO と SSR。滑らかな床（smoothness 0.9）に映るトゥーンのキャラクターと、壁と箱の物陰を描く。
+        // SSAO、SSR、固定の露出は場面の Global Volume（test_gtao_ssr.volumeprofile）から読む。
+        Result<TestSceneImage> RenderGtaoSsr(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_gtao_ssr.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .default_volume_profile = "Assets/Settings/DefaultVolumeProfile.volumeprofile",
+                                   .default_volume_profile_from_repo = true,
+                                   .volume_profile = "Tests/Scenes/test_gtao_ssr.volumeprofile",
+                                   .post_process_from_scene_volumes = true});
+        }
+
         // Toon のアウトライン。Tools/Make-ToonOutlineVariants.ps1 が Build/TestData/Toon
         // に作る派生のモデルを使う。
         constexpr std::string_view TOON_OUTLINE_FOLDER = "Build/TestData/Toon";
@@ -1710,13 +1808,26 @@ namespace SDEngine
                                    .extra_repo_asset_folder = "Assets/Motions/Walk"});
         }
 
+        // 物体のモーションブラー。歩く VRM の動きのベクトルでぼかす（静止カメラ）。
+        Result<TestSceneImage> RenderPpMotionBlurObjects(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_pp_motion_blur_objects.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .repo_asset_folder = "Assets/Characters/VRM1_Constraint_Twist_Sample",
+                                   .extra_repo_asset_folder = "Assets/Motions/Walk",
+                                   .default_volume_profile = "test_pp_motion_blur_objects.volumeprofile"});
+        }
+
         struct TestScene
         {
             std::string_view name;
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 49> TEST_SCENES = {
+        constexpr std::array<TestScene, 57> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -1731,10 +1842,17 @@ namespace SDEngine
              {"test_shadows", &RenderShadows},
              {"test_pp_tonemapping", &RenderPpTonemapping},
              {"test_game_view", &RenderGameView},
+             {"test_taa", &RenderTaa},
              {"test_pp_color_adjustments", &RenderPpColorAdjustments},
              {"test_pp_white_balance", &RenderPpWhiteBalance},
              {"test_pp_bloom", &RenderPpBloom},
+             {"test_pp_exposure", &RenderPpExposure},
              {"test_pp_screen_space_lens_flare", &RenderPpScreenSpaceLensFlare},
+             {"test_pp_depth_of_field_gaussian", &RenderPpDepthOfFieldGaussian},
+             {"test_pp_depth_of_field_bokeh", &RenderPpDepthOfFieldBokeh},
+             {"test_pp_motion_blur", &RenderPpMotionBlur},
+             {"test_pp_motion_blur_objects", &RenderPpMotionBlurObjects},
+             {"test_pp_panini_projection", &RenderPpPaniniProjection},
              {"test_pp_vignette", &RenderPpVignette},
              {"test_pp_chromatic_aberration", &RenderPpChromaticAberration},
              {"test_pp_lens_distortion", &RenderPpLensDistortion},
@@ -1748,6 +1866,7 @@ namespace SDEngine
              {"test_toon_alpha", &RenderToonAlpha},
              {"test_toon_upper_body", &RenderToonUpperBody},
              {"test_toon_full_body", &RenderToonFullBody},
+             {"test_gtao_ssr", &RenderGtaoSsr},
              {"test_toon_outline_none_near", &RenderToonOutlineNoneNear},
              {"test_toon_outline_none_far", &RenderToonOutlineNoneFar},
              {"test_toon_outline_world_near", &RenderToonOutlineWorldNear},

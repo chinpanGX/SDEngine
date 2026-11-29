@@ -6,19 +6,16 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_animation_pose": {
+      "approved": false,
       "args": [
         "--animation-time",
         "0.5"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_animation_pose_motion_vectors": {
       "approved": false,
-      "driver_version": "32.0.16.1742",
-      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
-      "scene": "test_animation_pose",
       "args": [
         "--animation-time",
         "0.5",
@@ -28,13 +25,13 @@
         "0.0166667",
         "--capture-texture",
         "MotionVectors"
-      ]
+      ],
+      "driver_version": "32.0.16.1742",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_animation_pose"
     },
     "test_animation_pose_next": {
       "approved": false,
-      "driver_version": "32.0.16.1742",
-      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
-      "scene": "test_animation_pose",
       "args": [
         "--animation-time",
         "0.5",
@@ -42,7 +39,10 @@
         "2",
         "--fixed-delta",
         "0.0166667"
-      ]
+      ],
+      "driver_version": "32.0.16.1742",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_animation_pose"
     },
     "test_clustered_lights": {
       "approved": false,
@@ -50,51 +50,51 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_debug_view_albedo": {
+      "approved": false,
       "args": [
         "--debug-view",
         "albedo"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
     },
     "test_debug_view_ambient_occlusion": {
+      "approved": false,
       "args": [
         "--debug-view",
         "ambient-occlusion"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
     },
     "test_debug_view_lighting_only": {
+      "approved": false,
       "args": [
         "--debug-view",
         "lighting-only"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
     },
     "test_debug_view_metallic": {
+      "approved": false,
       "args": [
         "--debug-view",
         "metallic"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
     },
     "test_debug_view_normal": {
+      "approved": false,
       "args": [
         "--debug-view",
         "normal"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
@@ -106,31 +106,31 @@
       "scene": "test_debug_view"
     },
     "test_debug_view_shaded_wireframe": {
+      "approved": false,
       "args": [
         "--draw-mode",
         "shaded-wireframe"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
     },
     "test_debug_view_smoothness": {
+      "approved": false,
       "args": [
         "--debug-view",
         "smoothness"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
     },
     "test_debug_view_wireframe": {
+      "approved": false,
       "args": [
         "--draw-mode",
         "wireframe"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_debug_view"
@@ -141,11 +141,20 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_game_view": {
+      "approved": true,
       "args": [
         "--resolution",
         "1920x1080"
       ],
-      "approved": true,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "test_gtao_ssr": {
+      "approved": false,
+      "args": [
+        "--frames",
+        "2"
+      ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
@@ -161,6 +170,55 @@
     },
     "test_pp_color_adjustments": {
       "approved": true,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "test_pp_depth_of_field_bokeh": {
+      "approved": false,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "test_pp_depth_of_field_gaussian": {
+      "approved": false,
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "test_pp_exposure_histogram": {
+      "approved": false,
+      "args": [
+        "--debug-widget",
+        "Post / TAA/exposureHistogram=true"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_pp_exposure"
+    },
+    "test_pp_motion_blur": {
+      "approved": false,
+      "args": [
+        "--frames",
+        "2",
+        "--camera-motion",
+        "0.2,0,0"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "test_pp_motion_blur_objects": {
+      "approved": false,
+      "args": [
+        "--animation-time",
+        "0.5",
+        "--frames",
+        "2",
+        "--fixed-delta",
+        "0.0166667"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+    },
+    "test_pp_panini_projection": {
+      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
@@ -190,14 +248,19 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_shadows_cascades": {
+      "approved": false,
       "args": [
         "--debug-view",
         "shadow-cascades"
       ],
-      "approved": false,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_shadows"
+    },
+    "test_skinning_pose": {
+      "approved": false,
+      "driver_version": "32.0.16.1742",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_sky_15": {
       "approved": false,
@@ -219,13 +282,61 @@
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
-    "test_textured_quad": {
-      "approved": true,
-      "driver_version": "32.0.16.1742",
+    "test_taa": {
+      "approved": false,
+      "args": [
+        "--frames",
+        "8",
+        "--camera-motion",
+        "0.01,0,0"
+      ],
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
-    "test_skinning_pose": {
+    "test_taa_freeze_jitter": {
       "approved": false,
+      "args": [
+        "--frames",
+        "8",
+        "--camera-motion",
+        "0.01,0,0",
+        "--debug-widget",
+        "Post / TAA/freezeJitter=true"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_taa"
+    },
+    "test_taa_history_rejection": {
+      "approved": false,
+      "args": [
+        "--frames",
+        "8",
+        "--camera-motion",
+        "0.01,0,0",
+        "--debug-view",
+        "taa-history-rejection"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_taa"
+    },
+    "test_taa_motion_vectors": {
+      "approved": false,
+      "args": [
+        "--frames",
+        "8",
+        "--camera-motion",
+        "0.01,0,0",
+        "--debug-view",
+        "motion-vectors"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "scene": "test_taa"
+    },
+    "test_textured_quad": {
+      "approved": true,
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
@@ -255,61 +366,61 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_toon_debug_emission": {
+      "approved": false,
       "args": [
         "--debug-widget",
         "Toon/view=emission"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_toon_upper_body"
     },
     "test_toon_debug_gi_equalization": {
+      "approved": false,
       "args": [
         "--debug-widget",
         "Toon/view=gi_equalization"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_toon_upper_body"
     },
     "test_toon_debug_outline_only": {
+      "approved": false,
       "args": [
         "--debug-widget",
         "Toon/view=outline_only"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_toon_upper_body"
     },
     "test_toon_debug_rim": {
+      "approved": false,
       "args": [
         "--debug-widget",
         "Toon/view=rim"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_toon_upper_body"
     },
     "test_toon_debug_shading": {
+      "approved": false,
       "args": [
         "--debug-widget",
         "Toon/view=shading"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_toon_upper_body"
     },
     "test_toon_debug_shadow": {
+      "approved": false,
       "args": [
         "--debug-widget",
         "Toon/view=shadow"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_toon_upper_body"

@@ -30,7 +30,11 @@
 #include "RenderPipeline/AerialPerspectiveLut.h"
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/AtmosphereParameters.h"
+#include "RenderPipeline/Debug/PostTaaDebugPasses.h"
+#include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "RenderPipeline/Passes/AerialPerspectivePass.h"
+#include "RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h"
+#include "RenderPipeline/ScreenSpace/ScreenSpaceReflection.h"
 #include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
@@ -63,6 +67,8 @@
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
+#include "RenderPipeline/TemporalAA/JitterSequence.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -267,8 +273,12 @@ namespace SDEngine::RenderPipeline
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
+        const auto motion_vector_debug = CompilePair(compiler, *directory, "Debug/MotionVectors.hlsl");
+        const auto taa_rejection_debug = CompilePair(compiler, *directory, "Debug/TaaHistoryRejection.hlsl");
+        const auto exposure_histogram_debug = CompilePair(compiler, *directory, "Debug/ExposureHistogram.hlsl");
         if (!prepass || !gbuffer || !lighting || !transparent || !toon || !toon_prepass || !toon_transparent ||
-            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe)
+            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe ||
+            !motion_vector_debug || !taa_rejection_debug || !exposure_histogram_debug)
         {
             return std::unexpected(E_FAIL);
         }
@@ -509,6 +519,31 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(aerial_pso.error());
         }
         data.aerial_perspective = std::move(*aerial_pso);
+        auto depth_pyramid_pso = Report(CreateDepthPyramidPipeline(device, *data.root, compiler, *directory),
+                                        "深度のピラミッドの PSO を作れない");
+        auto gtao_pso = Report(CreateGtaoPipeline(device, *data.root, compiler, *directory), "GTAO の PSO を作れない");
+        auto gtao_upsample_pso = Report(CreateGtaoUpsamplePipeline(device, *data.root, compiler, *directory),
+                                        "GTAO の upsample の PSO を作れない");
+        auto ssr_pso = Report(CreateSsrPipeline(device, *data.root, compiler, *directory), "SSR の PSO を作れない");
+        auto ssr_composite_pso =
+            Report(CreateSsrCompositePipeline(device, *data.root, compiler, *directory), "SSR の合成の PSO を作れない");
+        auto ssr_history_copy_pso = Report(CreateSsrHistoryCopyPipeline(device, *data.root, compiler, *directory),
+                                           "SSR の履歴のコピーの PSO を作れない");
+        if (!depth_pyramid_pso || !gtao_pso || !gtao_upsample_pso || !ssr_pso || !ssr_composite_pso ||
+            !ssr_history_copy_pso)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.depth_pyramid = std::move(*depth_pyramid_pso);
+        data.gtao = std::move(*gtao_pso);
+        data.gtao_upsample = std::move(*gtao_upsample_pso);
+        data.ssr = std::move(*ssr_pso);
+        data.ssr_composite = std::move(*ssr_composite_pso);
+        data.ssr_history_copy = std::move(*ssr_history_copy_pso);
+        data.depth_pyramid_resources = {data.heap, data.root.get(), data.depth_pyramid.get()};
+        data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get()};
+        data.ssr_resources = {data.heap, data.root.get(), data.ssr.get(), data.ssr_composite.get(),
+                              data.ssr_history_copy.get()};
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
                              "Reflection Probe のキャプチャを作れない");
         if (!probes)
@@ -559,6 +594,28 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(debug_present_pso.error());
         }
         data.debug_present = std::move(*debug_present_pso);
+        // Post / TAA の確認表示。ヒストグラムは出力に半透明で重ねる。
+        auto histogram_options = fullscreen_options;
+        histogram_options.alpha_blend = true;
+        auto motion_vector_debug_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, motion_vector_debug->vertex,
+                                                      motion_vector_debug->pixel, output_format, fullscreen_options),
+                   "Motion Vectors の表示の PSO を作れない");
+        auto taa_rejection_debug_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, taa_rejection_debug->vertex,
+                                                      taa_rejection_debug->pixel, output_format, fullscreen_options),
+                   "TAA の棄却の表示の PSO を作れない");
+        auto exposure_histogram_debug_pso = Report(
+            Rhi::GraphicsPipelineState::Create(device, *data.root, exposure_histogram_debug->vertex,
+                                               exposure_histogram_debug->pixel, output_format, histogram_options),
+            "露出のヒストグラムの PSO を作れない");
+        if (!motion_vector_debug_pso || !taa_rejection_debug_pso || !exposure_histogram_debug_pso)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.motion_vector_debug = std::move(*motion_vector_debug_pso);
+        data.taa_rejection_debug = std::move(*taa_rejection_debug_pso);
+        data.exposure_histogram_debug = std::move(*exposure_histogram_debug_pso);
         auto background_fill_pso =
             Report(Rhi::GraphicsPipelineState::Create(device, *data.root, background_fill->vertex,
                                                       background_fill->pixel, output_format, fullscreen_options),
@@ -760,7 +817,8 @@ namespace SDEngine::RenderPipeline
     DeferredRenderer::~DeferredRenderer() = default;
 
     void DeferredRenderer::PrepareDraws(const RenderScene& scene, const RenderView& view,
-                                        std::span<const GpuModel> models, MaterialCache& materials)
+                                        std::span<const GpuModel> models, MaterialCache& materials,
+                                        bool keep_ssr_history)
     {
         DeferredPassData& d = this->data;
         d.draws.clear();
@@ -801,6 +859,54 @@ namespace SDEngine::RenderPipeline
         frame.view_projection = view.camera->GetViewProjectionMatrix(aspect);
         frame.previous_view_projection = view.previous_camera.value_or(*view.camera).GetViewProjectionMatrix(aspect);
         frame.inverse_view_projection = Invert(frame.view_projection);
+        // TAA のときだけ、ラスタライズの位置にジッタを掛ける。ほかは view_projection と同じ。
+        frame.jittered_view_projection = frame.view_projection;
+        // PP を通らないビューには掛けない（ジッタだけが残るため）。履歴を作れなければ TAA なしで描く。
+        this->active_post->taa_inputs = {};
+        // 被写界深度、モーションブラー、パニーニ投影が使うカメラの値。
+        this->active_post->camera_fov_y = view.camera->fov_y;
+        this->active_post->camera_near = view.camera->near_plane;
+        this->active_post->camera_far = view.camera->far_plane;
+        this->active_post->camera_reprojection =
+            Multiply(frame.inverse_view_projection, frame.previous_view_projection);
+        if (view.anti_aliasing == AntiAliasingMode::TemporalAntiAliasing && view.temporal_history != nullptr &&
+            !view.skip_exposure_and_post &&
+            Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames, *view.temporal_history,
+                                         view.width, view.height),
+                   "TAA の履歴を作れない"))
+        {
+            // 前のカメラが無い（最初のフレームかカメラの切り替え）と、履歴の位置が求まらないので捨てる。
+            // None から TAA に戻したフレームも、SSR History Copy が書いた履歴（透明の前の色）なので捨てる。
+            if (!view.previous_camera || view.temporal_history->ssr_copy)
+            {
+                view.temporal_history->valid = false;
+            }
+            view.temporal_history->ssr_copy = false;
+            this->active_post->taa_inputs.history = view.temporal_history;
+            // Freeze Jitter のときは 0 にする（TAA は掛け続ける。ジッタが原因のちらつきかを切り分ける）。
+            frame.jitter = GetPostTaaDebugSettings().freeze_jitter
+                               ? Float2{0.0f, 0.0f}
+                               : GetHaltonJitter(view.temporal_history->frame_index);
+            frame.jittered_view_projection =
+                Multiply(view.camera->GetViewMatrix(),
+                         ApplyJitter(view.camera->GetProjectionMatrix(aspect), frame.jitter, view.width, view.height));
+        }
+        else if (view.temporal_history != nullptr && keep_ssr_history && !view.skip_exposure_and_post &&
+                 Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames,
+                                              *view.temporal_history, view.width, view.height),
+                        "SSR の履歴を作れない"))
+        {
+            // TAA でなくても、SSR が前のフレームの色を拾えるように、履歴を Render の SSR History Copy で書く。
+            if (!view.previous_camera)
+            {
+                view.temporal_history->valid = false;
+            }
+        }
+        else if (view.temporal_history != nullptr)
+        {
+            // TAA なしで描いたフレームの間に、履歴は古くなる。None から TAA に戻したフレームで使わない。
+            view.temporal_history->valid = false;
+        }
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
         // 0 なら、シェーダはプリエクスポージャを掛けない（Exposure.hlsli の GetPreExposure）。
@@ -1184,7 +1290,10 @@ namespace SDEngine::RenderPipeline
         d.fill_background = background.has_value();
         d.background_color = background.value_or(Float3{0, 0, 0});
         this->skinning->Prepare(scene, models);
-        this->PrepareDraws(scene, view, models, materials);
+        const VolumeStack& screen_space_stack = volume_stack != nullptr ? *volume_stack : *default_volume;
+        const bool keep_ssr_history = view.anti_aliasing != AntiAliasingMode::TemporalAntiAliasing &&
+                                      screen_space_stack.IsActive<ScreenSpaceReflection>();
+        this->PrepareDraws(scene, view, models, materials, keep_ssr_history);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
         d.cluster_slot = this->render_counter % this->frame_count;
         ++this->render_counter;
@@ -1215,11 +1324,51 @@ namespace SDEngine::RenderPipeline
         d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
                            : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
                                                                                    : 0u;
-        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode))
+        // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
+        const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
+                                   view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
+        d.ambient_occlusion = {};
+        d.screen_space_reflection = {};
+        d.ao_direct_lighting_strength = 0.0f;
+        DepthPyramid pyramid; // SSR も読むので、ブロックの外に置く（作らなければ段の数は 0）
+        // 画面空間の AO。SSAO か SSR が効いているときだけ深度のピラミッドを作り、AO は Deferred Lighting が読む。
+        // Material の Ambient Occlusion の表示も GTAO と掛けるので、デバッグ表示の経路からも呼ぶ。
+        const auto add_screen_space_occlusion = [&] {
+            if (NeedsDepthPyramid(screen_space_stack))
+            {
+                pyramid = AddDepthPyramidPasses(graph, d.depth_pyramid_resources, d.targets.depth, d.width, d.height);
+                if (screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>() && pyramid.level_count > 1)
+                {
+                    const auto& ssao = screen_space_stack.Get<ScreenSpaceAmbientOcclusion>();
+                    const GtaoInputs inputs{.ring_index = d.ring_index,
+                                            .frame_offset = d.frame_offset,
+                                            .depth = d.targets.depth,
+                                            .half_depth = pyramid.levels[1],
+                                            .gbuffer2 = d.targets.gbuffer[2],
+                                            .width = d.width,
+                                            .height = d.height,
+                                            .toon_receive = d.toon_receive_ssao};
+                    d.ambient_occlusion = AddGtaoPasses(graph, d.gtao_resources, inputs, ssao);
+                    d.ao_direct_lighting_strength = ssao.direct_lighting_strength.value;
+                }
+            }
+        };
+        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode) &&
+            !post_taa_view)
         {
             // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない（Material の表示）。
             // ライティングのみと CSM の分割は、下の通常の経路で Deferred Lighting
             // のシェーダが出す（UsesExposureAndTonemap）。
+            if (view.debug_view_mode == DebugViewMode::AmbientOcclusion &&
+                screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>())
+            {
+                add_screen_space_occlusion();
+            }
+            // デバッグ表示のフレームは SSR History Copy を足さないので、通常の表示に戻したフレームで古い色を使わない。
+            if (keep_ssr_history && view.temporal_history != nullptr)
+            {
+                view.temporal_history->valid = false;
+            }
             AddDebugViewPass(graph, output, view.debug_view_mode, d);
         }
         else
@@ -1231,6 +1380,7 @@ namespace SDEngine::RenderPipeline
             }
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
+            add_screen_space_occlusion();
             AddDeferredLightingPass(graph, d);
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
@@ -1254,6 +1404,52 @@ namespace SDEngine::RenderPipeline
                 AddAerialPerspectiveLutPass(graph, d);
                 AddAerialPerspectivePass(graph, d);
             }
+            // 画面空間の反射。前のフレームの色（TAA の履歴）を拾うので、履歴が有効なときだけ足す（無ければ寄与は 0）。
+            // 半透明は深度に書かないので、Transparent の前に合成する。
+            if (screen_space_stack.IsActive<ScreenSpaceReflection>() && pyramid.level_count > 1 &&
+                view.temporal_history != nullptr && view.temporal_history->valid && d.atmosphere_luts != nullptr &&
+                d.reflection_probes != nullptr)
+            {
+                TemporalHistory& history = *view.temporal_history;
+                d.ssr_inputs = {.ring_index = d.ring_index,
+                                .frame_offset = d.frame_offset,
+                                .depth = d.targets.depth,
+                                .pyramid = pyramid,
+                                .gbuffer0 = d.targets.gbuffer[0],
+                                .gbuffer1 = d.targets.gbuffer[1],
+                                .gbuffer2 = d.targets.gbuffer[2],
+                                .ambient_occlusion = d.ambient_occlusion,
+                                .scene_color = d.scene_color,
+                                .history = history.color[history.write_index ^ 1u].get(),
+                                .prefilter_index = d.atmosphere_luts->GetPrefilter().GetUavIndex(),
+                                .dfg_index = d.atmosphere_luts->GetDfg().GetUavIndex(),
+                                .probe_index = d.reflection_probes->GetProbeSrvIndex(),
+                                .reflection_intensity = d.reflection_intensity,
+                                .width = d.width,
+                                .height = d.height,
+                                .toon_receive = d.toon_receive_ssr};
+                d.screen_space_reflection =
+                    AddSsrPasses(graph, d.ssr_resources, d.ssr_inputs, screen_space_stack.Get<ScreenSpaceReflection>());
+            }
+            // TAA でないフレームは TAA が履歴を書かないので、次のフレームの SSR のために Scene Color を写す。
+            if (keep_ssr_history && view.temporal_history != nullptr)
+            {
+                TemporalHistory& history = *view.temporal_history;
+                if (!view.skip_exposure_and_post && pyramid.level_count > 1 &&
+                    history.color[history.write_index] != nullptr)
+                {
+                    AddSsrHistoryCopyPass(graph, d.ssr_resources, d.scene_color, *history.color[history.write_index],
+                                          d.ring_index, d.frame_offset);
+                    history.write_index ^= 1u;
+                    ++history.frame_index;
+                    history.valid = true;
+                    history.ssr_copy = true;
+                }
+                else
+                {
+                    history.valid = false;
+                }
+            }
             if (!d.transparent_draws.empty())
             {
                 AddTransparentPass(graph, depth, d);
@@ -1269,9 +1465,30 @@ namespace SDEngine::RenderPipeline
                 this->active_post->background_color[1] = d.background_color.y;
                 this->active_post->background_color[2] = d.background_color.z;
                 this->active_post->background_depth = d.targets.depth;
+                this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
+                this->active_post->taa_inputs.depth = d.targets.depth;
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
                                      *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
                                      output);
+                if (view.overlay_exposure_histogram)
+                {
+                    // パネルの EV100 は、デバッグを出すビュー（Scene View とヘッドレス）の露出を読み戻して出す。
+                    AddExposureEvReadbackPass(graph, *this->active_post->exposure_state,
+                                              GetPostTaaDebugSettings().exposure_ev100);
+                }
+                if (view.debug_view_mode == DebugViewMode::MotionVectors)
+                {
+                    AddMotionVectorDebugPass(graph, output, d, *this->active_post);
+                }
+                else if (view.debug_view_mode == DebugViewMode::TaaHistoryRejection)
+                {
+                    AddTaaHistoryRejectionDebugPass(graph, output, d, *this->active_post);
+                }
+                if (ShouldOverlayExposureHistogram(GetPostTaaDebugSettings().show_exposure_histogram,
+                                                   view.overlay_exposure_histogram))
+                {
+                    AddExposureHistogramDebugPass(graph, output, d, *this->active_post);
+                }
             }
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
@@ -1337,5 +1554,21 @@ namespace SDEngine::RenderPipeline
     RenderGraph::TextureHandle DeferredRenderer::GetDebugView() const noexcept
     {
         return this->data.debug_view;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetAmbientOcclusion() const noexcept
+    {
+        return this->data.ambient_occlusion;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetScreenSpaceReflection() const noexcept
+    {
+        return this->data.screen_space_reflection;
+    }
+
+    void DeferredRenderer::SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept
+    {
+        this->data.toon_receive_ssao = receive_ssao;
+        this->data.toon_receive_ssr = receive_ssr;
     }
 }

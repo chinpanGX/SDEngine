@@ -14,12 +14,15 @@ namespace SDEngine::RenderHardwareInterface
 
 namespace SDEngine::RenderPipeline
 {
+    struct TemporalHistory;
+
     // 1 つのビューの描画の入力（Scene View、Game View、ヘッドレスで同じ形）。
     struct RenderView
     {
         // 描くカメラ。無いときは、深度のクリアだけをする。
         std::optional<Camera> camera;
         // 前のフレームのカメラ（モーションベクトル用）。無いときは camera と同じ。
+        // 無いフレーム（最初のフレーム、カメラの切り替え）は、TAA の履歴を捨てる。
         std::optional<Camera> previous_camera;
         // 出力の大きさ。深度のテクスチャと同じ。
         uint32_t width = 0;
@@ -30,6 +33,9 @@ namespace SDEngine::RenderPipeline
         // 描画モードとデバッグ表示（DebugViewSettings の、このビューの値）。
         DrawMode draw_mode = DrawMode::Shaded;
         DebugViewMode debug_view_mode = DebugViewMode::None;
+        // true なら、Post / TAA パネルで有効にした露出のヒストグラムを重ねてよい（Scene View とヘッドレス。Game View は
+        // false）。
+        bool overlay_exposure_histogram = false;
         // true なら、登録された Render Feature（Toon Forward など）を足さない。Deferred Lighting 直後の Scene Color を
         // 確かめるテスト用。
         bool skip_render_features = false;
@@ -37,6 +43,11 @@ namespace SDEngine::RenderPipeline
         // Reflection Probe の撮影用。撮った値は露出を掛けない輝度で持ち、使う側のライティングが掛ける。
         // メインのビューの露出の状態（適応の履歴）も書き換えない。出力のテクスチャには何も書かない。
         bool skip_exposure_and_post = false;
+        // 既定は None（C++ で組むテストの RenderView の絵を変えないため）。
+        AntiAliasingMode anti_aliasing = AntiAliasingMode::None;
+        // このビューの TAA の履歴。持ち主は呼ぶ側（Scene View、Game View、ヘッドレスのビューがそれぞれ 1 つ持つ）。
+        // 無いときは、anti_aliasing が TAA でも TAA を掛けない。
+        TemporalHistory* temporal_history = nullptr;
     };
 
     // RenderScene のカメラから、ビューを作る。
@@ -48,6 +59,7 @@ namespace SDEngine::RenderPipeline
         {
             view.camera = scene.camera->camera;
             view.previous_camera = scene.camera->previous_camera;
+            view.anti_aliasing = scene.camera->anti_aliasing;
         }
         view.width = width;
         view.height = height;

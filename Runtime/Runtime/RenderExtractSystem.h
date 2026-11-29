@@ -64,5 +64,8 @@ namespace SDEngine
         std::vector<EntityWorld> previous_worlds;
         std::vector<EntityWorld> current_worlds;
         std::optional<RenderPipeline::Camera> previous_camera;
+        // previous_camera を写したカメラのエンティティ。描くカメラが変わったら前のカメラを渡さない（TAA
+        // の履歴を捨てる）。
+        Guid previous_camera_entity{};
     };
 }

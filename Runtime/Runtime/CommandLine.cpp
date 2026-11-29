@@ -43,6 +43,30 @@ namespace SDEngine
             }
             return resolution;
         }
+
+        // `,` 区切りのちょうど 3 つの数（--camera-motion）。
+        std::optional<std::array<float, 3>> ParseVector3(std::string_view text)
+        {
+            std::array<float, 3> values{};
+            const uint32_t component_count = static_cast<uint32_t>(values.size());
+            for (uint32_t component = 0; component < component_count; ++component)
+            {
+                const auto separator = text.find(',');
+                const bool is_last = component + 1 == component_count;
+                if (is_last != (separator == std::string_view::npos))
+                {
+                    return std::nullopt;
+                }
+                const std::string_view part = text.substr(0, separator);
+                const auto [end, error] = std::from_chars(part.data(), part.data() + part.size(), values[component]);
+                if (error != std::errc() || end != part.data() + part.size())
+                {
+                    return std::nullopt;
+                }
+                text = is_last ? std::string_view() : text.substr(separator + 1);
+            }
+            return values;
+        }
     }
 
     Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
@@ -131,10 +155,12 @@ namespace SDEngine
             }
             else if (argument == "--debug-widget")
             {
-                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。
+                // <パネル>/<ウィジェット>=<値>（何回でも）。適用は、検査のあとの最後。パネルの名前は / を
+                // 含むことがある（「Post / TAA」）ため、= の前の最後の / で分ける。
                 const auto value = TakeValue(arguments, index);
-                const auto slash = value ? value->find('/') : std::string_view::npos;
                 const auto equals = value ? value->find('=') : std::string_view::npos;
+                const auto slash =
+                    equals != std::string_view::npos ? value->rfind('/', equals) : std::string_view::npos;
                 if (!value || slash == std::string_view::npos || equals == std::string_view::npos || equals < slash)
                 {
                     return std::unexpected("--debug-widget は <パネル>/<ウィジェット>=<値> の形で書く");
@@ -152,7 +178,7 @@ namespace SDEngine
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
-                     argument == "--report-exposure")
+                     argument == "--report-exposure" || argument == "--camera-motion")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -187,6 +213,15 @@ namespace SDEngine
                         return std::unexpected(std::format("--fixed-delta の値が数でない: {}", *value));
                     }
                     options.fixed_delta = seconds;
+                }
+                else if (argument == "--camera-motion")
+                {
+                    const auto motion = ParseVector3(*value);
+                    if (!motion)
+                    {
+                        return std::unexpected(std::format("--camera-motion は <x>,<y>,<z> の数で書く: {}", *value));
+                    }
+                    options.camera_motion = *motion;
                 }
                 else if (argument == "--capture-texture")
                 {
@@ -302,7 +337,7 @@ namespace SDEngine
                         std::string_view name;
                         RenderPipeline::DebugViewMode mode;
                     };
-                    static constexpr std::array<DebugViewName, 8> NAMES = {{
+                    static constexpr std::array<DebugViewName, 10> NAMES = {{
                         {"none", RenderPipeline::DebugViewMode::None},
                         {"albedo", RenderPipeline::DebugViewMode::Albedo},
                         {"normal", RenderPipeline::DebugViewMode::Normal},
@@ -311,13 +346,15 @@ namespace SDEngine
                         {"ambient-occlusion", RenderPipeline::DebugViewMode::AmbientOcclusion},
                         {"lighting-only", RenderPipeline::DebugViewMode::LightingOnly},
                         {"shadow-cascades", RenderPipeline::DebugViewMode::ShadowCascades},
+                        {"motion-vectors", RenderPipeline::DebugViewMode::MotionVectors},
+                        {"taa-history-rejection", RenderPipeline::DebugViewMode::TaaHistoryRejection},
                     }};
                     const auto found = std::ranges::find(NAMES, *value, &DebugViewName::name);
                     if (found == NAMES.end())
                     {
                         return std::unexpected(std::format(
                             "--debug-view の値が none、albedo、normal、smoothness、metallic、ambient-occlusion、"
-                            "lighting-only、shadow-cascades のどれでもない: {}",
+                            "lighting-only、shadow-cascades、motion-vectors、taa-history-rejection のどれでもない: {}",
                             *value));
                     }
                     options.debug_view_mode = found->mode;

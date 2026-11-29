@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -127,6 +128,9 @@ namespace SDEngine
         std::optional<double> animation_time;
         // 1 フレームの経過時間を固定する（秒。テスト用）。--scene のときだけ効く。
         std::optional<double> fixed_delta;
+        // --camera-motion <x>,<y>,<z>。2 フレーム目から毎フレーム、描くカメラの位置に足す量（m。テスト用）。
+        // --scene のときだけ効く。
+        std::optional<std::array<float, 3>> camera_motion;
         // 書き出す画像を、出力の代わりにこのリソースにする（今は "MotionVectors" だけ）。
         std::optional<std::string> capture_texture;
         // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。

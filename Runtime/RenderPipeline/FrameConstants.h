@@ -8,7 +8,7 @@
 
 namespace SDEngine::RenderPipeline
 {
-    // Shaders/DrawCommon.hlsli と DeferredLighting.hlsl の「フレームの定数」の並び（256 バイト）。アップロードの
+    // Shaders/DrawCommon.hlsli と DeferredLighting.hlsl の「フレームの定数」の並び（336 バイト）。アップロードの
     // リングに、フレームごとに 1 つ書く。行列は行ベクトル、行優先（v * M）。
     struct FrameConstants
     {
@@ -26,8 +26,17 @@ namespace SDEngine::RenderPipeline
         uint32_t exposure_buffer_index; // 露出のバッファの SRV の番号（0 なら掛けない）
         // 幅、高さ、1 / 幅、1 / 高さ。
         Float4 screen;
+        // ジッタを掛けたビュー射影。ラスタライズの位置（SV_Position）だけに使う。モーションベクトルと
+        // 画面からの復元は、ジッタなしの view_projection と inverse_view_projection を使う。TAA でないときは
+        // view_projection と同じ。
+        Matrix4x4 jittered_view_projection;
+        // このフレームのジッタ（画素の単位。左上が原点、y は下向き）。TAA でないときは 0。
+        Float2 jitter;
+        Float2 padding1;
     };
-    static_assert(sizeof(FrameConstants) == 256);
+    static_assert(sizeof(FrameConstants) == 336);
+    static_assert(offsetof(FrameConstants, jittered_view_projection) == 256);
+    static_assert(offsetof(FrameConstants, jitter) == 320);
     static_assert(offsetof(FrameConstants, inverse_view_projection) == 128);
     static_assert(offsetof(FrameConstants, camera_position) == 192);
     static_assert(offsetof(FrameConstants, to_light) == 208);

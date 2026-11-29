@@ -121,10 +121,14 @@
     <ClCompile Include="RenderPipeline\BackgroundFillTests.cpp" />
     <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\JitterSequenceTests.cpp" />
+    <ClCompile Include="RenderPipeline\TaaReprojectionTests.cpp" />
     <ClCompile Include="RenderPipeline\TimeOfDayExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
     <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareTests.cpp" />
+    <ClCompile Include="RenderPipeline\PaniniProjectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\DepthOfFieldMotionBlurPassSkipTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
     <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
     <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
@@ -154,13 +158,18 @@
     <ClCompile Include="RenderPipeline\OutlineDepthMotionTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonAlphaStateTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonDebugPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\PostTaaDebugPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonStencilTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
     <ClCompile Include="RenderPipeline\ReflectionProbeCaptureTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonScreenSpaceTests.cpp" />
+    <ClCompile Include="RenderPipeline\DepthPyramidTests.cpp" />
+    <ClCompile Include="RenderPipeline\ScreenSpacePassSkipTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
+    <ClCompile Include="RenderPipeline\PostTaaDebugPassTests.cpp" />
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
@@ -280,6 +289,7 @@
     <ClCompile Include="RenderPipeline\DisplayStatsPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
+    <ClCompile Include="RenderPipeline\UrpReferenceTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
@@ -350,13 +360,17 @@
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
+    <ScreenSpaceShader Include="$(SDRoot)Runtime/Shaders/ScreenSpace/*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
+    <DebugShader Include="$(SDRoot)Runtime/Shaders/Debug/*.hlsl" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DebugShader)" DestinationFolder="$(OutDir)Shaders/Debug" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

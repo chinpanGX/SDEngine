@@ -1,5 +1,5 @@
 {
-  "protocolHash": "1f42e0e0a4f70aa0",
+  "protocolHash": "70604358eef8543f",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -35,6 +35,14 @@
         {
           "name": "ShadowCascades",
           "value": 7
+        },
+        {
+          "name": "MotionVectors",
+          "value": 8
+        },
+        {
+          "name": "TaaHistoryRejection",
+          "value": 9
         }
       ]
     },

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 #include "Core/Result.h"
 #include "RenderGraph/RenderGraph.h"
@@ -31,8 +33,12 @@ namespace SDEngine::RenderPipeline
     inline constexpr uint32_t EXPOSURE_OFFSET_EV = 8;      // 現在の EV
     inline constexpr uint32_t EXPOSURE_OFFSET_INITIALIZED = 12;
     inline constexpr uint32_t EXPOSURE_OFFSET_UBER_SCALE = 16; // Uber が掛ける値（現在 / 使った * Post Exposure）
+    inline constexpr uint32_t EXPOSURE_OFFSET_TARGET_EV = 20;  // 適応の目標の EV（ヒストグラムの表示が読む）
     inline constexpr uint32_t EXPOSURE_OFFSET_BINS = 32;
-    inline constexpr uint32_t EXPOSURE_BUFFER_SIZE = EXPOSURE_OFFSET_BINS + 128 * sizeof(uint32_t);
+    // 0 に戻す前のビンの写し（Exposure Adapt が書き、ヒストグラムの表示が読む）。
+    inline constexpr uint32_t EXPOSURE_OFFSET_DISPLAY_BINS = EXPOSURE_OFFSET_BINS + 128 * sizeof(uint32_t);
+    inline constexpr uint32_t EXPOSURE_BUFFER_SIZE = EXPOSURE_OFFSET_DISPLAY_BINS + 128 * sizeof(uint32_t);
+    static_assert(EXPOSURE_OFFSET_DISPLAY_BINS == 544);
 
     // ヒストグラムの EV の範囲（128 ビンで等分する）。
     inline constexpr float EXPOSURE_HISTOGRAM_EV_MIN = -10.0f;
@@ -59,7 +65,8 @@ namespace SDEngine::RenderPipeline
     // Volume の Exposure（無効なら既定の Physical Camera）から設定を作る。未実装の項目（Mask、Procedural、Luminance
     // Source の ColorBuffer 以外、Curve Remapping）が使われたら、呼び出し側が持つフラグで警告を 1 回だけ出す。
     [[nodiscard]] ExposureSettings MakeExposureSettings(const VolumeStack& stack, float camera_ev100,
-                                                        float delta_seconds, float post_exposure_scale, bool& unimplemented_warned);
+                                                        float delta_seconds, float post_exposure_scale,
+                                                        bool& unimplemented_warned);
 
     // 露出のバッファと、ヒストグラムと適応の 2 つのコンピュート。ビューごとに 1 つ持ち、フレームをまたぐ。
     class ExposureState
@@ -102,6 +109,9 @@ namespace SDEngine::RenderPipeline
         // バッファの全体を読み戻しに写す（テスト用）。
         void RecordCopyToReadback(RenderHardwareInterface::CommandList& commands,
                                   const RenderHardwareInterface::ReadbackBuffer& readback);
+        // バッファの先頭を読み戻しの輪に写し、輪を 1 周する前（GPU が終えたフレーム）に写した現在の EV を返す。
+        // まだ 1 周していなければ nullopt。
+        [[nodiscard]] std::optional<float> RecordEvReadback(RenderHardwareInterface::CommandList& commands);
 
       private:
         ExposureState();
@@ -113,6 +123,10 @@ namespace SDEngine::RenderPipeline
         ExposureSettings frame_settings;
         uint32_t frame_width = 0;
         uint32_t frame_height = 0;
+        // shortcut: 輪の長さを FrameResources の最大の 3 に固定し、フェンスを見ない。1 フレームに同じビューを
+        // 2 回以上描くようになったら、フェンスの値で読める写しを選ぶ。
+        std::array<std::unique_ptr<RenderHardwareInterface::ReadbackBuffer>, 3> ev_readbacks;
+        uint64_t ev_readback_count = 0;
         RenderHardwareInterface::ResourceState state = RenderHardwareInterface::ResourceState::Common;
     };
 
@@ -125,4 +139,7 @@ namespace SDEngine::RenderPipeline
                            RenderHardwareInterface::DescriptorHeap& heap,
                            const RenderHardwareInterface::RootSignature& root, const ExposureSettings& settings,
                            uint32_t width, uint32_t height, RenderGraph::TextureHandle scene_color);
+
+    // 適応のあとに現在の EV を読み戻すパス。読めたフレームだけ ev100 に書く（デバッグの表示用）。
+    void AddExposureEvReadbackPass(RenderGraph::RenderGraph& graph, ExposureState& exposure, float& ev100);
 }

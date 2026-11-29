@@ -1,0 +1,319 @@
+{
+  "version": "URP 17.7.0 (Unity 6.7). Unity-Technologies/Graphics, branch 6000.7/staging",
+  "description": "URP 6.7 の Volume オーバーライド 18 種のクラス名とフィールド名、PP の実行順（LUT の中の順を含む）。UrpReferenceTests が、型情報と PostProcessPass::GetExecutionOrder() と比べる。",
+  "overrides": [
+    {
+      "name": "Bloom",
+      "fields": ["threshold", "intensity", "scatter", "clamp", "tint", "highQualityFiltering", "filter", "downscale", "maxIterations", "dirtTexture", "dirtIntensity"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/Bloom.cs#L167"
+    },
+    {
+      "name": "ChannelMixer",
+      "fields": ["redOutRedIn", "redOutGreenIn", "redOutBlueIn", "greenOutRedIn", "greenOutGreenIn", "greenOutBlueIn", "blueOutRedIn", "blueOutGreenIn", "blueOutBlueIn"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ChannelMixer.cs#L118"
+    },
+    {
+      "name": "ChromaticAberration",
+      "fields": ["intensity"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ChromaticAberration.cs#L93"
+    },
+    {
+      "name": "ColorAdjustments",
+      "fields": ["postExposure", "contrast", "colorFilter", "hueShift", "saturation"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ColorAdjustments.cs#L107"
+    },
+    {
+      "name": "ColorCurves",
+      "fields": ["master", "red", "green", "blue", "hueVsHue", "hueVsSat", "satVsSat", "lumVsSat"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ColorCurves.cs#L114"
+    },
+    {
+      "name": "ColorLookup",
+      "fields": ["texture", "contribution"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ColorLookup.cs#L98"
+    },
+    {
+      "name": "DepthOfField",
+      "fields": ["mode", "gaussianStart", "gaussianEnd", "gaussianMaxRadius", "highQualitySampling", "focusDistance", "aperture", "focalLength", "bladeCount", "bladeCurvature", "bladeRotation"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/DepthOfField.cs#L149"
+    },
+    {
+      "name": "FilmGrain",
+      "fields": ["type", "intensity", "response", "texture"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/FilmGrain.cs#L166"
+    },
+    {
+      "name": "LensDistortion",
+      "fields": ["intensity", "xMultiplier", "yMultiplier", "center", "scale"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/LensDistortion.cs#L106"
+    },
+    {
+      "name": "LiftGammaGain",
+      "fields": ["lift", "gamma", "gain"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/LiftGammaGain.cs#L99"
+    },
+    {
+      "name": "MotionBlur",
+      "fields": ["mode", "quality", "intensity", "clamp"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/MotionBlur.cs#L141"
+    },
+    {
+      "name": "PaniniProjection",
+      "fields": ["distance", "cropToFit"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/PaniniProjection.cs#L96"
+    },
+    {
+      "name": "ScreenSpaceLensFlare",
+      "fields": ["intensity", "tintColor", "bloomMip", "firstFlareIntensity", "secondaryFlareIntensity", "warpedFlareIntensity", "warpedFlareScale", "samples", "sampleDimmer", "vignetteEffect", "startingPosition", "scale", "streaksIntensity", "streaksLength", "streaksOrientation", "streaksThreshold", "resolution", "chromaticAberrationIntensity"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ScreenSpaceLensFlare.cs#L167"
+    },
+    {
+      "name": "ShadowsMidtonesHighlights",
+      "fields": ["shadows", "midtones", "highlights", "shadowsStart", "shadowsEnd", "highlightsStart", "highlightsEnd"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ShadowsMidtonesHighlights.cs#L113"
+    },
+    {
+      "name": "SplitToning",
+      "fields": ["shadows", "highlights", "balance"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/SplitToning.cs#L101"
+    },
+    {
+      "name": "Tonemapping",
+      "fields": ["mode", "neutralHDRRangeReductionMode", "acesPreset", "agxContrast", "agxMidGrey", "hueShiftAmount", "detectPaperWhite", "paperWhite", "detectBrightnessLimits", "minNits", "maxNits"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/Tonemapping.cs#L186"
+    },
+    {
+      "name": "Vignette",
+      "fields": ["color", "center", "intensity", "smoothness", "rounded"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/Vignette.cs#L109"
+    },
+    {
+      "name": "WhiteBalance",
+      "fields": ["temperature", "tint"],
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/WhiteBalance.cs#L96"
+    }
+  ],
+  "executionOrder": [
+    {
+      "name": "DepthOfField",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L164"
+    },
+    {
+      "name": "MotionBlur",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L173"
+    },
+    {
+      "name": "PaniniProjection",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L174"
+    },
+    {
+      "name": "Bloom",
+      "note": "Bloom のピラミッドを作るパス",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L189"
+    },
+    {
+      "name": "ScreenSpaceLensFlare",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L201"
+    },
+    {
+      "name": "LensDistortion",
+      "note": "ここから Uber の中",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader#L172"
+    },
+    {
+      "name": "ChromaticAberration",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader#L190"
+    },
+    {
+      "name": "Bloom",
+      "note": "Uber での合成（Lens Dirt を含む）",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader#L214"
+    },
+    {
+      "name": "Vignette",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader#L261"
+    },
+    {
+      "name": "ColorAdjustments.postExposure",
+      "note": "LUT を引く直前に掛ける（LUT の外）",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/Common.hlsl#L126"
+    },
+    {
+      "name": "WhiteBalance",
+      "note": "ここから LUT の中（LutBuilderHdr の ColorGrade）",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L78"
+    },
+    {
+      "name": "ColorAdjustments.contrast",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L90"
+    },
+    {
+      "name": "ColorAdjustments.colorFilter",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L99"
+    },
+    {
+      "name": "SplitToning",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L104"
+    },
+    {
+      "name": "ChannelMixer",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L118"
+    },
+    {
+      "name": "ShadowsMidtonesHighlights",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L125"
+    },
+    {
+      "name": "LiftGammaGain",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L134"
+    },
+    {
+      "name": "ColorAdjustments.hueShift",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L153"
+    },
+    {
+      "name": "ColorCurves.hueVsHue",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L154"
+    },
+    {
+      "name": "ColorCurves.hueVsSat",
+      "note": "URP は Hue Shift の前の色で曲線を引き（143 行）、Saturation と一緒に掛ける（162 行）。並びは掛ける順",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L144"
+    },
+    {
+      "name": "ColorCurves.satVsSat",
+      "note": "hueVsSat と同じく、Saturation と一緒に掛ける",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L147"
+    },
+    {
+      "name": "ColorCurves.lumVsSat",
+      "note": "hueVsSat と同じく、Saturation と一緒に掛ける",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L150"
+    },
+    {
+      "name": "ColorAdjustments.saturation",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L162"
+    },
+    {
+      "name": "ColorCurves.master",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L174"
+    },
+    {
+      "name": "ColorCurves.red",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L181"
+    },
+    {
+      "name": "ColorCurves.green",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L182"
+    },
+    {
+      "name": "ColorCurves.blue",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L183"
+    },
+    {
+      "name": "Tonemapping",
+      "note": "ColorGrade のあとに Tonemap を呼ぶ。ここまでが LUT の中",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/LutBuilderHdr.shader#L253"
+    },
+    {
+      "name": "ColorLookup",
+      "note": "URP は Uber の ApplyColorGrading の中で、内部の LUT のあとに引く",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/Common.hlsl#L137"
+    },
+    {
+      "name": "FilmGrain",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader#L279"
+    }
+  ],
+  "excludedSteps": [
+    {
+      "name": "StopNaN",
+      "note": "カメラの設定で、Volume のオーバーライドではない",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L156"
+    },
+    {
+      "name": "SMAA",
+      "note": "カメラのアンチエイリアスの設定で、Volume のオーバーライドではない",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L159"
+    },
+    {
+      "name": "TemporalAntiAliasing",
+      "note": "カメラのアンチエイリアスの設定で、Volume のオーバーライドではない。URP は DepthOfField のあとに置く",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L171"
+    },
+    {
+      "name": "LensFlareDataDriven",
+      "note": "Lens Flare コンポーネントで、Volume のオーバーライドではない",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/PostProcess.cs#L207"
+    },
+    {
+      "name": "Dithering",
+      "note": "カメラの設定で、Volume のオーバーライドではない",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader#L299"
+    },
+    {
+      "name": "FXAA",
+      "note": "カメラのアンチエイリアスの設定で、Volume のオーバーライドではない",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/FinalPost.shader#L90"
+    }
+  ],
+  "extensions": [
+    {
+      "name": "Exposure",
+      "registeredAs": "Exposure",
+      "note": "URP に無い拡張。HDRP の Exposure に合わせる",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.high-definition/Runtime/PostProcessing/Components/Exposure.cs"
+    },
+    {
+      "name": "Physically Based Sky",
+      "registeredAs": "PhysicallyBasedSky",
+      "note": "URP に無い拡張。HDRP の Physically Based Sky に合わせる",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.high-definition/Runtime/Sky/PhysicallyBasedSky/PhysicallyBasedSky.cs"
+    },
+    {
+      "name": "SSAO",
+      "registeredAs": "ScreenSpaceAmbientOcclusion",
+      "note": "拡張として扱う。URP 6.7 の SSAO のオーバーライド",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides/ScreenSpaceAmbientOcclusionVolumeOverride.cs"
+    },
+    {
+      "name": "SSR",
+      "registeredAs": "ScreenSpaceReflection",
+      "note": "URP に無い拡張。HDRP の Screen Space Reflection に合わせる",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/ScreenSpaceLighting/ScreenSpaceReflection.cs"
+    },
+    {
+      "name": "SCGI",
+      "registeredAs": "",
+      "note": "Surface Cache GI。まだ型が無い。SRP Core の Surface Cache に合わせる",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.core/Runtime/Lighting/SurfaceCache/SurfaceCache.cs"
+    }
+  ],
+  "excludedRegistrations": [
+    {
+      "name": "DummyOverrideA",
+      "note": "テスト用のダミー",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides"
+    },
+    {
+      "name": "DummyOverrideB",
+      "note": "テスト用のダミー",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides"
+    },
+    {
+      "name": "TestVolumeAll",
+      "note": "Runtime.Tests だけが登録するテスト用の型",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides"
+    },
+    {
+      "name": "TestVolumeSecond",
+      "note": "Runtime.Tests だけが登録するテスト用の型",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.universal/Runtime/Overrides"
+    },
+    {
+      "name": "AerialPerspective",
+      "note": "Physically Based Sky に付く空の拡張。URP の 18 種に無い",
+      "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.high-definition/Runtime/Sky/PhysicallyBasedSky/PhysicallyBasedSky.cs"
+    }
+  ]
+}
