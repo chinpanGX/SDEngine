@@ -323,6 +323,8 @@ call :l2passtimings
 rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
 call :l2barriervariants
 call :l2barrierframetime
+rem Upscalers (FR-RND-08): test_taa at 1080p, native vs Render Scale 0.6666667 in one run. FLIP mean and GPU frame time ratio. SDK not found = SKIP.
+for %%m in (taau fsr dlss xess) do call :l2upscale %%m
 >> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
 goto :l2done
 :skipl2
@@ -410,6 +412,31 @@ if not "!ERRORLEVEL!"=="0" set "FAILED=1"
 type "%BF_LINES%" >> "%OUT%"
 type "%BF_LINES%" >> "%LOG%"
 findstr /b /l /c:"[SKIP]" "%BF_LINES%" > nul 2>&1
+if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
+exit /b 0
+
+:l2upscale
+>> "%LOG%" echo ----- L2 upscale-flip-%~1 -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_taa --resolution 1920x1080 --compare-variants render-scale=1,0.6666667 --upscaler %~1 --variant-tolerance upscaler_flip_mean --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "UP_RC=%ERRORLEVEL%"
+if "%UP_RC%"=="0" >> "%OUT%" echo [PASS] L2 upscale-flip-%~1 - FLIP mean of native and upscaled images within upscaler_flip_mean, Debug Layer and GPU-Based Validation messages 0 (FR-RND-08)
+if "%UP_RC%"=="5" >> "%OUT%" echo [SKIP] L2 upscale-flip-%~1 - upscaler SDK or data not found (exit code 5, see the log)
+if "%UP_RC%"=="5" set /a L2_SKIP+=1
+if not "%UP_RC%"=="0" if not "%UP_RC%"=="5" >> "%OUT%" echo [FAIL] L2 upscale-flip-%~1 - Runtime.exe exit code %UP_RC% (FLIP mean or Debug Layer message, see the log)
+if not "%UP_RC%"=="0" if not "%UP_RC%"=="5" set "FAILED=1"
+rem The time run has no validation flags: GPU-Based Validation changes the GPU time. The flip run above checks the messages.
+set "UP_JSON=%BUILD%\perf\upscale_%~1.json"
+if not exist "%BUILD%\perf" mkdir "%BUILD%\perf"
+if exist "%UP_JSON%" del "%UP_JSON%"
+>> "%LOG%" echo ----- L2 upscale-time-%~1 -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_taa --resolution 1920x1080 --frames 720 --compare-variants render-scale=1,0.6666667 --upscaler %~1 --variant-tolerance upscaler_flip_mean --pass-timings "%UP_JSON%" >> "%LOG%" 2>&1
+set "UP_RC=%ERRORLEVEL%"
+set "UP_LINES=%BUILD%\perf\upscale_%~1_result.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-FrameTimeRatio.ps1" -JsonPath "%UP_JSON%" -Tolerance upscaler_frame_time_ratio -Label "L2 upscale-time-%~1" -RuntimeExitCode %UP_RC% > "%UP_LINES%" 2>> "%LOG%"
+if not "!ERRORLEVEL!"=="0" set "FAILED=1"
+type "%UP_LINES%" >> "%OUT%"
+type "%UP_LINES%" >> "%LOG%"
+findstr /b /l /c:"[SKIP]" "%UP_LINES%" > nul 2>&1
 if "!ERRORLEVEL!"=="0" set /a L2_SKIP+=1
 exit /b 0
 

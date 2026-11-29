@@ -11,6 +11,7 @@
 #include "Core/Result.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderPipeline/Upscale/UpscalerKind.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -111,6 +112,9 @@ namespace SDEngine
         std::vector<Guid> selection;
         // GUID の表に足す走査のフォルダ（--asset-root）。Tests/Data の下のものだけが効く（それ以外は警告して無視）。
         std::vector<std::filesystem::path> asset_roots;
+        // 使う Render Pipeline Asset（--render-pipeline-asset）。相対ならリポジトリの根から。無ければ既定値。
+        // 影の設定と拡散項だけを当てる（FR-RND-09）。ECS のシーンのテストシーンだけ。
+        std::optional<std::filesystem::path> render_pipeline_asset;
         // 描画の前に、全 Animator をこの秒の姿勢にする（--animation-time）。値があれば、play が無い限り
         // 時間を進めない。
         std::optional<double> animation_time;
@@ -126,6 +130,10 @@ namespace SDEngine
         bool capture_motion_vectors = false;
         // 最後のフレームの自動露出の報告の置き場（--report-exposure）。無ければ読み戻さない。
         ExposureReport* exposure_report = nullptr;
+        // 内部解像度の倍率（--render-scale、--compare-variants render-scale）。無ければ Render Pipeline Asset の値。
+        std::optional<float> render_scale;
+        // 固定するアップスケーラ（--upscaler）。無ければ優先順位の並びで選ぶ。
+        std::optional<RenderPipeline::UpscalerKind> upscaler;
         // 0 より大きければ、全 Time Of Day の 1 日の長さ（秒）をこの値に置き換える（--day-length）。
         float day_length = 0.0f;
         // 通し再生のフレームごとの記録の置き場（--frame-stats）。無ければ数えない。ECS のシーンのテストシーンだけ。

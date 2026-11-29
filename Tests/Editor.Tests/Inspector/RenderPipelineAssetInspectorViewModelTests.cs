@@ -26,7 +26,7 @@ public sealed class RenderPipelineAssetInspectorViewModelTests
             view.Sections.Select(section => section.Name));
         Assert.Equal(
             [
-                "Rendering Path", "Depth Priming", "HDR", "HDR Output", "Render Scale", "Max Distance", "Cascade Count", "Resolution", "Grading Mode",
+                "Rendering Path", "Depth Priming", "HDR", "HDR Output", "Render Scale", "Upscaler Priority", "Max Distance", "Cascade Count", "Resolution", "Grading Mode",
                 "LUT Size", "Default Volume Profile", "Toon: Receive SSAO", "Toon: Receive SSR", "Renderer Features",
             ],
             view.Rows.Select(row => row.Label));

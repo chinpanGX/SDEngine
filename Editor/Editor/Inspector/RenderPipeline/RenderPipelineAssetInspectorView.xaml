@@ -100,6 +100,34 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- Upscaler Priority: 前ほど優先。項目ごとの Up / Down で並べ替える（ID は Inspector.RenderPipelineAsset.Upscaler Priority.<方式>.Up / .Down）。 -->
+    <DataTemplate DataType="{x:Type vm:RenderPipelineAssetUpscalerPriorityRow}">
+        <local:InspectorRow Style="{StaticResource RenderPipelineAssetRow}" Header="{Binding}">
+            <ItemsControl ItemsSource="{Binding Items}" Focusable="False"
+                          AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding AutomationId}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,1,0,1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center"
+                                       AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+                            <Button Grid.Column="1" Content="Up" Style="{DynamicResource ThemedButton}" Padding="6,0" Margin="0,0,2,0"
+                                    Command="{Binding MoveUpCommand}" IsEnabled="{Binding CanMoveUp}"
+                                    AutomationProperties.Name="Up" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Up}" />
+                            <Button Grid.Column="2" Content="Down" Style="{DynamicResource ThemedButton}" Padding="6,0"
+                                    Command="{Binding MoveDownCommand}" IsEnabled="{Binding CanMoveDown}"
+                                    AutomationProperties.Name="Down" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Down}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </local:InspectorRow>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type vm:RenderPipelineAssetSection}">
         <StackPanel>
             <Border Background="{DynamicResource ComponentHeaderBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"

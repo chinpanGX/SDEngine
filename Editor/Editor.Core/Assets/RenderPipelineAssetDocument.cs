@@ -41,10 +41,14 @@ public sealed record RenderPipelineAssetValues
 
     public IReadOnlyList<string> RendererFeatures { get; init; } = [];
 
+    /// <summary>アップスケーラの優先順位（<see cref="RenderPipelineAssetOptions.Upscalers"/> の番号。前ほど優先）。</summary>
+    public IReadOnlyList<int> UpscalerPriority { get; init; } = RenderPipelineAssetOptions.DefaultUpscalerPriority;
+
     public bool SameAs(RenderPipelineAssetValues other)
     {
-        return this with { RendererFeatures = [] } == other with { RendererFeatures = [] }
-            && RendererFeatures.SequenceEqual(other.RendererFeatures);
+        return this with { RendererFeatures = [], UpscalerPriority = [] } == other with { RendererFeatures = [], UpscalerPriority = [] }
+            && RendererFeatures.SequenceEqual(other.RendererFeatures)
+            && UpscalerPriority.SequenceEqual(other.UpscalerPriority);
     }
 }
 
@@ -58,6 +62,12 @@ public static class RenderPipelineAssetOptions
     public static readonly IReadOnlyList<string> HdrOutputs = ["Off", "HDR10", "scRGB"];
 
     public static readonly IReadOnlyList<int> ShadowResolutions = [512, 1024, 2048, 4096];
+
+    /// <summary>アップスケーラの名前（番号は C++ の <c>UpscalerKind</c> と同じ）。</summary>
+    public static readonly IReadOnlyList<string> Upscalers = ["TAAU", "FSR", "DLSS", "XeSS"];
+
+    /// <summary>既定の優先順位: DLSS、FSR、XeSS、TAAU（C++ の <c>kDefaultUpscalerPriority</c> と同じ）。</summary>
+    public static readonly IReadOnlyList<int> DefaultUpscalerPriority = [2, 1, 3, 0];
 }
 
 /// <summary>

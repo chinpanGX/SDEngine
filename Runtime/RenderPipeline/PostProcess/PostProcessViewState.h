@@ -12,6 +12,7 @@
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/PostProcess/PostProcessEffects.h"
 #include "RenderPipeline/TemporalAA/TemporalAntiAliasingPass.h"
+#include "RenderPipeline/Upscale/IUpscaler.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -134,6 +135,12 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle taa_history; // 履歴の読む側（履歴が無効なフレームは無効のハンドル）
         RenderGraph::TextureHandle taa_output;  // 履歴の書く側。以降の PP が Scene Color として読む
         bool taa_history_valid = false;
+        // アップスケーラ（FR-RND-08。今は TAAU）。upscale_input_width が 0 でなければ、Scene Color
+        // はその大きさ（内部解像度）で、 パス 14 で TAA の代わりに出力の大きさ（width、height）にする。0
+        // ならアップスケールしない。
+        std::unique_ptr<IUpscaler> upscaler;
+        uint32_t upscale_input_width = 0;
+        uint32_t upscale_input_height = 0;
 
         // カメラ。呼び出し側が AddPostProcessPasses
         // の前に毎フレーム入れる（被写界深度、モーションブラー、パニーニ投影）。

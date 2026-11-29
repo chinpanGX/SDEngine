@@ -36,7 +36,7 @@ public static class RenderPipelineAssetSerializer
         "m_ObjectHideFlags", "m_Name", "m_TypeName", "m_RenderingPath", "m_DepthPriming", "m_Hdr", "m_HdrOutput",
         "m_RenderScale",
         "m_ShadowMaxDistance", "m_ShadowCascadeCount", "m_ShadowResolution", "m_GradingMode", "m_LutSize",
-        "m_DefaultVolumeProfile", "m_ToonReceiveSsao", "m_ToonReceiveSsr", "m_RendererFeatures",
+        "m_DefaultVolumeProfile", "m_ToonReceiveSsao", "m_ToonReceiveSsr", "m_RendererFeatures", "upscalerPriority",
     ];
 
     public static string Write(RenderPipelineAssetDocument document)
@@ -67,6 +67,16 @@ public static class RenderPipelineAssetSerializer
             features.Items.Add(Scalar(feature));
         }
         entries.Add(new("m_RendererFeatures", features));
+        // 既定の並びは、読んだファイルに無ければ書かない（既存のファイルを、開いて保存しただけで変えない）。
+        if (document.KeyOrder.Contains("upscalerPriority") || !values.UpscalerPriority.SequenceEqual(RenderPipelineAssetOptions.DefaultUpscalerPriority))
+        {
+            var priority = YamlNode.Seq(true);
+            foreach (var kind in values.UpscalerPriority)
+            {
+                priority.Items.Add(Scalar(Int(kind)));
+            }
+            entries.Add(new("upscalerPriority", priority));
+        }
         entries.AddRange(document.Extras);
         if (document.KeyOrder.Count > 0)
         {
@@ -129,6 +139,7 @@ public static class RenderPipelineAssetSerializer
             ToonReceiveSsao = ReadBool(body, "m_ToonReceiveSsao", defaults.ToonReceiveSsao, line),
             ToonReceiveSsr = ReadBool(body, "m_ToonReceiveSsr", defaults.ToonReceiveSsr, line),
             RendererFeatures = body.Get("m_RendererFeatures") is { } list ? list.Items.Select(item => item.Text).ToList() : [],
+            UpscalerPriority = body.Get("upscalerPriority") is { } order ? ReadIntList(order, "upscalerPriority", line) : defaults.UpscalerPriority,
         };
         var document = new RenderPipelineAssetDocument(path, values);
         foreach (var entry in body.Entries)
@@ -140,6 +151,20 @@ public static class RenderPipelineAssetSerializer
             }
         }
         return document;
+    }
+
+    private static List<int> ReadIntList(YamlNode node, string key, int line)
+    {
+        var result = new List<int>();
+        foreach (var item in node.Items)
+        {
+            if (!int.TryParse(item.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            {
+                throw new RenderPipelineAssetException($"{key} の値が整数でない: {item.Text}", line);
+            }
+            result.Add(value);
+        }
+        return result;
     }
 
     private static YamlNode Scalar(string text)

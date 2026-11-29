@@ -87,6 +87,18 @@ namespace SDEngine
             }
             return std::unexpected(std::format("barrier-mode の値が legacy か enhanced でない: {}", value));
         }
+        if (setting == "render-scale")
+        {
+            float scale = 0.0f;
+            const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), scale);
+            // 0 より大きく 1 以下（NaN は比較が偽になるので弾かれる）。
+            if (error != std::errc() || end != value.data() + value.size() || !(scale > 0.0f && scale <= 1.0f))
+            {
+                return std::unexpected(std::format("render-scale の値が 0 より大きく 1 以下の数でない: {}", value));
+            }
+            options.render_scale = scale;
+            return {};
+        }
         return std::unexpected(std::format("知らない設定: {}", setting));
     }
 
@@ -180,7 +192,9 @@ namespace SDEngine
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
-                     argument == "--camera-motion")
+                     argument == "--camera-motion" || argument == "--render-scale" ||
+                     argument == "--upscaler" || argument == "--variant-tolerance" ||
+                     argument == "--render-pipeline-asset")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -268,6 +282,10 @@ namespace SDEngine
                 {
                     options.asset_roots.emplace_back(*value);
                 }
+                else if (argument == "--render-pipeline-asset")
+                {
+                    options.render_pipeline_asset = std::filesystem::path(*value);
+                }
                 else if (argument == "--project-dir")
                 {
                     options.project_dir = std::filesystem::path(*value);
@@ -318,6 +336,38 @@ namespace SDEngine
                         }
                     }
                     options.compare_variants = std::move(request);
+                }
+                else if (argument == "--render-scale")
+                {
+                    if (const auto applied = ApplyVariantSetting(options, "render-scale", *value); !applied)
+                    {
+                        return std::unexpected(std::format("--render-scale: {}", applied.error()));
+                    }
+                }
+                else if (argument == "--upscaler")
+                {
+                    struct UpscalerName
+                    {
+                        std::string_view name;
+                        RenderPipeline::UpscalerKind kind;
+                    };
+                    static constexpr std::array<UpscalerName, 4> NAMES = {{
+                        {"taau", RenderPipeline::UpscalerKind::TemporalAntiAliasingUpscale},
+                        {"fsr", RenderPipeline::UpscalerKind::Fsr},
+                        {"dlss", RenderPipeline::UpscalerKind::Dlss},
+                        {"xess", RenderPipeline::UpscalerKind::Xess},
+                    }};
+                    const auto found = std::ranges::find(NAMES, *value, &UpscalerName::name);
+                    if (found == NAMES.end())
+                    {
+                        return std::unexpected(
+                            std::format("--upscaler の値が taau、fsr、dlss、xess のどれでもない: {}", *value));
+                    }
+                    options.upscaler = found->kind;
+                }
+                else if (argument == "--variant-tolerance")
+                {
+                    options.variant_tolerance = std::string(*value);
                 }
                 else if (argument == "--pass-timings")
                 {
@@ -466,6 +516,14 @@ namespace SDEngine
         if (options.compare_variants && !options.scene)
         {
             return std::unexpected("--compare-variants は --scene と一緒に使う");
+        }
+        if ((options.render_scale || options.upscaler) && !options.scene)
+        {
+            return std::unexpected("--render-scale と --upscaler は --scene と一緒に使う");
+        }
+        if (options.variant_tolerance && !options.compare_variants)
+        {
+            return std::unexpected("--variant-tolerance は --compare-variants と一緒に使う");
         }
         if (options.compare_variants && (options.capture_path || options.compare_path))
         {

@@ -13,6 +13,7 @@ internal sealed class SceneViewElements
     private static readonly TimeSpan s_waitTimeout = TimeSpan.FromSeconds(60);
 
     private readonly EditorApp _app;
+    private IntPtr _container;
 
     private SceneViewElements(EditorApp app)
     {
@@ -96,10 +97,20 @@ internal sealed class SceneViewElements
         throw new TimeoutException($"{limit.TotalSeconds} 秒以内に、エディタの中にランタイムの子ウィンドウが出なかった");
     }
 
-    /// <summary>今あるランタイムの子ウィンドウ。無ければ 0。</summary>
+    /// <summary>
+    /// 今ある Scene View のランタイムの子ウィンドウ。無ければ 0。Game View の子ウィンドウも同じクラスなので、プロセス全体ではなく、
+    /// Scene の入れ物（<c>SceneViewHost</c>）の下から探す。フロートの窓の中は UI 自動化の木に出ないので、ドックしているあいだに読んだ
+    /// 入れ物の HWND（子ウィンドウの親）を覚えておき、読めないときはその下から探す。
+    /// </summary>
     public IntPtr FindChild()
     {
-        return NativeWindows.FindDescendantInProcess(_app.ProcessId, ChildWindowClass);
+        var child = _app.FindElementAnywhere("SceneViewHost")?.FindFirstDescendant(cf => cf.ByClassName(ChildWindowClass))?.Properties.NativeWindowHandle.ValueOrDefault ?? IntPtr.Zero;
+        if (child != IntPtr.Zero)
+        {
+            _container = NativeWindows.GetParentWindow(child);
+            return child;
+        }
+        return _container == IntPtr.Zero ? IntPtr.Zero : NativeWindows.FindChild(_container, ChildWindowClass);
     }
     private T Wait<T>(Func<T?> find, string what)
         where T : class

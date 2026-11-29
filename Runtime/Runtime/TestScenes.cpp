@@ -12,6 +12,7 @@
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
+#include "Asset/RenderPipelineAssetLoader.h"
 #include "Asset/TextureImage.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
@@ -38,9 +39,12 @@
 #include "RenderPipeline/FrameStatistics.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Upscale/UpscaleSettings.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeProfileLoader.h"
@@ -819,6 +823,12 @@ namespace SDEngine
             const uint32_t frame_count = request.frame_count;
             const uint32_t WIDTH = request.width != 0 ? request.width : options.width;
             const uint32_t HEIGHT = request.height != 0 ? request.height : options.height;
+            // Render Scale が 1 未満なら、GBuffer から TAA の手前までを内部解像度で描き、TAAU で WIDTH x HEIGHT
+            // にする（FR-RND-08）。
+            const bool upscaling = request.render_scale && RenderPipeline::IsUpscaling(*request.render_scale);
+            const RenderPipeline::Uint2 internal_size =
+                upscaling ? RenderPipeline::ComputeInternalResolution({WIDTH, HEIGHT}, *request.render_scale)
+                          : RenderPipeline::Uint2{WIDTH, HEIGHT};
             constexpr std::array<float, 4> CLEAR_COLOR = {0.0f, 0.0f, 0.0f, 1.0f};
 
             const std::filesystem::path data_directory = FindTestDataDirectory();
@@ -986,6 +996,30 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
+            if (request.render_pipeline_asset)
+            {
+                // 影の設定と拡散項だけを当てる（FR-RND-09。PCSS と Burley の画像）。
+                const std::filesystem::path asset_path =
+                    request.render_pipeline_asset->is_absolute()
+                        ? *request.render_pipeline_asset
+                        : data_directory.parent_path().parent_path() / *request.render_pipeline_asset;
+                auto loaded = Asset::LoadRenderPipelineAssetFile(asset_path);
+                if (!loaded)
+                {
+                    LogError(std::format("Render Pipeline Asset を読めない: {} {}", asset_path.generic_string(),
+                                         loaded.error().message));
+                    return std::unexpected(E_INVALIDARG);
+                }
+                RenderPipeline::RenderPipelineAsset pipeline_asset;
+                pipeline_asset.SetDesc(std::move(*loaded));
+                if (!Report((*deferred)->SetShadowSettings(device, pipeline_asset.GetShadowSettings()),
+                            "影の設定を当てられない") ||
+                    !Report((*deferred)->SetDiffuseModel(device, pipeline_asset.GetDiffuseModel()),
+                            "拡散項を当てられない"))
+                {
+                    return std::unexpected(E_FAIL);
+                }
+            }
             auto material_cache = Report(RenderPipeline::MaterialCache::Create(textures, registry, project_root),
                                          "マテリアルの表を作れない");
             if (!material_cache)
@@ -1024,7 +1058,8 @@ namespace SDEngine
             {
                 return std::unexpected(target.error());
             }
-            auto depth = Report(Rhi::Texture::CreateDepthStencil(device, WIDTH, HEIGHT), "深度を作れない");
+            auto depth =
+                Report(Rhi::Texture::CreateDepthStencil(device, internal_size.x, internal_size.y), "深度を作れない");
             if (!depth)
             {
                 return std::unexpected(depth.error());
@@ -1068,6 +1103,8 @@ namespace SDEngine
             RenderPipeline::DeferredRenderer* deferred_pointer = deferred->get();
             RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();
+            // アップスケールの履歴（出力の大きさ）。最後の WaitIdle まで生きる。
+            RenderPipeline::TemporalHistory upscale_history;
             ModelLibrary* library_pointer = &library;
             const RenderPipeline::RenderScene* scene_pointer = &extract.scene;
             const RenderPipeline::VolumeStack* volume_pointer =
@@ -1254,7 +1291,13 @@ namespace SDEngine
                         });
                     // 描画のパス（Depth Prepass、GBuffer、Deferred Lighting、仮の出力）。
                     RenderPipeline::RenderView render_view =
-                        RenderPipeline::MakeRenderView(*scene_pointer, WIDTH, HEIGHT, depth_pointer);
+                        RenderPipeline::MakeRenderView(*scene_pointer, internal_size.x, internal_size.y, depth_pointer);
+                    if (upscaling)
+                    {
+                        render_view.output_width = WIDTH;
+                        render_view.output_height = HEIGHT;
+                        render_view.temporal_history = &upscale_history;
+                    }
                     render_view.draw_mode = request.draw_mode;
                     render_view.debug_view_mode = request.debug_view_mode;
                     render_view.overlay_exposure_histogram = true; // ヘッドレスの最終出力にも重ねる
@@ -1270,7 +1313,10 @@ namespace SDEngine
                     }
                     deferred_pointer->Render(graph, *scene_pointer, render_view, library.GetGpuModels(),
                                              *material_pointer, output, volume_pointer);
-                    if (overlay)
+                    // shortcut: アップスケール中は深度が内部解像度で出力と大きさが合わないため、Editor Overlay
+                    // を描かない。
+                    // オーバーレイ付きのアップスケールの絵が要るようになったら、出力の大きさの深度を別に持つ。
+                    if (overlay && !upscaling)
                     {
                         // 描画の最後の Editor Overlay（グリッド、選択アウトライン）と ImGui（アイコン）のパス。
                         RenderPipeline::EditorOverlay* overlay_pointer = overlay.get();
@@ -1612,6 +1658,45 @@ namespace SDEngine
         {
             return RenderEcsScene(device, request,
                                   {.scene_file = "test_shadows.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
+        // PCSS（FR-RND-09）。平面に高さ 5 m の柱を立て、Directional を斜め 45° から当て、真上から影を描く。
+        // PCSS は --render-pipeline-asset の Asset で選ぶ（既定は PCF 5×5）。
+        Result<TestSceneImage> RenderPcss(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_pcss.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
+        // Contact Shadows（FR-RND-09）。平面に箱を 3 つ置き、低く斜めのカメラで接地部を描く。Contact Shadows は
+        // シーンの Global Volume（test_contact_shadows.volumeprofile）で入にする。Profile は Contact Shadows
+        // だけを持つので、Profile を外すと、ほかを変えずに切の画が描ける（ContactShadowsMaskTests）。
+        Result<TestSceneImage> RenderContactShadows(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_contact_shadows.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material",
+                                   .volume_profile = "Tests/Scenes/test_contact_shadows.volumeprofile",
+                                   .post_process_from_scene_volumes = true});
+        }
+
+        // Burley 拡散（FR-RND-09）。Smoothness 0、0.5、1 の白い球を並べ、Directional 1 灯で縁を描く。
+        // Burley は --render-pipeline-asset の Asset で選ぶ（既定は Lambert）。
+        Result<TestSceneImage> RenderBurley(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_burley.scene",
                                    .width = 640,
                                    .height = 360,
                                    .ambient = {0.25f, 0.27f, 0.32f},
@@ -2036,7 +2121,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 57> TEST_SCENES = {
+        constexpr std::array<TestScene, 60> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -2049,6 +2134,9 @@ namespace SDEngine
              {"test_render_graph", &RenderRenderGraph},
              {"test_clustered_lights", &RenderClusteredLights},
              {"test_shadows", &RenderShadows},
+             {"test_pcss", &RenderPcss},
+             {"test_contact_shadows", &RenderContactShadows},
+             {"test_burley", &RenderBurley},
              {"test_pp_tonemapping", &RenderPpTonemapping},
              {"test_game_view", &RenderGameView},
              {"test_taa", &RenderTaa},

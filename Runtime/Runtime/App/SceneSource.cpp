@@ -89,8 +89,14 @@ namespace SDEngine::App
                                 scene.project_directory->generic_string()));
 
             // Render Pipeline Asset。
+            // --render-pipeline-asset があれば、プロジェクトの外のファイルでもそれを読む（FR-RND-09）。
             const auto asset_file =
-                Asset::SelectRenderPipelineAssetFile(*scene.project_directory / "Assets" / "Settings");
+                options.render_pipeline_asset
+                    ? std::optional<std::filesystem::path>(options.render_pipeline_asset->is_absolute()
+                                                               ? *options.render_pipeline_asset
+                                                               : *scene.project_directory /
+                                                                     *options.render_pipeline_asset)
+                    : Asset::SelectRenderPipelineAssetFile(*scene.project_directory / "Assets" / "Settings");
             if (!asset_file)
             {
                 LogInfo("Render Pipeline Asset が無い。既定値で動く");

@@ -53,18 +53,40 @@ namespace SDEngine::RenderPipeline
         }
         s->final_constants.grain_index = state.grain_index;
 
+        // アップスケールするときは、パス 14 までの Scene Color は内部解像度。
+        const bool upscaling =
+            state.upscaler != nullptr && state.upscale_input_width != 0 && state.taa_inputs.history != nullptr;
+        const uint32_t scene_width = upscaling ? state.upscale_input_width : width;
+        const uint32_t scene_height = upscaling ? state.upscale_input_height : height;
         AddExposurePasses(graph, *state.exposure_state, *state.heap, *state.root,
                           MakeExposureSettings(stack, camera_ev100, state.delta_seconds,
                                                state.parameters.post_exposure_scale, state.exposure_warned),
-                          width, height, scene_color);
+                          scene_width, scene_height, scene_color);
         // TAA。Exposure の計測のあと、DoF の前。以降は TAA の出力を Scene Color として読む。
-        if (state.taa_inputs.history != nullptr)
+        // アップスケールするときは、TAA の代わりにアップスケーラが出力の大きさにする（FR-RND-08）。
+        if (upscaling)
+        {
+            scene_color = state.upscaler->AddUpscalePass(graph, state,
+                                                         {.scene_color = scene_color,
+                                                          .depth = state.taa_inputs.depth,
+                                                          .motion_vectors = state.taa_inputs.motion_vectors,
+                                                          .history = state.taa_inputs.history,
+                                                          .input_width = scene_width,
+                                                          .input_height = scene_height,
+                                                          .frame_influence = state.taa_inputs.frame_influence});
+        }
+        else if (state.taa_inputs.history != nullptr)
         {
             state.taa_inputs.scene_color = scene_color;
             scene_color = AddTemporalAntiAliasingPass(graph, state, state.taa_inputs);
         }
-        scene_color = AddDepthOfFieldPasses(graph, stack, state, scene_color);
-        scene_color = AddMotionBlurPass(graph, stack, state, scene_color);
+        // shortcut: DoF と Motion Blur は深度と MV を出力の大きさとみなすので、アップスケール中は掛けない。
+        // 内部解像度の深度と MV を読めるようにしたら掛ける。
+        if (!upscaling)
+        {
+            scene_color = AddDepthOfFieldPasses(graph, stack, state, scene_color);
+            scene_color = AddMotionBlurPass(graph, stack, state, scene_color);
+        }
         scene_color = AddPaniniProjectionPass(graph, stack, state, scene_color);
         AddBloomPasses(graph, stack, state, scene_color);
         AddScreenSpaceLensFlarePass(graph, stack, state);

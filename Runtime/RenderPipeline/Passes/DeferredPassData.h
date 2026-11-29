@@ -10,6 +10,7 @@
 #include "RenderPipeline/EnvironmentCubeSchedule.h"
 #include "RenderPipeline/GBuffer.h"
 #include "RenderPipeline/ReflectionProbeCapture.h"
+#include "RenderPipeline/ScreenSpace/ContactShadowsPass.h"
 #include "RenderPipeline/ScreenSpace/DepthPyramidPass.h"
 #include "RenderPipeline/ScreenSpace/GtaoPass.h"
 #include "RenderPipeline/ScreenSpace/SsrPass.h"
@@ -201,6 +202,12 @@ namespace SDEngine::RenderPipeline
         RenderGraph::TextureHandle screen_space_reflection;
         // 直接光に AO を掛ける割合（Screen Space Ambient Occlusion の direct_lighting_strength）。
         float ao_direct_lighting_strength = 0.0f;
+        // Contact Shadows（FR-RND-09）の PSO とマスク。マスクは Contact Shadows が無効なフレームは無効なハンドル。
+        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> contact_shadows;
+        ContactShadowsResources contact_shadows_resources;
+        RenderGraph::TextureHandle contact_shadows_mask;
+        // Contact Shadows の opacity（Directional の影に掛ける強さ）。
+        float contact_shadows_opacity = 0.0f;
         // トゥーンに画面空間の AO と反射を掛けるか（Render Pipeline Asset の設定）。
         bool toon_receive_ssao = false;
         bool toon_receive_ssr = false;

@@ -236,6 +236,13 @@
       "license": "LicenseRef-Unity-Companion-License",
       "checkedOn": "",
       "checkedBy": ""
+    },
+    {
+      "path": "Tests/Data/Flip/expected.json",
+      "source": "https://github.com/NVlabs/flip commit 7967578 (v1.6) の src/tests/test.py の expected_ldr_mean の値だけを書き写した。画像は External/flip/images/ を読む",
+      "license": "BSD-3-Clause",
+      "checkedOn": "2026-11-29",
+      "checkedBy": "実装者"
     }
   ]
 }

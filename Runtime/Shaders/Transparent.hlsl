@@ -104,7 +104,7 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
         const float3 half_vector = normalize(view + to_light);
         const float n_dot_h = saturate(dot(normal, half_vector));
         const float v_dot_h = saturate(dot(view, half_vector));
-        const float3 brdf = DiffuseLambert(diffuse_color) +
+        const float3 brdf = DiffuseTerm(diffuse_color, n_dot_v, n_dot_l, v_dot_h, perceptual_roughness) +
                             SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
         color += brdf * PI * light_radiance * n_dot_l *
                  SampleDirectionalShadow(ring, shadow_ring_offset, input.world_position);
