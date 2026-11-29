@@ -110,6 +110,9 @@ namespace SDEngine
         std::vector<Guid> selection;
         // GUID の表に足す走査のフォルダ（--asset-root）。Tests/Data の下のものだけが効く（それ以外は警告して無視）。
         std::vector<std::filesystem::path> asset_roots;
+        // 使う Render Pipeline Asset（--render-pipeline-asset）。相対ならリポジトリの根から。無ければ既定値。
+        // 影の設定と拡散項だけを当てる（FR-RND-09）。ECS のシーンのテストシーンだけ。
+        std::optional<std::filesystem::path> render_pipeline_asset;
         // 描画の前に、全 Animator をこの秒の姿勢にする（--animation-time）。値があれば、play が無い限り
         // 時間を進めない。
         std::optional<double> animation_time;

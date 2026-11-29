@@ -7,6 +7,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <numbers>
 
 #include "Core/Assert.h"
 #include "Core/AutoRegistry.h"
@@ -33,6 +37,7 @@
 #include "RenderPipeline/Debug/PostTaaDebugPasses.h"
 #include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "RenderPipeline/Passes/AerialPerspectivePass.h"
+#include "RenderPipeline/ScreenSpace/ContactShadows.h"
 #include "RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h"
 #include "RenderPipeline/ScreenSpace/ScreenSpaceReflection.h"
 #include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
@@ -188,6 +193,106 @@ namespace SDEngine::RenderPipeline
             }
             return ShaderPair{.vertex = std::move(*vertex), .pixel = std::move(*pixel)};
         }
+
+        // 拡散項に合わせて、Deferred Lighting と Transparent のシェーダをコンパイルする（FR-RND-09）。Burley は、ソース
+        // の先頭に DIFFUSE_MODEL_BURLEY の定義を足す（#line で、エラーの行の番号はファイルのまま）。
+        Result<ShaderPair> CompileLitPair(Rhi::ShaderCompiler& compiler, const std::filesystem::path& directory,
+                                          const char* file, const char* vertex_entry, DiffuseModel diffuse_model)
+        {
+            if (diffuse_model == DiffuseModel::Lambert)
+            {
+                return CompilePair(compiler, directory, file, vertex_entry);
+            }
+            const std::filesystem::path path = directory / file;
+            std::ifstream stream(path, std::ios::binary);
+            if (!stream)
+            {
+                LogError(std::format("シェーダを開けない: {}", path.string()));
+                return std::unexpected(E_FAIL);
+            }
+            const std::string source =
+                "#define DIFFUSE_MODEL_BURLEY 1\n#line 1\n" + std::string(std::istreambuf_iterator<char>(stream), {});
+            auto vertex = compiler.CompileSource(source, vertex_entry, Rhi::ShaderStage::Vertex, path);
+            auto pixel = compiler.CompileSource(source, "PSMain", Rhi::ShaderStage::Pixel, path);
+            if (!vertex || !pixel)
+            {
+                LogError(vertex ? pixel.error().message : vertex.error().message);
+                return std::unexpected(E_FAIL);
+            }
+            return ShaderPair{.vertex = std::move(*vertex), .pixel = std::move(*pixel)};
+        }
+
+        // Deferred Lighting と Transparent（片面と両面）の PSO を作る。Create と SetDiffuseModel で使う。
+        Result<void> CreateLitPipelines(Rhi::Device& device, DeferredPassData& data, Rhi::ShaderCompiler& compiler,
+                                        const std::filesystem::path& directory, DiffuseModel diffuse_model)
+        {
+            const auto lighting = CompileLitPair(compiler, directory, "DeferredLighting.hlsl", "VSMain", diffuse_model);
+            const auto transparent =
+                CompileLitPair(compiler, directory, "Transparent.hlsl", "TransparentVS", diffuse_model);
+            if (!lighting || !transparent)
+            {
+                return std::unexpected(E_FAIL);
+            }
+            // フルスクリーンの三角形は、裏表を見ない。
+            Rhi::GraphicsPipelineOptions fullscreen_options;
+            fullscreen_options.double_sided = true;
+            auto lighting_pso =
+                Report(Rhi::GraphicsPipelineState::Create(device, *data.root, lighting->vertex, lighting->pixel,
+                                                          SCENE_COLOR_FORMAT, fullscreen_options),
+                       "Deferred Lighting の PSO を作れない");
+            if (!lighting_pso)
+            {
+                return std::unexpected(lighting_pso.error());
+            }
+            std::array<std::unique_ptr<Rhi::GraphicsPipelineState>, 2> transparent_psos;
+            for (uint32_t double_sided = 0; double_sided < 2; ++double_sided)
+            {
+                // 透明: 深度は読むだけ（書かない）。Premultiplied Alpha。
+                Rhi::GraphicsPipelineOptions transparent_options;
+                transparent_options.depth_format = DEPTH_FORMAT;
+                transparent_options.depth_write = false;
+                transparent_options.double_sided = double_sided != 0;
+                transparent_options.premultiplied_alpha = true;
+                auto transparent_pso = Report(
+                    Rhi::GraphicsPipelineState::Create(device, *data.root, transparent->vertex, transparent->pixel,
+                                                       SCENE_COLOR_FORMAT, transparent_options),
+                    "Transparent の PSO を作れない");
+                if (!transparent_pso)
+                {
+                    return std::unexpected(transparent_pso.error());
+                }
+                transparent_psos[double_sided] = std::move(*transparent_pso);
+            }
+            data.lighting = std::move(*lighting_pso);
+            data.transparent[0] = std::move(transparent_psos[0]);
+            data.transparent[1] = std::move(transparent_psos[1]);
+            return {};
+        }
+    }
+
+    Result<void> DeferredRenderer::SetDiffuseModel(Rhi::Device& device, DiffuseModel model)
+    {
+        if (model == this->diffuse_model)
+        {
+            return {};
+        }
+        const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
+        if (!directory)
+        {
+            return std::unexpected(directory.error());
+        }
+        // 使っている PSO を差し替えるので、GPU の完了を待つ。
+        if (const auto idle = this->frames.WaitIdle(); !idle)
+        {
+            return std::unexpected(idle.error());
+        }
+        Rhi::ShaderCompiler compiler;
+        if (const auto created = CreateLitPipelines(device, this->data, compiler, *directory, model); !created)
+        {
+            return created;
+        }
+        this->diffuse_model = model;
+        return {};
     }
 
     struct DeferredRenderer::CaptureState
@@ -262,8 +367,6 @@ namespace SDEngine::RenderPipeline
         Rhi::ShaderCompiler compiler;
         const auto prepass = CompilePair(compiler, *directory, "DepthPrepass.hlsl");
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
-        const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
-        const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
         const auto toon = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS");
         const auto toon_prepass = CompilePair(compiler, *directory, "MToonDepth.hlsl", "MToonVS", "PSDepth");
         const auto toon_transparent = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS", "PSMainTransparent");
@@ -276,9 +379,9 @@ namespace SDEngine::RenderPipeline
         const auto motion_vector_debug = CompilePair(compiler, *directory, "Debug/MotionVectors.hlsl");
         const auto taa_rejection_debug = CompilePair(compiler, *directory, "Debug/TaaHistoryRejection.hlsl");
         const auto exposure_histogram_debug = CompilePair(compiler, *directory, "Debug/ExposureHistogram.hlsl");
-        if (!prepass || !gbuffer || !lighting || !transparent || !toon || !toon_prepass || !toon_transparent ||
-            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe ||
-            !motion_vector_debug || !taa_rejection_debug || !exposure_histogram_debug)
+        if (!prepass || !gbuffer || !toon || !toon_prepass || !toon_transparent || !toon_outline || !shadow_caster ||
+            !debug_view || !debug_present || !background_fill || !wireframe || !motion_vector_debug ||
+            !taa_rejection_debug || !exposure_histogram_debug)
         {
             return std::unexpected(E_FAIL);
         }
@@ -322,22 +425,6 @@ namespace SDEngine::RenderPipeline
                 return std::unexpected(gbuffer_pso.error());
             }
             data.gbuffer[double_sided] = std::move(*gbuffer_pso);
-
-            // 透明: 深度は読むだけ（書かない）。Premultiplied Alpha。
-            Rhi::GraphicsPipelineOptions transparent_options;
-            transparent_options.depth_format = DEPTH_FORMAT;
-            transparent_options.depth_write = false;
-            transparent_options.double_sided = double_sided != 0;
-            transparent_options.premultiplied_alpha = true;
-            auto transparent_pso =
-                Report(Rhi::GraphicsPipelineState::Create(device, *data.root, transparent->vertex, transparent->pixel,
-                                                          SCENE_COLOR_FORMAT, transparent_options),
-                       "Transparent の PSO を作れない");
-            if (!transparent_pso)
-            {
-                return std::unexpected(transparent_pso.error());
-            }
-            data.transparent[double_sided] = std::move(*transparent_pso);
 
             // MToon の Depth Prepass（OPAQUE と MASK）。深度を書き、ステンシルに 1 を書く。
             Rhi::GraphicsPipelineOptions toon_prepass_options;
@@ -449,18 +536,14 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(E_FAIL);
         }
 
+        // Deferred Lighting と Transparent は、拡散項を変えたときに作り直すので、SetDiffuseModel と同じ関数で作る。
+        if (const auto lit = CreateLitPipelines(device, data, compiler, *directory, renderer->diffuse_model); !lit)
+        {
+            return std::unexpected(lit.error());
+        }
         // フルスクリーンの三角形は、裏表を見ない。
         Rhi::GraphicsPipelineOptions fullscreen_options;
         fullscreen_options.double_sided = true;
-        auto lighting_pso =
-            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, lighting->vertex, lighting->pixel,
-                                                      SCENE_COLOR_FORMAT, fullscreen_options),
-                   "Deferred Lighting の PSO を作れない");
-        if (!lighting_pso)
-        {
-            return std::unexpected(lighting_pso.error());
-        }
-        data.lighting = std::move(*lighting_pso);
 
         auto post_state =
             Report(PostProcessViewState::Create(device, heap, *data.root, compiler, *directory, output_format),
@@ -529,11 +612,15 @@ namespace SDEngine::RenderPipeline
             Report(CreateSsrCompositePipeline(device, *data.root, compiler, *directory), "SSR の合成の PSO を作れない");
         auto ssr_history_copy_pso = Report(CreateSsrHistoryCopyPipeline(device, *data.root, compiler, *directory),
                                            "SSR の履歴のコピーの PSO を作れない");
+        auto contact_shadows_pso = Report(CreateContactShadowsPipeline(device, *data.root, compiler, *directory),
+                                          "Contact Shadows の PSO を作れない");
         if (!depth_pyramid_pso || !gtao_pso || !gtao_upsample_pso || !ssr_pso || !ssr_composite_pso ||
-            !ssr_history_copy_pso)
+            !ssr_history_copy_pso || !contact_shadows_pso)
         {
             return std::unexpected(E_FAIL);
         }
+        data.contact_shadows = std::move(*contact_shadows_pso);
+        data.contact_shadows_resources = {data.heap, data.root.get(), data.contact_shadows.get()};
         data.depth_pyramid = std::move(*depth_pyramid_pso);
         data.gtao = std::move(*gtao_pso);
         data.gtao_upsample = std::move(*gtao_upsample_pso);
@@ -1174,6 +1261,9 @@ namespace SDEngine::RenderPipeline
         constants.atlas_srv = d.atlas_shadow_map->GetSrvIndex();
         constants.comparison_sampler = Rhi::SHADOW_COMPARISON_SAMPLER_INDEX;
         constants.atlas_inverse_size = 1.0f / static_cast<float>(SHADOW_ATLAS_SIZE);
+        constants.directional_filter = static_cast<uint32_t>(d.shadow_settings.directional_filter);
+        constants.pcss_tan_angular_diameter =
+            std::tan(d.shadow_settings.pcss_angular_diameter_degrees * (std::numbers::pi_v<float> / 180.0f));
 
         // Directional: フレームの定数と同じ、最初の Directional の光。
         for (const RenderLight& light : scene.lights)
@@ -1387,6 +1477,21 @@ namespace SDEngine::RenderPipeline
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
             add_screen_space_occlusion();
+            // 接触影。Contact Shadows が無効ならパスを足さない（Deferred Lighting はマスクを 1 として扱う）。
+            d.contact_shadows_mask = {};
+            d.contact_shadows_opacity = 0.0f;
+            if (screen_space_stack.IsActive<ContactShadows>())
+            {
+                const auto& contact = screen_space_stack.Get<ContactShadows>();
+                d.contact_shadows_mask = AddContactShadowsPass(graph, d.contact_shadows_resources,
+                                                               {.ring_index = d.ring_index,
+                                                                .frame_offset = d.frame_offset,
+                                                                .depth = d.targets.depth,
+                                                                .width = d.width,
+                                                                .height = d.height},
+                                                               contact);
+                d.contact_shadows_opacity = contact.opacity.value;
+            }
             AddDeferredLightingPass(graph, d);
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。

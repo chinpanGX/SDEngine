@@ -191,7 +191,8 @@ namespace SDEngine
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
                      argument == "--report-exposure" || argument == "--camera-motion" || argument == "--render-scale" ||
-                     argument == "--upscaler" || argument == "--variant-tolerance")
+                     argument == "--upscaler" || argument == "--variant-tolerance" ||
+                     argument == "--render-pipeline-asset")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -263,6 +264,10 @@ namespace SDEngine
                 else if (argument == "--asset-root")
                 {
                     options.asset_roots.emplace_back(*value);
+                }
+                else if (argument == "--render-pipeline-asset")
+                {
+                    options.render_pipeline_asset = std::filesystem::path(*value);
                 }
                 else if (argument == "--project-dir")
                 {

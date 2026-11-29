@@ -11,6 +11,7 @@
 //             12 デバッグ表示（0 なし、1 ライティングのみ=Albedo を白にする、2 CSM の分割=分割の色を掛ける。FR-DBG-07）
 //             13 SH9  14 プリフィルタ  15 DFG  16 プローブ  17 環境の強さ  18 反射の強さ
 //             19 画面空間の AO の SRV（0xFFFFFFFF なら無し）  20 直接光に AO を掛ける割合
+//             21 Contact Shadows のマスクの SRV（0xFFFFFFFF なら無し=1）  22 Contact Shadows の opacity
 #include "Brdf.hlsli"
 #include "ClusteredLighting.hlsli"
 #include "EnvironmentIbl.hlsli"
@@ -43,6 +44,9 @@ cbuffer LightingConstants : register(b0)
     // 画面空間の AO（R32。0xFFFFFFFF なら無し=1）と、直接光に AO を掛ける割合。
     uint ao_index;
     float ao_direct_lighting_strength;
+    // Contact Shadows のマスク（R32。1 が遮蔽なし）と強さ（FR-RND-09）。
+    uint contact_shadows_index;
+    float contact_shadows_opacity;
 };
 
 static const uint LIGHTING_DEBUG_ONLY = 1;
@@ -144,10 +148,15 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         const float3 half_vector = normalize(view + to_light);
         const float n_dot_h = saturate(dot(normal, half_vector));
         const float v_dot_h = saturate(dot(view, half_vector));
-        const float3 brdf = DiffuseLambert(diffuse_color) +
+        const float3 brdf = DiffuseTerm(diffuse_color, n_dot_v, n_dot_l, v_dot_h, perceptual_roughness) +
                             SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
-        color += brdf * PI * light_radiance * n_dot_l *
-                 SampleDirectionalShadow(ring, shadow_ring_offset, world_position) * direct_occlusion;
+        float shadow = SampleDirectionalShadow(ring, shadow_ring_offset, world_position);
+        if (contact_shadows_index != 0xFFFFFFFF)
+        {
+            Texture2D<float> contact_shadows = ResourceDescriptorHeap[contact_shadows_index];
+            shadow = min(shadow, 1.0 - contact_shadows_opacity * (1.0 - contact_shadows.Load(pixel)));
+        }
+        color += brdf * PI * light_radiance * n_dot_l * shadow * direct_occlusion;
     }
     {
         const ClusterConstants cluster_constants = LoadClusterConstants(ring, cluster_constants_offset);

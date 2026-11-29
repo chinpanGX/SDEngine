@@ -65,6 +65,9 @@ namespace SDEngine
         // GUID の表に足す走査のフォルダ（--asset-root。何回でも付けられる）。project_dir（無ければ
         // Tests/Data） からの相対か、その下の絶対パス。既定の Assets/ に足す。
         std::vector<std::filesystem::path> asset_roots;
+        // 使う Render Pipeline Asset（--render-pipeline-asset。FR-RND-09）。相対ならリポジトリの根から。無ければ、
+        // 今のとおりプロジェクトの Assets/Settings から選ぶ（テストシーンは既定値）。
+        std::optional<std::filesystem::path> render_pipeline_asset;
         // 窓に描くとき、三角形の代わりに、この glTF を簡易ライティングで描く。
         std::optional<std::filesystem::path> gltf_path;
         // --scene の描画先の大きさ（<幅>x<高さ>）。無ければ、テストシーンごとの既定の大きさ。

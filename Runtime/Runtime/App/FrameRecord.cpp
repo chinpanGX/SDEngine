@@ -43,6 +43,13 @@ namespace SDEngine::App
                 LogError(std::format("Deferred 描画を作れない: {}", DescribeHresult(deferred.error())));
                 return 1;
             }
+            if (const auto diffuse =
+                    (*deferred)->SetDiffuseModel(*graphics.device, scene.render_pipeline_asset.GetDiffuseModel());
+                !diffuse)
+            {
+                LogError(std::format("拡散項の設定を反映できない: {}", DescribeHresult(diffuse.error())));
+                return 1;
+            }
             const auto& pipeline_desc = scene.render_pipeline_asset.GetDesc();
             (*deferred)->SetToonScreenSpaceReceive(pipeline_desc.toon_receive_ssao, pipeline_desc.toon_receive_ssr);
             auto materials =

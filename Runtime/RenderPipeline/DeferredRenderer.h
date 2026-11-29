@@ -15,6 +15,7 @@
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/PunctualLights.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
@@ -64,6 +65,10 @@ namespace SDEngine::RenderPipeline
         // Render のあいだ（BeginFrame と EndFrame の間）には呼ばない。
         [[nodiscard]] Result<void> SetShadowSettings(RenderHardwareInterface::Device& device,
                                                      const ShadowSettings& shadow_settings);
+
+        // 直接光の拡散項を変える（FR-RND-09）。変わったときだけ、GPU の完了を待って Deferred Lighting と Transparent
+        // の PSO を作り直す（Burley は DIFFUSE_MODEL_BURLEY を定義してコンパイルする）。Render のあいだには呼ばない。
+        [[nodiscard]] Result<void> SetDiffuseModel(RenderHardwareInterface::Device& device, DiffuseModel diffuse_model);
         // トゥーン（MToon）の画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定）。次の Render から効く。
         void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept;
         DeferredRenderer(const DeferredRenderer&) = delete;
@@ -145,6 +150,8 @@ namespace SDEngine::RenderPipeline
         struct CaptureState;
         std::unique_ptr<CaptureState> capture;
         RenderHardwareInterface::Device* capture_device = nullptr;
+        // いまの PSO の拡散項（FR-RND-09）。
+        DiffuseModel diffuse_model = DiffuseModel::Lambert;
         RenderHardwareInterface::Format output_format = RenderHardwareInterface::Format::Rgba8Unorm;
 
         RenderHardwareInterface::DescriptorHeap& heap;

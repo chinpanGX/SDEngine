@@ -29,6 +29,20 @@ namespace SDEngine::Asset
         HighDynamicRange = 1,
     };
 
+    // Directional の影のフィルタ（FR-RND-09。YAML の directionalShadowFilter）。Point と Spot は PCF 5x5 のまま。
+    enum class DirectionalShadowFilter : int32_t
+    {
+        Pcf5x5 = 0,
+        Pcss = 1,
+    };
+
+    // 直接光の拡散項（FR-RND-09。YAML の diffuseModel）。
+    enum class DiffuseModel : int32_t
+    {
+        Lambert = 0,
+        Burley = 1,
+    };
+
     // Render Pipeline Asset（.renderpipeline）を読んだ値。既定値は Inspector の図の値。
     // 動きにつなぐのは Shadows と Default Volume Profile
     // だけ。ほかは値を持つだけで、それぞれの機能を作るときにつなぐ。
@@ -44,6 +58,9 @@ namespace SDEngine::Asset
         float shadow_max_distance = 150.0f;
         int32_t shadow_cascade_count = 4;
         int32_t shadow_resolution = 2048;
+        DirectionalShadowFilter directional_shadow_filter = DirectionalShadowFilter::Pcf5x5;
+
+        DiffuseModel diffuse_model = DiffuseModel::Lambert;
 
         GradingMode grading_mode = GradingMode::HighDynamicRange;
         int32_t lut_size = 32;

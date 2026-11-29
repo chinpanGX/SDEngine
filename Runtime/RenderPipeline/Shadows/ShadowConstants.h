@@ -25,9 +25,10 @@ namespace SDEngine::RenderPipeline
         uint32_t cascade_srv = 0;
         uint32_t atlas_srv = 0;
         uint32_t comparison_sampler = 0;
-        // バイアスは影を描く側で掛けるので、受け手の定数には持たない。Shadows.hlsli の
-        // SHADOW_BIAS（320）の並びを保つ詰め物。
-        uint32_t padding0[2] = {};
+        // バイアスは影を描く側で掛けるので、受け手の定数には持たない。Shadows.hlsli の SHADOW_BIAS（320）の枠は、
+        // Directional の影のフィルタ（DirectionalShadowFilter の値）と、PCSS の tan(太陽の視直径) に使う（FR-RND-09）。
+        uint32_t directional_filter = 0;
+        float pcss_tan_angular_diameter = 0.0f;
         // 1 / SHADOW_ATLAS_SIZE。
         float atlas_inverse_size = 0.0f;
         uint32_t padding1 = 0;

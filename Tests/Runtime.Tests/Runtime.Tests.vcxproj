@@ -94,6 +94,7 @@
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Asset\TextureReloaderTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
+    <ClCompile Include="Common\BurleyReference.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\AliasingSavingsTests.cpp" />
     <ClCompile Include="RenderGraph\MemoryPanelTests.cpp" />
@@ -135,6 +136,10 @@
     <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
     <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
     <ClCompile Include="RenderPipeline\BoxProjectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\BurleyDiffuseTests.cpp" />
+    <ClCompile Include="RenderPipeline\PcssPenumbraTests.cpp" />
+    <ClCompile Include="RenderPipeline\ContactShadowsMaskTests.cpp" />
+    <ClCompile Include="RenderPipeline\HighQualityShadowDefaultsTests.cpp" />
     <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
     <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
     <ClCompile Include="RenderPipeline\AerialPerspectiveTests.cpp" />
@@ -327,6 +332,7 @@
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
     <ClInclude Include="Common\TestData.h" />
+    <ClInclude Include="Common\BurleyReference.h" />
     <ClInclude Include="Common\TexturedQuadRenderer.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\LoopbackServer.h" />

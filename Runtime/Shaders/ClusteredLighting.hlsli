@@ -66,7 +66,7 @@ float3 AccumulatePunctualLights(ByteAddressBuffer ring, uint lights_offset, uint
         const float n_dot_h = saturate(dot(normal, half_vector));
         const float v_dot_h = saturate(dot(view, half_vector));
         const float3 brdf =
-            DiffuseLambert(diffuse_color) + SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
+            DiffuseTerm(diffuse_color, n_dot_v, n_dot_l, v_dot_h, sqrt(roughness)) + SpecularGgx(f0, roughness, n_dot_v, n_dot_l, n_dot_h, v_dot_h);
         const float shadow = SamplePunctualShadow(ring, shadow_offset, ring.Load(base + 56), is_spot,
                                                   position_range.xyz, world_position);
         result += brdf * PI * radiance * attenuation * n_dot_l * shadow;

@@ -19,6 +19,13 @@ namespace SDEngine::Asset
 
 namespace SDEngine::RenderPipeline
 {
+    // 直接光の拡散項（FR-RND-09）。Asset::DiffuseModel と同じ値。Burley はシェーダの define で選ぶ。
+    enum class DiffuseModel : uint32_t
+    {
+        Lambert = 0,
+        Burley = 1,
+    };
+
     // Render Pipeline Asset の実行時の保持。Desc の全項目を持ち、いま動きにつながっているのは Shadows と
     // Default Volume Profile だけ。ほかは保持だけで、後の要件が読む。
     class RenderPipelineAsset
@@ -44,6 +51,9 @@ namespace SDEngine::RenderPipeline
 
         // Render Scale と Upscaler Priority を返す。並びの知らない値は飛ばす。
         [[nodiscard]] UpscaleSettings GetUpscaleSettings() const;
+
+        // 直接光の拡散項を返す。
+        [[nodiscard]] DiffuseModel GetDiffuseModel() const noexcept;
 
       private:
         Asset::RenderPipelineAssetDesc desc;

@@ -161,6 +161,18 @@ namespace SDEngine::RenderPipeline
                 ok = true;
             }
         }
+        else if (path == "directionalShadowFilter")
+        {
+            int32_t number = 0;
+            ok = set_int(number) && number >= 0 && number <= static_cast<int32_t>(Asset::DirectionalShadowFilter::Pcss);
+            next.directional_shadow_filter = static_cast<Asset::DirectionalShadowFilter>(number);
+        }
+        else if (path == "diffuseModel")
+        {
+            int32_t number = 0;
+            ok = set_int(number) && number >= 0 && number <= static_cast<int32_t>(Asset::DiffuseModel::Burley);
+            next.diffuse_model = static_cast<Asset::DiffuseModel>(number);
+        }
         if (ok)
         {
             this->SetDesc(std::move(next));
@@ -191,7 +203,15 @@ namespace SDEngine::RenderPipeline
         settings.cascade_count = static_cast<uint32_t>(
             std::clamp(this->desc.shadow_cascade_count, 1, static_cast<int32_t>(MAX_SHADOW_CASCADES)));
         settings.resolution = static_cast<uint32_t>(std::max(this->desc.shadow_resolution, 1));
+        settings.directional_filter = this->desc.directional_shadow_filter == Asset::DirectionalShadowFilter::Pcss
+                                          ? DirectionalShadowFilter::Pcss
+                                          : DirectionalShadowFilter::Pcf5x5;
         return settings;
+    }
+
+    DiffuseModel RenderPipelineAsset::GetDiffuseModel() const noexcept
+    {
+        return this->desc.diffuse_model == Asset::DiffuseModel::Burley ? DiffuseModel::Burley : DiffuseModel::Lambert;
     }
 
     std::optional<VolumeProfile> LoadDefaultVolumeProfile(const RenderPipelineAsset& asset,

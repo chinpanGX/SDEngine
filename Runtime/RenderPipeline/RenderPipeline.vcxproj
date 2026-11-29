@@ -64,6 +64,8 @@
     <ClCompile Include="ScreenSpace\GtaoPass.cpp" />
     <ClCompile Include="ScreenSpace\SsrPass.cpp" />
     <ClCompile Include="ScreenSpace\ScreenSpaceAmbientOcclusion.cpp" />
+    <ClCompile Include="ScreenSpace\ContactShadows.cpp" />
+    <ClCompile Include="ScreenSpace\ContactShadowsPass.cpp" />
     <ClCompile Include="ScreenSpace\ScreenSpaceReflection.cpp" />
     <ClCompile Include="PostProcess\Overrides\Tonemapping.cpp" />
     <ClCompile Include="PostProcess\Overrides\WhiteBalance.cpp" />
@@ -135,6 +137,8 @@
     <ClInclude Include="ScreenSpace\GtaoPass.h" />
     <ClInclude Include="ScreenSpace\SsrPass.h" />
     <ClInclude Include="ScreenSpace\ScreenSpaceAmbientOcclusion.h" />
+    <ClInclude Include="ScreenSpace\ContactShadows.h" />
+    <ClInclude Include="ScreenSpace\ContactShadowsPass.h" />
     <ClInclude Include="ScreenSpace\ScreenSpaceReflection.h" />
     <ClInclude Include="PostProcess\Overrides\Tonemapping.h" />
     <ClInclude Include="PostProcess\Overrides\WhiteBalance.h" />
