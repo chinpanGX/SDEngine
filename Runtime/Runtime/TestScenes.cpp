@@ -1107,6 +1107,10 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
+            // volume_manager に敷いた Default Profile を、renderer の Volume のブレンドにも渡す（D-PH-63）。
+            (*deferred)->SetDefaultVolumeProfileProvider([&volume_profile]() -> const RenderPipeline::VolumeProfile* {
+                return volume_profile ? &*volume_profile : nullptr;
+            });
             if (request.render_pipeline_asset)
             {
                 // 影の設定と拡散項だけを当てる（FR-RND-09。PCSS と Burley の画像）。

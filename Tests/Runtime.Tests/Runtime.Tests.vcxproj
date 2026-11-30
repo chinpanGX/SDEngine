@@ -159,6 +159,7 @@
     <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
     <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
     <ClCompile Include="RenderPipeline\AerialPerspectiveTests.cpp" />
+    <ClCompile Include="RenderPipeline\DeferredDefaultProfileTests.cpp" />
     <ClCompile Include="RenderPipeline\EnvironmentCubeScheduleTests.cpp" />
     <ClCompile Include="RenderPipeline\AtmosphereReference.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
