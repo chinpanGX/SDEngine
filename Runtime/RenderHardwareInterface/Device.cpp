@@ -61,9 +61,7 @@ namespace SDEngine::RenderHardwareInterface
         RaytracingTier LogRaytracingTier(ID3D12Device& device)
         {
             const auto tier = QueryRaytracingTier(device);
-            const auto text = std::format("DXR Tier: {}", tier == RaytracingTier::Tier1_1   ? "1.1"
-                                                          : tier == RaytracingTier::Tier1_0 ? "1.0"
-                                                                                            : "非対応");
+            const auto text = std::format("DXR Tier: {}", ToString(tier));
             if (tier >= RaytracingTier::Tier1_1)
             {
                 LogInfo(text);

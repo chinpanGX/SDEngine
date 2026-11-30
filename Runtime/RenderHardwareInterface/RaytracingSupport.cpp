@@ -13,16 +13,29 @@ namespace SDEngine::RenderHardwareInterface
         {
             return RaytracingTier::NotSupported;
         }
-        switch (options.RaytracingTier)
+        // 1.1 より上（1.2 など）は 1.1 の機能も使えるので、値を保ったまま 1.1 以上として扱える。
+        const auto value = static_cast<uint32_t>(options.RaytracingTier);
+        if (value >= static_cast<uint32_t>(RaytracingTier::Tier1_2))
         {
-        case D3D12_RAYTRACING_TIER_1_0:
-            return RaytracingTier::Tier1_0;
-        case D3D12_RAYTRACING_TIER_1_1:
-            return RaytracingTier::Tier1_1;
+            return RaytracingTier::Tier1_2;
+        }
+        return value == static_cast<uint32_t>(RaytracingTier::Tier1_1)   ? RaytracingTier::Tier1_1
+               : value == static_cast<uint32_t>(RaytracingTier::Tier1_0) ? RaytracingTier::Tier1_0
+                                                                         : RaytracingTier::NotSupported;
+    }
+
+    const char* ToString(RaytracingTier tier) noexcept
+    {
+        switch (tier)
+        {
+        case RaytracingTier::Tier1_0:
+            return "1.0";
+        case RaytracingTier::Tier1_1:
+            return "1.1";
+        case RaytracingTier::Tier1_2:
+            return "1.2";
         default:
-            // Tier 1.1 より上が出たときも、1.1 の機能は使える。
-            return options.RaytracingTier > D3D12_RAYTRACING_TIER_1_1 ? RaytracingTier::Tier1_1
-                                                                      : RaytracingTier::NotSupported;
+            return "非対応";
         }
     }
 

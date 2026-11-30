@@ -52,6 +52,15 @@ TEST_CASE("--no-embed draws in a standalone window even when an editor is connec
     CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
 }
 
+// 動作環境（OS のビルド番号、GPU、RaytracingTier）を出して終える（NFR-01、D-EDT-16）。
+TEST_CASE("--print-environment prints the environment and exits")
+{
+    const auto options = Parse({"--print-environment"});
+    REQUIRE(options.has_value());
+    CHECK(options->print_environment);
+    CHECK_FALSE(Parse({})->print_environment);
+}
+
 // テストだけの命令 InjectInput を受け付ける入口。
 TEST_CASE("--test-mode turns on the test-only entry")
 {

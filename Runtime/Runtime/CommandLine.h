@@ -124,6 +124,9 @@ namespace SDEngine
         // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（ブレークポイントで止めても
         // エディタが固まらない）。
         bool no_embed = false;
+        // 動作環境（OS のビルド番号、GPU の名前、ドライバの版、RaytracingTier）を 1 行ずつ出して終える
+        // （NFR-01、D-EDT-16。RunTests.bat の環境の節が読む）。
+        bool print_environment = false;
         // 値の変更（SetFields）から Scene View の絵に出るまでの遅れを測り、100 組の N0、N1 をこの JSON に書く。
         // --editor と一緒に使う（GPU で描く。--null-render と --scene とは使えない）。
         std::optional<std::filesystem::path> measure_latency_path;
