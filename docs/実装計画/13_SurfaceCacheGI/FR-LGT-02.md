@@ -6,7 +6,7 @@
 | 仕様書 | [30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) §2 とその注、§4 の S-13）、[29_RenderingDebugger](../../仕様書/エディタ/29_RenderingDebugger.md) の S-14 の注（Reset Cache のボタンのウィジェット）、D-GI-09、D-EDT-16、[40_検証](../../仕様書/品質/40_検証.md) §3.6、[csharp-editor](../../rules/csharp-editor.md)、[coding-style](../../rules/coding-style.md) から作った。ウィンドウと ViewModel の置き場所は「Lighting ウィンドウの Environment」（FR-LGT-01。`LightingWindowViewModel`、`LightingWindow`）、値の元は「GI デバッグパネル」（FR-DBG-11。`SurfaceCacheDebugPanel`、`SurfaceCacheStatistics`）、Renderer Features の一覧は「Render Pipeline Asset の Inspector」（FR-INS-09。`RenderPipelineAssetDesc`）の作業の計画に合わせた。
+仕様書の要件と受け入れ条件（[30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) §2 とその注、§4 の S-13）、[29_RenderingDebugger](../../仕様書/エディタ/29_RenderingDebugger.md) の S-14 の注（Reset Cache のボタンのウィジェット）、D-GI-09、D-EDT-16、[40_検証](../../仕様書/品質/40_検証.md) §3.6、[csharp-editor](../../rules/csharp-editor.md)、[coding-style](../../rules/coding-style.md) から作った。ウィンドウと ViewModel の置き場所は「Lighting ウィンドウの Environment」（FR-LGT-01。`LightingViewModel`、`LightingPanel`）、値の元は「GI デバッグパネル」（FR-DBG-11。`SurfaceCacheDebugPanel`、`SurfaceCacheStatistics`）、Renderer Features の一覧は「Render Pipeline Asset の Inspector」（FR-INS-09。`RenderPipelineAssetDesc`）の作業の計画に合わせた。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -19,8 +19,8 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Editor.Core | `Lighting/RealtimeGiViewModel.cs` | `SDEngine.Editor.Core.Lighting.RealtimeGiViewModel` | Lighting ウィンドウの「Realtime GI: Surface Cache」の節。Renderer Feature の状態（決めたこと 2）、Hash Occupancy（%）、パッチ数（使用数 / 容量）、Allocate / Trace / Resolve の時間（ms）を持つ。値は GI パネル（FR-DBG-11）と同じ購読（`DebugSubscribe` / `DebugValues`）で受ける（D-EDT-16）。節が見えているあいだだけ購読する（決めたこと 3）。`ResetCacheCommand` は、GI パネルの `resetCache` のボタンのウィジェットを `DebugSetWidget` で押す。`OpenRenderingDebuggerCommand` は決めたこと 4 |
-| Editor.Core | `Lighting/LightingWindowViewModel.cs`（FR-LGT-01 で作ったもの。足す） | `LightingWindowViewModel.RealtimeGi` | Realtime GI の節の ViewModel を持つ |
-| Editor | `Lighting/LightingWindow.xaml(.cs)`（FR-LGT-01 で作ったもの。足す） | — | S-13 の Realtime GI の節（折りたたみの見出し）。AutomationId は `Lighting.RealtimeGi.RendererFeature`、`.HashOccupancy`、`.Patches`、`.PassTimes`、`.ResetCache`、`.OpenRenderingDebugger` |
+| Editor.Core | `Lighting/LightingViewModel.cs`（FR-LGT-01 で作ったもの。足す） | `LightingViewModel.RealtimeGi` | Realtime GI の節の ViewModel を持つ |
+| Editor | `Lighting/LightingPanel.xaml(.cs)`（FR-LGT-01 で作ったもの。足す。パネルの AutomationId は `Panel_Lighting`） | — | S-13 の Realtime GI の節（折りたたみの見出し）。AutomationId は、既存の `Lighting.Environment.Sky` と同じ形で `Lighting.RealtimeGi.RendererFeature`、`.HashOccupancy`、`.Patches`、`.PassTimes`、`.ResetCache`、`.OpenRenderingDebugger` |
 | RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheDebugPanel.cpp`（FR-DBG-11 で作ったもの。変える） | `resetCache` のボタンの働き | 押されたら `SurfaceCacheGIFeature::ResetCache()` を呼ぶ（D-EDT-16。新しいメッセージは作らない） |
 | RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.h/.cpp`（変える） | `ResetCache()` | 次のフレームの最初に、ハッシュ表とパッチのバッファと使用数のカウンタを空にする（クリアのコンピュートを 1 回積む。FR-GI-05 の決めたこと 7 の「消す操作」）。Resolve の時間累積の履歴も捨てる |
 | テスト | `Tests/Editor.Tests/Lighting/RealtimeGiViewModelTests.cs` | — | 値の取得と一致。同じ `DebugValues` を GI パネルの ViewModel（FR-DBG-01 の組み立て）と `RealtimeGiViewModel` に流し、同じ値になることを確かめる。Reset Cache で `DebugSetWidget` が送られることも確かめる |
@@ -33,9 +33,9 @@
 ### 手順
 
 1. `RealtimeGiViewModelTests`（下の 1、2）を先に書いて失敗を確かめる。
-2. `RealtimeGiViewModel` を作り、`LightingWindowViewModel` に足す。
+2. `RealtimeGiViewModel` を作り、`LightingViewModel` に足す。
 3. `SurfaceCacheGIFeature::ResetCache()` と、`resetCache` のボタンの働きを作る。`SurfaceCacheResetTests`（下の 3）を通す。
-4. `LightingWindow.xaml` に Realtime GI の節を足し、`LightingWindowRealtimeGiTests` を通す。
+4. `LightingPanel.xaml` に Realtime GI の節を足し、`LightingWindowRealtimeGiTests` を通す。
 5. エディタを起動し、`test_cornell_box` を開いて Lighting ウィンドウの値が Rendering Debugger の GI パネルと同じ動きをすることを見る（目視の確かめは、最後の人の確認に回す）。
 
 ### テストコード

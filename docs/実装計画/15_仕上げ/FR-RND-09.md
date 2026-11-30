@@ -44,7 +44,7 @@
 3. PCSS を `Shadows.hlsli` に足し、`test_pcss.scene`、`Pcss.renderpipeline`、`--render-pipeline-asset` を作る。`PcssPenumbraTests` を通し、候補を作る。
 4. `ContactShadowsPass` と `ContactShadows.hlsl` を作り、Deferred Lighting に掛ける。`test_contact_shadows.scene` を作り、`ContactShadowsMaskTests` を通し、候補を作る。
 5. `test_burley.scene` と `Burley.renderpipeline` で候補を作る。
-6. 既定のまま `RunTests.bat` を回し、06〜14 の画像テストが元の候補のまま通ることを確かめる（共通の条件。D-TST-12 の (1)）。
+6. 既定のまま、06〜14 の画像テストが元の候補（承認後は golden）のまま通ることを確かめる（共通の条件。D-TST-12 の (1)）。合否は、FLIP と RMSE を `Tests/Images/tolerances.json` の許容値と比べて自動で決める（D-TST-26）。`/run-plan` の中では画像テストを回さない（D-PH-54）。新しい候補は golden を作るときなので、利用者が承認する。進める役は、まとまりのマージ後に未承認の候補を一覧にして利用者に渡し、承認を待たずに次へ進む（D-TST-26）。
 
 ### テストコード
 

@@ -10,7 +10,7 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 確定していない決定や、docs の食い違いに当たったら、実装せずに報告する。
 
-画像の承認は Claude の実装完了後に Codex に依頼する（D-PH-55）。実装、直し、動作検証、コードレビューは、Claude Code が進める役になり、Claude のサブエージェントに任せる（D-PH-40。役割は development-rules.md §3、手順は `/run-plan`）。
+画像テストの合否は、FLIP と RMSE の許容値で自動で決める。golden の承認は、golden を作るときと変えるときだけ利用者が行い、進める役はまとまりのマージ後に未承認の候補を一覧にして渡し、待たずに進む（D-TST-26）。実装、直し、動作検証、コードレビューは、Claude Code が進める役になり、Claude のサブエージェントに任せる（D-PH-40。役割は development-rules.md §3、手順は `/run-plan`）。
 
 ## ルール
 

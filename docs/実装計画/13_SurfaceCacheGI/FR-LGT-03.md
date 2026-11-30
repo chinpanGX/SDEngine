@@ -6,7 +6,7 @@
 | 仕様書 | [30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) §2、§3.5、§4 の S-13）、D-GI-05、D-GI-10、D-VOL-03、D-EDT-16、D-PH-15（「どの Volume から来たか」の並べ方、Edit in Inspector で選ぶ Volume）、[40_検証](../../仕様書/品質/40_検証.md) §3.6、[csharp-editor](../../rules/csharp-editor.md)、[coding-style](../../rules/coding-style.md) から作った。値の元は「Volume デバッグパネル」（FR-DBG-06。`VolumeDebugPanel`、`VolumeBlendTrace`）、ウィンドウは「Lighting ウィンドウの Environment」（FR-LGT-01）と「Realtime GI の状態パネル」（FR-LGT-02）、選択は「Hierarchy・Scene View・Inspector の選択共有」（FR-EDT-10。`SelectionService`）、9 項目は「SCGI オーバーライドの項目」（FR-GI-05）の作業の計画に合わせた。
+仕様書の要件と受け入れ条件（[30_LightingとGameView](../../仕様書/エディタ/30_LightingとGameView.md) §2、§3.5、§4 の S-13）、D-GI-05、D-GI-10、D-VOL-03、D-EDT-16、D-PH-15（「どの Volume から来たか」の並べ方、Edit in Inspector で選ぶ Volume）、[40_検証](../../仕様書/品質/40_検証.md) §3.6、[csharp-editor](../../rules/csharp-editor.md)、[coding-style](../../rules/coding-style.md) から作った。値の元は「Volume デバッグパネル」（FR-DBG-06。`VolumeDebugPanel`、`VolumeBlendTrace`）、ウィンドウは「Lighting ウィンドウの Environment」（FR-LGT-01。`LightingViewModel`、`LightingPanel`）と「Realtime GI の状態パネル」（FR-LGT-02）、選択は「Hierarchy・Scene View・Inspector の選択共有」（FR-EDT-10。`SelectionService`）、9 項目は「SCGI オーバーライドの項目」（FR-GI-05）の作業の計画に合わせた。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -19,10 +19,10 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | Editor.Core | `Lighting/ActiveOverrideViewModel.cs` | `SDEngine.Editor.Core.Lighting.ActiveOverrideViewModel` | 「Active Override」の節。ブレンド後の Surface Cache Global Illumination の 9 項目の値（決めたこと 3）と、寄与した Volume の名前の並び（影響の係数が 0 より大きく、SCGI のオーバーライドを持つ Volume を、適用する順に）。値は Volume デバッグパネル（FR-DBG-06）と同じ購読（`DebugSubscribe` / `DebugValues`）で、Camera のウィジェットにメインカメラ、Component のウィジェットに Surface Cache Global Illumination を選んで受ける（D-EDT-16）。`EditInInspectorCommand` で、最後に適用した Volume を選ぶ（`SelectionService`。FR-EDT-10。選び方は決めたこと 4） |
-| Editor.Core | `Lighting/LightingWindowViewModel.cs`（足す） | `LightingWindowViewModel.ActiveOverride` | Active Override の節の ViewModel を持つ |
-| Editor | `Lighting/LightingWindow.xaml(.cs)`（足す） | — | S-13 の Active Override の節。AutomationId は `Lighting.ActiveOverride.From`、`.Values`、`.EditInInspector` |
-| RenderPipeline | `RenderPipeline/Debug/VolumeDebugPanel.cpp`（FR-DBG-06 で作ったもの。足す） | Volume の表の `entity` の列 | 適用した Volume ごとに、エンティティの ID（シーンのファイルの fileID。D-ENG-61）を最後の列に足す（決めたこと 4） |
-| Runtime.exe | `Runtime/Runtime/RenderExtractSystem.cpp`（足す） | Volume のエンティティの ID | Volume の名前と一緒に ID を `RenderScene` に載せる |
+| Editor.Core | `Lighting/LightingViewModel.cs`（FR-LGT-01 で作ったもの。足す） | `LightingViewModel.ActiveOverride` | Active Override の節の ViewModel を持つ |
+| Editor | `Lighting/LightingPanel.xaml(.cs)`（FR-LGT-01 で作ったもの。足す） | — | S-13 の Active Override の節。AutomationId は、既存の `Lighting.Environment.Sky` と同じ形で `Lighting.ActiveOverride.From`、`.Values`、`.EditInInspector` |
+| RenderPipeline | `RenderPipeline/Debug/VolumeDebugPanel.cpp`（FR-DBG-06 で作ったもの。足す） | Volume の表の `entity` の列 | 適用した Volume ごとに、エンティティの GUID（`VolumeInput::entity`）を最後の列に足す（決めたこと 4） |
+| Runtime.exe | `Runtime/Runtime/RenderExtractSystem.cpp`（ある。変えない見込み） | — | Volume のエンティティの GUID は、`VolumeInput::entity`（`RenderPipeline/Volume/VolumeInput.h`）として、すでに `RenderScene` に載っている。Volume パネルの名前も、この GUID から引いている |
 | テスト | `Tests/Editor.Tests/Lighting/ActiveOverrideViewModelTests.cs` | — | 値の取得と一致。VolumeStack の値（Volume デバッグパネル FR-DBG-06 と同じ受信の値）を流し、表示の値と Volume の並びが一致する |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/VolumeDebugPanelTests.cpp`（FR-DBG-06 で作ったもの。足す） | — | Volume の表の `entity` の列が、シーンの Volume のエンティティの ID と一致する |
 | テスト | `Tests/Editor.UiTests/Lighting/LightingWindowActiveOverrideTests.cs` | — | Active Override の節の要素の存在（FlaUI。L2） |
@@ -34,8 +34,8 @@
 
 1. `ActiveOverrideViewModelTests`（下の 1〜3）を先に書いて失敗を確かめる。
 2. Volume デバッグパネルの表に `entity` の列を足し、`VolumeDebugPanelTests` に 1 件足して通す。Rendering Debugger の Volume パネルの ViewModel テスト（FR-DBG-06）が、列が増えても通ることを確かめる。
-3. `ActiveOverrideViewModel` を作り、`LightingWindowViewModel` に足す。
-4. `LightingWindow.xaml` に Active Override の節を足し、`LightingWindowActiveOverrideTests` を通す。
+3. `ActiveOverrideViewModel` を作り、`LightingViewModel` に足す。
+4. `LightingPanel.xaml` に Active Override の節を足し、`LightingWindowActiveOverrideTests` を通す。
 
 ### テストコード
 
@@ -102,6 +102,10 @@ public void EditInInspectorSelectsTheLastAppliedVolume()
 
 ### 決めたこと（2026-11-23。確認したいことへの答え。D-PH-31）
 
-3. 自己解決（D-PH-31）: 値の行は、S-13 の図の一部ではなく、9 項目すべてを FR-GI-05 の並び（State、Intensity、Quality、Size、Distance Fallback、Sample Count、Warm-up Sample Multiplier、Temporal Smoothing、Patch Budget）で出し、数は Volume パネルと同じ小数 3 桁にする。SCGI のオーバーライドを持つ Volume が 1 つも無いときは、「from: Default」と Default Profile の値を出し、Edit in Inspector を無効にする。理由: 値の行をオーバーライドの型情報から作れ、項目が増えても ViewModel を変えずに済む。
-4. 自己解決（D-PH-31）: Edit in Inspector で選ぶ Volume は、Volume デバッグパネルの表に足したエンティティの ID（`entity` の列）で引く（名前では引かない）。理由: 同じ名前の Volume があっても 1 つに決まり、Rendering Debugger の Volume パネルからの選択を足すときも同じ列を使える。
+3. 自己解決（D-PH-31）: 値の行は、S-13 の図の一部ではなく、9 項目すべてを FR-GI-05 の並び（State、Intensity、Quality、Size、Distance Fallback、Sample Count、Warm-up Sample Multiplier、Temporal Smoothing、Patch Budget）で出し、数は Volume パネルと同じ小数 3 桁にする。SCGI のオーバーライドを持つ Volume が 1 つも無いときは、「from: Default」と Default Profile の値を出し、Edit in Inspector を無効にする。理由: 値の行をオーバーライドの型情報から作れ、項目が増えても ViewModel を変えずに済む。Default Profile の値が描画の Volume のブレンドに届いていないのは、D-PH-63 で 13 の前に直す（`default_profile_provider` を `scene_volume_manager.Update` に渡す）。
+4. 自己解決（D-PH-31）: Edit in Inspector で選ぶ Volume は、Volume デバッグパネルの表に足したエンティティの GUID（`entity` の列。`VolumeInput::entity`）で引く（名前では引かない）。理由: 同じ名前の Volume があっても 1 つに決まり、Rendering Debugger の Volume パネルからの選択を足すときも同じ列を使える。
 5. 自己解決（D-PH-31）: Lighting ウィンドウが Volume パネルの Camera と Component を変えると Rendering Debugger の表示も変わる場合は、Volume パネルを購読ごとに別の選択を持つ形（購読の ID ごとに Camera と Component を持つ）に変える。変わらない場合は今のままにする。理由: 2 つの画面が互いの選択を奪わず、直す場所が FR-DBG-01 の購読の 1 か所に決まる。
+
+### 決めたこと（2026-12-01。D-GI-15）
+
+6. Active Override の表示での選択（Edit in Inspector で選ぶ Volume）は、Rendering Debugger のパネルに反映しない（D-GI-15）。Rendering Debugger の Volume パネルに、選択を映す働きは作らない。要るとわかったら、そのときに足す。

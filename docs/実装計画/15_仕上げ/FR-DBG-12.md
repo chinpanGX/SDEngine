@@ -19,30 +19,31 @@
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
 | RenderPipeline | `RenderPipeline/ImGui/DebugOverlayLayout.h/.cpp` | `SDEngine::RenderPipeline::DebugOverlayLayout`、`DebugOverlayElement`、`BuildDebugOverlayLayout()` | 登録の一覧の定義（`WriteDebugPanelDefinitions()` が出すものと同じ中身）から、パネル（タブ）ごとの要素の並び（名前、`DebugWidgetKind`、`meta` の min / max、enum の選択肢）を作る。ImGui を呼ばない（CPU テストの対象）。定義の `revision` が変わったときだけ作り直す |
-| RenderPipeline | `RenderPipeline/ImGui/DebugOverlay.h/.cpp` | `SDEngine::RenderPipeline::DebugOverlay` | `DebugOverlayLayout` の要素を Dear ImGui のウィジェットに置き換えて描く（決めたこと 3 の対応表）。値は `IDebugPanel::WriteValues` で読み、変更は `DebugPanelService` がエディタの `DebugSetWidget` と `DebugInvoke` を受けたときと同じ関数（`ApplySetWidget()`、`ApplyInvoke()`。FR-DBG-01 の処理を関数に切り出す）に渡す |
-| EditorLink | `Runtime/EditorLink/DebugPanelService.h/.cpp`（FR-DBG-01 で作ったもの。変える） | `ApplySetWidget()`、`ApplyInvoke()` | メッセージを受けた処理から、登録の値を変える部分を切り出す。オーバーレイもエディタも、この 2 つの関数を通る（同じ値が変わることを保つ）。オーバーレイで変えたあとの値は、購読中のエディタに `DebugValues` で届く |
+| RenderPipeline | `RenderPipeline/ImGui/DebugOverlay.h/.cpp` | `SDEngine::RenderPipeline::DebugOverlay` | `DebugOverlayLayout` の要素を Dear ImGui のウィジェットに置き換えて描く（決めたこと 3 の対応表）。値は `IDebugPanel::WriteValues` で読み、変更は Core の `DebugPanels` の共通の関数（`ApplySetWidget()`、`ApplyInvoke()`）に渡す。`DebugPanelService`（EditorLink）を呼ばず、Scene も参照しない（[cpp-runtime](../../rules/cpp-runtime.md) の依存の向き） |
+| Core | `Runtime/Core/DebugPanel.h/.cpp`（FR-DBG-01 で作ったもの。足す） | `DebugPanels::ApplySetWidget()`、`DebugPanels::ApplyInvoke()` | `DebugPanelService::HandleSetWidget`、`HandleInvoke` にある、登録の値を変える部分（`Find` と `IDebugPanel::SetWidget`、`Invoke`）を、Core の `DebugPanels` に移す。RenderPipeline は EditorLink に依存できないため（cpp-runtime の依存の向き）。オーバーレイもエディタも、この 2 つの関数を通る（同じ値が変わることを保つ）。オーバーレイで変えたあとの値は、購読中のエディタに `DebugValues` で届く |
+| EditorLink | `Runtime/EditorLink/DebugPanelService.h/.cpp`（FR-DBG-01 で作ったもの。変える） | `HandleSetWidget`、`HandleInvoke` | 本文を読んだあと、Core の `DebugPanels::ApplySetWidget()`、`ApplyInvoke()` を呼ぶ。受け取れないときの警告のログは今のまま残す |
 | RenderPipeline | ImGui のパス（パス 17。D-RND-01）と `StatsOverlay` の置き方（FR-SV-02。変える） | — | オーバーレイが有効なとき、Game View のビューの ImGui に重ねて描く（D-ENG-08）。Scene View には出さない（決めたことの 1）。無効なときは `DebugOverlay` を呼ばない（画面が変わらない。(c)） |
 | Core | `Core/Input`（FR-SV-03 で作ったもの）、Game View の入力 | — | Game View のビューで Ctrl+Backspace を受けたら、オーバーレイの表示を切り替える（D-DBG-07。Unity と同じ）。表示中は、ImGui がキーとマウスを取ったとき、再生中の入力（FR-PLAY-01 の `PlayInput`）に渡さない |
-| EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `DebugSetOverlay{viewId, visible}`（cmd）、`DebugOverlayChanged{viewId, visible}`（evt） | エディタのメニューからの ON / OFF と、Ctrl+Backspace で変わったことをエディタへ返す（決めたこと 4）。作るときに [21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §3.4 のメッセージの一覧に足す |
+| EditorLink | `Runtime/EditorLink/Protocol/Messages.h`（足す） | `DebugSetOverlay{viewId, visible}`（cmd）、`DebugOverlayChanged{viewId, visible}`（evt） | エディタのメニューからの ON / OFF と、Ctrl+Backspace で変わったことをエディタへ返す（決めたこと 4）。[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) §3.4 のメッセージの一覧に無いので、実装者は報告し、進める役が `main` で仕様書に足す（D-PH-62） |
 | Editor.Core | `Debugger/RenderingDebuggerViewModel.cs`（FR-DBG-01 で作ったもの。足す） | `IsOverlayVisible`、`ToggleOverlayCommand` | メニューの「ゲーム画面に重ねる」。`DebugSetOverlay` を送り、`DebugOverlayChanged` でチェックを合わせる |
 | Editor | `Debugger/RenderingDebuggerPanel.xaml`（足す） | — | メニューの項目（チェック付き） |
-| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`main.cpp` | — | `--dump-debug-overlay <出力>`: 登録の一覧の定義と、`BuildDebugOverlayLayout` の要素の並びを 1 つの JSON に書いて終わる（GPU を使わない。`--null-render` と同じく描かない）。`--debug-overlay`: 起動時にオーバーレイを出す。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す |
+| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`App/HeadlessRun.cpp`、`App/FrameLoop.cpp`、`App/DebugTools.cpp`（`main.cpp` は分けた。D-PH-53） | — | `--dump-debug-overlay <出力>`: `App/HeadlessRun.cpp` で、登録の一覧の定義と、`BuildDebugOverlayLayout` の要素の並びを 1 つの JSON に書いて終わる（GPU を使わない。`--null-render` と同じく描かない）。`--debug-overlay`: 起動時にオーバーレイを出す（`App/FrameLoop.cpp`、`App/DebugTools.cpp`）。名前は [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に無いので、実装者は報告し、進める役が `main` で仕様書に足す（D-PH-62） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/DebugOverlayLayoutTests.cpp` | — | `DummyDebugPanel`（FR-DBG-01）の定義から作った要素の数、名前、種類（CPU） |
 | テスト | `Tests/Editor.Tests/Debugger/DebugOverlayParityTests.cs` | — | (a)。`Runtime.exe --dump-debug-overlay` の JSON を読み、定義から `RenderingDebuggerViewModel` を作り、ViewModel の要素の数と名前が JSON の要素の並びと一致すること（決めたこと 5） |
 | テスト | `Tests/Editor.UiTests/Debugger/DebugOverlayIntegrationTests.cs` | — | (b)。`--test-mode` の Runtime.exe に、`InjectInput` で Ctrl+Backspace とキーの操作を送り、`DummyDebugPanel` の bool の値が変わることを `DebugValues` で確かめる。別の実行で、エディタからの `DebugSetWidget` で同じ値を変え、同じ `DebugValues` になることを確かめる（決めたこと 6） |
-| テスト | `Tests/Runtime.Tests/Scene/DebugOverlayAllocationTests.cpp`、または NFR-11 の行 | — | オーバーレイを出したまま、定常状態で毎フレームのヒープ確保が 0 |
+| テスト | `Tests/Runtime.Tests/Scene/DebugOverlayAllocationTests.cpp`、または NFR-11 の専用のスクリプト（D-TST-24） | — | オーバーレイを出したまま、定常状態で毎フレームのヒープ確保が 0 |
 
-- 毎フレームの処理なので、定常状態でヒープを確保しない。ラベルは `DebugOverlayLayout` を作るときに作った文字列を渡すか、`"%.*s"` で渡す（D-ENG-37、D-ENG-42、NFR-11）。Release でオーバーレイを有効にし（`--debug-overlay`）、NFR-11 のテストで確かめる。
+- 毎フレームの処理なので、定常状態でヒープを確保しない。ラベルは `DebugOverlayLayout` を作るときに作った文字列を渡すか、`"%.*s"` で渡す（D-ENG-37、D-ENG-42、NFR-11）。Release でオーバーレイを有効にし（`--debug-overlay`）、NFR-11 の専用のスクリプトで確かめる。まとまりの終わりに、Release の exe で回す（D-TST-24）。
 
 ### 手順
 
-1. `DebugPanelService` から `ApplySetWidget`、`ApplyInvoke` を切り出す。FR-DBG-01 のテストが通ることを確かめる。
+1. `DebugPanelService` から、登録の値を変える部分を Core の `DebugPanels::ApplySetWidget`、`ApplyInvoke` に移す。FR-DBG-01 のテストが通ることを確かめる。
 2. `DebugOverlayLayout` と `BuildDebugOverlayLayout` を作る。テストを先に書く（下の 1）。
 3. `--dump-debug-overlay` を足し、C# の `DebugOverlayParityTests` を書いて通す（下の 2）。
 4. `DebugOverlay` と ImGui の描画、Ctrl+Backspace、Game View だけに出す処理を作る。
 5. `DebugSetOverlay`、`DebugOverlayChanged` と、エディタのメニューを作る。
 6. `DebugOverlayIntegrationTests` を書いて通す（下の 3）。
-7. `RunTests.bat` を回し、既存の画像テストが元の候補のまま通ること（(c)）と、`--debug-overlay` を付けた NFR-11 の行を確かめる。
+7. 要件の動作検証では、関係するプロジェクトのビルドと、受け入れ条件のテストだけを Debug で回す（D-PH-50）。既存の画像テストが元の候補のまま通ること（(c)）は、まとまりの終わりの全体の `RunTests.bat` で確かめる。`--debug-overlay` を付けた NFR-11 は、まとまりの終わりに Release の exe で専用のスクリプトを回して確かめる（D-TST-24）。
 
 ### テストコード
 
@@ -99,7 +100,7 @@ public async Task ChangingAValueFromTheOverlayChangesTheSameRegisteredValueAsThe
 | (a) 登録した要素の数と名前 | `DebugOverlayLayoutTests`（L1）と `DebugOverlayParityTests`（L1。C#）で、登録の一覧から作った ImGui の要素の数と名前を、エディタの Rendering Debugger の ViewModel と照合する | `Build/test-log.txt`、`Build/test-results.txt` |
 | (b) 値の変更 | `DebugOverlayIntegrationTests`: Ctrl+Backspace で表示し、`InjectInput` で値を変える。エディタで変えたときと同じ登録の値が変わる | `Build/test-results.txt` の統合テストの行 |
 | (c) 非表示時の画像 | オーバーレイを出さず、既存の画像テストが元の候補（承認後は golden）で通る | `Build/test-results.txt` |
-| （共通）ヒープ確保 0 | `--debug-overlay` を付けた NFR-11 のテスト（Release） | `Build/test-results.txt` |
+| （共通）ヒープ確保 0 | `--debug-overlay` を付けた NFR-11 の専用のスクリプト（Release の exe。まとまりの終わり。D-TST-24） | 専用のスクリプトの出力 |
 
 ### 先に要るもの
 

@@ -6,7 +6,7 @@
 | 仕様書 | [41_非機能](../../仕様書/品質/41_非機能.md) |
 | 詳しさ | 骨組み（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2）、D-ENG-37、D-ENG-40、D-ENG-42、D-ENG-49、D-ENG-52、D-EDT-16、[coding-style](../../rules/coding-style.md) のメモリの節から作った。
+仕様書の要件と受け入れ条件（[41_非機能](../../仕様書/品質/41_非機能.md) §2）、D-ENG-37、D-ENG-40、D-ENG-42、D-ENG-49、D-ENG-52、D-EDT-16、D-TST-24、[coding-style](../../rules/coding-style.md) のメモリの節から作った。
 
 要件: ランタイムの毎フレーム通る処理は、定常状態（同じシーンを回し続け、読み込みも編集もしていないあいだ）で CPU のヒープを確保しない。
 
@@ -27,7 +27,8 @@
 | Core | 数える区間の開始と終了、回数と呼び出し履歴の取り出し | 置き換えから呼ばれ、数える区間のあいだだけ回数を数え、確保した場所の `std::stacktrace` を残す。ヘッドレス実行が、61 フレーム目から 660 フレーム目までを区間にする |
 | RenderPipeline（ImGui を初期化する所。ImGui は RenderPipeline でビルドする。D-ENG-52 の (3)） | ImGui の確保を数える関数 | `ImGui::SetAllocatorFunctions` で、上と同じ数え方に向ける |
 | ヘッドレス実行（FR-TST-01） | `--count-allocations` | テストシーンを回し、回数を出す。0 でなければ呼び出し履歴を出して終了コードを 0 以外にする。ImGui のオーバーレイ（FR-SV-02）ができたあとは、この実行では ImGui のオーバーレイも描いて数える（決めたことの 2） |
-| `Tests/RunTests.bat` | ヒープ確保の節 | 各テストシーンを `--count-allocations` で回す。Release は判定、Debug は回数を参考として書く |
+| 判定のスクリプト（`Tools/` に置く。名前は作るときに決める） | ヒープ確保の判定 | まとまりの終わりに、`RunTests.bat`（`Run-Tests.ps1`）の外で回す（D-TST-24）。Release の Runtime.exe で、各テストシーンを `--count-allocations` で回して判定する。Debug の回数は参考として出す。NFR-07 の性能の判定（`Tools/Test-FrameTimeRatio.ps1` を広げるか、別に足す）と 1 つのスクリプトにまとめてもよい |
+| `Tests/Runtime.Tests/Common/AllocationCounter.h/.cpp` | テストの exe の確保の数え上げ | ある。テストの exe が差し替えた `operator new` で、今のスレッドの確保の回数（`GetThreadAllocationCount()`）を数える。doctest で、定常状態で確保しないことを確かめるのに使う。Runtime.exe の置き換えはこれとは別に作る（テストの exe にグローバルの置き換えを 2 つ置かない） |
 
 - 置き換えた `operator new` は、確保に失敗したら `std::set_new_handler` の処理（`SDEngine::InstallOutOfMemoryHandler()`。D-ENG-49）を呼ぶ標準の動きを保つ。
 - 呼び出し履歴を残す処理そのものが確保するので、数える処理の中で数え直さないようにする。
@@ -37,15 +38,15 @@
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. 各シーンで、60 捨て 600 の回数が 0 | `Tests\RunTests.bat Release` のヒープ確保の節。シーンごとに回数が出る | `Build/test-results.txt` のシーンごとの行 |
-| 2. `operator new` と ImGui を数える | 検証のエージェントが、毎フレーム確保するダミーのシステムを一時的に足して回し、回数が 0 でなくなることを確かめて戻す。ImGui が入ったら（FR-SV-02。03）、ImGui の確保も数えられることを同じように確かめる | `Build/test-results.txt` の 2 回分の行 |
-| 3. Release で判定、Debug は参考 | `Tests\RunTests.bat Debug` で、回数が参考として書かれ、判定（PASS / FAIL）に使われない | `Build/test-results.txt` |
-| 4. 0 でないときは呼び出し履歴を出して FAIL | 2 のダミーで、ダミーの関数名を含む呼び出し履歴が出て FAIL になる | `Build/test-log.txt` の呼び出し履歴 |
+| 1. 各シーンで、60 捨て 600 の回数が 0 | まとまりの終わりに、判定のスクリプトを Release で回す（D-TST-24）。シーンごとに回数が出る | スクリプトの出力のシーンごとの行 |
+| 2. `operator new` と ImGui を数える | 検証のエージェントが、毎フレーム確保するダミーのシステムを一時的に足して回し、回数が 0 でなくなることを確かめて戻す。ImGui が入ったら（FR-SV-02。03）、ImGui の確保も数えられることを同じように確かめる | スクリプトの出力の 2 回分の行 |
+| 3. Release で判定、Debug は参考 | 判定のスクリプトを Debug の Runtime.exe でも回し、回数が参考として書かれ、判定（PASS / FAIL）に使われない | スクリプトの出力 |
+| 4. 0 でないときは呼び出し履歴を出して FAIL | 2 のダミーで、ダミーの関数名を含む呼び出し履歴が出て FAIL になる | スクリプトの出力の呼び出し履歴 |
 
 ### いつから、どう守り続けるか
 
 - 始まり: 「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01）と「システムの自己登録と毎フレーム実行」（FR-ECS-03。03）ができたところから。
-- 続け方: 毎フレームの処理（ECS のシステム、RenderGraph の組み立てと実行、描画パス、ビューポートの ImGui）を足すたびに、Release の `RunTests.bat` で 0 を保つ。ImGui は「ビューポート内オーバーレイ表示」（FR-SV-02。03）から数える。テストシーンを足すと（FR-TST-04）、そのシーンも数える。
+- 続け方: 毎フレームの処理（ECS のシステム、RenderGraph の組み立てと実行、描画パス、ビューポートの ImGui）を足すたびに、まとまりの終わりの判定のスクリプト（Release の Runtime.exe）で 0 を保つ（D-TST-24）。まとまりの終わりの Release の `RunTests.bat` は、ビルドと単体テストだけのまま（D-PH-51）。ImGui は「ビューポート内オーバーレイ表示」（FR-SV-02。03）から数える。テストシーンを足すと（FR-TST-04）、そのシーンも数える。
 - 足りなくなっても、フレーム用のアロケータ（`std::pmr` など）は今は入れない。計測で足りないと分かったときに利用者と考える（D-ENG-37）。
 
 ### 先に要るもの
@@ -57,3 +58,5 @@
 
 1. 新しいビルドの構成や計測専用の exe は作らず、置き換えを Runtime.exe に入れ、ヘッドレス実行に `--count-allocations`（D-EDT-16）を付けたときだけ数える。指定が無いときは数えない（呼び出し履歴も取らない）。
 2. FR-SV-02（03）のあとは、ヘッドレスでも ImGui のオーバーレイを描いて数える。描く指定は新しい引数を作らず、`--count-allocations` の実行で描く。
+
+- 2026-12-01 の追記: 判定は `RunTests.bat` に入れず、まとまりの終わりの専用のスクリプトで、Release の Runtime.exe を動かして行う（D-TST-24）。2026-12-01 の時点で、Runtime.exe の `--count-allocations` はまだ無い。
