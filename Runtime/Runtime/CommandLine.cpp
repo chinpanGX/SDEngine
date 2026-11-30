@@ -132,6 +132,10 @@ namespace SDEngine
             {
                 options.no_embed = true;
             }
+            else if (argument == "--print-environment")
+            {
+                options.print_environment = true;
+            }
             else if (argument == "--test-mode")
             {
                 options.test_mode = true;
@@ -192,9 +196,8 @@ namespace SDEngine
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
-                     argument == "--camera-motion" || argument == "--render-scale" ||
-                     argument == "--upscaler" || argument == "--variant-tolerance" ||
-                     argument == "--render-pipeline-asset")
+                     argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
+                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)

@@ -291,6 +291,7 @@
     <ClCompile Include="Scene\EntityPickIdTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\RaytracingTierTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\SwapChainResizeTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
@@ -337,6 +338,7 @@
   <ItemGroup>
     <ClInclude Include="Asset\VrmTestHelpers.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="Common\RaytracingSupport.h" />
     <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\ExposureReport.h" />

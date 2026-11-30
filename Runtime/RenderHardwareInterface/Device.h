@@ -58,6 +58,10 @@ namespace SDEngine::RenderHardwareInterface
         // Enhanced Barriers を使えるか（D3D12_OPTIONS12 の EnhancedBarriersSupported）。
         [[nodiscard]] bool SupportsEnhancedBarriers() const noexcept;
 
+        // DXR の段階（D3D12_OPTIONS5 の RaytracingTier。D3D12_RAYTRACING_TIER の値: 0 は非対応、10 は 1.0、11
+        // は 1.1）。 ヘッダに d3d12.h を入れないため、列挙型ではなく整数で返す。
+        [[nodiscard]] uint32_t GetRaytracingTier() const noexcept;
+
         // commands は End で閉じてから渡す。
         [[nodiscard]] Result<void> ExecuteAndWait(CommandList& commands);
         [[nodiscard]] Result<void> WaitForIdle();
@@ -77,6 +81,7 @@ namespace SDEngine::RenderHardwareInterface
         std::string driver_version;
         uint32_t debug_callback_cookie = 0;
         bool supports_enhanced_barriers = false;
+        uint32_t raytracing_tier = 0;
 
       public:
         // Debug Layer のコールバック（.cpp の関数）が数えるので公開する。

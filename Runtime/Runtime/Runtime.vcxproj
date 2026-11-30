@@ -76,6 +76,7 @@
     <ClCompile Include="App\FrameSetup.cpp" />
     <ClCompile Include="App\HeadlessReports.cpp" />
     <ClCompile Include="App\HeadlessRun.cpp" />
+    <ClCompile Include="App\PrintEnvironment.cpp" />
     <ClCompile Include="App\ProtocolEmitter.cpp" />
     <ClCompile Include="App\ScenePicking.cpp" />
     <ClCompile Include="App\RuntimeApp.cpp" />
@@ -102,6 +103,7 @@
     <ClInclude Include="App\FrameSetup.h" />
     <ClInclude Include="App\HeadlessReports.h" />
     <ClInclude Include="App\HeadlessRun.h" />
+    <ClInclude Include="App\PrintEnvironment.h" />
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />
     <ClInclude Include="App\SceneViewTools.h" />

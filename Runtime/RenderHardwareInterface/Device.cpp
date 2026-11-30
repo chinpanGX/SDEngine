@@ -56,6 +56,20 @@ namespace SDEngine::RenderHardwareInterface
             return options.EnhancedBarriersSupported != FALSE;
         }
 
+        // DXR の Tier（D3D12_RAYTRACING_TIER の値。0 は非対応、11 が 1.1）。結果を起動ログに 1 行書く（NFR-01）。
+        uint32_t QueryRaytracingTier(ID3D12Device& device)
+        {
+            D3D12_FEATURE_DATA_D3D12_OPTIONS5 options = {};
+            if (FAILED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options, sizeof(options))))
+            {
+                LogWarning("RaytracingTier を問い合わせられない（DXR は非対応として扱う）");
+                return 0;
+            }
+            const auto tier = static_cast<uint32_t>(options.RaytracingTier);
+            LogInfo(std::format("RaytracingTier: {}.{}", tier / 10, tier % 10));
+            return tier;
+        }
+
         std::string_view SeverityName(D3D12_MESSAGE_SEVERITY severity)
         {
             switch (severity)
@@ -231,6 +245,7 @@ namespace SDEngine::RenderHardwareInterface
 
         LogBindlessSupport(*device->device.Get());
         device->supports_enhanced_barriers = QueryEnhancedBarriersSupport(*device->device.Get());
+        device->raytracing_tier = QueryRaytracingTier(*device->device.Get());
 
         DXGI_ADAPTER_DESC1 adapter_desc = {};
         device->adapter->GetDesc1(&adapter_desc);
@@ -306,6 +321,11 @@ namespace SDEngine::RenderHardwareInterface
     bool Device::SupportsEnhancedBarriers() const noexcept
     {
         return this->supports_enhanced_barriers;
+    }
+
+    uint32_t Device::GetRaytracingTier() const noexcept
+    {
+        return this->raytracing_tier;
     }
 
     std::string_view Device::GetAdapterName() const noexcept
