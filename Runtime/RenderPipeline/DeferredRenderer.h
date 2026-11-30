@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <span>
 #include <vector>
@@ -71,6 +72,10 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] Result<void> SetDiffuseModel(RenderHardwareInterface::Device& device, DiffuseModel diffuse_model);
         // トゥーン（MToon）の画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定）。次の Render から効く。
         void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept;
+        // Render Pipeline Asset の Default Profile の引き先（D-PH-63）。Render のたびに呼び、返す Profile をシーンの
+        // Volume のブレンドの下に敷く。関数が無いか nullptr を返すときは Default Profile 無し。返す Profile は、
+        // この renderer より長く残す。
+        void SetDefaultVolumeProfileProvider(std::function<const VolumeProfile*()> provider);
         DeferredRenderer(const DeferredRenderer&) = delete;
         DeferredRenderer& operator=(const DeferredRenderer&) = delete;
 
@@ -167,8 +172,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<SkinningPass> skinning;
         ToonDrawList toon_list;
         // シーンの Volume をカメラの位置でブレンドする（空気遠近を掛けるかの判定に使う）。
-        // Render Pipeline Asset の Default Profile は、ここには届いていない。
         VolumeManager scene_volume_manager;
+        std::function<const VolumeProfile*()> default_profile_provider;
         VolumeStack scene_volume_stack;
         // 捨てた数の読み戻しの枠を回す。
         uint32_t frame_count = 2;

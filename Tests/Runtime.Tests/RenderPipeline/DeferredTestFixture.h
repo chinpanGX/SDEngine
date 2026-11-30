@@ -188,6 +188,12 @@ namespace SDEngine::Tests
             this->renderer->SetToonScreenSpaceReceive(receive_ssao, receive_ssr);
         }
 
+        // Render Pipeline Asset の Default Profile の引き先（DeferredRenderer に渡す）。
+        void SetDefaultVolumeProfileProvider(std::function<const RenderPipeline::VolumeProfile*()> provider)
+        {
+            this->renderer->SetDefaultVolumeProfileProvider(std::move(provider));
+        }
+
         ~DeferredFixture()
         {
             // 記録済みのコマンドを GPU が終えてから、リソースを壊す。

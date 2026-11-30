@@ -1499,6 +1499,9 @@ namespace SDEngine::RenderPipeline
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
             const auto& eye = view.camera->position;
+            // Render Pipeline Asset の Default Profile を、シーンの Volume の下に敷く（D-PH-63）。
+            this->scene_volume_manager.SetDefaultProfile(
+                this->default_profile_provider ? this->default_profile_provider() : nullptr);
             this->scene_volume_manager.Update(this->scene_volume_stack, scene.volumes, Vector3{eye.x, eye.y, eye.z},
                                               LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
             d.aerial_perspective_enabled =
@@ -1691,5 +1694,10 @@ namespace SDEngine::RenderPipeline
     {
         this->data.toon_receive_ssao = receive_ssao;
         this->data.toon_receive_ssr = receive_ssr;
+    }
+
+    void DeferredRenderer::SetDefaultVolumeProfileProvider(std::function<const VolumeProfile*()> provider)
+    {
+        this->default_profile_provider = std::move(provider);
     }
 }
