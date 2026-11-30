@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "70604358eef8543f";
+    public const string ProtocolHash = "26e84f69ee12c646";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -858,6 +858,12 @@ public sealed record Picked
 
     [JsonPropertyName("shift")]
     public bool Shift { get; init; } = false;
+
+    [JsonPropertyName("x")]
+    public int X { get; init; } = 0;
+
+    [JsonPropertyName("y")]
+    public int Y { get; init; } = 0;
 }
 
 public sealed record PixCaptured

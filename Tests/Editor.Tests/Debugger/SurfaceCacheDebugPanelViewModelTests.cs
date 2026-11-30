@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Debugger;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.SceneView;
@@ -27,13 +29,17 @@ public sealed class SurfaceCacheDebugPanelViewModelTests
         Assert.Equal(0.309f, graph.Points[^1], 5);
     }
 
+    private static Picked Click(int x, int y, string? guid = null) =>
+        new() { Guid = guid is null ? null : JsonValue.Create(guid), X = x, Y = y };
+
     [Fact]
     public void ClickingTheSceneViewWritesTheSelectedPixelWithTwoDebugSetWidgets()
     {
         var fixture = CreateFixture();
         var handler = new ScenePickHandler(new SelectionService(), () => true, fixture.Debugger);
 
-        handler.OnClicked(128, 160);
+        // 何にも当たらなかったクリックでも、座標は書く（D-EDT-40）。
+        handler.OnPicked(Click(128, 160));
 
         var sent = fixture.Channel.Sent<DebugSetWidget>();
         Assert.Equal(2, sent.Count);
@@ -42,12 +48,40 @@ public sealed class SurfaceCacheDebugPanelViewModelTests
     }
 
     [Fact]
+    public void ClickingAnEntityAlsoWritesTheSelectedPixelAndSelectsIt()
+    {
+        var fixture = CreateFixture();
+        var selection = new SelectionService();
+        var id = EntityId.NewId();
+        var handler = new ScenePickHandler(selection, () => true, fixture.Debugger);
+
+        handler.OnPicked(Click(3, 4, id.ToString()));
+
+        Assert.Equal(2, fixture.Channel.Sent<DebugSetWidget>().Count);
+        Assert.Equal(id, selection.Primary);
+    }
+
+    [Fact]
+    public void ClickingWhileTheGiPanelIsNotOpenSendsNothing()
+    {
+        var hidden = CreateFixture();
+        hidden.Debugger.IsVisible = false;
+        new ScenePickHandler(new SelectionService(), () => true, hidden.Debugger).OnPicked(Click(1, 2));
+        Assert.Empty(hidden.Channel.Sent<DebugSetWidget>());
+
+        var otherTab = CreateFixture();
+        otherTab.Debugger.SelectedPanel = null;
+        new ScenePickHandler(new SelectionService(), () => true, otherTab.Debugger).OnPicked(Click(1, 2));
+        Assert.Empty(otherTab.Channel.Sent<DebugSetWidget>());
+    }
+
+    [Fact]
     public void ClickingWhileDisconnectedSendsNothing()
     {
         var fixture = CreateFixture();
         var handler = new ScenePickHandler(new SelectionService(), () => false, fixture.Debugger);
 
-        handler.OnClicked(1, 2);
+        handler.OnPicked(Click(1, 2));
 
         Assert.Empty(fixture.Channel.Sent<DebugSetWidget>());
     }

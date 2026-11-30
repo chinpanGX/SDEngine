@@ -8,7 +8,7 @@ using SDEngine.Editor.Core.Sync;
 namespace SDEngine.Editor.Core.SceneView;
 
 /// <summary>
-/// ランタイムのクリック選択の結果（<c>Picked</c>）を、<see cref="SelectionService"/> に反映する。
+/// ランタイムのクリック選択の結果（<c>Picked</c>）を、<see cref="SelectionService"/> に反映する。GI パネルが開いていれば、クリックした画素を選んだ画素に書く。
 /// 修飾キーなしは置き換え、Ctrl か Shift は追加（すでに選ばれているものは外す。Unity と同じ）。修飾キーなしで何も無い所なら、選択を空にする。
 /// ランタイムが止まっている（つながっていない）あいだは何もしない。
 /// 追加と外すは <see cref="SelectionService.Toggle"/> で行う。UI スレッドで使う。
@@ -21,7 +21,7 @@ public sealed class ScenePickHandler
 
     /// <param name="selection">選択。</param>
     /// <param name="connected">ランタイムにつながっているか。false のあいだは、<see cref="OnPicked"/> は何もしない。</param>
-    /// <param name="debugger">GI パネルの選んだ画素を書く先。null なら <see cref="OnClicked"/> は何もしない。</param>
+    /// <param name="debugger">GI パネルの選んだ画素を書く先。null なら書かない。</param>
     public ScenePickHandler(SelectionService selection, Func<bool> connected, RenderingDebuggerViewModel? debugger = null)
     {
         _selection = selection;
@@ -34,32 +34,26 @@ public sealed class ScenePickHandler
     public const string SelectedPixelXWidget = "selectedPixelX";
     public const string SelectedPixelYWidget = "selectedPixelY";
 
-    /// <summary>
-    /// Scene View でクリックした画素（ビューの左上が原点）を、GI パネルの選んだ画素として 2 つの <c>DebugSetWidget</c> で書く（FR-DBG-11）。
-    /// つながっていなければ何もしない。
-    /// </summary>
-    public void OnClicked(int x, int y)
-    {
-        if (!_connected() || _debugger is null)
-        {
-            return;
-        }
-        _debugger.SetWidgetValue(GiPanelName, SelectedPixelXWidget, JsonValue.Create(x));
-        _debugger.SetWidgetValue(GiPanelName, SelectedPixelYWidget, JsonValue.Create(y));
-    }
-
     /// <summary><see cref="Picked"/> の受け手として、<paramref name="router"/> に登録する。</summary>
     public void Attach(RuntimeEventRouter router)
     {
         router.Register<Picked>(OnPicked);
     }
 
-    /// <summary>クリック選択の結果を、選択に反映する。つながっていなければ何もしない。</summary>
+    /// <summary>
+    /// クリック選択の結果を、選択に反映する。つながっていなければ何もしない。
+    /// GI パネルが開いているときは、クリックした画素（何にも当たらなくても）を、選んだ画素として 2 つの <c>DebugSetWidget</c> で書く（FR-DBG-11、D-EDT-40）。
+    /// </summary>
     public void OnPicked(Picked message)
     {
         if (!_connected())
         {
             return;
+        }
+        if (_debugger is { IsVisible: true, SelectedPanel.Name: GiPanelName })
+        {
+            _debugger.SetWidgetValue(GiPanelName, SelectedPixelXWidget, JsonValue.Create(message.X));
+            _debugger.SetWidgetValue(GiPanelName, SelectedPixelYWidget, JsonValue.Create(message.Y));
         }
         var additive = message.Ctrl || message.Shift;
         // guid は、何も無い画素のとき JSON の null（文字列でなければ、何も無いものとして扱う）。

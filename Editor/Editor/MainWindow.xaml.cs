@@ -124,8 +124,6 @@ public partial class MainWindow : Window
         playValues.Attach(_events, playback);
         // Scene View: 入れ物の HWND をランタイムに渡し、子ウィンドウが受けたフォーカスと Ctrl+Z を受ける。パネルを閉じても、持ち続ける。
         sceneView.Attach(_events, new WpfEditorFocus(new FocusedTextCommitter()));
-        // クリック選択:ランタイムの Picked を選択に反映する。つながっていない（ランタイムが止まっている）あいだは何もしない。
-        new ScenePickHandler(Selection, () => connection.State == ConnectionState.Connected).Attach(_events);
         // 選択の共有:消えたエンティティを選択から外し、選択の変更を SetSelection でランタイムへ送る（つながっていないあいだは送らず、つないだとき送り直す）。
         _selectionPruner = new SelectionPruner(Scene, Selection);
         _selectionSync = new SelectionSync(Selection, connection.Channel);
@@ -282,6 +280,8 @@ public partial class MainWindow : Window
         // Rendering Debugger:ランタイムが登録したパネルを、つないだあとに取る。パネルを閉じても、持ち続ける。
         var debugger = new RenderingDebuggerViewModel(connection.Channel);
         debugger.Attach(_events);
+        // クリック選択:ランタイムの Picked を選択に反映し、GI パネルが開いていれば選んだ画素に書く。つながっていない（ランタイムが止まっている）あいだは何もしない。
+        new ScenePickHandler(Selection, () => connection.State == ConnectionState.Connected, debugger).Attach(_events);
         // Lighting:パネルを閉じても持ち続け、窓を閉じるときに購読を外す。
         // Realtime GI の節は、Rendering Debugger の GI パネルの値と購読を共にする（FR-LGT-02）。
         var realtimeGi = new RealtimeGiViewModel(debugger, _pipelineDocument, () => shellCommands.OpenPanel(SDEngine.Editor.Core.Layout.PanelIds.RenderingDebugger).Execute(null));
