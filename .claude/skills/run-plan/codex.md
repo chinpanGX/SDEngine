@@ -24,7 +24,7 @@ pwsh -NoProfile -File C:/Work/SDEngine/Tools/Invoke-CodexRequirement.ps1 -WorkTr
 
 ## まとまりの終わり
 
-まとまりの終わりのテスト（`Run-Tests.ps1`）、マージ、画像の承認（D-PH-55）は、SKILL.md の §3 のまま進める役が行う。テストが落ちたら、関係する要件を `-Note "続き: 直す内容: <落ちた項目と証拠>"` で動かす。
+まとまりの終わりのテスト（`Run-Tests.ps1`）、マージ、画像の承認の依頼（D-TST-26）は、SKILL.md の §3 のまま進める役が行う。テストが落ちたら、関係する要件を `-Note "続き: 直す内容: <落ちた項目と証拠>"` で動かす。
 
 ## ローカルの LLM に任せる軽い作業
 

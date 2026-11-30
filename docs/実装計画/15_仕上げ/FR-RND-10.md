@@ -35,8 +35,8 @@
 1. `AntiAliasingMode` に FXAA を足し、型情報と生成物を作り直す。テストを先に書く（下の 1、2、3）。
 2. `SelectFinalPassFeatures` を作り、`AntiAliasingModeTests` を通す。
 3. `Fxaa.hlsli`、`FinalFxaa.hlsl` と、Final pass の 2 つ目の描画を作る。
-4. `test_fxaa.scene` を作り、ヘッドレス実行で候補を作る（承認待ち）。
-5. `RunTests.bat` を回し、既定（TAA）の 06〜14 の画像テストが元の候補のまま通ることを確かめる（(c)。D-TST-12 の (1)）。
+4. `test_fxaa.scene` を作り、ヘッドレス実行で候補を作る。
+5. 既定（TAA）の 06〜14 の画像テストが元の候補（承認後は golden）のまま通ることを確かめる（(c)。D-TST-12 の (1)）。合否は、FLIP と RMSE を `Tests/Images/tolerances.json` の許容値と比べて自動で決める（D-TST-26）。`/run-plan` の中では画像テストを回さない（D-PH-54）。新しい候補は golden を作るときなので、利用者が承認する。進める役は、まとまりのマージ後に未承認の候補を一覧にして利用者に渡し、承認を待たずに次へ進む（D-TST-26）。
 
 ### テストコード
 
