@@ -74,6 +74,7 @@
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheFeature.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheSettings.h"
 #include "RenderPipeline/SurfaceCache/SurfaceCacheResolver.h"
@@ -1522,7 +1523,10 @@ namespace SDEngine::RenderPipeline
             {
                 for (const RenderFeatureEntry& feature : AutoRegistry<RenderFeatureEntry>::GetEntries())
                 {
-                    feature.add_passes(graph, depth, d);
+                    if (!this->IsRenderFeatureDisabled(feature.name))
+                    {
+                        feature.add_passes(graph, depth, d);
+                    }
                 }
             }
             // Render Feature（トゥーン）が Scene Color に描く不透明にも掛けるので、そのあと、Transparent の前に足す。
@@ -1643,8 +1647,8 @@ namespace SDEngine::RenderPipeline
         // と同じ）。
         const auto& state = stack.Get<SurfaceCacheGlobalIllumination>().state;
         if (this->scgi_unavailable || this->capture_device == nullptr || view.skip_render_features ||
-            !state.override_state || state.value != SurfaceCacheState::Enabled ||
-            !Rhi::SupportsRayQuery(*this->capture_device))
+            this->IsRenderFeatureDisabled(SurfaceCacheGIFeature::NAME) || !state.override_state ||
+            state.value != SurfaceCacheState::Enabled || !Rhi::SupportsRayQuery(*this->capture_device))
         {
             return {};
         }
@@ -1872,6 +1876,23 @@ namespace SDEngine::RenderPipeline
     {
         this->data.toon_receive_ssao = receive_ssao;
         this->data.toon_receive_ssr = receive_ssr;
+    }
+
+    void DeferredRenderer::SetRendererFeatures(std::span<const Asset::RendererFeatureDesc> features)
+    {
+        this->disabled_render_features.clear();
+        for (const Asset::RendererFeatureDesc& feature : features)
+        {
+            if (!feature.enabled)
+            {
+                this->disabled_render_features.push_back(feature.name);
+            }
+        }
+    }
+
+    bool DeferredRenderer::IsRenderFeatureDisabled(std::string_view name) const noexcept
+    {
+        return std::ranges::find(this->disabled_render_features, name) != this->disabled_render_features.end();
     }
 
     void DeferredRenderer::SetLightingMode(DeferredLightingMode mode) noexcept

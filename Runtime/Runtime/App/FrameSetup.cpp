@@ -271,6 +271,7 @@ namespace SDEngine::App
                 const auto& pipeline_desc = scene.render_pipeline_asset.GetDesc();
                 context.render.scene_view->deferred->SetToonScreenSpaceReceive(pipeline_desc.toon_receive_ssao,
                                                                                pipeline_desc.toon_receive_ssr);
+                context.render.scene_view->deferred->SetRendererFeatures(pipeline_desc.renderer_features);
             }
         }
         ApplyHdrOutput(context);

@@ -137,13 +137,25 @@ namespace SDEngine::RenderPipeline
         }
         else if (path == "m_RendererFeatures")
         {
-            if (value.is_array() &&
-                std::ranges::all_of(value, [](const nlohmann::json& item) { return item.is_string(); }))
+            // 要素は {"name": 文字列, "enabled": bool}（D-EDT-41）。名前だけの文字列は有効として読む。
+            const auto is_feature = [](const nlohmann::json& item) {
+                return item.is_string() || (item.is_object() && item.contains("name") && item["name"].is_string() &&
+                                            (!item.contains("enabled") || item["enabled"].is_boolean()));
+            };
+            if (value.is_array() && std::ranges::all_of(value, is_feature))
             {
                 next.renderer_features.clear();
                 for (const auto& item : value)
                 {
-                    next.renderer_features.push_back(item.get<std::string>());
+                    if (item.is_string())
+                    {
+                        next.renderer_features.push_back({.name = item.get<std::string>(), .enabled = true});
+                    }
+                    else
+                    {
+                        next.renderer_features.push_back(
+                            {.name = item["name"].get<std::string>(), .enabled = item.value("enabled", true)});
+                    }
                 }
                 ok = true;
             }

@@ -3,6 +3,8 @@
 #include <array>
 #include <memory>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "Core/Result.h"
@@ -76,6 +78,9 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] Result<void> SetDiffuseModel(RenderHardwareInterface::Device& device, DiffuseModel diffuse_model);
         // トゥーン（MToon）の画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定）。次の Render から効く。
         void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept;
+        // Render Pipeline Asset の Renderer Features（D-EDT-41）。enabled が false の Feature はパスを足さない。
+        // 並びに無い Feature は、いままでどおり足す。次の Render から効く。
+        void SetRendererFeatures(std::span<const Asset::RendererFeatureDesc> features);
         // Deferred Lighting が出す項（FR-GI-04。GI だけの画像は IndirectDiffuseOnly）。次の Render から効く。
         void SetLightingMode(DeferredLightingMode mode) noexcept;
         DeferredRenderer(const DeferredRenderer&) = delete;
@@ -142,6 +147,9 @@ namespace SDEngine::RenderPipeline
         DeferredRenderer(RenderHardwareInterface::DescriptorHeap& heap,
                          RenderHardwareInterface::FrameResources& frames);
 
+        // SetRendererFeatures で無効にした Feature か。
+        [[nodiscard]] bool IsRenderFeatureDisabled(std::string_view name) const noexcept;
+
         // scene のメッシュを、描く項目にして data.draws に入れ、物体の定数とフレームの定数をリングへ書く。
         // keep_ssr_history が true なら、TAA でなくても SSR のために履歴を作って残す。
         void PrepareDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
@@ -200,5 +208,7 @@ namespace SDEngine::RenderPipeline
         uint32_t scgi_sample_count = 0;
         // 作るのに失敗したら、毎フレームの作り直しとログを止める。
         bool scgi_unavailable = false;
+        // Render Pipeline Asset で無効にした Renderer Feature の名前（SetRendererFeatures）。
+        std::vector<std::string> disabled_render_features;
     };
 }

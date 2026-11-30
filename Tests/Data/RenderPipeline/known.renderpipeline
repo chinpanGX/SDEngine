@@ -19,5 +19,7 @@ MonoBehaviour:
   m_ToonReceiveSsao: 1
   m_ToonReceiveSsr: 0
   m_RendererFeatures:
-  - ToonFeature
-  - SurfaceCacheGiFeature
+  - name: ToonFeature
+    enabled: 1
+  - name: SurfaceCacheGiFeature
+    enabled: 0

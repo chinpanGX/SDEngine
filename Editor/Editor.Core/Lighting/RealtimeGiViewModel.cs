@@ -114,9 +114,9 @@ public sealed partial class RealtimeGiViewModel : ObservableObject, IDisposable
 
     private void UpdateRendererFeature()
     {
-        // アセットには機能ごとの有効・無効が無いので、並んでいれば Enabled、無ければ Not Added（Disabled は出ない）。
-        var listed = _pipeline?.Values.RendererFeatures.Contains(FeatureName) == true;
-        RendererFeatureText = listed ? "Enabled" : "Not Added";
+        // 並んでいなければ Not Added、有効の印が外れていれば Disabled、ほかは Enabled（D-EDT-41）。
+        var feature = _pipeline?.Values.RendererFeatures.FirstOrDefault(f => f.Name == FeatureName);
+        RendererFeatureText = feature is null ? "Not Added" : feature.Enabled ? "Enabled" : "Disabled";
     }
 
     private void UpdateValues()

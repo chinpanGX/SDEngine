@@ -40,7 +40,7 @@ namespace SDEngine::RenderPipeline
 
         // DocPatch の 1 項目の変更を入れる。path は YAML のキー名（m_Hdr、m_ShadowResolution など）、value はその値の
         // JSON （真偽は bool、数は number、Default Volume Profile は {"fileID", "guid"} か null、m_RendererFeatures
-        // は文字列の配列）。 知らない path、型の合わない value は、何も変えずに false。
+        // は {"name", "enabled"} の配列）。 知らない path、型の合わない value は、何も変えずに false。
         bool ApplyPatch(std::string_view path, const nlohmann::json& value);
 
         // SetDesc と ApplyPatch が成功するたびに増える。描画側が、変更に気づくための数。

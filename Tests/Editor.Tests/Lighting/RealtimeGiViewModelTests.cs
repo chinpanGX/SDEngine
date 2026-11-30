@@ -20,7 +20,7 @@ public sealed class RealtimeGiViewModelTests
         DebuggerFixture.CreateWithDefinitions(DebuggerFixture.ReadTestData("debug_panel_surface_cache.json"));
 
     private static RenderPipelineAssetDocument PipelineWith(params string[] features) =>
-        new(values: new RenderPipelineAssetValues { RendererFeatures = features });
+        new(values: new RenderPipelineAssetValues { RendererFeatures = [.. features.Select(name => new RendererFeature(name))] });
 
     [Fact]
     public void RealtimeGiShowsTheSameValuesAsTheGiPanel()
@@ -65,9 +65,23 @@ public sealed class RealtimeGiViewModelTests
         Assert.Equal("Not Added", realtimeGi.RendererFeatureText);
         Assert.Equal("Not Added", new RealtimeGiViewModel(fixture.Debugger, null).RendererFeatureText);
 
-        RenderPipelineAssetCommands.Set(pipeline, "Renderer Features", values => values with { RendererFeatures = ["Surface Cache GI"] }).Do();
+        RenderPipelineAssetCommands.Set(pipeline, "Renderer Features", values => values with { RendererFeatures = [new("Surface Cache GI")] }).Do();
 
         Assert.Equal("Enabled", realtimeGi.RendererFeatureText);
+    }
+
+    // D-EDT-41: アセットに並んでいて、有効の印が外れていれば Disabled を出す。
+    [Fact]
+    public void TheRendererFeatureIsDisabledWhenTheAssetMarksItDisabled()
+    {
+        var fixture = CreateFixture();
+        var pipeline = PipelineWith("Surface Cache GI");
+        var realtimeGi = new RealtimeGiViewModel(fixture.Debugger, pipeline);
+        Assert.Equal("Enabled", realtimeGi.RendererFeatureText);
+
+        RenderPipelineAssetCommands.Set(pipeline, "Renderer Features", values => values with { RendererFeatures = [new("Surface Cache GI", false)] }).Do();
+
+        Assert.Equal("Disabled", realtimeGi.RendererFeatureText);
     }
 
     [Fact]

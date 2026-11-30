@@ -52,6 +52,7 @@ namespace SDEngine::App
             }
             const auto& pipeline_desc = scene.render_pipeline_asset.GetDesc();
             (*deferred)->SetToonScreenSpaceReceive(pipeline_desc.toon_receive_ssao, pipeline_desc.toon_receive_ssr);
+            (*deferred)->SetRendererFeatures(pipeline_desc.renderer_features);
             auto materials =
                 RenderPipeline::MaterialCache::Create(render.scene_view->textures, scene.asset_registry,
                                                       scene.project_directory.value_or(std::filesystem::path()));

@@ -43,6 +43,16 @@ namespace SDEngine::Asset
         Burley = 1,
     };
 
+    // Renderer Feature の 1 つ（m_RendererFeatures の要素。D-EDT-41）。
+    // enabled が false の Feature は、パイプラインに足さない。
+    struct RendererFeatureDesc
+    {
+        std::string name;
+        bool enabled = true;
+
+        bool operator==(const RendererFeatureDesc&) const = default;
+    };
+
     // Render Pipeline Asset（.renderpipeline）を読んだ値。既定値は Inspector の図の値。
     // 動きにつなぐのは Shadows と Default Volume Profile
     // だけ。ほかは値を持つだけで、それぞれの機能を作るときにつなぐ。
@@ -71,9 +81,9 @@ namespace SDEngine::Asset
         bool toon_receive_ssao = false;
         bool toon_receive_ssr = false;
 
-        // Renderer Features の型名（YAML の m_RendererFeatures）。Toon と Surface Cache GI
+        // Renderer Features（YAML の m_RendererFeatures）。Toon と Surface Cache GI
         // は、それぞれの機能を作るときに足す。
-        std::vector<std::string> renderer_features;
+        std::vector<RendererFeatureDesc> renderer_features;
 
         // Upscaler Priority（YAML の upscalerPriority。RenderPipeline::UpscalerKind の値の並び）。
         // 既定は DLSS、FSR、XeSS、TAAU（FR-RND-08 決めたこと 4）。

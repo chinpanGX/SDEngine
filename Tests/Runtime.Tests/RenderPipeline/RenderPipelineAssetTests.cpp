@@ -97,6 +97,31 @@ TEST_CASE("RenderPipelineAsset ApplyPatch rejects an unknown path or a wrong typ
     CHECK(asset.GetRevision() == before);
 }
 
+// D-EDT-41: m_RendererFeatures の要素は {"name", "enabled"}。enabled
+// が無ければ有効。型の合わない要素があれば何も変えない。
+TEST_CASE("RenderPipelineAsset ApplyPatch sets m_RendererFeatures with the enabled flag")
+{
+    RenderPipeline::RenderPipelineAsset asset;
+    REQUIRE(asset.ApplyPatch("m_RendererFeatures",
+                             nlohmann::json::array({{{"name", "Toon (MToon)"}, {"enabled", true}},
+                                                    {{"name", "Surface Cache GI"}, {"enabled", false}},
+                                                    {{"name", "Other"}}})));
+    const auto& features = asset.GetDesc().renderer_features;
+    REQUIRE(features.size() == 3);
+    CHECK(features[0].name == "Toon (MToon)");
+    CHECK(features[0].enabled);
+    CHECK(features[1].name == "Surface Cache GI");
+    CHECK_FALSE(features[1].enabled);
+    CHECK(features[2].enabled);
+
+    const uint64_t before = asset.GetRevision();
+    CHECK_FALSE(
+        asset.ApplyPatch("m_RendererFeatures", nlohmann::json::array({{{"name", "Toon (MToon)"}, {"enabled", 1}}})));
+    CHECK_FALSE(asset.ApplyPatch("m_RendererFeatures", nlohmann::json::array({{{"enabled", true}}})));
+    CHECK(asset.GetDesc().renderer_features.size() == 3);
+    CHECK(asset.GetRevision() == before);
+}
+
 TEST_CASE("the Default Volume Profile of the asset reaches the VolumeManager")
 {
     constexpr std::string_view PROFILE_GUID = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1";
