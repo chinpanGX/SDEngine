@@ -11,10 +11,13 @@ namespace
     namespace AllocationCounting = SDEngine::AllocationCounting;
 
     // 呼び出し履歴に、確保した場所の関数名が出ることを確かめるため、インライン展開させない。
+    // Release では本体が末尾呼び出しになり、このフレームが消えるので、この関数だけ最適化を切る。
+#pragma optimize("", off)
     __declspec(noinline) void RecordFromCountingTestHelper()
     {
         AllocationCounting::RecordAllocation();
     }
+#pragma optimize("", on)
 }
 
 TEST_CASE("AllocationCounting does not count outside a region")
@@ -89,11 +92,10 @@ TEST_CASE("AllocationCounting finishes admitted records before EndRegion returns
 {
     std::atomic<bool> finished = false;
     AllocationCounting::BeginRegion();
-    std::thread worker([&finished]
-                       {
-                           RecordFromCountingTestHelper();
-                           finished.store(true);
-                       });
+    std::thread worker([&finished] {
+        RecordFromCountingTestHelper();
+        finished.store(true);
+    });
     while (!finished.load() && AllocationCounting::GetCount() == 0)
     {
         std::this_thread::yield();
