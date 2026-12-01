@@ -1,3 +1,4 @@
+#include <atomic>
 #include <string>
 #include <thread>
 
@@ -82,4 +83,27 @@ TEST_CASE("AllocationCounting counts allocations from other threads")
 
     CHECK(AllocationCounting::GetCount() == 1);
     CHECK(AllocationCounting::TakeStacktraces().size() == 1);
+}
+
+TEST_CASE("AllocationCounting finishes admitted records before EndRegion returns")
+{
+    std::atomic<bool> finished = false;
+    AllocationCounting::BeginRegion();
+    std::thread worker([&finished]
+                       {
+                           RecordFromCountingTestHelper();
+                           finished.store(true);
+                       });
+    while (!finished.load() && AllocationCounting::GetCount() == 0)
+    {
+        std::this_thread::yield();
+    }
+    AllocationCounting::EndRegion();
+    const auto count = AllocationCounting::GetCount();
+    const auto traces = AllocationCounting::TakeStacktraces();
+    worker.join();
+
+    CHECK(count == 1);
+    REQUIRE(traces.size() == 1);
+    CHECK_FALSE(traces.front().empty());
 }

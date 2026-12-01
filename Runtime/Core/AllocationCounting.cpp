@@ -10,7 +10,10 @@ namespace SDEngine::AllocationCounting
     namespace
     {
         // operator new から呼ばれるので、ここの状態は確保なしで読み書きできるものにする。
-        std::atomic<bool> counting = false;
+        // 最下位ビットを受付中の印にし、受付の確認と記録中の人数の加算を不可分にする。
+        constexpr uint64_t OPEN = 1;
+        constexpr uint64_t ONE_RECORDER = 2;
+        std::atomic<uint64_t> region_state = 0;
         std::atomic<uint64_t> count = 0;
         std::mutex stacktraces_mutex;
         std::vector<std::stacktrace> stacktraces;
@@ -27,25 +30,34 @@ namespace SDEngine::AllocationCounting
             stacktraces.reserve(MAX_STACKTRACES);
         }
         count.store(0);
-        counting.store(true);
+        region_state.store(OPEN);
     }
 
     void EndRegion() noexcept
     {
-        counting.store(false);
+        auto pending = region_state.fetch_and(~OPEN) & ~OPEN;
+        while (pending != 0)
+        {
+            region_state.wait(pending);
+            pending = region_state.load();
+        }
     }
 
     bool IsCounting() noexcept
     {
-        return counting.load();
+        return (region_state.load() & OPEN) != 0;
     }
 
     void RecordAllocation() noexcept
     {
-        if (!counting.load(std::memory_order_relaxed) || recording)
+        auto state = region_state.load(std::memory_order_relaxed);
+        do
         {
-            return;
-        }
+            if ((state & OPEN) == 0 || recording)
+            {
+                return;
+            }
+        } while (!region_state.compare_exchange_weak(state, state + ONE_RECORDER));
         count.fetch_add(1);
         recording = true;
         try
@@ -62,6 +74,10 @@ namespace SDEngine::AllocationCounting
             // 呼び出し元が取れなくても、数は数えてあるので合否は変わらない。
         }
         recording = false;
+        if (region_state.fetch_sub(ONE_RECORDER) == ONE_RECORDER)
+        {
+            region_state.notify_all();
+        }
     }
 
     uint64_t GetCount() noexcept

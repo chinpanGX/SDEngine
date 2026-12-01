@@ -1258,7 +1258,16 @@ namespace SDEngine
                 // になる）。
                 if (request.camera_motion && frame >= 1)
                 {
-                    MoveDrawnCamera(scene, *request.camera_motion);
+                    auto motion = *request.camera_motion;
+                    // 長時間の確保計測でも被写体を視野に保つため、画像テストの最初の2位置を往復する。
+                    if (request.count_allocations && frame % 2 == 0)
+                    {
+                        for (float& component : motion)
+                        {
+                            component = -component;
+                        }
+                    }
+                    MoveDrawnCamera(scene, motion);
                 }
                 if (request.fixed_delta)
                 {

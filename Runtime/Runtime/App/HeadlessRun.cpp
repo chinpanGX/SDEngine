@@ -281,7 +281,7 @@ namespace SDEngine::App
         {
             const uint64_t allocation_count = SDEngine::AllocationCounting::GetCount();
             SDEngine::LogInfo(std::format("allocation_count={}", allocation_count));
-            if (allocation_count != 0)
+            if (!SDEngine::IS_DEBUG && allocation_count != 0)
             {
                 for (const std::stacktrace& stacktrace : SDEngine::AllocationCounting::TakeStacktraces())
                 {

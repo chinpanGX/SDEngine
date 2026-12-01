@@ -36,7 +36,7 @@ namespace
         {
             return AllocateOrThrow(allocate);
         }
-        catch (const std::bad_alloc&)
+        catch (...)
         {
             return nullptr;
         }

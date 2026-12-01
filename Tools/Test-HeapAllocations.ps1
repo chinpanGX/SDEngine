@@ -11,7 +11,7 @@
 #   Release: one [PASS] / [FAIL] / [SKIP] line per scene on stdout. FAIL when the count is not 0; the call stacks
 #            Runtime.exe printed go to stderr.
 #   Debug:   one [INFO] line per scene with the count, for reference only (the Debug STL allocates, D-ENG-40).
-# Exit code: 1 only when a Release scene FAILs.
+# Exit code: 1 for a failed measurement in either build or a nonzero Release count.
 param(
     [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release',
     [string[]]$Scenes = @(),
@@ -23,8 +23,10 @@ $ErrorActionPreference = 'Stop'
 if ($WorkTree -eq '') {
     $WorkTree = Split-Path -Parent $PSScriptRoot
 }
+$WorkTree = (Resolve-Path -LiteralPath $WorkTree).Path
 $runtime = Join-Path $WorkTree "Build\bin\$Configuration\Runtime.exe"
 $failed = $false
+Push-Location -LiteralPath $WorkTree
 try {
     if (-not (Test-Path -LiteralPath $runtime)) {
         Write-Output "[FAIL] L2 heap-allocations - $runtime is not built"
@@ -44,9 +46,18 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw 'Make-ToonOutlineVariants.ps1 failed'
     }
+    $images = (Get-Content -LiteralPath (Join-Path $WorkTree 'Tests\Images\manifest.json') -Raw -Encoding UTF8 |
+        ConvertFrom-Json).images
     foreach ($scene in $Scenes) {
         $label = "L2 heap-allocations $scene ($Configuration)"
-        $output = & $runtime --scene $scene --count-allocations 2>&1 | ForEach-Object { "$_" }
+        $sceneArgs = @($images.$scene.args | Where-Object { $null -ne $_ })
+        $frameIndex = [array]::IndexOf($sceneArgs, '--frames')
+        if ($frameIndex -ge 0) {
+            $sceneArgs[$frameIndex + 1] = '660'
+        } else {
+            $sceneArgs += @('--frames', '660')
+        }
+        $output = & $runtime --scene $scene @sceneArgs --count-allocations 2>&1 | ForEach-Object { "$_" }
         $exitCode = $LASTEXITCODE
         if ($exitCode -eq 5) {
             Write-Output "[SKIP] $label - missing data or unsupported feature (exit code 5)"
@@ -54,17 +65,13 @@ try {
         }
         $match = $output | Select-String -Pattern 'allocation_count=(\d+)' | Select-Object -Last 1
         if ($null -eq $match) {
-            if ($Configuration -eq 'Debug') {
-                Write-Output "[INFO] $label - no count (exit code $exitCode), reference only"
-                continue
-            }
             $failed = $true
             Write-Output "[FAIL] $label - no count (exit code $exitCode)"
             $output | ForEach-Object { [Console]::Error.WriteLine($_) }
             continue
         }
         $count = [uint64]$match.Matches[0].Groups[1].Value
-        if ($Configuration -eq 'Debug') {
+        if ($Configuration -eq 'Debug' -and $exitCode -eq 0) {
             Write-Output "[INFO] $label - allocation_count=$count (reference only, D-ENG-40)"
             continue
         }
@@ -79,6 +86,8 @@ try {
 } catch {
     Write-Output "[FAIL] L2 heap-allocations - $($_.Exception.Message)"
     exit 1
+} finally {
+    Pop-Location
 }
 if ($failed) {
     exit 1
