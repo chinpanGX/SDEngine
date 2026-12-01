@@ -202,7 +202,8 @@ namespace SDEngine
                      argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
                      argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
-                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset")
+                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset" ||
+                     argument == "--time-of-day" || argument == "--indirect-diffuse-frames")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -268,6 +269,28 @@ namespace SDEngine
                         return std::unexpected(std::format("--day-length の値が正の数でない: {}", *value));
                     }
                     options.day_length = seconds;
+                }
+                else if (argument == "--time-of-day")
+                {
+                    double time = 0.0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), time);
+                    if (error != std::errc() || end != value->data() + value->size() || !std::isfinite(time) ||
+                        time < 0.0 || time > 1.0)
+                    {
+                        return std::unexpected(std::format("--time-of-day の値が 0〜1 の数でない: {}", *value));
+                    }
+                    options.fixed_time_of_day = time;
+                }
+                else if (argument == "--indirect-diffuse-frames")
+                {
+                    uint32_t frames = 0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), frames);
+                    if (error != std::errc() || end != value->data() + value->size() || frames == 0)
+                    {
+                        return std::unexpected(
+                            std::format("--indirect-diffuse-frames の値が 1 以上の整数でない: {}", *value));
+                    }
+                    options.indirect_diffuse_frames = frames;
                 }
                 else if (argument == "--frame-stats")
                 {
@@ -560,6 +583,14 @@ namespace SDEngine
         if (options.day_length && !options.scene)
         {
             return std::unexpected("--day-length は --scene と一緒に使う");
+        }
+        if (options.fixed_time_of_day && !options.scene)
+        {
+            return std::unexpected("--time-of-day は --scene と一緒に使う");
+        }
+        if (options.indirect_diffuse_frames > 0 && !(options.scene && options.capture_path))
+        {
+            return std::unexpected("--indirect-diffuse-frames は --scene と --capture と一緒に使う");
         }
         if (options.frame_stats_path && !(options.scene && options.play))
         {

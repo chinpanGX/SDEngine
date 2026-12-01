@@ -17,7 +17,7 @@ namespace SDEngine::Tests
     namespace
     {
         constexpr const char* CHILD_ENVIRONMENT_VARIABLE = "SDENGINE_CHILD_TEST";
-        constexpr DWORD TIMEOUT_MILLISECONDS = 30'000;
+        constexpr uint32_t TIMEOUT_MILLISECONDS = 30'000;
 
         ChildProcessResult Fail(std::string message)
         {
@@ -25,7 +25,7 @@ namespace SDEngine::Tests
         }
 
         // mark_as_test_case が true のときは、環境変数で子プロセスに印を付ける（PrepareChildTestCase が見る）。
-        ChildProcessResult RunCommandLine(std::string command, bool mark_as_test_case)
+        ChildProcessResult RunCommandLine(std::string command, bool mark_as_test_case, uint32_t timeout_milliseconds)
         {
             SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
             HANDLE read_pipe = nullptr;
@@ -74,7 +74,7 @@ namespace SDEngine::Tests
                 }
             });
 
-            const bool timed_out = WaitForSingleObject(process.hProcess, TIMEOUT_MILLISECONDS) == WAIT_TIMEOUT;
+            const bool timed_out = WaitForSingleObject(process.hProcess, timeout_milliseconds) == WAIT_TIMEOUT;
             if (timed_out)
             {
                 TerminateProcess(process.hProcess, 1);
@@ -109,17 +109,24 @@ namespace SDEngine::Tests
 
         // cmd を通さずに起動するので、引用符や % の扱いに気を付けなくてよい。
         return RunCommandLine(
-            std::format(R"("{}" --test-case="{}" --no-skip --no-breaks)", exe_path.data(), test_case_name), true);
+            std::format(R"("{}" --test-case="{}" --no-skip --no-breaks)", exe_path.data(), test_case_name), true,
+            TIMEOUT_MILLISECONDS);
     }
 
     ChildProcessResult RunChildProcess(const std::filesystem::path& exe_path, std::span<const std::string> arguments)
+    {
+        return RunChildProcess(exe_path, arguments, TIMEOUT_MILLISECONDS);
+    }
+
+    ChildProcessResult RunChildProcess(const std::filesystem::path& exe_path, std::span<const std::string> arguments,
+                                       uint32_t timeout_milliseconds)
     {
         std::string command = std::format(R"("{}")", exe_path.string());
         for (const std::string& argument : arguments)
         {
             command += std::format(R"( "{}")", argument);
         }
-        return RunCommandLine(std::move(command), false);
+        return RunCommandLine(std::move(command), false, timeout_milliseconds);
     }
 
     bool PrepareChildTestCase()

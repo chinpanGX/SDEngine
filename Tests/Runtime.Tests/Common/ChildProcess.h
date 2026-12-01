@@ -25,6 +25,11 @@ namespace SDEngine::Tests
     [[nodiscard]] ChildProcessResult RunChildProcess(const std::filesystem::path& exe_path,
                                                      std::span<const std::string> arguments);
 
+    // 上と同じで、打ち切るまでの時間を渡す（長い描画を待つテスト用）。
+    [[nodiscard]] ChildProcessResult RunChildProcess(const std::filesystem::path& exe_path,
+                                                     std::span<const std::string> arguments,
+                                                     uint32_t timeout_milliseconds);
+
     // 子プロセスで実行するテストケースの最初に呼ぶ。子プロセスでなければ false を返すので、何もせずに戻る
     // （--no-skip を付けて手で実行したときに、テスト全体が止まらないように）。
     // 子プロセスなら、doctest が差し替えた abort の扱い（SIGABRT の処理、abort の表示、エラーの表示）を既定に戻す。

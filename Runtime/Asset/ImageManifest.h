@@ -21,6 +21,9 @@ namespace SDEngine::Asset
         std::vector<std::string> args;
         // 描くシーンの名前。省略（空）のときは画像の名前と同じ。
         std::string scene;
+        // 画像の種類。省略（空）は L2 で描き直して比べる画像。"reference" は L2 で描き直さず、テストが読むだけの
+        // 正解画像（パストレーサの .pfm と、その表示用の PNG。FR-DEMO-02 の決めたこと 5）。
+        std::string kind;
     };
 
     class ImageManifest

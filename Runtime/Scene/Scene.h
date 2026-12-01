@@ -69,6 +69,17 @@ namespace SDEngine::Scene
             this->render_settings = settings;
         }
 
+        // 固定した Time Of Day の時刻（FR-DEMO-02）。値があるあいだ、TimeOfDaySystem は時刻を進めず、この値にする。
+        // ヘッドレスの検証のための状態で、シーンのファイルには書かない。
+        [[nodiscard]] std::optional<float> GetFixedTimeOfDay() const noexcept
+        {
+            return this->fixed_time_of_day;
+        }
+        void SetFixedTimeOfDay(std::optional<float> time) noexcept
+        {
+            this->fixed_time_of_day = time;
+        }
+
         // T を持つエンティティを、T が追加された順に function(Entity) へ渡す。T を消すと、最後に追加した 1 つが空いた
         // 位置に入るので、消したあとの順番は追加順と変わることがある。
         // function の中で T の追加と削除、エンティティの作成と削除はしない。ヒープを確保しない。
@@ -95,6 +106,7 @@ namespace SDEngine::Scene
         uint64_t next_revision = 1;
         uint64_t id = 0;
         RenderSettings render_settings;
+        std::optional<float> fixed_time_of_day;
 
         entt::registry registry;
         // GUID から entity を引く表。entity から GUID は EntityGuid で引く。

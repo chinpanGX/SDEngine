@@ -33,6 +33,8 @@ namespace SDEngine
         std::vector<uint8_t> pixels;
         // 上の行から詰めた線形の RGB（float 3 つ）。パストレーサの画像だけが入れる（PFM に書く）。
         std::vector<float> linear_rgb;
+        // --indirect-diffuse-frames: 最後の N フレームの露出前の線形の RGB（float 3 つ）。古い順。
+        std::vector<std::vector<float>> linear_frames;
     };
 
     // テストシーンが、描くのに要るデータ（Sponza など）が無いときに返すエラー。Runtime.exe は理由付きの SKIP
@@ -144,6 +146,11 @@ namespace SDEngine
         std::optional<RenderPipeline::UpscalerKind> upscaler;
         // 0 より大きければ、全 Time Of Day の 1 日の長さ（秒）をこの値に置き換える（--day-length）。
         float day_length = 0.0f;
+        // 全 Time Of Day の時刻をこの値に固定する（--time-of-day。FR-DEMO-02）。
+        std::optional<float> fixed_time_of_day;
+        // 0 より大きければ、間接拡散だけで描き、最後の N フレームの線形の色を linear_frames に入れる
+        // （--indirect-diffuse-frames。FR-DEMO-02）。
+        uint32_t indirect_diffuse_frames = 0;
         // 通し再生のフレームごとの記録の置き場（--frame-stats）。無ければ数えない。ECS のシーンのテストシーンだけ。
         DemoRunStats* demo_run_stats = nullptr;
         // true なら、ALLOCATION_COUNT_DISCARD_FRAMES 個のフレームを捨て、続く ALLOCATION_COUNTED_FRAMES 個の

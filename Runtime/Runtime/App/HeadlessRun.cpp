@@ -192,6 +192,11 @@ namespace SDEngine::App
         {
             request.day_length = static_cast<float>(*options.day_length);
         }
+        if (options.fixed_time_of_day)
+        {
+            request.fixed_time_of_day = static_cast<float>(*options.fixed_time_of_day);
+        }
+        request.indirect_diffuse_frames = options.indirect_diffuse_frames;
         if (options.frame_stats_path)
         {
             request.demo_run_stats = &demo_run_stats;
@@ -399,6 +404,19 @@ namespace SDEngine::App
                     return SDEngine::ExitCode::FAIL;
                 }
                 SDEngine::LogInfo(std::format("PFM を書いた: {}", pfm_path.string()));
+            }
+            // --indirect-diffuse-frames: フレームごとの線形の色を <名前>_fNN.pfm
+            // に書く（時間方向のゆらぎ。FR-DEMO-02）。
+            const std::filesystem::path capture_path(*options.capture_path);
+            for (size_t index = 0; index < image->linear_frames.size(); ++index)
+            {
+                const std::filesystem::path frame_path =
+                    capture_path.parent_path() / std::format("{}_f{:02}.pfm", capture_path.stem().string(), index);
+                if (!SDEngine::WritePfm(frame_path, image->linear_frames[index], image->width, image->height))
+                {
+                    SDEngine::LogError(std::format("PFM を書けない: {}", frame_path.string()));
+                    return SDEngine::ExitCode::FAIL;
+                }
             }
         }
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;

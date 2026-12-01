@@ -144,7 +144,7 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
 rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
-pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput,RequiresRaytracing --test-case-exclude="white furnace*,static camera*" >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput,RequiresRaytracing --test-case-exclude="white furnace*,static camera*,demo scene indirect light*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
 rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
@@ -156,6 +156,12 @@ rem (taa_temporal_stability in Tests\tolerances.json); it is never changed to ma
 >> "%LOG%" echo ===== L1 doctest: taa-stability =====
 "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="static camera*" >> "%LOG%" 2>&1
 call :record "L1 taa-stability (TAA static camera 60 frames, FR-RND-06)"
+rem Demo GI accuracy (FR-DEMO-02 decisions 6 and 8): SCGI on demo_outdoor.scene at 4 fixed times of day against the
+rem path traced references (Tests\Images\Reference\demo_outdoor_pt_*.pfm). A FAIL is allowed and recorded (D-TST-25);
+rem the tolerances (scgi_vs_path_tracer, scgi_temporal_stability) are never changed to make it pass.
+>> "%LOG%" echo ===== L1 doctest: demo-gi =====
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="demo scene indirect light*" >> "%LOG%" 2>&1
+call :record "L1 demo-gi (demo scene SCGI vs path tracer, FR-DEMO-02)"
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
 set /a L1_SKIP+=1

@@ -56,6 +56,8 @@ static const uint LIGHTING_DEBUG_ONLY = 1;
 static const uint LIGHTING_DEBUG_CASCADES = 2;
 // 間接拡散の項だけを書く（FR-GI-04 の受け入れ条件 4。パストレーサの間接拡散と比べる）。
 static const uint LIGHTING_DEBUG_INDIRECT_DIFFUSE = 3;
+// 3 と同じで、空の画素も 0 にする（DeferredLightingMode::IndirectDiffuseOnly の測定。パストレーサの外れた光線は 0）。
+static const uint LIGHTING_DEBUG_INDIRECT_DIFFUSE_MEASURE = 4;
 
 // CSM の分割の色（カスケード 0〜3。URP の Rendering Debugger の色は未確認なので、見分けやすい 4 色にした）。
 static const float3 CASCADE_TINTS[4] = {float3(1.0, 0.35, 0.35), float3(0.35, 1.0, 0.35), float3(0.4, 0.5, 1.0),
@@ -82,6 +84,11 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     const float depth = depth_texture.Load(pixel);
     if (depth <= 0.0)
     {
+        // 間接拡散だけの表示では、空は面が無いので 0（パストレーサの正解も外れた光線は 0）。
+        if (lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE_MEASURE)
+        {
+            return float4(0, 0, 0, 1);
+        }
         return float4(SampleIblSpecular(prefilter_index, float3(0, 1, 0), 0.0), 1.0);
     }
     Texture2D<uint2> stencil_texture = ResourceDescriptorHeap[stencil_index];
@@ -150,7 +157,7 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
         ambient_diffuse = scgi_irradiance.Load(pixel).rgb / PI;
     }
     const float3 indirect_diffuse = diffuse_color * (1.0 - specular_reflectance) * ambient_diffuse * occlusion;
-    if (lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE)
+    if (lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE || lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE_MEASURE)
     {
         return float4(indirect_diffuse * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE)), 1.0);
     }
