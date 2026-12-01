@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、未承認の画像を一覧にして利用者に承認を頼む（D-TST-26）。実装と失敗の直しは Fable、動作検証は Sonnet、コードレビューは土台と大きい差分を Opus、ほかを Sonnet のサブエージェントに任せる（D-PH-40、D-PH-48、D-PH-58）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
+description: SDEngine の実装計画（docs/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、未承認の画像を一覧にして利用者に承認を頼む（D-TST-26）。実装と失敗の直しは Opus、動作検証は Sonnet、コードレビューは Opus のサブエージェントに任せる（D-PH-40、D-PH-67）。要件 1 件の流れは、要件ごとの Sonnet のサブエージェント（要件の担当）に任せる（D-PH-25）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
 argument-hint: "[開始するまとまりの番号（省略すると Get-PlanStatus の次の要件から）]"
 ---
 
@@ -36,8 +36,6 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 5. `00_全体を通して守るもの.md` の要件は、そのまとまりの要件を作るときに当てはめる（要件の担当への補足に、関係する 00 の要件 ID を書く）。
 
 ## 2. 要件ごとに（表の上から、状態が「未着手」のもの。D-PH-25）
-
-**D-PH-61 のあいだは、** 下の 1 の要件の担当（Sonnet のサブエージェント）を起こさず、[codex.md](codex.md) に従って `Tools/Invoke-CodexRequirement.ps1` を Bash の `run_in_background: true` で動かす。返ってきた最後の 1 行の判定は、下の 2 と同じ。
 
 1. **要件の担当を起こす:** Agent ツールで、`model: sonnet`、`subagent_type: general-purpose`、**`run_in_background: true`** で 1 つ起こす。プロンプトは次の形だけにする（中身を貼らない）:
    ```
