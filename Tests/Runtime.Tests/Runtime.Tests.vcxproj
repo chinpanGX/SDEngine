@@ -76,6 +76,7 @@
     <ClCompile Include="RenderPipeline\SurfaceCacheDebugPanelTests.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\GpuTestContext.cpp" />
+    <ClCompile Include="Common\SurfaceCacheMeasurements.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
     <ClCompile Include="Common\TolerancesHashTests.cpp" />
     <ClCompile Include="Common\ReferenceRasterizerTests.cpp" />
@@ -275,6 +276,7 @@
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Demo\DemoGiTests.cpp" />
     <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
     <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
@@ -324,6 +326,7 @@
     <ClCompile Include="Scene\TimeOfDayTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
     <ClCompile Include="Scene\TimeOfDaySystemTests.cpp" />
+    <ClCompile Include="Scene\FixedTimeOfDayTests.cpp" />
     <ClCompile Include="Scene\VolumeComponentTests.cpp" />
     <ClCompile Include="Runtime\VolumeInputBuilderTests.cpp" />
     <ClCompile Include="Runtime\RenderExtractTests.cpp" />
@@ -371,6 +374,7 @@
     <ClInclude Include="Scene\TestComponents.h" />
     <ClInclude Include="Scene\SystemTestHelpers.h" />
     <ClInclude Include="Common\GpuTestContext.h" />
+    <ClInclude Include="Common\SurfaceCacheMeasurements.h" />
     <ClInclude Include="Common\Tolerances.h" />
     <ClInclude Include="RenderPipeline\PbrNeutralReference.h" />
     <ClInclude Include="RenderPipeline\ColorGradingLutReference.h" />

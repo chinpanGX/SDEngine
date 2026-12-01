@@ -41,7 +41,8 @@ namespace SDEngine::Asset
                                           .gpu_name = value.at("gpu_name").get<std::string>(),
                                           .driver_version = value.at("driver_version").get<std::string>(),
                                           .args = value.value("args", std::vector<std::string>{}),
-                                          .scene = value.value("scene", std::string{})};
+                                          .scene = value.value("scene", std::string{}),
+                                          .kind = value.value("kind", std::string{})};
             }
         }
         catch (const std::bad_alloc&)
@@ -73,6 +74,10 @@ namespace SDEngine::Asset
                 if (!entry.scene.empty())
                 {
                     images[name]["scene"] = entry.scene;
+                }
+                if (!entry.kind.empty())
+                {
+                    images[name]["kind"] = entry.kind;
                 }
             }
             const nlohmann::json json = {{"images", images}};

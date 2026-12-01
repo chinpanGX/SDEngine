@@ -158,6 +158,12 @@ namespace SDEngine
         // --scene のとき、シーンの全 TimeOfDay の Day Length をこの秒にする（通し再生用）。--play と --fixed-delta
         // があり --frames が無ければ、時刻 0 から 1 までのフレーム数 round(day_length / fixed_delta) + 1 を描く。
         std::optional<double> day_length;
+        // --time-of-day <0〜1>: シーンの Time Of Day の時刻をこの値に固定する（再生しても進まない。FR-DEMO-02）。
+        // --scene と一緒に使う。
+        std::optional<double> fixed_time_of_day;
+        // --indirect-diffuse-frames <N>: 間接拡散だけで描き（SCGI の比較用）、最後の N フレームの露出前の線形の色を
+        // <capture の名前>_fNN.pfm に書く。最後のフレームは <capture>.pfm にも書く（FR-DEMO-02）。
+        uint32_t indirect_diffuse_frames = 0;
         // --play のとき、毎フレームの NaN と Inf の数、平均輝度、ボーンの回転の変化をこの CSV
         // に書き、全フレームを判定する。
         std::optional<std::filesystem::path> frame_stats_path;

@@ -1,5 +1,85 @@
 {
   "images": {
+    "demo_outdoor_pt_000": {
+      "approved": false,
+      "args": [
+        "--time-of-day",
+        "0",
+        "--path-tracer",
+        "indirect-diffuse",
+        "--spp",
+        "4096",
+        "--seed",
+        "1",
+        "--resolution",
+        "960x540"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "kind": "reference",
+      "reference": "Reference/demo_outdoor_pt_000.pfm",
+      "scene": "Assets/Scenes/demo_outdoor.scene"
+    },
+    "demo_outdoor_pt_025": {
+      "approved": false,
+      "args": [
+        "--time-of-day",
+        "0.25",
+        "--path-tracer",
+        "indirect-diffuse",
+        "--spp",
+        "4096",
+        "--seed",
+        "1",
+        "--resolution",
+        "960x540"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "kind": "reference",
+      "reference": "Reference/demo_outdoor_pt_025.pfm",
+      "scene": "Assets/Scenes/demo_outdoor.scene"
+    },
+    "demo_outdoor_pt_050": {
+      "approved": false,
+      "args": [
+        "--time-of-day",
+        "0.5",
+        "--path-tracer",
+        "indirect-diffuse",
+        "--spp",
+        "4096",
+        "--seed",
+        "1",
+        "--resolution",
+        "960x540"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "kind": "reference",
+      "reference": "Reference/demo_outdoor_pt_050.pfm",
+      "scene": "Assets/Scenes/demo_outdoor.scene"
+    },
+    "demo_outdoor_pt_075": {
+      "approved": false,
+      "args": [
+        "--time-of-day",
+        "0.75",
+        "--path-tracer",
+        "indirect-diffuse",
+        "--spp",
+        "4096",
+        "--seed",
+        "1",
+        "--resolution",
+        "960x540"
+      ],
+      "driver_version": "32.0.16.2114",
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "kind": "reference",
+      "reference": "Reference/demo_outdoor_pt_075.pfm",
+      "scene": "Assets/Scenes/demo_outdoor.scene"
+    },
     "test_aerial_perspective": {
       "approved": false,
       "driver_version": "32.0.16.2114",

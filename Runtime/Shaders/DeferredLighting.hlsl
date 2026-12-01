@@ -82,6 +82,11 @@ float4 PSMain(float4 position : SV_Position, float2 uv : TEXCOORD0) : SV_Target
     const float depth = depth_texture.Load(pixel);
     if (depth <= 0.0)
     {
+        // 間接拡散だけの表示では、空は面が無いので 0（パストレーサの正解も外れた光線は 0）。
+        if (lighting_debug == LIGHTING_DEBUG_INDIRECT_DIFFUSE)
+        {
+            return float4(0, 0, 0, 1);
+        }
         return float4(SampleIblSpecular(prefilter_index, float3(0, 1, 0), 0.0), 1.0);
     }
     Texture2D<uint2> stencil_texture = ResourceDescriptorHeap[stencil_index];

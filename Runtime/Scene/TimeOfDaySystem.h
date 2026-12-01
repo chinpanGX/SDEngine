@@ -13,6 +13,10 @@ namespace SDEngine::Scene
     // Hierarchy の順で最初の Time Of Day を持つエンティティ。stack は走査用の使い回しの置き場。
     std::optional<Entity> FindFirstTimeOfDay(Scene& scene, std::vector<Guid>& stack);
 
+    // すべての Time Of Day の時刻を time（0〜1）にして、固定する（FR-DEMO-02）。固定中の TimeOfDaySystem は、
+    // 再生中も時刻を進めず、停止中も太陽の向きを時刻に合わせる。
+    void SetFixedTimeOfDay(Scene& scene, float time);
+
     // Time Of Day の時刻を進め、Sun Source の Directional Light の向きを時刻に合わせる。
     // 再生中だけ時刻を進め、停止中は今の時刻に向きだけ合わせる。
     // Time Of Day が 2 つ以上あるときは Hierarchy の順で最初の 1 つだけを使い、Sun Source が Directional
