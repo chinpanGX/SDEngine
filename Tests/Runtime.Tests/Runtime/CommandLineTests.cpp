@@ -52,6 +52,15 @@ TEST_CASE("--no-embed draws in a standalone window even when an editor is connec
     CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
 }
 
+// 動作環境（OS のビルド番号、GPU、RaytracingTier）を出して終える（NFR-01、D-EDT-16）。
+TEST_CASE("--print-environment prints the environment and exits")
+{
+    const auto options = Parse({"--print-environment"});
+    REQUIRE(options.has_value());
+    CHECK(options->print_environment);
+    CHECK_FALSE(Parse({})->print_environment);
+}
+
 // テストだけの命令 InjectInput を受け付ける入口。
 TEST_CASE("--test-mode turns on the test-only entry")
 {
@@ -139,6 +148,33 @@ TEST_CASE("--pass-timings and --resolution are read")
     REQUIRE(options->pass_timings_path.has_value());
     CHECK(options->pass_timings_path->generic_string() == "Build/pass_timings.json");
     CHECK(options->frame_count == 180);
+}
+
+// FR-GI-02: パストレーサの引数。
+TEST_CASE("--path-tracer, --spp and --seed are read")
+{
+    const auto options =
+        Parse({"--scene", "test_cornell_box", "--path-tracer", "indirect-diffuse", "--spp", "256", "--seed", "7"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->path_tracer.has_value());
+    CHECK(*options->path_tracer == "indirect-diffuse");
+    CHECK(options->path_tracer_spp == 256);
+    CHECK(options->path_tracer_seed == 7);
+
+    const auto defaults = Parse({"--scene", "test_cornell_box", "--path-tracer", "all"});
+    REQUIRE(defaults.has_value());
+    REQUIRE(defaults->path_tracer.has_value());
+    CHECK(*defaults->path_tracer == "all");
+    CHECK(defaults->path_tracer_spp == 4096);
+    CHECK(defaults->path_tracer_seed == 1);
+}
+
+TEST_CASE("--path-tracer rejects an unknown mode and --spp rejects 0 and non-numbers")
+{
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "direct"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "all", "--spp", "0"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "all", "--spp", "many"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "all", "--seed", "x"}).has_value());
 }
 
 TEST_CASE("--resolution rejects a value that is not <width>x<height>")

@@ -5,7 +5,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:LightingViewModel}"
-             AutomationProperties.AutomationId="Panel_Lighting">
+             AutomationProperties.AutomationId="Panel_Lighting"
+             Loaded="OnLoaded" Unloaded="OnUnloaded">
     <!-- Lighting ウィンドウの Environment タブ（FR-LGT-01）。上から Sky、Sun Source、Environment の強さ、Reflection の強さ。色はテーマのキーだけを使う（FR-EDT-06）。 -->
     <StackPanel Margin="8">
         <Grid Margin="0,2">
@@ -48,5 +49,95 @@
                      AutomationProperties.Name="Reflection Intensity"
                      AutomationProperties.AutomationId="Lighting.Environment.ReflectionIntensity" />
         </Grid>
+        <!-- Realtime GI の節（FR-LGT-02）。値は Rendering Debugger の GI パネルと同じ。開いているあいだだけ GI パネルを購読する（D-DOC-122）。
+             デバッグ表示は置かない（D-GI-09）。読むだけの値は、Sky と同じく選べない ComboBox で出す。 -->
+        <Expander x:Name="RealtimeGiExpander" Header="Realtime GI" Margin="0,8,0,0" IsExpanded="True"
+                  Expanded="OnRealtimeGiExpandedChanged" Collapsed="OnRealtimeGiExpandedChanged"
+                  AutomationProperties.Name="Realtime GI"
+                  AutomationProperties.AutomationId="Lighting.RealtimeGi">
+          <StackPanel>
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="Renderer Feature" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                          AutomationProperties.Name="Renderer Feature"
+                          AutomationProperties.AutomationId="Lighting.RealtimeGi.RendererFeature">
+                    <ComboBoxItem Content="{Binding RealtimeGi.RendererFeatureText}" />
+                </ComboBox>
+            </Grid>
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="Hash Occupancy" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                          AutomationProperties.Name="Hash Occupancy"
+                          AutomationProperties.AutomationId="Lighting.RealtimeGi.HashOccupancy">
+                    <ComboBoxItem Content="{Binding RealtimeGi.HashOccupancyText}" />
+                </ComboBox>
+            </Grid>
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="Patches" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                          AutomationProperties.Name="Patches"
+                          AutomationProperties.AutomationId="Lighting.RealtimeGi.Patches">
+                    <ComboBoxItem Content="{Binding RealtimeGi.PatchesText}" />
+                </ComboBox>
+            </Grid>
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="Pass Times" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                          AutomationProperties.Name="Pass Times"
+                          AutomationProperties.AutomationId="Lighting.RealtimeGi.PassTimes">
+                    <ComboBoxItem Content="{Binding RealtimeGi.PassTimesText}" />
+                </ComboBox>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Reset Cache" Command="{Binding RealtimeGi.ResetCacheCommand}" Padding="8,2"
+                        AutomationProperties.Name="Reset Cache"
+                        AutomationProperties.AutomationId="Lighting.RealtimeGi.ResetCache" />
+                <Button Content="Open Rendering Debugger" Command="{Binding RealtimeGi.OpenRenderingDebuggerCommand}" Padding="8,2" Margin="8,0,0,0"
+                        AutomationProperties.Name="Open Rendering Debugger"
+                        AutomationProperties.AutomationId="Lighting.RealtimeGi.OpenRenderingDebugger" />
+            </StackPanel>
+          </StackPanel>
+        </Expander>
+        <Expander x:Name="ActiveOverrideExpander" Header="Active Override" Margin="0,8,0,0" IsExpanded="True"
+                  Expanded="OnRealtimeGiExpandedChanged" Collapsed="OnRealtimeGiExpandedChanged"
+                  AutomationProperties.Name="Active Override"
+                  AutomationProperties.AutomationId="Lighting.ActiveOverride">
+          <StackPanel>
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="From" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                          AutomationProperties.Name="From"
+                          AutomationProperties.AutomationId="Lighting.ActiveOverride.From">
+                    <ComboBoxItem Content="{Binding ActiveOverride.From}" />
+                </ComboBox>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding ActiveOverride.Values}"
+                          AutomationProperties.Name="Values"
+                          AutomationProperties.AutomationId="Lighting.ActiveOverride.Values">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,2">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="160" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" IsEditable="False" IsEnabled="False" SelectedIndex="0"
+                                      AutomationProperties.Name="{Binding Label}">
+                                <ComboBoxItem Content="{Binding Text}" />
+                            </ComboBox>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Edit in Inspector" Command="{Binding ActiveOverride.EditInInspectorCommand}" Padding="8,2"
+                        AutomationProperties.Name="Edit in Inspector"
+                        AutomationProperties.AutomationId="Lighting.ActiveOverride.EditInInspector" />
+            </StackPanel>
+          </StackPanel>
+        </Expander>
     </StackPanel>
 </UserControl>

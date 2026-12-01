@@ -141,9 +141,19 @@ namespace SDEngine::Asset
             {
                 for (const c4::yml::ConstNodeRef item : object["m_RendererFeatures"].children())
                 {
-                    if (item.has_val())
+                    // 要素は { name, enabled } の map（D-EDT-41）。名前だけの古い形は有効として読む。
+                    if (item.is_map())
                     {
-                        desc.renderer_features.emplace_back(ToView(item.val()));
+                        const auto name = GetScalar(item, "name");
+                        if (name)
+                        {
+                            desc.renderer_features.push_back(
+                                {.name = std::string(*name), .enabled = ReadBool(item, "enabled", true)});
+                        }
+                    }
+                    else if (item.has_val())
+                    {
+                        desc.renderer_features.push_back({.name = std::string(ToView(item.val())), .enabled = true});
                     }
                 }
             }

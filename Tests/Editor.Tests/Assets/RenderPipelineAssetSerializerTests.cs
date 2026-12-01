@@ -36,7 +36,23 @@ public sealed class RenderPipelineAssetSerializerTests : IDisposable
         Assert.True(values.ToonReceiveSsao);
         Assert.False(values.ToonReceiveSsr);
         Assert.Equal("6a0000000000000000000000000000f2", values.DefaultVolumeProfile!.Guid);
-        Assert.Equal(["ToonFeature", "SurfaceCacheGiFeature"], values.RendererFeatures);
+        Assert.Equal([new("ToonFeature", true), new("SurfaceCacheGiFeature", false)], values.RendererFeatures);
+    }
+
+    // D-EDT-41: enabled の無い要素と、名前だけの古い形の要素は有効として読み、書くときは { name, enabled } の形にする。
+    [Fact]
+    public void Renderer_features_without_enabled_are_read_as_enabled()
+    {
+        var text = Known().Replace(
+            "  - name: ToonFeature\n    enabled: 1\n  - name: SurfaceCacheGiFeature\n    enabled: 0\n",
+            "  - name: ToonFeature\n  - SurfaceCacheGiFeature\n",
+            StringComparison.Ordinal);
+        Assert.NotEqual(Known(), text);
+
+        var document = RenderPipelineAssetSerializer.Read(text, "known.renderpipeline");
+
+        Assert.Equal([new("ToonFeature", true), new("SurfaceCacheGiFeature", true)], document.Values.RendererFeatures);
+        Assert.Contains("  - name: SurfaceCacheGiFeature\n    enabled: 1\n", RenderPipelineAssetSerializer.Write(document), StringComparison.Ordinal);
     }
 
     [Fact]

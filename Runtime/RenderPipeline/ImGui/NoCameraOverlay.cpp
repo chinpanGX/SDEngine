@@ -19,8 +19,8 @@ namespace SDEngine::RenderPipeline
         constexpr ImGuiWindowFlags FLAGS = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings |
                                            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
                                            ImGuiWindowFlags_NoInputs;
-        ImGui::SetNextWindowPos(ImVec2((static_cast<float>(width) - size.x) * 0.5f,
-                                       (static_cast<float>(height) - size.y) * 0.5f));
+        ImGui::SetNextWindowPos(
+            ImVec2((static_cast<float>(width) - size.x) * 0.5f, (static_cast<float>(height) - size.y) * 0.5f));
         ImGui::SetNextWindowSize(size);
         ImGui::SetNextWindowBgAlpha(0.0f);
         if (ImGui::Begin("NoCamera", nullptr, FLAGS))

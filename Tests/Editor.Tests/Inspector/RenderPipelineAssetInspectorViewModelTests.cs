@@ -112,11 +112,30 @@ public sealed class RenderPipelineAssetInspectorViewModelTests
 
         row.Add("ToonFeature");
         row.Add("ToonFeature");
-        Assert.Equal(["ToonFeature"], document.Values.RendererFeatures);
-        Assert.Equal(["ToonFeature"], row.Features);
+        Assert.Equal([new RendererFeature("ToonFeature", true)], document.Values.RendererFeatures);
+        Assert.Equal(["ToonFeature"], row.Features.Select(f => f.Name));
         row.Remove("ToonFeature");
         Assert.Empty(row.Features);
         undo.Undo();
-        Assert.Equal(["ToonFeature"], row.Features);
+        Assert.Equal(["ToonFeature"], row.Features.Select(f => f.Name));
+    }
+
+    // D-EDT-41: Renderer Feature のチェックを外すと enabled が false になり、Undo 1 回で戻る。
+    [Fact]
+    public void Renderer_feature_enabled_check_toggles_with_undo()
+    {
+        var (view, document, undo) = Create();
+        var row = (RenderPipelineAssetFeaturesRow)view.Rows.First(r => r.Label == "Renderer Features");
+        row.Add("Surface Cache GI");
+        Assert.True(row.Features.Single().Enabled);
+
+        row.Features.Single().Enabled = false;
+
+        Assert.Equal([new RendererFeature("Surface Cache GI", false)], document.Values.RendererFeatures);
+        Assert.False(row.Features.Single().Enabled);
+        Assert.Equal("Inspector.RenderPipelineAsset.Renderer Features.Surface Cache GI.Enabled", row.Features.Single().EnabledAutomationId);
+        undo.Undo();
+        Assert.Equal([new RendererFeature("Surface Cache GI", true)], document.Values.RendererFeatures);
+        Assert.True(row.Features.Single().Enabled);
     }
 }

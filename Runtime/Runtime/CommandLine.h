@@ -124,6 +124,9 @@ namespace SDEngine
         // エディタにつないでも、エディタの入れ物に埋め込まず、単独の窓に描く（ブレークポイントで止めても
         // エディタが固まらない）。
         bool no_embed = false;
+        // 動作環境（OS のビルド番号、GPU の名前、ドライバの版、RaytracingTier）を 1 行ずつ出して終える
+        // （NFR-01、D-EDT-16。RunTests.bat の環境の節が読む）。
+        bool print_environment = false;
         // 値の変更（SetFields）から Scene View の絵に出るまでの遅れを測り、100 組の N0、N1 をこの JSON に書く。
         // --editor と一緒に使う（GPU で描く。--null-render と --scene とは使えない）。
         std::optional<std::filesystem::path> measure_latency_path;
@@ -145,6 +148,11 @@ namespace SDEngine
         std::optional<std::array<float, 3>> camera_motion;
         // 書き出す画像を、出力の代わりにこのリソースにする（今は "MotionVectors" だけ）。
         std::optional<std::string> capture_texture;
+        // `--path-tracer <all|indirect-diffuse>`（FR-GI-02。テスト用）。--scene の画像をパストレーサで作る。
+        std::optional<std::string> path_tracer;
+        // `--spp`: パストレーサの目標のサンプル数。`--seed`: 乱数の種。--path-tracer のときだけ効く。
+        uint32_t path_tracer_spp = 4096;
+        uint32_t path_tracer_seed = 1;
         // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。
         bool play = false;
         // --scene のとき、シーンの全 TimeOfDay の Day Length をこの秒にする（通し再生用）。--play と --fixed-delta

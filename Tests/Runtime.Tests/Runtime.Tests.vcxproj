@@ -63,6 +63,17 @@
     <ClCompile Include="Common\ProtocolSamples.cpp" />
     <ClCompile Include="Common\TestFiles.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
+<ClCompile Include="Common\ReferenceRaycaster.cpp" />
+<ClCompile Include="Common\ReferenceRaycasterTests.cpp" />
+<ClCompile Include="RenderPipeline\RayTracedShadowTests.cpp" />
+    <ClCompile Include="RenderPipeline\PathTracerRandomTests.cpp" />
+    <ClCompile Include="RenderPipeline\PathTracerTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheAccuracyTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheKeyTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheQualityTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheOverrideTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheDebugPanelTests.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\GpuTestContext.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
@@ -79,6 +90,7 @@
     <ClCompile Include="Asset\VrmMaterialOverrideTests.cpp" />
     <ClCompile Include="Asset\VrmSkinImportTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinnedVertexHistoryTests.cpp" />
+    <ClCompile Include="RenderPipeline\SkinnedBlasTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
@@ -114,6 +126,7 @@
     <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
     <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\AccelerationStructureTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
@@ -146,6 +159,7 @@
     <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
     <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
     <ClCompile Include="RenderPipeline\AerialPerspectiveTests.cpp" />
+    <ClCompile Include="RenderPipeline\DeferredDefaultProfileTests.cpp" />
     <ClCompile Include="RenderPipeline\EnvironmentCubeScheduleTests.cpp" />
     <ClCompile Include="RenderPipeline\AtmosphereReference.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
@@ -291,6 +305,7 @@
     <ClCompile Include="Scene\EntityPickIdTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\RaytracingTierTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\SwapChainResizeTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
@@ -336,7 +351,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Asset\VrmTestHelpers.h" />
+    <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="Common\RaytracingSupport.h" />
     <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\ExposureReport.h" />
@@ -377,6 +394,9 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <RaytracingShader Include="$(SDRoot)Runtime\Shaders\Raytracing\*.*" />
+    <PathTracerShader Include="$(SDRoot)Runtime\Shaders\PathTracer\*.*" />
+    <SurfaceCacheShader Include="$(SDRoot)Runtime\Shaders\SurfaceCache\*.*" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
@@ -389,6 +409,9 @@
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PathTracerShader)" DestinationFolder="$(OutDir)Shaders\PathTracer" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SurfaceCacheShader)" DestinationFolder="$(OutDir)Shaders\SurfaceCache" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(UpscaleShader)" DestinationFolder="$(OutDir)Shaders/Upscale" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />

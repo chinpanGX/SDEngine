@@ -1,10 +1,14 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "Asset/RenderPipelineAssetDesc.h"
 #include "Core/Guid.h"
 #include "Core/Math.h"
 #include "RenderPipeline/AntiAliasingMode.h"
@@ -14,6 +18,7 @@
 #include "RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h"
 #include "RenderPipeline/ScreenSpace/ScreenSpaceReflection.h"
 #include "RenderPipeline/Toon/MToonMaterialGpu.h"
+#include "RenderPipeline/Toon/ToonRenderFeature.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
@@ -286,4 +291,32 @@ TEST_CASE("ToonScreenSpace: アセットの設定が true なら、トゥーン�
     }
     CHECK(occluded);
     CHECK(reflected);
+}
+
+TEST_CASE("RendererFeatures: enabled が false の Renderer Feature はパスを足さない（D-EDT-41）")
+{
+    const ScreenSpaceVolume volume;
+    DeferredFixture fixture(TARGET_SIZE, TARGET_SIZE);
+    fixture.volume_stack = &volume.stack;
+    const RenderScene scene = MakeScene(fixture.AddToonMaterial(MToonMaterialGpu{}));
+    const auto ran = [&fixture](std::string_view name) {
+        const std::vector<std::string>& names = fixture.GetExecutedPassNames();
+        return std::ranges::find(names, name) != names.end();
+    };
+
+    // 一覧に無い Feature は、いままでどおり足す。
+    (void)fixture.Render(scene);
+    CHECK(ran("ToonForward"));
+
+    const std::array disabled{
+        Asset::RendererFeatureDesc{.name = std::string(ToonRenderFeature::NAME), .enabled = false}};
+    fixture.SetRendererFeatures(disabled);
+    (void)fixture.Render(scene);
+    CHECK_FALSE(ran("ToonForward"));
+
+    const std::array enabled{Asset::RendererFeatureDesc{.name = std::string(ToonRenderFeature::NAME), .enabled = true}};
+    fixture.SetRendererFeatures(enabled);
+    (void)fixture.Render(scene);
+    CHECK(ran("ToonForward"));
+    CHECK(fixture.GetDebugMessageCount() == 0);
 }

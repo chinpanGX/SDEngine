@@ -36,7 +36,7 @@
 | エディタ | [29 Rendering Debugger](仕様書/エディタ/29_RenderingDebugger.md) | 確定（2026-11-21 に、未確定事項をすべて決めた） | FR-DBG-01〜11 | 275 |
 | エディタ | [30 Lighting ウィンドウと Game View](仕様書/エディタ/30_LightingとGameView.md) | 確定（2026-11-21 に、未確定事項をすべて決めた） | FR-GV-01、FR-LGT-01〜03 | 183 |
 | エディタ | [31 再生中の入力とカメラ](仕様書/エディタ/31_再生中の入力とカメラ.md) | 確定（未確定の項目は無い。未確定事項） | FR-PLAY-01〜03 | 95 |
-| 品質 | [40 検証](仕様書/品質/40_検証.md) | 確定（未確定事項 は 2026-11-21 にすべて決めた。… | FR-TST-01〜05 | 353 |
+| 品質 | [40 検証](仕様書/品質/40_検証.md) | 確定（未確定事項 は 2026-11-21 にすべて決めた。… | FR-TST-01〜05 | 361 |
 | 品質 | [41 非機能](仕様書/品質/41_非機能.md) | 確定（未確定事項 は 2026-11-21 にすべて決めた。… | NFR-01〜14 | 103 |
 | 任意 | [任意 描画（完成の定義に入らない項目: PCSS、Contact Shadows、Burley 拡散、SER、FR-GI-08 のストレッチ、FXAA、Rendering Debugger のオーバーレイ）](仕様書/任意/描画.md) | 任意（完成の定義に入らない）。未確定事項 は 2026-11… | FR-DBG-12、FR-GI-08、FR-RND-09〜10 | 111 |
 |  | [実装で確定すること](仕様書/実装で確定すること.md) | 一部未確定。項目の扱い（暫定値（案）で進め、測った値を記録し… |  | 165 |
@@ -210,8 +210,8 @@
 | [FR-DEMO-01 デモ v1（屋外の時刻進行）](実装計画/12_デモv1/FR-DEMO-01.md) | 146 |
 | [13 Surface Cache GI](実装計画/13_SurfaceCacheGI.md) | 31 |
 | [FR-DBG-11 GI デバッグパネル](実装計画/13_SurfaceCacheGI/FR-DBG-11.md) | 136 |
-| [FR-GI-01 DXR 基盤とレイクエリ影](実装計画/13_SurfaceCacheGI/FR-GI-01.md) | 153 |
-| [FR-GI-02 リファレンス・パストレーサ](実装計画/13_SurfaceCacheGI/FR-GI-02.md) | 139 |
+| [FR-GI-01 DXR 基盤とレイクエリ影](実装計画/13_SurfaceCacheGI/FR-GI-01.md) | 155 |
+| [FR-GI-02 リファレンス・パストレーサ](実装計画/13_SurfaceCacheGI/FR-GI-02.md) | 140 |
 | [FR-GI-03 SCGI のキャッシュ本体](実装計画/13_SurfaceCacheGI/FR-GI-03.md) | 156 |
 | [FR-GI-04 SCGI の Resolve とライティング合成](実装計画/13_SurfaceCacheGI/FR-GI-04.md) | 152 |
 | [FR-GI-05 SCGI オーバーライドの項目](実装計画/13_SurfaceCacheGI/FR-GI-05.md) | 154 |

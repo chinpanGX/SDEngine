@@ -15,7 +15,8 @@ public sealed class VolumeDebugPanelViewModelTests
           {"name": "component", "ftype": "enum", "enum": "VolumeComponentType", "enumValues": ["DummyOverrideA", "DummyOverrideB"]},
           {"name": "volumes", "widget": "table", "columns": [
             {"name": "name", "ftype": "string"}, {"name": "mode", "ftype": "string"}, {"name": "priority", "ftype": "float"},
-            {"name": "weight", "ftype": "float"}, {"name": "influence", "ftype": "float"}, {"name": "note", "ftype": "string"}]},
+            {"name": "weight", "ftype": "float"}, {"name": "influence", "ftype": "float"}, {"name": "note", "ftype": "string"},
+            {"name": "entity", "ftype": "string"}, {"name": "has_component", "ftype": "bool"}]},
           {"name": "parameters", "widget": "table", "columns": [
             {"name": "parameter", "ftype": "string"}, {"name": "source", "ftype": "string"},
             {"name": "value", "ftype": "string"}, {"name": "override", "ftype": "bool"}]}
@@ -27,8 +28,8 @@ public sealed class VolumeDebugPanelViewModelTests
           "camera": "Main Camera",
           "component": "DummyOverrideA",
           "volumes": [
-            ["Global Volume", "Global", 0.0, 1.0, 1.0, ""],
-            ["Hall_Box", "Local", 10.0, 1.0, 0.36000001430511475, "in blend range"]
+            ["Global Volume", "Global", 0.0, 1.0, 1.0, "", "00000000000000000000000000000001", true],
+            ["Hall_Box", "Local", 10.0, 1.0, 0.36000001430511475, "in blend range", "00000000000000000000000000000002", false]
           ],
           "parameters": [
             ["strength", "Default", 1.0, null],
@@ -58,8 +59,8 @@ public sealed class VolumeDebugPanelViewModelTests
 
         var volumes = Assert.IsType<TableWidgetViewModel>(panel.Widgets[2]);
         Assert.Equal(2, volumes.Rows.Count);
-        Assert.Equal(["Global Volume", "Global", "0", "1", "1", ""], volumes.Rows[0]);
-        Assert.Equal(["Hall_Box", "Local", "10", "1", "0.36", "in blend range"], volumes.Rows[1]);
+        Assert.Equal(["Global Volume", "Global", "0", "1", "1", "", "00000000000000000000000000000001", "True"], volumes.Rows[0]);
+        Assert.Equal(["Hall_Box", "Local", "10", "1", "0.36", "in blend range", "00000000000000000000000000000002", "False"], volumes.Rows[1]);
 
         var parameters = Assert.IsType<TableWidgetViewModel>(panel.Widgets[3]);
         Assert.Equal(9, parameters.Rows.Count);

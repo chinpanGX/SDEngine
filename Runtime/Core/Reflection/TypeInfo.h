@@ -68,6 +68,8 @@ namespace SDEngine
         std::optional<float> step;
         // enum の Inspector の表示名（SDENGINE_ENUM の並びと同じ順）。空なら enum の名前のまま出す。
         std::vector<std::string> enum_labels;
+        // Inspector のラベル。空ならエディタがフィールド名から作る（Nicify）。規則で作れない名前だけに与える。
+        std::string display_name;
     };
 
     // 条件付き表示（visibleIf、enabledIf）。1 つのフィールドと値の比較と、その and / or だけ。

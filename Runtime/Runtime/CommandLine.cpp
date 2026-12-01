@@ -132,6 +132,10 @@ namespace SDEngine
             {
                 options.no_embed = true;
             }
+            else if (argument == "--print-environment")
+            {
+                options.print_environment = true;
+            }
             else if (argument == "--test-mode")
             {
                 options.test_mode = true;
@@ -191,17 +195,37 @@ namespace SDEngine
                      argument == "--measure-latency" || argument == "--asset-root" || argument == "--draw-mode" ||
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
+                     argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
-                     argument == "--camera-motion" || argument == "--render-scale" ||
-                     argument == "--upscaler" || argument == "--variant-tolerance" ||
-                     argument == "--render-pipeline-asset")
+                     argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
+                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
                 {
                     return std::unexpected(std::format("{} に値が無い", argument));
                 }
-                if (argument == "--frames")
+                if (argument == "--path-tracer")
+                {
+                    if (*value != "all" && *value != "indirect-diffuse")
+                    {
+                        return std::unexpected(std::format("--path-tracer の値は all か indirect-diffuse: {}", *value));
+                    }
+                    options.path_tracer = std::string(*value);
+                }
+                else if (argument == "--spp" || argument == "--seed")
+                {
+                    const bool is_spp = argument == "--spp";
+                    uint32_t number = 0;
+                    const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), number);
+                    // spp が 0 だと、収束の判定が最初から真になり、何も描かない。
+                    if (error != std::errc() || end != value->data() + value->size() || (is_spp && number == 0))
+                    {
+                        return std::unexpected(std::format("{} の値が正しい数でない: {}", argument, *value));
+                    }
+                    (is_spp ? options.path_tracer_spp : options.path_tracer_seed) = number;
+                }
+                else if (argument == "--frames")
                 {
                     const auto [end, error] =
                         std::from_chars(value->data(), value->data() + value->size(), options.frame_count);

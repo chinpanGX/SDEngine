@@ -32,10 +32,17 @@ namespace SDEngine::RenderHardwareInterface
         {
             resource_desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         }
+        Check(!desc.acceleration_structure || (!is_upload && desc.allow_unordered_access),
+              "加速構造のバッファは、Default で allow_unordered_access が要る");
         // アップロード用のヒープは GENERIC_READ でしか作れない。
+        D3D12_RESOURCE_STATES initial_state =
+            is_upload ? D3D12_RESOURCE_STATE_GENERIC_READ : D3D12_RESOURCE_STATE_COMMON;
+        if (desc.acceleration_structure)
+        {
+            initial_state = D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
+        }
         auto allocation = device.GetMemoryAllocator().CreateResource(
-            resource_desc, is_upload ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_DEFAULT,
-            is_upload ? D3D12_RESOURCE_STATE_GENERIC_READ : D3D12_RESOURCE_STATE_COMMON, nullptr);
+            resource_desc, is_upload ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_DEFAULT, initial_state, nullptr);
         if (!allocation)
         {
             return std::unexpected(allocation.error());
@@ -149,6 +156,11 @@ namespace SDEngine::RenderHardwareInterface
     ID3D12Resource* Buffer::GetResource() const noexcept
     {
         return this->allocation.GetResource();
+    }
+
+    uint64_t Buffer::GetGpuAddress() const noexcept
+    {
+        return this->allocation.GetResource()->GetGPUVirtualAddress();
     }
 
     uint64_t Buffer::GetSize() const noexcept

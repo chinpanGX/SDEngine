@@ -24,6 +24,11 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     private bool _isVisible = true;
     private bool _rebuilding;
     private RenderGraphSnapshotModel? _latestRenderGraph;
+    private readonly Dictionary<string, int> _extraSubscriptions = [];
+    // 受け取った定義（パネルの名前ごと）。購読ごとのインスタンスを作るのに使う。
+    private readonly Dictionary<string, JsonObject> _definitions = [];
+    // 購読ごとのインスタンス（"<パネル名>@<購読の ID>"）。タブには出さず、選択（Camera、Component など）をタブと別に持つ。
+    private readonly Dictionary<string, DebugPanelViewModel> _instances = [];
 
     [ObservableProperty]
     private DebugPanelViewModel? _selectedPanel;
@@ -67,6 +72,70 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
             if (SetProperty(ref _isVisible, value))
             {
                 Subscribe();
+            }
+        }
+    }
+
+    /// <summary>届いた <c>DebugValues</c> を、パネルに当て終えたとき（パネルの外で同じ値を出す画面が、読み直すため）。</summary>
+    public event EventHandler? ValuesApplied;
+
+    /// <summary>
+    /// パネルの外（Lighting ウィンドウなど）から、パネルの値を購読する。返した物を Dispose すると、やめる。
+    /// <c>DebugSubscribe</c> は全置き換えなので、ここで数えて、見えているタブとの和を送る（片方がやめても、もう片方には届き続ける）。
+    /// 名前を "<パネル名>@<購読の ID>" にすると、タブと別の選択を持つインスタンスを購読する（<see cref="FindPanel"/> で引ける）。
+    /// </summary>
+    public IDisposable AddSubscription(string panelName)
+    {
+        _extraSubscriptions[panelName] = _extraSubscriptions.GetValueOrDefault(panelName) + 1;
+        CreateInstance(panelName);
+        Subscribe();
+        return new Subscription(this, panelName);
+    }
+
+    /// <summary>名前でパネル（タブか、購読ごとのインスタンス）を探す。定義を取り直すと作り直されるので、持ち続けずに毎回探す。</summary>
+    public DebugPanelViewModel? FindPanel(string panelName) =>
+        Panels.FirstOrDefault(panel => panel.Name == panelName) ?? _instances.GetValueOrDefault(panelName);
+
+    /// <summary>名前でタブを選ぶ。無ければ何もしない。</summary>
+    public void SelectPanel(string panelName)
+    {
+        if (FindPanel(panelName) is { } panel)
+        {
+            SelectedPanel = panel;
+        }
+    }
+
+    private void RemoveSubscription(string panelName)
+    {
+        if (!_extraSubscriptions.TryGetValue(panelName, out var count))
+        {
+            return;
+        }
+        if (count <= 1)
+        {
+            _extraSubscriptions.Remove(panelName);
+            if (_instances.Remove(panelName, out var instance))
+            {
+                instance.Dispose();
+            }
+        }
+        else
+        {
+            _extraSubscriptions[panelName] = count - 1;
+        }
+        Subscribe();
+    }
+
+    private sealed class Subscription(RenderingDebuggerViewModel owner, string panelName) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                _disposed = true;
+                owner.RemoveSubscription(panelName);
             }
         }
     }
@@ -116,11 +185,13 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         var viewerStates = Panels.ToDictionary(
             panel => panel.Name,
             panel => panel.Widgets.OfType<RenderGraphViewerViewModel>().Select(viewer => (viewer.IsLive, viewer.ShowCulled, viewer.PassFilter)).ToList());
-        foreach (var old in Panels)
+        foreach (var old in Panels.Concat(_instances.Values))
         {
             old.Dispose();
         }
         Panels.Clear();
+        _instances.Clear();
+        _definitions.Clear();
         SelectedPanel = null;
         Revision = result.Revision;
         if (result.Definitions is JsonArray definitions)
@@ -148,6 +219,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
                         }
                     }
                     Panels.Add(panel);
+                    _definitions[panel.Name] = definition;
                 }
                 catch (InvalidDataException)
                 {
@@ -160,6 +232,10 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
             }
         }
         SelectedPanel = Panels.FirstOrDefault(panel => panel.Name == selectedName) ?? Panels.FirstOrDefault();
+        foreach (var name in _extraSubscriptions.Keys)
+        {
+            CreateInstance(name);
+        }
         _rebuilding = false;
         // 定義が変わったので、購読を送り直す（ランタイムは、購読を受けたらすぐ値を送る）。
         Subscribe();
@@ -176,9 +252,10 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         {
             if (panelValues is JsonObject widgetValues)
             {
-                Panels.FirstOrDefault(panel => panel.Name == panelName)?.ApplyValues(widgetValues);
+                FindPanel(panelName)?.ApplyValues(widgetValues);
             }
         }
+        ValuesApplied?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -208,10 +285,44 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         }
     }
 
+    // "<パネル名>@<購読の ID>" なら、そのパネルの定義から、名前だけを変えたインスタンスを作る（定義がまだ無ければ作らない）。
+    private void CreateInstance(string panelName)
+    {
+        var at = panelName.IndexOf('@', StringComparison.Ordinal);
+        if (at <= 0 || at == panelName.Length - 1 || _instances.ContainsKey(panelName) ||
+            !_definitions.TryGetValue(panelName[..at], out var definition))
+        {
+            return;
+        }
+        var copy = (JsonObject)definition.DeepClone();
+        copy["name"] = panelName;
+        try
+        {
+            _instances[panelName] = new DebugPanelViewModel(copy, SendSetWidget, SendInvoke, SendRenderGraphLive);
+        }
+        catch (InvalidDataException)
+        {
+        }
+        catch (JsonException)
+        {
+        }
+    }
+
     private void Subscribe()
     {
-        var panels = _isVisible && SelectedPanel is { } selected ? new[] { selected.Name } : [];
+        var panels = new List<string>();
+        if (_isVisible && SelectedPanel is { } selected)
+        {
+            panels.Add(selected.Name);
+        }
+        panels.AddRange(_extraSubscriptions.Keys.Where(name => !panels.Contains(name)));
         Send(Envelope.Create(EnvelopeKind.Command, DebugSubscribe.MessageType, new DebugSubscribe { Panels = panels }));
+    }
+
+    /// <summary>パネルの外（Scene View のクリックなど）から、ウィジェットの値を <c>DebugSetWidget</c> で書く。</summary>
+    public void SetWidgetValue(string panelName, string widgetId, JsonNode? value)
+    {
+        SendSetWidget(panelName, widgetId, value);
     }
 
     private void SendSetWidget(string panelName, string widgetId, JsonNode? value)

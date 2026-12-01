@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 
 struct ID3D12Device;
 struct ID3D12CommandQueue;
@@ -57,6 +58,8 @@ namespace SDEngine::RenderHardwareInterface
 
         // Enhanced Barriers を使えるか（D3D12_OPTIONS12 の EnhancedBarriersSupported）。
         [[nodiscard]] bool SupportsEnhancedBarriers() const noexcept;
+        // 起動時に問い合わせた DXR の Tier。
+        [[nodiscard]] RaytracingTier GetRaytracingTier() const noexcept;
 
         // commands は End で閉じてから渡す。
         [[nodiscard]] Result<void> ExecuteAndWait(CommandList& commands);
@@ -77,6 +80,7 @@ namespace SDEngine::RenderHardwareInterface
         std::string driver_version;
         uint32_t debug_callback_cookie = 0;
         bool supports_enhanced_barriers = false;
+        RaytracingTier raytracing_tier = RaytracingTier::NotSupported;
 
       public:
         // Debug Layer のコールバック（.cpp の関数）が数えるので公開する。

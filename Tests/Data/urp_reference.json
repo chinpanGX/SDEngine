@@ -290,8 +290,8 @@
     },
     {
       "name": "SCGI",
-      "registeredAs": "",
-      "note": "Surface Cache GI。まだ型が無い。SRP Core の Surface Cache に合わせる",
+      "registeredAs": "SurfaceCacheGlobalIllumination",
+      "note": "Surface Cache GI。URP に無い拡張。SRP Core の Surface Cache に合わせる",
       "source": "https://github.com/Unity-Technologies/Graphics/blob/6000.7/staging/Packages/com.unity.render-pipelines.core/Runtime/Lighting/SurfaceCache/SurfaceCache.cs"
     }
   ],

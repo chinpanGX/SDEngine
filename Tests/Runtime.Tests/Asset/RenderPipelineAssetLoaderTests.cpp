@@ -44,7 +44,24 @@ TEST_CASE("LoadRenderPipelineAsset reads the values written in the file")
     CHECK(desc->default_volume_profile.guid.ToString() == KNOWN_PROFILE_GUID);
     CHECK(desc->default_volume_profile.file_id == 11400000);
     REQUIRE(desc->renderer_features.size() == 2);
-    CHECK(desc->renderer_features[0] == "ToonFeature");
+    CHECK(desc->renderer_features[0].name == "ToonFeature");
+    CHECK(desc->renderer_features[0].enabled);
+    CHECK(desc->renderer_features[1].name == "SurfaceCacheGiFeature");
+    CHECK_FALSE(desc->renderer_features[1].enabled);
+}
+
+// D-EDT-41: enabled の無い要素と、名前だけの古い形の要素は、有効として読む。
+TEST_CASE("LoadRenderPipelineAsset reads renderer features without enabled as enabled")
+{
+    const auto desc = SDEngine::Asset::LoadRenderPipelineAsset(
+        "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!114 &11400000\nMonoBehaviour:\n  m_Name: x\n"
+        "  m_RendererFeatures:\n  - name: Toon (MToon)\n  - Surface Cache GI\n");
+    REQUIRE(desc.has_value());
+    REQUIRE(desc->renderer_features.size() == 2);
+    CHECK(desc->renderer_features[0].name == "Toon (MToon)");
+    CHECK(desc->renderer_features[0].enabled);
+    CHECK(desc->renderer_features[1].name == "Surface Cache GI");
+    CHECK(desc->renderer_features[1].enabled);
 }
 
 TEST_CASE("LoadRenderPipelineAsset uses defaults for missing items")

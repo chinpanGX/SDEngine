@@ -1,5 +1,5 @@
 {
-  "schemaHash": "d296543699b74081",
+  "schemaHash": "85ce1af59a8bb840",
   "builtinAssets": {
     "assets": [
       {
@@ -1391,6 +1391,40 @@
         },
         {
           "name": "SoftShadows",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "SurfaceCacheQuality",
+      "values": [
+        {
+          "name": "Low",
+          "value": 0
+        },
+        {
+          "name": "Medium",
+          "value": 1
+        },
+        {
+          "name": "High",
+          "value": 2
+        },
+        {
+          "name": "Custom",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "SurfaceCacheState",
+      "values": [
+        {
+          "name": "Disabled",
+          "value": 0
+        },
+        {
+          "name": "Enabled",
           "value": 1
         }
       ]
@@ -3529,6 +3563,138 @@
       "formerNames": [],
       "serializedVersion": 1,
       "type": "SplitToning"
+    },
+    {
+      "category": "Lighting",
+      "classId": 114,
+      "fields": [
+        {
+          "default": {
+            "override": false,
+            "value": "Enabled"
+          },
+          "enum": "SurfaceCacheState",
+          "ftype": "enum",
+          "meta": {},
+          "name": "state"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 1.0
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 0.0
+          },
+          "name": "intensity"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": "Medium"
+          },
+          "enum": "SurfaceCacheQuality",
+          "ftype": "enum",
+          "meta": {},
+          "name": "quality"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 64.0
+          },
+          "enabledIf": {
+            "field": "quality",
+            "op": "==",
+            "value": "Custom"
+          },
+          "ftype": "float",
+          "meta": {
+            "min": 1.0
+          },
+          "name": "size"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": false
+          },
+          "enabledIf": {
+            "field": "quality",
+            "op": "==",
+            "value": "Custom"
+          },
+          "ftype": "bool",
+          "meta": {},
+          "name": "distanceFallback"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 2.0
+          },
+          "enabledIf": {
+            "field": "quality",
+            "op": "==",
+            "value": "Custom"
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1.0,
+              16.0
+            ]
+          },
+          "name": "sampleCount"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 4.0
+          },
+          "ftype": "float",
+          "meta": {
+            "displayName": "Warm-up Sample Multiplier",
+            "range": [
+              1.0,
+              8.0
+            ]
+          },
+          "name": "warmUpSampleMultiplier"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 0.899999976
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              0.0,
+              1.0
+            ]
+          },
+          "name": "temporalSmoothing"
+        },
+        {
+          "default": {
+            "override": false,
+            "value": 16384.0
+          },
+          "ftype": "float",
+          "meta": {
+            "range": [
+              1024.0,
+              262144.0
+            ]
+          },
+          "name": "patchBudget"
+        }
+      ],
+      "formerNames": [],
+      "serializedVersion": 1,
+      "type": "SurfaceCacheGlobalIllumination"
     },
     {
       "category": "Post-processing",

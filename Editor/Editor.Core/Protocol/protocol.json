@@ -1,5 +1,5 @@
 {
-  "protocolHash": "70604358eef8543f",
+  "protocolHash": "26e84f69ee12c646",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -1338,6 +1338,18 @@
           "ftype": "bool",
           "meta": {},
           "name": "shift"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "x"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "y"
         }
       ],
       "kind": "evt",

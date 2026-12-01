@@ -69,4 +69,27 @@ public class RenderPipelineAssetInspectorUiTests
         option.Patterns.Invoke.Pattern.Invoke();
         app.CloseNormally();
     }
+
+    // Renderer Features の追加の一覧に「Surface Cache GI」が出る。
+    [DesktopFact]
+    public void The_renderer_features_list_offers_surface_cache_gi()
+    {
+        using var folder = TempFolder.Create();
+        var source = Path.Combine(BuildOutput.RepositoryRoot, "Tests", "Data", "RenderPipeline", "known.renderpipeline");
+        var asset = Path.Combine(folder.Path, "known.renderpipeline");
+        File.Copy(source, asset);
+        File.Copy(source + ".meta", asset + ".meta");
+
+        using var app = EditorApp.LaunchWithAsset(asset);
+        var timeout = TimeSpan.FromSeconds(15);
+
+        var add = app.WaitForElementAnywhere(Prefix + "Renderer Features.Add", timeout);
+        Assert.NotNull(add);
+        add.Patterns.Invoke.Pattern.Invoke();
+        var option = app.WaitForElementAnywhere(Prefix + "Renderer Features.Option.Surface Cache GI", timeout);
+        Assert.NotNull(option);
+        // 開いたままのメニューは終了を止めるので、項目を Invoke して閉じる。
+        option.Patterns.Invoke.Pattern.Invoke();
+        app.CloseNormally();
+    }
 }

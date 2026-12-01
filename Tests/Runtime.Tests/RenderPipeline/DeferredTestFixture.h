@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,7 @@
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Samplers.h"
@@ -186,6 +188,30 @@ namespace SDEngine::Tests
         void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr)
         {
             this->renderer->SetToonScreenSpaceReceive(receive_ssao, receive_ssr);
+        }
+
+        // Render Pipeline Asset の Renderer Features（D-EDT-41。enabled が false の Feature はパスを足さない）。
+        void SetRendererFeatures(std::span<const Asset::RendererFeatureDesc> features)
+        {
+            this->renderer->SetRendererFeatures(features);
+        }
+
+        // Deferred Lighting が出す項（FR-GI-04。GI だけの画像は IndirectDiffuseOnly）。
+        void SetLightingMode(RenderPipeline::DeferredLightingMode mode)
+        {
+            this->renderer->SetLightingMode(mode);
+        }
+
+        // DXR Tier 1.1（インラインのレイクエリ）があるか（SCGI のテストの SKIP の判定）。
+        [[nodiscard]] bool SupportsRayQuery() const noexcept
+        {
+            return RenderHardwareInterface::SupportsRayQuery(*this->device);
+        }
+
+        // Render Pipeline Asset の Default Profile の引き先（DeferredRenderer に渡す）。
+        void SetDefaultVolumeProfileProvider(std::function<const RenderPipeline::VolumeProfile*()> provider)
+        {
+            this->renderer->SetDefaultVolumeProfileProvider(std::move(provider));
         }
 
         ~DeferredFixture()

@@ -189,7 +189,7 @@ public sealed class RenderPipelineAssetReferenceRow : RenderPipelineAssetRow
 public sealed class RenderPipelineAssetFeaturesRow : RenderPipelineAssetRow
 {
     /// <summary>足せる Renderer Feature の名前（Renderer Feature が増えたら、ここに足す）。</summary>
-    public static readonly IReadOnlyList<string> AvailableFeatures = ["Toon (MToon)", "SurfaceCacheGiFeature"];
+    public static readonly IReadOnlyList<string> AvailableFeatures = ["Toon (MToon)", "Surface Cache GI"];
 
     internal RenderPipelineAssetFeaturesRow(string label, RenderPipelineAssetInspectorViewModel owner)
         : base(label, owner)
@@ -199,10 +199,10 @@ public sealed class RenderPipelineAssetFeaturesRow : RenderPipelineAssetRow
         Rebuild();
     }
 
-    public ObservableCollection<string> Features { get; } = [];
+    public ObservableCollection<RenderPipelineAssetFeatureItem> Features { get; } = [];
 
     /// <summary>まだ足していない Renderer Feature の名前。</summary>
-    public IReadOnlyList<string> AddableFeatures => [.. AvailableFeatures.Where(name => !Features.Contains(name))];
+    public IReadOnlyList<string> AddableFeatures => [.. AvailableFeatures.Where(name => !Contains(name))];
 
     public string AddAutomationId => $"{AutomationId}.Add";
 
@@ -213,20 +213,38 @@ public sealed class RenderPipelineAssetFeaturesRow : RenderPipelineAssetRow
 
     public void Add(string? name)
     {
-        if (name is null || Features.Contains(name))
+        if (name is null || Contains(name))
         {
             return;
         }
-        Owner.Change("Add Renderer Feature", values => values with { RendererFeatures = [.. values.RendererFeatures, name] });
+        Owner.Change("Add Renderer Feature", values => values with { RendererFeatures = [.. values.RendererFeatures, new RendererFeature(name)] });
     }
 
     public void Remove(string? name)
     {
-        if (name is null || !Features.Contains(name))
+        if (name is null || !Contains(name))
         {
             return;
         }
-        Owner.Change("Remove Renderer Feature", values => values with { RendererFeatures = [.. values.RendererFeatures.Where(f => f != name)] });
+        Owner.Change("Remove Renderer Feature", values => values with { RendererFeatures = [.. values.RendererFeatures.Where(f => f.Name != name)] });
+    }
+
+    /// <summary>Renderer Feature の有効の印を変える（D-EDT-41）。1 回の切り替えが Undo 1 回。</summary>
+    public void SetEnabled(string name, bool enabled)
+    {
+        if (Owner.Document.Values.RendererFeatures.FirstOrDefault(f => f.Name == name) is not { } feature || feature.Enabled == enabled)
+        {
+            return;
+        }
+        Owner.Change("Enable Renderer Feature", values => values with
+        {
+            RendererFeatures = [.. values.RendererFeatures.Select(f => f.Name == name ? f with { Enabled = enabled } : f)],
+        });
+    }
+
+    private bool Contains(string name)
+    {
+        return Features.Any(f => f.Name == name);
     }
 
     internal override void Refresh()
@@ -237,11 +255,46 @@ public sealed class RenderPipelineAssetFeaturesRow : RenderPipelineAssetRow
     private void Rebuild()
     {
         Features.Clear();
-        foreach (var name in Owner.Document.Values.RendererFeatures)
+        foreach (var feature in Owner.Document.Values.RendererFeatures)
         {
-            Features.Add(name);
+            Features.Add(new RenderPipelineAssetFeatureItem(this, feature.Name, feature.Enabled));
         }
         OnPropertyChanged(nameof(AddableFeatures));
+    }
+}
+
+/// <summary>Renderer Features の 1 項目（名前と、有効のチェック。D-EDT-41）。</summary>
+public sealed class RenderPipelineAssetFeatureItem
+{
+    private readonly RenderPipelineAssetFeaturesRow row;
+    private bool enabled;
+
+    internal RenderPipelineAssetFeatureItem(RenderPipelineAssetFeaturesRow row, string name, bool enabled)
+    {
+        this.row = row;
+        Name = name;
+        this.enabled = enabled;
+    }
+
+    public string Name { get; }
+
+    public string AutomationId => $"{row.AutomationId}.{Name}";
+
+    public string EnabledAutomationId => $"{AutomationId}.Enabled";
+
+    /// <summary>チェックの値。変えると文書を書き換え、一覧は作り直される。</summary>
+    public bool Enabled
+    {
+        get => enabled;
+        set
+        {
+            if (enabled == value)
+            {
+                return;
+            }
+            enabled = value;
+            row.SetEnabled(Name, value);
+        }
     }
 }
 

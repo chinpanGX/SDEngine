@@ -13,6 +13,7 @@
 
 struct ID3D12CommandAllocator;
 struct ID3D12GraphicsCommandList;
+struct ID3D12GraphicsCommandList4;
 struct ID3D12GraphicsCommandList7;
 
 namespace SDEngine::RenderHardwareInterface
@@ -21,6 +22,8 @@ namespace SDEngine::RenderHardwareInterface
     class RootSignature;
     class GraphicsPipelineState;
     class ComputePipelineState;
+    class BottomLevelAS;
+    class TopLevelAS;
     class Device;
     class Buffer;
     class Texture;
@@ -121,6 +124,13 @@ namespace SDEngine::RenderHardwareInterface
         void TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after);
         // UAV に書いたバッファを、あとのコンピュートが読み書きする前に、書き終えるのを待つ（UAV のバリア）。
         void UavBarrier(Buffer& buffer);
+        // BLAS の構築を記録し、結果が書き終わるのを UAV バリアで待つ（ID3D12GraphicsCommandList4 が要る）。
+        void BuildBottomLevelAS(BottomLevelAS& blas);
+        // allow_update で作って構築した BLAS を、今の頂点バッファで refit する（FR-GI-06）。結果を読む前に
+        // UAV バリアを出す。
+        void UpdateBottomLevelAS(BottomLevelAS& blas);
+        // TLAS を、slot の instance の表から構築する。BLAS の構築のあとに呼ぶ。結果を読む前に UAV バリアを出す。
+        void BuildTopLevelAS(TopLevelAS& tlas, uint32_t slot);
         void CopyTextureToReadback(Texture& texture, const ReadbackBuffer& readback);
         // texture の (x, y) から readback の大きさの領域だけを写す（readback は ReadbackBuffer::Create(device, 幅,
         // 高さ, 形式) で作ったもの。形式は texture と同じ）。領域は texture の中に収める。
@@ -155,6 +165,8 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> list;
         // Enhanced Barriers 用。取れなければ空。
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList7> list7;
+        // DXR 用。取れなければ空。
+        Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> list4;
         BarrierMode barrier_mode = BarrierMode::Legacy;
         uint32_t emitted_barriers = 0;
     };

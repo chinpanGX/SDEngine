@@ -24,6 +24,7 @@
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
 #include "Core/Assert.h"
+#include "Core/ImageCompare.h"
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
 #include "Core/Log.h"
@@ -190,6 +191,9 @@ namespace SDEngine::App
         }
         request.camera_motion = options.camera_motion;
         request.capture_motion_vectors = options.capture_texture == "MotionVectors";
+        request.path_tracer = options.path_tracer;
+        request.path_tracer_spp = options.path_tracer_spp;
+        request.path_tracer_seed = options.path_tracer_seed;
         if (options.resolution)
         {
             request.width = options.resolution->width;
@@ -362,6 +366,18 @@ namespace SDEngine::App
                 return SDEngine::ExitCode::FAIL;
             }
             SDEngine::LogInfo(std::format("キャプチャを書いた: {}", options.capture_path->string()));
+            // パストレーサの画像は、線形の float も同じ名前の .pfm に書く（正解の画像。FR-GI-02）。
+            if (!image->linear_rgb.empty())
+            {
+                const std::filesystem::path pfm_path =
+                    std::filesystem::path(*options.capture_path).replace_extension(".pfm");
+                if (!SDEngine::WritePfm(pfm_path, image->linear_rgb, image->width, image->height))
+                {
+                    SDEngine::LogError(std::format("PFM を書けない: {}", pfm_path.string()));
+                    return SDEngine::ExitCode::FAIL;
+                }
+                SDEngine::LogInfo(std::format("PFM を書いた: {}", pfm_path.string()));
+            }
         }
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
     }

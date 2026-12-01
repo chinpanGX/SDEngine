@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +31,8 @@ namespace SDEngine
         uint32_t height = 0;
         // 上の行から詰めた RGBA8。
         std::vector<uint8_t> pixels;
+        // 上の行から詰めた線形の RGB（float 3 つ）。パストレーサの画像だけが入れる（PFM に書く）。
+        std::vector<float> linear_rgb;
     };
 
     // テストシーンが、描くのに要るデータ（Sponza など）が無いときに返すエラー。Runtime.exe は理由付きの SKIP
@@ -128,6 +131,11 @@ namespace SDEngine
         // true なら、書き出す画像を Motion Vectors にする（--capture-texture MotionVectors）。
         // R = 0.5 + 32 * x、G = 0.5 + 32 * y、B = 0（0〜1 に丸める。x と y は UV の単位）。
         bool capture_motion_vectors = false;
+        // 値があれば、画像をパストレーサで作る（--path-tracer。"all" か "indirect-diffuse"）。
+        // frame_count を見ず、path_tracer_spp まで回す。
+        std::optional<std::string> path_tracer;
+        uint32_t path_tracer_spp = 4096;
+        uint32_t path_tracer_seed = 1;
         // 最後のフレームの自動露出の報告の置き場（--report-exposure）。無ければ読み戻さない。
         ExposureReport* exposure_report = nullptr;
         // 内部解像度の倍率（--render-scale、--compare-variants render-scale）。無ければ Render Pipeline Asset の値。

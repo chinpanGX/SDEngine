@@ -84,11 +84,15 @@
                     <DataTemplate>
                         <Grid Margin="0,1,0,1">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="{Binding}" VerticalAlignment="Center" AutomationProperties.Name="{Binding}" />
-                            <Button Grid.Column="1" Content="Remove" Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnFeatureRemoveClick"
+                            <!-- 有効の印（D-EDT-41）。外すと Feature をパイプラインに足さない -->
+                            <CheckBox Grid.Column="0" IsChecked="{Binding Enabled, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,4,0"
+                                      AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding EnabledAutomationId}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" />
+                            <Button Grid.Column="2" Content="Remove" Style="{DynamicResource ThemedButton}" Padding="6,0" Click="OnFeatureRemoveClick"
                                     AutomationProperties.Name="Remove" />
                         </Grid>
                     </DataTemplate>

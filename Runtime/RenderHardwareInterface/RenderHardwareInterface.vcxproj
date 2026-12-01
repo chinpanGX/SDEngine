@@ -69,7 +69,11 @@
     <ClInclude Include="DescriptorHeap.h" />
     <ClInclude Include="DescriptorIndexAllocator.h" />
     <ClCompile Include="Buffer.cpp" />
+    <ClCompile Include="AccelerationStructure.cpp" />
+    <ClCompile Include="RaytracingSupport.cpp" />
     <ClInclude Include="Buffer.h" />
+    <ClInclude Include="AccelerationStructure.h" />
+    <ClInclude Include="RaytracingSupport.h" />
     <ClCompile Include="Samplers.cpp" />
     <ClInclude Include="Samplers.h" />
   </ItemGroup>

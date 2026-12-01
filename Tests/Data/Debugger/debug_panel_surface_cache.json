@@ -1,0 +1,94 @@
+{
+  "name": "GI",
+  "widgets": [
+    {
+      "name": "debugView",
+      "ftype": "enum",
+      "enum": "SurfaceCacheDebugView",
+      "enumValues": ["Off", "GI Only", "Cell Index", "Sample Count", "Patch Age"],
+      "enumIds": ["Off", "GiOnly", "CellIndex", "SampleCount", "PatchAge"],
+      "meta": {
+        "tooltip": "SCGI の中身を表示する。GI Only は間接拡散光だけ、ほかはパッチの値を色で出す"
+      }
+    },
+    {
+      "name": "rayVisualization",
+      "ftype": "bool",
+      "meta": {
+        "tooltip": "選んだ画素から出したレイを線で重ねる"
+      }
+    },
+    {
+      "name": "selectedPixelX",
+      "ftype": "int",
+      "meta": {
+        "tooltip": "レイを出す画素の X（Scene View のクリックで書く）"
+      }
+    },
+    {
+      "name": "selectedPixelY",
+      "ftype": "int",
+      "meta": {
+        "tooltip": "レイを出す画素の Y（Scene View のクリックで書く）"
+      }
+    },
+    {
+      "name": "resetCache",
+      "widget": "button",
+      "meta": {
+        "tooltip": "パッチの表を空にする"
+      }
+    },
+    {
+      "name": "description",
+      "ftype": "string",
+      "widget": "readonly",
+      "meta": {
+        "tooltip": "選んだ表示の読み方"
+      }
+    },
+    {
+      "name": "hashOccupancy",
+      "widget": "lineGraph",
+      "length": 300,
+      "meta": {
+        "tooltip": "パッチの表の使用率（0〜1）の履歴"
+      }
+    },
+    {
+      "name": "patches",
+      "ftype": "string",
+      "widget": "readonly",
+      "meta": {
+        "tooltip": "使っているパッチの数 / 表の容量"
+      }
+    },
+    {
+      "name": "allocateMs",
+      "ftype": "float",
+      "widget": "readonly",
+      "meta": {
+        "unit": "ms",
+        "tooltip": "Allocate の GPU 時間"
+      }
+    },
+    {
+      "name": "traceMs",
+      "ftype": "float",
+      "widget": "readonly",
+      "meta": {
+        "unit": "ms",
+        "tooltip": "Trace の GPU 時間"
+      }
+    },
+    {
+      "name": "resolveMs",
+      "ftype": "float",
+      "widget": "readonly",
+      "meta": {
+        "unit": "ms",
+        "tooltip": "Resolve（集め、Resolve、A-Trous、Temporal、Upsample）の GPU 時間の和"
+      }
+    }
+  ]
+}

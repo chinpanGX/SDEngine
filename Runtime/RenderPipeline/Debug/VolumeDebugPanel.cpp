@@ -142,8 +142,11 @@ namespace SDEngine::RenderPipeline
                      {.name = "priority", .ftype = "float"},
                      {.name = "weight", .ftype = "float"},
                      {.name = "influence", .ftype = "float"},
-                     {.name = "note", .ftype = "string"}},
-                    {.tooltip = "このカメラに影響している Volume（適用する順。Influence はブレンドの係数 t）"});
+                     {.name = "note", .ftype = "string"},
+                     {.name = "entity", .ftype = "string"},
+                     {.name = "has_component", .ftype = "bool"}},
+                    {.tooltip = "このカメラに影響している Volume（適用する順。Influence はブレンドの係数 t。"
+                                "entity は Entity の ID、has_component は選んだオーバーライドを Profile に持つか）"});
                 builder.AddTable("parameters",
                                  {{.name = "parameter", .ftype = "string"},
                                   {.name = "source", .ftype = "string"},
@@ -207,7 +210,7 @@ namespace SDEngine::RenderPipeline
                 {
                     const RenderCameraEntry& camera = scene.cameras[camera_index];
                     this->Blend(scene, camera);
-                    this->WriteVolumeRows(scene, camera, volume_rows);
+                    this->WriteVolumeRows(scene, camera, component_name, volume_rows);
                     this->WriteParameterRows(scene, component_name, parameter_rows);
                 }
                 writer.Set("volumes", std::move(volume_rows));
@@ -241,17 +244,23 @@ namespace SDEngine::RenderPipeline
                 this->manager.SetTrace(nullptr);
             }
 
-            void WriteVolumeRows(const RenderScene& scene, const RenderCameraEntry& camera, nlohmann::json& rows) const
+            void WriteVolumeRows(const RenderScene& scene, const RenderCameraEntry& camera,
+                                 const std::string& component_name, nlohmann::json& rows) const
             {
                 const Vector3 position = ToVector3(camera.position);
+                const auto info = VolumeComponentRegistry::Get().Find(component_name);
                 for (const VolumeBlendStep& step : this->trace.GetSteps())
                 {
                     const VolumeInput& volume = scene.volumes[step.volume_index];
                     const bool in_blend_range =
                         volume.mode == VolumeMode::Local && DistanceToVolume(volume, position) > 0.0f;
+                    const auto component =
+                        info && volume.profile != nullptr ? volume.profile->Find(info->get()) : std::nullopt;
+                    const bool has_component = component && component->get().active;
                     rows.push_back(nlohmann::json::array(
                         {VolumeName(volume), volume.mode == VolumeMode::Local ? "Local" : "Global", volume.priority,
-                         volume.weight, step.influence, in_blend_range ? "in blend range" : ""}));
+                         volume.weight, step.influence, in_blend_range ? "in blend range" : "",
+                         volume.entity.ToString(), has_component}));
                 }
             }
 

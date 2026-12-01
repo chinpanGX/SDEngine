@@ -39,7 +39,7 @@ public sealed record RenderPipelineAssetValues
 
     public bool ToonReceiveSsr { get; init; }
 
-    public IReadOnlyList<string> RendererFeatures { get; init; } = [];
+    public IReadOnlyList<RendererFeature> RendererFeatures { get; init; } = [];
 
     /// <summary>アップスケーラの優先順位（<see cref="RenderPipelineAssetOptions.Upscalers"/> の番号。前ほど優先）。</summary>
     public IReadOnlyList<int> UpscalerPriority { get; init; } = RenderPipelineAssetOptions.DefaultUpscalerPriority;
@@ -51,6 +51,9 @@ public sealed record RenderPipelineAssetValues
             && UpscalerPriority.SequenceEqual(other.UpscalerPriority);
     }
 }
+
+/// <summary>Renderer Feature の 1 つ（m_RendererFeatures の要素）。Enabled が false の Feature はパイプラインに足さない（D-EDT-41）。</summary>
+public sealed record RendererFeature(string Name, bool Enabled = true);
 
 /// <summary>選択肢の名前と整数の対応（宣言の順に 0 から）。</summary>
 public static class RenderPipelineAssetOptions

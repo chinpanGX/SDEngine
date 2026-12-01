@@ -76,6 +76,7 @@
     <ClCompile Include="App\FrameSetup.cpp" />
     <ClCompile Include="App\HeadlessReports.cpp" />
     <ClCompile Include="App\HeadlessRun.cpp" />
+    <ClCompile Include="App\PrintEnvironment.cpp" />
     <ClCompile Include="App\ProtocolEmitter.cpp" />
     <ClCompile Include="App\ScenePicking.cpp" />
     <ClCompile Include="App\RuntimeApp.cpp" />
@@ -102,6 +103,7 @@
     <ClInclude Include="App\FrameSetup.h" />
     <ClInclude Include="App\HeadlessReports.h" />
     <ClInclude Include="App\HeadlessRun.h" />
+    <ClInclude Include="App\PrintEnvironment.h" />
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />
     <ClInclude Include="App\SceneViewTools.h" />
@@ -122,6 +124,9 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <RaytracingShader Include="$(SDRoot)Runtime\Shaders\Raytracing\*.*" />
+    <PathTracerShader Include="$(SDRoot)Runtime\Shaders\PathTracer\*.*" />
+    <SurfaceCacheShader Include="$(SDRoot)Runtime\Shaders\SurfaceCache\*.*" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
@@ -136,6 +141,9 @@
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PathTracerShader)" DestinationFolder="$(OutDir)Shaders\PathTracer" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SurfaceCacheShader)" DestinationFolder="$(OutDir)Shaders\SurfaceCache" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(UpscaleShader)" DestinationFolder="$(OutDir)Shaders/Upscale" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />

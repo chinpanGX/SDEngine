@@ -10,6 +10,8 @@ rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with t
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
 rem   L2 UI automation ... implemented (C#: xUnit + FlaUI, starts the real Editor.exe). SKIP with a reason when there is no interactive desktop.
 rem   L2 image tests ... implemented (Runtime.exe --scene --compare for each Tests\Images\*.png, FR-TST-01)
+rem   Environment    ... OS build (before the build) and RaytracingTier (Runtime.exe --print-environment, after its build), NFR-01.
+rem                      Both lines are at the top of the result. Not met = the raytracing tests are SKIP with a reason.
 rem
 rem msbuild needs vcvarsarm64.bat. dotnet build cannot build .vcxproj, so projects are
 rem built one by one instead of building the whole solution.
@@ -43,6 +45,16 @@ set "IMAGES_SKIPPED=0"
 set "L2_STALE=0"
 set "L2_SKIP=0"
 set "L1_SKIP=0"
+set "RT_SKIP_REASON="
+
+rem ---- environment (NFR-01): Windows 11 here, RaytracingTier after the Runtime.exe build ----
+rem A requirement that is not met makes the raytracing tests SKIP with a reason, never a FAIL of the whole run.
+rem SDENGINE_FORCE_NO_RAYTRACING=1 forces the check to fail, to see the SKIP path on a machine that meets it.
+set "OS_BUILD=0"
+for /f "usebackq delims=" %%b in (`pwsh -NoProfile -Command "[Environment]::OSVersion.Version.Build"`) do set "OS_BUILD=%%b"
+if !OS_BUILD! GEQ 22000 >> "%OUT%" echo [PASS] Environment: OS build !OS_BUILD! - Windows 11 (22000 or later)
+if !OS_BUILD! LSS 22000 >> "%OUT%" echo [SKIP] Environment: OS build !OS_BUILD! - not Windows 11 (22000 or later), the raytracing tests are skipped
+if !OS_BUILD! LSS 22000 set "RT_SKIP_REASON=OS build !OS_BUILD! is older than Windows 11 (22000)"
 
 rem ---- build environment ----
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -71,6 +83,27 @@ call :stamp
 msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.exe" timed
 if "!RC!"=="0" set "RUNTIME_BUILD_OK=1"
+
+rem ---- environment (NFR-01): RaytracingTier from the Runtime.exe just built ----
+rem Runtime.exe --print-environment writes name=value lines. The result line goes right after the OS build line (line 3),
+rem so the environment stays at the top of the result, before the build lines.
+set "ENV_FILE=%BUILD%\environment.txt"
+if exist "%ENV_FILE%" del "%ENV_FILE%"
+set "ENV_adapter=unknown adapter"
+set "ENV_raytracing_tier="
+set "RT_TIER_VALUE=0"
+if "!RUNTIME_BUILD_OK!"=="1" "%BUILD%\bin\%CONFIG%\Runtime.exe" --print-environment > "%ENV_FILE%" 2>> "%LOG%"
+if exist "%ENV_FILE%" type "%ENV_FILE%" >> "%LOG%"
+if exist "%ENV_FILE%" for /f "tokens=1,* delims==" %%a in ('%SystemRoot%\System32\findstr.exe /b /c:"adapter=" /c:"raytracing_tier=" "%BUILD%\environment.txt"') do set "ENV_%%a=%%b"
+if defined ENV_raytracing_tier for /f "tokens=1,2 delims=." %%a in ("!ENV_raytracing_tier!") do set /a "RT_TIER_VALUE=%%a*10+%%b"
+if not defined ENV_raytracing_tier set "ENV_raytracing_tier=unknown"
+set "TIER_LINE=[PASS] Environment: RaytracingTier !ENV_raytracing_tier! - DXR Tier 1.1 or later (!ENV_adapter!)"
+if !RT_TIER_VALUE! LSS 11 set "TIER_LINE=[SKIP] Environment: RaytracingTier !ENV_raytracing_tier! - not DXR Tier 1.1, the raytracing tests are skipped (!ENV_adapter!)"
+if !RT_TIER_VALUE! LSS 11 if not defined RT_SKIP_REASON set "RT_SKIP_REASON=RaytracingTier !ENV_raytracing_tier! is below 1.1 (!ENV_adapter!)"
+if not "!RUNTIME_BUILD_OK!"=="1" set "TIER_LINE=[SKIP] Environment: RaytracingTier unknown - Runtime.exe build failed, the raytracing tests are skipped"
+if "%SDENGINE_FORCE_NO_RAYTRACING%"=="1" set "RT_SKIP_REASON=SDENGINE_FORCE_NO_RAYTRACING=1 forces the environment check to fail"
+if "%SDENGINE_FORCE_NO_RAYTRACING%"=="1" set "TIER_LINE=[SKIP] Environment: RaytracingTier !ENV_raytracing_tier! - SDENGINE_FORCE_NO_RAYTRACING=1 forces the check to fail"
+pwsh -NoProfile -Command "$l = [Collections.Generic.List[string]][IO.File]::ReadAllLines($env:OUT); $l.Insert(2, $env:TIER_LINE); [IO.File]::WriteAllLines($env:OUT, $l)" >> "%LOG%" 2>&1
 
 rem ---- L0 C++ compiler warnings (D-ENG-44) ----
 rem Our own code must build without warnings (warnings from External headers are turned off in Cpp.Common.props).
@@ -111,7 +144,7 @@ if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
 rem Tests that need Sponza (test suite RequiresSponza) run separately: Sponza is not in Git (Tools\GetSponza.ps1, D-TST-09).
 rem doctest cannot SKIP at run time, so a missing Sponza is written as a SKIP line here, never as PASS (40_verification 3.5).
 rem Split into ranges that run in parallel processes (Tests\Run-Doctest.ps1, D-PH-42). The exit code is the first failure.
-pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput --test-case-exclude="white furnace*,static camera*" >> "%LOG%" 2>&1
+pwsh -NoProfile -File "%ROOT%\Tests\Run-Doctest.ps1" -Exe "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite-exclude=RequiresSponza,RequiresPix,RequiresHdrOutput,RequiresRaytracing --test-case-exclude="white furnace*,static camera*" >> "%LOG%" 2>&1
 call :record "L1 C++ unit tests (doctest)"
 rem White furnace test (FR-RND-01, D-PH-31 decision 5): its own line, so a FAIL stays visible without hiding the other L1 lines.
 rem The CHECK and the tolerance (white_furnace in Tests\tolerances.json) are never changed to make it pass (development-rules 2.2).
@@ -184,6 +217,33 @@ goto :hdrdone
 >> "%OUT%" echo [FAIL] L1 HDR output color space - see %LOG%
 set "FAILED=1"
 :hdrdone
+
+rem Raytracing tests (NFR-01, test suite RequiresRaytracing, names start with [rt]): need Windows 11 and DXR Tier 1.1.
+rem doctest cannot SKIP at run time, so the test prints an RT-SKIP line when the GPU lacks Tier 1.1: SKIP with a reason, never PASS.
+rem When the environment section found a requirement not met, the tests run with SDENGINE_FORCE_NO_RAYTRACING=1 and print RT-SKIP too.
+if not "!CPP_BUILD_OK!"=="1" goto :rtdone
+>> "%LOG%" echo ===== L1 doctest: RequiresRaytracing =====
+set "RT_OUT=%BUILD%\rt-test-output.txt"
+set "RT_FORCE_SAVED=%SDENGINE_FORCE_NO_RAYTRACING%"
+if defined RT_SKIP_REASON set "SDENGINE_FORCE_NO_RAYTRACING=1"
+"%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-suite=RequiresRaytracing > "!RT_OUT!" 2>&1
+set "RT_RC=!ERRORLEVEL!"
+set "SDENGINE_FORCE_NO_RAYTRACING=!RT_FORCE_SAVED!"
+type "!RT_OUT!" >> "%LOG%"
+if not "!RT_RC!"=="0" goto :rtfail
+%SystemRoot%\System32\findstr.exe /b /c:"RT-SKIP:" "!RT_OUT!" >nul
+if "!ERRORLEVEL!"=="0" goto :rtskip
+>> "%OUT%" echo [PASS] L1 raytracing tests (RequiresRaytracing) - DXR Tier 1.1 device, Debug Layer messages 0
+goto :rtdone
+:rtskip
+if not defined RT_SKIP_REASON for /f "tokens=1,* delims=:" %%a in ('%SystemRoot%\System32\findstr.exe /b /c:"RT-SKIP:" "%BUILD%\rt-test-output.txt"') do set "RT_SKIP_REASON=%%b"
+>> "%OUT%" echo [SKIP] L1 raytracing tests (RequiresRaytracing) - !RT_SKIP_REASON!
+set /a L1_SKIP+=1
+goto :rtdone
+:rtfail
+>> "%OUT%" echo [FAIL] L1 raytracing tests (RequiresRaytracing) - see %LOG%
+set "FAILED=1"
+:rtdone
 
 rem License ledger check (NFR-08, D-AST-12). Does not depend on the build. [INFO] lines go to the result file.
 >> "%LOG%" echo ===== L1 license ledger =====
@@ -356,15 +416,18 @@ popd
 exit /b !FAILED!
 
 :l2resolve
-rem Image name -> scene name and extra arguments, read from Tests\Images\manifest.json (scene and args; FR-ANIM-02).
+rem Image name -> scene name, raytracing mark and extra arguments, read from Tests\Images\manifest.json
+rem (scene and args, FR-ANIM-02; requires_raytracing, NFR-01).
 set "SCENE=%~1"
+set "SCENE_RT=0"
 set "SCENE_ARGS="
-for /f "tokens=1,* delims=|" %%a in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -Name %~1') do set "SCENE=%%a" & set "SCENE_ARGS=%%b"
+for /f "tokens=1,2,* delims=|" %%a in ('pwsh -NoProfile -File "%ROOT%\Tests\Get-ImageRun.ps1" -Manifest "%ROOT%\Tests\Images\manifest.json" -Name %~1') do set "SCENE=%%a" & set "SCENE_RT=%%b" & set "SCENE_ARGS=%%c"
 exit /b 0
 
 :l2image
 >> "%LOG%" echo ----- L2 image: %~1 -----
 call :l2resolve "%~1"
+if "!SCENE_RT!"=="1" if defined RT_SKIP_REASON goto :l2rtskip
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! --frames 1 !SCENE_ARGS! --compare "%~2" --debug-layer --gpu-validation >> "%LOG%" 2>&1
 set "L2RC=%ERRORLEVEL%"
 set /a L2_IMAGES+=1
@@ -383,6 +446,11 @@ set /a L2_STALE+=1
 exit /b 0
 :l2skip
 >> "%OUT%" echo [SKIP] L2 image %~1 - missing data (exit code 5, see the log)
+set /a L2_SKIP+=1
+exit /b 0
+:l2rtskip
+set /a L2_IMAGES+=1
+>> "%OUT%" echo [SKIP] L2 image %~1 - needs raytracing: !RT_SKIP_REASON!
 set /a L2_SKIP+=1
 exit /b 0
 
@@ -448,6 +516,7 @@ rem --compare reads tolerances.json one folder above the candidate.
 copy /y "%ROOT%\Tests\tolerances.json" "%DET%\tolerances.json" >nul
 >> "%LOG%" echo ----- L2 determinism: %~1 (1st run: capture) -----
 call :l2resolve "%~1"
+if "!SCENE_RT!"=="1" if defined RT_SKIP_REASON goto :l2detrtskip
 "%BUILD%\bin\%CONFIG%\Runtime.exe" --scene !SCENE! --frames 1 !SCENE_ARGS! --capture "%DET%\Images\%~1.png" >> "%LOG%" 2>&1
 set "L2RC=%ERRORLEVEL%"
 rem Exit code 5 = the scene needs data that is not there (Sponza). Not a FAIL: a SKIP with a reason, counted in SKIP.
@@ -462,6 +531,10 @@ if errorlevel 1 goto :l2detfail
 exit /b 0
 :l2detskip
 >> "%OUT%" echo [SKIP] L2 determinism %~1 - missing data (exit code 5)
+set /a L2_SKIP+=1
+exit /b 0
+:l2detrtskip
+>> "%OUT%" echo [SKIP] L2 determinism %~1 - needs raytracing: !RT_SKIP_REASON!
 set /a L2_SKIP+=1
 exit /b 0
 :l2detfail

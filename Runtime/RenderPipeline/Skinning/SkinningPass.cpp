@@ -96,6 +96,11 @@ namespace SDEngine::RenderPipeline
         return static_cast<uint32_t>(this->dispatches.size());
     }
 
+    bool SkinningPass::IsDeformedThisFrame(uint32_t item_index) const noexcept
+    {
+        return item_index < this->instances.size() && this->instances[item_index].pending_upload;
+    }
+
     const SkinnedVertexHistory* SkinningPass::FindHistory(uint32_t item_index, uint32_t primitive_index) const
     {
         if (item_index >= this->instances.size() || primitive_index >= this->instances[item_index].primitives.size())

@@ -63,9 +63,9 @@ public partial class RenderPipelineAssetInspectorView : ResourceDictionary
 
     private void OnFeatureRemoveClick(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: string name } button && FindRow(button) is { } row)
+        if (sender is Button { DataContext: RenderPipelineAssetFeatureItem item } button && FindRow(button) is { } row)
         {
-            row.Remove(name);
+            row.Remove(item.Name);
         }
     }
 

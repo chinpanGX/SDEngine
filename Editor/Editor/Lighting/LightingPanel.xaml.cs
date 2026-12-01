@@ -24,13 +24,43 @@ public partial class LightingPanel : UserControl
             if (e.OldValue is LightingViewModel old)
             {
                 old.PropertyChanged -= OnModelChanged;
+                old.RealtimeGi.IsActive = false;
+                old.ActiveOverride.IsActive = false;
             }
             if (e.NewValue is LightingViewModel model)
             {
                 model.PropertyChanged += OnModelChanged;
                 Show(model);
+                UpdateRealtimeGiActive();
             }
         };
+    }
+
+    private bool _loaded;
+
+    // Realtime GI の節は、開いていて、パネルが画面にあるあいだだけ GI パネルを購読する（D-DOC-122）。
+    private void OnLoaded(object sender, System.Windows.RoutedEventArgs e)
+    {
+        _loaded = true;
+        UpdateRealtimeGiActive();
+    }
+
+    private void OnUnloaded(object sender, System.Windows.RoutedEventArgs e)
+    {
+        _loaded = false;
+        UpdateRealtimeGiActive();
+    }
+
+    private void OnRealtimeGiExpandedChanged(object sender, System.Windows.RoutedEventArgs e) => UpdateRealtimeGiActive();
+
+    private void UpdateRealtimeGiActive()
+    {
+        if (DataContext is LightingViewModel model)
+        {
+            model.RealtimeGi.IsActive = _loaded && RealtimeGiExpander.IsExpanded;
+            // Active Override の節も、開いていて、パネルが画面にあるあいだだけ Volume パネルを購読する（FR-LGT-03）。
+            model.ActiveOverride.IsActive = _loaded && ActiveOverrideExpander.IsExpanded;
+        }
     }
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

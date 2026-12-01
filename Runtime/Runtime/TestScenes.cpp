@@ -39,6 +39,9 @@
 #include "RenderPipeline/FrameStatistics.h"
 #include "RenderPipeline/PostProcess/ExposureState.h"
 #include "RenderPipeline/MaterialCache.h"
+#include "RenderPipeline/PathTracer/PathTracer.h"
+#include "RenderPipeline/PathTracer/PathTracerEnvironment.h"
+#include "RenderPipeline/RaytracingScene.h"
 #include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/EditorMeshRenderer.h"
@@ -817,6 +820,114 @@ namespace SDEngine
         // 描画は Render Graph のパス（Clear、Scene）で行い、GpuTimer を通す。出力先は ImportTexture で
         // 宣言し、ヘッドレスの描画先を SetImportedTexture で結ぶ。後のまとまりの描画のパスは、この組み立てに足す。
         // request.pass_timings があれば、毎フレームの GPU の完了を待って読み、捨てたあとの窓の平均を返す。
+        // リファレンス・パストレーサで、目標の spp まで蓄積して float の RGBA（RGB が平均、A が
+        // spp）を返す。
+        Result<std::vector<float>> RenderPathTraced(Rhi::Device& device, Rhi::DescriptorHeap& heap,
+                                                    Rhi::FrameResources& frames,
+                                                    const RenderPipeline::RenderScene& scene,
+                                                    std::span<const RenderPipeline::GpuModel> models,
+                                                    RenderPipeline::MaterialCache& materials,
+                                                    const TestSceneRequest& request, uint32_t width, uint32_t height)
+        {
+            // TLAS の行（メッシュの数）の上限。Sponza（約 100）が入る大きさ。
+            constexpr uint32_t MAX_ROWS = 1024;
+            RenderPipeline::PathTracerSettings settings;
+            if (*request.path_tracer == "indirect-diffuse")
+            {
+                settings.mode = RenderPipeline::PathTracerMode::IndirectDiffuse;
+            }
+            else if (*request.path_tracer != "all")
+            {
+                LogError(std::format("--path-tracer の値が正しくない: {}", *request.path_tracer));
+                return std::unexpected(E_INVALIDARG);
+            }
+            settings.spp = request.path_tracer_spp;
+            settings.seed = request.path_tracer_seed;
+
+            auto root = Rhi::RootSignature::Create(device);
+            if (!root)
+            {
+                return std::unexpected(root.error());
+            }
+            const auto shader_directory = Rhi::GetShaderDirectory();
+            if (!shader_directory)
+            {
+                return std::unexpected(shader_directory.error());
+            }
+            Rhi::ShaderCompiler compiler;
+            const RenderPipeline::PathTracerEnvironment environment = RenderPipeline::MakePathTracerEnvironment(scene);
+            auto tracer = RenderPipeline::PathTracer::Create(
+                device, heap, **root, compiler, *shader_directory / "PathTracer" / "PathTracer.hlsl", width, height,
+                MAX_ROWS, std::max<uint32_t>(16, static_cast<uint32_t>(scene.lights.size())));
+            if (!tracer)
+            {
+                return std::unexpected(tracer.error());
+            }
+            auto raytracing = RenderPipeline::RaytracingScene::Create(device, heap, 1, MAX_ROWS);
+            if (!raytracing)
+            {
+                return std::unexpected(raytracing.error());
+            }
+            const uint64_t bytes = static_cast<uint64_t>(width) * height * 4 * sizeof(float);
+            auto readback = Rhi::ReadbackBuffer::CreateForBuffer(device, bytes);
+            if (!readback)
+            {
+                return std::unexpected(readback.error());
+            }
+            bool first = true;
+            while (!(*tracer)->IsConverged())
+            {
+                if (const auto begun = frames.BeginFrame(); !begun)
+                {
+                    return std::unexpected(begun.error());
+                }
+                Rhi::CommandList& commands = frames.GetCommandList();
+                Result<void> recorded;
+                if (first)
+                {
+                    recorded = (*raytracing)->Update(commands, scene, models, &materials, 0);
+                    first = false;
+                }
+                if (recorded)
+                {
+                    recorded =
+                        (*tracer)->Render(commands, scene, environment, **raytracing, 0, models, materials, settings);
+                }
+                if (recorded && (*tracer)->IsConverged())
+                {
+                    commands.CopyBufferToReadback((*tracer)->GetAccumulation(), **readback);
+                }
+                // 記録に失敗しても、フレームは閉じる。
+                const auto ended = frames.EndFrame();
+                if (!recorded)
+                {
+                    return std::unexpected(recorded.error());
+                }
+                if (!ended)
+                {
+                    return std::unexpected(ended.error());
+                }
+            }
+            if (const auto idle = frames.WaitIdle(); !idle)
+            {
+                return std::unexpected(idle.error());
+            }
+            const auto data = (*readback)->Read();
+            if (!data)
+            {
+                return std::unexpected(data.error());
+            }
+            if (data->size() < bytes)
+            {
+                return std::unexpected(E_FAIL);
+            }
+            std::vector<float> pixels(static_cast<size_t>(width) * height * 4);
+            std::memcpy(pixels.data(), data->data(), bytes);
+            LogInfo(std::format("パストレーサ: {} x {}、{} spp、seed {}、モード {}", width, height, settings.spp,
+                                settings.seed, *request.path_tracer));
+            return pixels;
+        }
+
         Result<TestSceneImage> RenderEcsScene(Rhi::Device& device, const TestSceneRequest& request,
                                               const EcsSceneOptions& options)
         {
@@ -996,6 +1107,10 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
+            // volume_manager に敷いた Default Profile を、renderer の Volume のブレンドにも渡す（D-PH-63）。
+            (*deferred)->SetDefaultVolumeProfileProvider([&volume_profile]() -> const RenderPipeline::VolumeProfile* {
+                return volume_profile ? &*volume_profile : nullptr;
+            });
             if (request.render_pipeline_asset)
             {
                 // 影の設定と拡散項だけを当てる（FR-RND-09。PCSS と Burley の画像）。
@@ -1547,10 +1662,37 @@ namespace SDEngine
                 }
                 *pixels = EncodeMotionVectors(*motion_bytes, WIDTH, HEIGHT);
             }
+            std::vector<float> linear_rgb;
+            if (request.path_tracer)
+            {
+                // 上のループが取り出した最後のフレームのシーンを、パストレーサで目標の spp まで描く。
+                auto traced = Report(RenderPathTraced(device, **heap, **frames, extract.scene, library.GetGpuModels(),
+                                                      **material_cache, request, WIDTH, HEIGHT),
+                                     "パストレーサで描けない");
+                if (!traced)
+                {
+                    return std::unexpected(traced.error());
+                }
+                linear_rgb.resize(static_cast<size_t>(WIDTH) * HEIGHT * 3);
+                for (size_t pixel = 0; pixel < static_cast<size_t>(WIDTH) * HEIGHT; ++pixel)
+                {
+                    for (size_t channel = 0; channel < 3; ++channel)
+                    {
+                        const float value = (*traced)[pixel * 4 + channel];
+                        linear_rgb[pixel * 3 + channel] = value;
+                        // shortcut: PNG は線形の値を 0〜1 に切って 8bit にするだけ（トーンマップなし）、
+                        // 見た目を合わせたい画像が要るときに替える。正解の値は .pfm。
+                        (*pixels)[pixel * 4 + channel] =
+                            static_cast<uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
+                    }
+                    (*pixels)[pixel * 4 + 3] = 255;
+                }
+            }
             library.ReleaseAll(uploader);
             uploader.Collect();
             textures.Collect();
-            return TestSceneImage{.width = WIDTH, .height = HEIGHT, .pixels = std::move(*pixels)};
+            return TestSceneImage{
+                .width = WIDTH, .height = HEIGHT, .pixels = std::move(*pixels), .linear_rgb = std::move(linear_rgb)};
         }
 
         Result<TestSceneImage> RenderSponza(Rhi::Device& device, const TestSceneRequest& request)
@@ -1639,6 +1781,32 @@ namespace SDEngine
                                    .asset_folder = "Material"});
         }
 
+        // Cornell Box。内寸 5.5 m の箱、左の壁が赤、右の壁が緑、白い箱が 2 つ、
+        // 天井の下に真下を向いた Spot が 1 つ（Tests/Data/Material/CornellBox/ の .mat）。パストレーサの正解
+        // （--path-tracer）と、SCGI の比較が使う。
+        Result<TestSceneImage> RenderCornellBox(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_cornell_box.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material"});
+        }
+
+        // Cornell Box を SCGI 入で描く（GI パネルの画像。FR-DBG-11）。test_cornell_box の画を変えないため、SCGI は
+        // 別の名前のシーンで、Default Profile（test_cornell_box_gi.volumeprofile）から入にする。
+        Result<TestSceneImage> RenderCornellBoxGi(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_cornell_box.scene",
+                                   .width = 640,
+                                   .height = 360,
+                                   .ambient = {0.0f, 0.0f, 0.0f},
+                                   .asset_folder = "Material",
+                                   .default_volume_profile = "test_cornell_box_gi.volumeprofile"});
+        }
+
         // 1024 灯のクラスタードライトと透明物。Point と Spot を合わせて 1024 灯と、
         // Premultiplied Alpha の透明の板 4 枚（Tests/Data/Material/ClusteredLights の .mat）。シーンは
         // Tools/MakeClusteredLightsScene.ps1 が作る。Directional は置かない。
@@ -1660,6 +1828,18 @@ namespace SDEngine
                                   {.scene_file = "test_shadows.scene",
                                    .width = 640,
                                    .height = 360,
+                                   .ambient = {0.25f, 0.27f, 0.32f},
+                                   .asset_folder = "Material"});
+        }
+
+        // RT の影。地面、箱、球と、斜めの Directional Light。真上のカメラ。RT の影のマスクは
+        // Deferred の影（CSM）を置き換えないので、画像は CSM の影のまま（比べる値は RayTracedShadowTests が測る）。
+        Result<TestSceneImage> RenderRtShadow(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            return RenderEcsScene(device, request,
+                                  {.scene_file = "test_rt_shadow.scene",
+                                   .width = 512,
+                                   .height = 512,
                                    .ambient = {0.25f, 0.27f, 0.32f},
                                    .asset_folder = "Material"});
         }
@@ -2121,12 +2301,14 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 60> TEST_SCENES = {
+        constexpr std::array<TestScene, 63> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
              {"test_primitives", &RenderPrimitives},
              {"test_furnace", &RenderFurnace},
+             {"test_cornell_box", &RenderCornellBox},
+             {"test_cornell_box_gi", &RenderCornellBoxGi},
              {"test_debug_view", &RenderDebugView},
              {"test_overlay", &RenderOverlayScene},
              {"test_volume_gizmo", &RenderVolumeGizmoScene},
@@ -2172,6 +2354,7 @@ namespace SDEngine
              {"test_toon_outline_screen_far", &RenderToonOutlineScreenFar},
              {"test_skinning_pose", &RenderSkinningPose},
              {"test_animation_pose", &RenderAnimationPose},
+             {"test_rt_shadow", &RenderRtShadow},
              {"test_sky_60", &RenderSky60},
              {"test_sky_15", &RenderSky15},
              {"test_sky_2", &RenderSky2},
