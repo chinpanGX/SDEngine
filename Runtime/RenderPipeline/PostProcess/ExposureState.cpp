@@ -222,10 +222,11 @@ namespace SDEngine::RenderPipeline
         std::optional<float> ev;
         if (this->ev_readback_count >= this->ev_readbacks.size())
         {
-            if (const auto bytes = slot.Read(); bytes && bytes->size() >= EXPOSURE_OFFSET_EV + sizeof(float))
+            // 毎フレーム通るので、確保しないようにメンバのバッファへ読む（NFR-11）。
+            if (const auto read = slot.ReadInto(this->ev_readback_bytes); read)
             {
                 float value = 0.0f;
-                std::memcpy(&value, bytes->data() + EXPOSURE_OFFSET_EV, sizeof(float));
+                std::memcpy(&value, this->ev_readback_bytes.data() + EXPOSURE_OFFSET_EV, sizeof(float));
                 ev = value;
             }
         }

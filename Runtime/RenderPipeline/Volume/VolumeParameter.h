@@ -83,7 +83,16 @@ namespace SDEngine::RenderPipeline
 
         void Interp(const VolumeParameterBase& from, const VolumeParameterBase& to, float t) override
         {
-            this->value = InterpolateValue(Downcast(from).value, Downcast(to).value, t);
+            if constexpr (std::is_trivially_copyable_v<T>)
+            {
+                this->value = InterpolateValue(Downcast(from).value, Downcast(to).value, t);
+            }
+            else
+            {
+                // curve などは InterpolateValue と同じ規則で、コピー代入で写す。値で返すと毎フレーム確保するが、
+                // コピー代入は今の容量を使い回す（NFR-11）。
+                this->value = t > 0.0f ? Downcast(to).value : Downcast(from).value;
+            }
         }
 
         void Assign(const VolumeParameterBase& other) override

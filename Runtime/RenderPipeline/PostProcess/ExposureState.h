@@ -126,6 +126,8 @@ namespace SDEngine::RenderPipeline
         // shortcut: 輪の長さを FrameResources の最大の 3 に固定し、フェンスを見ない。1 フレームに同じビューを
         // 2 回以上描くようになったら、フェンスの値で読める写しを選ぶ。
         std::array<std::unique_ptr<RenderHardwareInterface::ReadbackBuffer>, 3> ev_readbacks;
+        // 読み戻しの写し先。毎フレームの確保を避けるために使い回す。
+        std::array<uint8_t, EXPOSURE_OFFSET_EV + sizeof(float)> ev_readback_bytes = {};
         uint64_t ev_readback_count = 0;
         RenderHardwareInterface::ResourceState state = RenderHardwareInterface::ResourceState::Common;
     };

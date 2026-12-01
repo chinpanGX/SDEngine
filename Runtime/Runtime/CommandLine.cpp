@@ -136,6 +136,10 @@ namespace SDEngine
             {
                 options.test_mode = true;
             }
+            else if (argument == "--count-allocations")
+            {
+                options.count_allocations = true;
+            }
             else if (argument == "--editor-overlay")
             {
                 options.editor_overlay = true;
@@ -192,9 +196,8 @@ namespace SDEngine
                      argument == "--debug-view" || argument == "--barrier-mode" || argument == "--compare-variants" ||
                      argument == "--animation-time" || argument == "--fixed-delta" || argument == "--capture-texture" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
-                     argument == "--camera-motion" || argument == "--render-scale" ||
-                     argument == "--upscaler" || argument == "--variant-tolerance" ||
-                     argument == "--render-pipeline-asset")
+                     argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
+                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -551,6 +554,26 @@ namespace SDEngine
                 return std::unexpected("--day-length と --fixed-delta から決めたフレーム数が大きすぎる");
             }
             options.frame_count = static_cast<uint32_t>(frames) + 1;
+        }
+        // 確保を数えるのは、最初の 60 フレームを捨てた続く 600 フレーム（NFR-11）。
+        if (options.count_allocations)
+        {
+            if (!options.scene)
+            {
+                return std::unexpected("--count-allocations は --scene と一緒に使う");
+            }
+            if (options.compare_variants)
+            {
+                return std::unexpected("--count-allocations は --compare-variants と一緒に使えない");
+            }
+            if (options.frame_count == 0)
+            {
+                options.frame_count = 660;
+            }
+            else if (options.frame_count < 660)
+            {
+                return std::unexpected("--count-allocations には 660 フレーム以上が要る");
+            }
         }
         // --scene に .scene のパスを渡したら、テストシーンでなく、そのファイルを開く（デモのシーン）。
         if (options.scene && options.scene->ends_with(".scene"))

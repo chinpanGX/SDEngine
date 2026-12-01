@@ -54,6 +54,7 @@
     <ClCompile Include="SyncWait.cpp" />
     <ClCompile Include="TaskScheduler.cpp" />
     <ClCompile Include="TerminateHandler.cpp" />
+    <ClCompile Include="AllocationCounting.cpp" />
     <ClCompile Include="ThreadPool.cpp" />
     <ClCompile Include="UnobservedExceptionHandler.cpp" />
     <ClCompile Include="DebugPanel.cpp" />
@@ -97,6 +98,7 @@
     <ClInclude Include="TaskScheduler.h" />
     <ClInclude Include="TaskVoid.h" />
     <ClInclude Include="TerminateHandler.h" />
+    <ClInclude Include="AllocationCounting.h" />
     <ClInclude Include="UnobservedExceptionHandler.h" />
     <ClInclude Include="Thread.h" />
     <ClInclude Include="ThreadPool.h" />
