@@ -1,4 +1,10 @@
 fileFormatVersion: 2
 guid: 65f896af549f4c3b8c9187eda181c6bc
 ModelImporter:
-  subAssets: []
+  subAssets:
+  - type: Mesh
+    name: "Rock_3_Q_Color1"
+    fileID: 4300000
+  - type: Material
+    name: "forest"
+    fileID: 2100000

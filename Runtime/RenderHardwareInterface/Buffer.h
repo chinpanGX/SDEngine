@@ -32,6 +32,9 @@ namespace SDEngine::RenderHardwareInterface
         uint32_t stride = 0;
         // true なら UAV を作れる（Default のバッファだけ。コンピュートが書く）。
         bool allow_unordered_access = false;
+        // true なら、DXR の BLAS と TLAS を置くバッファにする（Default で allow_unordered_access が要る。
+        // 初めの状態は RAYTRACING_ACCELERATION_STRUCTURE で、この状態のまま使う）。
+        bool acceleration_structure = false;
     };
 
     // MemoryAllocator で確保するバッファ。SRV を作ると、HLSL からは ResourceDescriptorHeap[番号] で読める。
@@ -60,6 +63,8 @@ namespace SDEngine::RenderHardwareInterface
 
         [[nodiscard]] ID3D12Resource* GetResource() const noexcept;
         [[nodiscard]] uint64_t GetSize() const noexcept;
+        // バッファの先頭の GPU の仮想アドレス。
+        [[nodiscard]] uint64_t GetGpuAddress() const noexcept;
         [[nodiscard]] const BufferDesc& GetDesc() const noexcept;
 
       private:

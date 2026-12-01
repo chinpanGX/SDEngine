@@ -23,7 +23,9 @@
 #include "Asset/TextureReloader.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
+#include "Core/AllocationCounting.h"
 #include "Core/Assert.h"
+#include "Core/ImageCompare.h"
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
 #include "Core/Log.h"
@@ -37,6 +39,7 @@
 #include "RenderPipeline/Debug/DisplayStatsPanel.h"
 #include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
 #include "RenderPipeline/Debug/VolumeDebugPanel.h"
+#include "RenderPipeline/Upscale/UpscalerSelector.h"
 #include "EditorLink/EditorLifetime.h"
 #include "EditorLink/EditorSession.h"
 #include "EditorLink/RenderGraphSnapshotSender.h"
@@ -100,6 +103,7 @@
 #include "RenderPipeline/EditorMeshRenderer.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "Runtime/CommandLine.h"
+#include "Runtime/DemoRunStats.h"
 #include "Runtime/ExitCodes.h"
 #include "Runtime/ImageComparison.h"
 #include "Runtime/ModelLibrary.h"
@@ -109,6 +113,7 @@
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/App/HeadlessRun.h"
+#include "Runtime/App/HeadlessReports.h"
 
 namespace SDEngine::App
 {
@@ -130,61 +135,6 @@ namespace SDEngine::App
         camera.near_plane = radius * 0.01f;
         camera.far_plane = radius * 10;
         return camera;
-    }
-
-    // --pass-timings の JSON を書く。パスごとの平均、合計、フレームの差、比、アダプタ名、判定。
-    // 判定の種類を返す。書けないときは nullopt。
-    std::optional<SDEngine::RenderGraph::JudgeKind> WritePassTimings(const std::filesystem::path& path,
-                                                                     const SDEngine::PassTimingCapture& capture,
-                                                                     const std::string& adapter_name,
-                                                                     const SDEngine::TestSceneRequest& request,
-                                                                     uint32_t debug_layer_messages)
-    {
-        namespace Rg = SDEngine::RenderGraph;
-        if (capture.result.passes.empty())
-        {
-            SDEngine::LogError("このテストシーンは Render Graph のパスで描いていないので、パスの時間を測れない");
-            return std::nullopt;
-        }
-        const Rg::JudgeResult judged = Rg::JudgePassTimings(capture.result, adapter_name);
-        double total = 0.0;
-        nlohmann::json passes = nlohmann::json::array();
-        for (const Rg::PassTimingAverage& pass : capture.result.passes)
-        {
-            passes.push_back(
-                {{"name", pass.name}, {"average_ms", pass.average_milliseconds}, {"culled", pass.is_culled}});
-            total += pass.is_culled ? 0.0 : pass.average_milliseconds;
-        }
-        // Reflection Probe の撮影（面のパスと Prefilter）。判定の合計には入れない。
-        nlohmann::json capture_passes = nlohmann::json::array();
-        for (const Rg::PassTiming& pass : capture.capture_passes)
-        {
-            capture_passes.push_back({{"name", pass.name}, {"total_ms", pass.milliseconds}});
-        }
-        const double frame = capture.result.frame_milliseconds;
-        const char* const result_name = judged.kind == Rg::JudgeKind::Pass   ? "pass"
-                                        : judged.kind == Rg::JudgeKind::Skip ? "skip"
-                                                                             : "fail";
-        const nlohmann::json json = {{"result", result_name},
-                                     {"reason", judged.reason},
-                                     {"adapter", adapter_name},
-                                     {"width", capture.width},
-                                     {"height", capture.height},
-                                     {"frames", request.frame_count},
-                                     {"discarded_frames", capture.discard_frames},
-                                     {"sample_count", capture.sample_count},
-                                     {"passes", passes},
-                                     {"capture_passes", capture_passes},
-                                     {"total_ms", total},
-                                     {"frame_ms", frame},
-                                     {"ratio", frame > 0.0 ? total / frame : 0.0},
-                                     {"debug_layer_messages", debug_layer_messages}};
-        if (!WriteBinaryFile(path, json.dump(2) + "\n"))
-        {
-            return std::nullopt;
-        }
-        SDEngine::LogInfo(std::format("パスの時間（{}）: {}", result_name, judged.reason));
-        return judged.kind;
     }
 
     // 窓もスワップチェーンも作らず、テストシーンを描画先のテクスチャに描く。無人でも止まらない。
@@ -223,14 +173,34 @@ namespace SDEngine::App
         SDEngine::TestSceneRequest request{.frame_count = frame_count};
         request.scene_file = options.scene_file;
         request.editor_overlay = options.editor_overlay;
+        request.count_allocations = options.count_allocations;
+        if (options.count_allocations)
+        {
+            // ImGui のオーバーレイの確保も数えるため、数える実行では描く（NFR-11 の作業の計画の決めたことの 2）。
+            request.editor_overlay = true;
+        }
         request.draw_mode = options.draw_mode;
         request.debug_view_mode = options.debug_view_mode;
         request.selection = options.overlay_selection;
         request.asset_roots = options.asset_roots;
+        request.render_pipeline_asset = options.render_pipeline_asset;
         request.animation_time = options.animation_time;
         request.play = options.play;
         request.fixed_delta = options.fixed_delta;
+        SDEngine::DemoRunStats demo_run_stats;
+        if (options.day_length)
+        {
+            request.day_length = static_cast<float>(*options.day_length);
+        }
+        if (options.frame_stats_path)
+        {
+            request.demo_run_stats = &demo_run_stats;
+        }
+        request.camera_motion = options.camera_motion;
         request.capture_motion_vectors = options.capture_texture == "MotionVectors";
+        request.path_tracer = options.path_tracer;
+        request.path_tracer_spp = options.path_tracer_spp;
+        request.path_tracer_seed = options.path_tracer_seed;
         if (options.resolution)
         {
             request.width = options.resolution->width;
@@ -274,12 +244,24 @@ namespace SDEngine::App
             request.pix_capture_frame = 1;
         }
         request.barrier_mode = options.barrier_mode;
+        request.render_scale = options.render_scale;
+        request.upscaler = options.upscaler;
+        // shortcut: SDK を同梱しないので、環境は既定（SDK 無し）で判定する。SDK を足したら初期化の結果から作る。
+        if (options.upscaler && !SDEngine::RenderPipeline::IsUpscalerAvailable(
+                                    *options.upscaler, SDEngine::RenderPipeline::UpscalerEnvironment{}))
+        {
+            // 使えない方式は FAIL でなく理由付きの SKIP にする（合格に数えない）。
+            SDEngine::LogWarning("--upscaler の方式はこの環境で使えないので SKIP する");
+            return SDEngine::ExitCode::MISSING_DATA;
+        }
         if (options.compare_variants)
         {
             // 2 つの設定で順に描いて画像を比べる。frame_ms は --pass-timings があるときだけ測る。
             return SDEngine::RunVariantComparison(**device, options, *scene, request);
         }
         const auto image = (*scene)(**device, request);
+        // 数える区間の終わりのフレームまで描かずに戻ったときも、ここで数えるのをやめる。
+        SDEngine::AllocationCounting::EndRegion();
         if (!image)
         {
             // 描くのに要るデータ（Sponza など）が無いときは、FAIL でなく理由付きの SKIP にする。
@@ -299,6 +281,42 @@ namespace SDEngine::App
         const uint32_t warnings = (*device)->GetDebugWarningCount();
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+        if (options.count_allocations)
+        {
+            const uint64_t allocation_count = SDEngine::AllocationCounting::GetCount();
+            SDEngine::LogInfo(std::format("allocation_count={}", allocation_count));
+            if (!SDEngine::IS_DEBUG && allocation_count != 0)
+            {
+                for (const std::stacktrace& stacktrace : SDEngine::AllocationCounting::TakeStacktraces())
+                {
+                    SDEngine::LogError(std::format("毎フレームのヒープ確保:\n{}", std::to_string(stacktrace)));
+                }
+                return SDEngine::ExitCode::FAIL;
+            }
+        }
+        if (options.frame_stats_path)
+        {
+            if (const auto written = SDEngine::WriteDemoRunCsv(demo_run_stats, *options.frame_stats_path); !written)
+            {
+                SDEngine::LogError(written.error());
+                return SDEngine::ExitCode::FAIL;
+            }
+            const auto tolerance = ReadDemoFlickerTolerance();
+            if (!tolerance)
+            {
+                SDEngine::LogError(std::format("通し再生: FAIL（{}）", tolerance.error()));
+                return SDEngine::ExitCode::FAIL;
+            }
+            const SDEngine::DemoRunVerdict verdict = SDEngine::JudgeDemoRun(demo_run_stats, *tolerance);
+            SDEngine::LogInfo(std::format("通し再生: {}（隣のフレームの平均輝度の差の最大 {:.4f}）{}",
+                                          verdict.passed ? "PASS" : "FAIL", verdict.max_luminance_delta,
+                                          verdict.reason));
+            if (!verdict.passed)
+            {
+                // CSV は書いたので、どのフレームで落ちたかはそこから読める。
+                return SDEngine::ExitCode::FAIL;
+            }
+        }
 
         if (options.pix_capture)
         {
@@ -370,6 +388,18 @@ namespace SDEngine::App
                 return SDEngine::ExitCode::FAIL;
             }
             SDEngine::LogInfo(std::format("キャプチャを書いた: {}", options.capture_path->string()));
+            // パストレーサの画像は、線形の float も同じ名前の .pfm に書く（正解の画像。FR-GI-02）。
+            if (!image->linear_rgb.empty())
+            {
+                const std::filesystem::path pfm_path =
+                    std::filesystem::path(*options.capture_path).replace_extension(".pfm");
+                if (!SDEngine::WritePfm(pfm_path, image->linear_rgb, image->width, image->height))
+                {
+                    SDEngine::LogError(std::format("PFM を書けない: {}", pfm_path.string()));
+                    return SDEngine::ExitCode::FAIL;
+                }
+                SDEngine::LogInfo(std::format("PFM を書いた: {}", pfm_path.string()));
+            }
         }
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
     }

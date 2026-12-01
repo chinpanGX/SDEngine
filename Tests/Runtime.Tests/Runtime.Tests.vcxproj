@@ -63,6 +63,17 @@
     <ClCompile Include="Common\ProtocolSamples.cpp" />
     <ClCompile Include="Common\TestFiles.cpp" />
     <ClCompile Include="Common\ReferenceRasterizer.cpp" />
+<ClCompile Include="Common\ReferenceRaycaster.cpp" />
+<ClCompile Include="Common\ReferenceRaycasterTests.cpp" />
+<ClCompile Include="RenderPipeline\RayTracedShadowTests.cpp" />
+    <ClCompile Include="RenderPipeline\PathTracerRandomTests.cpp" />
+    <ClCompile Include="RenderPipeline\PathTracerTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheAccuracyTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheKeyTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheQualityTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheOverrideTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheDebugPanelTests.cpp" />
     <ClCompile Include="Common\TaskTestHelpers.cpp" />
     <ClCompile Include="Common\GpuTestContext.cpp" />
     <ClCompile Include="Common\Tolerances.cpp" />
@@ -79,6 +90,7 @@
     <ClCompile Include="Asset\VrmMaterialOverrideTests.cpp" />
     <ClCompile Include="Asset\VrmSkinImportTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinnedVertexHistoryTests.cpp" />
+    <ClCompile Include="RenderPipeline\SkinnedBlasTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugOverlayLayoutTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugOverlayTests.cpp" />
@@ -97,6 +109,7 @@
     <ClCompile Include="Asset\TextureImportTests.cpp" />
     <ClCompile Include="Asset\TextureReloaderTests.cpp" />
     <ClCompile Include="Common\TestData.cpp" />
+    <ClCompile Include="Common\BurleyReference.cpp" />
     <ClCompile Include="RenderGraph\AliasingGpuTests.cpp" />
     <ClCompile Include="RenderGraph\AliasingSavingsTests.cpp" />
     <ClCompile Include="RenderGraph\MemoryPanelTests.cpp" />
@@ -116,25 +129,40 @@
     <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />
     <ClCompile Include="RenderGraph\ThreePassTests.cpp" />
     <ClCompile Include="RenderGraph\TransientAllocatorTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\AccelerationStructureTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\BindlessTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DescriptorIndexAllocatorTests.cpp" />
     <ClCompile Include="RenderPipeline\DepthBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\ExposureHistogramTests.cpp" />
+    <ClCompile Include="RenderPipeline\FrameStatisticsGpuTests.cpp" />
     <ClCompile Include="RenderPipeline\BackgroundFillTests.cpp" />
     <ClCompile Include="RenderPipeline\PreExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\AutoExposureTests.cpp" />
+    <ClCompile Include="RenderPipeline\JitterSequenceTests.cpp" />
+    <ClCompile Include="RenderPipeline\UpscalerSelectorTests.cpp" />
+    <ClCompile Include="RenderPipeline\UpscaleSettingsTests.cpp" />
+    <ClCompile Include="RenderPipeline\TaaReprojectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\AntiAliasingModeTests.cpp" />
+    <ClCompile Include="Scene\CameraAntiAliasingSerializationTests.cpp" />
     <ClCompile Include="RenderPipeline\TimeOfDayExposureTests.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionReference.cpp" />
     <ClCompile Include="RenderPipeline\LensDistortionTests.cpp" />
     <ClCompile Include="RenderPipeline\ScreenSpaceLensFlareTests.cpp" />
+    <ClCompile Include="RenderPipeline\PaniniProjectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\DepthOfFieldMotionBlurPassSkipTests.cpp" />
     <ClCompile Include="RenderPipeline\ColorLookupTests.cpp" />
     <ClCompile Include="RenderPipeline\LookupTexturesTests.cpp" />
     <ClCompile Include="RenderPipeline\LensEffectsActiveTests.cpp" />
     <ClCompile Include="RenderPipeline\BoxProjectionTests.cpp" />
+    <ClCompile Include="RenderPipeline\BurleyDiffuseTests.cpp" />
+    <ClCompile Include="RenderPipeline\PcssPenumbraTests.cpp" />
+    <ClCompile Include="RenderPipeline\ContactShadowsMaskTests.cpp" />
+    <ClCompile Include="RenderPipeline\HighQualityShadowDefaultsTests.cpp" />
     <ClCompile Include="RenderPipeline\Sh9Tests.cpp" />
     <ClCompile Include="RenderPipeline\SkyRadianceTests.cpp" />
     <ClCompile Include="RenderPipeline\AerialPerspectiveTests.cpp" />
+    <ClCompile Include="RenderPipeline\DeferredDefaultProfileTests.cpp" />
     <ClCompile Include="RenderPipeline\EnvironmentCubeScheduleTests.cpp" />
     <ClCompile Include="RenderPipeline\AtmosphereReference.cpp" />
     <ClCompile Include="RenderPipeline\ClusterGridTests.cpp" />
@@ -157,13 +185,18 @@
     <ClCompile Include="RenderPipeline\OutlineDepthMotionTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonAlphaStateTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonDebugPanelTests.cpp" />
+    <ClCompile Include="RenderPipeline\PostTaaDebugPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\ToonStencilTests.cpp" />
     <ClCompile Include="RenderPipeline\GBufferEncodingTests.cpp" />
     <ClCompile Include="RenderPipeline\FurnaceTests.cpp" />
     <ClCompile Include="RenderPipeline\ReflectionProbeCaptureTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewTests.cpp" />
+    <ClCompile Include="RenderPipeline\ToonScreenSpaceTests.cpp" />
+    <ClCompile Include="RenderPipeline\DepthPyramidTests.cpp" />
+    <ClCompile Include="RenderPipeline\ScreenSpacePassSkipTests.cpp" />
     <ClCompile Include="RenderPipeline\DebugViewSettingsTests.cpp" />
     <ClCompile Include="RenderPipeline\MotionVectorTests.cpp" />
+    <ClCompile Include="RenderPipeline\PostTaaDebugPassTests.cpp" />
     <ClCompile Include="RenderPipeline\EditorOverlayTests.cpp" />
     <ClCompile Include="RenderPipeline\IdBufferTests.cpp" />
     <ClCompile Include="RenderPipeline\GuidTextureTableTests.cpp" />
@@ -173,6 +206,7 @@
     <ClCompile Include="Core\CoreResultTests.cpp" />
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
+    <ClCompile Include="Core\CoreAllocationCountingTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\InputCollectorTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />
@@ -245,6 +279,10 @@
     <ClCompile Include="..\..\Runtime\Runtime\CommandLine.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="Demo\DemoRunStatsTests.cpp" />
+    <ClCompile Include="..\..\Runtime\Runtime\DemoRunStats.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Scene\ComponentJsonTests.cpp" />
     <ClCompile Include="Scene\MainCameraTests.cpp" />
     <ClCompile Include="RenderPipeline\GameViewLayoutTests.cpp" />
@@ -255,6 +293,7 @@
     <ClCompile Include="Scene\SystemRunnerTests.cpp" />
     <ClCompile Include="Scene\PlayControllerTests.cpp" />
     <ClCompile Include="Scene\PlayInputTests.cpp" />
+    <ClCompile Include="Demo\DemoSceneTests.cpp" />
     <ClCompile Include="Scene\ClipKeyInputSystemTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraMathTests.cpp" />
     <ClCompile Include="Scene\OrbitCameraSystemTests.cpp" />
@@ -270,6 +309,7 @@
     <ClCompile Include="Scene\EntityPickIdTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\RaytracingTierTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\SwapChainResizeTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />
@@ -283,6 +323,7 @@
     <ClCompile Include="RenderPipeline\DisplayStatsPanelTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeSchemaTests.cpp" />
     <ClCompile Include="RenderPipeline\DummyOverrideTests.cpp" />
+    <ClCompile Include="RenderPipeline\UrpReferenceTests.cpp" />
     <ClCompile Include="RenderPipeline\VolumeProfileLoaderTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayTests.cpp" />
     <ClCompile Include="Scene\TimeOfDayMathTests.cpp" />
@@ -293,6 +334,10 @@
     <ClCompile Include="Runtime\TestSponzaSceneTests.cpp" />
     <!-- Runtime.exe のモデルの表と、描画データの取り出し（FR-ECS-04）。CommandLine.cpp と同じく、同じソースをコンパイルする -->
     <ClCompile Include="..\..\Runtime\Runtime\ModelLibrary.cpp">
+      <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
+    </ClCompile>
+    <!-- デモのシーンで Animator がポーズを書くことを確かめるため、Runtime.exe のクリップの表も同じソースをコンパイルする -->
+    <ClCompile Include="..\..\Runtime\Runtime\AnimationLibrary.cpp">
       <ObjectFileName>$(IntDir)RuntimeExe\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\Runtime\Runtime\RenderExtractSystem.cpp">
@@ -310,7 +355,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Asset\VrmTestHelpers.h" />
+    <ClInclude Include="RenderPipeline\PathTracerTestScene.h" />
     <ClInclude Include="Common\AllocationCounter.h" />
+    <ClInclude Include="Common\RaytracingSupport.h" />
     <ClInclude Include="Common\OrbitReference.h" />
     <ClInclude Include="Common\ChildProcess.h" />
     <ClInclude Include="Common\ExposureReport.h" />
@@ -318,6 +365,7 @@
     <ClInclude Include="Common\TaskTestHelpers.h" />
     <ClInclude Include="Common\ShaderTestSupport.h" />
     <ClInclude Include="Common\TestData.h" />
+    <ClInclude Include="Common\BurleyReference.h" />
     <ClInclude Include="Common\TexturedQuadRenderer.h" />
     <ClInclude Include="Common\TemporaryDirectory.h" />
     <ClInclude Include="Common\LoopbackServer.h" />
@@ -350,16 +398,28 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <RaytracingShader Include="$(SDRoot)Runtime\Shaders\Raytracing\*.*" />
+    <PathTracerShader Include="$(SDRoot)Runtime\Shaders\PathTracer\*.*" />
+    <SurfaceCacheShader Include="$(SDRoot)Runtime\Shaders\SurfaceCache\*.*" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
+    <UpscaleShader Include="$(SDRoot)Runtime/Shaders/Upscale/*.hlsl" />
+    <ScreenSpaceShader Include="$(SDRoot)Runtime/Shaders/ScreenSpace/*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
+    <DebugShader Include="$(SDRoot)Runtime/Shaders/Debug/*.hlsl" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PathTracerShader)" DestinationFolder="$(OutDir)Shaders\PathTracer" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SurfaceCacheShader)" DestinationFolder="$(OutDir)Shaders\SurfaceCache" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UpscaleShader)" DestinationFolder="$(OutDir)Shaders/Upscale" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DebugShader)" DestinationFolder="$(OutDir)Shaders/Debug" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
   </Target>
 </Project>

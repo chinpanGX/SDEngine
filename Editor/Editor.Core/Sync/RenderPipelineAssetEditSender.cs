@@ -70,9 +70,18 @@ public sealed class RenderPipelineAssetEditSender : IDisposable
             var array = new JsonArray();
             foreach (var feature in b.RendererFeatures)
             {
-                array.Add(JsonValue.Create(feature));
+                array.Add(new JsonObject { ["name"] = feature.Name, ["enabled"] = feature.Enabled });
             }
             yield return ("m_RendererFeatures", array);
+        }
+        if (!a.UpscalerPriority.SequenceEqual(b.UpscalerPriority))
+        {
+            var array = new JsonArray();
+            foreach (var kind in b.UpscalerPriority)
+            {
+                array.Add(JsonValue.Create(kind));
+            }
+            yield return ("upscalerPriority", array);
         }
     }
 }

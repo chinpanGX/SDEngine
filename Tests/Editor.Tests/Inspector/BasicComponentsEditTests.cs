@@ -260,7 +260,7 @@ public class BasicComponentsEditTests
         Assert.Equal(
             [
                 "Background Type", "Background Color", "Projection", "Field Of View", "Clipping Planes", "Near Clip Plane",
-                "Far Clip Plane", "Volume Mask", "Aperture", "Shutter Speed", "Iso", "Dithering",
+                "Far Clip Plane", "Volume Mask", "Aperture", "Shutter Speed", "Iso", "Dithering", "Antialiasing",
             ],
             camera.Rows.Select(row => row.Label));
         Assert.True(light.HasEnabledToggle);

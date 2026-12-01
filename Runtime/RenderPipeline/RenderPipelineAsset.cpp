@@ -137,22 +137,75 @@ namespace SDEngine::RenderPipeline
         }
         else if (path == "m_RendererFeatures")
         {
-            if (value.is_array() &&
-                std::ranges::all_of(value, [](const nlohmann::json& item) { return item.is_string(); }))
+            // 要素は {"name": 文字列, "enabled": bool}（D-EDT-41）。名前だけの文字列は有効として読む。
+            const auto is_feature = [](const nlohmann::json& item) {
+                return item.is_string() || (item.is_object() && item.contains("name") && item["name"].is_string() &&
+                                            (!item.contains("enabled") || item["enabled"].is_boolean()));
+            };
+            if (value.is_array() && std::ranges::all_of(value, is_feature))
             {
                 next.renderer_features.clear();
                 for (const auto& item : value)
                 {
-                    next.renderer_features.push_back(item.get<std::string>());
+                    if (item.is_string())
+                    {
+                        next.renderer_features.push_back({.name = item.get<std::string>(), .enabled = true});
+                    }
+                    else
+                    {
+                        next.renderer_features.push_back(
+                            {.name = item["name"].get<std::string>(), .enabled = item.value("enabled", true)});
+                    }
                 }
                 ok = true;
             }
+        }
+        else if (path == "upscalerPriority")
+        {
+            if (value.is_array() &&
+                std::ranges::all_of(value, [](const nlohmann::json& item) { return item.is_number_integer(); }))
+            {
+                next.upscaler_priority.clear();
+                for (const auto& item : value)
+                {
+                    next.upscaler_priority.push_back(item.get<int32_t>());
+                }
+                ok = true;
+            }
+        }
+        else if (path == "directionalShadowFilter")
+        {
+            int32_t number = 0;
+            ok = set_int(number) && number >= 0 && number <= static_cast<int32_t>(Asset::DirectionalShadowFilter::Pcss);
+            next.directional_shadow_filter = static_cast<Asset::DirectionalShadowFilter>(number);
+        }
+        else if (path == "diffuseModel")
+        {
+            int32_t number = 0;
+            ok = set_int(number) && number >= 0 && number <= static_cast<int32_t>(Asset::DiffuseModel::Burley);
+            next.diffuse_model = static_cast<Asset::DiffuseModel>(number);
         }
         if (ok)
         {
             this->SetDesc(std::move(next));
         }
         return ok;
+    }
+
+    UpscaleSettings RenderPipelineAsset::GetUpscaleSettings() const
+    {
+        UpscaleSettings settings;
+        settings.render_scale = this->desc.render_scale;
+        settings.priority.clear();
+        for (const int32_t value : this->desc.upscaler_priority)
+        {
+            // 知らない値（後の版で足した方式など）は飛ばす。
+            if (value >= 0 && value <= static_cast<int32_t>(UpscalerKind::Xess))
+            {
+                settings.priority.push_back(static_cast<UpscalerKind>(value));
+            }
+        }
+        return settings;
     }
 
     ShadowSettings RenderPipelineAsset::GetShadowSettings() const
@@ -162,7 +215,15 @@ namespace SDEngine::RenderPipeline
         settings.cascade_count = static_cast<uint32_t>(
             std::clamp(this->desc.shadow_cascade_count, 1, static_cast<int32_t>(MAX_SHADOW_CASCADES)));
         settings.resolution = static_cast<uint32_t>(std::max(this->desc.shadow_resolution, 1));
+        settings.directional_filter = this->desc.directional_shadow_filter == Asset::DirectionalShadowFilter::Pcss
+                                          ? DirectionalShadowFilter::Pcss
+                                          : DirectionalShadowFilter::Pcf5x5;
         return settings;
+    }
+
+    DiffuseModel RenderPipelineAsset::GetDiffuseModel() const noexcept
+    {
+        return this->desc.diffuse_model == Asset::DiffuseModel::Burley ? DiffuseModel::Burley : DiffuseModel::Lambert;
     }
 
     std::optional<VolumeProfile> LoadDefaultVolumeProfile(const RenderPipelineAsset& asset,

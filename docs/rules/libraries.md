@@ -43,6 +43,7 @@ paths:
 | Dear ImGui | `External/imgui` | v1.93.0-docking | 2026-11-21 | ビューポート内の UI（D-ENG-08） | RenderPipeline で `imgui.cpp`、`imgui_draw.cpp`、`imgui_tables.cpp`、`imgui_widgets.cpp` をビルド（FR-SV-02）。描画は自前のバックエンド（`RenderPipeline/ImGui/ImGuiRenderer`）で、公式の `backends/` は使わない |
 | ImGuizmo | `External/ImGuizmo` | master の 105e4fd | 2026-11-21 | ギズモ（D-ENG-08） | RenderPipeline で `ImGuizmo.cpp` をビルドする（D-ENG-52。警告は出さない設定）。新しいタグが無いので、コミットで固定した |
 | rapidyaml | `External/rapidyaml` | v0.16.0 | 2026-11-21 | YAML を読む: `.meta`（D-ENG-14）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） | `Asset` が `.cpp` をビルドする（同梱の c4core を含む） |
+| NVIDIA FLIP（LDR-FLIP） | `External/flip` | v1.6 の 7967578 | 2026-11-29 | 画像比較の CLI の FLIP の平均（`Core/ImageCompare` の `ComputeFlipMean()`。アップスケーラの選択 FR-RND-08。D-GI-11、D-PH-37）。BSD-3-Clause（`LICENSE`。2026-11-23 に確かめた）。テストの期待値 `Tests/Data/Flip/expected.json` は、固定したコミットの `src/tests/test.py` の `expected_ldr_mean` を写した（FR-RND-08 の決めたこと 8） | ヘッダだけ（`src/cpp/FLIP.h`）。公式のリポジトリ https://github.com/NVlabs/flip にタグが無いので、コミットで固定した |
 
 - 「`.cpp` のビルドは未設定」のものは、ヘッダの場所だけを `Cpp.Common.props` に通してある。`.cpp` をどのプロジェクトでビルドするかは、そのライブラリを使う機能を作るときに決めて、この表を書き換える。
 - **rapidyaml は、エラーを例外でしか受けられない**（`RYML_DEFAULT_CALLBACK_USES_EXCEPTIONS` を定義してある）。rapidyaml を呼ぶ関数の中だけで `try` / `catch` し、戻り値に変えて返す（[coding-style.md](coding-style.md) の例外の項。D-ENG-14、D-ENG-24）。
@@ -68,7 +69,6 @@ paths:
 |---|---|---|---|---|
 | ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
-| NVIDIA FLIP（LDR-FLIP） | C++ の git submodule（`External/flip`。公式のリポジトリ https://github.com/NVlabs/flip の v1.6、commit `7967578`。タグが無いのでコミットで固定する） | 画像比較の CLI の FLIP の平均（`Core/ImageCompare` の `ComputeFlipMean()`。アップスケーラの選択 FR-RND-08 で入れる） | D-GI-11、D-PH-37 | BSD-3-Clause（`LICENSE`。2026-11-23 に確かめた）。ヘッダだけ（`src/cpp/FLIP.h`）。テストの期待値 `Tests/Data/Flip/expected.json` は、固定したコミットの `src/tests/test.py` の `expected_ldr_mean` を写す（FR-RND-08 の決めたこと 8） |
 
 ## 足し方と、版の上げ方
 

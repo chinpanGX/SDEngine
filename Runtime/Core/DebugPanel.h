@@ -185,7 +185,8 @@ namespace SDEngine
 
         [[nodiscard]] uint32_t GetPanelCount() const;
 
-        // 無ければ nullptr。
+        // 無ければ nullptr。"<パネル名>@<購読の ID>" は、購読ごとに別の選択を持つ、同じ型の別のインスタンス
+        // （初めて引いたときに作る。定義の一覧には入らない）。
         [[nodiscard]] IDebugPanel* Find(std::string_view name);
 
         // 名前の順。定義が変わっていれば、Describe を呼び直してから返す。
@@ -196,11 +197,15 @@ namespace SDEngine
         {
             std::unique_ptr<IDebugPanel> panel;
             DebugPanelDefinition definition;
+            std::function<std::unique_ptr<IDebugPanel>()> create;
         };
 
         void Describe();
+        [[nodiscard]] IDebugPanel* FindInstance(std::string_view name);
 
         std::vector<Slot> slots;
+        // 購読ごとのインスタンス。definition.name は "<パネル名>@<購読の ID>"。
+        std::vector<Slot> instances;
         std::atomic<int32_t> revision{1};
         uint32_t value_revision = 0;
         bool dirty = true;

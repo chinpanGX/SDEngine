@@ -78,6 +78,38 @@ namespace SDEngine
         }
     }
 
+    Result<double, std::string> LoadFlipTolerance(const std::filesystem::path& path, std::string_view name)
+    {
+        try
+        {
+            std::ifstream stream(path, std::ios::binary);
+            if (!stream)
+            {
+                return std::unexpected(std::format("許容値のファイルを開けない: {}", path.string()));
+            }
+            const auto json = nlohmann::json::parse(stream);
+            const auto found = json.find(name);
+            if (found == json.end())
+            {
+                return std::unexpected(std::format("許容値 {} が tolerances.json に無い", name));
+            }
+            if (const std::string unit = found->at("unit").get<std::string>(); unit != "FLIP")
+            {
+                return std::unexpected(std::format("許容値 {} の単位 {} は、FLIP の平均に使えない", name, unit));
+            }
+            return found->at("value").get<double>();
+        }
+        catch (const std::bad_alloc&)
+        {
+            throw;
+        }
+        catch (...)
+        {
+            return std::unexpected(std::format("許容値のファイルを読めない: {}: {}", path.string(),
+                                               DescribeException(std::current_exception())));
+        }
+    }
+
     int32_t CompareWithCandidate(const TestSceneImage& image, const std::filesystem::path& candidate,
                                  std::string_view gpu_name, std::string_view driver_version,
                                  uint32_t debug_message_count)
@@ -159,6 +191,8 @@ namespace SDEngine
         }
 
         const auto difference = CompareImages(loaded->pixels, image.pixels, image.width, image.height);
+        // FLIP は記録だけ。合否は今までどおり 2 つの許容値で決める。
+        const double flip_mean = ComputeFlipMean(loaded->pixels, image.pixels, image.width, image.height);
         const bool within_tolerance = difference.mean_absolute_error <= tolerance->mean_absolute_error &&
                                       difference.max_error <= tolerance->max_error;
         std::string_view result = within_tolerance ? "PASS" : "FAIL";
@@ -175,9 +209,9 @@ namespace SDEngine
             exit_code = ExitCode::GOLDEN_STALE;
         }
         LogInfo(std::format("compare: scene={} mean_absolute_error={:.8f} ({:.4f}/255) max_error={:.8f} ({:.4f}/255) "
-                            "identical={} debug_layer_messages={} result={}",
+                            "flip_mean={:.6f} identical={} debug_layer_messages={} result={}",
                             name, difference.mean_absolute_error, difference.mean_absolute_error * 255.0,
-                            difference.max_error, difference.max_error * 255.0, difference.is_identical,
+                            difference.max_error, difference.max_error * 255.0, flip_mean, difference.is_identical,
                             debug_message_count, result));
         return exit_code;
     }

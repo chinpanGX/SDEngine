@@ -96,6 +96,10 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] static Result<std::unique_ptr<Texture>> Create3D(Device& device, uint32_t width, uint32_t height,
                                                                        uint32_t depth, Format format,
                                                                        bool allow_unordered_access);
+        // compute が UAV で書き、ほかのパスが SRV で読む 2D テクスチャ（ミップ 1 段）。CreateUav と CreateSrv
+        // を呼べる。
+        [[nodiscard]] static Result<std::unique_ptr<Texture>> CreateStorage2D(Device& device, uint32_t width,
+                                                                              uint32_t height, Format format);
 
         ~Texture();
         Texture(const Texture&) = delete;
@@ -131,8 +135,8 @@ namespace SDEngine::RenderHardwareInterface
         // 番号を heap へ返すのは、GPU の完了を知っている持ち主（CreateSrv と同じ）。
         [[nodiscard]] Result<void> CreateDepthSrv(DescriptorHeap& heap);
         [[nodiscard]] bool HasSrv() const noexcept;
-        // Create3D で allow_unordered_access にしたものだけ。UAV の番号を heap から 1 つ割り当てる（Buffer::CreateUav
-        // と同じ）。
+        // Create3D で allow_unordered_access にしたものと、CreateStorage2D のものだけ。UAV の番号を heap から 1
+        // つ割り当てる（Buffer::CreateUav と同じ）。
         [[nodiscard]] Result<void> CreateUav(DescriptorHeap& heap);
         // CreateUav を呼んだあとだけ呼べる。
         [[nodiscard]] DescriptorIndex GetUavIndex() const noexcept;

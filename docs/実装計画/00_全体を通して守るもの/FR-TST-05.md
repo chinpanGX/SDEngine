@@ -16,13 +16,15 @@
 
 ### 作るファイルとクラス（名前と役割だけ）
 
+下の表のものは、FR-TST-01（01）で作り、もうある。使う（足すのは、許容値の値と §3.9 の行だけ）。
+
 | 場所 | 名前 | 役割 |
 |---|---|---|
-| `Tests/tolerances.json` | 許容値のファイル | テストが使う許容値（[40_検証](../../仕様書/品質/40_検証.md) §3.7 の 3 つの表の行）を、名前を付けて 1 か所に集める（D-TST-09） |
-| `Tests/Runtime.Tests/Common/` | 許容値を読む関数（C++） | doctest のテストが `tolerances.json` から名前で値を取る。JSON は nlohmann/json で読む |
-| C# のテストと画像比較 CLI | 許容値を読む関数 | xUnit のテストと、画像比較の CLI（`Runtime.exe --compare`。FR-TST-01）も同じファイルを読む |
-| `Tests/Runtime.Tests/Common/` | ハッシュの検査（L1。doctest） | `tolerances.json` のバイト列の SHA-256（16 進の小文字）と、[40_検証](../../仕様書/品質/40_検証.md) §3.9 の表の最後の行のハッシュ列を比べ、違えば FAIL |
-| [40_検証](../../仕様書/品質/40_検証.md) §3.9 | 変更履歴の表 | 許容値と golden を変えるたびに 1 行足す（日付、対象、変更内容、理由、ハッシュ） |
+| `Tests/tolerances.json` | 許容値のファイル | ある。テストが使う許容値（[40_検証](../../仕様書/品質/40_検証.md) §3.7 の 3 つの表の行）を、名前を付けて 1 か所に集める（D-TST-09） |
+| `Tests/Runtime.Tests/Common/Tolerances.h/.cpp` | 許容値を読む関数（C++。`GetTolerance`） | ある。doctest のテストが `tolerances.json` から名前で値を取る。JSON は nlohmann/json で読む |
+| C# のテストと画像比較 CLI | 許容値を読む関数 | ある。xUnit のテスト（`AnimationCurveDataTests.cs`）と、画像比較の CLI（`Runtime.exe --compare`。FR-TST-01。`ImageComparison.cpp`、`VariantComparison.cpp`）も同じファイルを読む |
+| `Tests/Runtime.Tests/Common/TolerancesHashTests.cpp` | ハッシュの検査（L1。doctest） | ある。`tolerances.json` のバイト列の SHA-256（16 進の小文字）と、[40_検証](../../仕様書/品質/40_検証.md) §3.9 の表の最後の行のハッシュ列を比べ、違えば FAIL |
+| [40_検証](../../仕様書/品質/40_検証.md) §3.9 | 変更履歴の表 | ある。許容値と golden を変えるたびに 1 行足す（日付、対象、変更内容、理由、ハッシュ） |
 
 変えるときの順番（D-TST-04、§3.7）: §3.7 の表を書き換える → §3.9 に行を足す（理由とハッシュ） → `tolerances.json` とテストを直す。検証を通すために許容値や golden を書き換えることは、人間の承認と D-TST-04 の記録なしでは行わない（[development-rules](../../development-rules.md) §2.2）。
 
@@ -38,8 +40,8 @@
 
 ### いつから、どう守り続けるか
 
-- 始まり: 「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01 の最後）で、`tolerances.json`、読む関数、ハッシュの検査を作る。そのときに、それまでテストに直書きした許容値（「ウィンドウ・D3D12 初期化と画面クリア」FR-RHI-01 の ±1/255、「三角形の描画」FR-RHI-02 の ±2/255 と ±1%）をこのファイルに移し、§3.9 に最初の行（対象「tolerances.json を作った」、理由「FR-TST-05」）を足す（決めたことの 1、3）。§3.9 は仕様書なので、docs の検査（[wiki](../../rules/wiki.md)）も回す。
-- 続け方: 許容値を使うテストを足すたびに、値を `tolerances.json` に足し、§3.9 に行を足す。ハッシュの検査が `RunTests.bat` の L1 で毎回走るので、記録しない変更は FAIL になる。暫定値の行を最後の人の確認で決めたときも、同じ順番で直す（§3.7 の注）。
+- 始まり: 「ヘッドレス実行と画像比較 CLI」（FR-TST-01。01 の最後）で、`tolerances.json`、読む関数、ハッシュの検査を作る。そのときに、それまでテストに直書きした許容値（「ウィンドウ・D3D12 初期化と画面クリア」FR-RHI-01 の ±1/255、「三角形の描画」FR-RHI-02 の ±2/255 と ±1%）をこのファイルに移し、§3.9 に最初の行（対象「tolerances.json を作った」、理由「FR-TST-05」）を足す（決めたことの 1、3）。§3.9 は仕様書なので、docs の検査（[wiki](../../rules/wiki.md)）も回す。2026-12-01 の時点で、ここまではもうある。使う（足すのは、値と §3.9 の行だけ）。
+- 続け方: 許容値を使うテストを足すたびに、値を `tolerances.json` に足し、§3.9 に行を足す。ハッシュの検査（`TolerancesHashTests.cpp`）は `RunTests.bat` の L1 で走るので、記録しない変更は FAIL になる。`tolerances.json` を変えた要件の動作検証では、受け入れ条件のテストと一緒に、このハッシュの検査も回す（D-PH-50）。暫定値の行を最後の人の確認で決めたときも、同じ順番で直す（§3.7 の注）。
 
 ### 先に要るもの
 

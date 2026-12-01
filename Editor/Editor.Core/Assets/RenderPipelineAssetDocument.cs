@@ -39,14 +39,21 @@ public sealed record RenderPipelineAssetValues
 
     public bool ToonReceiveSsr { get; init; }
 
-    public IReadOnlyList<string> RendererFeatures { get; init; } = [];
+    public IReadOnlyList<RendererFeature> RendererFeatures { get; init; } = [];
+
+    /// <summary>アップスケーラの優先順位（<see cref="RenderPipelineAssetOptions.Upscalers"/> の番号。前ほど優先）。</summary>
+    public IReadOnlyList<int> UpscalerPriority { get; init; } = RenderPipelineAssetOptions.DefaultUpscalerPriority;
 
     public bool SameAs(RenderPipelineAssetValues other)
     {
-        return this with { RendererFeatures = [] } == other with { RendererFeatures = [] }
-            && RendererFeatures.SequenceEqual(other.RendererFeatures);
+        return this with { RendererFeatures = [], UpscalerPriority = [] } == other with { RendererFeatures = [], UpscalerPriority = [] }
+            && RendererFeatures.SequenceEqual(other.RendererFeatures)
+            && UpscalerPriority.SequenceEqual(other.UpscalerPriority);
     }
 }
+
+/// <summary>Renderer Feature の 1 つ（m_RendererFeatures の要素）。Enabled が false の Feature はパイプラインに足さない（D-EDT-41）。</summary>
+public sealed record RendererFeature(string Name, bool Enabled = true);
 
 /// <summary>選択肢の名前と整数の対応（宣言の順に 0 から）。</summary>
 public static class RenderPipelineAssetOptions
@@ -58,6 +65,12 @@ public static class RenderPipelineAssetOptions
     public static readonly IReadOnlyList<string> HdrOutputs = ["Off", "HDR10", "scRGB"];
 
     public static readonly IReadOnlyList<int> ShadowResolutions = [512, 1024, 2048, 4096];
+
+    /// <summary>アップスケーラの名前（番号は C++ の <c>UpscalerKind</c> と同じ）。</summary>
+    public static readonly IReadOnlyList<string> Upscalers = ["TAAU", "FSR", "DLSS", "XeSS"];
+
+    /// <summary>既定の優先順位: DLSS、FSR、XeSS、TAAU（C++ の <c>kDefaultUpscalerPriority</c> と同じ）。</summary>
+    public static readonly IReadOnlyList<int> DefaultUpscalerPriority = [2, 1, 3, 0];
 }
 
 /// <summary>

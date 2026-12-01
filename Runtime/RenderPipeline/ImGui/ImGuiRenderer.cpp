@@ -3,11 +3,13 @@
 #include "RenderPipeline/ImGui/ImGuiRenderer.h"
 
 #include <array>
+#include <cstdlib>
 #include <cstring>
 
 #include <imgui.h>
 
 #include "Asset/TextureImage.h"
+#include "Core/AllocationCounting.h"
 #include "Core/Assert.h"
 #include "Core/Log.h"
 #include "RenderHardwareInterface/CommandList.h"
@@ -27,6 +29,18 @@ namespace SDEngine::RenderPipeline
     namespace
     {
         namespace Rhi = RenderHardwareInterface;
+
+        // ImGui の確保も、operator new と同じ区間で数える（NFR-11）。
+        void* AllocateCounted(size_t size, void*)
+        {
+            AllocationCounting::RecordAllocation();
+            return std::malloc(size);
+        }
+
+        void FreeCounted(void* pointer, void*)
+        {
+            std::free(pointer);
+        }
 
         // ImGui.hlsl のルート定数の並び（24 個の 32 ビット値）。
         struct ImGuiConstants
@@ -135,6 +149,7 @@ namespace SDEngine::RenderPipeline
 
         // ImGui のコンテキスト。設定ファイルは読み書きしない。入力は受けない。
         IMGUI_CHECKVERSION();
+        ImGui::SetAllocatorFunctions(AllocateCounted, FreeCounted);
         renderer->context = ImGui::CreateContext();
         ImGui::SetCurrentContext(renderer->context);
         ImGuiIO& io = ImGui::GetIO();

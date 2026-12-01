@@ -11,6 +11,18 @@ namespace SDEngine::RenderPipeline
         return *this->info;
     }
 
+    bool VolumeComponent::HasAnyOverride() const
+    {
+        for (uint32_t i = 0; i < this->GetParameterCount(); ++i)
+        {
+            if (this->GetParameter(i).override_state)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     uint32_t VolumeComponent::GetParameterCount() const
     {
         return static_cast<uint32_t>(this->GetInfo().parameter_accessors.size());

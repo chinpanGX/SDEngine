@@ -108,6 +108,9 @@ TEST_CASE("a click is answered with Picked carrying the entity GUID and the modi
     CHECK(picked->guid.is_string());
     CHECK(picked->ctrl);
     CHECK_FALSE(picked->shift);
+    // クリックした画素の座標（D-EDT-40）。
+    CHECK(picked->x == 120);
+    CHECK(picked->y == 80);
     CHECK(fixture.picking.GetInFlightCount() == 0);
 }
 
@@ -143,6 +146,9 @@ TEST_CASE("an empty pixel and a number that no longer names an entity are answer
         const auto picked = ReadMessage<Picked>(envelope);
         REQUIRE(picked.has_value());
         CHECK(picked->guid.is_null());
+        // 何にも当たらなくても、座標は送る（D-EDT-40）。
+        CHECK(picked->x == 10);
+        CHECK(picked->y == 10);
     }
     // 通信上の値も null（空の文字列ではない）。
     CHECK(fixture.sent[0].body.at("guid").is_null());

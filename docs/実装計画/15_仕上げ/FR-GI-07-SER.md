@@ -6,7 +6,7 @@
 | 仕様書 | [任意/描画](../../仕様書/任意/描画.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-仕様書の要件と受け入れ条件（[任意/描画](../../仕様書/任意/描画.md) §2、§3.3）、D-ENG-04、D-GI-08、D-GI-12、D-ENG-52、D-TST-09、D-ENG-57、U-03、U-09、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13、[coding-style](../../rules/coding-style.md) から作った。任意で、完成の定義に入らない（U-09）。SER が使える環境でのみ作り、判定する。必須の要件のあとに、ほかの要件と同じ流れで作る（D-PH-22）。DXR の判定は「DXR 基盤とレイクエリ影」（FR-GI-01）の `RenderHardwareInterface/RaytracingSupport.h` に足し、Trace のパスは「SCGI のキャッシュ本体」（FR-GI-03）の `SurfaceCacheTracePass` を変える。2 つの版の比較と GPU フレーム時間の比は、「Enhanced Barriers への切替」（FR-RG-07）の `--compare-variants`、`--pass-timings`（FR-DBG-03 で作ったもの）、`variant_frame_time_ratio` を使う。
+仕様書の要件と受け入れ条件（[任意/描画](../../仕様書/任意/描画.md) §2、§3.3）、D-ENG-04、D-GI-08、D-GI-12、D-ENG-52、D-TST-09、D-ENG-57、U-03、U-09、[40_検証](../../仕様書/品質/40_検証.md) §3.5、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13、[coding-style](../../rules/coding-style.md) から作った。任意で、完成の定義に入らない（U-09）。SER が使える環境でのみ作り、判定する。必須の要件のあとに、ほかの要件と同じ流れで作る（D-PH-22）。DXR の判定は「DXR 基盤とレイクエリ影」（FR-GI-01）の `RenderHardwareInterface/RaytracingSupport.h` に足し、Trace のパスは「SCGI のキャッシュ本体」（FR-GI-03）の `SurfaceCache::RecordTrace`（`SurfaceCacheTrace` のパス。impl/13 の時点のコード）を変える。2 つの版の比較と GPU フレーム時間の比は、「Enhanced Barriers への切替」（FR-RG-07）の `--compare-variants`、`--pass-timings`（FR-DBG-03 で作ったもの）、`variant_frame_time_ratio` を使う。
 
 ### 受け入れ条件（仕様書のまま）
 
@@ -20,23 +20,23 @@ SER は「SER が使える環境でのみ」判定する（U-09）。使えな�
 | RenderHardwareInterface | `RenderHardwareInterface/ShaderCompiler.h/.cpp`（足す） | `ShaderStage::RayGeneration`、SM 6.9 のターゲット | `lib_6_9`（レイ生成のライブラリ）と `cs_6_9` でコンパイルできるようにする。SM 6.9 を DXC が出せないときは、SER あり版のシェーダだけをコンパイルせず、使えない扱いにする |
 | RenderHardwareInterface | `RenderHardwareInterface/RaytracingPipeline.h/.cpp` | `SDEngine::RenderHardwareInterface::RaytracingPipeline`、`ShaderTable` | `DispatchRays` が要るとき（`RayGenerationOnly`）だけ使う。レイ生成 1 つ、ミス 1 つの最小の State Object と、シェーダテーブル。ヒットはインラインで扱わず、SER の `HitObject` で取る |
 | RenderHardwareInterface | `RenderHardwareInterface/CommandList.h/.cpp`（足す） | `DispatchRays()`、`SetPipelineState1()` | — |
-| RenderPipeline | `RenderPipeline/SurfaceCache/Passes/SurfaceCacheTracePass.h/.cpp`（FR-GI-03 で作ったもの。変える） | `SurfaceCacheTraceMode`（`RayQuery = 0`、`ShaderExecutionReordering = 1`） | 既定は `RayQuery`（今のまま）。`ShaderExecutionReordering` は使える環境でだけ選べ、使えなければ `RayQuery` に戻してログに書く。読み書きの宣言は 2 つの版で同じ（キューも同じ `Compute`。FR-GI-07） |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCache.h/.cpp`（`SurfaceCache::RecordTrace`。impl/13 の時点のコード。FR-GI-03 で作ったもの。変える） | `SurfaceCacheTraceMode`（`RayQuery = 0`、`ShaderExecutionReordering = 1`） | 既定は `RayQuery`（今のまま）。`ShaderExecutionReordering` は使える環境でだけ選べ、使えなければ `RayQuery` に戻してログに書く。読み書きの宣言は 2 つの版で同じ（キューも同じ `Compute`。FR-GI-07） |
 | シェーダ | `Runtime/Shaders/SurfaceCache/TraceCommon.hlsli` | `ShadePatchHit()`、`WritePatchRadiance()` | 当たった先のシェーディングと結果の書き込みを、2 つの版で共有する（画像の差を並べ替えだけにする）。今の `Trace.hlsl` から切り出す |
 | シェーダ | `Runtime/Shaders/SurfaceCache/TraceSer.hlsl` | `CSMain` または `RayGenMain` | `HitObject::TraceRay` → `ReorderThread(hit, 当たった先のマテリアルの番号, 2 bit)` → `ShadePatchHit()`。並べ替えのキーは当たった先のマテリアルの番号（決めたこと 3）。レイ生成シェーダでしか使えないときは `RayGenMain` で書く（D-GI-12。置き場所は D-ENG-52） |
-| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（デモ v1 FR-DEMO-01 で作ったもの。足す）、`main.cpp` | — | `--surface-cache-trace <ray-query\|ser>`（既定 `ray-query`）を足し、`--compare-variants surface-cache-trace=ray-query,ser`（FR-RG-07）の設定として登録する。SER が使えないときに `ser` を選んだら、終了コード 5 で理由を出す（SKIP。D-ENG-57）。名前は作るときに [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す |
+| Runtime.exe | `Runtime/Runtime/CommandLine.h/.cpp`（`ApplyVariantSetting`）、`App/GraphicsContext.cpp`、`App/HeadlessRun.cpp`、`TestScenes.h/.cpp`、`VariantComparison.cpp`（足す。`--barrier-mode` と同じ道。D-PH-53） | — | `--surface-cache-trace <ray-query\|ser>`（既定 `ray-query`）を足し、`--compare-variants surface-cache-trace=ray-query,ser`（FR-RG-07）の設定として `ApplyVariantSetting` に登録する。SER が使えないときに `ser` を選んだら、終了コード 5 で理由を出す（SKIP。D-ENG-57）。引数の名前は、実装者が報告し、進める役が `main` で [40_検証](../../仕様書/品質/40_検証.md) の起動の引数の注に足す（D-PH-62） |
 | テスト | `Tests/Runtime.Tests/RenderHardwareInterface/SerSupportTests.cpp` | — | `CheckFeatureSupport` の結果から `ShaderExecutionReorderingSupport` を決める関数の表（CPU。与えた値） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheTraceModeTests.cpp` | — | 使えない環境で `ShaderExecutionReordering` を選ぶと `RayQuery` に戻ること、2 つの版で Trace の読み書きの宣言が同じこと（CPU。デバイス無しのグラフ） |
-| テスト | `Tests/RunTests.bat`（変える） | — | L2 に 2 行: `L2 ser-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants surface-cache-trace=ray-query,ser --debug-layer --gpu-validation`）と `L2 ser-frame-time`（`--frames 720 --pass-timings Build/perf/ser.json` と `Test-FrameTimeRatio.ps1`）。SER が使えないときは終了コード 5 で理由付きの SKIP（SKIP は合格に数えない。[40_検証](../../仕様書/品質/40_検証.md) §3.5） |
+| テスト | `Tests/RunTests.bat`（変える）、`Tools/Test-FrameTimeRatio.ps1` | — | L2 に 1 行: `L2 ser-variants`（`--scene test_sponza --resolution 1920x1080 --compare-variants surface-cache-trace=ray-query,ser --debug-layer --gpu-validation`）。フレーム時間（`ser-frame-time`。`--frames 720 --pass-timings Build/perf/ser.json` と `Test-FrameTimeRatio.ps1`）は RunTests に入れず、まとまりの終わりに Release の Runtime.exe で専用のスクリプトとして回す（D-TST-24）。SER が使えないときは終了コード 5 で理由付きの SKIP（SKIP は合格に数えない。[40_検証](../../仕様書/品質/40_検証.md) §3.5） |
 
 - Sponza は `Tools/GetSponza.ps1` で `Tests/Data/Sponza/` に取る。無いときは理由を付けて SKIP にする（D-TST-09）。
 
 ### 手順
 
-1. `ShaderExecutionReorderingSupport` を決める関数と、`SerSupportTests` を作る（下の 1）。開発機で実際の値を確かめ、[実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13 に沿って記録する。使えなければ、ここで記録して、この要件の状態を「実装済み・未検証」（SKIP）で止める（任意なので先へ進む）。
+1. `ShaderExecutionReorderingSupport` を決める関数と、`SerSupportTests` を作る（下の 1）。開発機で実際の値を確かめて報告し、進める役が `main` で [実装で確定すること](../../仕様書/実装で確定すること.md) §2.3 の 13 に書く（D-PH-62）。使えなければ、ここで報告して、この要件の状態を「実装済み・未検証」（SKIP）で止める（任意なので先へ進む）。
 2. `Trace.hlsl` から `TraceCommon.hlsli` を切り出す。`test_cornell_box` と `test_sponza` の SCGI の画像テストが候補のまま通ることを確かめる（D-TST-12 の (1)）。
 3. `SurfaceCacheTraceMode` と `SurfaceCacheTraceModeTests` を作る（下の 2）。
 4. `TraceSer.hlsl` を作る。並べ替えが compute で使えれば `CSMain`、レイ生成シェーダだけなら `RaytracingPipeline` と `RayGenMain`（D-GI-12）。
-5. `--surface-cache-trace` を足し、`RunTests.bat` に 2 行を足して回す。比を記録する。
+5. `--surface-cache-trace` を足し、`RunTests.bat` に `L2 ser-variants` を足す。要件の動作検証は、Debug で、関係するプロジェクトのビルドと、受け入れ条件のテストだけを回す（D-PH-50）。全体の `RunTests.bat` と、Release でのフレーム時間（D-TST-24）は、まとまりの終わりに回す。比は報告する（D-PH-62）。
 
 ### テストコード
 
@@ -77,7 +77,7 @@ TEST_CASE("both trace modes declare the same reads and writes on the compute que
 |---|---|---|
 | SER が使えるかの記録 | 起動ログ（`--print-environment`）の `ShaderExecutionReorderingSupport` の値を記録する | `Build/test-log.txt`、記録 |
 | (a) SER あり / なしの画像が範囲内 | `L2 ser-variants`: 使える環境で、`test_sponza`、1080p を 2 つの版で 1 回の実行の中で描き、平均絶対誤差 ≤ 1/255、最大誤差 ≤ 8/255 を確かめる。使えなければ SKIP | `Build/test-results.txt` の行（PASS / FAIL / SKIP） |
-| (b) GPU フレーム時間 ≤ 105%（暫定） | `L2 ser-frame-time`（§3.5 の測り方。`variant_frame_time_ratio`）。比を記録する。使えないとき、基準機でないときは SKIP | `Build/perf/ser.json` |
+| (b) GPU フレーム時間 ≤ 105%（暫定） | まとまりの終わりに、Release の Runtime.exe で `Test-FrameTimeRatio.ps1` を回す（§3.5 の測り方。`variant_frame_time_ratio`。D-TST-24）。比を報告する。使えないとき、基準機でないときは SKIP。105% は暫定値。置き場は `docs/仕様書/実装で確定すること.md`（D-DOC-126）。暫定の許容値での FAIL は記録し、まとまりはマージしてよい（D-TST-25） | `Build/perf/ser.json`、スクリプトの出力 |
 | （補助）切り出しで SCGI の画像が変わらない | `test_cornell_box` と `test_sponza` の SCGI の画像テストが候補のまま通る（D-TST-12 の (1)） | `Build/test-results.txt` |
 | （共通）Debug Layer | `--debug-layer --gpu-validation` でエラーと警告が 0（NFR-02） | `Build/test-log.txt` |
 

@@ -7,6 +7,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <numbers>
 
 #include "Core/Assert.h"
 #include "Core/AutoRegistry.h"
@@ -22,6 +26,7 @@
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
@@ -30,7 +35,13 @@
 #include "RenderPipeline/AerialPerspectiveLut.h"
 #include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/AtmosphereParameters.h"
+#include "RenderPipeline/Debug/PostTaaDebugPasses.h"
+#include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "RenderPipeline/Passes/AerialPerspectivePass.h"
+#include "RenderPipeline/RaytracingScene.h"
+#include "RenderPipeline/ScreenSpace/ContactShadows.h"
+#include "RenderPipeline/ScreenSpace/ScreenSpaceAmbientOcclusion.h"
+#include "RenderPipeline/ScreenSpace/ScreenSpaceReflection.h"
 #include "RenderPipeline/Volume/Overrides/AerialPerspective.h"
 #include "RenderPipeline/Exposure.h"
 #include "RenderPipeline/FrameConstants.h"
@@ -50,6 +61,7 @@
 #include "RenderPipeline/PostProcess/Overrides/Bloom.h"
 #include "RenderPipeline/PostProcess/Overrides/ColorLookup.h"
 #include "RenderPipeline/PostProcess/Overrides/FilmGrain.h"
+#include "RenderPipeline/PostProcess/FinalPass.h"
 #include "RenderPipeline/PostProcess/LookupTextures.h"
 #include "RenderPipeline/PostProcess/Overrides/Tonemapping.h"
 #include "RenderPipeline/PostProcess/PostProcessPass.h"
@@ -62,7 +74,16 @@
 #include "RenderPipeline/Passes/WireframePass.h"
 #include "RenderPipeline/PunctualLights.h"
 #include "RenderPipeline/Shadows/CascadedShadowMap.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheFeature.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheSettings.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheResolver.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheDebugPanel.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheStatistics.h"
+#include "RenderPipeline/Passes/SurfaceCacheDebugViewPass.h"
 #include "RenderPipeline/Shadows/ShadowConstants.h"
+#include "RenderPipeline/TemporalAA/JitterSequence.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 
 namespace SDEngine::RenderPipeline
 {
@@ -182,6 +203,106 @@ namespace SDEngine::RenderPipeline
             }
             return ShaderPair{.vertex = std::move(*vertex), .pixel = std::move(*pixel)};
         }
+
+        // 拡散項に合わせて、Deferred Lighting と Transparent のシェーダをコンパイルする（FR-RND-09）。Burley は、ソース
+        // の先頭に DIFFUSE_MODEL_BURLEY の定義を足す（#line で、エラーの行の番号はファイルのまま）。
+        Result<ShaderPair> CompileLitPair(Rhi::ShaderCompiler& compiler, const std::filesystem::path& directory,
+                                          const char* file, const char* vertex_entry, DiffuseModel diffuse_model)
+        {
+            if (diffuse_model == DiffuseModel::Lambert)
+            {
+                return CompilePair(compiler, directory, file, vertex_entry);
+            }
+            const std::filesystem::path path = directory / file;
+            std::ifstream stream(path, std::ios::binary);
+            if (!stream)
+            {
+                LogError(std::format("シェーダを開けない: {}", path.string()));
+                return std::unexpected(E_FAIL);
+            }
+            const std::string source =
+                "#define DIFFUSE_MODEL_BURLEY 1\n#line 1\n" + std::string(std::istreambuf_iterator<char>(stream), {});
+            auto vertex = compiler.CompileSource(source, vertex_entry, Rhi::ShaderStage::Vertex, path);
+            auto pixel = compiler.CompileSource(source, "PSMain", Rhi::ShaderStage::Pixel, path);
+            if (!vertex || !pixel)
+            {
+                LogError(vertex ? pixel.error().message : vertex.error().message);
+                return std::unexpected(E_FAIL);
+            }
+            return ShaderPair{.vertex = std::move(*vertex), .pixel = std::move(*pixel)};
+        }
+
+        // Deferred Lighting と Transparent（片面と両面）の PSO を作る。Create と SetDiffuseModel で使う。
+        Result<void> CreateLitPipelines(Rhi::Device& device, DeferredPassData& data, Rhi::ShaderCompiler& compiler,
+                                        const std::filesystem::path& directory, DiffuseModel diffuse_model)
+        {
+            const auto lighting = CompileLitPair(compiler, directory, "DeferredLighting.hlsl", "VSMain", diffuse_model);
+            const auto transparent =
+                CompileLitPair(compiler, directory, "Transparent.hlsl", "TransparentVS", diffuse_model);
+            if (!lighting || !transparent)
+            {
+                return std::unexpected(E_FAIL);
+            }
+            // フルスクリーンの三角形は、裏表を見ない。
+            Rhi::GraphicsPipelineOptions fullscreen_options;
+            fullscreen_options.double_sided = true;
+            auto lighting_pso =
+                Report(Rhi::GraphicsPipelineState::Create(device, *data.root, lighting->vertex, lighting->pixel,
+                                                          SCENE_COLOR_FORMAT, fullscreen_options),
+                       "Deferred Lighting の PSO を作れない");
+            if (!lighting_pso)
+            {
+                return std::unexpected(lighting_pso.error());
+            }
+            std::array<std::unique_ptr<Rhi::GraphicsPipelineState>, 2> transparent_psos;
+            for (uint32_t double_sided = 0; double_sided < 2; ++double_sided)
+            {
+                // 透明: 深度は読むだけ（書かない）。Premultiplied Alpha。
+                Rhi::GraphicsPipelineOptions transparent_options;
+                transparent_options.depth_format = DEPTH_FORMAT;
+                transparent_options.depth_write = false;
+                transparent_options.double_sided = double_sided != 0;
+                transparent_options.premultiplied_alpha = true;
+                auto transparent_pso = Report(
+                    Rhi::GraphicsPipelineState::Create(device, *data.root, transparent->vertex, transparent->pixel,
+                                                       SCENE_COLOR_FORMAT, transparent_options),
+                    "Transparent の PSO を作れない");
+                if (!transparent_pso)
+                {
+                    return std::unexpected(transparent_pso.error());
+                }
+                transparent_psos[double_sided] = std::move(*transparent_pso);
+            }
+            data.lighting = std::move(*lighting_pso);
+            data.transparent[0] = std::move(transparent_psos[0]);
+            data.transparent[1] = std::move(transparent_psos[1]);
+            return {};
+        }
+    }
+
+    Result<void> DeferredRenderer::SetDiffuseModel(Rhi::Device& device, DiffuseModel model)
+    {
+        if (model == this->diffuse_model)
+        {
+            return {};
+        }
+        const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
+        if (!directory)
+        {
+            return std::unexpected(directory.error());
+        }
+        // 使っている PSO を差し替えるので、GPU の完了を待つ。
+        if (const auto idle = this->frames.WaitIdle(); !idle)
+        {
+            return std::unexpected(idle.error());
+        }
+        Rhi::ShaderCompiler compiler;
+        if (const auto created = CreateLitPipelines(device, this->data, compiler, *directory, model); !created)
+        {
+            return created;
+        }
+        this->diffuse_model = model;
+        return {};
     }
 
     struct DeferredRenderer::CaptureState
@@ -256,8 +377,6 @@ namespace SDEngine::RenderPipeline
         Rhi::ShaderCompiler compiler;
         const auto prepass = CompilePair(compiler, *directory, "DepthPrepass.hlsl");
         const auto gbuffer = CompilePair(compiler, *directory, "GBuffer.hlsl");
-        const auto lighting = CompilePair(compiler, *directory, "DeferredLighting.hlsl");
-        const auto transparent = CompilePair(compiler, *directory, "Transparent.hlsl", "TransparentVS");
         const auto toon = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS");
         const auto toon_prepass = CompilePair(compiler, *directory, "MToonDepth.hlsl", "MToonVS", "PSDepth");
         const auto toon_transparent = CompilePair(compiler, *directory, "MToon.hlsl", "MToonVS", "PSMainTransparent");
@@ -267,8 +386,12 @@ namespace SDEngine::RenderPipeline
         const auto debug_present = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSPresent");
         const auto background_fill = CompilePair(compiler, *directory, "DebugView.hlsl", "VSMain", "PSFill");
         const auto wireframe = CompilePair(compiler, *directory, "Wireframe.hlsl");
-        if (!prepass || !gbuffer || !lighting || !transparent || !toon || !toon_prepass || !toon_transparent ||
-            !toon_outline || !shadow_caster || !debug_view || !debug_present || !background_fill || !wireframe)
+        const auto motion_vector_debug = CompilePair(compiler, *directory, "Debug/MotionVectors.hlsl");
+        const auto taa_rejection_debug = CompilePair(compiler, *directory, "Debug/TaaHistoryRejection.hlsl");
+        const auto exposure_histogram_debug = CompilePair(compiler, *directory, "Debug/ExposureHistogram.hlsl");
+        if (!prepass || !gbuffer || !toon || !toon_prepass || !toon_transparent || !toon_outline || !shadow_caster ||
+            !debug_view || !debug_present || !background_fill || !wireframe || !motion_vector_debug ||
+            !taa_rejection_debug || !exposure_histogram_debug)
         {
             return std::unexpected(E_FAIL);
         }
@@ -312,22 +435,6 @@ namespace SDEngine::RenderPipeline
                 return std::unexpected(gbuffer_pso.error());
             }
             data.gbuffer[double_sided] = std::move(*gbuffer_pso);
-
-            // 透明: 深度は読むだけ（書かない）。Premultiplied Alpha。
-            Rhi::GraphicsPipelineOptions transparent_options;
-            transparent_options.depth_format = DEPTH_FORMAT;
-            transparent_options.depth_write = false;
-            transparent_options.double_sided = double_sided != 0;
-            transparent_options.premultiplied_alpha = true;
-            auto transparent_pso =
-                Report(Rhi::GraphicsPipelineState::Create(device, *data.root, transparent->vertex, transparent->pixel,
-                                                          SCENE_COLOR_FORMAT, transparent_options),
-                       "Transparent の PSO を作れない");
-            if (!transparent_pso)
-            {
-                return std::unexpected(transparent_pso.error());
-            }
-            data.transparent[double_sided] = std::move(*transparent_pso);
 
             // MToon の Depth Prepass（OPAQUE と MASK）。深度を書き、ステンシルに 1 を書く。
             Rhi::GraphicsPipelineOptions toon_prepass_options;
@@ -439,18 +546,14 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(E_FAIL);
         }
 
+        // Deferred Lighting と Transparent は、拡散項を変えたときに作り直すので、SetDiffuseModel と同じ関数で作る。
+        if (const auto lit = CreateLitPipelines(device, data, compiler, *directory, renderer->diffuse_model); !lit)
+        {
+            return std::unexpected(lit.error());
+        }
         // フルスクリーンの三角形は、裏表を見ない。
         Rhi::GraphicsPipelineOptions fullscreen_options;
         fullscreen_options.double_sided = true;
-        auto lighting_pso =
-            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, lighting->vertex, lighting->pixel,
-                                                      SCENE_COLOR_FORMAT, fullscreen_options),
-                   "Deferred Lighting の PSO を作れない");
-        if (!lighting_pso)
-        {
-            return std::unexpected(lighting_pso.error());
-        }
-        data.lighting = std::move(*lighting_pso);
 
         auto post_state =
             Report(PostProcessViewState::Create(device, heap, *data.root, compiler, *directory, output_format),
@@ -509,6 +612,35 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(aerial_pso.error());
         }
         data.aerial_perspective = std::move(*aerial_pso);
+        auto depth_pyramid_pso = Report(CreateDepthPyramidPipeline(device, *data.root, compiler, *directory),
+                                        "深度のピラミッドの PSO を作れない");
+        auto gtao_pso = Report(CreateGtaoPipeline(device, *data.root, compiler, *directory), "GTAO の PSO を作れない");
+        auto gtao_upsample_pso = Report(CreateGtaoUpsamplePipeline(device, *data.root, compiler, *directory),
+                                        "GTAO の upsample の PSO を作れない");
+        auto ssr_pso = Report(CreateSsrPipeline(device, *data.root, compiler, *directory), "SSR の PSO を作れない");
+        auto ssr_composite_pso =
+            Report(CreateSsrCompositePipeline(device, *data.root, compiler, *directory), "SSR の合成の PSO を作れない");
+        auto ssr_history_copy_pso = Report(CreateSsrHistoryCopyPipeline(device, *data.root, compiler, *directory),
+                                           "SSR の履歴のコピーの PSO を作れない");
+        auto contact_shadows_pso = Report(CreateContactShadowsPipeline(device, *data.root, compiler, *directory),
+                                          "Contact Shadows の PSO を作れない");
+        if (!depth_pyramid_pso || !gtao_pso || !gtao_upsample_pso || !ssr_pso || !ssr_composite_pso ||
+            !ssr_history_copy_pso || !contact_shadows_pso)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.contact_shadows = std::move(*contact_shadows_pso);
+        data.contact_shadows_resources = {data.heap, data.root.get(), data.contact_shadows.get()};
+        data.depth_pyramid = std::move(*depth_pyramid_pso);
+        data.gtao = std::move(*gtao_pso);
+        data.gtao_upsample = std::move(*gtao_upsample_pso);
+        data.ssr = std::move(*ssr_pso);
+        data.ssr_composite = std::move(*ssr_composite_pso);
+        data.ssr_history_copy = std::move(*ssr_history_copy_pso);
+        data.depth_pyramid_resources = {data.heap, data.root.get(), data.depth_pyramid.get()};
+        data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get()};
+        data.ssr_resources = {data.heap, data.root.get(), data.ssr.get(), data.ssr_composite.get(),
+                              data.ssr_history_copy.get()};
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
                              "Reflection Probe のキャプチャを作れない");
         if (!probes)
@@ -559,6 +691,28 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(debug_present_pso.error());
         }
         data.debug_present = std::move(*debug_present_pso);
+        // Post / TAA の確認表示。ヒストグラムは出力に半透明で重ねる。
+        auto histogram_options = fullscreen_options;
+        histogram_options.alpha_blend = true;
+        auto motion_vector_debug_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, motion_vector_debug->vertex,
+                                                      motion_vector_debug->pixel, output_format, fullscreen_options),
+                   "Motion Vectors の表示の PSO を作れない");
+        auto taa_rejection_debug_pso =
+            Report(Rhi::GraphicsPipelineState::Create(device, *data.root, taa_rejection_debug->vertex,
+                                                      taa_rejection_debug->pixel, output_format, fullscreen_options),
+                   "TAA の棄却の表示の PSO を作れない");
+        auto exposure_histogram_debug_pso = Report(
+            Rhi::GraphicsPipelineState::Create(device, *data.root, exposure_histogram_debug->vertex,
+                                               exposure_histogram_debug->pixel, output_format, histogram_options),
+            "露出のヒストグラムの PSO を作れない");
+        if (!motion_vector_debug_pso || !taa_rejection_debug_pso || !exposure_histogram_debug_pso)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        data.motion_vector_debug = std::move(*motion_vector_debug_pso);
+        data.taa_rejection_debug = std::move(*taa_rejection_debug_pso);
+        data.exposure_histogram_debug = std::move(*exposure_histogram_debug_pso);
         auto background_fill_pso =
             Report(Rhi::GraphicsPipelineState::Create(device, *data.root, background_fill->vertex,
                                                       background_fill->pixel, output_format, fullscreen_options),
@@ -760,7 +914,8 @@ namespace SDEngine::RenderPipeline
     DeferredRenderer::~DeferredRenderer() = default;
 
     void DeferredRenderer::PrepareDraws(const RenderScene& scene, const RenderView& view,
-                                        std::span<const GpuModel> models, MaterialCache& materials)
+                                        std::span<const GpuModel> models, MaterialCache& materials,
+                                        bool keep_ssr_history)
     {
         DeferredPassData& d = this->data;
         d.draws.clear();
@@ -801,6 +956,58 @@ namespace SDEngine::RenderPipeline
         frame.view_projection = view.camera->GetViewProjectionMatrix(aspect);
         frame.previous_view_projection = view.previous_camera.value_or(*view.camera).GetViewProjectionMatrix(aspect);
         frame.inverse_view_projection = Invert(frame.view_projection);
+        // TAA のときだけ、ラスタライズの位置にジッタを掛ける。ほかは view_projection と同じ。
+        frame.jittered_view_projection = frame.view_projection;
+        // PP を通らないビューには掛けない（ジッタだけが残るため）。履歴を作れなければ TAA なしで描く。
+        this->active_post->taa_inputs = {};
+        // 被写界深度、モーションブラー、パニーニ投影が使うカメラの値。
+        this->active_post->camera_fov_y = view.camera->fov_y;
+        this->active_post->camera_near = view.camera->near_plane;
+        this->active_post->camera_far = view.camera->far_plane;
+        this->active_post->camera_reprojection =
+            Multiply(frame.inverse_view_projection, frame.previous_view_projection);
+        // アップスケールするときは、履歴を出力の大きさで作り、ジッタを常に掛ける（TAAU が TAA の代わりをする）。
+        this->active_post->upscale_input_width = view.IsUpscaling() ? view.width : 0;
+        this->active_post->upscale_input_height = view.IsUpscaling() ? view.height : 0;
+        if ((view.anti_aliasing == AntiAliasingMode::TemporalAntiAliasing || view.IsUpscaling()) &&
+            view.temporal_history != nullptr && !view.skip_exposure_and_post &&
+            Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames, *view.temporal_history,
+                                         view.IsUpscaling() ? view.output_width : view.width,
+                                         view.IsUpscaling() ? view.output_height : view.height),
+                   "TAA の履歴を作れない"))
+        {
+            // 前のカメラが無い（最初のフレームかカメラの切り替え）と、履歴の位置が求まらないので捨てる。
+            // None から TAA に戻したフレームも、SSR History Copy が書いた履歴（透明の前の色）なので捨てる。
+            if (!view.previous_camera || view.temporal_history->ssr_copy)
+            {
+                view.temporal_history->valid = false;
+            }
+            view.temporal_history->ssr_copy = false;
+            this->active_post->taa_inputs.history = view.temporal_history;
+            // Freeze Jitter のときは 0 にする（TAA は掛け続ける。ジッタが原因のちらつきかを切り分ける）。
+            frame.jitter = GetPostTaaDebugSettings().freeze_jitter
+                               ? Float2{0.0f, 0.0f}
+                               : GetHaltonJitter(view.temporal_history->frame_index);
+            frame.jittered_view_projection =
+                Multiply(view.camera->GetViewMatrix(),
+                         ApplyJitter(view.camera->GetProjectionMatrix(aspect), frame.jitter, view.width, view.height));
+        }
+        else if (view.temporal_history != nullptr && keep_ssr_history && !view.skip_exposure_and_post &&
+                 Report(EnsureTemporalHistory(*this->active_post->device, this->heap, this->frames,
+                                              *view.temporal_history, view.width, view.height),
+                        "SSR の履歴を作れない"))
+        {
+            // TAA でなくても、SSR が前のフレームの色を拾えるように、履歴を Render の SSR History Copy で書く。
+            if (!view.previous_camera)
+            {
+                view.temporal_history->valid = false;
+            }
+        }
+        else if (view.temporal_history != nullptr)
+        {
+            // TAA なしで描いたフレームの間に、履歴は古くなる。None から TAA に戻したフレームで使わない。
+            view.temporal_history->valid = false;
+        }
         frame.camera_position = view.camera->position;
         frame.sampler_index = Rhi::LINEAR_WRAP_SAMPLER_INDEX;
         // 0 なら、シェーダはプリエクスポージャを掛けない（Exposure.hlsli の GetPreExposure）。
@@ -1064,6 +1271,9 @@ namespace SDEngine::RenderPipeline
         constants.atlas_srv = d.atlas_shadow_map->GetSrvIndex();
         constants.comparison_sampler = Rhi::SHADOW_COMPARISON_SAMPLER_INDEX;
         constants.atlas_inverse_size = 1.0f / static_cast<float>(SHADOW_ATLAS_SIZE);
+        constants.directional_filter = static_cast<uint32_t>(d.shadow_settings.directional_filter);
+        constants.pcss_tan_angular_diameter =
+            std::tan(d.shadow_settings.pcss_angular_diameter_degrees * (std::numbers::pi_v<float> / 180.0f));
 
         // Directional: フレームの定数と同じ、最初の Directional の光。
         for (const RenderLight& light : scene.lights)
@@ -1158,6 +1368,8 @@ namespace SDEngine::RenderPipeline
                                   ViewRenderState* view_state)
     {
         this->active_post = view_state != nullptr ? view_state->post_state.get() : this->post_state.get();
+        // 後処理を飛ばしたフレームで、前のグラフのハンドルを返さないように消しておく。
+        this->active_post->final_input = {};
         Check(view.depth != nullptr, "RenderView の深度が空");
         Check(view.depth->GetWidth() == view.width && view.depth->GetHeight() == view.height,
               "RenderView の大きさと深度の大きさが違う");
@@ -1172,6 +1384,7 @@ namespace SDEngine::RenderPipeline
         d.scene_color = {};
         d.debug_view = {};
         d.targets = {};
+        d.scgi_irradiance = {};
         d.width = view.width;
         d.height = view.height;
         // カメラが無い（Scene View など）ときは、既定の物理カメラの値で露出を決める。
@@ -1184,7 +1397,12 @@ namespace SDEngine::RenderPipeline
         d.fill_background = background.has_value();
         d.background_color = background.value_or(Float3{0, 0, 0});
         this->skinning->Prepare(scene, models);
-        this->PrepareDraws(scene, view, models, materials);
+        const VolumeStack& screen_space_stack = volume_stack != nullptr ? *volume_stack : *default_volume;
+        // アップスケール中は履歴が出力の大きさなので、SSR は履歴を使わない（shortcut:
+        // 内部解像度の色を残すようにしたら使う）。
+        const bool keep_ssr_history = view.anti_aliasing != AntiAliasingMode::TemporalAntiAliasing &&
+                                      !view.IsUpscaling() && screen_space_stack.IsActive<ScreenSpaceReflection>();
+        this->PrepareDraws(scene, view, models, materials, keep_ssr_history);
         // 捨てた数の読み戻しの枠。同じ枠は frame_count 回前の Render が使い、BeginFrame がその GPU の完了を待っている。
         d.cluster_slot = this->render_counter % this->frame_count;
         ++this->render_counter;
@@ -1214,12 +1432,55 @@ namespace SDEngine::RenderPipeline
         d.toon_debug_view = static_cast<uint32_t>(GetToonDebugSettings().view);
         d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
                            : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
-                                                                                   : 0u;
-        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode))
+                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly ||
+                                   GetSurfaceCacheDebugSettings().view == SurfaceCacheDebugView::GiOnly
+                               ? 3u
+                               : 0u;
+        // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
+        const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
+                                   view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
+        d.ambient_occlusion = {};
+        d.screen_space_reflection = {};
+        d.ao_direct_lighting_strength = 0.0f;
+        DepthPyramid pyramid; // SSR も読むので、ブロックの外に置く（作らなければ段の数は 0）
+        // 画面空間の AO。SSAO か SSR が効いているときだけ深度のピラミッドを作り、AO は Deferred Lighting が読む。
+        // Material の Ambient Occlusion の表示も GTAO と掛けるので、デバッグ表示の経路からも呼ぶ。
+        const auto add_screen_space_occlusion = [&] {
+            if (NeedsDepthPyramid(screen_space_stack))
+            {
+                pyramid = AddDepthPyramidPasses(graph, d.depth_pyramid_resources, d.targets.depth, d.width, d.height);
+                if (screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>() && pyramid.level_count > 1)
+                {
+                    const auto& ssao = screen_space_stack.Get<ScreenSpaceAmbientOcclusion>();
+                    const GtaoInputs inputs{.ring_index = d.ring_index,
+                                            .frame_offset = d.frame_offset,
+                                            .depth = d.targets.depth,
+                                            .half_depth = pyramid.levels[1],
+                                            .gbuffer2 = d.targets.gbuffer[2],
+                                            .width = d.width,
+                                            .height = d.height,
+                                            .toon_receive = d.toon_receive_ssao};
+                    d.ambient_occlusion = AddGtaoPasses(graph, d.gtao_resources, inputs, ssao);
+                    d.ao_direct_lighting_strength = ssao.direct_lighting_strength.value;
+                }
+            }
+        };
+        if (view.debug_view_mode != DebugViewMode::None && !UsesExposureAndTonemap(view.debug_view_mode) &&
+            !post_taa_view)
         {
             // Deferred Lighting から Tonemap までの代わり。露出もトーンマップも通さない（Material の表示）。
             // ライティングのみと CSM の分割は、下の通常の経路で Deferred Lighting
             // のシェーダが出す（UsesExposureAndTonemap）。
+            if (view.debug_view_mode == DebugViewMode::AmbientOcclusion &&
+                screen_space_stack.IsActive<ScreenSpaceAmbientOcclusion>())
+            {
+                add_screen_space_occlusion();
+            }
+            // デバッグ表示のフレームは SSR History Copy を足さないので、通常の表示に戻したフレームで古い色を使わない。
+            if (keep_ssr_history && view.temporal_history != nullptr)
+            {
+                view.temporal_history->valid = false;
+            }
             AddDebugViewPass(graph, output, view.debug_view_mode, d);
         }
         else
@@ -1231,10 +1492,31 @@ namespace SDEngine::RenderPipeline
             }
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
+            add_screen_space_occlusion();
+            // 接触影。Contact Shadows が無効ならパスを足さない（Deferred Lighting はマスクを 1 として扱う）。
+            d.contact_shadows_mask = {};
+            d.contact_shadows_opacity = 0.0f;
+            if (screen_space_stack.IsActive<ContactShadows>())
+            {
+                const auto& contact = screen_space_stack.Get<ContactShadows>();
+                d.contact_shadows_mask = AddContactShadowsPass(graph, d.contact_shadows_resources,
+                                                               {.ring_index = d.ring_index,
+                                                                .frame_offset = d.frame_offset,
+                                                                .depth = d.targets.depth,
+                                                                .width = d.width,
+                                                                .height = d.height},
+                                                               contact);
+                d.contact_shadows_opacity = contact.opacity.value;
+            }
+            d.scgi_irradiance =
+                this->AddSurfaceCacheGlobalIllumination(graph, scene, view, models, materials, screen_space_stack);
             AddDeferredLightingPass(graph, d);
             // 空気遠近。シーンの Volume をカメラの位置で解き、Aerial Perspective のオーバーライドが
             // あって Enabled のときだけ、2 つのパスを足す。一様な環境（大気が無い）のときは足さない。
             const auto& eye = view.camera->position;
+            // Render Pipeline Asset の Default Profile を、シーンの Volume の下に敷く（D-PH-63）。
+            this->scene_volume_manager.SetDefaultProfile(
+                this->default_profile_provider ? this->default_profile_provider() : nullptr);
             this->scene_volume_manager.Update(this->scene_volume_stack, scene.volumes, Vector3{eye.x, eye.y, eye.z},
                                               LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
             d.aerial_perspective_enabled =
@@ -1244,7 +1526,10 @@ namespace SDEngine::RenderPipeline
             {
                 for (const RenderFeatureEntry& feature : AutoRegistry<RenderFeatureEntry>::GetEntries())
                 {
-                    feature.add_passes(graph, depth, d);
+                    if (!this->IsRenderFeatureDisabled(feature.name))
+                    {
+                        feature.add_passes(graph, depth, d);
+                    }
                 }
             }
             // Render Feature（トゥーン）が Scene Color に描く不透明にも掛けるので、そのあと、Transparent の前に足す。
@@ -1253,6 +1538,52 @@ namespace SDEngine::RenderPipeline
             {
                 AddAerialPerspectiveLutPass(graph, d);
                 AddAerialPerspectivePass(graph, d);
+            }
+            // 画面空間の反射。前のフレームの色（TAA の履歴）を拾うので、履歴が有効なときだけ足す（無ければ寄与は 0）。
+            // 半透明は深度に書かないので、Transparent の前に合成する。
+            if (screen_space_stack.IsActive<ScreenSpaceReflection>() && pyramid.level_count > 1 &&
+                !view.IsUpscaling() && view.temporal_history != nullptr && view.temporal_history->valid &&
+                d.atmosphere_luts != nullptr && d.reflection_probes != nullptr)
+            {
+                TemporalHistory& history = *view.temporal_history;
+                d.ssr_inputs = {.ring_index = d.ring_index,
+                                .frame_offset = d.frame_offset,
+                                .depth = d.targets.depth,
+                                .pyramid = pyramid,
+                                .gbuffer0 = d.targets.gbuffer[0],
+                                .gbuffer1 = d.targets.gbuffer[1],
+                                .gbuffer2 = d.targets.gbuffer[2],
+                                .ambient_occlusion = d.ambient_occlusion,
+                                .scene_color = d.scene_color,
+                                .history = history.color[history.write_index ^ 1u].get(),
+                                .prefilter_index = d.atmosphere_luts->GetPrefilter().GetUavIndex(),
+                                .dfg_index = d.atmosphere_luts->GetDfg().GetUavIndex(),
+                                .probe_index = d.reflection_probes->GetProbeSrvIndex(),
+                                .reflection_intensity = d.reflection_intensity,
+                                .width = d.width,
+                                .height = d.height,
+                                .toon_receive = d.toon_receive_ssr};
+                d.screen_space_reflection =
+                    AddSsrPasses(graph, d.ssr_resources, d.ssr_inputs, screen_space_stack.Get<ScreenSpaceReflection>());
+            }
+            // TAA でないフレームは TAA が履歴を書かないので、次のフレームの SSR のために Scene Color を写す。
+            if (keep_ssr_history && view.temporal_history != nullptr)
+            {
+                TemporalHistory& history = *view.temporal_history;
+                if (!view.skip_exposure_and_post && pyramid.level_count > 1 &&
+                    history.color[history.write_index] != nullptr)
+                {
+                    AddSsrHistoryCopyPass(graph, d.ssr_resources, d.scene_color, *history.color[history.write_index],
+                                          d.ring_index, d.frame_offset);
+                    history.write_index ^= 1u;
+                    ++history.frame_index;
+                    history.valid = true;
+                    history.ssr_copy = true;
+                }
+                else
+                {
+                    history.valid = false;
+                }
             }
             if (!d.transparent_draws.empty())
             {
@@ -1269,15 +1600,205 @@ namespace SDEngine::RenderPipeline
                 this->active_post->background_color[1] = d.background_color.y;
                 this->active_post->background_color[2] = d.background_color.z;
                 this->active_post->background_depth = d.targets.depth;
+                this->active_post->taa_inputs.motion_vectors = d.targets.motion_vectors;
+                this->active_post->taa_inputs.depth = d.targets.depth;
+                this->active_post->fxaa = SelectFinalPassFeatures(view).fxaa;
                 AddPostProcessPasses(graph, volume_stack != nullptr ? *volume_stack : *default_volume,
-                                     *this->active_post, d.width, d.height, d.camera_ev100, d.dither, d.scene_color,
-                                     output);
+                                     *this->active_post, view.IsUpscaling() ? view.output_width : d.width,
+                                     view.IsUpscaling() ? view.output_height : d.height, d.camera_ev100, d.dither,
+                                     d.scene_color, output);
+                if (view.overlay_exposure_histogram)
+                {
+                    // パネルの EV100 は、デバッグを出すビュー（Scene View とヘッドレス）の露出を読み戻して出す。
+                    AddExposureEvReadbackPass(graph, *this->active_post->exposure_state,
+                                              GetPostTaaDebugSettings().exposure_ev100);
+                }
+                if (view.debug_view_mode == DebugViewMode::MotionVectors)
+                {
+                    AddMotionVectorDebugPass(graph, output, d, *this->active_post);
+                }
+                else if (view.debug_view_mode == DebugViewMode::TaaHistoryRejection)
+                {
+                    AddTaaHistoryRejectionDebugPass(graph, output, d, *this->active_post);
+                }
+                if (this->scgi_debug_view != nullptr && this->scgi_cache != nullptr && !this->scgi_unavailable)
+                {
+                    // GI パネルの Cell Index などは、露出とトーンマップを通さずに出力を上書きする（Off と GI Only
+                    // は積まない）。
+                    const SurfaceCacheDebugSettings& gi = GetSurfaceCacheDebugSettings();
+                    this->scgi_debug_view->AddPass(graph, output, d, *this->active_post, *this->scgi_cache, gi.view);
+                    this->scgi_debug_view->AddRayPass(graph, output, d, *this->active_post, *this->scgi_cache, gi);
+                }
+                if (ShouldOverlayExposureHistogram(GetPostTaaDebugSettings().show_exposure_histogram,
+                                                   view.overlay_exposure_histogram))
+                {
+                    AddExposureHistogramDebugPass(graph, output, d, *this->active_post);
+                }
             }
         }
         if (view.draw_mode == DrawMode::ShadedWireframe)
         {
             AddWireframePass(graph, output, false, d);
         }
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::AddSurfaceCacheGlobalIllumination(
+        RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
+        std::span<const GpuModel> models, MaterialCache& materials, const VolumeStack& stack)
+    {
+        // スタックの override_state は、どれかの Profile がこのパラメータを上書きしたときだけ true（AerialPerspective
+        // と同じ）。
+        const auto& state = stack.Get<SurfaceCacheGlobalIllumination>().state;
+        if (this->scgi_unavailable || this->capture_device == nullptr || view.skip_render_features ||
+            this->IsRenderFeatureDisabled(SurfaceCacheGIFeature::NAME) || !state.override_state ||
+            state.value != SurfaceCacheState::Enabled || !Rhi::SupportsRayQuery(*this->capture_device))
+        {
+            return {};
+        }
+        DeferredPassData& d = this->data;
+        // GatherSamples は半解像度の画素ごとに 1 つのサンプルを書く。
+        const uint32_t sample_count = ((d.width + 1) / 2) * ((d.height + 1) / 2);
+        const SurfaceCacheSettings settings = ResolveSurfaceCacheSettings(stack.Get<SurfaceCacheGlobalIllumination>());
+        if (this->scgi_cache != nullptr && (this->scgi_cache->GetSampleCapacity() < sample_count ||
+                                            this->scgi_cache->GetPatchCapacity() != settings.capacity))
+        {
+            // shortcut: 画面が大きくなったら GPU の完了を待ってキャッシュを作り直し、パッチを捨てる。
+            // ウィンドウの大きさを変えるたびに止まるのが目立ったら、容量に余裕を持たせて作る。
+            // パッチの表の容量（Quality）が変わったときも作り直す（FR-GI-05 の決めたこと 7）。
+            if (!Report(this->frames.WaitIdle(), "SCGI を作り直す前に GPU を待てない"))
+            {
+                return {};
+            }
+            this->scgi_cache.reset();
+        }
+        if (this->scgi_raytracing == nullptr || this->scgi_cache == nullptr || this->scgi_resolver == nullptr)
+        {
+            // 1 つでも作れなければ、SCGI を止める（間接拡散は環境光に戻る）。
+            this->scgi_unavailable = true;
+            const auto directory = Report(Rhi::GetShaderDirectory(), "シェーダの場所を取得できない");
+            if (!directory)
+            {
+                return {};
+            }
+            const std::filesystem::path shader_directory = *directory / "SurfaceCache";
+            Rhi::Device& device = *this->capture_device;
+            Rhi::ShaderCompiler compiler;
+            constexpr uint32_t MAX_INSTANCES = 1024;
+            constexpr uint32_t ROW_CAPACITY = 1024;
+            constexpr uint32_t LIGHT_CAPACITY = 256;
+            if (this->scgi_raytracing == nullptr)
+            {
+                auto created = Report(RaytracingScene::Create(device, this->heap, this->frame_count, MAX_INSTANCES),
+                                      "SCGI のレイトレーシングのシーンを作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_raytracing = std::move(*created);
+            }
+            if (this->scgi_cache == nullptr)
+            {
+                auto created =
+                    Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory, sample_count,
+                                                ROW_CAPACITY, LIGHT_CAPACITY, settings.capacity),
+                           "SCGI のキャッシュを作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_cache = std::move(*created);
+            }
+            if (this->scgi_resolver == nullptr)
+            {
+                auto created =
+                    Report(SurfaceCacheResolver::Create(device, this->heap, *d.root, compiler, shader_directory),
+                           "SCGI の Resolve を作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_resolver = std::move(*created);
+            }
+            if (this->scgi_statistics == nullptr)
+            {
+                auto created = Report(SurfaceCacheStatistics::Create(device, this->frame_count),
+                                      "SCGI の統計の読み戻しを作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_statistics = std::move(*created);
+            }
+            if (this->scgi_debug_view == nullptr)
+            {
+                auto created = Report(
+                    SurfaceCacheDebugViewPass::Create(device, *d.root, compiler, shader_directory, this->output_format),
+                    "SCGI のデバッグ表示を作れない");
+                if (!created)
+                {
+                    return {};
+                }
+                this->scgi_debug_view = std::move(*created);
+            }
+            this->scgi_unavailable = false;
+        }
+
+        this->scgi_frame = SurfaceCacheFrameInputs{.scene = &scene,
+                                                   .raytracing = this->scgi_raytracing.get(),
+                                                   .raytracing_slot = d.cluster_slot,
+                                                   .models = models,
+                                                   .materials = &materials,
+                                                   .camera_position = view.camera ? view.camera->position : Float3{},
+                                                   .size = settings.size,
+                                                   .ray_count = settings.sample_count,
+                                                   .temporal_smoothing = settings.temporal_smoothing,
+                                                   .distance_fallback = settings.distance_fallback,
+                                                   .warmup_multiplier = settings.warmup_multiplier,
+                                                   .patch_budget = settings.patch_budget};
+        this->scgi_sample_count = sample_count;
+        // GI パネル（と Lighting ウィンドウ）の Reset Cache。Resolve の履歴の有無はグラフを組むときに
+        // 読むので、パスを足す前に受け取り、このフレームの Allocate と Resolve から捨てた状態にする。
+        ConsumeSurfaceCacheReset(*this->scgi_cache, this->scgi_resolver.get());
+        graph.AddPass(
+            "SurfaceCacheSceneUpdate",
+            [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [this](RenderGraph::RenderGraphContext& context) {
+                const SurfaceCacheFrameInputs& frame = this->scgi_frame;
+                Rhi::CommandList& commands = context.GetCommandList();
+                if (!Report(frame.raytracing->Update(commands, *frame.scene, frame.models, frame.materials,
+                                                     frame.raytracing_slot),
+                            "SCGI のレイトレーシングのシーンを更新できない"))
+                {
+                    return;
+                }
+                this->scgi_cache->UseGpuSamples(this->scgi_sample_count);
+                this->scgi_cache->Prepare(frame);
+            });
+        const SurfaceCacheResolveInputs inputs{.depth = d.targets.depth,
+                                               .normal = d.targets.gbuffer[2],
+                                               .motion = d.targets.motion_vectors,
+                                               .ring_index = d.ring_index,
+                                               .frame_offset = d.frame_offset,
+                                               .width = d.width,
+                                               .height = d.height};
+        this->scgi_resolver->AddGatherPass(graph, *this->scgi_cache, inputs);
+        this->scgi_cache->AddPasses(graph);
+        graph.AddPass(
+            "SurfaceCacheStatistics", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [this](RenderGraph::RenderGraphContext& context) {
+                // 前に積んだ写しを読んでからパネルへ渡し、今のフレームのカウンタを次のスロットへ写す。
+                if (Report(this->scgi_statistics->Update(), "SCGI の統計を読み戻せない"))
+                {
+                    PushSurfaceCacheDebugStatistics(this->scgi_statistics->GetUsedPatches(),
+                                                    this->scgi_statistics->GetPatchCapacity());
+                }
+                this->scgi_statistics->Record(context.GetCommandList(), *this->scgi_cache);
+            });
+        const auto irradiance =
+            Report(this->scgi_resolver->AddPasses(graph, *this->scgi_cache, inputs,
+                                                  SurfaceCacheResolveSettings{.intensity = settings.intensity}),
+                   "SCGI の Resolve のパスを足せない");
+        return irradiance ? *irradiance : RenderGraph::TextureHandle{};
     }
 
     Result<std::unique_ptr<ViewRenderState>> DeferredRenderer::CreateViewRenderState(Rhi::Format view_output_format)
@@ -1324,6 +1845,11 @@ namespace SDEngine::RenderPipeline
         return this->data.scene_color;
     }
 
+    RenderGraph::TextureHandle DeferredRenderer::GetFinalInput() const noexcept
+    {
+        return this->active_post != nullptr ? this->active_post->final_input : RenderGraph::TextureHandle{};
+    }
+
     const GBufferTargets& DeferredRenderer::GetGBufferTargets() const noexcept
     {
         return this->data.targets;
@@ -1337,5 +1863,48 @@ namespace SDEngine::RenderPipeline
     RenderGraph::TextureHandle DeferredRenderer::GetDebugView() const noexcept
     {
         return this->data.debug_view;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetAmbientOcclusion() const noexcept
+    {
+        return this->data.ambient_occlusion;
+    }
+
+    RenderGraph::TextureHandle DeferredRenderer::GetScreenSpaceReflection() const noexcept
+    {
+        return this->data.screen_space_reflection;
+    }
+
+    void DeferredRenderer::SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept
+    {
+        this->data.toon_receive_ssao = receive_ssao;
+        this->data.toon_receive_ssr = receive_ssr;
+    }
+
+    void DeferredRenderer::SetRendererFeatures(std::span<const Asset::RendererFeatureDesc> features)
+    {
+        this->disabled_render_features.clear();
+        for (const Asset::RendererFeatureDesc& feature : features)
+        {
+            if (!feature.enabled)
+            {
+                this->disabled_render_features.push_back(feature.name);
+            }
+        }
+    }
+
+    bool DeferredRenderer::IsRenderFeatureDisabled(std::string_view name) const noexcept
+    {
+        return std::ranges::find(this->disabled_render_features, name) != this->disabled_render_features.end();
+    }
+
+    void DeferredRenderer::SetLightingMode(DeferredLightingMode mode) noexcept
+    {
+        this->lighting_mode = mode;
+    }
+
+    void DeferredRenderer::SetDefaultVolumeProfileProvider(std::function<const VolumeProfile*()> provider)
+    {
+        this->default_profile_provider = std::move(provider);
     }
 }

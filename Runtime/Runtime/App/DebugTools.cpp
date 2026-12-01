@@ -7,6 +7,7 @@
 #include "RenderGraph/MemoryPanel.h"
 #include "RenderPipeline/Debug/DisplayStatsPanel.h"
 #include "RenderPipeline/Debug/VolumeDebugPanel.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheDebugPanel.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/EditorConnection.h"
 #include "Runtime/App/GraphicsContext.h"
@@ -29,6 +30,7 @@ namespace SDEngine::App
     PassTimingPanelReset::~PassTimingPanelReset()
     {
         RenderGraph::SetPassTimingPanelSource(nullptr);
+        RenderPipeline::SetSurfaceCacheDebugPanelTimingSource(nullptr);
     }
 
     DisplayStatsPanelReset::~DisplayStatsPanelReset()
@@ -93,6 +95,7 @@ namespace SDEngine::App
             debug.render_graph_sender.emplace(MakeSendFn(connection));
         }
         RenderGraph::SetPassTimingPanelSource(&debug.pass_timing_averager);
+        RenderPipeline::SetSurfaceCacheDebugPanelTimingSource(&debug.pass_timing_averager);
         RenderPipeline::SetDisplayStatsPanelSource(&debug.frame_stats);
         return created;
     }

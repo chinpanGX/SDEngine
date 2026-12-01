@@ -571,7 +571,8 @@ namespace SDEngine::EditorLink
 
     // クリック選択の結果。Scene View の子ウィンドウの左クリック（Alt なし）で、クリックした画素の
     // エンティティ（ID バッファ。アイコンを含む）を知らせる。何も無い画素は guid が null。ctrl と shift
-    // は、押した時点の 修飾キー。
+    // は、押した時点の 修飾キー。x と y は、クリックした画素（スワップチェーンの物理ピクセル。左上が原点）。
+    // 何も無い画素でも送る（GI パネルの選んだ画素に使う。D-EDT-40）。
     struct Picked
     {
         static constexpr std::string_view TYPE_NAME = "Picked";
@@ -581,6 +582,8 @@ namespace SDEngine::EditorLink
         nlohmann::json guid;
         bool ctrl = false;
         bool shift = false;
+        int32_t x = 0;
+        int32_t y = 0;
     };
 
     // エディタの入れ物の子ウィンドウとして、ランタイムの描画先を作る。parent_hwnd は HWND の値。

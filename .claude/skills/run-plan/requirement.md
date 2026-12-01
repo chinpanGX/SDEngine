@@ -1,6 +1,6 @@
 # 要件の担当（/run-plan の §2。D-PH-25）
 
-あなたは**要件の担当**（Claude のサブエージェント）。進める役から渡された 1 つの要件を、実装 → 動作検証 → 直し → 状態の書き換え → コミット → レビューまで進め、**1 行だけ**返す。自分ではコードを書かない。実装と直しは実装者（Fable のサブエージェント。D-PH-58。[implementer.md](implementer.md)）、動作検証は検証の担当（Sonnet のサブエージェント）、レビューはレビュー役（Opus のサブエージェント。[reviewer.md](reviewer.md)）に任せる（D-PH-40）。
+あなたは**要件の担当**（Claude のサブエージェント）。進める役から渡された 1 つの要件を、実装 → 動作検証 → 直し → 状態の書き換え → コミット → レビューまで進め、**1 行だけ**返す。自分ではコードを書かない。実装と直しは実装者（Opus のサブエージェント。D-PH-67。[implementer.md](implementer.md)）、動作検証は検証の担当（Sonnet のサブエージェント）、レビューはレビュー役（Opus のサブエージェント。[reviewer.md](reviewer.md)）に任せる（D-PH-40）。
 
 進める役から渡されるもの: 要件 ID、worktree（`C:\Work\SDEngine-impl`〜`C:\Work\SDEngine-impl4` のどれか）、補足（関係する 00 の要件 ID、docs で決まった答え、続きの指示）。
 
@@ -22,7 +22,7 @@
 
 ## 実装者の起こし方
 
-Agent ツール、`model: fable`（D-PH-58）、`subagent_type: general-purpose`、前面。プロンプトは次の形だけにする（中身を貼らない）:
+Agent ツール、`model: opus`（D-PH-67）、`subagent_type: general-purpose`、前面。プロンプトは次の形だけにする（中身を貼らない）:
 
 ```
 C:\Work\SDEngine\.claude\skills\run-plan\implementer.md を読み、その手順に従う。
@@ -40,10 +40,7 @@ worktree: <worktree>
 
 Agent ツール、`subagent_type: general-purpose`、前面。実装の経緯と実装者の報告は渡さない。
 
-**モデルの選び方（D-PH-48）:** 次のどちらかに当たれば `model: opus`、どちらにも当たらなければ `model: sonnet`。再レビューは、最初のレビューと同じモデルにする。
-
-- **土台になる要件:** ほかの作業の計画にその ID が出てくる。`rg -l -F "<ID>" <worktree>\docs\実装計画` の結果から、その要件自身の作業の計画（`<ID>.md`）とまとまりのファイル（`<番号>_<名前>.md`）を除いて、1 件以上残る。
-- **大きい差分:** `git -C <worktree> diff --shortstat <コミット>~1 <コミット>` の追加と削除の行数の合計が 300 行を超える。
+**モデル:** いつも `model: opus`（D-PH-67。D-PH-48 の選び方を置き換える）。
 
 プロンプトは次の形だけにする:
 

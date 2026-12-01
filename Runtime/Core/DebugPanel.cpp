@@ -159,6 +159,7 @@ namespace SDEngine
         for (const DebugPanelEntry* entry : sorted)
         {
             Slot& slot = this->slots.emplace_back();
+            slot.create = entry->create;
             slot.panel = entry->create();
             Check(slot.panel != nullptr, "デバッグパネルを作れなかった");
         }
@@ -200,6 +201,41 @@ namespace SDEngine
                 return slot.panel.get();
             }
         }
+        return this->FindInstance(name);
+    }
+
+    IDebugPanel* DebugPanels::FindInstance(std::string_view name)
+    {
+        const size_t at = name.find('@');
+        if (at == std::string_view::npos || at == 0 || at + 1 == name.size())
+        {
+            return nullptr;
+        }
+        for (Slot& instance : this->instances)
+        {
+            if (instance.definition.name == name)
+            {
+                return instance.panel.get();
+            }
+        }
+        const std::string_view base_name = name.substr(0, at);
+        for (const Slot& slot : this->slots)
+        {
+            if (slot.definition.name != base_name)
+            {
+                continue;
+            }
+            Slot& instance = this->instances.emplace_back();
+            instance.create = slot.create;
+            instance.panel = slot.create();
+            Check(instance.panel != nullptr, "デバッグパネルを作れなかった");
+            // 候補の数などを Describe で覚えるパネルがあるため、作ったら 1 回 Describe する。
+            DebugPanelBuilder builder;
+            instance.panel->Describe(builder);
+            instance.definition = builder.GetDefinition();
+            instance.definition.name = std::string(name);
+            return instance.panel.get();
+        }
         return nullptr;
     }
 
@@ -222,6 +258,14 @@ namespace SDEngine
             slot.panel->Describe(builder);
             slot.definition = builder.GetDefinition();
             this->definitions.push_back(slot.definition);
+        }
+        for (Slot& instance : this->instances)
+        {
+            std::string name = std::move(instance.definition.name);
+            DebugPanelBuilder builder;
+            instance.panel->Describe(builder);
+            instance.definition = builder.GetDefinition();
+            instance.definition.name = std::move(name);
         }
         this->dirty = false;
     }

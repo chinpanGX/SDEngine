@@ -123,6 +123,14 @@ namespace SDEngine::Asset
             desc.shadow_max_distance = ReadFloat(object, "m_ShadowMaxDistance", desc.shadow_max_distance);
             desc.shadow_cascade_count = ReadInt(object, "m_ShadowCascadeCount", desc.shadow_cascade_count);
             desc.shadow_resolution = ReadInt(object, "m_ShadowResolution", desc.shadow_resolution);
+            // FR-RND-09。知らない値は既定（PCF 5x5、Lambert）にする。
+            const int32_t shadow_filter = ReadInt(object, "directionalShadowFilter", 0);
+            desc.directional_shadow_filter = shadow_filter == static_cast<int32_t>(DirectionalShadowFilter::Pcss)
+                                                 ? DirectionalShadowFilter::Pcss
+                                                 : DirectionalShadowFilter::Pcf5x5;
+            const int32_t diffuse_model = ReadInt(object, "diffuseModel", 0);
+            desc.diffuse_model = diffuse_model == static_cast<int32_t>(DiffuseModel::Burley) ? DiffuseModel::Burley
+                                                                                             : DiffuseModel::Lambert;
             desc.grading_mode =
                 static_cast<GradingMode>(ReadInt(object, "m_GradingMode", static_cast<int32_t>(desc.grading_mode)));
             desc.lut_size = ReadInt(object, "m_LutSize", desc.lut_size);
@@ -133,9 +141,32 @@ namespace SDEngine::Asset
             {
                 for (const c4::yml::ConstNodeRef item : object["m_RendererFeatures"].children())
                 {
-                    if (item.has_val())
+                    // 要素は { name, enabled } の map（D-EDT-41）。名前だけの古い形は有効として読む。
+                    if (item.is_map())
                     {
-                        desc.renderer_features.emplace_back(ToView(item.val()));
+                        const auto name = GetScalar(item, "name");
+                        if (name)
+                        {
+                            desc.renderer_features.push_back(
+                                {.name = std::string(*name), .enabled = ReadBool(item, "enabled", true)});
+                        }
+                    }
+                    else if (item.has_val())
+                    {
+                        desc.renderer_features.push_back({.name = std::string(ToView(item.val())), .enabled = true});
+                    }
+                }
+            }
+            // Upscaler Priority（FR-RND-08）。整数でない要素は飛ばす。
+            if (object.has_child("upscalerPriority") && object["upscalerPriority"].is_seq())
+            {
+                desc.upscaler_priority.clear();
+                for (const c4::yml::ConstNodeRef item : object["upscalerPriority"].children())
+                {
+                    const auto value = item.has_val() ? ParseInteger(ToView(item.val())) : std::nullopt;
+                    if (value)
+                    {
+                        desc.upscaler_priority.push_back(static_cast<int32_t>(*value));
                     }
                 }
             }

@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "0de798b7e8279e0b";
+    public const string ProtocolHash = "312d9dc25e2f0c0d";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -24,6 +24,8 @@ public enum DebugViewMode
     AmbientOcclusion = 5,
     LightingOnly = 6,
     ShadowCascades = 7,
+    MotionVectors = 8,
+    TaaHistoryRejection = 9,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DrawMode>))]
@@ -880,6 +882,12 @@ public sealed record Picked
 
     [JsonPropertyName("shift")]
     public bool Shift { get; init; } = false;
+
+    [JsonPropertyName("x")]
+    public int X { get; init; } = 0;
+
+    [JsonPropertyName("y")]
+    public int Y { get; init; } = 0;
 }
 
 public sealed record PixCaptured

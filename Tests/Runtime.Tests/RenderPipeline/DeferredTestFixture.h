@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,7 @@
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/FrameResources.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/Samplers.h"
@@ -40,6 +42,7 @@
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/RenderView.h"
+#include "RenderPipeline/TemporalAA/TemporalHistory.h"
 #include "RenderPipeline/TextureUploader.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
 
@@ -95,8 +98,13 @@ namespace SDEngine::Tests
         FloatImage output;
         // ProbeStencil で頼んだ画素のステンシルの値（頼んだ順）。
         std::vector<uint8_t> stencil;
+        // ReadBackStencilPlane を頼んだとき、ステンシルの面全体（幅 x 高さ、行の順）。頼まなければ空。
+        std::vector<uint8_t> stencil_plane;
         // ProbeDepth で頼んだ画素の深度（頼んだ順）。
         std::vector<float> depth;
+        // 画面空間の AO（1 チャンネル）と SSR（RGB が反射の色、A が確からしさ）。作らなかったフレームは空。
+        FloatImage ambient_occlusion;
+        FloatImage screen_space_reflection;
     };
 
     // 後ろのものが前のものを使うので、この順に宣言し、逆順に壊す。
@@ -166,6 +174,44 @@ namespace SDEngine::Tests
                 Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::Rgba8Unorm);
             REQUIRE(created_output_readback.has_value());
             this->output_readback = std::move(*created_output_readback);
+            auto created_ao_readback =
+                Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::R32Float);
+            REQUIRE(created_ao_readback.has_value());
+            this->ambient_occlusion_readback = std::move(*created_ao_readback);
+            auto created_reflection_readback =
+                Rhi::ReadbackBuffer::Create(*this->device, width_in, height_in, Rhi::Format::Rgba16Float);
+            REQUIRE(created_reflection_readback.has_value());
+            this->reflection_readback = std::move(*created_reflection_readback);
+        }
+
+        // トゥーンの画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定と同じ）。
+        void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr)
+        {
+            this->renderer->SetToonScreenSpaceReceive(receive_ssao, receive_ssr);
+        }
+
+        // Render Pipeline Asset の Renderer Features（D-EDT-41。enabled が false の Feature はパスを足さない）。
+        void SetRendererFeatures(std::span<const Asset::RendererFeatureDesc> features)
+        {
+            this->renderer->SetRendererFeatures(features);
+        }
+
+        // Deferred Lighting が出す項（FR-GI-04。GI だけの画像は IndirectDiffuseOnly）。
+        void SetLightingMode(RenderPipeline::DeferredLightingMode mode)
+        {
+            this->renderer->SetLightingMode(mode);
+        }
+
+        // DXR Tier 1.1（インラインのレイクエリ）があるか（SCGI のテストの SKIP の判定）。
+        [[nodiscard]] bool SupportsRayQuery() const noexcept
+        {
+            return RenderHardwareInterface::SupportsRayQuery(*this->device);
+        }
+
+        // Render Pipeline Asset の Default Profile の引き先（DeferredRenderer に渡す）。
+        void SetDefaultVolumeProfileProvider(std::function<const RenderPipeline::VolumeProfile*()> provider)
+        {
+            this->renderer->SetDefaultVolumeProfileProvider(std::move(provider));
         }
 
         ~DeferredFixture()
@@ -199,6 +245,12 @@ namespace SDEngine::Tests
         void ProbeStencil(uint32_t x, uint32_t y)
         {
             this->stencil_probes.push_back({x, y});
+        }
+
+        // 次の Render の終わりに、ステンシルの面全体を DeferredFrame::stencil_plane へ 1 回で読み戻す。
+        void ReadBackStencilPlane()
+        {
+            this->stencil_plane_requested = true;
         }
 
         // Reflection Probe のキューブの先頭から texels 画素（R16G16B16A16_FLOAT）を読み、float4 の並びに直して返す。
@@ -341,12 +393,23 @@ namespace SDEngine::Tests
             view.draw_mode = draw_mode;
             view.debug_view_mode = debug_view_mode;
             view.skip_render_features = this->skip_render_features;
+            view.temporal_history = &this->temporal_history;
             this->renderer->Render(this->graph, scene, view,
                                    std::span<const RenderPipeline::GpuModel>(model_pointer, 1), *this->materials,
                                    output_handle, this->volume_stack);
             const RenderGraph::TextureHandle scene_color = this->renderer->GetSceneColor();
             const RenderGraph::TextureHandle motion = this->renderer->GetGBufferTargets().motion_vectors;
             const RenderGraph::TextureHandle debug_view_handle = this->renderer->GetDebugView();
+            const RenderGraph::TextureHandle ao_handle = this->renderer->GetAmbientOcclusion();
+            const RenderGraph::TextureHandle reflection_handle = this->renderer->GetScreenSpaceReflection();
+            if (ao_handle.IsValid())
+            {
+                this->AddReadbackPass("Readback Ambient Occlusion", ao_handle, *this->ambient_occlusion_readback);
+            }
+            if (reflection_handle.IsValid())
+            {
+                this->AddReadbackPass("Readback SSR", reflection_handle, *this->reflection_readback);
+            }
             const bool plain =
                 draw_mode == RenderPipeline::DrawMode::Shaded && debug_view_mode == RenderPipeline::DebugViewMode::None;
             if (plain)
@@ -377,8 +440,17 @@ namespace SDEngine::Tests
             {
                 auto created = Rhi::ReadbackBuffer::Create(*this->device, 1, 1, Rhi::Format::Rgba8Unorm);
                 REQUIRE(created.has_value());
-                commands.CopyStencilPixelToReadback(*this->depth, probe_x, probe_y, **created);
+                commands.CopyStencilToReadback(*this->depth, probe_x, probe_y, **created);
                 stencil_readbacks.push_back(std::move(*created));
+            }
+            std::unique_ptr<Rhi::ReadbackBuffer> stencil_plane_readback;
+            if (this->stencil_plane_requested)
+            {
+                auto created =
+                    Rhi::ReadbackBuffer::Create(*this->device, this->width, this->height, Rhi::Format::Rgba8Unorm);
+                REQUIRE(created.has_value());
+                commands.CopyStencilToReadback(*this->depth, 0, 0, **created);
+                stencil_plane_readback = std::move(*created);
             }
             std::vector<std::unique_ptr<Rhi::ReadbackBuffer>> depth_readbacks;
             for (const auto& [probe_x, probe_y] : this->depth_probes)
@@ -405,11 +477,38 @@ namespace SDEngine::Tests
                 frame.debug_view = this->ReadHalfImage(*this->debug_readback, 4);
             }
             frame.output = this->ReadByteImage(*this->output_readback);
+            if (ao_handle.IsValid())
+            {
+                auto bytes = this->ambient_occlusion_readback->Read();
+                REQUIRE(bytes.has_value());
+                frame.ambient_occlusion.width = this->width;
+                frame.ambient_occlusion.height = this->height;
+                frame.ambient_occlusion.channels = 1;
+                frame.ambient_occlusion.values.resize(static_cast<size_t>(this->width) * this->height);
+                REQUIRE(bytes->size() == frame.ambient_occlusion.values.size() * sizeof(float));
+                std::memcpy(frame.ambient_occlusion.values.data(), bytes->data(), bytes->size());
+            }
+            if (reflection_handle.IsValid())
+            {
+                frame.screen_space_reflection = this->ReadHalfImage(*this->reflection_readback, 4);
+            }
             for (const auto& readback : stencil_readbacks)
             {
                 auto bytes = readback->Read();
                 REQUIRE(bytes.has_value());
                 frame.stencil.push_back((*bytes)[0]);
+            }
+            if (stencil_plane_readback)
+            {
+                // 各行は幅 x 4 バイトで、ステンシルは行の先頭から 1 画素 1 バイトで並ぶ。
+                auto bytes = stencil_plane_readback->Read();
+                REQUIRE(bytes.has_value());
+                frame.stencil_plane.resize(static_cast<size_t>(this->width) * this->height);
+                for (uint32_t y = 0; y < this->height; ++y)
+                {
+                    std::memcpy(frame.stencil_plane.data() + static_cast<size_t>(y) * this->width,
+                                bytes->data() + static_cast<size_t>(y) * this->width * 4, this->width);
+                }
             }
             for (const auto& readback : depth_readbacks)
             {
@@ -421,6 +520,7 @@ namespace SDEngine::Tests
             }
             this->depth_probes.clear();
             this->stencil_probes.clear();
+            this->stencil_plane_requested = false;
             this->last_pass_names.clear();
             for (uint32_t index = 0; index < this->graph.GetPassCount(); ++index)
             {
@@ -532,6 +632,8 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderPipeline::DeferredRenderer> renderer;
         std::unique_ptr<RenderHardwareInterface::Texture> output;
         std::unique_ptr<RenderHardwareInterface::Texture> depth;
+        // TAA の履歴。RenderScene のカメラが TAA のときだけ使われる。
+        RenderPipeline::TemporalHistory temporal_history;
         std::unique_ptr<RenderGraph::TransientResourcePool> pool;
         std::unique_ptr<RenderGraph::GpuTimer> timer;
         RenderHardwareInterface::GpuMarkers markers;
@@ -539,10 +641,13 @@ namespace SDEngine::Tests
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> motion_readback;
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> debug_readback;
         std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> output_readback;
+        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> ambient_occlusion_readback;
+        std::unique_ptr<RenderHardwareInterface::ReadbackBuffer> reflection_readback;
         std::vector<std::string> last_pass_names;
         std::optional<RenderPipeline::GpuModel> builtin_model;
         std::vector<RenderPipeline::MToonMaterialGpu> pending_toon_materials;
         std::vector<std::pair<uint32_t, uint32_t>> stencil_probes;
+        bool stencil_plane_requested = false;
         std::vector<std::pair<uint32_t, uint32_t>> depth_probes;
         RenderGraph::RenderGraph graph;
     };

@@ -43,6 +43,20 @@ namespace SDEngine::App
                 LogError(std::format("Deferred 描画を作れない: {}", DescribeHresult(deferred.error())));
                 return 1;
             }
+            if (const auto diffuse =
+                    (*deferred)->SetDiffuseModel(*graphics.device, scene.render_pipeline_asset.GetDiffuseModel());
+                !diffuse)
+            {
+                LogError(std::format("拡散項の設定を反映できない: {}", DescribeHresult(diffuse.error())));
+                return 1;
+            }
+            const auto& pipeline_desc = scene.render_pipeline_asset.GetDesc();
+            (*deferred)->SetToonScreenSpaceReceive(pipeline_desc.toon_receive_ssao, pipeline_desc.toon_receive_ssr);
+            (*deferred)->SetRendererFeatures(pipeline_desc.renderer_features);
+            // Volume のデバッグパネルと同じ出所の Default Profile を、Volume のブレンドに渡す（D-PH-63）。
+            (*deferred)->SetDefaultVolumeProfileProvider([&scene]() -> const RenderPipeline::VolumeProfile* {
+                return scene.default_volume_profile ? &*scene.default_volume_profile : nullptr;
+            });
             auto materials =
                 RenderPipeline::MaterialCache::Create(render.scene_view->textures, scene.asset_registry,
                                                       scene.project_directory.value_or(std::filesystem::path()));
@@ -106,6 +120,8 @@ namespace SDEngine::App
             scene_graph.SetImportedTexture(output_handle, back_buffer);
             RenderPipeline::RenderView render_view = RenderPipeline::MakeRenderView(
                 render_scene, back_buffer.GetWidth(), back_buffer.GetHeight(), render.scene_view->depth.get());
+            render_view.temporal_history = &render.scene_view->main_history;
+            render_view.overlay_exposure_histogram = true; // Scene View だけ。Game View には重ねない
             // 描画モードとデバッグ表示。エディタにつないでいないときは、Shaded と None。
             if (context.view_tools.camera_service)
             {

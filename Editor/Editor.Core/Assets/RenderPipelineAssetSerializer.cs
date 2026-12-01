@@ -36,7 +36,7 @@ public static class RenderPipelineAssetSerializer
         "m_ObjectHideFlags", "m_Name", "m_TypeName", "m_RenderingPath", "m_DepthPriming", "m_Hdr", "m_HdrOutput",
         "m_RenderScale",
         "m_ShadowMaxDistance", "m_ShadowCascadeCount", "m_ShadowResolution", "m_GradingMode", "m_LutSize",
-        "m_DefaultVolumeProfile", "m_ToonReceiveSsao", "m_ToonReceiveSsr", "m_RendererFeatures",
+        "m_DefaultVolumeProfile", "m_ToonReceiveSsao", "m_ToonReceiveSsr", "m_RendererFeatures", "upscalerPriority",
     ];
 
     public static string Write(RenderPipelineAssetDocument document)
@@ -64,9 +64,22 @@ public static class RenderPipelineAssetSerializer
         var features = YamlNode.Seq(false);
         foreach (var feature in values.RendererFeatures)
         {
-            features.Items.Add(Scalar(feature));
+            var item = YamlNode.Map(false);
+            item.Entries.Add(new("name", Scalar(feature.Name)));
+            item.Entries.Add(new("enabled", Scalar(Bool(feature.Enabled))));
+            features.Items.Add(item);
         }
         entries.Add(new("m_RendererFeatures", features));
+        // 既定の並びは、読んだファイルに無ければ書かない（既存のファイルを、開いて保存しただけで変えない）。
+        if (document.KeyOrder.Contains("upscalerPriority") || !values.UpscalerPriority.SequenceEqual(RenderPipelineAssetOptions.DefaultUpscalerPriority))
+        {
+            var priority = YamlNode.Seq(true);
+            foreach (var kind in values.UpscalerPriority)
+            {
+                priority.Items.Add(Scalar(Int(kind)));
+            }
+            entries.Add(new("upscalerPriority", priority));
+        }
         entries.AddRange(document.Extras);
         if (document.KeyOrder.Count > 0)
         {
@@ -128,7 +141,8 @@ public static class RenderPipelineAssetSerializer
             DefaultVolumeProfile = ReadReference(body.Get("m_DefaultVolumeProfile"), line),
             ToonReceiveSsao = ReadBool(body, "m_ToonReceiveSsao", defaults.ToonReceiveSsao, line),
             ToonReceiveSsr = ReadBool(body, "m_ToonReceiveSsr", defaults.ToonReceiveSsr, line),
-            RendererFeatures = body.Get("m_RendererFeatures") is { } list ? list.Items.Select(item => item.Text).ToList() : [],
+            RendererFeatures = body.Get("m_RendererFeatures") is { } list ? list.Items.Select(ReadRendererFeature).ToList() : [],
+            UpscalerPriority = body.Get("upscalerPriority") is { } order ? ReadIntList(order, "upscalerPriority", line) : defaults.UpscalerPriority,
         };
         var document = new RenderPipelineAssetDocument(path, values);
         foreach (var entry in body.Entries)
@@ -140,6 +154,31 @@ public static class RenderPipelineAssetSerializer
             }
         }
         return document;
+    }
+
+    private static List<int> ReadIntList(YamlNode node, string key, int line)
+    {
+        var result = new List<int>();
+        foreach (var item in node.Items)
+        {
+            if (!int.TryParse(item.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            {
+                throw new RenderPipelineAssetException($"{key} の値が整数でない: {item.Text}", line);
+            }
+            result.Add(value);
+        }
+        return result;
+    }
+
+    // 要素は { name, enabled } の map（D-EDT-41）。名前だけの古い形と、enabled の無い要素は有効として読む。
+    private static RendererFeature ReadRendererFeature(YamlNode item)
+    {
+        if (item.Kind != YamlNodeKind.Map)
+        {
+            return new RendererFeature(item.Text);
+        }
+        var enabled = !int.TryParse(item.GetText("enabled"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) || value != 0;
+        return new RendererFeature(item.GetText("name") ?? string.Empty, enabled);
     }
 
     private static YamlNode Scalar(string text)

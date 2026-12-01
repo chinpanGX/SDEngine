@@ -29,6 +29,30 @@ namespace SDEngine::Asset
         HighDynamicRange = 1,
     };
 
+    // Directional の影のフィルタ（FR-RND-09。YAML の directionalShadowFilter）。Point と Spot は PCF 5x5 のまま。
+    enum class DirectionalShadowFilter : int32_t
+    {
+        Pcf5x5 = 0,
+        Pcss = 1,
+    };
+
+    // 直接光の拡散項（FR-RND-09。YAML の diffuseModel）。
+    enum class DiffuseModel : int32_t
+    {
+        Lambert = 0,
+        Burley = 1,
+    };
+
+    // Renderer Feature の 1 つ（m_RendererFeatures の要素。D-EDT-41）。
+    // enabled が false の Feature は、パイプラインに足さない。
+    struct RendererFeatureDesc
+    {
+        std::string name;
+        bool enabled = true;
+
+        bool operator==(const RendererFeatureDesc&) const = default;
+    };
+
     // Render Pipeline Asset（.renderpipeline）を読んだ値。既定値は Inspector の図の値。
     // 動きにつなぐのは Shadows と Default Volume Profile
     // だけ。ほかは値を持つだけで、それぞれの機能を作るときにつなぐ。
@@ -44,6 +68,9 @@ namespace SDEngine::Asset
         float shadow_max_distance = 150.0f;
         int32_t shadow_cascade_count = 4;
         int32_t shadow_resolution = 2048;
+        DirectionalShadowFilter directional_shadow_filter = DirectionalShadowFilter::Pcf5x5;
+
+        DiffuseModel diffuse_model = DiffuseModel::Lambert;
 
         GradingMode grading_mode = GradingMode::HighDynamicRange;
         int32_t lut_size = 32;
@@ -54,8 +81,12 @@ namespace SDEngine::Asset
         bool toon_receive_ssao = false;
         bool toon_receive_ssr = false;
 
-        // Renderer Features の型名（YAML の m_RendererFeatures）。Toon と Surface Cache GI
+        // Renderer Features（YAML の m_RendererFeatures）。Toon と Surface Cache GI
         // は、それぞれの機能を作るときに足す。
-        std::vector<std::string> renderer_features;
+        std::vector<RendererFeatureDesc> renderer_features;
+
+        // Upscaler Priority（YAML の upscalerPriority。RenderPipeline::UpscalerKind の値の並び）。
+        // 既定は DLSS、FSR、XeSS、TAAU（FR-RND-08 決めたこと 4）。
+        std::vector<int32_t> upscaler_priority{2, 1, 3, 0};
     };
 }

@@ -54,7 +54,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="AllocationOperators.cpp" />
     <ClCompile Include="CommandLine.cpp" />
+    <ClCompile Include="DemoRunStats.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
     <ClCompile Include="VariantComparison.cpp" />
     <ClCompile Include="TestScenes.cpp" />
@@ -73,7 +75,9 @@
     <ClCompile Include="App\GraphicsContext.cpp" />
     <ClCompile Include="App\SceneSource.cpp" />
     <ClCompile Include="App\FrameSetup.cpp" />
+    <ClCompile Include="App\HeadlessReports.cpp" />
     <ClCompile Include="App\HeadlessRun.cpp" />
+    <ClCompile Include="App\PrintEnvironment.cpp" />
     <ClCompile Include="App\ProtocolEmitter.cpp" />
     <ClCompile Include="App\ScenePicking.cpp" />
     <ClCompile Include="App\RuntimeApp.cpp" />
@@ -90,6 +94,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CommandLine.h" />
+    <ClInclude Include="DemoRunStats.h" />
     <ClInclude Include="App\AppCommon.h" />
     <ClInclude Include="App\EditorConnection.h" />
     <ClInclude Include="App\DebugTools.h" />
@@ -97,7 +102,9 @@
     <ClInclude Include="App\GraphicsContext.h" />
     <ClInclude Include="App\SceneSource.h" />
     <ClInclude Include="App\FrameSetup.h" />
+    <ClInclude Include="App\HeadlessReports.h" />
     <ClInclude Include="App\HeadlessRun.h" />
+    <ClInclude Include="App\PrintEnvironment.h" />
     <ClInclude Include="App\ProtocolEmitter.h" />
     <ClInclude Include="App\RuntimeApp.h" />
     <ClInclude Include="App\SceneViewTools.h" />
@@ -118,10 +125,16 @@
   <ItemGroup>
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.hlsli" />
+    <RaytracingShader Include="$(SDRoot)Runtime\Shaders\Raytracing\*.*" />
+    <PathTracerShader Include="$(SDRoot)Runtime\Shaders\PathTracer\*.*" />
+    <SurfaceCacheShader Include="$(SDRoot)Runtime\Shaders\SurfaceCache\*.*" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsl" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.hlsli" />
     <PostProcessShader Include="$(SDRoot)Runtime/Shaders/PostProcess/*.h" />
+    <UpscaleShader Include="$(SDRoot)Runtime/Shaders/Upscale/*.hlsl" />
+    <ScreenSpaceShader Include="$(SDRoot)Runtime/Shaders/ScreenSpace/*.hlsl" />
     <TriangleShader Include="$(SDRoot)Runtime\Shaders\*.h" />
+    <DebugShader Include="$(SDRoot)Runtime/Shaders/Debug/*.hlsl" />
     <!-- ビューポートのアイコンの字形（Material Symbols Outlined。FR-SV-02）。エディタと同じ TTF を exe の隣の Fonts/ に置く -->
     <IconFont Include="$(SDRoot)Editor\Editor\Fonts\MaterialSymbolsOutlined.ttf" />
     <!-- 同梱するデータ（Film Grain のノイズ。FR-PP-02）。exe の隣の Resources/ に、フォルダの形のまま置く -->
@@ -129,7 +142,13 @@
   </ItemGroup>
   <Target Name="CopyShaders" AfterTargets="Build">
     <Copy SourceFiles="@(TriangleShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(RaytracingShader)" DestinationFolder="$(OutDir)Shaders\Raytracing" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PathTracerShader)" DestinationFolder="$(OutDir)Shaders\PathTracer" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SurfaceCacheShader)" DestinationFolder="$(OutDir)Shaders\SurfaceCache" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PostProcessShader)" DestinationFolder="$(OutDir)Shaders/PostProcess" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(UpscaleShader)" DestinationFolder="$(OutDir)Shaders/Upscale" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ScreenSpaceShader)" DestinationFolder="$(OutDir)Shaders/ScreenSpace" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(DebugShader)" DestinationFolder="$(OutDir)Shaders/Debug" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(IconFont)" DestinationFolder="$(OutDir)Fonts" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(BundledResource)" DestinationFiles="@(BundledResource->'$(OutDir)Resources\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>

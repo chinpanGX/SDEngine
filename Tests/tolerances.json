@@ -143,6 +143,24 @@
     "description": "--compare-variants で 2 つの設定の GPU フレーム時間（--pass-timings の frame_ms）を比べたときの、2 つ目を 1 つ目で割った比の上限。暫定（根拠は無い。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 が読む",
     "source": "40_検証 §3.5、§3.9、FR-RG-07、実装で確定すること"
   },
+  "rt_shadow_vs_cpu": {
+    "value": 0.001,
+    "unit": "ratio",
+    "description": "RT の影（インラインの RayQuery）と、CPU の参照のレイキャストの、影か光かが食い違う画素の割合（幾何のある画素に対する）",
+    "source": "40_検証 §3.7、FR-GI-01"
+  },
+  "rt_shadow_vs_shadow_map": {
+    "value": 0.01,
+    "unit": "ratio",
+    "description": "RT の影と、Deferred の影（CSM。PCF を 0.5 で二値化）の、影か光かが食い違う画素の割合（幾何のある全画素に対する）",
+    "source": "40_検証 §3.7、FR-GI-01"
+  },
+  "rt_shadow_skinned_vs_cpu": {
+    "value": 0.01,
+    "unit": "ratio",
+    "description": "ポーズを変えたスキンメッシュの RT の影と、CPU でスキニングしたメッシュへの参照のレイキャストの、影か光かが食い違う画素の割合（幾何のある画素に対する。暫定）",
+    "source": "40_検証 §3.7、FR-GI-06"
+  },
   "curve.evaluate_error": {
     "value": 1e-5,
     "unit": "絶対誤差",
@@ -167,6 +185,11 @@
     "description": "アニメーションの移動と、CPU の基準実装（double）との差の最大",
     "source": "FR-ANIM-02"
   },
+  "path_tracer_uniform_sky_irradiance": { "value": 0.01, "unit": "ratio", "description": "一様な空の下の大きい平面の放射照度と、解析解（π × 放射輝度）の相対差の上限（暫定）", "source": "FR-GI-02" },
+  "path_tracer_seed_difference": { "value": 0.01, "unit": "ratio", "description": "seed だけが違う 4096 spp の 2 枚の相対平均差の上限（暫定）", "source": "FR-GI-02" },
+  "scgi_color_bleeding_red_over_green": { "value": 1.2, "unit": "ratio", "description": "コーネルボックスの赤い壁のそばの床のパッチの放射照度の R/G の下限", "source": "D-TST-04、FR-GI-03" },
+  "scgi_vs_path_tracer": { "value": 0.15, "unit": "ratio", "description": "コーネルボックスの SCGI の間接拡散（Resolve の出力 × アルベド / π、または Deferred Lighting の間接拡散だけのモード）と、パストレーサの間接拡散の相対平均誤差の上限", "source": "D-TST-04、FR-GI-04" },
+  "scgi_temporal_stability": { "value": 0.02, "unit": "ratio", "description": "静止カメラの 60 フレームの SCGI の出力の、画素ごとの標準偏差 / 平均の平均の上限", "source": "D-TST-04、FR-GI-04" },
   "auto_exposure_convergence": {
     "value": 0.1,
     "unit": "EV",
@@ -190,5 +213,35 @@
     "unit": "relative",
     "description": "Compensation を +1 にしたときの Scene Color が 2 倍になる比の、相対誤差の最大",
     "source": "FR-PP-03"
+  },
+  "demo_flicker_max_luminance_delta": {
+    "value": 0.1,
+    "unit": "luminance",
+    "description": "デモの通し再生で、隣り合うフレームの画面の平均輝度（Tonemap のあと、出力のエンコードの前の線形。Rec.709）の差の上限。暫定値",
+    "source": "40_検証 §3.7、FR-DEMO-01"
+  },
+  "taa_reprojection_pixels": {
+    "value": 0.5,
+    "unit": "px",
+    "description": "既知のカメラの移動のあと、TAA が引く履歴の位置と、ジッタを除いた前のフレームの行列で求めた位置との距離の最大",
+    "source": "FR-RND-06"
+  },
+  "taa_temporal_stability": {
+    "value": 1,
+    "unit": "1/255",
+    "description": "静止カメラで 60 フレーム描いた最終出力（8 ビット）の、画素ごとの標準偏差の平均（暫定値。L1 taa-stability）",
+    "source": "FR-RND-06"
+  },
+  "upscaler_flip_mean": {
+    "value": 0.1,
+    "unit": "FLIP",
+    "description": "--compare-variants render-scale=1,0.6666667 で描いた、ネイティブ 1080p と 720p から 1080p へのアップスケール画像の FLIP の平均（LDR）の上限。暫定（案。測った値を記録し、最後の人の確認で決める）。--variant-tolerance で選ぶ",
+    "source": "40_検証 §2 の注、FR-RND-08、実装で確定すること"
+  },
+  "upscaler_frame_time_ratio": {
+    "value": 0.7,
+    "unit": "ratio",
+    "description": "--compare-variants render-scale=1,0.6666667 の GPU フレーム時間（--pass-timings の frame_ms）の、アップスケールをネイティブで割った比の上限。暫定（案。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 -Tolerance で選ぶ",
+    "source": "40_検証 §3.5、FR-RND-08、実装で確定すること"
   }
 }

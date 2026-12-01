@@ -174,6 +174,8 @@ namespace SDEngine::EditorLink
             // 何も無いときは、guid は JSON の null のまま。
             picked.ctrl = request.ctrl;
             picked.shift = request.shift;
+            picked.x = request.x;
+            picked.y = request.y;
             this->Emit(MakeEnvelope(picked));
             return;
         }

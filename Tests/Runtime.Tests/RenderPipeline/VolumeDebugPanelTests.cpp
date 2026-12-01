@@ -279,3 +279,70 @@ TEST_CASE("the Volume panel writes nothing without a source, and takes only the 
     // Scene View は全 Layer なので、OtherLayer（Layer 3）も入る。
     CHECK(writer.GetValues()["volumes"].size() == 3);
 }
+
+TEST_CASE("the Volume panel writes the entity of each Volume and whether its Profile has the selected component")
+{
+    Layout layout;
+    DebugPanels panels;
+    const nlohmann::json values = WriteValues(layout, panels);
+    const nlohmann::json& volumes = values["volumes"];
+    REQUIRE(volumes.size() >= 2);
+    bool found_global = false;
+    bool found_hall = false;
+    for (const nlohmann::json& row : volumes)
+    {
+        REQUIRE(row.size() == 8);
+        if (row[0] == "Global Volume")
+        {
+            found_global = true;
+            CHECK(row[6] == TestGuid(1).ToString());
+            CHECK(row[7] == true);
+        }
+        if (row[0] == "Hall_Box")
+        {
+            found_hall = true;
+            CHECK(row[6] == TestGuid(2).ToString());
+            CHECK(row[7] == true);
+        }
+    }
+    CHECK(found_global);
+    CHECK(found_hall);
+
+    // Profile に無い Component を選ぶと、どの Volume も持たない。
+    SetVolumeDebugPanelSource(
+        {.scene = &layout.scene, .default_profile = &layout.default_profile, .entity_name = NameOf});
+    IDebugPanel* panel = panels.Find("Volume");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->SetWidget("component", "DummyOverrideB"));
+    DebugValueWriter writer;
+    panel->WriteValues(writer);
+    SetVolumeDebugPanelSource({});
+    for (const nlohmann::json& row : writer.GetValues()["volumes"])
+    {
+        CHECK(row[7] == false);
+    }
+}
+
+TEST_CASE("each subscription of the Volume panel keeps its own component")
+{
+    Layout layout;
+    DebugPanels panels;
+    SetVolumeDebugPanelSource(
+        {.scene = &layout.scene, .default_profile = &layout.default_profile, .entity_name = NameOf});
+    IDebugPanel* base = panels.Find("Volume");
+    IDebugPanel* lighting = panels.Find("Volume@Lighting");
+    REQUIRE(base != nullptr);
+    REQUIRE(lighting != nullptr);
+    REQUIRE(base != lighting);
+    REQUIRE(base->SetWidget("component", "DummyOverrideA"));
+    REQUIRE(lighting->SetWidget("component", "DummyOverrideB"));
+
+    // 一方の選択は、もう一方を変えない。
+    DebugValueWriter base_writer;
+    base->WriteValues(base_writer);
+    DebugValueWriter lighting_writer;
+    lighting->WriteValues(lighting_writer);
+    SetVolumeDebugPanelSource({});
+    CHECK(base_writer.GetValues()["component"] == "DummyOverrideA");
+    CHECK(lighting_writer.GetValues()["component"] == "DummyOverrideB");
+}

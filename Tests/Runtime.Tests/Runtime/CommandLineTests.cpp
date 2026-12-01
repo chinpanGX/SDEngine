@@ -1,8 +1,10 @@
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "RenderPipeline/Debug/PostTaaDebugSettings.h"
 #include "Runtime/CommandLine.h"
 
 namespace
@@ -48,6 +50,15 @@ TEST_CASE("--no-embed draws in a standalone window even when an editor is connec
     REQUIRE(options.has_value());
     CHECK(options->no_embed);
     CHECK_FALSE(Parse({"--editor", "127.0.0.1:7000"})->no_embed);
+}
+
+// 動作環境（OS のビルド番号、GPU、RaytracingTier）を出して終える（NFR-01、D-EDT-16）。
+TEST_CASE("--print-environment prints the environment and exits")
+{
+    const auto options = Parse({"--print-environment"});
+    REQUIRE(options.has_value());
+    CHECK(options->print_environment);
+    CHECK_FALSE(Parse({})->print_environment);
 }
 
 // テストだけの命令 InjectInput を受け付ける入口。
@@ -137,6 +148,33 @@ TEST_CASE("--pass-timings and --resolution are read")
     REQUIRE(options->pass_timings_path.has_value());
     CHECK(options->pass_timings_path->generic_string() == "Build/pass_timings.json");
     CHECK(options->frame_count == 180);
+}
+
+// FR-GI-02: パストレーサの引数。
+TEST_CASE("--path-tracer, --spp and --seed are read")
+{
+    const auto options =
+        Parse({"--scene", "test_cornell_box", "--path-tracer", "indirect-diffuse", "--spp", "256", "--seed", "7"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->path_tracer.has_value());
+    CHECK(*options->path_tracer == "indirect-diffuse");
+    CHECK(options->path_tracer_spp == 256);
+    CHECK(options->path_tracer_seed == 7);
+
+    const auto defaults = Parse({"--scene", "test_cornell_box", "--path-tracer", "all"});
+    REQUIRE(defaults.has_value());
+    REQUIRE(defaults->path_tracer.has_value());
+    CHECK(*defaults->path_tracer == "all");
+    CHECK(defaults->path_tracer_spp == 4096);
+    CHECK(defaults->path_tracer_seed == 1);
+}
+
+TEST_CASE("--path-tracer rejects an unknown mode and --spp rejects 0 and non-numbers")
+{
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "direct"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "all", "--spp", "0"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "all", "--spp", "many"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_cornell_box", "--path-tracer", "all", "--seed", "x"}).has_value());
 }
 
 TEST_CASE("--resolution rejects a value that is not <width>x<height>")
@@ -256,4 +294,149 @@ TEST_CASE("--compare-variants reads the setting and two values and checks them")
     CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "unknown=a,b"}).has_value());
     CHECK_FALSE(Parse({"--scene", "test_sponza", "--compare-variants", "barrier-mode=legacy,fast"}).has_value());
     CHECK_FALSE(Parse({"--compare-variants", "barrier-mode=legacy,enhanced"}).has_value());
+}
+
+// デモの通し再生の引数。
+TEST_CASE("play with day length and fixed delta derives the frame count from time 0 to 1")
+{
+    const auto options =
+        Parse({"--scene", "demo_outdoor", "--play", "--day-length", "60", "--fixed-delta", "0.0333333"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->day_length.has_value());
+    CHECK(*options->day_length == doctest::Approx(60.0));
+    CHECK(options->frame_count == 1801);
+    // --frames があれば、そちらを使う。
+    const auto explicit_frames = Parse(
+        {"--scene", "demo_outdoor", "--play", "--day-length", "60", "--fixed-delta", "0.0333333", "--frames", "5"});
+    REQUIRE(explicit_frames.has_value());
+    CHECK(explicit_frames->frame_count == 5);
+    // 数でない値、0 以下の値は止める。
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "abc"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "0"}).has_value());
+}
+
+TEST_CASE("frame stats without play is an argument error")
+{
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--frame-stats", "out.csv"}).has_value());
+    const auto options = Parse({"--scene", "demo_outdoor", "--play", "--frame-stats", "out.csv"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->frame_stats_path.has_value());
+    CHECK(*options->frame_stats_path == std::filesystem::path("out.csv"));
+}
+
+TEST_CASE("day length rejects inf and frame counts beyond uint32")
+{
+    CHECK_FALSE(Parse({"--scene", "demo_outdoor", "--play", "--day-length", "inf"}).has_value());
+    CHECK_FALSE(
+        Parse({"--scene", "demo_outdoor", "--play", "--day-length", "1e300", "--fixed-delta", "0.001"}).has_value());
+}
+
+TEST_CASE("scene given as a scene file path opens that file")
+{
+    const auto options = Parse({"--scene", "Assets/Scenes/demo_outdoor.scene", "--play"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->scene_file.has_value());
+    CHECK(*options->scene_file == std::filesystem::path("Assets/Scenes/demo_outdoor.scene"));
+    // テストシーンの名前は、ファイルにしない。
+    const auto named = Parse({"--scene", "test_triangle"});
+    REQUIRE(named.has_value());
+    CHECK_FALSE(named->scene_file.has_value());
+    // .scene のパスと --scene-file の両方は、どちらかを黙って選ばずに誤りにする。
+    CHECK_FALSE(
+        Parse({"--scene", "Assets/Scenes/demo_outdoor.scene", "--scene-file", "C:/temp/saved.scene"}).has_value());
+}
+
+// パネルの名前に / を含んでも（「Post / TAA」）、= の前の最後の / でウィジェットと分ける。
+TEST_CASE("--debug-widget splits the panel and the widget at the last slash before the equals sign")
+{
+    const auto options = Parse({"--scene", "test_animation_pose", "--debug-widget", "Post / TAA/exposureHistogram=true",
+                                "--debug-widget", "Post / TAA/freezeJitter=true"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->debug_widgets.size() == 2);
+    CHECK(options->debug_widgets[0].panel == "Post / TAA");
+    CHECK(options->debug_widgets[0].widget == "exposureHistogram");
+    CHECK(options->debug_widgets[0].value == "true");
+    CHECK(options->debug_widgets[1].widget == "freezeJitter");
+    // 解釈のときにパネルへ適用される。
+    CHECK(SDEngine::RenderPipeline::GetPostTaaDebugSettings().show_exposure_histogram);
+    CHECK(SDEngine::RenderPipeline::GetPostTaaDebugSettings().freeze_jitter);
+    SDEngine::RenderPipeline::GetPostTaaDebugSettings() = {};
+    CHECK_FALSE(Parse({"--scene", "test_animation_pose", "--debug-widget", "noslash=1"}).has_value());
+}
+
+TEST_CASE("--upscaler fixes the upscaler and accepts only taau, fsr, dlss and xess")
+{
+    using SDEngine::RenderPipeline::UpscalerKind;
+    const auto none = Parse({"--scene", "test_taa"});
+    REQUIRE(none.has_value());
+    CHECK_FALSE(none->upscaler.has_value());
+    const std::vector<std::pair<std::string_view, UpscalerKind>> names = {
+        {"taau", UpscalerKind::TemporalAntiAliasingUpscale},
+        {"fsr", UpscalerKind::Fsr},
+        {"dlss", UpscalerKind::Dlss},
+        {"xess", UpscalerKind::Xess}};
+    for (const auto& [name, kind] : names)
+    {
+        const auto options = Parse({"--scene", "test_taa", "--upscaler", name});
+        REQUIRE(options.has_value());
+        REQUIRE(options->upscaler.has_value());
+        CHECK(*options->upscaler == kind);
+    }
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--upscaler", "taa"}).has_value());
+    CHECK_FALSE(Parse({"--upscaler", "taau"}).has_value());
+}
+
+TEST_CASE("--render-scale reads a number and is a --compare-variants setting")
+{
+    const auto none = Parse({"--scene", "test_taa"});
+    REQUIRE(none.has_value());
+    CHECK_FALSE(none->render_scale.has_value());
+    const auto options = Parse({"--scene", "test_taa", "--resolution", "1920x1080", "--render-scale", "0.6666667"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->render_scale.has_value());
+    CHECK(*options->render_scale == doctest::Approx(0.6666667f));
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--render-scale", "half"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--render-scale", "0"}).has_value());
+    CHECK_FALSE(Parse({"--render-scale", "0.5"}).has_value());
+
+    const auto variants = Parse({"--scene", "test_taa", "--compare-variants", "render-scale=1,0.6666667"});
+    REQUIRE(variants.has_value());
+    REQUIRE(variants->compare_variants.has_value());
+    CHECK(variants->compare_variants->setting == "render-scale");
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--compare-variants", "render-scale=1,x"}).has_value());
+}
+
+TEST_CASE("--variant-tolerance names the tolerance row and needs --compare-variants")
+{
+    const auto options = Parse({"--scene", "test_taa", "--compare-variants", "render-scale=1,0.6666667",
+                                "--variant-tolerance", "upscaler_flip_mean"});
+    REQUIRE(options.has_value());
+    REQUIRE(options->variant_tolerance.has_value());
+    CHECK(*options->variant_tolerance == "upscaler_flip_mean");
+    CHECK_FALSE(Parse({"--scene", "test_taa", "--variant-tolerance", "upscaler_flip_mean"}).has_value());
+}
+
+// --count-allocations は、60 フレームを捨てて続く 600 フレームの確保を数える（NFR-11）。
+TEST_CASE("--count-allocations counts the heap allocations of a headless run and draws 660 frames by default")
+{
+    const auto plain = Parse({"--scene", "test_primitives"});
+    REQUIRE(plain.has_value());
+    CHECK_FALSE(plain->count_allocations);
+
+    const auto counted = Parse({"--scene", "test_primitives", "--count-allocations"});
+    REQUIRE(counted.has_value());
+    CHECK(counted->count_allocations);
+    CHECK(counted->frame_count == 660);
+
+    const auto longer = Parse({"--scene", "test_primitives", "--count-allocations", "--frames", "700"});
+    REQUIRE(longer.has_value());
+    CHECK(longer->frame_count == 700);
+}
+
+TEST_CASE("--count-allocations is refused without --scene, with too few frames or with --compare-variants")
+{
+    CHECK_FALSE(Parse({"--count-allocations"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_primitives", "--count-allocations", "--frames", "659"}).has_value());
+    CHECK_FALSE(
+        Parse({"--scene", "test_taa", "--count-allocations", "--compare-variants", "render-scale=1,0.5"}).has_value());
 }

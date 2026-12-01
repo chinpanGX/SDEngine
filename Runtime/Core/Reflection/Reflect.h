@@ -35,6 +35,9 @@ namespace SDEngine
         bool show_alpha = false;
         std::string unit;
         std::optional<float> step;
+        std::vector<std::string> enum_labels;
+        // Inspector のラベル。空なら名前から作る（Nicify）。規則で作れない名前だけに与える。
+        std::string display_name;
         std::optional<FieldCondition> visible_if;
         std::optional<FieldCondition> enabled_if;
         // AssetRef のフィールドのアセットの種類。
@@ -177,6 +180,8 @@ namespace SDEngine
             .show_alpha = options.show_alpha,
             .unit = std::move(options.unit),
             .step = options.step,
+            .enum_labels = std::move(options.enum_labels),
+            .display_name = std::move(options.display_name),
         };
         info.visible_if = std::move(options.visible_if);
         info.enabled_if = std::move(options.enabled_if);

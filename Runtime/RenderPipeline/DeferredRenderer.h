@@ -1,8 +1,11 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "Core/Result.h"
@@ -15,7 +18,9 @@
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/PunctualLights.h"
+#include "RenderPipeline/RenderPipelineAsset.h"
 #include "RenderPipeline/RenderScene.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 #include "RenderPipeline/RenderView.h"
 #include "RenderPipeline/Toon/ToonDrawList.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
@@ -33,6 +38,10 @@ namespace SDEngine::RenderHardwareInterface
 namespace SDEngine::RenderPipeline
 {
     class VolumeStack;
+    class RaytracingScene;
+    class SurfaceCacheResolver;
+    class SurfaceCacheStatistics;
+    class SurfaceCacheDebugViewPass;
     struct ViewRenderState;
     struct PostProcessViewState;
     class ExposureState;
@@ -64,6 +73,21 @@ namespace SDEngine::RenderPipeline
         // Render のあいだ（BeginFrame と EndFrame の間）には呼ばない。
         [[nodiscard]] Result<void> SetShadowSettings(RenderHardwareInterface::Device& device,
                                                      const ShadowSettings& shadow_settings);
+
+        // 直接光の拡散項を変える（FR-RND-09）。変わったときだけ、GPU の完了を待って Deferred Lighting と Transparent
+        // の PSO を作り直す（Burley は DIFFUSE_MODEL_BURLEY を定義してコンパイルする）。Render のあいだには呼ばない。
+        [[nodiscard]] Result<void> SetDiffuseModel(RenderHardwareInterface::Device& device, DiffuseModel diffuse_model);
+        // トゥーン（MToon）の画素に SSAO と SSR を掛けるか（Render Pipeline Asset の設定）。次の Render から効く。
+        void SetToonScreenSpaceReceive(bool receive_ssao, bool receive_ssr) noexcept;
+        // Render Pipeline Asset の Renderer Features（D-EDT-41）。enabled が false の Feature はパスを足さない。
+        // 並びに無い Feature は、いままでどおり足す。次の Render から効く。
+        void SetRendererFeatures(std::span<const Asset::RendererFeatureDesc> features);
+        // Deferred Lighting が出す項（FR-GI-04。GI だけの画像は IndirectDiffuseOnly）。次の Render から効く。
+        void SetLightingMode(DeferredLightingMode mode) noexcept;
+        // Render Pipeline Asset の Default Profile の引き先（D-PH-63）。Render のたびに呼び、返す Profile をシーンの
+        // Volume のブレンドの下に敷く。関数が無いか nullptr を返すときは Default Profile 無し。返す Profile は、
+        // この renderer より長く残す。
+        void SetDefaultVolumeProfileProvider(std::function<const VolumeProfile*()> provider);
         DeferredRenderer(const DeferredRenderer&) = delete;
         DeferredRenderer& operator=(const DeferredRenderer&) = delete;
 
@@ -106,6 +130,9 @@ namespace SDEngine::RenderPipeline
         // 直近の Render が登録したパスのリソース（同じグラフに、読み戻しなどのパスを足すとき）。Render のあと、Reset
         // の前だけ 有効。カメラが無くて GBuffer などを登録しなかったときの値は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetSceneColor() const noexcept;
+        // 直近の Render の、トーンマップのあとで出力のエンコードの前の線形の色（Final が読むもの）。有効な期間は
+        // GetSceneColor と同じ。後処理を飛ばしたときは無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetFinalInput() const noexcept;
 
         // 直近の Render が写した、上限を超えて捨てたライトの数を読み戻して返す。GPU
         // の完了を待ったあとに呼ぶ （待たずに呼ぶと、前のフレームの値になる）。Render
@@ -114,6 +141,10 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] const GBufferTargets& GetGBufferTargets() const noexcept;
         // デバッグ表示（DebugViewMode が None 以外）のとき、線形の値の描画先。それ以外は無効なハンドル。
         [[nodiscard]] RenderGraph::TextureHandle GetDebugView() const noexcept;
+        // 画面空間の AO（R32_FLOAT。1 が遮蔽なし）と SSR（RGB が反射の色、A が確からしさ）。作らなかったフレームは
+        // 無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle GetAmbientOcclusion() const noexcept;
+        [[nodiscard]] RenderGraph::TextureHandle GetScreenSpaceReflection() const noexcept;
         // 露出のバッファと計算。Render を呼ぶまでは null。テストが露出の値を読み戻すのに使う。
         [[nodiscard]] ExposureState* GetExposureState() const noexcept;
 
@@ -121,9 +152,13 @@ namespace SDEngine::RenderPipeline
         DeferredRenderer(RenderHardwareInterface::DescriptorHeap& heap,
                          RenderHardwareInterface::FrameResources& frames);
 
+        // SetRendererFeatures で無効にした Feature か。
+        [[nodiscard]] bool IsRenderFeatureDisabled(std::string_view name) const noexcept;
+
         // scene のメッシュを、描く項目にして data.draws に入れ、物体の定数とフレームの定数をリングへ書く。
+        // keep_ssr_history が true なら、TAA でなくても SSR のために履歴を作って残す。
         void PrepareDraws(const RenderScene& scene, const RenderView& view, std::span<const GpuModel> models,
-                          MaterialCache& materials);
+                          MaterialCache& materials, bool keep_ssr_history);
         // 大気のパラメータ（空と環境光の入力）。scene の太陽から作る。
         [[nodiscard]] static std::array<float, 32> ComputeAtmosphereParams(const RenderScene& scene);
         // Directional Light の色に掛ける、カメラ位置の大気の透過率。
@@ -133,11 +168,19 @@ namespace SDEngine::RenderPipeline
         // は書き込み済みのライトの並び。
         void PrepareShadows(const RenderScene& scene, const RenderView& view, float aspect,
                             std::span<PunctualLightGpu> punctual_lights);
+        // SCGI（FR-GI-04）のシーンの更新、キャッシュの 4 パス、Resolve 系のパスを足し、フル解像度の放射照度を返す。
+        // SCGI のオーバーライドが Enabled でないとき、DXR 1.1 が無いとき、作れなかったときは無効なハンドル。
+        [[nodiscard]] RenderGraph::TextureHandle AddSurfaceCacheGlobalIllumination(
+            RenderGraph::RenderGraph& graph, const RenderScene& scene, const RenderView& view,
+            std::span<const GpuModel> models, MaterialCache& materials, const VolumeStack& stack);
 
         // CaptureReflectionProbes が使うリソース（作るのは最初の撮影）。
         struct CaptureState;
         std::unique_ptr<CaptureState> capture;
         RenderHardwareInterface::Device* capture_device = nullptr;
+        // いまの PSO の拡散項（FR-RND-09）。
+        DiffuseModel diffuse_model = DiffuseModel::Lambert;
+        DeferredLightingMode lighting_mode = DeferredLightingMode::Full;
         RenderHardwareInterface::Format output_format = RenderHardwareInterface::Format::Rgba8Unorm;
 
         RenderHardwareInterface::DescriptorHeap& heap;
@@ -150,11 +193,27 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<SkinningPass> skinning;
         ToonDrawList toon_list;
         // シーンの Volume をカメラの位置でブレンドする（空気遠近を掛けるかの判定に使う）。
-        // Render Pipeline Asset の Default Profile は、ここには届いていない。
         VolumeManager scene_volume_manager;
+        std::function<const VolumeProfile*()> default_profile_provider;
         VolumeStack scene_volume_stack;
         // 捨てた数の読み戻しの枠を回す。
         uint32_t frame_count = 2;
         uint32_t render_counter = 0;
+        // SCGI（FR-GI-04）。最初に SCGI が有効になった Render で作る。
+        // shortcut: ビューが複数あっても 1 組を共有するので、Temporal の履歴がビューの間で混ざる。
+        // Scene View と Game View で SCGI を同時に使うようになったら、ViewRenderState に持たせる。
+        std::unique_ptr<RaytracingScene> scgi_raytracing;
+        std::unique_ptr<SurfaceCache> scgi_cache;
+        std::unique_ptr<SurfaceCacheResolver> scgi_resolver;
+        // GI パネル（FR-DBG-11）の Hash Occupancy と、Cell Index などの表示。SCGI と同じときに作る。
+        std::unique_ptr<SurfaceCacheStatistics> scgi_statistics;
+        std::unique_ptr<SurfaceCacheDebugViewPass> scgi_debug_view;
+        // SurfaceCacheSceneUpdate パスが実行時に読む入力（キャプチャの上限が 64B なので this から読む）。
+        SurfaceCacheFrameInputs scgi_frame;
+        uint32_t scgi_sample_count = 0;
+        // 作るのに失敗したら、毎フレームの作り直しとログを止める。
+        bool scgi_unavailable = false;
+        // Render Pipeline Asset で無効にした Renderer Feature の名前（SetRendererFeatures）。
+        std::vector<std::string> disabled_render_features;
     };
 }

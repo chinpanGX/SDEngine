@@ -1,5 +1,5 @@
 {
-  "protocolHash": "0de798b7e8279e0b",
+  "protocolHash": "312d9dc25e2f0c0d",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -35,6 +35,14 @@
         {
           "name": "ShadowCascades",
           "value": 7
+        },
+        {
+          "name": "MotionVectors",
+          "value": 8
+        },
+        {
+          "name": "TaaHistoryRejection",
+          "value": 9
         }
       ]
     },
@@ -1366,6 +1374,18 @@
           "ftype": "bool",
           "meta": {},
           "name": "shift"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "x"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "y"
         }
       ],
       "kind": "evt",

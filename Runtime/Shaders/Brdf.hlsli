@@ -10,6 +10,26 @@ float3 DiffuseLambert(float3 diffuse_color)
     return diffuse_color / PI;
 }
 
+// Burley 2012 の拡散項（FR-RND-09）。拡散色を掛ける前の値（1/π を含む）。
+float DiffuseBurley(float n_dot_v, float n_dot_l, float l_dot_h, float perceptual_roughness)
+{
+    const float fd90 = 0.5 + 2.0 * l_dot_h * l_dot_h * perceptual_roughness;
+    const float light_scatter = 1.0 + (fd90 - 1.0) * pow(1.0 - n_dot_l, 5.0);
+    const float view_scatter = 1.0 + (fd90 - 1.0) * pow(1.0 - n_dot_v, 5.0);
+    return light_scatter * view_scatter / PI;
+}
+
+// 直接光の拡散項。DIFFUSE_MODEL_BURLEY を定義してコンパイルすると Burley、無ければ Lambert（Render Pipeline Asset
+// の diffuseModel）。
+float3 DiffuseTerm(float3 diffuse_color, float n_dot_v, float n_dot_l, float l_dot_h, float perceptual_roughness)
+{
+#ifdef DIFFUSE_MODEL_BURLEY
+    return diffuse_color * DiffuseBurley(n_dot_v, n_dot_l, l_dot_h, perceptual_roughness);
+#else
+    return DiffuseLambert(diffuse_color);
+#endif
+}
+
 float D_GGX(float n_dot_h, float roughness)
 {
     const float a2 = roughness * roughness;

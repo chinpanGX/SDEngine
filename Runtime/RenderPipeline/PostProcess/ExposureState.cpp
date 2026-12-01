@@ -4,6 +4,7 @@
 
 #include <array>
 #include <bit>
+#include <cstring>
 
 #include "Core/Log.h"
 #include "RenderGraph/RenderGraphBuilder.h"
@@ -119,6 +120,15 @@ namespace SDEngine::RenderPipeline
             return std::unexpected(adapt.error());
         }
         result->adapt_pipeline = std::move(*adapt);
+        for (auto& readback : result->ev_readbacks)
+        {
+            auto created = Rhi::ReadbackBuffer::CreateForBuffer(device, EXPOSURE_OFFSET_EV + sizeof(float));
+            if (!created)
+            {
+                return std::unexpected(created.error());
+            }
+            readback = std::move(*created);
+        }
         return result;
     }
 
@@ -204,6 +214,39 @@ namespace SDEngine::RenderPipeline
         this->Transition(commands, Rhi::ResourceState::UnorderedAccess);
         commands.CopyBufferToReadback(*this->buffer, readback);
         this->Transition(commands, Rhi::ResourceState::AllShaderResource);
+    }
+
+    std::optional<float> ExposureState::RecordEvReadback(Rhi::CommandList& commands)
+    {
+        const Rhi::ReadbackBuffer& slot = *this->ev_readbacks[this->ev_readback_count % this->ev_readbacks.size()];
+        std::optional<float> ev;
+        if (this->ev_readback_count >= this->ev_readbacks.size())
+        {
+            // 毎フレーム通るので、確保しないようにメンバのバッファへ読む（NFR-11）。
+            if (const auto read = slot.ReadInto(this->ev_readback_bytes); read)
+            {
+                float value = 0.0f;
+                std::memcpy(&value, this->ev_readback_bytes.data() + EXPOSURE_OFFSET_EV, sizeof(float));
+                ev = value;
+            }
+        }
+        this->RecordCopyToReadback(commands, slot);
+        ++this->ev_readback_count;
+        return ev;
+    }
+
+    void AddExposureEvReadbackPass(RenderGraph::RenderGraph& graph, ExposureState& exposure, float& ev100)
+    {
+        ExposureState* state = &exposure;
+        float* ev_pointer = &ev100;
+        graph.AddPass(
+            "Exposure EV Readback", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
+            [state, ev_pointer](RenderGraph::RenderGraphContext& context) {
+                if (const auto ev = state->RecordEvReadback(context.GetCommandList()))
+                {
+                    *ev_pointer = *ev;
+                }
+            });
     }
 
     void AddExposurePreparePass(RenderGraph::RenderGraph& graph, ExposureState& exposure, Rhi::DescriptorHeap& heap)
