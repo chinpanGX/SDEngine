@@ -415,3 +415,28 @@ TEST_CASE("--variant-tolerance names the tolerance row and needs --compare-varia
     CHECK(*options->variant_tolerance == "upscaler_flip_mean");
     CHECK_FALSE(Parse({"--scene", "test_taa", "--variant-tolerance", "upscaler_flip_mean"}).has_value());
 }
+
+// --count-allocations は、60 フレームを捨てて続く 600 フレームの確保を数える（NFR-11）。
+TEST_CASE("--count-allocations counts the heap allocations of a headless run and draws 660 frames by default")
+{
+    const auto plain = Parse({"--scene", "test_primitives"});
+    REQUIRE(plain.has_value());
+    CHECK_FALSE(plain->count_allocations);
+
+    const auto counted = Parse({"--scene", "test_primitives", "--count-allocations"});
+    REQUIRE(counted.has_value());
+    CHECK(counted->count_allocations);
+    CHECK(counted->frame_count == 660);
+
+    const auto longer = Parse({"--scene", "test_primitives", "--count-allocations", "--frames", "700"});
+    REQUIRE(longer.has_value());
+    CHECK(longer->frame_count == 700);
+}
+
+TEST_CASE("--count-allocations is refused without --scene, with too few frames or with --compare-variants")
+{
+    CHECK_FALSE(Parse({"--count-allocations"}).has_value());
+    CHECK_FALSE(Parse({"--scene", "test_primitives", "--count-allocations", "--frames", "659"}).has_value());
+    CHECK_FALSE(
+        Parse({"--scene", "test_taa", "--count-allocations", "--compare-variants", "render-scale=1,0.5"}).has_value());
+}

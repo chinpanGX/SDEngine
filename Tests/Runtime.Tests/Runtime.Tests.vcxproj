@@ -203,6 +203,7 @@
     <ClCompile Include="Core\CoreResultTests.cpp" />
     <ClCompile Include="Core\CoreStringTests.cpp" />
     <ClCompile Include="Core\CoreTerminateHandlerTests.cpp" />
+    <ClCompile Include="Core\CoreAllocationCountingTests.cpp" />
     <ClCompile Include="Core\CoreThreadTests.cpp" />
     <ClCompile Include="Core\InputCollectorTests.cpp" />
     <ClCompile Include="Core\FrameTimingTests.cpp" />

@@ -136,6 +136,9 @@ namespace SDEngine
         // エディタ用の表示（Editor Overlay と ImGui。グリッド、アイコン、選択アウトライン）も描く。--scene
         // と 一緒に使う。値（`,` 区切りの GUID）があれば、そのエンティティに選択アウトラインを描く。
         bool editor_overlay = false;
+        // --count-allocations。61〜660 フレーム目のヒープ確保を数え、0
+        // でなければ呼び出し元を出して失敗にする（NFR-11）。
+        bool count_allocations = false;
         std::vector<Guid> overlay_selection;
         // `--fault corrupt=<guid>:<field>`（テスト用。故障の注入）。値は `<guid>:<field>` の部分。
         std::optional<std::string> fault_corrupt;

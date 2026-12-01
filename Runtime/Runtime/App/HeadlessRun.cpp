@@ -23,6 +23,7 @@
 #include "Asset/TextureReloader.h"
 #include "Asset/GltfImporter.h"
 #include "Asset/ImageFile.h"
+#include "Core/AllocationCounting.h"
 #include "Core/Assert.h"
 #include "Core/ImageCompare.h"
 #include "Core/DebugPanel.h"
@@ -172,6 +173,12 @@ namespace SDEngine::App
         SDEngine::TestSceneRequest request{.frame_count = frame_count};
         request.scene_file = options.scene_file;
         request.editor_overlay = options.editor_overlay;
+        request.count_allocations = options.count_allocations;
+        if (options.count_allocations)
+        {
+            // ImGui のオーバーレイの確保も数えるため、数える実行では描く（NFR-11 の作業の計画の決めたことの 2）。
+            request.editor_overlay = true;
+        }
         request.draw_mode = options.draw_mode;
         request.debug_view_mode = options.debug_view_mode;
         request.selection = options.overlay_selection;
@@ -253,6 +260,8 @@ namespace SDEngine::App
             return SDEngine::RunVariantComparison(**device, options, *scene, request);
         }
         const auto image = (*scene)(**device, request);
+        // 数える区間の終わりのフレームまで描かずに戻ったときも、ここで数えるのをやめる。
+        SDEngine::AllocationCounting::EndRegion();
         if (!image)
         {
             // 描くのに要るデータ（Sponza など）が無いときは、FAIL でなく理由付きの SKIP にする。
@@ -272,6 +281,19 @@ namespace SDEngine::App
         const uint32_t warnings = (*device)->GetDebugWarningCount();
         SDEngine::LogInfo(std::format("描いたフレーム: {}", frame_count));
         SDEngine::LogInfo(std::format("Debug Layer: エラー {}、警告 {}", errors, warnings));
+        if (options.count_allocations)
+        {
+            const uint64_t allocation_count = SDEngine::AllocationCounting::GetCount();
+            SDEngine::LogInfo(std::format("allocation_count={}", allocation_count));
+            if (!SDEngine::IS_DEBUG && allocation_count != 0)
+            {
+                for (const std::stacktrace& stacktrace : SDEngine::AllocationCounting::TakeStacktraces())
+                {
+                    SDEngine::LogError(std::format("毎フレームのヒープ確保:\n{}", std::to_string(stacktrace)));
+                }
+                return SDEngine::ExitCode::FAIL;
+            }
+        }
         if (options.frame_stats_path)
         {
             if (const auto written = SDEngine::WriteDemoRunCsv(demo_run_stats, *options.frame_stats_path); !written)

@@ -146,7 +146,14 @@ namespace SDEngine
         float day_length = 0.0f;
         // 通し再生のフレームごとの記録の置き場（--frame-stats）。無ければ数えない。ECS のシーンのテストシーンだけ。
         DemoRunStats* demo_run_stats = nullptr;
+        // true なら、ALLOCATION_COUNT_DISCARD_FRAMES 個のフレームを捨て、続く ALLOCATION_COUNTED_FRAMES 個の
+        // フレームのヒープ確保を数える（--count-allocations。NFR-11）。
+        bool count_allocations = false;
     };
+
+    // ヒープ確保を数えるときに、初めに捨てるフレームの数と、数えるフレームの数（NFR-11）。
+    constexpr uint32_t ALLOCATION_COUNT_DISCARD_FRAMES = 60;
+    constexpr uint32_t ALLOCATION_COUNTED_FRAMES = 600;
 
     // request.frame_count 回描き、最後のフレームを読み戻して返す。失敗の理由はログに書いてから返す。
     using RenderTestSceneFunction = Result<TestSceneImage> (*)(RenderHardwareInterface::Device& device,

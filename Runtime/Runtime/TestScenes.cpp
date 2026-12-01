@@ -14,6 +14,7 @@
 #include "Asset/GltfImporter.h"
 #include "Asset/RenderPipelineAssetLoader.h"
 #include "Asset/TextureImage.h"
+#include "Core/AllocationCounting.h"
 #include "Core/Log.h"
 #include "Core/StringConversion.h"
 #include "RenderGraph/GpuTimer.h"
@@ -170,6 +171,35 @@ namespace SDEngine
             Rhi::PixCapture* capture;
         };
 
+        // 数える区間の初めのフレームの始めから、終わりのフレームの終わりまで、ヒープ確保を数える（NFR-11）。
+        // 途中で戻っても、数えるのをやめる。
+        class AllocationCountingFrameScope
+        {
+          public:
+            AllocationCountingFrameScope(bool enabled, uint32_t frame)
+                : ends_region(enabled && frame + 1 == ALLOCATION_COUNT_DISCARD_FRAMES + ALLOCATION_COUNTED_FRAMES)
+            {
+                if (enabled && frame == ALLOCATION_COUNT_DISCARD_FRAMES)
+                {
+                    AllocationCounting::BeginRegion();
+                }
+            }
+
+            ~AllocationCountingFrameScope()
+            {
+                if (this->ends_region)
+                {
+                    AllocationCounting::EndRegion();
+                }
+            }
+
+            AllocationCountingFrameScope(const AllocationCountingFrameScope&) = delete;
+            AllocationCountingFrameScope& operator=(const AllocationCountingFrameScope&) = delete;
+
+          private:
+            bool ends_region;
+        };
+
         template <typename T> Result<T> Report(Result<T> result, std::string_view what)
         {
             if (!result)
@@ -233,6 +263,7 @@ namespace SDEngine
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
+                AllocationCountingFrameScope allocation_counting(request.count_allocations, frame);
                 auto recorded = (*commands)->Begin();
                 if (recorded)
                 {
@@ -353,6 +384,7 @@ namespace SDEngine
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
+                AllocationCountingFrameScope allocation_counting(request.count_allocations, frame);
                 auto recorded = (*frames)->BeginFrame();
                 if (recorded)
                 {
@@ -512,6 +544,7 @@ namespace SDEngine
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
+                AllocationCountingFrameScope allocation_counting(request.count_allocations, frame);
                 graph.Reset();
                 // 出力は、グラフのあとで読み戻すので CopySource で終える。次のフレームは、その状態から始まる。
                 const RenderGraph::TextureHandle imported_output =
@@ -1333,13 +1366,23 @@ namespace SDEngine
             for (uint32_t frame = 0; frame < frame_count; ++frame)
             {
                 PixFrameScope pix_frame(request.pix_capture, frame == request.pix_capture_frame);
+                AllocationCountingFrameScope allocation_counting(request.count_allocations, frame);
                 // システムの実行: Transform の計算（Simulation）のあと、描画データの取り出し（Presentation）。
                 const bool playing = is_playing || (play_after_pose && frame >= 1);
                 // 最初のフレームは保存したシーンの位置で描き、2 フレーム目から動かす（前のフレームとの差が motion
                 // になる）。
                 if (request.camera_motion && frame >= 1)
                 {
-                    MoveDrawnCamera(scene, *request.camera_motion);
+                    auto motion = *request.camera_motion;
+                    // 長時間の確保計測でも被写体を視野に保つため、画像テストの最初の2位置を往復する。
+                    if (request.count_allocations && frame % 2 == 0)
+                    {
+                        for (float& component : motion)
+                        {
+                            component = -component;
+                        }
+                    }
+                    MoveDrawnCamera(scene, motion);
                 }
                 if (request.fixed_delta)
                 {

@@ -54,6 +54,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="AllocationOperators.cpp" />
     <ClCompile Include="CommandLine.cpp" />
     <ClCompile Include="DemoRunStats.cpp" />
     <ClCompile Include="ImageComparison.cpp" />
