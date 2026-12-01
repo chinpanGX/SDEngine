@@ -179,7 +179,7 @@ namespace SDEngine::RenderPipeline
         bool fill_background = false;
         Float3 background_color = {0, 0, 0};
         // Deferred Lighting のシェーダへ渡すデバッグ表示（0 なし、1 ライティングのみ、2 CSM の分割、3
-        // 間接拡散の項だけ）。
+        // 間接拡散の項だけ、4 間接拡散の項だけで空を 0 にする測定用）。
         uint32_t lighting_debug = 0;
         // Deferred Lighting のシェーダへ渡す環境の強さ（RenderScene の
         // environment_intensity、reflection_intensity）。

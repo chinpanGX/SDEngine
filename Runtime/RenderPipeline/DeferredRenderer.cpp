@@ -1431,12 +1431,11 @@ namespace SDEngine::RenderPipeline
         }
         AddGBufferPass(graph, depth, d);
         d.toon_debug_view = static_cast<uint32_t>(GetToonDebugSettings().view);
-        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
-                           : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
-                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly ||
-                                   GetSurfaceCacheDebugSettings().view == SurfaceCacheDebugView::GiOnly
-                               ? 3u
-                               : 0u;
+        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly                    ? 1u
+                           : view.debug_view_mode == DebugViewMode::ShadowCascades                ? 2u
+                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly     ? 4u
+                           : GetSurfaceCacheDebugSettings().view == SurfaceCacheDebugView::GiOnly ? 3u
+                                                                                                  : 0u;
         // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
         const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
                                    view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
@@ -1522,9 +1521,10 @@ namespace SDEngine::RenderPipeline
                                               LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
             d.aerial_perspective_enabled =
                 !scene.uniform_environment && ShouldAddAerialPerspectivePasses(this->scene_volume_stack);
-            // 間接拡散だけの表示（lighting_debug 3）は、パストレーサの間接拡散だけの正解と同じ量にするため、
+            // 間接拡散だけの測定（lighting_debug 4）は、パストレーサの間接拡散だけの正解と同じ量にするため、
             // 空、トゥーン（直接光で描く）、空気遠近、SSR、半透明を Scene Color に足さない。
-            const bool indirect_diffuse_only = d.lighting_debug == 3u;
+            // GI パネルの GiOnly（3）は、これらを足す前の動作のまま。
+            const bool indirect_diffuse_only = d.lighting_debug == 4u;
             if (!indirect_diffuse_only)
             {
                 AddSkyPass(graph, d);
