@@ -1141,6 +1141,7 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
+            (*deferred)->SetSurfaceCacheTraceMode(request.surface_cache_trace);
             // volume_manager に敷いた Default Profile を、renderer の Volume のブレンドにも渡す（D-PH-63）。
             (*deferred)->SetDefaultVolumeProfileProvider([&volume_profile]() -> const RenderPipeline::VolumeProfile* {
                 return volume_profile ? &*volume_profile : nullptr;

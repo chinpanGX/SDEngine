@@ -13,6 +13,7 @@
 #include "Core/Result.h"
 #include "EditorLink/EditorSession.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 #include "RenderPipeline/Upscale/UpscalerKind.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
@@ -94,6 +95,9 @@ namespace SDEngine
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
         // 非同期コンピュート（--async-compute <on|off>）。既定は on。off なら compute のパスも graphics で描く。
         bool async_compute = true;
+        // SCGI の Trace の版（--surface-cache-trace <ray-query|ser>）。既定は ray-query。ser を使えない環境では
+        // 終了コード 5（SKIP）で終える。
+        RenderPipeline::SurfaceCacheTraceMode surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::RayQuery;
         // --scene のとき、最後のフレームの RenderGraph（パスとキュー）を、この JSON に書く。
         std::optional<std::filesystem::path> dump_render_graph_path;
         // --scene のとき、同じシーンを 2 つの設定で描いて画像を比べる。--pass-timings があれば、設定ごとの

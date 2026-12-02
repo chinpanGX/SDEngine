@@ -71,6 +71,7 @@
     <ClCompile Include="RenderPipeline\SurfaceCacheAccuracyTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheKeyTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheQueueTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheTraceModeTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheQualityTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />
@@ -313,6 +314,7 @@
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\RaytracingTierTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\SerSupportTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\SwapChainResizeTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />

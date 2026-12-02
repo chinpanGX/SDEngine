@@ -73,6 +73,16 @@ namespace SDEngine::RenderHardwareInterface
             return tier;
         }
 
+        // SER（SM 6.9）を使えるか。結果を起動ログに 1 行書く。
+        ShaderExecutionReorderingSupport LogShaderExecutionReordering(ID3D12Device& device)
+        {
+            const auto report = QueryShaderExecutionReordering(device);
+            const auto support = DecideSerSupport(report);
+            LogInfo(std::format("ShaderExecutionReorderingSupport: {}（shader model 0x{:x}、actually reorders: {}）",
+                                ToString(support), report.highest_shader_model, report.actually_reorders));
+            return support;
+        }
+
         std::string_view SeverityName(D3D12_MESSAGE_SEVERITY severity)
         {
             switch (severity)
@@ -250,6 +260,7 @@ namespace SDEngine::RenderHardwareInterface
         device->supports_enhanced_barriers = QueryEnhancedBarriersSupport(*device->device.Get());
         // Debug Layer のコールバックを付ける前に問い合わせて持つ（後からの問い合わせは警告 989 を数えてしまう）。
         device->raytracing_tier = LogRaytracingTier(*device->device.Get());
+        device->shader_execution_reordering = LogShaderExecutionReordering(*device->device.Get());
 
         DXGI_ADAPTER_DESC1 adapter_desc = {};
         device->adapter->GetDesc1(&adapter_desc);
@@ -400,6 +411,11 @@ namespace SDEngine::RenderHardwareInterface
     RaytracingTier Device::GetRaytracingTier() const noexcept
     {
         return this->raytracing_tier;
+    }
+
+    ShaderExecutionReorderingSupport Device::GetShaderExecutionReorderingSupport() const noexcept
+    {
+        return this->shader_execution_reordering;
     }
 
     uint32_t Device::GetDebugMessageCount() const noexcept

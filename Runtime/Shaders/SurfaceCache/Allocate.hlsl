@@ -32,7 +32,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         return;
     }
     const uint64_t key = MakePatchKeyAt(surface.position, surface.normal);
-    if (key == kEmptyPatchKey)
+    if (key == EMPTY_PATCH_KEY)
     {
         return;
     }

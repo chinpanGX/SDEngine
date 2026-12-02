@@ -21,7 +21,7 @@ namespace SDEngine::RenderPipeline
 #endif
     struct PatchEntry
     {
-        // MakePatchKey の値。0 は空き（SurfaceCacheKey.h の kEmptyPatchKey）。
+        // MakePatchKey の値。0 は空き（SurfaceCacheKey.h の EMPTY_PATCH_KEY）。
         SCT_UINT64 key;
         // 放射照度 E（RGB。Lambert の拡散は albedo * E / π）。
         SCT_FLOAT3 irradiance;

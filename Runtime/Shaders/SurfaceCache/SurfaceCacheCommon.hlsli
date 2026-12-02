@@ -67,17 +67,17 @@ struct SurfaceCacheSample
 
 bool IsLivePatchKey(uint64_t key)
 {
-    return key != kEmptyPatchKey && key != GetTombstonePatchKey();
+    return key != EMPTY_PATCH_KEY && key != GetTombstonePatchKey();
 }
 
-// 位置と法線からキーを作る。クリップマップの外なら kEmptyPatchKey。
+// 位置と法線からキーを作る。クリップマップの外なら EMPTY_PATCH_KEY。
 uint64_t MakePatchKeyAt(float3 position, float3 normal)
 {
     const float3 offset = abs(position - camera_position);
     const uint level = SelectClipmapLevel(max(offset.x, max(offset.y, offset.z)), clipmap_size);
     if (level >= kClipmapLevelCount)
     {
-        return kEmptyPatchKey;
+        return EMPTY_PATCH_KEY;
     }
     const float cell_size = GetPatchCellSize(level, clipmap_size);
     // セルの境目に乗った面が、誤差で 2 つのセルに分かれないように、法線の向きへ 1/4 セルずらす。

@@ -8,13 +8,16 @@
 #include <cstring>
 
 #include "Core/Assert.h"
+#include "Core/Log.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/RaytracingPipeline.h"
 #include "RenderHardwareInterface/ResourceState.h"
 #include "RenderHardwareInterface/Samplers.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
@@ -33,6 +36,8 @@ namespace SDEngine::RenderPipeline
         constexpr float DEGREES_TO_RADIANS = 3.14159265358979f / 180.0f;
         constexpr uint32_t COUNTER_COUNT = 16;
         constexpr uint32_t SKY_COEFFICIENT_COUNT = 9;
+        // TraceSer.hlsl の TracePayload の大きさ（uint 1 つ）。
+        constexpr uint32_t TRACE_PAYLOAD_BYTES = 4;
 
         // shortcut: 表の行（MaterialRow、LightRow）と詰め方は PathTracer.cpp の写し、
         // 3 つ目の利用者が出たら 1 か所にまとめる
@@ -173,13 +178,23 @@ namespace SDEngine::RenderPipeline
         }
     }
 
+    SurfaceCacheTraceMode ResolveSurfaceCacheTraceMode(SurfaceCacheTraceMode requested,
+                                                       Rhi::ShaderExecutionReorderingSupport support) noexcept
+    {
+        if (support == Rhi::ShaderExecutionReorderingSupport::None)
+        {
+            return SurfaceCacheTraceMode::RayQuery;
+        }
+        return requested;
+    }
+
     SurfaceCache::SurfaceCache() = default;
     SurfaceCache::~SurfaceCache() = default;
 
     Result<std::unique_ptr<SurfaceCache>> SurfaceCache::Create(
         Rhi::Device& device, Rhi::DescriptorHeap& descriptor_heap, const Rhi::RootSignature& root,
         Rhi::ShaderCompiler& compiler, const std::filesystem::path& shader_directory, uint32_t sample_capacity,
-        uint32_t row_capacity, uint32_t light_capacity, uint32_t patch_capacity)
+        uint32_t row_capacity, uint32_t light_capacity, uint32_t patch_capacity, SurfaceCacheTraceMode trace_mode)
     {
         // シェーダはハッシュを容量 - 1 でマスクする。
         Check(std::has_single_bit(patch_capacity), "SCGI のパッチの表の容量が 2 のべき乗でない");
@@ -258,6 +273,29 @@ namespace SDEngine::RenderPipeline
             }
             *slot.target = std::move(*pass);
         }
+
+        self->root = &root;
+        self->trace_mode = ResolveSurfaceCacheTraceMode(trace_mode, Rhi::SupportsShaderExecutionReordering(device));
+        if (self->trace_mode != trace_mode)
+        {
+            LogWarning("SurfaceCache", "SER の並べ替えを使えないので、Trace を RayQuery の版で行う");
+        }
+        if (self->trace_mode == SurfaceCacheTraceMode::ShaderExecutionReordering)
+        {
+            const auto library =
+                compiler.Compile(shader_directory / "TraceSer.hlsl", "RayGenMain", Rhi::ShaderStage::RayGeneration);
+            if (!library)
+            {
+                return std::unexpected(E_FAIL);
+            }
+            auto pipeline = Rhi::RaytracingPipeline::Create(device, root, *library, L"RayGenMain", L"MissMain",
+                                                            TRACE_PAYLOAD_BYTES);
+            if (!pipeline)
+            {
+                return std::unexpected(pipeline.error());
+            }
+            self->trace_reordered = std::move(*pipeline);
+        }
         return self;
     }
 
@@ -334,10 +372,10 @@ namespace SDEngine::RenderPipeline
         c.sky_sh_index = static_cast<uint32_t>(this->sky_table->GetSrvIndex());
         c.frame_index = this->frame_index;
         c.mode = SURFACE_CACHE_MODE_DEFAULT;
-        const uint32_t rays = std::clamp(inputs.ray_count, 1u, kRayCountMask);
+        const uint32_t rays = std::clamp(inputs.ray_count, 1u, RAY_COUNT_MASK);
         const float warm_up = std::round(static_cast<float>(rays) * std::max(inputs.warmup_multiplier, 1.0f));
         const uint32_t warm_up_rays = std::min(static_cast<uint32_t>(warm_up), kMaxWarmUpRayCount);
-        c.ray_count = rays | (std::max(warm_up_rays, rays) << kRayCountShift);
+        c.ray_count = rays | (std::max(warm_up_rays, rays) << RAY_COUNT_SHIFT);
         Store(c.camera_position, inputs.camera_position);
         c.clipmap_size = std::max(inputs.size, 1.0f);
         c.temporal_smoothing = std::clamp(inputs.temporal_smoothing, 0.0f, 1.0f);
@@ -396,7 +434,23 @@ namespace SDEngine::RenderPipeline
         {
             return;
         }
-        this->trace->Record(commands, *this->heap, this->constants, this->constants.patch_budget);
+        if (this->trace_reordered != nullptr)
+        {
+            if (this->constants.patch_budget != 0)
+            {
+                std::array<uint32_t, 24> values = {};
+                static_assert(sizeof(this->constants) <= sizeof(values));
+                std::memcpy(values.data(), &this->constants, sizeof(this->constants));
+                commands.SetDescriptorHeaps(*this->heap);
+                commands.SetRaytracingPipeline(*this->root, *this->trace_reordered);
+                commands.SetComputeRootConstants(values);
+                commands.DispatchRays(*this->trace_reordered, this->constants.patch_budget);
+            }
+        }
+        else
+        {
+            this->trace->Record(commands, *this->heap, this->constants, this->constants.patch_budget);
+        }
         commands.UavBarrier(*this->patches);
         // 他のパッチの放射照度を読む Trace と、書く反映を別のディスパッチにする（NFR-03）。
         SurfaceCachePassConstants c = this->constants;

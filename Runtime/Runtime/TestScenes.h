@@ -12,6 +12,7 @@
 #include "Core/Result.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "RenderPipeline/Debug/DrawMode.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 #include "RenderPipeline/Upscale/UpscalerKind.h"
 #include "RenderHardwareInterface/BarrierMode.h"
 
@@ -112,6 +113,8 @@ namespace SDEngine
         BarrierReport* barrier_report = nullptr;
         // Async Compute（--async-compute）。Render Graph のパスで描くテストシーンだけが当てる。
         bool async_compute = true;
+        // SCGI の Trace の版（--surface-cache-trace）。Deferred 描画のテストシーンだけが当てる。
+        RenderPipeline::SurfaceCacheTraceMode surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::RayQuery;
         // 最後のフレームの Render Graph の JSON の置き場（--dump-render-graph）。無ければ書かない。
         std::string* render_graph_dump = nullptr;
         // true なら、エディタ用の表示（Editor Overlay と ImGui）も描く。ECS のシーンのテストシーンだけ。

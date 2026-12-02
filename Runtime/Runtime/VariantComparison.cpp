@@ -97,6 +97,7 @@ namespace SDEngine
             TestSceneRequest variant_request = request;
             variant_request.barrier_mode = applied.barrier_mode;
             variant_request.async_compute = applied.async_compute;
+            variant_request.surface_cache_trace = applied.surface_cache_trace;
             variant_request.render_scale = applied.render_scale;
             variant_request.barrier_report = &run.barrier;
             if (is_barrier_mode)

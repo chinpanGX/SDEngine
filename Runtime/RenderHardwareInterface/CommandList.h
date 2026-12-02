@@ -23,6 +23,7 @@ namespace SDEngine::RenderHardwareInterface
     class RootSignature;
     class GraphicsPipelineState;
     class ComputePipelineState;
+    class RaytracingPipeline;
     class BottomLevelAS;
     class TopLevelAS;
     class Device;
@@ -123,6 +124,11 @@ namespace SDEngine::RenderHardwareInterface
         // SetRootConstants と同じ 24 個の定数を、コンピュートのルートに渡す。
         void SetComputeRootConstants(std::span<const uint32_t> values);
         void Dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z);
+        // DispatchRays の State Object とルートシグネチャ（コンピュートと同じもの）を結びつける。SetDescriptorHeaps の
+        // あとに呼ぶ。ルート定数は SetComputeRootConstants で渡す。
+        void SetRaytracingPipeline(const RootSignature& root, const RaytracingPipeline& pipeline);
+        // pipeline のシェーダテーブルでレイ生成を width 個（1 次元）起こす。
+        void DispatchRays(const RaytracingPipeline& pipeline, uint32_t width);
         // buffer の先頭から readback（ReadbackBuffer::CreateForBuffer で作ったもの）の大きさだけ写す。
         // buffer は allow_unordered_access で作ったもので、コンピュートが書いたあとに呼ぶ（UAV の状態から
         // コピー元の状態へ遷移させ、また UAV に戻す。作ったまま（COMMON）から UAV へ暗黙に昇格した状態として扱う）。

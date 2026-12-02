@@ -64,7 +64,7 @@ float3 NormalToWorld(RaytracingInstanceData instance, float3 n)
     return float3(dot(cross(r1, r2), n), dot(cross(r2, r0), n), dot(cross(r0, r1), n));
 }
 
-SurfaceHit TraceClosest(RaytracingAccelerationStructure scene, float3 origin, float3 direction)
+SurfaceHit MakeMissedHit()
 {
     SurfaceHit hit;
     hit.valid = false;
@@ -73,26 +73,17 @@ SurfaceHit TraceClosest(RaytracingAccelerationStructure scene, float3 origin, fl
     hit.normal = 0.0f;
     hit.uv = 0.0f;
     hit.row = 0;
+    return hit;
+}
 
-    RayDesc ray;
-    ray.Origin = origin;
-    ray.TMin = 0.0f;
-    ray.Direction = direction;
-    ray.TMax = RAY_T_MAX;
-    RayQuery<RAY_FLAG_FORCE_OPAQUE> query;
-    query.TraceRayInline(scene, 0, 0xFF, ray);
-    query.Proceed();
-    if (query.CommittedStatus() != COMMITTED_TRIANGLE_HIT)
-    {
-        return hit;
-    }
-
+// 当たった三角形（表の行、三角形の番号、重心座標）から面の点を作る。RayQuery の版と SER の HitObject の版で共有する。
+SurfaceHit MakeSurfaceHit(uint row, uint primitive, float2 bary, float3 direction)
+{
+    SurfaceHit hit = MakeMissedHit();
     hit.valid = true;
-    hit.row = query.CommittedInstanceID();
+    hit.row = row;
     StructuredBuffer<RaytracingInstanceData> table = ResourceDescriptorHeap[instance_table_index];
     const RaytracingInstanceData instance = LoadInstance(table, hit.row);
-    const uint primitive = query.CommittedPrimitiveIndex();
-    const float2 bary = query.CommittedTriangleBarycentrics();
     const float3 weights = float3(1.0f - bary.x - bary.y, bary.x, bary.y);
 
     // 行ごとに違うバッファを引くので、NonUniformResourceIndex を付ける（付けないと GBV がエラーにする）。
@@ -129,6 +120,24 @@ SurfaceHit TraceClosest(RaytracingAccelerationStructure scene, float3 origin, fl
         }
     }
     return hit;
+}
+
+SurfaceHit TraceClosest(RaytracingAccelerationStructure scene, float3 origin, float3 direction)
+{
+    RayDesc ray;
+    ray.Origin = origin;
+    ray.TMin = 0.0f;
+    ray.Direction = direction;
+    ray.TMax = RAY_T_MAX;
+    RayQuery<RAY_FLAG_FORCE_OPAQUE> query;
+    query.TraceRayInline(scene, 0, 0xFF, ray);
+    query.Proceed();
+    if (query.CommittedStatus() != COMMITTED_TRIANGLE_HIT)
+    {
+        return MakeMissedHit();
+    }
+    return MakeSurfaceHit(query.CommittedInstanceID(), query.CommittedPrimitiveIndex(),
+                          query.CommittedTriangleBarycentrics(), direction);
 }
 
 bool IsOccluded(RaytracingAccelerationStructure scene, float3 origin, float3 direction, float distance)

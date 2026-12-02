@@ -96,6 +96,20 @@ namespace SDEngine
             }
             return std::unexpected(std::format("async-compute の値が on か off でない: {}", value));
         }
+        if (setting == "surface-cache-trace")
+        {
+            if (value == "ray-query")
+            {
+                options.surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::RayQuery;
+                return {};
+            }
+            if (value == "ser")
+            {
+                options.surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::ShaderExecutionReordering;
+                return {};
+            }
+            return std::unexpected(std::format("surface-cache-trace の値が ray-query か ser でない: {}", value));
+        }
         if (setting == "render-scale")
         {
             float scale = 0.0f;
@@ -217,7 +231,7 @@ namespace SDEngine
                      argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
                      argument == "--variant-tolerance" || argument == "--render-pipeline-asset" ||
                      argument == "--dump-debug-overlay" || argument == "--async-compute" ||
-                     argument == "--dump-render-graph")
+                     argument == "--dump-render-graph" || argument == "--surface-cache-trace")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -415,6 +429,13 @@ namespace SDEngine
                 else if (argument == "--pass-timings")
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
+                }
+                else if (argument == "--surface-cache-trace")
+                {
+                    if (const auto applied = ApplyVariantSetting(options, "surface-cache-trace", *value); !applied)
+                    {
+                        return std::unexpected(std::format("--surface-cache-trace: {}", applied.error()));
+                    }
                 }
                 else if (argument == "--async-compute")
                 {

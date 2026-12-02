@@ -149,7 +149,7 @@ namespace PathTracerTestSupport
         uint32_t live = 0;
         for (const PatchEntry& entry : entries)
         {
-            if (entry.key != kEmptyPatchKey && entry.key != GetTombstonePatchKey())
+            if (entry.key != EMPTY_PATCH_KEY && entry.key != GetTombstonePatchKey())
             {
                 ++live;
             }
@@ -304,7 +304,7 @@ namespace PathTracerTestSupport
         uint32_t selected = 0;
         for (const PatchEntry& entry : entries)
         {
-            if (entry.key == kEmptyPatchKey || entry.key == GetTombstonePatchKey())
+            if (entry.key == EMPTY_PATCH_KEY || entry.key == GetTombstonePatchKey())
             {
                 continue;
             }

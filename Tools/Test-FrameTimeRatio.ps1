@@ -2,6 +2,9 @@
 # ASCII only: Windows PowerShell 5.1 reads a UTF-8 file without BOM as the ANSI code page.
 #
 #   pwsh -NoProfile -File Tools\Test-FrameTimeRatio.ps1 -JsonPath Build\perf\barrier.json [-RuntimeExitCode 0]
+#   pwsh -NoProfile -File Tools\Test-FrameTimeRatio.ps1 -JsonPath Build\perf\ser.json -Label "L2 ser-frame-time" [-RuntimeExitCode 0]
+#     (SER trace: Release Runtime.exe --scene test_sponza --resolution 1920x1080 --frames 720
+#      --compare-variants surface-cache-trace=ray-query,ser --pass-timings Build\perf\ser.json, at the end of the group)
 #
 # Reads the JSON written by Runtime.exe --compare-variants together with --pass-timings. Compares frame_time_ratio
 # (the frame_ms of the second value divided by the first) with the row of Tests\tolerances.json named by -Tolerance

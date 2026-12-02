@@ -71,9 +71,11 @@
     <ClCompile Include="Buffer.cpp" />
     <ClCompile Include="AccelerationStructure.cpp" />
     <ClCompile Include="RaytracingSupport.cpp" />
+    <ClCompile Include="RaytracingPipeline.cpp" />
     <ClInclude Include="Buffer.h" />
     <ClInclude Include="AccelerationStructure.h" />
     <ClInclude Include="RaytracingSupport.h" />
+    <ClInclude Include="RaytracingPipeline.h" />
     <ClCompile Include="Samplers.cpp" />
     <ClInclude Include="Samplers.h" />
   </ItemGroup>

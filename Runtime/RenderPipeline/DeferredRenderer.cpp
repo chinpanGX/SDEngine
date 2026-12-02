@@ -1698,10 +1698,10 @@ namespace SDEngine::RenderPipeline
             }
             if (this->scgi_cache == nullptr)
             {
-                auto created =
-                    Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory, sample_count,
-                                                ROW_CAPACITY, LIGHT_CAPACITY, settings.capacity),
-                           "SCGI のキャッシュを作れない");
+                auto created = Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory,
+                                                           sample_count, ROW_CAPACITY, LIGHT_CAPACITY,
+                                                           settings.capacity, this->surface_cache_trace_mode),
+                                      "SCGI のキャッシュを作れない");
                 if (!created)
                 {
                     return {};
@@ -1901,6 +1901,11 @@ namespace SDEngine::RenderPipeline
     void DeferredRenderer::SetLightingMode(DeferredLightingMode mode) noexcept
     {
         this->lighting_mode = mode;
+    }
+
+    void DeferredRenderer::SetSurfaceCacheTraceMode(SurfaceCacheTraceMode mode) noexcept
+    {
+        this->surface_cache_trace_mode = mode;
     }
 
     void DeferredRenderer::SetDefaultVolumeProfileProvider(std::function<const VolumeProfile*()> provider)

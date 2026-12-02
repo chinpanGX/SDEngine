@@ -13,6 +13,7 @@
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/RaytracingPipeline.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
 
@@ -590,6 +591,28 @@ namespace SDEngine::RenderHardwareInterface
     void CommandList::Dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z)
     {
         this->list->Dispatch(group_count_x, group_count_y, group_count_z);
+    }
+
+    void CommandList::SetRaytracingPipeline(const RootSignature& root, const RaytracingPipeline& pipeline)
+    {
+        Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");
+        this->list4->SetComputeRootSignature(root.Get());
+        this->list4->SetPipelineState1(pipeline.Get());
+    }
+
+    void CommandList::DispatchRays(const RaytracingPipeline& pipeline, uint32_t width)
+    {
+        Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");
+        constexpr uint64_t stride = RaytracingPipeline::RECORD_STRIDE;
+        const uint64_t table = pipeline.GetShaderTableAddress();
+        D3D12_DISPATCH_RAYS_DESC desc = {};
+        desc.RayGenerationShaderRecord = {table, stride};
+        desc.MissShaderTable = {table + stride, stride, stride};
+        desc.HitGroupTable = {table + 2 * stride, stride, stride};
+        desc.Width = width;
+        desc.Height = 1;
+        desc.Depth = 1;
+        this->list4->DispatchRays(&desc);
     }
 
     void CommandList::TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after)

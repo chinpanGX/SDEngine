@@ -68,6 +68,8 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] bool SupportsEnhancedBarriers() const noexcept;
         // 起動時に問い合わせた DXR の Tier。
         [[nodiscard]] RaytracingTier GetRaytracingTier() const noexcept;
+        // 起動時に問い合わせた SER の使える範囲。
+        [[nodiscard]] ShaderExecutionReorderingSupport GetShaderExecutionReorderingSupport() const noexcept;
 
         // commands は End で閉じてから渡す。
         [[nodiscard]] Result<void> ExecuteAndWait(CommandList& commands);
@@ -90,6 +92,7 @@ namespace SDEngine::RenderHardwareInterface
         uint32_t debug_callback_cookie = 0;
         bool supports_enhanced_barriers = false;
         RaytracingTier raytracing_tier = RaytracingTier::NotSupported;
+        ShaderExecutionReorderingSupport shader_execution_reordering = ShaderExecutionReorderingSupport::None;
 
       public:
         // Debug Layer のコールバック（.cpp の関数）が数えるので公開する。

@@ -388,6 +388,10 @@ call :l2asyncvariants
 rem SCGI on async compute (FR-GI-07): the same comparison on test_cornell_box_gi (SCGI on, data in Git) as a helper when test_sponza is missing.
 call :l2asyncvariantscornell
 call :l2asyncqueues
+rem SER trace (FR-GI-07-SER): test_sponza at 1080p drawn with the ray query trace and the SER trace in one run. SER not supported = SKIP.
+call :l2servariants
+rem test_sponza has no SCGI, so the same comparison on test_cornell_box_gi (SCGI on, data in Git) runs the SER trace.
+call :l2servariantscornell
 rem Upscalers (FR-RND-08): test_taa at 1080p, native vs Render Scale 0.6666667 in one run. FLIP mean and GPU frame time ratio. SDK not found = SKIP.
 for %%m in (taau fsr dlss xess) do call :l2upscale %%m
 >> "%OUT%" echo [INFO] L2 GOLDEN-STALE: !L2_STALE!, SKIP: L1 !L1_SKIP!, L2 !L2_SKIP! (SKIP is not counted as PASS)
@@ -511,6 +515,32 @@ if "%AVC_RC%"=="5" >> "%OUT%" echo [SKIP] L2 async-variants-cornell - missing da
 if "%AVC_RC%"=="5" set /a L2_SKIP+=1
 if "%AVC_RC%"=="5" exit /b 0
 >> "%OUT%" echo [FAIL] L2 async-variants-cornell - Runtime.exe exit code %AVC_RC% (image difference or Debug Layer message, see the log)
+set "FAILED=1"
+exit /b 0
+
+:l2servariants
+>> "%LOG%" echo ----- L2 ser-variants -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --compare-variants surface-cache-trace=ray-query,ser --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "SV_RC=%ERRORLEVEL%"
+if "%SV_RC%"=="0" >> "%OUT%" echo [PASS] L2 ser-variants - the ray query trace and the SER trace give the same image on test_sponza within the image test tolerance, Debug Layer and GPU-Based Validation messages 0 (FR-GI-07-SER)
+if "%SV_RC%"=="0" exit /b 0
+if "%SV_RC%"=="5" >> "%OUT%" echo [SKIP] L2 ser-variants - SER not supported or missing data (exit code 5, see the log)
+if "%SV_RC%"=="5" set /a L2_SKIP+=1
+if "%SV_RC%"=="5" exit /b 0
+>> "%OUT%" echo [FAIL] L2 ser-variants - Runtime.exe exit code %SV_RC% (image difference or Debug Layer message, see the log)
+set "FAILED=1"
+exit /b 0
+
+:l2servariantscornell
+>> "%LOG%" echo ----- L2 ser-variants-cornell -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_cornell_box_gi --compare-variants surface-cache-trace=ray-query,ser --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "SVC_RC=%ERRORLEVEL%"
+if "%SVC_RC%"=="0" >> "%OUT%" echo [PASS] L2 ser-variants-cornell - the ray query trace and the SER trace give the same image on test_cornell_box_gi (SCGI on) within the image test tolerance, Debug Layer and GPU-Based Validation messages 0 (FR-GI-07-SER)
+if "%SVC_RC%"=="0" exit /b 0
+if "%SVC_RC%"=="5" >> "%OUT%" echo [SKIP] L2 ser-variants-cornell - SER not supported (exit code 5, see the log)
+if "%SVC_RC%"=="5" set /a L2_SKIP+=1
+if "%SVC_RC%"=="5" exit /b 0
+>> "%OUT%" echo [FAIL] L2 ser-variants-cornell - Runtime.exe exit code %SVC_RC% (image difference or Debug Layer message, see the log)
 set "FAILED=1"
 exit /b 0
 
