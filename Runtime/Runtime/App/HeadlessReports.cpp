@@ -8,6 +8,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "Asset/ImageFile.h"
+#include "Core/ImageCompare.h"
 #include "Core/Log.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "Runtime/TestScenes.h"
@@ -89,5 +91,68 @@ namespace SDEngine::App
         }
         SDEngine::LogInfo(std::format("パスの時間（{}）: {}", result_name, judged.reason));
         return judged.kind;
+    }
+
+    bool WriteExposureReport(const std::filesystem::path& path, const SDEngine::ExposureReport& report)
+    {
+        if (!report.is_valid)
+        {
+            SDEngine::LogError("--report-exposure: このシーンから自動露出の状態を読み戻せない");
+            return false;
+        }
+        const nlohmann::json json = {{"ev", report.ev},
+                                     {"histogram", report.histogram},
+                                     {"ev_min", report.histogram_ev_min},
+                                     {"ev_max", report.histogram_ev_max},
+                                     {"settings",
+                                      {{"mode", report.mode},
+                                       {"limit_min", report.limit_min},
+                                       {"limit_max", report.limit_max},
+                                       {"low_percent", report.low_percent},
+                                       {"high_percent", report.high_percent},
+                                       {"compensation", report.compensation}}}};
+        std::ofstream file(path, std::ios::binary | std::ios::trunc);
+        file << json.dump(2);
+        if (!file)
+        {
+            SDEngine::LogError(std::format("--report-exposure の JSON を書けない: {}", path.string()));
+            return false;
+        }
+        return true;
+    }
+
+    bool WriteCapture(const std::filesystem::path& path, const SDEngine::TestSceneImage& image)
+    {
+        const auto saved = SDEngine::Asset::SaveImagePng(path, image.pixels, image.width, image.height);
+        if (!saved)
+        {
+            SDEngine::LogError(std::format("PNG を書けない: {}: {}", path.string(), DescribeHresult(saved.error())));
+            return false;
+        }
+        SDEngine::LogInfo(std::format("キャプチャを書いた: {}", path.string()));
+        // パストレーサの画像は、線形の float も同じ名前の .pfm に書く（正解の画像）。
+        if (!image.linear_rgb.empty())
+        {
+            const std::filesystem::path pfm_path = std::filesystem::path(path).replace_extension(".pfm");
+            if (!SDEngine::WritePfm(pfm_path, image.linear_rgb, image.width, image.height))
+            {
+                SDEngine::LogError(std::format("PFM を書けない: {}", pfm_path.string()));
+                return false;
+            }
+            SDEngine::LogInfo(std::format("PFM を書いた: {}", pfm_path.string()));
+        }
+        // --indirect-diffuse-frames: フレームごとの線形の色を <名前>_fNN.pfm
+        // に書く（時間方向のゆらぎ）。
+        for (size_t index = 0; index < image.linear_frames.size(); ++index)
+        {
+            const std::filesystem::path frame_path =
+                path.parent_path() / std::format("{}_f{:02}.pfm", path.stem().string(), index);
+            if (!SDEngine::WritePfm(frame_path, image.linear_frames[index], image.width, image.height))
+            {
+                SDEngine::LogError(std::format("PFM を書けない: {}", frame_path.string()));
+                return false;
+            }
+        }
+        return true;
     }
 } // namespace SDEngine::App
