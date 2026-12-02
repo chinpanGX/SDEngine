@@ -77,6 +77,14 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     {
         return;
     }
+    if (mode == MODE_SECOND)
+    {
+        const float apply_weight = max(1.0f / float(entry.sample_count + 1), 1.0f - saturate(temporal_smoothing));
+        patches[slot].irradiance = lerp(entry.irradiance, entry.pending_irradiance, apply_weight);
+        patches[slot].sample_count = min(entry.sample_count + 1, 0xffffu);
+        patches[slot].last_traced_frame = frame_index;
+        return;
+    }
     const PatchGeometry patch_point = geometry[slot];
     RaytracingAccelerationStructure scene = ResourceDescriptorHeap[tlas_index];
     StructuredBuffer<MaterialRow> materials = ResourceDescriptorHeap[material_table_index];
@@ -128,8 +136,5 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     }
     // 余弦の分布なので、放射照度は π x 平均。
     const float3 estimate = PI * sum / float(rays);
-    const float weight = max(1.0f / float(entry.sample_count + 1), 1.0f - saturate(temporal_smoothing));
-    patches[slot].irradiance = lerp(entry.irradiance, estimate, weight);
-    patches[slot].sample_count = min(entry.sample_count + 1, 0xffffu);
-    patches[slot].last_traced_frame = frame_index;
+    patches[slot].pending_irradiance = estimate;
 }

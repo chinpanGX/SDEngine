@@ -32,9 +32,13 @@ namespace SDEngine::RenderPipeline
         SCT_UINT last_traced_frame;
         SCT_UINT allocated_frame;
         SCT_UINT reserved;
+        // Trace が求めた放射照度。同じディスパッチ内の読み書きの競合を避けるため、次のディスパッチで irradiance
+        // に混ぜる。
+        SCT_FLOAT3 pending_irradiance;
+        SCT_UINT reserved2;
     };
 #ifdef __cplusplus
-    static_assert(sizeof(PatchEntry) == 40);
+    static_assert(sizeof(PatchEntry) == 56);
 }
 #else
 // パッチの表の容量（2 のべき乗）。Quality で変わるため、バッファの要素数から読む。

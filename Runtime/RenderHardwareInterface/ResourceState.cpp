@@ -89,9 +89,10 @@ namespace SDEngine::RenderHardwareInterface
             return MakeDesc(D3D12_BARRIER_SYNC_COPY, D3D12_BARRIER_ACCESS_COPY_DEST,
                             D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COPY_DEST);
         case ResourceState::AllShaderResource:
-            // ピクセルとそれ以外のシェーダから読む（Render Graph のテクスチャをコンピュートで読むとき）。
+            // ピクセルとそれ以外のシェーダから読む（Render Graph のテクスチャをコンピュートで読むとき）。読み込んだ
+            // テクスチャ（マテリアル）を Compute のキューの SCGI の Trace も読むので、キューを限らない Layout にする。
             return MakeDesc(D3D12_BARRIER_SYNC_ALL_SHADING, D3D12_BARRIER_ACCESS_SHADER_RESOURCE,
-                            D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_SHADER_RESOURCE);
+                            D3D12_BARRIER_LAYOUT_SHADER_RESOURCE);
         case ResourceState::NonPixelShaderResource:
             // Compute のキューでも使えるよう、キューを限らない Layout にする。
             return MakeDesc(D3D12_BARRIER_SYNC_NON_PIXEL_SHADING, D3D12_BARRIER_ACCESS_SHADER_RESOURCE,
@@ -107,8 +108,7 @@ namespace SDEngine::RenderHardwareInterface
                                                                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         if (d3d12_state == ALL_SHADER_RESOURCE)
         {
-            return MakeDesc(D3D12_BARRIER_SYNC_ALL_SHADING, D3D12_BARRIER_ACCESS_SHADER_RESOURCE,
-                            D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_SHADER_RESOURCE);
+            return ToEnhancedBarrier(ResourceState::AllShaderResource);
         }
         for (const ResourceState state :
              {ResourceState::Common, ResourceState::Present, ResourceState::RenderTarget, ResourceState::DepthWrite,

@@ -385,6 +385,8 @@ call :l2barriervariants
 call :l2barrierframetime
 rem Async compute (FR-RG-08): test_sponza at 1080p drawn with async compute off and on in one run. test_gtao_ssr (GTAO on): GTAO, and SCGI if drawn, must run on the compute queue.
 call :l2asyncvariants
+rem SCGI on async compute (FR-GI-07): the same comparison on test_cornell_box_gi (SCGI on, data in Git) as a helper when test_sponza is missing.
+call :l2asyncvariantscornell
 call :l2asyncqueues
 rem Upscalers (FR-RND-08): test_taa at 1080p, native vs Render Scale 0.6666667 in one run. FLIP mean and GPU frame time ratio. SDK not found = SKIP.
 for %%m in (taau fsr dlss xess) do call :l2upscale %%m
@@ -496,6 +498,19 @@ if "%AV_RC%"=="5" >> "%OUT%" echo [SKIP] L2 async-variants - missing data (exit 
 if "%AV_RC%"=="5" set /a L2_SKIP+=1
 if "%AV_RC%"=="5" exit /b 0
 >> "%OUT%" echo [FAIL] L2 async-variants - Runtime.exe exit code %AV_RC% (image difference or Debug Layer message, see the log)
+set "FAILED=1"
+exit /b 0
+
+:l2asyncvariantscornell
+>> "%LOG%" echo ----- L2 async-variants-cornell -----
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_cornell_box_gi --compare-variants async-compute=off,on --debug-layer --gpu-validation >> "%LOG%" 2>&1
+set "AVC_RC=%ERRORLEVEL%"
+if "%AVC_RC%"=="0" >> "%OUT%" echo [PASS] L2 async-variants-cornell - async compute off and on give the same image on test_cornell_box_gi (SCGI on) within the image test tolerance, Debug Layer and GPU-Based Validation messages 0 (FR-GI-07)
+if "%AVC_RC%"=="0" exit /b 0
+if "%AVC_RC%"=="5" >> "%OUT%" echo [SKIP] L2 async-variants-cornell - missing data (exit code 5, see the log)
+if "%AVC_RC%"=="5" set /a L2_SKIP+=1
+if "%AVC_RC%"=="5" exit /b 0
+>> "%OUT%" echo [FAIL] L2 async-variants-cornell - Runtime.exe exit code %AVC_RC% (image difference or Debug Layer message, see the log)
 set "FAILED=1"
 exit /b 0
 

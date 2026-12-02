@@ -50,6 +50,7 @@ namespace SDEngine::RenderPipeline
 
     inline constexpr uint32_t SURFACE_CACHE_MODE_DEFAULT = 0;
     inline constexpr uint32_t SURFACE_CACHE_MODE_RESET = 1;
+    inline constexpr uint32_t SURFACE_CACHE_MODE_SECOND = 2;
 
     // SCGI のキャッシュの compute パス 1 つ（Allocate、Schedule、Trace、Evict が同じ形）。
     class SurfaceCachePass

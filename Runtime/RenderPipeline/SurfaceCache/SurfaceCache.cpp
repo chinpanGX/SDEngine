@@ -65,7 +65,7 @@ namespace SDEngine::RenderPipeline
         struct PatchGeometry
         {
             float position[3];
-            float padding0;
+            uint32_t winner;
             float normal[3];
             float padding1;
         };
@@ -368,6 +368,10 @@ namespace SDEngine::RenderPipeline
         this->allocate->Record(commands, *this->heap, c, c.sample_total);
         commands.UavBarrier(*this->patches);
         commands.UavBarrier(*this->geometry);
+        // 同じパッチのサンプルのうち番号が最小のものを代表点にする（NFR-03。スレッドの順で結果が変わらない）。
+        c.mode = SURFACE_CACHE_MODE_SECOND;
+        this->allocate->Record(commands, *this->heap, c, c.sample_total);
+        commands.UavBarrier(*this->geometry);
     }
 
     void SurfaceCache::RecordSchedule(Rhi::CommandList& commands)
@@ -393,6 +397,11 @@ namespace SDEngine::RenderPipeline
             return;
         }
         this->trace->Record(commands, *this->heap, this->constants, this->constants.patch_budget);
+        commands.UavBarrier(*this->patches);
+        // 他のパッチの放射照度を読む Trace と、書く反映を別のディスパッチにする（NFR-03）。
+        SurfaceCachePassConstants c = this->constants;
+        c.mode = SURFACE_CACHE_MODE_SECOND;
+        this->trace->Record(commands, *this->heap, c, c.patch_budget);
         commands.UavBarrier(*this->patches);
     }
 
@@ -444,23 +453,28 @@ namespace SDEngine::RenderPipeline
     // Prepare は実行時（前のパスの中）に呼ばれることがあるので、ここでは prepared を見ない。Record* が見る。
     void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph)
     {
+        AddPasses(graph, this);
+    }
+
+    void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache)
+    {
         // 4 つとも Compute だけなので、async compute のキューで動かす（FR-RG-08）。読み書きを宣言しないので、順番は
         // 前後の別のキューのパスとの同期で守る。
         const auto setup = [](RenderGraph::RenderGraphBuilder& builder) {
             builder.AllowPassCulling(false);
             builder.SetQueue(RenderGraph::QueueType::Compute);
         };
-        graph.AddPass("SurfaceCacheAllocate", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordAllocate(context.GetCommandList());
+        graph.AddPass("SurfaceCacheAllocate", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordAllocate(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheSchedule", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordSchedule(context.GetCommandList());
+        graph.AddPass("SurfaceCacheSchedule", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordSchedule(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheTrace", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordTrace(context.GetCommandList());
+        graph.AddPass("SurfaceCacheTrace", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordTrace(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheEvict", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordEvict(context.GetCommandList());
+        graph.AddPass("SurfaceCacheEvict", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordEvict(context.GetCommandList());
         });
     }
 }
