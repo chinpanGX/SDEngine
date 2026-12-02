@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <memory>
 #include <vector>
 #include <optional>
@@ -17,15 +16,11 @@
 
 #include <windows.h>
 
-#include <nlohmann/json.hpp>
-
 #include "Asset/AssetRegistry.h"
 #include "Asset/TextureReloader.h"
 #include "Asset/GltfImporter.h"
-#include "Asset/ImageFile.h"
 #include "Core/AllocationCounting.h"
 #include "Core/Assert.h"
-#include "Core/ImageCompare.h"
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
 #include "Core/Log.h"
