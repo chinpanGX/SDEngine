@@ -11,7 +11,7 @@
         <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
 
         <!-- メニューの項目。子の項目にも同じ形を使う -->
-        <Style x:Key="MenuEntryStyle" TargetType="MenuItem">
+        <Style x:Key="MenuEntryStyle" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
             <Setter Property="Header" Value="{Binding Header}" />
             <Setter Property="Command" Value="{Binding Command}" />
             <Setter Property="InputGestureText" Value="{Binding InputGestureText}" />

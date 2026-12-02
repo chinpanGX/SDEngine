@@ -57,12 +57,10 @@
              ランタイムの RenderModeChanged で選択が直る（送り返さない）。None は Lit のこと。 -->
         <ComboBox Width="130" Margin="12,0,0,0" VerticalAlignment="Center"
                   ItemsSource="{Binding DrawModes}" SelectedItem="{Binding SelectedDrawMode, Mode=TwoWay}"
-                  Foreground="{DynamicResource TextColorBrush}" Background="{DynamicResource PanelBackgroundBrush}"
                   AutomationProperties.AutomationId="SceneView.Toolbar.DrawMode"
                   AutomationProperties.Name="描画モード" ToolTip="描画モード（Shaded、Wireframe、ShadedWireframe）" />
         <ComboBox Width="90" Margin="6,0,0,0" VerticalAlignment="Center"
                   ItemsSource="{Binding DebugViewModes}" SelectedItem="{Binding SelectedDebugViewMode, Mode=TwoWay}"
-                  Foreground="{DynamicResource TextColorBrush}" Background="{DynamicResource PanelBackgroundBrush}"
                   AutomationProperties.AutomationId="SceneView.Toolbar.DebugView"
                   AutomationProperties.Name="デバッグ表示" ToolTip="デバッグ表示（None は通常の Lit）" />
         <!-- Gizmos メニュー（FR-SV-06）。Grid、Icons、Volume（D-EDT-22）のチェック。変えたら SceneViewOptions が SetViewOptions.gizmos を送る。 -->

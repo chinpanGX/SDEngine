@@ -19,7 +19,7 @@
                  Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderColorBrush}"
                  AutomationProperties.AutomationId="AssetPicker.List">
             <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                     <EventSetter Event="MouseDoubleClick" Handler="OnItemDoubleClick" />
                     <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                 </Style>
