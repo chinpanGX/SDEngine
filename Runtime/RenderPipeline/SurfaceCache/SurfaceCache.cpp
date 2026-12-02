@@ -284,17 +284,31 @@ namespace SDEngine::RenderPipeline
         {
             const auto library =
                 compiler.Compile(shader_directory / "TraceSer.hlsl", "RayGenMain", Rhi::ShaderStage::RayGeneration);
+            // SER あり版を作れなくても、キャッシュ全体は RayQuery の版で作り続ける。
             if (!library)
             {
-                return std::unexpected(E_FAIL);
+                LogWarning("SurfaceCache",
+                           std::format("TraceSer.hlsl をコンパイルできないので、Trace を RayQuery の版で行う: {}",
+                                       library.error().message));
+                self->trace_mode = SurfaceCacheTraceMode::RayQuery;
             }
-            auto pipeline = Rhi::RaytracingPipeline::Create(device, root, *library, L"RayGenMain", L"MissMain",
-                                                            TRACE_PAYLOAD_BYTES);
-            if (!pipeline)
+            else
             {
-                return std::unexpected(pipeline.error());
+                auto pipeline = Rhi::RaytracingPipeline::Create(device, root, *library, L"RayGenMain", L"MissMain",
+                                                                TRACE_PAYLOAD_BYTES);
+                if (pipeline)
+                {
+                    self->trace_reordered = std::move(*pipeline);
+                }
+                else
+                {
+                    LogWarning(
+                        "SurfaceCache",
+                        std::format("SER の RaytracingPipeline を作れないので、Trace を RayQuery の版で行う: 0x{:08X}",
+                                    static_cast<unsigned>(pipeline.error())));
+                    self->trace_mode = SurfaceCacheTraceMode::RayQuery;
+                }
             }
-            self->trace_reordered = std::move(*pipeline);
         }
         return self;
     }
