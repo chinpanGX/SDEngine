@@ -521,23 +521,28 @@ namespace SDEngine::RenderPipeline
     // Prepare は実行時（前のパスの中）に呼ばれることがあるので、ここでは prepared を見ない。Record* が見る。
     void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph)
     {
+        AddPasses(graph, this);
+    }
+
+    void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache)
+    {
         // 4 つとも Compute だけなので、async compute のキューで動かす（FR-RG-08）。読み書きを宣言しないので、順番は
         // 前後の別のキューのパスとの同期で守る。
         const auto setup = [](RenderGraph::RenderGraphBuilder& builder) {
             builder.AllowPassCulling(false);
             builder.SetQueue(RenderGraph::QueueType::Compute);
         };
-        graph.AddPass("SurfaceCacheAllocate", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordAllocate(context.GetCommandList());
+        graph.AddPass("SurfaceCacheAllocate", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordAllocate(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheSchedule", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordSchedule(context.GetCommandList());
+        graph.AddPass("SurfaceCacheSchedule", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordSchedule(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheTrace", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordTrace(context.GetCommandList());
+        graph.AddPass("SurfaceCacheTrace", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordTrace(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheEvict", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordEvict(context.GetCommandList());
+        graph.AddPass("SurfaceCacheEvict", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordEvict(context.GetCommandList());
         });
     }
 }

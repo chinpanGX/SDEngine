@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include "RenderGraph/RenderGraph.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCache.h"
 
 // SCGI のキャッシュの更新の 4 つのパスのキューと、前後のグラフィックスのパスとの待ち合わせ（デバイス無し）。
 namespace
@@ -42,9 +43,9 @@ namespace
 
     namespace Tests
     {
-        // DeferredRenderer と同じ並び: GBuffer → GatherSamples（Graphics）→ SCGI の 4 つ（Compute）→ Resolve
-        // （Graphics）→ 出力。SurfaceCache と SurfaceCacheResolver はデバイスを要るので、SurfaceCache::AddPasses と
-        // 同じ名前、キュー、宣言のパスで置き換える。実物のキューは L2 の async-queues が確かめる。
+        // DeferredRenderer と同じ並び: GBuffer → GatherSamples（Graphics）→ SCGI の 4 つ（SurfaceCache の登録をその
+        // まま呼ぶ）→ Resolve（Graphics）→ 出力。GatherSamples と Resolve は SurfaceCacheResolver がデバイスを要る
+        // ので、同じ名前とキューのパスで置き換える。
         void BuildSurfaceCacheGraph(Rg::RenderGraph& graph)
         {
             const TextureHandle output = graph.ImportTexture("Output", {.width = 8,
@@ -67,16 +68,7 @@ namespace
                     builder.Read(depth, Rg::Access::ComputeShaderRead);
                 },
                 [](RenderGraphContext&) {});
-            for (const char* name : UPDATE_PASSES)
-            {
-                graph.AddPass(
-                    name,
-                    [](RenderGraphBuilder& builder) {
-                        builder.AllowPassCulling(false);
-                        builder.SetQueue(QueueType::Compute);
-                    },
-                    [](RenderGraphContext&) {});
-            }
+            SDEngine::RenderPipeline::SurfaceCache::AddPasses(graph, nullptr);
             graph.AddPass(
                 "SurfaceCacheResolve", [&](RenderGraphBuilder& builder) { builder.Write(output); },
                 [](RenderGraphContext&) {});

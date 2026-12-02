@@ -118,6 +118,9 @@ namespace SDEngine::RenderPipeline
         void Record(RenderHardwareInterface::CommandList& commands);
         // 同じ 4 つのパスを RenderGraph に足す。
         void AddPasses(RenderGraph::RenderGraph& graph);
+        // AddPasses の登録の本体。cache は実行のときだけ使うので、デバイス無しのテストは nullptr で登録だけを
+        // 確かめる（Compile まで。Execute はしない）。
+        static void AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache);
 
         // パッチの表の容量（2 のべき乗。Quality の段の容量。容量を変えるときは作り直す）。
         [[nodiscard]] uint32_t GetPatchCapacity() const noexcept
