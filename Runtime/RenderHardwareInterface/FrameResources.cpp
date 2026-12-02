@@ -203,9 +203,47 @@ namespace SDEngine::RenderHardwareInterface
         return this->compute_commands.get();
     }
 
+    Result<void> FrameResources::FlushComputeCommands()
+    {
+        if (!this->is_compute_recording)
+        {
+            return {};
+        }
+        this->is_compute_recording = false;
+        if (const auto ended = this->compute_commands->End(); !ended)
+        {
+            return std::unexpected(ended.error());
+        }
+        if (!this->has_compute_commands)
+        {
+            return {};
+        }
+        this->has_compute_commands = false;
+        ID3D12CommandList* lists[] = {this->compute_commands->GetD3D12CommandList()};
+        this->device.GetComputeQueue()->ExecuteCommandLists(1, lists);
+        this->has_unjoined_compute = true;
+        return {};
+    }
+
+    Result<void> FrameResources::FlushGraphicsCommands()
+    {
+        if (const auto ended = this->commands->End(); !ended)
+        {
+            return std::unexpected(ended.error());
+        }
+        ID3D12CommandList* lists[] = {this->commands->GetD3D12CommandList()};
+        this->device.GetDirectQueue()->ExecuteCommandLists(1, lists);
+        return this->commands->Restart(*this->current_allocator.Get());
+    }
+
     Result<void> FrameResources::SubmitGraphicsForCompute()
     {
         Check(this->is_recording, "SubmitGraphicsForCompute は BeginFrame から EndFrame までのあいだに呼ぶ");
+        // Wait はそのあとに投入した仕事だけを止める。記録済みのコンピュートを先に出し、待たせずに走らせる。
+        if (const auto flushed = this->FlushComputeCommands(); !flushed)
+        {
+            return std::unexpected(flushed.error());
+        }
         if (const auto ended = this->commands->End(); !ended)
         {
             return std::unexpected(ended.error());
@@ -231,23 +269,21 @@ namespace SDEngine::RenderHardwareInterface
 
     Result<void> FrameResources::SubmitComputeForGraphics()
     {
-        if (!this->is_compute_recording)
+        if (const auto flushed = this->FlushComputeCommands(); !flushed)
+        {
+            return std::unexpected(flushed.error());
+        }
+        if (!this->has_unjoined_compute)
         {
             return {};
         }
-        this->is_compute_recording = false;
-        if (const auto ended = this->compute_commands->End(); !ended)
+        this->has_unjoined_compute = false;
+        // Wait はそのあとに投入した仕事だけを止める。記録済みのグラフィックスを先に出し、コンピュートと重ねる。
+        if (const auto flushed = this->FlushGraphicsCommands(); !flushed)
         {
-            return std::unexpected(ended.error());
+            return std::unexpected(flushed.error());
         }
-        if (!this->has_compute_commands)
-        {
-            return {};
-        }
-        this->has_compute_commands = false;
         ID3D12CommandQueue* compute = this->device.GetComputeQueue();
-        ID3D12CommandList* lists[] = {this->compute_commands->GetD3D12CommandList()};
-        compute->ExecuteCommandLists(1, lists);
         const auto signaled = this->compute_to_graphics->Signal(*compute);
         if (!signaled)
         {

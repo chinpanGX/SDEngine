@@ -44,11 +44,13 @@ namespace SDEngine::RenderHardwareInterface
         // Async Compute（キューの間の待ち合わせ）。BeginFrame から EndFrame までのあいだだけ呼ぶ。
         // コンピュートのキューで記録するリスト。最初に呼んだときに記録を始める。
         [[nodiscard]] Result<CommandList*> GetComputeCommandList();
-        // ここまでのグラフィックスの記録を直接キューで実行し、コンピュートのキューにその完了を待たせる。
+        // ここまでのグラフィックスの記録を直接キューで実行し、コンピュートのキューにその完了を待たせる。待たせる前に、
+        // ここまでのコンピュートの記録もコンピュートのキューで実行する。
         // グラフィックスの記録は同じアロケータで続ける（記録の状態は引き継がない）。
         [[nodiscard]] Result<void> SubmitGraphicsForCompute();
-        // ここまでのコンピュートの記録をコンピュートのキューで実行し、直接キューにその完了を待たせる。
-        // コンピュートの記録が無ければ何もしない。EndFrame も、残ったコンピュートの記録をこれで合流させる。
+        // ここまでのコンピュートの記録をコンピュートのキューで実行し、直接キューにその完了を待たせる。待たせる前に、
+        // ここまでのグラフィックスの記録も直接キューで実行する。待たせるコンピュートの仕事が無ければ何もしない。EndFrame
+        // も、残ったコンピュートの記録をこれで合流させる。
         [[nodiscard]] Result<void> SubmitComputeForGraphics();
         // 出したコマンドを GPU がすべて終えるまで待つ。
         [[nodiscard]] Result<void> WaitIdle();
@@ -65,6 +67,10 @@ namespace SDEngine::RenderHardwareInterface
 
       private:
         explicit FrameResources(Device& owner);
+        // 記録済みのコンピュートのリストを閉じてコンピュートのキューへ投入する（待ち合わせの信号は出さない）。
+        [[nodiscard]] Result<void> FlushComputeCommands();
+        // 記録済みのグラフィックスのリストを直接キューへ投入し、同じアロケータで記録を続ける。
+        [[nodiscard]] Result<void> FlushGraphicsCommands();
 
         Device& device;
         std::unique_ptr<CommandList> commands;
@@ -82,6 +88,8 @@ namespace SDEngine::RenderHardwareInterface
         std::unique_ptr<Fence> compute_to_graphics;
         bool is_compute_recording = false;
         bool has_compute_commands = false;
+        // コンピュートのキューへ投入したが、まだ直接キューに待たせていない仕事があるか。
+        bool has_unjoined_compute = false;
         // フレームごとの、最後に出した信号の値。0 はまだ使っていない。
         std::vector<uint64_t> frame_fence_values;
         uint32_t frame_index = 0;
