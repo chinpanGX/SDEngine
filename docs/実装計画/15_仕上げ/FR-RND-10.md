@@ -36,7 +36,7 @@
 2. `SelectFinalPassFeatures` を作り、`AntiAliasingModeTests` を通す。
 3. `Fxaa.hlsli`、`FinalFxaa.hlsl` と、Final pass の 2 つ目の描画を作る。
 4. `test_fxaa.scene` を作り、ヘッドレス実行で候補を作る。
-5. 既定（TAA）の 06〜14 の画像テストが元の候補（承認後は golden）のまま通ることを確かめる（(c)。D-TST-12 の (1)）。合否は、FLIP と RMSE を `Tests/Images/tolerances.json` の許容値と比べて自動で決める（D-TST-26）。`/run-plan` の中では画像テストを回さない（D-PH-54）。新しい候補は golden を作るときなので、利用者が承認する。進める役は、まとまりのマージ後に未承認の候補を一覧にして利用者に渡し、承認を待たずに次へ進む（D-TST-26）。
+5. 既定（TAA）の 06〜14 の画像テストが元の候補（承認後は golden）のまま通ることを確かめる（(c)。D-TST-12 の (1)）。合否は、平均絶対誤差と最大誤差を `Tests/tolerances.json` の許容値と比べて自動で決める（D-TST-27）。`Tools/Test-Images.ps1` で回し、承認済みの画像の FAIL だけを止める（D-PH-69）。新しい候補は golden を作るときなので、利用者が承認する。進める役は、まとまりのマージ後に未承認の候補を一覧にして利用者に渡し、承認を待たずに次へ進む（D-TST-26）。
 
 ### テストコード
 

@@ -7,6 +7,8 @@
 - ビルドの対象は Arm64 だけ（D-ENV-14）。C++ は `vcvarsarm64.bat` を呼んでから `msbuild <.vcxproj> -p:Platform=ARM64`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。
 - 検証の失敗を、テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で解決しない（`docs/development-rules.md` §2.2）。
 
+- 画像テストだけを回す: `pwsh -NoProfile -File Tools/Test-Images.ps1 [-WorkTree <worktree>] [-Filter <名前の正規表現>] [-RefreshCandidates]`（D-PH-69）。ビルドはしない。結果は `Build/image-results.txt`（PASS、FAIL、CHANGED、NEW、STALE、SKIP）、ログは `Build/image-log.txt`。FAIL（承認済みの画像の差、Debug Layer のメッセージ、異常終了）があれば終了コード 1。合否は平均絶対誤差と最大誤差を `Tests/tolerances.json` の許容値と比べる（D-TST-27）。
+
 ## テストの絞り方と、全体を回すとき（D-PH-32、D-PH-33、D-PH-35）
 
 実装と直しのあいだは、関係するものだけをビルドしてテストする。実装者は全体の `RunTests.bat` を回さない（D-PH-42）。全体の `RunTests.bat` は、決まった区切りでだけ回す。
@@ -14,9 +16,11 @@
 | 区切り | 回すもの |
 |---|---|
 | 実装と直しのあいだ | 関係するプロジェクトのビルドと、関係するテストだけ（下の絞り方） |
-| 要件ごとの動作検証 | 全体の `RunTests.bat`（`Run-Tests.ps1`）は回さない（D-PH-50）。関係するプロジェクトのビルド（`sd.ps1 build -Project`）と、その要件の受け入れ条件にあるテストだけ（doctest の `-tc`/`-ts`、xUnit と UI 自動化の `--filter`）を Debug で実行する。画像テストは回さない。Release は回さない |
+| 要件ごとの動作検証 | 全体の `RunTests.bat`（`Run-Tests.ps1`）は回さない（D-PH-50）。関係するプロジェクトのビルド（`sd.ps1 build -Project`）と、その要件の受け入れ条件にあるテストだけ（doctest の `-tc`/`-ts`、xUnit と UI 自動化の `--filter`）を Debug で実行する。画像テストは、受け入れ条件にある画像だけを `Test-Images.ps1 -Filter` で回す（D-PH-69）。Release は回さない |
 | 直したあとの検証のやり直し | 失敗した分だけ（D-PH-51）。FAIL だったテストと、直しが触ったファイルに関係するテストを絞って回す。直しが触っていない PASS は前の結果を引き継ぐ。まとまりの終わりの全体のテストで落ちて直したときも、全体は回し直さず、落ちた項目と直しが触ったプロジェクトだけを、落ちた構成で回す |
-| まとまりの終わり（`main` にマージする前） | `RunTests.bat Debug "" noimages`（`Run-Tests.ps1 -NoImages`）で、UI 自動化は絞り込みなしで全部。画像テストは回さず、未承認の候補画像は、マージ後に進める役が一覧にして利用者に渡す（D-PH-54、D-TST-26）。Release は `RunTests.bat Release none noimages`（`Run-Tests.ps1 -Configuration Release -Filter none -NoImages`）で、ビルドと単体テストだけ（D-PH-51） |
+| まとまりの終わり（`main` にマージする前） | `RunTests.bat Debug "" noimages`（`Run-Tests.ps1 -NoImages`）で、UI 自動化は絞り込みなしで全部。画像テストは `Test-Images.ps1` を絞り込みなしで回し、FAIL が 0 であること。CHANGED、NEW、STALE はマージを止めず、`-RefreshCandidates` で候補を今の描画にしてブランチにコミットし、マージ後に進める役が一覧にして利用者に渡す（D-PH-69、D-TST-26）。Release は `RunTests.bat Release none noimages`（`Run-Tests.ps1 -Configuration Release -Filter none -NoImages`）で、ビルドと単体テストだけ（D-PH-51） |
+
+まとまりの終わりの 3 つ（Debug、Release、画像テスト）と、候補のコミット、`main` へのマージは、`Tools/Finish-Group.ps1 -WorkTree <worktree>` が 1 回でまとめて行う（残ったレビューがあれば始めない。手順と終了コードは `/run-plan` の §3）。
 
 絞り方:
 
