@@ -2037,6 +2037,12 @@ namespace SDEngine
             return RenderPostProcessScene(device, request, "test_taa.scene", "test_pp_tonemapping.volumeprofile");
         }
 
+        Result<TestSceneImage> RenderFxaa(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // FXAA の画像テスト（test_fxaa）。test_taa と同じ配置で、カメラの Anti-aliasing だけを FXAA にする。
+            return RenderPostProcessScene(device, request, "test_fxaa.scene", "test_pp_tonemapping.volumeprofile");
+        }
+
         Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
         {
             return RenderPostProcessChartScene(device, request, "test_pp_tonemapping.scene",
@@ -2414,7 +2420,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 63> TEST_SCENES = {
+        constexpr std::array<TestScene, 64> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -2435,6 +2441,7 @@ namespace SDEngine
              {"test_pp_tonemapping", &RenderPpTonemapping},
              {"test_game_view", &RenderGameView},
              {"test_taa", &RenderTaa},
+             {"test_fxaa", &RenderFxaa},
              {"test_pp_color_adjustments", &RenderPpColorAdjustments},
              {"test_pp_white_balance", &RenderPpWhiteBalance},
              {"test_pp_bloom", &RenderPpBloom},
