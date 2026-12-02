@@ -1,0 +1,193 @@
+#include <cstdint>
+#include <span>
+
+#include <doctest/doctest.h>
+
+#include "RenderGraph/RenderGraph.h"
+
+namespace
+{
+    namespace Rg = SDEngine::RenderGraph;
+    using Rg::QueueType;
+    using Rg::RenderGraphBuilder;
+    using Rg::RenderGraphContext;
+    using Rg::TextureHandle;
+    using SDEngine::RenderHardwareInterface::Format;
+    using SDEngine::RenderHardwareInterface::ResourceState;
+
+    constexpr Rg::TextureDesc DEPTH_DESC = {.width = 8, .height = 8, .format = Format::D32Float};
+    constexpr Rg::TextureDesc COLOR_DESC = {.width = 8, .height = 8, .format = Format::Rgba8Unorm};
+
+    struct AsyncComputeGraph
+    {
+        TextureHandle depth;
+        TextureHandle ao;
+        TextureHandle output;
+    };
+
+    namespace Tests
+    {
+        // Depth（Graphics）→ Gtao（Compute。Depth を読み AO に書く）→ Lighting（Graphics。AO を読む）→ 出力。
+        AsyncComputeGraph BuildAsyncComputeGraph(Rg::RenderGraph& graph)
+        {
+            AsyncComputeGraph handles;
+            handles.output = graph.ImportTexture("Output", {.width = 8,
+                                                            .height = 8,
+                                                            .format = Format::Rgba8Unorm,
+                                                            .initial_state = ResourceState::RenderTarget,
+                                                            .final_state = ResourceState::RenderTarget});
+            graph.AddPass(
+                "Depth",
+                [&](RenderGraphBuilder& builder) {
+                    handles.depth = builder.Create("Depth", DEPTH_DESC);
+                    builder.Write(handles.depth, Rg::Access::DepthWrite);
+                },
+                [](RenderGraphContext&) {});
+            graph.AddPass(
+                "Gtao",
+                [&](RenderGraphBuilder& builder) {
+                    builder.SetQueue(QueueType::Compute);
+                    builder.Read(handles.depth, Rg::Access::ComputeShaderRead);
+                    handles.ao = builder.Create("AO", COLOR_DESC);
+                    builder.Write(handles.ao, Rg::Access::UnorderedAccess);
+                },
+                [](RenderGraphContext&) {});
+            graph.AddPass(
+                "Lighting",
+                [&](RenderGraphBuilder& builder) {
+                    builder.Read(handles.ao);
+                    builder.Write(handles.output);
+                },
+                [](RenderGraphContext&) {});
+            return handles;
+        }
+    }
+
+    std::span<const Rg::PlannedBarrier> BarriersBefore(const Rg::CompiledGraph& compiled, uint32_t position)
+    {
+        const Rg::BarrierRange range = compiled.pass_barrier_ranges[position];
+        return std::span<const Rg::PlannedBarrier>(compiled.barriers).subspan(range.first, range.count);
+    }
+}
+
+TEST_CASE("a compute pass between graphics passes gets one signal and one wait on each side")
+{
+    Rg::RenderGraph graph;
+    Tests::BuildAsyncComputeGraph(graph);
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    REQUIRE(compiled.queue_syncs.size() == 2);
+    CHECK(compiled.queue_syncs[0].signal_queue == QueueType::Graphics);
+    CHECK(compiled.queue_syncs[0].wait_queue == QueueType::Compute);
+    CHECK(compiled.queue_syncs[1].signal_queue == QueueType::Compute);
+    CHECK(compiled.queue_syncs[1].wait_queue == QueueType::Graphics);
+}
+
+TEST_CASE("disabling async compute plans every pass on the graphics queue without syncs")
+{
+    Rg::RenderGraph graph;
+    graph.SetAsyncComputeEnabled(false);
+    Tests::BuildAsyncComputeGraph(graph);
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    CHECK(compiled.queue_syncs.empty());
+    const Rg::RenderGraphSnapshot snapshot = graph.CaptureSnapshot();
+    REQUIRE(snapshot.passes.size() == 3);
+    for (const Rg::PassInfo& pass : snapshot.passes)
+    {
+        CHECK(pass.queue == QueueType::Graphics);
+    }
+}
+
+TEST_CASE("resources crossing to the compute queue are left in a state the compute queue accepts")
+{
+    Rg::RenderGraph graph;
+    const AsyncComputeGraph handles = Tests::BuildAsyncComputeGraph(graph);
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    REQUIRE(compiled.pass_order.size() == 3);
+    // Gtao の前の遷移は、Graphics の側で出す。深度は、ピクセル以外のシェーダから読む状態にする。
+    bool depth_transitioned = false;
+    for (const Rg::PlannedBarrier& barrier : BarriersBefore(compiled, 1))
+    {
+        if (barrier.resource == handles.depth)
+        {
+            CHECK(barrier.before == ResourceState::DepthWrite);
+            CHECK(barrier.after == ResourceState::NonPixelShaderResource);
+            depth_transitioned = true;
+        }
+        // Compute のキューが受け付けない状態を、Compute のパスで使わない。
+        CHECK(barrier.after != ResourceState::PixelShaderResource);
+        CHECK(barrier.after != ResourceState::AllShaderResource);
+        CHECK(barrier.after != ResourceState::RenderTarget);
+        CHECK(barrier.after != ResourceState::DepthWrite);
+        CHECK(barrier.after != ResourceState::DepthRead);
+    }
+    CHECK(depth_transitioned);
+    // Gtao の前の遷移は、Graphics が出してから Compute が待つ（最初の同期は Gtao の位置で Graphics が出す）。
+    REQUIRE_FALSE(compiled.queue_syncs.empty());
+    CHECK(compiled.queue_syncs[0].signal_position == 1);
+    CHECK(compiled.queue_syncs[0].wait_position == 1);
+    // Lighting は、Compute の Gtao が終えてから AO を読む。
+    REQUIRE(compiled.queue_syncs.size() == 2);
+    CHECK(compiled.queue_syncs[1].signal_position == 1);
+    CHECK(compiled.queue_syncs[1].wait_position == 2);
+}
+
+TEST_CASE("a compute pass without declarations waits for the graphics queue and the next graphics pass waits for it")
+{
+    // 読み書きを宣言しないパス（グラフの外のバッファを使う）は、前後の別のキューのパスと順番を守る。
+    Rg::RenderGraph graph;
+    TextureHandle output = graph.ImportTexture("Output", {.width = 8,
+                                                          .height = 8,
+                                                          .format = Format::Rgba8Unorm,
+                                                          .initial_state = ResourceState::RenderTarget,
+                                                          .final_state = ResourceState::RenderTarget});
+    graph.AddPass(
+        "Gather", [](RenderGraphBuilder& builder) { builder.AllowPassCulling(false); }, [](RenderGraphContext&) {});
+    graph.AddPass(
+        "Update",
+        [](RenderGraphBuilder& builder) {
+            builder.SetQueue(QueueType::Compute);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
+    graph.AddPass("Resolve", [&](RenderGraphBuilder& builder) { builder.Write(output); }, [](RenderGraphContext&) {});
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    REQUIRE(compiled.queue_syncs.size() == 2);
+    CHECK(compiled.queue_syncs[0].signal_queue == QueueType::Graphics);
+    CHECK(compiled.queue_syncs[0].signal_position == 0);
+    CHECK(compiled.queue_syncs[0].wait_position == 1);
+    CHECK(compiled.queue_syncs[1].signal_queue == QueueType::Compute);
+    CHECK(compiled.queue_syncs[1].signal_position == 1);
+    CHECK(compiled.queue_syncs[1].wait_position == 2);
+}
+
+TEST_CASE("the graphics queue waits for a trailing compute pass before the end of the frame")
+{
+    Rg::RenderGraph graph;
+    TextureHandle t;
+    graph.AddPass(
+        "Draw",
+        [&](RenderGraphBuilder& builder) {
+            t = builder.Create("T", COLOR_DESC);
+            builder.Write(t);
+        },
+        [](RenderGraphContext&) {});
+    graph.AddPass(
+        "Readback",
+        [&](RenderGraphBuilder& builder) {
+            builder.SetQueue(QueueType::Compute);
+            builder.Read(t, Rg::Access::ComputeShaderRead);
+            builder.AllowPassCulling(false);
+        },
+        [](RenderGraphContext&) {});
+
+    const Rg::CompiledGraph& compiled = graph.Compile();
+    REQUIRE(compiled.queue_syncs.size() == 2);
+    // 最後の同期は、フレームの終わり（実行するパスの数の位置）で Graphics が待つ。
+    CHECK(compiled.queue_syncs[1].signal_queue == QueueType::Compute);
+    CHECK(compiled.queue_syncs[1].wait_queue == QueueType::Graphics);
+    CHECK(compiled.queue_syncs[1].wait_position == compiled.pass_order.size());
+}

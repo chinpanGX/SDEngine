@@ -31,6 +31,8 @@ namespace SDEngine::RenderHardwareInterface
         case ResourceState::AllShaderResource:
             return static_cast<uint32_t>(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
                                          D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        case ResourceState::NonPixelShaderResource:
+            return static_cast<uint32_t>(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
         Check(false, "知らないリソースの状態");
         return 0;
@@ -77,8 +79,9 @@ namespace SDEngine::RenderHardwareInterface
             return MakeDesc(D3D12_BARRIER_SYNC_PIXEL_SHADING, D3D12_BARRIER_ACCESS_SHADER_RESOURCE,
                             D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_SHADER_RESOURCE);
         case ResourceState::UnorderedAccess:
+            // Compute のキューのパス（FR-RG-08）も書くので、キューを限らない Layout にする。
             return MakeDesc(D3D12_BARRIER_SYNC_ALL_SHADING, D3D12_BARRIER_ACCESS_UNORDERED_ACCESS,
-                            D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_UNORDERED_ACCESS);
+                            D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS);
         case ResourceState::CopySource:
             return MakeDesc(D3D12_BARRIER_SYNC_COPY, D3D12_BARRIER_ACCESS_COPY_SOURCE,
                             D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COPY_SOURCE);
@@ -89,6 +92,10 @@ namespace SDEngine::RenderHardwareInterface
             // ピクセルとそれ以外のシェーダから読む（Render Graph のテクスチャをコンピュートで読むとき）。
             return MakeDesc(D3D12_BARRIER_SYNC_ALL_SHADING, D3D12_BARRIER_ACCESS_SHADER_RESOURCE,
                             D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_SHADER_RESOURCE);
+        case ResourceState::NonPixelShaderResource:
+            // Compute のキューでも使えるよう、キューを限らない Layout にする。
+            return MakeDesc(D3D12_BARRIER_SYNC_NON_PIXEL_SHADING, D3D12_BARRIER_ACCESS_SHADER_RESOURCE,
+                            D3D12_BARRIER_LAYOUT_SHADER_RESOURCE);
         }
         Check(false, "知らないリソースの状態");
         return {};
@@ -106,7 +113,7 @@ namespace SDEngine::RenderHardwareInterface
         for (const ResourceState state :
              {ResourceState::Common, ResourceState::Present, ResourceState::RenderTarget, ResourceState::DepthWrite,
               ResourceState::DepthRead, ResourceState::PixelShaderResource, ResourceState::UnorderedAccess,
-              ResourceState::CopySource, ResourceState::CopyDest})
+              ResourceState::CopySource, ResourceState::CopyDest, ResourceState::NonPixelShaderResource})
         {
             if (ToD3D12State(state) == d3d12_state)
             {

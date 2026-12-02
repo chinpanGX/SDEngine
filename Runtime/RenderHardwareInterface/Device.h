@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/QueueKind.h"
 #include "RenderHardwareInterface/RaytracingSupport.h"
 
 struct ID3D12Device;
@@ -41,6 +42,13 @@ namespace SDEngine::RenderHardwareInterface
 
         [[nodiscard]] ID3D12Device* GetD3D12Device() const noexcept;
         [[nodiscard]] ID3D12CommandQueue* GetDirectQueue() const noexcept;
+        // Async Compute 用のコンピュートのキュー（D3D12_COMMAND_LIST_TYPE_COMPUTE）。
+        [[nodiscard]] ID3D12CommandQueue* GetComputeQueue() const noexcept;
+        [[nodiscard]] ID3D12CommandQueue* GetQueue(QueueKind kind) const noexcept;
+        // キューの GPU の時計と CPU の時計（QPC）の組。キューの時計を突き合わせられなければ失敗を返す。
+        [[nodiscard]] Result<QueueClockSample> GetClockCalibration(QueueKind kind) const;
+        // キューのタイムスタンプの 1 秒あたりの tick の数。
+        [[nodiscard]] Result<uint64_t> GetTimestampFrequency(QueueKind kind) const;
         [[nodiscard]] IDXGIFactory6* GetFactory() const noexcept;
         // GPU の完了を測る時間軸は、キューごとに 1 つ。WaitForIdle とフレームが同じものを使う。
         [[nodiscard]] Fence& GetFence() noexcept;
@@ -72,6 +80,7 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
         Microsoft::WRL::ComPtr<ID3D12Device> device;
         Microsoft::WRL::ComPtr<ID3D12CommandQueue> direct_queue;
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> compute_queue;
         // device より後ろに置く。確保を壊してから device を壊すため。
         std::unique_ptr<MemoryAllocator> memory_allocator;
         std::unique_ptr<Fence> fence;

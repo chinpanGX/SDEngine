@@ -6,7 +6,8 @@
 //
 // ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2 深度のピラミッドの 1 段目の SRV  3 GBuffer2 の SRV
 //             4 ステンシルの SRV（フル解像度）  5 半径（m）  6 強さ  7 掛ける最大の距離（m）
-//             8 トゥーンに掛けるか（0 か 1）  9-10 半解像度の幅と高さ
+//             8 トゥーンに掛けるか（0 か 1）  9-10 半解像度の幅と高さ  11 出力（RWTexture2D<float>）の UAV
+// async compute のキューで動かすので、Compute シェーダにする（FR-RG-08）。
 #include "../GBufferEncoding.hlsli"
 
 cbuffer GtaoConstants : register(b0)
@@ -22,6 +23,7 @@ cbuffer GtaoConstants : register(b0)
     uint toon_receive;
     uint half_width;
     uint half_height;
+    uint output_index;
 };
 
 static const uint FRAME_VIEW_PROJ = 0;
@@ -35,12 +37,6 @@ static const uint SLICE_COUNT = 2;
 static const uint STEP_COUNT = 6;
 // 画面の上の半径の上限（半解像度の画素）。近くの物体で探す範囲が広がりすぎないようにする。
 static const float MAX_RADIUS_PIXELS = 64.0;
-
-float4 VSMain(uint id : SV_VertexID) : SV_Position
-{
-    const float2 uv = float2((id << 1) & 2, id & 2);
-    return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
-}
 
 float4x4 LoadFrameMatrix(ByteAddressBuffer ring, uint offset)
 {
@@ -67,9 +63,9 @@ float InterleavedGradientNoise(float2 position)
     return frac(52.9829189 * frac(dot(position, float2(0.06711056, 0.00583715))));
 }
 
-float PSMain(float4 position : SV_Position) : SV_Target
+// 半解像度の画素 p の可視の割合。
+float ComputeGtao(int2 p)
 {
-    const int2 p = int2(position.xy);
     Texture2D<float4> depth_texture = ResourceDescriptorHeap[half_depth_index];
     const float depth = LoadHalfDepth(depth_texture, p);
     if (depth <= 0.0)
@@ -135,7 +131,7 @@ float PSMain(float4 position : SV_Position) : SV_Target
     }
     const float step_pixels = radius_pixels / STEP_COUNT;
 
-    const float noise = InterleavedGradientNoise(position.xy);
+    const float noise = InterleavedGradientNoise(float2(p) + 0.5);
     float visibility = 0.0;
     [loop] for (uint slice = 0; slice < SLICE_COUNT; ++slice)
     {
@@ -204,4 +200,15 @@ float PSMain(float4 position : SV_Position) : SV_Target
     // 掛ける最大の距離の手前 10% で、1 へ戻す。
     const float fade = saturate((falloff_distance - camera_distance) / (falloff_distance * 0.1));
     return lerp(1.0, ao, fade);
+}
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= half_width || id.y >= half_height)
+    {
+        return;
+    }
+    RWTexture2D<float> output = ResourceDescriptorHeap[output_index];
+    output[id.xy] = ComputeGtao(int2(id.xy));
 }

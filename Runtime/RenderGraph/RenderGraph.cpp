@@ -7,6 +7,7 @@
 #include "RenderGraph/RenderGraphCompiler.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
+#include "RenderHardwareInterface/FrameResources.h"
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/Texture.h"
 
@@ -27,6 +28,7 @@ namespace SDEngine::RenderGraph
         pass.creates.clear();
         pass.allow_culling = true;
         pass.is_root = false;
+        pass.queue = QueueType::Graphics;
         pass.execute.Reset();
         this->is_compiled = false;
         return pass;
@@ -87,7 +89,13 @@ namespace SDEngine::RenderGraph
         Detail::BuildExecutionOrder(pass_span, resource_span, this->compiled);
         Detail::CullPasses(pass_span, resource_span, this->compiled);
         Detail::ComputeLifetimes(pass_span, resource_span, this->compiled);
+        this->compiled.pass_queue.clear();
+        for (const RenderPass& pass : pass_span)
+        {
+            this->compiled.pass_queue.push_back(this->async_compute_enabled ? pass.queue : QueueType::Graphics);
+        }
         Detail::PlanBarriers(pass_span, resource_span, this->compiled);
+        Detail::PlanQueueSyncs(pass_span, resource_span, this->compiled);
         this->compiled.barrier_mode = this->barrier_mode;
         this->compiled.emitted_barrier_count = Detail::CountEmittedBarriers(this->compiled, this->barrier_mode);
         this->compiled.transient_descs.clear();
@@ -116,6 +124,11 @@ namespace SDEngine::RenderGraph
         this->barrier_mode = mode;
     }
 
+    void RenderGraph::SetAsyncComputeEnabled(bool enabled) noexcept
+    {
+        this->async_compute_enabled = enabled;
+    }
+
     RenderGraphSnapshot RenderGraph::CaptureSnapshot() const
     {
         Check(this->is_compiled, "Compile の前に CaptureSnapshot を呼んだ");
@@ -132,7 +145,7 @@ namespace SDEngine::RenderGraph
             const bool culled = this->compiled.IsCulled(pass_index);
             snapshot.passes.push_back({.name = this->passes[pass_index].name,
                                        .order = culled ? -1 : next_order,
-                                       .queue = QueueType::Graphics,
+                                       .queue = this->compiled.pass_queue[pass_index],
                                        .culled = culled});
             if (!culled)
             {
@@ -224,7 +237,7 @@ namespace SDEngine::RenderGraph
         {
             const RenderPass& pass = this->passes[pass_index];
             mix_text(pass.name);
-            mix((pass.allow_culling ? 1u : 0u) | (pass.is_root ? 2u : 0u));
+            mix((pass.allow_culling ? 1u : 0u) | (pass.is_root ? 2u : 0u) | (static_cast<uint32_t>(pass.queue) << 2u));
             mix(pass.creates.size());
             for (const TextureHandle handle : pass.creates)
             {
@@ -246,10 +259,8 @@ namespace SDEngine::RenderGraph
         return hash;
     }
 
-    Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
-                                      RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer)
+    Result<void> RenderGraph::ResolveResources(TransientResourcePool& pool)
     {
-        Check(this->is_compiled, "Compile の前に Execute を呼んだ");
         if (const auto prepared = pool.Prepare(this->compiled.transient_descs, this->compiled.transient_lifetimes);
             !prepared)
         {
@@ -287,6 +298,18 @@ namespace SDEngine::RenderGraph
             this->resolved_srv_indices.push_back(pool.GetSrvIndex(transient_index));
         }
 
+        return {};
+    }
+
+    Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
+                                      RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer)
+    {
+        Check(this->is_compiled, "Compile の前に Execute を呼んだ");
+        if (const auto resolved = this->ResolveResources(pool); !resolved)
+        {
+            return std::unexpected(resolved.error());
+        }
+
         const uint32_t barriers_before = commands.GetEmittedBarrierCount();
         RenderGraphContext context(commands, *this);
         for (uint32_t position = 0; position < this->compiled.pass_order.size(); ++position)
@@ -303,6 +326,109 @@ namespace SDEngine::RenderGraph
         this->EmitBarriers(commands, this->compiled.final_barrier_range);
         // Compile の見積もりを、CommandList が実際に出した本数（エイリアスと従来の遷移を含む）で置き換える。
         this->compiled.emitted_barrier_count = commands.GetEmittedBarrierCount() - barriers_before;
+        return {};
+    }
+
+    Result<void> RenderGraph::Execute(TransientResourcePool& pool, RenderHardwareInterface::FrameResources& frames,
+                                      RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer)
+    {
+        Check(this->is_compiled, "Compile の前に Execute を呼んだ");
+        if (const auto resolved = this->ResolveResources(pool); !resolved)
+        {
+            return std::unexpected(resolved.error());
+        }
+
+        RenderHardwareInterface::CommandList& graphics = frames.GetCommandList();
+        const uint32_t barriers_before = graphics.GetEmittedBarrierCount();
+        // queue_syncs は wait_position の順。位置ごとに、その位置で待つ同期を前から使う。
+        size_t sync_cursor = 0;
+        const auto submit_syncs = [&](uint32_t position, QueueType wait_queue) -> Result<void> {
+            for (size_t index = sync_cursor; index < this->compiled.queue_syncs.size(); ++index)
+            {
+                const QueueSync& sync = this->compiled.queue_syncs[index];
+                if (sync.wait_position != position)
+                {
+                    break;
+                }
+                if (sync.wait_queue != wait_queue)
+                {
+                    continue;
+                }
+                // 同じ位置で同じキューが待つ同期は、1 回の提出でまとめて満たす。
+                const auto submitted = wait_queue == QueueType::Graphics ? frames.SubmitComputeForGraphics()
+                                                                         : frames.SubmitGraphicsForCompute();
+                if (!submitted)
+                {
+                    return std::unexpected(submitted.error());
+                }
+                return {};
+            }
+            return {};
+        };
+        const auto advance_cursor = [&](uint32_t position) {
+            while (sync_cursor < this->compiled.queue_syncs.size() &&
+                   this->compiled.queue_syncs[sync_cursor].wait_position <= position)
+            {
+                ++sync_cursor;
+            }
+        };
+
+        for (uint32_t position = 0; position < this->compiled.pass_order.size(); ++position)
+        {
+            const uint32_t pass_index = this->compiled.pass_order[position];
+            RenderPass& pass = this->passes[pass_index];
+            const QueueType queue = this->compiled.pass_queue[pass_index];
+            if (const auto waited = submit_syncs(position, QueueType::Graphics); !waited)
+            {
+                return std::unexpected(waited.error());
+            }
+            if (queue == QueueType::Graphics)
+            {
+                // 1 本のリストの版と同じく、バリアの時間もパスに含める。
+                markers.Begin(graphics, pass.name);
+                timer.BeginPass(graphics, pass.name, queue);
+            }
+            this->EmitAliasing(graphics, pool, position);
+            this->EmitBarriers(graphics, this->compiled.pass_barrier_ranges[position]);
+            if (const auto waited = submit_syncs(position, QueueType::Compute); !waited)
+            {
+                return std::unexpected(waited.error());
+            }
+            advance_cursor(position);
+            if (queue == QueueType::Graphics)
+            {
+                RenderGraphContext context(graphics, *this);
+                pass.execute(context);
+                timer.EndPass(graphics);
+                markers.End(graphics);
+                continue;
+            }
+            auto compute = frames.GetComputeCommandList();
+            if (!compute)
+            {
+                return std::unexpected(compute.error());
+            }
+            RenderHardwareInterface::CommandList& compute_commands = **compute;
+            // フレームの初めにグラフィックスのリストへ 1 回だけ結んだヒープを、コンピュートのリストにも結ぶ。
+            if (const RenderHardwareInterface::DescriptorHeap* heap = graphics.GetBoundDescriptorHeap();
+                heap != nullptr && compute_commands.GetBoundDescriptorHeap() != heap)
+            {
+                compute_commands.SetDescriptorHeaps(*heap);
+            }
+            markers.Begin(compute_commands, pass.name);
+            timer.BeginPass(compute_commands, pass.name, queue);
+            RenderGraphContext context(compute_commands, *this);
+            pass.execute(context);
+            timer.EndPass(compute_commands);
+            markers.End(compute_commands);
+        }
+        // 残った Compute の仕事を合流させてから、取り込んだリソースを最後の状態へ戻す。
+        if (const auto joined = frames.SubmitComputeForGraphics(); !joined)
+        {
+            return std::unexpected(joined.error());
+        }
+        this->EmitBarriers(graphics, this->compiled.final_barrier_range);
+        this->compiled.emitted_barrier_count = graphics.GetEmittedBarrierCount() - barriers_before;
         return {};
     }
 
@@ -377,6 +503,8 @@ namespace SDEngine::RenderGraph
         this->compiled.barriers.clear();
         this->compiled.pass_barrier_ranges.clear();
         this->compiled.final_barrier_range = {};
+        this->compiled.pass_queue.clear();
+        this->compiled.queue_syncs.clear();
         this->compiled.transient_descs.clear();
         this->compiled.transient_index_of_resource.clear();
         this->resolved_textures.clear();

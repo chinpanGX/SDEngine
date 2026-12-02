@@ -86,6 +86,7 @@
   <ItemGroup>
     <ClCompile Include="Fence.cpp" />
     <ClInclude Include="Fence.h" />
+    <ClInclude Include="QueueKind.h" />
     <ClCompile Include="MemoryAllocator.cpp" />
     <ClInclude Include="MemoryAllocator.h" />
     <ClCompile Include="MemoryStats.cpp" />

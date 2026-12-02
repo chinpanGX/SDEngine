@@ -177,9 +177,15 @@ namespace SDEngine::RenderGraph::Detail
                 record.is_imported ? record.initial_state : TRANSIENT_INITIAL_STATE;
         }
 
-        const auto plan_use = [&compiled](const ResourceUse& use, uint32_t stamp) {
+        const auto plan_use = [&compiled](const ResourceUse& use, uint32_t stamp, QueueType queue) {
             const uint32_t resource_index = use.handle.index;
-            const ResourceState required = ToResourceState(use.access);
+            ResourceState required = ToResourceState(use.access);
+            // Compute のキューは、ピクセルシェーダの読みの状態を受け付けないので、ピクセル以外の読みにする。
+            if (queue == QueueType::Compute &&
+                (required == ResourceState::PixelShaderResource || required == ResourceState::AllShaderResource))
+            {
+                required = ResourceState::NonPixelShaderResource;
+            }
             if (compiled.scratch_pass_stamp[resource_index] == stamp)
             {
                 Check(compiled.scratch_pass_state[resource_index] == required,
@@ -201,13 +207,14 @@ namespace SDEngine::RenderGraph::Detail
         {
             ++stamp;
             const auto first = static_cast<uint32_t>(compiled.barriers.size());
+            const QueueType queue = compiled.pass_queue[pass_index];
             for (const ResourceUse& use : passes[pass_index].reads)
             {
-                plan_use(use, stamp);
+                plan_use(use, stamp, queue);
             }
             for (const ResourceUse& use : passes[pass_index].writes)
             {
-                plan_use(use, stamp);
+                plan_use(use, stamp, queue);
             }
             compiled.pass_barrier_ranges.push_back(
                 {.first = first, .count = static_cast<uint32_t>(compiled.barriers.size()) - first});
@@ -228,6 +235,129 @@ namespace SDEngine::RenderGraph::Detail
         }
         compiled.final_barrier_range = {.first = final_first,
                                         .count = static_cast<uint32_t>(compiled.barriers.size()) - final_first};
+    }
+
+    void PlanQueueSyncs(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
+                        CompiledGraph& compiled)
+    {
+        compiled.queue_syncs.clear();
+        if (std::ranges::find(compiled.pass_queue, QueueType::Compute) == compiled.pass_queue.end())
+        {
+            return;
+        }
+
+        constexpr int64_t NONE = -1;
+        const auto queue_slot = [](QueueType queue) { return static_cast<size_t>(queue); };
+        const auto other_queue = [](QueueType queue) {
+            return queue == QueueType::Graphics ? QueueType::Compute : QueueType::Graphics;
+        };
+        // リソースごとの、最後に使った位置とキュー。PlanBarriers が使い終えた scratch_pass_stamp を借りる。
+        // 値は (位置 + 1) * 2 + キューで、0 は「まだ使っていない」。
+        std::vector<uint32_t>& last_use = compiled.scratch_pass_stamp;
+        last_use.assign(resources.size(), 0);
+        const auto last_use_position = [&last_use](uint32_t resource_index) {
+            return static_cast<int64_t>(last_use[resource_index] / 2) - 1;
+        };
+        const auto last_use_queue = [&last_use](uint32_t resource_index) {
+            return static_cast<QueueType>(last_use[resource_index] % 2);
+        };
+
+        // キューごとの、最後に仕事をした位置、最後に読み書きを宣言しないパスを実行した位置、待ち終えた相手の位置。
+        std::array<int64_t, 2> last_work = {NONE, NONE};
+        std::array<int64_t, 2> last_undeclared = {NONE, NONE};
+        std::array<int64_t, 2> waited = {NONE, NONE};
+
+        const auto add_wait = [&](QueueType wait_queue, int64_t signal_position, uint32_t wait_position) {
+            if (signal_position <= waited[queue_slot(wait_queue)])
+            {
+                return;
+            }
+            waited[queue_slot(wait_queue)] = signal_position;
+            compiled.queue_syncs.push_back({.signal_queue = other_queue(wait_queue),
+                                            .wait_queue = wait_queue,
+                                            .signal_position = static_cast<uint32_t>(signal_position),
+                                            .wait_position = wait_position});
+        };
+
+        for (const auto& [index, pass_index] : std::views::enumerate(compiled.pass_order))
+        {
+            const auto position = static_cast<uint32_t>(index);
+            const RenderPass& pass = passes[pass_index];
+            const QueueType queue = compiled.pass_queue[pass_index];
+            const QueueType other = other_queue(queue);
+            const bool undeclared = pass.reads.empty() && pass.writes.empty() && pass.creates.empty();
+
+            // この位置のバリアとエイリアスは Graphics で出す。Compute が最後に使ったリソースに触れるなら、Graphics が
+            // Compute を待つ。
+            const BarrierRange range = compiled.pass_barrier_ranges[position];
+            int64_t graphics_needs_compute = NONE;
+            for (uint32_t barrier_index = range.first; barrier_index < range.first + range.count; ++barrier_index)
+            {
+                const uint32_t resource_index = compiled.barriers[barrier_index].resource.index;
+                if (last_use[resource_index] != 0 && last_use_queue(resource_index) == QueueType::Compute)
+                {
+                    graphics_needs_compute = std::max(graphics_needs_compute, last_use_position(resource_index));
+                }
+            }
+            bool aliases = false;
+            for (uint32_t resource_index = 0; resource_index < resources.size(); ++resource_index)
+            {
+                if (!resources[resource_index].is_imported && compiled.scratch_resource_live[resource_index] != 0 &&
+                    compiled.scratch_resource_lifetimes[resource_index].first == position)
+                {
+                    aliases = true;
+                }
+            }
+            if (aliases)
+            {
+                // エイリアスは、どのリソースとメモリを分けるかを見ないので、Compute のすべての仕事を待つ。
+                graphics_needs_compute = std::max(graphics_needs_compute, last_work[queue_slot(QueueType::Compute)]);
+            }
+            const bool has_graphics_work = range.count != 0 || aliases;
+
+            // このパスが待つ、別のキューの仕事の位置。読み書きを宣言しないパスは、前後の別のキューのパスと順番を守る。
+            int64_t needs_other =
+                std::max(last_undeclared[queue_slot(other)], undeclared ? last_work[queue_slot(other)] : NONE);
+            const auto mark_dependency = [&](const ResourceUse& use) {
+                if (last_use[use.handle.index] != 0 && last_use_queue(use.handle.index) == other)
+                {
+                    needs_other = std::max(needs_other, last_use_position(use.handle.index));
+                }
+            };
+            std::ranges::for_each(pass.reads, mark_dependency);
+            std::ranges::for_each(pass.writes, mark_dependency);
+
+            if (queue == QueueType::Graphics)
+            {
+                add_wait(QueueType::Graphics, std::max(graphics_needs_compute, needs_other), position);
+            }
+            else
+            {
+                add_wait(QueueType::Graphics, graphics_needs_compute, position);
+                // Graphics が出したこの位置のバリアとエイリアスを、Compute のパスより先に終える。
+                add_wait(QueueType::Compute,
+                         std::max(needs_other, has_graphics_work ? static_cast<int64_t>(position) : NONE), position);
+            }
+
+            const auto record_use = [&](const ResourceUse& use) {
+                last_use[use.handle.index] = ((position + 1) * 2) + static_cast<uint32_t>(queue_slot(queue));
+            };
+            std::ranges::for_each(pass.reads, record_use);
+            std::ranges::for_each(pass.writes, record_use);
+            last_work[queue_slot(queue)] = position;
+            if (has_graphics_work)
+            {
+                last_work[queue_slot(QueueType::Graphics)] = position;
+            }
+            if (undeclared)
+            {
+                last_undeclared[queue_slot(queue)] = position;
+            }
+        }
+
+        // フレームの終わりの遷移の前に、Graphics が Compute のすべての仕事を待つ。
+        add_wait(QueueType::Graphics, last_work[queue_slot(QueueType::Compute)],
+                 static_cast<uint32_t>(compiled.pass_order.size()));
     }
 
     uint32_t CountEmittedBarriers(const CompiledGraph& compiled, RenderHardwareInterface::BarrierMode mode) noexcept

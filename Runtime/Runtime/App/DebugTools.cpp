@@ -90,6 +90,7 @@ namespace SDEngine::App
                 });
         }
         debug.frame_graph.SetBarrierMode(graphics.barrier_mode);
+        debug.frame_graph.SetAsyncComputeEnabled(graphics.async_compute);
         if (connection.editor)
         {
             debug.render_graph_sender.emplace(MakeSendFn(connection));

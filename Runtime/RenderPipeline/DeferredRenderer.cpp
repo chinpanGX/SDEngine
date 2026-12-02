@@ -638,7 +638,7 @@ namespace SDEngine::RenderPipeline
         data.ssr_composite = std::move(*ssr_composite_pso);
         data.ssr_history_copy = std::move(*ssr_history_copy_pso);
         data.depth_pyramid_resources = {data.heap, data.root.get(), data.depth_pyramid.get()};
-        data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get()};
+        data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get(), &device};
         data.ssr_resources = {data.heap, data.root.get(), data.ssr.get(), data.ssr_composite.get(),
                               data.ssr_history_copy.get()};
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),

@@ -92,6 +92,10 @@ namespace SDEngine
         // リソースバリアの方式（--barrier-mode <legacy|enhanced>）。既定は enhanced。GPU が Enhanced Barriers
         // に対応しないときは、起動のときにログを書いて legacy にする。
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
+        // 非同期コンピュート（--async-compute <on|off>）。既定は on。off なら compute のパスも graphics で描く。
+        bool async_compute = true;
+        // --scene のとき、最後のフレームの RenderGraph（パスとキュー）を、この JSON に書く。
+        std::optional<std::filesystem::path> dump_render_graph_path;
         // --scene のとき、同じシーンを 2 つの設定で描いて画像を比べる。--pass-timings があれば、設定ごとの
         // GPU フレーム時間も測る。
         std::optional<VariantComparisonRequest> compare_variants;
@@ -171,8 +175,9 @@ namespace SDEngine
         std::optional<std::filesystem::path> frame_stats_path;
     };
 
-    // 設定の名前（起動の引数の名前から "--" を除いたもの。今は "barrier-mode" と "render-scale"）と値から、options
-    // に当てる。知らない設定や値は 理由（日本語）を返す。起動の引数と --compare-variants が同じ関数を使う。
+    // 設定の名前（起動の引数の名前から "--" を除いたもの。今は
+    // "barrier-mode"、"render-scale"、"async-compute"）と値から、options に当てる。知らない設定や値は
+    // 理由（日本語）を返す。起動の引数と --compare-variants が同じ関数を使う。
     [[nodiscard]] Result<void, std::string> ApplyVariantSetting(CommandLineOptions& options, std::string_view setting,
                                                                 std::string_view value);
 

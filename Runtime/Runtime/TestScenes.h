@@ -54,6 +54,10 @@ namespace SDEngine
         // Reflection Probe の撮影のパスの GPU 時間（名前ごとの合計。撮ったときだけ。平均の対象ではない）。
         std::vector<RenderGraph::PassTiming> capture_passes;
         uint32_t sample_count = 0;
+        // 平均したフレームでの、Graphics と Compute のパスが同時に動いた時間の平均（µs）と、キューの時計を
+        // 突き合わせられたか（できなければ重なりは 0）。
+        double queue_overlap_us = 0.0;
+        bool clock_calibrated = false;
         // 描いた大きさ。
         uint32_t width = 0;
         uint32_t height = 0;
@@ -106,6 +110,10 @@ namespace SDEngine
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
         // 描いたあとの、Render Graph の方式と最後のフレームで出したバリアの本数の置き場（無ければ書かない）。
         BarrierReport* barrier_report = nullptr;
+        // Async Compute（--async-compute）。Render Graph のパスで描くテストシーンだけが当てる。
+        bool async_compute = true;
+        // 最後のフレームの Render Graph の JSON の置き場（--dump-render-graph）。無ければ書かない。
+        std::string* render_graph_dump = nullptr;
         // true なら、エディタ用の表示（Editor Overlay と ImGui）も描く。ECS のシーンのテストシーンだけ。
         bool editor_overlay = false;
         // 描画モードとデバッグ表示（--draw-mode、--debug-view）。ECS のシーンのテストシーンだけ。

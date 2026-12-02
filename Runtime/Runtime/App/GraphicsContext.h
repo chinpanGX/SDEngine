@@ -43,6 +43,7 @@ namespace SDEngine::App
         std::unique_ptr<RenderHardwareInterface::SwapChain> swap_chain;
         std::unique_ptr<RenderHardwareInterface::FrameResources> frames;
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Enhanced;
+        bool async_compute = true;
         std::unique_ptr<RenderGraph::GpuTimer> gpu_timer;
         std::unique_ptr<RenderHardwareInterface::DescriptorHeap> heap;
         std::unique_ptr<RenderHardwareInterface::RootSignature> root;

@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/QueueKind.h"
 
 struct ID3D12Device;
 struct ID3D12CommandAllocator;
@@ -21,7 +22,8 @@ namespace SDEngine::RenderHardwareInterface
       public:
         // reserve_count は、同時に使うアロケータの数。定常状態でヒープを確保しないよう、先に場所を取る。
         [[nodiscard]] static Result<std::unique_ptr<CommandAllocatorPool>> Create(ID3D12Device& device,
-                                                                                  uint32_t reserve_count);
+                                                                                  uint32_t reserve_count,
+                                                                                  QueueKind kind = QueueKind::Direct);
 
         ~CommandAllocatorPool();
         CommandAllocatorPool(const CommandAllocatorPool&) = delete;
@@ -43,6 +45,7 @@ namespace SDEngine::RenderHardwareInterface
         };
 
         Microsoft::WRL::ComPtr<ID3D12Device> device;
+        QueueKind kind = QueueKind::Direct;
         std::vector<Entry> pending;
     };
 }

@@ -80,6 +80,7 @@ namespace SDEngine::App
         graphics.frames = std::move(*created_frames);
 
         graphics.barrier_mode = options.barrier_mode;
+        graphics.async_compute = options.async_compute;
         if (graphics.barrier_mode == RenderHardwareInterface::BarrierMode::Enhanced &&
             !graphics.device->SupportsEnhancedBarriers())
         {

@@ -21,6 +21,15 @@ namespace SDEngine::RenderHardwareInterface
 
     FrameResources::~FrameResources()
     {
+        if (this->is_compute_recording)
+        {
+            this->is_compute_recording = false;
+            if (const auto ended = this->compute_commands->End(); !ended)
+            {
+                LogError(std::format("フレームを壊す前のコンピュートのコマンドリストを閉じるのに失敗した: 0x{:08X}",
+                                     static_cast<uint32_t>(ended.error())));
+            }
+        }
         // 記録の途中（BeginFrame のあとで EndFrame がない）なら、コマンドリストは実行されていない。
         // 閉じてから捨てる（開いたまま壊さない）。実行はしないので、そのフレームの信号は出ない。
         if (this->is_recording)
@@ -65,6 +74,32 @@ namespace SDEngine::RenderHardwareInterface
         }
         frames->allocator_pool = std::move(*allocator_pool);
 
+        auto compute_commands = CommandList::Create(device, QueueKind::Compute);
+        if (!compute_commands)
+        {
+            return std::unexpected(compute_commands.error());
+        }
+        frames->compute_commands = std::move(*compute_commands);
+        auto compute_allocator_pool =
+            CommandAllocatorPool::Create(*device.GetD3D12Device(), frame_count + 1, QueueKind::Compute);
+        if (!compute_allocator_pool)
+        {
+            return std::unexpected(compute_allocator_pool.error());
+        }
+        frames->compute_allocator_pool = std::move(*compute_allocator_pool);
+        auto graphics_to_compute = Fence::Create(*device.GetD3D12Device());
+        if (!graphics_to_compute)
+        {
+            return std::unexpected(graphics_to_compute.error());
+        }
+        frames->graphics_to_compute = std::move(*graphics_to_compute);
+        auto compute_to_graphics = Fence::Create(*device.GetD3D12Device());
+        if (!compute_to_graphics)
+        {
+            return std::unexpected(compute_to_graphics.error());
+        }
+        frames->compute_to_graphics = std::move(*compute_to_graphics);
+
         auto upload_ring = UploadRingBuffer::Create(device);
         if (!upload_ring)
         {
@@ -106,6 +141,11 @@ namespace SDEngine::RenderHardwareInterface
     Result<void> FrameResources::EndFrame()
     {
         Check(this->is_recording, "EndFrame の前に BeginFrame を呼ぶ");
+        // 直接キューが、フレームの信号の前に、このフレームのコンピュートの仕事を待つ。
+        if (const auto joined = this->SubmitComputeForGraphics(); !joined)
+        {
+            return std::unexpected(joined.error());
+        }
         this->is_recording = false;
 
         if (const auto ended = this->commands->End(); !ended)
@@ -122,10 +162,98 @@ namespace SDEngine::RenderHardwareInterface
             return std::unexpected(signaled.error());
         }
         this->allocator_pool->Release(std::move(this->current_allocator), *signaled);
+        if (this->current_compute_allocator)
+        {
+            this->compute_allocator_pool->Release(std::move(this->current_compute_allocator), *signaled);
+        }
         this->upload_ring->Retire(*signaled);
         this->frame_fence_values[this->frame_index] = *signaled;
         this->frame_index = (this->frame_index + 1) % this->GetFrameCount();
         return {};
+    }
+
+    Result<CommandList*> FrameResources::GetComputeCommandList()
+    {
+        Check(this->is_recording, "コンピュートのリストは BeginFrame から EndFrame までのあいだに使う");
+        if (!this->current_compute_allocator)
+        {
+            auto allocator = this->compute_allocator_pool->Acquire(this->device.GetFence().GetCompletedValue());
+            if (!allocator)
+            {
+                return std::unexpected(allocator.error());
+            }
+            this->current_compute_allocator = std::move(*allocator);
+            if (const auto begun = this->compute_commands->Begin(*this->current_compute_allocator.Get()); !begun)
+            {
+                return std::unexpected(begun.error());
+            }
+            this->compute_commands->SetBarrierMode(this->commands->GetBarrierMode());
+            this->is_compute_recording = true;
+        }
+        else if (!this->is_compute_recording)
+        {
+            if (const auto restarted = this->compute_commands->Restart(*this->current_compute_allocator.Get());
+                !restarted)
+            {
+                return std::unexpected(restarted.error());
+            }
+            this->is_compute_recording = true;
+        }
+        this->has_compute_commands = true;
+        return this->compute_commands.get();
+    }
+
+    Result<void> FrameResources::SubmitGraphicsForCompute()
+    {
+        Check(this->is_recording, "SubmitGraphicsForCompute は BeginFrame から EndFrame までのあいだに呼ぶ");
+        if (const auto ended = this->commands->End(); !ended)
+        {
+            return std::unexpected(ended.error());
+        }
+        ID3D12CommandQueue* direct = this->device.GetDirectQueue();
+        ID3D12CommandList* lists[] = {this->commands->GetD3D12CommandList()};
+        direct->ExecuteCommandLists(1, lists);
+        const auto signaled = this->graphics_to_compute->Signal(*direct);
+        if (!signaled)
+        {
+            return std::unexpected(signaled.error());
+        }
+        if (const auto waited = this->graphics_to_compute->GpuWait(*this->device.GetComputeQueue(), *signaled); !waited)
+        {
+            return std::unexpected(waited.error());
+        }
+        if (const auto restarted = this->commands->Restart(*this->current_allocator.Get()); !restarted)
+        {
+            return std::unexpected(restarted.error());
+        }
+        return {};
+    }
+
+    Result<void> FrameResources::SubmitComputeForGraphics()
+    {
+        if (!this->is_compute_recording)
+        {
+            return {};
+        }
+        this->is_compute_recording = false;
+        if (const auto ended = this->compute_commands->End(); !ended)
+        {
+            return std::unexpected(ended.error());
+        }
+        if (!this->has_compute_commands)
+        {
+            return {};
+        }
+        this->has_compute_commands = false;
+        ID3D12CommandQueue* compute = this->device.GetComputeQueue();
+        ID3D12CommandList* lists[] = {this->compute_commands->GetD3D12CommandList()};
+        compute->ExecuteCommandLists(1, lists);
+        const auto signaled = this->compute_to_graphics->Signal(*compute);
+        if (!signaled)
+        {
+            return std::unexpected(signaled.error());
+        }
+        return this->compute_to_graphics->GpuWait(*this->device.GetDirectQueue(), *signaled);
     }
 
     Result<void> FrameResources::WaitIdle()

@@ -22,6 +22,7 @@
 namespace SDEngine::RenderHardwareInterface
 {
     class Buffer;
+    class ComputePipelineState;
     class DescriptorHeap;
     class GraphicsPipelineState;
     class RootSignature;
@@ -201,7 +202,7 @@ namespace SDEngine::RenderPipeline
 
         // 画面空間の効果（深度のピラミッドと GTAO）の PSO。execute がポインタで読むので、resources もここに置く。
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> depth_pyramid;
-        std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gtao;
+        std::unique_ptr<RenderHardwareInterface::ComputePipelineState> gtao;
         std::unique_ptr<RenderHardwareInterface::GraphicsPipelineState> gtao_upsample;
         DepthPyramidResources depth_pyramid_resources;
         GtaoResources gtao_resources;

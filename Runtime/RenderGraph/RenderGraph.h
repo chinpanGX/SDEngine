@@ -21,6 +21,7 @@
 namespace SDEngine::RenderHardwareInterface
 {
     class CommandList;
+    class FrameResources;
     class GpuMarkers;
     class Texture;
 }
@@ -44,6 +45,8 @@ namespace SDEngine::RenderGraph
         bool allow_culling = true;
         // カリングの根。取り込んだリソースに書くパスと、AllowPassCulling(false) のパス。
         bool is_root = false;
+        // 宣言したキュー。実際に使うキューは CompiledGraph::pass_queue。
+        QueueType queue = QueueType::Graphics;
         ExecuteFunction execute;
     };
 
@@ -81,6 +84,18 @@ namespace SDEngine::RenderGraph
         uint32_t count = 0;
     };
 
+    // キューの間の同期。signal_queue が signal_position の仕事を終えたら知らせ、wait_queue が wait_position の仕事の
+    // 前に待つ。位置は pass_order の位置。Graphics の仕事は、Graphics のパスと、すべての位置のバリアとエイリアス
+    // （Compute のパスの前のものも Graphics で出す）。Compute の仕事は、Compute のパス。wait_position が
+    // pass_order.size() のものは、フレームの終わりに Graphics が Compute を待つ合流。
+    struct QueueSync
+    {
+        QueueType signal_queue = QueueType::Graphics;
+        QueueType wait_queue = QueueType::Compute;
+        uint32_t signal_position = 0;
+        uint32_t wait_position = 0;
+    };
+
     // Compile() が作る実行の計画。CPU だけで作り、GPU のリソースは作らない。
     struct CompiledGraph
     {
@@ -97,6 +112,10 @@ namespace SDEngine::RenderGraph
         std::vector<PlannedBarrier> barriers;
         std::vector<BarrierRange> pass_barrier_ranges;
         BarrierRange final_barrier_range;
+        // パスの番号ごとの、実際に使うキュー（登録したすべてのパスの分）。Async Compute を切ると、すべて Graphics。
+        std::vector<QueueType> pass_queue;
+        // キューの間の同期。wait_position の順。Compute のパスが無ければ空。
+        std::vector<QueueSync> queue_syncs;
         // バリアの方式と、出すバリアの本数。Compile は、計画から遷移の本数を見積もる（Enhanced は
         // Sync / Access / Layout がすべて同じ遷移を数えない。エイリアスと従来の遷移は数えない）。Execute
         // のあとは、CommandList が実際に出した本数（エイリアスと、Enhanced で最初に出す従来の遷移を含む）に置き換わる。
@@ -172,6 +191,13 @@ namespace SDEngine::RenderGraph
         // BeginFrame のあと EndFrame の前に渡す。
         [[nodiscard]] Result<void> Execute(TransientResourcePool& pool, RenderHardwareInterface::CommandList& commands,
                                            RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer);
+        // Async Compute 版。Compute のパスを frames のコンピュートのリストで記録し、queue_syncs の位置で
+        // キューの間の待ち合わせを入れる。上の 1 本のリストの版は、queue_syncs を無視してすべてを commands で実行する。
+        // バリアとエイリアスはすべてグラフィックスのリストで出す。最後に Compute を合流させてから final の遷移を出す。
+        // 待ち合わせでグラフィックスのリストを出し直すので、パイプラインとルートシグネチャは各パスが結び直す
+        // （記述子ヒープは CommandList::Restart が結び直す）。
+        [[nodiscard]] Result<void> Execute(TransientResourcePool& pool, RenderHardwareInterface::FrameResources& frames,
+                                           RenderHardwareInterface::GpuMarkers& markers, GpuTimer& timer);
 
         // Compile
         // のあとのグラフの情報（カリングされたパスも含む）。構成が変わったときだけ呼ぶ前提で、確保する。
@@ -180,6 +206,10 @@ namespace SDEngine::RenderGraph
         // バリアの方式（既定は Legacy）。Compile の前に呼ぶ。Compile が方式ごとの本数を数える。出し方の違いは
         // CommandList の中にあり、遷移の計画と Execute は方式を知らない。
         void SetBarrierMode(RenderHardwareInterface::BarrierMode mode) noexcept;
+
+        // Async Compute（既定は有効）。切ると、Compute を選んだパスも Graphics で実行し、キューの間の同期を作らない。
+        // Compile の前に呼ぶ。
+        void SetAsyncComputeEnabled(bool enabled) noexcept;
 
         // パスとリソースの宣言（名前、読み書き、使い方、カリングの設定）から求める値。同じ構成なら同じ値で、
         // ヒープを確保しない（毎フレーム呼ぶ）。Compile の前でも呼べる。
@@ -201,6 +231,8 @@ namespace SDEngine::RenderGraph
         TextureHandle AddTransientResource(std::string_view name, const TextureDesc& desc);
         [[nodiscard]] bool IsValidHandle(TextureHandle handle) const noexcept;
         [[nodiscard]] bool IsImported(TextureHandle handle) const;
+        // 取り込みと一時リソースの実物を、リソースの番号の順に引く。
+        [[nodiscard]] Result<void> ResolveResources(TransientResourcePool& pool);
         void EmitBarriers(RenderHardwareInterface::CommandList& commands, const BarrierRange& range);
         // position の位置で最初に使うトランジェントの、エイリアスのバリアと中身の決定。
         void EmitAliasing(RenderHardwareInterface::CommandList& commands, TransientResourcePool& pool,
@@ -214,6 +246,7 @@ namespace SDEngine::RenderGraph
         CompiledGraph compiled;
         bool is_compiled = false;
         RenderHardwareInterface::BarrierMode barrier_mode = RenderHardwareInterface::BarrierMode::Legacy;
+        bool async_compute_enabled = true;
         std::vector<RenderHardwareInterface::Texture*> resolved_textures;
         std::vector<uint32_t> resolved_srv_indices;
         std::vector<RenderHardwareInterface::ResourceTransition> transitions;

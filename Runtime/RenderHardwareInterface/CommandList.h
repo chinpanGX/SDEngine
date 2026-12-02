@@ -9,6 +9,7 @@
 
 #include "Core/Result.h"
 #include "RenderHardwareInterface/BarrierMode.h"
+#include "RenderHardwareInterface/QueueKind.h"
 #include "RenderHardwareInterface/ResourceState.h"
 
 struct ID3D12CommandAllocator;
@@ -38,7 +39,9 @@ namespace SDEngine::RenderHardwareInterface
     class CommandList
     {
       public:
-        [[nodiscard]] static Result<std::unique_ptr<CommandList>> Create(Device& device);
+        // kind が Compute のリストは、コンピュートのキューで実行する（描画とラスタの命令は使えない）。
+        [[nodiscard]] static Result<std::unique_ptr<CommandList>> Create(Device& device,
+                                                                         QueueKind kind = QueueKind::Direct);
 
         ~CommandList();
         CommandList(const CommandList&) = delete;
@@ -48,6 +51,9 @@ namespace SDEngine::RenderHardwareInterface
         // FrameResources が使い回すアロケータで記録を始める。アロケータは GPU が使い終え、Reset してあるものを渡す。
         [[nodiscard]] Result<void> Begin(ID3D12CommandAllocator& external_allocator);
         [[nodiscard]] Result<void> End();
+        // End して実行に回したあと、同じアロケータで記録を続ける。Begin と違い、出したバリアの本数を数え続ける。
+        // FrameResources が、フレームの途中でキューの間の待ち合わせを入れるために使う。
+        [[nodiscard]] Result<void> Restart(ID3D12CommandAllocator& reused_allocator);
 
         // バリアの出し方。既定は Legacy。Enhanced は Device::SupportsEnhancedBarriers が true
         // のときだけ選べる （Create で ID3D12GraphicsCommandList7
@@ -83,6 +89,8 @@ namespace SDEngine::RenderHardwareInterface
         void ClearRenderTarget(Texture& texture, const std::array<float, 4>& color);
         // DIRECTLY_INDEXED のルートシグネチャは、結びつけたヒープを求めるので SetPipeline より先に呼ぶ。
         void SetDescriptorHeaps(const DescriptorHeap& heap);
+        // 最後に SetDescriptorHeaps で結んだヒープ（Begin で空に戻る。Restart は結び直す）。
+        [[nodiscard]] const DescriptorHeap* GetBoundDescriptorHeap() const noexcept;
         void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target);
         // 深度つき。depth は Texture::CreateDepthStencil で作ったもの（深度の書き込みの状態にする）。
         void SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target,
@@ -169,5 +177,6 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList4> list4;
         BarrierMode barrier_mode = BarrierMode::Legacy;
         uint32_t emitted_barriers = 0;
+        const DescriptorHeap* bound_heap = nullptr;
     };
 }

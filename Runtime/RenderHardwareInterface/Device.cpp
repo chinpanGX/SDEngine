@@ -282,6 +282,12 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
+        const D3D12_COMMAND_QUEUE_DESC compute_queue_desc = {.Type = D3D12_COMMAND_LIST_TYPE_COMPUTE};
+        hr = device->device->CreateCommandQueue(&compute_queue_desc, IID_PPV_ARGS(&device->compute_queue));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
         auto fence = Fence::Create(*device->device.Get());
         if (!fence)
         {
@@ -305,6 +311,50 @@ namespace SDEngine::RenderHardwareInterface
     ID3D12CommandQueue* Device::GetDirectQueue() const noexcept
     {
         return this->direct_queue.Get();
+    }
+
+    ID3D12CommandQueue* Device::GetComputeQueue() const noexcept
+    {
+        return this->compute_queue.Get();
+    }
+
+    ID3D12CommandQueue* Device::GetQueue(QueueKind kind) const noexcept
+    {
+        return kind == QueueKind::Compute ? this->compute_queue.Get() : this->direct_queue.Get();
+    }
+
+    Result<uint64_t> Device::GetTimestampFrequency(QueueKind kind) const
+    {
+        uint64_t frequency = 0;
+        if (const HRESULT hr = this->GetQueue(kind)->GetTimestampFrequency(&frequency); FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        return frequency;
+    }
+
+    Result<QueueClockSample> Device::GetClockCalibration(QueueKind kind) const
+    {
+        QueueClockSample sample;
+        const auto frequency = this->GetTimestampFrequency(kind);
+        if (!frequency)
+        {
+            return std::unexpected(frequency.error());
+        }
+        sample.gpu_frequency = *frequency;
+        LARGE_INTEGER cpu_frequency = {};
+        QueryPerformanceFrequency(&cpu_frequency);
+        sample.cpu_frequency = static_cast<uint64_t>(cpu_frequency.QuadPart);
+        if (const HRESULT hr = this->GetQueue(kind)->GetClockCalibration(&sample.gpu_ticks, &sample.cpu_ticks);
+            FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        if (sample.gpu_frequency == 0 || sample.cpu_frequency == 0)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        return sample;
     }
 
     IDXGIFactory6* Device::GetFactory() const noexcept

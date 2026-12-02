@@ -444,7 +444,12 @@ namespace SDEngine::RenderPipeline
     // Prepare は実行時（前のパスの中）に呼ばれることがあるので、ここでは prepared を見ない。Record* が見る。
     void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph)
     {
-        const auto setup = [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); };
+        // 4 つとも Compute だけなので、async compute のキューで動かす（FR-RG-08）。読み書きを宣言しないので、順番は
+        // 前後の別のキューのパスとの同期で守る。
+        const auto setup = [](RenderGraph::RenderGraphBuilder& builder) {
+            builder.AllowPassCulling(false);
+            builder.SetQueue(RenderGraph::QueueType::Compute);
+        };
         graph.AddPass("SurfaceCacheAllocate", setup, [this](RenderGraph::RenderGraphContext& context) {
             this->RecordAllocate(context.GetCommandList());
         });

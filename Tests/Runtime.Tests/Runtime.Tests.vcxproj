@@ -116,6 +116,7 @@
     <ClCompile Include="RenderHardwareInterface\GpuMemoryStatsTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierCountTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\EnhancedBarrierMappingTests.cpp" />
+    <ClCompile Include="RenderGraph\AsyncComputePlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
@@ -124,6 +125,7 @@
     <ClCompile Include="RenderGraph\PassMarkerAndTimestampTests.cpp" />
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
     <ClCompile Include="RenderGraph\PassTimingTests.cpp" />
+    <ClCompile Include="RenderGraph\QueueOverlapTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphPanelTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />

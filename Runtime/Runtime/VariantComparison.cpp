@@ -63,6 +63,8 @@ namespace SDEngine
                     {"barrierCount", run.barrier.count},
                     {"frame_ms", run.timings.result.frame_milliseconds},
                     {"sample_count", run.timings.sample_count},
+                    {"queueOverlapUs", run.timings.queue_overlap_us},
+                    {"clockCalibration", run.timings.clock_calibrated ? "ok" : "unavailable"},
                     {"passes", std::move(passes)}};
         }
     }
@@ -94,6 +96,7 @@ namespace SDEngine
             }
             TestSceneRequest variant_request = request;
             variant_request.barrier_mode = applied.barrier_mode;
+            variant_request.async_compute = applied.async_compute;
             variant_request.render_scale = applied.render_scale;
             variant_request.barrier_report = &run.barrier;
             if (is_barrier_mode)

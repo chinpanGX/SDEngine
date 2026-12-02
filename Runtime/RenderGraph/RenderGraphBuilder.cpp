@@ -37,6 +37,11 @@ namespace SDEngine::RenderGraph
         }
     }
 
+    void RenderGraphBuilder::SetQueue(QueueType queue) noexcept
+    {
+        this->pass.queue = queue;
+    }
+
     void RenderGraphBuilder::AllowPassCulling(bool allow) noexcept
     {
         this->pass.allow_culling = allow;

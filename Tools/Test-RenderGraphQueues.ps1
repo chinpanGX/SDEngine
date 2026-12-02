@@ -1,0 +1,61 @@
+# Judges that the named Render Graph passes run on the compute queue (FR-RG-08 (b), FR-GI-07).
+# ASCII only: Windows PowerShell 5.1 reads a UTF-8 file without BOM as the ANSI code page.
+#
+#   pwsh -NoProfile -File Tools\Test-RenderGraphQueues.ps1 -JsonPath Build\perf\render_graph.json [-RuntimeExitCode 0]
+#
+# Reads the JSON written by Runtime.exe --dump-render-graph (passes[].name, passes[].queue, passes[].culled).
+# -Required: each pass must be in the graph and its queue must be Compute.
+# -IfPresent: each pass that is in the graph must have the queue Compute (a scene may not draw it, for example SCGI
+# needs a Volume override).
+#   stdout: one [PASS] / [FAIL] / [SKIP] line
+#   stderr: the queue of each named pass
+# Exit code: 1 only for FAIL.
+param(
+    [Parameter(Mandatory = $true)][string]$JsonPath,
+    [string[]]$Required = @('GTAO'),
+    [string[]]$IfPresent = @('SurfaceCacheAllocate', 'SurfaceCacheSchedule', 'SurfaceCacheTrace', 'SurfaceCacheEvict'),
+    [int]$RuntimeExitCode = 0,
+    [string]$Label = 'L2 async-queues'
+)
+
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+try {
+    if ($RuntimeExitCode -eq 5) {
+        Write-Output "[SKIP] $Label - missing data or unsupported feature (exit code 5, run Tools\GetSponza.ps1)"
+        exit 0
+    }
+    if ($RuntimeExitCode -ne 0) {
+        Write-Output "[FAIL] $Label - Runtime.exe exit code $RuntimeExitCode, see the log"
+        exit 1
+    }
+    if (-not (Test-Path -LiteralPath $JsonPath)) {
+        Write-Output "[FAIL] $Label - Runtime.exe wrote no render graph, see the log"
+        exit 1
+    }
+    $json = Get-Content -LiteralPath $JsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $passes = @($json.passes)
+    $problems = @()
+    $found = @()
+    foreach ($name in @($Required) + @($IfPresent)) {
+        $pass = $passes | Where-Object { $_.name -eq $name } | Select-Object -First 1
+        if ($null -eq $pass) {
+            [Console]::Error.WriteLine("$name : not in the graph")
+            if ($Required -contains $name) { $problems += "$name is not in the graph" }
+            continue
+        }
+        [Console]::Error.WriteLine("$name : queue $($pass.queue), culled $($pass.culled)")
+        $found += "$name=$($pass.queue)"
+        if ([string]$pass.queue -ne 'Compute') { $problems += "$name runs on $($pass.queue)" }
+    }
+    $summary = $found -join ', '
+    if ($problems.Count -gt 0) {
+        Write-Output "[FAIL] $Label - $($problems -join '; ') ($summary)"
+        exit 1
+    }
+    Write-Output "[PASS] $Label - the passes run on the compute queue ($summary) (FR-RG-08)"
+    exit 0
+} catch {
+    Write-Output "[FAIL] $Label - $($_.Exception.Message)"
+    exit 1
+}

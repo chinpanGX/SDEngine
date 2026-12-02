@@ -47,18 +47,20 @@ namespace SDEngine::RenderHardwareInterface
 
     CommandList::~CommandList() = default;
 
-    Result<std::unique_ptr<CommandList>> CommandList::Create(Device& device)
+    Result<std::unique_ptr<CommandList>> CommandList::Create(Device& device, QueueKind kind)
     {
         std::unique_ptr<CommandList> commands(new CommandList());
         ID3D12Device* d3d12_device = device.GetD3D12Device();
-        HRESULT hr =
-            d3d12_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commands->allocator));
+        HRESULT hr = d3d12_device->CreateCommandAllocator(kind == QueueKind::Compute ? D3D12_COMMAND_LIST_TYPE_COMPUTE
+                                                                                     : D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                                          IID_PPV_ARGS(&commands->allocator));
         if (FAILED(hr))
         {
             return std::unexpected(hr);
         }
-        hr = d3d12_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, commands->allocator.Get(), nullptr,
-                                             IID_PPV_ARGS(&commands->list));
+        hr = d3d12_device->CreateCommandList(
+            0, kind == QueueKind::Compute ? D3D12_COMMAND_LIST_TYPE_COMPUTE : D3D12_COMMAND_LIST_TYPE_DIRECT,
+            commands->allocator.Get(), nullptr, IID_PPV_ARGS(&commands->list));
         if (FAILED(hr))
         {
             return std::unexpected(hr);
@@ -78,6 +80,7 @@ namespace SDEngine::RenderHardwareInterface
     Result<void> CommandList::Begin()
     {
         this->emitted_barriers = 0;
+        this->bound_heap = nullptr;
         HRESULT hr = this->allocator->Reset();
         if (FAILED(hr))
         {
@@ -94,10 +97,26 @@ namespace SDEngine::RenderHardwareInterface
     Result<void> CommandList::Begin(ID3D12CommandAllocator& external_allocator)
     {
         this->emitted_barriers = 0;
+        this->bound_heap = nullptr;
         const HRESULT hr = this->list->Reset(&external_allocator, nullptr);
         if (FAILED(hr))
         {
             return std::unexpected(hr);
+        }
+        return {};
+    }
+
+    Result<void> CommandList::Restart(ID3D12CommandAllocator& reused_allocator)
+    {
+        const HRESULT hr = this->list->Reset(&reused_allocator, nullptr);
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        // Reset で記述子ヒープの結びが消える。フレームの初めに 1 回だけ結ぶ呼び出し側のために結び直す。
+        if (this->bound_heap != nullptr)
+        {
+            this->SetDescriptorHeaps(*this->bound_heap);
         }
         return {};
     }
@@ -423,6 +442,12 @@ namespace SDEngine::RenderHardwareInterface
     {
         const std::array<ID3D12DescriptorHeap*, 2> heaps = {heap.GetResourceHeap(), heap.GetSamplerHeap()};
         this->list->SetDescriptorHeaps(static_cast<UINT>(heaps.size()), heaps.data());
+        this->bound_heap = &heap;
+    }
+
+    const DescriptorHeap* CommandList::GetBoundDescriptorHeap() const noexcept
+    {
+        return this->bound_heap;
     }
 
     void CommandList::SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target)

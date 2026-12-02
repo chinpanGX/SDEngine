@@ -244,6 +244,12 @@ namespace SDEngine::App
             request.pix_capture_frame = 1;
         }
         request.barrier_mode = options.barrier_mode;
+        request.async_compute = options.async_compute;
+        std::string render_graph_dump;
+        if (options.dump_render_graph_path)
+        {
+            request.render_graph_dump = &render_graph_dump;
+        }
         request.render_scale = options.render_scale;
         request.upscaler = options.upscaler;
         // shortcut: SDK を同梱しないので、環境は既定（SDK 無し）で判定する。SDK を足したら初期化の結果から作る。
@@ -328,6 +334,24 @@ namespace SDEngine::App
                 return SDEngine::ExitCode::FAIL;
             }
             SDEngine::LogInfo(std::format("PIX のキャプチャを書いた: {}", captured->path.string()));
+        }
+
+        if (options.dump_render_graph_path)
+        {
+            // 最後のフレームの Render Graph（パスごとのキュー）を JSON に書く。
+            if (render_graph_dump.empty())
+            {
+                SDEngine::LogError("--dump-render-graph: このシーンは Render Graph で描かない");
+                return SDEngine::ExitCode::FAIL;
+            }
+            std::ofstream file(*options.dump_render_graph_path, std::ios::binary | std::ios::trunc);
+            file << render_graph_dump;
+            if (!file)
+            {
+                SDEngine::LogError(std::format("--dump-render-graph の JSON を書けない: {}",
+                                               options.dump_render_graph_path->string()));
+                return SDEngine::ExitCode::FAIL;
+            }
         }
 
         if (options.report_exposure_path)
