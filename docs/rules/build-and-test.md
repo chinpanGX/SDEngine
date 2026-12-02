@@ -40,6 +40,7 @@ UI 自動化では、本物のマウスとキーボードを使わない（利�
 ## 整形と clangd
 
 - 変更した C++ のファイルの整形: `pwsh -NoProfile -File Tools/Format-Changed.ps1`（`-Check` で書き換えずに確かめる。整形の要るファイルがあれば終了コード 1）。
+- 変更した行のコーディング規約の検査: `pwsh -NoProfile -File Tools/Test-CodeStyle.ps1`（`-Root <worktree>` で worktree を調べる。`-All` で全ファイルの全行を調べ、既存の違反も出す。違反があれば終了コード 1）。ID（`D-`、`FR-`、`NFR-`）、コメントの中の URL と作業の印（`TODO`、`shortcut:` など）、`kXxx` の形の定数、`Runtime/` でのスレッドの直接の生成、ヘッダの `#pragma once`、BOM、改行、`Tests/Check-SourceSize.ps1` の行数を見る。実装者は報告の前に実行し、違反を 0 にする（D-PH-68）。
 - clangd 用の `compile_commands.json`（Git に入れない）: `pwsh -NoProfile -File Tools/Gen-CompileCommands.ps1`。`.vcxproj` を変えたら作り直す。clangd の設定は `.clangd`。警告の基準は MSVC のビルドで、clangd の警告は L0 の判定に使わない。
 
 進め方（実装、動作検証、レビューの順とセッションの分担）は [docs/development-rules.md](../development-rules.md)。
