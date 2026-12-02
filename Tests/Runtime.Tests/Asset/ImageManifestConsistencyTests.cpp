@@ -51,16 +51,15 @@ TEST_CASE("every image in Tests/Images has a manifest entry and every entry has 
         {
             CHECK_FALSE(entry->approved);
         }
-        // 描くシーンがある（scene を省略したときは画像の名前）。Tests/Scenes のファイルか、TestScenes.cpp
-        // に登録した組み込みのシーンか、リポジトリの直下からの .scene のパス（Assets のデモ。FR-DEMO-02）。
+        // 描くシーンがある（scene を省略したときは画像の名前）。Runtime の FindTestScene が受け付けるのは、
+        // TestScenes.cpp に登録した名前か、リポジトリの直下からの .scene のパスだけ。Tests/Scenes に
+        // ファイルがあるだけでは描けないので、登録漏れを見逃さないよう、ファイルの有無では合格にしない。
         const std::string scene = entry->scene.empty() ? name : entry->scene;
         INFO("シーン: ", scene);
-        const bool is_file =
-            std::filesystem::exists(std::filesystem::path(SDENGINE_TESTS_DIR) / "Scenes" / (scene + ".scene"));
         const bool is_builtin = built_in_scenes.find("{\"" + scene + "\"") != std::string::npos;
         const bool is_repository_file =
             scene.ends_with(".scene") && std::filesystem::exists(SDEngine::Tests::FindRepositoryRoot() / scene);
-        CHECK((is_file || is_builtin || is_repository_file));
+        CHECK((is_builtin || is_repository_file));
         // 正解画像（kind が reference）は、テストが読む .pfm がある。
         if (entry->kind == "reference")
         {

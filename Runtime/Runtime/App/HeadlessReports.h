@@ -21,4 +21,11 @@ namespace SDEngine::App
                                                            const std::string& adapter_name,
                                                            const TestSceneRequest& request,
                                                            uint32_t debug_layer_messages);
+
+    // --report-exposure: 最後のフレームの自動露出の報告を JSON に書く。書けないときは理由を出して false。
+    bool WriteExposureReport(const std::filesystem::path& path, const ExposureReport& report);
+
+    // --capture: PNG を書き、線形の色があれば .pfm と、フレームごとの <名前>_fNN.pfm も書く。
+    // 書けないときは理由を出して false。
+    bool WriteCapture(const std::filesystem::path& path, const TestSceneImage& image);
 } // namespace SDEngine::App
