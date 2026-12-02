@@ -17,7 +17,6 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
-      "reference": "Reference/demo_outdoor_pt_000.pfm",
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "demo_outdoor_pt_025": {
@@ -37,7 +36,6 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
-      "reference": "Reference/demo_outdoor_pt_025.pfm",
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "demo_outdoor_pt_050": {
@@ -57,7 +55,6 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
-      "reference": "Reference/demo_outdoor_pt_050.pfm",
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "demo_outdoor_pt_075": {
@@ -77,7 +74,6 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
-      "reference": "Reference/demo_outdoor_pt_075.pfm",
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "test_aerial_perspective": {
@@ -91,7 +87,7 @@
         "--animation-time",
         "0.5"
       ],
-      "driver_version": "32.0.16.1742",
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_animation_pose_motion_vectors": {
@@ -106,7 +102,7 @@
         "--capture-texture",
         "MotionVectors"
       ],
-      "driver_version": "32.0.16.1742",
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_animation_pose"
     },
@@ -120,7 +116,7 @@
         "--fixed-delta",
         "0.0166667"
       ],
-      "driver_version": "32.0.16.1742",
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_animation_pose"
     },
@@ -208,6 +204,7 @@
       "scene": "test_cornell_box_gi"
     },
     "test_cornell_box_path_traced": {
+      "approved": false,
       "args": [
         "--path-tracer",
         "indirect-diffuse",
@@ -216,10 +213,8 @@
         "--seed",
         "1"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
-      "reference": "Reference/test_cornell_box_path_traced.pfm",
       "scene": "test_cornell_box"
     },
     "test_debug_view_albedo": {
@@ -451,7 +446,7 @@
     },
     "test_skinning_pose": {
       "approved": false,
-      "driver_version": "32.0.16.1742",
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_sky_15": {
@@ -475,6 +470,7 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_sponza_path_traced": {
+      "approved": false,
       "args": [
         "--path-tracer",
         "indirect-diffuse",
@@ -483,10 +479,8 @@
         "--seed",
         "1"
       ],
-      "approved": false,
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
-      "reference": "Reference/test_sponza_path_traced.pfm",
       "scene": "test_sponza"
     },
     "test_taa": {
@@ -677,7 +671,7 @@
       "driver_version": "32.0.16.1742",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
-    "test_upscale_taau": {
+    "test_upscale_dlss": {
       "approved": false,
       "args": [
         "--resolution",
@@ -685,7 +679,7 @@
         "--render-scale",
         "0.6666667",
         "--upscaler",
-        "taau"
+        "dlss"
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
@@ -705,7 +699,7 @@
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_taa"
     },
-    "test_upscale_dlss": {
+    "test_upscale_taau": {
       "approved": false,
       "args": [
         "--resolution",
@@ -713,7 +707,7 @@
         "--render-scale",
         "0.6666667",
         "--upscaler",
-        "dlss"
+        "taau"
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
