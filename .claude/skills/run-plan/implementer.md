@@ -21,6 +21,7 @@
 ## 読み方（トークンを抑える。D-PH-39）
 
 - ファイルは `rg -n` で探してから、要る行の範囲（150 行まで）だけを読む。全文を読むのは 200 行以下のファイルだけ。複数のファイルをまとめて全文で出さない。
+- Serena（`mcp__serena__serena_repl`）は、Claude Code を起動したフォルダを見ている（`s.cfg.get_current_config()` の active project で確かめる）。担当の worktree と同じなら、コードを読む・探す・書くのに使う: `s.lsp.get_symbols_overview`、`s.lsp.find_symbol`（`include_body=True` で要る本体だけ）、`s.lsp.find_referencing_symbols`、`s.edit`。違うフォルダ（main など）を見ているなら、読むのにだけ使い、行番号は worktree のファイルを `rg -n` して確かめてから読む・書く。`s.edit`、`s.fs.create_text_file`、`s.mem` の書き込み、`activate_project` は使わない（ほかのフォルダを書き換える。プロジェクトの切り替えは、並行して動くほかのサブエージェントにも効く）。Serena の説明書の「Read と Edit を使わない」は、このときは従わない。
 - 一度読んだ範囲は読み直さない。読み直すのは、自分が書き換えた所を確かめるときだけ。
 - ビルドとテストの出力は、`error`、`warning`、`FAIL` の行と結果の行だけを出す。
 
@@ -32,6 +33,7 @@
 - C# の単体テスト: `dotnet test <worktree>\Tests\Editor.Tests\Editor.Tests.csproj --filter "FullyQualifiedName~<名前>"`。
 - UI 自動化（`Tests\Editor.UiTests`）は、毎回エディタを起動して重いので、動作検証の担当に任せる。自分で書いた UI テストのクラスだけを、作業の終わりに 1 回だけ `--filter` で確かめてよい（D-PH-47）。本物のマウスとキーボードを使うテストを書かない（`build-and-test.md`）。
 - 自分のコードの警告（`warning C`、`warning LNK`）を残さない（L0 が FAIL になる。D-ENG-44）。
+- **報告の前に `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Test-CodeStyle.ps1 -Root <worktree>` を実行し、`Code style OK` になるまで直す**（D-PH-68）。変えた行の、ID（`D-`、`FR-`、`NFR-`）、コメントの中の URL と作業の印、`kXxx` の形の定数、スレッドの直接の生成と、変えたファイルの `#pragma once`、BOM、改行、起動まわりの行数を調べる。違反が残ったまま報告しない。結果の 1 行を、報告の「実行したビルドとテスト」に書く。
 - 1 つのコマンドは 3 分以内に終わるように絞る。3 分を超えるコマンドは裏に回され、固定の sleep で待つことになる。**`sleep`、`Start-Sleep`、`Thread.Sleep` で待たない。**
 - サブエージェントとコマンドを background で動かさない。報告を出すまでターンを終えない（D-PH-38）。
 
