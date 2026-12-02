@@ -21,6 +21,7 @@
 ## 読み方（トークンを抑える。D-PH-39）
 
 - ファイルは `rg -n` で探してから、要る行の範囲（150 行まで）だけを読む。全文を読むのは 200 行以下のファイルだけ。複数のファイルをまとめて全文で出さない。
+- Serena（`mcp__serena__serena_repl`）は、Claude Code を起動したフォルダを見ている（`s.cfg.get_current_config()` の active project で確かめる）。担当の worktree と同じなら、コードを読む・探す・書くのに使う: `s.lsp.get_symbols_overview`、`s.lsp.find_symbol`（`include_body=True` で要る本体だけ）、`s.lsp.find_referencing_symbols`、`s.edit`。違うフォルダ（main など）を見ているなら、読むのにだけ使い、行番号は worktree のファイルを `rg -n` して確かめてから読む・書く。`s.edit`、`s.fs.create_text_file`、`s.mem` の書き込み、`activate_project` は使わない（ほかのフォルダを書き換える。プロジェクトの切り替えは、並行して動くほかのサブエージェントにも効く）。Serena の説明書の「Read と Edit を使わない」は、このときは従わない。
 - 一度読んだ範囲は読み直さない。読み直すのは、自分が書き換えた所を確かめるときだけ。
 - ビルドとテストの出力は、`error`、`warning`、`FAIL` の行と結果の行だけを出す。
 

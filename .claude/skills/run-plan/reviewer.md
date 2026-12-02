@@ -20,6 +20,7 @@
 - 作業の計画 `<worktree>\docs\実装計画\<番号>_<名前>\<ID>.md` と、計画が指す仕様書の、その要件の受け入れ条件。
 - 差分が触るパスのルール（`CLAUDE.md` の表で当てはまる `docs/rules/` のファイル）。
 - 読み方: `rg -n` で探してから、要る範囲だけ。全文を読むのは 200 行以下のファイルだけ。
+- Serena（`mcp__serena__serena_repl`）は、Claude Code を起動したフォルダを見ている（`s.cfg.get_current_config()` の active project で確かめる）。担当の worktree と同じなら、コードを読む・探す・書くのに使う: `s.lsp.get_symbols_overview`、`s.lsp.find_symbol`（`include_body=True` で要る本体だけ）、`s.lsp.find_referencing_symbols`、`s.edit`。違うフォルダ（main など）を見ているなら、読むのにだけ使い、行番号は worktree のファイルを `rg -n` して確かめてから読む・書く。`s.edit`、`s.fs.create_text_file`、`s.mem` の書き込み、`activate_project` は使わない（ほかのフォルダを書き換える。プロジェクトの切り替えは、並行して動くほかのサブエージェントにも効く）。Serena の説明書の「Read と Edit を使わない」は、このときは従わない。
 
 ## 観点（`docs/development-rules.md` §3）
 
