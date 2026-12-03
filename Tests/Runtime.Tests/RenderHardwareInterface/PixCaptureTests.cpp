@@ -138,4 +138,22 @@ TEST_SUITE("RequiresPix")
         CHECK(size > 0);
         CHECK(elapsed <= std::chrono::seconds(10));
     }
+
+    // HUD を隠す呼び出しも DLL を読んだ直後に行うので、子プロセスのログで確かめる。見た目は自動では見ない。
+    TEST_CASE("PIX HUD is hidden after the capturer is loaded")
+    {
+        if (!PixCapture::FindCapturerPath())
+        {
+            std::fputs("PIX-SKIP: WinPixGpuCapturer.dll was not found\n", stdout);
+            return;
+        }
+        const std::filesystem::path runtime_exe = SDEngine::Tests::RuntimeExePath();
+        REQUIRE_MESSAGE(std::filesystem::exists(runtime_exe),
+                        "Runtime.exe がまだビルドされていない: " << runtime_exe.string());
+        const std::vector<std::string> arguments = {"--pix", "--scene", "test_triangle", "--frames", "2"};
+        const auto result = SDEngine::Tests::RunChildProcess(runtime_exe, arguments);
+        INFO(result.output);
+        REQUIRE(result.exit_code == 0);
+        CHECK(result.output.find("PIX の HUD を隠した") != std::string::npos);
+    }
 }
