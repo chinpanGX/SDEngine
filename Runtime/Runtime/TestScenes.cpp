@@ -1086,11 +1086,15 @@ namespace SDEngine
                                          profile.error().message));
                     return std::unexpected(E_FAIL);
                 }
+                // Volume の m_Profile はパスか GUID（エディタで保存したシーンは GUID）。表にあれば GUID でも引く。
+                const std::optional<Asset::AssetGuid> guid = registry.FindGuid(options.volume_profile);
                 // extract はこの関数より長く残るので、Profile は関数に持たせる。
-                extract.volume_profiles =
-                    [reference = std::string(options.volume_profile),
-                     loaded = std::make_shared<const RenderPipeline::VolumeProfile>(std::move(*profile))](
-                        std::string_view asked) { return asked == reference ? loaded.get() : nullptr; };
+                extract.volume_profiles = [reference = std::string(options.volume_profile),
+                                           guid_text = guid ? guid->ToString() : std::string(),
+                                           loaded = std::make_shared<const RenderPipeline::VolumeProfile>(
+                                               std::move(*profile))](std::string_view asked) {
+                    return asked == reference || (!guid_text.empty() && asked == guid_text) ? loaded.get() : nullptr;
+                };
             }
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
             extract.scene.ambient = options.ambient;
@@ -2375,8 +2379,8 @@ namespace SDEngine
 
         // --scene に .scene のパスを渡したときに開く、テストシーンでないシーン（デモ。例:
         // Assets/Scenes/demo_outdoor.scene）。相対パスはリポジトリ直下から引き、資材は Assets/ の下を全部走査する。
-        // shortcut: Volume Profile は、シーンと同じ名前の .volumeprofile（あれば）だけを引く。シーンが別の Profile を
-        // 指すようになったら、シーンの Volume の m_Profile から読む。
+        // Volume Profile は、シーンと同じ名前の .volumeprofile（あれば）だけを読み、m_Profile のパスか GUID がそれと
+        // 合うときに使う。シーンが別の Profile を指すようになったら、m_Profile から資材の表で引いて読む。
         Result<TestSceneImage> RenderSceneFile(Rhi::Device& device, const TestSceneRequest& request)
         {
             if (!request.scene_file)

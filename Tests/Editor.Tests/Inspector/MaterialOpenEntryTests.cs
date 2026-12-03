@@ -25,6 +25,21 @@ public class MaterialOpenEntryTests
     }
 
     [Fact]
+    public void Reference_catalog_names_a_mat_referenced_by_its_main_object_file_id()
+    {
+        // .mat の参照は .meta の mainObjectFileID（2100000）で書く。Missing にせず、ファイルの名前を出す。
+        using var project = new AssetProject();
+        project.Write("Assets/Floor.mat", "x");
+        project.Database.Refresh();
+        var catalog = new AssetReferenceCatalog(project.Database, new PhysicalAssetFileSystem(project.Root));
+        var guid = project.Guid("Assets/Floor.mat").ToString();
+
+        Assert.Equal("Floor", catalog.FindName(new System.Text.Json.Nodes.JsonObject { ["guid"] = guid, ["fileID"] = 2100000L }));
+        Assert.Equal("Floor", catalog.FindName(new System.Text.Json.Nodes.JsonObject { ["guid"] = guid, ["fileID"] = 0L }));
+        Assert.Null(catalog.FindName(new System.Text.Json.Nodes.JsonObject { ["guid"] = guid, ["fileID"] = 12345L }));
+    }
+
+    [Fact]
     public void Materials_element_opens_the_mat_in_the_material_inspector_only_for_a_mat_file()
     {
         using var rig = new ReferenceRig("""

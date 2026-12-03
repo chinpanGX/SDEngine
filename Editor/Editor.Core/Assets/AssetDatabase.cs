@@ -92,6 +92,23 @@ public sealed class AssetDatabase
         }
     }
 
+    /// <summary>
+    /// アセットの <c>.meta</c> の <c>mainObjectFileID</c>（<c>.mat</c> の 2100000 など。NativeFormatImporter が書く）。
+    /// <c>.meta</c> が無い、読めない、値が無いときは null。
+    /// </summary>
+    public long? GetMainObjectFileId(string path)
+    {
+        var metaPath = FullPath(path + MetaFile.MetaExtension);
+        try
+        {
+            return File.Exists(metaPath) ? MetaFile.Read(File.ReadAllText(metaPath)).MainObjectFileId : null;
+        }
+        catch (Exception exception) when (exception is MetaFileException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>パスの書き方をそろえる（前後の空白を取り、<c>\</c> を <c>/</c> にする）。</summary>
     public static string Normalize(string path)
     {
