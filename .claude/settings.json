@@ -14,5 +14,18 @@
       "PowerShell(git push*)",
       "PowerShell(git -C * push*)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -File .claude/hooks/block-git-push.ps1"
+          }
+        ]
+      }
+    ]
   }
 }
