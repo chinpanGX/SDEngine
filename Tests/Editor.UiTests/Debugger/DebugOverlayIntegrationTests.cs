@@ -121,9 +121,10 @@ public sealed class DebugOverlayIntegrationTests
                 DebugOverlayChanged.MessageType, message => message.Visible, s_wait);
             Assert.Equal(GameViewId, shown.ViewId);
 
-            // 最初にフォーカスが置かれるのは操作できる要素を持つ最初のパネル（GI）なので、Ctrl+Shift+Tab で Lighting のウィンドウに移す。
+            // 最初にフォーカスが置かれるのは操作できる要素を持つ最初のパネル（GI）。初めて出したときは、ウィンドウを作るのと同じフレームで
+            // フォーカスするので、ウィンドウの切り替えの順は作った順（名前の順）のまま、GI の次が Lighting になる。Ctrl+Shift+Tab で Lighting に移す。
             await Press(KeyTab, ctrl: true, shift: true);
-            await Press(KeyTab); // Lighting の最初の操作できる要素（view の Combo）に移る
+            // 切り替えたウィンドウでは、最初の操作できる要素（view の Combo）にフォーカスが置かれるので、Tab は押さない。
             await Press(KeySpace); // Combo を開く（今の None にフォーカスがある）
             await Press(KeyDown); // Lighting Only に移る
             await Press(KeySpace); // 選ぶ
