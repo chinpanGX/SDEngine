@@ -101,9 +101,8 @@ namespace PathTracerTestSupport
         void CheckIndirectDiffuseAgainstReference(const char* label)
         {
             Tests::DeferredFixture fixture(WIDTH, HEIGHT);
-            if (!fixture.SupportsRayQuery())
+            if (fixture.SkipWithoutRaytracing())
             {
-                MESSAGE("DXR Tier 1.1 が無いので SKIP した");
                 return;
             }
             ScgiVolume volume;
@@ -127,18 +126,19 @@ namespace PathTracerTestSupport
 
     // 受け入れ条件 1。Resolve の出力 × アルベド / π は、間接拡散だけのモードの出力と同じ量（Deferred Lighting が
     // E / π に拡散色を掛ける）なので、その出力で測る（Resolve の出力は DeferredRenderer の中にあり、外から読めない）。
-    TEST_CASE("resolved SCGI matches the path traced indirect diffuse within 15%")
+    TEST_CASE("resolved SCGI matches the path traced indirect diffuse within 15%" *
+              doctest::test_suite("RequiresRaytracing"))
     {
         CheckIndirectDiffuseAgainstReference("scgi vs path tracer");
     }
 
     // 受け入れ条件 2。普段のライティングの Scene Color の、画素ごとの標準偏差 / 平均の平均。
-    TEST_CASE("SCGI is temporally stable with a still camera over 60 frames")
+    TEST_CASE("SCGI is temporally stable with a still camera over 60 frames" *
+              doctest::test_suite("RequiresRaytracing"))
     {
         Tests::DeferredFixture fixture(WIDTH, HEIGHT);
-        if (!fixture.SupportsRayQuery())
+        if (fixture.SkipWithoutRaytracing())
         {
-            MESSAGE("DXR Tier 1.1 が無いので SKIP した");
             return;
         }
         ScgiVolume volume;
@@ -162,7 +162,8 @@ namespace PathTracerTestSupport
     }
 
     // 受け入れ条件 4。DeferredLightingMode::IndirectDiffuseOnly の Scene Color（FR-DBG-11 の GI Only と同じモード）。
-    TEST_CASE("GI-only lighting matches the path traced indirect diffuse within 15%")
+    TEST_CASE("GI-only lighting matches the path traced indirect diffuse within 15%" *
+              doctest::test_suite("RequiresRaytracing"))
     {
         CheckIndirectDiffuseAgainstReference("scgi gi-only vs path tracer");
     }

@@ -42,7 +42,8 @@ namespace SDEngine::Asset
                                           .driver_version = value.at("driver_version").get<std::string>(),
                                           .args = value.value("args", std::vector<std::string>{}),
                                           .scene = value.value("scene", std::string{}),
-                                          .kind = value.value("kind", std::string{})};
+                                          .kind = value.value("kind", std::string{}),
+                                          .requires_raytracing = value.value("requires_raytracing", false)};
             }
         }
         catch (const std::bad_alloc&)
@@ -78,6 +79,10 @@ namespace SDEngine::Asset
                 if (!entry.kind.empty())
                 {
                     images[name]["kind"] = entry.kind;
+                }
+                if (entry.requires_raytracing)
+                {
+                    images[name]["requires_raytracing"] = true;
                 }
             }
             const nlohmann::json json = {{"images", images}};

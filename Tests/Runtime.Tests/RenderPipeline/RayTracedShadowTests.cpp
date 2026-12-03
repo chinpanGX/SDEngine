@@ -9,6 +9,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/RaytracingSupport.h"
 #include "Asset/BuiltinAssets.h"
 #include "Common/AllocationCounter.h"
 #include "Common/GpuTestContext.h"
@@ -120,13 +121,13 @@ namespace
     };
 }
 
-TEST_CASE("[rt] ray traced shadows match a CPU reference and the cascaded shadow map")
+TEST_CASE("[rt] ray traced shadows match a CPU reference and the cascaded shadow map" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     Rhi::Device& device = gpu.GetDevice();
-    if (!Rhi::SupportsRayQuery(device))
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
 

@@ -21,6 +21,7 @@
 #include "Asset/AssetRegistry.h"
 #include "Asset/BuiltinAssets.h"
 #include "Common/AllocationCounter.h"
+#include "Common/RaytracingSupport.h"
 #include "Common/TestData.h"
 #include "Core/Math.h"
 #include "RenderGraph/GpuTimer.h"
@@ -202,10 +203,11 @@ namespace SDEngine::Tests
             this->renderer->SetLightingMode(mode);
         }
 
-        // DXR Tier 1.1（インラインのレイクエリ）があるか（SCGI のテストの SKIP の判定）。
-        [[nodiscard]] bool SupportsRayQuery() const noexcept
+        // DXR Tier 1.1（インラインのレイクエリ）が無いときは「RT-SKIP: <理由>」の行を出して true を返す
+        // （SCGI のテストの SKIP の判定。テストはそこで終える）。
+        [[nodiscard]] bool SkipWithoutRaytracing() const
         {
-            return RenderHardwareInterface::SupportsRayQuery(*this->device);
+            return SDEngine::Tests::SkipWithoutRaytracing(*this->device);
         }
 
         // Render Pipeline Asset の Default Profile の引き先（DeferredRenderer に渡す）。

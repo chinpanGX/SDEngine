@@ -17,6 +17,7 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
+      "requires_raytracing": true,
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "demo_outdoor_pt_025": {
@@ -36,6 +37,7 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
+      "requires_raytracing": true,
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "demo_outdoor_pt_050": {
@@ -55,6 +57,7 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
+      "requires_raytracing": true,
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "demo_outdoor_pt_075": {
@@ -74,6 +77,7 @@
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "kind": "reference",
+      "requires_raytracing": true,
       "scene": "Assets/Scenes/demo_outdoor.scene"
     },
     "test_aerial_perspective": {
@@ -149,6 +153,7 @@
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true,
       "scene": "test_cornell_box_gi"
     },
     "test_cornell_box_gi_gi_only": {
@@ -161,6 +166,7 @@
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true,
       "scene": "test_cornell_box_gi"
     },
     "test_cornell_box_gi_patch_age": {
@@ -173,6 +179,7 @@
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true,
       "scene": "test_cornell_box_gi"
     },
     "test_cornell_box_gi_rays": {
@@ -189,6 +196,7 @@
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true,
       "scene": "test_cornell_box_gi"
     },
     "test_cornell_box_gi_sample_count": {
@@ -201,6 +209,7 @@
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true,
       "scene": "test_cornell_box_gi"
     },
     "test_cornell_box_path_traced": {
@@ -215,6 +224,7 @@
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true,
       "scene": "test_cornell_box"
     },
     "test_debug_view_albedo": {
@@ -427,7 +437,8 @@
     "test_rt_shadow": {
       "approved": false,
       "driver_version": "32.0.16.2114",
-      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
+      "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true
     },
     "test_shadows": {
       "approved": false,
@@ -481,6 +492,7 @@
       ],
       "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
+      "requires_raytracing": true,
       "scene": "test_sponza"
     },
     "test_taa": {

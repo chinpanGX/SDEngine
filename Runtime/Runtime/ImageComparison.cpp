@@ -142,12 +142,13 @@ namespace SDEngine
                                      static_cast<uint32_t>(saved.error())));
                 return ExitCode::BAD_ARGUMENTS;
             }
-            // 引数とシーンは、マニフェストにある項目のものを残す。
+            // 引数とシーンと RT を使う印は、マニフェストにある項目のものを残す。
             auto new_entry = MakeCurrentEntry(gpu_name, driver_version);
             if (const auto old_entry = manifest->Find(name))
             {
                 new_entry.args = old_entry->args;
                 new_entry.scene = old_entry->scene;
+                new_entry.requires_raytracing = old_entry->requires_raytracing;
             }
             manifest->Set(name, std::move(new_entry));
             if (!manifest->Save(manifest_path))

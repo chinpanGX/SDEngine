@@ -9,6 +9,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/RaytracingSupport.h"
 #include "Asset/BuiltinAssets.h"
 #include "Asset/ModelData.h"
 #include "Common/AllocationCounter.h"
@@ -237,13 +238,12 @@ namespace
     const auto RECORD_NOTHING = [](Rhi::CommandList&) {};
 }
 
-TEST_CASE("the skinned BLAS is updated exactly once per pose change")
+TEST_CASE("the skinned BLAS is updated exactly once per pose change" * doctest::test_suite("RequiresRaytracing"))
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     Rhi::Device& device = gpu.GetDevice();
-    if (!Rhi::SupportsRayQuery(device))
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
     Rig rig(gpu, 16);
@@ -288,13 +288,13 @@ TEST_CASE("the skinned BLAS is updated exactly once per pose change")
     CHECK(device.GetDebugMessageCount() == 0);
 }
 
-TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinned mesh (provisional)")
+TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinned mesh (provisional)" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     Rhi::Device& device = gpu.GetDevice();
-    if (!Rhi::SupportsRayQuery(device))
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
 
@@ -475,12 +475,12 @@ TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinn
 
 // 本番の描画（DeferredRenderer）で SCGI を有効にすると、スキニングしたメッシュの BLAS の更新が、ポーズの変わった
 // フレームにだけ登録される。
-TEST_CASE("the deferred renderer registers the BlasUpdate pass only on frames where the pose changed")
+TEST_CASE("the deferred renderer registers the BlasUpdate pass only on frames where the pose changed" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     SDEngine::Tests::DeferredFixture fixture(320, 180);
-    if (!fixture.SupportsRayQuery())
+    if (fixture.SkipWithoutRaytracing())
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
     VolumeProfile profile;

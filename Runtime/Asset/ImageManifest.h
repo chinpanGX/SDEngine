@@ -24,6 +24,8 @@ namespace SDEngine::Asset
         // 画像の種類。省略（空）は L2 で描き直して比べる画像。"reference" は L2 で描き直さず、テストが読むだけの
         // 正解画像（パストレーサの .pfm と、その表示用の PNG。FR-DEMO-02 の決めたこと 5）。
         std::string kind;
+        // DXR Tier 1.1 を使う画像か。true の画像は、満たさない PC の L2 で理由付きの SKIP になる。省略は false。
+        bool requires_raytracing = false;
     };
 
     class ImageManifest

@@ -5,6 +5,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/RaytracingSupport.h"
 #include "Common/GpuTestContext.h"
 #include "Core/Log.h"
 #include "RenderHardwareInterface/AccelerationStructure.h"
@@ -31,13 +32,13 @@ namespace
 }
 
 // DXR Tier 1.1 が無い PC では、理由を出して何もしない（FR-GI-01 の決めたこと 7）。
-TEST_CASE("[rt] rays through a BLAS and TLAS hit a single triangle only inside it")
+TEST_CASE("[rt] rays through a BLAS and TLAS hit a single triangle only inside it" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     Rhi::Device& device = gpu.GetDevice();
-    if (!Rhi::SupportsRayQuery(device))
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
 

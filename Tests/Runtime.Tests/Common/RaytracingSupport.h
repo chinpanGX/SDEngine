@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdio>
 #include <optional>
 #include <string>
 
@@ -31,5 +32,16 @@ namespace SDEngine::Tests
                    std::to_string(static_cast<uint32_t>(device.GetRaytracingTier())) + ")";
         }
         return std::nullopt;
+    }
+
+    // RT を使うテストの先頭で呼ぶ。回せないときは「RT-SKIP: <理由>」の行を出して true を返す（テストはそこで終える）。
+    [[nodiscard]] inline bool SkipWithoutRaytracing(const RenderHardwareInterface::Device& device)
+    {
+        const std::optional<std::string> reason = GetRaytracingSkipReason(device);
+        if (reason)
+        {
+            std::fputs(("RT-SKIP: " + *reason + "\n").c_str(), stdout);
+        }
+        return reason.has_value();
     }
 } // namespace SDEngine::Tests
