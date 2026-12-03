@@ -75,5 +75,10 @@
                           AutomationProperties.AutomationId="SceneViewGizmos_Volume" />
             </MenuItem>
         </Menu>
+
+        <!-- Stats（FPS、CPU / GPU 時間）の表示。既定はオフで、保存しない。変えたら SceneViewOptions が SetViewOptions.showStats を送る。 -->
+        <ToggleButton Content="Stats" IsChecked="{Binding ShowStats}" Margin="12,0,0,0"
+                      Style="{DynamicResource ThemedToggleButton}" Padding="4,0" VerticalAlignment="Center"
+                      AutomationProperties.AutomationId="SceneViewStatsToggle" />
     </StackPanel>
 </UserControl>

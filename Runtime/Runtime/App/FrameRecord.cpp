@@ -171,13 +171,9 @@ namespace SDEngine::App
                 return;
             }
             const auto& render_scene = GetRenderExtractContext().scene;
-            // Gizmos メニューの Grid、Icons、Volume。オフなら描かない。
-            const RenderPipeline::EditorOverlayOptions overlay_options{
-                .draw_grid = view_options.show_grid,
-                .draw_icons = view_options.show_icons,
-                .draw_volumes = view_options.show_volume,
-                .stats = &context.debug.frame_stats,
-                .imgui_client = context.view_tools.gizmo ? &*context.view_tools.gizmo : nullptr};
+            const RenderPipeline::EditorOverlayOptions overlay_options =
+                EditorLink::MakeSceneOverlayOptions(view_options, context.debug.frame_stats,
+                                                    context.view_tools.gizmo ? &*context.view_tools.gizmo : nullptr);
             render.scene_view->overlay->RenderOverlay(render_scene, render.scene_view->library.GetGpuModels(),
                                                       *render.scene_view->renderer, back_buffer,
                                                       *render.scene_view->depth, overlay_options);

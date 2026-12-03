@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include "Core/FrameStats.h"
 #include "EditorLink/ViewCameraService.h"
 #include "EditorLink/ViewOptions.h"
 
@@ -126,4 +127,23 @@ TEST_CASE("The render mode survives the message round trip")
     REQUIRE(read);
     CHECK(read->render_mode.draw_mode == SDEngine::RenderPipeline::DrawMode::Wireframe);
     CHECK(read->render_mode.debug_view_mode == SDEngine::RenderPipeline::DebugViewMode::Albedo);
+}
+
+TEST_CASE("Stats of the Scene View is off by default and follows SetViewOptions")
+{
+    ViewOptions options;
+    CHECK_FALSE(options.show_stats);
+    SetViewOptions message;
+    message.show_stats = true;
+    options.Apply(message);
+    CHECK(options.show_stats);
+}
+
+TEST_CASE("The Scene View passes Stats to the Editor Overlay only when show_stats is true")
+{
+    SDEngine::FrameStats stats;
+    ViewOptions options;
+    CHECK(SDEngine::EditorLink::MakeSceneOverlayOptions(options, stats, nullptr).stats == nullptr);
+    options.show_stats = true;
+    CHECK(SDEngine::EditorLink::MakeSceneOverlayOptions(options, stats, nullptr).stats == &stats);
 }
