@@ -98,7 +98,8 @@ public sealed class AssetReferenceCatalog
         {
             return null;
         }
-        if (fileId == AssetDragData.MainAssetFileId)
+        // .mat などは、.meta の mainObjectFileID で参照する（Unity と同じ）。
+        if (fileId == AssetDragData.MainAssetFileId || fileId == _database.GetMainObjectFileId(path))
         {
             return Path.GetFileNameWithoutExtension(path);
         }
