@@ -22,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh -NoProfile -File .claude/hooks/block-git-push.ps1"
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-git-push.sh\""
           }
         ]
       }
