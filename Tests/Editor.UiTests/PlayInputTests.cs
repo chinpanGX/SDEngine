@@ -12,8 +12,9 @@ public sealed class PlayInputTests
     private const string ClipSwitchLog = "Animator: Character clip -> 1";
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(30);
 
-    // test_play_input.scene の行は、そのシーンを作る要件（再生中の入力）で足す。
+    // デモのシーンの資材に頼らずに確かめるための専用のシーンと、デモのシーンの両方で回す。
     [GpuDesktopTheory]
+    [InlineData("Tests/Scenes/test_play_input.scene")]
     [InlineData("Assets/Scenes/demo_outdoor.scene")]
     public void PressingTwoInGameViewSwitchesCurrentClipToOne(string scene)
     {
