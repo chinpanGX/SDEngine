@@ -116,6 +116,16 @@ namespace SDEngine::RenderHardwareInterface
             return false;
         }
         LogInfo(std::format("PIX のキャプチャ用 DLL を読み込んだ: {}", path->string()));
+        // DLL がビューに重ねる HUD は描画の確認の邪魔なので隠す。失敗してもキャプチャは使える。
+        const HRESULT hud_result = PIXSetHUDOptions(PIX_HUD_SHOW_ON_NO_WINDOWS);
+        if (SUCCEEDED(hud_result))
+        {
+            LogInfo("PIX の HUD を隠した");
+        }
+        else
+        {
+            LogWarning(std::format("PIX の HUD を隠せない（HRESULT 0x{:08X}）", static_cast<uint32_t>(hud_result)));
+        }
         this->available = true;
         return true;
     }

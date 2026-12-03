@@ -29,6 +29,7 @@ public sealed class SceneViewToolbarViewModel : ObservableObject
             OnPropertyChanged(nameof(ShowGrid));
             OnPropertyChanged(nameof(ShowIcons));
             OnPropertyChanged(nameof(ShowVolume));
+            OnPropertyChanged(nameof(ShowStats));
             OnPropertyChanged(nameof(SelectedDrawMode));
             OnPropertyChanged(nameof(SelectedDebugViewMode));
         };
@@ -46,6 +47,13 @@ public sealed class SceneViewToolbarViewModel : ObservableObject
 
     /// <summary>Snap ボタンの文字（移動の刻み。例 <c>Snap 0.25</c>）。</summary>
     public string SnapButtonText => string.Create(CultureInfo.InvariantCulture, $"Snap {Snap.MoveStep:0.###}");
+
+    /// <summary>ツールバーの Stats のトグル（既定はオフ）。</summary>
+    public bool ShowStats
+    {
+        get => _options.ShowStats;
+        set => _options.ShowStats = value;
+    }
 
     /// <summary>Gizmos メニューの Grid（チェックに結ぶ）。</summary>
     public bool ShowGrid

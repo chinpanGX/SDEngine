@@ -1,3 +1,4 @@
+using FlaUI.Core.Definitions;
 using Xunit;
 
 namespace SDEngine.Editor.UiTests.SceneView;
@@ -73,6 +74,21 @@ public sealed class SceneViewUiTests
         Assert.InRange(Math.Abs(after.Height - host.Height), 0, 1);
         // 大きさを変えたあとも、描き先は 1 つのまま（つなぎ直していない）。
         Assert.Equal("attach=1;detach=0", view.Status());
+        app.CloseNormally();
+    }
+
+    [GpuDesktopFact]
+    public void StatsToggleExistsAndTurnsOn()
+    {
+        using var settings = TempFolder.Create();
+        using var app = EditorApp.LaunchWithGpuRuntime(settings.Path);
+        SceneViewElements.Open(app);
+        var toggle = app.FindElementAnywhere("SceneViewStatsToggle") ?? throw new InvalidOperationException("Stats のトグルが無い");
+
+        Assert.Equal(ToggleState.Off, toggle.Patterns.Toggle.Pattern.ToggleState.Value);
+        // 本物のマウスは使わず、Toggle のパターンで押す。
+        toggle.Patterns.Toggle.Pattern.Toggle();
+        Assert.Equal(ToggleState.On, toggle.Patterns.Toggle.Pattern.ToggleState.Value);
         app.CloseNormally();
     }
 }

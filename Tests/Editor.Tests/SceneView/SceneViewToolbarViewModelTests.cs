@@ -62,6 +62,19 @@ public sealed class SceneViewToolbarViewModelTests
     }
 
     [Fact]
+    public void StatsIsOffByDefaultAndToggleSendsShowStats()
+    {
+        var (channel, view) = Build();
+        Assert.False(view.Toolbar.ShowStats);
+
+        view.Toolbar.ShowStats = true;
+        Assert.True(channel.LastSent<SetViewOptions>().ShowStats);
+
+        view.Toolbar.ShowStats = false;
+        Assert.False(channel.LastSent<SetViewOptions>().ShowStats);
+    }
+
+    [Fact]
     public void ASpeedOutsideTheRangeIsRoundedIntoIt()
     {
         var (channel, view) = Build();

@@ -774,8 +774,9 @@ namespace SDEngine::EditorLink
         ViewSnap snap;
         ViewGizmos gizmos;
         RenderMode render_mode;
-        // Game View の設定。aspect は "free"、"16:9"、"16:10"、"4:3"。resolution の 0 は Panel。
+        // Game View と Scene View の Stats。
         bool show_stats = false;
+        // Game View の設定。aspect は "free"、"16:9"、"16:10"、"4:3"。resolution の 0 は Panel。
         std::string aspect = "free";
         ViewResolution resolution;
     };

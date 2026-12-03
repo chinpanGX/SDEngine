@@ -23,6 +23,7 @@ public sealed class SceneViewOptions
     private bool _showGrid = true;
     private bool _showIcons = true;
     private bool _showVolume = true;
+    private bool _showStats;
     private DrawMode _drawMode = DrawMode.Shaded;
     private DebugViewMode _debugViewMode = DebugViewMode.None;
 
@@ -92,6 +93,13 @@ public sealed class SceneViewOptions
     {
         get => _showVolume;
         set => SetGizmo(ref _showVolume, value);
+    }
+
+    /// <summary>ツールバーの Stats。既定はオフ。変えたら、今の値をすべて送る。</summary>
+    public bool ShowStats
+    {
+        get => _showStats;
+        set => SetGizmo(ref _showStats, value);
     }
 
     /// <summary>描画モード（Shaded、Wireframe、Shaded Wireframe）。変えたら、今の値をすべて送る。</summary>
@@ -188,6 +196,7 @@ public sealed class SceneViewOptions
                 Snap = _snap,
                 Gizmos = new ViewGizmos { Grid = _showGrid, Icons = _showIcons, Volume = _showVolume },
                 RenderMode = new RenderMode { DrawMode = _drawMode, DebugViewMode = _debugViewMode },
+                ShowStats = _showStats,
             }));
     }
 }
