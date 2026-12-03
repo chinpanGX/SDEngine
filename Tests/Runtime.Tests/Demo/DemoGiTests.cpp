@@ -109,7 +109,8 @@ namespace
 // SCGI はインラインのレイクエリで描くので、RT のテストである。DXR Tier 1.1 が無いと Runtime.exe は SCGI を
 // 何も言わずに外し、間接光が 0 のまま正解と比べることになる。先に確かめ、回せなければ「RT-SKIP:」の行を出して
 // 終える。スイート RequiresRaytracing には入れない（RunTests.bat が demo-gi の行を別に持つため）。
-TEST_CASE("demo scene indirect light follows each fixed time of day")
+// RT の印 [rt] は名前の末尾に付ける（RunTests.bat が名前の先頭「demo scene indirect light*」で絞るため）。
+TEST_CASE("demo scene indirect light follows each fixed time of day [rt]")
 {
     {
         // 判定のためだけのデバイス。Runtime.exe を起こす前に放す。
