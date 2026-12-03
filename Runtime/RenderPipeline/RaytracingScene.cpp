@@ -266,8 +266,7 @@ namespace SDEngine::RenderPipeline
                                                          std::span<const GpuModel> models, MaterialCache* materials,
                                                          const SkinningPass& skinning)
     {
-        // Update が最初に update_count を進めるので、このあとの Update の番号は +1。同じフレームの 2 回目の
-        // 呼び出しを refreshed_at で見分ける。
+        // Update が最初に update_count を進めるので、このあとの Update の番号は +1。
         const uint64_t frame = this->update_count + 1;
         uint32_t pending = 0;
         for (uint32_t item_index = 0; item_index < scene.meshes.size(); ++item_index)
@@ -313,7 +312,10 @@ namespace SDEngine::RenderPipeline
                                                      return a.primitive == b.primitive && a.indices == b.indices &&
                                                             a.index_count == b.index_count;
                                                  });
-            if (same && (found->second.refreshed_at == frame || !skinning.IsDeformedThisFrame(item_index)))
+            // ポーズの版の番号で比べるので、BLAS を更新しないあいだ（SCGI が無効のフレーム）に変わったポーズも、
+            // 次に呼ばれたときに拾う。同じフレームの 2 回目の呼び出しは、番号が同じなので何もしない。
+            const uint64_t pose_version = skinning.GetPoseVersion(item_index);
+            if (same && found->second.pose_version == pose_version)
             {
                 continue;
             }
@@ -364,7 +366,7 @@ namespace SDEngine::RenderPipeline
                 entry.last_used = frame;
             }
             ++entry.update_count;
-            entry.refreshed_at = frame;
+            entry.pose_version = pose_version;
         }
         return pending;
     }

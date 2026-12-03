@@ -96,9 +96,9 @@ namespace SDEngine::RenderPipeline
         return static_cast<uint32_t>(this->dispatches.size());
     }
 
-    bool SkinningPass::IsDeformedThisFrame(uint32_t item_index) const noexcept
+    uint64_t SkinningPass::GetPoseVersion(uint32_t item_index) const noexcept
     {
-        return item_index < this->instances.size() && this->instances[item_index].pending_upload;
+        return item_index < this->instances.size() ? this->instances[item_index].pose_version : 0;
     }
 
     const SkinnedVertexHistory* SkinningPass::FindHistory(uint32_t item_index, uint32_t primitive_index) const
@@ -250,6 +250,7 @@ namespace SDEngine::RenderPipeline
             instance.last_bones.assign(bones.begin(), bones.end());
             instance.has_last = true;
             instance.pending_upload = true;
+            instance.pose_version = ++this->pose_counter;
             ring_bytes += bones.size_bytes();
         }
         if (ring_bytes == 0)

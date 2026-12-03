@@ -516,5 +516,19 @@ TEST_CASE("the deferred renderer registers the BlasUpdate pass only on frames wh
     scene.bone_matrices = MakeBones(0.9f);
     CHECK(updated_blas());
     CHECK_FALSE(updated_blas());
+
+    // SCGI を無効にしているあいだにポーズが変わっても、有効に戻した最初のフレームで BLAS を今のポーズにする
+    // （戻したフレームは骨が動いていないので、変形のパスは無い）。
+    const auto set_scgi = [&](SurfaceCacheState state) {
+        gi.state.value = state;
+        manager.Update(stack, std::span<const VolumeInput>(&input, 1), Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
+    };
+    set_scgi(SurfaceCacheState::Disabled);
+    scene.bone_matrices = MakeBones(0.5f);
+    CHECK_FALSE(updated_blas());
+    set_scgi(SurfaceCacheState::Enabled);
+    CHECK(updated_blas());
+    CHECK(std::ranges::count(fixture.GetExecutedPassNames(), "Skinning") == 0);
+    CHECK_FALSE(updated_blas());
     CHECK(fixture.GetDebugMessageCount() == 0);
 }

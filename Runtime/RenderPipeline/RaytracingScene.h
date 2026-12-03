@@ -71,9 +71,12 @@ namespace SDEngine::RenderPipeline
         // --- スキニングしたメッシュの BLAS（FR-GI-06）---
         // スキンのあるメッシュ項目（RenderMeshItem::bone_count > 0）ごとに、変形後の頂点バッファ（SkinningPass）から
         // BLAS を 1 つ持つ（プリミティブごとに 1 ジオメトリ。ALLOW_UPDATE | PREFER_FAST_BUILD）。
-        // 初めて見た項目は構築し、ポーズが変わったフレーム（SkinningPass が変形し直したフレーム）だけ refit を
-        // 1 回行う。構築も refit も、更新 1 回と数える。Skinning のパスの実行のあと、Update（TLAS の構築）の前に
-        // 呼ぶ（BlasUpdatePass が呼ぶ）。同じフレームに 2 回呼んでも、2 回目は何もしない。
+        // 初めて見た項目は構築し、ポーズの版の番号（SkinningPass::GetPoseVersion）が、前に構築か refit したときと
+        // 違うときだけ refit を 1 回行う。構築も refit も、更新 1 回と数える。
+        //
+        // Skinning のパスの実行のあと、Update（TLAS の構築）の前に呼ぶ（BlasUpdatePass が呼ぶ）。
+        // 同じフレームに 2 回呼んでも、2 回目は何もしない。
+        //
         // Update は、この BLAS がある項目を 1 つのインスタンスにし、インスタンスの表でジオメトリの数だけ続いた行を
         // 使う（行番号は InstanceID() + GeometryIndex()。ほかのメッシュは 1 ジオメトリなので InstanceID() のまま）。
         // 変形後の頂点バッファが無いプリミティブは、今までどおりバインド姿勢の BLAS にする。
@@ -117,8 +120,9 @@ namespace SDEngine::RenderPipeline
             std::vector<SkinnedGeometry> geometries;
             // 構築と refit の回数。
             uint64_t update_count = 0;
-            // 最後に構築か refit したときと、最後に TLAS へ入れたときの RaytracingScene::update_count。
-            uint64_t refreshed_at = 0;
+            // 最後に構築か refit したときの、ポーズの版の番号（SkinningPass::GetPoseVersion）。
+            uint64_t pose_version = 0;
+            // 最後に TLAS へ入れたときの RaytracingScene::update_count。
             uint64_t last_used = 0;
         };
         // commands が nullptr なら、構築か refit する項目を数えるだけ。
