@@ -83,6 +83,12 @@ namespace SDEngine::Scene
         return clock;
     }
 
+    void SetFixedTimeOfDay(Scene& scene, float time)
+    {
+        scene.ForEach<TimeOfDay>([time](Entity entity) { entity.Get<TimeOfDay>().time = time; });
+        scene.SetFixedTimeOfDay(time);
+    }
+
     void TimeOfDaySystem::Update(SystemContext& context)
     {
         Scene& scene = context.scene;
@@ -102,12 +108,20 @@ namespace SDEngine::Scene
         }
         this->warned_multiple = count > 1;
 
-        if (!context.is_playing)
+        const std::optional<float> fixed = scene.GetFixedTimeOfDay();
+        if (fixed.has_value())
+        {
+            // 時刻の固定（--time-of-day。FR-DEMO-02）はヘッドレスの実行だけが使う。再生しても進めず、
+            // 停止中でも太陽の向きを合わせる（エディタの digest は関係しない）。
+            clock->Get<TimeOfDay>().time = *fixed;
+        }
+        else if (!context.is_playing)
         {
             // 停止中のワールドのドキュメント由来の値（ライトの回転）の書き手はエディタの命令だけ。
             // ここで書くと digest が合わず、全体の送り直しがくり返される。エディタが時刻の変更と一緒に回転を送る。
             return;
         }
+        else
         {
             TimeOfDay& advancing = clock->Get<TimeOfDay>();
             advancing.time = AdvanceTimeOfDay(advancing.time, context.time.delta_seconds, advancing.day_length);

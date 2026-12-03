@@ -62,4 +62,14 @@
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
   </ItemDefinitionGroup>
+  <!-- 外部ライブラリの natvis を PDB に埋め込み、デバッガで中身を読める形にする。リンクする exe だけで効く -->
+  <ItemGroup Condition="'$(ConfigurationType)' == 'Application'">
+    <Natvis Include="$(MSBuildThisFileDirectory)External\entt\src\entt\natvis\*.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)External\D3D12MemoryAllocator\src\D3D12MemAlloc.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)External\json\nlohmann_json.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)External\rapidyaml\src\ryml.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)External\rapidyaml\ext\c4core.src\c4\c4core.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)External\ufbx\misc\ufbx.natvis" />
+    <Natvis Include="$(MSBuildThisFileDirectory)External\imgui\misc\debuggers\imgui.natvis" />
+  </ItemGroup>
 </Project>

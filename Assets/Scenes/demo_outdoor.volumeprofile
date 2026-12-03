@@ -7,6 +7,7 @@ MonoBehaviour:
   components:
   - {fileID: 1000001}
   - {fileID: 1000002}
+  - {fileID: 1000003}
 --- !u!114 &1000001
 MonoBehaviour:
   serializedVersion: 1
@@ -23,3 +24,14 @@ MonoBehaviour:
   m_AdaptationSpeedDarkToLight:
     m_OverrideState: 1
     m_Value: 30
+--- !u!114 &1000003
+MonoBehaviour:
+  serializedVersion: 1
+  m_TypeName: "SurfaceCacheGlobalIllumination"
+  m_Active: 1
+  m_State:
+    m_OverrideState: 1
+    m_Value: 1
+  m_TemporalSmoothing:
+    m_OverrideState: 1
+    m_Value: 0.95

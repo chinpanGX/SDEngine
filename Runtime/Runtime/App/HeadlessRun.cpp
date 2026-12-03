@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <memory>
 #include <vector>
 #include <optional>
@@ -17,12 +16,14 @@
 
 #include <windows.h>
 
-#include <nlohmann/json.hpp>
-
 #include "Asset/AssetRegistry.h"
 #include "Asset/ImageFile.h"
+#include "Asset/TextureReloader.h"
+#include "Asset/GltfImporter.h"
 #include "Core/AllocationCounting.h"
 #include "Core/Assert.h"
+#include "Core/DebugPanel.h"
+#include "Core/FrameStats.h"
 #include "Core/ImageCompare.h"
 #include "Core/Log.h"
 #include "RenderPipeline/Upscale/UpscalerSelector.h"
@@ -150,6 +151,11 @@ namespace SDEngine::App
         {
             request.day_length = static_cast<float>(*options.day_length);
         }
+        if (options.fixed_time_of_day)
+        {
+            request.fixed_time_of_day = static_cast<float>(*options.fixed_time_of_day);
+        }
+        request.indirect_diffuse_frames = options.indirect_diffuse_frames;
         if (options.frame_stats_path)
         {
             request.demo_run_stats = &demo_run_stats;
@@ -324,33 +330,9 @@ namespace SDEngine::App
             }
         }
 
-        if (options.report_exposure_path)
+        if (options.report_exposure_path && !WriteExposureReport(*options.report_exposure_path, exposure_report))
         {
-            // 最後のフレームの自動露出の報告を JSON に書く。
-            if (!exposure_report.is_valid)
-            {
-                SDEngine::LogError("--report-exposure: このシーンから自動露出の状態を読み戻せない");
-                return SDEngine::ExitCode::FAIL;
-            }
-            const nlohmann::json json = {{"ev", exposure_report.ev},
-                                         {"histogram", exposure_report.histogram},
-                                         {"ev_min", exposure_report.histogram_ev_min},
-                                         {"ev_max", exposure_report.histogram_ev_max},
-                                         {"settings",
-                                          {{"mode", exposure_report.mode},
-                                           {"limit_min", exposure_report.limit_min},
-                                           {"limit_max", exposure_report.limit_max},
-                                           {"low_percent", exposure_report.low_percent},
-                                           {"high_percent", exposure_report.high_percent},
-                                           {"compensation", exposure_report.compensation}}}};
-            std::ofstream file(*options.report_exposure_path, std::ios::binary | std::ios::trunc);
-            file << json.dump(2);
-            if (!file)
-            {
-                SDEngine::LogError(
-                    std::format("--report-exposure の JSON を書けない: {}", options.report_exposure_path->string()));
-                return SDEngine::ExitCode::FAIL;
-            }
+            return SDEngine::ExitCode::FAIL;
         }
         if (options.pass_timings_path)
         {
@@ -371,29 +353,9 @@ namespace SDEngine::App
             return SDEngine::CompareWithCandidate(*image, *options.compare_path, (*device)->GetAdapterName(),
                                                   (*device)->GetDriverVersion(), errors + warnings);
         }
-        if (options.capture_path)
+        if (options.capture_path && !WriteCapture(*options.capture_path, *image))
         {
-            const auto saved =
-                SDEngine::Asset::SaveImagePng(*options.capture_path, image->pixels, image->width, image->height);
-            if (!saved)
-            {
-                SDEngine::LogError(std::format("PNG を書けない: {}: {}", options.capture_path->string(),
-                                               DescribeHresult(saved.error())));
-                return SDEngine::ExitCode::FAIL;
-            }
-            SDEngine::LogInfo(std::format("キャプチャを書いた: {}", options.capture_path->string()));
-            // パストレーサの画像は、線形の float も同じ名前の .pfm に書く（正解の画像。FR-GI-02）。
-            if (!image->linear_rgb.empty())
-            {
-                const std::filesystem::path pfm_path =
-                    std::filesystem::path(*options.capture_path).replace_extension(".pfm");
-                if (!SDEngine::WritePfm(pfm_path, image->linear_rgb, image->width, image->height))
-                {
-                    SDEngine::LogError(std::format("PFM を書けない: {}", pfm_path.string()));
-                    return SDEngine::ExitCode::FAIL;
-                }
-                SDEngine::LogInfo(std::format("PFM を書いた: {}", pfm_path.string()));
-            }
+            return SDEngine::ExitCode::FAIL;
         }
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
     }

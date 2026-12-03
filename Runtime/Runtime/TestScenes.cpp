@@ -71,6 +71,7 @@
 #include "Scene/SystemRunner.h"
 #include "Scene/SystemSchedule.h"
 #include "Scene/TimeOfDay.h"
+#include "Scene/TimeOfDaySystem.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
 
@@ -753,6 +754,34 @@ namespace SDEngine
             return static_cast<uint8_t>(std::lround(std::min(value, 1.0f) * 255.0f));
         }
 
+        // Scene Color（Rgba16Float）を、掛けてあった露出係数で割って、露出前の線形の RGB（float 3 つ）に戻す。
+        // 露出の状態が無い（ポストプロセスを通らない）ときは割らない。バイト数が足りないときは空を返す。
+        std::vector<float> DecodeSceneColor(const std::vector<uint8_t>& state, const std::vector<uint8_t>& color,
+                                            uint32_t width, uint32_t height, bool has_exposure)
+        {
+            const size_t count = static_cast<size_t>(width) * height;
+            if (color.size() < count * 4 * sizeof(uint16_t))
+            {
+                return {};
+            }
+            float used = 1.0f;
+            if (has_exposure && state.size() >= RenderPipeline::EXPOSURE_BUFFER_SIZE)
+            {
+                std::memcpy(&used, state.data() + RenderPipeline::EXPOSURE_OFFSET_USED, sizeof(float));
+                used = used > 0.0f ? used : 1.0f;
+            }
+            std::vector<float> rgb(count * 3);
+            for (size_t pixel = 0; pixel < count; ++pixel)
+            {
+                uint16_t half[4] = {};
+                std::memcpy(half, color.data() + pixel * sizeof(half), sizeof(half));
+                for (size_t channel = 0; channel < 3; ++channel)
+                {
+                    rgb[pixel * 3 + channel] = HalfToFloat(half[channel]) / used;
+                }
+            }
+            return rgb;
+        }
         // 露出のバッファと最後のフレームの Scene Color（Rgba16Float）から、自動露出の報告を作る。
         // 度数は Shaders/PostProcess/ExposureHistogram.hlsl
         // と同じ式で数える（掛けてあった露出係数で割って放射輝度に戻す）。 バイト数が足りないときは、is_valid
@@ -1034,6 +1063,10 @@ namespace SDEngine
                                      loaded.error().message));
                 return std::unexpected(E_FAIL);
             }
+            if (request.fixed_time_of_day)
+            {
+                Scene::SetFixedTimeOfDay(scene, *request.fixed_time_of_day);
+            }
             const auto schedule = Scene::BuildSchedule(Scene::SystemRegistry::Get().GetSystems());
             if (!schedule)
             {
@@ -1251,6 +1284,10 @@ namespace SDEngine
             }
             RenderPipeline::EditorMeshRenderer* renderer_pointer = renderer.get();
             RenderPipeline::DeferredRenderer* deferred_pointer = deferred->get();
+            if (request.indirect_diffuse_frames > 0)
+            {
+                deferred_pointer->SetLightingMode(RenderPipeline::DeferredLightingMode::IndirectDiffuseOnly);
+            }
             RenderPipeline::MaterialCache* material_pointer = material_cache->get();
             Rhi::Texture* depth_pointer = depth->get();
             // アップスケールの履歴（出力の大きさ）。最後の WaitIdle まで生きる。
@@ -1307,7 +1344,12 @@ namespace SDEngine
             // --report-exposure: 最後のフレームの Scene Color と露出のバッファを読み戻す。
             std::unique_ptr<Rhi::ReadbackBuffer> exposure_color_readback;
             std::unique_ptr<Rhi::ReadbackBuffer> exposure_state_readback;
-            if (request.exposure_report)
+            // --indirect-diffuse-frames: 同じ読み戻しで、最後の N フレームの露出前の線形の色を集める。
+            std::vector<std::vector<float>> linear_frames;
+            const auto keeps_linear_frame = [&request, frame_count](uint32_t frame) {
+                return request.indirect_diffuse_frames > 0 && frame + request.indirect_diffuse_frames >= frame_count;
+            };
+            if (request.exposure_report || request.indirect_diffuse_frames > 0)
             {
                 auto color = Report(Rhi::ReadbackBuffer::Create(device, WIDTH, HEIGHT, Rhi::Format::Rgba16Float),
                                     "Scene Color の読み戻しのバッファを作れない");
@@ -1578,7 +1620,7 @@ namespace SDEngine
                         {
                             commands.CopyBufferToReadback(deferred_pointer->GetAmbientSh9(), *sh9_readback);
                         }
-                        if (exposure_state_readback && frame + 1 == frame_count)
+                        if (exposure_state_readback && (frame + 1 == frame_count || keeps_linear_frame(frame)))
                         {
                             if (RenderPipeline::ExposureState* state = deferred_pointer->GetExposureState())
                             {
@@ -1641,6 +1683,27 @@ namespace SDEngine
                                 MeasureBoneChange(scene, *demo_character, first_bone_rotations);
                         }
                         request.demo_run_stats->frames.push_back(record);
+                    }
+                }
+                if (recorded && keeps_linear_frame(frame))
+                {
+                    recorded = (*frames)->WaitIdle();
+                    if (recorded)
+                    {
+                        const auto state_bytes =
+                            Report(exposure_state_readback->Read(), "露出のバッファを読み戻せない");
+                        if (!state_bytes)
+                        {
+                            return std::unexpected(state_bytes.error());
+                        }
+                        const auto color_bytes = Report(exposure_color_readback->Read(), "Scene Color を読み戻せない");
+                        if (!color_bytes)
+                        {
+                            return std::unexpected(color_bytes.error());
+                        }
+                        const bool has_exposure = deferred_pointer->GetExposureState() != nullptr;
+                        linear_frames.push_back(
+                            DecodeSceneColor(*state_bytes, *color_bytes, WIDTH, HEIGHT, has_exposure));
                     }
                 }
                 if (!recorded)
@@ -1746,8 +1809,15 @@ namespace SDEngine
             library.ReleaseAll(uploader);
             uploader.Collect();
             textures.Collect();
-            return TestSceneImage{
-                .width = WIDTH, .height = HEIGHT, .pixels = std::move(*pixels), .linear_rgb = std::move(linear_rgb)};
+            if (linear_rgb.empty() && !linear_frames.empty())
+            {
+                linear_rgb = linear_frames.back();
+            }
+            return TestSceneImage{.width = WIDTH,
+                                  .height = HEIGHT,
+                                  .pixels = std::move(*pixels),
+                                  .linear_rgb = std::move(linear_rgb),
+                                  .linear_frames = std::move(linear_frames)};
         }
 
         Result<TestSceneImage> RenderSponza(Rhi::Device& device, const TestSceneRequest& request)
@@ -1977,6 +2047,12 @@ namespace SDEngine
             // TAA の画像テスト（test_taa）。細い棒と高いコントラストの縁を、カメラの
             // Anti-aliasing を TAA にして描く。露出は test_pp_tonemapping と同じ Default Profile で固定する。
             return RenderPostProcessScene(device, request, "test_taa.scene", "test_pp_tonemapping.volumeprofile");
+        }
+
+        Result<TestSceneImage> RenderFxaa(Rhi::Device& device, const TestSceneRequest& request)
+        {
+            // FXAA の画像テスト（test_fxaa）。test_taa と同じ配置で、カメラの Anti-aliasing だけを FXAA にする。
+            return RenderPostProcessScene(device, request, "test_fxaa.scene", "test_pp_tonemapping.volumeprofile");
         }
 
         Result<TestSceneImage> RenderPpTonemapping(Rhi::Device& device, const TestSceneRequest& request)
@@ -2356,7 +2432,7 @@ namespace SDEngine
             RenderTestSceneFunction render = nullptr;
         };
 
-        constexpr std::array<TestScene, 63> TEST_SCENES = {
+        constexpr std::array<TestScene, 64> TEST_SCENES = {
             {{"test_triangle", &RenderTriangle},
              {"test_textured_quad", &RenderTexturedQuad},
              {"test_sponza", &RenderSponza},
@@ -2377,6 +2453,7 @@ namespace SDEngine
              {"test_pp_tonemapping", &RenderPpTonemapping},
              {"test_game_view", &RenderGameView},
              {"test_taa", &RenderTaa},
+             {"test_fxaa", &RenderFxaa},
              {"test_pp_color_adjustments", &RenderPpColorAdjustments},
              {"test_pp_white_balance", &RenderPpWhiteBalance},
              {"test_pp_bloom", &RenderPpBloom},

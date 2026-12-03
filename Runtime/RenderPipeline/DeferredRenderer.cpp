@@ -51,6 +51,7 @@
 #include "RenderPipeline/Toon/ToonAmbient.h"
 #include "RenderPipeline/Toon/ToonDebugView.h"
 #include "RenderPipeline/Toon/ToonLightInput.h"
+#include "RenderPipeline/Toon/ToonRenderFeature.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 #include "RenderPipeline/Passes/DeferredLightingPass.h"
@@ -1430,12 +1431,11 @@ namespace SDEngine::RenderPipeline
         }
         AddGBufferPass(graph, depth, d);
         d.toon_debug_view = static_cast<uint32_t>(GetToonDebugSettings().view);
-        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly     ? 1u
-                           : view.debug_view_mode == DebugViewMode::ShadowCascades ? 2u
-                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly ||
-                                   GetSurfaceCacheDebugSettings().view == SurfaceCacheDebugView::GiOnly
-                               ? 3u
-                               : 0u;
+        d.lighting_debug = view.debug_view_mode == DebugViewMode::LightingOnly                    ? 1u
+                           : view.debug_view_mode == DebugViewMode::ShadowCascades                ? 2u
+                           : this->lighting_mode == DeferredLightingMode::IndirectDiffuseOnly     ? 4u
+                           : GetSurfaceCacheDebugSettings().view == SurfaceCacheDebugView::GiOnly ? 3u
+                                                                                                  : 0u;
         // Motion Vectors と TAA の棄却は、通常の経路を通してから、ポストプロセスのあとに出力を上書きする。
         const bool post_taa_view = view.debug_view_mode == DebugViewMode::MotionVectors ||
                                    view.debug_view_mode == DebugViewMode::TaaHistoryRejection;
@@ -1521,12 +1521,20 @@ namespace SDEngine::RenderPipeline
                                               LayerMask{scene.camera ? scene.camera->volume_mask : 0xFFFFFFFFu});
             d.aerial_perspective_enabled =
                 !scene.uniform_environment && ShouldAddAerialPerspectivePasses(this->scene_volume_stack);
-            AddSkyPass(graph, d);
+            // 間接拡散だけの測定（lighting_debug 4）は、パストレーサの間接拡散だけの正解と同じ量にするため、
+            // 空、トゥーン（直接光で描く）、空気遠近、SSR、半透明を Scene Color に足さない。
+            // GI パネルの GiOnly（3）は、これらを足す前の動作のまま。
+            const bool indirect_diffuse_only = d.lighting_debug == 4u;
+            if (!indirect_diffuse_only)
+            {
+                AddSkyPass(graph, d);
+            }
             if (!view.skip_render_features)
             {
                 for (const RenderFeatureEntry& feature : AutoRegistry<RenderFeatureEntry>::GetEntries())
                 {
-                    if (!this->IsRenderFeatureDisabled(feature.name))
+                    if (!this->IsRenderFeatureDisabled(feature.name) &&
+                        !(indirect_diffuse_only && feature.name == ToonRenderFeature::NAME))
                     {
                         feature.add_passes(graph, depth, d);
                     }
@@ -1534,16 +1542,16 @@ namespace SDEngine::RenderPipeline
             }
             // Render Feature（トゥーン）が Scene Color に描く不透明にも掛けるので、そのあと、Transparent の前に足す。
             // 深度 0 の画素（空）はシェーダが捨てるので、Sky のあとでも空は変わらない。
-            if (d.aerial_perspective_enabled)
+            if (d.aerial_perspective_enabled && !indirect_diffuse_only)
             {
                 AddAerialPerspectiveLutPass(graph, d);
                 AddAerialPerspectivePass(graph, d);
             }
             // 画面空間の反射。前のフレームの色（TAA の履歴）を拾うので、履歴が有効なときだけ足す（無ければ寄与は 0）。
             // 半透明は深度に書かないので、Transparent の前に合成する。
-            if (screen_space_stack.IsActive<ScreenSpaceReflection>() && pyramid.level_count > 1 &&
-                !view.IsUpscaling() && view.temporal_history != nullptr && view.temporal_history->valid &&
-                d.atmosphere_luts != nullptr && d.reflection_probes != nullptr)
+            if (!indirect_diffuse_only && screen_space_stack.IsActive<ScreenSpaceReflection>() &&
+                pyramid.level_count > 1 && !view.IsUpscaling() && view.temporal_history != nullptr &&
+                view.temporal_history->valid && d.atmosphere_luts != nullptr && d.reflection_probes != nullptr)
             {
                 TemporalHistory& history = *view.temporal_history;
                 d.ssr_inputs = {.ring_index = d.ring_index,
@@ -1585,7 +1593,7 @@ namespace SDEngine::RenderPipeline
                     history.valid = false;
                 }
             }
-            if (!d.transparent_draws.empty())
+            if (!d.transparent_draws.empty() && !indirect_diffuse_only)
             {
                 AddTransparentPass(graph, depth, d);
             }

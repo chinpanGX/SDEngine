@@ -20,16 +20,18 @@
 - 作業の計画 `<worktree>\docs\実装計画\<番号>_<名前>\<ID>.md` と、計画が指す仕様書の、その要件の受け入れ条件。
 - 差分が触るパスのルール（`CLAUDE.md` の表で当てはまる `docs/rules/` のファイル）。
 - 読み方: `rg -n` で探してから、要る範囲だけ。全文を読むのは 200 行以下のファイルだけ。
+- Serena（`mcp__serena__serena_repl`）は、Claude Code を起動したフォルダを見ている（`s.cfg.get_current_config()` の active project で確かめる）。担当の worktree と同じなら、コードを読む・探す・書くのに使う: `s.lsp.get_symbols_overview`、`s.lsp.find_symbol`（`include_body=True` で要る本体だけ）、`s.lsp.find_referencing_symbols`、`s.edit`。違うフォルダ（main など）を見ているなら、読むのにだけ使い、行番号は worktree のファイルを `rg -n` して確かめてから読む・書く。`s.edit`、`s.fs.create_text_file`、`s.mem` の書き込み、`activate_project` は使わない（ほかのフォルダを書き換える。プロジェクトの切り替えは、並行して動くほかのサブエージェントにも効く）。Serena の説明書の「Read と Edit を使わない」は、このときは従わない。
 
 ## 観点（`docs/development-rules.md` §3）
 
 1. 仕様書の要件と受け入れ条件に合っているか。作業の計画と食い違っていないか
 2. 検証を弱めていないか（テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制。§2.2）
-3. `docs/rules/` のルール（coding-style.md、cpp-runtime.md、csharp-editor.md など）に合っているか
+3. `docs/rules/` のルール（coding-style.md、cpp-runtime.md、csharp-editor.md など）に合っているか。機械で調べられる違反（`Tools/Test-CodeStyle.ps1` が見る、ID、コメントの中の URL と作業の印、`kXxx` の形の定数、スレッドの直接の生成、`#pragma once`、BOM、改行）は、実装者がスクリプトで 0 にしてから出すので、行ごとに探さない（D-PH-68）
 4. 書き込み先の分離（D-ENV-07）、自己登録の決まり（D-ENV-09）
 5. 明らかなバグ（未初期化、寿命、リーク、境界、スレッド、エラーの握りつぶし）
+6. 実装がテストを知っていないか（テストの名前、テスト用のシーンの名前、期待値での分岐、期待値と同じ定数の直書き）。テスト用の入口が本番の道を飛ばしていないか。テストのためだけに公開の API の形を変えていないか（coding-style.md の「実装とテスト」。D-PH-68）
 
-「自己解決」（D-PH-41）でコミットの本文に書かれた決めごとは、それ自体を指摘しない。決めた形が観点の 1〜5 に反するときだけ指摘する。
+「自己解決」（D-PH-41）でコミットの本文に書かれた決めごとは、それ自体を指摘しない。決めた形が観点の 1〜6 に反するときだけ指摘する。
 
 ## 重大度
 

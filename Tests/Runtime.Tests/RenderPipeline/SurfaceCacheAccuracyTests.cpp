@@ -1,11 +1,11 @@
 #include <bit>
-#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <format>
 #include <span>
 #include <vector>
 #include <doctest/doctest.h>
+#include "Common/SurfaceCacheMeasurements.h"
 #include "Common/Tolerances.h"
 #include "Core/ImageCompare.h"
 #include "Core/Log.h"
@@ -80,32 +80,21 @@ namespace PathTracerTestSupport
             return pre_exposure > 0.0f ? pre_exposure : 1.0f;
         }
 
-        // 正解が 0 の画素（空）を除いた RGB を並べ、相対平均誤差 Σ|a − b| / Σ|b| を返す（GeometryMask）。
-        double CompareWithReference(const Tests::FloatImage& image, float pre_exposure, const FloatRgbImage& reference)
+        // Scene Color（RGBA）を露出前で割り、放射輝度の RGB にする（SurfaceCacheMeasurements が受け取る形）。
+        FloatRgbImage ToRadiance(const Tests::FloatImage& image, float pre_exposure)
         {
-            std::vector<float> measured;
-            std::vector<float> expected;
+            FloatRgbImage radiance{WIDTH, HEIGHT, std::vector<float>(static_cast<size_t>(WIDTH) * HEIGHT * 3)};
             for (uint32_t y = 0; y < HEIGHT; ++y)
             {
                 for (uint32_t x = 0; x < WIDTH; ++x)
                 {
-                    const size_t base = (static_cast<size_t>(y) * WIDTH + x) * 3;
-                    const float r = reference.rgb[base];
-                    const float g = reference.rgb[base + 1];
-                    const float b = reference.rgb[base + 2];
-                    if (r + g + b <= 0.0f)
-                    {
-                        continue;
-                    }
                     for (uint32_t c = 0; c < 3; ++c)
                     {
-                        measured.push_back(image.At(x, y, c) / pre_exposure);
-                        expected.push_back(reference.rgb[base + c]);
+                        radiance.rgb[(static_cast<size_t>(y) * WIDTH + x) * 3 + c] = image.At(x, y, c) / pre_exposure;
                     }
                 }
             }
-            REQUIRE(!expected.empty());
-            return ComputeRelativeMeanError(measured, expected);
+            return radiance;
         }
 
         // 間接拡散だけのモードで 257 フレーム目の Scene Color を正解と比べる（受け入れ条件 1 と 4）。
@@ -127,7 +116,9 @@ namespace PathTracerTestSupport
             }
             const Tests::DeferredFrame result = fixture.Render(scene);
             const float pre_exposure = ReadPreExposure(fixture);
-            const double error = CompareWithReference(result.scene_color, pre_exposure, LoadReference());
+            const double error =
+                MeasureIndirectDiffuseError(ToRadiance(result.scene_color, pre_exposure), LoadReference());
+            REQUIRE(error >= 0.0);
             LogInfo(std::format("{}: {:.4f}", label, error));
             CHECK(error <= SDEngine::Tests::GetTolerance("scgi_vs_path_tracer"));
             CHECK(fixture.GetDebugMessageCount() == 0);
@@ -157,43 +148,14 @@ namespace PathTracerTestSupport
         {
             (void)fixture.Render(scene);
         }
-        const size_t pixel_count = static_cast<size_t>(WIDTH) * HEIGHT;
-        std::vector<double> sum(pixel_count, 0.0);
-        std::vector<double> sum_squared(pixel_count, 0.0);
+        TemporalStability measurement(WIDTH, HEIGHT);
         for (uint32_t frame = 0; frame < CAPTURED_FRAMES; ++frame)
         {
             const Tests::DeferredFrame result = fixture.Render(scene);
-            const double pre_exposure = ReadPreExposure(fixture);
-            for (uint32_t y = 0; y < HEIGHT; ++y)
-            {
-                for (uint32_t x = 0; x < WIDTH; ++x)
-                {
-                    const double luminance =
-                        (0.2126 * result.scene_color.At(x, y, 0) + 0.7152 * result.scene_color.At(x, y, 1) +
-                         0.0722 * result.scene_color.At(x, y, 2)) /
-                        pre_exposure;
-                    const size_t index = static_cast<size_t>(y) * WIDTH + x;
-                    sum[index] += luminance;
-                    sum_squared[index] += luminance * luminance;
-                }
-            }
+            REQUIRE(measurement.Add(ToRadiance(result.scene_color, ReadPreExposure(fixture))));
         }
-        // 黒い画素（空と、光も GI も届かない画素）は比の分母が 0 になるので除く。
-        double total = 0.0;
-        size_t counted = 0;
-        for (size_t index = 0; index < pixel_count; ++index)
-        {
-            const double mean = sum[index] / CAPTURED_FRAMES;
-            if (mean <= 1.0e-6)
-            {
-                continue;
-            }
-            const double variance = std::max(0.0, sum_squared[index] / CAPTURED_FRAMES - mean * mean);
-            total += std::sqrt(variance) / mean;
-            ++counted;
-        }
-        REQUIRE(counted > 0);
-        const double stability = total / static_cast<double>(counted);
+        const double stability = measurement.Measure();
+        REQUIRE(stability >= 0.0);
         LogInfo(std::format("scgi temporal stability: {:.4f}", stability));
         CHECK(stability <= SDEngine::Tests::GetTolerance("scgi_temporal_stability"));
         CHECK(fixture.GetDebugMessageCount() == 0);
