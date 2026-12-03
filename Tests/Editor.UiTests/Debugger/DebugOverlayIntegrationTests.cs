@@ -84,8 +84,8 @@ public sealed class DebugOverlayIntegrationTests
     private static string? ReadView(DebugValues values) =>
         values.Values?["Lighting"]?["view"]?.GetValue<string>();
 
-    private static InputEventMessage Key(InputEventKind kind, int key, bool ctrl = false) =>
-        new() { Kind = kind, Key = key, Ctrl = ctrl };
+    private static InputEventMessage Key(InputEventKind kind, int key, bool ctrl = false, bool shift = false) =>
+        new() { Kind = kind, Key = key, Ctrl = ctrl, Shift = shift };
 
     [GpuDesktopFact]
     public async Task ChangingAValueFromTheOverlayChangesTheSameRegisteredValueAsTheEditor()
@@ -99,19 +99,19 @@ public sealed class DebugOverlayIntegrationTests
             var client = run.Client;
             await run.WaitForViewAsync("None");
 
-            // ImGui はキーの押下と離しを別のフレームで受けるので、メッセージを分けて、間を空ける。
-            async Task Press(int key, bool ctrl = false)
+            // ImGui はキーの押下と離しを別のフレームで受けるので、メッセージを分けて、間を空ける。離しでは修飾キーも離す（Ctrl+Tab のウィンドウ切り替えは Ctrl を離したときに決まる）。
+            async Task Press(int key, bool ctrl = false, bool shift = false)
             {
                 client.Send(EnvelopeKind.Command, InjectInput.MessageType, new InjectInput
                 {
                     ViewId = GameViewId,
-                    Events = [Key(InputEventKind.KeyDown, key, ctrl)],
+                    Events = [Key(InputEventKind.KeyDown, key, ctrl, shift)],
                 });
                 await Task.Delay(150);
                 client.Send(EnvelopeKind.Command, InjectInput.MessageType, new InjectInput
                 {
                     ViewId = GameViewId,
-                    Events = [Key(InputEventKind.KeyUp, key, ctrl)],
+                    Events = [Key(InputEventKind.KeyUp, key)],
                 });
                 await Task.Delay(150);
             }
@@ -121,7 +121,9 @@ public sealed class DebugOverlayIntegrationTests
                 DebugOverlayChanged.MessageType, message => message.Visible, s_wait);
             Assert.Equal(GameViewId, shown.ViewId);
 
-            await Press(KeyTab); // 最初の操作できる要素（view の Combo）に移る
+            // 最初にフォーカスが置かれるのは操作できる要素を持つ最初のパネル（GI）なので、Ctrl+Shift+Tab で Lighting のウィンドウに移す。
+            await Press(KeyTab, ctrl: true, shift: true);
+            await Press(KeyTab); // Lighting の最初の操作できる要素（view の Combo）に移る
             await Press(KeySpace); // Combo を開く（今の None にフォーカスがある）
             await Press(KeyDown); // Lighting Only に移る
             await Press(KeySpace); // 選ぶ
