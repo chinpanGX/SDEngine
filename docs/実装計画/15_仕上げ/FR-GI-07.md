@@ -16,9 +16,9 @@
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCache.cpp`（`SurfaceCache::AddPasses`。impl/13 の時点のコード。FR-GI-03 で作ったもの。変える） | — | 4 つのパスの `SetQueue(QueueType::Compute)` は FR-RG-08 で足す（キューの割り当ては FR-RG-08 の決めたことの 2 で決める）。この要件では、各パスが読む・書くバッファとテクスチャ（キャッシュのハッシュ表、パッチの並び、BLAS / TLAS、GBuffer の深度と法線）を、すべて宣言で書く（暗黙の順番に頼らない。決めたこと 2） |
-| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.h/.cpp`（変える） | `SurfaceCacheGIFeature`（C++ のクラス名。アセットの名前は `"SurfaceCacheGiFeature"`） | 4 つのパスの登録の順と、Resolve の流れ（`SurfaceCacheGatherSamples` から。グラフィックス）との依存を宣言でつなぐ。キャッシュの本体（フレームをまたいで持つバッファ）は、Render Graph に取り込んだリソースとして渡し、フレームの終わりの状態（`final_state`）を `UnorderedAccess` にそろえる（次のフレームの Allocate がコンピュートのキューで読む。決めたこと 3） |
-| RenderPipeline | `RenderPipeline/RaytracingScene.h/.cpp`（「DXR 基盤とレイクエリ影」FR-GI-01 で作ったもの。確かめる） | — | TLAS の作り直しと BLAS の更新（「スキニングメッシュの BLAS 更新」FR-GI-06）は、グラフィックスのキューに残し、Trace の前に依存として宣言する（Trace がコンピュートのキューで TLAS を読む） |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCache.cpp`（`SurfaceCache::AddPasses`。impl/13 の時点のコード。FR-GI-03 で作ったもの。変える） | — | 4 つのパスの `SetQueue(QueueType::Compute)` は FR-RG-08 で足す（キューの割り当ては FR-RG-08 の決めたことの 2 で決める）。この要件では、Render Graph が扱えるテクスチャ（GBuffer の深度と法線など）の読み書きを宣言で書く。キャッシュのバッファと TLAS は Render Graph の外で持ち、順序はキューの間の待ち合わせと、`SurfaceCache` の中の UAV バリアと遷移で守る（決めたこと 5） |
+| RenderPipeline | `RenderPipeline/SurfaceCache/SurfaceCacheFeature.h/.cpp`（変える） | `SurfaceCacheGIFeature`（C++ のクラス名。アセットの名前は `"SurfaceCacheGiFeature"`） | 4 つのパスの登録の順と、Resolve の流れ（`SurfaceCacheGatherSamples` から。グラフィックス）との依存を宣言でつなぐ。キャッシュの本体（フレームをまたいで持つバッファ）は Render Graph に取り込まず、`SurfaceCache` が持つ（Render Graph はテクスチャしか取り込めないため。決めたこと 5） |
+| RenderPipeline | `RenderPipeline/RaytracingScene.h/.cpp`（「DXR 基盤とレイクエリ影」FR-GI-01 で作ったもの。確かめる） | — | TLAS の作り直しと BLAS の更新（「スキニングメッシュの BLAS 更新」FR-GI-06）は、グラフィックスのキューに残す。Trace（コンピュートのキュー）より前に終わることは、グラフィックスからコンピュートへの待ち合わせで守る（決めたこと 5） |
 | シェーダ | `Runtime/Shaders/SurfaceCache/Allocate.hlsl`、`Runtime/Shaders/SurfaceCache/Schedule.hlsl`、`Runtime/Shaders/SurfaceCache/Trace.hlsl`、`Runtime/Shaders/SurfaceCache/Evict.hlsl`（FR-GI-03 で作ったもの） | `CSMain` | 中身は変えない。コンピュートのキューでも同じルートシグネチャで動くことを確かめる（ピクセルシェーダの可視性を使わない） |
 | テスト | `Tests/Runtime.Tests/RenderPipeline/SurfaceCacheQueueTests.cpp` | — | SCGI の Feature が組むパスの並びを、デバイス無しのグラフで確かめる（4 つが `Compute`、`SurfaceCacheGatherSamples` から後が `Graphics`、キューをまたぐ依存に待ち合わせが入る） |
 | テスト | `Tests/RunTests.bat` の `L2 async-variants`、`L2 async-queues`（FR-RG-08 で作ったもの）。フレーム時間と重なりは、まとまりの終わりに Release で回す `Tools/Test-FrameTimeRatio.ps1 -RequireOverlap`（D-TST-24） | — | 同じ判定を使う。`Test-RenderGraphQueues.ps1` に渡すパスの名前に、SCGI の 4 つを入れておく（FR-RG-08 で入れてあれば変えない） |
@@ -29,7 +29,7 @@
 ### 手順
 
 1. `SurfaceCacheQueueTests` を先に書く（下の 1、2）。FR-RG-08 の時点で通るなら、そのまま次へ進む。
-2. SCGI の 4 つのパスの読み書きの宣言を見直し、取り込んだキャッシュの本体の `final_state` を `UnorderedAccess` にする。TLAS の更新を Trace の前の依存として宣言する。
+2. SCGI の 4 つのパスの読み書きの宣言（テクスチャ）を見直す。キャッシュの本体と TLAS は Render Graph の外のまま、キューの間の待ち合わせで順序を守る（決めたこと 5）。
 3. `RunTests.bat` に `L2 async-variants-cornell`（`--scene test_cornell_box --compare-variants async-compute=off,on --debug-layer --gpu-validation`）を足し、Sponza が無い環境でも差が範囲内であることを確かめる（補助。決めたこと 4）。
 4. 要件の動作検証は、Debug で、関係するプロジェクトのビルドと、受け入れ条件のテストだけを回す（D-PH-50）。全体の `RunTests.bat` と、Release でのフレーム時間と重なり（D-TST-24）は、まとまりの終わりに回す。結果は報告し、両方の要件の状態は進める役が書く（D-PH-62）。
 
@@ -58,9 +58,10 @@ TEST_CASE("surface cache passes have a wait before allocate and a signal before 
     // Compute の 4 つの間には待ち合わせが無いことを確かめる
 }
 
-TEST_CASE("the persistent surface cache ends each frame in the unordered access state")
+TEST_CASE("the persistent surface cache stays outside the graph")
 {
-    // 取り込んだキャッシュのバッファの final_state が UnorderedAccess で、Allocate の前の遷移が計画に無いことを確かめる
+    // キャッシュのバッファが Render Graph に取り込まれておらず（決めたこと 5）、
+    // コンピュートの 4 つのパスの前後に、キューをまたぐ待ち合わせがあることを確かめる
 }
 ```
 
@@ -95,3 +96,7 @@ TEST_CASE("the persistent surface cache ends each frame in the unordered access 
 2. 自己解決（D-PH-31）: SCGI の 4 つのパスの間の順番は、読み書きの宣言（依存）だけで決め、`SurfaceCacheGIFeature` の登録の順に頼らない。確かめるのは `SurfaceCacheQueueTests`（CPU）。理由: キューを分けても全部グラフィックスに戻しても同じ順番になり、パスを足すときも宣言を書くだけで済む。
 3. 自己解決（D-PH-31）: フレームをまたいで持つキャッシュの本体は、Render Graph に取り込んだリソースとし、フレームの終わりの状態を `UnorderedAccess` にそろえる。理由: 次のフレームの Allocate がコンピュートのキューで遷移なしに読め、キューをまたぐ遷移がグラフィックスの側だけで済む（FR-RG-08 の決めたこと 4）。
 4. 自己解決（D-PH-31）: Sponza が無い環境でも振り分けの崩れに気付けるよう、`test_cornell_box` で `--compare-variants async-compute=off,on` を回す行（`L2 async-variants-cornell`。画像テストの行で PASS / FAIL を出す）を足す。受け入れ条件の判定は FR-RG-08 の `test_sponza` の行で行い、この行は Sponza が無いときの補助にする。理由: Git に入っているシーンで毎回確かめられ、比べ方は同じ引数のままで済む。
+
+### 決めたこと（2026-12-04。利用者の答え）
+
+5. 決めたこと 2 のうちキャッシュのバッファと TLAS の宣言と、決めたこと 3 を、この項で置き換える。キャッシュの本体（フレームをまたいで持つバッファ）と TLAS は Render Graph に取り込まず、`SurfaceCache` が持つ。4 つのパスとグラフィックスの間の順序は、キューの間の待ち合わせ（GatherSamples の前と Evict の後）と、`SurfaceCache` の中の UAV バリアと遷移で守る。理由: Render Graph はテクスチャしか取り込めず（バッファの取り込み、バリア、`final_state` が無い）、RHI にレイトレーシングの加速構造の状態も無い。広げるのはこの要件の範囲を超えるため、計画を今の方式に合わせる（利用者の選択「計画を今の方式に直す」）。
