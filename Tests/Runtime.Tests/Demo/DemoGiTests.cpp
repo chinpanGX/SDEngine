@@ -7,6 +7,7 @@
 #include <doctest/doctest.h>
 
 #include "Common/ChildProcess.h"
+#include "Common/RaytracingSupport.h"
 #include "Common/SurfaceCacheMeasurements.h"
 #include "Common/TestFiles.h"
 #include "Common/Tolerances.h"
@@ -105,8 +106,20 @@ namespace
 }
 
 // 受け入れ条件 1〜3。4 つの時刻で、SCGI の間接拡散を正解と比べ、時間方向のゆらぎを測る。
+// SCGI はインラインのレイクエリで描くので、RT のテストである。DXR Tier 1.1 が無いと Runtime.exe は SCGI を
+// 何も言わずに外し、間接光が 0 のまま正解と比べることになる。先に確かめ、回せなければ「RT-SKIP:」の行を出して
+// 終える。スイート RequiresRaytracing には入れない（RunTests.bat が demo-gi の行を別に持つため）。
 TEST_CASE("demo scene indirect light follows each fixed time of day")
 {
+    {
+        // 判定のためだけのデバイス。Runtime.exe を起こす前に放す。
+        const auto device = SDEngine::RenderHardwareInterface::Device::Create({.enable_debug_layer = true});
+        REQUIRE(device.has_value());
+        if (SDEngine::Tests::SkipWithoutRaytracing(**device))
+        {
+            return;
+        }
+    }
     for (const DemoTime& time : TIMES)
     {
         CAPTURE(time.time_of_day);

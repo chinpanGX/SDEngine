@@ -159,9 +159,17 @@ call :record "L1 taa-stability (TAA static camera 60 frames, FR-RND-06)"
 rem Demo GI accuracy (FR-DEMO-02 decisions 6 and 8): SCGI on demo_outdoor.scene at 4 fixed times of day against the
 rem path traced references (Tests\Images\Reference\demo_outdoor_pt_*.pfm). A FAIL is allowed and recorded (D-TST-25);
 rem the tolerances (scgi_vs_path_tracer, scgi_temporal_stability) are never changed to make it pass.
+rem The test draws SCGI with RayQuery, so it is a raytracing test: when the environment section found a requirement
+rem not met, it is a SKIP with the reason (never PASS, never a FAIL from comparing a frame without indirect light).
+if not defined RT_SKIP_REASON goto :demogirun
+>> "%OUT%" echo [SKIP] L1 demo-gi (demo scene SCGI vs path tracer, FR-DEMO-02) - needs raytracing: !RT_SKIP_REASON!
+set /a L1_SKIP+=1
+goto :demogidone
+:demogirun
 >> "%LOG%" echo ===== L1 doctest: demo-gi =====
 "%BUILD%\tests\%CONFIG%\Runtime.Tests.exe" --test-case="demo scene indirect light*" >> "%LOG%" 2>&1
 call :record "L1 demo-gi (demo scene SCGI vs path tracer, FR-DEMO-02)"
+:demogidone
 if exist "%ROOT%\Tests\Data\Sponza\glTF\Sponza.gltf" goto :sponzal1
 >> "%OUT%" echo [SKIP] L1 Sponza import counts - missing data (run Tools\GetSponza.ps1)
 set /a L1_SKIP+=1
