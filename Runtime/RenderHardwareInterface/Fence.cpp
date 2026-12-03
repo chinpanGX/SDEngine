@@ -58,6 +58,15 @@ namespace SDEngine::RenderHardwareInterface
         return {};
     }
 
+    Result<void> Fence::GpuWait(ID3D12CommandQueue& queue, uint64_t value)
+    {
+        if (const HRESULT hr = queue.Wait(this->fence.Get(), value); FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        return {};
+    }
+
     uint64_t Fence::GetCompletedValue() const
     {
         return this->fence->GetCompletedValue();

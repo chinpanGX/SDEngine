@@ -33,7 +33,7 @@ namespace SDEngine::RenderPipeline
         BoolParameter distance_fallback{false};
         // パッチ 1 つが 1 回の Trace で飛ばすレイの数（resolve で整数に丸める）。
         ClampedFloatParameter sample_count{2.0f, 1.0f, 16.0f};
-        // 蓄積したサンプルが kWarmUpSampleThreshold 未満のパッチに、レイの数を掛ける倍率。
+        // 蓄積したサンプルが WARM_UP_SAMPLE_THRESHOLD 未満のパッチに、レイの数を掛ける倍率。
         // 暫定（FR-GI-05 の決めたこと 4）。
         ClampedFloatParameter warm_up_sample_multiplier{4.0f, 1.0f, 8.0f};
         // 時間方向のならし（0 でならさない。蓄積の重みは max(1 / (n + 1), 1 - この値)）。

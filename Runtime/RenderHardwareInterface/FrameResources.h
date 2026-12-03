@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/Fence.h"
 
 struct ID3D12CommandAllocator;
 
@@ -40,6 +41,17 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] Result<void> BeginFrame();
         // 記録を閉じてキューで実行し、フレームの信号を出す。Present など、実行のあとの処理はこのあとで呼ぶ。
         [[nodiscard]] Result<void> EndFrame();
+        // Async Compute（キューの間の待ち合わせ）。BeginFrame から EndFrame までのあいだだけ呼ぶ。
+        // コンピュートのキューで記録するリスト。最初に呼んだときに記録を始める。
+        [[nodiscard]] Result<CommandList*> GetComputeCommandList();
+        // ここまでのグラフィックスの記録を直接キューで実行し、コンピュートのキューにその完了を待たせる。待たせる前に、
+        // ここまでのコンピュートの記録もコンピュートのキューで実行する。
+        // グラフィックスの記録は同じアロケータで続ける（記録の状態は引き継がない）。
+        [[nodiscard]] Result<void> SubmitGraphicsForCompute();
+        // ここまでのコンピュートの記録をコンピュートのキューで実行し、直接キューにその完了を待たせる。待たせる前に、
+        // ここまでのグラフィックスの記録も直接キューで実行する。待たせるコンピュートの仕事が無ければ何もしない。EndFrame
+        // も、残ったコンピュートの記録をこれで合流させる。
+        [[nodiscard]] Result<void> SubmitComputeForGraphics();
         // 出したコマンドを GPU がすべて終えるまで待つ。
         [[nodiscard]] Result<void> WaitIdle();
 
@@ -55,12 +67,29 @@ namespace SDEngine::RenderHardwareInterface
 
       private:
         explicit FrameResources(Device& owner);
+        // 記録済みのコンピュートのリストを閉じてコンピュートのキューへ投入する（待ち合わせの信号は出さない）。
+        [[nodiscard]] Result<void> FlushComputeCommands();
+        // 記録済みのグラフィックスのリストを直接キューへ投入し、同じアロケータで記録を続ける。
+        [[nodiscard]] Result<void> FlushGraphicsCommands();
 
         Device& device;
         std::unique_ptr<CommandList> commands;
         std::unique_ptr<CommandAllocatorPool> allocator_pool;
         std::unique_ptr<UploadRingBuffer> upload_ring;
         Microsoft::WRL::ComPtr<ID3D12CommandAllocator> current_allocator;
+        // Async Compute。コンピュートのアロケータも、フレームの信号（直接キュー）の値で返す。直接キューはフレームの
+        // 信号の前にコンピュートを待つので、その値の完了はコンピュートの完了も含む。
+        std::unique_ptr<CommandList> compute_commands;
+        std::unique_ptr<CommandAllocatorPool> compute_allocator_pool;
+        Microsoft::WRL::ComPtr<ID3D12CommandAllocator> current_compute_allocator;
+        // キューの間の待ち合わせの信号。Device のフェンス（フレームの信号）は途中で出さない（GetFrameFenceValue
+        // がずれる）。
+        std::unique_ptr<Fence> graphics_to_compute;
+        std::unique_ptr<Fence> compute_to_graphics;
+        bool is_compute_recording = false;
+        bool has_compute_commands = false;
+        // コンピュートのキューへ投入したが、まだ直接キューに待たせていない仕事があるか。
+        bool has_unjoined_compute = false;
         // フレームごとの、最後に出した信号の値。0 はまだ使っていない。
         std::vector<uint64_t> frame_fence_values;
         uint32_t frame_index = 0;

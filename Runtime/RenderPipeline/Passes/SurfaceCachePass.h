@@ -37,7 +37,7 @@ namespace SDEngine::RenderPipeline
         uint32_t sky_sh_index = 0;
         uint32_t frame_index = 0;
         uint32_t mode = 0;
-        // 下位 16 bit がふだんのレイの数、上位 16 bit が Warm Up のレイの数（SurfaceCacheKey.h の kRayCountShift）。
+        // 下位 16 bit がふだんのレイの数、上位 16 bit が Warm Up のレイの数（SurfaceCacheKey.h の RAY_COUNT_SHIFT）。
         uint32_t ray_count = 0;
         float camera_position[3] = {};
         float clipmap_size = 0.0f;
@@ -50,6 +50,7 @@ namespace SDEngine::RenderPipeline
 
     inline constexpr uint32_t SURFACE_CACHE_MODE_DEFAULT = 0;
     inline constexpr uint32_t SURFACE_CACHE_MODE_RESET = 1;
+    inline constexpr uint32_t SURFACE_CACHE_MODE_SECOND = 2;
 
     // SCGI のキャッシュの compute パス 1 つ（Allocate、Schedule、Trace、Evict が同じ形）。
     class SurfaceCachePass

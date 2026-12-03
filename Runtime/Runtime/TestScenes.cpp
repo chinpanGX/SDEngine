@@ -19,6 +19,7 @@
 #include "Core/StringConversion.h"
 #include "RenderGraph/GpuTimer.h"
 #include "RenderGraph/RenderGraph.h"
+#include "RenderGraph/RenderGraphSnapshotJson.h"
 #include "RenderGraph/TransientResourcePool.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
@@ -1173,6 +1174,7 @@ namespace SDEngine
             {
                 return std::unexpected(deferred.error());
             }
+            (*deferred)->SetSurfaceCacheTraceMode(request.surface_cache_trace);
             // volume_manager に敷いた Default Profile を、renderer の Volume のブレンドにも渡す（D-PH-63）。
             (*deferred)->SetDefaultVolumeProfileProvider([&volume_profile]() -> const RenderPipeline::VolumeProfile* {
                 return volume_profile ? &*volume_profile : nullptr;
@@ -1297,6 +1299,7 @@ namespace SDEngine
 
             RenderGraph::RenderGraph graph;
             graph.SetBarrierMode(barrier_mode);
+            graph.SetAsyncComputeEnabled(request.async_compute);
             if (barrier_mode == Rhi::BarrierMode::Enhanced)
             {
                 // 従来の API で作った出力先の、Enhanced への移し替え（1 回だけ）は、計測するフレームの外で、
@@ -1594,7 +1597,12 @@ namespace SDEngine
                     if (recorded)
                     {
                         markers.ClearRecords();
-                        recorded = graph.Execute(**pool, commands, markers, **timer);
+                        // Compute のパスは compute のキューへ出す（graphics の list は同じ commands のまま出し直す）。
+                        recorded = graph.Execute(**pool, **frames, markers, **timer);
+                    }
+                    if (recorded && request.render_graph_dump != nullptr && frame + 1 == frame_count)
+                    {
+                        *request.render_graph_dump = RenderGraph::ToJson(graph.CaptureSnapshot()).dump(2);
                     }
                     if (recorded && request.barrier_report != nullptr)
                     {
@@ -1634,6 +1642,8 @@ namespace SDEngine
                     {
                         averager->AddFrame((*timer)->GetTimingsFrame(), (*timer)->GetPassTimings(),
                                            (*timer)->GetFrameMilliseconds());
+                        capture->queue_overlap_us += RenderGraph::MeasureQueueOverlap((*timer)->GetPassTimings());
+                        capture->clock_calibrated = (*timer)->IsClockCalibrated();
                     }
                 }
                 if (recorded && frame_statistics)
@@ -1711,6 +1721,8 @@ namespace SDEngine
                 // Reflection Probe の撮影は、最初のフレームだけ。パスの合計と比べないので、別に持つ。
                 capture->capture_passes = deferred_pointer->CollectCaptureTimings();
                 capture->sample_count = averager->GetSampleCount();
+                // 足した重なりを、平均したフレームの数で割る。
+                capture->queue_overlap_us /= std::max(capture->sample_count, 1u);
                 capture->width = WIDTH;
                 capture->height = HEIGHT;
             }

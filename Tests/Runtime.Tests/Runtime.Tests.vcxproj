@@ -70,6 +70,8 @@
     <ClCompile Include="RenderPipeline\PathTracerTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheAccuracyTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheKeyTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheQueueTests.cpp" />
+    <ClCompile Include="RenderPipeline\SurfaceCacheTraceModeTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheQualityTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheOverrideTests.cpp" />
     <ClCompile Include="RenderPipeline\SurfaceCacheReadbackTests.cpp" />
@@ -93,6 +95,9 @@
     <ClCompile Include="RenderPipeline\SkinnedVertexHistoryTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinnedBlasTests.cpp" />
     <ClCompile Include="RenderPipeline\SkinningTests.cpp" />
+    <ClCompile Include="RenderPipeline\DebugOverlayLayoutTests.cpp" />
+    <ClCompile Include="RenderPipeline\DebugOverlayTests.cpp" />
+    <ClCompile Include="Scene\DebugOverlayAllocationTests.cpp" />
     <ClCompile Include="Scene\SkinningPoseSystemTests.cpp" />
     <ClCompile Include="Scene\HumanoidRetargetTests.cpp" />
     <ClCompile Include="Scene\ClipSamplerTests.cpp" />
@@ -114,6 +119,7 @@
     <ClCompile Include="RenderHardwareInterface\GpuMemoryStatsTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierCountTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\EnhancedBarrierMappingTests.cpp" />
+    <ClCompile Include="RenderGraph\AsyncComputePlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierPlanTests.cpp" />
     <ClCompile Include="RenderGraph\BarrierValidationTests.cpp" />
     <ClCompile Include="RenderGraph\CullingGpuTests.cpp" />
@@ -122,6 +128,7 @@
     <ClCompile Include="RenderGraph\PassMarkerAndTimestampTests.cpp" />
     <ClCompile Include="RenderGraph\PassFunctionTests.cpp" />
     <ClCompile Include="RenderGraph\PassTimingTests.cpp" />
+    <ClCompile Include="RenderGraph\QueueOverlapTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphRegistrationTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphPanelTests.cpp" />
     <ClCompile Include="RenderGraph\RenderGraphSnapshotTests.cpp" />
@@ -309,6 +316,7 @@
     <ClCompile Include="RenderHardwareInterface\AgilitySdkTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\DeviceTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\RaytracingTierTests.cpp" />
+    <ClCompile Include="RenderHardwareInterface\SerSupportTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\ShaderCompilerTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\SwapChainResizeTests.cpp" />
     <ClCompile Include="RenderHardwareInterface\TriangleTests.cpp" />

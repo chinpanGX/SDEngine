@@ -36,6 +36,11 @@ namespace SDEngine::RenderGraph::Detail
     void PlanBarriers(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
                       CompiledGraph& compiled);
 
+    // キューの間の同期を作る（compiled.queue_syncs）。PlanBarriers と ComputeLifetimes のあとに呼ぶ。
+    // compiled.pass_queue を使う。
+    void PlanQueueSyncs(std::span<const RenderPass> passes, std::span<const ResourceRecord> resources,
+                        CompiledGraph& compiled);
+
     // PlanBarriers の結果から、方式ごとに実際に出す遷移の本数を数える（確保しない）。リソースの状態が
     // 変わらない遷移（Common と Present など、D3D12 の状態が同じもの）は、どちらの方式でも出さない。Enhanced は
     // さらに、Sync / Access / Layout の組（ToEnhancedBarrier）が同じ遷移を出さない。

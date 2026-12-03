@@ -639,7 +639,7 @@ namespace SDEngine::RenderPipeline
         data.ssr_composite = std::move(*ssr_composite_pso);
         data.ssr_history_copy = std::move(*ssr_history_copy_pso);
         data.depth_pyramid_resources = {data.heap, data.root.get(), data.depth_pyramid.get()};
-        data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get()};
+        data.gtao_resources = {data.heap, data.root.get(), data.gtao.get(), data.gtao_upsample.get(), &device};
         data.ssr_resources = {data.heap, data.root.get(), data.ssr.get(), data.ssr_composite.get(),
                               data.ssr_history_copy.get()};
         auto probes = Report(ReflectionProbeCapture::Create(device, heap, *data.root, compiler, *directory),
@@ -1706,10 +1706,10 @@ namespace SDEngine::RenderPipeline
             }
             if (this->scgi_cache == nullptr)
             {
-                auto created =
-                    Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory, sample_count,
-                                                ROW_CAPACITY, LIGHT_CAPACITY, settings.capacity),
-                           "SCGI のキャッシュを作れない");
+                auto created = Report(SurfaceCache::Create(device, this->heap, *d.root, compiler, shader_directory,
+                                                           sample_count, ROW_CAPACITY, LIGHT_CAPACITY,
+                                                           settings.capacity, this->surface_cache_trace_mode),
+                                      "SCGI のキャッシュを作れない");
                 if (!created)
                 {
                     return {};
@@ -1909,6 +1909,11 @@ namespace SDEngine::RenderPipeline
     void DeferredRenderer::SetLightingMode(DeferredLightingMode mode) noexcept
     {
         this->lighting_mode = mode;
+    }
+
+    void DeferredRenderer::SetSurfaceCacheTraceMode(SurfaceCacheTraceMode mode) noexcept
+    {
+        this->surface_cache_trace_mode = mode;
     }
 
     void DeferredRenderer::SetDefaultVolumeProfileProvider(std::function<const VolumeProfile*()> provider)

@@ -11,7 +11,10 @@ namespace SDEngine::RenderHardwareInterface
     {
         Vertex,
         Pixel,
-        Compute
+        Compute,
+        // DXR のライブラリ（lib_6_9）。entry_point はレイ生成のシェーダの名前（SER の HitObject は SM 6.9
+        // のレイ生成だけ）。
+        RayGeneration
     };
     struct ShaderBinary
     {

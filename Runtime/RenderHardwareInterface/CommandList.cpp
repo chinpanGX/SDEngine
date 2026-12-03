@@ -13,6 +13,7 @@
 #include "RenderHardwareInterface/Readback.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
+#include "RenderHardwareInterface/RaytracingPipeline.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
 
@@ -47,18 +48,20 @@ namespace SDEngine::RenderHardwareInterface
 
     CommandList::~CommandList() = default;
 
-    Result<std::unique_ptr<CommandList>> CommandList::Create(Device& device)
+    Result<std::unique_ptr<CommandList>> CommandList::Create(Device& device, QueueKind kind)
     {
         std::unique_ptr<CommandList> commands(new CommandList());
         ID3D12Device* d3d12_device = device.GetD3D12Device();
-        HRESULT hr =
-            d3d12_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commands->allocator));
+        HRESULT hr = d3d12_device->CreateCommandAllocator(kind == QueueKind::Compute ? D3D12_COMMAND_LIST_TYPE_COMPUTE
+                                                                                     : D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                                          IID_PPV_ARGS(&commands->allocator));
         if (FAILED(hr))
         {
             return std::unexpected(hr);
         }
-        hr = d3d12_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, commands->allocator.Get(), nullptr,
-                                             IID_PPV_ARGS(&commands->list));
+        hr = d3d12_device->CreateCommandList(
+            0, kind == QueueKind::Compute ? D3D12_COMMAND_LIST_TYPE_COMPUTE : D3D12_COMMAND_LIST_TYPE_DIRECT,
+            commands->allocator.Get(), nullptr, IID_PPV_ARGS(&commands->list));
         if (FAILED(hr))
         {
             return std::unexpected(hr);
@@ -78,6 +81,7 @@ namespace SDEngine::RenderHardwareInterface
     Result<void> CommandList::Begin()
     {
         this->emitted_barriers = 0;
+        this->bound_heap = nullptr;
         HRESULT hr = this->allocator->Reset();
         if (FAILED(hr))
         {
@@ -94,10 +98,26 @@ namespace SDEngine::RenderHardwareInterface
     Result<void> CommandList::Begin(ID3D12CommandAllocator& external_allocator)
     {
         this->emitted_barriers = 0;
+        this->bound_heap = nullptr;
         const HRESULT hr = this->list->Reset(&external_allocator, nullptr);
         if (FAILED(hr))
         {
             return std::unexpected(hr);
+        }
+        return {};
+    }
+
+    Result<void> CommandList::Restart(ID3D12CommandAllocator& reused_allocator)
+    {
+        const HRESULT hr = this->list->Reset(&reused_allocator, nullptr);
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        // Reset で記述子ヒープの結びが消える。フレームの初めに 1 回だけ結ぶ呼び出し側のために結び直す。
+        if (this->bound_heap != nullptr)
+        {
+            this->SetDescriptorHeaps(*this->bound_heap);
         }
         return {};
     }
@@ -423,6 +443,12 @@ namespace SDEngine::RenderHardwareInterface
     {
         const std::array<ID3D12DescriptorHeap*, 2> heaps = {heap.GetResourceHeap(), heap.GetSamplerHeap()};
         this->list->SetDescriptorHeaps(static_cast<UINT>(heaps.size()), heaps.data());
+        this->bound_heap = &heap;
+    }
+
+    const DescriptorHeap* CommandList::GetBoundDescriptorHeap() const noexcept
+    {
+        return this->bound_heap;
     }
 
     void CommandList::SetPipeline(const RootSignature& root, const GraphicsPipelineState& pipeline, Texture& target)
@@ -565,6 +591,28 @@ namespace SDEngine::RenderHardwareInterface
     void CommandList::Dispatch(uint32_t group_count_x, uint32_t group_count_y, uint32_t group_count_z)
     {
         this->list->Dispatch(group_count_x, group_count_y, group_count_z);
+    }
+
+    void CommandList::SetRaytracingPipeline(const RootSignature& root, const RaytracingPipeline& pipeline)
+    {
+        Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");
+        this->list4->SetComputeRootSignature(root.Get());
+        this->list4->SetPipelineState1(pipeline.Get());
+    }
+
+    void CommandList::DispatchRays(const RaytracingPipeline& pipeline, uint32_t width)
+    {
+        Check(this->list4 != nullptr, "ID3D12GraphicsCommandList4 が無い");
+        constexpr uint64_t stride = RaytracingPipeline::RECORD_STRIDE;
+        const uint64_t table = pipeline.GetShaderTableAddress();
+        D3D12_DISPATCH_RAYS_DESC desc = {};
+        desc.RayGenerationShaderRecord = {table, stride};
+        desc.MissShaderTable = {table + stride, stride, stride};
+        desc.HitGroupTable = {table + 2 * stride, stride, stride};
+        desc.Width = width;
+        desc.Height = 1;
+        desc.Depth = 1;
+        this->list4->DispatchRays(&desc);
     }
 
     void CommandList::TransitionBuffer(Buffer& buffer, ResourceState before, ResourceState after)

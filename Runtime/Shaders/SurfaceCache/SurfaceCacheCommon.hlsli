@@ -34,6 +34,8 @@ cbuffer SurfaceCacheConstants : register(b0)
 static const uint MODE_DEFAULT = 0;
 // Allocate は表を空にし、Schedule はカウンタをフレームの初めの値にする。
 static const uint MODE_RESET = 1;
+// Allocate は代表点の書き込み、Trace は放射照度の反映（どちらも同じディスパッチ内の競合を避けるための 2 つ目）。
+static const uint MODE_SECOND = 2;
 
 static const uint COUNTER_LIVE = 0;
 static const uint COUNTER_PREVIOUS_LIVE = 1;
@@ -48,7 +50,8 @@ static const uint TOMBSTONE_PATCH_TAG = 0xffffffffu;
 struct PatchGeometry
 {
     float3 position;
-    float padding0;
+    // 代表点に選ばれたサンプルの番号の最小値（Allocate の中だけで使う。普段は 0xffffffff）。
+    uint winner;
     float3 normal;
     float padding1;
 };
@@ -64,17 +67,17 @@ struct SurfaceCacheSample
 
 bool IsLivePatchKey(uint64_t key)
 {
-    return key != kEmptyPatchKey && key != GetTombstonePatchKey();
+    return key != EMPTY_PATCH_KEY && key != GetTombstonePatchKey();
 }
 
-// 位置と法線からキーを作る。クリップマップの外なら kEmptyPatchKey。
+// 位置と法線からキーを作る。クリップマップの外なら EMPTY_PATCH_KEY。
 uint64_t MakePatchKeyAt(float3 position, float3 normal)
 {
     const float3 offset = abs(position - camera_position);
     const uint level = SelectClipmapLevel(max(offset.x, max(offset.y, offset.z)), clipmap_size);
     if (level >= kClipmapLevelCount)
     {
-        return kEmptyPatchKey;
+        return EMPTY_PATCH_KEY;
     }
     const float cell_size = GetPatchCellSize(level, clipmap_size);
     // セルの境目に乗った面が、誤差で 2 つのセルに分かれないように、法線の向きへ 1/4 セルずらす。

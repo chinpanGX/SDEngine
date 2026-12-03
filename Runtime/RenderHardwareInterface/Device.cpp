@@ -73,6 +73,16 @@ namespace SDEngine::RenderHardwareInterface
             return tier;
         }
 
+        // SER（SM 6.9）を使えるか。結果を起動ログに 1 行書く。
+        ShaderExecutionReorderingSupport LogShaderExecutionReordering(ID3D12Device& device)
+        {
+            const auto report = QueryShaderExecutionReordering(device);
+            const auto support = DecideSerSupport(report);
+            LogInfo(std::format("ShaderExecutionReorderingSupport: {}（shader model 0x{:x}、actually reorders: {}）",
+                                ToString(support), report.highest_shader_model, report.actually_reorders));
+            return support;
+        }
+
         std::string_view SeverityName(D3D12_MESSAGE_SEVERITY severity)
         {
             switch (severity)
@@ -250,6 +260,7 @@ namespace SDEngine::RenderHardwareInterface
         device->supports_enhanced_barriers = QueryEnhancedBarriersSupport(*device->device.Get());
         // Debug Layer のコールバックを付ける前に問い合わせて持つ（後からの問い合わせは警告 989 を数えてしまう）。
         device->raytracing_tier = LogRaytracingTier(*device->device.Get());
+        device->shader_execution_reordering = LogShaderExecutionReordering(*device->device.Get());
 
         DXGI_ADAPTER_DESC1 adapter_desc = {};
         device->adapter->GetDesc1(&adapter_desc);
@@ -282,6 +293,12 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
+        const D3D12_COMMAND_QUEUE_DESC compute_queue_desc = {.Type = D3D12_COMMAND_LIST_TYPE_COMPUTE};
+        hr = device->device->CreateCommandQueue(&compute_queue_desc, IID_PPV_ARGS(&device->compute_queue));
+        if (FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
         auto fence = Fence::Create(*device->device.Get());
         if (!fence)
         {
@@ -305,6 +322,50 @@ namespace SDEngine::RenderHardwareInterface
     ID3D12CommandQueue* Device::GetDirectQueue() const noexcept
     {
         return this->direct_queue.Get();
+    }
+
+    ID3D12CommandQueue* Device::GetComputeQueue() const noexcept
+    {
+        return this->compute_queue.Get();
+    }
+
+    ID3D12CommandQueue* Device::GetQueue(QueueKind kind) const noexcept
+    {
+        return kind == QueueKind::Compute ? this->compute_queue.Get() : this->direct_queue.Get();
+    }
+
+    Result<uint64_t> Device::GetTimestampFrequency(QueueKind kind) const
+    {
+        uint64_t frequency = 0;
+        if (const HRESULT hr = this->GetQueue(kind)->GetTimestampFrequency(&frequency); FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        return frequency;
+    }
+
+    Result<QueueClockSample> Device::GetClockCalibration(QueueKind kind) const
+    {
+        QueueClockSample sample;
+        const auto frequency = this->GetTimestampFrequency(kind);
+        if (!frequency)
+        {
+            return std::unexpected(frequency.error());
+        }
+        sample.gpu_frequency = *frequency;
+        LARGE_INTEGER cpu_frequency = {};
+        QueryPerformanceFrequency(&cpu_frequency);
+        sample.cpu_frequency = static_cast<uint64_t>(cpu_frequency.QuadPart);
+        if (const HRESULT hr = this->GetQueue(kind)->GetClockCalibration(&sample.gpu_ticks, &sample.cpu_ticks);
+            FAILED(hr))
+        {
+            return std::unexpected(hr);
+        }
+        if (sample.gpu_frequency == 0 || sample.cpu_frequency == 0)
+        {
+            return std::unexpected(E_FAIL);
+        }
+        return sample;
     }
 
     IDXGIFactory6* Device::GetFactory() const noexcept
@@ -350,6 +411,11 @@ namespace SDEngine::RenderHardwareInterface
     RaytracingTier Device::GetRaytracingTier() const noexcept
     {
         return this->raytracing_tier;
+    }
+
+    ShaderExecutionReorderingSupport Device::GetShaderExecutionReorderingSupport() const noexcept
+    {
+        return this->shader_execution_reordering;
     }
 
     uint32_t Device::GetDebugMessageCount() const noexcept

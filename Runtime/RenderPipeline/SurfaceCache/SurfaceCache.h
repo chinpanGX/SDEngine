@@ -8,6 +8,7 @@
 
 #include "Core/Math.h"
 #include "Core/Result.h"
+#include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderPipeline/Passes/SurfaceCachePass.h"
 
 namespace SDEngine::RenderHardwareInterface
@@ -16,6 +17,7 @@ namespace SDEngine::RenderHardwareInterface
     class CommandList;
     class DescriptorHeap;
     class Device;
+    class RaytracingPipeline;
     class RootSignature;
     class ShaderCompiler;
 }
@@ -41,6 +43,18 @@ namespace SDEngine::RenderPipeline
         uint32_t valid = 0;
     };
     static_assert(sizeof(SurfaceCacheSample) == 32);
+
+    // Trace のレイの飛ばし方。ShaderExecutionReordering は SER（SM 6.9）の並べ替えを使うレイ生成シェーダの版
+    // （DispatchRays）。どちらの版も読み書きとキュー（Compute）は同じ。
+    enum class SurfaceCacheTraceMode : uint32_t
+    {
+        RayQuery = 0,
+        ShaderExecutionReordering = 1,
+    };
+
+    // 使える版に直す。SER の並べ替えを使えない環境で ShaderExecutionReordering を選んだら RayQuery に戻す。
+    [[nodiscard]] SurfaceCacheTraceMode ResolveSurfaceCacheTraceMode(
+        SurfaceCacheTraceMode requested, RenderHardwareInterface::ShaderExecutionReorderingSupport support) noexcept;
 
     // 1 フレームの入力。size から patch_budget までは、ResolveSurfaceCacheSettings()（SurfaceCacheSettings.h）で
     // SurfaceCacheGlobalIllumination（Volume）から決めた値を渡す。
@@ -71,7 +85,8 @@ namespace SDEngine::RenderPipeline
             RenderHardwareInterface::Device& device, RenderHardwareInterface::DescriptorHeap& descriptor_heap,
             const RenderHardwareInterface::RootSignature& root, RenderHardwareInterface::ShaderCompiler& compiler,
             const std::filesystem::path& shader_directory, uint32_t sample_capacity, uint32_t row_capacity,
-            uint32_t light_capacity, uint32_t patch_capacity);
+            uint32_t light_capacity, uint32_t patch_capacity,
+            SurfaceCacheTraceMode trace_mode = SurfaceCacheTraceMode::RayQuery);
         ~SurfaceCache();
         SurfaceCache(const SurfaceCache&) = delete;
         SurfaceCache& operator=(const SurfaceCache&) = delete;
@@ -103,6 +118,9 @@ namespace SDEngine::RenderPipeline
         void Record(RenderHardwareInterface::CommandList& commands);
         // 同じ 4 つのパスを RenderGraph に足す。
         void AddPasses(RenderGraph::RenderGraph& graph);
+        // AddPasses の登録の本体。cache は実行のときだけ使うので、デバイス無しのテストは nullptr で登録だけを
+        // 確かめる（Compile まで。Execute はしない）。
+        static void AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache);
 
         // パッチの表の容量（2 のべき乗。Quality の段の容量。容量を変えるときは作り直す）。
         [[nodiscard]] uint32_t GetPatchCapacity() const noexcept
@@ -118,6 +136,11 @@ namespace SDEngine::RenderPipeline
         [[nodiscard]] RenderHardwareInterface::Buffer& GetPatchBuffer() noexcept
         {
             return *this->patches;
+        }
+        // Create で使える版に直したあとの Trace の版。
+        [[nodiscard]] SurfaceCacheTraceMode GetTraceMode() const noexcept
+        {
+            return this->trace_mode;
         }
         [[nodiscard]] uint32_t GetFrameIndex() const noexcept
         {
@@ -152,6 +175,10 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<SurfaceCachePass> schedule;
         std::unique_ptr<SurfaceCachePass> trace;
         std::unique_ptr<SurfaceCachePass> evict;
+        // SER の版の Trace（TraceSer.hlsl）。trace_mode が ShaderExecutionReordering のときだけ作る。
+        std::unique_ptr<RenderHardwareInterface::RaytracingPipeline> trace_reordered;
+        const RenderHardwareInterface::RootSignature* root = nullptr;
+        SurfaceCacheTraceMode trace_mode = SurfaceCacheTraceMode::RayQuery;
         SurfaceCachePassConstants constants;
         uint32_t max_samples = 0;
         uint32_t max_rows = 0;

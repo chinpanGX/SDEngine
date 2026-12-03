@@ -87,7 +87,7 @@ uint FindSelectedPatch(RWStructuredBuffer<PatchEntry> patches)
     Texture2D<float4> gbuffer2 = ResourceDescriptorHeap[ray_normal_srv];
     const float3 normal = DecodeNormalOct24(gbuffer2.Load(int3(pixel, 0)).rgb);
     const uint64_t key = MakePatchKeyAt(world.xyz / world.w, normal);
-    return key == kEmptyPatchKey ? INVALID_PATCH_SLOT : FindPatchSlot(patches, key);
+    return key == EMPTY_PATCH_KEY ? INVALID_PATCH_SLOT : FindPatchSlot(patches, key);
 }
 
 LineVertex VSMain(uint id : SV_VertexID)
@@ -108,10 +108,10 @@ LineVertex VSMain(uint id : SV_VertexID)
         return output;
     }
     // Trace.hlsl と同じレイの数（Trace は sample_count を足す前の値で Warm Up を選ぶ）。
-    const uint normal_rays = ray_count & kRayCountMask;
-    const uint warm_up_rays = ray_count >> kRayCountShift;
+    const uint normal_rays = ray_count & RAY_COUNT_MASK;
+    const uint warm_up_rays = ray_count >> RAY_COUNT_SHIFT;
     const uint rays =
-        min(max(entry.sample_count - 1 < kWarmUpSampleThreshold ? warm_up_rays : normal_rays, 1u), MAX_RAY_LINES);
+        min(max(entry.sample_count - 1 < WARM_UP_SAMPLE_THRESHOLD ? warm_up_rays : normal_rays, 1u), MAX_RAY_LINES);
     const uint ray_index = id / VERTICES_PER_LINE;
     if (ray_index >= rays)
     {

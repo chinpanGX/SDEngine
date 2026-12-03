@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "26e84f69ee12c646";
+    public const string ProtocolHash = "312d9dc25e2f0c0d";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -449,6 +449,18 @@ public sealed record DebugInvoke
     public int Revision { get; init; } = 0;
 }
 
+public sealed record DebugOverlayChanged
+{
+    public const string MessageType = "DebugOverlayChanged";
+    public const string MessageKind = "evt";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 1;
+
+    [JsonPropertyName("visible")]
+    public bool Visible { get; init; } = false;
+}
+
 public sealed record DebugPanelsChanged
 {
     public const string MessageType = "DebugPanelsChanged";
@@ -456,6 +468,18 @@ public sealed record DebugPanelsChanged
 
     [JsonPropertyName("revision")]
     public int Revision { get; init; } = 0;
+}
+
+public sealed record DebugSetOverlay
+{
+    public const string MessageType = "DebugSetOverlay";
+    public const string MessageKind = "cmd";
+
+    [JsonPropertyName("viewId")]
+    public int ViewId { get; init; } = 1;
+
+    [JsonPropertyName("visible")]
+    public bool Visible { get; init; } = false;
 }
 
 public sealed record DebugSetWidget

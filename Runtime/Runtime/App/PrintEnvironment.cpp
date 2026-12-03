@@ -46,8 +46,9 @@ namespace SDEngine::App
         // が読む）。
         const auto tier = static_cast<uint32_t>((*device)->GetRaytracingTier());
         const std::string lines =
-            std::format("os_build={}\nadapter={}\ndriver={}\nraytracing_tier={}.{}\n", QueryOsBuildNumber(),
-                        (*device)->GetAdapterName(), (*device)->GetDriverVersion(), tier / 10, tier % 10);
+            std::format("os_build={}\nadapter={}\ndriver={}\nraytracing_tier={}.{}\nshader_execution_reordering={}\n",
+                        QueryOsBuildNumber(), (*device)->GetAdapterName(), (*device)->GetDriverVersion(), tier / 10,
+                        tier % 10, ToString((*device)->GetShaderExecutionReorderingSupport()));
         std::fputs(lines.c_str(), stdout);
         std::fflush(stdout);
         return ExitCode::PASS;

@@ -8,13 +8,16 @@
 #include <cstring>
 
 #include "Core/Assert.h"
+#include "Core/Log.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderHardwareInterface/Buffer.h"
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/DescriptorHeap.h"
 #include "RenderHardwareInterface/Device.h"
+#include "RenderHardwareInterface/RaytracingPipeline.h"
 #include "RenderHardwareInterface/ResourceState.h"
 #include "RenderHardwareInterface/Samplers.h"
+#include "RenderHardwareInterface/ShaderCompiler.h"
 #include "RenderPipeline/LitMaterial.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
@@ -33,6 +36,8 @@ namespace SDEngine::RenderPipeline
         constexpr float DEGREES_TO_RADIANS = 3.14159265358979f / 180.0f;
         constexpr uint32_t COUNTER_COUNT = 16;
         constexpr uint32_t SKY_COEFFICIENT_COUNT = 9;
+        // TraceSer.hlsl の TracePayload の大きさ（uint 1 つ）。
+        constexpr uint32_t TRACE_PAYLOAD_BYTES = 4;
 
         // shortcut: 表の行（MaterialRow、LightRow）と詰め方は PathTracer.cpp の写し、
         // 3 つ目の利用者が出たら 1 か所にまとめる
@@ -65,7 +70,7 @@ namespace SDEngine::RenderPipeline
         struct PatchGeometry
         {
             float position[3];
-            float padding0;
+            uint32_t winner;
             float normal[3];
             float padding1;
         };
@@ -173,13 +178,23 @@ namespace SDEngine::RenderPipeline
         }
     }
 
+    SurfaceCacheTraceMode ResolveSurfaceCacheTraceMode(SurfaceCacheTraceMode requested,
+                                                       Rhi::ShaderExecutionReorderingSupport support) noexcept
+    {
+        if (support == Rhi::ShaderExecutionReorderingSupport::None)
+        {
+            return SurfaceCacheTraceMode::RayQuery;
+        }
+        return requested;
+    }
+
     SurfaceCache::SurfaceCache() = default;
     SurfaceCache::~SurfaceCache() = default;
 
     Result<std::unique_ptr<SurfaceCache>> SurfaceCache::Create(
         Rhi::Device& device, Rhi::DescriptorHeap& descriptor_heap, const Rhi::RootSignature& root,
         Rhi::ShaderCompiler& compiler, const std::filesystem::path& shader_directory, uint32_t sample_capacity,
-        uint32_t row_capacity, uint32_t light_capacity, uint32_t patch_capacity)
+        uint32_t row_capacity, uint32_t light_capacity, uint32_t patch_capacity, SurfaceCacheTraceMode trace_mode)
     {
         // シェーダはハッシュを容量 - 1 でマスクする。
         Check(std::has_single_bit(patch_capacity), "SCGI のパッチの表の容量が 2 のべき乗でない");
@@ -258,6 +273,43 @@ namespace SDEngine::RenderPipeline
             }
             *slot.target = std::move(*pass);
         }
+
+        self->root = &root;
+        self->trace_mode = ResolveSurfaceCacheTraceMode(trace_mode, Rhi::SupportsShaderExecutionReordering(device));
+        if (self->trace_mode != trace_mode)
+        {
+            LogWarning("SurfaceCache", "SER の並べ替えを使えないので、Trace を RayQuery の版で行う");
+        }
+        if (self->trace_mode == SurfaceCacheTraceMode::ShaderExecutionReordering)
+        {
+            const auto library =
+                compiler.Compile(shader_directory / "TraceSer.hlsl", "RayGenMain", Rhi::ShaderStage::RayGeneration);
+            // SER あり版を作れなくても、キャッシュ全体は RayQuery の版で作り続ける。
+            if (!library)
+            {
+                LogWarning("SurfaceCache",
+                           std::format("TraceSer.hlsl をコンパイルできないので、Trace を RayQuery の版で行う: {}",
+                                       library.error().message));
+                self->trace_mode = SurfaceCacheTraceMode::RayQuery;
+            }
+            else
+            {
+                auto pipeline = Rhi::RaytracingPipeline::Create(device, root, *library, L"RayGenMain", L"MissMain",
+                                                                TRACE_PAYLOAD_BYTES);
+                if (pipeline)
+                {
+                    self->trace_reordered = std::move(*pipeline);
+                }
+                else
+                {
+                    LogWarning(
+                        "SurfaceCache",
+                        std::format("SER の RaytracingPipeline を作れないので、Trace を RayQuery の版で行う: 0x{:08X}",
+                                    static_cast<unsigned>(pipeline.error())));
+                    self->trace_mode = SurfaceCacheTraceMode::RayQuery;
+                }
+            }
+        }
         return self;
     }
 
@@ -334,10 +386,10 @@ namespace SDEngine::RenderPipeline
         c.sky_sh_index = static_cast<uint32_t>(this->sky_table->GetSrvIndex());
         c.frame_index = this->frame_index;
         c.mode = SURFACE_CACHE_MODE_DEFAULT;
-        const uint32_t rays = std::clamp(inputs.ray_count, 1u, kRayCountMask);
+        const uint32_t rays = std::clamp(inputs.ray_count, 1u, RAY_COUNT_MASK);
         const float warm_up = std::round(static_cast<float>(rays) * std::max(inputs.warmup_multiplier, 1.0f));
         const uint32_t warm_up_rays = std::min(static_cast<uint32_t>(warm_up), kMaxWarmUpRayCount);
-        c.ray_count = rays | (std::max(warm_up_rays, rays) << kRayCountShift);
+        c.ray_count = rays | (std::max(warm_up_rays, rays) << RAY_COUNT_SHIFT);
         Store(c.camera_position, inputs.camera_position);
         c.clipmap_size = std::max(inputs.size, 1.0f);
         c.temporal_smoothing = std::clamp(inputs.temporal_smoothing, 0.0f, 1.0f);
@@ -368,6 +420,10 @@ namespace SDEngine::RenderPipeline
         this->allocate->Record(commands, *this->heap, c, c.sample_total);
         commands.UavBarrier(*this->patches);
         commands.UavBarrier(*this->geometry);
+        // 同じパッチのサンプルのうち番号が最小のものを代表点にする（NFR-03。スレッドの順で結果が変わらない）。
+        c.mode = SURFACE_CACHE_MODE_SECOND;
+        this->allocate->Record(commands, *this->heap, c, c.sample_total);
+        commands.UavBarrier(*this->geometry);
     }
 
     void SurfaceCache::RecordSchedule(Rhi::CommandList& commands)
@@ -392,7 +448,28 @@ namespace SDEngine::RenderPipeline
         {
             return;
         }
-        this->trace->Record(commands, *this->heap, this->constants, this->constants.patch_budget);
+        if (this->trace_reordered != nullptr)
+        {
+            if (this->constants.patch_budget != 0)
+            {
+                std::array<uint32_t, 24> values = {};
+                static_assert(sizeof(this->constants) <= sizeof(values));
+                std::memcpy(values.data(), &this->constants, sizeof(this->constants));
+                commands.SetDescriptorHeaps(*this->heap);
+                commands.SetRaytracingPipeline(*this->root, *this->trace_reordered);
+                commands.SetComputeRootConstants(values);
+                commands.DispatchRays(*this->trace_reordered, this->constants.patch_budget);
+            }
+        }
+        else
+        {
+            this->trace->Record(commands, *this->heap, this->constants, this->constants.patch_budget);
+        }
+        commands.UavBarrier(*this->patches);
+        // 他のパッチの放射照度を読む Trace と、書く反映を別のディスパッチにする（NFR-03）。
+        SurfaceCachePassConstants c = this->constants;
+        c.mode = SURFACE_CACHE_MODE_SECOND;
+        this->trace->Record(commands, *this->heap, c, c.patch_budget);
         commands.UavBarrier(*this->patches);
     }
 
@@ -444,18 +521,28 @@ namespace SDEngine::RenderPipeline
     // Prepare は実行時（前のパスの中）に呼ばれることがあるので、ここでは prepared を見ない。Record* が見る。
     void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph)
     {
-        const auto setup = [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); };
-        graph.AddPass("SurfaceCacheAllocate", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordAllocate(context.GetCommandList());
+        AddPasses(graph, this);
+    }
+
+    void SurfaceCache::AddPasses(RenderGraph::RenderGraph& graph, SurfaceCache* cache)
+    {
+        // 4 つとも Compute だけなので、async compute のキューで動かす（FR-RG-08）。読み書きを宣言しないので、順番は
+        // 前後の別のキューのパスとの同期で守る。
+        const auto setup = [](RenderGraph::RenderGraphBuilder& builder) {
+            builder.AllowPassCulling(false);
+            builder.SetQueue(RenderGraph::QueueType::Compute);
+        };
+        graph.AddPass("SurfaceCacheAllocate", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordAllocate(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheSchedule", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordSchedule(context.GetCommandList());
+        graph.AddPass("SurfaceCacheSchedule", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordSchedule(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheTrace", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordTrace(context.GetCommandList());
+        graph.AddPass("SurfaceCacheTrace", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordTrace(context.GetCommandList());
         });
-        graph.AddPass("SurfaceCacheEvict", setup, [this](RenderGraph::RenderGraphContext& context) {
-            this->RecordEvict(context.GetCommandList());
+        graph.AddPass("SurfaceCacheEvict", setup, [cache](RenderGraph::RenderGraphContext& context) {
+            cache->RecordEvict(context.GetCommandList());
         });
     }
 }

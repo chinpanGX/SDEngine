@@ -84,6 +84,8 @@ namespace SDEngine::RenderPipeline
         void SetRendererFeatures(std::span<const Asset::RendererFeatureDesc> features);
         // Deferred Lighting が出す項（FR-GI-04。GI だけの画像は IndirectDiffuseOnly）。次の Render から効く。
         void SetLightingMode(DeferredLightingMode mode) noexcept;
+        // SCGI の Trace の版（RayQuery か SER）。SCGI のキャッシュを作る前に呼ぶ。作ったあとの呼び出しは効かない。
+        void SetSurfaceCacheTraceMode(SurfaceCacheTraceMode mode) noexcept;
         // Render Pipeline Asset の Default Profile の引き先（D-PH-63）。Render のたびに呼び、返す Profile をシーンの
         // Volume のブレンドの下に敷く。関数が無いか nullptr を返すときは Default Profile 無し。返す Profile は、
         // この renderer より長く残す。
@@ -181,6 +183,7 @@ namespace SDEngine::RenderPipeline
         // いまの PSO の拡散項（FR-RND-09）。
         DiffuseModel diffuse_model = DiffuseModel::Lambert;
         DeferredLightingMode lighting_mode = DeferredLightingMode::Full;
+        SurfaceCacheTraceMode surface_cache_trace_mode = SurfaceCacheTraceMode::RayQuery;
         RenderHardwareInterface::Format output_format = RenderHardwareInterface::Format::Rgba8Unorm;
 
         RenderHardwareInterface::DescriptorHeap& heap;

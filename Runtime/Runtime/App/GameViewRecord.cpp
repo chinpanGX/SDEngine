@@ -9,6 +9,7 @@
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/GameViewLayout.h"
+#include "RenderPipeline/ImGui/DebugOverlay.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/PostProcess/PostProcessViewState.h"
 #include "RenderPipeline/RenderView.h"
@@ -144,7 +145,37 @@ namespace SDEngine::App
         }
         // shortcut: オーバーレイの PSO は SDR の形式だけなので、HDR の出力では Stats と「カメラなし」を描かない,
         // HDR の Game View にも出すときは、EditorOverlay に出力の形式ごとの PSO を持たせる。
-        if (view.overlay && target.GetFormat() == RenderHardwareInterface::SwapChain::FORMAT)
+        RenderPipeline::DebugOverlay& debug_overlay = context.debug.debug_overlay;
+        const bool sdr_target = target.GetFormat() == RenderHardwareInterface::SwapChain::FORMAT;
+        if (debug_overlay.IsVisible() && sdr_target && !view.game_overlay && !view.game_overlay_failed)
+        {
+            auto created = RenderPipeline::EditorOverlay::Create(*graphics.device, *graphics.heap, *graphics.frames,
+                                                                 view.textures, target.GetFormat());
+            if (created)
+            {
+                view.game_overlay = std::move(*created);
+            }
+            else
+            {
+                view.game_overlay_failed = true;
+                LogError(std::format("Game View のデバッグ表示を作れない（出さない）: {}",
+                                     DescribeHresult(created.error())));
+            }
+        }
+        if (debug_overlay.IsVisible() && sdr_target && view.game_overlay)
+        {
+            // 出しているあいだだけ、別のコンテキストで Stats と一緒に描く。隠すと下の元の描き方に戻る。
+            const RenderPipeline::EditorOverlayOptions options{.draw_grid = false,
+                                                               .draw_icons = false,
+                                                               .draw_selection_outline = false,
+                                                               .draw_volumes = false,
+                                                               .stats =
+                                                                   show_stats ? &context.debug.frame_stats : nullptr,
+                                                               .imgui_client = &debug_overlay,
+                                                               .draw_no_camera = !has_camera};
+            view.game_overlay->RenderImGui(render_scene, target, options);
+        }
+        else if (view.overlay && sdr_target)
         {
             const RenderPipeline::EditorOverlayOptions options{.draw_grid = false,
                                                                .draw_icons = false,

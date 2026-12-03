@@ -2,6 +2,7 @@
 
 #include <string_view>
 
+#include "RenderGraph/QueueType.h"
 #include "RenderGraph/RenderGraphResources.h"
 
 namespace SDEngine::RenderGraph
@@ -23,6 +24,9 @@ namespace SDEngine::RenderGraph
         void Write(TextureHandle handle, Access access = Access::RenderTarget);
         // false にすると、出力を持たないパス（読み戻しなど）をカリングしない。
         void AllowPassCulling(bool allow) noexcept;
+        // パスを実行するキュー（既定は Graphics）。Compute のパスは、RenderGraph::SetAsyncComputeEnabled(false)
+        // のときは Graphics で実行する。
+        void SetQueue(QueueType queue) noexcept;
 
       private:
         RenderGraph& graph;

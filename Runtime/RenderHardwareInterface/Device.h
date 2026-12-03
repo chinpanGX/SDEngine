@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 
 #include "Core/Result.h"
+#include "RenderHardwareInterface/QueueKind.h"
 #include "RenderHardwareInterface/RaytracingSupport.h"
 
 struct ID3D12Device;
@@ -41,6 +42,13 @@ namespace SDEngine::RenderHardwareInterface
 
         [[nodiscard]] ID3D12Device* GetD3D12Device() const noexcept;
         [[nodiscard]] ID3D12CommandQueue* GetDirectQueue() const noexcept;
+        // Async Compute 用のコンピュートのキュー（D3D12_COMMAND_LIST_TYPE_COMPUTE）。
+        [[nodiscard]] ID3D12CommandQueue* GetComputeQueue() const noexcept;
+        [[nodiscard]] ID3D12CommandQueue* GetQueue(QueueKind kind) const noexcept;
+        // キューの GPU の時計と CPU の時計（QPC）の組。キューの時計を突き合わせられなければ失敗を返す。
+        [[nodiscard]] Result<QueueClockSample> GetClockCalibration(QueueKind kind) const;
+        // キューのタイムスタンプの 1 秒あたりの tick の数。
+        [[nodiscard]] Result<uint64_t> GetTimestampFrequency(QueueKind kind) const;
         [[nodiscard]] IDXGIFactory6* GetFactory() const noexcept;
         // GPU の完了を測る時間軸は、キューごとに 1 つ。WaitForIdle とフレームが同じものを使う。
         [[nodiscard]] Fence& GetFence() noexcept;
@@ -60,6 +68,8 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] bool SupportsEnhancedBarriers() const noexcept;
         // 起動時に問い合わせた DXR の Tier。
         [[nodiscard]] RaytracingTier GetRaytracingTier() const noexcept;
+        // 起動時に問い合わせた SER の使える範囲。
+        [[nodiscard]] ShaderExecutionReorderingSupport GetShaderExecutionReorderingSupport() const noexcept;
 
         // commands は End で閉じてから渡す。
         [[nodiscard]] Result<void> ExecuteAndWait(CommandList& commands);
@@ -72,6 +82,7 @@ namespace SDEngine::RenderHardwareInterface
         Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
         Microsoft::WRL::ComPtr<ID3D12Device> device;
         Microsoft::WRL::ComPtr<ID3D12CommandQueue> direct_queue;
+        Microsoft::WRL::ComPtr<ID3D12CommandQueue> compute_queue;
         // device より後ろに置く。確保を壊してから device を壊すため。
         std::unique_ptr<MemoryAllocator> memory_allocator;
         std::unique_ptr<Fence> fence;
@@ -81,6 +92,7 @@ namespace SDEngine::RenderHardwareInterface
         uint32_t debug_callback_cookie = 0;
         bool supports_enhanced_barriers = false;
         RaytracingTier raytracing_tier = RaytracingTier::NotSupported;
+        ShaderExecutionReorderingSupport shader_execution_reordering = ShaderExecutionReorderingSupport::None;
 
       public:
         // Debug Layer のコールバック（.cpp の関数）が数えるので公開する。

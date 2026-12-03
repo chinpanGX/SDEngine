@@ -12,6 +12,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         {
             patches[id.x] = (PatchEntry)0;
             geometry[id.x] = (PatchGeometry)0;
+            geometry[id.x].winner = 0xffffffffu;
         }
         if (id.x < COUNTER_COUNT)
         {
@@ -31,8 +32,22 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         return;
     }
     const uint64_t key = MakePatchKeyAt(surface.position, surface.normal);
-    if (key == kEmptyPatchKey)
+    if (key == EMPTY_PATCH_KEY)
     {
+        return;
+    }
+    if (mode == MODE_SECOND)
+    {
+        const uint found = FindPatchSlot(patches, key);
+        if (found != INVALID_PATCH_SLOT && geometry[found].winner == id.x)
+        {
+            PatchGeometry point_on_patch;
+            point_on_patch.position = surface.position;
+            point_on_patch.winner = 0xffffffffu;
+            point_on_patch.normal = surface.normal;
+            point_on_patch.padding1 = 0.0f;
+            geometry[found] = point_on_patch;
+        }
         return;
     }
     bool created;
@@ -50,11 +65,6 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         patches[slot].allocated_frame = frame_index;
     }
     patches[slot].last_seen_frame = frame_index;
-    // 同じパッチのサンプルは、最後に書いたものが残る。
-    PatchGeometry point_on_patch;
-    point_on_patch.position = surface.position;
-    point_on_patch.padding0 = 0.0f;
-    point_on_patch.normal = surface.normal;
-    point_on_patch.padding1 = 0.0f;
-    geometry[slot] = point_on_patch;
+    // 同じパッチのサンプルのうち番号が最小のものが代表点になる（書き込みは MODE_SECOND）。
+    InterlockedMin(geometry[slot].winner, id.x);
 }

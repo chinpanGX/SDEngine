@@ -57,6 +57,10 @@ int main(int argc, char** argv)
         {
             exit_code = SDEngine::App::EmitProtocol(options->emit_protocol_directory);
         }
+        else if (options->dump_debug_overlay_path)
+        {
+            exit_code = SDEngine::App::DumpDebugOverlay(*options->dump_debug_overlay_path);
+        }
         else if (options->scene)
         {
             exit_code = SDEngine::App::RunHeadless(*options);

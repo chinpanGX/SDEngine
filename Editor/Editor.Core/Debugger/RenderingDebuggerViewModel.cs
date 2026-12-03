@@ -21,7 +21,10 @@ namespace SDEngine.Editor.Core.Debugger;
 public sealed partial class RenderingDebuggerViewModel : ObservableObject
 {
     private readonly IRuntimeChannel? _channel;
+    // ランタイムの GAME_VIEW_ID（Messages.h）。オーバーレイは Game View にだけ出す。
+    private const int GameViewId = 1;
     private bool _isVisible = true;
+    private bool _isOverlayVisible;
     private bool _rebuilding;
     private RenderGraphSnapshotModel? _latestRenderGraph;
     private readonly Dictionary<string, int> _extraSubscriptions = [];
@@ -141,6 +144,31 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
     }
 
     /// <summary>
+    /// ゲーム画面（Game View）に Rendering Debugger を重ねるか。メニューから変えると <c>DebugSetOverlay</c>
+    /// を送る。ランタイムの Ctrl+Backspace で変わったときは、<c>DebugOverlayChanged</c> で合わせる（送り返さない）。
+    /// </summary>
+    public bool IsOverlayVisible
+    {
+        get => _isOverlayVisible;
+        set
+        {
+            if (SetProperty(ref _isOverlayVisible, value))
+            {
+                Send(Envelope.Create(EnvelopeKind.Command, DebugSetOverlay.MessageType,
+                    new DebugSetOverlay { ViewId = GameViewId, Visible = value }));
+            }
+        }
+    }
+
+    private void OnOverlayChanged(DebugOverlayChanged message)
+    {
+        if (message.ViewId == GameViewId)
+        {
+            SetProperty(ref _isOverlayVisible, message.Visible, nameof(IsOverlayVisible));
+        }
+    }
+
+    /// <summary>
     /// ランタイムからのイベントの受け手を足す。<c>RuntimeReady</c>（つながって初期化が済んだ）で定義を取る。
     /// すでにつながっているときは、すぐ取る。
     /// </summary>
@@ -152,6 +180,7 @@ public sealed partial class RenderingDebuggerViewModel : ObservableObject
         router.Register<DebugValues>(OnValuesReceived);
         router.Register<RenderGraphSnapshot>(OnRenderGraphSnapshotReceived);
         router.Register<StaleRevision>(_ => RequestPanels());
+        router.Register<DebugOverlayChanged>(OnOverlayChanged);
         Toolbar.Attach(router);
         if (_channel?.IsConnected == true)
         {

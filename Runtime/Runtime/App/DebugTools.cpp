@@ -73,6 +73,8 @@ namespace SDEngine::App
                                                                    : std::string();
              },
              .on_definition_changed = [&debug] { debug.debug_panels.MarkChanged(); }});
+        // --debug-overlay なら、最初からゲーム画面に Rendering Debugger を重ねる。
+        debug.debug_overlay.SetVisible(options.debug_overlay);
         if (connection.editor)
         {
             debug.debug_service.emplace(debug.debug_panels, MakeSendFn(connection));
@@ -88,6 +90,7 @@ namespace SDEngine::App
                 });
         }
         debug.frame_graph.SetBarrierMode(graphics.barrier_mode);
+        debug.frame_graph.SetAsyncComputeEnabled(graphics.async_compute);
         if (connection.editor)
         {
             debug.render_graph_sender.emplace(MakeSendFn(connection));

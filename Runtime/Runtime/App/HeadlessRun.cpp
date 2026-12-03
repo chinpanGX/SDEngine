@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <vector>
 #include <optional>
@@ -17,45 +18,17 @@
 #include <windows.h>
 
 #include "Asset/AssetRegistry.h"
+#include "Asset/ImageFile.h"
 #include "Asset/TextureReloader.h"
 #include "Asset/GltfImporter.h"
 #include "Core/AllocationCounting.h"
 #include "Core/Assert.h"
 #include "Core/DebugPanel.h"
 #include "Core/FrameStats.h"
+#include "Core/ImageCompare.h"
 #include "Core/Log.h"
-#include "Core/ProcessMemory.h"
-#include "Core/TaskScheduler.h"
-#include "Core/Reflection/SchemaWriter.h"
-#include "Core/TerminateHandler.h"
-#include "Core/Window.h"
-#include "EditorLink/ChildWindowSurface.h"
-#include "EditorLink/DebugPanelService.h"
-#include "RenderPipeline/Debug/DisplayStatsPanel.h"
-#include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
-#include "RenderPipeline/Debug/VolumeDebugPanel.h"
 #include "RenderPipeline/Upscale/UpscalerSelector.h"
-#include "EditorLink/EditorLifetime.h"
-#include "EditorLink/EditorSession.h"
-#include "EditorLink/RenderGraphSnapshotSender.h"
-#include "EditorLink/Protocol/Messages.h"
-#include "EditorLink/Protocol/ProtocolWriter.h"
-#include "EditorLink/FaultInjector.h"
-#include "EditorLink/FrameCaptureService.h"
-#include "EditorLink/PixCaptureService.h"
-#include "EditorLink/NodeTreeService.h"
-#include "EditorLink/GizmoController.h"
-#include "EditorLink/Picking.h"
-#include "EditorLink/StatsSender.h"
-#include "EditorLink/SelectionBounds.h"
-#include "EditorLink/ViewCameraService.h"
-#include "EditorLink/ViewHost.h"
-#include "RenderPipeline/Volume/VolumeProfileDigest.h"
-#include "RenderPipeline/Volume/VolumeProfileLoader.h"
-#include "EditorLink/Sync/SyncReceiver.h"
-#include "Runtime/LatencyMeasurement.h"
 #include "RenderGraph/GpuTimer.h"
-#include "RenderGraph/MemoryPanel.h"
 #include "RenderGraph/PassTimingAverager.h"
 #include "RenderGraph/RenderGraph.h"
 #include "RenderGraph/TransientResourcePool.h"
@@ -71,17 +44,9 @@
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/Readback.h"
-#include "RenderHardwareInterface/Samplers.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
-#include "RenderHardwareInterface/SwapChain.h"
 #include "RenderHardwareInterface/Texture.h"
 #include "RenderPipeline/Camera.h"
-#include "RenderPipeline/EditorOverlay/EditorOverlay.h"
-#include "RenderPipeline/EditorPasses/IdBufferPass.h"
-#include "RenderPipeline/EditorPasses/PickReadback.h"
-#include "RenderPipeline/ModelUploader.h"
-#include "RenderPipeline/GuidTextureTable.h"
-#include "RenderPipeline/ShaderHotReload.h"
 #include "Scene/PlayController.h"
 #include "Scene/EntityInfo.h"
 #include "Scene/Scene.h"
@@ -244,6 +209,24 @@ namespace SDEngine::App
             request.pix_capture_frame = 1;
         }
         request.barrier_mode = options.barrier_mode;
+        request.async_compute = options.async_compute;
+        request.surface_cache_trace = options.surface_cache_trace;
+        const bool wants_ser =
+            options.surface_cache_trace == SDEngine::RenderPipeline::SurfaceCacheTraceMode::ShaderExecutionReordering ||
+            (options.compare_variants && options.compare_variants->setting == "surface-cache-trace");
+        if (wants_ser && SDEngine::RenderHardwareInterface::SupportsShaderExecutionReordering(**device) ==
+                             SDEngine::RenderHardwareInterface::ShaderExecutionReorderingSupport::None)
+        {
+            // SER を使えない環境は FAIL でなく理由付きの SKIP にする（合格に数えない）。
+            SDEngine::LogWarning(
+                "この環境は SER（Shader Execution Reordering）を使えないので、SER の Trace は SKIP する");
+            return SDEngine::ExitCode::MISSING_DATA;
+        }
+        std::string render_graph_dump;
+        if (options.dump_render_graph_path)
+        {
+            request.render_graph_dump = &render_graph_dump;
+        }
         request.render_scale = options.render_scale;
         request.upscaler = options.upscaler;
         // shortcut: SDK を同梱しないので、環境は既定（SDK 無し）で判定する。SDK を足したら初期化の結果から作る。
@@ -328,6 +311,24 @@ namespace SDEngine::App
                 return SDEngine::ExitCode::FAIL;
             }
             SDEngine::LogInfo(std::format("PIX のキャプチャを書いた: {}", captured->path.string()));
+        }
+
+        if (options.dump_render_graph_path)
+        {
+            // 最後のフレームの Render Graph（パスごとのキュー）を JSON に書く。
+            if (render_graph_dump.empty())
+            {
+                SDEngine::LogError("--dump-render-graph: このシーンは Render Graph で描かない");
+                return SDEngine::ExitCode::FAIL;
+            }
+            std::ofstream file(*options.dump_render_graph_path, std::ios::binary | std::ios::trunc);
+            file << render_graph_dump;
+            if (!file)
+            {
+                SDEngine::LogError(std::format("--dump-render-graph の JSON を書けない: {}",
+                                               options.dump_render_graph_path->string()));
+                return SDEngine::ExitCode::FAIL;
+            }
         }
 
         if (options.report_exposure_path && !WriteExposureReport(*options.report_exposure_path, exposure_report))

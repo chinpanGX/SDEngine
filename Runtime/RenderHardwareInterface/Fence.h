@@ -28,6 +28,9 @@ namespace SDEngine::RenderHardwareInterface
         [[nodiscard]] Result<uint64_t> Signal(ID3D12CommandQueue& queue);
         // GPU が value を過ぎるまで待つ。過ぎていれば待たない。
         [[nodiscard]] Result<void> Wait(uint64_t value);
+        // queue に、この Fence が value を過ぎるまで GPU の側で待たせる（CPU
+        // は待たない）。キューの間の待ち合わせに使う。
+        [[nodiscard]] Result<void> GpuWait(ID3D12CommandQueue& queue, uint64_t value);
         [[nodiscard]] uint64_t GetCompletedValue() const;
         // 次の Signal が出す値。
         // 記録中のコマンドが完了を示す値（フレームの EndFrame が出す信号）を、実行より前に知るために使う。

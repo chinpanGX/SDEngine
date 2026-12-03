@@ -43,6 +43,7 @@ namespace SDEngine::App
                 LogError(std::format("Deferred 描画を作れない: {}", DescribeHresult(deferred.error())));
                 return 1;
             }
+            (*deferred)->SetSurfaceCacheTraceMode(graphics.surface_cache_trace);
             if (const auto diffuse =
                     (*deferred)->SetDiffuseModel(*graphics.device, scene.render_pipeline_asset.GetDiffuseModel());
                 !diffuse)

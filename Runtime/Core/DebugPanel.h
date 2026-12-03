@@ -178,6 +178,11 @@ namespace SDEngine
         // 定義が変わった。revision を増やし、次の GetDefinitions で Describe を呼び直す。
         void MarkChanged();
 
+        // 値の版。ApplyDebugSetWidget / ApplyDebugInvoke が受け取るたびに増える。ゲーム画面のオーバーレイが、
+        // エディタとオーバーレイのどちらで変えた値も読み直す合図に使う。
+        [[nodiscard]] uint32_t GetValueRevision() const;
+        void MarkValuesChanged();
+
         [[nodiscard]] uint32_t GetPanelCount() const;
 
         // 無ければ nullptr。"<パネル名>@<購読の ID>" は、購読ごとに別の選択を持つ、同じ型の別のインスタンス
@@ -202,6 +207,7 @@ namespace SDEngine
         // 購読ごとのインスタンス。definition.name は "<パネル名>@<購読の ID>"。
         std::vector<Slot> instances;
         std::atomic<int32_t> revision{1};
+        uint32_t value_revision = 0;
         bool dirty = true;
         std::vector<DebugPanelDefinition> definitions;
     };
@@ -216,6 +222,12 @@ namespace SDEngine
 
     // 全パネルの定義の配列（名前の順。DebugGetPanels の応答の definitions）。
     [[nodiscard]] nlohmann::json WriteDebugPanelDefinitions(DebugPanels& panels);
+
+    // 値の変更とボタンを、名前のパネルへ渡す。エディタ（DebugPanelService）とゲーム画面のオーバーレイ
+    // が同じ経路で登録の値を変える。パネルが無い、受け取れないときは false。
+    bool ApplyDebugSetWidget(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id,
+                             const nlohmann::json& value);
+    bool ApplyDebugInvoke(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id);
 }
 
 // パネルの型を、静的な初期化で一覧に登録する。.cpp のファイルの先頭の階層（無名の名前空間の中でもよい）に、

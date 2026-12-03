@@ -68,6 +68,10 @@ namespace SDEngine::App
         // を立てて 二度と作らない。textures、uploader より先に壊す。
         std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> overlay;
         bool overlay_failed = false;
+        // Game View の Rendering Debugger のオーバーレイを出しているあいだだけ使う表示。ImGui のフォーカス
+        // とナビゲーションを Scene View と分けるため、コンテキストを別に持つ。最初に出したときに作る。
+        std::unique_ptr<SDEngine::RenderPipeline::EditorOverlay> game_overlay;
+        bool game_overlay_failed = false;
         // クリック選択の ID バッファと読み戻し。最初の頼みで作る。作れなかったら、pick_failed を立てて
         // 二度と作らない。textures、uploader より先に壊す（宣言の逆順）。
         std::unique_ptr<SDEngine::RenderPipeline::IdBufferPass> id_pass;

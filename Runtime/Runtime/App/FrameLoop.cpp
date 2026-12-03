@@ -16,12 +16,31 @@ namespace SDEngine::App
 {
     namespace
     {
+        // オーバーレイの今の表示をエディタに知らせる。
+        void SendDebugOverlayChanged(FrameContext& context)
+        {
+            if (context.connection.editor)
+            {
+                static_cast<void>(context.connection.editor->Send(EditorLink::MakeEnvelope(
+                    EditorLink::DebugOverlayChanged{.visible = context.debug.debug_overlay.IsVisible()})));
+            }
+        }
+
         void DispatchEditorMessage(FrameContext& context, const EditorLink::Envelope& envelope)
         {
             EditorConnection& connection = context.connection;
             DebugTools& debug = context.debug;
             SceneViewTools& view_tools = context.view_tools;
             NoteEditorMessage(envelope, connection.editor_lifetime);
+            if (envelope.type == EditorLink::DebugSetOverlay::TYPE_NAME)
+            {
+                const auto message = EditorLink::ReadMessage<EditorLink::DebugSetOverlay>(envelope);
+                if (message && message->view_id == EditorLink::GAME_VIEW_ID)
+                {
+                    debug.debug_overlay.SetVisible(message->visible);
+                    SendDebugOverlayChanged(context);
+                }
+            }
             debug.debug_service->HandleMessage(envelope);
             debug.render_graph_sender->HandleMessage(envelope);
             debug.frame_capture->HandleMessage(envelope);
@@ -231,7 +250,14 @@ namespace SDEngine::App
         // Game View の入力を、再生中の入力に渡す。Scene View の入力とは別のキュー。
         if (context.view_tools.camera_service)
         {
-            scene.play_input.collector.Collect(context.view_tools.camera_service->DrainGameInput());
+            // Rendering Debugger のオーバーレイが Ctrl+Backspace と、ImGui が取った入力を先に抜く。
+            DebugTools& debug = context.debug;
+            if (debug.debug_overlay.FilterInput(context.view_tools.camera_service->DrainGameInput(),
+                                                debug.overlay_play_input))
+            {
+                SendDebugOverlayChanged(context);
+            }
+            scene.play_input.collector.Collect(debug.overlay_play_input);
         }
         scene.play_input.play_state = scene.play_controller.GetState();
         scene.system_runner->Run(scene.scene_holder.Get(), scene.play_controller.BeginFrame(), &scene.play_input);

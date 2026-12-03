@@ -87,6 +87,29 @@ namespace SDEngine
             }
             return std::unexpected(std::format("barrier-mode の値が legacy か enhanced でない: {}", value));
         }
+        if (setting == "async-compute")
+        {
+            if (value == "on" || value == "off")
+            {
+                options.async_compute = value == "on";
+                return {};
+            }
+            return std::unexpected(std::format("async-compute の値が on か off でない: {}", value));
+        }
+        if (setting == "surface-cache-trace")
+        {
+            if (value == "ray-query")
+            {
+                options.surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::RayQuery;
+                return {};
+            }
+            if (value == "ser")
+            {
+                options.surface_cache_trace = RenderPipeline::SurfaceCacheTraceMode::ShaderExecutionReordering;
+                return {};
+            }
+            return std::unexpected(std::format("surface-cache-trace の値が ray-query か ser でない: {}", value));
+        }
         if (setting == "render-scale")
         {
             float scale = 0.0f;
@@ -139,6 +162,10 @@ namespace SDEngine
             else if (argument == "--test-mode")
             {
                 options.test_mode = true;
+            }
+            else if (argument == "--debug-overlay")
+            {
+                options.debug_overlay = true;
             }
             else if (argument == "--count-allocations")
             {
@@ -203,6 +230,8 @@ namespace SDEngine
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
                      argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
                      argument == "--variant-tolerance" || argument == "--render-pipeline-asset" ||
+                     argument == "--dump-debug-overlay" || argument == "--async-compute" ||
+                     argument == "--dump-render-graph" || argument == "--surface-cache-trace" ||
                      argument == "--time-of-day" || argument == "--indirect-diffuse-frames")
             {
                 const auto value = TakeValue(arguments, index);
@@ -424,6 +453,24 @@ namespace SDEngine
                 {
                     options.pass_timings_path = std::filesystem::path(*value);
                 }
+                else if (argument == "--surface-cache-trace")
+                {
+                    if (const auto applied = ApplyVariantSetting(options, "surface-cache-trace", *value); !applied)
+                    {
+                        return std::unexpected(std::format("--surface-cache-trace: {}", applied.error()));
+                    }
+                }
+                else if (argument == "--async-compute")
+                {
+                    if (const auto applied = ApplyVariantSetting(options, "async-compute", *value); !applied)
+                    {
+                        return std::unexpected(std::format("--async-compute: {}", applied.error()));
+                    }
+                }
+                else if (argument == "--dump-render-graph")
+                {
+                    options.dump_render_graph_path = std::filesystem::path(*value);
+                }
                 else if (argument == "--report-exposure")
                 {
                     options.report_exposure_path = std::filesystem::path(*value);
@@ -502,6 +549,10 @@ namespace SDEngine
                 {
                     options.emit_protocol_directory = std::string(*value);
                 }
+                else if (argument == "--dump-debug-overlay")
+                {
+                    options.dump_debug_overlay_path = std::filesystem::path(*value);
+                }
                 else if (argument == "--session")
                 {
                     if (value->empty())
@@ -553,6 +604,10 @@ namespace SDEngine
         if ((options.pass_timings_path || options.resolution) && !options.scene)
         {
             return std::unexpected("--pass-timings と --resolution は --scene と一緒に使う");
+        }
+        if (options.dump_render_graph_path && !options.scene)
+        {
+            return std::unexpected("--dump-render-graph は --scene と一緒に使う");
         }
         if (options.report_exposure_path && !options.scene)
         {

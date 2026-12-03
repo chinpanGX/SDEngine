@@ -2,6 +2,9 @@
 # ASCII only: Windows PowerShell 5.1 reads a UTF-8 file without BOM as the ANSI code page.
 #
 #   pwsh -NoProfile -File Tools\Test-FrameTimeRatio.ps1 -JsonPath Build\perf\barrier.json [-RuntimeExitCode 0]
+#   pwsh -NoProfile -File Tools\Test-FrameTimeRatio.ps1 -JsonPath Build\perf\ser.json -Label "L2 ser-frame-time" [-RuntimeExitCode 0]
+#     (SER trace: Release Runtime.exe --scene test_sponza --resolution 1920x1080 --frames 720
+#      --compare-variants surface-cache-trace=ray-query,ser --pass-timings Build\perf\ser.json, at the end of the group)
 #
 # Reads the JSON written by Runtime.exe --compare-variants together with --pass-timings. Compares frame_time_ratio
 # (the frame_ms of the second value divided by the first) with the row of Tests\tolerances.json named by -Tolerance
@@ -9,13 +12,17 @@
 # GPU); otherwise the values are printed and the result is SKIP (not counted as PASS).
 #   stdout: one [PASS] / [FAIL] / [SKIP] line
 #   stderr: per variant frame_ms, barrier mode and count, the ratio and the limit
+# -RequireOverlap (FR-RG-08): the graphics and compute passes must run at the same time in some variant
+# (queueOverlapUs > 0). When a variant could not calibrate the queue clocks (clockCalibration "unavailable"), the result
+# is SKIP.
 # Exit code: 1 only for FAIL.
 param(
     [Parameter(Mandatory = $true)][string]$JsonPath,
     [string]$Tolerance = 'variant_frame_time_ratio',
     [string]$TolerancesPath = '',
     [int]$RuntimeExitCode = 0,
-    [string]$Label = 'L2 barrier-frame-time'
+    [string]$Label = 'L2 barrier-frame-time',
+    [switch]$RequireOverlap
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,7 +56,7 @@ try {
     }
     $ratio = [double]$json.frame_time_ratio
     $detail = ($variants | ForEach-Object {
-            '{0}: frame {1:F4} ms, barrierMode {2}, barrierCount {3}' -f $_.value, $_.frame_ms, $_.barrierMode, $_.barrierCount
+            '{0}: frame {1:F4} ms, barrierMode {2}, barrierCount {3}, overlap {4} us, clock {5}' -f $_.value, $_.frame_ms, $_.barrierMode, $_.barrierCount, $_.queueOverlapUs, $_.clockCalibration
         }) -join '; '
     $numbers = '{0}; ratio {1:F4} (limit {2}); {3}x{4}; adapter: {5}' -f $detail, $ratio, $limit, $json.width, $json.height, $json.adapter
     [Console]::Error.WriteLine("frame time ratio: $numbers")
@@ -63,6 +70,17 @@ try {
     if ($RuntimeExitCode -ne 0) {
         Write-Output "[FAIL] $Label - Runtime.exe exit code $RuntimeExitCode $numbers"
         exit 1
+    }
+    if ($RequireOverlap) {
+        if (@($variants | Where-Object { [string]$_.clockCalibration -ne 'ok' }).Count -gt 0) {
+            Write-Output "[SKIP] $Label - the queue clocks cannot be calibrated (not counted as PASS). $numbers"
+            exit 0
+        }
+        $overlap = ($variants | ForEach-Object { [double]$_.queueOverlapUs } | Measure-Object -Maximum).Maximum
+        if ($overlap -le 0) {
+            Write-Output "[FAIL] $Label - the graphics and compute queues never ran at the same time $numbers"
+            exit 1
+        }
     }
     if ([string]$json.adapter -notlike "*$referenceGpu*") {
         Write-Output "[SKIP] $Label - not the reference GPU ($referenceGpu), values recorded (not counted as PASS). $numbers"

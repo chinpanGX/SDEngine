@@ -22,6 +22,9 @@ namespace SDEngine::RenderHardwareInterface
         CopyDest,
         // ピクセルシェーダとそれ以外（コンピュートなど）のシェーダから読む。バッファの SRV 用。
         AllShaderResource,
+        // ピクセル以外のシェーダ（コンピュート）から読む。Compute のキューで読むテクスチャ用（Compute のキューは
+        // PIXEL_SHADER_RESOURCE を受け付けない）。
+        NonPixelShaderResource,
     };
 
     // D3D12_RESOURCE_STATES の値（Texture::GetState と同じ型）に変える。

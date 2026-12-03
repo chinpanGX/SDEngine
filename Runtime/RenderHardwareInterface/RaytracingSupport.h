@@ -28,4 +28,31 @@ namespace SDEngine::RenderHardwareInterface
     {
         return GetRaytracingTier(device) >= RaytracingTier::Tier1_1;
     }
+
+    // SER（Shader Execution Reordering、SM 6.9）の並べ替えをどのシェーダで使えるか。
+    enum class ShaderExecutionReorderingSupport : uint32_t
+    {
+        None = 0,
+        RayGenerationOnly = 1,
+        Compute = 2,
+    };
+
+    // CheckFeatureSupport の結果を写したもの（公開ヘッダに d3d12.h を出さないため）。
+    struct ShaderExecutionReorderingReport
+    {
+        // D3D_SHADER_MODEL の値（6.9 は 0x69）。
+        uint32_t highest_shader_model = 0;
+        // SER は DXR Tier 1.2 の必須の機能（Agility SDK のヘッダに SER の Tier の欄は無い）。
+        RaytracingTier raytracing_tier = RaytracingTier::NotSupported;
+        // SM 6.9 の DXC は ReorderThread をレイ生成シェーダでしか受け付けないので、問い合わせからは常に false。
+        bool reorder_in_compute = false;
+        // D3D12_OPTIONS22 の ShaderExecutionReorderingActuallyReorders（ログ用。false でも動くが並べ替えない）。
+        bool actually_reorders = false;
+    };
+
+    [[nodiscard]] ShaderExecutionReorderingSupport DecideSerSupport(
+        const ShaderExecutionReorderingReport& report) noexcept;
+    [[nodiscard]] ShaderExecutionReorderingReport QueryShaderExecutionReordering(ID3D12Device& device) noexcept;
+    [[nodiscard]] const char* ToString(ShaderExecutionReorderingSupport support) noexcept;
+    [[nodiscard]] ShaderExecutionReorderingSupport SupportsShaderExecutionReordering(Device& device) noexcept;
 }

@@ -43,4 +43,49 @@ namespace SDEngine::RenderHardwareInterface
     {
         return device.GetRaytracingTier();
     }
+
+    ShaderExecutionReorderingSupport DecideSerSupport(const ShaderExecutionReorderingReport& report) noexcept
+    {
+        if (report.highest_shader_model < 0x69 || report.raytracing_tier < RaytracingTier::Tier1_2)
+        {
+            return ShaderExecutionReorderingSupport::None;
+        }
+        return report.reorder_in_compute ? ShaderExecutionReorderingSupport::Compute
+                                         : ShaderExecutionReorderingSupport::RayGenerationOnly;
+    }
+
+    ShaderExecutionReorderingReport QueryShaderExecutionReordering(ID3D12Device& device) noexcept
+    {
+        ShaderExecutionReorderingReport report;
+        D3D12_FEATURE_DATA_SHADER_MODEL shader_model = {D3D_SHADER_MODEL_6_9};
+        if (SUCCEEDED(device.CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shader_model, sizeof(shader_model))))
+        {
+            report.highest_shader_model = static_cast<uint32_t>(shader_model.HighestShaderModel);
+        }
+        report.raytracing_tier = QueryRaytracingTier(device);
+        D3D12_FEATURE_DATA_D3D12_OPTIONS22 options = {};
+        if (SUCCEEDED(device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS22, &options, sizeof(options))))
+        {
+            report.actually_reorders = options.ShaderExecutionReorderingActuallyReorders != FALSE;
+        }
+        return report;
+    }
+
+    const char* ToString(ShaderExecutionReorderingSupport support) noexcept
+    {
+        switch (support)
+        {
+        case ShaderExecutionReorderingSupport::RayGenerationOnly:
+            return "RayGenerationOnly";
+        case ShaderExecutionReorderingSupport::Compute:
+            return "Compute";
+        default:
+            return "None";
+        }
+    }
+
+    ShaderExecutionReorderingSupport SupportsShaderExecutionReordering(Device& device) noexcept
+    {
+        return device.GetShaderExecutionReorderingSupport();
+    }
 }
