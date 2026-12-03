@@ -227,9 +227,9 @@
     "source": "FR-RND-06"
   },
   "taa_temporal_stability": {
-    "value": 1,
+    "value": 2.55,
     "unit": "1/255",
-    "description": "静止カメラで 60 フレーム描いた最終出力（8 ビット）の、画素ごとの標準偏差の平均（暫定値。L1 taa-stability）",
+    "description": "静止カメラで 60 フレーム描いた最終出力（8 ビット）の、画素ごとの標準偏差の平均（L1 taa-stability。D-TST-28）",
     "source": "FR-RND-06"
   },
   "upscaler_flip_mean": {
