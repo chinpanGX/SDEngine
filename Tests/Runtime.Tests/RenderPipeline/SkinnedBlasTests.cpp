@@ -27,13 +27,20 @@
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/Readback.h"
+#include "RenderPipeline/DeferredTestFixture.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/Passes/BlasUpdatePass.h"
 #include "RenderPipeline/Passes/RayTracedShadowPass.h"
+#include "RenderPipeline/PathTracerTestScene.h"
 #include "RenderPipeline/RaytracingScene.h"
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/Skinning/SkinningPass.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeInput.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 // スキニングしたメッシュの BLAS の更新（FR-GI-06）の確かめ。スキンのモデルは、SkinningTests と同じ作り方の
 // 三角形 333 個（頂点 1000 個、ボーン 5 本）。影の確かめは、平面（20 m）の上にスキンのメッシュを浮かせ、
@@ -464,4 +471,50 @@ TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinn
         REQUIRE(rig.frames->WaitIdle().has_value());
     }
     CHECK(device.GetDebugMessageCount() == 0);
+}
+
+// 本番の描画（DeferredRenderer）で SCGI を有効にすると、スキニングしたメッシュの BLAS の更新が、ポーズの変わった
+// フレームにだけ登録される。
+TEST_CASE("the deferred renderer registers the BlasUpdate pass only on frames where the pose changed")
+{
+    SDEngine::Tests::DeferredFixture fixture(320, 180);
+    if (!fixture.SupportsRayQuery())
+    {
+        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
+        return;
+    }
+    VolumeProfile profile;
+    auto& gi = profile.Add<SurfaceCacheGlobalIllumination>();
+    gi.state.value = SurfaceCacheState::Enabled;
+    gi.state.override_state = true;
+    VolumeInput input;
+    input.mode = VolumeMode::Global;
+    input.profile = &profile;
+    VolumeStack stack;
+    VolumeManager manager;
+    manager.Update(stack, std::span<const VolumeInput>(&input, 1), Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
+    fixture.volume_stack = &stack;
+
+    // スキンのメッシュは、内蔵のメッシュの次の番号になる。Cornell Box の中に、小さくして置く。
+    fixture.extra_meshes = MakeSkinnedModel().meshes[0].primitives;
+    RenderScene scene = PathTracerTestSupport::MakeCornellBox();
+    scene.bone_matrices = MakeBones(0.7f);
+    RenderMeshItem item;
+    item.world = PathTracerTestSupport::MakeWorld({0.3f, 0.3f, 0.3f}, {0, 0, 0, 1}, {0.0f, 2.0f, 2.0f});
+    item.previous_world = item.world;
+    item.mesh = static_cast<uint32_t>(Asset::BuiltinAssets::CreateModelData().meshes.size());
+    item.bone_first = 0;
+    item.bone_count = BONE_COUNT;
+    scene.meshes.push_back(item);
+
+    const auto updated_blas = [&fixture, &scene] {
+        (void)fixture.Render(scene);
+        return std::ranges::count(fixture.GetExecutedPassNames(), "BlasUpdate") == 1;
+    };
+    CHECK(updated_blas());
+    CHECK_FALSE(updated_blas());
+    scene.bone_matrices = MakeBones(0.9f);
+    CHECK(updated_blas());
+    CHECK_FALSE(updated_blas());
+    CHECK(fixture.GetDebugMessageCount() == 0);
 }

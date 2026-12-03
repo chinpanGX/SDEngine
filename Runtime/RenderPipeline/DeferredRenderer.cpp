@@ -1767,6 +1767,8 @@ namespace SDEngine::RenderPipeline
         // GI パネル（と Lighting ウィンドウ）の Reset Cache。Resolve の履歴の有無はグラフを組むときに
         // 読むので、パスを足す前に受け取り、このフレームの Allocate と Resolve から捨てた状態にする。
         ConsumeSurfaceCacheReset(*this->scgi_cache, this->scgi_resolver.get());
+        // TLAS の構築（下の Update）の前に、スキニングした BLAS を今のポーズにする。
+        this->scgi_blas_update.AddPass(graph, *this->scgi_raytracing, scene, models, &materials, *this->skinning);
         graph.AddPass(
             "SurfaceCacheSceneUpdate",
             [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
