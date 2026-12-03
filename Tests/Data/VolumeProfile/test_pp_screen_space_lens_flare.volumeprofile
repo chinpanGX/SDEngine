@@ -14,19 +14,13 @@ MonoBehaviour:
   m_Active: 1
   m_Threshold:
     m_OverrideState: 1
-    m_Value: 0.8
+    m_Value: 30000
   m_Intensity:
     m_OverrideState: 1
     m_Value: 1.5
   m_Scatter:
     m_OverrideState: 1
     m_Value: 0.7
-  m_DirtTexture:
-    m_OverrideState: 1
-    m_Value: {fileID: 2800000, guid: 6a00000000000000000000000000f201, type: 3}
-  m_DirtIntensity:
-    m_OverrideState: 1
-    m_Value: 2
 --- !u!114 &1000002
 MonoBehaviour:
   serializedVersion: 1
