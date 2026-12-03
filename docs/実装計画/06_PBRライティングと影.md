@@ -10,7 +10,7 @@ GBuffer、Lit、クラスタードライト、影。 基準画像5枚の更新�
 | 機能名 | ID | 仕様書 | 補足 | 状態 |
 |---|---|---|---|---|
 | Deferred 描画の骨格 | FR-RND-01 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-01.md) ホワイトファーネスは IBL スタブと DFG LUT 無しのため FAIL（球 3 の差 0.548、球 4 の差 0.276、許容差 0.02）。FR-RND-05 のあとで再判定する。 受け入れ条件のテストは FAIL 0。test_furnace は未承認で STALE。NFR-11 と NFR-03 は未検証。 | 検証済み |
-| 固定露出と暫定トーンマップ | FR-RND-02 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-02.md) `test_furnace` の候補は更新・記録済み。承認は D-TST-21 に従う。ほかの検証は PASS。 | 実装済み・未検証 |
+| 固定露出と暫定トーンマップ | FR-RND-02 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-02.md) `test_furnace` の候補は更新・記録済み。承認は D-TST-21 に従う。ほかの検証は PASS。 AC1 PASS（-tc='PBR Neutral*'、max error 3.04e-05）、AC2 PASS（-tc='exposure from EV100*'、max rel err 2.54e-07）、Debug Layer の警告・エラーなし（3 テストの出力のみ）、補助の Inspector（UI 自動化）と画像の候補作り直しは未検証。ビルドは sd.ps1 build -Project Runtime.Tests で BUILD OK（ログの警告行は確かめていない）。未確認: 全体の test-log.txt、UI 自動化、画像テスト。 | 実装済み・未検証 |
 | クラスタードライトと透明パス | FR-RND-03 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-03.md) L0、L1、UI は PASS。L2 の前のシーン 5 つの compare は HEAD 4718d9d から既に FAIL（今回の変更で変わっていない）。 | 実装済み・未検証 |
 | 影（CSM・シャドウアトラス） | FR-RND-04 | [12_描画](../仕様書/描画/12_描画.md) | [作業の計画](06_PBRライティングと影/FR-RND-04.md) test_shadows の候補は未承認、--count-allocations は未検証。ほかの 5 シーンの画像不一致は impl/06 の 105b5fe に既にある。 | 実装済み・未検証 |
 | 描画モード切替とデバッグ表示 | FR-SV-08 | [23_SceneView](../仕様書/エディタ/23_SceneView.md) | [作業の計画](06_PBRライティングと影/FR-SV-08.md) FR-SV-08 の受け入れ条件は Debug で PASS（test_debug_view_* の画像 5 件、DebugViewTests、xUnit）。L2 の test_furnace など 5 件は FR-RND-02 以前の基準画像のため FAIL | 検証済み |
