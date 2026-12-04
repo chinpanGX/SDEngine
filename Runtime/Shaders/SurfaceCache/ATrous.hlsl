@@ -1,5 +1,5 @@
 // SCGI の À-Trous（FR-GI-04）。半解像度の放射照度を、5x5 の B3 スプラインの核と、面の平面からの距離と法線の重みで
-// ぼかす。間隔は step（1、2、4 と 3 回）。a が 0（空）の画素は混ぜない。
+// ぼかす。間隔は step（1、2、4、8 と 4 回）。a が 0（空）の画素は混ぜない。
 #include "SurfaceCacheResolveCommon.hlsli"
 
 [numthreads(8, 8, 1)] void CSMain(uint3 id : SV_DispatchThreadID)
