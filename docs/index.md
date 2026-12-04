@@ -226,7 +226,7 @@
 | [FR-GI-07 GI の Async Compute 実行](実装計画/15_仕上げ/FR-GI-07.md) | 102 |
 | [FR-GI-08 DXR 非対応 GPU 向けフォールバック](実装計画/15_仕上げ/FR-GI-08.md) | 27 |
 | [FR-RG-07 Enhanced Barriers への切替](実装計画/15_仕上げ/FR-RG-07.md) | 134 |
-| [FR-RG-08 Async Compute へのパス振り分け](実装計画/15_仕上げ/FR-RG-08.md) | 154 |
+| [FR-RG-08 Async Compute へのパス振り分け](実装計画/15_仕上げ/FR-RG-08.md) | 158 |
 | [FR-RND-08 アップスケーラの選択](実装計画/15_仕上げ/FR-RND-08.md) | 148 |
 | [FR-RND-09 任意の高品質影・拡散項](実装計画/15_仕上げ/FR-RND-09.md) | 130 |
 | [FR-RND-10 FXAA](実装計画/15_仕上げ/FR-RND-10.md) | 118 |

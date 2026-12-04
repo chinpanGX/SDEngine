@@ -152,3 +152,7 @@ TEST_CASE("passes on the same queue never count as overlap")
 ### 決めたこと（2026-11-23。おすすめの案で決めた。D-PH-37）
 
 7. GPU フレーム時間は、新しい引数を作らず、「パスごとの GPU 時間」（FR-DBG-03）で作った `--pass-timings <出力>` で測る（NFR-07 の決めたこと 5）。`--compare-variants` と一緒に渡すと、設定ごとの `frame_ms`（最初の 120 フレームを捨てた残りの平均。§3.5 の測り方では `--frames 720`）と比を同じ JSON に書く。理由: GPU フレーム時間を測る引数を 1 つにそろえる（FR-RG-07 の決めたこと 6）。
+
+### 決めたこと（2026-12-04。利用者の答え）
+
+8. 決めたことの 1 を置き換える。今の `test_sponza` の Render Graph には GTAO も SCGI も無いため、(a) とフレーム時間は、GTAO と SCGI の両方が Render Graph に入る、すでにあるシーン（デモの GI のシーンなど）で、1080p で測る。`test_sponza` に GTAO と SCGI を足すことはしない。どのシーンにしたかは、コミットの本文の `自己解決:` の行に書く。利用者の答えは「判定のシーンを変える」。
