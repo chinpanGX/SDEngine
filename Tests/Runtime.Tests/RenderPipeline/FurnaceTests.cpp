@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -13,7 +14,12 @@
 #include "Core/Log.h"
 #include "Core/Math.h"
 #include "RenderPipeline/Camera.h"
+#include "RenderPipeline/PostProcess/Overrides/ExposureOverride.h"
 #include "RenderPipeline/RenderScene.h"
+#include "RenderPipeline/Volume/VolumeInput.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 #include "DeferredTestFixture.h"
 
@@ -51,6 +57,32 @@ namespace
         REQUIRE(guid.has_value());
         return *guid;
     }
+
+    // Scene Color にはプリエクスポージャが最初のフレームから掛かる。Fixed の露出で係数を 1 にして、
+    // Scene Color を放射輝度のまま読む（既定の Physical Camera では約 3e-5 倍になり、half の精度が足りない）。
+    struct UnitExposureVolume
+    {
+        RenderPipeline::VolumeProfile profile;
+        RenderPipeline::VolumeStack stack;
+
+        UnitExposureVolume()
+        {
+            auto& exposure = this->profile.Add<RenderPipeline::Exposure>();
+            exposure.mode.value = RenderPipeline::ExposureMode::Fixed;
+            exposure.mode.override_state = true;
+            exposure.adaptation_mode.value = RenderPipeline::ExposureAdaptationMode::Fixed;
+            exposure.adaptation_mode.override_state = true;
+            // 露出係数 = 1 / (1.2 * 2^EV) が 1 になる EV。
+            exposure.fixed_exposure.value = -std::log2(1.2f);
+            exposure.fixed_exposure.override_state = true;
+            RenderPipeline::VolumeInput input;
+            input.mode = RenderPipeline::VolumeMode::Global;
+            input.profile = &this->profile;
+            RenderPipeline::VolumeManager manager;
+            manager.Update(this->stack, std::span<const RenderPipeline::VolumeInput>(&input, 1),
+                           Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
+        }
+    };
 
     RenderPipeline::RenderScene MakeFurnaceScene()
     {
@@ -144,6 +176,8 @@ namespace
 TEST_CASE("white furnace: every sphere is within 2% of the background luminance")
 {
     DeferredFixture fixture(WIDTH, HEIGHT);
+    const UnitExposureVolume unit_exposure;
+    fixture.volume_stack = &unit_exposure.stack;
     const RenderPipeline::RenderScene scene = MakeFurnaceScene();
     const auto circles = MakeCircles(scene.camera->camera);
     const Tests::DeferredFrame frame = fixture.Render(scene);
@@ -172,6 +206,8 @@ TEST_CASE("white furnace: every sphere is within 2% of the background luminance"
 TEST_CASE("deferred lighting: lighting the furnace spheres changes the sphere pixels but not the background")
 {
     DeferredFixture fixture(WIDTH, HEIGHT);
+    const UnitExposureVolume unit_exposure;
+    fixture.volume_stack = &unit_exposure.stack;
     RenderPipeline::RenderScene scene = MakeFurnaceScene();
     scene.lights.push_back({.type = RenderPipeline::RenderLightType::Directional,
                             .to_light = {0.0f, 0.0f, -1.0f},
