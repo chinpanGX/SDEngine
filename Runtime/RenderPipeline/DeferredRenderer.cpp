@@ -1488,7 +1488,7 @@ namespace SDEngine::RenderPipeline
             AddShadowMapPass(graph, d);
             if (!view.skip_exposure_and_post)
             {
-                AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap);
+                AddExposurePreparePass(graph, *this->active_post->exposure_state, this->heap, *this->active_post->root);
             }
             AddClusteredLightCullingPass(graph, d);
             AddEnvironmentPass(graph, d);
