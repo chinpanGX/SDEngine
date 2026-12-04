@@ -4,7 +4,7 @@
 |---|---|
 | 対象 | エディタ（Editor.exe、WPF）の Project パネルと、アセットの管理（GUID と `.meta`、ファイル監視とホットリロード、インポータ、検索）（FR-PRJ-01〜07） |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた。実装中に測るものは暫定値（案）で進める。[実装で確定すること](../実装で確定すること.md)） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: GUID と .meta の対象に `.vrma` を足し、02_規約 と合わせた。読み込みの置き場所（Asset、RenderPipeline、RenderHardwareInterface）を決めた。DXC のコンパイルとワーカーの関係を足した。D-ENG-53）（2026-11-22: シーンのファイルの拡張子を `.scene` にし、`fileFormatVersion` を 2 にし、ヘッドレスのランタイムが `.meta` の無いアセットに当たったときの扱いと、VRM の `.meta` に MToon のマテリアルごとの上書きの値を持つことを足した。D-PH-15）（2026-11-22: Project での移動とリネームの画面の操作と、Scene のアセットの Inspector を決めた。D-EDT-18）（2026-11-22: Scene、Volume Profile、Material、Render Pipeline Asset の本体を JSON から Unity と同じ YAML にし、`.meta` のインポータを直した。Material（`.mat`）と Render Pipeline Asset（`.renderpipeline`）のファイルと、読み込みの置き場所を足した。D-ENG-59、D-ENG-60）（2026-11-22: 参照の `type`（2 と 3）の意味、114 の最上位の鍵、シーンの YAML を Asset が読むことを足した。D-ENG-61）（2026-12-05: フォルダツリーの見た目（字下げと補助線、展開の矢印、種類ごとのアイコン、選択とホバーの色）を足した。D-EDT-44） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: GUID と .meta の対象に `.vrma` を足し、02_規約 と合わせた。読み込みの置き場所（Asset、RenderPipeline、RenderHardwareInterface）を決めた。DXC のコンパイルとワーカーの関係を足した。D-ENG-53）（2026-11-22: シーンのファイルの拡張子を `.scene` にし、`fileFormatVersion` を 2 にし、ヘッドレスのランタイムが `.meta` の無いアセットに当たったときの扱いと、VRM の `.meta` に MToon のマテリアルごとの上書きの値を持つことを足した。D-PH-15）（2026-11-22: Project での移動とリネームの画面の操作と、Scene のアセットの Inspector を決めた。D-EDT-18）（2026-11-22: Scene、Volume Profile、Material、Render Pipeline Asset の本体を JSON から Unity と同じ YAML にし、`.meta` のインポータを直した。Material（`.mat`）と Render Pipeline Asset（`.renderpipeline`）のファイルと、読み込みの置き場所を足した。D-ENG-59、D-ENG-60）（2026-11-22: 参照の `type`（2 と 3）の意味、114 の最上位の鍵、シーンの YAML を Asset が読むことを足した。D-ENG-61）（2026-12-05: フォルダツリーの見た目（字下げと補助線、展開の矢印、種類ごとのアイコン、選択とホバーの色）を足した。D-EDT-44）（2026-12-05: `.prefab` の種類と Prefab Variant の作成を [32_Prefab](32_Prefab.md) に書いた。D-EDT-45） |
 | 作成日 | 2026-11-20 |
 | 出典 | docs/1次情報/草案/01_requirements.md §13（FR-PRJ）、03_decisions.md（D-ENG-10、D-SCOPE-11〜13、D-EDT-03、D-VOL-07、D-CNV-01）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-10、Q-EDT-17）、未確認事項.md（U-02、U-03、U-04、U-11、U-12、U-15）、02_wireframes.md（S-04、S-06）、[決定記録.md](../../1次情報/決定記録.md)（D-ENG-53、D-PH-15、D-ENG-59、D-ENG-60、D-ENG-61）、作業の計画の決めたこと（[FR-PRJ-04](../../実装計画/06_PBRライティングと影/FR-PRJ-04.md)、[FR-PRJ-05](../../実装計画/03_エディタの土台とVolume/FR-PRJ-05.md)、[FR-EDT-09](../../実装計画/03_エディタの土台とVolume/FR-EDT-09.md)、[FR-TOON-07](../../実装計画/07_セルルック・スキニング・アニメーション/FR-TOON-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.5 節 |
 
@@ -28,7 +28,7 @@ VRM の `.meta` の `ModelImporter` の下に `vrmMaterialOverrides` を置く�
 
 - サムネイル（D-SCOPE-11）。アイコンは種類ごとのものを出す
 - インポート設定の編集、Project Settings（D-SCOPE-13。代わりに `.meta` を直接書き換える。代わりの手段は原文で提案）
-- プラグイン（D-SCOPE-10）（Prefab は作る。D-SCOPE-15。範囲と形は未確定事項 [P-22-02](../../未確定事項/エディタ/22_エディタ共通.md)）
+- プラグイン（D-SCOPE-10）（Prefab は作る。D-SCOPE-15。[32_Prefab](32_Prefab.md)）
 
 この仕様書で扱わない: 3D モデル（VRM）、モーション（.vrma）、屋外シーンの用意。1 プロンプトの実装とは別に、事前に用意する（U-15）。資材の仕様書は [43_資材](../キャラクター/43_資材.md)（この仕様書の範囲外）。
 

@@ -1,0 +1,29 @@
+# 17 Prefab
+
+| 項目 | 内容 |
+|---|---|
+| 位置づけ | 作る順番の 17 番目。前: [エディタの見た目の直し](16_エディタの見た目の直し.md)、次: [人の確認](99_人の確認.md) |
+| 使い方 | 状態の欄の意味と進め方は [README](README.md)。進み具合と次の要件は `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1` |
+
+Unity と同じ Prefab を作る（D-SCOPE-15、D-EDT-45）。ファイルの形とシーンの PrefabInstance を先に作り、ランタイムの Asset での展開（D-EDT-46）、作成と配置、表示、上書き、Prefab Mode、Unpack、入れ子、Variant の順に積む。12 件とも必須。
+
+| 機能名 | ID | 仕様書 | 補足 | 状態 |
+|---|---|---|---|---|
+| Prefab のファイル | FR-PFB-01 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-01.md) | 未着手 |
+| シーンの PrefabInstance | FR-PFB-02 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-02.md) | 未着手 |
+| ランタイムでの展開 | FR-PFB-03 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-03.md) | 未着手 |
+| Prefab の作成 | FR-PFB-04 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-04.md) | 未着手 |
+| Prefab の配置 | FR-PFB-05 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-05.md) | 未着手 |
+| インスタンスの表示 | FR-PFB-06 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-06.md) | 未着手 |
+| 上書きの記録と太字 | FR-PFB-07 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-07.md) | 未着手 |
+| 上書きの Apply と Revert | FR-PFB-08 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-08.md) | 未着手 |
+| Prefab Mode | FR-PFB-09 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-09.md) | 未着手 |
+| Unpack | FR-PFB-10 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-10.md) | 未着手 |
+| 入れ子の Prefab | FR-PFB-11 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-11.md) | 未着手 |
+| Prefab Variant | FR-PFB-12 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-12.md) | 未着手 |
+
+## 作業の単位（D-PH-56）
+
+- 単位 17-A（ブランチ `impl/17`）: FR-PFB-01 → 02 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12。どれも `Editor/Editor.Core/Prefab/` を変え、シーンの PrefabInstance（FR-PFB-02）以降は前の要件の `PrefabInstanceBuilder` と `PrefabOverrides` の上に積むため、1 本で順に作る。
+- 単位 17-B（ブランチ `impl/17b`）: ランタイムでの展開（FR-PFB-03）。`Runtime/Asset/PrefabExpander`、`Runtime/Asset/SceneFile`、`Runtime/Scene/SceneLoader.cpp`、`Tests/Runtime.Tests/Asset/` だけを変え、17-A と同じソースファイルを変えない。FR-PFB-02 のドキュメントの形が決まったら、17-A と並列に作れる。
+- 重なり: 入れ子の Prefab（FR-PFB-11）と Prefab Variant（FR-PFB-12）は、17-B の `Runtime/Asset/PrefabExpander.cpp` と `Tests/Runtime.Tests/Asset/PrefabExpanderTests.cpp` も変える。17-B を先にマージしてから作る。
