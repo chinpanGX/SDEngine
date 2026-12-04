@@ -578,14 +578,14 @@ internal sealed class DropIndicatorAdorner : Adorner
     }
 }
 
-/// <summary>行の深さを、左の余白にする（1 段 14 px）。</summary>
+/// <summary>行の深さを、字下げの幅にする（1 段 16 px。開閉の矢印の幅と同じで、テーマの縦の補助線の刻みと合う）。</summary>
 public sealed class DepthIndentConverter : IValueConverter
 {
-    private const double IndentPerLevel = 14;
+    private const double IndentPerLevel = 16;
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        return new Thickness(value is int depth ? depth * IndentPerLevel : 0, 0, 0, 0);
+        return value is int depth ? depth * IndentPerLevel : 0.0;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

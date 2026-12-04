@@ -39,6 +39,17 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     [ObservableProperty]
     private string _editingName = "";
 
+    /// <summary>種類のアイコンの鍵。エンティティの主なコンポーネントの型の名前（Camera、Light など）か、<see cref="EntityIconKey"/>。
+    /// シーンの行は <see cref="SceneIconKey"/>。画面（HierarchyPanel.xaml）が字形に引く。</summary>
+    [ObservableProperty]
+    private string _iconKey = EntityIconKey;
+
+    /// <summary>シーンの行のアイコンの鍵。</summary>
+    public const string SceneIconKey = "Scene";
+
+    /// <summary>アイコンを決めるコンポーネントを持たないエンティティのアイコンの鍵。</summary>
+    public const string EntityIconKey = "Entity";
+
     internal HierarchyRowViewModel(EntityId id, string name, bool isSceneRow = false)
     {
         Id = id;
