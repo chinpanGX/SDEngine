@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using SDEngine.Editor.Core.Inspector;
+using SDEngine.Editor.Hierarchy;
 using SDEngine.Editor.Inspector;
 using SDEngine.Editor.Lighting;
 using SDEngine.Editor.Project;
@@ -109,6 +110,46 @@ public sealed class ThemeInputPartsTests
             AssertPart(TemplatePart<Border>(selected, "Bd").Background, selected.Foreground, resources, "SelectionBackgroundBrush");
             var normal = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
             AssertHoverTrigger(normal.Template, normal.Foreground, resources);
+        });
+    });
+
+    /// <summary>
+    /// Hierarchy の行は、選択とホバーを、塗りと左端の帯の両方で示す。帯の色は、一覧の背景と 3:1 以上の差がある（文字でない部品の目安）。
+    /// </summary>
+    [Fact]
+    public void HierarchyRowShowsSelectionAndHoverWithFillAndAccentBar() => StaTest.Run(() =>
+    {
+        var resources = EnsureThemedApplication();
+        var rows = (ListBox)new HierarchyPanel().FindName("RowList");
+        Assert.Same(resources["TreeRowItem"], rows.ItemContainerStyle.BasedOn);
+
+        // 行のデータに頼らずに入れ物だけを調べるため、同じスタイルを別の一覧に付ける。
+        var list = new ListBox { ItemContainerStyle = rows.ItemContainerStyle, Background = rows.Background };
+        list.Items.Add("Parent");
+        list.Items.Add("Child");
+        Host(list, window =>
+        {
+            list.SelectedIndex = 0;
+            list.UpdateLayout();
+            var selected = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+            var selectedBar = TemplatePart<Border>(selected, "Bd");
+            AssertPart(selectedBar.Background, selected.Foreground, resources, "SelectionBackgroundBrush");
+            AssertBrush(selectedBar.BorderBrush, resources, "TextColorBrush");
+            Assert.True(selectedBar.BorderThickness.Left >= 2);
+
+            var normal = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(1));
+            Assert.Equal(0, Assert.IsType<SolidColorBrush>(TemplatePart<Border>(normal, "Bd").BorderBrush).Color.A);
+            AssertHoverTrigger(normal.Template, normal.Foreground, resources);
+            var hover = Assert.Single(normal.Template.Triggers.OfType<MultiTrigger>());
+            Assert.Contains(hover.Setters.OfType<Setter>(), setter => setter.Property == Border.BorderBrushProperty
+                && setter.Value is DynamicResourceExtension { ResourceKey: "SubTextColorBrush" });
+
+            var back = Assert.IsType<SolidColorBrush>(list.Background).Color;
+            foreach (var key in new[] { "TextColorBrush", "SubTextColorBrush" })
+            {
+                var bar = Assert.IsType<SolidColorBrush>(resources[key]).Color;
+                Assert.True(Ratio(bar, back) >= 3, $"帯の色 {key} が一覧の背景と見分けにくい: {Ratio(bar, back):0.00}");
+            }
         });
     });
 

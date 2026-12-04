@@ -9,7 +9,7 @@
              AutomationProperties.AutomationId="Panel_Hierarchy">
     <!-- Hierarchy（FR-HIE-01）。上の行: 作成メニューのボタン（FR-HIE-03。押すと最上位に作る項目を出す。右クリックのメニューの Create は、右クリックした行の子に作る）と検索欄（名前の部分一致だけの最小の形。FR-HIE-06 が広げる）。
          下: 見えている行だけを平らに並べた ListBox（VirtualizingStackPanel の Recycling で仮想化する）。字下げは Depth。
-         選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの ListBoxItem のスタイルを土台にする）。
+         選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの木の行のスタイル TreeRowItem を土台にする。選択とホバーは、塗りと左端の帯で示す）。
          マウスとキーボードは code-behind が ViewModel に渡す。行のドラッグ＆ドロップ（FR-HIE-02）も code-behind（落とす位置は上・中・下の 3 つ）。
          名前の入力（FR-HIE-04）は行のテンプレートの RenameBox（Enter か、フォーカスが外れたら確定、Esc は取りやめ）。右クリックのメニューは Create（開くたびに、code-behind が項目を作る）、Rename、Duplicate、Delete。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->

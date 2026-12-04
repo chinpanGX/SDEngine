@@ -44,14 +44,15 @@ public partial class HierarchyPanel : UserControl
         RowList.ItemContainerStyle = CreateItemContainerStyle();
     }
 
-    // 行の入れ物（ListBoxItem）。テーマのスタイル（ControlStyles.xaml。選択の背景はテーマのキー）を土台にして、選択と名前を ViewModel の行に結ぶ。
+    // 行の入れ物（ListBoxItem）。テーマの木の行のスタイル（ControlStyles.xaml の TreeRowItem。選択とホバーの塗りと左端の帯）を土台にして、選択と名前を ViewModel の行に結ぶ。
     // 土台は、アプリの辞書にあるときだけ使う（テーマを読んでいない環境でも、画面を作れるように、XAML の BasedOn にはしない）。
     private Style CreateItemContainerStyle()
     {
-        var style = new Style(typeof(ListBoxItem), TryFindResource(typeof(ListBoxItem)) as Style);
+        var style = new Style(typeof(ListBoxItem), TryFindResource("TreeRowItem") as Style);
         style.Setters.Add(new Setter(ListBoxItem.IsSelectedProperty, new Binding(nameof(HierarchyRowViewModel.IsSelected)) { Mode = BindingMode.OneWay }));
         style.Setters.Add(new Setter(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(HierarchyRowViewModel.Name))));
-        style.Setters.Add(new Setter(PaddingProperty, new Thickness(2, 1, 2, 1)));
+        // 左の余白は、行のスタイルの帯（2 px）が代わりに取る。
+        style.Setters.Add(new Setter(PaddingProperty, new Thickness(0, 1, 2, 1)));
         return style;
     }
 
