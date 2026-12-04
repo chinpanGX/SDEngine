@@ -114,7 +114,7 @@ function commit(label, message, statuses, allowEmpty) {
   const n = (statuses || []).length
   return ops(`commit:${label}`,
     `${st}${n ? '\n' : ''}${n + 1}. git -C ${WT} add -A\n` +
-    `${n + 2}. 下の「本文」を ${WT}\\Build\\commit-msg.txt に Write で書き、git -C ${WT} commit ${allowEmpty ? '--allow-empty ' : ''}-F ${WT}\\Build\\commit-msg.txt を実行する。\n` +
+    `${n + 2}. まず pwsh -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue '${WT}\\Build\\commit-msg.txt'" で前の残りを消す（残っていると Write が「File has not been read yet」で失敗し、古い本文でコミットされるため）。Write が失敗したら commit を実行せずに止める。次に、下の「本文」を ${WT}\\Build\\commit-msg.txt に Write で書き、git -C ${WT} commit ${allowEmpty ? '--allow-empty ' : ''}-F ${WT}\\Build\\commit-msg.txt を実行する。\n` +
     `${n + 3}. git -C ${WT} rev-parse --short HEAD\n\n本文:\n\`\`\`text\n${message}\n\`\`\``,
     `${n + 3} の出力（短いハッシュ）だけ`)
 }
