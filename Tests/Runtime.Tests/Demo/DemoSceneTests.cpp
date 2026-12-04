@@ -20,6 +20,7 @@
 #include "Scene/AnimatorSystem.h"
 #include "Scene/ClipKeyInput.h"
 #include "Scene/EntityInfo.h"
+#include "Scene/MainCamera.h"
 #include "Scene/OrbitCamera.h"
 #include "Scene/PlayController.h"
 #include "Scene/PlayInput.h"
@@ -261,4 +262,18 @@ TEST_CASE("demo scene Animator poses Character and restarts clip 1 from time 0")
     CHECK(log.info[0] == "Animator: Character clip -> 1");
     // クリップとレストの姿勢が読めないときの警告が出ていない。
     CHECK(log.warnings.empty());
+}
+
+// Game View はメインカメラ（Tag が MainCamera
+// のカメラ）だけを描く。デモのシーンを開いたときに「メインカメラがありません」が出ない。
+TEST_CASE("demo scene has a main camera for the Game View")
+{
+    const auto root = SDEngine::Tests::FindRepositoryRoot();
+    Scn::Scene scene;
+    const auto bytes = SDEngine::Tests::ReadAllBytes(root / "Assets" / "Scenes" / "demo_outdoor.scene");
+    REQUIRE(Scn::LoadSceneYaml(scene, bytes).has_value());
+
+    const std::optional<Scn::Entity> camera = Scn::FindMainCamera(scene);
+    REQUIRE(camera.has_value());
+    CHECK(camera->Read<Scn::EntityInfo>().name == "Main Camera");
 }

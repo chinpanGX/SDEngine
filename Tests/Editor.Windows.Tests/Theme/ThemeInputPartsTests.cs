@@ -89,6 +89,15 @@ public sealed class ThemeInputPartsTests
             tree.UpdateLayout();
             Assert.False(Selector.GetIsSelectionActive(selected));
             AssertPart(TemplatePart<Border>(selected, "Bd").Background, selected.Foreground, resources, "SelectionBackgroundBrush");
+            // 選択は左端の帯でも示す。縦の補助線は、項目を開いたときだけ出る。
+            var row = TemplatePart<Border>(selected, "Bd");
+            Assert.Equal(new Thickness(2, 0, 0, 0), row.BorderThickness);
+            Assert.Equal(((SolidColorBrush)resources["TextColorBrush"]).Color, Assert.IsType<SolidColorBrush>(row.BorderBrush).Color);
+            var guide = TemplatePart<Border>(selected, "Guide");
+            Assert.Equal(Visibility.Collapsed, guide.Visibility);
+            selected.IsExpanded = true;
+            tree.UpdateLayout();
+            Assert.Equal(Visibility.Visible, guide.Visibility);
             var normal = Assert.IsType<TreeViewItem>(tree.ItemContainerGenerator.ContainerFromIndex(1));
             AssertHoverTrigger(normal.Template, normal.Foreground, resources);
         });
