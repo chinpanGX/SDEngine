@@ -28,9 +28,7 @@ namespace SDEngine::RenderPipeline
         float depth_relative_sigma = 0.01f;
         // 法線の重み pow(max(dot, 0), normal_power)。
         float normal_power = 32.0f;
-        // Temporal で今のフレームを混ぜる割合。Cornell Box での時間方向のゆらぎは、3 回と 0.1 で 0.0545、3 回と 0.02 で
-        // 0.0199、4 回と 0.02 で 0.0144、5 回と 0.05 で 0.0189（パストレーサとの差は 0.2393 に増える）。2026-12-04
-        // の測定。
+        // Temporal で今のフレームを混ぜる割合。履歴の積んだフレーム数 n が少ないうちは、1/(n+1) との大きい方を使う。
         float temporal_alpha = 0.02f;
         // Upsample で間接拡散に掛ける倍率（Volume の Intensity。FR-GI-05）。履歴には掛けない。
         float intensity = 1.0f;
