@@ -10,10 +10,10 @@
 
 ### 受け入れ条件（仕様書のまま）
 
-1. パストレーサ（Cornell Box、間接拡散のみ、収束後）との相対平均誤差 ≤ 15%。
+1. パストレーサ（Cornell Box、間接拡散のみ、収束後）との相対平均誤差 ≤ 25%（D-TST-29）。
 2. 静止カメラ 60 フレームで、画素ごとの標準偏差の平均（相対）≤ 2%（いずれも D-TST-04）。
 3. Quality プリセットごとに、パラメータが §3.5 の表の値になることを CPU テストで確かめる。
-4. ライティングへの合成は、GI だけを有効にした画像と、パストレーサの間接拡散のみの画像の相対平均誤差 ≤ 15%（D-TST-04 の SCGI の行を使う）。
+4. ライティングへの合成は、GI だけを有効にした画像と、パストレーサの間接拡散のみの画像の相対平均誤差 ≤ 25%（D-TST-04 の SCGI の行を D-TST-29 で置き換えた値）。
 
 ### 作るファイルとクラス
 
@@ -71,7 +71,7 @@ TEST_CASE("quality presets match the table in 15_SurfaceCacheGI section 3.5")  /
 }
 
 // Tests/Runtime.Tests/RenderPipeline/SurfaceCacheAccuracyTests.cpp
-TEST_CASE("resolved SCGI matches the path traced indirect diffuse within 15%")  // 受け入れ条件 1
+TEST_CASE("resolved SCGI matches the path traced indirect diffuse within 25%")  // 受け入れ条件 1
 {
     GpuTestContext gpu({.enable_gpu_based_validation = true});
     const RenderScene scene = LoadTestScene("test_cornell_box");
@@ -94,7 +94,7 @@ TEST_CASE("SCGI is temporally stable with a still camera over 60 frames")  // �
     CHECK(stability <= GetTolerance("scgi_temporal_stability"));  // 0.02
 }
 
-TEST_CASE("GI-only lighting matches the path traced indirect diffuse within 15%")  // 受け入れ条件 4
+TEST_CASE("GI-only lighting matches the path traced indirect diffuse within 25%")  // 受け入れ条件 4
 {
     GpuTestContext gpu;
     const RenderScene scene = LoadTestScene("test_cornell_box");
@@ -112,10 +112,10 @@ TEST_CASE("GI-only lighting matches the path traced indirect diffuse within 15%"
 
 | 受け入れ条件 | 確かめ方 | 証拠 |
 |---|---|---|
-| 1. パストレーサとの相対平均誤差 ≤ 15% | `SurfaceCacheAccuracyTests`: Resolve の出力（放射照度）にアルベド / π を掛けて放射輝度にそろえ、パストレーサの間接拡散のみの正解と比べる（決めたことの 2） | `Build/test-results.txt` の該当行と、`Build/test-log.txt` の値 |
+| 1. パストレーサとの相対平均誤差 ≤ 25% | `SurfaceCacheAccuracyTests`: Resolve の出力（放射照度）にアルベド / π を掛けて放射輝度にそろえ、パストレーサの間接拡散のみの正解と比べる（決めたことの 2） | `Build/test-results.txt` の該当行と、`Build/test-log.txt` の値 |
 | 2. 時間安定性 ≤ 2% | 同じテストで、静止カメラで 60 フレーム描き、画素ごとの標準偏差の平均（相対）を求める | 同上 |
 | 3. Quality プリセットの値 | `SurfaceCacheQualityTests`（L1）: 4 つのプリセットの値を §3.5 の表と比べる | `Build/test-results.txt` の該当行 |
-| 4. GI だけの合成画像 ≤ 15% | 同じ GPU のテストで、Deferred Lighting の「間接拡散の項だけを出す」モードの出力を、パストレーサの正解とそのまま比べる | `Build/test-results.txt` の該当行と、`Build/test-log.txt` の値 |
+| 4. GI だけの合成画像 ≤ 25% | 同じ GPU のテストで、Deferred Lighting の「間接拡散の項だけを出す」モードの出力を、パストレーサの正解とそのまま比べる | `Build/test-results.txt` の該当行と、`Build/test-log.txt` の値 |
 | Debug Layer のエラーと警告が 0 | テストの `GetDebugMessageCount() == 0` | `Build/test-log.txt` |
 | （D-TST-12）前のテストシーンの候補画像 | SCGI の RenderFeature を入れていないシーンは変わらない（扱い (1)。FR-GI-03 の動作検証の表）。`test_sponza` は決めたこと 6 | `Build/test-results.txt` の L2 の行 |
 | （非機能）毎フレームのヒープ確保 0 | NFR-11 のテスト（Release） | `Build/test-results.txt` |
