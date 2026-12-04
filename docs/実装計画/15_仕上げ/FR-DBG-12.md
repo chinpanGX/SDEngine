@@ -126,3 +126,7 @@ public async Task ChangingAValueFromTheOverlayChangesTheSameRegisteredValueAsThe
 4. 自己解決（D-PH-31）: エディタのメニューからの ON / OFF は、新しいコマンド `DebugSetOverlay{viewId, visible}` で送り、Ctrl+Backspace で変わったときはイベント `DebugOverlayChanged{viewId, visible}` で返す。表示の状態はランタイムのビューごとに持ち、保存しない。理由: エディタとランタイムのどちらで切り替えても状態が 1 つにそろい、ビューを足しても `viewId` で済む。
 5. 自己解決（D-PH-31）: (a) の照合は、Runtime.exe の `--dump-debug-overlay <出力>` が書く 1 つの JSON（定義と、オーバーレイの要素の並び）を C# のテストが読み、同じ定義から作った ViewModel と比べる形にする。理由: C++ と C# の 2 つの側を同じ定義から作って比べられ、GPU もエディタの画面も要らない CPU のテストのままで済む。
 6. 自己解決（D-PH-31）: (b) の統合テストは、`InjectInput` で Ctrl+Backspace、Tab、Space を送り、`DummyDebugPanel` の最初の bool を変える。変わったことは購読した `DebugValues` で読み、エディタからの `DebugSetWidget` で変えた結果と比べる。理由: 画面の座標に頼らず、新しい問い合わせのメッセージも要らない。
+
+### 決めたこと（2026-12-04。利用者の決定）
+
+7. オーバーレイを出しているあいだ、読み取り専用の値（FPS やメモリなど）を一定の間隔で読み直す（D-DBG-09）。値は、決まった大きさのバッファへ `std::to_chars` などで書き出し、定常状態で毎フレームのヒープ確保をしない（NFR-11）。`DebugValueWriter` と `IDebugPanel` を、確保しない形に変える。間隔は実装で決め、この節に書き足す。
