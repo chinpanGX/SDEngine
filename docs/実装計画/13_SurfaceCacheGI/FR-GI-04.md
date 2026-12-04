@@ -32,7 +32,7 @@
 | 画像 | `Tests/Images/test_cornell_box_scgi.png` | — | SCGI を入れた `test_cornell_box` の候補（マニフェストの項目の `scene` は `test_cornell_box`、`args` は `--frames 256`。FR-ANIM-02 の決めたこと 3）。`test_sponza` の候補の作り直しは決めたこと 6 |
 
 - RenderGraph の `AddPass` に渡すパスの名前は `SurfaceCacheResolve`、`SurfaceCacheATrous`、`SurfaceCacheTemporal`、`SurfaceCacheUpsample`（GI の Async Compute 実行（FR-GI-07）のテストが `SurfaceCacheResolve` を引く）。
-- 許容値は `Tests/tolerances.json` に `scgi_vs_path_tracer`（0.15）と `scgi_temporal_stability`（0.02）を足す（D-TST-04 の SCGI の行。§3.9 の変更履歴にも書く）。
+- 許容値は `Tests/tolerances.json` に `scgi_vs_path_tracer`（0.25。D-TST-29 で 0.15 から変えた）と `scgi_temporal_stability`（0.02）を足す（D-TST-04 の SCGI の行。§3.9 の変更履歴にも書く）。
 - 透明物（Transparent）には GI を掛けない（D-GI-10）。
 
 ### 手順
@@ -80,7 +80,7 @@ TEST_CASE("resolved SCGI matches the path traced indirect diffuse within 25%")  
     const FloatImage radiance = MultiplyAlbedoOverPi(frames.resolved_irradiance.back(), frames.albedo);  // 決めたことの 2
     const float error = SDEngine::ComputeRelativeMeanError(radiance, reference, GeometryMask(scene));
     LogInfo("scgi vs path tracer: {:.4f}", error);
-    CHECK(error <= GetTolerance("scgi_vs_path_tracer"));  // 0.15
+    CHECK(error <= GetTolerance("scgi_vs_path_tracer"));  // 0.25（D-TST-29）
     CHECK(gpu.GetDebugMessageCount() == 0);
 }
 
@@ -101,7 +101,7 @@ TEST_CASE("GI-only lighting matches the path traced indirect diffuse within 25%"
     const FloatImage gi_only = RenderSceneColorAfterFrames(gpu, scene, {.lighting_mode = DeferredLightingMode::IndirectDiffuseOnly}, 257);
     const float error = SDEngine::ComputeRelativeMeanError(gi_only, LoadReferenceImage("test_cornell_box_path_traced"), GeometryMask(scene));
     LogInfo("scgi gi-only vs path tracer: {:.4f}", error);
-    CHECK(error <= GetTolerance("scgi_vs_path_tracer"));  // 0.15
+    CHECK(error <= GetTolerance("scgi_vs_path_tracer"));  // 0.25（D-TST-29）
 }
 ```
 

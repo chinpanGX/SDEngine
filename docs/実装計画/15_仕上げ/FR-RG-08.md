@@ -155,4 +155,4 @@ TEST_CASE("passes on the same queue never count as overlap")
 
 ### 決めたこと（2026-12-04。利用者の答え）
 
-8. 決めたことの 1 を置き換える。今の `test_sponza` の Render Graph には GTAO も SCGI も無いため、(a) とフレーム時間は、GTAO と SCGI の両方が Render Graph に入る、すでにあるシーン（デモの GI のシーンなど）で、1080p で測る。`test_sponza` に GTAO と SCGI を足すことはしない。どのシーンにしたかは、コミットの本文の `自己解決:` の行に書く。利用者の答えは「判定のシーンを変える」。
+8. 決めたことの 1 を置き換える。今の `test_sponza` の Render Graph には GTAO も SCGI も無いため、(a) とフレーム時間は、GTAO と SCGI の両方が Render Graph に入る、すでにあるシーン（デモの GI のシーンなど）で、1080p で測る。`test_sponza` に GTAO と SCGI を足すことはしない。どのシーンにしたかは、コミットの本文の `自己解決:` の行に書く。利用者の答えは「判定のシーンを変える」（D-RG-09。D-RG-08 を置き換えた）。
