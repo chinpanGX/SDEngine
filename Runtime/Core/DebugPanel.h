@@ -1,13 +1,17 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -105,19 +109,82 @@ namespace SDEngine
         DebugPanelDefinition definition;
     };
 
-    // IDebugPanel::WriteValues が、今の値を書く入れ物。送る間隔（5〜10 Hz）のときだけ呼ばれるので、JSON を作ってよい。
-    // 書かなかったウィジェットは、値を送らない（エディタは前の値のまま）。
+    // 値を JSON にためずに受け取る先（ゲーム画面のオーバーレイ）。文字列と配列は、呼び出しのあいだだけ有効。
+    class IDebugValueSink
+    {
+      public:
+        virtual ~IDebugValueSink() = default;
+
+        // 数と真偽（JSON の入れ物は確保しない）と、パネルが組み立てた JSON。
+        virtual void WriteValue(std::string_view widget_id, const nlohmann::json& value) = 0;
+        virtual void WriteText(std::string_view widget_id, std::string_view text) = 0;
+        virtual void WriteLineGraph(std::string_view widget_id, std::span<const float> points) = 0;
+        // 表は BeginTable のあと、行ごとにセルを左から書いて EndRow。
+        virtual void BeginTable(std::string_view widget_id) = 0;
+        virtual void WriteCell(const nlohmann::json& value) = 0;
+        virtual void WriteTextCell(std::string_view text) = 0;
+        virtual void EndRow() = 0;
+    };
+
+    // SetFormat の "{}" に渡す、小数点以下の桁数を決めた数（"{:.3f}" と同じ文字になる）。
+    // 標準の "{:.3f}" は、MSVC の Debug で作業用の文字列を作って確保するので、確保せずに書くときはこれを使う。
+    struct DebugFixed
+    {
+        double value = 0.0;
+        int32_t digits = 3;
+    };
+
+    // IDebugPanel::WriteValues
+    // が、今の値を書く入れ物。書かなかったウィジェットは、値を送らない（エディタは前の値のまま）。 既定では JSON
+    // にためる（エディタへ送る間隔 5〜10 Hz のときだけ呼ばれる）。sink を渡すと、ためずに sink へ渡す。
+    // ゲーム画面のオーバーレイは一定の間隔で読むので、パネルは文字を SetText / SetFormat、表を BeginTable で書き、
+    // 文字列や JSON の配列を作らない。作らずに書けない値は、CanAllocate が true のときだけ書く。
     class DebugValueWriter
     {
       public:
+        // SetFormat が書ける文字の長さ（バイト）。超えた分は切る。
+        static constexpr size_t TEXT_CAPACITY = 256;
+
+        DebugValueWriter() = default;
+        DebugValueWriter(IDebugValueSink& sink, bool can_allocate);
+        DebugValueWriter(const DebugValueWriter&) = delete;
+        DebugValueWriter& operator=(const DebugValueWriter&) = delete;
+
+        // false のあいだ（オーバーレイの一定の間隔の読み直し）、パネルはヒープを確保する書き方をしない。
+        [[nodiscard]] bool CanAllocate() const;
+        // 値を JSON にためずに sink（ゲーム画面のオーバーレイ）へ渡しているか。JSON と文字で書き方を分ける
+        // パネルが読む（sink へは、いつも同じ文字で書くため）。
+        [[nodiscard]] bool WritesToSink() const;
+
+        // 数と真偽は確保しない。文字列、配列、オブジェクトの JSON は確保する。
         void Set(std::string_view widget_id, nlohmann::json value);
+        void SetText(std::string_view widget_id, std::string_view text);
+        // std::format の書式で、決まった大きさのバッファに書いてから SetText する。
+        template <typename... Args>
+        void SetFormat(std::string_view widget_id, std::format_string<Args...> format, Args&&... args)
+        {
+            char buffer[TEXT_CAPACITY];
+            const auto result = std::format_to_n(buffer, TEXT_CAPACITY, format, std::forward<Args>(args)...);
+            this->SetText(widget_id, std::string_view(buffer, static_cast<size_t>(result.out - buffer)));
+        }
         // LineGraph の値（古い点から順に）。
         void SetLineGraph(std::string_view widget_id, std::span<const float> points);
+
+        // Table の値。行は列の並びの配列になる。BeginTable のあと、行ごとにセルを左から足して EndRow。
+        void BeginTable(std::string_view widget_id);
+        void AddCell(nlohmann::json value);
+        void AddTextCell(std::string_view text);
+        void EndRow();
 
         [[nodiscard]] const nlohmann::json& GetValues() const;
 
       private:
         nlohmann::json values = nlohmann::json::object();
+        IDebugValueSink* sink = nullptr;
+        // BeginTable で作った values の中の配列と、書いている途中の行（JSON にためるときだけ）。
+        nlohmann::json* table = nullptr;
+        nlohmann::json row;
+        bool can_allocate = true;
     };
 
     // デバッグパネル 1 つ。パネルは SDENGINE_DEBUG_PANEL で 1 ファイルだけで足せる。
@@ -229,6 +296,23 @@ namespace SDEngine
                              const nlohmann::json& value);
     bool ApplyDebugInvoke(DebugPanels& panels, std::string_view panel_name, std::string_view widget_id);
 }
+
+template <> struct std::formatter<SDEngine::DebugFixed>
+{
+    constexpr auto parse(std::format_parse_context& context)
+    {
+        return context.begin();
+    }
+
+    template <typename FormatContext> auto format(const SDEngine::DebugFixed& fixed, FormatContext& context) const
+    {
+        // double の最大値を小数 3 桁の固定小数点で書いても収まる長さ。収まらない桁数なら何も書かない。
+        char buffer[320];
+        const auto result =
+            std::to_chars(buffer, buffer + sizeof(buffer), fixed.value, std::chars_format::fixed, fixed.digits);
+        return std::copy(buffer, result.ec == std::errc() ? result.ptr : buffer, context.out());
+    }
+};
 
 // パネルの型を、静的な初期化で一覧に登録する。.cpp のファイルの先頭の階層（無名の名前空間の中でもよい）に、
 // 型ごとに 1 回書く。パネルの名前は、Describe の SetName で決める。

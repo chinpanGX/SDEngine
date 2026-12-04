@@ -74,7 +74,7 @@ namespace SDEngine::RenderPipeline
                             label = item.label;
                         }
                     }
-                    writer.Set("view", std::string(label));
+                    writer.SetText("view", label);
                 }
                 if (lighting_stats_getter)
                 {

@@ -37,7 +37,7 @@ namespace SDEngine::RenderPipeline
                 {
                     if (item.mode == current)
                     {
-                        writer.Set("view", std::string(item.label));
+                        writer.SetText("view", item.label);
                     }
                 }
             }

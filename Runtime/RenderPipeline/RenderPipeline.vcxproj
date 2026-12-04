@@ -178,6 +178,7 @@
     <ClInclude Include="Volume\VolumeManager.h" />
     <ClInclude Include="Volume\AnimationCurve.h" />
     <ClInclude Include="Volume\VolumeParameter.h" />
+    <ClInclude Include="Volume\VolumeValueText.h" />
     <ClInclude Include="Volume\VolumeProfile.h" />
     <ClInclude Include="Volume\VolumeProfileDigest.h" />
     <ClInclude Include="Volume\VolumeProfileLoader.h" />

@@ -67,10 +67,11 @@ namespace SDEngine::App
              .default_profile_provider = [&scene]() -> const RenderPipeline::VolumeProfile* {
                  return scene.default_volume_profile ? &*scene.default_volume_profile : nullptr;
              },
-             .entity_name = [&scene](const Guid& guid) -> std::string {
+             .entity_name = [&scene](const Guid& guid) -> std::string_view {
                  const auto entity = scene.scene_holder.Get().FindEntity(guid);
-                 return entity && entity->Has<Scene::EntityInfo>() ? entity->Read<Scene::EntityInfo>().name
-                                                                   : std::string();
+                 return entity && entity->Has<Scene::EntityInfo>()
+                            ? std::string_view(entity->Read<Scene::EntityInfo>().name)
+                            : std::string_view();
              },
              .on_definition_changed = [&debug] { debug.debug_panels.MarkChanged(); }});
         // --debug-overlay なら、最初からゲーム画面に Rendering Debugger を重ねる。
