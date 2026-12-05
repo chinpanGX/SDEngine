@@ -240,7 +240,7 @@ public static partial class SceneYaml
         return "m_" + char.ToUpperInvariant(fieldName[0]) + fieldName[1..];
     }
 
-    private static string FormatValue(SchemaDocument schema, string typeName, FieldSchema field, JsonNode? value)
+    internal static string FormatValue(SchemaDocument schema, string typeName, FieldSchema field, JsonNode? value)
     {
         string Fail(string reason)
         {

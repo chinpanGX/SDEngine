@@ -11,9 +11,12 @@ public sealed class TransformVectorRowViewModel : InspectorRowViewModel
 {
     private static readonly string[] AxisLabels = ["X", "Y", "Z"];
 
+    private readonly Func<bool> _isOverridden;
+
     internal TransformVectorRowViewModel(
-        string label, string fieldName, Func<Vector3> read, Action<int, float> commitAxis)
+        string label, string fieldName, Func<Vector3> read, Action<int, float> commitAxis, Func<bool> isOverridden)
     {
+        _isOverridden = isOverridden;
         Label = label;
         FieldName = fieldName;
         AutomationId = $"Inspector.{TransformEditorViewModel.TypeName}.{fieldName}";
@@ -27,6 +30,8 @@ public sealed class TransformVectorRowViewModel : InspectorRowViewModel
     public override string Label { get; }
 
     public override bool IsVisible => true;
+
+    public override bool IsPrefabOverridden => _isOverridden();
 
     /// <summary>型情報のフィールド名（<c>localPosition</c> など）。</summary>
     public string FieldName { get; }
@@ -49,6 +54,7 @@ public sealed class TransformVectorRowViewModel : InspectorRowViewModel
         {
             component.NotifyChanged();
         }
+        OnPropertyChanged(nameof(IsPrefabOverridden));
     }
 
     private static float Axis(Vector3 value, int index)

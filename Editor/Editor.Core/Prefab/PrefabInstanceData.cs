@@ -1,4 +1,5 @@
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Schema;
 
 namespace SDEngine.Editor.Core.Prefab;
 
@@ -44,6 +45,11 @@ public sealed class PrefabInstanceData
     public List<long> RemovedGameObjects { get; } = [];
 
     public List<AddedComponent> AddedComponents { get; } = [];
+
+    /// <summary>
+    /// 展開に使った型情報。編集を上書きの文字にするのに使う（<see cref="PrefabOverrides.Record"/>）。展開するまでは null。
+    /// </summary>
+    internal SchemaDocument? Schema { get; set; }
 }
 
 /// <summary>インスタンスの中のエンティティが持つ、インスタンスと、元の Prefab の中のエンティティの組。</summary>

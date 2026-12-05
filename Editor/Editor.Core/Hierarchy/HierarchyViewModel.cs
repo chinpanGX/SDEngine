@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
 
@@ -78,7 +79,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         {
             if (_document.Find(pair.Key) is { } entity)
             {
-                pair.Value.PrefabState = PrefabStateOf(entity);
+                ApplyPrefabState(pair.Value, entity);
             }
         }
     }
@@ -347,7 +348,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                     RefreshActive(reparented.Id);
                     if (FindRow(reparented.Id) is { } movedRow && _document.Find(reparented.Id) is { } movedEntity)
                     {
-                        movedRow.PrefabState = PrefabStateOf(movedEntity);
+                        ApplyPrefabState(movedRow, movedEntity);
                     }
                     structural = true;
                     break;
@@ -454,13 +455,19 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         return ReferenceEquals(parentInstance, link.Instance) ? PrefabState.Inside : PrefabState.Root;
     }
 
+    private void ApplyPrefabState(HierarchyRowViewModel row, EntityData entity)
+    {
+        row.PrefabState = PrefabStateOf(entity);
+        row.IsAddedToPrefab = PrefabOverrides.IsAddedChild(entity, entity.Parent is { } parent ? _document.Find(parent) : null);
+    }
+
     private HierarchyRowViewModel CreateRow(EntityData entity)
     {
         // 根は、最初から開く（Unity の Hierarchy のシーンの直下と同じ見え方）。子は閉じる。
         var row = new HierarchyRowViewModel(entity.Id, NameOf(entity)) { IsExpanded = entity.Parent is null };
         row.IsSelected = _selection.Selected.Contains(entity.Id);
         row.IsActive = IsActiveWithAncestors(entity);
-        row.PrefabState = PrefabStateOf(entity);
+        ApplyPrefabState(row, entity);
         row.ExpandedChanged += OnRowExpandedChanged;
         row.EditingStarting += OnRowEditingStarting;
         row.RenameRequested += OnRowRenameRequested;

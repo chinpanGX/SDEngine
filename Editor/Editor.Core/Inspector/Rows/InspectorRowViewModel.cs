@@ -13,4 +13,10 @@ public abstract class InspectorRowViewModel : ObservableObject
 
     /// <summary>条件付き表示（<c>visibleIf</c>）で隠れているとき false。</summary>
     public abstract bool IsVisible { get; }
+
+    /// <summary>
+    /// Prefab のインスタンスで、元の Prefab から上書きしたプロパティの行か（名前を太字にし、左端に青い線を出す）。
+    /// Volume の override のチェック（<c>FieldViewModel.IsOverridden</c>）とは別のもの。
+    /// </summary>
+    public virtual bool IsPrefabOverridden => false;
 }

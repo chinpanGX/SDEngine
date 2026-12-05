@@ -32,7 +32,10 @@
                     <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                <!-- Prefab のインスタンスで上書きした行（要素のどれかが上書き）は、名前を太字にし、行の左端に青い線を出す。 -->
+                <Border x:Name="OverrideBar" Grid.Column="0" Width="2" HorizontalAlignment="Left" Margin="-6,0,0,0" Visibility="Collapsed"
+                        Background="{DynamicResource PrefabTextColorBrush}" />
+                <TextBlock x:Name="LabelText" Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
                            Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
                            AutomationProperties.Name="{Binding Label}"
                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
@@ -46,5 +49,12 @@
                 </local:InspectorRows>
             </Grid>
         </local:InspectorRow>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsPrefabOverridden}" Value="True">
+                <Setter TargetName="LabelText" Property="FontWeight" Value="Bold" />
+                <Setter TargetName="LabelText" Property="AutomationProperties.ItemStatus" Value="Overridden" />
+                <Setter TargetName="OverrideBar" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 </ResourceDictionary>

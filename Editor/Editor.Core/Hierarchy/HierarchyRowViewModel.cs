@@ -56,6 +56,10 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     [ObservableProperty]
     private PrefabState _prefabState;
 
+    /// <summary>Prefab のインスタンスの下に足した子か（元の Prefab には無い）。名前の前に印を出す。<see cref="HierarchyViewModel"/> が決める。</summary>
+    [ObservableProperty]
+    private bool _isAddedToPrefab;
+
     [ObservableProperty]
     private string _editingName = "";
 

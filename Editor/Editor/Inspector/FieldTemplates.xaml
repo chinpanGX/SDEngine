@@ -18,10 +18,23 @@
         <Setter Property="HeaderTemplate">
             <Setter.Value>
                 <DataTemplate>
-                    <TextBlock Text="{Binding Label}" ToolTip="{Binding Tooltip}" VerticalAlignment="Center" Margin="0,0,8,0"
-                               Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
-                               AutomationProperties.Name="{Binding Label}"
-                               AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                    <Grid>
+                        <!-- Prefab のインスタンスで上書きしたプロパティは、名前を太字にし、行の左端に青い線を出す。
+                             文字の太さは UI 自動化で読めないので、同じ状態を ItemStatus にも出す。 -->
+                        <Border x:Name="OverrideBar" Width="2" HorizontalAlignment="Left" Margin="-6,0,0,0" Visibility="Collapsed"
+                                Background="{DynamicResource PrefabTextColorBrush}" />
+                        <TextBlock x:Name="LabelText" Text="{Binding Label}" ToolTip="{Binding Tooltip}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.Name="{Binding Label}"
+                                   AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsPrefabOverridden}" Value="True">
+                            <Setter TargetName="LabelText" Property="FontWeight" Value="Bold" />
+                            <Setter TargetName="LabelText" Property="AutomationProperties.ItemStatus" Value="Overridden" />
+                            <Setter TargetName="OverrideBar" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </Setter.Value>
         </Setter>

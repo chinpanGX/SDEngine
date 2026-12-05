@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Inspector.Fields;
 using SDEngine.Editor.Core.Inspector.Rows;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Undo;
 
@@ -358,6 +359,17 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
             ? TimeOfDaySunEdit.Wrap(context.Scene, context.Entity, field.ValuePath, value, set)
             : set;
     }
+
+    /// <summary>Prefab のインスタンスで、このフィールドが元の Prefab から上書きされているか。履歴につないでいないときは偽。</summary>
+    internal bool IsPrefabOverride(string fieldName)
+    {
+        return _context is { } context && context.Scene.Find(context.Entity) is { } entity
+            && PrefabOverrides.IsOverridden(entity, TypeName, fieldName);
+    }
+
+    /// <summary>Prefab のインスタンスに足したコンポーネントか（元の Prefab には無い）。見出しに印を出す。</summary>
+    public bool IsAddedToPrefab => _context is { } context && context.Scene.Find(context.Entity) is { } entity
+        && PrefabOverrides.IsAddedComponent(entity, TypeName);
 
     /// <summary>行の編集を受け付けるか。履歴につないでいないときは常に可。つないでいるときは、データに値があるときだけ。</summary>
     internal bool CanEdit(FieldViewModel field)

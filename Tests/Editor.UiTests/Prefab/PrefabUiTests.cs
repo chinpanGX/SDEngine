@@ -42,15 +42,7 @@ public class PrefabUiTests
             CreateCubePrefab(app, before);
             Assert.Null(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Inspector_Prefab_Open")));
 
-            var deadline = DateTime.UtcNow + s_wait;
-            string effect;
-            do
-            {
-                effect = app.DropCommand("HierarchyList Assets/Cube.prefab");
-                Assert.True(DateTime.UtcNow < deadline, $"Prefab を Hierarchy に落とせなかった: {effect}");
-            }
-            while (effect is "effect=None" or "effect=NoAsset" or "effect=NoTarget");
-            Assert.NotEqual("effect=NoDropTarget", effect);
+            var effect = DropCubePrefabOnHierarchy(app);
 
             var open = app.WaitForElementAnywhere("Inspector_Prefab_Open", s_wait);
             var select = app.WaitForElementAnywhere("Inspector_Prefab_Select", s_wait);
@@ -68,6 +60,60 @@ public class PrefabUiTests
         {
             DeleteCreated(before);
         }
+    }
+
+    // 上書きの太字（L2）:インスタンスの値を Inspector で変えると、その行の名前が太字になる。UI 自動化は文字の太さを読めないので、
+    // 太字と同じ状態から出す ItemStatus（Overridden）で確かめる。値を変えていない行は、そのまま。
+    [GpuDesktopFact]
+    public void EditingAnInstanceValue_MarksTheRowAsOverridden()
+    {
+        const string ScaleLabel = "Inspector.Transform.localScale.Label";
+        var before = ExistingCubePrefabs();
+        try
+        {
+            using var app = EditorApp.LaunchWithGpuRuntimeAndDropHook(Scene);
+            CreateCubePrefab(app, before);
+            var effect = DropCubePrefabOnHierarchy(app);
+            Assert.True(app.WaitForElementAnywhere("Inspector_Prefab_Open", s_wait) is not null, $"インスタンスが選ばれない（{effect}）");
+            Assert.NotNull(app.WaitForElementAnywhere(ScaleLabel, s_wait));
+            Assert.NotEqual("Overridden", ItemStatus(app, ScaleLabel));
+
+            // 欄に値を書き、フォーカスを隣の欄へ移して確定する（本物のキーボードは使わない）。
+            var box = app.Inspector().TextBox("Inspector.Transform.localScale.X");
+            box.Focus();
+            box.Text = "2";
+            app.Inspector().TextBox("Inspector.Transform.localScale.Y").Focus();
+
+            Assert.True(
+                SpinWait.SpinUntil(() => ItemStatus(app, ScaleLabel) == "Overridden", TimeSpan.FromSeconds(15)),
+                $"Scale の行が太字にならない（ItemStatus: {ItemStatus(app, ScaleLabel)}）");
+            Assert.NotEqual("Overridden", ItemStatus(app, "Inspector.Transform.localRotation.Label"));
+            app.CloseNormally();
+        }
+        finally
+        {
+            DeleteCreated(before);
+        }
+    }
+
+    private static string? ItemStatus(EditorApp app, string automationId)
+    {
+        return app.FindElementAnywhere(automationId)?.Properties.ItemStatus.ValueOrDefault;
+    }
+
+    // Assets/Cube.prefab を Hierarchy の一覧へ落として、インスタンスを置く。受けられるまでくり返す。
+    private static string DropCubePrefabOnHierarchy(EditorApp app)
+    {
+        var deadline = DateTime.UtcNow + s_wait;
+        string effect;
+        do
+        {
+            effect = app.DropCommand("HierarchyList Assets/Cube.prefab");
+            Assert.True(DateTime.UtcNow < deadline, $"Prefab を Hierarchy に落とせなかった: {effect}");
+        }
+        while (effect is "effect=None" or "effect=NoAsset" or "effect=NoTarget");
+        Assert.NotEqual("effect=NoDropTarget", effect);
+        return effect;
     }
 
     private static HashSet<string> ExistingCubePrefabs()

@@ -78,6 +78,10 @@
                         <TextBlock x:Name="PrefabIcon" Visibility="Collapsed" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xF720;"
                                    VerticalAlignment="Center" Margin="2,0,0,0" Foreground="{DynamicResource PrefabTextColorBrush}"
                                    AutomationProperties.AutomationId="Hierarchy_PrefabIcon" />
+                        <!-- Prefab のインスタンスの下に足した子（元の Prefab には無い）の印。 -->
+                        <TextBlock x:Name="AddedMark" Visibility="Collapsed" Text="+" FontWeight="Bold" VerticalAlignment="Center" Margin="2,0,0,0"
+                                   Foreground="{DynamicResource PrefabTextColorBrush}" ToolTip="Added to Prefab instance"
+                                   AutomationProperties.AutomationId="Hierarchy_AddedMark" AutomationProperties.Name="Added" />
                         <TextBlock x:Name="NameText" Text="{Binding Name}" VerticalAlignment="Center" Margin="2,0,0,0" />
                         <!-- 名前の入力（F2、ダブルクリック、右クリックの Rename。FR-HIE-04）。入力中は IsEditing の行だけに出す。仮想化で入れ物が使い回されても、
                              IsEditing は行の ViewModel が持つので、入力欄は別の行に移らない。TextBox の自分の取り消しは切る（Undo はエディタの履歴だけ。FR-EDT-08）。 -->
@@ -96,6 +100,9 @@
                             <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource PrefabTextColorBrush}" />
                             <Setter TargetName="PrefabIcon" Property="Visibility" Value="Visible" />
                             <Setter TargetName="OpenPrefabArrow" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsAddedToPrefab}" Value="True">
+                            <Setter TargetName="AddedMark" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding PrefabState}" Value="{x:Static vm:PrefabState.Inside}">
                             <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource PrefabTextColorBrush}" />

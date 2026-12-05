@@ -34,6 +34,7 @@ public static class PrefabInstanceBuilder
     /// </summary>
     public static IReadOnlyList<EntityData> Build(PrefabAsset prefab, PrefabInstanceData instance, SchemaDocument schema)
     {
+        instance.Schema = schema;
         var ids = prefab.Entities.ToDictionary(entity => entity.Id, entity => EntityIdFor(instance.FileId, entity.Id.LowBits()));
         var dropped = new HashSet<EntityId>();
         var targets = new Dictionary<long, ComponentData>();
@@ -124,14 +125,7 @@ public static class PrefabInstanceBuilder
             if (parts.Length == 2)
             {
                 // ベクトルや色の 1 要素（m_LocalPosition.x）。ほかの要素は、元の Prefab の値のまま。
-                string[] keys = field.FieldType switch
-                {
-                    "vec2" => ["x", "y"],
-                    "vec3" => ["x", "y", "z"],
-                    "vec4" or "quat" => ["x", "y", "z", "w"],
-                    "color" => ["r", "g", "b", "a"],
-                    _ => [],
-                };
+                var keys = PrefabOverrides.VectorKeys(field.FieldType);
                 var index = Array.IndexOf(keys, parts[1]);
                 if (index >= 0)
                 {

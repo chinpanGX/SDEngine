@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
@@ -50,12 +51,12 @@ internal sealed class PrefabTestContext : IDisposable
 
     /// <summary>
     /// <paramref name="name"/>（子に <paramref name="child"/>）の Prefab をプロジェクトに作り、そのインスタンスを 1 つシーンに置いた状態。
-    /// 普通のエンティティ Ground もある。
+    /// 普通のエンティティ Ground もある。<paramref name="extra"/> は、根に足すコンポーネント。
     /// </summary>
-    public static PrefabTestContext WithInstance(string name, string? child = null)
+    public static PrefabTestContext WithInstance(string name, string? child = null, params ComponentData[] extra)
     {
         var context = new PrefabTestContext();
-        context.Add(name);
+        context.Add(name, null, extra);
         if (child is not null)
         {
             context.Add(child, name);
@@ -113,6 +114,18 @@ internal sealed class PrefabTestContext : IDisposable
     public EntityData Entity(string name)
     {
         return Scene.Entities().Single(entity => NameOf(entity) == name);
+    }
+
+    /// <summary>エンティティが属するインスタンス（上書きの入れ物）。</summary>
+    public PrefabInstanceData Instance(string name)
+    {
+        return Entity(name).PrefabLink!.Instance;
+    }
+
+    /// <summary>フィールドを 1 つ、履歴に積んで変える。<paramref name="path"/> はデータの道（<c>localPosition.0</c>）。</summary>
+    public void Edit(string name, string typeName, string path, JsonNode? value)
+    {
+        Undo.Execute(SetFieldsCommand.Create(Scene, Entity(name).Id, typeName, (path, value)));
     }
 
     public static string NameOf(EntityData entity)
