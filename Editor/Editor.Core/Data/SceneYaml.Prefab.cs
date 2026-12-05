@@ -43,9 +43,10 @@ public static partial class SceneYaml
         var instance = root.PrefabLink!.Instance;
         var memberIds = members.Select(member => member.Id).ToHashSet();
 
+        // Prefab を指す参照の type は、Unity と同じ 3（読むときは type を見ないので、2 で書かれた前のファイルも読める）。
         string Source(long fileId)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"{{fileID: {fileId}, guid: {instance.SourcePrefab}, type: 2}}");
+            return string.Create(CultureInfo.InvariantCulture, $"{{fileID: {fileId}, guid: {instance.SourcePrefab}, type: 3}}");
         }
 
         // 下に足した子（同じインスタンスに属さない子）と、外から指される Transform。

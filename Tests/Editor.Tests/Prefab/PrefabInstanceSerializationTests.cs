@@ -107,7 +107,9 @@ public sealed class PrefabInstanceSerializationTests
         var text = Serializer.Serialize(scene);
 
         Assert.Contains($"--- !u!1001 &{InstanceFileId}\n", text);
-        Assert.Contains($"m_SourcePrefab: {{fileID: 100100000, guid: {PrefabGuid}, type: 2}}", text);
+        Assert.Contains($"m_SourcePrefab: {{fileID: 100100000, guid: {PrefabGuid}, type: 3}}", text);
+        // Prefab を指す参照（上書きの対象、stripped の元、足したものの先）は、どれも Unity と同じ type 3。
+        Assert.DoesNotContain($"guid: {PrefabGuid}, type: 2}}", text);
         var members = scene.Entities().Where(entity => entity.PrefabLink is not null).ToList();
         Assert.Equal(3, members.Count);
         // インスタンスの中のエンティティは、GameObject のドキュメントにならない（GUID がファイルのどこにも出ない）。
@@ -117,6 +119,21 @@ public sealed class PrefabInstanceSerializationTests
         // stripped は、指す必要があるものだけ: Light を足した根の GameObject と、親を持つ根と子を足した Lid の Transform。
         Assert.Single(Regex.Matches(text, @"^--- !u!1 &-?\d+ stripped$", RegexOptions.Multiline));
         Assert.Equal(2, Regex.Matches(text, @"^--- !u!4 &-?\d+ stripped$", RegexOptions.Multiline).Count);
+    }
+
+    [Fact]
+    public void PrefabReferenceType_ReadsBothOldAndNewForm_AndWritesNewForm()
+    {
+        var prefab = BoxPrefab();
+        var (scene, _, _) = SceneWithInstance(prefab);
+        var text = Serializer.Serialize(scene);
+
+        // 前の版が書いた type 2 のファイルも読め、書き直すと type 3 になる。
+        var oldText = text.Replace($"guid: {PrefabGuid}, type: 3}}", $"guid: {PrefabGuid}, type: 2}}", StringComparison.Ordinal);
+        Assert.NotEqual(text, oldText);
+
+        Assert.Equal(text, Serializer.Serialize(ReadBack(oldText, prefab)));
+        Assert.Equal(text, Serializer.Serialize(ReadBack(text, prefab)));
     }
 
     [Fact]
