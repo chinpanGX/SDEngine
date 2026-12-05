@@ -268,6 +268,28 @@ public class HierarchyViewModelTests(ITestOutputHelper output)
         Assert.Same(sceneRow, hierarchy.VisibleRows[0]);
     }
 
+    // 種類のアイコン: 主なコンポーネントで決まり、コンポーネントを足したり外したりすると変わる。
+    [Fact]
+    public void RowIconFollowsTheMainComponent()
+    {
+        var (document, ids) = TestScenes.Tree("Root(A,B)");
+        document.AddComponent(ids["A"], new ComponentData("MeshFilter"));
+        document.AddComponent(ids["A"], new ComponentData("MeshRenderer"));
+        document.AddComponent(ids["B"], new ComponentData("Light"));
+        var hierarchy = new HierarchyViewModel(document, new SelectionService());
+        HierarchyRowViewModel Row(string name) => hierarchy.VisibleRows.Single(row => !row.IsSceneRow && row.Id == ids[name]);
+
+        Assert.Equal(HierarchyRowViewModel.SceneIconKey, hierarchy.VisibleRows[0].IconKey);
+        Assert.Equal(HierarchyRowViewModel.EntityIconKey, Row("Root").IconKey);
+        Assert.Equal("MeshRenderer", Row("A").IconKey);
+        Assert.Equal("Light", Row("B").IconKey);
+
+        document.AddComponent(ids["A"], new ComponentData("Camera"));   // Camera は Mesh Renderer より先
+        Assert.Equal("Camera", Row("A").IconKey);
+        document.RemoveComponent(ids["A"], "Camera");
+        Assert.Equal("MeshRenderer", Row("A").IconKey);
+    }
+
     [Fact]
     public void ClickingTheSceneRowClearsTheSelection()
     {

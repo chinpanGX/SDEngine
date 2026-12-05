@@ -397,26 +397,28 @@
         </Style.Triggers>
     </Style>
 
-    <Style TargetType="TreeView">
-        <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderColorBrush}" />
-    </Style>
-
-    <Style x:Key="TreeExpanderToggle" TargetType="ToggleButton">
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="Width" Value="16" />
-        <Setter Property="Height" Value="16" />
+    <!-- 木の行（Hierarchy の一覧の行）。選択とホバーを、塗りに加えて左端の 2 px の帯でも示す。
+         帯は字の色（選択は TextColor、ホバーは SubTextColor）で、一覧の背景（InputBackground）と 3:1 以上の差がある。色の値はテーマのキーだけを使う。 -->
+    <Style x:Key="TreeRowItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border Width="16" Height="16" Background="{TemplateBinding Background}">
-                        <Path x:Name="Glyph" HorizontalAlignment="Center" VerticalAlignment="Center"
-                              Data="M0,0 L4,4 L0,8 Z" Fill="{DynamicResource SubTextColorBrush}" />
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2,0,0,0"
+                            Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Glyph" Property="Data" Value="M0,0 L8,0 L4,4 Z" />
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsSelected" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SubTextColorBrush}" />
+                        </MultiTrigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextColorBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -424,8 +426,58 @@
         </Setter>
     </Style>
 
+    <Style TargetType="TreeView">
+        <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColorBrush}" />
+    </Style>
+
+    <!-- 木の縦の補助線。1 段（16 px）ごとに、段のまん中（開閉の矢印の真下）に 1 px の線を引く。字下げの幅を持つ要素の背景に使う。 -->
+    <DrawingBrush x:Key="TreeGuideBrush" TileMode="Tile" Viewport="0,0,16,16" ViewportUnits="Absolute" Opacity="0.4">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,16,16" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{DynamicResource SubTextColorBrush}">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="7,0,1,16" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- 木の開閉の矢印。字の色で塗った大きめの三角。16 x 16 の全体で押せるように、背景は透明で塗る。 -->
+    <Style x:Key="TreeExpanderToggle" TargetType="ToggleButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Width="16" Height="16" Background="{TemplateBinding Background}">
+                        <Path x:Name="Glyph" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="M0,0 L5,5 L0,10 Z" Fill="{DynamicResource TextColorBrush}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Glyph" Property="Data" Value="M0,0 L10,0 L5,5 Z" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 木の項目（Project のフォルダツリー）。子は 1 段（16 px）ずつ字下げし、開いた項目の矢印の真下に縦の補助線を引く。
+         選択とホバーは、塗りに加えて左端の 2 px の帯でも示す（一覧の木の行 TreeRowItem と同じ色）。 -->
     <Style TargetType="TreeViewItem">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
         <Setter Property="Padding" Value="2,1" />
         <Setter Property="Template">
@@ -443,17 +495,22 @@
                         <ToggleButton x:Name="Expander" Style="{StaticResource TreeExpanderToggle}" ClickMode="Press"
                                       IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
                         <Border x:Name="Bd" Grid.Column="1" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2,0,0,0" SnapsToDevicePixels="True">
                             <ContentPresenter ContentSource="Header" />
                         </Border>
+                        <Border x:Name="Guide" Grid.Row="1" Background="{DynamicResource TreeGuideBrush}" Visibility="Collapsed" />
                         <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsExpanded" Value="True">
                             <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Guide" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="HasItems" Value="False">
                             <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextColorBrush}" />
                         </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -461,6 +518,7 @@
                                 <Condition Property="IsSelected" Value="False" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SubTextColorBrush}" />
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

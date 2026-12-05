@@ -15,6 +15,9 @@
     <Platforms>ARM64</Platforms>
     <PlatformTarget>ARM64</PlatformTarget>
     <Deterministic>true</Deterministic>
+    <!-- ここは SDK が既定の構成を入れる前に読まれる。-c を付けない dotnet test で出力先が Build/bin/ 直下にずれ、
+         Build/bin/Debug/ の Editor.exe が古い出力として消されるので、先に既定を入れる -->
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
     <!-- 出力は Build/ に集める（Runtime.exe と Editor.exe を同じフォルダに出す。D-ENV、Q-EDT-08） -->
     <!-- dotnet test や dotnet build に -c が無いと、SDK が既定の Debug を入れるのはこのファイルを読んだあとになる。
          ここで入れないと OutputPath が Build/bin/ になり、Build/bin/Debug/ の Editor.exe が増分クリーンで消える -->

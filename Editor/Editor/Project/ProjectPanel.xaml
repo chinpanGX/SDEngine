@@ -8,6 +8,7 @@
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ProjectViewModel}"
              AutomationProperties.AutomationId="Panel_Project">
     <!-- Project（FR-PRJ-01）。左: フォルダツリー。右: 上にパンくず、右端に検索欄（FR-PRJ-07）、下にアイコンと名前の一覧。
+         木の見た目（字下げ、縦の補助線、開閉の矢印、選択とホバーの色）はテーマの TreeViewItem のスタイル。アイコンの UI Automation の名前は種類（IconKey）。
          サムネイルは作らない（D-SCOPE-11）。色はテーマのキーを使う（FR-EDT-06）。字形は AssetIcons.xaml（AssetIconConverter が引く）。 -->
     <UserControl.Resources>
         <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
@@ -29,16 +30,24 @@
                 <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                     <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                 </Style>
             </TreeView.ItemContainerStyle>
             <TreeView.ItemTemplate>
                 <HierarchicalDataTemplate DataType="{x:Type vm:FolderNodeViewModel}" ItemsSource="{Binding Children}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,4,0"
+                        <TextBlock x:Name="KindIcon" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,4,0"
                                    Text="{Binding Source=Folder, Converter={x:Static local:AssetIconConverter.Instance}}"
-                                   Foreground="{DynamicResource SubTextColorBrush}" />
+                                   Foreground="{DynamicResource SubTextColorBrush}"
+                                   AutomationProperties.AutomationId="ProjectTreeIcon" AutomationProperties.Name="Folder" />
                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                     </StackPanel>
+                    <HierarchicalDataTemplate.Triggers>
+                        <!-- 選んだフォルダのアイコンは、字の色にする（Hierarchy の行と同じ）。 -->
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="KindIcon" Property="Foreground" Value="{DynamicResource TextColorBrush}" />
+                        </DataTrigger>
+                    </HierarchicalDataTemplate.Triggers>
                 </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
@@ -132,7 +141,8 @@
                         <StackPanel Width="72" Margin="2" ToolTip="{Binding RelativePath}">
                             <TextBlock FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center"
                                        Text="{Binding IconKey, Converter={x:Static local:AssetIconConverter.Instance}}"
-                                       Foreground="{DynamicResource SubTextColorBrush}" />
+                                       Foreground="{DynamicResource SubTextColorBrush}"
+                                       AutomationProperties.AutomationId="ProjectItemIcon" AutomationProperties.Name="{Binding IconKey}" />
                             <Grid>
                                 <!-- 名前の編集（F2、右クリック > Rename。FR-PRJ-05）。Enter で確定、Esc でやめる。フォーカスが外れたら確定する（Unity と同じ）。 -->
                                 <TextBlock Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis">

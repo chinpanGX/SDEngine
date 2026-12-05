@@ -9,15 +9,17 @@
              AutomationProperties.AutomationId="Panel_Hierarchy">
     <!-- Hierarchy（FR-HIE-01）。上の行: 作成メニューのボタン（FR-HIE-03。押すと最上位に作る項目を出す。右クリックのメニューの Create は、右クリックした行の子に作る）と検索欄（名前の部分一致だけの最小の形。FR-HIE-06 が広げる）。
          下: 見えている行だけを平らに並べた ListBox（VirtualizingStackPanel の Recycling で仮想化する）。字下げは Depth。
-         選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの ListBoxItem のスタイルを土台にする）。
+         選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの木の行のスタイル TreeRowItem を土台にする。選択とホバーは、塗りと左端の帯で示す）。
          マウスとキーボードは code-behind が ViewModel に渡す。行のドラッグ＆ドロップ（FR-HIE-02）も code-behind（落とす位置は上・中・下の 3 つ）。
          名前の入力（FR-HIE-04）は行のテンプレートの RenameBox（Enter か、フォーカスが外れたら確定、Esc は取りやめ）。右クリックのメニューは Create（開くたびに、code-behind が項目を作る）、Rename、Duplicate、Delete。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <!-- 木の見た目: 字下げの所に段ごとの縦の補助線（テーマの TreeGuideBrush）、開閉の矢印（テーマの TreeExpanderToggle）、名前の前に種類のアイコン
+         （行の IconKey を、行のテンプレートのトリガーで Material Symbols Outlined の字形に引く。種類を足すときはトリガーを 1 行足す）。 -->
     <UserControl.Resources>
         <local:DepthIndentConverter x:Key="DepthIndent" />
+        <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
         <local:BoolToHiddenConverter x:Key="BoolToHidden" />
         <BooleanToVisibilityConverter x:Key="BoolToVisible" />
-        <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
     </UserControl.Resources>
     <Grid DataContext="{Binding Hierarchy}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
         <Grid.RowDefinitions>
@@ -84,16 +86,22 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:HierarchyRowViewModel}">
-                    <!-- 並びは左から: 開閉、Prefab のアイコン（インスタンスの根だけ）、名前。右端に、Prefab Mode を開く矢印（インスタンスの根だけ）。 -->
-                    <DockPanel LastChildFill="False" Margin="{Binding Depth, Converter={StaticResource DepthIndent}}">
+                    <!-- 並びは左から: 字下げ、開閉、種類のアイコン（Prefab のインスタンスの根では Prefab のアイコン）、名前。右端に、Prefab Mode を開く矢印（インスタンスの根だけ）。 -->
+                    <DockPanel LastChildFill="False">
                         <Button x:Name="OpenPrefabArrow" DockPanel.Dock="Right" Visibility="Collapsed" Focusable="False"
                                 Command="{Binding DataContext.OpenPrefabCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
                                 Background="{x:Null}" BorderThickness="0" Padding="0" Margin="4,0,0,0" VerticalAlignment="Center"
                                 FontFamily="{StaticResource IconFont}" FontSize="14" Content="&#xE5CC;" Foreground="{DynamicResource SubTextColorBrush}"
                                 ToolTip="Open Prefab" AutomationProperties.AutomationId="Hierarchy_OpenPrefab" AutomationProperties.Name="Open Prefab" />
+                        <!-- 字下げと縦の補助線。行の上下の余白（1 px）にも伸ばし、上下の行の線とつなぐ。 -->
+                        <Border Width="{Binding Depth, Converter={StaticResource DepthIndent}}" Margin="0,-1" Background="{DynamicResource TreeGuideBrush}" />
                         <ToggleButton x:Name="Expander" Style="{DynamicResource TreeExpanderToggle}"
                                       IsChecked="{Binding IsExpanded, Mode=TwoWay}"
                                       Visibility="{Binding ShowExpander, Converter={StaticResource BoolToHidden}}" />
+                        <!-- 種類のアイコン。既定はコンポーネントで決まらないエンティティ（deployed_code）。UI Automation の名前は IconKey。 -->
+                        <TextBlock x:Name="KindIcon" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="2,0,2,0"
+                                   Text="&#xF720;" Foreground="{DynamicResource SubTextColorBrush}"
+                                   AutomationProperties.AutomationId="HierarchyRowIcon" AutomationProperties.Name="{Binding IconKey}" />
                         <TextBlock x:Name="PrefabIcon" Visibility="Collapsed" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xF720;"
                                    VerticalAlignment="Center" Margin="2,0,0,0" Foreground="{DynamicResource PrefabTextColorBrush}"
                                    AutomationProperties.AutomationId="Hierarchy_PrefabIcon" />
@@ -114,10 +122,11 @@
                         <DataTrigger Binding="{Binding IsEditing}" Value="True">
                             <Setter TargetName="NameText" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
-                        <!-- Prefab のインスタンスは、名前を青にする。根には、アイコンと右端の矢印も出す。無効の灰色は、青より先（下のトリガーが勝つ）。 -->
+                        <!-- Prefab のインスタンスは、名前を青にする。根には、アイコン（同じ字形の種類のアイコンは隠す）と右端の矢印も出す。無効の灰色は、青より先（下のトリガーが勝つ）。 -->
                         <DataTrigger Binding="{Binding PrefabState}" Value="{x:Static vm:PrefabState.Root}">
                             <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource PrefabTextColorBrush}" />
                             <Setter TargetName="PrefabIcon" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="KindIcon" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="OpenPrefabArrow" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsAddedToPrefab}" Value="True">
@@ -133,6 +142,29 @@
                         <!-- 元の Prefab がプロジェクトに無いインスタンスは、赤い名前にする（無効の灰色より先）。 -->
                         <DataTrigger Binding="{Binding PrefabState}" Value="{x:Static vm:PrefabState.Missing}">
                             <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource MissingPrefabTextColorBrush}" />
+                        </DataTrigger>
+                        <!-- 種類のアイコンの字形。layers、videocam、lightbulb、tune、person、view_in_ar。 -->
+                        <DataTrigger Binding="{Binding IconKey}" Value="Scene">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE53B;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="Camera">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE04B;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="Light">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE0F0;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="Volume">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE429;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="SkinnedMeshRenderer">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE7FD;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="MeshRenderer">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE9FE;" />
+                        </DataTrigger>
+                        <!-- 選択した行は背景が選択の色になるので、アイコンを字の色にして見分けやすくする。 -->
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="KindIcon" Property="Foreground" Value="{DynamicResource TextColorBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsSceneRow}" Value="True">
                             <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold" />

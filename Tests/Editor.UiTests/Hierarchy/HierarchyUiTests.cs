@@ -42,6 +42,56 @@ public class HierarchyUiTests(Xunit.Abstractions.ITestOutputHelper output)
         editor.CloseNormally();
     }
 
+    // 木の見た目: 子を持つ行には開閉の矢印があり、子の無い行には無い。どの行にも種類のアイコンが出て、種類はエンティティの主なコンポーネントで決まる。
+    // デモのシーン（根に、子を持つ Character、カメラ、ライト、Volume、メッシュがある）で確かめる。アイコンの UIA の名前は、行の IconKey。
+    [DesktopFact]
+    public void RowsShowTheExpanderArrowAndTheKindIcon()
+    {
+        using var editor = EditorApp.Launch(testScene: "Assets/Scenes/demo_outdoor.scene");
+        var list = editor.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("HierarchyList"));
+        Assert.NotNull(list);
+
+        // 子を持つ行（根は最初から開いている）。矢印を Toggle で閉じて、後ろの根の行を見える範囲に入れる。
+        var character = Row(list, "Character");
+        var arrow = character.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
+        Assert.True(arrow != null && !arrow.Properties.IsOffscreen.ValueOrDefault && !arrow.BoundingRectangle.IsEmpty, "子を持つ行に開閉の矢印が無い");
+        var toggle = arrow.Patterns.Toggle.PatternOrDefault;
+        Assert.NotNull(toggle);
+        Assert.Equal(ToggleState.On, toggle.ToggleState.ValueOrDefault);
+        toggle.Toggle();
+
+        var leafArrow = Row(list, "Main Camera").FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
+        Assert.True(leafArrow == null || leafArrow.Properties.IsOffscreen.ValueOrDefault || leafArrow.BoundingRectangle.IsEmpty, "子の無い行に開閉の矢印がある");
+
+        var items = list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem));
+        Assert.True(items.Length >= 8, $"行が少ない: {items.Length}");
+        foreach (var item in items)
+        {
+            var icon = item.FindFirstDescendant(cf => cf.ByAutomationId("HierarchyRowIcon"));
+            Assert.True(icon != null && !icon.BoundingRectangle.IsEmpty && icon.Name.Length > 0, $"種類のアイコンが無い行: {item.Name}");
+        }
+        Assert.Equal("Scene", IconOf(items[0]));
+        Assert.Equal("Entity", IconOf(Row(list, "Character")));
+        Assert.Equal("SkinnedMeshRenderer", IconOf(Row(list, "Body")));
+        Assert.Equal("Camera", IconOf(Row(list, "Main Camera")));
+        Assert.Equal("Light", IconOf(Row(list, "Directional Light")));
+        Assert.Equal("Volume", IconOf(Row(list, "Global Volume")));
+        Assert.Equal("MeshRenderer", IconOf(Row(list, "Ground")));
+        editor.CloseNormally();
+    }
+
+    private static AutomationElement Row(AutomationElement list, string name)
+    {
+        var row = list.FindFirstChild(cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName(name)));
+        Assert.True(row != null, $"行が無い: {name}");
+        return row;
+    }
+
+    private static string IconOf(AutomationElement row)
+    {
+        return row.FindFirstDescendant(cf => cf.ByAutomationId("HierarchyRowIcon"))?.Name ?? "";
+    }
+
     // 全部の行を開く。開閉のボタンを、UIA の Toggle パターンで、見えている範囲の下から順に押す（開くと下の行がずれるが、上の行は動かない）。
     // 押すものが無くなったら、一覧をページ単位でスクロールして下まで行く。下まで行っても押したものがあれば、上からやり直す。
     // 行は仮想化で使い回され、押したあとは見えている行が変わるので、押したあとは見えている行を取り直す。

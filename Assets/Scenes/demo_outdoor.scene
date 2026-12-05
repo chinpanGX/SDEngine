@@ -5379,7 +5379,7 @@ GameObject:
   m_EntityGuid: d200000000000000d200000000000001
   m_Name: "Main Camera"
   m_IsActive: 1
-  m_TagString: "Untagged"
+  m_TagString: "MainCamera"
   m_Layer: 0
   m_StaticEditorFlags: 0
   m_Component:

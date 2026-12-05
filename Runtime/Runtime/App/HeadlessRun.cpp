@@ -144,6 +144,7 @@ namespace SDEngine::App
         request.selection = options.overlay_selection;
         request.asset_roots = options.asset_roots;
         request.render_pipeline_asset = options.render_pipeline_asset;
+        request.volume_profile = options.volume_profile;
         request.animation_time = options.animation_time;
         request.play = options.play;
         request.fixed_delta = options.fixed_delta;
