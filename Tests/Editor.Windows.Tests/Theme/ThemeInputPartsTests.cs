@@ -180,7 +180,7 @@ public sealed class ThemeInputPartsTests
     private static readonly object ThemeLock = new();
 
     /// <summary>パネルの XAML は StaticResource でテーマのスタイルを引くので、テーマを Application の辞書に読む。</summary>
-    private static ResourceDictionary EnsureThemedApplication()
+    internal static ResourceDictionary EnsureThemedApplication()
     {
         ThemeBrushTests.EnsureApplication();
         lock (ThemeLock)
@@ -199,7 +199,7 @@ public sealed class ThemeInputPartsTests
         return new AssetPickerWindow(model) { ShowActivated = false, ShowInTaskbar = false };
     }
 
-    private static void Host(FrameworkElement content, Action<Window> check)
+    internal static void Host(FrameworkElement content, Action<Window> check)
     {
         var window = new Window { Content = content, Width = 600, Height = 400, ShowActivated = false, ShowInTaskbar = false };
         Show(window, () => check(window));
@@ -266,7 +266,7 @@ public sealed class ThemeInputPartsTests
     }
 
     /// <summary>WCAG 2 のコントラスト比（Tests/Editor.Tests/Theme/Contrast.cs と同じ式）。</summary>
-    private static double Ratio(Color a, Color b)
+    internal static double Ratio(Color a, Color b)
     {
         var la = Luminance(a);
         var lb = Luminance(b);
@@ -283,14 +283,14 @@ public sealed class ThemeInputPartsTests
         return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
     }
 
-    private static T TemplatePart<T>(Control control, string name) where T : class
+    internal static T TemplatePart<T>(Control control, string name) where T : class
     {
         control.ApplyTemplate();
         return control.Template.FindName(name, control) as T
             ?? throw new InvalidOperationException($"{control.GetType().Name} のテンプレートに {name}（{typeof(T).Name}）が無い");
     }
 
-    private static T FindFirst<T>(DependencyObject root, Func<T, bool> match) where T : DependencyObject
+    internal static T FindFirst<T>(DependencyObject root, Func<T, bool> match) where T : DependencyObject
     {
         return FindFirstOrNull(root, match) ?? throw new InvalidOperationException($"{typeof(T).Name} が見つからない");
     }

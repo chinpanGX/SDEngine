@@ -19,6 +19,8 @@
     <!-- 選択 / ホバー -->
     <Color x:Key="SelectionBackground">#2C5D87</Color>
     <Color x:Key="HoverBackground">#4A4A4A</Color>
+    <!-- 再生中の色づけ（Playmode tint）。黒、不透明度 20 %。重ねると #CCCCCC の乗算と同じ結果になる -->
+    <Color x:Key="PlaymodeTint">#33000000</Color>
 
     <SolidColorBrush x:Key="MenuBackgroundBrush" Color="{StaticResource MenuBackground}" />
     <SolidColorBrush x:Key="TabStripBackgroundBrush" Color="{StaticResource TabStripBackground}" />
@@ -30,6 +32,7 @@
     <SolidColorBrush x:Key="SubTextColorBrush" Color="{StaticResource SubTextColor}" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="{StaticResource SelectionBackground}" />
     <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackground}" />
+    <SolidColorBrush x:Key="PlaymodeTintBrush" Color="{StaticResource PlaymodeTint}" />
 
     <!-- 文字の大きさ（本文 12〜13px）、余白の目安、角丸 -->
     <sys:Double x:Key="BodyFontSize">12</sys:Double>

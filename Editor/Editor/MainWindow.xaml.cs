@@ -249,7 +249,7 @@ public partial class MainWindow : Window
         // Project:リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta:起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
-        var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
+        var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs, paths.ProjectFile) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
         // Create:エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
         AssetFactory? assetFactory = null;
@@ -301,17 +301,18 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
+        PlayTint.AttachToDocking(DockManager);
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
-        if (TestDockHook.IsRequested() && Content is System.Windows.Controls.DockPanel root)
+        if (TestDockHook.IsRequested())
         {
             var hook = TestDockHook.Create(DockManager);
             System.Windows.Controls.DockPanel.SetDock(hook, System.Windows.Controls.Dock.Top);
-            root.Children.Insert(0, hook);
+            RootPanel.Children.Insert(0, hook);
         }
         // Project の一覧からのドロップを、マウスを使わずに起こす入口（UI テスト用）。
-        if (TestDropHook.IsRequested() && database is not null && Content is System.Windows.Controls.DockPanel dropRoot)
+        if (TestDropHook.IsRequested() && database is not null)
         {
             var dropHook = TestDropHook.Create(
                 this,
@@ -319,7 +320,7 @@ public partial class MainWindow : Window
                     ? new AssetDragData(guid, fileId ?? AssetDragData.MainAssetFileId, resolved)
                     : null);
             System.Windows.Controls.DockPanel.SetDock(dropHook, System.Windows.Controls.Dock.Top);
-            dropRoot.Children.Insert(0, dropHook);
+            RootPanel.Children.Insert(0, dropHook);
         }
 
         // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ）。
@@ -371,9 +372,9 @@ public partial class MainWindow : Window
         return database;
     }
 
-    private static ProjectViewModel CreateProject(string repositoryRoot, AssetDatabase database, LogStore logs)
+    private static ProjectViewModel CreateProject(string repositoryRoot, AssetDatabase database, LogStore logs, string settingsFile)
     {
-        return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs);
+        return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs, settingsFile);
     }
 
     /// <summary>
