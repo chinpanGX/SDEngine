@@ -135,7 +135,7 @@ public sealed class PrefabApplyRevert(
 
             // 書いた文字列から読み直す（足したエンティティの ID が、ファイルに残る形になる）。
             newText = PrefabSerializer.Write(new PrefabAsset(prefab.Document.Entities()), schema);
-            prefab = PrefabSerializer.Read(newText, schema);
+            prefab = PrefabSerializer.Read(newText, schema, PrefabSerializer.Loader(database, schema));
         }
 
         instance.Modifications.RemoveAll(pick.Modifications.Contains);
@@ -227,7 +227,7 @@ public sealed class PrefabApplyRevert(
         {
             var fullPath = database.FullPath(path);
             var text = File.ReadAllText(fullPath);
-            return (fullPath, text, PrefabSerializer.Read(text, schema));
+            return (fullPath, text, PrefabSerializer.Read(text, schema, PrefabSerializer.Loader(database, schema)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SceneYamlException)
         {
@@ -255,8 +255,35 @@ public sealed class PrefabApplyRevert(
             }
         }
 
-        pick.Modifications.RemoveAll(modification => !components.TryGetValue(modification.Target, out var found)
-            || !PrefabInstanceBuilder.Apply(found.Data, modification, schema));
+        // 入れ子の Prefab の中の足す・消すは、中のインスタンスの上書きになる。ここでは入れずに、インスタンスに残す。
+        var kept = pick.RemovedComponents.RemoveAll(
+                removed => components.TryGetValue(removed, out var found) && found.Entity.PrefabLink is not null)
+            + pick.RemovedGameObjects.RemoveAll(removed => byFileId.TryGetValue(removed, out var gone) && gone.PrefabLink is not null)
+            + pick.AddedComponents.RemoveAll(added => byFileId.TryGetValue(added.Target, out var owner) && owner.PrefabLink is not null);
+        if (kept > 0)
+        {
+            warn?.Invoke("Apply できない: 入れ子の Prefab の中のコンポーネントとエンティティの足す・消すは、外の Prefab に入れられない");
+        }
+
+        pick.Modifications.RemoveAll(modification =>
+        {
+            if (!components.TryGetValue(modification.Target, out var found)
+                || !PrefabInstanceBuilder.Apply(found.Data, modification, schema))
+            {
+                return true;
+            }
+
+            // 入れ子の中のエンティティの値は、中のインスタンスの上書きとして書かれる（値を当てるだけでは、書くときに消える）。
+            // 外の Prefab で足したコンポーネントは、中身ごと外のファイルにあるので、当てた値がそのまま書かれる。
+            if (found.Entity.PrefabLink is { } inner && !inner.Instance.AddedComponents.Any(
+                    added => added.Target == inner.SourceFileId && added.TypeName == found.Data.TypeName))
+            {
+                PrefabOverrides.Set(
+                    inner.Instance, modification with { Target = PrefabOverrides.Target(inner, found.Data.TypeName) });
+            }
+
+            return false;
+        });
 
         foreach (var removed in pick.RemovedComponents)
         {

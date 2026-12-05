@@ -28,9 +28,14 @@ public sealed class PrefabInstantiator(
     /// <param name="guid">Prefab の GUID（32 桁）。</param>
     /// <param name="parent">親にするエンティティ（末尾の子になる）。null なら最上位。</param>
     /// <param name="position">根の位置。null なら Prefab の値のまま。</param>
-    /// <returns>作ったインスタンスの根。Prefab を読めなかったときは null（理由は <c>warn</c>）。</returns>
+    /// <returns>作ったインスタンスの根。Prefab を読めなかったとき、入れ子が輪になるときは null（理由は <c>warn</c>）。</returns>
     public EntityId? Place(string guid, EntityId? parent, Vector3? position)
     {
+        if (!CanPlace(guid))
+        {
+            warn?.Invoke($"Prefab を置けない: 入れ子が循環する（{guid}）");
+            return null;
+        }
         if (Load(guid) is not { } prefab)
         {
             return null;
@@ -51,6 +56,41 @@ public sealed class PrefabInstantiator(
         return root.Id;
     }
 
+    /// <summary>
+    /// 置けるか。Prefab Mode で、開いている Prefab 自身か、それを中に含む Prefab は置けない（入れ子が輪になる）。
+    /// シーンを開いている間は、いつも置ける。
+    /// </summary>
+    public bool CanPlace(string guid)
+    {
+        return OpenPrefab() is not { } open || !PrefabDependencyGraph.WouldCreateCycle(open, guid, ReadText);
+    }
+
+    // Prefab Mode は、開いた Prefab のパスをドキュメントに入れる。シーンを開いている間は null。
+    private string? OpenPrefab()
+    {
+        return document.FilePath is { } file && IsPrefabPath(file)
+            && database.TryGetGuid(Path.GetRelativePath(database.Root, file), out var id)
+            ? id.ToString()
+            : null;
+    }
+
+    // 輪の検査のための読み方。引けない、読めない Prefab は、中に何も持たないものとして扱う（置くときの読み込みが、改めて断る）。
+    private string? ReadText(string guid)
+    {
+        if (!AssetGuid.TryParse(guid, out var id) || !database.TryGetPath(id, out var path))
+        {
+            return null;
+        }
+        try
+        {
+            return File.ReadAllText(database.FullPath(path));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     // GUID の表から Prefab のファイルを引いて読む。引けない、読めないときは、警告して null。
     private PrefabAsset? Load(string guid)
     {
@@ -61,7 +101,7 @@ public sealed class PrefabInstantiator(
         }
         try
         {
-            return PrefabSerializer.Read(File.ReadAllText(database.FullPath(path)), schema);
+            return PrefabSerializer.Read(File.ReadAllText(database.FullPath(path)), schema, PrefabSerializer.Loader(database, schema));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SceneYamlException)
         {

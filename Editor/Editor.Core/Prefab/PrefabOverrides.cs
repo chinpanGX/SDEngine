@@ -188,7 +188,7 @@ public static class PrefabOverrides
         return typeName == EntityInfoView.TypeName ? link.SourceFileId : SceneYaml.ComponentFileId(link.Source, typeName);
     }
 
-    private static void Set(PrefabInstanceData instance, PropertyModification modification)
+    internal static void Set(PrefabInstanceData instance, PropertyModification modification)
     {
         var index = instance.Modifications.FindIndex(
             existing => existing.Target == modification.Target && existing.PropertyPath == modification.PropertyPath);

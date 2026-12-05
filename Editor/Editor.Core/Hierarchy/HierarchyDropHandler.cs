@@ -63,10 +63,12 @@ public sealed class HierarchyDropHandler
     /// <summary>
     /// 落とせるか（落とせる表示にするか）。モデルか Prefab のアセット本体だけ（サブアセットとほかの種類は不可）で、
     /// 親にする先があれば（null は最上位）。モデルは、ランタイムが動いているときだけ。
+    /// Prefab Mode で、開いている Prefab を含む Prefab は不可（入れ子が輪になる）。
     /// </summary>
     public bool CanDrop(AssetDragData? data, EntityId? parent)
     {
-        return (parent is not { } id || _document.Contains(id)) && (IsPrefab(data) || (IsModel(data, out _) && _isRuntimeAvailable()));
+        return (parent is not { } id || _document.Contains(id))
+            && (IsPrefab(data) ? _prefabs!.CanPlace(data!.Guid.ToString()) : IsModel(data, out _) && _isRuntimeAvailable());
     }
 
     /// <summary>落とす。作ったらルートのエンティティの ID。作らなかったら null（理由は <c>warn</c> か、ガードの表示）。</summary>

@@ -134,7 +134,7 @@ public sealed class PrefabStage : ObservableObject
         PrefabAsset prefab;
         try
         {
-            prefab = PrefabSerializer.Read(File.ReadAllText(fullPath, s_utf8), _schema);
+            prefab = PrefabSerializer.Read(File.ReadAllText(fullPath, s_utf8), _schema, PrefabSerializer.Loader(_database, _schema));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SceneYamlException)
         {
@@ -264,20 +264,13 @@ public sealed class PrefabStage : ObservableObject
         {
             var temp = new SceneDocument();
             temp.ReplaceAll(frame.Entities, frame.Environment);
-            return SceneYaml.Read(SceneYaml.Write(temp, _schema), _schema, LoadPrefab);
+            return SceneYaml.Read(SceneYaml.Write(temp, _schema), _schema, PrefabSerializer.Loader(_database, _schema));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or SceneYamlException)
         {
             _warn?.Invoke($"Prefab の変更をインスタンスに反映できなかった: {ex.Message}");
             return frame.Entities;
         }
-    }
-
-    private PrefabAsset? LoadPrefab(string guid)
-    {
-        return AssetGuid.TryParse(guid, out var id) && _database.TryGetPath(id, out var path) && File.Exists(_database.FullPath(path))
-            ? PrefabSerializer.Read(File.ReadAllText(_database.FullPath(path), s_utf8), _schema)
-            : null;
     }
 
     // ドラッグの間（Undo のトランザクションの間）は書かず、終わったときに書く。

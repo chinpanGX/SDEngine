@@ -93,7 +93,7 @@ public sealed class SceneSerializer
         }
         // 読めなければ、scene は変えない。
         var current = _migrator.Migrate(File.ReadAllText(full, s_utf8), _schema, out var migrated);
-        var entities = SceneYaml.Read(current, _schema, guid => LoadPrefab(guid, database));
+        var entities = SceneYaml.Read(current, _schema, PrefabSerializer.Loader(database, _schema));
         scene.ReplaceAll(entities, SceneYaml.ReadEnvironment(current));
         var references = SceneMigrator.MigrateReferences(scene, database);
         scene.SetFilePath(full);
@@ -103,14 +103,5 @@ public sealed class SceneSerializer
             scene.MarkSaved();
         }
         return new SceneLoadResult(entities.Count, migrated);
-    }
-
-    /// <summary>GUID の表から Prefab のファイルを引いて読む。引けなければ null（読む側が、元の Prefab が無いエラーにする）。</summary>
-    private PrefabAsset? LoadPrefab(string guid, AssetDatabase? database)
-    {
-        return database is not null && AssetGuid.TryParse(guid, out var id) && database.TryGetPath(id, out var path)
-            && File.Exists(database.FullPath(path))
-            ? PrefabSerializer.Read(File.ReadAllText(database.FullPath(path), s_utf8), _schema)
-            : null;
     }
 }

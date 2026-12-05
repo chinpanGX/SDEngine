@@ -203,6 +203,61 @@ namespace
         }
         return ids;
     }
+
+    constexpr std::string_view SHELF_GUID = "ccccccccccccccccdddddddddddddddd";
+    constexpr int64_t SHELF_FILE_ID = 400;
+    constexpr int64_t INNER_INSTANCE = 900;
+
+    // 根の Shelf と、その子に置いた Box の Prefab のインスタンス（fileID 810 は、その根の Transform の stripped）。
+    std::string ShelfPrefabYaml()
+    {
+        std::string text(HEADER);
+        text += "--- !u!1 &400\n"
+                "GameObject:\n"
+                "  serializedVersion: 1\n"
+                "  m_EntityGuid: 00000000000000030000000000000190\n"
+                "  m_Name: \"Shelf\"\n"
+                "  m_IsActive: 1\n"
+                "  m_TagString: \"Untagged\"\n"
+                "  m_Layer: 0\n"
+                "  m_StaticEditorFlags: 0\n"
+                "  m_Component:\n"
+                "  - component: {fileID: 800}\n"
+                "--- !u!4 &800\n"
+                "Transform:\n"
+                "  serializedVersion: 1\n"
+                "  m_GameObject: {fileID: 400}\n"
+                "  m_LocalPosition: {x: 0, y: 0, z: 0}\n"
+                "  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}\n"
+                "  m_LocalScale: {x: 1, y: 1, z: 1}\n"
+                "  m_Children:\n"
+                "  - {fileID: 810}\n"
+                "  m_Father: {fileID: 0}\n";
+        text += Instance(INNER_INSTANCE, 800, BOX_GUID, "");
+        text += StrippedRootTransform(810, INNER_INSTANCE, BOX_GUID);
+        return text;
+    }
+
+    PrefabTextSource ShelfSource()
+    {
+        return [](std::string_view guid) -> std::optional<std::string> {
+            if (guid == SHELF_GUID)
+            {
+                return ShelfPrefabYaml();
+            }
+            if (guid == BOX_GUID)
+            {
+                return std::string(HEADER) + std::string(BOX_PREFAB_YAML);
+            }
+            return std::nullopt;
+        };
+    }
+
+    // GUID の下位 64 bit（展開したエンティティが、外の Prefab の中で持つ GameObject の fileID）。
+    int64_t LowBits(const Guid& guid)
+    {
+        return static_cast<int64_t>(std::stoull(guid.ToString().substr(16), nullptr, 16));
+    }
 }
 
 TEST_SUITE("Asset")
@@ -291,5 +346,43 @@ TEST_SUITE("Asset")
         REQUIRE(file);
         CHECK(CountEntities(*file, "Box") == 1);
         CHECK(CountEntities(*file, "Missing Prefab") == 1);
+    }
+
+    TEST_CASE("Nested prefab instances are expanded")
+    {
+        // シーンには Shelf のインスタンスだけがある。Shelf の Prefab が、中に Box の Prefab のインスタンスを持つ。
+        std::string text(HEADER);
+        text += Instance(PLAIN_INSTANCE, 0, SHELF_GUID, "");
+        const auto file = ParseSceneYaml(text, ShelfSource());
+        REQUIRE(file);
+        CHECK(CountEntities(*file, "Shelf") == 1);
+        CHECK(CountEntities(*file, "Box") == 1);
+        CHECK(CountEntities(*file, "Lid") == 1);
+        CHECK(CountEntities(*file, "Missing Prefab") == 0);
+        for (const SceneDocumentData& document : file->documents)
+        {
+            CHECK_FALSE(document.stripped);
+            CHECK(document.class_id != 1001);
+        }
+
+        // 中の Prefab のエンティティは、中のインスタンスで展開した ID を、外のインスタンスでもう一度展開した ID
+        // になる。
+        Scene scene;
+        REQUIRE(LoadSceneYaml(scene, text, ShelfSource()));
+        CHECK(scene.GetEntityCount() == 3);
+        const Guid shelf_guid = PrefabEntityGuid(PLAIN_INSTANCE, SHELF_FILE_ID);
+        const Guid box_guid = PrefabEntityGuid(PLAIN_INSTANCE, LowBits(PrefabEntityGuid(INNER_INSTANCE, BOX_FILE_ID)));
+        const Guid lid_guid = PrefabEntityGuid(PLAIN_INSTANCE, LowBits(PrefabEntityGuid(INNER_INSTANCE, LID_FILE_ID)));
+        const auto shelf = scene.FindEntity(shelf_guid);
+        const auto box = scene.FindEntity(box_guid);
+        const auto lid = scene.FindEntity(lid_guid);
+        REQUIRE((shelf && box && lid));
+        CHECK(shelf->Get<EntityInfo>().name == "Shelf");
+        CHECK(box->Get<EntityInfo>().name == "Box");
+        CHECK(lid->Get<EntityInfo>().name == "Lid");
+        CHECK_FALSE(shelf->Has<SDEngine::Scene::Parent>());
+        CHECK(box->Get<SDEngine::Scene::Parent>().parent == shelf_guid);
+        CHECK(lid->Get<SDEngine::Scene::Parent>().parent == box_guid);
+        CHECK(lid->Get<Transform>().local_position.y == 1.0f);
     }
 }

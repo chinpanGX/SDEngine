@@ -98,6 +98,32 @@ internal sealed class PrefabTestContext : IDisposable
         return context;
     }
 
+    /// <summary>
+    /// <paramref name="outer"/> の Prefab の根の下に、別の Prefab <paramref name="inner"/> のインスタンスを持つ状態
+    /// （<c>.prefab</c> の中の入れ子）。シーンには、外の Prefab のインスタンスが 1 つだけある。
+    /// </summary>
+    public static PrefabTestContext WithNestedPrefab(string outer, string inner)
+    {
+        var context = new PrefabTestContext();
+        var innerAsset = context.CreatePrefab(inner);
+        var outerAsset = context.CreatePrefab(outer);
+        // 外の Prefab を開いて、根の下に中の Prefab を置く（自動保存で、外のファイルに書かれる）。
+        context.Stage.Open(outerAsset.Path);
+        context.Place(innerAsset.Guid, context.Entity(outer).Id);
+        context.Stage.Close();
+        context.Place(outerAsset.Guid, null);
+        return context;
+    }
+
+    // 名前と Transform だけのエンティティから Prefab を作り、元のエンティティは消す。
+    private (string Path, string Guid) CreatePrefab(string name)
+    {
+        Add(name);
+        var asset = Creator.CreateFromEntity(Entity(name), "Assets")!.Value;
+        Scene.DestroyEntity(Entity(name).Id);
+        return (asset.Path, asset.Guid.ToString());
+    }
+
     /// <summary>Prefab（GUID 32 桁）のインスタンスを、親の下（null なら最上位）に置く。</summary>
     public EntityId Place(string guid, EntityId? parent)
     {
@@ -171,7 +197,7 @@ internal sealed class PrefabTestContext : IDisposable
 
     public PrefabAsset ReadPrefab(string path)
     {
-        return PrefabSerializer.Read(Files.Read(path), Schema);
+        return PrefabSerializer.Read(Files.Read(path), Schema, PrefabSerializer.Loader(Files.Database, Schema));
     }
 
     /// <summary>シーンを書いて読み戻したエンティティ（インスタンスは、プロジェクトの Prefab から展開する）。</summary>
