@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Layout;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.Registration;
 using SDEngine.Editor.Core.Selection;
@@ -87,6 +88,15 @@ public sealed class SceneViewViewModel : ObservableObject, IRuntimeViewTarget
 
     /// <summary>ツールバー（カメラ設定の速度の数値欄）。</summary>
     public SceneViewToolbarViewModel Toolbar { get; }
+
+    private PrefabStage? _prefabStage;
+
+    /// <summary>Prefab Mode。ツールバーの上のパンくずリストが使う。</summary>
+    public PrefabStage? PrefabStage
+    {
+        get => _prefabStage;
+        set => SetProperty(ref _prefabStage, value);
+    }
 
     /// <summary>選択。Scene View のアウトラインとクリック選択が使う。</summary>
     public SelectionService Selection { get; }

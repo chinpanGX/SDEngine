@@ -234,12 +234,20 @@ public partial class MainWindow : Window
         saveService.Failed += ReportSceneError;
         _sceneFiles.Failed += ReportSceneError;
         _sceneFiles.SceneReplaced += (_, _) => _sync.RequestFullResync(SyncReason.SceneOpen);
+        // Prefab Mode: 開いている間は、シーンを退避して、同じドキュメントに Prefab の中身を入れる。開閉のたびに、ランタイムへ全体を送り直す。
+        var prefabStage = database is null ? null : new PrefabStage(Scene, UndoStack, Selection, database, schema, dialogs, WriteWarning);
+        if (prefabStage is not null)
+        {
+            prefabStage.Changed += () => _sync.RequestFullResync(SyncReason.SceneOpen);
+        }
+        _sceneFiles.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack)
         {
             // 元の Prefab がプロジェクトに無いインスタンスを、赤い名前にする。
             PrefabExists = pathOfGuid is null ? null : guid => pathOfGuid(guid) is not null,
+            PrefabStage = prefabStage,
         };
         // Project から Hierarchy へのモデルのドロップ: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする。
         // Prefab のドロップは、ファイルから読むので、止まっていても落とせる。
@@ -266,6 +274,7 @@ public partial class MainWindow : Window
         // GUID と .meta:起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
+        project.OpenPrefab = prefabStage is null ? null : path => prefabStage.Open(path);
         // Create:エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
         AssetFactory? assetFactory = null;
         if (database is not null)
@@ -288,6 +297,10 @@ public partial class MainWindow : Window
             if (prefabOverrides is not null)
             {
                 prefabOverrides.FileWritten += _assetWatcher.Ledger.Record;
+            }
+            if (prefabStage is not null)
+            {
+                prefabStage.FileWritten += _assetWatcher.Ledger.Record;
             }
 
             if (assetFactory is not null)

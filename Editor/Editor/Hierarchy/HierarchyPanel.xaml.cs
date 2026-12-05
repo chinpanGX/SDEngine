@@ -74,8 +74,8 @@ public partial class HierarchyPanel : UserControl
         {
             return;
         }
-        // 開閉のボタンは、ボタン自身に任せる。
-        if (FindAncestor<ToggleButton>(source) is not null)
+        // 行の中のボタン（開閉、Prefab を開く矢印）は、ボタン自身に任せる。
+        if (FindAncestor<ButtonBase>(source) is not null)
         {
             return;
         }

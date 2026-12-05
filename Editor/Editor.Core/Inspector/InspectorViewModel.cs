@@ -20,6 +20,9 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 {
     private static readonly IReadOnlyList<ComponentInspectorViewModel> NoComponents = [];
 
+    /// <summary>Prefab Mode。Prefab の行の Open と、Prefab のアセットの Open Prefab が使う。null のときは、どちらも押せない。</summary>
+    public PrefabStage? PrefabStage { get; set; }
+
     private readonly SceneDocument _scene;
     private readonly SelectionService _selection;
     private readonly UndoStack _undo;
@@ -314,7 +317,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             }
             else if (PrefabInstantiator.IsPrefabPath(path))
             {
-                created = new PrefabAssetInspectorViewModel(path);
+                created = new PrefabAssetInspectorViewModel(path, PrefabStage is { } stage ? () => stage.Open(path) : null);
             }
             else if (path.EndsWith(".volumeprofile", StringComparison.OrdinalIgnoreCase) && _profiles?.Find(path) is { } profile)
             {
@@ -372,9 +375,11 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         {
             var id = single.Id;
             _prefabHeaderEntity = id;
+            var sourcePrefab = link.Instance.SourcePrefab;
             PrefabHeader = new PrefabHeaderViewModel(
-                link.Instance.SourcePrefab, _prefabPathOfGuid, _assetSelection,
-                _prefabs is { } prefabs ? () => new OverridesListViewModel(_scene, id, prefabs, _schema) : null);
+                sourcePrefab, _prefabPathOfGuid, _assetSelection,
+                _prefabs is { } prefabs ? () => new OverridesListViewModel(_scene, id, prefabs, _schema) : null,
+                PrefabStage is { } stage ? () => stage.OpenGuid(sourcePrefab) : null);
         }
         Components = single is null ? NoComponents : BuildComponents(single);
         oldHeader?.Dispose();

@@ -22,6 +22,7 @@
     <Grid DataContext="{Binding Hierarchy}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -37,7 +38,17 @@
                      AutomationProperties.AutomationId="HierarchySearch" AutomationProperties.Name="Search" />
         </Grid>
 
-        <ListBox Grid.Row="1" x:Name="RowList" ItemsSource="{Binding VisibleRows}"
+        <!-- Prefab Mode の間だけ出す行: 戻るボタンと、開いている Prefab の名前。 -->
+        <DockPanel Grid.Row="1" Margin="4,0,4,4"
+                   Visibility="{Binding PrefabStage.IsOpen, Converter={StaticResource BoolToVisible}, FallbackValue=Collapsed}">
+            <Button DockPanel.Dock="Left" Command="{Binding PrefabStage.BackCommand}" Padding="2,0" Margin="0,0,4,0"
+                    FontFamily="{StaticResource IconFont}" FontSize="14" Content="&#xE5CB;"
+                    ToolTip="Back" AutomationProperties.AutomationId="Hierarchy_PrefabBack" AutomationProperties.Name="Back" />
+            <TextBlock Text="{Binding PrefabStage.CurrentName}" VerticalAlignment="Center" FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrefabTextColorBrush}" AutomationProperties.AutomationId="Hierarchy_PrefabName" />
+        </DockPanel>
+
+        <ListBox Grid.Row="2" x:Name="RowList" ItemsSource="{Binding VisibleRows}"
                  SelectionMode="Extended" IsTextSearchEnabled="False" BorderThickness="0"
                  Background="{DynamicResource InputBackgroundBrush}"
                  VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
@@ -66,9 +77,10 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:HierarchyRowViewModel}">
-                    <!-- 並びは左から: 開閉、Prefab のアイコン（インスタンスの根だけ）、名前。右端に、Prefab Mode を開く矢印（インスタンスの根だけ。Prefab Mode ができるまで押せない）。 -->
+                    <!-- 並びは左から: 開閉、Prefab のアイコン（インスタンスの根だけ）、名前。右端に、Prefab Mode を開く矢印（インスタンスの根だけ）。 -->
                     <DockPanel LastChildFill="False" Margin="{Binding Depth, Converter={StaticResource DepthIndent}}">
-                        <Button x:Name="OpenPrefabArrow" DockPanel.Dock="Right" Visibility="Collapsed" IsEnabled="False" Focusable="False"
+                        <Button x:Name="OpenPrefabArrow" DockPanel.Dock="Right" Visibility="Collapsed" Focusable="False"
+                                Command="{Binding DataContext.OpenPrefabCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
                                 Background="{x:Null}" BorderThickness="0" Padding="0" Margin="4,0,0,0" VerticalAlignment="Center"
                                 FontFamily="{StaticResource IconFont}" FontSize="14" Content="&#xE5CC;" Foreground="{DynamicResource SubTextColorBrush}"
                                 ToolTip="Open Prefab" AutomationProperties.AutomationId="Hierarchy_OpenPrefab" AutomationProperties.Name="Open Prefab" />

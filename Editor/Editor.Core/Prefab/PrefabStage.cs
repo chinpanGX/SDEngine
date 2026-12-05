@@ -1,0 +1,292 @@
+using System.Text;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Scene;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Undo;
+
+namespace SDEngine.Editor.Core.Prefab;
+
+/// <summary>
+/// Prefab Mode。Prefab を開いている間は、シーンの中身、Undo の履歴、選択を退避し、同じドキュメントに Prefab の中身を入れる
+/// （ドキュメントを見ている Hierarchy、Inspector、Scene View が、そのまま Prefab を編集できる）。戻ると、退避したものを戻す。
+/// Prefab を書いたあとに戻るときは、シーンのインスタンスを今の Prefab から作り直す（そのとき、シーンの Undo の履歴は捨てる）。
+/// 自動保存が入なら変更のたびに書き、切なら <see cref="Save"/> で書く。保存していない変更を残して閉じるときは、確認を出す。
+/// </summary>
+public sealed class PrefabStage : ObservableObject
+{
+    private static readonly UTF8Encoding s_utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+    private readonly SceneDocument _document;
+    private readonly UndoStack _undo;
+    private readonly SelectionService _selection;
+    private readonly AssetDatabase _database;
+    private readonly SchemaDocument _schema;
+    private readonly IUnsavedChangesPrompt _prompt;
+    private readonly Action<string>? _warn;
+    private readonly List<Frame> _frames = [];
+    private readonly RelayCommand _backCommand;
+    private readonly RelayCommand _saveCommand;
+    private IReadOnlyList<PrefabBreadcrumb> _breadcrumbs = [];
+    private bool _autoSave = true;
+    private bool _swapping;
+    private int _writeCount;
+
+    public PrefabStage(
+        SceneDocument document, UndoStack undo, SelectionService selection, AssetDatabase database, SchemaDocument schema,
+        IUnsavedChangesPrompt prompt, Action<string>? warn = null)
+    {
+        _document = document;
+        _undo = undo;
+        _selection = selection;
+        _database = database;
+        _schema = schema;
+        _prompt = prompt;
+        _warn = warn;
+        _backCommand = new RelayCommand(() => Close(), () => IsOpen);
+        _saveCommand = new RelayCommand(() => Save(), () => IsOpen);
+        CloseToCommand = new RelayCommand<PrefabBreadcrumb>(crumb =>
+        {
+            if (crumb is not null)
+            {
+                CloseTo(crumb.Depth);
+            }
+        });
+        _document.Changed += (_, _) => AutoSaveIfNeeded();
+        _undo.Changed += (_, _) => AutoSaveIfNeeded();
+    }
+
+    /// <summary>開いたあとと、閉じたあとに出す（ランタイムへ全体を送り直す合図）。</summary>
+    public event Action? Changed;
+
+    /// <summary>Prefab のファイルを書いたあとに出す。引数は絶対パス。</summary>
+    public event Action<string>? FileWritten;
+
+    /// <summary>入のときは、変更のたびに Prefab のファイルを書く。</summary>
+    public bool AutoSave
+    {
+        get => _autoSave;
+        set
+        {
+            if (SetProperty(ref _autoSave, value))
+            {
+                AutoSaveIfNeeded();
+            }
+        }
+    }
+
+    public bool IsOpen => _frames.Count > 0;
+
+    /// <summary>開いている Prefab の名前（拡張子なし）。開いていなければ null。</summary>
+    public string? CurrentName => IsOpen ? _document.DisplayName : null;
+
+    /// <summary>パンくずリスト。シーン、開いた Prefab の順（入れ子を開いたら足す）。開いていなければ空。</summary>
+    public IReadOnlyList<PrefabBreadcrumb> Breadcrumbs => _breadcrumbs;
+
+    /// <summary>1 段戻る。</summary>
+    public IRelayCommand BackCommand => _backCommand;
+
+    /// <summary>開いている Prefab を書く。</summary>
+    public IRelayCommand SaveCommand => _saveCommand;
+
+    /// <summary>パンくずリストの段まで戻る（今の段なら何もしない）。</summary>
+    public IRelayCommand<PrefabBreadcrumb> CloseToCommand { get; }
+
+    /// <summary>Prefab を開く。引数はプロジェクトのパス。読めなかったときは、警告を出して false。</summary>
+    public bool Open(string path)
+    {
+        if (_undo.IsTransactionOpen)
+        {
+            return false;
+        }
+        var fullPath = _database.FullPath(path);
+        if (IsOpen && string.Equals(fullPath, _document.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        PrefabAsset prefab;
+        try
+        {
+            prefab = PrefabSerializer.Read(File.ReadAllText(fullPath, s_utf8), _schema);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SceneYamlException)
+        {
+            _warn?.Invoke($"Prefab を開けなかった: {path}: {ex.Message}");
+            return false;
+        }
+
+        // 先に段を積む（Hierarchy は、中身が替わった通知で、開いているかを見る）。
+        _frames.Add(new Frame(
+            _document.DisplayName, _document.FilePath, _document.IsDirty, [.. _document.Entities()], _document.Environment,
+            _undo.Detach(), [.. _selection.Selected], _selection.Primary, _writeCount));
+        _swapping = true;
+        try
+        {
+            _selection.Clear();
+            _document.SetFilePath(fullPath);
+            _document.ReplaceAll(prefab.Entities, _document.Environment);
+            _document.MarkSaved();
+        }
+        finally
+        {
+            _swapping = false;
+        }
+        RaiseStageChanged();
+        return true;
+    }
+
+    /// <summary>GUID の Prefab を開く。プロジェクトに無ければ false。</summary>
+    public bool OpenGuid(string guid)
+    {
+        return AssetGuid.TryParse(guid, out var id) && _database.TryGetPath(id, out var path) && Open(path);
+    }
+
+    /// <summary>1 段戻る。開いていない、確認で取り消した、保存できなかったときは false。</summary>
+    public bool Close()
+    {
+        return IsOpen && CloseTo(_frames.Count - 1);
+    }
+
+    /// <summary>シーンまで戻る。開いていなければ何もせず true。取り消したときは false。</summary>
+    public bool CloseAll()
+    {
+        return CloseTo(0);
+    }
+
+    /// <summary>開いている Prefab を書く。開いていない、根が 1 つでない、書けなかったときは false（変更は残る）。</summary>
+    public bool Save()
+    {
+        if (!IsOpen || _document.FilePath is not { } fullPath)
+        {
+            return false;
+        }
+        try
+        {
+            File.WriteAllText(fullPath, PrefabSerializer.Write(new PrefabAsset(_document.Entities()), _schema), s_utf8);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or SceneYamlException)
+        {
+            _warn?.Invoke($"Prefab を保存できなかった: {fullPath}: {ex.Message}");
+            return false;
+        }
+        ++_writeCount;
+        _document.MarkSaved();
+        FileWritten?.Invoke(fullPath);
+        return true;
+    }
+
+    private bool CloseTo(int depth)
+    {
+        while (_frames.Count > depth)
+        {
+            if (!CloseOne())
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private bool CloseOne()
+    {
+        if (_undo.IsTransactionOpen)
+        {
+            return false;
+        }
+        if (_document.IsDirty)
+        {
+            var choice = _prompt.Ask(_document.DisplayName, []);
+            if (choice == UnsavedChoice.Cancel || (choice == UnsavedChoice.Save && !Save()))
+            {
+                return false;
+            }
+        }
+
+        // 先に段を外す（Hierarchy は、中身が替わった通知で、開いているかを見る）。
+        var frame = _frames[^1];
+        _frames.RemoveAt(_frames.Count - 1);
+        var written = frame.WriteCount != _writeCount;
+        var entities = written ? Reinstantiate(frame) : frame.Entities;
+        _swapping = true;
+        try
+        {
+            _selection.Clear();
+            _document.SetFilePath(frame.FilePath);
+            _document.ReplaceAll(entities, frame.Environment);
+            if (!frame.WasDirty)
+            {
+                _document.MarkSaved();
+            }
+            // インスタンスを作り直したときは、履歴のコマンドが持つエンティティが無くなるので、履歴を捨てる。
+            _undo.Restore(written ? new UndoHistory([], []) : frame.History);
+            var selected = frame.Selected.Where(_document.Contains).ToList();
+            _selection.Set(selected, frame.Primary is { } primary && _document.Contains(primary) ? primary : null);
+        }
+        finally
+        {
+            _swapping = false;
+        }
+        RaiseStageChanged();
+        return true;
+    }
+
+    // 退避した中身を YAML に書いて読み直し、インスタンスを今の Prefab のファイルから作り直す。
+    private IReadOnlyList<EntityData> Reinstantiate(Frame frame)
+    {
+        try
+        {
+            var temp = new SceneDocument();
+            temp.ReplaceAll(frame.Entities, frame.Environment);
+            return SceneYaml.Read(SceneYaml.Write(temp, _schema), _schema, LoadPrefab);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or SceneYamlException)
+        {
+            _warn?.Invoke($"Prefab の変更をインスタンスに反映できなかった: {ex.Message}");
+            return frame.Entities;
+        }
+    }
+
+    private PrefabAsset? LoadPrefab(string guid)
+    {
+        return AssetGuid.TryParse(guid, out var id) && _database.TryGetPath(id, out var path) && File.Exists(_database.FullPath(path))
+            ? PrefabSerializer.Read(File.ReadAllText(_database.FullPath(path), s_utf8), _schema)
+            : null;
+    }
+
+    // ドラッグの間（Undo のトランザクションの間）は書かず、終わったときに書く。
+    private void AutoSaveIfNeeded()
+    {
+        if (IsOpen && _autoSave && !_swapping && !_undo.IsTransactionOpen && _document.IsDirty)
+        {
+            Save();
+        }
+    }
+
+    private void RaiseStageChanged()
+    {
+        var crumbs = new List<PrefabBreadcrumb>();
+        if (IsOpen)
+        {
+            crumbs.AddRange(_frames.Select((frame, depth) => new PrefabBreadcrumb(frame.Name, depth)));
+            crumbs.Add(new PrefabBreadcrumb(_document.DisplayName, _frames.Count));
+        }
+        _breadcrumbs = crumbs;
+        OnPropertyChanged(nameof(IsOpen));
+        OnPropertyChanged(nameof(CurrentName));
+        OnPropertyChanged(nameof(Breadcrumbs));
+        _backCommand.NotifyCanExecuteChanged();
+        _saveCommand.NotifyCanExecuteChanged();
+        Changed?.Invoke();
+    }
+
+    // 退避した 1 段（シーン、または外側の Prefab）。
+    private sealed record Frame(
+        string Name, string? FilePath, bool WasDirty, IReadOnlyList<EntityData> Entities, EnvironmentSettings Environment,
+        UndoHistory History, IReadOnlyList<EntityId> Selected, EntityId? Primary, int WriteCount);
+}
+
+/// <summary>パンくずリストの 1 段。<paramref name="Depth"/> は 0 がシーン。</summary>
+public sealed record PrefabBreadcrumb(string Name, int Depth);

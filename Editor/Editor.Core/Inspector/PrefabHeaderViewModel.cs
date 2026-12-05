@@ -6,7 +6,7 @@ namespace SDEngine.Editor.Core.Inspector;
 
 /// <summary>
 /// Inspector のヘッダの下に出す Prefab の行（インスタンスを 1 つ選んでいるとき）。Open、Select、Overrides のボタンを持つ。
-/// Open は Prefab Mode ができるまで押せない（ボタンは出す）。Overrides は、上書きの一覧（<see cref="Overrides"/>）を開く。
+/// Open は、元の Prefab を Prefab Mode で開く（開く先が無いときは押せない。ボタンは出す）。Overrides は、上書きの一覧（<see cref="Overrides"/>）を開く。
 /// </summary>
 public sealed class PrefabHeaderViewModel : ObservableObject
 {
@@ -21,20 +21,21 @@ public sealed class PrefabHeaderViewModel : ObservableObject
     /// <param name="pathOfGuid">GUID からプロジェクトのパスを引く。null のときと、引けないときは、Select は何もしない。</param>
     /// <param name="assetSelection">Project の選択。null のときは、Select を押せない。</param>
     /// <param name="createOverrides">上書きの一覧を作る。null のときは、Overrides を押せない。</param>
+    /// <param name="open">元の Prefab を Prefab Mode で開く。null のときは、Open を押せない。</param>
     public PrefabHeaderViewModel(
         string sourcePrefab, Func<string, string?>? pathOfGuid, AssetSelectionService? assetSelection,
-        Func<OverridesListViewModel>? createOverrides = null)
+        Func<OverridesListViewModel>? createOverrides = null, Action? open = null)
     {
         _sourcePrefab = sourcePrefab;
         _pathOfGuid = pathOfGuid;
         _assetSelection = assetSelection;
         _createOverrides = createOverrides;
-        OpenCommand = new RelayCommand(() => { }, () => false);
+        OpenCommand = new RelayCommand(() => open?.Invoke(), () => open is not null);
         SelectCommand = new RelayCommand(Select, () => _pathOfGuid is not null && _assetSelection is not null);
         OverridesCommand = new RelayCommand(OpenOverrides, () => _createOverrides is not null);
     }
 
-    /// <summary>元の Prefab を Prefab Mode で開く。Prefab Mode ができるまで押せない。</summary>
+    /// <summary>元の Prefab を Prefab Mode で開く。開く先が無いときは押せない。</summary>
     public IRelayCommand OpenCommand { get; }
 
     /// <summary>Project で元の Prefab を選ぶ。</summary>

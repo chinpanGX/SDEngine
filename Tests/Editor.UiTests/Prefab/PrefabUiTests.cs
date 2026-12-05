@@ -50,8 +50,8 @@ public class PrefabUiTests
             Assert.True(open is not null, $"Inspector に Open が出ない（{effect}）");
             Assert.NotNull(select);
             Assert.NotNull(overrides);
-            // Open は Prefab Mode ができるまで押せない。Select と Overrides は押せる。
-            Assert.False(open.IsEnabled);
+            // Open、Select、Overrides は、どれも押せる。
+            Assert.True(open.IsEnabled);
             Assert.True(select.IsEnabled);
             Assert.True(overrides.IsEnabled);
             app.CloseNormally();
@@ -128,6 +128,48 @@ public class PrefabUiTests
             Assert.Contains("Transform", item.Name);
             Assert.NotNull(app.FindElementAnywhere("Overrides_ApplyAll"));
             Assert.NotNull(app.FindElementAnywhere("Overrides_RevertAll"));
+            app.CloseNormally();
+        }
+        finally
+        {
+            DeleteCreated(before);
+        }
+    }
+
+    // Prefab Mode（L2）:Inspector の Open で Prefab Mode になり、Scene View の上にパンくずリスト、Hierarchy に戻るボタンが出る。
+    // 戻るボタンで、どちらも消える。
+    [GpuDesktopFact]
+    public void InspectorOpen_EntersPrefabMode_WithBreadcrumbsAndBackButton()
+    {
+        const string Breadcrumbs = "PrefabMode_Breadcrumbs";
+        const string Back = "Hierarchy_PrefabBack";
+        var before = ExistingCubePrefabs();
+        try
+        {
+            using var app = EditorApp.LaunchWithGpuRuntimeAndDropHook(Scene);
+            CreateCubePrefab(app, before);
+            var effect = DropCubePrefabOnHierarchy(app);
+            var open = app.WaitForElementAnywhere("Inspector_Prefab_Open", s_wait);
+            Assert.True(open is not null, $"インスタンスが選ばれない（{effect}）");
+            Assert.Null(app.FindElementAnywhere(Breadcrumbs));
+            Assert.Null(app.FindElementAnywhere(Back));
+
+            // 本物のマウスは使わない。
+            open.Patterns.Invoke.Pattern.Invoke();
+
+            Assert.True(app.WaitForElementAnywhere(Breadcrumbs, TimeSpan.FromSeconds(15)) is not null, "パンくずリストが出ない");
+            var back = app.WaitForElementAnywhere(Back, TimeSpan.FromSeconds(15));
+            Assert.True(back is not null, "戻るボタンが出ない");
+            Assert.NotNull(app.FindElementAnywhere("PrefabMode_Crumb_1"));
+            Assert.NotNull(app.FindElementAnywhere("PrefabMode_AutoSave"));
+            Assert.NotNull(app.FindElementAnywhere("PrefabMode_Save"));
+
+            back.Patterns.Invoke.Pattern.Invoke();
+
+            Assert.True(
+                SpinWait.SpinUntil(() => app.FindElementAnywhere(Breadcrumbs) is null, TimeSpan.FromSeconds(15)),
+                "戻っても Prefab Mode のまま");
+            Assert.Null(app.FindElementAnywhere(Back));
             app.CloseNormally();
         }
         finally

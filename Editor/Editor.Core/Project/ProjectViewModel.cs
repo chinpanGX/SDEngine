@@ -374,12 +374,19 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// </summary>
     public Selection.AssetSelectionService? AssetSelection { get; set; }
 
+    /// <summary>Prefab のダブルクリックで呼ぶ（Prefab Mode で開く）。引数はプロジェクトのパス。null のときは何もしない。</summary>
+    public Action<string>? OpenPrefab { get; set; }
+
     // フォルダは、ダブルクリックで移る（Unity と同じ）。アセットを開く動作は、それぞれの要件（Inspector、シーンの読み込みなど）が足す。
     private void OpenItem(AssetItemViewModel item)
     {
         if (item.IsFolder)
         {
             Navigate(item.RelativePath);
+        }
+        else if (item.SubAssetFileId is null && OpenPrefab is not null && Prefab.PrefabInstantiator.IsPrefabPath(item.RelativePath))
+        {
+            OpenPrefab(item.RelativePath);
         }
         else if (item.SubAssetFileId is null && item.AssetType is AssetTypeResolver.Material or AssetTypeResolver.VolumeProfile or AssetTypeResolver.Scene)
         {

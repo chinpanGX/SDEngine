@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Selection;
@@ -42,6 +43,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         Commands = undo is null ? null : new HierarchyCommands(document, selection, undo, this);
         _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true);
         VisibleRows = new ReadOnlyObservableCollection<HierarchyRowViewModel>(_visible);
+        OpenPrefabCommand = new RelayCommand<HierarchyRowViewModel>(row => OpenPrefab(row));
 
         RebuildRows();
         _document.Changed += OnDocumentChanged;
@@ -57,6 +59,19 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     /// 渡していないあいだ（ランタイムの無い環境、テスト）は、Project からのドロップを受けない。
     /// </summary>
     public HierarchyDropHandler? ModelDrop { get; set; }
+
+    /// <summary>Prefab Mode。開いている間は、シーンの行を出さない（一覧は、開いた Prefab の中身だけ）。null のときは、Prefab を開けない。</summary>
+    public PrefabStage? PrefabStage { get; set; }
+
+    /// <summary>行の右端の矢印。インスタンスの行で、元の Prefab を Prefab Mode で開く。</summary>
+    public IRelayCommand<HierarchyRowViewModel> OpenPrefabCommand { get; }
+
+    /// <summary>行のエンティティの元の Prefab を Prefab Mode で開く。インスタンスでない行、シーンの行、開けなかったときは false。</summary>
+    public bool OpenPrefab(HierarchyRowViewModel? row)
+    {
+        return row is { IsSceneRow: false } && PrefabStage is { } stage
+            && _document.Find(row.Id)?.PrefabLink is { } link && stage.OpenGuid(link.Instance.SourcePrefab);
+    }
 
     /// <summary>
     /// 元の Prefab（GUID 32 桁）がプロジェクトにあるかを答える。アセットの GUID の表に要るので、作ったあとに、組み立てる側（MainWindow）が渡す。
@@ -586,7 +601,10 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         var desired = new List<HierarchyRowViewModel>(_rows.Count + 1);
         if (_query.IsEmpty)
         {
-            desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
+            if (PrefabStage?.IsOpen != true)
+            {
+                desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
+            }
             AppendTree(desired);
         }
         else

@@ -34,12 +34,12 @@ public sealed class SceneAssetInspectorViewModel(string path) : AssetInfoInspect
 }
 
 /// <summary>Prefab のアセットの Inspector。「Open Prefab」のボタンを出す。</summary>
-public sealed class PrefabAssetInspectorViewModel(string path) : AssetInfoInspectorViewModel(path)
+public sealed class PrefabAssetInspectorViewModel(string path, Action? open = null) : AssetInfoInspectorViewModel(path)
 {
     public override string KindName => "Prefab";
 
-    /// <summary>Prefab Mode で開く。Prefab Mode ができるまで押せない。</summary>
-    public IRelayCommand OpenPrefabCommand { get; } = new RelayCommand(() => { }, () => false);
+    /// <summary>Prefab Mode で開く。開く先が無いときは押せない。</summary>
+    public IRelayCommand OpenPrefabCommand { get; } = new RelayCommand(() => open?.Invoke(), () => open is not null);
 }
 
 /// <summary>

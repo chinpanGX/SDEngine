@@ -4,6 +4,7 @@ using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Prefab;
+using SDEngine.Editor.Core.Scene;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
@@ -22,6 +23,7 @@ internal sealed class PrefabTestContext : IDisposable
     private int _seed;
     private readonly List<IDisposable> _owned = [];
     private HierarchyViewModel? _hierarchy;
+    private PrefabStage? _stage;
 
     public PrefabTestContext()
     {
@@ -51,7 +53,13 @@ internal sealed class PrefabTestContext : IDisposable
 
     /// <summary>シーンの Hierarchy（最初に使ったときに作る）。元の Prefab があるかは、プロジェクトの GUID の表で答える。</summary>
     public HierarchyViewModel Hierarchy =>
-        _hierarchy ??= Own(new HierarchyViewModel(Scene, Selection) { PrefabExists = guid => PathOfGuid(guid) is not null });
+        _hierarchy ??= Own(new HierarchyViewModel(Scene, Selection) { PrefabExists = guid => PathOfGuid(guid) is not null, PrefabStage = Stage });
+
+    /// <summary>保存していない変更の確認の偽物。</summary>
+    public StubPrompt Prompt { get; } = new();
+
+    /// <summary>Prefab Mode（最初に使ったときに作る）。</summary>
+    public PrefabStage Stage => _stage ??= new PrefabStage(Scene, Undo, Selection, Files.Database, Schema, Prompt, Warnings.Add);
 
     /// <summary>
     /// <paramref name="name"/>（子に <paramref name="child"/>）の Prefab をプロジェクトに作り、そのインスタンスを 1 つシーンに置いた状態。
@@ -91,11 +99,18 @@ internal sealed class PrefabTestContext : IDisposable
     }
 
     /// <summary>エンティティを 1 つ選んだ状態の Inspector を作る。</summary>
-    public InspectorViewModel InspectorFor(string name, PrefabApplyRevert? prefabs = null)
+    public InspectorViewModel InspectorFor(string name, PrefabApplyRevert? prefabs = null, PrefabStage? stage = null)
     {
         var id = Entity(name).Id;
+        // Prefab の行は、選択が変わったときに作る。Prefab Mode を渡してから選ぶ。
+        Selection.Set([], null);
+        var inspector = Own(new InspectorViewModel(
+            Scene, Selection, Undo, Schema, assetSelection: AssetSelection, prefabPathOfGuid: PathOfGuid, prefabs: prefabs)
+        {
+            PrefabStage = stage,
+        });
         Selection.Set([id], id);
-        return Own(new InspectorViewModel(Scene, Selection, Undo, Schema, assetSelection: AssetSelection, prefabPathOfGuid: PathOfGuid, prefabs: prefabs));
+        return inspector;
     }
 
     public static PrefabTestContext WithEntity(string name)
@@ -176,6 +191,20 @@ internal sealed class PrefabTestContext : IDisposable
         public PrefabCreateKind Ask(string entityName)
         {
             ++Asked;
+            return Answer;
+        }
+    }
+
+    /// <summary>決まった答えを返し、聞かれたかを覚える。</summary>
+    public sealed class StubPrompt : IUnsavedChangesPrompt
+    {
+        public UnsavedChoice Answer { get; set; } = UnsavedChoice.Cancel;
+
+        public bool WasAsked { get; private set; }
+
+        public UnsavedChoice Ask(string? sceneName, IReadOnlyList<string> unsavedAssetNames)
+        {
+            WasAsked = true;
             return Answer;
         }
     }
