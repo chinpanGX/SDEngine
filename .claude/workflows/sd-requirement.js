@@ -99,11 +99,11 @@ async function ops(label, steps, want) {
 
 // 直す前の作業ツリーのスナップショット（D-PH-30）
 const snapshot = () => ops('snapshot',
-  `1. git -C ${WT} stash create を実行する（作業ツリーは変わらない）。\n2. 出力が空なら git -C ${WT} rev-parse HEAD を実行する。`,
-  '1 の出力（空なら 2 の出力）のハッシュだけ')
+  `Bash で次の 1 行を、そのまま実行する（作業ツリーは変わらない。rtk のフックが git の画面への出力を縮めるため、変数に受けてから echo する。git を直接打たない）:\nh=$(git -C '${WT}' stash create); [ -n "$h" ] || h=$(git -C '${WT}' rev-parse HEAD); echo "HASH=$h"`,
+  'HASH= の後ろの 40 桁のハッシュだけ')
 
 const changedSince = since => ops('changed',
-  `1. git -C ${WT} diff --name-only ${since}\n2. git -C ${WT} ls-files --others --exclude-standard`,
+  `Bash で次の 1 行を、そのまま実行する（rtk のフックが git の画面への出力を縮めるため、変数に受けてから echo する。git を直接打たない）:\nd=$(git -C '${WT}' diff --name-only ${since}); u=$(git -C '${WT}' ls-files --others --exclude-standard); echo "$d"; echo "$u"`,
   '1 と 2 の出力を合わせたファイルの一覧（1 行 1 ファイル）')
 
 // 状態の欄の書き換えとコミット。statuses: [{id, status, note}]
