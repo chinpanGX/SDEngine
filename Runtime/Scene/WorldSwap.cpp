@@ -3,10 +3,11 @@
 
 namespace SDEngine::Scene
 {
-    Result<std::unique_ptr<Scene>, SceneLoadError> RebuildFromSceneYaml(std::string_view yaml)
+    Result<std::unique_ptr<Scene>, SceneLoadError> RebuildFromSceneYaml(std::string_view yaml,
+                                                                        const Asset::PrefabTextSource& prefabs)
     {
         auto scene = std::make_unique<Scene>();
-        if (const auto result = LoadSceneYaml(*scene, yaml); !result)
+        if (const auto result = LoadSceneYaml(*scene, yaml, prefabs); !result)
         {
             return std::unexpected(result.error());
         }

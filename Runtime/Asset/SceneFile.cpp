@@ -6,6 +6,8 @@
 #include <ryml_std.hpp>
 
 #include "Asset/ComponentYaml.h"
+#include "Asset/PrefabExpander.h"
+#include "Core/Hash64.h"
 
 namespace SDEngine::Asset
 {
@@ -13,6 +15,7 @@ namespace SDEngine::Asset
     {
         constexpr std::string_view FILE_HEADER = "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n";
         constexpr std::string_view DOCUMENT_PREFIX = "--- !u!";
+        constexpr std::string_view STRIPPED_SUFFIX = " stripped";
 
         template <typename T> std::optional<T> ParseInteger(std::string_view text)
         {
@@ -39,9 +42,10 @@ namespace SDEngine::Asset
         {
             int32_t class_id = 0;
             int64_t file_id = 0;
+            bool stripped = false;
         };
 
-        // `--- !u!<クラス ID> &<fileID>` の形だけを受ける。
+        // `--- !u!<クラス ID> &<fileID>` と、その後ろに ` stripped` が付いた形だけを受ける。
         std::optional<DocumentHeader> ParseHeader(std::string_view line)
         {
             if (!line.starts_with(DOCUMENT_PREFIX))
@@ -55,12 +59,18 @@ namespace SDEngine::Asset
                 return std::nullopt;
             }
             const auto class_id = ParseInteger<int32_t>(line.substr(0, separator));
-            const auto file_id = ParseInteger<int64_t>(line.substr(separator + 2));
+            std::string_view id_text = line.substr(separator + 2);
+            const bool stripped = id_text.ends_with(STRIPPED_SUFFIX);
+            if (stripped)
+            {
+                id_text.remove_suffix(STRIPPED_SUFFIX.size());
+            }
+            const auto file_id = ParseInteger<int64_t>(id_text);
             if (!class_id || !file_id)
             {
                 return std::nullopt;
             }
-            return DocumentHeader{.class_id = *class_id, .file_id = *file_id};
+            return DocumentHeader{.class_id = *class_id, .file_id = *file_id, .stripped = stripped};
         }
 
         // `{fileID: <整数>}` の形。
@@ -144,6 +154,7 @@ namespace SDEngine::Asset
             document.line = line;
             document.class_id = header.class_id;
             document.file_id = header.file_id;
+            document.stripped = header.stripped;
 
             const ryml::Tree tree = ryml::parse_in_arena(c4::csubstr(body.data(), body.size()));
             const ryml::ConstNodeRef root = tree.rootref();
@@ -230,7 +241,7 @@ namespace SDEngine::Asset
                     document.fields_yaml += EmitField(item);
                 }
             }
-            if (!has_version)
+            if (!has_version && !document.stripped)
             {
                 return Fail(line, "serializedVersion が無い");
             }
@@ -332,13 +343,55 @@ namespace SDEngine::Asset
         return data;
     }
 
+    Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text, const PrefabTextSource& source)
+    {
+        auto data = ParseSceneYaml(text);
+        if (data)
+        {
+            if (const auto expanded = ExpandPrefabs(*data, source); !expanded)
+            {
+                return std::unexpected(expanded.error());
+            }
+        }
+        return data;
+    }
+
+    int64_t EntityFileId(const Guid& guid) noexcept
+    {
+        uint64_t value = 0;
+        for (const uint8_t byte : guid.GetBytes().subspan(8))
+        {
+            value = (value << 8) | byte;
+        }
+        return static_cast<int64_t>(value);
+    }
+
+    int64_t ComponentFileId(const Guid& guid, std::string_view type_name)
+    {
+        std::vector<std::byte> bytes;
+        bytes.reserve(Guid::BYTE_COUNT + type_name.size());
+        for (const uint8_t byte : guid.GetBytes())
+        {
+            bytes.push_back(static_cast<std::byte>(byte));
+        }
+        for (const char character : type_name)
+        {
+            bytes.push_back(static_cast<std::byte>(character));
+        }
+        return static_cast<int64_t>(Hash64(bytes));
+    }
+
     std::string EmitSceneYaml(const SceneFileData& data)
     {
         std::string text(FILE_HEADER);
         for (const SceneDocumentData& document : data.documents)
         {
-            text += std::format("--- !u!{} &{}\n{}:\n", document.class_id, document.file_id, document.top_key);
-            text += std::format("  serializedVersion: {}\n", document.serialized_version);
+            text += std::format("--- !u!{} &{}{}\n{}:\n", document.class_id, document.file_id,
+                                document.stripped ? STRIPPED_SUFFIX : std::string_view(), document.top_key);
+            if (!document.stripped)
+            {
+                text += std::format("  serializedVersion: {}\n", document.serialized_version);
+            }
             if (document.entity_guid)
             {
                 text += std::format("  m_EntityGuid: {}\n", *document.entity_guid);
