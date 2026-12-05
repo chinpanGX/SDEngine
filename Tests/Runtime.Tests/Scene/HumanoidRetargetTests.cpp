@@ -145,6 +145,29 @@ TEST_CASE("HumanoidRetarget: a model with rotated rest bones gets a non-identity
     CHECK(RotationError(RetargetRotation(*spine, n), {n.x, n.y, n.z, n.w}) > 0.1);
 }
 
+TEST_CASE("HumanoidRetarget: a child with a non-identity rest rotation gets the rest applied first")
+{
+    // 親（Y に 90 度）の下の、レストが X に 90 度の子: L が単位でないと、L を掛ける側で結果が変わる。
+    SDEngine::Asset::VrmModel model;
+    SDEngine::Asset::NodeData parent;
+    parent.rotation = {0, 0.70710678f, 0, 0.70710678f};
+    SDEngine::Asset::NodeData child;
+    child.parent = 0;
+    child.rotation = {0.70710678f, 0, 0, 0.70710678f};
+    model.model.nodes = {parent, child};
+    model.humanoid_bones = {{"hips", 0}, {"spine", 1}};
+    const HumanoidRestPose rest = MakeHumanoidRestPose(model);
+    const HumanoidBoneRest* spine = rest.Find("spine");
+    REQUIRE(spine != nullptr);
+    const SDEngine::Float4 n = {0.38268343f, 0, 0, 0.92387953f}; // X 軸まわり 45 度
+    const Quat wp = {0, 0.70710678, 0, 0.70710678};
+    const Quat l = {0.70710678, 0, 0, 0.70710678};
+    const Quat delta = Mul(Mul(Inv(wp), {n.x, n.y, n.z, n.w}), wp);
+    // 列ベクトル: W⁻¹ · N · W · L（L が右）。L を左に掛けた L · W⁻¹ · N · W とは別の回転になる。
+    CHECK(RotationError(RetargetRotation(*spine, n), Mul(delta, l)) <= ROTATION_TOLERANCE);
+    CHECK(RotationError(RetargetRotation(*spine, n), Mul(l, delta)) > 0.1);
+}
+
 TEST_CASE("HumanoidRetarget: the bundled walk has identity rest rotations and the hips scale is about 0.9081 / 0.9399")
 {
     const auto model = SDEngine::Asset::ImportVrm(

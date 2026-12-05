@@ -131,7 +131,7 @@
     },
     "test_clustered_lights": {
       "approved": false,
-      "driver_version": "32.0.16.1742",
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_contact_shadows": {
@@ -431,7 +431,7 @@
     },
     "test_shadows": {
       "approved": false,
-      "driver_version": "32.0.16.1742",
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)"
     },
     "test_shadows_cascades": {
@@ -440,7 +440,7 @@
         "--debug-view",
         "shadow-cascades"
       ],
-      "driver_version": "32.0.16.1742",
+      "driver_version": "32.0.16.2114",
       "gpu_name": "NVIDIA RTX Spark N1X (6144-core Blackwell RTX GPU)",
       "scene": "test_shadows"
     },

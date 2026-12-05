@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -8,8 +10,19 @@
 #include "Asset/ImageManifest.h"
 #include "Common/TestFiles.h"
 
-// マニフェストが一覧の正。マニフェストに無い画像があると、L2 が画像を取りこぼす。
-// 項目に画像が無いのは、承認待ちの候補をまだ作っていないときだけ（approved が false。L2 の最初の実行で作る）。
+namespace
+{
+    // 他社のアップスケーラの画像は、その方式を使える環境でだけ作れる（使えない環境の L2 は SKIP）。
+    // 画像が無くてもよい項目は、ここに書いたものだけ。
+    constexpr std::array<std::string_view, 3> ENVIRONMENT_DEPENDENT_IMAGES = {
+        "test_upscale_dlss",
+        "test_upscale_fsr",
+        "test_upscale_xess",
+    };
+} // namespace
+
+// マニフェストが一覧の正。画像と項目は 1 対 1 で、マニフェストに無い画像があると、L2 が画像を取りこぼす。
+// 項目に画像が無くてよいのは、環境によって作れない画像だけ。そのときは承認待ち（approved が false）であること。
 TEST_CASE("every image in Tests/Images has a manifest entry and every entry has an image or is pending")
 {
     const auto directory = std::filesystem::path(SDENGINE_TESTS_DIR) / "Images";
@@ -49,6 +62,7 @@ TEST_CASE("every image in Tests/Images has a manifest entry and every entry has 
         CHECK_FALSE(entry->driver_version.empty());
         if (!std::ranges::binary_search(images, name))
         {
+            CHECK(std::ranges::find(ENVIRONMENT_DEPENDENT_IMAGES, name) != ENVIRONMENT_DEPENDENT_IMAGES.end());
             CHECK_FALSE(entry->approved);
         }
         // 描くシーンがある（scene を省略したときは画像の名前）。Runtime の FindTestScene が受け付けるのは、

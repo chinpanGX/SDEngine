@@ -249,14 +249,23 @@ namespace SDEngine::RenderPipeline
             });
     }
 
-    void AddExposurePreparePass(RenderGraph::RenderGraph& graph, ExposureState& exposure, Rhi::DescriptorHeap& heap)
+    void AddExposurePreparePass(RenderGraph::RenderGraph& graph, ExposureState& exposure, Rhi::DescriptorHeap& heap,
+                                const Rhi::RootSignature& root)
     {
         ExposureState* state = &exposure;
         Rhi::DescriptorHeap* heap_pointer = &heap;
+        const Rhi::RootSignature* root_pointer = &root;
         graph.AddPass(
             "Exposure Prepare", [](RenderGraph::RenderGraphBuilder& builder) { builder.AllowPassCulling(false); },
-            [state, heap_pointer](RenderGraph::RenderGraphContext& context) {
+            [state, heap_pointer, root_pointer](RenderGraph::RenderGraphContext& context) {
                 context.GetCommandList().SetDescriptorHeaps(*heap_pointer);
+                // Fixed と Physical Camera の露出は、シーンの色を見ずに決まる。照明の前に書かないと、露出を変えた
+                // フレーム（最初のフレームを含む）で、露出を掛けずに書く項（MToon の GI、Emission、MatCap、Rim）だけが
+                // Uber の倍率を受けて、明るさが変わる。設定は、このグラフに適応のパスを足したときの値。
+                if (state->GetSettings().mode != static_cast<int32_t>(ExposureMode::Automatic))
+                {
+                    state->RecordAdapt(context.GetCommandList(), *root_pointer, state->GetSettings());
+                }
                 state->RecordPrepare(context.GetCommandList());
             });
     }

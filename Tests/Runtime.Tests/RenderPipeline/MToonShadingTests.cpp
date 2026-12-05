@@ -1,12 +1,18 @@
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <numbers>
+#include <string>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "Common/ChildProcess.h"
 #include "Common/GpuTestContext.h"
+#include "Common/TestFiles.h"
 #include "Common/Tolerances.h"
 #include "Core/Log.h"
 #include "Core/Math.h"
@@ -263,4 +269,43 @@ TEST_CASE("MToon.hlsl compiles for the vertex and pixel stages")
     Rhi::ShaderCompiler compiler;
     CHECK(compiler.Compile(*directory / "MToon.hlsl", "MToonVS", Rhi::ShaderStage::Vertex).has_value());
     CHECK(compiler.Compile(*directory / "MToon.hlsl", "PSMain", Rhi::ShaderStage::Pixel).has_value());
+}
+
+namespace
+{
+    // テストシーンを Runtime.exe で frames フレーム描いて、PNG のバイト列を返す。テストのデータが無ければ空を返す。
+    std::vector<char> CaptureScene(const std::string& scene, int frames)
+    {
+        namespace Tests = SDEngine::Tests;
+        const std::filesystem::path runtime_exe = Tests::RuntimeExePath();
+        REQUIRE_MESSAGE(std::filesystem::exists(runtime_exe),
+                        "Runtime.exe がまだビルドされていない: " << runtime_exe.string());
+        const std::filesystem::path png_path = Tests::MakeTemporaryDirectory() / (scene + ".png");
+        const std::vector<std::string> arguments = {
+            "--scene", scene, "--frames", std::to_string(frames), "--capture", png_path.string(), "--debug-layer"};
+        const auto result = Tests::RunChildProcess(runtime_exe, arguments);
+        INFO(result.output);
+        // 5 は、テストのデータ（モデル）が無いときの終了コード。画像テストと同じく、比べずに終わる。
+        if (result.exit_code == 5)
+        {
+            return {};
+        }
+        REQUIRE(result.exit_code == 0);
+        std::ifstream file(png_path, std::ios::binary);
+        return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    }
+}
+
+// 既定の露出（Physical Camera）では、最初のフレームから 2 フレーム目と同じ絵になる。露出を掛けずに書く項
+// （GI、Emission、MatCap、Rim）が、最初のフレームだけ暗くならないことを見る。シーンは動かないので、絵は一致する。
+TEST_CASE("MToon: the first frame is the same image as the second frame")
+{
+    const std::vector<char> first = CaptureScene("test_toon_upper_body", 1);
+    if (first.empty())
+    {
+        MESSAGE("test_toon_upper_body のデータが無いので、比べない");
+        return;
+    }
+    const std::vector<char> second = CaptureScene("test_toon_upper_body", 2);
+    CHECK(first == second);
 }

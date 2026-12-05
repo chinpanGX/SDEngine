@@ -133,8 +133,10 @@ namespace SDEngine::RenderPipeline
     };
 
     // フレームの最初に、露出のバッファを SRV の状態にするパス（照明より前）。
+    // Automatic でなければ、このフレームの露出を先に書く（照明が掛ける露出と、Uber の倍率を同じフレームの値にする）。
     void AddExposurePreparePass(RenderGraph::RenderGraph& graph, ExposureState& exposure,
-                                RenderHardwareInterface::DescriptorHeap& heap);
+                                RenderHardwareInterface::DescriptorHeap& heap,
+                                const RenderHardwareInterface::RootSignature& root);
 
     // ヒストグラム（Automatic のときだけ）と適応のパスを足す。Uber の前。
     void AddExposurePasses(RenderGraph::RenderGraph& graph, ExposureState& exposure,
