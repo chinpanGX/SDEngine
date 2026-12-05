@@ -1,0 +1,12 @@
+{
+  "scene": "Tests/Scenes/visual/shadow/shadow.scene",
+  "args": ["--asset-root", "Material/Visual"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 21, "key": "m_LocalRotation", "value": "{x: 0.4777144, y: 0.5213338, z: -0.4777144, w: 0.5213338}"}, {"file_id": 22, "key": "m_Intensity", "value": 15380}]},
+    {"name": "on", "overrides": []},
+    {"name": "adjust", "overrides": [{"file_id": 21, "key": "m_LocalRotation", "value": "{x: 0.1227878, y: 0.6963642, z: -0.1227878, w: 0.6963642}"}, {"file_id": 22, "key": "m_Intensity", "value": 44795}]}
+  ],
+  "responses": [
+    {"region": "shadow_strip", "metric": "luminance_mean", "order": ["adjust", "on", "off"]}
+  ]
+}
