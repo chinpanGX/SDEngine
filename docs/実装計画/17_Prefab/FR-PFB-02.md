@@ -75,4 +75,4 @@ public void WrittenScene_HasNoGameObjectDocumentsForInstanceContents()
 
 ### 確認したいこと
 
-- `m_SourcePrefab` の参照の `type`: Unity は `type: 3` で書くが、D-ENG-61 (4) は「`type: 2` は本体が YAML のアセット」としている。仕様書は D-ENG-61 (4) に従うと書いたため、`type: 2` で書く。Unity と同じ `type: 3` にするなら、D-ENG-61 を置き換える決定が要る。
+- `m_SourcePrefab` の参照の `type`: Unity と同じ `type: 3` で書く（D-ENG-78。D-ENG-61 (4) を Prefab を指す参照だけ置き換えた）。
