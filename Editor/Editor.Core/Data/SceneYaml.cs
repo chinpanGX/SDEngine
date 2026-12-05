@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Sync;
 
@@ -39,7 +40,7 @@ public static partial class SceneYaml
     /// <summary>本体が YAML のアセットの種類。ほかは、インポートしたアセット。</summary>
     internal static readonly string[] YamlAssetTypes = ["Material", "VolumeProfile", "RenderPipelineAsset"];
 
-    [GeneratedRegex(@"^--- !u!(\d+) &(-?\d+)$")]
+    [GeneratedRegex(@"^--- !u!(\d+) &(-?\d+)( stripped)?$")]
     private static partial Regex DocumentHeader();
 
     // ---- 書く ----
@@ -64,8 +65,21 @@ public static partial class SceneYaml
             builder.Append("  m_ReflectionIntensity: ").Append(FloatText.Shortest(environment.ReflectionIntensity)).Append('\n');
         }
 
+        HashSet<EntityId>? referenced = null;
+        var writtenInstances = new HashSet<PrefabInstanceData>();
         foreach (var entity in scene.Entities())
         {
+            if (entity.PrefabLink is { } link)
+            {
+                // インスタンスの中のエンティティは、根の位置で、PrefabInstance のドキュメント 1 つにまとめて書く。
+                if (writtenInstances.Add(link.Instance))
+                {
+                    referenced ??= ReferencedEntities(scene);
+                    WritePrefabInstance(
+                        builder, [.. scene.Entities().Where(member => member.PrefabLink?.Instance == link.Instance)], referenced, schema);
+                }
+                continue;
+            }
             var info = entity.FindComponent(EntityInfoType) ?? ComponentData.CreateDefault(schema, EntityInfoType);
             var transform = entity.FindComponent(TransformType) ?? ComponentData.CreateDefault(schema, TransformType);
             // C++ の WriteSceneYaml と同じ並び: Transform を先にして、ほかは型名の順（ランタイムは読んだ並びを持たないため）。
@@ -226,7 +240,7 @@ public static partial class SceneYaml
         return "m_" + char.ToUpperInvariant(fieldName[0]) + fieldName[1..];
     }
 
-    private static string FormatValue(SchemaDocument schema, string typeName, FieldSchema field, JsonNode? value)
+    internal static string FormatValue(SchemaDocument schema, string typeName, FieldSchema field, JsonNode? value)
     {
         string Fail(string reason)
         {
@@ -321,14 +335,17 @@ public static partial class SceneYaml
 
     // ---- 読む ----
 
-    internal sealed record Document(int Line, int ClassId, long FileId, string TopKey, YamlNode Body);
+    internal sealed record Document(int Line, int ClassId, long FileId, string TopKey, YamlNode Body, bool Stripped = false);
 
     /// <summary>
     /// 根から深さ優先の順（親が先、兄弟は m_Children の順）のエンティティを返す。親は EntityData.Parent に入る。
     /// SceneDocument.ReplaceAll にそのまま渡せる。RenderSettings（クラス ID 104）は、中身が決まるまで読まずに捨てる。
     /// </summary>
-    /// <exception cref="SceneYamlException">ファイルの形が違う、型情報の現行の版と serializedVersion が違うとき。</exception>
-    public static IReadOnlyList<EntityData> Read(string yaml, SchemaDocument schema)
+    /// <param name="prefabs">GUID から元の Prefab を引く。Prefab のインスタンスを、元の中身と上書きからエンティティにするのに要る。</param>
+    /// <exception cref="SceneYamlException">
+    /// ファイルの形が違う、型情報の現行の版と serializedVersion が違う、インスタンスの元の Prefab が引けないとき。
+    /// </exception>
+    public static IReadOnlyList<EntityData> Read(string yaml, SchemaDocument schema, Func<string, PrefabAsset?>? prefabs = null)
     {
         var documents = SplitDocuments(yaml);
         var entityInfoSchema = schema.FindComponent(EntityInfoType)
@@ -336,7 +353,7 @@ public static partial class SceneYaml
 
         // GameObject の fileID から GUID を引く表。エンティティ参照の値を読むのに要る。
         var guids = new Dictionary<long, EntityId>();
-        foreach (var document in documents.Where(document => document.ClassId == GameObjectClassId))
+        foreach (var document in documents.Where(document => document is { ClassId: GameObjectClassId, Stripped: false }))
         {
             var guidText = document.Body.GetText("m_EntityGuid");
             if (!EntityId.TryParse(guidText, out var guid))
@@ -349,10 +366,30 @@ public static partial class SceneYaml
             }
         }
 
+        // Prefab のインスタンスは、PrefabInstance のドキュメントの位置に、展開したエンティティを入れる。
+        var transformOwner = new Dictionary<long, EntityId>();
+        var instances = ExpandInstances(documents, schema, prefabs, guids, transformOwner);
+
         var entities = new Dictionary<EntityId, ReadEntity>();
         var order = new List<EntityId>();
-        foreach (var document in documents.Where(document => document.ClassId == GameObjectClassId))
+        foreach (var document in documents)
         {
+            if (instances.TryGetValue(document, out var members))
+            {
+                foreach (var member in members)
+                {
+                    if (!entities.TryAdd(member.Id, member))
+                    {
+                        throw new SceneYamlException($"同じ GUID のエンティティがある: {member.Id}", document.Line);
+                    }
+                    order.Add(member.Id);
+                }
+                continue;
+            }
+            if (document is not { ClassId: GameObjectClassId, Stripped: false })
+            {
+                continue;
+            }
             var guid = guids[document.FileId];
             if (entities.ContainsKey(guid))
             {
@@ -362,8 +399,9 @@ public static partial class SceneYaml
             order.Add(guid);
         }
 
-        var transformOwner = new Dictionary<long, EntityId>();
-        foreach (var document in documents.Where(document => document.ClassId is not (GameObjectClassId or RenderSettingsClassId)))
+        // stripped は、インスタンスの中身の別名で、中身を持たない（Transform のほかの stripped は読み飛ばす）。
+        foreach (var document in documents.Where(document =>
+            !document.Stripped && document.ClassId is not (GameObjectClassId or RenderSettingsClassId or PrefabInstanceClassId)))
         {
             var ownerFileId = ReadFileId(document, "m_GameObject");
             if (!guids.TryGetValue(ownerFileId, out var owner))
@@ -375,6 +413,11 @@ public static partial class SceneYaml
             if (component is not null)
             {
                 entity.ByFileId[document.FileId] = component;
+                // インスタンスの中のエンティティに付くドキュメントは、インスタンスに足したコンポーネント。
+                if (entity.Link is { } link)
+                {
+                    link.Instance.AddedComponents.Add(new AddedComponent(link.SourceFileId, component.TypeName));
+                }
             }
         }
 
@@ -413,6 +456,7 @@ public static partial class SceneYaml
         public long TransformFileId { get; set; }
         public long? Father { get; set; }
         public long[] Children { get; set; } = [];
+        public PrefabLink? Link { get; set; }
     }
 
     internal static List<Document> SplitDocuments(string yaml)
@@ -444,7 +488,7 @@ public static partial class SceneYaml
             }
             documents.Add(new Document(
                 headerLine, int.Parse(header.Groups[1].Value, CultureInfo.InvariantCulture),
-                long.Parse(header.Groups[2].Value, CultureInfo.InvariantCulture), root.Entries[0].Key, root.Entries[0].Value));
+                long.Parse(header.Groups[2].Value, CultureInfo.InvariantCulture), root.Entries[0].Key, root.Entries[0].Value, header.Groups[3].Success));
         }
 
         for (var index = 0; index < lines.Length; index++)
@@ -642,7 +686,7 @@ public static partial class SceneYaml
         }
     }
 
-    private static JsonNode? ParseValue(SchemaDocument schema, FieldSchema field, YamlNode node, Dictionary<long, EntityId> guids)
+    internal static JsonNode? ParseValue(SchemaDocument schema, FieldSchema field, YamlNode node, Dictionary<long, EntityId> guids)
     {
         string Scalar()
         {
@@ -748,7 +792,7 @@ public static partial class SceneYaml
             {
                 components.Add(ComponentData.CreateDefault(schema, TransformType));
             }
-            result.Add(new EntityData(entity.Id, parent, components));
+            result.Add(new EntityData(entity.Id, parent, components) { PrefabLink = entity.Link });
             foreach (var childFileId in entity.Children)
             {
                 if (!transformOwner.TryGetValue(childFileId, out var childId) || entities[childId].Father is not { } father

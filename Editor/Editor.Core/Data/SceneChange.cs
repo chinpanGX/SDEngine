@@ -20,6 +20,9 @@ public sealed record ComponentRemoved(EntityId Id, string TypeName) : SceneChang
 
 public sealed record FieldsChanged(EntityId Id, string TypeName, IReadOnlyList<string> Paths) : SceneChange;
 
+/// <summary>Prefab のインスタンスとのつながりが付いた、外れた（値とコンポーネントは変わらない。ランタイムには送らない）。</summary>
+public sealed record PrefabLinkChanged(EntityId Id) : SceneChange;
+
 /// <summary>読み込みや全体の読み直しで、中身がすべて入れ替わった。</summary>
 public sealed record DocumentReplaced : SceneChange;
 

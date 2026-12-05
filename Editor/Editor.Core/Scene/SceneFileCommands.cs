@@ -2,6 +2,7 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
 
@@ -36,8 +37,8 @@ public sealed class SceneFileCommands
         _database = database;
         NewSceneCommand = new RelayCommand(() => NewScene());
         OpenSceneCommand = new RelayCommand(() => OpenScene());
-        SaveCommand = new RelayCommand(() => _save.Save());
-        SaveAsCommand = new RelayCommand(() => _save.SaveAs());
+        SaveCommand = new RelayCommand(Save);
+        SaveAsCommand = new RelayCommand(SaveAs);
     }
 
     public ICommand NewSceneCommand { get; }
@@ -54,16 +55,22 @@ public sealed class SceneFileCommands
     /// <summary>開いているシーンを別のものに入れ替えたとき（New Scene、Open Scene）。ランタイムへの全体送りの合図に使う。</summary>
     public event EventHandler? SceneReplaced;
 
+    /// <summary>
+    /// Prefab Mode。開いている間、Save は開いている Prefab を書き、Save As は何もしない。
+    /// シーンを替える前と終了の前に、Prefab Mode を全部閉じる（保存していない変更があれば聞く）。
+    /// </summary>
+    public PrefabStage? PrefabStage { get; set; }
+
     /// <summary>終了してよいか（終了時の保存確認）。</summary>
     public bool ConfirmExit()
     {
-        return _guard.ConfirmCanDiscard();
+        return LeavePrefabMode() && _guard.ConfirmCanDiscard();
     }
 
     /// <summary>名前の無い空のシーンにする。確認で Cancel したとき（と、保存に失敗したとき）は、何もしない。</summary>
     public bool NewScene()
     {
-        if (!_guard.ConfirmCanDiscard())
+        if (!LeavePrefabMode() || !_guard.ConfirmCanDiscard())
         {
             return false;
         }
@@ -77,7 +84,7 @@ public sealed class SceneFileCommands
     /// <summary>ファイルを聞いて開く。取り消したとき、確認で Cancel したとき、読めなかったときは、何もしない（false）。</summary>
     public bool OpenScene()
     {
-        if (!_guard.ConfirmCanDiscard())
+        if (!LeavePrefabMode() || !_guard.ConfirmCanDiscard())
         {
             return false;
         }
@@ -88,6 +95,10 @@ public sealed class SceneFileCommands
     /// <summary>確認なしで、このファイルを開く。読めなかったときは <see cref="Failed"/> で知らせ、開いているシーンはそのまま。</summary>
     public bool OpenPath(string path)
     {
+        if (!LeavePrefabMode())
+        {
+            return false;
+        }
         try
         {
             _serializer.Load(path, _scene, _database);
@@ -99,6 +110,32 @@ public sealed class SceneFileCommands
         }
         AfterReplaced();
         return true;
+    }
+
+    private void Save()
+    {
+        if (PrefabStage is { IsOpen: true } stage)
+        {
+            stage.Save();
+        }
+        else
+        {
+            _save.Save();
+        }
+    }
+
+    private void SaveAs()
+    {
+        if (PrefabStage?.IsOpen != true)
+        {
+            _save.SaveAs();
+        }
+    }
+
+    // Prefab Mode を全部閉じる。取り消したときは false。
+    private bool LeavePrefabMode()
+    {
+        return PrefabStage?.CloseAll() != false;
     }
 
     // 別のシーンの選択と履歴は持ち越さない。

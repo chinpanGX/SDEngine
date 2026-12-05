@@ -37,5 +37,8 @@ namespace SDEngine::Scene
     [[nodiscard]] Result<void, SceneLoadError> BuildWorld(Scene& scene, const Asset::SceneFileData& file);
 
     // ParseSceneYaml と BuildWorld をつなぐ入口。YAML の例外はここまでに Result に変わっている。
-    [[nodiscard]] Result<void, SceneLoadError> LoadSceneYaml(Scene& scene, std::string_view text);
+    // PrefabInstance は、prefabs で引いた元の Prefab から展開する（Asset/PrefabExpander.h）。prefabs が空のときは、
+    // どのインスタンスも「Missing Prefab」になる。
+    [[nodiscard]] Result<void, SceneLoadError> LoadSceneYaml(Scene& scene, std::string_view text,
+                                                             const Asset::PrefabTextSource& prefabs = {});
 }

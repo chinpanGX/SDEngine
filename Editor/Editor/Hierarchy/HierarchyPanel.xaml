@@ -24,6 +24,7 @@
     <Grid DataContext="{Binding Hierarchy}" Background="{DynamicResource PanelBackgroundBrush}" TextElement.Foreground="{DynamicResource TextColorBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -39,7 +40,17 @@
                      AutomationProperties.AutomationId="HierarchySearch" AutomationProperties.Name="Search" />
         </Grid>
 
-        <ListBox Grid.Row="1" x:Name="RowList" ItemsSource="{Binding VisibleRows}"
+        <!-- Prefab Mode の間だけ出す行: 戻るボタンと、開いている Prefab の名前。 -->
+        <DockPanel Grid.Row="1" Margin="4,0,4,4"
+                   Visibility="{Binding PrefabStage.IsOpen, Converter={StaticResource BoolToVisible}, FallbackValue=Collapsed}">
+            <Button DockPanel.Dock="Left" Command="{Binding PrefabStage.BackCommand}" Padding="2,0" Margin="0,0,4,0"
+                    FontFamily="{StaticResource IconFont}" FontSize="14" Content="&#xE5CB;"
+                    ToolTip="Back" AutomationProperties.AutomationId="Hierarchy_PrefabBack" AutomationProperties.Name="Back" />
+            <TextBlock Text="{Binding PrefabStage.CurrentName}" VerticalAlignment="Center" FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrefabTextColorBrush}" AutomationProperties.AutomationId="Hierarchy_PrefabName" />
+        </DockPanel>
+
+        <ListBox Grid.Row="2" x:Name="RowList" ItemsSource="{Binding VisibleRows}"
                  SelectionMode="Extended" IsTextSearchEnabled="False" BorderThickness="0"
                  Background="{DynamicResource InputBackgroundBrush}"
                  VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
@@ -59,6 +70,13 @@
                               AutomationProperties.AutomationId="Hierarchy_Context_Duplicate" />
                     <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding Commands.Delete}"
                               AutomationProperties.AutomationId="Hierarchy_Context_Delete" />
+                    <Separator />
+                    <MenuItem Header="Prefab" AutomationProperties.AutomationId="Hierarchy_Context_Prefab">
+                        <MenuItem Header="Unpack" Command="{Binding Commands.Unpack}"
+                                  AutomationProperties.AutomationId="Hierarchy_Context_Prefab_Unpack" />
+                        <MenuItem Header="Unpack Completely" Command="{Binding Commands.UnpackCompletely}"
+                                  AutomationProperties.AutomationId="Hierarchy_Context_Prefab_UnpackCompletely" />
+                    </MenuItem>
                 </ContextMenu>
             </ListBox.ContextMenu>
             <ListBox.ItemsPanel>
@@ -68,7 +86,13 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:HierarchyRowViewModel}">
-                    <StackPanel Orientation="Horizontal">
+                    <!-- 並びは左から: 字下げ、開閉、種類のアイコン（Prefab のインスタンスの根では Prefab のアイコン）、名前。右端に、Prefab Mode を開く矢印（インスタンスの根だけ）。 -->
+                    <DockPanel LastChildFill="False">
+                        <Button x:Name="OpenPrefabArrow" DockPanel.Dock="Right" Visibility="Collapsed" Focusable="False"
+                                Command="{Binding DataContext.OpenPrefabCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                                Background="{x:Null}" BorderThickness="0" Padding="0" Margin="4,0,0,0" VerticalAlignment="Center"
+                                FontFamily="{StaticResource IconFont}" FontSize="14" Content="&#xE5CC;" Foreground="{DynamicResource SubTextColorBrush}"
+                                ToolTip="Open Prefab" AutomationProperties.AutomationId="Hierarchy_OpenPrefab" AutomationProperties.Name="Open Prefab" />
                         <!-- 字下げと縦の補助線。行の上下の余白（1 px）にも伸ばし、上下の行の線とつなぐ。 -->
                         <Border Width="{Binding Depth, Converter={StaticResource DepthIndent}}" Margin="0,-1" Background="{DynamicResource TreeGuideBrush}" />
                         <ToggleButton x:Name="Expander" Style="{DynamicResource TreeExpanderToggle}"
@@ -78,6 +102,13 @@
                         <TextBlock x:Name="KindIcon" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="2,0,2,0"
                                    Text="&#xF720;" Foreground="{DynamicResource SubTextColorBrush}"
                                    AutomationProperties.AutomationId="HierarchyRowIcon" AutomationProperties.Name="{Binding IconKey}" />
+                        <TextBlock x:Name="PrefabIcon" Visibility="Collapsed" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xF720;"
+                                   VerticalAlignment="Center" Margin="2,0,0,0" Foreground="{DynamicResource PrefabTextColorBrush}"
+                                   AutomationProperties.AutomationId="Hierarchy_PrefabIcon" />
+                        <!-- Prefab のインスタンスの下に足した子（元の Prefab には無い）の印。 -->
+                        <TextBlock x:Name="AddedMark" Visibility="Collapsed" Text="+" FontWeight="Bold" VerticalAlignment="Center" Margin="2,0,0,0"
+                                   Foreground="{DynamicResource PrefabTextColorBrush}" ToolTip="Added to Prefab instance"
+                                   AutomationProperties.AutomationId="Hierarchy_AddedMark" AutomationProperties.Name="Added" />
                         <TextBlock x:Name="NameText" Text="{Binding Name}" VerticalAlignment="Center" Margin="2,0,0,0" />
                         <!-- 名前の入力（F2、ダブルクリック、右クリックの Rename。FR-HIE-04）。入力中は IsEditing の行だけに出す。仮想化で入れ物が使い回されても、
                              IsEditing は行の ViewModel が持つので、入力欄は別の行に移らない。TextBox の自分の取り消しは切る（Undo はエディタの履歴だけ。FR-EDT-08）。 -->
@@ -86,14 +117,31 @@
                                  Text="{Binding EditingName, UpdateSourceTrigger=PropertyChanged}"
                                  PreviewKeyDown="OnRenameKeyDown" LostKeyboardFocus="OnRenameLostFocus" IsVisibleChanged="OnRenameVisibleChanged"
                                  AutomationProperties.AutomationId="HierarchyRenameBox" AutomationProperties.Name="Rename" />
-                    </StackPanel>
+                    </DockPanel>
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsEditing}" Value="True">
                             <Setter TargetName="NameText" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
+                        <!-- Prefab のインスタンスは、名前を青にする。根には、アイコン（同じ字形の種類のアイコンは隠す）と右端の矢印も出す。無効の灰色は、青より先（下のトリガーが勝つ）。 -->
+                        <DataTrigger Binding="{Binding PrefabState}" Value="{x:Static vm:PrefabState.Root}">
+                            <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource PrefabTextColorBrush}" />
+                            <Setter TargetName="PrefabIcon" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="KindIcon" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="OpenPrefabArrow" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsAddedToPrefab}" Value="True">
+                            <Setter TargetName="AddedMark" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PrefabState}" Value="{x:Static vm:PrefabState.Inside}">
+                            <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource PrefabTextColorBrush}" />
+                        </DataTrigger>
                         <!-- 無効のエンティティ（祖先のどれかが無効も含む）は、補助・無効の文字の色にする（FR-HIE-05）。色は IsActive で決まるので、仮想化で入れ物が使い回されても前の行の色は残らない。 -->
                         <DataTrigger Binding="{Binding IsActive}" Value="False">
                             <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SubTextColorBrush}" />
+                        </DataTrigger>
+                        <!-- 元の Prefab がプロジェクトに無いインスタンスは、赤い名前にする（無効の灰色より先）。 -->
+                        <DataTrigger Binding="{Binding PrefabState}" Value="{x:Static vm:PrefabState.Missing}">
+                            <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource MissingPrefabTextColorBrush}" />
                         </DataTrigger>
                         <!-- 種類のアイコンの字形。layers、videocam、lightbulb、tune、person、view_in_ar。 -->
                         <DataTrigger Binding="{Binding IconKey}" Value="Scene">

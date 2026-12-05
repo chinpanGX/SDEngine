@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Sync;
 
 namespace SDEngine.Editor.Core.Undo;
@@ -8,6 +9,7 @@ namespace SDEngine.Editor.Core.Undo;
 /// 1 つのエンティティの 1 つのコンポーネントの、複数のフィールドを、前の値から新しい値へ変える。
 /// Inspector、ギズモ、リネームが使う。
 /// フィールドの指定は <c>SceneDocument.SetFields</c> と同じ（フィールド名か、入れ子の値の道。"localPosition.0"）。
+/// Prefab のインスタンスの中のエンティティなら、変えたフィールドを上書きに入れ、Undo で上書きも戻す。
 /// 値は複製で持つ（呼んだ側が後で値を変えても、Undo の値は変わらない）。前の値は、<see cref="Do"/> の直前の値を複製して控える。
 /// </summary>
 public sealed class SetFieldsCommand : IMergeableCommand
@@ -17,6 +19,7 @@ public sealed class SetFieldsCommand : IMergeableCommand
     private readonly string _typeName;
     private List<(string Path, JsonNode? Value)> _newValues;
     private List<(string Path, JsonNode? Value)>? _oldValues;
+    private PrefabOverrides.Snapshot? _overridesBefore;
 
     private SetFieldsCommand(SceneDocument document, EntityId entity, string typeName, List<(string Path, JsonNode? Value)> newValues)
     {
@@ -37,7 +40,8 @@ public sealed class SetFieldsCommand : IMergeableCommand
     /// <exception cref="KeyNotFoundException">エンティティ、コンポーネント、フィールドが無い（どのフィールドも変えない）。</exception>
     public void Do()
     {
-        var component = _document.Find(_entity)?.FindComponent(_typeName)
+        var entity = _document.Find(_entity);
+        var component = entity?.FindComponent(_typeName)
             ?? throw new KeyNotFoundException($"エンティティかコンポーネントが無い: {_entity} {_typeName}");
         var old = new List<(string Path, JsonNode? Value)>();
         foreach (var (path, _) in _newValues)
@@ -48,7 +52,16 @@ public sealed class SetFieldsCommand : IMergeableCommand
             }
             old.Add((path, value?.DeepClone()));
         }
-        _document.SetFields(_entity, _typeName, _newValues);
+        _overridesBefore = PrefabOverrides.Track(
+            entity,
+            target =>
+            {
+                for (var index = 0; index < _newValues.Count; index++)
+                {
+                    PrefabOverrides.Record(target, _typeName, _newValues[index].Path, old[index].Value, _newValues[index].Value);
+                }
+            },
+            () => _document.SetFields(_entity, _typeName, _newValues));
         _oldValues = old;
     }
 
@@ -58,6 +71,7 @@ public sealed class SetFieldsCommand : IMergeableCommand
         {
             throw new InvalidOperationException("Do の前に Undo はできない");
         }
+        _overridesBefore?.Restore();
         _document.SetFields(_entity, _typeName, _oldValues);
     }
 

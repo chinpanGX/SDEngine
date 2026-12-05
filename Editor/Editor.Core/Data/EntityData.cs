@@ -1,3 +1,5 @@
+using SDEngine.Editor.Core.Prefab;
+
 namespace SDEngine.Editor.Core.Data;
 
 /// <summary>
@@ -20,6 +22,9 @@ public sealed class EntityData
     public EntityId Id { get; }
 
     public EntityId? Parent { get; internal set; }
+
+    /// <summary>Prefab のインスタンスの中のエンティティなら、そのインスタンスと、元の Prefab の中のエンティティ。普通のエンティティは null。</summary>
+    public PrefabLink? PrefabLink { get; internal set; }
 
     public IReadOnlyList<EntityId> Children => _children;
 
