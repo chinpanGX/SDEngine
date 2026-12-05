@@ -1,0 +1,5 @@
+{
+  "lines": {"x": 60, "y": 90, "width": 170, "height": 180},
+  "fence": {"x": 235, "y": 125, "width": 170, "height": 110},
+  "edge": {"x": 460, "y": 130, "width": 95, "height": 100}
+}
