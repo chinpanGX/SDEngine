@@ -1,0 +1,9 @@
+{
+  "pool_0": {"x": 123, "y": 318, "width": 12, "height": 8},
+  "pool_5": {"x": 267, "y": 234, "width": 12, "height": 8},
+  "pool_10": {"x": 351, "y": 184, "width": 12, "height": 8},
+  "gap_5_6": {"x": 316, "y": 235, "width": 8, "height": 6},
+  "gap_6_10": {"x": 358, "y": 207, "width": 8, "height": 6},
+  "plate_over_pillar": {"x": 338, "y": 98, "width": 10, "height": 10},
+  "plate_near_light": {"x": 292, "y": 113, "width": 10, "height": 10}
+}

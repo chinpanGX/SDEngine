@@ -1,0 +1,15 @@
+{
+  "scene": "Tests/Scenes/visual/light/light.scene",
+  "args": ["--asset-root", "Material/Visual"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 43, "key": "m_Enabled", "value": 0}]},
+    {"name": "on", "overrides": []},
+    {"name": "adjust", "overrides": [{"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b0200000000000000000000000000a2, type: 2}]"}]},
+    {"name": "adjust_unlit", "overrides": [{"file_id": 62, "key": "m_Enabled", "value": 0}]}
+  ],
+  "responses": [
+    {"region": "plate_over_pillar", "metric": "blue_mean", "order": ["off", "on", "adjust"]},
+    {"region": "plate_over_pillar", "metric": "red_mean", "order": ["adjust", "on", "off"]},
+    {"region": "plate_near_light", "metric": "luminance_mean", "order": ["adjust_unlit", "on"]}
+  ]
+}
