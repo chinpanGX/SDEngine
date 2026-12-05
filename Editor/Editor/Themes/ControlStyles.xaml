@@ -477,6 +477,7 @@
          選択とホバーは、塗りに加えて左端の 2 px の帯でも示す（一覧の木の行 TreeRowItem と同じ色）。 -->
     <Style TargetType="TreeViewItem">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextColorBrush}" />
         <Setter Property="Padding" Value="2,1" />
         <Setter Property="Template">
@@ -494,7 +495,7 @@
                         <ToggleButton x:Name="Expander" Style="{StaticResource TreeExpanderToggle}" ClickMode="Press"
                                       IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
                         <Border x:Name="Bd" Grid.Column="1" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
-                                BorderBrush="Transparent" BorderThickness="2,0,0,0" SnapsToDevicePixels="True">
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2,0,0,0" SnapsToDevicePixels="True">
                             <ContentPresenter ContentSource="Header" />
                         </Border>
                         <Border x:Name="Guide" Grid.Row="1" Background="{DynamicResource TreeGuideBrush}" Visibility="Collapsed" />
