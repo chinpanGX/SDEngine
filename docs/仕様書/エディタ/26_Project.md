@@ -2,11 +2,11 @@
 
 | 項目 | 内容 |
 |---|---|
-| 対象 | エディタ（Editor.exe、WPF）の Project パネルと、アセットの管理（GUID と `.meta`、ファイル監視とホットリロード、インポータ、検索）（FR-PRJ-01〜07） |
+| 対象 | エディタ（Editor.exe、WPF）の Project パネルと、アセットの管理（GUID と `.meta`、ファイル監視とホットリロード、インポータ、検索）（FR-PRJ-01〜08） |
 | 状態 | 確定（2026-11-21 に、未確定事項をすべて決めた。実装中に測るものは暫定値（案）で進める。[実装で確定すること](../実装で確定すること.md)） |
-| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: GUID と .meta の対象に `.vrma` を足し、02_規約 と合わせた。読み込みの置き場所（Asset、RenderPipeline、RenderHardwareInterface）を決めた。DXC のコンパイルとワーカーの関係を足した。D-ENG-53）（2026-11-22: シーンのファイルの拡張子を `.scene` にし、`fileFormatVersion` を 2 にし、ヘッドレスのランタイムが `.meta` の無いアセットに当たったときの扱いと、VRM の `.meta` に MToon のマテリアルごとの上書きの値を持つことを足した。D-PH-15）（2026-11-22: Project での移動とリネームの画面の操作と、Scene のアセットの Inspector を決めた。D-EDT-18）（2026-11-22: Scene、Volume Profile、Material、Render Pipeline Asset の本体を JSON から Unity と同じ YAML にし、`.meta` のインポータを直した。Material（`.mat`）と Render Pipeline Asset（`.renderpipeline`）のファイルと、読み込みの置き場所を足した。D-ENG-59、D-ENG-60）（2026-11-22: 参照の `type`（2 と 3）の意味、114 の最上位の鍵、シーンの YAML を Asset が読むことを足した。D-ENG-61）（2026-12-05: フォルダツリーの見た目（字下げと補助線、展開の矢印、種類ごとのアイコン、選択とホバーの色）を足した。D-EDT-44）（2026-12-05: `.prefab` の種類と Prefab Variant の作成を [32_Prefab](32_Prefab.md) に書いた。D-EDT-45） |
+| 版 | v0.2（2026-11-20: マイルストーンの表記をなくした。2026-11-21: 未確定事項の決定を反映）（2026-11-22: GUID と .meta の対象に `.vrma` を足し、02_規約 と合わせた。読み込みの置き場所（Asset、RenderPipeline、RenderHardwareInterface）を決めた。DXC のコンパイルとワーカーの関係を足した。D-ENG-53）（2026-11-22: シーンのファイルの拡張子を `.scene` にし、`fileFormatVersion` を 2 にし、ヘッドレスのランタイムが `.meta` の無いアセットに当たったときの扱いと、VRM の `.meta` に MToon のマテリアルごとの上書きの値を持つことを足した。D-PH-15）（2026-11-22: Project での移動とリネームの画面の操作と、Scene のアセットの Inspector を決めた。D-EDT-18）（2026-11-22: Scene、Volume Profile、Material、Render Pipeline Asset の本体を JSON から Unity と同じ YAML にし、`.meta` のインポータを直した。Material（`.mat`）と Render Pipeline Asset（`.renderpipeline`）のファイルと、読み込みの置き場所を足した。D-ENG-59、D-ENG-60）（2026-11-22: 参照の `type`（2 と 3）の意味、114 の最上位の鍵、シーンの YAML を Asset が読むことを足した。D-ENG-61）（2026-12-05: フォルダツリーの見た目（字下げと補助線、展開の矢印、種類ごとのアイコン、選択とホバーの色）を足した。D-EDT-44）（2026-12-05: `.prefab` の種類と Prefab Variant の作成を [32_Prefab](32_Prefab.md) に書いた。D-EDT-45）（2026-12-05: アセット一覧のアイコンの大きさを変えるスライダー（FR-PRJ-08）を足した。D-EDT-47） |
 | 作成日 | 2026-11-20 |
-| 出典 | docs/1次情報/草案/01_requirements.md §13（FR-PRJ）、03_decisions.md（D-ENG-10、D-SCOPE-11〜13、D-EDT-03、D-VOL-07、D-CNV-01）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-10、Q-EDT-17）、未確認事項.md（U-02、U-03、U-04、U-11、U-12、U-15）、02_wireframes.md（S-04、S-06）、[決定記録.md](../../1次情報/決定記録.md)（D-ENG-53、D-PH-15、D-ENG-59、D-ENG-60、D-ENG-61）、作業の計画の決めたこと（[FR-PRJ-04](../../実装計画/06_PBRライティングと影/FR-PRJ-04.md)、[FR-PRJ-05](../../実装計画/03_エディタの土台とVolume/FR-PRJ-05.md)、[FR-EDT-09](../../実装計画/03_エディタの土台とVolume/FR-EDT-09.md)、[FR-TOON-07](../../実装計画/07_セルルック・スキニング・アニメーション/FR-TOON-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.5 節 |
+| 出典 | docs/1次情報/草案/01_requirements.md §13（FR-PRJ）、03_decisions.md（D-ENG-10、D-SCOPE-11〜13、D-EDT-03、D-VOL-07、D-CNV-01）、04_open_issues.md と 06_confirmed_requirements.md §3.2（Q-EDT-10、Q-EDT-17）、未確認事項.md（U-02、U-03、U-04、U-11、U-12、U-15）、02_wireframes.md（S-04、S-06）、[決定記録.md](../../1次情報/決定記録.md)（D-ENG-53、D-PH-15、D-ENG-59、D-ENG-60、D-ENG-61、D-EDT-47）、作業の計画の決めたこと（[FR-PRJ-04](../../実装計画/06_PBRライティングと影/FR-PRJ-04.md)、[FR-PRJ-05](../../実装計画/03_エディタの土台とVolume/FR-PRJ-05.md)、[FR-EDT-09](../../実装計画/03_エディタの土台とVolume/FR-EDT-09.md)、[FR-TOON-07](../../実装計画/07_セルルック・スキニング・アニメーション/FR-TOON-07.md)）。2026-11-21 に、利用者が未確定事項の推奨（notes B、C の案を含む）を採用した（D-PH-10）。採用した中身は 3.5 節 |
 
 ## 1. 目的と範囲
 
@@ -23,6 +23,7 @@ VRM の `.meta` の `ModelImporter` の下に `vrmMaterialOverrides` を置く�
 - GUID と `.meta`（FR-PRJ-05）
 - インポータ: glTF（cgltf）、FBX（建物などの背景モデル。X-26-C。ufbx で読む。3.5 節）、テクスチャ（DirectXTex。DDS / PNG）（FR-PRJ-06）
 - 名前と種類によるアセット検索（FR-PRJ-07）
+- アセット一覧のアイコンの大きさのスライダーと、1 行に 1 アセットの一覧への切り替え（FR-PRJ-08）
 
 作らない（出典: D-SCOPE-11、D-SCOPE-13、01_requirements.md §20）:
 
@@ -49,6 +50,7 @@ Project のドラッグ＆ドロップ（FR-PRJ-02）はアセットを指すの
 | GUID と .meta | GUID と `.meta`（サイドカー）。対象は Scene、VolumeProfile、Material、RenderPipelineAsset、テクスチャ、メッシュ（glTF、FBX。FBX は ModelImporter）、VRM（読み込みは FR-TOON-01）、`.vrma`（検索の種類は `t:AnimationClip`。D-ENG-53）。`.meta` の中身、GUID の表記、`.meta` が無いときと GUID が重なったときの扱いは 3.5 節。`fileFormatVersion` は Unity の今の `.meta` と同じ 2。ヘッドレスのランタイムが `.meta` の無いアセットに当たったときは、そのアセットを表に載せず、警告をログに書き、そのアセットを GUID で指す参照は「見つからない」として扱う。VRM の `.meta` には、Inspector で編集した MToon の値を、マテリアルごとの上書きの値として持つ（`.vrm` は書き換えない。「MToon マテリアルの Inspector」FR-TOON-07）。Project の画面での移動とリネームは Unity と同じ形: リネームは F2 か右クリック > Rename で一覧の名前をその場で編集し（Enter で確定、Esc でやめる）、移動はアセットをフォルダツリーか一覧のフォルダへドラッグする。行き先に同じ名前があるときは操作をやめて Console に警告を出す。Undo の対象にしない（D-EDT-18）。3.7 節 | 必須 | 移動やリネームのあとも GUID が変わらない（CPU テスト）。対象は、(1) エディタの Project での移動・リネーム（`.meta` も一緒に動かす）と、(2) 外部で `.meta` と一緒に移動したとき。外部で `.meta` を置き去りにした移動は、削除と新規として扱う（Unity と同じ。GUID が変わってよい） | 01 FR-PRJ-05、03 D-ENG-10、未確認事項 U-02、未確定事項 X-26-06 の推奨（2026-11-21、利用者の決定）、D-ENG-53、作業の計画の決めたこと（FR-PRJ-05、FR-TOON-07。D-PH-15） | FR-PRJ-05 |
 | glTF・テクスチャのインポータ | インポータ: glTF（cgltf。読み込み時に Z と巻き順を反転）、テクスチャ（DirectXTex。DDS / PNG）。**FBX（建物などの背景モデル）も読み込めるようにする（X-26-C）**。FBX のパーサ（ufbx）、座標系、対応範囲は 3.5 節 | 必須 | glTF: Sponza の画像テスト。FBX: KayKit の同じモデルの FBX 版（CC0）を `Tests/` に 1〜2 個置き、変換後の頂点数、大きさ（AABB）、テクスチャが glTF 版と一致する（CPU テスト） | 01 FR-PRJ-06、03 D-CNV-01、利用者の指示（2026-11-20）X-26-C、未確定事項 P-26-01〜04 の推奨（2026-11-21、利用者の決定） | FR-PRJ-06 |
 | Project の検索 | 検索: 検索ボックスに入れた文字を名前に含むアセットを、フォルダをまたいで一覧に出す。`t:Material` のように書くと、アセットの種類で絞り込む（D-SCOPE-12）。`t:` に使える種類名は 3.5 節 | 必須 | 絞り込み結果の ViewModel テスト（名前、種類、両方） | 01 FR-PRJ-07 | FR-PRJ-07 |
+| Project のアイコンの大きさ | アセット一覧の下に、アイコンの大きさを変えるスライダーを置く。幅は 32〜96 px。左端まで下げると、1 行に 1 アセットの一覧に切り替わる（Unity と同じ）。選んだ大きさは、エディタを閉じても覚えておき、次の起動で同じ大きさで開く（D-EDT-47 (1)） | 必須 | (1) ViewModel テスト（C# の L1）: 大きさは 32〜96 px の範囲に収まり、範囲の外の値は端に寄せる。左端では一覧の表示、それ以外ではアイコンの表示になる。(2) 保存と読み込みの往復テスト（C# の L1）: 大きさを変えて保存し、新しい ViewModel で読み込むと同じ大きさになる。保存のファイルが無いときや壊れているときは既定の大きさで開く。(3) UI 自動化（FlaUI。本物の入力は使わない）: Project パネルのスライダーの値を RangeValue パターンで変えると、アセット一覧の項目のアイコンの大きさが変わり、左端にすると 1 行に 1 アセットの一覧になる。エディタを閉じて起動し直すと、スライダーの値が同じになる | D-EDT-47（2026-12-05、利用者の決定） | FR-PRJ-08 |
 
 優先度は、01 に FR 単位の優先度が無いため、D-SCOPE-14 と U-09 に従い、すべて「必須」とした（FR-PRJ には任意・ストレッチ項目が無い）。
 
@@ -144,6 +146,12 @@ FR-PRJ-04 で同名のアセットがあるときは、拡張子の前に空白�
 |---|---|---|
 | D-PH-15（該当部分） | 作業の計画の「確認したいこと」を、おすすめの案で決めた。この仕様書に関わるもの: (1) シーンのファイルの拡張子は `.scene`（FR-EDT-09、FR-PRJ-04。テストシーンは D-TST-09 のとおり `Tests/Scenes/<名前>.json` のままで、中身は同じ形。テストシーンの `<名前>.json` は D-ENG-59 で `<名前>.scene` に置き換えた）。(2) `.meta` の `fileFormatVersion` は、Unity の今の `.meta` と同じ 2（FR-PRJ-05）。(3) ヘッドレスのランタイムが `.meta` の無いアセットに当たったときは、表に載せず、警告をログに書く。そのアセットを GUID で指す参照は「見つからない」として扱う（FR-PRJ-05。エディタが `.meta` を作る 3.5 節の扱いは変えない）。(4) 編集した MToon の値は、`.vrm` を書き換えず、VRM の `.meta` にマテリアルごとの上書きの値として保存する。書くのは保存の操作のとき（[25_Inspector.md](25_Inspector.md) §3.4 と同じ扱い。FR-TOON-07） | 決定記録（11-22）、作業の計画の決めたこと（FR-PRJ-04、FR-PRJ-05、FR-EDT-09、FR-TOON-07）。利用者の指示（2026-11-22）:「これからはすべておすすめどおりで決めて、ループしてほしい」 |
 | D-EDT-18（該当部分） | (4) Project の画面に、移動とリネームの操作を Unity と同じ形で足す（FR-PRJ-05。F2 か右クリック > Rename、フォルダへのドラッグ。同じ名前があればやめて Console に警告。Undo の対象にしない。確かめ方は ViewModel の CPU テスト）。(5) Scene のアセットは Inspector に名前とパスだけを出す。アセットの新規作成（FR-PRJ-04）の (b)、(c) は Volume Profile と Material で確かめる | 決定記録（11-22） |
+
+### 3.8 2026-12-05 の決定（決定記録）
+
+| ID | 決定 | 出典 |
+|---|---|---|
+| D-EDT-47（該当部分） | (1) Project のアセット一覧の下に、アイコンの大きさを変えるスライダーを置く。幅は 32〜96 px。左端まで下げると、1 行に 1 アセットの一覧に切り替わる（Unity と同じ）。選んだ大きさは、エディタを閉じても覚えておく。(4) Hierarchy と Project のツリーの展開の矢印の背景は [22_エディタ共通.md](22_エディタ共通.md) の「ツリーの展開の矢印の背景」 | 決定記録（12-05）。利用者の発言:「5は推奨どおり」（推奨は 32〜96 px、左端で一覧に切り替え。大きさを覚えておくことは、推奨が無かったため Unity と同じにした） |
 
 ## 4. 画面
 
