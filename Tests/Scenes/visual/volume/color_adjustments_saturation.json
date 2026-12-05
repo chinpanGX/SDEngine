@@ -1,0 +1,12 @@
+{
+  "scene": "Tests/Scenes/visual/volume/volume.scene",
+  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/volume/profiles/color_adjustments_saturation.volumeprofile"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/color_adjustments_saturation/off.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 1}]},
+    {"name": "on", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/color_adjustments_saturation/on.volumeprofile\""}, {"file_id": 62, "key": "m_Enabled", "value": 0}]},
+    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/color_adjustments_saturation/adjust.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 0.5}]}
+  ],
+  "responses": [
+    {"region": "red", "metric": "green_mean", "order": ["on", "adjust", "off"]}
+  ]
+}
