@@ -63,6 +63,7 @@ namespace SDEngine
             std::string name;
             TestSceneImage image;
             std::string vrt;
+            bool is_size_different = false;
             double mean_absolute_error = 0.0;
             double max_error = 0.0;
         };
@@ -284,6 +285,7 @@ namespace SDEngine
             {
                 LogError(std::format("visual: 画像の大きさが候補と違う: {}", candidate.string()));
                 shot.vrt = "fail";
+                shot.is_size_different = true;
                 return true;
             }
             const auto difference =
@@ -385,6 +387,7 @@ namespace SDEngine
         // VRT。画像ごとに候補と比べ、組で 1 つの判定にする。
         bool has_new = false;
         bool has_difference = false;
+        bool has_size_difference = false;
         nlohmann::json images_json = nlohmann::json::array();
         for (Shot& shot : shots)
         {
@@ -394,6 +397,7 @@ namespace SDEngine
             }
             has_new = has_new || shot.vrt == "new";
             has_difference = has_difference || shot.vrt == "fail";
+            has_size_difference = has_size_difference || shot.is_size_different;
             images_json.push_back({{"variant", shot.name},
                                    {"vrt", shot.vrt},
                                    {"mean_absolute_error", shot.mean_absolute_error},
@@ -422,7 +426,9 @@ namespace SDEngine
                 return ExitCode::BAD_ARGUMENTS;
             }
         }
-        const std::string_view vrt = has_difference ? "fail" : has_new ? "new" : is_stale ? "stale" : "pass";
+        // GPU かドライバが違うと、誤差は合否にしない（CompareWithCandidate と同じ）。大きさの違いは FAIL のまま。
+        const bool is_failed = has_size_difference || (has_difference && !is_stale);
+        const std::string_view vrt = is_failed ? "fail" : has_new ? "new" : is_stale ? "stale" : "pass";
 
         // 応答の検査。領域の値を order の順に並べ、隣どうしが閾値を超えて増えているかを見る。
         bool is_response_passed = true;
@@ -471,7 +477,7 @@ namespace SDEngine
         }
         LogInfo(std::format("visual: item={} vrt={} response={} debug_layer_messages={}", key, vrt, response_result,
                             debug_message_count));
-        if (debug_message_count > 0 || !is_response_passed || has_difference)
+        if (debug_message_count > 0 || !is_response_passed || is_failed)
         {
             return ExitCode::FAIL;
         }

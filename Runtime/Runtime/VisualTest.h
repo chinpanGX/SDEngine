@@ -13,7 +13,7 @@ namespace SDEngine
     // 閾値を超えて増えるかを調べる（応答の検査）。結果は Build/visual/<機能>/<項目>.json に書く。
     // <機能> と <項目> は、項目の JSON の親フォルダの名前と、拡張子を除いたファイル名。
     // 戻り値は ExitCode。応答の検査の FAIL、承認した画像との差、Debug Layer のメッセージは FAIL。
-    // 候補を新しく書いたときと、GPU かドライバが違うときは GOLDEN_STALE。
+    // 候補を新しく書いたときと、GPU かドライバが違うとき（誤差は合否にしない）は GOLDEN_STALE。
     [[nodiscard]] int32_t RunVisualItem(RenderHardwareInterface::Device& device, const std::filesystem::path& item_path,
                                         RenderTestSceneFunction scene, const TestSceneRequest& request);
 }
