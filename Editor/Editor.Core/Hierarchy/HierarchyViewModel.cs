@@ -337,6 +337,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         }
 
         var structural = false;
+        var prefabLinks = false;
         foreach (var change in e.Changes)
         {
             switch (change)
@@ -367,6 +368,9 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                     }
                     structural = true;
                     break;
+                case PrefabLinkChanged:
+                    prefabLinks = true;
+                    break;
                 case ComponentAdded or ComponentRemoved:
                     structural |= !_query.IsEmpty;   // 検索中は、種類の語で当てはまるかが変わる
                     break;
@@ -385,6 +389,11 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                 default:
                     break;
             }
+        }
+        if (prefabLinks)
+        {
+            // 子の見え方（根か中か）は親のつながりで決まるので、行ごとでなく、まとめて決め直す。
+            RefreshPrefabStates();
         }
         if (structural)
         {

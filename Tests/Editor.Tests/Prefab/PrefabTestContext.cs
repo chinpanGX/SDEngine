@@ -46,6 +46,9 @@ internal sealed class PrefabTestContext : IDisposable
     /// <summary>上書きを元の Prefab に書く、捨てる。</summary>
     public PrefabApplyRevert ApplyRevert { get; }
 
+    /// <summary>インスタンスを普通のエンティティに戻す。</summary>
+    public PrefabUnpacker Unpacker => new(Scene, Undo);
+
     public SelectionService Selection { get; } = new();
 
     /// <summary>Project の選択。</summary>
@@ -78,6 +81,20 @@ internal sealed class PrefabTestContext : IDisposable
         context.Scene.DestroyEntity(context.Entity(name).Id);
         context.Place(asset.Guid.ToString(), null);
         context.Add("Ground");
+        return context;
+    }
+
+    /// <summary>
+    /// <paramref name="outer"/>（子に <paramref name="child"/>）のインスタンスの根の下に、別の Prefab <paramref name="inner"/> のインスタンスを置いた状態。
+    /// 外と中が別のインスタンスに属する、入れ子の最小の形。
+    /// </summary>
+    public static PrefabTestContext WithNestedInstance(string outer, string inner, string? child = null)
+    {
+        var context = WithInstance(outer, child);
+        context.Add(inner);
+        var asset = context.Creator.CreateFromEntity(context.Entity(inner), "Assets")!.Value;
+        context.Scene.DestroyEntity(context.Entity(inner).Id);
+        context.Place(asset.Guid.ToString(), context.Entity(outer).Id);
         return context;
     }
 

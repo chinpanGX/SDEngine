@@ -68,6 +68,13 @@
                               AutomationProperties.AutomationId="Hierarchy_Context_Duplicate" />
                     <MenuItem Header="Delete" InputGestureText="Del" Command="{Binding Commands.Delete}"
                               AutomationProperties.AutomationId="Hierarchy_Context_Delete" />
+                    <Separator />
+                    <MenuItem Header="Prefab" AutomationProperties.AutomationId="Hierarchy_Context_Prefab">
+                        <MenuItem Header="Unpack" Command="{Binding Commands.Unpack}"
+                                  AutomationProperties.AutomationId="Hierarchy_Context_Prefab_Unpack" />
+                        <MenuItem Header="Unpack Completely" Command="{Binding Commands.UnpackCompletely}"
+                                  AutomationProperties.AutomationId="Hierarchy_Context_Prefab_UnpackCompletely" />
+                    </MenuItem>
                 </ContextMenu>
             </ListBox.ContextMenu>
             <ListBox.ItemsPanel>

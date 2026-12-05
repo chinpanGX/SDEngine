@@ -333,7 +333,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         // 対象が消えた、全体が入れ替わった、コンポーネントが増減した。値の変更は、ヘッダが自分で追う。
         var target = TargetId;
         if (e.Changes.Any(change => change is DocumentReplaced or EntityDestroyed
-                or ComponentAdded or ComponentRemoved && IsAbout(change, target)))
+                or ComponentAdded or ComponentRemoved or PrefabLinkChanged && IsAbout(change, target)))
         {
             Rebuild();
         }
