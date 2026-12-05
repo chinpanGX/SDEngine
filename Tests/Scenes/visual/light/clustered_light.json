@@ -1,0 +1,15 @@
+{
+  "scene": "Tests/Scenes/visual/light/light.scene",
+  "args": ["--asset-root", "Material/Visual"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 1012, "key": "m_Enabled", "value": 0}, {"file_id": 1022, "key": "m_Enabled", "value": 0}, {"file_id": 1032, "key": "m_Enabled", "value": 0}, {"file_id": 1042, "key": "m_Enabled", "value": 0}, {"file_id": 1052, "key": "m_Enabled", "value": 0}, {"file_id": 1062, "key": "m_Enabled", "value": 0}, {"file_id": 1072, "key": "m_Enabled", "value": 0}, {"file_id": 1082, "key": "m_Enabled", "value": 0}, {"file_id": 1092, "key": "m_Enabled", "value": 0}, {"file_id": 1102, "key": "m_Enabled", "value": 0}, {"file_id": 1112, "key": "m_Enabled", "value": 0}, {"file_id": 62, "key": "m_Enabled", "value": 0}]},
+    {"name": "on", "overrides": []},
+    {"name": "adjust", "overrides": [{"file_id": 1002, "key": "m_Range", "value": 1.6}, {"file_id": 1012, "key": "m_Range", "value": 1.6}, {"file_id": 1022, "key": "m_Range", "value": 1.6}, {"file_id": 1032, "key": "m_Range", "value": 1.6}, {"file_id": 1042, "key": "m_Range", "value": 1.6}, {"file_id": 1052, "key": "m_Range", "value": 1.6}, {"file_id": 1062, "key": "m_Range", "value": 1.6}, {"file_id": 1072, "key": "m_Range", "value": 1.6}, {"file_id": 1082, "key": "m_Range", "value": 1.6}, {"file_id": 1092, "key": "m_Range", "value": 1.6}, {"file_id": 1102, "key": "m_Range", "value": 1.6}, {"file_id": 1112, "key": "m_Range", "value": 1.6}]}
+  ],
+  "responses": [
+    {"region": "pool_5", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "pool_10", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "gap_5_6", "metric": "luminance_mean", "order": ["on", "adjust"]},
+    {"region": "gap_6_10", "metric": "luminance_mean", "order": ["on", "adjust"]}
+  ]
+}
