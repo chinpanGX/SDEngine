@@ -1,4 +1,6 @@
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Tools;
+using SDEngine.Editor.UiTests.SceneView;
 using Xunit;
 
 namespace SDEngine.Editor.UiTests.Shell;
@@ -30,24 +32,45 @@ public class MainWindowUiTests
             Assert.NotNull(window.FindFirstDescendant(cf => cf.ByAutomationId(id)));
         }
 
-        // 既定は Move。Rotate を押すと Rotate だけが選ばれる。
-        var rotate = window.FindFirstDescendant(cf => cf.ByAutomationId("Tool.Rotate"))!.AsRadioButton();
-        rotate.Patterns.SelectionItem.Pattern.Select(); // UIA の操作。合成マウス入力は、入力が塞がれた環境で拒否されるため使わない
-        foreach (var tool in tools)
-        {
-            var radio = window.FindFirstDescendant(cf => cf.ByAutomationId($"Tool.{tool}"))!.AsRadioButton();
-            Assert.Equal(tool == "Rotate", radio.IsChecked);
-        }
+        // 既定は Move。ボタンを押すと、そのボタンだけが選ばれ、Command が ToolState も変える。
+        // 表示（IsChecked）は、Command が走らなくても RadioButton の組の動きだけで変わる。そこで、押したあとに、押す前のツールのショートカットを送る。
+        // ショートカットは ToolState が変わるときだけ表示を戻すので、Command が走っていなければ、表示は押したボタンのまま残って失敗する。
+        var hwnd = window.Properties.NativeWindowHandle.Value;
+        Press(window, hwnd, "Rotate");
+        WaitForOnly(window, tools, "Rotate");
+        PostKey(hwnd, 'W');
+        WaitForOnly(window, tools, "Move");
 
-        var move = window.FindFirstDescendant(cf => cf.ByAutomationId("Tool.Move"))!.AsRadioButton();
-        move.Patterns.SelectionItem.Pattern.Select();
-        foreach (var tool in tools)
-        {
-            var radio = window.FindFirstDescendant(cf => cf.ByAutomationId($"Tool.{tool}"))!.AsRadioButton();
-            Assert.Equal(tool == "Move", radio.IsChecked);
-        }
+        PostKey(hwnd, 'E');
+        WaitForOnly(window, tools, "Rotate");
+        Press(window, hwnd, "Move");
+        WaitForOnly(window, tools, "Move");
+        PostKey(hwnd, 'E');
+        WaitForOnly(window, tools, "Rotate");
 
         Assert.NotNull(window.FindFirstDescendant(cf => cf.ByAutomationId("Status.Connection")));
         app.CloseNormally();
+    }
+
+    // ボタンを、利用者が押すのと同じ道（ButtonBase の Click。Command が走る）で押す: UIA でフォーカスを置き、窓へ Space の WM_KEYDOWN / WM_KEYUP を直接送る。
+    // UIA の SelectionItem.Select() は IsChecked を立てるだけで Command を通らない。WM_LBUTTONDOWN は、WPF がボタンの状態を GetKeyState で見るので Click にならない。
+    private static void Press(Window window, IntPtr hwnd, string tool)
+    {
+        window.FindFirstDescendant(cf => cf.ByAutomationId($"Tool.{tool}"))!.Focus(); // 本物の入力: ボタンをキーの届け先にするための UIA の SetFocus（カーソルは動かさない。窓は --no-activate で前面に出さない）
+        PostKey(hwnd, ' ');
+    }
+
+    private static void PostKey(IntPtr hwnd, int virtualKey)
+    {
+        NativeWindows.PostKeyDown(hwnd, virtualKey);
+        NativeWindows.PostKeyUp(hwnd, virtualKey);
+    }
+
+    private static void WaitForOnly(Window window, string[] tools, string expected)
+    {
+        var result = Retry.WhileFalse(
+            () => tools.All(tool => window.FindFirstDescendant(cf => cf.ByAutomationId($"Tool.{tool}"))!.AsRadioButton().IsChecked == (tool == expected)),
+            TimeSpan.FromSeconds(5));
+        Assert.True(result.Success, $"5 秒以内に {expected} だけが選ばれた状態にならなかった");
     }
 }

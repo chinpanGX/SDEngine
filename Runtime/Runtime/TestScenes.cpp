@@ -12,6 +12,7 @@
 
 #include "Asset/AssetRegistry.h"
 #include "Asset/GltfImporter.h"
+#include "Asset/PrefabExpander.h"
 #include "Asset/RenderPipelineAssetLoader.h"
 #include "Asset/TextureImage.h"
 #include "Core/AllocationCounting.h"
@@ -1057,7 +1058,8 @@ namespace SDEngine
                 }
             }
             Scene::Scene scene;
-            if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text); !loaded)
+            const Asset::PrefabTextSource prefabs = Asset::MakePrefabTextSource(registry, project_root);
+            if (const auto loaded = Scene::LoadSceneYaml(scene, scene_text, prefabs); !loaded)
             {
                 LogError(std::format("シーンのファイルを読めない（{} 行目）: {}", loaded.error().line,
                                      loaded.error().message));

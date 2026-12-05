@@ -5,6 +5,7 @@ using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
@@ -19,6 +20,9 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
 {
     private static readonly IReadOnlyList<ComponentInspectorViewModel> NoComponents = [];
 
+    /// <summary>Prefab Mode。Prefab の行の Open と、Prefab のアセットの Open Prefab が使う。null のときは、どちらも押せない。</summary>
+    public PrefabStage? PrefabStage { get; set; }
+
     private readonly SceneDocument _scene;
     private readonly SelectionService _selection;
     private readonly UndoStack _undo;
@@ -28,6 +32,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly AssetReferenceCatalog? _assets;
     private readonly MaterialStore? _materials;
     private readonly AssetSelectionService? _assetSelection;
+    private readonly Func<string, string?>? _prefabPathOfGuid;
+    private PrefabHeaderViewModel? _prefabHeader;
+    private readonly PrefabApplyRevert? _prefabs;
+    private EntityId? _prefabHeaderEntity;
     private MaterialInspectorViewModelBase? _material;
     private AssetInfoInspectorViewModel? _assetInfo;
     private EntityId? _targetId;
@@ -44,13 +52,22 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
     /// <param name="profiles">開いている Volume Profile の置き場。null のときは、Volume は型情報からの自動表示になる。</param>
     /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口。null のときは、名前を引けず、選択リストは None だけになる。</param>
+    /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
         AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
-        PlayValueStore? playValues = null)
+        PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null,
+        PrefabApplyRevert? prefabs = null)
     {
+        _prefabPathOfGuid = prefabPathOfGuid;
+        _prefabs = prefabs;
+        if (_prefabs is not null)
+        {
+            // Apply と Revert は、値が変わらなくても上書きの記録を変える（太字と一覧を作り直す）。
+            _prefabs.Changed += Rebuild;
+        }
         _mtoonOpener = mtoonOpener;
         _pipelineOpener = pipelineOpener;
         _playValues = playValues;
@@ -128,6 +145,13 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _header, value);
     }
 
+    /// <summary>ヘッダの下の Prefab の行。インスタンス（根か中）を 1 つ選んでいるときだけ入る。</summary>
+    public PrefabHeaderViewModel? PrefabHeader
+    {
+        get => _prefabHeader;
+        private set => SetProperty(ref _prefabHeader, value);
+    }
+
     /// <summary>EntityInfo 以外のコンポーネント（型情報にあるもの）。コンポーネントの欄の画面が使う。</summary>
     public IReadOnlyList<ComponentInspectorViewModel> Components
     {
@@ -169,6 +193,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
+        if (_prefabs is not null)
+        {
+            _prefabs.Changed -= Rebuild;
+        }
         if (_assetSelection is not null)
         {
             _assetSelection.Changed -= OnAssetSelectionChanged;
@@ -287,6 +315,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             {
                 created = new SceneAssetInspectorViewModel(path);
             }
+            else if (PrefabInstantiator.IsPrefabPath(path))
+            {
+                created = new PrefabAssetInspectorViewModel(path, PrefabStage is { } stage ? () => stage.Open(path) : null);
+            }
             else if (path.EndsWith(".volumeprofile", StringComparison.OrdinalIgnoreCase) && _profiles?.Find(path) is { } profile)
             {
                 created = new VolumeProfileAssetInspectorViewModel(path, profile, _undo, _schema, _browser, _assets);
@@ -301,7 +333,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         // 対象が消えた、全体が入れ替わった、コンポーネントが増減した。値の変更は、ヘッダが自分で追う。
         var target = TargetId;
         if (e.Changes.Any(change => change is DocumentReplaced or EntityDestroyed
-                or ComponentAdded or ComponentRemoved && IsAbout(change, target)))
+                or ComponentAdded or ComponentRemoved or PrefabLinkChanged && IsAbout(change, target)))
         {
             Rebuild();
         }
@@ -330,6 +362,25 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         IsMultiSelection = ids.Count >= 2;
         MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
         Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
+        if (single?.PrefabLink is not { } link)
+        {
+            PrefabHeader = null;
+        }
+        else if (PrefabHeader is not null && _prefabHeaderEntity == single.Id)
+        {
+            // 同じインスタンスなら作り直さない（開いている上書きの一覧を閉じない）。
+            PrefabHeader.Refresh();
+        }
+        else
+        {
+            var id = single.Id;
+            _prefabHeaderEntity = id;
+            var sourcePrefab = link.Instance.SourcePrefab;
+            PrefabHeader = new PrefabHeaderViewModel(
+                sourcePrefab, _prefabPathOfGuid, _assetSelection,
+                _prefabs is { } prefabs ? () => new OverridesListViewModel(_scene, id, prefabs, _schema) : null,
+                PrefabStage is { } stage ? () => stage.OpenGuid(sourcePrefab) : null);
+        }
         Components = single is null ? NoComponents : BuildComponents(single);
         oldHeader?.Dispose();
         DisposeComponents(oldComponents);
@@ -357,7 +408,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
         var context = new ComponentEditContext(
-            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues);
+            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs);
         return
         [
             .. entity.Components

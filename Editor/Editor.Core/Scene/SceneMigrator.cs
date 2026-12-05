@@ -131,7 +131,7 @@ public sealed class SceneMigrator
         changed = false;
         foreach (var document in documents)
         {
-            if (document.ClassId == RenderSettingsClassId || Resolve(document, schema) is not { } known)
+            if (document.ClassId == RenderSettingsClassId || document.Stripped || Resolve(document, schema) is not { } known)
             {
                 continue;
             }
@@ -194,7 +194,7 @@ public sealed class SceneMigrator
         var builder = new StringBuilder(Header);
         foreach (var document in documents)
         {
-            builder.Append(CultureInfo.InvariantCulture, $"--- !u!{document.ClassId} &{document.FileId}\n");
+            builder.Append(CultureInfo.InvariantCulture, $"--- !u!{document.ClassId} &{document.FileId}{(document.Stripped ? " stripped" : string.Empty)}\n");
             builder.Append(document.TopKey).Append(":\n");
             YamlTree.EmitEntries(builder, document.Body.Entries, 2);
         }

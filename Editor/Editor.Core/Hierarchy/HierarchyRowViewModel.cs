@@ -3,6 +3,22 @@ using SDEngine.Editor.Core.Data;
 
 namespace SDEngine.Editor.Core.Hierarchy;
 
+/// <summary>行のエンティティと Prefab の関係。画面は、これで名前の色、Prefab のアイコン、根の矢印を決める。</summary>
+public enum PrefabState
+{
+    /// <summary>普通のエンティティ。</summary>
+    None,
+
+    /// <summary>インスタンスの根（青い名前、Prefab のアイコン、右端の矢印）。</summary>
+    Root,
+
+    /// <summary>インスタンスの中のエンティティ（青い名前）。</summary>
+    Inside,
+
+    /// <summary>元の Prefab がプロジェクトに無いインスタンス（赤い名前）。根も中も、これになる。</summary>
+    Missing,
+}
+
 /// <summary>
 /// Hierarchy の 1 行。エンティティ 1 つにつき 1 つで、ツリーが変わっても同じ行のオブジェクトを使い続ける
 /// （画面の行の入れ物の使い回しと、選択の見た目を保つため）。先頭の「シーンの行」だけは <see cref="IsSceneRow"/> が真。
@@ -35,6 +51,14 @@ public sealed partial class HierarchyRowViewModel : ObservableObject
     /// 表示だけで、選択や編集はできる。</summary>
     [ObservableProperty]
     private bool _isActive = true;
+
+    /// <summary>Prefab のインスタンスとしての見え方。<see cref="HierarchyViewModel"/> が決める。</summary>
+    [ObservableProperty]
+    private PrefabState _prefabState;
+
+    /// <summary>Prefab のインスタンスの下に足した子か（元の Prefab には無い）。名前の前に印を出す。<see cref="HierarchyViewModel"/> が決める。</summary>
+    [ObservableProperty]
+    private bool _isAddedToPrefab;
 
     [ObservableProperty]
     private string _editingName = "";

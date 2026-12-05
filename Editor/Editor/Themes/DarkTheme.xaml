@@ -34,6 +34,11 @@
     <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackground}" />
     <SolidColorBrush x:Key="PlaymodeTintBrush" Color="{StaticResource PlaymodeTint}" />
 
+    <!-- Hierarchy の Prefab のインスタンスの名前。Unity のダークテーマの Prefab の青と、元の Prefab が無いときの赤。
+         上の表（背景、枠、文字）とは別の、意味を持つ色なので、ブラシだけを置く。値を変えるのは、この 2 行だけ -->
+    <SolidColorBrush x:Key="PrefabTextColorBrush" Color="#7FD6FD" />
+    <SolidColorBrush x:Key="MissingPrefabTextColorBrush" Color="#FF6767" />
+
     <!-- 文字の大きさ（本文 12〜13px）、余白の目安、角丸 -->
     <sys:Double x:Key="BodyFontSize">12</sys:Double>
     <Thickness x:Key="InputPadding">4,3</Thickness>
