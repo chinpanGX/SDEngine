@@ -97,7 +97,9 @@ namespace SDEngine
         const double base = std::max(std::abs(smaller), std::abs(larger));
         ResponseResult result;
         result.relative_change = base > 0.0 ? (larger - smaller) / base : 0.0;
-        result.passed = result.relative_change > static_cast<double>(expectation.relative_threshold);
+        const double threshold = static_cast<double>(expectation.relative_threshold);
+        result.passed = expectation.is_unchanged ? std::abs(result.relative_change) <= threshold
+                                                 : result.relative_change > threshold;
         return result;
     }
 }

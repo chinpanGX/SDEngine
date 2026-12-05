@@ -38,10 +38,12 @@ namespace SDEngine
                                             const ImageRect& rect,
                                             double gradient_threshold = DEFAULT_EDGE_GRADIENT_THRESHOLD);
 
-    // 応答の検査の期待。「A < B」を、相対の閾値で判定する。
+    // 応答の検査の期待。「A < B」か「A と B が変わらない」を、相対の閾値で判定する。
     struct ResponseExpectation
     {
         float relative_threshold = 0.05f;
+        // true なら、相対の差の絶対値が閾値以内のときに passed（「開けた面は変わらない」のような期待）。
+        bool is_unchanged = false;
     };
 
     struct ResponseResult
@@ -51,8 +53,8 @@ namespace SDEngine
         double relative_change = 0.0;
     };
 
-    // larger が smaller より、相対の閾値を超えて大きければ passed。割る数を大きいほうにするのは、smaller が 0
-    // （ライトを消した画像など）でも比を出せるようにするため。
+    // larger が smaller より、相対の閾値を超えて大きければ passed（is_unchanged なら、差が閾値以内で passed）。
+    // 割る数を大きいほうにするのは、smaller が 0（ライトを消した画像など）でも比を出せるようにするため。
     [[nodiscard]] ResponseResult EvaluateResponse(double smaller, double larger,
                                                   const ResponseExpectation& expectation);
 }
