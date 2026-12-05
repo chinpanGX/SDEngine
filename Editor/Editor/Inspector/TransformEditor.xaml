@@ -8,6 +8,12 @@
          右が軸ラベル付きの 3 つの数値欄（X、Y、Z。S-03）。ラベルの列の幅は、ほかの行とそろえる（InspectorPanel の IsSharedSizeScope）。
          UI 自動化の ID は Inspector.Transform.<フィールド名>（ラベルは .Label、軸の欄は .X、.Y、.Z）。値は Enter かフォーカスが外れたときに確定する。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <!-- 上書きしたプロパティの右クリックメニュー。行ごとに別の物を作る（1 つの物を、複数の行に付けられない）。 -->
+    <ContextMenu x:Key="PrefabOverrideMenu" x:Shared="False">
+        <MenuItem Header="Apply to Prefab" Command="{Binding ApplyOverrideCommand}" AutomationProperties.AutomationId="Property_ApplyToPrefab" />
+        <MenuItem Header="Revert to Prefab" Command="{Binding RevertOverrideCommand}" AutomationProperties.AutomationId="Property_RevertToPrefab" />
+    </ContextMenu>
+
     <DataTemplate x:Key="TransformAxisTemplate" DataType="{x:Type fields:VectorComponentViewModel}">
         <local:InspectorRow>
             <Grid Margin="0,0,4,0">
@@ -53,6 +59,7 @@
             <DataTrigger Binding="{Binding IsPrefabOverridden}" Value="True">
                 <Setter TargetName="LabelText" Property="FontWeight" Value="Bold" />
                 <Setter TargetName="LabelText" Property="AutomationProperties.ItemStatus" Value="Overridden" />
+                <Setter TargetName="LabelText" Property="ContextMenu" Value="{StaticResource PrefabOverrideMenu}" />
                 <Setter TargetName="OverrideBar" Property="Visibility" Value="Visible" />
             </DataTrigger>
         </DataTemplate.Triggers>

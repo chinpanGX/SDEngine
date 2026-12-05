@@ -164,11 +164,13 @@ public partial class MainWindow : Window
         Func<string, string?>? pathOfGuid = database is null
             ? null
             : guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
+        // Prefab の上書きの Apply と Revert（プロジェクトを開いていないときは、Prefab のファイルを引けないので無い）。
+        var prefabOverrides = database is null ? null : new PrefabApplyRevert(Scene, UndoStack, database, schema, WriteWarning);
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
             path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
             (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog),
-            playValues, pathOfGuid);
+            playValues, pathOfGuid, prefabOverrides);
         // モデルのドラッグ配置:ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す。
         RuntimeRequiredGuard? runtimeGuard = null;
@@ -283,6 +285,11 @@ public partial class MainWindow : Window
             profiles.FileWritten += _assetWatcher.Ledger.Record;
             materials.FileWritten += _assetWatcher.Ledger.Record;
             saveService.FileWritten += _assetWatcher.Ledger.Record;
+            if (prefabOverrides is not null)
+            {
+                prefabOverrides.FileWritten += _assetWatcher.Ledger.Record;
+            }
+
             if (assetFactory is not null)
             {
                 assetFactory.FileWritten += _assetWatcher.Ledger.Record;

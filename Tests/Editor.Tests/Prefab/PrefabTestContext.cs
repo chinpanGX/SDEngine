@@ -26,6 +26,7 @@ internal sealed class PrefabTestContext : IDisposable
     public PrefabTestContext()
     {
         Creator = new PrefabCreator(Scene, Undo, Files.Database, Schema, Choice, Warnings.Add);
+        ApplyRevert = new PrefabApplyRevert(Scene, Undo, Files.Database, Schema, Warnings.Add);
     }
 
     public AssetProject Files { get; } = new();
@@ -39,6 +40,9 @@ internal sealed class PrefabTestContext : IDisposable
     public List<string> Warnings { get; } = [];
 
     public PrefabCreator Creator { get; }
+
+    /// <summary>上書きを元の Prefab に書く、捨てる。</summary>
+    public PrefabApplyRevert ApplyRevert { get; }
 
     public SelectionService Selection { get; } = new();
 
@@ -87,11 +91,11 @@ internal sealed class PrefabTestContext : IDisposable
     }
 
     /// <summary>エンティティを 1 つ選んだ状態の Inspector を作る。</summary>
-    public InspectorViewModel InspectorFor(string name)
+    public InspectorViewModel InspectorFor(string name, PrefabApplyRevert? prefabs = null)
     {
         var id = Entity(name).Id;
         Selection.Set([id], id);
-        return Own(new InspectorViewModel(Scene, Selection, Undo, Schema, assetSelection: AssetSelection, prefabPathOfGuid: PathOfGuid));
+        return Own(new InspectorViewModel(Scene, Selection, Undo, Schema, assetSelection: AssetSelection, prefabPathOfGuid: PathOfGuid, prefabs: prefabs));
     }
 
     public static PrefabTestContext WithEntity(string name)

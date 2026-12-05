@@ -88,4 +88,9 @@ public class FieldRowViewModel : InspectorRowViewModel
             OnPropertyChanged(nameof(IsEnabled));
         }
     }
+
+    protected override void ChangeOverride(bool apply)
+    {
+        Field.Owner.ChangePrefabOverride(Name, apply);
+    }
 }

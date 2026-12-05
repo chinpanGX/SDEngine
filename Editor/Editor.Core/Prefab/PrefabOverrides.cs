@@ -183,7 +183,7 @@ public static class PrefabOverrides
     }
 
     /// <summary>上書きの対象の fileID。EntityInfo は GameObject、ほかはコンポーネントのドキュメント（展開するときの決め方と同じ）。</summary>
-    private static long Target(PrefabLink link, string typeName)
+    internal static long Target(PrefabLink link, string typeName)
     {
         return typeName == EntityInfoView.TypeName ? link.SourceFileId : SceneYaml.ComponentFileId(link.Source, typeName);
     }
@@ -232,6 +232,7 @@ public static class PrefabOverrides
         private readonly PropertyModification[] _modifications;
         private readonly AddedComponent[] _addedComponents;
         private readonly long[] _removedComponents;
+        private readonly long[] _removedGameObjects;
 
         public Snapshot(PrefabInstanceData instance)
         {
@@ -239,6 +240,7 @@ public static class PrefabOverrides
             _modifications = [.. instance.Modifications];
             _addedComponents = [.. instance.AddedComponents];
             _removedComponents = [.. instance.RemovedComponents];
+            _removedGameObjects = [.. instance.RemovedGameObjects];
         }
 
         /// <summary>インスタンスの上書きを、写しを取ったときの中身に戻す。</summary>
@@ -250,6 +252,8 @@ public static class PrefabOverrides
             _instance.AddedComponents.AddRange(_addedComponents);
             _instance.RemovedComponents.Clear();
             _instance.RemovedComponents.AddRange(_removedComponents);
+            _instance.RemovedGameObjects.Clear();
+            _instance.RemovedGameObjects.AddRange(_removedGameObjects);
         }
     }
 }

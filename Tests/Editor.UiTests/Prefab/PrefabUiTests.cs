@@ -50,10 +50,10 @@ public class PrefabUiTests
             Assert.True(open is not null, $"Inspector に Open が出ない（{effect}）");
             Assert.NotNull(select);
             Assert.NotNull(overrides);
-            // Open は Prefab Mode、Overrides は上書きの一覧ができるまで押せない。Select は押せる。
+            // Open は Prefab Mode ができるまで押せない。Select と Overrides は押せる。
             Assert.False(open.IsEnabled);
             Assert.True(select.IsEnabled);
-            Assert.False(overrides.IsEnabled);
+            Assert.True(overrides.IsEnabled);
             app.CloseNormally();
         }
         finally
@@ -80,14 +80,54 @@ public class PrefabUiTests
 
             // 欄に値を書き、フォーカスを隣の欄へ移して確定する（本物のキーボードは使わない）。
             var box = app.Inspector().TextBox("Inspector.Transform.localScale.X");
-            box.Focus();
+            box.Focus(); // 本物の入力: 欄を確定するための UIA の SetFocus（カーソルは動かさない。窓は --no-activate で前面に出さない）
             box.Text = "2";
-            app.Inspector().TextBox("Inspector.Transform.localScale.Y").Focus();
+            app.Inspector().TextBox("Inspector.Transform.localScale.Y").Focus(); // 本物の入力: 欄を確定するための UIA の SetFocus（カーソルは動かさない。窓は --no-activate で前面に出さない）
 
             Assert.True(
                 SpinWait.SpinUntil(() => ItemStatus(app, ScaleLabel) == "Overridden", TimeSpan.FromSeconds(15)),
                 $"Scale の行が太字にならない（ItemStatus: {ItemStatus(app, ScaleLabel)}）");
             Assert.NotEqual("Overridden", ItemStatus(app, "Inspector.Transform.localRotation.Label"));
+            app.CloseNormally();
+        }
+        finally
+        {
+            DeleteCreated(before);
+        }
+    }
+
+    // 上書きの一覧（L2）:インスタンスの値を変えてから Overrides を押すと、一覧に、変えたコンポーネントが出る。
+    // 変える前の一覧には出ない。
+    [GpuDesktopFact]
+    public void OverridesList_ShowsTheChangedComponent()
+    {
+        const string Item = "Overrides_Item_Transform";
+        var before = ExistingCubePrefabs();
+        try
+        {
+            using var app = EditorApp.LaunchWithGpuRuntimeAndDropHook(Scene);
+            CreateCubePrefab(app, before);
+            var effect = DropCubePrefabOnHierarchy(app);
+            Assert.True(app.WaitForElementAnywhere("Inspector_Prefab_Overrides", s_wait) is not null, $"インスタンスが選ばれない（{effect}）");
+            Assert.NotNull(app.WaitForElementAnywhere("Inspector.Transform.localScale.Label", s_wait));
+
+            var box = app.Inspector().TextBox("Inspector.Transform.localScale.X");
+            box.Focus(); // 本物の入力: 欄を確定するための UIA の SetFocus（カーソルは動かさない。窓は --no-activate で前面に出さない）
+            box.Text = "2";
+            app.Inspector().TextBox("Inspector.Transform.localScale.Y").Focus(); // 本物の入力: 欄を確定するための UIA の SetFocus（カーソルは動かさない。窓は --no-activate で前面に出さない）
+            Assert.True(
+                SpinWait.SpinUntil(() => ItemStatus(app, "Inspector.Transform.localScale.Label") == "Overridden", TimeSpan.FromSeconds(15)),
+                "Scale の上書きが記録されない");
+            Assert.Null(app.FindElementAnywhere(Item));
+
+            // 行を作り直したあとのボタンを引き直して押す（本物のマウスは使わない）。
+            app.WaitForElementAnywhere("Inspector_Prefab_Overrides", s_wait)!.Patterns.Invoke.Pattern.Invoke();
+
+            var item = app.WaitForElementAnywhere(Item, TimeSpan.FromSeconds(15));
+            Assert.True(item is not null, "Overrides の一覧に Transform が出ない");
+            Assert.Contains("Transform", item.Name);
+            Assert.NotNull(app.FindElementAnywhere("Overrides_ApplyAll"));
+            Assert.NotNull(app.FindElementAnywhere("Overrides_RevertAll"));
             app.CloseNormally();
         }
         finally

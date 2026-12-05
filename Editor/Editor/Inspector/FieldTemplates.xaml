@@ -8,6 +8,12 @@
          色の見本だけは、データの色そのもの）。型ごとの部品を持たない ftype は、ComponentHeader の FieldRowViewModel の DataTemplate。 -->
     <BooleanToVisibilityConverter x:Key="FieldBoolToVisibility" />
 
+    <!-- 上書きしたプロパティの右クリックメニュー。行ごとに別の物を作る（1 つの物を、複数の行に付けられない）。 -->
+    <ContextMenu x:Key="PrefabOverrideMenu" x:Shared="False">
+        <MenuItem Header="Apply to Prefab" Command="{Binding ApplyOverrideCommand}" AutomationProperties.AutomationId="Property_ApplyToPrefab" />
+        <MenuItem Header="Revert to Prefab" Command="{Binding RevertOverrideCommand}" AutomationProperties.AutomationId="Property_RevertToPrefab" />
+    </ContextMenu>
+
     <Style x:Key="InspectorFieldRow" TargetType="local:InspectorRow">
         <Setter Property="Margin" Value="8,2,8,2" />
         <Setter Property="Focusable" Value="False" />
@@ -32,6 +38,7 @@
                         <DataTrigger Binding="{Binding IsPrefabOverridden}" Value="True">
                             <Setter TargetName="LabelText" Property="FontWeight" Value="Bold" />
                             <Setter TargetName="LabelText" Property="AutomationProperties.ItemStatus" Value="Overridden" />
+                            <Setter TargetName="LabelText" Property="ContextMenu" Value="{StaticResource PrefabOverrideMenu}" />
                             <Setter TargetName="OverrideBar" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                     </DataTemplate.Triggers>

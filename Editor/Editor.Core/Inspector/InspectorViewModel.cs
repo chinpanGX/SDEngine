@@ -31,6 +31,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly AssetSelectionService? _assetSelection;
     private readonly Func<string, string?>? _prefabPathOfGuid;
     private PrefabHeaderViewModel? _prefabHeader;
+    private readonly PrefabApplyRevert? _prefabs;
+    private EntityId? _prefabHeaderEntity;
     private MaterialInspectorViewModelBase? _material;
     private AssetInfoInspectorViewModel? _assetInfo;
     private EntityId? _targetId;
@@ -53,9 +55,16 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
         AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
-        PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null)
+        PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null,
+        PrefabApplyRevert? prefabs = null)
     {
         _prefabPathOfGuid = prefabPathOfGuid;
+        _prefabs = prefabs;
+        if (_prefabs is not null)
+        {
+            // Apply と Revert は、値が変わらなくても上書きの記録を変える（太字と一覧を作り直す）。
+            _prefabs.Changed += Rebuild;
+        }
         _mtoonOpener = mtoonOpener;
         _pipelineOpener = pipelineOpener;
         _playValues = playValues;
@@ -181,6 +190,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         _selection.Changed -= OnSelectionChanged;
         _scene.Changed -= OnSceneChanged;
+        if (_prefabs is not null)
+        {
+            _prefabs.Changed -= Rebuild;
+        }
         if (_assetSelection is not null)
         {
             _assetSelection.Changed -= OnAssetSelectionChanged;
@@ -346,9 +359,23 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         IsMultiSelection = ids.Count >= 2;
         MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
         Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
-        PrefabHeader = single?.PrefabLink is { } link
-            ? new PrefabHeaderViewModel(link.Instance.SourcePrefab, _prefabPathOfGuid, _assetSelection)
-            : null;
+        if (single?.PrefabLink is not { } link)
+        {
+            PrefabHeader = null;
+        }
+        else if (PrefabHeader is not null && _prefabHeaderEntity == single.Id)
+        {
+            // 同じインスタンスなら作り直さない（開いている上書きの一覧を閉じない）。
+            PrefabHeader.Refresh();
+        }
+        else
+        {
+            var id = single.Id;
+            _prefabHeaderEntity = id;
+            PrefabHeader = new PrefabHeaderViewModel(
+                link.Instance.SourcePrefab, _prefabPathOfGuid, _assetSelection,
+                _prefabs is { } prefabs ? () => new OverridesListViewModel(_scene, id, prefabs, _schema) : null);
+        }
         Components = single is null ? NoComponents : BuildComponents(single);
         oldHeader?.Dispose();
         DisposeComponents(oldComponents);
@@ -376,7 +403,7 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private IReadOnlyList<ComponentInspectorViewModel> BuildComponents(EntityData entity)
     {
         var context = new ComponentEditContext(
-            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues);
+            _scene, entity.Id, _undo, _browser, _schema, _profiles, _assets, OpenAsset, OpenVrmMaterial, _playValues, _prefabs);
         return
         [
             .. entity.Components

@@ -196,6 +196,8 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         ResetCommand = new RelayCommand(Reset, () => _context is not null);
         // Transform は Unity と同じく外せない。
         RemoveCommand = new RelayCommand(Remove, () => _context is not null && TypeName != TransformView.TypeName);
+        ApplyToPrefabCommand = new RelayCommand(() => _context?.ChangePrefabOverride(TypeName, null, true), IsPrefabInstance);
+        RevertToPrefabCommand = new RelayCommand(() => _context?.ChangePrefabOverride(TypeName, null, false), IsPrefabInstance);
         OpenHelpCommand = new RelayCommand(OpenHelp, () => _context?.Browser is not null && _helpUrl is not null);
 
         if (_context is not null)
@@ -251,6 +253,12 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
 
     /// <summary>⋮ メニューの Remove（<see cref="RemoveComponentCommand"/>）。Transform は外せない（CanExecute が false）。</summary>
     public ICommand RemoveCommand { get; }
+
+    /// <summary>右クリックメニューの Apply to Prefab。このコンポーネントの上書きを、元の Prefab に書く。Prefab のインスタンスでだけ押せる。</summary>
+    public IRelayCommand ApplyToPrefabCommand { get; }
+
+    /// <summary>右クリックメニューの Revert。このコンポーネントの上書きを捨てて、元の Prefab の値に戻す。Prefab のインスタンスでだけ押せる。</summary>
+    public IRelayCommand RevertToPrefabCommand { get; }
 
     /// <summary>(?)。Unity のマニュアルの同名のページを既定のブラウザで開く。表に無い型は CanExecute が false（<see cref="UnityManualLink"/>）。</summary>
     public ICommand OpenHelpCommand { get; }
@@ -358,6 +366,16 @@ public sealed class ComponentInspectorViewModel : ObservableObject, IDisposable
         return TypeName == TimeOfDaySunEdit.TypeName
             ? TimeOfDaySunEdit.Wrap(context.Scene, context.Entity, field.ValuePath, value, set)
             : set;
+    }
+
+    internal void ChangePrefabOverride(string fieldName, bool apply)
+    {
+        _context?.ChangePrefabOverride(TypeName, fieldName, apply);
+    }
+
+    private bool IsPrefabInstance()
+    {
+        return _context is { Prefabs: not null } context && context.Scene.Find(context.Entity)?.PrefabLink is not null;
     }
 
     /// <summary>Prefab のインスタンスで、このフィールドが元の Prefab から上書きされているか。履歴につないでいないときは偽。</summary>

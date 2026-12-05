@@ -93,6 +93,9 @@
                         <ContextMenu>
                             <MenuItem Header="Reset" Command="{Binding ResetCommand}" AutomationProperties.AutomationId="Component_Reset" />
                             <MenuItem Header="Remove" Command="{Binding RemoveCommand}" AutomationProperties.AutomationId="Component_Remove" />
+                            <!-- Prefab のインスタンスでないときは押せない -->
+                            <MenuItem Header="Apply to Prefab" Command="{Binding ApplyToPrefabCommand}" AutomationProperties.AutomationId="Component_ApplyToPrefab" />
+                            <MenuItem Header="Revert to Prefab" Command="{Binding RevertToPrefabCommand}" AutomationProperties.AutomationId="Component_RevertToPrefab" />
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>

@@ -112,13 +112,14 @@ public static class PrefabInstanceBuilder
         }
     }
 
-    private static void Apply(ComponentData data, PropertyModification modification, SchemaDocument schema)
+    /// <summary>上書きを 1 つ、コンポーネントの値に当てる。当てたら真（当てられない上書きは、呼ぶ側が残す）。</summary>
+    internal static bool Apply(ComponentData data, PropertyModification modification, SchemaDocument schema)
     {
         var parts = modification.PropertyPath.Split('.', 2);
         var field = schema.FindComponent(data.TypeName)?.Fields.FirstOrDefault(candidate => SceneYaml.YamlName(candidate.Name) == parts[0]);
         if (field is null)
         {
-            return;
+            return false;
         }
         try
         {
@@ -132,11 +133,13 @@ public static class PrefabInstanceBuilder
                     var values = JsonVectors.Read(data.Get(field.Name), keys.Length, new float[keys.Length]);
                     values[index] = SceneYaml.ParseFloat(modification.Value);
                     data.Set(field.Name, JsonVectors.Write(values));
+                    return true;
                 }
             }
             else if (field.FieldType != "ref")
             {
                 data.Set(field.Name, SceneYaml.ParseValue(schema, field, YamlNode.Scalar(modification.Value), []));
+                return true;
             }
             else if (field.Reference?.Kind != ReferenceKind.Entity)
             {
@@ -144,10 +147,12 @@ public static class PrefabInstanceBuilder
                 if (reference.Guid is not null)
                 {
                     data.Set(field.Name, new JsonObject { ["guid"] = reference.Guid, ["fileID"] = reference.FileId });
+                    return true;
                 }
                 else if (reference.FileId == 0)
                 {
                     data.Set(field.Name, null);
+                    return true;
                 }
             }
         }
@@ -155,5 +160,7 @@ public static class PrefabInstanceBuilder
         {
             // 読めない値は当てない。上書きは一覧に残っているので、書くときに失わない。
         }
+
+        return false;
     }
 }

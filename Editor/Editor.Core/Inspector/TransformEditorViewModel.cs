@@ -43,12 +43,12 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
         _context = context;
         Position = new TransformVectorRowViewModel(
             "Position", PositionField, () => _view.LocalPosition, (axis, value) => CommitVector(PositionField, _view.LocalPosition, axis, value),
-            () => IsOverridden(PositionField));
+            () => IsOverridden(PositionField), apply => ChangeOverride(PositionField, apply));
         Rotation = new TransformVectorRowViewModel(
-            "Rotation", RotationField, CurrentEuler, CommitEuler, () => IsOverridden(RotationField));
+            "Rotation", RotationField, CurrentEuler, CommitEuler, () => IsOverridden(RotationField), apply => ChangeOverride(RotationField, apply));
         Scale = new TransformVectorRowViewModel(
             "Scale", ScaleField, () => _view.LocalScale, (axis, value) => CommitVector(ScaleField, _view.LocalScale, axis, value),
-            () => IsOverridden(ScaleField));
+            () => IsOverridden(ScaleField), apply => ChangeOverride(ScaleField, apply));
         Rows = [Position, Rotation, Scale];
         if (_context is not null)
         {
@@ -126,6 +126,11 @@ public sealed class TransformEditorViewModel : ICustomComponentEditor
             return;
         }
         _context.Undo.Execute(SetFieldsCommand.Create(_context.Scene, _context.Entity, TypeName, (field, value)));
+    }
+
+    private void ChangeOverride(string field, bool apply)
+    {
+        _context?.ChangePrefabOverride(TypeName, field, apply);
     }
 
     // Prefab のインスタンスで、このフィールドの要素のどれかが上書きか。

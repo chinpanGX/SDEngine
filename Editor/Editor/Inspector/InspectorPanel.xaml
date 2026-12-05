@@ -83,7 +83,7 @@
                 <ComboBox ItemsSource="{Binding LayerChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Layer}" MinWidth="110"
                           AutomationProperties.AutomationId="Inspector_Layer" />
             </StackPanel>
-            <!-- Prefab の行（インスタンスを選んでいるときだけ）。Open は Prefab Mode、Overrides は上書きの一覧ができるまで押せない。
+            <!-- Prefab の行（インスタンスを選んでいるときだけ）。Open は Prefab Mode ができるまで押せない。Overrides は上書きの一覧を開く。
                  ヘッダの Grid は DataContext がヘッダなので、Inspector の ViewModel は外側の Grid から引く。 -->
             <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,6,0,0"
                         DataContext="{Binding DataContext.PrefabHeader, RelativeSource={RelativeSource AncestorType=Grid, AncestorLevel=2}}"
@@ -103,8 +103,15 @@
                         AutomationProperties.AutomationId="Inspector_Prefab_Open" />
                 <Button Content="Select" Command="{Binding SelectCommand}" Padding="8,1" Margin="0,0,4,0"
                         AutomationProperties.AutomationId="Inspector_Prefab_Select" />
-                <Button Content="Overrides" Command="{Binding OverridesCommand}" Padding="8,1"
+                <Button x:Name="OverridesButton" Content="Overrides" Command="{Binding OverridesCommand}" Padding="8,1"
                         AutomationProperties.AutomationId="Inspector_Prefab_Overrides" />
+                <!-- マウスのキャプチャを使わずに開く（StaysOpen）。前面でない窓ではキャプチャがすぐ外れ、一覧が勝手に閉じるため。
+                     窓のほかの所を押したときと、窓が前面でなくなったときは、code-behind が閉じる -->
+                <Popup x:Name="OverridesHost" PlacementTarget="{Binding ElementName=OverridesButton}" Placement="Bottom" StaysOpen="True"
+                       AllowsTransparency="False" IsOpen="{Binding IsOverridesOpen, Mode=TwoWay}"
+                       Opened="OnOverridesOpened" Closed="OnOverridesClosed">
+                    <local:OverridesPopup DataContext="{Binding Overrides}" />
+                </Popup>
             </StackPanel>
         </Grid>
 
