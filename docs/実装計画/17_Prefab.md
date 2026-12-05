@@ -9,7 +9,7 @@ Unity と同じ Prefab を作る（D-SCOPE-15、D-EDT-45）。ファイルの形
 
 | 機能名 | ID | 仕様書 | 補足 | 状態 |
 |---|---|---|---|---|
-| Prefab のファイル | FR-PFB-01 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-01.md) | 未着手 |
+| Prefab のファイル | FR-PFB-01 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-01.md) AC1 PASS（PrefabSerializerTests.RoundTrip_ThreeEntitiesWithHierarchy_IsStable）、AC2 PASS（PrefabExtension_ResolvesToPrefabKind）、規約（シーン出力）PASS（Scene フィルタ 313 件合格）。Editor.Core ビルド OK（Debug）。注記: C# の単体テストだけを確認。C++ の L0、画像テスト、全体テストは対象外。 | 検証済み |
 | シーンの PrefabInstance | FR-PFB-02 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-02.md) | 未着手 |
 | ランタイムでの展開 | FR-PFB-03 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-03.md) | 未着手 |
 | Prefab の作成 | FR-PFB-04 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-04.md) | 未着手 |
