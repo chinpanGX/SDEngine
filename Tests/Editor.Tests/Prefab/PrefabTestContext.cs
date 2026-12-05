@@ -1,7 +1,10 @@
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
 using SDEngine.Editor.Tests.SceneFiles;
 
@@ -16,6 +19,8 @@ internal sealed class PrefabTestContext : IDisposable
     public static readonly SchemaDocument Schema = SampleScenes.LoadSchema();
 
     private int _seed;
+    private readonly List<IDisposable> _owned = [];
+    private HierarchyViewModel? _hierarchy;
 
     public PrefabTestContext()
     {
@@ -33,6 +38,60 @@ internal sealed class PrefabTestContext : IDisposable
     public List<string> Warnings { get; } = [];
 
     public PrefabCreator Creator { get; }
+
+    public SelectionService Selection { get; } = new();
+
+    /// <summary>Project の選択。</summary>
+    public AssetSelectionService AssetSelection { get; } = new();
+
+    /// <summary>シーンの Hierarchy（最初に使ったときに作る）。元の Prefab があるかは、プロジェクトの GUID の表で答える。</summary>
+    public HierarchyViewModel Hierarchy =>
+        _hierarchy ??= Own(new HierarchyViewModel(Scene, Selection) { PrefabExists = guid => PathOfGuid(guid) is not null });
+
+    /// <summary>
+    /// <paramref name="name"/>（子に <paramref name="child"/>）の Prefab をプロジェクトに作り、そのインスタンスを 1 つシーンに置いた状態。
+    /// 普通のエンティティ Ground もある。
+    /// </summary>
+    public static PrefabTestContext WithInstance(string name, string? child = null)
+    {
+        var context = new PrefabTestContext();
+        context.Add(name);
+        if (child is not null)
+        {
+            context.Add(child, name);
+        }
+        var asset = context.Creator.CreateFromEntity(context.Entity(name), "Assets")!.Value;
+        // Prefab にした元のエンティティは消して、置いたインスタンスだけを残す。
+        context.Scene.DestroyEntity(context.Entity(name).Id);
+        context.Place(asset.Guid.ToString(), null);
+        context.Add("Ground");
+        return context;
+    }
+
+    /// <summary>Prefab（GUID 32 桁）のインスタンスを、親の下（null なら最上位）に置く。</summary>
+    public EntityId Place(string guid, EntityId? parent)
+    {
+        return new PrefabInstantiator(Scene, Selection, Undo, Files.Database, Schema, Warnings.Add).Place(guid, parent, null)!.Value;
+    }
+
+    public string? PathOfGuid(string guid)
+    {
+        return AssetGuid.TryParse(guid, out var id) && Files.Database.TryGetPath(id, out var path) ? path : null;
+    }
+
+    /// <summary>Hierarchy の行を、エンティティの名前で引く。</summary>
+    public HierarchyRowViewModel Row(string name)
+    {
+        return Hierarchy.FindRow(Entity(name).Id)!;
+    }
+
+    /// <summary>エンティティを 1 つ選んだ状態の Inspector を作る。</summary>
+    public InspectorViewModel InspectorFor(string name)
+    {
+        var id = Entity(name).Id;
+        Selection.Set([id], id);
+        return Own(new InspectorViewModel(Scene, Selection, Undo, Schema, assetSelection: AssetSelection, prefabPathOfGuid: PathOfGuid));
+    }
 
     public static PrefabTestContext WithEntity(string name)
     {
@@ -76,7 +135,18 @@ internal sealed class PrefabTestContext : IDisposable
 
     public void Dispose()
     {
+        foreach (var item in _owned)
+        {
+            item.Dispose();
+        }
         Files.Dispose();
+    }
+
+    private T Own<T>(T item)
+        where T : IDisposable
+    {
+        _owned.Add(item);
+        return item;
     }
 
     /// <summary>決まった答えを返し、聞かれた回数を数える。</summary>

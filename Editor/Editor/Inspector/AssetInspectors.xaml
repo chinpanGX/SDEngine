@@ -25,6 +25,19 @@
         <Setter Property="Background" Value="Transparent" />
     </Style>
 
+    <!-- Prefab のアセット。Open Prefab は、Prefab Mode ができるまで押せない -->
+    <DataTemplate DataType="{x:Type vm:PrefabAssetInspectorViewModel}">
+        <StackPanel Margin="8">
+            <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextColorBrush}"
+                       Text="{Binding Name, StringFormat={}{0} (Prefab)}" AutomationProperties.Name="{Binding Name}"
+                       AutomationProperties.AutomationId="Inspector.Asset.Header" />
+            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SubTextColorBrush}" TextWrapping="Wrap" Text="{Binding Path}"
+                       AutomationProperties.AutomationId="Inspector.Asset.Path" />
+            <Button Content="Open Prefab" Command="{Binding OpenPrefabCommand}" HorizontalAlignment="Left" Padding="8,1" Margin="0,6,0,0"
+                    AutomationProperties.AutomationId="Inspector.Asset.OpenPrefab" />
+        </StackPanel>
+    </DataTemplate>
+
     <DataTemplate DataType="{x:Type vm:SceneAssetInspectorViewModel}">
         <StackPanel Margin="8">
             <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextColorBrush}"

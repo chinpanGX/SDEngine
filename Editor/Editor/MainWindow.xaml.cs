@@ -160,16 +160,19 @@ public partial class MainWindow : Window
         // Material の Inspector:開いている Material の置き場（未保存の一覧につなぐ）と、アセットの選択（Project の .mat のダブルクリックと --select-asset が入れる）。
         var materials = new MaterialStore(repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
         var assetSelection = new AssetSelectionService();
+        // アセットの GUID（32 桁）から、プロジェクトのパスを引く（Prefab の元のファイルと、落としたアセット）。
+        Func<string, string?>? pathOfGuid = database is null
+            ? null
+            : guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
             path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
             (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog),
-            playValues);
+            playValues, pathOfGuid);
         // モデルのドラッグ配置:ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す。
         RuntimeRequiredGuard? runtimeGuard = null;
         RuntimeQueryService? modelQueries = null;
-        Func<string, string?>? pathOfGuid = null;
         PrefabInstantiator? prefabs = null;
         if (database is not null)
         {
@@ -178,14 +181,13 @@ public partial class MainWindow : Window
             runtimeGuard = new RuntimeRequiredGuard(connection);
             runtimeGuard.NoticeRaised += WriteWarning;
             modelQueries = new RuntimeQueryService(connection.Channel);
-            pathOfGuid = guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
             new ModelDropPlacer(
                 Scene,
                 Selection,
                 UndoStack,
                 schema,
                 modelQueries,
-                pathOfGuid,
+                pathOfGuid!,
                 database.GetSubAssets,
                 runtimeGuard.TryRequire,
                 WriteWarning,
@@ -232,7 +234,11 @@ public partial class MainWindow : Window
         _sceneFiles.SceneReplaced += (_, _) => _sync.RequestFullResync(SyncReason.SceneOpen);
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
-        _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
+        _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack)
+        {
+            // 元の Prefab がプロジェクトに無いインスタンスを、赤い名前にする。
+            PrefabExists = pathOfGuid is null ? null : guid => pathOfGuid(guid) is not null,
+        };
         // Project から Hierarchy へのモデルのドロップ: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする。
         // Prefab のドロップは、ファイルから読むので、止まっていても落とせる。
         if (database is not null && runtimeGuard is not null && modelQueries is not null && pathOfGuid is not null)

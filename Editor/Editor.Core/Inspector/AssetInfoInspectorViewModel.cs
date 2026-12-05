@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
@@ -30,6 +31,15 @@ public abstract class AssetInfoInspectorViewModel(string path) : ObservableObjec
 public sealed class SceneAssetInspectorViewModel(string path) : AssetInfoInspectorViewModel(path)
 {
     public override string KindName => "Scene";
+}
+
+/// <summary>Prefab のアセットの Inspector。「Open Prefab」のボタンを出す。</summary>
+public sealed class PrefabAssetInspectorViewModel(string path) : AssetInfoInspectorViewModel(path)
+{
+    public override string KindName => "Prefab";
+
+    /// <summary>Prefab Mode で開く。Prefab Mode ができるまで押せない。</summary>
+    public IRelayCommand OpenPrefabCommand { get; } = new RelayCommand(() => { }, () => false);
 }
 
 /// <summary>

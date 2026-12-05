@@ -14,7 +14,7 @@ Unity と同じ Prefab を作る（D-SCOPE-15、D-EDT-45）。ファイルの形
 | ランタイムでの展開 | FR-PFB-03 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-03.md) | 未着手 |
 | Prefab の作成 | FR-PFB-04 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-04.md) AC1 PASS（PrefabCreatorTests 合格 9、失敗 0）、AC2 PASS（PrefabUiTests 合格 1 を 3 回連続で確認。前回 1 回の終了時の ElementNotEnabledException は再現せず、原因は未確定）。ビルド Editor.Core は BUILD OK (Debug)。ファイルは変更していない。 | 検証済み |
 | Prefab の配置 | FR-PFB-05 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-05.md) AC1 PASS（PrefabPlacementTests の DropOnHierarchy_CreatesInstanceUnderParent_UndoRemoves、Editor.Core ビルド OK、PrefabPlacementTests 6 件すべて成功）、AC2 PASS（DropOnSceneView_PlacesRootAtHitPoint）。未検証は無し。WPF の Editor 本体（MainWindow.xaml.cs の変更）のビルドと Editor.UiTests は今回の範囲外として回していない。ファイルは変更していない。 | 検証済み |
-| インスタンスの表示 | FR-PFB-06 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-06.md) | 未着手 |
+| インスタンスの表示 | FR-PFB-06 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-06.md) AC1 PASS（PrefabDisplayTests.InstanceRows_HavePrefabState_PlainEntityDoesNot ほか計 7 件）、AC2 PASS（Select_SelectsSourcePrefabInProject）、AC3 PASS（PrefabUiTests.SelectingAnInstance_ShowsOpenSelectOverridesInTheInspector ほか計 2 件）。Editor.Core のビルドは BUILD OK (Debug)。 | 検証済み |
 | 上書きの記録と太字 | FR-PFB-07 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-07.md) | 未着手 |
 | 上書きの Apply と Revert | FR-PFB-08 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-08.md) | 未着手 |
 | Prefab Mode | FR-PFB-09 | [32_Prefab](../仕様書/エディタ/32_Prefab.md) | [作業の計画](17_Prefab/FR-PFB-09.md) | 未着手 |

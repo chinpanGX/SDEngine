@@ -64,6 +64,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <CheckBox Grid.Row="0" Grid.Column="0" IsChecked="{Binding IsActive}" VerticalAlignment="Center" Margin="0,0,6,0"
@@ -81,6 +82,29 @@
                 <TextBlock Text="Layer" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextColorBrush}" />
                 <ComboBox ItemsSource="{Binding LayerChoices}" DisplayMemberPath="Name" SelectedItem="{Binding Layer}" MinWidth="110"
                           AutomationProperties.AutomationId="Inspector_Layer" />
+            </StackPanel>
+            <!-- Prefab の行（インスタンスを選んでいるときだけ）。Open は Prefab Mode、Overrides は上書きの一覧ができるまで押せない。
+                 ヘッダの Grid は DataContext がヘッダなので、Inspector の ViewModel は外側の Grid から引く。 -->
+            <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,6,0,0"
+                        DataContext="{Binding DataContext.PrefabHeader, RelativeSource={RelativeSource AncestorType=Grid, AncestorLevel=2}}"
+                        AutomationProperties.AutomationId="Inspector_Prefab">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="Prefab" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextColorBrush}" />
+                <Button Content="Open" Command="{Binding OpenCommand}" Padding="8,1" Margin="0,0,4,0"
+                        AutomationProperties.AutomationId="Inspector_Prefab_Open" />
+                <Button Content="Select" Command="{Binding SelectCommand}" Padding="8,1" Margin="0,0,4,0"
+                        AutomationProperties.AutomationId="Inspector_Prefab_Select" />
+                <Button Content="Overrides" Command="{Binding OverridesCommand}" Padding="8,1"
+                        AutomationProperties.AutomationId="Inspector_Prefab_Overrides" />
             </StackPanel>
         </Grid>
 

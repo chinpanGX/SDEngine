@@ -13,49 +13,106 @@ public class PrefabUiTests
 
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(90);
 
+    private static string Assets => Path.Combine(BuildOutput.RepositoryRoot, "Assets");
+
     [GpuDesktopFact]
     public void AnEntityDroppedOnTheProject_AppearsAsAPrefabInTheList()
     {
-        var assets = Path.Combine(BuildOutput.RepositoryRoot, "Assets");
-        var before = Directory.GetFiles(assets, "Cube*.prefab*", SearchOption.AllDirectories).ToHashSet();
-        Assert.DoesNotContain(Path.Combine(assets, "Cube.prefab"), before);
+        var before = ExistingCubePrefabs();
         try
         {
             using var app = EditorApp.LaunchWithGpuRuntimeAndDropHook(Scene);
-            Assert.NotNull(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Items")));
-            Assert.Null(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Item:Assets/Cube.prefab")));
-
-            // 接続のときの全体送りが終わってから落とす。その前に作ると、インスタンスの入ったシーンが全体送りで行き、ランタイムが断る
-            // （ランタイムは、まだ Prefab を展開しない。終わったあとの作成は、エンティティごとの編集として届く）。
-            app.ObserveText("Status.Connection", until: "Runtime: Connected", s_wait);
-
-            // シーンを読み終わるまでは、エンティティが無い（NoAsset）。Project のタブが裏にあるあいだは、落とし先が画面に無い（NoTarget）ので、
-            // タブを表に出す。そろったら、Project の一覧が受ける。
-            var deadline = DateTime.UtcNow + s_wait;
-            string effect;
-            do
-            {
-                RenderGraphViewerAppExtensions.ShowPanelTab(app, "Project");
-                effect = app.DropCommand("Project_Items entity:Cube");
-                Assert.True(DateTime.UtcNow < deadline, $"エンティティを Project に落とせなかった: {effect}");
-            }
-            while (effect is "effect=NoAsset" or "effect=NoTarget");
-            Assert.DoesNotContain(effect, new[] { "effect=None", "effect=NoDropTarget" });
-
-            var item = app.WaitForElementAnywhere("Project_Item:Assets/Cube.prefab", s_wait);
-            Assert.True(
-                item is not null,
-                $"一覧に Prefab が出ない（{effect}）。できたファイル: {string.Join(", ", Directory.GetFiles(assets, "Cube*.prefab*", SearchOption.AllDirectories).Except(before))}");
-            Assert.True(File.Exists(Path.Combine(assets, "Cube.prefab")));
-            Assert.True(File.Exists(Path.Combine(assets, "Cube.prefab.meta")));
+            CreateCubePrefab(app, before);
             app.CloseNormally();
         }
         finally
         {
-            foreach (var created in Directory.GetFiles(assets, "Cube*.prefab*", SearchOption.AllDirectories).Except(before))
-            {
-                File.Delete(created);
-            }
+            DeleteCreated(before);
         }
+    }
+
+    // インスタンスの表示（L2）:Prefab を Hierarchy へ落とすと、置いたインスタンスの根が選ばれ、Inspector に Prefab の行が出る。
+    [GpuDesktopFact]
+    public void SelectingAnInstance_ShowsOpenSelectOverridesInTheInspector()
+    {
+        var before = ExistingCubePrefabs();
+        try
+        {
+            using var app = EditorApp.LaunchWithGpuRuntimeAndDropHook(Scene);
+            CreateCubePrefab(app, before);
+            Assert.Null(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Inspector_Prefab_Open")));
+
+            var deadline = DateTime.UtcNow + s_wait;
+            string effect;
+            do
+            {
+                effect = app.DropCommand("HierarchyList Assets/Cube.prefab");
+                Assert.True(DateTime.UtcNow < deadline, $"Prefab を Hierarchy に落とせなかった: {effect}");
+            }
+            while (effect is "effect=None" or "effect=NoAsset" or "effect=NoTarget");
+            Assert.NotEqual("effect=NoDropTarget", effect);
+
+            var open = app.WaitForElementAnywhere("Inspector_Prefab_Open", s_wait);
+            var select = app.WaitForElementAnywhere("Inspector_Prefab_Select", s_wait);
+            var overrides = app.WaitForElementAnywhere("Inspector_Prefab_Overrides", s_wait);
+            Assert.True(open is not null, $"Inspector に Open が出ない（{effect}）");
+            Assert.NotNull(select);
+            Assert.NotNull(overrides);
+            // Open は Prefab Mode、Overrides は上書きの一覧ができるまで押せない。Select は押せる。
+            Assert.False(open.IsEnabled);
+            Assert.True(select.IsEnabled);
+            Assert.False(overrides.IsEnabled);
+            app.CloseNormally();
+        }
+        finally
+        {
+            DeleteCreated(before);
+        }
+    }
+
+    private static HashSet<string> ExistingCubePrefabs()
+    {
+        var before = Directory.GetFiles(Assets, "Cube*.prefab*", SearchOption.AllDirectories).ToHashSet();
+        Assert.DoesNotContain(Path.Combine(Assets, "Cube.prefab"), before);
+        return before;
+    }
+
+    private static void DeleteCreated(HashSet<string> before)
+    {
+        foreach (var created in Directory.GetFiles(Assets, "Cube*.prefab*", SearchOption.AllDirectories).Except(before))
+        {
+            File.Delete(created);
+        }
+    }
+
+    // エンティティ Cube を Project の一覧へ落として、Assets/Cube.prefab を作る。一覧に出るまで待つ。
+    private static void CreateCubePrefab(EditorApp app, HashSet<string> before)
+    {
+        Assert.NotNull(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Items")));
+        Assert.Null(app.MainWindow.FindFirstDescendant(cf => cf.ByAutomationId("Project_Item:Assets/Cube.prefab")));
+
+        // 接続のときの全体送りが終わってから落とす。その前に作ると、インスタンスの入ったシーンが全体送りで行き、ランタイムが断る
+        // （ランタイムは、まだ Prefab を展開しない。終わったあとの作成は、エンティティごとの編集として届く）。
+        app.ObserveText("Status.Connection", until: "Runtime: Connected", s_wait);
+
+        // シーンを読み終わるまでは、エンティティが無い（NoAsset）。Project のタブが裏にあるあいだは、落とし先が画面に無い（NoTarget）ので、
+        // タブを表に出す。そろったら、Project の一覧が受ける。
+        var deadline = DateTime.UtcNow + s_wait;
+        string effect;
+        do
+        {
+            RenderGraphViewerAppExtensions.ShowPanelTab(app, "Project");
+            effect = app.DropCommand("Project_Items entity:Cube");
+            Assert.True(DateTime.UtcNow < deadline, $"エンティティを Project に落とせなかった: {effect}");
+        }
+        while (effect is "effect=NoAsset" or "effect=NoTarget");
+        Assert.DoesNotContain(effect, new[] { "effect=None", "effect=NoDropTarget" });
+
+        var item = app.WaitForElementAnywhere("Project_Item:Assets/Cube.prefab", s_wait);
+        Assert.True(
+            item is not null,
+            $"一覧に Prefab が出ない（{effect}）。できたファイル: {string.Join(", ", Directory.GetFiles(Assets, "Cube*.prefab*", SearchOption.AllDirectories).Except(before))}");
+        Assert.True(File.Exists(Path.Combine(Assets, "Cube.prefab")));
+        Assert.True(File.Exists(Path.Combine(Assets, "Cube.prefab.meta")));
     }
 }

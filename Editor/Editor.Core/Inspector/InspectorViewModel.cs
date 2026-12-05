@@ -5,6 +5,7 @@ using SDEngine.Editor.Core.Inspector.Material;
 using SDEngine.Editor.Core.Inspector.RenderPipeline;
 using SDEngine.Editor.Core.Inspector.Volume;
 using SDEngine.Editor.Core.Platform;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
@@ -28,6 +29,8 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     private readonly AssetReferenceCatalog? _assets;
     private readonly MaterialStore? _materials;
     private readonly AssetSelectionService? _assetSelection;
+    private readonly Func<string, string?>? _prefabPathOfGuid;
+    private PrefabHeaderViewModel? _prefabHeader;
     private MaterialInspectorViewModelBase? _material;
     private AssetInfoInspectorViewModel? _assetInfo;
     private EntityId? _targetId;
@@ -44,13 +47,15 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     /// <param name="browser">コンポーネントのヘルプ（?）を開くブラウザ。null のときはヘルプを無効にする。</param>
     /// <param name="profiles">開いている Volume Profile の置き場。null のときは、Volume は型情報からの自動表示になる。</param>
     /// <param name="assets">アセット参照の欄が名前と選択リストを引く窓口。null のときは、名前を引けず、選択リストは None だけになる。</param>
+    /// <param name="prefabPathOfGuid">Prefab の GUID（32 桁）からプロジェクトのパスを引く。null のときは、Prefab の行の Select を押せない。</param>
     public InspectorViewModel(
         SceneDocument scene, SelectionService selection, UndoStack undo, SchemaDocument schema, IExternalBrowser? browser = null,
         VolumeProfileStore? profiles = null, AssetReferenceCatalog? assets = null, MaterialStore? materials = null,
         AssetSelectionService? assetSelection = null, Func<string, RenderPipelineAssetDocument?>? pipelineOpener = null,
         Func<string, int, MToonMaterialInspectorViewModel?>? mtoonOpener = null,
-        PlayValueStore? playValues = null)
+        PlayValueStore? playValues = null, Func<string, string?>? prefabPathOfGuid = null)
     {
+        _prefabPathOfGuid = prefabPathOfGuid;
         _mtoonOpener = mtoonOpener;
         _pipelineOpener = pipelineOpener;
         _playValues = playValues;
@@ -126,6 +131,13 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
     {
         get => _header;
         private set => SetProperty(ref _header, value);
+    }
+
+    /// <summary>ヘッダの下の Prefab の行。インスタンス（根か中）を 1 つ選んでいるときだけ入る。</summary>
+    public PrefabHeaderViewModel? PrefabHeader
+    {
+        get => _prefabHeader;
+        private set => SetProperty(ref _prefabHeader, value);
     }
 
     /// <summary>EntityInfo 以外のコンポーネント（型情報にあるもの）。コンポーネントの欄の画面が使う。</summary>
@@ -287,6 +299,10 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
             {
                 created = new SceneAssetInspectorViewModel(path);
             }
+            else if (PrefabInstantiator.IsPrefabPath(path))
+            {
+                created = new PrefabAssetInspectorViewModel(path);
+            }
             else if (path.EndsWith(".volumeprofile", StringComparison.OrdinalIgnoreCase) && _profiles?.Find(path) is { } profile)
             {
                 created = new VolumeProfileAssetInspectorViewModel(path, profile, _undo, _schema, _browser, _assets);
@@ -330,6 +346,9 @@ public sealed class InspectorViewModel : ObservableObject, IDisposable
         IsMultiSelection = ids.Count >= 2;
         MultiSelectionMessage = ids.Count >= 2 ? $"{ids.Count} 個のオブジェクトを選択中。複数の同時編集には対応しない" : null;
         Header = single is null ? null : new EntityHeaderViewModel(_scene, single.Id, _undo);
+        PrefabHeader = single?.PrefabLink is { } link
+            ? new PrefabHeaderViewModel(link.Instance.SourcePrefab, _prefabPathOfGuid, _assetSelection)
+            : null;
         Components = single is null ? NoComponents : BuildComponents(single);
         oldHeader?.Dispose();
         DisposeComponents(oldComponents);
