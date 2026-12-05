@@ -65,6 +65,8 @@ if ($env:SDENGINE_FORCE_NO_RAYTRACING -eq '1') { $rtSkipReason = 'SDENGINE_FORCE
 
 # The toon outline scenes use model variants that are generated, not tracked.
 & pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-ToonOutlineVariants.ps1') *> $null
+# The MToon visual items use model variants (a .meta with vrmMaterialOverrides) that are generated, not tracked.
+& pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-VisualMtoonVariants.ps1') *> $null
 
 New-Item -ItemType Directory -Force (Split-Path $resultPath) | Out-Null
 $results = New-Object System.Collections.Generic.List[string]
