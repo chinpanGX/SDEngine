@@ -25,6 +25,9 @@ public sealed class EditorSettingsPaths
     /// <summary>Game View のツールバーの選択（Aspect、Res、Stats）のファイル。</summary>
     public string GameViewFile => Path.Combine(Directory, "GameView.json");
 
+    /// <summary>Project パネルの表示の設定（アイコンの大きさ）のファイル。</summary>
+    public string ProjectFile => Path.Combine(Directory, "Project.json");
+
     /// <summary>Editor.exe の引数から作る。実行ファイル自身の名前は含めない。ほかの引数は無視する。</summary>
     /// <exception cref="ArgumentException">`--settings-dir` の次にフォルダが無い。</exception>
     public static EditorSettingsPaths FromArgs(IReadOnlyList<string> args)

@@ -8,6 +8,7 @@
              mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ProjectViewModel}"
              AutomationProperties.AutomationId="Panel_Project">
     <!-- Project（FR-PRJ-01）。左: フォルダツリー。右: 上にパンくず、右端に検索欄（FR-PRJ-07）、下にアイコンと名前の一覧。
+         一覧の下のスライダーで、アイコンの大きさを変える。左端では、1 行に 1 アセットの一覧になる。
          木の見た目（字下げ、縦の補助線、開閉の矢印、選択とホバーの色）はテーマの TreeViewItem のスタイル。アイコンの UI Automation の名前は種類（IconKey）。
          サムネイルは作らない（D-SCOPE-11）。色はテーマのキーを使う（FR-EDT-06）。字形は AssetIcons.xaml（AssetIconConverter が引く）。 -->
     <UserControl.Resources>
@@ -59,6 +60,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <ItemsControl Grid.Row="0" ItemsSource="{Binding Breadcrumbs}" Margin="4"
@@ -112,11 +114,29 @@
                      Background="{DynamicResource InputBackgroundBrush}" BorderThickness="0"
                      Foreground="{DynamicResource TextColorBrush}"
                      AutomationProperties.AutomationId="Project_Items">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
+                <ListBox.Style>
+                    <!-- 並べ方: アイコンの表示は折り返し、一覧の表示は縦に 1 行ずつ（仮想化）。 -->
+                    <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                        <Setter Property="ItemsPanel">
+                            <Setter.Value>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsListMode}" Value="True">
+                                <Setter Property="ItemsPanel">
+                                    <Setter.Value>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListBox.Style>
                 <ListBox.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="Create" AutomationProperties.AutomationId="Project_Create">
@@ -131,16 +151,21 @@
                 </ListBox.ContextMenu>
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:AssetItemViewModel}">
-                        <StackPanel Width="72" Margin="2" ToolTip="{Binding RelativePath}"
-                                    AutomationProperties.AutomationId="{Binding RelativePath, StringFormat='Project_Item:{0}'}"
-                                    AutomationProperties.Name="{Binding Name}">
-                            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center"
+                        <!-- アイコンの表示: 上にアイコン、下に名前。項目の幅とアイコンの字の大きさは、スライダーの値。
+                             幅の下限は、小さいアイコンでも名前が読めるように置く。一覧の表示は、下のトリガーで横に並べ替える。 -->
+                        <DockPanel x:Name="ItemRoot" Margin="2" MinWidth="64" ToolTip="{Binding RelativePath}"
+                                   Width="{Binding DataContext.IconSize, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                   AutomationProperties.AutomationId="{Binding RelativePath, StringFormat='Project_Item:{0}'}"
+                                   AutomationProperties.Name="{Binding Name}">
+                            <TextBlock x:Name="ItemIcon" DockPanel.Dock="Top" FontFamily="{StaticResource IconFont}" HorizontalAlignment="Center"
+                                       FontSize="{Binding DataContext.IconSize, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                        Text="{Binding IconKey, Converter={x:Static local:AssetIconConverter.Instance}}"
                                        Foreground="{DynamicResource SubTextColorBrush}"
                                        AutomationProperties.AutomationId="ProjectItemIcon" AutomationProperties.Name="{Binding IconKey}" />
                             <Grid>
                                 <!-- 名前の編集（F2、右クリック > Rename。FR-PRJ-05）。Enter で確定、Esc でやめる。フォーカスが外れたら確定する（Unity と同じ）。 -->
-                                <TextBlock Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis">
+                                <TextBlock x:Name="ItemName" Text="{Binding Name}" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Style.Triggers>
@@ -151,16 +176,37 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                                <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center"
+                                <TextBox x:Name="RenameBox" Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center"
                                          Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibility}}"
                                          IsVisibleChanged="OnRenameBoxVisibleChanged" PreviewKeyDown="OnRenameBoxKeyDown"
                                          LostKeyboardFocus="OnRenameBoxLostFocus"
                                          AutomationProperties.AutomationId="Project_RenameBox" />
                             </Grid>
-                        </StackPanel>
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <!-- 一覧の表示: 小さいアイコンと名前を 1 行に並べる。リネームの欄は同じものを使う。 -->
+                            <DataTrigger Binding="{Binding DataContext.IsListMode, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                <Setter TargetName="ItemRoot" Property="Width" Value="NaN" />
+                                <Setter TargetName="ItemRoot" Property="MinWidth" Value="0" />
+                                <Setter TargetName="ItemIcon" Property="DockPanel.Dock" Value="Left" />
+                                <Setter TargetName="ItemIcon" Property="FontSize" Value="16" />
+                                <Setter TargetName="ItemIcon" Property="Margin" Value="0,0,4,0" />
+                                <Setter TargetName="ItemIcon" Property="VerticalAlignment" Value="Center" />
+                                <Setter TargetName="ItemName" Property="TextAlignment" Value="Left" />
+                                <Setter TargetName="RenameBox" Property="TextAlignment" Value="Left" />
+                                <Setter TargetName="RenameBox" Property="MinWidth" Value="160" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+
+            <!-- アイコンの大きさ（1 px ごと）。左端は一覧の表示。値は設定のフォルダに覚えておく。 -->
+            <Slider Grid.Row="2" Width="120" Margin="4,2" HorizontalAlignment="Right"
+                    Minimum="{x:Static vm:ProjectViewModel.MinIconSize}" Maximum="{x:Static vm:ProjectViewModel.MaxIconSize}"
+                    SmallChange="1" LargeChange="8" TickFrequency="1" IsSnapToTickEnabled="True"
+                    Value="{Binding IconSize}" ToolTip="アイコンの大きさ。左端で一覧の表示"
+                    Style="{DynamicResource ThemedSlider}" AutomationProperties.AutomationId="Project_IconSize" />
         </Grid>
     </Grid>
 </UserControl>

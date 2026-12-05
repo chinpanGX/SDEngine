@@ -21,12 +21,20 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// <summary>リポジトリの直下にある、アセットのフォルダ。</summary>
     public const string DefaultRoot = "Assets";
 
+    /// <summary>アイコンの大きさの下の端（px）。この大きさでは、一覧の表示になる。</summary>
+    public const double MinIconSize = 32;
+
+    /// <summary>アイコンの大きさの上の端（px）。</summary>
+    public const double MaxIconSize = 96;
+
     private readonly IAssetFileSystem _fileSystem;
     private readonly AssetDatabase? _database;
     private readonly LogStore? _logs;
     private readonly Dictionary<string, FolderNodeViewModel> _nodes = new(StringComparer.Ordinal);
     private string _searchText = string.Empty;
     private IReadOnlyList<string>? _allFiles;
+    private readonly string? _settingsFile;
+    private double _iconSize = ProjectViewSettings.DefaultIconSize;
 
     [ObservableProperty]
     private FolderNodeViewModel? _selectedFolder;
@@ -40,15 +48,55 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// <param name="root">ツリーの根（リポジトリの直下からの相対パス）。</param>
     /// <param name="database">リネームと移動の窓口（<c>.meta</c> も一緒に動かす）。無いときは、リネームと移動は何もしない。</param>
     /// <param name="logs">行き先に同じ名前があるときなどの警告の出し先（Console）。</param>
-    public ProjectViewModel(IAssetFileSystem fileSystem, string root = DefaultRoot, AssetDatabase? database = null, LogStore? logs = null)
+    /// <param name="settingsFile">アイコンの大きさを覚えておくファイル（<c>Project.json</c>）。null なら読み書きしない。</param>
+    public ProjectViewModel(
+        IAssetFileSystem fileSystem, string root = DefaultRoot, AssetDatabase? database = null, LogStore? logs = null,
+        string? settingsFile = null)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         _fileSystem = fileSystem;
         _database = database;
         _logs = logs;
+        _settingsFile = settingsFile;
+        _iconSize = NormalizeIconSize(ProjectViewSettings.Load(settingsFile));
         Root = root;
         NavigateCommand = new RelayCommand<string>(Navigate);
         Refresh();
+    }
+
+    /// <summary>
+    /// アセット一覧のアイコンの大きさ（px）。スライダーの値。1 px の整数に丸め、<see cref="MinIconSize"/>〜<see cref="MaxIconSize"/> に寄せて持つ。
+    /// 変えたら、設定のファイルに書く。
+    /// </summary>
+    public double IconSize
+    {
+        get => _iconSize;
+        set
+        {
+            var size = NormalizeIconSize(value);
+            if (size == _iconSize)
+            {
+                return;
+            }
+            var wasListMode = IsListMode;
+            _iconSize = size;
+            OnPropertyChanged();
+            if (wasListMode != IsListMode)
+            {
+                OnPropertyChanged(nameof(IsListMode));
+            }
+            ProjectViewSettings.Save(_settingsFile, size);
+        }
+    }
+
+    /// <summary>1 行に 1 アセットの一覧で出すか。スライダーが左端（<see cref="MinIconSize"/>）のときだけ true。</summary>
+    public bool IsListMode => _iconSize <= MinIconSize;
+
+    private static double NormalizeIconSize(double value)
+    {
+        return double.IsNaN(value)
+            ? ProjectViewSettings.DefaultIconSize
+            : Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), MinIconSize, MaxIconSize);
     }
 
     /// <summary>ツリーの根のパス（<c>Assets</c>）。</summary>

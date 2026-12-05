@@ -249,7 +249,7 @@ public partial class MainWindow : Window
         // Project:リポジトリ直下の Assets/ を読む。ランタイムの接続には依存しない。
         // リポジトリが見つからないとき（配置して動かすなど）は、空の Project のまま（引数の無いコンストラクタ）。
         // GUID と .meta:起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
-        var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs) : new ProjectViewModel();
+        var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs, paths.ProjectFile) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
         // Create:エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
         AssetFactory? assetFactory = null;
@@ -371,9 +371,9 @@ public partial class MainWindow : Window
         return database;
     }
 
-    private static ProjectViewModel CreateProject(string repositoryRoot, AssetDatabase database, LogStore logs)
+    private static ProjectViewModel CreateProject(string repositoryRoot, AssetDatabase database, LogStore logs, string settingsFile)
     {
-        return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs);
+        return new ProjectViewModel(new PhysicalAssetFileSystem(repositoryRoot), ProjectViewModel.DefaultRoot, database, logs, settingsFile);
     }
 
     /// <summary>
