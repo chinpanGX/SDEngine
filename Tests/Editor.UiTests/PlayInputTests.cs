@@ -64,7 +64,7 @@ public sealed class PlayInputTests
         app.CloseNormally();
     }
 
-    private static void SelectGameTab(EditorApp app)
+    internal static void SelectGameTab(EditorApp app)
     {
         var tab = app.MainWindow.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.TabItem))
             .FirstOrDefault(item => item.FindFirstDescendant(cf => cf.ByName("Game")) is not null)
@@ -100,7 +100,7 @@ public sealed class PlayInputTests
             });
     }
 
-    private static void WaitUntil(Func<bool> condition, string what)
+    internal static void WaitUntil(Func<bool> condition, string what)
     {
         var deadline = DateTime.UtcNow + s_timeout;
         while (DateTime.UtcNow < deadline)

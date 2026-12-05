@@ -116,10 +116,10 @@
                         <TextBlock Grid.Column="2" Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold"
                                    AutomationProperties.Name="{Binding DisplayName}"
                                    AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Header}" />
-                        <Button Grid.Column="3" Style="{DynamicResource HeaderIconButton}" Content="help" Command="{Binding OpenHelpCommand}"
+                        <Button Grid.Column="3" Style="{DynamicResource HeaderIconButton}" Content="&#xE887;" Command="{Binding OpenHelpCommand}"
                                 ToolTip="Open Reference" AutomationProperties.Name="Help"
                                 AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Help}" />
-                        <Button Grid.Column="4" Style="{DynamicResource HeaderIconButton}" Content="more_vert" Click="OnOverrideMenuClick"
+                        <Button Grid.Column="4" Style="{DynamicResource HeaderIconButton}" Content="&#xE5D4;" Click="OnOverrideMenuClick"
                                 ToolTip="Menu" AutomationProperties.Name="Menu"
                                 AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Menu}">
                             <Button.ContextMenu>

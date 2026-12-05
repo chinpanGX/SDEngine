@@ -21,6 +21,7 @@
             <volume:VolumeEditorView />
         </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <!-- アイコンはコードポイントで書く（WPF はこのフォントの合字を組まず、名前で書くと 1 文字ずつ出る）。help は E887、more_vert は E5D4 -->
         <FontFamily x:Key="HeaderIconFont">/Fonts/#Material Symbols Outlined</FontFamily>
 
         <Style x:Key="HeaderIconButton" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
@@ -78,9 +79,9 @@
                           ToolTip="Enabled" AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Enabled}" />
                 <TextBlock Grid.Column="2" Text="{Binding DisplayName}" VerticalAlignment="Center" FontWeight="SemiBold"
                            AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Header}" />
-                <Button Grid.Column="3" Style="{StaticResource HeaderIconButton}" Content="help" Command="{Binding OpenHelpCommand}"
+                <Button Grid.Column="3" Style="{StaticResource HeaderIconButton}" Content="&#xE887;" Command="{Binding OpenHelpCommand}"
                         ToolTip="Open Reference" AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Help}" AutomationProperties.Name="Help" />
-                <Button Grid.Column="4" Style="{StaticResource HeaderIconButton}" Content="more_vert" Click="OnMenuClick"
+                <Button Grid.Column="4" Style="{StaticResource HeaderIconButton}" Content="&#xE5D4;" Click="OnMenuClick"
                         ToolTip="Menu" AutomationProperties.AutomationId="{Binding TypeName, StringFormat=Inspector.{0}.Menu}" AutomationProperties.Name="Menu">
                     <Button.ContextMenu>
                         <ContextMenu>

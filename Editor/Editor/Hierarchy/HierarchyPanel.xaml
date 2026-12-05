@@ -9,12 +9,15 @@
              AutomationProperties.AutomationId="Panel_Hierarchy">
     <!-- Hierarchy（FR-HIE-01）。上の行: 作成メニューのボタン（FR-HIE-03。押すと最上位に作る項目を出す。右クリックのメニューの Create は、右クリックした行の子に作る）と検索欄（名前の部分一致だけの最小の形。FR-HIE-06 が広げる）。
          下: 見えている行だけを平らに並べた ListBox（VirtualizingStackPanel の Recycling で仮想化する）。字下げは Depth。
-         選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの ListBoxItem のスタイルを土台にする）。
+         選択は ViewModel が持つので、ListBoxItem.IsSelected は一方向で結ぶ（code-behind の ItemContainerStyle。テーマの木の行のスタイル TreeRowItem を土台にする。選択とホバーは、塗りと左端の帯で示す）。
          マウスとキーボードは code-behind が ViewModel に渡す。行のドラッグ＆ドロップ（FR-HIE-02）も code-behind（落とす位置は上・中・下の 3 つ）。
          名前の入力（FR-HIE-04）は行のテンプレートの RenameBox（Enter か、フォーカスが外れたら確定、Esc は取りやめ）。右クリックのメニューは Create（開くたびに、code-behind が項目を作る）、Rename、Duplicate、Delete。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <!-- 木の見た目: 字下げの所に段ごとの縦の補助線（テーマの TreeGuideBrush）、開閉の矢印（テーマの TreeExpanderToggle）、名前の前に種類のアイコン
+         （行の IconKey を、行のテンプレートのトリガーで Material Symbols Outlined の字形に引く。種類を足すときはトリガーを 1 行足す）。 -->
     <UserControl.Resources>
         <local:DepthIndentConverter x:Key="DepthIndent" />
+        <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
         <local:BoolToHiddenConverter x:Key="BoolToHidden" />
         <BooleanToVisibilityConverter x:Key="BoolToVisible" />
     </UserControl.Resources>
@@ -65,10 +68,16 @@
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:HierarchyRowViewModel}">
-                    <StackPanel Orientation="Horizontal" Margin="{Binding Depth, Converter={StaticResource DepthIndent}}">
+                    <StackPanel Orientation="Horizontal">
+                        <!-- 字下げと縦の補助線。行の上下の余白（1 px）にも伸ばし、上下の行の線とつなぐ。 -->
+                        <Border Width="{Binding Depth, Converter={StaticResource DepthIndent}}" Margin="0,-1" Background="{DynamicResource TreeGuideBrush}" />
                         <ToggleButton x:Name="Expander" Style="{DynamicResource TreeExpanderToggle}"
                                       IsChecked="{Binding IsExpanded, Mode=TwoWay}"
                                       Visibility="{Binding ShowExpander, Converter={StaticResource BoolToHidden}}" />
+                        <!-- 種類のアイコン。既定はコンポーネントで決まらないエンティティ（deployed_code）。UI Automation の名前は IconKey。 -->
+                        <TextBlock x:Name="KindIcon" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="2,0,2,0"
+                                   Text="&#xF720;" Foreground="{DynamicResource SubTextColorBrush}"
+                                   AutomationProperties.AutomationId="HierarchyRowIcon" AutomationProperties.Name="{Binding IconKey}" />
                         <TextBlock x:Name="NameText" Text="{Binding Name}" VerticalAlignment="Center" Margin="2,0,0,0" />
                         <!-- 名前の入力（F2、ダブルクリック、右クリックの Rename。FR-HIE-04）。入力中は IsEditing の行だけに出す。仮想化で入れ物が使い回されても、
                              IsEditing は行の ViewModel が持つので、入力欄は別の行に移らない。TextBox の自分の取り消しは切る（Undo はエディタの履歴だけ。FR-EDT-08）。 -->
@@ -85,6 +94,29 @@
                         <!-- 無効のエンティティ（祖先のどれかが無効も含む）は、補助・無効の文字の色にする（FR-HIE-05）。色は IsActive で決まるので、仮想化で入れ物が使い回されても前の行の色は残らない。 -->
                         <DataTrigger Binding="{Binding IsActive}" Value="False">
                             <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource SubTextColorBrush}" />
+                        </DataTrigger>
+                        <!-- 種類のアイコンの字形。layers、videocam、lightbulb、tune、person、view_in_ar。 -->
+                        <DataTrigger Binding="{Binding IconKey}" Value="Scene">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE53B;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="Camera">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE04B;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="Light">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE0F0;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="Volume">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE429;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="SkinnedMeshRenderer">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE7FD;" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IconKey}" Value="MeshRenderer">
+                            <Setter TargetName="KindIcon" Property="Text" Value="&#xE9FE;" />
+                        </DataTrigger>
+                        <!-- 選択した行は背景が選択の色になるので、アイコンを字の色にして見分けやすくする。 -->
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                            <Setter TargetName="KindIcon" Property="Foreground" Value="{DynamicResource TextColorBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsSceneRow}" Value="True">
                             <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold" />

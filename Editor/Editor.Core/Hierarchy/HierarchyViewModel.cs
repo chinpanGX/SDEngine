@@ -38,7 +38,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         _undo = undo;
         Drop = undo is null ? null : new HierarchyDrop(document, undo);
         Commands = undo is null ? null : new HierarchyCommands(document, selection, undo, this);
-        _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true);
+        _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true) { IconKey = HierarchyRowViewModel.SceneIconKey };
         VisibleRows = new ReadOnlyObservableCollection<HierarchyRowViewModel>(_visible);
 
         RebuildRows();
@@ -321,6 +321,11 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                     structural = true;
                     break;
                 case ComponentAdded or ComponentRemoved:
+                    var changedId = change is ComponentAdded added ? added.Id : ((ComponentRemoved)change).Id;
+                    if (_rows.TryGetValue(changedId, out var changedRow) && _document.Find(changedId) is { } changedEntity)
+                    {
+                        changedRow.IconKey = IconKeyOf(changedEntity);
+                    }
                     structural |= !_query.IsEmpty;   // 検索中は、種類の語で当てはまるかが変わる
                     break;
                 case FieldsChanged { TypeName: EntityInfoView.TypeName } fields:
@@ -414,6 +419,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         var row = new HierarchyRowViewModel(entity.Id, NameOf(entity)) { IsExpanded = entity.Parent is null };
         row.IsSelected = _selection.Selected.Contains(entity.Id);
         row.IsActive = IsActiveWithAncestors(entity);
+        row.IconKey = IconKeyOf(entity);
         row.ExpandedChanged += OnRowExpandedChanged;
         row.EditingStarting += OnRowEditingStarting;
         row.RenameRequested += OnRowRenameRequested;
@@ -519,6 +525,14 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     private string SceneRowName()
     {
         return _document.IsDirty ? _document.DisplayName + "*" : _document.DisplayName;
+    }
+
+    // 種類のアイコンを決めるコンポーネント。前にあるものが先。足すときは、HierarchyPanel.xaml の字形にも 1 行足す。
+    private static readonly string[] IconComponents = ["Camera", "Light", "Volume", "SkinnedMeshRenderer", "MeshRenderer"];
+
+    private static string IconKeyOf(EntityData entity)
+    {
+        return Array.Find(IconComponents, type => entity.FindComponent(type) is not null) ?? HierarchyRowViewModel.EntityIconKey;
     }
 
     private static string NameOf(EntityData entity)
