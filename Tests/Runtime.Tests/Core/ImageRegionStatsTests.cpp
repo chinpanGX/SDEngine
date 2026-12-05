@@ -57,6 +57,16 @@ TEST_SUITE("ImageRegionStats")
         CHECK_FALSE(SDEngine::EvaluateResponse(0.0, 0.0, expectation).passed);
     }
 
+    TEST_CASE("変わらない期待は、相対の差が閾値以内なら向きによらず PASS")
+    {
+        const SDEngine::ResponseExpectation expectation{.relative_threshold = 0.05f, .is_unchanged = true};
+        CHECK(SDEngine::EvaluateResponse(0.2, 0.205, expectation).passed);
+        CHECK(SDEngine::EvaluateResponse(0.205, 0.2, expectation).passed);
+        CHECK(SDEngine::EvaluateResponse(0.0, 0.0, expectation).passed);
+        CHECK_FALSE(SDEngine::EvaluateResponse(0.2, 0.3, expectation).passed);
+        CHECK_FALSE(SDEngine::EvaluateResponse(0.3, 0.2, expectation).passed);
+    }
+
     TEST_CASE("赤の領域は R の平均だけが残る")
     {
         const auto image = MakeSolidRgba8(4, 4, 255, 0, 0);

@@ -41,7 +41,8 @@ namespace SDEngine
             std::vector<SceneChange> changes;
         };
 
-        // 応答の検査の 1 行。order の順に、領域の値が閾値を超えて増えること。
+        // 応答の検査の 1 行。order の順に、領域の値が閾値を超えて増えること。expect が unchanged なら、
+        // order の先頭の値から、どの値も閾値を超えて変わらないこと。
         struct Response
         {
             std::string region;
@@ -49,6 +50,7 @@ namespace SDEngine
             std::vector<std::string> order;
             ImageRect rect;
             float threshold = 0.0f;
+            bool is_unchanged = false;
         };
 
         struct Plan
@@ -211,6 +213,12 @@ namespace SDEngine
                     {
                         return std::unexpected(std::format("responses の metric を知らない: {}", response.metric));
                     }
+                    const std::string expect = response_json.value("expect", std::string("increase"));
+                    if (expect != "increase" && expect != "unchanged")
+                    {
+                        return std::unexpected(std::format("responses の expect を知らない: {}", expect));
+                    }
+                    response.is_unchanged = expect == "unchanged";
                     if (response.order.size() < 2)
                     {
                         return std::unexpected("responses の order には、variants の名前が 2 つ以上要る");
@@ -431,6 +439,7 @@ namespace SDEngine
         const std::string_view vrt = is_failed ? "fail" : has_new ? "new" : is_stale ? "stale" : "pass";
 
         // 応答の検査。領域の値を order の順に並べ、隣どうしが閾値を超えて増えているかを見る。
+        // unchanged は、どの値も order の先頭（Off）と比べる（隣どうしだと、少しずつの変化を見逃すため）。
         bool is_response_passed = true;
         nlohmann::json responses_json = nlohmann::json::array();
         for (const Response& response : plan->responses)
@@ -447,17 +456,22 @@ namespace SDEngine
                 nlohmann::json value_json = {{"variant", shot.name}, {"value", value}};
                 if (index > 0)
                 {
-                    const ResponseResult result =
-                        EvaluateResponse(previous, value, {.relative_threshold = response.threshold});
+                    const ResponseResult result = EvaluateResponse(
+                        previous, value,
+                        {.relative_threshold = response.threshold, .is_unchanged = response.is_unchanged});
                     is_passed = is_passed && result.passed;
                     value_json["relative_change"] = result.relative_change;
                 }
                 values_json.push_back(std::move(value_json));
-                previous = value;
+                if (index == 0 || !response.is_unchanged)
+                {
+                    previous = value;
+                }
             }
             is_response_passed = is_response_passed && is_passed;
             responses_json.push_back({{"region", response.region},
                                       {"metric", response.metric},
+                                      {"expect", response.is_unchanged ? "unchanged" : "increase"},
                                       {"threshold", response.threshold},
                                       {"passed", is_passed},
                                       {"values", std::move(values_json)}});
