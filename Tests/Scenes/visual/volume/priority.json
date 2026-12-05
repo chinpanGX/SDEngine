@@ -1,0 +1,11 @@
+{
+  "scene": "Tests/Scenes/visual/volume/volume.scene",
+  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/volume/profiles/vignette.volumeprofile"],
+  "variants": [
+    {"name": "low", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/priority/low.volumeprofile\""}, {"file_id": 72, "key": "m_Enabled", "value": 1}, {"file_id": 72, "key": "m_Priority", "value": -1}]},
+    {"name": "high", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/priority/high.volumeprofile\""}, {"file_id": 72, "key": "m_Enabled", "value": 1}, {"file_id": 72, "key": "m_Priority", "value": 1}]}
+  ],
+  "responses": [
+    {"region": "corner", "metric": "luminance_mean", "order": ["high", "low"]}
+  ]
+}

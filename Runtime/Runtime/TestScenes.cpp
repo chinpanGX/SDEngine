@@ -7,6 +7,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <span>
 #include <vector>
 
@@ -75,6 +76,7 @@
 #include "Scene/TimeOfDaySystem.h"
 #include "Scene/Transform.h"
 #include "Scene/TransformSystem.h"
+#include "Scene/Volume.h"
 
 namespace SDEngine
 {
@@ -1090,12 +1092,45 @@ namespace SDEngine
                 }
                 // Volume の m_Profile はパスか GUID（エディタで保存したシーンは GUID）。表にあれば GUID でも引く。
                 const std::optional<Asset::AssetGuid> guid = registry.FindGuid(options.volume_profile);
+                // Volume が 2 つ以上あり、別の Profile をリポジトリ直下からのパスで指していれば、それも読む（Priority
+                // のように、Profile の違う Volume を重ねる項目のため）。Volume が 1 つのシーンは、今までどおり
+                // volume_profile だけを引く。
+                auto loaded = std::make_shared<std::map<std::string, RenderPipeline::VolumeProfile, std::less<>>>();
+                loaded->emplace(options.volume_profile, std::move(*profile));
+                std::vector<std::string> references;
+                scene.ForEach<Scene::Volume>(
+                    [&](Scene::Entity entity) { references.push_back(entity.Read<Scene::Volume>().profile); });
+                if (references.size() < 2)
+                {
+                    references.clear();
+                }
+                for (const std::string& reference : references)
+                {
+                    const std::filesystem::path path = data_directory.parent_path().parent_path() / reference;
+                    if (loaded->contains(reference) || !reference.ends_with(".volumeprofile") ||
+                        !std::filesystem::exists(path))
+                    {
+                        continue;
+                    }
+                    auto other = RenderPipeline::LoadVolumeProfile(path);
+                    if (!other)
+                    {
+                        LogError(std::format("Volume Profile を読めない（{} 行目）: {}", other.error().line,
+                                             other.error().message));
+                        return std::unexpected(E_FAIL);
+                    }
+                    loaded->emplace(reference, std::move(*other));
+                }
                 // extract はこの関数より長く残るので、Profile は関数に持たせる。
                 extract.volume_profiles = [reference = std::string(options.volume_profile),
                                            guid_text = guid ? guid->ToString() : std::string(),
-                                           loaded = std::make_shared<const RenderPipeline::VolumeProfile>(
-                                               std::move(*profile))](std::string_view asked) {
-                    return asked == reference || (!guid_text.empty() && asked == guid_text) ? loaded.get() : nullptr;
+                                           loaded](std::string_view asked) -> const RenderPipeline::VolumeProfile* {
+                    if (!guid_text.empty() && asked == guid_text)
+                    {
+                        asked = reference;
+                    }
+                    const auto found = loaded->find(asked);
+                    return found != loaded->end() ? &found->second : nullptr;
                 };
             }
             // 環境光は、環境光の設定が ECS に入るまでの仮の値（基準の画像を作ったときの値）。
