@@ -12,6 +12,8 @@ public sealed class ThemeColorTests
         { "InputBackground", "#2A2A2A" }, { "BorderColor", "#1A1A1A" },
         { "TextColor", "#D2D2D2" }, { "SubTextColor", "#A8A8A8" },
         { "SelectionBackground", "#2C5D87" }, { "HoverBackground", "#4A4A4A" },
+        // 再生中の色づけ（Playmode tint）。黒、不透明度 20 %。
+        { "PlaymodeTint", "#33000000" },
     };
 
     [Theory]

@@ -4,6 +4,7 @@
         xmlns:avalon="https://github.com/Dirkster99/AvalonDock"
         xmlns:local="clr-namespace:SDEngine.Editor"
         xmlns:shell="clr-namespace:SDEngine.Editor.Core.Shell;assembly=Editor.Core"
+        xmlns:themes="clr-namespace:SDEngine.Editor.Themes"
         Title="SDEngine Editor" Height="720" Width="1280"
         AutomationProperties.AutomationId="MainWindow">
     <Window.Resources>
@@ -39,7 +40,8 @@
         </Style>
     </Window.Resources>
 
-    <DockPanel>
+    <Grid>
+    <DockPanel x:Name="RootPanel">
         <Menu DockPanel.Dock="Top" ItemsSource="{Binding Menu.Items}"
               ItemContainerStyle="{StaticResource MenuEntryStyle}"
               AutomationProperties.AutomationId="MainMenu" />
@@ -106,10 +108,12 @@
                 </RadioButton>
                 <Separator />
                 <Button Style="{StaticResource ToolButton}" ToolTip="Play" Command="{Binding Toolbar.Playback.PlayCommand}"
+                        themes:ToolHighlight.IsOn="{Binding Toolbar.Playback.IsPlayHighlighted}"
                         AutomationProperties.AutomationId="Playback.Play" AutomationProperties.Name="Play">
                     <TextBlock Style="{StaticResource IconText}" Text="&#xE037;" />
                 </Button>
                 <Button Style="{StaticResource ToolButton}" ToolTip="Pause" Command="{Binding Toolbar.Playback.PauseCommand}"
+                        themes:ToolHighlight.IsOn="{Binding Toolbar.Playback.IsPauseHighlighted}"
                         AutomationProperties.AutomationId="Playback.Pause" AutomationProperties.Name="Pause">
                     <TextBlock Style="{StaticResource IconText}" Text="&#xE034;" />
                 </Button>
@@ -153,4 +157,7 @@
 
         <avalon:DockingManager x:Name="DockManager" AutomationProperties.AutomationId="DockManager" />
     </DockPanel>
+    <!-- 再生中と一時停止中に、ウィンドウの中身の全体に重ねる色。入力は通す。浮いたパネルにはコードから同じ色を重ねる -->
+    <themes:PlayTintLayer x:Name="PlayTint" IsActive="{Binding Toolbar.Playback.IsPlayTintVisible}" />
+    </Grid>
 </Window>

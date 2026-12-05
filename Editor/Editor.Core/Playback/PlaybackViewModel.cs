@@ -81,6 +81,15 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
     /// <summary>ランタイムが確認した再生の状態（<c>stopped</c> / <c>playing</c> / <c>paused</c>）。</summary>
     public string State => _state;
 
+    /// <summary>再生中と一時停止中に真。エディタに再生中の色を重ねる。</summary>
+    public bool IsPlayTintVisible => _state != Stopped;
+
+    /// <summary>再生中に真。再生ボタンを塗る。</summary>
+    public bool IsPlayHighlighted => _state == Playing;
+
+    /// <summary>一時停止中に真。一時停止ボタンを塗る。</summary>
+    public bool IsPauseHighlighted => _state == Paused;
+
     /// <summary>Time Scale（0〜4、既定 1）。範囲の外は丸める。数でない値は無視する。変わったら <c>SetTimeScale</c> を送る。</summary>
     public double TimeScale
     {
@@ -126,6 +135,9 @@ public sealed class PlaybackViewModel : ObservableObject, IPlaybackControls
         }
         if (SetProperty(ref _state, state, nameof(State)))
         {
+            OnPropertyChanged(nameof(IsPlayTintVisible));
+            OnPropertyChanged(nameof(IsPlayHighlighted));
+            OnPropertyChanged(nameof(IsPauseHighlighted));
             if (_sync is not null)
             {
                 _sync.PlayState = state;

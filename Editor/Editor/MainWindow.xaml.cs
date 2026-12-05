@@ -301,17 +301,18 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
+        PlayTint.AttachToFloatingWindows(DockManager);
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);
-        if (TestDockHook.IsRequested() && Content is System.Windows.Controls.DockPanel root)
+        if (TestDockHook.IsRequested())
         {
             var hook = TestDockHook.Create(DockManager);
             System.Windows.Controls.DockPanel.SetDock(hook, System.Windows.Controls.Dock.Top);
-            root.Children.Insert(0, hook);
+            RootPanel.Children.Insert(0, hook);
         }
         // Project の一覧からのドロップを、マウスを使わずに起こす入口（UI テスト用）。
-        if (TestDropHook.IsRequested() && database is not null && Content is System.Windows.Controls.DockPanel dropRoot)
+        if (TestDropHook.IsRequested() && database is not null)
         {
             var dropHook = TestDropHook.Create(
                 this,
@@ -319,7 +320,7 @@ public partial class MainWindow : Window
                     ? new AssetDragData(guid, fileId ?? AssetDragData.MainAssetFileId, resolved)
                     : null);
             System.Windows.Controls.DockPanel.SetDock(dropHook, System.Windows.Controls.Dock.Top);
-            dropRoot.Children.Insert(0, dropHook);
+            RootPanel.Children.Insert(0, dropHook);
         }
 
         // タイトルの未保存マーク（*）と、File メニューのキー（Unity と同じ）。

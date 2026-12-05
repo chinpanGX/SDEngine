@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:themes="clr-namespace:SDEngine.Editor.Themes">
     <!-- 暗黙のスタイル。色は DarkTheme.xaml のキーだけを DynamicResource で使う（FR-EDT-06）。
          DarkTheme.xaml と同じ辞書に読み込まれる（ThemeResources.Load）。 -->
 
@@ -192,6 +193,13 @@
     <Style x:Key="{x:Static ToolBar.ButtonStyleKey}" TargetType="Button" BasedOn="{StaticResource ThemedButton}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
+        <Style.Triggers>
+            <!-- 今の状態を表すボタン（再生中の再生ボタンなど）は、選択の青で塗る。UI Automation からは ItemStatus で読める -->
+            <Trigger Property="themes:ToolHighlight.IsOn" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SelectionBackgroundBrush}" />
+                <Setter Property="AutomationProperties.ItemStatus" Value="{x:Static themes:ToolHighlight.StatusText}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="{x:Static ToolBar.ToggleButtonStyleKey}" TargetType="ToggleButton" BasedOn="{StaticResource ThemedToggleButton}">
         <Setter Property="Background" Value="Transparent" />

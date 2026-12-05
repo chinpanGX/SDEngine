@@ -1,6 +1,8 @@
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SDEngine.Editor.Layout;
 using SDEngine.Editor.Themes;
 using Xunit;
@@ -55,15 +57,33 @@ public sealed class ThemeBrushTests
 
     private static readonly object ApplicationLock = new();
 
-    /// <summary>pack の URI（テーマの XAML）を読むには、プロセスに Application が要る。1 つだけ作り、以降のテストで使う。</summary>
+    /// <summary>
+    /// pack の URI（テーマの XAML）を読むには、プロセスに Application が要る。1 つだけ作り、以降のテストで使う。
+    /// メッセージを回し続ける専用のスレッドで作る。AvalonDock は、ウィンドウの中の DockingManager を読み込むときに、
+    /// Application の Dispatcher に処理を頼んで終わるまで待つので、テストのスレッドで作ると、そのスレッドが終わったあとに止まる。
+    /// </summary>
     internal static void EnsureApplication()
     {
         lock (ApplicationLock)
         {
-            if (Application.Current is null)
+            if (Application.Current is not null)
+            {
+                return;
+            }
+
+            using var created = new ManualResetEventSlim();
+            var thread = new Thread(() =>
             {
                 _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            }
+                created.Set();
+                Dispatcher.Run();
+            })
+            {
+                IsBackground = true,
+            };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            created.Wait();
         }
     }
 

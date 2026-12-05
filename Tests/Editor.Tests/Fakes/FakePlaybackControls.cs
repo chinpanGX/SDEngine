@@ -25,6 +25,12 @@ public sealed class FakePlaybackControls : IPlaybackControls
 
     public double TimeScale { get; set; } = 1.0;
 
+    public bool IsPlayTintVisible => false;
+
+    public bool IsPlayHighlighted => false;
+
+    public bool IsPauseHighlighted => false;
+
     public event PropertyChangedEventHandler? PropertyChanged
     {
         add { }
