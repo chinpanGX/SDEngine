@@ -1,0 +1,9 @@
+{
+  "zenith": {"x": 240, "y": 5, "width": 160, "height": 40},
+  "horizon": {"x": 20, "y": 225, "width": 120, "height": 12},
+  "ground": {"x": 20, "y": 300, "width": 200, "height": 50},
+  "shadow_side": {"x": 352, "y": 230, "width": 18, "height": 50},
+  "far_pillar": {"x": 270, "y": 180, "width": 10, "height": 30},
+  "near_pillar": {"x": 360, "y": 150, "width": 20, "height": 40},
+  "whole": {"x": 0, "y": 0, "width": 640, "height": 360}
+}
