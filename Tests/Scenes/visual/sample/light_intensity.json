@@ -1,0 +1,12 @@
+{
+  "scene": "Tests/Scenes/visual/sample/sample.scene",
+  "args": [],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 0}]},
+    {"name": "on", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 21000}]},
+    {"name": "adjust", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 42000}]}
+  ],
+  "responses": [
+    {"region": "floor", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}
+  ]
+}

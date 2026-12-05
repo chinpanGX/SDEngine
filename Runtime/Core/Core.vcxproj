@@ -41,6 +41,7 @@
     <ClCompile Include="FatalError.cpp" />
     <ClCompile Include="FrameStats.cpp" />
     <ClCompile Include="ImageCompare.cpp" />
+    <ClCompile Include="ImageRegionStats.cpp" />
     <ClCompile Include="ResourceDirectory.cpp">
       <!-- 開発中に読む元の Resources のフォルダ（SDENGINE_SHADER_SOURCE_DIR と同形。D-ENG-57）。無ければ exe の隣の Resources/ -->
       <PreprocessorDefinitions>SDENGINE_RESOURCE_SOURCE_DIR="$(SDRoot.Replace('\','/'))Runtime/Resources";%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -80,6 +81,7 @@
     <ClInclude Include="Guid.h" />
     <ClInclude Include="Hash64.h" />
     <ClInclude Include="ImageCompare.h" />
+    <ClInclude Include="ImageRegionStats.h" />
     <ClInclude Include="ResourceDirectory.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="MacroConcat.h" />

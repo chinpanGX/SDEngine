@@ -11,6 +11,7 @@
 - **同じソースファイルを変える未着手の要件（作業の単位。D-PH-56）は、スクリプトで出す:** `pwsh -NoProfile -File docs/tools/Get-PlanFileOverlap.ps1 [-Group <番号>] [-Id <要件 ID>] [-AllStates] [-IncludeRegistration] [-Markdown <出力先>]`。作業の計画の「作るファイルとクラス」の表のファイルの列を、略記を展開してフルパスで突き合わせる。登録のファイル（`main.cpp` など）は既定で数えず、まとまりをまたぐものに印を付ける。実装計画の作るファイルを変えたら実行し、まとまりの「作業の単位」の節と合っているかを確かめる。
 - **作る順番の整合性は、スクリプトで調べる:** `pwsh -NoProfile -File docs/tools/Test-PlanOrder.ps1`。作業の計画の「先に要るもの」の要件が表で前にあるか（D-PH-14。互いに依存する組の D-PH-16 と、前で最小の形を作る D-PH-17 と断った行は除く）と、表と作業の計画のファイルが 1 対 1 かを調べる。実装計画の順番や「先に要るもの」を変えたら実行する。
 - **画像テストの基準画像を Obsidian で並べて見る:** `pwsh -NoProfile -File docs/tools/Update-ImageReview.ps1`。`main` とすべての worktree の `Tests/Images` を `docs/reviews/`（生成物。Git に入れない）に集め、`docs/reviews/画像の承認.md` に並べる。承認は `Tests/Images/manifest.json` の `approved`。
+- **ビジュアルテストの組（Off・On・調整）を Obsidian で横に並べて見る:** `pwsh -NoProfile -File docs/tools/Update-VisualReview.ps1 [-Root <worktree>]`。`Tests/Images/Visual` の組を `docs/reviews/visual/`（生成物。Git に入れない）に写し、`docs/reviews/ビジュアルテストの承認.md` に、機能、項目の順で、VRT と応答の検査の判定と並べる。承認は組ごとで、`Tests/Images/Visual/manifest.json` の `approved`。応答の検査が FAIL の組には、承認できない印が付く。
 - **docs を変えたら、コミットの前に、次の 2 つを実行する。**
   1. `pwsh -NoProfile -File docs/tools/Update-DocsIndex.ps1`
   2. `pwsh -NoProfile -File docs/tools/Test-Docs.ps1`（リンク切れ、`index.md` が最新か、仕様書の要件 ID の重複、仕様書と未確定事項の対応を調べる。エラーがあれば直す）

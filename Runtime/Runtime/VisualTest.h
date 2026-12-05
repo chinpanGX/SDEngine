@@ -1,0 +1,19 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+
+#include "Runtime/TestScenes.h"
+
+namespace SDEngine
+{
+    // ビジュアルテストの 1 つの項目（--visual-item <項目の JSON>）を実行する。
+    // 項目の JSON の variants（Off・On・調整）ごとに、シーンのファイルの値を上書きして描き、1 組の画像にする。
+    // 画像ごとに Tests/Images/Visual/<機能>/<項目>/<variant>.png と比べ（VRT）、組の中で、領域の値が決めた順に
+    // 閾値を超えて増えるかを調べる（応答の検査）。結果は Build/visual/<機能>/<項目>.json に書く。
+    // <機能> と <項目> は、項目の JSON の親フォルダの名前と、拡張子を除いたファイル名。
+    // 戻り値は ExitCode。応答の検査の FAIL、承認した画像との差、Debug Layer のメッセージは FAIL。
+    // 候補を新しく書いたときと、GPU かドライバが違うときは GOLDEN_STALE。
+    [[nodiscard]] int32_t RunVisualItem(RenderHardwareInterface::Device& device, const std::filesystem::path& item_path,
+                                        RenderTestSceneFunction scene, const TestSceneRequest& request);
+}

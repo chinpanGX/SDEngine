@@ -229,11 +229,11 @@ namespace SDEngine
                      argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
                      argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
-                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset" ||
-                     argument == "--volume-profile" || argument == "--dump-debug-overlay" ||
-                     argument == "--async-compute" || argument == "--dump-render-graph" ||
-                     argument == "--surface-cache-trace" || argument == "--time-of-day" ||
-                     argument == "--indirect-diffuse-frames")
+                     argument == "--visual-item" || argument == "--variant-tolerance" ||
+                     argument == "--render-pipeline-asset" || argument == "--volume-profile" ||
+                     argument == "--dump-debug-overlay" || argument == "--async-compute" ||
+                     argument == "--dump-render-graph" || argument == "--surface-cache-trace" ||
+                     argument == "--time-of-day" || argument == "--indirect-diffuse-frames")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -396,6 +396,10 @@ namespace SDEngine
                     {
                         return std::unexpected(std::format("--barrier-mode: {}", applied.error()));
                     }
+                }
+                else if (argument == "--visual-item")
+                {
+                    options.visual_item = std::filesystem::path(*value);
                 }
                 else if (argument == "--compare-variants")
                 {
@@ -623,6 +627,14 @@ namespace SDEngine
             !options.scene)
         {
             return std::unexpected("--draw-mode と --debug-view は --scene と一緒に使う");
+        }
+        if (options.visual_item && !options.scene)
+        {
+            return std::unexpected("--visual-item は --scene と一緒に使う");
+        }
+        if (options.visual_item && (options.capture_path || options.compare_path || options.compare_variants))
+        {
+            return std::unexpected("--visual-item は --capture、--compare、--compare-variants とは一緒に使えない");
         }
         if (options.compare_variants && !options.scene)
         {
