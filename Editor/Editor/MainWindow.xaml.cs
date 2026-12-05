@@ -301,7 +301,7 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         ThemeResources.ApplyTo(DockManager);
-        PlayTint.AttachToFloatingWindows(DockManager);
+        PlayTint.AttachToDocking(DockManager);
 
         _layout = new LayoutPersistence(paths, WriteWarning, panels);
         _layout.Load(DockManager);

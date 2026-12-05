@@ -157,7 +157,7 @@
 
         <avalon:DockingManager x:Name="DockManager" AutomationProperties.AutomationId="DockManager" />
     </DockPanel>
-    <!-- 再生中と一時停止中に、ウィンドウの中身の全体に重ねる色。入力は通す。浮いたパネルにはコードから同じ色を重ねる -->
+    <!-- 再生中と一時停止中に、ウィンドウの中身の全体に重ねる色。入力は通す。浮いたパネルと、自動で隠れるパネルにはコードから同じ色を重ねる -->
     <themes:PlayTintLayer x:Name="PlayTint" IsActive="{Binding Toolbar.Playback.IsPlayTintVisible}" />
     </Grid>
 </Window>

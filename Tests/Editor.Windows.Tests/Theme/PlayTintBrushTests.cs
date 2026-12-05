@@ -54,12 +54,15 @@ public sealed class PlayTintBrushTests
         using var host = new TintHost();
         // 層をつなぐ前から浮いているパネルと、つないだあとに浮かせたパネルの両方。
         host.FloatNewPanel("before");
-        host.Layer.AttachToFloatingWindows(host.Manager);
+        host.Layer.AttachToDocking(host.Manager);
         host.FloatNewPanel("after");
         var windows = host.Manager.FloatingWindows.ToList();
         Assert.Equal(2, windows.Count);
         var tints = windows.Select(FindFloatingTint).ToList();
+        // タイトルバーと枠には、ウィンドウのテンプレートの側の層が 1 つずつ重なる。
+        var chromes = windows.Select(window => Assert.Single(Descendants(window).OfType<PlayTintLayer>())).ToList();
         Assert.All(tints, tint => Assert.Equal(Visibility.Collapsed, tint.Visibility));
+        Assert.All(chromes, chrome => Assert.Equal(Visibility.Collapsed, chrome.Visibility));
 
         host.Playback.OnPlayStateChanged("playing");
         Assert.All(tints, tint =>
@@ -68,16 +71,46 @@ public sealed class PlayTintBrushTests
             Assert.False(tint.IsHitTestVisible);
             Assert.Same(host.Theme[TintBrushKey], tint.Background);
         });
+        Assert.All(chromes, chrome => AssertFollowerShown(host, chrome));
 
         host.Playback.OnPlayStateChanged("stopped");
         Assert.All(tints, tint => Assert.Equal(Visibility.Collapsed, tint.Visibility));
+        Assert.All(chromes, chrome => Assert.Equal(Visibility.Collapsed, chrome.Visibility));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AutoHiddenPanelGetsTheSameLayerWhenOpened(bool attachBeforeShow) => StaTest.Run(() =>
+    {
+        // メインウィンドウは、DockingManager のテンプレートが当たる前に層をつなぐ。あとからつないでも同じ。
+        using var host = new TintHost(attachBeforeShow);
+        if (!attachBeforeShow)
+        {
+            host.Layer.AttachToDocking(host.Manager);
+        }
+
+        var first = host.AutoHideNewPanel("first");
+        var second = host.AutoHideNewPanel("second");
+        host.Playback.OnPlayStateChanged("playing");
+
+        // 開くたびに中身が作り直されるので、開き直しても、別のパネルを開いても、層は 1 つ重なる。
+        foreach (var panel in new[] { first, second, first })
+        {
+            host.OpenAutoHidden(panel);
+            Assert.Same(panel, host.Manager.AutoHideWindow.Model);
+            AssertFollowerShown(host, FindAutoHideTint(host.Manager));
+        }
+
+        host.Playback.OnPlayStateChanged("stopped");
+        Assert.Equal(Visibility.Collapsed, FindAutoHideTint(host.Manager).Visibility);
     });
 
     [Fact]
     public void ModalDialogHasNoLayer() => StaTest.Run(() =>
     {
         using var host = new TintHost();
-        host.Layer.AttachToFloatingWindows(host.Manager);
+        host.Layer.AttachToDocking(host.Manager);
         host.Playback.OnPlayStateChanged("playing");
         // エディタのモーダルのダイアログと同じ形（メインウィンドウを Owner にした Window を ShowDialog で出す）。
         var dialog = new Window
@@ -149,6 +182,21 @@ public sealed class PlayTintBrushTests
         }
     }
 
+    private static void AssertFollowerShown(TintHost host, PlayTintLayer follower)
+    {
+        Assert.Equal(Visibility.Visible, follower.Visibility);
+        Assert.False(follower.IsHitTestVisible);
+        Assert.Same(host.Theme[TintBrushKey], follower.Background);
+    }
+
+    // 自動で隠れるパネルを開いた窓も、別の HWND。その中の木から層を探す。
+    private static PlayTintLayer FindAutoHideTint(DockingManager manager)
+    {
+        var source = HwndSource.FromHwnd(manager.AutoHideWindow.Handle);
+        Assert.NotNull(source);
+        return Assert.Single(Descendants(source.RootVisual).OfType<PlayTintLayer>());
+    }
+
     // 浮いたウィンドウの中身は、別の HWND（HwndHost）の中にある。その HWND の中の木から層を探す。
     private static PlayTintAdorner FindFloatingTint(LayoutFloatingWindowControl window)
     {
@@ -174,7 +222,7 @@ public sealed class PlayTintBrushTests
     /// <summary>テーマを当てた窓に、メインウィンドウと同じ重ね方（中身の上に層）で、ドッキングと再生のボタンを置く。</summary>
     private sealed class TintHost : IDisposable
     {
-        public TintHost()
+        public TintHost(bool attachBeforeShow = false)
         {
             ThemeBrushTests.EnsureApplication();
             ThemeResources.Load(Theme);
@@ -196,6 +244,10 @@ public sealed class PlayTintBrushTests
             root.Children.Add(Layer);
             Window = new Window { Content = root, Width = 600, Height = 400, ShowActivated = false, ShowInTaskbar = false };
             Window.Resources.MergedDictionaries.Add(Theme);
+            if (attachBeforeShow)
+            {
+                Layer.AttachToDocking(Manager);
+            }
             Window.Show();
             Window.UpdateLayout();
         }
@@ -223,7 +275,27 @@ public sealed class PlayTintBrushTests
             Window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         }
 
+        /// <summary>パネルを足して、自動で隠れる状態（端のタブ）にする。</summary>
+        public LayoutAnchorable AutoHideNewPanel(string id)
+        {
+            var panel = new LayoutAnchorable { ContentId = id, Title = id, Content = new TextBlock { Text = id } };
+            panel.AddToLayout(Manager, AnchorableShowStrategy.Left);
+            Pump();
+            panel.ToggleAutoHide();
+            Pump();
+            return panel;
+        }
+
+        /// <summary>自動で隠れるパネルを開く（端のタブを選んだときと同じ）。</summary>
+        public void OpenAutoHidden(LayoutAnchorable panel)
+        {
+            panel.IsActive = true;
+            Pump();
+        }
+
         public void Dispose() => Window.Close();
+
+        private void Pump() => Window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
         private Button MakeToolButton(string highlightProperty)
         {
