@@ -10,6 +10,7 @@
 #include "RenderHardwareInterface/Fence.h"
 
 struct ID3D12CommandAllocator;
+struct ID3D12CommandList;
 
 namespace SDEngine::RenderHardwareInterface
 {
@@ -40,12 +41,14 @@ namespace SDEngine::RenderHardwareInterface
         // 使い回すフレームの GPU の完了を待ち、そのフレームのアロケータとリングの範囲を返してもらい、記録を始める。
         [[nodiscard]] Result<void> BeginFrame();
         // 記録を閉じてキューで実行し、フレームの信号を出す。Present など、実行のあとの処理はこのあとで呼ぶ。
+        // フレームの途中の区切り（下の 2 つの Submit）も、ここで順にまとめて投入する。途中で投入すると、残りを CPU
+        // が記録するあいだ GPU が空き、フレーム時間に CPU の記録の時間が入るため。
         [[nodiscard]] Result<void> EndFrame();
         // Async Compute（キューの間の待ち合わせ）。BeginFrame から EndFrame までのあいだだけ呼ぶ。
         // コンピュートのキューで記録するリスト。最初に呼んだときに記録を始める。
         [[nodiscard]] Result<CommandList*> GetComputeCommandList();
         // ここまでのグラフィックスの記録を直接キューで実行し、コンピュートのキューにその完了を待たせる。待たせる前に、
-        // ここまでのコンピュートの記録もコンピュートのキューで実行する。
+        // ここまでのコンピュートの記録もコンピュートのキューで実行する。実際の投入は EndFrame で、この順に行う。
         // グラフィックスの記録は同じアロケータで続ける（記録の状態は引き継がない）。
         [[nodiscard]] Result<void> SubmitGraphicsForCompute();
         // ここまでのコンピュートの記録をコンピュートのキューで実行し、直接キューにその完了を待たせる。待たせる前に、
@@ -67,10 +70,30 @@ namespace SDEngine::RenderHardwareInterface
 
       private:
         explicit FrameResources(Device& owner);
-        // 記録済みのコンピュートのリストを閉じてコンピュートのキューへ投入する（待ち合わせの信号は出さない）。
+        // 記録済みのコンピュートのリストを閉じて、コンピュートのキューへの投入を予約する（待ち合わせの信号は出さない）。
         [[nodiscard]] Result<void> FlushComputeCommands();
-        // 記録済みのグラフィックスのリストを直接キューへ投入し、同じアロケータで記録を続ける。
+        // 記録済みのグラフィックスのリストを閉じて、直接キューへの投入を予約し、同じアロケータで記録を続ける。
         [[nodiscard]] Result<void> FlushGraphicsCommands();
+        // 予約した投入と待ち合わせを、予約した順にキューへ出す。
+        [[nodiscard]] Result<void> SubmitPending();
+
+        // EndFrame でまとめて出す、フレームの途中の区切り。
+        enum class PendingKind : uint8_t
+        {
+            ExecuteGraphics,
+            ExecuteCompute,
+            // 直接キューが信号を出し、コンピュートのキューが待つ。
+            ComputeWaitsGraphics,
+            // コンピュートのキューが信号を出し、直接キューが待つ。
+            GraphicsWaitsCompute,
+        };
+        struct PendingSubmit
+        {
+            PendingKind kind = PendingKind::ExecuteGraphics;
+            ID3D12CommandList* list = nullptr;
+        };
+        // 前のフレームの容量を使い回す（毎フレームの確保をしない）。
+        std::vector<PendingSubmit> pending;
 
         Device& device;
         std::unique_ptr<CommandList> commands;
@@ -88,7 +111,7 @@ namespace SDEngine::RenderHardwareInterface
         std::unique_ptr<Fence> compute_to_graphics;
         bool is_compute_recording = false;
         bool has_compute_commands = false;
-        // コンピュートのキューへ投入したが、まだ直接キューに待たせていない仕事があるか。
+        // コンピュートのキューへの投入を予約したが、まだ直接キューに待たせていない仕事があるか。
         bool has_unjoined_compute = false;
         // フレームごとの、最後に出した信号の値。0 はまだ使っていない。
         std::vector<uint64_t> frame_fence_values;

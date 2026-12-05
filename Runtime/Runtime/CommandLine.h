@@ -69,6 +69,9 @@ namespace SDEngine
         // 使う Render Pipeline Asset（--render-pipeline-asset。FR-RND-09）。相対ならリポジトリの根から。無ければ、
         // 今のとおりプロジェクトの Assets/Settings から選ぶ（テストシーンは既定値）。
         std::optional<std::filesystem::path> render_pipeline_asset;
+        // シーンの Volume の下に敷く Default Profile を、この Volume Profile に替える（--volume-profile）。相対なら
+        // リポジトリの根から。シーンのファイルを変えずに、効果を足した状態を測るのに使う。--scene のときだけ効く。
+        std::optional<std::filesystem::path> volume_profile;
         // 窓に描くとき、三角形の代わりに、この glTF を簡易ライティングで描く。
         std::optional<std::filesystem::path> gltf_path;
         // --scene の描画先の大きさ（<幅>x<高さ>）。無ければ、テストシーンごとの既定の大きさ。

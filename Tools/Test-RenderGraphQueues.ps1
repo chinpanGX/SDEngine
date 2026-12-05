@@ -4,16 +4,17 @@
 #   pwsh -NoProfile -File Tools\Test-RenderGraphQueues.ps1 -JsonPath Build\perf\render_graph.json [-RuntimeExitCode 0]
 #
 # Reads the JSON written by Runtime.exe --dump-render-graph (passes[].name, passes[].queue, passes[].culled).
-# -Required: each pass must be in the graph and its queue must be Compute.
-# -IfPresent: each pass that is in the graph must have the queue Compute (a scene may not draw it, for example SCGI
-# needs a Volume override).
+# -Required: each pass must be in the graph and its queue must be Compute. The default is GTAO and the four SCGI cache
+# passes: the judged scene must draw both (Tests\RunTests.bat :l2asyncqueues).
+# -IfPresent: each pass that is in the graph must have the queue Compute (for a scene that may not draw it).
 #   stdout: one [PASS] / [FAIL] / [SKIP] line
 #   stderr: the queue of each named pass
 # Exit code: 1 only for FAIL.
 param(
     [Parameter(Mandatory = $true)][string]$JsonPath,
-    [string[]]$Required = @('GTAO'),
-    [string[]]$IfPresent = @('SurfaceCacheAllocate', 'SurfaceCacheSchedule', 'SurfaceCacheTrace', 'SurfaceCacheEvict'),
+    [string[]]$Required = @('GTAO', 'SurfaceCacheAllocate', 'SurfaceCacheSchedule', 'SurfaceCacheTrace',
+        'SurfaceCacheEvict'),
+    [string[]]$IfPresent = @(),
     [int]$RuntimeExitCode = 0,
     [string]$Label = 'L2 async-queues'
 )

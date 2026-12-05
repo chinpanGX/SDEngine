@@ -440,3 +440,17 @@ TEST_CASE("--count-allocations is refused without --scene, with too few frames o
     CHECK_FALSE(
         Parse({"--scene", "test_taa", "--count-allocations", "--compare-variants", "render-scale=1,0.5"}).has_value());
 }
+
+TEST_CASE("--volume-profile reads the path of the default profile to lay under the scene volumes")
+{
+    const auto plain = Parse({"--scene", "test_primitives"});
+    REQUIRE(plain.has_value());
+    CHECK_FALSE(plain->volume_profile.has_value());
+
+    const auto replaced = Parse({"--scene", "test_primitives", "--volume-profile", "Tests/Scenes/a.volumeprofile"});
+    REQUIRE(replaced.has_value());
+    REQUIRE(replaced->volume_profile.has_value());
+    CHECK(replaced->volume_profile->generic_string() == "Tests/Scenes/a.volumeprofile");
+
+    CHECK_FALSE(Parse({"--scene", "test_primitives", "--volume-profile"}).has_value());
+}

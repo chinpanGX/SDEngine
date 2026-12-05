@@ -75,13 +75,26 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
+        // 先頭のリストと、キューの切り替えのたびに Restart で足す 1 本ずつ。
+        commands->natives.reserve(1 + ESTIMATED_QUEUE_SWITCHES_PER_FRAME);
+        commands->natives.push_back({commands->list, commands->list7, commands->list4});
         return commands;
+    }
+
+    void CommandList::UseNative(uint32_t index)
+    {
+        const NativeList& native = this->natives[index];
+        this->native_index = index;
+        this->list = native.list;
+        this->list7 = native.list7;
+        this->list4 = native.list4;
     }
 
     Result<void> CommandList::Begin()
     {
         this->emitted_barriers = 0;
         this->bound_heap = nullptr;
+        this->UseNative(0);
         HRESULT hr = this->allocator->Reset();
         if (FAILED(hr))
         {
@@ -99,6 +112,7 @@ namespace SDEngine::RenderHardwareInterface
     {
         this->emitted_barriers = 0;
         this->bound_heap = nullptr;
+        this->UseNative(0);
         const HRESULT hr = this->list->Reset(&external_allocator, nullptr);
         if (FAILED(hr))
         {
@@ -109,12 +123,35 @@ namespace SDEngine::RenderHardwareInterface
 
     Result<void> CommandList::Restart(ID3D12CommandAllocator& reused_allocator)
     {
-        const HRESULT hr = this->list->Reset(&reused_allocator, nullptr);
-        if (FAILED(hr))
+        if (this->native_index + 1 < this->natives.size())
         {
-            return std::unexpected(hr);
+            this->UseNative(this->native_index + 1);
+            if (const HRESULT hr = this->list->Reset(&reused_allocator, nullptr); FAILED(hr))
+            {
+                return std::unexpected(hr);
+            }
         }
-        // Reset で記述子ヒープの結びが消える。フレームの初めに 1 回だけ結ぶ呼び出し側のために結び直す。
+        else
+        {
+            // 足りないときだけ作る（作った直後は記録中）。フレームの区切りの数が落ち着けば、もう作らない。
+            Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
+            NativeList native;
+            HRESULT hr = this->list->GetDevice(IID_PPV_ARGS(&d3d12_device));
+            if (SUCCEEDED(hr))
+            {
+                hr = d3d12_device->CreateCommandList(0, this->list->GetType(), &reused_allocator, nullptr,
+                                                     IID_PPV_ARGS(&native.list));
+            }
+            if (FAILED(hr))
+            {
+                return std::unexpected(hr);
+            }
+            native.list.As(&native.list7);
+            native.list.As(&native.list4);
+            this->natives.push_back(std::move(native));
+            this->UseNative(static_cast<uint32_t>(this->natives.size() - 1));
+        }
+        // 新しいリストには記述子ヒープの結びが無い。フレームの初めに 1 回だけ結ぶ呼び出し側のために結び直す。
         if (this->bound_heap != nullptr)
         {
             this->SetDescriptorHeaps(*this->bound_heap);

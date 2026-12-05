@@ -397,9 +397,9 @@ call :l2passtimings
 rem Barrier variants (FR-RG-07): test_sponza at 1080p drawn with legacy and enhanced barriers in one run, compared without a golden image.
 call :l2barriervariants
 call :l2barrierframetime
-rem Async compute (FR-RG-08): test_sponza at 1080p drawn with async compute off and on in one run. test_gtao_ssr (GTAO on): GTAO, and SCGI if drawn, must run on the compute queue.
+rem Async compute (FR-RG-08): test_cornell_box_gi at 1080p with Tests/Scenes/gtao_and_scgi.volumeprofile laid under the scene volumes (GTAO and SCGI both drawn), with async compute off and on in one run. In the same scene, GTAO and the four SCGI passes must run on the compute queue.
 call :l2asyncvariants
-rem SCGI on async compute (FR-GI-07): the same comparison on test_cornell_box_gi (SCGI on, data in Git) as a helper when test_sponza is missing.
+rem SCGI on async compute (FR-GI-07): the same comparison on test_cornell_box_gi at its own size with its own profile (SCGI on, no GTAO).
 call :l2asyncvariantscornell
 call :l2asyncqueues
 rem SER trace (FR-GI-07-SER): test_sponza at 1080p drawn with the ray query trace and the SER trace in one run. SER not supported = SKIP.
@@ -508,9 +508,9 @@ exit /b 0
 
 :l2asyncvariants
 >> "%LOG%" echo ----- L2 async-variants -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_sponza --resolution 1920x1080 --compare-variants async-compute=off,on --debug-layer --gpu-validation >> "%LOG%" 2>&1
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_cornell_box_gi --volume-profile Tests/Scenes/gtao_and_scgi.volumeprofile --resolution 1920x1080 --compare-variants async-compute=off,on --debug-layer --gpu-validation >> "%LOG%" 2>&1
 set "AV_RC=%ERRORLEVEL%"
-if "%AV_RC%"=="0" >> "%OUT%" echo [PASS] L2 async-variants - async compute off and on give the same image within the image test tolerance, Debug Layer and GPU-Based Validation messages 0 (FR-RG-08)
+if "%AV_RC%"=="0" >> "%OUT%" echo [PASS] L2 async-variants - async compute off and on give the same image on test_cornell_box_gi with GTAO and SCGI at 1080p within the image test tolerance, Debug Layer and GPU-Based Validation messages 0 (FR-RG-08)
 if "%AV_RC%"=="0" exit /b 0
 if "%AV_RC%"=="5" >> "%OUT%" echo [SKIP] L2 async-variants - missing data (exit code 5, see the log)
 if "%AV_RC%"=="5" set /a L2_SKIP+=1
@@ -563,7 +563,7 @@ set "AQ_JSON=%BUILD%\perf\render_graph.json"
 if not exist "%BUILD%\perf" mkdir "%BUILD%\perf"
 if exist "%AQ_JSON%" del "%AQ_JSON%"
 >> "%LOG%" echo ----- L2 async-queues -----
-"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_gtao_ssr --dump-render-graph "%AQ_JSON%" --debug-layer >> "%LOG%" 2>&1
+"%BUILD%\bin\%CONFIG%\Runtime.exe" --scene test_cornell_box_gi --volume-profile Tests/Scenes/gtao_and_scgi.volumeprofile --resolution 1920x1080 --dump-render-graph "%AQ_JSON%" --debug-layer >> "%LOG%" 2>&1
 set "AQ_RC=%ERRORLEVEL%"
 set "AQ_LINES=%BUILD%\perf\async_queues_result.txt"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\Tools\Test-RenderGraphQueues.ps1" -JsonPath "%AQ_JSON%" -RuntimeExitCode %AQ_RC% > "%AQ_LINES%" 2>> "%LOG%"

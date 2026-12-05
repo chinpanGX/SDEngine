@@ -131,6 +131,9 @@ namespace SDEngine
         // 使う Render Pipeline Asset（--render-pipeline-asset）。相対ならリポジトリの根から。無ければ既定値。
         // 影の設定と拡散項だけを当てる（FR-RND-09）。ECS のシーンのテストシーンだけ。
         std::optional<std::filesystem::path> render_pipeline_asset;
+        // シーンの Volume の下に敷く Default Profile を、この Volume Profile に替える（--volume-profile）。相対なら
+        // リポジトリの根から。ECS のシーンのテストシーンだけ。
+        std::optional<std::filesystem::path> volume_profile;
         // 描画の前に、全 Animator をこの秒の姿勢にする（--animation-time）。値があれば、play が無い限り
         // 時間を進めない。
         std::optional<double> animation_time;
