@@ -73,6 +73,17 @@ public partial class ProjectPanel : UserControl
         }
     }
 
+    // Prefab Variant は、選んでいる行が Prefab のときだけ押せる。
+    private void OnCreateMenuOpened(object sender, RoutedEventArgs e)
+    {
+        CreateVariantItem.IsEnabled = CreateButtonVariantItem.IsEnabled = ProjectViewModel.IsPrefab(ItemList.SelectedItem as AssetItemViewModel);
+    }
+
+    private void OnCreateVariantClick(object sender, RoutedEventArgs e)
+    {
+        (DataContext as ProjectViewModel)?.CreatePrefabVariant(ItemList.SelectedItem as AssetItemViewModel);
+    }
+
     private void OnRenameClick(object sender, RoutedEventArgs e)
     {
         BeginRenameOfSelection();

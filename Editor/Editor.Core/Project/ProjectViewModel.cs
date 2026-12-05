@@ -229,6 +229,22 @@ public sealed partial class ProjectViewModel : ObservableObject
         }
     }
 
+    /// <summary>Prefab の行か（Variant を作れるか）。</summary>
+    public static bool IsPrefab(AssetItemViewModel? item)
+    {
+        return item is { IsFolder: false, SubAssetFileId: null } && Prefab.PrefabInstantiator.IsPrefabPath(item.RelativePath);
+    }
+
+    /// <summary>選んだ Prefab の Variant を、同じフォルダに「名前 Variant」で作り、一覧を読み直す。Prefab でない行は何もしない。</summary>
+    public void CreatePrefabVariant(AssetItemViewModel? item)
+    {
+        if (IsPrefab(item) && PrefabCreator?.CreateVariant(
+            item!.RelativePath, Path.ChangeExtension(item.RelativePath, null) + Prefab.PrefabCreator.VariantSuffix + ".prefab") is not null)
+        {
+            Refresh();
+        }
+    }
+
     /// <summary>そのパスのアセットの名前を、いま編集しているか。</summary>
     public bool IsRenaming(string path)
     {

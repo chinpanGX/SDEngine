@@ -35,6 +35,9 @@ public sealed class PrefabCreator(
     private const string DefaultName = "New Prefab";
     private const string Extension = ".prefab";
 
+    /// <summary>Variant のファイルの名前に、元の名前のあとへ付ける文字。</summary>
+    public const string VariantSuffix = " Variant";
+
     /// <summary>ファイルを書いたとき（絶対パス）。</summary>
     public event Action<string>? FileWritten;
 
@@ -70,10 +73,40 @@ public sealed class PrefabCreator(
         return created;
     }
 
+    /// <summary>
+    /// 元の Prefab のインスタンス 1 つだけを持つ Prefab（Variant）を作る。シーンは変えない。
+    /// </summary>
+    /// <param name="sourcePath">元の Prefab（プロジェクトの根からの相対パス）。</param>
+    /// <param name="path">作るファイル。同じ名前があれば、番号を付ける。</param>
+    /// <returns>作った Prefab。元の Prefab が読めないとき、書けなかったときは null。</returns>
+    public CreatedAsset? CreateVariant(string sourcePath, string path)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        try
+        {
+            if (!database.TryGetGuid(AssetDatabase.Normalize(sourcePath), out var guid)
+                || PrefabSerializer.Loader(database, schema)(guid.ToString()) is not { } source)
+            {
+                warn?.Invoke($"{name}: 元の Prefab が無い: {sourcePath}");
+                return null;
+            }
+            // 根ごと元の Prefab のインスタンスにして書く（ファイルには、PrefabInstance と上書きだけが残る）。
+            var instance = new PrefabInstanceData(EntityId.NewId().LowBits(), guid.ToString());
+            var text = PrefabSerializer.Write(new PrefabAsset(PrefabInstanceBuilder.Build(source, instance, schema)), schema);
+            return WriteFile(Path.GetDirectoryName(AssetDatabase.Normalize(path)) ?? string.Empty, name, text);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SceneYamlException)
+        {
+            warn?.Invoke($"{name}: Prefab Variant を作れなかった: {exception.Message}");
+            return null;
+        }
+    }
+
     // ファイルを書き、シーンを変えるコマンドを作る（シーンはまだ変えない）。
     private (CreatedAsset Asset, IUndoableCommand Command)? Prepare(EntityData root, string folder)
     {
         var name = new EntityInfoView(root.FindComponent(EntityInfoView.TypeName)!).Name;
+        var variant = false;
         if (root.PrefabLink is { } link)
         {
             if (root.Parent is { } parent && ReferenceEquals(document.Find(parent)?.PrefabLink?.Instance, link.Instance))
@@ -86,8 +119,8 @@ public sealed class PrefabCreator(
                 case PrefabCreateKind.Cancel:
                     return null;
                 case PrefabCreateKind.Variant:
-                    warn?.Invoke($"{name}: Prefab Variant は、まだ作れない");
-                    return null;
+                    variant = true;
+                    break;
             }
         }
 
@@ -95,11 +128,12 @@ public sealed class PrefabCreator(
         var inside = subtree.Select(entity => entity.Id).ToHashSet();
         // 根が属するインスタンスは外す（新しい Prefab の根は、ほかの Prefab のインスタンスにならない）。
         // その下にある別のインスタンスは、結び付きと上書きごと写して、入れ子として残す。
+        // Variant は、根のインスタンスも上書きごと残す（元の Prefab を引き継ぐ）。
         var text = PrefabSerializer.Write(
             new PrefabAsset(subtree.Select(entity => new EntityData(
                 entity.Id, entity == root ? null : entity.Parent, entity.Components.Select(component => Detach(component, inside)))
             {
-                PrefabLink = ReferenceEquals(entity.PrefabLink?.Instance, root.PrefabLink?.Instance) ? null : entity.PrefabLink,
+                PrefabLink = !variant && ReferenceEquals(entity.PrefabLink?.Instance, root.PrefabLink?.Instance) ? null : entity.PrefabLink,
             })),
             schema);
         // 書いたものを読み戻して展開する（シーンを読み直したときと、同じエンティティになる）。
@@ -117,7 +151,7 @@ public sealed class PrefabCreator(
         CreatedAsset asset;
         try
         {
-            asset = WriteFile(folder, name, text);
+            asset = WriteFile(folder, variant ? name + VariantSuffix : name, text);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -253,6 +253,25 @@ namespace
         };
     }
 
+    constexpr std::string_view VARIANT_GUID = "eeeeeeeeeeeeeeeeffffffffffffffff";
+
+    // Box の Variant。中身は Box の Prefab のインスタンス 1 つ（根ごと）で、根の大きさの x を 2 にする上書きだけを持つ。
+    PrefabTextSource VariantSource()
+    {
+        return [](std::string_view guid) -> std::optional<std::string> {
+            if (guid == VARIANT_GUID)
+            {
+                return std::string(HEADER) +
+                       Instance(INNER_INSTANCE, 0, BOX_GUID,
+                                "    - target: {fileID: 500, guid: aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbb, type: 3}\n"
+                                "      propertyPath: m_LocalScale.x\n"
+                                "      value: 2\n"
+                                "      objectReference: {fileID: 0}\n");
+            }
+            return BoxSource()(guid);
+        };
+    }
+
     // GUID の下位 64 bit（展開したエンティティが、外の Prefab の中で持つ GameObject の fileID）。
     int64_t LowBits(const Guid& guid)
     {
@@ -383,6 +402,36 @@ TEST_SUITE("Asset")
         CHECK_FALSE(shelf->Has<SDEngine::Scene::Parent>());
         CHECK(box->Get<SDEngine::Scene::Parent>().parent == shelf_guid);
         CHECK(lid->Get<SDEngine::Scene::Parent>().parent == box_guid);
+        CHECK(lid->Get<Transform>().local_position.y == 1.0f);
+    }
+
+    TEST_CASE("Prefab Variant instances get the overrides of the variant")
+    {
+        // シーンには Variant のインスタンスだけがある。Variant のファイルには GameObject が無く、元の Prefab をたどる。
+        std::string text(HEADER);
+        text += Instance(PLAIN_INSTANCE, 0, VARIANT_GUID, "");
+        const auto file = ParseSceneYaml(text, VariantSource());
+        REQUIRE(file);
+        CHECK(CountEntities(*file, "Box") == 1);
+        CHECK(CountEntities(*file, "Lid") == 1);
+        CHECK(CountEntities(*file, "Missing Prefab") == 0);
+
+        Scene scene;
+        REQUIRE(LoadSceneYaml(scene, text, VariantSource()));
+        CHECK(scene.GetEntityCount() == 2);
+        const Guid box_guid = PrefabEntityGuid(PLAIN_INSTANCE, LowBits(PrefabEntityGuid(INNER_INSTANCE, BOX_FILE_ID)));
+        const auto box = scene.FindEntity(box_guid);
+        const auto lid =
+            scene.FindEntity(PrefabEntityGuid(PLAIN_INSTANCE, LowBits(PrefabEntityGuid(INNER_INSTANCE, LID_FILE_ID))));
+        REQUIRE((box && lid));
+        CHECK(box->Get<EntityInfo>().name == "Box");
+        CHECK_FALSE(box->Has<SDEngine::Scene::Parent>());
+        CHECK(lid->Get<SDEngine::Scene::Parent>().parent == box_guid);
+        // Variant が上書きした値。
+        CHECK(box->Get<Transform>().local_scale.x == 2.0f);
+        // 上書きしていない値は、元の Prefab のまま。
+        CHECK(box->Get<Transform>().local_scale.y == 1.0f);
+        CHECK(lid->Get<Transform>().local_scale.x == 1.0f);
         CHECK(lid->Get<Transform>().local_position.y == 1.0f);
     }
 }

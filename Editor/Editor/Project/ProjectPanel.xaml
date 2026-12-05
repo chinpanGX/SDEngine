@@ -96,10 +96,13 @@
             <Button Grid.Row="0" x:Name="CreateButton" Content="+ Create" Margin="4,4,196,4" Padding="8,2" HorizontalAlignment="Right"
                     Style="{DynamicResource ThemedButton}" Click="OnCreateButtonClick" AutomationProperties.AutomationId="Project_CreateButton">
                 <Button.ContextMenu>
-                    <ContextMenu>
+                    <ContextMenu Opened="OnCreateMenuOpened">
                         <MenuItem Header="Scene" Tag="Scene" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_Scene" />
                         <MenuItem Header="Volume Profile" Tag="VolumeProfile" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_VolumeProfile" />
                         <MenuItem Header="Material" Tag="Material" Click="OnCreateClick" AutomationProperties.AutomationId="Project_CreateButton_Material" />
+                        <MenuItem x:Name="CreateButtonVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
+                                  ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
+                                  AutomationProperties.AutomationId="Project_CreateButton_PrefabVariant" />
                     </ContextMenu>
                 </Button.ContextMenu>
             </Button>
@@ -118,11 +121,14 @@
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBox.ContextMenu>
-                    <ContextMenu>
+                    <ContextMenu Opened="OnCreateMenuOpened">
                         <MenuItem Header="Create" AutomationProperties.AutomationId="Project_Create">
                             <MenuItem Header="Scene" Tag="Scene" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_Scene" />
                             <MenuItem Header="Volume Profile" Tag="VolumeProfile" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_VolumeProfile" />
                             <MenuItem Header="Material" Tag="Material" Click="OnCreateClick" AutomationProperties.AutomationId="Project_Create_Material" />
+                            <MenuItem x:Name="CreateVariantItem" Header="Prefab Variant" Click="OnCreateVariantClick"
+                                      ToolTip="選んでいる Prefab を引き継ぐ Prefab を、同じフォルダに作る"
+                                      AutomationProperties.AutomationId="Project_Create_PrefabVariant" />
                         </MenuItem>
                         <Separator />
                         <MenuItem Header="Rename" InputGestureText="F2" Click="OnRenameClick"

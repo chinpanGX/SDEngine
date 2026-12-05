@@ -116,7 +116,6 @@ public sealed class PrefabCreatorTests
 
     [Theory]
     [InlineData(PrefabCreateKind.Cancel)]
-    [InlineData(PrefabCreateKind.Variant)]
     public void CreateFromEntity_OnAnInstance_AsksAndDoesNothing_WhenNotOriginal(PrefabCreateKind answer)
     {
         using var ctx = PrefabTestContext.WithEntity("Box");
@@ -131,8 +130,7 @@ public sealed class PrefabCreatorTests
         Assert.False(ctx.Files.Exists("Assets/Box 1.prefab"));
         Assert.Equal(1, ctx.Undo.UndoCount);
         Assert.Same(link, ctx.Entity("Box").PrefabLink);
-        // Variant は、まだ作れないので、断った理由を知らせる。
-        Assert.Equal(answer == PrefabCreateKind.Variant ? 1 : 0, ctx.Warnings.Count);
+        Assert.Empty(ctx.Warnings);
     }
 
     [Fact]
