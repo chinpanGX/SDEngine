@@ -8,6 +8,12 @@
          右が軸ラベル付きの 3 つの数値欄（X、Y、Z。S-03）。ラベルの列の幅は、ほかの行とそろえる（InspectorPanel の IsSharedSizeScope）。
          UI 自動化の ID は Inspector.Transform.<フィールド名>（ラベルは .Label、軸の欄は .X、.Y、.Z）。値は Enter かフォーカスが外れたときに確定する。
          色はテーマのキーだけを使う（FR-EDT-06）。 -->
+    <!-- 上書きしたプロパティの右クリックメニュー。行ごとに別の物を作る（1 つの物を、複数の行に付けられない）。 -->
+    <ContextMenu x:Key="PrefabOverrideMenu" x:Shared="False">
+        <MenuItem Header="Apply to Prefab" Command="{Binding ApplyOverrideCommand}" AutomationProperties.AutomationId="Property_ApplyToPrefab" />
+        <MenuItem Header="Revert to Prefab" Command="{Binding RevertOverrideCommand}" AutomationProperties.AutomationId="Property_RevertToPrefab" />
+    </ContextMenu>
+
     <DataTemplate x:Key="TransformAxisTemplate" DataType="{x:Type fields:VectorComponentViewModel}">
         <local:InspectorRow>
             <Grid Margin="0,0,4,0">
@@ -32,7 +38,10 @@
                     <ColumnDefinition Width="Auto" MinWidth="110" SharedSizeGroup="InspectorLabel" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                <!-- Prefab のインスタンスで上書きした行（要素のどれかが上書き）は、名前を太字にし、行の左端に青い線を出す。 -->
+                <Border x:Name="OverrideBar" Grid.Column="0" Width="2" HorizontalAlignment="Left" Margin="-6,0,0,0" Visibility="Collapsed"
+                        Background="{DynamicResource PrefabTextColorBrush}" />
+                <TextBlock x:Name="LabelText" Grid.Column="0" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0"
                            Foreground="{DynamicResource SubTextColorBrush}" TextTrimming="CharacterEllipsis"
                            AutomationProperties.Name="{Binding Label}"
                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
@@ -46,5 +55,13 @@
                 </local:InspectorRows>
             </Grid>
         </local:InspectorRow>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsPrefabOverridden}" Value="True">
+                <Setter TargetName="LabelText" Property="FontWeight" Value="Bold" />
+                <Setter TargetName="LabelText" Property="AutomationProperties.ItemStatus" Value="Overridden" />
+                <Setter TargetName="LabelText" Property="ContextMenu" Value="{StaticResource PrefabOverrideMenu}" />
+                <Setter TargetName="OverrideBar" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 </ResourceDictionary>

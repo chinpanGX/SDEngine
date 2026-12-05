@@ -39,6 +39,8 @@ public class FieldRowViewModel : InspectorRowViewModel
 
     public bool IsEnabled => Field.IsEnabled && Field.Owner.CanEdit(Field);
 
+    public override bool IsPrefabOverridden => Field.Owner.IsPrefabOverride(Name);
+
     /// <summary>
     /// 値の確定。履歴につないであれば Undo 1 回（<c>SetFieldsCommand</c>）、つないでなければ値だけを書き換える。
     /// 今の値と同じなら何もしない。値の丸めは、呼ぶ側（型ごとの部品）が済ませる。
@@ -74,11 +76,21 @@ public class FieldRowViewModel : InspectorRowViewModel
         if (e.PropertyName is nameof(FieldViewModel.IsVisible) or nameof(FieldViewModel.IsEnabled) or nameof(FieldViewModel.Value))
         {
             OnPropertyChanged(e.PropertyName);
+            if (e.PropertyName == nameof(FieldViewModel.Value))
+            {
+                // 値の変更（編集、Undo、Redo）のたびに、Prefab の上書きの記録も変わりうる。
+                OnPropertyChanged(nameof(IsPrefabOverridden));
+            }
         }
         else if (e.PropertyName == nameof(FieldViewModel.IsOverridden))
         {
             // Volume のオーバーライドは、override のチェックが外れた行を編集できない（IsEnabled に含まれる）。
             OnPropertyChanged(nameof(IsEnabled));
         }
+    }
+
+    protected override void ChangeOverride(bool apply)
+    {
+        Field.Owner.ChangePrefabOverride(Name, apply);
     }
 }

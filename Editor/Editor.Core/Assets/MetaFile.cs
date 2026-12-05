@@ -41,6 +41,7 @@ public sealed class MetaFile
     public const string ModelImporter = "ModelImporter";
     public const string DefaultImporter = "DefaultImporter";
     public const string NativeFormatImporter = "NativeFormatImporter";
+    public const string PrefabImporter = "PrefabImporter";
 
     private const string FileFormatVersionKey = "fileFormatVersion";
     private const string GuidKey = "guid";
@@ -55,6 +56,7 @@ public sealed class MetaFile
         new(StringComparer.OrdinalIgnoreCase)
         {
             [".scene"] = (DefaultImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
+            [".prefab"] = (PrefabImporter, () => [Entry("userData", YamlNode.Scalar(string.Empty, quoted: true))]),
             [".volumeprofile"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(11400000))]),
             [".mat"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(2100000))]),
             [".renderpipeline"] = (NativeFormatImporter, () => [Entry(MainObjectFileIdKey, Number(11400000))]),

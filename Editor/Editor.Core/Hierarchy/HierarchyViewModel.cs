@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Selection;
 using SDEngine.Editor.Core.Undo;
 
@@ -27,6 +29,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     private string _searchText = "";
     private HierarchySearchQuery _query = new("");
     private EntityId? _anchor;
+    private Func<string, bool>? _prefabExists;
 
     /// <param name="undo">ドラッグ＆ドロップの Undo 先。渡さないときは、ドロップできない（<see cref="Drop"/> が null）。</param>
     public HierarchyViewModel(SceneDocument document, SelectionService selection, UndoStack? undo = null)
@@ -40,6 +43,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         Commands = undo is null ? null : new HierarchyCommands(document, selection, undo, this);
         _sceneRow = new HierarchyRowViewModel(default, SceneRowName(), isSceneRow: true) { IconKey = HierarchyRowViewModel.SceneIconKey };
         VisibleRows = new ReadOnlyObservableCollection<HierarchyRowViewModel>(_visible);
+        OpenPrefabCommand = new RelayCommand<HierarchyRowViewModel>(row => OpenPrefab(row));
 
         RebuildRows();
         _document.Changed += OnDocumentChanged;
@@ -55,6 +59,45 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
     /// 渡していないあいだ（ランタイムの無い環境、テスト）は、Project からのドロップを受けない。
     /// </summary>
     public HierarchyDropHandler? ModelDrop { get; set; }
+
+    /// <summary>Prefab Mode。開いている間は、シーンの行を出さない（一覧は、開いた Prefab の中身だけ）。null のときは、Prefab を開けない。</summary>
+    public PrefabStage? PrefabStage { get; set; }
+
+    /// <summary>行の右端の矢印。インスタンスの行で、元の Prefab を Prefab Mode で開く。</summary>
+    public IRelayCommand<HierarchyRowViewModel> OpenPrefabCommand { get; }
+
+    /// <summary>行のエンティティの元の Prefab を Prefab Mode で開く。インスタンスでない行、シーンの行、開けなかったときは false。</summary>
+    public bool OpenPrefab(HierarchyRowViewModel? row)
+    {
+        return row is { IsSceneRow: false } && PrefabStage is { } stage
+            && _document.Find(row.Id)?.PrefabLink is { } link && stage.OpenGuid(link.Instance.SourcePrefab);
+    }
+
+    /// <summary>
+    /// 元の Prefab（GUID 32 桁）がプロジェクトにあるかを答える。アセットの GUID の表に要るので、作ったあとに、組み立てる側（MainWindow）が渡す。
+    /// 渡していないあいだは、あるものとして扱う（赤い名前にしない）。入れると、すべての行を決め直す。
+    /// </summary>
+    public Func<string, bool>? PrefabExists
+    {
+        get => _prefabExists;
+        set
+        {
+            _prefabExists = value;
+            RefreshPrefabStates();
+        }
+    }
+
+    /// <summary>すべての行の Prefab の見え方を決め直す（元の Prefab がプロジェクトから消えた、戻ったあとに呼ぶ）。</summary>
+    public void RefreshPrefabStates()
+    {
+        foreach (var pair in _rows)
+        {
+            if (_document.Find(pair.Key) is { } entity)
+            {
+                ApplyPrefabState(pair.Value, entity);
+            }
+        }
+    }
 
     /// <summary>
     /// 名前の変更、複製、削除のコマンド。Edit メニュー、右クリックのメニュー、ショートカットが同じものを呼ぶ。
@@ -294,6 +337,7 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         }
 
         var structural = false;
+        var prefabLinks = false;
         foreach (var change in e.Changes)
         {
             switch (change)
@@ -318,7 +362,14 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                     break;
                 case EntityReparented reparented:
                     RefreshActive(reparented.Id);
+                    if (FindRow(reparented.Id) is { } movedRow && _document.Find(reparented.Id) is { } movedEntity)
+                    {
+                        ApplyPrefabState(movedRow, movedEntity);
+                    }
                     structural = true;
+                    break;
+                case PrefabLinkChanged:
+                    prefabLinks = true;
                     break;
                 case ComponentAdded or ComponentRemoved:
                     var changedId = change is ComponentAdded added ? added.Id : ((ComponentRemoved)change).Id;
@@ -343,6 +394,11 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
                 default:
                     break;
             }
+        }
+        if (prefabLinks)
+        {
+            // 子の見え方（根か中か）は親のつながりで決まるので、行ごとでなく、まとめて決め直す。
+            RefreshPrefabStates();
         }
         if (structural)
         {
@@ -413,12 +469,34 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         RefreshVisible();
     }
 
+    // 根か中かは、親が同じインスタンスに入っているかで決める（入れ子の Prefab の根は、親と別のインスタンスなので、根になる）。
+    private PrefabState PrefabStateOf(EntityData entity)
+    {
+        if (entity.PrefabLink is not { } link)
+        {
+            return PrefabState.None;
+        }
+        if (_prefabExists?.Invoke(link.Instance.SourcePrefab) == false)
+        {
+            return PrefabState.Missing;
+        }
+        var parentInstance = entity.Parent is { } parent ? _document.Find(parent)?.PrefabLink?.Instance : null;
+        return ReferenceEquals(parentInstance, link.Instance) ? PrefabState.Inside : PrefabState.Root;
+    }
+
+    private void ApplyPrefabState(HierarchyRowViewModel row, EntityData entity)
+    {
+        row.PrefabState = PrefabStateOf(entity);
+        row.IsAddedToPrefab = PrefabOverrides.IsAddedChild(entity, entity.Parent is { } parent ? _document.Find(parent) : null);
+    }
+
     private HierarchyRowViewModel CreateRow(EntityData entity)
     {
         // 根は、最初から開く（Unity の Hierarchy のシーンの直下と同じ見え方）。子は閉じる。
         var row = new HierarchyRowViewModel(entity.Id, NameOf(entity)) { IsExpanded = entity.Parent is null };
         row.IsSelected = _selection.Selected.Contains(entity.Id);
         row.IsActive = IsActiveWithAncestors(entity);
+        ApplyPrefabState(row, entity);
         row.IconKey = IconKeyOf(entity);
         row.ExpandedChanged += OnRowExpandedChanged;
         row.EditingStarting += OnRowEditingStarting;
@@ -546,7 +624,10 @@ public sealed class HierarchyViewModel : ObservableObject, IDisposable
         var desired = new List<HierarchyRowViewModel>(_rows.Count + 1);
         if (_query.IsEmpty)
         {
-            desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
+            if (PrefabStage?.IsOpen != true)
+            {
+                desired.Add(_sceneRow);   // 検索中はシーンの行も出さず、一致が 0 件なら一覧は空
+            }
             AppendTree(desired);
         }
         else

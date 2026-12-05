@@ -98,6 +98,26 @@ public sealed class UndoStack
         RaiseChanged();
     }
 
+    /// <summary>履歴を取り外して返し、空にする（Prefab Mode に入るとき。<see cref="Restore"/> で戻す）。</summary>
+    public UndoHistory Detach()
+    {
+        var history = new UndoHistory([.. _undo], [.. _redo]);
+        _undo.Clear();
+        _redo.Clear();
+        RaiseChanged();
+        return history;
+    }
+
+    /// <summary>今の履歴を捨てて、取り外した履歴に戻す。</summary>
+    public void Restore(UndoHistory history)
+    {
+        _undo.Clear();
+        _redo.Clear();
+        _undo.AddRange(history.Undo);
+        _redo.AddRange(history.Redo);
+        RaiseChanged();
+    }
+
     /// <summary>すでに実行したコマンドを積む（トランザクションの Commit が使う）。</summary>
     internal void Push(IUndoableCommand command)
     {
@@ -120,3 +140,6 @@ public sealed class UndoStack
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }
+
+/// <summary>取り外した Undo の履歴（<see cref="UndoStack.Detach"/>）。</summary>
+public sealed record UndoHistory(IReadOnlyList<IUndoableCommand> Undo, IReadOnlyList<IUndoableCommand> Redo);

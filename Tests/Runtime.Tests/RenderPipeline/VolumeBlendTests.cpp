@@ -9,6 +9,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/AllocationCounter.h"
 #include "RenderPipeline/Volume/VolumeInput.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
@@ -329,6 +330,39 @@ TEST_CASE("the stack goes back to the defaults on every update")
     manager.Update(stack, {}, ORIGIN, LayerMask{});
     CHECK(stack.Get<TestVolumeAll>().float_value.value == 1.0f);
     CHECK_FALSE(stack.Get<TestVolumeAll>().float_value.override_state);
+}
+
+TEST_CASE("blending a Curve override does not allocate on the heap after the first update")
+{
+    VolumeProfile profile;
+    TestVolumeAll& source = profile.Add<TestVolumeAll>();
+    for (const float time : {0.0f, 0.25f, 0.5f, 1.0f})
+    {
+        source.response.value.keys.push_back(CurveKey{time, time, 0.0f, 0.0f});
+    }
+    for (uint32_t index = 0; index < source.GetParameterCount(); ++index)
+    {
+        source.GetParameter(index).override_state = true;
+    }
+
+    // 値で返す補間ならこの Curve で確保が数えられることを先に確かめる（数え方が効いていないと、下の検査が空振りする）。
+    const uint64_t before_copy = SDEngine::Tests::GetThreadAllocationCount();
+    const Curve copied = InterpolateValue(Curve{}, source.response.value, 1.0f);
+    REQUIRE(SDEngine::Tests::GetThreadAllocationCount() > before_copy);
+    REQUIRE(copied == source.response.value);
+
+    VolumeManager manager;
+    VolumeStack stack;
+    const std::array<VolumeInput, 1> volumes{Global(profile, 0.5f)};
+    manager.Update(stack, volumes, ORIGIN, LayerMask{});
+
+    const uint64_t before = SDEngine::Tests::GetThreadAllocationCount();
+    for (uint32_t frame = 0; frame < 100; ++frame)
+    {
+        manager.Update(stack, volumes, ORIGIN, LayerMask{});
+    }
+    CHECK(SDEngine::Tests::GetThreadAllocationCount() == before);
+    CHECK(stack.Get<TestVolumeAll>().response.value == source.response.value);
 }
 
 TEST_CASE("VolumeProfile holds one component per type, in the order they were added")

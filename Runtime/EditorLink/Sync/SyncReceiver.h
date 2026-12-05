@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Asset/AssetCache.h"
+#include "Asset/SceneFile.h"
 #include "Core/StringHash.h"
 #include "EditorLink/Protocol/Envelope.h"
 #include "EditorLink/Protocol/Messages.h"
@@ -65,6 +66,10 @@ namespace SDEngine::EditorLink
         // 空にすると呼ばない。メインスレッドの ApplyFrame の中で呼ぶ。
         using CommandAppliedObserver = std::function<void(int32_t seq, int32_t frame_index, std::string_view type)>;
         void SetCommandAppliedObserver(CommandAppliedObserver observer);
+
+        // 全体送りのシーンの PrefabInstance を展開するときに、元の Prefab の YAML を GUID から引く関数。
+        // 空のままなら、どのインスタンスも「Missing Prefab」になる。
+        void SetPrefabSource(Asset::PrefabTextSource source);
 
         // DocPatch、DocSet を反映する関数（Material の編集。保存していない内容を描画へ見せる）。true を返せば反映済み、
         // false は断る（rejected に BadValue で入れて返す）。空のままなら、どちらも断る。メインスレッドの
@@ -132,6 +137,7 @@ namespace SDEngine::EditorLink
         std::vector<Envelope> outgoing;
 
         CommandAppliedObserver applied_observer;
+        Asset::PrefabTextSource prefab_source;
         DocPatchHandler patch_handler;
         DocSetHandler set_handler;
         // ApplyFrame に渡された frame_index（ApplyFrame の間だけ使う）。

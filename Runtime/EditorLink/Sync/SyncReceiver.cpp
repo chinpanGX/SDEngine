@@ -150,6 +150,11 @@ namespace SDEngine::EditorLink
         this->applied_observer = std::move(observer);
     }
 
+    void SyncReceiver::SetPrefabSource(Asset::PrefabTextSource source)
+    {
+        this->prefab_source = std::move(source);
+    }
+
     std::vector<Envelope> SyncReceiver::TakeOutgoing()
     {
         return std::exchange(this->outgoing, {});
@@ -414,7 +419,7 @@ namespace SDEngine::EditorLink
             return false;
         }
 
-        auto built = Scene::RebuildFromSceneYaml(finished.yaml);
+        auto built = Scene::RebuildFromSceneYaml(finished.yaml, this->prefab_source);
         if (!built)
         {
             SyncFailed failed{.epoch = finished.epoch,

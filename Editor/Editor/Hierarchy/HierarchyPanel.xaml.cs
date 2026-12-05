@@ -25,6 +25,14 @@ namespace SDEngine.Editor.Hierarchy;
 [EditorPanelView(typeof(HierarchyPanelViewModel))]
 public partial class HierarchyPanel : UserControl
 {
+    /// <summary>行のドラッグが運ぶもの。エンティティ参照の欄（Inspector）と Project へ落とせるように、GUID の並びも載せる。</summary>
+    internal static DataObject CreateDragData(IReadOnlyList<EntityId> ids)
+    {
+        var data = new DataObject(DragFormat, "entities");
+        data.SetData(Inspector.AssetDragDrop.EntityFormat, Inspector.AssetDragDrop.WriteEntities(ids));
+        return data;
+    }
+
     private const string DragFormat = "SDEngine.HierarchyEntities";
     private const double EdgeFraction = 0.25;
     private const double AutoScrollMargin = 24;
@@ -67,8 +75,8 @@ public partial class HierarchyPanel : UserControl
         {
             return;
         }
-        // 開閉のボタンは、ボタン自身に任せる。
-        if (FindAncestor<ToggleButton>(source) is not null)
+        // 行の中のボタン（開閉、Prefab を開く矢印）は、ボタン自身に任せる。
+        if (FindAncestor<ButtonBase>(source) is not null)
         {
             return;
         }
@@ -212,10 +220,7 @@ public partial class HierarchyPanel : UserControl
         _dragSources = row.IsSelected ? [.. hierarchy.SelectedIds] : [row.Id];
         try
         {
-            // エンティティ参照の欄（Inspector）へ落とせるように、GUID の並びも載せる。
-            var data = new DataObject(DragFormat, "entities");
-            data.SetData(Inspector.AssetDragDrop.EntityFormat, Inspector.AssetDragDrop.WriteEntities(_dragSources));
-            DragDrop.DoDragDrop(RowList, data, DragDropEffects.Move);
+            DragDrop.DoDragDrop(RowList, CreateDragData(_dragSources), DragDropEffects.Move);
         }
         finally
         {

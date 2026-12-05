@@ -1,6 +1,7 @@
 using System.Text;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Schema;
 
 namespace SDEngine.Editor.Core.Scene;
@@ -39,12 +40,13 @@ public sealed class SceneSerializer
 
     /// <summary>シーンのファイルの中身を、古い版を移行して読む。根から深さ優先の順（<see cref="SceneDocument.ReplaceAll"/> にそのまま渡せる）。</summary>
     /// <param name="migrated">古い版を移行した。</param>
+    /// <param name="prefabs">GUID から元の Prefab を引く。シーンに Prefab のインスタンスがあるときに要る。</param>
     /// <exception cref="SceneYamlException">ファイルの形が違う。</exception>
     /// <exception cref="SceneMigrationException">移行できない。</exception>
-    public IReadOnlyList<EntityData> Deserialize(string yaml, out bool migrated)
+    public IReadOnlyList<EntityData> Deserialize(string yaml, out bool migrated, Func<string, PrefabAsset?>? prefabs = null)
     {
         var current = _migrator.Migrate(yaml, _schema, out migrated);
-        return SceneYaml.Read(current, _schema);
+        return SceneYaml.Read(current, _schema, prefabs);
     }
 
     /// <summary>
@@ -91,7 +93,7 @@ public sealed class SceneSerializer
         }
         // 読めなければ、scene は変えない。
         var current = _migrator.Migrate(File.ReadAllText(full, s_utf8), _schema, out var migrated);
-        var entities = SceneYaml.Read(current, _schema);
+        var entities = SceneYaml.Read(current, _schema, PrefabSerializer.Loader(database, _schema));
         scene.ReplaceAll(entities, SceneYaml.ReadEnvironment(current));
         var references = SceneMigrator.MigrateReferences(scene, database);
         scene.SetFilePath(full);
