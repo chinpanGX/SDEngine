@@ -152,6 +152,10 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(ended.error());
         }
+        if (const auto submitted = this->SubmitPending(); !submitted)
+        {
+            return std::unexpected(submitted.error());
+        }
         ID3D12CommandQueue* queue = this->device.GetDirectQueue();
         ID3D12CommandList* lists[] = {this->commands->GetD3D12CommandList()};
         queue->ExecuteCommandLists(1, lists);
@@ -192,6 +196,7 @@ namespace SDEngine::RenderHardwareInterface
         }
         else if (!this->is_compute_recording)
         {
+            // 閉じたリストは EndFrame まで実行しないので、次のリストに続ける。
             if (const auto restarted = this->compute_commands->Restart(*this->current_compute_allocator.Get());
                 !restarted)
             {
@@ -219,8 +224,7 @@ namespace SDEngine::RenderHardwareInterface
             return {};
         }
         this->has_compute_commands = false;
-        ID3D12CommandList* lists[] = {this->compute_commands->GetD3D12CommandList()};
-        this->device.GetComputeQueue()->ExecuteCommandLists(1, lists);
+        this->pending.push_back({PendingKind::ExecuteCompute, this->compute_commands->GetD3D12CommandList()});
         this->has_unjoined_compute = true;
         return {};
     }
@@ -231,9 +235,43 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(ended.error());
         }
-        ID3D12CommandList* lists[] = {this->commands->GetD3D12CommandList()};
-        this->device.GetDirectQueue()->ExecuteCommandLists(1, lists);
+        this->pending.push_back({PendingKind::ExecuteGraphics, this->commands->GetD3D12CommandList()});
         return this->commands->Restart(*this->current_allocator.Get());
+    }
+
+    Result<void> FrameResources::SubmitPending()
+    {
+        ID3D12CommandQueue* direct = this->device.GetDirectQueue();
+        ID3D12CommandQueue* compute = this->device.GetComputeQueue();
+        for (const PendingSubmit& submit : this->pending)
+        {
+            switch (submit.kind)
+            {
+            case PendingKind::ExecuteGraphics:
+                direct->ExecuteCommandLists(1, &submit.list);
+                break;
+            case PendingKind::ExecuteCompute:
+                compute->ExecuteCommandLists(1, &submit.list);
+                break;
+            case PendingKind::ComputeWaitsGraphics:
+            case PendingKind::GraphicsWaitsCompute: {
+                const bool compute_waits = submit.kind == PendingKind::ComputeWaitsGraphics;
+                Fence& fence = compute_waits ? *this->graphics_to_compute : *this->compute_to_graphics;
+                const auto signaled = fence.Signal(compute_waits ? *direct : *compute);
+                if (!signaled)
+                {
+                    return std::unexpected(signaled.error());
+                }
+                if (const auto waited = fence.GpuWait(compute_waits ? *compute : *direct, *signaled); !waited)
+                {
+                    return std::unexpected(waited.error());
+                }
+                break;
+            }
+            }
+        }
+        this->pending.clear();
+        return {};
     }
 
     Result<void> FrameResources::SubmitGraphicsForCompute()
@@ -244,26 +282,11 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(flushed.error());
         }
-        if (const auto ended = this->commands->End(); !ended)
+        if (const auto flushed = this->FlushGraphicsCommands(); !flushed)
         {
-            return std::unexpected(ended.error());
+            return std::unexpected(flushed.error());
         }
-        ID3D12CommandQueue* direct = this->device.GetDirectQueue();
-        ID3D12CommandList* lists[] = {this->commands->GetD3D12CommandList()};
-        direct->ExecuteCommandLists(1, lists);
-        const auto signaled = this->graphics_to_compute->Signal(*direct);
-        if (!signaled)
-        {
-            return std::unexpected(signaled.error());
-        }
-        if (const auto waited = this->graphics_to_compute->GpuWait(*this->device.GetComputeQueue(), *signaled); !waited)
-        {
-            return std::unexpected(waited.error());
-        }
-        if (const auto restarted = this->commands->Restart(*this->current_allocator.Get()); !restarted)
-        {
-            return std::unexpected(restarted.error());
-        }
+        this->pending.push_back({PendingKind::ComputeWaitsGraphics, nullptr});
         return {};
     }
 
@@ -283,13 +306,8 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(flushed.error());
         }
-        ID3D12CommandQueue* compute = this->device.GetComputeQueue();
-        const auto signaled = this->compute_to_graphics->Signal(*compute);
-        if (!signaled)
-        {
-            return std::unexpected(signaled.error());
-        }
-        return this->compute_to_graphics->GpuWait(*this->device.GetDirectQueue(), *signaled);
+        this->pending.push_back({PendingKind::GraphicsWaitsCompute, nullptr});
+        return {};
     }
 
     Result<void> FrameResources::WaitIdle()

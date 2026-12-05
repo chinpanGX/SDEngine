@@ -230,9 +230,10 @@ namespace SDEngine
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
                      argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
                      argument == "--variant-tolerance" || argument == "--render-pipeline-asset" ||
-                     argument == "--dump-debug-overlay" || argument == "--async-compute" ||
-                     argument == "--dump-render-graph" || argument == "--surface-cache-trace" ||
-                     argument == "--time-of-day" || argument == "--indirect-diffuse-frames")
+                     argument == "--volume-profile" || argument == "--dump-debug-overlay" ||
+                     argument == "--async-compute" || argument == "--dump-render-graph" ||
+                     argument == "--surface-cache-trace" || argument == "--time-of-day" ||
+                     argument == "--indirect-diffuse-frames")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)
@@ -365,6 +366,10 @@ namespace SDEngine
                 else if (argument == "--render-pipeline-asset")
                 {
                     options.render_pipeline_asset = std::filesystem::path(*value);
+                }
+                else if (argument == "--volume-profile")
+                {
+                    options.volume_profile = std::filesystem::path(*value);
                 }
                 else if (argument == "--project-dir")
                 {

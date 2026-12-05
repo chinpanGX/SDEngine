@@ -5,6 +5,10 @@
 #   pwsh -NoProfile -File Tools\Test-FrameTimeRatio.ps1 -JsonPath Build\perf\ser.json -Label "L2 ser-frame-time" [-RuntimeExitCode 0]
 #     (SER trace: Release Runtime.exe --scene test_sponza --resolution 1920x1080 --frames 720
 #      --compare-variants surface-cache-trace=ray-query,ser --pass-timings Build\perf\ser.json, at the end of the group)
+#   pwsh -NoProfile -File Tools\Test-FrameTimeRatio.ps1 -JsonPath Build\perf\async.json -Label "L2 async-frame-time" -RequireOverlap
+#     (Async compute: Release Runtime.exe --scene test_cornell_box_gi --volume-profile Tests/Scenes/gtao_and_scgi.volumeprofile
+#      --resolution 1920x1080 --frames 720 --compare-variants async-compute=off,on --pass-timings Build\perf\async.json,
+#      at the end of the group)
 #
 # Reads the JSON written by Runtime.exe --compare-variants together with --pass-timings. Compares frame_time_ratio
 # (the frame_ms of the second value divided by the first) with the row of Tests\tolerances.json named by -Tolerance

@@ -1101,12 +1101,16 @@ namespace SDEngine
             std::optional<RenderPipeline::VolumeProfile> volume_profile;
             RenderPipeline::VolumeStack volume_stack;
             RenderPipeline::VolumeManager volume_manager;
-            if (!options.default_volume_profile.empty())
+            // --volume-profile があれば、シーンごとの既定の代わりに、その Profile
+            // を敷く（相対ならリポジトリの根から）。
+            if (request.volume_profile || !options.default_volume_profile.empty())
             {
+                const std::filesystem::path repo_root = data_directory.parent_path().parent_path();
                 const std::filesystem::path profile_path =
-                    (options.default_volume_profile_from_repo ? data_directory.parent_path().parent_path()
-                                                              : data_directory / "VolumeProfile") /
-                    std::filesystem::path(options.default_volume_profile);
+                    request.volume_profile
+                        ? repo_root / *request.volume_profile
+                        : (options.default_volume_profile_from_repo ? repo_root : data_directory / "VolumeProfile") /
+                              std::filesystem::path(options.default_volume_profile);
                 auto loaded = RenderPipeline::LoadVolumeProfile(profile_path, &registry);
                 if (!loaded)
                 {
