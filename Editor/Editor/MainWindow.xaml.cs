@@ -288,7 +288,12 @@ public partial class MainWindow : Window
                 assetFactory.FileWritten += _assetWatcher.Ledger.Record;
                 project.PrefabCreator!.FileWritten += _assetWatcher.Ledger.Record;
             }
-            _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
+            // ファイルの追加、削除、移動のあと: Project の一覧を読み直し、元の Prefab が消えた（戻った）インスタンスの名前の色を決め直す。
+            _assetWatcher.AssetsChanged += (_, _) =>
+            {
+                project.Refresh();
+                _hierarchy.RefreshPrefabStates();
+            };
             _documentReloader = new DocumentReloader(
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
         }

@@ -50,6 +50,33 @@ public sealed class PrefabDisplayTests
     }
 
     [Fact]
+    public void SourcePrefabDeletedWhileOpen_BecomesMissingAfterRefresh_AndComesBack()
+    {
+        using var ctx = PrefabTestContext.WithInstance("Box", child: "Lid");
+        var hierarchy = ctx.Hierarchy;
+        var prefab = ctx.Files.Full("Assets/Box.prefab");
+        var content = File.ReadAllBytes(prefab);
+        var meta = File.ReadAllBytes(prefab + ".meta");
+
+        // 外部で消された: 表を作り直してから、行を決め直す（ファイル監視の通知が呼ぶ順）。
+        File.Delete(prefab);
+        File.Delete(prefab + ".meta");
+        ctx.Files.Database.Refresh();
+        hierarchy.RefreshPrefabStates();
+
+        Assert.Equal(PrefabState.Missing, ctx.Row("Box").PrefabState);
+        Assert.Equal(PrefabState.Missing, ctx.Row("Lid").PrefabState);
+
+        File.WriteAllBytes(prefab, content);
+        File.WriteAllBytes(prefab + ".meta", meta);
+        ctx.Files.Database.Refresh();
+        hierarchy.RefreshPrefabStates();
+
+        Assert.Equal(PrefabState.Root, ctx.Row("Box").PrefabState);
+        Assert.Equal(PrefabState.Inside, ctx.Row("Lid").PrefabState);
+    }
+
+    [Fact]
     public void Select_SelectsSourcePrefabInProject()
     {
         using var ctx = PrefabTestContext.WithInstance("Box");
