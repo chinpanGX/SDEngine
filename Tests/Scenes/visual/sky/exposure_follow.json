@@ -2,9 +2,9 @@
   "scene": "Tests/Scenes/visual/sky/sky_exposure.scene",
   "args": ["--asset-root", "Material", "--fixed-delta", "0", "--volume-profile", "Tests/Scenes/visual/sky/exposure_follow_base.volumeprofile"],
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.26}, {"file_id": 72, "key": "m_Weight", "value": 0}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/exposure_follow/off.volumeprofile\""}]},
+    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.0}, {"file_id": 72, "key": "m_Weight", "value": 0}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/exposure_follow/off.volumeprofile\""}]},
     {"name": "on", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.5}, {"file_id": 72, "key": "m_Weight", "value": 1}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/exposure_follow/on.volumeprofile\""}]},
-    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.26}, {"file_id": 72, "key": "m_Weight", "value": 1}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/exposure_follow/adjust.volumeprofile\""}]}
+    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.0}, {"file_id": 72, "key": "m_Weight", "value": 1}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/exposure_follow/adjust.volumeprofile\""}]}
   ],
   "responses": [
     {"region": "whole", "metric": "luminance_mean", "order": ["off", "adjust"]}
