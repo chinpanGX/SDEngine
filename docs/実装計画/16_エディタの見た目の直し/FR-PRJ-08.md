@@ -6,7 +6,7 @@
 | 仕様書 | [26_Project](../../仕様書/エディタ/26_Project.md) |
 | 詳しさ | 詳細（D-PH-13） |
 
-D-PH-12 の形。仕様書の要件と受け入れ条件（[26_Project](../../仕様書/エディタ/26_Project.md)）、D-EDT-47 (1)、「Project のフォルダツリーとアセット一覧」（FR-PRJ-01）、Game View の選択を覚えておく形（`GameViewViewModel` と `EditorSettingsPaths.GameViewFile`）から作った。
+D-PH-12 の形。仕様書の要件と受け入れ条件（[26_Project](../../仕様書/エディタ/26_Project.md)）、D-EDT-47 (1)、D-EDT-48 (3)(5)(6)(7)、「Project のフォルダツリーとアセット一覧」（FR-PRJ-01）、Game View の選択を覚えておく形（`GameViewViewModel` と `EditorSettingsPaths.GameViewFile`）から作った。
 
 ### 先に要るもの
 
@@ -15,8 +15,8 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[26_Project](../../�
 
 ### 受け入れ条件（仕様書のまま）
 
-1. ViewModel テスト（C# の L1）: 大きさは 32〜96 px の範囲に収まり、範囲の外の値は端に寄せる。左端では一覧の表示、それ以外ではアイコンの表示になる。
-2. 保存と読み込みの往復テスト（C# の L1）: 大きさを変えて保存し、新しい ViewModel で読み込むと同じ大きさになる。保存のファイルが無いときや壊れているときは既定の大きさで開く。
+1. ViewModel テスト（C# の L1）: 大きさは 32〜96 px の範囲に収まり、範囲の外の値は端に寄せ、小数は 1 px に丸める。32 px では一覧の表示、33〜96 px ではアイコンの表示になる。既定は 64 px。
+2. 保存と読み込みの往復テスト（C# の L1）: 大きさを変えて `Project.json` に保存し、新しい ViewModel で読み込むと同じ大きさになる。保存のファイルが無いときと壊れているときは 64 px で開く。
 3. UI 自動化（FlaUI。本物の入力は使わない）: Project パネルのスライダーの値を RangeValue パターンで変えると、アセット一覧の項目のアイコンの大きさが変わり、左端にすると 1 行に 1 アセットの一覧になる。エディタを閉じて起動し直すと、スライダーの値が同じになる。
 
 ### 今の形（2026-12-05 に調べた）
@@ -29,10 +29,10 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[26_Project](../../�
 
 | ライブラリ | ファイル | クラス・関数 | 中身 |
 |---|---|---|---|
-| Editor.Core | `Project/ProjectViewModel.cs`（変える） | `IconSize`（int）、`IsListMode`（bool）、`MinIconSize` 32、`MaxIconSize` 96 | 範囲に寄せて持つ。`IsListMode` は左端のとき true。変えたら保存する |
-| Editor.Core | `Project/ProjectViewSettings.cs`（新規） | `Load(path)`、`Save(path, size)` | `GameViewViewModel` と同じく JSON で読み書きする。無いときと壊れているときは既定の大きさ |
-| Editor.Core | `Settings/EditorSettingsPaths.cs`（変える） | ファイルの場所のプロパティ | 下の「確認したいこと」で決めた場所 |
-| Editor | `Project/ProjectPanel.xaml`（変える） | スライダー（AutomationId `Project_IconSize`）、アイコンと一覧の 2 つの項目のテンプレート | アセット一覧の下に Slider（`Minimum` 32、`Maximum` 96）。アイコンの表示では項目の幅とアイコンの字の大きさを `IconSize` に結ぶ。一覧の表示では `ItemsPanel` を縦の StackPanel（仮想化）にし、小さいアイコンと名前を 1 行に並べる |
+| Editor.Core | `Project/ProjectViewModel.cs`（変える） | `IconSize`（double。スライダーの値に結ぶ）、`IsListMode`（bool）、`MinIconSize` 32、`MaxIconSize` 96 | 1 px の整数に丸め、範囲に寄せて持つ。`IsListMode` は左端（32 px）のとき true で、33〜96 px はアイコンの表示（D-EDT-48 (3)）。変えたら保存する |
+| Editor.Core | `Project/ProjectViewSettings.cs`（新規） | `Load(path)`、`Save(path, size)` | `GameViewViewModel` と同じく JSON で読み書きする。`DefaultIconSize` は 64 px。無いときと壊れているときも 64 px（D-EDT-48 (5)） |
+| Editor.Core | `Settings/EditorSettingsPaths.cs`（変える） | `ProjectFile` | `Project.json`。`GameViewFile`（`GameView.json`）と同じ形で置く（D-EDT-48 (7)） |
+| Editor | `Project/ProjectPanel.xaml`（変える） | スライダー（AutomationId `Project_IconSize`）、アイコンと一覧の 2 つの項目のテンプレート | アセット一覧の下に Slider（`Minimum` 32、`Maximum` 96、`SmallChange` 1、`TickFrequency` 1 と `IsSnapToTickEnabled` で 1 px ごと。D-EDT-48 (6)）。アイコンの表示では項目の幅とアイコンの字の大きさを `IconSize` に結ぶ。一覧の表示では `ItemsPanel` を縦の StackPanel（仮想化）にし、小さいアイコンと名前を 1 行に並べる |
 | Editor | `MainWindow.xaml.cs`（変える） | `ProjectViewModel` を作るところ | 設定のファイルの場所を渡す |
 | Editor.Tests | `Tests/Editor.Tests/Project/ProjectIconSizeTests.cs`（新規） | — | 受け入れ条件 1、2 |
 | Editor.UiTests | `Tests/Editor.UiTests/Project/ProjectIconSizeUiTests.cs`（新規） | — | 受け入れ条件 3 |
@@ -53,9 +53,11 @@ D-PH-12 の形。仕様書の要件と受け入れ条件（[26_Project](../../�
 // Tests/Editor.Tests/Project/ProjectIconSizeTests.cs（受け入れ条件 1、2）
 [Theory]
 [InlineData(10, 32)]
+[InlineData(33, 33)]
+[InlineData(47.6, 48)]                          // 1 px に丸める
 [InlineData(64, 64)]
 [InlineData(200, 96)]
-public void IconSizeIsClampedToRange(int input, int expected)
+public void IconSizeIsClampedToRange(double input, double expected)
 {
     var vm = ProjectTestFactory.Create();      // 既存の Project のテストの作り方に合わせる
     vm.IconSize = input;
@@ -68,8 +70,8 @@ public void LeftEndSwitchesToListMode()
     var vm = ProjectTestFactory.Create();
     vm.IconSize = ProjectViewModel.MinIconSize;
     Assert.True(vm.IsListMode);
-    vm.IconSize = 64;
-    Assert.False(vm.IsListMode);
+    vm.IconSize = 33;
+    Assert.False(vm.IsListMode);                // 33〜96 px はアイコンの表示
 }
 
 [Fact]
@@ -83,8 +85,9 @@ public void IconSizeRoundTripsThroughSettingsFile()
 [Fact]
 public void BrokenSettingsFileFallsBackToDefault()
 {
-    var file = TempFile("{ broken");
-    Assert.Equal(ProjectViewSettings.DefaultIconSize, ProjectTestFactory.Create(settingsFile: file).IconSize);
+    Assert.Equal(64, ProjectViewSettings.DefaultIconSize);
+    Assert.Equal(64, ProjectTestFactory.Create(settingsFile: TempFile("{ broken")).IconSize);
+    Assert.Equal(64, ProjectTestFactory.Create(settingsFile: MissingFile()).IconSize);
 }
 
 // Tests/Editor.UiTests/Project/ProjectIconSizeUiTests.cs（受け入れ条件 3。本物の入力は使わない）
@@ -126,7 +129,4 @@ public void SliderChangesIconSizeAndPersistsAcrossRestart()
 
 ### 確認したいこと
 
-1. 左端の値: スライダーの左端（32 px）で一覧になるとすると、32 px のアイコンの表示が無くなる。おすすめ: Unity と同じく、左端の 1 目盛り（32 px）を一覧にあて、アイコンの表示は 33〜96 px にする。別の案: スライダーの範囲を 32 より下に延ばし、その位置を一覧にする（D-EDT-47 の「幅は 32〜96 px」と食い違う）。
-2. 既定の大きさ（初めて開いたときと、保存のファイルが壊れていたとき）: おすすめ: 今の見た目に近い 64 px（今の項目の幅は 72、アイコンの字は 40）。
-3. スライダーの刻み: おすすめ: 1 px ごと（Unity と同じく連続で変わる）。
-4. 大きさを覚えておく場所: おすすめ: `EditorSettingsPaths` に `Project.json` を足し、`GameView.json` と同じ形で持つ。別の案: レイアウトの `Layout.xml` に入れる。
+- 無い（D-EDT-48 で決めた）。
