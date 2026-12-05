@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Protocol;
 using SDEngine.Editor.Core.SceneView;
 using SDEngine.Editor.Core.Schema;
@@ -18,6 +19,7 @@ namespace SDEngine.Editor.Core.Placement;
 /// 何も無い所は、ランタイムが返す、注視点までの距離の光線上の点に置く。ランタイムが止まっている間は何もせず、ガードが
 /// 「ランタイムを起動してください」を出す。ルートが複数あるモデルは、モデル名の空のエンティティの下に並べる。
 /// サブアセットの fileID は、モデルの <c>.meta</c> の表から、種類と名前で引く（無ければ、同じ種類の中の同じ番号）。
+/// Prefab は、<c>PickAt</c> だけを問い合わせ、その位置にインスタンスの根を置く（<see cref="PrefabInstantiator"/>）。
 /// UI スレッドで使う。
 /// </summary>
 public sealed class ModelDropPlacer
@@ -30,11 +32,13 @@ public sealed class ModelDropPlacer
     private readonly Func<bool> _tryRequireRuntime;
     private readonly Action<string> _warn;
     private readonly ModelEntityBuilder _builder;
+    private readonly PrefabInstantiator? _prefabs;
 
     /// <param name="pathOfGuid">アセットの GUID からパス（無ければ null）。</param>
     /// <param name="subAssets">パスの <c>.meta</c> のサブアセットの表。</param>
     /// <param name="tryRequireRuntime">ランタイムの協力が要る操作に進めるか（<c>RuntimeRequiredGuard.TryRequire</c>）。</param>
     /// <param name="warn">置けなかった理由など（Console に出す）。</param>
+    /// <param name="prefabs">Prefab を置くもの。null なら Prefab は受けない。</param>
     public ModelDropPlacer(
         SceneDocument document,
         SelectionService selection,
@@ -44,13 +48,15 @@ public sealed class ModelDropPlacer
         Func<string, string?> pathOfGuid,
         Func<string, IReadOnlyList<MetaSubAsset>> subAssets,
         Func<bool> tryRequireRuntime,
-        Action<string> warn)
+        Action<string> warn,
+        PrefabInstantiator? prefabs = null)
     {
         _queries = queries;
         _pathOfGuid = pathOfGuid;
         _builder = new ModelEntityBuilder(document, selection, undo, schema, subAssets, warn);
         _tryRequireRuntime = tryRequireRuntime;
         _warn = warn;
+        _prefabs = prefabs;
     }
 
     /// <summary><see cref="DropOnView"/> の受け手として、<paramref name="router"/> に登録する。</summary>
@@ -76,9 +82,13 @@ public sealed class ModelDropPlacer
     public async Task<EntityId?> PlaceAsync(DropOnView drop)
     {
         var path = _pathOfGuid(drop.Guid);
+        if (path is not null && _prefabs is not null && PrefabInstantiator.IsPrefabPath(path))
+        {
+            return await PlacePrefabAsync(drop, path).ConfigureAwait(true);
+        }
         if (path is null || !ModelEntityBuilder.IsModelPath(path))
         {
-            // モデルでないもの（テクスチャなど）は、Scene View では受けない。
+            // モデルでも Prefab でもないもの（テクスチャなど）は、Scene View では受けない。
             return null;
         }
         if (!_tryRequireRuntime())
@@ -107,6 +117,28 @@ public sealed class ModelDropPlacer
         {
             // 応答が来る前に切断された、期限が過ぎた: 配置は取りやめる（21 の 6.3）。
             _warn($"モデルを置けなかった（{path}）: {exception.Message}");
+            return null;
+        }
+    }
+
+    // Prefab の中身はファイルから読むので、ランタイムには面の位置だけを聞く。
+    private async Task<EntityId?> PlacePrefabAsync(DropOnView drop, string path)
+    {
+        if (!_tryRequireRuntime())
+        {
+            return null;
+        }
+        try
+        {
+            var pick = await _queries.AskAsync<PickAt, PickAtResult>(
+                PickAt.MessageType, new PickAt { ViewId = drop.ViewId, X = drop.X, Y = drop.Y, Mode = PickMode.Depth }, PickTimeout)
+                .ConfigureAwait(true);
+            return _prefabs!.Place(drop.Guid, null, ViewCameraState.ReadVector3(pick.Position) ?? Vector3.Zero);
+        }
+        catch (Exception exception) when (exception is TimeoutException or InvalidOperationException)
+        {
+            // 応答が来る前に切断された、期限が過ぎた: 配置は取りやめる（モデルと同じ）。
+            _warn($"Prefab を置けなかった（{path}）: {exception.Message}");
             return null;
         }
     }

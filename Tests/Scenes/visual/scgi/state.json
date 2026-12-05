@@ -1,0 +1,14 @@
+{
+  "scene": "Tests/Scenes/visual/scgi/scgi.scene",
+  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/scgi/state_base.volumeprofile"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 102, "key": "m_Weight", "value": 0}, {"file_id": 102, "key": "m_Profile", "value": "\"Build/visual/scgi/state/off.volumeprofile\""}]},
+    {"name": "on", "overrides": [{"file_id": 102, "key": "m_Weight", "value": 0.5}, {"file_id": 102, "key": "m_Profile", "value": "\"Build/visual/scgi/state/on.volumeprofile\""}]}
+  ],
+  "responses": [
+    {"region": "ceiling", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "box_shadow", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"region": "ceiling_left", "metric": "red_mean", "order": ["off", "on"]},
+    {"region": "ceiling_right", "metric": "green_mean", "order": ["off", "on"]}
+  ]
+}

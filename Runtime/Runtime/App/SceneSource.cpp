@@ -5,6 +5,7 @@
 
 #include "Asset/GltfImporter.h"
 #include "Asset/MaterialLoader.h"
+#include "Asset/PrefabExpander.h"
 #include "Asset/RenderPipelineAssetLoader.h"
 #include "Core/Log.h"
 #include "RenderPipeline/Debug/MaterialLightingDebugPanels.h"
@@ -87,6 +88,8 @@ namespace SDEngine::App
             scene.asset_registry.Scan(*scene.project_directory, asset_folders);
             LogInfo(std::format("GUID の表: {} 件（{}）", scene.asset_registry.GetCount(),
                                 scene.project_directory->generic_string()));
+            scene.sync_receiver.SetPrefabSource(
+                Asset::MakePrefabTextSource(scene.asset_registry, *scene.project_directory));
 
             // Render Pipeline Asset。
             // --render-pipeline-asset があれば、プロジェクトの外のファイルでもそれを読む（FR-RND-09）。

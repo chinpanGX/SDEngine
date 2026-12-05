@@ -73,6 +73,17 @@ public partial class ProjectPanel : UserControl
         }
     }
 
+    // Prefab Variant は、選んでいる行が Prefab のときだけ押せる。
+    private void OnCreateMenuOpened(object sender, RoutedEventArgs e)
+    {
+        CreateVariantItem.IsEnabled = CreateButtonVariantItem.IsEnabled = ProjectViewModel.IsPrefab(ItemList.SelectedItem as AssetItemViewModel);
+    }
+
+    private void OnCreateVariantClick(object sender, RoutedEventArgs e)
+    {
+        (DataContext as ProjectViewModel)?.CreatePrefabVariant(ItemList.SelectedItem as AssetItemViewModel);
+    }
+
     private void OnRenameClick(object sender, RoutedEventArgs e)
     {
         BeginRenameOfSelection();
@@ -156,7 +167,9 @@ public partial class ProjectPanel : UserControl
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Effects = e.Data.GetDataPresent(DragFormat) || e.Data.GetDataPresent(Inspector.AssetDragDrop.EntityFormat)
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -180,13 +193,26 @@ public partial class ProjectPanel : UserControl
             project.MoveToCurrentFolder(items);   // 検索中は何もしない
             e.Handled = true;
         }
+        else
+        {
+            DropItems(e, null);
+        }
     }
 
-    private void DropItems(DragEventArgs e, string folder)
+    // folder が null なら、今開いているフォルダ（Hierarchy のエンティティだけ。Project の行は OnListDrop が扱う）。
+    private void DropItems(DragEventArgs e, string? folder)
     {
-        if (DataContext is ProjectViewModel project && e.Data.GetData(DragFormat) is AssetItemViewModel[] items)
+        if (DataContext is ProjectViewModel project)
         {
-            project.MoveTo(items, folder);
+            if (folder is not null && e.Data.GetData(DragFormat) is AssetItemViewModel[] items)
+            {
+                project.MoveTo(items, folder);
+            }
+            else if (Inspector.AssetDragDrop.ReadEntities(e.Data) is { Count: > 0 } entities)
+            {
+                // Hierarchy のエンティティは Prefab にする。選ぶダイアログが出ることがあるので、ドラッグが終わってから作る。
+                _ = Dispatcher.BeginInvoke(() => project.CreatePrefabs(entities, folder));
+            }
         }
         e.Handled = true;
     }

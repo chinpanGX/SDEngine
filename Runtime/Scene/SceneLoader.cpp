@@ -2,7 +2,6 @@
 #include "Scene/SceneLoader.h"
 
 #include "Asset/ComponentYaml.h"
-#include "Core/Hash64.h"
 #include "Core/Log.h"
 #include "Core/Reflection/ClassId.h"
 #include "Core/Reflection/TypeRegistry.h"
@@ -109,27 +108,12 @@ namespace SDEngine::Scene
 
     int64_t EntityFileId(const Guid& guid) noexcept
     {
-        uint64_t value = 0;
-        for (const uint8_t byte : guid.GetBytes().subspan(8))
-        {
-            value = (value << 8) | byte;
-        }
-        return static_cast<int64_t>(value);
+        return Asset::EntityFileId(guid);
     }
 
     int64_t ComponentFileId(const Guid& guid, std::string_view type_name)
     {
-        std::vector<std::byte> bytes;
-        bytes.reserve(Guid::BYTE_COUNT + type_name.size());
-        for (const uint8_t byte : guid.GetBytes())
-        {
-            bytes.push_back(static_cast<std::byte>(byte));
-        }
-        for (const char character : type_name)
-        {
-            bytes.push_back(static_cast<std::byte>(character));
-        }
-        return static_cast<int64_t>(Hash64(bytes));
+        return Asset::ComponentFileId(guid, type_name);
     }
 
     Result<void, SceneLoadError> BuildWorld(Scene& scene, const Asset::SceneFileData& file)
@@ -286,13 +270,14 @@ namespace SDEngine::Scene
         return {};
     }
 
-    Result<void, SceneLoadError> LoadSceneYaml(Scene& scene, std::string_view text)
+    Result<void, SceneLoadError> LoadSceneYaml(Scene& scene, std::string_view text,
+                                               const Asset::PrefabTextSource& prefabs)
     {
         // ファイルを読む関数の境目。想定外の例外（ryml、nlohmann、標準ライブラリ）は、ここで捕まえて Result
         // に変える。
         try
         {
-            const auto file = Asset::ParseSceneYaml(text);
+            const auto file = Asset::ParseSceneYaml(text, prefabs);
             if (!file)
             {
                 return Fail(file.error().line, nullptr, file.error().message);

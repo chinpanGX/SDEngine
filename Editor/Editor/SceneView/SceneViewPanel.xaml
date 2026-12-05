@@ -22,7 +22,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <local:SceneViewToolbar x:Name="Toolbar" Grid.Row="0" DataContext="{Binding Toolbar}" />
+        <StackPanel Grid.Row="0">
+            <!-- Prefab Mode の間だけ出す帯（パンくずリスト、Auto Save、Save）。 -->
+            <local:PrefabBreadcrumbBar DataContext="{Binding PrefabStage}"
+                                       Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisible}, FallbackValue=Collapsed}" />
+            <local:SceneViewToolbar x:Name="Toolbar" DataContext="{Binding Toolbar}" />
+        </StackPanel>
         <local:SceneViewHost x:Name="Host" Grid.Row="1" Style="{StaticResource HostStyle}"
                              AutomationProperties.AutomationId="SceneViewHost"
                              AutomationProperties.ItemStatus="{Binding StatusText, Mode=OneWay}" />

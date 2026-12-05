@@ -20,6 +20,7 @@ using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Placement;
 using SDEngine.Editor.Core.Playback;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.SceneView;
 using SDEngine.Editor.Core.Shortcuts;
@@ -159,32 +160,40 @@ public partial class MainWindow : Window
         // Material の Inspector:開いている Material の置き場（未保存の一覧につなぐ）と、アセットの選択（Project の .mat のダブルクリックと --select-asset が入れる）。
         var materials = new MaterialStore(repositoryRoot ?? VolumeProfileStore.FindProjectRoot(testScene?.ScenePath), DirtyAssets);
         var assetSelection = new AssetSelectionService();
+        // アセットの GUID（32 桁）から、プロジェクトのパスを引く（Prefab の元のファイルと、落としたアセット）。
+        Func<string, string?>? pathOfGuid = database is null
+            ? null
+            : guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
+        // Prefab の上書きの Apply と Revert（プロジェクトを開いていないときは、Prefab のファイルを引けないので無い）。
+        var prefabOverrides = database is null ? null : new PrefabApplyRevert(Scene, UndoStack, database, schema, WriteWarning);
         _inspector = new InspectorViewModel(
             Scene, Selection, UndoStack, schema, new ShellBrowser(), profiles, assetCatalog, materials, assetSelection,
             path => _pipelineDocument is not null && IsSameFile(_pipelineDocument.Path, path, repositoryRoot) ? _pipelineDocument : null,
             (path, index) => OpenVrmMaterial(repositoryRoot, path, index, connection.Channel, assetCatalog),
-            playValues);
+            playValues, pathOfGuid, prefabOverrides);
         // モデルのドラッグ配置:ランタイムが知らせたドロップ（DropOnView）を受け、面の位置とノード構成を問い合わせて、階層まるごとを 1 回の Undo で作る。
         // ランタイムが止まっている間は何もせず、「ランタイムを起動してください」を出す。
         RuntimeRequiredGuard? runtimeGuard = null;
         RuntimeQueryService? modelQueries = null;
-        Func<string, string?>? pathOfGuid = null;
+        PrefabInstantiator? prefabs = null;
         if (database is not null)
         {
+            // Prefab のドロップ（Scene View と Hierarchy）で、インスタンスを足す。
+            prefabs = new PrefabInstantiator(Scene, Selection, UndoStack, database, schema, WriteWarning);
             runtimeGuard = new RuntimeRequiredGuard(connection);
             runtimeGuard.NoticeRaised += WriteWarning;
             modelQueries = new RuntimeQueryService(connection.Channel);
-            pathOfGuid = guid => AssetGuid.TryParse(guid, out var parsed) && database.TryGetPath(parsed, out var path) ? path : null;
             new ModelDropPlacer(
                 Scene,
                 Selection,
                 UndoStack,
                 schema,
                 modelQueries,
-                pathOfGuid,
+                pathOfGuid!,
                 database.GetSubAssets,
                 runtimeGuard.TryRequire,
-                WriteWarning).Attach(_events);
+                WriteWarning,
+                prefabs).Attach(_events);
         }
         // ランタイムとの同期:編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
@@ -225,10 +234,23 @@ public partial class MainWindow : Window
         saveService.Failed += ReportSceneError;
         _sceneFiles.Failed += ReportSceneError;
         _sceneFiles.SceneReplaced += (_, _) => _sync.RequestFullResync(SyncReason.SceneOpen);
+        // Prefab Mode: 開いている間は、シーンを退避して、同じドキュメントに Prefab の中身を入れる。開閉のたびに、ランタイムへ全体を送り直す。
+        var prefabStage = database is null ? null : new PrefabStage(Scene, UndoStack, Selection, database, schema, dialogs, WriteWarning);
+        if (prefabStage is not null)
+        {
+            prefabStage.Changed += () => _sync.RequestFullResync(SyncReason.SceneOpen);
+        }
+        _sceneFiles.PrefabStage = _inspector.PrefabStage = sceneView.PrefabStage = prefabStage;
         _title = new WindowTitleViewModel(Scene, DirtyAssets);
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
-        _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
+        _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack)
+        {
+            // 元の Prefab がプロジェクトに無いインスタンスを、赤い名前にする。
+            PrefabExists = pathOfGuid is null ? null : guid => pathOfGuid(guid) is not null,
+            PrefabStage = prefabStage,
+        };
         // Project から Hierarchy へのモデルのドロップ: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする。
+        // Prefab のドロップは、ファイルから読むので、止まっていても落とせる。
         if (database is not null && runtimeGuard is not null && modelQueries is not null && pathOfGuid is not null)
         {
             _hierarchy.ModelDrop = new HierarchyDropHandler(
@@ -238,7 +260,8 @@ public partial class MainWindow : Window
                 pathOfGuid,
                 () => runtimeGuard.IsAvailable,
                 runtimeGuard.TryRequire,
-                WriteWarning);
+                WriteWarning,
+                prefabs);
         }
         // Edit メニューの Duplicate、Delete、Rename は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
@@ -251,12 +274,14 @@ public partial class MainWindow : Window
         // GUID と .meta:起動時に Assets/ を走査して、.meta の無い対象のファイルに作る。リネームと移動は、.meta も一緒に動かす。
         var project = repositoryRoot is not null && database is not null ? CreateProject(repositoryRoot, database, logs, paths.ProjectFile) : new ProjectViewModel();
         project.AssetSelection = assetSelection;
+        project.OpenPrefab = prefabStage is null ? null : path => prefabStage.Open(path);
         // Create:エディタが直接ディスクに書く（ランタイムが止まっていても作れる）。書いたファイルは、ファイル監視が二重に取り込まない。
         AssetFactory? assetFactory = null;
         if (database is not null)
         {
             assetFactory = new AssetFactory(database, schema);
             project.CreateAsset = new CreateAssetViewModel(assetFactory, project, assetSelection);
+            project.PrefabCreator = new PrefabCreator(Scene, UndoStack, database, schema, new MessageBoxPrefabCreateChoice(this), WriteWarning);
         }
         // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
@@ -269,11 +294,26 @@ public partial class MainWindow : Window
             profiles.FileWritten += _assetWatcher.Ledger.Record;
             materials.FileWritten += _assetWatcher.Ledger.Record;
             saveService.FileWritten += _assetWatcher.Ledger.Record;
+            if (prefabOverrides is not null)
+            {
+                prefabOverrides.FileWritten += _assetWatcher.Ledger.Record;
+            }
+            if (prefabStage is not null)
+            {
+                prefabStage.FileWritten += _assetWatcher.Ledger.Record;
+            }
+
             if (assetFactory is not null)
             {
                 assetFactory.FileWritten += _assetWatcher.Ledger.Record;
+                project.PrefabCreator!.FileWritten += _assetWatcher.Ledger.Record;
             }
-            _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
+            // ファイルの追加、削除、移動のあと: Project の一覧を読み直し、元の Prefab が消えた（戻った）インスタンスの名前の色を決め直す。
+            _assetWatcher.AssetsChanged += (_, _) =>
+            {
+                project.Refresh();
+                _hierarchy.RefreshPrefabStates();
+            };
             _documentReloader = new DocumentReloader(
                 profiles, _assetWatcher, new MessageBoxReloadPrompt(this), _ => _sync.RequestFullResync(SyncReason.DocumentReload), UndoStack, logs);
         }
@@ -318,7 +358,8 @@ public partial class MainWindow : Window
                 this,
                 (assetPath, fileId, type) => database.TryGetGuid(assetPath, out var guid) && (type ?? AssetTypeResolver.Resolve(assetPath)) is { } resolved
                     ? new AssetDragData(guid, fileId ?? AssetDragData.MainAssetFileId, resolved)
-                    : null);
+                    : null,
+                Scene);
             System.Windows.Controls.DockPanel.SetDock(dropHook, System.Windows.Controls.Dock.Top);
             RootPanel.Children.Insert(0, dropHook);
         }

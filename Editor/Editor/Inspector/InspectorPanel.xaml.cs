@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using SDEngine.Editor.Core.Inspector;
@@ -11,6 +12,8 @@ namespace SDEngine.Editor.Inspector;
 [EditorPanelView(typeof(InspectorPanelViewModel))]
 public partial class InspectorPanel : UserControl
 {
+    private Window? _overridesWindow;
+
     public InspectorPanel()
     {
         InitializeComponent();
@@ -52,5 +55,41 @@ public partial class InspectorPanel : UserControl
             content.DataContext = null;
         }
         AddComponentHost.Child = null;
+    }
+
+    // 上書きの一覧を開いているあいだだけ、窓の入力を見張る。
+    private void OnOverridesOpened(object? sender, EventArgs e)
+    {
+        _overridesWindow = Window.GetWindow(this);
+        if (_overridesWindow is not null)
+        {
+            _overridesWindow.PreviewMouseDown += OnMouseDownOutsideOverrides;
+            _overridesWindow.Deactivated += OnWindowDeactivatedWithOverrides;
+        }
+    }
+
+    private void OnOverridesClosed(object? sender, EventArgs e)
+    {
+        if (_overridesWindow is not null)
+        {
+            _overridesWindow.PreviewMouseDown -= OnMouseDownOutsideOverrides;
+            _overridesWindow.Deactivated -= OnWindowDeactivatedWithOverrides;
+            _overridesWindow = null;
+        }
+    }
+
+    // 一覧の中のクリックは、Popup の窓に届くので、ここには来ない。
+    private void OnMouseDownOutsideOverrides(object sender, MouseButtonEventArgs e)
+    {
+        // Overrides のボタンは、自分のコマンドで閉じる（ここで閉じると、続くクリックでまた開く）。
+        if (!OverridesButton.IsMouseOver)
+        {
+            OverridesHost.SetCurrentValue(Popup.IsOpenProperty, false);
+        }
+    }
+
+    private void OnWindowDeactivatedWithOverrides(object? sender, EventArgs e)
+    {
+        OverridesHost.SetCurrentValue(Popup.IsOpenProperty, false);
     }
 }

@@ -298,6 +298,8 @@
 
 | ファイル | 行数 |
 |---|---|
+| [FR-PFB-11 の残るリスク（下書き）](notes/2026-12-05-FR-PFB-11の残るリスク.md) | 9 |
+| [run-plan 再開の後で直す点（下書き）](notes/2026-12-05-run-plan再開の後で直す点.md) | 18 |
 | [作業用の docs を別のリポジトリに分ける（設計）](notes/2026-12-05-作業用docsの分離.md) | 125 |
 | [利用者向けドキュメントをブラウザで見られるようにする（案）](notes/2026-12-05-利用者向けドキュメントのサイト.md) | 40 |
 | [書き換え案（A: 未確認事項の決定を草案へ反映する）](notes/A_rewrite_plan.md) | 764 |
@@ -305,6 +307,7 @@
 | [2 プロセス（Editor.exe / Runtime.exe）の通信と運用の設計案](notes/C_two_process_design.md) | 758 |
 | [アイドルの候補の検討（2026-11-23）](notes/visual/アイドルの候補.md) | 25 |
 | [スクリプトの検討（下書き）](notes/スクリプトの検討.md) | 9 |
+| [タスク一覧](notes/タスク一覧.md) | 27 |
 | [ビジュアルリファレンス（エディタとデモの見た目の見本）](notes/ビジュアルリファレンス.md) | 98 |
 | [作業途中の状況（2026-11-25 時点）](notes/作業途中の状況.md) | 77 |
 | [利用する資材（デモ v1）](notes/利用する資材.md) | 258 |
@@ -320,7 +323,7 @@
 | [C++ のコーディング規約](rules/coding-style.md) | 162 |
 | [C++（Runtime）](rules/cpp-runtime.md) | 20 |
 | [C#（Editor）](rules/csharp-editor.md) | 17 |
-| [文書の役割](rules/documents.md) | 21 |
+| [文書の役割](rules/documents.md) | 22 |
 | [ファイルと git](rules/files-and-git.md) | 7 |
 | [利用ライブラリ](rules/libraries.md) | 94 |
 | [仕様書の書き方](rules/spec-writing.md) | 22 |

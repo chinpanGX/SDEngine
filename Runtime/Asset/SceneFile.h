@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "Core/Guid.h"
 #include "Core/Result.h"
 
 namespace SDEngine::Asset
@@ -23,6 +25,9 @@ namespace SDEngine::Asset
         // 最上位の鍵（GameObject、Transform、MonoBehaviour など）。
         std::string top_key;
         int32_t serialized_version = 0;
+        // 区切りの行の終わりに ` stripped` がある（Prefab のインスタンスの中身を指すだけの GameObject と Transform）。
+        // serializedVersion を持たない。
+        bool stripped = false;
 
         // GameObject のドキュメント: m_EntityGuid、m_StaticEditorFlags、m_Component（コンポーネントの fileID の並び）。
         std::optional<std::string> entity_guid;
@@ -54,7 +59,23 @@ namespace SDEngine::Asset
 
     // シーンの YAML を読んで、ドキュメントの並びにする。YAML の文法の誤りと、ドキュメントの形の誤りは SceneFileError。
     // rapidyaml の例外は、この関数の中で捕まえて Result に変える。
+    // PrefabInstance と stripped のドキュメントは、読んだまま残す（展開しない）。
     [[nodiscard]] Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text);
+
+    // Prefab の GUID（ハイフンなし、小文字の 16 進数 32 桁）から、`.prefab` の YAML を引く。無ければ std::nullopt。
+    using PrefabTextSource = std::function<std::optional<std::string>(std::string_view guid_text)>;
+
+    // 読んだあとに ExpandPrefabs（Asset/PrefabExpander.h）で PrefabInstance をエンティティに展開する。
+    // source が空のときは、どのインスタンスも元の Prefab が無いものとして扱う。
+    [[nodiscard]] Result<SceneFileData, SceneFileError> ParseSceneYaml(std::string_view text,
+                                                                       const PrefabTextSource& source);
+
+    // GameObject の fileID。エンティティの GUID の下位 64 bit（表記の後ろ 16 桁）を符号付きにしたもの。
+    [[nodiscard]] int64_t EntityFileId(const Guid& guid) noexcept;
+
+    // コンポーネントの fileID。エンティティの GUID の 16 バイトに型名の UTF-8 をつないだものの Hash64 を、
+    // 符号付きにしたもの。保存のたびに変わらない。
+    [[nodiscard]] int64_t ComponentFileId(const Guid& guid, std::string_view type_name);
 
     // ParseSceneYaml の逆。C# のエディタが書くのと同じ形（鍵の並び、インデント、引用符）で書く。
     // ランタイムはシーンのファイルを書かないので、比べるためだけに使う。

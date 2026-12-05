@@ -262,6 +262,37 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// <summary>作成（右クリック > Create、<c>+ Create</c>）の窓口。窓が、<see cref="AssetFactory"/> につないで渡す。無いときは何もしない。</summary>
     public CreateAssetViewModel? CreateAsset { get; set; }
 
+    /// <summary>Prefab の作成の窓口。窓が、シーンと GUID の表につないで渡す。無いときは何もしない。</summary>
+    public Prefab.PrefabCreator? PrefabCreator { get; set; }
+
+    /// <summary>Hierarchy のエンティティを落としたとき。エンティティごとに Prefab を作り、一覧を読み直す。</summary>
+    /// <param name="entities">Prefab にするエンティティ。</param>
+    /// <param name="folder">作るフォルダ。null なら選んでいるフォルダ（検索中は、一覧に別々のフォルダの行が並ぶので、何もしない）。</param>
+    public void CreatePrefabs(IReadOnlyList<Data.EntityId> entities, string? folder = null)
+    {
+        folder ??= IsSearching ? null : SelectedFolder?.RelativePath;
+        if (folder is not null && PrefabCreator?.CreateFromEntities(entities, folder) is { Count: > 0 })
+        {
+            Refresh();
+        }
+    }
+
+    /// <summary>Prefab の行か（Variant を作れるか）。</summary>
+    public static bool IsPrefab(AssetItemViewModel? item)
+    {
+        return item is { IsFolder: false, SubAssetFileId: null } && Prefab.PrefabInstantiator.IsPrefabPath(item.RelativePath);
+    }
+
+    /// <summary>選んだ Prefab の Variant を、同じフォルダに「名前 Variant」で作り、一覧を読み直す。Prefab でない行は何もしない。</summary>
+    public void CreatePrefabVariant(AssetItemViewModel? item)
+    {
+        if (IsPrefab(item) && PrefabCreator?.CreateVariant(
+            item!.RelativePath, Path.ChangeExtension(item.RelativePath, null) + Prefab.PrefabCreator.VariantSuffix + ".prefab") is not null)
+        {
+            Refresh();
+        }
+    }
+
     /// <summary>そのパスのアセットの名前を、いま編集しているか。</summary>
     public bool IsRenaming(string path)
     {
@@ -407,12 +438,19 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// </summary>
     public Selection.AssetSelectionService? AssetSelection { get; set; }
 
+    /// <summary>Prefab のダブルクリックで呼ぶ（Prefab Mode で開く）。引数はプロジェクトのパス。null のときは何もしない。</summary>
+    public Action<string>? OpenPrefab { get; set; }
+
     // フォルダは、ダブルクリックで移る（Unity と同じ）。アセットを開く動作は、それぞれの要件（Inspector、シーンの読み込みなど）が足す。
     private void OpenItem(AssetItemViewModel item)
     {
         if (item.IsFolder)
         {
             Navigate(item.RelativePath);
+        }
+        else if (item.SubAssetFileId is null && OpenPrefab is not null && Prefab.PrefabInstantiator.IsPrefabPath(item.RelativePath))
+        {
+            OpenPrefab(item.RelativePath);
         }
         else if (item.SubAssetFileId is null && item.AssetType is AssetTypeResolver.Material or AssetTypeResolver.VolumeProfile or AssetTypeResolver.Scene)
         {

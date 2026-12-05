@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using SDEngine.Editor.Core.Prefab;
 
 namespace SDEngine.Editor.Core.Data;
 
@@ -249,6 +250,19 @@ public sealed class SceneDocument
             component.Set(name, value);
         }
         Raise(new FieldsChanged(id, typeName, [.. fields.Select(field => field.Path)]));
+    }
+
+    /// <summary>Prefab のインスタンスとのつながりを付け替える（null で普通のエンティティにする）。値とコンポーネントは変えない。</summary>
+    /// <exception cref="KeyNotFoundException">エンティティが無い。</exception>
+    internal void SetPrefabLink(EntityId id, PrefabLink? link)
+    {
+        var entity = RequireEntity(id);
+        if (entity.PrefabLink == link)
+        {
+            return;
+        }
+        entity.PrefabLink = link;
+        Raise(new PrefabLinkChanged(id));
     }
 
     /// <summary>

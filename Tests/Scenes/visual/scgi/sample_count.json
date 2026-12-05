@@ -1,0 +1,12 @@
+{
+  "scene": "Tests/Scenes/visual/scgi/scgi.scene",
+  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/scgi/sample_count_base.volumeprofile"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 102, "key": "m_Weight", "value": 0}, {"file_id": 102, "key": "m_Profile", "value": "\"Build/visual/scgi/sample_count/off.volumeprofile\""}]},
+    {"name": "on", "overrides": [{"file_id": 102, "key": "m_Weight", "value": 0.0667}, {"file_id": 102, "key": "m_Profile", "value": "\"Build/visual/scgi/sample_count/on.volumeprofile\""}]},
+    {"name": "adjust", "overrides": [{"file_id": 102, "key": "m_Weight", "value": 1}, {"file_id": 102, "key": "m_Profile", "value": "\"Build/visual/scgi/sample_count/adjust.volumeprofile\""}]}
+  ],
+  "responses": [
+    {"region": "back_wall", "metric": "luminance_variance", "order": ["adjust", "on", "off"]}
+  ]
+}
