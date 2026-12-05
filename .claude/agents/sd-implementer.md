@@ -32,7 +32,7 @@ tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, mcp__serena__serena_repl
 
 ## ビルドとテスト（D-PH-32、D-PH-42）
 
-- **`RunTests.bat` と `Tools/Run-Tests.ps1` は実行しない。** 全体のテストは、まとまりの終わりにだけ回す（D-PH-50）。
+- **`RunTests.bat` と `Tools/Run-Tests.ps1` は実行しない。** 全体のテストは、定期テストで回す（D-PH-50、D-PH-76）。
 - ビルド: `pwsh -NoProfile -File C:\Work\SDEngine\Tools\sd.ps1 build -Project <名前>` は main を対象にするので使わず、`pwsh -NoProfile -File <worktree>\Tools\sd.ps1 build -Project <名前>` を使う（`.vcxproj` か `.csproj` の名前）。
 - C++ の単体テスト: ビルドしたあと `<worktree>\Build\tests\Debug\Runtime.Tests.exe -tc="<テストケースの名前>"`（`*` が使える）か `-ts="<スイート>"`。
 - C# の単体テスト: `dotnet test <worktree>\Tests\Editor.Tests\Editor.Tests.csproj --filter "FullyQualifiedName~<名前>"`。

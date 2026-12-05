@@ -3,7 +3,7 @@
 - まとめて実行: `Tests\RunTests.bat [Debug|Release]`。サブエージェントは `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> [-Configuration Release] [-Filter <UI の絞り込み|none>]` で起こして待つ（D-PH-42。シェルのコマンドは `timeout` を長くしても約 3 分で裏に回されるため。`RUNNING` なら同じコマンドをくり返す。固定の sleep で待たない）。L0（ビルド）と L1（単体テスト）を実行する。L2（画像テスト）は、ヘッドレスの画像テストができるまで SKIP と表示される。2 つ目の引数 `Tests\RunTests.bat Debug "<フィルタ>"` で、L2 UI automation を `dotnet test --filter` で絞れる（例: `FullyQualifiedName~Layout`）。`none` なら UI 自動化を動かさず SKIP と表示する（D-PH-33）。3 つ目の引数 `noimages`（`Run-Tests.ps1` では `-NoImages`）で、画像テストを SKIP にする（D-PH-51）。
 - 結果は `Build/test-results.txt`、全ログは `Build/test-log.txt`。C++ のビルドの時間も結果の行に出る（D-ENG-36。`Build/` を消していなければ差分ビルドの時間）。
 - C++ のビルドのログに自分のコードの警告（`warning C`、`warning LNK`）が 1 つでもあれば、L0 を FAIL にする（D-ENG-44）。差分ビルドでは、そのときコンパイルしたファイルだけを見る。
-- まとまりの完了を宣言する前に、`RunTests.bat` の結果を出す（要件ごとの完了は、受け入れ条件のテストの結果。D-PH-50）。実行していないものは「未検証」と書く。
+- まとまりの完了は、残ったレビューが無いことで決め、`main` にマージする（要件ごとの完了は、受け入れ条件のテストの結果。D-PH-50）。全体の `RunTests.bat` の結果は、定期テストの結果で出す（D-PH-76）。実行していないものは「未検証」と書く。
 - ビルドの対象は Arm64 だけ（D-ENV-14）。C++ は `vcvarsarm64.bat` を呼んでから `msbuild <.vcxproj> -p:Platform=ARM64`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。
 - 検証の失敗を、テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で解決しない（`docs/development-rules.md` §2.2）。
 
@@ -17,10 +17,10 @@
 |---|---|
 | 実装と直しのあいだ | 関係するプロジェクトのビルドと、関係するテストだけ（下の絞り方） |
 | 要件ごとの動作検証 | 全体の `RunTests.bat`（`Run-Tests.ps1`）は回さない（D-PH-50）。関係するプロジェクトのビルド（`sd.ps1 build -Project`）と、その要件の受け入れ条件にあるテストだけ（doctest の `-tc`/`-ts`、xUnit と UI 自動化の `--filter`）を Debug で実行する。画像テストは、受け入れ条件にある画像だけを `Test-Images.ps1 -Filter` で回す（D-PH-69）。Release は回さない |
-| 直したあとの検証のやり直し | 失敗した分だけ（D-PH-51）。FAIL だったテストと、直しが触ったファイルに関係するテストを絞って回す。直しが触っていない PASS は前の結果を引き継ぐ。まとまりの終わりの全体のテストで落ちて直したときも、全体は回し直さず、落ちた項目と直しが触ったプロジェクトだけを、落ちた構成で回す |
-| まとまりの終わり（`main` にマージする前） | `RunTests.bat Debug "" noimages`（`Run-Tests.ps1 -NoImages`）で、UI 自動化は絞り込みなしで全部。画像テストは `Test-Images.ps1` を絞り込みなしで回し、FAIL が 0 であること。CHANGED、NEW、STALE はマージを止めず、`-RefreshCandidates` で候補を今の描画にしてブランチにコミットし、マージ後に進める役が一覧にして利用者に渡す（D-PH-69、D-TST-26）。Release は `RunTests.bat Release none noimages`（`Run-Tests.ps1 -Configuration Release -Filter none -NoImages`）で、ビルドと単体テストだけ（D-PH-51） |
+| 直したあとの検証のやり直し | 失敗した分だけ（D-PH-51）。FAIL だったテストと、直しが触ったファイルに関係するテストを絞って回す。直しが触っていない PASS は前の結果を引き継ぐ。定期テストで落ちて直したときも、全体は回し直さず、落ちた項目と直しが触ったプロジェクトだけを、落ちた構成で回す |
+| 定期テスト（平日 11:00。`main` へのマージは止めない。D-PH-76、D-PH-77、D-TST-36） | `Tools/Run-ScheduledTests.ps1` が、専用の worktree `C:\Work\SDEngine-scheduled` で `main` の HEAD に対して回す。`RunTests.bat Debug "" noimages`（`Run-Tests.ps1 -NoImages`）で、UI 自動化は絞り込みなしで全部。画像テストは `Test-Images.ps1` を絞り込みなしで回し、FAIL が 0 であること。FAIL は `docs/notes/タスク一覧.md` に行を足し、進める役が直す。CHANGED、NEW、STALE は `-RefreshCandidates` で候補を今の描画にして `scheduled-tests` にコミットし、`main` にマージしたあとに進める役が一覧にして利用者に渡す（D-PH-69、D-TST-26）。Release も同じ範囲を回す: `RunTests.bat Release "" noimages`（`Run-Tests.ps1 -Configuration Release -NoImages`）と、候補を更新しない `Test-Images.ps1 -Configuration Release`（D-PH-77）。ほかに、毎フレームのヒープ確保（`Test-HeapAllocations.ps1 -Configuration Release`）と、`test_sponza` の GPU 時間の前の回との比較（5% を超えて遅くなったら FAIL）を回す（D-TST-36） |
 
-まとまりの終わりの 3 つ（Debug、Release、画像テスト）と、候補のコミット、`main` へのマージは、`Tools/Finish-Group.ps1 -WorkTree <worktree>` が 1 回でまとめて行う（残ったレビューがあれば始めない。手順と終了コードは `/run-plan` の §3）。
+まとまりの終わりは、`Tools/Finish-Group.ps1 -WorkTree <worktree>` が、残ったレビューの確かめと `main` へのマージだけを行う（残ったレビューがあればマージしない。手順と終了コードは `/run-plan` の §3）。全体のテスト（Debug、Release、画像テスト）と候補のコミット、そのマージは、`Tools/Run-ScheduledTests.ps1` が平日 11:00 に行う（D-PH-76。タスク スケジューラへの登録は `-Register`、外すのは `-Unregister`、すぐ回すのは `-Force`。結果は `Build/scheduled-results.txt`）。
 
 絞り方:
 

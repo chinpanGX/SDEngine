@@ -1,5 +1,5 @@
-# Judges the per-frame heap allocations of each test scene (NFR-11). Run it at the end of a group, outside
-# RunTests.bat (D-TST-24).
+# Judges the per-frame heap allocations of each test scene. The scheduled test (Run-ScheduledTests.ps1)
+# runs it, outside RunTests.bat.
 # ASCII only: Windows PowerShell 5.1 reads a UTF-8 file without BOM as the ANSI code page.
 #
 #   pwsh -NoProfile -File Tools\Test-HeapAllocations.ps1 [-Configuration Release|Debug] [-Scenes a,b] [-WorkTree <dir>]

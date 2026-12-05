@@ -35,12 +35,12 @@
 | 許容値のハッシュ | 「許容値と golden の変更履歴」（FR-TST-05。FR-TST-01 のとき） | ある。L1 のハッシュの検査（doctest の `TolerancesHashTests.cpp`） |
 | L2 統合テスト（L2-i） | 「エディタとランタイムのプロセス分離」（FR-EDT-01）からの通信の要件。03 | ある。`Tests/Editor.UiTests/`（D-TST-09）の xUnit のテスト。Runtime.exe は `--null-render` で起動する。描いた結果を確かめる統合テストは GPU と Debug Layer を有効にして起動し、GPU が使えなければ理由付きの SKIP（D-TST-10。[21_通信と同期](../../仕様書/エディタ/21_通信と同期.md) 3.4 節） |
 | L2 UI 自動化 | 「ランタイム接続の管理と状態表示」（FR-EDT-13）など、UI を通す要件。03 | ある。`Tests/Editor.UiTests/`（FlaUI、xUnit）。対話のデスクトップが無いことはテストの側で判定し、理由付きの SKIP（決めたことの 2） |
-| 毎フレームのヒープ確保 | NFR-11 | `RunTests.bat` には足さない。まとまりの終わりに、専用のスクリプトが Release の Runtime.exe で判定する（D-TST-24。[NFR-11](NFR-11.md)） |
+| 毎フレームのヒープ確保 | NFR-11 | `RunTests.bat` には足さない。定期テストで、専用のスクリプトが Release の Runtime.exe で判定する（D-TST-36。[NFR-11](NFR-11.md)） |
 | 性能 | NFR-07 | `RunTests.bat` には足さない。まとまりの終わりに、専用のスクリプトが Release の Runtime.exe で判定する（D-TST-24。[NFR-07](NFR-07.md)） |
 | 資材の検査 | 「資材のライセンスとクレジットの明記」（FR-AST-02。07）と NFR-08 | NFR-08 の台帳の検査（`Tests/Check-Licenses.ps1`）はある。`Tests/` の検査（L1）。FR-AST-02 の 4 つの検査と、NFR-08 の台帳の検査は別の検査にする（D-AST-10） |
 | 結果の最後 | この要件 | ある。PASS、FAIL、SKIP を別々に出す。SKIP は合格に数えない（[40_検証](../../仕様書/品質/40_検証.md) §3.5） |
 
-- `RunTests.bat` の全体は、まとまりの終わり（`main` にマージする前）に回す。Debug は `RunTests.bat Debug "" noimages`、Release は `RunTests.bat Release none noimages`（[build-and-test](../../rules/build-and-test.md) の表。D-PH-51）。要件ごとの動作検証では回さない（D-PH-50）。
+- `RunTests.bat` の全体は、定期テスト（平日 11:00）で回す。Debug は `RunTests.bat Debug "" noimages`、Release は `RunTests.bat Release "" noimages`（[build-and-test](../../rules/build-and-test.md) の表。D-PH-76、D-PH-77）。要件ごとの動作検証では回さない（D-PH-50）。
 
 ### 動作検証（受け入れ条件ごと）
 

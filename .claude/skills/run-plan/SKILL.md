@@ -17,6 +17,12 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 3. `docs/未確定事項/` が無いことを確かめる。あれば始めずに報告して終わる（D-PH-09）。
 4. worktree の状態を確かめる: `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -List`（4 つの worktree のブランチ、未コミットの変更の数、main にマージ済みか）。未コミットの変更（busy）があれば、その要件の続きとして、同じ要件で `sd-requirement` を起こす（Workflow が未コミットの変更を見て続きから始める）。**worktree を新しく作らない、消さない**（D-PH-43）。無い worktree は、次の `Use-Worktree.ps1 -Slot` が作る。
 5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、`sd-requirement` に、要件 ID `NFR-01`、補足「続き: 直す内容: D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる。動作検証の条件は『Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること』。コミットのメッセージは『ビルドの対象を Arm64 にした（D-ENV-14）』。NFR-01 の状態の欄は変えない（Set-PlanStatus.ps1 を呼ばない）」を渡す。
+6. **定期テストの結果を見る（D-PH-76、D-PH-77、D-TST-36）:** 全体のテストは、平日 11:00 にタスク スケジューラの `SDEngine scheduled tests` が `Tools/Run-ScheduledTests.ps1` で回す（専用の worktree `C:\Work\SDEngine-scheduled`、ブランチ `scheduled-tests`）。`Build/scheduled-results.txt` の最後の行 `SCHEDULED <語>` を見る。
+   - `PASS`、`SKIP`（前の回から main が変わっていない）: なにもしない。
+   - `TEST_FAIL`: FAIL は `docs/notes/タスク一覧.md` に「定期テストの FAIL を直す: ...」の行で足されている（未コミット）。その行をコミットし、FAIL ごとに関係する要件で `sd-requirement` を起こし、`note` の「続き: 直す内容: <FAIL の行>」で渡して直す（保留と未検証の要件の分を除く。D-PH-33）。直しは全体を回し直さず、落ちた項目と、直しが触ったプロジェクトだけを、落ちた構成で絞って回す（D-PH-51）。直したら、その行の状態を「済み」にする。
+   - `MAIN_BUSY`、`MERGE_CONFLICT`: 画像の候補のマージができなかった。次の回にやり直すので、続けて 2 回出たら報告する。
+   - `BAD_START`: 出力の理由を報告する。
+   - 定期テストが画像の候補を main にマージしたあと（結果の `merged` の行）は、§3 の 3 と同じに未承認の画像を一覧にして利用者に渡す（D-TST-26）。
 
 ## 0.5 並行して進める（D-PH-34、D-PH-35、D-PH-56）
 
@@ -49,14 +55,12 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 ## 3. まとまりの終わりに
 
-1. **まとめて回す:** `pwsh -NoProfile -File Tools/Finish-Group.ps1 -WorkTree <worktree>` を Bash の `run_in_background` で起こし、終わるのを待つ（画像テストだけで約 15 分）。スクリプトは、残ったレビューの確かめ（`レビュー待ち:` の ID から `レビュー済み:` の ID を除く。D-PH-34）、`RunTests.bat Debug "" noimages`（UI 自動化は全部）、`RunTests.bat Release none noimages`（ビルドと単体テストだけ。D-PH-51）、`Test-Images.ps1 -RefreshCandidates`（D-PH-69）、画像の候補と `manifest.json` のコミット、`main` での `git merge --no-ff` を順に行う。出力は最後の行 `FINISH <語>` と終了コードで判定する:
+1. **マージする:** `pwsh -NoProfile -File Tools/Finish-Group.ps1 -WorkTree <worktree>` を実行する（数秒で終わる）。スクリプトは、残ったレビューの確かめ（`レビュー待ち:` の ID から `レビュー済み:` の ID を除く。D-PH-34）と、`main` での `git merge --no-ff` だけを行う。全体のテスト（Debug の UI 自動化の全部、Release、画像テスト）はマージを止めず、平日 11:00 の定期テストで回す（D-PH-76。結果は §0 の 6 で見る）。急いで全体を確かめたいときは、マージのあとに `pwsh -NoProfile -File Tools/Run-ScheduledTests.ps1 -Force` を Bash の `run_in_background` で起こす（画像テストだけで約 15 分）。出力は最後の行 `FINISH <語>` と終了コードで判定する:
    - `0 MERGED`: 3 へ。
    - `3 REVIEW_PENDING`: 出力の ID をまとめて、`sd-requirement` を `args: { ids: [<ID>,...], worktree, note: '続き: まとめてレビュー: <ID>,<ID>,...' }` で 1 つ起こし、返事を §2 の 2 と同じに判定する。終わったら 1 をやり直す。
-   - `1 TEST_FAIL`: 出力の `[FAIL]` の行（保留と未検証の要件の分を除く。D-PH-33）を、関係する要件で `sd-requirement` を起こし、`note` の「続き: 直す内容: ...」で渡して直す（Workflow は、未コミットの変更が無くても直す内容があれば直しから始める）。画像の FAIL も同じに扱う。直したあとは全体を回し直さず、落ちた項目と、直しが触ったプロジェクトのビルドとテストだけを、落ちた構成で絞って回す（D-PH-51）。通ったら `-SkipTests` を付けて 1 をやり直す（マージだけ）。
    - `5 MERGE_CONFLICT`: マージは途中のまま残っている。2 の決まりで解く。
-   - `4 MAIN_BUSY`: `main` に、ほかのセッションの未コミットの変更がある。触らずに 10 分おいて `-SkipTests` でやり直す。3 回だめなら報告して終わる。
+   - `4 MAIN_BUSY`: `main` に、ほかのセッションの未コミットの変更がある。触らずに 10 分おいてやり直す。3 回だめなら報告して終わる。
    - `2 BAD_START`: 出力の理由（ブランチでない、`main` にいない、未コミットの変更）を直してやり直す。
-   CHANGED、NEW、STALE、SKIP はマージを止めない。3 の一覧に入れる。
 2. マージの衝突の解き方（解いてマージのコミットをしてから 3 へ）:
    - docs だけの衝突は、両方の内容を残して直す（決定記録は両方の行を残す）。コードの衝突は、両方の変更の意図がはっきりしているもの（ビルドのファイル（`.vcxproj`、`.csproj`、`.slnx`）に両方が足したファイルの行、別々の関数や項目を足しただけの所）は、両方を残して解く。解いたら、そのブランチで Debug の `RunTests.bat` を通してからコミットする（D-ENV-16）。同じ所を両方が違う形に書き換えていて、どちらを取るか決められない衝突は、マージを中止して報告して終わる。マージする前に、相手の worktree で `sd-requirement` が動いていないことを確かめる（作業中の worktree に `main` をマージしない）。
 3. マージ後、進める役は [利用者への画像承認の依頼](../../../docs/実装計画/99_人の確認.md#利用者への画像承認の依頼) を実行する。対象がある場合は一覧を利用者に渡し、返事を待たずに 4 と 5 へ進んで次のまとまりに入る。返事が来たら、そのときに記録と差し戻し対応を行う（D-TST-26）。
