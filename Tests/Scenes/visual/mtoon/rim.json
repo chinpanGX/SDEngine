@@ -1,0 +1,147 @@
+{
+  "scene": "Tests/Scenes/visual/mtoon/mtoon.scene",
+  "args": [
+    "--asset-root",
+    "Generated/Mtoon"
+  ],
+  "variants": [
+    {
+      "name": "off",
+      "overrides": [
+        {
+          "file_id": 33,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300000, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 3}"
+        },
+        {
+          "file_id": 33,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100000, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100002, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100004, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100006, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100008, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}]"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300002, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 3}"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100010, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100012, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100014, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100016, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100018, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100020, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}, {fileID: 2100022, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}]"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300004, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 3}"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100024, guid: 2af80b227c2e4e5433d5a6d12fd67046, type: 2}]"
+        },
+        {
+          "file_id": 22,
+          "key": "m_Intensity",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "name": "on",
+      "overrides": [
+        {
+          "file_id": 33,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300000, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 3}"
+        },
+        {
+          "file_id": 33,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100000, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100002, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100004, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100006, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100008, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}]"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300002, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 3}"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100010, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100012, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100014, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100016, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100018, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100020, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}, {fileID: 2100022, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}]"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300004, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 3}"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100024, guid: 94bfa7d1937bf422db909bdc173dd3e8, type: 2}]"
+        },
+        {
+          "file_id": 22,
+          "key": "m_Intensity",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "name": "adjust",
+      "overrides": [
+        {
+          "file_id": 33,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300000, guid: d2ecca8c10bdf3550a5630a720643962, type: 3}"
+        },
+        {
+          "file_id": 33,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100000, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100002, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100004, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100006, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100008, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}]"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300002, guid: d2ecca8c10bdf3550a5630a720643962, type: 3}"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100010, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100012, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100014, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100016, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100018, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100020, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}, {fileID: 2100022, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}]"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300004, guid: d2ecca8c10bdf3550a5630a720643962, type: 3}"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100024, guid: d2ecca8c10bdf3550a5630a720643962, type: 2}]"
+        },
+        {
+          "file_id": 22,
+          "key": "m_Intensity",
+          "value": 0
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "region": "rim",
+      "metric": "luminance_mean",
+      "order": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "region": "rim",
+      "metric": "luminance_mean",
+      "order": [
+        "on",
+        "adjust"
+      ]
+    }
+  ]
+}
