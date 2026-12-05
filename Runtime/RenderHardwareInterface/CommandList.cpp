@@ -75,6 +75,8 @@ namespace SDEngine::RenderHardwareInterface
         {
             return std::unexpected(hr);
         }
+        // 先頭のリストと、キューの切り替えのたびに Restart で足す 1 本ずつ。
+        commands->natives.reserve(1 + ESTIMATED_QUEUE_SWITCHES_PER_FRAME);
         commands->natives.push_back({commands->list, commands->list7, commands->list4});
         return commands;
     }

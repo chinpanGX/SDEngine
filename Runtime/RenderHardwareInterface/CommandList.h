@@ -53,11 +53,12 @@ namespace SDEngine::RenderHardwareInterface
         // FrameResources が使い回すアロケータで記録を始める。アロケータは GPU が使い終え、Reset してあるものを渡す。
         [[nodiscard]] Result<void> Begin(ID3D12CommandAllocator& external_allocator);
         [[nodiscard]] Result<void> End();
-        // End したあと、同じアロケータで、次のリストに記録を続ける。End したリスト（End の直後の GetD3D12CommandList）
-        // は閉じたまま残るので、呼び出し側があとでまとめて実行に回せる。Begin
-        // と違い、出したバリアの本数を数え続ける。FrameResources
-        // が、フレームの途中でキューの間の待ち合わせを入れるために使う。次のリストは、足りないときだけ作り、次の
-        // Begin から使い回す。
+        // End したあと、同じアロケータで、次のリストに記録を続ける。
+        // End したリスト（End の直後の GetD3D12CommandList）は閉じたまま残るので、
+        // 呼び出し側があとでまとめて実行に回せる。
+        // Begin と違い、出したバリアの本数を数え続ける。
+        // FrameResources が、フレームの途中でキューの間の待ち合わせを入れるために使う。
+        // 次のリストは、足りないときだけ作り、次の Begin から使い回す。
         [[nodiscard]] Result<void> Restart(ID3D12CommandAllocator& reused_allocator);
 
         // バリアの出し方。既定は Legacy。Enhanced は Device::SupportsEnhancedBarriers が true

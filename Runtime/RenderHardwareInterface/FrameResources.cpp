@@ -11,10 +11,17 @@
 #include "RenderHardwareInterface/CommandList.h"
 #include "RenderHardwareInterface/Device.h"
 #include "RenderHardwareInterface/Fence.h"
+#include "RenderHardwareInterface/QueueKind.h"
 #include "RenderHardwareInterface/UploadRingBuffer.h"
 
 namespace SDEngine::RenderHardwareInterface
 {
+    namespace
+    {
+        // キューの切り替え 1 回で予約する区切りの数の上限（コンピュートの投入、グラフィックスの投入、待ち合わせ）。
+        constexpr uint32_t PENDING_SUBMITS_PER_QUEUE_SWITCH = 3;
+    }
+
     FrameResources::FrameResources(Device& owner) : device(owner)
     {
     }
@@ -108,12 +115,16 @@ namespace SDEngine::RenderHardwareInterface
         frames->upload_ring = std::move(*upload_ring);
 
         frames->frame_fence_values.assign(frame_count, 0);
+        frames->pending.reserve(static_cast<size_t>(ESTIMATED_QUEUE_SWITCHES_PER_FRAME) *
+                                PENDING_SUBMITS_PER_QUEUE_SWITCH);
         return frames;
     }
 
     Result<void> FrameResources::BeginFrame()
     {
         Check(!this->is_recording, "BeginFrame を続けて呼んだ（EndFrame を先に呼ぶ）");
+        // 前のフレームが EndFrame の途中で失敗すると、予約が残る。古いリストを送り直さないよう捨てる。
+        this->pending.clear();
 
         Fence& fence = this->device.GetFence();
         const uint64_t slot_fence_value = this->frame_fence_values[this->frame_index];
