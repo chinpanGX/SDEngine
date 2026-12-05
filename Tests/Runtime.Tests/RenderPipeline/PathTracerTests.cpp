@@ -12,6 +12,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/RaytracingSupport.h"
 #include "Asset/AssetRegistry.h"
 #include "Asset/BuiltinAssets.h"
 #include "Common/GpuTestContext.h"
@@ -95,7 +96,8 @@ namespace
     }
 }
 
-TEST_CASE("path tracer furnace: every sphere is within 2% of the background")
+TEST_CASE("path tracer furnace: every sphere is within 2% of the background" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     constexpr uint32_t WIDTH = 256;
     constexpr uint32_t HEIGHT = 128;
@@ -105,9 +107,8 @@ TEST_CASE("path tracer furnace: every sphere is within 2% of the background")
     constexpr std::array<float, 2> ROW_Y = {1.0f, -1.0f};
 
     Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
-    if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+    if (SDEngine::Tests::SkipWithoutRaytracing(gpu.GetDevice()))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
     Harness harness(gpu);
@@ -184,12 +185,12 @@ TEST_CASE("path tracer furnace: every sphere is within 2% of the background")
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
-TEST_CASE("irradiance on a large plane under a uniform sky equals pi times the sky radiance (provisional 1%)")
+TEST_CASE("irradiance on a large plane under a uniform sky equals pi times the sky radiance (provisional 1%)" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
-    if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+    if (SDEngine::Tests::SkipWithoutRaytracing(gpu.GetDevice()))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
     Harness harness(gpu);
@@ -217,14 +218,14 @@ TEST_CASE("irradiance on a large plane under a uniform sky equals pi times the s
     CHECK(gpu.GetDevice().GetDebugMessageCount() == 0);
 }
 
-TEST_CASE("two 4096 spp images with different seeds differ by at most 1% (provisional)")
+TEST_CASE("two 4096 spp images with different seeds differ by at most 1% (provisional)" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     constexpr uint32_t SIZE = 64;
 
     Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
-    if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+    if (SDEngine::Tests::SkipWithoutRaytracing(gpu.GetDevice()))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
     Harness harness(gpu);

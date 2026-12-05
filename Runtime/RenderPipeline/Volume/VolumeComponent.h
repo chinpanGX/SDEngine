@@ -28,6 +28,9 @@ namespace SDEngine::RenderPipeline
         std::function<std::unique_ptr<VolumeComponent>()> create;
         // フィールドの並びと同じ順で、コンポーネントの中のパラメータを返す。
         std::vector<std::function<VolumeParameterBase*(VolumeComponent&)>> parameter_accessors;
+        // フィールドの並びと同じ順で、パラメータの値を表示用の文字にして out に書き、書いた長さを返す。
+        // ヒープを確保しない（入りきらない分は切る）。
+        std::vector<std::function<size_t(const VolumeComponent&, std::span<char>)>> parameter_formatters;
     };
 
     // オーバーライドの基底（Unity の VolumeComponent）。派生クラスがパラメータをメンバに持つ。

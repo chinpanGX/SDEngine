@@ -70,7 +70,7 @@ namespace SDEngine::RenderPipeline
                         label = item.label;
                     }
                 }
-                writer.Set("view", std::string(label));
+                writer.SetText("view", label);
             }
 
             bool SetWidget(std::string_view widget_id, const nlohmann::json& value) override

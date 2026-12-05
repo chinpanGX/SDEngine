@@ -9,6 +9,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Common/RaytracingSupport.h"
 #include "Asset/BuiltinAssets.h"
 #include "Asset/ModelData.h"
 #include "Common/AllocationCounter.h"
@@ -27,13 +28,20 @@
 #include "RenderHardwareInterface/GpuMarkers.h"
 #include "RenderHardwareInterface/RaytracingSupport.h"
 #include "RenderHardwareInterface/Readback.h"
+#include "RenderPipeline/DeferredTestFixture.h"
 #include "RenderPipeline/ModelUploader.h"
 #include "RenderPipeline/Passes/BlasUpdatePass.h"
 #include "RenderPipeline/Passes/RayTracedShadowPass.h"
+#include "RenderPipeline/PathTracerTestScene.h"
 #include "RenderPipeline/RaytracingScene.h"
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/Skinning/SkinningPass.h"
+#include "RenderPipeline/SurfaceCache/SurfaceCacheGlobalIllumination.h"
 #include "RenderPipeline/TextureUploader.h"
+#include "RenderPipeline/Volume/VolumeInput.h"
+#include "RenderPipeline/Volume/VolumeManager.h"
+#include "RenderPipeline/Volume/VolumeProfile.h"
+#include "RenderPipeline/Volume/VolumeStack.h"
 
 // スキニングしたメッシュの BLAS の更新（FR-GI-06）の確かめ。スキンのモデルは、SkinningTests と同じ作り方の
 // 三角形 333 個（頂点 1000 個、ボーン 5 本）。影の確かめは、平面（20 m）の上にスキンのメッシュを浮かせ、
@@ -230,13 +238,12 @@ namespace
     const auto RECORD_NOTHING = [](Rhi::CommandList&) {};
 }
 
-TEST_CASE("the skinned BLAS is updated exactly once per pose change")
+TEST_CASE("the skinned BLAS is updated exactly once per pose change" * doctest::test_suite("RequiresRaytracing"))
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     Rhi::Device& device = gpu.GetDevice();
-    if (!Rhi::SupportsRayQuery(device))
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
     Rig rig(gpu, 16);
@@ -281,13 +288,13 @@ TEST_CASE("the skinned BLAS is updated exactly once per pose change")
     CHECK(device.GetDebugMessageCount() == 0);
 }
 
-TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinned mesh (provisional)")
+TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinned mesh (provisional)" *
+          doctest::test_suite("RequiresRaytracing"))
 {
     SDEngine::Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
     Rhi::Device& device = gpu.GetDevice();
-    if (!Rhi::SupportsRayQuery(device))
+    if (SDEngine::Tests::SkipWithoutRaytracing(device))
     {
-        MESSAGE("DXR Tier 1.1 が無いので SKIP した");
         return;
     }
 
@@ -464,4 +471,64 @@ TEST_CASE("the ray traced shadow follows the new pose within 1% of the CPU skinn
         REQUIRE(rig.frames->WaitIdle().has_value());
     }
     CHECK(device.GetDebugMessageCount() == 0);
+}
+
+// 本番の描画（DeferredRenderer）で SCGI を有効にすると、スキニングしたメッシュの BLAS の更新が、ポーズの変わった
+// フレームにだけ登録される。
+TEST_CASE("the deferred renderer registers the BlasUpdate pass only on frames where the pose changed" *
+          doctest::test_suite("RequiresRaytracing"))
+{
+    SDEngine::Tests::DeferredFixture fixture(320, 180);
+    if (fixture.SkipWithoutRaytracing())
+    {
+        return;
+    }
+    VolumeProfile profile;
+    auto& gi = profile.Add<SurfaceCacheGlobalIllumination>();
+    gi.state.value = SurfaceCacheState::Enabled;
+    gi.state.override_state = true;
+    VolumeInput input;
+    input.mode = VolumeMode::Global;
+    input.profile = &profile;
+    VolumeStack stack;
+    VolumeManager manager;
+    manager.Update(stack, std::span<const VolumeInput>(&input, 1), Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
+    fixture.volume_stack = &stack;
+
+    // スキンのメッシュは、内蔵のメッシュの次の番号になる。Cornell Box の中に、小さくして置く。
+    fixture.extra_meshes = MakeSkinnedModel().meshes[0].primitives;
+    RenderScene scene = PathTracerTestSupport::MakeCornellBox();
+    scene.bone_matrices = MakeBones(0.7f);
+    RenderMeshItem item;
+    item.world = PathTracerTestSupport::MakeWorld({0.3f, 0.3f, 0.3f}, {0, 0, 0, 1}, {0.0f, 2.0f, 2.0f});
+    item.previous_world = item.world;
+    item.mesh = static_cast<uint32_t>(Asset::BuiltinAssets::CreateModelData().meshes.size());
+    item.bone_first = 0;
+    item.bone_count = BONE_COUNT;
+    scene.meshes.push_back(item);
+
+    const auto updated_blas = [&fixture, &scene] {
+        (void)fixture.Render(scene);
+        return std::ranges::count(fixture.GetExecutedPassNames(), "BlasUpdate") == 1;
+    };
+    CHECK(updated_blas());
+    CHECK_FALSE(updated_blas());
+    scene.bone_matrices = MakeBones(0.9f);
+    CHECK(updated_blas());
+    CHECK_FALSE(updated_blas());
+
+    // SCGI を無効にしているあいだにポーズが変わっても、有効に戻した最初のフレームで BLAS を今のポーズにする
+    // （戻したフレームは骨が動いていないので、変形のパスは無い）。
+    const auto set_scgi = [&](SurfaceCacheState state) {
+        gi.state.value = state;
+        manager.Update(stack, std::span<const VolumeInput>(&input, 1), Vector3{0.0f, 0.0f, 0.0f}, LayerMask{});
+    };
+    set_scgi(SurfaceCacheState::Disabled);
+    scene.bone_matrices = MakeBones(0.5f);
+    CHECK_FALSE(updated_blas());
+    set_scgi(SurfaceCacheState::Enabled);
+    CHECK(updated_blas());
+    CHECK(std::ranges::count(fixture.GetExecutedPassNames(), "Skinning") == 0);
+    CHECK_FALSE(updated_blas());
+    CHECK(fixture.GetDebugMessageCount() == 0);
 }

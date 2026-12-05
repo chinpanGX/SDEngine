@@ -24,6 +24,7 @@ namespace
 
     uint64_t g_imgui_allocations = 0;
     int g_write_count = 0;
+    int g_allocating_write_count = 0;
 
     void* CountingAlloc(size_t size, void* user_data)
     {
@@ -39,6 +40,7 @@ namespace
     }
 
     // 読み取り専用の値、表、グラフ、Float、Enum を持ち、読まれるたびに値が変わるパネル。
+    // 値は、確保しない書き方（数、SetText、SetFormat、BeginTable、SetLineGraph）だけで書く。
     class SteadyPanel final : public SDEngine::IDebugPanel
     {
       public:
@@ -49,6 +51,7 @@ namespace
             builder.AddEnum("mode", "Mode", MODES);
             builder.AddFloat("scale");
             builder.AddReadOnlyValue("frame", "int");
+            builder.AddReadOnlyValue("total", "string");
             builder.AddTable("rows", {{.name = "name", .ftype = "string"}, {.name = "ms", .ftype = "float"}});
             builder.AddLineGraph("history", 4);
         }
@@ -58,11 +61,22 @@ namespace
             ++g_write_count;
             const auto value = static_cast<float>(g_write_count);
             const std::array<float, 4> history = {value, value + 1.0f, value + 2.0f, value + 3.0f};
-            writer.Set("mode", "On");
+            if (writer.CanAllocate())
+            {
+                ++g_allocating_write_count;
+            }
+            writer.SetText("mode", "On");
             writer.Set("scale", value * 0.5f);
             writer.Set("frame", g_write_count);
-            writer.Set("rows", nlohmann::json::array({nlohmann::json::array({"shadow", value}),
-                                                      nlohmann::json::array({"lit", value * 2.0f})}));
+            writer.SetFormat("total", "{} ms（フレーム {} / {}）", SDEngine::DebugFixed{value}, g_write_count,
+                             1234567890123ULL);
+            writer.BeginTable("rows");
+            writer.AddTextCell("shadow pass with a name longer than the small string buffer");
+            writer.AddCell(value);
+            writer.EndRow();
+            writer.AddTextCell("lit");
+            writer.AddCell(value * 2.0f);
+            writer.EndRow();
             writer.SetLineGraph("history", history);
         }
     };
@@ -104,10 +118,11 @@ namespace
     }
 }
 
-TEST_CASE("overlay steady state allocates nothing for 600 frames")
+TEST_CASE("overlay steady state re-reads values at an interval and allocates nothing for 600 frames")
 {
     CountingImGuiScope scope;
     g_write_count = 0;
+    g_allocating_write_count = 0;
     const std::vector<SDEngine::DebugPanelEntry> entries = {SDEngine::MakeDebugPanelEntry<SteadyPanel>()};
     SDEngine::DebugPanels panels(entries);
     DebugOverlay overlay(panels);
@@ -122,12 +137,15 @@ TEST_CASE("overlay steady state allocates nothing for 600 frames")
     const uint64_t new_before = SDEngine::Tests::GetThreadAllocationCount();
     const uint64_t imgui_before = g_imgui_allocations;
     const int writes_before = g_write_count;
+    const int allocating_writes_before = g_allocating_write_count;
     for (int i = 0; i < MEASURE_FRAMES; ++i)
     {
         RunFrame(overlay);
     }
     CHECK(SDEngine::Tests::GetThreadAllocationCount() - new_before == 0);
     CHECK(g_imgui_allocations - imgui_before == 0);
-    // 定常状態では値を読み直さない（WriteValues は JSON を作るので確保する）。
-    CHECK(g_write_count == writes_before);
+    // 定常状態でも値を一定の間隔で読み直す（600 フレーム = 10 秒なので、何度も読む）。
+    // そのあいだ、パネルには確保しない書き方だけを求める。
+    CHECK(g_write_count >= writes_before + 10);
+    CHECK(g_allocating_write_count == allocating_writes_before);
 }

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <doctest/doctest.h>
+#include "Common/RaytracingSupport.h"
 #include "Asset/AssetRegistry.h"
 #include "Asset/BuiltinAssets.h"
 #include "Common/GpuTestContext.h"
@@ -87,12 +88,12 @@ namespace PathTracerTestSupport
     }
 
     // GI パネルの Hash Occupancy（FR-DBG-11）。カウンタから読み戻した使用数が、パッチの表の生きたパッチの数と合う。
-    TEST_CASE("SCGI hash occupancy statistics count the live patches of the table")
+    TEST_CASE("SCGI hash occupancy statistics count the live patches of the table" *
+              doctest::test_suite("RequiresRaytracing"))
     {
         Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
-        if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+        if (SDEngine::Tests::SkipWithoutRaytracing(gpu.GetDevice()))
         {
-            MESSAGE("DXR Tier 1.1 が無いので SKIP した");
             return;
         }
         constexpr uint32_t GRID = 64;
@@ -164,12 +165,12 @@ namespace PathTracerTestSupport
 
     // Lighting ウィンドウの Reset Cache（FR-LGT-02）。GI パネルの resetCache を DebugSetWidget で押すと、次のフレームで
     // パッチの表が空になる。押したあとのフレームでは新しい点を渡さず、Allocate が作り直した分を数えないようにする。
-    TEST_CASE("SCGI reset cache from the GI panel empties the patches on the next frame")
+    TEST_CASE("SCGI reset cache from the GI panel empties the patches on the next frame" *
+              doctest::test_suite("RequiresRaytracing"))
     {
         Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
-        if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+        if (SDEngine::Tests::SkipWithoutRaytracing(gpu.GetDevice()))
         {
-            MESSAGE("DXR Tier 1.1 が無いので SKIP した");
             return;
         }
         constexpr uint32_t GRID = 64;
@@ -237,12 +238,12 @@ namespace PathTracerTestSupport
         settings = {};
     }
 
-    TEST_CASE("Cornell box floor patches near the red wall have R/G of at least 1.2")
+    TEST_CASE("Cornell box floor patches near the red wall have R/G of at least 1.2" *
+              doctest::test_suite("RequiresRaytracing"))
     {
         Tests::GpuTestContext gpu({.enable_gpu_based_validation = true});
-        if (!Rhi::SupportsRayQuery(gpu.GetDevice()))
+        if (SDEngine::Tests::SkipWithoutRaytracing(gpu.GetDevice()))
         {
-            MESSAGE("DXR Tier 1.1 が無いので SKIP した");
             return;
         }
         constexpr uint32_t GRID = 128;

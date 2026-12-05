@@ -14,10 +14,10 @@ namespace SDEngine::RenderPipeline
 {
     // ゲーム画面に重ねる Rendering Debugger。登録のパネルごとに ImGui のウィンドウを 1 つ描く。
     // 値の変更は ApplyDebugSetWidget / ApplyDebugInvoke を通し、エディタからの変更と同じ登録の値を変える。
-    // 値（WriteValues は JSON を作るので確保する）は、表示の切り替え、定義の変更、値の変更
-    // （DebugPanels::GetValueRevision）の直後にだけ読み直し、定常状態ではヒープを確保しない。
-    // shortcut: パネルが自分で変える読み取り専用の値とグラフは、出し直す（Ctrl+Backspace 2 回）か値を変えるまで
-    // 古いまま, 確保しない値の書き方（DebugValueWriter の API の変更）が決まったら毎フレーム読む。
+    // 値は 2 通りに読み直す。表示の切り替え、定義の変更、値の変更（DebugPanels::GetValueRevision）の直後は、
+    // 確保してよい読み直しですべての値を読む。表示中は一定の間隔で、確保しない書き方の値
+    // （数、SetText、SetFormat、BeginTable、SetLineGraph）だけを読み直すので、定常状態ではヒープを確保しない。
+    // 「Volume」パネルの表も、型ごとに登録した確保しない書き方で文字にして、間隔の読み直しで書く。
     // 呼ぶのはメインスレッドだけ。
     class DebugOverlay final : public IImGuiClient
     {
@@ -55,7 +55,8 @@ namespace SDEngine::RenderPipeline
         };
 
       private:
-        void Refresh();
+        // can_allocate が false なら、パネルは確保しない書き方の値だけを書く（一定の間隔の読み直し）。
+        void Refresh(bool can_allocate);
         void DrawElement(const DebugOverlayElement& element, CachedValue& value);
 
         DebugPanels& panels;
@@ -65,6 +66,8 @@ namespace SDEngine::RenderPipeline
         std::vector<InputEvent> pending_input;
         // 最後に読み直したときの panels.GetValueRevision()。
         uint32_t read_value_revision = 0;
+        // 最後に読み直してからの時間（秒）。
+        float since_refresh_seconds = 0.0f;
         bool refresh_requested = true;
         bool visible = false;
         bool focus_requested = false;

@@ -21,6 +21,7 @@
 #include "Asset/AssetRegistry.h"
 #include "Asset/BuiltinAssets.h"
 #include "Common/AllocationCounter.h"
+#include "Common/RaytracingSupport.h"
 #include "Common/TestData.h"
 #include "Core/Math.h"
 #include "RenderGraph/GpuTimer.h"
@@ -202,10 +203,11 @@ namespace SDEngine::Tests
             this->renderer->SetLightingMode(mode);
         }
 
-        // DXR Tier 1.1（インラインのレイクエリ）があるか（SCGI のテストの SKIP の判定）。
-        [[nodiscard]] bool SupportsRayQuery() const noexcept
+        // DXR Tier 1.1（インラインのレイクエリ）が無いときは「RT-SKIP: <理由>」の行を出して true を返す
+        // （SCGI のテストの SKIP の判定。テストはそこで終える）。
+        [[nodiscard]] bool SkipWithoutRaytracing() const
         {
-            return RenderHardwareInterface::SupportsRayQuery(*this->device);
+            return SDEngine::Tests::SkipWithoutRaytracing(*this->device);
         }
 
         // Render Pipeline Asset の Default Profile の引き先（DeferredRenderer に渡す）。
@@ -340,6 +342,9 @@ namespace SDEngine::Tests
 
         // Render が使う Volume スタック。nullptr なら既定（Volume 無し）。
         const RenderPipeline::VolumeStack* volume_stack = nullptr;
+        // 内蔵のモデルの末尾（内蔵のメッシュの次）に、メッシュ 1 つずつとして足すプリミティブ。最初の Render
+        // の前に入れる。
+        std::vector<Asset::MeshPrimitive> extra_meshes;
 
         // scene を 1 フレーム描いて、Scene Color と Motion Vectors を読み戻す。
         DeferredFrame Render(const RenderPipeline::RenderScene& scene,
@@ -352,7 +357,12 @@ namespace SDEngine::Tests
             this->models->Collect();
             if (!this->builtin_model)
             {
-                auto uploaded = this->models->Upload(Asset::BuiltinAssets::CreateModelData());
+                Asset::ModelData source = Asset::BuiltinAssets::CreateModelData();
+                for (const Asset::MeshPrimitive& primitive : this->extra_meshes)
+                {
+                    source.meshes.emplace_back().primitives.push_back(primitive);
+                }
+                auto uploaded = this->models->Upload(source);
                 REQUIRE(uploaded.has_value());
                 this->builtin_model = std::move(*uploaded);
             }

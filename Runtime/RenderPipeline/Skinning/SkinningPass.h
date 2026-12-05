@@ -71,9 +71,9 @@ namespace SDEngine::RenderPipeline
         // 今のフレームの Prepare が変形するプリミティブの数。0 ならパスを登録しない。
         [[nodiscard]] uint32_t GetDispatchCount() const noexcept;
 
-        // 今のフレームに、項目（scene.meshes の番号）のプリミティブを変形し直すか（最初の変形を含む）。
-        // スキニングした BLAS を refit するかの判定に使う（FR-GI-06）。
-        [[nodiscard]] bool IsDeformedThisFrame(uint32_t item_index) const noexcept;
+        // 項目（scene.meshes の番号）のポーズの版の番号。変形し直すたびに、ほかの項目とも重ならない新しい値になる
+        // （最初の変形を含む）。まだ変形していなければ 0。スキニングした BLAS が、前に refit したときの番号と比べる。
+        [[nodiscard]] uint64_t GetPoseVersion(uint32_t item_index) const noexcept;
 
         // 今のフレームの変形のパスを登録する（GetDispatchCount が 0 のときは何もしない）。
         void AddPass(RenderGraph::RenderGraph& graph);
@@ -94,6 +94,8 @@ namespace SDEngine::RenderPipeline
             bool has_last = false;
             // 今のフレームで骨の行列が変わり、まだリングへ書いていない。
             bool pending_upload = false;
+            // 最後に変形を決めたときの pose_counter。
+            uint64_t pose_version = 0;
         };
         struct Dispatch
         {
@@ -123,6 +125,8 @@ namespace SDEngine::RenderPipeline
         std::unique_ptr<RenderHardwareInterface::ComputePipelineState> pipeline;
         RenderHardwareInterface::DescriptorIndex ring_index = 0;
         std::vector<Instance> instances;
+        // 変形を決めるたびに進める。項目が作り直されても、同じ番号を 2 度使わない。
+        uint64_t pose_counter = 0;
         std::vector<Dispatch> dispatches;
         // dispatches を作ったフレーム（同じフレームの 2 つめの View でも、変形の一覧を消さない）。
         uint64_t dispatch_frame = UINT64_MAX;

@@ -27,9 +27,25 @@ namespace SDEngine::RenderGraph
         source_pool = pool;
     }
 
+    namespace
+    {
+        constexpr std::string_view MEBIBYTES_FORMAT = "{} MiB";
+
+        DebugFixed ToMebibytes(uint64_t bytes)
+        {
+            return {.value = static_cast<double>(bytes) / (1024.0 * 1024.0), .digits = 1};
+        }
+
+        // FormatMebibytes と同じ文字を、文字列を作らずに書く。
+        void SetMebibytes(DebugValueWriter& writer, std::string_view widget_id, uint64_t bytes)
+        {
+            writer.SetFormat(widget_id, MEBIBYTES_FORMAT, ToMebibytes(bytes));
+        }
+    }
+
     std::string FormatMebibytes(uint64_t bytes)
     {
-        return std::format("{:.1f} MiB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+        return std::format(MEBIBYTES_FORMAT, ToMebibytes(bytes));
     }
 }
 
@@ -53,20 +69,19 @@ namespace
 
         void WriteValues(SDEngine::DebugValueWriter& writer) override
         {
-            using SDEngine::RenderGraph::FormatMebibytes;
+            using SDEngine::RenderGraph::SetMebibytes;
             if (SDEngine::RenderGraph::source_device != nullptr)
             {
                 const auto stats =
                     SDEngine::RenderHardwareInterface::GetGpuMemoryStats(*SDEngine::RenderGraph::source_device);
-                writer.Set("local_usage", FormatMebibytes(stats.local.usage_bytes));
-                writer.Set("local_budget", FormatMebibytes(stats.local.budget_bytes));
-                writer.Set("non_local_usage", FormatMebibytes(stats.non_local.usage_bytes));
-                writer.Set("non_local_budget", FormatMebibytes(stats.non_local.budget_bytes));
+                SetMebibytes(writer, "local_usage", stats.local.usage_bytes);
+                SetMebibytes(writer, "local_budget", stats.local.budget_bytes);
+                SetMebibytes(writer, "non_local_usage", stats.non_local.usage_bytes);
+                SetMebibytes(writer, "non_local_budget", stats.non_local.budget_bytes);
             }
             if (SDEngine::RenderGraph::source_pool != nullptr)
             {
-                writer.Set("aliasing_savings",
-                           FormatMebibytes(SDEngine::RenderGraph::source_pool->GetAliasingSavingsBytes()));
+                SetMebibytes(writer, "aliasing_savings", SDEngine::RenderGraph::source_pool->GetAliasingSavingsBytes());
             }
         }
     };

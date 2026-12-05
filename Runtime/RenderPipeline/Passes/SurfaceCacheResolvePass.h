@@ -22,14 +22,14 @@ namespace SDEngine::RenderPipeline
     // SCGI の Resolve、ATrous、Temporal、Upsample の値（FR-GI-04 の決めたこと 3 の 1 つの構造体）。
     struct SurfaceCacheResolveSettings
     {
-        // À-Trous の回数。間隔は 1、2、4（2 の回数乗）。
-        uint32_t a_trous_iterations = 3;
+        // À-Trous の回数。間隔は 1、2、4、8（2 の回数乗）。
+        uint32_t a_trous_iterations = 4;
         // 深度の差の許容（相対）。これを超える隣は重みを 0 に近づける。
         float depth_relative_sigma = 0.01f;
         // 法線の重み pow(max(dot, 0), normal_power)。
         float normal_power = 32.0f;
-        // Temporal で今のフレームを混ぜる割合（TAA_FRAME_INFLUENCE と同じ 0.1）。
-        float temporal_alpha = 0.1f;
+        // Temporal で今のフレームを混ぜる割合。履歴の積んだフレーム数 n が少ないうちは、1/(n+1) との大きい方を使う。
+        float temporal_alpha = 0.02f;
         // Upsample で間接拡散に掛ける倍率（Volume の Intensity。FR-GI-05）。履歴には掛けない。
         float intensity = 1.0f;
     };

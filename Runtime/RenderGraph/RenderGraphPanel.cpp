@@ -17,6 +17,9 @@ namespace SDEngine::RenderGraph
     {
         // メインスレッドだけで読み書きする。
         const PassTimingAverager* source_averager = nullptr;
+
+        // 合計の欄の書式。パネルは、文字列を作らずに同じ書式で書く。
+        constexpr std::string_view PASS_TIMING_TOTAL_FORMAT = "{} ms（フレーム {} ms）";
     }
 
     void SetPassTimingPanelSource(const PassTimingAverager* averager)
@@ -26,8 +29,8 @@ namespace SDEngine::RenderGraph
 
     std::string FormatPassTimingTotal(const PassTimingAverager& averager)
     {
-        return std::format("{:.3f} ms（フレーム {:.3f} ms）", averager.GetTotalMilliseconds(),
-                           averager.GetFrameMilliseconds());
+        return std::format(PASS_TIMING_TOTAL_FORMAT, DebugFixed{averager.GetTotalMilliseconds()},
+                           DebugFixed{averager.GetFrameMilliseconds()});
     }
 }
 
@@ -53,16 +56,19 @@ namespace
             {
                 return;
             }
-            nlohmann::json rows = nlohmann::json::array();
+            writer.BeginTable("pass_timings");
             for (const SDEngine::RenderGraph::PassTimingAverage& pass : averager->GetAverages())
             {
                 if (!pass.is_culled)
                 {
-                    rows.push_back(nlohmann::json::array({pass.name, pass.average_milliseconds}));
+                    writer.AddTextCell(pass.name);
+                    writer.AddCell(pass.average_milliseconds);
+                    writer.EndRow();
                 }
             }
-            writer.Set("pass_timings", std::move(rows));
-            writer.Set("pass_timings_total", SDEngine::RenderGraph::FormatPassTimingTotal(*averager));
+            writer.SetFormat("pass_timings_total", SDEngine::RenderGraph::PASS_TIMING_TOTAL_FORMAT,
+                             SDEngine::DebugFixed{averager->GetTotalMilliseconds()},
+                             SDEngine::DebugFixed{averager->GetFrameMilliseconds()});
         }
     };
 

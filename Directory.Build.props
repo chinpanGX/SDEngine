@@ -16,6 +16,9 @@
     <PlatformTarget>ARM64</PlatformTarget>
     <Deterministic>true</Deterministic>
     <!-- 出力は Build/ に集める（Runtime.exe と Editor.exe を同じフォルダに出す。D-ENV、Q-EDT-08） -->
+    <!-- dotnet test や dotnet build に -c が無いと、SDK が既定の Debug を入れるのはこのファイルを読んだあとになる。
+         ここで入れないと OutputPath が Build/bin/ になり、Build/bin/Debug/ の Editor.exe が増分クリーンで消える -->
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
     <BaseIntermediateOutputPath>$(SDBuildDir)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
     <OutputPath>$(SDBuildDir)bin\$(Configuration)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>

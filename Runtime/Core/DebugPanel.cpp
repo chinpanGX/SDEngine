@@ -122,19 +122,101 @@ namespace SDEngine
         return this->definition;
     }
 
+    // sink へ渡すときは JSON のオブジェクトを作らない（std::map は作るだけで確保する）。
+    DebugValueWriter::DebugValueWriter(IDebugValueSink& sink, bool can_allocate)
+        : values(nullptr), sink(&sink), can_allocate(can_allocate)
+    {
+    }
+
+    bool DebugValueWriter::CanAllocate() const
+    {
+        return this->can_allocate;
+    }
+
+    bool DebugValueWriter::WritesToSink() const
+    {
+        return this->sink != nullptr;
+    }
+
     void DebugValueWriter::Set(std::string_view widget_id, nlohmann::json value)
     {
+        if (this->sink != nullptr)
+        {
+            this->sink->WriteValue(widget_id, value);
+            return;
+        }
         this->values[std::string(widget_id)] = std::move(value);
+    }
+
+    void DebugValueWriter::SetText(std::string_view widget_id, std::string_view text)
+    {
+        if (this->sink != nullptr)
+        {
+            this->sink->WriteText(widget_id, text);
+            return;
+        }
+        this->values[std::string(widget_id)] = std::string(text);
     }
 
     void DebugValueWriter::SetLineGraph(std::string_view widget_id, std::span<const float> points)
     {
+        if (this->sink != nullptr)
+        {
+            this->sink->WriteLineGraph(widget_id, points);
+            return;
+        }
         nlohmann::json array = nlohmann::json::array();
         for (const float point : points)
         {
             array.push_back(point);
         }
-        this->Set(widget_id, std::move(array));
+        this->values[std::string(widget_id)] = std::move(array);
+    }
+
+    void DebugValueWriter::BeginTable(std::string_view widget_id)
+    {
+        if (this->sink != nullptr)
+        {
+            this->sink->BeginTable(widget_id);
+            return;
+        }
+        // nlohmann::json のオブジェクトは std::map なので、ほかの値を足しても要素の場所は変わらない。
+        this->table = &(this->values[std::string(widget_id)] = nlohmann::json::array());
+        this->row = nlohmann::json::array();
+    }
+
+    void DebugValueWriter::AddCell(nlohmann::json value)
+    {
+        if (this->sink != nullptr)
+        {
+            this->sink->WriteCell(value);
+            return;
+        }
+        this->row.push_back(std::move(value));
+    }
+
+    void DebugValueWriter::AddTextCell(std::string_view text)
+    {
+        if (this->sink != nullptr)
+        {
+            this->sink->WriteTextCell(text);
+            return;
+        }
+        this->row.push_back(std::string(text));
+    }
+
+    void DebugValueWriter::EndRow()
+    {
+        if (this->sink != nullptr)
+        {
+            this->sink->EndRow();
+            return;
+        }
+        if (this->table != nullptr)
+        {
+            this->table->push_back(std::move(this->row));
+            this->row = nlohmann::json::array();
+        }
     }
 
     const nlohmann::json& DebugValueWriter::GetValues() const

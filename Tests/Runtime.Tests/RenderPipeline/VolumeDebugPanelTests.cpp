@@ -1,10 +1,16 @@
 #include <cstdint>
+#include <map>
+#include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
+#include "Common/AllocationCounter.h"
 #include "Common/TestGuid.h"
 #include "Core/DebugPanel.h"
 #include "Core/Guid.h"
@@ -12,6 +18,7 @@
 #include "RenderPipeline/RenderScene.h"
 #include "RenderPipeline/Volume/Overrides/DummyOverrideA.h"
 #include "RenderPipeline/Volume/VolumeBlendTrace.h"
+#include "RenderPipeline/Volume/VolumeComponent.h"
 #include "RenderPipeline/Volume/VolumeManager.h"
 #include "RenderPipeline/Volume/VolumeProfile.h"
 #include "RenderPipeline/Volume/VolumeStack.h"
@@ -28,14 +35,14 @@ namespace
     using SDEngine::Tests::TestGuid;
 
     // Volume のエンティティの名前（RenderScene は名前を持たず、パネルが GUID で引く）。
-    std::string NameOf(const Guid& entity)
+    std::string_view NameOf(const Guid& entity)
     {
         static const std::unordered_map<Guid, std::string, GuidHash> NAMES = {{TestGuid(1), "Global Volume"},
                                                                               {TestGuid(2), "Hall_Box"},
                                                                               {TestGuid(3), "OtherLayer"},
                                                                               {TestGuid(4), "FarAway"}};
         const auto found = NAMES.find(entity);
-        return found == NAMES.end() ? std::string() : found->second;
+        return found == NAMES.end() ? std::string_view() : std::string_view(found->second);
     }
 
     constexpr double TOLERANCE = 1e-5;
@@ -112,6 +119,114 @@ namespace
             }
         }
         return nullptr;
+    }
+
+    // 値を JSON にためずに受け取る先（ゲーム画面のオーバーレイの代わり）。record が false のあいだは、
+    // セルを数えるだけで何も確保しない。true のあいだは、文字と表を残す。
+    class RecordingSink final : public IDebugValueSink
+    {
+      public:
+        using Row = std::vector<std::string>;
+
+        void WriteValue(std::string_view widget_id, const nlohmann::json& value) override
+        {
+            static_cast<void>(widget_id);
+            static_cast<void>(value);
+        }
+
+        void WriteText(std::string_view widget_id, std::string_view text) override
+        {
+            if (this->record)
+            {
+                this->texts[std::string(widget_id)] = std::string(text);
+            }
+        }
+
+        void WriteLineGraph(std::string_view widget_id, std::span<const float> points) override
+        {
+            static_cast<void>(widget_id);
+            static_cast<void>(points);
+        }
+
+        void BeginTable(std::string_view widget_id) override
+        {
+            if (this->record)
+            {
+                this->table = &this->tables[std::string(widget_id)];
+                this->table->clear();
+            }
+        }
+
+        void WriteCell(const nlohmann::json& value) override
+        {
+            ++this->cell_count;
+            if (this->record)
+            {
+                this->row.push_back(value.dump());
+            }
+        }
+
+        void WriteTextCell(std::string_view text) override
+        {
+            ++this->cell_count;
+            if (this->record)
+            {
+                this->row.emplace_back(text);
+            }
+        }
+
+        void EndRow() override
+        {
+            if (this->record && this->table != nullptr)
+            {
+                this->table->push_back(std::move(this->row));
+                this->row.clear();
+            }
+        }
+
+        // parameter と source の行。無ければ nullptr。
+        [[nodiscard]] const Row* FindParameter(std::string_view parameter, std::string_view source) const
+        {
+            const auto found = this->tables.find("parameters");
+            if (found == this->tables.end())
+            {
+                return nullptr;
+            }
+            for (const Row& candidate : found->second)
+            {
+                if (candidate.size() == 4 && candidate[0] == parameter && candidate[1] == source)
+                {
+                    return &candidate;
+                }
+            }
+            return nullptr;
+        }
+
+        bool record = false;
+        uint32_t cell_count = 0;
+        std::map<std::string, std::string> texts;
+        std::map<std::string, std::vector<Row>> tables;
+
+      private:
+        std::vector<Row>* table = nullptr;
+        Row row;
+    };
+
+    // オーバーレイの一定の間隔の読み直しと同じ書き方（sink へ渡し、確保しない）で 1 回書かせる。
+    void WriteToSink(IDebugPanel& panel, RecordingSink& sink)
+    {
+        DebugValueWriter writer(sink, false);
+        panel.WriteValues(writer);
+    }
+
+    // 入れ物を作る 1 回目のあとの 1 回で、確保した回数。
+    uint64_t CountSteadyAllocations(IDebugPanel& panel, RecordingSink& sink)
+    {
+        WriteToSink(panel, sink);
+        sink.cell_count = 0;
+        const uint64_t allocations_before = SDEngine::Tests::GetThreadAllocationCount();
+        WriteToSink(panel, sink);
+        return SDEngine::Tests::GetThreadAllocationCount() - allocations_before;
     }
 
     // パネルを作り、Layout を渡して値を書かせる。
@@ -345,4 +460,117 @@ TEST_CASE("each subscription of the Volume panel keeps its own component")
     SetVolumeDebugPanelSource({});
     CHECK(base_writer.GetValues()["component"] == "DummyOverrideA");
     CHECK(lighting_writer.GetValues()["component"] == "DummyOverrideB");
+}
+
+TEST_CASE("the Volume panel writes the same values as text to a sink without allocating")
+{
+    Layout layout;
+    DebugPanels panels;
+    SetVolumeDebugPanelSource(
+        {.scene = &layout.scene, .default_profile = &layout.default_profile, .entity_name = NameOf});
+    IDebugPanel* panel = panels.Find("Volume");
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->SetWidget("component", "DummyOverrideA"));
+
+    RecordingSink sink;
+    CHECK(CountSteadyAllocations(*panel, sink) == 0);
+    // volumes は 2 行 8 列。parameters は 5 つのパラメータに Default、2 つの Volume、Result の 4 行ずつで 4 列。
+    CHECK(sink.cell_count == 2 * 8 + 5 * 4 * 4);
+
+    sink.record = true;
+    WriteToSink(*panel, sink);
+    SetVolumeDebugPanelSource({});
+
+    CHECK(sink.texts["camera"] == "Main Camera");
+    CHECK(sink.texts["component"] == "DummyOverrideA");
+
+    const std::vector<RecordingSink::Row>& volumes = sink.tables["volumes"];
+    REQUIRE(volumes.size() == 2);
+    REQUIRE(volumes[0].size() == 8);
+    REQUIRE(volumes[1].size() == 8);
+    CHECK(volumes[0][0] == "Global Volume");
+    CHECK(volumes[0][1] == "Global");
+    CHECK(volumes[0][5].empty());
+    CHECK(volumes[0][6] == TestGuid(1).ToString());
+    CHECK(volumes[0][7] == "true");
+    CHECK(volumes[1][0] == "Hall_Box");
+    CHECK(volumes[1][1] == "Local");
+    CHECK(std::stod(volumes[1][2]) == doctest::Approx(10.0).epsilon(TOLERANCE));
+    CHECK(std::stod(volumes[1][4]) == doctest::Approx(0.36).epsilon(TOLERANCE));
+    CHECK(volumes[1][5] == "in blend range");
+    CHECK(volumes[1][6] == TestGuid(2).ToString());
+
+    REQUIRE(sink.tables["parameters"].size() == 5 * 4);
+    const RecordingSink::Row* strength_default = sink.FindParameter("strength", "Default");
+    const RecordingSink::Row* strength_global = sink.FindParameter("strength", "Global Volume");
+    const RecordingSink::Row* strength_result = sink.FindParameter("strength", "Result");
+    const RecordingSink::Row* amount_global = sink.FindParameter("amount", "Global Volume");
+    const RecordingSink::Row* amount_hall = sink.FindParameter("amount", "Hall_Box");
+    const RecordingSink::Row* amount_result = sink.FindParameter("amount", "Result");
+    const RecordingSink::Row* flag_result = sink.FindParameter("flag", "Result");
+    const RecordingSink::Row* tint_result = sink.FindParameter("tint", "Result");
+    REQUIRE(strength_default != nullptr);
+    REQUIRE(strength_global != nullptr);
+    REQUIRE(strength_result != nullptr);
+    REQUIRE(amount_global != nullptr);
+    REQUIRE(amount_hall != nullptr);
+    REQUIRE(amount_result != nullptr);
+    REQUIRE(flag_result != nullptr);
+    REQUIRE(tint_result != nullptr);
+    // 値は小数点以下 3 桁の文字。Default と Result の override は空で、上書きしていない値は "-"。
+    CHECK((*strength_default)[2] == "1.000");
+    CHECK((*strength_default)[3].empty());
+    CHECK((*strength_global)[2] == "0.600");
+    CHECK((*strength_global)[3] == "true");
+    CHECK((*strength_result)[2] == "0.816");
+    CHECK((*strength_result)[3].empty());
+    CHECK((*amount_global)[2] == "-");
+    CHECK((*amount_global)[3] == "false");
+    CHECK((*amount_hall)[2] == "0.900");
+    CHECK((*amount_hall)[3] == "true");
+    CHECK((*amount_result)[2] == "0.772");
+    CHECK((*flag_result)[2] == "false");
+    CHECK((*tint_result)[2] == "#FFFFFF");
+}
+
+TEST_CASE("the Volume panel writes every registered component to a sink without allocating")
+{
+    Layout layout;
+    DebugPanels panels;
+    SetVolumeDebugPanelSource(
+        {.scene = &layout.scene, .default_profile = &layout.default_profile, .entity_name = NameOf});
+    IDebugPanel* panel = panels.Find("Volume");
+    REQUIRE(panel != nullptr);
+
+    RecordingSink sink;
+    for (const auto& info : VolumeComponentRegistry::Get().GetAll())
+    {
+        CAPTURE(info->type_name);
+        REQUIRE(panel->SetWidget("component", info->type_name));
+        CHECK(CountSteadyAllocations(*panel, sink) == 0);
+        // どの Profile にも無いコンポーネントでも、Default、2 つの Volume、Result の行は出る。
+        CHECK(sink.cell_count == 2 * 8 + info->parameter_accessors.size() * 4 * 4);
+    }
+
+    // 列挙、テクスチャ、カーブ、ベクトルの値も文字になる。
+    REQUIRE(panel->SetWidget("component", "DummyOverrideB"));
+    sink.record = true;
+    WriteToSink(*panel, sink);
+    SetVolumeDebugPanelSource({});
+
+    const RecordingSink::Row* mode = sink.FindParameter("mode", "Result");
+    const RecordingSink::Row* mask = sink.FindParameter("mask", "Result");
+    const RecordingSink::Row* response = sink.FindParameter("response", "Result");
+    const RecordingSink::Row* center = sink.FindParameter("center", "Result");
+    const RecordingSink::Row* tint = sink.FindParameter("tint", "Result");
+    REQUIRE(mode != nullptr);
+    REQUIRE(mask != nullptr);
+    REQUIRE(response != nullptr);
+    REQUIRE(center != nullptr);
+    REQUIRE(tint != nullptr);
+    CHECK((*mode)[2] == "Multiply");
+    CHECK((*mask)[2] == "(none)");
+    CHECK((*response)[2] == "0 keys");
+    CHECK((*center)[2] == "[0.500, 0.500]");
+    CHECK((*tint)[2] == "[1.000, 0.000, 0.500, 0.250]");
 }

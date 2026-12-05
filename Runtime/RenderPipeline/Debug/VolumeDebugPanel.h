@@ -1,7 +1,7 @@
 #pragma once
 
 #include <functional>
-#include <string>
+#include <string_view>
 
 #include "Core/Guid.h"
 
@@ -23,8 +23,9 @@ namespace SDEngine::RenderPipeline
         std::function<const VolumeProfile*()> default_profile_provider;
         // エンティティの GUID から名前を返す（カメラと Volume の名前。無いときは空の文字）。RenderScene
         // は名前の文字列を 持たない（毎フレームの確保を避ける）ので、パネルが値を書くときだけ引く。null
-        // でもよい。
-        std::function<std::string(const Guid&)> entity_name;
+        // でもよい。パネルは一定の間隔で呼ぶので、文字列を作らずに、エンティティが持つ名前をそのまま指して返す
+        // （返した文字は、パネルが値を書き終わるまで有効にしておく）。
+        std::function<std::string_view(const Guid&)> entity_name;
         std::function<void()> on_definition_changed;
     };
 

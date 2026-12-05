@@ -1,8 +1,11 @@
 #pragma once
 
 #include <concepts>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <typeindex>
@@ -19,6 +22,7 @@
 #include "Core/Reflection/TypeInfo.h"
 #include "Core/Reflection/TypeRegistry.h"
 #include "RenderPipeline/Volume/VolumeComponent.h"
+#include "RenderPipeline/Volume/VolumeValueText.h"
 
 // .cpp から SDENGINE_VOLUME_COMPONENT を使うときに読む（json の全体と Reflect.h
 // を読むので、公開ヘッダからは読まない）。
@@ -70,11 +74,29 @@ namespace SDEngine::RenderPipeline
         return {};
     }
 
-    // 型情報のフィールドと、コンポーネントの中のパラメータを返す道の組。
+    // 列挙の値は SDENGINE_ENUM に書いた名前。書いていない値は数のまま。ほかの型は VolumeValueText.h。
+    template <typename E>
+        requires std::is_enum_v<E>
+    void AppendVolumeValue(VolumeValueText& text, E value)
+    {
+        const auto number = static_cast<int32_t>(std::to_underlying(value));
+        for (const EnumValueInfo& entry : ReflectEnumInfo(value).values)
+        {
+            if (entry.value == number)
+            {
+                text.Append(entry.name);
+                return;
+            }
+        }
+        text.AppendInteger(number);
+    }
+
+    // 型情報のフィールドと、コンポーネントの中のパラメータを返す道、値を表示用の文字にする道の組。
     struct VolumeFieldEntry
     {
         FieldInfo info;
         std::function<VolumeParameterBase*(VolumeComponent&)> accessor;
+        std::function<size_t(const VolumeComponent&, std::span<char>)> formatter;
     };
 
     // ftype は値の型から決まり（ClampedFloat は range、MinFloat は min、Color は hdr と showAlpha、Texture は ref）、
@@ -123,6 +145,11 @@ namespace SDEngine::RenderPipeline
             .accessor = [member](VolumeComponent& component) -> VolumeParameterBase* {
                 return &(static_cast<Self&>(component).*member);
             },
+            .formatter = [member](const VolumeComponent& component, std::span<char> out) -> size_t {
+                VolumeValueText text(out);
+                AppendVolumeValue(text, (static_cast<const Self&>(component).*member).value);
+                return text.GetText().size();
+            },
         };
     }
 
@@ -149,6 +176,7 @@ namespace SDEngine::RenderPipeline
             {
                 info.fields.push_back(std::move(entry.info));
                 volume_info.parameter_accessors.push_back(std::move(entry.accessor));
+                volume_info.parameter_formatters.push_back(std::move(entry.formatter));
             }
             info.default_to_json = [name = std::string(type_name)]() {
                 const T component{};

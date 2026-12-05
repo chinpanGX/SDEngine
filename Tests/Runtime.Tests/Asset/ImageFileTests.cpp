@@ -76,6 +76,25 @@ TEST_CASE("the manifest keeps the optional args and scene, and they stay empty w
     CHECK(plain->scene.empty());
 }
 
+// RT を使う印は、保存して読み直しても残る（承認で書き直したときに消えると、RT の無い PC で SKIP にならない）。
+TEST_CASE("the manifest keeps the raytracing mark, and it stays false when omitted")
+{
+    const auto path = MakeTemporaryDirectory() / "manifest.json";
+    SDEngine::Asset::ImageManifest manifest;
+    manifest.Set("with_rays", {.gpu_name = "g", .driver_version = "1", .requires_raytracing = true});
+    manifest.Set("plain", {.gpu_name = "g", .driver_version = "1"});
+    REQUIRE(manifest.Save(path).has_value());
+
+    const auto loaded = SDEngine::Asset::ImageManifest::Load(path);
+    REQUIRE(loaded.has_value());
+    const auto with_rays = loaded->Find("with_rays");
+    REQUIRE(with_rays.has_value());
+    CHECK(with_rays->requires_raytracing);
+    const auto plain = loaded->Find("plain");
+    REQUIRE(plain.has_value());
+    CHECK_FALSE(plain->requires_raytracing);
+}
+
 TEST_CASE("a manifest that does not exist loads as empty")
 {
     const auto loaded = SDEngine::Asset::ImageManifest::Load(MakeTemporaryDirectory() / "manifest.json");

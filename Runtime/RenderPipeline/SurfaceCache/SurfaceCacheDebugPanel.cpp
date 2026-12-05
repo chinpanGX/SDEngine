@@ -145,8 +145,8 @@ namespace SDEngine::RenderPipeline
                 {
                     if (item.view == settings.view)
                     {
-                        writer.Set("debugView", std::string(item.label));
-                        writer.Set("description", std::string(item.description));
+                        writer.SetText("debugView", item.label);
+                        writer.SetText("description", item.description);
                     }
                 }
                 writer.Set("rayVisualization", settings.ray_visualization);
@@ -154,7 +154,7 @@ namespace SDEngine::RenderPipeline
                 writer.Set("selectedPixelY", settings.selected_pixel_y);
                 writer.SetLineGraph("hashOccupancy", std::span<const float>(settings.occupancy_history.data(),
                                                                             settings.occupancy_count));
-                writer.Set("patches", std::format("{} / {}", settings.used_patches, settings.patch_capacity));
+                writer.SetFormat("patches", "{} / {}", settings.used_patches, settings.patch_capacity);
                 constexpr std::array<std::string_view, 1> ALLOCATE{"SurfaceCacheAllocate"};
                 constexpr std::array<std::string_view, 1> TRACE{"SurfaceCacheTrace"};
                 constexpr std::array<std::string_view, 5> RESOLVE{"SurfaceCacheGatherSamples", "SurfaceCacheResolve",

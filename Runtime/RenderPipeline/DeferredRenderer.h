@@ -15,6 +15,7 @@
 #include "RenderPipeline/LightingStats.h"
 #include "RenderPipeline/MaterialCache.h"
 #include "RenderPipeline/ModelUploader.h"
+#include "RenderPipeline/Passes/BlasUpdatePass.h"
 #include "RenderPipeline/Passes/DeferredPassData.h"
 #include "RenderPipeline/Skinning/SkinningPass.h"
 #include "RenderPipeline/PunctualLights.h"
@@ -206,6 +207,8 @@ namespace SDEngine::RenderPipeline
         // shortcut: ビューが複数あっても 1 組を共有するので、Temporal の履歴がビューの間で混ざる。
         // Scene View と Game View で SCGI を同時に使うようになったら、ViewRenderState に持たせる。
         std::unique_ptr<RaytracingScene> scgi_raytracing;
+        // スキニングしたメッシュの BLAS を、変形後の頂点に合わせる（ポーズが変わったフレームだけ登録される）。
+        BlasUpdatePass scgi_blas_update;
         std::unique_ptr<SurfaceCache> scgi_cache;
         std::unique_ptr<SurfaceCacheResolver> scgi_resolver;
         // GI パネル（FR-DBG-11）の Hash Occupancy と、Cell Index などの表示。SCGI と同じときに作る。

@@ -1,7 +1,11 @@
 // SCGI の時間方向の混ぜ合わせ（FR-GI-04）。履歴の UV は uv - motion（TemporalAA.hlsli の ComputeHistoryUv と同じ）。
 // 今のフレームを temporal_alpha の割合で混ぜる。画面の外と、空だった履歴は捨てる。
+// 出力の a は積んだフレーム数（1 以上。0 は空）。積んだ数が少ないうちは単純な平均にする（Trace.hlsl の apply_weight と同じ形）。
 #include "SurfaceCacheResolveCommon.hlsli"
 #include "../TemporalAA.hlsli"
+
+// 積んだフレーム数の上限（Rgba16Float が整数を正確に持てる範囲）。
+static const float HISTORY_FRAME_LIMIT = 1024.0f;
 
 [numthreads(8, 8, 1)] void CSMain(uint3 id : SV_DispatchThreadID)
 {
@@ -39,5 +43,7 @@
         output[id.xy] = current;
         return;
     }
-    output[id.xy] = float4(lerp(previous.rgb, current.rgb, temporal_alpha), 1.0f);
+    // 履歴を作り直した直後（パッチがまだ無いフレーム）の値を、temporal_alpha が小さくても早く薄める。
+    const float alpha = max(1.0f / (previous.a + 1.0f), temporal_alpha);
+    output[id.xy] = float4(lerp(previous.rgb, current.rgb, alpha), min(previous.a + 1.0f, HISTORY_FRAME_LIMIT));
 }

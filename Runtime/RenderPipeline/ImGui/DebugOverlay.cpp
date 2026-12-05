@@ -3,7 +3,7 @@
 #include "RenderPipeline/ImGui/DebugOverlay.h"
 
 #include <algorithm>
-#include <format>
+#include <charconv>
 
 #include <imgui.h>
 
@@ -15,6 +15,8 @@ namespace SDEngine::RenderPipeline
         constexpr int32_t KEY_BACKSPACE = 0x08;
         constexpr size_t MAX_PENDING_INPUT = 4096;
         constexpr size_t NO_PANEL = static_cast<size_t>(-1);
+        // 表示中の値を読み直す間隔（秒）。エディタへ値を送る頻度（5〜10 Hz）の遅い側に合わせる。
+        constexpr float REFRESH_INTERVAL_SECONDS = 0.2f;
         constexpr float WINDOW_WIDTH = 360.0f;
         constexpr float WINDOW_CASCADE = 24.0f;
 
@@ -107,17 +109,47 @@ namespace SDEngine::RenderPipeline
             return NO_PANEL;
         }
 
-        std::string FormatCell(const nlohmann::json& value)
+        // セルと読み取り専用の値の文字。数と真偽は、決まった大きさのバッファに書いてから out に写す
+        // （out の容量が足りていれば確保しない）。
+        void FormatCell(const nlohmann::json& value, std::string& out)
         {
+            // double の最大値を小数 3 桁の固定小数点で書いても収まる長さ。
+            char buffer[320];
             if (value.is_string())
             {
-                return value.get<std::string>();
+                out = value.get_ref<const std::string&>();
             }
-            if (value.is_number_float())
+            else if (value.is_number_float())
             {
-                return std::format("{:.3f}", value.get<double>());
+                const auto result =
+                    std::to_chars(buffer, buffer + sizeof(buffer), value.get<double>(), std::chars_format::fixed, 3);
+                out.assign(buffer, result.ptr);
             }
-            return value.dump();
+            else if (value.is_number_unsigned())
+            {
+                out.assign(buffer, std::to_chars(buffer, buffer + sizeof(buffer), value.get<uint64_t>()).ptr);
+            }
+            else if (value.is_number_integer())
+            {
+                out.assign(buffer, std::to_chars(buffer, buffer + sizeof(buffer), value.get<int64_t>()).ptr);
+            }
+            else if (value.is_boolean())
+            {
+                out = value.get<bool>() ? "true" : "false";
+            }
+            else
+            {
+                out = value.dump();
+            }
+        }
+
+        // Enum の表示名を、項目の添字にする。無ければ -1。
+        int32_t FindEnumIndex(const DebugOverlayElement& element, std::string_view text)
+        {
+            const auto found = std::ranges::find(element.enum_values, text);
+            return found == element.enum_values.end()
+                       ? -1
+                       : static_cast<int32_t>(std::distance(element.enum_values.begin(), found));
         }
 
         // Enum の値（SetWidget と同じ ID か表示名、または添字）を、項目の添字にする。無ければ -1。
@@ -128,15 +160,8 @@ namespace SDEngine::RenderPipeline
                 const int32_t index = value.get<int32_t>();
                 return index >= 0 && static_cast<size_t>(index) < element.enum_values.size() ? index : -1;
             }
-            if (!value.is_string())
-            {
-                return -1;
-            }
-            const auto& text = value.get_ref<const std::string&>();
-            const auto found = std::ranges::find(element.enum_values, text);
-            return found == element.enum_values.end()
-                       ? -1
-                       : static_cast<int32_t>(std::distance(element.enum_values.begin(), found));
+            return value.is_string() ? FindEnumIndex(element, std::string_view(value.get_ref<const std::string&>()))
+                                     : -1;
         }
 
         void ReadTable(const DebugOverlayElement& element, const nlohmann::json& value, DebugOverlay::CachedValue& out);
@@ -174,7 +199,7 @@ namespace SDEngine::RenderPipeline
             case DebugWidgetKind::Button:
                 break;
             default:
-                out.text = FormatCell(value);
+                FormatCell(value, out.text);
                 break;
             }
         }
@@ -202,11 +227,140 @@ namespace SDEngine::RenderPipeline
                     {
                         cell = &row[element.columns[c].name];
                     }
-                    out.cells.push_back(cell != nullptr ? FormatCell(*cell) : std::string());
+                    std::string& text = out.cells.emplace_back();
+                    if (cell != nullptr)
+                    {
+                        FormatCell(*cell, text);
+                    }
                 }
                 ++out.row_count;
             }
         }
+
+        // パネル 1 つの値を、JSON にためずに CachedValue へ写す。文字と点は、前の容量を使い回す。
+        class ValueSink final : public IDebugValueSink
+        {
+          public:
+            ValueSink(const DebugOverlayPanel& panel, std::vector<DebugOverlay::CachedValue>& values)
+                : panel(panel), values(values)
+            {
+            }
+
+            void WriteValue(std::string_view widget_id, const nlohmann::json& value) override
+            {
+                if (DebugOverlay::CachedValue* out = this->Find(widget_id))
+                {
+                    ReadValue(*this->element, value, *out);
+                }
+            }
+
+            void WriteText(std::string_view widget_id, std::string_view text) override
+            {
+                DebugOverlay::CachedValue* out = this->Find(widget_id);
+                if (out == nullptr)
+                {
+                    return;
+                }
+                out->has_value = true;
+                if (this->element->kind == DebugWidgetKind::Enum)
+                {
+                    out->enum_index = FindEnumIndex(*this->element, text);
+                }
+                else
+                {
+                    out->text.assign(text);
+                }
+            }
+
+            void WriteLineGraph(std::string_view widget_id, std::span<const float> points) override
+            {
+                if (DebugOverlay::CachedValue* out = this->Find(widget_id))
+                {
+                    out->has_value = true;
+                    out->points.assign(points.begin(), points.end());
+                }
+            }
+
+            void BeginTable(std::string_view widget_id) override
+            {
+                this->table = this->Find(widget_id);
+                this->column = 0;
+                if (this->table != nullptr)
+                {
+                    this->column_count = std::max<size_t>(1, this->element->columns.size());
+                    this->table->has_value = true;
+                    this->table->row_count = 0;
+                }
+            }
+
+            void WriteCell(const nlohmann::json& value) override
+            {
+                if (std::string* cell = this->NextCell())
+                {
+                    FormatCell(value, *cell);
+                }
+            }
+
+            void WriteTextCell(std::string_view text) override
+            {
+                if (std::string* cell = this->NextCell())
+                {
+                    cell->assign(text);
+                }
+            }
+
+            // 足りない列は空にし、列の数を超えたセルは捨てる（JSON の行の読み方と同じ）。
+            void EndRow() override
+            {
+                if (this->table == nullptr)
+                {
+                    return;
+                }
+                while (std::string* cell = this->NextCell())
+                {
+                    cell->clear();
+                }
+                this->column = 0;
+                ++this->table->row_count;
+            }
+
+          private:
+            DebugOverlay::CachedValue* Find(std::string_view widget_id)
+            {
+                for (size_t e = 0; e < this->panel.elements.size(); ++e)
+                {
+                    if (this->panel.elements[e].name == widget_id)
+                    {
+                        this->element = &this->panel.elements[e];
+                        return &this->values[e];
+                    }
+                }
+                return nullptr;
+            }
+
+            // 今の行の次のセル。行が増えたときだけ cells を伸ばす（減っても縮めず、row_count までを描く）。
+            std::string* NextCell()
+            {
+                if (this->table == nullptr || this->column >= this->column_count)
+                {
+                    return nullptr;
+                }
+                const size_t index = this->table->row_count * this->column_count + this->column++;
+                if (index >= this->table->cells.size())
+                {
+                    this->table->cells.resize(index + 1);
+                }
+                return &this->table->cells[index];
+            }
+
+            const DebugOverlayPanel& panel;
+            std::vector<DebugOverlay::CachedValue>& values;
+            // Find が最後に見つけた要素。
+            const DebugOverlayElement* element = nullptr;
+            DebugOverlay::CachedValue* table = nullptr;
+            size_t column_count = 1;
+            size_t column = 0;
+        };
     }
 
     DebugOverlay::DebugOverlay(DebugPanels& panels) : panels(panels)
@@ -344,9 +498,17 @@ namespace SDEngine::RenderPipeline
         if (const uint32_t value_revision = this->panels.GetValueRevision();
             this->refresh_requested || value_revision != this->read_value_revision)
         {
-            this->Refresh();
+            this->Refresh(true);
             this->refresh_requested = false;
             this->read_value_revision = value_revision;
+            this->since_refresh_seconds = 0.0f;
+        }
+        else if (this->since_refresh_seconds += ImGui::GetIO().DeltaTime;
+                 this->since_refresh_seconds >= REFRESH_INTERVAL_SECONDS)
+        {
+            // 毎フレーム通る経路なので、確保しない書き方の値だけを読み直す。
+            this->Refresh(false);
+            this->since_refresh_seconds = 0.0f;
         }
         const size_t focus_panel = this->focus_requested ? FindFocusPanel(this->layout) : NO_PANEL;
         this->focus_requested = false;
@@ -375,7 +537,7 @@ namespace SDEngine::RenderPipeline
         this->want_mouse = io.WantCaptureMouse;
     }
 
-    void DebugOverlay::Refresh()
+    void DebugOverlay::Refresh(bool can_allocate)
     {
         for (size_t p = 0; p < this->layout.panels.size(); ++p)
         {
@@ -385,17 +547,9 @@ namespace SDEngine::RenderPipeline
             {
                 continue;
             }
-            DebugValueWriter writer;
+            ValueSink sink(panel, this->values[p]);
+            DebugValueWriter writer(sink, can_allocate);
             source->WriteValues(writer);
-            const nlohmann::json& written = writer.GetValues();
-            for (size_t e = 0; e < panel.elements.size(); ++e)
-            {
-                const auto found = written.find(panel.elements[e].name);
-                if (found != written.end())
-                {
-                    ReadValue(panel.elements[e], *found, this->values[p][e]);
-                }
-            }
         }
     }
 
@@ -468,7 +622,8 @@ namespace SDEngine::RenderPipeline
                     ImGui::TableSetupColumn(column.name.c_str());
                 }
                 ImGui::TableHeadersRow();
-                for (size_t i = 0; i < value.cells.size(); ++i)
+                const size_t cell_count = value.row_count * static_cast<size_t>(column_count);
+                for (size_t i = 0; i < cell_count && i < value.cells.size(); ++i)
                 {
                     if (i % static_cast<size_t>(column_count) == 0)
                     {
