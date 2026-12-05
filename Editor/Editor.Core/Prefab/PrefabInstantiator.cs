@@ -1,0 +1,96 @@
+using System.Numerics;
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Undo;
+
+namespace SDEngine.Editor.Core.Prefab;
+
+/// <summary>
+/// プロジェクトの Prefab から、シーンにインスタンスを 1 つ足す（Hierarchy と Scene View へのドロップから呼ぶ）。
+/// 根と子孫をまとめて 1 回の Undo で作り、根を選ぶ。名前と中身は Prefab のまま。
+/// 位置を指定したときは、根の位置の上書きとしてインスタンスに持つ（シーンを書いて読み戻しても同じ位置になる）。
+/// UI スレッドだけで使う。
+/// </summary>
+public sealed class PrefabInstantiator(
+    SceneDocument document, SelectionService selection, UndoStack undo, AssetDatabase database, SchemaDocument schema,
+    Action<string>? warn = null)
+{
+    private const string Extension = ".prefab";
+
+    /// <summary>パスが Prefab のファイルか（拡張子で決める）。</summary>
+    public static bool IsPrefabPath(string path)
+    {
+        return path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <param name="guid">Prefab の GUID（32 桁）。</param>
+    /// <param name="parent">親にするエンティティ（末尾の子になる）。null なら最上位。</param>
+    /// <param name="position">根の位置。null なら Prefab の値のまま。</param>
+    /// <returns>作ったインスタンスの根。Prefab を読めなかったときは null（理由は <c>warn</c>）。</returns>
+    public EntityId? Place(string guid, EntityId? parent, Vector3? position)
+    {
+        if (Load(guid) is not { } prefab)
+        {
+            return null;
+        }
+        var instance = new PrefabInstanceData(EntityId.NewId().LowBits(), guid);
+        if (position is { } given)
+        {
+            var transform = SceneYaml.ComponentFileId(prefab.Root.Id, TransformView.TypeName);
+            instance.Modifications.Add(new PropertyModification(transform, "m_LocalPosition.x", FloatText.Shortest(given.X)));
+            instance.Modifications.Add(new PropertyModification(transform, "m_LocalPosition.y", FloatText.Shortest(given.Y)));
+            instance.Modifications.Add(new PropertyModification(transform, "m_LocalPosition.z", FloatText.Shortest(given.Z)));
+        }
+        var built = PrefabInstanceBuilder.Build(prefab, instance, schema);
+        var root = built[0];
+        var name = new EntityInfoView(root.FindComponent(EntityInfoView.TypeName)!).Name;
+        undo.Execute(new PlaceCommand(document, "Place " + name, parent, built));
+        selection.Set([root.Id], root.Id);
+        return root.Id;
+    }
+
+    // GUID の表から Prefab のファイルを引いて読む。引けない、読めないときは、警告して null。
+    private PrefabAsset? Load(string guid)
+    {
+        if (!AssetGuid.TryParse(guid, out var id) || !database.TryGetPath(id, out var path))
+        {
+            warn?.Invoke($"Prefab を置けない: プロジェクトに無い（{guid}）");
+            return null;
+        }
+        try
+        {
+            return PrefabSerializer.Read(File.ReadAllText(database.FullPath(path)), schema);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SceneYamlException)
+        {
+            warn?.Invoke($"Prefab を置けない（{path}）: {exception.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>展開したインスタンスを、親の末尾に作る。Undo は、根ごと消す。</summary>
+    private sealed class PlaceCommand(SceneDocument document, string name, EntityId? parent, IReadOnlyList<EntityData> built)
+        : IUndoableCommand
+    {
+        public string Name => name;
+
+        public void Do()
+        {
+            using var group = document.BeginChangeGroup();
+            foreach (var entity in built)
+            {
+                // 親が先に来るので、末尾に足していけば Prefab の並びになる。写しは Do のたびに取り直す（Redo で同じ中身になる）。
+                document.CreateEntity(
+                    entity.Id, entity.Parent ?? parent, int.MaxValue, entity.Components.Select(component => component.Clone()))
+                    .PrefabLink = entity.PrefabLink;
+            }
+        }
+
+        public void Undo()
+        {
+            document.DestroyEntity(built[0].Id);
+        }
+    }
+}

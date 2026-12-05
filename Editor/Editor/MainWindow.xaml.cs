@@ -170,8 +170,11 @@ public partial class MainWindow : Window
         RuntimeRequiredGuard? runtimeGuard = null;
         RuntimeQueryService? modelQueries = null;
         Func<string, string?>? pathOfGuid = null;
+        PrefabInstantiator? prefabs = null;
         if (database is not null)
         {
+            // Prefab のドロップ（Scene View と Hierarchy）で、インスタンスを足す。
+            prefabs = new PrefabInstantiator(Scene, Selection, UndoStack, database, schema, WriteWarning);
             runtimeGuard = new RuntimeRequiredGuard(connection);
             runtimeGuard.NoticeRaised += WriteWarning;
             modelQueries = new RuntimeQueryService(connection.Channel);
@@ -185,7 +188,8 @@ public partial class MainWindow : Window
                 pathOfGuid,
                 database.GetSubAssets,
                 runtimeGuard.TryRequire,
-                WriteWarning).Attach(_events);
+                WriteWarning,
+                prefabs).Attach(_events);
         }
         // ランタイムとの同期:編集の命令に epoch と seq を付けて送り、Ack と digest でずれを見つけて全体を送り直す。
         // 全体送りは、ランタイムの RuntimeReady のあとに始める（接続の管理に渡す。始めるのは App が connection.Start() を呼んだとき）。
@@ -230,6 +234,7 @@ public partial class MainWindow : Window
         // Hierarchy:シーンと選択と Undo の履歴につなぐ。テスト用のシーンを読んだあとに作る（最初から全部の行を作る）。パネルを閉じても、持ち続ける。
         _hierarchy = new HierarchyViewModel(Scene, Selection, UndoStack);
         // Project から Hierarchy へのモデルのドロップ: ノード構成をランタイムに問い合わせて、階層まるごとを 1 回の Undo で作る。止まっている間は落とせない表示にする。
+        // Prefab のドロップは、ファイルから読むので、止まっていても落とせる。
         if (database is not null && runtimeGuard is not null && modelQueries is not null && pathOfGuid is not null)
         {
             _hierarchy.ModelDrop = new HierarchyDropHandler(
@@ -239,7 +244,8 @@ public partial class MainWindow : Window
                 pathOfGuid,
                 () => runtimeGuard.IsAvailable,
                 runtimeGuard.TryRequire,
-                WriteWarning);
+                WriteWarning,
+                prefabs);
         }
         // Edit メニューの Duplicate、Delete、Rename は、Hierarchy のコマンドにつなぐ。
         shellCommands.AttachHierarchy(_hierarchy.Commands!);
