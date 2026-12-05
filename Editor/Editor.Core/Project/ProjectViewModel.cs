@@ -214,6 +214,21 @@ public sealed partial class ProjectViewModel : ObservableObject
     /// <summary>作成（右クリック > Create、<c>+ Create</c>）の窓口。窓が、<see cref="AssetFactory"/> につないで渡す。無いときは何もしない。</summary>
     public CreateAssetViewModel? CreateAsset { get; set; }
 
+    /// <summary>Prefab の作成の窓口。窓が、シーンと GUID の表につないで渡す。無いときは何もしない。</summary>
+    public Prefab.PrefabCreator? PrefabCreator { get; set; }
+
+    /// <summary>Hierarchy のエンティティを落としたとき。エンティティごとに Prefab を作り、一覧を読み直す。</summary>
+    /// <param name="entities">Prefab にするエンティティ。</param>
+    /// <param name="folder">作るフォルダ。null なら選んでいるフォルダ（検索中は、一覧に別々のフォルダの行が並ぶので、何もしない）。</param>
+    public void CreatePrefabs(IReadOnlyList<Data.EntityId> entities, string? folder = null)
+    {
+        folder ??= IsSearching ? null : SelectedFolder?.RelativePath;
+        if (folder is not null && PrefabCreator?.CreateFromEntities(entities, folder) is { Count: > 0 })
+        {
+            Refresh();
+        }
+    }
+
     /// <summary>そのパスのアセットの名前を、いま編集しているか。</summary>
     public bool IsRenaming(string path)
     {

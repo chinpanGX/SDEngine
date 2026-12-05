@@ -120,11 +120,16 @@
                                   AutomationProperties.AutomationId="Project_Rename" />
                     </ContextMenu>
                 </ListBox.ContextMenu>
+                <!-- 自動化 ID は行（ListBoxItem）に付ける。StackPanel は UI 自動化の木に出ない。 -->
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="AutomationProperties.AutomationId" Value="{Binding RelativePath, StringFormat='Project_Item:{0}'}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:AssetItemViewModel}">
-                        <StackPanel Width="72" Margin="2" ToolTip="{Binding RelativePath}"
-                                    AutomationProperties.AutomationId="{Binding RelativePath, StringFormat='Project_Item:{0}'}"
-                                    AutomationProperties.Name="{Binding Name}">
+                        <StackPanel Width="72" Margin="2" ToolTip="{Binding RelativePath}">
                             <TextBlock FontFamily="{StaticResource IconFont}" FontSize="40" HorizontalAlignment="Center"
                                        Text="{Binding IconKey, Converter={x:Static local:AssetIconConverter.Instance}}"
                                        Foreground="{DynamicResource SubTextColorBrush}" />

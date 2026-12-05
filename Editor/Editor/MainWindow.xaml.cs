@@ -20,6 +20,7 @@ using SDEngine.Editor.Core.Hierarchy;
 using SDEngine.Editor.Core.Logging;
 using SDEngine.Editor.Core.Placement;
 using SDEngine.Editor.Core.Playback;
+using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Project;
 using SDEngine.Editor.Core.SceneView;
 using SDEngine.Editor.Core.Shortcuts;
@@ -257,6 +258,7 @@ public partial class MainWindow : Window
         {
             assetFactory = new AssetFactory(database, schema);
             project.CreateAsset = new CreateAssetViewModel(assetFactory, project, assetSelection);
+            project.PrefabCreator = new PrefabCreator(Scene, UndoStack, database, schema, new MessageBoxPrefabCreateChoice(this), WriteWarning);
         }
         // ファイル監視とホットリロード:Assets/ の外部の変更を、GUID の表（.meta を含む）と Project の一覧に反映し、開いている Profile を読み直して
         // ランタイムへ全体を送り直す。エディタが自分で書いたファイル（.meta、Profile の保存）は無視する。ソースのアセット（テクスチャ、glTF、HLSL）はランタイムが監視する。
@@ -272,6 +274,7 @@ public partial class MainWindow : Window
             if (assetFactory is not null)
             {
                 assetFactory.FileWritten += _assetWatcher.Ledger.Record;
+                project.PrefabCreator!.FileWritten += _assetWatcher.Ledger.Record;
             }
             _assetWatcher.AssetsChanged += (_, _) => project.Refresh();
             _documentReloader = new DocumentReloader(
@@ -317,7 +320,8 @@ public partial class MainWindow : Window
                 this,
                 (assetPath, fileId, type) => database.TryGetGuid(assetPath, out var guid) && (type ?? AssetTypeResolver.Resolve(assetPath)) is { } resolved
                     ? new AssetDragData(guid, fileId ?? AssetDragData.MainAssetFileId, resolved)
-                    : null);
+                    : null,
+                Scene);
             System.Windows.Controls.DockPanel.SetDock(dropHook, System.Windows.Controls.Dock.Top);
             dropRoot.Children.Insert(0, dropHook);
         }
