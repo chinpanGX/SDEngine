@@ -80,6 +80,32 @@ public sealed class NestedPrefabTests
         Assert.Equal(7.0, ScaleX(ctx.Entity("Box")));
     }
 
+    [Fact]
+    public void CreatingAPrefabFromEntitiesThatHoldAnInstance_KeepsTheInstanceNested()
+    {
+        // Shelf のインスタンスの根の下に、別の Prefab（Box）のインスタンスがある。Box には上書きが 1 つある。
+        using var ctx = PrefabTestContext.WithNestedInstance("Shelf", "Box");
+        var boxGuid = ctx.Instance("Box").SourcePrefab;
+        ctx.Edit("Box", Transform, "localScale.0", 7f);
+
+        var created = ctx.Creator.CreateFromEntity(ctx.Entity("Shelf"), "Assets")!.Value;
+
+        // 根のインスタンスは外れ、下のインスタンスは上書きごと、新しい Prefab の中の入れ子として残る。
+        var entities = ctx.ReadPrefab(created.Path).Entities;
+        Assert.Null(Named(entities, "Shelf").PrefabLink);
+        Assert.Equal(boxGuid, Named(entities, "Box").PrefabLink!.Instance.SourcePrefab);
+        Assert.Equal(7.0, ScaleX(Named(entities, "Box")));
+        // シーンは、新しい Prefab のインスタンス 1 つになる。値は変わらない。
+        Assert.Equal(created.Guid.ToString(), ctx.Instance("Box").SourcePrefab);
+        Assert.Same(ctx.Instance("Shelf"), ctx.Instance("Box"));
+        Assert.Empty(ctx.Instance("Box").Modifications);
+        Assert.Equal(7.0, ScaleX(ctx.Entity("Box")));
+        Assert.Equal(7.0, ScaleX(Named(ctx.Reload(), "Box")));
+
+        ctx.Undo.Undo();
+        Assert.Equal(boxGuid, ctx.Instance("Box").SourcePrefab);
+    }
+
     // 外の Prefab は、シーンのインスタンスから引く。中の Prefab は、外の Prefab の中のインスタンスから引く。
     private static (string Outer, string Inner) Paths(PrefabTestContext ctx)
     {

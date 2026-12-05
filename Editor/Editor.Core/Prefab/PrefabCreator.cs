@@ -93,12 +93,27 @@ public sealed class PrefabCreator(
 
         var subtree = Subtree(document, root);
         var inside = subtree.Select(entity => entity.Id).ToHashSet();
+        // 根が属するインスタンスは外す（新しい Prefab の根は、ほかの Prefab のインスタンスにならない）。
+        // その下にある別のインスタンスは、結び付きと上書きごと写して、入れ子として残す。
         var text = PrefabSerializer.Write(
             new PrefabAsset(subtree.Select(entity => new EntityData(
-                entity.Id, entity == root ? null : entity.Parent, entity.Components.Select(component => Detach(component, inside))))),
+                entity.Id, entity == root ? null : entity.Parent, entity.Components.Select(component => Detach(component, inside)))
+            {
+                PrefabLink = ReferenceEquals(entity.PrefabLink?.Instance, root.PrefabLink?.Instance) ? null : entity.PrefabLink,
+            })),
             schema);
         // 書いたものを読み戻して展開する（シーンを読み直したときと、同じエンティティになる）。
-        var prefab = PrefabSerializer.Read(text, schema);
+        PrefabAsset prefab;
+        try
+        {
+            prefab = PrefabSerializer.Read(text, schema, PrefabSerializer.Loader(database, schema));
+        }
+        catch (SceneYamlException exception)
+        {
+            // 入れ子の元の Prefab が無い。ファイルを書く前に断る。
+            warn?.Invoke($"{name}: Prefab を作れなかった: {exception.Message}");
+            return null;
+        }
         CreatedAsset asset;
         try
         {
