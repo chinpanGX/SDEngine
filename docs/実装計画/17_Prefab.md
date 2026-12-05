@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 位置づけ | 作る順番の 17 番目。前: [エディタの見た目の直し](16_エディタの見た目の直し.md)、次: [人の確認](99_人の確認.md) |
+| 位置づけ | 作る順番の 17 番目。前: [エディタの見た目の直し](16_エディタの見た目の直し.md)、次: [ビジュアルテスト](18_ビジュアルテスト.md) |
 | 使い方 | 状態の欄の意味と進め方は [README](README.md)。進み具合と次の要件は `pwsh -NoProfile -File docs/tools/Get-PlanStatus.ps1` |
 
 Unity と同じ Prefab を作る（D-SCOPE-15、D-EDT-45）。ファイルの形とシーンの PrefabInstance を先に作り、ランタイムの Asset での展開（D-EDT-46）、作成と配置、表示、上書き、Prefab Mode、Unpack、入れ子、Variant の順に積む。12 件とも必須。
