@@ -1,0 +1,12 @@
+{
+  "scene": "Tests/Scenes/visual/sky/sky.scene",
+  "args": ["--asset-root", "Material", "--fixed-delta", "0"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 72, "key": "m_Weight", "value": 0}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/aerial_perspective/off.volumeprofile\""}]},
+    {"name": "on", "overrides": [{"file_id": 72, "key": "m_Weight", "value": 1}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/aerial_perspective/on.volumeprofile\""}]},
+    {"name": "adjust", "overrides": [{"file_id": 72, "key": "m_Weight", "value": 1}, {"file_id": 72, "key": "m_Profile", "value": "\"Build/visual/sky/aerial_perspective/adjust.volumeprofile\""}, {"file_id": 51, "key": "m_LocalPosition", "value": "{x: -2000, y: 2000, z: 8000}"}, {"file_id": 51, "key": "m_LocalScale", "value": "{x: 800, y: 4000, z: 800}"}]}
+  ],
+  "responses": [
+    {"region": "far_pillar", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}
+  ]
+}
