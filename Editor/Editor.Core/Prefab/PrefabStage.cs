@@ -95,8 +95,25 @@ public sealed class PrefabStage : ObservableObject
     /// <summary>パンくずリストの段まで戻る（今の段なら何もしない）。</summary>
     public IRelayCommand<PrefabBreadcrumb> CloseToCommand { get; }
 
-    /// <summary>Prefab を開く。引数はプロジェクトのパス。読めなかったときは、警告を出して false。</summary>
+    /// <summary>
+    /// Prefab を開く（Project のダブルクリック、Open Prefab）。引数はプロジェクトのパス。ほかの Prefab を開いていたら、先にシーンまで閉じる
+    /// （保存の確認を取り消したら false）。読めなかったときは、警告を出して false。
+    /// </summary>
     public bool Open(string path)
+    {
+        return Open(path, nested: false);
+    }
+
+    /// <summary>
+    /// 今のドキュメントにあるインスタンスの、元の Prefab（GUID）を開く。Prefab を開いている間なら、入れ子として段を積む。
+    /// プロジェクトに無ければ false。
+    /// </summary>
+    public bool OpenGuid(string guid)
+    {
+        return AssetGuid.TryParse(guid, out var id) && _database.TryGetPath(id, out var path) && Open(path, nested: true);
+    }
+
+    private bool Open(string path, bool nested)
     {
         if (_undo.IsTransactionOpen)
         {
@@ -107,6 +124,13 @@ public sealed class PrefabStage : ObservableObject
         {
             return true;
         }
+
+        // 同じ Prefab を 2 段に入れない（外側の段に退避した古い中身が、内側で書いた分を書きつぶすため）。開いている段があれば、そこまで戻る。
+        var depth = _frames.FindIndex(frame => string.Equals(fullPath, frame.FilePath, StringComparison.OrdinalIgnoreCase));
+        if (depth >= 0)
+        {
+            return CloseTo(depth);
+        }
         PrefabAsset prefab;
         try
         {
@@ -115,6 +139,12 @@ public sealed class PrefabStage : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SceneYamlException)
         {
             _warn?.Invoke($"Prefab を開けなかった: {path}: {ex.Message}");
+            return false;
+        }
+
+        // 段を積むのは、入れ子のインスタンスから開いたときだけ。閉じるときに書くのは開いていた Prefab だけなので、上で読んだ中身は古くならない。
+        if (!nested && !CloseAll())
+        {
             return false;
         }
 
@@ -136,12 +166,6 @@ public sealed class PrefabStage : ObservableObject
         }
         RaiseStageChanged();
         return true;
-    }
-
-    /// <summary>GUID の Prefab を開く。プロジェクトに無ければ false。</summary>
-    public bool OpenGuid(string guid)
-    {
-        return AssetGuid.TryParse(guid, out var id) && _database.TryGetPath(id, out var path) && Open(path);
     }
 
     /// <summary>1 段戻る。開いていない、確認で取り消した、保存できなかったときは false。</summary>
