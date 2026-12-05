@@ -302,6 +302,7 @@
 | [run-plan 再開の後で直す点（下書き）](notes/2026-12-05-run-plan再開の後で直す点.md) | 18 |
 | [作業用の docs を別のリポジトリに分ける（設計）](notes/2026-12-05-作業用docsの分離.md) | 125 |
 | [利用者向けドキュメントをブラウザで見られるようにする（案）](notes/2026-12-05-利用者向けドキュメントのサイト.md) | 40 |
+| [Volume の Priority の項目（下書き）](notes/2026-12-06-VolumeのPriorityの項目.md) | 178 |
 | [書き換え案（A: 未確認事項の決定を草案へ反映する）](notes/A_rewrite_plan.md) | 764 |
 | [受け入れ条件の機械判定化: 洗い出しと書き換え案（草案 B）](notes/B_acceptance_criteria.md) | 733 |
 | [2 プロセス（Editor.exe / Runtime.exe）の通信と運用の設計案](notes/C_two_process_design.md) | 758 |
