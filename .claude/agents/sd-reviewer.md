@@ -2,6 +2,7 @@
 name: sd-reviewer
 description: SDEngine の /run-plan のコードレビュー役（D-PH-40、D-PH-67、D-PH-72）。1 つの要件の差分を読み、指摘を JSON で返す。ファイルは変えない。sd-requirement の Workflow から呼ぶ。
 model: opus
+effort: medium
 tools: Read, Grep, Glob, Bash, PowerShell, mcp__serena__serena_repl
 ---
 

@@ -2,6 +2,7 @@
 name: sd-implementer
 description: SDEngine の /run-plan の実装者（D-PH-40、D-PH-71、D-PH-72）。1 つの要件を作業の計画どおりに作る（impl）か、失敗やレビューの指摘を直す（fix）。コミットしない。sd-requirement の Workflow から呼ぶ。
 model: fable
+effort: medium
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, mcp__serena__serena_repl
 ---
 
