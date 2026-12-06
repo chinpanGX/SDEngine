@@ -1,0 +1,13 @@
+{
+  "scene": "Tests/Scenes/visual/sky/sky.scene",
+  "args": ["--asset-root", "Material", "--fixed-delta", "0"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.5}]},
+    {"name": "on", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.3}]},
+    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.75}]}
+  ],
+  "responses": [
+    {"region": "zenith", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},
+    {"region": "ground", "metric": "luminance_mean", "order": ["adjust", "on", "off"]}
+  ]
+}

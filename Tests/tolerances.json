@@ -255,5 +255,11 @@
     "unit": "ratio",
     "description": "--compare-variants render-scale=1,0.6666667 の GPU フレーム時間（--pass-timings の frame_ms）の、アップスケールをネイティブで割った比の上限。暫定（案。測って記録し、最後の人の確認で決める）。Tools/Test-FrameTimeRatio.ps1 -Tolerance で選ぶ",
     "source": "40_検証 §3.5、FR-RND-08、実装で確定すること"
+  },
+  "visual_test.response.relative_change": {
+    "value": 0.05,
+    "unit": "ratio",
+    "description": "ビジュアルテストの応答の検査。組の画像（Off・On・調整）の領域の値が、決めた順に、相対でこの値を超えて増えること。expect が unchanged なら、どれも先頭の画像から相対でこの値を超えて変わらないこと（差を、2 つの絶対値の大きいほうで割る。Runtime.exe --visual-item）",
+    "source": "D-TST-35、FR-VT-01。暫定値"
   }
 }

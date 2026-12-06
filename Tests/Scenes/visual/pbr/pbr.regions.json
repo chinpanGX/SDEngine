@@ -1,0 +1,9 @@
+{
+  "sphere": {"x": 290, "y": 137, "width": 60, "height": 60},
+  "sphere_diffuse": {"x": 290, "y": 180, "width": 30, "height": 30},
+  "sphere_highlight": {"x": 329, "y": 132, "width": 10, "height": 10},
+  "sphere_highlight_peak": {"x": 333, "y": 137, "width": 2, "height": 2},
+  "floor": {"x": 420, "y": 280, "width": 160, "height": 60},
+  "floor_near_light": {"x": 133, "y": 251, "width": 40, "height": 20},
+  "floor_outside_cone": {"x": 215, "y": 280, "width": 30, "height": 14}
+}

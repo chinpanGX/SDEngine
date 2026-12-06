@@ -1,0 +1,13 @@
+{
+  "scene": "Tests/Scenes/visual/sample/sample.scene",
+  "args": [],
+  "run_only_when_filtered": true,
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 2, "key": "m_Name", "value": "\"Light Off\""}]},
+    {"name": "on", "overrides": [{"file_id": 2, "key": "m_Name", "value": "\"Light On\""}]},
+    {"name": "adjust", "overrides": [{"file_id": 2, "key": "m_Name", "value": "\"Light Adjust\""}]}
+  ],
+  "responses": [
+    {"region": "floor", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}
+  ]
+}

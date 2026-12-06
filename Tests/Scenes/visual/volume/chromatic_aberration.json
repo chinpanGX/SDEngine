@@ -1,0 +1,12 @@
+{
+  "scene": "Tests/Scenes/visual/volume/volume.scene",
+  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/volume/profiles/chromatic_aberration.volumeprofile"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/chromatic_aberration/off.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 1}]},
+    {"name": "on", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/chromatic_aberration/on.volumeprofile\""}, {"file_id": 62, "key": "m_Enabled", "value": 0}]},
+    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/chromatic_aberration/adjust.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 0.5}]}
+  ],
+  "responses": [
+    {"region": "chart_left", "metric": "blue_mean", "order": ["on", "adjust", "off"]}
+  ]
+}

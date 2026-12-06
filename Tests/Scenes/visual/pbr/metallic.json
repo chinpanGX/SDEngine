@@ -1,0 +1,14 @@
+{
+  "scene": "Tests/Scenes/visual/pbr/pbr.scene",
+  "args": ["--asset-root", "Material/Visual"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 6000}, {"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b020000000000000000000000000003, type: 2}]"}]},
+    {"name": "on", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 6000}, {"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b020000000000000000000000000005, type: 2}]"}]},
+    {"name": "adjust", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 6000}, {"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b020000000000000000000000000004, type: 2}]"}]}
+  ],
+  "responses": [
+    {"region": "sphere_diffuse", "metric": "luminance_mean", "order": ["on", "adjust", "off"]},
+    {"region": "sphere_highlight", "metric": "red_mean", "order": ["off", "adjust", "on"]},
+    {"region": "sphere_highlight", "metric": "green_mean", "order": ["on", "adjust", "off"]}
+  ]
+}

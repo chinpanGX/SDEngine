@@ -15,6 +15,10 @@
 #   NEW      the PNG was missing, so Runtime.exe wrote it as a candidate waiting for approval
 #   STALE    the GPU or driver differs from the manifest entry
 #   SKIP     needs raytracing on a machine without it, or the test data is missing
+# Visual test items (Tests/Scenes/visual/<feature>/<item>.json) run after the images, one Runtime.exe --visual-item
+# per item. It draws the set (off, on, adjust), compares each image with Tests/Images/Visual/<feature>/<item>/ (VRT)
+# and checks that the measured region responds to the parameter. The line shows both: "vrt pass, response pass".
+# A failed response check is always FAIL. The filter is matched against <feature>/<item>.
 # Results go to <WorkTree>\Build\image-results.txt, the Runtime.exe output to Build\image-log.txt.
 # Exit code: 0 = no FAIL, 1 = at least one FAIL, 2 = could not start.
 param(
@@ -35,7 +39,19 @@ if (-not (Test-Path -LiteralPath $exe)) { Write-Host "Runtime.exe not found: $ex
 $images = (Get-Content -Raw -Encoding utf8 $manifestPath | ConvertFrom-Json).images
 $names = @($images.PSObject.Properties | Where-Object { $_.Value.kind -ne 'reference' } | ForEach-Object Name |
         Where-Object { $_ -match $Filter })
-if ($names.Count -eq 0) { Write-Host "No image matches the filter: $Filter"; exit 2 }
+# Visual test items: one JSON per item in Tests/Scenes/visual/<feature>/ (the name is <feature>/<item>), so adding
+# a file adds an item. An item with run_only_when_filtered (it exists to show a FAIL) runs only with a filter.
+$visualRoot = Join-Path $WorkTree 'Tests\Scenes\visual'
+$visualItems = @()
+if (Test-Path -LiteralPath $visualRoot) {
+    $visualItems = @(Get-ChildItem -LiteralPath $visualRoot -Recurse -Filter *.json |
+            Where-Object { $_.Name -notlike '*.regions.json' } |
+            ForEach-Object { [pscustomobject]@{ Name = "$($_.Directory.Name)/$($_.BaseName)"; Path = $_.FullName
+                    Item = (Get-Content -Raw -Encoding utf8 $_.FullName | ConvertFrom-Json) } } |
+            Where-Object { $_.Name -match $Filter -and ($Filter -or $_.Item.run_only_when_filtered -ne $true) } |
+            Sort-Object Name)
+}
+if ($names.Count -eq 0 -and $visualItems.Count -eq 0) { Write-Host "No image matches the filter: $Filter"; exit 2 }
 
 # Same environment check as RunTests.bat, so that a machine without raytracing gets SKIP and not FAIL.
 $rtSkipReason = ''
@@ -49,6 +65,8 @@ if ($env:SDENGINE_FORCE_NO_RAYTRACING -eq '1') { $rtSkipReason = 'SDENGINE_FORCE
 
 # The toon outline scenes use model variants that are generated, not tracked.
 & pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-ToonOutlineVariants.ps1') *> $null
+# The MToon visual items use model variants (a .meta with vrmMaterialOverrides) that are generated, not tracked.
+& pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-VisualMtoonVariants.ps1') *> $null
 
 New-Item -ItemType Directory -Force (Split-Path $resultPath) | Out-Null
 $results = New-Object System.Collections.Generic.List[string]
@@ -104,12 +122,59 @@ try {
         $results.Add(("[{0}] image {1}{2}" -f $kind, $name, $(if ($note) { " - $note" } else { '' })).TrimEnd())
         Write-Host $results[$results.Count - 1]
     }
+
+    foreach ($visual in $visualItems) {
+        $name = $visual.Name
+        $scene = "$($visual.Item.scene)"
+        if ($scene -like '*.scene') { $scene = Join-Path $WorkTree $scene }
+        $sceneArgs = @($visual.Item.args | Where-Object { $null -ne $_ } | ForEach-Object { "$_" })
+        $pngDirectory = Join-Path $WorkTree "Tests\Images\Visual\$name"
+        $reportPath = Join-Path $WorkTree "Build\visual\$name.json"
+        # The report of an earlier run must not be read as the result of a run that crashed.
+        $run = {
+            if (Test-Path -LiteralPath $reportPath) { Remove-Item -LiteralPath $reportPath }
+            @(& $exe --scene $scene --frames 1 @sceneArgs --visual-item $visual.Path --debug-layer --gpu-validation 2>&1 | ForEach-Object { "$_" })
+        }
+        $readReport = { if (Test-Path -LiteralPath $reportPath) { Get-Content -Raw -Encoding utf8 $reportPath | ConvertFrom-Json } }
+        $output = & $run
+        $code = $LASTEXITCODE
+        $report = & $readReport
+        $refreshed = $false
+        if ($RefreshCandidates -and $report -and $report.vrt -eq 'fail' -and $report.approved -ne $true -and $report.debug_layer_messages -eq 0) {
+            # A set is approved as one, so all its candidates are drawn again.
+            $log.Add("==== visual $name (exit code $code, candidates replaced)")
+            $log.AddRange([string[]]$output)
+            Remove-Item -LiteralPath $pngDirectory -Recurse
+            $output = & $run
+            $code = $LASTEXITCODE
+            $report = & $readReport
+            $refreshed = $true
+        }
+        $log.Add("==== visual $name (exit code $code)")
+        $log.AddRange([string[]]$output)
+        if ($code -eq 5) { $kind = 'SKIP'; $note = 'missing test data' }
+        elseif (-not $report) { $kind = 'FAIL'; $note = "exit code $code" }
+        else {
+            $note = "vrt $($report.vrt), response $($report.response)"
+            if ($report.response -ne 'pass' -or $report.debug_layer_messages -gt 0) { $kind = 'FAIL' }
+            elseif ($report.vrt -eq 'fail') { $kind = if ($report.approved -eq $true -or $refreshed) { 'FAIL' } else { 'CHANGED' } }
+            elseif ($refreshed) { $kind = 'CHANGED'; $note = "$note, candidates replaced" }
+            elseif ($report.vrt -eq 'new') { $kind = 'NEW' }
+            elseif ($report.vrt -eq 'stale') { $kind = 'STALE' }
+            elseif ($code -eq 0) { $kind = 'PASS' }
+            else { $kind = 'FAIL'; $note = "$note, exit code $code" }
+            if ($report.debug_layer_messages -gt 0) { $note = "$note, Debug Layer messages" }
+        }
+        $counts[$kind]++
+        $results.Add("[$kind] visual $name - $note")
+        Write-Host $results[$results.Count - 1]
+    }
 }
 finally { Pop-Location }
 
 $seconds = [int]((Get-Date) - $started).TotalSeconds
 $summary = ($counts.Keys | ForEach-Object { "$_ $($counts[$_])" }) -join ', '
-$results.Add("RESULT: $summary ($($names.Count) images, ${seconds}s, $Configuration)")
+$results.Add("RESULT: $summary ($($names.Count) images, $($visualItems.Count) visual items, ${seconds}s, $Configuration)")
 [IO.File]::WriteAllLines($resultPath, $results)
 [IO.File]::WriteAllLines($logPath, $log)
 Write-Host $results[$results.Count - 1]

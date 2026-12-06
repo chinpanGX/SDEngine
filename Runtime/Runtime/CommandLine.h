@@ -106,6 +106,9 @@ namespace SDEngine
         // --scene のとき、同じシーンを 2 つの設定で描いて画像を比べる。--pass-timings があれば、設定ごとの
         // GPU フレーム時間も測る。
         std::optional<VariantComparisonRequest> compare_variants;
+        // --scene のとき、ビジュアルテストの 1 つの項目（項目の JSON）を実行する。組の画像を撮り、VRT
+        // と応答の検査をする。
+        std::optional<std::filesystem::path> visual_item;
         // --compare-variants の判定に使う tolerances.json の行の名前（--variant-tolerance）。無ければ画像テストの行
         // （image_test.mean_absolute_error と max_error）。
         std::optional<std::string> variant_tolerance;

@@ -1,0 +1,109 @@
+{
+  "scene": "Tests/Scenes/visual/mtoon/mtoon.scene",
+  "args": [
+    "--asset-root",
+    "Generated/Mtoon"
+  ],
+  "variants": [
+    {
+      "name": "off",
+      "overrides": [
+        {
+          "file_id": 33,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300000, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 3}"
+        },
+        {
+          "file_id": 33,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100000, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100002, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100004, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100006, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100008, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}]"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300002, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 3}"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100010, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100012, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100014, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100016, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100018, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100020, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100022, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}]"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300004, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 3}"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100024, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}]"
+        },
+        {
+          "file_id": 60,
+          "key": "m_IsActive",
+          "value": 1
+        },
+        {
+          "file_id": 22,
+          "key": "m_ShadowType",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "name": "on",
+      "overrides": [
+        {
+          "file_id": 33,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300000, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 3}"
+        },
+        {
+          "file_id": 33,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100000, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100002, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100004, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100006, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100008, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}]"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300002, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 3}"
+        },
+        {
+          "file_id": 43,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100010, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100012, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100014, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100016, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100018, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100020, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}, {fileID: 2100022, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}]"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Mesh",
+          "value": "{fileID: 4300004, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 3}"
+        },
+        {
+          "file_id": 53,
+          "key": "m_Materials",
+          "value": "[{fileID: 2100024, guid: ad65018a7f498f35b29a95f6f64cfbb2, type: 2}]"
+        },
+        {
+          "file_id": 60,
+          "key": "m_IsActive",
+          "value": 1
+        },
+        {
+          "file_id": 22,
+          "key": "m_ShadowType",
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "region": "shadow",
+      "metric": "luminance_mean",
+      "order": [
+        "on",
+        "off"
+      ]
+    }
+  ]
+}

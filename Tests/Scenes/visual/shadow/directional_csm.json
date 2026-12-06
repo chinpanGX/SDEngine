@@ -1,0 +1,12 @@
+{
+  "scene": "Tests/Scenes/visual/shadow/shadow.scene",
+  "args": ["--asset-root", "Material/Visual"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 22, "key": "m_ShadowType", "value": 0}]},
+    {"name": "on", "overrides": []}
+  ],
+  "responses": [
+    {"region": "tall_shadow_sun", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "far_shadow_sun", "metric": "luminance_mean", "order": ["on", "off"]}
+  ]
+}

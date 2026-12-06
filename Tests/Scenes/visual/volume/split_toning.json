@@ -1,0 +1,13 @@
+{
+  "scene": "Tests/Scenes/visual/volume/volume.scene",
+  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/volume/profiles/split_toning.volumeprofile"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/split_toning/off.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 1}]},
+    {"name": "on", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/split_toning/on.volumeprofile\""}, {"file_id": 62, "key": "m_Enabled", "value": 0}]},
+    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/split_toning/adjust.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 0.5}]}
+  ],
+  "responses": [
+    {"region": "gray_0", "metric": "blue_mean", "order": ["off", "adjust", "on"]},
+    {"region": "cyan", "metric": "red_mean", "order": ["off", "adjust", "on"]}
+  ]
+}

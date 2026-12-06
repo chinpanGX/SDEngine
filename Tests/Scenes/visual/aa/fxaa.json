@@ -1,0 +1,13 @@
+{
+  "scene": "Tests/Scenes/visual/aa/aa.scene",
+  "args": ["--asset-root", "Material/Visual"],
+  "variants": [
+    {"name": "off", "overrides": [{"file_id": 12, "key": "m_Antialiasing", "value": 0}]},
+    {"name": "on", "overrides": [{"file_id": 12, "key": "m_Antialiasing", "value": 2}]}
+  ],
+  "responses": [
+    {"region": "lines", "metric": "edge_pixel_count", "order": ["on", "off"]},
+    {"region": "fence", "metric": "edge_pixel_count", "order": ["on", "off"]},
+    {"region": "edge", "metric": "edge_pixel_count", "order": ["on", "off"]}
+  ]
+}

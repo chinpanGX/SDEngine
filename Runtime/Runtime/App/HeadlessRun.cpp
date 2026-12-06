@@ -70,6 +70,7 @@
 #include "Runtime/RenderExtractSystem.h"
 #include "Runtime/TestScenes.h"
 #include "Runtime/VariantComparison.h"
+#include "Runtime/VisualTest.h"
 #include "Runtime/App/AppCommon.h"
 #include "Runtime/App/SceneViewTools.h"
 #include "Runtime/App/HeadlessRun.h"
@@ -237,6 +238,10 @@ namespace SDEngine::App
             // 使えない方式は FAIL でなく理由付きの SKIP にする（合格に数えない）。
             SDEngine::LogWarning("--upscaler の方式はこの環境で使えないので SKIP する");
             return SDEngine::ExitCode::MISSING_DATA;
+        }
+        if (options.visual_item)
+        {
+            return SDEngine::RunVisualItem(**device, *options.visual_item, *scene, request);
         }
         if (options.compare_variants)
         {

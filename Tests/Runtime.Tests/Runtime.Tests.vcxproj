@@ -232,6 +232,7 @@
     <ClCompile Include="EditorLink\FaultInjectorTests.cpp" />
     <ClCompile Include="EditorLink\LatencyProbeTests.cpp" />
     <ClCompile Include="Core\ImageCompareTests.cpp" />
+    <ClCompile Include="Core\ImageRegionStatsTests.cpp" />
     <ClCompile Include="Core\LogTests.cpp" />
     <ClCompile Include="Core\LogSinkTests.cpp" />
     <ClCompile Include="EditorLink\ChildWindowSurfaceTests.cpp" />
