@@ -18,8 +18,8 @@
 #      judged. The first run only records. Not the reference adapter, or exit code 5: SKIP, nothing recorded.
 #   4. Commit the image candidates on scheduled-tests and merge the branch into main (git merge --no-ff).
 #      A conflict is aborted, so main is never left in a merge. A merge that did not happen is tried again next run.
-#   5. Each FAIL gets a row in the task list in main (work\notes, the nested repository; not committed: the progress role commits it there),
-#      unless an open row with the same name is there.
+#   5. Each FAIL gets a task file in main (work, the nested repository) through Tools\Docs\New-Task.ps1, which commits it there,
+#      unless an open task with the same name is there.
 # Results: <this repository>\Build\scheduled-results.txt (merges tested, FAIL lines, image summary, last line SCHEDULED <word>).
 # The task runs in the logged-on session (the GPU and the UI automation need the desktop), so Editor windows open.
 # Exit code: 0 = all passed, 1 = a test FAIL, 2 = could not start, 4 = main refused the merge, 5 = merge conflict (aborted).
@@ -37,12 +37,9 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 # Japanese text is written with escapes because this file is ASCII only.
 $jaMerged = "`u{3092}`u{30DE}`u{30FC}`u{30B8}`u{3057}`u{305F}"
 $jaCandidates = "`u{5B9A}`u{671F}`u{30C6}`u{30B9}`u{30C8}: `u{753B}`u{50CF}`u{306E}`u{5019}`u{88DC}`u{3092}`u{66F4}`u{65B0}`u{3057}`u{305F}"
-$jaTaskList = "`u{30BF}`u{30B9}`u{30AF}`u{4E00}`u{89A7}.md"
 $jaFixPrefix = "`u{5B9A}`u{671F}`u{30C6}`u{30B9}`u{30C8}`u{306E} FAIL `u{3092}`u{76F4}`u{3059}: "
 $jaSourceOpen = "`u{5B9A}`u{671F}`u{30C6}`u{30B9}`u{30C8}`u{FF08}"
 $jaSourceClose = "`u{FF09}"
-$jaNotStarted = "`u{672A}`u{7740}`u{624B}"
-$jaInProgress = "`u{4F5C}`u{696D}`u{4E2D}"
 $jaDetail = "`u{7D50}`u{679C}`u{306F} main `u{306E} Build/scheduled-results.txt"
 
 $taskName = 'SDEngine scheduled tests'
@@ -216,19 +213,14 @@ try {
     }
 
     if ($fails.Count -gt 0) {
-        Say "== 5. task list rows ($($fails.Count) FAIL)"
-        $listPath = Join-Path $repo "work\notes\$jaTaskList"
-        $existing = @(Get-Content -LiteralPath $listPath -Encoding utf8)
+        Say "== 5. task files ($($fails.Count) FAIL)"
         $source = "$jaSourceOpen$(Get-Date -Format 'yyyy-MM-dd'), $($head.Substring(0, 8))$jaSourceClose"
         foreach ($f in $fails) {
             # Drop the part after " - " (counts and times) so that the same FAIL keeps the same name.
-            $name = $jaFixPrefix + (($f -replace ' - .*$', '') -replace '\|', '/').Trim()
-            $open = @($existing | Where-Object { $_.StartsWith("| $name |") -and ($_.Contains("| $jaNotStarted |") -or $_.Contains("| $jaInProgress |")) })
-            if ($open.Count -gt 0) { Say "  already listed: $name"; continue }
-            $row = "| $name | $source | $jaNotStarted |  |  | $jaDetail |"
-            [System.IO.File]::AppendAllText($listPath, "$row`n", [System.Text.UTF8Encoding]::new($false))
-            $existing += $row
-            Say "  added: $name"
+            $name = $jaFixPrefix + ($f -replace ' - .*$', '').Trim()
+            # New-Task.ps1 skips a name that is still open, and commits a new task file to work.
+            $out = & pwsh -NoProfile -File (Join-Path $repo 'Tools\Docs\New-Task.ps1') -Title $name -Source $source -Note $jaDetail 2>&1
+            Say "  $($out -join ' ')"
         }
         if ($code -eq 0) { $code = 1; $word = 'TEST_FAIL' }
     }
