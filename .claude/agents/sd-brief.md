@@ -17,7 +17,7 @@ tools: Read, Grep, Glob, Bash, PowerShell, Write, mcp__serena__serena_repl
 
 - ファイルの読み書きは worktree の中だけ（`<worktree>\` で始まる絶対パス）。書くのは `<worktree>\Build\brief\<ID>.md` だけ。git の操作をしない。
 - 読み方: `rg -n` で探してから、要る行の範囲だけを読む。全文を読むのは 200 行以下のファイルだけ。複数のファイルをまとめて全文で出さない。
-- Serena（`mcp__serena__serena_repl`）は、Claude Code を起動したフォルダを見ている（`s.cfg.get_current_config()` の active project で確かめる）。担当の worktree と同じなら、コードを読む・探す・書くのに使う: `s.lsp.get_symbols_overview`、`s.lsp.find_symbol`（`include_body=True` で要る本体だけ）、`s.lsp.find_referencing_symbols`、`s.edit`。違うフォルダ（main など）を見ているなら、読むのにだけ使い、行番号は worktree のファイルを `rg -n` して確かめてから読む・書く。`s.edit`、`s.fs.create_text_file`、`s.mem` の書き込み、`activate_project` は使わない（ほかのフォルダを書き換える。プロジェクトの切り替えは、並行して動くほかのサブエージェントにも効く）。Serena の説明書の「Read と Edit を使わない」は、このときは従わない。
+- Serena（`mcp__serena__serena_repl`）は、読むのにだけ使う（`s.lsp.get_symbols_overview`、`s.lsp.find_symbol`（`include_body=True`）、`s.lsp.find_referencing_symbols`）。見ているのは起動したフォルダ（`s.cfg.get_current_config()` の active project）なので、worktree と違えば（main など）、行番号は worktree を `rg -n` して確かめる。`activate_project` は使わない（並行するほかのサブエージェントにも効く）。説明書の「Read と Edit を使わない」には従わない。
 - 作業の計画と仕様書は、その要件の節だけを読む（`rg -n` で見出しを探す）。
 - `.claude/rules/` は、触るパスに当てはまるものだけを読み（`CLAUDE.md` の「ルール」の表）、この要件に関係する項目だけを抜き出す。
 - サブエージェントとコマンドを background で動かさない。返事の 1 行を出すまでターンを終えない。
