@@ -58,11 +58,8 @@ internal sealed class PrefabTestContext : IDisposable
     public HierarchyViewModel Hierarchy =>
         _hierarchy ??= Own(new HierarchyViewModel(Scene, Selection) { PrefabExists = guid => PathOfGuid(guid) is not null, PrefabStage = Stage });
 
-    /// <summary>保存していない変更の確認の偽物。</summary>
-    public StubPrompt Prompt { get; } = new();
-
     /// <summary>Prefab Mode（最初に使ったときに作る）。</summary>
-    public PrefabStage Stage => _stage ??= new PrefabStage(Scene, Undo, Selection, Files.Database, Schema, Prompt, Warnings.Add);
+    public PrefabStage Stage => _stage ??= new PrefabStage(Scene, Undo, Selection, Files.Database, Schema, Warnings.Add);
 
     /// <summary>
     /// <paramref name="name"/>（子に <paramref name="child"/>）の Prefab をプロジェクトに作り、そのインスタンスを 1 つシーンに置いた状態。
@@ -234,20 +231,6 @@ internal sealed class PrefabTestContext : IDisposable
         public PrefabCreateKind Ask(string entityName)
         {
             ++Asked;
-            return Answer;
-        }
-    }
-
-    /// <summary>決まった答えを返し、聞かれたかを覚える。</summary>
-    public sealed class StubPrompt : IUnsavedChangesPrompt
-    {
-        public UnsavedChoice Answer { get; set; } = UnsavedChoice.Cancel;
-
-        public bool WasAsked { get; private set; }
-
-        public UnsavedChoice Ask(string? sceneName, IReadOnlyList<string> unsavedAssetNames)
-        {
-            WasAsked = true;
             return Answer;
         }
     }

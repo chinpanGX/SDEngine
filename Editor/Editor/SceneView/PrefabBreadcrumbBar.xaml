@@ -2,13 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="PrefabMode_Breadcrumbs" AutomationProperties.Name="Prefab Mode">
-    <!-- Prefab Mode の帯。左にパンくずリスト（シーン、開いた Prefab の順。押すと、その段まで戻る）、右に Auto Save の切り替えと Save。
+    <!-- Prefab Mode の帯。左にパンくずリスト（シーン、開いた Prefab の順。押すと、その段まで戻る）。変更のたびに書くので、保存のボタンは置かない。
          出す・隠すは、置く側が決める。色はテーマのキーだけを使う。 -->
     <DockPanel Margin="4,2" LastChildFill="False">
-        <Button DockPanel.Dock="Right" Content="Save" Command="{Binding SaveCommand}" Padding="8,1" Margin="8,0,0,0"
-                AutomationProperties.AutomationId="PrefabMode_Save" />
-        <CheckBox DockPanel.Dock="Right" Content="Auto Save" IsChecked="{Binding AutoSave}" VerticalAlignment="Center"
-                  Foreground="{DynamicResource TextColorBrush}" AutomationProperties.AutomationId="PrefabMode_AutoSave" />
         <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Breadcrumbs}" VerticalAlignment="Center" Focusable="False">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

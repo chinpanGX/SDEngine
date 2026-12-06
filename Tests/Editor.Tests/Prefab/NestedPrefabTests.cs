@@ -64,6 +64,32 @@ public sealed class NestedPrefabTests
     }
 
     [Fact]
+    public void PlacingInAWithoutSaving_ThenPlacingAInB_IsRefused_AndBStaysTheSame()
+    {
+        using var ctx = PrefabTestContext.WithInstance("Box");
+        var aGuid = ctx.Instance("Box").SourcePrefab;
+        var aPath = ctx.PathOfGuid(aGuid)!;
+        ctx.Add("Crate");
+        var b = ctx.Creator.CreateFromEntity(ctx.Entity("Crate"), "Assets")!.Value;
+        ctx.Scene.DestroyEntity(ctx.Entity("Crate").Id);
+        var prefabs = new PrefabInstantiator(
+            ctx.Scene, ctx.Selection, ctx.Undo, ctx.Files.Database, PrefabTestContext.Schema, ctx.Warnings.Add);
+
+        // A に B を置き、保存の操作をせずに閉じる。
+        Assert.True(ctx.Stage.Open(aPath));
+        Assert.NotNull(prefabs.Place(b.Guid.ToString(), ctx.Entity("Box").Id, null));
+        Assert.True(ctx.Stage.Close());
+
+        Assert.True(ctx.Stage.Open(b.Path));
+        var before = ctx.Files.Read(b.Path);
+        Assert.False(prefabs.CanPlace(aGuid));
+        Assert.Null(prefabs.Place(aGuid, ctx.Entity("Crate").Id, null));
+        Assert.True(ctx.Stage.Close());
+
+        Assert.Equal(before, ctx.Files.Read(b.Path));
+    }
+
+    [Fact]
     public void ApplyingAnOverrideOfTheInnerEntity_WritesItIntoTheOuterPrefab()
     {
         using var ctx = PrefabTestContext.WithNestedPrefab("Shelf", "Box");

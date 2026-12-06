@@ -161,8 +161,6 @@ public class PrefabUiTests
             var back = app.WaitForElementAnywhere(Back, TimeSpan.FromSeconds(15));
             Assert.True(back is not null, "戻るボタンが出ない");
             Assert.NotNull(app.FindElementAnywhere("PrefabMode_Crumb_1"));
-            Assert.NotNull(app.FindElementAnywhere("PrefabMode_AutoSave"));
-            Assert.NotNull(app.FindElementAnywhere("PrefabMode_Save"));
 
             back.Patterns.Invoke.Pattern.Invoke();
 

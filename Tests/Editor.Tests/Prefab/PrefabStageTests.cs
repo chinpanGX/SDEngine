@@ -5,7 +5,7 @@ using Xunit;
 
 namespace SDEngine.Editor.Tests.PrefabFiles;
 
-/// <summary>Prefab Mode: Prefab を開いて中身を編集し、戻る。自動保存と、保存していない変更の確認。</summary>
+/// <summary>Prefab Mode: Prefab を開いて中身を編集し、戻る。変更のたびに Prefab のファイルを書く。</summary>
 public sealed class PrefabStageTests
 {
     private const string Transform = "Transform";
@@ -40,15 +40,13 @@ public sealed class PrefabStageTests
         Assert.Contains(ctx.Hierarchy.VisibleRows, row => row.IsSceneRow);
         Assert.NotNull(ctx.Entity("Box").PrefabLink);
         Assert.Equal(dirty, ctx.Scene.IsDirty);
-        Assert.False(ctx.Prompt.WasAsked);
     }
 
     [Fact]
-    public void AutoSaveOn_EditWritesThePrefab_AndTheSceneInstanceFollows()
+    public void Edit_WritesThePrefab_AndTheSceneInstanceFollows()
     {
         using var ctx = PrefabTestContext.WithInstance("Box");
         var path = PrefabPath(ctx);
-        Assert.True(ctx.Stage.AutoSave);
         Assert.True(ctx.Stage.Open(path));
 
         ctx.Edit("Box", Transform, "localPosition.0", 30f);
@@ -59,53 +57,81 @@ public sealed class PrefabStageTests
 
         Assert.True(ctx.Stage.Close());
 
-        Assert.False(ctx.Prompt.WasAsked);
         Assert.Equal(30, X(ctx.Entity("Box")));
         Assert.NotNull(ctx.Entity("Box").PrefabLink);
         Assert.Contains("Ground", RootNames(ctx));
     }
 
     [Fact]
-    public void AutoSaveOff_CloseWithChanges_DiscardKeepsFile()
+    public void EditUndoRedo_EachWritesThePrefab_AsTheCurrentContents()
     {
         using var ctx = PrefabTestContext.WithInstance("Box");
         var path = PrefabPath(ctx);
-        var original = X(ctx.Entity("Box"));
-        ctx.Stage.AutoSave = false;
         Assert.True(ctx.Stage.Open(path));
-        var before = ctx.Files.Read(path);
+        var original = X(ctx.Entity("Box"));
+        Assert.NotEqual(30, original);
+
         ctx.Edit("Box", Transform, "localPosition.0", 30f);
-        Assert.Equal(before, ctx.Files.Read(path));
-        ctx.Prompt.Answer = UnsavedChoice.DontSave;
+        Assert.Equal(30, X(ctx.ReadPrefab(path).Root));
+        Assert.False(ctx.Scene.IsDirty);
 
-        Assert.True(ctx.Stage.Close());
-
-        Assert.True(ctx.Prompt.WasAsked);
-        Assert.Equal(before, ctx.Files.Read(path));
-        Assert.False(ctx.Stage.IsOpen);
+        ctx.Undo.Undo();
         Assert.Equal(original, X(ctx.Entity("Box")));
+        Assert.Equal(original, X(ctx.ReadPrefab(path).Root));
+        Assert.False(ctx.Scene.IsDirty);
+
+        ctx.Undo.Redo();
+        Assert.Equal(30, X(ctx.Entity("Box")));
+        Assert.Equal(30, X(ctx.ReadPrefab(path).Root));
+        Assert.False(ctx.Scene.IsDirty);
     }
 
     [Fact]
-    public void AutoSaveOff_CloseWithChanges_CancelStaysOpen_AndSaveWrites()
+    public void CloseAfterEdit_ClosesWithoutAsking_AndTheFileHasTheLastEdit()
     {
         using var ctx = PrefabTestContext.WithInstance("Box");
         var path = PrefabPath(ctx);
-        ctx.Stage.AutoSave = false;
+        Assert.True(ctx.Stage.Open(path));
+        ctx.Edit("Box", Transform, "localPosition.0", 30f);
+        ctx.Edit("Box", Transform, "localPosition.0", 12f);
+
+        Assert.True(ctx.Stage.Close());
+
+        Assert.False(ctx.Stage.IsOpen);
+        Assert.Equal(12, X(ctx.ReadPrefab(path).Root));
+        Assert.Equal(12, X(ctx.Entity("Box")));
+        Assert.Empty(ctx.Warnings);
+    }
+
+    [Fact]
+    public void CloseWhenTheFileCannotBeWritten_WarnsAndStaysOpen()
+    {
+        using var ctx = PrefabTestContext.WithInstance("Box");
+        var path = PrefabPath(ctx);
+        var fullPath = ctx.Files.Database.FullPath(path);
         Assert.True(ctx.Stage.Open(path));
         var before = ctx.Files.Read(path);
-        ctx.Edit("Box", Transform, "localPosition.0", 30f);
+        File.SetAttributes(fullPath, File.GetAttributes(fullPath) | FileAttributes.ReadOnly);
+        try
+        {
+            ctx.Edit("Box", Transform, "localPosition.0", 30f);
+            Assert.True(ctx.Scene.IsDirty);
 
-        ctx.Prompt.Answer = UnsavedChoice.Cancel;
-        Assert.False(ctx.Stage.Close());
-        Assert.True(ctx.Stage.IsOpen);
-        Assert.Equal(before, ctx.Files.Read(path));
+            Assert.False(ctx.Stage.Close());
 
-        ctx.Prompt.Answer = UnsavedChoice.Save;
+            Assert.True(ctx.Stage.IsOpen);
+            Assert.Equal(30, X(ctx.Entity("Box")));
+            Assert.Equal(before, ctx.Files.Read(path));
+            Assert.NotEmpty(ctx.Warnings);
+        }
+        finally
+        {
+            File.SetAttributes(fullPath, File.GetAttributes(fullPath) & ~FileAttributes.ReadOnly);
+        }
+
+        // 書けるようになれば、閉じるときに書き直す。
         Assert.True(ctx.Stage.Close());
-        Assert.False(ctx.Stage.IsOpen);
         Assert.Equal(30, X(ctx.ReadPrefab(path).Root));
-        Assert.Equal(30, X(ctx.Entity("Box")));
     }
 
     [Fact]
@@ -170,25 +196,22 @@ public sealed class PrefabStageTests
         Assert.False(ctx.Stage.IsOpen);
         Assert.Equal(30, X(ctx.Entity("Box")));
         Assert.Contains("Ground", RootNames(ctx));
-        Assert.False(ctx.Prompt.WasAsked);
     }
 
     [Fact]
-    public void OpenFromProject_WithUnsavedChanges_CancelKeepsTheOpenPrefab()
+    public void OpenFromProject_AfterEdit_ClosesThePreviousWithoutAsking_AndItsFileHasTheLastEdit()
     {
         using var ctx = PrefabTestContext.WithInstance("Box");
         var box = PrefabPath(ctx);
         var crate = ctx.PathOfGuid(CreateCrate(ctx))!;
-        ctx.Stage.AutoSave = false;
         Assert.True(ctx.Stage.Open(box));
         ctx.Edit("Box", Transform, "localPosition.0", 30f);
-        ctx.Prompt.Answer = UnsavedChoice.Cancel;
 
-        Assert.False(ctx.Stage.Open(crate));
+        Assert.True(ctx.Stage.Open(crate));
 
-        Assert.True(ctx.Prompt.WasAsked);
-        Assert.Equal(Path.GetFileNameWithoutExtension(box), ctx.Stage.CurrentName);
-        Assert.Equal(30, X(ctx.Entity("Box")));
+        Assert.Equal(Path.GetFileNameWithoutExtension(crate), ctx.Stage.CurrentName);
+        Assert.Equal(30, X(ctx.ReadPrefab(box).Root));
+        Assert.Empty(ctx.Warnings);
     }
 
     [Fact]

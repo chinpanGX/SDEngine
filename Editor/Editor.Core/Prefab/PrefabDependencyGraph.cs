@@ -11,8 +11,8 @@ public static partial class PrefabDependencyGraph
     /// </summary>
     /// <param name="container">入れ先の Prefab の GUID（32 桁）。</param>
     /// <param name="placed">置く Prefab の GUID（32 桁）。</param>
-    /// <param name="readText">GUID から <c>.prefab</c> の文字を引く。引けなければ null（中に何も持たないものとして扱う）。</param>
-    public static bool WouldCreateCycle(string container, string placed, Func<string, string?> readText)
+    /// <param name="nestedOf">GUID から、その Prefab が中に持つ Prefab の GUID の一覧を引く。引けなければ空（中に何も持たないものとして扱う）。</param>
+    public static bool WouldCreateCycle(string container, string placed, Func<string, IReadOnlyList<string>> nestedOf)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pending = new Stack<string>([placed]);
@@ -22,15 +22,21 @@ public static partial class PrefabDependencyGraph
             {
                 return true;
             }
-            if (seen.Add(guid) && readText(guid) is { } text)
+            if (seen.Add(guid))
             {
-                foreach (Match match in SourcePrefab().Matches(text))
+                foreach (var nested in nestedOf(guid))
                 {
-                    pending.Push(match.Groups[1].Value);
+                    pending.Push(nested);
                 }
             }
         }
         return false;
+    }
+
+    /// <summary><c>.prefab</c> の文字から、中に置かれた Prefab の GUID を出てくる順に拾う。</summary>
+    public static IReadOnlyList<string> SourcePrefabs(string text)
+    {
+        return SourcePrefab().Matches(text).Select(match => match.Groups[1].Value).ToArray();
     }
 
     // ファイルを展開せずに、文字から元の Prefab の GUID だけを拾う（すでに輪になったファイルでも、止まらずにたどれる）。
