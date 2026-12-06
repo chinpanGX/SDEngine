@@ -80,6 +80,7 @@ Tools/
   AssetConvert/               資材の変換と検証のスクリプト（Python）。変換の元のファイル（BVH）も置く（D-AST-08）
   ProtocolGen/                メッセージの定義から C# を生成するツール（C# のコンソール）（D-ENG-52）
   GetSponza.ps1               Sponza を Tests/Data/Sponza/ に取ってくる（D-TST-09）
+  New-EditorPackage.ps1       エディタを Release、Arm64 でビルドし、Build/dist/ に配る一式（フォルダと zip）を作る（D-EDT-49）
 Build/                        出力。Git には入れない
   bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
   lib/<Configuration>/        C++ の静的ライブラリ
@@ -88,6 +89,7 @@ Build/                        出力。Git には入れない
   Captures/                   PIX のキャプチャ（D-ENG-52）
   test-results.txt            RunTests.bat の要約
   test-log.txt                RunTests.bat の全ログ
+  dist/                       配るエディタの一式（SDEngine-Editor-<コミットの短いハッシュ>/ と同じ名前の zip）（D-EDT-49）
 ```
 
 ## 3. 依存の向き

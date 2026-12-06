@@ -1,0 +1,107 @@
+# エディタを、ほかの PC で動かせる一式（フォルダと zip）にまとめる。
+# Release、Arm64 でビルドし、Build/bin/Release から Build/dist/SDEngine-Editor-<コミットの短いハッシュ>/ に写して、同じ名前の zip を作る。
+# アセットは含めない（配るのはエディタだけで、プロジェクトは使う人が持つため）。ProtocolGen とリンク用の .lib、.exp も含めない。
+# x64 の dll が混ざると Arm64 の PC で起動に失敗するので、ネイティブの exe と dll がすべて ARM64 であることを確かめ、違えば一式を作らずに失敗する。
+# 実行: pwsh -NoProfile -File Tools/New-EditorPackage.ps1 [-WorkTree <フォルダ>] [-OutDir <フォルダ>] [-NoBuild] [-NoSmoke]
+#   -WorkTree: ビルドして写す元のリポジトリ（省くとこのスクリプトのあるリポジトリ）
+#   -OutDir: 一式を置くフォルダ（省くと <WorkTree>/Build/dist）
+#   -NoBuild: ビルドせず、今ある Build/bin/Release を写す
+#   -NoSmoke: 一式のフォルダから Runtime.exe と Editor.exe を起動して確かめるのを省く
+# 終了コード: 0 = 作った、1 = 作れなかった（ビルドの失敗、ARM64 でないファイル、起動の確認の失敗）
+param([string]$WorkTree, [string]$OutDir, [switch]$NoBuild, [switch]$NoSmoke)
+
+$ErrorActionPreference = 'Stop'
+if (-not $WorkTree) { $WorkTree = Split-Path -Parent $PSScriptRoot }
+$WorkTree = (Resolve-Path -LiteralPath $WorkTree).Path
+if (-not $OutDir) { $OutDir = Join-Path $WorkTree 'Build\dist' }
+$bin = Join-Path $WorkTree 'Build\bin\Release'
+
+function Stop-Package([string]$Message) { Write-Output "FAIL: $Message"; exit 1 }
+
+# PE の見出しから、ネイティブのファイルの CPU を返す。.NET のファイル（CLR の見出しがある）は CPU を問わないので $null を返す。
+function Get-NativeMachine([string]$Path) {
+    $b = [System.IO.File]::ReadAllBytes($Path)
+    if ($b.Length -lt 0x40 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A) { return 'not PE' }
+    $pe = [BitConverter]::ToInt32($b, 0x3C)
+    if ($pe -lt 0 -or $pe + 24 -gt $b.Length) { return 'not PE' }
+    $machine = [BitConverter]::ToUInt16($b, $pe + 4)
+    $opt = $pe + 24
+    $dirs = $opt + $(if ([BitConverter]::ToUInt16($b, $opt) -eq 0x20b) { 112 } else { 96 })
+    if ($dirs + 15 * 8 -le $b.Length -and [BitConverter]::ToUInt32($b, $dirs + 14 * 8) -ne 0) { return $null }
+    '{0:X4}' -f $machine
+}
+
+$hash = (& git -C $WorkTree rev-parse --short HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $hash) { Stop-Package "コミットのハッシュを取れない: $WorkTree" }
+$name = "SDEngine-Editor-$hash"
+
+if (-not $NoBuild) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath | Select-Object -First 1
+    if (-not $vs) { Stop-Package 'Arm64 の C++ のツールがある Visual Studio が見つからない' }
+    $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsarm64.bat'
+    $runtime = Join-Path $WorkTree 'Runtime\Runtime\Runtime.vcxproj'
+    $editor = Join-Path $WorkTree 'Editor\Editor\Editor.csproj'
+    $out = & cmd /d /c "call `"$vcvars`" >nul && msbuild `"$runtime`" -restore -p:RestorePackagesConfig=true -p:Configuration=Release -p:Platform=ARM64 -m -v:m -nologo && dotnet build `"$editor`" -c Release -nologo -v:m" 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) {
+        $out | Where-Object { $_ -match 'error' } | Select-Object -First 20 | ForEach-Object { Write-Output $_ }
+        Stop-Package 'Release のビルドに失敗した'
+    }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $bin 'Editor.exe')) -or -not (Test-Path -LiteralPath (Join-Path $bin 'Runtime.exe'))) {
+    Stop-Package "Editor.exe か Runtime.exe が無い: $bin"
+}
+
+# 写す前に調べる（ARM64 でないものがあれば、一式を作らない）
+$exclude = '^ProtocolGen\.|\.(lib|exp)$'
+$files = @(Get-ChildItem -LiteralPath $bin -Recurse -File | Where-Object { $_.Name -notmatch $exclude })
+$bad = @(foreach ($f in $files | Where-Object Extension -in '.exe', '.dll') {
+    $m = Get-NativeMachine $f.FullName
+    if ($null -ne $m -and $m -ne 'AA64') { "$([System.IO.Path]::GetRelativePath($bin, $f.FullName)) ($m)" }
+})
+if ($bad.Count -gt 0) {
+    $bad | ForEach-Object { Write-Output "  ARM64 でない: $_" }
+    Stop-Package "ARM64 でないネイティブのファイルが $($bad.Count) 個ある"
+}
+
+$null = New-Item -ItemType Directory -Force -Path $OutDir
+$dest = Join-Path $OutDir $name
+$zip = "$dest.zip"
+foreach ($p in $dest, $zip) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+foreach ($f in $files) {
+    $to = Join-Path $dest ([System.IO.Path]::GetRelativePath($bin, $f.FullName))
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
+    Copy-Item -LiteralPath $f.FullName -Destination $to
+}
+
+# 起動の確認でエディタがフォルダに書くファイルを zip に混ぜないため、起動の前に zip にする
+Compress-Archive -Path (Join-Path $dest '*') -DestinationPath $zip
+
+if (-not $NoSmoke) {
+    # 確かめられなかった一式を配らないよう、失敗したら zip を消す
+    function Stop-Package([string]$Message) { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue; Write-Output "FAIL: $Message"; exit 1 }
+    # 一式のフォルダだけで DLL と D3D12/ が読めるかを、デバイスを作って環境を出すオプションで確かめる
+    $envOut = & (Join-Path $dest 'Runtime.exe') --print-environment 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) {
+        $envOut | Select-Object -Last 10 | ForEach-Object { Write-Output "  $_" }
+        Stop-Package "一式の Runtime.exe --print-environment が失敗した（終了コード $LASTEXITCODE）"
+    }
+    $envOut | Where-Object { $_ -match '^(adapter|driver)=' } | ForEach-Object { Write-Output "  $_" }
+    $proc = Start-Process -FilePath (Join-Path $dest 'Editor.exe') -WorkingDirectory $dest -PassThru
+    try {
+        $deadline = (Get-Date).AddSeconds(60)
+        while ($proc.MainWindowHandle -eq 0 -and -not $proc.HasExited -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $proc.Refresh()
+        }
+        if ($proc.HasExited) { Stop-Package "一式の Editor.exe が起動してすぐ終わった（終了コード $($proc.ExitCode)）" }
+        if ($proc.MainWindowHandle -eq 0) { Stop-Package '一式の Editor.exe が 60 秒でメインウィンドウを出さなかった' }
+    }
+    finally {
+        # エディタが起こした Runtime.exe も残さない
+        if (-not $proc.HasExited) { & taskkill /PID $proc.Id /T /F 2>&1 | Out-Null }
+    }
+}
+
+Write-Output "OK: $dest（$($files.Count) 個）と $zip を作った"
+exit 0

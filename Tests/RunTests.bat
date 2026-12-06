@@ -284,6 +284,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-SyncPlanFolders.ps1" > "%BUILD%\sync-p
 call :record "L1 plan folder sync (Sync-PlanFolders.ps1)"
 type "%BUILD%\sync-plan-check.txt" >> "%LOG%"
 
+rem Tools/New-EditorPackage.ps1 on a temporary repo: folder and zip names, excluded files, non-ARM64 binaries fail.
+>> "%LOG%" echo ===== L1 editor package =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-EditorPackage.ps1" > "%BUILD%\editor-package-check.txt" 2>&1
+call :record "L1 editor package (New-EditorPackage.ps1)"
+type "%BUILD%\editor-package-check.txt" >> "%LOG%"
+
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime
