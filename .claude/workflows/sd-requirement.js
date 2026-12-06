@@ -97,14 +97,14 @@ async function ops(label, steps, want) {
   return r.value.trim()
 }
 
-// 直す前の作業ツリーのスナップショット（D-PH-30）
-const snapshot = () => ops('snapshot',
-  `Bash で次の 1 行を、そのまま実行する（作業ツリーは変わらない。rtk のフックが git の画面への出力を縮めるため、変数に受けてから echo する。git を直接打たない）:\nh=$(git -C '${WT}' stash create); [ -n "$h" ] || h=$(git -C '${WT}' rev-parse HEAD); echo "HASH=$h"`,
-  'HASH= の後ろの 40 桁のハッシュだけ')
+// git の機械的な操作は Tools/Invoke-RequirementOps.ps1 にまとめてある（git の出力はスクリプトの中で受けるので、rtk のフックに縮められない）
+const OPS_PS1 = `pwsh -NoProfile -File C:\\Work\\SDEngine\\Tools\\Invoke-RequirementOps.ps1 -WorkTree '${WT}'`
+const run1 = cmd => `次の 1 行を、そのまま実行する:\n${OPS_PS1} ${cmd}`
 
-const changedSince = since => ops('changed',
-  `Bash で次の 1 行を、そのまま実行する（rtk のフックが git の画面への出力を縮めるため、変数に受けてから echo する。git を直接打たない）:\nd=$(git -C '${WT}' diff --name-only ${since}); u=$(git -C '${WT}' ls-files --others --exclude-standard); echo "$d"; echo "$u"`,
-  '1 と 2 の出力を合わせたファイルの一覧（1 行 1 ファイル）')
+// 直す前の作業ツリーのスナップショット（D-PH-30。作業ツリーは変わらない）
+const snapshot = () => ops('snapshot', run1('-Action snapshot'), 'HASH= の後ろの 40 桁のハッシュだけ')
+
+const changedSince = since => ops('changed', run1(`-Action changed -Since ${since}`), '出力のファイルの一覧（1 行 1 ファイル）')
 
 // 状態の欄の書き換えとコミット。statuses: [{id, status, note}]
 function commit(label, message, statuses, allowEmpty) {
@@ -112,11 +112,12 @@ function commit(label, message, statuses, allowEmpty) {
     `${i + 1}. pwsh -NoProfile -File C:\\Work\\SDEngine\\Tools\\Docs\\Set-PlanStatus.ps1 -Root ${WT} -Id ${s.id} -Status ${s.status}` +
     (s.note ? ` -Note "${oneLine(s.note).replace(/"/g, "'")}"` : '')).join('\n')
   const n = (statuses || []).length
+  const msg = `${WT}\\Build\\commit-msg.txt`
   return ops(`commit:${label}`,
-    `${st}${n ? '\n' : ''}${n + 1}. git -C ${WT} add -A\n` +
-    `${n + 2}. まず pwsh -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue '${WT}\\Build\\commit-msg.txt'" で前の残りを消す（残っていると Write が「File has not been read yet」で失敗し、古い本文でコミットされるため）。Write が失敗したら commit を実行せずに止める。次に、下の「本文」を ${WT}\\Build\\commit-msg.txt に Write で書き、git -C ${WT} commit ${allowEmpty ? '--allow-empty ' : ''}-F ${WT}\\Build\\commit-msg.txt を実行する。\n` +
-    `${n + 3}. git -C ${WT} rev-parse --short HEAD\n\n本文:\n\`\`\`text\n${message}\n\`\`\``,
-    `${n + 3} の出力（短いハッシュ）だけ`)
+    `${st}${n ? '\n' : ''}${n + 1}. pwsh -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue '${msg}'" で前の残りを消す（残っていると Write が「File has not been read yet」で失敗し、古い本文でコミットされるため）。\n` +
+    `${n + 2}. 下の「本文」を ${msg} に Write で書く。Write が失敗したら ${n + 3} を実行せずに止める。\n` +
+    `${n + 3}. ${OPS_PS1} -Action commit -MessageFile '${msg}'${allowEmpty ? ' -AllowEmpty' : ''}（git add -A、コミット、本文のファイルの削除をまとめて行う）\n\n本文:\n\`\`\`text\n${message}\n\`\`\``,
+    `${n + 3} の出力の最後の行（短いハッシュ）だけ`)
 }
 
 // ---- 実装者（Fable）。引き継ぎは 3 回まで ----
@@ -224,9 +225,7 @@ async function reviewStep(ctx, hash) {
 // ---- 要件 1 件（手順 0〜7） ----
 async function runOne(id) {
   const ctx = { id, selfResolved: [] }
-  const st = await ops(`start:${id}`,
-    `1. git -C ${WT} status --porcelain の行数を数える。\n2. Test-Path ${WT}\\Build\\brief\\${id}.md を実行する。`,
-    '`dirty=<1 の行数> brief=<2 の結果 True か False>` の 1 行')
+  const st = await ops(`start:${id}`, run1(`-Action start -Id ${id}`), '出力の `dirty=<数> brief=<True か False>` の 1 行')
   const dirty = Number((st.match(/dirty=(\d+)/) || [])[1] || 0) > 0
   const hasBrief = /brief=True/i.test(st)
   const fixNote = (NOTE.match(/直す内容[:：]\s*([\s\S]*)/) || [])[1]
@@ -288,9 +287,7 @@ async function runOne(id) {
 
 // ---- まとめてレビュー（D-PH-34） ----
 async function batchReview(bids) {
-  const found = await ops('find-commits',
-    bids.map((id, i) => `${i + 1}. git -C ${WT} log main..HEAD --grep="^レビュー待ち: ${id}$" --format=%h -1`).join('\n'),
-    '`<ID> <ハッシュ>` を 1 行ずつ（出力が空なら、ハッシュの所に「なし」）')
+  const found = await ops('find-commits', run1(`-Action find-commits -Id '${bids.join(',')}'`), '出力の `<ID> <ハッシュか なし>` の行をそのまま')
   const map = {}
   for (const l of found.split('\n')) { const [id, h] = l.trim().split(/\s+/); if (id) map[id] = h }
   const targets = bids.filter(id => map[id] && map[id] !== 'なし')

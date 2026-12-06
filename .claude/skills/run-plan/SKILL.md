@@ -14,7 +14,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 1. `.claude/rules/development-rules.md` を読む。docs 全体は読まない。
 2. `pwsh -NoProfile -File Tools/Docs/Get-PlanStatus.ps1 -All` で、次の要件と、着手済み・保留の要件を出す。
-3. `work/未確定事項/` が無いことを確かめる。あれば始めずに報告して終わる（D-PH-09）。
+3. `work/未確定事項/` が残っていても止めない（D-PH-78）。残る項目の ID（`P-`）を引く要件は、`Get-PlanReady.ps1` が「未確定で飛ばす: <まとまり> <ID> <機能名> <P-ID>」で出す。その要件は作らずに飛ばし（状態は未着手のまま）、§4 の報告に書く。
 4. worktree の状態を確かめる: `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -List`（4 つの worktree のブランチ、未コミットの変更の数、main にマージ済みか）。未コミットの変更（busy）があれば、その要件の続きとして、同じ要件で `sd-requirement` を起こす（Workflow が未コミットの変更を見て続きから始める）。**worktree を新しく作らない、消さない**（D-PH-43）。無い worktree は、次の `Use-Worktree.ps1 -Slot` が作る。
 5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、`sd-requirement` に、要件 ID `NFR-01`、補足「続き: 直す内容: D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる。動作検証の条件は『Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること』。コミットのメッセージは『ビルドの対象を Arm64 にした（D-ENV-14）』。NFR-01 の状態の欄は変えない（Set-PlanStatus.ps1 を呼ばない）」を渡す。
 6. **定期テストの結果を見る（D-PH-76、D-PH-77、D-TST-36）:** 全体のテストは、平日 11:00 にタスク スケジューラの `SDEngine scheduled tests` が `Tools/Run-ScheduledTests.ps1` で回す（専用の worktree `C:\Work\SDEngine-scheduled`、ブランチ `scheduled-tests`）。`Build/scheduled-results.txt` の最後の行 `SCHEDULED <語>` を見る。
@@ -41,7 +41,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 4. **任意の要件**（D-PH-22）: FR-RND-09、FR-RND-10、FR-DBG-12、FR-GI-07-SER は、ほかの要件と同じに作る（受け入れ条件は `work/仕様書/任意/描画.md`）。FR-GI-08 は作らない（補足の「保留: 作らない（D-PH-22）」のまま飛ばす）。
 5. `00_全体を通して守るもの.md` の要件は、そのまとまりの要件を作るときに当てはめる（`sd-requirement` の `note` に、関係する 00 の要件 ID を書く）。
 
-## 2. 要件ごとに（表の上から、状態が「未着手」のもの。D-PH-73）
+## 2. 要件ごとに（表の上から、状態が「未着手」のもの。`Get-PlanReady.ps1 -Group <番号>` の「未確定で飛ばす:」の要件は除く。D-PH-73、D-PH-78）
 
 1. **`sd-requirement` を起こす:** `Workflow({ name: 'sd-requirement', args: { ids: ['<ID>'], worktree: '<割り当てた実装用 worktree の絶対パス>', note: '<関係する 00 の要件 ID、§1 の 3 で決まった答え、続きの指示。無ければ「なし」>' } })`。Workflow は裏で動き、終わると知らせが来る。作業の単位（D-PH-56）の要件は `ids` に表の順に並べて渡す（前の要件が「判断が要る」「止めた」「中断」なら、そこで止まる）。
    - worktree ごとに同時に 1 つ。同時実行と待機中の見張りは §0.5 に従う。
@@ -73,6 +73,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 - まとまりごとの状態の数（`Get-PlanStatus.ps1`）
 - 保留にした要件と理由、`stash` に退避したもの
+- 未確定事項で飛ばした要件と項目の ID（`Get-PlanReady.ps1` の「未確定で飛ばす:」の行。D-PH-78。利用者が項目を決める）
 - 「実装済み・未検証」の要件と理由
 - 実装者が自己解決した点の一覧（コミットの本文の `自己解決:` の行。D-PH-41。利用者が後から見直すため）
 - 決まらなかった「確認したいこと」の一覧（利用者が決めるもの）
