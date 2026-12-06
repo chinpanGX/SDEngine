@@ -1,6 +1,8 @@
 # SDEngine
 
-DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Editor/`）で作るゲームエンジン。文書は [docs/README.md](docs/README.md) から読む。
+DirectX 12 と C++23 のレンダラーと、Unity 風の WPF のシーンエディタからなるゲームエンジン。開発中。
+
+機能、構成、動作環境は [SDEngine の概要](docs/概要.md) を参照してください。ほかの文書は [docs/README.md](docs/README.md) から読む。
 
 ゲーム制作を始める方は、[エディタ利用ガイド](docs/エディタ利用ガイド.md) を参照してください。初回の準備、普段の起動、最初のシーンを保存するまでの操作をまとめています。
 
