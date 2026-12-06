@@ -1,4 +1,4 @@
-# C++ の整形。規約は docs/rules/coding-style.md
+# C++ の整形。規約は .claude/rules/coding-style.md
 BasedOnStyle: Microsoft
 Language: Cpp
 Standard: Latest

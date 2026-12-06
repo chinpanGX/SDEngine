@@ -1,5 +1,5 @@
 <Project>
-  <!-- C++（.vcxproj）の共通設定。各 .vcxproj が Microsoft.Cpp.props のあとで読み込む。構成は docs/project-structure.md。 -->
+  <!-- C++（.vcxproj）の共通設定。各 .vcxproj が Microsoft.Cpp.props のあとで読み込む。構成は .claude/rules/project-structure.md。 -->
   <PropertyGroup>
     <OutDir Condition="'$(ConfigurationType)' == 'StaticLibrary'">$(SDBuildDir)lib\$(Configuration)\</OutDir>
     <OutDir Condition="'$(ConfigurationType)' != 'StaticLibrary'">$(SDBuildDir)bin\$(Configuration)\</OutDir>
@@ -14,7 +14,7 @@
       <LanguageStandard>stdcpp23</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
       <WarningLevel>Level4</WarningLevel>
-      <!-- 警告をエラーにするかは未決（docs/project-structure.md §8）。決まるまで false -->
+      <!-- 警告をエラーにするかは未決（.claude/rules/project-structure.md §8）。決まるまで false -->
       <TreatWarningAsError>false</TreatWarningAsError>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>

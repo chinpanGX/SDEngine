@@ -25,7 +25,7 @@ argument-hint: "<build|test|editor|runtime|docs> [Debug|Release] [-NoBuild] [-Pr
 | `test` | ビルドと単体テスト（`Tests/RunTests.bat`）。結果は `Build/test-results.txt`、全ログは `Build/test-log.txt` | 同上 |
 | `editor` | Runtime.exe と Editor.exe をビルドして、エディタを起動する（`Tools/RunEditor.bat`）。`-NoBuild` でビルドを省く | 同上 |
 | `runtime` | ビルド済みの Runtime.exe を実行する | 同上 |
-| `docs` | `docs/index.md` を更新して、docs を検査する | なし |
+| `docs` | `work/index.md` を更新して、docs を検査する | なし |
 
 ## 言葉で頼まれたとき
 
@@ -40,5 +40,5 @@ argument-hint: "<build|test|editor|runtime|docs> [Debug|Release] [-NoBuild] [-Pr
 ## 注意
 
 - **`editor` の前に、動いている Editor.exe を確かめる。** 動いていると exe がロックされ、ビルドが失敗する。利用者が開いた窓を、聞かずに閉じない。
-- **`test` が失敗したら、`Build/test-log.txt` のエラーの行を読んでから報告する。** テストの削除、skip、期待値の書き換えで通さない（`docs/rules/build-and-test.md`）。
-- `docs` は `docs/index.md` を書き換える（生成物）。ほかのコマンドは、`Build/` と `packages/` の外を書き換えない。
+- **`test` が失敗したら、`Build/test-log.txt` のエラーの行を読んでから報告する。** テストの削除、skip、期待値の書き換えで通さない（`.claude/rules/build-and-test.md`）。
+- `docs` は `work/index.md` を書き換える（生成物）。ほかのコマンドは、`Build/` と `packages/` の外を書き換えない。

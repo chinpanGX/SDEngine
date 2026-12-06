@@ -1,4 +1,4 @@
-# Check the mechanical rules of docs/rules/coding-style.md on the source files git sees as changed.
+# Check the mechanical rules of .claude/rules/coding-style.md on the source files git sees as changed.
 # ASCII only: Windows PowerShell 5.1 reads a UTF-8 file without BOM as the ANSI code page.
 #
 #   pwsh -NoProfile -File Tools\Test-CodeStyle.ps1                    check the changed lines of this repository

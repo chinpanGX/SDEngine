@@ -5,7 +5,7 @@ rem Usage:   Tests\RunTests.bat [Debug^|Release]
 rem Output:  Build\test-results.txt (summary, one text file), Build\test-log.txt (full log)
 rem Exit:    0 = all passed, 1 = something failed, 2 = build environment not found
 rem
-rem Scope (docs/development-rules.md, section 4):
+rem Scope (.claude/rules/development-rules.md, section 4):
 rem   L0 build       ... implemented (Debug Layer "0 errors" check starts with the D3D12 init, FR-RHI-01)
 rem   L1 unit tests  ... implemented (C++: doctest, C#: xUnit)
 rem   L2 UI automation ... implemented (C#: xUnit + FlaUI, starts the real Editor.exe). SKIP with a reason when there is no interactive desktop.

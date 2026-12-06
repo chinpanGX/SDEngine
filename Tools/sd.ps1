@@ -10,11 +10,11 @@
 #   Tools\sd.ps1 test    [Debug|Release]            Tests\RunTests.bat (build + unit tests)
 #   Tools\sd.ps1 editor  [Debug|Release] [-NoBuild] build, then start Editor.exe
 #   Tools\sd.ps1 runtime [Debug|Release]            run Runtime.exe that is already built
-#   Tools\sd.ps1 docs                               update docs/index.md, then check the docs
+#   Tools\sd.ps1 docs                               update work/index.md, then check the docs
 #   Tools\sd.ps1 protocol [Debug|Release]           build Runtime.exe, then rewrite protocol.json, schema.json and the generated C#
 #                                                   under Editor/Editor.Core/Protocol/ (commit the result. D-EDT-20)
 #
-# The details are in docs/rules/build-and-test.md and docs/project-structure.md.
+# The details are in .claude/rules/build-and-test.md and .claude/rules/project-structure.md.
 param(
     [Parameter(Position = 0)]
     [ValidateSet('help', 'build', 'test', 'editor', 'runtime', 'docs', 'protocol')]
@@ -93,9 +93,9 @@ switch ($Command) {
         exit $LASTEXITCODE
     }
     'docs' {
-        & pwsh -NoProfile -File (Join-Path $root 'docs\tools\Update-DocsIndex.ps1')
+        & pwsh -NoProfile -File (Join-Path $root 'Tools\Docs\Update-DocsIndex.ps1')
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & pwsh -NoProfile -File (Join-Path $root 'docs\tools\Test-Docs.ps1')
+        & pwsh -NoProfile -File (Join-Path $root 'Tools\Docs\Test-Docs.ps1')
         exit $LASTEXITCODE
     }
     'protocol' {
