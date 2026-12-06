@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: SDEngine の実装計画（work/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、未承認の画像を一覧にして利用者に承認を頼む（D-TST-26）。実装と失敗の直しは Fable、動作検証は Haiku、コードレビューは Opus のサブエージェント（`.claude/agents/sd-*`）に任せる（D-PH-40、D-PH-67、D-PH-71、D-PH-72、D-PH-74）。要件 1 件の流れは、Workflow の `sd-requirement` が決まった手順で進める（D-PH-73）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
+description: SDEngine の実装計画（work/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、未承認の画像を一覧にして利用者に承認を頼む（D-TST-26）。実装と失敗の直しは Fable（下調べが「易」とした要件の実装だけ Opus）、動作検証は Haiku、コードレビューは Opus のサブエージェント（`.claude/agents/sd-*`）に任せる（D-PH-40、D-PH-67、D-PH-71、D-PH-72、D-PH-74、D-PH-79）。要件 1 件の流れは、Workflow の `sd-requirement` が決まった手順で進める（D-PH-73）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
 argument-hint: "[開始するまとまりの番号（省略すると Get-PlanStatus の次の要件から）]"
 ---
 
@@ -45,7 +45,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 1. **`sd-requirement` を起こす:** `Workflow({ name: 'sd-requirement', args: { ids: ['<ID>'], worktree: '<割り当てた実装用 worktree の絶対パス>', note: '<関係する 00 の要件 ID、§1 の 3 で決まった答え、続きの指示。無ければ「なし」>' } })`。Workflow は裏で動き、終わると知らせが来る。作業の単位（D-PH-56）の要件は `ids` に表の順に並べて渡す（前の要件が「判断が要る」「止めた」「中断」なら、そこで止まる）。
    - worktree ごとに同時に 1 つ。同時実行と待機中の見張りは §0.5 に従う。
-   - Workflow の中の流れ: 続きの判定、下調べ（`sd-brief`。Sonnet）、実装（`sd-implementer`。Fable。引き継ぎは 3 回まで）、動作検証（`sd-verifier`。Haiku。FAIL は直して検証し直す。同じ失敗が 3 回で止める）、状態の欄とコミット（`sd-ops`。Haiku）、レビュー（`sd-reviewer`。Opus。重大と要修正は直して再レビュー。2 往復まで）。
+   - Workflow の中の流れ: 続きの判定、下調べ（`sd-brief`。Sonnet）、実装（`sd-implementer`。Fable。下調べが「易」とした要件の実装だけ Opus で、直しは Fable。D-PH-79。引き継ぎは 3 回まで）、動作検証（`sd-verifier`。Haiku。FAIL は直して検証し直す。同じ失敗が 3 回で止める）、状態の欄とコミット（`sd-ops`。Haiku）、レビュー（`sd-reviewer`。Opus。重大と要修正は直して再レビュー。2 往復まで）。
 2. **返ってきた 1 行**（`<ID> | <状態> | <コミット> | <要約>`）で判定する。複数の要件を渡したときは、要件ごとの行を 1 行ずつ同じに判定する（渡したのに行が無い要件は、始めていないので未着手のまま次に回す）:
    - **検証済み / 実装済み・未検証:** 次の要件へ。
    - **判断が要る:** §1 の 3 と同じに、決定記録、仕様書、`.claude/rules/` で答えが決まるか調べる。決まれば、`note` に「続き: 直す内容: <答えと根拠の ID>」を書いて、同じ要件で `sd-requirement` を起こし直す。決まらなければ、`git -C <worktree> stash push -u -m "保留: <ID>"` で退避し、`Set-PlanStatus.ps1 -Id <ID> -Status 未着手 -Note "保留: <理由>"` で書き（work にすぐコミットされる）、次の要件へ。
