@@ -23,12 +23,12 @@ $extRe = '\.(h|hpp|cpp|c|inl|hlsl|hlsli|cs|xaml|csproj|vcxproj|props|targets|jso
 
 # 1. 要件の状態（まとまりのファイルの表: | 機能名 | ID | 仕様書 | 補足 | 状態 |）
 $req = @{}; $n = 0
-foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter '*.md' | Where-Object { $_.Name -match '^\d{2}_' } | Sort-Object Name)) {
+foreach ($f in (Get-PlanGroupFiles $planDir)) {
     foreach ($line in [IO.File]::ReadAllLines($f.FullName)) {
         if ($line -notmatch '^\|') { continue }
         $c = $line.Trim().Trim('|').Split('|') | ForEach-Object { $_.Trim() }
         if ($c.Count -lt 5 -or $c[1] -notmatch '^(FR|NFR)-[A-Z0-9-]+$' -or $req.ContainsKey($c[1])) { continue }
-        $req[$c[1]] = [pscustomobject]@{ Id = $c[1]; Group = $f.Name.Substring(0, 2); Dir = $f.BaseName; State = $c[$c.Count - 1]; Held = ($c[3] -match '保留'); Order = $n++ }
+        $req[$c[1]] = [pscustomobject]@{ Id = $c[1]; Group = $f.Name.Substring(0, 2); Dir = (Get-RelPath $planDir $f.FullName) -replace '\.md$'; State = $c[$c.Count - 1]; Held = ($c[3] -match '保留'); Order = $n++ }
     }
 }
 

@@ -22,7 +22,7 @@ tools: Read, Grep, Glob, Bash, PowerShell, mcp__serena__serena_repl
 
 ## 読むもの
 
-- 作業の計画 `C:\Work\SDEngine\work\実装計画\<番号>_<名前>\<ID>.md` と、計画が指す仕様書の、その要件の受け入れ条件。
+- 作業の計画 `C:\Work\SDEngine\work\実装計画未完了<番号>_<名前>\<ID>.md` と、計画が指す仕様書の、その要件の受け入れ条件。
 - 差分が触るパスのルール（`CLAUDE.md` の表で当てはまる `.claude/rules/` のファイル）。
 - 読み方: `rg -n` で探してから、要る範囲だけ。全文を読むのは 200 行以下のファイルだけ。
 - Serena（`mcp__serena__serena_repl`）は、読むのにだけ使う（`s.lsp.get_symbols_overview`、`s.lsp.find_symbol`（`include_body=True`）、`s.lsp.find_referencing_symbols`）。見ているのは起動したフォルダ（`s.cfg.get_current_config()` の active project）なので、worktree と違えば（main など）、行番号は worktree を `rg -n` して確かめる。`activate_project` は使わない（並行するほかのサブエージェントにも効く）。説明書の「Read と Edit を使わない」には従わない。

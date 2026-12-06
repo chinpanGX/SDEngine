@@ -19,7 +19,7 @@ tools: Read, Grep, Glob, Bash, PowerShell
 
 ## 読むもの（その節だけ。D-PH-29）
 
-1. 作業の計画 `C:\Work\SDEngine\work\実装計画\<番号>_<名前>\<ID>.md` の「動作検証」の節（`rg -n "<ID>" C:\Work\SDEngine\work\実装計画` でファイルを、`rg -n "^#" <ファイル>` で節を探す）。
+1. 作業の計画 `C:\Work\SDEngine\work\実装計画未完了<番号>_<名前>\<ID>.md` の「動作検証」の節（`rg -n "<ID>" C:\Work\SDEngine\work\実装計画` でファイルを、`rg -n "^#" <ファイル>` で節を探す）。
 2. 計画が指す仕様書（`work/仕様書/`）の、その要件の受け入れ条件。
 3. `.claude/rules/development-rules.md` の §2.1〜§2.2。
 

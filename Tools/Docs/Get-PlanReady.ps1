@@ -31,7 +31,7 @@ function Test-Reached([string]$id) {
 
 # 表の行: | 機能名 | ID | 仕様書 | 作業の計画と補足 | 状態 |
 $status = @{}; $index = @{}; $order = [System.Collections.Generic.List[object]]::new()
-foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter '*.md' | Where-Object { $_.Name -match '^\d{2}_' } | Sort-Object Name)) {
+foreach ($f in (Get-PlanGroupFiles $planDir)) {
     $g = $f.Name.Substring(0, 2)
     foreach ($line in (Get-Content -LiteralPath $f.FullName -Encoding utf8)) {
         if ($line -notmatch '^\|') { continue }
@@ -43,7 +43,7 @@ foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter '*.md' | Where
         $st = $cells[$cells.Count - 1]
         $status[$id] = $st
         $index[$id] = $order.Count
-        $order.Add([pscustomobject]@{ Group = $g; Id = $id; Name = $cells[0]; Status = $st; Held = ($cells[3] -match '保留:'); Dir = $f.BaseName; Line = $line })
+        $order.Add([pscustomobject]@{ Group = $g; Id = $id; Name = $cells[0]; Status = $st; Held = ($cells[3] -match '保留:'); Dir = (Get-RelPath $planDir $f.FullName) -replace '\.md$'; Line = $line })
     }
 }
 

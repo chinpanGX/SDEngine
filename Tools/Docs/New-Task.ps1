@@ -1,4 +1,5 @@
-# タスク（work/タスク/。あとでやることを 1 つ 1 ファイルで控える）を足し、work リポジトリにすぐコミットする。
+# タスク（work/タスク/未着手/。あとでやることを 1 つ 1 ファイルで控える）を足し、work リポジトリにすぐコミットする。
+# 済んだタスクは Complete-MergedTasks.ps1 が work/タスク/完了/ に移す。
 # 実行: pwsh -NoProfile -File Tools/Docs/New-Task.ps1 -Title <タスク名> [-Source <出どころ>] [-Branch <作るブランチ>] [-Requires <先に要るもの>] [-Ids <関係する ID>] [-Note <補足>] [-NoCommit]
 #   -Branch: このブランチが main にマージされると、フック（Complete-MergedTasks.ps1）が「済み」にする。あとから書き足してもよい
 #   -NoCommit: 書くだけでコミットしない（まとめて足すとき）
@@ -17,15 +18,15 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'DocsLib.ps1')
 
 $work = Get-WorkRoot
-$taskDir = Join-Path $work 'タスク'
+$taskDir = Join-Path $work 'タスク/未着手'
 $null = New-Item -ItemType Directory -Force -Path $taskDir
 $Title = $Title.Trim()
 
-foreach ($f in (Get-ChildItem -LiteralPath $taskDir -File -Filter *.md | Where-Object { $_.Name -ne 'README.md' })) {
+foreach ($f in (Get-ChildItem -LiteralPath $taskDir -File -Filter *.md)) {
     $text = [System.IO.File]::ReadAllText($f.FullName, $script:Utf8)
     $state = [regex]::Match($text, '(?m)^状態:[ \t]*(\S*)').Groups[1].Value
     if ($text.Contains("`n# $Title`n") -and $state -notin @('済み', 'やめた')) {
-        Write-Output "既にある: タスク/$($f.Name)"
+        Write-Output "既にある: タスク/未着手/$($f.Name)"
         return
     }
 }

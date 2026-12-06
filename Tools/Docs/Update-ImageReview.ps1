@@ -52,7 +52,10 @@ foreach ($t in $trees) {
 
 $lines = [System.Collections.Generic.List[string]]::new()
 $criteria = @{}
-foreach ($line in (Get-Content -LiteralPath (Join-Path (Get-WorkRoot) '実装計画/99_人の確認.md') -Encoding utf8)) {
+# 人の確認のまとまりは、未完了/ か 完了/ のどちらかにある
+$humanPlan = Get-PlanGroupFiles (Join-Path (Get-WorkRoot) '実装計画') | Where-Object Name -eq '99_人の確認.md' | Select-Object -First 1
+if (-not $humanPlan) { throw '実装計画の 99_人の確認.md が無い' }
+foreach ($line in (Get-Content -LiteralPath $humanPlan.FullName -Encoding utf8)) {
     if ($line -match '^\| (?<names>(?:`test_[a-z0-9_]+` )+)\| (?<criterion>.+) \|$') {
         $criterion = $Matches.criterion
         foreach ($name in ($Matches.names.Trim() -split ' ')) {
@@ -97,7 +100,7 @@ $lines.Add('# 画像テストの基準画像')
 $lines.Add('')
 $lines.Add("生成物（Tools/Docs/Update-ImageReview.ps1、$(Get-Date -Format 'yyyy-MM-dd HH:mm')）。手で書き換えない。承認は、置き場所の Tests/Images/manifest.json の approved を true にする。")
 $lines.Add('')
-$lines.Add("「判定待ち」の画像ごとに「見る場所」を確認し、[画像の承認基準](../実装計画/99_人の確認.md#画像の承認基準) に従って承認・差し戻し・保留を選ぶ。同じ名前の新しい版がほかの置き場所にある未承認の古い版（$skipped 件）は載せない。")
+$lines.Add("「判定待ち」の画像ごとに「見る場所」を確認し、[画像の承認基準](../$(Get-RelPath (Get-WorkRoot) $humanPlan.FullName)#画像の承認基準) に従って承認・差し戻し・保留を選ぶ。同じ名前の新しい版がほかの置き場所にある未承認の古い版（$skipped 件）は載せない。")
 $lines.Add('')
 foreach ($key in $sections.Keys) { $lines.Add("- [[#$key]]: $($sections[$key].Count) 件") }
 foreach ($key in $sections.Keys) {

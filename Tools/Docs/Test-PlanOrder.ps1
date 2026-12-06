@@ -19,12 +19,12 @@ $order = @{}
 $groupOf = @{}
 $done = @{}
 $position = 0
-foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Where-Object { $_.Name -match '^\d{2}_' } | Sort-Object Name)) {
+foreach ($f in (Get-PlanGroupFiles $planDir)) {
     $num = $f.Name.Substring(0, 2)
     foreach ($l in (Read-DocLines $f.FullName)) {
         if ($l -notmatch $rowRe) { continue }
         $id = $Matches.id
-        $groupOf[$id] = $f.BaseName
+        $groupOf[$id] = (Get-RelPath $planDir $f.FullName) -replace '\.md$'
         if ($l -match '\|\s*(検証済み|承認済み)\s*\|\s*$') { $done[$id] = $true }
         if ($num -notin '00', '99') { $order[$id] = $position++ }
     }
@@ -34,12 +34,12 @@ $problems = [System.Collections.Generic.List[string]]::new()
 
 # 表と作業の計画のファイルが 1 対 1 か
 $planFiles = @{}
-foreach ($dir in (Get-ChildItem -LiteralPath $planDir -Directory | Where-Object { $_.Name -match '^\d{2}_' })) {
+foreach ($dir in (Get-PlanGroupDirs $planDir)) {
     foreach ($f in (Get-ChildItem -LiteralPath $dir.FullName -File -Filter *.md)) {
         $id = $f.BaseName
         $planFiles[$id] = $f
         if (-not $groupOf.ContainsKey($id)) { $problems.Add("表に無い作業の計画: $($dir.Name)/$($f.Name)") }
-        elseif ($groupOf[$id] -ne $dir.Name) { $problems.Add("作業の計画のフォルダが表と違う: $($dir.Name)/$($f.Name)（表は $($groupOf[$id])）") }
+        elseif ($groupOf[$id] -ne (Get-RelPath $planDir $dir.FullName)) { $problems.Add("作業の計画のフォルダが表と違う: $($dir.Name)/$($f.Name)（表は $($groupOf[$id])）") }
     }
 }
 foreach ($id in $groupOf.Keys) {
