@@ -11,10 +11,9 @@ $errors = [System.Collections.Generic.List[string]]::new()
 $warnings = [System.Collections.Generic.List[string]]::new()
 $files = @(Get-DocFile -Root $root) + @(Get-Item -LiteralPath (Join-Path $root 'index.md') -ErrorAction SilentlyContinue)
 
-# 1. リンク切れ（コードの中のリンクは見ない）。1次情報/ は変更しないか追記だけ（D-DOC-04）で、文書を動かしたあとのリンクを直せないので見ない
+# 1. リンク切れ（コードの中のリンクは見ない）。1次情報/ も見る（リンク先だけは書き換えてよい。8 を参照）
 foreach ($f in $files) {
     $rel = Get-RelPath $root $f.FullName
-    if ($rel.StartsWith('1次情報/')) { continue }
     $dir = Split-Path -Parent $f.FullName
     $inFence = $false
     $no = 0
@@ -106,15 +105,17 @@ $numbers = @{}
 $planDir = Join-Path $root '実装計画'
 $planText = $null
 if (Test-Path -LiteralPath $planDir) {
-    $planFiles = @(Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Sort-Object Name)
+    # まとまりのファイルは 未完了/ と 完了/ にある
+    $planFiles = @(@(Get-ChildItem -LiteralPath $planDir -File -Filter *.md) + @(Get-PlanGroupFiles $planDir) | Sort-Object Name)
     $planText = ($planFiles | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
     # まとまりのファイルは、README の一覧から辿れるようにする
     $readme = Join-Path $planDir 'README.md'
     $readmeText = if (Test-Path -LiteralPath $readme) { [System.IO.File]::ReadAllText($readme) } else { '' }
     foreach ($pf in $planFiles) {
         if ($pf.Name -eq 'README.md') { continue }
-        if ($pf.Name -notmatch '^\d{2}_') { $warnings.Add("実装計画のファイル名が「番号_まとまり.md」でない: 実装計画/$($pf.Name)") }
-        if (-not $readmeText.Contains("]($($pf.Name))")) { $warnings.Add("実装計画/README.md の一覧に無い: 実装計画/$($pf.Name)") }
+        $pr = Get-RelPath $planDir $pf.FullName
+        if ($pf.Name -notmatch '^\d{2}_') { $warnings.Add("実装計画のファイル名が「番号_まとまり.md」でない: 実装計画/$pr") }
+        if (-not $readmeText.Contains("]($pr)")) { $warnings.Add("実装計画/README.md の一覧に無い: 実装計画/$pr") }
     }
 }
 if ($null -eq $planText) { $warnings.Add('実装計画/ が無い（作る順番を書く場所）') }
@@ -222,21 +223,31 @@ foreach ($id in ($dangling.Keys | Sort-Object)) {
     $warnings.Add("定義が見つからない ID の引用: $id（$($w.Where)、計 $($w.Count) 回）")
 }
 
-# 8. 1次情報は追記だけ、草案は変更しない（D-DOC-04）。まだコミットしていない変更（HEAD との差分）を見る
+# 8. 1次情報は追記だけ、草案は変更しない。どちらも、リンク先だけを直す書き換えは認める。まだコミットしていない変更（HEAD との差分）を見る
 try {
-    # 草案: 内容を変えない移動（R100）だけを認める。移動元も見えるように、docs 全体の差分から草案に関わる行を選ぶ
+    # 草案: 内容を変えない移動（R100）と、書き換え（M。中身は下で行ごとに見る）だけを認める。移動元も見えるように、docs 全体の差分から草案に関わる行を選ぶ
     foreach ($l in @(& git -C $root -c core.quotepath=false diff HEAD -M --name-status -- '.' 2>$null)) {
-        if ($l -and $l.Contains('1次情報/草案/') -and $l -notmatch '^R100\t') { $errors.Add("1次情報/草案/ は変更しない（D-DOC-04）: $($l -replace '\t', ' ')") }
+        if ($l -and $l.Contains('1次情報/草案/') -and $l -notmatch '^(R100|M)\t') { $errors.Add("1次情報/草案/ は変更しない: $($l -replace '\t', ' ')") }
     }
     foreach ($l in @(& git -C $root -c core.quotepath=false ls-files --others --exclude-standard -- '1次情報/草案' 2>$null)) {
-        if ($l) { $errors.Add("1次情報/草案/ にファイルを足さない（D-DOC-04）: $l") }
+        if ($l) { $errors.Add("1次情報/草案/ にファイルを足さない: $l") }
     }
-    # 1次情報のほかのファイル: 行を消したり書き換えたりしない（草案の移動は除く）
+    # 行ごと: 消した行は、リンク先だけを変えて足した行と対になること。草案は、対にならない足した行も認めない
+    $diffs = [ordered]@{}
     $cur = ''
     foreach ($l in @(& git -C $root -c core.quotepath=false diff HEAD -M -- '1次情報' 2>$null)) {
-        if ($l -match '^\+\+\+ (?:b/)?(.*)$') { $cur = $Matches[1]; continue }
-        if ($l -match '^--- ') { continue }
-        if ($l -match '^-' -and -not $cur.Contains('1次情報/草案/')) { $errors.Add("1次情報 は追記だけ（行の削除・書き換え）: $cur → $($l.Substring(1).Trim())") }
+        if ($l -match '^\+\+\+ (?:b/)?(.*)$') { $cur = $Matches[1]; $diffs[$cur] = @{ Del = @(); Add = [System.Collections.Generic.List[string]]::new() }; continue }
+        if ($l -match '^--- ' -or -not $cur) { continue }
+        if ($l -match '^-') { $diffs[$cur].Del += $l.Substring(1) }
+        elseif ($l -match '^\+') { $diffs[$cur].Add.Add(($l.Substring(1) -replace '\]\([^)]*\)', ']()')) }
+    }
+    foreach ($k in $diffs.Keys) {
+        $pool = $diffs[$k].Add
+        foreach ($x in $diffs[$k].Del) {
+            $i = $pool.IndexOf(($x -replace '\]\([^)]*\)', ']()'))
+            if ($i -ge 0) { $pool.RemoveAt($i) } else { $errors.Add("1次情報 は追記だけ（行の削除・書き換え。リンク先だけの書き換えは認める）: $k → $($x.Trim())") }
+        }
+        if ($k.Contains('1次情報/草案/') -and $pool.Count) { $errors.Add("1次情報/草案/ は変更しない（リンク先だけの書き換えは認める）: $k → $($pool[0].Trim())") }
     }
 } catch { $warnings.Add('git の差分を読めなかったので、1次情報 の変更を検査していない') }
 

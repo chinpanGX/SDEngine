@@ -26,7 +26,7 @@ try {
     $rowRe = '^(?<head>\|\s*[^|]*?\s*\|\s*' + [regex]::Escape($Id) + '\s*\|[^|]*\|)\s*(?<note>[^|]*?)\s*\|\s*(?<state>' + ($states -join '|') + ')\s*\|\s*$'
 
     $hits = @()
-    foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Where-Object { $_.Name -match '^\d{2}_' })) {
+    foreach ($f in (Get-PlanGroupFiles $planDir)) {
         $lines = Read-DocLines $f.FullName
         for ($i = 0; $i -lt $lines.Count; $i++) {
             if ($lines[$i] -match $rowRe) { $hits += [pscustomobject]@{ File = $f; Index = $i } }
@@ -65,5 +65,8 @@ try {
     }
 
     Write-Output "$Id`: $old → $Status（work/$rel）"
+
+    # まとまりの全要件が済んだら 完了/ に、済んでいない要件が戻ったら 未完了/ に移す
+    & (Join-Path $PSScriptRoot 'Sync-PlanFolders.ps1')
 }
 finally { $mutex.ReleaseMutex() }

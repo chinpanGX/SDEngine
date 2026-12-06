@@ -278,6 +278,12 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-LocalMath.ps1" > "%BUILD%\local-math.t
 call :record "L1 local math (Float3 operations)"
 type "%BUILD%\local-math.txt" >> "%LOG%"
 
+rem Tools/Docs/Sync-PlanFolders.ps1 on a temporary work repo: moves, link fixes, commit contents.
+>> "%LOG%" echo ===== L1 plan folder sync =====
+pwsh -NoProfile -File "%ROOT%\Tests\Check-SyncPlanFolders.ps1" > "%BUILD%\sync-plan-check.txt" 2>&1
+call :record "L1 plan folder sync (Sync-PlanFolders.ps1)"
+type "%BUILD%\sync-plan-check.txt" >> "%LOG%"
+
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime

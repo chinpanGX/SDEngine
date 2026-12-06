@@ -11,6 +11,19 @@ function Get-WorkRoot {
     Join-Path (Split-Path -Parent $common) 'work'
 }
 
+# 実装計画のまとまりのファイル（NN_名前.md）と、要件ごとの作業の計画のフォルダ（NN_名前/）。
+# 済んでいないまとまりは 実装計画/未完了/、全要件が検証済みか承認済みのまとまりは 実装計画/完了/ に置く。番号順に返す。
+function Get-PlanGroupFiles {
+    param([string]$PlanDir)
+    Get-ChildItem -LiteralPath $PlanDir -Recurse -Depth 1 -File -Filter *.md |
+        Where-Object { $_.Name -match '^\d{2}_' -and $_.Directory.Name -in '未完了', '完了' } | Sort-Object Name
+}
+function Get-PlanGroupDirs {
+    param([string]$PlanDir)
+    Get-ChildItem -LiteralPath $PlanDir -Recurse -Depth 1 -Directory |
+        Where-Object { $_.Name -match '^\d{2}_' -and $_.Parent.Name -in '未完了', '完了' } | Sort-Object Name
+}
+
 function Get-DocFile {
     param([string]$Root)
     Get-ChildItem -LiteralPath $Root -Recurse -File -Filter *.md |
@@ -197,7 +210,7 @@ function Build-DocsIndex {
             if ($s.Dir -eq '') { $rel -notmatch '/' } else { $rel.StartsWith($s.Dir + '/') }
         }
         # 要件ごとの作業の計画は載せない。まとまりのファイルの表から辿る（D-DOC-129）
-        if ($s.Dir -eq '実装計画') { $files = $files | Where-Object { (Get-RelPath $Root $_.FullName) -notmatch '^実装計画/[^/]+/' } }
+        if ($s.Dir -eq '実装計画') { $files = $files | Where-Object { (Get-RelPath $Root $_.FullName) -notmatch '^実装計画/[^/]+/[^/]+/' } }
         if (-not $files) { continue }
         if ($s.Kind -in 'spec', 'pending') {
             $order = @('基盤', '描画', 'キャラクター', 'エディタ', '品質', '任意')

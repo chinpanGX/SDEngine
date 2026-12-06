@@ -1,12 +1,13 @@
 # work/index.md と work/要件一覧.md を生成する。どちらも生成物なので、手で書き換えない。
 # 実行: pwsh -NoProfile -File Tools/Docs/Update-DocsIndex.ps1 [-Check]
 # -Check: 書き換えず、最新でなければ終了コード 1 を返す。
+# -WorkRoot: work の代わりに調べるフォルダ（検査用。省くと main の work/）
 
-param([switch]$Check)
+param([switch]$Check, [string]$WorkRoot)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'DocsLib.ps1')
 
-$root = Get-WorkRoot
+$root = if ($WorkRoot) { $WorkRoot } else { Get-WorkRoot }
 # 要件一覧.md を先に書く（index.md が、その行数を載せるため）
 $stale = 0
 foreach ($name in '要件一覧.md', 'index.md') {

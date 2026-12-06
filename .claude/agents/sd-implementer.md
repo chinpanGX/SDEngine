@@ -20,7 +20,7 @@ tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, mcp__serena__serena_repl
 
 0. 補足に引き継ぎのメモ（`<worktree>\Build\handoff\<ID>.md`）があれば、いちばん先に読む。残りの作業だけを行い、終わった所を確かめ直さない（D-PH-47）。
 1. 下調べ `<worktree>\Build\brief\<ID>.md`（D-PH-39）。触るファイルと行の範囲、使う既存の型、ルールの要点をまとめた地図。最初に読み、地図にする。
-2. 作業の計画 `C:\Work\SDEngine\work\実装計画\<番号>_<名前>\<ID>.md`（作るファイルとクラス、テストコード、動作検証）。この計画どおりに作る。要件と受け入れ条件は、計画が指す仕様書（`work/仕様書/`）の、その要件の節だけ。
+2. 作業の計画 `C:\Work\SDEngine\work\実装計画未完了<番号>_<名前>\<ID>.md`（作るファイルとクラス、テストコード、動作検証）。この計画どおりに作る。要件と受け入れ条件は、計画が指す仕様書（`work/仕様書/`）の、その要件の節だけ。
 3. ルール: `CLAUDE.md` の表で、触るパスに当てはまる `.claude/rules/` のファイル。下調べに要点が書いてあるものは読まない。常に守る: `build-and-test.md`、`files-and-git.md`（UTF-8 BOM なし、LF、コメントは日本語）。
 
 ## 読み方（トークンを抑える。D-PH-39）

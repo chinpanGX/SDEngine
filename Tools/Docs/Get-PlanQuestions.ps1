@@ -1,4 +1,4 @@
-# 実装計画の作業の計画（work/実装計画/<番号>_<名前>/<要件 ID>.md）から、「確認したいこと」の項目を取り出して一覧にする。
+# 実装計画の作業の計画（work/実装計画/{未完了,完了}/<番号>_<名前>/<要件 ID>.md）から、「確認したいこと」の項目を取り出して一覧にする。
 # 読み取りだけで、docs は変更しない（D-PH-12、D-PH-13）。
 # 実行: pwsh -NoProfile -File Tools/Docs/Get-PlanQuestions.ps1 [-Group <番号>] [-Summary]
 #   既定: すべての作業の計画の「確認したいこと」を、まとまりと要件ごとに出す。
@@ -18,7 +18,7 @@ $headingRe = '^###\s*確認したいこと'
 $itemRe = '^(?:-|\d+\.)\s+(?<text>.+)$'
 
 $total = 0
-foreach ($dir in (Get-ChildItem -LiteralPath $planDir -Directory | Where-Object { $_.Name -match '^\d{2}_' } | Sort-Object Name)) {
+foreach ($dir in (Get-PlanGroupDirs $planDir)) {
     $num = $dir.Name.Substring(0, 2)
     if ($Group -and $num -ne $Group) { continue }
     $groupCount = 0

@@ -20,7 +20,7 @@ $listed = [System.Collections.Generic.List[string]]::new()
 $total = @{}; foreach ($s in $states) { $total[$s] = 0 }
 
 Write-Output ('{0,-4} {1,-36} {2}' -f '番号', 'まとまり', ($states -join ' / '))
-foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Where-Object { $_.Name -match '^\d{2}_' } | Sort-Object Name)) {
+foreach ($f in (Get-PlanGroupFiles $planDir)) {
     $num = $f.Name.Substring(0, 2)
     $count = @{}; foreach ($s in $states) { $count[$s] = 0 }
     foreach ($l in (Read-DocLines $f.FullName)) {
@@ -30,7 +30,7 @@ foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Where-O
         $held = $note -match '保留'
         if ($All -and ($state -ne '未着手' -or $held)) { $listed.Add("  $num $id ${name}: $state$(if ($held) { "（$note）" })") }
         if (-not $next -and $state -eq '未着手' -and -not $held -and $num -notin '00', '99') {
-            $next = "$id $name（実装計画/$($f.Name)）"
+            $next = "$id $name（実装計画/$(Get-RelPath $planDir $f.FullName)）"
         }
     }
     $title = [System.IO.Path]::GetFileNameWithoutExtension($f.Name).Substring(3)

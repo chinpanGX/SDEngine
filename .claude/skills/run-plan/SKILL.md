@@ -19,7 +19,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 5. **ビルドの対象が Arm64 か確かめる（D-ENV-14）:** worktree で `git -C C:\Work\SDEngine-impl grep -n "x64\|vcvars64" -- Directory.Build.props "*.vcxproj" "*.props" Tools Tests/*.bat` に当たりがあれば、まだ x64 のまま。4 で続けた要件をコミットしたあと（無ければすぐ）、次の要件に入る前に、`sd-requirement` に、要件 ID `NFR-01`、補足「続き: 直す内容: D-ENV-14: ビルドの対象を Arm64 だけにする。Directory.Build.props（C# の Platforms と PlatformTarget）、すべての .vcxproj と .props の構成、Tools/sd.ps1、Tools/RunEditor.bat、Tests/RunTests.bat（ほかに git grep で当たったファイルも）の x64（vcvars64.bat、-p:Platform=x64、vswhere の VC.Tools.x86.x64）を Arm64（vcvarsarm64.bat、-p:Platform=ARM64、VC.Tools.ARM64）にする。x64 の構成は残さない。新しい機能は作らない。Debug と Release の両方で RunTests.bat が通ることを確かめる。動作検証の条件は『Debug と Release の RunTests.bat が通り、`Runtime.exe` と `Editor.exe` が Arm64 の exe であること』。コミットのメッセージは『ビルドの対象を Arm64 にした（D-ENV-14）』。NFR-01 の状態の欄は変えない（Set-PlanStatus.ps1 を呼ばない）」を渡す。
 6. **定期テストの結果を見る（D-PH-76、D-PH-77、D-TST-36）:** 全体のテストは、平日 11:00 にタスク スケジューラの `SDEngine scheduled tests` が `Tools/Run-ScheduledTests.ps1` で回す（専用の worktree `C:\Work\SDEngine-scheduled`、ブランチ `scheduled-tests`）。`Build/scheduled-results.txt` の最後の行 `SCHEDULED <語>` を見る。
    - `PASS`、`SKIP`（前の回から main が変わっていない）: なにもしない。
-   - `TEST_FAIL`: FAIL は `work/タスク/` に「定期テストの FAIL を直す: ...」のファイルで足され、work にコミット済み（`New-Task.ps1`）。FAIL ごとに関係する要件で `sd-requirement` を起こし、`note` の「続き: 直す内容: <FAIL の行>」で渡して直す（保留と未検証の要件の分を除く。D-PH-33）。直しは全体を回し直さず、落ちた項目と、直しが触ったプロジェクトだけを、落ちた構成で絞って回す（D-PH-51）。直しに着手したら、タスクのファイルの `状態:` を `作業中`、`ブランチ:` を直しのブランチにする。そのブランチを `main` にマージすると、フックが「済み」にする。
+   - `TEST_FAIL`: FAIL は `work/タスク/未着手/` に「定期テストの FAIL を直す: ...」のファイルで足され、work にコミット済み（`New-Task.ps1`）。FAIL ごとに関係する要件で `sd-requirement` を起こし、`note` の「続き: 直す内容: <FAIL の行>」で渡して直す（保留と未検証の要件の分を除く。D-PH-33）。直しは全体を回し直さず、落ちた項目と、直しが触ったプロジェクトだけを、落ちた構成で絞って回す（D-PH-51）。直しに着手したら、タスクのファイルの `状態:` を `作業中`、`ブランチ:` を直しのブランチにする。そのブランチを `main` にマージすると、フックが「済み」にして `work/タスク/完了/` に移す。
    - `MAIN_BUSY`、`MERGE_CONFLICT`: 画像の候補のマージができなかった。次の回にやり直すので、続けて 2 回出たら報告する。
    - `BAD_START`: 出力の理由を報告する。
    - 定期テストが画像の候補を main にマージしたあと（結果の `merged` の行）は、§3 の 3 と同じに未承認の画像を一覧にして利用者に渡す（D-TST-26）。
@@ -33,7 +33,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 ## 1. まとまりの初めに
 
-まとまり（`work/実装計画/<番号>_<名前>.md`）ごとに行う。
+まとまり（`work/実装計画/未完了/<番号>_<名前>.md`）ごとに行う。
 
 1. **ブランチ:** `pwsh -NoProfile -File Tools/Use-Worktree.ps1 -Slot <1-4> -Branch <割り当てた枝名>`（D-PH-43）。無ければ worktree を作り、あればブランチを切り替え（無ければ main から作る）、`main` を取り込み、要る submodule だけを更新する。`Build/` は残るので、次のビルドは差分で済む。`BUSY`（未コミットの変更がある）なら触らずに、別の slot を使う。`MERGE CONFLICT` なら §3 の 2 と同じに解く。
 2. **作業の計画が骨組みなら詳しくする**（04〜15。README の「詳細」の形）。Opus のサブエージェントを 1 つ起こし、そのまとまりの要件の作業の計画のファイルの一覧、仕様書、`.claude/rules/spec-writing.md` と README の「詳細」の決まりを渡して書かせる。決まっていないことは書かずに「確認したいこと」に残させる。**`main`（`C:\Work\SDEngine`）で**書き、`Test-PlanOrder.ps1`、`Update-DocsIndex.ps1`、`Test-Docs.ps1` を通して、そのファイルだけを `main` にコミットする。そのあと worktree で `git merge main`。
@@ -63,7 +63,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
    - `2 BAD_START`: 出力の理由（ブランチでない、`main` にいない、未コミットの変更）を直してやり直す。
 2. マージの衝突の解き方（解いてマージのコミットをしてから 3 へ）:
    - docs だけの衝突は、両方の内容を残して直す（決定記録は両方の行を残す）。コードの衝突は、両方の変更の意図がはっきりしているもの（ビルドのファイル（`.vcxproj`、`.csproj`、`.slnx`）に両方が足したファイルの行、別々の関数や項目を足しただけの所）は、両方を残して解く。解いたら、そのブランチで Debug の `RunTests.bat` を通してからコミットする（D-ENV-16）。同じ所を両方が違う形に書き換えていて、どちらを取るか決められない衝突は、マージを中止して報告して終わる。マージする前に、相手の worktree で `sd-requirement` が動いていないことを確かめる（作業中の worktree に `main` をマージしない）。
-3. マージ後、進める役は [利用者への画像承認の依頼](../../../work/実装計画/99_人の確認.md#利用者への画像承認の依頼) を実行する。対象がある場合は一覧を利用者に渡し、返事を待たずに 4 と 5 へ進んで次のまとまりに入る。返事が来たら、そのときに記録と差し戻し対応を行う（D-TST-26）。
+3. マージ後、進める役は [利用者への画像承認の依頼](../../../work/実装計画/未完了/99_人の確認.md#利用者への画像承認の依頼) を実行する。対象がある場合は一覧を利用者に渡し、返事を待たずに 4 と 5 へ進んで次のまとまりに入る。返事が来たら、そのときに記録と差し戻し対応を行う（D-TST-26）。
 4. `main` で `Update-DocsIndex.ps1` と `Test-Docs.ps1` を実行し、この判定で更新したマニフェスト、変更履歴、索引などをまとめてコミットする。
 5. `git branch -d impl/<番号>`（worktree は消さない。次のまとまりで `Use-Worktree.ps1` が別のブランチに切り替える。D-PH-43）。次のまとまりへ（§1）。
 
@@ -81,8 +81,8 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 ## 会話を膨らませない決まり（トークンの節約）
 
 - **読むのは、`sd-requirement` の 1 行と、スクリプトの出力だけ。** 実装者の報告、検証の結果、レビューは Workflow の中で閉じる。`test-log.txt` の全文、コードの差分は読まない（必要なら `grep` で該当行だけ）。
-- **要件ごとの作業の計画（`work/実装計画/<番号>_<名前>/<ID>.md`）は読まない。** 実装者と検証のサブエージェントが、パスから自分で読む。進める役が要るのは「確認したいこと」だけで、それは `Get-PlanQuestions.ps1` で出す。
-- **まとまりのファイル（`work/実装計画/<番号>_<名前>.md`）も、状態を変えるためには読まない。** 次の要件は `Get-PlanStatus.ps1` で出し、状態の書き換えはスクリプトで行う（状態の書き換え）。読むのは、§1 の初めに冒頭の説明を見るときだけ。
+- **要件ごとの作業の計画（`work/実装計画/未完了/<番号>_<名前>/<ID>.md`）は読まない。** 実装者と検証のサブエージェントが、パスから自分で読む。進める役が要るのは「確認したいこと」だけで、それは `Get-PlanQuestions.ps1` で出す。
+- **まとまりのファイル（`work/実装計画/{未完了,完了}/<番号>_<名前>.md`。全行が検証済みか承認済みのまとまりは、`Set-PlanStatus.ps1` が `完了/` に移す）も、状態を変えるためには読まない。** 次の要件は `Get-PlanStatus.ps1` で出し、状態の書き換えはスクリプトで行う（状態の書き換え）。読むのは、§1 の初めに冒頭の説明を見るときだけ。
 - **状態の書き換え:** `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Docs\Set-PlanStatus.ps1 -Root <worktree> -Id <ID> -Status <状態> [-Note <補足に足す文>]`。状態の欄は main の `work/`（別リポジトリ）の 1 か所だけにあり、スクリプトが書き換えたファイルをすぐ work にコミットする。worktree のブランチのコミットには入らないので、ブランチを捨てても状態は戻らない。捨てたときは、同じスクリプトで状態を戻す。`-Root` は前の呼び方のために受け取るが使わない。出力は 1 行。
 - 進み具合は、実装計画の状態の欄と git が正。会話が圧縮されたら、§0 の 2 と 4 から状況を取り直して続ける（覚えていることに頼らない）。このプロジェクトでは、文脈を小さく保つために、自動の圧縮を早めに起こす設定にしてある（`.claude/settings.json` の `env`。D-PH-46）。圧縮は何度も起きる前提で、動いている担当（worktree、要件 ID）と、まとまりの段階は、いつでも `Use-Worktree.ps1 -List`、`Get-PlanStatus.ps1`、`git log main..<枝>` から取り直せるようにする。
 - サブエージェントには、ファイルのパスを渡す（中身を貼らない）。返事は 1 行で求める。
