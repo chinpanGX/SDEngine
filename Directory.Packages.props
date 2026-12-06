@@ -1,5 +1,5 @@
 <Project>
-  <!-- NuGet の版を 1 か所にまとめる（C#）。版は導入時の最新の安定版（docs/草案/05_dev_environment.md §6 に記録） -->
+  <!-- NuGet の版を 1 か所にまとめる（C#）。版は導入時の最新の安定版（work/1次情報/草案/05_dev_environment.md §6 に記録） -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>

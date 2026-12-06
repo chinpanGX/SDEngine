@@ -4,7 +4,7 @@
 #   pwsh -NoProfile -File Tools\Setup-WorktreeClaude.ps1 -Slot <1-4> [-Remove] [-NoCompileCommands]
 #
 # Adds only git-ignored files, so a worktree with uncommitted changes is safe:
-#   .claude\rules (junction to docs\rules), .claude\settings.local.json (copy of main's),
+#   .claude\settings.local.json (copy of main's, plus main's work\ in additionalDirectories),
 #   .serena\project.yml (main's, with project_name = folder name), compile_commands.json.
 # -Remove deletes them again (the .serena folder too, with its cache and memories).
 param(
@@ -25,18 +25,22 @@ $serena = Join-Path $wt '.serena'
 $cc = Join-Path $wt 'compile_commands.json'
 
 if ($Remove) {
-    # Junction: remove the link only, never the docs\rules it points to.
-    if (Test-Path -LiteralPath $rules) { (Get-Item -LiteralPath $rules).Delete() }
+    # A junction left by an older setup: remove the link only, never the folder it points to.
+    if ((Test-Path -LiteralPath $rules) -and (Get-Item -LiteralPath $rules).LinkType) { (Get-Item -LiteralPath $rules).Delete() }
     foreach ($p in $local, $cc) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
     if (Test-Path -LiteralPath $serena) { Remove-Item -LiteralPath $serena -Recurse -Force }
     Write-Output "REMOVED Claude/Serena setup from $wt"
     exit 0
 }
 
-if (-not (Test-Path -LiteralPath $rules)) {
-    New-Item -ItemType Junction -Path $rules -Target (Join-Path $wt 'docs\rules') | Out-Null
-}
-Copy-Item -LiteralPath (Join-Path $mainRoot '.claude\settings.local.json') -Destination $local -Force
+# .claude\rules is tracked now; a junction left by an older setup would hide the branch's files.
+if ((Test-Path -LiteralPath $rules) -and (Get-Item -LiteralPath $rules).LinkType) { (Get-Item -LiteralPath $rules).Delete() }
+# The working docs live only in main's work\ (a nested repository), so a session here must reach it.
+$settings = Get-Content -LiteralPath (Join-Path $mainRoot '.claude\settings.local.json') -Raw | ConvertFrom-Json -AsHashtable
+if (-not $settings.permissions) { $settings.permissions = @{} }
+$dirs = @($settings.permissions.additionalDirectories) + (Join-Path $mainRoot 'work')
+$settings.permissions.additionalDirectories = @($dirs | Where-Object { $_ } | Select-Object -Unique)
+[IO.File]::WriteAllText($local, ($settings | ConvertTo-Json -Depth 20))
 
 # Same Serena settings as main; only the name differs so the projects do not collide.
 New-Item -ItemType Directory -Force -Path $serena | Out-Null

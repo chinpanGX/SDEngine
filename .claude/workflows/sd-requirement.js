@@ -109,7 +109,7 @@ const changedSince = since => ops('changed',
 // 状態の欄の書き換えとコミット。statuses: [{id, status, note}]
 function commit(label, message, statuses, allowEmpty) {
   const st = (statuses || []).map((s, i) =>
-    `${i + 1}. pwsh -NoProfile -File C:\\Work\\SDEngine\\docs\\tools\\Set-PlanStatus.ps1 -Root ${WT} -Id ${s.id} -Status ${s.status}` +
+    `${i + 1}. pwsh -NoProfile -File C:\\Work\\SDEngine\\Tools\\Docs\\Set-PlanStatus.ps1 -Root ${WT} -Id ${s.id} -Status ${s.status}` +
     (s.note ? ` -Note "${oneLine(s.note).replace(/"/g, "'")}"` : '')).join('\n')
   const n = (statuses || []).length
   return ops(`commit:${label}`,

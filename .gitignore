@@ -163,15 +163,8 @@ $RECYCLE.BIN/
 .claude/worktrees/
 CLAUDE.local.md
 
-# ===== Obsidian（docs を wiki として開く）=====
-# 見た目やタブなどの設定は個人ごとに変わるので、フォルダごと除外する
-docs/.obsidian/
-# 画像の確認のページ（docs/tools/Update-ImageReview.ps1 の生成物）
-docs/reviews/
-
-# ===== ルール（実体は docs/rules/。.claude/rules はそこへのジャンクション）=====
-# git がジャンクション越しに二重に追跡しないよう、ジャンクションを無視する。作成は install.ps1 -Item rules-link
-.claude/rules
+# ===== 作業用の文書（入れ子の別リポジトリ。work/README.md）=====
+/work/
 # 生成した Protocol の C#（Git に入れる。ProtocolGenTests が読む）
 !Editor/Editor.Core/Protocol/Generated/*.g.cs
 !Tests/Data/Protocol/*.g.cs
@@ -189,9 +182,6 @@ Tests/Data/Sponza/**
 
 # ===== ビジュアルテストの派生のモデル（Tools/Make-VisualMtoonVariants.ps1 が作る）=====
 Tests/Data/Generated/
-
-# ===== 利用者が用意したフォントの元の zip（約 61 MB。D-ENG-73）=====
-docs/1次情報/Noto_Sans_JP.zip
 
 # ツールの索引（個人の環境）
 .codegraph/

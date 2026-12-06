@@ -1,5 +1,5 @@
 <Project>
-  <!-- 共通のビルド設定。構成は docs/project-structure.md。 -->
+  <!-- 共通のビルド設定。構成は .claude/rules/project-structure.md。 -->
   <PropertyGroup>
     <SDRoot>$(MSBuildThisFileDirectory)</SDRoot>
     <SDBuildDir>$(SDRoot)Build\</SDBuildDir>

@@ -1,4 +1,4 @@
-# clangd の設定。compile_commands.json は Tools/Gen-CompileCommands.ps1 で作る（docs/rules/build-and-test.md）。
+# clangd の設定。compile_commands.json は Tools/Gen-CompileCommands.ps1 で作る（.claude/rules/build-and-test.md）。
 # 誤検知を足すときは、抑えた理由をコメントで書く。
 CompileFlags:
   # MSVC のビルドで通るコードを、clang の警告で埋めないため。警告の基準は MSVC（/W4 /WX）に置く。

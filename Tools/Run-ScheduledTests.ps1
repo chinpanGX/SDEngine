@@ -18,7 +18,7 @@
 #      judged. The first run only records. Not the reference adapter, or exit code 5: SKIP, nothing recorded.
 #   4. Commit the image candidates on scheduled-tests and merge the branch into main (git merge --no-ff).
 #      A conflict is aborted, so main is never left in a merge. A merge that did not happen is tried again next run.
-#   5. Each FAIL gets a row in the task list in main (docs/notes, not committed: the progress role commits it),
+#   5. Each FAIL gets a row in the task list in main (work\notes, the nested repository; not committed: the progress role commits it there),
 #      unless an open row with the same name is there.
 # Results: <this repository>\Build\scheduled-results.txt (merges tested, FAIL lines, image summary, last line SCHEDULED <word>).
 # The task runs in the logged-on session (the GPU and the UI automation need the desktop), so Editor windows open.
@@ -217,7 +217,7 @@ try {
 
     if ($fails.Count -gt 0) {
         Say "== 5. task list rows ($($fails.Count) FAIL)"
-        $listPath = Join-Path $repo "docs\notes\$jaTaskList"
+        $listPath = Join-Path $repo "work\notes\$jaTaskList"
         $existing = @(Get-Content -LiteralPath $listPath -Encoding utf8)
         $source = "$jaSourceOpen$(Get-Date -Format 'yyyy-MM-dd'), $($head.Substring(0, 8))$jaSourceClose"
         foreach ($f in $fails) {
