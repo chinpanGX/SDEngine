@@ -4,7 +4,7 @@ export const meta = {
   whenToUse: '/run-plan の進める役が、要件ごと、またはまとめてレビューのときに呼ぶ。args: { ids, worktree, note }',
   phases: [
     { title: '準備', detail: '続きの判定、下調べ（Sonnet）' },
-    { title: '実装', detail: '実装と直し（Fable）' },
+    { title: '実装', detail: '実装と直し（Fable。易の実装は Opus）' },
     { title: '検証', detail: '受け入れ条件のテスト（Haiku）' },
     { title: 'コミット', detail: '状態の欄とコミット（Haiku）' },
     { title: 'レビュー', detail: 'コードレビュー（Opus）' },
@@ -120,15 +120,15 @@ function commit(label, message, statuses, allowEmpty) {
     `${n + 3} の出力の最後の行（短いハッシュ）だけ`)
 }
 
-// ---- 実装者（Fable）。引き継ぎは 3 回まで ----
-async function implement(id, kind, note) {
+// ---- 実装者（Fable。下調べが易とした要件の実装だけ Opus。D-PH-79）。引き継ぎは 3 回まで ----
+async function implement(id, kind, note, model) {
   let n = note
   const out = { selfResolved: [], title: '' }
   for (let handoffs = 0; ; handoffs++) {
     const r = await agent(
       `要件 ID: ${id}\nworktree: ${WT}\n種類: ${kind}\n補足: ${n}\n\n` +
       '報告は StructuredOutput で返す（エージェントの説明の「報告」の表）。',
-      { agentType: 'sd-implementer', schema: IMPL_SCHEMA, phase: '実装', label: `${kind}:${id}${handoffs ? ` 続き${handoffs}` : ''}` })
+      { agentType: 'sd-implementer', schema: IMPL_SCHEMA, phase: '実装', label: `${kind}:${id}${handoffs ? ` 続き${handoffs}` : ''}`, ...(model ? { model } : {}) })
     if (!r) throw new Error(`中断: ${kind}のサブエージェントが返事を返さなかった`)
     out.selfResolved.push(...r.selfResolved.filter(s => s.trim()))
     if (r.title.trim()) out.title = r.title.trim()
@@ -223,11 +223,15 @@ async function reviewStep(ctx, hash) {
 }
 
 // ---- 要件 1 件（手順 0〜7） ----
+// 振り分けを続けるかを後で決めるため、実装に使ったモデルをコミットに残す（D-PH-79）
+const modelLines = ctx => ctx.model ? [`実装のモデル: ${ctx.model === 'opus' ? 'Opus（易）' : 'Fable（難）'}`] : []
+
 async function runOne(id) {
   const ctx = { id, selfResolved: [] }
-  const st = await ops(`start:${id}`, run1(`-Action start -Id ${id}`), '出力の `dirty=<数> brief=<True か False>` の 1 行')
+  const st = await ops(`start:${id}`, run1(`-Action start -Id ${id}`), '出力の `dirty=<数> brief=<True か False> easy=<True か False>` の 1 行')
   const dirty = Number((st.match(/dirty=(\d+)/) || [])[1] || 0) > 0
   const hasBrief = /brief=True/i.test(st)
+  let easy = /easy=True/i.test(st)
   const fixNote = (NOTE.match(/直す内容[:：]\s*([\s\S]*)/) || [])[1]
 
   let title = ''
@@ -245,9 +249,13 @@ async function runOne(id) {
       const b = await agent(`要件 ID: ${id}\nworktree: ${WT}`, { agentType: 'sd-brief', phase: '準備', label: `brief:${id}` })
       if (!b) throw new Error('中断: 下調べのサブエージェントが返事を返さなかった')
       const c = String(b).trim().split('\n').pop().split('|').map(s => s.trim())
-      if (c.length >= 4 && c[3] !== 'なし') cautions = c[3]
+      easy = c[3] === '易'
+      const ca = c.slice(4).join(' | ')
+      if (ca && ca !== 'なし') cautions = ca
     }
-    const im = await implement(id, '実装', `${NOTE}${cautions ? `\n下調べの気をつける所: ${cautions}` : ''}`)
+    // 易の実装だけ Opus。直しは Fable（エージェントの既定）に上げる（D-PH-79）
+    ctx.model = easy ? 'opus' : 'fable'
+    const im = await implement(id, '実装', `${NOTE}${cautions ? `\n下調べの気をつける所: ${cautions}` : ''}`, easy ? 'opus' : undefined)
     ctx.selfResolved.push(...im.selfResolved); title = im.title
     if (im.stopped) return line(id, '判断が要る', null, im.stopped)
     if (im.gaveUp) ctx.gaveUp = im.gaveUp
@@ -262,7 +270,7 @@ async function runOne(id) {
   }
   if (ctx.gaveUp) {
     const reason = `直せなかった: ${ctx.gaveUp}`
-    const h = await commit(`wip:${id}`, [`作りかけ: ${id}`, '', id, ...(v ? [`動作検証: ${oneLine(v.summary)}`] : []), reason, ...selfLines(ctx)].join('\n'),
+    const h = await commit(`wip:${id}`, [`作りかけ: ${id}`, '', id, ...(v ? [`動作検証: ${oneLine(v.summary)}`] : []), reason, ...modelLines(ctx), ...selfLines(ctx)].join('\n'),
       [{ id, status: '実装済み・未検証', note: reason }])
     return line(id, '実装済み・未検証', h, reason)
   }
@@ -273,6 +281,7 @@ async function runOne(id) {
     title || `${id} を作った`, '',
     id,
     `動作検証: ${oneLine(v.summary)}`,
+    ...modelLines(ctx),
     ...selfLines(ctx),
     `レビュー待ち: ${id}`,
   ].join('\n'), [{ id, status: ctx.status, note: v.summary }])

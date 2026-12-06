@@ -5,7 +5,7 @@
 # Actions and output (stdout):
 #   snapshot                        HASH=<40 hex>: a stash commit of the working tree (the tree does not change), or HEAD when clean
 #   changed -Since <hash>           files changed since <hash> plus untracked files, one per line
-#   start -Id <ID>                  dirty=<lines of git status --porcelain> brief=<True|False: Build\brief\<ID>.md exists>
+#   start -Id <ID>                  dirty=<lines of git status --porcelain> brief=<True|False: Build\brief\<ID>.md exists> easy=<True|False: the brief says difficulty easy>
 #   find-commits -Id <A,B,...>      "<ID> <short hash>" per ID: the newest commit in main..HEAD with a "review wait: <ID>" line,
 #                                   or "<ID> nashi" (written in Japanese) when there is none
 #   commit -MessageFile <path> [-AllowEmpty]
@@ -57,8 +57,11 @@ switch ($Action) {
     'start' {
         if (-not $Id) { Stop-Ops '-Id is required.' 2 }
         $dirty = @(Invoke-Git status --porcelain | Where-Object { "$_".Trim() }).Count
-        $brief = Test-Path -LiteralPath (Join-Path $WorkTree "Build\brief\$Id.md")
-        Write-Output "dirty=$dirty brief=$brief"
+        $briefPath = Join-Path $WorkTree "Build\brief\$Id.md"
+        $brief = Test-Path -LiteralPath $briefPath
+        # The brief has the line "<nan-i-do>: <i>" (U+96E3 U+6613 U+5EA6: U+6613) when it is easy.
+        $easy = $brief -and ((Get-Content -LiteralPath $briefPath -Raw -Encoding utf8) -match '(?m)^\u96e3\u6613\u5ea6: \u6613\s*$')
+        Write-Output "dirty=$dirty brief=$brief easy=$easy"
     }
     'find-commits' {
         $ids = @($Id -split '[,\s]+' | Where-Object { $_ })

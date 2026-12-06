@@ -72,7 +72,7 @@ paths:
 | 進める役 | Claude Code（Opus 5.5） | 通常 | — | — |
 | 要件 1 件の流れ（D-PH-73） | Workflow の `sd-requirement`（スクリプト。モデルは使わない）。要件ごとに 1 回 | — | 要件の ID、worktree、note | — |
 | 下調べ（D-PH-39） | `sd-brief`（Sonnet 5.5）。Workflow が、実装の前に 1 回だけ起こす | 通常 | 要件の ID、worktree | — |
-| 実装と直し | `sd-implementer`（Fable 5.2。D-PH-71）。Workflow が、実装と直しのたびに新しく起こす | 通常 | 種類（impl / fix）、要件の ID、worktree、補足 | — |
+| 実装と直し | `sd-implementer`（Fable 5.2。D-PH-71）。下調べが「易」とした要件の実装（impl）だけ Opus 5.5 で、直し（fix）は Fable 5.2（D-PH-79）。Workflow が、実装と直しのたびに新しく起こす | 通常 | 種類（impl / fix）、要件の ID、worktree、補足 | — |
 | 動作検証 | `sd-verifier`（Haiku 5.5。D-PH-74）。Workflow が起こす | 通常 | 要件の受け入れ条件、コミット | 実装の経緯、実装者の「動いた」という判断 |
 | コードレビュー | `sd-reviewer`（Opus 5.5。D-PH-67）。Workflow が起こす | 通常 | 差分の範囲、検証結果 | 実装の経緯 |
 | git と状態の欄の操作 | `sd-ops`（Haiku 5.5。D-PH-72）。Workflow が起こす | 通常 | 決まった手順（コミット、スナップショット、状態の欄） | — |
