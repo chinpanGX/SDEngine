@@ -1,0 +1,92 @@
+# Tools/New-EditorPackage.ps1 を、一時フォルダに作った小さなリポジトリと、偽の Build/bin/Release で動かし、次を確かめる。
+#   - SDEngine-Editor-<コミットの短いハッシュ>/ と、同じ名前の zip ができる
+#   - ProtocolGen、.lib、.exp は入らず、サブフォルダのファイルは入る
+#   - ARM64 でないネイティブの dll があれば、終了コード 1 で、一式を作らない（.NET の dll は CPU を問わないので通す）
+# 本物の Build/ には触らない。
+# 実行: pwsh -NoProfile -File Tests/Check-EditorPackage.ps1
+# 終了コード: 0 = 通った、1 = 食い違いがあった
+$ErrorActionPreference = 'Stop'
+$script = Join-Path (Split-Path -Parent $PSScriptRoot) 'Tools/New-EditorPackage.ps1'
+$repo = Join-Path ([System.IO.Path]::GetTempPath()) ("editor-package-check-" + [guid]::NewGuid().ToString('N'))
+$bin = Join-Path $repo 'Build/bin/Release'
+$errors = [System.Collections.Generic.List[string]]::new()
+
+function Assert-True([bool]$Ok, [string]$Message) { if (-not $Ok) { $errors.Add($Message) } }
+
+# 見出しだけの PE を書く。Machine に CPU、Managed で CLR の見出しの場所を 0 以外にする
+function Write-Pe([string]$Rel, [uint16]$Machine, [switch]$Managed) {
+    $b = [byte[]]::new(0x200)
+    $b[0] = 0x4D; $b[1] = 0x5A
+    [BitConverter]::GetBytes([int32]0x40).CopyTo($b, 0x3C)
+    $b[0x40] = 0x50; $b[0x41] = 0x45
+    [BitConverter]::GetBytes($Machine).CopyTo($b, 0x44)
+    [BitConverter]::GetBytes([uint16]0x20b).CopyTo($b, 0x58)
+    if ($Managed) { [BitConverter]::GetBytes([uint32]0x2000).CopyTo($b, 0x58 + 112 + 14 * 8) }
+    $path = Join-Path $bin $Rel
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path)
+    [System.IO.File]::WriteAllBytes($path, $b)
+}
+function Write-Text([string]$Rel) {
+    $path = Join-Path $bin $Rel
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path)
+    [System.IO.File]::WriteAllText($path, 'x')
+}
+
+try {
+    $null = New-Item -ItemType Directory -Path $repo
+    & git -C $repo init -q -b main
+    & git -C $repo config user.name check
+    & git -C $repo config user.email check@example.invalid
+    & git -C $repo config core.hooksPath (Join-Path $repo '.nohooks')
+    [System.IO.File]::WriteAllText((Join-Path $repo 'a.txt'), 'a')
+    & git -C $repo add a.txt
+    & git -C $repo commit -q -m 初め
+    if ($LASTEXITCODE -ne 0) { throw '一時のリポジトリの最初のコミットに失敗した' }
+    $hash = (& git -C $repo rev-parse --short HEAD).Trim()
+
+    Write-Pe 'Runtime.exe' 0xAA64
+    Write-Pe 'D3D12/D3D12Core.dll' 0xAA64
+    Write-Pe 'Editor.exe' 0xAA64
+    Write-Pe 'Editor.dll' 0x014C -Managed
+    Write-Pe 'ProtocolGen.exe' 0x8664
+    Write-Text 'Runtime.pdb'
+    Write-Text 'Runtime.lib'
+    Write-Text 'Runtime.exp'
+    Write-Text 'ProtocolGen.dll'
+    Write-Text 'Layout/Default.xml'
+
+    $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
+    Assert-True ($LASTEXITCODE -eq 0) "ARM64 だけの一式で失敗した（終了コード $LASTEXITCODE）: $($out -join ' / ')"
+    $dest = Join-Path $repo "Build/dist/SDEngine-Editor-$hash"
+    $zip = "$dest.zip"
+    Assert-True (Test-Path -LiteralPath $dest) "フォルダが無い: $dest"
+    Assert-True (Test-Path -LiteralPath $zip) "zip が無い: $zip"
+    if (Test-Path -LiteralPath $zip) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $z = [System.IO.Compression.ZipFile]::OpenRead($zip)
+        try { $entries = @($z.Entries | ForEach-Object { $_.FullName -replace '\\', '/' } | Sort-Object) } finally { $z.Dispose() }
+        $want = @('D3D12/D3D12Core.dll', 'Editor.dll', 'Editor.exe', 'Layout/Default.xml', 'Runtime.exe', 'Runtime.pdb')
+        Assert-True (($entries -join ',') -eq ($want -join ',')) "zip の中身が想定と違う: $($entries -join ', ')"
+    }
+
+    # x64 の dll が混ざったら、失敗して、古い一式も新しく作らない
+    Remove-Item -LiteralPath $dest, $zip -Recurse -Force
+    Write-Pe 'Bad.dll' 0x8664
+    $out = & pwsh -NoProfile -File $script -WorkTree $repo -NoBuild -NoSmoke 2>&1
+    Assert-True ($LASTEXITCODE -eq 1) "x64 の dll で終了コードが 1 でない（$LASTEXITCODE）"
+    Assert-True ((($out | ForEach-Object { "$_" }) -join "`n") -match 'Bad\.dll \(8664\)') "x64 の dll の名前が出ていない: $($out -join ' / ')"
+    Assert-True (-not (Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $zip)) 'x64 の dll があるのに一式を作った'
+}
+catch {
+    $errors.Add("例外: $($_.Exception.Message)")
+}
+finally {
+    if (Test-Path -LiteralPath $repo) { Remove-Item -LiteralPath $repo -Recurse -Force }
+}
+
+if ($errors.Count -gt 0) {
+    $errors | ForEach-Object { Write-Output "FAIL: $_" }
+    exit 1
+}
+Write-Output 'OK: New-EditorPackage.ps1 がハッシュの名前で一式と zip を作り、除くファイルを除き、ARM64 でない dll で失敗した'
+exit 0

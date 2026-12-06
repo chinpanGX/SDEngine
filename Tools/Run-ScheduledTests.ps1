@@ -13,6 +13,7 @@
 #      (Test-HeapAllocations.ps1, Release), the GPU time of test_sponza at 1080p (Release) against the previous run,
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
 #      All of them run even when one fails.
+#      When both RunTests pass, New-EditorPackage.ps1 -NoBuild packs the Release output into Build\dist of this repository.
 #      GPU time: FAIL when the frame or a pass is slower than the previous run x scheduled_gpu_time_regression
 #      (Tests\tolerances.json). Passes under scheduled_gpu_time_min_ms in the previous run and culled passes are not
 #      judged. The first run only records. Not the reference adapter, or exit code 5: SKIP, nothing recorded.
@@ -117,6 +118,16 @@ try {
         $lines | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("RunTests $($r.Config): $($Matches[1])") }
         if (-not ($lines -match '^RESULT: PASS') -and -not ($lines -match '^\[FAIL\]')) { $fails.Add("RunTests $($r.Config): no RESULT line") }
     }
+
+    # Package the editor only from a main that passed Debug and Release; the Release run above left Build/bin/Release.
+    if (-not ($fails | Where-Object { $_ -like 'RunTests *' })) {
+        Say '== 2. New-EditorPackage.ps1 (Release build from the run above)'
+        $pkgOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\New-EditorPackage.ps1') -WorkTree $wt -NoBuild -OutDir (Join-Path $repo 'Build\dist') 2>&1 | ForEach-Object { "$_" })
+        $pkgCode = $LASTEXITCODE
+        $pkgOut | Where-Object { $_ -match '^(OK|FAIL):' } | ForEach-Object { Say $_ }
+        if ($pkgCode -ne 0) { $fails.Add("Package: $(@($pkgOut -match '^FAIL:')[0] ?? "exit code $pkgCode")") }
+    }
+    else { Say '== 2. New-EditorPackage.ps1 skipped (RunTests failed)' }
 
     Say '== 2. Test-HeapAllocations.ps1 -Configuration Release'
     $heapOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\Test-HeapAllocations.ps1') -Configuration Release -WorkTree $wt 2>&1 | ForEach-Object { "$_" })
