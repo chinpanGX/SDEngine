@@ -14,7 +14,7 @@ namespace SDEngine.Editor.Core.Prefab;
 /// Prefab Mode。Prefab を開いている間は、シーンの中身、Undo の履歴、選択を退避し、同じドキュメントに Prefab の中身を入れる
 /// （ドキュメントを見ている Hierarchy、Inspector、Scene View が、そのまま Prefab を編集できる）。戻ると、退避したものを戻す。
 /// Prefab を書いたあとに戻るときは、シーンのインスタンスを今の Prefab から作り直す（そのとき、シーンの Undo の履歴は捨てる）。
-/// 自動保存が入なら変更のたびに書き、切なら <see cref="Save"/> で書く。保存していない変更を残して閉じるときは、確認を出す。
+/// 変更のたびに Prefab のファイルを書く（保存していない変更は残らない）。書けなかった変更が残っているときは、閉じない。
 /// </summary>
 public sealed class PrefabStage : ObservableObject
 {
@@ -25,29 +25,24 @@ public sealed class PrefabStage : ObservableObject
     private readonly SelectionService _selection;
     private readonly AssetDatabase _database;
     private readonly SchemaDocument _schema;
-    private readonly IUnsavedChangesPrompt _prompt;
     private readonly Action<string>? _warn;
     private readonly List<Frame> _frames = [];
     private readonly RelayCommand _backCommand;
-    private readonly RelayCommand _saveCommand;
     private IReadOnlyList<PrefabBreadcrumb> _breadcrumbs = [];
-    private bool _autoSave = true;
     private bool _swapping;
     private int _writeCount;
 
     public PrefabStage(
         SceneDocument document, UndoStack undo, SelectionService selection, AssetDatabase database, SchemaDocument schema,
-        IUnsavedChangesPrompt prompt, Action<string>? warn = null)
+        Action<string>? warn = null)
     {
         _document = document;
         _undo = undo;
         _selection = selection;
         _database = database;
         _schema = schema;
-        _prompt = prompt;
         _warn = warn;
         _backCommand = new RelayCommand(() => Close(), () => IsOpen);
-        _saveCommand = new RelayCommand(() => Save(), () => IsOpen);
         CloseToCommand = new RelayCommand<PrefabBreadcrumb>(crumb =>
         {
             if (crumb is not null)
@@ -65,19 +60,6 @@ public sealed class PrefabStage : ObservableObject
     /// <summary>Prefab のファイルを書いたあとに出す。引数は絶対パス。</summary>
     public event Action<string>? FileWritten;
 
-    /// <summary>入のときは、変更のたびに Prefab のファイルを書く。</summary>
-    public bool AutoSave
-    {
-        get => _autoSave;
-        set
-        {
-            if (SetProperty(ref _autoSave, value))
-            {
-                AutoSaveIfNeeded();
-            }
-        }
-    }
-
     public bool IsOpen => _frames.Count > 0;
 
     /// <summary>開いている Prefab の名前（拡張子なし）。開いていなければ null。</summary>
@@ -89,15 +71,12 @@ public sealed class PrefabStage : ObservableObject
     /// <summary>1 段戻る。</summary>
     public IRelayCommand BackCommand => _backCommand;
 
-    /// <summary>開いている Prefab を書く。</summary>
-    public IRelayCommand SaveCommand => _saveCommand;
-
     /// <summary>パンくずリストの段まで戻る（今の段なら何もしない）。</summary>
     public IRelayCommand<PrefabBreadcrumb> CloseToCommand { get; }
 
     /// <summary>
     /// Prefab を開く（Project のダブルクリック、Open Prefab）。引数はプロジェクトのパス。ほかの Prefab を開いていたら、先にシーンまで閉じる
-    /// （保存の確認を取り消したら false）。読めなかったときは、警告を出して false。
+    /// （書けなかった変更が残っていて閉じられなければ false）。読めなかったときは、警告を出して false。
     /// </summary>
     public bool Open(string path)
     {
@@ -168,13 +147,13 @@ public sealed class PrefabStage : ObservableObject
         return true;
     }
 
-    /// <summary>1 段戻る。開いていない、確認で取り消した、保存できなかったときは false。</summary>
+    /// <summary>1 段戻る。開いていない、保存できなかったときは false。</summary>
     public bool Close()
     {
         return IsOpen && CloseTo(_frames.Count - 1);
     }
 
-    /// <summary>シーンまで戻る。開いていなければ何もせず true。取り消したときは false。</summary>
+    /// <summary>シーンまで戻る。開いていなければ何もせず true。保存できなかったときは false。</summary>
     public bool CloseAll()
     {
         return CloseTo(0);
@@ -220,13 +199,11 @@ public sealed class PrefabStage : ObservableObject
         {
             return false;
         }
-        if (_document.IsDirty)
+        // 書けなかった変更が残っていれば書き直す。それでも書けなければ、閉じると変更が消えるので閉じない。
+        if (_document.IsDirty && !Save())
         {
-            var choice = _prompt.Ask(_document.DisplayName, []);
-            if (choice == UnsavedChoice.Cancel || (choice == UnsavedChoice.Save && !Save()))
-            {
-                return false;
-            }
+            _warn?.Invoke($"Prefab を保存できなかったので閉じない: {_document.DisplayName}");
+            return false;
         }
 
         // 先に段を外す（Hierarchy は、中身が替わった通知で、開いているかを見る）。
@@ -276,7 +253,7 @@ public sealed class PrefabStage : ObservableObject
     // ドラッグの間（Undo のトランザクションの間）は書かず、終わったときに書く。
     private void AutoSaveIfNeeded()
     {
-        if (IsOpen && _autoSave && !_swapping && !_undo.IsTransactionOpen && _document.IsDirty)
+        if (IsOpen && !_swapping && !_undo.IsTransactionOpen && _document.IsDirty)
         {
             Save();
         }
@@ -295,7 +272,6 @@ public sealed class PrefabStage : ObservableObject
         OnPropertyChanged(nameof(CurrentName));
         OnPropertyChanged(nameof(Breadcrumbs));
         _backCommand.NotifyCanExecuteChanged();
-        _saveCommand.NotifyCanExecuteChanged();
         Changed?.Invoke();
     }
 

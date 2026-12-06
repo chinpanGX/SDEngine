@@ -235,7 +235,7 @@ public partial class MainWindow : Window
         _sceneFiles.Failed += ReportSceneError;
         _sceneFiles.SceneReplaced += (_, _) => _sync.RequestFullResync(SyncReason.SceneOpen);
         // Prefab Mode: 開いている間は、シーンを退避して、同じドキュメントに Prefab の中身を入れる。開閉のたびに、ランタイムへ全体を送り直す。
-        var prefabStage = database is null ? null : new PrefabStage(Scene, UndoStack, Selection, database, schema, dialogs, WriteWarning);
+        var prefabStage = database is null ? null : new PrefabStage(Scene, UndoStack, Selection, database, schema, WriteWarning);
         if (prefabStage is not null)
         {
             prefabStage.Changed += () => _sync.RequestFullResync(SyncReason.SceneOpen);
