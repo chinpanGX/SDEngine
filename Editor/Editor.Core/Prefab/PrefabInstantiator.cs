@@ -19,6 +19,9 @@ public sealed class PrefabInstantiator(
 {
     private const string Extension = ".prefab";
 
+    // ドラッグの間に何度も検査するので、中の Prefab の一覧をファイルの更新時刻が変わるまで使い回す。
+    private readonly PrefabNestingCache _nesting = new(guid => FullPathOf(database, guid), ReadText);
+
     /// <summary>パスが Prefab のファイルか（拡張子で決める）。</summary>
     public static bool IsPrefabPath(string path)
     {
@@ -62,7 +65,7 @@ public sealed class PrefabInstantiator(
     /// </summary>
     public bool CanPlace(string guid)
     {
-        return OpenPrefab() is not { } open || !PrefabDependencyGraph.WouldCreateCycle(open, guid, ReadText);
+        return OpenPrefab() is not { } open || !PrefabDependencyGraph.WouldCreateCycle(open, guid, _nesting.NestedOf);
     }
 
     // Prefab Mode は、開いた Prefab のパスをドキュメントに入れる。シーンを開いている間は null。
@@ -74,16 +77,18 @@ public sealed class PrefabInstantiator(
             : null;
     }
 
-    // 輪の検査のための読み方。引けない、読めない Prefab は、中に何も持たないものとして扱う（置くときの読み込みが、改めて断る）。
-    private string? ReadText(string guid)
+    // 輪の検査のための GUID からフルパスの引き方。引けない Prefab は、中に何も持たないものとして扱う。
+    private static string? FullPathOf(AssetDatabase database, string guid)
     {
-        if (!AssetGuid.TryParse(guid, out var id) || !database.TryGetPath(id, out var path))
-        {
-            return null;
-        }
+        return AssetGuid.TryParse(guid, out var id) && database.TryGetPath(id, out var path) ? database.FullPath(path) : null;
+    }
+
+    // 輪の検査のための読み方。読めない Prefab は、中に何も持たないものとして扱う（置くときの読み込みが、改めて断る）。
+    private static string? ReadText(string fullPath)
+    {
         try
         {
-            return File.ReadAllText(database.FullPath(path));
+            return File.ReadAllText(fullPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
