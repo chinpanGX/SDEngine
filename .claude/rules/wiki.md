@@ -8,14 +8,14 @@ paths:
 
 - **最初に [work/index.md](../../work/index.md) を読む。** そこから、必要なファイルだけを開く。docs 全体を読まない。
 - **`1次情報/草案/` は変更しない。`1次情報/` のほかのファイルは追記だけ**（D-DOC-04）。新しい決定は `1次情報/決定記録.md` に足す。詳しくは [documents.md](documents.md)。
-- **`index.md` は生成物。** 手で書き換えない。更新は `pwsh -NoProfile -File Tools/Docs/Update-DocsIndex.ps1`。
+- **`index.md` は生成物。** 要件ごとの作業の計画は載せない（まとまりのファイルの表から辿る。D-DOC-129）。手で書き換えない。更新は `pwsh -NoProfile -File Tools/Docs/Update-DocsIndex.ps1`。
 - **`log.md` は作らない。** 変更の履歴は git log から読む: `pwsh -NoProfile -File Tools/Docs/Get-DocsLog.ps1`（`-Count`、`-Path`、`-Since`、`-Grep`、`-Files`、`-Body`）。
 - **実装計画の進み具合と次の要件は、ファイルを読まずにスクリプトで出す:** `pwsh -NoProfile -File Tools/Docs/Get-PlanStatus.ps1`（`-All` で着手済みと保留の一覧も出す）。
 - **実装計画の状態の欄は、まとまりのファイルを読まずに、スクリプトで書き換える:** `pwsh -NoProfile -File Tools/Docs/Set-PlanStatus.ps1 -Id <要件 ID> -Status <状態> [-Note <補足に足す文>] [-Root <worktree>]`（補足の終わりに 1 文を足す。要件が 1 行に決まらなければ何も書かない）。
 - **作業の計画の「確認したいこと」は、スクリプトで一覧にする:** `pwsh -NoProfile -File Tools/Docs/Get-PlanQuestions.ps1`（`-Group 02` でまとまりを絞る、`-Summary` で件数だけ）。
 - **今すぐ作れる要件（先に要るものがそろった「未着手」）は、スクリプトで出す:** `pwsh -NoProfile -File Tools/Docs/Get-PlanReady.ps1 -Root <worktree> [-Group <番号>] [-Exclude <ID>,...]`（D-PH-34）。「先に要るもの」の節が無い作業の計画は、本文で表の前にある ID を先に要るものとみなす。
 - **同じソースファイルを変える未着手の要件（作業の単位。D-PH-56）は、スクリプトで出す:** `pwsh -NoProfile -File Tools/Docs/Get-PlanFileOverlap.ps1 [-Group <番号>] [-Id <要件 ID>] [-AllStates] [-IncludeRegistration] [-Markdown <出力先>]`。作業の計画の「作るファイルとクラス」の表のファイルの列を、略記を展開してフルパスで突き合わせる。登録のファイル（`main.cpp` など）は既定で数えず、まとまりをまたぐものに印を付ける。実装計画の作るファイルを変えたら実行し、まとまりの「作業の単位」の節と合っているかを確かめる。
-- **作る順番の整合性は、スクリプトで調べる:** `pwsh -NoProfile -File Tools/Docs/Test-PlanOrder.ps1`。作業の計画の「先に要るもの」の要件が表で前にあるか（D-PH-14。互いに依存する組の D-PH-16 と、前で最小の形を作る D-PH-17 と断った行は除く）と、表と作業の計画のファイルが 1 対 1 かを調べる。実装計画の順番や「先に要るもの」を変えたら実行する。
+- **作る順番の整合性は、スクリプトで調べる:** `pwsh -NoProfile -File Tools/Docs/Test-PlanOrder.ps1`。作業の計画の「先に要るもの」の要件が表で前にあるか（D-PH-14。互いに依存する組の D-PH-16 と、前で最小の形を作る D-PH-17 と断った行は除く）と、表と作業の計画のファイルが 1 対 1 かを調べる（検証済みと承認済みの要件は、作業の計画が無くてよい。D-DOC-129）。実装計画の順番や「先に要るもの」を変えたら実行する。
 - **画像テストの基準画像を Obsidian で並べて見る:** `pwsh -NoProfile -File Tools/Docs/Update-ImageReview.ps1`。`main` とすべての worktree の `Tests/Images` を `work/reviews/`（生成物。Git に入れない）に集め、`work/reviews/画像の承認.md` に並べる。承認は `Tests/Images/manifest.json` の `approved`。
 - **ビジュアルテストの組（Off・On・調整）を Obsidian で横に並べて見る:** `pwsh -NoProfile -File Tools/Docs/Update-VisualReview.ps1 [-Root <worktree>]`。`Tests/Images/Visual` の組を `work/reviews/visual/`（生成物。Git に入れない）に写し、`work/reviews/ビジュアルテストの承認.md` に、機能、項目の順で、VRT と応答の検査の判定と並べる。承認は組ごとで、`Tests/Images/Visual/manifest.json` の `approved`。応答の検査が FAIL の組には、承認できない印が付く。
 - **docs を変えたら、コミットの前に、次の 2 つを実行する。**

@@ -6,7 +6,7 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 1. [.claude/rules/development-rules.md](.claude/rules/development-rules.md): 開発の進め方（実装、動作検証、レビューの順、セッションの分担、禁止事項）
 2. [.claude/rules/project-structure.md](.claude/rules/project-structure.md): プロジェクト構成と依存の向き
-3. `work/1次情報/決定記録.md` と `work/1次情報/草案/03_decisions.md`（確定事項。決定記録が新しい）、`work/未確定事項/`（未確定事項）。草案は変更しない（`.claude/rules/documents.md`）
+3. 確定事項の正は `work/仕様書/` とルール。決定の根拠は `work/1次情報/決定記録.md` と `work/1次情報/草案/03_decisions.md`（決定記録が新しい）にあるが、全文は読まず、ID や言葉で探して（`rg`）要る行だけを読む（D-DOC-129）。未確定事項は `work/未確定事項/`。草案は変更しない（`.claude/rules/documents.md`）
 
 確定していない決定や、docs の食い違いに当たったら、実装せずに報告する。
 

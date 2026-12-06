@@ -3,6 +3,7 @@
 # 調べること（D-PH-14: どの要件も、それより前の要件だけで作れて確かめられる順に並べる）:
 #   - 作業の計画の「先に要るもの」に書いた要件 ID が、表でその要件より前にあるか。
 #   - まとまりの表の要件と、作業の計画のファイル（<番号>_<名前>/<ID>.md）が 1 対 1 か。
+#     状態が「検証済み」か「承認済み」の要件は、作業の計画を消してよい（D-DOC-129）。
 # 00（全体を通して守るもの）と 99（人の確認）は順番を持たないので、前後の判定に使わない。
 # 1 つでも見つかれば、終了コード 1。
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,7 @@ $idRe = '\b(?:FR-[A-Z]+-\d+(?:-[A-Z]+)?|NFR-\d+)\b'
 # 表の順番（まとまりの番号と行）
 $order = @{}
 $groupOf = @{}
+$done = @{}
 $position = 0
 foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Where-Object { $_.Name -match '^\d{2}_' } | Sort-Object Name)) {
     $num = $f.Name.Substring(0, 2)
@@ -23,6 +25,7 @@ foreach ($f in (Get-ChildItem -LiteralPath $planDir -File -Filter *.md | Where-O
         if ($l -notmatch $rowRe) { continue }
         $id = $Matches.id
         $groupOf[$id] = $f.BaseName
+        if ($l -match '\|\s*(検証済み|承認済み)\s*\|\s*$') { $done[$id] = $true }
         if ($num -notin '00', '99') { $order[$id] = $position++ }
     }
 }
@@ -40,7 +43,7 @@ foreach ($dir in (Get-ChildItem -LiteralPath $planDir -Directory | Where-Object 
     }
 }
 foreach ($id in $groupOf.Keys) {
-    if (-not $planFiles.ContainsKey($id)) { $problems.Add("作業の計画のファイルが無い: $id（$($groupOf[$id])）") }
+    if (-not $planFiles.ContainsKey($id) -and -not $done.ContainsKey($id)) { $problems.Add("作業の計画のファイルが無い: $id（$($groupOf[$id])）") }
 }
 
 # 「先に要るもの」の要件が前にあるか

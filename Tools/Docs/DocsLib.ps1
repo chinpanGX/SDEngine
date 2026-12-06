@@ -196,6 +196,8 @@ function Build-DocsIndex {
             $rel = Get-RelPath $Root $_.FullName
             if ($s.Dir -eq '') { $rel -notmatch '/' } else { $rel.StartsWith($s.Dir + '/') }
         }
+        # 要件ごとの作業の計画は載せない。まとまりのファイルの表から辿る（D-DOC-129）
+        if ($s.Dir -eq '実装計画') { $files = $files | Where-Object { (Get-RelPath $Root $_.FullName) -notmatch '^実装計画/[^/]+/' } }
         if (-not $files) { continue }
         if ($s.Kind -in 'spec', 'pending') {
             $order = @('基盤', '描画', 'キャラクター', 'エディタ', '品質', '任意')
