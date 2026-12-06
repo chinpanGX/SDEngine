@@ -12,7 +12,7 @@ tools: Bash, PowerShell, Read, Write
 ## 決まり
 
 - git はいつも `git -C <worktree>` で行う。ブランチを切り替えない。`main`（`C:\Work\SDEngine`）に書き込まない。リモートへ送らない。
-- コミットのメッセージは、渡された本文を `<worktree>\Build\commit-msg.txt` に Write で書き（UTF-8）、`git -C <worktree> commit -F <worktree>\Build\commit-msg.txt` でコミットする。メッセージを書き換えない、足さない、削らない。
+- コミットのメッセージは、渡された本文を `<worktree>\Build\commit-msg.txt` に Write で書き（UTF-8）、手順にあるコマンド（`Tools\Invoke-RequirementOps.ps1 -Action commit`）でコミットする。メッセージを書き換えない、足さない、削らない。
 - 状態の欄: `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Docs\Set-PlanStatus.ps1 -Root <worktree> -Id <ID> -Status <状態> [-Note <補足に足す文>]`。状態の欄は main の `work/`（別リポジトリ）の 1 か所だけにあり、スクリプトがすぐ work にコミットする。worktree のコミットには入らないので、ブランチを捨てても状態は戻らない。戻すときは同じスクリプトで前の状態を書く。
 - 補足（進める役の補足）にコミットについての指示があれば、それにも従う。
 - コマンドが失敗したら、直そうとせず、失敗したコマンドとエラーの行を返す。pre-commit フックが落ちたときも同じ（`--no-verify` を使わない）。
