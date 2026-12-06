@@ -7,7 +7,7 @@
 - ビルドの対象は Arm64 だけ（D-ENV-14）。C++ は `vcvarsarm64.bat` を呼んでから `msbuild <.vcxproj> -p:Platform=ARM64`。C# は `dotnet build <.csproj>`。`dotnet build` は `.vcxproj` をビルドできない。
 - 検証の失敗を、テストの削除・skip、期待値・許容値・golden の書き換え、Debug Layer のメッセージ抑制で解決しない（`.claude/rules/development-rules.md` §2.2）。
 
-- 画像テストだけを回す: `pwsh -NoProfile -File Tools/Test-Images.ps1 [-WorkTree <worktree>] [-Filter <名前の正規表現>] [-RefreshCandidates]`（D-PH-69）。ビルドはしない。結果は `Build/image-results.txt`（PASS、FAIL、CHANGED、NEW、STALE、SKIP）、ログは `Build/image-log.txt`。FAIL（承認済みの画像の差、Debug Layer のメッセージ、異常終了）があれば終了コード 1。合否は平均絶対誤差と最大誤差を `Tests/tolerances.json` の許容値と比べる（D-TST-27）。
+- 画像テストだけを回す: `pwsh -NoProfile -File Tools/Test-Images.ps1 [-WorkTree <worktree>] [-Filter <名前の正規表現>] [-RefreshCandidates]`（D-PH-69）。ビルドはしない。結果は `Build/image-results.txt`（PASS、FAIL、CHANGED、NEW、STALE、SKIP）、ログは `Build/image-log.txt`。FAIL（承認済みの画像の差、Debug Layer のメッセージ、異常終了）があれば終了コード 1。始められないとき（`Runtime.exe` が無い、絞り込みに合う画像も Visual の項目も無い）は終了コード 2。合否は平均絶対誤差と最大誤差を `Tests/tolerances.json` の許容値と比べる（D-TST-27）。
 - 配るエディタの一式を作る: `pwsh -NoProfile -File Tools/New-EditorPackage.ps1 [-WorkTree <worktree>] [-OutDir <フォルダ>] [-NoBuild] [-NoSmoke]`（D-EDT-49）。Release、Arm64 でビルドし、`Build/dist/SDEngine-Editor-<コミットの短いハッシュ>/` と同じ名前の zip を作る。アセット、ProtocolGen、`.lib`、`.exp` は入れない。ARM64 でないネイティブの exe と dll があれば作らずに終了コード 1。一式のフォルダから `Runtime.exe --print-environment` と Editor.exe のメインウィンドウを確かめる。外へは上げない。自己検査は `Tests/Check-EditorPackage.ps1`（`RunTests.bat` の L1）。
 
 ## テストの絞り方と、全体を回すとき（D-PH-32、D-PH-33、D-PH-35）
