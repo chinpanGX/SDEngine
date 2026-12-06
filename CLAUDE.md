@@ -16,15 +16,17 @@ DX12 の C++23 ランタイム（`Runtime/`）と WPF の C# エディタ（`Edi
 
 作業のルールは [.claude/rules/](.claude/rules/)（Git に入れる）。`work/` は、SDEngine を clone したあとに、`work/README.md` の手順で別に clone する。worktree のセッションは、`Tools/Setup-WorktreeClaude.ps1` が main の `work/` を読めるようにする。
 
-| ファイル | 内容 | 読み込み |
+| ファイル | 内容 | 読み込み（`paths:` に合うファイルを触るとき。正は各ファイルの先頭） |
 |---|---|---|
 | [build-and-test.md](.claude/rules/build-and-test.md) | ビルドとテストのコマンド、完了の根拠、検証でやってはいけないこと | 常に |
 | [files-and-git.md](.claude/rules/files-and-git.md) | ブランチ、言語、文字コード、Git に入れないもの | 常に |
-| [documents.md](.claude/rules/documents.md) | 1次情報（草案は変更しない、決定記録は追記だけ）、仕様書、未確定事項、notes の役割。実装計画は仕様書から作る | 常に |
-| [wiki.md](.claude/rules/wiki.md) | docs の読み方（index.md から）、履歴は git log、docs を変えたときに実行するスクリプトと検査の内容、一括書き換えの手順 | 常に |
-| [spec-writing.md](.claude/rules/spec-writing.md) | 仕様書の書き方（冒頭の表、要件の表の列、ID、受け入れ条件、日付） | `work/仕様書/**`、`work/未確定事項/**` を触るとき |
-| [coding-style.md](.claude/rules/coding-style.md) | C++ の命名、エラー処理、整形、コメント | `Runtime/**` を触るとき |
-| [cpp-runtime.md](.claude/rules/cpp-runtime.md) | C++ の依存の向き、include、PCH | `Runtime/**` を触るとき |
-| [libraries.md](.claude/rules/libraries.md) | 利用ライブラリの一覧（版、使い道）、足し方と版の上げ方 | `External/**`、`*.props`、`packages.config`、`*.vcxproj`、`*.csproj` を触るとき |
-| [csharp-editor.md](.claude/rules/csharp-editor.md) | C# の層の分け方、NuGet、警告 | `Editor/**` を触るとき |
-| [batch-files.md](.claude/rules/batch-files.md) | `.bat` は ASCII だけで書く | `*.bat` を触るとき |
+| [development-rules.md](.claude/rules/development-rules.md) | 開発の進め方（実装、動作検証、レビューの順、役割、ブランチ）。`/run-plan` は最初に読む | `work/実装計画/**`、`.claude/skills/**`、`.claude/agents/**`、`.claude/workflows/**` |
+| [project-structure.md](.claude/rules/project-structure.md) | プロジェクト構成と依存の向き、ビルドの設定 | `Runtime/**`、`Editor/**`、`Tests/**`、`Assets/**`、`*.slnx`、`*.props`、`*.targets`、`*.vcxproj`、`*.csproj` |
+| [documents.md](.claude/rules/documents.md) | 1次情報（草案は変更しない、決定記録は追記だけ）、仕様書、未確定事項、notes の役割。実装計画は仕様書から作る | `work/**`、`Tools/Docs/**` |
+| [wiki.md](.claude/rules/wiki.md) | docs の読み方（index.md から）、履歴は git log、docs を変えたときに実行するスクリプトと検査の内容、一括書き換えの手順 | `work/**`、`Tools/Docs/**` |
+| [spec-writing.md](.claude/rules/spec-writing.md) | 仕様書の書き方（冒頭の表、要件の表の列、ID、受け入れ条件、日付） | `work/仕様書/**`、`work/未確定事項/**` |
+| [coding-style.md](.claude/rules/coding-style.md) | C++ の命名、エラー処理、整形、コメント | `Runtime/**`、`Tests/Runtime.Tests/**` |
+| [cpp-runtime.md](.claude/rules/cpp-runtime.md) | C++ の依存の向き、include、PCH | `Runtime/**`、`Tests/Runtime.Tests/**` |
+| [libraries.md](.claude/rules/libraries.md) | 利用ライブラリの一覧（版、使い道）、足し方と版の上げ方 | `External/**`、`.gitmodules`、`Cpp.*.props`、`Cpp.Packages.targets`、`Directory.Packages.props`、`NuGet.config`、`packages.config`、`*.vcxproj`、`*.csproj` |
+| [csharp-editor.md](.claude/rules/csharp-editor.md) | C# の層の分け方、NuGet、警告 | `Editor/**`、`Tests/Editor.Tests/**` |
+| [batch-files.md](.claude/rules/batch-files.md) | `.bat` は ASCII だけで書く | `*.bat`、`*.cmd` |

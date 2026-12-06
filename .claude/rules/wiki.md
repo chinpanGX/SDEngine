@@ -1,3 +1,9 @@
+---
+paths:
+  - "work/**"
+  - "Tools/Docs/**"
+---
+
 # docs を wiki として使う
 
 - **最初に [work/index.md](../../work/index.md) を読む。** そこから、必要なファイルだけを開く。docs 全体を読まない。

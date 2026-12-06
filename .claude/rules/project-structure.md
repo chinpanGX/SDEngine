@@ -1,3 +1,16 @@
+---
+paths:
+  - "*.slnx"
+  - "*.props"
+  - "*.targets"
+  - "**/*.vcxproj"
+  - "**/*.csproj"
+  - "Runtime/**"
+  - "Editor/**"
+  - "Tests/**"
+  - "Assets/**"
+---
+
 # プロジェクト構成
 
 | 項目 | 内容 |

@@ -1,3 +1,11 @@
+---
+paths:
+  - "work/実装計画/**"
+  - ".claude/skills/**"
+  - ".claude/agents/**"
+  - ".claude/workflows/**"
+---
+
 # 開発の進め方
 
 | 項目 | 内容 |
