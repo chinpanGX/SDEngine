@@ -22,8 +22,11 @@
 | `Tests/Images/Visual/mtoon/<項目>/` | `off.png`、`on.png`、`adjust.png`（候補） | 組の golden。承認は利用者が組ごとに行う（D-TST-26） |
 | `Tests/Images/Visual/manifest.json` | `mtoon/<項目>` のキー | 組の承認と GPU、ドライバ |
 | `Tests/tolerances.json` | 項目ごとの応答の閾値 | 最初は相対 5% の暫定値（D-TST-35） |
+| `Tools/Make-VisualMtoonVariants.ps1`（新規） | 派生のモデルを作るスクリプト | MToon の値は VRM の `.meta`（`vrmMaterialOverrides`）にしか持てないため、`.vrm` のハードリンクと上書きを持つ `.meta` を項目ごとに作る。シーンの `m_Mesh` と `m_Materials` の GUID を、項目の上書きで差し替える |
+| `Tools/Test-Images.ps1`（既存ファイルの変更） | 派生のモデルを作る呼び出し | 画像テストの前に `Make-VisualMtoonVariants.ps1` を呼ぶ |
+| `.gitignore`（既存ファイルの変更） | `Tests/Data/Generated/` | 派生のモデルは生成物。`--visual-item` の経路は `--asset-root` を `Tests/Data` からの相対でしか受けず、`Build/` の下を指せないため、`Tests/Data/Generated/Mtoon` に置く |
 
-コードは足さない（仕組みは「ビジュアルテストの仕組み」FR-VT-01）。項目の上書きに要るパラメータを、シーンのファイルか起動の引数で変えられないときは、その機能の要件の作り直しとして報告する。
+コードは足さない（仕組みは「ビジュアルテストの仕組み」FR-VT-01）。項目の上書きに要るパラメータを、シーンのファイルか起動の引数で変えられないときは、その機能の要件の作り直しとして報告する。MToon の値はシーンのファイルでも起動の引数でも変えられないため、利用者の判断（2026-12-06「認めてマージ」）で、上の派生のモデルの方式を認めた。シーンか引数で MToon の値を変えられるようにする作り直しは、タスク一覧に回した。作り直したら、このスクリプトと生成物を外す。
 
 ### 動作検証（受け入れ条件ごと）
 

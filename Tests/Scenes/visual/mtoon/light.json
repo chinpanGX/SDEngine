@@ -149,6 +149,15 @@
         "on",
         "adjust"
       ]
+    },
+    {
+      "region": "boundary",
+      "metric": "edge_pixel_count",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "expect": "unchanged"
     }
   ]
 }

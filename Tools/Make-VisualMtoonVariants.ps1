@@ -126,7 +126,9 @@ $items = @(
             @{ Name = 'adjust'; Scene = @((Light 'm_Intensity' 100), (Light 'm_Color' (Color 1 0.8 0.8))) });
         Responses = @(
             @{ region = 'lit'; metric = 'luminance_mean'; order = @('off', 'on', 'adjust') },
-            @{ region = 'lit'; metric = 'red_mean'; order = @('off', 'on', 'adjust') })
+            @{ region = 'lit'; metric = 'red_mean'; order = @('off', 'on', 'adjust') },
+            # 強さと色を変えても、セルの段の形（明暗の境目）は動かない。
+            @{ region = 'boundary'; metric = 'edge_pixel_count'; order = @('on', 'adjust'); expect = 'unchanged' })
     }
 )
 
@@ -246,7 +248,11 @@ foreach ($item in $items) {
             scene     = "$itemFolder/mtoon.scene"
             args      = @('--asset-root', ($outFolder -replace '^Tests/Data/', '')) + @($item.Args | Where-Object { $_ })
             variants  = @($variants)
-            responses = @($item.Responses | ForEach-Object { [ordered]@{ region = $_.region; metric = $_.metric; order = @($_.order) } })
+            responses = @($item.Responses | ForEach-Object {
+                    $response = [ordered]@{ region = $_.region; metric = $_.metric; order = @($_.order) }
+                    if ($_.expect) { $response.expect = $_.expect }
+                    $response
+                })
         }
         $jsonText = ($json | ConvertTo-Json -Depth 8).Replace("`r`n", "`n") + "`n"
         [IO.File]::WriteAllText((Join-Path $root "$itemFolder/$($item.Name).json"), $jsonText, $utf8)
