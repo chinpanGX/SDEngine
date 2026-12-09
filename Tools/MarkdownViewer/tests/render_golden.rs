@@ -37,7 +37,7 @@ fn render_golden_fixtures_cover_all_elements() {
     // 見出し、段落、リスト、番号付きリスト、表、引用、リンク、画像、
     // コードブロック、インラインコード、チェックボックス、水平線。
     let elements = [
-        "<h1>",
+        "<h1 ",
         "<p>",
         "<ul>",
         "<ol>",

@@ -3,13 +3,17 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use pulldown_cmark::{Event, Options, Parser, Tag, html};
+use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, html};
+
+use crate::heading::{IdAllocator, Toc};
 
 /// 変換の結果。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rendered {
     /// 本文の HTML。
     pub html: String,
+    /// `##` と `###` から作るページ内の目次。
+    pub toc: Toc,
 }
 
 /// リンクと画像に許す URL のスキーム（小文字）。スキームの無い相対の URL は常に許す。
@@ -48,6 +52,8 @@ pub fn render(md: &str) -> Rendered {
     let mut block: Vec<Event> = Vec::new();
     let mut depth = 0usize;
     let mut unsafe_block = false;
+    let mut ids = IdAllocator::default();
+    let mut toc = Toc::default();
     for event in Parser::new_ext(md, options) {
         match &event {
             Event::Start(tag) => {
@@ -63,13 +69,30 @@ pub fn render(md: &str) -> Rendered {
         block.push(event);
         if depth == 0 {
             // 最上位のブロックが閉じた。
+            add_heading_id(&mut block, &mut ids, &mut toc);
             let mut part = String::new();
             html::push_html(&mut part, block.drain(..));
             body.push_str(&if unsafe_block { sanitize(&part) } else { part });
             unsafe_block = false;
         }
     }
-    Rendered { html: body }
+    Rendered { html: body, toc }
+}
+
+/// ブロックが Markdown の見出しなら、`id` を付けて目次に足す。題は文字とコードの文字だけをつなぐ。
+fn add_heading_id(block: &mut [Event], ids: &mut IdAllocator, toc: &mut Toc) {
+    let title: String = block
+        .iter()
+        .filter_map(|event| match event {
+            Event::Text(text) | Event::Code(text) => Some(text.as_ref()),
+            _ => None,
+        })
+        .collect();
+    if let Some(Event::Start(Tag::Heading { level, id, .. })) = block.first_mut() {
+        let allocated = ids.allocate(&title);
+        toc.push(*level as u8, allocated.clone(), title);
+        *id = Some(CowStr::from(allocated));
+    }
 }
 
 /// URL がスキームを持たないか、許したスキームなら真。

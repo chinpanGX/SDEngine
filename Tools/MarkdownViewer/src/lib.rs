@@ -1,3 +1,4 @@
 //! Markdown の閲覧と公開の道具のライブラリ。`serve` と `build` が同じ処理を使う。
 
+pub mod heading;
 pub mod render;
