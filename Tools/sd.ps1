@@ -10,6 +10,7 @@
 #   Tools\sd.ps1 test    [Debug|Release]            Tests\RunTests.bat (build + unit tests)
 #   Tools\sd.ps1 editor  [Debug|Release] [-NoBuild] build, then start Editor.exe
 #   Tools\sd.ps1 runtime [Debug|Release]            run Runtime.exe that is already built
+#   Add -Platform x64 to build, test or runtime for x64 (default ARM64). x64 output goes to Build\x64.
 #   Tools\sd.ps1 docs                               update work/index.md, then check the docs
 #   Tools\sd.ps1 protocol [Debug|Release]           build Runtime.exe, then rewrite protocol.json, schema.json and the generated C#
 #                                                   under Editor/Editor.Core/Protocol/ (commit the result. D-EDT-20)
@@ -28,11 +29,18 @@ param(
 
     [string]$Project,
 
-    [switch]$Quiet
+    [switch]$Quiet,
+
+    # Build target. x64 output goes to Build\x64 (ARM64 stays in Build).
+    [ValidateSet('ARM64', 'x64')]
+    [string]$Platform = 'ARM64'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$buildDir = if ($Platform -eq 'x64') { Join-Path $root 'Build\x64' } else { Join-Path $root 'Build' }
+# x64 is cross-compiled with the ARM64-hosted tools.
+$vcvarsName = if ($Platform -eq 'x64') { 'vcvarsarm64_amd64.bat' } else { 'vcvarsarm64.bat' }
 
 function Find-MSBuild {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -55,7 +63,7 @@ switch ($Command) {
     }
     'build' {
         $vsPath = Find-MSBuild
-        $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvarsarm64.bat'
+        $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\$vcvarsName"
         $target = Join-Path $root 'SDEngine.slnx'
         $restore = '-restore -p:RestorePackagesConfig=true'
         if ($Project) {
@@ -64,19 +72,19 @@ switch ($Command) {
             if ($found.Count -ne 1) { throw "Project '$Project' matched $($found.Count) files (need exactly 1)." }
             $target = $found[0].FullName
         }
-        $cmd = "call `"$vcvars`" && msbuild `"$target`" $restore -p:Configuration=$Configuration -p:Platform=ARM64 -m -v:m -nologo"
+        $cmd = "call `"$vcvars`" && msbuild `"$target`" $restore -p:Configuration=$Configuration -p:Platform=$Platform -m -v:m -nologo"
         if ($Project -or $Quiet) {
             $lines = & cmd /d /c $cmd 2>&1 | ForEach-Object { "$_" }
             $code = $LASTEXITCODE
             $lines | Where-Object { $_ -match 'error|warning C|warning LNK' } | Select-Object -Unique
-            if ($code -eq 0) { Write-Host "BUILD OK ($Configuration)" } else { Write-Host "BUILD FAILED ($Configuration, exit $code)" }
+            if ($code -eq 0) { Write-Host "BUILD OK ($Configuration, $Platform)" } else { Write-Host "BUILD FAILED ($Configuration, $Platform, exit $code)" }
             exit $code
         }
         & cmd /d /c $cmd
         exit $LASTEXITCODE
     }
     'test' {
-        & cmd /c (Join-Path $root 'Tests\RunTests.bat') $Configuration
+        & cmd /c (Join-Path $root 'Tests\RunTests.bat') $Configuration '""' '""' $Platform
         exit $LASTEXITCODE
     }
     'editor' {
@@ -86,7 +94,7 @@ switch ($Command) {
         exit $LASTEXITCODE
     }
     'runtime' {
-        $exe = Join-Path $root "Build\bin\$Configuration\Runtime.exe"
+        $exe = Join-Path $buildDir "bin\$Configuration\Runtime.exe"
         if (-not (Test-Path $exe)) { throw "Not found: $exe  (run: Tools\sd.ps1 build $Configuration)" }
         Push-Location (Split-Path -Parent $exe)
         try { & $exe } finally { Pop-Location }

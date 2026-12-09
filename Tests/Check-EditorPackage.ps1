@@ -2,6 +2,7 @@
 #   - SDEngine-Editor-<コミットの短いハッシュ>/ と、同じ名前の zip ができる
 #   - ProtocolGen、.lib、.exp は入らず、サブフォルダのファイルは入る
 #   - ARM64 でないネイティブの dll があれば、終了コード 1 で、一式を作らない（.NET の dll は CPU を問わないので通す）
+#   - -Platform x64 なら、偽の Build/x64/bin/Release から名前の終わりが -x64 の一式を作り、ARM64 の dll があれば終了コード 1 で作らない
 # 本物の Build/ には触らない。
 # 実行: pwsh -NoProfile -File Tests/Check-EditorPackage.ps1
 # 終了コード: 0 = 通った、1 = 食い違いがあった
@@ -76,6 +77,22 @@ try {
     Assert-True ($LASTEXITCODE -eq 1) "x64 の dll で終了コードが 1 でない（$LASTEXITCODE）"
     Assert-True ((($out | ForEach-Object { "$_" }) -join "`n") -match 'Bad\.dll \(8664\)') "x64 の dll の名前が出ていない: $($out -join ' / ')"
     Assert-True (-not (Test-Path -LiteralPath $dest) -and -not (Test-Path -LiteralPath $zip)) 'x64 の dll があるのに一式を作った'
+
+    # x64 の一式: 出力先と名前が分かれ、ARM64 の dll が混ざったら失敗する
+    $bin = Join-Path $repo 'Build/x64/bin/Release'
+    Write-Pe 'Editor.exe' 0x8664
+    Write-Pe 'Runtime.exe' 0x8664
+    Write-Pe 'Editor.dll' 0xAA64 -Managed
+    $x64Dest = Join-Path $repo "Build/dist/SDEngine-Editor-$hash-x64"
+    $out = & pwsh -NoProfile -File $script -WorkTree $repo -Platform x64 -NoBuild -NoSmoke 2>&1
+    Assert-True ($LASTEXITCODE -eq 0) "x64 の一式が終了コード 0 で終わらない: $LASTEXITCODE $out"
+    Assert-True ((Test-Path -LiteralPath (Join-Path $x64Dest 'Runtime.exe')) -and (Test-Path -LiteralPath "$x64Dest.zip")) 'x64 の一式のフォルダか zip（名前の終わりが -x64）が無い'
+    Remove-Item -LiteralPath $x64Dest, "$x64Dest.zip" -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Pe 'Bad.dll' 0xAA64
+    $out = & pwsh -NoProfile -File $script -WorkTree $repo -Platform x64 -NoBuild -NoSmoke 2>&1
+    Assert-True ($LASTEXITCODE -eq 1) "x64 の一式に ARM64 の dll があるのに終了コードが 1 でない: $LASTEXITCODE"
+    Assert-True ((($out | ForEach-Object { "$_" }) -join "`n") -match 'Bad\.dll \(AA64\)') "x64 の一式の ARM64 の dll の名前が出ない: $out"
+    Assert-True (-not (Test-Path -LiteralPath $x64Dest) -and -not (Test-Path -LiteralPath "$x64Dest.zip")) 'x64 の一式に ARM64 の dll があるのに一式ができた'
 }
 catch {
     $errors.Add("例外: $($_.Exception.Message)")

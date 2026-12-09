@@ -2,18 +2,19 @@ namespace SDEngine.Editor.UiTests;
 
 /// <summary>
 /// ビルドの出力の場所。テストの dll は <c>Build/uitests/&lt;構成&gt;/</c> にあり、Editor.exe と Runtime.exe は同じ構成の
-/// <c>Build/bin/&lt;構成&gt;/</c> に出る。
+/// <c>Build/bin/&lt;構成&gt;/</c> に出る。x64 では <c>Build/x64/</c> の下で同じ並びになる。
 /// </summary>
 internal static class BuildOutput
 {
     /// <summary>リポジトリの直下（<c>SDEngine.slnx</c> があるフォルダ）。</summary>
     public static string RepositoryRoot { get; } = FindRepositoryRoot();
 
-    /// <summary><c>Build/bin/&lt;構成&gt;/</c> の中のファイル。</summary>
+    /// <summary><c>Build/bin/&lt;構成&gt;/</c> の中のファイル。テストの dll と同じ対象（Arm64 か x64）と構成のものを返す。</summary>
     public static string BinFile(string name)
     {
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)).Name;
-        return Path.Combine(RepositoryRoot, "Build", "bin", configuration, name);
+        // テストの dll のフォルダ（uitests/<構成>/）から数える。Build/ と Build/x64/ のどちらでも同じ並びになる
+        var testDirectory = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+        return Path.Combine(testDirectory.Parent!.Parent!.FullName, "bin", testDirectory.Name, name);
     }
 
     private static string FindRepositoryRoot()

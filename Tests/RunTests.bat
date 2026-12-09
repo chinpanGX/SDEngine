@@ -1,8 +1,9 @@
 @echo off
 rem Runs all SDEngine tests in one go (D-TST-02). ASCII only: cmd reads this file as the ANSI code page.
 rem
-rem Usage:   Tests\RunTests.bat [Debug^|Release]
+rem Usage:   Tests\RunTests.bat [Debug^|Release] [UI filter^|none] [noimages] [ARM64^|x64]
 rem Output:  Build\test-results.txt (summary, one text file), Build\test-log.txt (full log)
+rem          x64: everything (build output, results, logs) goes to Build\x64 and never overwrites the ARM64 output.
 rem Exit:    0 = all passed, 1 = something failed, 2 = build environment not found
 rem
 rem Scope (.claude/rules/development-rules.md, section 4):
@@ -13,7 +14,7 @@ rem   L2 image tests ... implemented (Runtime.exe --scene --compare for each Tes
 rem   Environment    ... OS build (before the build) and RaytracingTier (Runtime.exe --print-environment, after its build), NFR-01.
 rem                      Both lines are at the top of the result. Not met = the raytracing tests are SKIP with a reason.
 rem
-rem msbuild needs vcvarsarm64.bat. dotnet build cannot build .vcxproj, so projects are
+rem msbuild needs vcvarsarm64.bat (x64: vcvarsarm64_amd64.bat, cross-compiled on the ARM64 machine). dotnet build cannot build .vcxproj, so projects are
 rem built one by one instead of building the whole solution.
 setlocal EnableDelayedExpansion
 
@@ -23,15 +24,27 @@ rem 2nd argument: filter for the L2 UI automation (dotnet test --filter). "none"
 set "UI_FILTER=%~2"
 rem 3rd argument: "noimages" skips the L2 image tests (the Release run at the end of a group, D-PH-51).
 set "IMAGE_MODE=%~3"
+rem 4th argument: build target, ARM64 (default) or x64. x64 runs on the ARM64 machine under emulation.
+set "PLATFORM=%~4"
+if "%PLATFORM%"=="" set "PLATFORM=ARM64"
+if /i "%PLATFORM%"=="x64" set "PLATFORM=x64"
+if /i "%PLATFORM%"=="ARM64" set "PLATFORM=ARM64"
+if not "%PLATFORM%"=="x64" if not "%PLATFORM%"=="ARM64" echo [ERROR] unknown platform "%PLATFORM%" (ARM64 or x64) & exit /b 2
+rem The ARM64 commands stay as they were: dotnet gets no platform argument, so its output folders do not move.
+set "VCVARS=vcvarsarm64.bat"
+set "DOTNET_PLATFORM="
+if "%PLATFORM%"=="x64" set "VCVARS=vcvarsarm64_amd64.bat"
+if "%PLATFORM%"=="x64" set "DOTNET_PLATFORM=-p:Platform=x64"
 
 pushd "%~dp0.." || exit /b 2
 set "ROOT=%CD%"
 set "BUILD=%ROOT%\Build"
+if "%PLATFORM%"=="x64" set "BUILD=%ROOT%\Build\x64"
 set "OUT=%BUILD%\test-results.txt"
 set "LOG=%BUILD%\test-log.txt"
 if not exist "%BUILD%" mkdir "%BUILD%"
 
-> "%OUT%" echo SDEngine RunTests  Configuration=%CONFIG%  %DATE% %TIME%
+> "%OUT%" echo SDEngine RunTests  Configuration=%CONFIG%  Platform=%PLATFORM%  %DATE% %TIME%
 > "%LOG%" echo SDEngine RunTests log
 set "FAILED=0"
 set "CPP_BUILD_OK=0"
@@ -62,11 +75,11 @@ set "VSPATH="
 if not exist "%VSWHERE%" goto :novs
 for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath`) do set "VSPATH=%%i"
 if not defined VSPATH goto :novs
-call "%VSPATH%\VC\Auxiliary\Build\vcvarsarm64.bat" >nul 2>&1
+call "%VSPATH%\VC\Auxiliary\Build\%VCVARS%" >nul 2>&1
 
 rem ---- restore the C++ NuGet packages (packages.config -> packages\, see NuGet.config) ----
 >> "%LOG%" echo ===== restore C++ NuGet packages =====
-msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=ARM64 -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -t:Restore -p:RestorePackagesConfig=true -p:Configuration=%CONFIG% -p:Platform=%PLATFORM% -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 restore: C++ NuGet packages"
 
 rem ---- L0 build ----
@@ -74,13 +87,13 @@ rem The C++ build time is written next to the result, to notice when builds get 
 rem It is an incremental build unless Build\ was deleted first.
 >> "%LOG%" echo ===== L0 C++ build: Runtime.Tests =====
 call :stamp
-msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Tests\Runtime.Tests\Runtime.Tests.vcxproj" -p:Configuration=%CONFIG% -p:Platform=%PLATFORM% -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.Tests and its libraries" timed
 if "!RC!"=="0" set "CPP_BUILD_OK=1"
 
 >> "%LOG%" echo ===== L0 C++ build: Runtime.exe =====
 call :stamp
-msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=ARM64 -m -v:m -nologo >> "%LOG%" 2>&1
+msbuild "%ROOT%\Runtime\Runtime\Runtime.vcxproj" -p:Configuration=%CONFIG% -p:Platform=%PLATFORM% -m -v:m -nologo >> "%LOG%" 2>&1
 call :record "L0 C++ build: Runtime.exe" timed
 if "!RC!"=="0" set "RUNTIME_BUILD_OK=1"
 
@@ -120,21 +133,21 @@ goto :warndone
 :warndone
 
 >> "%LOG%" echo ===== L0 C# build: Editor.Tests =====
-dotnet build "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+dotnet build "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.Tests and Editor.Core"
 if "!RC!"=="0" set "CS_BUILD_OK=1"
 
 >> "%LOG%" echo ===== L0 C# build: Editor.exe =====
-dotnet build "%ROOT%\Editor\Editor\Editor.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+dotnet build "%ROOT%\Editor\Editor\Editor.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.exe"
 
 >> "%LOG%" echo ===== L0 C# build: Editor.UiTests =====
-dotnet build "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+dotnet build "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.UiTests (builds Editor.exe first)"
 if "!RC!"=="0" set "UI_BUILD_OK=1"
 
 >> "%LOG%" echo ===== L0 C# build: Editor.Windows.Tests =====
-dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
+dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.Windows.Tests"
 if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
 
@@ -315,7 +328,7 @@ set "FAILED=1"
 if not "!CS_BUILD_OK!"=="1" goto :skipcs
 >> "%LOG%" echo ===== L1 xUnit =====
 if exist "%BUILD%\TestResults\editor-tests.trx" del "%BUILD%\TestResults\editor-tests.trx"
-dotnet test "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% --no-build -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-tests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
+dotnet test "%ROOT%\Tests\Editor.Tests\Editor.Tests.csproj" -c %CONFIG% %DOTNET_PLATFORM% --no-build -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-tests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
 set "CS_TEST_RC=!ERRORLEVEL!"
 set "CS_SUMMARY=%BUILD%\TestResults\editor-tests-summary.txt"
 if not exist "%BUILD%\TestResults" mkdir "%BUILD%\TestResults"
@@ -339,7 +352,7 @@ set "FAILED=1"
 
 if not "!WINDOWS_TEST_BUILD_OK!"=="1" goto :skipwindowstests
 >> "%LOG%" echo ===== L1 Windows xUnit =====
-dotnet test "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c %CONFIG% --no-build -nologo --logger "console;verbosity=normal" >> "%LOG%" 2>&1
+dotnet test "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c %CONFIG% %DOTNET_PLATFORM% --no-build -nologo --logger "console;verbosity=normal" >> "%LOG%" 2>&1
 call :record "L1 Windows C# tests (xUnit)"
 goto :windowstestsdone
 :skipwindowstests
@@ -358,7 +371,7 @@ set "UI_FILTER_ARG="
 set "UI_LABEL=L2 UI automation (FlaUI)"
 if not "!UI_FILTER!"=="" set UI_FILTER_ARG=--filter "!UI_FILTER!"
 if not "!UI_FILTER!"=="" set "UI_LABEL=L2 UI automation (FlaUI, filter: !UI_FILTER!)"
-dotnet test "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% --no-build !UI_FILTER_ARG! -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-uitests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
+dotnet test "%ROOT%\Tests\Editor.UiTests\Editor.UiTests.csproj" -c %CONFIG% %DOTNET_PLATFORM% --no-build !UI_FILTER_ARG! -nologo --logger "console;verbosity=normal" --logger "trx;LogFileName=editor-uitests.trx" --results-directory "%BUILD%\TestResults" >> "%LOG%" 2>&1
 set "UI_TEST_RC=!ERRORLEVEL!"
 if exist "%BUILD%\TestResults\measurements.txt" type "%BUILD%\TestResults\measurements.txt" >> "%LOG%"
 set "UI_SUMMARY=%BUILD%\TestResults\editor-uitests-summary.txt"
