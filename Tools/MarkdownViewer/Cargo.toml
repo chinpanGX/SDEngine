@@ -1,0 +1,20 @@
+[package]
+name = "markdown-viewer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "markdown-viewer"
+path = "src/main.rs"
+
+# 依存は使う時に足す（使わない依存は cargo の unused_dependencies の警告になる）。
+# 使う予定のクレートは .claude/rules/libraries.md の「Rust（cargo）」の表にある。
+[dependencies]
+ammonia = "4"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+clap = { version = "4", features = ["derive"] }
+notify = "8"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "sync"] }
+tokio-stream = { version = "0.1", default-features = false, features = ["sync"] }

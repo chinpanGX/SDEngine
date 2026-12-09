@@ -82,6 +82,7 @@ Tools/
   ProtocolGen/                メッセージの定義から C# を生成するツール（C# のコンソール）（D-ENG-52）
   GetSponza.ps1               Sponza を Tests/Data/Sponza/ に取ってくる（D-TST-09）
   New-EditorPackage.ps1       エディタを Release、Arm64（-Platform x64 なら x64）でビルドし、Build/dist/ に配る一式（フォルダと zip）を作る（D-EDT-49）
+  MarkdownViewer/             Markdown の閲覧と公開の道具（Rust、cargo。D-DOC-133）。ソリューションに入れず、エンジンのどのプロジェクトにも依存しない。版は rust-toolchain.toml で固定
 Build/                        出力。Git には入れない
   bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
   lib/<Configuration>/        C++ の静的ライブラリ
@@ -90,6 +91,7 @@ Build/                        出力。Git には入れない
   Captures/                   PIX のキャプチャ（D-ENG-52）
   test-results.txt            RunTests.bat の要約
   test-log.txt                RunTests.bat の全ログ
+  markdown-viewer/            MarkdownViewer の cargo の出力（Tools/MarkdownViewer/.cargo/config.toml の target-dir）
   dist/                       配るエディタの一式（SDEngine-Editor-<コミットの短いハッシュ>/ と同じ名前の zip）（D-EDT-49）
 ```
 
@@ -185,6 +187,7 @@ flowchart TD
 | C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=ARM64`（`vcvarsarm64.bat` のあと。D-ENV-17） | |
 | x64（C++ と C#） | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvarsarm64_amd64.bat` のあと）、`dotnet build <.csproj> -p:Platform=x64` | 出力は `Build/x64/`。まとめては `Tools/sd.ps1 build -Platform x64`（D-ENV-17） |
 | C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
+| MarkdownViewer（Rust） | `Tools/MarkdownViewer/` で `cargo build`（対象は `aarch64-pc-windows-msvc` だけ。x64 は作らない。D-ENV-17） | `cargo` は rustup で入れる（[開発環境.md](../../work/開発環境.md) の §3）。`RunTests.bat` の L0 と L1 が回す |
 | ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=ARM64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
 
 - **RunTests.bat はソリューション全体ではなくプロジェクトごとにビルドする。** Visual Studio のワークロードに依存せず、AI が確実にビルドできるようにするため。

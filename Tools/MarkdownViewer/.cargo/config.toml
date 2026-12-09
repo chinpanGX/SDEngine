@@ -1,0 +1,4 @@
+# ビルドの出力はリポジトリの Build/ に置く（Git に入れない）
+[build]
+target = "aarch64-pc-windows-msvc"
+target-dir = "../../Build/markdown-viewer"

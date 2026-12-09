@@ -56,3 +56,5 @@
 
 # GitHub の言語統計から外部ライブラリを除く
 External/** linguist-vendored
+# 同梱の JavaScript と CSS は、配布されたままのバイト列を変えない
+Tools/MarkdownViewer/assets/vendor/** -text linguist-vendored

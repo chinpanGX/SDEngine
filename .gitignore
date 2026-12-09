@@ -14,6 +14,8 @@ ARM64/
 [Ll]og/
 [Ll]ogs/
 *.log
+# cargo が Tools/MarkdownViewer に作る出力（target-dir の設定のほかに作られる）
+Tools/MarkdownViewer/target/
 
 # ===== C++ / MSVC の中間ファイル =====
 *.obj

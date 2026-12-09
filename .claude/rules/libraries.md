@@ -61,6 +61,20 @@ paths:
 | VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | YAML の読み書き: `.meta`（D-ENG-15）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
 
+## Rust（cargo）
+
+`Tools/MarkdownViewer/` の道具（D-DOC-133）。Rust の版は `Tools/MarkdownViewer/rust-toolchain.toml`（1.100.0、`aarch64-pc-windows-msvc`）で固定する。クレートの版は `Cargo.toml` に書き、`Cargo.lock` を Git に入れて固定する。使わない依存は cargo の警告（`unused_dependencies`）になるので、使う要件で `Cargo.toml` に足し、この表に移す。
+
+| クレート | 版 | 導入日 | 使い道 |
+|---|---|---|---|
+| ammonia | 4.2.6 | 2026-12-10 | 本文の HTML から、許した要素と属性のほかを消す（FR-DOC-02） |
+| axum（既定の機能を外し、`http1`、`tokio`） | 0.8.9 | 2026-12-10 | 手元のサーバー（`serve`）の HTTP（FR-DOC-07） |
+| clap（`derive`） | 4.6.10 | 2026-12-09 | 引数（`serve`、`build`）を読む（FR-DOC-11） |
+| notify | 8.2.2 | 2026-12-10 | 手元のサーバー（`serve`）が、見せるフォルダの変更を見張る（FR-DOC-08） |
+| pulldown-cmark（`html`） | 0.13.6 | 2026-12-10 | Markdown を本文の HTML にする（FR-DOC-01） |
+| tokio（`net`、`rt-multi-thread`、`sync`） | 1.54.1 | 2026-12-10 | 手元のサーバー（`serve`）の非同期の実行と待ち受け（FR-DOC-07）。変更の知らせを配る（FR-DOC-08） |
+| tokio-stream（既定の機能を外し、`sync`） | 0.1.19 | 2026-12-10 | 変更の知らせを Server-Sent Events の流れにする（FR-DOC-08） |
+
 ## 入れる予定
 
 使うことが決まっていて、まだ入れていないもの（D-ENG-56）。入れたら、上の表に移して版と導入日を書く。
@@ -69,6 +83,8 @@ paths:
 |---|---|---|---|---|
 | ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
+| serde、tracing（tracing-subscriber） | Rust のクレート | 設定の読み書き、ログ | D-DOC-133 | 同上 |
+| highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する（CDN から読まない） | コードの色付け、図、数式 | D-DOC-133 | highlight.js 11.12.0（BSD-3-Clause）、Mermaid 12.4.1（MIT）、KaTeX 0.19.1（MIT）。ファイルと取り方は `Tools/MarkdownViewer/assets/vendor/README.md` |
 
 ## 足し方と、版の上げ方
 
