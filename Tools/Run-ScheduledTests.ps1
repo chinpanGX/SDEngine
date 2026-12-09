@@ -14,6 +14,7 @@
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
 #      All of them run even when one fails.
 #      When both RunTests pass, New-EditorPackage.ps1 -NoBuild packs the Release output into Build\dist of this repository.
+#      The x64 package (-Platform x64) is made the same way when both x64 RunTests pass.
 #      GPU time: FAIL when the frame or a pass is slower than the previous run x scheduled_gpu_time_regression
 #      (Tests\tolerances.json). Passes under scheduled_gpu_time_min_ms in the previous run and culled passes are not
 #      judged. The first run only records. Not the reference adapter, or exit code 5: SKIP, nothing recorded.
@@ -124,16 +125,18 @@ try {
         if (-not ($lines -match '^RESULT: PASS') -and -not ($lines -match '^\[FAIL\]')) { $fails.Add("RunTests $($r.Label): no RESULT line") }
     }
 
-    # Package the editor only from a main that passed Debug and Release; the Release run above left Build/bin/Release.
-    # The package is ARM64: a FAIL of the x64 runs does not stop it.
-    if (-not ($fails | Where-Object { $_ -like 'RunTests *' -and $_ -notlike 'RunTests * x64:*' })) {
-        Say '== 2. New-EditorPackage.ps1 (Release build from the run above)'
-        $pkgOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\New-EditorPackage.ps1') -WorkTree $wt -NoBuild -OutDir (Join-Path $repo 'Build\dist') 2>&1 | ForEach-Object { "$_" })
+    # Package the editor only from a main that passed Debug and Release; the Release run above left bin/Release.
+    # One package per platform (ARM64 and x64): a FAIL of the runs of one platform does not stop the other package.
+    foreach ($pkg in @(@{ Label = ''; Like = 'RunTests * x64:*'; Not = $true; Args = @() }, @{ Label = ' x64'; Like = 'RunTests * x64:*'; Not = $false; Args = @('-Platform', 'x64') })) {
+        $runFails = @($fails | Where-Object { $_ -like 'RunTests *' -and (($_ -like $pkg.Like) -ne $pkg.Not) })
+        if ($runFails.Count -gt 0) { Say "== 2. New-EditorPackage.ps1$($pkg.Label) skipped (RunTests failed)"; continue }
+        Say "== 2. New-EditorPackage.ps1$($pkg.Label) (Release build from the run above)"
+        $pkgArgs = $pkg.Args
+        $pkgOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\New-EditorPackage.ps1') -WorkTree $wt @pkgArgs -NoBuild -OutDir (Join-Path $repo 'Build\dist') 2>&1 | ForEach-Object { "$_" })
         $pkgCode = $LASTEXITCODE
-        $pkgOut | Where-Object { $_ -match '^(OK|FAIL):' } | ForEach-Object { Say $_ }
-        if ($pkgCode -ne 0) { $fails.Add("Package: $(@($pkgOut -match '^FAIL:')[0] ?? "exit code $pkgCode")") }
+        $pkgOut | Where-Object { $_ -match '^(OK|FAIL):' } | ForEach-Object { Say "$($pkg.Label.Trim()) $_".Trim() }
+        if ($pkgCode -ne 0) { $fails.Add("Package$($pkg.Label): $(@($pkgOut -match '^FAIL:')[0] ?? "exit code $pkgCode")") }
     }
-    else { Say '== 2. New-EditorPackage.ps1 skipped (RunTests failed)' }
 
     Say '== 2. Test-HeapAllocations.ps1 -Configuration Release'
     $heapOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\Test-HeapAllocations.ps1') -Configuration Release -WorkTree $wt 2>&1 | ForEach-Object { "$_" })

@@ -135,7 +135,7 @@ public sealed class SceneFileIntegrationTests : IDisposable
             "--frames", "1", "--compare", captured);
 
         // 証拠: 2 枚の画像（接続して描いた絵と、単体で描いた絵）と比べた結果の行を、Build/scene-save/ に残す。
-        var evidence = Path.Combine(BuildOutput.RepositoryRoot, "Build", "scene-save");
+        var evidence = Path.Combine(BuildOutput.BuildRoot, "scene-save");
         Directory.CreateDirectory(evidence);
         File.Copy(captured, Path.Combine(evidence, "connected.png"), overwrite: true);
         RunRuntime(

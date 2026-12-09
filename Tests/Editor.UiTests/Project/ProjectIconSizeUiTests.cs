@@ -20,7 +20,7 @@ public class ProjectIconSizeUiTests
         // 窓の書き出しの大きさを物理ピクセルにそろえる。UI 自動化の要素を読む前に呼ぶ。
         NativeWindows.EnsureDpiAware();
         using var settings = TempFolder.Create();
-        var shots = Path.Combine(BuildOutput.RepositoryRoot, "Build", "TestResults", "project-icon-size");
+        var shots = Path.Combine(BuildOutput.BuildRoot, "TestResults", "project-icon-size");
         Directory.CreateDirectory(shots);
 
         using (var editor = EditorApp.Launch(settings.Path))

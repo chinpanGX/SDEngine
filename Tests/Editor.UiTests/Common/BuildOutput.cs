@@ -12,10 +12,17 @@ internal static class BuildOutput
     /// <summary><c>Build/bin/&lt;構成&gt;/</c> の中のファイル。テストの dll と同じ対象（Arm64 か x64）と構成のものを返す。</summary>
     public static string BinFile(string name)
     {
-        // テストの dll のフォルダ（uitests/<構成>/）から数える。Build/ と Build/x64/ のどちらでも同じ並びになる
-        var testDirectory = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-        return Path.Combine(testDirectory.Parent!.Parent!.FullName, "bin", testDirectory.Name, name);
+        return Path.Combine(BuildRoot, "bin", s_testDirectory.Name, name);
     }
+
+    /// <summary>
+    /// テストの dll と同じ対象の出力のフォルダ（Arm64 は <c>Build/</c>、x64 は <c>Build/x64/</c>）。
+    /// 測定値と証拠の出力はこの下に書き、別の対象の出力を上書きしない。
+    /// </summary>
+    public static string BuildRoot => s_testDirectory.Parent!.Parent!.FullName;
+
+    // テストの dll のフォルダ（uitests/<構成>/）から数える。Build/ と Build/x64/ のどちらでも同じ並びになる
+    private static readonly DirectoryInfo s_testDirectory = new(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
 
     private static string FindRepositoryRoot()
     {
@@ -45,7 +52,7 @@ internal static class RuntimeExe
 
 /// <summary>
 /// 測った値の記録（最後の人の確認のため）。
-/// 標準出力と、<c>Build/TestResults/measurements.txt</c> に書く（RunTests.bat が <c>Build/test-log.txt</c> に写す）。
+/// 標準出力と、<c>Build/TestResults/measurements.txt</c>（x64 は <c>Build/x64/</c> の下）に書く（RunTests.bat が <c>Build/test-log.txt</c> に写す）。
 /// </summary>
 internal static class TestLog
 {
@@ -62,7 +69,7 @@ internal static class TestLog
         Console.WriteLine(line);
         try
         {
-            var directory = System.IO.Path.Combine(BuildOutput.RepositoryRoot, "Build", "TestResults");
+            var directory = System.IO.Path.Combine(BuildOutput.BuildRoot, "TestResults");
             Directory.CreateDirectory(directory);
             lock (s_gate)
             {
