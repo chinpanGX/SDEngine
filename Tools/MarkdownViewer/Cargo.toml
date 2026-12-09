@@ -12,3 +12,4 @@ path = "src/main.rs"
 # 使う予定のクレートは .claude/rules/libraries.md の「Rust（cargo）」の表にある。
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }

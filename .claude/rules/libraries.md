@@ -68,6 +68,7 @@ paths:
 | クレート | 版 | 導入日 | 使い道 |
 |---|---|---|---|
 | clap（`derive`） | 4.6.10 | 2026-12-09 | 引数（`serve`、`build`）を読む（FR-DOC-11） |
+| pulldown-cmark（`html`） | 0.13.6 | 2026-12-10 | Markdown を本文の HTML にする（FR-DOC-01） |
 
 ## 入れる予定
 
@@ -78,7 +79,7 @@ paths:
 | ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
 | Tokio、Axum | Rust のクレート（`Tools/MarkdownViewer/Cargo.toml`） | 手元のサーバー（`serve`） | D-DOC-133 | 版は入れるときに決める |
-| pulldown-cmark、ammonia | Rust のクレート | Markdown を HTML にし、サニタイズする | D-DOC-133 | 同上 |
+| ammonia | Rust のクレート | HTML をサニタイズする | D-DOC-133 | 同上 |
 | notify | Rust のクレート | フォルダの変更を見張る | D-DOC-133 | 同上 |
 | serde、tracing（tracing-subscriber） | Rust のクレート | 設定の読み書き、ログ | D-DOC-133 | 同上 |
 | highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する（CDN から読まない） | コードの色付け、図、数式 | D-DOC-133 | 同上。ライセンスも入れるときに確かめる |

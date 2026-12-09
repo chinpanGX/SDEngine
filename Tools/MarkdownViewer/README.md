@@ -1,6 +1,6 @@
 # MarkdownViewer
 
-`work/` などの Markdown のフォルダを、手元のブラウザで見る（`serve`）か、静的な HTML に書き出す（`build`）道具。Rust で書く。今は引数を読むだけで、閲覧と書き出しの中身は後の要件で作る。
+`work/` などの Markdown のフォルダを、手元のブラウザで見る（`serve`）か、静的な HTML に書き出す（`build`）道具。Rust で書く。Markdown から本文の HTML を作る変換は `src/render.rs` の `render` の 1 つだけで、`serve` と `build` はどちらもこれを呼ぶ。期待値は `tests/fixtures/` の `.md` と隣の `.html`（`cargo test render_golden`）。閲覧と書き出しの中身は後の要件で作る。
 
 ## 導入
 
