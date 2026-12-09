@@ -40,12 +40,35 @@ namespace
 
     std::string Trim(std::string text)
     {
-        const auto first = text.find_first_not_of(" \t\r");
+        const auto first = text.find_first_not_of(" \t\r\n");
         if (first == std::string::npos)
         {
             return {};
         }
-        return text.substr(first, text.find_last_not_of(" \t\r") - first + 1);
+        return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+    }
+
+    // 作業用の文書（work/）は入れ子の別リポジトリで、worktree には無い。無ければ main の作業ツリーの work/ を返す。
+    std::filesystem::path FindWorkDirectory(const std::filesystem::path& root)
+    {
+        if (std::filesystem::is_directory(root / "work"))
+        {
+            return root / "work";
+        }
+        // worktree の .git は「gitdir: <main>/.git/worktrees/<名前>」と書かれたファイル。
+        const std::string prefix = "gitdir: ";
+        std::string git_file;
+        if (std::filesystem::is_regular_file(root / ".git"))
+        {
+            git_file = Trim(ReadFile(root / ".git"));
+        }
+        if (git_file.starts_with(prefix))
+        {
+            const std::u8string git_directory(reinterpret_cast<const char8_t*>(git_file.data() + prefix.size()),
+                                              git_file.size() - prefix.size());
+            return std::filesystem::path(git_directory).parent_path().parent_path().parent_path() / "work";
+        }
+        return root / "work";
     }
 
     std::string ReadLastRowHash(const std::string& document)
@@ -82,7 +105,10 @@ TEST_CASE("tolerances.json matches the hash in the last row of the change histor
 {
     const std::filesystem::path tests_directory(SDENGINE_TESTS_DIR);
     const auto actual = Sha256Hex(ReadFile(tests_directory / "tolerances.json"));
-    const auto recorded =
-        ReadLastRowHash(ReadFile(tests_directory.parent_path() / "docs" / "仕様書" / "品質" / "40_検証.md"));
+    const auto document = FindWorkDirectory(tests_directory.parent_path()) / u8"仕様書" / u8"品質" / u8"40_検証.md";
+    // work/ が無い環境では、記録と比べられないので失敗にする（work/README.md の手順で clone する）。
+    REQUIRE_MESSAGE(std::filesystem::is_regular_file(document),
+                    "work/ is missing. Clone it as work/README.md says: ", document.generic_string());
+    const auto recorded = ReadLastRowHash(ReadFile(document));
     CHECK(actual == recorded);
 }
