@@ -6,6 +6,7 @@
     "cpuMs": 2.5,
     "gpuMs": -1,
     "debugLayerEnabled": true,
-    "debugLayerErrorCount": 2
+    "debugLayerErrorCount": 2,
+    "debugLayerWarningCount": 1
   }
 }

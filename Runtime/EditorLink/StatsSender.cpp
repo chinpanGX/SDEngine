@@ -19,9 +19,9 @@ namespace SDEngine::EditorLink
         // キーは名前の順に詰めて書く（Envelope::ToJson と同じ形）。
         const auto result = std::format_to_n(
             buffer.data(), static_cast<std::ptrdiff_t>(buffer.size()),
-            R"({{"body":{{"cpuMs":{:.9g},"debugLayerEnabled":{},"debugLayerErrorCount":{},"fps":{:.9g},"gpuMs":{:.9g}}},"kind":"evt","type":"Stats"}})",
-            Finite(sample.cpu_ms), sample.debug_layer_enabled, sample.debug_layer_error_count, Finite(sample.fps),
-            Finite(sample.gpu_ms));
+            R"({{"body":{{"cpuMs":{:.9g},"debugLayerEnabled":{},"debugLayerErrorCount":{},"debugLayerWarningCount":{},"fps":{:.9g},"gpuMs":{:.9g}}},"kind":"evt","type":"Stats"}})",
+            Finite(sample.cpu_ms), sample.debug_layer_enabled, sample.debug_layer_error_count,
+            sample.debug_layer_warning_count, Finite(sample.fps), Finite(sample.gpu_ms));
         if (result.size > static_cast<std::ptrdiff_t>(buffer.size()))
         {
             return {};

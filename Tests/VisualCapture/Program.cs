@@ -24,17 +24,6 @@ const int ExitBadArguments = 2;
 const int SettleStatsCount = 3;
 var wait = TimeSpan.FromSeconds(60);
 
-if (args.Length == 2 && args[0] == "--resave-temp")
-{
-    var resaveSchema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), "Editor", "Editor.Core", "Protocol", "schema.json")));
-    foreach (var file in File.ReadAllLines(args[1]))
-    {
-        var document = new SceneDocument();
-        new SceneSerializer(resaveSchema).Load(file, document);
-        new SceneSerializer(resaveSchema).Save(document, file);
-    }
-    return 0;
-}
 if (args.Length != 2)
 {
     Console.Error.WriteLine("使い方: VisualCapture <項目の JSON> <画像を書くフォルダ>");
@@ -96,9 +85,17 @@ async Task<int> CaptureAsync(VisualShot shot)
             .. item.RenderPipelineAsset is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
         ]);
     // シーンの Volume が指す Profile は、エディタと同じく、全体送りのドキュメントとして運ぶ。
-    var documents = new VolumeProfileSyncSource(new VolumeProfileStore(schema, root));
+    // シーンは Profile を GUID で指す。Profile の .meta だけを表に載せる（全体を走査すると、.meta の無いファイルに .meta を作る）。
+    var database = new AssetDatabase(root);
+    foreach (var profile in Directory.EnumerateFiles(Path.Combine(root, "Tests", "Scenes"), "*.volumeprofile", SearchOption.AllDirectories))
+    {
+        database.Track(Path.GetRelativePath(root, profile));
+    }
+    var documents = new VolumeProfileSyncSource(new VolumeProfileStore(schema, root, database: database));
     using var session = new SyncSession(manager.Channel, scene, schema, documents, TimeProvider.System);
     manager.AttachSync(session);
+    // 同期が失敗した理由（ランタイムが断った命令など）を、ログに残す。
+    session.WarningRaised += message => Console.Error.WriteLine($"VisualCapture: 同期の警告: {message}");
     using var router = new RuntimeEventRouter(session);
     using var client = new RuntimeQueryClient(session);
     // エディタと同じく、Scene View と Game View の両方を付ける。撮るのは Game View（カメラはシーンのもの）。
@@ -136,7 +133,12 @@ async Task<int> CaptureAsync(VisualShot shot)
     {
         throw new InvalidOperationException($"{shot.Name}: CaptureFrame が失敗した: {result.Error}");
     }
-    return client.Events<Stats>(Stats.MessageType)[^1].DebugLayerErrorCount;
+    // 撮ったあとの Stats を待つ。撮る前の Stats には、撮ったフレームのメッセージが入っていない。
+    var statsAtCapture = client.Events<Stats>(Stats.MessageType).Count;
+    await client.WaitForEventAsync<Stats>(Stats.MessageType, _ => client.Events<Stats>(Stats.MessageType).Count > statsAtCapture, wait);
+    var last = client.Events<Stats>(Stats.MessageType)[^1];
+    // 判定は、Debug Layer のエラーと警告のどちらも FAIL にする。
+    return last.DebugLayerErrorCount + last.DebugLayerWarningCount;
 }
 
 static string FindRepositoryRoot()

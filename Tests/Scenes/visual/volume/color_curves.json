@@ -1,9 +1,9 @@
 {
-  "scene": "Tests/Scenes/visual/volume/volume.scene",
-  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/volume/profiles/color_curves.volumeprofile"],
+  "regions": "Tests/Scenes/visual/volume/volume.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/color_curves/off.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 1}]},
-    {"name": "on", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/color_curves/on.volumeprofile\""}, {"file_id": 62, "key": "m_Enabled", "value": 0}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/volume/color_curves.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/volume/color_curves.on.scene"}
   ],
   "responses": [
     {"region": "gray_row", "metric": "luminance_mean", "order": ["off", "on"]}

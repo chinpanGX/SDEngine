@@ -1,10 +1,10 @@
 {
-  "scene": "Tests/Scenes/visual/shadow/shadow.scene",
-  "args": ["--asset-root", "Material/Visual", "--render-pipeline-asset", "Tests/Scenes/visual/shadow/distance_1000.renderpipeline"],
+  "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"], "render_pipeline_asset": "Tests/Scenes/visual/shadow/distance_1000.renderpipeline"},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 12, "key": "m_FarClipPlane", "value": 20}]},
-    {"name": "on", "overrides": []},
-    {"name": "adjust", "overrides": [{"file_id": 12, "key": "m_FarClipPlane", "value": 1000}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/shadow/pcf.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/shadow/pcf.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/pcf.adjust.scene"}
   ],
   "responses": [
     {"region": "pcf_edge_near", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},

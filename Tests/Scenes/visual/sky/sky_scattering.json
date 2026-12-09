@@ -1,13 +1,10 @@
 {
-  "scene": "Tests/Scenes/visual/sky/sky.scene",
-  "args": ["--asset-root", "Material", "--fixed-delta", "0"],
+  "regions": "Tests/Scenes/visual/sky/sky.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material"]},
   "variants": [
-    {"name": "off", "overrides": [
-      {"file_id": 12, "key": "m_BackgroundType", "value": 1},
-      {"file_id": 12, "key": "m_BackgroundColor", "value": "{r: 0, g: 0, b: 0, a: 1}"}
-    ]},
-    {"name": "on", "overrides": []},
-    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Time", "value": 0.3}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/sky/sky_scattering.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/sky/sky_scattering.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/sky/sky_scattering.adjust.scene"}
   ],
   "responses": [
     {"region": "zenith", "metric": "blue_mean", "order": ["off", "on"]},

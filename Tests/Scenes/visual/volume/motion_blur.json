@@ -1,10 +1,10 @@
 {
-  "scene": "Tests/Scenes/visual/volume/volume.scene",
-  "args": ["--asset-root", "Material", "--frames", "2", "--camera-motion", "0.2,0,0", "--volume-profile", "Tests/Scenes/visual/volume/profiles/motion_blur.volumeprofile"],
+  "regions": "Tests/Scenes/visual/volume/volume.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/motion_blur/off.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 1}]},
-    {"name": "on", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/motion_blur/on.volumeprofile\""}, {"file_id": 62, "key": "m_Enabled", "value": 0}]},
-    {"name": "adjust", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/motion_blur/adjust.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 0.5}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/volume/motion_blur.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/volume/motion_blur.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/volume/motion_blur.adjust.scene"}
   ],
   "responses": [
     {"region": "cyan", "metric": "luminance_variance", "order": ["on", "adjust", "off"]}

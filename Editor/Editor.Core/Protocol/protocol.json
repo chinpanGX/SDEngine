@@ -1,5 +1,5 @@
 {
-  "protocolHash": "312d9dc25e2f0c0d",
+  "protocolHash": "463cf30328a45c4f",
   "enums": [
     {
       "name": "DebugViewMode",
@@ -2135,6 +2135,12 @@
           "ftype": "int",
           "meta": {},
           "name": "debugLayerErrorCount"
+        },
+        {
+          "default": 0,
+          "ftype": "int",
+          "meta": {},
+          "name": "debugLayerWarningCount"
         }
       ],
       "kind": "evt",

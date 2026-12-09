@@ -1,9 +1,9 @@
 {
-  "scene": "Tests/Scenes/visual/shadow/shadow.scene",
-  "args": ["--asset-root", "Material/Visual", "--render-pipeline-asset", "Tests/Scenes/visual/shadow/cascade_2_30m.renderpipeline"],
+  "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"], "render_pipeline_asset": "Tests/Scenes/visual/shadow/cascade_2_30m.renderpipeline"},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 22, "key": "m_ShadowType", "value": 0}]},
-    {"name": "adjust", "overrides": []}
+    {"name": "off", "scene": "Tests/Scenes/visual/shadow/directional_csm_cascade.off.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/directional_csm_cascade.adjust.scene"}
   ],
   "responses": [
     {"region": "tall_shadow_sun", "metric": "luminance_mean", "order": ["adjust", "off"]},

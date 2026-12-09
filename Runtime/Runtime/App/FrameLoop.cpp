@@ -130,7 +130,8 @@ namespace SDEngine::App
                         .cpu_ms = debug.frame_stats.GetCpuMilliseconds(),
                         .gpu_ms = debug.has_gpu_milliseconds ? debug.frame_stats.GetGpuMilliseconds() : -1.0f,
                         .debug_layer_enabled = graphics.enable_debug_layer,
-                        .debug_layer_error_count = static_cast<int32_t>(graphics.device->GetDebugErrorCount())});
+                        .debug_layer_error_count = static_cast<int32_t>(graphics.device->GetDebugErrorCount()),
+                        .debug_layer_warning_count = static_cast<int32_t>(graphics.device->GetDebugWarningCount())});
             }
         }
     } // namespace

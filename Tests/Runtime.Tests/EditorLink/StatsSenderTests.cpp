@@ -47,8 +47,12 @@ TEST_CASE("the first Update sends, and a send right at the interval is allowed")
 
 TEST_CASE("the Stats text written into a fixed buffer has the same content as the registered Stats message")
 {
-    const StatsSample sample{
-        .fps = 59.5f, .cpu_ms = 1.25f, .gpu_ms = -1.0f, .debug_layer_enabled = true, .debug_layer_error_count = 3};
+    const StatsSample sample{.fps = 59.5f,
+                             .cpu_ms = 1.25f,
+                             .gpu_ms = -1.0f,
+                             .debug_layer_enabled = true,
+                             .debug_layer_error_count = 3,
+                             .debug_layer_warning_count = 4};
     std::array<char, 256> buffer{};
     const std::string_view text = SDEngine::EditorLink::FormatStatsJson(sample, buffer);
     REQUIRE_FALSE(text.empty());
@@ -59,6 +63,7 @@ TEST_CASE("the Stats text written into a fixed buffer has the same content as th
     message.gpu_ms = sample.gpu_ms;
     message.debug_layer_enabled = sample.debug_layer_enabled;
     message.debug_layer_error_count = sample.debug_layer_error_count;
+    message.debug_layer_warning_count = sample.debug_layer_warning_count;
     const auto expected = nlohmann::json::parse(SDEngine::EditorLink::MakeEnvelope(message).ToJson());
     CHECK(nlohmann::json::parse(text) == expected);
 }
