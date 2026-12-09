@@ -91,3 +91,25 @@ fn sanitize_leaves_plain_markdown_untouched() {
     );
     assert!(html.contains("<hr />"), "{html}");
 }
+
+#[test]
+fn sanitize_keeps_table_alignment() {
+    // 寄せを指定した表は、生の HTML（`<br>`）を含んで sanitize を通っても、寄せが残る。
+    let md = "| 左 | 中 | 右 |\n|:---|:---:|---:|\n| a<br>b | c | d |\n";
+    let html = render(md).html;
+    assert!(html.contains("<br>"), "{html}");
+    for align in ["left", "center", "right"] {
+        assert_eq!(html.matches(align).count(), 2, "{align}: {html}");
+    }
+}
+
+#[test]
+fn sanitize_keeps_only_text_align_in_cell_style() {
+    // th と td の style は、text-align だけを残す。ほかの要素の style は消す。
+    let html = sanitize(
+        "<table><tr><td style=\"color: red; text-align: right\">x</td></tr></table><p style=\"text-align: right\">y</p>",
+    );
+    assert!(html.contains("text-align"), "{html}");
+    assert!(!html.contains("color"), "{html}");
+    assert!(html.contains("<p>y</p>"), "{html}");
+}

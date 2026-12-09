@@ -18,12 +18,16 @@ const ALLOWED_URL_SCHEMES: [&str; 3] = ["http", "https", "mailto"];
 /// 許す要素と属性の一覧。ここだけを書き換える。
 /// ammonia の既定（見出し、段落、リスト、表、引用、リンク、画像、コードなど）に、
 /// チェックボックスの `input`、コードの言語や図と数式の `class`、見出しの `id` を足す。
+/// 表の寄せは、変換が `th` と `td` の `style` に書くので、`text-align` だけを残す。
 static SANITIZER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
     let mut builder = ammonia::Builder::default();
     builder
         .add_tags(["input"])
         .add_tag_attributes("input", ["type", "disabled", "checked"])
         .add_generic_attributes(["class", "id"])
+        .add_tag_attributes("th", ["style"])
+        .add_tag_attributes("td", ["style"])
+        .filter_style_properties(HashSet::from(["text-align"]))
         .url_schemes(HashSet::from(ALLOWED_URL_SCHEMES))
         // 変換が書いた `<a>` をそのまま残すため、rel を足さない。
         .link_rel(None);
