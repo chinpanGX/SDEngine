@@ -28,7 +28,7 @@ use crate::site::Site;
 use crate::watch::watch;
 
 /// サーバーのページにだけ足すスクリプト。知らせが続く間は待ち、止んでから 1 回だけ読み直す。
-const RELOAD_SCRIPT: &str = r#"<script>
+pub const RELOAD_SCRIPT: &str = r#"<script>
 (() => {
   let timer;
   new EventSource("/__events").onmessage = () => {

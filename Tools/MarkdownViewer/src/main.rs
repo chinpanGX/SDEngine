@@ -1,8 +1,10 @@
-//! Markdown の閲覧と公開の道具。`serve` は手元のサーバーを起こす。`build` の中身は後の要件で作る。
+//! Markdown の閲覧と公開の道具。`serve` は手元のサーバーを起こす。`build` は静的なサイトに書き出す。
 
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use markdown_viewer::build::{BuildError, build};
 
 /// コマンドラインの引数。
 #[derive(Debug, Parser)]
@@ -40,15 +42,22 @@ enum Command {
     },
 }
 
-fn main() -> std::io::Result<()> {
-    match Cli::parse().command {
-        Command::Serve { folder, port } => {
-            tokio::runtime::Runtime::new()?.block_on(markdown_viewer::serve::serve(&folder, port))
-        }
-        command @ Command::Build { .. } => {
-            // shortcut: 引数を表示するだけ、build の中身を作るときに置き換える
-            println!("{command:?}");
-            Ok(())
+fn main() -> ExitCode {
+    let result = match Cli::parse().command {
+        Command::Serve { folder, port } => tokio::runtime::Runtime::new()
+            .and_then(|runtime| runtime.block_on(markdown_viewer::serve::serve(&folder, port)))
+            .map_err(BuildError::Io),
+        Command::Build {
+            folder,
+            output,
+            base_path,
+        } => build(&folder, &output, &base_path),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
         }
     }
 }
