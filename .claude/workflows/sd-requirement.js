@@ -111,7 +111,8 @@ async function implement(id, kind, note, model) {
     out.selfResolved.push(...r.selfResolved.filter(s => s.trim()))
     if (r.title.trim()) out.title = r.title.trim()
     if (r.commands.trim()) out.checks = `${r.commands.trim()}${r.failures.trim() && r.failures.trim() !== 'なし' ? `（失敗: ${r.failures.trim()}）` : ''}`
-    if (r.result === '止めた' || r.stopped.trim()) return { ...out, stopped: r.stopped.trim() || '実装者が止めた' }
+    // 「完了」で stopped に「無し。…」の覚え書きを入れる実装者がいるので、止めたかは result だけで決める
+    if (r.result === '止めた') return { ...out, stopped: r.stopped.trim() || '実装者が止めた' }
     if (r.result !== '引き継ぎ') return out
     if (handoffs >= 3) return { ...out, gaveUp: '引き継ぎが 3 回を超えた' }
     n = `続き: ${WT}\\Build\\handoff\\${id.split(',')[0].trim()}.md を読み、残りの作業だけを行う`
