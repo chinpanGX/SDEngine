@@ -215,34 +215,55 @@ fn symlink(target: &Path, link: &Path, dir: bool) -> bool {
     made.is_ok()
 }
 
+/// `link` に、フォルダ `target` を指すリンクを作る。シンボリックリンクを作れない Windows では、
+/// 権限の要らないジャンクションにする。
+fn link_dir(target: &Path, link: &Path) -> bool {
+    if symlink(target, link, true) {
+        return true;
+    }
+    #[cfg(windows)]
+    return std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .is_ok_and(|out| out.status.success());
+    #[cfg(not(windows))]
+    false
+}
+
 #[test]
 fn symlinks_pointing_outside_are_not_found() {
     let root = sample_site("symlink");
     let outside = root.parent().unwrap().to_path_buf();
     fs::write(outside.join("outside.md"), "# SECRET\n").unwrap();
-    let made = symlink(&outside.join("secret.txt"), &root.join("link.txt"), false)
+    // フォルダのリンクは権限が無くても作れる。作れなければ、確かめずに成功にはしない。
+    assert!(
+        link_dir(&outside, &root.join("linkdir")),
+        "外を指すフォルダのリンクを作れない"
+    );
+    // Windows では、開発者モードか管理者の権限が無いとファイルのシンボリックリンクを作れない。
+    let files = symlink(&outside.join("secret.txt"), &root.join("link.txt"), false)
         && symlink(&outside.join("outside.md"), &root.join("link.md"), false)
-        && symlink(&outside, &root.join("linkdir"), true)
         && symlink(&root.join("images/a.png"), &root.join("inside.png"), false);
-    if !made {
-        // Windows では、開発者モードか管理者の権限が無いとシンボリックリンクを作れない。
-        eprintln!("SKIP: シンボリックリンクを作れないので、外を指すリンクの要求は確かめていない");
-        return;
-    }
     let (_runtime, addr) = start_server(&root);
-    for target in [
-        "/link.txt",
-        "/link/",
-        "/link.md",
-        "/linkdir/secret.txt",
-        "/linkdir/outside/",
-    ] {
+    let mut targets = vec!["/linkdir/secret.txt", "/linkdir/outside/"];
+    if files {
+        targets.extend(["/link.txt", "/link/", "/link.md"]);
+    } else {
+        eprintln!(
+            "SKIP: ファイルのシンボリックリンクを作れないので、/link.txt、/link/、/link.md、/inside.png は確かめていない"
+        );
+    }
+    for target in targets {
         let (status, _, body) = get(addr, target);
         assert_eq!(status, 404, "{target}");
         assert!(!body.windows(6).any(|w| w == b"SECRET"), "{target}");
     }
-    // フォルダの中を指すリンクは返す。
-    let (status, _, body) = get(addr, "/inside.png");
-    assert_eq!(status, 200);
-    assert_eq!(body, PNG);
+    if files {
+        // フォルダの中を指すリンクは返す。
+        let (status, _, body) = get(addr, "/inside.png");
+        assert_eq!(status, 200);
+        assert_eq!(body, PNG);
+    }
 }
