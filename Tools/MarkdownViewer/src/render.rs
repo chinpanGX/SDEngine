@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use pulldown_cmark::{CowStr, Event, Options, Parser, Tag, html};
+use pulldown_cmark::{CodeBlockKind, CowStr, Event, Options, Parser, Tag, html};
 
 use crate::heading::{IdAllocator, Toc};
 
@@ -43,7 +43,9 @@ pub fn sanitize(html: &str) -> String {
     SANITIZER.clean(html).to_string()
 }
 
-/// Markdown を本文の HTML にする。CommonMark に、GFM の表とチェックボックスを足して読む。
+/// Markdown を本文の HTML にする。CommonMark に、GFM の表とチェックボックスと数式（`$...$`、`$$...$$`）を足して読む。
+/// 数式は `<span class="math math-inline">` か `<span class="math math-display">`、
+/// ` ```mermaid ` のブロックは `<pre class="mermaid">` にし、ブラウザの中で描く。
 /// 生の HTML か、許さないスキームの URL を含むブロックだけを `sanitize` に通す。
 /// ほかのブロックは変換のままの文字列を出す（`sanitize` は `<hr />` を `<hr>` に書き直すため）。
 pub fn render(md: &str) -> Rendered {
@@ -53,7 +55,7 @@ pub fn render(md: &str) -> Rendered {
 /// `render` と同じ変換をする。リンクと画像の URL ごとに `map_url(URL, 本文の先頭からのバイト位置)` を呼び、
 /// `Some` を返したらその URL に置き換える。
 pub fn render_with(md: &str, map_url: &mut dyn FnMut(&str, usize) -> Option<String>) -> Rendered {
-    let options = Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
+    let options = Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS | Options::ENABLE_MATH;
     let mut body = String::new();
     let mut block: Vec<Event> = Vec::new();
     let mut depth = 0usize;
@@ -79,6 +81,7 @@ pub fn render_with(md: &str, map_url: &mut dyn FnMut(&str, usize) -> Option<Stri
         if depth == 0 {
             // 最上位のブロックが閉じた。
             add_heading_id(&mut block, &mut ids, &mut toc);
+            mermaid_to_pre(&mut block);
             let mut part = String::new();
             html::push_html(&mut part, block.drain(..));
             body.push_str(&if unsafe_block { sanitize(&part) } else { part });
@@ -101,6 +104,20 @@ fn add_heading_id(block: &mut [Event], ids: &mut IdAllocator, toc: &mut Toc) {
         let allocated = ids.allocate(&title);
         toc.push(*level as u8, allocated.clone(), title);
         *id = Some(CowStr::from(allocated));
+    }
+}
+
+/// ブロックが ` ```mermaid ` のコードブロックなら、`<code>` を外し `<pre class="mermaid">` にする。
+/// 中の文字は `Text` のまま残すので、`push_html` がエスケープする。
+fn mermaid_to_pre(block: &mut [Event]) {
+    let is_mermaid = matches!(
+        block.first(),
+        Some(Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))))
+            if info.split_whitespace().next() == Some("mermaid")
+    );
+    if is_mermaid && let [first, .., last] = block {
+        *first = Event::Html(CowStr::Borrowed("<pre class=\"mermaid\">"));
+        *last = Event::Html(CowStr::Borrowed("</pre>\n"));
     }
 }
 

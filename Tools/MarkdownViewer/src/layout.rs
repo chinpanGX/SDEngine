@@ -1,5 +1,6 @@
 //! ページの枠。左にフォルダの木と検索の欄、中に本文、右にページ内の目次を置き、
-//! テーマの切り替えと左右の欄の開け閉めのボタンを付ける。CSS と JS はページに埋め込む。
+//! テーマの切り替えと左右の欄の開け閉めのボタンを付ける。枠の CSS と JS はページに埋め込み、
+//! コードの色付け、Mermaid、KaTeX は同梱のファイル（`assets/vendor/`）を `ASSET_URL_DIR` から読む。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -16,6 +17,10 @@ use crate::site::Site;
 const VIEWER_CSS: &str = include_str!("../assets/viewer.css");
 /// テーマの保存、欄の開け閉め、木の絞り込み、目次の今の位置の強調。
 const VIEWER_JS: &str = include_str!("../assets/viewer.js");
+
+/// 同梱のファイル（`assets/` の中）を指す URL の、`base` から下のフォルダ。
+/// 名前が `.` で始まるので、サイトの Markdown のフォルダとぶつからない。
+pub const ASSET_URL_DIR: &str = ".viewer/";
 
 /// ページの題。最初の `#` 見出しの文字、無ければファイル名。
 pub fn title_of(path: &str, md: &str) -> String {
@@ -76,6 +81,9 @@ pub fn page(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
+<link rel="stylesheet" id="hljs-light" href="{assets}vendor/highlight/github.min.css">
+<link rel="stylesheet" id="hljs-dark" href="{assets}vendor/highlight/github-dark.min.css">
+<link rel="stylesheet" href="{assets}vendor/katex/katex.min.css">
 <style>
 {VIEWER_CSS}</style>
 </head>
@@ -97,6 +105,9 @@ pub fn page(
 <ul>
 {toc}</ul>
 </nav>
+<script src="{assets}vendor/highlight/highlight.min.js"></script>
+<script src="{assets}vendor/katex/katex.min.js"></script>
+<script src="{assets}vendor/mermaid/mermaid.min.js"></script>
 <script>
 {VIEWER_JS}</script>
 </body>
@@ -104,6 +115,7 @@ pub fn page(
 "#,
         title = escape(&title),
         body = rendered.html,
+        assets = format!("{}{ASSET_URL_DIR}", site.base()),
     )
 }
 

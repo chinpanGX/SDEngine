@@ -1,4 +1,5 @@
-// ページの枠の動き。テーマの保存、左右の欄の開け閉め、木の絞り込み、目次の今の位置の強調。
+// ページの枠の動き。テーマの保存、左右の欄の開け閉め、木の絞り込み、目次の今の位置の強調、
+// コードの色付け、数式と Mermaid の図を描く。
 (() => {
   const root = document.documentElement;
   const body = document.body;
@@ -11,12 +12,39 @@
   if (saved === "light" || saved === "dark") {
     root.dataset.theme = saved;
   }
+  const theme = () => root.dataset.theme || (dark.matches ? "dark" : "light");
+  // コードの色付けの CSS は、今のテーマの方だけを効かせる。
+  const applyCodeTheme = () => {
+    const isDark = theme() === "dark";
+    document.getElementById("hljs-light").disabled = isDark;
+    document.getElementById("hljs-dark").disabled = !isDark;
+  };
+  applyCodeTheme();
+  dark.addEventListener("change", applyCodeTheme);
   document.getElementById("theme-toggle").addEventListener("click", () => {
-    const now = root.dataset.theme || (dark.matches ? "dark" : "light");
-    const next = now === "dark" ? "light" : "dark";
+    const next = theme() === "dark" ? "light" : "dark";
     root.dataset.theme = next;
     localStorage.setItem(themeKey, next);
+    applyCodeTheme();
   });
+
+  // コードの色付け、数式、図。どれも同梱のファイルで、ブラウザの中で描く。
+  // 図の色は開いたときのテーマで決まり、切り替えたあとは開き直すまで変わらない。
+  if (window.hljs) {
+    window.hljs.highlightAll();
+  }
+  if (window.katex) {
+    for (const span of document.querySelectorAll("span.math")) {
+      window.katex.render(span.textContent, span, {
+        displayMode: span.classList.contains("math-display"),
+        throwOnError: false,
+      });
+    }
+  }
+  if (window.mermaid) {
+    window.mermaid.initialize({ startOnLoad: false, theme: theme() === "dark" ? "dark" : "default" });
+    window.mermaid.run({ querySelector: "pre.mermaid" });
+  }
 
   // 欄の開け閉め: 広いときは閉じる印、狭いときは開く印を切り替える。
   const toggle = (name) => {

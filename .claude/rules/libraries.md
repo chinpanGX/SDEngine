@@ -82,7 +82,7 @@ paths:
 | Tokio、Axum | Rust のクレート（`Tools/MarkdownViewer/Cargo.toml`） | 手元のサーバー（`serve`） | D-DOC-133 | 版は入れるときに決める |
 | notify | Rust のクレート | フォルダの変更を見張る | D-DOC-133 | 同上 |
 | serde、tracing（tracing-subscriber） | Rust のクレート | 設定の読み書き、ログ | D-DOC-133 | 同上 |
-| highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する（CDN から読まない） | コードの色付け、図、数式 | D-DOC-133 | 同上。ライセンスも入れるときに確かめる |
+| highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する（CDN から読まない） | コードの色付け、図、数式 | D-DOC-133 | highlight.js 11.12.0（BSD-3-Clause）、Mermaid 12.4.1（MIT）、KaTeX 0.19.1（MIT）。ファイルと取り方は `Tools/MarkdownViewer/assets/vendor/README.md` |
 
 ## 足し方と、版の上げ方
 
