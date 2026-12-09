@@ -107,8 +107,8 @@ TEST_CASE("tolerances.json matches the hash in the last row of the change histor
     const auto actual = Sha256Hex(ReadFile(tests_directory / "tolerances.json"));
     const auto document = FindWorkDirectory(tests_directory.parent_path()) / u8"仕様書" / u8"品質" / u8"40_検証.md";
     // work/ が無い環境では、記録と比べられないので失敗にする（work/README.md の手順で clone する）。
-    INFO("work/ is missing. Clone it as work/README.md says: ", document.generic_string());
-    REQUIRE(std::filesystem::is_regular_file(document));
+    REQUIRE_MESSAGE(std::filesystem::is_regular_file(document),
+                    "work/ is missing. Clone it as work/README.md says: ", document.generic_string());
     const auto recorded = ReadLastRowHash(ReadFile(document));
     CHECK(actual == recorded);
 }
