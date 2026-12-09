@@ -14,5 +14,7 @@ path = "src/main.rs"
 ammonia = "4"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 clap = { version = "4", features = ["derive"] }
+notify = "8"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
-tokio = { version = "1", features = ["net", "rt-multi-thread"] }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "sync"] }
+tokio-stream = { version = "0.1", default-features = false, features = ["sync"] }

@@ -1,6 +1,8 @@
 //! 手元のサーバー。127.0.0.1 だけで待ち、`.md` を変換したページと、ほかのファイルを返す。
 //! フォルダの外を指す要求と、名前が `.` で始まるものには 404 を返す。
+//! フォルダの変更は `/__events`（Server-Sent Events）で知らせ、ページは自分を読み直す。
 
+use std::convert::Infallible;
 use std::fs;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -11,13 +13,40 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::header::{ALLOW, CONTENT_TYPE, X_CONTENT_TYPE_OPTIONS};
 use axum::http::{Method, StatusCode, Uri};
+use axum::response::sse::{Event, Sse};
 use axum::response::{IntoResponse, Response};
+use axum::routing::get;
 use tokio::net::TcpListener;
+use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
+use tokio_stream::wrappers::BroadcastStream;
+use tokio_stream::{Stream, StreamExt};
 
 use crate::layout;
 use crate::links::rewrite_links;
 use crate::site::Site;
+use crate::watch::watch;
+
+/// サーバーのページにだけ足すスクリプト。知らせが続く間は待ち、止んでから 1 回だけ読み直す。
+const RELOAD_SCRIPT: &str = r#"<script>
+(() => {
+  let timer;
+  new EventSource("/__events").onmessage = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => location.reload(), 100);
+  };
+})();
+</script>
+"#;
+
+/// 要求に答えるのに要るもの。
+#[derive(Clone)]
+struct App {
+    /// 見せるフォルダ（リンクを解いた形）。
+    root: Arc<PathBuf>,
+    /// フォルダの変更の知らせの送り手。
+    changes: broadcast::Sender<()>,
+}
 
 /// `root` のフォルダを 127.0.0.1 の `port` で見せ、止められるまで待つ。
 pub async fn serve(root: &Path, port: u16) -> io::Result<()> {
@@ -32,17 +61,33 @@ pub async fn start(root: &Path, port: u16) -> io::Result<(SocketAddr, JoinHandle
     let root = Arc::new(root.canonicalize()?);
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     let addr = listener.local_addr()?;
-    let app = Router::new().fallback(handle).with_state(root);
-    let server = tokio::spawn(async move { axum::serve(listener, app).await });
+    // 見張りは、待ち始める前に有効にしておく（始めた直後の変更を取りこぼさない）。
+    let (watcher, changes) = watch(&root)?;
+    let app = Router::new()
+        .route("/__events", get(events))
+        .fallback(handle)
+        .with_state(App { root, changes });
+    let server = tokio::spawn(async move {
+        // 見張りは、サーバーが止まるまで持っておく。
+        let _watcher = watcher;
+        axum::serve(listener, app).await
+    });
     Ok((addr, server))
 }
 
 /// 1 つの要求に答える。返せるものが無ければ 404。
-async fn handle(State(root): State<Arc<PathBuf>>, method: Method, uri: Uri) -> Response {
+async fn handle(State(app): State<App>, method: Method, uri: Uri) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return (StatusCode::METHOD_NOT_ALLOWED, [(ALLOW, "GET, HEAD")]).into_response();
     }
-    respond(&root, uri.path()).unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
+    respond(&app.root, uri.path()).unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
+}
+
+/// フォルダの変更を、つないでいる間ずっと知らせる。
+async fn events(State(app): State<App>) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    // 受け取りが遅れて溢れた時（`Err`）も、変更があったことに変わりは無いので知らせる。
+    let changes = BroadcastStream::new(app.changes.subscribe());
+    Sse::new(changes.map(|_| Ok(Event::default().data("changed"))))
 }
 
 /// URL のパス（デコードする前）が指すページかファイルを返す。
@@ -63,6 +108,8 @@ fn respond(root: &Path, url_path: &str) -> Option<Response> {
         let md = fs::read_to_string(&file).ok()?;
         let (rendered, _) = rewrite_links(&site, &rel, &md);
         let html = layout::page(&site, &titles, &rel, &rendered);
+        // `build` の静的サイトには要らないので、ここで足す。
+        let html = html.replacen("</body>", &format!("{RELOAD_SCRIPT}</body>"), 1);
         return Some(([(CONTENT_TYPE, "text/html; charset=utf-8")], html).into_response());
     }
     let bytes = fs::read(&file).ok()?;

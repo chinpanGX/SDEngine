@@ -6,3 +6,4 @@ pub mod links;
 pub mod render;
 pub mod serve;
 pub mod site;
+pub mod watch;
