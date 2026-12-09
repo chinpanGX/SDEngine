@@ -1,12 +1,12 @@
 ---
 name: run-plan
-description: SDEngine の実装計画（work/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、未承認の画像を一覧にして利用者に承認を頼む（D-TST-26）。実装と失敗の直しは Fable（下調べが「易」とした要件の実装だけ Opus）、動作検証は Haiku、コードレビューは Opus のサブエージェント（`.claude/agents/sd-*`）に任せる（D-PH-40、D-PH-67、D-PH-71、D-PH-72、D-PH-74、D-PH-79）。要件 1 件の流れは、Workflow の `sd-requirement` が決まった手順で進める（D-PH-73）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
+description: SDEngine の実装計画（work/実装計画/）を、1 つのプロンプトで最後まで進める（D-PH-09）。Claude Code は進める役をし、未承認の画像を一覧にして利用者に承認を頼む（D-TST-26）。実装と失敗の直しは Fable（下調べが「易」とした要件の実装だけ Opus）、コードレビューは Opus のサブエージェント（`.claude/agents/sd-*`）に任せる。要件ごとの動作検証はせず、テストは定期テストに任せる（D-PH-40、D-PH-67、D-PH-71、D-PH-72、D-PH-79、D-PH-81）。要件 1 件の流れは、Workflow の `sd-requirement` が決まった手順で進める（D-PH-73）。「実装計画を最後まで進めて」「/run-plan」と言われたときに使う。
 argument-hint: "[開始するまとまりの番号（省略すると Get-PlanStatus の次の要件から）]"
 ---
 
 # run-plan: 実装計画を最後まで進める
 
-あなたは**進める役**（`.claude/rules/development-rules.md` §3）。自分ではコードを書かない。要件を選び、要件ごとに **Workflow の `sd-requirement`**（`.claude/workflows/sd-requirement.js`。下調べ、実装、動作検証、コミット、レビューを決まった手順で進める）に任せ、返ってきた 1 行を判定し、まとまりの準備とマージをする。要件の中のやり取り（実装者の報告、検証、レビュー）は Workflow の中で閉じ、進める役の会話には入れない（D-PH-73）。**人の返事を待たずに、最後のまとまりまで進める**（D-PH-09）。この作業の中では、コミットとマージを毎回聞かずに行ってよい（利用者が `/run-plan` で頼んだ範囲）。`git push` はしない。
+あなたは**進める役**（`.claude/rules/development-rules.md` §3）。自分ではコードを書かない。要件を選び、要件ごとに **Workflow の `sd-requirement`**（`.claude/workflows/sd-requirement.js`。下調べ、実装、コミット、レビューを決まった手順で進める。動作検証はしない。D-PH-81）に任せ、返ってきた 1 行を判定し、まとまりの準備とマージをする。要件の中のやり取り（実装者の報告、レビュー）は Workflow の中で閉じ、進める役の会話には入れない（D-PH-73）。**人の返事を待たずに、最後のまとまりまで進める**（D-PH-09）。この作業の中では、コミットとマージを毎回聞かずに行ってよい（利用者が `/run-plan` で頼んだ範囲）。`git push` はしない。
 
 引数: `$ARGUMENTS`
 
@@ -45,7 +45,7 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 1. **`sd-requirement` を起こす:** `Workflow({ name: 'sd-requirement', args: { ids: ['<ID>'], worktree: '<割り当てた実装用 worktree の絶対パス>', note: '<関係する 00 の要件 ID、§1 の 3 で決まった答え、続きの指示。無ければ「なし」>' } })`。Workflow は裏で動き、終わると知らせが来る。作業の単位（D-PH-56）の要件は `ids` に表の順に並べて渡す（前の要件が「判断が要る」「止めた」「中断」なら、そこで止まる）。
    - worktree ごとに同時に 1 つ。同時実行と待機中の見張りは §0.5 に従う。
-   - Workflow の中の流れ: 続きの判定、下調べ（`sd-brief`。Sonnet）、実装（`sd-implementer`。Fable。下調べが「易」とした要件の実装だけ Opus で、直しは Fable。D-PH-79。引き継ぎは 3 回まで）、動作検証（`sd-verifier`。Haiku。FAIL は直して検証し直す。同じ失敗が 3 回で止める）、状態の欄とコミット（`sd-ops`。Haiku）、レビュー（`sd-reviewer`。Opus。重大と要修正は直して再レビュー。2 往復まで）。
+   - Workflow の中の流れ: 続きの判定、下調べ（`sd-brief`。Sonnet）、実装（`sd-implementer`。Fable。下調べが「易」とした要件の実装だけ Opus で、直しは Fable。D-PH-79。引き継ぎは 3 回まで）、状態の欄とコミット（`sd-ops`。Haiku）、レビュー（`sd-reviewer`。Opus。重大と要修正は直して再レビュー。2 往復まで）。
 2. **返ってきた 1 行**（`<ID> | <状態> | <コミット> | <要約>`）で判定する。複数の要件を渡したときは、要件ごとの行を 1 行ずつ同じに判定する（渡したのに行が無い要件は、始めていないので未着手のまま次に回す）:
    - **検証済み / 実装済み・未検証:** 次の要件へ。
    - **判断が要る:** §1 の 3 と同じに、決定記録、仕様書、`.claude/rules/` で答えが決まるか調べる。決まれば、`note` に「続き: 直す内容: <答えと根拠の ID>」を書いて、同じ要件で `sd-requirement` を起こし直す。決まらなければ、`git -C <worktree> stash push -u -m "保留: <ID>"` で退避し、`Set-PlanStatus.ps1 -Id <ID> -Status 未着手 -Note "保留: <理由>"` で書き（work にすぐコミットされる）、次の要件へ。
@@ -80,8 +80,8 @@ argument-hint: "[開始するまとまりの番号（省略すると Get-PlanSta
 
 ## 会話を膨らませない決まり（トークンの節約）
 
-- **読むのは、`sd-requirement` の 1 行と、スクリプトの出力だけ。** 実装者の報告、検証の結果、レビューは Workflow の中で閉じる。`test-log.txt` の全文、コードの差分は読まない（必要なら `grep` で該当行だけ）。
-- **要件ごとの作業の計画（`work/実装計画/未完了/<番号>_<名前>/<ID>.md`）は読まない。** 実装者と検証のサブエージェントが、パスから自分で読む。進める役が要るのは「確認したいこと」だけで、それは `Get-PlanQuestions.ps1` で出す。
+- **読むのは、`sd-requirement` の 1 行と、スクリプトの出力だけ。** 実装者の報告、レビューは Workflow の中で閉じる。`test-log.txt` の全文、コードの差分は読まない（必要なら `grep` で該当行だけ）。
+- **要件ごとの作業の計画（`work/実装計画/未完了/<番号>_<名前>/<ID>.md`）は読まない。** 実装者とレビュー役が、パスから自分で読む。進める役が要るのは「確認したいこと」だけで、それは `Get-PlanQuestions.ps1` で出す。
 - **まとまりのファイル（`work/実装計画/{未完了,完了}/<番号>_<名前>.md`。全行が検証済みか承認済みのまとまりは、`Set-PlanStatus.ps1` が `完了/` に移す）も、状態を変えるためには読まない。** 次の要件は `Get-PlanStatus.ps1` で出し、状態の書き換えはスクリプトで行う（状態の書き換え）。読むのは、§1 の初めに冒頭の説明を見るときだけ。
 - **状態の書き換え:** `pwsh -NoProfile -File C:\Work\SDEngine\Tools\Docs\Set-PlanStatus.ps1 -Root <worktree> -Id <ID> -Status <状態> [-Note <補足に足す文>]`。状態の欄は main の `work/`（別リポジトリ）の 1 か所だけにあり、スクリプトが書き換えたファイルをすぐ work にコミットする。worktree のブランチのコミットには入らないので、ブランチを捨てても状態は戻らない。捨てたときは、同じスクリプトで状態を戻す。`-Root` は前の呼び方のために受け取るが使わない。出力は 1 行。
 - 進み具合は、実装計画の状態の欄と git が正。会話が圧縮されたら、§0 の 2 と 4 から状況を取り直して続ける（覚えていることに頼らない）。このプロジェクトでは、文脈を小さく保つために、自動の圧縮を早めに起こす設定にしてある（`.claude/settings.json` の `env`。D-PH-46）。圧縮は何度も起きる前提で、動いている担当（worktree、要件 ID）と、まとまりの段階は、いつでも `Use-Worktree.ps1 -List`、`Get-PlanStatus.ps1`、`git log main..<枝>` から取り直せるようにする。

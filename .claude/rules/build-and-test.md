@@ -17,7 +17,7 @@
 | 区切り | 回すもの |
 |---|---|
 | 実装と直しのあいだ | 関係するプロジェクトのビルドと、関係するテストだけ（下の絞り方） |
-| 要件ごとの動作検証 | 全体の `RunTests.bat`（`Run-Tests.ps1`）は回さない（D-PH-50）。関係するプロジェクトのビルド（`sd.ps1 build -Project`）と、その要件の受け入れ条件にあるテストだけ（doctest の `-tc`/`-ts`、xUnit と UI 自動化の `--filter`）を Debug で実行する。画像テストは、受け入れ条件にある画像だけを `Test-Images.ps1 -Filter` で回す（D-PH-69）。Release は回さない |
+| 要件ごとの動作検証 | しない（D-PH-81）。実装者が、関係するプロジェクトのビルド（`sd.ps1 build -Project`）と、関係するテスト（受け入れ条件のテストを含む。doctest の `-tc`/`-ts`、xUnit の `--filter`）を Debug で通す。全体の `RunTests.bat`、UI 自動化の全部、画像テスト、Release は定期テストに任せる |
 | 直したあとの検証のやり直し | 失敗した分だけ（D-PH-51）。FAIL だったテストと、直しが触ったファイルに関係するテストを絞って回す。直しが触っていない PASS は前の結果を引き継ぐ。定期テストで落ちて直したときも、全体は回し直さず、落ちた項目と直しが触ったプロジェクトだけを、落ちた構成で回す |
 | 定期テスト（平日 11:00。`main` へのマージは止めない。D-PH-76、D-PH-77、D-TST-36） | `Tools/Run-ScheduledTests.ps1` が、専用の worktree `C:\Work\SDEngine-scheduled` で `main` の HEAD に対して回す。`RunTests.bat Debug "" noimages`（`Run-Tests.ps1 -NoImages`）で、UI 自動化は絞り込みなしで全部。画像テストは `Test-Images.ps1` を絞り込みなしで回し、FAIL が 0 であること。FAIL は `work/タスク/未着手/` にタスクのファイルを足し（`New-Task.ps1`。work にコミットする）、進める役が直す。CHANGED、NEW、STALE は `-RefreshCandidates` で候補を今の描画にして `scheduled-tests` にコミットし、`main` にマージしたあとに進める役が一覧にして利用者に渡す（D-PH-69、D-TST-26）。Release も同じ範囲を回す: `RunTests.bat Release "" noimages`（`Run-Tests.ps1 -Configuration Release -NoImages`）と、候補を更新しない `Test-Images.ps1 -Configuration Release`（D-PH-77）。ほかに、毎フレームのヒープ確保（`Test-HeapAllocations.ps1 -Configuration Release`）と、`test_sponza` の GPU 時間の前の回との比較（5% を超えて遅くなったら FAIL）を回す（D-TST-36）。Debug と Release の `RunTests` が通ったら、Release のビルドの出力から、配るエディタの一式を main の `Build/dist` に作る（`New-EditorPackage.ps1 -NoBuild`。失敗はタスクにする。D-EDT-49） |
 
@@ -48,4 +48,4 @@ UI 自動化では、本物のマウスとキーボードを使わない（利�
 - 変更した行のコーディング規約の検査: `pwsh -NoProfile -File Tools/Test-CodeStyle.ps1`（`-Root <worktree>` で worktree を調べる。`-All` で全ファイルの全行を調べ、既存の違反も出す。違反があれば終了コード 1）。ID（`D-`、`FR-`、`NFR-`）、コメントの中の URL と作業の印（`TODO`、`shortcut:` など）、`kXxx` の形の定数、`Runtime/` でのスレッドの直接の生成、ヘッダの `#pragma once`、BOM、改行、`Tests/Check-SourceSize.ps1` の行数を見る。実装者は報告の前に実行し、違反を 0 にする（D-PH-68）。
 - clangd 用の `compile_commands.json`（Git に入れない）: `pwsh -NoProfile -File Tools/Gen-CompileCommands.ps1`。`.vcxproj` を変えたら作り直す。clangd の設定は `.clangd`。警告の基準は MSVC のビルドで、clangd の警告は L0 の判定に使わない。
 
-進め方（実装、動作検証、レビューの順とセッションの分担）は [development-rules.md](development-rules.md)。
+進め方（実装、レビューの順とセッションの分担）は [development-rules.md](development-rules.md)。
