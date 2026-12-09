@@ -1,6 +1,9 @@
 # Start Tests\RunTests.bat in a worktree and wait for it in short steps (D-PH-42). ASCII only.
 #
-#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> [-Configuration Debug|Release] [-Filter <UI filter|none>] [-NoImages]
+#   pwsh -NoProfile -File C:\Work\SDEngine\Tools\Run-Tests.ps1 -WorkTree <worktree> [-Configuration Debug|Release] [-Filter <UI filter|none>] [-NoImages] [-Platform ARM64|x64]
+#
+# -Platform x64 builds and tests the x64 target (4th argument of RunTests.bat). Its results, log and run state are in
+# <worktree>\Build\x64, so an ARM64 run and an x64 run do not overwrite each other.
 #
 # Why: a subagent's shell command is moved to the background after about 180 s even with a longer timeout,
 # and the agent then waited with fixed sleeps. This script starts RunTests.bat once, waits at most
@@ -25,6 +28,10 @@ param(
     # 3rd argument of RunTests.bat 'noimages': skip the L2 image tests (the Release run at the end of a group, D-PH-51).
     [switch]$NoImages,
 
+    # 4th argument of RunTests.bat: the build target. x64 runs under emulation on the ARM64 machine.
+    [ValidateSet('ARM64', 'x64')]
+    [string]$Platform = 'ARM64',
+
     [ValidateRange(1, 175)]
     [int]$WaitSeconds = 170
 )
@@ -37,9 +44,11 @@ $WorkTree = (Resolve-Path -LiteralPath $WorkTree).Path
 $bat = Join-Path $WorkTree 'Tests\RunTests.bat'
 if (-not (Test-Path -LiteralPath $bat)) { throw "Not found: $bat" }
 $buildDir = Join-Path $WorkTree 'Build'
-if (-not (Test-Path -LiteralPath $buildDir)) { New-Item -ItemType Directory -Path $buildDir | Out-Null }
+if ($Platform -eq 'x64') { $buildDir = Join-Path $buildDir 'x64' }
+if (-not (Test-Path -LiteralPath $buildDir)) { New-Item -ItemType Directory -Path $buildDir -Force | Out-Null }
 $stateFile = Join-Path $buildDir 'run-tests.state.json'
 $results = Join-Path $buildDir 'test-results.txt'
+$resultsName = $results.Substring($WorkTree.Length).TrimStart('\')
 
 function Get-LiveProcess($state) {
     $p = Get-Process -Id $state.Pid -ErrorAction SilentlyContinue
@@ -65,6 +74,8 @@ if (-not $state) {
         if (-not $uiArg) { $uiArg = '' }
         $filterArg = " `"$uiArg`" noimages"
     }
+    # x64 is the 4th argument, so the 2nd and 3rd are always written.
+    if ($Platform -eq 'x64') { $filterArg = " `"$Filter`" `"$(if ($NoImages) { 'noimages' })`" x64" }
     # /s: strip only the outer quotes, so the quoted path and filter stay intact.
     $cmdLine = "/d /s /c `"`"$bat`" $Configuration$filterArg > NUL 2>&1`""
     $p = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine -WorkingDirectory $WorkTree -WindowStyle Hidden -PassThru
@@ -95,7 +106,7 @@ if ($live) {
 Remove-Item -LiteralPath $stateFile -Force
 Write-Output "DONE in $elapsed s"
 if (-not (Test-Path -LiteralPath $results)) {
-    Write-Output "Build\test-results.txt was not written. See Build\test-log.txt."
+    Write-Output "$resultsName was not written. See test-log.txt in the same folder."
     exit 1
 }
 $text = Get-Content -LiteralPath $results

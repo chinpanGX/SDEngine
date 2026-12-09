@@ -36,7 +36,7 @@ public sealed class SceneViewUiTests
         // 画面全体も、画像として残す（Build/TestResults/scene-view.png）。
         var corner = FlaUI.Core.Capturing.Capture.Rectangle(new System.Drawing.Rectangle(childRect.Right - 12, childRect.Bottom - 12, 8, 8));
         var pixel = corner.Bitmap.GetPixel(4, 4);
-        var directory = Path.Combine(BuildOutput.RepositoryRoot, "Build", "TestResults");
+        var directory = Path.Combine(BuildOutput.BuildRoot, "TestResults");
         Directory.CreateDirectory(directory);
         FlaUI.Core.Capturing.Capture.Rectangle(new System.Drawing.Rectangle(panel.Left, panel.Top, panel.Width, panel.Height))
             .ToFile(Path.Combine(directory, "scene-view.png"));

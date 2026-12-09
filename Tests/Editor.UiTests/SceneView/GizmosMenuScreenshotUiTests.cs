@@ -37,7 +37,7 @@ public sealed class GizmosMenuScreenshotUiTests
         }
         NativeWindows.PostMouse(child, 0x0205, cx, cy + 120);
 
-        var directory = Path.Combine(BuildOutput.RepositoryRoot, "Build", "TestResults", "gizmos-menu");
+        var directory = Path.Combine(BuildOutput.BuildRoot, "TestResults", "gizmos-menu");
         Directory.CreateDirectory(directory);
 
         var allOn = Shot(view, directory, "1_grid-on_icons-on.png");

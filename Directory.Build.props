@@ -3,6 +3,9 @@
   <PropertyGroup>
     <SDRoot>$(MSBuildThisFileDirectory)</SDRoot>
     <SDBuildDir>$(SDRoot)Build\</SDBuildDir>
+    <!-- x64 の出力は Build/x64/ に分け、Arm64 の出力（Build/ の直下）を上書きしない。
+         フォルダの名前は、ここと、Tools/ と Tests/ のスクリプトの「x64 なら Build\x64」の行で決まる -->
+    <SDBuildDir Condition="'$(Platform)' == 'x64'">$(SDRoot)Build\x64\</SDBuildDir>
   </PropertyGroup>
 
   <!-- C#（.csproj）。C++ の設定は Cpp.Common.props -->
@@ -12,8 +15,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Platforms>ARM64</Platforms>
+    <Platforms>ARM64;x64</Platforms>
     <PlatformTarget>ARM64</PlatformTarget>
+    <PlatformTarget Condition="'$(Platform)' == 'x64'">x64</PlatformTarget>
+    <!-- Arm64 の開発機で x64 の exe（Editor.exe の apphost）を作るには、RID が要る -->
+    <RuntimeIdentifier Condition="'$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
     <Deterministic>true</Deterministic>
     <!-- ここは SDK が既定の構成を入れる前に読まれる。-c を付けない dotnet test で出力先が Build/bin/ 直下にずれ、
          Build/bin/Debug/ の Editor.exe が古い出力として消されるので、先に既定を入れる -->

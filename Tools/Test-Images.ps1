@@ -24,15 +24,22 @@
 param(
     [string]$WorkTree = (Split-Path -Parent $PSScriptRoot),
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
+    # x64: runs Build\x64\bin\<Configuration>\Runtime.exe against the same golden images as ARM64.
+    # Results and the log go to Build\x64.
+    [ValidateSet('ARM64', 'x64')][string]$Platform = 'ARM64',
     [string]$Filter = '',
     [switch]$RefreshCandidates
 )
 
 $ErrorActionPreference = 'Stop'
-$exe = Join-Path $WorkTree "Build\bin\$Configuration\Runtime.exe"
+$buildDir = Join-Path $WorkTree 'Build'
+if ($Platform -eq 'x64') { $buildDir = Join-Path $buildDir 'x64' }
+$exe = Join-Path $buildDir "bin\$Configuration\Runtime.exe"
 $manifestPath = Join-Path $WorkTree 'Tests\Images\manifest.json'
-$resultPath = Join-Path $WorkTree 'Build\image-results.txt'
-$logPath = Join-Path $WorkTree 'Build\image-log.txt'
+$resultPath = Join-Path $buildDir 'image-results.txt'
+$logPath = Join-Path $buildDir 'image-log.txt'
+# The golden images and their candidates come from ARM64 only; x64 is compared against them and never replaces them.
+if ($Platform -eq 'x64' -and $RefreshCandidates) { Write-Host '-RefreshCandidates is for ARM64 only (x64 uses the ARM64 golden images)'; exit 2 }
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "Runtime.exe not found: $exe (build it first)"; exit 2 }
 
 # Read before any run: Runtime.exe rewrites the manifest when it writes a new candidate.
@@ -174,7 +181,7 @@ finally { Pop-Location }
 
 $seconds = [int]((Get-Date) - $started).TotalSeconds
 $summary = ($counts.Keys | ForEach-Object { "$_ $($counts[$_])" }) -join ', '
-$results.Add("RESULT: $summary ($($names.Count) images, $($visualItems.Count) visual items, ${seconds}s, $Configuration)")
+$results.Add("RESULT: $summary ($($names.Count) images, $($visualItems.Count) visual items, ${seconds}s, $Configuration$(if ($Platform -eq 'x64') { ', x64' }))")
 [IO.File]::WriteAllLines($resultPath, $results)
 [IO.File]::WriteAllLines($logPath, $log)
 Write-Host $results[$results.Count - 1]

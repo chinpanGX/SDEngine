@@ -80,7 +80,7 @@ Tools/
   AssetConvert/               資材の変換と検証のスクリプト（Python）。変換の元のファイル（BVH）も置く（D-AST-08）
   ProtocolGen/                メッセージの定義から C# を生成するツール（C# のコンソール）（D-ENG-52）
   GetSponza.ps1               Sponza を Tests/Data/Sponza/ に取ってくる（D-TST-09）
-  New-EditorPackage.ps1       エディタを Release、Arm64 でビルドし、Build/dist/ に配る一式（フォルダと zip）を作る（D-EDT-49）
+  New-EditorPackage.ps1       エディタを Release、Arm64（-Platform x64 なら x64）でビルドし、Build/dist/ に配る一式（フォルダと zip）を作る（D-EDT-49）
 Build/                        出力。Git には入れない
   bin/<Configuration>/        Runtime.exe、Editor.exe、D3D12/（Agility SDK。最初に導入）を同じ場所に出す
   lib/<Configuration>/        C++ の静的ライブラリ
@@ -181,7 +181,8 @@ flowchart TD
 | まとめてビルドとテスト | `Tests\RunTests.bat [Debug または Release]` | 内部でプロジェクトごとにビルドする。結果は `Build/test-results.txt` |
 | よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する（Developer PowerShell でなくてもよい）。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る。`build -Project <プロジェクト名>` で 1 つのプロジェクトだけをビルドし、`build -Quiet` でソリューション全体をビルドする。どちらも error と warning の行と、結果の 1 行だけを出す |
 | ビルドしてエディタを起動 | `Tools\RunEditor.bat [Debug または Release] [nobuild]` | NuGet の復元、Runtime.exe と Editor.exe のビルドのあと、Editor.exe を起動する。テストは実行しない。`nobuild` を付けると、ビルドせずに起動する |
-| C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=ARM64`（`vcvarsarm64.bat` のあと。D-ENV-14） | |
+| C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=ARM64`（`vcvarsarm64.bat` のあと。D-ENV-17） | |
+| x64（C++ と C#） | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvarsarm64_amd64.bat` のあと）、`dotnet build <.csproj> -p:Platform=x64` | 出力は `Build/x64/`。まとめては `Tools/sd.ps1 build -Platform x64`（D-ENV-17） |
 | C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
 | ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=ARM64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
 

@@ -109,7 +109,7 @@ public sealed class RuntimeRestartImageTests : IDisposable
         var result = PngDiff.Compare(beforePng, afterPng);
 
         // 証拠: 2 枚の画像と誤差の値を、Build/runtime-restart/ に残す。
-        var evidence = Path.Combine(BuildOutput.RepositoryRoot, "Build", "runtime-restart");
+        var evidence = Path.Combine(BuildOutput.BuildRoot, "runtime-restart");
         Directory.CreateDirectory(evidence);
         File.Copy(beforePng, Path.Combine(evidence, "before.png"), overwrite: true);
         File.Copy(afterPng, Path.Combine(evidence, "after.png"), overwrite: true);

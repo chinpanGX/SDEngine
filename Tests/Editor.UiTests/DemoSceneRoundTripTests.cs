@@ -23,7 +23,7 @@ public partial class DemoSceneRoundTripTests
     {
         var original = Path.Combine(BuildOutput.RepositoryRoot, DemoScene);
         // 作業用のコピーで行い、Git のファイルは書き換えない。プロジェクトの根（Assets/ の親）を同じにするため、リポジトリの Build/ の下に置く。
-        var folder = Path.Combine(BuildOutput.RepositoryRoot, "Build", "roundtrip", Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(BuildOutput.BuildRoot, "roundtrip", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {

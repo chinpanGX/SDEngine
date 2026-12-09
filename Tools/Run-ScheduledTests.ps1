@@ -14,6 +14,7 @@
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
 #      All of them run even when one fails.
 #      When both RunTests pass, New-EditorPackage.ps1 -NoBuild packs the Release output into Build\dist of this repository.
+#      The x64 package (-Platform x64) is made the same way when both x64 RunTests pass.
 #      GPU time: FAIL when the frame or a pass is slower than the previous run x scheduled_gpu_time_regression
 #      (Tests\tolerances.json). Passes under scheduled_gpu_time_min_ms in the previous run and culled passes are not
 #      judged. The first run only records. Not the reference adapter, or exit code 5: SKIP, nothing recorded.
@@ -106,28 +107,36 @@ try {
     Say "ready (submodules updated: $($stale.Count))"
 
     $fails = New-Object System.Collections.Generic.List[string]
-    $runs = @(@{ Config = 'Debug'; Filter = '""' }, @{ Config = 'Release'; Filter = '""' })
+    # x64 runs under emulation with the same range. Its output is in Build\x64, and its lines and task names carry " x64".
+    $runs = @(
+        @{ Config = 'Debug'; Filter = '""'; Platform = 'ARM64' }, @{ Config = 'Release'; Filter = '""'; Platform = 'ARM64' },
+        @{ Config = 'Debug'; Filter = '""'; Platform = 'x64' }, @{ Config = 'Release'; Filter = '""'; Platform = 'x64' })
     foreach ($r in $runs) {
-        Say "== 2. RunTests.bat $($r.Config) $($r.Filter) noimages"
-        & cmd.exe /d /c "cd /d `"$wt`" && Tests\RunTests.bat $($r.Config) $($r.Filter) noimages > NUL 2>&1"
-        $testFile = Join-Path $wt 'Build\test-results.txt'
+        $isX64 = $r.Platform -eq 'x64'
+        $r.Label = $r.Config + ($isX64 ? ' x64' : '')
+        Say "== 2. RunTests.bat $($r.Config) $($r.Filter) noimages $($r.Platform)"
+        & cmd.exe /d /c "cd /d `"$wt`" && Tests\RunTests.bat $($r.Config) $($r.Filter) noimages $($r.Platform) > NUL 2>&1"
+        $testFile = Join-Path $wt ($isX64 ? 'Build\x64\test-results.txt' : 'Build\test-results.txt')
         $lines = @(if (Test-Path -LiteralPath $testFile) { Get-Content -LiteralPath $testFile -Encoding utf8 })
-        # The next run overwrites test-results.txt: keep a copy per configuration.
-        if ($lines.Count -gt 0) { $lines | Set-Content -LiteralPath (Join-Path $wt "Build\test-results-$($r.Config).txt") -Encoding utf8 }
-        $lines | Where-Object { $_ -match '^\[FAIL\]|^RESULT' } | ForEach-Object { Say $_ }
-        $lines | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("RunTests $($r.Config): $($Matches[1])") }
-        if (-not ($lines -match '^RESULT: PASS') -and -not ($lines -match '^\[FAIL\]')) { $fails.Add("RunTests $($r.Config): no RESULT line") }
+        # The next run overwrites test-results.txt: keep a copy per configuration and platform.
+        if ($lines.Count -gt 0) { $lines | Set-Content -LiteralPath (Join-Path $wt "Build\test-results-$($r.Label -replace ' ', '-').txt") -Encoding utf8 }
+        $lines | Where-Object { $_ -match '^\[FAIL\]|^RESULT' } | ForEach-Object { Say ($isX64 ? "x64 $_" : $_) }
+        $lines | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("RunTests $($r.Label): $($Matches[1])") }
+        if (-not ($lines -match '^RESULT: PASS') -and -not ($lines -match '^\[FAIL\]')) { $fails.Add("RunTests $($r.Label): no RESULT line") }
     }
 
-    # Package the editor only from a main that passed Debug and Release; the Release run above left Build/bin/Release.
-    if (-not ($fails | Where-Object { $_ -like 'RunTests *' })) {
-        Say '== 2. New-EditorPackage.ps1 (Release build from the run above)'
-        $pkgOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\New-EditorPackage.ps1') -WorkTree $wt -NoBuild -OutDir (Join-Path $repo 'Build\dist') 2>&1 | ForEach-Object { "$_" })
+    # Package the editor only from a main that passed Debug and Release; the Release run above left bin/Release.
+    # One package per platform (ARM64 and x64): a FAIL of the runs of one platform does not stop the other package.
+    foreach ($pkg in @(@{ Label = ''; Like = 'RunTests * x64:*'; Not = $true; Args = @() }, @{ Label = ' x64'; Like = 'RunTests * x64:*'; Not = $false; Args = @('-Platform', 'x64') })) {
+        $runFails = @($fails | Where-Object { $_ -like 'RunTests *' -and (($_ -like $pkg.Like) -ne $pkg.Not) })
+        if ($runFails.Count -gt 0) { Say "== 2. New-EditorPackage.ps1$($pkg.Label) skipped (RunTests failed)"; continue }
+        Say "== 2. New-EditorPackage.ps1$($pkg.Label) (Release build from the run above)"
+        $pkgArgs = $pkg.Args
+        $pkgOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\New-EditorPackage.ps1') -WorkTree $wt @pkgArgs -NoBuild -OutDir (Join-Path $repo 'Build\dist') 2>&1 | ForEach-Object { "$_" })
         $pkgCode = $LASTEXITCODE
-        $pkgOut | Where-Object { $_ -match '^(OK|FAIL):' } | ForEach-Object { Say $_ }
-        if ($pkgCode -ne 0) { $fails.Add("Package: $(@($pkgOut -match '^FAIL:')[0] ?? "exit code $pkgCode")") }
+        $pkgOut | Where-Object { $_ -match '^(OK|FAIL):' } | ForEach-Object { Say "$($pkg.Label.Trim()) $_".Trim() }
+        if ($pkgCode -ne 0) { $fails.Add("Package$($pkg.Label): $(@($pkgOut -match '^FAIL:')[0] ?? "exit code $pkgCode")") }
     }
-    else { Say '== 2. New-EditorPackage.ps1 skipped (RunTests failed)' }
 
     Say '== 2. Test-HeapAllocations.ps1 -Configuration Release'
     $heapOut = @(& pwsh -NoProfile -File (Join-Path $wt 'Tools\Test-HeapAllocations.ps1') -Configuration Release -WorkTree $wt 2>&1 | ForEach-Object { "$_" })
@@ -177,18 +186,23 @@ try {
         Copy-Item -LiteralPath $perfNow -Destination $perfPrev -Force
     }
 
-    $imageRuns = @(@{ Config = 'Debug'; Refresh = $true }, @{ Config = 'Release'; Refresh = $false })
+    # The candidates come from ARM64 Debug only: the x64 runs compare and never refresh.
+    $imageRuns = @(
+        @{ Config = 'Debug'; Refresh = $true; Platform = 'ARM64' }, @{ Config = 'Release'; Refresh = $false; Platform = 'ARM64' },
+        @{ Config = 'Debug'; Refresh = $false; Platform = 'x64' }, @{ Config = 'Release'; Refresh = $false; Platform = 'x64' })
     foreach ($ir in $imageRuns) {
-        $imageArgs = @('-NoProfile', '-File', (Join-Path $wt 'Tools\Test-Images.ps1'), '-WorkTree', $wt, '-Configuration', $ir.Config)
+        $isX64 = $ir.Platform -eq 'x64'
+        $ir.Label = $ir.Config + ($isX64 ? ' x64' : '')
+        $imageArgs = @('-NoProfile', '-File', (Join-Path $wt 'Tools\Test-Images.ps1'), '-WorkTree', $wt, '-Configuration', $ir.Config, '-Platform', $ir.Platform)
         if ($ir.Refresh) { $imageArgs += '-RefreshCandidates' }
-        Say "== 2. Test-Images.ps1 $($ir.Config)$(if ($ir.Refresh) { ' -RefreshCandidates' })"
+        Say "== 2. Test-Images.ps1 $($ir.Label)$(if ($ir.Refresh) { ' -RefreshCandidates' })"
         $imageOut = @(& pwsh @imageArgs 2>&1 | ForEach-Object { "$_" })
         $imageCode = $LASTEXITCODE
-        $imageFile = Join-Path $wt 'Build\image-results.txt'
-        if (Test-Path -LiteralPath $imageFile) { Copy-Item -LiteralPath $imageFile -Destination (Join-Path $wt "Build\image-results-$($ir.Config).txt") -Force }
-        $imageOut | Where-Object { $_ -match '^\[(FAIL|CHANGED|NEW|STALE)\]|^RESULT|not found|No image' } | ForEach-Object { Say $_ }
-        $imageOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Test-Images $($ir.Config): $($Matches[1])") }
-        if ($imageCode -ne 0 -and -not ($imageOut -match '^\[FAIL\]')) { $fails.Add("Test-Images $($ir.Config): exit code $imageCode") }
+        $imageFile = Join-Path $wt ($isX64 ? 'Build\x64\image-results.txt' : 'Build\image-results.txt')
+        if (Test-Path -LiteralPath $imageFile) { Copy-Item -LiteralPath $imageFile -Destination (Join-Path $wt "Build\image-results-$($ir.Label -replace ' ', '-').txt") -Force }
+        $imageOut | Where-Object { $_ -match '^\[(FAIL|CHANGED|NEW|STALE)\]|^RESULT|not found|No image' } | ForEach-Object { Say ($isX64 ? "x64 $_" : $_) }
+        $imageOut | Where-Object { $_ -match '^\[FAIL\]\s*(.+)$' } | ForEach-Object { $fails.Add("Test-Images $($ir.Label): $($Matches[1])") }
+        if ($imageCode -ne 0 -and -not ($imageOut -match '^\[FAIL\]')) { $fails.Add("Test-Images $($ir.Label): exit code $imageCode") }
     }
 
     Say '== 3. image candidates'
