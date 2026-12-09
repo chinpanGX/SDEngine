@@ -1,10 +1,10 @@
 {
-  "scene": "Tests/Scenes/visual/pbr/pbr.scene",
-  "args": ["--asset-root", "Material/Visual"],
+  "regions": "Tests/Scenes/visual/pbr/pbr.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "overrides": []},
-    {"name": "on", "overrides": [{"file_id": 52, "key": "m_Enabled", "value": 1}]},
-    {"name": "adjust", "overrides": [{"file_id": 52, "key": "m_Enabled", "value": 1}, {"file_id": 52, "key": "m_Type", "value": 0}, {"file_id": 52, "key": "m_Range", "value": 2}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/pbr/point_spot.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/pbr/point_spot.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/pbr/point_spot.adjust.scene"}
   ],
   "responses": [
     {"region": "floor_near_light", "metric": "luminance_mean", "order": ["off", "on"]},

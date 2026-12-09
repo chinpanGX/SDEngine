@@ -1,11 +1,11 @@
 {
-  "scene": "Tests/Scenes/visual/sample/sample.scene",
+  "regions": "Tests/Scenes/visual/sample/sample.regions.json",
   "args": [],
   "run_only_when_filtered": true,
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 2, "key": "m_Name", "value": "\"Light Off\""}]},
-    {"name": "on", "overrides": [{"file_id": 2, "key": "m_Name", "value": "\"Light On\""}]},
-    {"name": "adjust", "overrides": [{"file_id": 2, "key": "m_Name", "value": "\"Light Adjust\""}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/sample/no_effect.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/sample/no_effect.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/sample/no_effect.adjust.scene"}
   ],
   "responses": [
     {"region": "floor", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}

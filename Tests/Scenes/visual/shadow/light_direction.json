@@ -1,10 +1,10 @@
 {
-  "scene": "Tests/Scenes/visual/shadow/shadow.scene",
-  "args": ["--asset-root", "Material/Visual"],
+  "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 21, "key": "m_LocalRotation", "value": "{x: 0.4777144, y: 0.5213338, z: -0.4777144, w: 0.5213338}"}, {"file_id": 22, "key": "m_Intensity", "value": 15380}]},
-    {"name": "on", "overrides": []},
-    {"name": "adjust", "overrides": [{"file_id": 21, "key": "m_LocalRotation", "value": "{x: 0.1227878, y: 0.6963642, z: -0.1227878, w: 0.6963642}"}, {"file_id": 22, "key": "m_Intensity", "value": 44795}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/shadow/light_direction.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/shadow/light_direction.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/light_direction.adjust.scene"}
   ],
   "responses": [
     {"region": "shadow_strip", "metric": "luminance_mean", "order": ["adjust", "on", "off"]}

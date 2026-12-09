@@ -1,0 +1,159 @@
+using System.Text.Json;
+using SDEngine.Editor.Core.Assets;
+using SDEngine.Editor.Core.Connection;
+using SDEngine.Editor.Core.Data;
+using SDEngine.Editor.Core.GameView;
+using SDEngine.Editor.Core.Protocol;
+using SDEngine.Editor.Core.Scene;
+using SDEngine.Editor.Core.SceneView;
+using SDEngine.Editor.Core.Schema;
+using SDEngine.Editor.Core.Selection;
+using SDEngine.Editor.Core.Sync;
+using SDEngine.Editor.UiTests.SceneView;
+using SDEngine.Tests.VisualCapture;
+
+// 使い方: VisualCapture <項目の JSON> <画像を書くフォルダ>
+// 項目の画像ごとに、シーンのファイルをエディタと同じ読み込みで読み、本物の Runtime.exe（editor モード）に送り、
+// Game View の絵を CaptureFrame で <フォルダ>/<画像の名前>.png に書かせる。判定はしない（Runtime.exe --visual-item が行う）。
+// 終了コード: 0 = 全部撮れた、1 = 撮れなかった、2 = 引数か項目が誤り。
+
+const int ExitOk = 0;
+const int ExitFail = 1;
+const int ExitBadArguments = 2;
+// 同期のあと、何回の Stats を待ってから撮るか。時間方向にためる描画（TAA、露出）が落ち着くのを待つ。
+const int SettleStatsCount = 3;
+var wait = TimeSpan.FromSeconds(60);
+
+if (args.Length == 2 && args[0] == "--resave-temp")
+{
+    var resaveSchema = SchemaDocument.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), "Editor", "Editor.Core", "Protocol", "schema.json")));
+    foreach (var file in File.ReadAllLines(args[1]))
+    {
+        var document = new SceneDocument();
+        new SceneSerializer(resaveSchema).Load(file, document);
+        new SceneSerializer(resaveSchema).Save(document, file);
+    }
+    return 0;
+}
+if (args.Length != 2)
+{
+    Console.Error.WriteLine("使い方: VisualCapture <項目の JSON> <画像を書くフォルダ>");
+    return ExitBadArguments;
+}
+var root = FindRepositoryRoot();
+VisualItem item;
+try
+{
+    item = VisualItem.Parse(File.ReadAllText(args[0]));
+}
+catch (Exception error) when (error is InvalidDataException or IOException)
+{
+    Console.Error.WriteLine($"VisualCapture: {args[0]}: {error.Message}");
+    return ExitBadArguments;
+}
+var output = Path.GetFullPath(args[1]);
+Directory.CreateDirectory(output);
+// 出力のフォルダの名前が構成（Build/visualcapture/<構成>/）。同じ構成の Runtime.exe を起こす。
+var configuration = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)).Name;
+var runtimeExe = Path.Combine(root, "Build", "bin", configuration, "Runtime.exe");
+if (!File.Exists(runtimeExe))
+{
+    Console.Error.WriteLine($"VisualCapture: Runtime.exe が無い: {runtimeExe}");
+    return ExitBadArguments;
+}
+var schema = SchemaDocument.Parse(
+    File.ReadAllText(Path.Combine(root, "Editor", "Editor.Core", "Protocol", "schema.json")));
+
+var debugLayerMessages = 0;
+try
+{
+    foreach (var shot in item.Shots)
+    {
+        debugLayerMessages = Math.Max(debugLayerMessages, await CaptureAsync(shot));
+    }
+}
+catch (Exception error) when (error is TimeoutException or InvalidOperationException or IOException)
+{
+    Console.Error.WriteLine($"VisualCapture: 撮れなかった: {error.Message}");
+    return ExitFail;
+}
+File.WriteAllText(
+    Path.Combine(output, "capture.json"),
+    JsonSerializer.Serialize(new Dictionary<string, int> { ["debug_layer_messages"] = debugLayerMessages }) + "\n");
+return ExitOk;
+
+// 画像ごとに Runtime を起こし直す。前の画像の露出や履歴を持ち越さないため。
+async Task<int> CaptureAsync(VisualShot shot)
+{
+    var scene = new SceneDocument();
+    new SceneSerializer(schema).Load(Path.Combine(root, shot.Scene), scene);
+    using var parent = TestParentWindow.Create();
+    using var manager = RuntimeConnectionManager.CreateForRealRuntime(
+        runtimeExe,
+        [
+            "--debug-layer", "--gpu-validation",
+            .. item.AssetRoots.SelectMany(folder => new[] { "--asset-root", folder }),
+            .. item.RenderPipelineAsset is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
+        ]);
+    // シーンの Volume が指す Profile は、エディタと同じく、全体送りのドキュメントとして運ぶ。
+    var documents = new VolumeProfileSyncSource(new VolumeProfileStore(schema, root));
+    using var session = new SyncSession(manager.Channel, scene, schema, documents, TimeProvider.System);
+    manager.AttachSync(session);
+    using var router = new RuntimeEventRouter(session);
+    using var client = new RuntimeQueryClient(session);
+    // エディタと同じく、Scene View と Game View の両方を付ける。撮るのは Game View（カメラはシーンのもの）。
+    var sceneView = new SceneViewViewModel(new SelectionService(), session);
+    sceneView.Attach(router, new NoFocus());
+    sceneView.OnHostReady(parent.Handle.ToInt64(), item.Width, item.Height, 96);
+    var gameView = new GameViewViewModel(session);
+    // 枠の大きさはパネルの大きさから決まる。無いと ViewAttach を送らない。
+    gameView.OnPanelSizeChanged(item.Width, item.Height);
+    gameView.OnHostReady(parent.Handle.ToInt64(), item.Width, item.Height, 96);
+    Console.WriteLine($"VisualCapture: Runtime.exe --editor を起こした: {runtimeExe}（{shot.Name}: {shot.Scene}）");
+    var synced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    session.ConnectSyncApplied += () => synced.TrySetResult();
+    manager.Start();
+    await manager.WaitForStateAsync(ConnectionState.Connected, wait);
+    await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, ready => ready.ViewId == GameViewViewModel.GameViewId, wait);
+    // シーンがランタイムに入る前に撮ると、空のシーン（No Main Camera）が写る。
+    await synced.Task.WaitAsync(wait);
+    var statsBefore = client.Events<Stats>(Stats.MessageType).Count;
+    var deadline = DateTime.UtcNow + wait;
+    while (client.Events<Stats>(Stats.MessageType).Count < statsBefore + SettleStatsCount)
+    {
+        if (DateTime.UtcNow > deadline)
+        {
+            throw new TimeoutException($"{shot.Name}: Stats が届かない（フレームが回っていない）");
+        }
+        await Task.Delay(20);
+    }
+    var path = Path.Combine(output, shot.Name + ".png");
+    var result = await client.AskAsync<CaptureFrame, CaptureFrameResult>(
+        CaptureFrame.MessageType,
+        new CaptureFrame { ViewId = GameViewViewModel.GameViewId, Path = path, EditorOverlay = false },
+        wait);
+    if (!result.Written)
+    {
+        throw new InvalidOperationException($"{shot.Name}: CaptureFrame が失敗した: {result.Error}");
+    }
+    return client.Events<Stats>(Stats.MessageType)[^1].DebugLayerErrorCount;
+}
+
+static string FindRepositoryRoot()
+{
+    for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+    {
+        if (File.Exists(Path.Combine(directory.FullName, "SDEngine.slnx")))
+        {
+            return directory.FullName;
+        }
+    }
+    throw new InvalidOperationException("SDEngine.slnx が見つからない");
+}
+
+internal sealed class NoFocus : IEditorFocus
+{
+    public void ReleaseFocus()
+    {
+    }
+}

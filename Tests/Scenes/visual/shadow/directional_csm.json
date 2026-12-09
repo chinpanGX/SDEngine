@@ -1,9 +1,9 @@
 {
-  "scene": "Tests/Scenes/visual/shadow/shadow.scene",
-  "args": ["--asset-root", "Material/Visual"],
+  "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 22, "key": "m_ShadowType", "value": 0}]},
-    {"name": "on", "overrides": []}
+    {"name": "off", "scene": "Tests/Scenes/visual/shadow/directional_csm.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/shadow/directional_csm.on.scene"}
   ],
   "responses": [
     {"region": "tall_shadow_sun", "metric": "luminance_mean", "order": ["on", "off"]},

@@ -1,0 +1,632 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000001
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1919661535303469260}
+  - component: {fileID: -6865485420402045974}
+--- !u!4 &-1919661535303469260
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 3.5, z: -5.5}
+  m_LocalRotation: {x: 0.258819, y: 0, z: 0, w: 0.965926}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-6865485420402045974
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 100
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 0
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000002
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -530395601515208410}
+  - component: {fileID: -1906736105920030616}
+--- !u!4 &-530395601515208410
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.408218, y: -0.23457, z: 0.109381, w: 0.875426}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-1906736105920030616
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 10000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000003
+  m_Name: "Floor"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3520523875941787273}
+  - component: {fileID: 7877095392801857088}
+  - component: {fileID: 5162584915377701833}
+--- !u!4 &3520523875941787273
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &7877095392801857088
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &5162584915377701833
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000001, type: 2}
+--- !u!1 &4
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000004
+  m_Name: "Glass Plate"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4365322932398240496}
+  - component: {fileID: -8498464025502715730}
+  - component: {fileID: 5124316102125781412}
+--- !u!4 &4365322932398240496
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_LocalPosition: {x: 0, y: 0.8, z: 2.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 2.4, y: 1.6, z: 0.05}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-8498464025502715730
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &5124316102125781412
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b0200000000000000000000000000a2, type: 2}
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000005
+  m_Name: "Red Pillar"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2130925631280759186}
+  - component: {fileID: 3088339529361350377}
+  - component: {fileID: -22089948673167615}
+--- !u!4 &2130925631280759186
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: 0.6, y: 1, z: 4}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.6, y: 2, z: 0.6}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &3088339529361350377
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-22089948673167615
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000009, type: 2}
+--- !u!1 &6
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000006
+  m_Name: "Plate Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6700456444579863237}
+  - component: {fileID: 8301127784127873005}
+--- !u!4 &6700456444579863237
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_LocalPosition: {x: -0.6, y: 0.8, z: 2}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &8301127784127873005
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 1.2
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 125000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &100
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000064
+  m_Name: "Point Light 0"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4548084600668073387}
+  - component: {fileID: -3684580883234614353}
+--- !u!4 &-4548084600668073387
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 100}
+  m_LocalPosition: {x: -2.4, y: 0.4, z: -3}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-3684580883234614353
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 100}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &101
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000065
+  m_Name: "Point Light 1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2761353430391077118}
+  - component: {fileID: -4951307900367195729}
+--- !u!4 &2761353430391077118
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_LocalPosition: {x: -0.8, y: 0.4, z: -3}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-4951307900367195729
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 101}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &102
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000066
+  m_Name: "Point Light 2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4127874316344116742}
+  - component: {fileID: 1114975995522369518}
+--- !u!4 &-4127874316344116742
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_LocalPosition: {x: 0.8, y: 0.4, z: -3}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &1114975995522369518
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 102}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &103
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000067
+  m_Name: "Point Light 3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5113744724629114799}
+  - component: {fileID: 4926970903045663622}
+--- !u!4 &5113744724629114799
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_LocalPosition: {x: 2.4, y: 0.4, z: -3}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &4926970903045663622
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 103}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &104
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000068
+  m_Name: "Point Light 4"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4977701489699853549}
+  - component: {fileID: 3839283542388450136}
+--- !u!4 &4977701489699853549
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_LocalPosition: {x: -2.4, y: 0.4, z: -1.4}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &3839283542388450136
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 104}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &105
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a00000000000000000000000000069
+  m_Name: "Point Light 5"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -374887877034254809}
+  - component: {fileID: -3527879529076988134}
+--- !u!4 &-374887877034254809
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_LocalPosition: {x: -0.8, y: 0.4, z: -1.4}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-3527879529076988134
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 105}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &106
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a0000000000000000000000000006a
+  m_Name: "Point Light 6"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2199430885841846992}
+  - component: {fileID: -3723688280240218791}
+--- !u!4 &2199430885841846992
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_LocalPosition: {x: 0.8, y: 0.4, z: -1.4}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-3723688280240218791
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 106}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &107
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a0000000000000000000000000006b
+  m_Name: "Point Light 7"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4216118915977696742}
+  - component: {fileID: 2661724252055374644}
+--- !u!4 &-4216118915977696742
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_LocalPosition: {x: 2.4, y: 0.4, z: -1.4}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &2661724252055374644
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 107}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &108
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a0000000000000000000000000006c
+  m_Name: "Point Light 8"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7492570008072018398}
+  - component: {fileID: -7564048842056413703}
+--- !u!4 &-7492570008072018398
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_LocalPosition: {x: -2.4, y: 0.4, z: 0.2}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-7564048842056413703
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 108}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &109
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a0000000000000000000000000006d
+  m_Name: "Point Light 9"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6606784673325966177}
+  - component: {fileID: 9097009264863061735}
+--- !u!4 &6606784673325966177
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_LocalPosition: {x: -0.8, y: 0.4, z: 0.2}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &9097009264863061735
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 109}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &110
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a0000000000000000000000000006e
+  m_Name: "Point Light 10"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 808928802655734997}
+  - component: {fileID: -2227060444733280967}
+--- !u!4 &808928802655734997
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_LocalPosition: {x: 0.8, y: 0.4, z: 0.2}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-2227060444733280967
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 110}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &111
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7a0000000000000000000000000006f
+  m_Name: "Point Light 11"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1535320879969416103}
+  - component: {fileID: -72987805490822022}
+--- !u!4 &-1535320879969416103
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_LocalPosition: {x: 2.4, y: 0.4, z: 0.2}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-72987805490822022
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 111}
+  m_Enabled: 1
+  m_Type: 2
+  m_Range: 0.7
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 150000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1

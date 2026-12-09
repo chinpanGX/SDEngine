@@ -239,10 +239,6 @@ namespace SDEngine::App
             SDEngine::LogWarning("--upscaler の方式はこの環境で使えないので SKIP する");
             return SDEngine::ExitCode::MISSING_DATA;
         }
-        if (options.visual_item)
-        {
-            return SDEngine::RunVisualItem(**device, *options.visual_item, *scene, request);
-        }
         if (options.compare_variants)
         {
             // 2 つの設定で順に描いて画像を比べる。frame_ms は --pass-timings があるときだけ測る。
@@ -365,5 +361,21 @@ namespace SDEngine::App
             return SDEngine::ExitCode::FAIL;
         }
         return errors + warnings == 0 ? SDEngine::ExitCode::PASS : SDEngine::ExitCode::FAIL;
+    }
+
+    int32_t RunVisualJudgement(const SDEngine::CommandLineOptions& options)
+    {
+        // 描かないので Debug Layer は要らない。デバイスは、manifest に書く GPU とドライバの名前のためだけに作る。
+        auto device = SDEngine::RenderHardwareInterface::Device::Create({});
+        if (!device)
+        {
+            SDEngine::LogError(std::format("D3D12 のデバイスを作れない: {}", DescribeHresult(device.error())));
+            return SDEngine::ExitCode::FAIL;
+        }
+        if (options.data_dir)
+        {
+            SDEngine::SetTestDataDirectory(*options.data_dir);
+        }
+        return SDEngine::RunVisualItem(**device, *options.visual_item, *options.visual_images);
     }
 } // namespace SDEngine::App

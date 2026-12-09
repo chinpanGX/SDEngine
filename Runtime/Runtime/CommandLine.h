@@ -109,6 +109,8 @@ namespace SDEngine
         // --scene のとき、ビジュアルテストの 1 つの項目（項目の JSON）を実行する。組の画像を撮り、VRT
         // と応答の検査をする。
         std::optional<std::filesystem::path> visual_item;
+        // --visual-item が判定する、撮った画像のフォルダ。
+        std::optional<std::filesystem::path> visual_images;
         // --compare-variants の判定に使う tolerances.json の行の名前（--variant-tolerance）。無ければ画像テストの行
         // （image_test.mean_absolute_error と max_error）。
         std::optional<std::string> variant_tolerance;

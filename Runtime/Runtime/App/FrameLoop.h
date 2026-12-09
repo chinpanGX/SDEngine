@@ -66,6 +66,10 @@ namespace SDEngine::App
     std::optional<int32_t> RecordFrame(FrameContext& context, RenderHardwareInterface::CommandList& commands,
                                        RenderHardwareInterface::Texture& back_buffer);
 
+    // CaptureFrame の依頼が view_id のビューのものなら、描き終えた絵を読み戻しのバッファに写す。FrameRecord.cpp。
+    void RecordCapture(FrameContext& context, RenderHardwareInterface::CommandList& commands,
+                       RenderHardwareInterface::Texture& target, int32_t view_id);
+
     // Game View の記録。RecordFrame が呼ぶ。GameViewRecord.cpp。
     std::optional<int32_t> DrawGameView(FrameContext& context, RenderHardwareInterface::CommandList& commands);
 
