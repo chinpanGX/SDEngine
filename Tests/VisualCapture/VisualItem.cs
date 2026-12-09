@@ -1,0 +1,182 @@
+using System.Text.Json;
+
+namespace SDEngine.Tests.VisualCapture;
+
+/// <summary>撮る 1 枚。画像の名前（variant）と、そのシーンのファイル（リポジトリからの相対パス）。</summary>
+public sealed record VisualShot(string Name, string Scene);
+
+/// <summary>
+/// ビジュアルテストの項目（Tests/Scenes/visual/&lt;機能&gt;/&lt;項目&gt;.json）のうち、撮り手が使う部分。
+/// 判定に使う部分（regions、responses）は Runtime.exe --visual-item が読む。
+/// </summary>
+public sealed class VisualItem
+{
+    private const int DefaultWidth = 640;
+    private const int DefaultHeight = 360;
+
+    private VisualItem(
+        IReadOnlyList<VisualShot> shots,
+        int width,
+        int height,
+        IReadOnlyList<string> assetRoots,
+        string? renderPipelineAsset)
+    {
+        Shots = shots;
+        Width = width;
+        Height = height;
+        AssetRoots = assetRoots;
+        RenderPipelineAsset = renderPipelineAsset;
+    }
+
+    /// <summary>撮る画像。項目に書いた順。</summary>
+    public IReadOnlyList<VisualShot> Shots { get; }
+
+    public int Width { get; }
+
+    public int Height { get; }
+
+    /// <summary>Runtime に --asset-root で渡すフォルダ（リポジトリからの相対パス）。</summary>
+    public IReadOnlyList<string> AssetRoots { get; }
+
+    /// <summary>Runtime に --render-pipeline-asset で渡すファイル（リポジトリからの相対パス）。無ければ null。</summary>
+    public string? RenderPipelineAsset { get; }
+
+    /// <summary>項目の JSON を読む。エディタの経路で撮れない書き方は、黙って捨てずに InvalidDataException にする。</summary>
+    public static VisualItem Parse(string json)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"JSON として読めない: {error.Message}", error);
+        }
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException("項目はオブジェクトで書く");
+            }
+            // 共通のシーンは、上書きとの組でしか意味が無い。画像ごとのシーンに移す。
+            if (root.TryGetProperty("scene", out _))
+            {
+                throw new InvalidDataException("共通の scene は使えない。variants のそれぞれに scene を書く");
+            }
+            // 起動の引数は、エディタの経路では渡せない。
+            if (root.TryGetProperty("args", out var arguments)
+                && (arguments.ValueKind != JsonValueKind.Array || arguments.GetArrayLength() != 0))
+            {
+                throw new InvalidDataException("args は使えない。capture に書く");
+            }
+            var assetRoots = new List<string>();
+            string? renderPipelineAsset = null;
+            if (root.TryGetProperty("capture", out var capture))
+            {
+                if (capture.ValueKind != JsonValueKind.Object)
+                {
+                    throw new InvalidDataException("capture はオブジェクトで書く");
+                }
+                foreach (var property in capture.EnumerateObject())
+                {
+                    switch (property.Name)
+                    {
+                        case "asset_roots":
+                            if (property.Value.ValueKind != JsonValueKind.Array)
+                            {
+                                throw new InvalidDataException("capture.asset_roots は配列で書く");
+                            }
+                            foreach (var folder in property.Value.EnumerateArray())
+                            {
+                                assetRoots.Add(ReadRepositoryPath(folder, "capture.asset_roots"));
+                            }
+                            break;
+                        case "render_pipeline_asset":
+                            renderPipelineAsset = ReadRepositoryPath(property.Value, "capture.render_pipeline_asset");
+                            break;
+                        default:
+                            throw new InvalidDataException($"capture の知らないキー: {property.Name}");
+                    }
+                }
+            }
+            if (!root.TryGetProperty("variants", out var variants)
+                || variants.ValueKind != JsonValueKind.Array
+                || variants.GetArrayLength() == 0)
+            {
+                throw new InvalidDataException("variants が無いか、空になっている");
+            }
+            var shots = new List<VisualShot>();
+            foreach (var variant in variants.EnumerateArray())
+            {
+                if (variant.ValueKind != JsonValueKind.Object)
+                {
+                    throw new InvalidDataException("variants の要素はオブジェクトで書く");
+                }
+                // メモリの上の上書きは、エディタの保存と読み込みを通らない。
+                if (variant.TryGetProperty("overrides", out _))
+                {
+                    throw new InvalidDataException("overrides は使えない。上書きを当てたシーンを scene に書く");
+                }
+                var name = ReadString(variant, "name", "variants の name");
+                // 画像のファイル名（<name>.png）になる。
+                if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                {
+                    throw new InvalidDataException($"variants の name がファイル名にできない: {name}");
+                }
+                if (shots.Any(shot => shot.Name == name))
+                {
+                    throw new InvalidDataException($"variants の name が重なっている: {name}");
+                }
+                if (!variant.TryGetProperty("scene", out var scene))
+                {
+                    throw new InvalidDataException($"variants の {name} に scene が無い");
+                }
+                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene")));
+            }
+            return new VisualItem(
+                shots,
+                ReadSize(root, "width", DefaultWidth),
+                ReadSize(root, "height", DefaultHeight),
+                assetRoots,
+                renderPipelineAsset);
+        }
+    }
+
+    private static string ReadString(JsonElement parent, string key, string what)
+    {
+        if (!parent.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            throw new InvalidDataException($"{what} が無いか、文字列でない");
+        }
+        return value.GetString()!;
+    }
+
+    // リポジトリの外のパスは、ランタイムが黙って無視する。ここで断る。
+    private static string ReadRepositoryPath(JsonElement value, string what)
+    {
+        var path = value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
+        if (path.Length == 0
+            || Path.IsPathRooted(path)
+            || path.Contains(':')
+            || path.Split('/', '\\').Contains(".."))
+        {
+            throw new InvalidDataException($"{what} は、リポジトリからの相対パスで書く: {path}");
+        }
+        return path;
+    }
+
+    private static int ReadSize(JsonElement root, string key, int fallback)
+    {
+        if (!root.TryGetProperty(key, out var value))
+        {
+            return fallback;
+        }
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var size) || size <= 0)
+        {
+            throw new InvalidDataException($"{key} は正の整数で書く");
+        }
+        return size;
+    }
+}

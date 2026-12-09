@@ -61,6 +61,10 @@ int main(int argc, char** argv)
         {
             exit_code = SDEngine::App::DumpDebugOverlay(*options->dump_debug_overlay_path);
         }
+        else if (options->visual_item)
+        {
+            exit_code = SDEngine::App::RunVisualJudgement(*options);
+        }
         else if (options->scene)
         {
             exit_code = SDEngine::App::RunHeadless(*options);

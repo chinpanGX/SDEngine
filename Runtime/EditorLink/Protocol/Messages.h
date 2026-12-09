@@ -277,6 +277,7 @@ namespace SDEngine::EditorLink
         float gpu_ms = -1.0f;
         bool debug_layer_enabled = false;
         int32_t debug_layer_error_count = 0;
+        int32_t debug_layer_warning_count = 0;
     };
 
     // ランタイムのシステムが再生中に変えた値 1 つ（エディタは Inspector の表示だけに使う）。

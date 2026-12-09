@@ -1,0 +1,85 @@
+using Xunit;
+using SDEngine.Tests.VisualCapture;
+
+namespace SDEngine.Editor.Tests.VisualCapture;
+
+/// <summary>ビジュアルテストの項目の読み込み（撮り手が使う）。</summary>
+public sealed class VisualItemTests
+{
+    private const string Responses = "\"responses\": []";
+
+    [Fact]
+    public void Parse_ReadsShotsInOrderWithDefaultSize()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"off\", \"scene\": \"a/off.scene\"}, {\"name\": \"on\", \"scene\": \"a/on.scene\"}], "
+            + Responses + "}");
+
+        Assert.Equal([new VisualShot("off", "a/off.scene"), new VisualShot("on", "a/on.scene")], item.Shots);
+        Assert.Equal(640, item.Width);
+        Assert.Equal(360, item.Height);
+    }
+
+    [Fact]
+    public void Parse_ReadsSize()
+    {
+        var item = VisualItem.Parse(
+            "{\"width\": 320, \"height\": 200, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Equal(320, item.Width);
+        Assert.Equal(200, item.Height);
+    }
+
+    [Fact]
+    public void Parse_ReadsAssetRootsOfCapture()
+    {
+        var item = VisualItem.Parse(
+            "{\"capture\": {\"asset_roots\": [\"Tests/Data/Material\", \"Tests/Data/PostProcess\"]}, "
+            + "\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Equal(["Tests/Data/Material", "Tests/Data/PostProcess"], item.AssetRoots);
+        Assert.Null(item.RenderPipelineAsset);
+    }
+
+    [Fact]
+    public void Parse_ReadsRenderPipelineAssetOfCapture()
+    {
+        var item = VisualItem.Parse(
+            "{\"capture\": {\"render_pipeline_asset\": \"a/b.renderpipeline\"}, "
+            + "\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Equal("a/b.renderpipeline", item.RenderPipelineAsset);
+    }
+
+    [Theory]
+    // リポジトリの外のフォルダは、ランタイムが黙って無視する。
+    [InlineData("{\"capture\": {\"asset_roots\": [\"../x\"]}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "asset_roots")]
+    [InlineData("{\"capture\": {\"asset_roots\": [\"C:/x\"]}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "asset_roots")]
+    [InlineData("{\"capture\": {\"render_pipeline_asset\": \"../b.renderpipeline\"}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "render_pipeline_asset")]
+    // 知らない撮り方は、黙って捨てない。
+    [InlineData("{\"capture\": {\"frames\": 2}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "frames")]
+    // メモリの上の上書きは、エディタの保存と読み込みを通らない。
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"overrides\": []}]}", "overrides")]
+    // 共通のシーンは、上書きとの組でしか意味が無い。
+    [InlineData("{\"scene\": \"a.scene\", \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "scene")]
+    [InlineData("{\"variants\": [{\"name\": \"off\"}]}", "scene")]
+    [InlineData("{\"variants\": [{\"name\": \"a/b\", \"scene\": \"a.scene\"}]}", "name")]
+    [InlineData("{\"variants\": []}", "variants")]
+    [InlineData("{}", "variants")]
+    // 起動の引数は、エディタの経路では渡せない。黙って捨てずに断る。
+    [InlineData("{\"args\": [\"--asset-root\", \"Material\"], \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "args")]
+    public void Parse_RejectsWhatTheEditorPathCannotCapture(string json, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains(expectedWord, error.Message);
+    }
+
+    [Fact]
+    public void Parse_AcceptsEmptyArgs()
+    {
+        var item = VisualItem.Parse("{\"args\": [], \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Single(item.Shots);
+    }
+}

@@ -10,7 +10,7 @@ namespace SDEngine.Editor.Core.Protocol;
 
 public static class ProtocolInfo
 {
-    public const string ProtocolHash = "312d9dc25e2f0c0d";
+    public const string ProtocolHash = "463cf30328a45c4f";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<DebugViewMode>))]
@@ -1311,6 +1311,9 @@ public sealed record Stats
 
     [JsonPropertyName("debugLayerErrorCount")]
     public int DebugLayerErrorCount { get; init; } = 0;
+
+    [JsonPropertyName("debugLayerWarningCount")]
+    public int DebugLayerWarningCount { get; init; } = 0;
 }
 
 public sealed record SyncApplied

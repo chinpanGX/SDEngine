@@ -1,0 +1,178 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7020000000000000000000000000001
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 847628677365047352}
+  - component: {fileID: -6710495221750342650}
+--- !u!4 &847628677365047352
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0, y: 1.6, z: -4.5}
+  m_LocalRotation: {x: 0.0871557, y: 0, z: 0, w: 0.9961947}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-6710495221750342650
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 100
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 0
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7020000000000000000000000000002
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2155149657496565156}
+  - component: {fileID: -5326982294319351243}
+--- !u!4 &2155149657496565156
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.408218, y: -0.23457, z: 0.109381, w: 0.875426}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-5326982294319351243
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 6000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7020000000000000000000000000003
+  m_Name: "Floor"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7946541773571540961}
+  - component: {fileID: 7729614853461574076}
+  - component: {fileID: -2147971314296030707}
+--- !u!4 &7946541773571540961
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &7729614853461574076
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-2147971314296030707
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000001, type: 2}
+--- !u!1 &4
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7020000000000000000000000000004
+  m_Name: "Sphere"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5537277002486642038}
+  - component: {fileID: 1234515425761877007}
+  - component: {fileID: 5883516385223349117}
+--- !u!4 &5537277002486642038
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_LocalPosition: {x: 0, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 2, y: 2, z: 2}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &1234515425761877007
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Mesh: {fileID: 10207, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &5883516385223349117
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000004, type: 2}
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7020000000000000000000000000005
+  m_Name: "Local Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1587261017410305648}
+  - component: {fileID: -2392186228243598129}
+--- !u!4 &1587261017410305648
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: -2, y: 1, z: -1}
+  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-2392186228243598129
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Enabled: 0
+  m_Type: 2
+  m_Range: 4
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 45
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 2e+05
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1

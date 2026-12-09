@@ -1,9 +1,9 @@
 {
-  "scene": "Tests/Scenes/visual/volume/volume.scene",
-  "args": ["--asset-root", "Material", "--volume-profile", "Tests/Scenes/visual/volume/profiles/tonemapping.volumeprofile"],
+  "regions": "Tests/Scenes/visual/volume/volume.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/tonemapping/off.volumeprofile\""}, {"file_id": 62, "key": "m_Weight", "value": 1}]},
-    {"name": "on", "overrides": [{"file_id": 62, "key": "m_Profile", "value": "\"Build/visual/volume/tonemapping/on.volumeprofile\""}, {"file_id": 62, "key": "m_Enabled", "value": 0}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/volume/tonemapping.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/volume/tonemapping.on.scene"}
   ],
   "responses": [
     {"region": "gray_6", "metric": "luminance_mean", "order": ["on", "off"]}

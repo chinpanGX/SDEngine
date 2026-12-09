@@ -227,6 +227,8 @@ namespace SDEngine::App
             // のフレームは、足さずに書く（エディタの再起動の前後の画像は、フレームごとに変わる Stats
             // を含めずに比べる）。
             const bool capture_without_overlay = debug.frame_capture && debug.frame_capture->HasPending() &&
+                                                 debug.frame_capture->GetPending().view_id ==
+                                                     EditorLink::SCENE_VIEW_ID &&
                                                  !debug.frame_capture->GetPending().editor_overlay;
             if (context.connection.editor != nullptr && !render.scene_view->overlay_failed && !capture_without_overlay)
             {
@@ -234,38 +236,39 @@ namespace SDEngine::App
             }
             return std::nullopt;
         }
+    } // namespace
 
-        void RecordCapture(FrameContext& context, RenderHardwareInterface::CommandList& commands,
-                           RenderHardwareInterface::Texture& back_buffer)
+    void RecordCapture(FrameContext& context, RenderHardwareInterface::CommandList& commands,
+                       RenderHardwareInterface::Texture& back_buffer, int32_t view_id)
+    {
+        DebugTools& debug = context.debug;
+        // CaptureFrame の依頼があれば、描き終えた絵を読み戻しのバッファに写す（editorOverlay が false
+        // なら、エディタ用の表示は描いていない）。
+        if (!debug.frame_capture || !debug.frame_capture->HasPending() ||
+            debug.frame_capture->GetPending().view_id != view_id)
         {
-            DebugTools& debug = context.debug;
-            // CaptureFrame の依頼があれば、描き終えた絵を読み戻しのバッファに写す（editorOverlay が false
-            // なら、エディタ用の表示は描いていない）。
-            if (!debug.frame_capture || !debug.frame_capture->HasPending())
+            return;
+        }
+        if (!debug.capture_readback || debug.capture_readback->GetWidth() != back_buffer.GetWidth() ||
+            debug.capture_readback->GetHeight() != back_buffer.GetHeight())
+        {
+            debug.capture_readback.reset();
+            if (auto created =
+                    RenderHardwareInterface::ReadbackBuffer::Create(*context.graphics.device, back_buffer))
             {
-                return;
-            }
-            if (!debug.capture_readback || debug.capture_readback->GetWidth() != back_buffer.GetWidth() ||
-                debug.capture_readback->GetHeight() != back_buffer.GetHeight())
-            {
-                debug.capture_readback.reset();
-                if (auto created =
-                        RenderHardwareInterface::ReadbackBuffer::Create(*context.graphics.device, back_buffer))
-                {
-                    debug.capture_readback = std::move(*created);
-                }
-            }
-            if (debug.capture_readback)
-            {
-                commands.CopyTextureToReadback(back_buffer, *debug.capture_readback);
-                context.capture_in_flight = true;
-            }
-            else
-            {
-                debug.frame_capture->Fail("読み戻しのバッファを作れない");
+                debug.capture_readback = std::move(*created);
             }
         }
-    } // namespace
+        if (debug.capture_readback)
+        {
+            commands.CopyTextureToReadback(back_buffer, *debug.capture_readback);
+            context.capture_in_flight = true;
+        }
+        else
+        {
+            debug.frame_capture->Fail("読み戻しのバッファを作れない");
+        }
+    }
 
     std::optional<int32_t> RecordFrame(FrameContext& context, RenderHardwareInterface::CommandList& commands,
                                        RenderHardwareInterface::Texture& back_buffer)
@@ -331,7 +334,13 @@ namespace SDEngine::App
                 return code;
             }
         }
-        RecordCapture(context, commands, back_buffer);
+        else if (debug.frame_capture && debug.frame_capture->HasPending() &&
+                 debug.frame_capture->GetPending().view_id == EditorLink::GAME_VIEW_ID)
+        {
+            // 描かないビューの依頼は、待たせずに断る。
+            debug.frame_capture->Fail("Game View が付いていない");
+        }
+        RecordCapture(context, commands, back_buffer, EditorLink::SCENE_VIEW_ID);
         // 遅れの測定: 描き終えた絵の中央の画素を読み戻しに写す（GPU の完了は待たない）。
         if (debug.latency)
         {

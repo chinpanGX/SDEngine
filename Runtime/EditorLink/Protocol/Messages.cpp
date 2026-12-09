@@ -77,7 +77,8 @@ namespace SDEngine::EditorLink
     SDENGINE_MESSAGE(PlayStateChanged, MessageKind::Event, SDENGINE_FIELD(state), SDENGINE_FIELD(frame_index))
     SDENGINE_MESSAGE(LogBatch, MessageKind::Event, SDENGINE_FIELD(entries))
     SDENGINE_MESSAGE(Stats, MessageKind::Event, SDENGINE_FIELD(fps), SDENGINE_FIELD(cpu_ms), SDENGINE_FIELD(gpu_ms),
-                     SDENGINE_FIELD(debug_layer_enabled), SDENGINE_FIELD(debug_layer_error_count))
+                     SDENGINE_FIELD(debug_layer_enabled), SDENGINE_FIELD(debug_layer_error_count),
+                     SDENGINE_FIELD(debug_layer_warning_count))
     SDENGINE_MESSAGE(PlayValues, MessageKind::Event, SDENGINE_FIELD(values))
     SDENGINE_MESSAGE(GizmoBegin, MessageKind::Event, SDENGINE_FIELD(session), SDENGINE_FIELD(tool),
                      SDENGINE_FIELD(space), SDENGINE_FIELD(entities))

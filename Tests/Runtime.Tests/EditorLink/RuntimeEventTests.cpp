@@ -81,6 +81,7 @@ TEST_CASE("runtime events are written to the shared sample JSON")
     stats.gpu_ms = -1.0f;
     stats.debug_layer_enabled = true;
     stats.debug_layer_error_count = 2;
+    stats.debug_layer_warning_count = 1;
     REQUIRE((*session)->SendStats(stats).has_value());
     CheckNextFrameIsSample(server, "Stats");
 

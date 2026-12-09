@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ビジュアルテストの撮り手（FR-VT-01）。エディタと同じ経路（SceneSerializer で読み、Runtime.exe の editor モードに送り、CaptureFrame で書かせる）で画像を撮る。Tools/Test-Images.ps1 が呼ぶ -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SDEngine.Tests.VisualCapture</RootNamespace>
+    <OutputPath>$(SDBuildDir)visualcapture\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 親ウィンドウと問い合わせは、統合テストと同じファイルを使う -->
+    <Compile Include="..\Editor.UiTests\SceneView\TestParentWindow.cs" Link="Shared\TestParentWindow.cs" />
+    <Compile Include="..\Editor.UiTests\SceneView\RuntimeQueryClient.cs" Link="Shared\RuntimeQueryClient.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Editor\Editor.Core\Editor.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -27,18 +27,9 @@ namespace SDEngine
     {
         constexpr std::string_view DEFAULT_RESPONSE_TOLERANCE_NAME = "visual_test.response.relative_change";
 
-        // シーンのファイルの 1 つの値の上書き。fileID の文書の、直下のキーの 1 行の値を置き換える。
-        struct SceneChange
-        {
-            int64_t file_id = 0;
-            std::string key;
-            std::string value;
-        };
-
         struct Variant
         {
             std::string name;
-            std::vector<SceneChange> changes;
         };
 
         // 応答の検査の 1 行。order の順に、領域の値が閾値を超えて増えること。expect が unchanged なら、
@@ -55,7 +46,6 @@ namespace SDEngine
 
         struct Plan
         {
-            std::string scene_text;
             std::vector<Variant> variants;
             std::vector<Response> responses;
         };
@@ -124,52 +114,14 @@ namespace SDEngine
             return true;
         }
 
-        Result<void, std::string> ApplySceneChange(std::string& text, const SceneChange& change)
-        {
-            // 文書の頭は「--- !u!<型> &<fileID>」の行。同じ「 &<fileID>」が値の中に出ても、頭の行だけを取る。
-            const std::string anchor = std::format(" &{}\n", change.file_id);
-            size_t header_end = std::string::npos;
-            for (size_t found = text.find(anchor); found != std::string::npos; found = text.find(anchor, found + 1))
-            {
-                const size_t previous_line_end = text.rfind('\n', found);
-                const size_t line_begin = previous_line_end == std::string::npos ? 0 : previous_line_end + 1;
-                if (text.compare(line_begin, 4, "--- ") == 0)
-                {
-                    header_end = found + anchor.size() - 1;
-                    break;
-                }
-            }
-            if (header_end == std::string::npos)
-            {
-                return std::unexpected(std::format("シーンに fileID {} の文書が無い", change.file_id));
-            }
-            const size_t document_end = text.find("\n--- ", header_end);
-            const std::string key_line = std::format("\n  {}:", change.key);
-            const size_t key = text.find(key_line, header_end);
-            if (key == std::string::npos || key >= document_end)
-            {
-                return std::unexpected(
-                    std::format("シーンの fileID {} の文書に、キー {} が無い", change.file_id, change.key));
-            }
-            const size_t value_begin = key + key_line.size();
-            const size_t line_end = text.find('\n', value_begin);
-            const size_t value_end = line_end == std::string::npos ? text.size() : line_end;
-            text.replace(value_begin, value_end - value_begin, " " + change.value);
-            return {};
-        }
-
-        // 項目の JSON、シーンの隣の領域の JSON、tolerances.json を読み、撮る組と応答の検査をまとめる。
+        // 項目の JSON、項目が指す領域の JSON、tolerances.json を読み、判定する組と応答の検査をまとめる。
         Result<Plan, std::string> LoadPlan(const std::filesystem::path& item_path,
-                                           const std::filesystem::path& scene_path,
+                                           const std::filesystem::path& repo_root,
                                            const std::filesystem::path& tolerances_path)
         {
-            std::filesystem::path regions_path = scene_path;
-            regions_path.replace_extension(".regions.json");
             auto item_text = ReadTextFile(item_path);
-            auto regions_text = ReadTextFile(regions_path);
             auto tolerances_text = ReadTextFile(tolerances_path);
-            auto scene_text = ReadTextFile(scene_path);
-            for (const auto* text : {&item_text, &regions_text, &tolerances_text, &scene_text})
+            for (const auto* text : {&item_text, &tolerances_text})
             {
                 if (!*text)
                 {
@@ -179,12 +131,26 @@ namespace SDEngine
             try
             {
                 const auto item = nlohmann::json::parse(*item_text);
+                const std::filesystem::path regions_path = repo_root / item.at("regions").get<std::string>();
+                const auto regions_text = ReadTextFile(regions_path);
+                if (!regions_text)
+                {
+                    return std::unexpected(regions_text.error());
+                }
                 const auto regions = nlohmann::json::parse(*regions_text);
                 const auto tolerances = nlohmann::json::parse(*tolerances_text);
+                // 画像ごとの違いは、画像ごとのシーンのファイルに持つ。値の上書きは、エディタの保存と読み込みを通らない。
+                if (item.contains("scene"))
+                {
+                    return std::unexpected("項目に共通の scene は置けない。variants ごとに scene を持つ");
+                }
                 Plan plan;
-                plan.scene_text = std::move(*scene_text);
                 for (const auto& variant_json : item.at("variants"))
                 {
+                    if (variant_json.contains("overrides"))
+                    {
+                        return std::unexpected("variants に overrides は置けない。画像ごとのシーンのファイルに書く");
+                    }
                     Variant variant;
                     variant.name = variant_json.at("name").get<std::string>();
                     // 名前は、画像のファイル名になる。
@@ -192,14 +158,6 @@ namespace SDEngine
                     {
                         return std::unexpected(
                             std::format("variants の name がファイル名に使えない: {}", variant.name));
-                    }
-                    for (const auto& change_json : variant_json.at("overrides"))
-                    {
-                        const auto& value = change_json.at("value");
-                        variant.changes.push_back(
-                            {.file_id = change_json.at("file_id").get<int64_t>(),
-                             .key = change_json.at("key").get<std::string>(),
-                             .value = value.is_string() ? value.get<std::string>() : value.dump()});
                     }
                     plan.variants.push_back(std::move(variant));
                 }
@@ -308,7 +266,7 @@ namespace SDEngine
     }
 
     int32_t RunVisualItem(RenderHardwareInterface::Device& device, const std::filesystem::path& item_path,
-                          RenderTestSceneFunction scene, const TestSceneRequest& request)
+                          const std::filesystem::path& images_directory)
     {
         const std::string feature = item_path.parent_path().filename().string();
         const std::string item_name = item_path.stem().string();
@@ -317,14 +275,7 @@ namespace SDEngine
         const std::filesystem::path repo_root = tests_directory.parent_path();
         const std::filesystem::path work_directory = repo_root / "Build" / "visual" / feature;
         const std::filesystem::path image_directory = tests_directory / "Images" / "Visual";
-        if (!request.scene_file)
-        {
-            LogError("--visual-item は、シーンのファイル（--scene に .scene のパス、または --scene-file）と一緒に使う");
-            return ExitCode::BAD_ARGUMENTS;
-        }
-        const std::filesystem::path scene_path =
-            request.scene_file->is_absolute() ? *request.scene_file : repo_root / *request.scene_file;
-        const auto plan = LoadPlan(item_path, scene_path, tests_directory / "tolerances.json");
+        const auto plan = LoadPlan(item_path, repo_root, tests_directory / "tolerances.json");
         if (!plan)
         {
             LogError(plan.error());
@@ -337,60 +288,44 @@ namespace SDEngine
             return ExitCode::BAD_ARGUMENTS;
         }
 
-        std::filesystem::path profile_path = scene_path;
-        profile_path.replace_extension(".volumeprofile");
+        // 画像は、撮り手（Tests/VisualCapture）がエディタと同じ経路で撮って置いたものを読む。
         std::vector<Shot> shots;
         for (const Variant& variant : plan->variants)
         {
-            std::string text = plan->scene_text;
-            for (const SceneChange& change : variant.changes)
+            const std::filesystem::path image_path = images_directory / (variant.name + ".png");
+            auto loaded = Asset::LoadImagePng(image_path);
+            if (!loaded)
             {
-                if (const auto applied = ApplySceneChange(text, change); !applied)
-                {
-                    LogError(std::format("visual: {} の {}: {}", key, variant.name, applied.error()));
-                    return ExitCode::BAD_ARGUMENTS;
-                }
+                LogError(std::format("撮った画像を読めない: {}", image_path.string()));
+                return ExitCode::MISSING_DATA;
             }
-            const std::filesystem::path variant_scene = work_directory / item_name / (variant.name + ".scene");
-            if (!WriteTextFile(variant_scene, text))
-            {
-                return ExitCode::FAIL;
-            }
-            // シーンの隣の Volume の Profile は、ファイル名で探される。上書きしたシーンの隣にも同じ中身を置く。
-            if (std::filesystem::exists(profile_path))
-            {
-                std::filesystem::path variant_profile = variant_scene;
-                variant_profile.replace_extension(".volumeprofile");
-                std::error_code error;
-                std::filesystem::copy_file(profile_path, variant_profile,
-                                           std::filesystem::copy_options::overwrite_existing, error);
-                if (error)
-                {
-                    LogError(std::format("Volume の Profile を写せない: {}", variant_profile.string()));
-                    return ExitCode::FAIL;
-                }
-            }
-            TestSceneRequest variant_request = request;
-            variant_request.scene_file = variant_scene;
-            LogInfo(std::format("--visual-item: {} の {} を描く", key, variant.name));
-            auto image = scene(device, variant_request);
-            if (!image)
-            {
-                if (image.error() == TEST_SCENE_DATA_MISSING)
-                {
-                    LogWarning("描くのに要るデータが無いので、この項目は SKIP する");
-                    return ExitCode::MISSING_DATA;
-                }
-                return ExitCode::FAIL;
-            }
-            if (const auto waited = device.WaitForIdle(); !waited)
-            {
-                LogError("終わりの GPU の待ちに失敗した");
-                return ExitCode::FAIL;
-            }
-            shots.push_back({.name = variant.name, .image = std::move(*image)});
+            Shot shot{.name = variant.name};
+            shot.image.width = loaded->width;
+            shot.image.height = loaded->height;
+            shot.image.pixels = std::move(loaded->pixels);
+            shots.push_back(std::move(shot));
         }
-        const uint32_t debug_message_count = device.GetDebugErrorCount() + device.GetDebugWarningCount();
+        // Debug Layer のメッセージの数は、描いた側（撮り手が起こした Runtime）のものを使う。
+        uint32_t debug_message_count = 0;
+        try
+        {
+            const auto capture_text = ReadTextFile(images_directory / "capture.json");
+            if (!capture_text)
+            {
+                LogError(capture_text.error());
+                return ExitCode::MISSING_DATA;
+            }
+            debug_message_count = nlohmann::json::parse(*capture_text).at("debug_layer_messages").get<uint32_t>();
+        }
+        catch (const std::bad_alloc&)
+        {
+            throw;
+        }
+        catch (...)
+        {
+            LogError(std::format("capture.json を読めない: {}", DescribeException(std::current_exception())));
+            return ExitCode::MISSING_DATA;
+        }
 
         // VRT。画像ごとに候補と比べ、組で 1 つの判定にする。
         bool has_new = false;

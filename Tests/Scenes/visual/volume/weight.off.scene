@@ -1,0 +1,725 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000001
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6387885028107681911}
+  - component: {fileID: -8084841464317297097}
+--- !u!4 &6387885028107681911
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0.75, y: 1.3, z: -4.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-8084841464317297097
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 100
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 1
+  m_Antialiasing: 0
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000002
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7204667264043657698}
+  - component: {fileID: -8894415835814851021}
+--- !u!4 &-7204667264043657698
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.408218, y: -0.23457, z: 0.109381, w: 0.875426}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &-8894415835814851021
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
+  m_Intensity: 1e+05
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000003
+  m_Name: "Plane"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3495661305128110215}
+  - component: {fileID: -4116792716401882070}
+  - component: {fileID: 5754078931419085033}
+--- !u!4 &3495661305128110215
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-4116792716401882070
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Mesh: {fileID: 10209, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &5754078931419085033
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a0000000000000000000000000000d1, type: 2}
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000005
+  m_Name: "Sphere"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7001276111058958080}
+  - component: {fileID: 9060458856505590751}
+  - component: {fileID: -6657614653701664972}
+--- !u!4 &-7001276111058958080
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: 4.9, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1.2, y: 1.2, z: 1.2}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &9060458856505590751
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Mesh: {fileID: 10207, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-6657614653701664972
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a0000000000000000000000000000d1, type: 2}
+--- !u!1 &257
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000101
+  m_Name: "Chart gray_0"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -2279379628362041906}
+  - component: {fileID: -601864257130391050}
+  - component: {fileID: 9174280949914014959}
+--- !u!4 &-2279379628362041906
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 257}
+  m_LocalPosition: {x: -3.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-601864257130391050
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 257}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &9174280949914014959
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 257}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c001, type: 2}
+--- !u!1 &258
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000102
+  m_Name: "Chart gray_1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8215467819728991973}
+  - component: {fileID: -978699760314128229}
+  - component: {fileID: -4056190358592185606}
+--- !u!4 &-8215467819728991973
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 258}
+  m_LocalPosition: {x: -2.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-978699760314128229
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 258}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-4056190358592185606
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 258}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c002, type: 2}
+--- !u!1 &259
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000103
+  m_Name: "Chart gray_2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3787948682464012803}
+  - component: {fileID: -961635231790039376}
+  - component: {fileID: -8952617404192881308}
+--- !u!4 &3787948682464012803
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 259}
+  m_LocalPosition: {x: -1.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-961635231790039376
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 259}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-8952617404192881308
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 259}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c003, type: 2}
+--- !u!1 &260
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000104
+  m_Name: "Chart gray_3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3823291476483157050}
+  - component: {fileID: 2910336072754973819}
+  - component: {fileID: -2125378261199069207}
+--- !u!4 &-3823291476483157050
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 260}
+  m_LocalPosition: {x: -0.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &2910336072754973819
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 260}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-2125378261199069207
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 260}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c004, type: 2}
+--- !u!1 &261
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000105
+  m_Name: "Chart gray_4"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5381010862473560154}
+  - component: {fileID: 5380444236663566633}
+  - component: {fileID: -639487859865001647}
+--- !u!4 &5381010862473560154
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 261}
+  m_LocalPosition: {x: 0.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &5380444236663566633
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 261}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-639487859865001647
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 261}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c005, type: 2}
+--- !u!1 &262
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000106
+  m_Name: "Chart gray_5"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8646895333003075964}
+  - component: {fileID: 4573600809800256076}
+  - component: {fileID: 4088737183305225258}
+--- !u!4 &8646895333003075964
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 262}
+  m_LocalPosition: {x: 1.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &4573600809800256076
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 262}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &4088737183305225258
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 262}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c006, type: 2}
+--- !u!1 &263
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000107
+  m_Name: "Chart gray_6"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -6836129696017086156}
+  - component: {fileID: -3086619432906900320}
+  - component: {fileID: 3598448789071668205}
+--- !u!4 &-6836129696017086156
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 263}
+  m_LocalPosition: {x: 2.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-3086619432906900320
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 263}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &3598448789071668205
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 263}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c007, type: 2}
+--- !u!1 &264
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000108
+  m_Name: "Chart gray_7"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3636454287111211051}
+  - component: {fileID: -2784275220599177186}
+  - component: {fileID: -2802036030093578820}
+--- !u!4 &-3636454287111211051
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 264}
+  m_LocalPosition: {x: 3.5, y: 0.6, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-2784275220599177186
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 264}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-2802036030093578820
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 264}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c008, type: 2}
+--- !u!1 &265
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000109
+  m_Name: "Chart red"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 8316594623680725288}
+  - component: {fileID: -2434359949390134061}
+  - component: {fileID: 4077084353158360464}
+--- !u!4 &8316594623680725288
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 265}
+  m_LocalPosition: {x: -3.3333, y: 1.8, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1.3333, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-2434359949390134061
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 265}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &4077084353158360464
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 265}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c009, type: 2}
+--- !u!1 &266
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a600000000000000000000000000010a
+  m_Name: "Chart yellow"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1844738307498468425}
+  - component: {fileID: -2221214401730886609}
+  - component: {fileID: -5884144669269191386}
+--- !u!4 &-1844738307498468425
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 266}
+  m_LocalPosition: {x: -2, y: 1.8, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1.3333, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-2221214401730886609
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 266}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-5884144669269191386
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 266}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c00a, type: 2}
+--- !u!1 &267
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a600000000000000000000000000010b
+  m_Name: "Chart green"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 3189561070704426040}
+  - component: {fileID: 4787874250093292441}
+  - component: {fileID: -2444159471209074641}
+--- !u!4 &3189561070704426040
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 267}
+  m_LocalPosition: {x: -0.6667, y: 1.8, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1.3333, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &4787874250093292441
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 267}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-2444159471209074641
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 267}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c00b, type: 2}
+--- !u!1 &268
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a600000000000000000000000000010c
+  m_Name: "Chart cyan"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 2617026858805117050}
+  - component: {fileID: -6321092307945294670}
+  - component: {fileID: -5630568228362319608}
+--- !u!4 &2617026858805117050
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 268}
+  m_LocalPosition: {x: 0.6667, y: 1.8, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1.3333, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-6321092307945294670
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 268}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-5630568228362319608
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 268}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c00c, type: 2}
+--- !u!1 &269
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a600000000000000000000000000010d
+  m_Name: "Chart blue"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 1451021885123885222}
+  - component: {fileID: -2312801903280031477}
+  - component: {fileID: -3039791608523632491}
+--- !u!4 &1451021885123885222
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 269}
+  m_LocalPosition: {x: 2, y: 1.8, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1.3333, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-2312801903280031477
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 269}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-3039791608523632491
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 269}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c00d, type: 2}
+--- !u!1 &270
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a600000000000000000000000000010e
+  m_Name: "Chart magenta"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7742425621078774458}
+  - component: {fileID: -2785406586487598530}
+  - component: {fileID: -8750395006657369409}
+--- !u!4 &7742425621078774458
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 270}
+  m_LocalPosition: {x: 3.3333, y: 1.8, z: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1.3333, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-2785406586487598530
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 270}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-8750395006657369409
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 270}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a00000000000000000000000000c00e, type: 2}
+--- !u!1 &6
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a6000000000000000000000000000006
+  m_Name: "Global Volume"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 7874808517166470872}
+  - component: {fileID: 7652592430822015730}
+--- !u!4 &7874808517166470872
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &7652592430822015730
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_TypeName: "Volume"
+  m_Enabled: 1
+  m_Mode: 0
+  m_Shape: 0
+  m_BlendDistance: 0
+  m_Weight: 0
+  m_Priority: 0
+  m_Profile: "d73d7c2637682f33f0606797390130f1"
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Radius: 0.5
+--- !u!1 &9
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a9000000000000000000000000000009
+  m_Name: "Emissive Sphere"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8306878477299593097}
+  - component: {fileID: -8827555595369214570}
+  - component: {fileID: 6256374488553651960}
+--- !u!4 &-8306878477299593097
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_LocalPosition: {x: 3, y: 2.9, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.3, y: 0.3, z: 0.3}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-8827555595369214570
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_Mesh: {fileID: 10207, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &6256374488553651960
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 6a0000000000000000000000000000a1, type: 2}
+--- !u!1 &53488
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a990000000000000000000000000d0f0
+  m_Name: "Default Volume"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -3652311415819991611}
+  - component: {fileID: -5578238315606109421}
+--- !u!4 &-3652311415819991611
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 53488}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &-5578238315606109421
+MonoBehaviour:
+  serializedVersion: 1
+  m_GameObject: {fileID: 53488}
+  m_TypeName: "Volume"
+  m_Enabled: 1
+  m_Mode: 0
+  m_Shape: 0
+  m_BlendDistance: 0
+  m_Weight: 1
+  m_Priority: -1000
+  m_Profile: "7e7310a6aadbc1e7d10b53dc342d5c6d"
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Radius: 0.5

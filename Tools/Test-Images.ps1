@@ -15,9 +15,11 @@
 #   NEW      the PNG was missing, so Runtime.exe wrote it as a candidate waiting for approval
 #   STALE    the GPU or driver differs from the manifest entry
 #   SKIP     needs raytracing on a machine without it, or the test data is missing
-# Visual test items (Tests/Scenes/visual/<feature>/<item>.json) run after the images, one Runtime.exe --visual-item
-# per item. It draws the set (off, on, adjust), compares each image with Tests/Images/Visual/<feature>/<item>/ (VRT)
-# and checks that the measured region responds to the parameter. The line shows both: "vrt pass, response pass".
+# Visual test items (Tests/Scenes/visual/<feature>/<item>.json) run after the images. Per item, VisualCapture.exe
+# draws the set (off, on, adjust) on the editor path (it starts Runtime.exe --editor and asks for CaptureFrame) into
+# Build\visual\<feature>\<item>\, then Runtime.exe --visual-item --visual-images compares each image with
+# Tests/Images/Visual/<feature>/<item>/ (VRT) and checks that the measured region responds to the parameter.
+# The line shows both: "vrt pass, response pass". A failed capture is FAIL.
 # A failed response check is always FAIL. The filter is matched against <feature>/<item>.
 # Results go to <WorkTree>\Build\image-results.txt, the Runtime.exe output to Build\image-log.txt.
 # Exit code: 0 = no FAIL, 1 = at least one FAIL, 2 = could not start.
@@ -59,6 +61,8 @@ if (Test-Path -LiteralPath $visualRoot) {
             Sort-Object Name)
 }
 if ($names.Count -eq 0 -and $visualItems.Count -eq 0) { Write-Host "No image matches the filter: $Filter"; exit 2 }
+$captureExe = Join-Path $WorkTree "Build\visualcapture\$Configuration\VisualCapture.exe"
+if ($visualItems.Count -gt 0 -and -not (Test-Path -LiteralPath $captureExe)) { Write-Host "VisualCapture.exe not found: $captureExe (build it first)"; exit 2 }
 
 # Same environment check as RunTests.bat, so that a machine without raytracing gets SKIP and not FAIL.
 $rtSkipReason = ''
@@ -72,8 +76,11 @@ if ($env:SDENGINE_FORCE_NO_RAYTRACING -eq '1') { $rtSkipReason = 'SDENGINE_FORCE
 
 # The toon outline scenes use model variants that are generated, not tracked.
 & pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-ToonOutlineVariants.ps1') *> $null
-# The MToon visual items use model variants (a .meta with vrmMaterialOverrides) that are generated, not tracked.
-& pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-VisualMtoonVariants.ps1') *> $null
+# The MToon visual items point at generated model variants (Tests/Data/Generated/Mtoon, not tracked), so a fresh
+# worktree gets them here. Without them the capture of these items fails.
+if (@($visualItems | Where-Object { @($_.Item.capture.asset_roots) -like '*Generated/Mtoon*' }).Count -gt 0) {
+    & pwsh -NoProfile -File (Join-Path $WorkTree 'Tools\Make-VisualMtoonVariants.ps1') *> $null
+}
 
 New-Item -ItemType Directory -Force (Split-Path $resultPath) | Out-Null
 $results = New-Object System.Collections.Generic.List[string]
@@ -132,17 +139,28 @@ try {
 
     foreach ($visual in $visualItems) {
         $name = $visual.Name
-        $scene = "$($visual.Item.scene)"
-        if ($scene -like '*.scene') { $scene = Join-Path $WorkTree $scene }
-        $sceneArgs = @($visual.Item.args | Where-Object { $null -ne $_ } | ForEach-Object { "$_" })
+        $imageDirectory = Join-Path $WorkTree "Build\visual\$name"
         $pngDirectory = Join-Path $WorkTree "Tests\Images\Visual\$name"
         $reportPath = Join-Path $WorkTree "Build\visual\$name.json"
         # The report of an earlier run must not be read as the result of a run that crashed.
         $run = {
             if (Test-Path -LiteralPath $reportPath) { Remove-Item -LiteralPath $reportPath }
-            @(& $exe --scene $scene --frames 1 @sceneArgs --visual-item $visual.Path --debug-layer --gpu-validation 2>&1 | ForEach-Object { "$_" })
+            @(& $exe --visual-item $visual.Path --visual-images $imageDirectory 2>&1 | ForEach-Object { "$_" })
         }
         $readReport = { if (Test-Path -LiteralPath $reportPath) { Get-Content -Raw -Encoding utf8 $reportPath | ConvertFrom-Json } }
+        # Images of an earlier run must not be judged when the capture fails.
+        if (Test-Path -LiteralPath $imageDirectory) { Remove-Item -LiteralPath $imageDirectory -Recurse }
+        $captureOutput = @(& $captureExe $visual.Path $imageDirectory 2>&1 | ForEach-Object { "$_" })
+        $captureCode = $LASTEXITCODE
+        $log.Add("==== visual $name capture (exit code $captureCode)")
+        $log.AddRange([string[]]$captureOutput)
+        if ($captureCode -ne 0) {
+            if (Test-Path -LiteralPath $reportPath) { Remove-Item -LiteralPath $reportPath }
+            $counts['FAIL']++
+            $results.Add("[FAIL] visual $name - capture failed, exit code $captureCode")
+            Write-Host $results[$results.Count - 1]
+            continue
+        }
         $output = & $run
         $code = $LASTEXITCODE
         $report = & $readReport

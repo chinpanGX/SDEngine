@@ -1,11 +1,11 @@
 {
-  "scene": "Tests/Scenes/visual/light/light.scene",
-  "args": ["--asset-root", "Material/Visual"],
+  "regions": "Tests/Scenes/visual/light/light.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 43, "key": "m_Enabled", "value": 0}]},
-    {"name": "on", "overrides": []},
-    {"name": "adjust", "overrides": [{"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b0200000000000000000000000000a2, type: 2}]"}]},
-    {"name": "adjust_unlit", "overrides": [{"file_id": 62, "key": "m_Enabled", "value": 0}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/light/transparent.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/light/transparent.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/light/transparent.adjust.scene"},
+    {"name": "adjust_unlit", "scene": "Tests/Scenes/visual/light/transparent.adjust_unlit.scene"}
   ],
   "responses": [
     {"region": "plate_over_pillar", "metric": "blue_mean", "order": ["off", "on", "adjust"]},

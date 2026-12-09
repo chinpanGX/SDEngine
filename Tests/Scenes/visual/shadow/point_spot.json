@@ -1,10 +1,10 @@
 {
-  "scene": "Tests/Scenes/visual/shadow/shadow.scene",
-  "args": ["--asset-root", "Material/Visual"],
+  "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 22, "key": "m_Enabled", "value": 0}, {"file_id": 52, "key": "m_Enabled", "value": 1}, {"file_id": 62, "key": "m_Enabled", "value": 1}, {"file_id": 52, "key": "m_ShadowType", "value": 0}, {"file_id": 62, "key": "m_ShadowType", "value": 0}]},
-    {"name": "on", "overrides": [{"file_id": 22, "key": "m_Enabled", "value": 0}, {"file_id": 52, "key": "m_Enabled", "value": 1}, {"file_id": 62, "key": "m_Enabled", "value": 1}]},
-    {"name": "adjust", "overrides": [{"file_id": 22, "key": "m_Enabled", "value": 0}, {"file_id": 52, "key": "m_Enabled", "value": 1}, {"file_id": 62, "key": "m_Enabled", "value": 1}, {"file_id": 51, "key": "m_LocalPosition", "value": "{x: -0.5, y: 1, z: 0}"}, {"file_id": 61, "key": "m_LocalPosition", "value": "{x: 1, y: 1.5, z: 0}"}, {"file_id": 61, "key": "m_LocalRotation", "value": "{x: 0.18897, y: 0.68139, z: -0.18897, w: 0.68139}"}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/shadow/point_spot.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/shadow/point_spot.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/point_spot.adjust.scene"}
   ],
   "responses": [
     {"region": "point_right", "metric": "luminance_mean", "order": ["on", "off"]},

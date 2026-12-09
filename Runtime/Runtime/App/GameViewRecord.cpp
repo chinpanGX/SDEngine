@@ -187,6 +187,7 @@ namespace SDEngine::App
                                                                .draw_no_camera = !has_camera};
             view.overlay->RenderImGui(render_scene, target, options);
         }
+        RecordCapture(context, commands, target, EditorLink::GAME_VIEW_ID);
         commands.Transition(target, RESOURCE_STATE_PRESENT);
         view_tools.game_drawn = true;
         return std::nullopt;

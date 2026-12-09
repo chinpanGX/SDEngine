@@ -1,11 +1,11 @@
 {
-  "scene": "Tests/Scenes/visual/pbr/pbr.scene",
-  "args": ["--asset-root", "Material/Visual"],
+  "regions": "Tests/Scenes/visual/pbr/pbr.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 0}]},
-    {"name": "on", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 20000}]},
-    {"name": "adjust_2", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 40000}]},
-    {"name": "adjust_red", "overrides": [{"file_id": 22, "key": "m_Color", "value": "{r: 1, g: 0, b: 0, a: 1}"}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/pbr/light.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/pbr/light.on.scene"},
+    {"name": "adjust_2", "scene": "Tests/Scenes/visual/pbr/light.adjust_2.scene"},
+    {"name": "adjust_red", "scene": "Tests/Scenes/visual/pbr/light.adjust_red.scene"}
   ],
   "responses": [
     {"region": "floor", "metric": "luminance_mean", "order": ["off", "on", "adjust_2"]},

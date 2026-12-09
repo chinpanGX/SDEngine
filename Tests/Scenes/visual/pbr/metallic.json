@@ -1,10 +1,10 @@
 {
-  "scene": "Tests/Scenes/visual/pbr/pbr.scene",
-  "args": ["--asset-root", "Material/Visual"],
+  "regions": "Tests/Scenes/visual/pbr/pbr.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
   "variants": [
-    {"name": "off", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 6000}, {"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b020000000000000000000000000003, type: 2}]"}]},
-    {"name": "on", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 6000}, {"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b020000000000000000000000000005, type: 2}]"}]},
-    {"name": "adjust", "overrides": [{"file_id": 22, "key": "m_Intensity", "value": 6000}, {"file_id": 43, "key": "m_Materials", "value": "[{fileID: 2100000, guid: 7b020000000000000000000000000004, type: 2}]"}]}
+    {"name": "off", "scene": "Tests/Scenes/visual/pbr/metallic.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/pbr/metallic.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/pbr/metallic.adjust.scene"}
   ],
   "responses": [
     {"region": "sphere_diffuse", "metric": "luminance_mean", "order": ["on", "adjust", "off"]},

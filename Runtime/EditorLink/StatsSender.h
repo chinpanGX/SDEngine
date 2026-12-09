@@ -18,6 +18,7 @@ namespace SDEngine::EditorLink
         float gpu_ms = -1.0f;
         bool debug_layer_enabled = false;
         int32_t debug_layer_error_count = 0;
+        int32_t debug_layer_warning_count = 0;
     };
 
     // Stats の JSON（エンベロープごと。MakeEnvelope(Stats) と同じ中身）を buffer に書き、書いた分を返す。

@@ -229,7 +229,7 @@ namespace SDEngine
                      argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
                      argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
-                     argument == "--visual-item" || argument == "--variant-tolerance" ||
+                     argument == "--visual-item" || argument == "--visual-images" || argument == "--variant-tolerance" ||
                      argument == "--render-pipeline-asset" || argument == "--volume-profile" ||
                      argument == "--dump-debug-overlay" || argument == "--async-compute" ||
                      argument == "--dump-render-graph" || argument == "--surface-cache-trace" ||
@@ -400,6 +400,10 @@ namespace SDEngine
                 else if (argument == "--visual-item")
                 {
                     options.visual_item = std::filesystem::path(*value);
+                }
+                else if (argument == "--visual-images")
+                {
+                    options.visual_images = std::filesystem::path(*value);
                 }
                 else if (argument == "--compare-variants")
                 {
@@ -628,13 +632,13 @@ namespace SDEngine
         {
             return std::unexpected("--draw-mode と --debug-view は --scene と一緒に使う");
         }
-        if (options.visual_item && !options.scene)
+        if (options.visual_item.has_value() != options.visual_images.has_value())
         {
-            return std::unexpected("--visual-item は --scene と一緒に使う");
+            return std::unexpected("--visual-item と --visual-images は一緒に使う");
         }
-        if (options.visual_item && (options.capture_path || options.compare_path || options.compare_variants))
+        if (options.visual_item && (options.scene || options.editor_endpoint))
         {
-            return std::unexpected("--visual-item は --capture、--compare、--compare-variants とは一緒に使えない");
+            return std::unexpected("--visual-item は撮った画像の判定だけを行う。--scene、--editor とは一緒に使えない");
         }
         if (options.compare_variants && !options.scene)
         {

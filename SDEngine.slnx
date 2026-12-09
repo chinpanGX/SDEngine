@@ -24,6 +24,7 @@
     <Project Path="Tests/Runtime.Tests/Runtime.Tests.vcxproj" Id="8469f752-d446-4a18-8a56-1fdf1d90f924" />
     <Project Path="Tests/Editor.Tests/Editor.Tests.csproj" />
     <Project Path="Tests/Editor.UiTests/Editor.UiTests.csproj" />
+    <Project Path="Tests/VisualCapture/VisualCapture.csproj" />
     <Project Path="Tests/Editor.Windows.Tests/Editor.Windows.Tests.csproj" />
   </Folder>
 </Solution>
