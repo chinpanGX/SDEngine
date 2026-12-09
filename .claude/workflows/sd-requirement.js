@@ -92,7 +92,7 @@ function commit(label, message, statuses, allowEmpty) {
   const n = (statuses || []).length
   const msg = `${WT}\\Build\\commit-msg.txt`
   return ops(`commit:${label}`,
-    `${st}${n ? '\n' : ''}${n + 1}. pwsh -NoProfile -Command "Remove-Item -Force -ErrorAction SilentlyContinue '${msg}'" で前の残りを消す（残っていると Write が「File has not been read yet」で失敗し、古い本文でコミットされるため）。\n` +
+    `${st}${n ? '\n' : ''}${n + 1}. pwsh -NoProfile -Command "if (Test-Path -LiteralPath '${msg}') { Remove-Item -Force -LiteralPath '${msg}' }" で前の残りを消す（残っていると Write が「File has not been read yet」で失敗し、古い本文でコミットされるため）。\n` +
     `${n + 2}. 下の「本文」を ${msg} に Write で書く。Write が失敗したら ${n + 3} を実行せずに止める。\n` +
     `${n + 3}. ${OPS_PS1} -Action commit -MessageFile '${msg}'${allowEmpty ? ' -AllowEmpty' : ''}（git add -A、コミット、本文のファイルの削除をまとめて行う）\n\n本文:\n\`\`\`text\n${message}\n\`\`\``,
     `${n + 3} の出力の最後の行（短いハッシュ）だけ`)
