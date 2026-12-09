@@ -47,6 +47,12 @@ pub fn sanitize(html: &str) -> String {
 /// 生の HTML か、許さないスキームの URL を含むブロックだけを `sanitize` に通す。
 /// ほかのブロックは変換のままの文字列を出す（`sanitize` は `<hr />` を `<hr>` に書き直すため）。
 pub fn render(md: &str) -> Rendered {
+    render_with(md, &mut |_, _| None)
+}
+
+/// `render` と同じ変換をする。リンクと画像の URL ごとに `map_url(URL, 本文の先頭からのバイト位置)` を呼び、
+/// `Some` を返したらその URL に置き換える。
+pub fn render_with(md: &str, map_url: &mut dyn FnMut(&str, usize) -> Option<String>) -> Rendered {
     let options = Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
     let mut body = String::new();
     let mut block: Vec<Event> = Vec::new();
@@ -54,11 +60,14 @@ pub fn render(md: &str) -> Rendered {
     let mut unsafe_block = false;
     let mut ids = IdAllocator::default();
     let mut toc = Toc::default();
-    for event in Parser::new_ext(md, options) {
-        match &event {
+    for (mut event, range) in Parser::new_ext(md, options).into_offset_iter() {
+        match &mut event {
             Event::Start(tag) => {
                 depth += 1;
                 if let Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. } = tag {
+                    if let Some(url) = map_url(dest_url, range.start) {
+                        *dest_url = CowStr::from(url);
+                    }
                     unsafe_block |= !is_allowed_url(dest_url);
                 }
             }
