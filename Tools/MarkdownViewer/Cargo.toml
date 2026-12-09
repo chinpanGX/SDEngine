@@ -12,5 +12,7 @@ path = "src/main.rs"
 # 使う予定のクレートは .claude/rules/libraries.md の「Rust（cargo）」の表にある。
 [dependencies]
 ammonia = "4"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 clap = { version = "4", features = ["derive"] }
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+tokio = { version = "1", features = ["net", "rt-multi-thread"] }

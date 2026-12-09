@@ -1,4 +1,4 @@
-//! Markdown の閲覧と公開の道具。今は引数を読むだけで、中身は後の要件で作る。
+//! Markdown の閲覧と公開の道具。`serve` は手元のサーバーを起こす。`build` の中身は後の要件で作る。
 
 use std::path::PathBuf;
 
@@ -40,10 +40,17 @@ enum Command {
     },
 }
 
-fn main() {
-    let cli = Cli::parse();
-    // shortcut: 引数を表示するだけ、serve と build の中身を作るときに置き換える
-    println!("{:?}", cli.command);
+fn main() -> std::io::Result<()> {
+    match Cli::parse().command {
+        Command::Serve { folder, port } => {
+            tokio::runtime::Runtime::new()?.block_on(markdown_viewer::serve::serve(&folder, port))
+        }
+        command @ Command::Build { .. } => {
+            // shortcut: 引数を表示するだけ、build の中身を作るときに置き換える
+            println!("{command:?}");
+            Ok(())
+        }
+    }
 }
 
 #[cfg(test)]

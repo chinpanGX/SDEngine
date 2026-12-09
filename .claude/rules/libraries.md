@@ -68,8 +68,10 @@ paths:
 | クレート | 版 | 導入日 | 使い道 |
 |---|---|---|---|
 | ammonia | 4.2.6 | 2026-12-10 | 本文の HTML から、許した要素と属性のほかを消す（FR-DOC-02） |
+| axum（既定の機能を外し、`http1`、`tokio`） | 0.8.9 | 2026-12-10 | 手元のサーバー（`serve`）の HTTP（FR-DOC-07） |
 | clap（`derive`） | 4.6.10 | 2026-12-09 | 引数（`serve`、`build`）を読む（FR-DOC-11） |
 | pulldown-cmark（`html`） | 0.13.6 | 2026-12-10 | Markdown を本文の HTML にする（FR-DOC-01） |
+| tokio（`net`、`rt-multi-thread`） | 1.54.1 | 2026-12-10 | 手元のサーバー（`serve`）の非同期の実行と待ち受け（FR-DOC-07） |
 
 ## 入れる予定
 
@@ -79,7 +81,6 @@ paths:
 |---|---|---|---|---|
 | ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
-| Tokio、Axum | Rust のクレート（`Tools/MarkdownViewer/Cargo.toml`） | 手元のサーバー（`serve`） | D-DOC-133 | 版は入れるときに決める |
 | notify | Rust のクレート | フォルダの変更を見張る | D-DOC-133 | 同上 |
 | serde、tracing（tracing-subscriber） | Rust のクレート | 設定の読み書き、ログ | D-DOC-133 | 同上 |
 | highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する（CDN から読まない） | コードの色付け、図、数式 | D-DOC-133 | highlight.js 11.12.0（BSD-3-Clause）、Mermaid 12.4.1（MIT）、KaTeX 0.19.1（MIT）。ファイルと取り方は `Tools/MarkdownViewer/assets/vendor/README.md` |
