@@ -1,0 +1,139 @@
+/* ページの枠の見た目。左に木、中に本文、右に目次。 */
+:root {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --line: #d1d9e0;
+  --panel: #f6f8fa;
+  --link: #0969da;
+  --current: #ddf4ff;
+  --bar-height: 2.75rem;
+  --tree-width: 17rem;
+  --toc-width: 15rem;
+}
+
+/* 選んでいないときは OS の設定に従う。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117;
+    --fg: #e6edf3;
+    --muted: #9198a1;
+    --line: #3d444d;
+    --panel: #151b23;
+    --link: #4493f8;
+    --current: #1f2d3d;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0d1117;
+  --fg: #e6edf3;
+  --muted: #9198a1;
+  --line: #3d444d;
+  --panel: #151b23;
+  --link: #4493f8;
+  --current: #1f2d3d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, "Segoe UI", "Yu Gothic UI", sans-serif;
+  line-height: 1.7;
+  display: grid;
+  grid-template-columns: var(--tree-width) minmax(0, 1fr) var(--toc-width);
+  grid-template-rows: var(--bar-height) 1fr;
+  grid-template-areas: "bar bar bar" "tree main toc";
+  min-height: 100vh;
+}
+
+body.tree-closed { grid-template-columns: 0 minmax(0, 1fr) var(--toc-width); }
+body.toc-closed { grid-template-columns: var(--tree-width) minmax(0, 1fr) 0; }
+body.tree-closed.toc-closed { grid-template-columns: 0 minmax(0, 1fr) 0; }
+body.tree-closed #sidebar, body.toc-closed #toc { display: none; }
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.bar {
+  grid-area: bar;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.bar-title { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar button {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: 1rem;
+  width: 2rem;
+  height: 2rem;
+  cursor: pointer;
+}
+
+#sidebar, #toc {
+  position: sticky;
+  top: var(--bar-height);
+  height: calc(100vh - var(--bar-height));
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--panel);
+  font-size: 0.9rem;
+}
+#sidebar { grid-area: tree; border-right: 1px solid var(--line); }
+#toc { grid-area: toc; border-left: 1px solid var(--line); }
+
+#search {
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#sidebar ul, #toc ul { list-style: none; margin: 0; padding-left: 0.9rem; }
+#tree { padding-left: 0; }
+#sidebar summary { cursor: pointer; color: var(--muted); }
+#sidebar a, #toc a { display: block; padding: 0.1rem 0.4rem; border-radius: 4px; color: var(--fg); }
+#sidebar a[aria-current="page"], #toc a.current { background: var(--current); color: var(--link); }
+.hidden { display: none; }
+
+#content { grid-area: main; padding: 1.5rem 2.5rem; max-width: 60rem; width: 100%; justify-self: center; }
+#content pre { background: var(--panel); padding: 0.75rem; overflow: auto; border-radius: 6px; }
+#content table { border-collapse: collapse; }
+#content th, #content td { border: 1px solid var(--line); padding: 0.3rem 0.6rem; }
+#content img { max-width: 100%; }
+
+/* 狭いときは左右の欄を閉じ、ボタンで本文の上に開く。 */
+@media (max-width: 960px) {
+  body, body.tree-closed, body.toc-closed, body.tree-closed.toc-closed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "bar" "main";
+  }
+  #sidebar, #toc {
+    display: none;
+    position: fixed;
+    top: var(--bar-height);
+    bottom: 0;
+    width: min(20rem, 85vw);
+    height: auto;
+    z-index: 3;
+  }
+  #sidebar { left: 0; }
+  #toc { right: 0; }
+  body.tree-open #sidebar, body.toc-open #toc { display: block; }
+  #content { padding: 1rem; }
+}
