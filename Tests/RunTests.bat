@@ -39,6 +39,7 @@ set "CS_BUILD_OK=0"
 set "UI_BUILD_OK=0"
 set "UI_ALL_SKIPPED=0"
 set "WINDOWS_TEST_BUILD_OK=0"
+set "MD_BUILD_OK=0"
 set "RUNTIME_BUILD_OK=0"
 set "L2_IMAGES=0"
 set "IMAGES_SKIPPED=0"
@@ -137,6 +138,20 @@ if "!RC!"=="0" set "UI_BUILD_OK=1"
 dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c %CONFIG% -nologo -v:m >> "%LOG%" 2>&1
 call :record "L0 C# build: Editor.Windows.Tests"
 if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
+
+rem ---- L0 MarkdownViewer (Rust, FR-DOC-11). cargo is required (D-DOC-133): no cargo is a FAIL. Warnings fail (D-ENG-44) ----
+>> "%LOG%" echo ===== L0 MarkdownViewer =====
+pushd "%ROOT%\Tools\MarkdownViewer"
+where cargo >nul 2>&1
+if errorlevel 1 (
+    >> "%LOG%" echo cargo not found on PATH. Install Rust with rustup, see Tools\MarkdownViewer\README.md
+    cmd /c exit 9009
+) else (
+    cargo build >> "%LOG%" 2>&1 && cargo clippy --all-targets -- -D warnings >> "%LOG%" 2>&1 && cargo fmt --check >> "%LOG%" 2>&1
+)
+call :record "L0 MarkdownViewer (cargo build, clippy -D warnings, fmt --check)"
+popd
+if "!RC!"=="0" set "MD_BUILD_OK=1"
 
 rem ---- L1 unit tests (never run a stale exe: skip when the build failed) ----
 if not "!CPP_BUILD_OK!"=="1" goto :skipcpp
@@ -346,6 +361,18 @@ goto :windowstestsdone
 >> "%OUT%" echo [SKIP] L1 Windows C# tests - Editor.Windows.Tests build failed
 set "FAILED=1"
 :windowstestsdone
+
+if not "!MD_BUILD_OK!"=="1" goto :skipmarkdowntests
+>> "%LOG%" echo ===== L1 MarkdownViewer =====
+pushd "%ROOT%\Tools\MarkdownViewer"
+cargo test >> "%LOG%" 2>&1
+call :record "L1 MarkdownViewer (cargo test)"
+popd
+goto :markdowntestsdone
+:skipmarkdowntests
+>> "%OUT%" echo [SKIP] L1 MarkdownViewer - L0 MarkdownViewer failed
+set "FAILED=1"
+:markdowntestsdone
 
 rem ---- L2 UI automation (FlaUI starts the real Editor.exe, D-TST-09). Tests without an interactive desktop are SKIPped by the tests themselves ----
 if /i "!UI_FILTER!"=="none" goto :skipuifilter

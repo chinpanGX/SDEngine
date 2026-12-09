@@ -1,0 +1,28 @@
+# MarkdownViewer
+
+`work/` などの Markdown のフォルダを、手元のブラウザで見る（`serve`）か、静的な HTML に書き出す（`build`）道具。Rust で書く。今は引数を読むだけで、閲覧と書き出しの中身は後の要件で作る。
+
+## 導入
+
+1. [rustup](https://rustup.rs/) で Rust を入れる（Arm64 の Windows では `rustup-init.exe` の aarch64 版）。
+2. このフォルダで `cargo --version` を実行する。`rust-toolchain.toml` が版（1.100.0）と対象（`aarch64-pc-windows-msvc`）、`rustfmt` と `clippy` を決めているので、足りなければ rustup が自動で入れる。
+
+`cargo` は必須の道具で、PATH に無いと `Tests\RunTests.bat` の L0 MarkdownViewer が FAIL になる。
+
+## 実行
+
+```
+cargo run -- serve <フォルダ> [--port 3000]
+cargo run -- build <フォルダ> [--output ./dist] [--base-path /]
+```
+
+ビルドの出力はリポジトリの `Build/markdown-viewer/` に置く（`.cargo/config.toml`）。
+
+## テスト
+
+`Tests\RunTests.bat` が次を回す。手で回すときもこのフォルダで同じものを実行する。
+
+| レベル | コマンド |
+|---|---|
+| L0 | `cargo build`、`cargo clippy --all-targets -- -D warnings`、`cargo fmt --check` |
+| L1 | `cargo test` |

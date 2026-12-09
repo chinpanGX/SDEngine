@@ -1,0 +1,14 @@
+[package]
+name = "markdown-viewer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "markdown-viewer"
+path = "src/main.rs"
+
+# 依存は使う時に足す（使わない依存は cargo の unused_dependencies の警告になる）。
+# 使う予定のクレートは .claude/rules/libraries.md の「Rust（cargo）」の表にある。
+[dependencies]
+clap = { version = "4", features = ["derive"] }

@@ -61,6 +61,14 @@ paths:
 | VYaml | `VYaml` | 1.6.1 | 2026-11-21 | `Editor.Core` | YAML の読み書き: `.meta`（D-ENG-15）と、アセットの本体（Scene、Volume Profile、Material、Render Pipeline Asset。D-ENG-59） |
 | xUnit | `xunit`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` | 2.9.3、4.0.1、18.12.0 | 2026-11-20 | `Editor.Tests` | 単体テスト |
 
+## Rust（cargo）
+
+`Tools/MarkdownViewer/` の道具（D-DOC-133）。Rust の版は `Tools/MarkdownViewer/rust-toolchain.toml`（1.100.0、`aarch64-pc-windows-msvc`）で固定する。クレートの版は `Cargo.toml` に書き、`Cargo.lock` を Git に入れて固定する。使わない依存は cargo の警告（`unused_dependencies`）になるので、使う要件で `Cargo.toml` に足し、この表に移す。
+
+| クレート | 版 | 導入日 | 使い道 |
+|---|---|---|---|
+| clap（`derive`） | 4.6.10 | 2026-12-09 | 引数（`serve`、`build`）を読む（FR-DOC-11） |
+
 ## 入れる予定
 
 使うことが決まっていて、まだ入れていないもの（D-ENG-56）。入れたら、上の表に移して版と導入日を書く。
@@ -69,6 +77,11 @@ paths:
 |---|---|---|---|---|
 | ufbx | git submodule（`External/`） | FBX の読み込み | D-ENG-16 | 入れる前にライセンスを確かめ、この表に書く（NFR-08 の台帳には載せない。D-AST-11） |
 | AvalonDock の VS2013 テーマ | C# の NuGet（`Dirkster.AvalonDock.Themes.VS2013`） | VS2013 Dark を土台に、D-EDT-08 の色で上書きするテーマ | Q-EDT-09 | |
+| Tokio、Axum | Rust のクレート（`Tools/MarkdownViewer/Cargo.toml`） | 手元のサーバー（`serve`） | D-DOC-133 | 版は入れるときに決める |
+| pulldown-cmark、ammonia | Rust のクレート | Markdown を HTML にし、サニタイズする | D-DOC-133 | 同上 |
+| notify | Rust のクレート | フォルダの変更を見張る | D-DOC-133 | 同上 |
+| serde、tracing（tracing-subscriber） | Rust のクレート | 設定の読み書き、ログ | D-DOC-133 | 同上 |
+| highlight.js、Mermaid、KaTeX | 版を固定したファイルを `Tools/MarkdownViewer/assets/vendor/` に置いて同梱する（CDN から読まない） | コードの色付け、図、数式 | D-DOC-133 | 同上。ライセンスも入れるときに確かめる |
 
 ## 足し方と、版の上げ方
 
