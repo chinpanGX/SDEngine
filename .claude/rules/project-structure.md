@@ -185,7 +185,7 @@ flowchart TD
 | よく使うコマンドの入口 | `Tools/sd.ps1 <build または test または editor または runtime または docs または check> [Debug または Release]` | PowerShell から実行する（Developer PowerShell でなくてもよい）。中では、下の各コマンドを呼ぶ。`Tools/sd.ps1 help` で一覧が出る。`build -Project <プロジェクト名>` で 1 つのプロジェクトだけをビルドし、`build -Quiet` でソリューション全体をビルドする。どちらも error と warning の行と、結果の 1 行だけを出す |
 | ビルドしてエディタを起動 | `Tools\RunEditor.bat [Debug または Release] [nobuild]` | NuGet の復元、Runtime.exe と Editor.exe のビルドのあと、Editor.exe を起動する。テストは実行しない。`nobuild` を付けると、ビルドせずに起動する |
 | C++ のプロジェクト | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=ARM64`（`vcvarsarm64.bat` のあと。D-ENV-17） | |
-| x64（C++ と C#） | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvarsarm64_amd64.bat` のあと）、`dotnet build <.csproj> -p:Platform=x64` | 出力は `Build/x64/`。まとめては `Tools/sd.ps1 build -Platform x64`（D-ENV-17） |
+| x64（C++ と C#） | `msbuild <.vcxproj> -p:Configuration=Debug -p:Platform=x64`（`vcvarsarm64_amd64.bat` のあと）、`dotnet build <.csproj> -p:Platform=x64` | 出力は `Build/x64/`。まとめては `Tools/sd.ps1 build -Platform x64`（D-ENV-17）。今はビルドしない（D-ENV-19。構成は残す） |
 | C# のプロジェクト | `dotnet build <.csproj> -c Debug` | `dotnet build` は `.vcxproj` をビルドできない。ソリューション全体には使わない |
 | MarkdownViewer（Rust） | `Tools/MarkdownViewer/` で `cargo build`（対象は `aarch64-pc-windows-msvc` だけ。x64 は作らない。D-ENV-17） | `cargo` は rustup で入れる（[開発環境.md](../../work/開発環境.md) の §3）。`RunTests.bat` の L0 と L1 が回す |
 | ソリューション全体 | `msbuild SDEngine.slnx -p:Configuration=Debug -p:Platform=ARM64` | Visual Studio の「.NET デスクトップ開発」ワークロードが要る（無いと C# の SDK を解決できない） |
