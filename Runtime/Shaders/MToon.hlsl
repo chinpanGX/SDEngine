@@ -1,8 +1,8 @@
 // MToon（VRMC_materials_mtoon 1.0）を、Scene Color（HDR）へ Forward+ で描く（FR-TOON-02、D-TOON-04）。
 // Deferred Lighting のあと、Transparent の前に呼ぶ。式は MToonShading.h（C++ の参照実装と同じ）。
 // 光は Directional 1 つと、クラスタのライトリストの Point と Spot を 1 灯ずつ MToonDirectLight で足す。環境光は
-// ToonAmbient の SH9。光と SH9 は、物体の定数で渡す（ToonLightInput、ToonAmbient）。Scene Color に書く前に露出で割る
-// （ToonExposureCompensate）。
+// 空の SH9（AtmosphereLuts。ルート定数の sh_index）。光と環境光の倍率は、物体の定数で渡す（ToonLightInput）。
+// Scene Color に書く前に露出で割る（ToonExposureCompensate）。
 //
 // ルート定数は DrawCommon.hlsli のとおり。物体の定数は MToonObjectConstants（RenderPipeline/Toon）の並び。
 // 頂点の形式は 32 バイト（位置、法線、UV 0）。UV 1 以降は無いので、テクスチャの tex_coord は見ない。接線も無いので、
@@ -23,13 +23,13 @@ static const uint TOON_FLAGS = 144;     // x alpha_mask, y shading_shift のテ�
 static const uint TOON_NORMAL = 160;    // x Normal Map の scale
 static const uint TOON_LIGHT_DIR = 176; // xyz 表面から光へ
 static const uint TOON_LIGHT_COLOR = 192; // xyz 色 x 強さ x 露出
-static const uint TOON_AMBIENT = 208;   // SH9 の 9 係数（16 バイトずつ）
-static const uint TOON_TEXTURES = 352;  // 1 つ 32 バイト x 7（base, shade, shift, emissive, matcap, rim, normal）
+static const uint TOON_AMBIENT = 208;   // x 空の SH9 に掛ける倍率（Environment Intensity）
+static const uint TOON_TEXTURES = 224;  // 1 つ 32 バイト x 7（base, shade, shift, emissive, matcap, rim, normal）
 static const uint TOON_TEXTURE_STRIDE = 32;
-static const uint TOON_PREVIOUS_WORLD = 576; // 前のフレームのワールド行列（float4 x 3。モーションベクトル用）
-static const uint TOON_OUTLINE = 624;         // x 幅モード（0 なし、1 world、2 screen）、y 幅、z lighting_mix
-static const uint TOON_OUTLINE_COLOR = 640;   // xyz アウトラインの色
-static const uint TOON_OUTLINE_TEXTURE = 656; // 幅テクスチャ（32 バイト。G チャンネルが幅の係数）
+static const uint TOON_PREVIOUS_WORLD = 448; // 前のフレームのワールド行列（float4 x 3。モーションベクトル用）
+static const uint TOON_OUTLINE = 496;         // x 幅モード（0 なし、1 world、2 screen）、y 幅、z lighting_mix
+static const uint TOON_OUTLINE_COLOR = 512;   // xyz アウトラインの色
+static const uint TOON_OUTLINE_TEXTURE = 528; // 幅テクスチャ（32 バイト。G チャンネルが幅の係数）
 
 struct ToonInterpolants
 {
@@ -232,11 +232,13 @@ float3 ShadeToon(ToonInterpolants input, bool is_front_face, uint ambient_occlus
         direct += MToonDirectLight(surface, light);
     }
 
-    // 環境光: SH9（ToonAmbient）。
+    // 環境光: 空の SH9（Lit の SampleIblDiffuse と同じバッファ。向きで変わる）に、Environment Intensity と露出を掛ける。
+    RWStructuredBuffer<float4> sky_sh = ResourceDescriptorHeap[sh_index];
+    const float ambient_scale = asfloat(ring.Load(object_ring_offset + TOON_AMBIENT)) * exposure;
     MToonSh9 sh9;
     [unroll] for (uint k = 0; k < 9; ++k)
     {
-        sh9.c[k] = asfloat(ring.Load3(object_ring_offset + TOON_AMBIENT + k * 16));
+        sh9.c[k] = sky_sh[k].rgb * ambient_scale;
     }
     // 画面空間の AO は環境光にだけ掛ける（Lit の Deferred Lighting と同じ）。
     if (ambient_occlusion_index != TOON_AO_NONE)

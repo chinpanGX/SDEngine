@@ -190,6 +190,10 @@ namespace SDEngine::RenderPipeline
         material.occlusion_texture = this->LoadTexture(desc.occlusion_map, false);
         material.emission_texture = this->LoadTexture(desc.emission_map, true);
         material.has_metallic_gloss_map = desc.metallic_gloss_map.guid != Guid{};
+        material.normal_texture = this->LoadTexture(desc.bump_map, false);
+        material.normal_scale = desc.bump_scale;
+        // 読めなかったマップ（白）で法線を傾けない。
+        material.has_normal_map = material.normal_texture != this->GetWhiteTextureIndex();
         material.double_sided = desc.double_sided;
         material.transparent = desc.surface_type == Asset::SurfaceType::Transparent;
         return material;

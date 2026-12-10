@@ -1,0 +1,12 @@
+{
+  "regions": "Tests/Scenes/visual/mtoon/mtoon.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Generated/Mtoon"]},
+  "variants": [
+    {"name": "off", "scene": "Tests/Scenes/visual/mtoon/gi_equalization.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/mtoon/gi_equalization.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/mtoon/gi_equalization.adjust.scene"}
+  ],
+  "responses": [
+    {"region": "torso", "metric": "luminance_variance", "order": ["on", "adjust", "off"]}
+  ]
+}

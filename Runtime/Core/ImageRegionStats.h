@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string_view>
 
 namespace SDEngine
 {
@@ -38,12 +40,24 @@ namespace SDEngine
                                             const ImageRect& rect,
                                             double gradient_threshold = DEFAULT_EDGE_GRADIENT_THRESHOLD);
 
+    // 応答の検査の metric の名前から、測った値を返す。名前を知らなければ nullopt。
+    // 「<色>_<色>_ratio」（色は red、green、blue。例: red_green_ratio は R/G）は、色の平均の比。明るさが
+    // 変わっても色の寄りを比べられる。分母が 0 なら比にできないので 0 を返す。
+    [[nodiscard]] std::optional<double> ReadRegionMetric(const RegionStats& stats, std::string_view metric);
+
+    // 同じ大きさの 2 枚の画像（RGBA8、sRGB）の、矩形の中の Y の差の絶対値の平均を、reference の Y の平均で
+    // 割った値（比）。基準の画像との差や、フレームの間の変化を、明るさによらない 1 つの数にする。
+    [[nodiscard]] double MeasureRegionDifference(std::span<const uint8_t> pixels, std::span<const uint8_t> reference,
+                                                 uint32_t width, uint32_t height, const ImageRect& rect);
+
     // 応答の検査の期待。「A < B」か「A と B が変わらない」を、相対の閾値で判定する。
     struct ResponseExpectation
     {
         float relative_threshold = 0.05f;
         // true なら、相対の差の絶対値が閾値以内のときに passed（「開けた面は変わらない」のような期待）。
         bool is_unchanged = false;
+        // true なら、larger が smaller 以上のときに passed（「高 ≤ 中 ≤ 低」のように、等しくてもよい期待）。
+        bool allows_equal = false;
     };
 
     struct ResponseResult

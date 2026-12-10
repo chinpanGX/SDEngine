@@ -48,7 +48,6 @@
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
 #include "Shaders/MToonOutline.h"
 #include "RenderPipeline/Toon/ToonAlpha.h"
-#include "RenderPipeline/Toon/ToonAmbient.h"
 #include "RenderPipeline/Toon/ToonDebugView.h"
 #include "RenderPipeline/Toon/ToonLightInput.h"
 #include "RenderPipeline/Toon/ToonRenderFeature.h"
@@ -1122,7 +1121,10 @@ namespace SDEngine::RenderPipeline
                 object.metallic_gloss_texture = material->metallic_gloss_texture;
                 object.occlusion_texture = material->occlusion_texture;
                 object.emission_texture = material->emission_texture;
-                object.flags = material->has_metallic_gloss_map ? OBJECT_FLAG_METALLIC_GLOSS_MAP : 0;
+                object.flags = (material->has_metallic_gloss_map ? OBJECT_FLAG_METALLIC_GLOSS_MAP : 0) |
+                               (material->has_normal_map ? OBJECT_FLAG_NORMAL_MAP : 0);
+                object.normal_texture = material->normal_texture;
+                object.normal_scale = material->normal_scale;
                 Check(object_count < primitive_total, "物体の定数の数が、数えた数を超えた");
                 const uint64_t object_offset =
                     sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
@@ -1154,9 +1156,8 @@ namespace SDEngine::RenderPipeline
                 }
             }
         }
-        // MToon の描画項目。ToonDrawList の項目ごとに、物体の定数（光と環境光 SH9 を含む）を書く。MToon のマテリアルの
+        // MToon の描画項目。ToonDrawList の項目ごとに、物体の定数（光と環境光の倍率を含む）を書く。MToon のマテリアルの
         // 番号が表の外のものは描かない。
-        const MToonSh9 ambient = ToonAmbient::Constant();
         for (const ToonDrawList::Entry& entry : this->toon_list.Entries())
         {
             const RenderMeshItem& item = scene.meshes[entry.mesh_item];
@@ -1180,8 +1181,8 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const MToonMaterialGpu& toon_material = toon_model.mtoon_materials[toon_index];
-            const MToonObjectConstants toon_object =
-                MakeMToonObjectConstants(toon_material, item.world, item.previous_world, 1.0f, toon_light, ambient);
+            const MToonObjectConstants toon_object = MakeMToonObjectConstants(
+                toon_material, item.world, item.previous_world, 1.0f, toon_light, scene.environment_intensity);
             const uint64_t toon_offset = sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
             Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
             std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));
@@ -1273,6 +1274,7 @@ namespace SDEngine::RenderPipeline
         constants.comparison_sampler = Rhi::SHADOW_COMPARISON_SAMPLER_INDEX;
         constants.atlas_inverse_size = 1.0f / static_cast<float>(SHADOW_ATLAS_SIZE);
         constants.directional_filter = static_cast<uint32_t>(d.shadow_settings.directional_filter);
+        constants.directional_pcf_radius = d.shadow_settings.directional_pcf_radius;
         constants.pcss_tan_angular_diameter =
             std::tan(d.shadow_settings.pcss_angular_diameter_degrees * (std::numbers::pi_v<float> / 180.0f));
 

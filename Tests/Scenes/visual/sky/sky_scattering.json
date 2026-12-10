@@ -8,6 +8,9 @@
   ],
   "responses": [
     {"region": "zenith", "metric": "blue_mean", "order": ["off", "on"]},
-    {"region": "horizon", "metric": "luminance_mean", "order": ["off", "on"]}
+    {"region": "zenith", "metric": "red_blue_ratio", "order": ["on", "on"], "expect": "within", "tolerance": "visual_test.response.blue_dominant"},
+    {"region": "horizon", "metric": "luminance_mean", "order": ["off", "on"]},
+    {"regions": ["zenith", "horizon"], "metric": "luminance_mean", "order": ["on", "on"]},
+    {"region": "horizon", "metric": "red_blue_ratio", "order": ["on", "adjust"]}
   ]
 }

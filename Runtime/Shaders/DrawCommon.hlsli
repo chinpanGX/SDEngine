@@ -6,7 +6,8 @@
 //             5〜7 は Transparent だけが使う: 5 クラスタの出力のバッファの SRV の番号  6 ClusterConstants のバイトオフセット
 //             7 PunctualLightGpu の並びのバイトオフセット  8 影の定数のバイトオフセット（ShadowConstants。Shadows.hlsli）
 //             9 Toon のデバッグ表示  10 前フレームの変形後の頂点バッファの番号
-//             11〜14 は Transparent だけが使う: 11 SH9  12 プリフィルタ済みキューブ  13 DFG の LUT  14 Reflection Probe
+//             11 SH9（Transparent と MToon が使う）
+//             12〜14 は Transparent だけが使う: 12 プリフィルタ済みキューブ  13 DFG の LUT  14 Reflection Probe
 // フレームの定数と物体の定数は、RenderPipeline/FrameConstants.h と同じ並び。
 #ifndef DRAW_COMMON_HLSLI
 #define DRAW_COMMON_HLSLI
@@ -33,6 +34,7 @@ cbuffer DrawConstants : register(b0)
 };
 
 #include "Exposure.hlsli"
+#include "MToonShading.h"
 
 static const uint FRAME_VIEW_PROJ = 0;
 static const uint FRAME_PREVIOUS_VIEW_PROJ = 64;
@@ -52,8 +54,9 @@ static const uint OBJECT_BASE_COLOR = 96;
 static const uint OBJECT_EMISSION = 112;
 static const uint OBJECT_PARAMS = 128;    // metallic, smoothness, occlusion_strength, alpha_cutoff
 static const uint OBJECT_TEXTURES = 144;  // uint4 base, metallic_gloss, occlusion, emission
-static const uint OBJECT_FLAGS = 160;     // uint4 flags, ...
+static const uint OBJECT_FLAGS = 160;     // uint flags, uint normal のテクスチャ, float normal の強さ（_BumpScale）
 static const uint OBJECT_FLAG_METALLIC_GLOSS_MAP = 1;
+static const uint OBJECT_FLAG_NORMAL_MAP = 2;
 
 float4x4 LoadMatrix(ByteAddressBuffer buffer, uint offset)
 {
@@ -68,6 +71,7 @@ struct Interpolants
     float2 uv : TEXCOORD0;
     float4 clip : TEXCOORD1;
     float4 previous_clip : TEXCOORD2;
+    float3 world_position : TEXCOORD3;  // 法線マップの接線を UV の微分から作るため
 };
 
 float3 TransformAffine(float3 value, float w, float4 column0, float4 column1, float4 column2)
@@ -109,7 +113,37 @@ Interpolants VSMain(uint id : SV_VertexID)
     // 拡大縮小が一様でないときの法線の行列は、まだ使わない。
     output.world_normal = TransformAffine(normal, 0.0, world0, world1, world2);
     output.uv = uv;
+    output.world_position = world_position;
     return output;
+}
+
+// Lit の法線マップ（_BumpMap。接線空間、緑は +Y）で、形状の法線（ワールド、正規化済み）を傾ける。マップが無い
+// マテリアルは、そのまま返す。頂点に接線が無いので、接線は UV の微分から作る（MToon.hlsl と同じ Khronos の式。UV が
+// 鏡像の面の向きは見ない）。式は MToon の Normal Map と同じ（xy に強さを掛ける）なので、同じ関数を使う。
+float3 ApplyLitNormalMap(ByteAddressBuffer ring, SamplerState texture_sampler, float3 normal, float3 world_position,
+                         float2 uv)
+{
+    const uint3 flags = ring.Load3(object_ring_offset + OBJECT_FLAGS);
+    if ((flags.x & OBJECT_FLAG_NORMAL_MAP) == 0)
+    {
+        return normal;
+    }
+    const float3 dp1 = ddx(world_position);
+    const float3 dp2 = ddy(world_position);
+    const float2 duv1 = ddx(uv);
+    const float2 duv2 = ddy(uv);
+    const float det = duv1.x * duv2.y - duv2.x * duv1.y;
+    float3 tangent = (duv2.y * dp1 - duv1.y * dp2) / (abs(det) > 1e-12 ? det : 1e-12);
+    tangent = tangent - normal * dot(normal, tangent);
+    tangent = dot(tangent, tangent) > 1e-20 ? normalize(tangent) : normalize(cross(normal, float3(0.0, 1.0, 0.01)));
+    Texture2D<float4> normal_texture = ResourceDescriptorHeap[flags.y];
+    MToonNormalMapInput map_input;
+    map_input.normal = normal;
+    map_input.tangent = tangent;
+    map_input.bitangent = cross(normal, tangent);
+    map_input.sampled = normal_texture.Sample(texture_sampler, uv).rgb;
+    map_input.scale = asfloat(flags.z);
+    return MToonApplyNormalMap(map_input);
 }
 
 #endif

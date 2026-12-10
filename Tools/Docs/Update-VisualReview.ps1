@@ -75,8 +75,13 @@ foreach ($entry in $items) {
         $lines.Add("- VRT: $($report.vrt)（$perImage）")
         foreach ($response in $report.responses) {
             $verdict = if ($response.passed) { 'pass' } else { 'fail' }
-            $values = ($response.values | ForEach-Object { '{0} {1:0.####}' -f $_.variant, $_.value }) -join ' < '
-            $lines.Add("- 応答の検査: $verdict（$($response.region) の $($response.metric): $values。閾値は相対で $('{0:0.####}' -f $response.threshold)）")
+            # 同じ画像の中の領域どうしの比較では、値ごとに領域の名前も出す
+            $isMultiRegion = @($response.regions | Select-Object -Unique).Count -gt 1
+            $values = ($response.values | ForEach-Object {
+                    $label = if ($isMultiRegion) { "$($_.variant) の $($_.region)" } else { $_.variant }
+                    '{0} {1:0.####}' -f $label, $_.value
+                }) -join ' < '
+            $lines.Add("- 応答の検査: $verdict（$(if ($isMultiRegion) { '領域どうし' } else { $response.region }) の $($response.metric): $values。閾値は相対で $('{0:0.####}' -f $response.threshold)）")
         }
         if ($report.debug_layer_messages -gt 0) { $lines.Add("- Debug Layer のメッセージ: $($report.debug_layer_messages) 件") }
         if ($report.response -ne 'pass') {

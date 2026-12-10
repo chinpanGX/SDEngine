@@ -8,6 +8,7 @@
   ],
   "responses": [
     {"region": "corner", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},
-    {"region": "gap", "metric": "luminance_mean", "order": ["adjust", "on", "off"]}
+    {"region": "gap", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},
+    {"region": "open_floor", "metric": "luminance_mean", "order": ["off", "on", "adjust"], "expect": "unchanged"}
   ]
 }

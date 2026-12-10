@@ -7,6 +7,7 @@
     {"name": "adjust", "scene": "Tests/Scenes/visual/sky/aerial_perspective.adjust.scene"}
   ],
   "responses": [
-    {"region": "far_pillar", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}
+    {"region": "far_pillar", "metric": "luminance_mean", "order": ["off", "on", "adjust"]},
+    {"region": "near_pillar", "metric": "luminance_mean", "order": ["off", "on", "adjust"], "expect": "unchanged"}
   ]
 }

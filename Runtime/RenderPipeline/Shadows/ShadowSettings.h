@@ -9,6 +9,9 @@ namespace SDEngine::RenderPipeline
     // シャドウアトラスの 1 辺（Point と Spot の影）。
     constexpr uint32_t SHADOW_ATLAS_SIZE = 4096;
 
+    // Directional の PCF の窓の半径の上限（テクセル。4 で 9 x 9）。Shadows.hlsli のループの回数を決める。
+    constexpr uint32_t MAX_DIRECTIONAL_PCF_RADIUS = 4;
+
     // Directional の影のフィルタ（FR-RND-09）。Asset::DirectionalShadowFilter と同じ値。
     enum class DirectionalShadowFilter : uint32_t
     {
@@ -33,6 +36,8 @@ namespace SDEngine::RenderPipeline
         float split_lambda = 0.5f;
         // Directional の影のフィルタ。
         DirectionalShadowFilter directional_filter = DirectionalShadowFilter::Pcf5x5;
+        // Directional の PCF の窓の半径（テクセル。0 から MAX_DIRECTIONAL_PCF_RADIUS）。0 でフィルタ無し、2 で 5 x 5。
+        uint32_t directional_pcf_radius = 2;
         // PCSS の太陽の視直径（度）。半影の幅 = (受け手の深さ - 遮蔽物の平均の深さ) * tan(視直径)。
         float pcss_angular_diameter_degrees = 0.53f;
         // PCSS の遮蔽物探索とフィルタのサンプル数（シェーダの定数と同じ値）。

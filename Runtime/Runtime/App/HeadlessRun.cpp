@@ -168,6 +168,7 @@ namespace SDEngine::App
         request.path_tracer = options.path_tracer;
         request.path_tracer_spp = options.path_tracer_spp;
         request.path_tracer_seed = options.path_tracer_seed;
+        request.path_tracer_display = options.path_tracer_display;
         if (options.resolution)
         {
             request.width = options.resolution->width;

@@ -128,6 +128,8 @@ namespace SDEngine::Asset
             desc.directional_shadow_filter = shadow_filter == static_cast<int32_t>(DirectionalShadowFilter::Pcss)
                                                  ? DirectionalShadowFilter::Pcss
                                                  : DirectionalShadowFilter::Pcf5x5;
+            desc.directional_shadow_pcf_radius =
+                ReadInt(object, "directionalShadowPcfRadius", desc.directional_shadow_pcf_radius);
             const int32_t diffuse_model = ReadInt(object, "diffuseModel", 0);
             desc.diffuse_model = diffuse_model == static_cast<int32_t>(DiffuseModel::Burley) ? DiffuseModel::Burley
                                                                                              : DiffuseModel::Lambert;

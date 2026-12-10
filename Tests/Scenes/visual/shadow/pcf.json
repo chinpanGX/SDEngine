@@ -1,13 +1,13 @@
 {
   "regions": "Tests/Scenes/visual/shadow/shadow.regions.json",
-  "capture": {"asset_roots": ["Tests/Data/Material/Visual"], "render_pipeline_asset": "Tests/Scenes/visual/shadow/distance_1000.renderpipeline"},
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"], "render_pipeline_asset": "Tests/Scenes/visual/shadow/pcf_default.renderpipeline"},
   "variants": [
-    {"name": "off", "scene": "Tests/Scenes/visual/shadow/pcf.off.scene"},
-    {"name": "on", "scene": "Tests/Scenes/visual/shadow/pcf.on.scene"},
-    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/pcf.adjust.scene"}
+    {"name": "off", "scene": "Tests/Scenes/visual/shadow/pcf.scene", "render_pipeline_asset": "Tests/Scenes/visual/shadow/pcf_none.renderpipeline"},
+    {"name": "on", "scene": "Tests/Scenes/visual/shadow/pcf.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/shadow/pcf.scene", "render_pipeline_asset": "Tests/Scenes/visual/shadow/pcf_large.renderpipeline"}
   ],
   "responses": [
-    {"region": "pcf_edge_near", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},
-    {"region": "pcf_edge_far", "metric": "luminance_mean", "order": ["adjust", "on", "off"]}
+    {"region": "pcf_edge_near", "metric": "luminance_mean", "order": ["off", "on", "adjust"]},
+    {"region": "pcf_edge_far", "metric": "luminance_mean", "order": ["off", "on", "adjust"]}
   ]
 }

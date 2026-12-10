@@ -1,0 +1,13 @@
+{
+  "regions": "Tests/Scenes/visual/volume/volume.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "variants": [
+    {"name": "off", "scene": "Tests/Scenes/visual/volume/priority.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/volume/priority.on.scene"},
+    {"name": "swap", "scene": "Tests/Scenes/visual/volume/priority.swap.scene"}
+  ],
+  "responses": [
+    {"region": "corner", "metric": "luminance_mean", "order": ["on", "off"]},
+    {"region": "corner", "metric": "luminance_mean", "order": ["on", "swap"]}
+  ]
+}

@@ -9,8 +9,8 @@
 namespace SDEngine::RenderPipeline
 {
     // Lit マテリアルを描くときの値。定数と、テクスチャの bindless
-    // の番号。テクスチャが無い欄は、 白の内蔵テクスチャを指す（Normal はまだ使わない:
-    // 頂点に接線が無いので、法線マップは次の要件で入れる）。
+    // の番号。テクスチャが無い欄は、 白の内蔵テクスチャを指す（Normal は has_normal_map
+    // が true のときだけ読む）。
     // 物体ごとの定数（ObjectConstants）に、描くたびにコピーするので、GPU のバッファは持たない。
     struct LitMaterialGpu
     {
@@ -25,7 +25,11 @@ namespace SDEngine::RenderPipeline
         uint32_t metallic_gloss_texture = 0;
         uint32_t occlusion_texture = 0;
         uint32_t emission_texture = 0;
+        // 法線マップ（_BumpMap。線形で読む）と強さ（_BumpScale）。
+        uint32_t normal_texture = 0;
+        float normal_scale = 1.0f;
         bool has_metallic_gloss_map = false;
+        bool has_normal_map = false;
         bool double_sided = false;
         bool transparent = false;
     };

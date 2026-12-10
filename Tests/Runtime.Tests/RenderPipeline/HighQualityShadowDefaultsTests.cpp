@@ -1,3 +1,5 @@
+#include <string>
+
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
 
@@ -32,6 +34,30 @@ TEST_CASE("high quality shadow and diffuse options default to off")
     CHECK(contact_shadows.opacity.value == 1.0f);
     CHECK(contact_shadows.length.value == 0.15f);
     CHECK_FALSE(contact_shadows.IsActive());
+}
+
+TEST_CASE("directional pcf radius is read, patched and clamped")
+{
+    // 既定は 5 x 5（半径 2）。
+    auto desc = SDEngine::Asset::LoadRenderPipelineAsset(DEFAULT_PIPELINE_YAML).value();
+    CHECK(desc.directional_shadow_pcf_radius == 2);
+    CHECK(SDEngine::RenderPipeline::RenderPipelineAsset(desc).GetShadowSettings().directional_pcf_radius == 2);
+
+    desc = SDEngine::Asset::LoadRenderPipelineAsset(std::string(DEFAULT_PIPELINE_YAML) +
+                                                    "  directionalShadowPcfRadius: 0\n")
+               .value();
+    CHECK(desc.directional_shadow_pcf_radius == 0);
+    SDEngine::RenderPipeline::RenderPipelineAsset asset(desc);
+    CHECK(asset.GetShadowSettings().directional_pcf_radius == 0);
+
+    CHECK(asset.ApplyPatch("directionalShadowPcfRadius", nlohmann::json(4)));
+    CHECK(asset.GetShadowSettings().directional_pcf_radius == 4);
+    // 範囲の外の値は入れない。ファイルに書かれた範囲の外の値は、範囲の中へ寄せる。
+    CHECK_FALSE(asset.ApplyPatch("directionalShadowPcfRadius", nlohmann::json(5)));
+    CHECK_FALSE(asset.ApplyPatch("directionalShadowPcfRadius", nlohmann::json(-1)));
+    desc.directional_shadow_pcf_radius = 99;
+    CHECK(SDEngine::RenderPipeline::RenderPipelineAsset(desc).GetShadowSettings().directional_pcf_radius ==
+          SDEngine::RenderPipeline::MAX_DIRECTIONAL_PCF_RADIUS);
 }
 
 TEST_CASE("pcss and burley survive a save and load round trip")

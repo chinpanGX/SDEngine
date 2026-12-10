@@ -1,0 +1,18 @@
+{
+  "regions": "Tests/Scenes/visual/scgi/scgi.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material"]},
+  "variants": [
+    {"name": "low", "scene": "Tests/Scenes/visual/scgi/quality.low.scene"},
+    {"name": "mid", "scene": "Tests/Scenes/visual/scgi/quality.mid.scene"},
+    {"name": "high", "scene": "Tests/Scenes/visual/scgi/quality.high.scene"},
+    {"name": "path_tracer", "scene": "Tests/Scenes/visual/scgi/quality.high.scene", "path_tracer_spp": 256}
+  ],
+  "responses": [
+    {"region": "ceiling", "metric": "difference_ratio", "references": ["path_tracer", "path_tracer", "path_tracer"],
+     "expect": "not_decrease", "order": ["high", "mid", "low"]},
+    {"region": "box_shadow", "metric": "difference_ratio", "references": ["path_tracer", "path_tracer", "path_tracer"],
+     "expect": "not_decrease", "order": ["high", "mid", "low"]},
+    {"region": "back_wall", "metric": "difference_ratio", "references": ["path_tracer", "path_tracer", "path_tracer"],
+     "expect": "not_decrease", "order": ["high", "mid", "low"]}
+  ]
+}

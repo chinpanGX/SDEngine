@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "Core/Assert.h"
@@ -98,8 +100,98 @@ namespace SDEngine
         ResponseResult result;
         result.relative_change = base > 0.0 ? (larger - smaller) / base : 0.0;
         const double threshold = static_cast<double>(expectation.relative_threshold);
-        result.passed = expectation.is_unchanged ? std::abs(result.relative_change) <= threshold
-                                                 : result.relative_change > threshold;
+        if (expectation.is_unchanged)
+        {
+            result.passed = std::abs(result.relative_change) <= threshold;
+        }
+        else if (expectation.allows_equal)
+        {
+            result.passed = result.relative_change >= 0.0;
+        }
+        else
+        {
+            result.passed = result.relative_change > threshold;
+        }
         return result;
+    }
+
+    std::optional<double> ReadRegionMetric(const RegionStats& stats, std::string_view metric)
+    {
+        if (metric == "luminance_mean")
+        {
+            return stats.luminance_mean;
+        }
+        if (metric == "luminance_variance")
+        {
+            return stats.luminance_variance;
+        }
+        if (metric == "edge_pixel_count")
+        {
+            return static_cast<double>(stats.edge_pixel_count);
+        }
+        const auto read_color = [&stats](std::string_view name) -> std::optional<double> {
+            if (name == "red")
+            {
+                return stats.red_mean;
+            }
+            if (name == "green")
+            {
+                return stats.green_mean;
+            }
+            if (name == "blue")
+            {
+                return stats.blue_mean;
+            }
+            return std::nullopt;
+        };
+        constexpr std::string_view MEAN_SUFFIX = "_mean";
+        constexpr std::string_view RATIO_SUFFIX = "_ratio";
+        if (metric.ends_with(MEAN_SUFFIX))
+        {
+            return read_color(metric.substr(0, metric.size() - MEAN_SUFFIX.size()));
+        }
+        const size_t separator = metric.find('_');
+        if (metric.ends_with(RATIO_SUFFIX) && separator < metric.size() - RATIO_SUFFIX.size())
+        {
+            const auto numerator = read_color(metric.substr(0, separator));
+            const auto denominator =
+                read_color(metric.substr(separator + 1, metric.size() - RATIO_SUFFIX.size() - separator - 1));
+            if (numerator && denominator)
+            {
+                return *denominator > 0.0 ? *numerator / *denominator : 0.0;
+            }
+        }
+        return std::nullopt;
+    }
+
+    double MeasureRegionDifference(std::span<const uint8_t> pixels, std::span<const uint8_t> reference, uint32_t width,
+                                   uint32_t height, const ImageRect& rect)
+    {
+        Check(pixels.size() == static_cast<uint64_t>(width) * height * 4, "測る画像の大きさが、幅と高さに合っていない");
+        Check(reference.size() == pixels.size(), "基準の画像の大きさが、測る画像と合っていない");
+        static const std::array<double, 256> SRGB_TO_LINEAR = MakeSrgbToLinearTable();
+        const auto luminance_at = [](std::span<const uint8_t> image, size_t offset) {
+            return 0.2126 * SRGB_TO_LINEAR[image[offset]] + 0.7152 * SRGB_TO_LINEAR[image[offset + 1]] +
+                   0.0722 * SRGB_TO_LINEAR[image[offset + 2]];
+        };
+
+        const uint32_t left = std::min(rect.x, width);
+        const uint32_t top = std::min(rect.y, height);
+        const uint32_t right = left + std::min(rect.width, width - left);
+        const uint32_t bottom = top + std::min(rect.height, height - top);
+        double difference_sum = 0.0;
+        double reference_sum = 0.0;
+        for (uint32_t y = top; y < bottom; ++y)
+        {
+            for (uint32_t x = left; x < right; ++x)
+            {
+                const size_t offset = (static_cast<size_t>(y) * width + x) * 4;
+                const double base = luminance_at(reference, offset);
+                difference_sum += std::abs(luminance_at(pixels, offset) - base);
+                reference_sum += base;
+            }
+        }
+        // 基準が黒（Y の合計が 0）なら比にできないので、差の合計をそのまま返す（どちらも黒なら 0）。
+        return reference_sum > 0.0 ? difference_sum / reference_sum : difference_sum;
     }
 }

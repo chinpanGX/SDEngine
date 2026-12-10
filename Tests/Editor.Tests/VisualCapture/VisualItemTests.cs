@@ -51,8 +51,21 @@ public sealed class VisualItemTests
         Assert.Equal("a/b.renderpipeline", item.RenderPipelineAsset);
     }
 
+    [Fact]
+    public void Parse_ReadsRenderPipelineAssetOfVariant()
+    {
+        var item = VisualItem.Parse(
+            "{\"capture\": {\"render_pipeline_asset\": \"a/b.renderpipeline\"}, "
+            + "\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"render_pipeline_asset\": \"a/c.renderpipeline\"}, "
+            + "{\"name\": \"on\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Equal("a/c.renderpipeline", item.Shots[0].RenderPipelineAsset);
+        Assert.Null(item.Shots[1].RenderPipelineAsset);
+    }
+
     [Theory]
     // リポジトリの外のフォルダは、ランタイムが黙って無視する。
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"render_pipeline_asset\": \"../b.renderpipeline\"}]}", "render_pipeline_asset")]
     [InlineData("{\"capture\": {\"asset_roots\": [\"../x\"]}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "asset_roots")]
     [InlineData("{\"capture\": {\"asset_roots\": [\"C:/x\"]}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "asset_roots")]
     [InlineData("{\"capture\": {\"render_pipeline_asset\": \"../b.renderpipeline\"}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "render_pipeline_asset")]
@@ -81,5 +94,79 @@ public sealed class VisualItemTests
         var item = VisualItem.Parse("{\"args\": [], \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}");
 
         Assert.Single(item.Shots);
+    }
+
+    [Fact]
+    public void Parse_ReadsStepsCapturedInTheSameSession()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": ["
+            + "{\"name\": \"moved\", \"scene\": \"b.scene\"}, "
+            + "{\"name\": \"settled\", \"scene\": \"b.scene\", \"settle_stats\": 4}]}]}");
+
+        Assert.Equal([new VisualStep("moved", "b.scene", 0), new VisualStep("settled", "b.scene", 4)], item.Shots[0].Steps);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": [{\"name\": \"moved\"}]}]}", "scene")]
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": [{\"name\": \"a.b\", \"scene\": \"b.scene\"}]}]}", "name")]
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\", \"settle_stats\": -1}]}]}", "settle_stats")]
+    public void Parse_RejectsBrokenSteps(string json, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains(expectedWord, error.Message);
+    }
+
+    [Fact]
+    public void Parse_ReadsPathTracerReference()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"low\", \"scene\": \"a.scene\"}, "
+            + "{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": 256}]}");
+
+        Assert.Null(item.Shots[0].PathTracerSpp);
+        Assert.Equal(256, item.Shots[1].PathTracerSpp);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": 0}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": \"many\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": 16, \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\"}]}]}")]
+    public void Parse_RejectsBrokenPathTracerReference(string json)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains("path_tracer_spp", error.Message);
+    }
+
+    [Fact]
+    public void Parse_ReadsRenderScaleAndUpscaler()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"render_scale\": 1}, "
+            + "{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.75, \"upscaler\": \"taau\"}, "
+            + "{\"name\": \"editor\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Equal(1.0, item.Shots[0].RenderScale);
+        Assert.Null(item.Shots[0].Upscaler);
+        Assert.Equal(0.75, item.Shots[1].RenderScale);
+        Assert.Equal("taau", item.Shots[1].Upscaler);
+        Assert.Null(item.Shots[2].RenderScale);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 1.5}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": \"half\"}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.5, \"upscaler\": \"bilinear\"}]}", "upscaler")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"upscaler\": \"taau\"}]}", "upscaler")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.5, \"path_tracer_spp\": 16}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.5, \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\"}]}]}", "render_scale")]
+    public void Parse_RejectsBrokenRenderScale(string json, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains(expectedWord, error.Message);
     }
 }

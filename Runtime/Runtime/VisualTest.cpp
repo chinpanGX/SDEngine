@@ -25,6 +25,7 @@ namespace SDEngine
 {
     namespace
     {
+        constexpr std::string_view DIFFERENCE_METRIC = "difference_ratio";
         constexpr std::string_view DEFAULT_RESPONSE_TOLERANCE_NAME = "visual_test.response.relative_change";
 
         struct Variant
@@ -33,15 +34,22 @@ namespace SDEngine
         };
 
         // 応答の検査の 1 行。order の順に、領域の値が閾値を超えて増えること。expect が unchanged なら、
-        // order の先頭の値から、どの値も閾値を超えて変わらないこと。
+        // order の先頭の値から、どの値も閾値を超えて変わらないこと。not_decrease なら、order の順に下がらない
+        // こと。within なら、どの値も閾値以内であること。
+        // metric が difference_ratio のときの値は、references の同じ位置の画像との差（基準の画像との差や、
+        // 同じ起動で続けて撮った前の画像からの変化）。
+        // regions を書くと、order の同じ位置の画像を、その領域で測る（region は書かない）。order に同じ画像を
+        // 並べれば、同じ画像の中の領域どうしを比べられる（「地平線は天頂より明るい」など）。
         struct Response
         {
-            std::string region;
             std::string metric;
             std::vector<std::string> order;
-            ImageRect rect;
+            // order と同じ数。region だけを書いた行は、同じ領域が並ぶ。
+            std::vector<std::string> regions;
+            std::vector<ImageRect> rects;
+            std::vector<std::string> references;
             float threshold = 0.0f;
-            bool is_unchanged = false;
+            std::string expect;
         };
 
         struct Plan
@@ -59,35 +67,6 @@ namespace SDEngine
             double mean_absolute_error = 0.0;
             double max_error = 0.0;
         };
-
-        std::optional<double> ReadMetric(const RegionStats& stats, std::string_view metric)
-        {
-            if (metric == "luminance_mean")
-            {
-                return stats.luminance_mean;
-            }
-            if (metric == "luminance_variance")
-            {
-                return stats.luminance_variance;
-            }
-            if (metric == "red_mean")
-            {
-                return stats.red_mean;
-            }
-            if (metric == "green_mean")
-            {
-                return stats.green_mean;
-            }
-            if (metric == "blue_mean")
-            {
-                return stats.blue_mean;
-            }
-            if (metric == "edge_pixel_count")
-            {
-                return static_cast<double>(stats.edge_pixel_count);
-            }
-            return std::nullopt;
-        }
 
         Result<std::string, std::string> ReadTextFile(const std::filesystem::path& path)
         {
@@ -160,23 +139,53 @@ namespace SDEngine
                             std::format("variants の name がファイル名に使えない: {}", variant.name));
                     }
                     plan.variants.push_back(std::move(variant));
+                    // steps は、同じ起動のまま続けて撮る画像。判定では、ほかの画像と同じに扱う。
+                    if (variant_json.contains("steps"))
+                    {
+                        for (const auto& step_json : variant_json.at("steps"))
+                        {
+                            Variant step;
+                            step.name = step_json.at("name").get<std::string>();
+                            if (step.name.empty() || step.name.find_first_of("/\\.") != std::string::npos)
+                            {
+                                return std::unexpected(
+                                    std::format("steps の name がファイル名に使えない: {}", step.name));
+                            }
+                            plan.variants.push_back(std::move(step));
+                        }
+                    }
                 }
                 for (const auto& response_json : item.at("responses"))
                 {
                     Response response;
-                    response.region = response_json.at("region").get<std::string>();
                     response.metric = response_json.at("metric").get<std::string>();
                     response.order = response_json.at("order").get<std::vector<std::string>>();
-                    if (!ReadMetric(RegionStats{}, response.metric))
+                    if (response.metric == DIFFERENCE_METRIC)
+                    {
+                        response.references = response_json.at("references").get<std::vector<std::string>>();
+                        if (response.references.size() != response.order.size())
+                        {
+                            return std::unexpected("responses の references は、order と同じ数だけ書く");
+                        }
+                        for (const std::string& name : response.references)
+                        {
+                            if (std::ranges::find(plan.variants, name, &Variant::name) == plan.variants.end())
+                            {
+                                return std::unexpected(
+                                    std::format("responses の references の {} が variants に無い", name));
+                            }
+                        }
+                    }
+                    else if (!ReadRegionMetric(RegionStats{}, response.metric))
                     {
                         return std::unexpected(std::format("responses の metric を知らない: {}", response.metric));
                     }
-                    const std::string expect = response_json.value("expect", std::string("increase"));
-                    if (expect != "increase" && expect != "unchanged")
+                    response.expect = response_json.value("expect", std::string("increase"));
+                    if (response.expect != "increase" && response.expect != "unchanged" &&
+                        response.expect != "not_decrease" && response.expect != "within")
                     {
-                        return std::unexpected(std::format("responses の expect を知らない: {}", expect));
+                        return std::unexpected(std::format("responses の expect を知らない: {}", response.expect));
                     }
-                    response.is_unchanged = expect == "unchanged";
                     if (response.order.size() < 2)
                     {
                         return std::unexpected("responses の order には、variants の名前が 2 つ以上要る");
@@ -188,16 +197,34 @@ namespace SDEngine
                             return std::unexpected(std::format("responses の order の {} が variants に無い", name));
                         }
                     }
-                    const auto region = regions.find(response.region);
-                    if (region == regions.end())
+                    if (response_json.contains("regions") == response_json.contains("region"))
                     {
-                        return std::unexpected(
-                            std::format("領域 {} が {} に無い", response.region, regions_path.string()));
+                        return std::unexpected("responses には、region か regions のどちらか 1 つを書く");
                     }
-                    response.rect = {.x = region->at("x").get<uint32_t>(),
-                                     .y = region->at("y").get<uint32_t>(),
-                                     .width = region->at("width").get<uint32_t>(),
-                                     .height = region->at("height").get<uint32_t>()};
+                    if (response_json.contains("regions"))
+                    {
+                        response.regions = response_json.at("regions").get<std::vector<std::string>>();
+                        if (response.regions.size() != response.order.size())
+                        {
+                            return std::unexpected("responses の regions は、order と同じ数だけ書く");
+                        }
+                    }
+                    else
+                    {
+                        response.regions.assign(response.order.size(), response_json.at("region").get<std::string>());
+                    }
+                    for (const std::string& name : response.regions)
+                    {
+                        const auto region = regions.find(name);
+                        if (region == regions.end())
+                        {
+                            return std::unexpected(std::format("領域 {} が {} に無い", name, regions_path.string()));
+                        }
+                        response.rects.push_back({.x = region->at("x").get<uint32_t>(),
+                                                  .y = region->at("y").get<uint32_t>(),
+                                                  .width = region->at("width").get<uint32_t>(),
+                                                  .height = region->at("height").get<uint32_t>()});
+                    }
                     const std::string tolerance_name =
                         response_json.value("tolerance", std::string(DEFAULT_RESPONSE_TOLERANCE_NAME));
                     const auto tolerance = tolerances.find(tolerance_name);
@@ -379,34 +406,62 @@ namespace SDEngine
         nlohmann::json responses_json = nlohmann::json::array();
         for (const Response& response : plan->responses)
         {
+            const bool is_unchanged = response.expect == "unchanged";
+            const bool is_within = response.expect == "within";
             bool is_passed = true;
             double previous = 0.0;
             nlohmann::json values_json = nlohmann::json::array();
             for (size_t index = 0; index < response.order.size(); ++index)
             {
                 const Shot& shot = *std::ranges::find(shots, response.order[index], &Shot::name);
-                const RegionStats stats =
-                    MeasureRegion(shot.image.pixels, shot.image.width, shot.image.height, response.rect);
-                const double value = ReadMetric(stats, response.metric).value_or(0.0);
-                nlohmann::json value_json = {{"variant", shot.name}, {"value", value}};
-                if (index > 0)
+                double value = 0.0;
+                if (response.references.empty())
                 {
-                    const ResponseResult result = EvaluateResponse(
-                        previous, value,
-                        {.relative_threshold = response.threshold, .is_unchanged = response.is_unchanged});
+                    const RegionStats stats =
+                        MeasureRegion(shot.image.pixels, shot.image.width, shot.image.height, response.rects[index]);
+                    value = ReadRegionMetric(stats, response.metric).value_or(0.0);
+                }
+                else
+                {
+                    const Shot& reference = *std::ranges::find(shots, response.references[index], &Shot::name);
+                    if (reference.image.width == shot.image.width && reference.image.height == shot.image.height)
+                    {
+                        value = MeasureRegionDifference(shot.image.pixels, reference.image.pixels, shot.image.width,
+                                                        shot.image.height, response.rects[index]);
+                    }
+                    else
+                    {
+                        LogError(std::format("{} と {} の大きさが違うので、差を測れない", shot.name, reference.name));
+                        is_passed = false;
+                    }
+                }
+                nlohmann::json value_json = {
+                    {"variant", shot.name}, {"region", response.regions[index]}, {"value", value}};
+                if (is_within)
+                {
+                    is_passed = is_passed && value <= static_cast<double>(response.threshold);
+                }
+                else if (index > 0)
+                {
+                    const ResponseResult result = EvaluateResponse(previous, value,
+                                                                   {.relative_threshold = response.threshold,
+                                                                    .is_unchanged = is_unchanged,
+                                                                    .allows_equal = response.expect == "not_decrease"});
                     is_passed = is_passed && result.passed;
                     value_json["relative_change"] = result.relative_change;
                 }
                 values_json.push_back(std::move(value_json));
-                if (index == 0 || !response.is_unchanged)
+                if (index == 0 || !is_unchanged)
                 {
                     previous = value;
                 }
             }
             is_response_passed = is_response_passed && is_passed;
-            responses_json.push_back({{"region", response.region},
+            // region は、領域が 1 つの行の読み手のために残す。領域どうしの比較では、先頭の領域になる。
+            responses_json.push_back({{"region", response.regions.front()},
+                                      {"regions", response.regions},
                                       {"metric", response.metric},
-                                      {"expect", response.is_unchanged ? "unchanged" : "increase"},
+                                      {"expect", response.expect},
                                       {"threshold", response.threshold},
                                       {"passed", is_passed},
                                       {"values", std::move(values_json)}});

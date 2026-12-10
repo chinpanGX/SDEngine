@@ -94,4 +94,20 @@ Write-Png (Join-Path $directory 'known_2x2.png') 2 2 ([byte[]](255, 0, 0, 255, 0
 Write-Dds (Join-Path $directory 'known_4x4_mips.dds')
 # DebugView の Ambient Occlusion のテスト用。G が 204（0.8）の 1x1。Occlusion は線形で読むので 0.8 になる。
 Write-Png (Join-Path $directory '../Material/DebugView/occlusion_g204.png') 1 1 ([byte[]](0, 204, 0, 255))
+# ビジュアルテストの Normal Map の項目用。64x64、縦横 8 周期の波の高さ sin(u) * sin(v) の法線（接線空間、緑は +Y）。
+# 端でつながる。
+$normalPixels = foreach ($y in 0..63) {
+    foreach ($x in 0..63) {
+        $u = 2 * [Math]::PI * 8 * ($x + 0.5) / 64
+        $v = 2 * [Math]::PI * 8 * ($y + 0.5) / 64
+        $nx = -[Math]::Cos($u) * [Math]::Sin($v)
+        $ny = -[Math]::Sin($u) * [Math]::Cos($v)
+        $length = [Math]::Sqrt($nx * $nx + $ny * $ny + 1)
+        [byte][Math]::Round(($nx / $length * 0.5 + 0.5) * 255)
+        [byte][Math]::Round(($ny / $length * 0.5 + 0.5) * 255)
+        [byte][Math]::Round((1 / $length * 0.5 + 0.5) * 255)
+        [byte]255
+    }
+}
+Write-Png (Join-Path $directory '../Material/Visual/pbr_normal_waves.png') 64 64 ([byte[]]$normalPixels)
 Write-Host 'known_2x2.png と known_4x4_mips.dds を作った'

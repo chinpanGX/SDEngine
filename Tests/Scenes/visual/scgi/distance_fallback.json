@@ -1,0 +1,72 @@
+{
+  "regions": "Tests/Scenes/visual/scgi/scgi.regions.json",
+  "capture": {
+    "asset_roots": [
+      "Tests/Data/Material"
+    ]
+  },
+  "variants": [
+    {
+      "name": "off",
+      "scene": "Tests/Scenes/visual/scgi/distance_fallback.off.scene"
+    },
+    {
+      "name": "on",
+      "scene": "Tests/Scenes/visual/scgi/distance_fallback.on.scene"
+    },
+    {
+      "name": "adjust",
+      "scene": "Tests/Scenes/visual/scgi/distance_fallback.adjust.scene"
+    }
+  ],
+  "responses": [
+    {
+      "region": "back_wall",
+      "metric": "luminance_mean",
+      "order": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "region": "ceiling",
+      "metric": "luminance_mean",
+      "order": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "region": "box_shadow",
+      "metric": "luminance_mean",
+      "order": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "region": "ceiling_left",
+      "metric": "luminance_mean",
+      "order": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "region": "ceiling",
+      "metric": "luminance_mean",
+      "order": [
+        "on",
+        "adjust"
+      ]
+    },
+    {
+      "region": "ceiling_left",
+      "metric": "luminance_mean",
+      "order": [
+        "on",
+        "adjust"
+      ]
+    }
+  ]
+}

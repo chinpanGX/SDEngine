@@ -1802,16 +1802,29 @@ namespace SDEngine
                     return std::unexpected(traced.error());
                 }
                 linear_rgb.resize(static_cast<size_t>(WIDTH) * HEIGHT * 3);
+                // --path-tracer-display: Game View の既定の表示と同じく、カメラの物理露出を掛けて sRGB にする。
+                // Volume の Exposure と Tonemapping は見ない（既定の Physical Camera と None のシーンだけに使える）。
+                const bool display = request.path_tracer_display && extract.scene.camera.has_value();
+                const float exposure = display ? RenderPipeline::ComputeExposureFromEv100(RenderPipeline::ComputeEv100(
+                                                     extract.scene.camera->aperture,
+                                                     extract.scene.camera->shutter_speed, extract.scene.camera->iso))
+                                               : 1.0f;
                 for (size_t pixel = 0; pixel < static_cast<size_t>(WIDTH) * HEIGHT; ++pixel)
                 {
                     for (size_t channel = 0; channel < 3; ++channel)
                     {
                         const float value = (*traced)[pixel * 4 + channel];
                         linear_rgb[pixel * 3 + channel] = value;
-                        // shortcut: PNG は線形の値を 0〜1 に切って 8bit にするだけ（トーンマップなし）、
-                        // 見た目を合わせたい画像が要るときに替える。正解の値は .pfm。
-                        (*pixels)[pixel * 4 + channel] =
-                            static_cast<uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
+                        // 既定の PNG は線形の値を 0〜1 に切って 8bit にするだけ（トーンマップなし）。
+                        // 正解の値は .pfm。
+                        float shown = std::clamp(value * exposure, 0.0f, 1.0f);
+                        if (display)
+                        {
+                            // sRGB の OETF（IEC 61966-2-1）。
+                            shown =
+                                shown <= 0.0031308f ? shown * 12.92f : 1.055f * std::pow(shown, 1.0f / 2.4f) - 0.055f;
+                        }
+                        (*pixels)[pixel * 4 + channel] = static_cast<uint8_t>(shown * 255.0f + 0.5f);
                     }
                     (*pixels)[pixel * 4 + 3] = 255;
                 }

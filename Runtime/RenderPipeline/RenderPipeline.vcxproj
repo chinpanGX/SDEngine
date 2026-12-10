@@ -237,7 +237,6 @@
     <ClCompile Include="Passes\TransparentPass.cpp" />
     <ClCompile Include="Toon\MToonReference.cpp" />
     <ClCompile Include="Toon\MToonMaterialGpu.cpp" />
-    <ClCompile Include="Toon\ToonAmbient.cpp" />
     <ClCompile Include="Toon\ToonLightInput.cpp" />
     <ClCompile Include="Toon\ToonDrawList.cpp" />
     <ClCompile Include="Toon\ToonForwardPass.cpp" />
@@ -296,7 +295,6 @@
     <ClInclude Include="Passes\TransparentPass.h" />
     <ClInclude Include="Toon\MToonReference.h" />
     <ClInclude Include="Toon\MToonMaterialGpu.h" />
-    <ClInclude Include="Toon\ToonAmbient.h" />
     <ClInclude Include="Toon\ToonLightInput.h" />
     <ClInclude Include="Toon\ToonDrawList.h" />
     <ClInclude Include="Toon\ToonForwardPass.h" />

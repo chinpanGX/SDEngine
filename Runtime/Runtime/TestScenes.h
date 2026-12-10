@@ -152,6 +152,9 @@ namespace SDEngine
         std::optional<std::string> path_tracer;
         uint32_t path_tracer_spp = 4096;
         uint32_t path_tracer_seed = 1;
+        // true なら、パストレーサの PNG を、カメラの物理露出を掛けて sRGB にする（--path-tracer-display）。
+        // Game View の既定の表示（Exposure が Physical Camera、Tonemapping が None）と比べられる画像になる。
+        bool path_tracer_display = false;
         // 最後のフレームの自動露出の報告の置き場（--report-exposure）。無ければ読み戻さない。
         ExposureReport* exposure_report = nullptr;
         // 内部解像度の倍率（--render-scale、--compare-variants render-scale）。無ければ Render Pipeline Asset の値。

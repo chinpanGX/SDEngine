@@ -3,7 +3,32 @@ using System.Text.Json;
 namespace SDEngine.Tests.VisualCapture;
 
 /// <summary>撮る 1 枚。画像の名前（variant）と、そのシーンのファイル（リポジトリからの相対パス）。</summary>
-public sealed record VisualShot(string Name, string Scene);
+public sealed record VisualShot(string Name, string Scene)
+{
+    /// <summary>同じ起動のまま、シーンの差をエディタの編集として送って続けて撮る画像（時刻や物を動かしたあとの追従を見る）。</summary>
+    public IReadOnlyList<VisualStep> Steps { get; init; } = [];
+
+    /// <summary>
+    /// 値があれば、エディタの経路でなく、ヘッドレスのリファレンス・パストレーサ（Runtime.exe --scene --path-tracer all）で、
+    /// この spp まで描いた画像にする。応答の検査の基準（difference_ratio の references）に使う。
+    /// </summary>
+    public int? PathTracerSpp { get; init; }
+
+    /// <summary>この画像だけ、capture の render_pipeline_asset の代わりに渡すファイル（リポジトリからの相対パス）。無ければ null。</summary>
+    public string? RenderPipelineAsset { get; init; }
+
+    /// <summary>
+    /// 値があれば、エディタの経路でなく、ヘッドレスのラスタライズ（Runtime.exe --scene --render-scale）で描いた画像にする。
+    /// Game View は Render Scale を当てないので、ネイティブ（1）とアップスケールを同じ経路で撮るために使う。
+    /// </summary>
+    public double? RenderScale { get; init; }
+
+    /// <summary>Runtime に --upscaler で渡す方式（taau、fsr、dlss、xess）。<see cref="RenderScale"/> と一緒に書く。無ければ null。</summary>
+    public string? Upscaler { get; init; }
+}
+
+/// <summary>続けて撮る 1 枚。<paramref name="SettleStats"/> は、差を送ってから撮るまでに待つ Stats の数（0 なら、すぐ撮る）。</summary>
+public sealed record VisualStep(string Name, string Scene, int SettleStats);
 
 /// <summary>
 /// ビジュアルテストの項目（Tests/Scenes/visual/&lt;機能&gt;/&lt;項目&gt;.json）のうち、撮り手が使う部分。
@@ -133,7 +158,89 @@ public sealed class VisualItem
                 {
                     throw new InvalidDataException($"variants の {name} に scene が無い");
                 }
-                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene")));
+                var steps = new List<VisualStep>();
+                if (variant.TryGetProperty("steps", out var stepsJson))
+                {
+                    if (stepsJson.ValueKind != JsonValueKind.Array)
+                    {
+                        throw new InvalidDataException($"variants の {name} の steps は配列で書く");
+                    }
+                    foreach (var step in stepsJson.EnumerateArray())
+                    {
+                        if (step.ValueKind != JsonValueKind.Object)
+                        {
+                            throw new InvalidDataException($"variants の {name} の steps の要素はオブジェクトで書く");
+                        }
+                        var stepName = ReadString(step, "name", $"variants の {name} の steps の name");
+                        if (stepName.IndexOfAny(['/', '\\', '.']) >= 0)
+                        {
+                            throw new InvalidDataException($"steps の name がファイル名にできない: {stepName}");
+                        }
+                        if (!step.TryGetProperty("scene", out var stepScene))
+                        {
+                            throw new InvalidDataException($"steps の {stepName} に scene が無い");
+                        }
+                        var settle = 0;
+                        if (step.TryGetProperty("settle_stats", out var settleJson)
+                            && (!settleJson.TryGetInt32(out settle) || settle < 0))
+                        {
+                            throw new InvalidDataException($"steps の {stepName} の settle_stats は 0 以上の整数で書く");
+                        }
+                        steps.Add(new VisualStep(stepName, ReadRepositoryPath(stepScene, $"steps の {stepName} の scene"), settle));
+                    }
+                }
+                int? pathTracerSpp = null;
+                if (variant.TryGetProperty("path_tracer_spp", out var sppJson))
+                {
+                    if (sppJson.ValueKind != JsonValueKind.Number || !sppJson.TryGetInt32(out var spp) || spp <= 0)
+                    {
+                        throw new InvalidDataException($"variants の {name} の path_tracer_spp は正の整数で書く");
+                    }
+                    // パストレーサは起動ごとに 1 枚を描く。続けて撮る画像は持てない。
+                    if (steps.Count > 0)
+                    {
+                        throw new InvalidDataException($"variants の {name} は、path_tracer_spp と steps を一緒に持てない");
+                    }
+                    pathTracerSpp = spp;
+                }
+                double? renderScale = null;
+                if (variant.TryGetProperty("render_scale", out var scaleJson))
+                {
+                    // 範囲は Runtime の --render-scale と同じ。
+                    if (scaleJson.ValueKind != JsonValueKind.Number || scaleJson.GetDouble() is not (> 0.0 and <= 1.0))
+                    {
+                        throw new InvalidDataException($"variants の {name} の render_scale は、0 より大きく 1 以下の数で書く");
+                    }
+                    // ヘッドレスは起動ごとに 1 枚を描く。パストレーサとは別の経路。
+                    if (steps.Count > 0 || pathTracerSpp is not null)
+                    {
+                        throw new InvalidDataException($"variants の {name} は、render_scale と steps、path_tracer_spp を一緒に持てない");
+                    }
+                    renderScale = scaleJson.GetDouble();
+                }
+                string? upscaler = null;
+                if (variant.TryGetProperty("upscaler", out var upscalerJson))
+                {
+                    upscaler = upscalerJson.ValueKind == JsonValueKind.String ? upscalerJson.GetString() : null;
+                    if (upscaler is not ("taau" or "fsr" or "dlss" or "xess"))
+                    {
+                        throw new InvalidDataException($"variants の {name} の upscaler は、taau、fsr、dlss、xess のどれかで書く");
+                    }
+                    if (renderScale is null)
+                    {
+                        throw new InvalidDataException($"variants の {name} の upscaler は、render_scale と一緒に書く");
+                    }
+                }
+                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene"))
+                {
+                    Steps = steps.Count > 0 ? steps : Array.Empty<VisualStep>(),
+                    PathTracerSpp = pathTracerSpp,
+                    RenderScale = renderScale,
+                    Upscaler = upscaler,
+                    RenderPipelineAsset = variant.TryGetProperty("render_pipeline_asset", out var variantPipeline)
+                        ? ReadRepositoryPath(variantPipeline, $"variants の {name} の render_pipeline_asset")
+                        : null,
+                });
             }
             return new VisualItem(
                 shots,

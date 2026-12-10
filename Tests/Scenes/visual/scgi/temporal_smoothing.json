@@ -1,0 +1,71 @@
+{
+  "regions": "Tests/Scenes/visual/scgi/scgi.regions.json",
+  "capture": {
+    "asset_roots": [
+      "Tests/Data/Material"
+    ]
+  },
+  "variants": [
+    {
+      "name": "off",
+      "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.off.scene",
+      "steps": [
+        {
+          "name": "off_base",
+          "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.off.scene",
+          "settle_stats": 20
+        },
+        {
+          "name": "off_moved",
+          "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.off.moved.scene"
+        }
+      ]
+    },
+    {
+      "name": "on",
+      "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.on.scene",
+      "steps": [
+        {
+          "name": "on_base",
+          "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.on.scene",
+          "settle_stats": 20
+        },
+        {
+          "name": "on_moved",
+          "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.on.moved.scene"
+        }
+      ]
+    },
+    {
+      "name": "adjust",
+      "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.adjust.scene",
+      "steps": [
+        {
+          "name": "adjust_base",
+          "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.adjust.scene",
+          "settle_stats": 20
+        },
+        {
+          "name": "adjust_moved",
+          "scene": "Tests/Scenes/visual/scgi/temporal_smoothing.adjust.moved.scene"
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "region": "ceiling",
+      "metric": "difference_ratio",
+      "order": [
+        "adjust_moved",
+        "on_moved",
+        "off_moved"
+      ],
+      "references": [
+        "adjust_base",
+        "on_base",
+        "off_base"
+      ]
+    }
+  ]
+}

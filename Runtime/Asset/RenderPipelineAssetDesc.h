@@ -69,6 +69,9 @@ namespace SDEngine::Asset
         int32_t shadow_cascade_count = 4;
         int32_t shadow_resolution = 2048;
         DirectionalShadowFilter directional_shadow_filter = DirectionalShadowFilter::Pcf5x5;
+        // Directional の PCF の窓の半径（テクセル。YAML の directionalShadowPcfRadius）。0 でフィルタ無し、2 で 5x5。
+        // PCSS を選んだときは使わない。
+        int32_t directional_shadow_pcf_radius = 2;
 
         DiffuseModel diffuse_model = DiffuseModel::Lambert;
 

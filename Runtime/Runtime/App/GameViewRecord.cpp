@@ -134,8 +134,10 @@ namespace SDEngine::App
                                   *view.materials, output_handle, &state.volume_stack, &state);
             view.game_graph.Compile();
             view.game_graph_markers.ClearRecords();
+            // 作り直しで捨てる一時リソースと SRV の番号を、このフレームの完了まで残す。
+            view.game_graph_pool->SetLastUseFenceValue(graphics.frames->GetFrameFenceValue());
             const auto executed =
-                view.game_graph.Execute(*view.graph_pool, commands, view.game_graph_markers, *graphics.gpu_timer);
+                view.game_graph.Execute(*view.game_graph_pool, commands, view.game_graph_markers, *graphics.gpu_timer);
             render_scene.camera = saved_camera;
             if (!executed)
             {

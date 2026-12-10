@@ -139,6 +139,10 @@ namespace SDEngine
             {
                 options.gpu_validation = true;
             }
+            else if (argument == "--path-tracer-display")
+            {
+                options.path_tracer_display = true;
+            }
             else if (argument == "--pix")
             {
                 options.pix = true;
@@ -229,11 +233,12 @@ namespace SDEngine
                      argument == "--path-tracer" || argument == "--spp" || argument == "--seed" ||
                      argument == "--report-exposure" || argument == "--day-length" || argument == "--frame-stats" ||
                      argument == "--camera-motion" || argument == "--render-scale" || argument == "--upscaler" ||
-                     argument == "--visual-item" || argument == "--visual-images" || argument == "--variant-tolerance" ||
-                     argument == "--render-pipeline-asset" || argument == "--volume-profile" ||
-                     argument == "--dump-debug-overlay" || argument == "--async-compute" ||
-                     argument == "--dump-render-graph" || argument == "--surface-cache-trace" ||
-                     argument == "--time-of-day" || argument == "--indirect-diffuse-frames")
+                     argument == "--visual-item" || argument == "--visual-images" ||
+                     argument == "--variant-tolerance" || argument == "--render-pipeline-asset" ||
+                     argument == "--volume-profile" || argument == "--dump-debug-overlay" ||
+                     argument == "--async-compute" || argument == "--dump-render-graph" ||
+                     argument == "--surface-cache-trace" || argument == "--time-of-day" ||
+                     argument == "--indirect-diffuse-frames")
             {
                 const auto value = TakeValue(arguments, index);
                 if (!value)

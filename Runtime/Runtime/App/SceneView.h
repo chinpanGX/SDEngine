@@ -48,6 +48,9 @@ namespace SDEngine::App
         std::unique_ptr<SDEngine::RenderPipeline::MaterialCache> materials;
         std::unique_ptr<SDEngine::RenderPipeline::DeferredRenderer> deferred;
         std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> graph_pool;
+        // Game View のグラフの一時リソース。Scene View とパスの並びが違うので、プールを分ける
+        // （1 つを共有すると、フレームごとに 2 回作り直す）。
+        std::unique_ptr<SDEngine::RenderGraph::TransientResourcePool> game_graph_pool;
         SDEngine::RenderGraph::RenderGraph graph;
         SDEngine::RenderHardwareInterface::GpuMarkers graph_markers;
         // 選択マスク（アウトライン）と ID バッファ（クリック選択）は、まだ EditorMeshRenderer が描く。
