@@ -1,0 +1,449 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000001
+  m_Name: "Main Camera"
+  m_IsActive: 1
+  m_TagString: "MainCamera"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -8230558052424069023}
+  - component: {fileID: -7228833760595859418}
+--- !u!4 &-8230558052424069023
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_LocalPosition: {x: 0.5, y: 1, z: -5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!20 &-7228833760595859418
+Camera:
+  serializedVersion: 1
+  m_GameObject: {fileID: 1}
+  m_Enabled: 1
+  m_BackgroundType: 0
+  m_BackgroundColor: {r: 0.051269457, g: 0.2158605, b: 0.52099556, a: 1}
+  m_Projection: 0
+  m_FieldOfView: 60
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 100
+  m_VolumeMask: 4294967295
+  m_Aperture: 16
+  m_ShutterSpeed: 0.005
+  m_Iso: 200
+  m_Dithering: 0
+  m_Antialiasing: 1
+--- !u!1 &2
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000002
+  m_Name: "Directional Light"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4840966566320377909}
+  - component: {fileID: 2056555323597587449}
+--- !u!4 &-4840966566320377909
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0.173648, y: 0, z: 0, w: 0.984808}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!108 &2056555323597587449
+Light:
+  serializedVersion: 1
+  m_GameObject: {fileID: 2}
+  m_Enabled: 1
+  m_Type: 1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Intensity: 10000
+  m_ShadowType: 0
+  m_DepthBias: 1
+  m_NormalBias: 1
+--- !u!1 &3
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000003
+  m_Name: "Line 1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5477121334877421177}
+  - component: {fileID: 7027628803372175208}
+  - component: {fileID: 7949161742479000122}
+--- !u!4 &5477121334877421177
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_LocalPosition: {x: -3.2, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0.21644, w: 0.976296}
+  m_LocalScale: {x: 0.02, y: 3, z: 0.02}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &7027628803372175208
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &7949161742479000122
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 3}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &4
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000004
+  m_Name: "Line 2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -5452594987410148081}
+  - component: {fileID: 6201102016373091783}
+  - component: {fileID: 849476155218616272}
+--- !u!4 &-5452594987410148081
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_LocalPosition: {x: -2.6, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: -0.300706, w: 0.953717}
+  m_LocalScale: {x: 0.02, y: 3, z: 0.02}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &6201102016373091783
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &849476155218616272
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 4}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &5
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000005
+  m_Name: "Fence Post 1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 5282554603785831050}
+  - component: {fileID: 4188878914303134163}
+  - component: {fileID: 4567022905686969002}
+--- !u!4 &5282554603785831050
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_LocalPosition: {x: -1, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.05, y: 1.6, z: 0.05}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &4188878914303134163
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &4567022905686969002
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 5}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &6
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000006
+  m_Name: "Fence Post 2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -1213766668131525693}
+  - component: {fileID: 4201274929586800185}
+  - component: {fileID: 891468569666519544}
+--- !u!4 &-1213766668131525693
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_LocalPosition: {x: -0.6, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.05, y: 1.6, z: 0.05}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &4201274929586800185
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &891468569666519544
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 6}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &7
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000007
+  m_Name: "Fence Post 3"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -132328637210323827}
+  - component: {fileID: -7258243416451699293}
+  - component: {fileID: -3279480770211048354}
+--- !u!4 &-132328637210323827
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_LocalPosition: {x: -0.2, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.05, y: 1.6, z: 0.05}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-7258243416451699293
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-3279480770211048354
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 7}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &8
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000008
+  m_Name: "Fence Post 4"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 6322546989020248889}
+  - component: {fileID: -832803159530597852}
+  - component: {fileID: 8245398038952387641}
+--- !u!4 &6322546989020248889
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_LocalPosition: {x: 0.2, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.05, y: 1.6, z: 0.05}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-832803159530597852
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &8245398038952387641
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 8}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &9
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a7120000000000000000000000000009
+  m_Name: "Fence Post 5"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7232526302235561243}
+  - component: {fileID: -6003264503597096829}
+  - component: {fileID: -5124566903165044250}
+--- !u!4 &-7232526302235561243
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_LocalPosition: {x: 0.6, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.05, y: 1.6, z: 0.05}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-6003264503597096829
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-5124566903165044250
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 9}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &10
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a712000000000000000000000000000a
+  m_Name: "Fence Post 6"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: 4551404873244525663}
+  - component: {fileID: -1003162605278856182}
+  - component: {fileID: 2217178931199497870}
+--- !u!4 &4551404873244525663
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10}
+  m_LocalPosition: {x: 1, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalScale: {x: 0.05, y: 1.6, z: 0.05}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-1003162605278856182
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &2217178931199497870
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 10}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &11
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a712000000000000000000000000000b
+  m_Name: "Fence Rail 1"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -4673590716001313616}
+  - component: {fileID: -7739471289146077936}
+  - component: {fileID: 1801668194719570409}
+--- !u!4 &-4673590716001313616
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 11}
+  m_LocalPosition: {x: 0, y: 0.6, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0.069756, w: 0.997564}
+  m_LocalScale: {x: 2.6, y: 0.04, z: 0.04}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-7739471289146077936
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 11}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &1801668194719570409
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 11}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &12
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a712000000000000000000000000000c
+  m_Name: "Fence Rail 2"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -7087728098138106448}
+  - component: {fileID: -6406740752464124287}
+  - component: {fileID: -4675352380185906839}
+--- !u!4 &-7087728098138106448
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_LocalPosition: {x: 0, y: 1.4, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0.069756, w: 0.997564}
+  m_LocalScale: {x: 2.6, y: 0.04, z: 0.04}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-6406740752464124287
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &-4675352380185906839
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 12}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}
+--- !u!1 &13
+GameObject:
+  serializedVersion: 1
+  m_EntityGuid: a712000000000000000000000000000d
+  m_Name: "Edge Panel"
+  m_IsActive: 1
+  m_TagString: "Untagged"
+  m_Layer: 0
+  m_StaticEditorFlags: 0
+  m_Component:
+  - component: {fileID: -99279598823676118}
+  - component: {fileID: -3665335312085755231}
+  - component: {fileID: 7290062467380248451}
+--- !u!4 &-99279598823676118
+Transform:
+  serializedVersion: 1
+  m_GameObject: {fileID: 13}
+  m_LocalPosition: {x: 3, y: 1, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0.069756, w: 0.997564}
+  m_LocalScale: {x: 1.2, y: 1.2, z: 0.1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!33 &-3665335312085755231
+MeshFilter:
+  serializedVersion: 1
+  m_GameObject: {fileID: 13}
+  m_Mesh: {fileID: 10202, guid: 5d3e0000000000000000000000000001, type: 3}
+--- !u!23 &7290062467380248451
+MeshRenderer:
+  serializedVersion: 1
+  m_GameObject: {fileID: 13}
+  m_Enabled: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 7b020000000000000000000000000002, type: 2}

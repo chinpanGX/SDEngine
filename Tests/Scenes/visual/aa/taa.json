@@ -1,0 +1,64 @@
+{
+  "regions": "Tests/Scenes/visual/aa/aa.regions.json",
+  "capture": {
+    "asset_roots": [
+      "Tests/Data/Material/Visual"
+    ]
+  },
+  "variants": [
+    {
+      "name": "off",
+      "scene": "Tests/Scenes/visual/aa/fxaa.off.scene"
+    },
+    {
+      "name": "on_start",
+      "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+      "steps": [
+        {
+          "name": "on",
+          "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+          "settle_stats": 20
+        },
+        {
+          "name": "adjust",
+          "scene": "Tests/Scenes/visual/aa/taa.moved.scene"
+        },
+        {
+          "name": "adjust_settled",
+          "scene": "Tests/Scenes/visual/aa/taa.moved.scene",
+          "settle_stats": 20
+        }
+      ]
+    },
+    {
+      "name": "adjust_still_start",
+      "scene": "Tests/Scenes/visual/aa/taa.moved.scene",
+      "steps": [
+        {
+          "name": "adjust_still",
+          "scene": "Tests/Scenes/visual/aa/taa.moved.scene",
+          "settle_stats": 20
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "region": "lines",
+      "metric": "edge_pixel_count",
+      "order": ["on", "off"]
+    },
+    {
+      "region": "edge",
+      "metric": "edge_pixel_count",
+      "order": ["on", "off"]
+    },
+    {
+      "region": "edge",
+      "metric": "difference_ratio",
+      "order": ["adjust", "adjust_settled"],
+      "references": ["adjust_still", "adjust_still"],
+      "expect": "within"
+    }
+  ]
+}

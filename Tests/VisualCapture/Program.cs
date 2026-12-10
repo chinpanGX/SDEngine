@@ -153,6 +153,8 @@ async Task<int> CaptureAsync(VisualShot shot)
     var documents = new VolumeProfileSyncSource(new VolumeProfileStore(schema, root, database: database));
     using var session = new SyncSession(manager.Channel, scene, schema, documents, TimeProvider.System);
     manager.AttachSync(session);
+    // steps の差（SetFields）を、編集の命令としてランタイムに送る。無いと、5 秒ごとの digest のずれで全体を送り直すまで届かない。
+    using var edits = new EditCommandBuilder(scene, session);
     // 同期が失敗した理由（ランタイムが断った命令など）を、ログに残す。
     session.WarningRaised += message => Console.Error.WriteLine($"VisualCapture: 同期の警告: {message}");
     using var router = new RuntimeEventRouter(session);
