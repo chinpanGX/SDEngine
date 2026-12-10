@@ -9,6 +9,7 @@
 //             12 反射の強さ（環境光）  13 SSR の強さ  14 トゥーンの滑らかさ
 #include "../Brdf.hlsli"
 #include "../EnvironmentIbl.hlsli"
+#include "../Exposure.hlsli"
 #include "../GBufferEncoding.hlsli"
 
 cbuffer SsrCompositeConstants : register(b0)
@@ -32,6 +33,7 @@ cbuffer SsrCompositeConstants : register(b0)
 
 static const uint FRAME_INVERSE_VIEW_PROJ = 128;
 static const uint FRAME_CAMERA = 192;
+static const uint FRAME_EXPOSURE = 236;
 static const uint FRAME_SCREEN = 240;
 
 float4 VSMain(uint id : SV_VertexID) : SV_Position
@@ -98,9 +100,10 @@ float4 PSMain(float4 position : SV_Position) : SV_Target
     const float2 dfg = SampleDfg(dfg_index, perceptual_roughness, n_dot_v);
     const float3 specular_reflectance = (f0 * dfg.x + dfg.y) * MultiScatterCompensation(f0, dfg);
     const float3 reflection = reflect(-view, normal);
+    // Scene Color と SSR の色は露出の係数が掛かっているので、引く環境光にも同じ係数を掛ける。
     const float3 environment =
         SampleIblSpecularProbes(probe_index, prefilter_index, world_position, reflection, perceptual_roughness) *
-        reflection_intensity;
+        reflection_intensity * GetPreExposure(ring.Load(frame_ring_offset + FRAME_EXPOSURE));
     const float3 delta = ssr.a * reflection_strength * (ssr.rgb - environment) * specular_reflectance *
                          SpecularOcclusion(n_dot_v, occlusion, roughness);
     return float4(delta, 0.0);

@@ -3,6 +3,7 @@
 // トゥーンの画素（ステンシルの印）は GBuffer を持たないので、法線を深度から作る。受け取らない設定なら 1 を書く。
 // 方向（スライス）ごとに、両側の地平線の角度を探し、余弦で重みを付けた可視の割合を解析的に積分する
 // （Jimenez ほか 2016「Practical Realtime Strategies for Accurate Indirect Occlusion」、XeGTAO と同じ式）。
+// スライスの合計は、遮るものが無いときの合計で割る（開けた面が、スライスの向きのノイズで暗くならないように）。
 //
 // ルート定数: 0 リングの番号  1 フレームの定数のオフセット  2 深度のピラミッドの 1 段目の SRV  3 GBuffer2 の SRV
 //             4 ステンシルの SRV（フル解像度）  5 半径（m）  6 強さ  7 掛ける最大の距離（m）
@@ -133,6 +134,9 @@ float ComputeGtao(int2 p)
 
     const float noise = InterleavedGradientNoise(float2(p) + 0.5);
     float visibility = 0.0;
+    // 遮るものが無いときのスライスの値の合計。スライスの値は向きで変わり（1 になるのは、全方向の平均）、
+    // 少ないスライスの合計は 1 からずれる。この合計で割って、開けた面をちょうど 1 にする。
+    float unoccluded = 0.0;
     [loop] for (uint slice = 0; slice < SLICE_COUNT; ++slice)
     {
         const float angle = (slice + noise) * GTAO_PI / SLICE_COUNT;
@@ -192,8 +196,9 @@ float ComputeGtao(int2 p)
         const float arc0 = (cos_normal + 2.0 * h0 * sin_normal - cos(2.0 * h0 - normal_angle)) * 0.25;
         const float arc1 = (cos_normal + 2.0 * h1 * sin_normal - cos(2.0 * h1 - normal_angle)) * 0.25;
         visibility += projected_length * (arc0 + arc1);
+        unoccluded += projected_length * (cos_normal + normal_angle * sin_normal);
     }
-    visibility = saturate(visibility / SLICE_COUNT);
+    visibility = saturate(visibility / max(unoccluded, 1e-4));
 
     // 強さは指数にする（既定の 0.4 で指数 1、つまり GTAO の値そのもの）。
     const float ao = pow(max(visibility, 1e-4), intensity * 2.5);
