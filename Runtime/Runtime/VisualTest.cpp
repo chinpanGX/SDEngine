@@ -38,12 +38,15 @@ namespace SDEngine
         // こと。within なら、どの値も閾値以内であること。
         // metric が difference_ratio のときの値は、references の同じ位置の画像との差（基準の画像との差や、
         // 同じ起動で続けて撮った前の画像からの変化）。
+        // regions を書くと、order の同じ位置の画像を、その領域で測る（region は書かない）。order に同じ画像を
+        // 並べれば、同じ画像の中の領域どうしを比べられる（「地平線は天頂より明るい」など）。
         struct Response
         {
-            std::string region;
             std::string metric;
             std::vector<std::string> order;
-            ImageRect rect;
+            // order と同じ数。region だけを書いた行は、同じ領域が並ぶ。
+            std::vector<std::string> regions;
+            std::vector<ImageRect> rects;
             std::vector<std::string> references;
             float threshold = 0.0f;
             std::string expect;
@@ -64,35 +67,6 @@ namespace SDEngine
             double mean_absolute_error = 0.0;
             double max_error = 0.0;
         };
-
-        std::optional<double> ReadMetric(const RegionStats& stats, std::string_view metric)
-        {
-            if (metric == "luminance_mean")
-            {
-                return stats.luminance_mean;
-            }
-            if (metric == "luminance_variance")
-            {
-                return stats.luminance_variance;
-            }
-            if (metric == "red_mean")
-            {
-                return stats.red_mean;
-            }
-            if (metric == "green_mean")
-            {
-                return stats.green_mean;
-            }
-            if (metric == "blue_mean")
-            {
-                return stats.blue_mean;
-            }
-            if (metric == "edge_pixel_count")
-            {
-                return static_cast<double>(stats.edge_pixel_count);
-            }
-            return std::nullopt;
-        }
 
         Result<std::string, std::string> ReadTextFile(const std::filesystem::path& path)
         {
@@ -184,7 +158,6 @@ namespace SDEngine
                 for (const auto& response_json : item.at("responses"))
                 {
                     Response response;
-                    response.region = response_json.at("region").get<std::string>();
                     response.metric = response_json.at("metric").get<std::string>();
                     response.order = response_json.at("order").get<std::vector<std::string>>();
                     if (response.metric == DIFFERENCE_METRIC)
@@ -203,7 +176,7 @@ namespace SDEngine
                             }
                         }
                     }
-                    else if (!ReadMetric(RegionStats{}, response.metric))
+                    else if (!ReadRegionMetric(RegionStats{}, response.metric))
                     {
                         return std::unexpected(std::format("responses の metric を知らない: {}", response.metric));
                     }
@@ -224,16 +197,34 @@ namespace SDEngine
                             return std::unexpected(std::format("responses の order の {} が variants に無い", name));
                         }
                     }
-                    const auto region = regions.find(response.region);
-                    if (region == regions.end())
+                    if (response_json.contains("regions") == response_json.contains("region"))
                     {
-                        return std::unexpected(
-                            std::format("領域 {} が {} に無い", response.region, regions_path.string()));
+                        return std::unexpected("responses には、region か regions のどちらか 1 つを書く");
                     }
-                    response.rect = {.x = region->at("x").get<uint32_t>(),
-                                     .y = region->at("y").get<uint32_t>(),
-                                     .width = region->at("width").get<uint32_t>(),
-                                     .height = region->at("height").get<uint32_t>()};
+                    if (response_json.contains("regions"))
+                    {
+                        response.regions = response_json.at("regions").get<std::vector<std::string>>();
+                        if (response.regions.size() != response.order.size())
+                        {
+                            return std::unexpected("responses の regions は、order と同じ数だけ書く");
+                        }
+                    }
+                    else
+                    {
+                        response.regions.assign(response.order.size(), response_json.at("region").get<std::string>());
+                    }
+                    for (const std::string& name : response.regions)
+                    {
+                        const auto region = regions.find(name);
+                        if (region == regions.end())
+                        {
+                            return std::unexpected(std::format("領域 {} が {} に無い", name, regions_path.string()));
+                        }
+                        response.rects.push_back({.x = region->at("x").get<uint32_t>(),
+                                                  .y = region->at("y").get<uint32_t>(),
+                                                  .width = region->at("width").get<uint32_t>(),
+                                                  .height = region->at("height").get<uint32_t>()});
+                    }
                     const std::string tolerance_name =
                         response_json.value("tolerance", std::string(DEFAULT_RESPONSE_TOLERANCE_NAME));
                     const auto tolerance = tolerances.find(tolerance_name);
@@ -427,8 +418,8 @@ namespace SDEngine
                 if (response.references.empty())
                 {
                     const RegionStats stats =
-                        MeasureRegion(shot.image.pixels, shot.image.width, shot.image.height, response.rect);
-                    value = ReadMetric(stats, response.metric).value_or(0.0);
+                        MeasureRegion(shot.image.pixels, shot.image.width, shot.image.height, response.rects[index]);
+                    value = ReadRegionMetric(stats, response.metric).value_or(0.0);
                 }
                 else
                 {
@@ -436,7 +427,7 @@ namespace SDEngine
                     if (reference.image.width == shot.image.width && reference.image.height == shot.image.height)
                     {
                         value = MeasureRegionDifference(shot.image.pixels, reference.image.pixels, shot.image.width,
-                                                        shot.image.height, response.rect);
+                                                        shot.image.height, response.rects[index]);
                     }
                     else
                     {
@@ -444,18 +435,18 @@ namespace SDEngine
                         is_passed = false;
                     }
                 }
-                nlohmann::json value_json = {{"variant", shot.name}, {"value", value}};
+                nlohmann::json value_json = {
+                    {"variant", shot.name}, {"region", response.regions[index]}, {"value", value}};
                 if (is_within)
                 {
                     is_passed = is_passed && value <= static_cast<double>(response.threshold);
                 }
                 else if (index > 0)
                 {
-                    const ResponseResult result =
-                        EvaluateResponse(previous, value,
-                                         {.relative_threshold = response.threshold,
-                                          .is_unchanged = is_unchanged,
-                                          .allows_equal = response.expect == "not_decrease"});
+                    const ResponseResult result = EvaluateResponse(previous, value,
+                                                                   {.relative_threshold = response.threshold,
+                                                                    .is_unchanged = is_unchanged,
+                                                                    .allows_equal = response.expect == "not_decrease"});
                     is_passed = is_passed && result.passed;
                     value_json["relative_change"] = result.relative_change;
                 }
@@ -466,7 +457,9 @@ namespace SDEngine
                 }
             }
             is_response_passed = is_response_passed && is_passed;
-            responses_json.push_back({{"region", response.region},
+            // region は、領域が 1 つの行の読み手のために残す。領域どうしの比較では、先頭の領域になる。
+            responses_json.push_back({{"region", response.regions.front()},
+                                      {"regions", response.regions},
                                       {"metric", response.metric},
                                       {"expect", response.expect},
                                       {"threshold", response.threshold},

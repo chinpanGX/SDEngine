@@ -8,6 +8,7 @@
   ],
   "responses": [
     {"region": "zenith", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},
-    {"region": "ground", "metric": "luminance_mean", "order": ["adjust", "on", "off"]}
+    {"region": "ground", "metric": "luminance_mean", "order": ["adjust", "on", "off"]},
+    {"region": "horizon", "metric": "red_green_ratio", "order": ["off", "adjust"]}
   ]
 }
