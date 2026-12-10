@@ -27,10 +27,12 @@ public class MainWindowUiTests
         {
             Assert.NotNull(window.FindFirstDescendant(cf => cf.ByAutomationId($"Tool.{tool}")));
         }
-        foreach (var id in new[] { "Pivot.Pivot", "Pivot.Center", "Space.Global", "Space.Local", "Playback.Play", "Playback.Pause", "Playback.Step" })
+        foreach (var id in new[] { "Pivot.Pivot", "Pivot.Center", "Space.Global", "Space.Local", "Playback.Play", "Playback.Pause", "Playback.Step", "Playback.TimeScale" })
         {
             Assert.NotNull(window.FindFirstDescendant(cf => cf.ByAutomationId(id)));
         }
+        // ツールバーに Layers ボタンは置かない。
+        Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("MainToolbar"))!.FindFirstDescendant(cf => cf.ByName("Layers")));
 
         // 既定は Move。ボタンを押すと、そのボタンだけが選ばれ、Command が ToolState も変える。
         // 表示（IsChecked）は、Command が走らなくても RadioButton の組の動きだけで変わる。そこで、押したあとに、押す前のツールのショートカットを送る。
@@ -48,7 +50,10 @@ public class MainWindowUiTests
         PostKey(hwnd, 'E');
         WaitForOnly(window, tools, "Rotate");
 
-        Assert.NotNull(window.FindFirstDescendant(cf => cf.ByAutomationId("Status.Connection")));
+        foreach (var id in new[] { "Status.LatestLog", "Status.Connection", "Status.Gpu", "Status.Cpu", "Status.DebugLayer" })
+        {
+            Assert.NotNull(window.FindFirstDescendant(cf => cf.ByAutomationId(id)));
+        }
         app.CloseNormally();
     }
 
