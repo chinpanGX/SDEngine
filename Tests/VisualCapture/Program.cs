@@ -15,6 +15,7 @@ using SDEngine.Tests.VisualCapture;
 
 // 使い方: VisualCapture <項目の JSON> <画像を書くフォルダ>
 // path_tracer_spp を持つ画像は、単体の Runtime.exe（--scene --path-tracer）で描かせる（応答の検査の基準）。
+// render_scale を持つ画像は、単体の Runtime.exe（--scene --render-scale）で描かせる（Game View は Render Scale を当てない）。
 // それ以外の画像ごとに、シーンのファイルをエディタと同じ読み込みで読み、本物の Runtime.exe（editor モード）に送り、
 // Game View の絵を CaptureFrame で <フォルダ>/<画像の名前>.png に書かせる。判定はしない（Runtime.exe --visual-item が行う）。
 // 終了コード: 0 = 全部撮れた、1 = 撮れなかった、2 = 引数か項目が誤り。
@@ -24,6 +25,8 @@ const int ExitFail = 1;
 const int ExitBadArguments = 2;
 // 同期のあと、何回の Stats を待ってから撮るか。時間方向にためる描画（TAA、露出）が落ち着くのを待つ。
 const int SettleStatsCount = 3;
+// render_scale の画像を描くフレームの数。TAAU の履歴がたまるのを待つ。
+const int HeadlessFrameCount = 32;
 var wait = TimeSpan.FromSeconds(60);
 
 if (args.Length != 2)
@@ -62,7 +65,9 @@ try
     {
         debugLayerMessages = Math.Max(
             debugLayerMessages,
-            shot.PathTracerSpp is { } spp ? CapturePathTraced(shot, spp) : await CaptureAsync(shot));
+            shot.PathTracerSpp is { } spp ? CapturePathTraced(shot, spp)
+            : shot.RenderScale is { } scale ? CaptureScaled(shot, scale)
+            : await CaptureAsync(shot));
     }
 }
 catch (Exception error) when (error is TimeoutException or InvalidOperationException or IOException)
@@ -77,7 +82,25 @@ return ExitOk;
 
 // 基準の画像を、ヘッドレスのリファレンス・パストレーサで描く（エディタの経路には、パストレーサで描く命令が無い）。
 // --path-tracer-display で、Game View の既定の表示（物理カメラの露出、トーンマップなし、sRGB）に合わせる。
-int CapturePathTraced(VisualShot shot, int spp)
+int CapturePathTraced(VisualShot shot, int spp) =>
+    CaptureHeadless(
+        shot,
+        ["--path-tracer", "all", "--spp", spp.ToString(System.Globalization.CultureInfo.InvariantCulture), "--path-tracer-display"],
+        $"--path-tracer（{spp} spp）");
+
+// ネイティブとアップスケールの画像を、ヘッドレスのラスタライズで描く（エディタの経路は Render Scale を当てない）。
+int CaptureScaled(VisualShot shot, double scale) =>
+    CaptureHeadless(
+        shot,
+        [
+            "--frames", HeadlessFrameCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "--render-scale", scale.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            .. shot.Upscaler is { } upscaler ? new[] { "--upscaler", upscaler } : [],
+        ],
+        $"--render-scale {scale.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+
+// 単体の Runtime.exe（--scene）を起こして 1 枚を描かせ、Debug Layer のメッセージの数を返す。
+int CaptureHeadless(VisualShot shot, string[] mode, string what)
 {
     var start = new System.Diagnostics.ProcessStartInfo(runtimeExe)
     {
@@ -89,8 +112,7 @@ int CapturePathTraced(VisualShot shot, int spp)
     string[] arguments =
     [
         "--scene", Path.Combine(root, shot.Scene),
-        "--path-tracer", "all", "--spp", spp.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        "--path-tracer-display",
+        .. mode,
         "--resolution", $"{item.Width}x{item.Height}",
         "--capture", Path.Combine(output, shot.Name + ".png"),
         "--debug-layer", "--gpu-validation",
@@ -104,12 +126,12 @@ int CapturePathTraced(VisualShot shot, int spp)
     }
     using var process = System.Diagnostics.Process.Start(start)
         ?? throw new InvalidOperationException($"{shot.Name}: Runtime.exe を起こせない");
-    Console.WriteLine($"VisualCapture: Runtime.exe --path-tracer を起こした: {runtimeExe}（{shot.Name}: {shot.Scene}、{spp} spp）");
+    Console.WriteLine($"VisualCapture: Runtime.exe {what} を起こした: {runtimeExe}（{shot.Name}: {shot.Scene}）");
     var read = process.StandardOutput.ReadToEndAsync();
     if (!process.WaitForExit(TimeSpan.FromMinutes(10)))
     {
         process.Kill();
-        throw new TimeoutException($"{shot.Name}: パストレーサが終わらない");
+        throw new TimeoutException($"{shot.Name}: Runtime.exe {what} が終わらない");
     }
     var lines = read.Result.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     // 描けなかった理由（シーンやアセットが読めないなど）を、結果のログに残す。
@@ -119,7 +141,7 @@ int CapturePathTraced(VisualShot shot, int spp)
     }
     if (process.ExitCode != 0)
     {
-        throw new InvalidOperationException($"{shot.Name}: パストレーサが失敗した: 終了コード {process.ExitCode}");
+        throw new InvalidOperationException($"{shot.Name}: Runtime.exe {what} が失敗した: 終了コード {process.ExitCode}");
     }
     // ヘッドレスは、最後に「Debug Layer: エラー N、警告 M」を出す。行が無ければ、数えられなかったので失敗にする。
     var counts = lines

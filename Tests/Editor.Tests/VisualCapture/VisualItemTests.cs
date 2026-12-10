@@ -139,4 +139,34 @@ public sealed class VisualItemTests
 
         Assert.Contains("path_tracer_spp", error.Message);
     }
+
+    [Fact]
+    public void Parse_ReadsRenderScaleAndUpscaler()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"render_scale\": 1}, "
+            + "{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.75, \"upscaler\": \"taau\"}, "
+            + "{\"name\": \"editor\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Equal(1.0, item.Shots[0].RenderScale);
+        Assert.Null(item.Shots[0].Upscaler);
+        Assert.Equal(0.75, item.Shots[1].RenderScale);
+        Assert.Equal("taau", item.Shots[1].Upscaler);
+        Assert.Null(item.Shots[2].RenderScale);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 1.5}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": \"half\"}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.5, \"upscaler\": \"bilinear\"}]}", "upscaler")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"upscaler\": \"taau\"}]}", "upscaler")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.5, \"path_tracer_spp\": 16}]}", "render_scale")]
+    [InlineData("{\"variants\": [{\"name\": \"on\", \"scene\": \"a.scene\", \"render_scale\": 0.5, \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\"}]}]}", "render_scale")]
+    public void Parse_RejectsBrokenRenderScale(string json, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains(expectedWord, error.Message);
+    }
 }

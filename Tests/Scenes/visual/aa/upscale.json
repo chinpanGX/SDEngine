@@ -1,0 +1,104 @@
+{
+  "regions": "Tests/Scenes/visual/aa/aa.regions.json",
+  "capture": {
+    "asset_roots": [
+      "Tests/Data/Material/Visual"
+    ]
+  },
+  "variants": [
+    {
+      "name": "off",
+      "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+      "render_scale": 1
+    },
+    {
+      "name": "on",
+      "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+      "render_scale": 0.75,
+      "upscaler": "taau"
+    },
+    {
+      "name": "adjust",
+      "scene": "Tests/Scenes/visual/aa/taa.on.scene",
+      "render_scale": 0.5,
+      "upscaler": "taau"
+    }
+  ],
+  "responses": [
+    {
+      "region": "lines",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "off",
+        "off"
+      ],
+      "expect": "within"
+    },
+    {
+      "region": "fence",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "off",
+        "off"
+      ],
+      "expect": "within"
+    },
+    {
+      "region": "edge",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "off",
+        "off"
+      ],
+      "expect": "within"
+    },
+    {
+      "region": "lines",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "off",
+        "off"
+      ]
+    },
+    {
+      "region": "fence",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "off",
+        "off"
+      ]
+    },
+    {
+      "region": "edge",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "off",
+        "off"
+      ]
+    }
+  ]
+}

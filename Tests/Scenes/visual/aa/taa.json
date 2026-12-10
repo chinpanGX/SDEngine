@@ -46,18 +46,64 @@
     {
       "region": "lines",
       "metric": "edge_pixel_count",
-      "order": ["on", "off"]
+      "order": [
+        "on",
+        "off"
+      ]
+    },
+    {
+      "region": "fence",
+      "metric": "edge_pixel_count",
+      "order": [
+        "on",
+        "off"
+      ]
     },
     {
       "region": "edge",
       "metric": "edge_pixel_count",
-      "order": ["on", "off"]
+      "order": [
+        "on",
+        "off"
+      ]
+    },
+    {
+      "region": "lines",
+      "metric": "difference_ratio",
+      "order": [
+        "adjust",
+        "adjust_settled"
+      ],
+      "references": [
+        "adjust_still",
+        "adjust_still"
+      ],
+      "expect": "within"
+    },
+    {
+      "region": "fence",
+      "metric": "difference_ratio",
+      "order": [
+        "adjust",
+        "adjust_settled"
+      ],
+      "references": [
+        "adjust_still",
+        "adjust_still"
+      ],
+      "expect": "within"
     },
     {
       "region": "edge",
       "metric": "difference_ratio",
-      "order": ["adjust", "adjust_settled"],
-      "references": ["adjust_still", "adjust_still"],
+      "order": [
+        "adjust",
+        "adjust_settled"
+      ],
+      "references": [
+        "adjust_still",
+        "adjust_still"
+      ],
       "expect": "within"
     }
   ]
