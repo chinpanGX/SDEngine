@@ -12,6 +12,7 @@
 #include "RenderHardwareInterface/PipelineState.h"
 #include "RenderHardwareInterface/RootSignature.h"
 #include "RenderHardwareInterface/Texture.h"
+#include "RenderPipeline/AtmosphereLuts.h"
 #include "RenderPipeline/Passes/ClusteredLightCullingPass.h"
 
 namespace SDEngine::RenderPipeline
@@ -71,7 +72,7 @@ namespace SDEngine::RenderPipeline
                         d.shadow_offset,
                         d.toon_debug_view,
                         item.previous_vertex_index,
-                        0,
+                        d.atmosphere_luts->GetSh9().GetUavIndex(),
                         0,
                         0,
                         0,

@@ -34,7 +34,7 @@ $black = Color 0 0 0
 $blueShade = Color 0.1 0.1 0.7
 $darkShade = Color 0.05 0.05 0.1
 $outlineBlue = Color 0 0 1
-# どの項目にも当てる値。環境光は一様な白（Lit の色がそのまま出る）なので、Base を暗くして光の足し分を見えるようにする。
+# どの項目にも当てる値。Base を暗くして、光の足し分を見えるようにする。
 # 影色は Base と同じにする。
 $gray = Color 0.35 0.35 0.35
 $common = [ordered]@{ baseColorFactor = $gray; shadeColorFactor = $gray }
@@ -56,6 +56,12 @@ $items = @(
     @{ Name = 'receive_shadow'; Variants = @(
             @{ Name = 'off'; Mtoon = [ordered]@{ shadeColorFactor = $darkShade } },
             @{ Name = 'on'; Mtoon = [ordered]@{ shadeColorFactor = $darkShade } })
+    },
+    # 環境光（空の SH9）を、向きで変えるか（0）、上と下の平均でならすか（1）。影色を黒にして、逆光の面に環境光だけを残す。
+    @{ Name = 'gi_equalization'; Variants = @(
+            @{ Name = 'off'; Mtoon = [ordered]@{ shadeColorFactor = $black; giEqualizationFactor = 0 } },
+            @{ Name = 'on'; Mtoon = [ordered]@{ shadeColorFactor = $black; giEqualizationFactor = 1 } },
+            @{ Name = 'adjust'; Mtoon = [ordered]@{ shadeColorFactor = $black; giEqualizationFactor = 0.5 } })
     },
     @{ Name = 'rim'; Variants = @(
             @{ Name = 'off'; Mtoon = [ordered]@{ parametricRimColorFactor = $black; parametricRimFresnelPowerFactor = 5; parametricRimLiftFactor = 0; rimLightingMixFactor = 0 } },

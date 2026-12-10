@@ -40,7 +40,7 @@ namespace SDEngine::RenderPipeline
         Float4 normal;          // x Normal Map の scale
         Float4 light_direction; // xyz 表面から光へ（正規化済み）
         Float4 light_color;     // xyz 色 × 強さ × 露出（ToonLightInput）
-        Float4 ambient[9];      // xyz SH9 の係数（ToonAmbient）
+        Float4 ambient;         // x 空の SH9（AtmosphereLuts）に掛ける倍率（Environment Intensity）
         // base、shade_multiply、shading_shift、emissive、matcap、rim_multiply、normal の順。
         MToonTextureConstants textures[7];
         // 前のフレームのワールド行列（モーションベクトル用。Toon Forward が書く）。
@@ -52,7 +52,7 @@ namespace SDEngine::RenderPipeline
         Float4 outline_color;
         MToonTextureConstants outline_width_texture; // G チャンネルが幅の係数
     };
-    static_assert(sizeof(MToonObjectConstants) == 688); // リングで使う ObjectConstants の個数（切り上げ）。
+    static_assert(sizeof(MToonObjectConstants) == 560); // リングで使う ObjectConstants の個数（切り上げ）。
     inline constexpr uint32_t MTOON_OBJECT_SLOTS =
         static_cast<uint32_t>((sizeof(MToonObjectConstants) + sizeof(ObjectConstants) - 1) / sizeof(ObjectConstants));
     static_assert(offsetof(MToonObjectConstants, normal) == 160);
@@ -62,18 +62,19 @@ namespace SDEngine::RenderPipeline
     static_assert(offsetof(MToonObjectConstants, base_color) == 48);
     static_assert(offsetof(MToonObjectConstants, params) == 128);
     static_assert(offsetof(MToonObjectConstants, alpha_mask) == 144);
-    static_assert(offsetof(MToonObjectConstants, textures) == 352);
-    static_assert(offsetof(MToonObjectConstants, previous_world_column0) == 576);
-    static_assert(offsetof(MToonObjectConstants, outline) == 624);
-    static_assert(offsetof(MToonObjectConstants, outline_color) == 640);
-    static_assert(offsetof(MToonObjectConstants, outline_width_texture) == 656);
+    static_assert(offsetof(MToonObjectConstants, textures) == 224);
+    static_assert(offsetof(MToonObjectConstants, previous_world_column0) == 448);
+    static_assert(offsetof(MToonObjectConstants, outline) == 496);
+    static_assert(offsetof(MToonObjectConstants, outline_color) == 512);
+    static_assert(offsetof(MToonObjectConstants, outline_width_texture) == 528);
 
-    // マテリアルと、ワールド行列と露出から、物体の定数を作る。
+    // マテリアルと、ワールド行列と露出から、物体の定数を作る。環境光は、シェーダが空の SH9 を読み、
+    // environment_intensity（Lighting ウィンドウの Environment Intensity）を掛ける。
     [[nodiscard]] inline MToonObjectConstants MakeMToonObjectConstants(const MToonMaterialGpu& m,
                                                                        const Matrix4x4& world,
                                                                        const Matrix4x4& previous_world, float exposure,
                                                                        const MToonLight& light,
-                                                                       const MToonSh9& ambient) noexcept
+                                                                       float environment_intensity) noexcept
     {
         MToonObjectConstants c = {};
         StoreAffineColumns(world, c.world_column0, c.world_column1, c.world_column2);
@@ -92,10 +93,7 @@ namespace SDEngine::RenderPipeline
         c.normal = {m.normal_texture_scale, 0, 0, 0};
         c.light_direction = {light.direction.x, light.direction.y, light.direction.z, 0};
         c.light_color = {light.color.x, light.color.y, light.color.z, 0};
-        for (int i = 0; i < 9; ++i)
-        {
-            c.ambient[i] = {ambient.c[i].x, ambient.c[i].y, ambient.c[i].z, 0};
-        }
+        c.ambient = {environment_intensity, 0, 0, 0};
         const MToonTextureGpu* const sources[7] = {
             &m.base_texture,   &m.shade_multiply_texture, &m.shading_shift_texture, &m.emissive_texture,
             &m.matcap_texture, &m.rim_multiply_texture,   &m.normal_texture};

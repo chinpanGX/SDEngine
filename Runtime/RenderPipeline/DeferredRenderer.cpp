@@ -48,7 +48,6 @@
 #include "RenderPipeline/Toon/MToonObjectConstants.h"
 #include "Shaders/MToonOutline.h"
 #include "RenderPipeline/Toon/ToonAlpha.h"
-#include "RenderPipeline/Toon/ToonAmbient.h"
 #include "RenderPipeline/Toon/ToonDebugView.h"
 #include "RenderPipeline/Toon/ToonLightInput.h"
 #include "RenderPipeline/Toon/ToonRenderFeature.h"
@@ -1157,9 +1156,8 @@ namespace SDEngine::RenderPipeline
                 }
             }
         }
-        // MToon の描画項目。ToonDrawList の項目ごとに、物体の定数（光と環境光 SH9 を含む）を書く。MToon のマテリアルの
+        // MToon の描画項目。ToonDrawList の項目ごとに、物体の定数（光と環境光の倍率を含む）を書く。MToon のマテリアルの
         // 番号が表の外のものは描かない。
-        const MToonSh9 ambient = ToonAmbient::Constant();
         for (const ToonDrawList::Entry& entry : this->toon_list.Entries())
         {
             const RenderMeshItem& item = scene.meshes[entry.mesh_item];
@@ -1183,8 +1181,8 @@ namespace SDEngine::RenderPipeline
                 continue;
             }
             const MToonMaterialGpu& toon_material = toon_model.mtoon_materials[toon_index];
-            const MToonObjectConstants toon_object =
-                MakeMToonObjectConstants(toon_material, item.world, item.previous_world, 1.0f, toon_light, ambient);
+            const MToonObjectConstants toon_object = MakeMToonObjectConstants(
+                toon_material, item.world, item.previous_world, 1.0f, toon_light, scene.environment_intensity);
             const uint64_t toon_offset = sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);
             Check(object_count + MTOON_OBJECT_SLOTS <= primitive_total, "MToon の物体の定数が、数えた数を超えた");
             std::memcpy(base + toon_offset, &toon_object, sizeof(toon_object));

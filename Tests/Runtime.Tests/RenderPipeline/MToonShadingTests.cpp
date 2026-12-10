@@ -17,6 +17,7 @@
 #include "Core/Log.h"
 #include "Core/Math.h"
 #include "RenderHardwareInterface/ShaderCompiler.h"
+#include "RenderPipeline/Toon/MToonObjectConstants.h"
 #include "RenderPipeline/Toon/MToonReference.h"
 #include "Shaders/MToonShading.h"
 
@@ -308,4 +309,12 @@ TEST_CASE("MToon: the first frame is the same image as the second frame")
     }
     const std::vector<char> second = CaptureScene("test_toon_upper_body", 2);
     CHECK(first == second);
+}
+
+// 環境光は、シェーダが空の SH9 を読む。物体の定数は、それに掛ける Environment Intensity だけを運ぶ。
+TEST_CASE("MToon object constants carry the environment intensity for the sky SH9")
+{
+    const SDEngine::RenderPipeline::MToonObjectConstants constants = SDEngine::RenderPipeline::MakeMToonObjectConstants(
+        {}, SDEngine::Matrix4x4{}, SDEngine::Matrix4x4{}, 1.0f, MToonLight{}, 0.25f);
+    CHECK(constants.ambient.x == 0.25f);
 }

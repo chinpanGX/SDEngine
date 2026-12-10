@@ -6,5 +6,6 @@
   "shadow": {"x": 250, "y": 150, "width": 140, "height": 210},
   "rim": {"x": 328, "y": 200, "width": 60, "height": 150},
   "arm": {"x": 60, "y": 165, "width": 150, "height": 50},
-  "arm_far": {"x": 225, "y": 172, "width": 60, "height": 22}
+  "arm_far": {"x": 225, "y": 172, "width": 60, "height": 22},
+  "torso": {"x": 285, "y": 190, "width": 70, "height": 160}
 }
