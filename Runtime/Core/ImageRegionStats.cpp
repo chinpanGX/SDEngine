@@ -98,8 +98,49 @@ namespace SDEngine
         ResponseResult result;
         result.relative_change = base > 0.0 ? (larger - smaller) / base : 0.0;
         const double threshold = static_cast<double>(expectation.relative_threshold);
-        result.passed = expectation.is_unchanged ? std::abs(result.relative_change) <= threshold
-                                                 : result.relative_change > threshold;
+        if (expectation.is_unchanged)
+        {
+            result.passed = std::abs(result.relative_change) <= threshold;
+        }
+        else if (expectation.allows_equal)
+        {
+            result.passed = result.relative_change >= 0.0;
+        }
+        else
+        {
+            result.passed = result.relative_change > threshold;
+        }
         return result;
+    }
+
+    double MeasureRegionDifference(std::span<const uint8_t> pixels, std::span<const uint8_t> reference, uint32_t width,
+                                   uint32_t height, const ImageRect& rect)
+    {
+        Check(pixels.size() == static_cast<uint64_t>(width) * height * 4, "測る画像の大きさが、幅と高さに合っていない");
+        Check(reference.size() == pixels.size(), "基準の画像の大きさが、測る画像と合っていない");
+        static const std::array<double, 256> SRGB_TO_LINEAR = MakeSrgbToLinearTable();
+        const auto luminance_at = [](std::span<const uint8_t> image, size_t offset) {
+            return 0.2126 * SRGB_TO_LINEAR[image[offset]] + 0.7152 * SRGB_TO_LINEAR[image[offset + 1]] +
+                   0.0722 * SRGB_TO_LINEAR[image[offset + 2]];
+        };
+
+        const uint32_t left = std::min(rect.x, width);
+        const uint32_t top = std::min(rect.y, height);
+        const uint32_t right = left + std::min(rect.width, width - left);
+        const uint32_t bottom = top + std::min(rect.height, height - top);
+        double difference_sum = 0.0;
+        double reference_sum = 0.0;
+        for (uint32_t y = top; y < bottom; ++y)
+        {
+            for (uint32_t x = left; x < right; ++x)
+            {
+                const size_t offset = (static_cast<size_t>(y) * width + x) * 4;
+                const double base = luminance_at(reference, offset);
+                difference_sum += std::abs(luminance_at(pixels, offset) - base);
+                reference_sum += base;
+            }
+        }
+        // 基準が黒（Y の合計が 0）なら比にできないので、差の合計をそのまま返す（どちらも黒なら 0）。
+        return reference_sum > 0.0 ? difference_sum / reference_sum : difference_sum;
     }
 }

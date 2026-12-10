@@ -102,4 +102,37 @@ TEST_SUITE("ImageRegionStats")
         const auto clipped = SDEngine::MeasureRegion(image, 8, 4, {6, 2, 100, 100});
         CHECK(clipped.pixel_count == 4);
     }
+
+    TEST_CASE("2 枚の画像の領域の差は、基準の Y の平均に対する比になる")
+    {
+        const auto reference = MakeSolidRgba8(8, 4, 255, 255, 255);
+        CHECK(SDEngine::MeasureRegionDifference(reference, reference, 8, 4, {0, 0, 8, 4}) == doctest::Approx(0.0));
+
+        // 左半分だけを黒にすると、全体では Y の差の平均が 0.5、基準の Y の平均が 1。
+        auto image = reference;
+        for (uint32_t y = 0; y < 4; ++y)
+        {
+            for (uint32_t x = 0; x < 4; ++x)
+            {
+                SetPixel(image, 8, x, y, 0);
+            }
+        }
+        CHECK(SDEngine::MeasureRegionDifference(image, reference, 8, 4, {0, 0, 8, 4}) == doctest::Approx(0.5));
+        // 右半分は同じなので 0。画像からはみ出す分は測らない。
+        CHECK(SDEngine::MeasureRegionDifference(image, reference, 8, 4, {4, 0, 100, 100}) == doctest::Approx(0.0));
+
+        // 基準が黒でも、0 で割らない。
+        const auto black = MakeSolidRgba8(8, 4, 0, 0, 0);
+        CHECK(SDEngine::MeasureRegionDifference(black, black, 8, 4, {0, 0, 8, 4}) == doctest::Approx(0.0));
+    }
+
+    TEST_CASE("等しくてもよい期待は、下がったときだけ FAIL")
+    {
+        const SDEngine::ResponseExpectation not_decrease{.allows_equal = true};
+        CHECK(SDEngine::EvaluateResponse(1.0, 1.0, not_decrease).passed);
+        CHECK(SDEngine::EvaluateResponse(1.0, 1.01, not_decrease).passed);
+        CHECK_FALSE(SDEngine::EvaluateResponse(1.0, 0.99, not_decrease).passed);
+        // 既定の期待は、閾値を超えて大きくならないと FAIL のまま。
+        CHECK_FALSE(SDEngine::EvaluateResponse(1.0, 1.0, {}).passed);
+    }
 }

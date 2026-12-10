@@ -82,4 +82,26 @@ public sealed class VisualItemTests
 
         Assert.Single(item.Shots);
     }
+
+    [Fact]
+    public void Parse_ReadsStepsCapturedInTheSameSession()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": ["
+            + "{\"name\": \"moved\", \"scene\": \"b.scene\"}, "
+            + "{\"name\": \"settled\", \"scene\": \"b.scene\", \"settle_stats\": 4}]}]}");
+
+        Assert.Equal([new VisualStep("moved", "b.scene", 0), new VisualStep("settled", "b.scene", 4)], item.Shots[0].Steps);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": [{\"name\": \"moved\"}]}]}", "scene")]
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": [{\"name\": \"a.b\", \"scene\": \"b.scene\"}]}]}", "name")]
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\", \"settle_stats\": -1}]}]}", "settle_stats")]
+    public void Parse_RejectsBrokenSteps(string json, string expectedWord)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains(expectedWord, error.Message);
+    }
 }

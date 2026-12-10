@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Assets;
 using SDEngine.Editor.Core.Connection;
 using SDEngine.Editor.Core.Data;
@@ -114,31 +115,83 @@ async Task<int> CaptureAsync(VisualShot shot)
     await client.WaitForEventAsync<ViewReady>(ViewReady.MessageType, ready => ready.ViewId == GameViewViewModel.GameViewId, wait);
     // シーンがランタイムに入る前に撮ると、空のシーン（No Main Camera）が写る。
     await synced.Task.WaitAsync(wait);
-    var statsBefore = client.Events<Stats>(Stats.MessageType).Count;
-    var deadline = DateTime.UtcNow + wait;
-    while (client.Events<Stats>(Stats.MessageType).Count < statsBefore + SettleStatsCount)
+    await SettleAndCaptureAsync(shot.Name, SettleStatsCount);
+    foreach (var step in shot.Steps)
     {
-        if (DateTime.UtcNow > deadline)
+        // 起こし直さずに、シーンの差だけを Inspector の編集と同じ命令で送る。ランタイムが持つ履歴（GI のキャッシュ）を残したまま、
+        // 動かしたあとの絵を撮る。
+        var target = new SceneDocument();
+        new SceneSerializer(schema).Load(Path.Combine(root, step.Scene), target);
+        foreach (var entity in target.Entities())
         {
-            throw new TimeoutException($"{shot.Name}: Stats が届かない（フレームが回っていない）");
+            var current = scene.Find(entity.Id)
+                ?? throw new InvalidOperationException($"{step.Name}: {shot.Scene} に無いエンティティは、steps で足せない");
+            foreach (var component in entity.Components)
+            {
+                var now = current.FindComponent(component.TypeName)
+                    ?? throw new InvalidOperationException($"{step.Name}: {shot.Scene} に無いコンポーネントは、steps で足せない: {component.TypeName}");
+                var fields = component.Values
+                    .Where(pair => !JsonNode.DeepEquals(pair.Value, now.Get(pair.Key)))
+                    .Select(pair => (pair.Key, pair.Value?.DeepClone()))
+                    .ToList();
+                if (fields.Count > 0)
+                {
+                    scene.SetFields(entity.Id, component.TypeName, fields);
+                }
+            }
         }
-        await Task.Delay(20);
+        await SettleAndCaptureAsync(step.Name, step.SettleStats);
     }
-    var path = Path.Combine(output, shot.Name + ".png");
-    var result = await client.AskAsync<CaptureFrame, CaptureFrameResult>(
-        CaptureFrame.MessageType,
-        new CaptureFrame { ViewId = GameViewViewModel.GameViewId, Path = path, EditorOverlay = false },
-        wait);
-    if (!result.Written)
+
+    async Task SettleAndCaptureAsync(string name, int settleStats)
     {
-        throw new InvalidOperationException($"{shot.Name}: CaptureFrame が失敗した: {result.Error}");
+        var statsBefore = client.Events<Stats>(Stats.MessageType).Count;
+        var deadline = DateTime.UtcNow + wait;
+        while (client.Events<Stats>(Stats.MessageType).Count < statsBefore + settleStats)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                PrintRuntimeLog(name);
+                throw new TimeoutException($"{name}: Stats が届かない（フレームが回っていない）");
+            }
+            await Task.Delay(20);
+        }
+        var result = await client.AskAsync<CaptureFrame, CaptureFrameResult>(
+            CaptureFrame.MessageType,
+            new CaptureFrame { ViewId = GameViewViewModel.GameViewId, Path = Path.Combine(output, name + ".png"), EditorOverlay = false },
+            wait);
+        if (!result.Written)
+        {
+            throw new InvalidOperationException($"{name}: CaptureFrame が失敗した: {result.Error}");
+        }
     }
+
     // 撮ったあとの Stats を待つ。撮る前の Stats には、撮ったフレームのメッセージが入っていない。
     var statsAtCapture = client.Events<Stats>(Stats.MessageType).Count;
     await client.WaitForEventAsync<Stats>(Stats.MessageType, _ => client.Events<Stats>(Stats.MessageType).Count > statsAtCapture, wait);
     var last = client.Events<Stats>(Stats.MessageType)[^1];
     // 判定は、Debug Layer のエラーと警告のどちらも FAIL にする。
+    if (last.DebugLayerErrorCount + last.DebugLayerWarningCount > 0)
+    {
+        PrintRuntimeLog(shot.Name);
+    }
     return last.DebugLayerErrorCount + last.DebugLayerWarningCount;
+
+    // ランタイムの警告とエラーのログを、結果のログに出す（--editor の標準出力は、ここに来ない）。同じ文は 1 回だけ、10 件まで。
+    void PrintRuntimeLog(string name)
+    {
+        var lines = client.Events<LogBatch>(LogBatch.MessageType)
+            .SelectMany(batch => batch.Entries)
+            .Where(entry => entry.Level is not ("Info" or "Debug" or "Trace"))
+            .Select(entry => $"[{entry.Level}] {entry.Category}: {entry.Message}")
+            // Debug Layer のメッセージは、リソースのアドレスだけが違う同じ文がくり返される。
+            .DistinctBy(line => System.Text.RegularExpressions.Regex.Replace(line, "0x[0-9A-Fa-f]+", "0x"))
+            .Take(10);
+        foreach (var line in lines)
+        {
+            Console.WriteLine($"VisualCapture: {name}: ランタイムのログ: {line}");
+        }
+    }
 }
 
 static string FindRepositoryRoot()

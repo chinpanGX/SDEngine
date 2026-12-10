@@ -1,0 +1,82 @@
+{
+  "regions": "Tests/Scenes/visual/scgi/scgi.regions.json",
+  "capture": {
+    "asset_roots": [
+      "Tests/Data/Material"
+    ]
+  },
+  "variants": [
+    {
+      "name": "off",
+      "scene": "Tests/Scenes/visual/scgi/follow.off.scene",
+      "steps": [
+        {
+          "name": "on",
+          "scene": "Tests/Scenes/visual/scgi/follow.on.scene",
+          "settle_stats": 30
+        }
+      ]
+    },
+    {
+      "name": "on_start",
+      "scene": "Tests/Scenes/visual/scgi/follow.on.scene",
+      "steps": [
+        {
+          "name": "on_still",
+          "scene": "Tests/Scenes/visual/scgi/follow.on.scene",
+          "settle_stats": 30
+        }
+      ]
+    },
+    {
+      "name": "adjust_start",
+      "scene": "Tests/Scenes/visual/scgi/follow.off.scene",
+      "steps": [
+        {
+          "name": "adjust",
+          "scene": "Tests/Scenes/visual/scgi/follow.adjust.scene",
+          "settle_stats": 30
+        }
+      ]
+    },
+    {
+      "name": "adjust_still_start",
+      "scene": "Tests/Scenes/visual/scgi/follow.adjust.scene",
+      "steps": [
+        {
+          "name": "adjust_still",
+          "scene": "Tests/Scenes/visual/scgi/follow.adjust.scene",
+          "settle_stats": 30
+        }
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "region": "ceiling",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "on_still",
+        "adjust_still"
+      ],
+      "expect": "within"
+    },
+    {
+      "region": "back_wall",
+      "metric": "difference_ratio",
+      "order": [
+        "on",
+        "adjust"
+      ],
+      "references": [
+        "on_still",
+        "adjust_still"
+      ],
+      "expect": "within"
+    }
+  ]
+}

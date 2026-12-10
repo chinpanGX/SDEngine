@@ -3,7 +3,14 @@ using System.Text.Json;
 namespace SDEngine.Tests.VisualCapture;
 
 /// <summary>撮る 1 枚。画像の名前（variant）と、そのシーンのファイル（リポジトリからの相対パス）。</summary>
-public sealed record VisualShot(string Name, string Scene);
+public sealed record VisualShot(string Name, string Scene)
+{
+    /// <summary>同じ起動のまま、シーンの差をエディタの編集として送って続けて撮る画像（時刻や物を動かしたあとの追従を見る）。</summary>
+    public IReadOnlyList<VisualStep> Steps { get; init; } = [];
+}
+
+/// <summary>続けて撮る 1 枚。<paramref name="SettleStats"/> は、差を送ってから撮るまでに待つ Stats の数（0 なら、すぐ撮る）。</summary>
+public sealed record VisualStep(string Name, string Scene, int SettleStats);
 
 /// <summary>
 /// ビジュアルテストの項目（Tests/Scenes/visual/&lt;機能&gt;/&lt;項目&gt;.json）のうち、撮り手が使う部分。
@@ -133,7 +140,38 @@ public sealed class VisualItem
                 {
                     throw new InvalidDataException($"variants の {name} に scene が無い");
                 }
-                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene")));
+                var steps = new List<VisualStep>();
+                if (variant.TryGetProperty("steps", out var stepsJson))
+                {
+                    if (stepsJson.ValueKind != JsonValueKind.Array)
+                    {
+                        throw new InvalidDataException($"variants の {name} の steps は配列で書く");
+                    }
+                    foreach (var step in stepsJson.EnumerateArray())
+                    {
+                        if (step.ValueKind != JsonValueKind.Object)
+                        {
+                            throw new InvalidDataException($"variants の {name} の steps の要素はオブジェクトで書く");
+                        }
+                        var stepName = ReadString(step, "name", $"variants の {name} の steps の name");
+                        if (stepName.IndexOfAny(['/', '\\', '.']) >= 0)
+                        {
+                            throw new InvalidDataException($"steps の name がファイル名にできない: {stepName}");
+                        }
+                        if (!step.TryGetProperty("scene", out var stepScene))
+                        {
+                            throw new InvalidDataException($"steps の {stepName} に scene が無い");
+                        }
+                        var settle = 0;
+                        if (step.TryGetProperty("settle_stats", out var settleJson)
+                            && (!settleJson.TryGetInt32(out settle) || settle < 0))
+                        {
+                            throw new InvalidDataException($"steps の {stepName} の settle_stats は 0 以上の整数で書く");
+                        }
+                        steps.Add(new VisualStep(stepName, ReadRepositoryPath(stepScene, $"steps の {stepName} の scene"), settle));
+                    }
+                }
+                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene")) { Steps = steps.Count > 0 ? steps : Array.Empty<VisualStep>() });
             }
             return new VisualItem(
                 shots,

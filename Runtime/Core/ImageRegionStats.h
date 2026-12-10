@@ -38,12 +38,19 @@ namespace SDEngine
                                             const ImageRect& rect,
                                             double gradient_threshold = DEFAULT_EDGE_GRADIENT_THRESHOLD);
 
+    // 同じ大きさの 2 枚の画像（RGBA8、sRGB）の、矩形の中の Y の差の絶対値の平均を、reference の Y の平均で
+    // 割った値（比）。基準の画像との差や、フレームの間の変化を、明るさによらない 1 つの数にする。
+    [[nodiscard]] double MeasureRegionDifference(std::span<const uint8_t> pixels, std::span<const uint8_t> reference,
+                                                 uint32_t width, uint32_t height, const ImageRect& rect);
+
     // 応答の検査の期待。「A < B」か「A と B が変わらない」を、相対の閾値で判定する。
     struct ResponseExpectation
     {
         float relative_threshold = 0.05f;
         // true なら、相対の差の絶対値が閾値以内のときに passed（「開けた面は変わらない」のような期待）。
         bool is_unchanged = false;
+        // true なら、larger が smaller 以上のときに passed（「高 ≤ 中 ≤ 低」のように、等しくてもよい期待）。
+        bool allows_equal = false;
     };
 
     struct ResponseResult
