@@ -104,4 +104,26 @@ public sealed class VisualItemTests
 
         Assert.Contains(expectedWord, error.Message);
     }
+
+    [Fact]
+    public void Parse_ReadsPathTracerReference()
+    {
+        var item = VisualItem.Parse(
+            "{\"variants\": [{\"name\": \"low\", \"scene\": \"a.scene\"}, "
+            + "{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": 256}]}");
+
+        Assert.Null(item.Shots[0].PathTracerSpp);
+        Assert.Equal(256, item.Shots[1].PathTracerSpp);
+    }
+
+    [Theory]
+    [InlineData("{\"variants\": [{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": 0}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": \"many\"}]}")]
+    [InlineData("{\"variants\": [{\"name\": \"reference\", \"scene\": \"a.scene\", \"path_tracer_spp\": 16, \"steps\": [{\"name\": \"moved\", \"scene\": \"b.scene\"}]}]}")]
+    public void Parse_RejectsBrokenPathTracerReference(string json)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => VisualItem.Parse(json));
+
+        Assert.Contains("path_tracer_spp", error.Message);
+    }
 }

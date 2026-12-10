@@ -51,6 +51,22 @@
         "off",
         "on"
       ]
+    },
+    {
+      "region": "ceiling",
+      "metric": "luminance_mean",
+      "order": [
+        "on",
+        "adjust"
+      ]
+    },
+    {
+      "region": "ceiling_left",
+      "metric": "luminance_mean",
+      "order": [
+        "on",
+        "adjust"
+      ]
     }
   ]
 }

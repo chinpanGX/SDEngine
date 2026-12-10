@@ -151,6 +151,16 @@ TEST_CASE("--pass-timings and --resolution are read")
 }
 
 // FR-GI-02: パストレーサの引数。
+TEST_CASE("--path-tracer-display is read")
+{
+    const auto options = Parse({"--scene", "test_cornell_box", "--path-tracer", "all", "--path-tracer-display"});
+    REQUIRE(options.has_value());
+    CHECK(options->path_tracer_display);
+    const auto defaults = Parse({"--scene", "test_cornell_box", "--path-tracer", "all"});
+    REQUIRE(defaults.has_value());
+    CHECK_FALSE(defaults->path_tracer_display);
+}
+
 TEST_CASE("--path-tracer, --spp and --seed are read")
 {
     const auto options =

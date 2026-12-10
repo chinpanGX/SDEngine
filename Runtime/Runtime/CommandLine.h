@@ -177,6 +177,8 @@ namespace SDEngine
         // `--spp`: パストレーサの目標のサンプル数。`--seed`: 乱数の種。--path-tracer のときだけ効く。
         uint32_t path_tracer_spp = 4096;
         uint32_t path_tracer_seed = 1;
+        // true なら、パストレーサの PNG を Game View の既定の表示に合わせる（--path-tracer-display）。
+        bool path_tracer_display = false;
         // --scene のとき、Play 状態にして始める（Animator などの Play 中だけ動くシステムを動かす）。
         bool play = false;
         // --scene のとき、シーンの全 TimeOfDay の Day Length をこの秒にする（通し再生用）。--play と --fixed-delta

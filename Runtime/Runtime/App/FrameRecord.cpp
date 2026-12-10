@@ -62,7 +62,8 @@ namespace SDEngine::App
                 RenderPipeline::MaterialCache::Create(render.scene_view->textures, scene.asset_registry,
                                                       scene.project_directory.value_or(std::filesystem::path()));
             auto graph_pool = RenderGraph::TransientResourcePool::Create(*graphics.device, *graphics.heap);
-            if (!materials || !graph_pool)
+            auto game_graph_pool = RenderGraph::TransientResourcePool::Create(*graphics.device, *graphics.heap);
+            if (!materials || !graph_pool || !game_graph_pool)
             {
                 LogError("マテリアルの表かグラフのプールを作れない");
                 return 1;
@@ -76,6 +77,7 @@ namespace SDEngine::App
             }
             render.pending_material_edits.clear();
             render.scene_view->graph_pool = std::move(*graph_pool);
+            render.scene_view->game_graph_pool = std::move(*game_graph_pool);
 
             auto renderer =
                 RenderPipeline::EditorMeshRenderer::Create(*graphics.device, *graphics.heap, *graphics.frames);
@@ -135,6 +137,8 @@ namespace SDEngine::App
                                                 *render.scene_view->materials, output_handle);
             scene_graph.Compile();
             render.scene_view->graph_markers.ClearRecords();
+            // 作り直しで捨てる一時リソースと SRV の番号を、このフレームの完了まで残す。
+            render.scene_view->graph_pool->SetLastUseFenceValue(context.graphics.frames->GetFrameFenceValue());
             if (const auto executed =
                     scene_graph.Execute(*render.scene_view->graph_pool, commands, render.scene_view->graph_markers,
                                         *context.graphics.gpu_timer);
@@ -201,6 +205,8 @@ namespace SDEngine::App
             }
             render.scene_view->textures.Collect();
             render.scene_view->uploader.Collect();
+            render.scene_view->graph_pool->Collect(graphics.frames->GetCompletedFenceValue());
+            render.scene_view->game_graph_pool->Collect(graphics.frames->GetCompletedFenceValue());
             // 載せられなかったモデルは ModelLibrary がログに書き、そのモデルの項目は描かない。
             if (!render.scene_view->library.UploadPending(render.scene_view->uploader))
             {
@@ -226,10 +232,10 @@ namespace SDEngine::App
             // CaptureFrame の editorOverlay が false
             // のフレームは、足さずに書く（エディタの再起動の前後の画像は、フレームごとに変わる Stats
             // を含めずに比べる）。
-            const bool capture_without_overlay = debug.frame_capture && debug.frame_capture->HasPending() &&
-                                                 debug.frame_capture->GetPending().view_id ==
-                                                     EditorLink::SCENE_VIEW_ID &&
-                                                 !debug.frame_capture->GetPending().editor_overlay;
+            const bool capture_without_overlay =
+                debug.frame_capture && debug.frame_capture->HasPending() &&
+                debug.frame_capture->GetPending().view_id == EditorLink::SCENE_VIEW_ID &&
+                !debug.frame_capture->GetPending().editor_overlay;
             if (context.connection.editor != nullptr && !render.scene_view->overlay_failed && !capture_without_overlay)
             {
                 DrawEditorOverlay(context, back_buffer, view_options);
@@ -253,8 +259,7 @@ namespace SDEngine::App
             debug.capture_readback->GetHeight() != back_buffer.GetHeight())
         {
             debug.capture_readback.reset();
-            if (auto created =
-                    RenderHardwareInterface::ReadbackBuffer::Create(*context.graphics.device, back_buffer))
+            if (auto created = RenderHardwareInterface::ReadbackBuffer::Create(*context.graphics.device, back_buffer))
             {
                 debug.capture_readback = std::move(*created);
             }

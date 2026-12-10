@@ -14,7 +14,8 @@ using SDEngine.Editor.UiTests.SceneView;
 using SDEngine.Tests.VisualCapture;
 
 // 使い方: VisualCapture <項目の JSON> <画像を書くフォルダ>
-// 項目の画像ごとに、シーンのファイルをエディタと同じ読み込みで読み、本物の Runtime.exe（editor モード）に送り、
+// path_tracer_spp を持つ画像は、単体の Runtime.exe（--scene --path-tracer）で描かせる（応答の検査の基準）。
+// それ以外の画像ごとに、シーンのファイルをエディタと同じ読み込みで読み、本物の Runtime.exe（editor モード）に送り、
 // Game View の絵を CaptureFrame で <フォルダ>/<画像の名前>.png に書かせる。判定はしない（Runtime.exe --visual-item が行う）。
 // 終了コード: 0 = 全部撮れた、1 = 撮れなかった、2 = 引数か項目が誤り。
 
@@ -59,7 +60,9 @@ try
 {
     foreach (var shot in item.Shots)
     {
-        debugLayerMessages = Math.Max(debugLayerMessages, await CaptureAsync(shot));
+        debugLayerMessages = Math.Max(
+            debugLayerMessages,
+            shot.PathTracerSpp is { } spp ? CapturePathTraced(shot, spp) : await CaptureAsync(shot));
     }
 }
 catch (Exception error) when (error is TimeoutException or InvalidOperationException or IOException)
@@ -71,6 +74,61 @@ File.WriteAllText(
     Path.Combine(output, "capture.json"),
     JsonSerializer.Serialize(new Dictionary<string, int> { ["debug_layer_messages"] = debugLayerMessages }) + "\n");
 return ExitOk;
+
+// 基準の画像を、ヘッドレスのリファレンス・パストレーサで描く（エディタの経路には、パストレーサで描く命令が無い）。
+// --path-tracer-display で、Game View の既定の表示（物理カメラの露出、トーンマップなし、sRGB）に合わせる。
+int CapturePathTraced(VisualShot shot, int spp)
+{
+    var start = new System.Diagnostics.ProcessStartInfo(runtimeExe)
+    {
+        WorkingDirectory = root,
+        RedirectStandardOutput = true,
+        UseShellExecute = false,
+        StandardOutputEncoding = System.Text.Encoding.UTF8,
+    };
+    string[] arguments =
+    [
+        "--scene", Path.Combine(root, shot.Scene),
+        "--path-tracer", "all", "--spp", spp.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        "--path-tracer-display",
+        "--resolution", $"{item.Width}x{item.Height}",
+        "--capture", Path.Combine(output, shot.Name + ".png"),
+        "--debug-layer", "--gpu-validation",
+        // ヘッドレスは、相対の --asset-root を Tests/Data からのパスとして読む。絶対パスで渡す。
+        .. item.AssetRoots.SelectMany(folder => new[] { "--asset-root", Path.Combine(root, folder) }),
+        .. item.RenderPipelineAsset is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
+    ];
+    foreach (var argument in arguments)
+    {
+        start.ArgumentList.Add(argument);
+    }
+    using var process = System.Diagnostics.Process.Start(start)
+        ?? throw new InvalidOperationException($"{shot.Name}: Runtime.exe を起こせない");
+    Console.WriteLine($"VisualCapture: Runtime.exe --path-tracer を起こした: {runtimeExe}（{shot.Name}: {shot.Scene}、{spp} spp）");
+    var read = process.StandardOutput.ReadToEndAsync();
+    if (!process.WaitForExit(TimeSpan.FromMinutes(10)))
+    {
+        process.Kill();
+        throw new TimeoutException($"{shot.Name}: パストレーサが終わらない");
+    }
+    var lines = read.Result.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    // 描けなかった理由（シーンやアセットが読めないなど）を、結果のログに残す。
+    foreach (var line in lines.Where(line => line.StartsWith("[WARN]", StringComparison.Ordinal) || line.StartsWith("[ERROR]", StringComparison.Ordinal)).Take(10))
+    {
+        Console.WriteLine($"VisualCapture: {shot.Name}: ランタイムのログ: {line}");
+    }
+    if (process.ExitCode != 0)
+    {
+        throw new InvalidOperationException($"{shot.Name}: パストレーサが失敗した: 終了コード {process.ExitCode}");
+    }
+    // ヘッドレスは、最後に「Debug Layer: エラー N、警告 M」を出す。行が無ければ、数えられなかったので失敗にする。
+    var counts = lines
+        .Select(line => System.Text.RegularExpressions.Regex.Match(line, @"Debug Layer: エラー (\d+)、警告 (\d+)"))
+        .LastOrDefault(match => match.Success)
+        ?? throw new InvalidOperationException($"{shot.Name}: Debug Layer のメッセージの数が出力に無い");
+    return int.Parse(counts.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)
+        + int.Parse(counts.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+}
 
 // 画像ごとに Runtime を起こし直す。前の画像の露出や履歴を持ち越さないため。
 async Task<int> CaptureAsync(VisualShot shot)

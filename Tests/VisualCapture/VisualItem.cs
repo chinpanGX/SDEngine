@@ -7,6 +7,12 @@ public sealed record VisualShot(string Name, string Scene)
 {
     /// <summary>同じ起動のまま、シーンの差をエディタの編集として送って続けて撮る画像（時刻や物を動かしたあとの追従を見る）。</summary>
     public IReadOnlyList<VisualStep> Steps { get; init; } = [];
+
+    /// <summary>
+    /// 値があれば、エディタの経路でなく、ヘッドレスのリファレンス・パストレーサ（Runtime.exe --scene --path-tracer all）で、
+    /// この spp まで描いた画像にする。応答の検査の基準（difference_ratio の references）に使う。
+    /// </summary>
+    public int? PathTracerSpp { get; init; }
 }
 
 /// <summary>続けて撮る 1 枚。<paramref name="SettleStats"/> は、差を送ってから撮るまでに待つ Stats の数（0 なら、すぐ撮る）。</summary>
@@ -171,7 +177,25 @@ public sealed class VisualItem
                         steps.Add(new VisualStep(stepName, ReadRepositoryPath(stepScene, $"steps の {stepName} の scene"), settle));
                     }
                 }
-                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene")) { Steps = steps.Count > 0 ? steps : Array.Empty<VisualStep>() });
+                int? pathTracerSpp = null;
+                if (variant.TryGetProperty("path_tracer_spp", out var sppJson))
+                {
+                    if (sppJson.ValueKind != JsonValueKind.Number || !sppJson.TryGetInt32(out var spp) || spp <= 0)
+                    {
+                        throw new InvalidDataException($"variants の {name} の path_tracer_spp は正の整数で書く");
+                    }
+                    // パストレーサは起動ごとに 1 枚を描く。続けて撮る画像は持てない。
+                    if (steps.Count > 0)
+                    {
+                        throw new InvalidDataException($"variants の {name} は、path_tracer_spp と steps を一緒に持てない");
+                    }
+                    pathTracerSpp = spp;
+                }
+                shots.Add(new VisualShot(name, ReadRepositoryPath(scene, $"variants の {name} の scene"))
+                {
+                    Steps = steps.Count > 0 ? steps : Array.Empty<VisualStep>(),
+                    PathTracerSpp = pathTracerSpp,
+                });
             }
             return new VisualItem(
                 shots,
