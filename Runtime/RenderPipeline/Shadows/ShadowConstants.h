@@ -31,7 +31,8 @@ namespace SDEngine::RenderPipeline
         float pcss_tan_angular_diameter = 0.0f;
         // 1 / SHADOW_ATLAS_SIZE。
         float atlas_inverse_size = 0.0f;
-        uint32_t padding1 = 0;
+        // Directional の PCF の窓の半径（テクセル）。
+        uint32_t directional_pcf_radius = 2;
     };
     static_assert(sizeof(ShadowConstants) == 336);
     static_assert(offsetof(ShadowConstants, cascade_far) == 256);

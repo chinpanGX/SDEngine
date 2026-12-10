@@ -1274,6 +1274,7 @@ namespace SDEngine::RenderPipeline
         constants.comparison_sampler = Rhi::SHADOW_COMPARISON_SAMPLER_INDEX;
         constants.atlas_inverse_size = 1.0f / static_cast<float>(SHADOW_ATLAS_SIZE);
         constants.directional_filter = static_cast<uint32_t>(d.shadow_settings.directional_filter);
+        constants.directional_pcf_radius = d.shadow_settings.directional_pcf_radius;
         constants.pcss_tan_angular_diameter =
             std::tan(d.shadow_settings.pcss_angular_diameter_degrees * (std::numbers::pi_v<float> / 180.0f));
 

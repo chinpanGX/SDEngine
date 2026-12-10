@@ -51,8 +51,21 @@ public sealed class VisualItemTests
         Assert.Equal("a/b.renderpipeline", item.RenderPipelineAsset);
     }
 
+    [Fact]
+    public void Parse_ReadsRenderPipelineAssetOfVariant()
+    {
+        var item = VisualItem.Parse(
+            "{\"capture\": {\"render_pipeline_asset\": \"a/b.renderpipeline\"}, "
+            + "\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"render_pipeline_asset\": \"a/c.renderpipeline\"}, "
+            + "{\"name\": \"on\", \"scene\": \"a.scene\"}]}");
+
+        Assert.Equal("a/c.renderpipeline", item.Shots[0].RenderPipelineAsset);
+        Assert.Null(item.Shots[1].RenderPipelineAsset);
+    }
+
     [Theory]
     // リポジトリの外のフォルダは、ランタイムが黙って無視する。
+    [InlineData("{\"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\", \"render_pipeline_asset\": \"../b.renderpipeline\"}]}", "render_pipeline_asset")]
     [InlineData("{\"capture\": {\"asset_roots\": [\"../x\"]}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "asset_roots")]
     [InlineData("{\"capture\": {\"asset_roots\": [\"C:/x\"]}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "asset_roots")]
     [InlineData("{\"capture\": {\"render_pipeline_asset\": \"../b.renderpipeline\"}, \"variants\": [{\"name\": \"off\", \"scene\": \"a.scene\"}]}", "render_pipeline_asset")]

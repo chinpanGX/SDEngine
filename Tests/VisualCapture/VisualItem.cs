@@ -13,6 +13,9 @@ public sealed record VisualShot(string Name, string Scene)
     /// この spp まで描いた画像にする。応答の検査の基準（difference_ratio の references）に使う。
     /// </summary>
     public int? PathTracerSpp { get; init; }
+
+    /// <summary>この画像だけ、capture の render_pipeline_asset の代わりに渡すファイル（リポジトリからの相対パス）。無ければ null。</summary>
+    public string? RenderPipelineAsset { get; init; }
 }
 
 /// <summary>続けて撮る 1 枚。<paramref name="SettleStats"/> は、差を送ってから撮るまでに待つ Stats の数（0 なら、すぐ撮る）。</summary>
@@ -195,6 +198,9 @@ public sealed class VisualItem
                 {
                     Steps = steps.Count > 0 ? steps : Array.Empty<VisualStep>(),
                     PathTracerSpp = pathTracerSpp,
+                    RenderPipelineAsset = variant.TryGetProperty("render_pipeline_asset", out var variantPipeline)
+                        ? ReadRepositoryPath(variantPipeline, $"variants の {name} の render_pipeline_asset")
+                        : null,
                 });
             }
             return new VisualItem(

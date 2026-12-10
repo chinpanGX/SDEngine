@@ -10,7 +10,8 @@ static const uint SHADOW_CASCADE_FAR = 256;
 static const uint SHADOW_CASCADE_TEXEL = 272;
 static const uint SHADOW_CAMERA_FORWARD = 288;
 static const uint SHADOW_COUNTS = 304;  // uint4 カスケードの数、配列の SRV、アトラスの SRV、比較サンプラ
-static const uint SHADOW_BIAS = 320;    // uint Directional のフィルタ、float PCSS の tan(視直径)（+4）、1 / アトラスの大きさ（+8）
+static const uint SHADOW_BIAS = 320;    // uint Directional のフィルタ、float PCSS の tan(視直径)（+4）、1 / アトラスの大きさ（+8）、
+                                        // uint Directional の PCF の窓の半径（+12）
 static const uint SHADOW_TILES = 336;
 static const uint SHADOW_TILE_STRIDE = 96;
 static const uint NO_SHADOW_INDEX = 0xFFFFFFFF;
@@ -21,10 +22,23 @@ float4x4 LoadShadowMatrix(ByteAddressBuffer ring, uint offset)
                     asfloat(ring.Load4(offset + 48)));
 }
 
+// radius は窓の半径（テクセル。0 でフィルタ無し、2 で 5 x 5）。既定の 2 は、展開したループのまま引く。
 float ShadowPcfArray(Texture2DArray<float> map, SamplerComparisonState compare, float2 uv, uint slice,
-                     float reference, float2 texel_uv)
+                     float reference, float2 texel_uv, int radius)
 {
     float sum = 0.0;
+    if (radius != 2)
+    {
+        [loop] for (int v = -radius; v <= radius; ++v)
+        {
+            [loop] for (int u = -radius; u <= radius; ++u)
+            {
+                sum += map.SampleCmpLevelZero(compare, float3(uv + float2(u, v) * texel_uv, slice), reference);
+            }
+        }
+        const float side = float(radius * 2 + 1);
+        return sum / (side * side);
+    }
     [unroll] for (int y = -2; y <= 2; ++y)
     {
         [unroll] for (int x = -2; x <= 2; ++x)
@@ -189,7 +203,8 @@ float SampleDirectionalShadow(ByteAddressBuffer ring, uint shadow_offset, float3
         return SampleCascadedShadowPcss(map, compare, uv, cascade, clip.z, float2(width, height), depth_per_meter,
                                         tan_angular_diameter, texel_meters);
     }
-    return ShadowPcfArray(map, compare, uv, cascade, clip.z, 1.0 / float2(width, height));
+    return ShadowPcfArray(map, compare, uv, cascade, clip.z, 1.0 / float2(width, height),
+                          int(ring.Load(shadow_offset + SHADOW_BIAS + 12)));
 }
 
 // Point と Spot の影。shadow_index は PunctualLightGpu の shadow_index。Point は 6 面（+X、-X、+Y、-Y、+Z、-Z）から選ぶ。

@@ -179,6 +179,11 @@ namespace SDEngine::RenderPipeline
             ok = set_int(number) && number >= 0 && number <= static_cast<int32_t>(Asset::DirectionalShadowFilter::Pcss);
             next.directional_shadow_filter = static_cast<Asset::DirectionalShadowFilter>(number);
         }
+        else if (path == "directionalShadowPcfRadius")
+        {
+            ok = set_int(next.directional_shadow_pcf_radius) && next.directional_shadow_pcf_radius >= 0 &&
+                 next.directional_shadow_pcf_radius <= static_cast<int32_t>(MAX_DIRECTIONAL_PCF_RADIUS);
+        }
         else if (path == "diffuseModel")
         {
             int32_t number = 0;
@@ -218,6 +223,8 @@ namespace SDEngine::RenderPipeline
         settings.directional_filter = this->desc.directional_shadow_filter == Asset::DirectionalShadowFilter::Pcss
                                           ? DirectionalShadowFilter::Pcss
                                           : DirectionalShadowFilter::Pcf5x5;
+        settings.directional_pcf_radius = static_cast<uint32_t>(
+            std::clamp(this->desc.directional_shadow_pcf_radius, 0, static_cast<int32_t>(MAX_DIRECTIONAL_PCF_RADIUS)));
         return settings;
     }
 

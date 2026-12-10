@@ -96,7 +96,7 @@ int CapturePathTraced(VisualShot shot, int spp)
         "--debug-layer", "--gpu-validation",
         // ヘッドレスは、相対の --asset-root を Tests/Data からのパスとして読む。絶対パスで渡す。
         .. item.AssetRoots.SelectMany(folder => new[] { "--asset-root", Path.Combine(root, folder) }),
-        .. item.RenderPipelineAsset is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
+        .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
     ];
     foreach (var argument in arguments)
     {
@@ -141,7 +141,7 @@ async Task<int> CaptureAsync(VisualShot shot)
         [
             "--debug-layer", "--gpu-validation",
             .. item.AssetRoots.SelectMany(folder => new[] { "--asset-root", folder }),
-            .. item.RenderPipelineAsset is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
+            .. (shot.RenderPipelineAsset ?? item.RenderPipelineAsset) is { } pipeline ? new[] { "--render-pipeline-asset", pipeline } : [],
         ]);
     // シーンの Volume が指す Profile は、エディタと同じく、全体送りのドキュメントとして運ぶ。
     // シーンは Profile を GUID で指す。Profile の .meta だけを表に載せる（全体を走査すると、.meta の無いファイルに .meta を作る）。

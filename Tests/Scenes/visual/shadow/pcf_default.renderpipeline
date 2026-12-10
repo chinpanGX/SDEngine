@@ -3,14 +3,14 @@
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
-  m_Name: ShadowDistance1000
+  m_Name: ShadowPcfDefault
   m_TypeName: RenderPipelineAsset
   m_RenderingPath: 0
   m_DepthPriming: 1
   m_Hdr: 1
   m_HdrOutput: 0
   m_RenderScale: 1
-  m_ShadowMaxDistance: 1000
+  m_ShadowMaxDistance: 150
   m_ShadowCascadeCount: 4
   m_ShadowResolution: 2048
   m_GradingMode: 1
