@@ -14,7 +14,6 @@
 #      Test-Images.ps1 -RefreshCandidates (Debug) and Test-Images.ps1 -Configuration Release (no refresh).
 #      All of them run even when one fails.
 #      When both RunTests pass, New-EditorPackage.ps1 -NoBuild packs the Release output into Build\dist of this repository.
-#      The x64 package (-Platform x64) is made the same way when both x64 RunTests pass.
 #      GPU time: FAIL when the frame or a pass is slower than the previous run x scheduled_gpu_time_regression
 #      (Tests\tolerances.json). Passes under scheduled_gpu_time_min_ms in the previous run and culled passes are not
 #      judged. The first run only records. Not the reference adapter, or exit code 5: SKIP, nothing recorded.
@@ -107,10 +106,9 @@ try {
     Say "ready (submodules updated: $($stale.Count))"
 
     $fails = New-Object System.Collections.Generic.List[string]
-    # x64 runs under emulation with the same range. Its output is in Build\x64, and its lines and task names carry " x64".
+    # No x64 runs: x64 GPU tests under emulation reset the development PC. Add x64 entries here to run it again.
     $runs = @(
-        @{ Config = 'Debug'; Filter = '""'; Platform = 'ARM64' }, @{ Config = 'Release'; Filter = '""'; Platform = 'ARM64' },
-        @{ Config = 'Debug'; Filter = '""'; Platform = 'x64' }, @{ Config = 'Release'; Filter = '""'; Platform = 'x64' })
+        @{ Config = 'Debug'; Filter = '""'; Platform = 'ARM64' }, @{ Config = 'Release'; Filter = '""'; Platform = 'ARM64' })
     foreach ($r in $runs) {
         $isX64 = $r.Platform -eq 'x64'
         $r.Label = $r.Config + ($isX64 ? ' x64' : '')
@@ -126,8 +124,8 @@ try {
     }
 
     # Package the editor only from a main that passed Debug and Release; the Release run above left bin/Release.
-    # One package per platform (ARM64 and x64): a FAIL of the runs of one platform does not stop the other package.
-    foreach ($pkg in @(@{ Label = ''; Like = 'RunTests * x64:*'; Not = $true; Args = @() }, @{ Label = ' x64'; Like = 'RunTests * x64:*'; Not = $false; Args = @('-Platform', 'x64') })) {
+    # ARM64 package only (no x64 runs, see above).
+    foreach ($pkg in @(@{ Label = ''; Like = 'RunTests * x64:*'; Not = $true; Args = @() })) {
         $runFails = @($fails | Where-Object { $_ -like 'RunTests *' -and (($_ -like $pkg.Like) -ne $pkg.Not) })
         if ($runFails.Count -gt 0) { Say "== 2. New-EditorPackage.ps1$($pkg.Label) skipped (RunTests failed)"; continue }
         Say "== 2. New-EditorPackage.ps1$($pkg.Label) (Release build from the run above)"
@@ -186,10 +184,9 @@ try {
         Copy-Item -LiteralPath $perfNow -Destination $perfPrev -Force
     }
 
-    # The candidates come from ARM64 Debug only: the x64 runs compare and never refresh.
+    # The candidates come from ARM64 Debug only. No x64 runs (see the RunTests list).
     $imageRuns = @(
-        @{ Config = 'Debug'; Refresh = $true; Platform = 'ARM64' }, @{ Config = 'Release'; Refresh = $false; Platform = 'ARM64' },
-        @{ Config = 'Debug'; Refresh = $false; Platform = 'x64' }, @{ Config = 'Release'; Refresh = $false; Platform = 'x64' })
+        @{ Config = 'Debug'; Refresh = $true; Platform = 'ARM64' }, @{ Config = 'Release'; Refresh = $false; Platform = 'ARM64' })
     foreach ($ir in $imageRuns) {
         $isX64 = $ir.Platform -eq 'x64'
         $ir.Label = $ir.Config + ($isX64 ? ' x64' : '')
