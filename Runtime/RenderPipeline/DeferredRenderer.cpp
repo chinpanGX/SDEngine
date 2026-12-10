@@ -1122,7 +1122,10 @@ namespace SDEngine::RenderPipeline
                 object.metallic_gloss_texture = material->metallic_gloss_texture;
                 object.occlusion_texture = material->occlusion_texture;
                 object.emission_texture = material->emission_texture;
-                object.flags = material->has_metallic_gloss_map ? OBJECT_FLAG_METALLIC_GLOSS_MAP : 0;
+                object.flags = (material->has_metallic_gloss_map ? OBJECT_FLAG_METALLIC_GLOSS_MAP : 0) |
+                               (material->has_normal_map ? OBJECT_FLAG_NORMAL_MAP : 0);
+                object.normal_texture = material->normal_texture;
+                object.normal_scale = material->normal_scale;
                 Check(object_count < primitive_total, "物体の定数の数が、数えた数を超えた");
                 const uint64_t object_offset =
                     sizeof(FrameConstants) + uint64_t{object_count} * sizeof(ObjectConstants);

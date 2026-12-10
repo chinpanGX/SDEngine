@@ -1,0 +1,12 @@
+{
+  "regions": "Tests/Scenes/visual/pbr/pbr.regions.json",
+  "capture": {"asset_roots": ["Tests/Data/Material/Visual"]},
+  "variants": [
+    {"name": "off", "scene": "Tests/Scenes/visual/pbr/normal_map.off.scene"},
+    {"name": "on", "scene": "Tests/Scenes/visual/pbr/normal_map.on.scene"},
+    {"name": "adjust", "scene": "Tests/Scenes/visual/pbr/normal_map.adjust.scene"}
+  ],
+  "responses": [
+    {"region": "sphere_diffuse", "metric": "luminance_variance", "order": ["off", "adjust", "on"]}
+  ]
+}

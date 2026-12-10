@@ -50,10 +50,13 @@ GBufferOutput PSMain(Interpolants input)
     // NDC の y は上向き、UV の v は下向きなので、y の符号を反転する。
     const float2 motion = float2(current_ndc.x - previous_ndc.x, previous_ndc.y - current_ndc.y) * 0.5;
 
+    const float3 normal =
+        ApplyLitNormalMap(ring, linear_sampler, normalize(input.world_normal), input.world_position, input.uv);
+
     GBufferOutput output;
     output.gbuffer0 = float4(albedo.rgb, 0.0);
     output.gbuffer1 = float4(saturate(metallic), 0.0, 0.0, saturate(occlusion));
-    output.gbuffer2 = float4(EncodeNormalOct24(normalize(input.world_normal)), saturate(smoothness));
+    output.gbuffer2 = float4(EncodeNormalOct24(normal), saturate(smoothness));
     output.gbuffer3 = float4(emission, 0.0);
     output.motion = motion;
     return output;

@@ -83,6 +83,7 @@ float4 PSMain(TransparentInterpolants input, bool is_front_face : SV_IsFrontFace
     {
         normal = -normal;
     }
+    normal = ApplyLitNormalMap(ring, linear_sampler, normal, input.world_position, input.uv);
     const float perceptual_roughness = 1.0 - saturate(smoothness);
     const float roughness = max(perceptual_roughness * perceptual_roughness, MIN_ROUGHNESS);
     const float3 view = normalize(camera_position - input.world_position);

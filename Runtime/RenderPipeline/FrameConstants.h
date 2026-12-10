@@ -66,7 +66,10 @@ namespace SDEngine::RenderPipeline
         uint32_t occlusion_texture;
         uint32_t emission_texture;
         uint32_t flags;
-        uint32_t padding[3];
+        // 法線マップ（線形）。OBJECT_FLAG_NORMAL_MAP が立っているときだけ読む。
+        uint32_t normal_texture;
+        float normal_scale;
+        uint32_t padding;
     };
     static_assert(sizeof(ObjectConstants) == 176);
     static_assert(offsetof(ObjectConstants, base_color) == 96);
@@ -75,6 +78,7 @@ namespace SDEngine::RenderPipeline
     static_assert(offsetof(ObjectConstants, flags) == 160);
 
     constexpr uint32_t OBJECT_FLAG_METALLIC_GLOSS_MAP = 1;
+    constexpr uint32_t OBJECT_FLAG_NORMAL_MAP = 2;
 
     // ワールド行列（アフィン）の列 0、1、2 を float4 にする。
     inline void StoreAffineColumns(const Matrix4x4& matrix, Float4& column0, Float4& column1, Float4& column2) noexcept
