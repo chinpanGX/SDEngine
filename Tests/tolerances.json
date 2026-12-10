@@ -261,5 +261,11 @@
     "unit": "ratio",
     "description": "ビジュアルテストの応答の検査。組の画像（Off・On・調整）の領域の値が、決めた順に、相対でこの値を超えて増えること。expect が unchanged なら、どれも先頭の画像から相対でこの値を超えて変わらないこと（差を、2 つの絶対値の大きいほうで割る。Runtime.exe --visual-item）",
     "source": "D-TST-35、FR-VT-01。暫定値"
+  },
+  "visual_test.response.blue_dominant": {
+    "value": 1.0,
+    "unit": "ratio",
+    "description": "ビジュアルテストの応答の検査。expect が within の red_blue_ratio の上限。領域の R の平均を B の平均で割った比がこの値以下（B が R 以上）であること（Runtime.exe --visual-item）",
+    "source": "44_ビジュアルテスト §3.7「大気散乱の空」（天頂は青）、FR-VT-08"
   }
 }
