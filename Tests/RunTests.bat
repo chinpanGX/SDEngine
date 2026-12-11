@@ -152,6 +152,11 @@ dotnet build "%ROOT%\Tests\Editor.Windows.Tests\Editor.Windows.Tests.csproj" -c 
 call :record "L0 C# build: Editor.Windows.Tests"
 if "!RC!"=="0" set "WINDOWS_TEST_BUILD_OK=1"
 
+rem VisualCapture.exe is what Tools\Test-Images.ps1 runs for the visual items. Test-Images.ps1 does not build, so it is built here.
+>> "%LOG%" echo ===== L0 C# build: VisualCapture =====
+dotnet build "%ROOT%\Tests\VisualCapture\VisualCapture.csproj" -c %CONFIG% %DOTNET_PLATFORM% -nologo -v:m >> "%LOG%" 2>&1
+call :record "L0 C# build: VisualCapture"
+
 rem ---- L0 MarkdownViewer (Rust, FR-DOC-11). cargo is required (D-DOC-133): no cargo is a FAIL. Warnings fail (D-ENG-44) ----
 >> "%LOG%" echo ===== L0 MarkdownViewer =====
 pushd "%ROOT%\Tools\MarkdownViewer"
