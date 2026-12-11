@@ -323,6 +323,22 @@ pwsh -NoProfile -File "%ROOT%\Tests\Check-EditorPackage.ps1" > "%BUILD%\editor-p
 call :record "L1 editor package (New-EditorPackage.ps1)"
 type "%BUILD%\editor-package-check.txt" >> "%LOG%"
 
+rem Tools/AssetConvert/test_bvh_to_vrma.py: BVH to VRM Animation conversion, fit reference and key edits
+rem (range, stretch, ping-pong, in place). Uses py -3 or python; a SKIP with the reason when neither is found.
+set "PYCMD="
+where py >nul 2>&1 && set "PYCMD=py -3"
+if not defined PYCMD where python >nul 2>&1 && set "PYCMD=python"
+if defined PYCMD goto :assetconvertrun
+>> "%OUT%" echo [SKIP] L1 AssetConvert (bvh_to_vrma.py edits) - Python 3 not found (py or python)
+set /a L1_SKIP+=1
+goto :assetconvertdone
+:assetconvertrun
+>> "%LOG%" echo ===== L1 AssetConvert =====
+%PYCMD% -B -I -X utf8 -m unittest discover -s "%ROOT%\Tools\AssetConvert" -p "test_bvh_to_vrma.py" > "%BUILD%\assetconvert-test.txt" 2>&1
+call :record "L1 AssetConvert (bvh_to_vrma.py edits)"
+type "%BUILD%\assetconvert-test.txt" >> "%LOG%"
+:assetconvertdone
+
 rem Runtime.exe checks at startup that it runs in UTF-8 mode (D-ENG-21) and stops otherwise.
 rem It exits with 1 if the D3D12 Debug Layer reported any error or warning (NFR-02, D-ENG-51).
 if not "!RUNTIME_BUILD_OK!"=="1" goto :skipruntime

@@ -15,7 +15,8 @@ import tpose_fit as F
 
 
 def load_glb(path):
-    d = open(path, "rb").read()
+    with open(path, "rb") as f:
+        d = f.read()
     magic, ver, total = struct.unpack_from("<4sII", d, 0)
     assert magic == b"glTF" and ver == 2 and total == len(d), "GLB のヘッダが不正"
     n, t = struct.unpack_from("<II", d, 12)
@@ -36,15 +37,8 @@ def read_acc(g, blob, i):
     return [list(vals[k * comp:(k + 1) * comp]) for k in range(a["count"])]
 
 
-def main(vrma, bvh, png):
-    g, blob = load_glb(vrma)
-    nodes = g["nodes"]
-    parent = {}
-    for i, nd in enumerate(nodes):
-        for c in nd.get("children", []):
-            parent[c] = i
-    hb = g["extensions"]["VRMC_vrm_animation"]["humanoid"]["humanBones"]
-    node_name = {v["node"]: k for k, v in hb.items()}
+def read_anim(g, blob):
+    """最初のアニメーションの (回転 {ノード: [quat]}, 移動 {ノード: [xyz]}, キーの時間)。"""
     anim = g["animations"][0]
     rot, trans = {}, {}
     times = None
@@ -54,12 +48,30 @@ def main(vrma, bvh, png):
         times = [x[0] for x in read_acc(g, blob, s["input"])]
         out = read_acc(g, blob, s["output"])
         (rot if ch["target"]["path"] == "rotation" else trans)[ch["target"]["node"]] = out
-    nfr = len(times)
-    print(f"読み直し: ノード {len(nodes)}、フレーム {nfr}、時間 {times[0]}..{times[-1]:.6f} 秒")
-    # 約束事の確認
+    return rot, trans, times
+
+
+def check_contract(g, rot, trans):
+    """約束事の確認（単位クォータニオン、移動は Hips だけ、レストに回転とスケールが無い）。"""
+    nodes = g["nodes"]
     assert all(abs(math.sqrt(sum(x * x for x in q)) - 1) < 1e-5 for qs in rot.values() for q in qs), "単位クォータニオンでない"
     assert set(trans) == {0} and nodes[0]["name"] == "Hips", "移動は Hips だけのはず"
     assert all("rotation" not in nd and "scale" not in nd for nd in nodes), "レストに回転やスケールがある"
+
+
+def main(vrma, bvh, png):
+    g, blob = load_glb(vrma)
+    nodes = g["nodes"]
+    parent = {}
+    for i, nd in enumerate(nodes):
+        for c in nd.get("children", []):
+            parent[c] = i
+    hb = g["extensions"]["VRMC_vrm_animation"]["humanoid"]["humanBones"]
+    node_name = {v["node"]: k for k, v in hb.items()}
+    rot, trans, times = read_anim(g, blob)
+    nfr = len(times)
+    print(f"読み直し: ノード {len(nodes)}、フレーム {nfr}、時間 {times[0]}..{times[-1]:.6f} 秒")
+    check_contract(g, rot, trans)
     ok_tpose = True
 
     def world(frame):
