@@ -8,6 +8,7 @@
 | `verify_vrma.py` | 書き出した `.vrma` を、元の BVH とは別の経路で読み直して検証し、骨格の画像（PNG）を出す |
 | `tpose_fit.py` | 立った姿勢での各骨の向きを、データから当てはめて、T ポーズでの向きを作る（変換の中心） |
 | `bvhlib.py` | BVH の読み込み、順運動学、行列とクォータニオンの道具 |
+| `test_bvh_to_vrma.py` | `bvh_to_vrma.py` の当てはめの基準と加工のテスト（`unittest`。`Tests/RunTests.bat` の L1 で回す） |
 | `source/` | 変換の元の BVH（`dataset-1_walk_normal_002.bvh`）と、その LICENSE（CC BY-NC 4.0） |
 
 ## 使い方
@@ -16,6 +17,23 @@
 python -B -I -X utf8 Tools/AssetConvert/bvh_to_vrma.py Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh Assets/Motions/Walk/walk_normal_002.vrma
 python -B -I -X utf8 Tools/AssetConvert/verify_vrma.py Assets/Motions/Walk/walk_normal_002.vrma Tools/AssetConvert/source/dataset-1_walk_normal_002.bvh check.png
 ```
+
+加工の引数（組み合わせたときは、区間、伸ばし、往復、その場の順にかける）:
+
+| 引数 | 内容 |
+|---|---|
+| `--fit-ref <BVH>` | T ポーズの当てはめに使う BVH。骨の名前と親子が入力と同じであること。ノードの移動は入力の骨の長さで作る |
+| `--range <最初>:<最後>` | 書き出すフレームの区間。0 から数え、両端を含む（`140:170` は 31 フレーム）。最初のキーの時間は 0 秒。基準を渡さなければ、区間のフレームだけで当てはめる |
+| `--stretch <倍率>` | キーの時間を倍率倍にする（キーの数は変えない）。0 より大きい値 |
+| `--ping-pong` | N 個のキーの後ろに、N-2 番から 0 番までを逆順に足す（2N-1 個、長さ 2 倍） |
+| `--in-place` | 腰の位置の水平成分（X と Z）を最初のキーの値に留める。上下の動きと腰の向きは残す |
+
+```bash
+python -B -I -X utf8 Tools/AssetConvert/bvh_to_vrma.py long.bvh idle.vrma --range 140:170 --fit-ref long.bvh --ping-pong --in-place
+python -B -I -X utf8 -m unittest discover -s Tools/AssetConvert -p "test_bvh_to_vrma.py"
+```
+
+区間が BVH のフレームの範囲の外のとき、倍率が 0 以下のとき、基準と入力の骨格が違うときは、ファイルを書かずに終了コード 2 で終わる。加工したときは、`asset.copyright` の変更の記述（`Changes:`）の後ろに、行った加工を `Further changes:` として書く（CC BY-NC 4.0 の、変更を示す条件）。
 
 `-I` は、カレントフォルダの余計なファイルを読み込まないため。`-B` は、`__pycache__` を作らないため。
 
@@ -39,5 +57,6 @@ BVH のレストの姿勢（回転 0）は T ポーズではない。VRM Animati
 ## 注意
 
 - 当てはめは、`dataset-1_walk_normal_002.bvh` の 31 フレームで確かめた。ほかの BVH に使うときは、`tpose_fit.py` の当てはめの結果（骨ごとの偏差と次点との差）を見直す。
-- 前に進む成分が Hips に入っている BVH（`dataset-2` や、`dataset-1` の長い歩行）は、そのままだと前へ進む。その場歩きにする加工は、このスクリプトには無い。
+- 前に進む成分が Hips に入っている BVH（`dataset-2` や、`dataset-1` の長い歩行）は、そのままだと前へ進む。その場歩きにするには `--in-place` を渡す。
+- 短い区間（数十フレーム）だけで当てはめると、動きの少ない骨の向きを取り違えることがある（例: 上腕のねじれ）。`--range` で切るときは、`--fit-ref` に元の長い BVH を渡す。
 - 元の BVH とその LICENSE（CC BY-NC 4.0）を `source/` に置いている。非営利に限る。帰属は [Assets/Motions/Walk/NOTICE.md](../../Assets/Motions/Walk/NOTICE.md)。
