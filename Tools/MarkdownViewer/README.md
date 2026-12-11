@@ -18,6 +18,8 @@ cargo run -- build <フォルダ> [--output ./dist] [--base-path /]
 
 ビルドの出力はリポジトリの `Build/markdown-viewer/` に置く（`.cargo/config.toml`）。
 
+`main` に `docs/` か `Tools/MarkdownViewer/` の変更が入ると、`.github/workflows/docs.yml` が `build` で docs/ をサイトにし、GitHub Pages に出す。
+
 ## テスト
 
 `Tests\RunTests.bat` が次を回す。手で回すときもこのフォルダで同じものを実行する。
