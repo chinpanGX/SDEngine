@@ -2,6 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AutomationProperties.AutomationId="SceneViewToolbar">
+    <UserControl.Resources>
+        <FontFamily x:Key="IconFont">/Fonts/#Material Symbols Outlined</FontFamily>
+    </UserControl.Resources>
     <!-- Scene View のツールバー（FR-SV-03）。カメラ設定: 速度の数値欄（右ドラッグ中のホイールでも変わる。変えたら SceneViewOptions が
          SetViewOptions.cameraSpeed を送る）。Snap: 移動の刻みを出したボタンと、横の ▼ で開く小さな画面（移動、回転、拡大の 3 つの数値欄。FR-PLC-04。変えたら SceneViewOptions が
          SetViewOptions.snap を送る）。Gizmos メニュー（FR-SV-06）。描画モードとデバッグ表示のドロップダウン（FR-SV-08）。色はテーマのキーだけを使う（FR-EDT-06）。 -->
@@ -65,8 +68,17 @@
                   AutomationProperties.Name="デバッグ表示" ToolTip="デバッグ表示（None は通常の Lit）" />
         <!-- Gizmos メニュー（FR-SV-06）。Grid、Icons、Volume（D-EDT-22）のチェック。変えたら SceneViewOptions が SetViewOptions.gizmos を送る。 -->
         <Menu Margin="12,0,0,0" Background="{DynamicResource PanelBackgroundBrush}" VerticalAlignment="Center">
-            <MenuItem Header="Gizmos v" Foreground="{DynamicResource SubTextColorBrush}"
-                      AutomationProperties.AutomationId="SceneViewGizmosMenu">
+            <MenuItem Foreground="{DynamicResource SubTextColorBrush}" ToolTip="Gizmos"
+                      AutomationProperties.AutomationId="SceneViewGizmosMenu" AutomationProperties.Name="Gizmos">
+                <!-- 見出しは文字でなく、アイコン（3d_rotation）と開くことを示す小さな下向きの印 -->
+                <MenuItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE84D;" FontFamily="{StaticResource IconFont}" FontSize="16"
+                                   Foreground="{DynamicResource TextColorBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="&#x25BE;" FontSize="9" Margin="2,0,0,0"
+                                   Foreground="{DynamicResource SubTextColorBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </MenuItem.Header>
                 <MenuItem Header="Grid" IsCheckable="True" IsChecked="{Binding ShowGrid, Mode=TwoWay}"
                           AutomationProperties.AutomationId="SceneViewGizmos_Grid" />
                 <MenuItem Header="Icons" IsCheckable="True" IsChecked="{Binding ShowIcons, Mode=TwoWay}"
