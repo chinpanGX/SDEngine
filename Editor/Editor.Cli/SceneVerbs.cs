@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using SDEngine.Editor.Core.Data;
 using SDEngine.Editor.Core.Hierarchy;
+using SDEngine.Editor.Core.Inspector;
 using SDEngine.Editor.Core.Prefab;
 using SDEngine.Editor.Core.Undo;
 
@@ -167,6 +168,63 @@ public static class SceneVerbs
             throw new CliException($"{EntityInfoView.TypeName} が無い: {arguments.Positionals[1]}");
         }
         new UndoStack().Execute(SetFieldsCommand.Create(scene, id, EntityInfoView.TypeName, ("name", JsonValue.Create(arguments.Positionals[2]))));
+        return new JsonObject { ["path"] = context.Display(context.SaveScene(scene, source)) };
+    }
+
+    /// <summary>
+    /// <c>add-component &lt;シーン&gt; &lt;ID&gt; &lt;型&gt;</c>: Inspector の Add Component と同じく、型情報の既定値で足す。
+    /// 型情報に無い型、Add Component の一覧に無い型（EntityInfo）、すでにある型は <see cref="CliException"/>。
+    /// </summary>
+    public static JsonNode AddComponent(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var (scene, _) = context.LoadScene(source);
+        var id = CliContext.RequireEntity(scene, arguments.Positionals[1]);
+        var typeName = arguments.Positionals[2];
+        if (context.Schema.FindComponent(typeName) is null || typeName == EntityInfoView.TypeName)
+        {
+            throw new CliException($"足せないコンポーネント: {typeName}");
+        }
+        if (scene.Find(id)!.FindComponent(typeName) is not null)
+        {
+            throw new CliException($"すでにある: {typeName}");
+        }
+        new UndoStack().Execute(new AddComponentCommand(scene, id, context.Schema, typeName));
+        return new JsonObject { ["path"] = context.Display(context.SaveScene(scene, source)) };
+    }
+
+    /// <summary>
+    /// <c>remove-component &lt;シーン&gt; &lt;ID&gt; &lt;型&gt;</c>: Inspector の削除と同じく消す。
+    /// Inspector で消せない型（Transform、EntityInfo）と、持っていない型は <see cref="CliException"/>。
+    /// </summary>
+    public static JsonNode RemoveComponent(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var (scene, _) = context.LoadScene(source);
+        var id = CliContext.RequireEntity(scene, arguments.Positionals[1]);
+        var typeName = arguments.Positionals[2];
+        if (typeName is TransformView.TypeName or EntityInfoView.TypeName)
+        {
+            throw new CliException($"消せないコンポーネント: {typeName}");
+        }
+        if (scene.Find(id)!.FindComponent(typeName) is null)
+        {
+            throw new CliException($"{typeName} が無い: {arguments.Positionals[1]}");
+        }
+        new UndoStack().Execute(new RemoveComponentCommand(scene, id, typeName));
+        return new JsonObject { ["path"] = context.Display(context.SaveScene(scene, source)) };
+    }
+
+    /// <summary>
+    /// <c>set-field &lt;シーン&gt; &lt;ID&gt; &lt;型&gt;.&lt;フィールド&gt;[.&lt;要素&gt;] &lt;値の JSON&gt;</c>: 型情報で検査してから、
+    /// Inspector と同じ書き込みの道（連動と Prefab の上書きの記録を含む）で書く（<see cref="FieldWriter"/>）。
+    /// </summary>
+    public static JsonNode SetField(CliContext context, CliArguments arguments)
+    {
+        var source = context.Resolve(arguments.Positionals[0]);
+        var (scene, _) = context.LoadScene(source);
+        var id = CliContext.RequireEntity(scene, arguments.Positionals[1]);
+        new UndoStack().Execute(FieldWriter.Build(scene, id, context.Schema, arguments.Positionals[2], arguments.Positionals[3]));
         return new JsonObject { ["path"] = context.Display(context.SaveScene(scene, source)) };
     }
 

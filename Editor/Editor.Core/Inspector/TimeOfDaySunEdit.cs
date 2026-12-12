@@ -11,7 +11,7 @@ namespace SDEngine.Editor.Core.Inspector;
 /// 停止中に、ドキュメントから決まるワールドの値を書くのはエディタのコマンドだけなので、ランタイムと同じ式
 /// （<see cref="SunLightRotation"/>）でここで計算する。再生中はランタイムが進めて書く。
 /// </summary>
-internal static class TimeOfDaySunEdit
+public static class TimeOfDaySunEdit
 {
     public const string TypeName = "TimeOfDay";
 
