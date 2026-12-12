@@ -24,6 +24,7 @@ public static class CliApp
         {
             ["save"] = new("<scene>", 1, s_noOptions, SceneVerbs.Save),
             ["check"] = new("<scene>", 1, s_noOptions, SceneVerbs.Check),
+            ["list"] = new("<scene>", 1, new Dictionary<string, bool> { ["entity"] = true }, SceneVerbs.List),
         },
         ["prefab"] = new(StringComparer.Ordinal),
         ["material"] = new(StringComparer.Ordinal),

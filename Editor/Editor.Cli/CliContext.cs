@@ -64,6 +64,12 @@ public sealed class CliContext
     /// <summary>引数のパス（プロジェクトからの相対か絶対）を絶対パスにする。</summary>
     public string Resolve(string path) => Path.GetFullPath(Path.Combine(ProjectRoot, path));
 
+    /// <summary>エンティティ ID（32 桁の小文字の 16 進数）を読む。形が違えば <see cref="CliException"/>（操作の失敗）。</summary>
+    public static EntityId ParseEntityId(string text)
+    {
+        return EntityId.TryParse(text, out var id) ? id : throw new CliException($"エンティティ ID の形が違う: {text}");
+    }
+
     /// <summary>出力のパスの形（プロジェクトからの相対、<c>/</c> 区切り）。</summary>
     public string Display(string fullPath) => Path.GetRelativePath(ProjectRoot, fullPath).Replace('\\', '/');
 
