@@ -18,7 +18,7 @@ public sealed class NumberTextConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
         // 直せない文字は UnsetValue にして、既定の変換の失敗と同じく値を変えずに検証エラーにする
-        if (value is not string text || !double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, culture, out var number))
+        if (value is not string text || !double.TryParse(text, NumberStyles.Float, culture, out var number))
         {
             return DependencyProperty.UnsetValue;
         }
