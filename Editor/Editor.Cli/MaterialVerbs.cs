@@ -64,9 +64,11 @@ public static class MaterialVerbs
         }
         else
         {
-            // Path は読み込み元のままなので、--out には Save と同じ内容（UTF-8、BOM なし）を直接書く。
+            // Path は読み込み元のままなので、--out には Save と同じ手順（UTF-8、BOM なし。一時ファイルに書いてから置き換える）で書く。
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllText(target, MaterialSerializer.Write(document), new UTF8Encoding(false));
+            var temporary = target + ".tmp";
+            File.WriteAllText(temporary, MaterialSerializer.Write(document), new UTF8Encoding(false));
+            File.Move(temporary, target, overwrite: true);
         }
         return PropertyJson(document, name);
     }
