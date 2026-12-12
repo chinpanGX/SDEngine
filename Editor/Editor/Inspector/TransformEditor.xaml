@@ -25,7 +25,7 @@
                            Foreground="{DynamicResource SubTextColorBrush}"
                            AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Label}" />
                 <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" MinWidth="40"
-                         Text="{Binding Value, UpdateSourceTrigger=LostFocus, StringFormat=G6}" PreviewKeyDown="OnAxisKeyDown"
+                         Text="{Binding Value, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}" PreviewKeyDown="OnAxisKeyDown"
                          AutomationProperties.AutomationId="{Binding AutomationId}" />
             </Grid>
         </local:InspectorRow>
