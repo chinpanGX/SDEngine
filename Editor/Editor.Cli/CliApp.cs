@@ -35,7 +35,23 @@ public static class CliApp
             ["remove-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.RemoveComponent),
             ["set-field"] = new("<scene> <id> <type>.<field>[.<index>] <json>", 4, s_noOptions, SceneVerbs.SetField),
         },
-        ["prefab"] = new(StringComparer.Ordinal),
+        ["prefab"] = new(StringComparer.Ordinal)
+        {
+            ["create"] = new("<scene> <id> <folder>", 3, new Dictionary<string, bool> { ["variant"] = false }, PrefabVerbs.Create),
+            ["variant"] = new("<prefab>", 1, s_noOptions, PrefabVerbs.Variant),
+            ["place"] = new("<scene> <prefab>", 2, new Dictionary<string, bool> { ["parent"] = true, ["position"] = true }, PrefabVerbs.Place),
+            ["overrides"] = new("<scene> <id>", 2, s_noOptions, PrefabVerbs.Overrides),
+            ["apply"] = new("<scene> <id>", 2, new Dictionary<string, bool>
+            {
+                ["component"] = true, ["field"] = true, ["added"] = false, ["to"] = true,
+            }, PrefabVerbs.Apply),
+            ["revert"] = new("<scene> <id>", 2, new Dictionary<string, bool>
+            {
+                ["component"] = true, ["field"] = true, ["added"] = false,
+            }, PrefabVerbs.Revert),
+            ["unpack"] = new("<scene> <id>", 2, new Dictionary<string, bool> { ["completely"] = false }, PrefabVerbs.Unpack),
+            ["list"] = new("", 0, s_noOptions, PrefabVerbs.List),
+        },
         ["material"] = new(StringComparer.Ordinal),
         ["volume"] = new(StringComparer.Ordinal),
         ["rpasset"] = new(StringComparer.Ordinal),
@@ -57,7 +73,7 @@ public static class CliApp
             {
                 throw new CliUsageException($"引数が足りない（{verb.Required} 個要る）");
             }
-            var context = new CliContext(arguments);
+            var context = new CliContext(arguments) { Warn = message => error.Write(OneLine(message) + "\n") };
             CliContext.WriteJson(output, verb.Run(context, arguments));
             return 0;
         }

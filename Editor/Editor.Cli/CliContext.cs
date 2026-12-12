@@ -37,6 +37,9 @@ public sealed class CliContext
 
     public string ProjectRoot { get; }
 
+    /// <summary>操作の途中の警告（エディタではログやダイアログに出すもの）を出す先。<see cref="CliApp"/> が標準エラーにつなぐ。</summary>
+    public Action<string> Warn { get; init; } = _ => { };
+
     public SchemaDocument Schema => _schema ??= LoadSchema();
 
     public SceneSerializer SceneSerializer => new(Schema);
