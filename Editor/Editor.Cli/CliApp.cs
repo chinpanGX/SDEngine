@@ -35,6 +35,7 @@ public static class CliApp
             ["add-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.AddComponent),
             ["remove-component"] = new("<scene> <id> <type>", 3, s_noOptions, SceneVerbs.RemoveComponent),
             ["set-field"] = new("<scene> <id> <type>.<field>[.<index>] <json>", 4, s_noOptions, SceneVerbs.SetField),
+            ["schema"] = new("[<type>]", 0, s_noOptions, SchemaVerbs.Show),
         },
         ["prefab"] = new(StringComparer.Ordinal)
         {
