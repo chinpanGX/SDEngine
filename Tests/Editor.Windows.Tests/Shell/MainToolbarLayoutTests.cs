@@ -36,6 +36,12 @@ public sealed class MainToolbarLayoutTests
             Assert.Equal(18.0, divider.ActualHeight);
         }
 
+        // 区切りの場所: Tool と Pivot の間、Space と再生の間、再生と Time Scale の間
+        var dividerXs = dividers.Select(d => d.TranslatePoint(new Point(0, 0), bar).X).Order().ToArray();
+        Assert.InRange(dividerXs[0], Left("Tool.Scale"), Left("Pivot.Pivot"));
+        Assert.InRange(dividerXs[1], Left("Space.Local"), Left("Playback.Play"));
+        Assert.InRange(dividerXs[2], Left("Playback.Step"), Left("Playback.TimeScale"));
+
         // Tool、Pivot、Space、再生、Time Scale の順に左から右へ並ぶ
         string[] order = ["Tool.Hand", "Tool.Scale", "Pivot.Pivot", "Pivot.Center", "Space.Global", "Space.Local",
             "Playback.Play", "Playback.Pause", "Playback.Step", "Playback.TimeScale"];
