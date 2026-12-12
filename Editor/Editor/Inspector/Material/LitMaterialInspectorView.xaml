@@ -47,7 +47,7 @@
                         Thumb.DragStarted="OnSliderDragStarted" Thumb.DragCompleted="OnSliderDragCompleted"
                         ValueChanged="OnSliderValueChanged" AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Slider}" />
                 <TextBox Grid.Column="1" Style="{DynamicResource ThemedTextBox}" MinWidth="64"
-                         Text="{Binding Value, UpdateSourceTrigger=LostFocus, StringFormat=G6}" PreviewKeyDown="OnNumberKeyDown"
+                         Text="{Binding Value, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}" PreviewKeyDown="OnNumberKeyDown"
                          AutomationProperties.AutomationId="{Binding AutomationId}" />
             </Grid>
         </local:InspectorRow>
@@ -72,7 +72,7 @@
                         AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Pick}" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <TextBox Style="{DynamicResource ThemedTextBox}" MinWidth="64" PreviewKeyDown="OnNumberKeyDown"
-                             Text="{Binding Scalar, UpdateSourceTrigger=LostFocus, StringFormat=G6}"
+                             Text="{Binding Scalar, UpdateSourceTrigger=LostFocus, Converter={x:Static local:NumberTextConverter.Instance}}"
                              Visibility="{Binding HasScalar, Converter={StaticResource FieldBoolToVisibility}}"
                              AutomationProperties.AutomationId="{Binding AutomationId, StringFormat={}{0}.Scalar}" />
                     <TextBox Style="{DynamicResource ThemedTextBox}" MinWidth="72" PreviewKeyDown="OnNumberKeyDown"
