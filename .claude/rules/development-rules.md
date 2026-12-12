@@ -122,7 +122,7 @@ paths:
 | 並列のブランチ | 同じまとまりを 2 つ以上の worktree で作るときは、`impl/<番号>` と `impl/<番号><英字>`（例: `impl/03b`）に分け、要件をコミットした区切りごとに、互いに `git merge` で取り込む。先のまとまりを作るときは、先に要るもののあるブランチを取り込んでから作る。`main` へのマージは 1 つずつ | 確定 |
 | マージ | まとまりが終わったら、全要件のレビューを終えてから、元のフォルダで `git merge --no-ff impl/<番号>` する（`Tools/Finish-Group.ps1`）。全体検証（Debug は全部、Release はビルドと単体テスト。D-PH-51）はマージを止めず、定期テストで回す（D-PH-76）。マージしたブランチは消す | 確定 |
 | 新しいリポジトリの既定名 | `init.defaultBranch = main`（PC 全体の git 設定） | 確定（設定済み） |
-| 完了の根拠 | 要件はレビューを終えたこと（状態は「実装済み・未検証」のまま。D-PH-81）、まとまりは全要件のレビューを終えたこと。`main` の全体は、定期テスト（`Tools/Run-ScheduledTests.ps1`）で `Tests/RunTests.bat`（Debug と Release の両方で、画像テストを除いて全部）と `Tools/Test-Images.ps1`（Debug と Release で FAIL が 0）、毎フレームのヒープ確保 0、GPU 時間の前の回との比較を通した結果（D-PH-50、D-PH-69、D-PH-76、D-PH-77、D-TST-36） | 確定 |
+| 完了の根拠 | 要件はレビューを終えたこと（状態は「実装済み・未検証」のまま。D-PH-81）、まとまりは全要件のレビューを終えたこと。`main` の全体は、定期テスト（`Tools/Run-ScheduledTests.ps1`）で `Tests/RunTests.bat`（Debug と Release の両方で、画像テストを除いて全部）と `Tools/Test-Images.ps1`（Debug と Release で FAIL が 0）を通した結果（D-PH-50、D-PH-69、D-PH-76、D-PH-77、D-TST-40） | 確定 |
 | コミットの単位 | 要件ごとに、実装者が関係するビルドとテストを通したら、まとまりのブランチにコミットする。作りかけをコミットするときは、メッセージの 1 行目を「作りかけ:」で始め、実装計画の状態の欄は変えない（D-ENV-12） | 確定 |
 
 ## 6. 未確定
